@@ -15,6 +15,10 @@ import {
 
 const laneOwnershipFilePath = ".planning/lanes.json";
 const evidenceDocumentByteLimit = 30_720;
+
+function committedEvidenceDocumentByteLength(evidenceDocument: string): number {
+  return Buffer.byteLength(evidenceDocument.replace(/\r\n/g, "\n"), "utf8");
+}
 const portScopePartSlugsInOrder = [
   "data",
   "sandbox",
@@ -243,9 +247,13 @@ describe("shared process files", () => {
     }
   });
 
+  it("measures an evidence doc by its committed LF bytes, so a CRLF checkout reads the same size", () => {
+    expect(committedEvidenceDocumentByteLength("## Passes now\r\n- one\r\n")).toBe(committedEvidenceDocumentByteLength("## Passes now\n- one\n"));
+  });
+
   it.each(portScopePartSlugsInOrder)("has an evidence doc for %s under 30 KB with the three sections", (part) => {
     const evidenceDocument = readFileSync(`docs/parts/${part}/EVIDENCE.md`, "utf8");
-    expect(Buffer.byteLength(evidenceDocument, "utf8")).toBeLessThan(evidenceDocumentByteLimit);
+    expect(committedEvidenceDocumentByteLength(evidenceDocument)).toBeLessThan(evidenceDocumentByteLimit);
     for (const heading of ["## Passes now", "## Open", "## Evidence"]) {
       expect(evidenceDocument.split(/\r?\n/)).toContain(heading);
     }
