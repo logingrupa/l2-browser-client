@@ -110,7 +110,7 @@ export function timeOfDayVariables(timeOfDay: RunningWorldTimeOfDay, context: Ti
   return [
     nativeVariable("env.hour", () => String(snapshot().clock.hour), "f32 game hour", "UpdateNTime minute/60 + hour + second/3600 in float32"),
     nativeVariable("env.hourSource", () => snapshot().clock.hourSource, "start-time | server-time",
-      "Env.int StartTime until a set-server-time sandbox command (OnReceiveServerTime; the packet opcode and layout are server-packet-unresolved)"),
+      "Env.int StartTime until the serverGameMinutes world entry or a set-server-time sandbox command (OnReceiveServerTime; the packet opcode and layout are server-packet-unresolved)"),
     nativeVariable("env.timeRatio", () => String(snapshot().clock.timeRatio), "integer game seconds per real second", "Env.int [EnvSetup] TimeRatio"),
     nativeVariable("env.isClock", () => snapshot().clock.isClock ? "1" : "0", "1 runs the clock | 0 keeps the hour", "Env.int [EnvSetup] IsClock"),
     unresolvedVariable("env.frozen", () => "0", snapshot().frozen.reason, "Freeze flag stays 0; its producer 0x10c51050 is not identified"),
