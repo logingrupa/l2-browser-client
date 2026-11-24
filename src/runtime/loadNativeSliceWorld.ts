@@ -9,7 +9,7 @@ import { createNativeFlameReplayClock } from "../scene/world/nativeFlameReplayCl
 import type { NativeFlameReplayTime } from "../scene/world/nativeFlameMaterials";
 import type { SceneStartupProgress } from "../scene/guardSceneStartup";
 import { createNativeSkyPresentation, type NativeSkyPresentation } from "../scene/world/nativeSkyPresentation";
-import { loadWorldTimeOfDay, provideWorldTimeOfDay, receiveWorldEntryServerTime, type WorldTimeOfDay } from "../scene/world/worldTimeOfDay";
+import { loadWorldTimeOfDay, provideWorldTimeOfDay, enterWorldTimeOfDay, type WorldTimeOfDay } from "../scene/world/worldTimeOfDay";
 import type { WorldEntry } from "../world/worldTypes";
 import type { NativeSliceWorldSource } from "./nativeSliceWorldSource";
 import type { NativeSliceSettings } from "./createNativeSliceRuntime";
@@ -108,7 +108,7 @@ export async function loadNativeSliceWorld(scene: Scene, camera: ArcRotateCamera
     const timeOfDay = await loadWorldTimeOfDay(scene, worldLifetime.signal, readPerformanceSeconds);
     if (timeOfDay.status === "running") releases.push(() => timeOfDay.dispose());
     releases.push(provideWorldTimeOfDay(scene, timeOfDay));
-    receiveWorldEntryServerTime(timeOfDay, options.worldEntry);
+    enterWorldTimeOfDay(timeOfDay, options.worldEntry);
     options.validateLifetime();
     try {
       options.onProgress?.({ stage: "assets", detail: "Preparing native terrain and scenery…" });
