@@ -139,6 +139,7 @@ class SkyZoneGeometryTests(unittest.TestCase):
         self.assertEqual(document['asset']['generator'], SKY_GLB_GENERATOR)
         self.assertIn(b'ring-png', binary)
         self.assertEqual(document['materials'][0]['pbrMetallicRoughness']['baseColorFactor'], [206 / 255, 150 / 255, 0, 1])
+        self.assertEqual(document['materials'][0]['extras'], {'nativeSourceReference': 'Sky_T.Shaders.Haze', 'sourceSnapshot': True})
 
     def test_only_the_position_accessor_carries_bounds(self):
         snapshot = {'id': 'interlude:skylevel.Model1.SkyZoneInfo0', 'rootTranslationMetres': [0.0, 0.0, 0.0],
@@ -187,7 +188,7 @@ class SkyMaterialTests(unittest.TestCase):
 
 class SharedSkyStepRecordTests(unittest.TestCase):
     def test_the_step_is_one_world_unit_with_its_own_converter_closure(self):
-        self.assertEqual((SHARED_SKY_UNIT_KEY, SHARED_SKY_STEP_ALGORITHM_VERSION), ('shared-sky:skylevel', 3))
+        self.assertEqual((SHARED_SKY_UNIT_KEY, SHARED_SKY_STEP_ALGORITHM_VERSION), ('shared-sky:skylevel', 4))
         self.assertEqual(step_source_modules('world', 'shared-sky'), ('world.shared_sky_step',))
 
     def test_the_sky_reasons_it_can_write_are_listed_and_the_tile_detail_mode_reasons_are_gone(self):

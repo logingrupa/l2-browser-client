@@ -51,7 +51,7 @@ from world.sky_material_sorting import require_sorting_matches_observed_route, s
 from world.typed_payload import TYPED_PAYLOAD_PAYLOAD_NAME, typed_payload_asset
 from world.world_lane_names import WORLD_LANE_NAME
 
-SHARED_SKY_STEP_ALGORITHM_VERSION = 3
+SHARED_SKY_STEP_ALGORITHM_VERSION = 4
 SHARED_SKY_UNIT_KEY = f'{SHARED_SKY_STEP_NAME}:{SHARED_SKY_MAP_NAME}'
 SHARED_SKY_PRODUCT_NAME = 'shared-sky.json'
 SHARED_SKY_SNAPSHOT_NAME = 'sky.json'

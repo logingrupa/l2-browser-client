@@ -108,8 +108,7 @@ def sky_part_material(part, texture_index):
             'pbrMetallicRoughness': {'baseColorTexture': {'index': texture_index},
                                      'baseColorFactor': [value / 255 for value in part['authoredColorRGBA']], 'metallicFactor': 0, 'roughnessFactor': 1},
             'alphaMode': 'BLEND' if part['alphaBlend'] else 'OPAQUE', 'doubleSided': part['renderTwoSided'],
-            'extras': {'nativeSourceReference': part['sourceMaterial'], 'sourceSnapshot': True,
-                       'nativeBspTwoSidedPrecedence': 'unverified; per-node flags retained in sky.json'}}
+            'extras': {'nativeSourceReference': part['sourceMaterial'], 'sourceSnapshot': True}}
 
 
 def build_sky_glb(snapshot, files):
