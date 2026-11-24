@@ -52,6 +52,10 @@ export function nativeMatrixDeterminant(m: ArrayLike<number>): number {
   return f32(term0 - term1 + term2 - term3);
 }
 
+export function mirroredDeterminant(determinant: number): boolean {
+  return determinant < 0;
+}
+
 export function deprojectScreenPoint(m: ArrayLike<number>, x: number, y: number, z: number, w: number): Float32Array {
   const u = f32(x * w), v = f32(y * w), t = f32(z * w);
   return Float32Array.of(
@@ -77,7 +81,7 @@ function planeThroughPoints(a: ArrayLike<number>, b: ArrayLike<number>, c: Array
 export function buildNativeViewFrustum(worldToScreen: ArrayLike<number>, screenToWorld: ArrayLike<number>, eye: ArrayLike<number>,
   constants: NativeFrustumConstants): NativeViewFrustum {
   const corners = nearCornerOrder.map(([x, y]) => deprojectScreenPoint(screenToWorld, x, y, 0, constants.nearClip));
-  const mirrored = nativeMatrixDeterminant(worldToScreen) < 0;
+  const mirrored = mirroredDeterminant(nativeMatrixDeterminant(worldToScreen));
   const planes = new Float32Array(nativeFrustumPlaneCount * planeComponentCount);
   sidePlaneCornerTriples.forEach(([first, second], plane) => {
     const [b, c] = mirrored ? [corners[second]!, corners[first]!] : [corners[first]!, corners[second]!];
