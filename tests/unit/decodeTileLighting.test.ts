@@ -219,6 +219,9 @@ describe("bindTileLighting", () => {
       [false, "global-modulation", ["d3d-device-live-state"]], [null, null, ["section-unlit"]]]);
     expect(binding.inspection().sections.map(section => [section.sunNodes, section.sunZoneAmbient, section.nativeRenderSection]))
       .toEqual([["every-node", true, 0], ["no-node", false, 1], [null, false, 2]]);
+    expect(binding.inspection().sections.map(section => [section.nodeCount, section.sunAffectedNodeCount, section.sectionPolyFlags]))
+      .toEqual([[1, 1, 0], [1, 0, 0], [1, 0, 0]]);
+    expect(binding.inspection().wrappedSunNodesInFrame).toBe(1);
     expect(meshes[0]!.getVerticesData(sunAffectAttributeName)).toEqual(new Float32Array([1, 1, 1, 1]));
     expect(meshes[1]!.getVerticesData(sunAffectAttributeName)).toBeNull();
     expect(binding.inspection().lightmapHourGap).toBeNull();

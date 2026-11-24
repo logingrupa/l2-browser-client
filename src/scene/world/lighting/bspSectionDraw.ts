@@ -12,6 +12,7 @@ export interface BspSectionDraw {
   readonly cullsWithScene: boolean;
   readonly sunNodes: SectionSunNodes;
   readonly sunVertexWeights: Float32Array | null;
+  readonly wrappedSunNodes: readonly number[];
   readonly reasons: readonly string[];
 }
 
@@ -54,5 +55,6 @@ export function planBspSectionDraw(loaded: LoadedNativeMaterial, stagePlan: Comp
     ...(stageDraws && modulation === "modulate2x" ? [bspAmbientStageOrderUnresolvedReason] : []),
     ...(stageDraws && operation.operation === "global-modulation" && plan.kind === "unlit" ? [operation.reason] : [])];
   return { options: { cull: cullsWithScene ? "clockwise" : "none", colourModifierStage: { modulation, sunZoneAmbient: wrapperDraws } }, cullsWithScene, sunNodes,
-    sunVertexWeights: wrapperDraws && sunAffect.status === "placed" ? sunAffect.vertexWeights : null, reasons };
+    sunVertexWeights: wrapperDraws && sunAffect.status === "placed" ? sunAffect.vertexWeights : null,
+    wrappedSunNodes: wrapperDraws && sunAffect.status === "placed" ? sunAffect.sunAffectedNodes : [], reasons };
 }

@@ -17,6 +17,7 @@ import type { DrawCullMode, SceneCullMode } from "../../../shared/drawCullMode";
 import { cameraSceneCullMode } from "../bspVisibility/babylonTileVisibilityTargets";
 import { bspStageColourOperation } from "./bspDrawStage";
 import { planBspSectionDraw, type BspSectionDraw, type SectionSunNodes } from "./bspSectionDraw";
+import { sectionNodeCountsOf, wrappedSunNodesInFrame } from "./bspSectionNodeCounts";
 import { bspLightmapSlot } from "../../../environment/model/bspLightmapSelection";
 import type { NativeBspNodeRange, NativeBspSection } from "../nativeBspResources";
 import type { BspLightmapPageSource } from "../../../environment/model/bspLightmapSelection";
@@ -68,6 +69,9 @@ export interface TileLightingSectionInspection {
   readonly sunNodes: SectionSunNodes | null;
   readonly cull: DrawCullMode | null;
   readonly sunZoneAmbient: boolean;
+  readonly nodeCount: number | null;
+  readonly sunAffectedNodeCount: number | null;
+  readonly sectionPolyFlags: number | null;
   readonly colourOperation: LightmapColourOperation | null;
   readonly page: number | null;
   readonly pageSource: BspLightmapPageSource | null;
@@ -104,6 +108,7 @@ export interface TileLightingInspection {
   readonly lightmappedSectionCount: number;
   readonly sunAffectedSectionCount: number;
   readonly sunAffectNodeSet: SunAffectNodeSet;
+  readonly wrappedSunNodesInFrame: number;
   readonly textureSlots: readonly LightmapTextureSlot[];
   readonly lightmapUploads: LightmapPageUploads;
   readonly textureSources: readonly LightmapTextureSource[];
@@ -312,19 +317,23 @@ export function bindTileLighting(settings: TileLightingSettings): TileLightingBi
     inspection() {
       const environment = settings.environment();
       const sections = sortedChunks().flatMap(chunk => chunk.sections.map(section =>
-        ({ section, sunAffect: sunAffectedNodeVisible(visibility, chunk.chunkOrdinal, section.plan) })));
+        ({ section, sunAffect: sunAffectedNodeVisible(visibility, chunk.chunkOrdinal, section.plan),
+          wrappedSunNodesVisible: wrappedSunNodesInFrame(visibility, chunk.chunkOrdinal, section.draw) })));
       const statusCounts = { "library-compiled": 0, "library-diagnostic": 0, "program-unconverted": 0, "lighting-gap": 0 };
       for (const { section } of sections) statusCounts[section.status] += 1;
       return { gap: null, sourceSha256: model.sourceSha256, environment, bspAmbient: settings.bspAmbient(), lightmapHourGap: lightmapHourGap(environment.hour),
         fog: settings.fog(), sectionCount: sections.length,
         lightmappedSectionCount: sections.filter(({ section }) => section.plan.kind === "lightmapped").length,
         sunAffectedSectionCount: sections.filter(({ sunAffect }) => sunAffect).length, sunAffectNodeSet: sunAffectNodeSetOf(visibility),
+        wrappedSunNodesInFrame: sections.reduce((sum, { wrappedSunNodesVisible }) => sum + wrappedSunNodesVisible, 0),
         textureSlots: textureSlots(model, environment.hour), lightmapUploads: lightmapPageUploads(scene), textureSources: rebuiltLightmaps.textureSources(), statusCounts,
         sections: sections.map(({ section: { plan, status, programMaterialId, reasons, colourOperation, draw, nativeMaterial }, sunAffect }) => {
-          const page = pageAtHour(model, plan, environment.hour, sunAffect);
+          const page = pageAtHour(model, plan, environment.hour, sunAffect), nodeCounts = sectionNodeCountsOf(plan);
           return { chunkId: plan.chunkId, primitive: plan.primitive, lighting: plan.kind, lightmapTexture: plan.kind === "lightmapped" ? plan.lightmapTexture : null,
             nativeRenderSection: plan.kind === "gap" ? null : plan.nativeRenderSection, sunAffect: plan.kind === "lightmapped" ? sunAffect : null,
-            sunNodes: draw?.sunNodes ?? null, cull: nativeMaterial?.inspect().bspDraw?.cull ?? null, sunZoneAmbient: draw?.sunVertexWeights != null, colourOperation,
+            sunNodes: draw?.sunNodes ?? null, cull: nativeMaterial?.inspect().bspDraw?.cull ?? null, sunZoneAmbient: draw?.sunVertexWeights != null,
+            nodeCount: nodeCounts?.nodeCount ?? null, sunAffectedNodeCount: nodeCounts?.sunAffectedNodeCount ?? null,
+            sectionPolyFlags: plan.kind === "gap" ? null : model.sectionPolyFlags[plan.nativeRenderSection] ?? null, colourOperation,
             page, pageSource: page === null ? null : lightmapPageSource(model, page),
             hourPages: plan.kind === "lightmapped" ? lightmapHourPages(model, plan.lightmapTexture) : [],
             status, programMaterialId, reasons: plan.kind === "unlit" ? [plan.reason, ...reasons] : reasons };
