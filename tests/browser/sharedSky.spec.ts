@@ -7,8 +7,10 @@ import { servedLaneCatalogSha256, writeLoadCheckRecord } from "./support/loadChe
 
 interface SkyCatalogRecord { readonly id: string; readonly manifest: string; readonly manifestSha256: string }
 interface SkyBundleManifest { readonly id: string; readonly counts: { readonly materialRoots: number } }
-interface SkySurfaceInspection { readonly sourceReference: string | null; readonly status: string }
-interface SkyVisibilityInspection { readonly drawn: boolean; readonly acceptedNodes: number; readonly runs: number; readonly runParts: readonly number[] }
+interface SkySurfaceInspection { readonly sourceReference: string | null; readonly status: string; readonly reasons: readonly string[];
+  readonly drawCulls: readonly string[] }
+interface SkyVisibilityInspection { readonly drawn: boolean; readonly acceptedNodes: number; readonly runs: number; readonly runParts: readonly number[];
+  readonly runCulls: readonly string[] }
 
 const laneName = "world";
 const skyKey = "map:skylevel";
@@ -78,8 +80,13 @@ async function openSharedSky(page: Page, tileId: string, screenshotName: string)
     expect(sky!.triggerNode).toBeGreaterThanOrEqual(0);
     expect(visibility).toMatchObject({ drawn: true });
     expect(visibility!.runParts).toHaveLength(visibility!.runs);
+    expect(visibility!.runCulls).toHaveLength(visibility!.runs);
+    expect(new Set(visibility!.runCulls).has("counter-clockwise")).toBe(false);
   }
-  const sourceReferences = (sky!.librarySurfaces as readonly SkySurfaceInspection[]).map(surface => surface.sourceReference?.toLowerCase());
+  const surfaces = sky!.librarySurfaces as readonly SkySurfaceInspection[];
+  expect(surfaces.find(surface => surface.sourceReference?.toLowerCase() === "l2_skies.shaders.hazering_final")?.drawCulls).toHaveLength(2);
+  expect(surfaces.flatMap(surface => surface.reasons)).not.toContain("sky-section-cull-unstaged");
+  const sourceReferences = surfaces.map(surface => surface.sourceReference?.toLowerCase());
   expect(sourceReferences).toHaveLength(7);
   expect(sourceReferences).not.toContain("l2_skies.shaders.starfield_final02");
   expect(sourceReferences).not.toContain("l2_skies.shaders.cloud_final");

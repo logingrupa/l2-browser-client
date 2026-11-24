@@ -15,6 +15,10 @@ interface TileManifest {
 interface ChunkManifest { readonly bsp: { readonly resource: string } | null }
 interface LightingSection {
   readonly lighting: string;
+  readonly nativeRenderSection: number | null;
+  readonly sunNodes: "every-node" | "no-node" | "some-nodes" | null;
+  readonly cull: "clockwise" | "counter-clockwise" | "none" | null;
+  readonly sunZoneAmbient: boolean;
   readonly sunAffect: boolean | null;
   readonly page: number | null;
   readonly hourPages: readonly number[];
@@ -24,6 +28,7 @@ interface LightingSection {
 interface LightingInspection {
   readonly gap: string | null;
   readonly environment?: { readonly hour: number; readonly hourSource: string; readonly targetType: number };
+  readonly bspAmbient?: { readonly status: string; readonly value?: readonly number[] };
   readonly sectionCount?: number;
   readonly lightmappedSectionCount?: number;
   readonly statusCounts?: Record<string, number>;
@@ -126,6 +131,18 @@ async function openTileAndReadLighting(page: Page, screenshotName: string) {
   expect(hourSetSection, "a sun-affected section of tile 20_21 has a lightmap hour set").toBeDefined();
   const laterHour = (hour + hoursPerDay / hourSetSection!.hourPages.length) % hoursPerDay;
   expect(hourSetSection!.hourPages[bspLightmapSlot(laterHour, hourSetSection!.hourPages.length, true)]).not.toBe(hourSetSection!.page);
+  const compiled = sections.filter(section => section.status === "library-compiled");
+  expect(new Set(compiled.map(section => section.cull)), "20_21 draws PF_TwoSided LMSC sections without culling beside clockwise ones (RM-31)")
+    .toEqual(new Set(["clockwise", "none"]));
+  expect(inspection.bspAmbient!.status).toBe("resolved");
+  const wrapped = compiled.filter(section => section.sunZoneAmbient);
+  expect(wrapped.length, "a ZoneInfo40 section takes the sun-zone BSPAmbient stage").toBeGreaterThan(0);
+  for (const section of wrapped) {
+    expect(section.sunNodes).not.toBe("no-node");
+    expect(section.reasons).toEqual(expect.arrayContaining(["bsp-ambient-sampler-unreplayed", "bsp-ambient-stage-order-unresolved"]));
+  }
+  writeFileSync(`test-results/${screenshotName.replace(/\.png$/, "")}-bsp-draw.json`, JSON.stringify(compiled.map(section =>
+    ({ nativeRenderSection: section.nativeRenderSection, cull: section.cull, sunNodes: section.sunNodes, sunZoneAmbient: section.sunZoneAmbient })), null, 2));
   await page.screenshot({ path: `test-results/${screenshotName}` });
   expect(pageErrors).toEqual([]);
   return { ...inspection, sections: undefined, mapEmitterPlacements: world.mapEmitterPlacements };
