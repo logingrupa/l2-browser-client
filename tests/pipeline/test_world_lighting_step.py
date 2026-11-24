@@ -45,6 +45,7 @@ METADATA = {'sourceSha256': '0' * 64, 'converterVersion': 'lighting_step.py:1'}
 SQUARE_UVS = ((0.0, 0.0), (0.25, 0.0), (0.25, 0.25), (0.0, 0.25))
 DB7_EXPECTATIONS_PATH = ROOT / 'tests/fixtures/environment/hourly-lighting-db7-converter-expectations.json'
 RM19_FIXTURES_PATH = ROOT / 'tests/fixtures/environment/ordinary-static-lighting-rm19-fixtures.json'
+RM31_FIXTURES_PATH = ROOT / 'tests/fixtures/environment/bsp-cull-rm31-fixtures.json'
 ROTATED_UNIFORM_SCALE_LOCAL_TO_WORLD = (0.0, -1.5, 0.0, 0.0, 1.5, 0.0, 0.0, 0.0, 0.0, 0.0, 1.5, 0.0, 13476.25, 111393.5, -11783.75, 1.0)
 SUN_ZONES = (lightmap_zone(False), lightmap_zone(True))
 
@@ -430,6 +431,21 @@ class RealClientLightmapTests(unittest.TestCase):
                            for u, v in lightmap_range.uvs)
         self.assertEqual(outside, 0)
         self.assertEqual(sum(len(item.uvs) for item in ranges), 18599)
+
+    def test_each_20_21_render_section_stages_the_masked_poly_flags_of_every_node_drawn_from_it(self):
+        from world.bsp_chunk_geometry import unsigned_flags
+        from world.lighting_payload import render_section_arrays
+        rm31 = json.loads(RM31_FIXTURES_PATH.read_text(encoding='utf-8'))
+        section_mask = rm31['sectionPolyFlagsMask']['value']
+        staged = arrays_by_name(render_section_arrays(read_bsp_lightmaps(self.package, self.model)))['LMSC.polyFlags'].values
+        drawn_nodes = [node for node in self.model.nodes if node.num_vertices > 0]
+        mismatched = [node.i_surf for node in drawn_nodes if staged[node.i_section] != unsigned_flags(self.model.surfs[node.i_surf].flags) & section_mask]
+        self.assertEqual(mismatched, [])
+        distribution = {}
+        for surface in self.model.surfs:
+            key = f'{unsigned_flags(surface.flags):#x}'
+            distribution[key] = distribution.get(key, 0) + 1
+        self.assertEqual(distribution, {row['polyFlagsHex']: row['count'] for row in rm31['worldFlagDistribution']['rows']})
 
 
 if __name__ == '__main__':
