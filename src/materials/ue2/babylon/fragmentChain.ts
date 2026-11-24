@@ -150,8 +150,8 @@ function emitExpression(builder: ChainBuilder, expression: ColourExpression, use
 function emitModulate(builder: ChainBuilder, expression: Extract<ColourExpression, { kind: "modulate" }>, usesDiffuseAlpha: boolean, scale: number | null): string {
   const input = emitExpression(builder, expression.input, usesDiffuseAlpha);
   const colour = colourSourceUniformName(expression.colourSourceIndex);
-  const scaled = scale === null ? "" : ` * ${glslFloat(scale)}`;
-  return declare(builder, `vec4(${input}.rgb * ${colour}.rgb${scaled}, ${input}.a * ${colour}.a)`);
+  const modulated = `vec4(${input}.rgb * ${colour}.rgb${scale === null ? "" : ` * ${glslFloat(scale)}`}, ${input}.a * ${colour}.a)`;
+  return declare(builder, scale === null ? modulated : `clamp(${modulated}, 0.0, 1.0)`);
 }
 
 const colourModifierStageScale: Readonly<Record<ColourModifierStageModulation, number>> = {

@@ -50,7 +50,8 @@ export function planBspSectionDraw(loaded: LoadedNativeMaterial, stagePlan: Comp
   const cullsWithScene = !sectionDrawsWithoutCulling(sectionPolyFlags[plan.nativeRenderSection]!) && !twoSided.twoSided;
   const stageDraws = wrapperDraws || rootChainHoldsColourModifier(stagePlan);
   const reasons = [...(sunAffect.status === "gap" ? [sunAffect.reason] : []), ...twoSided.reasons,
-    ...(wrapperDraws ? [bspAmbientSamplerUnreplayedReason, bspAmbientStageOrderUnresolvedReason, bspAmbientAlphaUnstagedReason] : []),
+    ...(wrapperDraws ? [bspAmbientSamplerUnreplayedReason, bspAmbientAlphaUnstagedReason] : []),
+    ...(stageDraws && modulation === "modulate2x" ? [bspAmbientStageOrderUnresolvedReason] : []),
     ...(stageDraws && operation.operation === "global-modulation" && plan.kind === "unlit" ? [operation.reason] : [])];
   return { options: { cull: cullsWithScene ? "clockwise" : "none", colourModifierStage: { modulation, sunZoneAmbient: wrapperDraws } }, cullsWithScene, sunNodes,
     sunVertexWeights: wrapperDraws && sunAffect.status === "placed" ? sunAffect.vertexWeights : null, reasons };

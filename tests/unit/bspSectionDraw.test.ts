@@ -6,7 +6,7 @@ import { parseMaterialProgram } from "../../src/materials/ue2/model/materialProg
 import { compileMaterialStagePlan, type CompiledMaterialStagePlan } from "../../src/materials/ue2/model/stagePlan";
 import { BSP_DRAW_CULL_CONSTANTS } from "../../src/scene/world/bspVisibility/core/bspDrawCullMode";
 import {
-  bspAmbientSamplerUnreplayedReason, planBspSectionDraw, renderSectionOutsidePayloadReason, sectionMixedSunCullReason,
+  bspAmbientSamplerUnreplayedReason, bspAmbientStageOrderUnresolvedReason, planBspSectionDraw, renderSectionOutsidePayloadReason, sectionMixedSunCullReason,
 } from "../../src/scene/world/lighting/bspSectionDraw";
 import type { LightmapSectionPlan } from "../../src/scene/world/lighting/tileLightmapSections";
 import { hourlyEnvironmentAt } from "../support/hourlyLightingInputsFixture";
@@ -35,6 +35,10 @@ function loadedProgram(root: string, nodes: FixtureProgramNode[]): { loaded: Loa
 
 const twoSidedShader = () => loadedProgram("Synthetic.Shader", [reviewedNode("Synthetic.Shader", "Engine.Shader", [field("Diffuse", nodeReference("Synthetic.Texture")),
   field("OutputBlending", enumValue(0, "OB_Normal")), field("TwoSided", true)])]);
+const colourModifierUnderFinalBlend = () => loadedProgram("Synthetic.Blend", [reviewedNode("Synthetic.Blend", "Engine.FinalBlend", [
+  field("Material", nodeReference("Synthetic.Modifier")), field("FrameBufferBlending", enumValue(0, "FB_Overwrite"))]),
+  reviewedNode("Synthetic.Modifier", "Engine.ColorModifier", [field("Material", nodeReference("Synthetic.Texture")), field("Color", rawStruct("Color", "11223344"), "authored", "raw"),
+    field("RenderTwoSided", false)])]);
 const colourModifierRoot = () => loadedProgram("Synthetic.Modifier", [reviewedNode("Synthetic.Modifier", "Engine.ColorModifier", [
   field("Material", nodeReference("Synthetic.Texture")), field("Color", rawStruct("Color", "11223344"), "authored", "raw"), field("RenderTwoSided", false)])]);
 
@@ -75,6 +79,13 @@ describe("BSP section draw (RM-31)", () => {
   it("keeps a ColorModifier root at its own colour and 1x in a sun zone, with no wrapper stage", () => {
     expect(drawOf(colourModifierRoot(), sectionPlan(0, [0], 1))).toMatchObject({ sunVertexWeights: null,
       options: { colourModifierStage: { modulation: "modulate", sunZoneAmbient: false } } });
+  });
+
+  it("names the unresolved stage order for an authored ColorModifier stage doubled under a FinalBlend root in any zone, but not for a 1x ColorModifier root", () => {
+    const authored = drawOf(colourModifierUnderFinalBlend(), sectionPlan(0, [], 1));
+    expect(authored).toMatchObject({ sunVertexWeights: null, options: { colourModifierStage: { modulation: "modulate2x", sunZoneAmbient: false } } });
+    expect(authored.reasons).toContain(bspAmbientStageOrderUnresolvedReason);
+    expect(drawOf(colourModifierRoot(), sectionPlan(0, [0], 1)).reasons).not.toContain(bspAmbientStageOrderUnresolvedReason);
   });
 
   it("refuses a render section the lighting payload does not list", () => {
