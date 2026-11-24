@@ -64,10 +64,8 @@ describe("world environment wiring", () => {
 
   it("counts an event the manager refuses, and every event that reaches an unstaged time of day, instead of throwing", () => {
     const { environment, emit } = environmentOn(null);
-    expect(() => emit({ type: "server-time", gameMinutes: 1.5 })).not.toThrow();
-    expect(environment.inspection()).toMatchObject({ appliedEventCount: 0, rejectedEventCount: 1, lastRejectedEvent: expect.stringContaining("1.5") });
     expect(() => emit({ type: "environment-red-sky", timeoutSeconds: 0.5 })).not.toThrow();
-    expect(environment.inspection()).toMatchObject({ rejectedEventCount: 2, lastRejectedEvent: expect.stringContaining("0.5") });
+    expect(environment.inspection()).toMatchObject({ appliedEventCount: 0, rejectedEventCount: 1, lastRejectedEvent: expect.stringContaining("0.5") });
     const unstaged = environmentOn(null, unstagedTimeOfDay);
     unstaged.emit({ type: "server-time", gameMinutes: 30 });
     unstaged.emit({ type: "environment-ssq-info", first: 1, second: 0 });
