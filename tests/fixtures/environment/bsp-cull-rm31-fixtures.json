@@ -5,7 +5,9 @@
     "report": "bsp-cull-and-colormod.json",
     "reportSha256": "7dbad8c76576e0c5a7bbfd3e24e0da56f6c6ec21b8e3bc13221ad5c4a57cd2d6",
     "manifestSha256": "104479159c4d7ccce8f1ef0696f737e1635b466b8816745e9096a9d386dd2f88",
-    "dayNightReportSha256": "fe5de165a4dd92eb02daea3092c86bfd286978f385f051d279496aa5ec14731e"
+    "dayNightReportSha256": "fe5de165a4dd92eb02daea3092c86bfd286978f385f051d279496aa5ec14731e",
+    "rm21LivePassesSha256": "2bf7bb4dc1475493219451cef5e36f071a373ad8768958c7d3654427c8dda274",
+    "db18WallShotStateSha256": "5cc251381dafcaaf23ccbb050ef88c26e6a845651525f3183b31cae89080dc1d"
   },
   "sectionPolyFlagsMask": {
     "va": "0x105ee914",
@@ -196,6 +198,35 @@
       "nativeFunction": "0x10516d20"
     }
   ],
+  "wrapperLiveColour": {
+    "material": "Transient.ColorModifier0",
+    "draws": 678,
+    "colourBgra": [
+      120,
+      120,
+      120,
+      255
+    ],
+    "liveCapture": "RM-21 live/passes-r6.jsonl",
+    "liveCaptureSha256": "2bf7bb4dc1475493219451cef5e36f071a373ad8768958c7d3654427c8dda274"
+  },
+  "db18WallShot": {
+    "eye": [
+      15511.7265625,
+      80959.0703125,
+      -3515.058349609375
+    ],
+    "rotation": [
+      0,
+      32768,
+      0
+    ],
+    "fovDegrees": 50,
+    "hour": 14.62794017791748,
+    "zoneIndex": 0,
+    "state": "DB-18 attempt2/wall-capture-state-nearest.json",
+    "stateSha256": "5cc251381dafcaaf23ccbb050ef88c26e6a845651525f3183b31cae89080dc1d"
+  },
   "fixtureSets": [
     {
       "name": "engine-determinant-cull-branch",

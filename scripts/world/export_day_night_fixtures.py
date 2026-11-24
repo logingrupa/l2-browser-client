@@ -31,11 +31,15 @@ def is_number(value):
     return isinstance(value, (int, float)) and not isinstance(value, bool)
 
 
-def read_pinned_json(path, expected_sha256, label):
+def read_pinned_bytes(path, expected_sha256, label):
     data = Path(path).read_bytes()
     actual_sha256 = hashlib.sha256(data).hexdigest()
     require(actual_sha256 == expected_sha256, f'{label} sha256 {actual_sha256} differs from the pinned {expected_sha256}')
-    return json.loads(data.decode('utf-8'))
+    return data
+
+
+def read_pinned_json(path, expected_sha256, label):
+    return json.loads(read_pinned_bytes(path, expected_sha256, label).decode('utf-8'))
 
 
 def loaded_tables_sha256_from_report(report):
