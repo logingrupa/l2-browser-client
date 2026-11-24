@@ -21,8 +21,8 @@ const float32Array = (hex: string) => new Float32Array(Uint8Array.from(hex.match
 const liveSky = fixtures.frusta.find(frustum => frustum.role === "main-sky")!;
 const liveEye = float32Array(liveSky.eyeHex);
 const liveFrame = computeSkyLevelVisibilityFrame(model,
-  { eye: { x: liveEye[0]!, y: liveEye[1]!, z: liveEye[2]! }, frustum: { planes: float32Array(liveSky.planesHex) } as NativeViewFrustum },
-  committedBspWalkRules.selector);
+  { eye: { x: liveEye[0]!, y: liveEye[1]!, z: liveEye[2]! }, frustum: { planes: float32Array(liveSky.planesHex) } as NativeViewFrustum, cull: "clockwise" },
+  committedBspWalkRules.selector, Array<boolean>(model.partCount).fill(false));
 
 describe("shared sky visibility gaps", () => {
   it("names the unreplayed sky matrix construction before the main view has ever selected the sky", () => {

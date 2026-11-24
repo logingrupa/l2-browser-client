@@ -24,8 +24,12 @@ export function sectionPolyFlagsOfSurface(surfaceFlags: number): number {
   return (surfaceFlags & BSP_DRAW_CULL_CONSTANTS.sectionPolyFlagsMask.runtimeDefault) >>> 0;
 }
 
+export function sectionDrawsWithoutCulling(sectionPolyFlags: number): boolean {
+  return (sectionPolyFlags & BSP_DRAW_CULL_CONSTANTS.drawCullNoneFlags.runtimeDefault) !== 0;
+}
+
 export function sectionCullMode(sceneCull: SceneCullMode, sectionPolyFlags: number): DrawCullMode {
-  return (sectionPolyFlags & BSP_DRAW_CULL_CONSTANTS.drawCullNoneFlags.runtimeDefault) !== 0 ? "none" : sceneCull;
+  return sectionDrawsWithoutCulling(sectionPolyFlags) ? "none" : sceneCull;
 }
 
 export function passCullMode(incoming: DrawCullMode, passTwoSided: boolean): DrawCullMode {

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Constants } from "@babylonjs/core/Engines/constants";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
+import { MultiMaterial } from "@babylonjs/core/Materials/multiMaterial";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { ShaderMaterial } from "@babylonjs/core/Materials/shaderMaterial";
 import type { Mesh } from "@babylonjs/core/Meshes/mesh";
@@ -79,7 +80,7 @@ describe("sky surfaces bound through the UE2 library", () => {
       texturePixels: new Map([[whiteChipImage.sha256, { width: 4, height: 4, rgba: new Uint8Array(64).fill(255) }]]), textureMipChains: new Map() };
   });
   const bind = (meshes: readonly Mesh[], listing: NativeSkyMaterialsListing, overrides: Partial<NativeSkyLibrarySettings> = {}) =>
-    bindNativeSkyLibraryMaterials({ scene, meshes, listing, sessionSeed: 1, materialUniforms: null, environmentColours: null, loadProgram,
+    bindNativeSkyLibraryMaterials({ scene, meshes, listing, sectionCullClasses: () => ["scene-cull"], sessionSeed: 1, materialUniforms: null, environmentColours: null, loadProgram,
       signal: new AbortController().signal, ...overrides });
   const backgroundListing = () => parseNativeSkyMaterialsListing(snapshot([listedMaterial(backgroundRoot, pin(backgroundProgramSha256))]));
 
@@ -111,6 +112,25 @@ describe("sky surfaces bound through the UE2 library", () => {
     await expect(bind(meshes, backgroundListing(), { loadProgram: abortingLoad, signal: lifetime.signal })).rejects.toThrow();
     expect(meshes.map(mesh => mesh.material)).toEqual(materials);
     expect(scene.materials.some(material => material.name.startsWith("UE2 material:"))).toBe(false);
+  });
+
+  it("draws a part whose staged sections hold both cull classes through one multi-material, picks the sub-material of each run cull and writes colours into both", async () => {
+    const meshes = [skyMesh(backgroundRoot)], snapshotMaterial = meshes[0]!.material;
+    const environmentColours = { tableColours: (): readonly SkyEnvironmentColour[] => shippedSkyBindings.map(binding => ({ ...binding, colour: { status: "resolved", value: [9, 8, 7] } })),
+      retainedFogInfos: () => ({ status: "listed" as const, hour: 12, fogInfos: [] }) };
+    const binding = await bind(meshes, backgroundListing(), { sectionCullClasses: () => ["scene-cull", "section-cull-none"], materialUniforms: () => skyUniforms(),
+      environmentColours });
+    const drawn = meshes[0]!.material as MultiMaterial;
+    expect(drawn).toBeInstanceOf(MultiMaterial);
+    expect(drawn.subMaterials.map(material => material?.backFaceCulling)).toEqual([true, false]);
+    const [part] = binding.drawParts;
+    expect([part!.materialIndexOfCull("counter-clockwise"), part!.materialIndexOfCull("none")]).toEqual([0, 1]);
+    expect(drawn.subMaterials[0]!.cullBackFaces).toBe(false);
+    expect(binding.surfaces[0]!.drawCulls).toEqual(["counter-clockwise", "none"]);
+    expect(binding.environmentColours()[0]!.writtenRgb).toEqual([9, 8, 7]);
+    binding.dispose();
+    expect(meshes[0]!.material).toBe(snapshotMaterial);
+    expect(scene.multiMaterials).toEqual([]);
   });
 
   it("updates the library sky on the tile clock and restores the snapshot material on dispose", async () => {

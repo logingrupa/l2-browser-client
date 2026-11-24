@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import fixturesText from "../fixtures/environment/bsp-cull-rm31-fixtures.json?raw";
 import { blendFactorsForMaterial, passTwoSidedUnderOuterColourModifier, shaderTwoSidedGateUnnamedReason } from "../../src/materials/ue2/model/blendTable";
@@ -6,12 +5,11 @@ import { parseMaterialProgram, type MaterialProgram } from "../../src/materials/
 import {
   enumValue, field, nodeReference, programOf, reviewedNode, swatchTextureNode, swatchTexturePng, textureImageFor, type FixtureProgramNode,
 } from "../support/materialProgramFixture";
+import { stagedSkyProgram } from "../support/stagedSkyFixtures";
 
 interface Fixtures { readonly materials: readonly { readonly material: string; readonly passTwoSided: number }[] }
 
 const fixtures = JSON.parse(fixturesText) as Fixtures;
-const stagedFolder = new URL("../fixtures/environment/skylevel-visibility/", import.meta.url);
-const listedPrograms = (JSON.parse(readFileSync(new URL("material-programs.json", stagedFolder), "utf8")) as { materials: { root: string; program: string }[] }).materials;
 const image = textureImageFor(swatchTexturePng());
 const texture = (twoSided: boolean | null) => {
   const node = swatchTextureNode("Synthetic.Texture", image);
@@ -30,16 +28,10 @@ const twoSidedOf = (material: MaterialProgram) => {
   return blend;
 };
 
-function stagedSkyProgram(root: string): MaterialProgram {
-  const listed = listedPrograms.find(entry => entry.root.toLowerCase() === root.toLowerCase());
-  if (listed === undefined) throw new Error(`the staged skylevel fixture holds no program for ${root}`);
-  return parseMaterialProgram(JSON.parse(readFileSync(new URL(`material-programs/${listed.program}`, stagedFolder), "utf8")));
-}
-
 describe("pass TwoSided walk (RM-31)", () => {
   it.each(fixtures.materials.filter(row => row.material.includes(".Shaders.")).map(row => [row.material, row.passTwoSided] as const))(
     "gives the staged %s program the live pass TwoSided %i", (material, passTwoSided) => {
-      expect(twoSidedOf(stagedSkyProgram(material)).twoSided).toBe(passTwoSided === 1);
+      expect(twoSidedOf(stagedSkyProgram(material).program).twoSided).toBe(passTwoSided === 1);
     });
 
   it("overwrites an authored Shader TwoSided with the ColorModifier walk value, as SetShaderMaterial 0x1000cc7d moves it", () => {

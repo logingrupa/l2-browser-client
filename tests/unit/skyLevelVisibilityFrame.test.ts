@@ -1,11 +1,13 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import fixturesText from "../fixtures/environment/shared-sky-visibility-fixtures.json?raw";
+import cullFixturesText from "../fixtures/environment/bsp-cull-rm31-fixtures.json?raw";
+import { sceneCullModeOfDeterminant } from "../../src/scene/world/bspVisibility/core/bspDrawCullMode";
 import { nativeSceneMatrices, type NativeViewFrustum, type ViewPose } from "../../src/scene/world/bspVisibility/core/nativeViewFrustum";
 import {
-  computeSkyLevelVisibilityFrame, decodeSkyLevelVisibility, orderSkyLevelDraws, skyLevelSceneOfPose, type SkyLevelScene,
+  computeSkyLevelVisibilityFrame, orderSkyLevelDraws, skyLevelSceneOfPose, skySectionCullClassesOfParts, type SkyLevelScene,
 } from "../../src/scene/world/bspVisibility/core/skyLevelVisibilityFrame";
 import { committedBspWalkRules } from "../../src/scene/world/bspVisibility/sharedSkyVisibilityRules";
+import { partPassTwoSidedOfDraws, stagedSkyVisibilityModel } from "../support/stagedSkyFixtures";
 
 interface OrderedDraw { readonly route: string; readonly material: string; readonly section: number | null; readonly nodeIndices: readonly number[] }
 interface QueueFixture { readonly scenario: string; readonly inputSectionPerNode?: number[]; readonly expectedSectionOrder?: number[];
@@ -21,14 +23,15 @@ interface Fixtures {
 }
 
 const fixtures = JSON.parse(fixturesText) as Fixtures;
-const stagedFolder = new URL("../fixtures/environment/skylevel-visibility/", import.meta.url);
-const model = decodeSkyLevelVisibility(JSON.parse(readFileSync(new URL("visibility.json", stagedFolder), "utf8")),
-  new Uint8Array(readFileSync(new URL("payload.bin", stagedFolder))));
+const cullFixtures = JSON.parse(cullFixturesText) as { readonly skySceneDeterminant: number; readonly draws: readonly { readonly derivedD3DCullMode: number }[];
+  readonly skyCullCounts: { readonly none: number; readonly clockwiseDrawIndices: readonly number[] } };
+const model = stagedSkyVisibilityModel();
 const float32Array = (hex: string) => new Float32Array(Uint8Array.from(hex.match(/../g)!, byte => parseInt(byte, 16)).buffer);
 const liveSky = fixtures.frusta.find(frustum => frustum.role === "main-sky")!;
 const skyLocation = { x: fixtures.pose.skyLocation[0]!, y: fixtures.pose.skyLocation[1]!, z: fixtures.pose.skyLocation[2]! };
 const liveEye = float32Array(liveSky.eyeHex);
-const liveScene: SkyLevelScene = { eye: { x: liveEye[0]!, y: liveEye[1]!, z: liveEye[2]! }, frustum: { planes: float32Array(liveSky.planesHex) } as NativeViewFrustum };
+const liveScene: SkyLevelScene = { eye: { x: liveEye[0]!, y: liveEye[1]!, z: liveEye[2]! }, frustum: { planes: float32Array(liveSky.planesHex) } as NativeViewFrustum,
+  cull: sceneCullModeOfDeterminant(cullFixtures.skySceneDeterminant) };
 const northPose: ViewPose = {
   position: { x: fixtures.pose.cameraPosition[0]!, y: fixtures.pose.cameraPosition[1]!, z: fixtures.pose.cameraPosition[2]! },
   forward: { x: 0, y: -1, z: 0 }, up: { x: 0, y: 0, z: 1 }, horizontalFieldOfView: fixtures.pose.horizontalFieldOfViewDegrees * Math.PI / 180,
@@ -36,8 +39,12 @@ const northPose: ViewPose = {
 };
 const bspDraws = fixtures.orderedDraws.filter(draw => draw.route !== "actor");
 
+const partPassTwoSided = partPassTwoSidedOfDraws(model, bspDraws);
+const direct3dCullOfMode = { clockwise: 2, "counter-clockwise": 3, none: 1 } as const;
+const cullOfCapturedDraw = (drawIndex: number) => cullFixtures.draws[drawIndex]!.derivedD3DCullMode;
+
 describe("shared SkyLevel visibility at the RM-21 20_21 north pose", () => {
-  const frame = computeSkyLevelVisibilityFrame(model, liveScene, committedBspWalkRules.selector);
+  const frame = computeSkyLevelVisibilityFrame(model, liveScene, committedBspWalkRules.selector, partPassTwoSided);
 
   it("seeds the walk with the PointRegion zone of the sky eye", () => {
     expect(frame.sceneZone).toBe(fixtures.pose.skyZone);
@@ -55,13 +62,32 @@ describe("shared SkyLevel visibility at the RM-21 20_21 north pose", () => {
     expect(rebuilt).toEqual(fixtures.orderedDraws.map(draw => ({ route: draw.route, section: draw.section, nodeIndices: draw.nodeIndices })));
   });
 
-  it("merges consecutive same-material draws into the material runs the browser submits", () => {
-    const materialOfNode = new Map(bspDraws.flatMap(draw => draw.nodeIndices.map(node => [node, draw.material] as const)));
-    const capturedRuns = bspDraws.map(draw => draw.material).filter((material, index, all) => index === 0 || all[index - 1] !== material);
-    expect(frame.runs.map(run => materialOfNode.get(run.nodes[0]!))).toEqual(capturedRuns);
-    expect(frame.runs.every(run => run.nodes.every(node => materialOfNode.get(node) === materialOfNode.get(run.nodes[0]!)))).toBe(true);
+  it("merges consecutive draws of one material and one RM-31 cull into the runs the browser submits", () => {
+    const capturedDraws = fixtures.orderedDraws.map((draw, drawIndex) => ({ ...draw, cull: cullOfCapturedDraw(drawIndex) })).filter(draw => draw.route !== "actor");
+    const runKeyOfNode = new Map(capturedDraws.flatMap(draw => draw.nodeIndices.map(node => [node, `${draw.material}:${draw.cull}`] as const)));
+    const capturedRuns = capturedDraws.map(draw => `${draw.material}:${draw.cull}`).filter((key, index, all) => index === 0 || all[index - 1] !== key);
+    expect(frame.runs.map(run => `${runKeyOfNode.get(run.nodes[0]!)!.split(":")[0]}:${direct3dCullOfMode[run.cull]}`)).toEqual(capturedRuns);
+    expect(frame.runs.every(run => run.nodes.every(node => runKeyOfNode.get(node) === runKeyOfNode.get(run.nodes[0]!)))).toBe(true);
     expect(frame.runs.flatMap(run => run.nodes)).toEqual(bspDraws.flatMap(draw => draw.nodeIndices));
     expect(frame.unresolvedSortingParts).toEqual([]);
+  });
+
+  it("culls the staged sky draws as RM-31 derives them: 673 NONE and CW at draws 0 and 2 to 6", () => {
+    const culls = fixtures.orderedDraws.map((draw, drawIndex) => {
+      if (draw.route === "actor") return cullOfCapturedDraw(drawIndex);
+      const run = frame.runs.find(candidate => candidate.nodes.includes(draw.nodeIndices[0]!))!;
+      return direct3dCullOfMode[run.cull];
+    });
+    expect(culls).toEqual(cullFixtures.draws.map(draw => draw.derivedD3DCullMode));
+    expect(culls.filter(cull => cull === direct3dCullOfMode.none)).toHaveLength(cullFixtures.skyCullCounts.none);
+    expect(culls.flatMap((cull, drawIndex) => (cull === direct3dCullOfMode.clockwise ? [drawIndex] : []))).toEqual(cullFixtures.skyCullCounts.clockwiseDrawIndices);
+  });
+
+  it("stages a scene-cull class for the 0x400000 HazeRing_Final nodes beside its 0x400100 ones and one class for every other part", () => {
+    const classes = skySectionCullClassesOfParts(model);
+    const hazePart = model.rangePart[model.nodeRange[bspDraws.find(draw => draw.material.endsWith("HazeRing_Final"))!.nodeIndices[0]!]!]!;
+    expect(classes[hazePart]).toEqual(["scene-cull", "section-cull-none"]);
+    expect(classes.filter(partClasses => partClasses.length === 2)).toHaveLength(1);
   });
 
   it("stages an index range for every node it accepts at this pose", () => {
@@ -71,7 +97,7 @@ describe("shared SkyLevel visibility at the RM-21 20_21 north pose", () => {
   it("counts an accepted drawable node without a staged index range and leaves it out of the queue instead of dropping it unnamed", () => {
     const droppedNode = frame.draws[1]!.nodes[0]!, nodeRange = Int32Array.from(model.nodeRange);
     nodeRange[droppedNode] = -1;
-    const reduced = computeSkyLevelVisibilityFrame({ ...model, nodeRange }, liveScene, committedBspWalkRules.selector);
+    const reduced = computeSkyLevelVisibilityFrame({ ...model, nodeRange }, liveScene, committedBspWalkRules.selector, partPassTwoSided);
     expect(reduced.unstagedAcceptedNodes).toEqual([droppedNode]);
     expect(reduced.acceptedNodes).toHaveLength(frame.acceptedNodes.length - 1);
     expect(reduced.draws.flatMap(draw => draw.nodes)).not.toContain(droppedNode);
@@ -80,8 +106,8 @@ describe("shared SkyLevel visibility at the RM-21 20_21 north pose", () => {
   it("builds the sky scene from the camera pose and the sky location", () => {
     const scene = skyLevelSceneOfPose(nativeSceneMatrices(northPose, committedBspWalkRules.frustum.nearClip, committedBspWalkRules.frustum.farClip),
       skyLocation, committedBspWalkRules.frustum);
-    expect(scene.eye).toEqual(liveScene.eye);
-    const accepted = [...computeSkyLevelVisibilityFrame(model, scene, committedBspWalkRules.selector).acceptedNodes];
+    expect([scene.eye, scene.cull]).toEqual([liveScene.eye, liveScene.cull]);
+    const accepted = [...computeSkyLevelVisibilityFrame(model, scene, committedBspWalkRules.selector, partPassTwoSided).acceptedNodes];
     expect(accepted.sort((left, right) => left - right)).toEqual(fixtures.submittedNodes);
   });
 });

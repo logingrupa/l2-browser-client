@@ -19,7 +19,7 @@ const float32Array = (hex: string) => new Float32Array(Uint8Array.from(hex.match
 const liveSky = fixtures.frusta.find(frustum => frustum.role === "main-sky")!;
 const eye = float32Array(liveSky.eyeHex);
 const frame = computeSkyLevelVisibilityFrame(model, { eye: { x: eye[0]!, y: eye[1]!, z: eye[2]! },
-  frustum: { planes: float32Array(liveSky.planesHex) } as NativeViewFrustum }, committedBspWalkRules.selector);
+  frustum: { planes: float32Array(liveSky.planesHex) } as NativeViewFrustum, cull: "clockwise" }, committedBspWalkRules.selector, Array<boolean>(model.partCount).fill(false));
 const partSourceMaterials = Array.from({ length: model.partCount }, (_, part) => `Sky.Shaders.Part${part}`);
 
 function partMesh(scene: Scene, part: number, sourceReference: string | null = partSourceMaterials[part]!): SkyPartMesh {
@@ -31,7 +31,7 @@ function partMesh(scene: Scene, part: number, sourceReference: string | null = p
   vertexData.positions = new Float32Array(indexCount * 3);
   vertexData.indices = Uint32Array.from({ length: indexCount }, (_, index) => index);
   vertexData.applyToMesh(mesh, true);
-  return { mesh, sourceReference };
+  return { mesh, sourceReference, passTwoSided: false, materialIndexOfCull: cull => (cull === "none" ? 1 : 0) };
 }
 
 describe("sky draw queue binding", () => {
@@ -49,6 +49,8 @@ describe("sky draw queue binding", () => {
     expect(subMeshes).toHaveLength(frame.runs.length);
     const ordered = [...subMeshes].sort(compareTransparentSubMeshes);
     expect(ordered.map(subMesh => meshes.findIndex(entry => entry.mesh === subMesh.getMesh()))).toEqual(frame.runs.map(run => run.part));
+    expect(ordered.map(subMesh => subMesh.materialIndex)).toEqual(frame.runs.map(run => (run.cull === "none" ? 1 : 0)));
+    expect(new Set(frame.runs.map(run => run.cull))).toEqual(new Set(["clockwise", "none"]));
     const firstRun = frame.runs[0]!, firstSubMesh = ordered[0]!, indices = (firstSubMesh.getMesh() as Mesh).getIndices()!;
     const expected = firstRun.nodes.flatMap(node => {
       const range = model.nodeRange[node]!;

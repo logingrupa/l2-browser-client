@@ -13,7 +13,8 @@ import { FOG_DISABLED, type LoadedNativeMaterial } from "../../src/materials/ue2
 import { parseMaterialProgram } from "../../src/materials/ue2/model/materialProgram";
 import { compileMaterialStagePlan } from "../../src/materials/ue2/model/stagePlan";
 import type { NativeBspNodeRange, NativeBspSection } from "../../src/scene/world/nativeBspResources";
-import { bindTileLighting, lightmapColourOperationOf, type TileLightingBspChunk } from "../../src/scene/world/lighting/bindTileLighting";
+import { bindTileLighting, type TileLightingBspChunk } from "../../src/scene/world/lighting/bindTileLighting";
+import { bspStageColourOperation } from "../../src/scene/world/lighting/bspDrawStage";
 import { decodeTileLighting, type TileLightingModel } from "../../src/scene/world/lighting/decodeTileLighting";
 import { decodeDxt1Texels, dxt1ByteCount, lightmapPageAtHour } from "../../src/scene/world/lighting/lightmapPages";
 import {
@@ -256,8 +257,8 @@ describe("bindTileLighting", () => {
     const loaded: LoadedNativeMaterial = { materialId: "ef".repeat(32), program, plan: compileMaterialStagePlan(program), texturePixels: new Map(), textureMipChains: new Map() };
     const colourModifierRoot: LoadedNativeMaterial = { ...loaded, program: { ...program,
       nodes: program.nodes.map(node => node.id === program.root ? { ...node, class: "Engine.ColorModifier" } : node) } };
-    expect(lightmapColourOperationOf(colourModifierRoot)).toEqual({ operation: "modulate", opcode: 4 });
-    expect(lightmapColourOperationOf(loaded)).toEqual({ operation: "global-modulation", imageDefaultOpcode: 5, status: "unresolved", reason: "d3d-device-live-state" });
+    expect(bspStageColourOperation(colourModifierRoot)).toEqual({ operation: "modulate", opcode: 4 });
+    expect(bspStageColourOperation(loaded)).toEqual({ operation: "global-modulation", imageDefaultOpcode: 5, status: "unresolved", reason: "d3d-device-live-state" });
   });
 
   it("binds no material for a chunk removed while its program loads and keeps no sections for it", async () => {

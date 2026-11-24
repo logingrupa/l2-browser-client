@@ -17,7 +17,7 @@ import {
   sharedSkyVisibilityUnstagedReason, worldGroupDepthClear, type SharedSkyViewTrigger,
 } from "../../src/scene/world/nativeSkyPresentation";
 import { sharedSkyVisibilityRules } from "../../src/scene/world/bspVisibility/sharedSkyVisibilityRules";
-import { BLEND_CONSTANTS } from "../../src/materials/ue2/model/constants/blendConstants";
+import { skySectionCullUnstagedReason } from "../../src/scene/world/nativeSkyLibraryMaterials";
 import { swatchTexturePng, syntheticSkyColourModifierProgram, textureImageFor } from "../support/materialProgramFixture";
 import { jsonBytes, sha256Hex } from "../support/nativeTileFixtureStore";
 
@@ -105,7 +105,7 @@ describe("shared sky presentation", () => {
       drawGate: "always", gaps: [sharedSkyViewGateUnresolvedReason, sharedSkyVisibilityUnstagedReason], skyVisibility: null });
     expect(scene.getAutoClearDepthStencilSetup(1)).toMatchObject({ autoClear: true, depth: true, stencil: false });
     expect(sky?.inspection().librarySurfaces).toEqual([{ mesh: "shared sky part 0", sourceReference: skyBackgroundRoot,
-      programMaterialId: skyBackgroundProgramSha256, status: "library-compiled", reasons: [] }]);
+      programMaterialId: skyBackgroundProgramSha256, status: "library-compiled", reasons: [skySectionCullUnstagedReason], drawCulls: ["none"] }]);
     sky?.dispose();
     expect(scene.meshes).toHaveLength(0);
     expect(scene.materials.some(material => material.name.startsWith("UE2 material:"))).toBe(false);
@@ -186,14 +186,15 @@ describe("shared sky presentation", () => {
     sky?.dispose();
   });
 
-  it("leaves back face rejection of every sky material to the node walk, so the back-facing two-sided haze ring band draws as native", async () => {
+  it("draws a library sky part without culling and names the gap while its section flags are unstaged, and keeps the glTF cull of an unlisted part", async () => {
     sharedSkyStore({ materialRoots: 2, listedMaterials: [listedSkyBackground] });
     vi.mocked(LoadAssetContainerAsync).mockImplementation(async () => containerWithMeshes(scene, 2, [skyBackgroundRoot, "l2_skies.Shaders.Unlisted"]));
     vi.mocked(loadNativeMaterial).mockImplementation(async materialId => loadedSkyBackgroundProgram(materialId));
     const sky = await createNativeSkyPresentation(scene, new AbortController().signal, null, null, null);
-    const materials = ["shared sky part 0", "shared sky part 1"].map(name => scene.meshes.find(mesh => mesh.name === name)!.material!);
-    expect(materials.map(material => material.backFaceCulling)).toEqual([BLEND_CONSTANTS.sharedSkyBackFaceCulling.runtimeDefault, BLEND_CONSTANTS.sharedSkyBackFaceCulling.runtimeDefault]);
-    expect(BLEND_CONSTANTS.sharedSkyBackFaceCulling.runtimeDefault).toBe(false);
+    const [library, gltf] = ["shared sky part 0", "shared sky part 1"].map(name => scene.meshes.find(mesh => mesh.name === name)!.material!);
+    expect([library!.backFaceCulling, gltf!.backFaceCulling]).toEqual([false, new PBRMaterial("default cull", scene).backFaceCulling]);
+    expect(sky!.inspection().librarySurfaces.map(surface => [surface.reasons, surface.drawCulls])).toEqual([[[skySectionCullUnstagedReason], ["none"]],
+      [["sky-surface-material-unlisted"], []]]);
     sky?.dispose();
   });
 

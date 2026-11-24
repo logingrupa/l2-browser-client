@@ -1,5 +1,7 @@
+import type { DrawCullMode, SceneCullMode } from "../../../../shared/drawCullMode";
 import type { Vector3 } from "../../../../shared/math/vector3";
 import { readTypedPayload } from "../../../../shared/typedPayload";
+import { bspDrawCullMode, sceneCullModeOfScene, sectionDrawsWithoutCulling, sectionPolyFlagsOfSurface } from "./bspDrawCullMode";
 import {
   decodeBspNodeArrays, indexNone, requireBspArrayCount, requireBspBytesBelow, requireBspIndicesInRange, requireBspPayload, type BspNodeArrays,
 } from "./bspNodeArrays";
@@ -22,7 +24,10 @@ export interface SkyLevelVisibilityModel extends BspNodeArrays {
 export interface SkyLevelScene {
   readonly eye: Vector3;
   readonly frustum: NativeViewFrustum;
+  readonly cull: SceneCullMode;
 }
+
+export type SkySectionCullClass = "section-cull-none" | "scene-cull";
 
 export type SkyDrawRoute = "unsorted-section" | "sorted-bsp";
 
@@ -39,6 +44,7 @@ export interface SkyDrawOrder {
 
 export interface SkyMaterialRun {
   readonly part: number;
+  readonly cull: DrawCullMode;
   readonly nodes: readonly number[];
 }
 
@@ -80,7 +86,20 @@ export function decodeSkyLevelVisibility(assetJson: unknown, payloadBytes: Uint8
 
 export function skyLevelSceneOfPose(parent: NativeSceneMatrices, skyLocation: Vector3, constants: NativeFrustumConstants): SkyLevelScene {
   const sky = nativeSkySceneMatrices(parent, skyLocation);
-  return { eye: { x: sky.eye[0]!, y: sky.eye[1]!, z: sky.eye[2]! }, frustum: nativeFrustumOfScene(sky, constants) };
+  return { eye: { x: sky.eye[0]!, y: sky.eye[1]!, z: sky.eye[2]! }, frustum: nativeFrustumOfScene(sky, constants), cull: sceneCullModeOfScene(sky) };
+}
+
+function nodeSectionPolyFlags(model: SkyLevelVisibilityModel, node: number): number {
+  return sectionPolyFlagsOfSurface(model.nodeSurfaceFlags[node]!);
+}
+
+export function skySectionCullClassesOfParts(model: SkyLevelVisibilityModel): readonly (readonly SkySectionCullClass[])[] {
+  const classes = Array.from({ length: model.partCount }, () => new Set<SkySectionCullClass>());
+  model.nodeRange.forEach((range, node) => {
+    if (range === indexNone) return;
+    classes[model.rangePart[range]!]!.add(sectionDrawsWithoutCulling(nodeSectionPolyFlags(model, node)) ? "section-cull-none" : "scene-cull");
+  });
+  return classes.map(partClasses => (["scene-cull", "section-cull-none"] as const).filter(cullClass => partClasses.has(cullClass)));
 }
 
 export function orderSkyLevelDraws(acceptedNodes: Iterable<number>, sectionOfNode: (node: number) => number, requiresSorting: (node: number) => boolean):
@@ -103,17 +122,20 @@ export function orderSkyLevelDraws(acceptedNodes: Iterable<number>, sectionOfNod
   return { draws: [...unsortedDraws, ...sortedDraws], actorSlotDrawIndex: unsortedDraws.length };
 }
 
-function materialRuns(model: SkyLevelVisibilityModel, draws: readonly SkyDraw[]): SkyMaterialRun[] {
-  const runs: { part: number; nodes: number[] }[] = [];
+function materialRuns(model: SkyLevelVisibilityModel, draws: readonly SkyDraw[], sceneCull: SceneCullMode, partPassTwoSided: readonly boolean[]): SkyMaterialRun[] {
+  const runs: { part: number; cull: DrawCullMode; nodes: number[] }[] = [];
   for (const draw of draws) for (const node of draw.nodes) {
     const part = model.rangePart[model.nodeRange[node]!]!, last = runs[runs.length - 1];
-    if (last !== undefined && last.part === part) last.nodes.push(node);
-    else runs.push({ part, nodes: [node] });
+    const cull = bspDrawCullMode(sceneCull, nodeSectionPolyFlags(model, node), partPassTwoSided[part]!);
+    if (last !== undefined && last.part === part && last.cull === cull) last.nodes.push(node);
+    else runs.push({ part, cull, nodes: [node] });
   }
   return runs;
 }
 
-export function computeSkyLevelVisibilityFrame(model: SkyLevelVisibilityModel, scene: SkyLevelScene, selector: BspNodeSelectorRules): SkyLevelVisibilityFrame {
+export function computeSkyLevelVisibilityFrame(model: SkyLevelVisibilityModel, scene: SkyLevelScene, selector: BspNodeSelectorRules,
+  partPassTwoSided: readonly boolean[]): SkyLevelVisibilityFrame {
+  requireBspArrayCount(label, "part pass TwoSided", partPassTwoSided.length, model.partCount);
   const location = locateZone(model, scene.eye), accepted: number[] = [], unstagedAcceptedNodes: number[] = [];
   walkSelectedBspNodes(model, { eye: scene.eye, sceneZone: location.zone, visibleZones: zoneSetOf(location.zone), frustum: scene.frustum }, selector, {
     accept(node) { (model.nodeRange[node] === indexNone ? unstagedAcceptedNodes : accepted).push(node); },
@@ -121,6 +143,6 @@ export function computeSkyLevelVisibilityFrame(model: SkyLevelVisibilityModel, s
   const partOfNode = (node: number) => model.rangePart[model.nodeRange[node]!]!;
   const unresolvedSortingParts = [...new Set(accepted.map(partOfNode).filter(part => model.partSortingResolved[part] !== 1))].sort((left, right) => left - right);
   const order = orderSkyLevelDraws(accepted, node => model.nodeSection[node]!, node => model.partRequiresSorting[partOfNode(node)] === 1);
-  return { sceneZone: location.zone, sceneLeaf: location.leaf, acceptedNodes: Int32Array.from(accepted), ...order, runs: materialRuns(model, order.draws),
-    unresolvedSortingParts, unstagedAcceptedNodes };
+  return { sceneZone: location.zone, sceneLeaf: location.leaf, acceptedNodes: Int32Array.from(accepted), ...order,
+    runs: materialRuns(model, order.draws, scene.cull, partPassTwoSided), unresolvedSortingParts, unstagedAcceptedNodes };
 }

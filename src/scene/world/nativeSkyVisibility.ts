@@ -1,4 +1,5 @@
 import type { Scene } from "@babylonjs/core/scene";
+import type { DrawCullMode } from "../../shared/drawCullMode";
 import { fetchVerifiedNativeResource } from "../../assets/native/fetchVerifiedNativeResource";
 import type { Vector3 } from "../../shared/math/vector3";
 import { cameraViewPose } from "./bspVisibility/babylonTileVisibilityTargets";
@@ -30,6 +31,7 @@ export interface NativeSkyVisibilityInspection {
   readonly draws: number;
   readonly runs: number;
   readonly runParts: readonly number[];
+  readonly runCulls: readonly DrawCullMode[];
   readonly orderWrites: number;
   readonly unstagedAcceptedNodes: readonly number[];
 }
@@ -113,7 +115,7 @@ export function driveNativeSkyVisibility(scene: Scene, meshes: readonly SkyPartM
       if (key !== latestKey) {
         latestKey = key;
         const skyScene = skyLevelSceneOfPose(nativeSceneMatrices(pose, frustum.nearClip, frustum.farClip), loaded.skyLocation, frustum);
-        latest = computeSkyLevelVisibilityFrame(loaded.model, skyScene, selector);
+        latest = computeSkyLevelVisibilityFrame(loaded.model, skyScene, selector, queue.partPassTwoSided);
       }
       if (latest !== null) queue.apply(latest);
     },
@@ -122,7 +124,7 @@ export function driveNativeSkyVisibility(scene: Scene, meshes: readonly SkyPartM
       const accepted = [...latest.acceptedNodes];
       return { drawn: drawnLast, sceneZone: latest.sceneZone, acceptedNodes: accepted.length,
         acceptedSurfaces: new Set(accepted.map(node => loaded.model.nodeSurface[node])).size, draws: latest.draws.length, runs: latest.runs.length,
-        runParts: latest.runs.map(run => run.part), orderWrites: queue.orderWrites, unstagedAcceptedNodes: latest.unstagedAcceptedNodes };
+        runParts: latest.runs.map(run => run.part), runCulls: latest.runs.map(run => run.cull), orderWrites: queue.orderWrites, unstagedAcceptedNodes: latest.unstagedAcceptedNodes };
     },
     gaps: () => sharedSkyVisibilityGaps(loaded.skyZoneIndex, latest),
   };

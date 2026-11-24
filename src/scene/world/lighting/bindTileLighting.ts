@@ -9,7 +9,8 @@ import {
   applyNativeSampler, blockCompressionGapReason, createNativeMipChainTexture, createNativeSingleLevelTexture, nativeMipChainUpload,
 } from "../../../materials/ue2/babylon/samplerTextures";
 import { TEXTURE_SAMPLING_CONSTANTS } from "../../../materials/ue2/model/constants/textureSamplingConstants";
-import { lightmapStageColourOperation, type LightmapColourOperation } from "../../../environment/model/nativeDrawLightingStates";
+import type { LightmapColourOperation } from "../../../environment/model/nativeDrawLightingStates";
+import { bspStageColourOperation } from "./bspDrawStage";
 import { bspLightmapSlot } from "../../../environment/model/bspLightmapSelection";
 import type { NativeBspNodeRange, NativeBspSection } from "../nativeBspResources";
 import type { BspLightmapPageSource } from "../../../environment/model/bspLightmapSelection";
@@ -128,7 +129,6 @@ interface BoundChunk {
 }
 
 const lightmapHourOutsideDayReason = "lightmap-hour-outside-day";
-const colourModifierClass = "Engine.ColorModifier";
 const compressedLightmapFormat = "DXT1";
 const lightmapAddress = TEXTURE_SAMPLING_CONSTANTS.lightmapAddress.runtimeDefault;
 const rebuiltCompositeUpload: LightmapPageUpload = { format: "rgba8-single-mip-rebuilt", reason: null };
@@ -144,11 +144,6 @@ function textureSlots(model: TileLightingModel, hour: number): LightmapTextureSl
     const childCount = model.texturePageStart[texture + 1]! - model.texturePageStart[texture]!;
     return { texture, childCount, sunAffectedSlot: isHourOfDay(hour) ? bspLightmapSlot(hour, childCount, true) : null };
   });
-}
-
-export function lightmapColourOperationOf(loaded: LoadedNativeMaterial): LightmapColourOperation {
-  const rootClass = loaded.program.nodes.find(node => node.id === loaded.program.root)?.class;
-  return lightmapStageColourOperation(rootClass === colourModifierClass);
 }
 
 function lightmapLightingFor(operation: LightmapColourOperation): LightmapLighting {
@@ -229,7 +224,7 @@ export function bindTileLighting(settings: TileLightingSettings): TileLightingBi
     if (plan.kind === "gap") return unbound("lighting-gap", [plan.reason]);
     if (programMaterialId === null) return unbound("program-unconverted", []);
     const loaded = await programFor(programMaterialId, signal);
-    const colourOperation = plan.kind === "lightmapped" ? lightmapColourOperationOf(loaded) : null;
+    const colourOperation = plan.kind === "lightmapped" ? bspStageColourOperation(loaded) : null;
     const nativeMaterial = createNativeMaterial(scene, loaded, { sessionSeed: settings.sessionSeed,
       lighting: colourOperation === null ? "unlit" : lightmapLightingFor(colourOperation) });
     const inspected = nativeMaterial.inspect();

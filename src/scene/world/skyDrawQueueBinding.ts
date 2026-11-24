@@ -1,6 +1,7 @@
 import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { SubMesh } from "@babylonjs/core/Meshes/subMesh";
 import { setSubMeshQueueRank } from "../../runtime/transparentRenderingOrder";
+import type { DrawCullMode } from "../../shared/drawCullMode";
 import { indexBlockReorderTarget } from "./bspVisibility/babylonTileVisibilityTargets";
 import { sameOrder, type IndexBlock, type TranslucentSectionTarget } from "./bspVisibility/bindTileVisibility";
 import type { SkyLevelVisibilityFrame, SkyLevelVisibilityModel } from "./bspVisibility/core/skyLevelVisibilityFrame";
@@ -8,25 +9,27 @@ import type { SkyLevelVisibilityFrame, SkyLevelVisibilityModel } from "./bspVisi
 export interface SkyPartMesh {
   readonly mesh: Mesh;
   readonly sourceReference: string | null;
+  readonly passTwoSided: boolean;
+  materialIndexOfCull(cull: DrawCullMode): number;
 }
 
 export interface SkyDrawQueueBinding {
   apply(frame: SkyLevelVisibilityFrame): boolean;
   hide(): void;
+  readonly partPassTwoSided: readonly boolean[];
   readonly appliedRunCount: number;
   readonly orderWrites: number;
 }
 
 interface BoundSkyPart {
-  readonly mesh: Mesh;
+  readonly part: SkyPartMesh;
   readonly target: TranslucentSectionTarget;
 }
 
-const firstMaterialIndex = 0;
 const firstVertex = 0;
 
 function runOrderKey(frame: SkyLevelVisibilityFrame): string {
-  return frame.runs.map(run => `${run.part}:${run.nodes.join(",")}`).join("|");
+  return frame.runs.map(run => `${run.part}:${run.cull}:${run.nodes.join(",")}`).join("|");
 }
 
 function partIndexEnd(model: SkyLevelVisibilityModel, part: number): number {
@@ -40,11 +43,11 @@ function partIndexEnd(model: SkyLevelVisibilityModel, part: number): number {
 function bindSkyPart(meshes: readonly SkyPartMesh[], sourceMaterial: string, part: number, model: SkyLevelVisibilityModel): BoundSkyPart {
   const matches = meshes.filter(entry => entry.sourceReference?.toLowerCase() === sourceMaterial.toLowerCase());
   if (matches.length !== 1) throw new Error(`Shared sky part ${part} ${sourceMaterial} matches ${matches.length} meshes, not 1.`);
-  const { mesh } = matches[0]!, indexEnd = partIndexEnd(model, part);
+  const partMesh = matches[0]!, { mesh } = partMesh, indexEnd = partIndexEnd(model, part);
   if (mesh.getTotalIndices() < indexEnd) throw new Error(`${mesh.name} holds ${mesh.getTotalIndices()} indices, fewer than the ${indexEnd} its part ${part} ranges reach.`);
   const target = indexBlockReorderTarget(mesh);
   if (typeof target === "string") throw new Error(`Shared sky part ${part}: ${target}, so its draw queue cannot be rewritten.`);
-  return { mesh, target };
+  return { part: partMesh, target };
 }
 
 export function bindSkyDrawQueue(meshes: readonly SkyPartMesh[], partSourceMaterials: readonly string[], model: SkyLevelVisibilityModel): SkyDrawQueueBinding {
@@ -63,10 +66,10 @@ export function bindSkyDrawQueue(meshes: readonly SkyPartMesh[], partSourceMater
       const key = runOrderKey(frame);
       if (key === lastKey) return false;
       lastKey = key;
-      const runsOfPart = parts.map(() => [] as { rank: number; nodes: readonly number[] }[]);
-      frame.runs.forEach((run, rank) => runsOfPart[run.part]!.push({ rank, nodes: run.nodes }));
-      parts.forEach(({ mesh, target }, part) => {
-        const runs = runsOfPart[part]!;
+      const runsOfPart = parts.map(() => [] as { rank: number; cull: DrawCullMode; nodes: readonly number[] }[]);
+      frame.runs.forEach((run, rank) => runsOfPart[run.part]!.push({ rank, cull: run.cull, nodes: run.nodes }));
+      parts.forEach(({ part: partMesh, target }, part) => {
+        const runs = runsOfPart[part]!, { mesh } = partMesh;
         mesh.isVisible = runs.length > 0;
         if (runs.length === 0) return;
         const nodeOrder = Int32Array.from(runs.flatMap(run => run.nodes));
@@ -80,7 +83,7 @@ export function bindSkyDrawQueue(meshes: readonly SkyPartMesh[], partSourceMater
         let indexStart = 0;
         for (const run of runs) {
           const indexCount = run.nodes.reduce((sum, node) => sum + blockOfNode(node).indexCount, 0);
-          setSubMeshQueueRank(new SubMesh(firstMaterialIndex, firstVertex, vertexCount, indexStart, indexCount, mesh), run.rank);
+          setSubMeshQueueRank(new SubMesh(partMesh.materialIndexOfCull(run.cull), firstVertex, vertexCount, indexStart, indexCount, mesh), run.rank);
           indexStart += indexCount;
         }
       });
@@ -88,10 +91,11 @@ export function bindSkyDrawQueue(meshes: readonly SkyPartMesh[], partSourceMater
       return true;
     },
     hide() {
-      for (const { mesh } of parts) mesh.isVisible = false;
+      for (const { part } of parts) part.mesh.isVisible = false;
       lastKey = null;
       appliedRunCount = 0;
     },
+    partPassTwoSided: parts.map(({ part }) => part.passTwoSided),
     get appliedRunCount() { return appliedRunCount; },
     get orderWrites() { return orderWrites; },
   };

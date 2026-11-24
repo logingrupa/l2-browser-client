@@ -1,4 +1,5 @@
 import { LoadAssetContainerAsync } from "@babylonjs/core/Loading/sceneLoader";
+import { MultiMaterial } from "@babylonjs/core/Materials/multiMaterial";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
@@ -10,13 +11,12 @@ import { drawNativeSessionSeed } from "../../assets/native/nativeSessionSeed";
 import { loadNativeMaterial } from "../../materials/ue2/babylon/loadNativeMaterial";
 import type { NativeMaterialUniforms } from "../../materials/ue2/babylon/material";
 import { indexNone } from "./bspVisibility/core/bspNodeArrays";
-import { BLEND_CONSTANTS } from "../../materials/ue2/model/constants/blendConstants";
+import { skySectionCullClassesOfParts, type SkySectionCullClass } from "./bspVisibility/core/skyLevelVisibilityFrame";
 import { sharedSkyVisibilityRules, type SharedSkyDepthClear } from "./bspVisibility/sharedSkyVisibilityRules";
 import { validateSectionGlb } from "./loadNativeSection";
 import { readSharedSkySource, type NativeSharedSkySource } from "./nativeSharedSkySource";
 import { bindNativeSkyLibraryMaterials, loadNativeSkyMaterialsListing, type NativeSkyLibraryBinding } from "./nativeSkyLibraryMaterials";
-import { driveNativeSkyVisibility, loadNativeSkyVisibility, type NativeSkyVisibilityDriver } from "./nativeSkyVisibility";
-import { readNativeSourceReference } from "./nativeSourceReference";
+import { driveNativeSkyVisibility, loadNativeSkyVisibility, type LoadedNativeSkyVisibility, type NativeSkyVisibilityDriver } from "./nativeSkyVisibility";
 import type { SkyEnvironmentColourSources } from "./skyEnvironmentColours";
 
 export const sharedSkyViewGateUnresolvedReason = "shared-sky-view-gate-unresolved";
@@ -53,6 +53,13 @@ export function worldGroupDepthClear(clear: SharedSkyDepthClear, engine: Abstrac
 function requireSkyMesh(mesh: AbstractMesh): Mesh {
   if (!(mesh instanceof Mesh)) throw new Error(`${mesh.name} is not a Mesh, so its sky draw queue cannot be rewritten.`);
   return mesh;
+}
+
+function sectionCullClassesOf(visibility: LoadedNativeSkyVisibility | null): (sourceReference: string | null) => readonly SkySectionCullClass[] | null {
+  if (visibility === null) return () => null;
+  const classesOfPart = skySectionCullClassesOfParts(visibility.model);
+  const classesOfSource = new Map(visibility.partSourceMaterials.map((sourceMaterial, part) => [sourceMaterial.toLowerCase(), classesOfPart[part]!] as const));
+  return sourceReference => (sourceReference === null ? null : classesOfSource.get(sourceReference.toLowerCase()) ?? null);
 }
 
 function viewGateGaps(viewTrigger: SharedSkyViewTrigger | null, mainView: SharedSkyMainViewTrigger | null): string[] {
@@ -97,15 +104,16 @@ export async function createNativeSkyPresentation(scene: Scene, signal: AbortSig
     if (skyMeshes.length !== source.materialRoots || skyMeshes.some(mesh => !mesh.material)) {
       throw new Error(`Shared sky requires one material mesh for each of its ${source.materialRoots} material roots.`);
     }
-    const partMeshes = skyMeshes.map(mesh => ({ mesh: requireSkyMesh(mesh), sourceReference: readNativeSourceReference(mesh.material) }));
     const listing = await loadNativeSkyMaterialsListing(source.snapshot, signal);
-    libraryBinding = await bindNativeSkyLibraryMaterials({ scene, meshes: skyMeshes, listing, sessionSeed: drawNativeSessionSeed(), materialUniforms: skyMaterialUniforms,
-      environmentColours, loadProgram: loadNativeMaterial, signal });
     const visibility = await loadNativeSkyVisibility(source, signal);
+    libraryBinding = await bindNativeSkyLibraryMaterials({ scene, meshes: skyMeshes, listing, sectionCullClasses: sectionCullClassesOf(visibility),
+      sessionSeed: drawNativeSessionSeed(), materialUniforms: skyMaterialUniforms, environmentColours, loadProgram: loadNativeMaterial, signal });
+    const partMeshes = libraryBinding.drawParts.map(part => ({ mesh: requireSkyMesh(part.mesh), sourceReference: part.sourceReference, passTwoSided: part.passTwoSided,
+      materialIndexOfCull: part.materialIndexOfCull }));
     visibilityDriver = visibility === null ? null : driveNativeSkyVisibility(scene, partMeshes, visibility);
   } catch (error) { container.dispose(); root.dispose(); throw error; }
-  const materials = [...new Set(skyMeshes.map(mesh => mesh.material!))];
-  for (const material of materials) { material.fogEnabled = false; material.backFaceCulling = BLEND_CONSTANTS.sharedSkyBackFaceCulling.runtimeDefault; }
+  const materials = [...new Set(skyMeshes.flatMap(mesh => mesh.material instanceof MultiMaterial ? mesh.material.subMaterials : [mesh.material]))];
+  for (const material of materials) if (material) material.fogEnabled = false;
   skyMeshes.forEach((mesh, index) => { if (libraryBinding.surfaces[index]!.status !== "library-compiled") mesh.material!.disableDepthWrite = true; });
   const skySet = new Set(skyMeshes), worldGroups = new Map<AbstractMesh, number>();
   const rootPosition = root.position.clone();
