@@ -1,7 +1,7 @@
 import { HOURLY_LIGHTING_CONSTANTS } from "./hourlyLightingEngineConstants";
 
 export type NativeLitSurface = "bsp" | "terrain" | "staticMesh" | "actor";
-export type AmbientSource = "baked-into-compressed-lightmap" | "baked-into-vertex-colour" | "render-state-ambient";
+export type AmbientSource = "baked-into-compressed-lightmap-and-sun-zone-tfactor" | "baked-into-vertex-colour" | "render-state-ambient";
 
 export interface NativeDrawLightingState {
   readonly deviceLighting: boolean;
@@ -17,8 +17,8 @@ export type LightmapColourOperation =
 const { globalModulationImageDefault, lightmapModulateOperation } = HOURLY_LIGHTING_CONSTANTS;
 
 export const nativeDrawLightingStates: Readonly<Record<NativeLitSurface, NativeDrawLightingState>> = {
-  bsp: { deviceLighting: false, colourVertex: false, ambientSource: "baked-into-compressed-lightmap",
-    evidence: "BSP draw 0x10668ac0 calls EnableLighting(0, 0, arg3, lightmap, viewMode == 7, FSphere(0)); the compressed child already carries the ambient (bsp-compressed-choice)" },
+  bsp: { deviceLighting: false, colourVertex: false, ambientSource: "baked-into-compressed-lightmap-and-sun-zone-tfactor",
+    evidence: "BSP draw 0x10668ac0 calls EnableLighting(0, 0, arg3, lightmap, viewMode == 7, FSphere(0)); the compressed child carries the baked ambient (bsp-compressed-choice), and FBspDrawList::Render 0x1066aa70 wraps a draw whose nodes all have a bSunAffect zone in Transient.ColorModifier0 with Color = GetBSPAmbientColor(hour), a TFACTOR stage 0x1000f210 of MODULATE2X under a non-ColorModifier root (RM-31 bsp-cull-and-colormod.json 7dbad8c7, verified-bsp-cull-and-colormod.md)" },
   terrain: { deviceLighting: false, colourVertex: true, ambientSource: "baked-into-vertex-colour",
     evidence: "terrain renderer 0x10734190 calls EnableLighting(0, 1, 1, 0, 0, sphere); SetIntensityMap 0x10729bc0 adds TerrainAmbient >> 1 into the vertex colour (d3d-terrain-caller, terrain-vertex-colour)" },
   staticMesh: { deviceLighting: true, colourVertex: true, ambientSource: "render-state-ambient",

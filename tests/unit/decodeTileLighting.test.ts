@@ -4,6 +4,11 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { Scene } from "@babylonjs/core/scene";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { hourlyEnvironmentAt } from "../support/hourlyLightingInputsFixture";
+import { sunAffectAttributeName } from "../../src/materials/ue2/babylon/fragmentChain";
+import {
+  bspAmbientAlphaUnstagedReason, bspAmbientSamplerUnreplayedReason, bspAmbientStageOrderUnresolvedReason,
+} from "../../src/scene/world/lighting/bspSectionDraw";
 import { Constants } from "@babylonjs/core/Engines/constants";
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { inspectNativeSampler } from "../../src/materials/ue2/babylon/samplerTextures";
@@ -149,7 +154,15 @@ describe("planLightmapSections", () => {
     expect(sunAffected).toMatchObject({ kind: "lightmapped", lightmapTexture: 0, nativeRenderSection: 0, sunAffectedNodes: [10] });
     expect(Array.from(sunAffected?.kind === "lightmapped" ? sunAffected.lightmapCoordinates : [])).toEqual([0.25, 0.5, 0.75, 0.5, 0.75, 0.75, 0.25, 0.75]);
     expect(sheltered).toMatchObject({ kind: "lightmapped", lightmapTexture: 1, nativeRenderSection: 1, sunAffectedNodes: [] });
-    expect(unlit).toEqual({ kind: "unlit", chunkId: "chunk-0-0", primitive: 2, reason: "section-unlit" });
+    expect(unlit).toEqual({ kind: "unlit", chunkId: "chunk-0-0", primitive: 2, reason: "section-unlit", nativeRenderSection: 2,
+      sunAffect: { status: "placed", sunAffectedNodes: [], nodeCount: 1, vertexWeights: new Float32Array(3) } });
+  });
+
+  it("weights the vertices of sun-affected node ranges 1 for the BSPAmbient wrapper, on unlit sections too", () => {
+    const allSun = decoded(replaceArray(tileLightingArrays(), "LMNR.sunAffect", [1, 0, 1]));
+    const [sunAffected, sheltered, unlit] = planSectionsWithoutComposition(allSun, [plainChunk()]);
+    expect([sunAffected, sheltered].map(plan => (plan?.kind === "lightmapped" ? [...plan.sunAffectWeights] : null))).toEqual([[1, 1, 1, 1], [0, 0, 0]]);
+    expect(unlit).toMatchObject({ kind: "unlit", sunAffect: { status: "placed", sunAffectedNodes: [12], nodeCount: 1, vertexWeights: new Float32Array([1, 1, 1]) } });
   });
 
   it("lists the sun-affected nodes of each section from the LMNR row of each node range", () => {
@@ -186,7 +199,8 @@ describe("bindTileLighting", () => {
     const chunk: TileLightingBspChunk = { chunkId: "chunk-0-0", chunkOrdinal: 0, sections, nodeRanges, meshes };
     let environment = environmentAtHour(1);
     const binding = bindTileLighting({ scene, model: tileLightingModel(), sessionSeed: 1, environment: () => environment,
-      levelSeconds: () => 0, fog: () => FOG_DISABLED, visibility: null, loadProgram: async () => loaded, ...inThreadLightmapRebuild() });
+      levelSeconds: () => 0, fog: () => FOG_DISABLED, visibility: null, bspAmbient: () => hourlyEnvironmentAt(13).bspAmbient, loadProgram: async () => loaded,
+      ...inThreadLightmapRebuild() });
     await binding.addChunk(chunk);
     const pagesAtOne = binding.inspection().sections.map(section => section.page);
     expect(binding.inspection().sections.map(section => section.status)).toEqual(["library-compiled", "library-compiled", "program-unconverted"]);
@@ -201,7 +215,12 @@ describe("bindTileLighting", () => {
     expect(binding.inspection().textureSlots).toEqual([{ texture: 0, childCount: 8, sunAffectedSlot: 4 }, { texture: 1, childCount: 1, sunAffectedSlot: 0 }]);
     expect(binding.inspection()).toMatchObject({ sunAffectedSectionCount: 1, lightmapUploads: { compressedChild: { format: "rgba8-mip0-cpu-decoded", reason: TEXTURE_COMPRESSION_BC_UNAVAILABLE_REASON } } });
     expect(binding.inspection().sections.map(section => [section.sunAffect, section.colourOperation?.operation ?? null, section.reasons])).toEqual([
-      [true, "global-modulation", ["d3d-device-live-state"]], [false, "global-modulation", ["d3d-device-live-state"]], [null, null, ["section-unlit"]]]);
+      [true, "global-modulation", ["d3d-device-live-state", bspAmbientSamplerUnreplayedReason, bspAmbientStageOrderUnresolvedReason, bspAmbientAlphaUnstagedReason]],
+      [false, "global-modulation", ["d3d-device-live-state"]], [null, null, ["section-unlit"]]]);
+    expect(binding.inspection().sections.map(section => [section.sunNodes, section.sunZoneAmbient, section.nativeRenderSection]))
+      .toEqual([["every-node", true, 0], ["no-node", false, 1], [null, false, 2]]);
+    expect(meshes[0]!.getVerticesData(sunAffectAttributeName)).toEqual(new Float32Array([1, 1, 1, 1]));
+    expect(meshes[1]!.getVerticesData(sunAffectAttributeName)).toBeNull();
     expect(binding.inspection().lightmapHourGap).toBeNull();
     const boundLightmapPages = () => meshes[0]!.material!.getActiveTextures().map(texture => texture.name).filter(name => name.startsWith("Tile lightmap page"));
     expect(boundLightmapPages()).toEqual(["Tile lightmap page 4"]);
@@ -239,7 +258,8 @@ describe("bindTileLighting", () => {
     const meshes = convertedMeshes(scene, loaded.materialId);
     const model = tileLightingModel();
     const binding = bindTileLighting({ scene, model, sessionSeed: 1, environment: () => environmentAtHour(13),
-      levelSeconds: () => 0, fog: () => FOG_DISABLED, visibility: null, loadProgram: async () => loaded, ...inThreadLightmapRebuild() });
+      levelSeconds: () => 0, fog: () => FOG_DISABLED, visibility: null, bspAmbient: () => hourlyEnvironmentAt(13).bspAmbient, loadProgram: async () => loaded,
+      ...inThreadLightmapRebuild() });
     await binding.addChunk({ chunkId: "chunk-0-0", chunkOrdinal: 0, sections, nodeRanges, meshes });
     const lightmap = meshes[0]!.material!.getActiveTextures().find(texture => texture.name === "Tile lightmap page 4")!;
     expect(uploads.slice(0, 2)).toEqual(model.pages[4]!.levels.map((level, levelIndex) =>
@@ -275,7 +295,7 @@ describe("bindTileLighting", () => {
     const originalMaterials = meshes.map(mesh => mesh.material);
     let releaseProgram: (() => void) | null = null;
     const binding = bindTileLighting({ scene, model: tileLightingModel(), sessionSeed: 1,
-      environment: () => environmentAtHour(1), levelSeconds: () => 0, fog: () => FOG_DISABLED, visibility: null,
+      environment: () => environmentAtHour(1), levelSeconds: () => 0, fog: () => FOG_DISABLED, visibility: null, bspAmbient: () => hourlyEnvironmentAt(1).bspAmbient,
       loadProgram: (_materialId, signal) => new Promise((_resolve, reject) => { releaseProgram = () => reject(signal.reason); }), ...inThreadLightmapRebuild() });
     const adding = binding.addChunk({ chunkId: "chunk-0-0", chunkOrdinal: 0, sections, nodeRanges, meshes });
     await vi.waitFor(() => expect(releaseProgram).not.toBeNull());

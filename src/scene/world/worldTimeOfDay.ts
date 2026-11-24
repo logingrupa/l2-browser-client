@@ -41,6 +41,7 @@ export interface HourlyEnvironmentLighting {
   readonly staticMeshAmbient: EnvironmentResult<RgbBytes>;
   readonly staticMeshLight: EnvironmentResult<NativePlane>;
   readonly actorAmbient: EnvironmentResult<RgbBytes>;
+  readonly bspAmbient: EnvironmentResult<RgbBytes>;
 }
 
 export interface RunningWorldTimeOfDay {
@@ -105,7 +106,7 @@ export function startWorldTimeOfDay(scene: Scene, timeTables: NativeTimeTablesEx
         terrainAmbient: environmentColour(tables, blend, "TerrainAmbient", hour), terrainLight: environmentLightPlane(tables, blend, "HSVTerrainLight", hour),
         staticMeshAmbient: environmentColour(tables, blend, "StaticMeshAmbient", hour),
         staticMeshLight: environmentLightPlane(tables, blend, "HSVStaticMeshLight", hour),
-        actorAmbient: environmentColour(tables, blend, "ActorAmbient", hour) };
+        actorAmbient: environmentColour(tables, blend, "ActorAmbient", hour), bspAmbient: environmentColour(tables, blend, "BSPAmbient", hour) };
     },
     dispose() {
       if (disposed) return;

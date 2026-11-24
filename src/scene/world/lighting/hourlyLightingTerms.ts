@@ -36,7 +36,8 @@ export interface HourlyLightingTerms {
     readonly serializedInstanceColour: "serialized instance colours are cache data, not the runtime result";
   };
   readonly actor: { readonly drawState: NativeDrawLightingState; readonly ambient: HourlyAmbientInspection };
-  readonly bsp: { readonly drawState: NativeDrawLightingState };
+  readonly bsp: { readonly drawState: NativeDrawLightingState;
+    readonly sunZoneAmbient: { readonly colour: EnvironmentResult<RgbBytes>; readonly condition: typeof bspSunZoneAmbientCondition } };
   readonly terrainDrawState: NativeDrawLightingState;
   readonly dynamicLights: { readonly applied: false; readonly reasons: readonly ["d3d-device-live-state", "ma-temporal-light-types"] };
   readonly device: {
@@ -53,6 +54,7 @@ export interface HourlyLightingTerms {
 const staticMeshInstanceColourCondition = "inferred from the D3D9 fixed-function contract (RM-10), not GPU output: COLOR0 of each lit placement is its RM-19 ordinary CPU colour, with the RM-10 hourly CPU colour saturating-added when the actor touches a sun-affected zone and has hourly entries (RM-20), and zero without a static mesh instance when no touched zone is sun-affected (a sun-affected one without an instance stays static-mesh-level-of-detail-unresolved, since its LOD 2 draw adds the sun-plane term): every ordinary light whose mask sets a bit resolved (not LightType 7, effect 0 or 12, no time-varying colour), the staged ScaleGlow and LocalToWorld (normals take SafeNormal of its 3x3 with W 0 at any scale, RM-27), a vertex stream sidecar with source positions whose vertex count equals the light list; a light with bDynamicLight, bLightChanged or bDeleteMe (dyn +0x24 or +0x28) adds nothing to the ordinary or the hourly term, as the RM-19 builders 0x10677fa0 and 0x10679960 skip it; the shader adds the placement ambient and clamps per vertex, then MODULATE2X; COLOR0 takes that gated rebuild, not the serialized cache (static-mesh-light-changed-clearing), because RM-20 left unresolved whether bLightChanged clears in normal play and whether the first render rebuilds ordinary at all";
 const staticMeshAuthoredColourCondition = "both authored colour streams are white on every lit placement, so COLOR1 is 1 whatever the selector, device+0x4244 bit 0x02 or mesh+0x188 choose";
 const sunAffectedActorCondition = "an actor with bSunAffect (actor +0x13c bit 0, set by UpdateRenderData when a touched zone is sun-affected); other static mesh actors draw FColor(max touched-zone AmbientVector + AmbientGlow / 255) >> 1 (RM-20) and other actors are actor-unhourly-ambient-unresolved";
+const bspSunZoneAmbientCondition = "the TFACTOR of the Transient.ColorModifier0 wrapper on a BSP draw whose nodes all have a bSunAffect zone (LevelInfo fallback); it multiplies a non-ColorModifier root at MODULATE2X per node through the sun-affect vertex weight, and an authored ColorModifier colour wins over it (RM-31; bsp-ambient-sampler-unreplayed, bsp-ambient-stage-order-unresolved, bsp-ambient-alpha-unstaged)";
 const { staticMeshSunTermLevelOfDetail } = HOURLY_LIGHTING_CONSTANTS;
 const deviceLiveState = (evidence: string): UnresolvedDeviceFact => ({ status: "unresolved", reason: "d3d-device-live-state", evidence });
 
@@ -97,7 +99,7 @@ export function hourlyLightingTerms(environment: HourlyEnvironmentLighting): Hou
     },
     actor: { drawState: nativeDrawLightingStates.actor,
       ambient: ambientInspection(environment.actorAmbient, sunAffectedActorCondition, hourlyAmbient => actorAmbientLight(hourlyAmbient, true)) },
-    bsp: { drawState: nativeDrawLightingStates.bsp },
+    bsp: { drawState: nativeDrawLightingStates.bsp, sunZoneAmbient: { colour: environment.bspAmbient, condition: bspSunZoneAmbientCondition } },
     terrainDrawState: nativeDrawLightingStates.terrain,
     dynamicLights: { applied: false, reasons: ["d3d-device-live-state", "ma-temporal-light-types"] },
     device: {

@@ -165,11 +165,11 @@ describe("attachTileLighting", () => {
     const scene = new Scene(engine);
     const observersBefore = scene.onBeforeRenderObservable.observers.length;
     const unprovided = await attachTileLighting(scene, lightingTileManifest(), null, new AbortController().signal);
-    expect(unprovided.inspection()).toEqual({ gap: "environment-time-of-day-unprovided" });
+    expect(unprovided.inspection()).toEqual({ gap: "environment-time-of-day-unprovided", bspDrawGap: "bsp-section-poly-flags-unstaged" });
     expect(unprovided.skyMaterialUniforms).toBeNull();
     provideWorldTimeOfDay(scene, { status: "gap", reason: "environment-time-tables-unstaged", detail: "not staged" });
     const unstaged = await attachTileLighting(scene, lightingTileManifest(), null, new AbortController().signal);
-    expect(unstaged.inspection()).toEqual({ gap: "environment-time-tables-unstaged" });
+    expect(unstaged.inspection()).toEqual({ gap: "environment-time-tables-unstaged", bspDrawGap: "bsp-section-poly-flags-unstaged" });
     expect(scene.onBeforeRenderObservable.observers.length).toBe(observersBefore);
     scene.dispose();
     engine.dispose();

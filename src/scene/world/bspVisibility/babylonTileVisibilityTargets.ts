@@ -8,8 +8,11 @@ import { worldPositionToSource } from "../../../world/sourceFrame";
 import type { NativeBspNodeRange, NativeBspSection } from "../nativeBspResources";
 import type { NativeModelInstance } from "../nativeModelPlacements";
 import type { NativeTileChunkPlacement } from "../nativeTileChunkManifest";
+import type { SceneCullMode } from "../../../shared/drawCullMode";
+import { sceneCullModeOfScene } from "./core/bspDrawCullMode";
 import { memberKindStaticMesh, type BspVisibilityModel } from "./core/decodeBspVisibility";
-import type { ViewPose } from "./core/nativeViewFrustum";
+import { nativeSceneMatrices, type ViewPose } from "./core/nativeViewFrustum";
+import { committedBspWalkRules } from "./sharedSkyVisibilityRules";
 import type { ChunkVisibilityTargets, IndexBlock, TileViewSource, TranslucentSectionTarget, VisibilityTarget } from "./bindTileVisibility";
 
 export interface TileVisibilityBspMeshes {
@@ -37,13 +40,18 @@ function sourceVector(world: Vector3): SourceVector {
 
 export function cameraViewPose(scene: Scene): ViewPose | null {
   const camera = scene.activeCamera;
-  if (camera === null || camera.mode !== Camera.PERSPECTIVE_CAMERA) return null;
+  if (!camera || camera.mode !== Camera.PERSPECTIVE_CAMERA) return null;
   const engine = scene.getEngine(), aspectRatio = engine.getAspectRatio(camera);
   const horizontalFieldOfView = camera.fovMode === Camera.FOVMODE_HORIZONTAL_FIXED ? camera.fov : 2 * Math.atan(Math.tan(camera.fov / 2) * aspectRatio);
   return { position: sourceVector(camera.globalPosition),
     forward: normalizeVector(sourceVector(camera.getDirection(Vector3.Forward(scene.useRightHandedSystem)))),
     up: normalizeVector(sourceVector(camera.getDirection(Vector3.Up()))), horizontalFieldOfView,
     viewportWidth: engine.getRenderWidth() * camera.viewport.width, viewportHeight: engine.getRenderHeight() * camera.viewport.height };
+}
+
+export function cameraSceneCullMode(scene: Scene): SceneCullMode | null {
+  const pose = cameraViewPose(scene), { frustum } = committedBspWalkRules;
+  return pose === null ? null : sceneCullModeOfScene(nativeSceneMatrices(pose, frustum.nearClip, frustum.farClip));
 }
 
 export function sceneTileViewSource(scene: Scene): TileViewSource {

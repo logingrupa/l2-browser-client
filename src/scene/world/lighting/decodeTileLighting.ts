@@ -32,6 +32,7 @@ export interface TileLightingModel {
   readonly textureCount: number;
   readonly texturePageStart: Uint32Array;
   readonly pages: readonly TileLightmapPage[];
+  readonly sectionPolyFlags: Uint32Array;
   readonly nodeRanges: readonly TileLightmapNodeRange[];
   readonly records: TileLightingRecords;
   readonly hourly: HourlyLightingInputs;
@@ -117,10 +118,13 @@ export function decodeTileLighting(assetJson: unknown, payloadBytes: Uint8Array)
   requireLightingInput(texturePageStart.length >= 1, "LMTX.pageStart is empty.");
   const textureCount = texturePageStart.length - 1;
   requireLightingInput(payload.uint32("LMTX.recordStart").length === textureCount + 1, "LMTX.recordStart and LMTX.pageStart disagree on the texture count.");
-  requireTextureIndices("LMSC.lightmapTexture", payload.int32("LMSC.lightmapTexture"), textureCount, true);
+  const sectionLightmapTextures = payload.int32("LMSC.lightmapTexture"), sectionPolyFlags = payload.uint32("LMSC.polyFlags");
+  requireTextureIndices("LMSC.lightmapTexture", sectionLightmapTextures, textureCount, true);
+  requireCount("LMSC.polyFlags", sectionPolyFlags.length, sectionLightmapTextures.length);
   const pages = decodePages(payload, textureCount, texturePageStart);
   const recordsDocument = readTileLightingRecordsDocument(payload.uint8("RECS.canonicalJson"));
   const records = decodeTileLightingRecords(recordsDocument), hourly = decodeHourlyLightingInputs(payload, recordsDocument);
   requireRebuildInputsMatchPages(hourly, texturePageStart, pages);
-  return { sourceSha256: payload.sourceSha256, textureCount, texturePageStart, pages, nodeRanges: decodeNodeRanges(payload, textureCount), records, hourly };
+  return { sourceSha256: payload.sourceSha256, textureCount, texturePageStart, pages, sectionPolyFlags, nodeRanges: decodeNodeRanges(payload, textureCount), records,
+    hourly };
 }

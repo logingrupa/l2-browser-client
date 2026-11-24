@@ -4,6 +4,7 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { Scene } from "@babylonjs/core/scene";
 import { afterEach, describe, expect, it } from "vitest";
+import { hourlyEnvironmentAt } from "../support/hourlyLightingInputsFixture";
 import { FOG_DISABLED, type LoadedNativeMaterial } from "../../src/materials/ue2/babylon/material";
 import { parseMaterialProgram } from "../../src/materials/ue2/model/materialProgram";
 import { compileMaterialStagePlan } from "../../src/materials/ue2/model/stagePlan";
@@ -104,7 +105,8 @@ async function bindSharedSection(chunkOrdinal: number, visibility: TileLightingV
   const loaded = swatchMaterial(), meshes = sharedSectionMeshes(scene, loaded.materialId);
   let hour = 0;
   const binding = bindTileLighting({ scene, model: sharedSectionModel(undefined, chunkOrdinal), sessionSeed: 1, environment: () => environmentAtHour(hour),
-    levelSeconds: () => 0, fog: () => FOG_DISABLED, visibility, loadProgram: async () => loaded, ...inThreadLightmapRebuild() });
+    levelSeconds: () => 0, fog: () => FOG_DISABLED, visibility, bspAmbient: () => hourlyEnvironmentAt(hour).bspAmbient, loadProgram: async () => loaded,
+    ...inThreadLightmapRebuild() });
   await binding.addChunk({ chunkId: `chunk-${chunkOrdinal}`, chunkOrdinal, sections, nodeRanges, meshes });
   const renderAtHour = (nextHour: number) => {
     hour = nextHour;

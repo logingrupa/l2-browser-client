@@ -8,7 +8,7 @@ describe("native draw lighting states", () => {
   it("adds ambient once per surface: baked into BSP lightmaps and terrain colours, D3DRS_AMBIENT for meshes and actors", () => {
     expect(Object.fromEntries(Object.entries(nativeDrawLightingStates).map(([surface, state]) => [surface, [state.deviceLighting, state.colourVertex, state.ambientSource]])))
       .toEqual({
-        bsp: [false, false, "baked-into-compressed-lightmap"],
+        bsp: [false, false, "baked-into-compressed-lightmap-and-sun-zone-tfactor"],
         terrain: [false, true, "baked-into-vertex-colour"],
         staticMesh: [true, true, "render-state-ambient"],
         actor: [true, false, "render-state-ambient"],

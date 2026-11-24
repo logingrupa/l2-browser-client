@@ -4,6 +4,7 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { Scene } from "@babylonjs/core/scene";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { hourlyEnvironmentAt } from "../support/hourlyLightingInputsFixture";
 import { FOG_DISABLED, type LoadedNativeMaterial } from "../../src/materials/ue2/babylon/material";
 import { parseMaterialProgram } from "../../src/materials/ue2/model/materialProgram";
 import { compileMaterialStagePlan } from "../../src/materials/ue2/model/stagePlan";
@@ -69,7 +70,8 @@ function bindRebuilt(arrays: readonly TypedPayloadFixtureArray[], compose?: Tile
   scenes.push(scene);
   const loaded = swatchMaterial(), rebuild = inThreadLightmapRebuild(), composeRebuiltLightmap = vi.fn(compose ?? rebuild.composeRebuiltLightmap);
   const binding = bindTileLighting({ scene, model: decoded(arrays), sessionSeed: 1, environment: () => ({ hour: 13, hourSource: "server-time", oldType: 0, targetType: 0, weight: 0 }),
-    levelSeconds: () => 0, fog: () => FOG_DISABLED, visibility: null, loadProgram: async () => loaded, rebuildEnvironment: rebuild.rebuildEnvironment, composeRebuiltLightmap });
+    levelSeconds: () => 0, fog: () => FOG_DISABLED, visibility: null, bspAmbient: () => hourlyEnvironmentAt(13).bspAmbient, loadProgram: async () => loaded,
+    rebuildEnvironment: rebuild.rebuildEnvironment, composeRebuiltLightmap });
   return { binding, chunk: boundChunk(scene, loaded.materialId), composeRebuiltLightmap };
 }
 

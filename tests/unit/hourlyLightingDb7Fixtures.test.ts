@@ -96,7 +96,7 @@ describe("DB-7 hourly lighting fixtures through the pure lighting model", () => 
     expect(bspLightmapSlot(hour, childCount, fixtureBoolean(input, "bSunAffect"))).toBe(fixtureNumber(output, "selectedAtlasChild"));
     const ambient = hourlyColour("BSPAmbient", hour);
     expect(ambient).toEqual(fixtureNumbers(input, "GetBSPAmbientColorRGB"));
-    expect(nativeDrawLightingStates.bsp).toMatchObject({ deviceLighting: false, colourVertex: false, ambientSource: "baked-into-compressed-lightmap" });
+    expect(nativeDrawLightingStates.bsp).toMatchObject({ deviceLighting: false, colourVertex: false, ambientSource: "baked-into-compressed-lightmap-and-sun-zone-tfactor" });
   });
 
   it.each(staticAmbientRows)(

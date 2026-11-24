@@ -25,9 +25,10 @@ describe("hourlyLightingTerms", () => {
     expect(terms.actor.ambient).toMatchObject({ status: "resolved", value: ambientOf(rowAt(hour, row => row.surfaceType === "actor")) });
   });
 
-  it("keeps BSP ambient out of the draw and names every device fact and DB-7 item it cannot claim", () => {
+  it("draws the BSP sun-zone TFACTOR from the hourly BSPAmbient beside the baked lightmap ambient and names every device fact and DB-7 item it cannot claim", () => {
     const terms = hourlyLightingTerms(hourlyEnvironmentAt(12));
-    expect(terms.bsp).toEqual({ drawState: expect.objectContaining({ deviceLighting: false, ambientSource: "baked-into-compressed-lightmap" }) });
+    expect(terms.bsp).toEqual({ drawState: expect.objectContaining({ deviceLighting: false, ambientSource: "baked-into-compressed-lightmap-and-sun-zone-tfactor" }),
+      sunZoneAmbient: { colour: hourlyEnvironmentAt(12).bspAmbient, condition: expect.stringContaining("Transient.ColorModifier0") } });
     expect(terms.terrainDrawState).toMatchObject({ deviceLighting: false, colourVertex: true, ambientSource: "baked-into-vertex-colour" });
     expect(terms.staticMesh.colour0).toMatchObject({ drawn: "per-placement-instance-colour", ineligibleReason: "ma-final-static-vertex",
       composition: staticMeshDrawnComposition });

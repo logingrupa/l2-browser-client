@@ -31,7 +31,10 @@ import { worldTimeOfDayFor, type RunningWorldTimeOfDay } from "../worldTimeOfDay
 
 export interface TileLightingGapInspection {
   readonly gap: string;
+  readonly bspDrawGap: typeof bspSectionPolyFlagsUnstagedReason;
 }
+
+export const bspSectionPolyFlagsUnstagedReason = "bsp-section-poly-flags-unstaged";
 
 export interface HourlyLightingInspection {
   readonly terms: HourlyLightingTerms;
@@ -70,7 +73,8 @@ const payloadInvalidReasonPrefix = "lighting-payload-invalid:";
 const millisecondsPerSecond = 1000;
 
 function unboundTileLighting(gap: string): AttachedTileLighting {
-  return { skyMaterialUniforms: null, cameraFog: null, binding: null, addChunk: async () => {}, removeChunk() {}, inspection: () => ({ gap }), dispose() {} };
+  return { skyMaterialUniforms: null, cameraFog: null, binding: null, addChunk: async () => {}, removeChunk() {}, inspection: () => ({ gap, bspDrawGap: bspSectionPolyFlagsUnstagedReason }),
+    dispose() {} };
 }
 
 function startRebuiltLightmapWorker(): Worker {
@@ -141,7 +145,8 @@ export async function attachTileLighting(scene: Scene, manifest: NativeTileManif
   const skyMaterialUniforms = (): NativeMaterialUniforms => ({ ...materialUniforms(), fog: cameraEnvironment.skyFog.fog });
   const rebuiltLightmapComposer = createRebuiltLightmapWorkerComposer(startRebuiltLightmapWorker);
   const binding = bindTileLighting({ scene, model, sessionSeed, environment: () => timeOfDay.sample(),
-    levelSeconds: () => presentationClock.levelSeconds, fog: () => cameraEnvironment.fog, visibility, loadProgram: loadNativeMaterial,
+    levelSeconds: () => presentationClock.levelSeconds, fog: () => cameraEnvironment.fog, visibility, bspAmbient: () => hourlyEnvironment().bspAmbient,
+    loadProgram: loadNativeMaterial,
     rebuildEnvironment: () => rebuildLightEnvironment(timeOfDay, presentationClock.levelSeconds), composeRebuiltLightmap: rebuiltLightmapComposer.compose });
   const staticMeshBinding: StaticMeshLibraryBinding = bindStaticMeshLibraryMaterials({ scene, load: staticMeshMaterials, sessionSeed,
     uniforms: materialUniforms, loadProgram: loadNativeMaterial, lightLists: model.hourly.staticMeshLightLists,

@@ -10,7 +10,13 @@ import {
 } from "../../../materials/ue2/babylon/samplerTextures";
 import { TEXTURE_SAMPLING_CONSTANTS } from "../../../materials/ue2/model/constants/textureSamplingConstants";
 import type { LightmapColourOperation } from "../../../environment/model/nativeDrawLightingStates";
+import type { EnvironmentResult } from "../../../environment/model/nativeEnvironmentColours";
+import type { RgbBytes } from "../../../environment/model/sampleNativeTimeTables";
+import { sunAffectAttributeName } from "../../../materials/ue2/babylon/fragmentChain";
+import type { DrawCullMode, SceneCullMode } from "../../../shared/drawCullMode";
+import { cameraSceneCullMode } from "../bspVisibility/babylonTileVisibilityTargets";
 import { bspStageColourOperation } from "./bspDrawStage";
+import { planBspSectionDraw, type BspSectionDraw, type SectionSunNodes } from "./bspSectionDraw";
 import { bspLightmapSlot } from "../../../environment/model/bspLightmapSelection";
 import type { NativeBspNodeRange, NativeBspSection } from "../nativeBspResources";
 import type { BspLightmapPageSource } from "../../../environment/model/bspLightmapSelection";
@@ -46,6 +52,7 @@ export interface TileLightingSettings {
   readonly levelSeconds: () => number;
   readonly fog: () => FogState;
   readonly visibility: TileLightingVisibility | null;
+  readonly bspAmbient: () => EnvironmentResult<RgbBytes>;
   readonly loadProgram: (materialId: string, signal: AbortSignal) => Promise<LoadedNativeMaterial>;
   readonly rebuildEnvironment: () => RebuildLightEnvironment;
   readonly composeRebuiltLightmap: (request: RebuiltLightmapRequest) => Promise<RebuiltLightmapResult>;
@@ -58,6 +65,9 @@ export interface TileLightingSectionInspection {
   readonly lightmapTexture: number | null;
   readonly nativeRenderSection: number | null;
   readonly sunAffect: boolean | null;
+  readonly sunNodes: SectionSunNodes | null;
+  readonly cull: DrawCullMode | null;
+  readonly sunZoneAmbient: boolean;
   readonly colourOperation: LightmapColourOperation | null;
   readonly page: number | null;
   readonly pageSource: BspLightmapPageSource | null;
@@ -87,6 +97,7 @@ export interface TileLightingInspection {
   readonly gap: null;
   readonly sourceSha256: string;
   readonly environment: WorldEnvironmentSample;
+  readonly bspAmbient: EnvironmentResult<RgbBytes>;
   readonly lightmapHourGap: string | null;
   readonly fog: FogState;
   readonly sectionCount: number;
@@ -114,7 +125,9 @@ interface BoundSection {
   readonly reasons: readonly string[];
   readonly colourOperation: LightmapColourOperation | null;
   readonly nativeMaterial: NativeMaterial | null;
+  readonly draw: BspSectionDraw | null;
   boundPage: number | null;
+  appliedCull: DrawCullMode | null;
 }
 
 interface PreparedSection {
@@ -170,9 +183,20 @@ function applyPreparedSections(prepared: readonly PreparedSection[]): BoundSecti
   for (const { section, mesh } of prepared) {
     if (mesh === null || section.nativeMaterial === null) continue;
     if (section.plan.kind === "lightmapped") mesh.setVerticesData(VertexBuffer.UV2Kind, section.plan.lightmapCoordinates, false, 2);
+    if (section.draw?.sunVertexWeights) mesh.setVerticesData(sunAffectAttributeName, section.draw.sunVertexWeights, false, 1);
     mesh.material = section.nativeMaterial.material;
   }
   return prepared.map(({ section }) => section);
+}
+
+function applySectionDraw(section: BoundSection, sceneCull: SceneCullMode | null, bspAmbient: EnvironmentResult<RgbBytes>): void {
+  const { draw, nativeMaterial } = section;
+  if (draw === null || nativeMaterial === null) return;
+  if (draw.cullsWithScene && sceneCull !== null && section.appliedCull !== sceneCull) {
+    nativeMaterial.setDrawCull(sceneCull);
+    section.appliedCull = sceneCull;
+  }
+  if (draw.sunVertexWeights !== null) nativeMaterial.setBspAmbient(bspAmbient.status === "resolved" ? bspAmbient.value : null);
 }
 
 function lightmapTexture(texture: BaseTexture, name: string): BaseTexture {
@@ -220,26 +244,32 @@ export function bindTileLighting(settings: TileLightingSettings): TileLightingBi
   const prepareSection = async (plan: LightmapSectionPlan, mesh: AbstractMesh, signal: AbortSignal): Promise<PreparedSection> => {
     const programMaterialId = readNativeMaterialProgramPin(mesh.material);
     const unbound = (status: TileLightingSurfaceStatus, reasons: readonly string[]): PreparedSection =>
-      ({ section: { plan, status, programMaterialId, reasons, colourOperation: null, nativeMaterial: null, boundPage: null }, mesh: null });
+      ({ section: { plan, status, programMaterialId, reasons, colourOperation: null, nativeMaterial: null, draw: null, boundPage: null, appliedCull: null }, mesh: null });
     if (plan.kind === "gap") return unbound("lighting-gap", [plan.reason]);
     if (programMaterialId === null) return unbound("program-unconverted", []);
     const loaded = await programFor(programMaterialId, signal);
+    if (loaded.plan.status === "diagnostic") return unbound("library-diagnostic", loaded.plan.reasons);
+    const draw = planBspSectionDraw(loaded, loaded.plan, plan, model.sectionPolyFlags);
+    if (typeof draw === "string") return unbound("lighting-gap", [draw]);
     const colourOperation = plan.kind === "lightmapped" ? bspStageColourOperation(loaded) : null;
     const nativeMaterial = createNativeMaterial(scene, loaded, { sessionSeed: settings.sessionSeed,
-      lighting: colourOperation === null ? "unlit" : lightmapLightingFor(colourOperation) });
+      lighting: colourOperation === null ? "unlit" : lightmapLightingFor(colourOperation), bspDraw: draw.options });
     const inspected = nativeMaterial.inspect();
     if (inspected.status !== "compiled") { nativeMaterial.dispose(); return unbound("library-diagnostic", inspected.reasons); }
     if (!(mesh instanceof Mesh)) { nativeMaterial.dispose(); return unbound("lighting-gap", [`lighting-mesh-not-editable:${mesh.name}`]); }
-    const reasons = colourOperation?.operation === "global-modulation" ? [colourOperation.reason] : [];
-    return { section: { plan, status: "library-compiled", programMaterialId, reasons, colourOperation, nativeMaterial, boundPage: null }, mesh };
+    const reasons = [...(colourOperation?.operation === "global-modulation" ? [colourOperation.reason] : []), ...draw.reasons];
+    return { section: { plan, status: "library-compiled", programMaterialId, reasons, colourOperation, nativeMaterial, draw, boundPage: null,
+      appliedCull: draw.options.cull }, mesh };
   };
   const { visibility } = settings;
   const sortedChunks = () => [...chunks.values()].sort((left, right) => left.chunkOrdinal - right.chunkOrdinal);
   const step = () => {
     const environment = settings.environment(), uniforms = { levelSeconds: settings.levelSeconds(), hour: environment.hour,
       environmentType: environment.targetType, fog: settings.fog() };
+    const sceneCull = cameraSceneCullMode(scene), bspAmbient = settings.bspAmbient();
     for (const chunk of chunks.values()) for (const section of chunk.sections) {
       if (!section.nativeMaterial) continue;
+      applySectionDraw(section, sceneCull, bspAmbient);
       const page = pageAtHour(model, section.plan, environment.hour, sunAffectedNodeVisible(visibility, chunk.chunkOrdinal, section.plan));
       if (page !== null && page !== section.boundPage && section.plan.kind === "lightmapped") {
         section.nativeMaterial.setLightmap(pageTexture(page, section.plan.lightmapTexture));
@@ -285,14 +315,16 @@ export function bindTileLighting(settings: TileLightingSettings): TileLightingBi
         ({ section, sunAffect: sunAffectedNodeVisible(visibility, chunk.chunkOrdinal, section.plan) })));
       const statusCounts = { "library-compiled": 0, "library-diagnostic": 0, "program-unconverted": 0, "lighting-gap": 0 };
       for (const { section } of sections) statusCounts[section.status] += 1;
-      return { gap: null, sourceSha256: model.sourceSha256, environment, lightmapHourGap: lightmapHourGap(environment.hour), fog: settings.fog(), sectionCount: sections.length,
+      return { gap: null, sourceSha256: model.sourceSha256, environment, bspAmbient: settings.bspAmbient(), lightmapHourGap: lightmapHourGap(environment.hour),
+        fog: settings.fog(), sectionCount: sections.length,
         lightmappedSectionCount: sections.filter(({ section }) => section.plan.kind === "lightmapped").length,
         sunAffectedSectionCount: sections.filter(({ sunAffect }) => sunAffect).length, sunAffectNodeSet: sunAffectNodeSetOf(visibility),
         textureSlots: textureSlots(model, environment.hour), lightmapUploads: lightmapPageUploads(scene), textureSources: rebuiltLightmaps.textureSources(), statusCounts,
-        sections: sections.map(({ section: { plan, status, programMaterialId, reasons, colourOperation }, sunAffect }) => {
+        sections: sections.map(({ section: { plan, status, programMaterialId, reasons, colourOperation, draw, nativeMaterial }, sunAffect }) => {
           const page = pageAtHour(model, plan, environment.hour, sunAffect);
           return { chunkId: plan.chunkId, primitive: plan.primitive, lighting: plan.kind, lightmapTexture: plan.kind === "lightmapped" ? plan.lightmapTexture : null,
-            nativeRenderSection: plan.kind === "lightmapped" ? plan.nativeRenderSection : null, sunAffect: plan.kind === "lightmapped" ? sunAffect : null, colourOperation,
+            nativeRenderSection: plan.kind === "gap" ? null : plan.nativeRenderSection, sunAffect: plan.kind === "lightmapped" ? sunAffect : null,
+            sunNodes: draw?.sunNodes ?? null, cull: nativeMaterial?.inspect().bspDraw?.cull ?? null, sunZoneAmbient: draw?.sunVertexWeights != null, colourOperation,
             page, pageSource: page === null ? null : lightmapPageSource(model, page),
             hourPages: plan.kind === "lightmapped" ? lightmapHourPages(model, plan.lightmapTexture) : [],
             status, programMaterialId, reasons: plan.kind === "unlit" ? [plan.reason, ...reasons] : reasons };
