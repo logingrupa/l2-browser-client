@@ -1,6 +1,7 @@
 import { COMBINER_CONSTANTS } from "./constants/combinerConstants";
 import { blendFactorsForMaterial, type MaterialBlend, type ResolvedMaterialBlend } from "./blendTable";
 import { fieldIsUnported, readBooleanField, readEnumOrdinal, readNumberField, readReferenceField, type MaterialReference } from "./materialFieldValues";
+import { colourModifierClass, finalBlendClass, modifierChainBelowHoldsColourModifier } from "./modifierChain";
 import { fadeColourGapReason } from "./modifiers";
 import { programNode, TEXTURE_COORDINATE_MODIFIER_CLASSES, type MaterialProgram, type MaterialProgramNode, type MaterialTextureImage } from "./materialProgram";
 
@@ -218,20 +219,6 @@ function compileMaterialSequence(state: CompileState, node: MaterialProgramNode)
   return fail(state, `material-sequence-items-untyped:${node.id}`);
 }
 
-const colourModifierClass = "Engine.ColorModifier";
-const chainModifierClasses = new Set<string>([colourModifierClass, "Engine.FinalBlend", ...TEXTURE_COORDINATE_MODIFIER_CLASSES]);
-
-function innerModifierChainHoldsColourModifier(program: MaterialProgram, colourModifier: MaterialProgramNode): boolean {
-  let reference = readReferenceField(colourModifier, "Material");
-  for (let depth = 0; depth < maximumCompileDepth && reference.kind === "node"; depth += 1) {
-    const inner = programNode(program, reference.nodeId);
-    if (inner.status !== "reviewed" || !chainModifierClasses.has(inner.class)) return false;
-    if (inner.class === colourModifierClass) return true;
-    reference = readReferenceField(inner, "Material");
-  }
-  return false;
-}
-
 export function rootChainHoldsColourModifier(plan: CompiledMaterialStagePlan): boolean {
   return plan.expression.kind === "modulate";
 }
@@ -259,7 +246,7 @@ function compileNodeExpression(state: CompileState, node: MaterialProgramNode, m
   if (blockingFeature) return fail(state, blockingFeature);
   if (textureCoordinateModifierClasses.has(node.class)) return compileRequired(state, node, "Material", [...modifiers, node.id], depth);
   switch (node.class) {
-    case "Engine.FinalBlend": return compileRequired(state, node, "Material", modifiers, depth);
+    case finalBlendClass: return compileRequired(state, node, "Material", modifiers, depth);
     case "Engine.Shader": return compileShader(state, node, modifiers, depth);
     case "Engine.Texture": return compileTexture(state, node, modifiers);
     case "Engine.Combiner": return compileCombiner(state, node, modifiers, depth);
@@ -269,8 +256,8 @@ function compileNodeExpression(state: CompileState, node: MaterialProgramNode, m
       if (fadeGapReason !== null) return fail(state, fadeGapReason);
       return { kind: "colour-source", colourSourceIndex: addColourSource(state, node, "fade-colour") };
     }
-    case "Engine.ColorModifier": {
-      if (innerModifierChainHoldsColourModifier(state.program, node)) return compileRequired(state, node, "Material", modifiers, depth);
+    case colourModifierClass: {
+      if (modifierChainBelowHoldsColourModifier(state.program, node)) return compileRequired(state, node, "Material", modifiers, depth);
       const colourSourceIndex = addColourSource(state, node, "color-modifier");
       return { kind: "modulate", input: compileRequired(state, node, "Material", modifiers, depth), colourSourceIndex };
     }

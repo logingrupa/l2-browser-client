@@ -1,11 +1,10 @@
 import { describe, expect, it } from "vitest";
 import fixturesText from "../fixtures/environment/bsp-cull-rm31-fixtures.json?raw";
 import { buildFragmentChain } from "../../src/materials/ue2/babylon/fragmentChain";
-import { bspColourModifierStage } from "../../src/materials/ue2/model/bspColourModifierStage";
 import { evaluateColourExpression } from "../../src/materials/ue2/model/combiner";
 import { LIGHTING_CONSTANTS } from "../../src/materials/ue2/model/constants/lightingConstants";
 import { parseMaterialProgram } from "../../src/materials/ue2/model/materialProgram";
-import { compileMaterialStagePlan, type CompiledMaterialStagePlan } from "../../src/materials/ue2/model/stagePlan";
+import { compileMaterialStagePlan, rootChainHoldsColourModifier, type CompiledMaterialStagePlan } from "../../src/materials/ue2/model/stagePlan";
 import {
   enumValue, field, nodeReference, programOf, rawStruct, reviewedNode, swatchTextureNode, swatchTexturePng, textureImageFor, type FixtureProgramNode,
 } from "../support/materialProgramFixture";
@@ -53,20 +52,19 @@ describe("the ColorModifier constant-colour stage (RM-31 0x1000f210)", () => {
     expect(LIGHTING_CONSTANTS.globalModulationModulate2xScale.runtimeDefault).toBe(2);
     const underFinalBlend = compiled("Synthetic.Blend", [finalBlend("Synthetic.Blend", "Synthetic.Modifier"),
       colourModifier("Synthetic.Modifier", "Synthetic.Texture", "55667788", false)]);
-    expect(bspColourModifierStage(underFinalBlend, "modulate2x")).toEqual({ modulation: "modulate2x", sunZoneAmbient: false });
-    expect(statementWith(buildFragmentChain(underFinalBlend, "unlit", bspColourModifierStage(underFinalBlend, "modulate2x")).fragmentSource, "ue2Colour0"))
+    expect(rootChainHoldsColourModifier(underFinalBlend)).toBe(true);
+    expect(statementWith(buildFragmentChain(underFinalBlend, "unlit", { modulation: "modulate2x", sunZoneAmbient: false }).fragmentSource, "ue2Colour0"))
       .toContain("* ue2Colour0.rgb * 2.0");
     expect(singleCase.D3DTSS_COLOROP.value).not.toBe(doubledCase.D3DTSS_COLOROP.value);
     const colourModifierRoot = compiled("Synthetic.Modifier", [colourModifier("Synthetic.Modifier", "Synthetic.Texture", "55667788", false)]);
-    expect(statementWith(buildFragmentChain(colourModifierRoot, "unlit", bspColourModifierStage(colourModifierRoot, "modulate")).fragmentSource, "ue2Colour0"))
+    expect(statementWith(buildFragmentChain(colourModifierRoot, "unlit", { modulation: "modulate", sunZoneAmbient: false }).fragmentSource, "ue2Colour0"))
       .toContain("* ue2Colour0.rgb * 1.0,");
   });
 
   it("adds the sun-zone BSPAmbient stage after the lightmap only for a root chain without a ColorModifier", () => {
     const texture = compiled("Synthetic.Texture", []);
-    const stage = bspColourModifierStage(texture, "modulate2x");
-    expect(stage.sunZoneAmbient).toBe(true);
-    const source = buildFragmentChain(texture, "lightmap-modulate2x", stage).fragmentSource;
+    expect(rootChainHoldsColourModifier(texture)).toBe(false);
+    const source = buildFragmentChain(texture, "lightmap-modulate2x", { modulation: "modulate2x", sunZoneAmbient: true }).fragmentSource;
     expect(source).toContain("uniform vec4 ue2BspAmbient;");
     expect(source).toContain("varying float ue2SunAffectWeight;");
     expect(source).toMatch(/clamp\(ue2Value0\.rgb \* 2\.0 \* texture2D\(ue2Lightmap, [^;]*\.rgb, 0\.0, 1\.0\) \* mix\(vec3\(1\.0\), ue2BspAmbient\.rgb \* 2\.0, ue2SunAffectWeight \* ue2BspAmbient\.a\)/);

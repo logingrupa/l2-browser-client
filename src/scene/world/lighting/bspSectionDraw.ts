@@ -2,7 +2,7 @@ import type { BspDrawOptions, LoadedNativeMaterial } from "../../../materials/ue
 import { passTwoSidedUnderOuterColourModifier } from "../../../materials/ue2/model/blendTable";
 import { rootChainHoldsColourModifier, type CompiledMaterialStagePlan } from "../../../materials/ue2/model/stagePlan";
 import { sectionDrawsWithoutCulling } from "../bspVisibility/core/bspDrawCullMode";
-import { bspDrawColourModifierStage, bspStageColourOperation } from "./bspDrawStage";
+import { bspStageColourOperation, bspStageEligibility } from "./bspDrawStage";
 import type { LightmapSectionPlan, SectionSunAffect } from "./tileLightmapSections";
 
 export type SectionSunNodes = "every-node" | "no-node" | "some-nodes";
@@ -44,14 +44,14 @@ export function planBspSectionDraw(loaded: LoadedNativeMaterial, stagePlan: Comp
   BspSectionDraw | string {
   if (plan.nativeRenderSection < 0 || plan.nativeRenderSection >= sectionPolyFlags.length) return `${renderSectionOutsidePayloadReason}:${plan.nativeRenderSection}`;
   const sunAffect = placedSunAffect(plan), sunNodes = sunNodesOf(sunAffect);
-  const stage = bspDrawColourModifierStage(loaded, stagePlan), operation = bspStageColourOperation(loaded);
-  const wrapperDraws = stage.sunZoneAmbient && sunNodes !== "no-node";
+  const { modulation, rootChainWithoutColourModifier } = bspStageEligibility(loaded, stagePlan), operation = bspStageColourOperation(loaded);
+  const wrapperDraws = rootChainWithoutColourModifier && sunNodes !== "no-node";
   const twoSided = passTwoSidedOf(loaded, stagePlan, sunNodes);
   const cullsWithScene = !sectionDrawsWithoutCulling(sectionPolyFlags[plan.nativeRenderSection]!) && !twoSided.twoSided;
   const stageDraws = wrapperDraws || rootChainHoldsColourModifier(stagePlan);
   const reasons = [...(sunAffect.status === "gap" ? [sunAffect.reason] : []), ...twoSided.reasons,
     ...(wrapperDraws ? [bspAmbientSamplerUnreplayedReason, bspAmbientStageOrderUnresolvedReason, bspAmbientAlphaUnstagedReason] : []),
     ...(stageDraws && operation.operation === "global-modulation" && plan.kind === "unlit" ? [operation.reason] : [])];
-  return { options: { cull: cullsWithScene ? "clockwise" : "none", colourModifierStage: { ...stage, sunZoneAmbient: wrapperDraws } }, cullsWithScene, sunNodes,
+  return { options: { cull: cullsWithScene ? "clockwise" : "none", colourModifierStage: { modulation, sunZoneAmbient: wrapperDraws } }, cullsWithScene, sunNodes,
     sunVertexWeights: wrapperDraws && sunAffect.status === "placed" ? sunAffect.vertexWeights : null, reasons };
 }

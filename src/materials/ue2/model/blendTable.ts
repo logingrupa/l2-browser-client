@@ -2,7 +2,8 @@ import { BLEND_CONSTANTS, type NamedBlendPair } from "./constants/blendConstants
 import type { BlendFactorPair, FogFamily } from "./constants/blendFactorTypes";
 import { FOG_CONSTANTS } from "./constants/fogConstants";
 import { readEnumOrdinal, readNumberField, readReferenceField } from "./materialFieldValues";
-import { MaterialProgramError, programField, programNode, TEXTURE_COORDINATE_MODIFIER_CLASSES, type MaterialProgram, type MaterialProgramNode } from "./materialProgram";
+import { MaterialProgramError, programField, programNode, type MaterialProgram, type MaterialProgramNode } from "./materialProgram";
+import { colourModifierClass, finalBlendClass, walkModifierChain } from "./modifierChain";
 
 export type BlendSource = "final-blend" | "shader" | "texture" | "non-blending-root";
 
@@ -44,14 +45,9 @@ export interface ParticleDrawStyleBlend {
   readonly constantIds: readonly string[];
 }
 
-const modifierInnerField = "Material";
-const colourModifierClass = "Engine.ColorModifier";
-const finalBlendClass = "Engine.FinalBlend";
 const shaderClass = "Engine.Shader";
 const textureClass = "Engine.Texture";
-const modifierClasses = new Set<string>([colourModifierClass, finalBlendClass, ...TEXTURE_COORDINATE_MODIFIER_CLASSES]);
 const invisiblePair: BlendFactorPair = { source: "zero", destination: "one" };
-const maximumModifierDepth = 128;
 
 function optionalBoolean(node: MaterialProgramNode, fieldName: string): boolean | null {
   const field = programField(node, fieldName);
@@ -152,22 +148,19 @@ interface MaterialChain {
 
 const unwrappedWalk: ModifierWalk = { twoSided: false, colourModifierSeen: false, finalBlendSeen: false };
 
-function walkModifierChain(program: MaterialProgram, initial: ModifierWalk): MaterialChain | UnresolvedMaterialBlend {
-  let node = programNode(program, program.root), walk = initial, firstFinalBlend: MaterialProgramNode | null = null;
-  for (let depth = 0; depth <= maximumModifierDepth; depth += 1) {
-    if (node.status !== "reviewed") return diagnostic(node.id, node.gapReasons[0] ?? `material-class-unported:${node.class}`);
-    if (!modifierClasses.has(node.class)) return { blendNode: firstFinalBlend ?? node, terminal: node, walk };
-    if (node.class === finalBlendClass) {
-      firstFinalBlend ??= node;
-      walk = { ...walk, twoSided: optionalBoolean(node, "TwoSided") ?? false, finalBlendSeen: true };
-    }
-    if (node.class === colourModifierClass) walk = { ...walk, twoSided: walk.twoSided || optionalBoolean(node, "RenderTwoSided") === true, colourModifierSeen: true };
-    const inner = readReferenceField(node, modifierInnerField);
-    if (inner.kind === "none") return diagnostic(node.id, `material-reference-absent:${node.id}.${modifierInnerField}`);
-    if (inner.kind === "external") return diagnostic(node.id, `material-reference-external:${inner.object}`);
-    node = programNode(program, inner.nodeId);
-  }
-  return diagnostic(program.root, `material-modifier-chain-exceeds:${maximumModifierDepth}`);
+function foldModifierWalk(modifiers: readonly MaterialProgramNode[], initial: ModifierWalk): ModifierWalk {
+  return modifiers.reduce((walk, node) => {
+    if (node.class === finalBlendClass) return { ...walk, twoSided: optionalBoolean(node, "TwoSided") ?? false, finalBlendSeen: true };
+    if (node.class === colourModifierClass) return { ...walk, twoSided: walk.twoSided || optionalBoolean(node, "RenderTwoSided") === true, colourModifierSeen: true };
+    return walk;
+  }, initial);
+}
+
+function materialChainOf(program: MaterialProgram, initial: ModifierWalk): MaterialChain | UnresolvedMaterialBlend {
+  const { modifiers, end } = walkModifierChain(program, programNode(program, program.root));
+  if (end.kind === "gap") return diagnostic(end.node, end.reason);
+  const firstFinalBlend = modifiers.find(node => node.class === finalBlendClass);
+  return { blendNode: firstFinalBlend ?? end.node, terminal: end.node, walk: foldModifierWalk(modifiers, initial) };
 }
 
 function chainPassTwoSided({ terminal, walk }: MaterialChain): boolean {
@@ -185,7 +178,7 @@ function isUnresolved(chain: MaterialChain | UnresolvedMaterialBlend): chain is 
 }
 
 export function blendFactorsForMaterial(program: MaterialProgram): MaterialBlend {
-  const chain = walkModifierChain(program, unwrappedWalk);
+  const chain = materialChainOf(program, unwrappedWalk);
   if (isUnresolved(chain)) return chain;
   const twoSided = chainPassTwoSided(chain), { blendNode } = chain;
   if (blendNode.class === finalBlendClass) return finalBlendState(blendNode, twoSided);
@@ -197,7 +190,7 @@ export function blendFactorsForMaterial(program: MaterialProgram): MaterialBlend
 export function passTwoSidedUnderOuterColourModifier(program: MaterialProgram): boolean {
   const root = programNode(program, program.root);
   const renderTwoSided = root.status === "reviewed" && root.class === textureClass && (optionalBoolean(root, "bTwoSided") ?? false);
-  const chain = walkModifierChain(program, { twoSided: renderTwoSided, colourModifierSeen: true, finalBlendSeen: false });
+  const chain = materialChainOf(program, { twoSided: renderTwoSided, colourModifierSeen: true, finalBlendSeen: false });
   if (isUnresolved(chain)) throw new MaterialProgramError(`Material blend: ${program.root} has no modifier chain to wrap: ${chain.reason}.`);
   return chainPassTwoSided(chain);
 }

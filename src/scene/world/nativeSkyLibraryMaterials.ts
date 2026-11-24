@@ -8,7 +8,7 @@ import {
 } from "../../materials/ue2/babylon/material";
 import type { DrawCullMode } from "../../shared/drawCullMode";
 import type { SkySectionCullClass } from "./bspVisibility/core/skyLevelVisibilityFrame";
-import { bspDrawColourModifierStage } from "./lighting/bspDrawStage";
+import { bspStageEligibility } from "./lighting/bspDrawStage";
 import { decodeNativeJsonResource } from "./loadNativeSection";
 import { hasExactKeys, isPlainRecord } from "./nativeManifestRecordGuards";
 import { readNativeSourceReference } from "./nativeSourceReference";
@@ -165,12 +165,12 @@ async function librarySkySurface(settings: NativeSkyLibrarySettings, mesh: Abstr
   settings.signal.throwIfAborted();
   if (loaded.plan.status === "diagnostic") return unbound("library-diagnostic", join.programMaterialId, loaded.plan.reasons);
   const stagedClasses = settings.sectionCullClasses(sourceReference), passTwoSided = loaded.plan.blend.twoSided;
-  const colourModifierStage = bspDrawColourModifierStage(loaded, loaded.plan);
+  const { modulation, rootChainWithoutColourModifier } = bspStageEligibility(loaded, loaded.plan);
   const reasons = [...(stagedClasses === null ? [skySectionCullUnstagedReason] : []),
-    ...(colourModifierStage.sunZoneAmbient ? [skySectionAmbientWrapperUnportedReason] : [])];
+    ...(rootChainWithoutColourModifier ? [skySectionAmbientWrapperUnportedReason] : [])];
   const drawMaterials = (stagedClasses ?? unstagedCullClasses).map((cullClass): SkyDrawMaterial => ({ cullClass, native: createNativeMaterial(settings.scene, loaded,
     { sessionSeed: settings.sessionSeed, lighting: "unlit",
-      bspDraw: { cull: initialCullOf(cullClass, passTwoSided || stagedClasses === null), colourModifierStage: { ...colourModifierStage, sunZoneAmbient: false } } }) }));
+      bspDraw: { cull: initialCullOf(cullClass, passTwoSided || stagedClasses === null), colourModifierStage: { modulation, sunZoneAmbient: false } } }) }));
   const diagnostic = drawMaterials.find(({ native }) => native.inspect().status !== "compiled");
   if (diagnostic !== undefined) {
     const diagnosticReasons = diagnostic.native.inspect().reasons;
