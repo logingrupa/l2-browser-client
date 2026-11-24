@@ -186,15 +186,15 @@ describe("shared sky presentation", () => {
     sky?.dispose();
   });
 
-  it("draws a library sky part without culling and names the gap while its section flags are unstaged, and keeps the glTF cull of an unlisted part", async () => {
+  it("draws a library sky part and an unlisted part left on its glTF material without culling, naming the unstaged cull on both", async () => {
     sharedSkyStore({ materialRoots: 2, listedMaterials: [listedSkyBackground] });
     vi.mocked(LoadAssetContainerAsync).mockImplementation(async () => containerWithMeshes(scene, 2, [skyBackgroundRoot, "l2_skies.Shaders.Unlisted"]));
     vi.mocked(loadNativeMaterial).mockImplementation(async materialId => loadedSkyBackgroundProgram(materialId));
     const sky = await createNativeSkyPresentation(scene, new AbortController().signal, null, null, null);
     const [library, gltf] = ["shared sky part 0", "shared sky part 1"].map(name => scene.meshes.find(mesh => mesh.name === name)!.material!);
-    expect([library!.backFaceCulling, gltf!.backFaceCulling]).toEqual([false, new PBRMaterial("default cull", scene).backFaceCulling]);
+    expect([library!.backFaceCulling, gltf!.backFaceCulling]).toEqual([false, false]);
     expect(sky!.inspection().librarySurfaces.map(surface => [surface.reasons, surface.drawCulls])).toEqual([[[skySectionCullUnstagedReason], ["none"]],
-      [["sky-surface-material-unlisted"], []]]);
+      [["sky-surface-material-unlisted", skySectionCullUnstagedReason], []]]);
     sky?.dispose();
   });
 

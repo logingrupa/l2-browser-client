@@ -114,7 +114,11 @@ export async function createNativeSkyPresentation(scene: Scene, signal: AbortSig
   } catch (error) { container.dispose(); root.dispose(); throw error; }
   const materials = [...new Set(skyMeshes.flatMap(mesh => mesh.material instanceof MultiMaterial ? mesh.material.subMaterials : [mesh.material]))];
   for (const material of materials) if (material) material.fogEnabled = false;
-  skyMeshes.forEach((mesh, index) => { if (libraryBinding.surfaces[index]!.status !== "library-compiled") mesh.material!.disableDepthWrite = true; });
+  skyMeshes.forEach((mesh, index) => {
+    if (libraryBinding.surfaces[index]!.status === "library-compiled") return;
+    mesh.material!.disableDepthWrite = true;
+    mesh.material!.backFaceCulling = false;
+  });
   const skySet = new Set(skyMeshes), worldGroups = new Map<AbstractMesh, number>();
   const rootPosition = root.position.clone();
   const autoClear = { ...scene.getAutoClearDepthStencilSetup(worldRenderingGroup) };
