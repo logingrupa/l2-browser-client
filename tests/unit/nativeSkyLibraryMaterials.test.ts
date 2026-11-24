@@ -9,14 +9,17 @@ import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import { Scene } from "@babylonjs/core/scene";
 import type { LoadedNativeMaterial } from "../../src/materials/ue2/babylon/loadNativeMaterial";
 import { FOG_DISABLED, type NativeMaterialUniforms } from "../../src/materials/ue2/babylon/material";
+import { shaderTwoSidedGateUnnamedReason } from "../../src/materials/ue2/model/blendTable";
 import { parseMaterialProgram } from "../../src/materials/ue2/model/materialProgram";
 import { compileMaterialStagePlan } from "../../src/materials/ue2/model/stagePlan";
 import {
-  bindNativeSkyLibraryMaterials, joinNativeSkySurface, parseNativeSkyMaterialsListing, skySurfaceMaterialUnlistedReason,
-  skySurfaceProgramAbsentReason, skySurfaceSourceReferenceNoneReason, type NativeSkyLibrarySettings, type NativeSkyMaterialsListing,
+  bindNativeSkyLibraryMaterials, joinNativeSkySurface, parseNativeSkyMaterialsListing, skySectionAmbientWrapperUnportedReason, skySectionCullUnstagedReason,
+  skySurfaceMaterialUnlistedReason, skySurfaceProgramAbsentReason, skySurfaceSourceReferenceNoneReason, type NativeSkyLibrarySettings, type NativeSkyMaterialsListing,
 } from "../../src/scene/world/nativeSkyLibraryMaterials";
 import type { SkyEnvironmentColour } from "../../src/scene/world/worldTimeOfDay";
-import { swatchTexturePng, syntheticSkyColourModifierProgram, syntheticUnportedProgram, textureImageFor } from "../support/materialProgramFixture";
+import {
+  enumValue, field, nodeReference, programOf, reviewedNode, swatchTextureNode, swatchTexturePng, syntheticSkyColourModifierProgram, syntheticUnportedProgram, textureImageFor,
+} from "../support/materialProgramFixture";
 import { shippedSkyBindings } from "../support/worldTimeOfDayFixture";
 
 const backgroundRoot = "l2_skies.Shaders.SkybackgroundColor";
@@ -96,9 +99,20 @@ describe("sky surfaces bound through the UE2 library", () => {
     expect(drawn.name).toBe(`UE2 material: ${backgroundRoot}`);
     expect([drawn.disableDepthWrite, drawn.forceDepthWrite, drawn.depthFunction]).toEqual([false, false, Constants.LEQUAL]);
     expect(meshes[1]!.material).toBe(unportedMaterial);
-    expect(binding.surfaces[1]!.reasons).toEqual(["material-class-unported:Engine.GlowModifier"]);
+    expect(binding.surfaces[1]!.reasons).toEqual(["material-class-unported:Engine.GlowModifier", skySectionCullUnstagedReason]);
     expect(scene.materials.some(material => material.name.startsWith("UE2 diagnostic:"))).toBe(false);
     expect(binding.environmentColours()).toEqual([]);
+  });
+
+  it("names the unnamed Shader TwoSided gate bit and the unported ambient wrapper on a sky part whose root is a bare Shader", async () => {
+    const bareShader = parseMaterialProgram(JSON.parse(JSON.stringify(programOf(backgroundRoot, [reviewedNode(backgroundRoot, "Engine.Shader", [
+      field("Diffuse", nodeReference("Synthetic.Texture")), field("OutputBlending", enumValue(0, "OB_Normal")), field("TwoSided", true)]),
+      swatchTextureNode("Synthetic.Texture", whiteChipImage)]))));
+    const bareShaderLoad = vi.fn(async (materialId: string): Promise<LoadedNativeMaterial> => ({ materialId, program: bareShader, plan: compileMaterialStagePlan(bareShader),
+      texturePixels: new Map([[whiteChipImage.sha256, { width: 4, height: 4, rgba: new Uint8Array(64).fill(255) }]]), textureMipChains: new Map() }));
+    const binding = await bind([skyMesh(backgroundRoot)], backgroundListing(), { loadProgram: bareShaderLoad });
+    expect(binding.surfaces[0]!.reasons).toEqual([skySectionAmbientWrapperUnportedReason, shaderTwoSidedGateUnnamedReason]);
+    binding.dispose();
   });
 
   it("assigns no library material and releases the ones it built when the lifetime ends while binding", async () => {

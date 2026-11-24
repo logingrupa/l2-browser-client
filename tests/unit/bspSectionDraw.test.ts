@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import fixturesText from "../fixtures/environment/bsp-cull-rm31-fixtures.json?raw";
 import type { LoadedNativeMaterial } from "../../src/materials/ue2/babylon/loadNativeMaterial";
+import { shaderTwoSidedGateUnnamedReason } from "../../src/materials/ue2/model/blendTable";
 import { LIGHTING_CONSTANTS } from "../../src/materials/ue2/model/constants/lightingConstants";
 import { parseMaterialProgram } from "../../src/materials/ue2/model/materialProgram";
 import { compileMaterialStagePlan, type CompiledMaterialStagePlan } from "../../src/materials/ue2/model/stagePlan";
@@ -69,10 +70,15 @@ describe("BSP section draw (RM-31)", () => {
     expect([...sunDraw.sunVertexWeights!]).toEqual([1, 1, 1, 1, 1, 1, 1, 1]);
   });
 
+  it("names the unnamed Shader TwoSided gate bit while a bare Shader section keeps its own TwoSided, not once the wrapper wipes it in every node", () => {
+    expect(drawOf(twoSidedShader(), sectionPlan(0, [], 2)).reasons).toContain(shaderTwoSidedGateUnnamedReason);
+    expect(drawOf(twoSidedShader(), sectionPlan(0, [0, 1], 2)).reasons).not.toContain(shaderTwoSidedGateUnnamedReason);
+  });
+
   it("names a section whose sun and sheltered nodes would cull differently and keeps the unwrapped cull", () => {
     const mixed = drawOf(twoSidedShader(), sectionPlan(0, [1], 2));
     expect(mixed).toMatchObject({ sunNodes: "some-nodes", cullsWithScene: false });
-    expect(mixed.reasons).toContain(sectionMixedSunCullReason);
+    expect(mixed.reasons).toEqual(expect.arrayContaining([shaderTwoSidedGateUnnamedReason, sectionMixedSunCullReason]));
     expect([...mixed.sunVertexWeights!]).toEqual([0, 0, 0, 0, 1, 1, 1, 1]);
   });
 

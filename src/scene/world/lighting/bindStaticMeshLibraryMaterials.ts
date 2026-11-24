@@ -6,7 +6,7 @@ import { resolvedResult } from "../../../environment/model/lightmapRebuild/light
 import type { RgbaBytes } from "../../../environment/model/nativeColourBytes";
 import { staticMeshDrawnComposition } from "../../../environment/model/nativeDrawLightingStates";
 import {
-  createNativeMaterial, type LoadedNativeMaterial, type MaterialLighting, type NativeMaterial, type NativeMaterialUniforms,
+  createNativeMaterial, type LoadedNativeMaterial, type MaterialLighting, type NativeMaterial, type NativeMaterialInspection, type NativeMaterialUniforms,
 } from "../../../materials/ue2/babylon/material";
 import { readNativeSourceReference } from "../nativeSourceReference";
 import type { NativeTileChunkPlacement } from "../nativeTileChunkManifest";
@@ -165,6 +165,11 @@ function primitiveVerticesOf(mesh: AbstractMesh, streams: StaticMeshVertexStream
   return joined !== undefined && joined.nativeVertices.length === mesh.getTotalVertices() ? joined.nativeVertices : null;
 }
 
+function passTwoSidedGapReasons(inspected: NativeMaterialInspection): string[] {
+  const gap = inspected.blend?.twoSidedGap ?? null;
+  return gap === null ? [] : [gap];
+}
+
 function countReasons(reasons: readonly string[]): Record<string, number> {
   const counts: Record<string, number> = {};
   for (const reason of reasons) counts[reason] = (counts[reason] ?? 0) + 1;
@@ -225,7 +230,7 @@ export function bindStaticMeshLibraryMaterials(settings: StaticMeshLibrarySettin
     const inspected = nativeMaterial.inspect();
     const compiled = inspected.status === "compiled";
     return { mesh, sourceObject: join.sourceObject, status: compiled ? "library-compiled" : "library-diagnostic", programMaterialId: join.programMaterialId,
-      reasons: compiled ? [] : inspected.reasons, libraryMaterial: compiled ? nativeMaterial.material : null };
+      reasons: compiled ? passTwoSidedGapReasons(inspected) : inspected.reasons, libraryMaterial: compiled ? nativeMaterial.material : null };
   };
   const latchedAmbient = () => latchedFrame?.status === "resolved" ? latchedFrame.ambient : null;
   const latchFrame = () => {

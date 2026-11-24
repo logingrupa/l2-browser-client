@@ -158,16 +158,16 @@ function disposeDrawMaterials(drawMaterials: readonly SkyDrawMaterial[]): void {
 async function librarySkySurface(settings: NativeSkyLibrarySettings, mesh: AbstractMesh): Promise<NativeSkySurface> {
   const sourceReference = readNativeSourceReference(mesh.material);
   const unbound = (status: NativeSkySurfaceStatus, programMaterialId: string | null, reasons: readonly string[]): NativeSkySurface =>
-    ({ mesh, sourceReference, status, programMaterialId, reasons, drawMaterials: [], passTwoSided: false, colorModifierNodes: [] });
+    ({ mesh, sourceReference, status, programMaterialId, reasons: [...reasons, skySectionCullUnstagedReason], drawMaterials: [], passTwoSided: false, colorModifierNodes: [] });
   const join = joinNativeSkySurface(settings.listing, sourceReference);
   if (join.kind === "gap") return unbound("program-gap", null, join.reasons);
   const loaded = await settings.loadProgram(join.programMaterialId, settings.signal);
   settings.signal.throwIfAborted();
   if (loaded.plan.status === "diagnostic") return unbound("library-diagnostic", join.programMaterialId, loaded.plan.reasons);
-  const stagedClasses = settings.sectionCullClasses(sourceReference), passTwoSided = loaded.plan.blend.twoSided;
+  const stagedClasses = settings.sectionCullClasses(sourceReference), { twoSided: passTwoSided, twoSidedGap: passTwoSidedGap } = loaded.plan.blend;
   const { modulation, rootChainWithoutColourModifier } = bspStageEligibility(loaded, loaded.plan);
   const reasons = [...(stagedClasses === null ? [skySectionCullUnstagedReason] : []),
-    ...(rootChainWithoutColourModifier ? [skySectionAmbientWrapperUnportedReason] : [])];
+    ...(rootChainWithoutColourModifier ? [skySectionAmbientWrapperUnportedReason] : []), ...(passTwoSidedGap === null ? [] : [passTwoSidedGap])];
   const drawMaterials = (stagedClasses ?? unstagedCullClasses).map((cullClass): SkyDrawMaterial => ({ cullClass, native: createNativeMaterial(settings.scene, loaded,
     { sessionSeed: settings.sessionSeed, lighting: "unlit",
       bspDraw: { cull: initialCullOf(cullClass, passTwoSided || stagedClasses === null), colourModifierStage: { modulation, sunZoneAmbient: false } } }) }));

@@ -34,10 +34,11 @@ function sunNodesOf(sunAffect: SectionSunAffect): SectionSunNodes {
 }
 
 function passTwoSidedOf(loaded: LoadedNativeMaterial, stagePlan: CompiledMaterialStagePlan, sunNodes: SectionSunNodes): { twoSided: boolean; reasons: string[] } {
-  if (sunNodes === "no-node") return { twoSided: stagePlan.blend.twoSided, reasons: [] };
+  const unwrapped = { twoSided: stagePlan.blend.twoSided, reasons: stagePlan.blend.twoSidedGap === null ? [] : [stagePlan.blend.twoSidedGap] };
+  if (sunNodes === "no-node") return unwrapped;
   const wrapped = passTwoSidedUnderOuterColourModifier(loaded.program);
   if (sunNodes === "every-node") return { twoSided: wrapped, reasons: [] };
-  return wrapped === stagePlan.blend.twoSided ? { twoSided: wrapped, reasons: [] } : { twoSided: stagePlan.blend.twoSided, reasons: [sectionMixedSunCullReason] };
+  return wrapped === stagePlan.blend.twoSided ? unwrapped : { ...unwrapped, reasons: [...unwrapped.reasons, sectionMixedSunCullReason] };
 }
 
 export function planBspSectionDraw(loaded: LoadedNativeMaterial, stagePlan: CompiledMaterialStagePlan, plan: DrawnSectionPlan, sectionPolyFlags: Uint32Array):

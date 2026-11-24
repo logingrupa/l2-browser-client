@@ -19,7 +19,11 @@ import {
   joinStaticMeshSlot, parseStaticMeshMaterialsListing, staticMeshMaterialsResourceAbsentReason, staticMeshSlotMaterialNoneReason,
   staticMeshSlotMaterialUnlistedReason,
 } from "../../src/scene/world/staticMeshLibraryMaterials";
-import { swatchTexturePng, syntheticSwatchProgram, syntheticUnportedProgram, textureImageFor, type FixtureProgram } from "../support/materialProgramFixture";
+import { shaderTwoSidedGateUnnamedReason } from "../../src/materials/ue2/model/blendTable";
+import {
+  enumValue, field, nodeReference, programOf, reviewedNode, swatchTextureNode, swatchTexturePng, syntheticSwatchProgram, syntheticUnportedProgram, textureImageFor,
+  type FixtureProgram,
+} from "../support/materialProgramFixture";
 
 const tileId = "20_21";
 const portedProgramSha256 = "a".repeat(64);
@@ -155,6 +159,18 @@ describe("static mesh slots through the UE2 material library", () => {
       { sourceObject: diagnosticEntry.sourceObject, status: "library-diagnostic", programMaterialId: diagnosticProgramSha256,
         reasons: ["material-class-unported:Engine.GlowModifier"], meshes: 1 },
     ]);
+    binding.dispose();
+  });
+
+  it("names the unnamed Shader TwoSided gate bit on a compiled slot whose root is a bare Shader", async () => {
+    const f = slotMeshes([portedEntry.sourceObject]);
+    const bareShader = programOf("Synthetic.Shader", [reviewedNode("Synthetic.Shader", "Engine.Shader", [field("Diffuse", nodeReference("Synthetic.Texture")),
+      field("OutputBlending", enumValue(0, "OB_Normal")), field("TwoSided", true)]), swatchTextureNode("Synthetic.Texture", swatchImage)]);
+    const binding = bindStaticMeshLibraryMaterials(librarySettings(f, { listing: parsed, gap: null },
+      { loadProgram: vi.fn(async (materialId: string) => loadedProgram(materialId, bareShader)) }));
+    await binding.addChunk("chunk-0-0", onePlacementPerMesh(f.meshes));
+    expect(binding.inspection().slots).toEqual([{ sourceObject: portedEntry.sourceObject, status: "library-compiled", programMaterialId: portedProgramSha256,
+      reasons: [shaderTwoSidedGateUnnamedReason], meshes: 1 }]);
     binding.dispose();
   });
 
