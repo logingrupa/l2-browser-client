@@ -16,7 +16,7 @@ export interface RebuiltLightmapSources {
 
 export const rebuiltLightmapNotes = {
   tableControlWord: "bsp-rebuild-table-control-word-unverified",
-  sunFirstTick: "bsp-rebuild-sun-first-tick-unverified",
+  sunBuiltBeforeServerTime: "bsp-rebuild-sun-built-before-server-time",
   sunLocalSublights: "bsp-rebuild-sun-local-sublights-unverified",
   sunFreezeFlag: "bsp-rebuild-sun-freeze-flag-unverified",
   lightType7TimeSeconds: "bsp-rebuild-light-type7-time-seconds-unverified",
@@ -68,7 +68,7 @@ function composeRecord(record: LightmapRebuildRecord, sources: RebuiltLightmapSo
     const { attenuation, colourTable } = light.value;
     if (attenuation.branch === "sun-direction") {
       if (!coversWholeLightmap(shadow, record)) return { status: "unresolved", reason: sunRecordPartialReason };
-      notes.push(rebuiltLightmapNotes.sunFirstTick, rebuiltLightmapNotes.sunLocalSublights);
+      notes.push(rebuiltLightmapNotes.sunLocalSublights);
     }
     notes.push(...light.value.notes);
     const filteredMask = filterPackedShadowMask(shadow, sources.tables.shadowPatterns);

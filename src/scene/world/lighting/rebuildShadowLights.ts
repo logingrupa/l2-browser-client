@@ -8,6 +8,7 @@ import { applyTimeLightRule } from "../../../environment/model/lightmapRebuild/t
 import { worldLightRadius } from "../../../environment/model/lightmapRebuild/worldLightRadius";
 import type { DayPart, NativeEnvironmentBlend } from "../../../environment/model/nativeEnvironmentManager";
 import type { NativeEnvironmentTables } from "../../../environment/model/nativeEnvironmentTypeTables";
+import type { NativeHourSource } from "../../../environment/model/nativeTimeClock";
 import {
   allFieldsResolved, readBooleanField, readByteField, readNumberField, readRotatorField, readVectorField, type RebuildFieldOwner, type RebuildFieldResult,
 } from "./rebuildFieldReaders";
@@ -22,6 +23,7 @@ export interface RebuildFrozenFlag {
 
 export interface RebuildLightEnvironment {
   readonly hour: number;
+  readonly hourSource: NativeHourSource;
   readonly dayPart: DayPart;
   readonly celestialPhiDegrees: number;
   readonly slopeSunAngle: number;
@@ -72,8 +74,9 @@ function lightColourTable(owner: RebuildFieldOwner, lightType: number, levelBrig
 function sunDirectionLight(actor: TileLightActorRecord, owner: RebuildFieldOwner, environment: RebuildLightEnvironment): RebuildFieldResult<ShadowLightAttenuation> {
   if (actor.actorClass === movableSunLightClass) {
     const rotation = movableSunRotation({ ...environment, frozen: environment.frozen.value });
-    return resolvedResult({ light: { branch: "sun-direction", direction: rotatorVector(rotation) },
-      notes: environment.frozen.verified ? [] : [rebuiltLightmapNotes.sunFreezeFlag] });
+    const notes = [...(environment.frozen.verified ? [] : [rebuiltLightmapNotes.sunFreezeFlag]),
+      ...(environment.hourSource === "server-time" ? [] : [rebuiltLightmapNotes.sunBuiltBeforeServerTime])];
+    return resolvedResult({ light: { branch: "sun-direction", direction: rotatorVector(rotation) }, notes });
   }
   const rotation = readRotatorField(owner, "Rotation");
   return rotation.status === "resolved" ? resolvedResult({ light: { branch: "sun-direction", direction: rotatorVector(rotation.value) }, notes: [] }) : rotation;
