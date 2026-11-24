@@ -3,7 +3,7 @@ import type { TileLightingSettings } from "../../src/scene/world/lighting/bindTi
 import type { LightingFields } from "../../src/scene/world/lighting/lightingFieldRecords";
 import type { RebuildZoneAmbient, TileLightActorRecord } from "../../src/scene/world/lighting/lightmapRebuildActors";
 import type { TileLightingModel } from "../../src/scene/world/lighting/decodeTileLighting";
-import { composeRebuiltLightmapRequest } from "../../src/scene/world/lighting/rebuiltLightmapRequest";
+import { composeRebuiltLightmapRequest, type RebuiltLightmapRequest } from "../../src/scene/world/lighting/rebuiltLightmapRequest";
 import { createRebuiltLightmapStore } from "../../src/scene/world/lighting/rebuiltLightmapStore";
 import { planLightmapSections, type LightmapSectionChunk, type LightmapSectionPlan } from "../../src/scene/world/lighting/tileLightmapSections";
 import type { RebuildLightEnvironment } from "../../src/scene/world/lighting/rebuildShadowLights";
@@ -28,6 +28,17 @@ export const pointLightFields = { bDeleteMe: false, LightEffect: 0, LightType: 1
 
 export const rebuildEnvironmentAtHourSix: RebuildLightEnvironment = { hour: 6, hourSource: "server-time", dayPart: 0, celestialPhiDegrees: 180, slopeSunAngle: 30, frozen: { value: false, verified: true },
   tables: readDayNightLoadedTables(), blend: { oldType: 0, targetType: 0, weight: 1 }, levelTimeSeconds: 0 };
+
+export const movableSunLightFields = { bDeleteMe: false, LightEffect: 19, LightType: 1, bTimeLight: false, LightPeriod: 32, LightPhase: 0, LightHue: 0,
+  LightSaturation: 255, LightBrightness: 70, bSunlightColor: true } as const;
+
+export function movableSunRebuildRequest(environment: RebuildLightEnvironment): RebuiltLightmapRequest {
+  const fullyLitRow = { light: 0, height: 1, rowBytes: 1, minimumX: 0, minimumY: 0, maximumX: 3, maximumY: 0, bits: Uint8Array.of(0x0f) };
+  return { edge: 512, records: [{ zone: 2, atlasX: 0, atlasY: 0, surface: { normal: [0, 0, -1], polyFlags: 0 },
+    projection: { width: 4, height: 1, origin: [0, 0, 0], uStep: [1, 0, 0], vStep: [0, 1, 0] }, shadows: [fullyLitRow] }],
+    lights: [rebuildLightActor("Engine.NMovableSunLight", movableSunLightFields)], zones: [rebuildZone(2, { AmbientHue: 0, AmbientSaturation: 255, AmbientBrightness: 40 })],
+    levelInfos: [{ exportIndex: 2, fields: authoredFields({ Brightness: 1 }) }], environment };
+}
 
 export function planSectionsWithoutComposition(model: TileLightingModel, chunks: readonly LightmapSectionChunk[]): LightmapSectionPlan[] {
   const store = createRebuiltLightmapStore({ model, environment: () => rebuildEnvironmentAtHourSix,

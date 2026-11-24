@@ -32,6 +32,10 @@ export interface WorldEntity {
   readonly equipment?: Readonly<Partial<Record<EquipmentSlot, number>>>;
 }
 
+export interface WorldEntry {
+  readonly serverGameMinutes: number | null;
+}
+
 export type WorldEvent =
   | { readonly type: "spawn"; readonly entity: WorldEntity; readonly collision: SourceCollisionCylinder | null }
   | {

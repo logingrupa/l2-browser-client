@@ -10,6 +10,7 @@ import { actorMaterialProgramsOfCatalog } from "../assets/native/actorMaterialPr
 import { catalogEquippedItemSource } from "../assets/native/nativeEquippedItemSource";
 import { createNativeClipPreviewHub } from "../assets/native/nativeClipPreview";
 import { NativeSliceAdapter, nativeSliceSpeedProfile } from "../world/NativeSliceAdapter";
+import { readSandboxWorldEntry } from "../world/sandboxWorldEntry";
 import { EntityRegistry } from "../entities/EntityRegistry";
 import { WorldInterface } from "../ui/WorldInterface";
 import { attachTargeting } from "../entities/attachTargeting";
@@ -98,6 +99,7 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
   if (!canvas) throw new Error("The native scene requires a rendering canvas.");
   options.onProgress?.({ stage: "assets", detail: "Loading native character and equipment packages…" });
   const selectedId = new URLSearchParams(window.location?.search ?? "").get("character") ?? settings.playerProfileId ?? defaultNativePlayerProfile.id;
+  const worldEntry = readSandboxWorldEntry(window.location?.search ?? "");
   const catalog = await loadNativeActorCatalog(signal, selectedId);
   const servedCatalog = await readNativeCatalog(signal);
   const { catalogIndex, catalogIndexFailure } = await buildNativeCatalogIndexOrUnavailable(servedCatalog, signal);
@@ -143,7 +145,7 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
     const playerCapsuleFromSourceCollision = () => ({ radius: playerProfile.collisionRadius / playerProfile.sourceUnitsPerMetre,
       height: 2 * playerProfile.collisionHeight / playerProfile.sourceUnitsPerMetre });
     const world = await loadNativeSliceWorld(scene, camera, settings, options.worldSource ?? catalogNativeSliceWorldSource, signal, {
-      requireWorld: options.requireWorld ?? false, ...(options.onProgress ? { onProgress: options.onProgress } : {}),
+      requireWorld: options.requireWorld ?? false, worldEntry, ...(options.onProgress ? { onProgress: options.onProgress } : {}),
       validateLifetime });
     boundaryReleases.push(world.release);
     const { section, movers, origin, worldFailure, flames, sky, skyFailure } = world;

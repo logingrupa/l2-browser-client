@@ -1,7 +1,7 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
 import type { GameWorldAdapter } from "../../src/world/GameWorldAdapter";
 import { NativeSliceAdapter } from "../../src/world/NativeSliceAdapter";
-import type { SourceCollisionCylinder, WorldCommand, WorldEntity, WorldEvent } from "../../src/world/worldTypes";
+import type { SourceCollisionCylinder, WorldCommand, WorldEntity, WorldEntry, WorldEvent } from "../../src/world/worldTypes";
 import type { SourcePosition } from "../../src/world/sourceFrame";
 
 const createNativeSliceAdapter = (): GameWorldAdapter => new NativeSliceAdapter({ x: 0, y: 0, z: 0 });
@@ -40,6 +40,10 @@ describe("GameWorldAdapter contract", () => {
       | "spawn" | "update" | "despawn" | "skill-cast"
       | "command-rejected" | "server-time" | "environment-ssq-info" | "environment-red-sky" | "move" | "stop" | "correct" | "teleport"
     >();
+  });
+
+  it("carries the world-entry server time, or null when the server sent none, as game minutes", () => {
+    expectTypeOf<WorldEntry>().toEqualTypeOf<{ readonly serverGameMinutes: number | null }>();
   });
 
   it("carries the source collision cylinder, or null when unresolved, on every spawn", () => {

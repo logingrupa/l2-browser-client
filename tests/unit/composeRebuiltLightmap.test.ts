@@ -9,7 +9,7 @@ import type { LightmapRebuildRecord, LightmapRebuildShadow } from "../../src/sce
 import { composeRebuiltLightmapRequest, type RebuiltLightmapRequest } from "../../src/scene/world/lighting/rebuiltLightmapRequest";
 import type { ShadowLight } from "../../src/scene/world/lighting/rebuildShadowLights";
 import type { TileLightActorRecord } from "../../src/scene/world/lighting/lightmapRebuildActors";
-import { authoredFields, pointLightFields, rebuildEnvironmentAtHourSix, rebuildLightActor, rebuildZone } from "../support/lightmapRebuildFixture";
+import { authoredFields, movableSunRebuildRequest, pointLightFields, rebuildEnvironmentAtHourSix, rebuildLightActor, rebuildZone } from "../support/lightmapRebuildFixture";
 
 interface AmbientDocument {
   readonly first16: {
@@ -130,17 +130,14 @@ describe("composeRebuiltLightmap, the ordinary builder 0x10675390 over one atlas
   });
 
   it("composes a NMovableSunLight at the build hour and flags a build that ran before any server time, which the native login never does", () => {
-    const record = lightmapRecord(0, 0, 4, 1, [{ ...singleTexelShadow, maximumX: 3, bits: Uint8Array.of(0x0f) }]);
-    const sun = rebuildLightActor("Engine.NMovableSunLight", { bDeleteMe: false, LightEffect: 19, LightType: 1, bTimeLight: false, LightPeriod: 32, LightPhase: 0,
-      LightHue: 0, LightSaturation: 255, LightBrightness: 70, bSunlightColor: true });
-    const image = resolvedImage(composeRebuiltLightmapRequest(request([record], [sun]), tables));
+    const image = resolvedImage(composeRebuiltLightmapRequest(movableSunRebuildRequest(rebuildEnvironmentAtHourSix), tables));
     expect(image.notes).toContain(rebuiltLightmapNotes.sunLocalSublights);
     expect(image.notes).not.toContain(rebuiltLightmapNotes.sunFreezeFlag);
     expect(image.notes).not.toContain(rebuiltLightmapNotes.sunBuiltBeforeServerTime);
-    const beforeServerTime = { ...request([record], [sun]), environment: { ...rebuildEnvironmentAtHourSix, hourSource: "start-time" as const } };
+    const beforeServerTime = movableSunRebuildRequest({ ...rebuildEnvironmentAtHourSix, hourSource: "start-time" });
     expect(resolvedImage(composeRebuiltLightmapRequest(beforeServerTime, tables)).notes).toContain(rebuiltLightmapNotes.sunBuiltBeforeServerTime);
     expect(atlasBgra(image.rgba, 0, 0)[3]).toBe(255);
-    const unverifiedFreeze = { ...request([record], [sun]), environment: { ...rebuildEnvironmentAtHourSix, frozen: { value: false, verified: false } } };
+    const unverifiedFreeze = movableSunRebuildRequest({ ...rebuildEnvironmentAtHourSix, frozen: { value: false, verified: false } });
     expect(resolvedImage(composeRebuiltLightmapRequest(unverifiedFreeze, tables)).notes).toContain(rebuiltLightmapNotes.sunFreezeFlag);
   });
 

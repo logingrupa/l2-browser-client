@@ -77,7 +77,7 @@ function startRebuiltLightmapWorker(): Worker {
   return new Worker(new URL("./rebuiltLightmapWorker.ts", import.meta.url), { type: "module" });
 }
 
-function rebuildLightEnvironment(timeOfDay: RunningWorldTimeOfDay, levelTimeSeconds: number): RebuildLightEnvironment {
+export function rebuildLightEnvironment(timeOfDay: RunningWorldTimeOfDay, levelTimeSeconds: number): RebuildLightEnvironment {
   const snapshot = timeOfDay.manager.snapshot();
   return { hour: timeOfDay.manager.hour(), hourSource: snapshot.clock.hourSource, dayPart: snapshot.dayPart, celestialPhiDegrees: snapshot.celestialPhiDegrees, slopeSunAngle: snapshot.slopeSunAngleDegrees,
     frozen: { value: snapshot.frozen.value, verified: snapshot.frozen.status !== "unresolved" }, tables: timeOfDay.tables, blend: timeOfDay.manager.blend(), levelTimeSeconds };

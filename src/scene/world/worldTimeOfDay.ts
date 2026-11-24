@@ -10,6 +10,7 @@ import type { RgbBytes, TimeScaleSample } from "../../environment/model/sampleNa
 import { moonAngles, sunAngles } from "../../environment/model/nativeSunMoonDirection";
 import type { NativeTimeTablesExport, SkyEnvironmentBinding } from "../../environment/parseNativeTimeTables";
 import type { EnvironmentFogRanges } from "../../materials/ue2/model/fog";
+import type { WorldEntry } from "../../world/worldTypes";
 import { createSceneScopedContext } from "../sceneScopedContext";
 import { loadNativeTimeTables } from "./nativeEnvironmentTables";
 
@@ -118,6 +119,10 @@ export async function loadWorldTimeOfDay(scene: Scene, signal: AbortSignal, read
   const loaded = await loadNativeTimeTables(signal);
   if (loaded.status === "gap") return loaded;
   return startWorldTimeOfDay(scene, loaded.timeTables, readRealSeconds);
+}
+
+export function receiveWorldEntryServerTime(timeOfDay: WorldTimeOfDay, worldEntry: WorldEntry): void {
+  if (timeOfDay.status === "running" && worldEntry.serverGameMinutes !== null) timeOfDay.manager.receiveServerTime(worldEntry.serverGameMinutes);
 }
 
 export function inspectWorldTimeOfDay(timeOfDay: WorldTimeOfDay): WorldTimeOfDayInspection {

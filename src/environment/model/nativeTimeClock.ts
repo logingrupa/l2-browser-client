@@ -34,6 +34,10 @@ const byteMask = 0xff;
 const int32Minimum = -0x80000000;
 const int32Maximum = 0x7fffffff;
 
+export function isServerGameMinutes(gameMinutes: number): boolean {
+  return Number.isInteger(gameMinutes) && gameMinutes >= int32Minimum && gameMinutes <= int32Maximum;
+}
+
 function wholeQuotient(dividend: number, divisor: number): number {
   return Math.trunc(Math.trunc(dividend) / divisor);
 }
@@ -94,7 +98,7 @@ export function createNativeTimeClock(setup: NativeTimeClockSetup, readRealSecon
       hour = composeNativeHour(currentHour, currentMinute, currentSecond);
     },
     receiveServerTime(gameMinutes) {
-      if (!Number.isInteger(gameMinutes) || gameMinutes < int32Minimum || gameMinutes > int32Maximum) {
+      if (!isServerGameMinutes(gameMinutes)) {
         throw new RangeError(`Server time ${gameMinutes} must be a signed 32-bit integer of game minutes.`);
       }
       const wholeHours = Math.trunc(gameMinutes / minutesPerHour.value);

@@ -230,7 +230,7 @@ describe("native tile chunk loading", () => {
     const camera = new ArcRotateCamera("slice camera", 0, 0, 10, Vector3.Zero(), scene);
     const world = await loadNativeSliceWorld(scene, camera, { origin: Vector3.Zero(), leatherShirt: true, flamePreviewEnabled: false },
       async (_scene, _camera, signal) => ({ section: await loadNativeTileChunks(_scene, signal, fixtureTileId), release: () => {} }),
-      new AbortController().signal, { requireWorld: false, validateLifetime: () => {} });
+      new AbortController().signal, { requireWorld: false, worldEntry: { serverGameMinutes: null }, validateLifetime: () => {} });
     expect(world.worldFailure).toBeUndefined();
     expect(loadNativeMovers).not.toHaveBeenCalled();
     expect(world.movers).toBe(world.section!.tileMovers);
@@ -248,7 +248,7 @@ describe("native tile chunk loading", () => {
     const camera = new ArcRotateCamera("slice camera", 0, 0, 10, Vector3.Zero(), scene);
     const world = await loadNativeSliceWorld(scene, camera, { origin: Vector3.Zero(), leatherShirt: true, flamePreviewEnabled: false },
       async () => ({ section: section as unknown as NativeSection, release: () => {} }), new AbortController().signal,
-      { requireWorld: false, validateLifetime: () => {} });
+      { requireWorld: false, worldEntry: { serverGameMinutes: null }, validateLifetime: () => {} });
     expect(world.worldFailure).toBeUndefined();
     expect(vi.mocked(createNativeSkyPresentation).mock.calls.at(-1)![4]).toBe(tileVisibility);
     world.release();
