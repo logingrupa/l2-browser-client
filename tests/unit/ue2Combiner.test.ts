@@ -149,7 +149,7 @@ describe("Combiner InvertMask routing", () => {
     const fragmentSourceOf = (alphaComplementedMaterial: "material1" | null) => buildFragmentChain({
       ...swatchPlan,
       expression: twoTextureCombiner(0, 3, material1Expression, { firstEmittedMaterial: "material1", alphaComplementedMaterial, maskAlphaComplemented: true }, material1Expression),
-    }, "unlit").fragmentSource;
+    }, "unlit", null).fragmentSource;
     expect(fragmentSourceOf("material1")).toMatch(/vec4 ue2Value\d+ = vec4\(ue2Value0\.rgb, 1\.0 - ue2Value0\.a\);/);
     expect(fragmentSourceOf(null)).not.toMatch(/1\.0 - ue2Value0\.a\);/);
   });
@@ -176,7 +176,7 @@ describe("the combiner swatch programs of the GPU pixel oracle", () => {
   it("emit the combiner clamp bounds from the combiner.result-clamp row", () => {
     const plan = compiledPlan(syntheticCombinerSwatchProgram(combinerSwatchCases[3]!));
     const [resultMinimum, resultMaximum] = COMBINER_CONSTANTS.resultClamp.runtimeDefault;
-    const combinerStatement = buildFragmentChain(plan, "unlit").fragmentSource.split("\n").find(line => line.includes("= clamp(vec4("));
+    const combinerStatement = buildFragmentChain(plan, "unlit", null).fragmentSource.split("\n").find(line => line.includes("= clamp(vec4("));
     expect(combinerStatement).toMatch(/^\s*vec4 ue2Value\d+ = clamp\(vec4\(.+\), /);
     expect(combinerStatement?.endsWith(`, ${resultMinimum.toFixed(1)}, ${resultMaximum.toFixed(1)});`)).toBe(true);
   });

@@ -12,7 +12,7 @@ export type ColourExpression =
   | { readonly kind: "texture"; readonly samplerIndex: number }
   | { readonly kind: "white" }
   | { readonly kind: "colour-source"; readonly colourSourceIndex: number }
-  | { readonly kind: "modulate"; readonly input: ColourExpression; readonly colourSourceIndex: number; readonly alphaBlend: boolean }
+  | { readonly kind: "modulate"; readonly input: ColourExpression; readonly colourSourceIndex: number }
   | {
       readonly kind: "combiner";
       readonly colourOperation: number;
@@ -218,6 +218,24 @@ function compileMaterialSequence(state: CompileState, node: MaterialProgramNode)
   return fail(state, `material-sequence-items-untyped:${node.id}`);
 }
 
+const colourModifierClass = "Engine.ColorModifier";
+const chainModifierClasses = new Set<string>([colourModifierClass, "Engine.FinalBlend", ...TEXTURE_COORDINATE_MODIFIER_CLASSES]);
+
+function innerModifierChainHoldsColourModifier(program: MaterialProgram, colourModifier: MaterialProgramNode): boolean {
+  let reference = readReferenceField(colourModifier, "Material");
+  for (let depth = 0; depth < maximumCompileDepth && reference.kind === "node"; depth += 1) {
+    const inner = programNode(program, reference.nodeId);
+    if (inner.status !== "reviewed" || !chainModifierClasses.has(inner.class)) return false;
+    if (inner.class === colourModifierClass) return true;
+    reference = readReferenceField(inner, "Material");
+  }
+  return false;
+}
+
+export function rootChainHoldsColourModifier(plan: CompiledMaterialStagePlan): boolean {
+  return plan.expression.kind === "modulate";
+}
+
 function compileNode(state: CompileState, node: MaterialProgramNode, modifiers: readonly string[], depth: number): ColourExpression {
   if (depth > maximumCompileDepth) return fail(state, `material-graph-depth-exceeds:${maximumCompileDepth}`);
   if (state.nodesBeingCompiled.has(node.id)) return fail(state, `material-graph-cycle:${node.id}`);
@@ -252,8 +270,9 @@ function compileNodeExpression(state: CompileState, node: MaterialProgramNode, m
       return { kind: "colour-source", colourSourceIndex: addColourSource(state, node, "fade-colour") };
     }
     case "Engine.ColorModifier": {
+      if (innerModifierChainHoldsColourModifier(state.program, node)) return compileRequired(state, node, "Material", modifiers, depth);
       const colourSourceIndex = addColourSource(state, node, "color-modifier");
-      return { kind: "modulate", input: compileRequired(state, node, "Material", modifiers, depth), colourSourceIndex, alphaBlend: readBooleanField(node, "AlphaBlend") };
+      return { kind: "modulate", input: compileRequired(state, node, "Material", modifiers, depth), colourSourceIndex };
     }
     case "Engine.MaterialSequence": return compileMaterialSequence(state, node);
     default: return fail(state, `material-class-unported:${node.class}`);

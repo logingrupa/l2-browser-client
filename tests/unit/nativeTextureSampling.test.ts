@@ -91,7 +91,7 @@ describe("RM-25 texture mip bias in the material fragment chain", () => {
   it("passes the DefaultTexMipBias as the texture2D bias of every material and lightmap sample", async () => {
     const plan = (await loadedLibraryMaterialOf("dion_curumadungeon_t.cm_dg_etc")).plan as CompiledMaterialStagePlan;
     const bias = String(liveBoundStage("dion_curumadungeon_t.cm_dg_etc").lodBias);
-    const source = buildFragmentChain(plan, "lightmap-modulate2x").fragmentSource;
+    const source = buildFragmentChain(plan, "lightmap-modulate2x", null).fragmentSource;
     expect(source).toMatch(new RegExp(`texture2D\\(${samplerUniformName(0)}, vec2\\(.*\\), ${bias.replace(".", "\\.")}\\)`));
     expect(source).toContain(`texture2D(${lightmapSamplerName}, ${lightmapCoordinatesVaryingName}, ${bias})`);
   });

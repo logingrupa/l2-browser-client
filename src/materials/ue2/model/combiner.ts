@@ -115,7 +115,7 @@ export function evaluateColourExpression(expression: ColourExpression, inputs: C
     case "modulate": {
       const input = evaluateColourExpression(expression.input, inputs);
       const colour = requireInput(inputs.colourSourceValues, expression.colourSourceIndex, "colour source");
-      return [input[0] * colour[0], input[1] * colour[1], input[2] * colour[2], expression.alphaBlend ? input[3] * colour[3] : input[3]];
+      return [input[0] * colour[0], input[1] * colour[1], input[2] * colour[2], input[3] * colour[3]];
     }
     case "combiner": {
       const nested = { ...inputs, usesDiffuseAlpha: true };

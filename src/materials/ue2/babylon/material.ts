@@ -7,8 +7,10 @@ import type { BaseTexture } from "@babylonjs/core/Materials/Textures/baseTexture
 import type { Scene } from "@babylonjs/core/scene";
 import "@babylonjs/core/Shaders/ShadersInclude/bonesDeclaration";
 import "@babylonjs/core/Shaders/ShadersInclude/bonesVertex";
+import type { DrawCullMode } from "../../../shared/drawCullMode";
 import { createRandomStream, deriveStreamSeed, type RandomStream } from "../../../shared/random";
 import type { ResolvedMaterialBlend } from "../model/blendTable";
+import type { BspColourModifierStage } from "../model/bspColourModifierStage";
 import { DIAGNOSTIC_CONSTANTS } from "../model/constants/diagnosticConstants";
 import { FOG_DISABLED, type FogState } from "../model/fog";
 import { isLightmapLighting, isVertexLighting, type MaterialLighting } from "../model/lighting";
@@ -18,8 +20,9 @@ import { babylonBlendStateForPair, blendFactorPairKey, type BabylonBlendState } 
 import { bindFogUniforms } from "./fogUniforms";
 import { forwardViewDepthExpression } from "./fogViewDepth";
 import {
-  buildFragmentChain, colourSourceUniformName, instanceColourAttributeName, lightmapCoordinatesVaryingName, lightmapSamplerName, litDiffuseVaryingName,
-  samplerUniformName, staticMeshAmbientUniformName, textureCoordinateRowUName, textureCoordinateRowVName,
+  bspAmbientUniformName, buildFragmentChain, colourSourceUniformName, instanceColourAttributeName, lightmapCoordinatesVaryingName, lightmapSamplerName,
+  litDiffuseVaryingName, samplerUniformName, staticMeshAmbientUniformName, sunAffectAttributeName, sunAffectVaryingName, textureCoordinateRowUName,
+  textureCoordinateRowVName,
 } from "./fragmentChain";
 import type { LoadedNativeMaterial } from "./loadNativeMaterial";
 import { createSamplerTextures, inspectNativeSampler, type NativeSamplerInspection } from "./samplerTextures";
@@ -38,9 +41,19 @@ export interface NativeMaterialUniforms {
   readonly fog: FogState;
 }
 
+export interface BspDrawOptions {
+  readonly cull: DrawCullMode;
+  readonly colourModifierStage: BspColourModifierStage;
+}
+
 export interface NativeMaterialOptions {
   readonly sessionSeed: number;
   readonly lighting: MaterialLighting;
+  readonly bspDraw?: BspDrawOptions;
+}
+
+export interface BspDrawInspection extends BspDrawOptions {
+  readonly ambientRgb: readonly [number, number, number] | null;
 }
 
 export interface NativeMaterialBlendInspection extends Omit<ResolvedMaterialBlend, "status"> {
@@ -61,6 +74,7 @@ export interface NativeMaterialInspection {
   readonly colourSourceCount: number;
   readonly uniforms: NativeMaterialUniforms | null;
   readonly frame: MaterialFrameState | null;
+  readonly bspDraw: BspDrawInspection | null;
 }
 
 export interface NativeMaterial {
@@ -69,14 +83,21 @@ export interface NativeMaterial {
   overrideColourSourceRgb(colorModifierNode: string, rgb: ColourUnitsRgb): void;
   setLightmap(lightmap: BaseTexture): void;
   setStaticMeshAmbient(ambientRgb: readonly [number, number, number]): void;
+  setDrawCull(cull: DrawCullMode): void;
+  setBspAmbient(ambientRgb: readonly [number, number, number] | null): void;
   inspect(): NativeMaterialInspection;
   dispose(): void;
 }
 
 const lightmapCoordinatesAttribute = "uv2";
 const vertexStageUniforms = ["world", "view", "viewProjection"];
+const colourByteScale = 255;
 
-function vertexSourceFor(scene: Scene, lighting: MaterialLighting): string {
+function sunZoneAmbientOf(bspDraw: BspDrawOptions | undefined): boolean {
+  return bspDraw?.colourModifierStage.sunZoneAmbient === true;
+}
+
+function vertexSourceFor(scene: Scene, lighting: MaterialLighting, sunZoneAmbient: boolean): string {
   const lightmapped = isLightmapLighting(lighting), vertexLit = isVertexLighting(lighting);
   return [
     "precision highp float;",
@@ -84,6 +105,7 @@ function vertexSourceFor(scene: Scene, lighting: MaterialLighting): string {
     "attribute vec2 uv;",
     ...(lightmapped ? [`attribute vec2 ${lightmapCoordinatesAttribute};`, `varying vec2 ${lightmapCoordinatesVaryingName};`] : []),
     ...(vertexLit ? [`attribute vec4 ${instanceColourAttributeName};`, `uniform vec4 ${staticMeshAmbientUniformName};`, `varying vec3 ${litDiffuseVaryingName};`] : []),
+    ...(sunZoneAmbient ? [`attribute float ${sunAffectAttributeName};`, `varying float ${sunAffectVaryingName};`] : []),
     "#include<bonesDeclaration>",
     "uniform mat4 world;",
     "uniform mat4 view;",
@@ -97,15 +119,22 @@ function vertexSourceFor(scene: Scene, lighting: MaterialLighting): string {
     "  ue2TextureCoordinates = uv;",
     ...(lightmapped ? [`  ${lightmapCoordinatesVaryingName} = ${lightmapCoordinatesAttribute};`] : []),
     ...(vertexLit ? [`  ${litDiffuseVaryingName} = clamp(${instanceColourAttributeName}.rgb + ${staticMeshAmbientUniformName}.rgb, 0.0, 1.0);`] : []),
+    ...(sunZoneAmbient ? [`  ${sunAffectVaryingName} = ${sunAffectAttributeName};`] : []),
     `  ue2ViewDepth = ${forwardViewDepthExpression(scene, "view * ue2WorldPosition")};`,
     "  gl_Position = viewProjection * ue2WorldPosition;",
     "}",
   ].join("\n");
 }
 
-function vertexAttributesFor(lighting: MaterialLighting): string[] {
-  if (isLightmapLighting(lighting)) return ["position", "uv", lightmapCoordinatesAttribute];
-  return isVertexLighting(lighting) ? ["position", "uv", instanceColourAttributeName] : ["position", "uv"];
+function vertexAttributesFor(lighting: MaterialLighting, sunZoneAmbient: boolean): string[] {
+  const sunAttributes = sunZoneAmbient ? [sunAffectAttributeName] : [];
+  if (isLightmapLighting(lighting)) return ["position", "uv", lightmapCoordinatesAttribute, ...sunAttributes];
+  return isVertexLighting(lighting) ? ["position", "uv", instanceColourAttributeName, ...sunAttributes] : ["position", "uv", ...sunAttributes];
+}
+
+export function applyDrawCullMode(material: Material, cull: DrawCullMode): void {
+  material.backFaceCulling = cull !== "none";
+  material.cullBackFaces = cull !== "counter-clockwise";
 }
 
 function vertexStageUniformsFor(lighting: MaterialLighting): string[] {
@@ -131,8 +160,8 @@ export interface DiagnosticMaterialMetadata {
 
 function createDiagnosticMaterial(scene: Scene, loaded: LoadedNativeMaterial, lighting: MaterialLighting, reasons: readonly string[], unportedClass: string | null): NativeMaterial {
   const diagnostic: DiagnosticMaterialRecord = { root: loaded.program.root, unportedClass, reasons: [...reasons] };
-  const material = new ShaderMaterial(`UE2 diagnostic: ${diagnostic.root}`, scene, { vertexSource: vertexSourceFor(scene, "unlit"), fragmentSource: diagnosticFragmentSource }, {
-    attributes: vertexAttributesFor("unlit"), uniforms: [...vertexStageUniforms, diagnosticColourUniform], samplers: [],
+  const material = new ShaderMaterial(`UE2 diagnostic: ${diagnostic.root}`, scene, { vertexSource: vertexSourceFor(scene, "unlit", false), fragmentSource: diagnosticFragmentSource }, {
+    attributes: vertexAttributesFor("unlit", false), uniforms: [...vertexStageUniforms, diagnosticColourUniform], samplers: [],
   });
   material.doNotSerialize = true;
   const diagnosticMetadata: DiagnosticMaterialMetadata = { ue2Diagnostic: diagnostic };
@@ -147,13 +176,15 @@ function createDiagnosticMaterial(scene: Scene, loaded: LoadedNativeMaterial, li
     },
     setLightmap: () => {},
     setStaticMeshAmbient: () => {},
+    setDrawCull: () => {},
+    setBspAmbient: () => {},
     inspect: () => ({ materialId: loaded.materialId, root: diagnostic.root, status: "diagnostic", lighting, lightmapBound: false, reasons: [...diagnostic.reasons],
-      unportedClass: diagnostic.unportedClass, blend: null, samplerCount: 0, samplers: [], colourSourceCount: 0, uniforms: lastUniforms, frame: null }),
+      unportedClass: diagnostic.unportedClass, blend: null, samplerCount: 0, samplers: [], colourSourceCount: 0, uniforms: lastUniforms, frame: null, bspDraw: null }),
     dispose: () => material.dispose(true, false),
   };
 }
 
-function applyBlendState(material: ShaderMaterial, blend: ResolvedMaterialBlend, babylonBlend: BabylonBlendState): void {
+function applyBlendState(material: ShaderMaterial, blend: ResolvedMaterialBlend, babylonBlend: BabylonBlendState, bspDraw: BspDrawOptions | undefined): void {
   material.alphaMode = babylonBlend.alphaMode;
   material.disableColorWrite = !babylonBlend.colourWrite;
   const blends = babylonBlend.alphaMode !== Constants.ALPHA_DISABLE;
@@ -162,7 +193,8 @@ function applyBlendState(material: ShaderMaterial, blend: ResolvedMaterialBlend,
   material.disableDepthWrite = !blend.depthWrite;
   material.forceDepthWrite = blends && blend.depthWrite;
   material.depthFunction = blend.depthTest ? Constants.LEQUAL : Constants.ALWAYS;
-  material.backFaceCulling = !blend.twoSided;
+  if (bspDraw === undefined) material.backFaceCulling = !blend.twoSided;
+  else applyDrawCullMode(material, bspDraw.cull);
 }
 
 function bindFrame(material: ShaderMaterial, textures: readonly (readonly BaseTexture[])[], frame: MaterialFrameState): void {
@@ -175,24 +207,28 @@ function bindFrame(material: ShaderMaterial, textures: readonly (readonly BaseTe
   frame.colourSourceValues.forEach((colour, colourSourceIndex) => material.setColor4(colourSourceUniformName(colourSourceIndex), new Color4(...colour)));
 }
 
-function createCompiledMaterial(scene: Scene, loaded: LoadedNativeMaterial, plan: CompiledMaterialStagePlan, jitterStream: RandomStream, lighting: MaterialLighting): NativeMaterial {
+function createCompiledMaterial(scene: Scene, loaded: LoadedNativeMaterial, plan: CompiledMaterialStagePlan, jitterStream: RandomStream, lighting: MaterialLighting,
+  bspDraw: BspDrawOptions | undefined): NativeMaterial {
   const babylonBlend = babylonBlendStateForPair(plan.blend.pair);
   if (!babylonBlend) return createDiagnosticMaterial(scene, loaded, lighting, [`babylon-blend-pair-unavailable:${blendFactorPairKey(plan.blend.pair)}`], null);
   const initialFrame = evaluateMaterialFrame(loaded.program, plan, 0, jitterStream);
   if (initialFrame.status === "unported") return createDiagnosticMaterial(scene, loaded, lighting, [initialFrame.reason], null);
-  const chain = buildFragmentChain(plan, lighting);
+  const sunZoneAmbient = sunZoneAmbientOf(bspDraw);
+  const chain = buildFragmentChain(plan, lighting, bspDraw?.colourModifierStage ?? null);
   const { textures, gapReasons: textureGapReasons } = createSamplerTextures(scene, loaded, plan);
-  const material = new ShaderMaterial(`UE2 material: ${plan.root}`, scene, { vertexSource: vertexSourceFor(scene, lighting), fragmentSource: chain.fragmentSource }, {
-    attributes: vertexAttributesFor(lighting), uniforms: [...vertexStageUniformsFor(lighting), ...chain.uniforms], samplers: [...chain.samplers],
+  const material = new ShaderMaterial(`UE2 material: ${plan.root}`, scene, { vertexSource: vertexSourceFor(scene, lighting, sunZoneAmbient), fragmentSource: chain.fragmentSource }, {
+    attributes: vertexAttributesFor(lighting, sunZoneAmbient), uniforms: [...vertexStageUniformsFor(lighting), ...chain.uniforms], samplers: [...chain.samplers],
     needAlphaBlending: babylonBlend.alphaMode !== Constants.ALPHA_DISABLE, needAlphaTesting: plan.blend.alphaTest,
   });
   material.doNotSerialize = true;
-  applyBlendState(material, plan.blend, babylonBlend);
+  applyBlendState(material, plan.blend, babylonBlend, bspDraw);
   bindFrame(material, textures, initialFrame);
   bindFogUniforms(material, plan.blend.fogFamily, FOG_DISABLED);
   let lastUniforms: NativeMaterialUniforms | null = null;
   let lastFrame: MaterialFrameState = initialFrame;
   let lightmapBound = false;
+  let drawCull = bspDraw?.cull ?? null, bspAmbientRgb: readonly [number, number, number] | null = null;
+  if (sunZoneAmbient) material.setColor4(bspAmbientUniformName, new Color4(0, 0, 0, 0));
   const rgbByColourSourceIndex = new Map<number, ColourUnitsRgb>();
   const { status: _status, ...blendRecord } = plan.blend;
   return {
@@ -220,10 +256,22 @@ function createCompiledMaterial(scene: Scene, loaded: LoadedNativeMaterial, plan
       if (!isVertexLighting(lighting)) throw new Error(`UE2 material ${plan.root} was built ${lighting} and takes no static mesh ambient.`);
       material.setColor4(staticMeshAmbientUniformName, new Color4(ambientRgb[0], ambientRgb[1], ambientRgb[2], 1));
     },
+    setDrawCull: cull => {
+      if (bspDraw === undefined) throw new Error(`UE2 material ${plan.root} was built without a BSP draw and keeps its material cull.`);
+      applyDrawCullMode(material, cull);
+      drawCull = cull;
+    },
+    setBspAmbient: ambientRgb => {
+      if (!sunZoneAmbient) throw new Error(`UE2 material ${plan.root} draws no sun-zone ambient stage.`);
+      material.setColor4(bspAmbientUniformName, ambientRgb === null ? new Color4(0, 0, 0, 0)
+        : new Color4(ambientRgb[0] / colourByteScale, ambientRgb[1] / colourByteScale, ambientRgb[2] / colourByteScale, 1));
+      bspAmbientRgb = ambientRgb;
+    },
     inspect: () => ({
       materialId: loaded.materialId, root: plan.root, status: "compiled", lighting, lightmapBound, reasons: [...textureGapReasons], unportedClass: null,
       blend: { ...blendRecord, babylonAlphaMode: babylonBlend.alphaModeName }, samplerCount: plan.samplers.length,
       samplers: textures.flat().map(inspectNativeSampler), colourSourceCount: plan.colourSources.length, uniforms: lastUniforms, frame: lastFrame,
+      bspDraw: bspDraw === undefined || drawCull === null ? null : { cull: drawCull, colourModifierStage: bspDraw.colourModifierStage, ambientRgb: bspAmbientRgb },
     }),
     dispose: () => {
       material.dispose(true, false);
@@ -235,5 +283,5 @@ function createCompiledMaterial(scene: Scene, loaded: LoadedNativeMaterial, plan
 export function createNativeMaterial(scene: Scene, loaded: LoadedNativeMaterial, options: NativeMaterialOptions): NativeMaterial {
   if (loaded.plan.status === "diagnostic") return createDiagnosticMaterial(scene, loaded, options.lighting, loaded.plan.reasons, loaded.plan.unportedClass);
   const jitterStream = createRandomStream(deriveStreamSeed(options.sessionSeed, "tex-jitter", [loaded.materialId]));
-  return createCompiledMaterial(scene, loaded, loaded.plan, jitterStream, options.lighting);
+  return createCompiledMaterial(scene, loaded, loaded.plan, jitterStream, options.lighting, options.bspDraw);
 }

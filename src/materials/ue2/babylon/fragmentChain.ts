@@ -1,6 +1,7 @@
 import { COMBINER_CONSTANTS } from "../model/constants/combinerConstants";
 import { LIGHTING_CONSTANTS } from "../model/constants/lightingConstants";
 import { TEXTURE_SAMPLING_CONSTANTS } from "../model/constants/textureSamplingConstants";
+import type { BspColourModifierStage, ColourModifierStageModulation } from "../model/bspColourModifierStage";
 import { isLightmapLighting, isVertexLighting, type MaterialLighting } from "../model/lighting";
 import type { ColourExpression, CompiledMaterialStagePlan } from "../model/stagePlan";
 
@@ -29,6 +30,9 @@ export const lightmapCoordinatesVaryingName = "ue2LightmapCoordinates";
 export const instanceColourAttributeName = "ue2InstanceColour";
 export const staticMeshAmbientUniformName = "ue2StaticMeshAmbient";
 export const litDiffuseVaryingName = "ue2LitDiffuse";
+export const sunAffectAttributeName = "ue2SunAffect";
+export const sunAffectVaryingName = "ue2SunAffectWeight";
+export const bspAmbientUniformName = "ue2BspAmbient";
 
 const maskChannelSwizzle = { red: "r", green: "g", blue: "b", alpha: "a" } as const;
 const glslFloat = (value: number) => (Number.isInteger(value) ? `${value}.0` : `${value}`);
@@ -137,14 +141,33 @@ function emitExpression(builder: ChainBuilder, expression: ColourExpression, use
       const coordinates = `vec2(dot(${textureCoordinateRowUName(index)}, vec3(ue2TextureCoordinates, 1.0)), dot(${textureCoordinateRowVName(index)}, vec3(ue2TextureCoordinates, 1.0)))`;
       return declare(builder, `texture2D(${samplerUniformName(index)}, ${coordinates}, ${nativeTextureMipBias})`);
     }
-    case "modulate": {
-      const input = emitExpression(builder, expression.input, usesDiffuseAlpha);
-      const colour = colourSourceUniformName(expression.colourSourceIndex);
-      return declare(builder, `vec4(${input}.rgb * ${colour}.rgb, ${expression.alphaBlend ? `${input}.a * ${colour}.a` : `${input}.a`})`);
-    }
+    case "modulate": return emitModulate(builder, expression, usesDiffuseAlpha, null);
     case "combiner": return emitCombiner(builder, expression);
     case "shader": return emitShader(builder, expression, usesDiffuseAlpha);
   }
+}
+
+function emitModulate(builder: ChainBuilder, expression: Extract<ColourExpression, { kind: "modulate" }>, usesDiffuseAlpha: boolean, scale: number | null): string {
+  const input = emitExpression(builder, expression.input, usesDiffuseAlpha);
+  const colour = colourSourceUniformName(expression.colourSourceIndex);
+  const scaled = scale === null ? "" : ` * ${glslFloat(scale)}`;
+  return declare(builder, `vec4(${input}.rgb * ${colour}.rgb${scaled}, ${input}.a * ${colour}.a)`);
+}
+
+const colourModifierStageScale: Readonly<Record<ColourModifierStageModulation, number>> = {
+  modulate: LIGHTING_CONSTANTS.lightmapModulateScale.runtimeDefault,
+  modulate2x: LIGHTING_CONSTANTS.globalModulationModulate2xScale.runtimeDefault,
+};
+
+function emitRootExpression(builder: ChainBuilder, expression: ColourExpression, usesDiffuseAlpha: boolean, bspStage: BspColourModifierStage | null): string {
+  if (bspStage === null || expression.kind !== "modulate") return emitExpression(builder, expression, usesDiffuseAlpha);
+  return emitModulate(builder, expression, usesDiffuseAlpha, colourModifierStageScale[bspStage.modulation]);
+}
+
+function sunZoneAmbientColour(litRgb: string, bspStage: BspColourModifierStage | null): string {
+  if (bspStage === null || !bspStage.sunZoneAmbient) return litRgb;
+  const factor = `${bspAmbientUniformName}.rgb * ${glslFloat(colourModifierStageScale[bspStage.modulation])}`;
+  return `clamp(${litRgb}, 0.0, 1.0) * mix(vec3(1.0), ${factor}, ${sunAffectVaryingName} * ${bspAmbientUniformName}.a)`;
 }
 
 const lightmapOperationScale = {
@@ -208,14 +231,15 @@ export function buildTerrainLayerFragmentChain(layerWeights: readonly TerrainLay
   return { fragmentSource, uniforms: [...rows, fogUniformNames.range, fogUniformNames.colour], samplers };
 }
 
-export function buildFragmentChain(plan: CompiledMaterialStagePlan, lighting: MaterialLighting): FragmentChainSource {
+export function buildFragmentChain(plan: CompiledMaterialStagePlan, lighting: MaterialLighting, bspStage: BspColourModifierStage | null): FragmentChainSource {
   const builder: ChainBuilder = { statements: [], nextVariable: 0 };
   const blend = plan.blend;
   const usesSourceAlpha = blend.alphaTest || [blend.pair.source, blend.pair.destination].some(factor => factor === "source-alpha" || factor === "inverse-source-alpha");
-  const result = emitExpression(builder, plan.expression, usesSourceAlpha);
+  const result = emitRootExpression(builder, plan.expression, usesSourceAlpha, bspStage);
   const samplers = [...plan.samplers.map((_, index) => samplerUniformName(index)), ...(isLightmapLighting(lighting) ? [lightmapSamplerName] : [])];
   const coordinateRows = plan.samplers.flatMap((_, index) => [textureCoordinateRowUName(index), textureCoordinateRowVName(index)]);
-  const colourUniforms = plan.colourSources.map((_, index) => colourSourceUniformName(index));
+  const sunZoneAmbient = bspStage?.sunZoneAmbient === true;
+  const colourUniforms = [...plan.colourSources.map((_, index) => colourSourceUniformName(index)), ...(sunZoneAmbient ? [bspAmbientUniformName] : [])];
   const alphaTest = blend.alphaTest ? `if (${result}.a < ${glslFloat(blend.alphaReference / 255)}) { discard; }` : "";
   const fragmentSource = [
     "precision highp float;",
@@ -223,6 +247,7 @@ export function buildFragmentChain(plan: CompiledMaterialStagePlan, lighting: Ma
     "varying float ue2ViewDepth;",
     ...(isLightmapLighting(lighting) ? [`varying vec2 ${lightmapCoordinatesVaryingName};`] : []),
     ...(isVertexLighting(lighting) ? [`varying vec3 ${litDiffuseVaryingName};`] : []),
+    ...(sunZoneAmbient ? [`varying float ${sunAffectVaryingName};`] : []),
     ...samplers.map(name => `uniform sampler2D ${name};`),
     ...coordinateRows.map(name => `uniform vec3 ${name};`),
     ...colourUniforms.map(name => `uniform vec4 ${name};`),
@@ -232,7 +257,7 @@ export function buildFragmentChain(plan: CompiledMaterialStagePlan, lighting: Ma
     ...builder.statements.map(statement => `  ${statement}`),
     `  ${alphaTest}`,
     `  float ue2FogFactor = ${fogFactorExpression("ue2ViewDepth")};`,
-    `  gl_FragColor = ${foggedColourExpression(litColour(result, lighting), `${result}.a`, "ue2FogFactor")};`,
+    `  gl_FragColor = ${foggedColourExpression(sunZoneAmbientColour(litColour(result, lighting), bspStage), `${result}.a`, "ue2FogFactor")};`,
     "}",
   ].join("\n");
   return { fragmentSource, uniforms: [...coordinateRows, ...colourUniforms, fogUniformNames.range, fogUniformNames.colour], samplers };

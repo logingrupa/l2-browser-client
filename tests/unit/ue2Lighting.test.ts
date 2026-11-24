@@ -42,8 +42,8 @@ describe("lightmap colour operation", () => {
       runtimeDefault: 2 });
     expect(LIGHTING_CONSTANTS.globalModulationModulate2xScale.provenance).toMatch(/RM-10 static mesh vertex stage/);
     const plan = swatchMaterial().plan as CompiledMaterialStagePlan;
-    const modulated = buildFragmentChain(plan, "lightmap-modulate"), doubled = buildFragmentChain(plan, "lightmap-modulate2x");
-    const unlit = buildFragmentChain(plan, "unlit");
+    const modulated = buildFragmentChain(plan, "lightmap-modulate", null), doubled = buildFragmentChain(plan, "lightmap-modulate2x", null);
+    const unlit = buildFragmentChain(plan, "unlit", null);
     expect(doubled.samplers).toContain(lightmapSamplerName);
     expect(doubled.fragmentSource).toContain(`varying vec2 ${lightmapCoordinatesVaryingName};`);
     expect(doubled.fragmentSource).toContain(`* 2.0 * texture2D(${lightmapSamplerName}, ${lightmapCoordinatesVaryingName}, -0.5).rgb`);
@@ -66,7 +66,7 @@ describe("lightmap colour operation", () => {
 describe("vertex-modulate2x static mesh lighting", () => {
   it("doubles the material colour by the Gouraud lit diffuse inside the clamp, before the fog mix", () => {
     const plan = swatchMaterial().plan as CompiledMaterialStagePlan;
-    const chain = buildFragmentChain(plan, "vertex-modulate2x");
+    const chain = buildFragmentChain(plan, "vertex-modulate2x", null);
     expect(chain.samplers).not.toContain(lightmapSamplerName);
     expect(chain.fragmentSource).toContain(`varying vec3 ${litDiffuseVaryingName};`);
     const output = chain.fragmentSource.split("\n").find(line => line.includes("gl_FragColor"))!;

@@ -100,7 +100,7 @@ describe("fog shader source", () => {
     const program = parseMaterialProgram(JSON.parse(JSON.stringify(syntheticSwatchProgram(textureImageFor(swatchTexturePng())))));
     const plan = compileMaterialStagePlan(program);
     if (plan.status !== "compiled") throw new Error(plan.reasons.join(", "));
-    const materialSource = buildFragmentChain(plan, "unlit").fragmentSource;
+    const materialSource = buildFragmentChain(plan, "unlit", null).fragmentSource;
     expect(materialSource).toContain(`float ue2FogFactor = ${fogFactorExpression("ue2ViewDepth")};`);
     expect(materialSource).toMatch(/gl_FragColor = vec4\(mix\(clamp\(.+, 0\.0, 1\.0\), ue2FogColour\.rgb, ue2FogFactor\), clamp\(.+\.a, 0\.0, 1\.0\)\);/);
     const particleSource = particleFragmentChain(3).fragmentFunctionSource;
