@@ -46,6 +46,25 @@ describe("NativeSliceAdapter environment sandbox commands", () => {
     adapter.dispose();
   });
 
+  it.each([1.5, Number.NaN, 2 ** 31, -(2 ** 31) - 1])("refuses set-server-time with %s game minutes before any event reaches the time of day", gameMinutes => {
+    const { adapter, environment, timeOfDay, receivedEvents } = adapterWiredToTimeOfDay();
+    const clockBefore = timeOfDay.sample();
+    expect(() => adapter.dispatch({ type: "set-server-time", gameMinutes })).toThrow(
+      new RangeError(`Server time ${gameMinutes} must be a signed 32-bit integer of game minutes.`));
+    expect(receivedEvents).toEqual([]);
+    expect(timeOfDay.sample()).toEqual(clockBefore);
+    expect(environment.inspection()).toMatchObject({ appliedEventCount: 0, rejectedEventCount: 0 });
+    adapter.dispose();
+  });
+
+  it("accepts set-server-time at both signed 32-bit limits", () => {
+    const { adapter, receivedEvents } = adapterWiredToTimeOfDay();
+    adapter.dispatch({ type: "set-server-time", gameMinutes: -(2 ** 31) });
+    adapter.dispatch({ type: "set-server-time", gameMinutes: 2 ** 31 - 1 });
+    expect(receivedEvents).toEqual([{ type: "server-time", gameMinutes: -(2 ** 31) }, { type: "server-time", gameMinutes: 2 ** 31 - 1 }]);
+    adapter.dispose();
+  });
+
   it("emits nothing after dispose", () => {
     const { adapter, receivedEvents } = adapterWiredToTimeOfDay();
     adapter.dispose();

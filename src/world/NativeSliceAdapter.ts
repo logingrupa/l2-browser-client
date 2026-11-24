@@ -2,6 +2,7 @@ import type { GameWorldAdapter } from "./GameWorldAdapter";
 import type { LocomotionMode, SourceCollisionCylinder, WorldCommand, WorldEntity, WorldEvent } from "./worldTypes";
 import { commandRejectedEvent, createSpawnedCharacterEntity, createSpawnedNpcEntity, entityWithClampedHealth, entityWithEquippedItem, entityWithRequestedClip,
   isLineageIdentifier, reportedPositionRejectionReason, skillCastEvent, unknownWorldCommandError } from "./sandboxCommands";
+import { requireServerGameMinutes } from "./serverGameMinutes";
 import { sourceHeadingToWorldYaw, sourcePositionToWorld, worldPositionToSource, worldYawToSourceHeading, type WorldPosition } from "./sourceFrame";
 
 type PreviewActionCommand = Extract<WorldCommand, { readonly type: "preview-action" }>;
@@ -191,7 +192,7 @@ export class NativeSliceAdapter implements GameWorldAdapter {
         if (player) this.teleportLocalPlayer(player, command);
         break;
       case "set-server-time":
-        this.emit({ type: "server-time", gameMinutes: command.gameMinutes });
+        this.emit({ type: "server-time", gameMinutes: requireServerGameMinutes(command.gameMinutes) });
         break;
       case "set-environment-ssq-info":
         this.emit({ type: "environment-ssq-info", first: command.first, second: command.second });
