@@ -1,8 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
+import type { Color4 } from "@babylonjs/core/Maths/math.color";
+import { Scene } from "@babylonjs/core/scene";
 import fixturesText from "../fixtures/environment/bsp-cull-rm31-fixtures.json?raw";
+import { bspAmbientUniformName } from "../../src/materials/ue2/babylon/fragmentChain";
 import type { LoadedNativeMaterial } from "../../src/materials/ue2/babylon/loadNativeMaterial";
+import { createNativeMaterial } from "../../src/materials/ue2/babylon/material";
 import { shaderTwoSidedGateUnnamedReason } from "../../src/materials/ue2/model/blendTable";
-import { LIGHTING_CONSTANTS } from "../../src/materials/ue2/model/constants/lightingConstants";
 import { parseMaterialProgram } from "../../src/materials/ue2/model/materialProgram";
 import { compileMaterialStagePlan, type CompiledMaterialStagePlan } from "../../src/materials/ue2/model/stagePlan";
 import { BSP_DRAW_CULL_CONSTANTS } from "../../src/scene/world/bspVisibility/core/bspDrawCullMode";
@@ -18,6 +22,7 @@ import {
 interface Fixtures {
   readonly worldFlagDistribution: { readonly rows: readonly { readonly polyFlagsHex: string; readonly hasPFTwoSided: boolean }[] };
   readonly bspAmbientTimeenv0: readonly { readonly hour: number; readonly value: readonly number[] }[];
+  readonly wrapperLiveColour: { readonly colourBgra: readonly number[] };
 }
 
 const fixtures = JSON.parse(fixturesText) as Fixtures;
@@ -99,11 +104,46 @@ describe("BSP section draw (RM-31)", () => {
       sectionFlags)).toBe(`${renderSectionOutsidePayloadReason}:2`);
   });
 
-  it.each(fixtures.bspAmbientTimeenv0.map(row => [row.hour, row.value] as const))(
-    "samples timeenv0 BSPAmbient at hour %s as the DB-4 row, so the MODULATE2X wrapper factor is 2C/255 before the clamp", (hour, value) => {
-      const ambient = hourlyEnvironmentAt(hour).bspAmbient;
-      expect(ambient).toEqual({ status: "resolved", value });
-      const factor = value.map(channel => channel / 255 * LIGHTING_CONSTANTS.globalModulationModulate2xScale.runtimeDefault);
-      expect(factor).toEqual(value.map(channel => 2 * channel / 255));
+  describe("the sun-zone wrapper stage of a drawn material", () => {
+    let engine: NullEngine, scene: Scene;
+    beforeEach(() => { engine = new NullEngine(); scene = new Scene(engine); });
+    afterEach(() => { scene.dispose(); engine.dispose(); });
+
+    const byteMaximum = 255, modulate2xFactor = 2;
+    const textureRoot = () => loadedProgram("Synthetic.Texture", []);
+    const wrappedMaterial = () => {
+      const { loaded, plan } = textureRoot();
+      const draw = drawOf(textureRoot(), sectionPlan(0, [0], 1));
+      return createNativeMaterial(scene, { ...loaded, plan, texturePixels: new Map([[image.sha256, { width: 1, height: 1, rgba: new Uint8Array(4) }]]) },
+        { sessionSeed: 1, lighting: "lightmap-modulate2x", bspDraw: draw.options });
+    };
+    const drawnWrapperFactor = (native: ReturnType<typeof wrappedMaterial>, ambientRgb: readonly [number, number, number] | null) => {
+      const writes = vi.spyOn(native.material, "setColor4");
+      native.setBspAmbient(ambientRgb);
+      const uniform = writes.mock.calls.filter(([name]) => name === bspAmbientUniformName).at(-1)![1] as Color4;
+      const fragmentSource = (native.material.shaderPath as { fragmentSource: string }).fragmentSource;
+      const glslScale = Number(new RegExp(`${bspAmbientUniformName}\\.rgb \\* ([0-9.]+)`).exec(fragmentSource)![1]);
+      const weight = uniform.a;
+      return [uniform.r, uniform.g, uniform.b].map(channel => 1 + (channel * glslScale - 1) * weight);
+    };
+
+    it.each(fixtures.bspAmbientTimeenv0.map(row => [row.hour, row.value] as const))(
+      "multiplies a sun-zone node by 2C/255 of the timeenv0 BSPAmbient row at hour %s before the clamp", (hour, value) => {
+        const ambient = hourlyEnvironmentAt(hour).bspAmbient;
+        expect(ambient).toEqual({ status: "resolved", value });
+        const native = wrappedMaterial();
+        const factor = drawnWrapperFactor(native, value as unknown as readonly [number, number, number]);
+        value.forEach((channel, index) => expect(factor[index]).toBeCloseTo(channel * modulate2xFactor / byteMaximum, 6));
+        native.dispose();
+      });
+
+    it("draws no factor while BSPAmbient is unresolved and leaves the drawn alpha as the live wrapper alpha 255 leaves it", () => {
+      const native = wrappedMaterial();
+      expect(drawnWrapperFactor(native, null)).toEqual([1, 1, 1]);
+      expect(fixtures.wrapperLiveColour.colourBgra[3]).toBe(byteMaximum);
+      const fragmentSource = (native.material.shaderPath as { fragmentSource: string }).fragmentSource;
+      expect(fragmentSource.split("\n").find(line => line.includes("gl_FragColor"))).toMatch(/clamp\(ue2Value\d+\.a, 0\.0, 1\.0\)\);$/);
+      native.dispose();
     });
+  });
 });
