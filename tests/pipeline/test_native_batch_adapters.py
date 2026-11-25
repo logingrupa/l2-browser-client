@@ -28,7 +28,7 @@ def write(root, name, data):
     return path
 
 
-ENVIRONMENT_SETUP_SECTION_PAYLOAD = b'[EnvSetup]\r\nHAZERING=HazeRing_Final\r\nNumCloudColor=0\r\nTimeEnvFileName0=timeenv0.int\r\n'
+ENVIRONMENT_SETUP_SECTION_PAYLOAD = b'[EnvSetup]\r\nHAZERING=HazeRing_Final\r\nNumCloudColor=0\r\nSubLightNum=0\r\nTimeEnvFileName0=timeenv0.int\r\n'
 ENVIRONMENT_SETUP_PAYLOAD = ENVIRONMENT_SETUP_SECTION_PAYLOAD + FOG_SECTION_TEXT.encode('latin-1')
 
 
