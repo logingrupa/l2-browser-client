@@ -122,8 +122,12 @@ export async function loadWorldTimeOfDay(scene: Scene, signal: AbortSignal, read
   return startWorldTimeOfDay(scene, loaded.timeTables, readRealSeconds);
 }
 
-export function receiveWorldEntryServerTime(timeOfDay: WorldTimeOfDay, worldEntry: WorldEntry): void {
-  if (timeOfDay.status === "running" && worldEntry.serverGameMinutes !== null) timeOfDay.manager.receiveServerTime(worldEntry.serverGameMinutes);
+const worldEntryTickSeconds = 0;
+
+export function enterWorldTimeOfDay(timeOfDay: WorldTimeOfDay, worldEntry: WorldEntry): void {
+  if (timeOfDay.status !== "running") return;
+  if (worldEntry.serverGameMinutes !== null) timeOfDay.manager.receiveServerTime(worldEntry.serverGameMinutes);
+  timeOfDay.manager.tick(worldEntryTickSeconds);
 }
 
 export function inspectWorldTimeOfDay(timeOfDay: WorldTimeOfDay): WorldTimeOfDayInspection {

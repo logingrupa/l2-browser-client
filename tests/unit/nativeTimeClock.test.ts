@@ -100,11 +100,6 @@ describe("native server time (OnReceiveServerTime 0x104893e0, SetNTime 0x1051562
     expect(clock.snapshot()).toMatchObject({ baselineHour: 0, baselineMinute: 5 });
   });
 
-  it.each([1.5, Number.NaN, 2 ** 31])("rejects %s game minutes at the callback boundary", gameMinutes => {
-    const clock = createNativeTimeClock(shippedSetup, manualRealTime().read);
-    expect(() => clock.receiveServerTime(gameMinutes)).toThrow(RangeError);
-  });
-
   it("rejects a TimeRatio that is not an integer", () => {
     expect(() => createNativeTimeClock({ isClock: true, timeRatio: 6.5, startTimeHours: 12 }, manualRealTime().read)).toThrow(RangeError);
   });

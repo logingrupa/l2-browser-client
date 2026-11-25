@@ -90,6 +90,7 @@ describe("time of day developer sheet group", () => {
     for (const entry of variables) expect(entry.source).toMatch(/DB-4 day-night-cycle\.json fe5de165/);
     expect(variable(timeOfDay, context, "env.hour")).toMatchObject({ value: "12", status: "native" });
     expect(variable(timeOfDay, context, "env.hourSource")).toMatchObject({ value: "start-time", status: "native" });
+    expect(variable(timeOfDay, context, "env.hourSource").source).toMatch(/^Env\.int StartTime until the serverGameMinutes world entry or a set-server-time sandbox command/);
     expect(variable(timeOfDay, context, "env.timeRatio")).toMatchObject({ value: "6", status: "native" });
     expect(variable(timeOfDay, context, "env.isClock")).toMatchObject({ value: "0", status: "native" });
     expect(variable(timeOfDay, context, "env.lightingDirty").value).toBe("false");

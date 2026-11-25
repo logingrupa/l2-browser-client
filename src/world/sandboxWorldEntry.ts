@@ -1,4 +1,4 @@
-import { isServerGameMinutes } from "../environment/model/nativeTimeClock";
+import { isServerGameMinutes } from "./serverGameMinutes";
 import type { WorldEntry } from "./worldTypes";
 
 export const serverGameMinutesParameter = "serverGameMinutes";

@@ -61,6 +61,11 @@ describe("world entry server time before the map loads", () => {
     expect(compositeNotes(composite)).not.toContain(rebuiltLightmapNotes.sunBuiltBeforeServerTime);
   });
 
+  it.each([[878, 1], [120, 3]])("runs UpdateNTime before the first sun composite, so world entry at %i game minutes builds it in day part %i", async (serverGameMinutes, dayPart) => {
+    const { environment } = await composeSunWhenTileLightingAttaches({ serverGameMinutes });
+    expect(environment.dayPart).toBe(dayPart);
+  });
+
   it("keeps the built-before-server-time note when the world entry carries no server time", async () => {
     const { environment, composite } = await composeSunWhenTileLightingAttaches({ serverGameMinutes: null });
     expect(environment).toMatchObject({ hour: 12, hourSource: "start-time" });

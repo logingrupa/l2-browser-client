@@ -2,7 +2,7 @@ import { describe, expectTypeOf, it } from "vitest";
 import type { AccountSession, AccountSessionState } from "../../src/world/AccountSession";
 import type { GameWorldAdapter } from "../../src/world/GameWorldAdapter";
 import type { SourcePosition } from "../../src/world/sourceFrame";
-import type { WorldCommand, WorldEntity, WorldEvent } from "../../src/world/worldTypes";
+import type { WorldCommand, WorldEntity, WorldEntry, WorldEvent } from "../../src/world/worldTypes";
 import type { WorldPosition } from "../../src/world/sourceFrame";
 
 type EventOfType<EventType extends WorldEvent["type"]> = Extract<WorldEvent, { readonly type: EventType }>;
@@ -17,6 +17,10 @@ describe("world record types", () => {
     expectTypeOf<EventOfType<"environment-ssq-info">>()
       .toEqualTypeOf<{ readonly type: "environment-ssq-info"; readonly first: number; readonly second: number }>();
     expectTypeOf<EventOfType<"environment-red-sky">>().toEqualTypeOf<{ readonly type: "environment-red-sky"; readonly timeoutSeconds: number }>();
+  });
+
+  it("shapes the world entry as the server time in game minutes, or null when the server sent none, which no GameWorldAdapter method carries yet", () => {
+    expectTypeOf<WorldEntry>().toEqualTypeOf<{ readonly serverGameMinutes: number | null }>();
   });
 
   it("shapes the movement events in source units", () => {
