@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { gatherStaticMeshHardwareLights } from "../../src/environment/model/staticMeshHardwareLightGather";
+import { gatherStaticMeshHardwareLights, type GatheredHardwareLight, type HardwareGatherReceiver } from "../../src/environment/model/staticMeshHardwareLightGather";
+import { STATIC_MESH_HARDWARE_LIGHTING_CONSTANTS } from "../../src/environment/model/staticMeshHardwareLightingEngineConstants";
 import { staticMeshHardwareLightImportance } from "../../src/environment/model/staticMeshHardwareLightImportance";
 import { admittedHardwareSlotLights, selectStaticMeshHardwareLights } from "../../src/environment/model/staticMeshHardwareLightSelection";
 import type { NativePlane } from "../../src/environment/model/nativePlane";
@@ -59,6 +60,28 @@ describe("dynamic light partition 0x1068e1eb (RM-30)", () => {
 
   it("seeds every 20_20 light, since all 339 carry bLightChanged", () => {
     expect(seededLights.length).toBe(339);
+  });
+});
+
+describe("GatherReceiverLights 0x10687d00 gates on synthetic leaves", () => {
+  const { gatherCandidateLimit } = STATIC_MESH_HARDWARE_LIGHTING_CONSTANTS;
+  const plainReceiver: HardwareGatherReceiver = { sphere: [0, 0, 0, 10], leaves: [0], specialLit: false, useDynamicLights: true, staticPassSkipped: false };
+  const pointLight = (exportIndex: number, specialLit = false): GatheredHardwareLight => ({ exportIndex, effect: 0, position: [0, 0, 0], radius: 10, specialLit });
+  const gatheredExports = (receiver: HardwareGatherReceiver, staticLights: readonly GatheredHardwareLight[], dynamicLights: readonly GatheredHardwareLight[]) =>
+    gatherStaticMeshHardwareLights(receiver, { staticLights: () => staticLights, dynamicLights: () => dynamicLights }).map(light => light.exportIndex);
+
+  it("drops a light whose bSpecialLit differs from the receiver in either pass", () => {
+    expect(gatheredExports(plainReceiver, [pointLight(1, true), pointLight(2)], [pointLight(3, true)])).toEqual([2]);
+    expect(gatheredExports({ ...plainReceiver, specialLit: true }, [pointLight(1, true), pointLight(2)], [pointLight(3, true)])).toEqual([1, 3]);
+  });
+
+  it("gathers only the dynamic list when the static pass is skipped", () => {
+    expect(gatheredExports({ ...plainReceiver, staticPassSkipped: true }, [pointLight(1)], [pointLight(2)])).toEqual([2]);
+  });
+
+  it("stops at the native candidate limit", () => {
+    const lights = Array.from({ length: gatherCandidateLimit.value + 10 }, (_, index) => pointLight(index + 1));
+    expect(gatheredExports(plainReceiver, lights, [])).toEqual(lights.slice(0, gatherCandidateLimit.value).map(light => light.exportIndex));
   });
 });
 

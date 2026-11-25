@@ -1,14 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { direct3dLightRecordBytes, fillDirect3dLightRecord, type Direct3dLightRecord } from "../../src/environment/model/direct3dLightRecordFill";
 import {
-  fixedFunctionDiffuseSum, fixedFunctionVertexColour, inverseTransposeNormal, rowVectorTransform, type LinearRows,
+  direct3dLightRecordBytes, direct3dPointLight, direct3dSpotLight, fillDirect3dLightRecord, type Direct3dLightRecord,
+} from "../../src/environment/model/direct3dLightRecordFill";
+import {
+  fixedFunctionDiffuseSum, fixedFunctionLightDiffuse, fixedFunctionVertexColour, inverseTransposeNormal, rowVectorTransform, type LinearRows,
 } from "../../src/environment/model/fixedFunctionVertexLighting";
 import type { NativeVector3 } from "../../src/environment/model/lightmapRebuild/lightmapRebuildTypes";
+import { STATIC_MESH_HARDWARE_LIGHTING_CONSTANTS } from "../../src/environment/model/staticMeshHardwareLightingEngineConstants";
 import { readStaticMeshHardwareLightingFixtures, type HardwareFillFixture } from "../support/staticMeshHardwareLightingFixtures";
 
 const document = readStaticMeshHardwareLightingFixtures();
 const reference = document.vertexReference;
 const boundAttenuationOffsets = [84, 85, 86, 87, 88, 89, 90, 91];
+const spotAxis: NativeVector3 = [0, 0, -1];
 
 function filled(fixture: HardwareFillFixture): Direct3dLightRecord {
   const fill = fillDirect3dLightRecord(fixture.light, fixture.colorType, fixture.lighting2X === 1, fixture.receiverSphere);
@@ -50,10 +54,45 @@ describe("D3DLIGHT9 fill 0x10024410 (RM-28)", () => {
     for (const fixture of differing) expect(fixture.differingOffsets.every(offset => boundAttenuationOffsets.includes(offset))).toBe(true);
   });
 
+  it("fills a spot light of either native spot effect like the point fit with its direction, Theta 0, Phi f32 pi / 2 and Falloff 0", () => {
+    const fixture = document.fill.find(entry => entry.light.effect !== 19)!;
+    const point = filled(fixture);
+    for (const effect of STATIC_MESH_HARDWARE_LIGHTING_CONSTANTS.spotLightEffects.value) {
+      const spot = fillDirect3dLightRecord({ ...fixture.light, effect, direction: spotAxis }, fixture.colorType, true, fixture.receiverSphere);
+      expect(spot).toEqual({ status: "filled", record: { ...point, type: direct3dSpotLight, direction: spotAxis, theta: 0,
+        phi: Math.fround(STATIC_MESH_HARDWARE_LIGHTING_CONSTANTS.spotOuterCone.value), falloff: 0 } });
+    }
+    expect(point.type).toBe(direct3dPointLight);
+  });
+
   it("skips the record when the fit profile is zero", () => {
     const fixture = document.fill[0]!;
     expect(fillDirect3dLightRecord(fixture.light, fixture.colorType, true, [fixture.light.position[0] + 5000, fixture.light.position[1], fixture.light.position[2], 1]))
       .toEqual({ status: "zero-profile" });
+  });
+});
+
+describe("D3D9 fixed-function spot factor of the native spot record", () => {
+  const fixture = document.fill.find(entry => entry.light.effect !== 19)!;
+  const pointRecord = filled(fixture);
+  const spotFill = fillDirect3dLightRecord({ ...fixture.light, effect: STATIC_MESH_HARDWARE_LIGHTING_CONSTANTS.spotLightEffects.value[0], direction: spotAxis },
+    fixture.colorType, true, fixture.receiverSphere);
+  if (spotFill.status !== "filled") throw new Error("the spot fill has a zero profile");
+  const spotRecord = spotFill.record;
+  const vertexAlong = (axis: NativeVector3, distance: number): NativeVector3 =>
+    [pointRecord.position[0] + axis[0] * distance, pointRecord.position[1] + axis[1] * distance, pointRecord.position[2] + axis[2] * distance];
+  const facingLight = (axis: NativeVector3): NativeVector3 => [-axis[0], -axis[1], -axis[2]];
+  const distance = pointRecord.range / 4;
+
+  it("lights a vertex inside the outer cone like the point light, since Falloff 0 makes the penumbra factor 1", () => {
+    expect(fixedFunctionLightDiffuse(spotRecord, vertexAlong(spotAxis, distance), facingLight(spotAxis)))
+      .toEqual(fixedFunctionLightDiffuse(pointRecord, vertexAlong(spotAxis, distance), facingLight(spotAxis)));
+  });
+
+  it("leaves a vertex outside the outer cone of Phi / 2 dark", () => {
+    const outsideAxis: NativeVector3 = [Math.sin(Math.PI / 3), 0, -Math.cos(Math.PI / 3)];
+    expect(fixedFunctionLightDiffuse(pointRecord, vertexAlong(outsideAxis, distance), facingLight(outsideAxis))[0]).toBeGreaterThan(0);
+    expect(fixedFunctionLightDiffuse(spotRecord, vertexAlong(outsideAxis, distance), facingLight(outsideAxis))).toEqual([0, 0, 0]);
   });
 });
 
