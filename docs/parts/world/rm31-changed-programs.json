@@ -1,0 +1,120 @@
+{
+ "kind": "rm31-changed-material-programs",
+ "schemaVersion": 1,
+ "method": "every staged native-materials program.json, deduplicated by program SHA-256, through parseMaterialProgram, compileMaterialStagePlan, blendFactorsForMaterial (blend.twoSided) and buildFragmentChain(plan, unlit, no BSP stage), bundled from base and head src",
+ "base": "ee8917a4",
+ "head": "2e10a7bd",
+ "storeRoots": [
+  "autonomous-roadmap/artifacts/lane-store/integration/l2",
+  "autonomous-roadmap/artifacts/lane-store/world/l2",
+  "autonomous-roadmap/artifacts/lane-store/actors/l2",
+  "l2b-speed/artifacts/lane-store/world/l2"
+ ],
+ "programCount": 34299,
+ "compiledPrograms": 32536,
+ "failures": [],
+ "programsNamingShaderTwoSidedGateGap": 5182,
+ "twoSidedChanges": [
+  {
+   "programSha256": "22da8324961f66f6459c97c874eddcd31f69418d48fcee7fb56d3829e73b55d8",
+   "root": "l2_skies.Shaders.Cloud_Final02_sh",
+   "before": true,
+   "after": false
+  },
+  {
+   "programSha256": "36e803aa211210a6bb479fe90039841f7b18317944c1d2d9d982477960b8bf66",
+   "root": "l2_skies.Shaders.Cloud_Final01_sh",
+   "before": true,
+   "after": false
+  },
+  {
+   "programSha256": "9aabe00d9e69002c78f480d6874a9e924d63ad0270edd9b846d73d742a33410b",
+   "root": "l2_skies.Shaders.Cloud_Final03_sh",
+   "before": true,
+   "after": false
+  }
+ ],
+ "planChanges": [
+  {
+   "programSha256": "22da8324961f66f6459c97c874eddcd31f69418d48fcee7fb56d3829e73b55d8",
+   "root": "l2_skies.Shaders.Cloud_Final02_sh",
+   "before": "compiled",
+   "after": "compiled"
+  },
+  {
+   "programSha256": "299356dab225be8dbe9d686c4c2a914c8903b305d532c3d4fdb4f453772a843e",
+   "root": "l2_skies.Shaders.Cloud_Final10_sh",
+   "before": "compiled",
+   "after": "compiled"
+  },
+  {
+   "programSha256": "36e803aa211210a6bb479fe90039841f7b18317944c1d2d9d982477960b8bf66",
+   "root": "l2_skies.Shaders.Cloud_Final01_sh",
+   "before": "compiled",
+   "after": "compiled"
+  },
+  {
+   "programSha256": "3ac46d4e74740fe32ffe53f4336fcd4aca86a565ddf6e44cac010faede19ee07",
+   "root": "l2_skies.Shaders.StarField_Final01",
+   "before": "compiled",
+   "after": "compiled"
+  },
+  {
+   "programSha256": "50da02b143ed9d883fb87d98d9fdd27f91e2433ac7801bcf1eda699c1f9622b9",
+   "root": "l2_skies.Shaders.SkybackgroundColor",
+   "before": "compiled",
+   "after": "compiled"
+  },
+  {
+   "programSha256": "69ff7d508b11db17459d9e78b7e02539765e043745cbba11e0ca6ff15e6cde3f",
+   "root": "l2_skies.Shaders.HazeRing_Final",
+   "before": "compiled",
+   "after": "compiled"
+  },
+  {
+   "programSha256": "75d527ecc09bed918ae63610737361c7afc08fb59674f10e5ea9fef17ad3d341",
+   "root": "l2_skies.Shaders.HazeRing_Final",
+   "before": "compiled",
+   "after": "compiled"
+  },
+  {
+   "programSha256": "9a1ad35719c87238d1e86ab775df65e079f436fb6ec99d589053a4ec7c1a0498",
+   "root": "l2_skies.Shaders.SkybackgroundColor",
+   "before": "compiled",
+   "after": "compiled"
+  },
+  {
+   "programSha256": "9aabe00d9e69002c78f480d6874a9e924d63ad0270edd9b846d73d742a33410b",
+   "root": "l2_skies.Shaders.Cloud_Final03_sh",
+   "before": "compiled",
+   "after": "compiled"
+  },
+  {
+   "programSha256": "a16aa6cb672767dfef9f92dd31f7b66e6ca60f7279ef54c89bc4c29f1bec25f1",
+   "root": "l2_skies.Shaders.SkybackgroundColor",
+   "before": "compiled",
+   "after": "compiled"
+  },
+  {
+   "programSha256": "da6a12593b0f7301ae3486d2b2e174f99fdd0000606c27d417cff8147091d453",
+   "root": "l2_skies.Shaders.Cloud_Final",
+   "before": "compiled",
+   "after": "compiled"
+  },
+  {
+   "programSha256": "ed2c244e725af8dd020235c4aabc309dfe4037a2dbe7d78e86ac99e8f658e103",
+   "root": "l2_skies.Shaders.Cloud_Final",
+   "before": "compiled",
+   "after": "compiled"
+  },
+  {
+   "programSha256": "efb78626f7e7ff0f31bb4a273322456d8c60ed871e6f764a839c9e5da4f230a1",
+   "root": "l2_skies.Shaders.HazeRing_Final",
+   "before": "compiled",
+   "after": "compiled"
+  }
+ ],
+ "bspDoubledColourModifierStagePrograms": [],
+ "fragmentOnlyChangeCount": 0,
+ "fragmentOnlyChangeRootsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+}
