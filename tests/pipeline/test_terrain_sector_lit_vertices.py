@@ -13,6 +13,7 @@ from world.lighting_payload import terrain_sector_lit_vertex_arrays
 from world.lighting_step import terrain_sector_lit_vertex_outcome
 from world.native_terrain_sectors import terrain_points, vertex_normal
 from world.terrain_coordinates import coords_point
+from world.terrain_seam_rim import UNSTITCHED_RIM_HEIGHTS
 from world.terrain_lighting import TerrainSectorLighting
 from world.terrain_sector_serialization import TerrainSectorLight
 from world.terrain_sector_lit_vertices import (SEAMLESS_SECTOR_COUNT, SECTOR_VERTEX_COUNT, TerrainSectorLitVertex, TerrainSectorLitVertices,
@@ -87,9 +88,10 @@ def sectors_lighting(lights_by_sector, export_index_of_sector=sector_export_inde
                  for index in range(SEAMLESS_SECTOR_COUNT))
 
 
-def staged_rows(lights_by_sector, offsets=None):
+def staged_rows(lights_by_sector, offsets=None, rim_heights=UNSTITCHED_RIM_HEIGHTS):
     native = staged_native(offsets)
-    return terrain_sector_lit_vertices(native, terrain_points(native, staged_samples()), staged_edge_turn_words(), sectors_lighting(lights_by_sector))
+    return terrain_sector_lit_vertices(native, terrain_points(native, staged_samples()), staged_edge_turn_words(), sectors_lighting(lights_by_sector),
+                                       rim_heights)
 
 
 def row_record(row):
@@ -136,7 +138,8 @@ def edge_fixture_rows():
     light = EDGE_FIXTURE['light']
     lighting = sectors_lighting({EDGE_FIXTURE['sector']['sectorIndex']: (TerrainSectorLight(light['exportIndex'], bytes.fromhex(light['maskHex'])),)},
                                 edge_fixture_export_index)
-    sectors = terrain_sector_lit_vertices(native, terrain_points(native, staged_samples(EDGE_FIXTURE)), staged_edge_turn_words(EDGE_FIXTURE), lighting)
+    sectors = terrain_sector_lit_vertices(native, terrain_points(native, staged_samples(EDGE_FIXTURE)), staged_edge_turn_words(EDGE_FIXTURE), lighting,
+                                          UNSTITCHED_RIM_HEIGHTS)
     return sectors[EDGE_FIXTURE['sector']['sectorIndex']]
 
 
@@ -196,6 +199,21 @@ class SectorLayoutGuardTests(unittest.TestCase):
                 self.assertEqual(row.position, (*coords_point(native['toWorld'], [*sample, 0])[:2], points[clamped_y * HEIGHTMAP_SIDE + clamped_x][2]))
                 self.assertEqual(list(row.normal), vertex_normal(points, staged_edge_turn_words(), HEIGHTMAP_SIDE, HEIGHTMAP_SIDE, clamped_x, clamped_y))
 
+    def test_a_converted_row_and_column_neighbour_give_the_rim_rows_their_stitched_z_but_not_the_corner_or_the_world_box(self):
+        full_mask = (TerrainSectorLight(7, b'\xff' * 37),)
+        rim_heights = {'row': [5000.0 + x for x in range(HEIGHTMAP_SIDE)], 'column': [7000.0 + y for y in range(HEIGHTMAP_SIDE)]}
+        unstitched = staged_rows({15: full_mask, 240: full_mask, 255: full_mask})
+        stitched = staged_rows({15: full_mask, 240: full_mask, 255: full_mask}, rim_heights=rim_heights)
+        native = staged_native()
+        for sector_index, vertex, sample, height in ((240, 272, (0, 256), 5000.0), (240, 288, (16, 256), 5016.0), (255, 280, (248, 256), 5248.0),
+                                                     (15, 16, (256, 0), 7000.0), (255, 152, (256, 248), 7248.0)):
+            with self.subTest(sector=sector_index, vertex=vertex):
+                row = stitched[sector_index].rows[vertex]
+                self.assertEqual(row.position, (*coords_point(native['toWorld'], [*sample, 0])[:2], height))
+                self.assertEqual(row.normal, unstitched[sector_index].rows[vertex].normal)
+        self.assertEqual(stitched[255].rows[288], unstitched[255].rows[288])
+        self.assertEqual([sector.world_box for sector in stitched], [sector.world_box for sector in unstitched])
+
     def test_vertices_past_a_short_serialized_mask_become_rows_and_bits_past_vertex_288_are_ignored(self):
         sectors = staged_rows({SECTOR_TWENTY: (TerrainSectorLight(7, b'\x00' * 36 + b'\xfe' + b'\xff'),),
                                21: (TerrainSectorLight(8, b'\x01'),), 22: (TerrainSectorLight(9, b''),)})
@@ -209,13 +227,13 @@ class SectorLayoutGuardTests(unittest.TestCase):
                                         ('range', [[256, 0], *grid[1:]], 'in 0..240')):
             with self.subTest(label), self.assertRaisesRegex(FormatError, message):
                 native = staged_native(offsets)
-                terrain_sector_lit_vertices(native, [], [], sectors_lighting({}))
+                terrain_sector_lit_vertices(native, [], [], sectors_lighting({}), UNSTITCHED_RIM_HEIGHTS)
 
     def test_sector_lighting_in_another_order_than_the_terrain_info_is_refused(self):
         native = staged_native()
         lighting = sectors_lighting({})
         with self.assertRaisesRegex(FormatError, 'differ from the TerrainInfo sector order'):
-            terrain_sector_lit_vertices(native, [], [], (lighting[1], lighting[0], *lighting[2:]))
+            terrain_sector_lit_vertices(native, [], [], (lighting[1], lighting[0], *lighting[2:]), UNSTITCHED_RIM_HEIGHTS)
 
 
 class SectorWorldBoxTests(unittest.TestCase):
@@ -270,14 +288,14 @@ class TerrainSectorLitVertexOutcomeTests(unittest.TestCase):
     def test_a_refused_terrain_layout_leaves_out_only_the_lit_vertex_arrays_and_names_a_gap(self):
         refusal = FormatError('Inverted terrain requires separately verified rendering/normals')
         with mock.patch('world.lighting_step.terrain_sector_lit_vertices_of_tile', side_effect=refusal):
-            arrays, lit_vertex_count, reasons = terrain_sector_lit_vertex_outcome(None, None, [], None, ())
+            arrays, lit_vertex_count, reasons = terrain_sector_lit_vertex_outcome(None, None, [], None, (), UNSTITCHED_RIM_HEIGHTS)
         self.assertEqual((arrays, lit_vertex_count, reasons),
                          ([], 0, ['terrain-sector-lit-vertices-unread:Inverted terrain requires separately verified rendering/normals']))
 
     def test_a_read_terrain_layout_ships_the_lit_vertex_arrays_and_counts_their_rows(self):
         lit = (TerrainSectorLitVertices((0, 0), (TerrainSectorLitVertex(3, (1.0, 2.0, 3.0), (0.0, 0.0, 1.0)),), (0.0, 0.0, 0.0, 1.0, 1.0, 1.0)),)
         with mock.patch('world.lighting_step.terrain_sector_lit_vertices_of_tile', return_value=lit):
-            arrays, lit_vertex_count, reasons = terrain_sector_lit_vertex_outcome(None, None, [], None, ())
+            arrays, lit_vertex_count, reasons = terrain_sector_lit_vertex_outcome(None, None, [], None, (), UNSTITCHED_RIM_HEIGHTS)
         self.assertEqual(([typed_array.name for typed_array in arrays], lit_vertex_count, reasons),
                          ([typed_array.name for typed_array in terrain_sector_lit_vertex_arrays(lit)], 1, []))
 

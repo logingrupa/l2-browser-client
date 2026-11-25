@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "listVersion": 36,
+  "listVersion": 37,
   "reasons": [
     "terrain-height-version-unsupported:<version>",
     "terrain-quads-all-hidden",
@@ -10,7 +10,8 @@
     "terrain-layer-unconverted:<index>",
     "terrain-quads-without-layer:<count>",
     "terrain-seam-neighbour-unavailable:<tileId>",
-    "terrain-seam-rim-intensity-unported:<tileId>",
+    "terrain-seam-rim-corner-intensity-call-order-untraced",
+    "terrain-seam-rim-intensity-map-size-unsupported:<size>",
     "player-start-missing",
     "placement-outside-chunk-grid",
     "placement-class-unsupported:<class>",
