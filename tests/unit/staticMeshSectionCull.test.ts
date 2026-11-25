@@ -20,6 +20,20 @@ interface FixtureSection {
   readonly hasOpacity?: boolean;
 }
 
+type FixtureSectionMaterial = Omit<FixtureSection, "materialExport" | "requiresSorting">;
+
+interface LiveDraw {
+  readonly drawIndex: number;
+  readonly actor: string;
+  readonly target: boolean;
+  readonly actorDeterminant: number;
+  readonly mesh: string;
+  readonly section: number;
+  readonly direct3dCull: number;
+  readonly savedCull: number;
+  readonly passTwoSided: number;
+}
+
 interface Fixtures {
   readonly source: { readonly delivery: string; readonly commit: string; readonly manifestSha256: string; readonly files: Readonly<Record<string, string>> };
   readonly determinantCases: readonly { readonly sceneDeterminant: number; readonly actorDeterminant: number; readonly direct3dCull: number }[];
@@ -30,6 +44,9 @@ interface Fixtures {
     readonly replays: readonly { readonly actorDirect3dCull: number; readonly draws: readonly { readonly slot: number; readonly direct3dCull: number }[] }[] };
   readonly controlledSequences: readonly { readonly sequence: string; readonly draws: readonly { readonly flags: number; readonly actorDirect3dCull: number;
     readonly startsActor: boolean; readonly direct3dCull: number }[] }[];
+  readonly liveCapture: { readonly source: { readonly commit: string; readonly manifestSha256: string; readonly files: Readonly<Record<string, string>> };
+    readonly sceneDeterminant: number; readonly material: Omit<FixtureSectionMaterial, "slot"> & { readonly materialExport: number; readonly material: string };
+    readonly draws: readonly LiveDraw[] };
 }
 
 const fixtures = JSON.parse(fixturesText) as Fixtures;
@@ -50,7 +67,7 @@ function cameraWithinReplayedSortedDistance(camera: readonly number[], actorCent
   return squaredDistance < fixtures.distanceThreshold.value;
 }
 
-function programOfSection(section: FixtureSection) {
+function programOfSection(section: FixtureSectionMaterial) {
   const texture = swatchTextureNode("Fixture.Texture", image);
   const nodes = section.class === "Engine.Texture"
     ? [{ ...texture, fields: [...texture.fields.filter(entry => entry.field !== "bAlphaTexture" && entry.field !== "bTwoSided"), field("bAlphaTexture", section.alphaTexture!),
@@ -61,7 +78,7 @@ function programOfSection(section: FixtureSection) {
   return parseMaterialProgram(JSON.parse(JSON.stringify(programOf(nodes[0]!.id, nodes))));
 }
 
-function passOfSection(section: FixtureSection): StaticMeshSectionPass {
+function passOfSection(section: FixtureSectionMaterial): StaticMeshSectionPass {
   const blend = blendFactorsForMaterial(programOfSection(section));
   if (blend.status !== "resolved" || blend.requiresSorting === null) throw new Error(`section ${section.slot} has no traced blend`);
   return { passTwoSided: blend.twoSided, requiresSorting: blend.requiresSorting };
@@ -121,7 +138,7 @@ describe("static mesh section cull (RM-37 mixed-replay.json and replay.json)", (
       const actors: { actorCull: SceneCullMode; passes: StaticMeshSectionPass[] }[] = [];
       for (const draw of fixtures.controlledSequences[index]!.draws) {
         if (draw.startsActor) actors.push({ actorCull: sceneCullOfDirect3d(draw.actorDirect3dCull), passes: [] });
-        actors.at(-1)!.passes.push(passOfSection({ slot: actors.at(-1)!.passes.length, materialExport: 0, class: "Engine.Shader", requiresSorting: false,
+        actors.at(-1)!.passes.push(passOfSection({ slot: actors.at(-1)!.passes.length, class: "Engine.Shader",
           twoSided: (draw.flags & shaderTwoSidedBit) !== 0, treatAsTwoSided: (draw.flags & shaderTreatAsTwoSidedBit) !== 0, outputBlending: 0, hasOpacity: false }));
       }
       expect(actors.flatMap(actor => cullsInSectionOrder(actor.actorCull, actor.passes, false)))
@@ -139,4 +156,31 @@ describe("static mesh section cull (RM-37 mixed-replay.json and replay.json)", (
     expect(cullsInSectionOrder("clockwise", sections, false)).toEqual(["none", "none"]);
     expect(cullsInSectionOrder("clockwise", sections, true)).toEqual(["none", "clockwise"]);
   });
+});
+
+describe("static mesh section cull (RM-37 live-capture.json)", () => {
+  const live = fixtures.liveCapture;
+
+  it("pins the live addendum and its 20_21 StaticMeshActor2583 draw 723 of the bare Shader export 169", () => {
+    expect(live.source).toMatchObject({ commit: "6216deadd69f1aea3a836a5b1f367c7b10d29366",
+      manifestSha256: "52a9fb26ca08cbe7d4eaf7144183230a1c869f764b04953875674dfa4c11c1e9" });
+    expect(live.source.files["live-capture.json"]).toBe("d359dc8fb36ed7e1cac12df9f235a5414b566df3d5e4a0144de2ef0f7505e35f");
+    expect(live.material).toMatchObject({ materialExport: 169, material: "Dion_tree_T.swamp_t_B.dion_swamp_tree01B_1", class: "Engine.Shader",
+      twoSided: false, treatAsTwoSided: true });
+    expect(live.draws.filter(draw => draw.target).map(draw => [draw.drawIndex, draw.actor, draw.mesh, draw.section]))
+      .toEqual([[723, "20_21.StaticMeshActor2583", "Dion_tree_S.swamp_B.Dion_swamp_tree01_B", 0]]);
+  });
+
+  it.each(live.draws.map(draw => [draw.actor, draw.direct3dCull, draw] as const))(
+    "keeps culling on the single TreatAsTwoSided section of %s, which draws with the actor winding D3DCULL %i", (_, __, draw) => {
+      const sectionPass = passOfSection({ ...live.material, slot: draw.section });
+      expect(sectionPass.passTwoSided).toBe(draw.passTwoSided !== 0);
+      const actorCull = staticMeshActorCullMode(live.sceneDeterminant, draw.actorDeterminant);
+      expect(actorCull).toBe(cullOfDirect3d[draw.savedCull]);
+      for (const withinSortedDistance of [false, true]) {
+        const draws = staticMeshSectionDraws([sectionPass], withinSortedDistance);
+        expect(draws.map(sectionDraw => sectionDraw.withoutCulling)).toEqual([false]);
+        expect(passCullMode(actorCull, draws[0]!.withoutCulling)).toBe(cullOfDirect3d[draw.direct3dCull]);
+      }
+    });
 });

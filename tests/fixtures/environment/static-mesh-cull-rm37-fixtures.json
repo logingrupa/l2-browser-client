@@ -663,5 +663,84 @@
         }
       ]
     }
-  ]
+  ],
+  "liveCapture": {
+    "source": {
+      "delivery": "rea-in/20261113-roadmap/shader-two-sided-rm37",
+      "commit": "6216deadd69f1aea3a836a5b1f367c7b10d29366",
+      "manifestSha256": "52a9fb26ca08cbe7d4eaf7144183230a1c869f764b04953875674dfa4c11c1e9",
+      "files": {
+        "live-capture.json": "d359dc8fb36ed7e1cac12df9f235a5414b566df3d5e4a0144de2ef0f7505e35f",
+        "material-fixture.json": "92cdd7aa76da6dff8ff4ca2de50e0ec011da43c24c925c60b5df1bc21696b367"
+      }
+    },
+    "level": "20_21.myLevel",
+    "sceneDeterminant": 96.78973388671875,
+    "material": {
+      "materialExport": 169,
+      "material": "Dion_tree_T.swamp_t_B.dion_swamp_tree01B_1",
+      "class": "Engine.Shader",
+      "twoSided": false,
+      "treatAsTwoSided": true,
+      "outputBlending": 0,
+      "hasOpacity": true
+    },
+    "draws": [
+      {
+        "drawIndex": 720,
+        "actor": "20_21.StaticMeshActor2465",
+        "target": false,
+        "actorDeterminant": 1.1576248564650633,
+        "mesh": "Dion_tree_S.swamp_B.Dion_swamp_tree01_B",
+        "section": 0,
+        "direct3dCull": 2,
+        "savedCull": 2,
+        "passTwoSided": 0
+      },
+      {
+        "drawIndex": 721,
+        "actor": "20_21.StaticMeshActor2519",
+        "target": false,
+        "actorDeterminant": 0.999999994847051,
+        "mesh": "Dion_tree_S.swamp_B.Dion_swamp_tree01_B",
+        "section": 0,
+        "direct3dCull": 2,
+        "savedCull": 2,
+        "passTwoSided": 0
+      },
+      {
+        "drawIndex": 722,
+        "actor": "20_21.StaticMeshActor2394",
+        "target": false,
+        "actorDeterminant": 1.0000000546648435,
+        "mesh": "Dion_tree_S.swamp_B.Dion_swamp_tree01_B",
+        "section": 0,
+        "direct3dCull": 2,
+        "savedCull": 2,
+        "passTwoSided": 0
+      },
+      {
+        "drawIndex": 723,
+        "actor": "20_21.StaticMeshActor2583",
+        "target": true,
+        "actorDeterminant": 2.19699965708165,
+        "mesh": "Dion_tree_S.swamp_B.Dion_swamp_tree01_B",
+        "section": 0,
+        "direct3dCull": 2,
+        "savedCull": 2,
+        "passTwoSided": 0
+      },
+      {
+        "drawIndex": 724,
+        "actor": "20_21.StaticMeshActor2490",
+        "target": false,
+        "actorDeterminant": 1.3310000943288391,
+        "mesh": "Dion_tree_S.swamp_B.Dion_swamp_tree01_B",
+        "section": 0,
+        "direct3dCull": 2,
+        "savedCull": 2,
+        "passTwoSided": 0
+      }
+    ]
+  }
 }
