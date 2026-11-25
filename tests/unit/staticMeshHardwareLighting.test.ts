@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { NativePlane } from "../../src/environment/model/nativePlane";
+import { STATIC_MESH_HARDWARE_LIGHTING_CONSTANTS } from "../../src/environment/model/staticMeshHardwareLightingEngineConstants";
 import type { TileVisibilityFrame } from "../../src/scene/world/bspVisibility/core/tileVisibilityFrame";
 import { emptyZoneSet } from "../../src/scene/world/bspVisibility/core/zoneSet";
 import { createStaticMeshHardwareLighting } from "../../src/scene/world/lighting/bindStaticMeshHardwareLighting";
+import { staticMeshHardwareReceiverFlagBits } from "../../src/scene/world/lighting/decodeStaticMeshHardwareReceivers";
 import { decodeTileLighting } from "../../src/scene/world/lighting/decodeTileLighting";
 import { unresolvedFieldProvenance } from "../../src/scene/world/lighting/lightingFieldRecords";
 import type { TileLightActorRecord } from "../../src/scene/world/lighting/lightmapRebuildActors";
@@ -13,18 +15,20 @@ import {
   type StaticMeshHardwareScene,
 } from "../../src/scene/world/lighting/staticMeshHardwareSlots";
 import type { TileLightingVisibility } from "../../src/scene/world/lighting/tileLightingVisibility";
-import { float32FromBytesHex, readStaticMeshHardwareLightingFixtures } from "../support/staticMeshHardwareLightingFixtures";
+import { float32FromBytesHex, readStaticMeshHardwareLightingFixtures, type HardwareReceiverFixture } from "../support/staticMeshHardwareLightingFixtures";
 import { tileLightingArrays, tileLightingPayload } from "../support/tileLightingFixture";
 import type { TypedPayloadFixtureArray } from "../support/typedPayloadFixture";
 
 const document = readStaticMeshHardwareLightingFixtures();
-const useDynamicLightsAndLightChanged = 8 | 32;
 const wallExportIndex = 5383;
 const colourEnvironment = { tables: new Map(), blend: { oldType: 0, targetType: 0, weight: 0 }, hour: 12, levelTimeSeconds: 0 } as const;
 
 const prefixStarts = (counts: readonly number[]) => counts.reduce<number[]>((starts, count) => [...starts, starts[starts.length - 1]! + count], [0]);
 
-function hardwareReceiverArrays(): TypedPayloadFixtureArray[] {
+const { specialLit: specialLitBit, staticLighting: staticLightingBit, unlitCheck: unlitCheckBit } = staticMeshHardwareReceiverFlagBits;
+const stagedFlagBits = (receiver: HardwareReceiverFixture) => receiver.stagedFlagBits;
+
+function hardwareReceiverArrays(flagBitsOf: (receiver: HardwareReceiverFixture) => number = stagedFlagBits): TypedPayloadFixtureArray[] {
   const receivers = document.receivers;
   return [
     { name: "SMHR.leafLightStart", type: "uint32", values: prefixStarts(document.staticLeaves.map(leaf => leaf.lights.length)) },
@@ -32,8 +36,8 @@ function hardwareReceiverArrays(): TypedPayloadFixtureArray[] {
     { name: "SMHR.actorExportIndex", type: "int32", values: [...receivers.map(receiver => receiver.actorExportIndex), 9999] },
     { name: "SMHR.resolved", type: "int32", values: [...receivers.map(() => 1), 0] },
     { name: "SMHR.drawType", type: "int32", values: [...receivers.map(() => 8), 0] },
-    { name: "SMHR.maxLights", type: "int32", values: [...receivers.map(() => 4), 0] },
-    { name: "SMHR.flags", type: "uint32", values: [...receivers.map(() => useDynamicLightsAndLightChanged), 0] },
+    { name: "SMHR.maxLights", type: "int32", values: [...receivers.map(receiver => receiver.liveReceiverFlags.max_lights), 0] },
+    { name: "SMHR.flags", type: "uint32", values: [...receivers.map(flagBitsOf), 0] },
     { name: "SMHR.localToWorld", type: "float32", values: [...receivers.flatMap(receiver => receiver.localToWorld), ...new Array<number>(16).fill(0)] },
     { name: "SMHR.sphere", type: "float32", values: [...receivers.flatMap(receiver => float32FromBytesHex(receiver.receiverSphereBytesHex)), 0, 0, 0, 0] },
     { name: "SMHR.leafStart", type: "uint32", values: prefixStarts([...receivers.map(receiver => receiver.actorLeaves.length), 0]) },
@@ -41,8 +45,9 @@ function hardwareReceiverArrays(): TypedPayloadFixtureArray[] {
   ];
 }
 
-function decodedScene(lights: readonly TileLightActorRecord[] = document.lights): StaticMeshHardwareScene {
-  const payload = tileLightingPayload([...tileLightingArrays(), ...hardwareReceiverArrays()]);
+function decodedScene(lights: readonly TileLightActorRecord[] = document.lights, flagBitsOf?: (receiver: HardwareReceiverFixture) => number):
+  StaticMeshHardwareScene {
+  const payload = tileLightingPayload([...tileLightingArrays(), ...hardwareReceiverArrays(flagBitsOf)]);
   const scene = createStaticMeshHardwareScene(decodeTileLighting(payload.assetRecord, payload.payloadBytes).hourly.staticMeshHardwareReceivers, lights, document.model);
   if (scene.status !== "resolved") throw new Error(scene.reason);
   return scene.value;
@@ -71,7 +76,8 @@ describe("staged static mesh hardware receivers (SMHR)", () => {
     const wall = receivers.receivers.get(wallExportIndex)!;
     expect(Array.from(wall.leaves)).toEqual([26, 1]);
     expect(wall.sphere).toEqual(float32FromBytesHex(document.receivers[0]!.receiverSphereBytesHex));
-    expect(wall.flags).toMatchObject({ useDynamicLights: true, lightChanged: true, static: false, specialLit: false });
+    expect(wall.flags).toEqual({ static: true, specialLit: false, staticLighting: true, useDynamicLights: true, unlitCheck: false, lightChanged: true });
+    expect(wall.maxLights).toBe(4);
     expect(receivers.receivers.get(9999)).toBeNull();
     expect(Array.from(receivers.leafLights(26))).toEqual(document.staticLeaves[26]!.lights);
   });
@@ -105,6 +111,26 @@ describe("static mesh hardware slots and bake", () => {
     if (slots.status !== "resolved") throw new Error(slots.reason);
     expect(slots.slots.map(light => light.exportIndex)).toEqual([123, 84, 55, 1]);
     expect(slots.gaps).toContain(`${staticMeshHardwareGaps.dynamicSeedUnresolvedPrefix}${unseeded.exportIndex}`);
+  });
+
+  it("leaves a bUnlitCheck receiver that gathers the sun unresolved, since its sun gate needs the occlusion trace", () => {
+    const scene = decodedScene(document.lights, receiver => receiver.stagedFlagBits | unlitCheckBit);
+    expect(staticMeshHardwareSlotsOf(scene, wallExportIndex, true, () => true)).toEqual({ status: "unresolved", reason: staticMeshHardwareReasons.sunUnlitCheckUnresolved });
+    expect(staticMeshHardwareSlotsOf(scene, wallExportIndex, true, () => false).status).toBe("resolved");
+  });
+
+  it("fits the slot attenuation to the sphere with W = -1 for a bSpecialLit receiver without bStaticLighting", () => {
+    const scene = decodedScene(), slots = staticMeshHardwareSlotsOf(scene, wallExportIndex, true, () => true);
+    if (slots.status !== "resolved") throw new Error(slots.reason);
+    const specialLitScene = decodedScene(document.lights, receiver => (receiver.stagedFlagBits | specialLitBit) & ~staticLightingBit);
+    const wall = scene.receivers.receivers.get(wallExportIndex)!, specialLitWall = specialLitScene.receivers.receivers.get(wallExportIndex)!;
+    const streams = referenceStreams();
+    const bake = (receiver: typeof wall) => bakeStaticMeshHardwareDiffuse({ receiver, slots: slots.slots, nativePositions: streams.nativePositions,
+      nativeNormals: streams.nativeNormals, colourOf });
+    const unitRadiusWall = { ...wall, sphere: [wall.sphere[0], wall.sphere[1], wall.sphere[2], STATIC_MESH_HARDWARE_LIGHTING_CONSTANTS.specialLitSphereRadius.value] as NativePlane };
+    expect(bake(specialLitWall)).toEqual(bake(unitRadiusWall));
+    expect(bake(specialLitWall)).not.toEqual(bake(wall));
+    expect(bake({ ...specialLitWall, flags: { ...specialLitWall.flags, staticLighting: true } })).toEqual(bake(wall));
   });
 
   it("colours each slot light with the captured dyn+0x38 plane", () => {

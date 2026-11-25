@@ -89,6 +89,8 @@ export interface HardwareReceiverFixture {
   readonly localToWorld: readonly number[];
   readonly receiverSphereBytesHex: string;
   readonly actorLeaves: readonly number[];
+  readonly liveReceiverFlags: { readonly max_lights: number };
+  readonly stagedFlagBits: number;
 }
 
 export interface HardwarePartitionFixture {

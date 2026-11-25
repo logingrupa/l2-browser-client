@@ -29,16 +29,16 @@ export interface StaticMeshHardwareReceivers {
 export const staticMeshHardwareReceiverArrayNames = ["SMHR.leafLightStart", "SMHR.leafLight", "SMHR.actorExportIndex", "SMHR.resolved", "SMHR.drawType",
   "SMHR.maxLights", "SMHR.flags", "SMHR.localToWorld", "SMHR.sphere", "SMHR.leafStart", "SMHR.leaf"] as const;
 
-const receiverFlagBits = { static: 1, specialLit: 2, staticLighting: 4, useDynamicLights: 8, unlitCheck: 16, lightChanged: 32 } as const;
-const allReceiverFlagBits = Object.values(receiverFlagBits).reduce((bits, bit) => bits | bit, 0);
+export const staticMeshHardwareReceiverFlagBits = { static: 1, specialLit: 2, staticLighting: 4, useDynamicLights: 8, unlitCheck: 16, lightChanged: 32 } as const;
+const allReceiverFlagBits = Object.values(staticMeshHardwareReceiverFlagBits).reduce((bits, bit) => bits | bit, 0);
 const localToWorldComponents = 16;
 const sphereComponents = 4;
 const byteMaximum = 0xff;
 
 function receiverFlags(bits: number): StaticMeshHardwareReceiverFlags {
-  return { static: (bits & receiverFlagBits.static) !== 0, specialLit: (bits & receiverFlagBits.specialLit) !== 0,
-    staticLighting: (bits & receiverFlagBits.staticLighting) !== 0, useDynamicLights: (bits & receiverFlagBits.useDynamicLights) !== 0,
-    unlitCheck: (bits & receiverFlagBits.unlitCheck) !== 0, lightChanged: (bits & receiverFlagBits.lightChanged) !== 0 };
+  return { static: (bits & staticMeshHardwareReceiverFlagBits.static) !== 0, specialLit: (bits & staticMeshHardwareReceiverFlagBits.specialLit) !== 0,
+    staticLighting: (bits & staticMeshHardwareReceiverFlagBits.staticLighting) !== 0, useDynamicLights: (bits & staticMeshHardwareReceiverFlagBits.useDynamicLights) !== 0,
+    unlitCheck: (bits & staticMeshHardwareReceiverFlagBits.unlitCheck) !== 0, lightChanged: (bits & staticMeshHardwareReceiverFlagBits.lightChanged) !== 0 };
 }
 
 export function decodeStaticMeshHardwareReceivers(payload: TypedPayload): StaticMeshHardwareReceivers {
