@@ -7,12 +7,21 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
+from native_catalog.ue2 import FormatError
 from world.native_terrain_sectors import quad_face_normal_pair, vertex_normal
+from world.reader_licensee_layouts import REVIEWED_PACKAGE_VERSION, TERRAIN_INFO_READER, require_reviewed_reader_layout, reviewed_reader_pairs
 from world.terrain_coordinates import SAFE_NORMAL_MINIMUM_SQUARE, f32, safe_normal
 
 FIXTURE = json.loads((ROOT / 'tests/fixtures/db21/terrain-sector20-native-normals.json').read_text(encoding='utf-8'))
+LIVE_TERRAIN = json.loads((ROOT / 'tests/fixtures/db22/terrain-light-state-db22.json').read_text(encoding='utf-8'))
+LIVE_POSITION_HEX = slice(0, 24)
+LIVE_NORMAL_HEX = slice(24, 48)
 ALL_EDGES_TURNED = 0xffffffff
 FLOAT_HEX_CHARACTERS = 8
+SEAM_ALLOCATION_REA_COMMIT = 'f457a623e5d5127069b6a56c8b3cc191e1138b99'
+SEAM_ALLOCATION_REPLAY_NOTE = Path('C:/laragon/l2b-orchestration/rea-in/20261113-roadmap-verify/verified-terrain-seam-allocation.md')
+FIRST_LICENSEE_WITHOUT_SERIALIZED_FACE_NORMALS = 17
+HEIGHTMAP_SIDE = 256
 
 
 def float_hex(value):
@@ -72,6 +81,24 @@ class SectorTwentyNativeNormalTests(unittest.TestCase):
         self.assertEqual(FIXTURE['source']['expectedNormals']['sha256'], '411e80e574212fedd8b6c4a3478bbb21eb0d52eb00baa3bf2e7ba2a2b02e97f1')
 
 
+class LiveStreamVertexTests(unittest.TestCase):
+    def test_the_six_live_20_21_sector_twenty_stream_vertices_hold_the_converter_position_and_normal(self):
+        live = LIVE_TERRAIN['live20_21']
+        self.assertEqual((LIVE_TERRAIN['source']['commit'], LIVE_TERRAIN['source']['files']['live-20_21.json']),
+                         ('4c987759036caea658b2c476801a359e4460d412', 'efcb5b7140353289215498d5dac1f37d7c74b45ac915eebb8265f0eb751fa7f0'))
+        self.assertEqual((live['sectorIndex'], live['offsetXY']), (FIXTURE['sector']['index'], FIXTURE['sector']['offset']))
+        points, words = fixture_points(), fixture_edge_turn_words()
+        width, height = FIXTURE['heightmap']['width'], FIXTURE['heightmap']['height']
+        offset_x, offset_y = FIXTURE['sector']['offset']
+        side = FIXTURE['sector']['sideVertices']
+        for sample in live['samples']:
+            with self.subTest(vertex=sample['localIndex']):
+                x, y = offset_x + sample['localIndex'] % side, offset_y + sample['localIndex'] // side
+                self.assertEqual(vector_hex(points[y * width + x]), sample['vertexBytesLE'][LIVE_POSITION_HEX])
+                self.assertEqual(vector_hex(vertex_normal(points, words, width, height, x, y)), sample['vertexBytesLE'][LIVE_NORMAL_HEX])
+                self.assertEqual(FIXTURE['normalsF32LE'][sample['localIndex']], sample['vertexBytesLE'][LIVE_NORMAL_HEX])
+
+
 class SafeNormalTests(unittest.TestCase):
     def test_the_threshold_is_the_core_double_constant(self):
         self.assertEqual(struct.pack('<d', SAFE_NORMAL_MINIMUM_SQUARE).hex(), '3a8c30e28e79453e')
@@ -101,6 +128,35 @@ class LastQuadRowAndColumnTests(unittest.TestCase):
         corner_normal = vertex_normal(points, (ALL_EDGES_TURNED,), 3, 3, 2, 2)
         self.assertEqual(float_hex(corner_normal[0]), '00000000')
         self.assertEqual(corner_normal[1:], safe_normal(interior_pair)[1:])
+
+
+class SeamFaceRecordAllocationTests(unittest.TestCase):
+    @unittest.skipUnless(SEAM_ALLOCATION_REPLAY_NOTE.is_file(), 'the verified seam allocation replay note is not on this machine')
+    def test_the_replay_note_verifies_the_rea_addendum_and_the_licensee_17_face_normal_gate(self):
+        note = SEAM_ALLOCATION_REPLAY_NOTE.read_text(encoding='utf-8')
+        self.assertIn(f'at commit {SEAM_ALLOCATION_REA_COMMIT[:8]}', note)
+        self.assertIn('FaceNormals (+0x2120) is loaded from disk only when LicenseeVer < 17', note)
+        self.assertIn('so it does read the x = 255 / y = 255 records', note)
+
+    def test_the_x255_and_y255_face_records_are_the_zero_pair_update_vertices_leaves_in_its_fresh_os_allocation(self):
+        points = sloped_grid(HEIGHTMAP_SIDE)
+        seam_records = [(HEIGHTMAP_SIDE - 1, y) for y in range(HEIGHTMAP_SIDE)] + [(x, HEIGHTMAP_SIDE - 1) for x in range(HEIGHTMAP_SIDE - 1)]
+        self.assertEqual(len(seam_records), 511)
+        self.assertEqual({vector_hex(quad_face_normal_pair(points, (ALL_EDGES_TURNED,) * 2048, HEIGHTMAP_SIDE, HEIGHTMAP_SIDE, x, y))
+                          for x, y in seam_records}, {'00' * 12})
+        self.assertNotEqual(vector_hex(quad_face_normal_pair(points, (ALL_EDGES_TURNED,) * 2048, HEIGHTMAP_SIDE, HEIGHTMAP_SIDE, 254, 254)), '00' * 12)
+
+    def test_every_admitted_terrain_info_licensee_skips_the_serialized_face_normals(self):
+        licensees = [licensee for version, licensee in reviewed_reader_pairs(TERRAIN_INFO_READER) if version == REVIEWED_PACKAGE_VERSION]
+        self.assertTrue(licensees)
+        self.assertGreaterEqual(min(licensees), FIRST_LICENSEE_WITHOUT_SERIALIZED_FACE_NORMALS)
+
+    def test_the_terrain_info_reader_refuses_a_licensee_that_serializes_face_normals(self):
+        for licensee in (0, 16):
+            with self.subTest(licensee=licensee), self.assertRaisesRegex(FormatError, f'^map-licensee-unsupported:123/{licensee}$'):
+                require_reviewed_reader_layout(TERRAIN_INFO_READER, {'version': REVIEWED_PACKAGE_VERSION, 'licenseeVersion': licensee})
+        with self.assertRaisesRegex(FormatError, '^map-version-unsupported:118$'):
+            require_reviewed_reader_layout(TERRAIN_INFO_READER, {'version': 118, 'licenseeVersion': 0})
 
 
 if __name__ == '__main__':

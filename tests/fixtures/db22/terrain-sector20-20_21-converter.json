@@ -1,0 +1,2139 @@
+{
+ "schemaVersion": 1,
+ "kind": "terrain-sector20-20_21-converter",
+ "source": {
+  "map": {
+   "file": "E:/Lineage2-client/maps/20_21.unr",
+   "sha256": "e123be27672ce30235829fc09a3da0aa381e7be14add0fe30ce15f1dd4379f93"
+  },
+  "worldBox": "converter terrain_sector_lit_vertices.sector_world_box: the four CalcLocation grid corners of the sector through sector_vertex_position",
+  "intensity": "converter terrain_intensity_maps.read_terrain_intensity_maps, the 289 sector 20 samples of the two maps that bracket the live f32 hour",
+  "lights": "converter light_actors.lighting_actor records as RECS carries them; the left-out records are all bStatic with bDynamicLight, bLightChanged and bDeleteMe unset"
+ },
+ "sectorIndex": 20,
+ "offset": [
+  64,
+  16
+ ],
+ "worldBoxF32Hex": [
+  "00000046",
+  "0000c447",
+  "959d67c5",
+  "00002046",
+  "0000c847",
+  "95b864c5"
+ ],
+ "intensity": {
+  "times": [
+   1.5,
+   4.5,
+   7.5,
+   10.5,
+   13.5,
+   16.5,
+   19.5,
+   22.5
+  ],
+  "previousMap": 4,
+  "nextMap": 5,
+  "previousHex": "d9d5cfc5bcc0cacdce0000000000ca00cad7d6d4d1c3b9bec8cd000000000000cdcad4d5d5d5cec4bfc3c7000000000000cec8d2d4d5d5d5d7d6d3d300000000cfcecdccd5d5d5d6d6d7dbdedf000000d9d4cdc8cbd5d6d6d7d6d5d9dcdedddededdd9cdbfbfd6d700000000d7dadcdbdadbdddbcfbcb8000000000000000000d9d8d8daddd9cabd00000000000000000000d7d7d8dde0dacd000000000000000000000000d7dadfdfd800000000000000000000000000d8dbdb000000000000000000000000000000d7d700000000000000000000000000000000d600000000000000000000000000000000d5d5000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+  "nextHex": "cfd2d1cdced2d0cccdd0ca000000000000ced2d4d3d1cac6cacfccc50000000000dbcdd2d5d5d5cecacac9c6c60000000000ddd0d3d5d6dadfdfdad4d2d40000000000ded4d5d6dadfe2e3e1dfdddcda000000dcdad5d6d9dde1e2e1dfdcdbdad9d7d3d3d1ccd8da0000000000dcd9d8d7d6d5cfccc8c600000000000000000000d4d4d3ceccceca000000000000000000000000d1cfd1d6d400000000000000000000000000d1d3d6d80000000000000000000000000000d1d1d50000000000000000000000000000ceced3000000000000000000000000000000ced5000000000000000000000000000000d1d7000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+ },
+ "lightCount": 594,
+ "leftOutBStaticUnflaggedCount": 583,
+ "lights": [
+  {
+   "exportIndex": 2,
+   "object": "20_21.NMovableSunLight0",
+   "actorClass": "Engine.NMovableSunLight",
+   "baseClass": "Engine.Light",
+   "zone": 1,
+   "fields": [
+    {
+     "field": "LightType",
+     "value": 1,
+     "provenance": "class-default",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightEffect",
+     "value": 19,
+     "provenance": "class-default",
+     "declaringClass": "Engine.NMovableSunLight"
+    },
+    {
+     "field": "LightBrightness",
+     "value": 70.0,
+     "provenance": "authored",
+     "declaringClass": "Engine.NMovableSunLight"
+    },
+    {
+     "field": "LightRadius",
+     "value": 64.0,
+     "provenance": "class-default",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightHue",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightSaturation",
+     "value": 255,
+     "provenance": "class-default",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightPeriod",
+     "value": 32,
+     "provenance": "class-default",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightPhase",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightCone",
+     "value": 128,
+     "provenance": "class-default",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "bSunlightColor",
+     "value": true,
+     "provenance": "class-default",
+     "declaringClass": "Engine.NMovableSunLight"
+    },
+    {
+     "field": "bTimeLight",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightOnTime",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightOffTime",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightPrevTime",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightLifeTime",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "MinCoronaSize",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "MaxCoronaSize",
+     "value": 1000.0,
+     "provenance": "class-default",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "CoronaRotation",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "CoronaRotationOffset",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "UseOwnFinalBlend",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "Location",
+     "value": {
+      "X": 32409.546875,
+      "Y": 98496.9375,
+      "Z": 15304.1318359375
+     },
+     "provenance": "authored",
+     "declaringClass": "Engine.NMovableSunLight"
+    },
+    {
+     "field": "Rotation",
+     "value": {
+      "Pitch": -10923,
+      "Yaw": 16383,
+      "Roll": 0
+     },
+     "provenance": "authored",
+     "declaringClass": "Engine.NMovableSunLight"
+    },
+    {
+     "field": "bStatic",
+     "value": false,
+     "provenance": "class-default",
+     "declaringClass": "Engine.NMovableSunLight"
+    },
+    {
+     "field": "bDynamicLight",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Actor"
+    },
+    {
+     "field": "bDirectional",
+     "value": true,
+     "provenance": "class-default",
+     "declaringClass": "Engine.NMovableSunLight"
+    },
+    {
+     "field": "bSunAffect",
+     "value": true,
+     "provenance": "authored",
+     "declaringClass": "Engine.NMovableSunLight"
+    },
+    {
+     "field": "bDeleteMe",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Actor"
+    },
+    {
+     "field": "bLightChanged",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Actor"
+    },
+    {
+     "field": "bSpecialLit",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Actor"
+    }
+   ]
+  },
+  {
+   "exportIndex": 59,
+   "object": "20_21.Light132",
+   "actorClass": "Engine.Light",
+   "baseClass": "Engine.Light",
+   "zone": 2,
+   "fields": [
+    {
+     "field": "LightType",
+     "value": 1,
+     "provenance": "class-default",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightEffect",
+     "value": 12,
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightBrightness",
+     "value": 400.0,
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightRadius",
+     "value": 120.0,
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightHue",
+     "value": 127,
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightSaturation",
+     "value": 123,
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightPeriod",
+     "value": 32,
+     "provenance": "class-default",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightPhase",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightCone",
+     "value": 128,
+     "provenance": "class-default",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "bSunlightColor",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "bTimeLight",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightOnTime",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightOffTime",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightPrevTime",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightLifeTime",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "MinCoronaSize",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "MaxCoronaSize",
+     "value": 1000.0,
+     "provenance": "class-default",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "CoronaRotation",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "CoronaRotationOffset",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "UseOwnFinalBlend",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "Location",
+     "value": {
+      "X": 17725.369140625,
+      "Y": 115170.6328125,
+      "Z": -11771.9677734375
+     },
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "Rotation",
+     "value": {
+      "Pitch": 13012,
+      "Yaw": -16252,
+      "Roll": 0
+     },
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "bStatic",
+     "value": true,
+     "provenance": "class-default",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "bDynamicLight",
+     "value": true,
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "bDirectional",
+     "value": true,
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "bSunAffect",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Actor"
+    },
+    {
+     "field": "bDeleteMe",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Actor"
+    },
+    {
+     "field": "bLightChanged",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Actor"
+    },
+    {
+     "field": "bSpecialLit",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Actor"
+    }
+   ]
+  },
+  {
+   "exportIndex": 75,
+   "object": "20_21.Light537",
+   "actorClass": "Engine.Light",
+   "baseClass": "Engine.Light",
+   "zone": 2,
+   "fields": [
+    {
+     "field": "LightType",
+     "value": 1,
+     "provenance": "class-default",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightEffect",
+     "value": 12,
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightBrightness",
+     "value": 400.0,
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightRadius",
+     "value": 120.0,
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightHue",
+     "value": 127,
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightSaturation",
+     "value": 67,
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightPeriod",
+     "value": 32,
+     "provenance": "class-default",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightPhase",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightCone",
+     "value": 128,
+     "provenance": "class-default",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "bSunlightColor",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "bTimeLight",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightOnTime",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightOffTime",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightPrevTime",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightLifeTime",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "MinCoronaSize",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "MaxCoronaSize",
+     "value": 1000.0,
+     "provenance": "class-default",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "CoronaRotation",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "CoronaRotationOffset",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "UseOwnFinalBlend",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "Location",
+     "value": {
+      "X": 17724.369140625,
+      "Y": 109042.6328125,
+      "Z": -11805.9677734375
+     },
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "Rotation",
+     "value": {
+      "Pitch": 13012,
+      "Yaw": -16252,
+      "Roll": 0
+     },
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "bStatic",
+     "value": true,
+     "provenance": "class-default",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "bDynamicLight",
+     "value": true,
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "bDirectional",
+     "value": true,
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "bSunAffect",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Actor"
+    },
+    {
+     "field": "bDeleteMe",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Actor"
+    },
+    {
+     "field": "bLightChanged",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Actor"
+    },
+    {
+     "field": "bSpecialLit",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Actor"
+    }
+   ]
+  },
+  {
+   "exportIndex": 125,
+   "object": "20_21.Light281",
+   "actorClass": "Engine.Light",
+   "baseClass": "Engine.Light",
+   "zone": 2,
+   "fields": [
+    {
+     "field": "LightType",
+     "value": 1,
+     "provenance": "class-default",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightEffect",
+     "value": 12,
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightBrightness",
+     "value": 400.0,
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightRadius",
+     "value": 120.0,
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightHue",
+     "value": 127,
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightSaturation",
+     "value": 67,
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightPeriod",
+     "value": 32,
+     "provenance": "class-default",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightPhase",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightCone",
+     "value": 128,
+     "provenance": "class-default",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "bSunlightColor",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "bTimeLight",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightOnTime",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightOffTime",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightPrevTime",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightLifeTime",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "MinCoronaSize",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "MaxCoronaSize",
+     "value": 1000.0,
+     "provenance": "class-default",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "CoronaRotation",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "CoronaRotationOffset",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "UseOwnFinalBlend",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "Location",
+     "value": {
+      "X": 17718.369140625,
+      "Y": 109172.6328125,
+      "Z": -9178.9677734375
+     },
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "Rotation",
+     "value": {
+      "Pitch": 13012,
+      "Yaw": -16252,
+      "Roll": 0
+     },
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "bStatic",
+     "value": true,
+     "provenance": "class-default",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "bDynamicLight",
+     "value": true,
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "bDirectional",
+     "value": true,
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "bSunAffect",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Actor"
+    },
+    {
+     "field": "bDeleteMe",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Actor"
+    },
+    {
+     "field": "bLightChanged",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Actor"
+    },
+    {
+     "field": "bSpecialLit",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Actor"
+    }
+   ]
+  },
+  {
+   "exportIndex": 142,
+   "object": "20_21.Light180",
+   "actorClass": "Engine.Light",
+   "baseClass": "Engine.Light",
+   "zone": 2,
+   "fields": [
+    {
+     "field": "LightType",
+     "value": 1,
+     "provenance": "class-default",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightEffect",
+     "value": 12,
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightBrightness",
+     "value": 500.0,
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightRadius",
+     "value": 120.0,
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightHue",
+     "value": 127,
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightSaturation",
+     "value": 123,
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightPeriod",
+     "value": 32,
+     "provenance": "class-default",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightPhase",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightCone",
+     "value": 128,
+     "provenance": "class-default",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "bSunlightColor",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "bTimeLight",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightOnTime",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightOffTime",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightPrevTime",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightLifeTime",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "MinCoronaSize",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "MaxCoronaSize",
+     "value": 1000.0,
+     "provenance": "class-default",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "CoronaRotation",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "CoronaRotationOffset",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "UseOwnFinalBlend",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "Location",
+     "value": {
+      "X": 17748.302734375,
+      "Y": 118179.5625,
+      "Z": -6623.9677734375
+     },
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "Rotation",
+     "value": {
+      "Pitch": 23244,
+      "Yaw": -15352,
+      "Roll": 0
+     },
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "bStatic",
+     "value": true,
+     "provenance": "class-default",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "bDynamicLight",
+     "value": true,
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "bDirectional",
+     "value": true,
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "bSunAffect",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Actor"
+    },
+    {
+     "field": "bDeleteMe",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Actor"
+    },
+    {
+     "field": "bLightChanged",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Actor"
+    },
+    {
+     "field": "bSpecialLit",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Actor"
+    }
+   ]
+  },
+  {
+   "exportIndex": 203,
+   "object": "20_21.Light161",
+   "actorClass": "Engine.Light",
+   "baseClass": "Engine.Light",
+   "zone": 2,
+   "fields": [
+    {
+     "field": "LightType",
+     "value": 1,
+     "provenance": "class-default",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightEffect",
+     "value": 12,
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightBrightness",
+     "value": 400.0,
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightRadius",
+     "value": 120.0,
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightHue",
+     "value": 127,
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightSaturation",
+     "value": 67,
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightPeriod",
+     "value": 32,
+     "provenance": "class-default",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightPhase",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightCone",
+     "value": 128,
+     "provenance": "class-default",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "bSunlightColor",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "bTimeLight",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightOnTime",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightOffTime",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightPrevTime",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightLifeTime",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "MinCoronaSize",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "MaxCoronaSize",
+     "value": 1000.0,
+     "provenance": "class-default",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "CoronaRotation",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "CoronaRotationOffset",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "UseOwnFinalBlend",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "Location",
+     "value": {
+      "X": 18977.55078125,
+      "Y": 108813.0,
+      "Z": -12655.544921875
+     },
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "Rotation",
+     "value": {
+      "Pitch": 10484,
+      "Yaw": 1848,
+      "Roll": 0
+     },
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "bStatic",
+     "value": true,
+     "provenance": "class-default",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "bDynamicLight",
+     "value": true,
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "bDirectional",
+     "value": true,
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "bSunAffect",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Actor"
+    },
+    {
+     "field": "bDeleteMe",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Actor"
+    },
+    {
+     "field": "bLightChanged",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Actor"
+    },
+    {
+     "field": "bSpecialLit",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Actor"
+    }
+   ]
+  },
+  {
+   "exportIndex": 262,
+   "object": "20_21.Light396",
+   "actorClass": "Engine.Light",
+   "baseClass": "Engine.Light",
+   "zone": 2,
+   "fields": [
+    {
+     "field": "LightType",
+     "value": 1,
+     "provenance": "class-default",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightEffect",
+     "value": 12,
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightBrightness",
+     "value": 600.0,
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightRadius",
+     "value": 130.0,
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightHue",
+     "value": 127,
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightSaturation",
+     "value": 123,
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightPeriod",
+     "value": 32,
+     "provenance": "class-default",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightPhase",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightCone",
+     "value": 128,
+     "provenance": "class-default",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "bSunlightColor",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "bTimeLight",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightOnTime",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightOffTime",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightPrevTime",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightLifeTime",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "MinCoronaSize",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "MaxCoronaSize",
+     "value": 1000.0,
+     "provenance": "class-default",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "CoronaRotation",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "CoronaRotationOffset",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "UseOwnFinalBlend",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "Location",
+     "value": {
+      "X": 17710.369140625,
+      "Y": 116500.6328125,
+      "Z": -6623.9677734375
+     },
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "Rotation",
+     "value": {
+      "Pitch": 13012,
+      "Yaw": -16252,
+      "Roll": 0
+     },
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "bStatic",
+     "value": true,
+     "provenance": "class-default",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "bDynamicLight",
+     "value": true,
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "bDirectional",
+     "value": true,
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "bSunAffect",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Actor"
+    },
+    {
+     "field": "bDeleteMe",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Actor"
+    },
+    {
+     "field": "bLightChanged",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Actor"
+    },
+    {
+     "field": "bSpecialLit",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Actor"
+    }
+   ]
+  },
+  {
+   "exportIndex": 602,
+   "object": "20_21.Light195",
+   "actorClass": "Engine.Light",
+   "baseClass": "Engine.Light",
+   "zone": 19,
+   "fields": [
+    {
+     "field": "LightType",
+     "value": 7,
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightEffect",
+     "value": 12,
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightBrightness",
+     "value": 300.0,
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightRadius",
+     "value": 50.0,
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightHue",
+     "value": 11,
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightSaturation",
+     "value": 86,
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightPeriod",
+     "value": 32,
+     "provenance": "class-default",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightPhase",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightCone",
+     "value": 128,
+     "provenance": "class-default",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "bSunlightColor",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "bTimeLight",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightOnTime",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightOffTime",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightPrevTime",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightLifeTime",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "MinCoronaSize",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "MaxCoronaSize",
+     "value": 1000.0,
+     "provenance": "class-default",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "CoronaRotation",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "CoronaRotationOffset",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "UseOwnFinalBlend",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "Location",
+     "value": {
+      "X": 12060.728515625,
+      "Y": 116601.1640625,
+      "Z": -11697.58203125
+     },
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "Rotation",
+     "value": {
+      "Pitch": 31228,
+      "Yaw": -32688,
+      "Roll": 0
+     },
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "bStatic",
+     "value": true,
+     "provenance": "class-default",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "bDynamicLight",
+     "value": true,
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "bDirectional",
+     "value": true,
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "bSunAffect",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Actor"
+    },
+    {
+     "field": "bDeleteMe",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Actor"
+    },
+    {
+     "field": "bLightChanged",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Actor"
+    },
+    {
+     "field": "bSpecialLit",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Actor"
+    }
+   ]
+  },
+  {
+   "exportIndex": 612,
+   "object": "20_21.Light191",
+   "actorClass": "Engine.Light",
+   "baseClass": "Engine.Light",
+   "zone": 19,
+   "fields": [
+    {
+     "field": "LightType",
+     "value": 7,
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightEffect",
+     "value": 12,
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightBrightness",
+     "value": 300.0,
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightRadius",
+     "value": 50.0,
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightHue",
+     "value": 11,
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightSaturation",
+     "value": 86,
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightPeriod",
+     "value": 32,
+     "provenance": "class-default",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightPhase",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightCone",
+     "value": 128,
+     "provenance": "class-default",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "bSunlightColor",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "bTimeLight",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightOnTime",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightOffTime",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightPrevTime",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightLifeTime",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "MinCoronaSize",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "MaxCoronaSize",
+     "value": 1000.0,
+     "provenance": "class-default",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "CoronaRotation",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "CoronaRotationOffset",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "UseOwnFinalBlend",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "Location",
+     "value": {
+      "X": 12034.751953125,
+      "Y": 116872.21875,
+      "Z": -11777.58203125
+     },
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "Rotation",
+     "value": {
+      "Pitch": 31228,
+      "Yaw": -34088,
+      "Roll": 0
+     },
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "bStatic",
+     "value": true,
+     "provenance": "class-default",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "bDynamicLight",
+     "value": true,
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "bDirectional",
+     "value": true,
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "bSunAffect",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Actor"
+    },
+    {
+     "field": "bDeleteMe",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Actor"
+    },
+    {
+     "field": "bLightChanged",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Actor"
+    },
+    {
+     "field": "bSpecialLit",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Actor"
+    }
+   ]
+  },
+  {
+   "exportIndex": 641,
+   "object": "20_21.Light115",
+   "actorClass": "Engine.Light",
+   "baseClass": "Engine.Light",
+   "zone": 1,
+   "fields": [
+    {
+     "field": "LightType",
+     "value": 1,
+     "provenance": "class-default",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightEffect",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightBrightness",
+     "value": 94.0,
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightRadius",
+     "value": 30.0,
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightHue",
+     "value": 34,
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightSaturation",
+     "value": 114,
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightPeriod",
+     "value": 32,
+     "provenance": "class-default",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightPhase",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightCone",
+     "value": 128,
+     "provenance": "class-default",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "bSunlightColor",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "bTimeLight",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightOnTime",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightOffTime",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightPrevTime",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightLifeTime",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "MinCoronaSize",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "MaxCoronaSize",
+     "value": 1000.0,
+     "provenance": "class-default",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "CoronaRotation",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "CoronaRotationOffset",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "UseOwnFinalBlend",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "Location",
+     "value": {
+      "X": 9540.994140625,
+      "Y": 102012.0078125,
+      "Z": -3175.00634765625
+     },
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "Rotation",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Actor"
+    },
+    {
+     "field": "bStatic",
+     "value": true,
+     "provenance": "class-default",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "bDynamicLight",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Actor"
+    },
+    {
+     "field": "bDirectional",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Actor"
+    },
+    {
+     "field": "bSunAffect",
+     "value": true,
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "bDeleteMe",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Actor"
+    },
+    {
+     "field": "bLightChanged",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Actor"
+    },
+    {
+     "field": "bSpecialLit",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Actor"
+    }
+   ]
+  },
+  {
+   "exportIndex": 642,
+   "object": "20_21.Light138",
+   "actorClass": "Engine.Light",
+   "baseClass": "Engine.Light",
+   "zone": 1,
+   "fields": [
+    {
+     "field": "LightType",
+     "value": 1,
+     "provenance": "class-default",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightEffect",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightBrightness",
+     "value": 200.0,
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightRadius",
+     "value": 30.0,
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightHue",
+     "value": 24,
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightSaturation",
+     "value": 206,
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightPeriod",
+     "value": 32,
+     "provenance": "class-default",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightPhase",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightCone",
+     "value": 128,
+     "provenance": "class-default",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "bSunlightColor",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "bTimeLight",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightOnTime",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightOffTime",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightPrevTime",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "LightLifeTime",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "MinCoronaSize",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "MaxCoronaSize",
+     "value": 1000.0,
+     "provenance": "class-default",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "CoronaRotation",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "CoronaRotationOffset",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "UseOwnFinalBlend",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "Location",
+     "value": {
+      "X": 9092.994140625,
+      "Y": 101669.0078125,
+      "Z": -3192.00634765625
+     },
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "Rotation",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Actor"
+    },
+    {
+     "field": "bStatic",
+     "value": true,
+     "provenance": "class-default",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "bDynamicLight",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Actor"
+    },
+    {
+     "field": "bDirectional",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Actor"
+    },
+    {
+     "field": "bSunAffect",
+     "value": true,
+     "provenance": "authored",
+     "declaringClass": "Engine.Light"
+    },
+    {
+     "field": "bDeleteMe",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Actor"
+    },
+    {
+     "field": "bLightChanged",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Actor"
+    },
+    {
+     "field": "bSpecialLit",
+     "value": null,
+     "provenance": "ue-zero",
+     "declaringClass": "Engine.Actor"
+    }
+   ]
+  }
+ ]
+}

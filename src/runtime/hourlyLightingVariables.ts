@@ -1,7 +1,7 @@
 import type { NativePlane } from "../environment/model/nativePlane";
 import type { TileLightingRuntimeInspection } from "../scene/world/lighting/attachTileLighting";
 import type { SunAffectNodeSet } from "../scene/world/lighting/tileLightingVisibility";
-import { terrainProbeSample, type TerrainVertexLightingProbe } from "../scene/world/lighting/bindTerrainVertexLighting";
+import { terrainProbeSample, type TerrainGroupLightInspection, type TerrainVertexLightingProbe } from "../scene/world/lighting/bindTerrainVertexLighting";
 import type { HourlyAmbientInspection } from "../scene/world/lighting/hourlyLightingTerms";
 import type { LightmapTextureSource } from "../scene/world/lighting/rebuiltLightmapStore";
 import { terrainVertexColourUnbuiltReason } from "../scene/world/lighting/terrainVertexColourSource";
@@ -37,6 +37,13 @@ function terrainProbeReading(probe: TerrainVertexLightingProbe): HourlyReading {
   return probe.unresolvedReason === null ? nativeReading(text) : unverifiedReading(`${text} (${probe.unresolvedReason})`);
 }
 
+function terrainGroupLightsReading(groupLights: TerrainGroupLightInspection): HourlyReading {
+  const { candidateCount, boundSectorCount, boundLightCount, unresolvedSectors } = groupLights;
+  const unresolved = Object.entries(unresolvedSectors).map(([reason, sectors]) => `${reason} in sectors ${sectors.join(" ")}`).join("; ") || "none";
+  const text = `${candidateCount} candidates, ${boundLightCount} lights bound in ${boundSectorCount} sectors; unresolved ${unresolved}`;
+  return Object.keys(unresolvedSectors).length === 0 ? nativeReading(text) : unverifiedReading(text);
+}
+
 function terrainReadings(lighting: TileLightingRuntimeInspection): Record<string, () => HourlyReading> {
   const terrain = () => lighting.hourly.terrain;
   const latchedReading = (reading: (value: TerrainInspection) => HourlyReading | null) => () => {
@@ -56,6 +63,7 @@ function terrainReadings(lighting: TileLightingRuntimeInspection): Record<string
     "lighting.terrain.ambientHalved": latched(current => current.halvedAmbient?.join(", ") ?? null),
     "lighting.terrain.light": latched(current => current.light === null ? null : planeText(current.light)),
     "lighting.terrain.probe": latchedReading(current => current.probe === null ? null : terrainProbeReading(current.probe)),
+    "lighting.terrain.groupLights": latchedReading(current => current.groupLights === null ? null : terrainGroupLightsReading(current.groupLights)),
     "lighting.terrain.vertices": latched(current => `${current.colouredVertexCount} vertices in ${current.colouredMeshCount} meshes; gaps ${JSON.stringify(current.meshGaps)}`),
     "lighting.terrain.staticBase": () => {
       const current = terrain();
@@ -159,7 +167,8 @@ const hourlyVariableSources: Readonly<Record<string, string>> = {
   "lighting.terrain.ambientHalved": "TerrainAmbient >> 1 with alpha 255, added inside the vertex colour (claim terrain-vertex-colour)",
   "lighting.terrain.light": "HSVTerrainLight plane, scaled by 0.5 and intensity / 255 (claim terrain-vertex-colour)",
   "lighting.terrain.probe": terrainProbeSample.source,
-  "lighting.terrain.vertices": "COLOR vertex buffer copied per terrain mesh vertex from its owning sector vertex, keyed by nativeSampleGrid and seamSampleKeys",
+  "lighting.terrain.groupLights": "DB-22 per-sector group: non-bStatic lights with LightType, dyn +0x24 or +0x28, no bTimeLight and class byte 1 or 2 whose position lies in the f32 ExpandBy(radius) sector box (0x10737e4a), first 8, filled with colour type 4 (0x107384f0) and lit as D3D9 DIFFUSE = sat(COLOR0 + 0 + lights); an empty group draws COLOR0; the camera-dependent RenderLevel visibility and range gates are not ported",
+  "lighting.terrain.vertices": "COLOR vertex buffer holds the DB-22 DIFFUSE per terrain mesh vertex, from the COLOR0 of its owning sector vertex, keyed by nativeSampleGrid and seamSampleKeys",
   "lighting.terrain.staticBase": "TLIT masks, StaticLight 0x1071fc20 (DB-20 C1 to C3) over the staged positions and DB-21 GetVertexNormal 0x1071c6b0 normals",
   "lighting.terrain.colourSource": "satAdd(static base, hourly) per sector vertex, rebuilt once per lighting rebuild for the deco pass (DB-20 C4, C5)",
   "lighting.terrain.drawn": "D3DDrv SetTerrainMaterial 0x1000e100 stage 0 MODULATE2X (DB-20 C7)",
@@ -189,7 +198,7 @@ const hourlyVariableSources: Readonly<Record<string, string>> = {
   "lighting.device.materialSourceBit": "device+0x4244 bit 0x02 makes COLOR1 the diffuse and ambient source",
   "lighting.device.lightList": "the enabled D3D light list of mesh and actor draws",
   "lighting.device.finalShaderColour": "the GL2Shader equations are not decoded; no surface claims a framebuffer colour",
-  "lighting.unresolved": "12 DB-7 items, DB20-U2, the terrain normal and pass quantisation items, the 4 RM-10 composition items and the RM-20 light-changed item (nativeDrawLightingStates.ts)",
+  "lighting.unresolved": "12 DB-7 items, the terrain edge-sector neighbour height and pass quantisation items, the 4 RM-10 composition items and the RM-20 light-changed item (nativeDrawLightingStates.ts)",
 };
 
 function hourlyReadings(lighting: TileLightingRuntimeInspection): Record<string, () => HourlyReading> {

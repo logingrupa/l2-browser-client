@@ -44,9 +44,10 @@ describe("hourlyLightingTerms", () => {
     expect(terms.staticMesh.hardwareLights.condition).toContain("min(MaxLights, 8)");
     expect(terms.staticMesh.hardwareLights.condition).toContain("NMovableSunLight slot");
     expect(terms.device.modulationOperation).toMatchObject({ imageDefaultOpcode: 5, status: "unresolved", reason: "d3d-device-live-state" });
-    for (const fact of [terms.device.gl2Shader, terms.device.materialSourceBit, terms.device.lightList, terms.device.seamlessTerrainAmbient]) {
+    for (const fact of [terms.device.gl2Shader, terms.device.materialSourceBit, terms.device.lightList]) {
       expect(fact).toMatchObject({ status: "unresolved", reason: "d3d-device-live-state" });
     }
+    expect(terms.device.seamlessTerrainAmbient).toEqual({ status: "resolved", value: [0, 0, 0], evidence: expect.stringContaining("0x106600a5") });
     expect(terms.device.finalShaderColour).toMatchObject({ status: "unresolved", reason: "d3d-programmable-composition" });
     expect(terms.unresolvedItems).toEqual(hourlyLightingUnresolvedItems.map(item => item.id));
     expect(terms.unresolvedItems).toHaveLength(20);

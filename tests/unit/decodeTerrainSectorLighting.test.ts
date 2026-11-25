@@ -3,6 +3,7 @@ import { decodeTileLighting } from "../../src/scene/world/lighting/decodeTileLig
 import { terrainSectorLightingArrays } from "../support/hourlyLightingInputsFixture";
 import { readTerrainSector20Fixture } from "../support/terrainSector20Fixture";
 import { terrainSector20Sector } from "../support/terrainSector20Payload";
+import { readTerrainShortMaskSectorsFixture, shortMaskSectorFixture } from "../support/terrainShortMaskSectorsFixture";
 import { replaceArray, tileLightingArrays, tileLightingPayload, withoutArray } from "../support/tileLightingFixture";
 import type { TypedPayloadFixtureArray } from "../support/typedPayloadFixture";
 
@@ -27,6 +28,17 @@ describe("decodeTerrainSectorLighting", () => {
     expect(sector.litVertices).toBeInstanceOf(Uint16Array);
     expect(decoded.value.sectors).toHaveLength(256);
     expect(decoded.value.sectors.map(entry => entry.sectorIndex)).toEqual(Array.from({ length: 256 }, (_, index) => index));
+  });
+
+  it("keeps the DB-21 rows of edge sector 207 of 21_14, its 30 set bits and the 17 vertices past Light85's 34-byte mask", () => {
+    const { edgeSector } = readTerrainShortMaskSectorsFixture();
+    const decoded = sectorLighting(terrainSectorLightingArrays([shortMaskSectorFixture(edgeSector)]));
+    if (decoded.status !== "staged") throw new Error(decoded.reason);
+    const sector = decoded.value.sectors[edgeSector.sectorIndex]!;
+    expect(sector.offset).toEqual([240, 192]);
+    expect(sector.lights.map(entry => entry.visibility.length)).toEqual([34]);
+    expect(Array.from(sector.litVertices)).toEqual(edgeSector.litVertices.map(row => row[0]));
+    expect(sector.litVertices.filter(vertexIndex => vertexIndex >= 272)).toHaveLength(17);
   });
 
   it("names a payload staged before the sector offsets instead of failing the tile", () => {
@@ -56,8 +68,13 @@ describe("decodeTerrainSectorLighting", () => {
     }, /does not ascend strictly/],
     ["a lit vertex past 288", () => replaceArray(sector20Arrays(), "TSLV.vertex", [289, ...valuesOf(sector20Arrays(), "TSLV.vertex").slice(1)]),
       /TSLV.vertex\[0\] = 289 is outside 0..288/],
-    ["an edge sector with lit vertex rows", () => terrainSectorLightingArrays([{ sectorIndex: 255, lights: [{ light: 642, maskBytes: [1] }],
-      litRows: [{ vertex: 0, position: [0, 0, 0], normal: [0, 0, 1] }] }]), /edge terrain sector at \(240, 240\) holds 1 lit vertex rows/],
+    ["a short mask without rows for the vertices past its serialized bits", () => terrainSectorLightingArrays([{ sectorIndex: 255,
+      lights: [{ light: 642, maskBytes: [1] }], litRows: [{ vertex: 0, position: [0, 0, 0], normal: [0, 0, 1] }] }]),
+      /terrain sector at \(240, 240\) lists 1 vertices, not the 282 its TLIT masks set or leave past their serialized bits/],
+    ["a null TLIT light reference, which the converter drops and counts", () => {
+      const sector = terrainSector20Sector();
+      return terrainSectorLightingArrays([{ ...sector, lights: [{ light: 0, maskBytes: sector.lights![0]!.maskBytes }, ...sector.lights!] }]);
+    }, /TLIT.light\[0\] = 0 is not a map export, which the converter drops and counts/],
     ["positions that miss a row", () => replaceArray(sector20Arrays(), "TSLV.position", valuesOf(sector20Arrays(), "TSLV.position").slice(3)),
       /TSLV.position and TSLV.nativeNormal hold 210 and 213 values for 71 rows/],
     ["patch starts that miss a sector", () => replaceArray(sector20Arrays(), "TSEC.shadowMapStart", valuesOf(sector20Arrays(), "TSEC.shadowMapStart").slice(1)),

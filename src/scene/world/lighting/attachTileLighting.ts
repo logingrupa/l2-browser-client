@@ -19,6 +19,7 @@ import { createStaticMeshHardwareLighting } from "./bindStaticMeshHardwareLighti
 import { bindTerrainLayerMaterials, type TerrainLayerInspection } from "./bindTerrainLayerMaterials";
 import { bindTerrainVertexLighting, type TerrainVertexLightingInspection } from "./bindTerrainVertexLighting";
 import { bindTileLighting, type TileLightingBinding, type TileLightingBspChunk, type TileLightingInspection } from "./bindTileLighting";
+import { terrainGroupLightSource } from "./terrainSectorGroupLights";
 import { terrainStaticLightResolver } from "./terrainStaticLights";
 import type { TerrainVertexColourSource } from "./terrainVertexColourSource";
 import { hourlyLightingTerms, type HourlyLightingTerms } from "./hourlyLightingTerms";
@@ -122,8 +123,10 @@ export async function attachTileLighting(scene: Scene, manifest: NativeTileManif
   const staticMeshMaterials = await loadStaticMeshMaterialsListing(manifest, signal);
   const terrainMaterials = await loadTerrainMaterialsListing(manifest, signal);
   const presentationClock = createPresentationClock();
+  const levelBrightness = rebuildLevelBrightness(model.hourly.lightActors.levelInfos);
   const terrainVertexLighting = bindTerrainVertexLighting({ intensityMaps: model.hourly.terrainIntensityMaps, sectorLighting: model.hourly.terrainSectorLighting,
-    resolveLight: terrainStaticLightResolver(model.hourly.lightActors, rebuildLightEnvironment(timeOfDay, presentationClock.levelSeconds)) });
+    resolveLight: terrainStaticLightResolver(model.hourly.lightActors, rebuildLightEnvironment(timeOfDay, presentationClock.levelSeconds)),
+    groupLights: terrainGroupLightSource(model.hourly.lightActors.lights, levelBrightness, () => rebuildLightEnvironment(timeOfDay, presentationClock.levelSeconds)) });
   const staticMeshVisibility = bindStaticMeshHourlyVisibility(model.hourly.staticMeshLightLists);
   const hourlyEnvironment = () => timeOfDay.hourlyEnvironmentLighting();
   const staticMeshHourlyLighting = () => staticMeshHourlyLightingFrame(hourlyEnvironment(), rebuildLightEnvironment(timeOfDay, presentationClock.levelSeconds));
@@ -151,7 +154,6 @@ export async function attachTileLighting(scene: Scene, manifest: NativeTileManif
     levelSeconds: () => presentationClock.levelSeconds, fog: () => cameraEnvironment.fog, visibility, bspAmbient: () => hourlyEnvironment().bspAmbient, sceneCull: () => frameSceneCull,
     loadProgram: loadNativeMaterial,
     rebuildEnvironment: () => rebuildLightEnvironment(timeOfDay, presentationClock.levelSeconds), composeRebuiltLightmap: rebuiltLightmapComposer.compose });
-  const levelBrightness = rebuildLevelBrightness(model.hourly.lightActors.levelInfos);
   const hardwareScene = createStaticMeshHardwareScene(model.hourly.staticMeshHardwareReceivers, model.hourly.lightActors.lights, visibility?.partitionNodes ?? null);
   const hardwareLighting = createStaticMeshHardwareLighting({ visibility, scene: hardwareScene,
     colourOf: light => levelBrightness.status === "resolved"

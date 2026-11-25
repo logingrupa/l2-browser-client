@@ -65,6 +65,7 @@ describe("hourly lighting developer variables", () => {
     expect(byName("lighting.terrain.probe")).toMatchObject({ status: "native", value: `(134, 129) intensity ${fixtureNumber(noonTerrainRow.input, "truncatedIntensity")}, `
       + `BGRA ${fixtureNumbers(noonTerrainRow.output, "vertexBGRA").join(", ")}` });
     expect(byName("lighting.terrain.staticBase")).toMatchObject({ value: "0 lit vertices in 0 sectors; unresolved {}", status: "native" });
+    expect(byName("lighting.terrain.groupLights")).toMatchObject({ value: "0 candidates, 0 lights bound in 0 sectors; unresolved none", status: "native" });
     const restaged = attached.inspection() as TileLightingRuntimeInspection, probe = restaged.hourly.terrain.probe!;
     const unresolvedProbeReadings = hourlyLightingVariables(() => ({ ...restaged, hourly: { ...restaged.hourly,
       terrain: { ...restaged.hourly.terrain, probe: { ...probe, unresolvedReason: "terrain-static-light-record-absent:999" } } } }));

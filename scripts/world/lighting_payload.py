@@ -159,6 +159,7 @@ def static_mesh_hardware_receiver_arrays(ambient_zones, leaf_light_lists):
 def terrain_sector_lit_vertex_arrays(sector_lit_vertices):
     rows = [row for sector in sector_lit_vertices for row in sector.rows]
     return [array('TSEC.offset', 'int32', [value for sector in sector_lit_vertices for value in sector.offset]),
+            array('TSEC.worldBox', 'float32', [value for sector in sector_lit_vertices for value in sector.world_box]),
             array('TSEC.litVertexStart', 'uint32', prefix_starts(len(sector.rows) for sector in sector_lit_vertices)),
             array('TSLV.vertex', 'uint32', [row.vertex for row in rows]),
             array('TSLV.position', 'float32', [value for row in rows for value in row.position]),

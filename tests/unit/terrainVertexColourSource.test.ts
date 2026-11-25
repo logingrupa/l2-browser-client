@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { terrainSectorIndexOfOffset, terrainSectorVertexCount } from "../../src/environment/model/terrainSectorLayout";
 import { bindTerrainVertexLighting } from "../../src/scene/world/lighting/bindTerrainVertexLighting";
 import { decodeTileLighting } from "../../src/scene/world/lighting/decodeTileLighting";
+import { rebuildLevelBrightness } from "../../src/scene/world/lighting/rebuildShadowLights";
+import { terrainGroupLightSource } from "../../src/scene/world/lighting/terrainSectorGroupLights";
 import { terrainStaticLightResolver } from "../../src/scene/world/lighting/terrainStaticLights";
 import { terrainVertexColourUnbuiltReason } from "../../src/scene/world/lighting/terrainVertexColourSource";
 import type { HourlyEnvironmentLighting } from "../../src/scene/world/worldTimeOfDay";
@@ -18,7 +20,8 @@ function sector20Binding(options: Parameters<typeof terrainSector20Payload>[0] =
   const payload = tileLightingPayload(built.arrays);
   const { hourly } = decodeTileLighting(payload.assetRecord, payload.payloadBytes);
   const binding = bindTerrainVertexLighting({ intensityMaps: hourly.terrainIntensityMaps, sectorLighting: hourly.terrainSectorLighting,
-    resolveLight: terrainStaticLightResolver(hourly.lightActors, built.rebuildEnvironment) });
+    resolveLight: terrainStaticLightResolver(hourly.lightActors, built.rebuildEnvironment),
+    groupLights: terrainGroupLightSource(hourly.lightActors.lights, rebuildLevelBrightness(hourly.lightActors.levelInfos), () => built.rebuildEnvironment) });
   return { binding, environment: built.environment };
 }
 
@@ -72,14 +75,14 @@ describe("terrain vertex colour source", () => {
   });
 
   it("counts the vertices an unported light leaves unresolved in its sector status", () => {
-    const { binding, environment } = sector20Binding({ lightFields: { LightEffect: 12 } });
+    const { binding, environment } = sector20Binding({ lightFields: { LightEffect: 1 } });
     binding.update(true, () => environment);
     const source = binding.colourSource;
     const lit = fixture.stream.filter(row => fixture.lights.some(light => light.streamLitVertices.includes(row.localIndex)));
     expect(lit).toHaveLength(fixture.litVertexCount);
-    expect(source.sectorColourStatus(sector20)).toEqual({ status: "unresolved", reason: "terrain-static-light-effect-unported:12",
+    expect(source.sectorColourStatus(sector20)).toEqual({ status: "unresolved", reason: "terrain-static-light-effect-unported:1",
       unresolvedVertexCount: fixture.litVertexCount });
-    expect(source.vertexColourAt(sector20, lit[0]!.localIndex)).toEqual({ status: "unresolved", reason: "terrain-static-light-effect-unported:12" });
+    expect(source.vertexColourAt(sector20, lit[0]!.localIndex)).toEqual({ status: "unresolved", reason: "terrain-static-light-effect-unported:1" });
     const unlit = fixture.stream.find(row => !lit.includes(row))!;
     expect(source.vertexColourAt(sector20, unlit.localIndex)).toEqual({ status: "resolved", rgba: [unlit.final[2], unlit.final[1], unlit.final[0], 255] });
     expect(source.sectorColourStatus(0)).toEqual({ status: "resolved" });

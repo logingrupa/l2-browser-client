@@ -26,9 +26,9 @@ describe("native draw lighting states", () => {
     expect(staticMeshColourStreams.authoredColour).toMatchObject({ declarationUsage: "COLOR1", status: "unresolved", reason: "d3d-device-live-state" });
   });
 
-  it("lists 12 DB-7 unresolved items, the 3 DB-20 terrain items, the 4 RM-10 composition items, the RM-20 light-changed item and the terrain refresh threshold as visible gaps", () => {
+  it("lists 12 DB-7 unresolved items, the DB-21 edge sector item, the DB-20 terrain items, the 4 RM-10 composition items, the RM-20 light-changed item and the terrain refresh threshold as visible gaps", () => {
     expect(hourlyLightingUnresolvedItems.map(item => item.id)).toEqual([
-      "terrain-edge-sector-light-mask-unverified", "terrain-layer-pass-quantisation-unmodelled", "terrain-sector-visible-rebuild-order-unmodelled",
+      "terrain-edge-sector-neighbour-height-untraced", "terrain-layer-pass-quantisation-unmodelled", "terrain-sector-visible-rebuild-order-unmodelled",
       "terrain-full-runtime-map-reconstruction", "bsp-full-effect-attenuation", "bsp-shadow-slot-origin",
       "bsp-final-filtered-rgb", "bsp-live-cache-state", "ma-final-static-vertex", "ma-live-actor-fixture", "ma-scalar-field-name", "ma-temporal-light-types",
       "d3d-programmable-composition", "d3d-device-live-state", "d3d-universal-stage-number",

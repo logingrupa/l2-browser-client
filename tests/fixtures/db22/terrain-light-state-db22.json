@@ -1,0 +1,1248 @@
+{
+ "schemaVersion": 1,
+ "kind": "terrain-light-state-db22",
+ "source": {
+  "delivery": "REA DB-22 terrain-light-state-db22",
+  "commit": "4c987759036caea658b2c476801a359e4460d412",
+  "files": {
+   "db22.json": "5919ccd57358b1268c36e2241584bcbc949b404c5a6ee787be5b1e191381b5fe",
+   "ambient-writer.json": "6cdde087631f368875236684c9cb489360ac8baab11cd77f3c3bd42751b80137",
+   "fill-lights.json": "ca55679a500cfc43fc66de3e16adf22cd2df89887c495e83003948234e8e78a3",
+   "live-20_20.json": "27b65d7a7afb929bf557124788971e185c3595d8d88cc31e1bda47cf38145bcf",
+   "live-20_21.json": "efcb5b7140353289215498d5dac1f37d7c74b45ac915eebb8265f0eb751fa7f0",
+   "terrain-groups.json": "dee35552e83097d6b0f558dceac88c1514ab3e15fe82d0198588a06706e9d06b",
+   "material-state.json": "457b7a837e30a49a109756a5213b5f13764d1865f26c6660b8ce2dfba48a9597"
+  },
+  "q3Sample": {
+   "tile": "20_20",
+   "sector": "20_20.TerrainInfo0.TerrainSector117",
+   "runtimeSectorArrayIndex": "0x35",
+   "hourF64LE": "295c8fc2f5a82c40",
+   "ambientARGB": "0x00000000",
+   "initialSetter": "D3DDrv 0x1002e4b2",
+   "previousFrameMeshAmbient": "0xff4f4f4f",
+   "meshSetterReturn": "Engine 0x1067b370",
+   "latestDeviceSubmit": "D3DDrv 0x1002f352 set zero in frame 0x0b",
+   "precedingLogicalWriter": "Sky PopState called at Engine 0x106600a3, return 0x106600a5, restored zero in frame 0x0c. The subsequent zone and terrain pushes inherited zero.",
+   "drawHresult": "0x00000000"
+  },
+  "q3Rule": "Push copies the active parent ambient. Pop writes the restored parent color to the desired state at D3DDrv 0x100270dd. FD3DState submits RS139 at 0x1002f352 only if the committed value differs. Device setup starts at zero, and terrain supplies no ambient setter of its own. Visibility and draw order can change the latest submission. Hour changes the color only through an active writer or its inputs.",
+  "q1Rule": "Each terrain render constructs fresh per-sector groups from the active level context at +0x46c, count +0xc6c. Append the first eight dynamic or changed entries that pass the time-light flag, six inclusive expanded-box comparisons, and class byte 1 or 2. The normal game path rebuilds the box from the four terrain corners. The terrain scan does not rank or replace entries. The sun uses its actual dynamic record and the same tests.",
+  "q2Rule": "Terrain and meshes use the same light-fill function. Terrain passes color type 0x4 and (0,0,0,-1) as the receiver sphere. A normal mesh passes color type 0x1 and its receiver sphere, subject to the special-lit override. Both use scale 0x3f800000. At equal inputs a fresh terrain fill skips the mesh color halving. The source radius remains D3DLIGHT9.Range. Null group entries disable slots."
+ },
+ "ambient": {
+  "20_20": {
+   "tile": "20_20",
+   "sector": "20_20.TerrainInfo0.TerrainSector117",
+   "frame": 12,
+   "hourF64LE": "295c8fc2f5a82c40",
+   "renderStateAmbient": {
+    "id": "0x0000008b",
+    "hr": "0x00000000",
+    "hexLE": "00000000"
+   },
+   "lastSet": {
+    "frame": 11,
+    "caller": "Engine.dll!0x1067b370",
+    "arg": "0xff4f4f4f",
+    "ambientBytesBGRA": "00000000"
+   },
+   "lastPop": {
+    "frame": 12,
+    "caller": "Engine.dll!0x106600a5",
+    "ambientBytesBGRA": "00000000"
+   },
+   "lastPush": {
+    "frame": 12,
+    "caller": "Engine.dll!0x107375e6",
+    "ambientBytesBGRA": "00000000"
+   },
+   "lastSubmit": {
+    "frame": 11,
+    "caller": "D3DDrv.DLL!0x1002f354",
+    "arg": "0x00000000"
+   },
+   "terrainStateAmbientBGRA": "00000000",
+   "slotsEnabledLE": [
+    "00000000",
+    "00000000",
+    "00000000",
+    "00000000",
+    "00000000",
+    "00000000",
+    "00000000",
+    "00000000"
+   ],
+   "materialHexLE": "0000803f0000803f0000803f0000803f0000803f0000803f0000803f0000803f0000803f0000803f0000803f0000803f0000000000000000000000000000000000000000",
+   "worldHexLE": "0000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f"
+  },
+  "20_21": {
+   "tile": "20_21",
+   "sector": "20_21.TerrainInfo0.TerrainSector20",
+   "frame": 12,
+   "hourF64LE": "295c8fc2f5a82c40",
+   "renderStateAmbient": {
+    "id": "0x0000008b",
+    "hr": "0x00000000",
+    "hexLE": "00000000"
+   },
+   "lastSet": {
+    "frame": 1,
+    "caller": "Engine.dll!0x106ddb84",
+    "arg": "0x00282828",
+    "ambientBytesBGRA": "00000000"
+   },
+   "lastPop": {
+    "frame": 12,
+    "caller": "Engine.dll!0x106600a5",
+    "ambientBytesBGRA": "00000000"
+   },
+   "lastPush": {
+    "frame": 12,
+    "caller": "Engine.dll!0x107375e6",
+    "ambientBytesBGRA": "00000000"
+   },
+   "lastSubmit": {
+    "frame": 1,
+    "caller": "D3DDrv.DLL!0x1002f354",
+    "arg": "0x00000000"
+   },
+   "terrainStateAmbientBGRA": "00000000",
+   "slotsEnabledLE": [
+    "00000000",
+    "00000000",
+    "00000000",
+    "00000000",
+    "00000000",
+    "00000000",
+    "00000000",
+    "00000000"
+   ],
+   "materialHexLE": "0000803f0000803f0000803f0000803f0000803f0000803f0000803f0000803f0000803f0000803f0000803f0000803f0000000000000000000000000000000000000000",
+   "worldHexLE": "0000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f000000000000000000000000000000000000803f"
+  }
+ },
+ "fills": {
+  "pseudocode": [
+   "Terrain 0x107382ba supplies (0,0,0,-1); game-mode ordinary EnableLighting sets lighting2X=1. The 8-slot loop at 0x107384f0 calls RI+0x28 with group.slots[i], category 4, scale 1.",
+   "Mesh 0x1067b0f0 copies the sphere from renderData+0xa8. Set W=-1 if receiver.bSpecialLit && !receiver.bStaticLighting. Ordinary 0x1067b411 submits category 1, scale 1, with lighting2X=1.",
+   "SetLight 0x10024410: null source disables desired and local slot and clears cached source. Equal (source, revision, category, lighting2X) re-enables desired and returns. Scale and sphere are absent from the identity.",
+   "On a miss GetLightColor copies dyn+0x38. For category 1 divide all four channels by 2. Category 4 keeps the source plane. Zero a 104-byte D3DLIGHT9. The scale parameter is unused.",
+   "Effect 19: DIRECTIONAL (3); copy dyn.direction, set Diffuse.rgb=C.rgb*(lighting2X ? 0.25*3.5 : 0.5). Alpha, range, position, attenuation, spot fields, ambient and specular stay zero.",
+   "Effects 8/12: SPOT (2), copy direction, Phi=bits 0x3fc90fdb, Theta=Falloff=0. Other non-19 effects: POINT (1), direction, Phi, Theta and Falloff stay zero. Both copy position and dyn+0x20 as Range.",
+   "For ALight point/spot Update gets actor.WorldLightRadius through virtual slot +0x84, then stores dyn+0x20. ALight's 0x10343130 computes (actor.LightRadius+1)*25. Receiver sphere W affects the fit only.",
+   "d=f32(length(f32(sphere.xyz-position))); a=f32(max(f32(d-W),0)+1); b=f32(min(f32(d+W),Range)-1). P(t)=0 if t>Range; otherwise x=f32(t/Range), p=f32(2*x*x*x-3*x*x+1), P=f32((p/x)*x*2) at the native x87 stores.",
+   "For finite nondegenerate inputs, zero P(a) or P(b) returns after writing local A0=A1=0. Cached light, identity, dirty and enables retain prior values. Otherwise u=f32(1/P(a)), v=f32(1/P(b)), A0=max(0,f32(u-(v-u)/(b-a)*a)), A1=f32((u-A0)/a), A2=0.",
+   "On point/spot success set diffuse.rgb=C.rgb*(lighting2X ? 0.5 : 1), alpha=1. All successful fills copy local record to desired, set dirty and enables, and write the identity."
+  ],
+  "cases": [
+   {
+    "name": "effect0-type4-2x1",
+    "effect": 0,
+    "colorType": 4,
+    "lighting2X": 1,
+    "receiverSphereF32LE": "000000000000000000000000000080bf",
+    "positionF32LE": "000020410000000000000000",
+    "radiusF32LE": "0000c842",
+    "scaleF32LE": "0000803f",
+    "colourF32LE": "0000403f0000003f0000803e0000203f",
+    "directionF32LE": "000000009a9919bfcdcc4c3f",
+    "success": true,
+    "localRecordHex": "010000000000c03e0000803e0000003e0000803f00000000000000000000000000000000000000000000000000000000000000000000204100000000000000000000000000000000000000000000c84200000000c406f93e80673b3b000000000000000000000000"
+   },
+   {
+    "name": "effect0-type4-2x0",
+    "effect": 0,
+    "colorType": 4,
+    "lighting2X": 0,
+    "receiverSphereF32LE": "000000000000000000000000000080bf",
+    "positionF32LE": "000020410000000000000000",
+    "radiusF32LE": "0000c842",
+    "scaleF32LE": "0000803f",
+    "colourF32LE": "0000403f0000003f0000803e0000203f",
+    "directionF32LE": "000000009a9919bfcdcc4c3f",
+    "success": true,
+    "localRecordHex": "010000000000403f0000003f0000803e0000803f00000000000000000000000000000000000000000000000000000000000000000000204100000000000000000000000000000000000000000000c84200000000c406f93e80673b3b000000000000000000000000"
+   },
+   {
+    "name": "effect0-type1-2x1",
+    "effect": 0,
+    "colorType": 1,
+    "lighting2X": 1,
+    "receiverSphereF32LE": "000000000000000000000000000080bf",
+    "positionF32LE": "000020410000000000000000",
+    "radiusF32LE": "0000c842",
+    "scaleF32LE": "0000803f",
+    "colourF32LE": "0000403f0000003f0000803e0000203f",
+    "directionF32LE": "000000009a9919bfcdcc4c3f",
+    "success": true,
+    "localRecordHex": "010000000000403e0000003e0000803d0000803f00000000000000000000000000000000000000000000000000000000000000000000204100000000000000000000000000000000000000000000c84200000000c406f93e80673b3b000000000000000000000000"
+   },
+   {
+    "name": "effect0-type1-2x0",
+    "effect": 0,
+    "colorType": 1,
+    "lighting2X": 0,
+    "receiverSphereF32LE": "000000000000000000000000000080bf",
+    "positionF32LE": "000020410000000000000000",
+    "radiusF32LE": "0000c842",
+    "scaleF32LE": "0000803f",
+    "colourF32LE": "0000403f0000003f0000803e0000203f",
+    "directionF32LE": "000000009a9919bfcdcc4c3f",
+    "success": true,
+    "localRecordHex": "010000000000c03e0000803e0000003e0000803f00000000000000000000000000000000000000000000000000000000000000000000204100000000000000000000000000000000000000000000c84200000000c406f93e80673b3b000000000000000000000000"
+   },
+   {
+    "name": "effect8-type4-2x1",
+    "effect": 8,
+    "colorType": 4,
+    "lighting2X": 1,
+    "receiverSphereF32LE": "000000000000000000000000000080bf",
+    "positionF32LE": "000020410000000000000000",
+    "radiusF32LE": "0000c842",
+    "scaleF32LE": "0000803f",
+    "colourF32LE": "0000403f0000003f0000803e0000203f",
+    "directionF32LE": "000000009a9919bfcdcc4c3f",
+    "success": true,
+    "localRecordHex": "020000000000c03e0000803e0000003e0000803f0000000000000000000000000000000000000000000000000000000000000000000020410000000000000000000000009a9919bfcdcc4c3f0000c84200000000c406f93e80673b3b0000000000000000db0fc93f"
+   },
+   {
+    "name": "effect8-type4-2x0",
+    "effect": 8,
+    "colorType": 4,
+    "lighting2X": 0,
+    "receiverSphereF32LE": "000000000000000000000000000080bf",
+    "positionF32LE": "000020410000000000000000",
+    "radiusF32LE": "0000c842",
+    "scaleF32LE": "0000803f",
+    "colourF32LE": "0000403f0000003f0000803e0000203f",
+    "directionF32LE": "000000009a9919bfcdcc4c3f",
+    "success": true,
+    "localRecordHex": "020000000000403f0000003f0000803e0000803f0000000000000000000000000000000000000000000000000000000000000000000020410000000000000000000000009a9919bfcdcc4c3f0000c84200000000c406f93e80673b3b0000000000000000db0fc93f"
+   },
+   {
+    "name": "effect8-type1-2x1",
+    "effect": 8,
+    "colorType": 1,
+    "lighting2X": 1,
+    "receiverSphereF32LE": "000000000000000000000000000080bf",
+    "positionF32LE": "000020410000000000000000",
+    "radiusF32LE": "0000c842",
+    "scaleF32LE": "0000803f",
+    "colourF32LE": "0000403f0000003f0000803e0000203f",
+    "directionF32LE": "000000009a9919bfcdcc4c3f",
+    "success": true,
+    "localRecordHex": "020000000000403e0000003e0000803d0000803f0000000000000000000000000000000000000000000000000000000000000000000020410000000000000000000000009a9919bfcdcc4c3f0000c84200000000c406f93e80673b3b0000000000000000db0fc93f"
+   },
+   {
+    "name": "effect8-type1-2x0",
+    "effect": 8,
+    "colorType": 1,
+    "lighting2X": 0,
+    "receiverSphereF32LE": "000000000000000000000000000080bf",
+    "positionF32LE": "000020410000000000000000",
+    "radiusF32LE": "0000c842",
+    "scaleF32LE": "0000803f",
+    "colourF32LE": "0000403f0000003f0000803e0000203f",
+    "directionF32LE": "000000009a9919bfcdcc4c3f",
+    "success": true,
+    "localRecordHex": "020000000000c03e0000803e0000003e0000803f0000000000000000000000000000000000000000000000000000000000000000000020410000000000000000000000009a9919bfcdcc4c3f0000c84200000000c406f93e80673b3b0000000000000000db0fc93f"
+   },
+   {
+    "name": "effect12-type4-2x1",
+    "effect": 12,
+    "colorType": 4,
+    "lighting2X": 1,
+    "receiverSphereF32LE": "000000000000000000000000000080bf",
+    "positionF32LE": "000020410000000000000000",
+    "radiusF32LE": "0000c842",
+    "scaleF32LE": "0000803f",
+    "colourF32LE": "0000403f0000003f0000803e0000203f",
+    "directionF32LE": "000000009a9919bfcdcc4c3f",
+    "success": true,
+    "localRecordHex": "020000000000c03e0000803e0000003e0000803f0000000000000000000000000000000000000000000000000000000000000000000020410000000000000000000000009a9919bfcdcc4c3f0000c84200000000c406f93e80673b3b0000000000000000db0fc93f"
+   },
+   {
+    "name": "effect12-type4-2x0",
+    "effect": 12,
+    "colorType": 4,
+    "lighting2X": 0,
+    "receiverSphereF32LE": "000000000000000000000000000080bf",
+    "positionF32LE": "000020410000000000000000",
+    "radiusF32LE": "0000c842",
+    "scaleF32LE": "0000803f",
+    "colourF32LE": "0000403f0000003f0000803e0000203f",
+    "directionF32LE": "000000009a9919bfcdcc4c3f",
+    "success": true,
+    "localRecordHex": "020000000000403f0000003f0000803e0000803f0000000000000000000000000000000000000000000000000000000000000000000020410000000000000000000000009a9919bfcdcc4c3f0000c84200000000c406f93e80673b3b0000000000000000db0fc93f"
+   },
+   {
+    "name": "effect12-type1-2x1",
+    "effect": 12,
+    "colorType": 1,
+    "lighting2X": 1,
+    "receiverSphereF32LE": "000000000000000000000000000080bf",
+    "positionF32LE": "000020410000000000000000",
+    "radiusF32LE": "0000c842",
+    "scaleF32LE": "0000803f",
+    "colourF32LE": "0000403f0000003f0000803e0000203f",
+    "directionF32LE": "000000009a9919bfcdcc4c3f",
+    "success": true,
+    "localRecordHex": "020000000000403e0000003e0000803d0000803f0000000000000000000000000000000000000000000000000000000000000000000020410000000000000000000000009a9919bfcdcc4c3f0000c84200000000c406f93e80673b3b0000000000000000db0fc93f"
+   },
+   {
+    "name": "effect12-type1-2x0",
+    "effect": 12,
+    "colorType": 1,
+    "lighting2X": 0,
+    "receiverSphereF32LE": "000000000000000000000000000080bf",
+    "positionF32LE": "000020410000000000000000",
+    "radiusF32LE": "0000c842",
+    "scaleF32LE": "0000803f",
+    "colourF32LE": "0000403f0000003f0000803e0000203f",
+    "directionF32LE": "000000009a9919bfcdcc4c3f",
+    "success": true,
+    "localRecordHex": "020000000000c03e0000803e0000003e0000803f0000000000000000000000000000000000000000000000000000000000000000000020410000000000000000000000009a9919bfcdcc4c3f0000c84200000000c406f93e80673b3b0000000000000000db0fc93f"
+   },
+   {
+    "name": "effect19-type4-2x1",
+    "effect": 19,
+    "colorType": 4,
+    "lighting2X": 1,
+    "receiverSphereF32LE": "000000000000000000000000000080bf",
+    "positionF32LE": "000020410000000000000000",
+    "radiusF32LE": "0000c842",
+    "scaleF32LE": "0000803f",
+    "colourF32LE": "0000403f0000003f0000803e0000203f",
+    "directionF32LE": "000000009a9919bfcdcc4c3f",
+    "success": true,
+    "localRecordHex": "030000000000283f0000e03e0000603e000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000009a9919bfcdcc4c3f00000000000000000000000000000000000000000000000000000000"
+   },
+   {
+    "name": "effect19-type4-2x0",
+    "effect": 19,
+    "colorType": 4,
+    "lighting2X": 0,
+    "receiverSphereF32LE": "000000000000000000000000000080bf",
+    "positionF32LE": "000020410000000000000000",
+    "radiusF32LE": "0000c842",
+    "scaleF32LE": "0000803f",
+    "colourF32LE": "0000403f0000003f0000803e0000203f",
+    "directionF32LE": "000000009a9919bfcdcc4c3f",
+    "success": true,
+    "localRecordHex": "030000000000c03e0000803e0000003e000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000009a9919bfcdcc4c3f00000000000000000000000000000000000000000000000000000000"
+   },
+   {
+    "name": "effect19-type1-2x1",
+    "effect": 19,
+    "colorType": 1,
+    "lighting2X": 1,
+    "receiverSphereF32LE": "000000000000000000000000000080bf",
+    "positionF32LE": "000020410000000000000000",
+    "radiusF32LE": "0000c842",
+    "scaleF32LE": "0000803f",
+    "colourF32LE": "0000403f0000003f0000803e0000203f",
+    "directionF32LE": "000000009a9919bfcdcc4c3f",
+    "success": true,
+    "localRecordHex": "030000000000a83e0000603e0000e03d000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000009a9919bfcdcc4c3f00000000000000000000000000000000000000000000000000000000"
+   },
+   {
+    "name": "effect19-type1-2x0",
+    "effect": 19,
+    "colorType": 1,
+    "lighting2X": 0,
+    "receiverSphereF32LE": "000000000000000000000000000080bf",
+    "positionF32LE": "000020410000000000000000",
+    "radiusF32LE": "0000c842",
+    "scaleF32LE": "0000803f",
+    "colourF32LE": "0000403f0000003f0000803e0000203f",
+    "directionF32LE": "000000009a9919bfcdcc4c3f",
+    "success": true,
+    "localRecordHex": "030000000000403e0000003e0000803d000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000009a9919bfcdcc4c3f00000000000000000000000000000000000000000000000000000000"
+   },
+   {
+    "name": "mesh-receiver-sphere",
+    "effect": 0,
+    "colorType": 1,
+    "lighting2X": 1,
+    "receiverSphereF32LE": "00000040000000000000000000004040",
+    "positionF32LE": "000020410000000000000000",
+    "radiusF32LE": "0000c842",
+    "scaleF32LE": "0000803f",
+    "colourF32LE": "0000403f0000003f0000803e0000203f",
+    "directionF32LE": "000000009a9919bfcdcc4c3f",
+    "success": true,
+    "localRecordHex": "010000000000403e0000003e0000803d0000803f00000000000000000000000000000000000000000000000000000000000000000000204100000000000000000000000000000000000000000000c84200000000afa4fb3ec028163b000000000000000000000000"
+   },
+   {
+    "name": "terrain-quarter-argument-control",
+    "effect": 0,
+    "colorType": 4,
+    "lighting2X": 1,
+    "receiverSphereF32LE": "000000000000000000000000000080bf",
+    "positionF32LE": "000020410000000000000000",
+    "radiusF32LE": "0000c842",
+    "scaleF32LE": "0000803e",
+    "colourF32LE": "0000403f0000003f0000803e0000203f",
+    "directionF32LE": "000000009a9919bfcdcc4c3f",
+    "success": true,
+    "localRecordHex": "010000000000c03e0000803e0000003e0000803f00000000000000000000000000000000000000000000000000000000000000000000204100000000000000000000000000000000000000000000c84200000000c406f93e80673b3b000000000000000000000000"
+   },
+   {
+    "name": "terrain-outside-range",
+    "effect": 0,
+    "colorType": 4,
+    "lighting2X": 1,
+    "receiverSphereF32LE": "000000000000000000000000000080bf",
+    "positionF32LE": "000000460050c347000061c5",
+    "radiusF32LE": "00c04144",
+    "scaleF32LE": "0000803f",
+    "colourF32LE": "0000403f0000003f0000803e0000203f",
+    "directionF32LE": "000000009a9919bfcdcc4c3f",
+    "success": false,
+    "localRecordHex": "01000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000460050c347000061c500000000000000000000000000c04144000000000000000000000000000000000000000000000000"
+   }
+  ]
+ },
+ "groupSelection": {
+  "algorithm": "Zero all eight pointer slots. In ascending input order require nonzero dyn+0x24 or +0x28, then clear actor bTimeLight bit 2 at +0x3d0. Expand the sector's world FBox at +0x50 by dyn.radius at +0x20. Compare dyn.position at +8 componentwise against the expanded limits, all six limits inclusive. Accept only dyn+0x34 equal to 1 or 2. Append the pointer, then stop as soon as the count reaches eight. Remaining slots stay null.",
+  "sun": "Effect 19, LE_Sunlight, has no exception at this receiver. Its current dynamic-light position and radius must pass the same six bounds. FDynamicLight::Update writes direction for effect 19 and jumps over the ordinary position and radius writes. Actor.Location and authored LightRadius do not determine its box eligibility. bSunlightColor changes color acquisition and is a different bit from bTimeLight.",
+  "controlledReplay": [
+   {
+    "case": "expanded faces inclusive, corner accepted, one ULP outside rejected",
+    "box": [
+     -1,
+     -2,
+     -3,
+     1,
+     2,
+     3
+    ],
+    "candidates": [
+     {
+      "name": "at-lower",
+      "position": [
+       -2,
+       -3,
+       -4
+      ],
+      "radius": 1,
+      "dynamic": 1,
+      "changed": 0,
+      "time": false,
+      "kind": 2,
+      "effect": 0
+     },
+     {
+      "name": "at-upper",
+      "position": [
+       2,
+       3,
+       4
+      ],
+      "radius": 1,
+      "dynamic": 1,
+      "changed": 0,
+      "time": false,
+      "kind": 2,
+      "effect": 0
+     },
+     {
+      "name": "corner-outside-sphere",
+      "position": [
+       2,
+       3,
+       -4
+      ],
+      "radius": 1,
+      "dynamic": 1,
+      "changed": 0,
+      "time": false,
+      "kind": 2,
+      "effect": 0
+     },
+     {
+      "name": "past-lower",
+      "position": [
+       -2.000000238418579,
+       -3,
+       -4
+      ],
+      "radius": 1,
+      "dynamic": 1,
+      "changed": 0,
+      "time": false,
+      "kind": 2,
+      "effect": 0
+     },
+     {
+      "name": "past-upper",
+      "position": [
+       2,
+       3,
+       4.000000476837158
+      ],
+      "radius": 1,
+      "dynamic": 1,
+      "changed": 0,
+      "time": false,
+      "kind": 2,
+      "effect": 0
+     }
+    ],
+    "retained": [
+     "at-lower",
+     "at-upper",
+     "corner-outside-sphere",
+     null,
+     null,
+     null,
+     null,
+     null
+    ]
+   },
+   {
+    "case": "dynamic and changed state, bTimeLight, class byte, and sun position",
+    "box": [
+     -1,
+     -2,
+     -3,
+     1,
+     2,
+     3
+    ],
+    "candidates": [
+     {
+      "name": "unchanged",
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "radius": 0,
+      "dynamic": 0,
+      "changed": 0,
+      "time": false,
+      "kind": 2,
+      "effect": 0
+     },
+     {
+      "name": "changed",
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "radius": 0,
+      "dynamic": 0,
+      "changed": 1,
+      "time": false,
+      "kind": 2,
+      "effect": 0
+     },
+     {
+      "name": "time",
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "radius": 0,
+      "dynamic": 1,
+      "changed": 0,
+      "time": true,
+      "kind": 2,
+      "effect": 0
+     },
+     {
+      "name": "pawn",
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "radius": 0,
+      "dynamic": 1,
+      "changed": 0,
+      "time": false,
+      "kind": 0,
+      "effect": 0
+     },
+     {
+      "name": "world",
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "radius": 0,
+      "dynamic": 1,
+      "changed": 0,
+      "time": false,
+      "kind": 1,
+      "effect": 0
+     },
+     {
+      "name": "other",
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "radius": 0,
+      "dynamic": 1,
+      "changed": 0,
+      "time": false,
+      "kind": 3,
+      "effect": 0
+     },
+     {
+      "name": "sun-inside",
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "radius": 0,
+      "dynamic": 1,
+      "changed": 0,
+      "time": false,
+      "kind": 2,
+      "effect": 19
+     },
+     {
+      "name": "sun-outside",
+      "position": [
+       999,
+       0,
+       0
+      ],
+      "radius": 0,
+      "dynamic": 1,
+      "changed": 0,
+      "time": false,
+      "kind": 2,
+      "effect": 19
+     }
+    ],
+    "retained": [
+     "changed",
+     "world",
+     "sun-inside",
+     null,
+     null,
+     null,
+     null,
+     null
+    ]
+   },
+   {
+    "case": "fresh list after the preceding call",
+    "box": [
+     -1,
+     -2,
+     -3,
+     1,
+     2,
+     3
+    ],
+    "candidates": [],
+    "retained": [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ]
+   },
+   {
+    "case": "first eight including duplicate pointer",
+    "box": [
+     -1,
+     -2,
+     -3,
+     1,
+     2,
+     3
+    ],
+    "candidates": [
+     {
+      "name": "dup",
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "radius": 0,
+      "dynamic": 1,
+      "changed": 0,
+      "time": false,
+      "kind": 2,
+      "effect": 0
+     },
+     {
+      "name": "dup",
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "radius": 0,
+      "dynamic": 1,
+      "changed": 0,
+      "time": false,
+      "kind": 2,
+      "effect": 0
+     },
+     {
+      "name": "0",
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "radius": 0,
+      "dynamic": 1,
+      "changed": 0,
+      "time": false,
+      "kind": 2,
+      "effect": 0
+     },
+     {
+      "name": "1",
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "radius": 0,
+      "dynamic": 1,
+      "changed": 0,
+      "time": false,
+      "kind": 2,
+      "effect": 0
+     },
+     {
+      "name": "2",
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "radius": 0,
+      "dynamic": 1,
+      "changed": 0,
+      "time": false,
+      "kind": 2,
+      "effect": 0
+     },
+     {
+      "name": "3",
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "radius": 0,
+      "dynamic": 1,
+      "changed": 0,
+      "time": false,
+      "kind": 2,
+      "effect": 0
+     },
+     {
+      "name": "4",
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "radius": 0,
+      "dynamic": 1,
+      "changed": 0,
+      "time": false,
+      "kind": 2,
+      "effect": 0
+     },
+     {
+      "name": "5",
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "radius": 0,
+      "dynamic": 1,
+      "changed": 0,
+      "time": false,
+      "kind": 2,
+      "effect": 0
+     },
+     {
+      "name": "6",
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "radius": 0,
+      "dynamic": 1,
+      "changed": 0,
+      "time": false,
+      "kind": 2,
+      "effect": 0
+     },
+     {
+      "name": "7",
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "radius": 0,
+      "dynamic": 1,
+      "changed": 0,
+      "time": false,
+      "kind": 2,
+      "effect": 0
+     }
+    ],
+    "retained": [
+     "dup",
+     "dup",
+     "0",
+     "1",
+     "2",
+     "3",
+     "4",
+     "5"
+    ]
+   },
+   {
+    "case": "reordered input changes survivors",
+    "box": [
+     -1,
+     -2,
+     -3,
+     1,
+     2,
+     3
+    ],
+    "candidates": [
+     {
+      "name": "7",
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "radius": 0,
+      "dynamic": 1,
+      "changed": 0,
+      "time": false,
+      "kind": 2,
+      "effect": 0
+     },
+     {
+      "name": "6",
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "radius": 0,
+      "dynamic": 1,
+      "changed": 0,
+      "time": false,
+      "kind": 2,
+      "effect": 0
+     },
+     {
+      "name": "5",
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "radius": 0,
+      "dynamic": 1,
+      "changed": 0,
+      "time": false,
+      "kind": 2,
+      "effect": 0
+     },
+     {
+      "name": "4",
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "radius": 0,
+      "dynamic": 1,
+      "changed": 0,
+      "time": false,
+      "kind": 2,
+      "effect": 0
+     },
+     {
+      "name": "3",
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "radius": 0,
+      "dynamic": 1,
+      "changed": 0,
+      "time": false,
+      "kind": 2,
+      "effect": 0
+     },
+     {
+      "name": "2",
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "radius": 0,
+      "dynamic": 1,
+      "changed": 0,
+      "time": false,
+      "kind": 2,
+      "effect": 0
+     },
+     {
+      "name": "1",
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "radius": 0,
+      "dynamic": 1,
+      "changed": 0,
+      "time": false,
+      "kind": 2,
+      "effect": 0
+     },
+     {
+      "name": "0",
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "radius": 0,
+      "dynamic": 1,
+      "changed": 0,
+      "time": false,
+      "kind": 2,
+      "effect": 0
+     },
+     {
+      "name": "dup",
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "radius": 0,
+      "dynamic": 1,
+      "changed": 0,
+      "time": false,
+      "kind": 2,
+      "effect": 0
+     },
+     {
+      "name": "dup",
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "radius": 0,
+      "dynamic": 1,
+      "changed": 0,
+      "time": false,
+      "kind": 2,
+      "effect": 0
+     }
+    ],
+    "retained": [
+     "7",
+     "6",
+     "5",
+     "4",
+     "3",
+     "2",
+     "1",
+     "0"
+    ]
+   },
+   {
+    "case": "f32 expansion rounds 16777216 plus one to 16777216",
+    "box": [
+     0,
+     -2,
+     -3,
+     16777216,
+     2,
+     3
+    ],
+    "candidates": [
+     {
+      "name": "boundary",
+      "position": [
+       16777216,
+       0,
+       0
+      ],
+      "radius": 1,
+      "dynamic": 1,
+      "changed": 0,
+      "time": false,
+      "kind": 2,
+      "effect": 0
+     },
+     {
+      "name": "next-f32",
+      "position": [
+       16777218,
+       0,
+       0
+      ],
+      "radius": 1,
+      "dynamic": 1,
+      "changed": 0,
+      "time": false,
+      "kind": 2,
+      "effect": 0
+     }
+    ],
+    "retained": [
+     "boundary",
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ]
+   }
+  ],
+  "mapReplay": {
+   "case": "20_20 sector 117 using four RM-28 candidate pointer payloads",
+   "box": [
+    10240.0,
+    79872.0,
+    -2888.848876953125,
+    12288.0,
+    81920.0,
+    -549.473876953125
+   ],
+   "candidates": [
+    {
+     "name": "20_20.Light284",
+     "position": [
+      10660.931640625,
+      82037.0546875,
+      -3104.115478515625
+     ],
+     "radius": 1025.0,
+     "dynamic": 0,
+     "changed": 1,
+     "time": false,
+     "kind": 2,
+     "effect": 0
+    },
+    {
+     "name": "20_20.Light213",
+     "position": [
+      10659.3310546875,
+      81956.09375,
+      -3798.965087890625
+     ],
+     "radius": 650.0,
+     "dynamic": 0,
+     "changed": 1,
+     "time": false,
+     "kind": 2,
+     "effect": 0
+    },
+    {
+     "name": "20_20.Light210",
+     "position": [
+      10691.4287109375,
+      80901.0859375,
+      -3735.135986328125
+     ],
+     "radius": 525.0,
+     "dynamic": 0,
+     "changed": 1,
+     "time": false,
+     "kind": 2,
+     "effect": 0
+    },
+    {
+     "name": "20_20.NMovableSunLight0",
+     "position": [
+      6.244904823143583e-39,
+      6.15302308413627e-39,
+      1.0010205007172082e-38
+     ],
+     "radius": 9.551030328979054e-39,
+     "dynamic": 0,
+     "changed": 1,
+     "time": false,
+     "kind": 2,
+     "effect": 19
+    }
+   ],
+   "retained": [
+    "20_20.Light284",
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ]
+  }
+ },
+ "sectorBox": {
+  "sectorIndex": 117,
+  "sectorExport": 2573,
+  "corners": [
+   {
+    "x": 80,
+    "y": 112,
+    "height": 26330,
+    "textureFileOffset": 3470612,
+    "world": [
+     10240.0,
+     79872.0,
+     -1750.333251953125
+    ]
+   },
+   {
+    "x": 80,
+    "y": 128,
+    "height": 22495,
+    "textureFileOffset": 3478804,
+    "world": [
+     10240.0,
+     81920.0,
+     -2888.848876953125
+    ]
+   },
+   {
+    "x": 96,
+    "y": 128,
+    "height": 28374,
+    "textureFileOffset": 3478836,
+    "world": [
+     12288.0,
+     81920.0,
+     -1143.520751953125
+    ]
+   },
+   {
+    "x": 96,
+    "y": 112,
+    "height": 30375,
+    "textureFileOffset": 3470644,
+    "world": [
+     12288.0,
+     79872.0,
+     -549.473876953125
+    ]
+   }
+  ],
+  "decodedBoundsHex": "0000204600009c47958d34c5000040460000a047545e09c401",
+  "rebuilt": "Native CalcLocation and GetVertex read the four package-derived world-space corner samples. The resulting 25 bytes match the version-123 serialized FBox.",
+  "toWorld": [
+   0.0,
+   -512.0,
+   32225.859375,
+   128.0,
+   0.0,
+   0.0,
+   0.0,
+   128.0,
+   0.0,
+   0.0,
+   0.0,
+   0.296875
+  ],
+  "map": {
+   "relativePath": "maps/20_20.unr",
+   "sha256": "1beddad24c10a35a1b2e9151727a85158e3e01992299a6671de876645eb1f1e4",
+   "wrapperBytes": 28,
+   "xor": 172
+  }
+ },
+ "live20_21": {
+  "sector": "20_21.TerrainInfo0.TerrainSector20",
+  "sectorIndex": 20,
+  "offsetXY": [
+   64,
+   16
+  ],
+  "hourF64LE": "295c8fc2f5a82c40",
+  "lastTerrainShadowHourF32LE": "ae476541",
+  "sourceGroup": "Engine 0x10738512, 8 x 0x00000000. All eight saved and desired enable flags were zero. GetLightEnable returned S_OK and false on slots 0..3, D3DERR_INVALIDCALL on unused slots 4..7.",
+  "declarationElementsLE": "000000000200000000000c00020003000000180004000a0000001c0001000500ff00000011000000",
+  "stage0": {
+   "COLOROP": "0x5",
+   "COLORARG1": "0x2",
+   "COLORARG2": "0x0"
+  },
+  "samples": [
+   {
+    "localIndex": 176,
+    "vertexBytesLE": "00000c460080c647158964c5271726bcf69fef3c96e07f3f64666aff00008d3e0000d43d",
+    "diffuseARGB": "0xff6a6664"
+   },
+   {
+    "localIndex": 232,
+    "vertexBytesLE": "000016460040c747152b66c5231448bda37b993d3ff97e3f45494cff0000973e0000ec3d",
+    "diffuseARGB": "0xff4c4945"
+   },
+   {
+    "localIndex": 177,
+    "vertexBytesLE": "00000e460080c647d56764c55c7a213c7710133d8ed27f3f6a6e72ff00008f3e0000d43d",
+    "diffuseARGB": "0xff726e6a"
+   },
+   {
+    "localIndex": 0,
+    "vertexBytesLE": "000000460000c447959d67c5e4b8953dbb552b3b68507f3f808080ff0000813e0000843d",
+    "diffuseARGB": "0xff808080"
+   },
+   {
+    "localIndex": 9,
+    "vertexBytesLE": "000012460000c447d51265c585e433bc0a73363dffba7f3f4e4e4eff0000933e0000843d",
+    "diffuseARGB": "0xff4e4e4e"
+   },
+   {
+    "localIndex": 150,
+    "vertexBytesLE": "00001c460000c647956467c5947aeb3dd1e43abda5087e3f828282ff00009d3e0000c43d",
+    "diffuseARGB": "0xff828282"
+   }
+  ]
+ },
+ "materialSourceStates": {
+  "LIGHTING": "01000000",
+  "COLORVERTEX": "01000000",
+  "DIFFUSEMATERIALSOURCE": "02000000",
+  "AMBIENTMATERIALSOURCE": "02000000",
+  "EMISSIVEMATERIALSOURCE": "01000000",
+  "SPECULARENABLE": "00000000"
+ }
+}

@@ -4,11 +4,14 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { Scene } from "@babylonjs/core/scene";
 import { afterEach, describe, expect, it } from "vitest";
-import { bindTerrainVertexLighting, terrainSectorBoundaryColourSplitReason } from "../../src/scene/world/lighting/bindTerrainVertexLighting";
+import { bindTerrainVertexLighting } from "../../src/scene/world/lighting/bindTerrainVertexLighting";
+import { terrainSectorBoundaryColourSplitReason } from "../../src/scene/world/lighting/terrainMeshDiffuse";
 import { decodeTileLighting } from "../../src/scene/world/lighting/decodeTileLighting";
 import type { HourlyLightingInputs } from "../../src/scene/world/lighting/decodeHourlyLightingInputs";
-import type { RebuildLightEnvironment } from "../../src/scene/world/lighting/rebuildShadowLights";
+import { rebuildLevelBrightness, type RebuildLightEnvironment } from "../../src/scene/world/lighting/rebuildShadowLights";
 import { terrainSampleKeysUnstagedReason } from "../../src/scene/world/lighting/terrainMeshSectorVertices";
+import { gatherTerrainGroupLights, terrainGroupLightSource, terrainSectorGroup } from "../../src/scene/world/lighting/terrainSectorGroupLights";
+import { staticMeshHardwareLightColour } from "../../src/scene/world/lighting/staticMeshHardwareLights";
 import { terrainStaticLightResolver } from "../../src/scene/world/lighting/terrainStaticLights";
 import {
   hourlyEnvironmentAt, probeColumn, probeRow, probeSectorIndex, probeSectorVertex, terrainIntensityArrays, terrainSectorLightingArrays, type TerrainSectorFixture,
@@ -17,9 +20,11 @@ import { fixtureNumber, fixtureNumbers, readHourlyLightingFixtures } from "../su
 import { rebuildEnvironmentAtHourSix } from "../support/lightmapRebuildFixture";
 import { readTerrainSector20Fixture } from "../support/terrainSector20Fixture";
 import { terrainSector20Payload } from "../support/terrainSector20Payload";
-import { tileLightingArrays, tileLightingPayload } from "../support/tileLightingFixture";
+import { tileLightingArrays, tileLightingPayload, tileLightingRecordsDocument } from "../support/tileLightingFixture";
 import type { TypedPayloadFixtureArray } from "../support/typedPayloadFixture";
 import { untracedTransitionFields } from "../../src/environment/model/nativeEnvironmentManager";
+import { fixedFunctionPositionalDiffuseSum } from "../../src/environment/model/fixedFunctionVertexLighting";
+import { terrainFixedFunctionDiffuse } from "../../src/environment/model/terrainFixedFunctionDiffuse";
 
 const scenes: Scene[] = [];
 const absentLight = 999;
@@ -39,7 +44,8 @@ function hourlyInputs(arrays: readonly TypedPayloadFixtureArray[]): HourlyLighti
 
 function bindingOf(hourly: HourlyLightingInputs, rebuildEnvironment: RebuildLightEnvironment = rebuildEnvironmentAtHourSix) {
   return bindTerrainVertexLighting({ intensityMaps: hourly.terrainIntensityMaps, sectorLighting: hourly.terrainSectorLighting,
-    resolveLight: terrainStaticLightResolver(hourly.lightActors, rebuildEnvironment) });
+    resolveLight: terrainStaticLightResolver(hourly.lightActors, rebuildEnvironment),
+    groupLights: terrainGroupLightSource(hourly.lightActors.lights, rebuildLevelBrightness(hourly.lightActors.levelInfos), () => rebuildEnvironment) });
 }
 
 const probeTileInputs = (sectors: readonly TerrainSectorFixture[] = []) =>
@@ -142,5 +148,61 @@ describe("bindTerrainVertexLighting", () => {
     expect(unkeyedMesh.isVerticesDataPresent(VertexBuffer.ColorKind)).toBe(false);
     binding.removeChunk("chunk-0-0");
     expect(binding.inspection().meshGaps).toEqual({});
+  });
+});
+
+describe("bindTerrainVertexLighting DB-22 sector group DIFFUSE", () => {
+  const lightField = (field: string, value: unknown) => ({ declaringClass: "Engine.Light", field, provenance: "authored", value });
+  const groupLightRecord = (actorClass: string, fields: Readonly<Record<string, unknown>>) => ({ exportIndex: 77, object: "Fixture.Light77", actorClass,
+    fields: Object.entries({ LightEffect: 0, LightType: 1, Location: { X: 16500, Y: 16500, Z: 0 }, LightRadius: 1200, LightBrightness: 64, LightCone: 128,
+      Rotation: { Pitch: 0, Yaw: 0, Roll: 0 }, LightHue: 0, LightSaturation: 255, LightPeriod: 0, LightPhase: 0, bSunlightColor: false, bSpecialLit: false,
+      bDynamicLight: true, bLightChanged: false, bDeleteMe: false, bStatic: false, bTimeLight: false, ...fields }).map(([field, value]) => lightField(field, value)) });
+  const tileWithLights = (lights: readonly unknown[]) => hourlyInputs([...tileLightingArrays({ ...tileLightingRecordsDocument(), lights,
+    levelInfos: [{ exportIndex: 1, fields: [{ declaringClass: "Engine.LevelInfo", field: "Brightness", provenance: "class-default", value: 1 }] }] }),
+  ...terrainIntensityArrays(), ...terrainSectorLightingArrays()]);
+  function withNativeStream(mesh: Mesh): Mesh {
+    const vertexCount = mesh.getTotalVertices();
+    mesh.setVerticesData(VertexBuffer.PositionKind, Array.from({ length: vertexCount }, () => [164, 0, 164]).flat());
+    mesh.setVerticesData(VertexBuffer.NormalKind, Array.from({ length: vertexCount }, () => [0, 1, 0]).flat());
+    return mesh;
+  }
+
+  it("draws COLOR0 plus the bound light's fixed-function term where a non-static seeded light reaches the sector", () => {
+    const hourly = tileWithLights([groupLightRecord("Engine.Light", {})]);
+    const mesh = withNativeStream(probeMesh());
+    const binding = bindingOf(hourly);
+    binding.addChunk("chunk-0-0", [mesh], () => hourlyEnvironmentAt(12));
+    expect(binding.meshColourGap(mesh)).toBeNull();
+    const group = terrainSectorGroup(gatherTerrainGroupLights(hourly.lightActors.lights), { min: [16384, 16384, 0], max: [18432, 18432, 0] },
+      light => staticMeshHardwareLightColour(light, 1, rebuildEnvironmentAtHourSix));
+    if (group.status !== "resolved") throw new Error(group.reason);
+    expect(group.value.lightExports).toEqual([77]);
+    const colour0 = binding.colourSource.vertexColourAt(probeSectorIndex, probeSectorVertex);
+    if (colour0.status !== "resolved") throw new Error(colour0.reason);
+    const [red, green, blue, alpha] = colour0.rgba;
+    const expected = terrainFixedFunctionDiffuse([blue, green, red, alpha], fixedFunctionPositionalDiffuseSum(group.value.records, [16400, 16400, 0], [0, 0, 1]));
+    const written = Array.from(mesh.getVerticesData(VertexBuffer.ColorKind)!).slice(probeMeshVertex * 4, probeMeshVertex * 4 + 4);
+    written.forEach((channel, index) => expect(channel).toBeCloseTo(expected[index]!, 6));
+    expect(written.slice(0, 3).some((channel, index) => channel > [red, green, blue][index]! / 255)).toBe(true);
+    expect(binding.inspection().groupLights).toEqual({ candidateCount: 1, boundSectorCount: 256, boundLightCount: 256, unresolvedSectors: {} });
+  });
+
+  it("names the group reason per sector and draws the mesh unlit when the sun is seeded with unwritten dynamic bounds", () => {
+    const sun = { ...groupLightRecord("Engine.NMovableSunLight", { LightEffect: 19, bDynamicLight: false, bLightChanged: true }), exportIndex: 2 };
+    const mesh = withNativeStream(probeMesh());
+    const binding = bindingOf(tileWithLights([sun]));
+    binding.addChunk("chunk-0-0", [mesh], () => hourlyEnvironmentAt(12));
+    const reason = "terrain-group-light-sun-dynamic-bounds-unwritten";
+    expect(binding.meshColourGap(mesh)).toBe(reason);
+    expect(binding.inspection()).toMatchObject({ colouredMeshCount: 0, colouredVertexCount: 0, meshGaps: { [reason]: 1 } });
+    expect(binding.inspection().groupLights).toEqual({ candidateCount: 1, boundSectorCount: 0, boundLightCount: 0,
+      unresolvedSectors: { [reason]: Array.from({ length: 256 }, (_, sectorIndex) => sectorIndex) } });
+  });
+
+  it("names a mesh without its native position and normal stream when a light is bound to its sector", () => {
+    const mesh = probeMesh();
+    const binding = bindingOf(tileWithLights([groupLightRecord("Engine.Light", {})]));
+    binding.addChunk("chunk-0-0", [mesh], () => hourlyEnvironmentAt(12));
+    expect(binding.meshColourGap(mesh)).toBe(`terrain-mesh-vertex-stream-absent:${mesh.name}`);
   });
 });

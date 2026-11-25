@@ -26,13 +26,13 @@ from world.tile_step_registry import TILE_STEP_NAMES
 from world.light_actors import ClassChains, LightingActor, read_lighting_actors, read_static_mesh_light_lists
 from world.lighting_payload import bsp_lightmap_arrays, static_mesh_light_list_arrays, terrain_lighting_arrays, typed_payload_byte_count
 from world.lighting_step import (APPLIED_LIGHTING_RULES, LIGHTING_STEP_ALGORITHM_VERSION, LIGHTING_STEP_NAME, class_chain_unresolved_reasons,
-                                 lighting_unit, load_lighting_rules, water_volume_links)
+                                 lighting_unit, load_lighting_rules, terrain_lighting_counts, water_volume_links)
 from world.static_mesh_light_list_fields import (StaticMeshLightListFields, static_mesh_light_list_fields,
                                                  static_mesh_ordinary_inputs_unresolved_reasons)
 from world.actor_field_values import ActorField
 from world.raw_map_step import read_tile_map_lock_record
 from world.struct_property_tag_rules import read_struct_property_tag_rules
-from world.terrain_lighting import read_terrain_sector_lighting
+from world.terrain_lighting import TerrainSectorLight, TerrainSectorLighting, contributing_terrain_lighting, read_terrain_sector_lighting
 from world.typed_payload import typed_payload_asset
 
 SHARED_STATUSES = {'ue2-data', 'unconfirmed', 'confirmed-interlude', 'corrected-interlude', 'unknown'}
@@ -171,7 +171,8 @@ class LightingActorTests(unittest.TestCase):
         self.assertEqual((water_volumes, unresolved_classes), ((), ()))
         self.assertEqual(field_rows(lights[0]), [('LightType', 1, 'class-default'), ('LightEffect', None, 'ue-zero'),
                                                  ('LightBrightness', 56.0, 'authored'), ('Location', None, 'ue-zero'),
-                                                 ('Rotation', None, 'ue-zero'), ('bDynamicLight', None, 'ue-zero'), ('bDirectional', None, 'ue-zero'),
+                                                 ('Rotation', None, 'ue-zero'), ('bStatic', True, 'class-default'), ('bDynamicLight', None, 'ue-zero'),
+                                                 ('bDirectional', None, 'ue-zero'),
                                                  ('bSunAffect', None, 'ue-zero'), ('bDeleteMe', None, 'ue-zero'), ('bLightChanged', None, 'ue-zero'),
                                                  ('bSpecialLit', None, 'ue-zero')])
         self.assertEqual(field_rows(fog_infos[0]), [('AffectRange', None, 'ue-zero'), ('FogRange1', None, 'ue-zero'), ('Location', None, 'ue-zero')])
@@ -243,6 +244,46 @@ class LightingActorTests(unittest.TestCase):
     def test_an_export_that_is_not_a_terrain_sector_is_refused(self):
         with self.assertRaisesRegex(FormatError, 'not a terrain sector'):
             read_terrain_sector_lighting(self.package, 4)
+
+    def test_a_sector_whose_intensity_active_flag_is_zero_is_refused_because_update_shadow_keeps_the_cached_vertex_colours(self):
+        intensity_head = struct.pack('<ii', 1, len(SECTOR_SHADOW_MAPS))
+        self.assertEqual(self.package.data.count(intensity_head), 1)
+        damaged = bytearray(self.package.data)
+        damaged[self.package.data.index(intensity_head)] = 0
+        self.package.data = bytes(damaged)
+        with self.assertRaisesRegex(FormatError, 'TerrainSector0 intensityActive is 0, so UpdateShadow keeps the cached TerrainInfo VertexColors'):
+            read_terrain_sector_lighting(self.package, 5)
+
+    def test_a_sector_whose_intensity_active_word_is_not_a_boolean_is_refused(self):
+        intensity_head = struct.pack('<ii', 1, len(SECTOR_SHADOW_MAPS))
+        damaged = bytearray(self.package.data)
+        offset = self.package.data.index(intensity_head)
+        damaged[offset:offset + 4] = struct.pack('<i', 0x3f800000)
+        self.package.data = bytes(damaged)
+        with self.assertRaisesRegex(FormatError, 'TerrainSector0 intensityActive is 1065353216, not the int32 boolean 0 or 1'):
+            read_terrain_sector_lighting(self.package, 5)
+
+    def test_a_null_or_not_light_terrain_entry_is_skipped_and_counted_and_an_unresolved_class_is_kept(self):
+        def read_chain_refusing_fog(class_name):
+            if class_name == 'Engine.L2FogInfo':
+                raise ClassDefaultError(f'decompiled class {class_name} has unparsed default properties')
+            return read_synthetic_chain(class_name)
+        chains = ClassChains(LIGHTING_CLASS_DEFAULTS, read_chain_refusing_fog)
+        entries = tuple(TerrainSectorLight(reference, b'') for reference in (0, 1, 3, 2, 1))
+        sectors = (TerrainSectorLighting(5, '00_00.TerrainSector0', entries, SECTOR_SHADOW_MAPS),
+                   TerrainSectorLighting(6, '00_00.TerrainSector1', (TerrainSectorLight(4, b''),), ()))
+        contributing = contributing_terrain_lighting(self.package, chains, sectors)
+        self.assertEqual([[light.light_reference for light in sector.lights] for sector in contributing.sectors], [[1, 2, 1], []])
+        self.assertEqual((contributing.skipped_not_light_entries, contributing.sectors[0].shadow_maps), (3, SECTOR_SHADOW_MAPS))
+        self.assertEqual(terrain_lighting_counts(contributing, 8, 40),
+                         {'terrainSectors': 2, 'terrainSectorLights': 3, 'terrainSectorLightsSkippedNotLight': 3, 'terrainShadowMaps': 2,
+                          'terrainIntensityMaps': 8, 'terrainSectorLitVertices': 40})
+
+    def test_a_terrain_light_reference_outside_the_export_table_is_refused(self):
+        for reference in (-2, len(self.package.exports) + 1):
+            with self.subTest(reference=reference), self.assertRaisesRegex(FormatError, f'light reference {reference} is not a map export'):
+                contributing_terrain_lighting(self.package, self.class_chains,
+                                              (TerrainSectorLighting(5, '00_00.TerrainSector0', (TerrainSectorLight(reference, b''),), ()),))
 
     def collision_volumes_of(self, actors):
         package, level, rectangles = synthetic_volume_map()

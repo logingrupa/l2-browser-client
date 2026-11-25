@@ -1,5 +1,6 @@
 import type { Vector3 } from "../../shared/math/vector3";
 import { HOURLY_LIGHTING_CONSTANTS } from "./hourlyLightingEngineConstants";
+import { sunlightSampleIntensity } from "./lightSampleIntensity";
 import { bgrOf, fColorFromPlane, saturatingAddBgr, saturatingAddBgra, type BgraBytes, type BgrBytes } from "./nativeColourBytes";
 import { ENVIRONMENT_ENGINE_CONSTANTS } from "./nativeEnvironmentEngineConstants";
 import type { NativePlane } from "./nativePlane";
@@ -10,7 +11,7 @@ export interface StaticMeshHourlyEntryContribution {
   readonly weight: number;
 }
 
-const { staticMeshHourKeyHalfStep, staticMeshSampleIntensityScale, staticMeshHourlyLightScale } = HOURLY_LIGHTING_CONSTANTS;
+const { staticMeshHourKeyHalfStep, staticMeshHourlyLightScale } = HOURLY_LIGHTING_CONSTANTS;
 const { hoursPerDay } = ENVIRONMENT_ENGINE_CONSTANTS;
 const bitsPerByte = 8;
 
@@ -48,8 +49,7 @@ export function staticMeshVertexVisible(visibilityMask: Uint8Array, vertexIndex:
 }
 
 export function staticMeshSampleIntensity(worldNormal: Vector3, lightDirection: Vector3): number {
-  const dot = worldNormal.x * lightDirection.x + worldNormal.y * lightDirection.y + worldNormal.z * lightDirection.z;
-  return Math.max(0, Math.fround(dot * staticMeshSampleIntensityScale.value));
+  return sunlightSampleIntensity([lightDirection.x, lightDirection.y, lightDirection.z], [worldNormal.x, worldNormal.y, worldNormal.z]);
 }
 
 export function staticMeshHourlyEntryContributions(blend: HourlyKeyBlend, previousContributes: boolean, nextContributes: boolean):

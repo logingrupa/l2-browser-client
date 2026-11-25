@@ -24,7 +24,7 @@ function lightRecord(light: TerrainSector20Light, fieldOverrides: Readonly<Recor
   const properties = { ...light.actorProperties, ...fieldOverrides };
   const [x, y, z] = light.locationHex.map(float32FromHex);
   return { exportIndex: light.exportIndex, object: light.objectName, actorClass: "Engine.Light", fields: [
-    ...Object.entries(properties).map(([field, value]) => lightField(field, value)), lightField("Location", { X: x, Y: y, Z: z }),
+    ...Object.entries({ bStatic: true, ...properties }).map(([field, value]) => lightField(field, value)), lightField("Location", { X: x, Y: y, Z: z }),
     ueZeroField("LightPeriod"), ueZeroField("LightPhase")] };
 }
 
