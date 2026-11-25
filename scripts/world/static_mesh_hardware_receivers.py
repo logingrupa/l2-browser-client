@@ -1,10 +1,9 @@
 import math
 from typing import NamedTuple
 
+from world.level_model import INDEX_NONE, NULL_LIGHT_REFERENCE
 from world.terrain_coordinates import f32
 
-NULL_LIGHT_REFERENCE = 0
-NO_PERMEATING_LIGHTS = -1
 LEAF_LIGHT_NOT_LIGHT_REASON_PREFIX = 'static-mesh-hardware-leaf-light-not-light:'
 SPHERE_COMPONENTS = 4
 SPHERE_AXES = 3
@@ -48,7 +47,7 @@ def transformed_sphere(local_sphere, local_to_world):
 
 def permeating_light_segment(model, leaf_index):
     permeating = model.leaves[leaf_index][1]
-    if permeating == NO_PERMEATING_LIGHTS:
+    if permeating == INDEX_NONE:
         return ()
     return tuple(model.lights[permeating:model.lights.index(NULL_LIGHT_REFERENCE, permeating)])
 
