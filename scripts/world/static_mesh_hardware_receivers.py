@@ -9,7 +9,8 @@ SPHERE_COMPONENTS = 4
 SPHERE_AXES = 3
 LOCAL_TO_WORLD_ROW_STRIDE = 4
 TRANSLATION_ROW_OFFSET = 12
-RECEIVER_FLAG_BITS = (('static', 1), ('special_lit', 2), ('static_lighting', 4), ('use_dynamic_lights', 8), ('unlit_check', 16), ('light_changed', 32))
+RECEIVER_FLAG_BITS = (('static', 1), ('special_lit', 2), ('static_lighting', 4), ('use_dynamic_lights', 8), ('unlit_check', 16), ('light_changed', 32),
+                      ('culled_sunlight', 64))
 UNRESOLVED_SPHERE = (0.0,) * SPHERE_COMPONENTS
 
 
@@ -21,6 +22,7 @@ class HardwareReceiverFlags(NamedTuple):
     use_dynamic_lights: bool
     unlit_check: bool
     light_changed: bool
+    culled_sunlight: bool
 
     def flag_bits(self):
         return sum(bit for field, bit in RECEIVER_FLAG_BITS if getattr(self, field))

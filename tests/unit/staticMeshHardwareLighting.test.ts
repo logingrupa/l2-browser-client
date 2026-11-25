@@ -31,7 +31,7 @@ const colourEnvironment = { tables: new Map(), blend: { oldType: 0, targetType: 
 
 const prefixStarts = (counts: readonly number[]) => counts.reduce<number[]>((starts, count) => [...starts, starts[starts.length - 1]! + count], [0]);
 
-const { specialLit: specialLitBit, staticLighting: staticLightingBit, unlitCheck: unlitCheckBit } = staticMeshHardwareReceiverFlagBits;
+const { specialLit: specialLitBit, staticLighting: staticLightingBit, unlitCheck: unlitCheckBit, culledSunlight: culledSunlightBit } = staticMeshHardwareReceiverFlagBits;
 const stagedFlagBits = (receiver: HardwareReceiverFixture) => receiver.stagedFlagBits;
 
 function hardwareReceiverArrays(flagBitsOf: (receiver: HardwareReceiverFixture) => number = stagedFlagBits): TypedPayloadFixtureArray[] {
@@ -82,10 +82,15 @@ describe("staged static mesh hardware receivers (SMHR)", () => {
     const wall = receivers.receivers.get(wallExportIndex)!;
     expect(Array.from(wall.leaves)).toEqual([26, 1]);
     expect(wall.sphere).toEqual(float32FromBytesHex(document.receivers[0]!.receiverSphereBytesHex));
-    expect(wall.flags).toEqual({ static: true, specialLit: false, staticLighting: true, useDynamicLights: true, unlitCheck: false, lightChanged: true });
+    expect(wall.flags).toEqual({ static: true, specialLit: false, staticLighting: true, useDynamicLights: true, unlitCheck: false, lightChanged: true, culledSunlight: false });
     expect(wall.maxLights).toBe(4);
     expect(receivers.receivers.get(9999)).toBeNull();
     expect(Array.from(receivers.leafLights(26))).toEqual(document.staticLeaves[26]!.lights);
+  });
+
+  it("decodes bCulledSunlight from SMHR flag bit 64, the converter's culled_sunlight bit", () => {
+    const { receivers } = decodedScene(document.lights, receiver => receiver.stagedFlagBits | unlitCheckBit | culledSunlightBit);
+    expect(receivers.receivers.get(wallExportIndex)!.flags).toMatchObject({ unlitCheck: true, culledSunlight: true });
   });
 
   it("refuses a leaf outside the model", () => {

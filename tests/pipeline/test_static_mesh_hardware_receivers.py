@@ -22,7 +22,7 @@ from world.static_mesh_hardware_receivers import (HardwareReceiverFlags, StaticM
 REFERENCE_CLIENT = Path('E:/Lineage2-client')
 FIXTURES = json.loads((ROOT / 'tests/fixtures/environment/static-mesh-hardware-lighting-rm28-fixtures.json').read_text(encoding='utf-8'))
 ROOM_BOX_ACROSS_THE_WALL = (45.0, 5.0, 20.0, 55.0, 15.0, 30.0)
-PLAIN_FLAGS = HardwareReceiverFlags(4, False, False, False, True, False, True)
+PLAIN_FLAGS = HardwareReceiverFlags(4, False, False, False, True, False, True, False)
 
 
 def float32_bytes_hex(values):
@@ -84,15 +84,18 @@ class ForcedVisibilityZoneTagTests(unittest.TestCase):
 class HardwareReceiverArrayTests(unittest.TestCase):
     def test_each_actor_stages_its_flags_sphere_and_leaves_and_an_unresolved_actor_stages_zeros(self):
         receiver = StaticMeshHardwareReceiver(8, PLAIN_FLAGS, tuple(float(value) for value in range(16)), (1.0, 2.0, 3.0, 4.0), (26, 1))
-        rows = (StaticMeshAmbientZones(5383, (2,), 0, False, None, receiver), StaticMeshAmbientZones(5384, (), 0, False, 'AmbientGlow unresolved'))
+        culled = receiver._replace(flags=PLAIN_FLAGS._replace(unlit_check=True, culled_sunlight=True))
+        rows = (StaticMeshAmbientZones(5383, (2,), 0, False, None, receiver), StaticMeshAmbientZones(5384, (), 0, False, 'AmbientGlow unresolved'),
+                StaticMeshAmbientZones(5385, (2,), 0, False, None, culled))
         named = arrays_by_name(static_mesh_hardware_receiver_arrays(rows, ((1,), (), (55, 84))))
         self.assertEqual(named['SMHR.leafLightStart'], (0, 1, 1, 3))
         self.assertEqual(named['SMHR.leafLight'], (1, 55, 84))
-        self.assertEqual((named['SMHR.actorExportIndex'], named['SMHR.resolved'], named['SMHR.drawType'], named['SMHR.maxLights']), ((5383, 5384), (1, 0), (8, 0), (4, 0)))
-        self.assertEqual(named['SMHR.flags'], (8 | 32, 0))
-        self.assertEqual(named['SMHR.sphere'], (1.0, 2.0, 3.0, 4.0, 0.0, 0.0, 0.0, 0.0))
-        self.assertEqual(len(named['SMHR.localToWorld']), 32)
-        self.assertEqual((named['SMHR.leafStart'], named['SMHR.leaf']), ((0, 2, 2), (26, 1)))
+        self.assertEqual((named['SMHR.actorExportIndex'], named['SMHR.resolved'], named['SMHR.drawType'], named['SMHR.maxLights']),
+                         ((5383, 5384, 5385), (1, 0, 1), (8, 0, 8), (4, 0, 4)))
+        self.assertEqual(named['SMHR.flags'], (8 | 32, 0, 8 | 16 | 32 | 64))
+        self.assertEqual(named['SMHR.sphere'], (1.0, 2.0, 3.0, 4.0, 0.0, 0.0, 0.0, 0.0, 1.0, 2.0, 3.0, 4.0))
+        self.assertEqual(len(named['SMHR.localToWorld']), 48)
+        self.assertEqual((named['SMHR.leafStart'], named['SMHR.leaf']), ((0, 2, 2, 4), (26, 1, 26, 1)))
 
 
 @unittest.skipUnless(REFERENCE_CLIENT.is_dir(), 'the conversion client E:/Lineage2-client is absent')
@@ -150,13 +153,15 @@ class RealClientHardwareReceiverTests(unittest.TestCase):
         sun_leaves = [leaf for leaf, segment in enumerate(segments) if 1 in segment]
         self.assertEqual((len(sun_leaves), {self.model.leaves[leaf][0] for leaf in sun_leaves}), (639, {1}))
 
-    def test_every_20_20_light_is_staged_with_bLightChanged_and_bSpecialLit(self):
+    def test_every_20_20_light_is_staged_with_bLightChanged_bSpecialLit_and_bSunlightColor(self):
         from world.light_actors import read_lighting_actors, reference_client_class_chains
         actors = [{key: export[key] for key in ('exportIndex', 'object', 'classObject')} for export in self.package.exports if 'light' in export['classObject'].casefold()]
         lights = read_lighting_actors(self.package, self.model, actors, reference_client_class_chains(self.class_defaults('hardware-light-flags-'))).lights
         fields = [{field.field: field.value for field in light.fields} for light in lights]
         self.assertEqual((sum(1 for light in fields if light['bLightChanged'] is True), len(fields)), (339, 339))
-        self.assertTrue(all('bSpecialLit' in light for light in fields))
+        self.assertTrue(all('bSpecialLit' in light and 'bSunlightColor' in light for light in fields))
+        sun = next(light for light in lights if light.export_index == 1)
+        self.assertEqual((sun.actor_class, {field.field: field.value for field in sun.fields}['bSunlightColor']), ('Engine.NMovableSunLight', True))
 
 
 if __name__ == '__main__':

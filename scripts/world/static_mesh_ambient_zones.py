@@ -21,7 +21,10 @@ UNNAMED_TAG_VALUES = (None, 'None')
 STATIC_MESH_REFERENCE_UNRESOLVED_DETAIL = 'StaticMesh reference has no static mesh request'
 BOUNDING_BOX_INVALID_DETAIL = 'StaticMesh bounding box is not valid'
 AMBIENT_ACTOR_FIELDS = ('Physics', 'DrawType', 'ForcedRegionTag', 'ForcedRegion', 'ForcedVisibilityZoneTag', 'bUseLightingFromBase', 'AmbientGlow', 'bUnlit',
-                        'MaxLights', 'bStatic', 'bSpecialLit', 'bStaticLighting', 'bUseDynamicLights', 'bUnlitCheck', 'bLightChanged')
+                        'MaxLights', 'bStatic', 'bSpecialLit', 'bStaticLighting', 'bUseDynamicLights', 'bUnlitCheck', 'bLightChanged', 'bCulledSunlight', 'Velocity')
+VELOCITY_AXES = ('X', 'Y', 'Z')
+ZERO_VELOCITY = (0.0, 0.0, 0.0)
+VELOCITY_UNREADABLE_DETAIL = 'Velocity is not an X, Y, Z vector'
 
 
 class StaticMeshAmbientZones(NamedTuple):
@@ -46,6 +49,7 @@ class AmbientActorFields(NamedTuple):
     ambient_glow: int
     unlit: bool
     receiver_flags: HardwareReceiverFlags
+    velocity: tuple
 
 
 def unresolved_ambient_zones(actor_export_index, detail):
@@ -89,6 +93,14 @@ def touched_zones(model, leaves):
     return tuple(sorted({model.leaves[leaf][0] for leaf in leaves}))
 
 
+def velocity_vector(value):
+    if value is None:
+        return ZERO_VELOCITY
+    if not isinstance(value, dict) or set(VELOCITY_AXES) - set(value):
+        return None
+    return tuple(float(value[axis]) for axis in VELOCITY_AXES)
+
+
 def read_ambient_actor_fields(map_package, actor_export_index, class_defaults):
     export = map_package.exports[actor_export_index - 1]
     serialized = serialized_actor_values(map_package, export)
@@ -97,11 +109,14 @@ def read_ambient_actor_fields(map_package, actor_export_index, class_defaults):
     if unresolved is not None:
         return None, f'{unresolved} unresolved'
     (physics, draw_type, forced_region_tag, forced_region, forced_visibility_zone_tag, use_lighting_from_base, ambient_glow, unlit, max_lights, static,
-     special_lit, static_lighting, use_dynamic_lights, unlit_check, light_changed) = (field.value for field in fields)
+     special_lit, static_lighting, use_dynamic_lights, unlit_check, light_changed, culled_sunlight, velocity) = (field.value for field in fields)
     receiver_flags = HardwareReceiverFlags(max_lights or 0, static is True, special_lit is True, static_lighting is True, use_dynamic_lights is True,
-                                           unlit_check is True, light_changed is True)
+                                           unlit_check is True, light_changed is True, culled_sunlight is True)
+    velocity_components = velocity_vector(velocity)
+    if velocity_components is None:
+        return None, VELOCITY_UNREADABLE_DETAIL
     return AmbientActorFields(physics or 0, draw_type or 0, forced_region_tag, forced_region or 0, forced_visibility_zone_tag, use_lighting_from_base is True,
-                              ambient_glow or 0, unlit is True, receiver_flags), None
+                              ambient_glow or 0, unlit is True, receiver_flags, velocity_components), None
 
 
 def ambient_field_refusal(fields):
@@ -115,6 +130,8 @@ def ambient_field_refusal(fields):
         return 'bUseLightingFromBase reads the AmbientGlow of the Base actor'
     if fields.ambient_glow == PULSING_AMBIENT_GLOW:
         return f'AmbientGlow {PULSING_AMBIENT_GLOW} pulses with the level time'
+    if fields.velocity != ZERO_VELOCITY:
+        return 'a nonzero Velocity sends the bUnlitCheck sun gate through the zone test and the pawn trace'
     return None
 
 

@@ -46,7 +46,7 @@ LIGHT_RECORD_FIELDS = ('Location', 'Rotation', 'LightType', 'LightEffect', 'Ligh
                        'LightPhase', 'bTimeLight', 'bSunlightColor', 'bSpecialLit', 'bDynamicLight', 'bLightChanged', 'bDeleteMe')
 LIGHT_CLASS_MARKER = 'light'
 RECEIVER_FLAG_PROPERTIES = (('static', 'bStatic'), ('special_lit', 'bSpecialLit'), ('static_lighting', 'bStaticLighting'), ('use_dynamic_lights', 'bUseDynamicLights'),
-                            ('unlit_check', 'bUnlitCheck'), ('light_changed', 'bLightChanged'))
+                            ('unlit_check', 'bUnlitCheck'), ('light_changed', 'bLightChanged'), ('culled_sunlight', 'bCulledSunlight'))
 MAX_LIGHTS_PROPERTY = 'MaxLights'
 
 

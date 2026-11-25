@@ -11,13 +11,13 @@ from native_catalog.ue2 import FormatError
 from world.lighting_payload import static_mesh_ambient_zone_arrays
 from world.raw_map_step import read_tile_map_lock_record
 from world.static_mesh_ambient_zones import (AmbientActorFields, StaticMeshAmbientZones, actor_ambient_zones, ambient_field_refusal,
-                                             static_mesh_ambient_zones_unresolved_reasons, transformed_box)
+                                             static_mesh_ambient_zones_unresolved_reasons, transformed_box, velocity_vector)
 from world.static_mesh_hardware_receivers import HardwareReceiverFlags
 
 REFERENCE_CLIENT = Path('E:/Lineage2-client')
 RM20_FIXTURES_PATH = ROOT / 'tests/fixtures/environment/static-mesh-ambient-rm20-fixtures.json'
 RM20_FIXTURES = json.loads(RM20_FIXTURES_PATH.read_text(encoding='utf-8'))['fixtures']
-PLAIN_FIELDS = AmbientActorFields(0, 8, None, 0, None, False, 0, False, HardwareReceiverFlags(4, False, False, False, True, False, False))
+PLAIN_FIELDS = AmbientActorFields(0, 8, None, 0, None, False, 0, False, HardwareReceiverFlags(4, False, False, False, True, False, False, False), (0.0, 0.0, 0.0))
 
 
 def arrays_by_name(arrays):
@@ -43,9 +43,19 @@ class AmbientFieldRefusalTests(unittest.TestCase):
                                (PLAIN_FIELDS._replace(forced_region_tag='hall'), 'ForcedRegionTag or ForcedRegion filters BoxLeaves'),
                                (PLAIN_FIELDS._replace(forced_region=2), 'ForcedRegionTag or ForcedRegion filters BoxLeaves'),
                                (PLAIN_FIELDS._replace(use_lighting_from_base=True), 'bUseLightingFromBase reads the AmbientGlow of the Base actor'),
-                               (PLAIN_FIELDS._replace(ambient_glow=255), 'AmbientGlow 255 pulses with the level time')):
+                               (PLAIN_FIELDS._replace(ambient_glow=255), 'AmbientGlow 255 pulses with the level time'),
+                               (PLAIN_FIELDS._replace(velocity=(10.0, 0.0, 0.0)),
+                                'a nonzero Velocity sends the bUnlitCheck sun gate through the zone test and the pawn trace')):
             with self.subTest(detail=detail):
                 self.assertEqual(ambient_field_refusal(fields), detail)
+
+
+class VelocityVectorTests(unittest.TestCase):
+    def test_an_unset_velocity_is_zero_a_vector_keeps_its_axes_and_anything_else_is_unreadable(self):
+        self.assertEqual(velocity_vector(None), (0.0, 0.0, 0.0))
+        self.assertEqual(velocity_vector({'X': 1, 'Y': 0.5, 'Z': -2}), (1.0, 0.5, -2.0))
+        self.assertIsNone(velocity_vector({'X': 1, 'Y': 0}))
+        self.assertIsNone(velocity_vector(3.0))
 
 
 class ActorAmbientZonesTests(unittest.TestCase):

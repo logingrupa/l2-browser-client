@@ -9,6 +9,7 @@ export interface StaticMeshHardwareReceiverFlags {
   readonly useDynamicLights: boolean;
   readonly unlitCheck: boolean;
   readonly lightChanged: boolean;
+  readonly culledSunlight: boolean;
 }
 
 export interface StaticMeshHardwareReceiver {
@@ -29,7 +30,7 @@ export interface StaticMeshHardwareReceivers {
 export const staticMeshHardwareReceiverArrayNames = ["SMHR.leafLightStart", "SMHR.leafLight", "SMHR.actorExportIndex", "SMHR.resolved", "SMHR.drawType",
   "SMHR.maxLights", "SMHR.flags", "SMHR.localToWorld", "SMHR.sphere", "SMHR.leafStart", "SMHR.leaf"] as const;
 
-export const staticMeshHardwareReceiverFlagBits = { static: 1, specialLit: 2, staticLighting: 4, useDynamicLights: 8, unlitCheck: 16, lightChanged: 32 } as const;
+export const staticMeshHardwareReceiverFlagBits = { static: 1, specialLit: 2, staticLighting: 4, useDynamicLights: 8, unlitCheck: 16, lightChanged: 32, culledSunlight: 64 } as const;
 const allReceiverFlagBits = Object.values(staticMeshHardwareReceiverFlagBits).reduce((bits, bit) => bits | bit, 0);
 const localToWorldComponents = 16;
 const sphereComponents = 4;
@@ -38,7 +39,8 @@ const byteMaximum = 0xff;
 function receiverFlags(bits: number): StaticMeshHardwareReceiverFlags {
   return { static: (bits & staticMeshHardwareReceiverFlagBits.static) !== 0, specialLit: (bits & staticMeshHardwareReceiverFlagBits.specialLit) !== 0,
     staticLighting: (bits & staticMeshHardwareReceiverFlagBits.staticLighting) !== 0, useDynamicLights: (bits & staticMeshHardwareReceiverFlagBits.useDynamicLights) !== 0,
-    unlitCheck: (bits & staticMeshHardwareReceiverFlagBits.unlitCheck) !== 0, lightChanged: (bits & staticMeshHardwareReceiverFlagBits.lightChanged) !== 0 };
+    unlitCheck: (bits & staticMeshHardwareReceiverFlagBits.unlitCheck) !== 0, lightChanged: (bits & staticMeshHardwareReceiverFlagBits.lightChanged) !== 0,
+    culledSunlight: (bits & staticMeshHardwareReceiverFlagBits.culledSunlight) !== 0 };
 }
 
 export function decodeStaticMeshHardwareReceivers(payload: TypedPayload): StaticMeshHardwareReceivers {
