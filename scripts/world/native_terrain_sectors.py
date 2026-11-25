@@ -53,7 +53,7 @@ def native_terrain(package):
         raise FormatError('Duplicate native sector origin')
     return {'object': item['object'], 'exportIndex': item['exportIndex'], 'toWorld': to_world, 'toHeightmap': to_height,
             'width': width, 'height': height, 'sectorsX': sectors_x, 'sectorsY': sectors_y,
-            'sectors': sectors, 'vertexColorsBGRA': color_bytes,
+            'sectors': sectors, 'vertexColorsRGBA': color_bytes,
             'nativePayload': {'offset': start, 'bytes': reader.end-start, 'sha256': sha(package.data[start:reader.end])}}
 
 

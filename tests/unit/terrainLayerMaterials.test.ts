@@ -1,10 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
+import type { ShaderMaterial } from "@babylonjs/core/Materials/shaderMaterial";
+import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
+import { terrainDrawnComposition } from "../../src/environment/model/nativeDrawLightingStates";
 import { Scene } from "@babylonjs/core/scene";
 import type { LoadedNativeMaterial } from "../../src/materials/ue2/babylon/loadNativeMaterial";
 import { FOG_DISABLED } from "../../src/materials/ue2/babylon/material";
 import { buildTerrainLayerFragmentChain } from "../../src/materials/ue2/babylon/fragmentChain";
+import { LIGHTING_CONSTANTS } from "../../src/materials/ue2/model/constants/lightingConstants";
 import { TERRAIN_LAYER_CONSTANTS } from "../../src/materials/ue2/model/constants/terrainLayerConstants";
 import { parseMaterialProgram } from "../../src/materials/ue2/model/materialProgram";
 import { compileMaterialStagePlan } from "../../src/materials/ue2/model/stagePlan";
@@ -13,7 +17,7 @@ import {
 } from "../../src/materials/ue2/model/terrainLayers";
 import {
   bindTerrainLayerMaterials, terrainLayerBaseUnconvertedReasonPrefix, terrainLayerSamplerBudgetReasonPrefix, terrainLayerUseAlphaUnverifiedReasonPrefix,
-  terrainLayerUvRowsDifferReason, terrainLightingUnportedReason,
+  terrainLayerUvRowsDifferReason, type TerrainLayerVertexLighting,
 } from "../../src/scene/world/lighting/bindTerrainLayerMaterials";
 import { parseNativeTileManifest } from "../../src/scene/world/nativeTileManifest";
 import {
@@ -88,14 +92,32 @@ describe("terrain alpha maps", () => {
   });
 });
 
+const twoBlendedWeights = [{ maskTexture: 0, channel: "red" }, { maskTexture: 0, channel: "green" }] as const;
+
 describe("terrain layer fragment chain", () => {
   it("draws the base layer opaque and blends each later layer by its alpha map as Ci * Ai + Cold * (1 - Ai), then fogs once", () => {
-    const chain = buildTerrainLayerFragmentChain([{ maskTexture: 0, channel: "red" }, { maskTexture: 0, channel: "green" }], 1);
+    const chain = buildTerrainLayerFragmentChain(twoBlendedWeights, 1, "unlit");
+    expect(chain.fragmentSource).not.toContain("ue2LitDiffuse");
     expect(chain.samplers).toEqual(["ue2TerrainLayer0", "ue2TerrainLayer1", "ue2TerrainLayer2", "ue2TerrainMask0"]);
     expect(chain.fragmentSource).toContain("vec3 ue2TerrainColour = texture2D(ue2TerrainLayer0, vec2(dot(vec4(ue2TerrainNativePosition, 1.0), ue2TerrainLayerRowU0)");
     expect(chain.fragmentSource).toContain("float ue2TerrainLayerAlpha2 = texture2D(ue2TerrainMask0, ue2TerrainMaskCoordinates).g;");
     expect(chain.fragmentSource).toMatch(/ue2TerrainColour = texture2D\(ue2TerrainLayer2, .+\)\.rgb \* ue2TerrainLayerAlpha2 \+ ue2TerrainColour \* \(1\.0 - ue2TerrainLayerAlpha2\);/);
     expect(chain.fragmentSource).toContain("gl_FragColor = vec4(mix(clamp(ue2TerrainColour, 0.0, 1.0), ue2FogColour.rgb, ue2FogFactor), clamp(1.0, 0.0, 1.0));");
+  });
+
+  it("modulates each layer pass by twice the vertex diffuse and clamps it before the alpha blend, then fogs once (DB-20 C7 MODULATE2X)", () => {
+    const chain = buildTerrainLayerFragmentChain(twoBlendedWeights, 1, "vertex-diffuse-modulate2x");
+    const litPass = (layer: number) => `clamp(texture2D(ue2TerrainLayer${layer}, vec2(dot(vec4(ue2TerrainNativePosition, 1.0), ue2TerrainLayerRowU${layer}), `
+      + `dot(vec4(ue2TerrainNativePosition, 1.0), ue2TerrainLayerRowV${layer}))).rgb * 2.0 * ue2LitDiffuse, 0.0, 1.0)`;
+    expect(chain.fragmentSource).toContain("varying vec3 ue2LitDiffuse;");
+    expect(chain.fragmentSource).toContain(`vec3 ue2TerrainColour = ${litPass(0)};`);
+    for (const layer of [1, 2]) {
+      expect(chain.fragmentSource).toContain(`ue2TerrainColour = ${litPass(layer)} * ue2TerrainLayerAlpha${layer} + ue2TerrainColour * (1.0 - ue2TerrainLayerAlpha${layer});`);
+    }
+    expect(chain.fragmentSource.match(/gl_FragColor/g)).toHaveLength(1);
+    expect(chain.fragmentSource).toContain("gl_FragColor = vec4(mix(clamp(ue2TerrainColour, 0.0, 1.0), ue2FogColour.rgb, ue2FogFactor), clamp(1.0, 0.0, 1.0));");
+    expect(chain.uniforms).toEqual(buildTerrainLayerFragmentChain(twoBlendedWeights, 1, "unlit").uniforms);
+    expect(LIGHTING_CONSTANTS.globalModulationModulate2xScale.provenance).toContain("SetTerrainMaterial 0x1000e100 sets COLOROP = DAT_1011c578 at 0x1000e2e7");
   });
 
   it("names the verified pass blends and the one assumption about the inherited blend operation", () => {
@@ -139,18 +161,72 @@ const unported = layerEntry(2, "T.Base", "T.Missing", { alphaMapProgram: null, r
 const notSingleTexture = layerEntry(3, "T.Base", "T.Alpha", { textureProgram: pin("c") });
 const meshRows = [uvRows(0, "T.Base", "T.Alpha"), uvRows(1, "T.Base", "T.Alpha", 0.5), uvRows(3, "T.Base", "T.Alpha")];
 
+interface VertexLightingDouble extends TerrainLayerVertexLighting {
+  colourMesh(mesh: AbstractMesh): void;
+  advanceRevision(): void;
+}
+
+function vertexLightingDouble(unlitReason = "terrain-vertex-colour-unbuilt"): VertexLightingDouble {
+  const coloured = new Set<AbstractMesh>();
+  let revision = 0;
+  return { revision: () => revision, meshColourGap: mesh => coloured.has(mesh) ? null : unlitReason,
+    colourMesh: mesh => { coloured.add(mesh); }, advanceRevision: () => { revision += 1; } };
+}
+
+const attributesOf = (mesh: AbstractMesh) => (mesh.material as ShaderMaterial).options.attributes;
+
 describe("terrain layers through the UE2 library", () => {
   it("draws every convertible layer of a chunk through one library material and lists each other layer with its reasons", async () => {
     const f = terrainScene([meshRows, meshRows]);
     const parsed = parseTerrainMaterialsListing(listing([base, blended, unported, notSingleTexture]), tileId);
-    const binding = bindTerrainLayerMaterials({ scene: f.scene, load: { listing: parsed, gap: null }, fog: () => FOG_DISABLED, loadProgram: f.loadProgram });
+    const binding = bindTerrainLayerMaterials({ scene: f.scene, load: { listing: parsed, gap: null }, fog: () => FOG_DISABLED, loadProgram: f.loadProgram,
+      vertexLighting: vertexLightingDouble() });
     await binding.addChunk("chunk-0-0", f.meshes);
     expect(f.meshes[0]!.material).toBe(f.meshes[1]!.material);
     expect(f.meshes[0]!.material?.name).toBe(`UE2 terrain layers: ${tileId}`);
-    expect(binding.inspection()).toMatchObject({ gap: null, lighting: "unlit", lightingReasons: [terrainLightingUnportedReason], drawnLayers: [0, 1],
+    expect(binding.inspection()).toMatchObject({ gap: null, drawnLayers: [0, 1],
+      lighting: { litMeshCount: 0, unlitMeshCount: 2, unlitReasons: { "terrain-vertex-colour-unbuilt": 2 }, composition: terrainDrawnComposition },
       samplerCount: 3, meshCount: 2, statusCounts: { "library-terrain-layers": 2, "terrain-layer-gap": 0 },
       layerReasons: [{ index: 1, reasons: [`${terrainLayerUseAlphaUnverifiedReasonPrefix}1`] }, { index: 2, reasons: ["decode-failed:FormatError:missing"] },
         { index: 3, reasons: [terrainLayerProgramNotSingleTextureReason] }] });
+    binding.dispose();
+  });
+
+  it("gives a coloured mesh the lit material with a COLOR attribute, one material per rows and lighting, and swaps materials when the colour revision changes", async () => {
+    const f = terrainScene([meshRows, meshRows]);
+    const parsed = parseTerrainMaterialsListing(listing([base, blended]), tileId);
+    const vertexLighting = vertexLightingDouble("terrain-sector-boundary-colour-split");
+    const binding = bindTerrainLayerMaterials({ scene: f.scene, load: { listing: parsed, gap: null }, fog: () => FOG_DISABLED, loadProgram: f.loadProgram, vertexLighting });
+    await binding.addChunk("chunk-0-0", f.meshes);
+    expect(attributesOf(f.meshes[0]!)).toEqual(["position", "uv"]);
+    vertexLighting.colourMesh(f.meshes[0]!);
+    f.scene.onBeforeRenderObservable.notifyObservers(f.scene);
+    expect(attributesOf(f.meshes[0]!)).toEqual(["position", "uv"]);
+    vertexLighting.advanceRevision();
+    f.scene.onBeforeRenderObservable.notifyObservers(f.scene);
+    expect(attributesOf(f.meshes[0]!)).toEqual(["position", "uv", "color"]);
+    expect(f.meshes[0]!.material).not.toBe(f.meshes[1]!.material);
+    expect(binding.inspection().lighting).toEqual({ litMeshCount: 1, unlitMeshCount: 1, unlitReasons: { "terrain-sector-boundary-colour-split": 1 },
+      composition: terrainDrawnComposition });
+    binding.removeChunk("chunk-0-0");
+    expect(binding.inspection().lighting).toMatchObject({ litMeshCount: 0, unlitMeshCount: 0 });
+    binding.dispose();
+  });
+
+  it("disposes the unlit material once every mesh that used it draws lit", async () => {
+    const f = terrainScene([meshRows, meshRows]);
+    const vertexLighting = vertexLightingDouble();
+    const binding = bindTerrainLayerMaterials({ scene: f.scene, load: { listing: parseTerrainMaterialsListing(listing([base, blended]), tileId), gap: null },
+      fog: () => FOG_DISABLED, loadProgram: f.loadProgram, vertexLighting });
+    await binding.addChunk("chunk-0-0", f.meshes);
+    const unlitMaterial = f.meshes[0]!.material!;
+    for (const mesh of f.meshes) vertexLighting.colourMesh(mesh);
+    vertexLighting.advanceRevision();
+    f.scene.onBeforeRenderObservable.notifyObservers(f.scene);
+    expect(f.meshes[0]!.material).toBe(f.meshes[1]!.material);
+    expect(f.meshes[0]!.material).not.toBe(unlitMaterial);
+    expect(f.scene.materials).not.toContain(unlitMaterial);
+    expect(f.scene.materials).toContain(f.meshes[0]!.material);
     binding.dispose();
   });
 
@@ -158,7 +234,7 @@ describe("terrain layers through the UE2 library", () => {
     const baseless = terrainScene([meshRows]);
     const unportedBase = parseTerrainMaterialsListing(listing([{ ...unported, index: 0 }, blended]), tileId);
     const baselessBinding = bindTerrainLayerMaterials({ scene: baseless.scene, load: { listing: unportedBase, gap: null }, fog: () => FOG_DISABLED,
-      loadProgram: baseless.loadProgram });
+      loadProgram: baseless.loadProgram, vertexLighting: vertexLightingDouble() });
     await baselessBinding.addChunk("chunk-0-0", baseless.meshes);
     expect(baselessBinding.inspection()).toMatchObject({ gap: `${terrainLayerBaseUnconvertedReasonPrefix}0`, statusCounts: { "terrain-layer-gap": 1 } });
     expect(baseless.meshes[0]!.material).toBeNull();
@@ -166,13 +242,14 @@ describe("terrain layers through the UE2 library", () => {
     const differing = terrainScene([meshRows, [uvRows(0, "T.Base", "T.Alpha", 0.25), ...meshRows.slice(1)]]);
     const twoLayers = parseTerrainMaterialsListing(listing([base, blended]), tileId);
     const differingBinding = bindTerrainLayerMaterials({ scene: differing.scene, load: { listing: twoLayers, gap: null }, fog: () => FOG_DISABLED,
-      loadProgram: differing.loadProgram });
+      loadProgram: differing.loadProgram, vertexLighting: vertexLightingDouble() });
     await differingBinding.addChunk("chunk-0-0", differing.meshes);
     expect(differingBinding.inspection()).toMatchObject({ gap: terrainLayerUvRowsDifferReason, statusCounts: { "terrain-layer-gap": 2 } });
 
     const budget = terrainScene([meshRows]);
     vi.spyOn(budget.scene.getEngine(), "getCaps").mockReturnValue({ ...budget.scene.getEngine().getCaps(), maxTexturesImageUnits: 2 });
-    const budgetBinding = bindTerrainLayerMaterials({ scene: budget.scene, load: { listing: twoLayers, gap: null }, fog: () => FOG_DISABLED, loadProgram: budget.loadProgram });
+    const budgetBinding = bindTerrainLayerMaterials({ scene: budget.scene, load: { listing: twoLayers, gap: null }, fog: () => FOG_DISABLED, loadProgram: budget.loadProgram,
+      vertexLighting: vertexLightingDouble() });
     await budgetBinding.addChunk("chunk-0-0", budget.meshes);
     expect(budgetBinding.inspection().gap).toBe(`${terrainLayerSamplerBudgetReasonPrefix}3`);
   });

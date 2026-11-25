@@ -2,6 +2,7 @@ import type { TypedPayload } from "../../../shared/typedPayload";
 import { decodeLightmapRebuildInputs, lightmapRebuildInputNames, type LightmapRebuildInputs } from "./decodeLightmapRebuildInputs";
 import { decodeStaticMeshActorAmbients, staticMeshAmbientZoneArrayNames, type StaticMeshActorAmbientResult } from "./decodeStaticMeshActorAmbients";
 import { decodeStaticMeshHardwareReceivers, staticMeshHardwareReceiverArrayNames, type StaticMeshHardwareReceivers } from "./decodeStaticMeshHardwareReceivers";
+import { decodeTerrainSectorLighting, terrainSectorLightingInputNames, type TerrainSectorLightingInputs } from "./decodeTerrainSectorLighting";
 import { decodeLightActorRecords, type LightActorRecords } from "./lightmapRebuildActors";
 import { requireLightingInput, requireLightingPrefixStarts, stagedWhenListed, type StagedLightingInput } from "./stagedLightingInput";
 import type { TileLightingRecordsDocument } from "./tileLightingRecords";
@@ -16,12 +17,6 @@ export interface TerrainIntensityMaps {
   readonly width: number;
   readonly height: number;
   readonly maps: readonly Uint8Array[];
-}
-
-export interface TerrainLightMaskSummary {
-  readonly sectorCount: number;
-  readonly lightCount: number;
-  readonly lightsCoveringAVertex: number;
 }
 
 export interface StaticMeshLightMask {
@@ -47,7 +42,7 @@ export interface HourlyLightingInputs {
   readonly nodeRangeSunAffect: StagedLightingInput<Int32Array>;
   readonly pageRevisions: StagedLightingInput<LightmapPageRevisions>;
   readonly terrainIntensityMaps: StagedLightingInput<TerrainIntensityMaps>;
-  readonly terrainLightMasks: StagedLightingInput<TerrainLightMaskSummary>;
+  readonly terrainSectorLighting: StagedLightingInput<TerrainSectorLightingInputs>;
   readonly staticMeshLightLists: StagedLightingInput<ReadonlyMap<number, StaticMeshLightList>>;
   readonly staticMeshActorAmbients: StagedLightingInput<ReadonlyMap<number, StaticMeshActorAmbientResult>>;
   readonly staticMeshHardwareReceivers: StagedLightingInput<StaticMeshHardwareReceivers>;
@@ -91,16 +86,6 @@ function decodeTerrainIntensityMaps(payload: TypedPayload): TerrainIntensityMaps
   requireLightingInput(intensity.length === times.length * sampleCount, `TINT.intensity holds ${intensity.length} samples, not ${times.length} maps of ${width} x ${height}.`);
   requireLightingInput(times.every((time, index) => Number.isFinite(time) && (index === 0 || time > times[index - 1]!)), "TINT.time must ascend strictly.");
   return { times, width, height, maps: times.map((_, index) => intensity.subarray(index * sampleCount, (index + 1) * sampleCount)) };
-}
-
-function decodeTerrainLightMasks(payload: TypedPayload): TerrainLightMaskSummary {
-  const sectorCount = payload.int32("TSEC.exportIndex").length, lightStart = payload.uint32("TSEC.lightStart");
-  const lightCount = payload.int32("TLIT.light").length, bitStart = payload.uint32("TLIT.bitStart"), bits = payload.uint8("TLIT.bits");
-  requireLightingPrefixStarts("TSEC.lightStart", lightStart, sectorCount, lightCount);
-  requireLightingPrefixStarts("TLIT.bitStart", bitStart, lightCount, bits.length);
-  let lightsCoveringAVertex = 0;
-  for (let light = 0; light < lightCount; light += 1) if (bits.subarray(bitStart[light]!, bitStart[light + 1]!).some(byte => byte !== 0)) lightsCoveringAVertex += 1;
-  return { sectorCount, lightCount, lightsCoveringAVertex };
 }
 
 function decodeStaticMeshOrdinaryInputs(payload: TypedPayload, listCount: number): (list: number) => StagedLightingInput<StaticMeshOrdinaryInputs> {
@@ -162,8 +147,7 @@ export function decodeHourlyLightingInputs(payload: TypedPayload, recordsDocumen
     nodeRangeSunAffect: stagedWhenListed(payload, ["LMNR.sunAffect"], () => decodeNodeRangeSunAffect(payload)),
     pageRevisions: stagedWhenListed(payload, ["LMPG.revision", "LMPG.compressedRevision"], () => decodePageRevisions(payload)),
     terrainIntensityMaps: stagedWhenListed(payload, ["TINT.time", "TINT.width", "TINT.height", "TINT.intensity"], () => decodeTerrainIntensityMaps(payload)),
-    terrainLightMasks: stagedWhenListed(payload, ["TSEC.exportIndex", "TSEC.lightStart", "TLIT.light", "TLIT.bitStart", "TLIT.bits"],
-      () => decodeTerrainLightMasks(payload)),
+    terrainSectorLighting: stagedWhenListed(payload, terrainSectorLightingInputNames, () => decodeTerrainSectorLighting(payload)),
     staticMeshLightLists: stagedWhenListed(payload, ["SMLL.actorExportIndex", "SMLL.instanceExportIndex", "SMLL.colorCount", "SMLL.environmentStart",
       "SMLL.sceneStart", "SMEN.light", "SMEN.bitStart", "SMEN.bits", "SMSC.light", "SMSC.bitStart", "SMSC.bits"], () => decodeStaticMeshLightLists(payload)),
     staticMeshActorAmbients: stagedWhenListed(payload, staticMeshAmbientZoneArrayNames, () => decodeStaticMeshActorAmbients(payload, recordsDocument)),

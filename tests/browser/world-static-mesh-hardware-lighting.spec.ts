@@ -53,7 +53,7 @@ test.describe("desktop", () => {
   test.use({ viewport: desktopViewport });
   test("draws wall 5383 of tile 20_20 with its live hardware slots, binds the movable sun of the frame hour on its materials, and names the cache and culling-off gaps at 1440 x 900",
     async ({ page }) => {
-      test.skip(!tileStaged, "the world lane store has no tile 20_20; restage its world steps after lighting step 13");
+      test.skip(!tileStaged, "the world lane store has no tile 20_20; restage its world steps after lighting step 14");
       test.setTimeout(tileLoadTimeout + 60_000);
       const pageErrors: string[] = [];
       page.on("pageerror", error => pageErrors.push(error.message));

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   globalModulationOperation, hourlyLightingUnresolvedItems, lightmapStageColourOperation, nativeDrawLightingStates, staticMeshColourStreams,
-  staticMeshDrawnComposition, terrainRefreshThreshold,
+  staticMeshDrawnComposition, terrainDrawnComposition, terrainRefreshThreshold,
 } from "../../src/environment/model/nativeDrawLightingStates";
 
 describe("native draw lighting states", () => {
@@ -9,7 +9,7 @@ describe("native draw lighting states", () => {
     expect(Object.fromEntries(Object.entries(nativeDrawLightingStates).map(([surface, state]) => [surface, [state.deviceLighting, state.colourVertex, state.ambientSource]])))
       .toEqual({
         bsp: [false, false, "baked-into-compressed-lightmap-and-sun-zone-tfactor"],
-        terrain: [false, true, "baked-into-vertex-colour"],
+        terrain: [true, true, "baked-into-vertex-colour"],
         staticMesh: [true, true, "render-state-ambient"],
         actor: [true, false, "render-state-ambient"],
       });
@@ -26,9 +26,10 @@ describe("native draw lighting states", () => {
     expect(staticMeshColourStreams.authoredColour).toMatchObject({ declarationUsage: "COLOR1", status: "unresolved", reason: "d3d-device-live-state" });
   });
 
-  it("lists all 13 DB-7 unresolved items, the 4 RM-10 composition items, the RM-20 light-changed item and the terrain refresh threshold as visible gaps", () => {
+  it("lists 12 DB-7 unresolved items, the 4 DB-20 terrain items, the 4 RM-10 composition items, the RM-20 light-changed item and the terrain refresh threshold as visible gaps", () => {
     expect(hourlyLightingUnresolvedItems.map(item => item.id)).toEqual([
-      "terrain-general-staticlight-sampleintensity", "terrain-full-runtime-map-reconstruction", "bsp-full-effect-attenuation", "bsp-shadow-slot-origin",
+      "terrain-edge-sector-light-mask-unverified", "terrain-vertex-normal-unpinned", "terrain-layer-pass-quantisation-unmodelled", "terrain-sector-visible-rebuild-order-unmodelled",
+      "terrain-full-runtime-map-reconstruction", "bsp-full-effect-attenuation", "bsp-shadow-slot-origin",
       "bsp-final-filtered-rgb", "bsp-live-cache-state", "ma-final-static-vertex", "ma-live-actor-fixture", "ma-scalar-field-name", "ma-temporal-light-types",
       "d3d-programmable-composition", "d3d-device-live-state", "d3d-universal-stage-number",
       "rm10-selected-shader", "rm10-static-live-branch", "rm10-live-device-state", "rm10-final-gpu-colour", "static-mesh-light-changed-clearing",
@@ -46,5 +47,15 @@ describe("native draw lighting states", () => {
       reasons: ["rm10-selected-shader", "rm10-static-live-branch", "rm10-live-device-state", "rm10-final-gpu-colour"] });
     const staticMeshItems = hourlyLightingUnresolvedItems.filter(item => item.surface === "staticMesh").map(item => item.id);
     for (const reason of staticMeshDrawnComposition.reasons) expect(staticMeshItems).toContain(reason);
+  });
+
+  it("marks the drawn terrain composition as inferred from the D3D9 contract with the device, pass quantisation and sector rebuild order items", () => {
+    expect(nativeDrawLightingStates.terrain.evidence).toContain("0x10737550 calls EnableLighting(GL2Shader == 0, 1, 1, 0, viewMode == 7, sphere)");
+    expect(terrainDrawnComposition).toEqual({ status: "inferred-d3d9",
+      reasons: ["d3d-device-live-state", "d3d-programmable-composition", "terrain-layer-pass-quantisation-unmodelled", "terrain-sector-visible-rebuild-order-unmodelled"] });
+    expect(hourlyLightingUnresolvedItems.find(item => item.id === "terrain-sector-visible-rebuild-order-unmodelled")?.reason)
+      .toContain("a culled sector keeps bShadowDirty and its last colour until its first visible frame (edgeCaseIfTerrainCulled)");
+    const itemIds: readonly string[] = hourlyLightingUnresolvedItems.map(item => item.id);
+    for (const reason of terrainDrawnComposition.reasons) expect(itemIds).toContain(reason);
   });
 });

@@ -18,6 +18,8 @@ import { createStaticMeshHardwareLighting } from "./bindStaticMeshHardwareLighti
 import { bindTerrainLayerMaterials, type TerrainLayerInspection } from "./bindTerrainLayerMaterials";
 import { bindTerrainVertexLighting, type TerrainVertexLightingInspection } from "./bindTerrainVertexLighting";
 import { bindTileLighting, type TileLightingBinding, type TileLightingBspChunk, type TileLightingInspection } from "./bindTileLighting";
+import { terrainStaticLightResolver } from "./terrainStaticLights";
+import type { TerrainVertexColourSource } from "./terrainVertexColourSource";
 import { hourlyLightingTerms, type HourlyLightingTerms } from "./hourlyLightingTerms";
 import { loadStaticMeshVertexStreams } from "./loadStaticMeshVertexStreams";
 import { staticMeshHourlyLightingFrame } from "./staticMeshHourlyLightingFrame";
@@ -64,6 +66,7 @@ export interface AttachedTileLighting {
   readonly skyMaterialUniforms: (() => NativeMaterialUniforms) | null;
   readonly cameraFog: (() => CameraEnvironmentFog) | null;
   readonly binding: TileLightingBinding | null;
+  readonly terrainVertexColours: TerrainVertexColourSource | null;
   addChunk(surfaces: TileLightingChunkSurfaces): Promise<void>;
   removeChunk(chunkId: string): void;
   inspection(): TileLightingRuntimeInspection | TileLightingGapInspection;
@@ -76,7 +79,8 @@ const payloadInvalidReasonPrefix = "lighting-payload-invalid:";
 const millisecondsPerSecond = 1000;
 
 function unboundTileLighting(gap: string): AttachedTileLighting {
-  return { skyMaterialUniforms: null, cameraFog: null, binding: null, addChunk: async () => {}, removeChunk() {}, inspection: () => ({ gap, bspDrawGap: bspSectionPolyFlagsUnstagedReason }),
+  return { skyMaterialUniforms: null, cameraFog: null, binding: null, terrainVertexColours: null, addChunk: async () => {}, removeChunk() {},
+    inspection: () => ({ gap, bspDrawGap: bspSectionPolyFlagsUnstagedReason }),
     dispose() {} };
 }
 
@@ -117,7 +121,8 @@ export async function attachTileLighting(scene: Scene, manifest: NativeTileManif
   const staticMeshMaterials = await loadStaticMeshMaterialsListing(manifest, signal);
   const terrainMaterials = await loadTerrainMaterialsListing(manifest, signal);
   const presentationClock = createPresentationClock();
-  const terrainVertexLighting = bindTerrainVertexLighting(model.hourly.terrainIntensityMaps, model.hourly.terrainLightMasks);
+  const terrainVertexLighting = bindTerrainVertexLighting({ intensityMaps: model.hourly.terrainIntensityMaps, sectorLighting: model.hourly.terrainSectorLighting,
+    resolveLight: terrainStaticLightResolver(model.hourly.lightActors, rebuildLightEnvironment(timeOfDay, presentationClock.levelSeconds)) });
   const staticMeshVisibility = bindStaticMeshHourlyVisibility(model.hourly.staticMeshLightLists);
   const hourlyEnvironment = () => timeOfDay.hourlyEnvironmentLighting();
   const staticMeshHourlyLighting = () => staticMeshHourlyLightingFrame(hourlyEnvironment(), rebuildLightEnvironment(timeOfDay, presentationClock.levelSeconds));
@@ -157,18 +162,19 @@ export async function attachTileLighting(scene: Scene, manifest: NativeTileManif
     uniforms: materialUniforms, loadProgram: loadNativeMaterial, lightLists: model.hourly.staticMeshLightLists,
     actorAmbients: model.hourly.staticMeshActorAmbients, ordinaryLightRecords: staticMeshOrdinaryLightRecords(model.hourly.lightActors), hourlyLighting: staticMeshHourlyLighting,
     loadVertexStreams: loadStaticMeshVertexStreams });
-  const terrainLayerBinding = bindTerrainLayerMaterials({ scene, load: terrainMaterials, fog: () => cameraEnvironment.fog, loadProgram: loadNativeMaterial });
+  const terrainLayerBinding = bindTerrainLayerMaterials({ scene, load: terrainMaterials, fog: () => cameraEnvironment.fog, loadProgram: loadNativeMaterial,
+    vertexLighting: { revision: () => terrainVertexLighting.colourSource.revision, meshColourGap: mesh => terrainVertexLighting.meshColourGap(mesh) } });
   const hourlyInspection = (): HourlyLightingInspection => {
     const environment = hourlyEnvironment();
     return { terms: hourlyLightingTerms(environment), terrain: terrainVertexLighting.inspection(), staticMeshVisibility: staticMeshVisibility.inspection(environment.hour) };
   };
   return {
-    skyMaterialUniforms, cameraFog: () => cameraEnvironment, binding,
+    skyMaterialUniforms, cameraFog: () => cameraEnvironment, binding, terrainVertexColours: terrainVertexLighting.colourSource,
     async addChunk(surfaces) {
       if (surfaces.bspChunk !== null) await binding.addChunk(surfaces.bspChunk);
       await staticMeshBinding.addChunk(surfaces.chunkId, surfaces.staticMeshPlacements);
-      await terrainLayerBinding.addChunk(surfaces.chunkId, surfaces.terrainMeshes);
       terrainVertexLighting.addChunk(surfaces.chunkId, surfaces.terrainMeshes, hourlyEnvironment);
+      await terrainLayerBinding.addChunk(surfaces.chunkId, surfaces.terrainMeshes);
       staticMeshVisibility.addChunk(surfaces.chunkId, surfaces.staticMeshPlacements.map(({ placement }) => ({ sourceActor: placement.sourceActor,
         exportIndex: placement.exportIndex })));
     },

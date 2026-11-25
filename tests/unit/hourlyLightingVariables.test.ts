@@ -14,8 +14,8 @@ import { staticMeshPlacementSurfacesFixture } from "../support/staticMeshPlaceme
 vi.mock("../../src/scene/world/lighting/loadTileLighting", async () => {
   const { decodeTileLighting } = await import("../../src/scene/world/lighting/decodeTileLighting");
   const { tileLightingArrays, tileLightingPayload } = await import("../support/tileLightingFixture");
-  const { staticMeshLightListArrays, terrainIntensityArrays, terrainLightMaskArrays } = await import("../support/hourlyLightingInputsFixture");
-  const payload = tileLightingPayload([...tileLightingArrays(), ...terrainIntensityArrays(), ...terrainLightMaskArrays([0, 0, 0]), ...staticMeshLightListArrays()]);
+  const { staticMeshLightListArrays, terrainIntensityArrays, terrainSectorLightingArrays } = await import("../support/hourlyLightingInputsFixture");
+  const payload = tileLightingPayload([...tileLightingArrays(), ...terrainIntensityArrays(), ...terrainSectorLightingArrays(), ...staticMeshLightListArrays()]);
   const model = decodeTileLighting(payload.assetRecord, payload.payloadBytes);
   return { loadTileLighting: async () => model };
 });
@@ -64,7 +64,16 @@ describe("hourly lighting developer variables", () => {
     const noonTerrainRow = readHourlyLightingFixtures().fixtures.find(row => row.surfaceType === "terrain" && row.hour === 12 && row.controlWord === "0x7f")!;
     expect(byName("lighting.terrain.probe")).toMatchObject({ status: "native", value: `(134, 129) intensity ${fixtureNumber(noonTerrainRow.input, "truncatedIntensity")}, `
       + `BGRA ${fixtureNumbers(noonTerrainRow.output, "vertexBGRA").join(", ")}` });
-    expect(byName("lighting.terrain.drawn")).toMatchObject({ value: "not drawn (library-terrain-lighting-unported)", status: "unverified" });
+    expect(byName("lighting.terrain.staticBase")).toMatchObject({ value: "0 lit vertices in 0 sectors; unresolved {}", status: "native" });
+    const restaged = attached.inspection() as TileLightingRuntimeInspection, probe = restaged.hourly.terrain.probe!;
+    const unresolvedProbeReadings = hourlyLightingVariables(() => ({ ...restaged, hourly: { ...restaged.hourly,
+      terrain: { ...restaged.hourly.terrain, probe: { ...probe, unresolvedReason: "terrain-static-light-record-absent:999" } } } }));
+    const unresolvedProbe = unresolvedProbeReadings.find(entry => entry.name === "lighting.terrain.probe")!;
+    expect([unresolvedProbe.value(), unresolvedProbe.status]).toEqual([`(134, 129) intensity ${probe.intensity}, BGRA ${probe.bgra.join(", ")} `
+      + "(terrain-static-light-record-absent:999)", "unverified"]);
+    expect(byName("lighting.terrain.colourSource")).toMatchObject({ value: "revision 1, 73984/73984 sector vertices", status: "native" });
+    expect(byName("lighting.terrain.drawn")).toMatchObject({ status: "unverified", value: "MODULATE2X per layer pass, 0 lit, 0 unlit (none); inferred-d3d9 "
+      + "(d3d-device-live-state, d3d-programmable-composition, terrain-layer-pass-quantisation-unmodelled, terrain-sector-visible-rebuild-order-unmodelled)" });
     expect(byName("lighting.terrain.refreshThreshold")).toMatchObject({ value: "terrain-refresh-threshold-unresolved", status: "unverified" });
     expect(byName("lighting.bsp.slots")).toMatchObject({ value: "0: 4 of 8 | 1: 0 of 1 (every node counts as submitted: no visibility frame)", status: "unverified" });
     expect(byName("lighting.bsp.sunAffect")).toMatchObject({ status: "unverified",
@@ -92,7 +101,7 @@ describe("hourly lighting developer variables", () => {
       value: `1 of 1 placements with hourly masks; ${staticMeshVisibilityProbeActor} vertex 0 mask visibility 0.5 (entries 3 > 4 at 0.5), before the light cache gate` });
     expect(byName("lighting.actor.ambient")).toMatchObject({ status: "native" });
     expect(byName("lighting.device.finalShaderColour")).toMatchObject({ value: "d3d-programmable-composition", status: "unverified" });
-    expect(byName("lighting.unresolved").value.split(", ")).toHaveLength(18);
+    expect(byName("lighting.unresolved").value.split(", ")).toHaveLength(21);
     expect(byName("lighting.staticMesh.colour0").value).toMatch(
       /; composition inferred-d3d9 \(rm10-selected-shader, rm10-static-live-branch, rm10-live-device-state, rm10-final-gpu-colour\)$/);
     timeOfDay.dispose();

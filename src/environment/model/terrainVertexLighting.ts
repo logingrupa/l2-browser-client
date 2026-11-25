@@ -4,13 +4,8 @@ import { scalePlane, type NativePlane } from "./nativePlane";
 import type { RgbBytes } from "./sampleNativeTimeTables";
 import { lowByte, truncateToInt32 } from "../../shared/math/x87IntegerConversion";
 
-export type TerrainVertexStaticBase =
-  | { readonly status: "resolved"; readonly value: BgraBytes }
-  | { readonly status: "unresolved"; readonly reason: "terrain-general-staticlight-sampleintensity" };
-
 const { terrainLightPlaneScale, terrainIntensityDivisor, terrainIntensityMapWidth } = HOURLY_LIGHTING_CONSTANTS;
 const opaqueAlpha = 255;
-const blackOpaque: BgraBytes = [0, 0, 0, opaqueAlpha];
 const terrainIntensityMapSampleCount = terrainIntensityMapWidth.value * terrainIntensityMapWidth.value;
 
 export function terrainIntensitySampleIndex(column: number, row: number): number {
@@ -30,14 +25,14 @@ export function truncatedTerrainIntensity(previousMap: Uint8Array, nextMap: Uint
   return lowByte(truncateToInt32(nextIntensity * weight + previousIntensity * (1 - weight)));
 }
 
-export function terrainVertexStaticBase(litBySerializedLight: boolean): TerrainVertexStaticBase {
-  return litBySerializedLight ? { status: "unresolved", reason: "terrain-general-staticlight-sampleintensity" } : { status: "resolved", value: blackOpaque };
-}
-
-export function terrainVertexColour(staticBase: BgraBytes, terrainLight: NativePlane, truncatedIntensity: number, terrainAmbient: RgbBytes): BgraBytes {
+export function terrainHourlyColour(terrainLight: NativePlane, truncatedIntensity: number, terrainAmbient: RgbBytes): BgraBytes {
   const intensity = Math.fround(truncatedIntensity / terrainIntensityDivisor.value);
   const litPlane = scalePlane(scalePlane(terrainLight, terrainLightPlaneScale.value), intensity);
   const light = fColorFromPlane([litPlane[0], litPlane[1], litPlane[2], 0]);
   const halvedAmbient: BgraBytes = [terrainAmbient[2] >> 1, terrainAmbient[1] >> 1, terrainAmbient[0] >> 1, opaqueAlpha];
-  return saturatingAddBgra(staticBase, saturatingAddBgra(light, halvedAmbient));
+  return saturatingAddBgra(light, halvedAmbient);
+}
+
+export function terrainVertexColour(staticBase: BgraBytes, hourly: BgraBytes): BgraBytes {
+  return saturatingAddBgra(staticBase, hourly);
 }

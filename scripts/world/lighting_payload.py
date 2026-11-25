@@ -156,6 +156,16 @@ def static_mesh_hardware_receiver_arrays(ambient_zones, leaf_light_lists):
             array('SMHR.leaf', 'int32', [leaf for receiver in receivers if receiver is not None for leaf in receiver.leaves])]
 
 
+def terrain_sector_lit_vertex_arrays(sector_lit_vertices):
+    rows = [row for sector in sector_lit_vertices for row in sector.rows]
+    return [array('TSEC.offset', 'int32', [value for sector in sector_lit_vertices for value in sector.offset]),
+            array('TSEC.litVertexStart', 'uint32', prefix_starts(len(sector.rows) for sector in sector_lit_vertices)),
+            array('TSLV.vertex', 'uint32', [row.vertex for row in rows]),
+            array('TSLV.position', 'float32', [value for row in rows for value in row.position]),
+            array('TSLV.normal', 'float32', [value for row in rows for value in row.normal]),
+            array('TSLV.serializedColour', 'uint8', b''.join(row.serialized_colour_bgra for row in rows))]
+
+
 def terrain_lighting_arrays(sectors):
     shadow_maps = [shadow_map for sector in sectors for shadow_map in sector.shadow_maps]
     return [array('TSEC.exportIndex', 'int32', [sector.export_index for sector in sectors]),

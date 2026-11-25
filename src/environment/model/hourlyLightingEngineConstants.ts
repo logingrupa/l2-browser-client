@@ -3,6 +3,8 @@ import { confirmedInterludeConstantRow } from "../../shared/referenceConstant";
 const hourlyLightingReport = "DB-7 hourly-lighting-composition.json f0a6eb0f, byte replay replay-result.json 7a0b2e2f, claim audit verified-hourly-lighting.md";
 const engineEvidence = (claim: string, evidence: string) => `${hourlyLightingReport}; claim ${claim}; Engine.dll 4dd2f63c ${evidence}`;
 const deviceEvidence = (claim: string, evidence: string) => `${hourlyLightingReport}; claim ${claim}; D3DDrv.dll 05622dde ${evidence}`;
+const terrainStaticLightReport = "DB-20 terrain-vertex-color.json f245a257, manifest and verification.json passed";
+const seamlessTerrainReport = "RM-35 terrain-deco-seamless.json 76f5d75a";
 const precisionNote = "x87 runs at 53-bit precision as in nativeEnvironmentEngineConstants, and all 32 DB-7 fixtures recompute equally at control words 0x7f, 0x27f and 0x37f";
 
 export const HOURLY_LIGHTING_CONSTANTS = {
@@ -12,6 +14,12 @@ export const HOURLY_LIGHTING_CONSTANTS = {
     engineEvidence("terrain-vertex-colour", "SetIntensityMap 0x10729d0e divides the patch byte by the double 255.0 at 0x10853b38 (file offset 5582648) and stores float32")),
   terrainIntensityMapWidth: confirmedInterludeConstantRow("lighting.terrain-intensity-map-width", 257,
     engineEvidence("terrain-intensity-interpolation", "SetInterpolatedIntensityMap 0x1072ccb0 indexes (sectorY + k / 17) * 257 + sectorX + k % 17 with the 257 stride hard-coded; the 20_21 TIntMap arrays are 257 x 257")),
+  terrainStaticLightScale: confirmedInterludeConstantRow("lighting.terrain-static-light-scale", 0.5,
+    `${terrainStaticLightReport}; claim DB20-C1; Engine.dll 4dd2f63c float32 constant 0x1089fe6c (file offset 5894764, bytes 0000003f); UTerrainSector::StaticLight 0x1071fc20 fld at 0x1071fdd8 multiplies LightColor * SampleIntensity by 0.5f before FColor(FPlane)`),
+  terrainSectorQuads: confirmedInterludeConstantRow("lighting.terrain-sector-quads", 16,
+    `${seamlessTerrainReport} TerrainSectorSize; ${terrainStaticLightReport} q2 seamless16vs15QuadAnalysis: seamless UTerrainSector::Serialize 0x10730fa0 sets QuadsX = QuadsY = 16 on every sector, so StaticLight 0x1071fc20 walks (QuadsY + 1) * (QuadsX + 1) = 289 vertices, bit index ly * 17 + lx`),
+  terrainSectorsPerAxis: confirmedInterludeConstantRow("lighting.terrain-sectors-per-axis", 16,
+    `${seamlessTerrainReport} claim RM35-C2: TerrainInfo Sectors (+0x20f4) holds 256 entries in row-major order, entry i at OffsetX = (i % 16) * 16 and OffsetY = (i / 16) * 16, so i = (OffsetY / 16) * 16 + OffsetX / 16; seamless Serialize 0x10730fa0 sets QuadsX = QuadsY = 16 on all 256 sectors`),
   colourChannelScale: confirmedInterludeConstantRow("lighting.colour-channel-scale", 255,
     engineEvidence("terrain-colour-conversion", "FColor(FPlane) 0x10373aa0 multiplies each channel by the double 255.0 at 0x10853b38, stores float32, calls Core appFloor (?appFloor@@YAHM@Z) and clamps the integer to 0..255; byte 0 from Z, 1 from Y, 2 from X, 3 from W")),
   staticMeshHourKeyHalfStep: confirmedInterludeConstantRow("lighting.static-mesh-hour-key-half-step", 0.5,

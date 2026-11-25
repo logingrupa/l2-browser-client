@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { decodeTileLighting } from "../../src/scene/world/lighting/decodeTileLighting";
 import {
-  probeColumn, probeRow, readConverterExpectations, staticMeshAmbientZoneArrays, staticMeshLightListArrays, staticMeshOrdinaryInputArrays, terrainIntensityArrays,
-  terrainLightMaskArrays, terrainMapEdge, type StaticMeshAmbientZoneRow,
+  probeColumn, probeRow, probeSectorIndex, readConverterExpectations, staticMeshAmbientZoneArrays, staticMeshLightListArrays, staticMeshOrdinaryInputArrays,
+  terrainIntensityArrays, terrainMapEdge, terrainSectorLightingArrays, type StaticMeshAmbientZoneRow,
 } from "../support/hourlyLightingInputsFixture";
 import { maskBytes, readStaticMeshLightingFixtures } from "../support/staticMeshLightingFixtures";
 import { readHourlyLightingFixtures } from "../support/hourlyLightingFixtures";
@@ -15,7 +15,7 @@ function decodedHourly(arrays: readonly TypedPayloadFixtureArray[]) {
   return decodeTileLighting(payload.assetRecord, payload.payloadBytes).hourly;
 }
 
-const restagedArrays = () => [...tileLightingArrays(), ...terrainIntensityArrays(), ...terrainLightMaskArrays([0, 0, 0]), ...staticMeshLightListArrays()];
+const restagedArrays = () => [...tileLightingArrays(), ...terrainIntensityArrays(), ...terrainSectorLightingArrays(), ...staticMeshLightListArrays()];
 const rm20 = readStaticMeshAmbientFixtures();
 const rm20Rows: StaticMeshAmbientZoneRow[] = rm20.fixtures.map(fixture => ({ actorExportIndex: fixture.actorExportIndex, zones: fixture.zoneIndices,
   ambientGlow: fixture.ambientGlow }));
@@ -33,7 +33,9 @@ describe("decodeHourlyLightingInputs", () => {
     const { times, width, height, maps } = hourly.terrainIntensityMaps.value;
     expect({ times, width, height, mapCount: maps.length }).toEqual({ times: context.tIntMapTimes, width: terrainMapEdge, height: terrainMapEdge, mapCount: 8 });
     expect(maps.map(map => map[probeRow * terrainMapEdge + probeColumn])).toEqual(context.tIntMapSample134x129);
-    expect(hourly.terrainLightMasks).toEqual({ status: "staged", value: { sectorCount: 1, lightCount: 1, lightsCoveringAVertex: 0 } });
+    if (hourly.terrainSectorLighting.status !== "staged") throw new Error("terrain sector lighting not staged");
+    expect(hourly.terrainSectorLighting.value.sectors).toHaveLength(256);
+    expect(hourly.terrainSectorLighting.value.sectors[probeSectorIndex]).toMatchObject({ sectorIndex: probeSectorIndex, offset: [128, 128], lights: [] });
     if (hourly.staticMeshLightLists.status !== "staged") throw new Error("static mesh light lists not staged");
     const { instance, mesh } = readConverterExpectations().staticMesh;
     const list = hourly.staticMeshLightLists.value.get(instance.actorExportIndex)!;
@@ -81,9 +83,11 @@ describe("decodeHourlyLightingInputs", () => {
     ]);
   });
 
-  it("counts a terrain light that covers at least one vertex", () => {
-    expect(decodedHourly([...tileLightingArrays(), ...terrainLightMaskArrays([0, 0x80, 0])]).terrainLightMasks)
-      .toMatchObject({ status: "staged", value: { lightsCoveringAVertex: 1 } });
+  it("keeps each terrain sector light mask with its light reference at the sector's row-major index", () => {
+    const masks = [{ light: 361, maskBytes: new Array<number>(37).fill(0) }];
+    const sectorLighting = decodedHourly([...tileLightingArrays(), ...terrainSectorLightingArrays([{ sectorIndex: probeSectorIndex, lights: masks }])]).terrainSectorLighting;
+    if (sectorLighting.status !== "staged") throw new Error("terrain sector lighting not staged");
+    expect(sectorLighting.value.sectors[probeSectorIndex]!.lights).toEqual([{ light: 361, visibility: new Uint8Array(37) }]);
   });
 
   it("names each input a payload converted before DB-7 lacks instead of failing the tile", () => {
@@ -92,7 +96,7 @@ describe("decodeHourlyLightingInputs", () => {
       nodeRangeSunAffect: { status: "unstaged", reason: "hourly-lighting-input-unstaged:LMNR.sunAffect" },
       pageRevisions: { status: "unstaged", reason: "hourly-lighting-input-unstaged:LMPG.revision" },
       terrainIntensityMaps: { status: "unstaged", reason: "hourly-lighting-input-unstaged:TINT.time" },
-      terrainLightMasks: { status: "unstaged", reason: "hourly-lighting-input-unstaged:TSEC.exportIndex" },
+      terrainSectorLighting: { status: "unstaged", reason: "hourly-lighting-input-unstaged:TSEC.exportIndex" },
       staticMeshLightLists: { status: "unstaged", reason: "hourly-lighting-input-unstaged:SMLL.actorExportIndex" },
       staticMeshActorAmbients: { status: "unstaged", reason: "hourly-lighting-input-unstaged:SMAZ.actorExportIndex" },
       staticMeshHardwareReceivers: { status: "unstaged", reason: "hourly-lighting-input-unstaged:SMHR.leafLightStart" },

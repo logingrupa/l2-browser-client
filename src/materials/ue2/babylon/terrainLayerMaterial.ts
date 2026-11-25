@@ -11,9 +11,10 @@ import { packTerrainAlphaMaps, type TerrainAlphaMap } from "../model/terrainLaye
 import { bindFogUniforms } from "./fogUniforms";
 import { forwardViewDepthExpression } from "./fogViewDepth";
 import {
-  buildTerrainLayerFragmentChain, terrainLayerRowUName, terrainLayerRowVName, terrainLayerSamplerName, terrainMaskCoordinatesVaryingName,
+  buildTerrainLayerFragmentChain, litDiffuseVaryingName, terrainLayerRowUName, terrainLayerRowVName, terrainLayerSamplerName, terrainMaskCoordinatesVaryingName,
   terrainMaskSamplerName, terrainNativePositionVaryingName,
 } from "./fragmentChain";
+import type { TerrainLayerLighting } from "./terrainLayerLighting";
 
 export type TerrainLayerUvRow = readonly [number, number, number, number];
 
@@ -41,16 +42,19 @@ export interface TerrainLayerMaterial {
 
 const terrainFogFamily = "fog-colour";
 const vertexStageUniforms = ["world", "view", "viewProjection"];
+const unlitAttributes = ["position", "uv"];
+const litAttributes = [...unlitAttributes, "color"];
 
 export function terrainLayerSamplerCount(layerCount: number, alphaMaps: readonly TerrainAlphaMap[]): number {
   return layerCount + packTerrainAlphaMaps(alphaMaps).maskTextures.length;
 }
 
-function terrainVertexSource(scene: Scene): string {
+function terrainVertexSource(scene: Scene, isLit: boolean): string {
   return [
     "precision highp float;",
     "attribute vec3 position;",
     "attribute vec2 uv;",
+    ...(isLit ? ["attribute vec4 color;", `varying vec3 ${litDiffuseVaryingName};`] : []),
     "uniform mat4 world;",
     "uniform mat4 view;",
     "uniform mat4 viewProjection;",
@@ -61,6 +65,7 @@ function terrainVertexSource(scene: Scene): string {
     "  vec4 ue2WorldPosition = world * vec4(position, 1.0);",
     `  ${terrainNativePositionVaryingName} = position.xzy * ${worldDistanceToSource(1).toFixed(1)};`,
     `  ${terrainMaskCoordinatesVaryingName} = uv;`,
+    ...(isLit ? [`  ${litDiffuseVaryingName} = color.rgb;`] : []),
     `  ue2ViewDepth = ${forwardViewDepthExpression(scene, "view * ue2WorldPosition")};`,
     "  gl_Position = viewProjection * ue2WorldPosition;",
     "}",
@@ -76,12 +81,14 @@ function rawTexture(scene: Scene, pixels: NativeStorePngPixels, name: string, cl
   return texture;
 }
 
-export function createTerrainLayerMaterial(scene: Scene, name: string, layers: readonly TerrainLayerMaterialLayer[]): TerrainLayerMaterial {
+export function createTerrainLayerMaterial(scene: Scene, name: string, layers: readonly TerrainLayerMaterialLayer[], lighting: TerrainLayerLighting):
+  TerrainLayerMaterial {
   if (layers.length === 0) throw new RangeError("A terrain layer material needs its base layer.");
+  const isLit = lighting === "vertex-diffuse-modulate2x";
   const packing = packTerrainAlphaMaps(layers.slice(1).map(layer => layer.alphaMap));
-  const chain = buildTerrainLayerFragmentChain(packing.layerWeights, packing.maskTextures.length);
-  const material = new ShaderMaterial(name, scene, { vertexSource: terrainVertexSource(scene), fragmentSource: chain.fragmentSource }, {
-    attributes: ["position", "uv"], uniforms: [...vertexStageUniforms, ...chain.uniforms], samplers: [...chain.samplers],
+  const chain = buildTerrainLayerFragmentChain(packing.layerWeights, packing.maskTextures.length, lighting);
+  const material = new ShaderMaterial(name, scene, { vertexSource: terrainVertexSource(scene, isLit), fragmentSource: chain.fragmentSource }, {
+    attributes: isLit ? litAttributes : unlitAttributes, uniforms: [...vertexStageUniforms, ...chain.uniforms], samplers: [...chain.samplers],
   });
   material.doNotSerialize = true;
   material.backFaceCulling = true;

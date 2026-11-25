@@ -19,8 +19,8 @@ const { globalModulationImageDefault, lightmapModulateOperation } = HOURLY_LIGHT
 export const nativeDrawLightingStates: Readonly<Record<NativeLitSurface, NativeDrawLightingState>> = {
   bsp: { deviceLighting: false, colourVertex: false, ambientSource: "baked-into-compressed-lightmap-and-sun-zone-tfactor",
     evidence: "BSP draw 0x10668ac0 calls EnableLighting(0, 0, arg3, lightmap, viewMode == 7, FSphere(0)); the compressed child carries the baked ambient (bsp-compressed-choice), and FBspDrawList::Render 0x1066aa70 and 0x1066ae65 wrap each node of a bSunAffect zone in Transient.ColorModifier0 with Color = GetBSPAmbientColor(hour), a TFACTOR stage 0x1000f210 of MODULATE2X under a non-ColorModifier root (RM-31 bsp-cull-and-colormod.json 7dbad8c7, verified-bsp-cull-and-colormod.md)" },
-  terrain: { deviceLighting: false, colourVertex: true, ambientSource: "baked-into-vertex-colour",
-    evidence: "terrain renderer 0x10734190 calls EnableLighting(0, 1, 1, 0, 0, sphere); SetIntensityMap 0x10729bc0 adds TerrainAmbient >> 1 into the vertex colour (d3d-terrain-caller, terrain-vertex-colour)" },
+  terrain: { deviceLighting: true, colourVertex: true, ambientSource: "baked-into-vertex-colour",
+    evidence: "seamless terrain renderer 0x10737550 calls EnableLighting(GL2Shader == 0, 1, 1, 0, viewMode == 7, sphere), so fixed-function play runs D3DRS_LIGHTING 1 with COLORVERTEX; SetIntensityMap 0x10729bc0 adds TerrainAmbient >> 1 into the vertex colour (DB-20 q5, d3d-terrain-caller, terrain-vertex-colour)" },
   staticMesh: { deviceLighting: true, colourVertex: true, ambientSource: "render-state-ambient",
     evidence: "static render 0x1067b15f EnableLighting and 0x1067b36e SetAmbientLight; SetAmbientLight 0x10023e00 writes D3DRS_AMBIENT (ma-render-calls, d3d-ambient)" },
   actor: { deviceLighting: true, colourVertex: false, ambientSource: "render-state-ambient",
@@ -44,7 +44,10 @@ export const staticMeshColourStreams = {
 } as const;
 
 export const hourlyLightingUnresolvedItems = [
-  { id: "terrain-general-staticlight-sampleintensity", surface: "terrain", reason: "SampleIntensity for a vertex whose serialized light mask bit is set is not reduced to a formula" },
+  { id: "terrain-edge-sector-light-mask-unverified", surface: "terrain", reason: "DB20-U2: no map with a TLIT light on an edge sector (OffsetX or OffsetY 240) was replayed, so such a sector's 16-quad bit addressing is not proved" },
+  { id: "terrain-vertex-normal-unpinned", surface: "terrain", reason: "UpdateVertices 0x107208c0 and GetVertexNormal 0x1071c6b0 are not listed; a converter normal counts only where the static base equals the serialized VertexColors" },
+  { id: "terrain-layer-pass-quantisation-unmodelled", surface: "terrain", reason: "each MODULATE2X layer pass is clamped, but the 8-bit framebuffer store between the alpha-blended layer passes is not modelled" },
+  { id: "terrain-sector-visible-rebuild-order-unmodelled", surface: "terrain", reason: "DB-20 q3: ATerrainInfo::Render 0x10737550 rebuilds only the sectors it sees on a lightingDirty frame, a culled sector keeps bShadowDirty and its last colour until its first visible frame (edgeCaseIfTerrainCulled), and PostLoad and GenerateTriangles set bShadowDirty so a new sector rebuilds at the hour of its first frame (firstVisibleFrameOfSector); the GL2TerrainCR cull is not ported, so every dirty frame rebuilds all 256 sectors and a chunk added later takes the colours of the last rebuild hour" },
   { id: "terrain-full-runtime-map-reconstruction", surface: "terrain", reason: "the overlap write order of sector patches into one runtime map is not established; the runtime reads the authored TIntMap instead" },
   { id: "bsp-full-effect-attenuation", surface: "bsp", reason: "the light effect switch 0x10671890 of the lightmap rebuild is not a reviewed formula" },
   { id: "bsp-shadow-slot-origin", surface: "bsp", reason: "how shadow record +0x34 is built after load is not traced" },
@@ -69,6 +72,11 @@ export const staticMeshDrawnComposition = {
 } as const satisfies { readonly status: string; readonly reasons: readonly HourlyLightingUnresolvedItem[] };
 
 export type HourlyLightingUnresolvedItem = typeof hourlyLightingUnresolvedItems[number]["id"];
+
+export const terrainDrawnComposition = {
+  status: "inferred-d3d9",
+  reasons: ["d3d-device-live-state", "d3d-programmable-composition", "terrain-layer-pass-quantisation-unmodelled", "terrain-sector-visible-rebuild-order-unmodelled"],
+} as const satisfies { readonly status: string; readonly reasons: readonly HourlyLightingUnresolvedItem[] };
 
 export const terrainRefreshThreshold = {
   status: "unresolved", reason: "terrain-refresh-threshold-unresolved",

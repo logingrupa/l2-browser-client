@@ -63,7 +63,8 @@ interface AmbientReading { readonly status: string; readonly value?: readonly nu
 interface HourlyLightingReading {
   readonly terms: { readonly hour: number; readonly staticMesh: { readonly ambient: AmbientReading }; readonly actor: { readonly ambient: AmbientReading } };
   readonly terrain: { readonly gap: string | null; readonly lastRebuildHour: number | null; readonly heldReason: string | null; readonly rebuildCount: number;
-    readonly probe: unknown; readonly staticBase: { readonly status: string; readonly reasons: readonly string[]; readonly lightsCoveringAVertex: number | null } };
+    readonly probe: unknown;
+    readonly staticBase: { readonly litVertexCount: number; readonly litSectorCount: number; readonly unresolvedVertexCounts: Readonly<Record<string, number>> } | null };
   readonly staticMeshVisibility: { readonly gap: string | null; readonly placements: readonly { readonly sourceActor: string; readonly vertexZeroVisibility: number }[] };
 }
 interface WorldInspection {
@@ -90,7 +91,7 @@ const minutesPerHour = 60;
 const staticMeshVisibilityProbeActor = "20_21.StaticMeshActor1905";
 const lightingArrayNames = lightingResource ? readJson<{ arrays: readonly { readonly name: string }[] }>(laneStoreFile(lightingResource.manifest)).arrays
   .map(array => array.name) : [];
-const hourlyInputsStaged = ["LMNR.sunAffect", "LMPG.compressedRevision", "TINT.time", "SMEN.bits"].every(name => lightingArrayNames.includes(name));
+const hourlyInputsStaged = ["LMNR.sunAffect", "LMPG.compressedRevision", "TINT.time", "SMEN.bits", "TSEC.offset", "TSLV.vertex"].every(name => lightingArrayNames.includes(name));
 
 const rm31Fixtures = readJson<Rm31Fixtures>(resolve("tests/fixtures/environment/bsp-cull-rm31-fixtures.json"));
 interface Rm33BspAmbientRow { readonly scenario: string; readonly hour: number; readonly rgb: readonly number[] }
@@ -170,7 +171,7 @@ function inspectedBspNodeCounts(sections: readonly LightingSection[]): BspNodeCo
 test.skip(process.env.NATIVE_STORE_ROOT !== laneName, "run with NATIVE_STORE_ROOT=world");
 test.skip(!environmentTimeTablesStaged(laneName), environmentTimeTablesRequirement);
 test.skip(lightingResource === null, "the world lane store has no tile 20_21 with a lighting resource; run convert_tile.py --map 20_21 --step lighting, then --step manifest");
-test.skip(!hourlyInputsStaged, "the tile 20_21 lighting resource predates the DB-7 converter; restage --step bsp, --step lighting, --step terrain, --step meshes and --step manifest");
+test.skip(!hourlyInputsStaged, "the tile 20_21 lighting resource predates the DB-7 converter or lighting step 14 (DB-20 TSEC.offset and TSLV rows); restage --step bsp, --step lighting, --step terrain, --step meshes and --step manifest");
 
 const worldInspection = (page: Page) => page.evaluate(() => {
   const world = window.__nativeSlice?.snapshot().world;
@@ -284,9 +285,11 @@ async function readHourlyLightingInputs(page: Page) {
       expect(slot.sunAffectedSlot, `texture ${slot.texture} at hour ${hour}`).toBe(fixtureNumber(bspRow.output, "selectedAtlasChild"));
     }
     const { staticBase } = inspection.hourly!.terrain;
-    expect(staticBase.status, `tile ${tileId} serialized terrain lights cover a vertex`).toBe("unresolved");
-    expect(staticBase.lightsCoveringAVertex).toBeGreaterThan(0);
-    expect(inspection.hourly!.terrain).toMatchObject({ gap: null, heldReason: staticBase.reasons.join(", "), lastRebuildHour: null, rebuildCount: 0, probe: null });
+    expect(staticBase?.litSectorCount, `tile ${tileId} serialized terrain lights cover a vertex`).toBeGreaterThan(0);
+    expect(staticBase?.unresolvedVertexCounts).toEqual({});
+    expect(inspection.hourly!.terrain).toMatchObject({ gap: null, heldReason: null });
+    expect(inspection.hourly!.terrain.rebuildCount).toBeGreaterThan(0);
+    expect(inspection.hourly!.terrain.probe).not.toBeNull();
     const visibilityRow = fixtureRowAt(hour, row => row.surfaceType === "staticMesh" && row.status === "conditional-authored-input-fixture");
     expect(hourly.staticMeshVisibility.placements.find(placement => placement.sourceActor === staticMeshVisibilityProbeActor)?.vertexZeroVisibility)
       .toBe(fixtureNumber(visibilityRow.output, "shaderVisibilityFloat"));

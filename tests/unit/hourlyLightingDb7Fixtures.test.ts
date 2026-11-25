@@ -9,8 +9,9 @@ import { terrainIntensityMapBlend } from "../../src/environment/model/sampleNati
 import {
   staticMeshHourlyEntryBlend, staticMeshShaderVisibility, staticMeshVertexVisible,
 } from "../../src/environment/model/staticMeshHourlyLighting";
+import { terrainStaticLightInitialColour } from "../../src/environment/model/terrainStaticLight";
 import {
-  terrainIntensitySampleIndex, terrainVertexColour, terrainVertexStaticBase, truncatedTerrainIntensity,
+  terrainHourlyColour, terrainIntensitySampleIndex, terrainVertexColour, truncatedTerrainIntensity,
 } from "../../src/environment/model/terrainVertexLighting";
 import { readDayNightLoadedTables } from "../support/dayNightFixtures";
 import {
@@ -83,9 +84,9 @@ describe("DB-7 hourly lighting fixtures through the pure lighting model", () => 
     expect(ambient).toEqual(fixtureNumbers(input, "TerrainAmbientRGB"));
     expectBitExact(plane, fixtureNumbers(input, "HSVTerrainLight"));
     const litBySerializedLight = context.terrainLightMaskBit23.some(([, leastSignificantFirst, mostSignificantFirst]) => leastSignificantFirst === 1 || mostSignificantFirst === 1);
-    const staticBase = resolved(terrainVertexStaticBase(litBySerializedLight));
-    expect(staticBase.slice(0, 3)).toEqual(fixtureNumbers(input, "staticLightBaseRGB"));
-    const colour = terrainVertexColour(staticBase, plane, truncated, ambient);
+    expect(litBySerializedLight).toBe(false);
+    expect(terrainStaticLightInitialColour.slice(0, 3)).toEqual(fixtureNumbers(input, "staticLightBaseRGB"));
+    const colour = terrainVertexColour(terrainStaticLightInitialColour, terrainHourlyColour(plane, truncated, ambient));
     expect(colour).toEqual(fixtureNumbers(output, "vertexBGRA"));
     expect([colour[2], colour[1], colour[0]]).toEqual(fixtureNumbers(output, "vertexRGB"));
   });

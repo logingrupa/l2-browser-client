@@ -1,12 +1,14 @@
 import type { NativePlane } from "../environment/model/nativePlane";
 import type { TileLightingRuntimeInspection } from "../scene/world/lighting/attachTileLighting";
 import type { SunAffectNodeSet } from "../scene/world/lighting/tileLightingVisibility";
-import { terrainProbeSample } from "../scene/world/lighting/bindTerrainVertexLighting";
+import { terrainProbeSample, type TerrainVertexLightingProbe } from "../scene/world/lighting/bindTerrainVertexLighting";
 import type { HourlyAmbientInspection } from "../scene/world/lighting/hourlyLightingTerms";
 import type { LightmapTextureSource } from "../scene/world/lighting/rebuiltLightmapStore";
+import { terrainVertexColourUnbuiltReason } from "../scene/world/lighting/terrainVertexColourSource";
 import type { VariableInfo } from "../ui/devSheet/types";
 
 export type TileLightingReading = TileLightingRuntimeInspection | { readonly gap: string };
+type TerrainInspection = TileLightingRuntimeInspection["hourly"]["terrain"];
 
 interface HourlyReading {
   readonly text: string;
@@ -30,14 +32,22 @@ function ambientText(ambient: HourlyAmbientInspection): HourlyReading {
   return ambient.status === "resolved" ? nativeReading(`${ambient.value.join(", ")} (${ambient.condition})`) : unverifiedReading(`${ambient.reason} (${ambient.condition})`);
 }
 
+function terrainProbeReading(probe: TerrainVertexLightingProbe): HourlyReading {
+  const text = `(${probe.column}, ${probe.row}) intensity ${probe.intensity}, BGRA ${probe.bgra.join(", ")}`;
+  return probe.unresolvedReason === null ? nativeReading(text) : unverifiedReading(`${text} (${probe.unresolvedReason})`);
+}
+
 function terrainReadings(lighting: TileLightingRuntimeInspection): Record<string, () => HourlyReading> {
   const terrain = () => lighting.hourly.terrain;
-  const latched = (text: (value: TileLightingRuntimeInspection["hourly"]["terrain"]) => string | null) => () => {
+  const latchedReading = (reading: (value: TerrainInspection) => HourlyReading | null) => () => {
     const current = terrain();
     if (current.gap !== null) return unverifiedReading(current.gap);
-    const value = text(current);
-    return value === null ? unverifiedReading(current.heldReason ?? "terrain-vertex-colour-unbuilt") : nativeReading(value);
+    return reading(current) ?? unverifiedReading(current.heldReason ?? terrainVertexColourUnbuiltReason);
   };
+  const latched = (text: (value: TerrainInspection) => string | null) => latchedReading(current => {
+    const value = text(current);
+    return value === null ? null : nativeReading(value);
+  });
   return {
     "lighting.terrain.rebuild": latched(current => current.lastRebuildHour === null ? null
       : `${current.rebuildCount} rebuilds, last at hour ${current.lastRebuildHour}${current.heldReason === null ? "" : `, held (${current.heldReason})`}`),
@@ -45,14 +55,25 @@ function terrainReadings(lighting: TileLightingRuntimeInspection): Record<string
       : `TIntMap ${current.mapBlend.index} > ${current.mapBlend.nextIndex} at weight ${current.mapBlend.weight} (keys ${current.mapTimes.join(", ")})`),
     "lighting.terrain.ambientHalved": latched(current => current.halvedAmbient?.join(", ") ?? null),
     "lighting.terrain.light": latched(current => current.light === null ? null : planeText(current.light)),
-    "lighting.terrain.probe": latched(current => current.probe === null ? null
-      : `(${current.probe.column}, ${current.probe.row}) intensity ${current.probe.intensity}, BGRA ${current.probe.bgra.join(", ")}`),
+    "lighting.terrain.probe": latchedReading(current => current.probe === null ? null : terrainProbeReading(current.probe)),
     "lighting.terrain.vertices": latched(current => `${current.colouredVertexCount} vertices in ${current.colouredMeshCount} meshes; gaps ${JSON.stringify(current.meshGaps)}`),
     "lighting.terrain.staticBase": () => {
-      const { staticBase } = terrain();
-      return staticBase.status === "resolved" ? nativeReading("black, alpha 255 (no serialized light covers a vertex)") : unverifiedReading(staticBase.reasons.join(", "));
+      const current = terrain();
+      if (current.gap !== null) return unverifiedReading(current.gap);
+      const { litVertexCount, litSectorCount, unresolvedVertexCounts } = current.staticBase;
+      const text = `${litVertexCount} lit vertices in ${litSectorCount} sectors; unresolved ${JSON.stringify(unresolvedVertexCounts)}`;
+      return Object.keys(unresolvedVertexCounts).length === 0 ? nativeReading(text) : unverifiedReading(text);
     },
-    "lighting.terrain.drawn": () => unverifiedReading(`not drawn (${terrain().drawn.reason})`),
+    "lighting.terrain.colourSource": () => {
+      const { revision, resolvedVertexCount, vertexCount } = terrain().colourSource;
+      const text = `revision ${revision}, ${resolvedVertexCount}/${vertexCount} sector vertices`;
+      return revision > 0 && resolvedVertexCount === vertexCount ? nativeReading(text) : unverifiedReading(text);
+    },
+    "lighting.terrain.drawn": () => {
+      const { litMeshCount, unlitMeshCount, unlitReasons, composition } = lighting.terrainLayers.lighting;
+      const unlit = Object.entries(unlitReasons).map(([reason, count]) => `${reason} ${count}`).join(", ") || "none";
+      return unverifiedReading(`MODULATE2X per layer pass, ${litMeshCount} lit, ${unlitMeshCount} unlit (${unlit}); ${composition.status} (${composition.reasons.join(", ")})`);
+    },
     "lighting.terrain.refreshThreshold": () => unverifiedReading(terrain().refreshThreshold.reason),
   };
 }
@@ -138,9 +159,10 @@ const hourlyVariableSources: Readonly<Record<string, string>> = {
   "lighting.terrain.ambientHalved": "TerrainAmbient >> 1 with alpha 255, added inside the vertex colour (claim terrain-vertex-colour)",
   "lighting.terrain.light": "HSVTerrainLight plane, scaled by 0.5 and intensity / 255 (claim terrain-vertex-colour)",
   "lighting.terrain.probe": terrainProbeSample.source,
-  "lighting.terrain.vertices": "COLOR vertex buffer written per terrain vertex from nativeSampleGrid and seamSampleKeys",
-  "lighting.terrain.staticBase": "TLIT serialized light masks; a covered vertex needs SampleIntensity (terrain-general-staticlight-sampleintensity)",
-  "lighting.terrain.drawn": "layer texture x vertex colour with the global op waits for terrain lighting in the library terrain layer material",
+  "lighting.terrain.vertices": "COLOR vertex buffer copied per terrain mesh vertex from its owning sector vertex, keyed by nativeSampleGrid and seamSampleKeys",
+  "lighting.terrain.staticBase": "TLIT masks, StaticLight 0x1071fc20 (DB-20 C1 to C3); a covered vertex counts only where its static base equals the serialized VertexColors",
+  "lighting.terrain.colourSource": "satAdd(static base, hourly) per sector vertex, rebuilt once per lighting rebuild for the deco pass (DB-20 C4, C5)",
+  "lighting.terrain.drawn": "D3DDrv SetTerrainMaterial 0x1000e100 stage 0 MODULATE2X (DB-20 C7)",
   "lighting.terrain.refreshThreshold": "manager +0x160 threshold; DB-7 did not confirm it holds Env.int ShadowTick",
   "lighting.bsp.slots": "slot = trunc(f32(hour) * N / 24) % N per lightmap texture (claim bsp-discrete-selection); a section draw takes it in a frame when any visible node range "
     + "it submits is sun-affected, else slot 0, and a sorted section picks per node (DB-15 bsp-sun-affect-scope.json 6a300d07, Engine.dll 0x10669de0); "
@@ -167,7 +189,7 @@ const hourlyVariableSources: Readonly<Record<string, string>> = {
   "lighting.device.materialSourceBit": "device+0x4244 bit 0x02 makes COLOR1 the diffuse and ambient source",
   "lighting.device.lightList": "the enabled D3D light list of mesh and actor draws",
   "lighting.device.finalShaderColour": "the GL2Shader equations are not decoded; no surface claims a framebuffer colour",
-  "lighting.unresolved": "the 13 DB-7 unresolved items and the 4 RM-10 composition items (nativeDrawLightingStates.ts)",
+  "lighting.unresolved": "12 DB-7 items, DB20-U2, the terrain normal and pass quantisation items, the 4 RM-10 composition items and the RM-20 light-changed item (nativeDrawLightingStates.ts)",
 };
 
 function hourlyReadings(lighting: TileLightingRuntimeInspection): Record<string, () => HourlyReading> {

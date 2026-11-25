@@ -28,8 +28,7 @@ interface StaticMeshSlotsInspection {
 }
 interface TerrainLayersInspection {
   readonly gap: string | null;
-  readonly lighting: string;
-  readonly lightingReasons: readonly string[];
+  readonly lighting: { readonly litMeshCount: number; readonly unlitMeshCount: number; readonly composition: { readonly status: string; readonly reasons: readonly string[] } };
   readonly drawnLayers: readonly number[];
   readonly layerReasons: readonly { readonly index: number; readonly reasons: readonly string[] }[];
   readonly samplerCount: number;
@@ -63,9 +62,20 @@ const fogInfoUnresolvedGaps = ["fog-info-terrain-clip-range-unresolved", "fog-in
 const lightingRecordsArrayName = "RECS.canonicalJson";
 const horizonDragPixels = -320;
 
+const terrainSectorLightingArrayNames = ["TSEC.offset", "TSLV.vertex"];
+
+function lightingAsset(id: string) {
+  return readJson<{ arrays: readonly { name: string; byteOffset: number; byteLength: number }[] }>(laneStoreFile(tileResource(id, "lighting")!.manifest));
+}
+
+function terrainSectorLightingStaged(id: string): boolean {
+  const arrayNames = lightingAsset(id).arrays.map(array => array.name);
+  return terrainSectorLightingArrayNames.every(name => arrayNames.includes(name));
+}
+
 function lightingFogInfoCount(id: string): number {
   const resource = tileResource(id, "lighting")!;
-  const asset = readJson<{ arrays: readonly { name: string; byteOffset: number; byteLength: number }[] }>(laneStoreFile(resource.manifest));
+  const asset = lightingAsset(id);
   const records = asset.arrays.find(array => array.name === lightingRecordsArrayName)!;
   const payload = readFileSync(laneStoreFile(resource.manifest).replace(/asset\.json$/, "payload.bin"));
   const document = JSON.parse(payload.subarray(records.byteOffset, records.byteOffset + records.byteLength).toString("utf8")) as { fogInfos: unknown[] };
@@ -128,8 +138,10 @@ test.describe("desktop", () => {
       const lighting = (await staticMeshSlots(page))!;
       const terrain = lighting.terrainLayers!;
       expect(terrain.gap).toBeNull();
-      expect(terrain.lighting).toBe("unlit");
-      expect(terrain.lightingReasons).toEqual(["library-terrain-lighting-unported"]);
+      if (terrainSectorLightingStaged(terrainTileId)) expect(terrain.lighting.litMeshCount, "lit after the lighting step 14 restage").toBeGreaterThan(0);
+      else expect(terrain.lighting.litMeshCount, `tile ${terrainTileId} lighting predates lighting step 14; restage --step lighting for lit terrain`).toBe(0);
+      expect(terrain.lighting.composition).toEqual({ status: "inferred-d3d9", reasons: ["d3d-device-live-state", "d3d-programmable-composition",
+        "terrain-layer-pass-quantisation-unmodelled", "terrain-sector-visible-rebuild-order-unmodelled"] });
       expect(terrain.drawnLayers[0]).toBe(listing.layers[0]!.index);
       expect(terrain.drawnLayers.length + terrain.layerReasons.filter(layer => !terrain.drawnLayers.includes(layer.index)).length).toBe(listing.layers.length);
       expect(terrain.statusCounts["library-terrain-layers"]).toBe(terrain.meshCount);
