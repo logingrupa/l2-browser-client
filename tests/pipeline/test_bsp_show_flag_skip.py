@@ -9,10 +9,10 @@ sys.path.insert(0, str(ROOT / 'scripts'))
 sys.path.insert(0, str(Path(__file__).parent))
 from native_catalog.ue2 import FormatError
 from support.level_model_fixture import build_synthetic_level_model, square_points, synthetic_polygon
+from support.real_client_tile_bsp import REFERENCE_CLIENT, read_real_client_tile_bsp
 from synthetic_class_scripts import scratch_work_root
 from world.bsp_chunk_geometry import BSP_POLY_FLAGS_PATH, build_chunk_sections, drawn_node_indices, load_bsp_poly_flags, unsigned_flags
 from world.bsp_step import BspGapRows, add_untraced_show_flag_route_gaps, chunk_grid_pieces
-from world.raw_map_step import read_tile_map_lock_record
 from world.static_placement_plan import ChunkRectangle
 
 PLAYER_VIEW_HIDDEN_SURFACE_FLAG = 0x2000
@@ -29,7 +29,6 @@ AUTO_V_PAN_ROUTE_FLAG = 0x00000400
 UNLIT_FLAG = 0x00400000
 MATERIAL = 'SyntheticTextures.Floor'
 RECTANGLES = [ChunkRectangle('chunk-0-0', (0.0, 0.0), (1024.0, 1024.0)), ChunkRectangle('chunk-1-0', (1024.0, 0.0), (2048.0, 1024.0))]
-REFERENCE_CLIENT = Path('E:/Lineage2-client')
 PACKAGE = SimpleNamespace(object_name=lambda reference: '00_00.Brush5')
 
 
@@ -132,18 +131,9 @@ class ShowFlagSkippedNodeTests(unittest.TestCase):
 @unittest.skipUnless(REFERENCE_CLIENT.is_dir(), 'the conversion client E:/Lineage2-client is absent')
 class RealClientShowFlagSkipTests(unittest.TestCase):
     def tile_drawn_nodes(self, tile_id):
-        from test_world_lighting_real_client import reference_class_defaults
-        from world.level_model import read_level_model
-        from world.level_zones import read_level_zones, sky_zone_indices
-        from world.light_actors import reference_client_class_chains
-        from world.tile_chunk_plan import read_locked_map_package
-        package = read_locked_map_package(REFERENCE_CLIENT, tile_id, read_tile_map_lock_record(tile_id))
-        level = read_level_model(package)
-        class_defaults = reference_class_defaults(self, f'show-flag-{tile_id}-')
-        sky_zones = sky_zone_indices(read_level_zones(package, level, class_defaults, reference_client_class_chains(class_defaults)))
-        flags = load_bsp_poly_flags()
-        without_show_flag_skip = flags._replace(show_flag_skip=flags.show_flag_skip._replace(surface_flag=0))
-        return level.model, drawn_node_indices(level.model, flags, sky_zones), drawn_node_indices(level.model, without_show_flag_skip, sky_zones)
+        tile = read_real_client_tile_bsp(self.addCleanup, tile_id)
+        without_show_flag_skip = tile.flags._replace(show_flag_skip=tile.flags.show_flag_skip._replace(surface_flag=0))
+        return tile.model, drawn_node_indices(tile.model, tile.flags, tile.sky_zones), drawn_node_indices(tile.model, without_show_flag_skip, tile.sky_zones)
 
     def test_15_22_skips_the_brush5_sea_floor_node_58_and_draws_the_sea_node_59(self):
         model, drawn, drawn_without_skip = self.tile_drawn_nodes('15_22')
