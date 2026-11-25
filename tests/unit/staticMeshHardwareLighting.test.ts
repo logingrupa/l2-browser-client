@@ -1,4 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { direct3dDirectionalLight, direct3dLightRecordBytes } from "../../src/environment/model/direct3dLightRecordFill";
+import { fixedFunctionDiffuseSum, inverseTransposeNormal, rowVectorTransform, type LinearRows } from "../../src/environment/model/fixedFunctionVertexLighting";
+import type { NativeVector3 } from "../../src/environment/model/lightmapRebuild/lightmapRebuildTypes";
 import type { NativePlane } from "../../src/environment/model/nativePlane";
 import { STATIC_MESH_HARDWARE_LIGHTING_CONSTANTS } from "../../src/environment/model/staticMeshHardwareLightingEngineConstants";
 import type { TileVisibilityFrame } from "../../src/scene/world/bspVisibility/core/tileVisibilityFrame";
@@ -15,7 +18,9 @@ import {
   type StaticMeshHardwareScene,
 } from "../../src/scene/world/lighting/staticMeshHardwareSlots";
 import type { TileLightingVisibility } from "../../src/scene/world/lighting/tileLightingVisibility";
-import { float32FromBytesHex, readStaticMeshHardwareLightingFixtures, type HardwareReceiverFixture } from "../support/staticMeshHardwareLightingFixtures";
+import {
+  direct3dLightRecordFromBytesHex, float32FromBytesHex, readStaticMeshHardwareLightingFixtures, type HardwareReceiverFixture,
+} from "../support/staticMeshHardwareLightingFixtures";
 import { tileLightingArrays, tileLightingPayload } from "../support/tileLightingFixture";
 import type { TypedPayloadFixtureArray } from "../support/typedPayloadFixture";
 
@@ -142,15 +147,31 @@ describe("static mesh hardware slots and bake", () => {
     }
   });
 
-  it("bakes the fresh-fit point light diffuse, so wall 5383 vertex 0 lands near 0.1573 with ambient 40 / 255 and vertex 2 stays at the ambient", () => {
+  it("bakes the fresh-fit point light diffuse of every wall 5383 vertex as the native fresh records light it, v0 near (0.1573, 0.1571, 0.1571) with ambient 40 / 255", () => {
     const scene = decodedScene(), slots = staticMeshHardwareSlotsOf(scene, wallExportIndex, true, () => true);
     if (slots.status !== "resolved") throw new Error(slots.reason);
-    const streams = referenceStreams();
-    const diffuse = bakeStaticMeshHardwareDiffuse({ receiver: scene.receivers.receivers.get(wallExportIndex)!, slots: slots.slots, nativePositions: streams.nativePositions,
-      nativeNormals: streams.nativeNormals, colourOf });
+    const streams = referenceStreams(), receiver = scene.receivers.receivers.get(wallExportIndex)!;
+    const diffuse = bakeStaticMeshHardwareDiffuse({ receiver, slots: slots.slots, nativePositions: streams.nativePositions, nativeNormals: streams.nativeNormals, colourOf });
     if (diffuse.status !== "resolved") throw new Error(diffuse.reason);
-    const ambient = document.vertexReference.globalAmbient[0];
-    expect(ambient + diffuse.value[0]!).toBeCloseTo(0.1573, 4);
+    const wallFills = document.fill.filter(fixture => fixture.token === document.vertexReference.captureToken && fixture.actor === document.receivers[0]!.actor);
+    for (const fixture of wallFills) {
+      expect(Buffer.from(direct3dLightRecordBytes(direct3dLightRecordFromBytesHex(fixture.nativeFreshBytesHex))).toString("hex")).toBe(fixture.nativeFreshBytesHex);
+    }
+    const nativeFresh = wallFills.map(fixture => direct3dLightRecordFromBytesHex(fixture.nativeFreshBytesHex)).filter(record => record.type !== direct3dDirectionalLight);
+    const rows: LinearRows = [[receiver.localToWorld[0]!, receiver.localToWorld[1]!, receiver.localToWorld[2]!], [receiver.localToWorld[4]!, receiver.localToWorld[5]!,
+      receiver.localToWorld[6]!], [receiver.localToWorld[8]!, receiver.localToWorld[9]!, receiver.localToWorld[10]!]];
+    const origin: NativeVector3 = [receiver.localToWorld[12]!, receiver.localToWorld[13]!, receiver.localToWorld[14]!];
+    const ambient = document.vertexReference.globalAmbient;
+    const lit = document.vertexReference.vertices.map((vertex, index) => {
+      const nativeSum = fixedFunctionDiffuseSum(nativeFresh, rowVectorTransform(rows, origin, vertex.position), inverseTransposeNormal(rows, vertex.normal));
+      return [0, 1, 2].map(channel => {
+        expect(diffuse.value[index * 3 + channel]!).toBeCloseTo(nativeSum[channel]!, 6);
+        return ambient[channel]! + diffuse.value[index * 3 + channel]!;
+      });
+    });
+    expect(nativeFresh.length).toBe(3);
+    lit[0]!.forEach((channel, index) => expect(channel).toBeCloseTo([0.1573, 0.1571, 0.1571][index]!, 4));
+    expect(lit[1]![0]).toBeGreaterThan(ambient[0]);
     expect(Array.from(diffuse.value.subarray(6, 9))).toEqual([0, 0, 0]);
   });
 

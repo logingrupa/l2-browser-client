@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import type { Direct3dLightRecord, Direct3dLightType } from "../../src/environment/model/direct3dLightRecordFill";
 import type { NativeVector3 } from "../../src/environment/model/lightmapRebuild/lightmapRebuildTypes";
 import type { NativePlane } from "../../src/environment/model/nativePlane";
 import type { TileLightActorRecord } from "../../src/scene/world/lighting/lightmapRebuildActors";
@@ -86,6 +87,7 @@ export interface HardwareVertexReference {
 
 export interface HardwareReceiverFixture {
   readonly actorExportIndex: number;
+  readonly actor: string;
   readonly localToWorld: readonly number[];
   readonly receiverSphereBytesHex: string;
   readonly actorLeaves: readonly number[];
@@ -139,6 +141,15 @@ const fixturePath = new URL("../fixtures/environment/static-mesh-hardware-lighti
 
 export function float32BytesHex(values: readonly number[]): string {
   return Buffer.from(Float32Array.from(values).buffer).toString("hex");
+}
+
+export function direct3dLightRecordFromBytesHex(hex: string): Direct3dLightRecord {
+  const view = new DataView(Uint8Array.from(Buffer.from(hex, "hex")).buffer);
+  const floats = Array.from({ length: 25 }, (_, index) => view.getFloat32(4 + index * 4, true));
+  const plane = (start: number): NativePlane => [floats[start]!, floats[start + 1]!, floats[start + 2]!, floats[start + 3]!];
+  const vector = (start: number): NativeVector3 => [floats[start]!, floats[start + 1]!, floats[start + 2]!];
+  return { type: view.getUint32(0, true) as Direct3dLightType, diffuse: plane(0), specular: plane(4), ambient: plane(8), position: vector(12), direction: vector(15),
+    range: floats[18]!, falloff: floats[19]!, attenuation: vector(20), theta: floats[23]!, phi: floats[24]! };
 }
 
 export function float32FromBytesHex(hex: string): number[] {
