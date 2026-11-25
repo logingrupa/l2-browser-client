@@ -37,6 +37,9 @@ class AmbientFieldRefusalTests(unittest.TestCase):
         self.assertIsNone(ambient_field_refusal(PLAIN_FIELDS._replace(forced_region_tag='None', ambient_glow=40, unlit=True)))
         self.assertIsNone(ambient_field_refusal(PLAIN_FIELDS._replace(forced_visibility_zone_tag='hall')))
 
+    def test_a_moving_actor_without_bunlitcheck_is_not_refused_since_its_sun_target_ignores_velocity(self):
+        self.assertIsNone(ambient_field_refusal(PLAIN_FIELDS._replace(velocity=(10.0, 0.0, 0.0))))
+
     def test_each_field_the_native_producer_reads_beyond_the_box_is_a_named_refusal(self):
         for fields, detail in ((PLAIN_FIELDS._replace(physics=5), 'Physics 5 widens the render box'),
                                (PLAIN_FIELDS._replace(draw_type=10), 'DrawType 10 widens the render box'),
@@ -44,8 +47,8 @@ class AmbientFieldRefusalTests(unittest.TestCase):
                                (PLAIN_FIELDS._replace(forced_region=2), 'ForcedRegionTag or ForcedRegion filters BoxLeaves'),
                                (PLAIN_FIELDS._replace(use_lighting_from_base=True), 'bUseLightingFromBase reads the AmbientGlow of the Base actor'),
                                (PLAIN_FIELDS._replace(ambient_glow=255), 'AmbientGlow 255 pulses with the level time'),
-                               (PLAIN_FIELDS._replace(velocity=(10.0, 0.0, 0.0)),
-                                'Velocity is nonzero, so the bUnlitCheck sun gate is static-mesh-hardware-sun-occlusion-trace-unported')):
+                               (PLAIN_FIELDS._replace(receiver_flags=PLAIN_FIELDS.receiver_flags._replace(unlit_check=True), velocity=(10.0, 0.0, 0.0)),
+                                'bUnlitCheck with a nonzero Velocity takes the sun gate zone test and trace, static-mesh-hardware-sun-occlusion-trace-unported')):
             with self.subTest(detail=detail):
                 self.assertEqual(ambient_field_refusal(fields), detail)
 

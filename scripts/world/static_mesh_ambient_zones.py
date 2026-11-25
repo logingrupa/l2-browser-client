@@ -130,8 +130,8 @@ def ambient_field_refusal(fields):
         return 'bUseLightingFromBase reads the AmbientGlow of the Base actor'
     if fields.ambient_glow == PULSING_AMBIENT_GLOW:
         return f'AmbientGlow {PULSING_AMBIENT_GLOW} pulses with the level time'
-    if fields.velocity != ZERO_VELOCITY:
-        return 'Velocity is nonzero, so the bUnlitCheck sun gate is static-mesh-hardware-sun-occlusion-trace-unported'
+    if fields.receiver_flags.unlit_check and fields.velocity != ZERO_VELOCITY:
+        return 'bUnlitCheck with a nonzero Velocity takes the sun gate zone test and trace, static-mesh-hardware-sun-occlusion-trace-unported'
     return None
 
 
