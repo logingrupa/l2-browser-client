@@ -6,6 +6,7 @@ import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Scene } from "@babylonjs/core/scene";
 import { createNativeClipPlayback } from "../../src/assets/package/nativeClipPlayback";
+import { nativeSoundEventsBetween, type NativeSoundEvent } from "../../src/assets/package/nativeEventAudio";
 
 function withGroup(name: string, body: (group: AnimationGroup) => void): void {
   const engine = new NullEngine(), scene = new Scene(engine), group = new AnimationGroup(name, scene);
@@ -122,6 +123,37 @@ describe("native UE2 animation playback", () => {
     target.position.y = 99;
     expect(animation.getKeys().at(-1)!.value.y).toBe(.1);
     expect(() => playback.seek(Number.NaN)).toThrow(); expect(() => playback.advance(-1)).toThrow();
+  }));
+
+  function lastKeyClipAdvancedInQuarterSeconds(group: AnimationGroup, mode: "loop" | "once") {
+    const animation = new Animation("Position", "position", 60, Animation.ANIMATIONTYPE_VECTOR3);
+    animation.setKeys([{ frame: 0, value: new Vector3(0, 0, 0) }, { frame: 90, value: new Vector3(6, 0, 0) }]);
+    const target = { position: Vector3.Zero() }; group.addTargetedAnimation(animation, target);
+    const playback = createNativeClipPlayback(group, 2, mode), steps: { previous: number; elapsed: number; timeSeconds: number; x: number }[] = [];
+    playback.play();
+    for (let step = 0; step < 16; step++) {
+      const previous = playback.elapsedSeconds;
+      playback.advance(.25);
+      steps.push({ previous, elapsed: playback.elapsedSeconds, timeSeconds: playback.timeSeconds, x: target.position.x });
+    }
+    return steps;
+  }
+
+  it("crosses loop events at the wrap, the clip end and the last key in source order on the playback clock", () => withGroup("loop", (group) => {
+    const events: NativeSoundEvent[] = [["start", 0], ["last-key", 1.5], ["clip-end", 2]].map(([sound, timeSeconds]) =>
+      ({ clip: "fixture", timeSeconds: timeSeconds as number, sound: sound as string, resolvedFile: `${sound}.wav` }));
+    const steps = lastKeyClipAdvancedInQuarterSeconds(group, "loop");
+    const crossings = steps.flatMap(({ previous, elapsed }, index) => nativeSoundEventsBetween(events, "fixture", previous, elapsed, 2, index === 0)
+      .map(occurrence => [occurrence.event.sound, occurrence.elapsedSeconds]));
+    expect(crossings).toEqual([["start", 0], ["last-key", 1.5], ["start", 2], ["clip-end", 2], ["last-key", 3.5], ["start", 4], ["clip-end", 4]]);
+    expect(steps.filter(step => step.timeSeconds === 1.5).map(step => step.x)).toEqual([6, 6]);
+    expect(steps.at(-1)).toEqual({ previous: 3.75, elapsed: 4, timeSeconds: 0, x: 0 });
+  }));
+
+  it("stops a one-shot clock at the source duration and holds the last key pose from the last key time on", () => withGroup("once", (group) => {
+    const steps = lastKeyClipAdvancedInQuarterSeconds(group, "once");
+    expect(steps.map(step => step.elapsed)).toEqual([.25, .5, .75, 1, 1.25, 1.5, 1.75, 2, 2, 2, 2, 2, 2, 2, 2, 2]);
+    expect(steps.slice(5).map(step => step.x)).toEqual(Array(11).fill(6));
   }));
 
   it("refuses step, tangent and mixed-type keys instead of sampling them differently from glTF LINEAR", () => {
