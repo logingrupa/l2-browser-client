@@ -1,0 +1,136 @@
+import { describe, expect, it } from "vitest";
+import type { NativePlane } from "../../src/environment/model/nativePlane";
+import type { TileVisibilityFrame } from "../../src/scene/world/bspVisibility/core/tileVisibilityFrame";
+import { emptyZoneSet } from "../../src/scene/world/bspVisibility/core/zoneSet";
+import { createStaticMeshHardwareLighting } from "../../src/scene/world/lighting/bindStaticMeshHardwareLighting";
+import { decodeTileLighting } from "../../src/scene/world/lighting/decodeTileLighting";
+import type { StaticMeshVertexStreams } from "../../src/scene/world/lighting/loadStaticMeshVertexStreams";
+import { staticMeshHardwareLightColour, type StaticMeshHardwareLight } from "../../src/scene/world/lighting/staticMeshHardwareLights";
+import {
+  bakeStaticMeshHardwareDiffuse, createStaticMeshHardwareScene, staticMeshHardwareGaps, staticMeshHardwareReasons, staticMeshHardwareSlotsOf,
+  type StaticMeshHardwareScene,
+} from "../../src/scene/world/lighting/staticMeshHardwareSlots";
+import type { TileLightingVisibility } from "../../src/scene/world/lighting/tileLightingVisibility";
+import { float32FromBytesHex, readStaticMeshHardwareLightingFixtures } from "../support/staticMeshHardwareLightingFixtures";
+import { tileLightingArrays, tileLightingPayload } from "../support/tileLightingFixture";
+import type { TypedPayloadFixtureArray } from "../support/typedPayloadFixture";
+
+const document = readStaticMeshHardwareLightingFixtures();
+const useDynamicLightsAndLightChanged = 8 | 32;
+const wallExportIndex = 5383;
+const colourEnvironment = { tables: new Map(), blend: { oldType: 0, targetType: 0, weight: 0 }, hour: 12, levelTimeSeconds: 0 } as const;
+
+const prefixStarts = (counts: readonly number[]) => counts.reduce<number[]>((starts, count) => [...starts, starts[starts.length - 1]! + count], [0]);
+
+function hardwareReceiverArrays(): TypedPayloadFixtureArray[] {
+  const receivers = document.receivers;
+  return [
+    { name: "SMHR.leafLightStart", type: "uint32", values: prefixStarts(document.staticLeaves.map(leaf => leaf.lights.length)) },
+    { name: "SMHR.leafLight", type: "int32", values: document.staticLeaves.flatMap(leaf => leaf.lights) },
+    { name: "SMHR.actorExportIndex", type: "int32", values: [...receivers.map(receiver => receiver.actorExportIndex), 9999] },
+    { name: "SMHR.resolved", type: "int32", values: [...receivers.map(() => 1), 0] },
+    { name: "SMHR.drawType", type: "int32", values: [...receivers.map(() => 8), 0] },
+    { name: "SMHR.maxLights", type: "int32", values: [...receivers.map(() => 4), 0] },
+    { name: "SMHR.flags", type: "uint32", values: [...receivers.map(() => useDynamicLightsAndLightChanged), 0] },
+    { name: "SMHR.localToWorld", type: "float32", values: [...receivers.flatMap(receiver => receiver.localToWorld), ...new Array<number>(16).fill(0)] },
+    { name: "SMHR.sphere", type: "float32", values: [...receivers.flatMap(receiver => float32FromBytesHex(receiver.receiverSphereBytesHex)), 0, 0, 0, 0] },
+    { name: "SMHR.leafStart", type: "uint32", values: prefixStarts([...receivers.map(receiver => receiver.actorLeaves.length), 0]) },
+    { name: "SMHR.leaf", type: "int32", values: receivers.flatMap(receiver => receiver.actorLeaves) },
+  ];
+}
+
+function decodedScene(): StaticMeshHardwareScene {
+  const payload = tileLightingPayload([...tileLightingArrays(), ...hardwareReceiverArrays()]);
+  const scene = createStaticMeshHardwareScene(decodeTileLighting(payload.assetRecord, payload.payloadBytes).hourly.staticMeshHardwareReceivers, document.lights, document.model);
+  if (scene.status !== "resolved") throw new Error(scene.reason);
+  return scene.value;
+}
+
+const colourOf = (light: StaticMeshHardwareLight) => staticMeshHardwareLightColour(light, 1, colourEnvironment);
+const liveSlotsOf = (actorExportIndex: number) => document.liveSlots.find(sample => sample.actorExportIndex === actorExportIndex)!.slots;
+
+function referenceStreams(): StaticMeshVertexStreams {
+  const vertices = document.vertexReference.vertices;
+  return { sourceObject: "Oren_HED_S.hed_arch14", nativeVertexCount: vertices.length, nativePositions: Float32Array.from(vertices.flatMap(vertex => vertex.position)),
+    nativeNormals: Float32Array.from(vertices.flatMap(vertex => vertex.normal)), primaryColours: new Uint8Array(0), alternateColours: new Uint8Array(0), primitives: [] };
+}
+
+function frameReaching(leaves: readonly number[]): TileVisibilityFrame {
+  const leafReached = new Uint8Array(document.model.leafCount);
+  for (const leaf of leaves) leafReached[leaf] = 1;
+  return { culling: true, cameraLeaf: 0, cameraZone: 0, outdoorView: false, visibleZones: emptyZoneSet, visibleZoneCount: 0, openedPortalCount: 0, sharedSkyTriggerNode: -1,
+    sharedSkyOtherZoneCandidates: 0, sectionVisible: new Uint8Array(0), rangeVisible: new Uint8Array(0), memberVisible: new Uint8Array(0), leafReached,
+    terrainVisible: true, translucentOrder: new Map() };
+}
+
+describe("staged static mesh hardware receivers (SMHR)", () => {
+  it("decodes the RM-30 spheres, leaves and flags and keeps an unresolved actor without leaves", () => {
+    const { receivers } = decodedScene();
+    const wall = receivers.receivers.get(wallExportIndex)!;
+    expect(Array.from(wall.leaves)).toEqual([26, 1]);
+    expect(wall.sphere).toEqual(float32FromBytesHex(document.receivers[0]!.receiverSphereBytesHex));
+    expect(wall.flags).toMatchObject({ useDynamicLights: true, lightChanged: true, static: false, specialLit: false });
+    expect(receivers.receivers.get(9999)).toBeNull();
+    expect(Array.from(receivers.leafLights(26))).toEqual(document.staticLeaves[26]!.lights);
+  });
+
+  it("refuses a leaf outside the model", () => {
+    const arrays = hardwareReceiverArrays().map(array => array.name === "SMHR.leaf" ? { ...array, values: [5000, ...array.values.slice(1)] } : array);
+    const payload = tileLightingPayload([...tileLightingArrays(), ...arrays]);
+    expect(() => decodeTileLighting(payload.assetRecord, payload.payloadBytes)).toThrow(/SMHR.leaf\[0\] = 5000/);
+  });
+});
+
+describe("static mesh hardware slots and bake", () => {
+  it("selects the live slots of 5383, 4900 and 7918 with the cache, sun and seed-order gaps named", () => {
+    const scene = decodedScene();
+    for (const actorExportIndex of [5383, 4900, 7918]) {
+      const slots = staticMeshHardwareSlotsOf(scene, actorExportIndex, true, () => true);
+      if (slots.status !== "resolved") throw new Error(slots.reason);
+      expect(slots.slots.map(light => light.exportIndex)).toEqual(liveSlotsOf(actorExportIndex).map(slot => slot.exportIndex));
+      expect(slots.gaps).toEqual([staticMeshHardwareGaps.attenuationCache, staticMeshHardwareGaps.sunHourly, staticMeshHardwareGaps.dynamicSeedCapOrder]);
+    }
+    expect(staticMeshHardwareSlotsOf(scene, 1, true, () => true)).toEqual({ status: "unresolved", reason: staticMeshHardwareReasons.receiverAbsent });
+  });
+
+  it("colours each slot light with the captured dyn+0x38 plane", () => {
+    const scene = decodedScene();
+    for (const slot of liveSlotsOf(wallExportIndex).filter(entry => entry.effect !== 19)) {
+      const light = scene.lights.get(slot.exportIndex)!;
+      if (light.status !== "resolved") throw new Error(light.reason);
+      expect(colourOf(light.value)).toEqual({ status: "resolved", value: slot.colour as NativePlane });
+    }
+  });
+
+  it("bakes the fresh-fit point light diffuse, so wall 5383 vertex 0 lands near 0.1573 with ambient 40 / 255 and vertex 2 stays at the ambient", () => {
+    const scene = decodedScene(), slots = staticMeshHardwareSlotsOf(scene, wallExportIndex, true, () => true);
+    if (slots.status !== "resolved") throw new Error(slots.reason);
+    const streams = referenceStreams();
+    const diffuse = bakeStaticMeshHardwareDiffuse({ receiver: scene.receivers.receivers.get(wallExportIndex)!, slots: slots.slots, nativePositions: streams.nativePositions,
+      nativeNormals: streams.nativeNormals, colourOf });
+    if (diffuse.status !== "resolved") throw new Error(diffuse.reason);
+    const ambient = document.vertexReference.globalAmbient[0];
+    expect(ambient + diffuse.value[0]!).toBeCloseTo(0.1573, 4);
+    expect(Array.from(diffuse.value.subarray(6, 9))).toEqual([0, 0, 0]);
+  });
+
+  it("regathers on a computed frame whose reached leaves change and rewrites the bake only when the slots change", () => {
+    const scene = decodedScene(), writes: Float32Array[] = [];
+    let frame: TileVisibilityFrame | null = null;
+    const visibility: TileLightingVisibility = { frame: () => frame, partitionNodes: document.model, nodeRangeVisible: () => true, nodeRangeListed: () => true };
+    const lighting = createStaticMeshHardwareLighting({ scene: { status: "resolved", value: scene }, visibility, colourOf });
+    const placement = lighting.placement(wallExportIndex, true, referenceStreams(), diffuse => writes.push(diffuse));
+    expect(lighting.dynamicLeafSet()).toBe("every-leaf-no-frame");
+    expect(placement.gaps).toContain(staticMeshHardwareGaps.dynamicLeavesCullingOff);
+    expect(placement.slots).toEqual([123, 84, 55, 1]);
+    frame = frameReaching([26]);
+    lighting.refresh([placement]);
+    expect([lighting.dynamicLeafSet(), lighting.regatherCount(), writes.length, placement.gaps.includes(staticMeshHardwareGaps.dynamicLeavesCullingOff)])
+      .toEqual(["visibility-walk", 1, 1, false]);
+    frame = frameReaching([]);
+    lighting.refresh([placement]);
+    expect([lighting.regatherCount(), writes.length, placement.slots]).toEqual([2, 2, [102, 123, 84, 55]]);
+    lighting.refresh([placement]);
+    expect(lighting.regatherCount()).toBe(2);
+  });
+});

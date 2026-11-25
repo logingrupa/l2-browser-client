@@ -1,11 +1,12 @@
 import { VertexBuffer } from "@babylonjs/core/Buffers/buffer";
 import { Geometry } from "@babylonjs/core/Meshes/geometry";
 import type { Mesh } from "@babylonjs/core/Meshes/mesh";
-import { instanceColourAttributeName } from "../../../materials/ue2/babylon/material";
+import { hardwareLightDiffuseAttributeName, instanceColourAttributeName } from "../../../materials/ue2/babylon/material";
 
 export interface StaticMeshInstanceColourGeometry {
   readonly mesh: Mesh;
   writeColours(nativeRgb: Uint8Array): void;
+  writeHardwareLightDiffuse(nativeRgb: Float32Array): void;
 }
 
 const rgbaBytes = 4;
@@ -30,6 +31,9 @@ export function createStaticMeshInstanceColourGeometry(mesh: Mesh, nativeVertice
   const colourBuffer = new VertexBuffer(engine, colours, instanceColourAttributeName, { updatable: true, useBytes: true, stride: rgbaBytes,
     size: rgbaBytes, type: VertexBuffer.UNSIGNED_BYTE, normalized: true });
   geometry.setVerticesBuffer(colourBuffer, vertexCount);
+  const hardwareDiffuse = new Float32Array(vertexCount * rgbChannels);
+  const hardwareDiffuseBuffer = new VertexBuffer(engine, hardwareDiffuse, hardwareLightDiffuseAttributeName, { updatable: true, stride: rgbChannels, size: rgbChannels });
+  geometry.setVerticesBuffer(hardwareDiffuseBuffer, vertexCount);
   geometry.setIndices(indices.slice(), vertexCount);
   geometry.applyToMesh(mesh);
   return {
@@ -37,6 +41,10 @@ export function createStaticMeshInstanceColourGeometry(mesh: Mesh, nativeVertice
     writeColours(nativeRgb) {
       nativeVertices.forEach((nativeVertex, vertex) => colours.set(nativeRgb.subarray(nativeVertex * rgbChannels, nativeVertex * rgbChannels + rgbChannels), vertex * rgbaBytes));
       colourBuffer.update(colours);
+    },
+    writeHardwareLightDiffuse(nativeRgb) {
+      nativeVertices.forEach((nativeVertex, vertex) => hardwareDiffuse.set(nativeRgb.subarray(nativeVertex * rgbChannels, nativeVertex * rgbChannels + rgbChannels), vertex * rgbChannels));
+      hardwareDiffuseBuffer.update(hardwareDiffuse);
     },
   };
 }

@@ -20,7 +20,7 @@ import { babylonBlendStateForPair, blendFactorPairKey, type BabylonBlendState } 
 import { bindFogUniforms } from "./fogUniforms";
 import { forwardViewDepthExpression } from "./fogViewDepth";
 import {
-  bspAmbientUniformName, buildFragmentChain, colourSourceUniformName, instanceColourAttributeName, lightmapCoordinatesVaryingName, lightmapSamplerName,
+  bspAmbientUniformName, buildFragmentChain, colourSourceUniformName, hardwareLightDiffuseAttributeName, instanceColourAttributeName, lightmapCoordinatesVaryingName, lightmapSamplerName,
   litDiffuseVaryingName, samplerUniformName, staticMeshAmbientUniformName, sunAffectAttributeName, sunAffectVaryingName, textureCoordinateRowUName,
   textureCoordinateRowVName,
 } from "./fragmentChain";
@@ -30,7 +30,7 @@ import { createSamplerTextures, inspectNativeSampler, type NativeSamplerInspecti
 export { particleFragmentChain, type ParticleFragmentChain } from "./particleFragmentChain";
 export { selectTextureFrame } from "../model/textureFrames";
 export type { LightmapLighting, MaterialLighting, VertexLighting } from "../model/lighting";
-export { instanceColourAttributeName } from "./fragmentChain";
+export { hardwareLightDiffuseAttributeName, instanceColourAttributeName } from "./fragmentChain";
 export { evaluateFogState, FOG_DISABLED, type CameraZoneFogRecord, type FogInputs, type FogRangeRecord, type FogState } from "../model/fog";
 export { loadNativeMaterial, type LoadedNativeMaterial } from "./loadNativeMaterial";
 
@@ -104,7 +104,8 @@ function vertexSourceFor(scene: Scene, lighting: MaterialLighting, sunZoneAmbien
     "attribute vec3 position;",
     "attribute vec2 uv;",
     ...(lightmapped ? [`attribute vec2 ${lightmapCoordinatesAttribute};`, `varying vec2 ${lightmapCoordinatesVaryingName};`] : []),
-    ...(vertexLit ? [`attribute vec4 ${instanceColourAttributeName};`, `uniform vec4 ${staticMeshAmbientUniformName};`, `varying vec3 ${litDiffuseVaryingName};`] : []),
+    ...(vertexLit ? [`attribute vec4 ${instanceColourAttributeName};`, `attribute vec3 ${hardwareLightDiffuseAttributeName};`, `uniform vec4 ${staticMeshAmbientUniformName};`,
+      `varying vec3 ${litDiffuseVaryingName};`] : []),
     ...(sunZoneAmbient ? [`attribute float ${sunAffectAttributeName};`, `varying float ${sunAffectVaryingName};`] : []),
     "#include<bonesDeclaration>",
     "uniform mat4 world;",
@@ -118,7 +119,7 @@ function vertexSourceFor(scene: Scene, lighting: MaterialLighting, sunZoneAmbien
     "  vec4 ue2WorldPosition = finalWorld * vec4(position, 1.0);",
     "  ue2TextureCoordinates = uv;",
     ...(lightmapped ? [`  ${lightmapCoordinatesVaryingName} = ${lightmapCoordinatesAttribute};`] : []),
-    ...(vertexLit ? [`  ${litDiffuseVaryingName} = clamp(${instanceColourAttributeName}.rgb + ${staticMeshAmbientUniformName}.rgb, 0.0, 1.0);`] : []),
+    ...(vertexLit ? [`  ${litDiffuseVaryingName} = clamp(${instanceColourAttributeName}.rgb + ${staticMeshAmbientUniformName}.rgb + ${hardwareLightDiffuseAttributeName}, 0.0, 1.0);`] : []),
     ...(sunZoneAmbient ? [`  ${sunAffectVaryingName} = ${sunAffectAttributeName};`] : []),
     `  ue2ViewDepth = ${forwardViewDepthExpression(scene, "view * ue2WorldPosition")};`,
     "  gl_Position = viewProjection * ue2WorldPosition;",
@@ -129,7 +130,7 @@ function vertexSourceFor(scene: Scene, lighting: MaterialLighting, sunZoneAmbien
 function vertexAttributesFor(lighting: MaterialLighting, sunZoneAmbient: boolean): string[] {
   const sunAttributes = sunZoneAmbient ? [sunAffectAttributeName] : [];
   if (isLightmapLighting(lighting)) return ["position", "uv", lightmapCoordinatesAttribute, ...sunAttributes];
-  return isVertexLighting(lighting) ? ["position", "uv", instanceColourAttributeName, ...sunAttributes] : ["position", "uv", ...sunAttributes];
+  return isVertexLighting(lighting) ? ["position", "uv", instanceColourAttributeName, hardwareLightDiffuseAttributeName, ...sunAttributes] : ["position", "uv", ...sunAttributes];
 }
 
 export function applyDrawCullMode(material: Material, cull: DrawCullMode): void {

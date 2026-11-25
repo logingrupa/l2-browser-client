@@ -28,6 +28,7 @@ export function foggedColourExpression(colour: string, alpha: string, fogFactor:
 export const lightmapSamplerName = "ue2Lightmap";
 export const lightmapCoordinatesVaryingName = "ue2LightmapCoordinates";
 export const instanceColourAttributeName = "ue2InstanceColour";
+export const hardwareLightDiffuseAttributeName = "ue2HardwareLightDiffuse";
 export const staticMeshAmbientUniformName = "ue2StaticMeshAmbient";
 export const litDiffuseVaryingName = "ue2LitDiffuse";
 export const sunAffectAttributeName = "ue2SunAffect";

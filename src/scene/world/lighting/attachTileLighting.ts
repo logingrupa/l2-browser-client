@@ -15,6 +15,7 @@ import { loadTerrainMaterialsListing } from "../terrainLayerMaterials";
 import {
   bindStaticMeshLibraryMaterials, type StaticMeshHourlyLightingFrame, type StaticMeshLibraryBinding, type StaticMeshLibraryInspection, type StaticMeshPlacementSurfaces,
 } from "./bindStaticMeshLibraryMaterials";
+import { createStaticMeshHardwareLighting } from "./bindStaticMeshHardwareLighting";
 import { bindTerrainLayerMaterials, type TerrainLayerInspection } from "./bindTerrainLayerMaterials";
 import { bindTerrainVertexLighting, type TerrainVertexLightingInspection } from "./bindTerrainVertexLighting";
 import { bindTileLighting, type TileLightingBinding, type TileLightingBspChunk, type TileLightingInspection } from "./bindTileLighting";
@@ -25,7 +26,9 @@ import { staticMeshOrdinaryLightRecords } from "./staticMeshOrdinaryLights";
 import type { TileLightingModel } from "./decodeTileLighting";
 import { loadTileLighting } from "./loadTileLighting";
 import { createRebuiltLightmapWorkerComposer } from "./rebuiltLightmapWorkerProtocol";
-import type { RebuildLightEnvironment } from "./rebuildShadowLights";
+import { rebuildLevelBrightness, type RebuildLightEnvironment } from "./rebuildShadowLights";
+import { staticMeshHardwareLightColour } from "./staticMeshHardwareLights";
+import { createStaticMeshHardwareScene } from "./staticMeshHardwareSlots";
 import type { TileLightingVisibility } from "./tileLightingVisibility";
 import { worldTimeOfDayFor, type RunningWorldTimeOfDay } from "../worldTimeOfDay";
 
@@ -148,7 +151,12 @@ export async function attachTileLighting(scene: Scene, manifest: NativeTileManif
     levelSeconds: () => presentationClock.levelSeconds, fog: () => cameraEnvironment.fog, visibility, bspAmbient: () => hourlyEnvironment().bspAmbient,
     loadProgram: loadNativeMaterial,
     rebuildEnvironment: () => rebuildLightEnvironment(timeOfDay, presentationClock.levelSeconds), composeRebuiltLightmap: rebuiltLightmapComposer.compose });
-  const staticMeshBinding: StaticMeshLibraryBinding = bindStaticMeshLibraryMaterials({ scene, load: staticMeshMaterials, sessionSeed,
+  const levelBrightness = rebuildLevelBrightness(model.hourly.lightActors.levelInfos);
+  const hardwareLighting = createStaticMeshHardwareLighting({ visibility,
+    scene: createStaticMeshHardwareScene(model.hourly.staticMeshHardwareReceivers, model.hourly.lightActors.lights, visibility?.partitionNodes ?? null),
+    colourOf: light => levelBrightness.status === "resolved"
+      ? staticMeshHardwareLightColour(light, levelBrightness.value, rebuildLightEnvironment(timeOfDay, presentationClock.levelSeconds)) : levelBrightness });
+  const staticMeshBinding: StaticMeshLibraryBinding = bindStaticMeshLibraryMaterials({ scene, load: staticMeshMaterials, sessionSeed, hardwareLighting,
     uniforms: materialUniforms, loadProgram: loadNativeMaterial, lightLists: model.hourly.staticMeshLightLists,
     actorAmbients: model.hourly.staticMeshActorAmbients, ordinaryLightRecords: staticMeshOrdinaryLightRecords(model.hourly.lightActors), hourlyLighting: staticMeshHourlyLighting,
     loadVertexStreams: loadStaticMeshVertexStreams });

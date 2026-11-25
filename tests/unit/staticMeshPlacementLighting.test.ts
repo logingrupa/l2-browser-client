@@ -8,7 +8,7 @@ import { Scene } from "@babylonjs/core/scene";
 import { hourlyLightingUnresolvedItems, staticMeshDrawnComposition } from "../../src/environment/model/nativeDrawLightingStates";
 import type { NativePlane } from "../../src/environment/model/nativePlane";
 import type { LoadedNativeMaterial } from "../../src/materials/ue2/babylon/loadNativeMaterial";
-import { FOG_DISABLED, instanceColourAttributeName } from "../../src/materials/ue2/babylon/material";
+import { FOG_DISABLED, hardwareLightDiffuseAttributeName, instanceColourAttributeName } from "../../src/materials/ue2/babylon/material";
 import { parseMaterialProgram } from "../../src/materials/ue2/model/materialProgram";
 import { compileMaterialStagePlan } from "../../src/materials/ue2/model/stagePlan";
 import {
@@ -30,6 +30,7 @@ import {
 import { staticMeshOrdinaryLightRecords, type StaticMeshOrdinaryLightRecords } from "../../src/scene/world/lighting/staticMeshOrdinaryLights";
 import { staticMeshPlacementSurfacesFixture } from "../support/staticMeshPlacementFixture";
 import { readStaticMeshAmbientFixtures, staticMeshAmbientFixtureOf, type StaticMeshAmbientFixture } from "../support/staticMeshAmbientFixtures";
+import { unstagedHardwareLighting, unstagedHardwareLightingReason } from "../support/unstagedHardwareLighting";
 
 const { pillar, fixtures } = readStaticMeshLightingFixtures();
 const ordinaryPillarCase = integratedFixtureOf(readOrdinaryStaticLightingFixtures(), pillar.actorExportIndex);
@@ -112,7 +113,7 @@ function pillarBinding(list: StaticMeshLightList | null, fixture: StaticMeshLigh
   const binding = bindStaticMeshLibraryMaterials({ scene, load: { listing: parsedListing, gap: null }, sessionSeed: 3,
     uniforms: () => ({ levelSeconds: 0, hour: fixture.hour, environmentType: 0, fog: FOG_DISABLED }), loadProgram: async materialId => loadedProgram(materialId),
     lightLists: { status: "staged", value: new Map(list === null ? [] : [[list.actorExportIndex, list]]) }, actorAmbients, ordinaryLightRecords,
-    hourlyLighting: () => frame.current, loadVertexStreams });
+    hourlyLighting: () => frame.current, hardwareLighting: unstagedHardwareLighting(), loadVertexStreams });
   releases.push(() => { binding.dispose(); scene.dispose(); engine.dispose(); });
   return { scene, binding, frame, loadVertexStreams };
 }
@@ -141,6 +142,18 @@ describe("static mesh hourly instance colour drawn per placement (RM-10)", () =>
     await f.binding.addChunk("chunk-1-2", [staticMeshPlacementSurfacesFixture(sourceActor, exportIndex, [mesh], fields)]);
     expect(f.binding.inspection().lighting).toMatchObject({ litPlacements: 1, unlitPlacementReasons: {} });
     fixtures[0]!.vertexIndices.forEach((vertex, position) => expect(instanceColourBytes(mesh, vertex)).toEqual([...fixtureRgb(fixtures[0]!, position), 255]));
+  });
+
+  it("names the unstaged hardware receivers on the probe and draws a zero hardware light diffuse", async () => {
+    const f = pillarBinding(pillarList());
+    const mesh = pillarMesh(f.scene, "pillar");
+    const { sourceActor, exportIndex, fields } = pillarPlacement();
+    await f.binding.addChunk("chunk-1-2", [staticMeshPlacementSurfacesFixture(sourceActor, exportIndex, [mesh], fields)]);
+    const { lighting } = f.binding.inspection();
+    expect(lighting.probes[0]!.hardware).toEqual({ slots: [], gaps: [], reason: unstagedHardwareLightingReason });
+    expect(lighting.hardwareDynamicLeafSet).toBe("every-leaf-no-frame");
+    const diffuse = mesh.geometry!.getVertexBuffer(hardwareLightDiffuseAttributeName)!.getWrapperBuffer().getData() as Float32Array;
+    expect(Array.from(diffuse).every(value => value === 0)).toBe(true);
   });
 
   it("draws actor 1219 instance 3919 with its RM-19 spotlight bytes from staged data when its hourly entry sets no vertex", async () => {

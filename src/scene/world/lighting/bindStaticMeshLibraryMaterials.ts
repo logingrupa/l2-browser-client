@@ -15,6 +15,8 @@ import type { StaticMeshLightList } from "./decodeHourlyLightingInputs";
 import type { StaticMeshActorAmbientResult } from "./decodeStaticMeshActorAmbients";
 import type { StagedLightingInput } from "./stagedLightingInput";
 import type { StaticMeshVertexStreams } from "./loadStaticMeshVertexStreams";
+import type { StaticMeshHardwareLighting, StaticMeshHardwarePlacement, StaticMeshHardwareProbe } from "./bindStaticMeshHardwareLighting";
+import type { DynamicLightLeafSet } from "./staticMeshHardwareDynamicLightLeaves";
 import type { RebuildLightEnvironment } from "./rebuildShadowLights";
 import { createStaticMeshInstanceColourGeometry, type StaticMeshInstanceColourGeometry } from "./staticMeshInstanceColourGeometry";
 import { resolveStaticMeshHourlyEntries, type StaticMeshHourlyEntry } from "./staticMeshLightCacheGate";
@@ -44,6 +46,8 @@ export interface StaticMeshPlacementLightingInspection {
   readonly ambient: RgbaBytes | null;
   readonly rebuildTrigger: { readonly status: "unresolved"; readonly reason: typeof staticMeshRebuildTriggerUnresolvedReason };
   readonly composition: typeof staticMeshDrawnComposition;
+  readonly hardwareDynamicLeafSet: DynamicLightLeafSet;
+  readonly hardwareRegathers: number;
   readonly probes: readonly StaticMeshLitPlacementProbe[];
 }
 
@@ -54,6 +58,7 @@ export interface StaticMeshLitPlacementProbe {
   readonly ambientSource: StaticMeshPlacementAmbient["source"];
   readonly ambient: RgbaBytes | null;
   readonly vertexZeroRgb: readonly [number, number, number];
+  readonly hardware: StaticMeshHardwareProbe;
 }
 
 export interface StaticMeshLibraryInspection {
@@ -83,6 +88,7 @@ export interface StaticMeshLibrarySettings {
   readonly actorAmbients: StagedLightingInput<ReadonlyMap<number, StaticMeshActorAmbientResult>>;
   readonly ordinaryLightRecords: StaticMeshOrdinaryLightRecords;
   readonly hourlyLighting: () => StaticMeshHourlyLightingFrame;
+  readonly hardwareLighting: StaticMeshHardwareLighting;
   readonly loadVertexStreams: (resource: string, sha256: string, bytes: number, signal: AbortSignal) => Promise<StaticMeshVertexStreams>;
 }
 
@@ -114,6 +120,7 @@ interface LitStaticMeshPlacement {
   readonly ambient: StaticMeshPlacementAmbient;
   readonly streams: StaticMeshVertexStreams;
   readonly geometries: readonly StaticMeshInstanceColourGeometry[];
+  readonly hardware: StaticMeshHardwarePlacement;
   vertexZeroRgb: readonly [number, number, number];
 }
 
@@ -257,7 +264,7 @@ export function bindStaticMeshLibraryMaterials(settings: StaticMeshLibrarySettin
     return { lit: { instance, ordinary: { gain: instance.gain, lights: ordinaryLights.value }, hourlyEntries: hourlyEntries.value } };
   };
   const placementLighting = async (surfaces: StaticMeshPlacementSurfaces, slots: ReadonlyMap<AbstractMesh, BoundStaticMeshSlot>):
-    Promise<{ readonly reason: string } | Omit<LitStaticMeshPlacement, "geometries" | "vertexZeroRgb"> & { readonly meshVertices: ReadonlyMap<Mesh, Uint32Array> }> => {
+    Promise<{ readonly reason: string } | Omit<LitStaticMeshPlacement, "geometries" | "hardware" | "vertexZeroRgb"> & { readonly meshVertices: ReadonlyMap<Mesh, Uint32Array> }> => {
     const join = staticMeshPlacementLightingJoin(settings.lightLists, settings.actorAmbients, surfaces.placement);
     if (join.status === "unlit") return { reason: join.reason };
     if (latchedFrame?.status !== "resolved") return { reason: heldReason ?? staticMeshRebuildTriggerUnresolvedReason };
@@ -305,8 +312,10 @@ export function bindStaticMeshLibraryMaterials(settings: StaticMeshLibrarySettin
           litMeshMaterials.set(mesh, (await nativeMaterialFor(slots.get(mesh)!.programMaterialId!, "vertex-modulate2x", lighting.ambient)).material);
           geometries.push(createStaticMeshInstanceColourGeometry(mesh, vertices));
         }
+        const hardware = settings.hardwareLighting.placement(lighting.placement.exportIndex, lighting.lit !== null, lighting.streams,
+          diffuse => { for (const geometry of geometries) geometry.writeHardwareLightDiffuse(diffuse); });
         const lit: LitStaticMeshPlacement = { placement: lighting.placement, lit: lighting.lit, ambient: lighting.ambient, streams: lighting.streams, geometries,
-          vertexZeroRgb: [0, 0, 0] };
+          hardware, vertexZeroRgb: [0, 0, 0] };
         colourPlacement(lit);
         litPlacements.push(lit);
       }
@@ -324,6 +333,7 @@ export function bindStaticMeshLibraryMaterials(settings: StaticMeshLibrarySettin
       chunks.delete(chunkId);
     },
     update(lightingDirty) {
+      settings.hardwareLighting.refresh([...chunks.values()].flatMap(chunk => chunk.litPlacements.map(lit => lit.hardware)));
       if (!lightingDirty && latchedFrame !== null) return;
       latchFrame();
       for (const chunk of chunks.values()) for (const lit of chunk.litPlacements) colourPlacement(lit);
@@ -340,8 +350,10 @@ export function bindStaticMeshLibraryMaterials(settings: StaticMeshLibrarySettin
         lastRebuildHour: latchedFrame?.status === "resolved" ? latchedFrame.sun.hour : null, heldReason,
         ambient: latchedAmbient(),
         rebuildTrigger: { status: "unresolved", reason: staticMeshRebuildTriggerUnresolvedReason }, composition: staticMeshDrawnComposition,
+        hardwareDynamicLeafSet: settings.hardwareLighting.dynamicLeafSet(), hardwareRegathers: settings.hardwareLighting.regatherCount(),
         probes: litPlacements.map(lit => ({ sourceActor: lit.placement.sourceActor, exportIndex: lit.placement.exportIndex, hasInstance: lit.lit !== null,
-          ambientSource: lit.ambient.source, ambient: lit.ambient.source === "render-data" ? lit.ambient.ambient : latchedAmbient(), vertexZeroRgb: lit.vertexZeroRgb }))
+          ambientSource: lit.ambient.source, ambient: lit.ambient.source === "render-data" ? lit.ambient.ambient : latchedAmbient(), vertexZeroRgb: lit.vertexZeroRgb,
+          hardware: { slots: lit.hardware.slots, gaps: lit.hardware.gaps, reason: lit.hardware.reason } }))
           .sort((left, right) => left.exportIndex - right.exportIndex) };
       return { gap: load.gap, lighting, meshCount: slots.length, statusCounts, slots: slotInspections(slots) };
     },

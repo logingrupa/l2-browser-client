@@ -24,6 +24,7 @@ import {
   enumValue, field, nodeReference, programOf, reviewedNode, swatchTextureNode, swatchTexturePng, syntheticSwatchProgram, syntheticUnportedProgram, textureImageFor,
   type FixtureProgram,
 } from "../support/materialProgramFixture";
+import { unstagedHardwareLighting } from "../support/unstagedHardwareLighting";
 
 const tileId = "20_21";
 const portedProgramSha256 = "a".repeat(64);
@@ -130,7 +131,7 @@ function librarySettings(f: ReturnType<typeof slotMeshes>, load: StaticMeshMater
   return { scene: f.scene, load, sessionSeed: 3, uniforms: materialUniforms, loadProgram: f.loadProgram,
     lightLists: { status: "unstaged", reason: "hourly-lighting-input-unstaged:SMLL.actorExportIndex" },
     actorAmbients: { status: "unstaged", reason: "hourly-lighting-input-unstaged:SMAZ.actorExportIndex" },
-    ordinaryLightRecords: { lightsByExportIndex: new Map(), levelInfos: [] }, hourlyLighting: unresolvedHourlyLighting,
+    ordinaryLightRecords: { lightsByExportIndex: new Map(), levelInfos: [] }, hourlyLighting: unresolvedHourlyLighting, hardwareLighting: unstagedHardwareLighting(),
     loadVertexStreams: () => Promise.reject(new Error("no vertex streams in this test")), ...fields };
 }
 

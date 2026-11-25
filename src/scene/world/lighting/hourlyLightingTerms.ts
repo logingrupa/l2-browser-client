@@ -9,6 +9,7 @@ import type { EnvironmentResult } from "../../../environment/model/nativeEnviron
 import { zeroPlane } from "../../../environment/model/nativePlane";
 import type { RgbBytes } from "../../../environment/model/sampleNativeTimeTables";
 import type { HourlyEnvironmentLighting } from "../worldTimeOfDay";
+import { staticMeshHardwareGaps } from "./staticMeshHardwareSlots";
 import { staticMeshLightingReasons } from "./staticMeshPlacementLighting";
 
 export type HourlyAmbientInspection =
@@ -34,6 +35,7 @@ export interface HourlyLightingTerms {
     readonly colour1: { readonly drawn: "white"; readonly condition: typeof staticMeshAuthoredColourCondition;
       readonly reasons: readonly ["static-mesh-colour-selector-unresolved", "d3d-device-live-state"]; readonly declaration: typeof staticMeshColourStreams.authoredColour };
     readonly serializedInstanceColour: "serialized instance colours are cache data, not the runtime result";
+    readonly hardwareLights: { readonly drawn: "baked-hardware-slot-diffuse"; readonly condition: string; readonly gaps: readonly string[] };
   };
   readonly actor: { readonly drawState: NativeDrawLightingState; readonly ambient: HourlyAmbientInspection };
   readonly bsp: { readonly drawState: NativeDrawLightingState;
@@ -55,6 +57,7 @@ const staticMeshInstanceColourCondition = "inferred from the D3D9 fixed-function
 const staticMeshAuthoredColourCondition = "both authored colour streams are white on every lit placement, so COLOR1 is 1 whatever the selector, device+0x4244 bit 0x02 or mesh+0x188 choose";
 const sunAffectedActorCondition = "an actor with bSunAffect (actor +0x13c bit 0, set by UpdateRenderData when a touched zone is sun-affected); other static mesh actors draw FColor(max touched-zone AmbientVector + AmbientGlow / 255) >> 1 (RM-20) and other actors are actor-unhourly-ambient-unresolved";
 const bspSunZoneAmbientCondition = "the TFACTOR of the Transient.ColorModifier0 wrapper on a BSP draw whose nodes all have a bSunAffect zone (LevelInfo fallback); it multiplies a non-ColorModifier root at MODULATE2X per node through the sun-affect vertex weight, and an authored ColorModifier colour wins over it; its alpha takes the unconfirmed default 255 of the live wrapper colour BGRA 120,120,120,255 (RM-21 r6 passes-r6.jsonl 2bf7bb4d), so ALPHAOP MODULATE leaves the drawn alpha as it is (RM-31; bsp-ambient-sampler-unreplayed, bsp-ambient-stage-order-unresolved)";
+const staticMeshHardwareLightsCondition = "RM-28 and RM-30: GatherReceiverLights 0x10687d00 over the actor Leaves (static Model.Lights segments, then the dynamic partition lists of the leaves the visibility walk reaches), the 0x10686430 importance, both native sorts, min(MaxLights, 8) reversed, the 0x1067a720 admission (no selected instance, or dyn +0x24 or +0x28), the D3DLIGHT9 fill 0x10024410 fitted fresh to the receiver sphere and the D3D9 fixed-function point light sum with inverse-transpose normals, baked per native vertex and added to COLOR0 and the ambient before the clamp and MODULATE2X; the sun keeps its slot but adds nothing until its hourly colour and direction are resolved";
 const { staticMeshSunTermLevelOfDetail } = HOURLY_LIGHTING_CONSTANTS;
 const deviceLiveState = (evidence: string): UnresolvedDeviceFact => ({ status: "unresolved", reason: "d3d-device-live-state", evidence });
 
@@ -96,6 +99,8 @@ export function hourlyLightingTerms(environment: HourlyEnvironmentLighting): Hou
       colour1: { drawn: "white", condition: staticMeshAuthoredColourCondition, reasons: ["static-mesh-colour-selector-unresolved", "d3d-device-live-state"],
         declaration: staticMeshColourStreams.authoredColour },
       serializedInstanceColour: "serialized instance colours are cache data, not the runtime result",
+      hardwareLights: { drawn: "baked-hardware-slot-diffuse", condition: staticMeshHardwareLightsCondition,
+        gaps: [staticMeshHardwareGaps.attenuationCache, staticMeshHardwareGaps.sunHourly, staticMeshHardwareGaps.dynamicLeavesCullingOff] },
     },
     actor: { drawState: nativeDrawLightingStates.actor,
       ambient: ambientInspection(environment.actorAmbient, sunAffectedActorCondition, hourlyAmbient => actorAmbientLight(hourlyAmbient, true)) },
@@ -106,7 +111,7 @@ export function hourlyLightingTerms(environment: HourlyEnvironmentLighting): Hou
       modulationOperation: globalModulationOperation,
       gl2Shader: deviceLiveState("GL2Shader on or off decides the static mesh shader-visibility path against the CPU rebuild path"),
       materialSourceBit: deviceLiveState("device+0x4244 bit 0x02 makes COLOR1 the diffuse and ambient material source, otherwise the material is white"),
-      lightList: deviceLiveState("the D3D light list the mesh and actor draws enable"),
+      lightList: deviceLiveState("the D3D light list the actor draws enable; static meshes take the RM-28 hardware slots"),
       seamlessTerrainAmbient: deviceLiveState("the inherited D3DRS_AMBIENT on the seamless fixed-function terrain path that runs EnableLighting(1, 1, 1)"),
       finalShaderColour: { status: "unresolved", reason: "d3d-programmable-composition",
         evidence: "the GL2Shader vertex and pixel equations are not decoded, so no surface claims a final framebuffer colour" },

@@ -1,0 +1,137 @@
+import { fillDirect3dLightRecord, type Direct3dLightRecord } from "../../../environment/model/direct3dLightRecordFill";
+import { fixedFunctionDiffuseSum, inverseTransposeNormal, rowVectorTransform, type LinearRows } from "../../../environment/model/fixedFunctionVertexLighting";
+import { resolvedResult, type NativeVector3 } from "../../../environment/model/lightmapRebuild/lightmapRebuildTypes";
+import type { NativePlane } from "../../../environment/model/nativePlane";
+import { gatherStaticMeshHardwareLights } from "../../../environment/model/staticMeshHardwareLightGather";
+import { isSpotLightEffect, staticMeshHardwareLightImportance, sunLightEffect } from "../../../environment/model/staticMeshHardwareLightImportance";
+import { STATIC_MESH_HARDWARE_LIGHTING_CONSTANTS } from "../../../environment/model/staticMeshHardwareLightingEngineConstants";
+import { admittedHardwareSlotLights, selectStaticMeshHardwareLights } from "../../../environment/model/staticMeshHardwareLightSelection";
+import type { StaticMeshHardwareReceiver, StaticMeshHardwareReceivers } from "./decodeStaticMeshHardwareReceivers";
+import type { TileLightActorRecord } from "./lightmapRebuildActors";
+import type { RebuildFieldResult } from "./rebuildFieldReaders";
+import type { StagedLightingInput } from "./stagedLightingInput";
+import { dynamicLightsByLeaf, type HardwarePartitionNodes } from "./staticMeshHardwareDynamicLightLeaves";
+import { isSeededDynamicLight, resolveStaticMeshHardwareLights, type ScoredStaticMeshHardwareLight, type StaticMeshHardwareLight } from "./staticMeshHardwareLights";
+
+export const staticMeshHardwareGaps = {
+  attenuationCache: "static-mesh-hardware-light-attenuation-cache",
+  sunHourly: "static-mesh-hardware-sun-hourly-unresolved",
+  dynamicLeavesCullingOff: "static-mesh-hardware-dynamic-leaves-culling-off",
+  dynamicSeedCapOrder: "static-mesh-hardware-dynamic-seed-cap-order-unresolved",
+} as const;
+
+export const staticMeshHardwareReasons = {
+  receiverAbsent: "static-mesh-hardware-receiver-absent",
+  receiverUnresolved: "static-mesh-hardware-receiver-unresolved",
+  partitionNodesMismatch: "static-mesh-hardware-partition-nodes-mismatch",
+  partitionNodesAbsent: "static-mesh-hardware-partition-nodes-absent",
+  lightRecordAbsentPrefix: "static-mesh-hardware-light-record-absent:",
+  spotLightUnported: "static-mesh-hardware-spot-light-unported",
+  zeroProfileUnresolved: "static-mesh-hardware-light-zero-profile-unresolved",
+  sunUnlitCheckUnresolved: "static-mesh-hardware-sun-occlusion-trace-unported",
+} as const;
+
+export interface StaticMeshHardwareScene {
+  readonly receivers: StaticMeshHardwareReceivers;
+  readonly lights: ReadonlyMap<number, RebuildFieldResult<StaticMeshHardwareLight>>;
+  readonly dynamicByLeaf: readonly (readonly StaticMeshHardwareLight[])[];
+  readonly seededCount: number;
+}
+
+export type StaticMeshHardwareSlots =
+  | { readonly status: "resolved"; readonly slots: readonly ScoredStaticMeshHardwareLight[]; readonly gaps: readonly string[] }
+  | { readonly status: "unresolved"; readonly reason: string };
+
+export interface StaticMeshHardwareBakeInput {
+  readonly receiver: StaticMeshHardwareReceiver;
+  readonly slots: readonly ScoredStaticMeshHardwareLight[];
+  readonly nativePositions: Float32Array;
+  readonly nativeNormals: Float32Array;
+  readonly colourOf: (light: StaticMeshHardwareLight) => RebuildFieldResult<NativePlane>;
+}
+
+const staticMeshDrawType = 8;
+const unselectedLevelOfDetail = -1;
+const halfColourType = 1;
+const vectorComponents = 3;
+const { gatherCandidateLimit, specialLitSphereRadius } = STATIC_MESH_HARDWARE_LIGHTING_CONSTANTS;
+
+export function createStaticMeshHardwareScene(staged: StagedLightingInput<StaticMeshHardwareReceivers>, lightActors: readonly TileLightActorRecord[],
+  partitionNodes: HardwarePartitionNodes | null): RebuildFieldResult<StaticMeshHardwareScene> {
+  if (staged.status !== "staged") return { status: "unresolved", reason: staged.reason };
+  if (partitionNodes === null) return { status: "unresolved", reason: staticMeshHardwareReasons.partitionNodesAbsent };
+  const receivers = staged.value;
+  if (partitionNodes.leafCount !== receivers.leafCount) return { status: "unresolved", reason: staticMeshHardwareReasons.partitionNodesMismatch };
+  const lights = resolveStaticMeshHardwareLights(lightActors);
+  const seeded = [...lights.values()].flatMap(light => light.status === "resolved" && isSeededDynamicLight(light.value) ? [light.value] : []);
+  return resolvedResult({ receivers, lights, dynamicByLeaf: dynamicLightsByLeaf(partitionNodes, seeded), seededCount: seeded.length });
+}
+
+function staticLeafLights(scene: StaticMeshHardwareScene, leaves: Int32Array): RebuildFieldResult<ReadonlyMap<number, readonly StaticMeshHardwareLight[]>> {
+  const byLeaf = new Map<number, StaticMeshHardwareLight[]>();
+  for (const leaf of leaves) {
+    const lights: StaticMeshHardwareLight[] = [];
+    for (const exportIndex of scene.receivers.leafLights(leaf)) {
+      const light = scene.lights.get(exportIndex);
+      if (light === undefined) return { status: "unresolved", reason: `${staticMeshHardwareReasons.lightRecordAbsentPrefix}${exportIndex}` };
+      if (light.status !== "resolved") return light;
+      lights.push(light.value);
+    }
+    byLeaf.set(leaf, lights);
+  }
+  return resolvedResult(byLeaf);
+}
+
+export function staticMeshHardwareSlotsOf(scene: StaticMeshHardwareScene, actorExportIndex: number, selectedInstance: boolean, leafReached: (leaf: number) => boolean):
+  StaticMeshHardwareSlots {
+  const receiver = scene.receivers.receivers.get(actorExportIndex);
+  if (receiver === undefined) return { status: "unresolved", reason: staticMeshHardwareReasons.receiverAbsent };
+  if (receiver === null) return { status: "unresolved", reason: staticMeshHardwareReasons.receiverUnresolved };
+  const staticLights = staticLeafLights(scene, receiver.leaves);
+  if (staticLights.status !== "resolved") return staticLights;
+  const { flags } = receiver;
+  const candidates = gatherStaticMeshHardwareLights({ sphere: receiver.sphere, leaves: Array.from(receiver.leaves), specialLit: flags.specialLit,
+    useDynamicLights: flags.useDynamicLights, unlit: false,
+    staticPassSkipped: receiver.drawType === staticMeshDrawType && flags.static && !flags.lightChanged && selectedInstance }, {
+    staticLights: leaf => staticLights.value.get(leaf)!,
+    dynamicLights: leaf => leafReached(leaf) ? scene.dynamicByLeaf[leaf]! : null,
+  });
+  if (flags.unlitCheck && candidates.some(light => light.effect === sunLightEffect)) return { status: "unresolved", reason: staticMeshHardwareReasons.sunUnlitCheckUnresolved };
+  const scored = candidates.map(light => ({ ...light, score: staticMeshHardwareLightImportance(light, receiver.sphere, false) }));
+  const slots = admittedHardwareSlotLights(selectStaticMeshHardwareLights(scored, receiver.maxLights),
+    { maxLights: receiver.maxLights, selectedInstance, selectedLevelOfDetail: unselectedLevelOfDetail });
+  if (slots.some(light => isSpotLightEffect(light.effect))) return { status: "unresolved", reason: staticMeshHardwareReasons.spotLightUnported };
+  const gaps = [...(slots.some(light => light.effect !== sunLightEffect) ? [staticMeshHardwareGaps.attenuationCache] : []),
+    ...(slots.some(light => light.effect === sunLightEffect) ? [staticMeshHardwareGaps.sunHourly] : []),
+    ...(scene.seededCount > gatherCandidateLimit.value ? [staticMeshHardwareGaps.dynamicSeedCapOrder] : [])];
+  return { status: "resolved", slots, gaps };
+}
+
+function fillSphere(receiver: StaticMeshHardwareReceiver): NativePlane {
+  const { sphere, flags } = receiver;
+  return flags.specialLit && !flags.staticLighting ? [sphere[0], sphere[1], sphere[2], specialLitSphereRadius.value] : sphere;
+}
+
+const rowsOf = (matrix: Float32Array): LinearRows => [[matrix[0]!, matrix[1]!, matrix[2]!], [matrix[4]!, matrix[5]!, matrix[6]!], [matrix[8]!, matrix[9]!, matrix[10]!]];
+const vectorAt = (components: Float32Array, vertex: number): NativeVector3 =>
+  [components[vertex * vectorComponents]!, components[vertex * vectorComponents + 1]!, components[vertex * vectorComponents + 2]!];
+
+export function bakeStaticMeshHardwareDiffuse(input: StaticMeshHardwareBakeInput): RebuildFieldResult<Float32Array> {
+  const records: Direct3dLightRecord[] = [];
+  for (const light of input.slots) {
+    if (light.effect === sunLightEffect) continue;
+    const colour = input.colourOf(light);
+    if (colour.status !== "resolved") return colour;
+    const fill = fillDirect3dLightRecord({ ...light, colour: colour.value }, halfColourType, true, fillSphere(input.receiver));
+    if (fill.status !== "filled") return { status: "unresolved", reason: staticMeshHardwareReasons.zeroProfileUnresolved };
+    records.push(fill.record);
+  }
+  const vertexCount = input.nativePositions.length / vectorComponents, diffuse = new Float32Array(input.nativePositions.length);
+  if (records.length === 0) return resolvedResult(diffuse);
+  const rows = rowsOf(input.receiver.localToWorld), origin: NativeVector3 = [input.receiver.localToWorld[12]!, input.receiver.localToWorld[13]!, input.receiver.localToWorld[14]!];
+  for (let vertex = 0; vertex < vertexCount; vertex += 1) {
+    diffuse.set(fixedFunctionDiffuseSum(records, rowVectorTransform(rows, origin, vectorAt(input.nativePositions, vertex)),
+      inverseTransposeNormal(rows, vectorAt(input.nativeNormals, vertex))), vertex * vectorComponents);
+  }
+  return resolvedResult(diffuse);
+}

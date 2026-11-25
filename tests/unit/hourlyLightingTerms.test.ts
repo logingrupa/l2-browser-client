@@ -38,6 +38,9 @@ describe("hourlyLightingTerms", () => {
     expect(terms.staticMesh.colour0.condition).not.toContain("uniform scale");
     expect(terms.staticMesh.colour1).toMatchObject({ drawn: "white", reasons: ["static-mesh-colour-selector-unresolved", "d3d-device-live-state"] });
     expect(terms.dynamicLights).toEqual({ applied: false, reasons: ["d3d-device-live-state", "ma-temporal-light-types"] });
+    expect(terms.staticMesh.hardwareLights).toMatchObject({ drawn: "baked-hardware-slot-diffuse",
+      gaps: ["static-mesh-hardware-light-attenuation-cache", "static-mesh-hardware-sun-hourly-unresolved", "static-mesh-hardware-dynamic-leaves-culling-off"] });
+    expect(terms.staticMesh.hardwareLights.condition).toContain("min(MaxLights, 8)");
     expect(terms.device.modulationOperation).toMatchObject({ imageDefaultOpcode: 5, status: "unresolved", reason: "d3d-device-live-state" });
     for (const fact of [terms.device.gl2Shader, terms.device.materialSourceBit, terms.device.lightList, terms.device.seamlessTerrainAmbient]) {
       expect(fact).toMatchObject({ status: "unresolved", reason: "d3d-device-live-state" });
