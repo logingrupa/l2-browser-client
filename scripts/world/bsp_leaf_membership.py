@@ -39,6 +39,10 @@ def leaf_for_point(model, point):
         node = model.nodes[child]
 
 
+def point_region_leaves(model, point):
+    leaf = leaf_for_point(model, point).leaf
+    return () if leaf == INDEX_NONE else (leaf,)
+
 def box_center_and_extent(world_box):
     extent = tuple(f32(f32(world_box[3 + axis] - world_box[axis]) * 0.5) for axis in range(3))
     return tuple(f32(world_box[axis] + extent[axis]) for axis in range(3)), extent

@@ -24,7 +24,7 @@ from world.map_emitter_step import (MAP_EMITTER_STEP_ALGORITHM_VERSION, MAP_EMIT
 from world.raw_map_step import read_tile_map_lock_record
 from world.struct_property_tag_rules import read_struct_property_tag_rules
 from world.tile_manifest_step import tile_resources
-from world.visibility_members import MAP_EMITTER_MEMBER_KIND, map_emitter_members
+from world.visibility_members import MAP_EMITTER_MEMBER_KIND, MEMBER_SKY_FLAG, map_emitter_members
 
 TILE_ID = '00_00'
 SOURCE_IDENTITY = {'path': f'maps/{TILE_ID}.unr', 'sha256': hashlib.sha256(b'synthetic emitter tile').hexdigest()}
@@ -200,18 +200,18 @@ class MapEmitterUnitConfigTests(unittest.TestCase):
 
 
 class MapEmitterMembershipTests(unittest.TestCase):
-    def test_the_visibility_resource_lists_each_emitter_placement_with_its_leaf_and_zone_membership_and_one_on_a_plane_touches_both_sides(self):
+    def test_each_emitter_placement_takes_the_point_region_leaf_of_its_origin_so_one_on_a_plane_takes_the_front_leaf_and_a_solid_origin_none(self):
         product = {'placements': [{'id': f'interlude:{TILE_ID}.Emitter7', 'exportIndex': 3, 'origin': [25.0, 10.0, 25.0]},
-                                  {'id': f'interlude:{TILE_ID}.Emitter2', 'exportIndex': 4, 'origin': [50.0, 10.0, 25.0]}]}
+                                  {'id': f'interlude:{TILE_ID}.Emitter2', 'exportIndex': 4, 'origin': [50.0, 10.0, 25.0]},
+                                  {'id': f'interlude:{TILE_ID}.Emitter9', 'exportIndex': 5, 'origin': [25.0, 10.0, -5.0]}]}
         members = map_emitter_members(room_model(), product, frozenset({2}))
-        self.assertEqual([(member.kind, member.leaves, member.zone_set) for member in members],
-                         [(MAP_EMITTER_MEMBER_KIND, (0,), 1 << 1), (MAP_EMITTER_MEMBER_KIND, (0, 1), (1 << 1) | (1 << 2))])
+        self.assertEqual([(member.kind, member.flags, member.leaves, member.zone_set) for member in members],
+                         [(MAP_EMITTER_MEMBER_KIND, 0, (0,), 1 << 1), (MAP_EMITTER_MEMBER_KIND, MEMBER_SKY_FLAG, (1,), 1 << 2), (MAP_EMITTER_MEMBER_KIND, 0, (), 0)])
         node_ranges = [{'chunk': 0, 'node': 0, 'primitive': 0, 'firstIndex': 0, 'indexCount': 6}]
         arrays, _, counts = tile_visibility_payload(room_model(), ROOM_ZONES, RULES, node_ranges, members)
         by_name = {array.name: array for array in arrays}
         self.assertEqual((counts['members'], by_name['MEMB.kind'].values, by_name['MEMB.leafStart'].values, by_name['MEMB.leaves'].values),
-                         (2, (1, 1), (0, 1, 3), (0, 0, 1)))
-
+                         (3, (1, 1, 1), (0, 1, 2, 2), (0, 1)))
 
 if __name__ == '__main__':
     unittest.main()

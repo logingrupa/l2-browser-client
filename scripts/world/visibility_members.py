@@ -3,7 +3,7 @@ from typing import NamedTuple
 
 from native_catalog.ue2 import FormatError
 from native_store.glb_container import glb_document_and_binary
-from world.bsp_leaf_membership import box_leaves, leaf_for_point, zone_set_of_leaves
+from world.bsp_leaf_membership import box_leaves, leaf_for_point, point_region_leaves, zone_set_of_leaves
 from world.gltf_builder import GLTF_FLOAT_COMPONENT
 from world.static_collision_sources import GLTF_TO_SOURCE_AXIS_ORDER, GLTF_TO_SOURCE_UNITS, accessor_rows
 from world.static_placement import static_matrix, resolved_static_values
@@ -13,7 +13,7 @@ MAP_EMITTER_MEMBER_KIND = 1
 MEMBER_KIND_NAMES = {STATIC_MESH_MEMBER_KIND: 'static-mesh', MAP_EMITTER_MEMBER_KIND: 'map-emitter'}
 MEMBER_SKY_FLAG = 1
 MEMBER_UNBOUNDED_FLAG = 2
-ZERO_EXTENT = (0.0, 0.0, 0.0)
+UNBOUNDED_MEMBER_CENTER = (0.0, 0.0, 0.0)
 
 
 class VisibilityMember(NamedTuple):
@@ -57,19 +57,22 @@ def placed_box(bounds, rows, margin):
     return center, half_extent
 
 
-def located_member(model, member_id, kind, export_index, center, half_extent, sky_zones):
-    leaves = tuple(sorted(set(box_leaves(model, center, half_extent))))
+def located_member(model, member_id, kind, export_index, center, leaves, sky_zones):
     sky = leaf_for_point(model, center).zone in sky_zones
     return VisibilityMember(member_id, kind, export_index, MEMBER_SKY_FLAG if sky else 0, center, zone_set_of_leaves(model, leaves), leaves)
 
 
 def unbounded_member(member_id, kind, export_index):
-    return VisibilityMember(member_id, kind, export_index, MEMBER_UNBOUNDED_FLAG, ZERO_EXTENT, 0, ())
+    return VisibilityMember(member_id, kind, export_index, MEMBER_UNBOUNDED_FLAG, UNBOUNDED_MEMBER_CENTER, 0, ())
+
+
+def map_emitter_member(model, placement, sky_zones):
+    origin = tuple(placement['origin'])
+    return located_member(model, placement['id'], MAP_EMITTER_MEMBER_KIND, placement['exportIndex'], origin, point_region_leaves(model, origin), sky_zones)
 
 
 def map_emitter_members(model, map_emitters, sky_zones):
-    return [located_member(model, placement['id'], MAP_EMITTER_MEMBER_KIND, placement['exportIndex'], tuple(placement['origin']), ZERO_EXTENT, sky_zones)
-            for placement in map_emitters['placements']]
+    return [map_emitter_member(model, placement, sky_zones) for placement in map_emitters['placements']]
 
 
 def static_mesh_placements(static_meshes):
@@ -88,5 +91,6 @@ def static_mesh_members(model, static_meshes, actors_by_object, class_defaults, 
         if placement['modelId'] not in bounds_of_model:
             bounds_of_model[placement['modelId']] = static_mesh_source_bounds(model_glb_of_id(placement['modelId']))
         center, half_extent = placed_box(bounds_of_model[placement['modelId']], rows, margin)
-        members.append(located_member(model, placement['id'], STATIC_MESH_MEMBER_KIND, placement['exportIndex'], center, half_extent, sky_zones))
+        leaves = tuple(sorted(set(box_leaves(model, center, half_extent))))
+        members.append(located_member(model, placement['id'], STATIC_MESH_MEMBER_KIND, placement['exportIndex'], center, leaves, sky_zones))
     return members
