@@ -21,7 +21,10 @@ import type { NativeBspNodeRange, NativeBspSection } from "../../src/scene/world
 import type { WorldEnvironmentSample } from "../../src/scene/world/worldTimeOfDay";
 import { fixtureNumber, readHourlyLightingFixtures } from "../support/hourlyLightingFixtures";
 import { inThreadLightmapRebuild, planSectionsWithoutComposition } from "../support/lightmapRebuildFixture";
-import { swatchTexturePng, syntheticSwatchProgram, textureImageFor } from "../support/materialProgramFixture";
+import {
+  combinerChainAtCompileDepthLimit, swatchTexturePng, syntheticCombinerChainProgram, syntheticSwatchProgram, textureImageFor, type FixtureProgram, type FixtureTextureImage,
+} from "../support/materialProgramFixture";
+import { waterSectionFinalBlendDiagnosticReason } from "../../src/scene/world/lighting/bspSectionDraw";
 import { hourSetSlotCount, sharedSectionArrays, sharedSectionShelteredNode, sharedSectionSunNode, tileLightingPayload } from "../support/tileLightingFixture";
 import { emptyPartitionNodes } from "../support/emptyPartitionNodes";
 
@@ -83,9 +86,9 @@ function visibilityStub(listedChunkOrdinal: number): VisibilityStub {
   return stub;
 }
 
-function swatchMaterial(): LoadedNativeMaterial {
+function swatchMaterial(programFixture: (image: FixtureTextureImage) => FixtureProgram = syntheticSwatchProgram): LoadedNativeMaterial {
   const swatchImage = textureImageFor(swatchTexturePng());
-  const program = parseMaterialProgram(JSON.parse(JSON.stringify(syntheticSwatchProgram(swatchImage))));
+  const program = parseMaterialProgram(JSON.parse(JSON.stringify(programFixture(swatchImage))));
   return { materialId: "ef".repeat(32), program, plan: compileMaterialStagePlan(program),
     texturePixels: new Map([[swatchImage.sha256, { width: 4, height: 4, rgba: new Uint8Array(64).fill(255) }]]), textureMipChains: new Map() };
 }
@@ -101,10 +104,11 @@ function sharedSectionMeshes(scene: Scene, materialId: string): Mesh[] {
   });
 }
 
-async function bindSharedSection(chunkOrdinal: number, visibility: TileLightingVisibility | null, chunkSections: readonly NativeBspSection[] = sections) {
+async function bindSharedSection(chunkOrdinal: number, visibility: TileLightingVisibility | null, chunkSections: readonly NativeBspSection[] = sections,
+  loaded = swatchMaterial()) {
   const scene = new Scene(new NullEngine());
   scenes.push(scene);
-  const loaded = swatchMaterial(), meshes = sharedSectionMeshes(scene, loaded.materialId);
+  const meshes = sharedSectionMeshes(scene, loaded.materialId);
   let hour = 0;
   const binding = bindTileLighting({ scene, model: sharedSectionModel(undefined, chunkOrdinal), sessionSeed: 1, environment: () => environmentAtHour(hour),
     levelSeconds: () => 0, fog: () => FOG_DISABLED, visibility, bspAmbient: () => hourlyEnvironmentAt(hour).bspAmbient, sceneCull: () => null, loadProgram: async () => loaded,
@@ -203,6 +207,16 @@ describe("bindTileLighting sun affect per frame", () => {
     expect([mixed, indoor, ordinary].map(section => [section!.water, section!.materialRoute, section!.reasons.includes(waterReflectionRouteOptionPendingReason)]))
       .toEqual([[true, "section-material", true], [true, "water-final-blend", true], [false, "section-material", false]]);
     expect(indoor!.nodeSets).toMatchObject([{ sunZone: false, sunZoneAmbient: false, nodeCount: 1 }]);
+    binding.dispose();
+  });
+
+  it("names a water section a library diagnostic, unbound, when its FinalBlend-wrapped program does not compile", async () => {
+    const deepChain = swatchMaterial(image => syntheticCombinerChainProgram(image, combinerChainAtCompileDepthLimit));
+    const { binding } = await bindSharedSection(0, null, sections.map(section => section.primitive === 1 ? { ...section, water: true } : section), deepChain);
+    const [shared, indoor] = binding.inspection().sections;
+    expect(indoor).toMatchObject({ water: true, status: "library-diagnostic", nodeSets: [],
+      reasons: [`${waterSectionFinalBlendDiagnosticReason}:material-graph-depth-exceeds:64`, waterReflectionRouteOptionPendingReason] });
+    expect(shared).toMatchObject({ water: false, status: "library-compiled" });
     binding.dispose();
   });
 

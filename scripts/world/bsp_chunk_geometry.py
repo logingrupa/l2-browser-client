@@ -284,14 +284,21 @@ def node_texture_coordinates(model, surface, points, mapping_size):
     return [list(pair) for pair in zip(*coordinates_by_axis)]
 
 
-def piece_geometry(model, piece, material, first_vertex):
+def heights_blended_from_snapped_corners(clipped_positions, snapped_points, vertex_sources):
+    snapped_heights = blended_vertex_values([(point[SOURCE_FRAME_Z_AXIS],) for point in snapped_points], vertex_sources)
+    return [(position[0], position[1], height) for position, (height,) in zip(clipped_positions, snapped_heights)]
+
+
+def piece_geometry(model, piece, material, first_vertex, water_snap):
     node = model.nodes[piece.node]
     points = node_source_polygon(model, node)
+    drawn_points = points if water_snap is None else [water_snapped_point(point, water_snap) for point in points]
     node_uvs = None if material.mapping_size is None else node_texture_coordinates(model, model.surfs[node.i_surf], points, material.mapping_size)
     if piece.triangles is None:
-        return points, node_uvs, fan_triangle_indices(points, node.plane[:3], first_vertex, piece.node), None
+        return drawn_points, node_uvs, fan_triangle_indices(points, node.plane[:3], first_vertex, piece.node), None
     vertex_sources = piece_vertex_sources(piece)
-    vertex_positions = [vertex.position for triangle in piece.triangles for vertex in triangle.vertices]
+    clipped_positions = [vertex.position for triangle in piece.triangles for vertex in triangle.vertices]
+    vertex_positions = clipped_positions if water_snap is None else heights_blended_from_snapped_corners(clipped_positions, drawn_points, vertex_sources)
     vertex_uvs = None if node_uvs is None else blended_vertex_values(node_uvs, vertex_sources)
     return vertex_positions, vertex_uvs, piece_fan_indices(piece, first_vertex), vertex_sources
 
@@ -301,10 +308,10 @@ def section_geometry(model, section, material, primitive, node_ranges, water_sna
     for piece in section.pieces:
         node = model.nodes[piece.node]
         first_vertex, first_index = len(positions), len(indices)
-        vertex_positions, vertex_uvs, piece_indices, vertex_sources = piece_geometry(model, piece, material, first_vertex)
+        vertex_positions, vertex_uvs, piece_indices, vertex_sources = piece_geometry(model, piece, material, first_vertex, water_snap)
         indices.extend(piece_indices)
         for position in vertex_positions:
-            positions.append(source_point_to_scene(position if water_snap is None else water_snapped_point(position, water_snap)))
+            positions.append(source_point_to_scene(position))
             normals.append([f32(node.plane[axis]) for axis in SOURCE_FRAME_AXIS_ORDER])
         if vertex_uvs is not None:
             uvs.extend(vertex_uvs)

@@ -13,7 +13,7 @@ export function sectionNodeCountsOf(plan: LightmapSectionPlan): SectionNodeCount
   return null;
 }
 
-export function wrappedSunNodesInFrame(visibility: TileLightingVisibility | null, chunkOrdinal: number, draw: BspSectionDraw | null): number {
+export function wrappedSunNodesInFrame(visibility: TileLightingVisibility | null, chunkOrdinal: number, draw: Pick<BspSectionDraw, "wrappedSunNodes"> | null): number {
   if (draw === null) return 0;
   if (visibility === null) return draw.wrappedSunNodes.length;
   return draw.wrappedSunNodes.filter(node => visibility.nodeRangeVisible(chunkOrdinal, node)).length;

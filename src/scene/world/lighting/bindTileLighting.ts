@@ -16,7 +16,7 @@ import type { BspAmbientResult } from "../../../environment/model/nativeEnvironm
 import type { RgbBytes } from "../../../environment/model/sampleNativeTimeTables";
 import type { DrawCullMode, SceneCullMode } from "../../../shared/drawCullMode";
 import { bspStageColourOperation } from "./bspDrawStage";
-import { drawnSectionMaterial, planBspSectionDraw, type BspNodeSetDraw, type BspSectionDraw, type BspSectionMaterialRoute, type SectionSunNodes } from "./bspSectionDraw";
+import { isBspSectionDrawRefusal, planBspSectionDraw, type BspNodeSetDraw, type BspSectionDraw, type BspSectionMaterialRoute, type SectionSunNodes } from "./bspSectionDraw";
 import { waterReflectionRouteOptionPendingReason } from "../../../materials/ue2/model/waterSectionFinalBlend";
 import { sectionNodeCountsOf, wrappedSunNodesInFrame } from "./bspSectionNodeCounts";
 import { bspLightmapSlot } from "../../../environment/model/bspLightmapSelection";
@@ -291,13 +291,11 @@ export function bindTileLighting(settings: TileLightingSettings): TileLightingBi
     const loaded = await programFor(programMaterialId, signal);
     if (loaded.plan.status === "diagnostic") return unbound("library-diagnostic", loaded.plan.reasons);
     const draw = planBspSectionDraw(loaded, loaded.plan, plan, model.sectionPolyFlags, mesh.getTotalIndices(), water);
-    if (typeof draw === "string") return unbound("lighting-gap", [draw]);
-    const drawn = drawnSectionMaterial(loaded, loaded.plan, draw.materialRoute);
-    if (typeof drawn === "string") return unbound("library-diagnostic", [drawn]);
+    if (isBspSectionDrawRefusal(draw)) return unbound(draw.refusal, [draw.reason]);
     const colourOperation = plan.kind === "lightmapped" ? bspStageColourOperation(loaded) : null;
     const lighting = colourOperation === null ? "unlit" : lightmapLightingFor(colourOperation);
     const nodeSetMaterials = draw.nodeSets.map(nodeSet => ({ nodeSet, appliedCull: nodeSet.options.cull,
-      nativeMaterial: createNativeMaterial(scene, drawn.loaded, { sessionSeed: settings.sessionSeed, lighting, bspDraw: nodeSet.options }) }));
+      nativeMaterial: createNativeMaterial(scene, draw.material.loaded, { sessionSeed: settings.sessionSeed, lighting, bspDraw: nodeSet.options }) }));
     const disposeNodeSetMaterials = () => { for (const { nativeMaterial } of nodeSetMaterials) nativeMaterial.dispose(); };
     const diagnostic = nodeSetMaterials.map(({ nativeMaterial }) => nativeMaterial.inspect()).find(inspected => inspected.status !== "compiled");
     if (diagnostic !== undefined) { disposeNodeSetMaterials(); return unbound("library-diagnostic", diagnostic.reasons); }

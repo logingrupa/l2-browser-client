@@ -22,13 +22,26 @@ export interface BspIndexRun {
   readonly indexCount: number;
 }
 
+export interface DrawnSectionMaterial {
+  readonly loaded: LoadedNativeMaterial;
+  readonly plan: CompiledMaterialStagePlan;
+}
+
 export interface BspSectionDraw {
   readonly sunNodes: SectionSunNodes;
   readonly materialRoute: BspSectionMaterialRoute;
+  readonly material: DrawnSectionMaterial;
   readonly nodeSets: readonly BspNodeSetDraw[];
   readonly indexRuns: readonly BspIndexRun[];
   readonly wrappedSunNodes: readonly number[];
   readonly reasons: readonly string[];
+}
+
+export type BspSectionDrawRefusalStatus = "lighting-gap" | "library-diagnostic";
+
+export interface BspSectionDrawRefusal {
+  readonly refusal: BspSectionDrawRefusalStatus;
+  readonly reason: string;
 }
 
 export const renderSectionOutsidePayloadReason = "lighting-render-section-outside-payload";
@@ -67,15 +80,19 @@ function sectionMaterialRoute(waterSurface: boolean, sunNodes: SectionSunNodes):
   return waterSurface && sunNodes !== "some-nodes" ? "water-final-blend" : "section-material";
 }
 
-export interface DrawnSectionMaterial {
-  readonly loaded: LoadedNativeMaterial;
-  readonly plan: CompiledMaterialStagePlan;
+function lightingGap(reason: string): BspSectionDrawRefusal {
+  return { refusal: "lighting-gap", reason };
 }
 
-export function drawnSectionMaterial(loaded: LoadedNativeMaterial, stagePlan: CompiledMaterialStagePlan, route: BspSectionMaterialRoute): DrawnSectionMaterial | string {
+export function isBspSectionDrawRefusal<Planned extends object>(planned: Planned | BspSectionDrawRefusal): planned is BspSectionDrawRefusal {
+  return "refusal" in planned;
+}
+
+function drawnSectionMaterial(loaded: LoadedNativeMaterial, stagePlan: CompiledMaterialStagePlan, route: BspSectionMaterialRoute): DrawnSectionMaterial | BspSectionDrawRefusal {
   if (route === "section-material") return { loaded, plan: stagePlan };
   const program = wrapProgramInWaterSectionFinalBlend(loaded.program), plan = compileMaterialStagePlan(program);
-  return plan.status === "compiled" ? { loaded: { ...loaded, program, plan }, plan } : `${waterSectionFinalBlendDiagnosticReason}:${plan.reasons.join("|")}`;
+  if (plan.status === "compiled") return { loaded: { ...loaded, program, plan }, plan };
+  return { refusal: "library-diagnostic", reason: `${waterSectionFinalBlendDiagnosticReason}:${plan.reasons.join("|")}` };
 }
 
 function indexRunsOf(ranges: readonly SectionNodeIndexRange[], nodeSets: readonly BspNodeSetDraw[]): BspIndexRun[] {
@@ -99,13 +116,13 @@ function indexRunsTileSection(runs: readonly BspIndexRun[], sectionIndexCount: n
 }
 
 export function planBspSectionDraw(loaded: LoadedNativeMaterial, stagePlan: CompiledMaterialStagePlan, plan: DrawnSectionPlan, sectionPolyFlags: Uint32Array,
-  sectionIndexCount: number, waterSurface: boolean): BspSectionDraw | string {
-  if (plan.nativeRenderSection < 0 || plan.nativeRenderSection >= sectionPolyFlags.length) return `${renderSectionOutsidePayloadReason}:${plan.nativeRenderSection}`;
+  sectionIndexCount: number, waterSurface: boolean): BspSectionDraw | BspSectionDrawRefusal {
+  if (plan.nativeRenderSection < 0 || plan.nativeRenderSection >= sectionPolyFlags.length) return lightingGap(`${renderSectionOutsidePayloadReason}:${plan.nativeRenderSection}`);
   const sunAffect = placedSunAffect(plan), sunNodes = sunNodesOf(sunAffect), ranges = sunAffect.status === "placed" ? sunAffect.nodeIndexRanges : [];
   const materialRoute = sectionMaterialRoute(waterSurface, sunNodes);
-  const drawn = drawnSectionMaterial(loaded, stagePlan, materialRoute);
-  if (typeof drawn === "string") return drawn;
-  const drawnPlan = drawn.plan, sunZoneWrapper = materialRoute === "section-material";
+  const material = drawnSectionMaterial(loaded, stagePlan, materialRoute);
+  if (isBspSectionDrawRefusal(material)) return material;
+  const drawnPlan = material.plan, sunZoneWrapper = materialRoute === "section-material";
   const { modulation, rootChainWithoutColourModifier } = bspStageEligibility(loaded, stagePlan), operation = bspStageColourOperation(loaded);
   const sunZones = sunNodes === "some-nodes" ? [true, false] : [sunNodes === "every-node"];
   const passTwoSided = sunZones.map(sunZone => sunZone && sunZoneWrapper ? passTwoSidedUnderOuterColourModifier(loaded.program) : drawnPlan.blend.twoSided);
@@ -117,12 +134,12 @@ export function planBspSectionDraw(loaded: LoadedNativeMaterial, stagePlan: Comp
         colourModifierStage: { modulation, sunZoneAmbient: sunZone && sunZoneWrapper && rootChainWithoutColourModifier } } };
   });
   const indexRuns = nodeSets.length === 1 ? [] : indexRunsOf(ranges, nodeSets);
-  if (nodeSets.length > 1 && !indexRunsTileSection(indexRuns, sectionIndexCount)) return `${nodeIndexRunsUntiledReason}:${plan.nativeRenderSection}`;
+  if (nodeSets.length > 1 && !indexRunsTileSection(indexRuns, sectionIndexCount)) return lightingGap(`${nodeIndexRunsUntiledReason}:${plan.nativeRenderSection}`);
   const wrapperDraws = nodeSets.some(set => set.options.colourModifierStage.sunZoneAmbient);
   const stageDraws = wrapperDraws || rootChainHoldsColourModifier(drawnPlan);
   const reasons = [...(sunAffect.status === "gap" ? [sunAffect.reason] : []),
     ...(stageDraws && operation.operation === "global-modulation" && plan.kind === "unlit" ? [operation.reason] : []),
     ...(culls.some(cull => cull.appendOrderDecides) ? [nodeSetAppendOrderUnstagedReason] : [])];
-  return { sunNodes, materialRoute, nodeSets, indexRuns,
+  return { sunNodes, materialRoute, material, nodeSets, indexRuns,
     wrappedSunNodes: wrapperDraws && sunAffect.status === "placed" ? sunAffect.sunAffectedNodes : [], reasons };
 }

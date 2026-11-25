@@ -212,6 +212,20 @@ export function oceanSTriggeredOscillatorNode(id: string, material: string, over
     ...oceanSFields.filter(oceanSField => !overrides.some(override => override.field === oceanSField.field)), ...overrides]);
 }
 
+export const combinerChainAtCompileDepthLimit = 64;
+
+export function syntheticCombinerChainProgram(image: FixtureTextureImage, combinerCount: number): FixtureProgram {
+  const texture = "SyntheticChain.Texture";
+  const nodeIdAt = (index: number) => index === combinerCount ? texture : `SyntheticChain.Combiner${index}`;
+  return programOf(nodeIdAt(0), [
+    ...Array.from({ length: combinerCount }, (_, index) => reviewedNode(nodeIdAt(index), "Engine.Combiner", [
+      field("CombineOperation", enumValue(0, "CO_Use_Color_From_Material1")), field("AlphaOperation", enumValue(3, "AO_Use_Alpha_From_Material1")),
+      field("Material1", nodeReference(nodeIdAt(index + 1))), field("InvertMask", false),
+    ])),
+    swatchTextureNode(texture, image),
+  ]);
+}
+
 export function syntheticUnportedProgram(): FixtureProgram {
   return programOf("SyntheticSwatch.UnportedGlow", [unportedNode("SyntheticSwatch.UnportedGlow", "Engine.GlowModifier")]);
 }

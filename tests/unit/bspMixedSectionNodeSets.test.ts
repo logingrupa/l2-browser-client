@@ -4,7 +4,7 @@ import { bspLightmapSlot } from "../../src/environment/model/bspLightmapSelectio
 import type { LoadedNativeMaterial } from "../../src/materials/ue2/babylon/loadNativeMaterial";
 import { parseMaterialProgram } from "../../src/materials/ue2/model/materialProgram";
 import { compileMaterialStagePlan } from "../../src/materials/ue2/model/stagePlan";
-import { planBspSectionDraw, type BspSectionDraw } from "../../src/scene/world/lighting/bspSectionDraw";
+import { isBspSectionDrawRefusal, planBspSectionDraw, type BspSectionDraw } from "../../src/scene/world/lighting/bspSectionDraw";
 import type { LightmapSectionPlan } from "../../src/scene/world/lighting/tileLightmapSections";
 import { sunAffectedNodeVisible, type TileLightingVisibility } from "../../src/scene/world/lighting/tileLightingVisibility";
 import { emptyPartitionNodes } from "../support/emptyPartitionNodes";
@@ -37,7 +37,7 @@ function drawOf(nodes: readonly SectionNode[]): BspSectionDraw {
   if (loaded.plan.status !== "compiled") throw new Error("the Texture root did not compile");
   const draw = planBspSectionDraw(loaded, loaded.plan, sectionPlan(nodes), sectionFlags,
     nodes.reduce((sum, node) => sum + node.triangleCount * indicesPerTriangle, 0), false);
-  if (typeof draw === "string") throw new Error(draw);
+  if (isBspSectionDrawRefusal(draw)) throw new Error(draw.reason);
   return draw;
 }
 

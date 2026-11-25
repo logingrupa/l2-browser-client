@@ -6,14 +6,13 @@ import type { LoadedNativeMaterial } from "../../src/materials/ue2/babylon/loadN
 import { createNativeMaterial } from "../../src/materials/ue2/babylon/material";
 import { MaterialProgramError, parseMaterialProgram } from "../../src/materials/ue2/model/materialProgram";
 import { compileMaterialStagePlan, type CompiledMaterialStagePlan } from "../../src/materials/ue2/model/stagePlan";
-import {
-  WATER_SECTION_FINAL_BLEND, waterReflectionRouteOptionPendingReason, wrapProgramInWaterSectionFinalBlend,
-} from "../../src/materials/ue2/model/waterSectionFinalBlend";
+import { WATER_SECTION_FINAL_BLEND, wrapProgramInWaterSectionFinalBlend } from "../../src/materials/ue2/model/waterSectionFinalBlend";
 import { BSP_DRAW_CULL_CONSTANTS } from "../../src/scene/world/bspVisibility/core/bspDrawCullMode";
-import { drawnSectionMaterial, planBspSectionDraw } from "../../src/scene/world/lighting/bspSectionDraw";
+import { isBspSectionDrawRefusal, planBspSectionDraw, waterSectionFinalBlendDiagnosticReason } from "../../src/scene/world/lighting/bspSectionDraw";
 import type { LightmapSectionPlan } from "../../src/scene/world/lighting/tileLightmapSections";
 import {
-  enumValue, field, nodeReference, programOf, reviewedNode, swatchTextureNode, swatchTexturePng, textureImageFor,
+  combinerChainAtCompileDepthLimit, enumValue, field, nodeReference, programOf, reviewedNode, swatchTextureNode, swatchTexturePng, syntheticCombinerChainProgram,
+  textureImageFor, type FixtureProgram,
 } from "../support/materialProgramFixture";
 
 const image = textureImageFor(swatchTexturePng());
@@ -23,15 +22,19 @@ const oneSidedSectionFlags = Uint32Array.of(0);
 const indicesPerNode = 6;
 const waterSurface = true;
 
-function seaShader(): { loaded: LoadedNativeMaterial; plan: CompiledMaterialStagePlan } {
-  const program = parseMaterialProgram(JSON.parse(JSON.stringify(programOf(seaShaderRoot, [
-    reviewedNode(seaShaderRoot, "Engine.Shader", [field("Diffuse", nodeReference(seaTexture)), field("Opacity", nodeReference(seaTexture)),
-      field("OutputBlending", enumValue(0, "OB_Normal"), "ue-zero"), field("TwoSided", false, "ue-zero")]),
-    swatchTextureNode(seaTexture, image)]))));
+function compiledSectionMaterial(fixture: FixtureProgram): { loaded: LoadedNativeMaterial; plan: CompiledMaterialStagePlan } {
+  const program = parseMaterialProgram(JSON.parse(JSON.stringify(fixture)));
   const plan = compileMaterialStagePlan(program);
-  if (plan.status !== "compiled") throw new Error("the sea Shader did not compile");
+  if (plan.status !== "compiled") throw new Error(`${fixture.root} did not compile`);
   return { loaded: { materialId: "ab".repeat(32), program, plan, texturePixels: new Map([[image.sha256, { width: 4, height: 4, rgba: new Uint8Array(64).fill(255) }]]),
     textureMipChains: new Map() }, plan };
+}
+
+function seaShader(): { loaded: LoadedNativeMaterial; plan: CompiledMaterialStagePlan } {
+  return compiledSectionMaterial(programOf(seaShaderRoot, [
+    reviewedNode(seaShaderRoot, "Engine.Shader", [field("Diffuse", nodeReference(seaTexture)), field("Opacity", nodeReference(seaTexture)),
+      field("OutputBlending", enumValue(0, "OB_Normal"), "ue-zero"), field("TwoSided", false, "ue-zero")]),
+    swatchTextureNode(seaTexture, image)]));
 }
 
 function sectionPlan(sunNodes: readonly number[], nodeCount: number): Exclude<LightmapSectionPlan, { kind: "gap" }> {
@@ -44,7 +47,7 @@ function sectionPlan(sunNodes: readonly number[], nodeCount: number): Exclude<Li
 function drawOf(sunNodes: readonly number[], nodeCount: number, water: boolean) {
   const { loaded, plan } = seaShader();
   const draw = planBspSectionDraw(loaded, plan, sectionPlan(sunNodes, nodeCount), oneSidedSectionFlags, nodeCount * indicesPerNode, water);
-  if (typeof draw === "string") throw new Error(draw);
+  if (isBspSectionDrawRefusal(draw)) throw new Error(draw.reason);
   return draw;
 }
 
@@ -93,7 +96,15 @@ describe("water section FinalBlend wrapper (RM-6, RM-43)", () => {
   it("keeps a water list that mixes sun and non-sun nodes on the per-node section material route of loop 0x1066ad4b", () => {
     const mixed = drawOf([0], 2, waterSurface);
     expect(mixed.materialRoute).toBe("section-material");
+    expect(mixed.material).toEqual(seaShader());
     expect(mixed.nodeSets.map(set => set.options.colourModifierStage.sunZoneAmbient)).toEqual([true, false]);
+  });
+
+  it("refuses a water list whose wrapped program does not compile as a library diagnostic, while the unwrapped section still draws", () => {
+    const { loaded, plan } = compiledSectionMaterial(syntheticCombinerChainProgram(image, combinerChainAtCompileDepthLimit));
+    const water = planBspSectionDraw(loaded, plan, sectionPlan([], 1), oneSidedSectionFlags, indicesPerNode, waterSurface);
+    expect(water).toEqual({ refusal: "library-diagnostic", reason: `${waterSectionFinalBlendDiagnosticReason}:material-graph-depth-exceeds:64` });
+    expect(isBspSectionDrawRefusal(planBspSectionDraw(loaded, plan, sectionPlan([], 1), oneSidedSectionFlags, indicesPerNode, !waterSurface))).toBe(false);
   });
 
   describe("the drawn Babylon material", () => {
@@ -102,20 +113,13 @@ describe("water section FinalBlend wrapper (RM-6, RM-43)", () => {
     afterEach(() => { scene.dispose(); engine.dispose(); });
 
     it("blends SRCALPHA/INVSRCALPHA with alpha test, no depth write and LEQUAL depth for the wrapper route", () => {
-      const { loaded, plan } = seaShader();
-      const draw = drawOf([], 1, waterSurface), drawn = drawnSectionMaterial(loaded, plan, draw.materialRoute);
-      if (typeof drawn === "string") throw new Error(drawn);
-      const native = createNativeMaterial(scene, drawn.loaded, { sessionSeed: 1, lighting: "unlit", bspDraw: draw.nodeSets[0]!.options });
+      const draw = drawOf([], 1, waterSurface);
+      const native = createNativeMaterial(scene, draw.material.loaded, { sessionSeed: 1, lighting: "unlit", bspDraw: draw.nodeSets[0]!.options });
       const { material } = native;
       expect(native.inspect()).toMatchObject({ status: "compiled", root: "Transient.FinalBlend", blend: { modeName: "FB_AlphaBlend", depthWrite: false, twoSided: true },
         bspDraw: { cull: "none" } });
       expect([material.disableDepthWrite, material.depthFunction, material.needAlphaTesting(), material.backFaceCulling]).toEqual([true, Constants.LEQUAL, true, false]);
-      expect(drawnSectionMaterial(loaded, plan, "section-material")).toEqual({ loaded, plan });
       native.dispose();
     });
-  });
-
-  it("names the unported reflection route of the water sections", () => {
-    expect(waterReflectionRouteOptionPendingReason).toBe("water-reflection-route-option-pending");
   });
 });

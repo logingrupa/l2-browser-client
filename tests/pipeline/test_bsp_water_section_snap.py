@@ -12,8 +12,9 @@ from native_store.glb_container import glb_document_and_binary
 from support.level_model_fixture import build_synthetic_level_model, square_points, synthetic_polygon
 from support.real_client_tile_bsp import REFERENCE_CLIENT, read_real_client_tile_bsp
 from synthetic_class_scripts import scratch_work_root
-from test_world_bsp_step import MATERIAL, OTHER_MATERIAL, textured, whole_pieces
-from world.bsp_chunk_geometry import BSP_POLY_FLAGS_PATH, build_chunk_sections, chunk_bsp_glb, load_bsp_poly_flags, water_snap_plan
+from test_world_bsp_step import MATERIAL, OTHER_MATERIAL, RECTANGLES, textured, whole_pieces
+from world.bsp_chunk_geometry import BSP_POLY_FLAGS_PATH, build_chunk_sections, chunk_bsp_glb, load_bsp_poly_flags, node_source_polygon, water_snap_plan
+from world.bsp_chunk_pieces import chunk_grid, clip_node_to_chunk_grid
 from world.terrain_coordinates import f32
 
 FLAGS = load_bsp_poly_flags()
@@ -25,6 +26,7 @@ EXCLUSIVE_UPPER_Z = -3670.0
 SEA_TILE = '15_22'
 SEA_NODE = 59
 SEA_PLANE_W = -3784.0
+CHUNK_SEAM_X = 1024
 MATERIALS = {MATERIAL: textured(MATERIAL), OTHER_MATERIAL: textured(OTHER_MATERIAL)}
 
 
@@ -32,15 +34,19 @@ def recipe_document():
     return json.loads(BSP_POLY_FLAGS_PATH.read_text(encoding='utf-8'))
 
 
-def source_z_of_primitives(glb):
+def source_x_and_z_of_primitives(glb):
     document, binary = glb_document_and_binary(glb)
     primitives = []
     for mesh in document['meshes']:
         accessor = document['accessors'][mesh['primitives'][0]['attributes']['POSITION']]
         view = document['bufferViews'][accessor['bufferView']]
         values = struct.unpack_from(f'<{accessor["count"] * 3}f', binary, view.get('byteOffset', 0))
-        primitives.append([f32(values[index + 1] / 0.01) for index in range(0, len(values), 3)])
+        primitives.append([(f32(values[index] / 0.01), f32(values[index + 1] / 0.01)) for index in range(0, len(values), 3)])
     return primitives
+
+
+def source_z_of_primitives(glb):
+    return [[height for _, height in primitive] for primitive in source_x_and_z_of_primitives(glb)]
 
 
 def snapped_section_heights(polygons, materials):
@@ -96,6 +102,18 @@ class WaterSectionSnapTests(unittest.TestCase):
         sloped = [(0, 0, -3900.0), (100, 0, -3800.0), (100, 100, -3700.0), (0, 100, -3800.0)]
         [(_, snapped)] = snapped_section_heights([synthetic_polygon(sloped, surface_flags=WATER_SURFACE_FLAGS)], [MATERIAL])
         self.assertEqual(snapped, [scene_height(-3900.0), scene_height(SNAPPED_Z), scene_height(SNAPPED_Z), scene_height(SNAPPED_Z)])
+
+    def test_a_sloped_water_polygon_cut_at_a_chunk_seam_interpolates_its_snapped_corners_on_the_cut_edge(self):
+        sloped = [(974.0, 0.0, -3700.0), (1074.0, 0.0, -3600.0), (1074.0, 100.0, -3600.0), (974.0, 100.0, -3700.0)]
+        model = build_synthetic_level_model([synthetic_polygon(sloped, surface_flags=WATER_SURFACE_FLAGS)])
+        clip = clip_node_to_chunk_grid(0, node_source_polygon(model, model.nodes[0]), chunk_grid(RECTANGLES))
+        self.assertEqual(sorted(clip.pieces), ['chunk-0-0', 'chunk-1-0'])
+        expected_height_at_x = {974: SNAPPED_Z, CHUNK_SEAM_X: (SNAPPED_Z + -3600.0) / 2, 1074: -3600.0}
+        for chunk_id, piece in clip.pieces.items():
+            sections = build_chunk_sections(model, [piece], [MATERIAL], FLAGS, {})
+            [vertices] = source_x_and_z_of_primitives(chunk_bsp_glb(model, chunk_id, sections, MATERIALS, water_snap_plan(model, FLAGS))[0])
+            self.assertIn(CHUNK_SEAM_X, {round(x) for x, _ in vertices})
+            self.assertEqual([height for _, height in vertices], [scene_height(expected_height_at_x[round(x)]) for x, _ in vertices])
 
     def test_a_render_section_without_a_water_surface_keeps_its_heights(self):
         [(water, heights)] = snapped_section_heights([synthetic_polygon(square_at(0, -3784.0))], [MATERIAL])
