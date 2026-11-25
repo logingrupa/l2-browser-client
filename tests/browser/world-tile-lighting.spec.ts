@@ -93,7 +93,10 @@ const lightingArrayNames = lightingResource ? readJson<{ arrays: readonly { read
 const hourlyInputsStaged = ["LMNR.sunAffect", "LMPG.compressedRevision", "TINT.time", "SMEN.bits"].every(name => lightingArrayNames.includes(name));
 
 const rm31Fixtures = readJson<Rm31Fixtures>(resolve("tests/fixtures/environment/bsp-cull-rm31-fixtures.json"));
-const rm33Fixtures = readJson<{ readonly mixedSections: readonly number[] }>(resolve("tests/fixtures/environment/bsp-sun-pass-rm33-fixtures.json"));
+interface Rm33BspAmbientRow { readonly scenario: string; readonly hour: number; readonly rgb: readonly number[] }
+const rm33Fixtures = readJson<{ readonly mixedSections: readonly number[]; readonly bspAmbientRows: readonly Rm33BspAmbientRow[] }>(
+  resolve("tests/fixtures/environment/bsp-sun-pass-rm33-fixtures.json"));
+const timeEnv0BspAmbientRows = rm33Fixtures.bspAmbientRows.filter(row => row.scenario === "requested-hour-TimeEnv0");
 const sunAffectedValue = 1;
 
 function servedBspSections(manifest: TileManifest): readonly (readonly ServedBspSection[])[] {
@@ -215,10 +218,7 @@ async function openTileAndReadLighting(page: Page, screenshotName: string) {
   expect(inspection.bspAmbient!.status).toBe("resolved");
   const wrapped = compiled.filter(section => section.nodeSets.some(set => set.sunZoneAmbient));
   expect(wrapped.length, "a ZoneInfo40 section takes the sun-zone BSPAmbient stage").toBeGreaterThan(0);
-  for (const section of wrapped) {
-    expect(section.sunNodes).not.toBe("no-node");
-    expect(section.reasons).not.toContain("bsp-ambient-sampler-unreplayed");
-  }
+  for (const section of wrapped) expect(section.sunNodes).not.toBe("no-node");
   for (const section of compiled) {
     if (((section.sectionPolyFlags ?? 0) & rm31Fixtures.drawCullNoneFlags.value) !== 0) {
       for (const set of section.nodeSets) expect(set.cull, `render section ${section.nativeRenderSection}`).toBe("none");
@@ -267,13 +267,18 @@ async function sendServerTimeAndReadLighting(page: Page, hour: number): Promise<
 }
 
 async function readHourlyLightingInputs(page: Page) {
-  const readings = [];
+  const readings = [], bspAmbientHours: number[] = [];
   const { atlasChildCounts } = readHourlyLightingFixtures().context;
   for (const hour of fixtureHours) {
     const { atDispatch, afterFrames: inspection } = await sendServerTimeAndReadLighting(page, hour), hourly = atDispatch.hourly!;
     expect(atDispatch.environment).toMatchObject({ hour, hourSource: "server-time", targetType: 0 });
     expect(inspection.environment).toMatchObject({ hourSource: "server-time", targetType: 0 });
     expect(inspection.textureSlots!.map(slot => slot.childCount)).toEqual(atlasChildCounts);
+    const bspAmbientRow = timeEnv0BspAmbientRows.find(row => row.hour === hour);
+    if (bspAmbientRow !== undefined) {
+      expect(inspection.bspAmbient, `the BSPAmbient every wrapped sun-zone node set takes at hour ${hour}`).toEqual({ status: "resolved", value: bspAmbientRow.rgb });
+      bspAmbientHours.push(hour);
+    }
     const bspRow = fixtureRowAt(hour, row => row.surfaceType === "BSP");
     for (const slot of inspection.textureSlots!.filter(entry => entry.childCount === fixtureNumber(bspRow.input, "atlasCount"))) {
       expect(slot.sunAffectedSlot, `texture ${slot.texture} at hour ${hour}`).toBe(fixtureNumber(bspRow.output, "selectedAtlasChild"));
@@ -288,8 +293,9 @@ async function readHourlyLightingInputs(page: Page) {
     const staticMeshRow = fixtureRowAt(hour, row => row.surfaceType === "staticMesh" && row.status === "conditional-input-fixture");
     expect(hourly.terms.staticMesh.ambient.value).toEqual(fixtureAmbient(staticMeshRow));
     expect(hourly.terms.actor.ambient.value).toEqual(fixtureAmbient(fixtureRowAt(hour, row => row.surfaceType === "actor")));
-    readings.push({ hour, textureSlots: inspection.textureSlots, hourly, terrainAfterFrames: inspection.hourly!.terrain });
+    readings.push({ hour, textureSlots: inspection.textureSlots, bspAmbient: inspection.bspAmbient, hourly, terrainAfterFrames: inspection.hourly!.terrain });
   }
+  expect(bspAmbientHours, "the RM-33 TimeEnv0 BSPAmbient rows cover the fixture hours 6 and 12").toEqual([6, 12]);
   return readings;
 }
 
