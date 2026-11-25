@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import fixturesText from "../fixtures/environment/shared-sky-visibility-fixtures.json?raw";
 import cullFixturesText from "../fixtures/environment/bsp-cull-rm31-fixtures.json?raw";
-import { sceneCullModeOfDeterminant } from "../../src/scene/world/bspVisibility/core/bspDrawCullMode";
+import { sceneCullModeOfDeterminant, sectionDrawsWithoutCulling, sectionPolyFlagsOfSurface } from "../../src/scene/world/bspVisibility/core/bspDrawCullMode";
 import { nativeSceneMatrices, type NativeViewFrustum, type ViewPose } from "../../src/scene/world/bspVisibility/core/nativeViewFrustum";
 import {
   computeSkyLevelVisibilityFrame, orderSkyLevelDraws, skyLevelSceneOfPose, skySectionCullClassesOfParts, type SkyLevelScene,
@@ -88,6 +88,26 @@ describe("shared SkyLevel visibility at the RM-21 20_21 north pose", () => {
     const hazePart = model.rangePart[model.nodeRange[bspDraws.find(draw => draw.material.endsWith("HazeRing_Final"))!.nodeIndices[0]!]!]!;
     expect(classes[hazePart]).toEqual(["scene-cull", "section-cull-none"]);
     expect(classes.filter(partClasses => partClasses.length === 2)).toHaveLength(1);
+  });
+
+  it("carries a TwoSided NONE to a later part of the unsorted section list and starts each sorted list again at the scene cull", () => {
+    const unsortedList = frame.draws[0]!, laterNodes = unsortedList.nodes.slice(2), splitPart = model.partCount;
+    const rangePart = Int32Array.from(model.rangePart);
+    for (const node of laterNodes) rangePart[model.nodeRange[node]!] = splitPart;
+    const splitModel = { ...model, rangePart, partCount: splitPart + 1, partRequiresSorting: Uint8Array.from([...model.partRequiresSorting, 0]),
+      partSortingResolved: Uint8Array.from([...model.partSortingResolved, 1]) };
+    const firstPart = rangePart[model.nodeRange[unsortedList.nodes[0]!]!]!;
+    const sceneCullingList = frame.draws.findIndex((draw, index) => index > 0
+      && !sectionDrawsWithoutCulling(sectionPolyFlagsOfSurface(model.nodeSurfaceFlags[draw.nodes[0]!]!)));
+    const cullsOf = (firstPartTwoSided: boolean) => {
+      const passTwoSided = Array.from({ length: splitModel.partCount }, (_, part) => firstPartTwoSided && part === firstPart);
+      const split = computeSkyLevelVisibilityFrame(splitModel, liveScene, committedBspWalkRules.selector, passTwoSided);
+      const cullOfNode = (node: number) => split.runs.find(run => run.nodes.includes(node))!.cull;
+      return [split.draws[0]!.route, cullOfNode(unsortedList.nodes[0]!), ...laterNodes.map(cullOfNode), cullOfNode(frame.draws[sceneCullingList]!.nodes[0]!)];
+    };
+    expect([unsortedList.route, laterNodes.length > 0, sceneCullingList > 0]).toEqual(["unsorted-section", true, true]);
+    expect(cullsOf(true)).toEqual(["unsorted-section", "none", ...laterNodes.map(() => "none"), liveScene.cull]);
+    expect(cullsOf(false)).toEqual(["unsorted-section", liveScene.cull, ...laterNodes.map(() => liveScene.cull), liveScene.cull]);
   });
 
   it("stages an index range for every node it accepts at this pose", () => {

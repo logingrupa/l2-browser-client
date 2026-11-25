@@ -6,10 +6,14 @@ export function passCullMode(incoming: DrawCullMode, passTwoSided: boolean): Dra
   return passTwoSided ? "none" : incoming;
 }
 
+export function passWithoutCullingAfter(savedWithoutCulling: boolean, passTwoSided: boolean): boolean {
+  return savedWithoutCulling || passTwoSided;
+}
+
 export function drawListPassesWithoutCulling(listStartsWithoutCulling: boolean, passTwoSidedInDrawOrder: readonly boolean[]): boolean[] {
   let savedWithoutCulling = listStartsWithoutCulling;
   return passTwoSidedInDrawOrder.map(passTwoSided => {
-    savedWithoutCulling = savedWithoutCulling || passTwoSided;
+    savedWithoutCulling = passWithoutCullingAfter(savedWithoutCulling, passTwoSided);
     return savedWithoutCulling;
   });
 }

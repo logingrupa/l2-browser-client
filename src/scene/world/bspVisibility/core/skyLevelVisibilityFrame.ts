@@ -1,7 +1,7 @@
-import { passCullMode, type DrawCullMode, type SceneCullMode } from "../../../../shared/drawCullMode";
+import { passCullMode, passWithoutCullingAfter, type DrawCullMode, type SceneCullMode } from "../../../../shared/drawCullMode";
 import type { Vector3 } from "../../../../shared/math/vector3";
 import { readTypedPayload } from "../../../../shared/typedPayload";
-import { bspDrawListPassesWithoutCulling, sceneCullModeOfScene, sectionDrawsWithoutCulling, sectionPolyFlagsOfSurface } from "./bspDrawCullMode";
+import { sceneCullModeOfScene, sectionDrawsWithoutCulling, sectionPolyFlagsOfSurface } from "./bspDrawCullMode";
 import {
   decodeBspNodeArrays, indexNone, requireBspArrayCount, requireBspBytesBelow, requireBspIndicesInRange, requireBspPayload, type BspNodeArrays,
 } from "./bspNodeArrays";
@@ -125,13 +125,14 @@ export function orderSkyLevelDraws(acceptedNodes: Iterable<number>, sectionOfNod
 function materialRuns(model: SkyLevelVisibilityModel, draws: readonly SkyDraw[], sceneCull: SceneCullMode, partPassTwoSided: readonly boolean[]): SkyMaterialRun[] {
   const runs: { part: number; cull: DrawCullMode; nodes: number[] }[] = [];
   for (const draw of draws) {
-    const parts = draw.nodes.map(node => model.rangePart[model.nodeRange[node]!]!);
-    const withoutCulling = bspDrawListPassesWithoutCulling(nodeSectionPolyFlags(model, draw.nodes[0]!), parts.map(part => partPassTwoSided[part]!));
-    draw.nodes.forEach((node, position) => {
-      const part = parts[position]!, cull = passCullMode(sceneCull, withoutCulling[position]!), last = runs[runs.length - 1];
+    let savedWithoutCulling = sectionDrawsWithoutCulling(nodeSectionPolyFlags(model, draw.nodes[0]!));
+    for (const node of draw.nodes) {
+      const part = model.rangePart[model.nodeRange[node]!]!;
+      savedWithoutCulling = passWithoutCullingAfter(savedWithoutCulling, partPassTwoSided[part]!);
+      const cull = passCullMode(sceneCull, savedWithoutCulling), last = runs[runs.length - 1];
       if (last !== undefined && last.part === part && last.cull === cull) last.nodes.push(node);
       else runs.push({ part, cull, nodes: [node] });
-    });
+    }
   }
   return runs;
 }
