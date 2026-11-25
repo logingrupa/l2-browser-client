@@ -1,12 +1,13 @@
 import { VertexBuffer } from "@babylonjs/core/Buffers/buffer";
 import { Geometry } from "@babylonjs/core/Meshes/geometry";
 import type { Mesh } from "@babylonjs/core/Meshes/mesh";
-import { hardwareLightDiffuseAttributeName, instanceColourAttributeName } from "../../../materials/ue2/babylon/material";
+import { hardwareLightDiffuseAttributeName, hardwareSunNormalAttributeName, instanceColourAttributeName } from "../../../materials/ue2/babylon/material";
+import type { StaticMeshHardwareBake } from "./staticMeshHardwareSlots";
 
 export interface StaticMeshInstanceColourGeometry {
   readonly mesh: Mesh;
   writeColours(nativeRgb: Uint8Array): void;
-  writeHardwareLightDiffuse(nativeRgb: Float32Array): void;
+  writeHardwareLighting(bake: StaticMeshHardwareBake): void;
 }
 
 const rgbaBytes = 4;
@@ -34,6 +35,9 @@ export function createStaticMeshInstanceColourGeometry(mesh: Mesh, nativeVertice
   const hardwareDiffuse = new Float32Array(vertexCount * rgbChannels);
   const hardwareDiffuseBuffer = new VertexBuffer(engine, hardwareDiffuse, hardwareLightDiffuseAttributeName, { updatable: true, stride: rgbChannels, size: rgbChannels });
   geometry.setVerticesBuffer(hardwareDiffuseBuffer, vertexCount);
+  const sunNormals = new Float32Array(vertexCount * rgbChannels);
+  const sunNormalBuffer = new VertexBuffer(engine, sunNormals, hardwareSunNormalAttributeName, { updatable: true, stride: rgbChannels, size: rgbChannels });
+  geometry.setVerticesBuffer(sunNormalBuffer, vertexCount);
   geometry.setIndices(indices.slice(), vertexCount);
   geometry.applyToMesh(mesh);
   return {
@@ -42,9 +46,14 @@ export function createStaticMeshInstanceColourGeometry(mesh: Mesh, nativeVertice
       nativeVertices.forEach((nativeVertex, vertex) => colours.set(nativeRgb.subarray(nativeVertex * rgbChannels, nativeVertex * rgbChannels + rgbChannels), vertex * rgbaBytes));
       colourBuffer.update(colours);
     },
-    writeHardwareLightDiffuse(nativeRgb) {
-      nativeVertices.forEach((nativeVertex, vertex) => hardwareDiffuse.set(nativeRgb.subarray(nativeVertex * rgbChannels, nativeVertex * rgbChannels + rgbChannels), vertex * rgbChannels));
+    writeHardwareLighting(bake) {
+      nativeVertices.forEach((nativeVertex, vertex) => {
+        const start = nativeVertex * rgbChannels;
+        hardwareDiffuse.set(bake.diffuse.subarray(start, start + rgbChannels), vertex * rgbChannels);
+        sunNormals.set(bake.sunNormals.subarray(start, start + rgbChannels), vertex * rgbChannels);
+      });
       hardwareDiffuseBuffer.update(hardwareDiffuse);
+      sunNormalBuffer.update(sunNormals);
     },
   };
 }

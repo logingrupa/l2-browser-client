@@ -34,7 +34,7 @@ export type Direct3dLightFill =
 export const direct3dPointLight = 1;
 export const direct3dSpotLight = 2;
 export const direct3dDirectionalLight = 3;
-const halfColourType = 1;
+export const halfColourType = 1;
 const zeroPlane: NativePlane = [0, 0, 0, 0];
 const zeroVector: NativeVector3 = [0, 0, 0];
 const f32 = Math.fround;
@@ -50,13 +50,15 @@ function distanceProfile(distance: number, radius: number): number {
 const nativeMaximum = (first: number, second: number) => f32(second > first ? second : first);
 const nativeMinimum = (first: number, second: number) => f32(second < first ? second : first);
 
-function sourceColour(source: Direct3dLightSource, colorType: number): NativePlane {
+function sourceColour(source: Pick<Direct3dLightSource, "colour">, colorType: number): NativePlane {
   if (colorType !== halfColourType) return source.colour;
   const reciprocal = f32(1 / constants.colourTypeDivisor.value);
   return [f32(source.colour[0] * reciprocal), f32(source.colour[1] * reciprocal), f32(source.colour[2] * reciprocal), f32(source.colour[3] * reciprocal)];
 }
 
-function directionalRecord(source: Direct3dLightSource, colour: NativePlane, lighting2X: boolean): Direct3dLightRecord {
+export function fillDirect3dDirectionalLightRecord(source: Pick<Direct3dLightSource, "direction" | "colour">, colorType: number, lighting2X: boolean):
+  Direct3dLightRecord {
+  const colour = sourceColour(source, colorType);
   const channel = (value: number) => lighting2X ? f32(value * constants.directionalDiffuseScale.value * constants.directionalDiffuseGain.value)
     : f32(value * constants.pointDiffuseScale.value);
   return { type: direct3dDirectionalLight, diffuse: [channel(colour[0]), channel(colour[1]), channel(colour[2]), 0], specular: zeroPlane, ambient: zeroPlane,
@@ -64,8 +66,8 @@ function directionalRecord(source: Direct3dLightSource, colour: NativePlane, lig
 }
 
 export function fillDirect3dLightRecord(source: Direct3dLightSource, colorType: number, lighting2X: boolean, receiverSphere: NativePlane): Direct3dLightFill {
+  if (source.effect === sunLightEffect) return { status: "filled", record: fillDirect3dDirectionalLightRecord(source, colorType, lighting2X) };
   const colour = sourceColour(source, colorType);
-  if (source.effect === sunLightEffect) return { status: "filled", record: directionalRecord(source, colour, lighting2X) };
   const spot = isSpotLightEffect(source.effect), range = source.radius, sphereRadius = receiverSphere[3];
   const delta = [f32(receiverSphere[0] - source.position[0]), f32(receiverSphere[1] - source.position[1]), f32(receiverSphere[2] - source.position[2])] as const;
   const distance = f32(Math.sqrt(delta[0] * delta[0] + delta[1] * delta[1] + delta[2] * delta[2]));

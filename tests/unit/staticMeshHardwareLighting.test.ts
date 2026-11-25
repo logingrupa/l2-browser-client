@@ -14,7 +14,7 @@ import type { TileLightActorRecord } from "../../src/scene/world/lighting/lightm
 import type { StaticMeshVertexStreams } from "../../src/scene/world/lighting/loadStaticMeshVertexStreams";
 import { staticMeshHardwareLightColour, type StaticMeshHardwareLight } from "../../src/scene/world/lighting/staticMeshHardwareLights";
 import {
-  bakeStaticMeshHardwareDiffuse, createStaticMeshHardwareScene, staticMeshHardwareGaps, staticMeshHardwareReasons, staticMeshHardwareSlotsOf,
+  bakeStaticMeshHardwareLighting, createStaticMeshHardwareScene, type StaticMeshHardwareBake, staticMeshHardwareGaps, staticMeshHardwareReasons, staticMeshHardwareSlotsOf,
   type StaticMeshHardwareScene,
 } from "../../src/scene/world/lighting/staticMeshHardwareSlots";
 import type { TileLightingVisibility } from "../../src/scene/world/lighting/tileLightingVisibility";
@@ -60,6 +60,7 @@ function decodedScene(lights: readonly TileLightActorRecord[] = document.lights,
 }
 
 const colourOf = (light: StaticMeshHardwareLight) => staticMeshHardwareLightColour(light, 1, colourEnvironment);
+const sunLight = () => ({ status: "unresolved", reason: "sun-not-under-test" }) as const;
 const liveSlotsOf = (actorExportIndex: number) => document.liveSlots.find(sample => sample.actorExportIndex === actorExportIndex)!.slots;
 
 function referenceStreams(): StaticMeshVertexStreams {
@@ -101,13 +102,14 @@ describe("staged static mesh hardware receivers (SMHR)", () => {
 });
 
 describe("static mesh hardware slots and bake", () => {
-  it("selects the live slots of 5383, 4900 and 7918 with the cache, sun and seed-order gaps named", () => {
+  it("selects the live slots of 5383, 4900 and 7918, the sun last, with the cache and seed-order gaps named", () => {
     const scene = decodedScene();
     for (const actorExportIndex of [5383, 4900, 7918]) {
       const slots = staticMeshHardwareSlotsOf(scene, actorExportIndex, true, () => true);
       if (slots.status !== "resolved") throw new Error(slots.reason);
       expect(slots.slots.map(light => light.exportIndex)).toEqual(liveSlotsOf(actorExportIndex).map(slot => slot.exportIndex));
-      expect(slots.gaps).toEqual([staticMeshHardwareGaps.attenuationCache, staticMeshHardwareGaps.sunHourly, staticMeshHardwareGaps.dynamicSeedCapOrder]);
+      expect(slots.slots.at(-1)!.score).toBe(STATIC_MESH_HARDWARE_LIGHTING_CONSTANTS.sunImportanceScore.value);
+      expect(slots.gaps).toEqual([staticMeshHardwareGaps.attenuationCache, staticMeshHardwareGaps.dynamicSeedCapOrder]);
     }
     expect(staticMeshHardwareSlotsOf(scene, 1, true, () => true)).toEqual({ status: "unresolved", reason: staticMeshHardwareReasons.receiverAbsent });
   });
@@ -124,10 +126,21 @@ describe("static mesh hardware slots and bake", () => {
     expect(slots.gaps).toContain(`${staticMeshHardwareGaps.dynamicSeedUnresolvedPrefix}${unseeded.exportIndex}`);
   });
 
-  it("leaves a bUnlitCheck receiver that gathers the sun unresolved, since its sun gate needs the occlusion trace", () => {
-    const scene = decodedScene(document.lights, receiver => receiver.stagedFlagBits | unlitCheckBit);
-    expect(staticMeshHardwareSlotsOf(scene, wallExportIndex, true, () => true)).toEqual({ status: "unresolved", reason: staticMeshHardwareReasons.sunUnlitCheckUnresolved });
-    expect(staticMeshHardwareSlotsOf(scene, wallExportIndex, true, () => false).status).toBe("resolved");
+  it("keeps the sun on a bUnlitCheck receiver while bCulledSunlight is clear and gives a culled receiver's last slot to Light183", () => {
+    const slotsWith = (extraBits: number) => {
+      const slots = staticMeshHardwareSlotsOf(decodedScene(document.lights, receiver => receiver.stagedFlagBits | extraBits), wallExportIndex, true, () => true);
+      if (slots.status !== "resolved") throw new Error(slots.reason);
+      return slots.slots.map(light => light.exportIndex);
+    };
+    expect(slotsWith(unlitCheckBit)).toEqual([123, 84, 55, 1]);
+    expect(slotsWith(culledSunlightBit)).toEqual([123, 84, 55, 1]);
+    expect(slotsWith(unlitCheckBit | culledSunlightBit)).toEqual([102, 123, 84, 55]);
+  });
+
+  it("refuses a sun slot that is not the NMovableSunLight, since the frame sun uniform follows only the movable sun", () => {
+    const lights = document.lights.map(light => light.exportIndex === 1 ? { ...light, actorClass: "Engine.Sunlight" } : light);
+    expect(staticMeshHardwareSlotsOf(decodedScene(lights), wallExportIndex, true, () => true))
+      .toEqual({ status: "unresolved", reason: staticMeshHardwareReasons.sunNotMovableSun });
   });
 
   it("fits the slot attenuation to the sphere with W = -1 for a bSpecialLit receiver without bStaticLighting", () => {
@@ -136,7 +149,7 @@ describe("static mesh hardware slots and bake", () => {
     const specialLitScene = decodedScene(document.lights, receiver => (receiver.stagedFlagBits | specialLitBit) & ~staticLightingBit);
     const wall = scene.receivers.receivers.get(wallExportIndex)!, specialLitWall = specialLitScene.receivers.receivers.get(wallExportIndex)!;
     const streams = referenceStreams();
-    const bake = (receiver: typeof wall) => bakeStaticMeshHardwareDiffuse({ receiver, slots: slots.slots, nativePositions: streams.nativePositions,
+    const bake = (receiver: typeof wall) => bakeStaticMeshHardwareLighting({ receiver, slots: slots.slots, nativePositions: streams.nativePositions,
       nativeNormals: streams.nativeNormals, colourOf });
     const unitRadiusWall = { ...wall, sphere: [wall.sphere[0], wall.sphere[1], wall.sphere[2], STATIC_MESH_HARDWARE_LIGHTING_CONSTANTS.specialLitSphereRadius.value] as NativePlane };
     expect(bake(specialLitWall)).toEqual(bake(unitRadiusWall));
@@ -157,8 +170,9 @@ describe("static mesh hardware slots and bake", () => {
     const scene = decodedScene(), slots = staticMeshHardwareSlotsOf(scene, wallExportIndex, true, () => true);
     if (slots.status !== "resolved") throw new Error(slots.reason);
     const streams = referenceStreams(), receiver = scene.receivers.receivers.get(wallExportIndex)!;
-    const diffuse = bakeStaticMeshHardwareDiffuse({ receiver, slots: slots.slots, nativePositions: streams.nativePositions, nativeNormals: streams.nativeNormals, colourOf });
-    if (diffuse.status !== "resolved") throw new Error(diffuse.reason);
+    const bake = bakeStaticMeshHardwareLighting({ receiver, slots: slots.slots, nativePositions: streams.nativePositions, nativeNormals: streams.nativeNormals, colourOf });
+    if (bake.status !== "resolved") throw new Error(bake.reason);
+    const diffuse = bake.value.diffuse;
     const wallFills = document.fill.filter(fixture => fixture.token === document.vertexReference.captureToken && fixture.actor === document.receivers[0]!.actor);
     for (const fixture of wallFills) {
       expect(Buffer.from(direct3dLightRecordBytes(direct3dLightRecordFromBytesHex(fixture.nativeFreshBytesHex))).toString("hex")).toBe(fixture.nativeFreshBytesHex);
@@ -171,22 +185,41 @@ describe("static mesh hardware slots and bake", () => {
     const lit = document.vertexReference.vertices.map((vertex, index) => {
       const nativeSum = fixedFunctionDiffuseSum(nativeFresh, rowVectorTransform(rows, origin, vertex.position), inverseTransposeNormal(rows, vertex.normal));
       return [0, 1, 2].map(channel => {
-        expect(diffuse.value[index * 3 + channel]!).toBeCloseTo(nativeSum[channel]!, 6);
-        return ambient[channel]! + diffuse.value[index * 3 + channel]!;
+        expect(diffuse[index * 3 + channel]!).toBeCloseTo(nativeSum[channel]!, 6);
+        return ambient[channel]! + diffuse[index * 3 + channel]!;
       });
     });
     expect(nativeFresh.length).toBe(3);
     lit[0]!.forEach((channel, index) => expect(channel).toBeCloseTo([0.1573, 0.1571, 0.1571][index]!, 4));
     expect(lit[1]![0]).toBeGreaterThan(ambient[0]);
-    expect(Array.from(diffuse.value.subarray(6, 9))).toEqual([0, 0, 0]);
+    expect(Array.from(diffuse.subarray(6, 9))).toEqual([0, 0, 0]);
+  });
+
+  it("writes the inverse-transpose world normal of every vertex for the sun slot, and zero normals when the sun is not admitted", () => {
+    const scene = decodedScene(), slots = staticMeshHardwareSlotsOf(scene, wallExportIndex, true, () => true);
+    if (slots.status !== "resolved") throw new Error(slots.reason);
+    const streams = referenceStreams(), receiver = scene.receivers.receivers.get(wallExportIndex)!;
+    const bakeOf = (slotLights: typeof slots.slots) => {
+      const bake = bakeStaticMeshHardwareLighting({ receiver, slots: slotLights, nativePositions: streams.nativePositions, nativeNormals: streams.nativeNormals, colourOf });
+      if (bake.status !== "resolved") throw new Error(bake.reason);
+      return bake.value;
+    };
+    const rows: LinearRows = [[receiver.localToWorld[0]!, receiver.localToWorld[1]!, receiver.localToWorld[2]!], [receiver.localToWorld[4]!, receiver.localToWorld[5]!,
+      receiver.localToWorld[6]!], [receiver.localToWorld[8]!, receiver.localToWorld[9]!, receiver.localToWorld[10]!]];
+    const withSun = bakeOf(slots.slots), withoutSun = bakeOf(slots.slots.slice(0, -1));
+    document.vertexReference.vertices.forEach((vertex, index) => {
+      expect(Array.from(withSun.sunNormals.subarray(index * 3, index * 3 + 3))).toEqual(Array.from(Float32Array.from(inverseTransposeNormal(rows, vertex.normal))));
+    });
+    expect(withoutSun.diffuse).toEqual(withSun.diffuse);
+    expect(Array.from(withoutSun.sunNormals).every(component => component === 0)).toBe(true);
   });
 
   it("regathers on a computed frame whose reached leaves change, rewrites the bake only when the slots change and keeps the bake of a hidden receiver", () => {
-    const scene = decodedScene(), writes: Float32Array[] = [];
+    const scene = decodedScene(), writes: StaticMeshHardwareBake[] = [];
     let frame: TileVisibilityFrame | null = null;
     const visibility: TileLightingVisibility = { frame: () => frame, partitionNodes: document.model, nodeRangeVisible: () => true, nodeRangeListed: () => true };
-    const lighting = createStaticMeshHardwareLighting({ scene: { status: "resolved", value: scene }, visibility, colourOf });
-    const placement = lighting.placement(wallExportIndex, true, referenceStreams(), diffuse => writes.push(diffuse));
+    const lighting = createStaticMeshHardwareLighting({ scene: { status: "resolved", value: scene }, visibility, colourOf, sunLight });
+    const placement = lighting.placement(wallExportIndex, true, referenceStreams(), bake => writes.push(bake));
     const placements = () => [placement];
     expect(lighting.dynamicLeafSet()).toBe("every-leaf-no-frame");
     expect(placement.gaps).toContain(staticMeshHardwareGaps.dynamicLeavesCullingOff);
@@ -209,7 +242,7 @@ describe("static mesh hardware slots and bake", () => {
     const scene = decodedScene();
     let frame: TileVisibilityFrame = { ...frameReaching([]), outdoorView: true, leafReached: null };
     const visibility: TileLightingVisibility = { frame: () => frame, partitionNodes: document.model, nodeRangeVisible: () => true, nodeRangeListed: () => true };
-    const lighting = createStaticMeshHardwareLighting({ scene: { status: "resolved", value: scene }, visibility, colourOf });
+    const lighting = createStaticMeshHardwareLighting({ scene: { status: "resolved", value: scene }, visibility, colourOf, sunLight });
     const placement = lighting.placement(wallExportIndex, true, referenceStreams(), () => undefined);
     expect([lighting.dynamicLeafSet(), placement.slots]).toEqual(["every-leaf-outdoor-view", [123, 84, 55, 1]]);
     expect(placement.gaps).toContain(staticMeshHardwareGaps.dynamicLeavesOutdoorView);

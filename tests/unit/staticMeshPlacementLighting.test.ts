@@ -2,13 +2,19 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { VertexBuffer } from "@babylonjs/core/Buffers/buffer";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
+import { ShaderMaterial } from "@babylonjs/core/Materials/shaderMaterial";
+import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { Scene } from "@babylonjs/core/scene";
+import { fillDirect3dDirectionalLightRecord, halfColourType } from "../../src/environment/model/direct3dLightRecordFill";
+import { resolvedResult } from "../../src/environment/model/lightmapRebuild/lightmapRebuildTypes";
 import { hourlyLightingUnresolvedItems, staticMeshDrawnComposition } from "../../src/environment/model/nativeDrawLightingStates";
 import type { NativePlane } from "../../src/environment/model/nativePlane";
 import type { LoadedNativeMaterial } from "../../src/materials/ue2/babylon/loadNativeMaterial";
-import { FOG_DISABLED, hardwareLightDiffuseAttributeName, instanceColourAttributeName } from "../../src/materials/ue2/babylon/material";
+import { sunDiffuseUniformName, sunDirectionUniformName } from "../../src/materials/ue2/babylon/fragmentChain";
+import { FOG_DISABLED, hardwareLightDiffuseAttributeName, hardwareSunNormalAttributeName, instanceColourAttributeName } from "../../src/materials/ue2/babylon/material";
+import type { StaticMeshHardwareLighting } from "../../src/scene/world/lighting/bindStaticMeshHardwareLighting";
 import { parseMaterialProgram } from "../../src/materials/ue2/model/materialProgram";
 import { compileMaterialStagePlan } from "../../src/materials/ue2/model/stagePlan";
 import {
@@ -107,13 +113,13 @@ interface PillarBinding {
 
 function pillarBinding(list: StaticMeshLightList | null, fixture: StaticMeshLightingFixture = fixtures[0]!,
   loadVertexStreams: VertexStreamsLoader = vi.fn(async () => pillarStreams()), ordinaryLightRecords = lightRecords(),
-  actorAmbients: ActorAmbients = sunAffectedPillar): PillarBinding {
+  actorAmbients: ActorAmbients = sunAffectedPillar, hardwareLighting: StaticMeshHardwareLighting = unstagedHardwareLighting()): PillarBinding {
   const engine = new NullEngine(), scene = new Scene(engine);
   const frame = { current: frameOf(fixture) };
   const binding = bindStaticMeshLibraryMaterials({ scene, load: { listing: parsedListing, gap: null }, sessionSeed: 3,
     uniforms: () => ({ levelSeconds: 0, hour: fixture.hour, environmentType: 0, fog: FOG_DISABLED }), loadProgram: async materialId => loadedProgram(materialId),
     lightLists: { status: "staged", value: new Map(list === null ? [] : [[list.actorExportIndex, list]]) }, actorAmbients, ordinaryLightRecords,
-    hourlyLighting: () => frame.current, hardwareLighting: unstagedHardwareLighting(), loadVertexStreams });
+    hourlyLighting: () => frame.current, hardwareLighting, loadVertexStreams });
   releases.push(() => { binding.dispose(); scene.dispose(); engine.dispose(); });
   return { scene, binding, frame, loadVertexStreams };
 }
@@ -154,6 +160,37 @@ describe("static mesh hourly instance colour drawn per placement (RM-10)", () =>
     expect(lighting.hardwareDynamicLeafSet).toBe("every-leaf-no-frame");
     const diffuse = mesh.geometry!.getVertexBuffer(hardwareLightDiffuseAttributeName)!.getWrapperBuffer().getData() as Float32Array;
     expect(Array.from(diffuse).every(value => value === 0)).toBe(true);
+  });
+
+  it("sets the frame sun direction and diffuse on every lit material before each frame and reports the sun on the inspection", async () => {
+    const sunLight = { exportIndex: 1, hour: 12.158168, dayPart: 1 as const, rotation: { pitch: -9032, yaw: 24988, roll: 0 },
+      record: fillDirect3dDirectionalLightRecord({ direction: [-0.5, 0.25, -0.75], colour: [0.5, 0.5, 0.5, 0.75] }, halfColourType, true) };
+    const f = pillarBinding(pillarList(), fixtures[0]!, undefined, undefined, undefined, { ...unstagedHardwareLighting(), sunLight: () => resolvedResult(sunLight) });
+    const mesh = pillarMesh(f.scene, "pillar");
+    const { sourceActor, exportIndex, fields } = pillarPlacement();
+    await f.binding.addChunk("chunk-1-2", [staticMeshPlacementSurfacesFixture(sourceActor, exportIndex, [mesh], fields)]);
+    const setVector3 = vi.spyOn(ShaderMaterial.prototype, "setVector3");
+    f.scene.onBeforeRenderObservable.notifyObservers(f.scene);
+    const diffuse = [sunLight.record.diffuse[0], sunLight.record.diffuse[1], sunLight.record.diffuse[2]] as const;
+    expect(setVector3).toHaveBeenCalledWith(sunDirectionUniformName, new Vector3(-0.5, 0.25, -0.75));
+    expect(setVector3).toHaveBeenCalledWith(sunDiffuseUniformName, new Vector3(...diffuse));
+    setVector3.mockRestore();
+    expect(f.binding.inspection().lighting.hardwareSun).toEqual({ status: "resolved", value: { exportIndex: 1, hour: 12.158168, dayPart: 1, rotation: sunLight.rotation,
+      direction: [-0.5, 0.25, -0.75], diffuse } });
+    const sunNormals = mesh.geometry!.getVertexBuffer(hardwareSunNormalAttributeName)!.getWrapperBuffer().getData() as Float32Array;
+    expect(Array.from(sunNormals).every(value => value === 0)).toBe(true);
+  });
+
+  it("draws a zero frame sun and names its reason while the sun light is unresolved", async () => {
+    const f = pillarBinding(pillarList());
+    const mesh = pillarMesh(f.scene, "pillar");
+    const { sourceActor, exportIndex, fields } = pillarPlacement();
+    await f.binding.addChunk("chunk-1-2", [staticMeshPlacementSurfacesFixture(sourceActor, exportIndex, [mesh], fields)]);
+    const setVector3 = vi.spyOn(ShaderMaterial.prototype, "setVector3");
+    f.scene.onBeforeRenderObservable.notifyObservers(f.scene);
+    expect(setVector3).toHaveBeenCalledWith(sunDiffuseUniformName, new Vector3(0, 0, 0));
+    setVector3.mockRestore();
+    expect(f.binding.inspection().lighting.hardwareSun).toEqual({ status: "unresolved", reason: unstagedHardwareLightingReason });
   });
 
   it("draws actor 1219 instance 3919 with its RM-19 spotlight bytes from staged data when its hourly entry sets no vertex", async () => {

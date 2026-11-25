@@ -4,5 +4,5 @@ export const unstagedHardwareLightingReason = "hourly-lighting-input-unstaged:SM
 
 export function unstagedHardwareLighting(): StaticMeshHardwareLighting {
   return createStaticMeshHardwareLighting({ scene: { status: "unresolved", reason: unstagedHardwareLightingReason }, visibility: null,
-    colourOf: () => ({ status: "unresolved", reason: unstagedHardwareLightingReason }) });
+    colourOf: () => ({ status: "unresolved", reason: unstagedHardwareLightingReason }), sunLight: () => ({ status: "unresolved", reason: unstagedHardwareLightingReason }) });
 }

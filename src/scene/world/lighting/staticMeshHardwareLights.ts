@@ -1,14 +1,19 @@
+import { fillDirect3dDirectionalLightRecord, halfColourType, type Direct3dLightRecord } from "../../../environment/model/direct3dLightRecordFill";
 import { DYNAMIC_LIGHT_CONSTANTS } from "../../../environment/model/lightmapRebuild/dynamicLightEngineConstants";
 import { resolvedResult, type NativeVector3 } from "../../../environment/model/lightmapRebuild/lightmapRebuildTypes";
 import { rotatorVector } from "../../../environment/model/lightmapRebuild/rotatorVector";
 import { worldLightRadius } from "../../../environment/model/lightmapRebuild/worldLightRadius";
 import type { GatheredHardwareLight } from "../../../environment/model/staticMeshHardwareLightGather";
 import type { HardwareLightImportanceSource } from "../../../environment/model/staticMeshHardwareLightImportance";
+import { sunLightEffect } from "../../../environment/model/staticMeshHardwareLightImportance";
 import { STATIC_MESH_HARDWARE_LIGHTING_CONSTANTS } from "../../../environment/model/staticMeshHardwareLightingEngineConstants";
 import type { HardwareLightAdmissionFlags } from "../../../environment/model/staticMeshHardwareLightSelection";
 import type { NativePlane } from "../../../environment/model/nativePlane";
+import type { RotatorUnits } from "../../../shared/math/rotator";
 import { resolveLightActorColour, type LightActorColourEnvironment } from "./lightActorColour";
 import type { TileLightActorRecord } from "./lightmapRebuildActors";
+import { isMovableSunLight, movableSunState } from "./movableSunState";
+import type { RebuildLightEnvironment } from "./rebuildShadowLights";
 import { allFieldsResolved, readBooleanField, readByteField, readNumberField, readRotatorField, readVectorField, type RebuildFieldResult } from "./rebuildFieldReaders";
 import { dynamicLightCacheFlags } from "./staticMeshLightCacheGate";
 
@@ -19,14 +24,23 @@ export interface StaticMeshHardwareLight extends GatheredHardwareLight, Hardware
 
 export interface ScoredStaticMeshHardwareLight extends StaticMeshHardwareLight {
   readonly score: number;
+  readonly cacheTarget: boolean;
+}
+
+export interface StaticMeshHardwareSunLight extends Pick<RebuildLightEnvironment, "hour" | "dayPart"> {
+  readonly exportIndex: number;
+  readonly rotation: RotatorUnits;
+  readonly record: Direct3dLightRecord;
 }
 
 export const staticMeshHardwareLightReasons = {
   timeVaryingColour: "static-mesh-hardware-light-time-varying-colour-unported",
   lightType7TimeSeconds: "static-mesh-hardware-light-type7-time-seconds-unverified",
+  movableSunCountPrefix: "static-mesh-hardware-movable-sun-count:",
 } as const;
 
 const modulatedLightType = DYNAMIC_LIGHT_CONSTANTS.lightTypeMultipliers.value.modulated;
+const { capturedOverbrightLighting } = STATIC_MESH_HARDWARE_LIGHTING_CONSTANTS;
 
 const lightOwner = (actor: TileLightActorRecord) => ({ fields: actor.fields, reasonPrefix: "static-mesh-hardware-light", label: `light ${actor.object}` });
 
@@ -50,6 +64,22 @@ export function resolveStaticMeshHardwareLights(actors: readonly TileLightActorR
 
 export function isSeededDynamicLight(light: StaticMeshHardwareLight): boolean {
   return light.lightType !== STATIC_MESH_HARDWARE_LIGHTING_CONSTANTS.noneLightType.value && (light.dynamicFlag || light.changedFlag);
+}
+
+export function movableSunHardwareLights(lights: ReadonlyMap<number, RebuildFieldResult<StaticMeshHardwareLight>>): StaticMeshHardwareLight[] {
+  return [...lights.values()].flatMap(light => light.status === "resolved" && light.value.effect === sunLightEffect && isMovableSunLight(light.value.actor)
+    ? [light.value] : []);
+}
+
+export function staticMeshHardwareSunLight(movableSuns: readonly StaticMeshHardwareLight[], levelBrightness: number, environment: RebuildLightEnvironment):
+  RebuildFieldResult<StaticMeshHardwareSunLight> {
+  if (movableSuns.length !== 1) return { status: "unresolved", reason: `${staticMeshHardwareLightReasons.movableSunCountPrefix}${movableSuns.length}` };
+  const sun = movableSuns[0]!;
+  const colour = resolveLightActorColour(lightOwner(sun.actor), sun.lightType, levelBrightness, environment);
+  if (colour.status !== "resolved") return colour;
+  const { rotation, direction } = movableSunState(environment);
+  return resolvedResult({ exportIndex: sun.exportIndex, hour: environment.hour, dayPart: environment.dayPart, rotation,
+    record: fillDirect3dDirectionalLightRecord({ direction, colour: colour.value }, halfColourType, capturedOverbrightLighting.value) });
 }
 
 export function staticMeshHardwareLightColour(light: StaticMeshHardwareLight, levelBrightness: number, environment: LightActorColourEnvironment):

@@ -14,7 +14,7 @@ import {
 import { rebuiltLightmapNotes, type RebuiltLightmapNote } from "./composeRebuiltLightmap";
 import { resolveLightActorColour } from "./lightActorColour";
 import type { TileLevelInfoRecord, TileLightActorRecord } from "./lightmapRebuildActors";
-import { movableSunState } from "./movableSunState";
+import { isMovableSunLight, movableSunState } from "./movableSunState";
 
 export interface RebuildFrozenFlag {
   readonly value: boolean;
@@ -42,7 +42,6 @@ interface ShadowLightAttenuation {
   readonly notes: readonly RebuiltLightmapNote[];
 }
 
-const movableSunLightClass = "Engine.NMovableSunLight";
 const untrackedTimedLightState = { switchFlags: 0, lightLifeTime: 0, lightPreviousTime: 0 } as const;
 const modulatedLightType = DYNAMIC_LIGHT_CONSTANTS.lightTypeMultipliers.value.modulated;
 
@@ -72,7 +71,7 @@ function lightColourTable(owner: RebuildFieldOwner, lightType: number, levelBrig
 }
 
 function sunDirectionLight(actor: TileLightActorRecord, owner: RebuildFieldOwner, environment: RebuildLightEnvironment): RebuildFieldResult<ShadowLightAttenuation> {
-  if (actor.actorClass === movableSunLightClass) {
+  if (isMovableSunLight(actor)) {
     const notes = [...(environment.frozen.verified ? [] : [rebuiltLightmapNotes.sunFreezeFlag]),
       ...(environment.hourSource === "server-time" ? [] : [rebuiltLightmapNotes.sunBuiltBeforeServerTime])];
     return resolvedResult({ light: { branch: "sun-direction", direction: movableSunState(environment).direction }, notes });

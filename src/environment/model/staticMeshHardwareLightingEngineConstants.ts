@@ -50,6 +50,8 @@ export const STATIC_MESH_HARDWARE_LIGHTING_CONSTANTS = {
     direct3dConstant("0x100e5818", 940056, "000000000000d03f", "fill 0x10024410 directional Diffuse = colour * 0.25 * 3.5 with lighting2X")),
   directionalDiffuseGain: confirmedInterludeConstantRow("static-mesh-hardware.directional-diffuse-gain", 3.5,
     direct3dConstant("0x100e5810", 940048, "0000000000000c40", "fill 0x10024410 directional Diffuse = colour * 0.25 * 3.5 with lighting2X")),
+  capturedOverbrightLighting: confirmedInterludeConstantRow("static-mesh-hardware.captured-overbright-lighting", true,
+    listingEvidence(hardwareLightingReport, "all 28 captured SetLight 0x10024410 calls of both live runs read bOverbright state+0x1a4 = 1 (lighting2X), so the directional sun fill takes x0.25 x3.5 (RM-32 hour 12.0 Diffuse 5cde663e) and points and spots x0.5")),
   colourTypeDivisor: confirmedInterludeConstantRow("static-mesh-hardware.colour-type-divisor", 2,
     direct3dConstant("0x100df7f8", 915448, "00000040", "fill 0x10024410 colorType 1 multiplies dyn+0x38 by f32(1 / 2)")),
   spotOuterCone: confirmedInterludeConstantRow("static-mesh-hardware.spot-outer-cone", 1.5707963705062866,

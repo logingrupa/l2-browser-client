@@ -3,21 +3,24 @@ import type { TileVisibilityFrame } from "../bspVisibility/core/tileVisibilityFr
 import type { StaticMeshVertexStreams } from "./loadStaticMeshVertexStreams";
 import type { RebuildFieldResult } from "./rebuildFieldReaders";
 import type { DynamicLightLeafSet } from "./staticMeshHardwareDynamicLightLeaves";
-import type { StaticMeshHardwareLight } from "./staticMeshHardwareLights";
-import { bakeStaticMeshHardwareDiffuse, staticMeshHardwareGaps, staticMeshHardwareSlotsOf, type StaticMeshHardwareScene } from "./staticMeshHardwareSlots";
+import type { StaticMeshHardwareLight, StaticMeshHardwareSunLight } from "./staticMeshHardwareLights";
+import {
+  bakeStaticMeshHardwareLighting, staticMeshHardwareGaps, staticMeshHardwareSlotsOf, type StaticMeshHardwareBake, type StaticMeshHardwareScene,
+} from "./staticMeshHardwareSlots";
 import type { TileLightingVisibility } from "./tileLightingVisibility";
 
 export interface StaticMeshHardwareLightingSettings {
   readonly scene: RebuildFieldResult<StaticMeshHardwareScene>;
   readonly visibility: TileLightingVisibility | null;
   readonly colourOf: (light: StaticMeshHardwareLight) => RebuildFieldResult<NativePlane>;
+  readonly sunLight: () => RebuildFieldResult<StaticMeshHardwareSunLight>;
 }
 
 export interface StaticMeshHardwarePlacement {
   readonly exportIndex: number;
   readonly selectedInstance: boolean;
   readonly streams: StaticMeshVertexStreams;
-  readonly writeDiffuse: (nativeRgb: Float32Array) => void;
+  readonly writeLighting: (bake: StaticMeshHardwareBake) => void;
   readonly receiverLeaves: Int32Array;
   readonly gatheredLeafReached: Uint8Array;
   gatheredLeafSet: DynamicLightLeafSet;
@@ -34,8 +37,10 @@ export interface StaticMeshHardwareProbe {
 }
 
 export interface StaticMeshHardwareLighting {
-  placement(exportIndex: number, selectedInstance: boolean, streams: StaticMeshVertexStreams, writeDiffuse: (nativeRgb: Float32Array) => void): StaticMeshHardwarePlacement;
+  placement(exportIndex: number, selectedInstance: boolean, streams: StaticMeshVertexStreams, writeLighting: (bake: StaticMeshHardwareBake) => void):
+    StaticMeshHardwarePlacement;
   refresh(placements: () => Iterable<StaticMeshHardwarePlacement>): void;
+  sunLight(): RebuildFieldResult<StaticMeshHardwareSunLight>;
   dynamicLeafSet(): DynamicLightLeafSet;
   regatherCount(): number;
 }
@@ -90,7 +95,8 @@ export function createStaticMeshHardwareLighting(settings: StaticMeshHardwareLig
     placement.slots = [];
     placement.gaps = [];
     placement.baked = true;
-    placement.writeDiffuse(new Float32Array(placement.streams.nativePositions.length));
+    const unlit = new Float32Array(placement.streams.nativePositions.length);
+    placement.writeLighting({ diffuse: unlit, sunNormals: unlit });
   };
   const light = (placement: StaticMeshHardwarePlacement, reach: LeafReach) => {
     recordGatheredReach(placement, reach);
@@ -101,18 +107,18 @@ export function createStaticMeshHardwareLighting(settings: StaticMeshHardwareLig
     const exportIndices = slots.slots.map(slot => slot.exportIndex);
     placement.gaps = [...slots.gaps, ...leafSetGaps(reach.leafSet)];
     if (placement.baked && placement.reason === null && sameSlots(exportIndices, placement.slots)) return;
-    const diffuse = bakeStaticMeshHardwareDiffuse({ receiver: scene.receivers.receivers.get(placement.exportIndex)!, slots: slots.slots,
+    const bake = bakeStaticMeshHardwareLighting({ receiver: scene.receivers.receivers.get(placement.exportIndex)!, slots: slots.slots,
       nativePositions: placement.streams.nativePositions, nativeNormals: placement.streams.nativeNormals, colourOf: settings.colourOf });
-    if (diffuse.status !== "resolved") { unlitBy(placement, diffuse.reason); return; }
+    if (bake.status !== "resolved") { unlitBy(placement, bake.reason); return; }
     placement.slots = exportIndices;
     placement.reason = null;
     placement.baked = true;
-    placement.writeDiffuse(diffuse.value);
+    placement.writeLighting(bake.value);
   };
   return {
-    placement(exportIndex, selectedInstance, streams, writeDiffuse) {
+    placement(exportIndex, selectedInstance, streams, writeLighting) {
       const receiverLeaves = receiverLeavesOf(exportIndex);
-      const placement: StaticMeshHardwarePlacement = { exportIndex, selectedInstance, streams, writeDiffuse, receiverLeaves,
+      const placement: StaticMeshHardwarePlacement = { exportIndex, selectedInstance, streams, writeLighting, receiverLeaves,
         gatheredLeafReached: new Uint8Array(receiverLeaves.length), gatheredLeafSet: "every-leaf-no-frame", slots: [], gaps: [], reason: null, baked: false };
       light(placement, leafReachOf(settings.visibility));
       return placement;
@@ -127,6 +133,7 @@ export function createStaticMeshHardwareLighting(settings: StaticMeshHardwareLig
         light(placement, reach);
       }
     },
+    sunLight: settings.sunLight,
     dynamicLeafSet: () => leafReachOf(settings.visibility).leafSet,
     regatherCount: () => regathers,
   };

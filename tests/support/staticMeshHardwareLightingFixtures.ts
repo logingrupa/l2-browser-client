@@ -117,6 +117,7 @@ export interface StaticMeshHardwareLightingFixtures {
   readonly unculledBounds: readonly { readonly exportIndex: number; readonly leaves: readonly number[] }[];
   readonly staticLeaves: readonly { readonly zone: number; readonly lights: readonly number[] }[];
   readonly lights: readonly TileLightActorRecord[];
+  readonly levelInfos: readonly { readonly exportIndex: number; readonly fields: readonly FieldRow[] }[];
   readonly model: HardwarePartitionNodes;
 }
 

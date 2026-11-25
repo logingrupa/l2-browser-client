@@ -29,7 +29,7 @@ function receiverSlots(actorExportIndex: number, reached: (leaf: number) => bool
     staticLights: leaf => document.staticLeaves[leaf]!.lights.map(lightOf),
     dynamicLights: leaf => reached(leaf) ? dynamicByLeaf[leaf]! : null,
   });
-  const scored = candidates.map(light => ({ ...light, score: staticMeshHardwareLightImportance(light, sphere, false) }));
+  const scored = candidates.map(light => ({ ...light, score: staticMeshHardwareLightImportance(light, sphere, false), cacheTarget: true }));
   const admitted = admittedHardwareSlotLights(selectStaticMeshHardwareLights(scored, 4), { maxLights: 4, selectedInstance: true, selectedLevelOfDetail: -1 });
   return { candidates: scored, slots: admitted.map(light => light.exportIndex) };
 }

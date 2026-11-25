@@ -21,9 +21,9 @@ import { babylonBlendStateForPair, blendFactorPairKey, type BabylonBlendState } 
 import { bindFogUniforms } from "./fogUniforms";
 import { forwardViewDepthExpression } from "./fogViewDepth";
 import {
-  bspAmbientUniformName, buildFragmentChain, colourSourceUniformName, hardwareLightDiffuseAttributeName, instanceColourAttributeName, lightmapCoordinatesVaryingName, lightmapSamplerName,
-  litDiffuseVaryingName, samplerUniformName, staticMeshAmbientUniformName, textureCoordinateRowUName,
-  textureCoordinateRowVName,
+  bspAmbientUniformName, buildFragmentChain, colourSourceUniformName, hardwareLightDiffuseAttributeName, hardwareSunNormalAttributeName, instanceColourAttributeName,
+  lightmapCoordinatesVaryingName, lightmapSamplerName, litDiffuseVaryingName, samplerUniformName, staticMeshAmbientUniformName, sunDiffuseUniformName,
+  sunDirectionUniformName, textureCoordinateRowUName, textureCoordinateRowVName,
 } from "./fragmentChain";
 import type { LoadedNativeMaterial } from "./loadNativeMaterial";
 import { createSamplerTextures, inspectNativeSampler, type NativeSamplerInspection } from "./samplerTextures";
@@ -31,9 +31,14 @@ import { createSamplerTextures, inspectNativeSampler, type NativeSamplerInspecti
 export { particleFragmentChain, type ParticleFragmentChain } from "./particleFragmentChain";
 export { selectTextureFrame } from "../model/textureFrames";
 export type { LightmapLighting, MaterialLighting, VertexLighting } from "../model/lighting";
-export { hardwareLightDiffuseAttributeName, instanceColourAttributeName } from "./fragmentChain";
+export { hardwareLightDiffuseAttributeName, hardwareSunNormalAttributeName, instanceColourAttributeName } from "./fragmentChain";
 export { evaluateFogState, FOG_DISABLED, type CameraZoneFogRecord, type FogInputs, type FogRangeRecord, type FogState } from "../model/fog";
 export { loadNativeMaterial, type LoadedNativeMaterial } from "./loadNativeMaterial";
+
+export interface HardwareSunUniforms {
+  readonly direction: readonly [number, number, number];
+  readonly diffuse: readonly [number, number, number];
+}
 
 export interface NativeMaterialUniforms {
   readonly levelSeconds: number;
@@ -84,6 +89,7 @@ export interface NativeMaterial {
   overrideColourSourceRgb(colorModifierNode: string, rgb: ColourUnitsRgb): void;
   setLightmap(lightmap: BaseTexture): void;
   setStaticMeshAmbient(ambientRgb: readonly [number, number, number]): void;
+  setHardwareSun(sun: HardwareSunUniforms): void;
   setDrawCull(cull: DrawCullMode): void;
   setBspAmbient(ambientRgb: readonly [number, number, number] | null): void;
   inspect(): NativeMaterialInspection;
@@ -106,8 +112,9 @@ function vertexSourceFor(scene: Scene, lighting: MaterialLighting): string {
     "attribute vec3 position;",
     "attribute vec2 uv;",
     ...(lightmapped ? [`attribute vec2 ${lightmapCoordinatesAttribute};`, `varying vec2 ${lightmapCoordinatesVaryingName};`] : []),
-    ...(vertexLit ? [`attribute vec4 ${instanceColourAttributeName};`, `attribute vec3 ${hardwareLightDiffuseAttributeName};`, `uniform vec4 ${staticMeshAmbientUniformName};`,
-      `varying vec3 ${litDiffuseVaryingName};`] : []),
+    ...(vertexLit ? [`attribute vec4 ${instanceColourAttributeName};`, `attribute vec3 ${hardwareLightDiffuseAttributeName};`,
+      `attribute vec3 ${hardwareSunNormalAttributeName};`, `uniform vec4 ${staticMeshAmbientUniformName};`, `uniform vec3 ${sunDirectionUniformName};`,
+      `uniform vec3 ${sunDiffuseUniformName};`, `varying vec3 ${litDiffuseVaryingName};`] : []),
     "#include<bonesDeclaration>",
     "uniform mat4 world;",
     "uniform mat4 view;",
@@ -120,7 +127,8 @@ function vertexSourceFor(scene: Scene, lighting: MaterialLighting): string {
     "  vec4 ue2WorldPosition = finalWorld * vec4(position, 1.0);",
     "  ue2TextureCoordinates = uv;",
     ...(lightmapped ? [`  ${lightmapCoordinatesVaryingName} = ${lightmapCoordinatesAttribute};`] : []),
-    ...(vertexLit ? [`  ${litDiffuseVaryingName} = clamp(${instanceColourAttributeName}.rgb + ${staticMeshAmbientUniformName}.rgb + ${hardwareLightDiffuseAttributeName}, 0.0, 1.0);`] : []),
+    ...(vertexLit ? [`  ${litDiffuseVaryingName} = clamp(${instanceColourAttributeName}.rgb + ${staticMeshAmbientUniformName}.rgb + ${hardwareLightDiffuseAttributeName}`
+      + ` + max(dot(${hardwareSunNormalAttributeName}, -${sunDirectionUniformName}), 0.0) * ${sunDiffuseUniformName}, 0.0, 1.0);`] : []),
     `  ue2ViewDepth = ${forwardViewDepthExpression(scene, "view * ue2WorldPosition")};`,
     "  gl_Position = viewProjection * ue2WorldPosition;",
     "}",
@@ -129,7 +137,7 @@ function vertexSourceFor(scene: Scene, lighting: MaterialLighting): string {
 
 function vertexAttributesFor(lighting: MaterialLighting): string[] {
   if (isLightmapLighting(lighting)) return ["position", "uv", lightmapCoordinatesAttribute];
-  return isVertexLighting(lighting) ? ["position", "uv", instanceColourAttributeName, hardwareLightDiffuseAttributeName] : ["position", "uv"];
+  return isVertexLighting(lighting) ? ["position", "uv", instanceColourAttributeName, hardwareLightDiffuseAttributeName, hardwareSunNormalAttributeName] : ["position", "uv"];
 }
 
 export function applyDrawCullMode(material: Material, cull: DrawCullMode): void {
@@ -138,7 +146,7 @@ export function applyDrawCullMode(material: Material, cull: DrawCullMode): void 
 }
 
 function vertexStageUniformsFor(lighting: MaterialLighting): string[] {
-  return isVertexLighting(lighting) ? [...vertexStageUniforms, staticMeshAmbientUniformName] : vertexStageUniforms;
+  return isVertexLighting(lighting) ? [...vertexStageUniforms, staticMeshAmbientUniformName, sunDirectionUniformName, sunDiffuseUniformName] : vertexStageUniforms;
 }
 
 const diagnosticColourUniform = "ue2DiagnosticColour";
@@ -185,6 +193,7 @@ function createDiagnosticMaterial(scene: Scene, loaded: LoadedNativeMaterial, li
     },
     setLightmap: () => {},
     setStaticMeshAmbient: () => {},
+    setHardwareSun: () => {},
     setDrawCull: () => {},
     setBspAmbient: () => {},
     inspect: () => ({ materialId: loaded.materialId, root: diagnostic.root, status: "diagnostic", lighting, lightmapBound: false, reasons: [...diagnostic.reasons],
@@ -269,6 +278,11 @@ function createCompiledMaterial(scene: Scene, loaded: LoadedNativeMaterial, plan
     setStaticMeshAmbient: ambientRgb => {
       if (!isVertexLighting(lighting)) throw new Error(`UE2 material ${plan.root} was built ${lighting} and takes no static mesh ambient.`);
       material.setColor4(staticMeshAmbientUniformName, new Color4(ambientRgb[0], ambientRgb[1], ambientRgb[2], 1));
+    },
+    setHardwareSun: sun => {
+      if (!isVertexLighting(lighting)) throw new Error(`UE2 material ${plan.root} was built ${lighting} and takes no hardware sun.`);
+      material.setVector3(sunDirectionUniformName, new Vector3(...sun.direction));
+      material.setVector3(sunDiffuseUniformName, new Vector3(...sun.diffuse));
     },
     setDrawCull: cull => {
       if (bspDraw === undefined) throw new Error(`UE2 material ${plan.root} was built without a BSP draw and keeps its material cull.`);

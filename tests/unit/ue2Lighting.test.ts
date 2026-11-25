@@ -4,7 +4,8 @@ import { Scene } from "@babylonjs/core/scene";
 import { afterEach, describe, expect, it } from "vitest";
 import { createNativeMaterial } from "../../src/materials/ue2/babylon/material";
 import {
-  buildFragmentChain, hardwareLightDiffuseAttributeName, instanceColourAttributeName, lightmapCoordinatesVaryingName, lightmapSamplerName, litDiffuseVaryingName, staticMeshAmbientUniformName,
+  buildFragmentChain, hardwareLightDiffuseAttributeName, hardwareSunNormalAttributeName, instanceColourAttributeName, lightmapCoordinatesVaryingName, lightmapSamplerName,
+  litDiffuseVaryingName, staticMeshAmbientUniformName, sunDiffuseUniformName, sunDirectionUniformName,
 } from "../../src/materials/ue2/babylon/fragmentChain";
 import type { LoadedNativeMaterial } from "../../src/materials/ue2/babylon/loadNativeMaterial";
 import { LIGHTING_CONSTANTS } from "../../src/materials/ue2/model/constants/lightingConstants";
@@ -73,17 +74,22 @@ describe("vertex-modulate2x static mesh lighting", () => {
     expect(output).toMatch(new RegExp(String.raw`mix\(clamp\(ue2Value\d+\.rgb \* 2\.0 \* ${litDiffuseVaryingName}, 0\.0, 1\.0\), ue2FogColour\.rgb, ue2FogFactor\)`));
   });
 
-  it("clamps the emissive instance colour plus the ambient uniform plus the baked hardware light diffuse per vertex, only on a vertex-lit material", () => {
+  it("clamps the emissive instance colour plus the ambient uniform plus the baked hardware light diffuse plus the frame sun per vertex, only on a vertex-lit material", () => {
     const scene = nullScene();
     const lit = createNativeMaterial(scene, swatchMaterial(), { sessionSeed: 1, lighting: "vertex-modulate2x" });
     expect((lit.material.shaderPath as { vertexSource: string }).vertexSource).toContain(
-      `${litDiffuseVaryingName} = clamp(${instanceColourAttributeName}.rgb + ${staticMeshAmbientUniformName}.rgb + ${hardwareLightDiffuseAttributeName}, 0.0, 1.0);`);
+      `${litDiffuseVaryingName} = clamp(${instanceColourAttributeName}.rgb + ${staticMeshAmbientUniformName}.rgb + ${hardwareLightDiffuseAttributeName}`
+      + ` + max(dot(${hardwareSunNormalAttributeName}, -${sunDirectionUniformName}), 0.0) * ${sunDiffuseUniformName}, 0.0, 1.0);`);
     expect(lit.material.options.attributes).toContain(instanceColourAttributeName);
     expect(lit.material.options.attributes).toContain(hardwareLightDiffuseAttributeName);
+    expect(lit.material.options.attributes).toContain(hardwareSunNormalAttributeName);
+    expect(lit.material.options.uniforms).toEqual(expect.arrayContaining([sunDirectionUniformName, sunDiffuseUniformName]));
     lit.setStaticMeshAmbient([60 / 255, 60 / 255, 60 / 255]);
+    lit.setHardwareSun({ direction: [0, 0, -1], diffuse: [0.25, 0.25, 0.25] });
     const unlit = createNativeMaterial(scene, swatchMaterial(), { sessionSeed: 1, lighting: "unlit" });
     expect(unlit.material.options.attributes).not.toContain(instanceColourAttributeName);
     expect(unlit.material.options.attributes).not.toContain(hardwareLightDiffuseAttributeName);
     expect(() => unlit.setStaticMeshAmbient([0, 0, 0])).toThrow(/takes no static mesh ambient/);
+    expect(() => unlit.setHardwareSun({ direction: [0, 0, -1], diffuse: [0, 0, 0] })).toThrow(/takes no hardware sun/);
   });
 });

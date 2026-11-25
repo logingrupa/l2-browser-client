@@ -1,16 +1,27 @@
 import { expect, test, type Page } from "@playwright/test";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
+import type { DayPart } from "../../src/environment/model/nativeEnvironmentManager";
+import { movableSunState } from "../../src/scene/world/lighting/movableSunState";
 import { desktopViewport } from "./browserViewports";
 import { environmentTimeTablesRequirement, environmentTimeTablesStaged } from "./stagedEnvironmentTimeTables";
 
 interface TileCatalogRecord { readonly id: string; readonly manifest: string }
 interface HardwareProbe { readonly slots: readonly number[]; readonly gaps: readonly string[]; readonly reason: string | null }
 interface PlacementProbe { readonly exportIndex: number; readonly vertexZeroRgb: readonly number[]; readonly hardware: HardwareProbe }
+interface HardwareSunProbe {
+  readonly exportIndex: number;
+  readonly hour: number;
+  readonly dayPart: DayPart;
+  readonly direction: readonly number[];
+  readonly diffuse: readonly number[];
+}
 interface StaticMeshSlotsInspection {
-  readonly lighting: { readonly litPlacements: number; readonly hardwareDynamicLeafSet: string; readonly probes: readonly PlacementProbe[] };
+  readonly lighting: { readonly litPlacements: number; readonly hardwareDynamicLeafSet: string; readonly probes: readonly PlacementProbe[];
+    readonly hardwareSun: { readonly status: "resolved"; readonly value: HardwareSunProbe } | { readonly status: "unresolved"; readonly reason: string } };
 }
 interface HardwareFixtures { readonly liveSlots: readonly { readonly actorExportIndex: number; readonly slots: readonly { readonly exportIndex: number }[] }[] }
+interface MovableSunSetup { readonly setup: { readonly slopeSunAngle: number; readonly celestialPhiDegrees: number } }
 
 const laneName = "world";
 const tileId = "20_20";
@@ -21,6 +32,7 @@ const readJson = <Value>(path: string): Value => JSON.parse(readFileSync(path, "
 const laneCatalog: { tiles?: TileCatalogRecord[] } | null = existsSync(laneCatalogPath) ? readJson(laneCatalogPath) : null;
 const tileStaged = laneCatalog?.tiles?.some(entry => entry.id === tileId) === true;
 const fixtures = readJson<HardwareFixtures>(resolve("tests/fixtures/environment/static-mesh-hardware-lighting-rm28-fixtures.json"));
+const { setup } = readJson<MovableSunSetup>(resolve("tests/fixtures/environment/movable-sun-rm32-fixtures.json"));
 const liveWallSlots = fixtures.liveSlots.find(sample => sample.actorExportIndex === wallExportIndex)!.slots.map(slot => slot.exportIndex);
 const evidenceFolder = resolve("artifacts/ui-evidence");
 const tileLoadTimeout = 300_000;
@@ -33,25 +45,32 @@ const staticMeshSlots = (page: Page) => page.evaluate(() =>
 
 test.describe("desktop", () => {
   test.use({ viewport: desktopViewport });
-  test("draws wall 5383 of tile 20_20 with its live hardware slots and names the cache, sun and culling-off gaps at 1440 x 900", async ({ page }) => {
-    test.skip(!tileStaged, "the world lane store has no tile 20_20; restage its world steps after lighting step 12");
-    test.setTimeout(tileLoadTimeout + 60_000);
-    const pageErrors: string[] = [];
-    page.on("pageerror", error => pageErrors.push(error.message));
-    await page.goto(`/?map=${tileId}`);
-    await expect.poll(async () => (await staticMeshSlots(page))?.lighting.probes.some(probe => probe.exportIndex === wallExportIndex) ?? false,
-      { timeout: tileLoadTimeout, intervals: [1_000] }).toBe(true);
-    const slots = (await staticMeshSlots(page))!;
-    const wall = slots.lighting.probes.find(probe => probe.exportIndex === wallExportIndex)!;
-    expect(wall.hardware.reason).toBeNull();
-    expect(wall.hardware.slots).toEqual(liveWallSlots);
-    expect(wall.vertexZeroRgb).toEqual([0, 0, 0]);
-    expect(wall.hardware.gaps).toEqual(expect.arrayContaining(["static-mesh-hardware-light-attenuation-cache", "static-mesh-hardware-sun-hourly-unresolved",
-      "static-mesh-hardware-dynamic-leaves-culling-off"]));
-    expect(slots.lighting.hardwareDynamicLeafSet).toBe("every-leaf-culling-off");
-    mkdirSync(evidenceFolder, { recursive: true });
-    await page.screenshot({ path: resolve(evidenceFolder, "world-static-mesh-hardware-lighting-20_20-desktop.png") });
-    writeFileSync(resolve(evidenceFolder, "world-static-mesh-hardware-lighting-20_20-inspection.json"), JSON.stringify(wall, null, 2));
-    expect(pageErrors).toEqual([]);
-  });
+  test("draws wall 5383 of tile 20_20 with its live hardware slots, the movable sun last at the page hour, and names the cache and culling-off gaps at 1440 x 900",
+    async ({ page }) => {
+      test.skip(!tileStaged, "the world lane store has no tile 20_20; restage its world steps after lighting step 13");
+      test.setTimeout(tileLoadTimeout + 60_000);
+      const pageErrors: string[] = [];
+      page.on("pageerror", error => pageErrors.push(error.message));
+      await page.goto(`/?map=${tileId}`);
+      await expect.poll(async () => (await staticMeshSlots(page))?.lighting.probes.some(probe => probe.exportIndex === wallExportIndex) ?? false,
+        { timeout: tileLoadTimeout, intervals: [1_000] }).toBe(true);
+      const slots = (await staticMeshSlots(page))!;
+      const wall = slots.lighting.probes.find(probe => probe.exportIndex === wallExportIndex)!;
+      expect(wall.hardware.reason).toBeNull();
+      expect(wall.hardware.slots).toEqual(liveWallSlots);
+      expect(wall.vertexZeroRgb).toEqual([0, 0, 0]);
+      expect(wall.hardware.gaps).toEqual(expect.arrayContaining(["static-mesh-hardware-light-attenuation-cache", "static-mesh-hardware-dynamic-leaves-culling-off"]));
+      expect(wall.hardware.gaps).not.toContain("static-mesh-hardware-sun-hourly-unresolved");
+      expect(slots.lighting.hardwareDynamicLeafSet).toBe("every-leaf-culling-off");
+      const sun = slots.lighting.hardwareSun;
+      if (sun.status !== "resolved") throw new Error(sun.reason);
+      expect(sun.value.exportIndex).toBe(liveWallSlots.at(-1));
+      const expected = movableSunState({ hour: sun.value.hour, dayPart: sun.value.dayPart, celestialPhiDegrees: setup.celestialPhiDegrees,
+        slopeSunAngle: setup.slopeSunAngle, frozen: { value: false, verified: false } });
+      expect(sun.value.direction).toEqual(Array.from(expected.direction));
+      mkdirSync(evidenceFolder, { recursive: true });
+      await page.screenshot({ path: resolve(evidenceFolder, "world-static-mesh-hardware-lighting-20_20-desktop.png") });
+      writeFileSync(resolve(evidenceFolder, "world-static-mesh-hardware-lighting-20_20-inspection.json"), JSON.stringify({ wall, sun: sun.value }, null, 2));
+      expect(pageErrors).toEqual([]);
+    });
 });

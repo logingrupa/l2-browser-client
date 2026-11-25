@@ -10,7 +10,7 @@ const document = readStaticMeshHardwareLightingFixtures();
 const constantsByAddress = new Map(document.engineConstants.map(row => [row.va, row]));
 
 function scored(scores: readonly number[]) {
-  return scores.map((score, id) => ({ id, score, dynamicFlag: false, changedFlag: id % 2 === 0 }));
+  return scores.map((score, id) => ({ id, score, cacheTarget: true, dynamicFlag: false, changedFlag: id % 2 === 0 }));
 }
 
 describe("static mesh hardware light constants (RM-28)", () => {
@@ -72,8 +72,15 @@ describe("hardware slot selection 0x10686f00 and admission 0x1067a720", () => {
   });
 
   it("ranks the sun first so the prepend walk puts it in the last slot", () => {
-    const slots = selectStaticMeshHardwareLights([{ id: 1, score: STATIC_MESH_HARDWARE_LIGHTING_CONSTANTS.sunImportanceScore.value }, { id: 2, score: 155430 }, { id: 3, score: 200288 }], 4);
+    const slots = selectStaticMeshHardwareLights([{ id: 1, score: STATIC_MESH_HARDWARE_LIGHTING_CONSTANTS.sunImportanceScore.value, cacheTarget: true },
+      { id: 2, score: 155430, cacheTarget: true }, { id: 3, score: 200288, cacheTarget: true }], 4);
     expect(slots.map(light => light.id)).toEqual([2, 3, 1]);
+  });
+
+  it("keeps only cache entries whose settled Target is set, so a culled sun frees its slot for the next light", () => {
+    const sunScore = STATIC_MESH_HARDWARE_LIGHTING_CONSTANTS.sunImportanceScore.value;
+    const lights = [{ id: 1, score: sunScore, cacheTarget: false }, ...[200288, 155603, 155430, 153434].map((score, index) => ({ id: index + 2, score, cacheTarget: true }))];
+    expect(selectStaticMeshHardwareLights(lights, 4).map(light => light.id)).toEqual([5, 4, 3, 2]);
   });
 
   it("admits a light past a selected instance only with the dynamic or changed flag and skips level of detail 2", () => {

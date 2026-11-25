@@ -2,6 +2,7 @@ import { STATIC_MESH_HARDWARE_LIGHTING_CONSTANTS } from "./staticMeshHardwareLig
 
 export interface ScoredHardwareLight {
   readonly score: number;
+  readonly cacheTarget: boolean;
 }
 
 export interface HardwareLightAdmissionFlags {
@@ -77,7 +78,7 @@ export function selectStaticMeshHardwareLights<Light extends ScoredHardwareLight
     const replaced = firstStrictLowest(cache, candidate.score);
     if (replaced !== -1) cache[replaced] = candidate;
   }
-  return nativeDescendingSort(cache).slice(0, Math.min(maxLights, hardwareSlotLimit.value)).reverse();
+  return nativeDescendingSort(cache).filter(light => light.cacheTarget).slice(0, Math.min(maxLights, hardwareSlotLimit.value)).reverse();
 }
 
 export function admittedHardwareSlotLights<Light extends HardwareLightAdmissionFlags>(selected: readonly Light[], receiver: HardwareSlotReceiver): Light[] {

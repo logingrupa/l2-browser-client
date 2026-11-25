@@ -17,6 +17,8 @@ import type { StagedLightingInput } from "./stagedLightingInput";
 import type { StaticMeshVertexStreams } from "./loadStaticMeshVertexStreams";
 import type { StaticMeshHardwareLighting, StaticMeshHardwarePlacement, StaticMeshHardwareProbe } from "./bindStaticMeshHardwareLighting";
 import type { DynamicLightLeafSet } from "./staticMeshHardwareDynamicLightLeaves";
+import { hardwareSunInspection, hardwareSunUniforms, type StaticMeshHardwareSunInspection } from "./staticMeshHardwareSunUniforms";
+import type { RebuildFieldResult } from "./rebuildFieldReaders";
 import type { RebuildLightEnvironment } from "./rebuildShadowLights";
 import { createStaticMeshInstanceColourGeometry, type StaticMeshInstanceColourGeometry } from "./staticMeshInstanceColourGeometry";
 import { resolveStaticMeshHourlyEntries, type StaticMeshHourlyEntry } from "./staticMeshLightCacheGate";
@@ -48,6 +50,7 @@ export interface StaticMeshPlacementLightingInspection {
   readonly composition: typeof staticMeshDrawnComposition;
   readonly hardwareDynamicLeafSet: DynamicLightLeafSet;
   readonly hardwareRegathers: number;
+  readonly hardwareSun: RebuildFieldResult<StaticMeshHardwareSunInspection>;
   readonly probes: readonly StaticMeshLitPlacementProbe[];
 }
 
@@ -187,7 +190,7 @@ export function bindStaticMeshLibraryMaterials(settings: StaticMeshLibrarySettin
   const { scene, load } = settings;
   const lifetime = new AbortController();
   const pendingMaterials = new Map<string, Promise<NativeMaterial>>(), readyMaterials = new Map<string, NativeMaterial>();
-  const hourlyAmbientMaterials = new Set<NativeMaterial>();
+  const hourlyAmbientMaterials = new Set<NativeMaterial>(), hardwareLitMaterials = new Set<NativeMaterial>();
   const pendingStreams = new Map<string, Promise<StaticMeshVertexStreams>>();
   const chunks = new Map<string, BoundStaticMeshChunk>();
   const pendingChunkTokens = new Map<string, object>();
@@ -201,6 +204,7 @@ export function bindStaticMeshLibraryMaterials(settings: StaticMeshLibrarySettin
     if (lifetime.signal.aborted) { nativeMaterial.dispose(); lifetime.signal.throwIfAborted(); }
     readyMaterials.set(materialKey(programMaterialId, lighting, ambient), nativeMaterial);
     if (ambient?.source === "hourly") hourlyAmbientMaterials.add(nativeMaterial);
+    if (ambient !== null) hardwareLitMaterials.add(nativeMaterial);
     if (ambient?.source === "render-data") nativeMaterial.setStaticMeshAmbient(normalisedAmbient(ambient.ambient));
     return nativeMaterial;
   };
@@ -292,6 +296,8 @@ export function bindStaticMeshLibraryMaterials(settings: StaticMeshLibrarySettin
     if (readyMaterials.size === 0) return;
     const uniforms = settings.uniforms();
     for (const nativeMaterial of readyMaterials.values()) nativeMaterial.update(uniforms);
+    const sun = hardwareSunUniforms(settings.hardwareLighting.sunLight());
+    for (const nativeMaterial of hardwareLitMaterials) nativeMaterial.setHardwareSun(sun);
     const frame = settings.hourlyLighting();
     if (frame.status !== "resolved") return;
     const ambient = normalisedAmbient(frame.ambient);
@@ -316,7 +322,7 @@ export function bindStaticMeshLibraryMaterials(settings: StaticMeshLibrarySettin
           geometries.push(createStaticMeshInstanceColourGeometry(mesh, vertices));
         }
         const hardware = settings.hardwareLighting.placement(lighting.placement.exportIndex, lighting.lit !== null, lighting.streams,
-          diffuse => { for (const geometry of geometries) geometry.writeHardwareLightDiffuse(diffuse); });
+          bake => { for (const geometry of geometries) geometry.writeHardwareLighting(bake); });
         const lit: LitStaticMeshPlacement = { placement: lighting.placement, lit: lighting.lit, ambient: lighting.ambient, streams: lighting.streams, geometries,
           hardware, vertexZeroRgb: [0, 0, 0] };
         colourPlacement(lit);
@@ -354,6 +360,7 @@ export function bindStaticMeshLibraryMaterials(settings: StaticMeshLibrarySettin
         ambient: latchedAmbient(),
         rebuildTrigger: { status: "unresolved", reason: staticMeshRebuildTriggerUnresolvedReason }, composition: staticMeshDrawnComposition,
         hardwareDynamicLeafSet: settings.hardwareLighting.dynamicLeafSet(), hardwareRegathers: settings.hardwareLighting.regatherCount(),
+        hardwareSun: hardwareSunInspection(settings.hardwareLighting.sunLight()),
         probes: litPlacements.map(lit => ({ sourceActor: lit.placement.sourceActor, exportIndex: lit.placement.exportIndex, hasInstance: lit.lit !== null,
           ambientSource: lit.ambient.source, ambient: lit.ambient.source === "render-data" ? lit.ambient.ambient : latchedAmbient(), vertexZeroRgb: lit.vertexZeroRgb,
           hardware: { slots: lit.hardware.slots, gaps: lit.hardware.gaps, reason: lit.hardware.reason } }))
@@ -369,6 +376,7 @@ export function bindStaticMeshLibraryMaterials(settings: StaticMeshLibrarySettin
       for (const nativeMaterial of readyMaterials.values()) nativeMaterial.dispose();
       readyMaterials.clear();
       hourlyAmbientMaterials.clear();
+      hardwareLitMaterials.clear();
     },
   };
 }
