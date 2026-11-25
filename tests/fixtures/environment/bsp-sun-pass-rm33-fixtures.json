@@ -1,0 +1,746 @@
+{
+  "schemaVersion": 1,
+  "kind": "bsp-sun-pass-rm33-fixtures",
+  "source": {
+    "report": "bsp-sun-pass-stages.json",
+    "reportSha256": "d3e13f097bc73a8304d2a5b79a57b66b6e0d1218a095cbecd7e021f8f032cab7",
+    "manifestSha256": "a681879aa914d767bd07227d7aeafe9fb753d693394511441787990e5afec26b",
+    "verifier": "verified-bsp-sun-pass-stages.md",
+    "verifierSha256": "8ab2d3b6a52eb99cd01f07381132b941f42e576585e98b30a8bd1a88d6aceff1"
+  },
+  "wrapperAlpha": {
+    "va": "0x1066aa9d",
+    "bytesHex": "c6455fff",
+    "value": 255
+  },
+  "clampExamples": [
+    {
+      "case": "night_hour6_bright_texel_pointlight_overdrive",
+      "baseRgb": [
+        0.9,
+        0.9,
+        0.9
+      ],
+      "lightmapRgb": [
+        0.8,
+        0.8,
+        0.8
+      ],
+      "bspAmbientRgb": [
+        64,
+        88,
+        111
+      ],
+      "afterLightmapStage": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "afterColourModifierStage": [
+        0.501961,
+        0.690196,
+        0.870588
+      ]
+    },
+    {
+      "case": "dusk_hour21_warm_red_overdrive_and_blue_clamp",
+      "baseRgb": [
+        0.98,
+        0.8,
+        0.9
+      ],
+      "lightmapRgb": [
+        0.5,
+        0.5,
+        0.8
+      ],
+      "bspAmbientRgb": [
+        131,
+        114,
+        90
+      ],
+      "afterLightmapStage": [
+        0.98,
+        0.8,
+        1.0
+      ],
+      "afterColourModifierStage": [
+        1.0,
+        0.715294,
+        0.705882
+      ]
+    },
+    {
+      "case": "noon_hour12_non_saturating_midtone",
+      "baseRgb": [
+        0.5,
+        0.5,
+        0.5
+      ],
+      "lightmapRgb": [
+        0.6,
+        0.6,
+        0.6
+      ],
+      "bspAmbientRgb": [
+        120,
+        120,
+        120
+      ],
+      "afterLightmapStage": [
+        0.6,
+        0.6,
+        0.6
+      ],
+      "afterColourModifierStage": [
+        0.564706,
+        0.564706,
+        0.564706
+      ]
+    }
+  ],
+  "shaderFlagBits": [
+    {
+      "field": "TwoSided",
+      "mask": 1,
+      "bitIndex": 0,
+      "exportIndex": 9582
+    },
+    {
+      "field": "Wireframe",
+      "mask": 2,
+      "bitIndex": 1,
+      "exportIndex": 9583
+    },
+    {
+      "field": "ModulateStaticLighting2X",
+      "mask": 4,
+      "bitIndex": 2,
+      "exportIndex": 9584
+    },
+    {
+      "field": "PerformLightingOnSpecularPass",
+      "mask": 8,
+      "bitIndex": 3,
+      "exportIndex": 9585
+    },
+    {
+      "field": "TreatAsTwoSided",
+      "mask": 16,
+      "bitIndex": 4,
+      "exportIndex": 9586
+    },
+    {
+      "field": "ZWrite",
+      "mask": 32,
+      "bitIndex": 5,
+      "exportIndex": 9587
+    },
+    {
+      "field": "AlphaTest",
+      "mask": 64,
+      "bitIndex": 6,
+      "exportIndex": 9588
+    }
+  ],
+  "installedSubLightCount": 0,
+  "section34": {
+    "map": "20_21",
+    "section": 34,
+    "material": "cruma_tr_t.Cm_o_stair",
+    "lightmapTexture": 8,
+    "childCount": 8,
+    "nodes": [
+      {
+        "node": 3554,
+        "sectionVertexOffset": 0,
+        "vertexCount": 4,
+        "sunAffect": true,
+        "firstIndex": 0,
+        "triangleCount": 2
+      },
+      {
+        "node": 3563,
+        "sectionVertexOffset": 4,
+        "vertexCount": 4,
+        "sunAffect": true,
+        "firstIndex": 6,
+        "triangleCount": 2
+      },
+      {
+        "node": 3564,
+        "sectionVertexOffset": 8,
+        "vertexCount": 4,
+        "sunAffect": true,
+        "firstIndex": 12,
+        "triangleCount": 2
+      },
+      {
+        "node": 3570,
+        "sectionVertexOffset": 12,
+        "vertexCount": 6,
+        "sunAffect": true,
+        "firstIndex": 18,
+        "triangleCount": 4
+      },
+      {
+        "node": 3579,
+        "sectionVertexOffset": 18,
+        "vertexCount": 6,
+        "sunAffect": false,
+        "firstIndex": 30,
+        "triangleCount": 4
+      },
+      {
+        "node": 3580,
+        "sectionVertexOffset": 24,
+        "vertexCount": 8,
+        "sunAffect": false,
+        "firstIndex": 42,
+        "triangleCount": 6
+      },
+      {
+        "node": 3581,
+        "sectionVertexOffset": 32,
+        "vertexCount": 5,
+        "sunAffect": false,
+        "firstIndex": 60,
+        "triangleCount": 3
+      },
+      {
+        "node": 3582,
+        "sectionVertexOffset": 37,
+        "vertexCount": 7,
+        "sunAffect": false,
+        "firstIndex": 69,
+        "triangleCount": 5
+      },
+      {
+        "node": 3583,
+        "sectionVertexOffset": 44,
+        "vertexCount": 5,
+        "sunAffect": false,
+        "firstIndex": 84,
+        "triangleCount": 3
+      },
+      {
+        "node": 3584,
+        "sectionVertexOffset": 49,
+        "vertexCount": 5,
+        "sunAffect": false,
+        "firstIndex": 93,
+        "triangleCount": 3
+      },
+      {
+        "node": 3585,
+        "sectionVertexOffset": 54,
+        "vertexCount": 3,
+        "sunAffect": false,
+        "firstIndex": 102,
+        "triangleCount": 1
+      },
+      {
+        "node": 3586,
+        "sectionVertexOffset": 57,
+        "vertexCount": 3,
+        "sunAffect": false,
+        "firstIndex": 105,
+        "triangleCount": 1
+      }
+    ],
+    "nativeRuns": [
+      {
+        "scenario": "mixed_all_12_nodes",
+        "hour": 6.0,
+        "nodeCount": 12,
+        "seenMask": 3,
+        "perNodePath": true,
+        "slot": 2,
+        "draws": [
+          {
+            "firstIndex": 0,
+            "triangleCount": 2,
+            "wrapped": true,
+            "slot": 2,
+            "node": 3554,
+            "textureFactorHex": "0xff40586f"
+          },
+          {
+            "firstIndex": 6,
+            "triangleCount": 2,
+            "wrapped": true,
+            "slot": 2,
+            "node": 3563,
+            "textureFactorHex": "0xff40586f"
+          },
+          {
+            "firstIndex": 12,
+            "triangleCount": 2,
+            "wrapped": true,
+            "slot": 2,
+            "node": 3564,
+            "textureFactorHex": "0xff40586f"
+          },
+          {
+            "firstIndex": 18,
+            "triangleCount": 4,
+            "wrapped": true,
+            "slot": 2,
+            "node": 3570,
+            "textureFactorHex": "0xff40586f"
+          },
+          {
+            "firstIndex": 30,
+            "triangleCount": 4,
+            "wrapped": false,
+            "slot": 2,
+            "node": 3579,
+            "textureFactorHex": null
+          },
+          {
+            "firstIndex": 42,
+            "triangleCount": 6,
+            "wrapped": false,
+            "slot": 2,
+            "node": 3580,
+            "textureFactorHex": null
+          },
+          {
+            "firstIndex": 60,
+            "triangleCount": 3,
+            "wrapped": false,
+            "slot": 2,
+            "node": 3581,
+            "textureFactorHex": null
+          },
+          {
+            "firstIndex": 69,
+            "triangleCount": 5,
+            "wrapped": false,
+            "slot": 2,
+            "node": 3582,
+            "textureFactorHex": null
+          },
+          {
+            "firstIndex": 84,
+            "triangleCount": 3,
+            "wrapped": false,
+            "slot": 2,
+            "node": 3583,
+            "textureFactorHex": null
+          },
+          {
+            "firstIndex": 93,
+            "triangleCount": 3,
+            "wrapped": false,
+            "slot": 2,
+            "node": 3584,
+            "textureFactorHex": null
+          },
+          {
+            "firstIndex": 102,
+            "triangleCount": 1,
+            "wrapped": false,
+            "slot": 2,
+            "node": 3585,
+            "textureFactorHex": null
+          },
+          {
+            "firstIndex": 105,
+            "triangleCount": 1,
+            "wrapped": false,
+            "slot": 2,
+            "node": 3586,
+            "textureFactorHex": null
+          }
+        ]
+      },
+      {
+        "scenario": "mixed_all_12_nodes",
+        "hour": 12.0,
+        "nodeCount": 12,
+        "seenMask": 3,
+        "perNodePath": true,
+        "slot": 4,
+        "draws": [
+          {
+            "firstIndex": 0,
+            "triangleCount": 2,
+            "wrapped": true,
+            "slot": 4,
+            "node": 3554,
+            "textureFactorHex": "0xff787878"
+          },
+          {
+            "firstIndex": 6,
+            "triangleCount": 2,
+            "wrapped": true,
+            "slot": 4,
+            "node": 3563,
+            "textureFactorHex": "0xff787878"
+          },
+          {
+            "firstIndex": 12,
+            "triangleCount": 2,
+            "wrapped": true,
+            "slot": 4,
+            "node": 3564,
+            "textureFactorHex": "0xff787878"
+          },
+          {
+            "firstIndex": 18,
+            "triangleCount": 4,
+            "wrapped": true,
+            "slot": 4,
+            "node": 3570,
+            "textureFactorHex": "0xff787878"
+          },
+          {
+            "firstIndex": 30,
+            "triangleCount": 4,
+            "wrapped": false,
+            "slot": 4,
+            "node": 3579,
+            "textureFactorHex": null
+          },
+          {
+            "firstIndex": 42,
+            "triangleCount": 6,
+            "wrapped": false,
+            "slot": 4,
+            "node": 3580,
+            "textureFactorHex": null
+          },
+          {
+            "firstIndex": 60,
+            "triangleCount": 3,
+            "wrapped": false,
+            "slot": 4,
+            "node": 3581,
+            "textureFactorHex": null
+          },
+          {
+            "firstIndex": 69,
+            "triangleCount": 5,
+            "wrapped": false,
+            "slot": 4,
+            "node": 3582,
+            "textureFactorHex": null
+          },
+          {
+            "firstIndex": 84,
+            "triangleCount": 3,
+            "wrapped": false,
+            "slot": 4,
+            "node": 3583,
+            "textureFactorHex": null
+          },
+          {
+            "firstIndex": 93,
+            "triangleCount": 3,
+            "wrapped": false,
+            "slot": 4,
+            "node": 3584,
+            "textureFactorHex": null
+          },
+          {
+            "firstIndex": 102,
+            "triangleCount": 1,
+            "wrapped": false,
+            "slot": 4,
+            "node": 3585,
+            "textureFactorHex": null
+          },
+          {
+            "firstIndex": 105,
+            "triangleCount": 1,
+            "wrapped": false,
+            "slot": 4,
+            "node": 3586,
+            "textureFactorHex": null
+          }
+        ]
+      },
+      {
+        "scenario": "mixed_all_12_nodes",
+        "hour": 14.3345,
+        "nodeCount": 12,
+        "seenMask": 3,
+        "perNodePath": true,
+        "slot": 4,
+        "draws": [
+          {
+            "firstIndex": 0,
+            "triangleCount": 2,
+            "wrapped": true,
+            "slot": 4,
+            "node": 3554,
+            "textureFactorHex": "0xff787878"
+          },
+          {
+            "firstIndex": 6,
+            "triangleCount": 2,
+            "wrapped": true,
+            "slot": 4,
+            "node": 3563,
+            "textureFactorHex": "0xff787878"
+          },
+          {
+            "firstIndex": 12,
+            "triangleCount": 2,
+            "wrapped": true,
+            "slot": 4,
+            "node": 3564,
+            "textureFactorHex": "0xff787878"
+          },
+          {
+            "firstIndex": 18,
+            "triangleCount": 4,
+            "wrapped": true,
+            "slot": 4,
+            "node": 3570,
+            "textureFactorHex": "0xff787878"
+          },
+          {
+            "firstIndex": 30,
+            "triangleCount": 4,
+            "wrapped": false,
+            "slot": 4,
+            "node": 3579,
+            "textureFactorHex": null
+          },
+          {
+            "firstIndex": 42,
+            "triangleCount": 6,
+            "wrapped": false,
+            "slot": 4,
+            "node": 3580,
+            "textureFactorHex": null
+          },
+          {
+            "firstIndex": 60,
+            "triangleCount": 3,
+            "wrapped": false,
+            "slot": 4,
+            "node": 3581,
+            "textureFactorHex": null
+          },
+          {
+            "firstIndex": 69,
+            "triangleCount": 5,
+            "wrapped": false,
+            "slot": 4,
+            "node": 3582,
+            "textureFactorHex": null
+          },
+          {
+            "firstIndex": 84,
+            "triangleCount": 3,
+            "wrapped": false,
+            "slot": 4,
+            "node": 3583,
+            "textureFactorHex": null
+          },
+          {
+            "firstIndex": 93,
+            "triangleCount": 3,
+            "wrapped": false,
+            "slot": 4,
+            "node": 3584,
+            "textureFactorHex": null
+          },
+          {
+            "firstIndex": 102,
+            "triangleCount": 1,
+            "wrapped": false,
+            "slot": 4,
+            "node": 3585,
+            "textureFactorHex": null
+          },
+          {
+            "firstIndex": 105,
+            "triangleCount": 1,
+            "wrapped": false,
+            "slot": 4,
+            "node": 3586,
+            "textureFactorHex": null
+          }
+        ]
+      },
+      {
+        "scenario": "mixed_all_12_nodes",
+        "hour": 21.0,
+        "nodeCount": 12,
+        "seenMask": 3,
+        "perNodePath": true,
+        "slot": 7,
+        "draws": [
+          {
+            "firstIndex": 0,
+            "triangleCount": 2,
+            "wrapped": true,
+            "slot": 7,
+            "node": 3554,
+            "textureFactorHex": "0xff83725a"
+          },
+          {
+            "firstIndex": 6,
+            "triangleCount": 2,
+            "wrapped": true,
+            "slot": 7,
+            "node": 3563,
+            "textureFactorHex": "0xff83725a"
+          },
+          {
+            "firstIndex": 12,
+            "triangleCount": 2,
+            "wrapped": true,
+            "slot": 7,
+            "node": 3564,
+            "textureFactorHex": "0xff83725a"
+          },
+          {
+            "firstIndex": 18,
+            "triangleCount": 4,
+            "wrapped": true,
+            "slot": 7,
+            "node": 3570,
+            "textureFactorHex": "0xff83725a"
+          },
+          {
+            "firstIndex": 30,
+            "triangleCount": 4,
+            "wrapped": false,
+            "slot": 7,
+            "node": 3579,
+            "textureFactorHex": null
+          },
+          {
+            "firstIndex": 42,
+            "triangleCount": 6,
+            "wrapped": false,
+            "slot": 7,
+            "node": 3580,
+            "textureFactorHex": null
+          },
+          {
+            "firstIndex": 60,
+            "triangleCount": 3,
+            "wrapped": false,
+            "slot": 7,
+            "node": 3581,
+            "textureFactorHex": null
+          },
+          {
+            "firstIndex": 69,
+            "triangleCount": 5,
+            "wrapped": false,
+            "slot": 7,
+            "node": 3582,
+            "textureFactorHex": null
+          },
+          {
+            "firstIndex": 84,
+            "triangleCount": 3,
+            "wrapped": false,
+            "slot": 7,
+            "node": 3583,
+            "textureFactorHex": null
+          },
+          {
+            "firstIndex": 93,
+            "triangleCount": 3,
+            "wrapped": false,
+            "slot": 7,
+            "node": 3584,
+            "textureFactorHex": null
+          },
+          {
+            "firstIndex": 102,
+            "triangleCount": 1,
+            "wrapped": false,
+            "slot": 7,
+            "node": 3585,
+            "textureFactorHex": null
+          },
+          {
+            "firstIndex": 105,
+            "triangleCount": 1,
+            "wrapped": false,
+            "slot": 7,
+            "node": 3586,
+            "textureFactorHex": null
+          }
+        ]
+      },
+      {
+        "scenario": "all_sun_4_nodes_ZoneInfo40",
+        "hour": 14.3345,
+        "nodeCount": 4,
+        "seenMask": 1,
+        "perNodePath": false,
+        "slot": 4,
+        "draws": [
+          {
+            "firstIndex": 0,
+            "triangleCount": 10,
+            "wrapped": true,
+            "slot": 4,
+            "node": null,
+            "textureFactorHex": "0xff787878"
+          }
+        ]
+      },
+      {
+        "scenario": "all_nonsun_8_nodes_ZoneInfo39",
+        "hour": 14.3345,
+        "nodeCount": 8,
+        "seenMask": 2,
+        "perNodePath": false,
+        "slot": 0,
+        "draws": [
+          {
+            "firstIndex": 0,
+            "triangleCount": 26,
+            "wrapped": false,
+            "slot": 0,
+            "node": null,
+            "textureFactorHex": null
+          }
+        ]
+      }
+    ]
+  },
+  "mixedSections": [
+    2,
+    34,
+    36
+  ],
+  "bspAmbientRows": [
+    {"scenario": "requested-hour-TimeEnv0", "hour": 6.0, "oldType": 0, "targetType": 0, "oldEndHour": 0.0, "oldWeight": 0.0, "targetWeight": 1.0, "rgb": [64, 88, 111], "textureFactorHex": "0xff40586f"},
+    {"scenario": "requested-hour-TimeEnv0", "hour": 12.0, "oldType": 0, "targetType": 0, "oldEndHour": 0.0, "oldWeight": 0.0, "targetWeight": 1.0, "rgb": [120, 120, 120], "textureFactorHex": "0xff787878"},
+    {"scenario": "requested-hour-TimeEnv0", "hour": 14.3345, "oldType": 0, "targetType": 0, "oldEndHour": 0.0, "oldWeight": 0.0, "targetWeight": 1.0, "rgb": [120, 120, 120], "textureFactorHex": "0xff787878"},
+    {"scenario": "requested-hour-TimeEnv0", "hour": 21.0, "oldType": 0, "targetType": 0, "oldEndHour": 0.0, "oldWeight": 0.0, "targetWeight": 1.0, "rgb": [131, 114, 90], "textureFactorHex": "0xff83725a"},
+    {"scenario": "requested-hour-TimeEnv1", "hour": 6.0, "oldType": 1, "targetType": 1, "oldEndHour": 0.0, "oldWeight": 0.0, "targetWeight": 1.0, "rgb": [99, 101, 141], "textureFactorHex": "0xff63658d"},
+    {"scenario": "requested-hour-TimeEnv1", "hour": 12.0, "oldType": 1, "targetType": 1, "oldEndHour": 0.0, "oldWeight": 0.0, "targetWeight": 1.0, "rgb": [99, 101, 141], "textureFactorHex": "0xff63658d"},
+    {"scenario": "requested-hour-TimeEnv1", "hour": 14.3345, "oldType": 1, "targetType": 1, "oldEndHour": 0.0, "oldWeight": 0.0, "targetWeight": 1.0, "rgb": [99, 101, 141], "textureFactorHex": "0xff63658d"},
+    {"scenario": "requested-hour-TimeEnv1", "hour": 21.0, "oldType": 1, "targetType": 1, "oldEndHour": 0.0, "oldWeight": 0.0, "targetWeight": 1.0, "rgb": [99, 101, 141], "textureFactorHex": "0xff63658d"},
+    {"scenario": "requested-hour-TimeEnv2", "hour": 6.0, "oldType": 2, "targetType": 2, "oldEndHour": 0.0, "oldWeight": 0.0, "targetWeight": 1.0, "rgb": [71, 77, 95], "textureFactorHex": "0xff474d5f"},
+    {"scenario": "requested-hour-TimeEnv2", "hour": 12.0, "oldType": 2, "targetType": 2, "oldEndHour": 0.0, "oldWeight": 0.0, "targetWeight": 1.0, "rgb": [120, 120, 120], "textureFactorHex": "0xff787878"},
+    {"scenario": "requested-hour-TimeEnv2", "hour": 14.3345, "oldType": 2, "targetType": 2, "oldEndHour": 0.0, "oldWeight": 0.0, "targetWeight": 1.0, "rgb": [120, 120, 120], "textureFactorHex": "0xff787878"},
+    {"scenario": "requested-hour-TimeEnv2", "hour": 21.0, "oldType": 2, "targetType": 2, "oldEndHour": 0.0, "oldWeight": 0.0, "targetWeight": 1.0, "rgb": [120, 120, 120], "textureFactorHex": "0xff787878"},
+    {"scenario": "requested-hour-TimeEnv3", "hour": 6.0, "oldType": 3, "targetType": 3, "oldEndHour": 0.0, "oldWeight": 0.0, "targetWeight": 1.0, "rgb": [90, 5, 5], "textureFactorHex": "0xff5a0505"},
+    {"scenario": "requested-hour-TimeEnv3", "hour": 12.0, "oldType": 3, "targetType": 3, "oldEndHour": 0.0, "oldWeight": 0.0, "targetWeight": 1.0, "rgb": [90, 5, 5], "textureFactorHex": "0xff5a0505"},
+    {"scenario": "requested-hour-TimeEnv3", "hour": 14.3345, "oldType": 3, "targetType": 3, "oldEndHour": 0.0, "oldWeight": 0.0, "targetWeight": 1.0, "rgb": [90, 5, 5], "textureFactorHex": "0xff5a0505"},
+    {"scenario": "requested-hour-TimeEnv3", "hour": 21.0, "oldType": 3, "targetType": 3, "oldEndHour": 0.0, "oldWeight": 0.0, "targetWeight": 1.0, "rgb": [90, 5, 5], "textureFactorHex": "0xff5a0505"},
+    {"scenario": "interpolating-hour-TimeEnv0", "hour": 6.5, "oldType": 0, "targetType": 0, "oldEndHour": 0.0, "oldWeight": 0.0, "targetWeight": 1.0, "rgb": [65, 79, 99], "textureFactorHex": "0xff414f63"},
+    {"scenario": "interpolating-hour-TimeEnv0", "hour": 9.25, "oldType": 0, "targetType": 0, "oldEndHour": 0.0, "oldWeight": 0.0, "targetWeight": 1.0, "rgb": [80, 83, 96], "textureFactorHex": "0xff505360"},
+    {"scenario": "interpolating-hour-TimeEnv0", "hour": 9.5, "oldType": 0, "targetType": 0, "oldEndHour": 0.0, "oldWeight": 0.0, "targetWeight": 1.0, "rgb": [93, 95, 104], "textureFactorHex": "0xff5d5f68"},
+    {"scenario": "interpolating-hour-TimeEnv0", "hour": 19.5, "oldType": 0, "targetType": 0, "oldEndHour": 0.0, "oldWeight": 0.0, "targetWeight": 1.0, "rgb": [125, 117, 105], "textureFactorHex": "0xff7d7569"},
+    {"scenario": "interpolating-hour-TimeEnv0", "hour": 23.5, "oldType": 0, "targetType": 0, "oldEndHour": 0.0, "oldWeight": 0.0, "targetWeight": 1.0, "rgb": [97, 101, 100], "textureFactorHex": "0xff616564"},
+    {"scenario": "steady_nonbase_blend_env0_to_env1_delta0p5_h12", "hour": 12.0, "oldType": 1, "targetType": 1, "oldEndHour": 0.0, "oldWeight": 0.0, "targetWeight": 0.5, "rgb": [109, 110, 130], "textureFactorHex": "0xff6d6e82"},
+    {"scenario": "two_stage_transition_old1_to_target2_h6_lt_endTime10", "hour": 6.0, "oldType": 1, "targetType": 2, "oldEndHour": 10.0, "oldWeight": 0.5, "targetWeight": 0.4, "rgb": [76, 87, 113], "textureFactorHex": "0xff4c5771"},
+    {"scenario": "post_endTime_transition_old1_to_target2_h14p3345_ge_endTime10", "hour": 14.3345, "oldType": 1, "targetType": 2, "oldEndHour": 10.0, "oldWeight": 0.5, "targetWeight": 0.4, "rgb": [120, 120, 120], "textureFactorHex": "0xff787878"},
+    {"scenario": "two_stage_transition_old3_to_target1_h12_lt_endTime15", "hour": 12.0, "oldType": 3, "targetType": 1, "oldEndHour": 15.0, "oldWeight": 0.5, "targetWeight": 0.4, "rgb": [102, 77, 93], "textureFactorHex": "0xff664d5d"}
+  ]
+}
