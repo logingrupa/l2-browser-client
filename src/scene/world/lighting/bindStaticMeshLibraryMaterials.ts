@@ -363,7 +363,7 @@ export function bindStaticMeshLibraryMaterials(settings: StaticMeshLibrarySettin
         hardwareSun: hardwareSunInspection(settings.hardwareLighting.sunLight()),
         probes: litPlacements.map(lit => ({ sourceActor: lit.placement.sourceActor, exportIndex: lit.placement.exportIndex, hasInstance: lit.lit !== null,
           ambientSource: lit.ambient.source, ambient: lit.ambient.source === "render-data" ? lit.ambient.ambient : latchedAmbient(), vertexZeroRgb: lit.vertexZeroRgb,
-          hardware: { slots: lit.hardware.slots, gaps: lit.hardware.gaps, reason: lit.hardware.reason } }))
+          hardware: settings.hardwareLighting.probe(lit.hardware) }))
           .sort((left, right) => left.exportIndex - right.exportIndex) };
       return { gap: load.gap, lighting, meshCount: slots.length, statusCounts, slots: slotInspections(slots) };
     },

@@ -23,6 +23,7 @@ export const staticMeshHardwareGaps = {
   dynamicLeavesOutdoorView: "static-mesh-hardware-dynamic-leaves-outdoor-view",
   dynamicSeedCapOrder: "static-mesh-hardware-dynamic-seed-cap-order-unresolved",
   dynamicSeedUnresolvedPrefix: "static-mesh-hardware-dynamic-seed-unresolved:",
+  sunUnresolvedPrefix: "static-mesh-hardware-sun-unresolved:",
 } as const;
 
 export const staticMeshHardwareReasons = {
@@ -40,7 +41,7 @@ export interface StaticMeshHardwareScene {
   readonly receivers: StaticMeshHardwareReceivers;
   readonly lights: ReadonlyMap<number, RebuildFieldResult<StaticMeshHardwareLight>>;
   readonly dynamicByLeaf: readonly (readonly StaticMeshHardwareLight[])[];
-  readonly movableSuns: readonly StaticMeshHardwareLight[];
+  readonly movableSuns: readonly RebuildFieldResult<StaticMeshHardwareLight>[];
   readonly seededCount: number;
   readonly unresolvedSeedExports: readonly number[];
 }
@@ -75,7 +76,7 @@ export function createStaticMeshHardwareScene(staged: StagedLightingInput<Static
   const lights = resolveStaticMeshHardwareLights(lightActors);
   const seeded = [...lights.values()].flatMap(light => light.status === "resolved" && isSeededDynamicLight(light.value) ? [light.value] : []);
   const unresolvedSeedExports = [...lights].flatMap(([exportIndex, light]) => light.status === "resolved" ? [] : [exportIndex]).sort((left, right) => left - right);
-  return resolvedResult({ receivers, lights, dynamicByLeaf: dynamicLightsByLeaf(partitionNodes, seeded), movableSuns: movableSunHardwareLights(lights),
+  return resolvedResult({ receivers, lights, dynamicByLeaf: dynamicLightsByLeaf(partitionNodes, seeded), movableSuns: movableSunHardwareLights(lightActors, lights),
     seededCount: seeded.length, unresolvedSeedExports });
 }
 

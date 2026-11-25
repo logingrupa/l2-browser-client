@@ -66,15 +66,20 @@ export function isSeededDynamicLight(light: StaticMeshHardwareLight): boolean {
   return light.lightType !== STATIC_MESH_HARDWARE_LIGHTING_CONSTANTS.noneLightType.value && (light.dynamicFlag || light.changedFlag);
 }
 
-export function movableSunHardwareLights(lights: ReadonlyMap<number, RebuildFieldResult<StaticMeshHardwareLight>>): StaticMeshHardwareLight[] {
-  return [...lights.values()].flatMap(light => light.status === "resolved" && light.value.effect === sunLightEffect && isMovableSunLight(light.value.actor)
-    ? [light.value] : []);
+export function movableSunHardwareLights(actors: readonly TileLightActorRecord[], lights: ReadonlyMap<number, RebuildFieldResult<StaticMeshHardwareLight>>):
+  RebuildFieldResult<StaticMeshHardwareLight>[] {
+  return actors.flatMap(actor => {
+    const light = lights.get(actor.exportIndex)!;
+    return isMovableSunLight(actor) && (light.status !== "resolved" || light.value.effect === sunLightEffect) ? [light] : [];
+  });
 }
 
-export function staticMeshHardwareSunLight(movableSuns: readonly StaticMeshHardwareLight[], levelBrightness: number, environment: RebuildLightEnvironment):
-  RebuildFieldResult<StaticMeshHardwareSunLight> {
+export function staticMeshHardwareSunLight(movableSuns: readonly RebuildFieldResult<StaticMeshHardwareLight>[], levelBrightness: number,
+  environment: RebuildLightEnvironment): RebuildFieldResult<StaticMeshHardwareSunLight> {
   if (movableSuns.length !== 1) return { status: "unresolved", reason: `${staticMeshHardwareLightReasons.movableSunCountPrefix}${movableSuns.length}` };
-  const sun = movableSuns[0]!;
+  const movableSun = movableSuns[0]!;
+  if (movableSun.status !== "resolved") return movableSun;
+  const sun = movableSun.value;
   const colour = resolveLightActorColour(lightOwner(sun.actor), sun.lightType, levelBrightness, environment);
   if (colour.status !== "resolved") return colour;
   const { rotation, direction } = movableSunState(environment);

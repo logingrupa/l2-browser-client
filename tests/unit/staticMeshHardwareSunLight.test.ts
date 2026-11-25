@@ -8,13 +8,17 @@ import { rebuildLevelBrightness, type RebuildLightEnvironment } from "../../src/
 import {
   movableSunHardwareLights, resolveStaticMeshHardwareLights, staticMeshHardwareLightReasons, staticMeshHardwareSunLight,
 } from "../../src/scene/world/lighting/staticMeshHardwareLights";
+import { unresolvedFieldProvenance } from "../../src/scene/world/lighting/lightingFieldRecords";
+import type { TileLightActorRecord } from "../../src/scene/world/lighting/lightmapRebuildActors";
 import { rebuildEnvironmentAtHourSix } from "../support/lightmapRebuildFixture";
 import { float32Hex, readMovableSunFixtures } from "../support/movableSunFixtures";
 import { readStaticMeshHardwareLightingFixtures } from "../support/staticMeshHardwareLightingFixtures";
 
 const { hours, liveHours, setup } = readMovableSunFixtures();
 const hardware = readStaticMeshHardwareLightingFixtures();
-const movableSuns = movableSunHardwareLights(resolveStaticMeshHardwareLights(hardware.lights));
+const movableSunsOf = (lights: readonly TileLightActorRecord[]) => movableSunHardwareLights(lights, resolveStaticMeshHardwareLights(lights));
+const movableSuns = movableSunsOf(hardware.lights);
+const sunActor = hardware.lights.find(light => light.exportIndex === 1)!;
 const levelBrightnessResult = rebuildLevelBrightness(hardware.levelInfos);
 if (levelBrightnessResult.status !== "resolved") throw new Error(levelBrightnessResult.reason);
 const levelBrightness = levelBrightnessResult.value;
@@ -31,15 +35,25 @@ function sunAt(hour: number, dayPart: DayPart) {
 
 describe("hardware sun slot fill: SetLight 0x10024410 over FDynamicLight::Update dyn+0x38 and dyn+0x14 (RM-32)", () => {
   it("takes the one 20_20 NMovableSunLight, export 1", () => {
-    expect(movableSuns.map(light => light.exportIndex)).toEqual([1]);
+    expect(movableSuns.map(light => light.status === "resolved" ? light.value.exportIndex : light.reason)).toEqual([1]);
     expect(staticMeshHardwareSunLight([], levelBrightness, environmentAt(12, middayDayPart)))
       .toEqual({ status: "unresolved", reason: `${staticMeshHardwareLightReasons.movableSunCountPrefix}0` });
+  });
+
+  it("counts an unresolved NMovableSunLight and names its own reason", () => {
+    const unresolvedSun = { ...sunActor, fields: new Map([...sunActor.fields, ["Rotation", { value: null, provenance: unresolvedFieldProvenance }]]) };
+    const lights = hardware.lights.map(light => light === sunActor ? unresolvedSun : light);
+    const sun = staticMeshHardwareSunLight(movableSunsOf(lights), levelBrightness, environmentAt(12, middayDayPart));
+    expect(sun).toEqual({ status: "unresolved", reason: "static-mesh-hardware-light-field-unresolved:Rotation" });
+    expect(staticMeshHardwareSunLight(movableSunsOf([...lights, { ...sunActor, exportIndex: 9001 }]), levelBrightness, environmentAt(12, middayDayPart)))
+      .toEqual({ status: "unresolved", reason: `${staticMeshHardwareLightReasons.movableSunCountPrefix}2` });
   });
 
   it.each(hours.map(row => [row.hour, row] as const))("matches dyn+0x38, the direction and both D3D diffuses at hour %f", (_hour, row) => {
     const environment = environmentAt(row.hour, row.dayPart), sun = sunAt(row.hour, row.dayPart);
     const sunLight = movableSuns[0]!;
-    const colour = resolveLightActorColour({ fields: sunLight.actor.fields, reasonPrefix: "sun", label: "sun" }, sunLight.lightType, levelBrightness, environment);
+    if (sunLight.status !== "resolved") throw new Error(sunLight.reason);
+    const colour = resolveLightActorColour({ fields: sunLight.value.actor.fields, reasonPrefix: "sun", label: "sun" }, sunLight.value.lightType, levelBrightness, environment);
     if (colour.status !== "resolved") throw new Error(colour.reason);
     expect(float32Hex(colour.value)).toBe(row.dyn38Hex);
     expect(float32Hex(colour.value)).toBe(row.getLightColorHex);

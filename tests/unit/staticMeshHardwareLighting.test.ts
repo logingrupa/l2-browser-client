@@ -238,6 +238,21 @@ describe("static mesh hardware slots and bake", () => {
     expect(lighting.regatherCount()).toBe(2);
   });
 
+  it("names an unresolved frame sun on the probe of a placement whose slots hold the sun, and not on one whose sun is culled", () => {
+    const sunGap = `${staticMeshHardwareGaps.sunUnresolvedPrefix}sun-not-under-test`;
+    const probeOf = (flagBitsOf?: (receiver: HardwareReceiverFixture) => number) => {
+      const lighting = createStaticMeshHardwareLighting({ scene: { status: "resolved", value: decodedScene(document.lights, flagBitsOf) }, visibility: null, colourOf,
+        sunLight });
+      return lighting.probe(lighting.placement(wallExportIndex, true, referenceStreams(), () => undefined));
+    };
+    const lit = probeOf();
+    expect(lit.slots).toEqual([123, 84, 55, 1]);
+    expect(lit.gaps).toContain(sunGap);
+    const culled = probeOf(receiver => receiver.stagedFlagBits | unlitCheckBit | culledSunlightBit);
+    expect(culled.slots).toEqual([102, 123, 84, 55]);
+    expect(culled.gaps).not.toContain(sunGap);
+  });
+
   it("labels an outdoor-view frame, which lists no reached leaves while culling is on, apart from culling off and relabels on a switch", () => {
     const scene = decodedScene();
     let frame: TileVisibilityFrame = { ...frameReaching([]), outdoorView: true, leafReached: null };

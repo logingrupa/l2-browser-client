@@ -1,4 +1,5 @@
 import type { NativePlane } from "../../../environment/model/nativePlane";
+import { sunLightEffect } from "../../../environment/model/staticMeshHardwareLightImportance";
 import type { TileVisibilityFrame } from "../bspVisibility/core/tileVisibilityFrame";
 import type { StaticMeshVertexStreams } from "./loadStaticMeshVertexStreams";
 import type { RebuildFieldResult } from "./rebuildFieldReaders";
@@ -25,6 +26,7 @@ export interface StaticMeshHardwarePlacement {
   readonly gatheredLeafReached: Uint8Array;
   gatheredLeafSet: DynamicLightLeafSet;
   slots: readonly number[];
+  sunSlot: boolean;
   gaps: readonly string[];
   reason: string | null;
   baked: boolean;
@@ -40,6 +42,7 @@ export interface StaticMeshHardwareLighting {
   placement(exportIndex: number, selectedInstance: boolean, streams: StaticMeshVertexStreams, writeLighting: (bake: StaticMeshHardwareBake) => void):
     StaticMeshHardwarePlacement;
   refresh(placements: () => Iterable<StaticMeshHardwarePlacement>): void;
+  probe(placement: StaticMeshHardwarePlacement): StaticMeshHardwareProbe;
   sunLight(): RebuildFieldResult<StaticMeshHardwareSunLight>;
   dynamicLeafSet(): DynamicLightLeafSet;
   regatherCount(): number;
@@ -93,6 +96,7 @@ export function createStaticMeshHardwareLighting(settings: StaticMeshHardwareLig
   const unlitBy = (placement: StaticMeshHardwarePlacement, reason: string) => {
     placement.reason = reason;
     placement.slots = [];
+    placement.sunSlot = false;
     placement.gaps = [];
     placement.baked = true;
     const unlit = new Float32Array(placement.streams.nativePositions.length);
@@ -106,6 +110,7 @@ export function createStaticMeshHardwareLighting(settings: StaticMeshHardwareLig
     if (slots.status !== "resolved") { unlitBy(placement, slots.reason); return; }
     const exportIndices = slots.slots.map(slot => slot.exportIndex);
     placement.gaps = [...slots.gaps, ...leafSetGaps(reach.leafSet)];
+    placement.sunSlot = slots.slots.some(slot => slot.effect === sunLightEffect);
     if (placement.baked && placement.reason === null && sameSlots(exportIndices, placement.slots)) return;
     const bake = bakeStaticMeshHardwareLighting({ receiver: scene.receivers.receivers.get(placement.exportIndex)!, slots: slots.slots,
       nativePositions: placement.streams.nativePositions, nativeNormals: placement.streams.nativeNormals, colourOf: settings.colourOf });
@@ -119,7 +124,8 @@ export function createStaticMeshHardwareLighting(settings: StaticMeshHardwareLig
     placement(exportIndex, selectedInstance, streams, writeLighting) {
       const receiverLeaves = receiverLeavesOf(exportIndex);
       const placement: StaticMeshHardwarePlacement = { exportIndex, selectedInstance, streams, writeLighting, receiverLeaves,
-        gatheredLeafReached: new Uint8Array(receiverLeaves.length), gatheredLeafSet: "every-leaf-no-frame", slots: [], gaps: [], reason: null, baked: false };
+        gatheredLeafReached: new Uint8Array(receiverLeaves.length), gatheredLeafSet: "every-leaf-no-frame", slots: [], sunSlot: false, gaps: [], reason: null,
+        baked: false };
       light(placement, leafReachOf(settings.visibility));
       return placement;
     },
@@ -132,6 +138,11 @@ export function createStaticMeshHardwareLighting(settings: StaticMeshHardwareLig
         regathers += 1;
         light(placement, reach);
       }
+    },
+    probe(placement) {
+      const sun = placement.sunSlot ? settings.sunLight() : null;
+      const sunGaps = sun !== null && sun.status !== "resolved" ? [`${staticMeshHardwareGaps.sunUnresolvedPrefix}${sun.reason}`] : [];
+      return { slots: placement.slots, gaps: [...placement.gaps, ...sunGaps], reason: placement.reason };
     },
     sunLight: settings.sunLight,
     dynamicLeafSet: () => leafReachOf(settings.visibility).leafSet,
