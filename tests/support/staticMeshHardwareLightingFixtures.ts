@@ -82,7 +82,8 @@ export interface HardwareVertexReference {
   readonly globalAmbient: NativePlane;
   readonly lights: readonly HardwareReferenceLight[];
   readonly vertices: readonly { readonly index: number; readonly position: NativeVector3; readonly normal: NativeVector3; readonly color0: NativePlane }[];
-  readonly expected: readonly { readonly vertexIndex: number; readonly postLightingDiffuseRGBA: NativePlane }[];
+  readonly expected: readonly { readonly vertexIndex: number; readonly postLightingDiffuseRGBA: NativePlane;
+    readonly lightAttenuation: readonly { readonly sourceActor: string; readonly attenuation: number }[] }[];
 }
 
 export interface HardwareReceiverFixture {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { direct3dDirectionalLight, direct3dLightRecordBytes } from "../../src/environment/model/direct3dLightRecordFill";
-import { fixedFunctionDiffuseSum, inverseTransposeNormal, rowVectorTransform, type LinearRows } from "../../src/environment/model/fixedFunctionVertexLighting";
+import { fixedFunctionPositionalDiffuseSum, inverseTransposeNormal, rowVectorTransform, type LinearRows } from "../../src/environment/model/fixedFunctionVertexLighting";
 import type { NativeVector3 } from "../../src/environment/model/lightmapRebuild/lightmapRebuildTypes";
 import type { NativePlane } from "../../src/environment/model/nativePlane";
 import { STATIC_MESH_HARDWARE_LIGHTING_CONSTANTS } from "../../src/environment/model/staticMeshHardwareLightingEngineConstants";
@@ -183,7 +183,7 @@ describe("static mesh hardware slots and bake", () => {
     const origin: NativeVector3 = [receiver.localToWorld[12]!, receiver.localToWorld[13]!, receiver.localToWorld[14]!];
     const ambient = document.vertexReference.globalAmbient;
     const lit = document.vertexReference.vertices.map((vertex, index) => {
-      const nativeSum = fixedFunctionDiffuseSum(nativeFresh, rowVectorTransform(rows, origin, vertex.position), inverseTransposeNormal(rows, vertex.normal));
+      const nativeSum = fixedFunctionPositionalDiffuseSum(nativeFresh, rowVectorTransform(rows, origin, vertex.position), inverseTransposeNormal(rows, vertex.normal));
       return [0, 1, 2].map(channel => {
         expect(diffuse[index * 3 + channel]!).toBeCloseTo(nativeSum[channel]!, 6);
         return ambient[channel]! + diffuse[index * 3 + channel]!;
@@ -212,6 +212,24 @@ describe("static mesh hardware slots and bake", () => {
     });
     expect(withoutSun.diffuse).toEqual(withSun.diffuse);
     expect(Array.from(withoutSun.sunNormals).every(component => component === 0)).toBe(true);
+  });
+
+  it("draws a zero frame sun term max(N . -Direction, 0) x Diffuse on every wall 5383 vertex, as RM-28 v2 is the global ambient under sun attenuation 1", () => {
+    const scene = decodedScene(), slots = staticMeshHardwareSlotsOf(scene, wallExportIndex, true, () => true);
+    if (slots.status !== "resolved") throw new Error(slots.reason);
+    const streams = referenceStreams(), receiver = scene.receivers.receivers.get(wallExportIndex)!;
+    const bake = bakeStaticMeshHardwareLighting({ receiver, slots: slots.slots, nativePositions: streams.nativePositions, nativeNormals: streams.nativeNormals, colourOf });
+    if (bake.status !== "resolved") throw new Error(bake.reason);
+    const reference = document.vertexReference, sun = reference.lights.find(light => light.type === direct3dDirectionalLight)!;
+    for (const expected of reference.expected) {
+      expect(expected.lightAttenuation.find(entry => entry.sourceActor === sun.sourceActor)!.attenuation).toBe(1);
+    }
+    expect(reference.expected[2]!.postLightingDiffuseRGBA.slice(0, 3)).toEqual(reference.globalAmbient.slice(0, 3));
+    reference.vertices.forEach((_, index) => {
+      const normal = bake.value.sunNormals.subarray(index * 3, index * 3 + 3);
+      const incidence = Math.max(-(normal[0]! * sun.direction[0] + normal[1]! * sun.direction[1] + normal[2]! * sun.direction[2]), 0);
+      expect([0, 1, 2].map(channel => incidence * sun.diffuse[channel]!)).toEqual([0, 0, 0]);
+    });
   });
 
   it("regathers on a computed frame whose reached leaves change, rewrites the bake only when the slots change and keeps the bake of a hidden receiver", () => {

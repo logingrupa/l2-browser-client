@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
-  direct3dLightRecordBytes, direct3dPointLight, direct3dSpotLight, fillDirect3dLightRecord, type Direct3dLightRecord,
+  direct3dDirectionalLight, direct3dLightRecordBytes, direct3dPointLight, direct3dSpotLight, fillDirect3dLightRecord, type Direct3dLightRecord,
 } from "../../src/environment/model/direct3dLightRecordFill";
 import {
-  fixedFunctionDiffuseSum, fixedFunctionLightDiffuse, fixedFunctionVertexColour, inverseTransposeNormal, rowVectorTransform, type LinearRows,
+  fixedFunctionPositionalDiffuseSum, fixedFunctionPositionalLightDiffuse, fixedFunctionVertexColour, inverseTransposeNormal, rowVectorTransform, type LinearRows,
 } from "../../src/environment/model/fixedFunctionVertexLighting";
 import type { NativeVector3 } from "../../src/environment/model/lightmapRebuild/lightmapRebuildTypes";
 import { STATIC_MESH_HARDWARE_LIGHTING_CONSTANTS } from "../../src/environment/model/staticMeshHardwareLightingEngineConstants";
@@ -30,7 +30,7 @@ function wallVertexColours(records: readonly Direct3dLightRecord[]): NativeVecto
   const rows = linearRows(wallLocalToWorld), offset = translation(wallLocalToWorld);
   const ambient: NativeVector3 = [reference.globalAmbient[0], reference.globalAmbient[1], reference.globalAmbient[2]];
   return reference.vertices.map(vertex => fixedFunctionVertexColour([vertex.color0[0], vertex.color0[1], vertex.color0[2]], ambient,
-    fixedFunctionDiffuseSum(records, rowVectorTransform(rows, offset, vertex.position), inverseTransposeNormal(rows, vertex.normal))));
+    fixedFunctionPositionalDiffuseSum(records, rowVectorTransform(rows, offset, vertex.position), inverseTransposeNormal(rows, vertex.normal))));
 }
 
 function boundRecord(light: (typeof reference.lights)[number]): Direct3dLightRecord {
@@ -85,14 +85,14 @@ describe("D3D9 fixed-function spot factor of the native spot record", () => {
   const distance = pointRecord.range / 4;
 
   it("lights a vertex inside the outer cone like the point light, since Falloff 0 makes the penumbra factor 1", () => {
-    expect(fixedFunctionLightDiffuse(spotRecord, vertexAlong(spotAxis, distance), facingLight(spotAxis)))
-      .toEqual(fixedFunctionLightDiffuse(pointRecord, vertexAlong(spotAxis, distance), facingLight(spotAxis)));
+    expect(fixedFunctionPositionalLightDiffuse(spotRecord, vertexAlong(spotAxis, distance), facingLight(spotAxis)))
+      .toEqual(fixedFunctionPositionalLightDiffuse(pointRecord, vertexAlong(spotAxis, distance), facingLight(spotAxis)));
   });
 
   it("leaves a vertex outside the outer cone of Phi / 2 dark", () => {
     const outsideAxis: NativeVector3 = [Math.sin(Math.PI / 3), 0, -Math.cos(Math.PI / 3)];
-    expect(fixedFunctionLightDiffuse(pointRecord, vertexAlong(outsideAxis, distance), facingLight(outsideAxis))[0]).toBeGreaterThan(0);
-    expect(fixedFunctionLightDiffuse(spotRecord, vertexAlong(outsideAxis, distance), facingLight(outsideAxis))).toEqual([0, 0, 0]);
+    expect(fixedFunctionPositionalLightDiffuse(pointRecord, vertexAlong(outsideAxis, distance), facingLight(outsideAxis))[0]).toBeGreaterThan(0);
+    expect(fixedFunctionPositionalLightDiffuse(spotRecord, vertexAlong(outsideAxis, distance), facingLight(outsideAxis))).toEqual([0, 0, 0]);
   });
 });
 
@@ -107,11 +107,11 @@ describe("fixed-function vertex lighting of wall 5383 (RM-28)", () => {
     }
   });
 
-  it("reproduces the bound-light reference vertices with ambient 40 / 255 and emissive COLOR0", () => {
+  it("reproduces the bound-light reference vertices from the positional lights with ambient 40 / 255 and emissive COLOR0", () => {
     expect(document.wall5383.ambientBGRA.slice(0, 3)).toEqual([40, 40, 40]);
     expect(document.wall5383.color0BGRA).toEqual(reference.vertices.map(vertex => vertex.color0.map(channel => channel * 255)));
     expect(reference.globalAmbient[0]).toBe(40 / 255);
-    const colours = wallVertexColours(reference.lights.map(boundRecord));
+    const colours = wallVertexColours(reference.lights.filter(light => light.type !== direct3dDirectionalLight).map(boundRecord));
     reference.expected.forEach((expected, vertex) => {
       for (let channel = 0; channel < 3; channel += 1) expect(colours[vertex]![channel]).toBeCloseTo(expected.postLightingDiffuseRGBA[channel]!, 9);
     });
@@ -119,8 +119,7 @@ describe("fixed-function vertex lighting of wall 5383 (RM-28)", () => {
 
   it("refits the attenuation per receiver, so v0 lands near 0.1573 instead of the cache-bound 0.2103", () => {
     const fresh = document.fill.filter(fixture => fixture.token === reference.captureToken && fixture.actor === "20_20.StaticMeshActor1096").map(filled);
-    const sun = reference.lights.find(light => light.type === 3)!;
-    const colours = wallVertexColours([...fresh.filter(record => record.type !== 3), boundRecord(sun)]);
+    const colours = wallVertexColours(fresh.filter(record => record.type !== direct3dDirectionalLight));
     expect(colours[0]![0]).toBeCloseTo(0.1573, 4);
     expect(colours[2]).toEqual([40 / 255, 40 / 255, 40 / 255]);
   });
