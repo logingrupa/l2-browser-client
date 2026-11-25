@@ -52,7 +52,7 @@ def sector_lit_vertex_indices(sector_lighting):
 
 def serialized_colour_bgra(native, sample_x, sample_y):
     start = (sample_y * native['width'] + sample_x) * 4
-    red, green, blue, alpha = native['vertexColorsBGRA'][start:start + 4]
+    red, green, blue, alpha = native['vertexColorsRGBA'][start:start + 4]
     return bytes((blue, green, red, alpha))
 
 

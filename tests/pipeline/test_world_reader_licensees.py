@@ -275,7 +275,7 @@ class MapFixtureTests(SyntheticClientTestCase):
         self.assertEqual([native['toHeightmap']['origin'], *native['toHeightmap']['axes']], terrain['toHeightmap'])
         self.assertEqual([(sector['offset'], sector['quads'], sector['bounds']) for sector in native['sectors']],
                          [(terrain['sector']['offset'], terrain['sector']['quads'], terrain['sector']['bounds'])])
-        self.assertEqual(native['vertexColorsBGRA'], bytes(terrain['vertexColorsBGRA']))
+        self.assertEqual(native['vertexColorsRGBA'], bytes(terrain['vertexColorsRGBA']))
 
     def assert_raw_map_builds(self, fixture):
         files = {}

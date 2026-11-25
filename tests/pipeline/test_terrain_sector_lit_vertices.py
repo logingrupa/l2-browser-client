@@ -57,7 +57,7 @@ def staged_native(offsets=None):
             'toWorld': {'origin': [float_of_hex(value) for value in to_world['originHex']],
                         'axes': [[float_of_hex(value) for value in axis] for axis in to_world['axesHex']]},
             'sectors': [{'exportIndex': sector_export_index(index), 'offset': offset} for index, offset in enumerate(sector_offsets)],
-            'vertexColorsBGRA': staged_vertex_colours()}
+            'vertexColorsRGBA': staged_vertex_colours()}
 
 
 def staged_samples():

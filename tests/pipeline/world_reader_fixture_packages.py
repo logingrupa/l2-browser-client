@@ -93,7 +93,7 @@ def terrain_info_body(terrain):
     def body(offset, names):
         terrain_map = tag(names, 'TerrainMap', OBJECT_PROPERTY_TYPE, compact(TERRAIN_MAP_IMPORT))
         coordinates = b''.join(struct.pack('<3f', *row) for row in (*terrain['toWorld'], *terrain['toHeightmap']))
-        colors = bytes(terrain['vertexColorsBGRA'])
+        colors = bytes(terrain['vertexColorsRGBA'])
         native_payload = (compact(1) + compact(TERRAIN_SECTOR_EXPORT_INDEX) + struct.pack('<2i', *terrain['sectorCounts']) + coordinates
                           + struct.pack('<2i', *terrain['heightmapSize']) + compact(len(colors) // 4) + colors)
         return EMPTY_STATE_FRAME + terrain_map + compact(names['None']) + native_payload
