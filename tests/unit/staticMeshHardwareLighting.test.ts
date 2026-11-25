@@ -4,6 +4,8 @@ import type { TileVisibilityFrame } from "../../src/scene/world/bspVisibility/co
 import { emptyZoneSet } from "../../src/scene/world/bspVisibility/core/zoneSet";
 import { createStaticMeshHardwareLighting } from "../../src/scene/world/lighting/bindStaticMeshHardwareLighting";
 import { decodeTileLighting } from "../../src/scene/world/lighting/decodeTileLighting";
+import { unresolvedFieldProvenance } from "../../src/scene/world/lighting/lightingFieldRecords";
+import type { TileLightActorRecord } from "../../src/scene/world/lighting/lightmapRebuildActors";
 import type { StaticMeshVertexStreams } from "../../src/scene/world/lighting/loadStaticMeshVertexStreams";
 import { staticMeshHardwareLightColour, type StaticMeshHardwareLight } from "../../src/scene/world/lighting/staticMeshHardwareLights";
 import {
@@ -39,9 +41,9 @@ function hardwareReceiverArrays(): TypedPayloadFixtureArray[] {
   ];
 }
 
-function decodedScene(): StaticMeshHardwareScene {
+function decodedScene(lights: readonly TileLightActorRecord[] = document.lights): StaticMeshHardwareScene {
   const payload = tileLightingPayload([...tileLightingArrays(), ...hardwareReceiverArrays()]);
-  const scene = createStaticMeshHardwareScene(decodeTileLighting(payload.assetRecord, payload.payloadBytes).hourly.staticMeshHardwareReceivers, document.lights, document.model);
+  const scene = createStaticMeshHardwareScene(decodeTileLighting(payload.assetRecord, payload.payloadBytes).hourly.staticMeshHardwareReceivers, lights, document.model);
   if (scene.status !== "resolved") throw new Error(scene.reason);
   return scene.value;
 }
@@ -91,6 +93,18 @@ describe("static mesh hardware slots and bake", () => {
       expect(slots.gaps).toEqual([staticMeshHardwareGaps.attenuationCache, staticMeshHardwareGaps.sunHourly, staticMeshHardwareGaps.dynamicSeedCapOrder]);
     }
     expect(staticMeshHardwareSlotsOf(scene, 1, true, () => true)).toEqual({ status: "unresolved", reason: staticMeshHardwareReasons.receiverAbsent });
+  });
+
+  it("names every light whose fields leave it out of the dynamic seeds on each resolved placement", () => {
+    const wallLeafLights = new Set([26, 1].flatMap(leaf => document.staticLeaves[leaf]!.lights));
+    const wallSlots = new Set(liveSlotsOf(wallExportIndex).map(slot => slot.exportIndex));
+    const unseeded = document.lights.find(light => !wallLeafLights.has(light.exportIndex) && !wallSlots.has(light.exportIndex))!;
+    const lights = document.lights.map(light => light === unseeded
+      ? { ...light, fields: new Map([...light.fields, ["Location", { value: null, provenance: unresolvedFieldProvenance }]]) } : light);
+    const slots = staticMeshHardwareSlotsOf(decodedScene(lights), wallExportIndex, true, () => true);
+    if (slots.status !== "resolved") throw new Error(slots.reason);
+    expect(slots.slots.map(light => light.exportIndex)).toEqual([123, 84, 55, 1]);
+    expect(slots.gaps).toContain(`${staticMeshHardwareGaps.dynamicSeedUnresolvedPrefix}${unseeded.exportIndex}`);
   });
 
   it("colours each slot light with the captured dyn+0x38 plane", () => {

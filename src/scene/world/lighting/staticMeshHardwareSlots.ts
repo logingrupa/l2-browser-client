@@ -19,6 +19,7 @@ export const staticMeshHardwareGaps = {
   dynamicLeavesCullingOff: "static-mesh-hardware-dynamic-leaves-culling-off",
   dynamicLeavesOutdoorView: "static-mesh-hardware-dynamic-leaves-outdoor-view",
   dynamicSeedCapOrder: "static-mesh-hardware-dynamic-seed-cap-order-unresolved",
+  dynamicSeedUnresolvedPrefix: "static-mesh-hardware-dynamic-seed-unresolved:",
 } as const;
 
 export const staticMeshHardwareReasons = {
@@ -37,6 +38,7 @@ export interface StaticMeshHardwareScene {
   readonly lights: ReadonlyMap<number, RebuildFieldResult<StaticMeshHardwareLight>>;
   readonly dynamicByLeaf: readonly (readonly StaticMeshHardwareLight[])[];
   readonly seededCount: number;
+  readonly unresolvedSeedExports: readonly number[];
 }
 
 export type StaticMeshHardwareSlots =
@@ -64,7 +66,8 @@ export function createStaticMeshHardwareScene(staged: StagedLightingInput<Static
   if (partitionNodes.leafCount !== receivers.leafCount) return { status: "unresolved", reason: staticMeshHardwareReasons.partitionNodesMismatch };
   const lights = resolveStaticMeshHardwareLights(lightActors);
   const seeded = [...lights.values()].flatMap(light => light.status === "resolved" && isSeededDynamicLight(light.value) ? [light.value] : []);
-  return resolvedResult({ receivers, lights, dynamicByLeaf: dynamicLightsByLeaf(partitionNodes, seeded), seededCount: seeded.length });
+  const unresolvedSeedExports = [...lights].flatMap(([exportIndex, light]) => light.status === "resolved" ? [] : [exportIndex]).sort((left, right) => left - right);
+  return resolvedResult({ receivers, lights, dynamicByLeaf: dynamicLightsByLeaf(partitionNodes, seeded), seededCount: seeded.length, unresolvedSeedExports });
 }
 
 function staticLeafLights(scene: StaticMeshHardwareScene, leaves: Int32Array): RebuildFieldResult<ReadonlyMap<number, readonly StaticMeshHardwareLight[]>> {
@@ -103,7 +106,8 @@ export function staticMeshHardwareSlotsOf(scene: StaticMeshHardwareScene, actorE
   if (slots.some(light => isSpotLightEffect(light.effect))) return { status: "unresolved", reason: staticMeshHardwareReasons.spotLightUnported };
   const gaps = [...(slots.some(light => light.effect !== sunLightEffect) ? [staticMeshHardwareGaps.attenuationCache] : []),
     ...(slots.some(light => light.effect === sunLightEffect) ? [staticMeshHardwareGaps.sunHourly] : []),
-    ...(scene.seededCount > dynamicSeedLimit.value ? [staticMeshHardwareGaps.dynamicSeedCapOrder] : [])];
+    ...(scene.seededCount > dynamicSeedLimit.value ? [staticMeshHardwareGaps.dynamicSeedCapOrder] : []),
+    ...scene.unresolvedSeedExports.map(exportIndex => `${staticMeshHardwareGaps.dynamicSeedUnresolvedPrefix}${exportIndex}`)];
   return { status: "resolved", slots, gaps };
 }
 
