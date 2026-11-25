@@ -219,7 +219,7 @@ class BspManifestTests(unittest.TestCase):
 
     def terrain_record(self):
         sha = 'b' * 64
-        return {'chunkId': 'chunk-0-0', 'terrain': {'sha256': sha}, 'maskUvRule': 'extrapolated', 'gapRows': []}
+        return {'chunkId': 'chunk-0-0', 'terrain': {'sha256': sha}, 'maskUvRule': 'verified', 'gapRows': []}
 
     def test_the_chunk_bsp_field_holds_exactly_resource_and_sha256(self):
         sha = 'c' * 64

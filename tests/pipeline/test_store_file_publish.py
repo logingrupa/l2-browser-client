@@ -24,7 +24,7 @@ from support.item_unit_worker_runs import wait_until_path_exists
 from support.store_file_publish_programs import synthetic_store_files
 from synthetic_class_scripts import scratch_work_root
 from test_material_program_images import synthetic_png_bytes
-from world import bsp_step, material_texture_images, minimap_textures, static_mesh_step, tile_json_resource
+from world import bsp_step, material_texture_images, minimap_textures, native_material_listings, static_mesh_step, tile_json_resource
 from world.material_texture_images import MaterialTexturePng
 from world.static_mesh_step import ConvertedStaticMesh
 
@@ -274,6 +274,15 @@ class WorldStepStorePublishTests(StoreLockRecordingTestCase):
         self.assert_every_call_held_the_store_lock(
             [STORE_FILE_WRITE], lock_file_path(lane_lock_folder(store_root.parent / 'work'), STORE_LOCK_KEY_PREFIX + store_root.as_posix()))
         self.assertEqual(self.published_relative_paths(store_root), [record['path'] for record in records])
+
+    def test_the_terrain_quad_layer_bits_are_published_by_the_material_listing_owner_under_the_store_lock(self):
+        drawn, unresolved = bytes.fromhex('01000300'), bytes.fromhex('00000200')
+        resources, pins = native_material_listings.publish_terrain_quad_layer_bits(self.store_root, drawn, unresolved, 2, 1)
+        self.assert_every_call_held_the_store_lock([STORE_FILE_WRITE] * 2)
+        self.assertEqual(sorted(pin['path'] for pin in pins), self.published_relative_paths())
+        self.assertEqual([(self.store_root / pin['path']).read_bytes() for pin in pins], [drawn, unresolved])
+        self.assertEqual([(resource['sha256'], resource['width'], resource['height']) for resource in resources],
+                         [(sha256_hex(drawn), 2, 1), (sha256_hex(unresolved), 2, 1)])
 
     def test_no_world_step_module_writes_a_shared_store_file_without_the_owner(self):
         self.assertEqual(world_modules_naming('publish_store_files'), WORLD_MODULES_THAT_PUBLISH_STORE_FILES)

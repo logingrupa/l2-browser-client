@@ -1,0 +1,1895 @@
+{
+  "schema": 1,
+  "question": "DB-23 Q3. Who draws the 20_21 to 20_22 terrain strip and which map supplies its vertex and layer inputs?",
+  "scope": "Shipped package decode and controlled x86 replay. Joined-map fixture assumes both actors are loaded and SetHoriEdge succeeds.",
+  "engine": {
+    "relativePath": "system/Engine.dll",
+    "sha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+    "reaExportEvidence": "ev_f256cfebb44f07620653a7a9b5a5198075018a93856cb6b9b474b665bb5c8695"
+  },
+  "nativeRanges": [
+    {
+      "method": "ATerrainInfo::SetHoriEdge",
+      "startVA": "0x10727950",
+      "endVAExclusive": "0x10727c69",
+      "fileOffset": 4353360,
+      "bytes": 793,
+      "sha256": "cd7a2338ad11b08173de96b84ab150f3fa90b923d25a6ab5750c8c5031fccb83"
+    },
+    {
+      "method": "ATerrainInfo::PostLoad makes Orig visibility and edge-turn bitmaps",
+      "startVA": "0x1072e336",
+      "endVAExclusive": "0x1072e426",
+      "fileOffset": 4380470,
+      "bytes": 240,
+      "sha256": "377ead98f9ad19aa15da157ec81d19547f8cbb1d2523c020776c70fa017e0a99"
+    },
+    {
+      "method": "ATerrainInfo::GetQuadVisibilityBitmapOrig",
+      "startVA": "0x10378540",
+      "endVAExclusive": "0x10378580",
+      "fileOffset": 489792,
+      "bytes": 64,
+      "sha256": "961ac6dfbf9acf0c4896667ebe97ed858034c0f285061a721322479182607a1b"
+    },
+    {
+      "method": "ATerrainInfo::GetEdgeTurnBitmapOrig",
+      "startVA": "0x10378590",
+      "endVAExclusive": "0x103785d0",
+      "fileOffset": 489872,
+      "bytes": 64,
+      "sha256": "0c210849a8e337f83768f1d0c09297c6ece4c0a4bb79664710798879c780ac82"
+    },
+    {
+      "method": "UTerrainSector::TriangulateLayer",
+      "startVA": "0x10728030",
+      "endVAExclusive": "0x10728421",
+      "fileOffset": 4355120,
+      "bytes": 1009,
+      "sha256": "2787fdf0130dfbe7945138b5921371848b95e947356b7d8d8c1950fa0cef0321"
+    },
+    {
+      "method": "UTerrainSector::GenerateTriangles fetches owner layer entries",
+      "startVA": "0x1072d737",
+      "endVAExclusive": "0x1072d7bb",
+      "fileOffset": 4377399,
+      "bytes": 132,
+      "sha256": "edc925ceaa99d9d2c3101cfe5adeb3adc63a8a907d9f7ebe2c85ff9f170e1d29"
+    },
+    {
+      "method": "UTerrainSector::GenerateTriangles writes seamless stream mask UV",
+      "startVA": "0x1072d4c8",
+      "endVAExclusive": "0x1072d56d",
+      "fileOffset": 4376776,
+      "bytes": 165,
+      "sha256": "0563351cee85a2cfd0d7c476fdf9c742f9ea9a03bf566d75670d8feaf30e9499"
+    },
+    {
+      "method": "stretched V tail",
+      "startVA": "0x1072d696",
+      "endVAExclusive": "0x1072d6a7",
+      "fileOffset": 4377238,
+      "bytes": 17,
+      "sha256": "e4c1dfb3ba931df99368b2757cf80daa7e65174f3fd0791fd137de84b1f10ba8"
+    },
+    {
+      "method": "UTerrainSector::PassShouldRenderTriangle",
+      "startVA": "0x1071f8f0",
+      "endVAExclusive": "0x1071fb56",
+      "fileOffset": 4320496,
+      "bytes": 614,
+      "sha256": "6a50c4fb8ce15923329797aebf8002ac10e3e2cb0d045e1201c4fab3f6b556d2"
+    },
+    {
+      "method": "UTerrainSector::IsTriangleAll chooses owner AlphaMap",
+      "startVA": "0x1071f485",
+      "endVAExclusive": "0x1071f548",
+      "fileOffset": 4319365,
+      "bytes": 195,
+      "sha256": "0c73cacd72271fee7d396b7f65784278f97634ca5b69d3b4b558860976dee644"
+    },
+    {
+      "method": "ATerrainInfo::GetLayerAlpha resolves AlphaMap",
+      "startVA": "0x1071b6ec",
+      "endVAExclusive": "0x1071b72f",
+      "fileOffset": 4303596,
+      "bytes": 67,
+      "sha256": "180cfc5971e371daabe2423b18de0521d69a9cb142df01b75dee36fa4213cbad"
+    },
+    {
+      "method": "ATerrainInfo::GetLayerAlpha scales and bounds mip coordinates",
+      "startVA": "0x1071b751",
+      "endVAExclusive": "0x1071b815",
+      "fileOffset": 4303697,
+      "bytes": 196,
+      "sha256": "5a0a8e5d3f2a4f9ed82c29a00baf249506e19744b939a0b53157763baa871602"
+    },
+    {
+      "method": "native BC1 mask lookup and conversion",
+      "startVA": "0x1071a280",
+      "endVAExclusive": "0x1071a430",
+      "fileOffset": 4298368,
+      "bytes": 432,
+      "sha256": "7a83401e850ef4ff712322637dc09f6096028283ea76e914b72c71d02ac84017"
+    },
+    {
+      "method": "FTerrainIntensityMap interpolation caller",
+      "startVA": "0x107303f0",
+      "endVAExclusive": "0x10730500",
+      "fileOffset": 4388848,
+      "bytes": 272,
+      "sha256": "845903e4a6adffbb0e4d9287dd614a0ff7ca1f1c83013efcfff88b972ddfbcee"
+    },
+    {
+      "method": "UTerrainSector::GetVertex",
+      "startVA": "0x1071d560",
+      "endVAExclusive": "0x1071d5d0",
+      "fileOffset": 4311392,
+      "bytes": 112,
+      "sha256": "be33610f4aeae5093041ce22f2483c473f76cc43e6eaf2fb0b84b97c47abe7dc"
+    },
+    {
+      "method": "ATerrainInfo::UpdateVTGroup",
+      "startVA": "0x1072b640",
+      "endVAExclusive": "0x1072bd00",
+      "fileOffset": 4368960,
+      "bytes": 1728,
+      "sha256": "bbd649cbee88aaa6e0897128318962c64368b6344f20560be0b91f382dbd7776"
+    }
+  ],
+  "ownership": {
+    "stripOwner": "20_21.TerrainInfo0",
+    "neighbor": "20_22.TerrainInfo0",
+    "quadRows": "20_21 draws its y=255 quads through vertex row 256. The first 20_22 quads start at its own y=0, at the same world Y as 20_21 row 256.",
+    "materials": "Sector.Info at +0x4c supplies Layers. Texture and AlphaMap live at +0x3d0 and +0x3d4 with stride 0xe8. Both halves of a strip quad belong to the 20_21 sector.",
+    "topology": "PostLoad copies the authored visibility words to +0x225c and makes the last row visible. It copies authored edge turns to +0x2268. Both Orig getters index owner terrain with globalY*256+globalX.",
+    "quadPass": "TriangulateLayer always emits both triangles for visible pass 0 quads. At the outer row it bypasses the +0x12c cached pass word. On later passes a positive PassShouldRenderTriangle for either half emits both. Its type 2 branch uses owner AlphaMap through IsTriangleAll. Other types can test owner weight-map corners through GetTextureColor.",
+    "sampleCoordinates": "Stream mask UV is (grid+0.5)/256 - max(0,grid-240)/4096 per axis on this path. An owner AlphaMap can be 256, 512 or 1024 texels wide. CPU mask tests apply the texture-to-terrain dimension ratio and clamp at the last texel. Diffuse fixtures project stitched world XYZ through each authored owner matrix. DB-13 independently reproduced all nine matrices.",
+    "neighborWrites": "SetHoriEdge copies the next MapY row 0 Z and cached color into the owner rim. For allocated streams it changes +8 and +0x18, then increments revision. X, Y, normal and UV already in that stream survive this call. It copies matching FTerrainIntensityMap slots from the neighbor row when counts agree. Those bytes supply lighting.",
+    "corner": "x=256 requires the separate end-vertex path. The three requested stitched samples use x=128..130."
+  },
+  "tiles": {
+    "20_21": {
+      "map": {
+        "relativePath": "maps/20_21.unr",
+        "sha256": "e123be27672ce30235829fc09a3da0aa381e7be14add0fe30ce15f1dd4379f93",
+        "wrapperBytes": 28,
+        "xor": 172
+      },
+      "texture": {
+        "relativePath": "textures/T_20_21.utx",
+        "sha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+        "wrapperBytes": 28,
+        "xor": 134
+      },
+      "terrainExport": 120,
+      "heightExport": 3,
+      "terrainTailOffset": 894730,
+      "heightOffset": 1565,
+      "toWorldOffset": 895252,
+      "edgeTurnBitmapOffset": 341474,
+      "serializedVertexColorsOffset": 895359,
+      "toWorld": [
+        0.0,
+        -768.0,
+        32225.859375,
+        128.0,
+        0.0,
+        0.0,
+        0.0,
+        128.0,
+        0.0,
+        0.0,
+        0.0,
+        0.296875
+      ],
+      "bInverted": false,
+      "visibilityBitmapOffset": 333275,
+      "sector": {
+        "index": 248,
+        "export": 2157,
+        "serializedQuads": [
+          16,
+          15
+        ],
+        "offset": [
+          128,
+          240
+        ],
+        "quadsOffsetInMap": 11300484
+      }
+    },
+    "20_22": {
+      "map": {
+        "relativePath": "maps/20_22.unr",
+        "sha256": "b22840bef87e30d484c08a1ad90c6c27bcd206b8367d28dffab3613efbcab71b",
+        "wrapperBytes": 28,
+        "xor": 172
+      },
+      "texture": {
+        "relativePath": "textures/T_20_22.utx",
+        "sha256": "aa55b291b50fe4e87bbc47002cb3fe9bbf5deb0c0b15cd0a149dc8945d81469e",
+        "wrapperBytes": 28,
+        "xor": 135
+      },
+      "terrainExport": 26,
+      "heightExport": 7,
+      "terrainTailOffset": 770477,
+      "heightOffset": 2100090,
+      "toWorldOffset": 770999,
+      "edgeTurnBitmapOffset": 217183,
+      "serializedVertexColorsOffset": 771106,
+      "toWorld": [
+        0.0,
+        -1024.0,
+        32225.859375,
+        128.0,
+        0.0,
+        0.0,
+        0.0,
+        128.0,
+        0.0,
+        0.0,
+        0.0,
+        0.296875
+      ],
+      "bInverted": false,
+      "visibilityBitmapOffset": 208984,
+      "sector": {
+        "index": 8,
+        "export": 5257,
+        "serializedQuads": [
+          16,
+          16
+        ],
+        "offset": [
+          128,
+          0
+        ],
+        "quadsOffsetInMap": 5053309
+      }
+    }
+  },
+  "layers": [
+    {
+      "index": 0,
+      "diffuse": "T_texture.Texture.Base",
+      "diffuseRef": -184,
+      "diffuseRefOffset": 328835,
+      "alphaMap": "T_texture.Texture.layer0",
+      "alphaMapRef": -414,
+      "alphaMapRefOffset": 328840,
+      "matrixOffsets": [
+        328919,
+        328926,
+        328933,
+        328912,
+        328954,
+        328961,
+        328968,
+        328947,
+        328989,
+        328996,
+        329003,
+        328982,
+        329024,
+        329031,
+        329038,
+        329017
+      ],
+      "mask": {
+        "relativePath": "textures/T_texture.utx",
+        "sha256": "3ee1168f1302ad7ad37e91df23baabdfebefcc3ebc95d0454595211c21d610f4",
+        "xor": 115,
+        "width": 256,
+        "height": 256,
+        "mip0Offset": 1517,
+        "export": 2,
+        "format": 3
+      }
+    },
+    {
+      "index": 1,
+      "diffuse": "T_Dion.DI_S6",
+      "diffuseRef": -427,
+      "diffuseRefOffset": 329227,
+      "alphaMap": "T_20_21.Height.20_21_S",
+      "alphaMapRef": -434,
+      "alphaMapRefOffset": 329232,
+      "matrixOffsets": [
+        329311,
+        329318,
+        329325,
+        329304,
+        329346,
+        329353,
+        329360,
+        329339,
+        329381,
+        329388,
+        329395,
+        329374,
+        329416,
+        329423,
+        329430,
+        329409
+      ],
+      "mask": {
+        "relativePath": "textures/T_20_21.utx",
+        "sha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+        "xor": 134,
+        "width": 1024,
+        "height": 1024,
+        "mip0Offset": 132716,
+        "export": 4,
+        "format": 3
+      }
+    },
+    {
+      "index": 2,
+      "diffuse": "T_Dion.DI_G3",
+      "diffuseRef": -437,
+      "diffuseRefOffset": 329619,
+      "alphaMap": "T_20_21.Height.20_21_S2",
+      "alphaMapRef": -439,
+      "alphaMapRefOffset": 329624,
+      "matrixOffsets": [
+        329703,
+        329710,
+        329717,
+        329696,
+        329738,
+        329745,
+        329752,
+        329731,
+        329773,
+        329780,
+        329787,
+        329766,
+        329808,
+        329815,
+        329822,
+        329801
+      ],
+      "mask": {
+        "relativePath": "textures/T_20_21.utx",
+        "sha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+        "xor": 134,
+        "width": 1024,
+        "height": 1024,
+        "mip0Offset": 657083,
+        "export": 5,
+        "format": 3
+      }
+    },
+    {
+      "index": 3,
+      "diffuse": "T_Dion.DI_G5",
+      "diffuseRef": -452,
+      "diffuseRefOffset": 330011,
+      "alphaMap": "T_20_21.Height.20_21_S1",
+      "alphaMapRef": -456,
+      "alphaMapRefOffset": 330016,
+      "matrixOffsets": [
+        330095,
+        330102,
+        330109,
+        330088,
+        330130,
+        330137,
+        330144,
+        330123,
+        330165,
+        330172,
+        330179,
+        330158,
+        330200,
+        330207,
+        330214,
+        330193
+      ],
+      "mask": {
+        "relativePath": "textures/T_20_21.utx",
+        "sha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+        "xor": 134,
+        "width": 1024,
+        "height": 1024,
+        "mip0Offset": 1836968,
+        "export": 8,
+        "format": 3
+      }
+    },
+    {
+      "index": 4,
+      "diffuse": "T_Dion.DI_G6",
+      "diffuseRef": -457,
+      "diffuseRefOffset": 330403,
+      "alphaMap": "T_20_21.Height.20_21_G2",
+      "alphaMapRef": -458,
+      "alphaMapRefOffset": 330408,
+      "matrixOffsets": [
+        330487,
+        330494,
+        330501,
+        330480,
+        330522,
+        330529,
+        330536,
+        330515,
+        330557,
+        330564,
+        330571,
+        330550,
+        330592,
+        330599,
+        330606,
+        330585
+      ],
+      "mask": {
+        "relativePath": "textures/T_20_21.utx",
+        "sha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+        "xor": 134,
+        "width": 1024,
+        "height": 1024,
+        "mip0Offset": 2885702,
+        "export": 10,
+        "format": 3
+      }
+    },
+    {
+      "index": 5,
+      "diffuse": "T_Dion.DI_G4",
+      "diffuseRef": -459,
+      "diffuseRefOffset": 330795,
+      "alphaMap": "T_20_21.Height.20_21_G1",
+      "alphaMapRef": -460,
+      "alphaMapRefOffset": 330800,
+      "matrixOffsets": [
+        330879,
+        330886,
+        330893,
+        330872,
+        330914,
+        330921,
+        330928,
+        330907,
+        330949,
+        330956,
+        330963,
+        330942,
+        330984,
+        330991,
+        330998,
+        330977
+      ],
+      "mask": {
+        "relativePath": "textures/T_20_21.utx",
+        "sha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+        "xor": 134,
+        "width": 1024,
+        "height": 1024,
+        "mip0Offset": 2361335,
+        "export": 9,
+        "format": 3
+      }
+    },
+    {
+      "index": 6,
+      "diffuse": "T_Dion.DI_C3",
+      "diffuseRef": -462,
+      "diffuseRefOffset": 331187,
+      "alphaMap": "T_20_21.Height.20_21_C",
+      "alphaMapRef": -463,
+      "alphaMapRefOffset": 331192,
+      "matrixOffsets": [
+        331271,
+        331278,
+        331285,
+        331264,
+        331306,
+        331313,
+        331320,
+        331299,
+        331341,
+        331348,
+        331355,
+        331334,
+        331376,
+        331383,
+        331390,
+        331369
+      ],
+      "mask": {
+        "relativePath": "textures/T_20_21.utx",
+        "sha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+        "xor": 134,
+        "width": 256,
+        "height": 256,
+        "mip0Offset": 3410069,
+        "export": 11,
+        "format": 3
+      }
+    },
+    {
+      "index": 7,
+      "diffuse": "T_Dion.DI_C4",
+      "diffuseRef": -464,
+      "diffuseRefOffset": 331579,
+      "alphaMap": "T_20_21.Height.20_21_C1",
+      "alphaMapRef": -465,
+      "alphaMapRefOffset": 331584,
+      "matrixOffsets": [
+        331663,
+        331670,
+        331677,
+        331656,
+        331698,
+        331705,
+        331712,
+        331691,
+        331733,
+        331740,
+        331747,
+        331726,
+        331768,
+        331775,
+        331782,
+        331761
+      ],
+      "mask": {
+        "relativePath": "textures/T_20_21.utx",
+        "sha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+        "xor": 134,
+        "width": 1024,
+        "height": 1024,
+        "mip0Offset": 1312601,
+        "export": 7,
+        "format": 3
+      }
+    },
+    {
+      "index": 8,
+      "diffuse": "T_Dion.DI_G8",
+      "diffuseRef": -468,
+      "diffuseRefOffset": 331971,
+      "alphaMap": "T_20_21.Height.20_21_G",
+      "alphaMapRef": -469,
+      "alphaMapRefOffset": 331976,
+      "matrixOffsets": [
+        332055,
+        332062,
+        332069,
+        332048,
+        332090,
+        332097,
+        332104,
+        332083,
+        332125,
+        332132,
+        332139,
+        332118,
+        332160,
+        332167,
+        332174,
+        332153
+      ],
+      "mask": {
+        "relativePath": "textures/T_20_21.utx",
+        "sha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+        "xor": 134,
+        "width": 512,
+        "height": 512,
+        "mip0Offset": 1181450,
+        "export": 6,
+        "format": 3
+      }
+    }
+  ],
+  "fixtureNotes": {
+    "indices": "trianglesLocalSlots are relative to the uint16 stream base at sector+0x9c. Add that base to obtain submitted WORD indices. ownerExtendedGridIndex refers to the 257-wide cached grid; height and topology bitmaps are 256 wide.",
+    "maskCorner": "cpuMaskCornerTexel names one decoded texel at the dimension-scaled grid corner, saturated at the last texel. IsTriangleAll can traverse multiple samples per corner/triangle. Per-group pass decisions are in border-quads.json. No GPU filtering or scene color is inferred from a single texel.",
+    "color": "Color uses the serialized cache as a controlled input. SetHoriEdge consumes the neighbor current cached color at call time; time-of-day lighting can subsequently change it."
+  },
+  "fixture": {
+    "vertices": [
+      {
+        "grid": [
+          128,
+          255
+        ],
+        "sectorLocalXY": [
+          0,
+          15
+        ],
+        "localSlot": 255,
+        "ownerExtendedGridIndex": 65663,
+        "heightSource": "20_21",
+        "height": {
+          "xy": [
+            128,
+            255
+          ],
+          "byteOffset": 132381,
+          "encodedLE": "8adf",
+          "decodedLE": "0c59",
+          "height16": 22796
+        },
+        "preAttachOwnerXYZ": [
+          16384.0,
+          130944.0,
+          -2799.489501953125
+        ],
+        "stitchedXYZ": [
+          16384.0,
+          130944.0,
+          -2799.489501953125
+        ],
+        "xyzLE": "0000804600c0ff47d5f72ec5",
+        "ownerAlphaUV": [
+          0.501953125,
+          0.994384765625
+        ],
+        "alphaUVLE": "0080003f00907e3f",
+        "neighborAlphaUVAtSameXY": null,
+        "serializedColorSource": {
+          "tile": "20_21",
+          "offset": 1156991,
+          "decodedLE": "000000ff"
+        },
+        "ownerLayers": [
+          {
+            "layer": 0,
+            "diffuseUV": [
+              128.0,
+              1022.953125
+            ],
+            "diffuseUVLE": "0000004300bd7f44",
+            "cpuMaskCornerTexel": {
+              "xy": [
+                128,
+                255
+              ],
+              "blockOffset": 34029,
+              "blockDecodedLE": "ffffffff00000000",
+              "sampleByte": 249
+            }
+          },
+          {
+            "layer": 1,
+            "diffuseUV": [
+              128.0,
+              1022.953125
+            ],
+            "diffuseUVLE": "0000004300bd7f44",
+            "cpuMaskCornerTexel": {
+              "xy": [
+                512,
+                1020
+              ],
+              "blockOffset": 655980,
+              "blockDecodedLE": "ffffffffffffffff",
+              "sampleByte": 0
+            }
+          },
+          {
+            "layer": 2,
+            "diffuseUV": [
+              128.0,
+              1022.953125
+            ],
+            "diffuseUVLE": "0000004300bd7f44",
+            "cpuMaskCornerTexel": {
+              "xy": [
+                512,
+                1020
+              ],
+              "blockOffset": 1180347,
+              "blockDecodedLE": "ffffffffffffffff",
+              "sampleByte": 0
+            }
+          },
+          {
+            "layer": 3,
+            "diffuseUV": [
+              128.0,
+              1022.953125
+            ],
+            "diffuseUVLE": "0000004300bd7f44",
+            "cpuMaskCornerTexel": {
+              "xy": [
+                512,
+                1020
+              ],
+              "blockOffset": 2360232,
+              "blockDecodedLE": "ffffffffffffffff",
+              "sampleByte": 0
+            }
+          },
+          {
+            "layer": 4,
+            "diffuseUV": [
+              128.0,
+              1022.953125
+            ],
+            "diffuseUVLE": "0000004300bd7f44",
+            "cpuMaskCornerTexel": {
+              "xy": [
+                512,
+                1020
+              ],
+              "blockOffset": 3408966,
+              "blockDecodedLE": "ffffffffffffffff",
+              "sampleByte": 0
+            }
+          },
+          {
+            "layer": 5,
+            "diffuseUV": [
+              128.0,
+              1022.953125
+            ],
+            "diffuseUVLE": "0000004300bd7f44",
+            "cpuMaskCornerTexel": {
+              "xy": [
+                512,
+                1020
+              ],
+              "blockOffset": 2884599,
+              "blockDecodedLE": "ffffffff00000000",
+              "sampleByte": 249
+            }
+          },
+          {
+            "layer": 6,
+            "diffuseUV": [
+              42.66666793823242,
+              340.984375
+            ],
+            "diffuseUVLE": "abaa2a42007eaa43",
+            "cpuMaskCornerTexel": {
+              "xy": [
+                128,
+                255
+              ],
+              "blockOffset": 3442581,
+              "blockDecodedLE": "ffffffffffffffff",
+              "sampleByte": 0
+            }
+          },
+          {
+            "layer": 7,
+            "diffuseUV": [
+              128.0,
+              1022.953125
+            ],
+            "diffuseUVLE": "0000004300bd7f44",
+            "cpuMaskCornerTexel": {
+              "xy": [
+                512,
+                1020
+              ],
+              "blockOffset": 1835865,
+              "blockDecodedLE": "ffffffffffffffff",
+              "sampleByte": 0
+            }
+          },
+          {
+            "layer": 8,
+            "diffuseUV": [
+              128.0,
+              1022.953125
+            ],
+            "diffuseUVLE": "0000004300bd7f44",
+            "cpuMaskCornerTexel": {
+              "xy": [
+                256,
+                510
+              ],
+              "blockOffset": 1312010,
+              "blockDecodedLE": "ffffffffffffffff",
+              "sampleByte": 0
+            }
+          }
+        ]
+      },
+      {
+        "grid": [
+          129,
+          255
+        ],
+        "sectorLocalXY": [
+          1,
+          15
+        ],
+        "localSlot": 256,
+        "ownerExtendedGridIndex": 65664,
+        "heightSource": "20_21",
+        "height": {
+          "xy": [
+            129,
+            255
+          ],
+          "byteOffset": 132383,
+          "encodedLE": "83df",
+          "decodedLE": "0559",
+          "height16": 22789
+        },
+        "preAttachOwnerXYZ": [
+          16512.0,
+          130944.0,
+          -2801.567626953125
+        ],
+        "stitchedXYZ": [
+          16512.0,
+          130944.0,
+          -2801.567626953125
+        ],
+        "xyzLE": "0000814600c0ff4715192fc5",
+        "ownerAlphaUV": [
+          0.505859375,
+          0.994384765625
+        ],
+        "alphaUVLE": "0080013f00907e3f",
+        "neighborAlphaUVAtSameXY": null,
+        "serializedColorSource": {
+          "tile": "20_21",
+          "offset": 1156995,
+          "decodedLE": "000000ff"
+        },
+        "ownerLayers": [
+          {
+            "layer": 0,
+            "diffuseUV": [
+              129.0,
+              1022.953125
+            ],
+            "diffuseUVLE": "0000014300bd7f44",
+            "cpuMaskCornerTexel": {
+              "xy": [
+                129,
+                255
+              ],
+              "blockOffset": 34029,
+              "blockDecodedLE": "ffffffff00000000",
+              "sampleByte": 249
+            }
+          },
+          {
+            "layer": 1,
+            "diffuseUV": [
+              129.0,
+              1022.953125
+            ],
+            "diffuseUVLE": "0000014300bd7f44",
+            "cpuMaskCornerTexel": {
+              "xy": [
+                516,
+                1020
+              ],
+              "blockOffset": 655988,
+              "blockDecodedLE": "ffffffffffffffff",
+              "sampleByte": 0
+            }
+          },
+          {
+            "layer": 2,
+            "diffuseUV": [
+              129.0,
+              1022.953125
+            ],
+            "diffuseUVLE": "0000014300bd7f44",
+            "cpuMaskCornerTexel": {
+              "xy": [
+                516,
+                1020
+              ],
+              "blockOffset": 1180355,
+              "blockDecodedLE": "ffffffffffffffff",
+              "sampleByte": 0
+            }
+          },
+          {
+            "layer": 3,
+            "diffuseUV": [
+              129.0,
+              1022.953125
+            ],
+            "diffuseUVLE": "0000014300bd7f44",
+            "cpuMaskCornerTexel": {
+              "xy": [
+                516,
+                1020
+              ],
+              "blockOffset": 2360240,
+              "blockDecodedLE": "ffffffffffffffff",
+              "sampleByte": 0
+            }
+          },
+          {
+            "layer": 4,
+            "diffuseUV": [
+              129.0,
+              1022.953125
+            ],
+            "diffuseUVLE": "0000014300bd7f44",
+            "cpuMaskCornerTexel": {
+              "xy": [
+                516,
+                1020
+              ],
+              "blockOffset": 3408974,
+              "blockDecodedLE": "ffffffffffffffff",
+              "sampleByte": 0
+            }
+          },
+          {
+            "layer": 5,
+            "diffuseUV": [
+              129.0,
+              1022.953125
+            ],
+            "diffuseUVLE": "0000014300bd7f44",
+            "cpuMaskCornerTexel": {
+              "xy": [
+                516,
+                1020
+              ],
+              "blockOffset": 2884607,
+              "blockDecodedLE": "ffffffffc0000000",
+              "sampleByte": 249
+            }
+          },
+          {
+            "layer": 6,
+            "diffuseUV": [
+              43.0,
+              340.984375
+            ],
+            "diffuseUVLE": "00002c42007eaa43",
+            "cpuMaskCornerTexel": {
+              "xy": [
+                129,
+                255
+              ],
+              "blockOffset": 3442581,
+              "blockDecodedLE": "ffffffffffffffff",
+              "sampleByte": 0
+            }
+          },
+          {
+            "layer": 7,
+            "diffuseUV": [
+              129.0,
+              1022.953125
+            ],
+            "diffuseUVLE": "0000014300bd7f44",
+            "cpuMaskCornerTexel": {
+              "xy": [
+                516,
+                1020
+              ],
+              "blockOffset": 1835873,
+              "blockDecodedLE": "ffffffffffffffff",
+              "sampleByte": 0
+            }
+          },
+          {
+            "layer": 8,
+            "diffuseUV": [
+              129.0,
+              1022.953125
+            ],
+            "diffuseUVLE": "0000014300bd7f44",
+            "cpuMaskCornerTexel": {
+              "xy": [
+                258,
+                510
+              ],
+              "blockOffset": 1312010,
+              "blockDecodedLE": "ffffffffffffffff",
+              "sampleByte": 0
+            }
+          }
+        ]
+      },
+      {
+        "grid": [
+          130,
+          255
+        ],
+        "sectorLocalXY": [
+          2,
+          15
+        ],
+        "localSlot": 257,
+        "ownerExtendedGridIndex": 65665,
+        "heightSource": "20_21",
+        "height": {
+          "xy": [
+            130,
+            255
+          ],
+          "byteOffset": 132385,
+          "encodedLE": "a1df",
+          "decodedLE": "2759",
+          "height16": 22823
+        },
+        "preAttachOwnerXYZ": [
+          16640.0,
+          130944.0,
+          -2791.473876953125
+        ],
+        "stitchedXYZ": [
+          16640.0,
+          130944.0,
+          -2791.473876953125
+        ],
+        "xyzLE": "0000824600c0ff4795772ec5",
+        "ownerAlphaUV": [
+          0.509765625,
+          0.994384765625
+        ],
+        "alphaUVLE": "0080023f00907e3f",
+        "neighborAlphaUVAtSameXY": null,
+        "serializedColorSource": {
+          "tile": "20_21",
+          "offset": 1156999,
+          "decodedLE": "000000ff"
+        },
+        "ownerLayers": [
+          {
+            "layer": 0,
+            "diffuseUV": [
+              130.0,
+              1022.953125
+            ],
+            "diffuseUVLE": "0000024300bd7f44",
+            "cpuMaskCornerTexel": {
+              "xy": [
+                130,
+                255
+              ],
+              "blockOffset": 34029,
+              "blockDecodedLE": "ffffffff00000000",
+              "sampleByte": 249
+            }
+          },
+          {
+            "layer": 1,
+            "diffuseUV": [
+              130.0,
+              1022.953125
+            ],
+            "diffuseUVLE": "0000024300bd7f44",
+            "cpuMaskCornerTexel": {
+              "xy": [
+                520,
+                1020
+              ],
+              "blockOffset": 655996,
+              "blockDecodedLE": "ffffffffffffffff",
+              "sampleByte": 0
+            }
+          },
+          {
+            "layer": 2,
+            "diffuseUV": [
+              130.0,
+              1022.953125
+            ],
+            "diffuseUVLE": "0000024300bd7f44",
+            "cpuMaskCornerTexel": {
+              "xy": [
+                520,
+                1020
+              ],
+              "blockOffset": 1180363,
+              "blockDecodedLE": "ffffffffffffffff",
+              "sampleByte": 0
+            }
+          },
+          {
+            "layer": 3,
+            "diffuseUV": [
+              130.0,
+              1022.953125
+            ],
+            "diffuseUVLE": "0000024300bd7f44",
+            "cpuMaskCornerTexel": {
+              "xy": [
+                520,
+                1020
+              ],
+              "blockOffset": 2360248,
+              "blockDecodedLE": "ffffffffffffffff",
+              "sampleByte": 0
+            }
+          },
+          {
+            "layer": 4,
+            "diffuseUV": [
+              130.0,
+              1022.953125
+            ],
+            "diffuseUVLE": "0000024300bd7f44",
+            "cpuMaskCornerTexel": {
+              "xy": [
+                520,
+                1020
+              ],
+              "blockOffset": 3408982,
+              "blockDecodedLE": "ffffffffffffffff",
+              "sampleByte": 0
+            }
+          },
+          {
+            "layer": 5,
+            "diffuseUV": [
+              130.0,
+              1022.953125
+            ],
+            "diffuseUVLE": "0000024300bd7f44",
+            "cpuMaskCornerTexel": {
+              "xy": [
+                520,
+                1020
+              ],
+              "blockOffset": 2884615,
+              "blockDecodedLE": "ffffffff00000000",
+              "sampleByte": 249
+            }
+          },
+          {
+            "layer": 6,
+            "diffuseUV": [
+              43.333335876464844,
+              340.984375
+            ],
+            "diffuseUVLE": "56552d42007eaa43",
+            "cpuMaskCornerTexel": {
+              "xy": [
+                130,
+                255
+              ],
+              "blockOffset": 3442581,
+              "blockDecodedLE": "ffffffffffffffff",
+              "sampleByte": 0
+            }
+          },
+          {
+            "layer": 7,
+            "diffuseUV": [
+              130.0,
+              1022.953125
+            ],
+            "diffuseUVLE": "0000024300bd7f44",
+            "cpuMaskCornerTexel": {
+              "xy": [
+                520,
+                1020
+              ],
+              "blockOffset": 1835881,
+              "blockDecodedLE": "ffffffffffffffff",
+              "sampleByte": 0
+            }
+          },
+          {
+            "layer": 8,
+            "diffuseUV": [
+              130.0,
+              1022.953125
+            ],
+            "diffuseUVLE": "0000024300bd7f44",
+            "cpuMaskCornerTexel": {
+              "xy": [
+                260,
+                510
+              ],
+              "blockOffset": 1312018,
+              "blockDecodedLE": "ffffffffffffffff",
+              "sampleByte": 0
+            }
+          }
+        ]
+      },
+      {
+        "grid": [
+          128,
+          256
+        ],
+        "sectorLocalXY": [
+          0,
+          16
+        ],
+        "localSlot": 272,
+        "ownerExtendedGridIndex": 65920,
+        "heightSource": "20_22",
+        "height": {
+          "xy": [
+            128,
+            0
+          ],
+          "byteOffset": 2100346,
+          "encodedLE": "08de",
+          "decodedLE": "8f59",
+          "height16": 22927
+        },
+        "preAttachOwnerXYZ": [
+          16384.0,
+          131072.0,
+          -2799.489501953125
+        ],
+        "stitchedXYZ": [
+          16384.0,
+          131072.0,
+          -2760.598876953125
+        ],
+        "xyzLE": "000080460000004895892cc5",
+        "ownerAlphaUV": [
+          0.501953125,
+          0.998046875
+        ],
+        "alphaUVLE": "0080003f00807f3f",
+        "neighborAlphaUVAtSameXY": [
+          0.501953125,
+          0.001953125
+        ],
+        "serializedColorSource": {
+          "tile": "20_22",
+          "offset": 771618,
+          "decodedLE": "000000ff"
+        },
+        "ownerLayers": [
+          {
+            "layer": 0,
+            "diffuseUV": [
+              128.0,
+              1023.953125
+            ],
+            "diffuseUVLE": "0000004300fd7f44",
+            "cpuMaskCornerTexel": {
+              "xy": [
+                128,
+                255
+              ],
+              "blockOffset": 34029,
+              "blockDecodedLE": "ffffffff00000000",
+              "sampleByte": 249
+            }
+          },
+          {
+            "layer": 1,
+            "diffuseUV": [
+              128.0,
+              1023.953125
+            ],
+            "diffuseUVLE": "0000004300fd7f44",
+            "cpuMaskCornerTexel": {
+              "xy": [
+                512,
+                1023
+              ],
+              "blockOffset": 655980,
+              "blockDecodedLE": "ffffffffffffffff",
+              "sampleByte": 0
+            }
+          },
+          {
+            "layer": 2,
+            "diffuseUV": [
+              128.0,
+              1023.953125
+            ],
+            "diffuseUVLE": "0000004300fd7f44",
+            "cpuMaskCornerTexel": {
+              "xy": [
+                512,
+                1023
+              ],
+              "blockOffset": 1180347,
+              "blockDecodedLE": "ffffffffffffffff",
+              "sampleByte": 0
+            }
+          },
+          {
+            "layer": 3,
+            "diffuseUV": [
+              128.0,
+              1023.953125
+            ],
+            "diffuseUVLE": "0000004300fd7f44",
+            "cpuMaskCornerTexel": {
+              "xy": [
+                512,
+                1023
+              ],
+              "blockOffset": 2360232,
+              "blockDecodedLE": "ffffffffffffffff",
+              "sampleByte": 0
+            }
+          },
+          {
+            "layer": 4,
+            "diffuseUV": [
+              128.0,
+              1023.953125
+            ],
+            "diffuseUVLE": "0000004300fd7f44",
+            "cpuMaskCornerTexel": {
+              "xy": [
+                512,
+                1023
+              ],
+              "blockOffset": 3408966,
+              "blockDecodedLE": "ffffffffffffffff",
+              "sampleByte": 0
+            }
+          },
+          {
+            "layer": 5,
+            "diffuseUV": [
+              128.0,
+              1023.953125
+            ],
+            "diffuseUVLE": "0000004300fd7f44",
+            "cpuMaskCornerTexel": {
+              "xy": [
+                512,
+                1023
+              ],
+              "blockOffset": 2884599,
+              "blockDecodedLE": "ffffffff00000000",
+              "sampleByte": 249
+            }
+          },
+          {
+            "layer": 6,
+            "diffuseUV": [
+              42.66666793823242,
+              341.3177185058594
+            ],
+            "diffuseUVLE": "abaa2a42aba8aa43",
+            "cpuMaskCornerTexel": {
+              "xy": [
+                128,
+                255
+              ],
+              "blockOffset": 3442581,
+              "blockDecodedLE": "ffffffffffffffff",
+              "sampleByte": 0
+            }
+          },
+          {
+            "layer": 7,
+            "diffuseUV": [
+              128.0,
+              1023.953125
+            ],
+            "diffuseUVLE": "0000004300fd7f44",
+            "cpuMaskCornerTexel": {
+              "xy": [
+                512,
+                1023
+              ],
+              "blockOffset": 1835865,
+              "blockDecodedLE": "ffffffffffffffff",
+              "sampleByte": 0
+            }
+          },
+          {
+            "layer": 8,
+            "diffuseUV": [
+              128.0,
+              1023.953125
+            ],
+            "diffuseUVLE": "0000004300fd7f44",
+            "cpuMaskCornerTexel": {
+              "xy": [
+                256,
+                511
+              ],
+              "blockOffset": 1312010,
+              "blockDecodedLE": "ffffffffffffffff",
+              "sampleByte": 0
+            }
+          }
+        ]
+      },
+      {
+        "grid": [
+          129,
+          256
+        ],
+        "sectorLocalXY": [
+          1,
+          16
+        ],
+        "localSlot": 273,
+        "ownerExtendedGridIndex": 65921,
+        "heightSource": "20_22",
+        "height": {
+          "xy": [
+            129,
+            0
+          ],
+          "byteOffset": 2100348,
+          "encodedLE": "fcde",
+          "decodedLE": "7b59",
+          "height16": 22907
+        },
+        "preAttachOwnerXYZ": [
+          16512.0,
+          131072.0,
+          -2801.567626953125
+        ],
+        "stitchedXYZ": [
+          16512.0,
+          131072.0,
+          -2766.536376953125
+        ],
+        "xyzLE": "000081460000004895e82cc5",
+        "ownerAlphaUV": [
+          0.505859375,
+          0.998046875
+        ],
+        "alphaUVLE": "0080013f00807f3f",
+        "neighborAlphaUVAtSameXY": [
+          0.505859375,
+          0.001953125
+        ],
+        "serializedColorSource": {
+          "tile": "20_22",
+          "offset": 771622,
+          "decodedLE": "000000ff"
+        },
+        "ownerLayers": [
+          {
+            "layer": 0,
+            "diffuseUV": [
+              129.0,
+              1023.953125
+            ],
+            "diffuseUVLE": "0000014300fd7f44",
+            "cpuMaskCornerTexel": {
+              "xy": [
+                129,
+                255
+              ],
+              "blockOffset": 34029,
+              "blockDecodedLE": "ffffffff00000000",
+              "sampleByte": 249
+            }
+          },
+          {
+            "layer": 1,
+            "diffuseUV": [
+              129.0,
+              1023.953125
+            ],
+            "diffuseUVLE": "0000014300fd7f44",
+            "cpuMaskCornerTexel": {
+              "xy": [
+                516,
+                1023
+              ],
+              "blockOffset": 655988,
+              "blockDecodedLE": "ffffffffffffffff",
+              "sampleByte": 0
+            }
+          },
+          {
+            "layer": 2,
+            "diffuseUV": [
+              129.0,
+              1023.953125
+            ],
+            "diffuseUVLE": "0000014300fd7f44",
+            "cpuMaskCornerTexel": {
+              "xy": [
+                516,
+                1023
+              ],
+              "blockOffset": 1180355,
+              "blockDecodedLE": "ffffffffffffffff",
+              "sampleByte": 0
+            }
+          },
+          {
+            "layer": 3,
+            "diffuseUV": [
+              129.0,
+              1023.953125
+            ],
+            "diffuseUVLE": "0000014300fd7f44",
+            "cpuMaskCornerTexel": {
+              "xy": [
+                516,
+                1023
+              ],
+              "blockOffset": 2360240,
+              "blockDecodedLE": "ffffffffffffffff",
+              "sampleByte": 0
+            }
+          },
+          {
+            "layer": 4,
+            "diffuseUV": [
+              129.0,
+              1023.953125
+            ],
+            "diffuseUVLE": "0000014300fd7f44",
+            "cpuMaskCornerTexel": {
+              "xy": [
+                516,
+                1023
+              ],
+              "blockOffset": 3408974,
+              "blockDecodedLE": "ffffffffffffffff",
+              "sampleByte": 0
+            }
+          },
+          {
+            "layer": 5,
+            "diffuseUV": [
+              129.0,
+              1023.953125
+            ],
+            "diffuseUVLE": "0000014300fd7f44",
+            "cpuMaskCornerTexel": {
+              "xy": [
+                516,
+                1023
+              ],
+              "blockOffset": 2884607,
+              "blockDecodedLE": "ffffffffc0000000",
+              "sampleByte": 249
+            }
+          },
+          {
+            "layer": 6,
+            "diffuseUV": [
+              43.0,
+              341.3177185058594
+            ],
+            "diffuseUVLE": "00002c42aba8aa43",
+            "cpuMaskCornerTexel": {
+              "xy": [
+                129,
+                255
+              ],
+              "blockOffset": 3442581,
+              "blockDecodedLE": "ffffffffffffffff",
+              "sampleByte": 0
+            }
+          },
+          {
+            "layer": 7,
+            "diffuseUV": [
+              129.0,
+              1023.953125
+            ],
+            "diffuseUVLE": "0000014300fd7f44",
+            "cpuMaskCornerTexel": {
+              "xy": [
+                516,
+                1023
+              ],
+              "blockOffset": 1835873,
+              "blockDecodedLE": "ffffffffffffffff",
+              "sampleByte": 0
+            }
+          },
+          {
+            "layer": 8,
+            "diffuseUV": [
+              129.0,
+              1023.953125
+            ],
+            "diffuseUVLE": "0000014300fd7f44",
+            "cpuMaskCornerTexel": {
+              "xy": [
+                258,
+                511
+              ],
+              "blockOffset": 1312010,
+              "blockDecodedLE": "ffffffffffffffff",
+              "sampleByte": 0
+            }
+          }
+        ]
+      },
+      {
+        "grid": [
+          130,
+          256
+        ],
+        "sectorLocalXY": [
+          2,
+          16
+        ],
+        "localSlot": 274,
+        "ownerExtendedGridIndex": 65922,
+        "heightSource": "20_22",
+        "height": {
+          "xy": [
+            130,
+            0
+          ],
+          "byteOffset": 2100350,
+          "encodedLE": "0cde",
+          "decodedLE": "8b59",
+          "height16": 22923
+        },
+        "preAttachOwnerXYZ": [
+          16640.0,
+          131072.0,
+          -2791.473876953125
+        ],
+        "stitchedXYZ": [
+          16640.0,
+          131072.0,
+          -2761.786376953125
+        ],
+        "xyzLE": "0000824600000048959c2cc5",
+        "ownerAlphaUV": [
+          0.509765625,
+          0.998046875
+        ],
+        "alphaUVLE": "0080023f00807f3f",
+        "neighborAlphaUVAtSameXY": [
+          0.509765625,
+          0.001953125
+        ],
+        "serializedColorSource": {
+          "tile": "20_22",
+          "offset": 771626,
+          "decodedLE": "000000ff"
+        },
+        "ownerLayers": [
+          {
+            "layer": 0,
+            "diffuseUV": [
+              130.0,
+              1023.953125
+            ],
+            "diffuseUVLE": "0000024300fd7f44",
+            "cpuMaskCornerTexel": {
+              "xy": [
+                130,
+                255
+              ],
+              "blockOffset": 34029,
+              "blockDecodedLE": "ffffffff00000000",
+              "sampleByte": 249
+            }
+          },
+          {
+            "layer": 1,
+            "diffuseUV": [
+              130.0,
+              1023.953125
+            ],
+            "diffuseUVLE": "0000024300fd7f44",
+            "cpuMaskCornerTexel": {
+              "xy": [
+                520,
+                1023
+              ],
+              "blockOffset": 655996,
+              "blockDecodedLE": "ffffffffffffffff",
+              "sampleByte": 0
+            }
+          },
+          {
+            "layer": 2,
+            "diffuseUV": [
+              130.0,
+              1023.953125
+            ],
+            "diffuseUVLE": "0000024300fd7f44",
+            "cpuMaskCornerTexel": {
+              "xy": [
+                520,
+                1023
+              ],
+              "blockOffset": 1180363,
+              "blockDecodedLE": "ffffffffffffffff",
+              "sampleByte": 0
+            }
+          },
+          {
+            "layer": 3,
+            "diffuseUV": [
+              130.0,
+              1023.953125
+            ],
+            "diffuseUVLE": "0000024300fd7f44",
+            "cpuMaskCornerTexel": {
+              "xy": [
+                520,
+                1023
+              ],
+              "blockOffset": 2360248,
+              "blockDecodedLE": "ffffffffffffffff",
+              "sampleByte": 0
+            }
+          },
+          {
+            "layer": 4,
+            "diffuseUV": [
+              130.0,
+              1023.953125
+            ],
+            "diffuseUVLE": "0000024300fd7f44",
+            "cpuMaskCornerTexel": {
+              "xy": [
+                520,
+                1023
+              ],
+              "blockOffset": 3408982,
+              "blockDecodedLE": "ffffffffffffffff",
+              "sampleByte": 0
+            }
+          },
+          {
+            "layer": 5,
+            "diffuseUV": [
+              130.0,
+              1023.953125
+            ],
+            "diffuseUVLE": "0000024300fd7f44",
+            "cpuMaskCornerTexel": {
+              "xy": [
+                520,
+                1023
+              ],
+              "blockOffset": 2884615,
+              "blockDecodedLE": "ffffffff00000000",
+              "sampleByte": 249
+            }
+          },
+          {
+            "layer": 6,
+            "diffuseUV": [
+              43.333335876464844,
+              341.3177185058594
+            ],
+            "diffuseUVLE": "56552d42aba8aa43",
+            "cpuMaskCornerTexel": {
+              "xy": [
+                130,
+                255
+              ],
+              "blockOffset": 3442581,
+              "blockDecodedLE": "ffffffffffffffff",
+              "sampleByte": 0
+            }
+          },
+          {
+            "layer": 7,
+            "diffuseUV": [
+              130.0,
+              1023.953125
+            ],
+            "diffuseUVLE": "0000024300fd7f44",
+            "cpuMaskCornerTexel": {
+              "xy": [
+                520,
+                1023
+              ],
+              "blockOffset": 1835881,
+              "blockDecodedLE": "ffffffffffffffff",
+              "sampleByte": 0
+            }
+          },
+          {
+            "layer": 8,
+            "diffuseUV": [
+              130.0,
+              1023.953125
+            ],
+            "diffuseUVLE": "0000024300fd7f44",
+            "cpuMaskCornerTexel": {
+              "xy": [
+                260,
+                511
+              ],
+              "blockOffset": 1312018,
+              "blockDecodedLE": "ffffffffffffffff",
+              "sampleByte": 0
+            }
+          }
+        ]
+      }
+    ],
+    "quads": [
+      {
+        "grid": [
+          128,
+          255
+        ],
+        "sectorLocal": [
+          0,
+          15
+        ],
+        "ownerBitmapIndex": 65408,
+        "localPassMaskIndexBypassed": 240,
+        "visibility": {
+          "byteOffset": 341451,
+          "decodedLE": "ffffffff",
+          "authoredBit": 1
+        },
+        "postLoadOrigVisibility": 1,
+        "edgeTurn": {
+          "byteOffset": 349650,
+          "decodedLE": "00000000",
+          "authoredBit": 0
+        },
+        "trianglesLocalSlots": [
+          [
+            255,
+            272,
+            273
+          ],
+          [
+            255,
+            273,
+            256
+          ]
+        ]
+      },
+      {
+        "grid": [
+          129,
+          255
+        ],
+        "sectorLocal": [
+          1,
+          15
+        ],
+        "ownerBitmapIndex": 65409,
+        "localPassMaskIndexBypassed": 241,
+        "visibility": {
+          "byteOffset": 341451,
+          "decodedLE": "ffffffff",
+          "authoredBit": 1
+        },
+        "postLoadOrigVisibility": 1,
+        "edgeTurn": {
+          "byteOffset": 349650,
+          "decodedLE": "00000000",
+          "authoredBit": 0
+        },
+        "trianglesLocalSlots": [
+          [
+            256,
+            273,
+            274
+          ],
+          [
+            256,
+            274,
+            257
+          ]
+        ]
+      }
+    ]
+  },
+  "controlledReplay": {
+    "engine": "Unicorn x86 offline",
+    "streamBase": 37,
+    "checkedVertexSlots": [
+      255,
+      256,
+      257,
+      272,
+      273,
+      274
+    ],
+    "sectorPass0EmittedIndices": 1536,
+    "sectorPass0IndexBytesLEsha256": "1db76f2352b14c91dc7b99a631e4e093143418b36c06290a013a125208e29997",
+    "cachedColorRowBytesChecked": 1028,
+    "syntheticIntensityRowBytesChecked": 257,
+    "inputs": "Both terrains start with allocated position and face arrays. Seed positions use shipped height words and serialized FCoords. Selected stream has six pre-attach records with sentinel normals. AddItem records WORD indices. Native SetHoriEdge, TriangulateLayer, Orig getters and the stretched UV arithmetic run unmodified."
+  }
+}

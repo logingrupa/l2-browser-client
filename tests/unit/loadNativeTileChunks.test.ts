@@ -101,7 +101,7 @@ function tileStore(options: TileStoreOptions = {}) {
       .sort((left, right) => String(left.step).localeCompare(String(right.step)));
   } else {
     secondChunk.terrain = { resource: `/l2/maps/${secondTerrainSha256}/native-tile-chunk-terrain/terrain.glb`, sha256: secondTerrainSha256,
-      maskUvRule: "extrapolated" };
+      maskUvRule: "verified" };
   }
   if (options.secondChunkModels) {
     secondChunk.models = options.secondChunkModels;

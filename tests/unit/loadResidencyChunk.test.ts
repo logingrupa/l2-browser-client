@@ -45,7 +45,7 @@ function chunkModel(archiveSha256: string): NativeTileChunkModel {
 
 function chunkManifest(overrides: Partial<NativeTileChunkManifest> = {}): NativeTileChunkManifest {
   return { kind: "native-tile-chunk-runtime", schemaVersion: 1, tileId, chunkId, sectorRange: { firstColumn: 0, lastColumn: 0, firstRow: 0, lastRow: 0 },
-    terrain: { resource: `/l2/maps/${sha256}/native-tile-chunk-terrain/terrain.glb`, sha256, maskUvRule: "extrapolated" },
+    terrain: { resource: `/l2/maps/${sha256}/native-tile-chunk-terrain/terrain.glb`, sha256, maskUvRule: "verified" },
     models: [chunkModel("a".repeat(64))], bsp: null,
     collision: { resource: `/l2/maps/${sha256}/native-tile-chunk-collision/asset.json`, sha256 }, gaps: [], ...overrides };
 }

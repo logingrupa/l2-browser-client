@@ -1,0 +1,4196 @@
+{
+  "schemaVersion": 1,
+  "method": "Offline decode and arithmetic on exact package bytes; original-code-tested CPU alpha helper, standard BC1 alpha and supplied point/bilinear mip0 sampling. No game or GPU.",
+  "fixtures": [
+    {
+      "sector": 136,
+      "vertex": {
+        "label": "first stream vertex",
+        "grid": [
+          128,
+          128
+        ],
+        "worldPosition": [
+          16384.0,
+          114688.0,
+          -3607.286376953125
+        ]
+      },
+      "layer": 0,
+      "material": "T_texture.Texture.Base",
+      "alphaMap": "T_texture.Texture.layer0",
+      "uv": [
+        128.0,
+        895.953125
+      ],
+      "alphaUV": [
+        0.501953125,
+        0.501953125
+      ],
+      "pass": null,
+      "drawn": false,
+      "firstPass": null,
+      "alphaWeight": {
+        "cpuCoverageByte": 249,
+        "pointMip0": 1.0,
+        "bilinearMip0": 1.0,
+        "firstPassBlendOverride": null
+      },
+      "sampleBasis": {
+        "format": "BC1/DXT1",
+        "mip": 0,
+        "filter": "point and bilinear supplied as separate deterministic cases",
+        "pixelCoordinates": [
+          128.0,
+          128.0
+        ],
+        "linearWeights": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "texels": [
+          {
+            "xy": [
+              128,
+              128
+            ],
+            "selector": 0,
+            "alpha": 1.0,
+            "cpuRGBMean": 249
+          },
+          {
+            "xy": [
+              129,
+              128
+            ],
+            "selector": 0,
+            "alpha": 1.0,
+            "cpuRGBMean": 249
+          },
+          {
+            "xy": [
+              128,
+              129
+            ],
+            "selector": 0,
+            "alpha": 1.0,
+            "cpuRGBMean": 249
+          },
+          {
+            "xy": [
+              129,
+              129
+            ],
+            "selector": 0,
+            "alpha": 1.0,
+            "cpuRGBMean": 249
+          }
+        ],
+        "note": "GPU coverage uses texture alpha. CPU classification uses packed565 RGB and cached sector summaries. First retained pass disables framebuffer alpha blending. Actual LOD/filter/anisotropy and rasterization are not observed."
+      },
+      "replay": [
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_20_21.utx",
+          "fileSha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+          "sizeBytes": 3443089,
+          "byteOffset": 67357,
+          "bytesHex": "edc8",
+          "decodedValues": {
+            "grid": [
+              128,
+              128
+            ],
+            "height16": 20075,
+            "decodedBytesHex": "6b4e",
+            "encoding": "Lineage2Ver121; XOR0x86 after 28-byte wrapper"
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_texture.utx",
+          "fileSha256": "3ee1168f1302ad7ad37e91df23baabdfebefcc3ebc95d0454595211c21d610f4",
+          "sizeBytes": 396847,
+          "exportIndex": 2,
+          "byteOffset": 18157,
+          "bytesHex": "8c8c8c8c73737373",
+          "decodedValues": {
+            "kind": "BC1 block",
+            "decodedBytesHex": "ffffffff00000000",
+            "color0RGB565": 65535,
+            "color1RGB565": 65535,
+            "selectors": 0,
+            "mip": 0,
+            "blockTexelOrigin": [
+              128,
+              128
+            ]
+          }
+        }
+      ],
+      "claimIds": [
+        "ALPHA-REAL-SAMPLES",
+        "TX-FORMATS"
+      ]
+    },
+    {
+      "sector": 136,
+      "vertex": {
+        "label": "first stream vertex",
+        "grid": [
+          128,
+          128
+        ],
+        "worldPosition": [
+          16384.0,
+          114688.0,
+          -3607.286376953125
+        ]
+      },
+      "layer": 1,
+      "material": "T_Dion.DI_S6",
+      "alphaMap": "T_20_21.Height.20_21_S",
+      "uv": [
+        128.0,
+        895.953125
+      ],
+      "alphaUV": [
+        0.501953125,
+        0.501953125
+      ],
+      "pass": 0,
+      "drawn": true,
+      "firstPass": true,
+      "alphaWeight": {
+        "cpuCoverageByte": 249,
+        "pointMip0": 1.0,
+        "bilinearMip0": 1.0,
+        "firstPassBlendOverride": 1.0
+      },
+      "sampleBasis": {
+        "format": "BC1/DXT1",
+        "mip": 0,
+        "filter": "point and bilinear supplied as separate deterministic cases",
+        "pixelCoordinates": [
+          513.5,
+          513.5
+        ],
+        "linearWeights": [
+          0.25,
+          0.25,
+          0.25,
+          0.25
+        ],
+        "texels": [
+          {
+            "xy": [
+              513,
+              513
+            ],
+            "selector": 0,
+            "alpha": 1.0,
+            "cpuRGBMean": 249
+          },
+          {
+            "xy": [
+              514,
+              513
+            ],
+            "selector": 0,
+            "alpha": 1.0,
+            "cpuRGBMean": 249
+          },
+          {
+            "xy": [
+              513,
+              514
+            ],
+            "selector": 0,
+            "alpha": 1.0,
+            "cpuRGBMean": 249
+          },
+          {
+            "xy": [
+              514,
+              514
+            ],
+            "selector": 0,
+            "alpha": 1.0,
+            "cpuRGBMean": 249
+          }
+        ],
+        "note": "GPU coverage uses texture alpha. CPU classification uses packed565 RGB and cached sector summaries. First retained pass disables framebuffer alpha blending. Actual LOD/filter/anisotropy and rasterization are not observed."
+      },
+      "replay": [
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_20_21.utx",
+          "fileSha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+          "sizeBytes": 3443089,
+          "byteOffset": 67357,
+          "bytesHex": "edc8",
+          "decodedValues": {
+            "grid": [
+              128,
+              128
+            ],
+            "height16": 20075,
+            "decodedBytesHex": "6b4e",
+            "encoding": "Lineage2Ver121; XOR0x86 after 28-byte wrapper"
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_20_21.utx",
+          "fileSha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+          "sizeBytes": 3443089,
+          "exportIndex": 4,
+          "byteOffset": 395884,
+          "bytesHex": "7979797986868686",
+          "decodedValues": {
+            "kind": "BC1 block",
+            "decodedBytesHex": "ffffffff00000000",
+            "color0RGB565": 65535,
+            "color1RGB565": 65535,
+            "selectors": 0,
+            "mip": 0,
+            "blockTexelOrigin": [
+              512,
+              512
+            ]
+          }
+        }
+      ],
+      "claimIds": [
+        "ALPHA-REAL-SAMPLES",
+        "TX-FORMATS"
+      ]
+    },
+    {
+      "sector": 136,
+      "vertex": {
+        "label": "first stream vertex",
+        "grid": [
+          128,
+          128
+        ],
+        "worldPosition": [
+          16384.0,
+          114688.0,
+          -3607.286376953125
+        ]
+      },
+      "layer": 2,
+      "material": "T_Dion.DI_G3",
+      "alphaMap": "T_20_21.Height.20_21_S2",
+      "uv": [
+        128.0,
+        895.953125
+      ],
+      "alphaUV": [
+        0.501953125,
+        0.501953125
+      ],
+      "pass": null,
+      "drawn": false,
+      "firstPass": null,
+      "alphaWeight": {
+        "cpuCoverageByte": 0,
+        "pointMip0": 0.0,
+        "bilinearMip0": 0.0,
+        "firstPassBlendOverride": null
+      },
+      "sampleBasis": {
+        "format": "BC1/DXT1",
+        "mip": 0,
+        "filter": "point and bilinear supplied as separate deterministic cases",
+        "pixelCoordinates": [
+          513.5,
+          513.5
+        ],
+        "linearWeights": [
+          0.25,
+          0.25,
+          0.25,
+          0.25
+        ],
+        "texels": [
+          {
+            "xy": [
+              513,
+              513
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          },
+          {
+            "xy": [
+              514,
+              513
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          },
+          {
+            "xy": [
+              513,
+              514
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          },
+          {
+            "xy": [
+              514,
+              514
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          }
+        ],
+        "note": "GPU coverage uses texture alpha. CPU classification uses packed565 RGB and cached sector summaries. First retained pass disables framebuffer alpha blending. Actual LOD/filter/anisotropy and rasterization are not observed."
+      },
+      "replay": [
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_20_21.utx",
+          "fileSha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+          "sizeBytes": 3443089,
+          "byteOffset": 67357,
+          "bytesHex": "edc8",
+          "decodedValues": {
+            "grid": [
+              128,
+              128
+            ],
+            "height16": 20075,
+            "decodedBytesHex": "6b4e",
+            "encoding": "Lineage2Ver121; XOR0x86 after 28-byte wrapper"
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_20_21.utx",
+          "fileSha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+          "sizeBytes": 3443089,
+          "exportIndex": 5,
+          "byteOffset": 920251,
+          "bytesHex": "7979797979797979",
+          "decodedValues": {
+            "kind": "BC1 block",
+            "decodedBytesHex": "ffffffffffffffff",
+            "color0RGB565": 65535,
+            "color1RGB565": 65535,
+            "selectors": 4294967295,
+            "mip": 0,
+            "blockTexelOrigin": [
+              512,
+              512
+            ]
+          }
+        }
+      ],
+      "claimIds": [
+        "ALPHA-REAL-SAMPLES",
+        "TX-FORMATS"
+      ]
+    },
+    {
+      "sector": 136,
+      "vertex": {
+        "label": "first stream vertex",
+        "grid": [
+          128,
+          128
+        ],
+        "worldPosition": [
+          16384.0,
+          114688.0,
+          -3607.286376953125
+        ]
+      },
+      "layer": 3,
+      "material": "T_Dion.DI_G5",
+      "alphaMap": "T_20_21.Height.20_21_S1",
+      "uv": [
+        128.0,
+        895.953125
+      ],
+      "alphaUV": [
+        0.501953125,
+        0.501953125
+      ],
+      "pass": 1,
+      "drawn": true,
+      "firstPass": false,
+      "alphaWeight": {
+        "cpuCoverageByte": 0,
+        "pointMip0": 0.0,
+        "bilinearMip0": 0.0,
+        "firstPassBlendOverride": null
+      },
+      "sampleBasis": {
+        "format": "BC1/DXT1",
+        "mip": 0,
+        "filter": "point and bilinear supplied as separate deterministic cases",
+        "pixelCoordinates": [
+          513.5,
+          513.5
+        ],
+        "linearWeights": [
+          0.25,
+          0.25,
+          0.25,
+          0.25
+        ],
+        "texels": [
+          {
+            "xy": [
+              513,
+              513
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          },
+          {
+            "xy": [
+              514,
+              513
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          },
+          {
+            "xy": [
+              513,
+              514
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          },
+          {
+            "xy": [
+              514,
+              514
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          }
+        ],
+        "note": "GPU coverage uses texture alpha. CPU classification uses packed565 RGB and cached sector summaries. First retained pass disables framebuffer alpha blending. Actual LOD/filter/anisotropy and rasterization are not observed."
+      },
+      "replay": [
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_20_21.utx",
+          "fileSha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+          "sizeBytes": 3443089,
+          "byteOffset": 67357,
+          "bytesHex": "edc8",
+          "decodedValues": {
+            "grid": [
+              128,
+              128
+            ],
+            "height16": 20075,
+            "decodedBytesHex": "6b4e",
+            "encoding": "Lineage2Ver121; XOR0x86 after 28-byte wrapper"
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_20_21.utx",
+          "fileSha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+          "sizeBytes": 3443089,
+          "exportIndex": 8,
+          "byteOffset": 2100136,
+          "bytesHex": "7979797979797979",
+          "decodedValues": {
+            "kind": "BC1 block",
+            "decodedBytesHex": "ffffffffffffffff",
+            "color0RGB565": 65535,
+            "color1RGB565": 65535,
+            "selectors": 4294967295,
+            "mip": 0,
+            "blockTexelOrigin": [
+              512,
+              512
+            ]
+          }
+        }
+      ],
+      "claimIds": [
+        "ALPHA-REAL-SAMPLES",
+        "TX-FORMATS"
+      ]
+    },
+    {
+      "sector": 136,
+      "vertex": {
+        "label": "first stream vertex",
+        "grid": [
+          128,
+          128
+        ],
+        "worldPosition": [
+          16384.0,
+          114688.0,
+          -3607.286376953125
+        ]
+      },
+      "layer": 4,
+      "material": "T_Dion.DI_G6",
+      "alphaMap": "T_20_21.Height.20_21_G2",
+      "uv": [
+        128.0,
+        895.953125
+      ],
+      "alphaUV": [
+        0.501953125,
+        0.501953125
+      ],
+      "pass": 2,
+      "drawn": true,
+      "firstPass": false,
+      "alphaWeight": {
+        "cpuCoverageByte": 0,
+        "pointMip0": 0.0,
+        "bilinearMip0": 0.0,
+        "firstPassBlendOverride": null
+      },
+      "sampleBasis": {
+        "format": "BC1/DXT1",
+        "mip": 0,
+        "filter": "point and bilinear supplied as separate deterministic cases",
+        "pixelCoordinates": [
+          513.5,
+          513.5
+        ],
+        "linearWeights": [
+          0.25,
+          0.25,
+          0.25,
+          0.25
+        ],
+        "texels": [
+          {
+            "xy": [
+              513,
+              513
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          },
+          {
+            "xy": [
+              514,
+              513
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          },
+          {
+            "xy": [
+              513,
+              514
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          },
+          {
+            "xy": [
+              514,
+              514
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          }
+        ],
+        "note": "GPU coverage uses texture alpha. CPU classification uses packed565 RGB and cached sector summaries. First retained pass disables framebuffer alpha blending. Actual LOD/filter/anisotropy and rasterization are not observed."
+      },
+      "replay": [
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_20_21.utx",
+          "fileSha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+          "sizeBytes": 3443089,
+          "byteOffset": 67357,
+          "bytesHex": "edc8",
+          "decodedValues": {
+            "grid": [
+              128,
+              128
+            ],
+            "height16": 20075,
+            "decodedBytesHex": "6b4e",
+            "encoding": "Lineage2Ver121; XOR0x86 after 28-byte wrapper"
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_20_21.utx",
+          "fileSha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+          "sizeBytes": 3443089,
+          "exportIndex": 10,
+          "byteOffset": 3148870,
+          "bytesHex": "7979797979797979",
+          "decodedValues": {
+            "kind": "BC1 block",
+            "decodedBytesHex": "ffffffffffffffff",
+            "color0RGB565": 65535,
+            "color1RGB565": 65535,
+            "selectors": 4294967295,
+            "mip": 0,
+            "blockTexelOrigin": [
+              512,
+              512
+            ]
+          }
+        }
+      ],
+      "claimIds": [
+        "ALPHA-REAL-SAMPLES",
+        "TX-FORMATS"
+      ]
+    },
+    {
+      "sector": 136,
+      "vertex": {
+        "label": "first stream vertex",
+        "grid": [
+          128,
+          128
+        ],
+        "worldPosition": [
+          16384.0,
+          114688.0,
+          -3607.286376953125
+        ]
+      },
+      "layer": 5,
+      "material": "T_Dion.DI_G4",
+      "alphaMap": "T_20_21.Height.20_21_G1",
+      "uv": [
+        128.0,
+        895.953125
+      ],
+      "alphaUV": [
+        0.501953125,
+        0.501953125
+      ],
+      "pass": null,
+      "drawn": false,
+      "firstPass": null,
+      "alphaWeight": {
+        "cpuCoverageByte": 0,
+        "pointMip0": 0.0,
+        "bilinearMip0": 0.0,
+        "firstPassBlendOverride": null
+      },
+      "sampleBasis": {
+        "format": "BC1/DXT1",
+        "mip": 0,
+        "filter": "point and bilinear supplied as separate deterministic cases",
+        "pixelCoordinates": [
+          513.5,
+          513.5
+        ],
+        "linearWeights": [
+          0.25,
+          0.25,
+          0.25,
+          0.25
+        ],
+        "texels": [
+          {
+            "xy": [
+              513,
+              513
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          },
+          {
+            "xy": [
+              514,
+              513
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          },
+          {
+            "xy": [
+              513,
+              514
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          },
+          {
+            "xy": [
+              514,
+              514
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          }
+        ],
+        "note": "GPU coverage uses texture alpha. CPU classification uses packed565 RGB and cached sector summaries. First retained pass disables framebuffer alpha blending. Actual LOD/filter/anisotropy and rasterization are not observed."
+      },
+      "replay": [
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_20_21.utx",
+          "fileSha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+          "sizeBytes": 3443089,
+          "byteOffset": 67357,
+          "bytesHex": "edc8",
+          "decodedValues": {
+            "grid": [
+              128,
+              128
+            ],
+            "height16": 20075,
+            "decodedBytesHex": "6b4e",
+            "encoding": "Lineage2Ver121; XOR0x86 after 28-byte wrapper"
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_20_21.utx",
+          "fileSha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+          "sizeBytes": 3443089,
+          "exportIndex": 9,
+          "byteOffset": 2624503,
+          "bytesHex": "7979797979797979",
+          "decodedValues": {
+            "kind": "BC1 block",
+            "decodedBytesHex": "ffffffffffffffff",
+            "color0RGB565": 65535,
+            "color1RGB565": 65535,
+            "selectors": 4294967295,
+            "mip": 0,
+            "blockTexelOrigin": [
+              512,
+              512
+            ]
+          }
+        }
+      ],
+      "claimIds": [
+        "ALPHA-REAL-SAMPLES",
+        "TX-FORMATS"
+      ]
+    },
+    {
+      "sector": 136,
+      "vertex": {
+        "label": "first stream vertex",
+        "grid": [
+          128,
+          128
+        ],
+        "worldPosition": [
+          16384.0,
+          114688.0,
+          -3607.286376953125
+        ]
+      },
+      "layer": 6,
+      "material": "T_Dion.DI_C3",
+      "alphaMap": "T_20_21.Height.20_21_C",
+      "uv": [
+        42.66666793823242,
+        298.65106201171875
+      ],
+      "alphaUV": [
+        0.501953125,
+        0.501953125
+      ],
+      "pass": null,
+      "drawn": false,
+      "firstPass": null,
+      "alphaWeight": {
+        "cpuCoverageByte": 0,
+        "pointMip0": 0.0,
+        "bilinearMip0": 0.0,
+        "firstPassBlendOverride": null
+      },
+      "sampleBasis": {
+        "format": "BC1/DXT1",
+        "mip": 0,
+        "filter": "point and bilinear supplied as separate deterministic cases",
+        "pixelCoordinates": [
+          128.0,
+          128.0
+        ],
+        "linearWeights": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "texels": [
+          {
+            "xy": [
+              128,
+              128
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          },
+          {
+            "xy": [
+              129,
+              128
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          },
+          {
+            "xy": [
+              128,
+              129
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          },
+          {
+            "xy": [
+              129,
+              129
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          }
+        ],
+        "note": "GPU coverage uses texture alpha. CPU classification uses packed565 RGB and cached sector summaries. First retained pass disables framebuffer alpha blending. Actual LOD/filter/anisotropy and rasterization are not observed."
+      },
+      "replay": [
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_20_21.utx",
+          "fileSha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+          "sizeBytes": 3443089,
+          "byteOffset": 67357,
+          "bytesHex": "edc8",
+          "decodedValues": {
+            "grid": [
+              128,
+              128
+            ],
+            "height16": 20075,
+            "decodedBytesHex": "6b4e",
+            "encoding": "Lineage2Ver121; XOR0x86 after 28-byte wrapper"
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_20_21.utx",
+          "fileSha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+          "sizeBytes": 3443089,
+          "exportIndex": 11,
+          "byteOffset": 3426709,
+          "bytesHex": "7979797979797979",
+          "decodedValues": {
+            "kind": "BC1 block",
+            "decodedBytesHex": "ffffffffffffffff",
+            "color0RGB565": 65535,
+            "color1RGB565": 65535,
+            "selectors": 4294967295,
+            "mip": 0,
+            "blockTexelOrigin": [
+              128,
+              128
+            ]
+          }
+        }
+      ],
+      "claimIds": [
+        "ALPHA-REAL-SAMPLES",
+        "TX-FORMATS"
+      ]
+    },
+    {
+      "sector": 136,
+      "vertex": {
+        "label": "first stream vertex",
+        "grid": [
+          128,
+          128
+        ],
+        "worldPosition": [
+          16384.0,
+          114688.0,
+          -3607.286376953125
+        ]
+      },
+      "layer": 7,
+      "material": "T_Dion.DI_C4",
+      "alphaMap": "T_20_21.Height.20_21_C1",
+      "uv": [
+        128.0,
+        895.953125
+      ],
+      "alphaUV": [
+        0.501953125,
+        0.501953125
+      ],
+      "pass": null,
+      "drawn": false,
+      "firstPass": null,
+      "alphaWeight": {
+        "cpuCoverageByte": 0,
+        "pointMip0": 0.0,
+        "bilinearMip0": 0.0,
+        "firstPassBlendOverride": null
+      },
+      "sampleBasis": {
+        "format": "BC1/DXT1",
+        "mip": 0,
+        "filter": "point and bilinear supplied as separate deterministic cases",
+        "pixelCoordinates": [
+          513.5,
+          513.5
+        ],
+        "linearWeights": [
+          0.25,
+          0.25,
+          0.25,
+          0.25
+        ],
+        "texels": [
+          {
+            "xy": [
+              513,
+              513
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          },
+          {
+            "xy": [
+              514,
+              513
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          },
+          {
+            "xy": [
+              513,
+              514
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          },
+          {
+            "xy": [
+              514,
+              514
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          }
+        ],
+        "note": "GPU coverage uses texture alpha. CPU classification uses packed565 RGB and cached sector summaries. First retained pass disables framebuffer alpha blending. Actual LOD/filter/anisotropy and rasterization are not observed."
+      },
+      "replay": [
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_20_21.utx",
+          "fileSha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+          "sizeBytes": 3443089,
+          "byteOffset": 67357,
+          "bytesHex": "edc8",
+          "decodedValues": {
+            "grid": [
+              128,
+              128
+            ],
+            "height16": 20075,
+            "decodedBytesHex": "6b4e",
+            "encoding": "Lineage2Ver121; XOR0x86 after 28-byte wrapper"
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_20_21.utx",
+          "fileSha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+          "sizeBytes": 3443089,
+          "exportIndex": 7,
+          "byteOffset": 1575769,
+          "bytesHex": "7979797979797979",
+          "decodedValues": {
+            "kind": "BC1 block",
+            "decodedBytesHex": "ffffffffffffffff",
+            "color0RGB565": 65535,
+            "color1RGB565": 65535,
+            "selectors": 4294967295,
+            "mip": 0,
+            "blockTexelOrigin": [
+              512,
+              512
+            ]
+          }
+        }
+      ],
+      "claimIds": [
+        "ALPHA-REAL-SAMPLES",
+        "TX-FORMATS"
+      ]
+    },
+    {
+      "sector": 136,
+      "vertex": {
+        "label": "first stream vertex",
+        "grid": [
+          128,
+          128
+        ],
+        "worldPosition": [
+          16384.0,
+          114688.0,
+          -3607.286376953125
+        ]
+      },
+      "layer": 8,
+      "material": "T_Dion.DI_G8",
+      "alphaMap": "T_20_21.Height.20_21_G",
+      "uv": [
+        128.0,
+        895.953125
+      ],
+      "alphaUV": [
+        0.501953125,
+        0.501953125
+      ],
+      "pass": null,
+      "drawn": false,
+      "firstPass": null,
+      "alphaWeight": {
+        "cpuCoverageByte": 0,
+        "pointMip0": 0.0,
+        "bilinearMip0": 0.0,
+        "firstPassBlendOverride": null
+      },
+      "sampleBasis": {
+        "format": "BC1/DXT1",
+        "mip": 0,
+        "filter": "point and bilinear supplied as separate deterministic cases",
+        "pixelCoordinates": [
+          256.5,
+          256.5
+        ],
+        "linearWeights": [
+          0.25,
+          0.25,
+          0.25,
+          0.25
+        ],
+        "texels": [
+          {
+            "xy": [
+              256,
+              256
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          },
+          {
+            "xy": [
+              257,
+              256
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          },
+          {
+            "xy": [
+              256,
+              257
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          },
+          {
+            "xy": [
+              257,
+              257
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          }
+        ],
+        "note": "GPU coverage uses texture alpha. CPU classification uses packed565 RGB and cached sector summaries. First retained pass disables framebuffer alpha blending. Actual LOD/filter/anisotropy and rasterization are not observed."
+      },
+      "replay": [
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_20_21.utx",
+          "fileSha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+          "sizeBytes": 3443089,
+          "byteOffset": 67357,
+          "bytesHex": "edc8",
+          "decodedValues": {
+            "grid": [
+              128,
+              128
+            ],
+            "height16": 20075,
+            "decodedBytesHex": "6b4e",
+            "encoding": "Lineage2Ver121; XOR0x86 after 28-byte wrapper"
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_20_21.utx",
+          "fileSha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+          "sizeBytes": 3443089,
+          "exportIndex": 6,
+          "byteOffset": 1247498,
+          "bytesHex": "7979797979797979",
+          "decodedValues": {
+            "kind": "BC1 block",
+            "decodedBytesHex": "ffffffffffffffff",
+            "color0RGB565": 65535,
+            "color1RGB565": 65535,
+            "selectors": 4294967295,
+            "mip": 0,
+            "blockTexelOrigin": [
+              256,
+              256
+            ]
+          }
+        }
+      ],
+      "claimIds": [
+        "ALPHA-REAL-SAMPLES",
+        "TX-FORMATS"
+      ]
+    },
+    {
+      "sector": 136,
+      "vertex": {
+        "label": "requested interior sample",
+        "grid": [
+          134,
+          129
+        ],
+        "worldPosition": [
+          17152.0,
+          114816.0,
+          -3607.286376953125
+        ]
+      },
+      "layer": 0,
+      "material": "T_texture.Texture.Base",
+      "alphaMap": "T_texture.Texture.layer0",
+      "uv": [
+        134.0,
+        896.953125
+      ],
+      "alphaUV": [
+        0.525390625,
+        0.505859375
+      ],
+      "pass": null,
+      "drawn": false,
+      "firstPass": null,
+      "alphaWeight": {
+        "cpuCoverageByte": 249,
+        "pointMip0": 1.0,
+        "bilinearMip0": 1.0,
+        "firstPassBlendOverride": null
+      },
+      "sampleBasis": {
+        "format": "BC1/DXT1",
+        "mip": 0,
+        "filter": "point and bilinear supplied as separate deterministic cases",
+        "pixelCoordinates": [
+          134.0,
+          129.0
+        ],
+        "linearWeights": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "texels": [
+          {
+            "xy": [
+              134,
+              129
+            ],
+            "selector": 0,
+            "alpha": 1.0,
+            "cpuRGBMean": 249
+          },
+          {
+            "xy": [
+              135,
+              129
+            ],
+            "selector": 0,
+            "alpha": 1.0,
+            "cpuRGBMean": 249
+          },
+          {
+            "xy": [
+              134,
+              130
+            ],
+            "selector": 0,
+            "alpha": 1.0,
+            "cpuRGBMean": 249
+          },
+          {
+            "xy": [
+              135,
+              130
+            ],
+            "selector": 0,
+            "alpha": 1.0,
+            "cpuRGBMean": 249
+          }
+        ],
+        "note": "GPU coverage uses texture alpha. CPU classification uses packed565 RGB and cached sector summaries. First retained pass disables framebuffer alpha blending. Actual LOD/filter/anisotropy and rasterization are not observed."
+      },
+      "replay": [
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_20_21.utx",
+          "fileSha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+          "sizeBytes": 3443089,
+          "byteOffset": 67881,
+          "bytesHex": "edc8",
+          "decodedValues": {
+            "grid": [
+              134,
+              129
+            ],
+            "height16": 20075,
+            "decodedBytesHex": "6b4e",
+            "encoding": "Lineage2Ver121; XOR0x86 after 28-byte wrapper"
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_texture.utx",
+          "fileSha256": "3ee1168f1302ad7ad37e91df23baabdfebefcc3ebc95d0454595211c21d610f4",
+          "sizeBytes": 396847,
+          "exportIndex": 2,
+          "byteOffset": 18165,
+          "bytesHex": "8c8c8c8c73737373",
+          "decodedValues": {
+            "kind": "BC1 block",
+            "decodedBytesHex": "ffffffff00000000",
+            "color0RGB565": 65535,
+            "color1RGB565": 65535,
+            "selectors": 0,
+            "mip": 0,
+            "blockTexelOrigin": [
+              132,
+              128
+            ]
+          }
+        }
+      ],
+      "claimIds": [
+        "ALPHA-REAL-SAMPLES",
+        "TX-FORMATS"
+      ]
+    },
+    {
+      "sector": 136,
+      "vertex": {
+        "label": "requested interior sample",
+        "grid": [
+          134,
+          129
+        ],
+        "worldPosition": [
+          17152.0,
+          114816.0,
+          -3607.286376953125
+        ]
+      },
+      "layer": 1,
+      "material": "T_Dion.DI_S6",
+      "alphaMap": "T_20_21.Height.20_21_S",
+      "uv": [
+        134.0,
+        896.953125
+      ],
+      "alphaUV": [
+        0.525390625,
+        0.505859375
+      ],
+      "pass": 0,
+      "drawn": true,
+      "firstPass": true,
+      "alphaWeight": {
+        "cpuCoverageByte": 249,
+        "pointMip0": 1.0,
+        "bilinearMip0": 1.0,
+        "firstPassBlendOverride": 1.0
+      },
+      "sampleBasis": {
+        "format": "BC1/DXT1",
+        "mip": 0,
+        "filter": "point and bilinear supplied as separate deterministic cases",
+        "pixelCoordinates": [
+          537.5,
+          517.5
+        ],
+        "linearWeights": [
+          0.25,
+          0.25,
+          0.25,
+          0.25
+        ],
+        "texels": [
+          {
+            "xy": [
+              537,
+              517
+            ],
+            "selector": 0,
+            "alpha": 1.0,
+            "cpuRGBMean": 249
+          },
+          {
+            "xy": [
+              538,
+              517
+            ],
+            "selector": 0,
+            "alpha": 1.0,
+            "cpuRGBMean": 249
+          },
+          {
+            "xy": [
+              537,
+              518
+            ],
+            "selector": 0,
+            "alpha": 1.0,
+            "cpuRGBMean": 249
+          },
+          {
+            "xy": [
+              538,
+              518
+            ],
+            "selector": 0,
+            "alpha": 1.0,
+            "cpuRGBMean": 249
+          }
+        ],
+        "note": "GPU coverage uses texture alpha. CPU classification uses packed565 RGB and cached sector summaries. First retained pass disables framebuffer alpha blending. Actual LOD/filter/anisotropy and rasterization are not observed."
+      },
+      "replay": [
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_20_21.utx",
+          "fileSha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+          "sizeBytes": 3443089,
+          "byteOffset": 67881,
+          "bytesHex": "edc8",
+          "decodedValues": {
+            "grid": [
+              134,
+              129
+            ],
+            "height16": 20075,
+            "decodedBytesHex": "6b4e",
+            "encoding": "Lineage2Ver121; XOR0x86 after 28-byte wrapper"
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_20_21.utx",
+          "fileSha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+          "sizeBytes": 3443089,
+          "exportIndex": 4,
+          "byteOffset": 397980,
+          "bytesHex": "7979797986868686",
+          "decodedValues": {
+            "kind": "BC1 block",
+            "decodedBytesHex": "ffffffff00000000",
+            "color0RGB565": 65535,
+            "color1RGB565": 65535,
+            "selectors": 0,
+            "mip": 0,
+            "blockTexelOrigin": [
+              536,
+              516
+            ]
+          }
+        }
+      ],
+      "claimIds": [
+        "ALPHA-REAL-SAMPLES",
+        "TX-FORMATS"
+      ]
+    },
+    {
+      "sector": 136,
+      "vertex": {
+        "label": "requested interior sample",
+        "grid": [
+          134,
+          129
+        ],
+        "worldPosition": [
+          17152.0,
+          114816.0,
+          -3607.286376953125
+        ]
+      },
+      "layer": 2,
+      "material": "T_Dion.DI_G3",
+      "alphaMap": "T_20_21.Height.20_21_S2",
+      "uv": [
+        134.0,
+        896.953125
+      ],
+      "alphaUV": [
+        0.525390625,
+        0.505859375
+      ],
+      "pass": null,
+      "drawn": false,
+      "firstPass": null,
+      "alphaWeight": {
+        "cpuCoverageByte": 0,
+        "pointMip0": 0.0,
+        "bilinearMip0": 0.0,
+        "firstPassBlendOverride": null
+      },
+      "sampleBasis": {
+        "format": "BC1/DXT1",
+        "mip": 0,
+        "filter": "point and bilinear supplied as separate deterministic cases",
+        "pixelCoordinates": [
+          537.5,
+          517.5
+        ],
+        "linearWeights": [
+          0.25,
+          0.25,
+          0.25,
+          0.25
+        ],
+        "texels": [
+          {
+            "xy": [
+              537,
+              517
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          },
+          {
+            "xy": [
+              538,
+              517
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          },
+          {
+            "xy": [
+              537,
+              518
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          },
+          {
+            "xy": [
+              538,
+              518
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          }
+        ],
+        "note": "GPU coverage uses texture alpha. CPU classification uses packed565 RGB and cached sector summaries. First retained pass disables framebuffer alpha blending. Actual LOD/filter/anisotropy and rasterization are not observed."
+      },
+      "replay": [
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_20_21.utx",
+          "fileSha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+          "sizeBytes": 3443089,
+          "byteOffset": 67881,
+          "bytesHex": "edc8",
+          "decodedValues": {
+            "grid": [
+              134,
+              129
+            ],
+            "height16": 20075,
+            "decodedBytesHex": "6b4e",
+            "encoding": "Lineage2Ver121; XOR0x86 after 28-byte wrapper"
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_20_21.utx",
+          "fileSha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+          "sizeBytes": 3443089,
+          "exportIndex": 5,
+          "byteOffset": 922347,
+          "bytesHex": "7979797979797979",
+          "decodedValues": {
+            "kind": "BC1 block",
+            "decodedBytesHex": "ffffffffffffffff",
+            "color0RGB565": 65535,
+            "color1RGB565": 65535,
+            "selectors": 4294967295,
+            "mip": 0,
+            "blockTexelOrigin": [
+              536,
+              516
+            ]
+          }
+        }
+      ],
+      "claimIds": [
+        "ALPHA-REAL-SAMPLES",
+        "TX-FORMATS"
+      ]
+    },
+    {
+      "sector": 136,
+      "vertex": {
+        "label": "requested interior sample",
+        "grid": [
+          134,
+          129
+        ],
+        "worldPosition": [
+          17152.0,
+          114816.0,
+          -3607.286376953125
+        ]
+      },
+      "layer": 3,
+      "material": "T_Dion.DI_G5",
+      "alphaMap": "T_20_21.Height.20_21_S1",
+      "uv": [
+        134.0,
+        896.953125
+      ],
+      "alphaUV": [
+        0.525390625,
+        0.505859375
+      ],
+      "pass": 1,
+      "drawn": true,
+      "firstPass": false,
+      "alphaWeight": {
+        "cpuCoverageByte": 249,
+        "pointMip0": 1.0,
+        "bilinearMip0": 0.5,
+        "firstPassBlendOverride": null
+      },
+      "sampleBasis": {
+        "format": "BC1/DXT1",
+        "mip": 0,
+        "filter": "point and bilinear supplied as separate deterministic cases",
+        "pixelCoordinates": [
+          537.5,
+          517.5
+        ],
+        "linearWeights": [
+          0.25,
+          0.25,
+          0.25,
+          0.25
+        ],
+        "texels": [
+          {
+            "xy": [
+              537,
+              517
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          },
+          {
+            "xy": [
+              538,
+              517
+            ],
+            "selector": 0,
+            "alpha": 1.0,
+            "cpuRGBMean": 249
+          },
+          {
+            "xy": [
+              537,
+              518
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          },
+          {
+            "xy": [
+              538,
+              518
+            ],
+            "selector": 0,
+            "alpha": 1.0,
+            "cpuRGBMean": 249
+          }
+        ],
+        "note": "GPU coverage uses texture alpha. CPU classification uses packed565 RGB and cached sector summaries. First retained pass disables framebuffer alpha blending. Actual LOD/filter/anisotropy and rasterization are not observed."
+      },
+      "replay": [
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_20_21.utx",
+          "fileSha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+          "sizeBytes": 3443089,
+          "byteOffset": 67881,
+          "bytesHex": "edc8",
+          "decodedValues": {
+            "grid": [
+              134,
+              129
+            ],
+            "height16": 20075,
+            "decodedBytesHex": "6b4e",
+            "encoding": "Lineage2Ver121; XOR0x86 after 28-byte wrapper"
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_20_21.utx",
+          "fileSha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+          "sizeBytes": 3443089,
+          "exportIndex": 8,
+          "byteOffset": 2102232,
+          "bytesHex": "7979797949898985",
+          "decodedValues": {
+            "kind": "BC1 block",
+            "decodedBytesHex": "ffffffffcf0f0f03",
+            "color0RGB565": 65535,
+            "color1RGB565": 65535,
+            "selectors": 51318735,
+            "mip": 0,
+            "blockTexelOrigin": [
+              536,
+              516
+            ]
+          }
+        }
+      ],
+      "claimIds": [
+        "ALPHA-REAL-SAMPLES",
+        "TX-FORMATS"
+      ]
+    },
+    {
+      "sector": 136,
+      "vertex": {
+        "label": "requested interior sample",
+        "grid": [
+          134,
+          129
+        ],
+        "worldPosition": [
+          17152.0,
+          114816.0,
+          -3607.286376953125
+        ]
+      },
+      "layer": 4,
+      "material": "T_Dion.DI_G6",
+      "alphaMap": "T_20_21.Height.20_21_G2",
+      "uv": [
+        134.0,
+        896.953125
+      ],
+      "alphaUV": [
+        0.525390625,
+        0.505859375
+      ],
+      "pass": 2,
+      "drawn": true,
+      "firstPass": false,
+      "alphaWeight": {
+        "cpuCoverageByte": 0,
+        "pointMip0": 0.0,
+        "bilinearMip0": 0.0,
+        "firstPassBlendOverride": null
+      },
+      "sampleBasis": {
+        "format": "BC1/DXT1",
+        "mip": 0,
+        "filter": "point and bilinear supplied as separate deterministic cases",
+        "pixelCoordinates": [
+          537.5,
+          517.5
+        ],
+        "linearWeights": [
+          0.25,
+          0.25,
+          0.25,
+          0.25
+        ],
+        "texels": [
+          {
+            "xy": [
+              537,
+              517
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          },
+          {
+            "xy": [
+              538,
+              517
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          },
+          {
+            "xy": [
+              537,
+              518
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          },
+          {
+            "xy": [
+              538,
+              518
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          }
+        ],
+        "note": "GPU coverage uses texture alpha. CPU classification uses packed565 RGB and cached sector summaries. First retained pass disables framebuffer alpha blending. Actual LOD/filter/anisotropy and rasterization are not observed."
+      },
+      "replay": [
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_20_21.utx",
+          "fileSha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+          "sizeBytes": 3443089,
+          "byteOffset": 67881,
+          "bytesHex": "edc8",
+          "decodedValues": {
+            "grid": [
+              134,
+              129
+            ],
+            "height16": 20075,
+            "decodedBytesHex": "6b4e",
+            "encoding": "Lineage2Ver121; XOR0x86 after 28-byte wrapper"
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_20_21.utx",
+          "fileSha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+          "sizeBytes": 3443089,
+          "exportIndex": 10,
+          "byteOffset": 3150966,
+          "bytesHex": "7979797979797979",
+          "decodedValues": {
+            "kind": "BC1 block",
+            "decodedBytesHex": "ffffffffffffffff",
+            "color0RGB565": 65535,
+            "color1RGB565": 65535,
+            "selectors": 4294967295,
+            "mip": 0,
+            "blockTexelOrigin": [
+              536,
+              516
+            ]
+          }
+        }
+      ],
+      "claimIds": [
+        "ALPHA-REAL-SAMPLES",
+        "TX-FORMATS"
+      ]
+    },
+    {
+      "sector": 136,
+      "vertex": {
+        "label": "requested interior sample",
+        "grid": [
+          134,
+          129
+        ],
+        "worldPosition": [
+          17152.0,
+          114816.0,
+          -3607.286376953125
+        ]
+      },
+      "layer": 5,
+      "material": "T_Dion.DI_G4",
+      "alphaMap": "T_20_21.Height.20_21_G1",
+      "uv": [
+        134.0,
+        896.953125
+      ],
+      "alphaUV": [
+        0.525390625,
+        0.505859375
+      ],
+      "pass": null,
+      "drawn": false,
+      "firstPass": null,
+      "alphaWeight": {
+        "cpuCoverageByte": 0,
+        "pointMip0": 0.0,
+        "bilinearMip0": 0.0,
+        "firstPassBlendOverride": null
+      },
+      "sampleBasis": {
+        "format": "BC1/DXT1",
+        "mip": 0,
+        "filter": "point and bilinear supplied as separate deterministic cases",
+        "pixelCoordinates": [
+          537.5,
+          517.5
+        ],
+        "linearWeights": [
+          0.25,
+          0.25,
+          0.25,
+          0.25
+        ],
+        "texels": [
+          {
+            "xy": [
+              537,
+              517
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          },
+          {
+            "xy": [
+              538,
+              517
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          },
+          {
+            "xy": [
+              537,
+              518
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          },
+          {
+            "xy": [
+              538,
+              518
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          }
+        ],
+        "note": "GPU coverage uses texture alpha. CPU classification uses packed565 RGB and cached sector summaries. First retained pass disables framebuffer alpha blending. Actual LOD/filter/anisotropy and rasterization are not observed."
+      },
+      "replay": [
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_20_21.utx",
+          "fileSha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+          "sizeBytes": 3443089,
+          "byteOffset": 67881,
+          "bytesHex": "edc8",
+          "decodedValues": {
+            "grid": [
+              134,
+              129
+            ],
+            "height16": 20075,
+            "decodedBytesHex": "6b4e",
+            "encoding": "Lineage2Ver121; XOR0x86 after 28-byte wrapper"
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_20_21.utx",
+          "fileSha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+          "sizeBytes": 3443089,
+          "exportIndex": 9,
+          "byteOffset": 2626599,
+          "bytesHex": "7979797979797979",
+          "decodedValues": {
+            "kind": "BC1 block",
+            "decodedBytesHex": "ffffffffffffffff",
+            "color0RGB565": 65535,
+            "color1RGB565": 65535,
+            "selectors": 4294967295,
+            "mip": 0,
+            "blockTexelOrigin": [
+              536,
+              516
+            ]
+          }
+        }
+      ],
+      "claimIds": [
+        "ALPHA-REAL-SAMPLES",
+        "TX-FORMATS"
+      ]
+    },
+    {
+      "sector": 136,
+      "vertex": {
+        "label": "requested interior sample",
+        "grid": [
+          134,
+          129
+        ],
+        "worldPosition": [
+          17152.0,
+          114816.0,
+          -3607.286376953125
+        ]
+      },
+      "layer": 6,
+      "material": "T_Dion.DI_C3",
+      "alphaMap": "T_20_21.Height.20_21_C",
+      "uv": [
+        44.66666793823242,
+        298.984375
+      ],
+      "alphaUV": [
+        0.525390625,
+        0.505859375
+      ],
+      "pass": null,
+      "drawn": false,
+      "firstPass": null,
+      "alphaWeight": {
+        "cpuCoverageByte": 0,
+        "pointMip0": 0.0,
+        "bilinearMip0": 0.0,
+        "firstPassBlendOverride": null
+      },
+      "sampleBasis": {
+        "format": "BC1/DXT1",
+        "mip": 0,
+        "filter": "point and bilinear supplied as separate deterministic cases",
+        "pixelCoordinates": [
+          134.0,
+          129.0
+        ],
+        "linearWeights": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "texels": [
+          {
+            "xy": [
+              134,
+              129
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          },
+          {
+            "xy": [
+              135,
+              129
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          },
+          {
+            "xy": [
+              134,
+              130
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          },
+          {
+            "xy": [
+              135,
+              130
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          }
+        ],
+        "note": "GPU coverage uses texture alpha. CPU classification uses packed565 RGB and cached sector summaries. First retained pass disables framebuffer alpha blending. Actual LOD/filter/anisotropy and rasterization are not observed."
+      },
+      "replay": [
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_20_21.utx",
+          "fileSha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+          "sizeBytes": 3443089,
+          "byteOffset": 67881,
+          "bytesHex": "edc8",
+          "decodedValues": {
+            "grid": [
+              134,
+              129
+            ],
+            "height16": 20075,
+            "decodedBytesHex": "6b4e",
+            "encoding": "Lineage2Ver121; XOR0x86 after 28-byte wrapper"
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_20_21.utx",
+          "fileSha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+          "sizeBytes": 3443089,
+          "exportIndex": 11,
+          "byteOffset": 3426717,
+          "bytesHex": "7979797979797979",
+          "decodedValues": {
+            "kind": "BC1 block",
+            "decodedBytesHex": "ffffffffffffffff",
+            "color0RGB565": 65535,
+            "color1RGB565": 65535,
+            "selectors": 4294967295,
+            "mip": 0,
+            "blockTexelOrigin": [
+              132,
+              128
+            ]
+          }
+        }
+      ],
+      "claimIds": [
+        "ALPHA-REAL-SAMPLES",
+        "TX-FORMATS"
+      ]
+    },
+    {
+      "sector": 136,
+      "vertex": {
+        "label": "requested interior sample",
+        "grid": [
+          134,
+          129
+        ],
+        "worldPosition": [
+          17152.0,
+          114816.0,
+          -3607.286376953125
+        ]
+      },
+      "layer": 7,
+      "material": "T_Dion.DI_C4",
+      "alphaMap": "T_20_21.Height.20_21_C1",
+      "uv": [
+        134.0,
+        896.953125
+      ],
+      "alphaUV": [
+        0.525390625,
+        0.505859375
+      ],
+      "pass": null,
+      "drawn": false,
+      "firstPass": null,
+      "alphaWeight": {
+        "cpuCoverageByte": 0,
+        "pointMip0": 0.0,
+        "bilinearMip0": 0.0,
+        "firstPassBlendOverride": null
+      },
+      "sampleBasis": {
+        "format": "BC1/DXT1",
+        "mip": 0,
+        "filter": "point and bilinear supplied as separate deterministic cases",
+        "pixelCoordinates": [
+          537.5,
+          517.5
+        ],
+        "linearWeights": [
+          0.25,
+          0.25,
+          0.25,
+          0.25
+        ],
+        "texels": [
+          {
+            "xy": [
+              537,
+              517
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          },
+          {
+            "xy": [
+              538,
+              517
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          },
+          {
+            "xy": [
+              537,
+              518
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          },
+          {
+            "xy": [
+              538,
+              518
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          }
+        ],
+        "note": "GPU coverage uses texture alpha. CPU classification uses packed565 RGB and cached sector summaries. First retained pass disables framebuffer alpha blending. Actual LOD/filter/anisotropy and rasterization are not observed."
+      },
+      "replay": [
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_20_21.utx",
+          "fileSha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+          "sizeBytes": 3443089,
+          "byteOffset": 67881,
+          "bytesHex": "edc8",
+          "decodedValues": {
+            "grid": [
+              134,
+              129
+            ],
+            "height16": 20075,
+            "decodedBytesHex": "6b4e",
+            "encoding": "Lineage2Ver121; XOR0x86 after 28-byte wrapper"
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_20_21.utx",
+          "fileSha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+          "sizeBytes": 3443089,
+          "exportIndex": 7,
+          "byteOffset": 1577865,
+          "bytesHex": "7979797979797979",
+          "decodedValues": {
+            "kind": "BC1 block",
+            "decodedBytesHex": "ffffffffffffffff",
+            "color0RGB565": 65535,
+            "color1RGB565": 65535,
+            "selectors": 4294967295,
+            "mip": 0,
+            "blockTexelOrigin": [
+              536,
+              516
+            ]
+          }
+        }
+      ],
+      "claimIds": [
+        "ALPHA-REAL-SAMPLES",
+        "TX-FORMATS"
+      ]
+    },
+    {
+      "sector": 136,
+      "vertex": {
+        "label": "requested interior sample",
+        "grid": [
+          134,
+          129
+        ],
+        "worldPosition": [
+          17152.0,
+          114816.0,
+          -3607.286376953125
+        ]
+      },
+      "layer": 8,
+      "material": "T_Dion.DI_G8",
+      "alphaMap": "T_20_21.Height.20_21_G",
+      "uv": [
+        134.0,
+        896.953125
+      ],
+      "alphaUV": [
+        0.525390625,
+        0.505859375
+      ],
+      "pass": null,
+      "drawn": false,
+      "firstPass": null,
+      "alphaWeight": {
+        "cpuCoverageByte": 0,
+        "pointMip0": 0.0,
+        "bilinearMip0": 0.0,
+        "firstPassBlendOverride": null
+      },
+      "sampleBasis": {
+        "format": "BC1/DXT1",
+        "mip": 0,
+        "filter": "point and bilinear supplied as separate deterministic cases",
+        "pixelCoordinates": [
+          268.5,
+          258.5
+        ],
+        "linearWeights": [
+          0.25,
+          0.25,
+          0.25,
+          0.25
+        ],
+        "texels": [
+          {
+            "xy": [
+              268,
+              258
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          },
+          {
+            "xy": [
+              269,
+              258
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          },
+          {
+            "xy": [
+              268,
+              259
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          },
+          {
+            "xy": [
+              269,
+              259
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          }
+        ],
+        "note": "GPU coverage uses texture alpha. CPU classification uses packed565 RGB and cached sector summaries. First retained pass disables framebuffer alpha blending. Actual LOD/filter/anisotropy and rasterization are not observed."
+      },
+      "replay": [
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_20_21.utx",
+          "fileSha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+          "sizeBytes": 3443089,
+          "byteOffset": 67881,
+          "bytesHex": "edc8",
+          "decodedValues": {
+            "grid": [
+              134,
+              129
+            ],
+            "height16": 20075,
+            "decodedBytesHex": "6b4e",
+            "encoding": "Lineage2Ver121; XOR0x86 after 28-byte wrapper"
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_20_21.utx",
+          "fileSha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+          "sizeBytes": 3443089,
+          "exportIndex": 6,
+          "byteOffset": 1247522,
+          "bytesHex": "7979797979797979",
+          "decodedValues": {
+            "kind": "BC1 block",
+            "decodedBytesHex": "ffffffffffffffff",
+            "color0RGB565": 65535,
+            "color1RGB565": 65535,
+            "selectors": 4294967295,
+            "mip": 0,
+            "blockTexelOrigin": [
+              268,
+              256
+            ]
+          }
+        }
+      ],
+      "claimIds": [
+        "ALPHA-REAL-SAMPLES",
+        "TX-FORMATS"
+      ]
+    },
+    {
+      "sector": 113,
+      "vertex": {
+        "label": "first stream vertex",
+        "grid": [
+          16,
+          112
+        ],
+        "worldPosition": [
+          2048.0,
+          112640.0,
+          -3947.505126953125
+        ]
+      },
+      "layer": 0,
+      "material": "T_texture.Texture.Base",
+      "alphaMap": "T_texture.Texture.layer0",
+      "uv": [
+        16.0,
+        879.953125
+      ],
+      "alphaUV": [
+        0.064453125,
+        0.439453125
+      ],
+      "pass": 0,
+      "drawn": true,
+      "firstPass": true,
+      "alphaWeight": {
+        "cpuCoverageByte": 249,
+        "pointMip0": 1.0,
+        "bilinearMip0": 1.0,
+        "firstPassBlendOverride": 1.0
+      },
+      "sampleBasis": {
+        "format": "BC1/DXT1",
+        "mip": 0,
+        "filter": "point and bilinear supplied as separate deterministic cases",
+        "pixelCoordinates": [
+          16.0,
+          112.0
+        ],
+        "linearWeights": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "texels": [
+          {
+            "xy": [
+              16,
+              112
+            ],
+            "selector": 0,
+            "alpha": 1.0,
+            "cpuRGBMean": 249
+          },
+          {
+            "xy": [
+              17,
+              112
+            ],
+            "selector": 0,
+            "alpha": 1.0,
+            "cpuRGBMean": 249
+          },
+          {
+            "xy": [
+              16,
+              113
+            ],
+            "selector": 0,
+            "alpha": 1.0,
+            "cpuRGBMean": 249
+          },
+          {
+            "xy": [
+              17,
+              113
+            ],
+            "selector": 0,
+            "alpha": 1.0,
+            "cpuRGBMean": 249
+          }
+        ],
+        "note": "GPU coverage uses texture alpha. CPU classification uses packed565 RGB and cached sector summaries. First retained pass disables framebuffer alpha blending. Actual LOD/filter/anisotropy and rasterization are not observed."
+      },
+      "replay": [
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_20_21.utx",
+          "fileSha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+          "sizeBytes": 3443089,
+          "byteOffset": 58941,
+          "bytesHex": "77cf",
+          "decodedValues": {
+            "grid": [
+              16,
+              112
+            ],
+            "height16": 18929,
+            "decodedBytesHex": "f149",
+            "encoding": "Lineage2Ver121; XOR0x86 after 28-byte wrapper"
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_texture.utx",
+          "fileSha256": "3ee1168f1302ad7ad37e91df23baabdfebefcc3ebc95d0454595211c21d610f4",
+          "sizeBytes": 396847,
+          "exportIndex": 2,
+          "byteOffset": 15885,
+          "bytesHex": "8c8c8c8c73737373",
+          "decodedValues": {
+            "kind": "BC1 block",
+            "decodedBytesHex": "ffffffff00000000",
+            "color0RGB565": 65535,
+            "color1RGB565": 65535,
+            "selectors": 0,
+            "mip": 0,
+            "blockTexelOrigin": [
+              16,
+              112
+            ]
+          }
+        }
+      ],
+      "claimIds": [
+        "ALPHA-REAL-SAMPLES",
+        "TX-FORMATS"
+      ]
+    },
+    {
+      "sector": 113,
+      "vertex": {
+        "label": "first stream vertex",
+        "grid": [
+          16,
+          112
+        ],
+        "worldPosition": [
+          2048.0,
+          112640.0,
+          -3947.505126953125
+        ]
+      },
+      "layer": 1,
+      "material": "T_Dion.DI_S6",
+      "alphaMap": "T_20_21.Height.20_21_S",
+      "uv": [
+        16.0,
+        879.953125
+      ],
+      "alphaUV": [
+        0.064453125,
+        0.439453125
+      ],
+      "pass": 1,
+      "drawn": true,
+      "firstPass": false,
+      "alphaWeight": {
+        "cpuCoverageByte": 0,
+        "pointMip0": 0.0,
+        "bilinearMip0": 0.0,
+        "firstPassBlendOverride": null
+      },
+      "sampleBasis": {
+        "format": "BC1/DXT1",
+        "mip": 0,
+        "filter": "point and bilinear supplied as separate deterministic cases",
+        "pixelCoordinates": [
+          65.5,
+          449.5
+        ],
+        "linearWeights": [
+          0.25,
+          0.25,
+          0.25,
+          0.25
+        ],
+        "texels": [
+          {
+            "xy": [
+              65,
+              449
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          },
+          {
+            "xy": [
+              66,
+              449
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          },
+          {
+            "xy": [
+              65,
+              450
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          },
+          {
+            "xy": [
+              66,
+              450
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          }
+        ],
+        "note": "GPU coverage uses texture alpha. CPU classification uses packed565 RGB and cached sector summaries. First retained pass disables framebuffer alpha blending. Actual LOD/filter/anisotropy and rasterization are not observed."
+      },
+      "replay": [
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_20_21.utx",
+          "fileSha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+          "sizeBytes": 3443089,
+          "byteOffset": 58941,
+          "bytesHex": "77cf",
+          "decodedValues": {
+            "grid": [
+              16,
+              112
+            ],
+            "height16": 18929,
+            "decodedBytesHex": "f149",
+            "encoding": "Lineage2Ver121; XOR0x86 after 28-byte wrapper"
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_20_21.utx",
+          "fileSha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+          "sizeBytes": 3443089,
+          "exportIndex": 4,
+          "byteOffset": 362220,
+          "bytesHex": "7979797979797979",
+          "decodedValues": {
+            "kind": "BC1 block",
+            "decodedBytesHex": "ffffffffffffffff",
+            "color0RGB565": 65535,
+            "color1RGB565": 65535,
+            "selectors": 4294967295,
+            "mip": 0,
+            "blockTexelOrigin": [
+              64,
+              448
+            ]
+          }
+        }
+      ],
+      "claimIds": [
+        "ALPHA-REAL-SAMPLES",
+        "TX-FORMATS"
+      ]
+    },
+    {
+      "sector": 113,
+      "vertex": {
+        "label": "first stream vertex",
+        "grid": [
+          16,
+          112
+        ],
+        "worldPosition": [
+          2048.0,
+          112640.0,
+          -3947.505126953125
+        ]
+      },
+      "layer": 2,
+      "material": "T_Dion.DI_G3",
+      "alphaMap": "T_20_21.Height.20_21_S2",
+      "uv": [
+        16.0,
+        879.953125
+      ],
+      "alphaUV": [
+        0.064453125,
+        0.439453125
+      ],
+      "pass": 2,
+      "drawn": true,
+      "firstPass": false,
+      "alphaWeight": {
+        "cpuCoverageByte": 0,
+        "pointMip0": 0.0,
+        "bilinearMip0": 0.0,
+        "firstPassBlendOverride": null
+      },
+      "sampleBasis": {
+        "format": "BC1/DXT1",
+        "mip": 0,
+        "filter": "point and bilinear supplied as separate deterministic cases",
+        "pixelCoordinates": [
+          65.5,
+          449.5
+        ],
+        "linearWeights": [
+          0.25,
+          0.25,
+          0.25,
+          0.25
+        ],
+        "texels": [
+          {
+            "xy": [
+              65,
+              449
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          },
+          {
+            "xy": [
+              66,
+              449
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          },
+          {
+            "xy": [
+              65,
+              450
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          },
+          {
+            "xy": [
+              66,
+              450
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          }
+        ],
+        "note": "GPU coverage uses texture alpha. CPU classification uses packed565 RGB and cached sector summaries. First retained pass disables framebuffer alpha blending. Actual LOD/filter/anisotropy and rasterization are not observed."
+      },
+      "replay": [
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_20_21.utx",
+          "fileSha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+          "sizeBytes": 3443089,
+          "byteOffset": 58941,
+          "bytesHex": "77cf",
+          "decodedValues": {
+            "grid": [
+              16,
+              112
+            ],
+            "height16": 18929,
+            "decodedBytesHex": "f149",
+            "encoding": "Lineage2Ver121; XOR0x86 after 28-byte wrapper"
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_20_21.utx",
+          "fileSha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+          "sizeBytes": 3443089,
+          "exportIndex": 5,
+          "byteOffset": 886587,
+          "bytesHex": "7979797979797979",
+          "decodedValues": {
+            "kind": "BC1 block",
+            "decodedBytesHex": "ffffffffffffffff",
+            "color0RGB565": 65535,
+            "color1RGB565": 65535,
+            "selectors": 4294967295,
+            "mip": 0,
+            "blockTexelOrigin": [
+              64,
+              448
+            ]
+          }
+        }
+      ],
+      "claimIds": [
+        "ALPHA-REAL-SAMPLES",
+        "TX-FORMATS"
+      ]
+    },
+    {
+      "sector": 113,
+      "vertex": {
+        "label": "first stream vertex",
+        "grid": [
+          16,
+          112
+        ],
+        "worldPosition": [
+          2048.0,
+          112640.0,
+          -3947.505126953125
+        ]
+      },
+      "layer": 3,
+      "material": "T_Dion.DI_G5",
+      "alphaMap": "T_20_21.Height.20_21_S1",
+      "uv": [
+        16.0,
+        879.953125
+      ],
+      "alphaUV": [
+        0.064453125,
+        0.439453125
+      ],
+      "pass": 3,
+      "drawn": true,
+      "firstPass": false,
+      "alphaWeight": {
+        "cpuCoverageByte": 0,
+        "pointMip0": 0.0,
+        "bilinearMip0": 0.0,
+        "firstPassBlendOverride": null
+      },
+      "sampleBasis": {
+        "format": "BC1/DXT1",
+        "mip": 0,
+        "filter": "point and bilinear supplied as separate deterministic cases",
+        "pixelCoordinates": [
+          65.5,
+          449.5
+        ],
+        "linearWeights": [
+          0.25,
+          0.25,
+          0.25,
+          0.25
+        ],
+        "texels": [
+          {
+            "xy": [
+              65,
+              449
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          },
+          {
+            "xy": [
+              66,
+              449
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          },
+          {
+            "xy": [
+              65,
+              450
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          },
+          {
+            "xy": [
+              66,
+              450
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          }
+        ],
+        "note": "GPU coverage uses texture alpha. CPU classification uses packed565 RGB and cached sector summaries. First retained pass disables framebuffer alpha blending. Actual LOD/filter/anisotropy and rasterization are not observed."
+      },
+      "replay": [
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_20_21.utx",
+          "fileSha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+          "sizeBytes": 3443089,
+          "byteOffset": 58941,
+          "bytesHex": "77cf",
+          "decodedValues": {
+            "grid": [
+              16,
+              112
+            ],
+            "height16": 18929,
+            "decodedBytesHex": "f149",
+            "encoding": "Lineage2Ver121; XOR0x86 after 28-byte wrapper"
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_20_21.utx",
+          "fileSha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+          "sizeBytes": 3443089,
+          "exportIndex": 8,
+          "byteOffset": 2066472,
+          "bytesHex": "7979797979797979",
+          "decodedValues": {
+            "kind": "BC1 block",
+            "decodedBytesHex": "ffffffffffffffff",
+            "color0RGB565": 65535,
+            "color1RGB565": 65535,
+            "selectors": 4294967295,
+            "mip": 0,
+            "blockTexelOrigin": [
+              64,
+              448
+            ]
+          }
+        }
+      ],
+      "claimIds": [
+        "ALPHA-REAL-SAMPLES",
+        "TX-FORMATS"
+      ]
+    },
+    {
+      "sector": 113,
+      "vertex": {
+        "label": "first stream vertex",
+        "grid": [
+          16,
+          112
+        ],
+        "worldPosition": [
+          2048.0,
+          112640.0,
+          -3947.505126953125
+        ]
+      },
+      "layer": 4,
+      "material": "T_Dion.DI_G6",
+      "alphaMap": "T_20_21.Height.20_21_G2",
+      "uv": [
+        16.0,
+        879.953125
+      ],
+      "alphaUV": [
+        0.064453125,
+        0.439453125
+      ],
+      "pass": 4,
+      "drawn": true,
+      "firstPass": false,
+      "alphaWeight": {
+        "cpuCoverageByte": 0,
+        "pointMip0": 0.0,
+        "bilinearMip0": 0.0,
+        "firstPassBlendOverride": null
+      },
+      "sampleBasis": {
+        "format": "BC1/DXT1",
+        "mip": 0,
+        "filter": "point and bilinear supplied as separate deterministic cases",
+        "pixelCoordinates": [
+          65.5,
+          449.5
+        ],
+        "linearWeights": [
+          0.25,
+          0.25,
+          0.25,
+          0.25
+        ],
+        "texels": [
+          {
+            "xy": [
+              65,
+              449
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          },
+          {
+            "xy": [
+              66,
+              449
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          },
+          {
+            "xy": [
+              65,
+              450
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          },
+          {
+            "xy": [
+              66,
+              450
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          }
+        ],
+        "note": "GPU coverage uses texture alpha. CPU classification uses packed565 RGB and cached sector summaries. First retained pass disables framebuffer alpha blending. Actual LOD/filter/anisotropy and rasterization are not observed."
+      },
+      "replay": [
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_20_21.utx",
+          "fileSha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+          "sizeBytes": 3443089,
+          "byteOffset": 58941,
+          "bytesHex": "77cf",
+          "decodedValues": {
+            "grid": [
+              16,
+              112
+            ],
+            "height16": 18929,
+            "decodedBytesHex": "f149",
+            "encoding": "Lineage2Ver121; XOR0x86 after 28-byte wrapper"
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_20_21.utx",
+          "fileSha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+          "sizeBytes": 3443089,
+          "exportIndex": 10,
+          "byteOffset": 3115206,
+          "bytesHex": "7979797979797979",
+          "decodedValues": {
+            "kind": "BC1 block",
+            "decodedBytesHex": "ffffffffffffffff",
+            "color0RGB565": 65535,
+            "color1RGB565": 65535,
+            "selectors": 4294967295,
+            "mip": 0,
+            "blockTexelOrigin": [
+              64,
+              448
+            ]
+          }
+        }
+      ],
+      "claimIds": [
+        "ALPHA-REAL-SAMPLES",
+        "TX-FORMATS"
+      ]
+    },
+    {
+      "sector": 113,
+      "vertex": {
+        "label": "first stream vertex",
+        "grid": [
+          16,
+          112
+        ],
+        "worldPosition": [
+          2048.0,
+          112640.0,
+          -3947.505126953125
+        ]
+      },
+      "layer": 5,
+      "material": "T_Dion.DI_G4",
+      "alphaMap": "T_20_21.Height.20_21_G1",
+      "uv": [
+        16.0,
+        879.953125
+      ],
+      "alphaUV": [
+        0.064453125,
+        0.439453125
+      ],
+      "pass": 5,
+      "drawn": true,
+      "firstPass": false,
+      "alphaWeight": {
+        "cpuCoverageByte": 0,
+        "pointMip0": 0.0,
+        "bilinearMip0": 0.0,
+        "firstPassBlendOverride": null
+      },
+      "sampleBasis": {
+        "format": "BC1/DXT1",
+        "mip": 0,
+        "filter": "point and bilinear supplied as separate deterministic cases",
+        "pixelCoordinates": [
+          65.5,
+          449.5
+        ],
+        "linearWeights": [
+          0.25,
+          0.25,
+          0.25,
+          0.25
+        ],
+        "texels": [
+          {
+            "xy": [
+              65,
+              449
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          },
+          {
+            "xy": [
+              66,
+              449
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          },
+          {
+            "xy": [
+              65,
+              450
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          },
+          {
+            "xy": [
+              66,
+              450
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          }
+        ],
+        "note": "GPU coverage uses texture alpha. CPU classification uses packed565 RGB and cached sector summaries. First retained pass disables framebuffer alpha blending. Actual LOD/filter/anisotropy and rasterization are not observed."
+      },
+      "replay": [
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_20_21.utx",
+          "fileSha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+          "sizeBytes": 3443089,
+          "byteOffset": 58941,
+          "bytesHex": "77cf",
+          "decodedValues": {
+            "grid": [
+              16,
+              112
+            ],
+            "height16": 18929,
+            "decodedBytesHex": "f149",
+            "encoding": "Lineage2Ver121; XOR0x86 after 28-byte wrapper"
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_20_21.utx",
+          "fileSha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+          "sizeBytes": 3443089,
+          "exportIndex": 9,
+          "byteOffset": 2590839,
+          "bytesHex": "7979797979797979",
+          "decodedValues": {
+            "kind": "BC1 block",
+            "decodedBytesHex": "ffffffffffffffff",
+            "color0RGB565": 65535,
+            "color1RGB565": 65535,
+            "selectors": 4294967295,
+            "mip": 0,
+            "blockTexelOrigin": [
+              64,
+              448
+            ]
+          }
+        }
+      ],
+      "claimIds": [
+        "ALPHA-REAL-SAMPLES",
+        "TX-FORMATS"
+      ]
+    },
+    {
+      "sector": 113,
+      "vertex": {
+        "label": "first stream vertex",
+        "grid": [
+          16,
+          112
+        ],
+        "worldPosition": [
+          2048.0,
+          112640.0,
+          -3947.505126953125
+        ]
+      },
+      "layer": 6,
+      "material": "T_Dion.DI_C3",
+      "alphaMap": "T_20_21.Height.20_21_C",
+      "uv": [
+        5.333333492279053,
+        293.3177185058594
+      ],
+      "alphaUV": [
+        0.064453125,
+        0.439453125
+      ],
+      "pass": null,
+      "drawn": false,
+      "firstPass": null,
+      "alphaWeight": {
+        "cpuCoverageByte": 0,
+        "pointMip0": 0.0,
+        "bilinearMip0": 0.0,
+        "firstPassBlendOverride": null
+      },
+      "sampleBasis": {
+        "format": "BC1/DXT1",
+        "mip": 0,
+        "filter": "point and bilinear supplied as separate deterministic cases",
+        "pixelCoordinates": [
+          16.0,
+          112.0
+        ],
+        "linearWeights": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "texels": [
+          {
+            "xy": [
+              16,
+              112
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          },
+          {
+            "xy": [
+              17,
+              112
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          },
+          {
+            "xy": [
+              16,
+              113
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          },
+          {
+            "xy": [
+              17,
+              113
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          }
+        ],
+        "note": "GPU coverage uses texture alpha. CPU classification uses packed565 RGB and cached sector summaries. First retained pass disables framebuffer alpha blending. Actual LOD/filter/anisotropy and rasterization are not observed."
+      },
+      "replay": [
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_20_21.utx",
+          "fileSha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+          "sizeBytes": 3443089,
+          "byteOffset": 58941,
+          "bytesHex": "77cf",
+          "decodedValues": {
+            "grid": [
+              16,
+              112
+            ],
+            "height16": 18929,
+            "decodedBytesHex": "f149",
+            "encoding": "Lineage2Ver121; XOR0x86 after 28-byte wrapper"
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_20_21.utx",
+          "fileSha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+          "sizeBytes": 3443089,
+          "exportIndex": 11,
+          "byteOffset": 3424437,
+          "bytesHex": "7979797979797979",
+          "decodedValues": {
+            "kind": "BC1 block",
+            "decodedBytesHex": "ffffffffffffffff",
+            "color0RGB565": 65535,
+            "color1RGB565": 65535,
+            "selectors": 4294967295,
+            "mip": 0,
+            "blockTexelOrigin": [
+              16,
+              112
+            ]
+          }
+        }
+      ],
+      "claimIds": [
+        "ALPHA-REAL-SAMPLES",
+        "TX-FORMATS"
+      ]
+    },
+    {
+      "sector": 113,
+      "vertex": {
+        "label": "first stream vertex",
+        "grid": [
+          16,
+          112
+        ],
+        "worldPosition": [
+          2048.0,
+          112640.0,
+          -3947.505126953125
+        ]
+      },
+      "layer": 7,
+      "material": "T_Dion.DI_C4",
+      "alphaMap": "T_20_21.Height.20_21_C1",
+      "uv": [
+        16.0,
+        879.953125
+      ],
+      "alphaUV": [
+        0.064453125,
+        0.439453125
+      ],
+      "pass": null,
+      "drawn": false,
+      "firstPass": null,
+      "alphaWeight": {
+        "cpuCoverageByte": 0,
+        "pointMip0": 0.0,
+        "bilinearMip0": 0.0,
+        "firstPassBlendOverride": null
+      },
+      "sampleBasis": {
+        "format": "BC1/DXT1",
+        "mip": 0,
+        "filter": "point and bilinear supplied as separate deterministic cases",
+        "pixelCoordinates": [
+          65.5,
+          449.5
+        ],
+        "linearWeights": [
+          0.25,
+          0.25,
+          0.25,
+          0.25
+        ],
+        "texels": [
+          {
+            "xy": [
+              65,
+              449
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          },
+          {
+            "xy": [
+              66,
+              449
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          },
+          {
+            "xy": [
+              65,
+              450
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          },
+          {
+            "xy": [
+              66,
+              450
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          }
+        ],
+        "note": "GPU coverage uses texture alpha. CPU classification uses packed565 RGB and cached sector summaries. First retained pass disables framebuffer alpha blending. Actual LOD/filter/anisotropy and rasterization are not observed."
+      },
+      "replay": [
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_20_21.utx",
+          "fileSha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+          "sizeBytes": 3443089,
+          "byteOffset": 58941,
+          "bytesHex": "77cf",
+          "decodedValues": {
+            "grid": [
+              16,
+              112
+            ],
+            "height16": 18929,
+            "decodedBytesHex": "f149",
+            "encoding": "Lineage2Ver121; XOR0x86 after 28-byte wrapper"
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_20_21.utx",
+          "fileSha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+          "sizeBytes": 3443089,
+          "exportIndex": 7,
+          "byteOffset": 1542105,
+          "bytesHex": "7979797979797979",
+          "decodedValues": {
+            "kind": "BC1 block",
+            "decodedBytesHex": "ffffffffffffffff",
+            "color0RGB565": 65535,
+            "color1RGB565": 65535,
+            "selectors": 4294967295,
+            "mip": 0,
+            "blockTexelOrigin": [
+              64,
+              448
+            ]
+          }
+        }
+      ],
+      "claimIds": [
+        "ALPHA-REAL-SAMPLES",
+        "TX-FORMATS"
+      ]
+    },
+    {
+      "sector": 113,
+      "vertex": {
+        "label": "first stream vertex",
+        "grid": [
+          16,
+          112
+        ],
+        "worldPosition": [
+          2048.0,
+          112640.0,
+          -3947.505126953125
+        ]
+      },
+      "layer": 8,
+      "material": "T_Dion.DI_G8",
+      "alphaMap": "T_20_21.Height.20_21_G",
+      "uv": [
+        16.0,
+        879.953125
+      ],
+      "alphaUV": [
+        0.064453125,
+        0.439453125
+      ],
+      "pass": null,
+      "drawn": false,
+      "firstPass": null,
+      "alphaWeight": {
+        "cpuCoverageByte": 0,
+        "pointMip0": 0.0,
+        "bilinearMip0": 0.0,
+        "firstPassBlendOverride": null
+      },
+      "sampleBasis": {
+        "format": "BC1/DXT1",
+        "mip": 0,
+        "filter": "point and bilinear supplied as separate deterministic cases",
+        "pixelCoordinates": [
+          32.5,
+          224.5
+        ],
+        "linearWeights": [
+          0.25,
+          0.25,
+          0.25,
+          0.25
+        ],
+        "texels": [
+          {
+            "xy": [
+              32,
+              224
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          },
+          {
+            "xy": [
+              33,
+              224
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          },
+          {
+            "xy": [
+              32,
+              225
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          },
+          {
+            "xy": [
+              33,
+              225
+            ],
+            "selector": 3,
+            "alpha": 0.0,
+            "cpuRGBMean": 0
+          }
+        ],
+        "note": "GPU coverage uses texture alpha. CPU classification uses packed565 RGB and cached sector summaries. First retained pass disables framebuffer alpha blending. Actual LOD/filter/anisotropy and rasterization are not observed."
+      },
+      "replay": [
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_20_21.utx",
+          "fileSha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+          "sizeBytes": 3443089,
+          "byteOffset": 58941,
+          "bytesHex": "77cf",
+          "decodedValues": {
+            "grid": [
+              16,
+              112
+            ],
+            "height16": 18929,
+            "decodedBytesHex": "f149",
+            "encoding": "Lineage2Ver121; XOR0x86 after 28-byte wrapper"
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_20_21.utx",
+          "fileSha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+          "sizeBytes": 3443089,
+          "exportIndex": 6,
+          "byteOffset": 1238858,
+          "bytesHex": "7979797979797979",
+          "decodedValues": {
+            "kind": "BC1 block",
+            "decodedBytesHex": "ffffffffffffffff",
+            "color0RGB565": 65535,
+            "color1RGB565": 65535,
+            "selectors": 4294967295,
+            "mip": 0,
+            "blockTexelOrigin": [
+              32,
+              224
+            ]
+          }
+        }
+      ],
+      "claimIds": [
+        "ALPHA-REAL-SAMPLES",
+        "TX-FORMATS"
+      ]
+    }
+  ],
+  "claims": [
+    {
+      "id": "ALPHA-REAL-SAMPLES",
+      "status": "inferred",
+      "statement": "The fixture joins decoded source blocks, native-derived UVs and retained groups. CPU coverage follows the original-code-tested helper. Point and bilinear mip0 alpha values use standard BC1 sampling semantics on original compressed bytes, conditioned on unchanged format3 and supported DXT1 upload. They are deterministic sampling cases, not measured GPU pixels or an asserted live sampler choice.",
+      "replay": [
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_texture.utx",
+          "fileSha256": "3ee1168f1302ad7ad37e91df23baabdfebefcc3ebc95d0454595211c21d610f4",
+          "sizeBytes": 396847,
+          "exportIndex": 2,
+          "byteOffset": 18157,
+          "bytesHex": "8c8c8c8c73737373",
+          "decodedValues": {
+            "kind": "BC1 block",
+            "decodedBytesHex": "ffffffff00000000",
+            "color0RGB565": 65535,
+            "color1RGB565": 65535,
+            "selectors": 0,
+            "mip": 0,
+            "blockTexelOrigin": [
+              128,
+              128
+            ]
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_20_21.utx",
+          "fileSha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+          "sizeBytes": 3443089,
+          "exportIndex": 4,
+          "byteOffset": 395884,
+          "bytesHex": "7979797986868686",
+          "decodedValues": {
+            "kind": "BC1 block",
+            "decodedBytesHex": "ffffffff00000000",
+            "color0RGB565": 65535,
+            "color1RGB565": 65535,
+            "selectors": 0,
+            "mip": 0,
+            "blockTexelOrigin": [
+              512,
+              512
+            ]
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_20_21.utx",
+          "fileSha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+          "sizeBytes": 3443089,
+          "exportIndex": 5,
+          "byteOffset": 920251,
+          "bytesHex": "7979797979797979",
+          "decodedValues": {
+            "kind": "BC1 block",
+            "decodedBytesHex": "ffffffffffffffff",
+            "color0RGB565": 65535,
+            "color1RGB565": 65535,
+            "selectors": 4294967295,
+            "mip": 0,
+            "blockTexelOrigin": [
+              512,
+              512
+            ]
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_20_21.utx",
+          "fileSha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+          "sizeBytes": 3443089,
+          "exportIndex": 8,
+          "byteOffset": 2100136,
+          "bytesHex": "7979797979797979",
+          "decodedValues": {
+            "kind": "BC1 block",
+            "decodedBytesHex": "ffffffffffffffff",
+            "color0RGB565": 65535,
+            "color1RGB565": 65535,
+            "selectors": 4294967295,
+            "mip": 0,
+            "blockTexelOrigin": [
+              512,
+              512
+            ]
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_20_21.utx",
+          "fileSha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+          "sizeBytes": 3443089,
+          "exportIndex": 10,
+          "byteOffset": 3148870,
+          "bytesHex": "7979797979797979",
+          "decodedValues": {
+            "kind": "BC1 block",
+            "decodedBytesHex": "ffffffffffffffff",
+            "color0RGB565": 65535,
+            "color1RGB565": 65535,
+            "selectors": 4294967295,
+            "mip": 0,
+            "blockTexelOrigin": [
+              512,
+              512
+            ]
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_20_21.utx",
+          "fileSha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+          "sizeBytes": 3443089,
+          "exportIndex": 9,
+          "byteOffset": 2624503,
+          "bytesHex": "7979797979797979",
+          "decodedValues": {
+            "kind": "BC1 block",
+            "decodedBytesHex": "ffffffffffffffff",
+            "color0RGB565": 65535,
+            "color1RGB565": 65535,
+            "selectors": 4294967295,
+            "mip": 0,
+            "blockTexelOrigin": [
+              512,
+              512
+            ]
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_20_21.utx",
+          "fileSha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+          "sizeBytes": 3443089,
+          "exportIndex": 11,
+          "byteOffset": 3426709,
+          "bytesHex": "7979797979797979",
+          "decodedValues": {
+            "kind": "BC1 block",
+            "decodedBytesHex": "ffffffffffffffff",
+            "color0RGB565": 65535,
+            "color1RGB565": 65535,
+            "selectors": 4294967295,
+            "mip": 0,
+            "blockTexelOrigin": [
+              128,
+              128
+            ]
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_20_21.utx",
+          "fileSha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+          "sizeBytes": 3443089,
+          "exportIndex": 7,
+          "byteOffset": 1575769,
+          "bytesHex": "7979797979797979",
+          "decodedValues": {
+            "kind": "BC1 block",
+            "decodedBytesHex": "ffffffffffffffff",
+            "color0RGB565": 65535,
+            "color1RGB565": 65535,
+            "selectors": 4294967295,
+            "mip": 0,
+            "blockTexelOrigin": [
+              512,
+              512
+            ]
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_20_21.utx",
+          "fileSha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+          "sizeBytes": 3443089,
+          "exportIndex": 6,
+          "byteOffset": 1247498,
+          "bytesHex": "7979797979797979",
+          "decodedValues": {
+            "kind": "BC1 block",
+            "decodedBytesHex": "ffffffffffffffff",
+            "color0RGB565": 65535,
+            "color1RGB565": 65535,
+            "selectors": 4294967295,
+            "mip": 0,
+            "blockTexelOrigin": [
+              256,
+              256
+            ]
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_texture.utx",
+          "fileSha256": "3ee1168f1302ad7ad37e91df23baabdfebefcc3ebc95d0454595211c21d610f4",
+          "sizeBytes": 396847,
+          "exportIndex": 2,
+          "byteOffset": 18165,
+          "bytesHex": "8c8c8c8c73737373",
+          "decodedValues": {
+            "kind": "BC1 block",
+            "decodedBytesHex": "ffffffff00000000",
+            "color0RGB565": 65535,
+            "color1RGB565": 65535,
+            "selectors": 0,
+            "mip": 0,
+            "blockTexelOrigin": [
+              132,
+              128
+            ]
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_20_21.utx",
+          "fileSha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+          "sizeBytes": 3443089,
+          "exportIndex": 4,
+          "byteOffset": 397980,
+          "bytesHex": "7979797986868686",
+          "decodedValues": {
+            "kind": "BC1 block",
+            "decodedBytesHex": "ffffffff00000000",
+            "color0RGB565": 65535,
+            "color1RGB565": 65535,
+            "selectors": 0,
+            "mip": 0,
+            "blockTexelOrigin": [
+              536,
+              516
+            ]
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_20_21.utx",
+          "fileSha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+          "sizeBytes": 3443089,
+          "exportIndex": 5,
+          "byteOffset": 922347,
+          "bytesHex": "7979797979797979",
+          "decodedValues": {
+            "kind": "BC1 block",
+            "decodedBytesHex": "ffffffffffffffff",
+            "color0RGB565": 65535,
+            "color1RGB565": 65535,
+            "selectors": 4294967295,
+            "mip": 0,
+            "blockTexelOrigin": [
+              536,
+              516
+            ]
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_20_21.utx",
+          "fileSha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+          "sizeBytes": 3443089,
+          "exportIndex": 8,
+          "byteOffset": 2102232,
+          "bytesHex": "7979797949898985",
+          "decodedValues": {
+            "kind": "BC1 block",
+            "decodedBytesHex": "ffffffffcf0f0f03",
+            "color0RGB565": 65535,
+            "color1RGB565": 65535,
+            "selectors": 51318735,
+            "mip": 0,
+            "blockTexelOrigin": [
+              536,
+              516
+            ]
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_20_21.utx",
+          "fileSha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+          "sizeBytes": 3443089,
+          "exportIndex": 10,
+          "byteOffset": 3150966,
+          "bytesHex": "7979797979797979",
+          "decodedValues": {
+            "kind": "BC1 block",
+            "decodedBytesHex": "ffffffffffffffff",
+            "color0RGB565": 65535,
+            "color1RGB565": 65535,
+            "selectors": 4294967295,
+            "mip": 0,
+            "blockTexelOrigin": [
+              536,
+              516
+            ]
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_20_21.utx",
+          "fileSha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+          "sizeBytes": 3443089,
+          "exportIndex": 9,
+          "byteOffset": 2626599,
+          "bytesHex": "7979797979797979",
+          "decodedValues": {
+            "kind": "BC1 block",
+            "decodedBytesHex": "ffffffffffffffff",
+            "color0RGB565": 65535,
+            "color1RGB565": 65535,
+            "selectors": 4294967295,
+            "mip": 0,
+            "blockTexelOrigin": [
+              536,
+              516
+            ]
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_20_21.utx",
+          "fileSha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+          "sizeBytes": 3443089,
+          "exportIndex": 11,
+          "byteOffset": 3426717,
+          "bytesHex": "7979797979797979",
+          "decodedValues": {
+            "kind": "BC1 block",
+            "decodedBytesHex": "ffffffffffffffff",
+            "color0RGB565": 65535,
+            "color1RGB565": 65535,
+            "selectors": 4294967295,
+            "mip": 0,
+            "blockTexelOrigin": [
+              132,
+              128
+            ]
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_20_21.utx",
+          "fileSha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+          "sizeBytes": 3443089,
+          "exportIndex": 7,
+          "byteOffset": 1577865,
+          "bytesHex": "7979797979797979",
+          "decodedValues": {
+            "kind": "BC1 block",
+            "decodedBytesHex": "ffffffffffffffff",
+            "color0RGB565": 65535,
+            "color1RGB565": 65535,
+            "selectors": 4294967295,
+            "mip": 0,
+            "blockTexelOrigin": [
+              536,
+              516
+            ]
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_20_21.utx",
+          "fileSha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+          "sizeBytes": 3443089,
+          "exportIndex": 6,
+          "byteOffset": 1247522,
+          "bytesHex": "7979797979797979",
+          "decodedValues": {
+            "kind": "BC1 block",
+            "decodedBytesHex": "ffffffffffffffff",
+            "color0RGB565": 65535,
+            "color1RGB565": 65535,
+            "selectors": 4294967295,
+            "mip": 0,
+            "blockTexelOrigin": [
+              268,
+              256
+            ]
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_texture.utx",
+          "fileSha256": "3ee1168f1302ad7ad37e91df23baabdfebefcc3ebc95d0454595211c21d610f4",
+          "sizeBytes": 396847,
+          "exportIndex": 2,
+          "byteOffset": 15885,
+          "bytesHex": "8c8c8c8c73737373",
+          "decodedValues": {
+            "kind": "BC1 block",
+            "decodedBytesHex": "ffffffff00000000",
+            "color0RGB565": 65535,
+            "color1RGB565": 65535,
+            "selectors": 0,
+            "mip": 0,
+            "blockTexelOrigin": [
+              16,
+              112
+            ]
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_20_21.utx",
+          "fileSha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+          "sizeBytes": 3443089,
+          "exportIndex": 4,
+          "byteOffset": 362220,
+          "bytesHex": "7979797979797979",
+          "decodedValues": {
+            "kind": "BC1 block",
+            "decodedBytesHex": "ffffffffffffffff",
+            "color0RGB565": 65535,
+            "color1RGB565": 65535,
+            "selectors": 4294967295,
+            "mip": 0,
+            "blockTexelOrigin": [
+              64,
+              448
+            ]
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_20_21.utx",
+          "fileSha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+          "sizeBytes": 3443089,
+          "exportIndex": 5,
+          "byteOffset": 886587,
+          "bytesHex": "7979797979797979",
+          "decodedValues": {
+            "kind": "BC1 block",
+            "decodedBytesHex": "ffffffffffffffff",
+            "color0RGB565": 65535,
+            "color1RGB565": 65535,
+            "selectors": 4294967295,
+            "mip": 0,
+            "blockTexelOrigin": [
+              64,
+              448
+            ]
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_20_21.utx",
+          "fileSha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+          "sizeBytes": 3443089,
+          "exportIndex": 8,
+          "byteOffset": 2066472,
+          "bytesHex": "7979797979797979",
+          "decodedValues": {
+            "kind": "BC1 block",
+            "decodedBytesHex": "ffffffffffffffff",
+            "color0RGB565": 65535,
+            "color1RGB565": 65535,
+            "selectors": 4294967295,
+            "mip": 0,
+            "blockTexelOrigin": [
+              64,
+              448
+            ]
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_20_21.utx",
+          "fileSha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+          "sizeBytes": 3443089,
+          "exportIndex": 10,
+          "byteOffset": 3115206,
+          "bytesHex": "7979797979797979",
+          "decodedValues": {
+            "kind": "BC1 block",
+            "decodedBytesHex": "ffffffffffffffff",
+            "color0RGB565": 65535,
+            "color1RGB565": 65535,
+            "selectors": 4294967295,
+            "mip": 0,
+            "blockTexelOrigin": [
+              64,
+              448
+            ]
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_20_21.utx",
+          "fileSha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+          "sizeBytes": 3443089,
+          "exportIndex": 9,
+          "byteOffset": 2590839,
+          "bytesHex": "7979797979797979",
+          "decodedValues": {
+            "kind": "BC1 block",
+            "decodedBytesHex": "ffffffffffffffff",
+            "color0RGB565": 65535,
+            "color1RGB565": 65535,
+            "selectors": 4294967295,
+            "mip": 0,
+            "blockTexelOrigin": [
+              64,
+              448
+            ]
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_20_21.utx",
+          "fileSha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+          "sizeBytes": 3443089,
+          "exportIndex": 11,
+          "byteOffset": 3424437,
+          "bytesHex": "7979797979797979",
+          "decodedValues": {
+            "kind": "BC1 block",
+            "decodedBytesHex": "ffffffffffffffff",
+            "color0RGB565": 65535,
+            "color1RGB565": 65535,
+            "selectors": 4294967295,
+            "mip": 0,
+            "blockTexelOrigin": [
+              16,
+              112
+            ]
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_20_21.utx",
+          "fileSha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+          "sizeBytes": 3443089,
+          "exportIndex": 7,
+          "byteOffset": 1542105,
+          "bytesHex": "7979797979797979",
+          "decodedValues": {
+            "kind": "BC1 block",
+            "decodedBytesHex": "ffffffffffffffff",
+            "color0RGB565": 65535,
+            "color1RGB565": 65535,
+            "selectors": 4294967295,
+            "mip": 0,
+            "blockTexelOrigin": [
+              64,
+              448
+            ]
+          }
+        },
+        {
+          "file": "C:\\Lineage2-client\\textures\\T_20_21.utx",
+          "fileSha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+          "sizeBytes": 3443089,
+          "exportIndex": 6,
+          "byteOffset": 1238858,
+          "bytesHex": "7979797979797979",
+          "decodedValues": {
+            "kind": "BC1 block",
+            "decodedBytesHex": "ffffffffffffffff",
+            "color0RGB565": 65535,
+            "color1RGB565": 65535,
+            "selectors": 4294967295,
+            "mip": 0,
+            "blockTexelOrigin": [
+              32,
+              224
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "functions": [],
+  "sources": [
+    {
+      "file": "C:\\Lineage2-client-support\\rea-out\\20261113-roadmap\\combiner-stage-work\\db1_sources.py",
+      "fileSha256": "11452945de36527a66b57851cbfd8cd1b3c7a03ff8cc1ff4c17c9e0ea01b945b",
+      "sizeBytes": 3248
+    },
+    {
+      "file": "C:\\Lineage2-client-support\\rea-out\\20261113-roadmap\\zone-binding-db8\\db8_sources.py",
+      "fileSha256": "6117b0ac5efb6691e480db71e98ae48ecded59bbbb60a7b6ad29b5c2cf843d6f",
+      "sizeBytes": 1477
+    },
+    {
+      "file": "C:\\Lineage2-client-support\\rea-out\\20261113-roadmap\\terrain-layers-db13\\textures\\texture-data.json",
+      "fileSha256": "72164ac8f2ef317cec4c00d55d43d77558b7d9bcad704ef3ab95c579da511665",
+      "sizeBytes": 394179
+    },
+    {
+      "file": "C:\\Lineage2-client-support\\rea-out\\20261113-roadmap\\terrain-layers-db13\\uv\\uv-fixtures.json",
+      "fileSha256": "4296ab1ded37d0b3dbc14270f0ff3b65be31c8b29d188684f2a90f275110eaeb",
+      "sizeBytes": 54779
+    },
+    {
+      "file": "C:\\Lineage2-client-support\\rea-out\\20261113-roadmap\\terrain-layers-db13\\selection\\group-fixtures.json",
+      "fileSha256": "6e8126d98210a48e5d641b1e828b8303ed4953cfeb3151cb0f6993e687e282a3",
+      "sizeBytes": 322050
+    },
+    {
+      "file": "C:\\Lineage2-client\\textures\\T_texture.utx",
+      "fileSha256": "3ee1168f1302ad7ad37e91df23baabdfebefcc3ebc95d0454595211c21d610f4",
+      "sizeBytes": 396847
+    },
+    {
+      "file": "C:\\Lineage2-client-support\\rea-out\\20261113-roadmap\\terrain-layers-db13\\textures\\payloads\\T_texture.Texture.layer0.mip0.bin",
+      "fileSha256": "c8e40aa73ff6147d4476ca51e67235b9c6fc1f12235f90df511202e01a530c5f",
+      "sizeBytes": 32768
+    },
+    {
+      "file": "C:\\Lineage2-client\\textures\\T_20_21.utx",
+      "fileSha256": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+      "sizeBytes": 3443089
+    },
+    {
+      "file": "C:\\Lineage2-client-support\\rea-out\\20261113-roadmap\\terrain-layers-db13\\textures\\payloads\\T_20_21.Height.20_21_S.mip0.bin",
+      "fileSha256": "cc7dced93e1e8f174341591322c532ca021d01d066acf2e3b3401110fccccb99",
+      "sizeBytes": 524288
+    },
+    {
+      "file": "C:\\Lineage2-client-support\\rea-out\\20261113-roadmap\\terrain-layers-db13\\textures\\payloads\\T_20_21.Height.20_21_S2.mip0.bin",
+      "fileSha256": "6fe8e96662bd945ec9f1c41c6a5f7e7f3dee7290d0a1e6978eaeb52b80f3a97f",
+      "sizeBytes": 524288
+    },
+    {
+      "file": "C:\\Lineage2-client-support\\rea-out\\20261113-roadmap\\terrain-layers-db13\\textures\\payloads\\T_20_21.Height.20_21_S1.mip0.bin",
+      "fileSha256": "0ca5e0a7595eb880bd6a635661f5bd07dab0d6624adbd80820e8c5f44d65a5bc",
+      "sizeBytes": 524288
+    },
+    {
+      "file": "C:\\Lineage2-client-support\\rea-out\\20261113-roadmap\\terrain-layers-db13\\textures\\payloads\\T_20_21.Height.20_21_G2.mip0.bin",
+      "fileSha256": "b09a88e7b1affed4d72d0fcd8129a46341a8ba0badd47b8f0925eb45c056e700",
+      "sizeBytes": 524288
+    },
+    {
+      "file": "C:\\Lineage2-client-support\\rea-out\\20261113-roadmap\\terrain-layers-db13\\textures\\payloads\\T_20_21.Height.20_21_G1.mip0.bin",
+      "fileSha256": "75e60805fa3d5020285c68b7cfdd5877fc5354cb1ea5d4365b7380a42ad32cc9",
+      "sizeBytes": 524288
+    },
+    {
+      "file": "C:\\Lineage2-client-support\\rea-out\\20261113-roadmap\\terrain-layers-db13\\textures\\payloads\\T_20_21.Height.20_21_C.mip0.bin",
+      "fileSha256": "7ff8af110f9f3697d3cb178a56f986fa88f722e82ad21899e0f79f29abae6884",
+      "sizeBytes": 32768
+    },
+    {
+      "file": "C:\\Lineage2-client-support\\rea-out\\20261113-roadmap\\terrain-layers-db13\\textures\\payloads\\T_20_21.Height.20_21_C1.mip0.bin",
+      "fileSha256": "5f1396964d2a3c1ccab15c9570c069e5275c20da26d082706e9cea395b343b8a",
+      "sizeBytes": 524288
+    },
+    {
+      "file": "C:\\Lineage2-client-support\\rea-out\\20261113-roadmap\\terrain-layers-db13\\textures\\payloads\\T_20_21.Height.20_21_G.mip0.bin",
+      "fileSha256": "738520cd733521ba78e056839c06ca1173a9c73a750a0a174bc3106793c0d577",
+      "sizeBytes": 131072
+    },
+    {
+      "file": "C:\\Lineage2-client-support\\rea-out\\20261113-roadmap\\terrain-layers-db13\\build-alpha-fixtures.py",
+      "fileSha256": "e34d9051de85dd4d44cd84bd8349376112d9877fe2ec5eae9e9b0012f2f10707",
+      "sizeBytes": 5106
+    },
+    {
+      "file": "C:\\Lineage2-client-support\\rea-out\\20261113-roadmap\\terrain-layers-db13\\selection\\native_alpha.py",
+      "fileSha256": "2cc0652dfecd912b4b9d3c076140b13dd76e218c7027b61378f0942fc2bb802d",
+      "sizeBytes": 5907
+    },
+    {
+      "file": "C:\\Lineage2-client-support\\rea-out\\20261113-roadmap\\terrain-layers-db13\\selection\\native-alpha-fixtures.json",
+      "fileSha256": "c24197338683e27bc4d37817c9a116bee866158e698a04e8caef02bbec2622c4",
+      "sizeBytes": 32547
+    }
+  ],
+  "unresolved": [
+    {
+      "id": "fixture-runtime-sampler-state",
+      "reason": "No actual GPU sampler footprint, LOD, anisotropy or subpixel interpolation was observed. Fixtures state point and bilinear mip0 cases explicitly."
+    }
+  ]
+}

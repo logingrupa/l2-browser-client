@@ -18,7 +18,7 @@ from world.terrain_chunk_step import TerrainUnit, build_tile_terrain_chunks, ter
 from world.tile_chunk_plan import first_enabled_player_start, plan_tile_chunks
 from world.tile_manifest_step import (PENDING_TILE_STEPS, TILE_CATALOG_CAPACITY, TILE_MANIFEST_STEP_ALGORITHM_VERSION, TileManifestStepError,
                                       build_tile_chunk_manifest, build_tile_manifest, run_tile_manifest_step, tile_store_files)
-from synthetic_terrain_fixture import synthetic_layer_records, synthetic_serialized_layers, synthetic_terrain, synthetic_topology_words
+from synthetic_terrain_fixture import synthetic_layer_records, synthetic_terrain, synthetic_topology_words
 
 FIXTURE_TILE_ID = '00_00'
 FIXTURE_SOURCE_IDENTITY = {'path': 'maps/00_00.unr', 'sha256': hashlib.sha256(b'synthetic tile source for the lane store fixture').hexdigest()}
@@ -48,7 +48,7 @@ def synthetic_tile(tile_id, sector_columns, sector_rows, anchor_location=(128.0,
     plan = plan_tile_chunks(tile_id, native, terrain_record, actors, first_enabled_player_start(actors, {}))
     layers = synthetic_layer_records([0])
     results = build_tile_terrain_chunks(tile_id, native, points, words or synthetic_topology_words(native), layers,
-                                        tile_layer_summaries(synthetic_serialized_layers([0]), layers, {}), plan['chunks'],
+                                        tile_layer_summaries(layers), plan['chunks'],
                                         FIXTURE_SOURCE_IDENTITY, FIXTURE_EVIDENCE, {'column': None, 'row': None, 'corner': None})
     return plan, [record for record, _ in results], {record['chunkId']: glb for record, glb in results if glb is not None}
 
@@ -109,7 +109,7 @@ class ChunkManifestTests(unittest.TestCase):
                          ('native-tile-chunk-runtime', 1, REAL_TILE_ID, 'chunk-0-0'))
         self.assertEqual(manifest['sectorRange'], self.plan['chunks'][0]['sectorRange'])
         self.assertEqual(manifest['terrain'], {'resource': f'/l2/maps/{terrain_sha256}/native-tile-chunk-terrain/terrain.glb',
-                                               'sha256': terrain_sha256, 'maskUvRule': 'extrapolated'})
+                                               'sha256': terrain_sha256, 'maskUvRule': 'verified'})
         self.assertEqual((manifest['models'], manifest['bsp'], manifest['collision']), ([], None, None))
         self.assertEqual([(row['step'], row['status'], row['reason']) for row in manifest['gaps']],
                          [(step, 'pending', f'step-pending:{step}') for step in ('bsp', 'collision', 'meshes', 'terrain-material')])

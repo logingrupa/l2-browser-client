@@ -1,60 +1,46 @@
 import math
 
 from native_catalog.ue2 import FormatError
+from native_store.tile_manifest_validation import VERIFIED_MASK_UV_RULE
 from world.map_actor_properties import property_value
 from world.map_sources import sha
-from world.terrain_coordinates import dot, f32
+from world.terrain_layer_tex_coords import (LAYER_ROTATION_FIELDS, LAYER_TEX_COORDS_PARAMETERS, TEX_COORDS_RECIPE, LayerTexCoordsParameters,
+                                            calc_layer_tex_coords_matrix, native_terrain_coords)
+from world.terrain_sector_layer_selection import valid_layer_prefix
 
-UV_TOLERANCE = 0.00001
-QUALIFIED_MASK_UV_RULE_ID = 'interlude-20_20-submitted-mask-uv-20261106'
-QUALIFIED_MASK_UV_FORMULA = '(gridXY + 0.5) / heightmapDimensions - max(gridXY - 240, 0) / 4096'
-LAYER_INCOMPLETE_REASON_PREFIX = 'terrain-layer-incomplete:'
-LAYER_UV_UNVERIFIED_REASON_PREFIX = 'terrain-layer-uv-unverified:'
-UNROTATED_LAYER_ROTATION = {'Pitch': 0, 'Yaw': 0, 'Roll': 0}
-
-
-def layer_object_presence(layer):
-    texture, alpha_map = (property_value(layer['properties'], name) for name in ('Texture', 'AlphaMap'))
-    return bool(texture and texture['object']), bool(alpha_map and alpha_map['object'])
+SEAMLESS_MASK_UV_RULE_ID = 'db13-uv-alpha-seamless-mask-uv'
+SEAMLESS_MASK_UV_FORMULA = '(gridXY + 0.5) / heightmapDimensions - max(gridXY - 240, 0) / 4096'
+SEAMLESS_MASK_UV_SOURCE = ('REA DB-13 UV-ALPHA: UTerrainSector::GenerateTriangles 0x1072d4c8 writes the float32 mask UV at vertex +0x1c/+0x20 when '
+                           'seamless and not editor; 9 grid points at control words 0x7f, 0x27f and 0x37f and 67,600 of 67,600 20_21 GLB mask UVs equal')
+LAYER_MATRIX_DIFFERS_REASON_PREFIX = 'terrain-layer-matrix-differs:'
 
 
-def is_empty_layer_slot(layer):
-    return not any(layer_object_presence(layer))
+def seamless_mask_uv_rule():
+    return {'id': SEAMLESS_MASK_UV_RULE_ID, 'formula': SEAMLESS_MASK_UV_FORMULA, 'status': VERIFIED_MASK_UV_RULE, 'source': SEAMLESS_MASK_UV_SOURCE}
 
 
-def layer_uv_scale(properties):
-    return [property_value(properties, name) for name in ('UScale', 'VScale')]
-
-
-def has_verified_xy_uv_placement(properties):
-    return (property_value(properties, 'TextureMapAxis') == 0 and property_value(properties, 'TextureRotation') == 0
-            and property_value(properties, 'LayerRotation') == UNROTATED_LAYER_ROTATION
-            and all(property_value(properties, name) == 0 for name in ('UPan', 'VPan'))
-            and all(value is not None and value > 0 for value in layer_uv_scale(properties)))
-
-
-def layer_gap_reason(layer):
-    texture_present, alpha_map_present = layer_object_presence(layer)
-    if texture_present != alpha_map_present:
-        return f'{LAYER_INCOMPLETE_REASON_PREFIX}{layer["index"]}'
-    if texture_present and not has_verified_xy_uv_placement(layer['properties']):
-        return f'{LAYER_UV_UNVERIFIED_REASON_PREFIX}{layer["index"]}'
-    return None
-
-
-def terrain_layer_gap_reasons(serialized_layers):
-    gap_reasons = {}
-    for layer in serialized_layers:
-        reason = layer_gap_reason(layer)
-        if reason is not None:
-            gap_reasons[layer['index']] = reason
-    return gap_reasons
+def layer_tex_coords_parameters(layer_index, properties):
+    values = {name: property_value(properties, name) for name in LAYER_TEX_COORDS_PARAMETERS}
+    absent = [name for name, value in values.items() if value is None]
+    if absent:
+        raise FormatError(f'terrain layer {layer_index} does not serialize {", ".join(absent)}; CalcLayerTexCoords reads every one')
+    rotation = values['LayerRotation']
+    if not (isinstance(rotation, dict) and all(type(rotation.get(field)) is int for field in LAYER_ROTATION_FIELDS)):
+        raise FormatError(f'terrain layer {layer_index} LayerRotation is not an integer Pitch, Yaw and Roll: {rotation!r}')
+    if type(values['TextureMapAxis']) is not int:
+        raise FormatError(f'terrain layer {layer_index} TextureMapAxis is not a byte: {values["TextureMapAxis"]!r}')
+    scalars = [values[name] for name in ('UScale', 'VScale', 'UPan', 'VPan', 'TextureRotation')]
+    if not all(type(value) in (int, float) and math.isfinite(value) for value in scalars):
+        raise FormatError(f'terrain layer {layer_index} holds a non-finite scale, pan or rotation: {scalars}')
+    return LayerTexCoordsParameters(*scalars[:4], values['TextureMapAxis'], scalars[4], tuple(rotation[field] for field in LAYER_ROTATION_FIELDS))
 
 
 def serialized_matrix(properties):
     rows = property_value(properties, 'TerrainMatrix')
+    if rows is None:
+        return None
     if not isinstance(rows, list):
-        raise FormatError('Missing serialized terrain material matrix')
+        raise FormatError(f'serialized terrain material matrix is not a struct of planes: {rows!r}')
     result = []
     for label in ('XPlane', 'YPlane', 'ZPlane', 'WPlane'):
         plane = property_value(rows, label)
@@ -73,7 +59,7 @@ def texture_uv(matrix, native_point):
 
 
 def terrain_mask_uv(x, y, width, height, mask_uv_rule):
-    if mask_uv_rule['formula'] != QUALIFIED_MASK_UV_FORMULA:
+    if mask_uv_rule['formula'] != SEAMLESS_MASK_UV_FORMULA:
         raise FormatError(f'Unsupported terrain mask UV formula: {mask_uv_rule["formula"]!r}')
     half_texel = [(x+.5)/width, (y+.5)/height]
     return [half_texel[0] - max(x-240, 0)/4096, half_texel[1] - max(y-240, 0)/4096]
@@ -106,33 +92,27 @@ def layer_sampling_source(layer, package, terrain_export, source_path):
             'interpretation': 'Original property tags, array indices and bytes; no defaults, resampling or native sampling/blend semantics inferred.'}
 
 
-def layer_records(terrain, native, package, source_path, layer_gap_reasons):
+def layer_records(terrain, native, package, source_path):
     terrain_export = package.exports[native['exportIndex']-1]
     if terrain['id'] != 'interlude:'+terrain_export['object'] or native['object'] != terrain_export['object']:
         raise FormatError('Terrain layer source identity differs from native export')
+    slots = {layer['index']: layer for layer in terrain['layers']}
+    to_world, to_heightmap = native_terrain_coords(native['toWorld']), native_terrain_coords(native['toHeightmap'])
+    mask_uv_rule = seamless_mask_uv_rule()
     records = []
-    for layer in terrain['layers']:
-        if is_empty_layer_slot(layer) or layer['index'] in layer_gap_reasons:
-            continue
+    for index, texture, alpha_map in valid_layer_prefix(terrain['layers']):
+        layer = slots[index]
         props = layer['properties']
-        texture, alpha = property_value(props, 'Texture'), property_value(props, 'AlphaMap')
-        matrix = serialized_matrix(props)
-        scale = layer_uv_scale(props)
-        inv = native['toHeightmap']
-        transposed_origin = [-f32(dot(inv['origin'], axis)) for axis in inv['axes']]
-        tex_origin = [f32(dot([-v for v in transposed_origin], axis)) for axis in inv['axes']]
-        errors = []
-        for axis in (0, 1):
-            coefficient = f32(inv['axes'][axis][axis]/scale[axis])
-            expected_translation = f32(-tex_origin[axis]*coefficient)
-            errors += [abs(matrix[axis][axis]-coefficient), abs(matrix[3][axis]-expected_translation)]
-            errors += [abs(matrix[row][axis]) for row in range(3) if row != axis]
-        if max(errors) > UV_TOLERANCE:
-            raise FormatError('Serialized terrain UV matrix differs from native reference calculation')
-        records.append({'index': layer['index'], 'texture': texture['object'], 'alphaMap': alpha['object'],
-                        'useAlpha': property_value(props, 'bUseAlpha'), 'worldToTextureRowMajor': matrix,
-                        'uvCoefficientMaxError': max(errors), 'maskUV': '(gridXY + 0.5) / heightmapDimensions',
-                        'maskUVStatus': 'inspection-candidate; native mask sampling remains unverified',
-                        'nativeSamplingSource': layer_sampling_source(layer, package, terrain_export, source_path),
-                        'channelAndBlendStatus': 'Lineage compressed alpha-map channel selection and layer blending remain unverified; source references and bUseAlpha are preserved'})
+        matrix = calc_layer_tex_coords_matrix(to_world, to_heightmap, layer_tex_coords_parameters(index, props))
+        serialized = serialized_matrix(props)
+        records.append({'index': index, 'texture': texture, 'alphaMap': alpha_map, 'useAlpha': property_value(props, 'bUseAlpha'),
+                        'worldToTextureRowMajor': matrix, 'worldToTextureSource': TEX_COORDS_RECIPE,
+                        'serializedMatrixMatches': None if serialized is None else matrix == serialized,
+                        'maskUV': mask_uv_rule['formula'], 'maskUVStatus': mask_uv_rule['status'],
+                        'nativeSamplingSource': layer_sampling_source(layer, package, terrain_export, source_path)})
     return records
+
+
+def layer_matrix_gap_reasons(records):
+    return {record['index']: f'{LAYER_MATRIX_DIFFERS_REASON_PREFIX}{record["index"]}' for record in records
+            if record['serializedMatrixMatches'] is False}

@@ -371,7 +371,7 @@ class StaticMeshAssignmentTests(unittest.TestCase):
 
 
 def terrain_records(chunk_plan):
-    return [{'chunkId': chunk['chunkId'], 'terrain': None, 'maskUvRule': 'extrapolated', 'gapRows': []} for chunk in chunk_plan['chunks']]
+    return [{'chunkId': chunk['chunkId'], 'terrain': None, 'maskUvRule': 'verified', 'gapRows': []} for chunk in chunk_plan['chunks']]
 
 
 class ChunkManifestStaticMeshTests(unittest.TestCase):

@@ -8,11 +8,12 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT/'scripts'))
+sys.path.insert(0, str(Path(__file__).parent))
 from native_catalog.ue2 import FormatError
+from support.terrain_layer_rea_fixtures import read_db13_fixture
 from world.native_terrain_sectors import BOUND_TOLERANCE, bit, quad_triangles, select_terrain_sectors, vertex_normal
-from world.terrain_chunk_step import extrapolated_mask_uv_rule
 from world.terrain_coordinates import calculated_coords, coords_point, cross, native_to_gltf, subtract
-from world.terrain_layers import layer_sampling_source, terrain_mask_uv, texture_uv
+from world.terrain_layers import layer_sampling_source, seamless_mask_uv_rule, terrain_mask_uv, texture_uv
 
 SINGLE_PRECISION_DECIMAL_PLACES = 6
 
@@ -61,15 +62,27 @@ class TerrainNumericsTests(unittest.TestCase):
         self.assertEqual([(160+.5)/256, (96+.5)/256], [.626953125, .376953125])
 
 
-class ExtrapolatedMaskUvTests(unittest.TestCase):
+class SeamlessMaskUvTests(unittest.TestCase):
     def test_the_mask_uv_rule_is_required_and_only_the_qualified_formula_is_accepted(self):
         with self.assertRaises(TypeError):
             terrain_mask_uv(80, 255, 256, 256)
         with self.assertRaisesRegex(FormatError, 'Unsupported terrain mask UV formula'):
-            terrain_mask_uv(80, 255, 256, 256, {**extrapolated_mask_uv_rule(), 'formula': '(gridXY + 0.5) / heightmapDimensions'})
+            terrain_mask_uv(80, 255, 256, 256, {**seamless_mask_uv_rule(), 'formula': '(gridXY + 0.5) / heightmapDimensions'})
+
+    def test_every_rea_db13_executed_mask_uv_and_stretched_edge_case_equals_the_formula_bit_for_bit(self):
+        fixtures, rule = read_db13_fixture('uv-fixtures.json'), seamless_mask_uv_rule()
+        self.assertEqual((len(fixtures['nativeAlphaFixtures']), len(fixtures['alphaEdgeFixtures'])), (27, 14))
+        for fixture in fixtures['nativeAlphaFixtures']:
+            with self.subTest(grid=fixture['grid'], control_word=fixture['controlWord']):
+                uv = terrain_mask_uv(*fixture['grid'], 256, 256, rule)
+                self.assertEqual(struct.pack('<2f', *uv), struct.pack('<2f', *fixture['native']))
+        for fixture in (edge for edge in fixtures['alphaEdgeFixtures'] if edge['stretch']):
+            with self.subTest(coordinate=fixture['coord']):
+                self.assertEqual(struct.pack('<f', terrain_mask_uv(fixture['coord'], 0, fixture['dimension'], 256, rule)[0]),
+                                 struct.pack('<f', fixture['result']))
 
     def test_submitted_float_bytes_and_complete_independent_uv_hash(self):
-        rule = extrapolated_mask_uv_rule()
+        rule = seamless_mask_uv_rule()
         expected = {240: '0080703f', 241: '0070713f', 248: '0000783f', 255: '00907e3f'}
         for y, encoded in expected.items():
             with self.subTest(y=y):

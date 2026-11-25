@@ -1,11 +1,14 @@
 {
   "schemaVersion": 1,
-  "listVersion": 33,
+  "listVersion": 35,
   "reasons": [
     "terrain-height-version-unsupported:<version>",
     "terrain-quads-all-hidden",
-    "terrain-layer-incomplete:<index>",
-    "terrain-layer-uv-unverified:<index>",
+    "terrain-layer-matrix-differs:<index>",
+    "terrain-layer-transparency-unresolved:<index>",
+    "terrain-alpha-map-layout-unreviewed:<index>:<version>/<licensee>",
+    "terrain-layer-unconverted:<index>",
+    "terrain-quads-without-layer:<count>",
     "terrain-seam-neighbour-unavailable:<tileId>",
     "player-start-missing",
     "placement-outside-chunk-grid",

@@ -28,10 +28,14 @@ import { programOf, swatchTextureNode, swatchTexturePng, syntheticSwatchProgram,
 const tileId = "20_21";
 const pin = (character: string) => ({ directory: `native-materials/${character.repeat(64)}`, programSha256: character.repeat(64) });
 const layerEntry = (index: number, texture: string, alphaMap: string, extra: Record<string, unknown> = {}) => ({
-  index, texture, textureProgram: pin("a"), alphaMap, alphaMapProgram: pin("b"), useAlpha: false, rootsPorted: true, gapReasons: [], ...extra,
+  index, texture, textureProgram: pin("a"), alphaMap, alphaMapProgram: pin("b"), useAlpha: false, rootsPorted: true, gapReasons: [], drawnQuads: 65_025,
+  unresolvedQuads: 0, ...extra,
 });
+const quadLayerBits = (prefix: string, character: string, extra: Record<string, unknown> = {}) =>
+  ({ resource: `/l2/native-materials/${prefix}-${character.repeat(64)}.bin`, sha256: character.repeat(64), bytes: 131_072, width: 256, height: 256, ...extra });
 const listing = (layers: readonly unknown[], extra: Record<string, unknown> = {}) =>
-  ({ kind: "native-tile-terrain-materials", schemaVersion: 1, tileId, layers, files: {}, ...extra });
+  ({ kind: "native-tile-terrain-materials", schemaVersion: 2, tileId, layers, quadLayerBits: quadLayerBits("terrain-quad-layer-bits", "1"),
+    unresolvedQuadLayerBits: quadLayerBits("terrain-unresolved-quad-layer-bits", "2"), quadsWithoutLayer: 0, files: {}, ...extra });
 const releases: (() => void)[] = [];
 afterEach(() => { releases.splice(0).reverse().forEach(release => release()); });
 
@@ -49,6 +53,27 @@ describe("terrain materials listing", () => {
     expect(() => parseTerrainMaterialsListing(listing([layerEntry(0, "A.B", "C.D", { alphaMapProgram: null })]), tileId)).toThrow(/without both programs/);
     expect(() => parseTerrainMaterialsListing(listing([layerEntry(0, "A.B", "C.D", { rootsPorted: false })]), tileId)).toThrow(/without a gap reason/);
     expect(() => parseTerrainMaterialsListing(listing([]), tileId)).toThrow(/1 to 32 drawn layers/);
+  });
+
+  it("reads the schema 2 quad layer bits resources, the quad counts per layer and the quads without a layer", () => {
+    const parsed = parseTerrainMaterialsListing(listing([layerEntry(0, "A.B", "C.D"), layerEntry(3, "A.B", "C.D", { drawnQuads: 0, unresolvedQuads: 4 })]), tileId);
+    expect([parsed.quadLayerBits.sha256, parsed.quadLayerBits.width, parsed.quadLayerBits.height]).toEqual(["1".repeat(64), 256, 256]);
+    expect(parsed.unresolvedQuadLayerBits.resource).toBe(`/l2/native-materials/terrain-unresolved-quad-layer-bits-${"2".repeat(64)}.bin`);
+    expect(parsed.layers.map(layer => [layer.index, layer.drawnQuads, layer.unresolvedQuads])).toEqual([[0, 65_025, 0], [3, 0, 4]]);
+    expect(parsed.quadsWithoutLayer).toBe(0);
+  });
+
+  it("refuses schema 1, quad layer bits whose bytes, hash path or grid disagree, a layer with no quads and a negative quads without layer", () => {
+    const layers = [layerEntry(0, "A.B", "C.D")];
+    expect(() => parseTerrainMaterialsListing(listing(layers, { schemaVersion: 1 }), tileId)).toThrow(/schema 2 listing/);
+    expect(() => parseTerrainMaterialsListing(listing(layers, { quadLayerBits: quadLayerBits("terrain-quad-layer-bits", "1", { bytes: 65_536 }) }), tileId))
+      .toThrow(/quadLayerBits must hold exactly/);
+    expect(() => parseTerrainMaterialsListing(listing(layers, { quadLayerBits: quadLayerBits("terrain-quad-layer-bits", "1", { sha256: "3".repeat(64) }) }),
+      tileId)).toThrow(/hash-addressed uint16 quad grid/);
+    expect(() => parseTerrainMaterialsListing(listing(layers, {
+      unresolvedQuadLayerBits: quadLayerBits("terrain-unresolved-quad-layer-bits", "2", { width: 128, bytes: 65_536 }) }), tileId)).toThrow(/same quad grid/);
+    expect(() => parseTerrainMaterialsListing(listing([layerEntry(0, "A.B", "C.D", { drawnQuads: 0 })]), tileId)).toThrow(/at least one is above 0/);
+    expect(() => parseTerrainMaterialsListing(listing(layers, { quadsWithoutLayer: -1 }), tileId)).toThrow(/quadsWithoutLayer must be a count/);
   });
 
   it("is a tile manifest resource kind at its hash-addressed native-materials path", () => {

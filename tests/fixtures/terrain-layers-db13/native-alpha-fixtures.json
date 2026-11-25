@@ -1,0 +1,1397 @@
+{
+  "method": "Unicorn executes original Engine.dll function bytes. Only FStaticTexture constructor, GetRawTextureData and destructor thunks are abstracted to supply the synthetic texture data. DXT1 decode, packed colour averaging, sample count, classification and _ftol2 execute unchanged. No game or GPU.",
+  "sources": [
+    {
+      "file": "C:\\Lineage2-client-support\\rea-out\\20261113-roadmap\\combiner-stage-work\\db1_sources.py",
+      "fileSha256": "11452945de36527a66b57851cbfd8cd1b3c7a03ff8cc1ff4c17c9e0ea01b945b",
+      "sizeBytes": 3248
+    },
+    {
+      "file": "C:\\Lineage2-client-support\\rea-out\\20261113-roadmap\\zone-binding-db8\\db8_sources.py",
+      "fileSha256": "6117b0ac5efb6691e480db71e98ae48ecded59bbbb60a7b6ad29b5c2cf843d6f",
+      "sizeBytes": 1477
+    },
+    {
+      "file": "C:\\Lineage2-client\\system\\Engine.dll",
+      "fileSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+      "sizeBytes": 30704468
+    },
+    {
+      "file": "C:\\Lineage2-client-support\\rea-out\\20261113-roadmap\\engine-corpus-function-index.jsonl",
+      "fileSha256": "1f2c6624f37a078d4dffe0bfb81e2ca6ff859f98355c14d517a1e7f8b72a1103",
+      "sizeBytes": 27848634
+    },
+    {
+      "file": "C:\\Lineage2-client-support\\rea-out\\20261113-roadmap\\terrain-layers-db13\\selection\\native_alpha.py",
+      "fileSha256": "2cc0652dfecd912b4b9d3c076140b13dd76e218c7027b61378f0942fc2bb802d",
+      "sizeBytes": 5907
+    }
+  ],
+  "x87ControlWord": "0x027f",
+  "fixtures": [
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "ffff0000e4e4e4e4",
+        "width": 4,
+        "x": 0,
+        "y": 0,
+        "cacheFlag": 0
+      },
+      "expected": 249,
+      "nativeResult": 249,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "ffff0000e4e4e4e4",
+        "width": 4,
+        "x": 1,
+        "y": 0,
+        "cacheFlag": 0
+      },
+      "expected": 0,
+      "nativeResult": 0,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "ffff0000e4e4e4e4",
+        "width": 4,
+        "x": 2,
+        "y": 0,
+        "cacheFlag": 0
+      },
+      "expected": 110,
+      "nativeResult": 110,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "ffff0000e4e4e4e4",
+        "width": 4,
+        "x": 3,
+        "y": 0,
+        "cacheFlag": 0
+      },
+      "expected": 138,
+      "nativeResult": 138,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "ffff0000e4e4e4e4",
+        "width": 4,
+        "x": 0,
+        "y": 1,
+        "cacheFlag": 0
+      },
+      "expected": 249,
+      "nativeResult": 249,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "ffff0000e4e4e4e4",
+        "width": 4,
+        "x": 1,
+        "y": 1,
+        "cacheFlag": 0
+      },
+      "expected": 0,
+      "nativeResult": 0,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "ffff0000e4e4e4e4",
+        "width": 4,
+        "x": 2,
+        "y": 1,
+        "cacheFlag": 0
+      },
+      "expected": 110,
+      "nativeResult": 110,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "ffff0000e4e4e4e4",
+        "width": 4,
+        "x": 3,
+        "y": 1,
+        "cacheFlag": 0
+      },
+      "expected": 138,
+      "nativeResult": 138,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "ffff0000e4e4e4e4",
+        "width": 4,
+        "x": 0,
+        "y": 2,
+        "cacheFlag": 0
+      },
+      "expected": 249,
+      "nativeResult": 249,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "ffff0000e4e4e4e4",
+        "width": 4,
+        "x": 1,
+        "y": 2,
+        "cacheFlag": 0
+      },
+      "expected": 0,
+      "nativeResult": 0,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "ffff0000e4e4e4e4",
+        "width": 4,
+        "x": 2,
+        "y": 2,
+        "cacheFlag": 0
+      },
+      "expected": 110,
+      "nativeResult": 110,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "ffff0000e4e4e4e4",
+        "width": 4,
+        "x": 3,
+        "y": 2,
+        "cacheFlag": 0
+      },
+      "expected": 138,
+      "nativeResult": 138,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "ffff0000e4e4e4e4",
+        "width": 4,
+        "x": 0,
+        "y": 3,
+        "cacheFlag": 0
+      },
+      "expected": 249,
+      "nativeResult": 249,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "ffff0000e4e4e4e4",
+        "width": 4,
+        "x": 1,
+        "y": 3,
+        "cacheFlag": 0
+      },
+      "expected": 0,
+      "nativeResult": 0,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "ffff0000e4e4e4e4",
+        "width": 4,
+        "x": 2,
+        "y": 3,
+        "cacheFlag": 0
+      },
+      "expected": 110,
+      "nativeResult": 110,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "ffff0000e4e4e4e4",
+        "width": 4,
+        "x": 3,
+        "y": 3,
+        "cacheFlag": 0
+      },
+      "expected": 138,
+      "nativeResult": 138,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "0000ffffe4e4e4e4",
+        "width": 4,
+        "x": 0,
+        "y": 0,
+        "cacheFlag": 0
+      },
+      "expected": 0,
+      "nativeResult": 0,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "0000ffffe4e4e4e4",
+        "width": 4,
+        "x": 1,
+        "y": 0,
+        "cacheFlag": 0
+      },
+      "expected": 249,
+      "nativeResult": 249,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "0000ffffe4e4e4e4",
+        "width": 4,
+        "x": 2,
+        "y": 0,
+        "cacheFlag": 0
+      },
+      "expected": 206,
+      "nativeResult": 206,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "0000ffffe4e4e4e4",
+        "width": 4,
+        "x": 3,
+        "y": 0,
+        "cacheFlag": 0
+      },
+      "expected": 0,
+      "nativeResult": 0,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "0000ffffe4e4e4e4",
+        "width": 4,
+        "x": 0,
+        "y": 1,
+        "cacheFlag": 0
+      },
+      "expected": 0,
+      "nativeResult": 0,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "0000ffffe4e4e4e4",
+        "width": 4,
+        "x": 1,
+        "y": 1,
+        "cacheFlag": 0
+      },
+      "expected": 249,
+      "nativeResult": 249,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "0000ffffe4e4e4e4",
+        "width": 4,
+        "x": 2,
+        "y": 1,
+        "cacheFlag": 0
+      },
+      "expected": 206,
+      "nativeResult": 206,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "0000ffffe4e4e4e4",
+        "width": 4,
+        "x": 3,
+        "y": 1,
+        "cacheFlag": 0
+      },
+      "expected": 0,
+      "nativeResult": 0,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "0000ffffe4e4e4e4",
+        "width": 4,
+        "x": 0,
+        "y": 2,
+        "cacheFlag": 0
+      },
+      "expected": 0,
+      "nativeResult": 0,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "0000ffffe4e4e4e4",
+        "width": 4,
+        "x": 1,
+        "y": 2,
+        "cacheFlag": 0
+      },
+      "expected": 249,
+      "nativeResult": 249,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "0000ffffe4e4e4e4",
+        "width": 4,
+        "x": 2,
+        "y": 2,
+        "cacheFlag": 0
+      },
+      "expected": 206,
+      "nativeResult": 206,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "0000ffffe4e4e4e4",
+        "width": 4,
+        "x": 3,
+        "y": 2,
+        "cacheFlag": 0
+      },
+      "expected": 0,
+      "nativeResult": 0,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "0000ffffe4e4e4e4",
+        "width": 4,
+        "x": 0,
+        "y": 3,
+        "cacheFlag": 0
+      },
+      "expected": 0,
+      "nativeResult": 0,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "0000ffffe4e4e4e4",
+        "width": 4,
+        "x": 1,
+        "y": 3,
+        "cacheFlag": 0
+      },
+      "expected": 249,
+      "nativeResult": 249,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "0000ffffe4e4e4e4",
+        "width": 4,
+        "x": 2,
+        "y": 3,
+        "cacheFlag": 0
+      },
+      "expected": 206,
+      "nativeResult": 206,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "0000ffffe4e4e4e4",
+        "width": 4,
+        "x": 3,
+        "y": 3,
+        "cacheFlag": 0
+      },
+      "expected": 0,
+      "nativeResult": 0,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "00f8e007e4e4e4e4",
+        "width": 4,
+        "x": 0,
+        "y": 0,
+        "cacheFlag": 0
+      },
+      "expected": 82,
+      "nativeResult": 82,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "00f8e007e4e4e4e4",
+        "width": 4,
+        "x": 1,
+        "y": 0,
+        "cacheFlag": 0
+      },
+      "expected": 84,
+      "nativeResult": 84,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "00f8e007e4e4e4e4",
+        "width": 4,
+        "x": 2,
+        "y": 0,
+        "cacheFlag": 0
+      },
+      "expected": 193,
+      "nativeResult": 193,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "00f8e007e4e4e4e4",
+        "width": 4,
+        "x": 3,
+        "y": 0,
+        "cacheFlag": 0
+      },
+      "expected": 140,
+      "nativeResult": 140,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "00f8e007e4e4e4e4",
+        "width": 4,
+        "x": 0,
+        "y": 1,
+        "cacheFlag": 0
+      },
+      "expected": 82,
+      "nativeResult": 82,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "00f8e007e4e4e4e4",
+        "width": 4,
+        "x": 1,
+        "y": 1,
+        "cacheFlag": 0
+      },
+      "expected": 84,
+      "nativeResult": 84,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "00f8e007e4e4e4e4",
+        "width": 4,
+        "x": 2,
+        "y": 1,
+        "cacheFlag": 0
+      },
+      "expected": 193,
+      "nativeResult": 193,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "00f8e007e4e4e4e4",
+        "width": 4,
+        "x": 3,
+        "y": 1,
+        "cacheFlag": 0
+      },
+      "expected": 140,
+      "nativeResult": 140,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "00f8e007e4e4e4e4",
+        "width": 4,
+        "x": 0,
+        "y": 2,
+        "cacheFlag": 0
+      },
+      "expected": 82,
+      "nativeResult": 82,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "00f8e007e4e4e4e4",
+        "width": 4,
+        "x": 1,
+        "y": 2,
+        "cacheFlag": 0
+      },
+      "expected": 84,
+      "nativeResult": 84,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "00f8e007e4e4e4e4",
+        "width": 4,
+        "x": 2,
+        "y": 2,
+        "cacheFlag": 0
+      },
+      "expected": 193,
+      "nativeResult": 193,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "00f8e007e4e4e4e4",
+        "width": 4,
+        "x": 3,
+        "y": 2,
+        "cacheFlag": 0
+      },
+      "expected": 140,
+      "nativeResult": 140,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "00f8e007e4e4e4e4",
+        "width": 4,
+        "x": 0,
+        "y": 3,
+        "cacheFlag": 0
+      },
+      "expected": 82,
+      "nativeResult": 82,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "00f8e007e4e4e4e4",
+        "width": 4,
+        "x": 1,
+        "y": 3,
+        "cacheFlag": 0
+      },
+      "expected": 84,
+      "nativeResult": 84,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "00f8e007e4e4e4e4",
+        "width": 4,
+        "x": 2,
+        "y": 3,
+        "cacheFlag": 0
+      },
+      "expected": 193,
+      "nativeResult": 193,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "00f8e007e4e4e4e4",
+        "width": 4,
+        "x": 3,
+        "y": 3,
+        "cacheFlag": 0
+      },
+      "expected": 140,
+      "nativeResult": 140,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "ef7be739e4e4e4e4",
+        "width": 4,
+        "x": 0,
+        "y": 0,
+        "cacheFlag": 0
+      },
+      "expected": 121,
+      "nativeResult": 121,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "ef7be739e4e4e4e4",
+        "width": 4,
+        "x": 1,
+        "y": 0,
+        "cacheFlag": 0
+      },
+      "expected": 57,
+      "nativeResult": 57,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "ef7be739e4e4e4e4",
+        "width": 4,
+        "x": 2,
+        "y": 0,
+        "cacheFlag": 0
+      },
+      "expected": 126,
+      "nativeResult": 126,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "ef7be739e4e4e4e4",
+        "width": 4,
+        "x": 3,
+        "y": 0,
+        "cacheFlag": 0
+      },
+      "expected": 134,
+      "nativeResult": 134,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "ef7be739e4e4e4e4",
+        "width": 4,
+        "x": 0,
+        "y": 1,
+        "cacheFlag": 0
+      },
+      "expected": 121,
+      "nativeResult": 121,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "ef7be739e4e4e4e4",
+        "width": 4,
+        "x": 1,
+        "y": 1,
+        "cacheFlag": 0
+      },
+      "expected": 57,
+      "nativeResult": 57,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "ef7be739e4e4e4e4",
+        "width": 4,
+        "x": 2,
+        "y": 1,
+        "cacheFlag": 0
+      },
+      "expected": 126,
+      "nativeResult": 126,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "ef7be739e4e4e4e4",
+        "width": 4,
+        "x": 3,
+        "y": 1,
+        "cacheFlag": 0
+      },
+      "expected": 134,
+      "nativeResult": 134,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "ef7be739e4e4e4e4",
+        "width": 4,
+        "x": 0,
+        "y": 2,
+        "cacheFlag": 0
+      },
+      "expected": 121,
+      "nativeResult": 121,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "ef7be739e4e4e4e4",
+        "width": 4,
+        "x": 1,
+        "y": 2,
+        "cacheFlag": 0
+      },
+      "expected": 57,
+      "nativeResult": 57,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "ef7be739e4e4e4e4",
+        "width": 4,
+        "x": 2,
+        "y": 2,
+        "cacheFlag": 0
+      },
+      "expected": 126,
+      "nativeResult": 126,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "ef7be739e4e4e4e4",
+        "width": 4,
+        "x": 3,
+        "y": 2,
+        "cacheFlag": 0
+      },
+      "expected": 134,
+      "nativeResult": 134,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "ef7be739e4e4e4e4",
+        "width": 4,
+        "x": 0,
+        "y": 3,
+        "cacheFlag": 0
+      },
+      "expected": 121,
+      "nativeResult": 121,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "ef7be739e4e4e4e4",
+        "width": 4,
+        "x": 1,
+        "y": 3,
+        "cacheFlag": 0
+      },
+      "expected": 57,
+      "nativeResult": 57,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "ef7be739e4e4e4e4",
+        "width": 4,
+        "x": 2,
+        "y": 3,
+        "cacheFlag": 0
+      },
+      "expected": 126,
+      "nativeResult": 126,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "ef7be739e4e4e4e4",
+        "width": 4,
+        "x": 3,
+        "y": 3,
+        "cacheFlag": 0
+      },
+      "expected": 134,
+      "nativeResult": 134,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "00000000e4e4e4e4",
+        "width": 4,
+        "x": 0,
+        "y": 0,
+        "cacheFlag": 0
+      },
+      "expected": 0,
+      "nativeResult": 0,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "00000000e4e4e4e4",
+        "width": 4,
+        "x": 1,
+        "y": 0,
+        "cacheFlag": 0
+      },
+      "expected": 0,
+      "nativeResult": 0,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "00000000e4e4e4e4",
+        "width": 4,
+        "x": 2,
+        "y": 0,
+        "cacheFlag": 0
+      },
+      "expected": 0,
+      "nativeResult": 0,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "00000000e4e4e4e4",
+        "width": 4,
+        "x": 3,
+        "y": 0,
+        "cacheFlag": 0
+      },
+      "expected": 0,
+      "nativeResult": 0,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "00000000e4e4e4e4",
+        "width": 4,
+        "x": 0,
+        "y": 1,
+        "cacheFlag": 0
+      },
+      "expected": 0,
+      "nativeResult": 0,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "00000000e4e4e4e4",
+        "width": 4,
+        "x": 1,
+        "y": 1,
+        "cacheFlag": 0
+      },
+      "expected": 0,
+      "nativeResult": 0,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "00000000e4e4e4e4",
+        "width": 4,
+        "x": 2,
+        "y": 1,
+        "cacheFlag": 0
+      },
+      "expected": 0,
+      "nativeResult": 0,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "00000000e4e4e4e4",
+        "width": 4,
+        "x": 3,
+        "y": 1,
+        "cacheFlag": 0
+      },
+      "expected": 0,
+      "nativeResult": 0,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "00000000e4e4e4e4",
+        "width": 4,
+        "x": 0,
+        "y": 2,
+        "cacheFlag": 0
+      },
+      "expected": 0,
+      "nativeResult": 0,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "00000000e4e4e4e4",
+        "width": 4,
+        "x": 1,
+        "y": 2,
+        "cacheFlag": 0
+      },
+      "expected": 0,
+      "nativeResult": 0,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "00000000e4e4e4e4",
+        "width": 4,
+        "x": 2,
+        "y": 2,
+        "cacheFlag": 0
+      },
+      "expected": 0,
+      "nativeResult": 0,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "00000000e4e4e4e4",
+        "width": 4,
+        "x": 3,
+        "y": 2,
+        "cacheFlag": 0
+      },
+      "expected": 0,
+      "nativeResult": 0,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "00000000e4e4e4e4",
+        "width": 4,
+        "x": 0,
+        "y": 3,
+        "cacheFlag": 0
+      },
+      "expected": 0,
+      "nativeResult": 0,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "00000000e4e4e4e4",
+        "width": 4,
+        "x": 1,
+        "y": 3,
+        "cacheFlag": 0
+      },
+      "expected": 0,
+      "nativeResult": 0,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "00000000e4e4e4e4",
+        "width": 4,
+        "x": 2,
+        "y": 3,
+        "cacheFlag": 0
+      },
+      "expected": 0,
+      "nativeResult": 0,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "00000000e4e4e4e4",
+        "width": 4,
+        "x": 3,
+        "y": 3,
+        "cacheFlag": 0
+      },
+      "expected": 0,
+      "nativeResult": 0,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "ffffffffe4e4e4e4",
+        "width": 4,
+        "x": 0,
+        "y": 0,
+        "cacheFlag": 0
+      },
+      "expected": 249,
+      "nativeResult": 249,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "ffffffffe4e4e4e4",
+        "width": 4,
+        "x": 1,
+        "y": 0,
+        "cacheFlag": 0
+      },
+      "expected": 249,
+      "nativeResult": 249,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "ffffffffe4e4e4e4",
+        "width": 4,
+        "x": 2,
+        "y": 0,
+        "cacheFlag": 0
+      },
+      "expected": 249,
+      "nativeResult": 249,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "ffffffffe4e4e4e4",
+        "width": 4,
+        "x": 3,
+        "y": 0,
+        "cacheFlag": 0
+      },
+      "expected": 0,
+      "nativeResult": 0,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "ffffffffe4e4e4e4",
+        "width": 4,
+        "x": 0,
+        "y": 1,
+        "cacheFlag": 0
+      },
+      "expected": 249,
+      "nativeResult": 249,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "ffffffffe4e4e4e4",
+        "width": 4,
+        "x": 1,
+        "y": 1,
+        "cacheFlag": 0
+      },
+      "expected": 249,
+      "nativeResult": 249,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "ffffffffe4e4e4e4",
+        "width": 4,
+        "x": 2,
+        "y": 1,
+        "cacheFlag": 0
+      },
+      "expected": 249,
+      "nativeResult": 249,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "ffffffffe4e4e4e4",
+        "width": 4,
+        "x": 3,
+        "y": 1,
+        "cacheFlag": 0
+      },
+      "expected": 0,
+      "nativeResult": 0,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "ffffffffe4e4e4e4",
+        "width": 4,
+        "x": 0,
+        "y": 2,
+        "cacheFlag": 0
+      },
+      "expected": 249,
+      "nativeResult": 249,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "ffffffffe4e4e4e4",
+        "width": 4,
+        "x": 1,
+        "y": 2,
+        "cacheFlag": 0
+      },
+      "expected": 249,
+      "nativeResult": 249,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "ffffffffe4e4e4e4",
+        "width": 4,
+        "x": 2,
+        "y": 2,
+        "cacheFlag": 0
+      },
+      "expected": 249,
+      "nativeResult": 249,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "ffffffffe4e4e4e4",
+        "width": 4,
+        "x": 3,
+        "y": 2,
+        "cacheFlag": 0
+      },
+      "expected": 0,
+      "nativeResult": 0,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "ffffffffe4e4e4e4",
+        "width": 4,
+        "x": 0,
+        "y": 3,
+        "cacheFlag": 0
+      },
+      "expected": 249,
+      "nativeResult": 249,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "ffffffffe4e4e4e4",
+        "width": 4,
+        "x": 1,
+        "y": 3,
+        "cacheFlag": 0
+      },
+      "expected": 249,
+      "nativeResult": 249,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "ffffffffe4e4e4e4",
+        "width": 4,
+        "x": 2,
+        "y": 3,
+        "cacheFlag": 0
+      },
+      "expected": 249,
+      "nativeResult": 249,
+      "passed": true
+    },
+    {
+      "function": "0x1071a2c0",
+      "input": {
+        "payloadHex": "ffffffffe4e4e4e4",
+        "width": 4,
+        "x": 3,
+        "y": 3,
+        "cacheFlag": 0
+      },
+      "expected": 0,
+      "nativeResult": 0,
+      "passed": true
+    },
+    {
+      "function": "0x1071b6d0",
+      "case": "dxt1-white",
+      "input": {
+        "payloadHex": "ffff000000000000",
+        "width": 4,
+        "height": 4,
+        "terrainWidth": 4,
+        "terrainHeight": 4,
+        "x": 0,
+        "y": 0,
+        "layerArg": -2,
+        "format": 3,
+        "paletteHex": null
+      },
+      "expected": 249,
+      "nativeResult": 249,
+      "passed": true
+    },
+    {
+      "function": "0x1071b6d0",
+      "case": "dxt1-interpolated",
+      "input": {
+        "payloadHex": "00f8e007aaaaaaaa",
+        "width": 4,
+        "height": 4,
+        "terrainWidth": 4,
+        "terrainHeight": 4,
+        "x": 0,
+        "y": 0,
+        "layerArg": -2,
+        "format": 3,
+        "paletteHex": null
+      },
+      "expected": 193,
+      "nativeResult": 193,
+      "passed": true
+    },
+    {
+      "function": "0x1071b6d0",
+      "case": "rgba-zero-full-mixed",
+      "input": {
+        "payloadHex": "00000000000000ff0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+        "width": 4,
+        "height": 4,
+        "terrainWidth": 2,
+        "terrainHeight": 2,
+        "x": 0,
+        "y": 0,
+        "layerArg": -2,
+        "format": 5,
+        "paletteHex": null
+      },
+      "expected": 100,
+      "nativeResult": 100,
+      "passed": true
+    },
+    {
+      "function": "0x1071b6d0",
+      "case": "rgba-intermediate-first",
+      "input": {
+        "payloadHex": "0000004d000000ff0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+        "width": 4,
+        "height": 4,
+        "terrainWidth": 2,
+        "terrainHeight": 2,
+        "x": 0,
+        "y": 0,
+        "layerArg": -2,
+        "format": 5,
+        "paletteHex": null
+      },
+      "expected": 77,
+      "nativeResult": 77,
+      "passed": true
+    },
+    {
+      "function": "0x1071b6d0",
+      "case": "rgba-full",
+      "input": {
+        "payloadHex": "000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff",
+        "width": 4,
+        "height": 4,
+        "terrainWidth": 2,
+        "terrainHeight": 2,
+        "x": 0,
+        "y": 0,
+        "layerArg": -2,
+        "format": 5,
+        "paletteHex": null
+      },
+      "expected": 255,
+      "nativeResult": 255,
+      "passed": true
+    },
+    {
+      "function": "0x1071b6d0",
+      "case": "p8-red",
+      "input": {
+        "payloadHex": "01010101010101010101010101010101",
+        "width": 4,
+        "height": 4,
+        "terrainWidth": 4,
+        "terrainHeight": 4,
+        "x": 0,
+        "y": 0,
+        "layerArg": -2,
+        "format": 0,
+        "paletteHex": "000000000b165bff0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expected": 91,
+      "nativeResult": 91,
+      "passed": true
+    }
+  ],
+  "count": 102,
+  "passed": true
+}

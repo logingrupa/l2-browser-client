@@ -8,27 +8,25 @@ from native_catalog.ue2 import FormatError
 from native_store.canonical_json import canonical_json_bytes
 from native_store.store_paths import lane_work_root
 from native_store.unit_ledger import RECEIPT_RECORD_NAME, UnitLedger, locked_input_records
-from world.map_actor_properties import property_value
 from world.map_sources import safe_path
 from world.native_terrain_sectors import (read_height_samples, read_topology_words, sector_oracle, select_terrain_sectors,
                                           source_backed_terrain_points, native_terrain)
 from world.raw_map_step import PRODUCTS_FOLDER_NAME, read_tile_map_lock_record, require_tile_id, tile_map_path, tile_step_row, tile_unit_key
 from world.static_placement import read_class_evidence, require_terrain_not_inverted
-from world.terrain_layers import (QUALIFIED_MASK_UV_FORMULA, QUALIFIED_MASK_UV_RULE_ID, is_empty_layer_slot, layer_records,
-                                  terrain_layer_gap_reasons)
+from world.terrain_layers import layer_matrix_gap_reasons, layer_records, seamless_mask_uv_rule
 from world.terrain_rectangle_mesh import build_terrain_rectangle_gltf
 from world.terrain_seam_strip import (seam_gap_statuses, seam_neighbour_inputs, seam_strip_summary, terrain_seam_rules_sha256,
                                       terrain_seam_strip)
+from world.terrain_sector_layer_selection import layer_object_names
 from world.world_lane_names import WORLD_LANE_NAME, WORLD_PART_NAME
 from world.tile_census_validation import GAP_STATUS
 from world.tile_chunk_plan import read_locked_map_package, read_raw_terrain_record, sealed_chunk_plan, serialized_location
 
-TERRAIN_CHUNK_STEP_ALGORITHM_VERSION = 5
+TERRAIN_CHUNK_STEP_ALGORITHM_VERSION = 6
 TERRAIN_STEP_NAME = 'terrain'
 TERRAIN_CHUNK_INDEX_PRODUCT_NAME = 'terrain-chunks.json'
 TERRAIN_CHUNK_RESOURCE_NAME = 'terrain.glb'
 CACHED_SECTOR_BOUNDS_POLICY = 'require-xy-preserve-z-discrepancies'
-EXTRAPOLATED_MASK_UV_STATUS = 'extrapolated'
 TERRAIN_CHUNK_GLTF_GENERATOR = Path(__file__).name
 
 
@@ -48,38 +46,14 @@ class TerrainUnit(NamedTuple):
     terrain: dict
 
 
-def extrapolated_mask_uv_rule():
-    return {'id': QUALIFIED_MASK_UV_RULE_ID, 'formula': QUALIFIED_MASK_UV_FORMULA, 'status': EXTRAPOLATED_MASK_UV_STATUS}
+def tile_layer_summaries(records):
+    return [{'index': record['index'], 'texture': record['texture'], 'alphaMap': record['alphaMap'], 'useAlpha': record['useAlpha']}
+            for record in records]
 
 
-def tile_layer_summaries(serialized_layers, records, layer_gap_reasons):
-    serialized_indices = [layer['index'] for layer in serialized_layers]
-    if any(later <= earlier for earlier, later in zip(serialized_indices, serialized_indices[1:])):
-        raise FormatError(f'Serialized terrain Layers indices are not ascending: {serialized_indices}')
-    listed_layers = [layer for layer in serialized_layers if layer['index'] not in layer_gap_reasons]
-    placeable_indices = [layer['index'] for layer in listed_layers if not is_empty_layer_slot(layer)]
-    record_indices = [record['index'] for record in records]
-    if record_indices != placeable_indices:
-        raise FormatError(f'Terrain layer records {record_indices} differ from the placeable serialized Layers {placeable_indices}')
-    records_by_index = {record['index']: record for record in records}
-    summaries = []
-    for layer in listed_layers:
-        record = records_by_index.get(layer['index'])
-        if record is None:
-            summaries.append({'index': layer['index'], 'texture': None, 'alphaMap': None,
-                              'useAlpha': property_value(layer['properties'], 'bUseAlpha'), 'emptySlot': True})
-        else:
-            summaries.append({'index': record['index'], 'texture': record['texture'], 'alphaMap': record['alphaMap'],
-                              'useAlpha': record['useAlpha'], 'emptySlot': False})
-    return summaries
-
-
-def extrapolated_chunk_layers(layers, mask_uv_rule):
-    chunk_layers = copy.deepcopy(layers)
-    for layer in chunk_layers:
-        layer['maskUV'] = mask_uv_rule['formula']
-        layer['maskUVStatus'] = mask_uv_rule['status']
-    return chunk_layers
+def layers_after_valid_prefix(serialized_layers, records):
+    prefix_indices = {record['index'] for record in records}
+    return sorted(layer['index'] for layer in serialized_layers if layer['index'] not in prefix_indices and any(layer_object_names(layer)))
 
 
 def chunk_decode_gap_row(tile_id, source_identity, chunk, oracle_rows, error, evidence):
@@ -92,12 +66,12 @@ def chunk_decode_gap_row(tile_id, source_identity, chunk, oracle_rows, error, ev
 def build_tile_terrain_chunks(tile_id, native, points, words, layers, layer_summaries, chunks, source_identity, evidence, seam_far_heights):
     oracle = sector_oracle(native, points)
     oracle_rows_by_object = {row['object']: row for row in oracle['sectors']}
-    mask_uv_rule = extrapolated_mask_uv_rule()
+    mask_uv_rule = seamless_mask_uv_rule()
     results = []
     for chunk in chunks:
         oracle_rows = [oracle_rows_by_object[name] for name in chunk['sectorObjects']]
-        chunk_layers = extrapolated_chunk_layers(layers, mask_uv_rule)
-        record = {'chunkId': chunk['chunkId'], 'terrain': None, 'maskUvRule': EXTRAPOLATED_MASK_UV_STATUS,
+        chunk_layers = copy.deepcopy(layers)
+        record = {'chunkId': chunk['chunkId'], 'terrain': None, 'maskUvRule': mask_uv_rule['status'],
                   'maskUvRuleSource': mask_uv_rule['id'], 'layers': layer_summaries,
                   'sectorObjects': chunk['sectorObjects'], 'cachedZBoundsMismatched': sum(not row['allBoundsMatch'] for row in oracle_rows),
                   'hiddenQuads': None, 'triangleCount': None, 'seamStripQuads': None, 'gapRows': []}
@@ -188,9 +162,9 @@ def run_terrain_chunk_step(project_root, client, tile_id):
         native = native_terrain(package)
         points = source_backed_terrain_points(native, terrain, terrain_actor, read_height_samples(raw_products, terrain))
         words = read_topology_words(raw_products, terrain, native)
-        layer_gap_reasons = terrain_layer_gap_reasons(terrain['layers'])
-        layers = layer_records(terrain, native, package, tile_map_path(tile_id), layer_gap_reasons)
-        layer_summaries = tile_layer_summaries(terrain['layers'], layers, layer_gap_reasons)
+        layers = layer_records(terrain, native, package, tile_map_path(tile_id))
+        layer_summaries = tile_layer_summaries(layers)
+        layer_gap_reasons = layer_matrix_gap_reasons(layers)
         layer_gap_rows = terrain_layer_gap_rows(tile_id, source_identity, native['object'], layer_gap_reasons, receipt_evidence)
         require_terrain_not_inverted(terrain_actor, read_class_evidence(client, lane_work_root(project_root, WORLD_LANE_NAME)))
         seam_strip = terrain_seam_strip(project_root, client, tile_id, native, points, serialized_location(terrain_actor),
@@ -217,6 +191,7 @@ def run_terrain_chunk_step(project_root, client, tile_id):
             write_product(f'{record["chunkId"]}/{TERRAIN_CHUNK_RESOURCE_NAME}', glb)
     records = [record for record, _ in results]
     write_product(TERRAIN_CHUNK_INDEX_PRODUCT_NAME, canonical_json_bytes({'tileId': tile_id, 'layerGapRows': layer_gap_rows, 'chunks': records,
+                                                                          'layersAfterValidPrefix': layers_after_valid_prefix(terrain['layers'], layers),
                                                                           'seamStrip': seam_strip_summary(seam_strip), 'seamGapRows': seam_gap_rows}))
     ledger.seal(unit_key, fingerprint, {'config': config, 'inputs': inputs, 'outputs': outputs,
                                         'gapRows': tile_terrain_gap_rows(layer_gap_rows, records, seam_gap_rows)})

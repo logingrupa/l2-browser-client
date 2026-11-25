@@ -1,0 +1,658 @@
+{
+  "package": "20_21.TerrainInfo0",
+  "export": "0x78",
+  "mapSha256": "e123be27672ce30235829fc09a3da0aa381e7be14add0fe30ce15f1dd4379f93",
+  "coordinatesOffset": "0xda914",
+  "encoding": "Physical package offsets include the Lineage2Ver111 header. XOR each payload byte with 0xac. Matrices list rows XPlane,YPlane,ZPlane,WPlane, each in component order X,Y,Z,W.",
+  "layers": [
+    {
+      "layer": "0x0",
+      "texture": "T_texture.Texture.Base",
+      "alpha": "T_texture.Texture.layer0",
+      "parameterOffsetsAndSizes": {
+        "Texture": [
+          "0x50483",
+          "0x2"
+        ],
+        "AlphaMap": [
+          "0x50488",
+          "0x2"
+        ],
+        "UScale": [
+          "0x5048d",
+          "0x4"
+        ],
+        "VScale": [
+          "0x50494",
+          "0x4"
+        ],
+        "UPan": [
+          "0x5049b",
+          "0x4"
+        ],
+        "VPan": [
+          "0x504a2",
+          "0x4"
+        ],
+        "TextureMapAxis": [
+          "0x504a9",
+          "0x1"
+        ],
+        "TextureRotation": [
+          "0x504ad",
+          "0x4"
+        ],
+        "LayerRotation": [
+          "0x504b5",
+          "0xc"
+        ]
+      },
+      "matrixComponentOffsets": [
+        "0x504d7",
+        "0x504de",
+        "0x504e5",
+        "0x504d0",
+        "0x504fa",
+        "0x50501",
+        "0x50508",
+        "0x504f3",
+        "0x5051d",
+        "0x50524",
+        "0x5052b",
+        "0x50516",
+        "0x50540",
+        "0x50547",
+        "0x5054e",
+        "0x50539"
+      ]
+    },
+    {
+      "layer": "0x1",
+      "texture": "T_Dion.DI_S6",
+      "alpha": "T_20_21.Height.20_21_S",
+      "parameterOffsetsAndSizes": {
+        "Texture": [
+          "0x5060b",
+          "0x2"
+        ],
+        "AlphaMap": [
+          "0x50610",
+          "0x2"
+        ],
+        "UScale": [
+          "0x50615",
+          "0x4"
+        ],
+        "VScale": [
+          "0x5061c",
+          "0x4"
+        ],
+        "UPan": [
+          "0x50623",
+          "0x4"
+        ],
+        "VPan": [
+          "0x5062a",
+          "0x4"
+        ],
+        "TextureMapAxis": [
+          "0x50631",
+          "0x1"
+        ],
+        "TextureRotation": [
+          "0x50635",
+          "0x4"
+        ],
+        "LayerRotation": [
+          "0x5063d",
+          "0xc"
+        ]
+      },
+      "matrixComponentOffsets": [
+        "0x5065f",
+        "0x50666",
+        "0x5066d",
+        "0x50658",
+        "0x50682",
+        "0x50689",
+        "0x50690",
+        "0x5067b",
+        "0x506a5",
+        "0x506ac",
+        "0x506b3",
+        "0x5069e",
+        "0x506c8",
+        "0x506cf",
+        "0x506d6",
+        "0x506c1"
+      ]
+    },
+    {
+      "layer": "0x2",
+      "texture": "T_Dion.DI_G3",
+      "alpha": "T_20_21.Height.20_21_S2",
+      "parameterOffsetsAndSizes": {
+        "Texture": [
+          "0x50793",
+          "0x2"
+        ],
+        "AlphaMap": [
+          "0x50798",
+          "0x2"
+        ],
+        "UScale": [
+          "0x5079d",
+          "0x4"
+        ],
+        "VScale": [
+          "0x507a4",
+          "0x4"
+        ],
+        "UPan": [
+          "0x507ab",
+          "0x4"
+        ],
+        "VPan": [
+          "0x507b2",
+          "0x4"
+        ],
+        "TextureMapAxis": [
+          "0x507b9",
+          "0x1"
+        ],
+        "TextureRotation": [
+          "0x507bd",
+          "0x4"
+        ],
+        "LayerRotation": [
+          "0x507c5",
+          "0xc"
+        ]
+      },
+      "matrixComponentOffsets": [
+        "0x507e7",
+        "0x507ee",
+        "0x507f5",
+        "0x507e0",
+        "0x5080a",
+        "0x50811",
+        "0x50818",
+        "0x50803",
+        "0x5082d",
+        "0x50834",
+        "0x5083b",
+        "0x50826",
+        "0x50850",
+        "0x50857",
+        "0x5085e",
+        "0x50849"
+      ]
+    },
+    {
+      "layer": "0x3",
+      "texture": "T_Dion.DI_G5",
+      "alpha": "T_20_21.Height.20_21_S1",
+      "parameterOffsetsAndSizes": {
+        "Texture": [
+          "0x5091b",
+          "0x2"
+        ],
+        "AlphaMap": [
+          "0x50920",
+          "0x2"
+        ],
+        "UScale": [
+          "0x50925",
+          "0x4"
+        ],
+        "VScale": [
+          "0x5092c",
+          "0x4"
+        ],
+        "UPan": [
+          "0x50933",
+          "0x4"
+        ],
+        "VPan": [
+          "0x5093a",
+          "0x4"
+        ],
+        "TextureMapAxis": [
+          "0x50941",
+          "0x1"
+        ],
+        "TextureRotation": [
+          "0x50945",
+          "0x4"
+        ],
+        "LayerRotation": [
+          "0x5094d",
+          "0xc"
+        ]
+      },
+      "matrixComponentOffsets": [
+        "0x5096f",
+        "0x50976",
+        "0x5097d",
+        "0x50968",
+        "0x50992",
+        "0x50999",
+        "0x509a0",
+        "0x5098b",
+        "0x509b5",
+        "0x509bc",
+        "0x509c3",
+        "0x509ae",
+        "0x509d8",
+        "0x509df",
+        "0x509e6",
+        "0x509d1"
+      ]
+    },
+    {
+      "layer": "0x4",
+      "texture": "T_Dion.DI_G6",
+      "alpha": "T_20_21.Height.20_21_G2",
+      "parameterOffsetsAndSizes": {
+        "Texture": [
+          "0x50aa3",
+          "0x2"
+        ],
+        "AlphaMap": [
+          "0x50aa8",
+          "0x2"
+        ],
+        "UScale": [
+          "0x50aad",
+          "0x4"
+        ],
+        "VScale": [
+          "0x50ab4",
+          "0x4"
+        ],
+        "UPan": [
+          "0x50abb",
+          "0x4"
+        ],
+        "VPan": [
+          "0x50ac2",
+          "0x4"
+        ],
+        "TextureMapAxis": [
+          "0x50ac9",
+          "0x1"
+        ],
+        "TextureRotation": [
+          "0x50acd",
+          "0x4"
+        ],
+        "LayerRotation": [
+          "0x50ad5",
+          "0xc"
+        ]
+      },
+      "matrixComponentOffsets": [
+        "0x50af7",
+        "0x50afe",
+        "0x50b05",
+        "0x50af0",
+        "0x50b1a",
+        "0x50b21",
+        "0x50b28",
+        "0x50b13",
+        "0x50b3d",
+        "0x50b44",
+        "0x50b4b",
+        "0x50b36",
+        "0x50b60",
+        "0x50b67",
+        "0x50b6e",
+        "0x50b59"
+      ]
+    },
+    {
+      "layer": "0x5",
+      "texture": "T_Dion.DI_G4",
+      "alpha": "T_20_21.Height.20_21_G1",
+      "parameterOffsetsAndSizes": {
+        "Texture": [
+          "0x50c2b",
+          "0x2"
+        ],
+        "AlphaMap": [
+          "0x50c30",
+          "0x2"
+        ],
+        "UScale": [
+          "0x50c35",
+          "0x4"
+        ],
+        "VScale": [
+          "0x50c3c",
+          "0x4"
+        ],
+        "UPan": [
+          "0x50c43",
+          "0x4"
+        ],
+        "VPan": [
+          "0x50c4a",
+          "0x4"
+        ],
+        "TextureMapAxis": [
+          "0x50c51",
+          "0x1"
+        ],
+        "TextureRotation": [
+          "0x50c55",
+          "0x4"
+        ],
+        "LayerRotation": [
+          "0x50c5d",
+          "0xc"
+        ]
+      },
+      "matrixComponentOffsets": [
+        "0x50c7f",
+        "0x50c86",
+        "0x50c8d",
+        "0x50c78",
+        "0x50ca2",
+        "0x50ca9",
+        "0x50cb0",
+        "0x50c9b",
+        "0x50cc5",
+        "0x50ccc",
+        "0x50cd3",
+        "0x50cbe",
+        "0x50ce8",
+        "0x50cef",
+        "0x50cf6",
+        "0x50ce1"
+      ]
+    },
+    {
+      "layer": "0x6",
+      "texture": "T_Dion.DI_C3",
+      "alpha": "T_20_21.Height.20_21_C",
+      "parameterOffsetsAndSizes": {
+        "Texture": [
+          "0x50db3",
+          "0x2"
+        ],
+        "AlphaMap": [
+          "0x50db8",
+          "0x2"
+        ],
+        "UScale": [
+          "0x50dbd",
+          "0x4"
+        ],
+        "VScale": [
+          "0x50dc4",
+          "0x4"
+        ],
+        "UPan": [
+          "0x50dcb",
+          "0x4"
+        ],
+        "VPan": [
+          "0x50dd2",
+          "0x4"
+        ],
+        "TextureMapAxis": [
+          "0x50dd9",
+          "0x1"
+        ],
+        "TextureRotation": [
+          "0x50ddd",
+          "0x4"
+        ],
+        "LayerRotation": [
+          "0x50de5",
+          "0xc"
+        ]
+      },
+      "matrixComponentOffsets": [
+        "0x50e07",
+        "0x50e0e",
+        "0x50e15",
+        "0x50e00",
+        "0x50e2a",
+        "0x50e31",
+        "0x50e38",
+        "0x50e23",
+        "0x50e4d",
+        "0x50e54",
+        "0x50e5b",
+        "0x50e46",
+        "0x50e70",
+        "0x50e77",
+        "0x50e7e",
+        "0x50e69"
+      ]
+    },
+    {
+      "layer": "0x7",
+      "texture": "T_Dion.DI_C4",
+      "alpha": "T_20_21.Height.20_21_C1",
+      "parameterOffsetsAndSizes": {
+        "Texture": [
+          "0x50f3b",
+          "0x2"
+        ],
+        "AlphaMap": [
+          "0x50f40",
+          "0x2"
+        ],
+        "UScale": [
+          "0x50f45",
+          "0x4"
+        ],
+        "VScale": [
+          "0x50f4c",
+          "0x4"
+        ],
+        "UPan": [
+          "0x50f53",
+          "0x4"
+        ],
+        "VPan": [
+          "0x50f5a",
+          "0x4"
+        ],
+        "TextureMapAxis": [
+          "0x50f61",
+          "0x1"
+        ],
+        "TextureRotation": [
+          "0x50f65",
+          "0x4"
+        ],
+        "LayerRotation": [
+          "0x50f6d",
+          "0xc"
+        ]
+      },
+      "matrixComponentOffsets": [
+        "0x50f8f",
+        "0x50f96",
+        "0x50f9d",
+        "0x50f88",
+        "0x50fb2",
+        "0x50fb9",
+        "0x50fc0",
+        "0x50fab",
+        "0x50fd5",
+        "0x50fdc",
+        "0x50fe3",
+        "0x50fce",
+        "0x50ff8",
+        "0x50fff",
+        "0x51006",
+        "0x50ff1"
+      ]
+    },
+    {
+      "layer": "0x8",
+      "texture": "T_Dion.DI_G8",
+      "alpha": "T_20_21.Height.20_21_G",
+      "parameterOffsetsAndSizes": {
+        "Texture": [
+          "0x510c3",
+          "0x2"
+        ],
+        "AlphaMap": [
+          "0x510c8",
+          "0x2"
+        ],
+        "UScale": [
+          "0x510cd",
+          "0x4"
+        ],
+        "VScale": [
+          "0x510d4",
+          "0x4"
+        ],
+        "UPan": [
+          "0x510db",
+          "0x4"
+        ],
+        "VPan": [
+          "0x510e2",
+          "0x4"
+        ],
+        "TextureMapAxis": [
+          "0x510e9",
+          "0x1"
+        ],
+        "TextureRotation": [
+          "0x510ed",
+          "0x4"
+        ],
+        "LayerRotation": [
+          "0x510f5",
+          "0xc"
+        ]
+      },
+      "matrixComponentOffsets": [
+        "0x51117",
+        "0x5111e",
+        "0x51125",
+        "0x51110",
+        "0x5113a",
+        "0x51141",
+        "0x51148",
+        "0x51133",
+        "0x5115d",
+        "0x51164",
+        "0x5116b",
+        "0x51156",
+        "0x51180",
+        "0x51187",
+        "0x5118e",
+        "0x51179"
+      ]
+    }
+  ],
+  "engineRanges": [
+    {
+      "purpose": "PostLoad calls UpdateVTGroup",
+      "va": "0x1072e159",
+      "endExclusive": "0x1072e187",
+      "bytes": "8bcbe89e8fbdff8b0d08dcd811833900750d833d5010c510000f84920000008b15e0dbd811833a000f8583000000",
+      "reaEvidence": "ev_7fd108cd1b71a69903706145889d8d41b8ef518f07502487174b180750976036"
+    },
+    {
+      "purpose": "PostLoad snapshot and pending flag",
+      "va": "0x1072e426",
+      "endExclusive": "0x1072e46d",
+      "bytes": "8db35c2100008dbb2c220000b90c000000f3a533f68975c83bb3f82000007d138b8bf42000008b0cb1e81b61beff83c601ebe2c7837422000000000000c783e420000001000000",
+      "reaEvidence": "ev_668628e0e89bfbc3951aac88ad05278c69180e4815bb17ae4775380db4d20547"
+    },
+    {
+      "purpose": "UpdateVTGroup calls UpdateVertices",
+      "va": "0x1072b684",
+      "endExclusive": "0x1072b68f",
+      "bytes": "e8d1c2bdff8b1508dcd811",
+      "reaEvidence": "ev_7b288610ad7f4d6916b3991945ca25868f2b60a82ac274d67bb564f0298c5147"
+    },
+    {
+      "purpose": "FinishLoadMap seamless and primary level gates",
+      "va": "0x10594599",
+      "endExclusive": "0x105945c3",
+      "bytes": "a108dcd81139380f84b30100008b8b9c0100003bcf0f84a5010000e807e2d6ff8bf03bf70f840d010000",
+      "reaEvidence": "ev_fe0d66c00fd008da170326f93814968556790634a27f96d30fb00d1c2ebc17c7"
+    },
+    {
+      "purpose": "FinishLoadMap restores origin and checks",
+      "va": "0x10594607",
+      "endExclusive": "0x1059463e",
+      "bytes": "8b8e2c220000898e5c2100008b96302200008996602100008b8634220000898664210000893ddc16c510893de056c5108bcee86d82d7ff",
+      "reaEvidence": "ev_bd00eec98bbda07b733aac1528520e9e992df3fa3b2e8ae24c3547e2b2351570"
+    },
+    {
+      "purpose": "Render terrain map / editor gates",
+      "va": "0x10737586",
+      "endExclusive": "0x107375b0",
+      "bytes": "83bec003000000742d8d4de0e8660bbdffc645fc01a1e0dbd811833800742e8bcee89094bdff85c07423",
+      "reaEvidence": "ev_269b8e9e0d1e6eb9d19616ec88fca29ec2f4a01eff50960311baf48a834cb0bc"
+    },
+    {
+      "purpose": "Render checks before RI push",
+      "va": "0x107375d3",
+      "endExclusive": "0x107375e6",
+      "bytes": "8b4d58e8d052bdff8b5d688b138bcb8b02ffd0",
+      "reaEvidence": "ev_4ddb7e4fa4ab75b0a45fde9ef9b84e0ed4c49b5fdf09c14521031d7229264482"
+    },
+    {
+      "purpose": "CheckComputeDataOnLoad",
+      "va": "0x10732cbb",
+      "endExclusive": "0x10732ce3",
+      "bytes": "83bee42000000074436a006a006a006a006a0051d9eed91c24e89150bdffc786e420000000000000",
+      "reaEvidence": "ev_c08a5609d3fd02c25062b4fc6ae51f5690a5d14d388d68897d7fbc7657c60126"
+    },
+    {
+      "purpose": "Update gates and matrix call",
+      "va": "0x10731d47",
+      "endExclusive": "0x10731d74",
+      "bytes": "8b0d08dcd811833900751b8b15e0dbd811833a007510833d5010c5100075078bcee8e8f1bdff8bcee8a14bbdff",
+      "reaEvidence": "ev_52899b4d053d582673167a238bb2fba5070afd274acab316bbbef7d82fee3c12"
+    },
+    {
+      "purpose": "Update geometry and postprocess gate",
+      "va": "0x10731d74",
+      "endExclusive": "0x10731dc0",
+      "bytes": "578b4514508b5d10538b4d0c5151d94508d91c248bcee8cb5bbdff8b551c52578b451450538b4d0c518bcee863e0bdff8b1508dcd811833a007511a1e0dbd81183380075078bcee8e15abdff",
+      "reaEvidence": "ev_5f970f0a755352f9c8aea3831d9edbac01d537e14390e732699d9e1f1182100e"
+    },
+    {
+      "purpose": "Layer matrix store",
+      "va": "0x1071cb79",
+      "endExclusive": "0x1071cb88",
+      "bytes": "8dbbfc030000b9100000008bf0f3a5",
+      "reaEvidence": "ev_e33c4f5091fb7ebe7e1c20de4585ec7e12122d834a91b27341385848dcb26382"
+    },
+    {
+      "purpose": "Render matrix copy",
+      "va": "0x10738271",
+      "endExclusive": "0x1073829a",
+      "bytes": "8b0969c9e80000008b75708db431fc0300008b0dc4c1d7118b89780500008d7c0108b910000000f3a5",
+      "reaEvidence": "ev_ff56e2995d2393cd8820da30d7393f6a66370899f18b9f2eedda24ef4c8ca47a"
+    },
+    {
+      "purpose": "FinishLoadTeleportMap also calls SWUpdate",
+      "va": "0x10598ba4",
+      "endExclusive": "0x10598ba9",
+      "bytes": "e82787d6ff",
+      "reaEvidence": "ev_9bd477d3abd6a58208efa7b0d2b744412c72491a817604069f41b4547eab54ef"
+    },
+    {
+      "purpose": "SWUpdate also calls CalcLayerTexCoords",
+      "va": "0x10732015",
+      "endExclusive": "0x1073201c",
+      "bytes": "8bcee8f948bdff",
+      "reaEvidence": "ev_0e5e55b308391875f4f700b5aac439a8f85de7b085d7548ed68191f7cb43a2fb"
+    }
+  ]
+}

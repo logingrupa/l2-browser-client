@@ -190,7 +190,7 @@ rows keyed `tile:<tileId>`, one per step, sorted by step.
 | `kind`, `schemaVersion`, `tileId` | `native-tile-chunk-runtime`, `1`, `XX_YY` |
 | `chunkId` | `chunk-<column>-<row>`, 0-based on the 4x4-sector grid |
 | `sectorRange` | `{firstColumn, lastColumn, firstRow, lastRow}`; `firstColumn` and `firstRow` are multiples of 4, 1 to 4 sectors per axis, and the chunk id is `chunk-<firstColumn / 4>-<firstRow / 4>`, so neighbouring chunks share an edge and never overlap |
-| `terrain` | `null` or `{resource, sha256, maskUvRule}`; `maskUvRule` is in the vocabulary (`extrapolated` outside the 20_20 capture) |
+| `terrain` | `null` or `{resource, sha256, maskUvRule}`; `maskUvRule` is in the vocabulary (base `verified`, the REA DB-13 UV-ALPHA seamless mask UV) |
 | `bsp`, `collision` | `null` or `{resource, sha256}`; collision is its own resource and is never fed by LOD |
 | `models` | Zero or more `{id, archive, archiveSha256, placements}`, archive `/l2/<archiveSha256>/asset.l2asset`, `placements` a non-empty list, no id twice; at most 1,024 models and 4,096 placements per chunk (15583d0, the browser reader bounds) |
 | `gaps` | Gap rows for the tile; a `null` terrain, bsp or collision needs a gap row for that step whose status is not `pass` |
@@ -231,7 +231,7 @@ source order.
 ### Tile manifest vocabulary
 
 The integration base sets are `TILE_RESOURCE_KINDS_BASE = ()` and
-`MASK_UV_RULES_BASE = ('extrapolated',)`. Every other kind and mask rule comes
+`MASK_UV_RULES_BASE = ('verified',)`. Every other kind and mask rule comes
 from the world-owned `recipes/world/tile-manifest-vocabulary.json`, which
 `load_tile_manifest_vocabulary` unions with the base sets:
 
@@ -243,7 +243,7 @@ from the world-owned `recipes/world/tile-manifest-vocabulary.json`, which
 - The validator requires the file. A missing file raises `TileManifestError`
   naming its path; there is no fallback. Importing the module reads no file.
 - Exactly these four keys. Either list may be empty. A string repeated inside
-  a list, or equal to a base entry (so `extrapolated` never appears in the
+  a list, or equal to a base entry (so `verified` never appears in the
   file), is refused.
 - Creator: plan 02-16 creates it as `{schemaVersion: 1, listVersion: 1,
   resourceKinds: [], maskUvRules: []}` before its first validation. No plan
