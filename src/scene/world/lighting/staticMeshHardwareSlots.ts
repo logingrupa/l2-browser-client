@@ -17,6 +17,7 @@ export const staticMeshHardwareGaps = {
   attenuationCache: "static-mesh-hardware-light-attenuation-cache",
   sunHourly: "static-mesh-hardware-sun-hourly-unresolved",
   dynamicLeavesCullingOff: "static-mesh-hardware-dynamic-leaves-culling-off",
+  dynamicLeavesOutdoorView: "static-mesh-hardware-dynamic-leaves-outdoor-view",
   dynamicSeedCapOrder: "static-mesh-hardware-dynamic-seed-cap-order-unresolved",
 } as const;
 

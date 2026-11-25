@@ -10,7 +10,7 @@ export interface HardwarePartitionSides {
   readonly back: boolean;
 }
 
-export type DynamicLightLeafSet = "visibility-walk" | "every-leaf-culling-off" | "every-leaf-no-frame";
+export type DynamicLightLeafSet = "visibility-walk" | "every-leaf-culling-off" | "every-leaf-outdoor-view" | "every-leaf-no-frame";
 
 const rootNode = 0;
 const backSide = 0;

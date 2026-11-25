@@ -191,6 +191,9 @@ export function bindStaticMeshLibraryMaterials(settings: StaticMeshLibrarySettin
   const pendingStreams = new Map<string, Promise<StaticMeshVertexStreams>>();
   const chunks = new Map<string, BoundStaticMeshChunk>();
   const pendingChunkTokens = new Map<string, object>();
+  function* everyHardwarePlacement() {
+    for (const chunk of chunks.values()) for (const lit of chunk.litPlacements) yield lit.hardware;
+  }
   const sourceObjectByMesh = new WeakMap<AbstractMesh, string | null>();
   let latchedFrame: StaticMeshHourlyLightingFrame | null = null, rebuildCount = 0, heldReason: string | null = null;
   const createdMaterial = async (programMaterialId: string, lighting: MaterialLighting, ambient: StaticMeshPlacementAmbient | null) => {
@@ -333,7 +336,7 @@ export function bindStaticMeshLibraryMaterials(settings: StaticMeshLibrarySettin
       chunks.delete(chunkId);
     },
     update(lightingDirty) {
-      settings.hardwareLighting.refresh([...chunks.values()].flatMap(chunk => chunk.litPlacements.map(lit => lit.hardware)));
+      settings.hardwareLighting.refresh(everyHardwarePlacement);
       if (!lightingDirty && latchedFrame !== null) return;
       latchFrame();
       for (const chunk of chunks.values()) for (const lit of chunk.litPlacements) colourPlacement(lit);

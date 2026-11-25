@@ -114,23 +114,43 @@ describe("static mesh hardware slots and bake", () => {
     expect(Array.from(diffuse.value.subarray(6, 9))).toEqual([0, 0, 0]);
   });
 
-  it("regathers on a computed frame whose reached leaves change and rewrites the bake only when the slots change", () => {
+  it("regathers on a computed frame whose reached leaves change, rewrites the bake only when the slots change and keeps the bake of a hidden receiver", () => {
     const scene = decodedScene(), writes: Float32Array[] = [];
     let frame: TileVisibilityFrame | null = null;
     const visibility: TileLightingVisibility = { frame: () => frame, partitionNodes: document.model, nodeRangeVisible: () => true, nodeRangeListed: () => true };
     const lighting = createStaticMeshHardwareLighting({ scene: { status: "resolved", value: scene }, visibility, colourOf });
     const placement = lighting.placement(wallExportIndex, true, referenceStreams(), diffuse => writes.push(diffuse));
+    const placements = () => [placement];
     expect(lighting.dynamicLeafSet()).toBe("every-leaf-no-frame");
     expect(placement.gaps).toContain(staticMeshHardwareGaps.dynamicLeavesCullingOff);
     expect(placement.slots).toEqual([123, 84, 55, 1]);
     frame = frameReaching([26]);
-    lighting.refresh([placement]);
+    lighting.refresh(placements);
     expect([lighting.dynamicLeafSet(), lighting.regatherCount(), writes.length, placement.gaps.includes(staticMeshHardwareGaps.dynamicLeavesCullingOff)])
       .toEqual(["visibility-walk", 1, 1, false]);
     frame = frameReaching([]);
-    lighting.refresh([placement]);
-    expect([lighting.regatherCount(), writes.length, placement.slots]).toEqual([2, 2, [102, 123, 84, 55]]);
-    lighting.refresh([placement]);
+    lighting.refresh(placements);
+    expect([lighting.regatherCount(), writes.length, placement.slots]).toEqual([1, 1, [123, 84, 55, 1]]);
+    frame = frameReaching([1]);
+    lighting.refresh(placements);
+    expect([lighting.regatherCount(), writes.length, placement.slots]).toEqual([2, 1, [123, 84, 55, 1]]);
+    lighting.refresh(placements);
     expect(lighting.regatherCount()).toBe(2);
+  });
+
+  it("labels an outdoor-view frame, which lists no reached leaves while culling is on, apart from culling off and relabels on a switch", () => {
+    const scene = decodedScene();
+    let frame: TileVisibilityFrame = { ...frameReaching([]), outdoorView: true, leafReached: null };
+    const visibility: TileLightingVisibility = { frame: () => frame, partitionNodes: document.model, nodeRangeVisible: () => true, nodeRangeListed: () => true };
+    const lighting = createStaticMeshHardwareLighting({ scene: { status: "resolved", value: scene }, visibility, colourOf });
+    const placement = lighting.placement(wallExportIndex, true, referenceStreams(), () => undefined);
+    expect([lighting.dynamicLeafSet(), placement.slots]).toEqual(["every-leaf-outdoor-view", [123, 84, 55, 1]]);
+    expect(placement.gaps).toContain(staticMeshHardwareGaps.dynamicLeavesOutdoorView);
+    expect(placement.gaps).not.toContain(staticMeshHardwareGaps.dynamicLeavesCullingOff);
+    frame = { ...frameReaching([]), culling: false, leafReached: null };
+    lighting.refresh(() => [placement]);
+    expect([lighting.dynamicLeafSet(), lighting.regatherCount()]).toEqual(["every-leaf-culling-off", 1]);
+    expect(placement.gaps).toContain(staticMeshHardwareGaps.dynamicLeavesCullingOff);
+    expect(placement.gaps).not.toContain(staticMeshHardwareGaps.dynamicLeavesOutdoorView);
   });
 });

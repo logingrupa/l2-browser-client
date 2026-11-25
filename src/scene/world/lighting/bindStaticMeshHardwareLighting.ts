@@ -18,10 +18,12 @@ export interface StaticMeshHardwarePlacement {
   readonly selectedInstance: boolean;
   readonly streams: StaticMeshVertexStreams;
   readonly writeDiffuse: (nativeRgb: Float32Array) => void;
+  readonly receiverLeaves: Int32Array;
+  readonly gatheredLeafReached: Uint8Array;
+  gatheredLeafSet: DynamicLightLeafSet;
   slots: readonly number[];
   gaps: readonly string[];
   reason: string | null;
-  reachedKey: string;
   baked: boolean;
 }
 
@@ -33,7 +35,7 @@ export interface StaticMeshHardwareProbe {
 
 export interface StaticMeshHardwareLighting {
   placement(exportIndex: number, selectedInstance: boolean, streams: StaticMeshVertexStreams, writeDiffuse: (nativeRgb: Float32Array) => void): StaticMeshHardwarePlacement;
-  refresh(placements: readonly StaticMeshHardwarePlacement[]): void;
+  refresh(placements: () => Iterable<StaticMeshHardwarePlacement>): void;
   dynamicLeafSet(): DynamicLightLeafSet;
   regatherCount(): number;
 }
@@ -45,24 +47,44 @@ interface LeafReach {
 }
 
 const everyLeaf = () => true;
+const noReceiverLeaves = new Int32Array(0);
 
 function leafReachOf(visibility: TileLightingVisibility | null): LeafReach {
   const frame = visibility?.frame() ?? null;
   if (frame === null) return { leafSet: "every-leaf-no-frame", frame, reached: everyLeaf };
   const { leafReached } = frame;
-  if (leafReached === null) return { leafSet: "every-leaf-culling-off", frame, reached: everyLeaf };
+  if (leafReached === null) return { leafSet: frame.outdoorView ? "every-leaf-outdoor-view" : "every-leaf-culling-off", frame, reached: everyLeaf };
   return { leafSet: "visibility-walk", frame, reached: leaf => leafReached[leaf] === 1 };
+}
+
+function leafSetGaps(leafSet: DynamicLightLeafSet): readonly string[] {
+  if (leafSet === "visibility-walk") return [];
+  return [leafSet === "every-leaf-outdoor-view" ? staticMeshHardwareGaps.dynamicLeavesOutdoorView : staticMeshHardwareGaps.dynamicLeavesCullingOff];
+}
+
+function visibleWithChangedReach(placement: StaticMeshHardwarePlacement, reach: LeafReach): boolean {
+  let anyReached = false, changed = placement.gatheredLeafSet !== reach.leafSet;
+  for (let position = 0; position < placement.receiverLeaves.length; position += 1) {
+    const reached = reach.reached(placement.receiverLeaves[position]!) ? 1 : 0;
+    anyReached ||= reached === 1;
+    changed ||= reached !== placement.gatheredLeafReached[position];
+  }
+  return anyReached && changed;
+}
+
+function recordGatheredReach(placement: StaticMeshHardwarePlacement, reach: LeafReach): void {
+  placement.gatheredLeafSet = reach.leafSet;
+  for (let position = 0; position < placement.receiverLeaves.length; position += 1) {
+    placement.gatheredLeafReached[position] = reach.reached(placement.receiverLeaves[position]!) ? 1 : 0;
+  }
 }
 
 const sameSlots = (left: readonly number[], right: readonly number[]) => left.length === right.length && left.every((slot, index) => slot === right[index]);
 
 export function createStaticMeshHardwareLighting(settings: StaticMeshHardwareLightingSettings): StaticMeshHardwareLighting {
   let lastFrame: TileVisibilityFrame | null = null, regathers = 0;
-  const reachedKeyOf = (exportIndex: number, reach: LeafReach) => {
-    if (settings.scene.status !== "resolved") return "";
-    const receiver = settings.scene.value.receivers.receivers.get(exportIndex);
-    return receiver ? Array.from(receiver.leaves, leaf => reach.reached(leaf) ? "1" : "0").join("") : "";
-  };
+  const receiverLeavesOf = (exportIndex: number) =>
+    settings.scene.status === "resolved" ? settings.scene.value.receivers.receivers.get(exportIndex)?.leaves ?? noReceiverLeaves : noReceiverLeaves;
   const unlitBy = (placement: StaticMeshHardwarePlacement, reason: string) => {
     placement.reason = reason;
     placement.slots = [];
@@ -71,13 +93,13 @@ export function createStaticMeshHardwareLighting(settings: StaticMeshHardwareLig
     placement.writeDiffuse(new Float32Array(placement.streams.nativePositions.length));
   };
   const light = (placement: StaticMeshHardwarePlacement, reach: LeafReach) => {
-    placement.reachedKey = reachedKeyOf(placement.exportIndex, reach);
+    recordGatheredReach(placement, reach);
     if (settings.scene.status !== "resolved") { unlitBy(placement, settings.scene.reason); return; }
     const scene = settings.scene.value;
     const slots = staticMeshHardwareSlotsOf(scene, placement.exportIndex, placement.selectedInstance, leaf => reach.reached(leaf));
     if (slots.status !== "resolved") { unlitBy(placement, slots.reason); return; }
     const exportIndices = slots.slots.map(slot => slot.exportIndex);
-    placement.gaps = [...slots.gaps, ...(reach.leafSet === "visibility-walk" ? [] : [staticMeshHardwareGaps.dynamicLeavesCullingOff])];
+    placement.gaps = [...slots.gaps, ...leafSetGaps(reach.leafSet)];
     if (placement.baked && placement.reason === null && sameSlots(exportIndices, placement.slots)) return;
     const diffuse = bakeStaticMeshHardwareDiffuse({ receiver: scene.receivers.receivers.get(placement.exportIndex)!, slots: slots.slots,
       nativePositions: placement.streams.nativePositions, nativeNormals: placement.streams.nativeNormals, colourOf: settings.colourOf });
@@ -89,7 +111,9 @@ export function createStaticMeshHardwareLighting(settings: StaticMeshHardwareLig
   };
   return {
     placement(exportIndex, selectedInstance, streams, writeDiffuse) {
-      const placement: StaticMeshHardwarePlacement = { exportIndex, selectedInstance, streams, writeDiffuse, slots: [], gaps: [], reason: null, reachedKey: "", baked: false };
+      const receiverLeaves = receiverLeavesOf(exportIndex);
+      const placement: StaticMeshHardwarePlacement = { exportIndex, selectedInstance, streams, writeDiffuse, receiverLeaves,
+        gatheredLeafReached: new Uint8Array(receiverLeaves.length), gatheredLeafSet: "every-leaf-no-frame", slots: [], gaps: [], reason: null, baked: false };
       light(placement, leafReachOf(settings.visibility));
       return placement;
     },
@@ -97,8 +121,8 @@ export function createStaticMeshHardwareLighting(settings: StaticMeshHardwareLig
       const reach = leafReachOf(settings.visibility);
       if (reach.frame === lastFrame) return;
       lastFrame = reach.frame;
-      for (const placement of placements) {
-        if (reachedKeyOf(placement.exportIndex, reach) === placement.reachedKey) continue;
+      for (const placement of placements()) {
+        if (!visibleWithChangedReach(placement, reach)) continue;
         regathers += 1;
         light(placement, reach);
       }
