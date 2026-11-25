@@ -30,7 +30,8 @@ from world.tile_manifest_step import build_tile_chunk_manifest, tile_store_files
 TILE_ID = '00_00'
 SOURCE_IDENTITY = {'path': f'maps/{TILE_ID}.unr', 'sha256': hashlib.sha256(b'synthetic bsp tile').hexdigest()}
 EVIDENCE = f'work/tile__{TILE_ID}/bsp/receipt.json'
-FLAGS = BspPolyFlags(visual_skip_mask=0x1 | 0x80 | 0x04000000, unlit_mask=0x00400000)
+NORMAL_PLAY_HIDDEN_SURFACE_FLAG = 0x2000
+FLAGS = BspPolyFlags(visual_skip_mask=0x1 | 0x80 | NORMAL_PLAY_HIDDEN_SURFACE_FLAG | 0x04000000, unlit_mask=0x00400000)
 MATERIAL = 'SyntheticTextures.Floor'
 OTHER_MATERIAL = 'syntheticTextures.Alpha'
 RECTANGLES = [ChunkRectangle('chunk-0-0', (0.0, 0.0), (1024.0, 1024.0)), ChunkRectangle('chunk-1-0', (1024.0, 0.0), (2048.0, 1024.0))]
@@ -237,7 +238,7 @@ class BspManifestTests(unittest.TestCase):
         self.assertEqual((manifest['bsp'], row['status'], row['reason']), (None, 'gap', 'bsp-chunk-without-nodes'))
 
     def test_the_step_version_is_pinned(self):
-        self.assertEqual(BSP_STEP_ALGORITHM_VERSION, 8)
+        self.assertEqual(BSP_STEP_ALGORITHM_VERSION, 9)
 
 
 def material_file(relative, payload):
@@ -301,7 +302,7 @@ class OracleBrushSubsetTests(unittest.TestCase):
                 return json.loads(payload)
         self.skipTest(f'the served store holds no source pinned by the oracle record {record["id"]}')
 
-    def test_the_generic_20_20_step_holds_the_brush397_and_brush610_nodes_at_their_native_positions(self):
+    def test_the_generic_20_20_step_draws_the_oracle_brush397_and_brush610_nodes_at_native_positions_unless_raw_flag_0x2000_hides_them(self):
         lock_record = read_tile_map_lock_record('20_20')
         _, product = sealed_bsp_chunks(ROOT, '20_20', lock_record)
         if product is None:
@@ -309,15 +310,16 @@ class OracleBrushSubsetTests(unittest.TestCase):
         from world.tile_chunk_plan import read_locked_map_package
         model = read_level_model(read_locked_map_package(REFERENCE_CLIENT, '20_20', lock_record)).model
         drawn = {entry['node'] for chunk in product['chunks'].values() for entry in chunk['nodeRanges']}
-        checked = 0
+        drawn_count, hidden_count = 0, 0
         for record in json.loads(ORACLE_PATH.read_text(encoding='utf-8'))['section']['bsp']:
             for node_range in self.served_source(record)['nodeRanges']:
                 node = model.nodes[node_range['node']]
                 positions = [list(model.points[model.verts[node.i_vert_pool + offset][0]]) for offset in range(node.num_vertices)]
-                self.assertIn(node_range['node'], drawn, record['id'])
                 self.assertEqual(positions, node_range['nativePositions'], record['id'])
-                checked += 1
-        self.assertEqual(checked, 10 + 1 + 1 + 8)
+                hidden = bool(model.surfs[node.i_surf].flags & NORMAL_PLAY_HIDDEN_SURFACE_FLAG)
+                self.assertEqual(node_range['node'] in drawn, not hidden, record['id'])
+                drawn_count, hidden_count = drawn_count + (not hidden), hidden_count + hidden
+        self.assertEqual((drawn_count, hidden_count), (1 + 1 + 1 + 8, 9))
 
 
 if __name__ == '__main__':

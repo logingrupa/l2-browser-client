@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "source": {
     "repository": "https://github.com/elberacasa/Lineage2Elbera",
     "commit": "12c9656e2f053b233ec3fd87056491a6a6da8b0c",
@@ -22,6 +22,24 @@
     {"name": "PF_PORTAL", "value": 67108864, "sourcePath": "tools/l2lib/ue2package.py", "sourceLine": 902, "visual": "skip", "diagnostic": true},
     {"name": "PF_ANTIPORTAL", "value": 134217728, "sourcePath": "tools/l2lib/ue2package.py", "sourceLine": 903, "visual": "draw", "diagnostic": true}
   ],
+  "normalPlayShowFlagSkip": {
+    "source": {
+      "item": "RM-41",
+      "file": "rm41.json",
+      "sha256": "ff6f2d0afceff538ef9a170bb29743552b433de3b5871eb4dc6563fe20626577",
+      "manifestSha256": "3ffbbc12483a95b234d267b24c314cd125e283166982e3db6f114c41365df808",
+      "engineSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08"
+    },
+    "function": "ProcessNode",
+    "address": "0x10689fd0",
+    "surfaceFlag": 8192,
+    "surfaceFlagTestAddress": "0x1068b692",
+    "showFlag": 2048,
+    "showFlagTestAddress": "0x1068b676",
+    "skipBranchAddress": "0x1068b680",
+    "normalPlayShowFlags": 860669964,
+    "normalPlayShowFlagsStoreAddresses": ["0x105c80e0", "0x10763ae9"]
+  },
   "rules": [
     {
       "id": "bsp.section-key",

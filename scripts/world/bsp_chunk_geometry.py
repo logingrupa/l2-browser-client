@@ -1,5 +1,6 @@
 import json
 import math
+import re
 from pathlib import Path
 from typing import NamedTuple
 
@@ -12,8 +13,11 @@ from world.gltf_builder import GltfBuilder
 from world.terrain_coordinates import f32
 
 BSP_POLY_FLAGS_PATH = Path(__file__).resolve().parents[2] / 'recipes' / 'world' / 'bsp-poly-flags.json'
-BSP_POLY_FLAGS_SCHEMA_VERSION = 1
+BSP_POLY_FLAGS_SCHEMA_VERSION = 2
 BSP_POLY_FLAG_FIELDS = frozenset({'name', 'value', 'sourcePath', 'sourceLine', 'visual', 'diagnostic'})
+SHOW_FLAG_SKIP_FIELDS = frozenset({'source', 'function', 'address', 'surfaceFlag', 'surfaceFlagTestAddress', 'showFlag', 'showFlagTestAddress',
+                                   'skipBranchAddress', 'normalPlayShowFlags', 'normalPlayShowFlagsStoreAddresses'})
+ENGINE_ADDRESS_PATTERN = re.compile(r'0x[0-9a-f]{8}')
 VISUAL_SKIP = 'skip'
 VISUAL_DRAW = 'draw'
 UNLIT_FLAG_NAME = 'PF_UNLIT'
@@ -57,14 +61,32 @@ class BspSurfaceMaterial(NamedTuple):
     program: object
 
 
+def is_flag_value(value):
+    return type(value) is int and 0 < value <= UNSIGNED_32_BIT_MASK
+
+
+def is_engine_address(value):
+    return isinstance(value, str) and ENGINE_ADDRESS_PATTERN.fullmatch(value) is not None
+
+
+def normal_play_show_flag_skip_mask(rule, path):
+    if not (isinstance(rule, dict) and set(rule) == SHOW_FLAG_SKIP_FIELDS and isinstance(rule['source'], dict)
+            and all(is_flag_value(rule[field]) for field in ('surfaceFlag', 'showFlag', 'normalPlayShowFlags'))
+            and all(is_engine_address(rule[field]) for field in ('address', 'surfaceFlagTestAddress', 'showFlagTestAddress', 'skipBranchAddress'))
+            and isinstance(rule['normalPlayShowFlagsStoreAddresses'], list) and rule['normalPlayShowFlagsStoreAddresses']
+            and all(is_engine_address(address) for address in rule['normalPlayShowFlagsStoreAddresses'])):
+        raise FormatError(f'BSP poly flag recipe normalPlayShowFlagSkip is invalid: {path}')
+    return rule['surfaceFlag'] if rule['normalPlayShowFlags'] & rule['showFlag'] else 0
+
+
 def load_bsp_poly_flags(path=BSP_POLY_FLAGS_PATH):
     document = json.loads(Path(path).read_text(encoding='utf-8'))
     if document.get('schemaVersion') != BSP_POLY_FLAGS_SCHEMA_VERSION or not isinstance(document.get('flags'), list):
         raise FormatError(f'BSP poly flag recipe must be schemaVersion {BSP_POLY_FLAGS_SCHEMA_VERSION} with a flags list: {path}')
-    skip_mask, unlit_mask, names = 0, 0, set()
+    skip_mask, unlit_mask, names = normal_play_show_flag_skip_mask(document.get('normalPlayShowFlagSkip'), path), 0, set()
     for row in document['flags']:
-        if not (isinstance(row, dict) and set(row) == BSP_POLY_FLAG_FIELDS and type(row['value']) is int
-                and 0 < row['value'] <= UNSIGNED_32_BIT_MASK and type(row['sourceLine']) is int and row['visual'] in (VISUAL_SKIP, VISUAL_DRAW)
+        if not (isinstance(row, dict) and set(row) == BSP_POLY_FLAG_FIELDS and is_flag_value(row['value'])
+                and type(row['sourceLine']) is int and row['visual'] in (VISUAL_SKIP, VISUAL_DRAW)
                 and row['diagnostic'] is True and row['name'] not in names):
             raise FormatError(f'BSP poly flag row is invalid: {row!r}')
         names.add(row['name'])
