@@ -7,9 +7,9 @@ import { colourModifierClass, finalBlendClass, walkModifierChain } from "./modif
 
 export type BlendSource = "final-blend" | "shader" | "texture" | "non-blending-root";
 
-export const shaderTwoSidedGateUnnamedReason = "shader-two-sided-gate-bit-unnamed";
+export const shaderTreatAsTwoSidedPassValueUntracedReason = "shader-treat-as-two-sided-pass-value-untraced";
 
-export type TwoSidedGap = typeof shaderTwoSidedGateUnnamedReason;
+export type TwoSidedGap = typeof shaderTreatAsTwoSidedPassValueUntracedReason;
 
 export interface ResolvedMaterialBlend {
   readonly status: "resolved";
@@ -163,14 +163,22 @@ function materialChainOf(program: MaterialProgram, initial: ModifierWalk): Mater
   return { blendNode: firstFinalBlend ?? end.node, terminal: end.node, walk: foldModifierWalk(modifiers, initial) };
 }
 
-function chainPassTwoSided({ terminal, walk }: MaterialChain): boolean {
-  if (terminal.class === shaderClass) return walk.colourModifierSeen || walk.finalBlendSeen ? walk.twoSided : optionalBoolean(terminal, "TwoSided") ?? false;
+function bareShaderTreatsAsTwoSided({ terminal, walk }: MaterialChain): boolean {
+  return terminal.class === shaderClass && !walk.colourModifierSeen && !walk.finalBlendSeen && optionalBoolean(terminal, "TreatAsTwoSided") === true;
+}
+
+function chainPassTwoSided(chain: MaterialChain): boolean {
+  const { terminal, walk } = chain;
+  if (terminal.class === shaderClass) {
+    if (walk.colourModifierSeen || walk.finalBlendSeen || bareShaderTreatsAsTwoSided(chain)) return walk.twoSided;
+    return optionalBoolean(terminal, "TwoSided") ?? false;
+  }
   if (terminal.class === textureClass) return walk.twoSided || (optionalBoolean(terminal, "bTwoSided") ?? false);
   return walk.twoSided;
 }
 
-function chainTwoSidedGap({ terminal, walk }: MaterialChain): TwoSidedGap | null {
-  return terminal.class === shaderClass && !walk.colourModifierSeen && !walk.finalBlendSeen ? shaderTwoSidedGateUnnamedReason : null;
+function chainTwoSidedGap(chain: MaterialChain): TwoSidedGap | null {
+  return bareShaderTreatsAsTwoSided(chain) ? shaderTreatAsTwoSidedPassValueUntracedReason : null;
 }
 
 function isUnresolved(chain: MaterialChain | UnresolvedMaterialBlend): chain is UnresolvedMaterialBlend {

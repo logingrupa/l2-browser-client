@@ -19,7 +19,7 @@ import {
   joinStaticMeshSlot, parseStaticMeshMaterialsListing, staticMeshMaterialsResourceAbsentReason, staticMeshSlotMaterialNoneReason,
   staticMeshSlotMaterialUnlistedReason,
 } from "../../src/scene/world/staticMeshLibraryMaterials";
-import { shaderTwoSidedGateUnnamedReason } from "../../src/materials/ue2/model/blendTable";
+import { shaderTreatAsTwoSidedPassValueUntracedReason } from "../../src/materials/ue2/model/blendTable";
 import {
   enumValue, field, nodeReference, programOf, reviewedNode, swatchTextureNode, swatchTexturePng, syntheticSwatchProgram, syntheticUnportedProgram, textureImageFor,
   type FixtureProgram,
@@ -163,15 +163,15 @@ describe("static mesh slots through the UE2 material library", () => {
     binding.dispose();
   });
 
-  it("names the unnamed Shader TwoSided gate bit on a compiled slot whose root is a bare Shader", async () => {
+  it("names the untraced TreatAsTwoSided pass value on a compiled slot whose bare Shader root authors it", async () => {
     const f = slotMeshes([portedEntry.sourceObject]);
     const bareShader = programOf("Synthetic.Shader", [reviewedNode("Synthetic.Shader", "Engine.Shader", [field("Diffuse", nodeReference("Synthetic.Texture")),
-      field("OutputBlending", enumValue(0, "OB_Normal")), field("TwoSided", true)]), swatchTextureNode("Synthetic.Texture", swatchImage)]);
+      field("OutputBlending", enumValue(0, "OB_Normal")), field("TwoSided", true), field("TreatAsTwoSided", true)]), swatchTextureNode("Synthetic.Texture", swatchImage)]);
     const binding = bindStaticMeshLibraryMaterials(librarySettings(f, { listing: parsed, gap: null },
       { loadProgram: vi.fn(async (materialId: string) => loadedProgram(materialId, bareShader)) }));
     await binding.addChunk("chunk-0-0", onePlacementPerMesh(f.meshes));
     expect(binding.inspection().slots).toEqual([{ sourceObject: portedEntry.sourceObject, status: "library-compiled", programMaterialId: portedProgramSha256,
-      reasons: [shaderTwoSidedGateUnnamedReason], meshes: 1 }]);
+      reasons: [shaderTreatAsTwoSidedPassValueUntracedReason], meshes: 1 }]);
     binding.dispose();
   });
 

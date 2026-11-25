@@ -6,7 +6,7 @@ import fixturesText from "../fixtures/environment/bsp-cull-rm31-fixtures.json?ra
 import { bspAmbientUniformName } from "../../src/materials/ue2/babylon/fragmentChain";
 import type { LoadedNativeMaterial } from "../../src/materials/ue2/babylon/loadNativeMaterial";
 import { createNativeMaterial } from "../../src/materials/ue2/babylon/material";
-import { shaderTwoSidedGateUnnamedReason } from "../../src/materials/ue2/model/blendTable";
+import { shaderTreatAsTwoSidedPassValueUntracedReason } from "../../src/materials/ue2/model/blendTable";
 import { parseMaterialProgram } from "../../src/materials/ue2/model/materialProgram";
 import { compileMaterialStagePlan, type CompiledMaterialStagePlan } from "../../src/materials/ue2/model/stagePlan";
 import { BSP_DRAW_CULL_CONSTANTS } from "../../src/scene/world/bspVisibility/core/bspDrawCullMode";
@@ -41,6 +41,8 @@ function loadedProgram(root: string, nodes: FixtureProgramNode[]): { loaded: Loa
 
 const twoSidedShader = () => loadedProgram("Synthetic.Shader", [reviewedNode("Synthetic.Shader", "Engine.Shader", [field("Diffuse", nodeReference("Synthetic.Texture")),
   field("OutputBlending", enumValue(0, "OB_Normal")), field("TwoSided", true)])]);
+const treatedAsTwoSidedShader = () => loadedProgram("Synthetic.Shader", [reviewedNode("Synthetic.Shader", "Engine.Shader", [field("Diffuse", nodeReference("Synthetic.Texture")),
+  field("OutputBlending", enumValue(0, "OB_Normal")), field("TwoSided", true), field("TreatAsTwoSided", true)])]);
 const colourModifierUnderFinalBlend = () => loadedProgram("Synthetic.Blend", [reviewedNode("Synthetic.Blend", "Engine.FinalBlend", [
   field("Material", nodeReference("Synthetic.Modifier")), field("FrameBufferBlending", enumValue(0, "FB_Overwrite"))]),
   reviewedNode("Synthetic.Modifier", "Engine.ColorModifier", [field("Material", nodeReference("Synthetic.Texture")), field("Color", rawStruct("Color", "11223344"), "authored", "raw"),
@@ -87,9 +89,11 @@ describe("BSP section draw (RM-31)", () => {
     expect(sunDraw.reasons).toEqual(["d3d-device-live-state"]);
   });
 
-  it("names the unnamed Shader TwoSided gate bit while a bare Shader section keeps its own TwoSided, not once the wrapper wipes it in every node", () => {
-    expect(drawOf(twoSidedShader(), sectionPlan(0, [], 2)).reasons).toContain(shaderTwoSidedGateUnnamedReason);
-    expect(drawOf(twoSidedShader(), sectionPlan(0, [0, 1], 2)).reasons).not.toContain(shaderTwoSidedGateUnnamedReason);
+  it("names the untraced TreatAsTwoSided pass value on a bare Shader section that authors it, not once the wrapper wipes it in every node", () => {
+    expect(drawOf(twoSidedShader(), sectionPlan(0, [], 2)).reasons).not.toContain(shaderTreatAsTwoSidedPassValueUntracedReason);
+    expect(drawOf(treatedAsTwoSidedShader(), sectionPlan(0, [], 2)).reasons).toContain(shaderTreatAsTwoSidedPassValueUntracedReason);
+    expect(onlyNodeSet(drawOf(treatedAsTwoSidedShader(), sectionPlan(0, [], 2)))).toMatchObject({ cullsWithScene: true });
+    expect(drawOf(treatedAsTwoSidedShader(), sectionPlan(0, [0, 1], 2)).reasons).not.toContain(shaderTreatAsTwoSidedPassValueUntracedReason);
   });
 
   it("splits a mixed section into a wrapped sun-zone node set with the wrapper cull and a raw node set with the raw cull, as 0x1066ae65 does per node", () => {
@@ -100,7 +104,7 @@ describe("BSP section draw (RM-31)", () => {
       { sunZone: false, cullsWithScene: false, nodes: [0, 3], options: { cull: "none", colourModifierStage: { sunZoneAmbient: false } } }]);
     expect(mixed.indexRuns).toEqual([{ nodeSet: 1, firstIndex: 0, indexCount: 6 }, { nodeSet: 0, firstIndex: 6, indexCount: 12 },
       { nodeSet: 1, firstIndex: 18, indexCount: 6 }]);
-    expect(mixed.reasons).toEqual([shaderTwoSidedGateUnnamedReason, "d3d-device-live-state"]);
+    expect(mixed.reasons).toEqual(["d3d-device-live-state"]);
   });
 
   it("splits a mixed ColorModifier-rooted section into node sets that differ only in cull, with no wrapper stage", () => {
