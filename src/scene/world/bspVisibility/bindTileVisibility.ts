@@ -1,4 +1,5 @@
 import type { VariableInfo } from "../../../ui/devSheet/types";
+import type { HardwarePartitionNodes } from "../lighting/staticMeshHardwareDynamicLightLeaves";
 import type { ResidencyDrawLimitRule } from "../worldResidencyRing";
 import type { BspVisibilityLimitRule } from "./bspVisibilityRules";
 import { indexNone } from "./core/bspNodeArrays";
@@ -83,6 +84,7 @@ export type TileVisibilityInspection = BoundTileVisibilityInspection | TileVisib
 
 export interface TileVisibilityBinding {
   frame(): TileVisibilityFrame | null;
+  readonly partitionNodes: HardwarePartitionNodes;
   memberVisible(exportIndex: number): boolean;
   nodeRangeVisible(chunkOrdinal: number, node: number): boolean;
   nodeRangeListed(chunkOrdinal: number, node: number): boolean;
@@ -169,6 +171,7 @@ export function bindTileVisibility(input: TileVisibilityBindingInput): TileVisib
   const stopFrames = view.onFrame(step);
   return {
     frame: () => latest,
+    partitionNodes: model,
     memberVisible(exportIndex) {
       const member = memberByExportIndex.get(exportIndex);
       return member === undefined || latest === null || latest.memberVisible[member] === 1;

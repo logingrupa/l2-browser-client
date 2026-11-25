@@ -1,8 +1,10 @@
 import type { TileVisibilityFrame } from "../bspVisibility/core/tileVisibilityFrame";
+import type { HardwarePartitionNodes } from "./staticMeshHardwareDynamicLightLeaves";
 import type { LightmapSectionPlan } from "./tileLightmapSections";
 
 export interface TileLightingVisibility {
   frame(): TileVisibilityFrame | null;
+  readonly partitionNodes: HardwarePartitionNodes;
   nodeRangeVisible(chunkOrdinal: number, node: number): boolean;
   nodeRangeListed(chunkOrdinal: number, node: number): boolean;
 }

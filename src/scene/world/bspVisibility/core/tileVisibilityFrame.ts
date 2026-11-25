@@ -25,6 +25,7 @@ export interface TileVisibilityFrame {
   readonly sectionVisible: Uint8Array;
   readonly rangeVisible: Uint8Array;
   readonly memberVisible: Uint8Array;
+  readonly leafReached: Uint8Array | null;
   readonly terrainVisible: boolean;
   readonly translucentOrder: ReadonlyMap<number, Int32Array>;
 }
@@ -43,6 +44,7 @@ interface CullingResult {
   readonly sectionVisible: Uint8Array;
   readonly rangeVisible: Uint8Array;
   readonly memberVisible: Uint8Array;
+  readonly leafReached: Uint8Array | null;
   readonly sharedSky: SharedSkyTrigger;
 }
 
@@ -70,20 +72,20 @@ function cullTile(model: BspVisibilityModel, camera: Vector3, location: ZoneLoca
   if (location.leaf === indexNone) {
     const outdoor = outdoorViewSections(model, outdoorZones);
     return { outdoorView: true, visibleZones: outdoorZones, openedPortalCount: 0, sectionVisible: outdoor.sectionVisible, rangeVisible: outdoor.rangeVisible,
-      memberVisible: gateMembers(model, camera, outdoorZones, outdoor.leafVisible, limits),
+      memberVisible: gateMembers(model, camera, outdoorZones, outdoor.leafVisible, limits), leafReached: null,
       sharedSky: walkVisibleSections(model, camera, location.zone, zoneSetOf(location.zone), frustum, walkRules.selector) };
   }
   const { visibleZones, openedPortalCount } = expandThroughPortals(model, camera, seedZoneSet(model, location), frustum, limits);
   const walked = walkVisibleSections(model, camera, location.zone, visibleZones, frustum, walkRules.selector);
   return { outdoorView: false, visibleZones, openedPortalCount, sectionVisible: walked.sectionVisible, rangeVisible: walked.rangeVisible,
-    memberVisible: gateMembers(model, camera, visibleZones, walked.leafVisible, limits), sharedSky: walked };
+    memberVisible: gateMembers(model, camera, visibleZones, walked.leafVisible, limits), leafReached: walked.leafReached, sharedSky: walked };
 }
 
 function everythingVisible(model: BspVisibilityModel, camera: Vector3, location: ZoneLocation, frustum: NativeViewFrustum, walkRules: BspWalkRules):
   CullingResult {
   return { outdoorView: false, visibleZones: zoneSetOfAllZones(model.zoneCount), openedPortalCount: 0,
     sectionVisible: new Uint8Array(model.sections.count).fill(1), rangeVisible: new Uint8Array(model.ranges.count).fill(1),
-    memberVisible: new Uint8Array(model.members.count).fill(1),
+    memberVisible: new Uint8Array(model.members.count).fill(1), leafReached: null,
     sharedSky: walkVisibleSections(model, camera, location.zone, zoneSetOf(location.zone), frustum, walkRules.selector) };
 }
 
@@ -100,7 +102,7 @@ export function computeTileVisibilityFrame(model: BspVisibilityModel, translucen
     visibleZoneCount: zoneSetMembers(result.visibleZones, model.zoneCount).length, openedPortalCount: result.openedPortalCount,
     sharedSkyTriggerNode: result.sharedSky.triggerNode, sharedSkyOtherZoneCandidates: result.sharedSky.otherZoneCandidates,
     sectionVisible: result.sectionVisible, rangeVisible: result.rangeVisible,
-    memberVisible: result.memberVisible,
+    memberVisible: result.memberVisible, leafReached: result.leafReached,
     terrainVisible: !culling || !isEmptyZoneSet(zoneSetIntersection(result.visibleZones, outdoorZones)),
     translucentOrder: orderTranslucentSections(model, camera, visibleTranslucentRanges) };
 }

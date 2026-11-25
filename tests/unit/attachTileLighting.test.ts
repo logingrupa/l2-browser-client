@@ -19,6 +19,7 @@ import { sourcePositionToWorld } from "../../src/world/sourceFrame";
 import { frameInZone } from "../support/fogWorkedCaseFixture";
 import { provideDayNightTimeOfDay } from "../support/worldTimeOfDayFixture";
 import { staticMeshPlacementSurfacesFixture } from "../support/staticMeshPlacementFixture";
+import { emptyPartitionNodes } from "../support/emptyPartitionNodes";
 
 vi.mock("../../src/scene/world/lighting/loadTileLighting", async () => {
   const { tileLightingModel } = await import("../support/tileLightingFixture");
@@ -93,7 +94,7 @@ describe("attachTileLighting", () => {
     expect(unplacedEnvironment.skyFog).toEqual({ route: "inherit-level", fog: unplacedEnvironment.fog });
     unplaced.dispose();
     provideFogReferencePawn(scene, { position: () => sourcePositionToWorld({ x: 28491.390625 + 3500, y: 110465.5, z: -1361.5125732421875 }) });
-    const visibilityInDistanceFogZone = { frame: () => frameInZone(1), nodeRangeVisible: () => true, nodeRangeListed: () => true };
+    const visibilityInDistanceFogZone = { frame: () => frameInZone(1), partitionNodes: emptyPartitionNodes, nodeRangeVisible: () => true, nodeRangeListed: () => true };
     const placed = await attachTileLighting(scene, lightingTileManifest(), visibilityInDistanceFogZone, new AbortController().signal);
     const placedEnvironment = (placed.inspection() as TileLightingRuntimeInspection).cameraEnvironment;
     expect(placedEnvironment.gaps).not.toContain(cameraEnvironmentGaps.fogInfoReferencePawnAbsent);

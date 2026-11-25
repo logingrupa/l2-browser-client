@@ -28,6 +28,13 @@ describe("portal walk", () => {
     expect([...frame.rangeVisible]).toEqual([1, 1, 0]);
   });
 
+  it("reports the leaves the culled walk reaches for the dynamic light lists, and none with culling off or in the outdoor view", () => {
+    const reached = culledFrame(pose(-500)).leafReached!;
+    expect(reached.length).toBe(model.leafCount);
+    expect(reached.some(flag => flag === 1)).toBe(true);
+    expect(computeTileVisibilityFrame(model, new Map(), pose(-500), false, mostVisible, committedBspWalkRules).leafReached).toBeNull();
+  });
+
   it("closes the portal when the view turns away from it", () => {
     expect(visibleZones(pose(-500, facingNegativeX))).toEqual([threeRoomZones.camera]);
     expect([...culledFrame(pose(-500, facingNegativeX)).sectionVisible]).toEqual([0, 0]);
@@ -58,7 +65,7 @@ describe("portal walk", () => {
     const payload = threeRoomVisibilityPayload(arrays);
     const solidModel = decodeBspVisibility(payload.assetRecord, payload.payloadBytes);
     const frame = computeTileVisibilityFrame(solidModel, new Map(), pose(2500), true, mostVisible, committedBspWalkRules);
-    expect(frame).toMatchObject({ cameraLeaf: -1, cameraZone: threeRoomZones.behindWall, outdoorView: true, terrainVisible: true });
+    expect(frame).toMatchObject({ cameraLeaf: -1, cameraZone: threeRoomZones.behindWall, outdoorView: true, terrainVisible: true, leafReached: null });
     expect(zoneSetMembers(frame.visibleZones, solidModel.zoneCount)).toEqual([threeRoomZones.outside]);
     expect([...frame.sectionVisible]).toEqual([0, 0]);
     expect([...frame.rangeVisible]).toEqual([0, 0, 0]);

@@ -16,7 +16,9 @@ export interface SharedSkyTrigger {
   readonly otherZoneCandidates: number;
 }
 
-export interface WalkedSections extends VisibleSections, SharedSkyTrigger {}
+export interface WalkedSections extends VisibleSections, SharedSkyTrigger {
+  readonly leafReached: Uint8Array;
+}
 
 const frontSide = 1;
 
@@ -38,7 +40,7 @@ export function walkVisibleSections(model: BspVisibilityModel, eye: Vector3, sce
     },
   });
   const leafVisible = Uint8Array.from(leafReached, (reached, leaf) => reached === 1 && zoneSetHas(visibleZones, model.leafZone[leaf]!) ? 1 : 0);
-  return { sectionVisible, rangeVisible, leafVisible, triggerNode, otherZoneCandidates };
+  return { sectionVisible, rangeVisible, leafVisible, leafReached, triggerNode, otherZoneCandidates };
 }
 
 export function outdoorViewSections(model: BspVisibilityModel, outdoorZones: ZoneSet): VisibleSections {

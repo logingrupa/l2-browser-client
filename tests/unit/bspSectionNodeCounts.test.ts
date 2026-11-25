@@ -2,12 +2,13 @@ import { describe, expect, it } from "vitest";
 import type { BspSectionDraw } from "../../src/scene/world/lighting/bspSectionDraw";
 import { sectionNodeCountsOf, wrappedSunNodesInFrame } from "../../src/scene/world/lighting/bspSectionNodeCounts";
 import type { TileLightingVisibility } from "../../src/scene/world/lighting/tileLightingVisibility";
+import { emptyPartitionNodes } from "../support/emptyPartitionNodes";
 
 const wrappedDraw = (wrappedSunNodes: readonly number[]): BspSectionDraw => ({ options: { cull: "clockwise", colourModifierStage: { modulation: "modulate2x",
   sunZoneAmbient: wrappedSunNodes.length > 0 } }, cullsWithScene: true, sunNodes: "some-nodes", sunVertexWeights: null, wrappedSunNodes, reasons: [] });
 
 const visibilityShowing = (visibleNodes: readonly number[]): TileLightingVisibility => ({
-  frame: () => null, nodeRangeVisible: (_chunkOrdinal, node) => visibleNodes.includes(node), nodeRangeListed: () => true,
+  frame: () => null, partitionNodes: emptyPartitionNodes, nodeRangeVisible: (_chunkOrdinal, node) => visibleNodes.includes(node), nodeRangeListed: () => true,
 });
 
 describe("BSP section node counts", () => {

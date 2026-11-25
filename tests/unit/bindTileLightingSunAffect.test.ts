@@ -22,6 +22,7 @@ import { fixtureNumber, readHourlyLightingFixtures } from "../support/hourlyLigh
 import { inThreadLightmapRebuild, planSectionsWithoutComposition } from "../support/lightmapRebuildFixture";
 import { swatchTexturePng, syntheticSwatchProgram, textureImageFor } from "../support/materialProgramFixture";
 import { hourSetSlotCount, sharedSectionArrays, sharedSectionShelteredNode, sharedSectionSunNode, tileLightingPayload } from "../support/tileLightingFixture";
+import { emptyPartitionNodes } from "../support/emptyPartitionNodes";
 
 const sections: NativeBspSection[] = [
   { primitive: 0, material: "Synthetic.Shared", unlit: false, lightmap: 0, nativeRenderSection: 0, translucent: false },
@@ -68,13 +69,13 @@ function environmentAtHour(hour: number): WorldEnvironmentSample {
 
 function visibilityFrame(culling: boolean): TileVisibilityFrame {
   return { culling, cameraLeaf: 0, cameraZone: 0, outdoorView: false, visibleZones: emptyZoneSet, visibleZoneCount: 0, openedPortalCount: 0, sharedSkyTriggerNode: -1, sharedSkyOtherZoneCandidates: 0,
-    sectionVisible: new Uint8Array(0), rangeVisible: new Uint8Array(0), memberVisible: new Uint8Array(0), terrainVisible: true, translucentOrder: new Map() };
+    sectionVisible: new Uint8Array(0), rangeVisible: new Uint8Array(0), memberVisible: new Uint8Array(0), leafReached: null, terrainVisible: true, translucentOrder: new Map() };
 }
 
 function visibilityStub(listedChunkOrdinal: number): VisibilityStub {
   const stub: VisibilityStub = { visibleNodes: new Set(), listedNodes: new Set([sharedSectionSunNode, sharedSectionShelteredNode, 11, 12]),
     frame: visibilityFrame(true), visibility: {
-      frame: () => stub.frame,
+      frame: () => stub.frame, partitionNodes: emptyPartitionNodes,
       nodeRangeVisible: (chunkOrdinal, node) => stub.frame === null || (chunkOrdinal === listedChunkOrdinal && stub.visibleNodes.has(node)),
       nodeRangeListed: (chunkOrdinal, node) => chunkOrdinal === listedChunkOrdinal && stub.listedNodes.has(node),
     } };
