@@ -1,6 +1,4 @@
-import type { Vector3 } from "../../shared/math/vector3";
 import { HOURLY_LIGHTING_CONSTANTS } from "./hourlyLightingEngineConstants";
-import { sunlightSampleIntensity } from "./lightSampleIntensity";
 import { bgrOf, fColorFromPlane, saturatingAddBgr, saturatingAddBgra, type BgraBytes, type BgrBytes } from "./nativeColourBytes";
 import { ENVIRONMENT_ENGINE_CONSTANTS } from "./nativeEnvironmentEngineConstants";
 import type { NativePlane } from "./nativePlane";
@@ -46,10 +44,6 @@ export function staticMeshVertexVisible(visibilityMask: Uint8Array, vertexIndex:
     throw new RangeError(`Static mesh vertex ${vertexIndex} is outside the ${visibilityMask.length}-byte visibility mask.`);
   }
   return ((maskByte >> (vertexIndex % bitsPerByte)) & 1) === 1;
-}
-
-export function staticMeshSampleIntensity(worldNormal: Vector3, lightDirection: Vector3): number {
-  return sunlightSampleIntensity([lightDirection.x, lightDirection.y, lightDirection.z], [worldNormal.x, worldNormal.y, worldNormal.z]);
 }
 
 export function staticMeshHourlyEntryContributions(blend: HourlyKeyBlend, previousContributes: boolean, nextContributes: boolean):

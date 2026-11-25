@@ -216,8 +216,8 @@ export function bindTerrainVertexLighting(inputs: TerrainVertexLightingInputs): 
   let latched: LatchedTerrainLighting | null = null, hourlyTable: HourlyColourTable | null = null, heldReason: string | null = null, rebuildCount = 0, rebuildAttempted = false;
   const groups: TerrainSectorGroups = colours?.groupLights.groups ?? [];
   const sectorNotes: TerrainSectorGroupNotes = colours?.groupLights.sectorNotes ?? [];
-  const writeMeshColours = (keyed: KeyedTerrainMesh, finalBgra: Uint8Array, groupsChanged: boolean) => {
-    if (groupsChanged || !meshGroupGaps.has(keyed)) meshGroupGaps.set(keyed, terrainMeshGroupGap(keyed, groups));
+  const writeMeshColours = (keyed: KeyedTerrainMesh, finalBgra: Uint8Array, groupResolutionChanged: boolean) => {
+    if (groupResolutionChanged || !meshGroupGaps.has(keyed)) meshGroupGaps.set(keyed, terrainMeshGroupGap(keyed, groups));
     if (meshGroupGaps.get(keyed) === null) writeTerrainMeshDiffuse(keyed, finalBgra, groups);
   };
   const hold = (store: TerrainVertexColourStore, reason: string) => {
@@ -235,9 +235,9 @@ export function bindTerrainVertexLighting(inputs: TerrainVertexLightingInputs): 
     heldReason = null;
     rebuildCount += 1;
     const coloursChanged = colours.store.rebuild(hourlyTable.hourly, latched);
-    const groupsChanged = colours.groupLights.refresh();
-    if (!coloursChanged && !groupsChanged) return;
-    for (const chunk of chunks.values()) for (const keyed of chunk.keyedMeshes) writeMeshColours(keyed, colours.store.finalBgra, groupsChanged);
+    const groupChanges = colours.groupLights.refresh();
+    if (!coloursChanged && !groupChanges.recordsChanged) return;
+    for (const chunk of chunks.values()) for (const keyed of chunk.keyedMeshes) writeMeshColours(keyed, colours.store.finalBgra, groupChanges.resolutionChanged);
     colours.store.advanceRevision();
   };
   const colouredMeshesOf = () => [...chunks.values()].flatMap(chunk => chunk.keyedMeshes).filter(keyed => meshGroupGaps.get(keyed) === null);

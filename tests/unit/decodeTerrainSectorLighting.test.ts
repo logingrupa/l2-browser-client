@@ -56,6 +56,12 @@ describe("decodeTerrainSectorLighting", () => {
       /TSEC.offset\[0\] = 8 is not a seamless sector offset/],
     ["an offset past the edge sector", () => replaceArray(sector20Arrays(), "TSEC.offset", [256, ...valuesOf(sector20Arrays(), "TSEC.offset").slice(1)]),
       /TSEC.offset\[0\] = 256/],
+    ["a world box that misses a value", () => replaceArray(sector20Arrays(), "TSEC.worldBox", valuesOf(sector20Arrays(), "TSEC.worldBox").slice(1)),
+      /TSEC.worldBox holds 1535 values for 256 sectors/],
+    ["a world box whose minimum lies above its maximum", () => {
+      const boxes = valuesOf(sector20Arrays(), "TSEC.worldBox");
+      return replaceArray(sector20Arrays(), "TSEC.worldBox", [boxes[3]! + 1, ...boxes.slice(1)]);
+    }, /TSEC.worldBox of serialized sector 0 holds minimum .* above maximum .* on axis 0/],
     ["a repeated offset", () => replaceArray(sector20Arrays(), "TSEC.offset", [16, 0, ...valuesOf(sector20Arrays(), "TSEC.offset").slice(2)]),
       /TSEC.offset \(16, 0\) repeats/],
     ["lit vertex rows that miss a masked vertex", () => {

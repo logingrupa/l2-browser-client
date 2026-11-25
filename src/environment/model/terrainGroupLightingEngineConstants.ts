@@ -3,7 +3,7 @@ import { confirmedInterludeConstantRow } from "../../shared/referenceConstant";
 const terrainGroupsReport = "DB-22 terrain-groups.json dee35552 (REA commit 4c987759)";
 const fillLightsReport = "DB-22 fill-lights.json ca55679a (REA commit 4c987759)";
 const materialStateReport = "DB-22 material-state.json 457b7a83 and live-20_21.json efcb5b71 (REA commit 4c987759)";
-const ambientReport ="DB-22 ambient-writer.json 6cdde087, live-20_20.json 27b65d7a and live-20_21.json efcb5b71 (REA commit 4c987759)";
+const ambientReport = "DB-22 ambient-writer.json 6cdde087, live-20_20.json 27b65d7a and live-20_21.json efcb5b71 (REA commit 4c987759)";
 
 export const TERRAIN_GROUP_LIGHTING_CONSTANTS = {
   groupSlotLimit: confirmedInterludeConstantRow("terrain-group-lighting.group-slot-limit", 8,

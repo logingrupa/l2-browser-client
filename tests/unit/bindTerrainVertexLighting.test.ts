@@ -9,6 +9,7 @@ import { terrainSectorBoundaryColourSplitReason } from "../../src/scene/world/li
 import { decodeTileLighting } from "../../src/scene/world/lighting/decodeTileLighting";
 import type { HourlyLightingInputs } from "../../src/scene/world/lighting/decodeHourlyLightingInputs";
 import type { NativePlane } from "../../src/environment/model/nativePlane";
+import type { RebuildFieldResult } from "../../src/scene/world/lighting/rebuildFieldReaders";
 import { rebuildLevelBrightness, type RebuildLightEnvironment } from "../../src/scene/world/lighting/rebuildShadowLights";
 import { terrainSampleKeysUnstagedReason } from "../../src/scene/world/lighting/terrainMeshSectorVertices";
 import {
@@ -299,6 +300,32 @@ describe("bindTerrainVertexLighting DB-22 sector group DIFFUSE", () => {
     expect(Array.from(mesh.getVerticesData(VertexBuffer.ColorKind)!)).not.toEqual(coloursOfFirstLight);
     binding.update(true, () => hourlyEnvironmentAt(12));
     expect([writes(), binding.colourSource.revision]).toEqual([2, 2]);
+  });
+
+  it("checks the mesh group gap again only when a sector group changes its resolution, not when only a light colour changes", () => {
+    const hourly = tileWithLights([groupLightRecord("Engine.Light", { Location: { X: 16500, Y: 16500, Z: 400 } })]);
+    const candidates = gatherTerrainGroupLights(hourly.lightActors.lights);
+    let lightColour: RebuildFieldResult<NativePlane> = { status: "resolved", value: [0.001, 0.002, 0.003, 1] };
+    const groupLights: TerrainGroupLightSource = { candidateCount: candidates.length, bindSectors(worldBoxes) {
+      const sectorGroups = bindTerrainSectorGroups(candidates, worldBoxes);
+      return { groups: sectorGroups.groups, sectorNotes: sectorGroups.sectorNotes, refresh: () => sectorGroups.refresh(() => lightColour) };
+    } };
+    const binding = bindTerrainVertexLighting({ intensityMaps: hourly.terrainIntensityMaps, sectorLighting: hourly.terrainSectorLighting,
+      resolveLight: terrainStaticLightResolver(hourly.lightActors, rebuildEnvironmentAtHourSix), groupLights });
+    const mesh = withNativeStream(probeMesh());
+    const streamChecks = vi.spyOn(mesh, "isVerticesDataPresent");
+    const groupGapChecks = () => streamChecks.mock.calls.filter(([kind]) => kind === VertexBuffer.PositionKind).length;
+    binding.addChunk("chunk-0-0", [mesh], () => hourlyEnvironmentAt(12));
+    expect([groupGapChecks(), binding.meshColourGap(mesh)]).toEqual([1, null]);
+    lightColour = { status: "resolved", value: [0.003, 0.001, 0.002, 1] };
+    binding.update(true, () => hourlyEnvironmentAt(12));
+    expect([groupGapChecks(), binding.meshColourGap(mesh)]).toEqual([1, null]);
+    lightColour = { status: "unresolved", reason: "fixture-light-colour-unresolved" };
+    binding.update(true, () => hourlyEnvironmentAt(12));
+    expect(binding.meshColourGap(mesh)).toBe("fixture-light-colour-unresolved");
+    lightColour = { status: "resolved", value: [0.002, 0.003, 0.001, 1] };
+    binding.update(true, () => hourlyEnvironmentAt(12));
+    expect(binding.meshColourGap(mesh)).toBeNull();
   });
 
   it("reads no group light environment and writes no COLOR stream on the repeated dirty frames of an environment transition", () => {

@@ -53,6 +53,7 @@ const emitterLightTypeField = "EmitterLightType";
 const { capturedOverbrightLighting, dynamicSeedLimit, sunLightEffect } = STATIC_MESH_HARDWARE_LIGHTING_CONSTANTS;
 const { groupSlotLimit, ordinaryLightClassByte, receiverSphere } = TERRAIN_GROUP_LIGHTING_CONSTANTS;
 const emptyGroup: TerrainSectorGroup = Object.freeze({ lightExports: [], records: [] });
+const unchangedGroups: TerrainSectorGroupChanges = Object.freeze({ recordsChanged: false, resolutionChanged: false });
 
 function groupLightOwner(actor: TileLightActorRecord): RebuildFieldOwner {
   return { fields: actor.fields, reasonPrefix: "terrain-group-light", label: `light ${actor.object}` };
@@ -110,7 +111,7 @@ export function gatherTerrainGroupLights(actors: readonly TileLightActorRecord[]
 
 type TerrainGroupLightColourOf = (light: TerrainGroupLight) => RebuildFieldResult<NativePlane>;
 
-interface TerrainSectorGroupSelection {
+interface TerrainSectorBoundSelection {
   readonly lightExports: readonly number[];
   readonly lights: readonly TerrainGroupLight[];
 }
@@ -120,19 +121,24 @@ interface TerrainGroupLightFill {
   readonly record: RebuildFieldResult<Direct3dLightRecord>;
 }
 
+export interface TerrainSectorGroupChanges {
+  readonly recordsChanged: boolean;
+  readonly resolutionChanged: boolean;
+}
+
 export interface TerrainSectorGroupBinding {
   readonly groups: TerrainSectorGroups;
   readonly sectorNotes: TerrainSectorGroupNotes;
-  refresh(colourOf: TerrainGroupLightColourOf): boolean;
+  refresh(colourOf: TerrainGroupLightColourOf): TerrainSectorGroupChanges;
 }
 
 export interface TerrainSectorGroupRefresh {
   readonly groups: TerrainSectorGroups;
   readonly sectorNotes: TerrainSectorGroupNotes;
-  refresh(): boolean;
+  refresh(): TerrainSectorGroupChanges;
 }
 
-function terrainSectorGroupSelection(candidates: readonly TerrainGroupCandidate[], worldBox: TerrainSectorWorldBox): RebuildFieldResult<TerrainSectorGroupSelection> {
+function terrainSectorBoundSelection(candidates: readonly TerrainGroupCandidate[], worldBox: TerrainSectorWorldBox): RebuildFieldResult<TerrainSectorBoundSelection> {
   const resolved: TerrainGroupLight[] = [];
   for (const candidate of candidates) {
     if (candidate.status === "resolved") { resolved.push(candidate.value); continue; }
@@ -156,7 +162,7 @@ function sameColourResult(first: RebuildFieldResult<NativePlane>, second: Rebuil
   return sameNumberLists(first.value, second.value);
 }
 
-function filledSectorGroup(selection: TerrainSectorGroupSelection, fills: ReadonlyMap<TerrainGroupLight, TerrainGroupLightFill>): RebuildFieldResult<TerrainSectorGroup> {
+function filledSectorGroup(selection: TerrainSectorBoundSelection, fills: ReadonlyMap<TerrainGroupLight, TerrainGroupLightFill>): RebuildFieldResult<TerrainSectorGroup> {
   const records: Direct3dLightRecord[] = [];
   for (const light of selection.lights) {
     const { record } = fills.get(light)!;
@@ -166,13 +172,18 @@ function filledSectorGroup(selection: TerrainSectorGroupSelection, fills: Readon
   return resolvedResult({ lightExports: selection.lightExports, records });
 }
 
-function selectsChangedLight(selection: TerrainSectorGroupSelection, changedLights: ReadonlySet<TerrainGroupLight>): boolean {
+function sameGroupResolution(previous: RebuildFieldResult<TerrainSectorGroup>, next: RebuildFieldResult<TerrainSectorGroup>): boolean {
+  if (previous.status !== "resolved") return next.status !== "resolved" && previous.reason === next.reason;
+  return next.status === "resolved";
+}
+
+function selectsChangedLight(selection: TerrainSectorBoundSelection, changedLights: ReadonlySet<TerrainGroupLight>): boolean {
   for (const light of selection.lights) if (changedLights.has(light)) return true;
   return false;
 }
 
 export function bindTerrainSectorGroups(candidates: readonly TerrainGroupCandidate[], worldBoxes: readonly TerrainSectorWorldBox[]): TerrainSectorGroupBinding {
-  const selections = worldBoxes.map(worldBox => terrainSectorGroupSelection(candidates, worldBox));
+  const selections = worldBoxes.map(worldBox => terrainSectorBoundSelection(candidates, worldBox));
   const notes = [...new Set(candidates.flatMap(candidate => candidate.status === "noted" ? [candidate.note] : []))];
   const boundLights = [...new Set(selections.flatMap(selection => selection.status === "resolved" ? selection.value.lights : []))];
   const fills = new Map<TerrainGroupLight, TerrainGroupLightFill>();
@@ -191,15 +202,19 @@ export function bindTerrainSectorGroups(candidates: readonly TerrainGroupCandida
         changedLights.add(light);
       }
       const firstRefresh = !refreshed;
-      if (!firstRefresh && changedLights.size === 0) return false;
+      if (!firstRefresh && changedLights.size === 0) return unchangedGroups;
       refreshed = true;
+      let resolutionChanged = firstRefresh;
       for (let sectorIndex = 0; sectorIndex < selections.length; sectorIndex += 1) {
         const selection = selections[sectorIndex]!;
         if (selection.status !== "resolved") { if (firstRefresh) groups[sectorIndex] = selection; continue; }
         if (selection.value.lights.length === 0) { if (firstRefresh) groups[sectorIndex] = resolvedResult(emptyGroup); continue; }
-        if (firstRefresh || selectsChangedLight(selection.value, changedLights)) groups[sectorIndex] = filledSectorGroup(selection.value, fills);
+        if (!firstRefresh && !selectsChangedLight(selection.value, changedLights)) continue;
+        const group = filledSectorGroup(selection.value, fills);
+        resolutionChanged ||= !sameGroupResolution(groups[sectorIndex]!, group);
+        groups[sectorIndex] = group;
       }
-      return true;
+      return { recordsChanged: true, resolutionChanged };
     },
   };
 }

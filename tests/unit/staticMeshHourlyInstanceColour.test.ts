@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
+import type { NativeVector3 } from "../../src/environment/model/lightmapRebuild/lightmapRebuildTypes";
+import { sunlightSampleIntensity } from "../../src/environment/model/lightSampleIntensity";
 import type { NativePlane } from "../../src/environment/model/nativePlane";
 import {
-  staticMeshHourlyEntryBlend, staticMeshHourlyEntryContributions, staticMeshHourlyInstanceColour, staticMeshSampleIntensity, staticMeshVertexVisible,
+  staticMeshHourlyEntryBlend, staticMeshHourlyEntryContributions, staticMeshHourlyInstanceColour, staticMeshVertexVisible,
 } from "../../src/environment/model/staticMeshHourlyLighting";
 import { staticMeshLocalToWorldFromRowMajorMatrix, staticMeshWorldNormal } from "../../src/environment/model/staticMeshLocalToWorld";
 import type { Vector3 } from "../../src/shared/math/vector3";
@@ -15,12 +17,13 @@ function nativeNormal(vertex: number): Vector3 {
   return { x: pillar.nativeNormals[vertex * 3]!, y: pillar.nativeNormals[vertex * 3 + 1]!, z: pillar.nativeNormals[vertex * 3 + 2]! };
 }
 
-function direction(fixture: StaticMeshLightingFixture): Vector3 {
-  return { x: fixture.direction[0], y: fixture.direction[1], z: fixture.direction[2] };
+function direction(fixture: StaticMeshLightingFixture): NativeVector3 {
+  return [fixture.direction[0], fixture.direction[1], fixture.direction[2]];
 }
 
 function sampleIntensityOf(fixture: StaticMeshLightingFixture, vertex: number): number {
-  return staticMeshSampleIntensity(staticMeshWorldNormal(staticMeshLocalToWorldFromRowMajorMatrix(fixture.matrix).rows, nativeNormal(vertex)), direction(fixture));
+  const worldNormal = staticMeshWorldNormal(staticMeshLocalToWorldFromRowMajorMatrix(fixture.matrix).rows, nativeNormal(vertex));
+  return sunlightSampleIntensity(direction(fixture), [worldNormal.x, worldNormal.y, worldNormal.z]);
 }
 
 function vertexColour(fixture: StaticMeshLightingFixture, vertex: number, sampleIntensity = sampleIntensityOf(fixture, vertex),
@@ -60,7 +63,7 @@ describe("RM-10 pillar hourly instance colour (actor 7732, cruma_s.f_04)", () =>
   });
 
   it("clamps SampleIntensity at zero for a normal facing away from the light and adds nothing for an entry whose bit is clear", () => {
-    expect(staticMeshSampleIntensity({ x: 0, y: 0, z: -1 }, { x: 0, y: 0, z: -1 })).toBe(0);
+    expect(sunlightSampleIntensity([0, 0, -1], [0, 0, -1])).toBe(0);
     expect(staticMeshHourlyInstanceColour(2, [{ contributes: false, weight: 1 }], [1, 1, 1, 1], [0, 0, 0])).toEqual([0, 0, 0]);
     expect(staticMeshHourlyInstanceColour(2, [{ contributes: true, weight: 1 }, { contributes: true, weight: 1 }], [1, 1, 1, 1], [0, 0, 0])).toEqual([255, 255, 255]);
   });

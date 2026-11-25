@@ -2,8 +2,9 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { NativeVector3 } from "../../src/environment/model/lightmapRebuild/lightmapRebuildTypes";
 import { float32Bits } from "../../src/environment/model/lightmapRebuild/nativeFloatOperations";
-import { lightSampleIntensity, lightSamplerForEffect, type LightSampler } from "../../src/environment/model/lightSampleIntensity";
-import { staticMeshSampleIntensity } from "../../src/environment/model/staticMeshHourlyLighting";
+import { lightSampleIntensity, lightSamplerForEffect, sunlightSampleIntensity, type LightSampler } from "../../src/environment/model/lightSampleIntensity";
+import { LIGHT_SAMPLE_INTENSITY_CONSTANTS } from "../../src/environment/model/lightSampleIntensityEngineConstants";
+import { STATIC_MESH_HARDWARE_LIGHTING_CONSTANTS } from "../../src/environment/model/staticMeshHardwareLightingEngineConstants";
 import { readOrdinaryStaticLightingFixtures, type OrdinarySampleIntensityFixture } from "../support/ordinaryStaticLightingFixtures";
 
 interface EffectBranchCase {
@@ -73,6 +74,12 @@ describe("SampleIntensity 0x10670640 effects 8, 12, 13, 17, 19 and 20 (DB-21 Q6)
       8: "Spotlight", 12: "StaticSpot", 13: "NonIncidence", 17: "Cylinder", 19: "Sunlight", 20: "QuadraticNonIncidence" });
     expect(effectBranches.effectLabels["8"]!.body).toBe("0x106709a8");
     expect(effectBranches.effectLabels["12"]!.body).toBe("0x106709a8");
+    const effectOfLabel = (label: string) => Number(Object.entries(effectBranches.effectLabels).find(([, entry]) => entry.label === label)![0]);
+    const { nonIncidenceLightEffect, cylinderLightEffect, quadraticNonIncidenceLightEffect } = LIGHT_SAMPLE_INTENSITY_CONSTANTS;
+    const { spotLightEffects, sunLightEffect } = STATIC_MESH_HARDWARE_LIGHTING_CONSTANTS;
+    expect([...spotLightEffects.value, nonIncidenceLightEffect.value, cylinderLightEffect.value, sunLightEffect.value, quadraticNonIncidenceLightEffect.value])
+      .toEqual(["Spotlight", "StaticSpot", "NonIncidence", "Cylinder", "Sunlight", "QuadraticNonIncidence"].map(effectOfLabel));
+    expect(LIGHT_SAMPLE_INTENSITY_CONSTANTS.pointLightEffect.value).toBe(0);
     expect([0, 8, 12, 13, 17, 19, 20].map(effect => lightSamplerForEffect(effect))).toEqual(
       ["point", "spot", "spot", "non-incidence", "cylinder", "sunlight", "quadratic-non-incidence"].map(value => ({ status: "resolved", value })));
   });
@@ -84,8 +91,7 @@ describe("SampleIntensity 0x10670640 effects 8, 12, 13, 17, 19 and 20 (DB-21 Q6)
 
   it("serves the RM-10 hourly static mesh term from the same Sunlight 0x10670658 branch", () => {
     for (const row of effectBranches.cases.filter(entry => entry.effect === 19)) {
-      const [nx, ny, nz] = row.worldNormal, [dx, dy, dz] = row.light.direction;
-      expect(littleEndianHex(staticMeshSampleIntensity({ x: nx, y: ny, z: nz }, { x: dx, y: dy, z: dz })), row.case).toBe(row.intensityF32Hex);
+      expect(littleEndianHex(sunlightSampleIntensity(row.light.direction, row.worldNormal)), row.case).toBe(row.intensityF32Hex);
     }
   });
 

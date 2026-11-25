@@ -6,10 +6,11 @@ import { HOURLY_LIGHTING_CONSTANTS } from "../../src/environment/model/hourlyLig
 import { TERRAIN_GROUP_LIGHTING_CONSTANTS } from "../../src/environment/model/terrainGroupLightingEngineConstants";
 import { terrainSectorCount, terrainSectorOffsetOf } from "../../src/environment/model/terrainSectorLayout";
 import {
-  expandTerrainSectorWorldBox, selectTerrainSectorGroupLights, type TerrainGroupLightCandidate, type TerrainSectorWorldBox,
+  expandTerrainSectorWorldBox, selectTerrainSectorGroupLights, terrainGroupLightPassesSectorGates, type TerrainGroupLightCandidate, type TerrainSectorWorldBox,
 } from "../../src/environment/model/terrainSectorGroupLights";
 import type { TileLightActorRecord } from "../../src/scene/world/lighting/lightmapRebuildActors";
 import type { NativePlane } from "../../src/environment/model/nativePlane";
+import type { RebuildFieldResult } from "../../src/scene/world/lighting/rebuildFieldReaders";
 import {
   bindTerrainSectorGroups, gatherTerrainGroupLights, terrainGroupLightNotes, terrainGroupLightReasons, terrainGroupLightSource, type TerrainGroupLight,
 } from "../../src/scene/world/lighting/terrainSectorGroupLights";
@@ -40,7 +41,7 @@ function replayCandidate(candidate: GroupReplayCandidate): NamedCandidate {
 }
 
 function retainedNames(replay: GroupReplayCase): (string | null)[] {
-  const { lights } = selectTerrainSectorGroupLights(replay.candidates.map(replayCandidate), boxOf(replay.box));
+  const { lights } = selectTerrainSectorGroupLights(replay.candidates.map(replayCandidate).filter(terrainGroupLightPassesSectorGates), boxOf(replay.box));
   return Array.from({ length: slotCount }, (_, slot) => lights[slot]?.name ?? null);
 }
 
@@ -208,21 +209,40 @@ describe("DB-22 terrain sector group refresh", () => {
   const colouredLight = (exportIndex: number, overrides: Readonly<Record<string, unknown>> = {}) => lightRecord(exportIndex, "Engine.Light",
     { LightHue: 0, LightSaturation: 255, LightPeriod: 0, LightPhase: 0, bSunlightColor: false, ...overrides });
   const farBox: TerrainSectorWorldBox = { min: [8192, 8192, -100], max: [10240, 10240, 100] };
+  const firstRefresh = { recordsChanged: true, resolutionChanged: true };
+  const unchanged = { recordsChanged: false, resolutionChanged: false };
+  const recordsOnly = { recordsChanged: true, resolutionChanged: false };
+
+  it("reports a resolution change only when a refreshed sector group turns unresolved, changes its reason or resolves again", () => {
+    const colours = new Map<number, RebuildFieldResult<NativePlane>>([[8, { status: "resolved", value: [0.5, 0.25, 0.125, 1] }]]);
+    const binding = bindTerrainSectorGroups(gatherTerrainGroupLights([lightRecord(8, "Engine.Light", {})]), [originBox, farBox]);
+    const refresh = () => binding.refresh(light => colours.get(light.exportIndex)!);
+    expect(refresh()).toEqual(firstRefresh);
+    colours.set(8, { status: "unresolved", reason: "fixture-colour-unresolved" });
+    expect(refresh()).toEqual(firstRefresh);
+    expect(binding.groups).toEqual([{ status: "unresolved", reason: "fixture-colour-unresolved" }, { status: "resolved", value: { lightExports: [], records: [] } }]);
+    colours.set(8, { status: "unresolved", reason: "fixture-colour-still-unresolved" });
+    expect(refresh()).toEqual(firstRefresh);
+    colours.set(8, { status: "resolved", value: [0.25, 0.5, 0.125, 1] });
+    expect(refresh()).toEqual(firstRefresh);
+    colours.set(8, { status: "resolved", value: [0.125, 0.5, 0.25, 1] });
+    expect(refresh()).toEqual(recordsOnly);
+  });
 
   it("keeps every sector group while no light colour changes and replaces only the sectors that select a changed light", () => {
     const lights = [lightRecord(8, "Engine.Light", {}), lightRecord(9, "Engine.Light", { Location: { X: 9000, Y: 9000, Z: 0 }, LightRadius: 1200 })];
     const colours = new Map<number, NativePlane>([[8, [0.5, 0.25, 0.125, 1]], [9, [0.5, 0.25, 0.125, 1]]]);
     const colourOf = (light: TerrainGroupLight) => ({ status: "resolved", value: colours.get(light.exportIndex)! }) as const;
     const binding = bindTerrainSectorGroups(gatherTerrainGroupLights(lights), [originBox, farBox]);
-    expect(binding.refresh(colourOf)).toBe(true);
+    expect(binding.refresh(colourOf)).toEqual(firstRefresh);
     const [originGroup, farGroup] = binding.groups;
     expect(originGroup).toMatchObject({ status: "resolved", value: { lightExports: [8, 9] } });
     expect(farGroup).toMatchObject({ status: "resolved", value: { lightExports: [9] } });
-    expect(binding.refresh(colourOf)).toBe(false);
+    expect(binding.refresh(colourOf)).toEqual(unchanged);
     expect(binding.groups[0]).toBe(originGroup);
     expect(binding.groups[1]).toBe(farGroup);
     colours.set(8, [0.25, 0.5, 0.125, 1]);
-    expect(binding.refresh(colourOf)).toBe(true);
+    expect(binding.refresh(colourOf)).toEqual(recordsOnly);
     expect(binding.groups[0]).not.toBe(originGroup);
     expect(binding.groups[0]).toEqual(refreshedTerrainSectorGroup(gatherTerrainGroupLights(lights), originBox, colourOf));
     expect(binding.groups[1]).toBe(farGroup);
@@ -235,10 +255,10 @@ describe("DB-22 terrain sector group refresh", () => {
       return rebuildEnvironmentAtHourSix;
     });
     const sectors = source.bindSectors([originBox, originBox, originBox]);
-    expect(sectors.refresh()).toBe(true);
+    expect(sectors.refresh()).toEqual(firstRefresh);
     expect(environmentReads).toBe(1);
     expect(sectors.groups.map(group => group.status === "resolved" ? group.value.records.length : group.reason)).toEqual([3, 3, 3]);
-    expect(sectors.refresh()).toBe(false);
+    expect(sectors.refresh()).toEqual(unchanged);
     expect(environmentReads).toBe(2);
   });
 });

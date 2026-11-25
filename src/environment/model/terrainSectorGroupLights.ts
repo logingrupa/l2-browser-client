@@ -42,8 +42,8 @@ export function terrainGroupLightReachesSector(light: TerrainGroupLightReach, bo
   return light.position.every((component, axis) => expanded.min[axis]! <= component && component <= expanded.max[axis]!);
 }
 
-export function selectTerrainSectorGroupLights<Light extends TerrainGroupLightCandidate>(candidates: readonly Light[], box: TerrainSectorWorldBox):
+export function selectTerrainSectorGroupLights<Light extends TerrainGroupLightReach>(gatedLights: readonly Light[], box: TerrainSectorWorldBox):
   TerrainSectorGroupSelection<Light> {
-  const reaching = candidates.filter(candidate => terrainGroupLightPassesSectorGates(candidate) && terrainGroupLightReachesSector(candidate, box));
+  const reaching = gatedLights.filter(light => terrainGroupLightReachesSector(light, box));
   return { lights: reaching.slice(0, groupSlotLimit.value), reachingCount: reaching.length };
 }

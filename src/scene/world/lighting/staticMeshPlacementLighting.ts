@@ -1,8 +1,10 @@
+import type { NativeVector3 } from "../../../environment/model/lightmapRebuild/lightmapRebuildTypes";
+import { sunlightSampleIntensity } from "../../../environment/model/lightSampleIntensity";
 import { staticMeshRenderDataAmbientLight } from "../../../environment/model/meshLightingTerms";
 import type { RgbaBytes } from "../../../environment/model/nativeColourBytes";
 import type { NativePlane } from "../../../environment/model/nativePlane";
 import {
-  staticMeshHourlyEntryBlend, staticMeshHourlyEntryContributions, staticMeshHourlyInstanceColour, staticMeshSampleIntensity, staticMeshVertexVisible,
+  staticMeshHourlyEntryBlend, staticMeshHourlyEntryContributions, staticMeshHourlyInstanceColour, staticMeshVertexVisible,
   type StaticMeshHourlyEntryContribution,
 } from "../../../environment/model/staticMeshHourlyLighting";
 import {
@@ -94,15 +96,16 @@ export function staticMeshPlacementInstanceColours(instance: StaticMeshPlacement
   const blend = hourlyEntries.length > 0 ? staticMeshHourlyEntryBlend(hourlyEntries.length, frame.hour) : null;
   const entryContributes = (entry: StaticMeshHourlyEntry, vertex: number) => entry.cacheKept && staticMeshVertexVisible(entry.visibility, vertex);
   const colours = new Uint8Array(list.vertexCount * rgbChannels);
+  const lightDirection: NativeVector3 = [frame.lightDirection.x, frame.lightDirection.y, frame.lightDirection.z];
   for (let vertex = 0; vertex < list.vertexCount; vertex += 1) {
-    const worldNormal = staticMeshWorldNormal(localToWorld.rows, vertexVector(streams.nativeNormals, vertex));
-    const worldPosition = staticMeshWorldPosition(localToWorld, vertexVector(streams.nativePositions, vertex));
+    const normal = staticMeshWorldNormal(localToWorld.rows, vertexVector(streams.nativeNormals, vertex));
+    const position = staticMeshWorldPosition(localToWorld, vertexVector(streams.nativePositions, vertex));
+    const worldNormal: NativeVector3 = [normal.x, normal.y, normal.z];
     const lights = ordinary.lights.filter(entry => staticMeshVertexVisible(entry.visibility, vertex)).map(entry => entry.light);
-    const ordinaryColour = staticMeshOrdinaryVertexColour(lights, ordinary.gain, { worldPosition: [worldPosition.x, worldPosition.y, worldPosition.z],
-      worldNormal: [worldNormal.x, worldNormal.y, worldNormal.z] });
+    const ordinaryColour = staticMeshOrdinaryVertexColour(lights, ordinary.gain, { worldPosition: [position.x, position.y, position.z], worldNormal });
     const entries: readonly StaticMeshHourlyEntryContribution[] = blend === null ? [] : staticMeshHourlyEntryContributions(blend,
       entryContributes(hourlyEntries[blend.index]!, vertex), entryContributes(hourlyEntries[blend.nextIndex]!, vertex));
-    colours.set(staticMeshHourlyInstanceColour(staticMeshSampleIntensity(worldNormal, frame.lightDirection), entries, frame.staticSunPlane, ordinaryColour),
+    colours.set(staticMeshHourlyInstanceColour(sunlightSampleIntensity(lightDirection, worldNormal), entries, frame.staticSunPlane, ordinaryColour),
       vertex * rgbChannels);
   }
   return colours;

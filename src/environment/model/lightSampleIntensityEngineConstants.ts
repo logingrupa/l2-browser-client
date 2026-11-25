@@ -4,8 +4,15 @@ const ordinaryLightingReport = "RM-19 ordinary-static-lighting.json ba506eea, sa
 const effectBranchesReport = "DB-21 effect-branches.json 909089e1 (REA commit b597f2b6), 354 controlled x86 replay cases";
 const engineConstant = (report: string, virtualAddress: string, byteOffset: number, bytesHex: string, use: string) =>
   `${report}; Engine.dll 4dd2f63c constant ${virtualAddress} (file offset ${byteOffset}, bytes ${bytesHex}); ${use}`;
+const effectBranch = (label: string, body: string) => `${effectBranchesReport}; effectLabels names it ${label} and replays its SampleIntensity 0x10670640 body ${body} in 59 cases`;
 
 export const LIGHT_SAMPLE_INTENSITY_CONSTANTS = {
+  pointLightEffect: confirmedInterludeConstantRow("light-sample-intensity.point-light-effect", 0,
+    `${ordinaryLightingReport}; the 94 SampleIntensity 0x10670640 fixtures replay effect 0 through the PointAttenuation 0x10670550 body`),
+  nonIncidenceLightEffect: confirmedInterludeConstantRow("light-sample-intensity.non-incidence-light-effect", 13, effectBranch("NonIncidence", "0x106707af")),
+  cylinderLightEffect: confirmedInterludeConstantRow("light-sample-intensity.cylinder-light-effect", 17, effectBranch("Cylinder", "0x106706da")),
+  quadraticNonIncidenceLightEffect: confirmedInterludeConstantRow("light-sample-intensity.quadratic-non-incidence-light-effect", 20,
+    effectBranch("QuadraticNonIncidence", "0x1067086b")),
   pointFalloffCubicScale: confirmedInterludeConstantRow("light-sample-intensity.point-falloff-cubic-scale", 2,
     engineConstant(ordinaryLightingReport, "0x1085b788", 5614472, "0000000000000040", "PointAttenuation 0x10670550 fld at 0x106705a4 scales u * u * u and the final product")),
   pointFalloffSquareScale: confirmedInterludeConstantRow("light-sample-intensity.point-falloff-square-scale", 3,
