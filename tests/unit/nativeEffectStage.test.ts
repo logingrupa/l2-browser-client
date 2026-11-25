@@ -97,8 +97,8 @@ describe("dedicated retained native effect staging", () => {
     expect(made.status).toBe("produced"); expect(Object.keys(staged)).toHaveLength(5);
     expect(Object.keys(staged).every(name => name === "manifest.json" || /^resources\/[a-f0-9]{64}\.(glb|png)$/.test(name) ||
       /^source-bundle\/[a-f0-9]{64}\.json$/.test(name))).toBe(true);
-    expect((await stageNativeEffect(f.options)).status).toBe("preserved");
-    expect((await stageNativeEffect({ ...f.options, verifyOnly: true })).status).toBe("verified");
+    expect((await applyNativeEffectStage(plan)).status).toBe("preserved");
+    expect((await applyNativeEffectStage(plan, { verifyOnly: true })).status).toBe("verified");
     expect(await tree(made.outputDirectory)).toEqual(staged); expect(await tree(f.bundleDir)).toEqual(input);
   });
   it("writes every file its manifest pins inside the staged folder, the source bundle manifest and graph included", async () => {
