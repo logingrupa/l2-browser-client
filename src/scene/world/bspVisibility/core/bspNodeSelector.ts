@@ -40,7 +40,7 @@ const sphereComponentCount = 4;
 const boxComponentCount = 6;
 const unrestrictedSceneZone = 0;
 
-export function nodePlaneDistance(model: BspNodeArrays, node: number, point: Vector3): number {
+export function nodePlaneDistance(model: Pick<BspNodeArrays, "nodePlane">, node: number, point: Vector3): number {
   const offset = node * planeComponentCount, plane = model.nodePlane;
   return Math.fround(plane[offset + 1]! * point.y + plane[offset]! * point.x + plane[offset + 2]! * point.z - plane[offset + 3]!);
 }

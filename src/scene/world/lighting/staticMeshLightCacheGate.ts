@@ -22,13 +22,22 @@ export function staticMeshMaskSetsAnyVertex(visibility: Uint8Array, vertexCount:
   return trailingBits > 0 && (visibility[wholeBytes]! & ((1 << trailingBits) - 1)) !== 0;
 }
 
-export function staticMeshLightCacheExcluded(owner: RebuildFieldOwner): RebuildFieldResult<boolean> {
+export interface DynamicLightCacheFlags {
+  readonly dynamicFlag: boolean;
+  readonly changedFlag: boolean;
+}
+
+export function dynamicLightCacheFlags(owner: RebuildFieldOwner): RebuildFieldResult<DynamicLightCacheFlags> {
   const flags = allFieldsResolved({ dynamicLight: readBooleanField(owner, "bDynamicLight"), lightChanged: readBooleanField(owner, "bLightChanged"),
     deleteMe: readBooleanField(owner, "bDeleteMe") });
   if (flags.status !== "resolved") return flags;
   const { dynamicLight, lightChanged, deleteMe } = flags.value;
-  const dynamicCacheFlag = dynamicLight, changedCacheFlag = !dynamicLight && (lightChanged || deleteMe);
-  return resolvedResult(dynamicCacheFlag || changedCacheFlag);
+  return resolvedResult({ dynamicFlag: dynamicLight, changedFlag: !dynamicLight && (lightChanged || deleteMe) });
+}
+
+export function staticMeshLightCacheExcluded(owner: RebuildFieldOwner): RebuildFieldResult<boolean> {
+  const flags = dynamicLightCacheFlags(owner);
+  return flags.status === "resolved" ? resolvedResult(flags.value.dynamicFlag || flags.value.changedFlag) : flags;
 }
 
 function hourlyLightOwner(actor: TileLightActorRecord): RebuildFieldOwner {
