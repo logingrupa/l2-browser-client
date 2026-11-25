@@ -1,0 +1,88 @@
+import { describe, expect, it } from "vitest";
+import { direct3dLightRecordBytes, fillDirect3dLightRecord, type Direct3dLightRecord } from "../../src/environment/model/direct3dLightRecordFill";
+import {
+  fixedFunctionDiffuseSum, fixedFunctionVertexColour, inverseTransposeNormal, rowVectorTransform, type LinearRows,
+} from "../../src/environment/model/fixedFunctionVertexLighting";
+import type { NativeVector3 } from "../../src/environment/model/lightmapRebuild/lightmapRebuildTypes";
+import { readStaticMeshHardwareLightingFixtures, type HardwareFillFixture } from "../support/staticMeshHardwareLightingFixtures";
+
+const document = readStaticMeshHardwareLightingFixtures();
+const reference = document.vertexReference;
+const boundAttenuationOffsets = [84, 85, 86, 87, 88, 89, 90, 91];
+
+function filled(fixture: HardwareFillFixture): Direct3dLightRecord {
+  const fill = fillDirect3dLightRecord(fixture.light, fixture.colorType, fixture.lighting2X === 1, fixture.receiverSphere);
+  if (fill.status !== "filled") throw new Error(`fill fixture ${fixture.token} slot ${fixture.slot} has a zero profile`);
+  return fill.record;
+}
+
+const bytesHex = (record: Direct3dLightRecord) => Buffer.from(direct3dLightRecordBytes(record)).toString("hex");
+const linearRows = (matrix: readonly number[]): LinearRows => [[matrix[0]!, matrix[1]!, matrix[2]!], [matrix[4]!, matrix[5]!, matrix[6]!], [matrix[8]!, matrix[9]!, matrix[10]!]];
+const translation = (matrix: readonly number[]): NativeVector3 => [matrix[12]!, matrix[13]!, matrix[14]!];
+const receiverLocalToWorld = (actorExportIndex: number) => document.receivers.find(receiver => receiver.actorExportIndex === actorExportIndex)!.localToWorld;
+const wallLocalToWorld = receiverLocalToWorld(document.wall5383.actorExportIndex);
+
+function wallVertexColours(records: readonly Direct3dLightRecord[]): NativeVector3[] {
+  const rows = linearRows(wallLocalToWorld), offset = translation(wallLocalToWorld);
+  const ambient: NativeVector3 = [reference.globalAmbient[0], reference.globalAmbient[1], reference.globalAmbient[2]];
+  return reference.vertices.map(vertex => fixedFunctionVertexColour([vertex.color0[0], vertex.color0[1], vertex.color0[2]], ambient,
+    fixedFunctionDiffuseSum(records, rowVectorTransform(rows, offset, vertex.position), inverseTransposeNormal(rows, vertex.normal))));
+}
+
+function boundRecord(light: (typeof reference.lights)[number]): Direct3dLightRecord {
+  return { type: light.type, diffuse: light.diffuse, specular: [0, 0, 0, 0], ambient: [0, 0, 0, 0], position: light.position, direction: light.direction,
+    range: light.range, falloff: 0, attenuation: light.attenuation, theta: light.theta, phi: light.phi };
+}
+
+describe("D3DLIGHT9 fill 0x10024410 (RM-28)", () => {
+  it("covers the 28 native fresh fill fixtures", () => {
+    expect(document.fill.length).toBe(28);
+  });
+
+  it.each(document.fill.map((fixture, index) => [index, fixture.token, fixture.slot, fixture] as const))("matches native fixture %i (%s slot %i) byte for byte",
+    (_, __, ___, fixture) => {
+      expect(bytesHex(filled(fixture))).toBe(fixture.nativeFreshBytesHex);
+    });
+
+  it("differs from the bound record only in the attenuation fit, as the cache key omits the receiver sphere", () => {
+    const differing = document.fill.filter(fixture => fixture.differingOffsets.length > 0);
+    expect(differing.length).toBe(8);
+    for (const fixture of differing) expect(fixture.differingOffsets.every(offset => boundAttenuationOffsets.includes(offset))).toBe(true);
+  });
+
+  it("skips the record when the fit profile is zero", () => {
+    const fixture = document.fill[0]!;
+    expect(fillDirect3dLightRecord(fixture.light, fixture.colorType, true, [fixture.light.position[0] + 5000, fixture.light.position[1], fixture.light.position[2], 1]))
+      .toEqual({ status: "zero-profile" });
+  });
+});
+
+describe("fixed-function vertex lighting of wall 5383 (RM-28)", () => {
+  it("takes WORLD from the staged LocalToWorld and an orthonormal VIEW, and RM-27 and RM-30 agree on the 4900 LocalToWorld", () => {
+    expect(reference.world).toEqual(wallLocalToWorld);
+    expect(receiverLocalToWorld(document.rm27Receiver.actorExportIndex)).toEqual(document.rm27Receiver.localToWorld);
+    const view = linearRows(reference.view);
+    for (let row = 0; row < 3; row += 1) for (let other = 0; other < 3; other += 1) {
+      const product = view[row]![0] * view[other]![0] + view[row]![1] * view[other]![1] + view[row]![2] * view[other]![2];
+      expect(product).toBeCloseTo(row === other ? 1 : 0, 12);
+    }
+  });
+
+  it("reproduces the bound-light reference vertices with ambient 40 / 255 and emissive COLOR0", () => {
+    expect(document.wall5383.ambientBGRA.slice(0, 3)).toEqual([40, 40, 40]);
+    expect(document.wall5383.color0BGRA).toEqual(reference.vertices.map(vertex => vertex.color0.map(channel => channel * 255)));
+    expect(reference.globalAmbient[0]).toBe(40 / 255);
+    const colours = wallVertexColours(reference.lights.map(boundRecord));
+    reference.expected.forEach((expected, vertex) => {
+      for (let channel = 0; channel < 3; channel += 1) expect(colours[vertex]![channel]).toBeCloseTo(expected.postLightingDiffuseRGBA[channel]!, 9);
+    });
+  });
+
+  it("refits the attenuation per receiver, so v0 lands near 0.1573 instead of the cache-bound 0.2103", () => {
+    const fresh = document.fill.filter(fixture => fixture.token === reference.captureToken && fixture.actor === "20_20.StaticMeshActor1096").map(filled);
+    const sun = reference.lights.find(light => light.type === 3)!;
+    const colours = wallVertexColours([...fresh.filter(record => record.type !== 3), boundRecord(sun)]);
+    expect(colours[0]![0]).toBeCloseTo(0.1573, 4);
+    expect(colours[2]).toEqual([40 / 255, 40 / 255, 40 / 255]);
+  });
+});

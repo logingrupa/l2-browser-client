@@ -203,8 +203,9 @@ def hardware_lighting_fixtures_document(inputs, package, class_defaults):
             'importance': native['importance'], 'sorts': native['sorts'],
             'fill': fill_fixtures(rm28, samples), 'liveSlots': with_export_indices(package, live_slot_samples(samples)),
             'vertexReference': vertex_reference(rm28),
-            'wall5383': {'actorExportIndex': inputs['rm27Report']['actor']['exportIndex'], 'localToWorld': inputs['rm27Report']['localToWorld']['f32'],
-                         'ambientBGRA': wall_frames[0]['ambientBGRA']},
+            'wall5383': {'actorExportIndex': wall_frames[0]['exportIndex'], 'ambientBGRA': wall_frames[0]['ambientBGRA'],
+                         'color0BGRA': [vertex['color0BGRA'] for vertex in wall_frames[0]['vertices']]},
+            'rm27Receiver': {'actorExportIndex': inputs['rm27Report']['actor']['exportIndex'], 'localToWorld': inputs['rm27Report']['localToWorld']['f32']},
             'receivers': receiver_fixtures(rm30), 'partition': partition_fixtures(rm30), 'unculledBounds': unculled_bounds(rm30),
             'staticLeaves': static_leaf_lists(inputs['rm30StaticLeafMembership'], package),
             'lights': lights, 'levelInfos': level_infos, 'model': model_nodes(model)}
