@@ -8,6 +8,7 @@ import { hourlyEnvironmentAt } from "../support/hourlyLightingInputsFixture";
 import { FOG_DISABLED, type LoadedNativeMaterial } from "../../src/materials/ue2/babylon/material";
 import { parseMaterialProgram } from "../../src/materials/ue2/model/materialProgram";
 import { compileMaterialStagePlan } from "../../src/materials/ue2/model/stagePlan";
+import { waterReflectionRouteOptionPendingReason } from "../../src/materials/ue2/model/waterSectionFinalBlend";
 import type { TileVisibilityFrame } from "../../src/scene/world/bspVisibility/core/tileVisibilityFrame";
 import { emptyZoneSet } from "../../src/scene/world/bspVisibility/core/zoneSet";
 import { bindTileLighting } from "../../src/scene/world/lighting/bindTileLighting";
@@ -25,9 +26,9 @@ import { hourSetSlotCount, sharedSectionArrays, sharedSectionShelteredNode, shar
 import { emptyPartitionNodes } from "../support/emptyPartitionNodes";
 
 const sections: NativeBspSection[] = [
-  { primitive: 0, material: "Synthetic.Shared", unlit: false, lightmap: 0, nativeRenderSection: 0, translucent: false },
-  { primitive: 1, material: "Synthetic.Indoor", unlit: false, lightmap: 1, nativeRenderSection: 1, translucent: false },
-  { primitive: 2, material: "Synthetic.Unlit", unlit: true, lightmap: null, nativeRenderSection: 2, translucent: false },
+  { primitive: 0, material: "Synthetic.Shared", unlit: false, lightmap: 0, nativeRenderSection: 0, translucent: false, water: false },
+  { primitive: 1, material: "Synthetic.Indoor", unlit: false, lightmap: 1, nativeRenderSection: 1, translucent: false, water: false },
+  { primitive: 2, material: "Synthetic.Unlit", unlit: true, lightmap: null, nativeRenderSection: 2, translucent: false, water: false },
 ];
 const nodeRanges: NativeBspNodeRange[] = [
   { node: sharedSectionSunNode, primitive: 0, firstIndex: 0, indexCount: 3 }, { node: sharedSectionShelteredNode, primitive: 0, firstIndex: 3, indexCount: 3 },
@@ -100,7 +101,7 @@ function sharedSectionMeshes(scene: Scene, materialId: string): Mesh[] {
   });
 }
 
-async function bindSharedSection(chunkOrdinal: number, visibility: TileLightingVisibility | null) {
+async function bindSharedSection(chunkOrdinal: number, visibility: TileLightingVisibility | null, chunkSections: readonly NativeBspSection[] = sections) {
   const scene = new Scene(new NullEngine());
   scenes.push(scene);
   const loaded = swatchMaterial(), meshes = sharedSectionMeshes(scene, loaded.materialId);
@@ -108,7 +109,7 @@ async function bindSharedSection(chunkOrdinal: number, visibility: TileLightingV
   const binding = bindTileLighting({ scene, model: sharedSectionModel(undefined, chunkOrdinal), sessionSeed: 1, environment: () => environmentAtHour(hour),
     levelSeconds: () => 0, fog: () => FOG_DISABLED, visibility, bspAmbient: () => hourlyEnvironmentAt(hour).bspAmbient, sceneCull: () => null, loadProgram: async () => loaded,
     ...inThreadLightmapRebuild() });
-  await binding.addChunk({ chunkId: `chunk-${chunkOrdinal}`, chunkOrdinal, sections, nodeRanges, meshes });
+  await binding.addChunk({ chunkId: `chunk-${chunkOrdinal}`, chunkOrdinal, sections: chunkSections, nodeRanges, meshes });
   const renderAtHour = (nextHour: number) => {
     hour = nextHour;
     scene.onBeforeRenderObservable.notifyObservers(scene);
@@ -194,6 +195,15 @@ describe("bindTileLighting sun affect per frame", () => {
     expect([withoutVisibility.binding.inspection().sunAffectNodeSet, withoutVisibility.binding.inspection().sections[0]!.sunAffect])
       .toEqual(["every-node-no-frame", true]);
     withoutVisibility.binding.dispose();
+  });
+
+  it("draws a water section with one node set through the FinalBlend wrapper, keeps a mixed one per node, and names the pending reflection route on both", async () => {
+    const { binding } = await bindSharedSection(0, null, sections.map(section => section.primitive === 2 ? section : { ...section, water: true }));
+    const [mixed, indoor, ordinary] = binding.inspection().sections;
+    expect([mixed, indoor, ordinary].map(section => [section!.water, section!.materialRoute, section!.reasons.includes(waterReflectionRouteOptionPendingReason)]))
+      .toEqual([[true, "section-material", true], [true, "water-final-blend", true], [false, "section-material", false]]);
+    expect(indoor!.nodeSets).toMatchObject([{ sunZone: false, sunZoneAmbient: false, nodeCount: 1 }]);
+    binding.dispose();
   });
 
   it("names a section a gap when the visibility model lists no range of one of its sun-affected nodes in its chunk", async () => {

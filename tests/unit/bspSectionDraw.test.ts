@@ -72,7 +72,7 @@ const onlyNodeSet = (draw: BspSectionDraw) => {
 
 const drawOf = (program: ReturnType<typeof loadedProgram>, plan: LightmapSectionPlan) => {
   if (plan.kind === "gap") throw new Error("gap plan");
-  const draw = planBspSectionDraw(program.loaded, program.plan, plan, sectionFlags, sectionIndexCountOf(plan));
+  const draw = planBspSectionDraw(program.loaded, program.plan, plan, sectionFlags, sectionIndexCountOf(plan), false);
   if (typeof draw === "string") throw new Error(draw);
   return draw;
 };
@@ -139,13 +139,13 @@ describe("BSP section draw (RM-31)", () => {
 
   it("refuses a render section the lighting payload does not list", () => {
     expect(planBspSectionDraw(colourModifierRoot().loaded, colourModifierRoot().plan, sectionPlan(2, [], 1) as Exclude<LightmapSectionPlan, { kind: "gap" }>,
-      sectionFlags, indicesPerNode)).toBe(`${renderSectionOutsidePayloadReason}:2`);
+      sectionFlags, indicesPerNode, false)).toBe(`${renderSectionOutsidePayloadReason}:2`);
   });
 
   it.each([["a node range short of the section indices", indicesPerNode * 4 + 3], ["node ranges past the section indices", indicesPerNode * 3]])(
     "refuses a mixed section with %s, since its node set sub-meshes would drop or redraw primitive indices", (_, sectionIndexCount) => {
       expect(planBspSectionDraw(twoSidedShader().loaded, twoSidedShader().plan, sectionPlan(0, [1, 2], 4) as Exclude<LightmapSectionPlan, { kind: "gap" }>,
-        sectionFlags, sectionIndexCount)).toBe(`${nodeIndexRunsUntiledReason}:0`);
+        sectionFlags, sectionIndexCount, false)).toBe(`${nodeIndexRunsUntiledReason}:0`);
     });
 
   it("refuses a mixed section whose node ranges overlap", () => {
@@ -153,7 +153,7 @@ describe("BSP section draw (RM-31)", () => {
     if (plan.kind !== "unlit" || plan.sunAffect.status !== "placed") throw new Error("placed unlit plan expected");
     const overlapping = { ...plan, sunAffect: { ...plan.sunAffect, nodeIndexRanges: plan.sunAffect.nodeIndexRanges.map(range =>
       range.node === 2 ? { ...range, firstIndex: range.firstIndex - 1 } : range) } };
-    expect(planBspSectionDraw(twoSidedShader().loaded, twoSidedShader().plan, overlapping, sectionFlags, indicesPerNode * 4))
+    expect(planBspSectionDraw(twoSidedShader().loaded, twoSidedShader().plan, overlapping, sectionFlags, indicesPerNode * 4, false))
       .toBe(`${nodeIndexRunsUntiledReason}:0`);
   });
 

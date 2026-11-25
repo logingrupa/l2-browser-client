@@ -10,7 +10,8 @@ export const REVIEWED_MATERIAL_CLASSES = [
 ] as const;
 
 export type ReviewedMaterialClass = (typeof REVIEWED_MATERIAL_CLASSES)[number];
-export type MaterialFieldProvenance = "authored" | "class-default" | "ue-zero";
+type StoredMaterialFieldProvenance = "authored" | "class-default" | "ue-zero";
+export type MaterialFieldProvenance = StoredMaterialFieldProvenance | "engine-written";
 export type MaterialFieldStatus = "typed" | "raw" | "unported" | "unconfirmed";
 export type MaterialNodeStatus = "reviewed" | "unported" | "preserved-data";
 
@@ -67,7 +68,7 @@ export class MaterialProgramError extends Error {
 const sha256Pattern = /^[a-f0-9]{64}$/;
 const nativeResourcePathPattern = /^\/l2\/(?:[A-Za-z0-9_-][A-Za-z0-9._-]*\/)*[A-Za-z0-9_-][A-Za-z0-9._-]*$/;
 const materialClassUnportedPrefix = "material-class-unported:";
-const fieldProvenances: readonly MaterialFieldProvenance[] = ["authored", "class-default", "ue-zero"];
+const storedFieldProvenances: readonly StoredMaterialFieldProvenance[] = ["authored", "class-default", "ue-zero"];
 const fieldStatuses: readonly MaterialFieldStatus[] = ["typed", "raw", "unported", "unconfirmed"];
 const nodeStatuses: readonly MaterialNodeStatus[] = ["reviewed", "unported", "preserved-data"];
 const maximumProgramNodes = 128;
@@ -125,7 +126,7 @@ function readProgramField(value: unknown, label: string): MaterialProgramField {
     field,
     declaredType: record.declaredType === null ? null : requireText(record.declaredType, `${label}.declaredType`),
     declaringClass: record.declaringClass === null ? null : requireText(record.declaringClass, `${label}.declaringClass`),
-    provenance: requireMember(record.provenance, fieldProvenances, `${label}.provenance`),
+    provenance: requireMember(record.provenance, storedFieldProvenances, `${label}.provenance`),
     status: requireMember(record.status, fieldStatuses, `${label}.status`),
     value: readFieldValue(record.value, `${label}.value`, 0),
   };

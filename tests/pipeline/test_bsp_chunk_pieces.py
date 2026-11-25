@@ -9,7 +9,7 @@ sys.path.insert(0, str(ROOT / 'scripts'))
 sys.path.insert(0, str(Path(__file__).parent))
 from support.level_model_fixture import build_synthetic_level_model, square_points, synthetic_polygon
 from test_world_bsp_step import EVIDENCE, FLAGS, MATERIAL, RECTANGLES, SOURCE_IDENTITY, TILE_ID, glb_document, textured, whole_pieces
-from world.bsp_chunk_geometry import build_chunk_sections, chunk_bsp_glb, node_source_polygon
+from world.bsp_chunk_geometry import build_chunk_sections, chunk_bsp_glb, node_source_polygon, water_snap_plan
 from world.bsp_chunk_pieces import chunk_grid, clip_node_to_chunk_grid, newell_normal, whole_node_piece
 from world.bsp_step import BspGapRows, chunk_grid_pieces
 from world.static_placement_plan import ChunkRectangle
@@ -19,7 +19,7 @@ TILE_EDGE = 32768.0
 CHUNK_EDGE = 8160.0
 CHUNKS_PER_EDGE = 4
 SEA_HEIGHT = -3784.0
-STEP_7_THREE_NODE_GLB_SHA256 = '159295b9c0ae7f66b735ac40ddabbd2e7a76293e63846a04bf51fdd9efeb84e6'
+STEP_10_THREE_NODE_GLB_SHA256 = 'a137e69abc9087e2769ac8a818ab0d32335546b1bff628b76d5b6697f1ce3c75'
 
 
 def sea_grid_rectangles():
@@ -85,7 +85,7 @@ class SeaQuadPieceTests(unittest.TestCase):
         for rectangle in self.rectangles:
             piece = self.clip.pieces[rectangle.chunk_id]
             sections = build_chunk_sections(self.model, [piece], [MATERIAL], FLAGS, {})
-            glb, _, node_ranges, triangles = chunk_bsp_glb(self.model, rectangle.chunk_id, sections, {MATERIAL: textured(MATERIAL)})
+            glb, _, node_ranges, triangles = chunk_bsp_glb(self.model, rectangle.chunk_id, sections, {MATERIAL: textured(MATERIAL)}, water_snap_plan(self.model, FLAGS))
             document = glb_document(glb)
             [node_range] = node_ranges
             self.assertEqual((node_range['node'], node_range['firstIndex'], len(node_range['vertexSources'])), (0, 0, len(piece_positions(piece))))
@@ -95,7 +95,7 @@ class SeaQuadPieceTests(unittest.TestCase):
 
 
 class ChunkEdgePieceTests(unittest.TestCase):
-    def test_nodes_wholly_inside_one_chunk_keep_the_bsp_step_7_glb_bytes(self):
+    def test_nodes_wholly_inside_one_chunk_keep_the_bsp_step_10_glb_bytes(self):
         polygons = [synthetic_polygon(square_points(0, 0, 100)), synthetic_polygon([(200, 0, 0), (300, 0, 0), (350, 50, 0), (300, 100, 0), (200, 100, 0)]),
                     synthetic_polygon(square_points(400, 0, 100), surface_flags=0x00400000)]
         model = build_synthetic_level_model(polygons)
@@ -103,8 +103,8 @@ class ChunkEdgePieceTests(unittest.TestCase):
         clips = [clip_node_to_chunk_grid(node, node_source_polygon(model, model.nodes[node]), grid) for node in range(3)]
         self.assertEqual([(clip.pieces, clip.outside_grid) for clip in clips], [({'chunk-0-0': whole_node_piece(node)}, False) for node in range(3)])
         sections = build_chunk_sections(model, whole_pieces([0, 1, 2]), [MATERIAL] * 3, FLAGS, {})
-        glb = chunk_bsp_glb(model, 'chunk-0-0', sections, {MATERIAL: textured(MATERIAL)})[0]
-        self.assertEqual(hashlib.sha256(glb).hexdigest(), STEP_7_THREE_NODE_GLB_SHA256)
+        glb = chunk_bsp_glb(model, 'chunk-0-0', sections, {MATERIAL: textured(MATERIAL)}, water_snap_plan(model, FLAGS))[0]
+        self.assertEqual(hashlib.sha256(glb).hexdigest(), STEP_10_THREE_NODE_GLB_SHA256)
 
     def test_a_floor_ending_on_a_chunk_edge_is_whole_in_the_lower_chunk_and_a_wall_on_the_edge_belongs_to_the_upper_chunk(self):
         floor = node_clip(single_polygon_model(square_points(976, 0, 48)), RECTANGLES)

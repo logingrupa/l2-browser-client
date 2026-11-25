@@ -13,11 +13,19 @@ from world.gltf_builder import GltfBuilder
 from world.terrain_coordinates import f32
 
 BSP_POLY_FLAGS_PATH = Path(__file__).resolve().parents[2] / 'recipes' / 'world' / 'bsp-poly-flags.json'
-BSP_POLY_FLAGS_SCHEMA_VERSION = 2
+BSP_POLY_FLAGS_SCHEMA_VERSION = 3
 BSP_POLY_FLAG_FIELDS = frozenset({'name', 'value', 'sourcePath', 'sourceLine', 'visual', 'diagnostic'})
 SHOW_FLAG_SKIP_FIELDS = frozenset({'source', 'function', 'address', 'surfaceFlag', 'surfaceFlagTestAddress', 'showFlag', 'showFlagTestAddress',
                                    'skipBranchAddress', 'normalPlayShowFlags', 'normalPlayShowFlagsStoreAddresses', 'routeExits'})
 ROUTE_EXIT_FIELDS = frozenset({'surfaceFlag', 'testAddress', 'conditionAddresses'})
+WATER_SNAP_FIELDS = frozenset({'sources', 'engineSha256', 'surfaceFlag', 'surfaceFlagTestAddress', 'updateWaterSectionAddress',
+                               'updateWaterSectionThunkAddress', 'updateWaterSectionCallAddresses', 'sectionLatchAddresses', 'vertexLoopAddresses',
+                               'vertexCompareAddresses', 'vertexWriteAddress', 'exclusiveLowerZ', 'exclusiveUpperZ', 'snappedZ'})
+WATER_SNAP_ADDRESS_FIELDS = ('surfaceFlagTestAddress', 'updateWaterSectionAddress', 'updateWaterSectionThunkAddress', 'vertexWriteAddress')
+WATER_SNAP_ADDRESS_LIST_FIELDS = ('updateWaterSectionCallAddresses', 'sectionLatchAddresses', 'vertexLoopAddresses', 'vertexCompareAddresses')
+WATER_SNAP_LITERAL_FIELDS = frozenset({'value', 'literalAddress', 'literalType'})
+WATER_SNAP_LITERAL_TYPES = {'exclusiveLowerZ': 'f64', 'exclusiveUpperZ': 'f64', 'snappedZ': 'f32'}
+SOURCE_FRAME_Z_AXIS = 2
 ENGINE_ADDRESS_PATTERN = re.compile(r'0x[0-9a-f]{8}')
 VISUAL_SKIP = 'skip'
 VISUAL_DRAW = 'draw'
@@ -43,10 +51,23 @@ class ShowFlagSkip(NamedTuple):
     conditional_route_exit_flags: tuple
 
 
+class WaterSectionVertexSnap(NamedTuple):
+    surface_flag: int
+    exclusive_lower_z: float
+    exclusive_upper_z: float
+    snapped_z: float
+
+
+class WaterSnapPlan(NamedTuple):
+    snap: WaterSectionVertexSnap
+    render_sections: frozenset
+
+
 class BspPolyFlags(NamedTuple):
     visual_skip_mask: int
     unlit_mask: int
     show_flag_skip: ShowFlagSkip
+    water_snap: WaterSectionVertexSnap
 
 
 class BspSectionKey(NamedTuple):
@@ -54,6 +75,7 @@ class BspSectionKey(NamedTuple):
     unlit: bool
     lightmap: object
     native_render_section: int
+    water: bool
 
 
 class BspSection(NamedTuple):
@@ -101,6 +123,25 @@ def normal_play_show_flag_skip(rule, path):
     return ShowFlagSkip(rule['surfaceFlag'] if rule['normalPlayShowFlags'] & rule['showFlag'] else 0, route_exit_mask, conditional_route_exit_flags)
 
 
+def water_snap_literal(rule, field):
+    literal = rule[field]
+    if not (isinstance(literal, dict) and set(literal) == WATER_SNAP_LITERAL_FIELDS and type(literal['value']) is float
+            and is_engine_address(literal['literalAddress']) and literal['literalType'] == WATER_SNAP_LITERAL_TYPES[field]):
+        return None
+    return f32(literal['value']) if literal['literalType'] == 'f32' else literal['value']
+
+
+def water_section_vertex_snap(rule, path):
+    if not (isinstance(rule, dict) and set(rule) == WATER_SNAP_FIELDS and isinstance(rule['sources'], list) and rule['sources']
+            and is_flag_value(rule['surfaceFlag']) and all(is_engine_address(rule[field]) for field in WATER_SNAP_ADDRESS_FIELDS)
+            and all(rule[field] and is_engine_address_list(rule[field]) for field in WATER_SNAP_ADDRESS_LIST_FIELDS)):
+        raise FormatError(f'BSP poly flag recipe waterSectionVertexSnap is invalid: {path}')
+    lower, upper, snapped = (water_snap_literal(rule, field) for field in ('exclusiveLowerZ', 'exclusiveUpperZ', 'snappedZ'))
+    if lower is None or upper is None or snapped is None or not lower < snapped < upper:
+        raise FormatError(f'BSP poly flag recipe waterSectionVertexSnap literals are invalid: {path}')
+    return WaterSectionVertexSnap(rule['surfaceFlag'], lower, upper, snapped)
+
+
 def load_bsp_poly_flags(path=BSP_POLY_FLAGS_PATH):
     document = json.loads(Path(path).read_text(encoding='utf-8'))
     if document.get('schemaVersion') != BSP_POLY_FLAGS_SCHEMA_VERSION or not isinstance(document.get('flags'), list):
@@ -118,7 +159,7 @@ def load_bsp_poly_flags(path=BSP_POLY_FLAGS_PATH):
             unlit_mask = row['value']
     if not unlit_mask:
         raise FormatError(f'BSP poly flag recipe names no {UNLIT_FLAG_NAME}: {path}')
-    return BspPolyFlags(skip_mask, unlit_mask, show_flag_skip)
+    return BspPolyFlags(skip_mask, unlit_mask, show_flag_skip, water_section_vertex_snap(document.get('waterSectionVertexSnap'), path))
 
 
 def poly_flags_recipe_sha256():
@@ -159,6 +200,22 @@ def drawn_node_indices(model, flags, sky_zones):
             if is_drawn_polygon_node(model, node, flags) and not any(zone in sky_zones for zone in node.i_zone)]
 
 
+def is_water_surface_node(model, node, flags):
+    return bool(node_surface_flags(model, node) & flags.water_snap.surface_flag)
+
+
+def water_snap_plan(model, flags):
+    render_sections = frozenset(node.i_section for node in model.nodes
+                                if is_drawn_polygon_node(model, node, flags) and is_water_surface_node(model, node, flags))
+    return WaterSnapPlan(flags.water_snap, render_sections)
+
+
+def water_snapped_point(point, snap):
+    if snap.exclusive_lower_z < f32(point[SOURCE_FRAME_Z_AXIS]) < snap.exclusive_upper_z:
+        return (point[0], point[1], snap.snapped_z)
+    return point
+
+
 def node_lightmap_texture(node, lightmap_texture_of_record):
     if node.i_light_map == NO_LIGHTMAP:
         return NO_LIGHTMAP
@@ -167,12 +224,12 @@ def node_lightmap_texture(node, lightmap_texture_of_record):
 
 def node_section_key(model, node, material_of_surface, flags, lightmap_texture_of_record):
     return BspSectionKey(material_of_surface[node.i_surf], bool(node_surface_flags(model, node) & flags.unlit_mask),
-                         node_lightmap_texture(node, lightmap_texture_of_record), node.i_section)
+                         node_lightmap_texture(node, lightmap_texture_of_record), node.i_section, is_water_surface_node(model, node, flags))
 
 
 def section_order(key):
     lightmap_order = (key.lightmap is None, NO_LIGHTMAP if key.lightmap is None else key.lightmap)
-    return key.material.casefold(), key.material, key.unlit, lightmap_order, key.native_render_section
+    return key.material.casefold(), key.material, key.unlit, lightmap_order, key.native_render_section, key.water
 
 
 def build_chunk_sections(model, pieces, material_of_surface, flags, lightmap_texture_of_record):
@@ -239,7 +296,7 @@ def piece_geometry(model, piece, material, first_vertex):
     return vertex_positions, vertex_uvs, piece_fan_indices(piece, first_vertex), vertex_sources
 
 
-def section_geometry(model, section, material, primitive, node_ranges):
+def section_geometry(model, section, material, primitive, node_ranges, water_snap):
     positions, normals, uvs, indices = [], [], [], []
     for piece in section.pieces:
         node = model.nodes[piece.node]
@@ -247,7 +304,7 @@ def section_geometry(model, section, material, primitive, node_ranges):
         vertex_positions, vertex_uvs, piece_indices, vertex_sources = piece_geometry(model, piece, material, first_vertex)
         indices.extend(piece_indices)
         for position in vertex_positions:
-            positions.append(source_point_to_scene(position))
+            positions.append(source_point_to_scene(position if water_snap is None else water_snapped_point(position, water_snap)))
             normals.append([f32(node.plane[axis]) for axis in SOURCE_FRAME_AXIS_ORDER])
         if vertex_uvs is not None:
             uvs.extend(vertex_uvs)
@@ -274,7 +331,7 @@ def gltf_material_record(builder, material, unlit, image_of_identity):
     return record
 
 
-def chunk_bsp_glb(model, chunk_id, sections, materials_by_identity):
+def chunk_bsp_glb(model, chunk_id, sections, materials_by_identity, snap_plan):
     builder = GltfBuilder(CHUNK_BSP_GLTF_GENERATOR)
     meshes, nodes, gltf_materials, material_index_of_key, image_of_identity = [], [], [], {}, {}
     section_records, node_ranges = [], []
@@ -284,7 +341,8 @@ def chunk_bsp_glb(model, chunk_id, sections, materials_by_identity):
         if material_key not in material_index_of_key:
             material_index_of_key[material_key] = len(gltf_materials)
             gltf_materials.append(gltf_material_record(builder, material, section.key.unlit, image_of_identity))
-        positions, normals, uvs, indices = section_geometry(model, section, material, primitive, node_ranges)
+        section_snap = snap_plan.snap if section.key.native_render_section in snap_plan.render_sections else None
+        positions, normals, uvs, indices = section_geometry(model, section, material, primitive, node_ranges, section_snap)
         attributes = {'POSITION': builder.accessor(positions, len(positions), 'VEC3'), 'NORMAL': builder.accessor(normals, len(normals), 'VEC3')}
         if material.mapping_size is not None:
             attributes['TEXCOORD_0'] = builder.accessor(uvs, len(uvs), 'VEC2')
@@ -294,7 +352,7 @@ def chunk_bsp_glb(model, chunk_id, sections, materials_by_identity):
         nodes.append({'name': f'{chunk_id}.section-{primitive}', 'mesh': primitive})
         section_records.append({'primitive': primitive, 'material': section.key.material, 'unlit': section.key.unlit,
                                 'lightmap': section.key.lightmap, 'nativeRenderSection': section.key.native_render_section,
-                                'translucent': material.translucent})
+                                'translucent': material.translucent, 'water': section.key.water})
     if image_of_identity:
         builder.data['samplers'] = [{'wrapS': 10497, 'wrapT': 10497}]
     if any(UNLIT_MATERIAL_EXTENSION in material.get('extensions', {}) for material in gltf_materials):

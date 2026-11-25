@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "source": {
     "repository": "https://github.com/elberacasa/Lineage2Elbera",
     "commit": "12c9656e2f053b233ec3fd87056491a6a6da8b0c",
@@ -48,14 +48,35 @@
       {"surfaceFlag": 1024, "testAddress": "0x1068b351", "conditionAddresses": ["0x1068b363"]}
     ]
   },
+  "waterSectionVertexSnap": {
+    "sources": [
+      {"item": "RM-44", "file": "rm44.json", "sha256": "3e7abf722f95c9df10b7a761827d2d041083797cfeeb9f8dc6a36431cfc8026f",
+       "manifestSha256": "c2df4671615eeb0d9b51f57597c08b318621b59070193291bbfc7ed7a073d347", "verified": "verified-bsp-water-port-rm44.md"},
+      {"item": "RM-6", "file": "sea-surface-15_22.json", "sha256": "cf7a024884aa69037da76c78233e662151aff940ca65bd68767fa5ad1449a7c3",
+       "verified": "verified-sea-surface.md"}
+    ],
+    "engineSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+    "surfaceFlag": 524288,
+    "surfaceFlagTestAddress": "0x10669e5f",
+    "updateWaterSectionAddress": "0x10666940",
+    "updateWaterSectionThunkAddress": "0x1030a821",
+    "updateWaterSectionCallAddresses": ["0x10669ee5", "0x10669f01", "0x10668b69", "0x10668b99"],
+    "sectionLatchAddresses": ["0x106669e6", "0x10666a53"],
+    "vertexLoopAddresses": ["0x10666a07", "0x10666a47"],
+    "vertexCompareAddresses": ["0x10666a21", "0x10666a35"],
+    "vertexWriteAddress": "0x10666a37",
+    "exclusiveLowerZ": {"value": -3870.0, "literalAddress": "0x108dc8c0", "literalType": "f64"},
+    "exclusiveUpperZ": {"value": -3670.0, "literalAddress": "0x108dc8b0", "literalType": "f64"},
+    "snappedZ": {"value": -3780.0, "literalAddress": "0x108dcf20", "literalType": "f32"}
+  },
   "rules": [
     {
       "id": "bsp.section-key",
-      "value": ["material", "PF_UNLIT", "lightmapTexture", "frontZoneOutdoorClass"],
-      "provenance": "DEC-OWN-12 D5 (.planning/PROJECT.md); reference section key lineage2js src/assets/unreal/model/un-model.ts:462-497 as summarised in .planning/reference/lineage2js/02-bsp-visibility.md (section-key row)",
+      "value": ["material", "PF_UNLIT", "lightmapTexture", "nativeRenderSection", "waterSurface"],
+      "provenance": "DEC-OWN-12 D5 (.planning/PROJECT.md); reference section key lineage2js src/assets/unreal/model/un-model.ts:462-497 as summarised in .planning/reference/lineage2js/02-bsp-visibility.md (section-key row); nativeRenderSection is Node.iSection and waterSurface is the raw FBspSurf bit of waterSectionVertexSnap, so a water node gets its own GLB section",
       "status": "unconfirmed",
       "interludeEvidence": null,
-      "runtimeDefault": ["material", "PF_UNLIT", "lightmapTexture", "frontZoneOutdoorClass"]
+      "runtimeDefault": ["material", "PF_UNLIT", "lightmapTexture", "nativeRenderSection", "waterSurface"]
     },
     {
       "id": "bsp.outdoor-class",

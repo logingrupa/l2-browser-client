@@ -9,7 +9,7 @@ const sha256 = "c".repeat(64);
 const resource = `/l2/maps/${sha256}/native-tile-chunk-bsp/bsp.glb`;
 
 function section(primitive: number, overrides: Document = {}): Document {
-  return { primitive, material: "Fixture_T.Floor", unlit: false, lightmap: -1, nativeRenderSection: primitive, translucent: false, ...overrides };
+  return { primitive, material: "Fixture_T.Floor", unlit: false, lightmap: -1, nativeRenderSection: primitive, translucent: false, water: false, ...overrides };
 }
 
 function extras(overrides: Document = {}): Document {

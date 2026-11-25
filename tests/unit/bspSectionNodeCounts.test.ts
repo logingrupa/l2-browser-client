@@ -4,7 +4,7 @@ import { sectionNodeCountsOf, wrappedSunNodesInFrame } from "../../src/scene/wor
 import type { TileLightingVisibility } from "../../src/scene/world/lighting/tileLightingVisibility";
 import { emptyPartitionNodes } from "../support/emptyPartitionNodes";
 
-const wrappedDraw = (wrappedSunNodes: readonly number[]): BspSectionDraw => ({ sunNodes: "every-node", nodeSets: [{ sunZone: true, cullsWithScene: true,
+const wrappedDraw = (wrappedSunNodes: readonly number[]): BspSectionDraw => ({ sunNodes: "every-node", materialRoute: "section-material", nodeSets: [{ sunZone: true, cullsWithScene: true,
   nodes: wrappedSunNodes, options: { cull: "clockwise", colourModifierStage: { modulation: "modulate2x", sunZoneAmbient: wrappedSunNodes.length > 0 } } }],
   indexRuns: [], wrappedSunNodes, reasons: [] });
 

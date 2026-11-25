@@ -12,7 +12,7 @@ from native_store.store_paths import lane_store_root, lane_work_root
 from native_store.unit_ledger import RECEIPT_RECORD_NAME, UnitLedger, locked_input_records
 from world.bsp_chunk_geometry import (BspPolygonError, build_chunk_sections, chunk_bsp_glb, chunk_bsp_record, drawn_node_indices,
                                       fan_triangle_indices, load_bsp_poly_flags, node_source_polygon, poly_flags_recipe_sha256,
-                                      untraced_show_flag_route_exits)
+                                      untraced_show_flag_route_exits, water_snap_plan)
 from world.bsp_chunk_pieces import chunk_grid, clip_node_to_chunk_grid
 from world.bsp_lightmaps import lightmap_texture_of_record, read_bsp_lightmaps
 from world.bsp_material_mapping_size import surface_material_identities
@@ -32,7 +32,7 @@ from world.world_lane_names import WORLD_LANE_NAME
 from world.tile_census_validation import GAP_STATUS
 from world.tile_chunk_plan import read_locked_map_package, sealed_chunk_plan
 
-BSP_STEP_ALGORITHM_VERSION = 9
+BSP_STEP_ALGORITHM_VERSION = 10
 BSP_STEP_NAME = 'bsp'
 BSP_CHUNKS_PRODUCT_NAME = 'bsp-chunks.json'
 CHUNK_BSP_FOLDER = 'native-tile-chunk-bsp'
@@ -166,6 +166,7 @@ def material_store_outputs(project_root, material_files):
 def chunk_records(level, chunk_plan, pieces_by_chunk, identities, outcomes, flags, lightmap_textures, gaps):
     records, glbs = {}, {}
     materials = {identity: outcome.material for identity, outcome in outcomes.items()}
+    snap_plan = water_snap_plan(level.model, flags)
     for chunk in chunk_plan['chunks']:
         chunk_id, pieces = chunk['chunkId'], pieces_by_chunk.get(chunk['chunkId'], [])
         used = sorted({identities[level.model.nodes[piece.node].i_surf] for piece in pieces})
@@ -175,7 +176,7 @@ def chunk_records(level, chunk_plan, pieces_by_chunk, identities, outcomes, flag
             records[chunk_id] = chunk_bsp_record(chunk_id, None, None, None, 0, [], [], 0, [])
             continue
         sections = build_chunk_sections(level.model, pieces, identities, flags, lightmap_textures)
-        glb, section_records, node_ranges, triangle_count = chunk_bsp_glb(level.model, chunk_id, sections, materials)
+        glb, section_records, node_ranges, triangle_count = chunk_bsp_glb(level.model, chunk_id, sections, materials, snap_plan)
         glbs[chunk_id] = glb
         records[chunk_id] = chunk_bsp_record(chunk_id, '/l2/' + chunk_bsp_store_path(sha256_hex(glb)), sha256_hex(glb), glb, len(pieces),
                                              section_records, node_ranges, triangle_count, material_gaps)

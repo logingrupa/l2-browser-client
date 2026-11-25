@@ -17,7 +17,7 @@ from synthetic_class_scripts import scratch_work_root
 from test_material_program_images import synthetic_png_bytes
 from test_tile_manifest_step import synthetic_tile
 from world.bsp_chunk_geometry import (BspSurfaceMaterial, build_chunk_sections, chunk_bsp_glb, drawn_node_indices, is_drawn_polygon_node,
-                                      load_bsp_poly_flags)
+                                      load_bsp_poly_flags, water_snap_plan)
 from world.bsp_chunk_pieces import whole_node_piece
 from world.bsp_material_mapping_size import MaterialMappingSize
 from world.bsp_step import BSP_STEP_ALGORITHM_VERSION, BspGapRows, chunk_grid_pieces, sealed_bsp_chunks
@@ -109,7 +109,7 @@ class BspSectionTests(unittest.TestCase):
     def test_every_section_record_names_its_native_render_section(self):
         model = two_square_model(section=1)
         sections = build_chunk_sections(model, whole_pieces([0, 1]), [MATERIAL, MATERIAL], FLAGS, {})
-        _, section_records, _, _ = chunk_bsp_glb(model, 'chunk-0-0', sections, {MATERIAL: textured(MATERIAL)})
+        _, section_records, _, _ = chunk_bsp_glb(model, 'chunk-0-0', sections, {MATERIAL: textured(MATERIAL)}, water_snap_plan(model, FLAGS))
         self.assertEqual([record['nativeRenderSection'] for record in section_records], [0, 1])
         self.assertTrue(all('outdoor' not in record for record in section_records))
 
@@ -124,7 +124,7 @@ class BspSectionTests(unittest.TestCase):
                     synthetic_polygon(square_points(400, 0, 100), surface_flags=0x00400000)]
         model = build_synthetic_level_model(polygons)
         sections = build_chunk_sections(model, whole_pieces([0, 1, 2]), [MATERIAL] * 3, FLAGS, {})
-        glb, section_records, node_ranges, triangles = chunk_bsp_glb(model, 'chunk-0-0', sections, {MATERIAL: textured(MATERIAL)})
+        glb, section_records, node_ranges, triangles = chunk_bsp_glb(model, 'chunk-0-0', sections, {MATERIAL: textured(MATERIAL)}, water_snap_plan(model, FLAGS))
         document = glb_document(glb)
         self.assertEqual(document['extras']['nativeBspSections'], section_records)
         self.assertEqual(document['extras']['nativeBspNodeRanges'], node_ranges)
@@ -135,13 +135,13 @@ class BspSectionTests(unittest.TestCase):
             ranges = [entry for entry in node_ranges if entry['primitive'] == primitive]
             self.assertEqual([entry['firstIndex'] for entry in ranges], [sum(entry['indexCount'] for entry in ranges[:i]) for i in range(len(ranges))])
             self.assertEqual(sum(entry['indexCount'] for entry in ranges), document['accessors'][mesh['primitives'][0]['indices']]['count'])
-        self.assertEqual(chunk_bsp_glb(model, 'chunk-0-0', sections, {MATERIAL: textured(MATERIAL)})[0], glb)
+        self.assertEqual(chunk_bsp_glb(model, 'chunk-0-0', sections, {MATERIAL: textured(MATERIAL)}, water_snap_plan(model, FLAGS))[0], glb)
         self.assertEqual(document['materials'][1]['extensions'], {'KHR_materials_unlit': {}})
 
     def test_an_unconverted_material_is_a_magenta_diagnostic(self):
         model = build_synthetic_level_model([synthetic_polygon(square_points(0, 0, 100))])
         sections = build_chunk_sections(model, whole_pieces([0]), [MATERIAL], FLAGS, {})
-        glb, _, _, _ = chunk_bsp_glb(model, 'chunk-0-0', sections, {MATERIAL: BspSurfaceMaterial(MATERIAL, None, None, False, None)})
+        glb, _, _, _ = chunk_bsp_glb(model, 'chunk-0-0', sections, {MATERIAL: BspSurfaceMaterial(MATERIAL, None, None, False, None)}, water_snap_plan(model, FLAGS))
         document = glb_document(glb)
         self.assertEqual(document['materials'][0]['pbrMetallicRoughness']['baseColorFactor'], [1, 0, 1, 1])
         self.assertEqual(document['materials'][0]['extras']['unboundSourceMaterial'], MATERIAL)
@@ -153,7 +153,7 @@ class BspSectionTests(unittest.TestCase):
         sections = build_chunk_sections(model, whole_pieces([0]), [MATERIAL], FLAGS, {})
         program_pin = {'directory': f'native-materials/{"a" * 64}', 'programSha256': 'a' * 64}
         unmapped = BspSurfaceMaterial(MATERIAL, synthetic_png_bytes(), None, False, program_pin)
-        document = glb_document(chunk_bsp_glb(model, 'chunk-0-0', sections, {MATERIAL: unmapped})[0])
+        document = glb_document(chunk_bsp_glb(model, 'chunk-0-0', sections, {MATERIAL: unmapped}, water_snap_plan(model, FLAGS))[0])
         material = document['materials'][0]
         self.assertEqual(material['pbrMetallicRoughness']['baseColorFactor'], [1, 0, 1, 1])
         self.assertNotIn('baseColorTexture', material['pbrMetallicRoughness'])
@@ -166,7 +166,8 @@ class BspSectionTests(unittest.TestCase):
         model = build_synthetic_level_model([synthetic_polygon(square_points(0, 0, 100))])
         sections = build_chunk_sections(model, whole_pieces([0]), [MATERIAL], FLAGS, {})
         glb, _, _, _ = chunk_bsp_glb(model, 'chunk-0-0', sections,
-                                     {MATERIAL: BspSurfaceMaterial(MATERIAL, None, MaterialMappingSize(64, 32), False, None)})
+                                     {MATERIAL: BspSurfaceMaterial(MATERIAL, None, MaterialMappingSize(64, 32), False, None)},
+                                     water_snap_plan(model, FLAGS))
         document = glb_document(glb)
         attributes = document['meshes'][0]['primitives'][0]['attributes']
         self.assertEqual(document['accessors'][attributes['TEXCOORD_0']]['count'], 4)
@@ -237,7 +238,7 @@ class BspManifestTests(unittest.TestCase):
         self.assertEqual((manifest['bsp'], row['status'], row['reason']), (None, 'gap', 'bsp-chunk-without-nodes'))
 
     def test_the_step_version_is_pinned(self):
-        self.assertEqual(BSP_STEP_ALGORITHM_VERSION, 9)
+        self.assertEqual(BSP_STEP_ALGORITHM_VERSION, 10)
 
 
 def material_file(relative, payload):

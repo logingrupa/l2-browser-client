@@ -16,7 +16,8 @@ import type { BspAmbientResult } from "../../../environment/model/nativeEnvironm
 import type { RgbBytes } from "../../../environment/model/sampleNativeTimeTables";
 import type { DrawCullMode, SceneCullMode } from "../../../shared/drawCullMode";
 import { bspStageColourOperation } from "./bspDrawStage";
-import { planBspSectionDraw, type BspNodeSetDraw, type BspSectionDraw, type SectionSunNodes } from "./bspSectionDraw";
+import { drawnSectionMaterial, planBspSectionDraw, type BspNodeSetDraw, type BspSectionDraw, type BspSectionMaterialRoute, type SectionSunNodes } from "./bspSectionDraw";
+import { waterReflectionRouteOptionPendingReason } from "../../../materials/ue2/model/waterSectionFinalBlend";
 import { sectionNodeCountsOf, wrappedSunNodesInFrame } from "./bspSectionNodeCounts";
 import { bspLightmapSlot } from "../../../environment/model/bspLightmapSelection";
 import type { NativeBspNodeRange, NativeBspSection } from "../nativeBspResources";
@@ -73,6 +74,8 @@ export interface TileLightingSectionInspection {
   readonly lighting: LightmapSectionPlan["kind"];
   readonly lightmapTexture: number | null;
   readonly nativeRenderSection: number | null;
+  readonly water: boolean;
+  readonly materialRoute: BspSectionMaterialRoute | null;
   readonly sunAffect: boolean | null;
   readonly sunNodes: SectionSunNodes | null;
   readonly nodeSets: readonly TileLightingNodeSetInspection[];
@@ -132,6 +135,7 @@ export interface TileLightingBinding {
 
 interface BoundSection {
   readonly plan: LightmapSectionPlan;
+  readonly water: boolean;
   readonly status: TileLightingSurfaceStatus;
   readonly programMaterialId: string | null;
   readonly reasons: readonly string[];
@@ -276,27 +280,30 @@ export function bindTileLighting(settings: TileLightingSettings): TileLightingBi
     signal.throwIfAborted();
     return loaded;
   };
-  const prepareSection = async (plan: LightmapSectionPlan, mesh: AbstractMesh, signal: AbortSignal): Promise<PreparedSection> => {
+  const prepareSection = async (plan: LightmapSectionPlan, mesh: AbstractMesh, water: boolean, signal: AbortSignal): Promise<PreparedSection> => {
     const programMaterialId = readNativeMaterialProgramPin(mesh.material);
+    const waterReasons = water ? [waterReflectionRouteOptionPendingReason] : [];
     const unbound = (status: TileLightingSurfaceStatus, reasons: readonly string[]): PreparedSection =>
-      ({ section: { plan, status, programMaterialId, reasons, colourOperation: null, draw: null, nodeSetMaterials: [], multiMaterial: null, boundPage: null },
-        mesh: null });
+      ({ section: { plan, water, status, programMaterialId, reasons: [...reasons, ...waterReasons], colourOperation: null, draw: null, nodeSetMaterials: [],
+        multiMaterial: null, boundPage: null }, mesh: null });
     if (plan.kind === "gap") return unbound("lighting-gap", [plan.reason]);
     if (programMaterialId === null) return unbound("program-unconverted", []);
     const loaded = await programFor(programMaterialId, signal);
     if (loaded.plan.status === "diagnostic") return unbound("library-diagnostic", loaded.plan.reasons);
-    const draw = planBspSectionDraw(loaded, loaded.plan, plan, model.sectionPolyFlags, mesh.getTotalIndices());
+    const draw = planBspSectionDraw(loaded, loaded.plan, plan, model.sectionPolyFlags, mesh.getTotalIndices(), water);
     if (typeof draw === "string") return unbound("lighting-gap", [draw]);
+    const drawn = drawnSectionMaterial(loaded, loaded.plan, draw.materialRoute);
+    if (typeof drawn === "string") return unbound("library-diagnostic", [drawn]);
     const colourOperation = plan.kind === "lightmapped" ? bspStageColourOperation(loaded) : null;
     const lighting = colourOperation === null ? "unlit" : lightmapLightingFor(colourOperation);
     const nodeSetMaterials = draw.nodeSets.map(nodeSet => ({ nodeSet, appliedCull: nodeSet.options.cull,
-      nativeMaterial: createNativeMaterial(scene, loaded, { sessionSeed: settings.sessionSeed, lighting, bspDraw: nodeSet.options }) }));
+      nativeMaterial: createNativeMaterial(scene, drawn.loaded, { sessionSeed: settings.sessionSeed, lighting, bspDraw: nodeSet.options }) }));
     const disposeNodeSetMaterials = () => { for (const { nativeMaterial } of nodeSetMaterials) nativeMaterial.dispose(); };
     const diagnostic = nodeSetMaterials.map(({ nativeMaterial }) => nativeMaterial.inspect()).find(inspected => inspected.status !== "compiled");
     if (diagnostic !== undefined) { disposeNodeSetMaterials(); return unbound("library-diagnostic", diagnostic.reasons); }
     if (!(mesh instanceof Mesh)) { disposeNodeSetMaterials(); return unbound("lighting-gap", [`lighting-mesh-not-editable:${mesh.name}`]); }
-    const reasons = [...(colourOperation?.operation === "global-modulation" ? [colourOperation.reason] : []), ...draw.reasons];
-    return { section: { plan, status: "library-compiled", programMaterialId, reasons, colourOperation, draw, nodeSetMaterials, multiMaterial: null, boundPage: null },
+    const reasons = [...(colourOperation?.operation === "global-modulation" ? [colourOperation.reason] : []), ...draw.reasons, ...waterReasons];
+    return { section: { plan, water, status: "library-compiled", programMaterialId, reasons, colourOperation, draw, nodeSetMaterials, multiMaterial: null, boundPage: null },
       mesh };
   };
   const { visibility } = settings;
@@ -337,7 +344,9 @@ export function bindTileLighting(settings: TileLightingSettings): TileLightingBi
         const plans = planLightmapSections(model, [{ ...chunk, primitiveVertexCount: primitive => chunk.meshes[primitive]!.getTotalVertices(),
           primitiveIndices: primitive => chunk.meshes[primitive]!.getIndices() ?? [] }], rebuiltLightmaps.textureSource)
           .map(plan => planWithVisibilityNodeRanges(visibility, chunk.chunkOrdinal, plan));
-        for (const plan of plans) prepared.push(await prepareSection(plan, chunk.meshes[plan.primitive]!, bound.abort.signal));
+        for (const plan of plans) {
+          prepared.push(await prepareSection(plan, chunk.meshes[plan.primitive]!, chunk.sections[plan.primitive]!.water, bound.abort.signal));
+        }
         bound.abort.signal.throwIfAborted();
       } catch (error) {
         disposeSectionMaterials(prepared.map(({ section }) => section));
@@ -361,10 +370,10 @@ export function bindTileLighting(settings: TileLightingSettings): TileLightingBi
         sunAffectedSectionCount: sections.filter(({ sunAffect }) => sunAffect).length, sunAffectNodeSet: sunAffectNodeSetOf(visibility),
         wrappedSunNodesInFrame: sections.reduce((sum, { wrappedSunNodesVisible }) => sum + wrappedSunNodesVisible, 0),
         textureSlots: textureSlots(model, environment.hour), lightmapUploads: lightmapPageUploads(scene), textureSources: rebuiltLightmaps.textureSources(), statusCounts,
-        sections: sections.map(({ section: { plan, status, programMaterialId, reasons, colourOperation, draw, nodeSetMaterials }, sunAffect }) => {
+        sections: sections.map(({ section: { plan, water, status, programMaterialId, reasons, colourOperation, draw, nodeSetMaterials }, sunAffect }) => {
           const page = pageAtHour(model, plan, environment.hour, sunAffect), nodeCounts = sectionNodeCountsOf(plan);
           return { chunkId: plan.chunkId, primitive: plan.primitive, lighting: plan.kind, lightmapTexture: plan.kind === "lightmapped" ? plan.lightmapTexture : null,
-            nativeRenderSection: plan.kind === "gap" ? null : plan.nativeRenderSection, sunAffect: plan.kind === "lightmapped" ? sunAffect : null,
+            nativeRenderSection: plan.kind === "gap" ? null : plan.nativeRenderSection, water, materialRoute: draw?.materialRoute ?? null, sunAffect: plan.kind === "lightmapped" ? sunAffect : null,
             sunNodes: draw?.sunNodes ?? null, nodeSets: nodeSetMaterials.map(nodeSetInspection),
             nodeCount: nodeCounts?.nodeCount ?? null, sunAffectedNodeCount: nodeCounts?.sunAffectedNodeCount ?? null,
             sectionPolyFlags: plan.kind === "gap" ? null : model.sectionPolyFlags[plan.nativeRenderSection] ?? null, colourOperation,

@@ -9,7 +9,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from native_store.glb_container import glb_document_and_binary
 from support.level_model_fixture import build_synthetic_level_model, square_points, synthetic_polygon
 from world.bsp_chunk_geometry import (BspSurfaceMaterial, build_chunk_sections, chunk_bsp_glb, load_bsp_poly_flags, node_source_polygon,
-                                      round_half_up_by_floor)
+                                      round_half_up_by_floor, water_snap_plan)
 from world.bsp_chunk_pieces import chunk_grid, clip_node_to_chunk_grid, whole_node_piece
 from world.bsp_material_mapping_size import MaterialMappingSize
 from world.static_placement_plan import ChunkRectangle
@@ -36,7 +36,8 @@ def texture_coordinates_of_primitives(glb):
 
 def chunk_texture_coordinates(model, mapping_size):
     sections = build_chunk_sections(model, [whole_node_piece(node) for node in range(len(model.nodes))], [MATERIAL] * len(model.nodes), FLAGS, {})
-    glb, _, _, _ = chunk_bsp_glb(model, 'chunk-0-0', sections, {MATERIAL: BspSurfaceMaterial(MATERIAL, None, mapping_size, False, None)})
+    glb, _, _, _ = chunk_bsp_glb(model, 'chunk-0-0', sections, {MATERIAL: BspSurfaceMaterial(MATERIAL, None, mapping_size, False, None)},
+                                 water_snap_plan(model, FLAGS))
     return texture_coordinates_of_primitives(glb)
 
 
@@ -74,7 +75,7 @@ class BspTextureCoordinateTests(unittest.TestCase):
         self.assertEqual(len(pieces), 4)
         material = {MATERIAL: BspSurfaceMaterial(MATERIAL, None, MaterialMappingSize(64, 32), False, None)}
         for chunk_id, piece in pieces.items():
-            glb = chunk_bsp_glb(model, chunk_id, build_chunk_sections(model, [piece], [MATERIAL], FLAGS, {}), material)[0]
+            glb = chunk_bsp_glb(model, chunk_id, build_chunk_sections(model, [piece], [MATERIAL], FLAGS, {}), material, water_snap_plan(model, FLAGS))[0]
             positions = [vertex.position for triangle in piece.triangles for vertex in triangle.vertices]
             self.assertEqual(texture_coordinates_of_primitives(glb), [[[x / 64 - 1, y / 32 - 2] for x, y, _ in positions]], chunk_id)
 
