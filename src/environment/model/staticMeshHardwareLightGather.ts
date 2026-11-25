@@ -16,7 +16,6 @@ export interface HardwareGatherReceiver {
   readonly leaves: readonly number[];
   readonly specialLit: boolean;
   readonly useDynamicLights: boolean;
-  readonly unlit: boolean;
   readonly staticPassSkipped: boolean;
 }
 
@@ -37,7 +36,6 @@ function reachesReceiver(light: GatheredHardwareLight, sphere: NativePlane): boo
 
 export function gatherStaticMeshHardwareLights<Light extends GatheredHardwareLight>(receiver: HardwareGatherReceiver, lists: HardwareLeafLightLists<Light>): Light[] {
   const gathered: Light[] = [], seen = new Set<number>();
-  if (receiver.unlit) return gathered;
   const passes = (leaf: number) => [...(receiver.staticPassSkipped ? [] : [lists.staticLights(leaf)]),
     ...(receiver.useDynamicLights ? [lists.dynamicLights(leaf) ?? []] : [])];
   for (const leaf of receiver.leaves) {

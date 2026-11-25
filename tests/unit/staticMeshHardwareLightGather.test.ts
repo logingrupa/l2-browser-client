@@ -24,7 +24,7 @@ const sunExportIndex = 1;
 function receiverSlots(actorExportIndex: number, reached: (leaf: number) => boolean) {
   const fixture = document.receivers.find(receiver => receiver.actorExportIndex === actorExportIndex)!;
   const sphere = float32FromBytesHex(fixture.receiverSphereBytesHex) as unknown as NativePlane;
-  const candidates = gatherStaticMeshHardwareLights({ sphere, leaves: fixture.actorLeaves, specialLit: false, useDynamicLights: true, unlit: false, staticPassSkipped: false }, {
+  const candidates = gatherStaticMeshHardwareLights({ sphere, leaves: fixture.actorLeaves, specialLit: false, useDynamicLights: true, staticPassSkipped: false }, {
     staticLights: leaf => document.staticLeaves[leaf]!.lights.map(lightOf),
     dynamicLights: leaf => reached(leaf) ? dynamicByLeaf[leaf]! : null,
   });
