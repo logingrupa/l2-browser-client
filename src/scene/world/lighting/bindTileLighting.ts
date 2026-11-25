@@ -285,7 +285,7 @@ export function bindTileLighting(settings: TileLightingSettings): TileLightingBi
     if (programMaterialId === null) return unbound("program-unconverted", []);
     const loaded = await programFor(programMaterialId, signal);
     if (loaded.plan.status === "diagnostic") return unbound("library-diagnostic", loaded.plan.reasons);
-    const draw = planBspSectionDraw(loaded, loaded.plan, plan, model.sectionPolyFlags);
+    const draw = planBspSectionDraw(loaded, loaded.plan, plan, model.sectionPolyFlags, mesh.getTotalIndices());
     if (typeof draw === "string") return unbound("lighting-gap", [draw]);
     const colourOperation = plan.kind === "lightmapped" ? bspStageColourOperation(loaded) : null;
     const lighting = colourOperation === null ? "unlit" : lightmapLightingFor(colourOperation);

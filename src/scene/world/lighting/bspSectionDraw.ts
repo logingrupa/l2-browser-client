@@ -29,10 +29,9 @@ export interface BspSectionDraw {
 }
 
 export const renderSectionOutsidePayloadReason = "lighting-render-section-outside-payload";
+export const nodeIndexRunsUntiledReason = "bsp-section-node-index-runs-untiled";
 
 type DrawnSectionPlan = Exclude<LightmapSectionPlan, { kind: "gap" }>;
-
-const sunZoneNodeSet = 0, rawNodeSet = 1;
 
 function placedSunAffect(plan: DrawnSectionPlan): SectionSunAffect {
   if (plan.kind === "unlit") return plan.sunAffect;
@@ -44,10 +43,10 @@ function sunNodesOf(sunAffect: SectionSunAffect): SectionSunNodes {
   return sunAffect.sunAffectedNodes.length === sunAffect.nodeCount ? "every-node" : "some-nodes";
 }
 
-function indexRunsOf(ranges: readonly SectionNodeIndexRange[]): BspIndexRun[] {
+function indexRunsOf(ranges: readonly SectionNodeIndexRange[], nodeSets: readonly BspNodeSetDraw[]): BspIndexRun[] {
   const runs: BspIndexRun[] = [];
   for (const range of [...ranges].sort((first, second) => first.firstIndex - second.firstIndex)) {
-    const nodeSet = range.sunAffected ? sunZoneNodeSet : rawNodeSet, last = runs.at(-1);
+    const nodeSet = nodeSets.findIndex(set => set.sunZone === range.sunAffected), last = runs.at(-1);
     if (last !== undefined && last.nodeSet === nodeSet && last.firstIndex + last.indexCount === range.firstIndex) {
       runs[runs.length - 1] = { ...last, indexCount: last.indexCount + range.indexCount };
     } else runs.push({ nodeSet, firstIndex: range.firstIndex, indexCount: range.indexCount });
@@ -55,8 +54,17 @@ function indexRunsOf(ranges: readonly SectionNodeIndexRange[]): BspIndexRun[] {
   return runs;
 }
 
-export function planBspSectionDraw(loaded: LoadedNativeMaterial, stagePlan: CompiledMaterialStagePlan, plan: DrawnSectionPlan, sectionPolyFlags: Uint32Array):
-  BspSectionDraw | string {
+function indexRunsTileSection(runs: readonly BspIndexRun[], sectionIndexCount: number): boolean {
+  let nextIndex = 0;
+  for (const run of runs) {
+    if (run.firstIndex !== nextIndex) return false;
+    nextIndex += run.indexCount;
+  }
+  return nextIndex === sectionIndexCount;
+}
+
+export function planBspSectionDraw(loaded: LoadedNativeMaterial, stagePlan: CompiledMaterialStagePlan, plan: DrawnSectionPlan, sectionPolyFlags: Uint32Array,
+  sectionIndexCount: number): BspSectionDraw | string {
   if (plan.nativeRenderSection < 0 || plan.nativeRenderSection >= sectionPolyFlags.length) return `${renderSectionOutsidePayloadReason}:${plan.nativeRenderSection}`;
   const sunAffect = placedSunAffect(plan), sunNodes = sunNodesOf(sunAffect), ranges = sunAffect.status === "placed" ? sunAffect.nodeIndexRanges : [];
   const { modulation, rootChainWithoutColourModifier } = bspStageEligibility(loaded, stagePlan), operation = bspStageColourOperation(loaded);
@@ -68,11 +76,13 @@ export function planBspSectionDraw(loaded: LoadedNativeMaterial, stagePlan: Comp
       options: { cull: cullsWithScene ? "clockwise" : "none", colourModifierStage: { modulation, sunZoneAmbient: sunZone && rootChainWithoutColourModifier } } };
   };
   const nodeSets = sunNodes === "some-nodes" ? [nodeSetDraw(true), nodeSetDraw(false)] : [nodeSetDraw(sunNodes === "every-node")];
+  const indexRuns = nodeSets.length === 1 ? [] : indexRunsOf(ranges, nodeSets);
+  if (nodeSets.length > 1 && !indexRunsTileSection(indexRuns, sectionIndexCount)) return `${nodeIndexRunsUntiledReason}:${plan.nativeRenderSection}`;
   const wrapperDraws = nodeSets.some(set => set.options.colourModifierStage.sunZoneAmbient), rawSetDraws = nodeSets.some(set => !set.sunZone);
   const stageDraws = wrapperDraws || rootChainHoldsColourModifier(stagePlan);
   const reasons = [...(sunAffect.status === "gap" ? [sunAffect.reason] : []),
     ...(rawSetDraws && stagePlan.blend.twoSidedGap !== null ? [stagePlan.blend.twoSidedGap] : []),
     ...(stageDraws && operation.operation === "global-modulation" && plan.kind === "unlit" ? [operation.reason] : [])];
-  return { sunNodes, nodeSets, indexRuns: nodeSets.length === 1 ? [] : indexRunsOf(ranges),
+  return { sunNodes, nodeSets, indexRuns,
     wrappedSunNodes: wrapperDraws && sunAffect.status === "placed" ? sunAffect.sunAffectedNodes : [], reasons };
 }

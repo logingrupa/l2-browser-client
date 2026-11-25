@@ -35,7 +35,8 @@ function sectionPlan(nodes: readonly SectionNode[]): Extract<LightmapSectionPlan
 
 function drawOf(nodes: readonly SectionNode[]): BspSectionDraw {
   if (loaded.plan.status !== "compiled") throw new Error("the Texture root did not compile");
-  const draw = planBspSectionDraw(loaded, loaded.plan, sectionPlan(nodes), sectionFlags);
+  const draw = planBspSectionDraw(loaded, loaded.plan, sectionPlan(nodes), sectionFlags,
+    nodes.reduce((sum, node) => sum + node.triangleCount * indicesPerTriangle, 0));
   if (typeof draw === "string") throw new Error(draw);
   return draw;
 }
