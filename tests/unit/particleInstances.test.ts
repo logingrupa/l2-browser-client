@@ -1,9 +1,14 @@
-import { describe, expect, it } from "vitest";
-import { createParticleInstanceBuffers, PARTICLE_MATRIX_STRIDE, writeParticleInstances } from "../../src/effects/particles/render/particleInstances";
+import { describe, expect, it, vi } from "vitest";
+import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
+import { Scene } from "@babylonjs/core/scene";
+import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
+import "@babylonjs/core/Meshes/thinInstanceMesh";
+import { attachParticleInstanceBuffers, createParticleInstanceBuffers, PARTICLE_INSTANCE_ATTRIBUTES, PARTICLE_MATRIX_STRIDE, PARTICLE_VECTOR_STRIDE, uploadParticleInstances,
+  writeParticleInstances } from "../../src/effects/particles/render/particleInstances";
 import { createEmitterActorSimulation, type EmitterActorSimulation } from "../../src/effects/particles/sim/emitterActor";
 import { COORDINATE_SYSTEM, DIRECTION_USAGE, PARTICLE_CONSTANTS } from "../../src/effects/particles/sim/emitterConstants";
 import { parseEmitterActorRecord, parseEmitterRecord } from "../../src/effects/particles/sim/emitterRecords";
-import { rotateByAxes, rotateByTransposedAxes } from "../../src/effects/particles/sim/particleRotation";
+import { IDENTITY_ROTATOR, rotateByAxes, rotateByTransposedAxes } from "../../src/effects/particles/sim/particleRotation";
 import { rotatorAxes } from "../../src/shared/math/rotator";
 import { readSlotVector } from "../../src/effects/particles/sim/particleState";
 import { crossProduct, scaleVector, subtractVectors, vectorLength, type Vector3 } from "../../src/shared/math/vector3";
@@ -101,5 +106,36 @@ describe("oriented sprite instances", () => {
     const halfExtent = sourcePositionToWorld({ x: emitter.columns.size[slot * 3]!, y: 0, z: emitter.columns.size[slot * 3]! });
     expect(Array.from(buffers.spriteShapes.subarray(0, 2))).toEqual([halfExtent.x, halfExtent.y].map(Math.fround));
     expect(Array.from(buffers.matrices.subarray(0, 11))).toEqual([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+  });
+
+  it("writes each live particle's own colour and atlas cell, or the frame override, into the instance vectors", () => {
+    const actor = rotatingSpriteActor(COORDINATE_SYSTEM.relative, DIRECTION_USAGE.none), emitter = actor.emitters[0]!;
+    for (let step = 0; step < 10; step++) actor.step(stepSeconds, STATIONARY_OWNER);
+    const buffers = createParticleInstanceBuffers(256), live = writeParticleInstances(emitter, buffers);
+    expect(live).toBeGreaterThan(1);
+    emitter.liveSlots().forEach((slot, instance) => {
+      const colour = Array.from(emitter.columns.color.subarray(slot * 4, slot * 4 + 4));
+      expect(Array.from(buffers.colours.subarray(instance * PARTICLE_VECTOR_STRIDE, instance * PARTICLE_VECTOR_STRIDE + 4))).toEqual(colour);
+    });
+    const overridden = createParticleInstanceBuffers(256);
+    writeParticleInstances(emitter, overridden, { emitterRotation: IDENTITY_ROTATOR, cameraSourceLocation: null, colourOverride: [.1, .2, .3, .4], atlasOverride: [.5, .5, .25, 0] });
+    expect(Array.from(overridden.colours.subarray(4, 8))).toEqual([.1, .2, .3, .4].map(Math.fround));
+    expect(Array.from(overridden.atlasRectangles.subarray(4, 8))).toEqual([.5, .5, .25, 0]);
+  });
+
+  it("uploads the custom instance vectors only for the live instances", () => {
+    const engine = new NullEngine(), scene = new Scene(engine);
+    try {
+      const mesh = MeshBuilder.CreatePlane("particles", {}, scene), buffers = createParticleInstanceBuffers(64);
+      attachParticleInstanceBuffers(mesh, buffers);
+      const partial = vi.spyOn(mesh, "thinInstancePartialBufferUpdate"), whole = vi.spyOn(mesh, "thinInstanceBufferUpdated");
+      uploadParticleInstances(mesh, 5);
+      expect(partial.mock.calls.map(call => [call[0], call[1], call[2]]).sort()).toEqual(Object.values(PARTICLE_INSTANCE_ATTRIBUTES).map(name => [name, 5, 0]).sort());
+      expect(whole.mock.calls).toEqual([["matrix"]]);
+      expect([mesh.thinInstanceCount, mesh.isVisible]).toEqual([5, true]);
+      uploadParticleInstances(mesh, 0);
+      expect(partial).toHaveBeenCalledTimes(3);
+      expect([mesh.thinInstanceCount, mesh.isVisible]).toEqual([0, false]);
+    } finally { scene.dispose(); engine.dispose(); }
   });
 });

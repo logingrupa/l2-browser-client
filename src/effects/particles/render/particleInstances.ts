@@ -7,13 +7,14 @@ import { PARTICLE_CONSTANTS } from "../sim/emitterConstants";
 import type { Rotator } from "../sim/emitterRecords";
 import type { MeshEmitterSimulation } from "../sim/meshEmitter";
 import { IDENTITY_ROTATOR, rotateByAxes, rotateByTransposedAxes } from "../sim/particleRotation";
-import { readSlotColor, readSlotVector } from "../sim/particleState";
+import { readSlotVector } from "../sim/particleState";
 import type { SpriteEmitterSimulation } from "../sim/spriteEmitter";
 import { cameraFacingHalfExtents, orientedSpriteHalfAxes, realProjectionNormal, spriteFacesCamera } from "../sim/spriteOrientation";
 
 export const PARTICLE_INSTANCE_ATTRIBUTES = { colour: "particleColour", atlas: "particleAtlas", sprite: "particleSprite" } as const;
 export const PARTICLE_MATRIX_STRIDE = 16;
 export const PARTICLE_VECTOR_STRIDE = 4;
+const particleInstanceAttributeNames = Object.values(PARTICLE_INSTANCE_ATTRIBUTES);
 
 export interface ParticleInstanceBuffers {
   readonly capacity: number;
@@ -50,17 +51,29 @@ export function createParticleInstanceBuffers(capacity: number): ParticleInstanc
   };
 }
 
-function writeMatrix(matrices: Float32Array, instance: number, columns: readonly [Vector3, Vector3, Vector3], translation: Vector3): void {
-  const offset = instance * PARTICLE_MATRIX_STRIDE;
-  columns.forEach((column, columnIndex) => matrices.set([column.x, column.y, column.z, 0], offset + columnIndex * 4));
-  matrices.set([translation.x, translation.y, translation.z, 1], offset + 12);
+function writeVector4(target: Float32Array, offset: number, x: number, y: number, z: number, w: number): void {
+  target[offset] = x; target[offset + 1] = y; target[offset + 2] = z; target[offset + 3] = w;
 }
 
-function atlasRectangle(emitter: EmitterSimulation, slot: number): readonly [number, number, number, number] {
-  if (emitter.kind !== "sprite") return [1, 1, 0, 0];
+function writeMatrix(matrices: Float32Array, instance: number, columns: readonly [Vector3, Vector3, Vector3], translation: Vector3): void {
+  const offset = instance * PARTICLE_MATRIX_STRIDE;
+  for (let columnIndex = 0; columnIndex < 3; columnIndex++) {
+    const column = columns[columnIndex]!;
+    writeVector4(matrices, offset + columnIndex * 4, column.x, column.y, column.z, 0);
+  }
+  writeVector4(matrices, offset + 12, translation.x, translation.y, translation.z, 1);
+}
+
+function writeAtlasRectangle(atlasRectangles: Float32Array, offset: number, emitter: EmitterSimulation, slot: number): void {
+  if (emitter.kind !== "sprite") { writeVector4(atlasRectangles, offset, 1, 1, 0, 0); return; }
   const columnCount = Math.max(1, emitter.record.TextureUSubdivisions), rowCount = Math.max(1, emitter.record.TextureVSubdivisions);
   const cell = emitter.atlasCell(slot);
-  return [1 / columnCount, 1 / rowCount, cell.column / columnCount, cell.row / rowCount];
+  writeVector4(atlasRectangles, offset, 1 / columnCount, 1 / rowCount, cell.column / columnCount, cell.row / rowCount);
+}
+
+function writeSlotColour(colours: Float32Array, offset: number, slotColours: Float32Array, slot: number): void {
+  const slotOffset = slot * PARTICLE_VECTOR_STRIDE;
+  writeVector4(colours, offset, slotColours[slotOffset]!, slotColours[slotOffset + 1]!, slotColours[slotOffset + 2]!, slotColours[slotOffset + 3]!);
 }
 
 type InstanceShapeWriter = (buffers: ParticleInstanceBuffers, instance: number, slot: number) => void;
@@ -71,7 +84,7 @@ function cameraFacingSpriteWriter(emitter: SpriteEmitterSimulation, locationAxes
     const extents = cameraFacingHalfExtents(record.UseDirectionAs, readSlotVector(columns.size, slot));
     const halfExtent = sourcePositionToWorld({ x: extents.right, y: 0, z: extents.up });
     writeMatrix(buffers.matrices, instance, identityColumns, sourcePositionToWorld(rotateByAxes(readSlotVector(columns.location, slot), locationAxes)));
-    buffers.spriteShapes.set([halfExtent.x, halfExtent.y, emitter.spriteRoll(slot) * radiansPerSpinUnit, 0], instance * PARTICLE_VECTOR_STRIDE);
+    writeVector4(buffers.spriteShapes, instance * PARTICLE_VECTOR_STRIDE, halfExtent.x, halfExtent.y, emitter.spriteRoll(slot) * radiansPerSpinUnit, 0);
   };
 }
 
@@ -90,7 +103,7 @@ function orientedSpriteWriter(emitter: SpriteEmitterSimulation, frame: ParticleI
       cameraLocation, realProjectionNormal: projectionNormal, workingProjectionNormal: projectionNormal,
     });
     writeMatrix(buffers.matrices, instance, [axisToWorld(halfAxes.right), axisToWorld(halfAxes.up), zeroVector], axisToWorld(location));
-    buffers.spriteShapes.set([0, 0, 0, 0], instance * PARTICLE_VECTOR_STRIDE);
+    writeVector4(buffers.spriteShapes, instance * PARTICLE_VECTOR_STRIDE, 0, 0, 0, 0);
   };
 }
 
@@ -101,7 +114,7 @@ function meshParticleWriter(emitter: MeshEmitterSimulation, emitterAxes: Rotator
     const forward = rotateByAxes(axes.forward, emitterAxes), right = rotateByAxes(axes.right, emitterAxes), up = rotateByAxes(axes.up, emitterAxes);
     writeMatrix(buffers.matrices, instance, [sourceDirectionToWorld(forward, size.x), sourceDirectionToWorld(up, size.z), sourceDirectionToWorld(right, size.y)],
       sourcePositionToWorld(rotateByAxes(readSlotVector(columns.location, slot), locationAxes)));
-    buffers.spriteShapes.set([0, 0, 0, 0], instance * PARTICLE_VECTOR_STRIDE);
+    writeVector4(buffers.spriteShapes, instance * PARTICLE_VECTOR_STRIDE, 0, 0, 0, 0);
   };
 }
 
@@ -114,11 +127,14 @@ export function writeParticleInstances(emitter: EmitterSimulation, buffers: Part
   const locationAxes = emitter.storageSpace === "owner" ? emitterAxes : rotatorAxes(IDENTITY_ROTATOR);
   const writeShape = emitter.kind === "mesh" ? meshParticleWriter(emitter, emitterAxes, locationAxes)
     : spriteFacesCamera(emitter.record.UseDirectionAs) ? cameraFacingSpriteWriter(emitter, locationAxes) : orientedSpriteWriter(emitter, frame, locationAxes);
+  const { colourOverride, atlasOverride } = frame, slotColours = emitter.columns.color;
   liveSlots.forEach((slot, instance) => {
     writeShape(buffers, instance, slot);
     const vectorOffset = instance * PARTICLE_VECTOR_STRIDE;
-    buffers.colours.set(frame.colourOverride ?? readSlotColor(emitter.columns, slot), vectorOffset);
-    buffers.atlasRectangles.set(frame.atlasOverride ?? atlasRectangle(emitter, slot), vectorOffset);
+    if (colourOverride) buffers.colours.set(colourOverride, vectorOffset);
+    else writeSlotColour(buffers.colours, vectorOffset, slotColours, slot);
+    if (atlasOverride) buffers.atlasRectangles.set(atlasOverride, vectorOffset);
+    else writeAtlasRectangle(buffers.atlasRectangles, vectorOffset, emitter, slot);
   });
   return liveSlots.length;
 }
@@ -138,5 +154,5 @@ export function uploadParticleInstances(mesh: Mesh, instanceCount: number): void
   mesh.isVisible = instanceCount > 0;
   if (instanceCount === 0) return;
   mesh.thinInstanceBufferUpdated("matrix");
-  for (const attribute of Object.values(PARTICLE_INSTANCE_ATTRIBUTES)) mesh.thinInstanceBufferUpdated(attribute);
+  for (const attribute of particleInstanceAttributeNames) mesh.thinInstancePartialBufferUpdate(attribute, instanceCount, 0);
 }
