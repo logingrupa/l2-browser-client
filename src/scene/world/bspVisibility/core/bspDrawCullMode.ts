@@ -1,4 +1,4 @@
-import { passCullMode, type DrawCullMode, type SceneCullMode } from "../../../../shared/drawCullMode";
+import { drawListPassesWithoutCulling, type SceneCullMode } from "../../../../shared/drawCullMode";
 import { confirmedInterludeConstantRow } from "../../../../shared/referenceConstant";
 import { mirroredDeterminant, nativeMatrixDeterminant, type NativeSceneMatrices } from "./nativeViewFrustum";
 
@@ -28,10 +28,6 @@ export function sectionDrawsWithoutCulling(sectionPolyFlags: number): boolean {
   return (sectionPolyFlags & BSP_DRAW_CULL_CONSTANTS.drawCullNoneFlags.runtimeDefault) !== 0;
 }
 
-export function sectionCullMode(sceneCull: SceneCullMode, sectionPolyFlags: number): DrawCullMode {
-  return sectionDrawsWithoutCulling(sectionPolyFlags) ? "none" : sceneCull;
-}
-
-export function bspDrawCullMode(sceneCull: SceneCullMode, sectionPolyFlags: number, passTwoSided: boolean): DrawCullMode {
-  return passCullMode(sectionCullMode(sceneCull, sectionPolyFlags), passTwoSided);
+export function bspDrawListPassesWithoutCulling(sectionPolyFlags: number, passTwoSidedInAppendOrder: readonly boolean[]): boolean[] {
+  return drawListPassesWithoutCulling(sectionDrawsWithoutCulling(sectionPolyFlags), passTwoSidedInAppendOrder);
 }

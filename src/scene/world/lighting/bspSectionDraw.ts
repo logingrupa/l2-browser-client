@@ -1,7 +1,7 @@
 import type { BspDrawOptions, LoadedNativeMaterial } from "../../../materials/ue2/babylon/material";
 import { passTwoSidedUnderOuterColourModifier } from "../../../materials/ue2/model/blendTable";
 import { rootChainHoldsColourModifier, type CompiledMaterialStagePlan } from "../../../materials/ue2/model/stagePlan";
-import { sectionDrawsWithoutCulling } from "../bspVisibility/core/bspDrawCullMode";
+import { bspDrawListPassesWithoutCulling } from "../bspVisibility/core/bspDrawCullMode";
 import { bspStageColourOperation, bspStageEligibility } from "./bspDrawStage";
 import type { LightmapSectionPlan, SectionNodeIndexRange, SectionSunAffect } from "./tileLightmapSections";
 
@@ -30,9 +30,24 @@ export interface BspSectionDraw {
 
 export const renderSectionOutsidePayloadReason = "lighting-render-section-outside-payload";
 export const nodeIndexRunsUntiledReason = "bsp-section-node-index-runs-untiled";
-export const nodeSetCullInheritanceUntracedReason = "bsp-node-set-cull-inheritance-untraced";
+export const nodeSetAppendOrderUnstagedReason = "bsp-node-set-append-order-unstaged";
 
 type DrawnSectionPlan = Exclude<LightmapSectionPlan, { kind: "gap" }>;
+
+export interface BspNodeSetCull {
+  readonly withoutCulling: boolean;
+  readonly appendOrderDecides: boolean;
+}
+
+export function bspNodeSetCulls(sectionPolyFlags: number, nodeSetPassTwoSided: readonly boolean[], nodesSortIntoOwnLists: boolean): BspNodeSetCull[] {
+  if (nodesSortIntoOwnLists) {
+    return nodeSetPassTwoSided.map(passTwoSided => ({ withoutCulling: bspDrawListPassesWithoutCulling(sectionPolyFlags, [passTwoSided])[0]!, appendOrderDecides: false }));
+  }
+  const listedFirstToLast = bspDrawListPassesWithoutCulling(sectionPolyFlags, nodeSetPassTwoSided);
+  const listedLastToFirst = bspDrawListPassesWithoutCulling(sectionPolyFlags, [...nodeSetPassTwoSided].reverse()).reverse();
+  return listedFirstToLast.map((withoutCulling, set) => ({ withoutCulling: withoutCulling && listedLastToFirst[set]!,
+    appendOrderDecides: withoutCulling !== listedLastToFirst[set] }));
+}
 
 function placedSunAffect(plan: DrawnSectionPlan): SectionSunAffect {
   if (plan.kind === "unlit") return plan.sunAffect;
@@ -69,22 +84,21 @@ export function planBspSectionDraw(loaded: LoadedNativeMaterial, stagePlan: Comp
   if (plan.nativeRenderSection < 0 || plan.nativeRenderSection >= sectionPolyFlags.length) return `${renderSectionOutsidePayloadReason}:${plan.nativeRenderSection}`;
   const sunAffect = placedSunAffect(plan), sunNodes = sunNodesOf(sunAffect), ranges = sunAffect.status === "placed" ? sunAffect.nodeIndexRanges : [];
   const { modulation, rootChainWithoutColourModifier } = bspStageEligibility(loaded, stagePlan), operation = bspStageColourOperation(loaded);
-  const sectionWithoutCulling = sectionDrawsWithoutCulling(sectionPolyFlags[plan.nativeRenderSection]!);
-  const nodeSetDraw = (sunZone: boolean): BspNodeSetDraw => {
-    const twoSided = sunZone ? passTwoSidedUnderOuterColourModifier(loaded.program) : stagePlan.blend.twoSided;
-    const cullsWithScene = !sectionWithoutCulling && !twoSided;
+  const sunZones = sunNodes === "some-nodes" ? [true, false] : [sunNodes === "every-node"];
+  const passTwoSided = sunZones.map(sunZone => sunZone ? passTwoSidedUnderOuterColourModifier(loaded.program) : stagePlan.blend.twoSided);
+  const culls = bspNodeSetCulls(sectionPolyFlags[plan.nativeRenderSection]!, passTwoSided, stagePlan.blend.requiresSorting === true);
+  const nodeSets = sunZones.map((sunZone, set): BspNodeSetDraw => {
+    const cullsWithScene = !culls[set]!.withoutCulling;
     return { sunZone, cullsWithScene, nodes: ranges.filter(range => range.sunAffected === sunZone).map(range => range.node),
       options: { cull: cullsWithScene ? "clockwise" : "none", colourModifierStage: { modulation, sunZoneAmbient: sunZone && rootChainWithoutColourModifier } } };
-  };
-  const nodeSets = sunNodes === "some-nodes" ? [nodeSetDraw(true), nodeSetDraw(false)] : [nodeSetDraw(sunNodes === "every-node")];
+  });
   const indexRuns = nodeSets.length === 1 ? [] : indexRunsOf(ranges, nodeSets);
   if (nodeSets.length > 1 && !indexRunsTileSection(indexRuns, sectionIndexCount)) return `${nodeIndexRunsUntiledReason}:${plan.nativeRenderSection}`;
   const wrapperDraws = nodeSets.some(set => set.options.colourModifierStage.sunZoneAmbient);
   const stageDraws = wrapperDraws || rootChainHoldsColourModifier(stagePlan);
-  const nodeSetsDifferInCull = nodeSets.some(set => set.cullsWithScene !== nodeSets[0]!.cullsWithScene);
   const reasons = [...(sunAffect.status === "gap" ? [sunAffect.reason] : []),
     ...(stageDraws && operation.operation === "global-modulation" && plan.kind === "unlit" ? [operation.reason] : []),
-    ...(nodeSetsDifferInCull ? [nodeSetCullInheritanceUntracedReason] : [])];
+    ...(culls.some(cull => cull.appendOrderDecides) ? [nodeSetAppendOrderUnstagedReason] : [])];
   return { sunNodes, nodeSets, indexRuns,
     wrappedSunNodes: wrapperDraws && sunAffect.status === "placed" ? sunAffect.sunAffectedNodes : [], reasons };
 }

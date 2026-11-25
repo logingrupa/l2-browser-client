@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import fixturesText from "../fixtures/environment/bsp-cull-rm31-fixtures.json?raw";
-import { passCullMode, type DrawCullMode } from "../../src/shared/drawCullMode";
+import { drawListPassesWithoutCulling, passCullMode, type DrawCullMode } from "../../src/shared/drawCullMode";
 import {
-  BSP_DRAW_CULL_CONSTANTS, bspDrawCullMode, sceneCullModeOfDeterminant, sectionCullMode, sectionPolyFlagsOfSurface,
+  BSP_DRAW_CULL_CONSTANTS, bspDrawListPassesWithoutCulling, sceneCullModeOfDeterminant, sectionDrawsWithoutCulling, sectionPolyFlagsOfSurface,
 } from "../../src/scene/world/bspVisibility/core/bspDrawCullMode";
 
 interface FixtureSet { readonly name: string; readonly cases: readonly Record<string, unknown>[] }
@@ -44,13 +44,12 @@ describe("BSP draw cull mode (RM-31)", () => {
     "masks 20_21 surface flags %s into the section flags and draws a PF_TwoSided section without culling", (_, row) => {
       const sectionFlags = sectionPolyFlagsOfSurface(Number(row.polyFlagsHex));
       expect(`0x${sectionFlags.toString(16)}`).toBe(row.sectionMaskedHex);
-      expect(sectionCullMode("clockwise", sectionFlags)).toBe(row.hasPFTwoSided ? "none" : "clockwise");
-      expect(sectionCullMode("counter-clockwise", sectionFlags)).toBe(row.hasPFTwoSided ? "none" : "counter-clockwise");
+      expect(sectionDrawsWithoutCulling(sectionFlags)).toBe(row.hasPFTwoSided);
     });
 
-  it("lets either a section flag or the pass TwoSided disable culling and otherwise keeps the scene cull", () => {
+  it("starts a draw list without culling on a section flag and carries a TwoSided pass NONE to every later pass of the list (RM-39)", () => {
     const twoSidedSection = sectionPolyFlagsOfSurface(Number(fixtures.worldFlagDistribution.rows.find(row => row.hasPFTwoSided)!.polyFlagsHex));
-    expect([bspDrawCullMode("clockwise", 0, false), bspDrawCullMode("counter-clockwise", 0, false), bspDrawCullMode("clockwise", 0, true),
-      bspDrawCullMode("clockwise", twoSidedSection, false)]).toEqual(["clockwise", "counter-clockwise", "none", "none"]);
+    expect([bspDrawListPassesWithoutCulling(0, [false, true, false]), bspDrawListPassesWithoutCulling(twoSidedSection, [false, false]),
+      drawListPassesWithoutCulling(false, [false, false]), drawListPassesWithoutCulling(true, [])]).toEqual([[false, true, true], [true, true], [false, false], []]);
   });
 });

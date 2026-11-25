@@ -1,5 +1,5 @@
 import type { NativeVector3 } from "../../environment/model/lightmapRebuild/lightmapRebuildTypes";
-import type { SceneCullMode } from "../../shared/drawCullMode";
+import { drawListPassesWithoutCulling, type SceneCullMode } from "../../shared/drawCullMode";
 import { confirmedInterludeConstantRow } from "../../shared/referenceConstant";
 import { sceneCullModeOfDeterminant } from "./bspVisibility/core/bspDrawCullMode";
 
@@ -41,9 +41,7 @@ export function staticMeshSectionDrawOrder(sections: readonly Pick<StaticMeshSec
 }
 
 export function staticMeshSectionDraws(sections: readonly StaticMeshSectionPass[], withinSortedDistance: boolean): StaticMeshSectionDraw[] {
-  let inheritedNoCulling = false;
-  return staticMeshSectionDrawOrder(sections, withinSortedDistance).map(slot => {
-    inheritedNoCulling ||= sections[slot.section]!.passTwoSided;
-    return { ...slot, withoutCulling: inheritedNoCulling };
-  });
+  const order = staticMeshSectionDrawOrder(sections, withinSortedDistance);
+  const withoutCulling = drawListPassesWithoutCulling(false, order.map(slot => sections[slot.section]!.passTwoSided));
+  return order.map((slot, position) => ({ ...slot, withoutCulling: withoutCulling[position]! }));
 }

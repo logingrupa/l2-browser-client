@@ -1,0 +1,1775 @@
+{
+  "schemaVersion": 1,
+  "kind": "bsp-cull-inheritance-rm39-fixtures",
+  "source": {
+    "delivery": "rea-in/20261113-roadmap/bsp-cull-inheritance-rm39",
+    "commit": "9b20efc31f85406486ccf404d33778ab5e22a5e7",
+    "manifestSha256": "a5296961ee9504f7f651f942f2c928d67749bded667cb758bc6ed1d47055769d",
+    "verifier": "verified-bsp-cull-inheritance-rm39.md",
+    "verifierSha256": "efd43e90c2f9d2a64dd1f9d3f215bcff8d8f31209422d6671ebdde4d5af58a13",
+    "files": {
+      "cull-replay.json": "2cba2160632908c9bdb45acf242f6b516cfe71af0f263139cdd901566724cc83",
+      "live-archive.json": "f9b2ea1c94f172d0593dad27d88ce997cbe1b5fbd429ea307725fbb3142c9c96",
+      "map-census.json": "6e365e322edb97a228db31070323524be54e754b61291a77d375e8fcb08631ec",
+      "rm39.json": "844ff8cf8af9ea5ae725fbf3ce8c2950e2c5fef673bc29fa51062f06257a76c7"
+    }
+  },
+  "portRule": {
+    "scene": "RenderLevel establishes D3DCULL_CW (2) for a finite nonnegative scene determinant, D3DCULL_CCW (3) for a negative determinant.",
+    "listEntry": "For a nonempty list with a positive triangle count, PushState copies the incoming cull. If section.PolyFlags & 0x04000100, set that copy to D3DCULL_NONE (1) before the primary draws.",
+    "pass": "In actual draw order, each applied material pass with TwoSided != 0 sets the list's saved cull to NONE. A zero flag uses the saved cull, including any previous NONE. The driver stores the result in Current+0x194 and the desired render state. A cached already-applied pass can skip reapplication.",
+    "listExit": "PopState switches to the parent entry and stages its saved cull. Device state 22 can still report the previous draw's cull until Commit sends the changed value. Every subsequent draw list pushes its own copy."
+  },
+  "replayScenarios": [
+    {
+      "name": "map section, forward",
+      "determinant": 1.0,
+      "sceneDirect3dCull": 2,
+      "lists": [
+        {
+          "model": "20_21.Model327",
+          "section": 34,
+          "sectionPolyFlags": 0,
+          "material": "cruma_tr_t.Cm_o_stair",
+          "submittedNodes": [
+            3554,
+            3579
+          ],
+          "draws": [
+            {
+              "node": 3554,
+              "sunZone": true,
+              "passTwoSided": 0,
+              "direct3dCull": 2
+            },
+            {
+              "node": 3579,
+              "sunZone": false,
+              "passTwoSided": 0,
+              "direct3dCull": 2
+            }
+          ],
+          "savedCullAfterPop": 2
+        }
+      ]
+    },
+    {
+      "name": "shipped mesh shader substituted in BSP section, forward",
+      "determinant": 1.0,
+      "sceneDirect3dCull": 2,
+      "lists": [
+        {
+          "model": "20_21.Model327",
+          "section": 34,
+          "sectionPolyFlags": 0,
+          "material": "old_war_t.Old_war_metaltwo",
+          "submittedNodes": [
+            3554,
+            3579
+          ],
+          "draws": [
+            {
+              "node": 3554,
+              "sunZone": true,
+              "passTwoSided": 0,
+              "direct3dCull": 2
+            },
+            {
+              "node": 3579,
+              "sunZone": false,
+              "passTwoSided": 1,
+              "direct3dCull": 1
+            }
+          ],
+          "savedCullAfterPop": 2
+        },
+        {
+          "model": "20_21.Model327",
+          "section": 34,
+          "sectionPolyFlags": 0,
+          "material": "cruma_tr_t.Cm_o_stair",
+          "submittedNodes": [
+            3554,
+            3579
+          ],
+          "draws": [
+            {
+              "node": 3554,
+              "sunZone": true,
+              "passTwoSided": 0,
+              "direct3dCull": 2
+            },
+            {
+              "node": 3579,
+              "sunZone": false,
+              "passTwoSided": 0,
+              "direct3dCull": 2
+            }
+          ],
+          "savedCullAfterPop": 2
+        }
+      ]
+    },
+    {
+      "name": "map section, reverse",
+      "determinant": 1.0,
+      "sceneDirect3dCull": 2,
+      "lists": [
+        {
+          "model": "20_21.Model327",
+          "section": 34,
+          "sectionPolyFlags": 0,
+          "material": "cruma_tr_t.Cm_o_stair",
+          "submittedNodes": [
+            3579,
+            3554
+          ],
+          "draws": [
+            {
+              "node": 3579,
+              "sunZone": false,
+              "passTwoSided": 0,
+              "direct3dCull": 2
+            },
+            {
+              "node": 3554,
+              "sunZone": true,
+              "passTwoSided": 0,
+              "direct3dCull": 2
+            }
+          ],
+          "savedCullAfterPop": 2
+        }
+      ]
+    },
+    {
+      "name": "shipped mesh shader substituted in BSP section, reverse",
+      "determinant": 1.0,
+      "sceneDirect3dCull": 2,
+      "lists": [
+        {
+          "model": "20_21.Model327",
+          "section": 34,
+          "sectionPolyFlags": 0,
+          "material": "old_war_t.Old_war_metaltwo",
+          "submittedNodes": [
+            3579,
+            3554
+          ],
+          "draws": [
+            {
+              "node": 3579,
+              "sunZone": false,
+              "passTwoSided": 1,
+              "direct3dCull": 1
+            },
+            {
+              "node": 3554,
+              "sunZone": true,
+              "passTwoSided": 0,
+              "direct3dCull": 1
+            }
+          ],
+          "savedCullAfterPop": 2
+        },
+        {
+          "model": "20_21.Model327",
+          "section": 34,
+          "sectionPolyFlags": 0,
+          "material": "cruma_tr_t.Cm_o_stair",
+          "submittedNodes": [
+            3579,
+            3554
+          ],
+          "draws": [
+            {
+              "node": 3579,
+              "sunZone": false,
+              "passTwoSided": 0,
+              "direct3dCull": 2
+            },
+            {
+              "node": 3554,
+              "sunZone": true,
+              "passTwoSided": 0,
+              "direct3dCull": 2
+            }
+          ],
+          "savedCullAfterPop": 2
+        }
+      ]
+    },
+    {
+      "name": "authored sections 32 then 34",
+      "determinant": 1.0,
+      "sceneDirect3dCull": 2,
+      "lists": [
+        {
+          "model": "20_21.Model327",
+          "section": 32,
+          "sectionPolyFlags": 256,
+          "material": "cruma_tr_t.Cm_o_wall008",
+          "submittedNodes": [
+            3547
+          ],
+          "draws": [
+            {
+              "node": null,
+              "sunZone": true,
+              "passTwoSided": 0,
+              "direct3dCull": 1
+            }
+          ],
+          "savedCullAfterPop": 2
+        },
+        {
+          "model": "20_21.Model327",
+          "section": 34,
+          "sectionPolyFlags": 0,
+          "material": "cruma_tr_t.Cm_o_stair",
+          "submittedNodes": [
+            3554,
+            3579
+          ],
+          "draws": [
+            {
+              "node": 3554,
+              "sunZone": true,
+              "passTwoSided": 0,
+              "direct3dCull": 2
+            },
+            {
+              "node": 3579,
+              "sunZone": false,
+              "passTwoSided": 0,
+              "direct3dCull": 2
+            }
+          ],
+          "savedCullAfterPop": 2
+        }
+      ]
+    },
+    {
+      "name": "authored sections 32 then 34",
+      "determinant": -1.0,
+      "sceneDirect3dCull": 3,
+      "lists": [
+        {
+          "model": "20_21.Model327",
+          "section": 32,
+          "sectionPolyFlags": 256,
+          "material": "cruma_tr_t.Cm_o_wall008",
+          "submittedNodes": [
+            3547
+          ],
+          "draws": [
+            {
+              "node": null,
+              "sunZone": true,
+              "passTwoSided": 0,
+              "direct3dCull": 1
+            }
+          ],
+          "savedCullAfterPop": 3
+        },
+        {
+          "model": "20_21.Model327",
+          "section": 34,
+          "sectionPolyFlags": 0,
+          "material": "cruma_tr_t.Cm_o_stair",
+          "submittedNodes": [
+            3554,
+            3579
+          ],
+          "draws": [
+            {
+              "node": 3554,
+              "sunZone": true,
+              "passTwoSided": 0,
+              "direct3dCull": 3
+            },
+            {
+              "node": 3579,
+              "sunZone": false,
+              "passTwoSided": 0,
+              "direct3dCull": 3
+            }
+          ],
+          "savedCullAfterPop": 3
+        }
+      ]
+    },
+    {
+      "name": "authored sections 34 then 32",
+      "determinant": 1.0,
+      "sceneDirect3dCull": 2,
+      "lists": [
+        {
+          "model": "20_21.Model327",
+          "section": 34,
+          "sectionPolyFlags": 0,
+          "material": "cruma_tr_t.Cm_o_stair",
+          "submittedNodes": [
+            3554,
+            3579
+          ],
+          "draws": [
+            {
+              "node": 3554,
+              "sunZone": true,
+              "passTwoSided": 0,
+              "direct3dCull": 2
+            },
+            {
+              "node": 3579,
+              "sunZone": false,
+              "passTwoSided": 0,
+              "direct3dCull": 2
+            }
+          ],
+          "savedCullAfterPop": 2
+        },
+        {
+          "model": "20_21.Model327",
+          "section": 32,
+          "sectionPolyFlags": 256,
+          "material": "cruma_tr_t.Cm_o_wall008",
+          "submittedNodes": [
+            3547
+          ],
+          "draws": [
+            {
+              "node": null,
+              "sunZone": true,
+              "passTwoSided": 0,
+              "direct3dCull": 1
+            }
+          ],
+          "savedCullAfterPop": 2
+        }
+      ]
+    },
+    {
+      "name": "authored sections 34 then 32",
+      "determinant": -1.0,
+      "sceneDirect3dCull": 3,
+      "lists": [
+        {
+          "model": "20_21.Model327",
+          "section": 34,
+          "sectionPolyFlags": 0,
+          "material": "cruma_tr_t.Cm_o_stair",
+          "submittedNodes": [
+            3554,
+            3579
+          ],
+          "draws": [
+            {
+              "node": 3554,
+              "sunZone": true,
+              "passTwoSided": 0,
+              "direct3dCull": 3
+            },
+            {
+              "node": 3579,
+              "sunZone": false,
+              "passTwoSided": 0,
+              "direct3dCull": 3
+            }
+          ],
+          "savedCullAfterPop": 3
+        },
+        {
+          "model": "20_21.Model327",
+          "section": 32,
+          "sectionPolyFlags": 256,
+          "material": "cruma_tr_t.Cm_o_wall008",
+          "submittedNodes": [
+            3547
+          ],
+          "draws": [
+            {
+              "node": null,
+              "sunZone": true,
+              "passTwoSided": 0,
+              "direct3dCull": 1
+            }
+          ],
+          "savedCullAfterPop": 3
+        }
+      ]
+    }
+  ],
+  "skySamples": [
+    {
+      "role": "control-sky-background-cw",
+      "map": "20_21",
+      "material": "L2_Skies.Shaders.SkybackgroundColor",
+      "model": "SkyLevel.Model29",
+      "section": 0,
+      "sectionPolyFlags": 4194304,
+      "nodes": [
+        8,
+        6,
+        4,
+        2,
+        0
+      ],
+      "passTwoSided": 0,
+      "savedCull": 2,
+      "direct3dCull": 2,
+      "lastSetCullModeDirect3dCull": 2
+    },
+    {
+      "role": "control-sky-stars-none",
+      "map": "20_21",
+      "material": "L2_Skies.Shaders.StarField_Final01",
+      "model": "SkyLevel.Model29",
+      "section": 7,
+      "sectionPolyFlags": 4194560,
+      "nodes": [
+        4962
+      ],
+      "passTwoSided": 1,
+      "savedCull": 1,
+      "direct3dCull": 1,
+      "lastSetCullModeDirect3dCull": 1
+    }
+  ],
+  "census": {
+    "status": "answered-no-authored-mixed-cull-section",
+    "realMixedCullSingleSections": 0,
+    "sections": [
+      {
+        "map": "20_20",
+        "model": "20_20.Model798",
+        "section": 0,
+        "sectionPolyFlags": 0,
+        "material": "Oren_HED_T2.hed_WALL06",
+        "sunNodes": 0,
+        "shelteredNodes": 199,
+        "requiresSorting": false,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": false,
+        "withoutCullingWrapped": false
+      },
+      {
+        "map": "20_20",
+        "model": "20_20.Model798",
+        "section": 1,
+        "sectionPolyFlags": 256,
+        "material": "Oren_HED_T2.hed_re_arch05",
+        "sunNodes": 1,
+        "shelteredNodes": 28,
+        "requiresSorting": false,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": true,
+        "withoutCullingWrapped": true
+      },
+      {
+        "map": "20_20",
+        "model": "20_20.Model798",
+        "section": 2,
+        "sectionPolyFlags": 0,
+        "material": "Oren_HED_T2.hed_top01",
+        "sunNodes": 6,
+        "shelteredNodes": 119,
+        "requiresSorting": false,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": false,
+        "withoutCullingWrapped": false
+      },
+      {
+        "map": "20_20",
+        "model": "20_20.Model798",
+        "section": 3,
+        "sectionPolyFlags": 0,
+        "material": "Oren_HED_T2.hed_wall08",
+        "sunNodes": 0,
+        "shelteredNodes": 696,
+        "requiresSorting": false,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": false,
+        "withoutCullingWrapped": false
+      },
+      {
+        "map": "20_20",
+        "model": "20_20.Model798",
+        "section": 4,
+        "sectionPolyFlags": 0,
+        "material": "Oren_HED_T2.Enter.HED_in_wall01",
+        "sunNodes": 217,
+        "shelteredNodes": 0,
+        "requiresSorting": false,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": false,
+        "withoutCullingWrapped": false
+      },
+      {
+        "map": "20_20",
+        "model": "20_20.Model798",
+        "section": 5,
+        "sectionPolyFlags": 4194304,
+        "material": "Oren_HED_T2.Enter.HED_in_wall01",
+        "sunNodes": 75,
+        "shelteredNodes": 0,
+        "requiresSorting": false,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": false,
+        "withoutCullingWrapped": false
+      },
+      {
+        "map": "20_20",
+        "model": "20_20.Model798",
+        "section": 6,
+        "sectionPolyFlags": 0,
+        "material": "Oren_HED_T2.hed_re_arch05",
+        "sunNodes": 39,
+        "shelteredNodes": 7,
+        "requiresSorting": false,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": false,
+        "withoutCullingWrapped": false
+      },
+      {
+        "map": "20_20",
+        "model": "20_20.Model798",
+        "section": 7,
+        "sectionPolyFlags": 0,
+        "material": "Oren_HED_T2.hed_wall01",
+        "sunNodes": 42,
+        "shelteredNodes": 450,
+        "requiresSorting": false,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": false,
+        "withoutCullingWrapped": false
+      },
+      {
+        "map": "20_20",
+        "model": "20_20.Model798",
+        "section": 8,
+        "sectionPolyFlags": 0,
+        "material": "Oren_HED_T2.hed_danwall01",
+        "sunNodes": 1,
+        "shelteredNodes": 235,
+        "requiresSorting": false,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": false,
+        "withoutCullingWrapped": false
+      },
+      {
+        "map": "20_20",
+        "model": "20_20.Model798",
+        "section": 9,
+        "sectionPolyFlags": 0,
+        "material": "Oren_HED_T2.hed_wall09",
+        "sunNodes": 2,
+        "shelteredNodes": 544,
+        "requiresSorting": false,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": false,
+        "withoutCullingWrapped": false
+      },
+      {
+        "map": "20_20",
+        "model": "20_20.Model798",
+        "section": 10,
+        "sectionPolyFlags": 0,
+        "material": "Oren_HED_T2.hed_wall07",
+        "sunNodes": 0,
+        "shelteredNodes": 96,
+        "requiresSorting": false,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": false,
+        "withoutCullingWrapped": false
+      },
+      {
+        "map": "20_20",
+        "model": "20_20.Model798",
+        "section": 11,
+        "sectionPolyFlags": 4194304,
+        "material": "Oren_HED_T2.hed_danwall01",
+        "sunNodes": 194,
+        "shelteredNodes": 0,
+        "requiresSorting": false,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": false,
+        "withoutCullingWrapped": false
+      },
+      {
+        "map": "20_20",
+        "model": "20_20.Model798",
+        "section": 12,
+        "sectionPolyFlags": 4194304,
+        "material": "Oren_HED_T2.hed_re_arch05",
+        "sunNodes": 130,
+        "shelteredNodes": 0,
+        "requiresSorting": false,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": false,
+        "withoutCullingWrapped": false
+      },
+      {
+        "map": "20_20",
+        "model": "20_20.Model798",
+        "section": 13,
+        "sectionPolyFlags": 4194304,
+        "material": "T_texture.Texture.Base",
+        "sunNodes": 191,
+        "shelteredNodes": 0,
+        "requiresSorting": false,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": false,
+        "withoutCullingWrapped": false
+      },
+      {
+        "map": "20_20",
+        "model": "20_20.Model798",
+        "section": 14,
+        "sectionPolyFlags": 0,
+        "material": "Oren_HED_T2.hed_arch09",
+        "sunNodes": 1,
+        "shelteredNodes": 3,
+        "requiresSorting": false,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": false,
+        "withoutCullingWrapped": false
+      },
+      {
+        "map": "20_20",
+        "model": "20_20.Model798",
+        "section": 15,
+        "sectionPolyFlags": 0,
+        "material": "T_texture.Texture.Base",
+        "sunNodes": 218,
+        "shelteredNodes": 0,
+        "requiresSorting": false,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": false,
+        "withoutCullingWrapped": false
+      },
+      {
+        "map": "20_20",
+        "model": "20_20.Model798",
+        "section": 16,
+        "sectionPolyFlags": 0,
+        "material": "FX_E_T.WaterSurfaceShaderSet.WaterShader01",
+        "sunNodes": 33,
+        "shelteredNodes": 0,
+        "requiresSorting": true,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": false,
+        "withoutCullingWrapped": false
+      },
+      {
+        "map": "20_20",
+        "model": "20_20.Model798",
+        "section": 17,
+        "sectionPolyFlags": 256,
+        "material": "Oren_HED_T2.hed_wall08",
+        "sunNodes": 0,
+        "shelteredNodes": 36,
+        "requiresSorting": false,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": true,
+        "withoutCullingWrapped": true
+      },
+      {
+        "map": "20_20",
+        "model": "20_20.Model798",
+        "section": 18,
+        "sectionPolyFlags": 0,
+        "material": "Oren_HED_T2.Enter.HED_in_ptwall01",
+        "sunNodes": 46,
+        "shelteredNodes": 0,
+        "requiresSorting": false,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": false,
+        "withoutCullingWrapped": false
+      },
+      {
+        "map": "20_20",
+        "model": "20_20.Model798",
+        "section": 19,
+        "sectionPolyFlags": 0,
+        "material": "Oren_HEV_T.elf_vi_024",
+        "sunNodes": 44,
+        "shelteredNodes": 0,
+        "requiresSorting": false,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": false,
+        "withoutCullingWrapped": false
+      },
+      {
+        "map": "20_20",
+        "model": "20_20.Model798",
+        "section": 20,
+        "sectionPolyFlags": 4194304,
+        "material": "L2_Skies.Shaders.SkybackgroundColor",
+        "sunNodes": 5,
+        "shelteredNodes": 0,
+        "requiresSorting": false,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": false,
+        "withoutCullingWrapped": false
+      },
+      {
+        "map": "20_20",
+        "model": "20_20.Model798",
+        "section": 21,
+        "sectionPolyFlags": 4194304,
+        "material": "L2_Skies.Shaders.HazeRing_Final",
+        "sunNodes": 5,
+        "shelteredNodes": 0,
+        "requiresSorting": true,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": false,
+        "withoutCullingWrapped": false
+      },
+      {
+        "map": "20_20",
+        "model": "20_20.Model798",
+        "section": 22,
+        "sectionPolyFlags": 4194560,
+        "material": "L2_Skies.Shaders.HazeRing_Final",
+        "sunNodes": 42,
+        "shelteredNodes": 0,
+        "requiresSorting": true,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": true,
+        "withoutCullingWrapped": true
+      },
+      {
+        "map": "20_20",
+        "model": "20_20.Model798",
+        "section": 23,
+        "sectionPolyFlags": 4194304,
+        "material": "L2_Skies.Shaders.Cloud_Final",
+        "sunNodes": 1,
+        "shelteredNodes": 0,
+        "requiresSorting": true,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": false,
+        "withoutCullingWrapped": false
+      },
+      {
+        "map": "20_20",
+        "model": "20_20.Model798",
+        "section": 24,
+        "sectionPolyFlags": 4194304,
+        "material": "L2fortress_01_T.Fort01_command_planw",
+        "sunNodes": 26,
+        "shelteredNodes": 0,
+        "requiresSorting": false,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": false,
+        "withoutCullingWrapped": false
+      },
+      {
+        "map": "20_20",
+        "model": "20_20.Model798",
+        "section": 25,
+        "sectionPolyFlags": 256,
+        "material": "L2_ETC_Textures.AntiPortal",
+        "sunNodes": 63,
+        "shelteredNodes": 1,
+        "requiresSorting": false,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": true,
+        "withoutCullingWrapped": true
+      },
+      {
+        "map": "20_20",
+        "model": "20_20.Model798",
+        "section": 26,
+        "sectionPolyFlags": 0,
+        "material": "L2fortress_01_T.Fort01_command_planw",
+        "sunNodes": 1,
+        "shelteredNodes": 1,
+        "requiresSorting": false,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": false,
+        "withoutCullingWrapped": false
+      },
+      {
+        "map": "20_20",
+        "model": "20_20.Model798",
+        "section": 27,
+        "sectionPolyFlags": 0,
+        "material": "Oren_HED_T2.Enter.HED_in_ptwall02",
+        "sunNodes": 2,
+        "shelteredNodes": 0,
+        "requiresSorting": false,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": false,
+        "withoutCullingWrapped": false
+      },
+      {
+        "map": "20_20",
+        "model": "20_20.Model798",
+        "section": 28,
+        "sectionPolyFlags": 0,
+        "material": "Oren_HED_T2.hed_wall03",
+        "sunNodes": 0,
+        "shelteredNodes": 120,
+        "requiresSorting": false,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": false,
+        "withoutCullingWrapped": false
+      },
+      {
+        "map": "20_20",
+        "model": "20_20.Model798",
+        "section": 29,
+        "sectionPolyFlags": 0,
+        "material": "Oren_HED_T2.hed_upwall04",
+        "sunNodes": 0,
+        "shelteredNodes": 41,
+        "requiresSorting": false,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": false,
+        "withoutCullingWrapped": false
+      },
+      {
+        "map": "20_20",
+        "model": "20_20.Model798",
+        "section": 30,
+        "sectionPolyFlags": 0,
+        "material": "Oren_HED_T2.hed_wall02",
+        "sunNodes": 0,
+        "shelteredNodes": 497,
+        "requiresSorting": false,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": false,
+        "withoutCullingWrapped": false
+      },
+      {
+        "map": "20_20",
+        "model": "20_20.Model798",
+        "section": 31,
+        "sectionPolyFlags": 0,
+        "material": "Oren_HED_T2.Enter.hed_dan02",
+        "sunNodes": 0,
+        "shelteredNodes": 72,
+        "requiresSorting": false,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": false,
+        "withoutCullingWrapped": false
+      },
+      {
+        "map": "20_20",
+        "model": "20_20.Model798",
+        "section": 32,
+        "sectionPolyFlags": 0,
+        "material": "FX_E_T.theme_park_effect.theme_transparency_wall_t00",
+        "sunNodes": 8,
+        "shelteredNodes": 10,
+        "requiresSorting": false,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": false,
+        "withoutCullingWrapped": false
+      },
+      {
+        "map": "20_20",
+        "model": "20_20.Model798",
+        "section": 33,
+        "sectionPolyFlags": 4194304,
+        "material": "FX_E_T.theme_park_effect.theme_transparency_wall_t00",
+        "sunNodes": 5,
+        "shelteredNodes": 0,
+        "requiresSorting": false,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": false,
+        "withoutCullingWrapped": false
+      },
+      {
+        "map": "20_20",
+        "model": "20_20.Model798",
+        "section": 34,
+        "sectionPolyFlags": 0,
+        "material": "L2fortress_01_T.Fort01_deffense_wall01",
+        "sunNodes": 0,
+        "shelteredNodes": 8,
+        "requiresSorting": false,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": false,
+        "withoutCullingWrapped": false
+      },
+      {
+        "map": "20_20",
+        "model": "20_20.Model798",
+        "section": 35,
+        "sectionPolyFlags": 0,
+        "material": "L2fortress_01_T.fort_wsquare_bwall",
+        "sunNodes": 0,
+        "shelteredNodes": 1,
+        "requiresSorting": false,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": false,
+        "withoutCullingWrapped": false
+      },
+      {
+        "map": "20_20",
+        "model": "20_20.Model798",
+        "section": 36,
+        "sectionPolyFlags": 256,
+        "material": "Oren_HED_T2.hed_WALL06",
+        "sunNodes": 0,
+        "shelteredNodes": 9,
+        "requiresSorting": false,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": true,
+        "withoutCullingWrapped": true
+      },
+      {
+        "map": "20_20",
+        "model": "20_20.Model798",
+        "section": 37,
+        "sectionPolyFlags": 0,
+        "material": "Oren_HED_T2.Enter.HED_enter_w01",
+        "sunNodes": 9,
+        "shelteredNodes": 0,
+        "requiresSorting": false,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": false,
+        "withoutCullingWrapped": false
+      },
+      {
+        "map": "20_20",
+        "model": "20_20.Model798",
+        "section": 38,
+        "sectionPolyFlags": 0,
+        "material": "Oren_HED_T2.hed_basic",
+        "sunNodes": 0,
+        "shelteredNodes": 53,
+        "requiresSorting": false,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": false,
+        "withoutCullingWrapped": false
+      },
+      {
+        "map": "20_20",
+        "model": "20_20.Model798",
+        "section": 39,
+        "sectionPolyFlags": 0,
+        "material": "Oren_HED_T2.hed_arch03",
+        "sunNodes": 0,
+        "shelteredNodes": 7,
+        "requiresSorting": false,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": false,
+        "withoutCullingWrapped": false
+      },
+      {
+        "map": "20_20",
+        "model": "20_20.Model798",
+        "section": 40,
+        "sectionPolyFlags": 0,
+        "material": "Oren_HED_T2.Enter.HED_in_tail02",
+        "sunNodes": 18,
+        "shelteredNodes": 0,
+        "requiresSorting": false,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": false,
+        "withoutCullingWrapped": false
+      },
+      {
+        "map": "20_20",
+        "model": "20_20.Model798",
+        "section": 41,
+        "sectionPolyFlags": 0,
+        "material": "Oren_HED_T2.Enter.HED_in_tail01",
+        "sunNodes": 3,
+        "shelteredNodes": 0,
+        "requiresSorting": false,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": false,
+        "withoutCullingWrapped": false
+      },
+      {
+        "map": "20_20",
+        "model": "20_20.Model798",
+        "section": 42,
+        "sectionPolyFlags": 0,
+        "material": "Oren_HED_T2.hed_deco5",
+        "sunNodes": 0,
+        "shelteredNodes": 11,
+        "requiresSorting": false,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": false,
+        "withoutCullingWrapped": false
+      },
+      {
+        "map": "20_20",
+        "model": "20_20.Model798",
+        "section": 43,
+        "sectionPolyFlags": 0,
+        "material": "Oren_HED_T2.hed_upwall03",
+        "sunNodes": 0,
+        "shelteredNodes": 3,
+        "requiresSorting": false,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": false,
+        "withoutCullingWrapped": false
+      },
+      {
+        "map": "20_21",
+        "model": "20_21.Model327",
+        "section": 0,
+        "sectionPolyFlags": 256,
+        "material": "dion_curumadungeon_t.curuma_test",
+        "sunNodes": 0,
+        "shelteredNodes": 55,
+        "requiresSorting": false,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": true,
+        "withoutCullingWrapped": true
+      },
+      {
+        "map": "20_21",
+        "model": "20_21.Model327",
+        "section": 1,
+        "sectionPolyFlags": 0,
+        "material": "dion_curumadungeon_t.Cm_o_wall010",
+        "sunNodes": 0,
+        "shelteredNodes": 250,
+        "requiresSorting": false,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": false,
+        "withoutCullingWrapped": false
+      },
+      {
+        "map": "20_21",
+        "model": "20_21.Model327",
+        "section": 2,
+        "sectionPolyFlags": 0,
+        "material": "dion_curumadungeon_t.curuma_test",
+        "sunNodes": 25,
+        "shelteredNodes": 602,
+        "requiresSorting": false,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": false,
+        "withoutCullingWrapped": false
+      },
+      {
+        "map": "20_21",
+        "model": "20_21.Model327",
+        "section": 3,
+        "sectionPolyFlags": 0,
+        "material": "dion_curumadungeon_t.Cm_dg_deco2",
+        "sunNodes": 1,
+        "shelteredNodes": 219,
+        "requiresSorting": false,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": false,
+        "withoutCullingWrapped": false
+      },
+      {
+        "map": "20_21",
+        "model": "20_21.Model327",
+        "section": 4,
+        "sectionPolyFlags": 0,
+        "material": "dion_curumadungeon_t.curuma_test",
+        "sunNodes": 0,
+        "shelteredNodes": 74,
+        "requiresSorting": false,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": false,
+        "withoutCullingWrapped": false
+      },
+      {
+        "map": "20_21",
+        "model": "20_21.Model327",
+        "section": 5,
+        "sectionPolyFlags": 4194304,
+        "material": "T_texture.Texture.Base",
+        "sunNodes": 182,
+        "shelteredNodes": 0,
+        "requiresSorting": false,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": false,
+        "withoutCullingWrapped": false
+      },
+      {
+        "map": "20_21",
+        "model": "20_21.Model327",
+        "section": 6,
+        "sectionPolyFlags": 0,
+        "material": "dion_curumadungeon_t.Cm_dg_wall001",
+        "sunNodes": 0,
+        "shelteredNodes": 302,
+        "requiresSorting": false,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": false,
+        "withoutCullingWrapped": false
+      },
+      {
+        "map": "20_21",
+        "model": "20_21.Model327",
+        "section": 7,
+        "sectionPolyFlags": 4194304,
+        "material": "dion_curumadungeon_t.curuma_test",
+        "sunNodes": 221,
+        "shelteredNodes": 0,
+        "requiresSorting": false,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": false,
+        "withoutCullingWrapped": false
+      },
+      {
+        "map": "20_21",
+        "model": "20_21.Model327",
+        "section": 8,
+        "sectionPolyFlags": 0,
+        "material": "dion_curumadungeon_t.cm_dg_etc",
+        "sunNodes": 0,
+        "shelteredNodes": 124,
+        "requiresSorting": false,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": false,
+        "withoutCullingWrapped": false
+      },
+      {
+        "map": "20_21",
+        "model": "20_21.Model327",
+        "section": 9,
+        "sectionPolyFlags": 256,
+        "material": "dion_curumadungeon_t.Cm_dg_inner_deco4",
+        "sunNodes": 0,
+        "shelteredNodes": 26,
+        "requiresSorting": false,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": true,
+        "withoutCullingWrapped": true
+      },
+      {
+        "map": "20_21",
+        "model": "20_21.Model327",
+        "section": 10,
+        "sectionPolyFlags": 256,
+        "material": "dion_curumadungeon_t.Cm_dg_wall001",
+        "sunNodes": 0,
+        "shelteredNodes": 41,
+        "requiresSorting": false,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": true,
+        "withoutCullingWrapped": true
+      },
+      {
+        "map": "20_21",
+        "model": "20_21.Model327",
+        "section": 11,
+        "sectionPolyFlags": 0,
+        "material": "dion_curumadungeon_t.Cm_dg_pattern001",
+        "sunNodes": 0,
+        "shelteredNodes": 49,
+        "requiresSorting": false,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": false,
+        "withoutCullingWrapped": false
+      },
+      {
+        "map": "20_21",
+        "model": "20_21.Model327",
+        "section": 12,
+        "sectionPolyFlags": 0,
+        "material": "dion_curumadungeon_t.Cm_dg_wall020",
+        "sunNodes": 0,
+        "shelteredNodes": 58,
+        "requiresSorting": false,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": false,
+        "withoutCullingWrapped": false
+      },
+      {
+        "map": "20_21",
+        "model": "20_21.Model327",
+        "section": 13,
+        "sectionPolyFlags": 0,
+        "material": "dion_curumadungeon_t.Cm_dg_wall002",
+        "sunNodes": 0,
+        "shelteredNodes": 26,
+        "requiresSorting": false,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": false,
+        "withoutCullingWrapped": false
+      },
+      {
+        "map": "20_21",
+        "model": "20_21.Model327",
+        "section": 14,
+        "sectionPolyFlags": 0,
+        "material": "dion_curumadungeon_t.Cm_dg_deco10",
+        "sunNodes": 0,
+        "shelteredNodes": 119,
+        "requiresSorting": false,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": false,
+        "withoutCullingWrapped": false
+      },
+      {
+        "map": "20_21",
+        "model": "20_21.Model327",
+        "section": 15,
+        "sectionPolyFlags": 0,
+        "material": "dion_curumadungeon_t.Cm_dg_stair",
+        "sunNodes": 0,
+        "shelteredNodes": 64,
+        "requiresSorting": false,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": false,
+        "withoutCullingWrapped": false
+      },
+      {
+        "map": "20_21",
+        "model": "20_21.Model327",
+        "section": 16,
+        "sectionPolyFlags": 0,
+        "material": "dion_curumadungeon_t.Cm_dg_deco4a",
+        "sunNodes": 0,
+        "shelteredNodes": 86,
+        "requiresSorting": false,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": false,
+        "withoutCullingWrapped": false
+      },
+      {
+        "map": "20_21",
+        "model": "20_21.Model327",
+        "section": 17,
+        "sectionPolyFlags": 256,
+        "material": "dion_curumadungeon_t.Cm_dg_wall001",
+        "sunNodes": 0,
+        "shelteredNodes": 4,
+        "requiresSorting": false,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": true,
+        "withoutCullingWrapped": true
+      },
+      {
+        "map": "20_21",
+        "model": "20_21.Model327",
+        "section": 18,
+        "sectionPolyFlags": 0,
+        "material": "dion_curumadungeon_t.Cm_dg_wall001",
+        "sunNodes": 0,
+        "shelteredNodes": 188,
+        "requiresSorting": false,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": false,
+        "withoutCullingWrapped": false
+      },
+      {
+        "map": "20_21",
+        "model": "20_21.Model327",
+        "section": 19,
+        "sectionPolyFlags": 0,
+        "material": "dion_curumadungeon_t.Cm_dg_wall002",
+        "sunNodes": 0,
+        "shelteredNodes": 37,
+        "requiresSorting": false,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": false,
+        "withoutCullingWrapped": false
+      },
+      {
+        "map": "20_21",
+        "model": "20_21.Model327",
+        "section": 20,
+        "sectionPolyFlags": 0,
+        "material": "dion_curumadungeon_t.Cm_dg_wall001",
+        "sunNodes": 0,
+        "shelteredNodes": 319,
+        "requiresSorting": false,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": false,
+        "withoutCullingWrapped": false
+      },
+      {
+        "map": "20_21",
+        "model": "20_21.Model327",
+        "section": 21,
+        "sectionPolyFlags": 0,
+        "material": "dion_curumadungeon_t.curuma_test",
+        "sunNodes": 0,
+        "shelteredNodes": 383,
+        "requiresSorting": false,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": false,
+        "withoutCullingWrapped": false
+      },
+      {
+        "map": "20_21",
+        "model": "20_21.Model327",
+        "section": 22,
+        "sectionPolyFlags": 0,
+        "material": "dion_curumadungeon_t.Cm_dg_wall002",
+        "sunNodes": 0,
+        "shelteredNodes": 227,
+        "requiresSorting": false,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": false,
+        "withoutCullingWrapped": false
+      },
+      {
+        "map": "20_21",
+        "model": "20_21.Model327",
+        "section": 23,
+        "sectionPolyFlags": 0,
+        "material": "dion_curumadungeon_t.cm_dg_etc",
+        "sunNodes": 0,
+        "shelteredNodes": 124,
+        "requiresSorting": false,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": false,
+        "withoutCullingWrapped": false
+      },
+      {
+        "map": "20_21",
+        "model": "20_21.Model327",
+        "section": 24,
+        "sectionPolyFlags": 0,
+        "material": "cruma_tr_t.Cm_o_wall001",
+        "sunNodes": 0,
+        "shelteredNodes": 37,
+        "requiresSorting": false,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": false,
+        "withoutCullingWrapped": false
+      },
+      {
+        "map": "20_21",
+        "model": "20_21.Model327",
+        "section": 25,
+        "sectionPolyFlags": 0,
+        "material": "FX_E_T.WaterSurfaceShaderSet.WaterShader01",
+        "sunNodes": 6,
+        "shelteredNodes": 0,
+        "requiresSorting": true,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": false,
+        "withoutCullingWrapped": false
+      },
+      {
+        "map": "20_21",
+        "model": "20_21.Model327",
+        "section": 26,
+        "sectionPolyFlags": 0,
+        "material": "T_oren.Swamp_Shader",
+        "sunNodes": 51,
+        "shelteredNodes": 0,
+        "requiresSorting": true,
+        "passTwoSidedUnwrapped": 1,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": true,
+        "withoutCullingWrapped": false
+      },
+      {
+        "map": "20_21",
+        "model": "20_21.Model327",
+        "section": 27,
+        "sectionPolyFlags": 0,
+        "material": "dion_curumadungeon_t.cm_dg_poison_sh",
+        "sunNodes": 0,
+        "shelteredNodes": 12,
+        "requiresSorting": false,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": false,
+        "withoutCullingWrapped": false
+      },
+      {
+        "map": "20_21",
+        "model": "20_21.Model327",
+        "section": 28,
+        "sectionPolyFlags": 0,
+        "material": "dion_curumadungeon_t.cm_dg_deco8_sh",
+        "sunNodes": 0,
+        "shelteredNodes": 16,
+        "requiresSorting": false,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": false,
+        "withoutCullingWrapped": false
+      },
+      {
+        "map": "20_21",
+        "model": "20_21.Model327",
+        "section": 29,
+        "sectionPolyFlags": 0,
+        "material": "dion_curumadungeon_t.curuma_test",
+        "sunNodes": 0,
+        "shelteredNodes": 455,
+        "requiresSorting": false,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": false,
+        "withoutCullingWrapped": false
+      },
+      {
+        "map": "20_21",
+        "model": "20_21.Model327",
+        "section": 30,
+        "sectionPolyFlags": 256,
+        "material": "dion_curumadungeon_t.Cm_dg_pattern001",
+        "sunNodes": 0,
+        "shelteredNodes": 1,
+        "requiresSorting": false,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": true,
+        "withoutCullingWrapped": true
+      },
+      {
+        "map": "20_21",
+        "model": "20_21.Model327",
+        "section": 31,
+        "sectionPolyFlags": 256,
+        "material": "dion_curumadungeon_t.Cm_o_wall010",
+        "sunNodes": 0,
+        "shelteredNodes": 5,
+        "requiresSorting": false,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": true,
+        "withoutCullingWrapped": true
+      },
+      {
+        "map": "20_21",
+        "model": "20_21.Model327",
+        "section": 32,
+        "sectionPolyFlags": 256,
+        "material": "cruma_tr_t.Cm_o_wall008",
+        "sunNodes": 1,
+        "shelteredNodes": 0,
+        "requiresSorting": false,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": true,
+        "withoutCullingWrapped": true
+      },
+      {
+        "map": "20_21",
+        "model": "20_21.Model327",
+        "section": 33,
+        "sectionPolyFlags": 4194304,
+        "material": "cruma_tr_t.Cm_o_wall003_01_sh",
+        "sunNodes": 24,
+        "shelteredNodes": 0,
+        "requiresSorting": false,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": false,
+        "withoutCullingWrapped": false
+      },
+      {
+        "map": "20_21",
+        "model": "20_21.Model327",
+        "section": 34,
+        "sectionPolyFlags": 0,
+        "material": "cruma_tr_t.Cm_o_stair",
+        "sunNodes": 4,
+        "shelteredNodes": 8,
+        "requiresSorting": false,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": false,
+        "withoutCullingWrapped": false
+      },
+      {
+        "map": "20_21",
+        "model": "20_21.Model327",
+        "section": 35,
+        "sectionPolyFlags": 0,
+        "material": "cruma_tr_t.Cm_o_wall008",
+        "sunNodes": 2,
+        "shelteredNodes": 0,
+        "requiresSorting": false,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": false,
+        "withoutCullingWrapped": false
+      },
+      {
+        "map": "20_21",
+        "model": "20_21.Model327",
+        "section": 36,
+        "sectionPolyFlags": 0,
+        "material": "cruma_tr_t.Cm_p_wall003_sh",
+        "sunNodes": 6,
+        "shelteredNodes": 3,
+        "requiresSorting": false,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": false,
+        "withoutCullingWrapped": false
+      },
+      {
+        "map": "20_21",
+        "model": "20_21.Model327",
+        "section": 37,
+        "sectionPolyFlags": 0,
+        "material": "cruma_tr_t.Cm_o_wall003_01_sh",
+        "sunNodes": 1,
+        "shelteredNodes": 0,
+        "requiresSorting": false,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": false,
+        "withoutCullingWrapped": false
+      },
+      {
+        "map": "20_21",
+        "model": "20_21.Model327",
+        "section": 38,
+        "sectionPolyFlags": 4194304,
+        "material": "cruma_tr_t.Cm_o_wall008",
+        "sunNodes": 2,
+        "shelteredNodes": 0,
+        "requiresSorting": false,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": false,
+        "withoutCullingWrapped": false
+      },
+      {
+        "map": "20_21",
+        "model": "20_21.Model327",
+        "section": 39,
+        "sectionPolyFlags": 4194304,
+        "material": "L2_Skies.Shaders.HazeRing_Final",
+        "sunNodes": 5,
+        "shelteredNodes": 0,
+        "requiresSorting": true,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": false,
+        "withoutCullingWrapped": false
+      },
+      {
+        "map": "20_21",
+        "model": "20_21.Model327",
+        "section": 40,
+        "sectionPolyFlags": 4194304,
+        "material": "L2_Skies.Shaders.SkybackgroundColor",
+        "sunNodes": 5,
+        "shelteredNodes": 0,
+        "requiresSorting": false,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": false,
+        "withoutCullingWrapped": false
+      },
+      {
+        "map": "20_21",
+        "model": "20_21.Model327",
+        "section": 41,
+        "sectionPolyFlags": 4194560,
+        "material": "L2_Skies.Shaders.HazeRing_Final",
+        "sunNodes": 42,
+        "shelteredNodes": 0,
+        "requiresSorting": true,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": true,
+        "withoutCullingWrapped": true
+      },
+      {
+        "map": "20_21",
+        "model": "20_21.Model327",
+        "section": 42,
+        "sectionPolyFlags": 4194304,
+        "material": "L2_Skies.Shaders.Cloud_Final",
+        "sunNodes": 1,
+        "shelteredNodes": 0,
+        "requiresSorting": true,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": false,
+        "withoutCullingWrapped": false
+      },
+      {
+        "map": "skylevel",
+        "model": "skylevel.Model29",
+        "section": 0,
+        "sectionPolyFlags": 4194304,
+        "material": "L2_Skies.Shaders.SkybackgroundColor",
+        "sunNodes": 5,
+        "shelteredNodes": 0,
+        "requiresSorting": false,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": false,
+        "withoutCullingWrapped": false
+      },
+      {
+        "map": "skylevel",
+        "model": "skylevel.Model29",
+        "section": 1,
+        "sectionPolyFlags": 4194304,
+        "material": "L2_Skies.Shaders.HazeRing_Final",
+        "sunNodes": 5,
+        "shelteredNodes": 0,
+        "requiresSorting": true,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": false,
+        "withoutCullingWrapped": false
+      },
+      {
+        "map": "skylevel",
+        "model": "skylevel.Model29",
+        "section": 2,
+        "sectionPolyFlags": 4194560,
+        "material": "L2_Skies.Shaders.Cloud_Final03_sh",
+        "sunNodes": 264,
+        "shelteredNodes": 0,
+        "requiresSorting": true,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": true,
+        "withoutCullingWrapped": true
+      },
+      {
+        "map": "skylevel",
+        "model": "skylevel.Model29",
+        "section": 3,
+        "sectionPolyFlags": 4194560,
+        "material": "L2_Skies.Shaders.Cloud_Final02_sh",
+        "sunNodes": 1851,
+        "shelteredNodes": 0,
+        "requiresSorting": true,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": true,
+        "withoutCullingWrapped": true
+      },
+      {
+        "map": "skylevel",
+        "model": "skylevel.Model29",
+        "section": 4,
+        "sectionPolyFlags": 4194560,
+        "material": "L2_Skies.Shaders.HazeRing_Final",
+        "sunNodes": 84,
+        "shelteredNodes": 0,
+        "requiresSorting": true,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": true,
+        "withoutCullingWrapped": true
+      },
+      {
+        "map": "skylevel",
+        "model": "skylevel.Model29",
+        "section": 5,
+        "sectionPolyFlags": 4194560,
+        "material": "L2_Skies.Shaders.Cloud_Final10_sh",
+        "sunNodes": 60,
+        "shelteredNodes": 0,
+        "requiresSorting": true,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": true,
+        "withoutCullingWrapped": true
+      },
+      {
+        "map": "skylevel",
+        "model": "skylevel.Model29",
+        "section": 6,
+        "sectionPolyFlags": 4194560,
+        "material": "L2_Skies.Shaders.Cloud_Final01_sh",
+        "sunNodes": 54,
+        "shelteredNodes": 0,
+        "requiresSorting": true,
+        "passTwoSidedUnwrapped": 0,
+        "passTwoSidedWrapped": 0,
+        "withoutCullingUnwrapped": true,
+        "withoutCullingWrapped": true
+      },
+      {
+        "map": "skylevel",
+        "model": "skylevel.Model29",
+        "section": 7,
+        "sectionPolyFlags": 4194560,
+        "material": "L2_Skies.Shaders.StarField_Final01",
+        "sunNodes": 2637,
+        "shelteredNodes": 0,
+        "requiresSorting": true,
+        "passTwoSidedUnwrapped": 1,
+        "passTwoSidedWrapped": 1,
+        "withoutCullingUnwrapped": true,
+        "withoutCullingWrapped": true
+      }
+    ]
+  }
+}

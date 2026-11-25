@@ -10,7 +10,7 @@ import { parseMaterialProgram } from "../../src/materials/ue2/model/materialProg
 import { compileMaterialStagePlan, type CompiledMaterialStagePlan } from "../../src/materials/ue2/model/stagePlan";
 import { BSP_DRAW_CULL_CONSTANTS } from "../../src/scene/world/bspVisibility/core/bspDrawCullMode";
 import {
-  nodeIndexRunsUntiledReason, nodeSetCullInheritanceUntracedReason, planBspSectionDraw, type BspSectionDraw, renderSectionOutsidePayloadReason,
+  nodeIndexRunsUntiledReason, nodeSetAppendOrderUnstagedReason, planBspSectionDraw, type BspSectionDraw, renderSectionOutsidePayloadReason,
 } from "../../src/scene/world/lighting/bspSectionDraw";
 import type { LightmapSectionPlan } from "../../src/scene/world/lighting/tileLightmapSections";
 import { hourlyEnvironmentAt } from "../support/hourlyLightingInputsFixture";
@@ -40,6 +40,8 @@ function loadedProgram(root: string, nodes: FixtureProgramNode[]): { loaded: Loa
 
 const twoSidedShader = () => loadedProgram("Synthetic.Shader", [reviewedNode("Synthetic.Shader", "Engine.Shader", [field("Diffuse", nodeReference("Synthetic.Texture")),
   field("OutputBlending", enumValue(0, "OB_Normal")), field("TwoSided", true)])]);
+const sortedTwoSidedShader = () => loadedProgram("Synthetic.Shader", [reviewedNode("Synthetic.Shader", "Engine.Shader", [field("Diffuse", nodeReference("Synthetic.Texture")),
+  field("OutputBlending", enumValue(3, "OB_Translucent")), field("TwoSided", true)])]);
 const treatedAsTwoSidedShader = () => loadedProgram("Synthetic.Shader", [reviewedNode("Synthetic.Shader", "Engine.Shader", [field("Diffuse", nodeReference("Synthetic.Texture")),
   field("OutputBlending", enumValue(0, "OB_Normal")), field("TwoSided", true), field("TreatAsTwoSided", true)])]);
 const colourModifierUnderFinalBlend = () => loadedProgram("Synthetic.Blend", [reviewedNode("Synthetic.Blend", "Engine.FinalBlend", [
@@ -98,7 +100,7 @@ describe("BSP section draw (RM-31)", () => {
     expect(treated.reasons).toEqual(drawOf(twoSidedShader(), sectionPlan(0, [], 2)).reasons);
   });
 
-  it("splits a mixed section into a wrapped sun-zone node set with the wrapper cull and a raw node set with the raw cull, and names the untraced NONE carry between them", () => {
+  it("splits a mixed section into a wrapped sun-zone node set and a raw TwoSided node set, and names the RM-39 NONE carry that the frame append order decides", () => {
     const mixed = drawOf(twoSidedShader(), sectionPlan(0, [1, 2], 4));
     expect(mixed.sunNodes).toBe("some-nodes");
     expect(mixed.nodeSets).toMatchObject([
@@ -106,7 +108,13 @@ describe("BSP section draw (RM-31)", () => {
       { sunZone: false, cullsWithScene: false, nodes: [0, 3], options: { cull: "none", colourModifierStage: { sunZoneAmbient: false } } }]);
     expect(mixed.indexRuns).toEqual([{ nodeSet: 1, firstIndex: 0, indexCount: 6 }, { nodeSet: 0, firstIndex: 6, indexCount: 12 },
       { nodeSet: 1, firstIndex: 18, indexCount: 6 }]);
-    expect(mixed.reasons).toEqual(["d3d-device-live-state", nodeSetCullInheritanceUntracedReason]);
+    expect(mixed.reasons).toEqual(["d3d-device-live-state", nodeSetAppendOrderUnstagedReason]);
+  });
+
+  it("draws a sorted mixed section as one-node lists with each node set at its own pass cull and no append order reason (RM-39 0x1068fed0)", () => {
+    const sorted = drawOf(sortedTwoSidedShader(), sectionPlan(0, [1, 2], 4));
+    expect(sorted.nodeSets.map(set => [set.sunZone, set.cullsWithScene])).toEqual([[true, true], [false, false]]);
+    expect(sorted.reasons).not.toContain(nodeSetAppendOrderUnstagedReason);
   });
 
   it("splits a mixed ColorModifier-rooted section into node sets that differ only in cull, with no wrapper stage", () => {
@@ -114,7 +122,7 @@ describe("BSP section draw (RM-31)", () => {
     expect(mixed.nodeSets.map(set => [set.sunZone, set.options.colourModifierStage])).toEqual([[true, { modulation: "modulate", sunZoneAmbient: false }],
       [false, { modulation: "modulate", sunZoneAmbient: false }]]);
     expect(mixed.wrappedSunNodes).toEqual([]);
-    expect(mixed.reasons).not.toContain(nodeSetCullInheritanceUntracedReason);
+    expect(mixed.reasons).not.toContain(nodeSetAppendOrderUnstagedReason);
   });
 
   it("keeps a ColorModifier root at its own colour and 1x in a sun zone, with no wrapper stage", () => {
