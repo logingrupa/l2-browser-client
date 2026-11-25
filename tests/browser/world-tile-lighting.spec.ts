@@ -2,6 +2,9 @@ import { expect, test, type Page } from "@playwright/test";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { bspLightmapSlot } from "../../src/environment/model/bspLightmapSelection";
+import type { FrameVariantCapture } from "../../src/runtime/frameVariantProbe";
+import { readTypedPayload } from "../../src/shared/typedPayload";
+import { sourceHeadingToWorldYaw, sourcePositionToWorld, type SourcePosition } from "../../src/world/sourceFrame";
 import { fixtureNumber, fixtureNumbers, readHourlyLightingFixtures, type HourlyLightingFixtureRow } from "../support/hourlyLightingFixtures";
 import { desktopViewport, expectNoHorizontalScrollOnPortraitPhone, landscapePhone } from "./browserViewports";
 import { environmentTimeTablesRequirement, environmentTimeTablesStaged } from "./stagedEnvironmentTimeTables";
@@ -9,16 +12,27 @@ import { environmentTimeTablesRequirement, environmentTimeTablesStaged } from ".
 interface PinnedManifestRecord { readonly manifest: string; readonly manifestSha256: string }
 interface TileCatalogRecord extends PinnedManifestRecord { readonly id: string }
 interface TileManifest {
-  readonly chunks: readonly PinnedManifestRecord[];
+  readonly chunks: readonly (PinnedManifestRecord & { readonly chunkId: string })[];
   readonly resources: readonly { readonly kind: string; readonly manifest: string }[];
 }
 interface ChunkManifest { readonly bsp: { readonly resource: string } | null }
+interface ServedBspSection { readonly primitive: number; readonly nativeRenderSection: number }
+interface BspNodeCounts { readonly cullNoneFlagNodes: number; readonly sunAffectedNodes: number; readonly mixedSunSections: number; readonly sections: number }
+interface Rm31Fixtures {
+  readonly drawCullNoneFlags: { readonly value: number };
+  readonly db18WallShot: { readonly eye: readonly number[]; readonly rotation: readonly number[]; readonly stateSha256: string };
+}
 interface LightingSection {
   readonly lighting: string;
   readonly nativeRenderSection: number | null;
   readonly sunNodes: "every-node" | "no-node" | "some-nodes" | null;
   readonly cull: "clockwise" | "counter-clockwise" | "none" | null;
   readonly sunZoneAmbient: boolean;
+  readonly nodeCount: number | null;
+  readonly sunAffectedNodeCount: number | null;
+  readonly sectionPolyFlags: number | null;
+  readonly chunkId: string;
+  readonly primitive: number;
   readonly sunAffect: boolean | null;
   readonly page: number | null;
   readonly hourPages: readonly number[];
@@ -29,6 +43,7 @@ interface LightingInspection {
   readonly gap: string | null;
   readonly environment?: { readonly hour: number; readonly hourSource: string; readonly targetType: number };
   readonly bspAmbient?: { readonly status: string; readonly value?: readonly number[] };
+  readonly wrappedSunNodesInFrame?: number;
   readonly sectionCount?: number;
   readonly lightmappedSectionCount?: number;
   readonly statusCounts?: Record<string, number>;
@@ -77,13 +92,75 @@ const lightingArrayNames = lightingResource ? readJson<{ arrays: readonly { read
   .map(array => array.name) : [];
 const hourlyInputsStaged = ["LMNR.sunAffect", "LMPG.compressedRevision", "TINT.time", "SMEN.bits"].every(name => lightingArrayNames.includes(name));
 
-function servedBspSectionCount(): number {
-  return tileManifest!.chunks.map(chunk => readJson<ChunkManifest>(laneStoreFile(chunk.manifest))).reduce((sum, chunk) => {
-    if (!chunk.bsp) return sum;
+const rm31Fixtures = readJson<Rm31Fixtures>(resolve("tests/fixtures/environment/bsp-cull-rm31-fixtures.json"));
+const sunAffectedValue = 1;
+
+function servedBspSections(manifest: TileManifest): readonly (readonly ServedBspSection[])[] {
+  return manifest.chunks.map(chunk => readJson<ChunkManifest>(laneStoreFile(chunk.manifest))).map(chunk => {
+    if (!chunk.bsp) return [];
     const glb = readFileSync(laneStoreFile(chunk.bsp.resource));
-    const document = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)).toString("utf8")) as { extras: { nativeBspSections: unknown[] } };
-    return sum + document.extras.nativeBspSections.length;
-  }, 0);
+    const document = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)).toString("utf8")) as { extras: { nativeBspSections: ServedBspSection[] } };
+    return document.extras.nativeBspSections;
+  });
+}
+
+function servedBspSectionCount(): number {
+  return servedBspSections(tileManifest!).reduce((sum, sections) => sum + sections.length, 0);
+}
+
+function countNodesBySection(rows: readonly { readonly section: number; readonly nodes: number; readonly sunNodes: number; readonly flags: number }[]): BspNodeCounts {
+  const bySection = new Map<number, { nodes: number; sunNodes: number }>();
+  let cullNoneFlagNodes = 0, sunAffectedNodes = 0;
+  for (const row of rows) {
+    const entry = bySection.get(row.section) ?? { nodes: 0, sunNodes: 0 };
+    entry.nodes += row.nodes; entry.sunNodes += row.sunNodes;
+    bySection.set(row.section, entry);
+    if ((row.flags & rm31Fixtures.drawCullNoneFlags.value) !== 0) cullNoneFlagNodes += row.nodes;
+    sunAffectedNodes += row.sunNodes;
+  }
+  const mixedSunSections = [...bySection.values()].filter(entry => entry.sunNodes > 0 && entry.sunNodes < entry.nodes).length;
+  return { cullNoneFlagNodes, sunAffectedNodes, mixedSunSections, sections: bySection.size };
+}
+
+function stagedBspNodeCounts(drawnPrimitives: ReadonlySet<string>): BspNodeCounts {
+  const assetPath = laneStoreFile(lightingResource!.manifest);
+  const payload = readTypedPayload(readJson(assetPath), new Uint8Array(readFileSync(resolve(assetPath, "..", "payload.bin"))));
+  const polyFlags = payload.uint32("LMSC.polyFlags"), chunks = payload.int32("LMNR.chunk"), primitives = payload.int32("LMNR.primitive");
+  const sunAffect = payload.int32("LMNR.sunAffect"), sectionsByChunk = servedBspSections(tileManifest!);
+  const chunkIds = tileManifest!.chunks.map(chunk => chunk.chunkId);
+  const rows = Array.from(chunks, (chunk, range) => ({ chunk, primitive: primitives[range]!, sunNodes: sunAffect[range] === sunAffectedValue ? 1 : 0 }))
+    .filter(row => drawnPrimitives.has(`${chunkIds[row.chunk]}:${row.primitive}`))
+    .map(row => {
+      const section = sectionsByChunk[row.chunk]!.find(entry => entry.primitive === row.primitive)!.nativeRenderSection;
+      return { section, nodes: 1, sunNodes: row.sunNodes, flags: polyFlags[section]! };
+    });
+  return countNodesBySection(rows);
+}
+
+interface CameraLimits { readonly lowerRadiusLimit: number | null; readonly lowerBetaLimit: number | null; readonly upperBetaLimit: number | null }
+interface WallCameraPose { readonly target: number[]; readonly alpha: number; readonly beta: number; readonly radius: number }
+
+const wallTileId = "20_20";
+const wallTileRecord = laneCatalog?.tiles?.find(record => record.id === wallTileId) ?? null;
+const wallLightingResource = wallTileRecord ? readJson<TileManifest>(laneStoreFile(wallTileRecord.manifest)).resources.find(resource => resource.kind === "lighting") ?? null : null;
+const wallShot = rm31Fixtures.db18WallShot;
+const wallFramesToSettle = 20;
+const radiansPerHeadingUnit = sourceHeadingToWorldYaw(0) - sourceHeadingToWorldYaw(1);
+
+function wallCameraPose(limits: CameraLimits): WallCameraPose {
+  const [pitchUnits, yawUnits] = wallShot.rotation as [number, number, number];
+  const pitch = pitchUnits * radiansPerHeadingUnit, yaw = yawUnits * radiansPerHeadingUnit;
+  const eye = sourcePositionToWorld({ x: wallShot.eye[0]!, y: wallShot.eye[1]!, z: wallShot.eye[2]! });
+  const ahead = sourcePositionToWorld({ x: Math.cos(pitch) * Math.cos(yaw), y: Math.cos(pitch) * Math.sin(yaw), z: Math.sin(pitch) });
+  const length = Math.hypot(ahead.x, ahead.y, ahead.z), direction = { x: ahead.x / length, y: ahead.y / length, z: ahead.z / length };
+  const radius = limits.lowerRadiusLimit ?? 1;
+  const beta = Math.min(Math.max(Math.acos(-direction.y), limits.lowerBetaLimit ?? 0), limits.upperBetaLimit ?? Math.PI);
+  return { target: [eye.x + direction.x * radius, eye.y + direction.y * radius, eye.z + direction.z * radius], alpha: Math.atan2(-direction.z, -direction.x), beta, radius };
+}
+
+function inspectedBspNodeCounts(sections: readonly LightingSection[]): BspNodeCounts {
+  return countNodesBySection(sections.filter(section => section.nodeCount !== null).map(section => ({ section: section.nativeRenderSection!,
+    nodes: section.nodeCount!, sunNodes: section.sunAffectedNodeCount!, flags: section.sectionPolyFlags! })));
 }
 
 test.skip(process.env.NATIVE_STORE_ROOT !== laneName, "run with NATIVE_STORE_ROOT=world");
@@ -141,8 +218,16 @@ async function openTileAndReadLighting(page: Page, screenshotName: string) {
     expect(section.sunNodes).not.toBe("no-node");
     expect(section.reasons).toEqual(expect.arrayContaining(["bsp-ambient-sampler-unreplayed", "bsp-ambient-stage-order-unresolved"]));
   }
-  writeFileSync(`test-results/${screenshotName.replace(/\.png$/, "")}-bsp-draw.json`, JSON.stringify(compiled.map(section =>
-    ({ nativeRenderSection: section.nativeRenderSection, cull: section.cull, sunNodes: section.sunNodes, sunZoneAmbient: section.sunZoneAmbient })), null, 2));
+  for (const section of compiled) {
+    if (((section.sectionPolyFlags ?? 0) & rm31Fixtures.drawCullNoneFlags.value) !== 0) expect(section.cull, `render section ${section.nativeRenderSection}`).toBe("none");
+  }
+  for (const section of sections.filter(entry => entry.nodeCount === null)) expect(section.status, `chunk ${section.chunkId} primitive ${section.primitive}`).toBe("lighting-gap");
+  const counted = sections.filter(section => section.nodeCount !== null);
+  const inspectedCounts = inspectedBspNodeCounts(counted);
+  const stagedCounts = stagedBspNodeCounts(new Set(counted.map(section => `${section.chunkId}:${section.primitive}`)));
+  expect(inspectedCounts, "20_21 two-sided, sun-zone and mixed-section counts equal the staged LMSC.polyFlags and LMNR.sunAffect").toEqual(stagedCounts);
+  writeFileSync(`test-results/${screenshotName.replace(/\.png$/, "")}-bsp-draw.json`, JSON.stringify({ counts: inspectedCounts, sections: compiled.map(section =>
+    ({ nativeRenderSection: section.nativeRenderSection, cull: section.cull, sunNodes: section.sunNodes, sunZoneAmbient: section.sunZoneAmbient })) }, null, 2));
   await page.screenshot({ path: `test-results/${screenshotName}` });
   expect(pageErrors).toEqual([]);
   return { ...inspection, sections: undefined, mapEmitterPlacements: world.mapEmitterPlacements };
@@ -205,6 +290,40 @@ test.describe("desktop", () => {
     test.setTimeout(tileLoadTimeout + 60_000);
     const inspection = await openTileAndReadLighting(page, "world-tile-lighting-20_21-desktop.png");
     writeFileSync("test-results/world-tile-lighting-20_21-inspection.json", JSON.stringify(inspection, null, 2));
+  });
+
+  test("draws the DB-18 20_20 wall frame bit for bit without the sun-zone wrapper when the frame draws no sun-zone BSP node at 1440 x 900", async ({ page }) => {
+    test.skip(wallLightingResource === null, `the world lane store has no tile ${wallTileId} with a lighting resource; run convert_tile.py --map ${wallTileId}`);
+    test.setTimeout(tileLoadTimeout + 60_000);
+    const pageErrors: string[] = [];
+    page.on("pageerror", error => pageErrors.push(error.message));
+    await page.goto(`/?map=${wallTileId}`);
+    await expect.poll(async () => ((await worldInspection(page)) as WorldInspection | null)?.bspVisibility?.cameraZone ?? -1,
+      { timeout: tileLoadTimeout, intervals: [1_000] }).toBeGreaterThanOrEqual(0);
+    const eye: SourcePosition = { x: wallShot.eye[0]!, y: wallShot.eye[1]!, z: wallShot.eye[2]! };
+    await page.evaluate(({ position, heading }) => {
+      window.__nativeSlice!.dispatch({ type: "teleport-local", position, heading });
+      window.__nativeSlice!.setTileCulling!(true);
+    }, { position: eye, heading: wallShot.rotation[1]! });
+    const limits = await page.evaluate(() => window.__nativeSlice!.snapshot().camera as CameraLimits);
+    const pose = wallCameraPose(limits);
+    await page.evaluate(async ({ cameraPose, frames }) => {
+      for (let frame = 0; frame < frames; frame += 1) {
+        window.__nativeSlice!.setCameraPose!(cameraPose);
+        await new Promise(resolveFrame => requestAnimationFrame(resolveFrame));
+      }
+      window.__nativeSlice!.setCameraPose!(cameraPose);
+    }, { cameraPose: pose, frames: wallFramesToSettle });
+    const lighting = ((await worldInspection(page)) as WorldInspection).lighting!;
+    if (lighting.gap !== null) throw new Error(`tile ${wallTileId} has no bound lighting: ${lighting.gap}`);
+    const captures = await page.evaluate(() => window.__nativeSlice!.captureFrameVariants!([{ kind: "as-drawn" }, { kind: "bsp-ambient-off" }])) as FrameVariantCapture[];
+    const sunZoneNodesInFrame = lighting.wrappedSunNodesInFrame!;
+    writeFileSync("test-results/world-tile-lighting-20_20-db18-wall-frames.json", JSON.stringify({ wallShotStateSha256: wallShot.stateSha256, pose,
+      sunZoneNodesInFrame, captures }, null, 2));
+    await page.screenshot({ path: "test-results/world-tile-lighting-20_20-db18-wall-desktop.png" });
+    if (sunZoneNodesInFrame === 0) expect(captures[1]!.pixelsDifferingFromFirst, "no sun-zone BSP node is drawn, so the wrapper changes no pixel").toBe(0);
+    else test.info().annotations.push({ type: "sun-zone BSP nodes in the DB-18 wall frame", description: String(sunZoneNodesInFrame) });
+    expect(pageErrors).toEqual([]);
   });
 
   test("reads the DB-7 hourly lighting inputs of tile 20_21 at hours 0, 6, 12 and 18 at 1440 x 900", async ({ page }) => {

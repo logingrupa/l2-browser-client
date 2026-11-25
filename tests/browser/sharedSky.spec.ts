@@ -1,8 +1,10 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { formatRigaTimestamp } from "../../scripts/check-machine-schedule.mjs";
+import type { FrameVariant, FrameVariantCapture } from "../../src/runtime/frameVariantProbe";
 import { desktopViewport, expectNoHorizontalScrollOnPortraitPhone, landscapePhone } from "./browserViewports";
+import { rm1ReferencePawn20_21 } from "./rm1ReferencePawns";
 import { servedLaneCatalogSha256, writeLoadCheckRecord } from "./support/loadCheckRecordFile";
 
 interface SkyCatalogRecord { readonly id: string; readonly manifest: string; readonly manifestSha256: string }
@@ -103,6 +105,31 @@ for (const tileId of ["20_21", "15_22"]) {
     });
   });
 }
+
+const skyCullFrameVariants: readonly FrameVariant[] = [{ kind: "as-drawn" }, { kind: "sky-draw-cull", cull: "none" }, { kind: "sky-draw-cull", cull: "counter-clockwise" }];
+const framesToSettle = 10;
+
+test.describe("desktop 20_21 RM-31 sky cull", () => {
+  test.use({ viewport: desktopViewport });
+  test("draws the 20_21 RM-1 reference view sky bit for bit as with every sky draw unculled, and a front-face cull loses the background at 1440 x 900", async ({ page }) => {
+    test.setTimeout(2 * tileLoadTimeout + 60_000);
+    await openSharedSky(page, rm1ReferencePawn20_21.tileId, "shared-sky-20_21-rm31-cull-desktop.png");
+    await page.evaluate(({ position, heading, gameMinutes }) => {
+      window.__nativeSlice!.dispatch({ type: "teleport-local", position, heading });
+      window.__nativeSlice!.dispatch({ type: "set-server-time", gameMinutes });
+    }, { position: rm1ReferencePawn20_21.referencePawnSourcePosition, heading: rm1ReferencePawn20_21.referencePawnHeadingUnits,
+      gameMinutes: rm1ReferencePawn20_21.gameMinutes });
+    await page.evaluate(async frames => {
+      for (let frame = 0; frame < frames; frame += 1) await new Promise(resolveFrame => requestAnimationFrame(resolveFrame));
+    }, framesToSettle);
+    expect((await skySnapshot(page)).sky!.drawn, "the main view selects a FakeBackdrop node at the RM-1 reference pawn").toBe(true);
+    const captures = await page.evaluate(variants => window.__nativeSlice!.captureFrameVariants!(variants), skyCullFrameVariants) as FrameVariantCapture[];
+    writeFileSync("test-results/shared-sky-20_21-rm31-cull-frames.json", JSON.stringify(captures, null, 2));
+    expect(captures[1]!.pixelsDifferingFromFirst, "the staged RM-31 sky culls draw the frame of all-NONE sky draws").toBe(0);
+    expect(captures[1]!.sha256).toBe(captures[0]!.sha256);
+    expect(captures[2]!.pixelsDifferingFromFirst, "culling front faces drops the plane-front sky background").toBeGreaterThan(0);
+  });
+});
 
 test.describe("phone", () => {
   test.use(landscapePhone);
