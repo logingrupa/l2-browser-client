@@ -1,0 +1,2142 @@
+{
+  "question": "DB-24 Q5",
+  "scope": "Engine.dll ATerrainInfo::GetLayerAlpha (0x1071b6d0) and UTerrainSector::IsSectorAll (0x1071eff0) format dispatch, gates, fallback return for DXT3 (7), DXT5 (8), and all other ETextureFormat values, plus real fixture 24_14.unr authored layer 8 (T_24_14.Height.24_14_SW).",
+  "answer": "ATerrainInfo::GetLayerAlpha (0x1071b6d0) handles ONLY Format 0x00 (TEXF_P8 -> palette red byte), Format 0x03 (TEXF_DXT1 -> CPU packed565_mean helper 0x1071a2c0, max 0xf9), and Format 0x05 (TEXF_RGBA8 -> alpha byte). Every other format byte (all 253 remaining values: 0x01, 0x02, 0x04, 0x06, 0x07 [TEXF_DXT3], 0x08 [TEXF_DXT5], 0x09..0xff) branches at 0x1071b818 (jne 0x1071b8b7) without reading the texture payload and leaves return register bl at its initial 0x00 (0x1071b6fb: xor bl, bl), returning 0x00. Consequently, on 24_14.unr layer 8 (T_24_14.Height.24_14_SW, Format 0x07 DXT3), all 111 sectors with serialized cache 0xffff fall through to GetLayerAlpha, return IsSectorAll(8, 0x00) == 1 and IsSectorAll(8, 0xff) == 0 with 0 payload memory reads, and drop layer 8. Meanwhile, the 97 sectors with serialized cache 0xfffe bypass GetLayerAlpha on the seamless non-editor route and return IsSectorAll(8, 0x00) == 0 (keeping layer 8), while the 48 sectors with 0x0000 return 1 without calling GetLayerAlpha.",
+  "method": "Native x86 Unicorn replay using pinned Engine.dll (4dd2f63c) and relocated Core.dll (9462f87a) bound by export name, with UC_HOOK_MEM_READ verifying payload memory accesses and UC_HOOK_CODE recording every GetLayerAlpha call. Only the FStaticTexture thunks (0x10313ae3, 0x10304782, 0x10312d2d, 0x10307bee) are stubbed to supply mip0 pointers. Shipped packages Engine.u, 24_14.unr, T_24_14.utx, and T_texture.utx are read directly. No game launch or remote send.",
+  "sources": [
+    {
+      "relativePath": "system/Engine.dll",
+      "sha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+      "sizeBytes": 30704468
+    },
+    {
+      "relativePath": "system/Core.dll",
+      "sha256": "9462f87a5e77d21865e2e00264efd44df25feb47aa78f8a72e9cf66ce4e919bf",
+      "sizeBytes": 1372180
+    },
+    {
+      "relativePath": "system/D3DDrv.dll",
+      "sha256": "05622ddea5d96aec5618bc1ae064af9d27d83178f78d9631b5448377502e1323",
+      "sizeBytes": 1277972
+    },
+    {
+      "relativePath": "system/Engine.u",
+      "sha256": "9b04ff5cb4258e84dfa8efbdd85d9121f3bdcb5822a9a21ca69d200d05a69761",
+      "sizeBytes": 2805259,
+      "wrapperBytes": 28,
+      "xorKeyHex": "0xac"
+    },
+    {
+      "relativePath": "Maps/24_14.unr",
+      "sha256": "8479dc9d082980bbb79cd546d0fbe1bc66e5e733d5fab1116618d94a3bd85181",
+      "sizeBytes": 6456719,
+      "wrapperBytes": 28,
+      "xorKeyHex": "0xac"
+    },
+    {
+      "relativePath": "textures/T_24_14.utx",
+      "sha256": "8b8f097a8756cae3abae117285d2bdb4c91707a0737d7e4bbbe1fec18a366167",
+      "sizeBytes": 3370996,
+      "wrapperBytes": 28,
+      "xorKeyHex": "0x8c"
+    },
+    {
+      "relativePath": "textures/T_texture.utx",
+      "sha256": "3ee1168f1302ad7ad37e91df23baabdfebefcc3ebc95d0454595211c21d610f4",
+      "sizeBytes": 396847,
+      "wrapperBytes": 28,
+      "xorKeyHex": "0x73"
+    }
+  ],
+  "etextureFormatEnum": {
+    "source": "system/Engine.u",
+    "exportIndex": 2359,
+    "exportIndexHex": "0x937",
+    "fileOffset": 236622,
+    "sizeBytes": 28,
+    "rawXoredHex": "acacaca0e98de88def8dec8dd18cd08cd78cd58cda8cd98cd88cc38c",
+    "decodedHex": "0000000c45214421432140217d207c207b2079207620752074206f20",
+    "values": [
+      {
+        "value": 0,
+        "hex": "0x00",
+        "name": "TEXF_P8"
+      },
+      {
+        "value": 1,
+        "hex": "0x01",
+        "name": "TEXF_RGBA7"
+      },
+      {
+        "value": 2,
+        "hex": "0x02",
+        "name": "TEXF_RGB16"
+      },
+      {
+        "value": 3,
+        "hex": "0x03",
+        "name": "TEXF_DXT1"
+      },
+      {
+        "value": 4,
+        "hex": "0x04",
+        "name": "TEXF_RGB8"
+      },
+      {
+        "value": 5,
+        "hex": "0x05",
+        "name": "TEXF_RGBA8"
+      },
+      {
+        "value": 6,
+        "hex": "0x06",
+        "name": "TEXF_NODATA"
+      },
+      {
+        "value": 7,
+        "hex": "0x07",
+        "name": "TEXF_DXT3"
+      },
+      {
+        "value": 8,
+        "hex": "0x08",
+        "name": "TEXF_DXT5"
+      },
+      {
+        "value": 9,
+        "hex": "0x09",
+        "name": "TEXF_L8"
+      },
+      {
+        "value": 10,
+        "hex": "0x0a",
+        "name": "TEXF_G16"
+      },
+      {
+        "value": 11,
+        "hex": "0x0b",
+        "name": "TEXF_RRRGGGBBB"
+      }
+    ]
+  },
+  "codeRanges": [
+    {
+      "image": "Engine.dll",
+      "role": "ATerrainInfo::GetLayerAlpha init bl=0, texture resolve, and GetRawTextureData(0)==NULL fallback gate",
+      "va": "0x1071b6fb",
+      "endExclusive": "0x1071b751",
+      "fileOffset": 4303611,
+      "sizeBytes": 86,
+      "instructionCount": 26,
+      "sha256": "9248149bc97b0bb82c81970f1821501f5e003f8efa4acb6fe695ba34e75b2f68",
+      "bytesHex": "32db885def8b7d1485ff751d8b451083f8ff75088bbec0030000eb0d69c0e80000008bbc30d4030000897dc8578d4d94e8b383bfffc645fc016a008d4d94e84490beff8945e833c9894dd0894dcc3bc10f848e010000",
+      "instructions": [
+        {
+          "va": "0x1071b6fb",
+          "hex": "32db",
+          "asm": "xor bl, bl"
+        },
+        {
+          "va": "0x1071b6fd",
+          "hex": "885def",
+          "asm": "mov byte ptr [ebp - 0x11], bl"
+        },
+        {
+          "va": "0x1071b700",
+          "hex": "8b7d14",
+          "asm": "mov edi, dword ptr [ebp + 0x14]"
+        },
+        {
+          "va": "0x1071b703",
+          "hex": "85ff",
+          "asm": "test edi, edi"
+        },
+        {
+          "va": "0x1071b705",
+          "hex": "751d",
+          "asm": "jne 0x1071b724"
+        },
+        {
+          "va": "0x1071b707",
+          "hex": "8b4510",
+          "asm": "mov eax, dword ptr [ebp + 0x10]"
+        },
+        {
+          "va": "0x1071b70a",
+          "hex": "83f8ff",
+          "asm": "cmp eax, -1"
+        },
+        {
+          "va": "0x1071b70d",
+          "hex": "7508",
+          "asm": "jne 0x1071b717"
+        },
+        {
+          "va": "0x1071b70f",
+          "hex": "8bbec0030000",
+          "asm": "mov edi, dword ptr [esi + 0x3c0]"
+        },
+        {
+          "va": "0x1071b715",
+          "hex": "eb0d",
+          "asm": "jmp 0x1071b724"
+        },
+        {
+          "va": "0x1071b717",
+          "hex": "69c0e8000000",
+          "asm": "imul eax, eax, 0xe8"
+        },
+        {
+          "va": "0x1071b71d",
+          "hex": "8bbc30d4030000",
+          "asm": "mov edi, dword ptr [eax + esi + 0x3d4]"
+        },
+        {
+          "va": "0x1071b724",
+          "hex": "897dc8",
+          "asm": "mov dword ptr [ebp - 0x38], edi"
+        },
+        {
+          "va": "0x1071b727",
+          "hex": "57",
+          "asm": "push edi"
+        },
+        {
+          "va": "0x1071b728",
+          "hex": "8d4d94",
+          "asm": "lea ecx, [ebp - 0x6c]"
+        },
+        {
+          "va": "0x1071b72b",
+          "hex": "e8b383bfff",
+          "asm": "call 0x10313ae3"
+        },
+        {
+          "va": "0x1071b730",
+          "hex": "c645fc01",
+          "asm": "mov byte ptr [ebp - 4], 1"
+        },
+        {
+          "va": "0x1071b734",
+          "hex": "6a00",
+          "asm": "push 0"
+        },
+        {
+          "va": "0x1071b736",
+          "hex": "8d4d94",
+          "asm": "lea ecx, [ebp - 0x6c]"
+        },
+        {
+          "va": "0x1071b739",
+          "hex": "e84490beff",
+          "asm": "call 0x10304782"
+        },
+        {
+          "va": "0x1071b73e",
+          "hex": "8945e8",
+          "asm": "mov dword ptr [ebp - 0x18], eax"
+        },
+        {
+          "va": "0x1071b741",
+          "hex": "33c9",
+          "asm": "xor ecx, ecx"
+        },
+        {
+          "va": "0x1071b743",
+          "hex": "894dd0",
+          "asm": "mov dword ptr [ebp - 0x30], ecx"
+        },
+        {
+          "va": "0x1071b746",
+          "hex": "894dcc",
+          "asm": "mov dword ptr [ebp - 0x34], ecx"
+        },
+        {
+          "va": "0x1071b749",
+          "hex": "3bc1",
+          "asm": "cmp eax, ecx"
+        },
+        {
+          "va": "0x1071b74b",
+          "hex": "0f848e010000",
+          "asm": "je 0x1071b8df"
+        }
+      ]
+    },
+    {
+      "image": "Engine.dll",
+      "role": "ATerrainInfo::GetLayerAlpha ratio/footprint calculation and zero-iteration loop entry guards",
+      "va": "0x1071b751",
+      "endExclusive": "0x1071b7ab",
+      "fileOffset": 4303697,
+      "sizeBytes": 90,
+      "instructionCount": 23,
+      "sha256": "5757074b608e675d1226fb2b9aeabcf363559c1228fe80f837ed2183286ac9ab",
+      "bytesHex": "db8780050000dab60c210000d95d14db8784050000dab610210000d95ddcd94514dd0538908510dcc1d9c9e8dfae08008945c0d845dce8d4ae08008945c433c08945e03b45c40f8d4201000033f68975e43b75c00f8d85010000"
+    },
+    {
+      "image": "Engine.dll",
+      "role": "ATerrainInfo::GetLayerAlpha coordinate clamping to USize-1 / VSize-1",
+      "va": "0x1071b7e4",
+      "endExclusive": "0x1071b804",
+      "fileOffset": 4303844,
+      "sizeBytes": 32,
+      "instructionCount": 10,
+      "sha256": "6c4caaebfb6a05ead37b1fefbdd952e5fa9f0c28c535f9094f994da432be39bb",
+      "bytesHex": "8b8f800500003bf17c068d71ff8975d88b8f840500003bc17c068d41ff8945d4"
+    },
+    {
+      "image": "Engine.dll",
+      "role": "ATerrainInfo::GetLayerAlpha format switch (0x00->P8, 0x03->DXT1, 0x05->RGBA8, all others including 0x07 DXT3 and 0x08 DXT5 fall through to 0x1071b8b7 with bl=0x00)",
+      "va": "0x1071b804",
+      "endExclusive": "0x1071b858",
+      "fileOffset": 4303876,
+      "sizeBytes": 84,
+      "instructionCount": 27,
+      "sha256": "3ffe8902e605918aaf8dcbb2986f6d4b1915cd7fefbeda336ba34e1f8bc8aac4",
+      "bytesHex": "0fb68f7805000083e900747883e903742383e9020f85990000008b8f800500000fafc803ce8b55e88a5c8a03885defe97f000000c645fc029b6a008b8f800500005150568b55e852e8dd50bfff83c4148ad8eb54",
+      "instructions": [
+        {
+          "va": "0x1071b804",
+          "hex": "0fb68f78050000",
+          "asm": "movzx ecx, byte ptr [edi + 0x578]"
+        },
+        {
+          "va": "0x1071b80b",
+          "hex": "83e900",
+          "asm": "sub ecx, 0"
+        },
+        {
+          "va": "0x1071b80e",
+          "hex": "7478",
+          "asm": "je 0x1071b888"
+        },
+        {
+          "va": "0x1071b810",
+          "hex": "83e903",
+          "asm": "sub ecx, 3"
+        },
+        {
+          "va": "0x1071b813",
+          "hex": "7423",
+          "asm": "je 0x1071b838"
+        },
+        {
+          "va": "0x1071b815",
+          "hex": "83e902",
+          "asm": "sub ecx, 2"
+        },
+        {
+          "va": "0x1071b818",
+          "hex": "0f8599000000",
+          "asm": "jne 0x1071b8b7"
+        },
+        {
+          "va": "0x1071b81e",
+          "hex": "8b8f80050000",
+          "asm": "mov ecx, dword ptr [edi + 0x580]"
+        },
+        {
+          "va": "0x1071b824",
+          "hex": "0fafc8",
+          "asm": "imul ecx, eax"
+        },
+        {
+          "va": "0x1071b827",
+          "hex": "03ce",
+          "asm": "add ecx, esi"
+        },
+        {
+          "va": "0x1071b829",
+          "hex": "8b55e8",
+          "asm": "mov edx, dword ptr [ebp - 0x18]"
+        },
+        {
+          "va": "0x1071b82c",
+          "hex": "8a5c8a03",
+          "asm": "mov bl, byte ptr [edx + ecx*4 + 3]"
+        },
+        {
+          "va": "0x1071b830",
+          "hex": "885def",
+          "asm": "mov byte ptr [ebp - 0x11], bl"
+        },
+        {
+          "va": "0x1071b833",
+          "hex": "e97f000000",
+          "asm": "jmp 0x1071b8b7"
+        },
+        {
+          "va": "0x1071b838",
+          "hex": "c645fc02",
+          "asm": "mov byte ptr [ebp - 4], 2"
+        },
+        {
+          "va": "0x1071b83c",
+          "hex": "9b",
+          "asm": "wait"
+        },
+        {
+          "va": "0x1071b83d",
+          "hex": "6a00",
+          "asm": "push 0"
+        },
+        {
+          "va": "0x1071b83f",
+          "hex": "8b8f80050000",
+          "asm": "mov ecx, dword ptr [edi + 0x580]"
+        },
+        {
+          "va": "0x1071b845",
+          "hex": "51",
+          "asm": "push ecx"
+        },
+        {
+          "va": "0x1071b846",
+          "hex": "50",
+          "asm": "push eax"
+        },
+        {
+          "va": "0x1071b847",
+          "hex": "56",
+          "asm": "push esi"
+        },
+        {
+          "va": "0x1071b848",
+          "hex": "8b55e8",
+          "asm": "mov edx, dword ptr [ebp - 0x18]"
+        },
+        {
+          "va": "0x1071b84b",
+          "hex": "52",
+          "asm": "push edx"
+        },
+        {
+          "va": "0x1071b84c",
+          "hex": "e8dd50bfff",
+          "asm": "call 0x1031092e"
+        },
+        {
+          "va": "0x1071b851",
+          "hex": "83c414",
+          "asm": "add esp, 0x14"
+        },
+        {
+          "va": "0x1071b854",
+          "hex": "8ad8",
+          "asm": "mov bl, al"
+        },
+        {
+          "va": "0x1071b856",
+          "hex": "eb54",
+          "asm": "jmp 0x1071b8ac"
+        }
+      ]
+    },
+    {
+      "image": "Engine.dll",
+      "role": "ATerrainInfo::GetLayerAlpha P8 palette red read, zero/full/mixed classifier (0x64), and epilogue returning al=bl",
+      "va": "0x1071b888",
+      "endExclusive": "0x1071b912",
+      "fileOffset": 4304008,
+      "sizeBytes": 138,
+      "instructionCount": 43,
+      "sha256": "52ed48bd19d680ffb4f2a3387c6a5f5f37c75d3974a1cf01363311ae0c2557b3",
+      "bytesHex": "c645fc049b8b97800500000fafd003d68b45e80fb60c028b97940500008b42348a5c8802885def9bc745fc0100000084db741280fbff751fc745cc01000000837dd000eb0bc745d001000000837dcc007427b364885defc645fc008d4d94e84274bfff8ac39b8b4df464890d000000005f5e5b8be55dc210008b75e483c6018975e48b45e0e990feffff",
+      "instructions": [
+        {
+          "va": "0x1071b888",
+          "hex": "c645fc04",
+          "asm": "mov byte ptr [ebp - 4], 4"
+        },
+        {
+          "va": "0x1071b88c",
+          "hex": "9b",
+          "asm": "wait"
+        },
+        {
+          "va": "0x1071b88d",
+          "hex": "8b9780050000",
+          "asm": "mov edx, dword ptr [edi + 0x580]"
+        },
+        {
+          "va": "0x1071b893",
+          "hex": "0fafd0",
+          "asm": "imul edx, eax"
+        },
+        {
+          "va": "0x1071b896",
+          "hex": "03d6",
+          "asm": "add edx, esi"
+        },
+        {
+          "va": "0x1071b898",
+          "hex": "8b45e8",
+          "asm": "mov eax, dword ptr [ebp - 0x18]"
+        },
+        {
+          "va": "0x1071b89b",
+          "hex": "0fb60c02",
+          "asm": "movzx ecx, byte ptr [edx + eax]"
+        },
+        {
+          "va": "0x1071b89f",
+          "hex": "8b9794050000",
+          "asm": "mov edx, dword ptr [edi + 0x594]"
+        },
+        {
+          "va": "0x1071b8a5",
+          "hex": "8b4234",
+          "asm": "mov eax, dword ptr [edx + 0x34]"
+        },
+        {
+          "va": "0x1071b8a8",
+          "hex": "8a5c8802",
+          "asm": "mov bl, byte ptr [eax + ecx*4 + 2]"
+        },
+        {
+          "va": "0x1071b8ac",
+          "hex": "885def",
+          "asm": "mov byte ptr [ebp - 0x11], bl"
+        },
+        {
+          "va": "0x1071b8af",
+          "hex": "9b",
+          "asm": "wait"
+        },
+        {
+          "va": "0x1071b8b0",
+          "hex": "c745fc01000000",
+          "asm": "mov dword ptr [ebp - 4], 1"
+        },
+        {
+          "va": "0x1071b8b7",
+          "hex": "84db",
+          "asm": "test bl, bl"
+        },
+        {
+          "va": "0x1071b8b9",
+          "hex": "7412",
+          "asm": "je 0x1071b8cd"
+        },
+        {
+          "va": "0x1071b8bb",
+          "hex": "80fbff",
+          "asm": "cmp bl, 0xff"
+        },
+        {
+          "va": "0x1071b8be",
+          "hex": "751f",
+          "asm": "jne 0x1071b8df"
+        },
+        {
+          "va": "0x1071b8c0",
+          "hex": "c745cc01000000",
+          "asm": "mov dword ptr [ebp - 0x34], 1"
+        },
+        {
+          "va": "0x1071b8c7",
+          "hex": "837dd000",
+          "asm": "cmp dword ptr [ebp - 0x30], 0"
+        },
+        {
+          "va": "0x1071b8cb",
+          "hex": "eb0b",
+          "asm": "jmp 0x1071b8d8"
+        },
+        {
+          "va": "0x1071b8cd",
+          "hex": "c745d001000000",
+          "asm": "mov dword ptr [ebp - 0x30], 1"
+        },
+        {
+          "va": "0x1071b8d4",
+          "hex": "837dcc00",
+          "asm": "cmp dword ptr [ebp - 0x34], 0"
+        },
+        {
+          "va": "0x1071b8d8",
+          "hex": "7427",
+          "asm": "je 0x1071b901"
+        },
+        {
+          "va": "0x1071b8da",
+          "hex": "b364",
+          "asm": "mov bl, 0x64"
+        },
+        {
+          "va": "0x1071b8dc",
+          "hex": "885def",
+          "asm": "mov byte ptr [ebp - 0x11], bl"
+        },
+        {
+          "va": "0x1071b8df",
+          "hex": "c645fc00",
+          "asm": "mov byte ptr [ebp - 4], 0"
+        },
+        {
+          "va": "0x1071b8e3",
+          "hex": "8d4d94",
+          "asm": "lea ecx, [ebp - 0x6c]"
+        },
+        {
+          "va": "0x1071b8e6",
+          "hex": "e84274bfff",
+          "asm": "call 0x10312d2d"
+        },
+        {
+          "va": "0x1071b8eb",
+          "hex": "8ac3",
+          "asm": "mov al, bl"
+        },
+        {
+          "va": "0x1071b8ed",
+          "hex": "9b",
+          "asm": "wait"
+        },
+        {
+          "va": "0x1071b8ee",
+          "hex": "8b4df4",
+          "asm": "mov ecx, dword ptr [ebp - 0xc]"
+        },
+        {
+          "va": "0x1071b8f1",
+          "hex": "64890d00000000",
+          "asm": "mov dword ptr fs:[0], ecx"
+        },
+        {
+          "va": "0x1071b8f8",
+          "hex": "5f",
+          "asm": "pop edi"
+        },
+        {
+          "va": "0x1071b8f9",
+          "hex": "5e",
+          "asm": "pop esi"
+        },
+        {
+          "va": "0x1071b8fa",
+          "hex": "5b",
+          "asm": "pop ebx"
+        },
+        {
+          "va": "0x1071b8fb",
+          "hex": "8be5",
+          "asm": "mov esp, ebp"
+        },
+        {
+          "va": "0x1071b8fd",
+          "hex": "5d",
+          "asm": "pop ebp"
+        },
+        {
+          "va": "0x1071b8fe",
+          "hex": "c21000",
+          "asm": "ret 0x10"
+        },
+        {
+          "va": "0x1071b901",
+          "hex": "8b75e4",
+          "asm": "mov esi, dword ptr [ebp - 0x1c]"
+        },
+        {
+          "va": "0x1071b904",
+          "hex": "83c601",
+          "asm": "add esi, 1"
+        },
+        {
+          "va": "0x1071b907",
+          "hex": "8975e4",
+          "asm": "mov dword ptr [ebp - 0x1c], esi"
+        },
+        {
+          "va": "0x1071b90a",
+          "hex": "8b45e0",
+          "asm": "mov eax, dword ptr [ebp - 0x20]"
+        },
+        {
+          "va": "0x1071b90d",
+          "hex": "e990feffff",
+          "asm": "jmp 0x1071b7a2"
+        }
+      ]
+    },
+    {
+      "image": "Engine.dll",
+      "role": "UTerrainSector::IsSectorAll cache-route gate ((GIsL2Seamless && !GIsEditor) || (DAT_10c51050 && !GIsEditor)) and layerAlphaCache==0xffff check",
+      "va": "0x1071f051",
+      "endExclusive": "0x1071f08d",
+      "fileOffset": 4318289,
+      "sizeBytes": 60,
+      "instructionCount": 13,
+      "sha256": "20fbcc6a4d248fdf868dec7b584ff73a6f5a43eb914e185448cb6763c592e0a0",
+      "bytesHex": "a108dcd811833800a1e0dbd81174058338007416833d5010c510000f84220100008338000f85220100000fb78456ec000000663dffff0f85e1000000",
+      "instructions": [
+        {
+          "va": "0x1071f051",
+          "hex": "a108dcd811",
+          "asm": "mov eax, dword ptr [0x11d8dc08]"
+        },
+        {
+          "va": "0x1071f056",
+          "hex": "833800",
+          "asm": "cmp dword ptr [eax], 0"
+        },
+        {
+          "va": "0x1071f059",
+          "hex": "a1e0dbd811",
+          "asm": "mov eax, dword ptr [0x11d8dbe0]"
+        },
+        {
+          "va": "0x1071f05e",
+          "hex": "7405",
+          "asm": "je 0x1071f065"
+        },
+        {
+          "va": "0x1071f060",
+          "hex": "833800",
+          "asm": "cmp dword ptr [eax], 0"
+        },
+        {
+          "va": "0x1071f063",
+          "hex": "7416",
+          "asm": "je 0x1071f07b"
+        },
+        {
+          "va": "0x1071f065",
+          "hex": "833d5010c51000",
+          "asm": "cmp dword ptr [0x10c51050], 0"
+        },
+        {
+          "va": "0x1071f06c",
+          "hex": "0f8422010000",
+          "asm": "je 0x1071f194"
+        },
+        {
+          "va": "0x1071f072",
+          "hex": "833800",
+          "asm": "cmp dword ptr [eax], 0"
+        },
+        {
+          "va": "0x1071f075",
+          "hex": "0f8522010000",
+          "asm": "jne 0x1071f19d"
+        },
+        {
+          "va": "0x1071f07b",
+          "hex": "0fb78456ec000000",
+          "asm": "movzx eax, word ptr [esi + edx*2 + 0xec]"
+        },
+        {
+          "va": "0x1071f083",
+          "hex": "663dffff",
+          "asm": "cmp ax, 0xffff"
+        },
+        {
+          "va": "0x1071f087",
+          "hex": "0f85e1000000",
+          "asm": "jne 0x1071f16e"
+        }
+      ]
+    },
+    {
+      "image": "Engine.dll",
+      "role": "UTerrainSector::IsSectorAll 0xffff seamless fallback scan (border extent - 1 when offset >= 0xf0)",
+      "va": "0x1071f08d",
+      "endExclusive": "0x1071f16e",
+      "fileOffset": 4318349,
+      "sizeBytes": 225,
+      "instructionCount": 75,
+      "sha256": "9c89ed54c5c7ea4635d15144ead3a8d1e850190b1ce886552a141760b7c8dc5e",
+      "bytesHex": "8b46748945e43df00000007d088b4e6c894d08eb098b466c83e801894508817e78f00000007d088b56708955dceb098b467083e8018945dcdb45e4d84decd95de4d945e451d91c248b3d38dad811ffd78bd88b4674034508894508db4508d84decd95d08d94508d91c24ff1508e1d8118945ecdb4678d84de8d95d08d94508d91c24ffd78945e48b4e78034ddc894d08db4508d84de8d95d08d94508d91c24ff1508e1d81183c4048945e8895dd03b5dec7f3b8b7de4897dd43b7de87f1e8b55e0526afe57538b4e4ce8f545bfff3a450c0f85f400000083c701ebda83c301ebca"
+    },
+    {
+      "image": "Engine.dll",
+      "role": "UTerrainSector::IsSectorAll cached exact-equality return (no GetLayerAlpha call) and uncached non-seamless gate",
+      "va": "0x1071f16e",
+      "endExclusive": "0x1071f19d",
+      "fileOffset": 4318574,
+      "sizeBytes": 47,
+      "instructionCount": 15,
+      "sha256": "ae62494ee46c380a07b3e3f0b10eed8846d316e264595449ace131a582fec323",
+      "bytesHex": "0fb64d0c663bc10f85dd000000b8010000009b8b4df464890d000000005f5e5b8be55dc208008338000f84f7000000",
+      "instructions": [
+        {
+          "va": "0x1071f16e",
+          "hex": "0fb64d0c",
+          "asm": "movzx ecx, byte ptr [ebp + 0xc]"
+        },
+        {
+          "va": "0x1071f172",
+          "hex": "663bc1",
+          "asm": "cmp ax, cx"
+        },
+        {
+          "va": "0x1071f175",
+          "hex": "0f85dd000000",
+          "asm": "jne 0x1071f258"
+        },
+        {
+          "va": "0x1071f17b",
+          "hex": "b801000000",
+          "asm": "mov eax, 1"
+        },
+        {
+          "va": "0x1071f180",
+          "hex": "9b",
+          "asm": "wait"
+        },
+        {
+          "va": "0x1071f181",
+          "hex": "8b4df4",
+          "asm": "mov ecx, dword ptr [ebp - 0xc]"
+        },
+        {
+          "va": "0x1071f184",
+          "hex": "64890d00000000",
+          "asm": "mov dword ptr fs:[0], ecx"
+        },
+        {
+          "va": "0x1071f18b",
+          "hex": "5f",
+          "asm": "pop edi"
+        },
+        {
+          "va": "0x1071f18c",
+          "hex": "5e",
+          "asm": "pop esi"
+        },
+        {
+          "va": "0x1071f18d",
+          "hex": "5b",
+          "asm": "pop ebx"
+        },
+        {
+          "va": "0x1071f18e",
+          "hex": "8be5",
+          "asm": "mov esp, ebp"
+        },
+        {
+          "va": "0x1071f190",
+          "hex": "5d",
+          "asm": "pop ebp"
+        },
+        {
+          "va": "0x1071f191",
+          "hex": "c20800",
+          "asm": "ret 8"
+        },
+        {
+          "va": "0x1071f194",
+          "hex": "833800",
+          "asm": "cmp dword ptr [eax], 0"
+        },
+        {
+          "va": "0x1071f197",
+          "hex": "0f84f7000000",
+          "asm": "je 0x1071f294"
+        }
+      ]
+    },
+    {
+      "image": "Engine.dll",
+      "role": "UTerrainSector::IsSectorAll editor uncached scan and cache writeback (0xfffe / AlphaVal)",
+      "va": "0x1071f19d",
+      "endExclusive": "0x1071f294",
+      "fileOffset": 4318621,
+      "sizeBytes": 247,
+      "instructionCount": 77,
+      "sha256": "f08963ca89f75dea9bf94d5873946e9557bdfc25c17e70f8e840c4f6919a5f0e",
+      "bytesHex": "db4674d84decd95ddcd945dc51d91c248b3d38dad811ffd78bd88b96d40000000356748955dcdb45dcd84decd95ddcd945dcd91c24ff1508e1d8118945ecdb4678d84de8d95ddcd945dcd91c24ffd78945e48b86d80000000346788945dcdb45dcd84de8d95ddcd945dcd91c24ff1508e1d81183c4048945e8c745d800000000895dc83b5dec7f5a8b7de4897dcc3b7de87f4a8b4de0516afe57538b4e4ce81045bfff3a450c7429837dd800740d8b550866c78456ec000000feff33c09b8b4df464890d000000005f5e5b8be55dc20800c745d80100000083c701ebae83c301eb9e660fb6450c8b4d086689844eec000000e9e7feffff"
+    },
+    {
+      "image": "Engine.dll",
+      "role": "UTerrainSector::IsSectorAll non-seamless non-editor forced uncached scan (+0xd4/+0xd8 extents, no writeback)",
+      "va": "0x1071f294",
+      "endExclusive": "0x1071f347",
+      "fileOffset": 4318868,
+      "sizeBytes": 179,
+      "instructionCount": 57,
+      "sha256": "9a1c40b719a9e358bac3e9539be3520527dbcb817d35552c91c32b3366339b4f",
+      "bytesHex": "db4674d84decd95d08d9450851d91c248b3d38dad811ffd78bd88b96d4000000035674895508db4508d84decd95d08d94508d91c24ff1508e1d8118945ecdb4678d84de8d95d08d94508d91c24ffd78945e48b86d8000000034678894508db4508d84de8d95d08d94508d91c24ff1508e1d81183c4048945e8895dc03b5dec0f8f62feffff8b7de4897dc43b7de87f1e8b4de0516afe57538b4e4ce81c44bfff3a450c0f851bffffff83c701ebda83c301ebc6"
+    },
+    {
+      "image": "Engine.dll",
+      "role": "ATerrainInfo::GetLayerAlphaWithMaskPos format check (handles only 0x00 raw P8 index and 0x05 RGBA8 alpha; all others including 3/7/8 return 0x00)",
+      "va": "0x1071bd5c",
+      "endExclusive": "0x1071bdde",
+      "fileOffset": 4305244,
+      "sizeBytes": 130,
+      "instructionCount": 38,
+      "sha256": "954b7adbd12762aa049d239bc9c454e9aa35bf6ccecc01a9604fab099f1849bc",
+      "bytesHex": "33db3bc374028bf0568d4c240ce8757dbfff895c2424538d4c240ce8068abeff3bc374388a8e780500003acb741a80f90575298b8e800500000faf4c2430034c242c8a5c8803eb148b96800500000faf54243003d08b44242c8a1c02c7442424ffffffff8d4c2408e825bebeff8b4c241c5e8ac35b64890d0000000083c420c21000",
+      "instructions": [
+        {
+          "va": "0x1071bd5c",
+          "hex": "33db",
+          "asm": "xor ebx, ebx"
+        },
+        {
+          "va": "0x1071bd5e",
+          "hex": "3bc3",
+          "asm": "cmp eax, ebx"
+        },
+        {
+          "va": "0x1071bd60",
+          "hex": "7402",
+          "asm": "je 0x1071bd64"
+        },
+        {
+          "va": "0x1071bd62",
+          "hex": "8bf0",
+          "asm": "mov esi, eax"
+        },
+        {
+          "va": "0x1071bd64",
+          "hex": "56",
+          "asm": "push esi"
+        },
+        {
+          "va": "0x1071bd65",
+          "hex": "8d4c240c",
+          "asm": "lea ecx, [esp + 0xc]"
+        },
+        {
+          "va": "0x1071bd69",
+          "hex": "e8757dbfff",
+          "asm": "call 0x10313ae3"
+        },
+        {
+          "va": "0x1071bd6e",
+          "hex": "895c2424",
+          "asm": "mov dword ptr [esp + 0x24], ebx"
+        },
+        {
+          "va": "0x1071bd72",
+          "hex": "53",
+          "asm": "push ebx"
+        },
+        {
+          "va": "0x1071bd73",
+          "hex": "8d4c240c",
+          "asm": "lea ecx, [esp + 0xc]"
+        },
+        {
+          "va": "0x1071bd77",
+          "hex": "e8068abeff",
+          "asm": "call 0x10304782"
+        },
+        {
+          "va": "0x1071bd7c",
+          "hex": "3bc3",
+          "asm": "cmp eax, ebx"
+        },
+        {
+          "va": "0x1071bd7e",
+          "hex": "7438",
+          "asm": "je 0x1071bdb8"
+        },
+        {
+          "va": "0x1071bd80",
+          "hex": "8a8e78050000",
+          "asm": "mov cl, byte ptr [esi + 0x578]"
+        },
+        {
+          "va": "0x1071bd86",
+          "hex": "3acb",
+          "asm": "cmp cl, bl"
+        },
+        {
+          "va": "0x1071bd88",
+          "hex": "741a",
+          "asm": "je 0x1071bda4"
+        },
+        {
+          "va": "0x1071bd8a",
+          "hex": "80f905",
+          "asm": "cmp cl, 5"
+        },
+        {
+          "va": "0x1071bd8d",
+          "hex": "7529",
+          "asm": "jne 0x1071bdb8"
+        },
+        {
+          "va": "0x1071bd8f",
+          "hex": "8b8e80050000",
+          "asm": "mov ecx, dword ptr [esi + 0x580]"
+        },
+        {
+          "va": "0x1071bd95",
+          "hex": "0faf4c2430",
+          "asm": "imul ecx, dword ptr [esp + 0x30]"
+        },
+        {
+          "va": "0x1071bd9a",
+          "hex": "034c242c",
+          "asm": "add ecx, dword ptr [esp + 0x2c]"
+        },
+        {
+          "va": "0x1071bd9e",
+          "hex": "8a5c8803",
+          "asm": "mov bl, byte ptr [eax + ecx*4 + 3]"
+        },
+        {
+          "va": "0x1071bda2",
+          "hex": "eb14",
+          "asm": "jmp 0x1071bdb8"
+        },
+        {
+          "va": "0x1071bda4",
+          "hex": "8b9680050000",
+          "asm": "mov edx, dword ptr [esi + 0x580]"
+        },
+        {
+          "va": "0x1071bdaa",
+          "hex": "0faf542430",
+          "asm": "imul edx, dword ptr [esp + 0x30]"
+        },
+        {
+          "va": "0x1071bdaf",
+          "hex": "03d0",
+          "asm": "add edx, eax"
+        },
+        {
+          "va": "0x1071bdb1",
+          "hex": "8b44242c",
+          "asm": "mov eax, dword ptr [esp + 0x2c]"
+        },
+        {
+          "va": "0x1071bdb5",
+          "hex": "8a1c02",
+          "asm": "mov bl, byte ptr [edx + eax]"
+        },
+        {
+          "va": "0x1071bdb8",
+          "hex": "c7442424ffffffff",
+          "asm": "mov dword ptr [esp + 0x24], 0xffffffff"
+        },
+        {
+          "va": "0x1071bdc0",
+          "hex": "8d4c2408",
+          "asm": "lea ecx, [esp + 8]"
+        },
+        {
+          "va": "0x1071bdc4",
+          "hex": "e825bebeff",
+          "asm": "call 0x10307bee"
+        },
+        {
+          "va": "0x1071bdc9",
+          "hex": "8b4c241c",
+          "asm": "mov ecx, dword ptr [esp + 0x1c]"
+        },
+        {
+          "va": "0x1071bdcd",
+          "hex": "5e",
+          "asm": "pop esi"
+        },
+        {
+          "va": "0x1071bdce",
+          "hex": "8ac3",
+          "asm": "mov al, bl"
+        },
+        {
+          "va": "0x1071bdd0",
+          "hex": "5b",
+          "asm": "pop ebx"
+        },
+        {
+          "va": "0x1071bdd1",
+          "hex": "64890d00000000",
+          "asm": "mov dword ptr fs:[0], ecx"
+        },
+        {
+          "va": "0x1071bdd8",
+          "hex": "83c420",
+          "asm": "add esp, 0x20"
+        },
+        {
+          "va": "0x1071bddb",
+          "hex": "c21000",
+          "asm": "ret 0x10"
+        }
+      ]
+    }
+  ],
+  "formatMatrix": {
+    "totalFormatBytesTested": 256,
+    "handledFormats": [0, 3, 5],
+    "handledFormatsHex": ["0x00", "0x03", "0x05"],
+    "unhandledFormatCount": 253,
+    "allUnhandledReturn0x00WithZeroPayloadReads": true,
+    "namedFormats": [
+      {
+        "format": 0,
+        "formatHex": "0x00",
+        "enumName": "TEXF_P8",
+        "handledByGetLayerAlpha": true,
+        "nativeReturnHex": "0xab",
+        "payloadMemReads": 1,
+        "branchGate": "0x1071b80b sub ecx,0 / je 0x1071b888 -> Palette->Colors[index].R",
+        "presentAsAlphaMapOn24_14": false,
+        "authoredAlphaMapLayersOn24_14": [],
+        "presentAsHeightmapOn24_14": false
+      },
+      {
+        "format": 1,
+        "formatHex": "0x01",
+        "enumName": "TEXF_RGBA7",
+        "handledByGetLayerAlpha": false,
+        "nativeReturnHex": "0x00",
+        "payloadMemReads": 0,
+        "branchGate": "0x1071b818 jne 0x1071b8b7 -> no format handler; bl stays 0x00 with 0 payload reads",
+        "presentAsAlphaMapOn24_14": false,
+        "authoredAlphaMapLayersOn24_14": [],
+        "presentAsHeightmapOn24_14": false
+      },
+      {
+        "format": 2,
+        "formatHex": "0x02",
+        "enumName": "TEXF_RGB16",
+        "handledByGetLayerAlpha": false,
+        "nativeReturnHex": "0x00",
+        "payloadMemReads": 0,
+        "branchGate": "0x1071b818 jne 0x1071b8b7 -> no format handler; bl stays 0x00 with 0 payload reads",
+        "presentAsAlphaMapOn24_14": false,
+        "authoredAlphaMapLayersOn24_14": [],
+        "presentAsHeightmapOn24_14": false
+      },
+      {
+        "format": 3,
+        "formatHex": "0x03",
+        "enumName": "TEXF_DXT1",
+        "handledByGetLayerAlpha": true,
+        "nativeReturnHex": "0xf9",
+        "payloadMemReads": 4,
+        "branchGate": "0x1071b810 sub ecx,3 / je 0x1071b838 -> call 0x1071a2c0 (packed565_mean, max 0xf9)",
+        "presentAsAlphaMapOn24_14": true,
+        "authoredAlphaMapLayersOn24_14": [0, 1, 2, 3, 4, 5, 6, 7],
+        "presentAsHeightmapOn24_14": false
+      },
+      {
+        "format": 4,
+        "formatHex": "0x04",
+        "enumName": "TEXF_RGB8",
+        "handledByGetLayerAlpha": false,
+        "nativeReturnHex": "0x00",
+        "payloadMemReads": 0,
+        "branchGate": "0x1071b818 jne 0x1071b8b7 -> no format handler; bl stays 0x00 with 0 payload reads",
+        "presentAsAlphaMapOn24_14": false,
+        "authoredAlphaMapLayersOn24_14": [],
+        "presentAsHeightmapOn24_14": false
+      },
+      {
+        "format": 5,
+        "formatHex": "0x05",
+        "enumName": "TEXF_RGBA8",
+        "handledByGetLayerAlpha": true,
+        "nativeReturnHex": "0xcc",
+        "payloadMemReads": 1,
+        "branchGate": "0x1071b815 sub ecx,2 / fallthrough 0x1071b81e -> byte ptr [raw + idx*4 + 3]",
+        "presentAsAlphaMapOn24_14": false,
+        "authoredAlphaMapLayersOn24_14": [],
+        "presentAsHeightmapOn24_14": false
+      },
+      {
+        "format": 6,
+        "formatHex": "0x06",
+        "enumName": "TEXF_NODATA",
+        "handledByGetLayerAlpha": false,
+        "nativeReturnHex": "0x00",
+        "payloadMemReads": 0,
+        "branchGate": "0x1071b818 jne 0x1071b8b7 -> no format handler; bl stays 0x00 with 0 payload reads",
+        "presentAsAlphaMapOn24_14": false,
+        "authoredAlphaMapLayersOn24_14": [],
+        "presentAsHeightmapOn24_14": false
+      },
+      {
+        "format": 7,
+        "formatHex": "0x07",
+        "enumName": "TEXF_DXT3",
+        "handledByGetLayerAlpha": false,
+        "nativeReturnHex": "0x00",
+        "payloadMemReads": 0,
+        "branchGate": "0x1071b818 jne 0x1071b8b7 -> no format handler; bl stays 0x00 with 0 payload reads",
+        "presentAsAlphaMapOn24_14": true,
+        "authoredAlphaMapLayersOn24_14": [8],
+        "presentAsHeightmapOn24_14": false
+      },
+      {
+        "format": 8,
+        "formatHex": "0x08",
+        "enumName": "TEXF_DXT5",
+        "handledByGetLayerAlpha": false,
+        "nativeReturnHex": "0x00",
+        "payloadMemReads": 0,
+        "branchGate": "0x1071b818 jne 0x1071b8b7 -> no format handler; bl stays 0x00 with 0 payload reads",
+        "presentAsAlphaMapOn24_14": false,
+        "authoredAlphaMapLayersOn24_14": [],
+        "presentAsHeightmapOn24_14": false
+      },
+      {
+        "format": 9,
+        "formatHex": "0x09",
+        "enumName": "TEXF_L8",
+        "handledByGetLayerAlpha": false,
+        "nativeReturnHex": "0x00",
+        "payloadMemReads": 0,
+        "branchGate": "0x1071b818 jne 0x1071b8b7 -> no format handler; bl stays 0x00 with 0 payload reads",
+        "presentAsAlphaMapOn24_14": false,
+        "authoredAlphaMapLayersOn24_14": [],
+        "presentAsHeightmapOn24_14": false
+      },
+      {
+        "format": 10,
+        "formatHex": "0x0a",
+        "enumName": "TEXF_G16",
+        "handledByGetLayerAlpha": false,
+        "nativeReturnHex": "0x00",
+        "payloadMemReads": 0,
+        "branchGate": "0x1071b818 jne 0x1071b8b7 -> no format handler; bl stays 0x00 with 0 payload reads",
+        "presentAsAlphaMapOn24_14": false,
+        "authoredAlphaMapLayersOn24_14": [],
+        "presentAsHeightmapOn24_14": true
+      },
+      {
+        "format": 11,
+        "formatHex": "0x0b",
+        "enumName": "TEXF_RRRGGGBBB",
+        "handledByGetLayerAlpha": false,
+        "nativeReturnHex": "0x00",
+        "payloadMemReads": 0,
+        "branchGate": "0x1071b818 jne 0x1071b8b7 -> no format handler; bl stays 0x00 with 0 payload reads",
+        "presentAsAlphaMapOn24_14": false,
+        "authoredAlphaMapLayersOn24_14": [],
+        "presentAsHeightmapOn24_14": false
+      }
+    ],
+    "undefinedFormats0x0cTo0xff": {
+      "count": 244,
+      "allReturnHex": "0x00",
+      "allPayloadMemReads": 0,
+      "presentOn24_14": false
+    },
+    "nullRawDataGate0x1071b749": {
+      "0x00": "0x00",
+      "0x03": "0x00",
+      "0x05": "0x00",
+      "0x07": "0x00",
+      "0x08": "0x00"
+    },
+    "rgba8MixedZeroFullReturnHex": "0x64",
+    "getLayerAlphaWithMaskPos0x1071bd20": {
+      "note": "Handles only Format 0x00 (raw P8 index byte, no palette lookup) and Format 0x05 (RGBA8 alpha byte); DXT1 (0x03), DXT3 (0x07), DXT5 (0x08), and all others return 0x00.",
+      "nativeReturns": {
+        "0x00": "0xff",
+        "0x03": "0x00",
+        "0x05": "0xcc",
+        "0x07": "0x00",
+        "0x08": "0x00"
+      }
+    }
+  },
+  "map24_14": {
+    "terrainInfo": {
+      "exportIndex": 8,
+      "exportIndexHex": "0x8",
+      "terrainMap": "T_24_14.Height.24_14",
+      "terrainMapFormat": 10,
+      "terrainMapFormatHex": "0x0a",
+      "heightmapXY": [256, 256]
+    },
+    "currentMapFormatPresence": {
+      "alphaMapFormatsPresent": [
+        {
+          "format": 3,
+          "formatHex": "0x03",
+          "name": "TEXF_DXT1",
+          "authoredLayers": [0, 1, 2, 3, 4, 5, 6, 7]
+        },
+        {
+          "format": 7,
+          "formatHex": "0x07",
+          "name": "TEXF_DXT3",
+          "authoredLayers": [8]
+        }
+      ],
+      "heightmapFormatPresent": {
+        "format": 10,
+        "formatHex": "0x0a",
+        "name": "TEXF_G16"
+      },
+      "absentFrom24_14AlphaMaps": ["0x00 (TEXF_P8)", "0x01 (TEXF_RGBA7)", "0x02 (TEXF_RGB16)", "0x04 (TEXF_RGB8)", "0x05 (TEXF_RGBA8)", "0x06 (TEXF_NODATA)", "0x08 (TEXF_DXT5)", "0x09 (TEXF_L8)", "0x0a (TEXF_G16)", "0x0b (TEXF_RRRGGGBBB)", "0x0c..0xff (undefined)"]
+    },
+    "authoredLayers": [
+      {
+        "layer": 0,
+        "texture": "T_Godard.GOS_01",
+        "alphaMap": "T_texture.Texture.layer0",
+        "alphaSource": "textures/T_texture.utx",
+        "alphaExportIndex": 2,
+        "format": 3,
+        "formatHex": "0x03",
+        "width": 256,
+        "height": 256,
+        "mipCount": 1,
+        "mip0FileOffset": 1517,
+        "mip0SizeBytes": 32768,
+        "mip0Sha256": "c8e40aa73ff6147d4476ca51e67235b9c6fc1f12235f90df511202e01a530c5f"
+      },
+      {
+        "layer": 1,
+        "texture": "T_Godard.GOS_07",
+        "alphaMap": "T_24_14.Height.24_14_S",
+        "alphaSource": "textures/T_24_14.utx",
+        "alphaExportIndex": 13,
+        "format": 3,
+        "formatHex": "0x03",
+        "width": 1024,
+        "height": 1024,
+        "mipCount": 1,
+        "mip0FileOffset": 2190888,
+        "mip0SizeBytes": 524288,
+        "mip0Sha256": "38a6612af9b2c51e226cf495f68b872ad158d6ff8211c38d22a1bb40c3bb4c2b"
+      },
+      {
+        "layer": 2,
+        "texture": "T_Godard.GOST_05",
+        "alphaMap": "T_24_14.Height.24_14_ST1",
+        "alphaSource": "textures/T_24_14.utx",
+        "alphaExportIndex": 12,
+        "format": 3,
+        "formatHex": "0x03",
+        "width": 512,
+        "height": 512,
+        "mipCount": 1,
+        "mip0FileOffset": 2059737,
+        "mip0SizeBytes": 131072,
+        "mip0Sha256": "3da23375869f84065147596b0f9a8c62b2064b83a08e3f1fa4c923d6b7552c61"
+      },
+      {
+        "layer": 3,
+        "texture": "T_Godard.GOG_01",
+        "alphaMap": "T_24_14.Height.24_14_G",
+        "alphaSource": "textures/T_24_14.utx",
+        "alphaExportIndex": 11,
+        "format": 3,
+        "formatHex": "0x03",
+        "width": 1024,
+        "height": 1024,
+        "mipCount": 1,
+        "mip0FileOffset": 1535370,
+        "mip0SizeBytes": 524288,
+        "mip0Sha256": "c1ac00eed5735cf9882647330df169794ea0854758cb51cfda7e464ca973d7d1"
+      },
+      {
+        "layer": 4,
+        "texture": "T_Godard.GOG_02",
+        "alphaMap": "T_24_14.Height.24_14_G1",
+        "alphaSource": "textures/T_24_14.utx",
+        "alphaExportIndex": 8,
+        "format": 3,
+        "formatHex": "0x03",
+        "width": 1024,
+        "height": 1024,
+        "mipCount": 1,
+        "mip0FileOffset": 136872,
+        "mip0SizeBytes": 524288,
+        "mip0Sha256": "0e7924d547e9b1ce12be4d129ad96af98241181d68c3541dcf6a17091548ef8c"
+      },
+      {
+        "layer": 5,
+        "texture": "T_Godard.GOST_01",
+        "alphaMap": "T_24_14.Height.24_14_S1",
+        "alphaSource": "textures/T_24_14.utx",
+        "alphaExportIndex": 7,
+        "format": 3,
+        "formatHex": "0x03",
+        "width": 512,
+        "height": 512,
+        "mipCount": 1,
+        "mip0FileOffset": 5721,
+        "mip0SizeBytes": 131072,
+        "mip0Sha256": "bb8ad4a77ec10ad8aab0d7040d143f06d38b0a0ef5aeb2fbda271e893376967c"
+      },
+      {
+        "layer": 6,
+        "texture": "T_Godard.GOR_01",
+        "alphaMap": "T_24_14.Height.24_14_R",
+        "alphaSource": "textures/T_24_14.utx",
+        "alphaExportIndex": 15,
+        "format": 3,
+        "formatHex": "0x03",
+        "width": 1024,
+        "height": 1024,
+        "mipCount": 1,
+        "mip0FileOffset": 2846396,
+        "mip0SizeBytes": 524288,
+        "mip0Sha256": "c4d77f99f7c87d0cd82b46f5dea21894d3fa46ade99a30555611a089eddccab3"
+      },
+      {
+        "layer": 7,
+        "texture": "T_Godard.GOST_03",
+        "alphaMap": "T_24_14.Height.24_14_ST",
+        "alphaSource": "textures/T_24_14.utx",
+        "alphaExportIndex": 9,
+        "format": 3,
+        "formatHex": "0x03",
+        "width": 1024,
+        "height": 1024,
+        "mipCount": 1,
+        "mip0FileOffset": 661239,
+        "mip0SizeBytes": 524288,
+        "mip0Sha256": "36bef9c253801f9abbb13f500fa736ca2eaff5ad97f6832b8e3f619d6d84091a"
+      },
+      {
+        "layer": 8,
+        "texture": "T_Godard.GOSW_01",
+        "alphaMap": "T_24_14.Height.24_14_SW",
+        "alphaSource": "textures/T_24_14.utx",
+        "alphaExportIndex": 10,
+        "format": 7,
+        "formatHex": "0x07",
+        "width": 512,
+        "height": 512,
+        "mipCount": 10,
+        "mip0FileOffset": 1185596,
+        "mip0SizeBytes": 262144,
+        "mip0Sha256": "f66dd60477ab21910665d5cc9277d91d3ff88b30704b7e51a3010524286ba2c1"
+      }
+    ],
+    "layer8Dxt3Texture": {
+      "object": "T_24_14.Height.24_14_SW",
+      "source": "textures/T_24_14.utx",
+      "exportIndex": 10,
+      "exportIndexHex": "0xa",
+      "format": 7,
+      "formatHex": "0x07",
+      "formatName": "TEXF_DXT3",
+      "formatTagFileOffset": 1185550,
+      "formatTagRawXoredHex": "8a8d8b",
+      "formatTagDecodedHex": "060107",
+      "width": 512,
+      "height": 512,
+      "mipCount": 10,
+      "mip0FileOffset": 1185596,
+      "mip0SizeBytes": 262144,
+      "mip0Sha256": "f66dd60477ab21910665d5cc9277d91d3ff88b30704b7e51a3010524286ba2c1",
+      "dxt3BlockCount": 16384,
+      "nonzeroExplicitAlphaBlocks": 0,
+      "nonzeroRgbColorBlocks": 16384,
+      "brightRgbColorBlocks": 8070,
+      "payloadNote": "All 16384 DXT3 blocks have 0000000000000000 in explicit 4-bit alpha bytes 0..7, while RGB color bytes 8..15 carry painted snow-mask content (including 0xffff white endpoints). Regardless of block contents, Engine GetLayerAlpha (0x1071b6d0) never reads the payload buffer for Format 0x07."
+    },
+    "layer8SectorCacheCensus": {
+      "totalSectors": 256,
+      "layer8CacheHistogram": {
+        "0xffff": 111,
+        "0xfffe": 97,
+        "0x0000": 48,
+        "0x00ff": 0
+      },
+      "breakdownByInteriorVsBorder": {
+        "0xffff": {
+          "interior": 107,
+          "border": 4,
+          "borderSectors": ["TerrainSector15", "TerrainSector31", "TerrainSector63", "TerrainSector241"]
+        },
+        "0xfffe": {
+          "interior": 87,
+          "border": 10
+        },
+        "0x0000": {
+          "interior": 31,
+          "border": 17
+        }
+      },
+      "fpuControlWordInvarianceTerrainSector5": {
+        "0x7f": {
+          "isSectorAll0x00": 1,
+          "calls0x00": 1089,
+          "isSectorAll0xff": 0,
+          "calls0xff": 1
+        },
+        "0x27f": {
+          "isSectorAll0x00": 1,
+          "calls0x00": 1089,
+          "isSectorAll0xff": 0,
+          "calls0xff": 1
+        },
+        "0x37f": {
+          "isSectorAll0x00": 1,
+          "calls0x00": 1089,
+          "isSectorAll0xff": 0,
+          "calls0xff": 1
+        }
+      }
+    },
+    "threeUncached0xffffSectorReplays": [
+      {
+        "sector": "TerrainSector5",
+        "object": "24_14.TerrainInfo0.TerrainSector5",
+        "exportIndex": 4910,
+        "exportIndexHex": "0x132e",
+        "role": "Interior 0xffff sector with 81/81 bright RGB (c0/c1 up to 0xffff) DXT3 blocks in 24_14_SW",
+        "offset": [80, 0],
+        "serializedSize": [16, 16],
+        "runtimeSeamlessSize": [16, 16],
+        "isSectorAllExtent": [16, 16],
+        "isBorder": false,
+        "layer8CacheHex": "0xffff",
+        "layer8CacheFileOffset": 5566997,
+        "layer8CacheRawXoredHex": "5353",
+        "layer8CacheDecodedHex": "ffff",
+        "originDxt3Block": {
+          "sampleTexelXY": [160, 0],
+          "blockXY": [40, 0],
+          "source": "textures/T_24_14.utx",
+          "fileByteOffset": 1186236,
+          "mip0BlockOffset": 640,
+          "rawXoredBlockHex": "8c8c8c8c8c8c8c8c7373b829d9d88c8c",
+          "decodedBlockHex": "0000000000000000ffff34a555540000",
+          "explicitAlphaBytes0To7Hex": "0000000000000000",
+          "bc1ColorBytes8To15Hex": "ffff34a555540000",
+          "c0Hex": "0xffff",
+          "c1Hex": "0xa534",
+          "colorSelectorsHex": "0x00005455"
+        },
+        "directGetLayerAlphaAtOrigin": {
+          "args": {
+            "x": 160,
+            "y": 0,
+            "layerArg": -2,
+            "alphaMapPtrHex": "0x20006300"
+          },
+          "nativeReturnHex": "0x00",
+          "dxt3PayloadMemReads": 0
+        },
+        "isSectorAll_0x00": {
+          "args": {
+            "thisSectorPtrHex": "0x20046900",
+            "terrainInfoPtrHex": "0x20004000",
+            "alphaMapPtrHex": "0x20006300",
+            "layerIndex": 8,
+            "alphaVal": 0,
+            "alphaValHex": "0x00"
+          },
+          "globals": {
+            "GIsEditor": 0,
+            "GIsL2Seamless": 1,
+            "DAT_10c51050": 0
+          },
+          "scanBoundsInclusive": [160, 0, 192, 32],
+          "nativeReturn": 1,
+          "getLayerAlphaCallCount": 1089,
+          "firstGetLayerAlphaCall": {
+            "x": 160,
+            "y": 0,
+            "layerArg": -2,
+            "alphaMapPtrHex": "0x20006300"
+          },
+          "lastGetLayerAlphaCall": {
+            "x": 192,
+            "y": 32,
+            "layerArg": -2,
+            "alphaMapPtrHex": "0x20006300"
+          },
+          "dxt3PayloadMemReads": 0,
+          "cacheSlotBeforeHex": "0xffff",
+          "cacheSlotAfterHex": "0xffff"
+        },
+        "isSectorAll_0xff": {
+          "args": {
+            "thisSectorPtrHex": "0x20046900",
+            "terrainInfoPtrHex": "0x20004000",
+            "alphaMapPtrHex": "0x20006300",
+            "layerIndex": 8,
+            "alphaVal": 255,
+            "alphaValHex": "0xff"
+          },
+          "globals": {
+            "GIsEditor": 0,
+            "GIsL2Seamless": 1,
+            "DAT_10c51050": 0
+          },
+          "scanBoundsInclusive": [160, 0, 192, 32],
+          "nativeReturn": 0,
+          "getLayerAlphaCallCount": 1,
+          "firstGetLayerAlphaCall": {
+            "x": 160,
+            "y": 0,
+            "layerArg": -2,
+            "alphaMapPtrHex": "0x20006300"
+          },
+          "lastGetLayerAlphaCall": {
+            "x": 160,
+            "y": 0,
+            "layerArg": -2,
+            "alphaMapPtrHex": "0x20006300"
+          },
+          "dxt3PayloadMemReads": 0,
+          "cacheSlotBeforeHex": "0xffff",
+          "cacheSlotAfterHex": "0xffff"
+        },
+        "generateTrianglesLayer8Outcome": "DROPPED (IsSectorAll(8, 0x00) == 1 because Format 0x07 GetLayerAlpha always returns 0x00)"
+      },
+      {
+        "sector": "TerrainSector164",
+        "object": "24_14.TerrainInfo0.TerrainSector164",
+        "exportIndex": 5044,
+        "exportIndexHex": "0x13b4",
+        "role": "Interior 0xffff sector with 0/81 bright RGB DXT3 blocks in 24_14_SW",
+        "offset": [64, 160],
+        "serializedSize": [16, 16],
+        "runtimeSeamlessSize": [16, 16],
+        "isSectorAllExtent": [16, 16],
+        "isBorder": false,
+        "layer8CacheHex": "0xffff",
+        "layer8CacheFileOffset": 5916980,
+        "layer8CacheRawXoredHex": "5353",
+        "layer8CacheDecodedHex": "ffff",
+        "originDxt3Block": {
+          "sampleTexelXY": [128, 320],
+          "blockXY": [32, 80],
+          "source": "textures/T_24_14.utx",
+          "fileByteOffset": 1349948,
+          "mip0BlockOffset": 164352,
+          "rawXoredBlockHex": "8c8c8c8c8c8c8c8c0e9c8c8cd9d55fa1",
+          "decodedBlockHex": "0000000000000000821000005559d32d",
+          "explicitAlphaBytes0To7Hex": "0000000000000000",
+          "bc1ColorBytes8To15Hex": "821000005559d32d",
+          "c0Hex": "0x1082",
+          "c1Hex": "0x0000",
+          "colorSelectorsHex": "0x2dd35955"
+        },
+        "directGetLayerAlphaAtOrigin": {
+          "args": {
+            "x": 128,
+            "y": 320,
+            "layerArg": -2,
+            "alphaMapPtrHex": "0x20006300"
+          },
+          "nativeReturnHex": "0x00",
+          "dxt3PayloadMemReads": 0
+        },
+        "isSectorAll_0x00": {
+          "args": {
+            "thisSectorPtrHex": "0x20046900",
+            "terrainInfoPtrHex": "0x20004000",
+            "alphaMapPtrHex": "0x20006300",
+            "layerIndex": 8,
+            "alphaVal": 0,
+            "alphaValHex": "0x00"
+          },
+          "globals": {
+            "GIsEditor": 0,
+            "GIsL2Seamless": 1,
+            "DAT_10c51050": 0
+          },
+          "scanBoundsInclusive": [128, 320, 160, 352],
+          "nativeReturn": 1,
+          "getLayerAlphaCallCount": 1089,
+          "firstGetLayerAlphaCall": {
+            "x": 128,
+            "y": 320,
+            "layerArg": -2,
+            "alphaMapPtrHex": "0x20006300"
+          },
+          "lastGetLayerAlphaCall": {
+            "x": 160,
+            "y": 352,
+            "layerArg": -2,
+            "alphaMapPtrHex": "0x20006300"
+          },
+          "dxt3PayloadMemReads": 0,
+          "cacheSlotBeforeHex": "0xffff",
+          "cacheSlotAfterHex": "0xffff"
+        },
+        "isSectorAll_0xff": {
+          "args": {
+            "thisSectorPtrHex": "0x20046900",
+            "terrainInfoPtrHex": "0x20004000",
+            "alphaMapPtrHex": "0x20006300",
+            "layerIndex": 8,
+            "alphaVal": 255,
+            "alphaValHex": "0xff"
+          },
+          "globals": {
+            "GIsEditor": 0,
+            "GIsL2Seamless": 1,
+            "DAT_10c51050": 0
+          },
+          "scanBoundsInclusive": [128, 320, 160, 352],
+          "nativeReturn": 0,
+          "getLayerAlphaCallCount": 1,
+          "firstGetLayerAlphaCall": {
+            "x": 128,
+            "y": 320,
+            "layerArg": -2,
+            "alphaMapPtrHex": "0x20006300"
+          },
+          "lastGetLayerAlphaCall": {
+            "x": 128,
+            "y": 320,
+            "layerArg": -2,
+            "alphaMapPtrHex": "0x20006300"
+          },
+          "dxt3PayloadMemReads": 0,
+          "cacheSlotBeforeHex": "0xffff",
+          "cacheSlotAfterHex": "0xffff"
+        },
+        "generateTrianglesLayer8Outcome": "DROPPED (IsSectorAll(8, 0x00) == 1 because Format 0x07 GetLayerAlpha always returns 0x00)"
+      },
+      {
+        "sector": "TerrainSector15",
+        "object": "24_14.TerrainInfo0.TerrainSector15",
+        "exportIndex": 4920,
+        "exportIndexHex": "0x1338",
+        "role": "East-border 0xffff sector (offsetX=240 -> extX=15, 31x33=1023 scan samples) with 72/72 bright RGB DXT3 blocks",
+        "offset": [240, 0],
+        "serializedSize": [15, 16],
+        "runtimeSeamlessSize": [16, 16],
+        "isSectorAllExtent": [15, 16],
+        "isBorder": true,
+        "layer8CacheHex": "0xffff",
+        "layer8CacheFileOffset": 5596577,
+        "layer8CacheRawXoredHex": "5353",
+        "layer8CacheDecodedHex": "ffff",
+        "originDxt3Block": {
+          "sampleTexelXY": [480, 0],
+          "blockXY": [120, 0],
+          "source": "textures/T_24_14.utx",
+          "fileByteOffset": 1187516,
+          "mip0BlockOffset": 1920,
+          "rawXoredBlockHex": "8c8c8c8c8c8c8c8c7373d542938c8cdc",
+          "decodedBlockHex": "0000000000000000ffff59ce1f000050",
+          "explicitAlphaBytes0To7Hex": "0000000000000000",
+          "bc1ColorBytes8To15Hex": "ffff59ce1f000050",
+          "c0Hex": "0xffff",
+          "c1Hex": "0xce59",
+          "colorSelectorsHex": "0x5000001f"
+        },
+        "directGetLayerAlphaAtOrigin": {
+          "args": {
+            "x": 480,
+            "y": 0,
+            "layerArg": -2,
+            "alphaMapPtrHex": "0x20006300"
+          },
+          "nativeReturnHex": "0x00",
+          "dxt3PayloadMemReads": 0
+        },
+        "isSectorAll_0x00": {
+          "args": {
+            "thisSectorPtrHex": "0x20046900",
+            "terrainInfoPtrHex": "0x20004000",
+            "alphaMapPtrHex": "0x20006300",
+            "layerIndex": 8,
+            "alphaVal": 0,
+            "alphaValHex": "0x00"
+          },
+          "globals": {
+            "GIsEditor": 0,
+            "GIsL2Seamless": 1,
+            "DAT_10c51050": 0
+          },
+          "scanBoundsInclusive": [480, 0, 510, 32],
+          "nativeReturn": 1,
+          "getLayerAlphaCallCount": 1023,
+          "firstGetLayerAlphaCall": {
+            "x": 480,
+            "y": 0,
+            "layerArg": -2,
+            "alphaMapPtrHex": "0x20006300"
+          },
+          "lastGetLayerAlphaCall": {
+            "x": 510,
+            "y": 32,
+            "layerArg": -2,
+            "alphaMapPtrHex": "0x20006300"
+          },
+          "dxt3PayloadMemReads": 0,
+          "cacheSlotBeforeHex": "0xffff",
+          "cacheSlotAfterHex": "0xffff"
+        },
+        "isSectorAll_0xff": {
+          "args": {
+            "thisSectorPtrHex": "0x20046900",
+            "terrainInfoPtrHex": "0x20004000",
+            "alphaMapPtrHex": "0x20006300",
+            "layerIndex": 8,
+            "alphaVal": 255,
+            "alphaValHex": "0xff"
+          },
+          "globals": {
+            "GIsEditor": 0,
+            "GIsL2Seamless": 1,
+            "DAT_10c51050": 0
+          },
+          "scanBoundsInclusive": [480, 0, 510, 32],
+          "nativeReturn": 0,
+          "getLayerAlphaCallCount": 1,
+          "firstGetLayerAlphaCall": {
+            "x": 480,
+            "y": 0,
+            "layerArg": -2,
+            "alphaMapPtrHex": "0x20006300"
+          },
+          "lastGetLayerAlphaCall": {
+            "x": 480,
+            "y": 0,
+            "layerArg": -2,
+            "alphaMapPtrHex": "0x20006300"
+          },
+          "dxt3PayloadMemReads": 0,
+          "cacheSlotBeforeHex": "0xffff",
+          "cacheSlotAfterHex": "0xffff"
+        },
+        "generateTrianglesLayer8Outcome": "DROPPED (IsSectorAll(8, 0x00) == 1 because Format 0x07 GetLayerAlpha always returns 0x00)"
+      }
+    ],
+    "cachedVsForcedEvaluation": {
+      "summary": "On cached seamless non-editor sectors (cache != 0xffff), IsSectorAll never calls GetLayerAlpha and trusts layerAlphaCache[8] verbatim: 0xfffe returns 0 for both 0x00 and 0xff (keeping layer 8), and 0x0000 returns 1 for 0x00 / 0 for 0xff (dropping layer 8). When evaluation is forced (either cache == 0xffff on seamless mode, or GIsL2Seamless=0 && DAT_10c51050=0, or GIsEditor=1), GetLayerAlpha is invoked on Format 0x07 and always returns 0x00 without reading payload bytes, causing IsSectorAll(8, 0x00) to flip to 1 (and in GIsEditor=1 mode, overwriting 0xfffe to 0x0000).",
+      "cachedMixedSector_0xfffe": {
+        "sector": "TerrainSector3",
+        "object": "24_14.TerrainInfo0.TerrainSector3",
+        "exportIndex": 4908,
+        "exportIndexHex": "0x132c",
+        "offset": [48, 0],
+        "layer8CacheHex": "0xfffe",
+        "layer8CacheFileOffset": 5561081,
+        "layer8CacheRawXoredHex": "5253",
+        "layer8CacheDecodedHex": "feff",
+        "originDxt3Block": {
+          "sampleTexelXY": [96, 0],
+          "blockXY": [24, 0],
+          "source": "textures/T_24_14.utx",
+          "fileByteOffset": 1185980,
+          "mip0BlockOffset": 384,
+          "rawXoredBlockHex": "8c8c8c8c8c8c8c8c8c8c7373d9d9d9d9",
+          "decodedBlockHex": "00000000000000000000ffff55555555",
+          "explicitAlphaBytes0To7Hex": "0000000000000000",
+          "bc1ColorBytes8To15Hex": "0000ffff55555555",
+          "c0Hex": "0x0000",
+          "c1Hex": "0xffff",
+          "colorSelectorsHex": "0x55555555"
+        },
+        "cachedSeamless_0x00": {
+          "args": {
+            "thisSectorPtrHex": "0x20046900",
+            "terrainInfoPtrHex": "0x20004000",
+            "alphaMapPtrHex": "0x20006300",
+            "layerIndex": 8,
+            "alphaVal": 0,
+            "alphaValHex": "0x00"
+          },
+          "globals": {
+            "GIsEditor": 0,
+            "GIsL2Seamless": 1,
+            "DAT_10c51050": 0
+          },
+          "scanBoundsInclusive": [96, 0, 128, 32],
+          "nativeReturn": 0,
+          "getLayerAlphaCallCount": 0,
+          "firstGetLayerAlphaCall": null,
+          "lastGetLayerAlphaCall": null,
+          "dxt3PayloadMemReads": 0,
+          "cacheSlotBeforeHex": "0xfffe",
+          "cacheSlotAfterHex": "0xfffe"
+        },
+        "cachedSeamless_0xff": {
+          "args": {
+            "thisSectorPtrHex": "0x20046900",
+            "terrainInfoPtrHex": "0x20004000",
+            "alphaMapPtrHex": "0x20006300",
+            "layerIndex": 8,
+            "alphaVal": 255,
+            "alphaValHex": "0xff"
+          },
+          "globals": {
+            "GIsEditor": 0,
+            "GIsL2Seamless": 1,
+            "DAT_10c51050": 0
+          },
+          "scanBoundsInclusive": [96, 0, 128, 32],
+          "nativeReturn": 0,
+          "getLayerAlphaCallCount": 0,
+          "firstGetLayerAlphaCall": null,
+          "lastGetLayerAlphaCall": null,
+          "dxt3PayloadMemReads": 0,
+          "cacheSlotBeforeHex": "0xfffe",
+          "cacheSlotAfterHex": "0xfffe"
+        },
+        "forcedUncachedNonSeamless_0x00": {
+          "args": {
+            "thisSectorPtrHex": "0x20046900",
+            "terrainInfoPtrHex": "0x20004000",
+            "alphaMapPtrHex": "0x20006300",
+            "layerIndex": 8,
+            "alphaVal": 0,
+            "alphaValHex": "0x00"
+          },
+          "globals": {
+            "GIsEditor": 0,
+            "GIsL2Seamless": 0,
+            "DAT_10c51050": 0
+          },
+          "scanBoundsInclusive": [96, 0, 128, 32],
+          "nativeReturn": 1,
+          "getLayerAlphaCallCount": 1089,
+          "firstGetLayerAlphaCall": {
+            "x": 96,
+            "y": 0,
+            "layerArg": -2,
+            "alphaMapPtrHex": "0x20006300"
+          },
+          "lastGetLayerAlphaCall": {
+            "x": 128,
+            "y": 32,
+            "layerArg": -2,
+            "alphaMapPtrHex": "0x20006300"
+          },
+          "dxt3PayloadMemReads": 0,
+          "cacheSlotBeforeHex": "0xfffe",
+          "cacheSlotAfterHex": "0xfffe"
+        },
+        "forcedUncachedNonSeamless_0xff": {
+          "args": {
+            "thisSectorPtrHex": "0x20046900",
+            "terrainInfoPtrHex": "0x20004000",
+            "alphaMapPtrHex": "0x20006300",
+            "layerIndex": 8,
+            "alphaVal": 255,
+            "alphaValHex": "0xff"
+          },
+          "globals": {
+            "GIsEditor": 0,
+            "GIsL2Seamless": 0,
+            "DAT_10c51050": 0
+          },
+          "scanBoundsInclusive": [96, 0, 128, 32],
+          "nativeReturn": 0,
+          "getLayerAlphaCallCount": 1,
+          "firstGetLayerAlphaCall": {
+            "x": 96,
+            "y": 0,
+            "layerArg": -2,
+            "alphaMapPtrHex": "0x20006300"
+          },
+          "lastGetLayerAlphaCall": {
+            "x": 96,
+            "y": 0,
+            "layerArg": -2,
+            "alphaMapPtrHex": "0x20006300"
+          },
+          "dxt3PayloadMemReads": 0,
+          "cacheSlotBeforeHex": "0xfffe",
+          "cacheSlotAfterHex": "0xfffe"
+        },
+        "forcedEditorWriteback_0x00": {
+          "args": {
+            "thisSectorPtrHex": "0x20046900",
+            "terrainInfoPtrHex": "0x20004000",
+            "alphaMapPtrHex": "0x20006300",
+            "layerIndex": 8,
+            "alphaVal": 0,
+            "alphaValHex": "0x00"
+          },
+          "globals": {
+            "GIsEditor": 1,
+            "GIsL2Seamless": 1,
+            "DAT_10c51050": 0
+          },
+          "scanBoundsInclusive": [96, 0, 128, 32],
+          "nativeReturn": 1,
+          "getLayerAlphaCallCount": 1089,
+          "firstGetLayerAlphaCall": {
+            "x": 96,
+            "y": 0,
+            "layerArg": -2,
+            "alphaMapPtrHex": "0x20006300"
+          },
+          "lastGetLayerAlphaCall": {
+            "x": 128,
+            "y": 32,
+            "layerArg": -2,
+            "alphaMapPtrHex": "0x20006300"
+          },
+          "dxt3PayloadMemReads": 0,
+          "cacheSlotBeforeHex": "0xfffe",
+          "cacheSlotAfterHex": "0x0000"
+        },
+        "decisionDivergence": "Cached seamless returns 0 for 0x00 (layer 8 KEPT); forced uncached returns 1 for 0x00 (layer 8 DROPPED)."
+      },
+      "cachedZeroSector_0x0000": {
+        "sector": "TerrainSector202",
+        "object": "24_14.TerrainInfo0.TerrainSector202",
+        "exportIndex": 4796,
+        "exportIndexHex": "0x12bc",
+        "offset": [160, 192],
+        "layer8CacheHex": "0x0000",
+        "layer8CacheFileOffset": 5442060,
+        "layer8CacheRawXoredHex": "acac",
+        "layer8CacheDecodedHex": "0000",
+        "cachedSeamless_0x00": {
+          "args": {
+            "thisSectorPtrHex": "0x20046900",
+            "terrainInfoPtrHex": "0x20004000",
+            "alphaMapPtrHex": "0x20006300",
+            "layerIndex": 8,
+            "alphaVal": 0,
+            "alphaValHex": "0x00"
+          },
+          "globals": {
+            "GIsEditor": 0,
+            "GIsL2Seamless": 1,
+            "DAT_10c51050": 0
+          },
+          "scanBoundsInclusive": [320, 384, 352, 416],
+          "nativeReturn": 1,
+          "getLayerAlphaCallCount": 0,
+          "firstGetLayerAlphaCall": null,
+          "lastGetLayerAlphaCall": null,
+          "dxt3PayloadMemReads": 0,
+          "cacheSlotBeforeHex": "0x0000",
+          "cacheSlotAfterHex": "0x0000"
+        },
+        "cachedSeamless_0xff": {
+          "args": {
+            "thisSectorPtrHex": "0x20046900",
+            "terrainInfoPtrHex": "0x20004000",
+            "alphaMapPtrHex": "0x20006300",
+            "layerIndex": 8,
+            "alphaVal": 255,
+            "alphaValHex": "0xff"
+          },
+          "globals": {
+            "GIsEditor": 0,
+            "GIsL2Seamless": 1,
+            "DAT_10c51050": 0
+          },
+          "scanBoundsInclusive": [320, 384, 352, 416],
+          "nativeReturn": 0,
+          "getLayerAlphaCallCount": 0,
+          "firstGetLayerAlphaCall": null,
+          "lastGetLayerAlphaCall": null,
+          "dxt3PayloadMemReads": 0,
+          "cacheSlotBeforeHex": "0x0000",
+          "cacheSlotAfterHex": "0x0000"
+        },
+        "forcedUncachedNonSeamless_0x00": {
+          "args": {
+            "thisSectorPtrHex": "0x20046900",
+            "terrainInfoPtrHex": "0x20004000",
+            "alphaMapPtrHex": "0x20006300",
+            "layerIndex": 8,
+            "alphaVal": 0,
+            "alphaValHex": "0x00"
+          },
+          "globals": {
+            "GIsEditor": 0,
+            "GIsL2Seamless": 0,
+            "DAT_10c51050": 0
+          },
+          "scanBoundsInclusive": [320, 384, 352, 416],
+          "nativeReturn": 1,
+          "getLayerAlphaCallCount": 1089,
+          "firstGetLayerAlphaCall": {
+            "x": 320,
+            "y": 384,
+            "layerArg": -2,
+            "alphaMapPtrHex": "0x20006300"
+          },
+          "lastGetLayerAlphaCall": {
+            "x": 352,
+            "y": 416,
+            "layerArg": -2,
+            "alphaMapPtrHex": "0x20006300"
+          },
+          "dxt3PayloadMemReads": 0,
+          "cacheSlotBeforeHex": "0x0000",
+          "cacheSlotAfterHex": "0x0000"
+        },
+        "forcedUncachedNonSeamless_0xff": {
+          "args": {
+            "thisSectorPtrHex": "0x20046900",
+            "terrainInfoPtrHex": "0x20004000",
+            "alphaMapPtrHex": "0x20006300",
+            "layerIndex": 8,
+            "alphaVal": 255,
+            "alphaValHex": "0xff"
+          },
+          "globals": {
+            "GIsEditor": 0,
+            "GIsL2Seamless": 0,
+            "DAT_10c51050": 0
+          },
+          "scanBoundsInclusive": [320, 384, 352, 416],
+          "nativeReturn": 0,
+          "getLayerAlphaCallCount": 1,
+          "firstGetLayerAlphaCall": {
+            "x": 320,
+            "y": 384,
+            "layerArg": -2,
+            "alphaMapPtrHex": "0x20006300"
+          },
+          "lastGetLayerAlphaCall": {
+            "x": 320,
+            "y": 384,
+            "layerArg": -2,
+            "alphaMapPtrHex": "0x20006300"
+          },
+          "dxt3PayloadMemReads": 0,
+          "cacheSlotBeforeHex": "0x0000",
+          "cacheSlotAfterHex": "0x0000"
+        }
+      }
+    },
+    "syntheticNonzeroDxt3Dxt5Probe": {
+      "scope": "Explicitly scoped synthetic probe on TerrainSector5 (offset [80, 0], cache 0xffff). Replaces 24_14_SW mip0 with 16384 copies of a nonzero-alpha block so every DXT3 4-bit alpha nibble is 0xf (0xff) and every DXT5 alpha endpoint is 0xff, distinguishing ignored format dispatch from 24_14_SW's zero explicit alpha bytes.",
+      "syntheticBlockHex": "ffffffffffffffff0000ffff55555555",
+      "explicitAlphaBytes0To7Hex": "ffffffffffffffff",
+      "bc1ColorBytes8To15Hex": "0000ffff55555555",
+      "decodedExplicitAlphaNibbleHex": "0xf",
+      "decodedExplicitAlphaByteHex": "0xff",
+      "formats": {
+        "TEXF_DXT3": {
+          "format": 7,
+          "formatHex": "0x07",
+          "directGetLayerAlphaReturnHex": "0x00",
+          "directPayloadMemReads": 0,
+          "isSectorAll_0x00": {
+            "nativeReturn": 1,
+            "getLayerAlphaCalls": 1089,
+            "payloadMemReads": 0
+          },
+          "isSectorAll_0xff": {
+            "nativeReturn": 0,
+            "getLayerAlphaCalls": 1,
+            "payloadMemReads": 0
+          }
+        },
+        "TEXF_DXT5": {
+          "format": 8,
+          "formatHex": "0x08",
+          "directGetLayerAlphaReturnHex": "0x00",
+          "directPayloadMemReads": 0,
+          "isSectorAll_0x00": {
+            "nativeReturn": 1,
+            "getLayerAlphaCalls": 1089,
+            "payloadMemReads": 0
+          },
+          "isSectorAll_0xff": {
+            "nativeReturn": 0,
+            "getLayerAlphaCalls": 1,
+            "payloadMemReads": 0
+          }
+        }
+      }
+    }
+  }
+}

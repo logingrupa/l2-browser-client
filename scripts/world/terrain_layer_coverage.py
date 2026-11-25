@@ -7,7 +7,7 @@ from native_catalog.ue2 import FormatError
 P8_FORMAT_ID = 0
 DXT1_FORMAT_ID = 3
 RGBA8_FORMAT_ID = 5
-TRACED_COVERAGE_FORMAT_IDS = (P8_FORMAT_ID, DXT1_FORMAT_ID, RGBA8_FORMAT_ID)
+PAYLOAD_READ_FORMAT_IDS = (P8_FORMAT_ID, DXT1_FORMAT_ID, RGBA8_FORMAT_ID)
 PALETTE_ENTRY_BYTES = 4
 PALETTE_ENTRY_COUNT = 256
 SERIALIZED_PALETTE_RED_OFFSET = 0
@@ -20,6 +20,9 @@ EMPTY_COVERAGE = 0
 FULL_COVERAGE = 255
 MIXED_EMPTY_AND_FULL_COVERAGE = 100
 FOOTPRINT_ROUNDING = 0.5
+FIRST_TRIANGLE = 0
+SECOND_TRIANGLE = 1
+CORNER_TRIANGLE_LATTICE_SPAN = 1
 
 
 class LayerAlphaMap(NamedTuple):
@@ -51,18 +54,18 @@ def dxt1_block_coverage_table(first_endpoint, second_endpoint):
 def require_alpha_map_payload(alpha_map):
     if alpha_map.width < 1 or alpha_map.height < 1:
         raise FormatError(f'alpha map {alpha_map.identity} has size {alpha_map.width} x {alpha_map.height}')
+    if alpha_map.format_id not in PAYLOAD_READ_FORMAT_IDS:
+        return
     if alpha_map.format_id == P8_FORMAT_ID:
         expected_bytes = alpha_map.width * alpha_map.height
         if alpha_map.palette is None or len(alpha_map.palette) != PALETTE_ENTRY_COUNT * PALETTE_ENTRY_BYTES:
             raise FormatError(f'P8 alpha map {alpha_map.identity} has no 256-entry palette')
     elif alpha_map.format_id == RGBA8_FORMAT_ID:
         expected_bytes = alpha_map.width * alpha_map.height * RGBA8_TEXEL_BYTES
-    elif alpha_map.format_id == DXT1_FORMAT_ID:
+    else:
         if alpha_map.width % DXT1_BLOCK_SIDE or alpha_map.height % DXT1_BLOCK_SIDE:
             raise FormatError(f'DXT1 alpha map {alpha_map.identity} size {alpha_map.width} x {alpha_map.height} is not whole 4 x 4 blocks')
         expected_bytes = (alpha_map.width // DXT1_BLOCK_SIDE) * (alpha_map.height // DXT1_BLOCK_SIDE) * DXT1_BLOCK_BYTES
-    else:
-        raise FormatError(f'alpha map {alpha_map.identity} format {alpha_map.format_id} has no traced GetLayerAlpha read')
     if len(alpha_map.mip0) != expected_bytes:
         raise FormatError(f'alpha map {alpha_map.identity} mip 0 holds {len(alpha_map.mip0)} bytes, its format and size need {expected_bytes}')
 
@@ -97,12 +100,20 @@ def texel_coverage_plane(alpha_map):
         return alpha_map.mip0.translate(palette_red)
     if alpha_map.format_id == RGBA8_FORMAT_ID:
         return alpha_map.mip0[RGBA8_ALPHA_OFFSET::RGBA8_TEXEL_BYTES]
-    return dxt1_coverage_plane(alpha_map)
+    if alpha_map.format_id == DXT1_FORMAT_ID:
+        return dxt1_coverage_plane(alpha_map)
+    return bytes(alpha_map.width * alpha_map.height)
+
+
+def triangle_lattice_holds(column, row, span, triangle, edge_turned):
+    if edge_turned:
+        return column + row <= span if triangle == FIRST_TRIANGLE else column + row >= span
+    return row >= column if triangle == FIRST_TRIANGLE else row <= column
 
 
 class AlphaMapCoverage:
     def __init__(self, alpha_map, heightmap_width, heightmap_height):
-        self.alpha_map = alpha_map
+        self.alpha_map, self.heightmap_width = alpha_map, heightmap_width
         self.plane = texel_coverage_plane(alpha_map)
         self.scale_x = float32(alpha_map.width / heightmap_width)
         self.scale_y = float32(alpha_map.height / heightmap_height)
@@ -133,6 +144,17 @@ class AlphaMapCoverage:
         first_x, last_x = sector_scan_bounds(offset[0], extent[0], self.scale_x)
         first_y, last_y = sector_scan_bounds(offset[1], extent[1], self.scale_y)
         return all(self.layer_alpha_at_alpha_map_texel(x, y) == value for x in range(first_x, last_x + 1) for y in range(first_y, last_y + 1))
+
+    def triangle_lattice_origin_and_span(self, grid_x, grid_y):
+        if self.alpha_map.width == self.heightmap_width:
+            return grid_x, grid_y, CORNER_TRIANGLE_LATTICE_SPAN
+        first_x, last_x = sector_scan_bounds(grid_x, 1, self.scale_x)
+        return first_x, math.floor(float32(grid_y * self.scale_y)), last_x - first_x
+
+    def triangle_is_all(self, grid_x, grid_y, triangle, edge_turned, value):
+        first_x, first_y, span = self.triangle_lattice_origin_and_span(grid_x, grid_y)
+        return all(self.layer_alpha_at_alpha_map_texel(first_x + column, first_y + row) == value
+                   for column in range(span + 1) for row in range(span + 1) if triangle_lattice_holds(column, row, span, triangle, edge_turned))
 
 
 def sector_scan_bounds(offset, extent, scale):

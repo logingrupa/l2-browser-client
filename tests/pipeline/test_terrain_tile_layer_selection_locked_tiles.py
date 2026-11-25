@@ -28,9 +28,7 @@ DRAWN_AND_CONVERTED_LAYERS_BY_TILE = {
     '24_14': ((0, 1, 2, 3, 4, 5, 6, 7, 8), (0, 1, 2, 3, 4, 5, 6, 7, 8)),
     '26_14': ((0, 1, 2, 3, 4), (0, 1, 2, 3, 4)),
 }
-THEMEPARK_UNCONVERTED_SECTORS = 76
-THEMEPARK_TRANSPARENCY_UNRESOLVED_SECTORS = 98
-TWENTY_FOUR_FOURTEEN_FORMAT_UNPORTED_SECTORS = 111
+THEMEPARK_UNCONVERTED_SECTORS = 169
 P8_ALPHA_MAP = 'T_24_23.Height.24_23_SN'
 
 
@@ -59,7 +57,7 @@ class LockedTileLayerSelectionTests(unittest.TestCase):
 
     def converter_groups(self, tile):
         terrain_unit = SimpleNamespace(raw_products=None, terrain=None)
-        with patch.object(terrain_tile_layer_selection, 'read_terrain_bitmap_words', return_value=tile.bitmap_words):
+        with patch.object(terrain_tile_layer_selection, 'read_topology_words', return_value=tile.bitmap_words):
             return select_tile_layer_groups(CONVERSION_CLIENT_ROOT, tile.tile_id, read_tile_map_lock_record(tile.tile_id), terrain_unit,
                                             prefix_layer_summaries(tile), self.sources)
 
@@ -81,20 +79,17 @@ class LockedTileLayerSelectionTests(unittest.TestCase):
                                  converted)
                 self.assertEqual(groups.quads_without_layer, 0)
 
-    def test_the_themepark_layer_is_unconverted_on_exactly_its_drawing_sectors_and_the_24_14_dxt3_layer_is_a_per_sector_gap(self):
+    def test_the_themepark_layer_is_one_unconverted_row_per_native_sector_and_24_14_and_20_21_have_no_selection_row(self):
         identity = {'path': 'maps/18_17.unr', 'sha256': '0' * 64}
         themepark = self.converter_groups(self.tiles['18_17'])
         rows = tile_layer_selection_gap_rows('18_17', 'terrain-material', identity, 'evidence', themepark, {1})
-        unconverted = [row for row in rows if row['reason'] == 'terrain-layer-unconverted:1']
-        self.assertEqual(len(unconverted), THEMEPARK_UNCONVERTED_SECTORS)
-        self.assertEqual({row['sourceIdentity']['object'] for row in unconverted}, {sector.object for sector in themepark.sectors if 1 in sector.drawn_layers()})
-        unresolved = [row for row in rows if row['reason'] == 'terrain-layer-transparency-unresolved:1']
-        self.assertEqual(len(unresolved), THEMEPARK_TRANSPARENCY_UNRESOLVED_SECTORS)
+        self.assertEqual({row['reason'] for row in rows}, {'terrain-layer-unconverted:1'})
+        self.assertEqual(len(rows), THEMEPARK_UNCONVERTED_SECTORS)
+        self.assertEqual({row['sourceIdentity']['object'] for row in rows}, {sector.object for sector in themepark.sectors if 1 in sector.retained_layers})
         self.assertTrue(all(sector.drawn_layers() and sector.drawn_layers() != (1,) for sector in themepark.sectors))
-        dxt3 = self.converter_groups(self.tiles['24_14'])
-        unported = [sector for sector in dxt3.sectors if 'terrain-alpha-map-format-unported:8:7' in sector.gap_reasons]
-        self.assertEqual(len(unported), TWENTY_FOUR_FOURTEEN_FORMAT_UNPORTED_SECTORS)
-        self.assertTrue(all(len(sector.drawn_layers()) > 1 for sector in unported))
+        for tile_id in ('24_14', '20_21'):
+            self.assertEqual(tile_layer_selection_gap_rows(tile_id, 'terrain-material', identity, 'evidence', self.converter_groups(self.tiles[tile_id]), set()),
+                             [], tile_id)
 
     def test_a_real_p8_alpha_map_holds_a_palette_whose_alpha_equals_red_so_the_native_a_equals_r_rewrite_keeps_its_image(self):
         alpha_map = read_layer_alpha_map(self.map_sources, P8_ALPHA_MAP)

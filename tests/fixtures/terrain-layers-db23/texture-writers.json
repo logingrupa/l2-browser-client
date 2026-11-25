@@ -1,0 +1,2482 @@
+{
+  "question": "DB-23 Q4. Can ordinary terrain rendering or texture caching change the transparency bits or format of the original Layers[].Texture and AlphaMap on 20_21 after load?",
+  "scope": "Stock game client, ordinary Engine.Texture objects, terrain frame, terrain preprocessing and D3D cache. Static data flow with x86 block replay. No live frame capture.",
+  "conclusion": "No such mutation appears on the traced stock path for these eighteen objects. Their authored Format3 is DXT1. Both transparency flags start false. The derived weight texture can change during preprocessing, and the cache can change revision state and upload format.",
+  "reaEvidence": {
+    "Engine native exports": "ev_f256cfebb44f07620653a7a9b5a5198075018a93856cb6b9b474b665bb5c8695",
+    "Core native exports": "ev_dff8ba2bf3b0485756bb1e12d75d99ddfe56630e1fe3694e43d6dd6474caa6d2",
+    "D3DDrv native exports": "ev_78ac7bd2697387c964d5a534b682482d32778516ffbb44854c4dc18045b07151",
+    "D3DDrv PE imports": "ev_c59daa5802ab592357d2f41480bd68b0a0284bf9e09594c01a3ac8bec51981f2"
+  },
+  "sources": {
+    "system/Engine.dll": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+    "system/Core.dll": "9462f87a5e77d21865e2e00264efd44df25feb47aa78f8a72e9cf66ce4e919bf",
+    "system/D3DDrv.dll": "05622ddea5d96aec5618bc1ae064af9d27d83178f78d9631b5448377502e1323",
+    "system/l2.bin": "790d9068796714389d82a400d14d26dcb9e6ecdfc6c2b5eba92ebd1a441b10ee",
+    "system/Fire.dll": "002d9913089ec2ad13a91f93882f5042a7586925c4741bf78acb9c33747ce801",
+    "system/nwindow.dll": "7c12fb6bc2adb2a3a066a4011bfc491e00d759e7d09217546223a71cca125cc5",
+    "system/lineageenv.dll": "aa84b5be0234c6da1809b26c4550b3ff4b9d35b4675c91e33fe6adc358d7d019",
+    "system/LineageCreature.dll": "cc4ab2c081276693ad111af0b063d8d46ddffda22a5e6bfcc8304a61c6be9207",
+    "system/WinDrv.dll": "40e5b9bc5a72fd3e2b99e99e45a1ec4dd2fdb14693bb3707c8cfe51f2c35c2f6",
+    "system/IpDrv.dll": "6aa42dd76c26169c8608f7895ac37bb1491f802a80e04e16d8f3ac2674c864d3",
+    "system/Window.dll": "1b1b6328087ab8fefed4dcdd27388e3177e4fcfdaf61d50b3e34df93b8493a31",
+    "maps/20_21.unr": "e123be27672ce30235829fc09a3da0aa381e7be14add0fe30ce15f1dd4379f93",
+    "textures/T_20_21.utx": "585a51c9e4e58ae276bb34a0b4b0aaef63520262340654d1aaac9353e9a250cc",
+    "textures/t_dion.utx": "caf7ad25a67d073fe219c8c4a6744502763e3ba2eca73dbca60427187b939110",
+    "textures/T_texture.utx": "3ee1168f1302ad7ad37e91df23baabdfebefcc3ebc95d0454595211c21d610f4",
+    "system/Engine.u": "9b04ff5cb4258e84dfa8efbdd85d9121f3bdcb5822a9a21ca69d200d05a69761"
+  },
+  "packages": [
+    "maps/20_21.unr",
+    "textures/T_20_21.utx",
+    "textures/t_dion.utx",
+    "textures/T_texture.utx"
+  ],
+  "layers": [
+    {
+      "layer": 0,
+      "Texture": {
+        "object": "T_texture.Texture.Base",
+        "export": 8,
+        "cls": "Engine.Texture",
+        "version": 123,
+        "licensee": 28,
+        "format": 3,
+        "formatFileOffset": 253800,
+        "bMaskedTag": null,
+        "bAlphaTextureTag": null
+      },
+      "AlphaMap": {
+        "object": "T_texture.Texture.layer0",
+        "export": 2,
+        "cls": "Engine.Texture",
+        "version": 123,
+        "licensee": 28,
+        "format": 3,
+        "formatFileOffset": 1473,
+        "bMaskedTag": null,
+        "bAlphaTextureTag": null
+      }
+    },
+    {
+      "layer": 1,
+      "Texture": {
+        "object": "T_Dion.DI_S6",
+        "export": 10,
+        "cls": "Engine.Texture",
+        "version": 123,
+        "licensee": 19,
+        "format": 3,
+        "formatFileOffset": 395681,
+        "bMaskedTag": null,
+        "bAlphaTextureTag": null
+      },
+      "AlphaMap": {
+        "object": "T_20_21.Height.20_21_S",
+        "export": 4,
+        "cls": "Engine.Texture",
+        "version": 123,
+        "licensee": 28,
+        "format": 3,
+        "formatFileOffset": 132672,
+        "bMaskedTag": null,
+        "bAlphaTextureTag": null
+      }
+    },
+    {
+      "layer": 2,
+      "Texture": {
+        "object": "T_Dion.DI_G3",
+        "export": 9,
+        "cls": "Engine.Texture",
+        "version": 123,
+        "licensee": 19,
+        "format": 3,
+        "formatFileOffset": 351783,
+        "bMaskedTag": null,
+        "bAlphaTextureTag": null
+      },
+      "AlphaMap": {
+        "object": "T_20_21.Height.20_21_S2",
+        "export": 5,
+        "cls": "Engine.Texture",
+        "version": 123,
+        "licensee": 28,
+        "format": 3,
+        "formatFileOffset": 657039,
+        "bMaskedTag": null,
+        "bAlphaTextureTag": null
+      }
+    },
+    {
+      "layer": 3,
+      "Texture": {
+        "object": "T_Dion.DI_G5",
+        "export": 8,
+        "cls": "Engine.Texture",
+        "version": 123,
+        "licensee": 19,
+        "format": 3,
+        "formatFileOffset": 307885,
+        "bMaskedTag": null,
+        "bAlphaTextureTag": null
+      },
+      "AlphaMap": {
+        "object": "T_20_21.Height.20_21_S1",
+        "export": 8,
+        "cls": "Engine.Texture",
+        "version": 123,
+        "licensee": 28,
+        "format": 3,
+        "formatFileOffset": 1836924,
+        "bMaskedTag": null,
+        "bAlphaTextureTag": null
+      }
+    },
+    {
+      "layer": 4,
+      "Texture": {
+        "object": "T_Dion.DI_G6",
+        "export": 7,
+        "cls": "Engine.Texture",
+        "version": 123,
+        "licensee": 19,
+        "format": 3,
+        "formatFileOffset": 263987,
+        "bMaskedTag": null,
+        "bAlphaTextureTag": null
+      },
+      "AlphaMap": {
+        "object": "T_20_21.Height.20_21_G2",
+        "export": 10,
+        "cls": "Engine.Texture",
+        "version": 123,
+        "licensee": 28,
+        "format": 3,
+        "formatFileOffset": 2885658,
+        "bMaskedTag": null,
+        "bAlphaTextureTag": null
+      }
+    },
+    {
+      "layer": 5,
+      "Texture": {
+        "object": "T_Dion.DI_G4",
+        "export": 6,
+        "cls": "Engine.Texture",
+        "version": 123,
+        "licensee": 19,
+        "format": 3,
+        "formatFileOffset": 220089,
+        "bMaskedTag": null,
+        "bAlphaTextureTag": null
+      },
+      "AlphaMap": {
+        "object": "T_20_21.Height.20_21_G1",
+        "export": 9,
+        "cls": "Engine.Texture",
+        "version": 123,
+        "licensee": 28,
+        "format": 3,
+        "formatFileOffset": 2361291,
+        "bMaskedTag": null,
+        "bAlphaTextureTag": null
+      }
+    },
+    {
+      "layer": 6,
+      "Texture": {
+        "object": "T_Dion.DI_C3",
+        "export": 5,
+        "cls": "Engine.Texture",
+        "version": 123,
+        "licensee": 19,
+        "format": 3,
+        "formatFileOffset": 176191,
+        "bMaskedTag": null,
+        "bAlphaTextureTag": null
+      },
+      "AlphaMap": {
+        "object": "T_20_21.Height.20_21_C",
+        "export": 11,
+        "cls": "Engine.Texture",
+        "version": 123,
+        "licensee": 28,
+        "format": 3,
+        "formatFileOffset": 3410025,
+        "bMaskedTag": null,
+        "bAlphaTextureTag": null
+      }
+    },
+    {
+      "layer": 7,
+      "Texture": {
+        "object": "T_Dion.DI_C4",
+        "export": 4,
+        "cls": "Engine.Texture",
+        "version": 123,
+        "licensee": 19,
+        "format": 3,
+        "formatFileOffset": 132293,
+        "bMaskedTag": null,
+        "bAlphaTextureTag": null
+      },
+      "AlphaMap": {
+        "object": "T_20_21.Height.20_21_C1",
+        "export": 7,
+        "cls": "Engine.Texture",
+        "version": 123,
+        "licensee": 28,
+        "format": 3,
+        "formatFileOffset": 1312557,
+        "bMaskedTag": null,
+        "bAlphaTextureTag": null
+      }
+    },
+    {
+      "layer": 8,
+      "Texture": {
+        "object": "T_Dion.DI_G8",
+        "export": 3,
+        "cls": "Engine.Texture",
+        "version": 123,
+        "licensee": 19,
+        "format": 3,
+        "formatFileOffset": 88395,
+        "bMaskedTag": null,
+        "bAlphaTextureTag": null
+      },
+      "AlphaMap": {
+        "object": "T_20_21.Height.20_21_G",
+        "export": 6,
+        "cls": "Engine.Texture",
+        "version": 123,
+        "licensee": 28,
+        "format": 3,
+        "formatFileOffset": 1181406,
+        "bMaskedTag": null,
+        "bAlphaTextureTag": null
+      }
+    }
+  ],
+  "textureClassDefaultsOffset": 141186,
+  "declarations": {
+    "Engine.BitmapMaterial.Format": 9404,
+    "Engine.Texture.bMasked": 9426,
+    "Engine.Texture.bAlphaTexture": 9427
+  },
+  "layout": "BitmapMaterial.Format is a byte at +0x578. UTexture.bMasked and bAlphaTexture share a dword at +0x5c0 and use masks 1 and 2 respectively. IsTransparent returns whether either is set. Engine.Texture declares both booleans in its own new property tail; the package default tag list and all eighteen instance tag lists omit them.",
+  "receiverFindings": [
+    {
+      "subject": "Authored versus derived terrain objects",
+      "evidence": [
+        "Engine.dll 0x10731d00",
+        "0x107200a0",
+        "0x10720390",
+        "0x1071e620",
+        "0x10742f20"
+      ],
+      "detail": "Layer stride is 0xe8. Texture is at actor+0x3d0+stride, AlphaMap at +0x3d4+stride and LayerWeightMap at +0x444+stride. All nine serialized LayerWeightMap references are null. Precompute reuses a correctly sized Format5 weight or constructs UTexture and stores it in +0x444 before writing Format5. The mask is passed as a source. Combine creates another UTexture at group+0x10 for method 1 and fills it from layer weights. Both CreateMips calls load the derived destination into ECX. Non-seamless, non-editor update can call both routines; Precompute also tests a third guard."
+    },
+    {
+      "subject": "CreateMips mutates bMasked only for eligible formats",
+      "evidence": [
+        "Engine.dll 0x10742f5e",
+        "0x1074392c",
+        "0x10743918",
+        "0x107438c9",
+        "0x10743113",
+        "0x1074311c"
+      ],
+      "detail": "The first switch sends 3, 7, 8 and 10 straight to the return path. Other unsupported formats log first. Formats 0, 5 and 9 can reach the second guard. Only 5 and 9 clear bit 0. DXT1 bypasses the clear even if passed directly. GetColors only loads the palette pointer and its data pointer."
+    },
+    {
+      "subject": "Frame, dirty flag and revision",
+      "evidence": [
+        "Engine.dll 0x10335ff0",
+        "0x1073de50",
+        "0x1073eb40",
+        "0x1073df70",
+        "0x1073e200",
+        "0x1073e260",
+        "0x1073e290"
+      ],
+      "detail": "UTexture.Get dispatches Update. Update sets dirty bit 0x80 when flag 0x20 is set and dispatches Tick. Get returns AnimCurrent or the receiver after Update dispatch. The ordinary texture tick routines operate on time and animation links. All eighteen assets omit AnimNext and AnimCurrent. FStaticTexture retrieves UTexture through wrapper+0xc. GetRevision increments the revision and clears 0x80. GetFormat reads the original byte. Cubemap revision has similar clears on its own object and face references. Client PostEditChange and terrain-brush EndPainting also mark dirty."
+    },
+    {
+      "subject": "D3D upload conversion",
+      "evidence": [
+        "D3DDrv.dll 0x10032ac0",
+        "0x10033778",
+        "0x10033b58",
+        "Engine.dll 0x107423d0",
+        "0x107413a0",
+        "0x107425c0"
+      ],
+      "detail": "Cache obtains the UTexture through virtual GetUTexture (+0x50). Both imported ConvertDXT calls take a mip and a byte** destination. This overload reads Format, operates on mip bytes, writes converted output through the supplied pointer and returns an upload format. Its DXT1 expansion helper allocates a caller-owned output buffer. The separate no-argument ConvertDXT writes the source Format only for 7/8 and yields 3 or 5. Format3 bypasses that mutation."
+    },
+    {
+      "subject": "Formats on texture conversion APIs",
+      "evidence": [
+        "Engine.dll 0x10741d70",
+        "0x10743bc0",
+        "0x10743ea0",
+        "0x107441b0",
+        "0x107446f0"
+      ],
+      "detail": "Decompress accepts source 7 and destination 5. Compress accepts source 0 or 5 and destination 3, 7 or 8. TM_Compress converts 0 to 3. TM_Decompress can convert these DXT1 receivers from 3 to 0 if explicitly called. Crest_Compress converts 0 to 3 and has a crest helper caller. No direct branch or selected named import calls TM_Decompress in the scanned modules. Conversion routines can also set dirty bit 0x80."
+    },
+    {
+      "subject": "Import, copy and initial load",
+      "evidence": [
+        "Engine.dll 0x1055e2c0",
+        "0x104a9330",
+        "0x105605e0",
+        "0x107449c0",
+        "0x10744b60",
+        "0x10742a90",
+        "0x103f1280",
+        "0x103f1590"
+      ],
+      "detail": "The import factory sets Format on resources created for the image. Its DDS path assigns bMasked from source pixel-format flags bit 0. The replay loading-image and crest import paths clear bit 1 on their imported texture. The UTexture constructor can initialize Format=0. BitmapMaterial and Texture copy or assignment copy these fields to the destination. Direct copy callers found include cubemaps and Fire fractal textures. UTexture.Serialize can copy old compressed Format from +0x5fc only below archive version 84 with flags & 0x100. The sampled assets are version 123. Ordinary Texture.PostLoad has no direct write to either field."
+    },
+    {
+      "subject": "Other receivers at the same displacement",
+      "evidence": [
+        "Engine.dll 0x1071c920",
+        "0x10723a30",
+        "0x1072de90",
+        "0x10333e50",
+        "0x10737550",
+        "0x105e3080"
+      ],
+      "detail": "P8 AlphaMap setup can update palette entry alpha values. TerrainMap at actor+0x3c0 can become Format10 on heightmap load/conversion. The tile heightmap is already Format10 and is distinct from its 18 layer objects. UProxyBitmapMaterial.SetTextureInterface copies interface format to its proxy. The 32-bit +0x578 stores in terrain Render update cached material wrappers. MaterialSequence and glow/HDR combiners also use +0x578 for material fields."
+    },
+    {
+      "subject": "Reflected and implicit writes",
+      "evidence": [
+        "Core.dll 0x101351c0",
+        "0x1015fe10",
+        "0x1015fb00",
+        "0x101346e0",
+        "0x101714b0",
+        "0x10170c00",
+        "0x1016e890",
+        "0x1013a220",
+        "0x10148100"
+      ],
+      "detail": "UClass.Serialize initializes class defaults from the parent and zeroes new property storage before overlaying the serialized tags. Reflection can obtain a property address as object plus a property offset. Bool copying, assignment and deserialization use the property mask. Byte deserialization takes a destination address. Script SetPropertyText tests field flags before dispatching ImportText. A literal displacement search cannot exclude generic writers, bulk copies or an explicit script, external module or editor operation with an object reference. No such destination transfer appears in the identified ordinary terrain and cache path."
+    }
+  ],
+  "limitations": [
+    "The result covers the stock assets, ordinary Engine.Texture dispatch and identified frame paths. No running object was watched.",
+    "Direct branch candidates are all matching E8/E9 bytes in Engine executable sections and FF15/FF25 operands to selected named Engine imports in the eleven listed modules. Raw pointers are exact preferred-VA words across Engine sections. All offsets are static and may include embedded data. Indirect dispatch, ordinal imports, dynamically resolved symbols, member pointers and arbitrary script execution are outside this reference scan.",
+    "Native ranges are the listed Ghidra function body intervals. The verifier hashes them and re-decodes field accesses with Capstone. The wider triage found 322 write/address candidates in Engine, 0 in Core and 8 in D3DDrv; 27/1/0 raw field literals respectively fell outside indexed ranges. These counts are research scope and do not prove all writes in a process have been enumerated.",
+    "The emulator replays stock instruction blocks for DXT1 CreateMips/ConvertDXT guards, the CreateMips clear, IsTransparent, Update and GetRevision. It does not execute a whole frame."
+  ],
+  "functions": [
+    {
+      "module": "Engine.dll",
+      "name": "?GetRenderInterface@UTexture@@UAEPAVFBaseTexture@@XZ",
+      "va": "0x10335fe0",
+      "code": [
+        [
+          "0x10335fe0",
+          "0x10335fe6",
+          "83a7e5c0bd2650c3bbde1e37200da1b48fa8b83749eb44b8972fb87873ab536a"
+        ]
+      ],
+      "fieldInstructions": []
+    },
+    {
+      "module": "Engine.dll",
+      "name": "?Get@UTexture@@UAEPAVUBitmapMaterial@@NPAVUViewport@@@Z",
+      "va": "0x10335ff0",
+      "code": [
+        [
+          "0x10335ff0",
+          "0x10336016",
+          "58774dedf3e44dcbfc84795534a0778d08b9ae88d165f330f549bf731b7bc877"
+        ]
+      ],
+      "fieldInstructions": []
+    },
+    {
+      "module": "Engine.dll",
+      "name": "?IsTransparent@UTexture@@UAEHXZ",
+      "va": "0x10336060",
+      "code": [
+        [
+          "0x10336060",
+          "0x10336071",
+          "e95ce01bde8c301ec794a988a2bb38724e76a2331d7181879b81789998e930d2"
+        ]
+      ],
+      "fieldInstructions": [
+        [
+          "0x10336060",
+          "read",
+          "test byte ptr [ecx + 0x5c0], 3",
+          "f681c005000003"
+        ]
+      ]
+    },
+    {
+      "module": "Engine.dll",
+      "name": "?GetColors@UTexture@@QAEPAVFColor@@XZ",
+      "va": "0x10374850",
+      "code": [
+        [
+          "0x10374850",
+          "0x10374860",
+          "d9e17c7f5869118ce6b073fe466f6b4bed9df50e0de3b372c03705f4499fb7ab"
+        ]
+      ],
+      "fieldInstructions": []
+    },
+    {
+      "module": "Engine.dll",
+      "name": "?Update@UTexture@@UAEXN@Z",
+      "va": "0x1073de50",
+      "code": [
+        [
+          "0x1073de50",
+          "0x1073debb",
+          "ce29e21abcbe852faf780f2cd931c2c9ff7d0d7b31fbe8729ac0f57a868ef5a1"
+        ]
+      ],
+      "fieldInstructions": [
+        [
+          "0x1073de79",
+          "read",
+          "mov eax, dword ptr [ecx + 0x5c0]",
+          "8b81c0050000"
+        ],
+        [
+          "0x1073de88",
+          "write",
+          "mov dword ptr [ecx + 0x5c0], eax",
+          "8981c0050000"
+        ]
+      ]
+    },
+    {
+      "module": "Engine.dll",
+      "name": "?ConstantTimeTick@UTexture@@UAEXXZ",
+      "va": "0x1073df70",
+      "code": [
+        [
+          "0x1073df70",
+          "0x1073dfdd",
+          "000a643ac413dc41f0ce3d19252db8d5431c2dc974b8ef594844063457b5d7de"
+        ]
+      ],
+      "fieldInstructions": []
+    },
+    {
+      "module": "Engine.dll",
+      "name": "?PostEditChange@UTexture@@UAEXXZ",
+      "va": "0x1073e130",
+      "code": [
+        [
+          "0x1073e130",
+          "0x1073e180",
+          "4f1c60db5c90487f7c39a814266b93a0cad6ec7dad4326c9681693fc53da6f3e"
+        ]
+      ],
+      "fieldInstructions": [
+        [
+          "0x1073e15f",
+          "write",
+          "or dword ptr [esi + 0x5c0], 0x80",
+          "818ec005000080000000"
+        ]
+      ]
+    },
+    {
+      "module": "Engine.dll",
+      "name": "?GetRevision@FStaticTexture@@UAEHXZ",
+      "va": "0x1073e200",
+      "code": [
+        [
+          "0x1073e200",
+          "0x1073e21d",
+          "4170080697eeb64fe77c25e66b6a4cc2bcb43dfbd728ecfff839214b0f9a6715"
+        ]
+      ],
+      "fieldInstructions": [
+        [
+          "0x1073e203",
+          "read",
+          "test byte ptr [eax + 0x5c0], 0x80",
+          "f680c005000080"
+        ],
+        [
+          "0x1073e210",
+          "write",
+          "and dword ptr [eax + 0x5c0], 0xffffff7f",
+          "81a0c00500007fffffff"
+        ]
+      ]
+    },
+    {
+      "module": "Engine.dll",
+      "name": "?GetFormat@FStaticTexture@@UAE?AW4ETextureFormat@@XZ",
+      "va": "0x1073e260",
+      "code": [
+        [
+          "0x1073e260",
+          "0x1073e26a",
+          "36c38b7cb72d9acedd74c28c1ab0805918a94374e9f87a314897517cfab21efb"
+        ]
+      ],
+      "fieldInstructions": [
+        [
+          "0x1073e263",
+          "read",
+          "movzx eax, byte ptr [eax + 0x578]",
+          "0fb68078050000"
+        ]
+      ]
+    },
+    {
+      "module": "Engine.dll",
+      "name": "?GetUTexture@FStaticTexture@@UAEPAVUTexture@@XZ",
+      "va": "0x1073e290",
+      "code": [
+        [
+          "0x1073e290",
+          "0x1073e293",
+          "2e339cdc5de837ec151dbde90057caeabba18ac3ea32e7c2cffc8f95df41a6ff"
+        ]
+      ],
+      "fieldInstructions": []
+    },
+    {
+      "module": "Engine.dll",
+      "name": "?GetRevision@FStaticCubemap@@UAEHXZ",
+      "va": "0x1073e2a0",
+      "code": [
+        [
+          "0x1073e2a0",
+          "0x1073e3bf",
+          "932cded7f34afe8c0436c84a6da58b069a3d916867247afc1401035054a497a1"
+        ]
+      ],
+      "fieldInstructions": [
+        [
+          "0x1073e2a7",
+          "read",
+          "test byte ptr [eax + 0x5c0], bl",
+          "8498c0050000"
+        ],
+        [
+          "0x1073e2bd",
+          "write",
+          "and dword ptr [eax + 0x5c0], edx",
+          "2190c0050000"
+        ],
+        [
+          "0x1073e2d5",
+          "read",
+          "test byte ptr [edi + 0x5c0], bl",
+          "849fc0050000"
+        ],
+        [
+          "0x1073e2e6",
+          "write",
+          "and dword ptr [eax + 0x5c0], edx",
+          "2190c0050000"
+        ],
+        [
+          "0x1073e2fe",
+          "read",
+          "test byte ptr [edi + 0x5c0], bl",
+          "849fc0050000"
+        ],
+        [
+          "0x1073e30f",
+          "write",
+          "and dword ptr [eax + 0x5c0], edx",
+          "2190c0050000"
+        ],
+        [
+          "0x1073e327",
+          "read",
+          "test byte ptr [edi + 0x5c0], bl",
+          "849fc0050000"
+        ],
+        [
+          "0x1073e338",
+          "write",
+          "and dword ptr [eax + 0x5c0], edx",
+          "2190c0050000"
+        ],
+        [
+          "0x1073e350",
+          "read",
+          "test byte ptr [edi + 0x5c0], bl",
+          "849fc0050000"
+        ],
+        [
+          "0x1073e361",
+          "write",
+          "and dword ptr [eax + 0x5c0], edx",
+          "2190c0050000"
+        ],
+        [
+          "0x1073e379",
+          "read",
+          "test byte ptr [edi + 0x5c0], bl",
+          "849fc0050000"
+        ],
+        [
+          "0x1073e38a",
+          "write",
+          "and dword ptr [eax + 0x5c0], edx",
+          "2190c0050000"
+        ],
+        [
+          "0x1073e3a2",
+          "read",
+          "test byte ptr [edi + 0x5c0], bl",
+          "849fc0050000"
+        ],
+        [
+          "0x1073e3b3",
+          "write",
+          "and dword ptr [eax + 0x5c0], edx",
+          "2190c0050000"
+        ]
+      ]
+    },
+    {
+      "module": "Engine.dll",
+      "name": "?Tick@UTexture@@UAEXM@Z",
+      "va": "0x1073e980",
+      "code": [
+        [
+          "0x1073e980",
+          "0x1073ea95",
+          "88abddc8ff808d90b5363c4891dc3f9d8bd11a752c71fd5b0e447624af8b41bc"
+        ]
+      ],
+      "fieldInstructions": []
+    },
+    {
+      "module": "Engine.dll",
+      "name": "?Tick@UTexture@@UAEXN@Z",
+      "va": "0x1073eb40",
+      "code": [
+        [
+          "0x1073eb40",
+          "0x1073ec39",
+          "05e44c3a38ad5f499cdd567b78a3a55c3363407a139d14e6011160a3d2c2bcbb"
+        ]
+      ],
+      "fieldInstructions": []
+    },
+    {
+      "module": "Engine.dll",
+      "name": "?GetRawTextureData@FStaticTexture@@UAEPAXH@Z",
+      "va": "0x10740130",
+      "code": [
+        [
+          "0x10740130",
+          "0x107401a0",
+          "4210fa7398dd86329802b53b9c62ae97a982e56a5147fb2af732bd73d0239332"
+        ]
+      ],
+      "fieldInstructions": [
+        [
+          "0x10740160",
+          "read",
+          "test byte ptr [eax + 0x5c0], 0x40",
+          "f680c005000040"
+        ]
+      ]
+    },
+    {
+      "module": "Engine.dll",
+      "name": "?UnloadRawTextureData@FStaticTexture@@UAEXH@Z",
+      "va": "0x10740200",
+      "code": [
+        [
+          "0x10740200",
+          "0x1074026e",
+          "8cea163af0f922c55788f022bd361291c8fd174cf7d99220f8914faa292654e5"
+        ]
+      ],
+      "fieldInstructions": [
+        [
+          "0x10740235",
+          "read",
+          "test byte ptr [ecx + 0x5c0], 0x40",
+          "f681c005000040"
+        ]
+      ]
+    },
+    {
+      "module": "Engine.dll",
+      "name": "?GetTextureData@FStaticTexture@@UAEXHPAXHW4ETextureFormat@@H@Z",
+      "va": "0x107402d0",
+      "code": [
+        [
+          "0x107402d0",
+          "0x1074093c",
+          "4222ac208f77d992ca3a025dc6c1f0fcd6f3231f56240affe3febb1c3240ad43"
+        ],
+        [
+          "0x10740940",
+          "0x10740967",
+          "fe774004dc21f215e1866cb842d937516d60adf92e9deb9cdc0aee8f11b690d2"
+        ]
+      ],
+      "fieldInstructions": [
+        [
+          "0x10740316",
+          "read",
+          "movzx ebx, byte ptr [eax + 0x578]",
+          "0fb69878050000"
+        ],
+        [
+          "0x10740320",
+          "read",
+          "test byte ptr [eax + 0x5c0], 0x40",
+          "f680c005000040"
+        ],
+        [
+          "0x10740739",
+          "read",
+          "test byte ptr [eax + 0x5c0], 0x40",
+          "f680c005000040"
+        ],
+        [
+          "0x107407d2",
+          "read",
+          "test byte ptr [edx + 0x5c0], 1",
+          "f682c005000001"
+        ]
+      ]
+    },
+    {
+      "module": "Engine.dll",
+      "name": "?PostLoad@UTexture@@UAEXXZ",
+      "va": "0x10742a90",
+      "code": [
+        [
+          "0x10742a90",
+          "0x10742c08",
+          "d1419937b99d7dabb995d45b713d9d5cb0d5da691e3c0c310ae6e69aec2a7c5a"
+        ]
+      ],
+      "fieldInstructions": [
+        [
+          "0x10742ac2",
+          "read",
+          "cmp byte ptr [esi + 0x578], 0",
+          "80be7805000000"
+        ],
+        [
+          "0x10742b3f",
+          "read",
+          "cmp byte ptr [esi + 0x578], 0",
+          "80be7805000000"
+        ]
+      ]
+    },
+    {
+      "module": "Engine.dll",
+      "name": "?Init@UTexture@@UAEXHH@Z",
+      "va": "0x10742cd0",
+      "code": [
+        [
+          "0x10742cd0",
+          "0x10742e59",
+          "ff2dd0dc5bc20c10c74b819fd33b70e398645f3a5aec2642b726e1489497a6fd"
+        ]
+      ],
+      "fieldInstructions": [
+        [
+          "0x10742d95",
+          "read",
+          "mov al, byte ptr [esi + 0x578]",
+          "8a8678050000"
+        ]
+      ]
+    },
+    {
+      "module": "Engine.dll",
+      "name": "?Serialize@UTexture@@UAEXAAVFArchive@@@Z",
+      "va": "0x10744b60",
+      "code": [
+        [
+          "0x10744b60",
+          "0x10744d03",
+          "838d98b0d64493962540231fa0960e2621d52f20c58ed0d17b6e055ed8aab62e"
+        ]
+      ],
+      "fieldInstructions": [
+        [
+          "0x10744ba9",
+          "read",
+          "test byte ptr [ebx + 0x5c0], 0x40",
+          "f683c005000040"
+        ],
+        [
+          "0x10744be6",
+          "read",
+          "test dword ptr [ebx + 0x5c0], 0x100",
+          "f783c005000000010000"
+        ],
+        [
+          "0x10744c20",
+          "write",
+          "mov byte ptr [ebx + 0x578], dl",
+          "889378050000"
+        ],
+        [
+          "0x10744c26",
+          "write",
+          "and dword ptr [ebx + 0x5c0], 0xfffffeff",
+          "81a3c0050000fffeffff"
+        ],
+        [
+          "0x10744c3e",
+          "read",
+          "test dword ptr [ebx + 0x5c0], 0x100",
+          "f783c005000000010000"
+        ],
+        [
+          "0x10744c8b",
+          "read",
+          "test byte ptr [ebx + 0x5c0], 0x40",
+          "f683c005000040"
+        ]
+      ]
+    },
+    {
+      "module": "Engine.dll",
+      "name": "??0UTexture@@QAE@XZ",
+      "va": "0x107449c0",
+      "code": [
+        [
+          "0x107449c0",
+          "0x10744ac4",
+          "a3d0ca22b21922ff05bf348caa6fdfcb74acc8a55de8e63071484e61e0383e73"
+        ]
+      ],
+      "fieldInstructions": [
+        [
+          "0x10744a43",
+          "write",
+          "mov byte ptr [esi + 0x578], bl",
+          "889e78050000"
+        ]
+      ]
+    },
+    {
+      "module": "Engine.dll",
+      "name": "DXT1 upload conversion helper",
+      "va": "0x107413a0",
+      "code": [
+        [
+          "0x107413a0",
+          "0x10741414",
+          "792d356c32f6ecdb84c65eab6a9604b384eb1c2e029444b70175b939f6b0d8a6"
+        ]
+      ],
+      "fieldInstructions": []
+    },
+    {
+      "module": "Engine.dll",
+      "name": "?ConvertDXT@UTexture@@QAE?AW4ETextureFormat@@HHHPAPAE@Z",
+      "va": "0x107423d0",
+      "code": [
+        [
+          "0x107423d0",
+          "0x10742525",
+          "df0745b3f1e3f7e09ac57e6e83a0a249e6e2ce298312dbd7b9848d2bbf2d61b5"
+        ]
+      ],
+      "fieldInstructions": [
+        [
+          "0x10742453",
+          "read",
+          "movzx edx, byte ptr [esi + 0x578]",
+          "0fb69678050000"
+        ]
+      ]
+    },
+    {
+      "module": "Engine.dll",
+      "name": "?ConvertDXT@UTexture@@QAE?AW4ETextureFormat@@XZ",
+      "va": "0x107425c0",
+      "code": [
+        [
+          "0x107425c0",
+          "0x10742779",
+          "a8e08ad7cf79f5f91d8e31b521a068466ec7a0b0be607b8b711996bc1cc478c5"
+        ]
+      ],
+      "fieldInstructions": [
+        [
+          "0x107425e8",
+          "read",
+          "mov al, byte ptr [edi + 0x578]",
+          "8a8778050000"
+        ],
+        [
+          "0x10742672",
+          "read",
+          "cmp byte ptr [edi + 0x578], 7",
+          "80bf7805000007"
+        ],
+        [
+          "0x1074275c",
+          "write",
+          "mov byte ptr [edi + 0x578], al",
+          "888778050000"
+        ],
+        [
+          "0x10742762",
+          "read",
+          "movzx eax, byte ptr [edi + 0x578]",
+          "0fb68778050000"
+        ]
+      ]
+    },
+    {
+      "module": "Engine.dll",
+      "name": "?CreateMips@UTexture@@QAEXHH@Z",
+      "va": "0x10742f20",
+      "code": [
+        [
+          "0x10742f20",
+          "0x10743146",
+          "96ed912c21c4d4ee8dd08453ab917fe240d7101bde831704dbc8ba2063f847aa"
+        ],
+        [
+          "0x10743150",
+          "0x1074364c",
+          "f82fee85c274399092204beab94b1d01bb35d9faf681d5dc747a2bd05df611a8"
+        ],
+        [
+          "0x10743650",
+          "0x107438ce",
+          "804fbce8b80691801826ec3314f2e36831a97ce825994c5e583d10c7e4e5f482"
+        ]
+      ],
+      "fieldInstructions": [
+        [
+          "0x10742f5e",
+          "read",
+          "movzx eax, byte ptr [ebx + 0x578]",
+          "0fb68378050000"
+        ],
+        [
+          "0x10743113",
+          "read",
+          "cmp byte ptr [ebx + 0x578], 0",
+          "80bb7805000000"
+        ],
+        [
+          "0x1074311c",
+          "write",
+          "and dword ptr [ebx + 0x5c0], 0xfffffffe",
+          "83a3c0050000fe"
+        ],
+        [
+          "0x107431fe",
+          "read",
+          "test byte ptr [ebx + 0x5c0], 1",
+          "f683c005000001"
+        ],
+        [
+          "0x10743305",
+          "read",
+          "mov al, byte ptr [ecx + 0x578]",
+          "8a8178050000"
+        ],
+        [
+          "0x10743579",
+          "read",
+          "mov cl, byte ptr [ecx + 0x578]",
+          "8a8978050000"
+        ],
+        [
+          "0x1074382b",
+          "read",
+          "mov al, byte ptr [ebx + 0x578]",
+          "8a8378050000"
+        ]
+      ]
+    },
+    {
+      "module": "Engine.dll",
+      "name": "?Decompress@UTexture@@QAEHW4ETextureFormat@@@Z",
+      "va": "0x10741d70",
+      "code": [
+        [
+          "0x10741d70",
+          "0x10741dc5",
+          "c5ec0dbc7fffa70ef69de1c73c31ef4ea798f7aca849498d1307b16f81261af7"
+        ],
+        [
+          "0x10741dd0",
+          "0x10742285",
+          "a69356e070e126b69c59df9fb732afe74787b611bcdd87a62d3a5d4f94c10deb"
+        ]
+      ],
+      "fieldInstructions": [
+        [
+          "0x10741d8b",
+          "read",
+          "cmp byte ptr [esi + 0x578], 7",
+          "80be7805000007"
+        ],
+        [
+          "0x1074224a",
+          "write",
+          "or dword ptr [esi + 0x5c0], 0x80",
+          "818ec005000080000000"
+        ],
+        [
+          "0x10742254",
+          "write",
+          "mov byte ptr [esi + 0x578], 5",
+          "c6867805000005"
+        ]
+      ]
+    },
+    {
+      "module": "Engine.dll",
+      "name": "?Compress@UTexture@@QAEHW4ETextureFormat@@HPAUFDXTCompressionOptions@@@Z",
+      "va": "0x10743bc0",
+      "code": [
+        [
+          "0x10743bc0",
+          "0x10743dd4",
+          "0833e9d6a5e687cdb0f687b85a8853123f77d1d9d18c53c24f165dc695453d51"
+        ]
+      ],
+      "fieldInstructions": [
+        [
+          "0x10743c27",
+          "read",
+          "mov al, byte ptr [esi + 0x578]",
+          "8a8678050000"
+        ],
+        [
+          "0x10743c62",
+          "read",
+          "cmp byte ptr [esi + 0x578], 5",
+          "80be7805000005"
+        ],
+        [
+          "0x10743da4",
+          "write",
+          "mov byte ptr [esi + 0x578], dl",
+          "889678050000"
+        ],
+        [
+          "0x10743db3",
+          "write",
+          "or dword ptr [esi + 0x5c0], 0x80",
+          "818ec005000080000000"
+        ]
+      ]
+    },
+    {
+      "module": "Engine.dll",
+      "name": "?TM_Compress@UTexture@@QAEHXZ",
+      "va": "0x10743ea0",
+      "code": [
+        [
+          "0x10743ea0",
+          "0x10743f5c",
+          "463e63ee05117b614af803c8d864af9852d543f922fb9b0a646095d62e777874"
+        ],
+        [
+          "0x10743f60",
+          "0x10743f67",
+          "d705c74f6218fb60b665ccf1d293f345daa9f698e01a05ef281641a026004fab"
+        ],
+        [
+          "0x10743f70",
+          "0x1074406c",
+          "12dafef9879317bfa199ad27a69a8974bfa37499001b6d8a83557a591f031b60"
+        ],
+        [
+          "0x10744070",
+          "0x1074410c",
+          "cc9d1991e824af30fe4afa84c02ef64ab73c043a1e826e15f739d0fb00948238"
+        ]
+      ],
+      "fieldInstructions": [
+        [
+          "0x10743ea9",
+          "read",
+          "cmp byte ptr [ebx + 0x578], 0",
+          "80bb7805000000"
+        ],
+        [
+          "0x107440d9",
+          "write",
+          "mov byte ptr [ebx + 0x578], 3",
+          "c6837805000003"
+        ],
+        [
+          "0x107440f3",
+          "write",
+          "or dword ptr [ebx + 0x5c0], 0x80",
+          "818bc005000080000000"
+        ]
+      ]
+    },
+    {
+      "module": "Engine.dll",
+      "name": "?TM_Decompress@UTexture@@QAEHXZ",
+      "va": "0x107441b0",
+      "code": [
+        [
+          "0x107441b0",
+          "0x107444d7",
+          "a11383c1d537a25dc44f382fb590d75c7e23c092868c4c68c7e706c5ae5a1997"
+        ],
+        [
+          "0x107444e0",
+          "0x107445d7",
+          "a951794620189df206f99f3cda117871e80896eb9a0f6cd8be891eb7b74bbfa3"
+        ]
+      ],
+      "fieldInstructions": [
+        [
+          "0x107441b6",
+          "read",
+          "cmp byte ptr [esi + 0x578], 3",
+          "80be7805000003"
+        ],
+        [
+          "0x107445a7",
+          "write",
+          "mov byte ptr [esi + 0x578], 0",
+          "c6867805000000"
+        ],
+        [
+          "0x107445c1",
+          "write",
+          "or dword ptr [esi + 0x5c0], 0x80",
+          "818ec005000080000000"
+        ]
+      ]
+    },
+    {
+      "module": "Engine.dll",
+      "name": "?Crest_Compress@UTexture@@QAEHH@Z",
+      "va": "0x107446f0",
+      "code": [
+        [
+          "0x107446f0",
+          "0x107448fb",
+          "04ca01a1efdf3ee41c49b68c6d2d436ad82617d24de8e1e2508b432ab87208a7"
+        ]
+      ],
+      "fieldInstructions": [
+        [
+          "0x1074471b",
+          "read",
+          "cmp byte ptr [esi + 0x578], bl",
+          "389e78050000"
+        ],
+        [
+          "0x107448ca",
+          "write",
+          "mov byte ptr [esi + 0x578], 3",
+          "c6867805000003"
+        ],
+        [
+          "0x107448da",
+          "write",
+          "or dword ptr [esi + 0x5c0], 0x80",
+          "818ec005000080000000"
+        ]
+      ]
+    },
+    {
+      "module": "Engine.dll",
+      "name": "?PrecomputeLayerWeights@ATerrainInfo@@QAEXXZ",
+      "va": "0x107200a0",
+      "code": [
+        [
+          "0x107200a0",
+          "0x10720280",
+          "7dfa0798ca554353924e4f1940efa36ff2b3fefa68c134aae5ac594801e9e4ea"
+        ]
+      ],
+      "fieldInstructions": [
+        [
+          "0x10720120",
+          "read",
+          "cmp byte ptr [eax + 0x578], 5",
+          "80b87805000005"
+        ],
+        [
+          "0x10720153",
+          "write",
+          "mov byte ptr [eax + 0x578], 5",
+          "c6807805000005"
+        ]
+      ]
+    },
+    {
+      "module": "Engine.dll",
+      "name": "?CombineLayerWeights@ATerrainInfo@@QAEXXZ",
+      "va": "0x10720390",
+      "code": [
+        [
+          "0x10720390",
+          "0x107205af",
+          "a9adb6bcc71118d49a7ac330815f2501b87c1cdb93ef0786c550254207bbe7dd"
+        ]
+      ],
+      "fieldInstructions": [
+        [
+          "0x10720412",
+          "write",
+          "mov byte ptr [ecx + 0x578], 5",
+          "c6817805000005"
+        ]
+      ]
+    },
+    {
+      "module": "Engine.dll",
+      "name": "construct UTexture subclass with StaticConstructObject",
+      "va": "0x1071e620",
+      "code": [
+        [
+          "0x1071e620",
+          "0x1071e680",
+          "c1a7b9ba998e612d66545debb464da3e8f9f5d8739472e366b43ea5e2c2bce53"
+        ]
+      ],
+      "fieldInstructions": []
+    },
+    {
+      "module": "Engine.dll",
+      "name": "?CalcLayerTexCoords@ATerrainInfo@@QAEXXZ",
+      "va": "0x1071c920",
+      "code": [
+        [
+          "0x1071c920",
+          "0x1071cbc1",
+          "fb16ca62881f34c04ef3dbd5591d1a1f432ee1d8acd87831cd05977aa26ede26"
+        ]
+      ],
+      "fieldInstructions": [
+        [
+          "0x1071c98b",
+          "read",
+          "cmp byte ptr [edx + 0x578], 0",
+          "80ba7805000000"
+        ]
+      ]
+    },
+    {
+      "module": "Engine.dll",
+      "name": "?ConvertHeightmapFormat@ATerrainInfo@@QAEXXZ",
+      "va": "0x10723a30",
+      "code": [
+        [
+          "0x10723a30",
+          "0x10723b43",
+          "604d935602bf15d1bada9c701a2776f92c62eba0c4e4a161764f0a97545bc44f"
+        ]
+      ],
+      "fieldInstructions": [
+        [
+          "0x10723a5e",
+          "read",
+          "cmp byte ptr [eax + 0x578], bl",
+          "389878050000"
+        ],
+        [
+          "0x10723ac0",
+          "write",
+          "mov byte ptr [ecx + 0x578], 0xa",
+          "c681780500000a"
+        ],
+        [
+          "0x10723aeb",
+          "write",
+          "or dword ptr [eax + 0x5c0], 0x80",
+          "8188c005000080000000"
+        ]
+      ]
+    },
+    {
+      "module": "Engine.dll",
+      "name": "?PostLoad@ATerrainInfo@@UAEXXZ",
+      "va": "0x1072de90",
+      "code": [
+        [
+          "0x1072de90",
+          "0x1072e248",
+          "6a2f3990545af2f1453ae2ebfa4ff316a352bff141fef8113062471759c40254"
+        ],
+        [
+          "0x1072e250",
+          "0x1072e485",
+          "a2c572e766e47872aad586ba89539bd9bb1406ba41a511d9963611bebca20e45"
+        ]
+      ],
+      "fieldInstructions": [
+        [
+          "0x1072e04a",
+          "write",
+          "mov byte ptr [eax + 0x578], 0xa",
+          "c680780500000a"
+        ]
+      ]
+    },
+    {
+      "module": "Engine.dll",
+      "name": "?Update@ATerrainInfo@@QAEXMHHHHH@Z",
+      "va": "0x10731d00",
+      "code": [
+        [
+          "0x10731d00",
+          "0x10731dda",
+          "fba407748e3e92124ee82731797144a3c7e93ac95a62bb5de186c1c1414bf351"
+        ]
+      ],
+      "fieldInstructions": []
+    },
+    {
+      "module": "Engine.dll",
+      "name": "?Render@ATerrainInfo@@QAEXPAVFLevelSceneNode@@PAVFRenderInterface@@PAVFVisibilityInterface@@PAPAVFDynamicLight@@HPAPAUFProjectorRenderInfo@@H@Z",
+      "va": "0x10737550",
+      "code": [
+        [
+          "0x10737550",
+          "0x107385e9",
+          "04f99acd8b13a30bcf3bfdb7f6cdea10d2c0f74a965181601da31e385e807252"
+        ],
+        [
+          "0x107385f0",
+          "0x10738b29",
+          "63397c689fba61b0c70c8dd02d6e7c0ce8424f1d4e2eebda7656005b21d94868"
+        ],
+        [
+          "0x10738b63",
+          "0x10739112",
+          "c78401d19e0545f22ef20200e30a7d576a711a638acf68abf214594b6ab3b697"
+        ]
+      ],
+      "fieldInstructions": [
+        [
+          "0x1073778e",
+          "write",
+          "mov dword ptr [eax + 0x578], ecx",
+          "898878050000"
+        ],
+        [
+          "0x107377b8",
+          "write",
+          "mov dword ptr [edx + 0x578], ecx",
+          "898a78050000"
+        ],
+        [
+          "0x10737878",
+          "read",
+          "movzx ecx, byte ptr [eax + 0x578]",
+          "0fb68878050000"
+        ],
+        [
+          "0x107381db",
+          "read",
+          "mov edx, dword ptr [edx + 0x578]",
+          "8b9278050000"
+        ],
+        [
+          "0x1073822d",
+          "read",
+          "mov ecx, dword ptr [ecx + 0x578]",
+          "8b8978050000"
+        ],
+        [
+          "0x10738259",
+          "read",
+          "mov esi, dword ptr [esi + 0x578]",
+          "8bb678050000"
+        ],
+        [
+          "0x10738289",
+          "read",
+          "mov ecx, dword ptr [ecx + 0x578]",
+          "8b8978050000"
+        ],
+        [
+          "0x107389d0",
+          "write",
+          "mov dword ptr [edx + 0x578], eax",
+          "898278050000"
+        ],
+        [
+          "0x107389f6",
+          "write",
+          "mov dword ptr [eax + 0x578], edx",
+          "899078050000"
+        ]
+      ]
+    },
+    {
+      "module": "Engine.dll",
+      "name": "?SetTextureInterface@UProxyBitmapMaterial@@QAEXPAVFBaseTexture@@@Z",
+      "va": "0x10333e50",
+      "code": [
+        [
+          "0x10333e50",
+          "0x10333eee",
+          "be70fd74b2a4e544eea571f2910fb541155f87a77b1b7fa267603932247fcc05"
+        ]
+      ],
+      "fieldInstructions": [
+        [
+          "0x10333e6b",
+          "write",
+          "mov byte ptr [esi + 0x578], al",
+          "888678050000"
+        ]
+      ]
+    },
+    {
+      "module": "Engine.dll",
+      "name": "??0UBitmapMaterial@@QAE@ABV0@@Z",
+      "va": "0x10333b00",
+      "code": [
+        [
+          "0x10333b00",
+          "0x10333bce",
+          "b9e5a6e3f7a1085867f2c91ef75dc59f665a629b66d2987e9a71cc66b000ae37"
+        ]
+      ],
+      "fieldInstructions": [
+        [
+          "0x10333b36",
+          "read",
+          "movzx eax, byte ptr [edi + 0x578]",
+          "0fb68778050000"
+        ],
+        [
+          "0x10333b3d",
+          "write",
+          "mov byte ptr [esi + 0x578], al",
+          "888678050000"
+        ]
+      ]
+    },
+    {
+      "module": "Engine.dll",
+      "name": "??4UBitmapMaterial@@QAEAAV0@ABV0@@Z",
+      "va": "0x10333c10",
+      "code": [
+        [
+          "0x10333c10",
+          "0x10333ca0",
+          "c024e1ae9cc380349cdf646e5ca0d0a2673732e820a309f4ac7da952922a8483"
+        ]
+      ],
+      "fieldInstructions": [
+        [
+          "0x10333c1e",
+          "read",
+          "movzx eax, byte ptr [edi + 0x578]",
+          "0fb68778050000"
+        ],
+        [
+          "0x10333c25",
+          "write",
+          "mov byte ptr [esi + 0x578], al",
+          "888678050000"
+        ]
+      ]
+    },
+    {
+      "module": "Engine.dll",
+      "name": "??0UTexture@@QAE@ABV0@@Z",
+      "va": "0x103f1280",
+      "code": [
+        [
+          "0x103f1280",
+          "0x103f14eb",
+          "b3be1cfe74516cc2fd7629031680bc4934abd00b9121f7d93361a85a7645205d"
+        ]
+      ],
+      "fieldInstructions": [
+        [
+          "0x103f1310",
+          "read",
+          "mov ecx, dword ptr [esi + 0x5c0]",
+          "8b8ec0050000"
+        ],
+        [
+          "0x103f1335",
+          "read",
+          "xor ecx, dword ptr [edi + 0x5c0]",
+          "338fc0050000"
+        ],
+        [
+          "0x103f133e",
+          "write",
+          "xor dword ptr [esi + 0x5c0], ecx",
+          "318ec0050000"
+        ],
+        [
+          "0x103f1344",
+          "read",
+          "mov eax, dword ptr [edi + 0x5c0]",
+          "8b87c0050000"
+        ],
+        [
+          "0x103f134a",
+          "read",
+          "mov ecx, dword ptr [esi + 0x5c0]",
+          "8b8ec0050000"
+        ],
+        [
+          "0x103f1357",
+          "write",
+          "mov dword ptr [esi + 0x5c0], eax",
+          "8986c0050000"
+        ],
+        [
+          "0x103f135d",
+          "read",
+          "mov ecx, dword ptr [edi + 0x5c0]",
+          "8b8fc0050000"
+        ],
+        [
+          "0x103f136a",
+          "write",
+          "mov dword ptr [esi + 0x5c0], ecx",
+          "898ec0050000"
+        ],
+        [
+          "0x103f1370",
+          "read",
+          "mov eax, dword ptr [edi + 0x5c0]",
+          "8b87c0050000"
+        ],
+        [
+          "0x103f137d",
+          "write",
+          "mov dword ptr [esi + 0x5c0], eax",
+          "8986c0050000"
+        ],
+        [
+          "0x103f1383",
+          "read",
+          "mov ecx, dword ptr [edi + 0x5c0]",
+          "8b8fc0050000"
+        ],
+        [
+          "0x103f1390",
+          "write",
+          "mov dword ptr [esi + 0x5c0], ecx",
+          "898ec0050000"
+        ],
+        [
+          "0x103f1396",
+          "read",
+          "mov eax, dword ptr [edi + 0x5c0]",
+          "8b87c0050000"
+        ],
+        [
+          "0x103f13a3",
+          "write",
+          "mov dword ptr [esi + 0x5c0], eax",
+          "8986c0050000"
+        ],
+        [
+          "0x103f13a9",
+          "read",
+          "mov ecx, dword ptr [edi + 0x5c0]",
+          "8b8fc0050000"
+        ],
+        [
+          "0x103f13b6",
+          "write",
+          "mov dword ptr [esi + 0x5c0], ecx",
+          "898ec0050000"
+        ],
+        [
+          "0x103f13bc",
+          "read",
+          "mov eax, dword ptr [edi + 0x5c0]",
+          "8b87c0050000"
+        ],
+        [
+          "0x103f13cb",
+          "write",
+          "mov dword ptr [esi + 0x5c0], eax",
+          "8986c0050000"
+        ],
+        [
+          "0x103f13d1",
+          "read",
+          "mov edx, dword ptr [edi + 0x5c0]",
+          "8b97c0050000"
+        ],
+        [
+          "0x103f13e1",
+          "write",
+          "mov dword ptr [esi + 0x5c0], edx",
+          "8996c0050000"
+        ]
+      ]
+    },
+    {
+      "module": "Engine.dll",
+      "name": "??4UTexture@@QAEAAV0@ABV0@@Z",
+      "va": "0x103f1590",
+      "code": [
+        [
+          "0x103f1590",
+          "0x103f17b8",
+          "cf398b5c86b89acfb23f24bbd57e3a49e33db5d6c7cae5d66a68cbf919cd67bc"
+        ]
+      ],
+      "fieldInstructions": [
+        [
+          "0x103f15f8",
+          "read",
+          "mov ecx, dword ptr [esi + 0x5c0]",
+          "8b8ec0050000"
+        ],
+        [
+          "0x103f161d",
+          "read",
+          "xor ecx, dword ptr [edi + 0x5c0]",
+          "338fc0050000"
+        ],
+        [
+          "0x103f1626",
+          "write",
+          "xor dword ptr [esi + 0x5c0], ecx",
+          "318ec0050000"
+        ],
+        [
+          "0x103f162c",
+          "read",
+          "mov eax, dword ptr [edi + 0x5c0]",
+          "8b87c0050000"
+        ],
+        [
+          "0x103f1632",
+          "read",
+          "mov ecx, dword ptr [esi + 0x5c0]",
+          "8b8ec0050000"
+        ],
+        [
+          "0x103f163f",
+          "write",
+          "mov dword ptr [esi + 0x5c0], eax",
+          "8986c0050000"
+        ],
+        [
+          "0x103f1645",
+          "read",
+          "mov ecx, dword ptr [edi + 0x5c0]",
+          "8b8fc0050000"
+        ],
+        [
+          "0x103f1652",
+          "write",
+          "mov dword ptr [esi + 0x5c0], ecx",
+          "898ec0050000"
+        ],
+        [
+          "0x103f1658",
+          "read",
+          "mov eax, dword ptr [edi + 0x5c0]",
+          "8b87c0050000"
+        ],
+        [
+          "0x103f1665",
+          "write",
+          "mov dword ptr [esi + 0x5c0], eax",
+          "8986c0050000"
+        ],
+        [
+          "0x103f166b",
+          "read",
+          "mov ecx, dword ptr [edi + 0x5c0]",
+          "8b8fc0050000"
+        ],
+        [
+          "0x103f1678",
+          "write",
+          "mov dword ptr [esi + 0x5c0], ecx",
+          "898ec0050000"
+        ],
+        [
+          "0x103f167e",
+          "read",
+          "mov eax, dword ptr [edi + 0x5c0]",
+          "8b87c0050000"
+        ],
+        [
+          "0x103f168b",
+          "write",
+          "mov dword ptr [esi + 0x5c0], eax",
+          "8986c0050000"
+        ],
+        [
+          "0x103f1691",
+          "read",
+          "mov ecx, dword ptr [edi + 0x5c0]",
+          "8b8fc0050000"
+        ],
+        [
+          "0x103f169e",
+          "write",
+          "mov dword ptr [esi + 0x5c0], ecx",
+          "898ec0050000"
+        ],
+        [
+          "0x103f16a4",
+          "read",
+          "mov eax, dword ptr [edi + 0x5c0]",
+          "8b87c0050000"
+        ],
+        [
+          "0x103f16b3",
+          "write",
+          "mov dword ptr [esi + 0x5c0], eax",
+          "8986c0050000"
+        ],
+        [
+          "0x103f16b9",
+          "read",
+          "mov edx, dword ptr [edi + 0x5c0]",
+          "8b97c0050000"
+        ],
+        [
+          "0x103f16c9",
+          "write",
+          "mov dword ptr [esi + 0x5c0], edx",
+          "8996c0050000"
+        ]
+      ]
+    },
+    {
+      "module": "Engine.dll",
+      "name": "?FactoryCreateBinary@UL2TextureFactory@@UAEPAVUObject@@PAVUClass@@PAV2@VFName@@K1PBGAAPBEPBEPAVFFeedbackContext@@@Z",
+      "va": "0x1055e2c0",
+      "code": [
+        [
+          "0x1055e2c0",
+          "0x1055f0fc",
+          "64e0db3e41749d565929012a2827dc09ecee1a889e40f20feccdb952f85561dd"
+        ],
+        [
+          "0x1055f100",
+          "0x1055f21c",
+          "929dd3eefbb57b691fbae0b666aea5991abb701dd9119434bd954bf0e0e02f39"
+        ]
+      ],
+      "fieldInstructions": [
+        [
+          "0x1055e5ad",
+          "write",
+          "mov byte ptr [edi + 0x578], 5",
+          "c6877805000005"
+        ],
+        [
+          "0x1055e6ac",
+          "write",
+          "mov byte ptr [edi + 0x578], 0xa",
+          "c687780500000a"
+        ],
+        [
+          "0x1055eb11",
+          "write",
+          "mov byte ptr [edi + 0x578], 5",
+          "c6877805000005"
+        ],
+        [
+          "0x1055ecc6",
+          "write",
+          "mov byte ptr [edi + 0x578], 5",
+          "c6877805000005"
+        ],
+        [
+          "0x1055ed9e",
+          "write",
+          "mov byte ptr [edi + 0x578], 0xa",
+          "c687780500000a"
+        ],
+        [
+          "0x1055ee78",
+          "write",
+          "mov byte ptr [edi + 0x578], 5",
+          "c6877805000005"
+        ],
+        [
+          "0x1055f042",
+          "write",
+          "mov byte ptr [edi + 0x578], 6",
+          "c6877805000006"
+        ],
+        [
+          "0x1055f075",
+          "write",
+          "mov byte ptr [edi + 0x578], 8",
+          "c6877805000008"
+        ],
+        [
+          "0x1055f07e",
+          "write",
+          "mov byte ptr [edi + 0x578], 7",
+          "c6877805000007"
+        ],
+        [
+          "0x1055f087",
+          "write",
+          "mov byte ptr [edi + 0x578], 3",
+          "c6877805000003"
+        ],
+        [
+          "0x1055f0bb",
+          "read",
+          "xor ecx, dword ptr [edi + 0x5c0]",
+          "338fc0050000"
+        ],
+        [
+          "0x1055f0c4",
+          "write",
+          "xor dword ptr [edi + 0x5c0], ecx",
+          "318fc0050000"
+        ],
+        [
+          "0x1055f129",
+          "read",
+          "cmp byte ptr [edi + 0x578], 3",
+          "80bf7805000003"
+        ]
+      ]
+    },
+    {
+      "module": "Engine.dll",
+      "name": "?ImportLoadingTex@FL2ReplayManager@@AAE?AVFString@@XZ",
+      "va": "0x104a9330",
+      "code": [
+        [
+          "0x104a9330",
+          "0x104a95e3",
+          "16b21033ff8ffb6643e94562f5e6928636a10f0ed9640630c3a6eaf54afe1b38"
+        ]
+      ],
+      "fieldInstructions": [
+        [
+          "0x104a94ee",
+          "write",
+          "and dword ptr [esi + 0x5c0], 0xfffffffd",
+          "83a6c0050000fd"
+        ]
+      ]
+    },
+    {
+      "module": "Engine.dll",
+      "name": "?ImportCrestFile@UCanvas@@QAEXHHHH@Z",
+      "va": "0x105605e0",
+      "code": [
+        [
+          "0x105605e0",
+          "0x105608dd",
+          "26e20219465599995feb7639b0f8c1c33fc87eb9388440d41f01379c05f9840c"
+        ]
+      ],
+      "fieldInstructions": [
+        [
+          "0x10560769",
+          "write",
+          "and dword ptr [esi + 0x5c0], 0xfffffffd",
+          "83a6c0050000fd"
+        ]
+      ]
+    },
+    {
+      "module": "Engine.dll",
+      "name": "?MakeBMPToDXT1@UCanvas@@QAEXPAG0AAHHHH@Z",
+      "va": "0x10551190",
+      "code": [
+        [
+          "0x10551190",
+          "0x10551413",
+          "c4c326d78193b0b8f90752bb12b3815242d6257af0a060f332bfb5a46371f27a"
+        ]
+      ],
+      "fieldInstructions": []
+    },
+    {
+      "module": "Engine.dll",
+      "name": "?PostEditChange@UClient@@UAEXXZ",
+      "va": "0x10543e10",
+      "code": [
+        [
+          "0x10543e10",
+          "0x10543f0f",
+          "e788a34fa8453f0c0207ee3395b763444d25d102f967475d302a052ca16761f4"
+        ]
+      ],
+      "fieldInstructions": [
+        [
+          "0x10543ed8",
+          "write",
+          "or dword ptr [eax + 0x5c0], edi",
+          "09b8c0050000"
+        ]
+      ]
+    },
+    {
+      "module": "Engine.dll",
+      "name": "?EndPainting@UTerrainBrush@@QAEXPAVUTexture@@PAVATerrainInfo@@@Z",
+      "va": "0x1073b340",
+      "code": [
+        [
+          "0x1073b340",
+          "0x1073b3ae",
+          "372e598d0fb24d49c5d02e21d2bd07159d00463336bafca83fc46187ea13f302"
+        ]
+      ],
+      "fieldInstructions": [
+        [
+          "0x1073b36b",
+          "read",
+          "test byte ptr [esi + 0x5c0], 0x40",
+          "f686c005000040"
+        ],
+        [
+          "0x1073b38b",
+          "write",
+          "or dword ptr [esi + 0x5c0], 0x80",
+          "818ec005000080000000"
+        ]
+      ]
+    },
+    {
+      "module": "Engine.dll",
+      "name": "?PreSetMaterial@UMaterialSequence@@UAEXM@Z",
+      "va": "0x105e3080",
+      "code": [
+        [
+          "0x105e3080",
+          "0x105e33b8",
+          "4de0f5cf78a0eac1d0b1bb0855590dc781d2604eeb3b714ebbffcb4befcf1749"
+        ]
+      ],
+      "fieldInstructions": [
+        [
+          "0x105e321d",
+          "write",
+          "mov dword ptr [esi + 0x578], ecx",
+          "898e78050000"
+        ],
+        [
+          "0x105e32c0",
+          "write",
+          "mov byte ptr [ecx + 0x578], 5",
+          "c6817805000005"
+        ],
+        [
+          "0x105e331e",
+          "write",
+          "mov dword ptr [eax + 0x578], edx",
+          "899078050000"
+        ],
+        [
+          "0x105e3365",
+          "write",
+          "mov dword ptr [esi + 0x578], edx",
+          "899678050000"
+        ],
+        [
+          "0x105e336f",
+          "write",
+          "mov dword ptr [esi + 0x578], eax",
+          "898678050000"
+        ]
+      ]
+    },
+    {
+      "module": "D3DDrv.dll",
+      "name": "FD3DTexture.Cache",
+      "va": "0x10032ac0",
+      "code": [
+        [
+          "0x10032ac0",
+          "0x10033179",
+          "58afff0f75bfa42b43318b4012cd01b8555a750747aae3e3c87164bcc7a4056a"
+        ],
+        [
+          "0x10033180",
+          "0x10033a1c",
+          "4492dee8b15bc1f19c85aa1de4d94bd6ee82dfede32fa95f2d4cdec026ac46e9"
+        ],
+        [
+          "0x10033a20",
+          "0x10034034",
+          "799d18eb7748a1a4ff2e38591d8d7a3c7a0189c5ce37c6302e74c271a14e312c"
+        ]
+      ],
+      "fieldInstructions": []
+    },
+    {
+      "module": "Core.dll",
+      "name": "?Serialize@UClass@@UAEXAAVFArchive@@@Z",
+      "va": "0x101351c0",
+      "code": [
+        [
+          "0x101351c0",
+          "0x10135424",
+          "e8c2c98ea4000cd5c3fd08408199296a13d6c5aadced55fd88b52956682bf927"
+        ]
+      ],
+      "fieldInstructions": []
+    },
+    {
+      "module": "Core.dll",
+      "name": "?InitClassDefaultObject@UObject@@QAEXPAVUClass@@H@Z",
+      "va": "0x1015fe10",
+      "code": [
+        [
+          "0x1015fe10",
+          "0x1015fe9e",
+          "7995734cc2cc19f9b79ad29df0b4a054e3e285014b60082257fea61883e0f82d"
+        ]
+      ],
+      "fieldInstructions": []
+    },
+    {
+      "module": "Core.dll",
+      "name": "?InitProperties@UObject@@SAXPAEHPAVUClass@@0HPAV1@2@Z",
+      "va": "0x1015fb00",
+      "code": [
+        [
+          "0x1015fb00",
+          "0x1015fc79",
+          "b0c9be4fb68a51e262c655f53daffe4689aebc9a297feac729bc0bb9b808df17"
+        ]
+      ],
+      "fieldInstructions": []
+    },
+    {
+      "module": "Core.dll",
+      "name": "?SerializeTaggedProperties@UStruct@@UAEXAAVFArchive@@PAEPAVUClass@@@Z",
+      "va": "0x101346e0",
+      "code": [
+        [
+          "0x101346e0",
+          "0x10134b8e",
+          "f5ab063b529614960cbd11a410bc09e3018db4ec4fc1802cbb4c5a00794a43e2"
+        ],
+        [
+          "0x10134bcc",
+          "0x10134cd7",
+          "f25985d7ef68fed4aa5b2fc7c0d087da7701eb9a31f053a463b086f81362e36a"
+        ]
+      ],
+      "fieldInstructions": []
+    },
+    {
+      "module": "Core.dll",
+      "name": "?SerializeItem@UByteProperty@@UBEXAAVFArchive@@PAXH@Z",
+      "va": "0x10170c00",
+      "code": [
+        [
+          "0x10170c00",
+          "0x10170c14",
+          "3b3d323e2b44d243f96de3310eaaa7278b3301491557389c4671d458a8c2cc32"
+        ]
+      ],
+      "fieldInstructions": []
+    },
+    {
+      "module": "Core.dll",
+      "name": "?SerializeItem@UBoolProperty@@UBEXAAVFArchive@@PAXH@Z",
+      "va": "0x101714b0",
+      "code": [
+        [
+          "0x101714b0",
+          "0x101714f2",
+          "62af81b22dc4c326cbbeb52781811abf88454e8a50024bfe068e18b4c5cd6b0a"
+        ]
+      ],
+      "fieldInstructions": []
+    },
+    {
+      "module": "Core.dll",
+      "name": "?CopySingleValue@UBoolProperty@@UBEXPAX0PAVUObject@@@Z",
+      "va": "0x1016e890",
+      "code": [
+        [
+          "0x1016e890",
+          "0x1016e8ad",
+          "2185a14bb93c63254345e262de737e6fdaf962f89287c9f9bae5e9532c7a1b6c"
+        ]
+      ],
+      "fieldInstructions": []
+    },
+    {
+      "module": "Core.dll",
+      "name": "?execLetBool@UObject@@QAEXAAUFFrame@@QAX@Z",
+      "va": "0x1013a220",
+      "code": [
+        [
+          "0x1013a220",
+          "0x1013a2ba",
+          "d7f3ccb0aee8ab045d4f70f649edbf896fe69ae3c36e6b3f7573d9909b27d963"
+        ]
+      ],
+      "fieldInstructions": []
+    },
+    {
+      "module": "Core.dll",
+      "name": "?execSetPropertyText@UObject@@QAEXAAUFFrame@@QAX@Z",
+      "va": "0x10148100",
+      "code": [
+        [
+          "0x10148100",
+          "0x10148256",
+          "b90ebcc5ce2eb482573cf09669de36c126bb97c0ea544da7037084cc8b7f53fb"
+        ]
+      ],
+      "fieldInstructions": []
+    },
+    {
+      "module": "Core.dll",
+      "name": "?ImportText@UBoolProperty@@UBEPBGPBGPAEH@Z",
+      "va": "0x101712c0",
+      "code": [
+        [
+          "0x101712c0",
+          "0x101713fc",
+          "cabe88b54baa5278a93160c978c912518369616e495fefd08795f3d56fed3985"
+        ]
+      ],
+      "fieldInstructions": []
+    }
+  ],
+  "windows": [
+    {
+      "module": "Engine.dll",
+      "va": "0x1087cb10",
+      "hex": "51af3010",
+      "meaning": "UTexture vtable slot +0x94"
+    },
+    {
+      "module": "Engine.dll",
+      "va": "0x1030af51",
+      "hex": "e90ab10200",
+      "meaning": "IsTransparent entry thunk"
+    },
+    {
+      "module": "Engine.dll",
+      "va": "0x10742f5e",
+      "hex": "0fb6837805000083f80a0f873f0900000fb6882c397410ff248d18397410",
+      "meaning": "format switch index and jump"
+    },
+    {
+      "module": "Engine.dll",
+      "va": "0x107438c9",
+      "hex": "9be915ffffff",
+      "meaning": "early return jump"
+    },
+    {
+      "module": "Engine.dll",
+      "va": "0x107437e4",
+      "hex": "8b4df464890d000000005f5e5b83c5708be55dc20800",
+      "meaning": "CreateMips epilogue"
+    },
+    {
+      "module": "Engine.dll",
+      "va": "0x10743113",
+      "hex": "80bb7805000000740783a3c0050000fe",
+      "meaning": "format guard and bit 0 clear"
+    },
+    {
+      "module": "Engine.dll",
+      "va": "0x107425e8",
+      "hex": "8a87780500003c0774083c080f8568010000",
+      "meaning": "in-place ConvertDXT format gate"
+    },
+    {
+      "module": "Engine.dll",
+      "va": "0x107441b6",
+      "hex": "80be780500000389742428740733c05e83c438c3",
+      "meaning": "TM_Decompress DXT1 gate"
+    },
+    {
+      "module": "Engine.dll",
+      "va": "0x10744be1",
+      "hex": "83f8547d58f783c0050000000100007470",
+      "meaning": "archive version and old compression bit"
+    },
+    {
+      "module": "Engine.dll",
+      "va": "0x10744c1a",
+      "hex": "8a93fc05000088937805000081a3c0050000fffeffff",
+      "meaning": "legacy format copy and clear legacy bit"
+    },
+    {
+      "module": "Engine.dll",
+      "va": "0x10720140",
+      "hex": "6800c2d711e8db4dbeff83c410898644040000c6807805000005",
+      "meaning": "per-layer weight allocation and Format5 store"
+    },
+    {
+      "module": "Engine.dll",
+      "va": "0x10720250",
+      "hex": "8bc669c0e80000008b8c1844040000e8aba8beff",
+      "meaning": "per-layer weight receiver and CreateMips call"
+    },
+    {
+      "module": "Engine.dll",
+      "va": "0x107203f8",
+      "hex": "6800c2d711e8234bbeff83c4108943108b86c02100008b4c0710c6817805000005",
+      "meaning": "combined weight allocation and Format5 store"
+    },
+    {
+      "module": "Engine.dll",
+      "va": "0x1072057e",
+      "hex": "8b96c02100008b4c1710e882a5beff",
+      "meaning": "combined weight receiver and CreateMips call"
+    },
+    {
+      "module": "Engine.dll",
+      "va": "0x1055f0b8",
+      "hex": "8b4e24338fc005000083e101318fc0050000",
+      "meaning": "DDS pixel format bit and bMasked assignment"
+    },
+    {
+      "module": "Engine.dll",
+      "va": "0x104a94ee",
+      "hex": "83a6c0050000fd",
+      "meaning": "replay image clears bAlphaTexture"
+    },
+    {
+      "module": "Engine.dll",
+      "va": "0x10560769",
+      "hex": "83a6c0050000fd6a01538bcee895a3daff",
+      "meaning": "crest clears bAlphaTexture then creates mips"
+    },
+    {
+      "module": "Engine.dll",
+      "va": "0x1073de79",
+      "hex": "8b81c0050000a820740b0d800000008981c0050000",
+      "meaning": "conditional dirty mask"
+    },
+    {
+      "module": "Engine.dll",
+      "va": "0x1073e200",
+      "hex": "8b410cf680c005000080740e8341100181a0c00500007fffffff8b4110c3",
+      "meaning": "revision load and dirty-bit clear"
+    },
+    {
+      "module": "Engine.dll",
+      "va": "0x10336060",
+      "hex": "f681c005000003750333c0c3b801000000c3",
+      "meaning": "ordinary IsTransparent test and returns"
+    },
+    {
+      "module": "Engine.dll",
+      "va": "0x1073e290",
+      "hex": "8b410cc3",
+      "meaning": "wrapper object return"
+    },
+    {
+      "module": "Engine.dll",
+      "va": "0x1073e260",
+      "hex": "8b410c0fb68078050000",
+      "meaning": "wrapper object to format byte"
+    },
+    {
+      "module": "D3DDrv.dll",
+      "va": "0x10033778",
+      "hex": "ff156cd40d10",
+      "meaning": "Cache call to imported output overload"
+    },
+    {
+      "module": "D3DDrv.dll",
+      "va": "0x10033b58",
+      "hex": "ff156cd40d10",
+      "meaning": "second cache call to same overload"
+    }
+  ],
+  "mipDispatch": [
+    "0x10743004",
+    "0x107438ad",
+    "0x107438ad",
+    "0x107438c9",
+    "0x107438ad",
+    "0x10743094",
+    "0x107438ad",
+    "0x107438c9",
+    "0x107438c9",
+    "0x10742f7c",
+    "0x107438c9"
+  ],
+  "trackedSymbols": {
+    "?ConvertDXT@UTexture@@QAE?AW4ETextureFormat@@HHHPAPAE@Z": "?ConvertDXT@UTexture@@QAE?AW4ETextureFormat@@HHHPAPAE@Z",
+    "?ConvertDXT@UTexture@@QAE?AW4ETextureFormat@@XZ": "?ConvertDXT@UTexture@@QAE?AW4ETextureFormat@@XZ",
+    "?CreateMips@UTexture@@QAEXHH@Z": "?CreateMips@UTexture@@QAEXHH@Z",
+    "?Decompress@UTexture@@QAEHW4ETextureFormat@@@Z": "?Decompress@UTexture@@QAEHW4ETextureFormat@@@Z",
+    "?Compress@UTexture@@QAEHW4ETextureFormat@@HPAUFDXTCompressionOptions@@@Z": "?Compress@UTexture@@QAEHW4ETextureFormat@@HPAUFDXTCompressionOptions@@@Z",
+    "?TM_Compress@UTexture@@QAEHXZ": "?TM_Compress@UTexture@@QAEHXZ",
+    "?TM_Decompress@UTexture@@QAEHXZ": "?TM_Decompress@UTexture@@QAEHXZ",
+    "?Crest_Compress@UTexture@@QAEHH@Z": "?Crest_Compress@UTexture@@QAEHH@Z",
+    "??0UTexture@@QAE@ABV0@@Z": "??0UTexture@@QAE@ABV0@@Z",
+    "??4UTexture@@QAEAAV0@ABV0@@Z": "??4UTexture@@QAEAAV0@ABV0@@Z"
+  },
+  "references": {
+    "Engine.dll": {
+      "imports": {},
+      "branchCandidates": [
+        [
+          "0x103f1993",
+          "??0UTexture@@QAE@ABV0@@Z",
+          "0x1030c833",
+          "e8"
+        ],
+        [
+          "0x103f1a49",
+          "??4UTexture@@QAEAAV0@ABV0@@Z",
+          "0x1030b5d7",
+          "e8"
+        ],
+        [
+          "0x10551225",
+          "?Crest_Compress@UTexture@@QAEHH@Z",
+          "0x1030303a",
+          "e8"
+        ],
+        [
+          "0x10560775",
+          "?CreateMips@UTexture@@QAEXHH@Z",
+          "0x1030ab0f",
+          "e8"
+        ],
+        [
+          "0x1072025f",
+          "?CreateMips@UTexture@@QAEXHH@Z",
+          "0x1030ab0f",
+          "e8"
+        ],
+        [
+          "0x10720588",
+          "?CreateMips@UTexture@@QAEXHH@Z",
+          "0x1030ab0f",
+          "e8"
+        ]
+      ],
+      "pointerCandidates": []
+    },
+    "Core.dll": {
+      "imports": {},
+      "branchCandidates": [],
+      "pointerCandidates": []
+    },
+    "D3DDrv.dll": {
+      "imports": {
+        "0x100dd46c": "?ConvertDXT@UTexture@@QAE?AW4ETextureFormat@@HHHPAPAE@Z"
+      },
+      "branchCandidates": [
+        [
+          "0x10033778",
+          "?ConvertDXT@UTexture@@QAE?AW4ETextureFormat@@HHHPAPAE@Z",
+          "0x100dd46c",
+          "ff15"
+        ],
+        [
+          "0x10033b58",
+          "?ConvertDXT@UTexture@@QAE?AW4ETextureFormat@@HHHPAPAE@Z",
+          "0x100dd46c",
+          "ff15"
+        ]
+      ],
+      "pointerCandidates": []
+    },
+    "l2.bin": {
+      "imports": {},
+      "branchCandidates": [],
+      "pointerCandidates": []
+    },
+    "Fire.dll": {
+      "imports": {
+        "0x1054b5c4": "??0UTexture@@QAE@ABV0@@Z",
+        "0x1054b5c8": "??4UTexture@@QAEAAV0@ABV0@@Z"
+      },
+      "branchCandidates": [
+        [
+          "0x10501943",
+          "??0UTexture@@QAE@ABV0@@Z",
+          "0x1054b5c4",
+          "ff15"
+        ],
+        [
+          "0x10501a09",
+          "??4UTexture@@QAEAAV0@ABV0@@Z",
+          "0x1054b5c8",
+          "ff15"
+        ],
+        [
+          "0x1050fce8",
+          "??0UTexture@@QAE@ABV0@@Z",
+          "0x1054b5c4",
+          "ff25"
+        ],
+        [
+          "0x1050fcee",
+          "??4UTexture@@QAEAAV0@ABV0@@Z",
+          "0x1054b5c8",
+          "ff25"
+        ]
+      ],
+      "pointerCandidates": []
+    },
+    "nwindow.dll": {
+      "imports": {
+        "0x1022c700": "?ConvertDXT@UTexture@@QAE?AW4ETextureFormat@@HHHPAPAE@Z"
+      },
+      "branchCandidates": [],
+      "pointerCandidates": []
+    },
+    "lineageenv.dll": {
+      "imports": {},
+      "branchCandidates": [],
+      "pointerCandidates": []
+    },
+    "LineageCreature.dll": {
+      "imports": {},
+      "branchCandidates": [],
+      "pointerCandidates": []
+    },
+    "WinDrv.dll": {
+      "imports": {},
+      "branchCandidates": [],
+      "pointerCandidates": []
+    },
+    "IpDrv.dll": {
+      "imports": {},
+      "branchCandidates": [],
+      "pointerCandidates": []
+    },
+    "Window.dll": {
+      "imports": {},
+      "branchCandidates": [],
+      "pointerCandidates": []
+    }
+  }
+}

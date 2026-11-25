@@ -10,11 +10,13 @@ sys.path.insert(0, str(ROOT / 'scripts'))
 sys.path.insert(0, str(Path(__file__).parent))
 from native_catalog.ue2 import FormatError
 from support.locked_terrain_tile import CONVERSION_CLIENT_ROOT, read_locked_terrain_tile
-from support.terrain_layer_rea_fixtures import layer_alpha_at_heightmap_vertex, read_db13_fixture, serialized_palette_of_memory_palette
-from world.terrain_layer_coverage import (DXT1_FORMAT_ID, FULL_COVERAGE, P8_FORMAT_ID, RGBA8_FORMAT_ID, AlphaMapCoverage, LayerAlphaMap,
+from support.terrain_layer_rea_fixtures import layer_alpha_at_heightmap_vertex, read_db13_fixture, read_db24_fixture, serialized_palette_of_memory_palette
+from world.terrain_layer_coverage import (DXT1_FORMAT_ID, EMPTY_COVERAGE, FIRST_TRIANGLE, FULL_COVERAGE, MIXED_EMPTY_AND_FULL_COVERAGE, P8_FORMAT_ID,
+                                          PAYLOAD_READ_FORMAT_IDS, RGBA8_FORMAT_ID, SECOND_TRIANGLE, AlphaMapCoverage, LayerAlphaMap,
                                           packed565_channel_mean, sector_scan_bounds)
 
-DXT3_FORMAT_ID = 7
+FORMAT_BYTE_VALUES = 256
+ALL_ALPHA_DXT3_BLOCK = bytes.fromhex('ffffffffffffffff0000ffff55555555')
 WHITE_565 = 0xffff
 ALL_FIRST_ENDPOINT_SELECTORS = 0
 P8_TILE = '24_23'
@@ -105,9 +107,38 @@ class LayerAlphaRuleTests(unittest.TestCase):
         self.assertTrue(coverage.sector_is_all((0, 0), (6, 6), FULL_COVERAGE))
         self.assertFalse(coverage.sector_is_all((0, 0), (7, 7), FULL_COVERAGE))
 
-    def test_a_format_without_a_traced_get_layer_alpha_read_is_refused_instead_of_read_as_zero(self):
-        with self.assertRaisesRegex(FormatError, 'format 7 has no traced GetLayerAlpha read'):
-            AlphaMapCoverage(LayerAlphaMap('synthetic.dxt3', DXT3_FORMAT_ID, 4, 4, bytes(16), None), 4, 4)
+    def test_a_footprint_scan_follows_0x1071b6d0_rows_then_columns_and_stops_at_the_first_mixed_or_at_both_0_and_255(self):
+        def footprint_value(texels):
+            alphas = [0] * 16
+            for (x, y), alpha in texels.items():
+                alphas[y * 4 + x] = alpha
+            return AlphaMapCoverage(rgba8_map(4, 4, alphas), 2, 2).layer_alpha_at_alpha_map_texel(0, 0)
+        self.assertEqual(footprint_value({(1, 0): 0x10, (0, 1): 0x20}), 0x10)
+        self.assertEqual(footprint_value({(1, 0): FULL_COVERAGE, (0, 1): 0x20}), MIXED_EMPTY_AND_FULL_COVERAGE)
+        self.assertEqual(footprint_value({(0, 0): FULL_COVERAGE, (1, 0): 0x30}), 0x30)
+        self.assertEqual(footprint_value({}), EMPTY_COVERAGE)
+        self.assertEqual(footprint_value({(0, 0): FULL_COVERAGE, (1, 0): FULL_COVERAGE, (0, 1): FULL_COVERAGE, (1, 1): FULL_COVERAGE}), FULL_COVERAGE)
+        self.assertEqual(MIXED_EMPTY_AND_FULL_COVERAGE, 0x64)
+
+    def test_the_footprint_is_scaled_by_usize_over_heightmap_x_and_vsize_over_heightmap_y_and_the_texel_coordinates_are_not(self):
+        coverage = AlphaMapCoverage(rgba8_map(16, 8, [0] * 128), 4, 4)
+        self.assertEqual((coverage.footprint_x, coverage.footprint_y), (4, 2))
+        alphas = [0] * 128
+        alphas[1 * 16 + 7] = 0x41
+        coverage = AlphaMapCoverage(rgba8_map(16, 8, alphas), 4, 4)
+        self.assertEqual((coverage.layer_alpha_at_alpha_map_texel(4, 0), coverage.layer_alpha_at_alpha_map_texel(8, 0),
+                          coverage.layer_alpha_at_alpha_map_texel(4, 2)), (0x41, EMPTY_COVERAGE, EMPTY_COVERAGE))
+
+    def test_every_format_other_than_p8_dxt1_and_rgba8_reads_zero_without_its_payload_as_the_db24_matrix_executed(self):
+        matrix = read_db24_fixture('alpha-formats.json')['formatMatrix']
+        self.assertEqual((matrix['handledFormats'], matrix['unhandledFormatCount'], matrix['allUnhandledReturn0x00WithZeroPayloadReads']),
+                         (list(PAYLOAD_READ_FORMAT_IDS), FORMAT_BYTE_VALUES - len(PAYLOAD_READ_FORMAT_IDS), True))
+        self.assertTrue(all(row['nativeReturnHex'] == '0x00' for row in matrix['namedFormats'] if not row['handledByGetLayerAlpha']))
+        for format_id in sorted(set(range(FORMAT_BYTE_VALUES)) - set(PAYLOAD_READ_FORMAT_IDS)):
+            for payload in (ALL_ALPHA_DXT3_BLOCK * 4, bytes((FULL_COVERAGE,))):
+                coverage = AlphaMapCoverage(LayerAlphaMap('synthetic.other', format_id, 8, 8, payload, None), 4, 4)
+                self.assertEqual((coverage.layer_alpha_at_alpha_map_texel(3, 5), coverage.sector_is_all((0, 0), (4, 4), EMPTY_COVERAGE),
+                                  coverage.sector_is_all((0, 0), (4, 4), FULL_COVERAGE)), (EMPTY_COVERAGE, True, False), format_id)
 
     def test_payloads_that_disagree_with_their_format_and_size_are_refused(self):
         with self.assertRaisesRegex(FormatError, 'not whole 4 x 4 blocks'):
@@ -116,6 +147,37 @@ class LayerAlphaRuleTests(unittest.TestCase):
             AlphaMapCoverage(LayerAlphaMap('synthetic.p8', P8_FORMAT_ID, 4, 4, bytes(15), bytes(1024)), 4, 4)
         with self.assertRaisesRegex(FormatError, 'has no 256-entry palette'):
             AlphaMapCoverage(LayerAlphaMap('synthetic.p8', P8_FORMAT_ID, 4, 4, bytes(16), None), 4, 4)
+
+
+def single_texel_rgba8_coverage(width, height, texel, heightmap_side):
+    alphas = [0] * (width * height)
+    alphas[texel[1] * width + texel[0]] = 0x80
+    return AlphaMapCoverage(rgba8_map(width, height, alphas), heightmap_side, heightmap_side)
+
+
+class TriangleIsAllTests(unittest.TestCase):
+    def test_an_alpha_map_as_wide_as_the_heightmap_reads_the_three_corners_of_each_quad_triangle(self):
+        triangle_corners = {(False, FIRST_TRIANGLE): {(0, 0), (0, 1), (1, 1)}, (False, SECOND_TRIANGLE): {(0, 0), (1, 1), (1, 0)},
+                            (True, FIRST_TRIANGLE): {(0, 0), (0, 1), (1, 0)}, (True, SECOND_TRIANGLE): {(0, 1), (1, 1), (1, 0)}}
+        for (edge_turned, triangle), corners in triangle_corners.items():
+            for corner in ((0, 0), (1, 0), (0, 1), (1, 1)):
+                coverage = single_texel_rgba8_coverage(8, 8, (2 + corner[0], 5 + corner[1]), 8)
+                self.assertEqual(coverage.triangle_is_all(2, 5, triangle, edge_turned, EMPTY_COVERAGE), corner not in corners, (edge_turned, triangle, corner))
+
+    def test_a_last_column_quad_reads_its_corner_at_x_256_as_texel_255(self):
+        coverage = single_texel_rgba8_coverage(256, 256, (255, 101), 256)
+        self.assertFalse(coverage.triangle_is_all(255, 100, SECOND_TRIANGLE, False, EMPTY_COVERAGE))
+        self.assertTrue(coverage.triangle_is_all(254, 100, FIRST_TRIANGLE, True, EMPTY_COVERAGE))
+
+    def test_a_scaled_alpha_map_scans_the_triangle_lattice_from_floor_and_ceil_of_the_scaled_quad_with_its_footprint(self):
+        upper_right = single_texel_rgba8_coverage(64, 64, (12, 8), 16)
+        self.assertEqual((upper_right.footprint_x, upper_right.triangle_lattice_origin_and_span(2, 2)), (4, (8, 8, 4)))
+        self.assertTrue(upper_right.triangle_is_all(2, 2, FIRST_TRIANGLE, False, EMPTY_COVERAGE))
+        self.assertFalse(upper_right.triangle_is_all(2, 2, SECOND_TRIANGLE, False, EMPTY_COVERAGE))
+        self.assertFalse(upper_right.triangle_is_all(2, 2, FIRST_TRIANGLE, True, EMPTY_COVERAGE))
+        lower_right = single_texel_rgba8_coverage(64, 64, (15, 15), 16)
+        self.assertTrue(lower_right.triangle_is_all(2, 2, FIRST_TRIANGLE, True, EMPTY_COVERAGE))
+        self.assertFalse(lower_right.triangle_is_all(2, 2, SECOND_TRIANGLE, True, EMPTY_COVERAGE))
 
 
 @unittest.skipUnless(CONVERSION_CLIENT_ROOT.is_dir(), 'the conversion client E:/Lineage2-client is absent')

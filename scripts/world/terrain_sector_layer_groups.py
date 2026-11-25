@@ -1,23 +1,23 @@
 from array import array
-import itertools
 import struct
 from typing import NamedTuple
 
 from native_catalog.ue2 import FormatError
 from world.native_terrain_sectors import bit
-from world.terrain_layer_coverage import EMPTY_COVERAGE, FULL_COVERAGE
+from world.terrain_layer_coverage import EMPTY_COVERAGE, FIRST_TRIANGLE, FULL_COVERAGE, SECOND_TRIANGLE
 from world.terrain_sector_layer_selection import (SEAMLESS_BORDER_SECTOR_OFFSET, SEAMLESS_SECTOR_QUADS, SectorCoverageScanner, choose_sector_layers,
-                                                  require_seamless_sector_layout)
+                                                  covering_layers_through_the_first_opaque, require_seamless_sector_layout)
 
 MAXIMUM_GROUP_PASSES = 16
 MINIMUM_QUAD_PASS_MASK_WORDS = 256
-SEAMLESS_QUAD_VISIBILITY_BITMAP = 'QuadVisibilityBitmapOrig'
-SEAMLESS_EDGE_TURN_BITMAP = 'EdgeTurnBitmapOrig'
+AUTHORED_QUAD_VISIBILITY_BITMAP = 'QuadVisibilityBitmap'
+AUTHORED_EDGE_TURN_BITMAP = 'EdgeTurnBitmap'
+BITMAP_WORD_BITS = 32
+LAST_COLUMN_BIT_OF_A_WORD = 1 << (BITMAP_WORD_BITS - 1)
+EVERY_BIT_OF_A_WORD = (1 << BITMAP_WORD_BITS) - 1
 QUAD_LAYER_BIT_CAPACITY = 16
-FIRST_TRIANGLE = 0
-SECOND_TRIANGLE = 1
-TRIANGLE_COVERAGE_UNTRACED_REASON_PREFIX = 'terrain-quad-triangle-coverage-untraced:'
 LAYER_UNCONVERTED_REASON_PREFIX = 'terrain-layer-unconverted:'
+LAYER_TRANSPARENCY_UNRESOLVED_REASON_PREFIX = 'terrain-layer-transparency-unresolved:'
 
 
 class SectorLayerGroup(NamedTuple):
@@ -35,7 +35,7 @@ class SectorLayerGroups(NamedTuple):
     decisions: tuple
     groups: tuple
     empty_groups_removed: tuple
-    gap_reasons: tuple
+    transparency_unresolved_layers: tuple
 
     def drawn_layers(self):
         return tuple(group.layer_index for group in self.groups)
@@ -53,8 +53,18 @@ class TileLayerGroups(NamedTuple):
         return tuple(sorted({layer for sector in self.sectors for layer in sector.drawn_layers()}))
 
 
-def untraced_triangle_coverage(layer, local_x, local_y, triangle, edge_turned, value):
-    return None
+class TriangleDecision(NamedTuple):
+    renders: bool | None
+    transparency_unresolved_layer: int | None
+
+
+def post_load_quad_visibility(authored_words, width, height):
+    if width % BITMAP_WORD_BITS or len(authored_words) * BITMAP_WORD_BITS != width * height:
+        raise FormatError(f'quad visibility of {len(authored_words)} words does not hold a {width} x {height} terrain in whole rows')
+    row_words = width // BITMAP_WORD_BITS
+    last_row_start = (height - 1) * row_words
+    return tuple(EVERY_BIT_OF_A_WORD if index >= last_row_start else word | LAST_COLUMN_BIT_OF_A_WORD if index % row_words == row_words - 1 else word
+                 for index, word in enumerate(authored_words))
 
 
 def is_seamless_border_quad(offset, local_x, local_y):
@@ -63,49 +73,44 @@ def is_seamless_border_quad(offset, local_x, local_y):
             or (offset[1] == SEAMLESS_BORDER_SECTOR_OFFSET and local_y == last_local_quad))
 
 
-def pass_should_render_triangle(ordinal, retained, local_x, local_y, triangle, edge_turned, triangle_coverage):
-    all_zero = triangle_coverage(retained[ordinal], local_x, local_y, triangle, edge_turned, EMPTY_COVERAGE)
-    if all_zero is None:
-        return None
-    if all_zero:
-        return False
-    for later in retained[ordinal + 1:]:
-        if later.is_transparent is True:
-            continue
-        later_full = triangle_coverage(later, local_x, local_y, triangle, edge_turned, FULL_COVERAGE)
-        if later_full is None or (later_full and later.is_transparent is None):
-            return None
-        if later_full:
-            return False
-    return True
+def pass_should_render_triangle(ordinal, retained, grid_x, grid_y, triangle, edge_turned, scanner):
+    if scanner.triangle_is_all(retained[ordinal], grid_x, grid_y, triangle, edge_turned, EMPTY_COVERAGE):
+        return TriangleDecision(False, None)
+    covering = covering_layers_through_the_first_opaque(retained[ordinal + 1:],
+                                                        lambda later: scanner.triangle_is_all(later, grid_x, grid_y, triangle, edge_turned, FULL_COVERAGE))
+    if covering and covering[-1].is_transparent is False:
+        return TriangleDecision(False, None)
+    if covering:
+        return TriangleDecision(None, covering[0].index)
+    return TriangleDecision(True, None)
 
 
-def quad_passes_triangle_test(ordinal, retained, local_x, local_y, edge_turned, triangle_coverage):
-    first = pass_should_render_triangle(ordinal, retained, local_x, local_y, FIRST_TRIANGLE, edge_turned, triangle_coverage)
-    if first is True:
-        return True
-    second = pass_should_render_triangle(ordinal, retained, local_x, local_y, SECOND_TRIANGLE, edge_turned, triangle_coverage)
-    if second is True:
-        return True
-    return None if first is None or second is None else False
+def quad_passes_triangle_test(ordinal, retained, grid_x, grid_y, edge_turned, scanner):
+    first = pass_should_render_triangle(ordinal, retained, grid_x, grid_y, FIRST_TRIANGLE, edge_turned, scanner)
+    if first.renders is True:
+        return first
+    second = pass_should_render_triangle(ordinal, retained, grid_x, grid_y, SECOND_TRIANGLE, edge_turned, scanner)
+    if second.renders is True:
+        return second
+    return first if first.renders is None else second
 
 
 class SectorQuadGate:
-    def __init__(self, native, sector, quad_pass_masks, visibility_words, edge_turn_words, triangle_coverage):
+    def __init__(self, native, sector, quad_pass_masks, orig_visibility_words, orig_edge_turn_words, scanner):
         self.width, self.offset = native['width'], tuple(sector['offset'])
         self.quad_pass_masks, self.masks_present = quad_pass_masks, len(quad_pass_masks) >= MINIMUM_QUAD_PASS_MASK_WORDS
-        self.visibility_words, self.edge_turn_words, self.triangle_coverage = visibility_words, edge_turn_words, triangle_coverage
+        self.orig_visibility_words, self.orig_edge_turn_words, self.scanner = orig_visibility_words, orig_edge_turn_words, scanner
 
     def visible_local_quads(self):
         for local_y in range(SEAMLESS_SECTOR_QUADS):
             for local_x in range(SEAMLESS_SECTOR_QUADS):
-                if bit(self.visibility_words, self.width, self.offset[0] + local_x, self.offset[1] + local_y):
+                if bit(self.orig_visibility_words, self.width, self.offset[0] + local_x, self.offset[1] + local_y):
                     yield local_x, local_y
 
     def group_quads(self, ordinal, retained):
         if ordinal >= MAXIMUM_GROUP_PASSES:
             raise FormatError(f'sector at {list(self.offset)} needs group {ordinal}; TriangulateLayer asserts pass < 16')
-        quads, unresolved = [], []
+        quads, unresolved, transparency_unresolved_layers = [], [], []
         for local_x, local_y in self.visible_local_quads():
             local_quad = local_y * SEAMLESS_SECTOR_QUADS + local_x
             if ordinal == 0:
@@ -114,62 +119,38 @@ class SectorQuadGate:
                 if self.quad_pass_masks[local_quad] & (1 << ordinal):
                     quads.append(local_quad)
             else:
-                edge_turned = bit(self.edge_turn_words, self.width, self.offset[0] + local_x, self.offset[1] + local_y)
-                passes = quad_passes_triangle_test(ordinal, retained, local_x, local_y, edge_turned, self.triangle_coverage)
-                if passes is True:
+                grid_x, grid_y = self.offset[0] + local_x, self.offset[1] + local_y
+                edge_turned = bit(self.orig_edge_turn_words, self.width, grid_x, grid_y)
+                decision = quad_passes_triangle_test(ordinal, retained, grid_x, grid_y, edge_turned, self.scanner)
+                if decision.renders is True:
                     quads.append(local_quad)
-                elif passes is None:
+                elif decision.renders is None:
                     unresolved.append(local_quad)
-        return tuple(quads), tuple(unresolved)
+                    transparency_unresolved_layers.append(decision.transparency_unresolved_layer)
+        return tuple(quads), tuple(unresolved), transparency_unresolved_layers
 
 
-class GroupHypothesisQuads(NamedTuple):
-    original_group_index: int
-    quad_indices: frozenset
-    unresolved_quad_indices: frozenset
-
-
-def retained_layer_hypotheses(choice):
-    untraced = choice.coverage_untraced_layers
-    for kept_count in range(len(untraced) + 1):
-        for kept_untraced in itertools.combinations(untraced, kept_count):
-            yield tuple(sorted((*choice.retained_layers, *kept_untraced)))
-
-
-def hypothesis_group_quads(retained_indices, layers_by_index, gate):
-    retained = [layers_by_index[index] for index in retained_indices]
-    quads_by_layer = {}
-    for ordinal, layer in enumerate(retained):
-        quads, unresolved = gate.group_quads(ordinal, retained)
-        quads_by_layer[layer.index] = GroupHypothesisQuads(ordinal, frozenset(quads), frozenset(unresolved))
-    return quads_by_layer
-
-
-def triangle_coverage_layers(hypotheses, untraced_layers):
-    return {index for quads_by_layer in hypotheses for index, quads in quads_by_layer.items()
-            if quads.original_group_index > 0 and quads.unresolved_quad_indices and index not in untraced_layers}
-
-
-def merged_layer_group(layer_index, hypotheses):
-    candidates = [quads_by_layer.get(layer_index) for quads_by_layer in hypotheses]
-    present = [quads for quads in candidates if quads is not None]
-    resolved = frozenset.intersection(*(frozenset() if quads is None else quads.quad_indices for quads in candidates))
-    reachable = frozenset().union(*(quads.quad_indices | quads.unresolved_quad_indices for quads in present))
-    return SectorLayerGroup(present[0].original_group_index, layer_index, tuple(sorted(resolved)), tuple(sorted(reachable - resolved)))
+def pass_ordinal_of_retained_layer(choice, layer_index, offset):
+    if layer_index in choice.pass_ordinal_layers:
+        return choice.pass_ordinal_layers.index(layer_index)
+    if choice.retained_layers.index(layer_index):
+        raise FormatError(f'sector at {list(offset)} keeps layer {layer_index} after layer {choice.retained_layers[0]} only because the transparency of a '
+                          'later layer covering the sector is unresolved; its serialized pass mask bit is untraced')
+    return 0
 
 
 def sector_layer_groups(sector, serialization, prefix, scanner, gate):
     choice = choose_sector_layers(prefix, serialization.layer_alpha_cache, tuple(sector['offset']), scanner)
     layers_by_index = {layer.index: layer for layer in prefix}
-    hypotheses = [hypothesis_group_quads(retained, layers_by_index, gate) for retained in retained_layer_hypotheses(choice)]
-    groups, removed = [], []
-    for layer_index in sorted({index for quads_by_layer in hypotheses for index in quads_by_layer}):
-        group = merged_layer_group(layer_index, hypotheses)
-        (groups if group.quad_indices or group.unresolved_quad_indices else removed).append(group)
-    triangle_layers = sorted(triangle_coverage_layers(hypotheses, choice.coverage_untraced_layers))
-    triangle_reasons = [f'{TRIANGLE_COVERAGE_UNTRACED_REASON_PREFIX}{index}' for index in triangle_layers]
+    pass_layers = [layers_by_index[index] for index in choice.pass_ordinal_layers]
+    groups, removed, transparency_unresolved_layers = [], [], dict.fromkeys(choice.transparency_unresolved_layers)
+    for layer_index in choice.retained_layers:
+        ordinal = pass_ordinal_of_retained_layer(choice, layer_index, sector['offset'])
+        quads, unresolved, quad_transparency_unresolved_layers = gate.group_quads(ordinal, pass_layers)
+        (groups if quads or unresolved else removed).append(SectorLayerGroup(ordinal, layer_index, quads, unresolved))
+        transparency_unresolved_layers.update(dict.fromkeys(quad_transparency_unresolved_layers))
     return SectorLayerGroups(sector['object'], sector['exportIndex'], tuple(sector['offset']), choice.retained_layers, choice.decisions,
-                             tuple(groups), tuple(removed), (*choice.gap_reasons, *triangle_reasons))
+                             tuple(groups), tuple(removed), tuple(transparency_unresolved_layers))
 
 
 def quad_layer_bit(layer_index):
@@ -188,17 +169,17 @@ def write_sector_quad_bits(sector, width, quad_layer_bits, unresolved_quad_layer
                 target[y * width + x] |= layer_bit
 
 
-def tile_layer_groups(native, sector_serializations, prefix, read_layer_alpha_map, visibility_words, edge_turn_words,
-                      triangle_coverage=untraced_triangle_coverage):
+def tile_layer_groups(native, sector_serializations, prefix, read_layer_alpha_map, authored_visibility_words, authored_edge_turn_words):
     require_seamless_sector_layout(native)
     if [serialization.export_index for serialization in sector_serializations] != [sector['exportIndex'] for sector in native['sectors']]:
         raise FormatError(f'terrain {native["object"]} sector serializations do not follow its sector references')
     scanner = SectorCoverageScanner(native, read_layer_alpha_map)
     width, height = native['width'], native['height']
+    orig_visibility_words = post_load_quad_visibility(authored_visibility_words, width, height)
     quad_layer_bits, unresolved_quad_layer_bits = array('H', bytes(2 * width * height)), array('H', bytes(2 * width * height))
     sectors, visible_quads = [], 0
     for sector, serialization in zip(native['sectors'], sector_serializations):
-        gate = SectorQuadGate(native, sector, serialization.quad_pass_masks, visibility_words, edge_turn_words, triangle_coverage)
+        gate = SectorQuadGate(native, sector, serialization.quad_pass_masks, orig_visibility_words, authored_edge_turn_words, scanner)
         visible_quads += sum(1 for _ in gate.visible_local_quads())
         sectors.append(sector_layer_groups(sector, serialization, prefix, scanner, gate))
         write_sector_quad_bits(sectors[-1], width, quad_layer_bits, unresolved_quad_layer_bits)
@@ -206,8 +187,10 @@ def tile_layer_groups(native, sector_serializations, prefix, read_layer_alpha_ma
     return TileLayerGroups(width, height, tuple(sectors), quad_layer_bits, unresolved_quad_layer_bits, visible_quads - quads_with_layer)
 
 
-def sector_unconverted_layer_reasons(sector, unconverted_layers):
-    return tuple(f'{LAYER_UNCONVERTED_REASON_PREFIX}{layer}' for layer in sector.drawn_layers() if layer in unconverted_layers)
+def sector_layer_gap_reasons(sector, unconverted_layers):
+    unconverted = sorted({layer for layer in (*sector.drawn_layers(), *sector.transparency_unresolved_layers) if layer in unconverted_layers})
+    return (*(f'{LAYER_UNCONVERTED_REASON_PREFIX}{layer}' for layer in unconverted),
+            *(f'{LAYER_TRANSPARENCY_UNRESOLVED_REASON_PREFIX}{layer}' for layer in sector.transparency_unresolved_layers if layer not in unconverted_layers))
 
 
 def quad_layer_bits_little_endian_bytes(bits):

@@ -7,16 +7,18 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 sys.path.insert(0, str(Path(__file__).parent))
 from support.locked_terrain_tile import CONVERSION_CLIENT_ROOT, locked_tile_layer_groups, quad_pass_mask_group_count, read_locked_terrain_tile
-from support.terrain_layer_rea_fixtures import read_db13_fixture
+from support.terrain_layer_rea_fixtures import read_db13_fixture, read_db24_fixture
 
 HEIGHTMAP_SIDE = 256
-SEAM_QUAD = 255
 THEMEPARK_LAYER = 1
 DXT3_LAYER = 8
-UNTRACED_DXT3_REASON = 'terrain-alpha-map-format-unported:8:7'
-THEMEPARK_TRANSPARENCY_UNRESOLVED_REASON = 'terrain-layer-transparency-unresolved:1'
-THEMEPARK_SECTORS_DRAWING_LAYER_ONE = {'18_17': 76, '19_16': 79, '19_17': 112}
+THEMEPARK_UNCONVERTED_REASON = 'terrain-layer-unconverted:1'
 THEMEPARK_SECTORS_COVERED_BY_LAYER_ONE_OF_UNKNOWN_TRANSPARENCY = {'18_17': 98, '19_16': 43, '19_17': 100}
+THEMEPARK_SECTORS_WHERE_LAYER_ONE_DRAWS_NATIVELY = {'18_17': 169, '19_16': 112, '19_17': 199}
+THEMEPARK_CONVERTED_GROUPS_AFTER_A_COVERING_LAYER_ONE = {'18_17': 0, '19_16': 0, '19_17': 5}
+SEAMLESS_BORDER_SECTOR_OFFSET = 240
+SECTOR_QUADS = 256
+DXT3_LAYER_SECTORS_BY_CACHE = {0xffff: 111, 0xfffe: 97, 0x0000: 48}
 
 
 def sector_number(sector):
@@ -80,60 +82,101 @@ class TwentyTwentyOneTests(LockedTileTestCase):
             self.assertEqual((position, position is not None, None if position is None else position == 0),
                              (fixture['pass'], fixture['drawn'], fixture['firstPass']), (fixture['sector'], fixture['layer']))
 
-    def test_every_sector_keeps_the_group_count_its_quad_pass_masks_record_and_only_seam_quads_stay_unresolved(self):
+    def test_every_sector_keeps_the_group_count_its_quad_pass_masks_record_and_no_quad_stays_unresolved(self):
         from world.terrain_sector_serialization import read_terrain_sector_serializations
         tile, groups = self.tile_groups('20_21')
         serializations = read_terrain_sector_serializations(tile.package, tile.native)
         self.assertEqual([len(sector.retained_layers) for sector in groups.sectors],
                          [quad_pass_mask_group_count(item.quad_pass_masks) for item in serializations])
         self.assertEqual((groups.drawn_layers(), groups.quads_without_layer), (tuple(range(9)), 0))
-        unresolved = {(quad % HEIGHTMAP_SIDE, quad // HEIGHTMAP_SIDE) for quad, bits in enumerate(groups.unresolved_quad_layer_bits) if bits}
-        self.assertEqual(len(unresolved), 511)
-        self.assertTrue(all(SEAM_QUAD in quad for quad in unresolved))
+        self.assertEqual((sum(1 for bits in groups.unresolved_quad_layer_bits if bits), [sector for sector in groups.sectors if sector.transparency_unresolved_layers]),
+                         (0, []))
 
 
 class ThemeparkTests(LockedTileTestCase):
-    def test_the_missing_themepark_layer_is_unconverted_on_exactly_the_sectors_that_draw_it_and_never_hides_an_earlier_layer(self):
-        from world.terrain_sector_layer_groups import sector_unconverted_layer_reasons
+    def test_the_missing_themepark_layer_is_one_unconverted_reason_on_exactly_its_native_sectors_and_never_hides_an_earlier_layer(self):
+        from world.terrain_sector_layer_groups import sector_layer_gap_reasons
         from world.terrain_sector_layer_selection import COVERED_OUTCOME
-        for tile_id, sector_count in THEMEPARK_SECTORS_DRAWING_LAYER_ONE.items():
+        for tile_id, sector_count in THEMEPARK_SECTORS_WHERE_LAYER_ONE_DRAWS_NATIVELY.items():
             tile, groups = self.tile_groups(tile_id)
             self.assertEqual([layer['index'] for layer in tile.serialized_layers if layer['index'] == THEMEPARK_LAYER], [THEMEPARK_LAYER])
             self.assertEqual(self.map_sources.paths.get('t_themepark'), None, tile_id)
-            reasons = {sector.object: sector_unconverted_layer_reasons(sector, {THEMEPARK_LAYER}) for sector in groups.sectors}
+            reasons = {sector.object: sector_layer_gap_reasons(sector, {THEMEPARK_LAYER}) for sector in groups.sectors}
             drawing = {sector.object for sector in groups.sectors if THEMEPARK_LAYER in sector.drawn_layers()}
-            self.assertEqual({name for name, sector_reasons in reasons.items() if sector_reasons}, drawing, tile_id)
-            self.assertEqual(len(drawing), sector_count, tile_id)
-            self.assertTrue(all(sector_reasons in ((), ('terrain-layer-unconverted:1',)) for sector_reasons in reasons.values()))
-            unresolved = [sector for sector in groups.sectors if THEMEPARK_TRANSPARENCY_UNRESOLVED_REASON in sector.gap_reasons]
-            self.assertEqual(len(unresolved), THEMEPARK_SECTORS_COVERED_BY_LAYER_ONE_OF_UNKNOWN_TRANSPARENCY[tile_id], tile_id)
+            covering = {sector.object for sector in groups.sectors if THEMEPARK_LAYER in sector.transparency_unresolved_layers}
+            retained = {sector.object for sector in groups.sectors if THEMEPARK_LAYER in sector.retained_layers}
+            self.assertEqual((len(drawing), len(covering)), (sector_count, THEMEPARK_SECTORS_COVERED_BY_LAYER_ONE_OF_UNKNOWN_TRANSPARENCY[tile_id]), tile_id)
+            self.assertEqual(({name for name, sector_reasons in reasons.items() if sector_reasons}, retained), (drawing, drawing), tile_id)
+            self.assertTrue(covering <= drawing, tile_id)
+            self.assertTrue(all(sector_reasons in ((), (THEMEPARK_UNCONVERTED_REASON,)) for sector_reasons in reasons.values()), tile_id)
             self.assertFalse(any(decision.blocking_layer_index == THEMEPARK_LAYER for sector in groups.sectors for decision in sector.decisions
                                  if decision.outcome == COVERED_OUTCOME))
-            self.assertTrue(all(sector.drawn_layers() != (THEMEPARK_LAYER,) for sector in groups.sectors), tile_id)
-            self.assertTrue(all(sector.drawn_layers()[0] != THEMEPARK_LAYER for sector in unresolved), tile_id)
-            self.assertEqual(groups.quads_without_layer, 0, tile_id)
+            self.assertTrue(all(sector.drawn_layers() and sector.drawn_layers()[0] == 0 for sector in groups.sectors), tile_id)
+            self.assertEqual((groups.quads_without_layer, sum(1 for bits in groups.unresolved_quad_layer_bits if bits)), (0, 0), tile_id)
+
+
+    def test_every_themepark_sector_reads_its_masks_by_the_ordinals_they_were_baked_with_so_converted_layers_after_layer_one_keep_their_quads(self):
+        from world.terrain_sector_layer_selection import RETAINED_OUTCOME
+        from world.terrain_sector_serialization import read_terrain_sector_serializations
+        for tile_id, group_count in THEMEPARK_CONVERTED_GROUPS_AFTER_A_COVERING_LAYER_ONE.items():
+            tile, groups = self.tile_groups(tile_id)
+            masks = {item.export_index: item.quad_pass_masks for item in read_terrain_sector_serializations(tile.package, tile.native)}
+            pass_layers = {sector.object: [decision.layer_index for decision in sector.decisions if decision.outcome == RETAINED_OUTCOME]
+                           for sector in groups.sectors}
+            self.assertEqual([len(pass_layers[sector.object]) for sector in groups.sectors],
+                             [quad_pass_mask_group_count(masks[sector.export_index]) for sector in groups.sectors], tile_id)
+            later_groups = [(sector, group) for sector in groups.sectors if THEMEPARK_LAYER in sector.transparency_unresolved_layers
+                            and SEAMLESS_BORDER_SECTOR_OFFSET not in sector.offset for group in sector.groups if group.layer_index > THEMEPARK_LAYER]
+            self.assertEqual(len(later_groups), group_count, tile_id)
+            for sector, group in later_groups:
+                self.assertEqual(pass_layers[sector.object].index(group.layer_index), group.original_group_index)
+                self.assertEqual(group.quad_indices, tuple(quad for quad in range(SECTOR_QUADS) if masks[sector.export_index][quad] & (1 << group.original_group_index)))
+                self.assertTrue(group.quad_indices, (sector.object, group.layer_index))
+            self.assertFalse(any(sector.empty_groups_removed for sector in groups.sectors if THEMEPARK_LAYER in sector.transparency_unresolved_layers), tile_id)
 
 
 class TwentyFourFourteenDxt3Tests(LockedTileTestCase):
-    def test_the_dxt3_layer_is_a_named_gap_on_its_111_scan_sectors_never_zero_and_those_sectors_still_draw_their_other_layers(self):
-        from world.terrain_sector_layer_selection import COVERAGE_UNTRACED_OUTCOME
+    def test_the_dxt3_layer_reads_zero_so_its_111_scan_sectors_drop_it_and_only_its_97_mixed_cache_sectors_draw_it(self):
+        from world.terrain_sector_layer_selection import ALL_ZERO_OUTCOME, RETAINED_OUTCOME
         from world.terrain_sector_serialization import read_terrain_sector_serializations
         tile, groups = self.tile_groups('24_14')
-        masks = {item.export_index: item.quad_pass_masks for item in read_terrain_sector_serializations(tile.package, tile.native)}
-        gapped = [sector for sector in groups.sectors if UNTRACED_DXT3_REASON in sector.gap_reasons]
-        self.assertEqual(len(gapped), 111)
-        for sector in gapped:
-            self.assertEqual(sector.decisions[DXT3_LAYER].outcome, COVERAGE_UNTRACED_OUTCOME)
+        serializations = {item.export_index: item for item in read_terrain_sector_serializations(tile.package, tile.native)}
+        outcomes = collections.Counter((serializations[sector.export_index].layer_alpha_cache[DXT3_LAYER], sector.decisions[DXT3_LAYER].outcome,
+                                        DXT3_LAYER in sector.drawn_layers()) for sector in groups.sectors)
+        self.assertEqual(outcomes, {(0xffff, ALL_ZERO_OUTCOME, False): DXT3_LAYER_SECTORS_BY_CACHE[0xffff],
+                                    (0xfffe, RETAINED_OUTCOME, True): DXT3_LAYER_SECTORS_BY_CACHE[0xfffe],
+                                    (0x0000, ALL_ZERO_OUTCOME, False): DXT3_LAYER_SECTORS_BY_CACHE[0x0000]})
+        self.assertEqual(dict(read_db24_fixture('alpha-formats.json')['map24_14']['layer8SectorCacheCensus']['layer8CacheHistogram']),
+                         {'0xffff': 111, '0xfffe': 97, '0x0000': 48, '0x00ff': 0})
+        for sector in groups.sectors:
+            if serializations[sector.export_index].layer_alpha_cache[DXT3_LAYER] == 0xffff:
+                self.assertEqual(quad_pass_mask_group_count(serializations[sector.export_index].quad_pass_masks), len(sector.retained_layers) + 1)
+        self.assertEqual((sum(1 for bits in groups.unresolved_quad_layer_bits if bits), groups.quads_without_layer), (0, 0))
+        self.assertFalse(any(sector.transparency_unresolved_layers for sector in groups.sectors))
+
+    def test_the_three_rea_replayed_scan_sectors_give_is_sector_all_8_0_true_and_8_255_false_over_the_replayed_bounds(self):
+        from world.terrain_layer_coverage import AlphaMapCoverage, sector_scan_bounds
+        from world.terrain_layer_selection_inputs import read_layer_alpha_map
+        from world.terrain_sector_layer_selection import seamless_scan_extent
+        tile, groups = self.tile_groups('24_14')
+        sectors = {sector.object: sector for sector in groups.sectors}
+        dxt3 = read_db24_fixture('alpha-formats.json')['map24_14']['layer8Dxt3Texture']
+        alpha_map = read_layer_alpha_map(self.map_sources, dxt3['object'])
+        self.assertEqual((alpha_map.format_id, alpha_map.width, alpha_map.height), (dxt3['format'], dxt3['width'], dxt3['height']))
+        coverage = AlphaMapCoverage(alpha_map, HEIGHTMAP_SIDE, HEIGHTMAP_SIDE)
+        replays = read_db24_fixture('alpha-formats.json')['map24_14']['threeUncached0xffffSectorReplays']
+        self.assertEqual([int(replay['exportIndexHex'], 16) - sectors[replay['object']].export_index for replay in replays], [0, 0, 0])
+        self.assertEqual([sector_number(sectors[replay['object']]) for replay in replays], [0x05, 0xa4, 0x0f])
+        for replay in replays:
+            sector = sectors[replay['object']]
+            extent = seamless_scan_extent(sector.offset)
+            (first_x, last_x), (first_y, last_y) = (sector_scan_bounds(sector.offset[axis], extent[axis], scale)
+                                                    for axis, scale in enumerate((coverage.scale_x, coverage.scale_y)))
+            self.assertEqual([first_x, first_y, last_x, last_y], replay['isSectorAll_0x00']['scanBoundsInclusive'], replay['sector'])
+            self.assertEqual((coverage.sector_is_all(sector.offset, extent, 0), coverage.sector_is_all(sector.offset, extent, 255)),
+                             (bool(replay['isSectorAll_0x00']['nativeReturn']), bool(replay['isSectorAll_0xff']['nativeReturn'])), replay['sector'])
+            self.assertEqual((replay['isSectorAll_0x00']['nativeReturn'], replay['isSectorAll_0xff']['nativeReturn']), (1, 0))
             self.assertNotIn(DXT3_LAYER, sector.retained_layers)
-            dxt3_group = next(group for group in sector.groups if group.layer_index == DXT3_LAYER)
-            self.assertEqual((dxt3_group.quad_indices, bool(dxt3_group.unresolved_quad_indices)), ((), True))
-            self.assertTrue(sector.retained_layers)
-            self.assertEqual(quad_pass_mask_group_count(masks[sector.export_index]), len(sector.retained_layers) + 1)
-            for quad in dxt3_group.unresolved_quad_indices:
-                index = (sector.offset[1] + quad // 16) * HEIGHTMAP_SIDE + sector.offset[0] + quad % 16
-                self.assertEqual((groups.quad_layer_bits[index] >> DXT3_LAYER & 1, groups.unresolved_quad_layer_bits[index] >> DXT3_LAYER & 1), (0, 1))
-        self.assertEqual({sector.object for sector in groups.sectors if sector.decisions[DXT3_LAYER].outcome == COVERAGE_UNTRACED_OUTCOME},
-                         {sector.object for sector in gapped})
 
 
 if __name__ == '__main__':

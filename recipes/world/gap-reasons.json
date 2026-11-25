@@ -1,13 +1,11 @@
 {
   "schemaVersion": 1,
-  "listVersion": 33,
+  "listVersion": 34,
   "reasons": [
     "terrain-height-version-unsupported:<version>",
     "terrain-quads-all-hidden",
     "terrain-layer-matrix-differs:<index>",
-    "terrain-alpha-map-format-unported:<index>:<format>",
     "terrain-layer-transparency-unresolved:<index>",
-    "terrain-quad-triangle-coverage-untraced:<index>",
     "terrain-layer-unconverted:<index>",
     "terrain-quads-without-layer:<count>",
     "terrain-seam-neighbour-unavailable:<tileId>",

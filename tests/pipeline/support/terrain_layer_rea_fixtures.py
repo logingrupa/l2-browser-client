@@ -9,8 +9,13 @@ REA_FIXTURE_SHA256 = {
     'terrain-layers-db13/group-fixtures.json': '6e8126d98210a48e5d641b1e828b8303ed4953cfeb3151cb0f6993e687e282a3',
     'terrain-layers-db13/native-alpha-fixtures.json': 'c24197338683e27bc4d37817c9a116bee866158e698a04e8caef02bbec2622c4',
     'terrain-layers-db13/uv-fixtures.json': '4296ab1ded37d0b3dbc14270f0ff3b65be31c8b29d188684f2a90f275110eaeb',
+    'terrain-layers-db23/alpha-use.json': '683cf551e6d7d6e2b1ac042139fb71f252a46cc51ea79332076996c45b43fed7',
+    'terrain-layers-db23/border-quads.json': '172e28be0dd6b5074d1d11b0ae96ad8561e4ee36fb829baa26ea529dbbb21f8c',
     'terrain-layers-db23/load-matrices.json': '247015cade4d1084fb0d1f38251bbbe0059e9fa65260230e107799799315728b',
     'terrain-layers-db23/matrix-inputs.json': '1647d6575be875246ab823a9a2f9d98a3f8ad7945680e2511dfa995be1309414',
+    'terrain-layers-db23/seam-strip.json': '30d69ef76ad3553ec967fcf83e4050fb11e40b78ed1a9a6f426f132c50475b1b',
+    'terrain-layers-db23/texture-writers.json': '2c8a645938a399350cb477d4b8e707c83a2d2f876b2c846e3eabacd439c2ccb3',
+    'terrain-runtime-db24/alpha-formats.json': 'bd485a9e1ee2d9c4b78ecd3eb3de5f253a693b19028f2304fdd63c5914a2f50e',
     'terrain-layer-mapping-q11/uv-examples.json': '540c51301bc61fea267bcdf6caa9061822ea16b19b6c2101da9facf30221763b',
 }
 MEMORY_COLOUR_BYTE_OF_SERIALIZED_CHANNEL = (2, 1, 0, 3)
@@ -34,6 +39,10 @@ def read_db13_fixture(name):
 
 def read_db23_fixture(name):
     return read_rea_fixture(f'terrain-layers-db23/{name}')
+
+
+def read_db24_fixture(name):
+    return read_rea_fixture(f'terrain-runtime-db24/{name}')
 
 
 def serialized_palette_of_memory_palette(memory_palette):

@@ -2,7 +2,7 @@ from typing import NamedTuple
 
 from native_catalog.ue2 import FormatError
 from world.map_actor_properties import property_value
-from world.terrain_layer_coverage import EMPTY_COVERAGE, FULL_COVERAGE, TRACED_COVERAGE_FORMAT_IDS, AlphaMapCoverage
+from world.terrain_layer_coverage import EMPTY_COVERAGE, FULL_COVERAGE, AlphaMapCoverage
 
 MAXIMUM_LAYER_SLOTS = 32
 SEAMLESS_HEIGHTMAP_SIDE = 256
@@ -13,9 +13,7 @@ CACHE_SCAN_REQUIRED = 0xffff
 RETAINED_OUTCOME = 'retained'
 ALL_ZERO_OUTCOME = 'sector-alpha-all-zero'
 COVERED_OUTCOME = 'later-opaque-layer-covers-sector'
-COVERAGE_UNTRACED_OUTCOME = 'sector-coverage-untraced'
-ALPHA_MAP_FORMAT_UNPORTED_REASON_PREFIX = 'terrain-alpha-map-format-unported:'
-LAYER_TRANSPARENCY_UNRESOLVED_REASON_PREFIX = 'terrain-layer-transparency-unresolved:'
+TRANSPARENCY_UNRESOLVED_COVER_OUTCOME = 'later-layer-of-unresolved-transparency-covers-sector'
 
 
 class TerrainSelectionLayer(NamedTuple):
@@ -33,9 +31,9 @@ class LayerDecision(NamedTuple):
 
 class SectorLayerChoice(NamedTuple):
     retained_layers: tuple
-    coverage_untraced_layers: tuple
+    pass_ordinal_layers: tuple
     decisions: tuple
-    gap_reasons: tuple
+    transparency_unresolved_layers: tuple
 
 
 def object_reference(properties, name):
@@ -79,70 +77,56 @@ def seamless_scan_extent(offset):
 class SectorCoverageScanner:
     def __init__(self, native, read_layer_alpha_map):
         self.native, self.read_layer_alpha_map = native, read_layer_alpha_map
-        self.alpha_maps, self.coverages = {}, {}
+        self.coverages = {}
 
-    def alpha_map(self, layer):
-        if layer.index not in self.alpha_maps:
-            self.alpha_maps[layer.index] = self.read_layer_alpha_map(layer.alpha_map)
-        return self.alpha_maps[layer.index]
-
-    def untraced_format_reason(self, layer):
-        format_id = self.alpha_map(layer).format_id
-        return None if format_id in TRACED_COVERAGE_FORMAT_IDS else f'{ALPHA_MAP_FORMAT_UNPORTED_REASON_PREFIX}{layer.index}:{format_id}'
+    def coverage(self, layer):
+        if layer.index not in self.coverages:
+            self.coverages[layer.index] = AlphaMapCoverage(self.read_layer_alpha_map(layer.alpha_map), self.native['width'], self.native['height'])
+        return self.coverages[layer.index]
 
     def sector_is_all(self, layer, offset, value):
-        if layer.index not in self.coverages:
-            self.coverages[layer.index] = AlphaMapCoverage(self.alpha_map(layer), self.native['width'], self.native['height'])
-        return self.coverages[layer.index].sector_is_all(offset, seamless_scan_extent(offset), value)
+        return self.coverage(layer).sector_is_all(offset, seamless_scan_extent(offset), value)
+
+    def triangle_is_all(self, layer, grid_x, grid_y, triangle, edge_turned, value):
+        return self.coverage(layer).triangle_is_all(grid_x, grid_y, triangle, edge_turned, value)
+
+
+def covering_layers_through_the_first_opaque(later_layers, is_full):
+    covering = []
+    for later in later_layers:
+        if later.is_transparent is not True and is_full(later):
+            covering.append(later)
+            if later.is_transparent is False:
+                break
+    return covering
 
 
 class SectorChoiceWork:
     def __init__(self, scanner, layer_alpha_cache, offset):
         self.scanner, self.layer_alpha_cache, self.offset = scanner, layer_alpha_cache, offset
-        self.gap_reasons = []
 
     def is_sector_all(self, layer, value):
         cache_word = self.layer_alpha_cache[layer.index]
         if cache_word != CACHE_SCAN_REQUIRED:
             return cache_word == value
-        reason = self.scanner.untraced_format_reason(layer)
-        if reason is not None:
-            self.note(reason)
-            return None
         return self.scanner.sector_is_all(layer, self.offset, value)
-
-    def note(self, reason):
-        if reason not in self.gap_reasons:
-            self.gap_reasons.append(reason)
-
-    def covering_later_layer(self, later_layers):
-        for later in later_layers:
-            if later.is_transparent is True:
-                continue
-            if not self.is_sector_all(later, FULL_COVERAGE):
-                continue
-            if later.is_transparent is None:
-                self.note(f'{LAYER_TRANSPARENCY_UNRESOLVED_REASON_PREFIX}{later.index}')
-                continue
-            return later
-        return None
 
     def decide(self, position, prefix):
         layer = prefix[position]
-        all_zero = self.is_sector_all(layer, EMPTY_COVERAGE)
-        if all_zero is None:
-            return LayerDecision(layer.index, COVERAGE_UNTRACED_OUTCOME, None)
-        if all_zero:
+        if self.is_sector_all(layer, EMPTY_COVERAGE):
             return LayerDecision(layer.index, ALL_ZERO_OUTCOME, None)
-        blocker = self.covering_later_layer(prefix[position + 1:])
-        if blocker is not None:
-            return LayerDecision(layer.index, COVERED_OUTCOME, blocker.index)
+        covering = covering_layers_through_the_first_opaque(prefix[position + 1:], lambda later: self.is_sector_all(later, FULL_COVERAGE))
+        if covering and covering[-1].is_transparent is False:
+            return LayerDecision(layer.index, COVERED_OUTCOME, covering[-1].index)
+        if covering:
+            return LayerDecision(layer.index, TRANSPARENCY_UNRESOLVED_COVER_OUTCOME, covering[0].index)
         return LayerDecision(layer.index, RETAINED_OUTCOME, None)
 
 
 def choose_sector_layers(prefix, layer_alpha_cache, offset, scanner):
     work = SectorChoiceWork(scanner, layer_alpha_cache, offset)
     decisions = tuple(work.decide(position, prefix) for position in range(len(prefix)))
-    retained = tuple(decision.layer_index for decision in decisions if decision.outcome == RETAINED_OUTCOME)
-    untraced = tuple(decision.layer_index for decision in decisions if decision.outcome == COVERAGE_UNTRACED_OUTCOME)
-    return SectorLayerChoice(retained, untraced, decisions, tuple(work.gap_reasons))
+    unresolved_covers = [decision for decision in decisions if decision.outcome == TRANSPARENCY_UNRESOLVED_COVER_OUTCOME]
+    retained = tuple(decision.layer_index for decision in decisions if decision.outcome in (RETAINED_OUTCOME, TRANSPARENCY_UNRESOLVED_COVER_OUTCOME))
+    pass_ordinal_layers = tuple(decision.layer_index for decision in decisions if decision.outcome == RETAINED_OUTCOME)
+    return SectorLayerChoice(retained, pass_ordinal_layers, decisions, tuple(dict.fromkeys(decision.blocking_layer_index for decision in unresolved_covers)))

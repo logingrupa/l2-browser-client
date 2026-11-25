@@ -49,7 +49,7 @@ def sector_offset(sector_index):
     return ((sector_index % SECTOR_SIDE) * SECTOR_SIDE, (sector_index // SECTOR_SIDE) * SECTOR_SIDE)
 
 
-def synthetic_tile_groups(drawn_quads_by_sector, unresolved_quads_by_sector=None, reasons_by_sector=None, quads_without_layer=0):
+def synthetic_tile_groups(drawn_quads_by_sector, unresolved_quads_by_sector=None, transparency_unresolved_layers_by_sector=None, quads_without_layer=0):
     bits, unresolved_bits, sectors = array('H', bytes(2 * GRID_SIDE * GRID_SIDE)), array('H', bytes(2 * GRID_SIDE * GRID_SIDE)), []
     for sector_index, sector_object in enumerate(SECTOR_OBJECTS):
         drawn, unresolved = drawn_quads_by_sector.get(sector_index, {}), (unresolved_quads_by_sector or {}).get(sector_index, {})
@@ -61,7 +61,7 @@ def synthetic_tile_groups(drawn_quads_by_sector, unresolved_quads_by_sector=None
                     x, y = sector_offset(sector_index)[0] + quad % SECTOR_SIDE, sector_offset(sector_index)[1] + quad // SECTOR_SIDE
                     target[y * GRID_SIDE + x] |= 1 << layer_index
         sectors.append(SectorLayerGroups(sector_object, sector_index + 2, sector_offset(sector_index), tuple(group.layer_index for group in groups), (),
-                                         tuple(groups), (), tuple((reasons_by_sector or {}).get(sector_index, ()))))
+                                         tuple(groups), (), tuple((transparency_unresolved_layers_by_sector or {}).get(sector_index, ()))))
     return TileLayerGroups(GRID_SIDE, GRID_SIDE, tuple(sectors), bits, unresolved_bits, quads_without_layer)
 
 
@@ -171,14 +171,13 @@ class TerrainLayerProgramTests(unittest.TestCase):
 
     def test_sector_selection_reasons_and_quads_without_a_layer_become_listed_gap_rows_naming_the_sector(self):
         groups = synthetic_tile_groups({0: {0: EVERY_QUAD}, 1: {0: EVERY_QUAD}, 2: {0: EVERY_QUAD}, 3: {0: (0, 1, 2)}},
-                                       reasons_by_sector={1: ('terrain-alpha-map-format-unported:8:7', 'terrain-quad-triangle-coverage-untraced:3')},
-                                       quads_without_layer=1)
+                                       transparency_unresolved_layers_by_sector={1: (3, 5)}, quads_without_layer=1)
         row, product = self.run_step([[layer_summary(0, TEXTURE, ALPHA_MAP)]], groups)
         self.assertEqual([(row['sourceIdentity'].get('object'), row['reason']) for row in product['gapRows']],
-                         [(SECTOR_OBJECTS[1], 'terrain-alpha-map-format-unported:8:7'), (SECTOR_OBJECTS[1], 'terrain-quad-triangle-coverage-untraced:3'),
+                         [(SECTOR_OBJECTS[1], 'terrain-layer-transparency-unresolved:3'), (SECTOR_OBJECTS[1], 'terrain-layer-transparency-unresolved:5'),
                           (None, 'terrain-quads-without-layer:1')])
         self.assertEqual(self.listing_of(product)['quadsWithoutLayer'], 1)
-        self.assertEqual((row['status'], row['reason']), ('gap', 'terrain-alpha-map-format-unported:8:7'))
+        self.assertEqual((row['status'], row['reason']), ('gap', 'terrain-layer-transparency-unresolved:3'))
         patterns = load_gap_reason_patterns()
         for gap_row in product['gapRows']:
             validate_gap_row(gap_row, patterns)

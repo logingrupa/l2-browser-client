@@ -7,7 +7,7 @@ from world.map_actor_properties import BITMAPS, actor_properties, decode_propert
 from world.native_terrain_sectors import native_terrain
 from world.raw_map_step import read_tile_map_lock_record
 from world.terrain_layer_selection_inputs import TEXTURE_CLASS, TEXTURE_TRANSPARENCY_FIELDS, read_layer_alpha_map
-from world.terrain_sector_layer_groups import SEAMLESS_EDGE_TURN_BITMAP, SEAMLESS_QUAD_VISIBILITY_BITMAP, tile_layer_groups
+from world.terrain_sector_layer_groups import AUTHORED_EDGE_TURN_BITMAP, AUTHORED_QUAD_VISIBILITY_BITMAP, tile_layer_groups
 from world.terrain_sector_layer_selection import TerrainSelectionLayer, valid_layer_prefix
 from world.terrain_sector_serialization import read_terrain_sector_serializations
 from world.tile_chunk_plan import read_locked_map_package
@@ -76,5 +76,5 @@ def locked_tile_selection_layers(tile, map_sources):
 
 def locked_tile_layer_groups(tile, map_sources):
     return tile_layer_groups(tile.native, read_terrain_sector_serializations(tile.package, tile.native), locked_tile_selection_layers(tile, map_sources),
-                             partial(read_layer_alpha_map, map_sources), tile.bitmap_words[SEAMLESS_QUAD_VISIBILITY_BITMAP],
-                             tile.bitmap_words[SEAMLESS_EDGE_TURN_BITMAP])
+                             partial(read_layer_alpha_map, map_sources), tile.bitmap_words[AUTHORED_QUAD_VISIBILITY_BITMAP],
+                             tile.bitmap_words[AUTHORED_EDGE_TURN_BITMAP])
