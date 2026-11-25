@@ -153,7 +153,7 @@ def export_bsp_player_view_fixtures(delivery_directory, output_directory=DEFAULT
 
 
 def main(arguments):
-    parser = argparse.ArgumentParser(description='Write the RM-42 BSP player-view frame outcome of every 20_20 surface into tests/fixtures/environment.')
+    parser = argparse.ArgumentParser(description='Write the RM-42 BSP player-view frame outcome of every surface of the captured map into tests/fixtures/environment.')
     parser.add_argument('--delivery-directory', required=True)
     parser.add_argument('--output-directory', default=str(DEFAULT_OUTPUT_DIRECTORY))
     options = parser.parse_args(arguments)
