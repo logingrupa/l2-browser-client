@@ -3,7 +3,8 @@ import { resolvedResult } from "../../../environment/model/lightmapRebuild/light
 import { rotatorVector } from "../../../environment/model/lightmapRebuild/rotatorVector";
 import { worldLightRadius } from "../../../environment/model/lightmapRebuild/worldLightRadius";
 import type { NativePlane } from "../../../environment/model/nativePlane";
-import { staticMeshLightSamplerEffect, type StaticMeshLightSampler, type StaticMeshOrdinaryLight } from "../../../environment/model/staticMeshOrdinaryLighting";
+import { lightSamplerForEffect, type LightSampler } from "../../../environment/model/lightSampleIntensity";
+import type { StaticMeshOrdinaryLight } from "../../../environment/model/staticMeshOrdinaryLighting";
 import type { StaticMeshLightList } from "./decodeHourlyLightingInputs";
 import { resolveLightActorColour } from "./lightActorColour";
 import type { LightActorRecords, TileLevelInfoRecord, TileLightActorRecord } from "./lightmapRebuildActors";
@@ -40,10 +41,10 @@ function lightOwner(actor: TileLightActorRecord): RebuildFieldOwner {
 
 const colourIsDark = (colour: NativePlane) => colour[0] === 0 && colour[1] === 0 && colour[2] === 0;
 
-function lightSampler(owner: RebuildFieldOwner): RebuildFieldResult<StaticMeshLightSampler> {
+function lightSampler(owner: RebuildFieldOwner): RebuildFieldResult<LightSampler> {
   const lightEffect = readByteField(owner, "LightEffect");
   if (lightEffect.status !== "resolved") return lightEffect;
-  const effect = staticMeshLightSamplerEffect(lightEffect.value);
+  const effect = lightSamplerForEffect(lightEffect.value);
   if (effect.status !== "resolved") return effect;
   const placement = allFieldsResolved({ position: readVectorField(owner, "Location"), lightRadius: readNumberField(owner, "LightRadius") });
   if (placement.status !== "resolved") return placement;
