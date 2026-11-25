@@ -1,6 +1,7 @@
 import type { Scene } from "@babylonjs/core/scene";
 import {
-  environmentColour, environmentLightPlane, environmentScale, skyLayerColour, type EnvironmentResult, type EnvironmentTransitionGap,
+  bspAmbientColour, environmentColour, environmentLightPlane, environmentScale, skyLayerColour, type BspAmbientResult, type EnvironmentResult,
+  type EnvironmentTransitionGap,
 } from "../../environment/model/nativeEnvironmentColours";
 import type { NativePlane } from "../../environment/model/nativePlane";
 import type { NativeEnvironmentTables } from "../../environment/model/nativeEnvironmentTypeTables";
@@ -41,7 +42,7 @@ export interface HourlyEnvironmentLighting {
   readonly staticMeshAmbient: EnvironmentResult<RgbBytes>;
   readonly staticMeshLight: EnvironmentResult<NativePlane>;
   readonly actorAmbient: EnvironmentResult<RgbBytes>;
-  readonly bspAmbient: EnvironmentResult<RgbBytes>;
+  readonly bspAmbient: BspAmbientResult;
 }
 
 export interface RunningWorldTimeOfDay {
@@ -79,7 +80,7 @@ const worldTimeOfDayUnprovidedGap: WorldTimeOfDayGap = { status: "gap", reason: 
   detail: "No world time of day was provided for this scene." };
 
 export function startWorldTimeOfDay(scene: Scene, timeTables: NativeTimeTablesExport, readRealSeconds: ReadRealSeconds): RunningWorldTimeOfDay {
-  const { setup, tables, skyBindings, fogRanges, fogSpeedSeconds } = timeTables;
+  const { setup, subLightCount, tables, skyBindings, fogRanges, fogSpeedSeconds } = timeTables;
   const manager = createNativeEnvironmentManager({ setup, loadedEnvironmentTypes: new Set(tables.keys()), readRealSeconds });
   const tick = scene.onBeforeRenderObservable.add(() => manager.tick(scene.getEngine().getDeltaTime() / millisecondsPerSecond));
   let disposed = false;
@@ -106,7 +107,7 @@ export function startWorldTimeOfDay(scene: Scene, timeTables: NativeTimeTablesEx
         terrainAmbient: environmentColour(tables, blend, "TerrainAmbient", hour), terrainLight: environmentLightPlane(tables, blend, "HSVTerrainLight", hour),
         staticMeshAmbient: environmentColour(tables, blend, "StaticMeshAmbient", hour),
         staticMeshLight: environmentLightPlane(tables, blend, "HSVStaticMeshLight", hour),
-        actorAmbient: environmentColour(tables, blend, "ActorAmbient", hour), bspAmbient: environmentColour(tables, blend, "BSPAmbient", hour) };
+        actorAmbient: environmentColour(tables, blend, "ActorAmbient", hour), bspAmbient: bspAmbientColour(tables, blend, subLightCount, hour) };
     },
     dispose() {
       if (disposed) return;

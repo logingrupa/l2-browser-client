@@ -56,6 +56,19 @@ export function environmentColour(tables: NativeEnvironmentTables, blend: Native
   return section === getEnvColorTracedSection ? getEnvColor(blend, sampleType, hour) : settledEnvironmentValue(blend, sampleType, mixBytes);
 }
 
+export const bspAmbientSubLightsUnportedReason = "bsp-ambient-sub-lights-unported";
+export const environmentSubLightCountUnstagedReason = "environment-sub-light-count-unstaged";
+
+export type BspAmbientGapReason = typeof bspAmbientSubLightsUnportedReason | typeof environmentSubLightCountUnstagedReason;
+export type BspAmbientResult = EnvironmentResult<RgbBytes, BspAmbientGapReason>;
+export type SubLightCount = { readonly status: "staged"; readonly count: number } | { readonly status: "unstaged" };
+
+export function bspAmbientColour(tables: NativeEnvironmentTables, blend: NativeEnvironmentBlend, subLightCount: SubLightCount, hour: number): BspAmbientResult {
+  if (subLightCount.status === "unstaged") return { status: "unresolved", reason: environmentSubLightCountUnstagedReason };
+  if (subLightCount.count > 0) return { status: "unresolved", reason: bspAmbientSubLightsUnportedReason };
+  return environmentColour(tables, blend, getEnvColorTracedSection, hour);
+}
+
 export function skyLayerColour(tables: NativeEnvironmentTables, blend: NativeEnvironmentBlend, section: SkyLayerColourSection,
   hour: number): EnvironmentResult<RgbBytes, "sky-layer-start-colour-unresolved"> {
   const result = settledEnvironmentValue(blend, environmentType => sampleColour(tables, environmentType, section, hour),

@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import fixturesText from "../fixtures/environment/bsp-sun-pass-rm33-fixtures.json?raw";
 import {
-  environmentColour, environmentColourTransitionReason, environmentTransitionFieldWritersReason,
+  bspAmbientColour, bspAmbientSubLightsUnportedReason, environmentColour, environmentColourTransitionReason, environmentSubLightCountUnstagedReason,
+  environmentTransitionFieldWritersReason,
 } from "../../src/environment/model/nativeEnvironmentColours";
 import { untracedTransitionFields, type NativeEnvironmentBlend } from "../../src/environment/model/nativeEnvironmentManager";
 import { LIGHTING_CONSTANTS } from "../../src/materials/ue2/model/constants/lightingConstants";
 import { readDayNightLoadedTables } from "../support/dayNightFixtures";
+import { installedSubLightCount } from "../support/worldTimeOfDayFixture";
 
 interface BspAmbientRow {
   readonly scenario: string;
@@ -50,5 +52,13 @@ describe("GetBSPAmbientColor 0x10516d20 through GetEnvColor 0x10515a70 (RM-33)",
     expect(environmentColour(tables, untraced, "BSPAmbient", transition.hour)).toEqual({ status: "unresolved", reason: environmentTransitionFieldWritersReason });
     expect(environmentColour(tables, tracedBlend(transition), "SkyBoxColor", transition.hour)).toEqual({ status: "unresolved", reason: environmentColourTransitionReason });
     expect(environmentTransitionFieldWritersReason).toBe("env-transition-field-writers-untraced");
+  });
+
+  it("takes the GetEnvColor result with the installed SubLightNum 0 and refuses SubLights or an unstaged count by name", () => {
+    const row = settledRows[0]!, blend = tracedBlend(row);
+    expect(bspAmbientColour(tables, blend, installedSubLightCount, row.hour)).toEqual({ status: "resolved", value: row.rgb });
+    expect(installedSubLightCount).toEqual({ status: "staged", count: 0 });
+    expect(bspAmbientColour(tables, blend, { status: "staged", count: 1 }, row.hour)).toEqual({ status: "unresolved", reason: bspAmbientSubLightsUnportedReason });
+    expect(bspAmbientColour(tables, blend, { status: "unstaged" }, row.hour)).toEqual({ status: "unresolved", reason: environmentSubLightCountUnstagedReason });
   });
 });

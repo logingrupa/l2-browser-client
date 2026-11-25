@@ -28,7 +28,6 @@ export interface BspSectionDraw {
   readonly reasons: readonly string[];
 }
 
-export const bspAmbientSamplerUnreplayedReason = "bsp-ambient-sampler-unreplayed";
 export const renderSectionOutsidePayloadReason = "lighting-render-section-outside-payload";
 
 type DrawnSectionPlan = Exclude<LightmapSectionPlan, { kind: "gap" }>;
@@ -73,7 +72,6 @@ export function planBspSectionDraw(loaded: LoadedNativeMaterial, stagePlan: Comp
   const stageDraws = wrapperDraws || rootChainHoldsColourModifier(stagePlan);
   const reasons = [...(sunAffect.status === "gap" ? [sunAffect.reason] : []),
     ...(rawSetDraws && stagePlan.blend.twoSidedGap !== null ? [stagePlan.blend.twoSidedGap] : []),
-    ...(wrapperDraws ? [bspAmbientSamplerUnreplayedReason] : []),
     ...(stageDraws && operation.operation === "global-modulation" && plan.kind === "unlit" ? [operation.reason] : [])];
   return { sunNodes, nodeSets, indexRuns: nodeSets.length === 1 ? [] : indexRunsOf(ranges),
     wrappedSunNodes: wrapperDraws && sunAffect.status === "placed" ? sunAffect.sunAffectedNodes : [], reasons };

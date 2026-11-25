@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { NativeTimeTablesFormatError, parseNativeTimeTables } from "../../src/environment/parseNativeTimeTables";
 import { readDayNightLoadedTables } from "../support/dayNightFixtures";
 import {
-  shippedEnvironmentFogRanges, shippedEnvironmentSetup, shippedFogSpeedSeconds, shippedSkyBindings, timeTablesDocument,
+  installedSubLightCount, shippedEnvironmentFogRanges, shippedEnvironmentSetup, shippedFogSpeedSeconds, shippedSkyBindings, timeTablesDocument,
 } from "../support/worldTimeOfDayFixture";
 
 type TimeTablesDocument = ReturnType<typeof timeTablesDocument>;
@@ -25,9 +25,16 @@ describe("parseNativeTimeTables", () => {
     expect(parsed.timeTables.tables).toEqual(readDayNightLoadedTables());
     expect([...parsed.timeTables.tables.keys()]).toEqual([0, 1, 2, 3]);
     expect(parsed.timeTables.setup).toEqual(shippedEnvironmentSetup);
+    expect(parsed.timeTables.subLightCount).toEqual(installedSubLightCount);
     expect(parsed.timeTables.skyBindings).toEqual(shippedSkyBindings);
     expect(parsed.timeTables.fogRanges).toEqual(shippedEnvironmentFogRanges);
     expect(parsed.timeTables.fogSpeedSeconds).toBe(shippedFogSpeedSeconds);
+  });
+
+  it("names the SubLightNum of an Env config staged before RM-33 unstaged", () => {
+    const document = changedDocument(changed => { delete (changed.setup.values as { SubLightNum?: unknown }).SubLightNum; });
+    const parsed = parseNativeTimeTables(document);
+    expect(parsed.status === "complete" ? parsed.timeTables.subLightCount : null).toEqual({ status: "unstaged" });
   });
 
   it("takes the GL2FogSpeed image value 15 when Env.int [FOG] has no FogSpeed key", () => {
@@ -70,6 +77,8 @@ describe("parseNativeTimeTables", () => {
     ["a cloud count that differs from the bindings", (document: TimeTablesDocument) => { document.setup.bindings.NumCloudColor.value = 2; },
       /lists 3 CLOUD bindings for NumCloudColor 2/],
     ["an IsClock that is not a boolean", (document: TimeTablesDocument) => { document.setup.values.IsClock.value = 1; }, /IsClock is not a boolean/],
+    ["a SubLightNum that is not an integer", (document: TimeTablesDocument) => { document.setup.values.SubLightNum.value = 0.5; }, /SubLightNum is not an integer/],
+    ["a negative SubLightNum", (document: TimeTablesDocument) => { document.setup.values.SubLightNum.value = -1; }, /SubLightNum -1 is negative/],
   ])("refuses %s", (_label, change, message) => {
     expect(() => parseNativeTimeTables(changedDocument(change))).toThrow(NativeTimeTablesFormatError);
     expect(() => parseNativeTimeTables(changedDocument(change))).toThrow(message);

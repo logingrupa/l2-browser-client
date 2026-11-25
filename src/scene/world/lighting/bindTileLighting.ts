@@ -12,7 +12,7 @@ import {
 } from "../../../materials/ue2/babylon/samplerTextures";
 import { TEXTURE_SAMPLING_CONSTANTS } from "../../../materials/ue2/model/constants/textureSamplingConstants";
 import type { LightmapColourOperation } from "../../../environment/model/nativeDrawLightingStates";
-import type { EnvironmentResult } from "../../../environment/model/nativeEnvironmentColours";
+import type { BspAmbientResult } from "../../../environment/model/nativeEnvironmentColours";
 import type { RgbBytes } from "../../../environment/model/sampleNativeTimeTables";
 import type { DrawCullMode, SceneCullMode } from "../../../shared/drawCullMode";
 import { cameraSceneCullMode } from "../bspVisibility/babylonTileVisibilityTargets";
@@ -54,7 +54,7 @@ export interface TileLightingSettings {
   readonly levelSeconds: () => number;
   readonly fog: () => FogState;
   readonly visibility: TileLightingVisibility | null;
-  readonly bspAmbient: () => EnvironmentResult<RgbBytes>;
+  readonly bspAmbient: () => BspAmbientResult;
   readonly loadProgram: (materialId: string, signal: AbortSignal) => Promise<LoadedNativeMaterial>;
   readonly rebuildEnvironment: () => RebuildLightEnvironment;
   readonly composeRebuiltLightmap: (request: RebuiltLightmapRequest) => Promise<RebuiltLightmapResult>;
@@ -108,7 +108,7 @@ export interface TileLightingInspection {
   readonly gap: null;
   readonly sourceSha256: string;
   readonly environment: WorldEnvironmentSample;
-  readonly bspAmbient: EnvironmentResult<RgbBytes>;
+  readonly bspAmbient: BspAmbientResult;
   readonly lightmapHourGap: string | null;
   readonly fog: FogState;
   readonly sectionCount: number;
@@ -220,7 +220,7 @@ function applyPreparedSections(prepared: readonly PreparedSection[]): BoundSecti
   return prepared.map(({ section }) => section);
 }
 
-function applyNodeSetDraw(bound: BoundNodeSetMaterial, sceneCull: SceneCullMode | null, bspAmbient: EnvironmentResult<RgbBytes>): void {
+function applyNodeSetDraw(bound: BoundNodeSetMaterial, sceneCull: SceneCullMode | null, bspAmbient: BspAmbientResult): void {
   const { nodeSet, nativeMaterial } = bound;
   if (nodeSet.cullsWithScene && sceneCull !== null && bound.appliedCull !== sceneCull) {
     nativeMaterial.setDrawCull(sceneCull);

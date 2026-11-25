@@ -1,4 +1,6 @@
+import { readFileSync } from "node:fs";
 import type { Scene } from "@babylonjs/core/scene";
+import type { SubLightCount } from "../../src/environment/model/nativeEnvironmentColours";
 import type { NativeEnvironmentSetup } from "../../src/environment/model/nativeEnvironmentManager";
 import type { NativeEnvironmentTables, NativeEnvironmentTypeTables } from "../../src/environment/model/nativeEnvironmentTypeTables";
 import type { ReadRealSeconds } from "../../src/environment/model/nativeTimeClock";
@@ -22,8 +24,12 @@ export const shippedEnvironmentFogRanges: EnvironmentFogRanges = { startRanges: 
 
 export const shippedFogSpeedSeconds = 1;
 
+export const installedSubLightCount: SubLightCount = { status: "staged",
+  count: (JSON.parse(readFileSync(new URL("../fixtures/environment/bsp-sun-pass-rm33-fixtures.json", import.meta.url), "utf8")) as { readonly installedSubLightCount: number }).installedSubLightCount };
+
 export function dayNightTimeTables(setup: NativeEnvironmentSetup = shippedEnvironmentSetup): NativeTimeTablesExport {
-  return { setup, tables: readDayNightLoadedTables(), skyBindings: shippedSkyBindings, fogRanges: shippedEnvironmentFogRanges, fogSpeedSeconds: shippedFogSpeedSeconds };
+  return { setup, subLightCount: installedSubLightCount, tables: readDayNightLoadedTables(), skyBindings: shippedSkyBindings, fogRanges: shippedEnvironmentFogRanges,
+    fogSpeedSeconds: shippedFogSpeedSeconds };
 }
 
 export function provideDayNightTimeOfDay(scene: Scene, readRealSeconds: ReadRealSeconds = () => 0,
@@ -63,7 +69,8 @@ export function timeTablesDocument(tables: NativeEnvironmentTables = readDayNigh
     schemaVersion: 2, kind: "native-environment-time-tables", rules: { path: "recipes/world/environment-native-rules.json", canonicalSha256: "c".repeat(64) },
     setup: { file: "Env.int", section: "EnvSetup",
       values: { IsClock: setting("IsClock", setup.isClock), TimeRatio: setting("TimeRatio", setup.timeRatio), StartTime: setting("StartTime", setup.startTimeHours),
-        ShadowTick: setting("ShadowTick", setup.shadowTickHours), SlopeSunAngle: setting("SlopeSunAngle", setup.slopeSunAngleDegrees), TimeEnvFileNum: setting("TimeEnvFileNum", tables.size) },
+        ShadowTick: setting("ShadowTick", setup.shadowTickHours), SlopeSunAngle: setting("SlopeSunAngle", setup.slopeSunAngleDegrees),
+        SubLightNum: setting("SubLightNum", installedSubLightCount.status === "staged" ? installedSubLightCount.count : null), TimeEnvFileNum: setting("TimeEnvFileNum", tables.size) },
       bindings: { SKYBOX: setting("SKYBOX", "SkybackgroundColor"), HAZERING: setting("HAZERING", "HazeRing_Final"), NumCloudColor: setting("NumCloudColor", 3),
         CLOUD: ["Cloud_Final", "StarField_Final01", "StarField_Final02"].map((objectName, index) => ({ index: index + 1, ...setting(`CLOUD${index + 1}`, objectName) })) },
       timeEnvironmentFiles: [...tables.keys()].map((environmentType, index) => ({ index, ...setting(`TimeEnvFileName${index}`, `timeenv${environmentType}.int`) })),

@@ -217,7 +217,7 @@ async function openTileAndReadLighting(page: Page, screenshotName: string) {
   expect(wrapped.length, "a ZoneInfo40 section takes the sun-zone BSPAmbient stage").toBeGreaterThan(0);
   for (const section of wrapped) {
     expect(section.sunNodes).not.toBe("no-node");
-    expect(section.reasons).toEqual(expect.arrayContaining(["bsp-ambient-sampler-unreplayed"]));
+    expect(section.reasons).not.toContain("bsp-ambient-sampler-unreplayed");
   }
   for (const section of compiled) {
     if (((section.sectionPolyFlags ?? 0) & rm31Fixtures.drawCullNoneFlags.value) !== 0) {

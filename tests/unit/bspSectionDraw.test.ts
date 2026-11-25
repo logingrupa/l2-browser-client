@@ -11,7 +11,7 @@ import { parseMaterialProgram } from "../../src/materials/ue2/model/materialProg
 import { compileMaterialStagePlan, type CompiledMaterialStagePlan } from "../../src/materials/ue2/model/stagePlan";
 import { BSP_DRAW_CULL_CONSTANTS } from "../../src/scene/world/bspVisibility/core/bspDrawCullMode";
 import {
-  bspAmbientSamplerUnreplayedReason, planBspSectionDraw, type BspSectionDraw, renderSectionOutsidePayloadReason,
+  planBspSectionDraw, type BspSectionDraw, renderSectionOutsidePayloadReason,
 } from "../../src/scene/world/lighting/bspSectionDraw";
 import type { LightmapSectionPlan } from "../../src/scene/world/lighting/tileLightmapSections";
 import { hourlyEnvironmentAt } from "../support/hourlyLightingInputsFixture";
@@ -84,7 +84,7 @@ describe("BSP section draw (RM-31)", () => {
     const sunDraw = drawOf(twoSidedShader(), sectionPlan(0, [0, 1], 2));
     expect(sunDraw).toMatchObject({ sunNodes: "every-node", wrappedSunNodes: [0, 1] });
     expect(onlyNodeSet(sunDraw)).toMatchObject({ sunZone: true, cullsWithScene: true, options: { colourModifierStage: { modulation: "modulate2x", sunZoneAmbient: true } } });
-    expect(sunDraw.reasons).toContain(bspAmbientSamplerUnreplayedReason);
+    expect(sunDraw.reasons).toEqual(["d3d-device-live-state"]);
   });
 
   it("names the unnamed Shader TwoSided gate bit while a bare Shader section keeps its own TwoSided, not once the wrapper wipes it in every node", () => {
@@ -100,7 +100,7 @@ describe("BSP section draw (RM-31)", () => {
       { sunZone: false, cullsWithScene: false, nodes: [0, 3], options: { cull: "none", colourModifierStage: { sunZoneAmbient: false } } }]);
     expect(mixed.indexRuns).toEqual([{ nodeSet: 1, firstIndex: 0, indexCount: 6 }, { nodeSet: 0, firstIndex: 6, indexCount: 12 },
       { nodeSet: 1, firstIndex: 18, indexCount: 6 }]);
-    expect(mixed.reasons).toEqual(expect.arrayContaining([shaderTwoSidedGateUnnamedReason, bspAmbientSamplerUnreplayedReason]));
+    expect(mixed.reasons).toEqual([shaderTwoSidedGateUnnamedReason, "d3d-device-live-state"]);
   });
 
   it("splits a mixed ColorModifier-rooted section into node sets that differ only in cull, with no wrapper stage", () => {

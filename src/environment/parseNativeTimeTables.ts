@@ -1,5 +1,6 @@
 import { FOG_CONSTANTS } from "../materials/ue2/model/constants/fogConstants";
 import { FOG_RANGE_SLOT_COUNT, type EnvironmentFogRanges } from "../materials/ue2/model/fog";
+import type { SubLightCount } from "./model/nativeEnvironmentColours";
 import type { NativeEnvironmentSetup } from "./model/nativeEnvironmentManager";
 import {
   blackStartColourSections, hsvLightSections, scaleSections, skyLayerColourSections,
@@ -15,6 +16,7 @@ export interface SkyEnvironmentBinding {
 
 export interface NativeTimeTablesExport {
   readonly setup: NativeEnvironmentSetup;
+  readonly subLightCount: SubLightCount;
   readonly tables: NativeEnvironmentTables;
   readonly skyBindings: readonly SkyEnvironmentBinding[];
   readonly fogRanges: EnvironmentFogRanges;
@@ -86,6 +88,14 @@ function readSetup(setup: JsonRecord): NativeEnvironmentSetup {
     startTimeHours: requireFiniteNumber(settingValue(values.StartTime, "setup StartTime"), "setup StartTime"),
     shadowTickHours: requireFiniteNumber(settingValue(values.ShadowTick, "setup ShadowTick"), "setup ShadowTick"),
     slopeSunAngleDegrees: requireFiniteNumber(settingValue(values.SlopeSunAngle, "setup SlopeSunAngle"), "setup SlopeSunAngle") };
+}
+
+function readSubLightCount(setup: JsonRecord): SubLightCount {
+  const values = requireRecord(setup.values, "setup values");
+  if (values.SubLightNum === undefined) return { status: "unstaged" };
+  const count = requireSafeInteger(settingValue(values.SubLightNum, "setup SubLightNum"), "setup SubLightNum");
+  requireTimeTables(count >= 0, `setup SubLightNum ${count} is negative.`);
+  return { status: "staged", count };
 }
 
 function bindingObjectName(setting: unknown, label: string): string {
@@ -190,6 +200,6 @@ export function parseNativeTimeTables(document: unknown): NativeTimeTablesParse 
   requireTimeTables(root.typedComplete === (unresolved.length === 0), "typedComplete disagrees with the unresolved list.");
   if (unresolved.length > 0) return { status: "incomplete", unresolved: unresolved as string[] };
   const setup = requireRecord(root.setup, "setup");
-  return { status: "complete", timeTables: { setup: readSetup(setup), tables: readEnvironmentTables(requireList(root.environmentTypes, "environmentTypes")),
+  return { status: "complete", timeTables: { setup: readSetup(setup), subLightCount: readSubLightCount(setup), tables: readEnvironmentTables(requireList(root.environmentTypes, "environmentTypes")),
     skyBindings: readSkyBindings(setup), fogRanges: readFogRanges(setup), fogSpeedSeconds: readFogSpeedSeconds(setup) } };
 }
