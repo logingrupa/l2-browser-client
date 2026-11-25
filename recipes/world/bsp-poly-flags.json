@@ -38,7 +38,15 @@
     "showFlagTestAddress": "0x1068b676",
     "skipBranchAddress": "0x1068b680",
     "normalPlayShowFlags": 860669964,
-    "normalPlayShowFlagsStoreAddresses": ["0x105c80e0", "0x10763ae9"]
+    "normalPlayShowFlagsStoreAddresses": ["0x105c80e0", "0x10763ae9"],
+    "routeExits": [
+      {"surfaceFlag": 128, "testAddress": "0x1068a0df", "conditionAddresses": []},
+      {"surfaceFlag": 524288, "testAddress": "0x1068a4d7", "conditionAddresses": ["0x1068a4cf", "0x1068a4e8", "0x1068a4f0"]},
+      {"surfaceFlag": 536870912, "testAddress": "0x1068a669", "conditionAddresses": []},
+      {"surfaceFlag": 67108864, "testAddress": "0x1068a7ab", "conditionAddresses": ["0x1068a79f"]},
+      {"surfaceFlag": 134217728, "testAddress": "0x1068adf3", "conditionAddresses": ["0x1068ae03"]},
+      {"surfaceFlag": 1024, "testAddress": "0x1068b351", "conditionAddresses": ["0x1068b363"]}
+    ]
   },
   "rules": [
     {

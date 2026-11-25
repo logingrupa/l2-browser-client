@@ -11,7 +11,7 @@ from native_catalog.ue2 import FormatError
 from support.level_model_fixture import build_synthetic_level_model, square_points, synthetic_polygon
 from synthetic_class_scripts import scratch_work_root
 from world.bsp_chunk_geometry import BSP_POLY_FLAGS_PATH, build_chunk_sections, drawn_node_indices, load_bsp_poly_flags, unsigned_flags
-from world.bsp_step import BspGapRows, chunk_grid_pieces
+from world.bsp_step import BspGapRows, add_untraced_show_flag_route_gaps, chunk_grid_pieces
 from world.raw_map_step import read_tile_map_lock_record
 from world.static_placement_plan import ChunkRectangle
 
@@ -21,6 +21,11 @@ NORMAL_PLAY_SHOW_FLAGS = 0x334cc80c
 VIEW_ACTOR_SHOW_FLAGS = 0x33c6844d
 SEA_FLOOR_SURFACE_FLAGS = 0x0040a000
 SEA_WATER_SURFACE_FLAGS = 0x00088028
+HIDDEN_WATER_SURFACE_FLAGS = 0x0008a000
+WATER_ROUTE_FLAG = 0x00080000
+MIRROR_ROUTE_FLAG = 0x20000000
+ANTIPORTAL_ROUTE_FLAG = 0x08000000
+AUTO_V_PAN_ROUTE_FLAG = 0x00000400
 UNLIT_FLAG = 0x00400000
 MATERIAL = 'SyntheticTextures.Floor'
 RECTANGLES = [ChunkRectangle('chunk-0-0', (0.0, 0.0), (1024.0, 1024.0)), ChunkRectangle('chunk-1-0', (1024.0, 0.0), (2048.0, 1024.0))]
@@ -46,17 +51,30 @@ class NormalPlayShowFlagRuleTests(unittest.TestCase):
                          ('0x10689fd0', '0x1068b692', '0x1068b676', '0x1068b680'))
         self.assertEqual(rule['normalPlayShowFlagsStoreAddresses'], ['0x105c80e0', '0x10763ae9'])
         self.assertEqual((rule['source']['item'], rule['source']['sha256'][:8], rule['source']['manifestSha256'][:8]), ('RM-41', 'ff6f2d0a', '3ffbbc12'))
-        self.assertTrue(load_bsp_poly_flags().visual_skip_mask & PLAYER_VIEW_HIDDEN_SURFACE_FLAG)
+        self.assertEqual(load_bsp_poly_flags().show_flag_skip.surface_flag, PLAYER_VIEW_HIDDEN_SURFACE_FLAG)
+        self.assertFalse(load_bsp_poly_flags().visual_skip_mask & PLAYER_VIEW_HIDDEN_SURFACE_FLAG)
+
+    def test_the_recipe_pins_every_process_node_route_that_leaves_before_the_0x2000_test(self):
+        exits = [(row['surfaceFlag'], row['testAddress'], row['conditionAddresses']) for row in recipe_document()['normalPlayShowFlagSkip']['routeExits']]
+        self.assertEqual(exits, [(0x80, '0x1068a0df', []), (WATER_ROUTE_FLAG, '0x1068a4d7', ['0x1068a4cf', '0x1068a4e8', '0x1068a4f0']),
+                                 (MIRROR_ROUTE_FLAG, '0x1068a669', []), (0x04000000, '0x1068a7ab', ['0x1068a79f']),
+                                 (ANTIPORTAL_ROUTE_FLAG, '0x1068adf3', ['0x1068ae03']), (AUTO_V_PAN_ROUTE_FLAG, '0x1068b351', ['0x1068b363'])])
+        show_flag_skip = load_bsp_poly_flags().show_flag_skip
+        self.assertEqual(show_flag_skip.route_exit_mask, 0x80 | WATER_ROUTE_FLAG | MIRROR_ROUTE_FLAG | 0x04000000 | ANTIPORTAL_ROUTE_FLAG | AUTO_V_PAN_ROUTE_FLAG)
+        self.assertEqual(show_flag_skip.conditional_route_exit_flags, (WATER_ROUTE_FLAG, 0x04000000, ANTIPORTAL_ROUTE_FLAG, AUTO_V_PAN_ROUTE_FLAG))
 
     def test_show_flags_without_bit_0x800_keep_raw_flag_0x2000_drawn(self):
         document = recipe_document()
         document['normalPlayShowFlagSkip']['normalPlayShowFlags'] = VIEW_ACTOR_SHOW_FLAGS
         flags = load_bsp_poly_flags(self.write_recipe(document))
-        self.assertFalse(flags.visual_skip_mask & PLAYER_VIEW_HIDDEN_SURFACE_FLAG)
-        self.assertEqual(flags.visual_skip_mask | PLAYER_VIEW_HIDDEN_SURFACE_FLAG, load_bsp_poly_flags().visual_skip_mask)
+        self.assertEqual(flags._replace(show_flag_skip=flags.show_flag_skip._replace(surface_flag=PLAYER_VIEW_HIDDEN_SURFACE_FLAG)), load_bsp_poly_flags())
+        model = build_synthetic_level_model([synthetic_polygon(square_points(0, 0, 100), surface_flags=SEA_FLOOR_SURFACE_FLAGS)])
+        self.assertEqual(drawn_node_indices(model, flags, frozenset()), [0])
 
     def test_a_rule_missing_a_field_or_with_a_malformed_address_is_refused(self):
-        for field, value in (('showFlag', None), ('skipBranchAddress', '1068b680'), ('normalPlayShowFlagsStoreAddresses', [])):
+        repeated_exit = recipe_document()['normalPlayShowFlagSkip']['routeExits'][:1] * 2
+        for field, value in (('showFlag', None), ('skipBranchAddress', '1068b680'), ('normalPlayShowFlagsStoreAddresses', []), ('routeExits', []),
+                             ('routeExits', [{'surfaceFlag': 128, 'testAddress': '0x1068a0df'}]), ('routeExits', repeated_exit)):
             document = recipe_document()
             if value is None:
                 del document['normalPlayShowFlagSkip'][field]
@@ -72,6 +90,29 @@ class ShowFlagSkippedNodeTests(unittest.TestCase):
                     synthetic_polygon(square_points(200, 0, 100), surface_flags=SEA_WATER_SURFACE_FLAGS),
                     synthetic_polygon(square_points(400, 0, 100), surface_flags=SEA_FLOOR_SURFACE_FLAGS & ~PLAYER_VIEW_HIDDEN_SURFACE_FLAG)]
         self.assertEqual(drawn_node_indices(build_synthetic_level_model(polygons), load_bsp_poly_flags(), frozenset()), [1, 2])
+
+    def test_a_hidden_water_surface_stays_on_the_sea_water_route_and_names_its_untraced_route_in_a_gap_row(self):
+        polygons = [synthetic_polygon(square_points(0, 0, 100), surface_flags=SEA_WATER_SURFACE_FLAGS),
+                    synthetic_polygon(square_points(200, 0, 100), surface_flags=HIDDEN_WATER_SURFACE_FLAGS)]
+        model, flags = build_synthetic_level_model(polygons), load_bsp_poly_flags()
+        drawn = drawn_node_indices(model, flags, frozenset())
+        gaps = BspGapRows('00_00', {'path': 'maps/00_00.unr', 'sha256': '0' * 64}, '')
+        add_untraced_show_flag_route_gaps(model, PACKAGE, drawn, flags, gaps)
+        self.assertEqual(drawn, [0, 1])
+        self.assertEqual([(row['status'], row['reason'], row['sourceIdentity']['object']) for row in gaps.rows()],
+                         [('gap', 'bsp-show-flag-route-untraced:0x00080000', '00_00.Brush5')])
+
+    def test_a_mirror_surface_with_0x2000_draws_without_a_gap_and_conditional_routes_each_name_their_flag(self):
+        polygons = [synthetic_polygon(square_points(0, 0, 100), surface_flags=MIRROR_ROUTE_FLAG | PLAYER_VIEW_HIDDEN_SURFACE_FLAG),
+                    synthetic_polygon(square_points(200, 0, 100), surface_flags=ANTIPORTAL_ROUTE_FLAG | PLAYER_VIEW_HIDDEN_SURFACE_FLAG),
+                    synthetic_polygon(square_points(400, 0, 100), surface_flags=AUTO_V_PAN_ROUTE_FLAG | PLAYER_VIEW_HIDDEN_SURFACE_FLAG),
+                    synthetic_polygon(square_points(600, 0, 100), surface_flags=ANTIPORTAL_ROUTE_FLAG)]
+        model, flags = build_synthetic_level_model(polygons), load_bsp_poly_flags()
+        drawn = drawn_node_indices(model, flags, frozenset())
+        gaps = BspGapRows('00_00', {'path': 'maps/00_00.unr', 'sha256': '0' * 64}, '')
+        add_untraced_show_flag_route_gaps(model, PACKAGE, drawn, flags, gaps)
+        self.assertEqual(drawn, [0, 1, 2, 3])
+        self.assertEqual([row['reason'] for row in gaps.rows()], ['bsp-show-flag-route-untraced:0x00000400', 'bsp-show-flag-route-untraced:0x08000000'])
 
     def test_a_node_spanning_two_chunks_is_skipped_before_splitting_and_a_drawn_one_keeps_its_surface_flags_in_every_piece(self):
         spanning = square_points(900, 100, 300)
@@ -101,7 +142,7 @@ class RealClientShowFlagSkipTests(unittest.TestCase):
         class_defaults = reference_class_defaults(self, f'show-flag-{tile_id}-')
         sky_zones = sky_zone_indices(read_level_zones(package, level, class_defaults, reference_client_class_chains(class_defaults)))
         flags = load_bsp_poly_flags()
-        without_show_flag_skip = flags._replace(visual_skip_mask=flags.visual_skip_mask & ~PLAYER_VIEW_HIDDEN_SURFACE_FLAG)
+        without_show_flag_skip = flags._replace(show_flag_skip=flags.show_flag_skip._replace(surface_flag=0))
         return level.model, drawn_node_indices(level.model, flags, sky_zones), drawn_node_indices(level.model, without_show_flag_skip, sky_zones)
 
     def test_15_22_skips_the_brush5_sea_floor_node_58_and_draws_the_sea_node_59(self):

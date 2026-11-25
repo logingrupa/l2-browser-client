@@ -11,7 +11,8 @@ from native_store.store_file_publish import publish_store_files
 from native_store.store_paths import lane_store_root, lane_work_root
 from native_store.unit_ledger import RECEIPT_RECORD_NAME, UnitLedger, locked_input_records
 from world.bsp_chunk_geometry import (BspPolygonError, build_chunk_sections, chunk_bsp_glb, chunk_bsp_record, drawn_node_indices,
-                                      fan_triangle_indices, load_bsp_poly_flags, node_source_polygon, poly_flags_recipe_sha256)
+                                      fan_triangle_indices, load_bsp_poly_flags, node_source_polygon, poly_flags_recipe_sha256,
+                                      untraced_show_flag_route_exits)
 from world.bsp_chunk_pieces import chunk_grid, clip_node_to_chunk_grid
 from world.bsp_lightmaps import lightmap_texture_of_record, read_bsp_lightmaps
 from world.bsp_material_mapping_size import surface_material_identities
@@ -37,6 +38,7 @@ BSP_CHUNKS_PRODUCT_NAME = 'bsp-chunks.json'
 CHUNK_BSP_FOLDER = 'native-tile-chunk-bsp'
 CHUNK_BSP_RESOURCE_NAME = 'bsp.glb'
 BSP_NODE_OUTSIDE_CHUNK_GRID_REASON = 'bsp-node-outside-chunk-grid'
+BSP_SHOW_FLAG_ROUTE_UNTRACED_REASON_PREFIX = 'bsp-show-flag-route-untraced:'
 RAW_MANIFEST_PRODUCT_NAME = 'manifest.json'
 
 
@@ -115,6 +117,12 @@ def has_drawable_winding(model, package, index, gaps):
         gaps.add(FAILED_STATUS, conversion_failure_reason(error), node_brush_actor_name(model, package, index))
         return False
     return True
+
+
+def add_untraced_show_flag_route_gaps(model, package, node_indices, flags, gaps):
+    for index in node_indices:
+        for route_flag in untraced_show_flag_route_exits(model, model.nodes[index], flags):
+            gaps.add(GAP_STATUS, f'{BSP_SHOW_FLAG_ROUTE_UNTRACED_REASON_PREFIX}{route_flag:#010x}', node_brush_actor_name(model, package, index))
 
 
 def chunk_grid_pieces(model, package, node_indices, rectangles, gaps):
@@ -204,6 +212,7 @@ def run_bsp_step(project_root, client_root, tile_id):
     gaps, flags, sky_zones = BspGapRows(tile_id, source_identity, receipt_evidence), load_bsp_poly_flags(), sky_zone_indices(zones)
     outdoor_zones = outdoor_zone_indices(zones)
     drawn = drawn_node_indices(level.model, flags, sky_zones)
+    add_untraced_show_flag_route_gaps(level.model, package, drawn, flags, gaps)
     pieces_by_chunk = chunk_grid_pieces(level.model, package, drawn, rectangles, gaps)
     used_identities = {identities[level.model.nodes[piece.node].i_surf] for pieces in pieces_by_chunk.values() for piece in pieces}
     sources = world_material_sources(client, project_root)

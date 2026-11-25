@@ -16,7 +16,8 @@ BSP_POLY_FLAGS_PATH = Path(__file__).resolve().parents[2] / 'recipes' / 'world' 
 BSP_POLY_FLAGS_SCHEMA_VERSION = 2
 BSP_POLY_FLAG_FIELDS = frozenset({'name', 'value', 'sourcePath', 'sourceLine', 'visual', 'diagnostic'})
 SHOW_FLAG_SKIP_FIELDS = frozenset({'source', 'function', 'address', 'surfaceFlag', 'surfaceFlagTestAddress', 'showFlag', 'showFlagTestAddress',
-                                   'skipBranchAddress', 'normalPlayShowFlags', 'normalPlayShowFlagsStoreAddresses'})
+                                   'skipBranchAddress', 'normalPlayShowFlags', 'normalPlayShowFlagsStoreAddresses', 'routeExits'})
+ROUTE_EXIT_FIELDS = frozenset({'surfaceFlag', 'testAddress', 'conditionAddresses'})
 ENGINE_ADDRESS_PATTERN = re.compile(r'0x[0-9a-f]{8}')
 VISUAL_SKIP = 'skip'
 VISUAL_DRAW = 'draw'
@@ -36,9 +37,16 @@ class BspPolygonError(FormatError):
     pass
 
 
+class ShowFlagSkip(NamedTuple):
+    surface_flag: int
+    route_exit_mask: int
+    conditional_route_exit_flags: tuple
+
+
 class BspPolyFlags(NamedTuple):
     visual_skip_mask: int
     unlit_mask: int
+    show_flag_skip: ShowFlagSkip
 
 
 class BspSectionKey(NamedTuple):
@@ -69,21 +77,35 @@ def is_engine_address(value):
     return isinstance(value, str) and ENGINE_ADDRESS_PATTERN.fullmatch(value) is not None
 
 
-def normal_play_show_flag_skip_mask(rule, path):
+def is_engine_address_list(value):
+    return isinstance(value, list) and all(is_engine_address(address) for address in value)
+
+
+def is_route_exit(row):
+    return (isinstance(row, dict) and set(row) == ROUTE_EXIT_FIELDS and is_flag_value(row['surfaceFlag'])
+            and is_engine_address(row['testAddress']) and is_engine_address_list(row['conditionAddresses']))
+
+
+def normal_play_show_flag_skip(rule, path):
     if not (isinstance(rule, dict) and set(rule) == SHOW_FLAG_SKIP_FIELDS and isinstance(rule['source'], dict)
             and all(is_flag_value(rule[field]) for field in ('surfaceFlag', 'showFlag', 'normalPlayShowFlags'))
             and all(is_engine_address(rule[field]) for field in ('address', 'surfaceFlagTestAddress', 'showFlagTestAddress', 'skipBranchAddress'))
-            and isinstance(rule['normalPlayShowFlagsStoreAddresses'], list) and rule['normalPlayShowFlagsStoreAddresses']
-            and all(is_engine_address(address) for address in rule['normalPlayShowFlagsStoreAddresses'])):
+            and rule['normalPlayShowFlagsStoreAddresses'] and is_engine_address_list(rule['normalPlayShowFlagsStoreAddresses'])
+            and isinstance(rule['routeExits'], list) and rule['routeExits'] and all(is_route_exit(row) for row in rule['routeExits'])
+            and len({row['surfaceFlag'] for row in rule['routeExits']}) == len(rule['routeExits'])):
         raise FormatError(f'BSP poly flag recipe normalPlayShowFlagSkip is invalid: {path}')
-    return rule['surfaceFlag'] if rule['normalPlayShowFlags'] & rule['showFlag'] else 0
+    route_exit_mask = 0
+    for row in rule['routeExits']:
+        route_exit_mask |= row['surfaceFlag']
+    conditional_route_exit_flags = tuple(row['surfaceFlag'] for row in rule['routeExits'] if row['conditionAddresses'])
+    return ShowFlagSkip(rule['surfaceFlag'] if rule['normalPlayShowFlags'] & rule['showFlag'] else 0, route_exit_mask, conditional_route_exit_flags)
 
 
 def load_bsp_poly_flags(path=BSP_POLY_FLAGS_PATH):
     document = json.loads(Path(path).read_text(encoding='utf-8'))
     if document.get('schemaVersion') != BSP_POLY_FLAGS_SCHEMA_VERSION or not isinstance(document.get('flags'), list):
         raise FormatError(f'BSP poly flag recipe must be schemaVersion {BSP_POLY_FLAGS_SCHEMA_VERSION} with a flags list: {path}')
-    skip_mask, unlit_mask, names = normal_play_show_flag_skip_mask(document.get('normalPlayShowFlagSkip'), path), 0, set()
+    show_flag_skip, skip_mask, unlit_mask, names = normal_play_show_flag_skip(document.get('normalPlayShowFlagSkip'), path), 0, 0, set()
     for row in document['flags']:
         if not (isinstance(row, dict) and set(row) == BSP_POLY_FLAG_FIELDS and is_flag_value(row['value'])
                 and type(row['sourceLine']) is int and row['visual'] in (VISUAL_SKIP, VISUAL_DRAW)
@@ -96,7 +118,7 @@ def load_bsp_poly_flags(path=BSP_POLY_FLAGS_PATH):
             unlit_mask = row['value']
     if not unlit_mask:
         raise FormatError(f'BSP poly flag recipe names no {UNLIT_FLAG_NAME}: {path}')
-    return BspPolyFlags(skip_mask, unlit_mask)
+    return BspPolyFlags(skip_mask, unlit_mask, show_flag_skip)
 
 
 def poly_flags_recipe_sha256():
@@ -111,8 +133,25 @@ def node_source_polygon(model, node):
     return [model.points[model.verts[node.i_vert_pool + offset][0]] for offset in range(node.num_vertices)]
 
 
+def node_surface_flags(model, node):
+    return unsigned_flags(model.surfs[node.i_surf].flags)
+
+
+def is_show_flag_skipped(surface_flags, show_flag_skip):
+    return bool(surface_flags & show_flag_skip.surface_flag) and not surface_flags & show_flag_skip.route_exit_mask
+
+
 def is_drawn_polygon_node(model, node, flags):
-    return node.num_vertices >= MINIMUM_POLYGON_VERTICES and not unsigned_flags(model.surfs[node.i_surf].flags) & flags.visual_skip_mask
+    surface_flags = node_surface_flags(model, node)
+    return (node.num_vertices >= MINIMUM_POLYGON_VERTICES and not surface_flags & flags.visual_skip_mask
+            and not is_show_flag_skipped(surface_flags, flags.show_flag_skip))
+
+
+def untraced_show_flag_route_exits(model, node, flags):
+    surface_flags = node_surface_flags(model, node)
+    if not surface_flags & flags.show_flag_skip.surface_flag:
+        return []
+    return [route_flag for route_flag in flags.show_flag_skip.conditional_route_exit_flags if surface_flags & route_flag]
 
 
 def drawn_node_indices(model, flags, sky_zones):
@@ -127,8 +166,7 @@ def node_lightmap_texture(node, lightmap_texture_of_record):
 
 
 def node_section_key(model, node, material_of_surface, flags, lightmap_texture_of_record):
-    surface = model.surfs[node.i_surf]
-    return BspSectionKey(material_of_surface[node.i_surf], bool(unsigned_flags(surface.flags) & flags.unlit_mask),
+    return BspSectionKey(material_of_surface[node.i_surf], bool(node_surface_flags(model, node) & flags.unlit_mask),
                          node_lightmap_texture(node, lightmap_texture_of_record), node.i_section)
 
 

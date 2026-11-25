@@ -8,13 +8,13 @@ sys.path.insert(0, str(ROOT / 'scripts'))
 sys.path.insert(0, str(Path(__file__).parent))
 from native_store.glb_container import glb_document_and_binary
 from support.level_model_fixture import build_synthetic_level_model, square_points, synthetic_polygon
-from world.bsp_chunk_geometry import (BspPolyFlags, BspSurfaceMaterial, build_chunk_sections, chunk_bsp_glb, node_source_polygon,
+from world.bsp_chunk_geometry import (BspSurfaceMaterial, build_chunk_sections, chunk_bsp_glb, load_bsp_poly_flags, node_source_polygon,
                                       round_half_up_by_floor)
 from world.bsp_chunk_pieces import chunk_grid, clip_node_to_chunk_grid, whole_node_piece
 from world.bsp_material_mapping_size import MaterialMappingSize
 from world.static_placement_plan import ChunkRectangle
 
-FLAGS = BspPolyFlags(visual_skip_mask=0x1, unlit_mask=0x00400000)
+FLAGS = load_bsp_poly_flags()
 MATERIAL = 'SyntheticTextures.Floor'
 SQUARE_TEXTURE_COORDINATES_AT_64_BY_32 = [[-1.0, -2.0], [0.5625, -2.0], [0.5625, 1.125], [-1.0, 1.125]]
 

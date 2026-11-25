@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "listVersion": 32,
+  "listVersion": 33,
   "reasons": [
     "terrain-height-version-unsupported:<version>",
     "terrain-quads-all-hidden",
@@ -17,6 +17,7 @@
     "static-mesh-colour-stream-unread:<detail>",
     "bsp-node-outside-chunk-grid",
     "bsp-chunk-without-nodes",
+    "bsp-show-flag-route-untraced:<flag>",
     "material-mapping-size-zero",
     "material-mapping-size-class-unported:<class>",
     "collision-transform-field-unreadable:<field>",

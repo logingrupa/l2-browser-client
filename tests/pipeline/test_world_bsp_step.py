@@ -16,7 +16,7 @@ from support.level_model_fixture import build_synthetic_level_model, square_poin
 from synthetic_class_scripts import scratch_work_root
 from test_material_program_images import synthetic_png_bytes
 from test_tile_manifest_step import synthetic_tile
-from world.bsp_chunk_geometry import (BspPolyFlags, BspSurfaceMaterial, build_chunk_sections, chunk_bsp_glb, drawn_node_indices,
+from world.bsp_chunk_geometry import (BspSurfaceMaterial, build_chunk_sections, chunk_bsp_glb, drawn_node_indices, is_drawn_polygon_node,
                                       load_bsp_poly_flags)
 from world.bsp_chunk_pieces import whole_node_piece
 from world.bsp_material_mapping_size import MaterialMappingSize
@@ -30,8 +30,7 @@ from world.tile_manifest_step import build_tile_chunk_manifest, tile_store_files
 TILE_ID = '00_00'
 SOURCE_IDENTITY = {'path': f'maps/{TILE_ID}.unr', 'sha256': hashlib.sha256(b'synthetic bsp tile').hexdigest()}
 EVIDENCE = f'work/tile__{TILE_ID}/bsp/receipt.json'
-NORMAL_PLAY_HIDDEN_SURFACE_FLAG = 0x2000
-FLAGS = BspPolyFlags(visual_skip_mask=0x1 | 0x80 | NORMAL_PLAY_HIDDEN_SURFACE_FLAG | 0x04000000, unlit_mask=0x00400000)
+FLAGS = load_bsp_poly_flags()
 MATERIAL = 'SyntheticTextures.Floor'
 OTHER_MATERIAL = 'syntheticTextures.Alpha'
 RECTANGLES = [ChunkRectangle('chunk-0-0', (0.0, 0.0), (1024.0, 1024.0)), ChunkRectangle('chunk-1-0', (1024.0, 0.0), (2048.0, 1024.0))]
@@ -87,7 +86,7 @@ class BspSectionTests(unittest.TestCase):
     def test_the_flag_recipe_rows_are_sourced_and_skip_exactly_the_pinned_skip_set(self):
         recipe = json.loads((ROOT / 'recipes/world/bsp-poly-flags.json').read_text(encoding='utf-8'))
         self.assertTrue(all('sourceLine' in row and 'collision' not in row for row in recipe['flags']))
-        self.assertEqual(load_bsp_poly_flags(), FLAGS)
+        self.assertEqual((FLAGS.visual_skip_mask, FLAGS.unlit_mask), (0x1 | 0x80 | 0x04000000, 0x00400000))
 
     def test_skip_bits_and_sky_zones_leave_the_visual_mesh(self):
         model = build_synthetic_level_model([synthetic_polygon(square_points(0, 0, 10)), synthetic_polygon(square_points(20, 0, 10), surface_flags=0x80),
@@ -302,7 +301,7 @@ class OracleBrushSubsetTests(unittest.TestCase):
                 return json.loads(payload)
         self.skipTest(f'the served store holds no source pinned by the oracle record {record["id"]}')
 
-    def test_the_generic_20_20_step_draws_the_oracle_brush397_and_brush610_nodes_at_native_positions_unless_raw_flag_0x2000_hides_them(self):
+    def test_the_generic_20_20_step_draws_the_oracle_brush397_and_brush610_nodes_at_native_positions_exactly_when_the_poly_flag_rule_does(self):
         lock_record = read_tile_map_lock_record('20_20')
         _, product = sealed_bsp_chunks(ROOT, '20_20', lock_record)
         if product is None:
@@ -316,7 +315,7 @@ class OracleBrushSubsetTests(unittest.TestCase):
                 node = model.nodes[node_range['node']]
                 positions = [list(model.points[model.verts[node.i_vert_pool + offset][0]]) for offset in range(node.num_vertices)]
                 self.assertEqual(positions, node_range['nativePositions'], record['id'])
-                hidden = bool(model.surfs[node.i_surf].flags & NORMAL_PLAY_HIDDEN_SURFACE_FLAG)
+                hidden = not is_drawn_polygon_node(model, node, FLAGS)
                 self.assertEqual(node_range['node'] in drawn, not hidden, record['id'])
                 drawn_count, hidden_count = drawn_count + (not hidden), hidden_count + hidden
         self.assertEqual((drawn_count, hidden_count), (1 + 1 + 1 + 8, 9))
