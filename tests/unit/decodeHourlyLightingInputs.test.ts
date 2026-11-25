@@ -95,6 +95,7 @@ describe("decodeHourlyLightingInputs", () => {
       terrainLightMasks: { status: "unstaged", reason: "hourly-lighting-input-unstaged:TSEC.exportIndex" },
       staticMeshLightLists: { status: "unstaged", reason: "hourly-lighting-input-unstaged:SMLL.actorExportIndex" },
       staticMeshActorAmbients: { status: "unstaged", reason: "hourly-lighting-input-unstaged:SMAZ.actorExportIndex" },
+      staticMeshHardwareReceivers: { status: "unstaged", reason: "hourly-lighting-input-unstaged:SMHR.leafLightStart" },
       lightmapRebuild: { status: "unstaged", reason: "hourly-lighting-input-unstaged:LMTX.rebuildInputs" },
       lightActors: { lights: [], levelInfos: [] },
     });

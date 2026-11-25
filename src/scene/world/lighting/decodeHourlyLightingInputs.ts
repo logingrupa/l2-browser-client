@@ -1,6 +1,7 @@
 import type { TypedPayload } from "../../../shared/typedPayload";
 import { decodeLightmapRebuildInputs, lightmapRebuildInputNames, type LightmapRebuildInputs } from "./decodeLightmapRebuildInputs";
 import { decodeStaticMeshActorAmbients, staticMeshAmbientZoneArrayNames, type StaticMeshActorAmbientResult } from "./decodeStaticMeshActorAmbients";
+import { decodeStaticMeshHardwareReceivers, staticMeshHardwareReceiverArrayNames, type StaticMeshHardwareReceivers } from "./decodeStaticMeshHardwareReceivers";
 import { decodeLightActorRecords, type LightActorRecords } from "./lightmapRebuildActors";
 import { requireLightingInput, requireLightingPrefixStarts, stagedWhenListed, type StagedLightingInput } from "./stagedLightingInput";
 import type { TileLightingRecordsDocument } from "./tileLightingRecords";
@@ -49,6 +50,7 @@ export interface HourlyLightingInputs {
   readonly terrainLightMasks: StagedLightingInput<TerrainLightMaskSummary>;
   readonly staticMeshLightLists: StagedLightingInput<ReadonlyMap<number, StaticMeshLightList>>;
   readonly staticMeshActorAmbients: StagedLightingInput<ReadonlyMap<number, StaticMeshActorAmbientResult>>;
+  readonly staticMeshHardwareReceivers: StagedLightingInput<StaticMeshHardwareReceivers>;
   readonly lightmapRebuild: StagedLightingInput<LightmapRebuildInputs>;
   readonly lightActors: LightActorRecords;
 }
@@ -165,6 +167,7 @@ export function decodeHourlyLightingInputs(payload: TypedPayload, recordsDocumen
     staticMeshLightLists: stagedWhenListed(payload, ["SMLL.actorExportIndex", "SMLL.instanceExportIndex", "SMLL.colorCount", "SMLL.environmentStart",
       "SMLL.sceneStart", "SMEN.light", "SMEN.bitStart", "SMEN.bits", "SMSC.light", "SMSC.bitStart", "SMSC.bits"], () => decodeStaticMeshLightLists(payload)),
     staticMeshActorAmbients: stagedWhenListed(payload, staticMeshAmbientZoneArrayNames, () => decodeStaticMeshActorAmbients(payload, recordsDocument)),
+    staticMeshHardwareReceivers: stagedWhenListed(payload, staticMeshHardwareReceiverArrayNames, () => decodeStaticMeshHardwareReceivers(payload)),
     lightmapRebuild: stagedWhenListed(payload, lightmapRebuildInputNames, () => decodeLightmapRebuildInputs(payload, recordsDocument, lightActors)),
     lightActors,
   };
