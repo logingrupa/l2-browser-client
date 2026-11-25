@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { environmentColour, environmentLightPlane } from "../../src/environment/model/nativeEnvironmentColours";
 import { untracedTransitionFields, type NativeEnvironmentBlend } from "../../src/environment/model/nativeEnvironmentManager";
-import { terrainSectorCount, terrainSectorOffsetOf } from "../../src/environment/model/terrainSectorLayout";
+import { terrainSectorCount, terrainSectorOffsetOf, terrainSectorVerticesPerAxis } from "../../src/environment/model/terrainSectorLayout";
 import type { HourlyEnvironmentLighting } from "../../src/scene/world/worldTimeOfDay";
 import { readDayNightLoadedTables } from "./dayNightFixtures";
 import { readHourlyLightingFixtures } from "./hourlyLightingFixtures";
@@ -49,7 +49,6 @@ export interface TerrainSectorFixtureLitRow {
   readonly vertex: number;
   readonly position: readonly number[];
   readonly normal: readonly number[];
-  readonly serializedColour: readonly number[];
 }
 
 export interface TerrainSectorFixture {
@@ -57,10 +56,19 @@ export interface TerrainSectorFixture {
   readonly lights?: readonly TerrainSectorFixtureLight[];
   readonly litRows?: readonly TerrainSectorFixtureLitRow[];
   readonly intensityPatchCount?: number;
+  readonly worldBox?: readonly number[];
 }
 
 export const probeSectorIndex = 136, probeSectorVertex = 23;
 const terrainSectorExportBase = 2000;
+const syntheticQuadSide = 128;
+const sectorQuads = terrainSectorVerticesPerAxis - 1;
+
+function syntheticSectorWorldBox(sectorIndex: number): number[] {
+  const [offsetX, offsetY] = terrainSectorOffsetOf(sectorIndex);
+  const minimumX = offsetX * syntheticQuadSide, minimumY = offsetY * syntheticQuadSide;
+  return [minimumX, minimumY, 0, minimumX + sectorQuads * syntheticQuadSide, minimumY + sectorQuads * syntheticQuadSide, 0];
+}
 
 export function terrainSectorLightingArrays(sectors: readonly TerrainSectorFixture[] = []): TypedPayloadFixtureArray[] {
   const bySector = new Map(sectors.map(sector => [sector.sectorIndex, sector]));
@@ -70,6 +78,7 @@ export function terrainSectorLightingArrays(sectors: readonly TerrainSectorFixtu
   return [
     { name: "TSEC.exportIndex", type: "int32", values: all.map(sector => terrainSectorExportBase + sector.sectorIndex) },
     { name: "TSEC.offset", type: "int32", values: all.flatMap(sector => [...terrainSectorOffsetOf(sector.sectorIndex)]) },
+    { name: "TSEC.worldBox", type: "float32", values: all.flatMap(sector => sector.worldBox ?? syntheticSectorWorldBox(sector.sectorIndex)) },
     { name: "TSEC.lightStart", type: "uint32", values: prefixStarts(all.map(sector => sector.lights?.length ?? 0)) },
     { name: "TSEC.shadowMapStart", type: "uint32", values: prefixStarts(patchCounts) },
     { name: "TSEC.litVertexStart", type: "uint32", values: prefixStarts(all.map(sector => sector.litRows?.length ?? 0)) },
@@ -80,8 +89,7 @@ export function terrainSectorLightingArrays(sectors: readonly TerrainSectorFixtu
     { name: "TSHM.bytes", type: "uint8", values: [] },
     { name: "TSLV.vertex", type: "uint32", values: rows.map(row => row.vertex) },
     { name: "TSLV.position", type: "float32", values: rows.flatMap(row => row.position) },
-    { name: "TSLV.normal", type: "float32", values: rows.flatMap(row => row.normal) },
-    { name: "TSLV.serializedColour", type: "uint8", values: rows.flatMap(row => row.serializedColour) },
+    { name: "TSLV.nativeNormal", type: "float32", values: rows.flatMap(row => row.normal) },
   ];
 }
 

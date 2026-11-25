@@ -109,13 +109,12 @@ export function readTerrainSector20Fixture(): TerrainSector20Fixture {
   return { ...document, stream: document.stream.map(streamRowOf) };
 }
 
-type StagedLitVertexRow = readonly [vertex: number, positionHex: readonly Float32Hex[], normalHex: readonly Float32Hex[], serializedColourBgra: BgraBytes];
+type StagedLitVertexRow = readonly [vertex: number, positionHex: readonly Float32Hex[], normalHex: readonly Float32Hex[]];
 
 export interface TerrainSector20StagedLitVertices {
   readonly litVertices: Uint16Array;
   readonly positions: Float32Array;
   readonly normals: Float32Array;
-  readonly serializedColours: readonly BgraBytes[];
 }
 
 export function readTerrainSector20StagedLitVertices(): TerrainSector20StagedLitVertices {
@@ -123,7 +122,7 @@ export function readTerrainSector20StagedLitVertices(): TerrainSector20StagedLit
     readonly litVertexColumns: readonly string[];
     readonly litVertices: readonly StagedLitVertexRow[];
   };
-  if (document.litVertexColumns.join() !== "vertex,positionHex,normalHex,serializedColourBGRA") {
+  if (document.litVertexColumns.join() !== "vertex,positionHex,normalHex") {
     throw new Error(`Terrain sector 20 staged lit vertex columns are ${document.litVertexColumns.join(", ")}.`);
   }
   const rows = document.litVertices;
@@ -131,7 +130,6 @@ export function readTerrainSector20StagedLitVertices(): TerrainSector20StagedLit
     litVertices: Uint16Array.from(rows.map(row => row[0])),
     positions: Float32Array.from(rows.flatMap(row => row[1].map(float32FromHex))),
     normals: Float32Array.from(rows.flatMap(row => row[2].map(float32FromHex))),
-    serializedColours: rows.map(row => row[3]),
   };
 }
 

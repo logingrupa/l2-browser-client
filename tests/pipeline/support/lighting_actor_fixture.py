@@ -28,7 +28,7 @@ SYNTHETIC_CHAINS = {
                      {'identity': {'object': ACTOR_CLASS}, 'declaredFields': [{'name': 'Location'}]}],
     LEVEL_INFO_CLASS: [{'identity': {'object': LEVEL_INFO_CLASS}, 'declaredFields': [{'name': 'Brightness'}]}],
 }
-ACTOR_LIGHT_DEFAULTS = {'Location': (None, 'ue-zero', ACTOR_CLASS), 'Rotation': (None, 'ue-zero', ACTOR_CLASS),
+ACTOR_LIGHT_DEFAULTS = {'Location': (None, 'ue-zero', ACTOR_CLASS), 'Rotation': (None, 'ue-zero', ACTOR_CLASS), 'bStatic': (True, 'class-default', ACTOR_CLASS),
                         'bDynamicLight': (None, 'ue-zero', ACTOR_CLASS), 'bDirectional': (None, 'ue-zero', ACTOR_CLASS),
                         'bSunAffect': (None, 'ue-zero', ACTOR_CLASS), 'bDeleteMe': (None, 'ue-zero', ACTOR_CLASS),
                         'bLightChanged': (None, 'ue-zero', ACTOR_CLASS), 'bSpecialLit': (None, 'ue-zero', ACTOR_CLASS)}

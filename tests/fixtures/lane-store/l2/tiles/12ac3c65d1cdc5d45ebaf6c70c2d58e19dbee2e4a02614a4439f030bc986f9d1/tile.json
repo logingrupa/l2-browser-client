@@ -10,9 +10,9 @@
   "chunks": [
     {
       "chunkId": "chunk-0-0",
-      "manifest": "/l2/maps/2a91d6c5fd7567e8dda2a6d8ab9347287ed9d0a8b38a4d3fa24c04f205558bc8/native-tile-chunk-runtime/manifest.json",
+      "manifest": "/l2/maps/51a0ecae8fff22411c7898c5938e2a1d282eec7de9bbe30336fb2959ef7f38d5/native-tile-chunk-runtime/manifest.json",
       "manifestBytes": 2032,
-      "manifestSha256": "2a91d6c5fd7567e8dda2a6d8ab9347287ed9d0a8b38a4d3fa24c04f205558bc8"
+      "manifestSha256": "51a0ecae8fff22411c7898c5938e2a1d282eec7de9bbe30336fb2959ef7f38d5"
     }
   ],
   "frame": {

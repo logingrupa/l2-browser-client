@@ -32,7 +32,7 @@ from world.static_placement import ClassDefaults, require_terrain_not_inverted
 from world.static_placement_plan import FAILED_STATUS
 from world.struct_property_tag_rules import read_struct_property_tag_rules
 from world.terrain_intensity_maps import read_terrain_intensity_maps
-from world.terrain_lighting import read_terrain_lighting
+from world.terrain_lighting import contributing_terrain_lighting, read_terrain_lighting
 from world.terrain_sector_lit_vertices import terrain_sector_lit_vertices
 from world.world_lane_names import WORLD_LANE_NAME
 from world.tile_census_validation import GAP_STATUS
@@ -40,7 +40,7 @@ from world.tile_chunk_plan import read_locked_map_package, read_raw_terrain_reco
 from world.typed_payload import write_tile_typed_payload_resource
 from world.error_detail import conversion_failure_reason, first_line_of_error
 
-LIGHTING_STEP_ALGORITHM_VERSION = 14
+LIGHTING_STEP_ALGORITHM_VERSION = 15
 LIGHTING_STEP_NAME = 'lighting'
 LIGHTING_PRODUCT_NAME = 'lighting.json'
 TILE_LIGHTING_FOLDER = 'native-tile-lighting'
@@ -49,8 +49,9 @@ LIGHTING_RECORDS_SCHEMA_VERSION = 1
 LIGHTING_RULES_PATH = Path(__file__).resolve().parents[2] / 'recipes' / 'world' / 'lighting-rules.json'
 APPLIED_LIGHTING_RULES = ('lightmap-render-section-texture', 'lightmap-record-layout', 'lightmap-page-layout', 'lightmap-render-vertex-uv',
                           'bsp-lightmap-slot', 'bsp-section-sun-affect', 'static-mesh-instance-layout', 'static-mesh-touched-zone-ambient', 'static-mesh-hardware-receivers',
-                          'terrain-sector-lighting-layout',
-                          'terrain-intensity-map-layout', 'terrain-sector-lit-vertex-layout', 'time-slot-center')
+                          'terrain-sector-lighting-layout', 'terrain-sector-light-not-light-skip',
+                          'terrain-intensity-map-layout', 'terrain-light-mask-serialized-suffix', 'terrain-sector-lit-vertex-layout', 'terrain-sector-world-box',
+                          'time-slot-center')
 LIGHTING_PAYLOAD_TOO_LARGE_REASON = 'lighting-payload-too-large'
 WATER_VOLUME_UNLINKED_REASON_PREFIX = 'lighting-water-volume-unlinked:'
 CLASS_CHAIN_UNRESOLVED_REASON_PREFIX = 'lighting-class-chain-unresolved:'
@@ -179,6 +180,14 @@ def lighting_records(actors, zones, water_volumes, rules):
             'waterVolumes': water_volumes, 'rules': rules['rows']}
 
 
+def terrain_lighting_counts(terrain_lighting, intensity_map_count, lit_vertex_count):
+    sectors = terrain_lighting.sectors
+    return {'terrainSectors': len(sectors), 'terrainSectorLights': sum(len(sector.lights) for sector in sectors),
+            'terrainSectorLightsSkippedNotLight': terrain_lighting.skipped_not_light_entries,
+            'terrainShadowMaps': sum(len(sector.shadow_maps) for sector in sectors), 'terrainIntensityMaps': intensity_map_count,
+            'terrainSectorLitVertices': lit_vertex_count}
+
+
 def tile_lighting_payload(package, unit, class_defaults, load_mesh_package):
     level = read_level_model(package)
     model = level.model
@@ -191,7 +200,8 @@ def tile_lighting_payload(package, unit, class_defaults, load_mesh_package):
     rebuild_arrays, rebuild_counts, rebuild_reasons = lightmap_rebuild_input_arrays(lightmaps, model, lighting_actors.lights)
     light_lists = read_static_mesh_light_lists(package, actors)
     terrain = native_terrain(package)
-    sectors = read_terrain_lighting(package, terrain)
+    terrain_lighting = contributing_terrain_lighting(package, class_chains, read_terrain_lighting(package, terrain))
+    sectors = terrain_lighting.sectors
     lit_vertex_arrays, lit_vertex_count, lit_vertex_reasons = terrain_sector_lit_vertex_outcome(terrain, unit, actors, class_defaults, sectors)
     intensity_map_arrays, intensity_map_count, intensity_map_reasons = terrain_intensity_map_outcome(package, terrain)
     water_volumes, water_reasons = water_volume_links(lighting_actors.water_volumes, unit.collision)
@@ -211,9 +221,7 @@ def tile_lighting_payload(package, unit, class_defaults, load_mesh_package):
               'staticMeshLightListsOrdinaryInputsUnresolved': sum(not fields.ordinary_inputs_resolved() for fields in light_list_fields),
               'staticMeshAmbientZoneActors': len(ambient_zones), 'staticMeshAmbientZonesUnresolved': sum(not row.resolved() for row in ambient_zones),
               'staticLeafLightLeaves': sum(1 for segment in leaf_light_lists if segment),
-              'terrainSectors': len(sectors), 'terrainSectorLights': sum(len(sector.lights) for sector in sectors),
-              'terrainShadowMaps': sum(len(sector.shadow_maps) for sector in sectors), 'terrainIntensityMaps': intensity_map_count,
-              'terrainSectorLitVertices': lit_vertex_count}
+              **terrain_lighting_counts(terrain_lighting, intensity_map_count, lit_vertex_count)}
     chain_reasons = class_chain_unresolved_reasons(lighting_actors.unresolved_classes)
     ordinary_input_reasons = static_mesh_ordinary_inputs_unresolved_reasons(light_list_fields)
     ambient_zone_reasons = static_mesh_ambient_zones_unresolved_reasons(ambient_zones)

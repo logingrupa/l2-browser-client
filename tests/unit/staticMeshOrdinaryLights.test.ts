@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import type { NativeVector3 } from "../../src/environment/model/lightmapRebuild/lightmapRebuildTypes";
+import type { LightSampler } from "../../src/environment/model/lightSampleIntensity";
 import type { NativePlane } from "../../src/environment/model/nativePlane";
 import { staticMeshHourlyEntryBlend, staticMeshHourlyEntryContributions, staticMeshHourlyInstanceColour } from "../../src/environment/model/staticMeshHourlyLighting";
 import {
@@ -27,6 +29,11 @@ const levelInfo = { exportIndex: 1, fields: new Map([["Brightness", { provenance
 
 function environmentAt(fixture: { readonly hour: number; readonly levelTimeSeconds: number }): RebuildLightEnvironment {
   return { ...rebuildEnvironmentAtHourSix, hour: fixture.hour, levelTimeSeconds: fixture.levelTimeSeconds };
+}
+
+function positionOf(sampler: LightSampler): NativeVector3 {
+  if (sampler.effect === "sunlight") throw new Error("A sunlight sampler reads no position.");
+  return sampler.position;
 }
 
 const lightRecord = (light: OrdinaryFixtureLight, overrides: Readonly<Record<string, unknown>> = {}) => ordinaryFixtureLightRecord(light, overrides);
@@ -119,6 +126,7 @@ describe("ordinary light cache from the light record, FDynamicLight::Update 0x10
       if (!state.value.contributes) throw new Error(`light ${light.exportIndex} should contribute`);
       const { colour, sampler } = state.value.light;
       expect(colour).toEqual(light.cache.color38);
+      if (sampler.effect === "sunlight") throw new Error(`light ${light.exportIndex} should be a positioned light`);
       expect(sampler.position).toEqual(light.cache.position);
       expect(sampler.radius).toBe(light.cache.radius);
       if (sampler.effect === "spot") expect(sampler.direction).toEqual(light.cache.direction);
@@ -146,12 +154,18 @@ describe("ordinary light cache from the light record, FDynamicLight::Update 0x10
       { status: "unresolved", reason: "static-mesh-ordinary-light-field-missing:bLightChanged" });
   });
 
+  it("samples a lit LightEffect 19 light as Sunlight 0x10670658 along its FDynamicLight direction, with no position or radius", () => {
+    const lit = spotlightCase.ordinaryLights.find(light => light.exportIndex === 297)!;
+    const state = resolveStaticMeshOrdinaryLight(lightRecord(lit, { LightEffect: 19 }), 1, environmentAt(spotlightCase));
+    expect(state).toEqual({ status: "resolved", value: { contributes: true, light: { colour: lit.cache.color38, sampler: { effect: "sunlight", direction: lit.cache.direction } } } });
+  });
+
   it("names a lit light with an unported effect, a time-varying colour or an unresolved field, and keeps a dark one dark", () => {
     const lit = spotlightCase.ordinaryLights.find(light => light.exportIndex === 297)!, dark = pillarCase.ordinaryLights[0]!;
     const resolve = (light: OrdinaryFixtureLight, overrides: Readonly<Record<string, unknown>>) =>
       resolveStaticMeshOrdinaryLight(lightRecord(light, overrides), 1, environmentAt(spotlightCase));
-    expect(resolve(lit, { LightEffect: 19 })).toEqual({ status: "unresolved", reason: "static-mesh-light-effect-unported:19" });
-    expect(resolve(dark, { LightEffect: 19 })).toEqual({ status: "resolved", value: { contributes: false } });
+    expect(resolve(lit, { LightEffect: 1 })).toEqual({ status: "unresolved", reason: "static-mesh-light-effect-unported:1" });
+    expect(resolve(dark, { LightEffect: 1 })).toEqual({ status: "resolved", value: { contributes: false } });
     expect(resolve(lit, { bTimeLight: true })).toEqual({ status: "unresolved", reason: "static-mesh-ordinary-light-time-varying-colour-unported" });
     expect(resolve(dark, { bSunlightColor: true })).toEqual({ status: "unresolved", reason: "static-mesh-ordinary-light-time-varying-colour-unported" });
     const unresolvedType = lightRecord(lit);
@@ -172,7 +186,7 @@ describe("ordinary term of a whole light list (RM-19)", () => {
   it("keeps the spotlights 297 and 321 of actor 1219, whose masks set vertex bits and whose colour planes are lit", () => {
     const term = resolveStaticMeshOrdinaryTerm(stagedOrdinarySubsetOf(spotlightCase).list, recordsOf(spotlightCase), environmentAt(spotlightCase));
     if (term.status !== "resolved") throw new Error(term.reason);
-    expect(term.value.map(entry => [entry.light.colour, entry.light.sampler.position])).toEqual([297, 321].map(reference => {
+    expect(term.value.map(entry => [entry.light.colour, positionOf(entry.light.sampler)])).toEqual([297, 321].map(reference => {
       const cache = spotlightCase.ordinaryLights.find(light => light.exportIndex === reference)!.cache;
       return [cache.color38, cache.position];
     }));
@@ -190,7 +204,7 @@ describe("ordinary term of a whole light list (RM-19)", () => {
     const term = resolveStaticMeshOrdinaryTerm(stagedOrdinarySubsetOf(spotlightCase).list, records, environmentAt(spotlightCase));
     if (term.status !== "resolved") throw new Error(term.reason);
     const lightAt321 = spotlightCase.ordinaryLights.find(light => light.exportIndex === 321)!.cache.position;
-    expect(term.value.map(entry => entry.light.sampler.position)).toEqual([lightAt321]);
+    expect(term.value.map(entry => positionOf(entry.light.sampler))).toEqual([lightAt321]);
   });
 
   it("names an absent light record only when its mask sets a bit, and skips null references", () => {

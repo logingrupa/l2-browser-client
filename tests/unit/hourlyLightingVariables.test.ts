@@ -65,7 +65,17 @@ describe("hourly lighting developer variables", () => {
     expect(byName("lighting.terrain.probe")).toMatchObject({ status: "native", value: `(134, 129) intensity ${fixtureNumber(noonTerrainRow.input, "truncatedIntensity")}, `
       + `BGRA ${fixtureNumbers(noonTerrainRow.output, "vertexBGRA").join(", ")}` });
     expect(byName("lighting.terrain.staticBase")).toMatchObject({ value: "0 lit vertices in 0 sectors; unresolved {}", status: "native" });
+    expect(byName("lighting.terrain.groupLights")).toMatchObject({ value: "0 candidates, 0 lights bound in 0 sectors; unresolved none; notes none", status: "native" });
     const restaged = attached.inspection() as TileLightingRuntimeInspection, probe = restaged.hourly.terrain.probe!;
+    const groupLights = restaged.hourly.terrain.groupLights!;
+    const groupLightReading = (unresolvedSectors: Readonly<Record<string, readonly number[]>>) => hourlyLightingVariables(() => ({ ...restaged, hourly: { ...restaged.hourly,
+      terrain: { ...restaged.hourly.terrain, groupLights: { ...groupLights, candidateCount: 1, unresolvedSectors,
+        notedSectors: { "terrain-group-light-sun-dynamic-bounds-unwritten": [0, 1] } } } } })).find(entry => entry.name === "lighting.terrain.groupLights")!;
+    const notedOnly = groupLightReading({}), withDrawGap = groupLightReading({ "terrain-group-light-actor-order-unresolved": [1] });
+    expect([notedOnly.value(), notedOnly.status]).toEqual(["1 candidates, 0 lights bound in 0 sectors; unresolved none; "
+      + "notes terrain-group-light-sun-dynamic-bounds-unwritten in sectors 0 1", "native"]);
+    expect([withDrawGap.value(), withDrawGap.status]).toEqual(["1 candidates, 0 lights bound in 0 sectors; unresolved terrain-group-light-actor-order-unresolved in sectors 1; "
+      + "notes terrain-group-light-sun-dynamic-bounds-unwritten in sectors 0 1", "unverified"]);
     const unresolvedProbeReadings = hourlyLightingVariables(() => ({ ...restaged, hourly: { ...restaged.hourly,
       terrain: { ...restaged.hourly.terrain, probe: { ...probe, unresolvedReason: "terrain-static-light-record-absent:999" } } } }));
     const unresolvedProbe = unresolvedProbeReadings.find(entry => entry.name === "lighting.terrain.probe")!;
@@ -101,7 +111,7 @@ describe("hourly lighting developer variables", () => {
       value: `1 of 1 placements with hourly masks; ${staticMeshVisibilityProbeActor} vertex 0 mask visibility 0.5 (entries 3 > 4 at 0.5), before the light cache gate` });
     expect(byName("lighting.actor.ambient")).toMatchObject({ status: "native" });
     expect(byName("lighting.device.finalShaderColour")).toMatchObject({ value: "d3d-programmable-composition", status: "unverified" });
-    expect(byName("lighting.unresolved").value.split(", ")).toHaveLength(21);
+    expect(byName("lighting.unresolved").value.split(", ")).toHaveLength(20);
     expect(byName("lighting.staticMesh.colour0").value).toMatch(
       /; composition inferred-d3d9 \(rm10-selected-shader, rm10-static-live-branch, rm10-live-device-state, rm10-final-gpu-colour\)$/);
     timeOfDay.dispose();

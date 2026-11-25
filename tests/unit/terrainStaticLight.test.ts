@@ -7,14 +7,15 @@ import type { BgraBytes } from "../../src/environment/model/nativeColourBytes";
 import { scalePlane, type NativePlane } from "../../src/environment/model/nativePlane";
 import { lightSampleIntensity } from "../../src/environment/model/lightSampleIntensity";
 import {
-  terrainLightMaskByteCount, terrainLightMaskCoversVertex, terrainSectorStaticBaseBgra, terrainStaticLightContribution,
-  terrainStaticLightInitialColour, terrainVertexStaticBase, type TerrainSectorLightMask, type TerrainStaticPointLight,
+  terrainLightMaskByteCount, terrainLightMaskCoversVertex, terrainLightMaskSerializesVertex, terrainSectorStaticBase, terrainStaticLightContribution,
+  terrainStaticLightInitialColour, terrainVertexStaticBase, type TerrainSectorLightMask, type TerrainStaticLight,
 } from "../../src/environment/model/terrainStaticLight";
 import { terrainSectorVertexCount } from "../../src/environment/model/terrainSectorLayout";
 import { terrainHourlyColour, terrainVertexColour } from "../../src/environment/model/terrainVertexLighting";
 import {
   bytesFromHex, float32FromHex, float32Hex, readTerrainSector20Fixture, readTerrainSector20StagedLitVertices, type TerrainSector20Light, type TerrainSector20NamedVertex,
 } from "../support/terrainSector20Fixture";
+import { bgraBytesFromHex, readTerrainShortMaskSectorsFixture, shortMaskSectorLitVertices } from "../support/terrainShortMaskSectorsFixture";
 
 const fixture = readTerrainSector20Fixture();
 const steadyLightIgnoresPeriodAndPhase = 0;
@@ -25,6 +26,8 @@ const bgraChannels = 4;
 const vectorOf = (hexes: readonly string[]): NativeVector3 => [float32FromHex(hexes[0]!), float32FromHex(hexes[1]!), float32FromHex(hexes[2]!)];
 const planeOf = (hexes: readonly string[]): NativePlane => [float32FromHex(hexes[0]!), float32FromHex(hexes[1]!), float32FromHex(hexes[2]!), float32FromHex(hexes[3]!)];
 const hexesOf = (values: readonly number[]) => values.map(float32Hex);
+
+type TerrainStaticPointLight = TerrainStaticLight & { readonly sampler: { readonly effect: "point"; readonly position: NativeVector3; readonly radius: number } };
 
 function lightColourOf(light: TerrainSector20Light): NativePlane {
   const properties = light.actorProperties;
@@ -48,7 +51,7 @@ const sectorMasks: TerrainSectorLightMask[] = fixture.lights.map(light => ({ lig
 const namedVertexCases = fixture.namedVertices.map(vertex => [vertex.role, vertex] as const);
 const litNamedVertices = fixture.namedVertices.filter(vertex => vertex.staticLightTerms.length > 0);
 
-function coveringLights(vertexIndex: number): TerrainStaticPointLight[] {
+function coveringLights(vertexIndex: number): TerrainStaticLight[] {
   return sectorMasks.filter(mask => terrainLightMaskCoversVertex(mask.visibility, vertexIndex)).map(mask => mask.light);
 }
 
@@ -157,7 +160,7 @@ describe("StaticLight 0x1071fc20 static base and the final stream colour of the 
 describe("StaticLight 0x1071fc20 over a sector", () => {
   it("writes each lit row's static base and black alpha 255 everywhere else", () => {
     const litIndices = litNamedVertices.map(vertex => vertex.localIndex);
-    const bases = terrainSectorStaticBaseBgra(masksLimitedTo(litIndices), litVerticesOf(litNamedVertices));
+    const bases = terrainSectorStaticBase(masksLimitedTo(litIndices), litVerticesOf(litNamedVertices)).bgra;
     expect(bases).toHaveLength(terrainSectorVertexCount * bgraChannels);
     for (const vertex of litNamedVertices) expect(bgraAt(bases, vertex.localIndex)).toEqual(vertex.staticBaseBGRA);
     for (let vertexIndex = 0; vertexIndex < terrainSectorVertexCount; vertexIndex += 1) {
@@ -168,16 +171,68 @@ describe("StaticLight 0x1071fc20 over a sector", () => {
   it("reproduces all 289 native static bases from the staged converter rows and the native masks", () => {
     const staged = readTerrainSector20StagedLitVertices();
     expect(staged.litVertices).toHaveLength(fixture.litVertexCount);
-    const bases = terrainSectorStaticBaseBgra(sectorMasks, staged);
+    const bases = terrainSectorStaticBase(sectorMasks, staged).bgra;
     for (const row of fixture.stream) expect(bgraAt(bases, row.localIndex), `vertex ${row.localIndex}`).toEqual(row.staticBase);
-    staged.litVertices.forEach((vertexIndex, row) => expect(staged.serializedColours[row], `vertex ${vertexIndex}`).toEqual(bgraAt(bases, vertexIndex)));
   });
 
-  it("refuses a covered vertex without a lit row, a mask that is not 37 bytes, a repeated row and short geometry", () => {
+  it("refuses a covered vertex without a lit row, a vertex past a short mask without a lit row, a mask over 37 bytes, a repeated row and short geometry", () => {
     const rows = litVerticesOf(litNamedVertices);
-    expect(() => terrainSectorStaticBaseBgra(sectorMasks, rows)).toThrow(RangeError);
-    expect(() => terrainSectorStaticBaseBgra([{ light: sectorMasks[0]!.light, visibility: new Uint8Array(34) }], rows)).toThrow(RangeError);
-    expect(() => terrainSectorStaticBaseBgra([], { ...rows, litVertices: Uint16Array.of(176, 176, 232) })).toThrow(RangeError);
-    expect(() => terrainSectorStaticBaseBgra([], { ...rows, normals: rows.normals.subarray(3) })).toThrow(RangeError);
+    expect(() => terrainSectorStaticBase(sectorMasks, rows)).toThrow(RangeError);
+    expect(() => terrainSectorStaticBase([{ light: sectorMasks[0]!.light, visibility: new Uint8Array(34) }], rows)).toThrow(/vertex 272 needs a lit vertex row/);
+    expect(() => terrainSectorStaticBase([{ light: sectorMasks[0]!.light, visibility: new Uint8Array(38) }], rows)).toThrow(/38 bytes, more than 37/);
+    expect(() => terrainSectorStaticBase([], { ...rows, litVertices: Uint16Array.of(176, 176, 232) })).toThrow(RangeError);
+    expect(() => terrainSectorStaticBase([], { ...rows, normals: rows.normals.subarray(3) })).toThrow(RangeError);
+  });
+});
+
+describe("StaticLight 0x1071fc20 over the DB-21 21_14 TerrainSector207 edge sector and its 34-byte mask", () => {
+  const { source, edgeSector } = readTerrainShortMaskSectorsFixture();
+  const rows = shortMaskSectorLitVertices(edgeSector);
+  const location = edgeSector.light.fields.find(field => field.field === "Location")!.value as { readonly X: number; readonly Y: number; readonly Z: number };
+  const light: TerrainStaticPointLight = { colour: planeOf(edgeSector.dynamicLightColourF32Hex),
+    sampler: { effect: "point", position: [location.X, location.Y, location.Z], radius: float32FromHex(edgeSector.worldRadiusF32Hex) } };
+  const visibility = bytesFromHex(edgeSector.maskHex);
+  const componentsAt = (components: Float32Array, row: number): NativeVector3 => [components[row * 3]!, components[row * 3 + 1]!, components[row * 3 + 2]!];
+  const sampleOf = (vertexIndex: number) => {
+    const row = Array.from(rows.litVertices).indexOf(vertexIndex);
+    return { worldPosition: componentsAt(rows.positions, row), worldNormal: componentsAt(rows.normals, row) };
+  };
+
+  it("is the REA b597f2b6 fixture-edge.json replay pinned by its sha256, with Light85's mask ending at bit 272", () => {
+    expect(source.colours).toMatchObject({ commit: "b597f2b68e4237c8559bce575e941ae6437e9609", file: "fixture-edge.json",
+      sha256: "34d08895e258aa9c80270b1809c9b9cb852c917257ef568783b67294efc5ccdf" });
+    expect(source.map.sha256).toBe("614a74a914961adf8c99bf6c9da6255015095cbf2994a181c107103aca8d7869");
+    expect([edgeSector.sectorIndex, edgeSector.offset, edgeSector.light.object, visibility.length, edgeSector.serializedBits]).toEqual(
+      [207, [240, 192], "21_14.Light85", 34, 272]);
+    expect(terrainLightMaskSerializesVertex(visibility, 271)).toBe(true);
+    expect(terrainLightMaskSerializesVertex(visibility, 272)).toBe(false);
+    expect(float32Hex(worldLightRadius(64))).toBe(edgeSector.worldRadiusF32Hex);
+  });
+
+  it("stages a row for each of the 30 set bits and each of the 17 vertices past the mask", () => {
+    const past = Array.from({ length: terrainSectorVertexCount - 272 }, (_, index) => 272 + index);
+    expect(Array.from(rows.litVertices)).toEqual([...edgeSector.setBitIntensities.map(row => row.vertex), ...past]);
+  });
+
+  it.each(edgeSector.setBitIntensities.map(row => [row.vertex, row] as const))("vertex %i intensity and static base are bit-equal to the native replay", (vertexIndex, row) => {
+    const sample = sampleOf(vertexIndex);
+    expect(float32Hex(lightSampleIntensity(light.sampler, sample))).toBe(row.intensityF32Hex);
+    expect(terrainVertexStaticBase([light], sample.worldPosition, sample.worldNormal)).toEqual(bgraBytesFromHex(row.staticBgraHex));
+  });
+
+  it("reproduces all 289 native static and final colours at hour 03b14241 and resolves vertices 272..288, where Light85 adds nothing", () => {
+    expect(edgeSector.hourF32Hex).toBe("03b14241");
+    const staticBase = terrainSectorStaticBase([{ light, visibility }], rows);
+    expect(staticBase.verticesLitPastSerializedMask).toEqual([]);
+    const [ambientBlue, ambientGreen, ambientRed] = bgraBytesFromHex(edgeSector.terrainAmbientBgraHex);
+    const intensities = bytesFromHex(edgeSector.interpolatedIntensityHex);
+    expect(intensities).toHaveLength(terrainSectorVertexCount);
+    for (let vertexIndex = 0; vertexIndex < terrainSectorVertexCount; vertexIndex += 1) {
+      const base = bgraAt(staticBase.bgra, vertexIndex);
+      expect(base, `vertex ${vertexIndex}`).toEqual(bgraBytesFromHex(edgeSector.nativeStaticBgraHex[vertexIndex]!));
+      const hourly = terrainHourlyColour(planeOf(edgeSector.terrainLightF32Hex), intensities[vertexIndex]!, [ambientRed, ambientGreen, ambientBlue]);
+      expect(terrainVertexColour(base, hourly), `vertex ${vertexIndex}`).toEqual(bgraBytesFromHex(edgeSector.nativeFinalBgraHex[vertexIndex]!));
+    }
+    for (let vertexIndex = 272; vertexIndex < terrainSectorVertexCount; vertexIndex += 1) expect(lightSampleIntensity(light.sampler, sampleOf(vertexIndex))).toBe(0);
   });
 });

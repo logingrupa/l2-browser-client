@@ -24,7 +24,7 @@ function lightRecord(light: TerrainSector20Light, fieldOverrides: Readonly<Recor
   const properties = { ...light.actorProperties, ...fieldOverrides };
   const [x, y, z] = light.locationHex.map(float32FromHex);
   return { exportIndex: light.exportIndex, object: light.objectName, actorClass: "Engine.Light", fields: [
-    ...Object.entries(properties).map(([field, value]) => lightField(field, value)), lightField("Location", { X: x, Y: y, Z: z }),
+    ...Object.entries({ bStatic: true, ...properties }).map(([field, value]) => lightField(field, value)), lightField("Location", { X: x, Y: y, Z: z }),
     ueZeroField("LightPeriod"), ueZeroField("LightPhase")] };
 }
 
@@ -53,7 +53,7 @@ export function terrainSector20Sector(): TerrainSectorFixture {
     sectorIndex: fixture.sector.sectorIndex,
     lights: fixture.lights.map(light => ({ light: light.exportIndex, maskBytes: Array.from(bytesFromHex(light.visibilityMaskHex)) })),
     litRows: Array.from(staged.litVertices, (vertex, row) => ({ vertex, position: Array.from(staged.positions.subarray(row * 3, row * 3 + 3)),
-      normal: Array.from(staged.normals.subarray(row * 3, row * 3 + 3)), serializedColour: [...staged.serializedColours[row]!] })),
+      normal: Array.from(staged.normals.subarray(row * 3, row * 3 + 3)) })),
   };
 }
 

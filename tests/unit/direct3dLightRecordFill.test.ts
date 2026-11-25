@@ -1,13 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
-  direct3dDirectionalLight, direct3dLightRecordBytes, direct3dPointLight, direct3dSpotLight, fillDirect3dLightRecord, type Direct3dLightRecord,
+  direct3dDirectionalLight, direct3dLightRecordBytes, direct3dPointLight, direct3dSpotLight, fillDirect3dLightRecord, halfColourType, terrainColourType,
+  type Direct3dLightRecord,
 } from "../../src/environment/model/direct3dLightRecordFill";
 import {
   fixedFunctionPositionalDiffuseSum, fixedFunctionPositionalLightDiffuse, fixedFunctionVertexColour, inverseTransposeNormal, rowVectorTransform, type LinearRows,
 } from "../../src/environment/model/fixedFunctionVertexLighting";
 import type { NativeVector3 } from "../../src/environment/model/lightmapRebuild/lightmapRebuildTypes";
+import type { NativePlane } from "../../src/environment/model/nativePlane";
 import { STATIC_MESH_HARDWARE_LIGHTING_CONSTANTS } from "../../src/environment/model/staticMeshHardwareLightingEngineConstants";
 import { readStaticMeshHardwareLightingFixtures, type HardwareFillFixture } from "../support/staticMeshHardwareLightingFixtures";
+import { float32ListFromHex, readTerrainLightStateFixture } from "../support/terrainLightStateFixture";
 
 const document = readStaticMeshHardwareLightingFixtures();
 const reference = document.vertexReference;
@@ -122,5 +125,34 @@ describe("fixed-function vertex lighting of wall 5383 (RM-28)", () => {
     const colours = wallVertexColours(fresh.filter(record => record.type !== direct3dDirectionalLight));
     expect(colours[0]![0]).toBeCloseTo(0.1573, 4);
     expect(colours[2]).toEqual([40 / 255, 40 / 255, 40 / 255]);
+  });
+});
+
+describe("DB-22 terrain slot fill (loop 0x107384f0, SetLight 0x10024410)", () => {
+  const fills = readTerrainLightStateFixture().fills.cases;
+  const vectorOf = (hex: string) => float32ListFromHex(hex) as unknown as NativeVector3;
+  const sourceOf = (fill: (typeof fills)[number]) => ({ effect: fill.effect, position: vectorOf(fill.positionF32LE), direction: vectorOf(fill.directionF32LE),
+    radius: float32ListFromHex(fill.radiusF32LE)[0]!, colour: float32ListFromHex(fill.colourF32LE) as unknown as NativePlane });
+
+  it("pins colour type 4 for terrain next to colour type 1 for meshes", () => {
+    expect(terrainColourType).toMatchObject({ value: 4, status: "confirmed-interlude" });
+    expect(terrainColourType.provenance).toContain("0x107384f0");
+    expect(halfColourType).toBe(1);
+  });
+
+  it.each(fills.map(fill => [fill.name, fill] as const))("reproduces the native 104-byte record of fresh fill %s", (_, fill) => {
+    const result = fillDirect3dLightRecord(sourceOf(fill), fill.colorType, fill.lighting2X === 1, float32ListFromHex(fill.receiverSphereF32LE) as unknown as NativePlane);
+    expect(result.status === "filled").toBe(fill.success);
+    if (result.status === "filled") expect(bytesHex(result.record)).toBe(fill.localRecordHex);
+  });
+
+  it("keeps dyn+0x38 unhalved for colour type 4 and halves it for colour type 1 at equal inputs", () => {
+    const pair = (colorType: number) => fills.find(fill => fill.name === `effect0-type${colorType}-2x0`)!;
+    const diffuse = (colorType: number) => {
+      const result = fillDirect3dLightRecord(sourceOf(pair(colorType)), colorType, false, [0, 0, 0, -1]);
+      return result.status === "filled" ? result.record.diffuse.slice(0, 3) : null;
+    };
+    expect(diffuse(terrainColourType.value)).toEqual(float32ListFromHex(pair(4).colourF32LE).slice(0, 3));
+    expect(diffuse(halfColourType)).toEqual(float32ListFromHex(pair(1).colourF32LE).slice(0, 3).map(channel => channel / 2));
   });
 });

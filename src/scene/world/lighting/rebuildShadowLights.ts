@@ -13,8 +13,9 @@ import {
 } from "./rebuildFieldReaders";
 import { rebuiltLightmapNotes, type RebuiltLightmapNote } from "./composeRebuiltLightmap";
 import { resolveLightActorColour } from "./lightActorColour";
+import { lightActorDirection } from "./lightActorSampler";
 import type { TileLevelInfoRecord, TileLightActorRecord } from "./lightmapRebuildActors";
-import { isMovableSunLight, movableSunState } from "./movableSunState";
+import { isMovableSunLight } from "./movableSunState";
 
 export interface RebuildFrozenFlag {
   readonly value: boolean;
@@ -71,13 +72,11 @@ function lightColourTable(owner: RebuildFieldOwner, lightType: number, levelBrig
 }
 
 function sunDirectionLight(actor: TileLightActorRecord, owner: RebuildFieldOwner, environment: RebuildLightEnvironment): RebuildFieldResult<ShadowLightAttenuation> {
-  if (isMovableSunLight(actor)) {
-    const notes = [...(environment.frozen.verified ? [] : [rebuiltLightmapNotes.sunFreezeFlag]),
-      ...(environment.hourSource === "server-time" ? [] : [rebuiltLightmapNotes.sunBuiltBeforeServerTime])];
-    return resolvedResult({ light: { branch: "sun-direction", direction: movableSunState(environment).direction }, notes });
-  }
-  const rotation = readRotatorField(owner, "Rotation");
-  return rotation.status === "resolved" ? resolvedResult({ light: { branch: "sun-direction", direction: rotatorVector(rotation.value) }, notes: [] }) : rotation;
+  const direction = lightActorDirection(actor, owner, environment);
+  if (direction.status !== "resolved") return direction;
+  const notes = isMovableSunLight(actor) ? [...(environment.frozen.verified ? [] : [rebuiltLightmapNotes.sunFreezeFlag]),
+    ...(environment.hourSource === "server-time" ? [] : [rebuiltLightmapNotes.sunBuiltBeforeServerTime])] : [];
+  return resolvedResult({ light: { branch: "sun-direction", direction: direction.value }, notes });
 }
 
 function positionedLight(branch: Exclude<LightAttenuationBranch, "sun-direction">, owner: RebuildFieldOwner): RebuildFieldResult<AttenuationLight> {

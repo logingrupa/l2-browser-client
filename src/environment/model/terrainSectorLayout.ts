@@ -29,10 +29,6 @@ export function terrainSectorOffsetOf(sectorIndex: number): readonly [x: number,
   return [(sectorIndex % sectorsPerAxis) * sectorQuads, Math.floor(sectorIndex / sectorsPerAxis) * sectorQuads];
 }
 
-export function terrainSectorIsEdge(offsetX: number, offsetY: number): boolean {
-  return offsetX === terrainEdgeSectorOffset || offsetY === terrainEdgeSectorOffset;
-}
-
 function terrainSectorVertexIndex(localColumn: number, localRow: number): number {
   return localRow * terrainSectorVerticesPerAxis + localColumn;
 }

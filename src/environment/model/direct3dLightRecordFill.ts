@@ -1,3 +1,4 @@
+import { confirmedInterludeConstantRow } from "../../shared/referenceConstant";
 import type { NativeVector3 } from "./lightmapRebuild/lightmapRebuildTypes";
 import type { NativePlane } from "./nativePlane";
 import { isSpotLightEffect, sunLightEffect } from "./staticMeshHardwareLightImportance";
@@ -35,6 +36,8 @@ export const direct3dPointLight = 1;
 export const direct3dSpotLight = 2;
 export const direct3dDirectionalLight = 3;
 export const halfColourType = 1;
+export const terrainColourType = confirmedInterludeConstantRow("direct3d-light-fill.terrain-colour-type", 4,
+  "DB-22 fill-lights.json ca55679a (REA commit 4c987759): the terrain slot loop 0x107384f0 calls RI+0x28 with group.slots[i], category 4 (6a04) and scale 1, and GetLightColor keeps dyn+0x38 unhalved for category 4 while category 1 divides it by 2 (D3DDrv 0x100df7f8)");
 const zeroPlane: NativePlane = [0, 0, 0, 0];
 const zeroVector: NativeVector3 = [0, 0, 0];
 const f32 = Math.fround;
