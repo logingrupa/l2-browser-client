@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import type { Direct3dLightRecord, Direct3dLightType } from "../../src/environment/model/direct3dLightRecordFill";
 import type { NativeVector3 } from "../../src/environment/model/lightmapRebuild/lightmapRebuildTypes";
 import type { NativePlane } from "../../src/environment/model/nativePlane";
-import type { TileLightActorRecord } from "../../src/scene/world/lighting/lightmapRebuildActors";
+import type { TileLevelInfoRecord, TileLightActorRecord } from "../../src/scene/world/lighting/lightmapRebuildActors";
 import type { HardwarePartitionNodes } from "../../src/scene/world/lighting/staticMeshHardwareDynamicLightLeaves";
 
 export interface HardwareEngineConstantFixture {
@@ -117,7 +117,7 @@ export interface StaticMeshHardwareLightingFixtures {
   readonly unculledBounds: readonly { readonly exportIndex: number; readonly leaves: readonly number[] }[];
   readonly staticLeaves: readonly { readonly zone: number; readonly lights: readonly number[] }[];
   readonly lights: readonly TileLightActorRecord[];
-  readonly levelInfos: readonly { readonly exportIndex: number; readonly fields: readonly FieldRow[] }[];
+  readonly levelInfos: readonly TileLevelInfoRecord[];
   readonly model: HardwarePartitionNodes;
 }
 
@@ -127,6 +127,11 @@ interface RawLight {
   readonly exportIndex: number;
   readonly object: string;
   readonly actorClass: string;
+  readonly fields: readonly FieldRow[];
+}
+
+interface RawLevelInfo {
+  readonly exportIndex: number;
   readonly fields: readonly FieldRow[];
 }
 
@@ -157,12 +162,14 @@ export function float32FromBytesHex(hex: string): number[] {
   return Array.from(new Float32Array(Uint8Array.from(Buffer.from(hex, "hex")).buffer));
 }
 
+const lightingFieldsOf = (rows: readonly FieldRow[]) => new Map(rows.map(([field, value, provenance]) => [field, { value, provenance }]));
+
 export function readStaticMeshHardwareLightingFixtures(): StaticMeshHardwareLightingFixtures {
-  const raw = JSON.parse(readFileSync(fixturePath, "utf8")) as Omit<StaticMeshHardwareLightingFixtures, "lights" | "model"> & { readonly lights: readonly RawLight[];
-    readonly model: RawModel };
-  const lights = raw.lights.map(light => ({ exportIndex: light.exportIndex, object: light.object, actorClass: light.actorClass,
-    fields: new Map(light.fields.map(([field, value, provenance]) => [field, { value, provenance }])) }));
+  const raw = JSON.parse(readFileSync(fixturePath, "utf8")) as Omit<StaticMeshHardwareLightingFixtures, "lights" | "levelInfos" | "model"> & {
+    readonly lights: readonly RawLight[]; readonly levelInfos: readonly RawLevelInfo[]; readonly model: RawModel };
+  const lights = raw.lights.map(light => ({ exportIndex: light.exportIndex, object: light.object, actorClass: light.actorClass, fields: lightingFieldsOf(light.fields) }));
+  const levelInfos = raw.levelInfos.map(levelInfo => ({ exportIndex: levelInfo.exportIndex, fields: lightingFieldsOf(levelInfo.fields) }));
   const model: HardwarePartitionNodes = { nodePlane: Float32Array.from(raw.model.nodePlane), nodeFront: Int32Array.from(raw.model.nodeFront),
     nodeBack: Int32Array.from(raw.model.nodeBack), nodeLeaf: Int32Array.from(raw.model.nodeLeaf), leafCount: raw.model.leafZone.length };
-  return { ...raw, lights, model };
+  return { ...raw, lights, levelInfos, model };
 }

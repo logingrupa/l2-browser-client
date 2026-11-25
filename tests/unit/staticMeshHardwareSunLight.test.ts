@@ -4,7 +4,7 @@ import type { DayPart } from "../../src/environment/model/nativeEnvironmentManag
 import { STATIC_MESH_HARDWARE_LIGHTING_CONSTANTS } from "../../src/environment/model/staticMeshHardwareLightingEngineConstants";
 import { resolveLightActorColour } from "../../src/scene/world/lighting/lightActorColour";
 import { movableSunState } from "../../src/scene/world/lighting/movableSunState";
-import type { RebuildLightEnvironment } from "../../src/scene/world/lighting/rebuildShadowLights";
+import { rebuildLevelBrightness, type RebuildLightEnvironment } from "../../src/scene/world/lighting/rebuildShadowLights";
 import {
   movableSunHardwareLights, resolveStaticMeshHardwareLights, staticMeshHardwareLightReasons, staticMeshHardwareSunLight,
 } from "../../src/scene/world/lighting/staticMeshHardwareLights";
@@ -15,7 +15,9 @@ import { readStaticMeshHardwareLightingFixtures } from "../support/staticMeshHar
 const { hours, liveHours, setup } = readMovableSunFixtures();
 const hardware = readStaticMeshHardwareLightingFixtures();
 const movableSuns = movableSunHardwareLights(resolveStaticMeshHardwareLights(hardware.lights));
-const levelBrightness = hardware.levelInfos[0]!.fields[0]![1] as number;
+const levelBrightnessResult = rebuildLevelBrightness(hardware.levelInfos);
+if (levelBrightnessResult.status !== "resolved") throw new Error(levelBrightnessResult.reason);
+const levelBrightness = levelBrightnessResult.value;
 const middayDayPart: DayPart = 1;
 
 const environmentAt = (hour: number, dayPart: DayPart): RebuildLightEnvironment => ({ ...rebuildEnvironmentAtHourSix, hour, dayPart,
