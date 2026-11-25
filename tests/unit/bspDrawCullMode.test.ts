@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import fixturesText from "../fixtures/environment/bsp-cull-rm31-fixtures.json?raw";
-import type { DrawCullMode } from "../../src/shared/drawCullMode";
+import { passCullMode, type DrawCullMode } from "../../src/shared/drawCullMode";
 import {
-  BSP_DRAW_CULL_CONSTANTS, bspDrawCullMode, passCullMode, sceneCullModeOfDeterminant, sectionCullMode, sectionPolyFlagsOfSurface,
+  BSP_DRAW_CULL_CONSTANTS, bspDrawCullMode, sceneCullModeOfDeterminant, sectionCullMode, sectionPolyFlagsOfSurface,
 } from "../../src/scene/world/bspVisibility/core/bspDrawCullMode";
 
 interface FixtureSet { readonly name: string; readonly cases: readonly Record<string, unknown>[] }

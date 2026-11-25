@@ -18,6 +18,7 @@ interface StaticMeshPlacementLighting {
   readonly litMeshes: number;
   readonly unlitPlacementReasons: Record<string, number>;
   readonly rebuildTrigger: { readonly status: string; readonly reason: string };
+  readonly probes: readonly { readonly sourceActor: string; readonly sectionCulls: readonly string[] | null; readonly sectionCullReason: string | null }[];
 }
 interface StaticMeshSlotsInspection {
   readonly gap: string | null;
@@ -25,6 +26,7 @@ interface StaticMeshSlotsInspection {
   readonly meshCount: number;
   readonly statusCounts: Record<string, number>;
   readonly slots: readonly StaticMeshSlot[];
+  readonly sectionCullReasons: Record<string, number>;
 }
 interface TerrainLayersInspection {
   readonly gap: string | null;
@@ -46,6 +48,7 @@ interface TerrainMaterialsListing { readonly layers: readonly { readonly index: 
 
 const laneName = "world";
 const tileId = "20_21";
+const swampTreeActor = "20_21.StaticMeshActor2583";
 const laneFolder = resolve("artifacts/lane-store", laneName);
 const laneStoreFile = (manifest: string) => resolve(laneFolder, "l2", manifest.replace(/^\/l2\//, ""));
 const readJson = <Value>(path: string): Value => JSON.parse(readFileSync(path, "utf8")) as Value;
@@ -117,6 +120,13 @@ test.describe("desktop", () => {
     for (const slot of slots.slots) {
       if (slot.status === "library-compiled") expect(slot.programMaterialId).toMatch(/^[a-f0-9]{64}$/);
       else expect(slot.reasons.length, `${slot.sourceObject} names why it keeps its texture material`).toBeGreaterThan(0);
+    }
+    for (const reason of Object.keys(slots.sectionCullReasons)) expect(reason).toMatch(/^[a-z0-9][a-z0-9:._-]+$/);
+    const swampTree = slots.lighting.probes.find(probe => probe.sourceActor === swampTreeActor);
+    if (swampTree !== undefined) {
+      expect(swampTree.sectionCullReason, "RM-37 StaticMeshActor2583 culls the same near and far").toBeNull();
+      expect(swampTree.sectionCulls, "RM-37 StaticMeshActor2583 keeps the actor winding on its bark and TreatAsTwoSided leaf sections")
+        .toEqual(Array.from({ length: swampTree.sectionCulls?.length ?? 0 }, () => "clockwise"));
     }
     mkdirSync(evidenceFolder, { recursive: true });
     await page.screenshot({ path: resolve(evidenceFolder, "world-static-mesh-materials-20_21-desktop.png") });

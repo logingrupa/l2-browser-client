@@ -7,7 +7,7 @@ import type { BaseTexture } from "@babylonjs/core/Materials/Textures/baseTexture
 import type { Scene } from "@babylonjs/core/scene";
 import "@babylonjs/core/Shaders/ShadersInclude/bonesDeclaration";
 import "@babylonjs/core/Shaders/ShadersInclude/bonesVertex";
-import type { DrawCullMode } from "../../../shared/drawCullMode";
+import { passCullMode, type DrawCullMode } from "../../../shared/drawCullMode";
 import { createRandomStream, deriveStreamSeed, type RandomStream } from "../../../shared/random";
 import type { ResolvedMaterialBlend } from "../model/blendTable";
 import { colourModifierStageScale, type BspColourModifierStage } from "../model/bspColourModifierStage";
@@ -101,6 +101,7 @@ const lightmapCoordinatesAttribute = "uv2";
 const vertexStageUniforms = ["world", "view", "viewProjection"];
 const colourByteScale = 255;
 const wrapperAlpha = LIGHTING_CONSTANTS.bspAmbientWrapperAlpha.runtimeDefault / colourByteScale;
+const materialDefaultCull: DrawCullMode = "clockwise";
 
 function sunZoneAmbientOf(bspDraw: BspDrawOptions | undefined): boolean {
   return bspDraw?.colourModifierStage.sunZoneAmbient === true;
@@ -204,7 +205,7 @@ function createDiagnosticMaterial(scene: Scene, loaded: LoadedNativeMaterial, li
   };
 }
 
-function applyBlendState(material: ShaderMaterial, blend: ResolvedMaterialBlend, babylonBlend: BabylonBlendState, bspDraw: BspDrawOptions | undefined): void {
+function applyBlendState(material: ShaderMaterial, blend: ResolvedMaterialBlend, babylonBlend: BabylonBlendState, drawCull: DrawCullMode): void {
   material.alphaMode = babylonBlend.alphaMode;
   material.disableColorWrite = !babylonBlend.colourWrite;
   const blends = babylonBlend.alphaMode !== Constants.ALPHA_DISABLE;
@@ -213,8 +214,7 @@ function applyBlendState(material: ShaderMaterial, blend: ResolvedMaterialBlend,
   material.disableDepthWrite = !blend.depthWrite;
   material.forceDepthWrite = blends && blend.depthWrite;
   material.depthFunction = blend.depthTest ? Constants.LEQUAL : Constants.ALWAYS;
-  if (bspDraw === undefined) material.backFaceCulling = !blend.twoSided;
-  else applyDrawCullMode(material, bspDraw.cull);
+  applyDrawCullMode(material, drawCull);
 }
 
 function bindFrame(material: ShaderMaterial, textures: readonly (readonly BaseTexture[])[], frame: MaterialFrameState): void {
@@ -241,13 +241,14 @@ function createCompiledMaterial(scene: Scene, loaded: LoadedNativeMaterial, plan
     needAlphaBlending: babylonBlend.alphaMode !== Constants.ALPHA_DISABLE, needAlphaTesting: plan.blend.alphaTest,
   });
   material.doNotSerialize = true;
-  applyBlendState(material, plan.blend, babylonBlend, bspDraw);
+  let drawCull = bspDraw?.cull ?? passCullMode(materialDefaultCull, plan.blend.twoSided);
+  applyBlendState(material, plan.blend, babylonBlend, drawCull);
   bindFrame(material, textures, initialFrame);
   bindFogUniforms(material, plan.blend.fogFamily, FOG_DISABLED);
   let lastUniforms: NativeMaterialUniforms | null = null;
   let lastFrame: MaterialFrameState = initialFrame;
   let lightmapBound = false;
-  let drawCull = bspDraw?.cull ?? null, bspAmbientRgb: readonly [number, number, number] | null = null, hardwareSun: HardwareSunUniforms | null = null;
+  let bspAmbientRgb: readonly [number, number, number] | null = null, hardwareSun: HardwareSunUniforms | null = null;
   const stageIdentity = bspDraw === undefined ? 1 : 1 / colourModifierStageScale[bspDraw.colourModifierStage.modulation];
   const writeBspAmbient = (ambientRgb: readonly [number, number, number] | null) => {
     const [red, green, blue] = ambientRgb === null ? [stageIdentity, stageIdentity, stageIdentity] : ambientRgb.map(channel => channel / colourByteScale);
@@ -288,7 +289,6 @@ function createCompiledMaterial(scene: Scene, loaded: LoadedNativeMaterial, plan
       hardwareSun = sun;
     },
     setDrawCull: cull => {
-      if (bspDraw === undefined) throw new Error(`UE2 material ${plan.root} was built without a BSP draw and keeps its material cull.`);
       applyDrawCullMode(material, cull);
       drawCull = cull;
     },
@@ -301,7 +301,7 @@ function createCompiledMaterial(scene: Scene, loaded: LoadedNativeMaterial, plan
       materialId: loaded.materialId, root: plan.root, status: "compiled", lighting, lightmapBound, reasons: [...textureGapReasons], unportedClass: null,
       blend: { ...blendRecord, babylonAlphaMode: babylonBlend.alphaModeName }, samplerCount: plan.samplers.length,
       samplers: textures.flat().map(inspectNativeSampler), colourSourceCount: plan.colourSources.length, uniforms: lastUniforms, frame: lastFrame,
-      bspDraw: bspDraw === undefined || drawCull === null ? null : { cull: drawCull, colourModifierStage: bspDraw.colourModifierStage, ambientRgb: bspAmbientRgb },
+      bspDraw: bspDraw === undefined ? null : { cull: drawCull, colourModifierStage: bspDraw.colourModifierStage, ambientRgb: bspAmbientRgb },
       hardwareSun,
     }),
     dispose: () => {

@@ -6,7 +6,6 @@ import fixturesText from "../fixtures/environment/bsp-cull-rm31-fixtures.json?ra
 import { bspAmbientUniformName } from "../../src/materials/ue2/babylon/fragmentChain";
 import type { LoadedNativeMaterial } from "../../src/materials/ue2/babylon/loadNativeMaterial";
 import { createNativeMaterial } from "../../src/materials/ue2/babylon/material";
-import { shaderTreatAsTwoSidedPassValueUntracedReason } from "../../src/materials/ue2/model/blendTable";
 import { parseMaterialProgram } from "../../src/materials/ue2/model/materialProgram";
 import { compileMaterialStagePlan, type CompiledMaterialStagePlan } from "../../src/materials/ue2/model/stagePlan";
 import { BSP_DRAW_CULL_CONSTANTS } from "../../src/scene/world/bspVisibility/core/bspDrawCullMode";
@@ -93,11 +92,10 @@ describe("BSP section draw (RM-31)", () => {
     expect(sunDraw.reasons).toEqual(["d3d-device-live-state"]);
   });
 
-  it("names the untraced TreatAsTwoSided pass value on a bare Shader section that authors it, not once the wrapper wipes it in every node", () => {
-    expect(drawOf(twoSidedShader(), sectionPlan(0, [], 2)).reasons).not.toContain(shaderTreatAsTwoSidedPassValueUntracedReason);
-    expect(drawOf(treatedAsTwoSidedShader(), sectionPlan(0, [], 2)).reasons).toContain(shaderTreatAsTwoSidedPassValueUntracedReason);
-    expect(onlyNodeSet(drawOf(treatedAsTwoSidedShader(), sectionPlan(0, [], 2)))).toMatchObject({ cullsWithScene: true });
-    expect(drawOf(treatedAsTwoSidedShader(), sectionPlan(0, [0, 1], 2)).reasons).not.toContain(shaderTreatAsTwoSidedPassValueUntracedReason);
+  it("culls a bare TreatAsTwoSided Shader section with the scene on the traced pass value 0 and names no reason for it (RM-37)", () => {
+    const treated = drawOf(treatedAsTwoSidedShader(), sectionPlan(0, [], 2));
+    expect(onlyNodeSet(treated)).toMatchObject({ cullsWithScene: true });
+    expect(treated.reasons).toEqual(drawOf(twoSidedShader(), sectionPlan(0, [], 2)).reasons);
   });
 
   it("splits a mixed section into a wrapped sun-zone node set with the wrapper cull and a raw node set with the raw cull, as 0x1066ae65 does per node", () => {

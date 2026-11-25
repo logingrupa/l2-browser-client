@@ -9,7 +9,6 @@ import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import { Scene } from "@babylonjs/core/scene";
 import type { LoadedNativeMaterial } from "../../src/materials/ue2/babylon/loadNativeMaterial";
 import { FOG_DISABLED, type NativeMaterialUniforms } from "../../src/materials/ue2/babylon/material";
-import { shaderTreatAsTwoSidedPassValueUntracedReason } from "../../src/materials/ue2/model/blendTable";
 import { parseMaterialProgram } from "../../src/materials/ue2/model/materialProgram";
 import { compileMaterialStagePlan } from "../../src/materials/ue2/model/stagePlan";
 import {
@@ -104,14 +103,15 @@ describe("sky surfaces bound through the UE2 library", () => {
     expect(binding.environmentColours()).toEqual([]);
   });
 
-  it("names the untraced TreatAsTwoSided pass value and the unported ambient wrapper on a sky part whose bare Shader root authors it", async () => {
+  it("names only the unported ambient wrapper on a sky part whose bare Shader root authors TreatAsTwoSided, whose pass value 0 is traced (RM-37)", async () => {
     const bareShader = parseMaterialProgram(JSON.parse(JSON.stringify(programOf(backgroundRoot, [reviewedNode(backgroundRoot, "Engine.Shader", [
       field("Diffuse", nodeReference("Synthetic.Texture")), field("OutputBlending", enumValue(0, "OB_Normal")), field("TwoSided", true), field("TreatAsTwoSided", true)]),
       swatchTextureNode("Synthetic.Texture", whiteChipImage)]))));
     const bareShaderLoad = vi.fn(async (materialId: string): Promise<LoadedNativeMaterial> => ({ materialId, program: bareShader, plan: compileMaterialStagePlan(bareShader),
       texturePixels: new Map([[whiteChipImage.sha256, { width: 4, height: 4, rgba: new Uint8Array(64).fill(255) }]]), textureMipChains: new Map() }));
     const binding = await bind([skyMesh(backgroundRoot)], backgroundListing(), { loadProgram: bareShaderLoad });
-    expect(binding.surfaces[0]!.reasons).toEqual([skySectionAmbientWrapperUnportedReason, shaderTreatAsTwoSidedPassValueUntracedReason]);
+    expect(binding.surfaces[0]!.reasons).toEqual([skySectionAmbientWrapperUnportedReason]);
+    expect(binding.drawParts.map(part => part.passTwoSided)).toEqual([false]);
     binding.dispose();
   });
 

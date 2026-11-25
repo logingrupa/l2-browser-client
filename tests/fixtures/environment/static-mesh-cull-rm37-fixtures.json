@@ -1,0 +1,667 @@
+{
+  "schemaVersion": 1,
+  "kind": "static-mesh-cull-rm37-fixtures",
+  "source": {
+    "delivery": "rea-in/20261113-roadmap/shader-two-sided-rm37",
+    "commit": "f0901863dc87a8a3ddff26795b23f0bbff8c663e",
+    "manifestSha256": "4b37d380b5fb36d4782aaa485f4133531c4bdb76433a009cf19e8550ef16fbf2",
+    "verifier": "verified-shader-two-sided-rm37.md",
+    "verifierSha256": "6ea4cbeb54fb8e906db319ac0ecff23fa6660e719b2f3c24846c307b7ab6073a",
+    "files": {
+      "base-cull.json": "c2512676f2e8be0ca97912a0327c707f6f458a44a0c536291019343de18b244e",
+      "mixed-mesh.json": "9fa3df08fa450945fa0a8263446e543e3b3667da259f0465b38082f1b59744d2",
+      "mixed-replay.json": "a2f1c6fc7cf851bfad97fc096d6944a686b52526155793078bdde1cbab1d8bf8",
+      "replay.json": "89015c7624df929028c095070d38b4df2592b9350e05597cb3c1fe68fd73ac87"
+    }
+  },
+  "determinantCases": [
+    {
+      "sceneDeterminant": 1,
+      "actorDeterminant": 1,
+      "direct3dCull": 2
+    },
+    {
+      "sceneDeterminant": -1,
+      "actorDeterminant": 1,
+      "direct3dCull": 3
+    },
+    {
+      "sceneDeterminant": 1,
+      "actorDeterminant": -1,
+      "direct3dCull": 3
+    },
+    {
+      "sceneDeterminant": -1,
+      "actorDeterminant": -1,
+      "direct3dCull": 2
+    },
+    {
+      "sceneDeterminant": 0,
+      "actorDeterminant": -2,
+      "direct3dCull": 2
+    },
+    {
+      "sceneDeterminant": 73.57122039794922,
+      "actorDeterminant": 2.1969995498657227,
+      "direct3dCull": 2
+    }
+  ],
+  "distanceThreshold": {
+    "va": "0x108de3ac",
+    "bytesHex": "0000804c",
+    "value": 67108864.0
+  },
+  "sectionOrderCases": [
+    {
+      "case": "Captured LOD02 inputs",
+      "materialExportBySection": [
+        169
+      ],
+      "center": [
+        15533.7109375,
+        102230.3671875,
+        -3265.39208984375
+      ],
+      "camera": [
+        9272.5,
+        119849.1015625,
+        -3572.10009765625
+      ],
+      "dispatchOrder": [
+        {
+          "bucket": 0,
+          "section": 0
+        }
+      ]
+    },
+    {
+      "case": "Package primary mesh with captured distant coordinates, LOD choice forced",
+      "materialExportBySection": [
+        161,
+        160,
+        159,
+        158,
+        157
+      ],
+      "center": [
+        15533.7109375,
+        102230.3671875,
+        -3265.39208984375
+      ],
+      "camera": [
+        9272.5,
+        119849.1015625,
+        -3572.10009765625
+      ],
+      "dispatchOrder": [
+        {
+          "bucket": 0,
+          "section": 0
+        },
+        {
+          "bucket": 0,
+          "section": 1
+        },
+        {
+          "bucket": 0,
+          "section": 2
+        },
+        {
+          "bucket": 0,
+          "section": 3
+        },
+        {
+          "bucket": 0,
+          "section": 4
+        }
+      ]
+    },
+    {
+      "case": "Package primary mesh with controlled near camera",
+      "materialExportBySection": [
+        161,
+        160,
+        159,
+        158,
+        157
+      ],
+      "center": [
+        0,
+        0,
+        0
+      ],
+      "camera": [
+        8191,
+        0,
+        0
+      ],
+      "dispatchOrder": [
+        {
+          "bucket": 0,
+          "section": 0
+        },
+        {
+          "bucket": 0,
+          "section": 1
+        },
+        {
+          "bucket": 1,
+          "section": 2
+        },
+        {
+          "bucket": 1,
+          "section": 3
+        },
+        {
+          "bucket": 1,
+          "section": 4
+        }
+      ]
+    },
+    {
+      "case": "Package primary mesh at the exact threshold",
+      "materialExportBySection": [
+        161,
+        160,
+        159,
+        158,
+        157
+      ],
+      "center": [
+        0,
+        0,
+        0
+      ],
+      "camera": [
+        8192,
+        0,
+        0
+      ],
+      "dispatchOrder": [
+        {
+          "bucket": 0,
+          "section": 0
+        },
+        {
+          "bucket": 0,
+          "section": 1
+        },
+        {
+          "bucket": 0,
+          "section": 2
+        },
+        {
+          "bucket": 0,
+          "section": 3
+        },
+        {
+          "bucket": 0,
+          "section": 4
+        }
+      ]
+    },
+    {
+      "case": "Synthetic permutation of primary material slots for a bucket crossing",
+      "materialExportBySection": [
+        159,
+        161,
+        157,
+        160
+      ],
+      "center": [
+        0,
+        0,
+        0
+      ],
+      "camera": [
+        8191,
+        0,
+        0
+      ],
+      "dispatchOrder": [
+        {
+          "bucket": 0,
+          "section": 1
+        },
+        {
+          "bucket": 0,
+          "section": 3
+        },
+        {
+          "bucket": 1,
+          "section": 0
+        },
+        {
+          "bucket": 1,
+          "section": 2
+        }
+      ]
+    }
+  ],
+  "actualMesh": {
+    "actor": "20_21.StaticMeshActor2583",
+    "actorExport": 4295,
+    "mesh": "Dion_tree_S.swamp.Dion_swamp_tree01",
+    "meshExport": 62,
+    "sections": [
+      {
+        "slot": 0,
+        "materialExport": 161,
+        "material": "Dion_tree_T.swamp_t.bark",
+        "class": "Engine.Texture",
+        "triangleCount": 123,
+        "requiresSorting": false,
+        "twoSided": false,
+        "alphaTexture": false
+      },
+      {
+        "slot": 1,
+        "materialExport": 160,
+        "material": "Dion_tree_T.swamp_t.bark_root",
+        "class": "Engine.Texture",
+        "triangleCount": 42,
+        "requiresSorting": false,
+        "twoSided": false,
+        "alphaTexture": false
+      },
+      {
+        "slot": 2,
+        "materialExport": 159,
+        "material": "Dion_tree_T.swamp_t.leaf14_2_1",
+        "class": "Engine.Shader",
+        "triangleCount": 48,
+        "requiresSorting": true,
+        "twoSided": false,
+        "treatAsTwoSided": true,
+        "outputBlending": 0,
+        "hasOpacity": true
+      },
+      {
+        "slot": 3,
+        "materialExport": 158,
+        "material": "Dion_tree_T.swamp_t.leaf14_1_1",
+        "class": "Engine.Shader",
+        "triangleCount": 120,
+        "requiresSorting": true,
+        "twoSided": false,
+        "treatAsTwoSided": true,
+        "outputBlending": 0,
+        "hasOpacity": true
+      },
+      {
+        "slot": 4,
+        "materialExport": 157,
+        "material": "Dion_tree_T.swamp_t.leaf15_1",
+        "class": "Engine.Shader",
+        "triangleCount": 16,
+        "requiresSorting": true,
+        "twoSided": false,
+        "treatAsTwoSided": true,
+        "outputBlending": 0,
+        "hasOpacity": true
+      }
+    ],
+    "replays": [
+      {
+        "actorDirect3dCull": 2,
+        "draws": [
+          {
+            "slot": 0,
+            "direct3dCull": 2
+          },
+          {
+            "slot": 1,
+            "direct3dCull": 2
+          },
+          {
+            "slot": 2,
+            "direct3dCull": 2
+          },
+          {
+            "slot": 3,
+            "direct3dCull": 2
+          },
+          {
+            "slot": 4,
+            "direct3dCull": 2
+          }
+        ]
+      },
+      {
+        "actorDirect3dCull": 3,
+        "draws": [
+          {
+            "slot": 0,
+            "direct3dCull": 3
+          },
+          {
+            "slot": 1,
+            "direct3dCull": 3
+          },
+          {
+            "slot": 2,
+            "direct3dCull": 3
+          },
+          {
+            "slot": 3,
+            "direct3dCull": 3
+          },
+          {
+            "slot": 4,
+            "direct3dCull": 3
+          }
+        ]
+      }
+    ]
+  },
+  "controlledSequences": [
+    {
+      "sequence": "false-then-treat",
+      "draws": [
+        {
+          "flags": 0,
+          "actorDirect3dCull": 2,
+          "startsActor": true,
+          "direct3dCull": 2
+        },
+        {
+          "flags": 16,
+          "actorDirect3dCull": 2,
+          "startsActor": false,
+          "direct3dCull": 2
+        }
+      ]
+    },
+    {
+      "sequence": "false-then-treat",
+      "draws": [
+        {
+          "flags": 0,
+          "actorDirect3dCull": 3,
+          "startsActor": true,
+          "direct3dCull": 3
+        },
+        {
+          "flags": 16,
+          "actorDirect3dCull": 3,
+          "startsActor": false,
+          "direct3dCull": 3
+        }
+      ]
+    },
+    {
+      "sequence": "treat-then-false",
+      "draws": [
+        {
+          "flags": 16,
+          "actorDirect3dCull": 2,
+          "startsActor": true,
+          "direct3dCull": 2
+        },
+        {
+          "flags": 0,
+          "actorDirect3dCull": 2,
+          "startsActor": false,
+          "direct3dCull": 2
+        }
+      ]
+    },
+    {
+      "sequence": "treat-then-false",
+      "draws": [
+        {
+          "flags": 16,
+          "actorDirect3dCull": 3,
+          "startsActor": true,
+          "direct3dCull": 3
+        },
+        {
+          "flags": 0,
+          "actorDirect3dCull": 3,
+          "startsActor": false,
+          "direct3dCull": 3
+        }
+      ]
+    },
+    {
+      "sequence": "same-actor-two-sided-then-treat",
+      "draws": [
+        {
+          "flags": 1,
+          "actorDirect3dCull": 2,
+          "startsActor": true,
+          "direct3dCull": 1
+        },
+        {
+          "flags": 16,
+          "actorDirect3dCull": 2,
+          "startsActor": false,
+          "direct3dCull": 1
+        },
+        {
+          "flags": 0,
+          "actorDirect3dCull": 2,
+          "startsActor": false,
+          "direct3dCull": 1
+        },
+        {
+          "flags": 1,
+          "actorDirect3dCull": 2,
+          "startsActor": false,
+          "direct3dCull": 1
+        }
+      ]
+    },
+    {
+      "sequence": "same-actor-two-sided-then-treat",
+      "draws": [
+        {
+          "flags": 1,
+          "actorDirect3dCull": 3,
+          "startsActor": true,
+          "direct3dCull": 1
+        },
+        {
+          "flags": 16,
+          "actorDirect3dCull": 3,
+          "startsActor": false,
+          "direct3dCull": 1
+        },
+        {
+          "flags": 0,
+          "actorDirect3dCull": 3,
+          "startsActor": false,
+          "direct3dCull": 1
+        },
+        {
+          "flags": 1,
+          "actorDirect3dCull": 3,
+          "startsActor": false,
+          "direct3dCull": 1
+        }
+      ]
+    },
+    {
+      "sequence": "both-bits",
+      "draws": [
+        {
+          "flags": 1,
+          "actorDirect3dCull": 2,
+          "startsActor": true,
+          "direct3dCull": 1
+        },
+        {
+          "flags": 17,
+          "actorDirect3dCull": 2,
+          "startsActor": false,
+          "direct3dCull": 1
+        }
+      ]
+    },
+    {
+      "sequence": "both-bits",
+      "draws": [
+        {
+          "flags": 1,
+          "actorDirect3dCull": 3,
+          "startsActor": true,
+          "direct3dCull": 1
+        },
+        {
+          "flags": 17,
+          "actorDirect3dCull": 3,
+          "startsActor": false,
+          "direct3dCull": 1
+        }
+      ]
+    },
+    {
+      "sequence": "new-actor-after-two-sided",
+      "draws": [
+        {
+          "flags": 1,
+          "actorDirect3dCull": 2,
+          "startsActor": true,
+          "direct3dCull": 1
+        },
+        {
+          "flags": 16,
+          "actorDirect3dCull": 2,
+          "startsActor": true,
+          "direct3dCull": 2
+        }
+      ]
+    },
+    {
+      "sequence": "new-actor-after-two-sided",
+      "draws": [
+        {
+          "flags": 1,
+          "actorDirect3dCull": 3,
+          "startsActor": true,
+          "direct3dCull": 1
+        },
+        {
+          "flags": 16,
+          "actorDirect3dCull": 3,
+          "startsActor": true,
+          "direct3dCull": 3
+        }
+      ]
+    },
+    {
+      "sequence": "same-actor-leaf",
+      "draws": [
+        {
+          "flags": 1,
+          "actorDirect3dCull": 2,
+          "startsActor": true,
+          "direct3dCull": 1
+        },
+        {
+          "flags": 112,
+          "actorDirect3dCull": 2,
+          "startsActor": false,
+          "direct3dCull": 1
+        },
+        {
+          "flags": 0,
+          "actorDirect3dCull": 2,
+          "startsActor": false,
+          "direct3dCull": 1
+        }
+      ]
+    },
+    {
+      "sequence": "same-actor-leaf",
+      "draws": [
+        {
+          "flags": 1,
+          "actorDirect3dCull": 3,
+          "startsActor": true,
+          "direct3dCull": 1
+        },
+        {
+          "flags": 112,
+          "actorDirect3dCull": 3,
+          "startsActor": false,
+          "direct3dCull": 1
+        },
+        {
+          "flags": 0,
+          "actorDirect3dCull": 3,
+          "startsActor": false,
+          "direct3dCull": 1
+        }
+      ]
+    },
+    {
+      "sequence": "new-actor-leaf",
+      "draws": [
+        {
+          "flags": 1,
+          "actorDirect3dCull": 2,
+          "startsActor": true,
+          "direct3dCull": 1
+        },
+        {
+          "flags": 112,
+          "actorDirect3dCull": 2,
+          "startsActor": true,
+          "direct3dCull": 2
+        }
+      ]
+    },
+    {
+      "sequence": "new-actor-leaf",
+      "draws": [
+        {
+          "flags": 1,
+          "actorDirect3dCull": 3,
+          "startsActor": true,
+          "direct3dCull": 1
+        },
+        {
+          "flags": 112,
+          "actorDirect3dCull": 3,
+          "startsActor": true,
+          "direct3dCull": 3
+        }
+      ]
+    },
+    {
+      "sequence": "leaf-with-modulate-bit",
+      "draws": [
+        {
+          "flags": 1,
+          "actorDirect3dCull": 2,
+          "startsActor": true,
+          "direct3dCull": 1
+        },
+        {
+          "flags": 116,
+          "actorDirect3dCull": 2,
+          "startsActor": false,
+          "direct3dCull": 1
+        }
+      ]
+    },
+    {
+      "sequence": "leaf-with-modulate-bit",
+      "draws": [
+        {
+          "flags": 1,
+          "actorDirect3dCull": 3,
+          "startsActor": true,
+          "direct3dCull": 1
+        },
+        {
+          "flags": 116,
+          "actorDirect3dCull": 3,
+          "startsActor": false,
+          "direct3dCull": 1
+        }
+      ]
+    }
+  ]
+}

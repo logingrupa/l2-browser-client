@@ -78,10 +78,9 @@ export function planBspSectionDraw(loaded: LoadedNativeMaterial, stagePlan: Comp
   const nodeSets = sunNodes === "some-nodes" ? [nodeSetDraw(true), nodeSetDraw(false)] : [nodeSetDraw(sunNodes === "every-node")];
   const indexRuns = nodeSets.length === 1 ? [] : indexRunsOf(ranges, nodeSets);
   if (nodeSets.length > 1 && !indexRunsTileSection(indexRuns, sectionIndexCount)) return `${nodeIndexRunsUntiledReason}:${plan.nativeRenderSection}`;
-  const wrapperDraws = nodeSets.some(set => set.options.colourModifierStage.sunZoneAmbient), rawSetDraws = nodeSets.some(set => !set.sunZone);
+  const wrapperDraws = nodeSets.some(set => set.options.colourModifierStage.sunZoneAmbient);
   const stageDraws = wrapperDraws || rootChainHoldsColourModifier(stagePlan);
   const reasons = [...(sunAffect.status === "gap" ? [sunAffect.reason] : []),
-    ...(rawSetDraws && stagePlan.blend.twoSidedGap !== null ? [stagePlan.blend.twoSidedGap] : []),
     ...(stageDraws && operation.operation === "global-modulation" && plan.kind === "unlit" ? [operation.reason] : [])];
   return { sunNodes, nodeSets, indexRuns,
     wrappedSunNodes: wrapperDraws && sunAffect.status === "placed" ? sunAffect.sunAffectedNodes : [], reasons };

@@ -38,10 +38,11 @@ describe("a BSP draw material", () => {
     native.dispose();
   });
 
-  it("keeps the material TwoSided cull and refuses a draw cull or BSPAmbient outside a BSP draw", () => {
+  it("starts from the clockwise material TwoSided cull outside a BSP draw, takes a static mesh section cull and refuses BSPAmbient", () => {
     const native = createNativeMaterial(scene, loaded, { sessionSeed: 1, lighting: "unlit" });
-    expect(native.material.backFaceCulling).toBe(true);
-    expect(() => native.setDrawCull("none")).toThrow(/without a BSP draw/);
+    expect([native.material.backFaceCulling, native.material.cullBackFaces]).toEqual([true, true]);
+    native.setDrawCull("none");
+    expect(native.material.backFaceCulling).toBe(false);
     expect(() => native.setBspAmbient([1, 2, 3])).toThrow(/no sun-zone ambient stage/);
     expect(native.inspect().bspDraw).toBeNull();
     expect(bspDrawNativeMaterialOf(native.material)).toBeNull();

@@ -9,9 +9,9 @@ import type { NativeBspNodeRange, NativeBspSection } from "../nativeBspResources
 import type { NativeModelInstance } from "../nativeModelPlacements";
 import type { NativeTileChunkPlacement } from "../nativeTileChunkManifest";
 import type { SceneCullMode } from "../../../shared/drawCullMode";
-import { sceneCullModeOfScene } from "./core/bspDrawCullMode";
+import { sceneCullModeOfDeterminant } from "./core/bspDrawCullMode";
 import { memberKindStaticMesh, type BspVisibilityModel } from "./core/decodeBspVisibility";
-import { nativeSceneMatrices, type ViewPose } from "./core/nativeViewFrustum";
+import { nativeMatrixDeterminant, nativeSceneMatrices, type ViewPose } from "./core/nativeViewFrustum";
 import { committedBspWalkRules } from "./sharedSkyVisibilityRules";
 import type { ChunkVisibilityTargets, IndexBlock, TileViewSource, TranslucentSectionTarget, VisibilityTarget } from "./bindTileVisibility";
 
@@ -49,9 +49,14 @@ export function cameraViewPose(scene: Scene): ViewPose | null {
     viewportWidth: engine.getRenderWidth() * camera.viewport.width, viewportHeight: engine.getRenderHeight() * camera.viewport.height };
 }
 
-export function cameraSceneCullMode(scene: Scene): SceneCullMode | null {
+export function cameraSceneDeterminant(scene: Scene): number | null {
   const pose = cameraViewPose(scene), { frustum } = committedBspWalkRules;
-  return pose === null ? null : sceneCullModeOfScene(nativeSceneMatrices(pose, frustum.nearClip, frustum.farClip));
+  return pose === null ? null : nativeMatrixDeterminant(nativeSceneMatrices(pose, frustum.nearClip, frustum.farClip).worldToScreen);
+}
+
+export function cameraSceneCullMode(scene: Scene): SceneCullMode | null {
+  const sceneDeterminant = cameraSceneDeterminant(scene);
+  return sceneDeterminant === null ? null : sceneCullModeOfDeterminant(sceneDeterminant);
 }
 
 export function sceneTileViewSource(scene: Scene): TileViewSource {

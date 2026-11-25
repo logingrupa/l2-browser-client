@@ -70,6 +70,38 @@ describe("Shader OutputBlending rows", () => {
   });
 });
 
+describe("RequiresSorting of the section material (RM-37)", () => {
+  const programOfNodes = (root: string, nodes: Parameters<typeof programOf>[1]) => parseMaterialProgram(JSON.parse(JSON.stringify(programOf(root, nodes))));
+  const sortingOf = (program: ReturnType<typeof parseMaterialProgram>) => {
+    const blend = blendFactorsForMaterial(program);
+    if (blend.status !== "resolved") throw new Error(`${program.root} blend is ${blend.reason}`);
+    return blend.requiresSorting;
+  };
+
+  it.each([[0, false, false], [0, true, true], [1, false, false], [1, true, false], [2, false, true], [3, false, true], [4, false, false], [4, true, false],
+    [5, false, true], [6, false, true]] as const)(
+    "sorts a bare Shader with OutputBlending %i and Opacity %s as %s, as UShader RequiresSorting 0x105de510 tests 2, 5, 6, 3 or 0 with Opacity", (ordinal, withOpacity, sorts) => {
+      expect(sortingOf(shader(ordinal, withOpacity))).toBe(sorts);
+    });
+
+  it("sorts a bare Texture by bAlphaTexture, the bit 1 of +0x5c0 that UTexture RequiresSorting 0x10336040 returns", () => {
+    const textureNode = (alphaTexture: boolean) => {
+      const node = swatchTextureNode("Synthetic.Texture", image);
+      return { ...node, fields: node.fields.map(entry => entry.field === "bAlphaTexture" ? field("bAlphaTexture", alphaTexture) : entry) };
+    };
+    expect([sortingOf(programOfNodes("Synthetic.Texture", [textureNode(false)])), sortingOf(programOfNodes("Synthetic.Texture", [textureNode(true)]))])
+      .toEqual([false, true]);
+    expect(MATERIAL_CONSTANT_TABLES.blend.textureSortingFlag).toMatchObject({ status: "unconfirmed", runtimeDefault: "bAlphaTexture" });
+  });
+
+  it("leaves RequiresSorting untraced for a FinalBlend or a ColorModifier root, whose sort virtuals RM-37 did not trace", () => {
+    expect(sortingOf(finalBlend(0))).toBeNull();
+    expect(sortingOf(programOfNodes("Synthetic.Modifier", [reviewedNode("Synthetic.Modifier", "Engine.ColorModifier", [field("Material", nodeReference("Synthetic.Shader"))]),
+      reviewedNode("Synthetic.Shader", "Engine.Shader", [field("Diffuse", nodeReference("Synthetic.Texture")), field("OutputBlending", enumValue(3, "OB_3"))]),
+      swatchTextureNode("Synthetic.Texture", image)]))).toBeNull();
+  });
+});
+
 describe("particle draw style rows", () => {
   it.each([
     [0, "one", "zero"],
@@ -108,7 +140,7 @@ describe("material constants rows", () => {
   it("keep every other reference factor unconfirmed and cite NATIVE_FLAMES for the Interlude OB_Brighten and OB_Translucent pairs", () => {
     const blendRows = Object.values(MATERIAL_CONSTANT_TABLES.blend);
     const rowsWithOwnStatus = new Set(["blend.ob-brighten-translucent", "blend.enum-ordinals", "blend.non-blending-root", "blend.ptds-pairs", "blend.ob-normal-opacity",
-      "blend.fb-pairs"]);
+      "blend.fb-pairs", "blend.shader-requires-sorting"]);
     for (const row of blendRows.filter(row => !rowsWithOwnStatus.has(row.id))) {
       expect(row.status).toBe("unconfirmed");
     }

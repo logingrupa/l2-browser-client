@@ -48,7 +48,27 @@ const particleDrawStyleReferencePairs: readonly NamedBlendPair[] = [
   named("PTDS_Brighten", pair("one", "inverse-source-colour")),
 ];
 
+const shaderSortingOutputBlendings: readonly number[] = [2, 3, 5, 6];
+
+const rm37Evidence = "RM-37 base-cull.json c2512676, mixed-mesh.json 9fa3df08, manifest 4b37d380, claim audit verified-shader-two-sided-rm37.md";
+
 export const BLEND_CONSTANTS = {
+  shaderSortingOutputBlendings: {
+    id: "blend.shader-requires-sorting",
+    value: shaderSortingOutputBlendings,
+    provenance: `${rm37Evidence}: UShader RequiresSorting 0x105de510, vtable slot +0x88 at 0x10855404, returns 1 for OutputBlending 2, 5, 6 and 3, and for OutputBlending 0 with an Opacity reference; the +0x598 OutputBlending and +0x57c Opacity offsets follow the Shader field order`,
+    status: "confirmed-interlude",
+    interludeEvidence: "Engine.dll 4dd2f63c UShader::RequiresSorting 0x105de510..0x105de53c",
+    runtimeDefault: shaderSortingOutputBlendings,
+  },
+  textureSortingFlag: {
+    id: "blend.texture-requires-sorting",
+    value: "bAlphaTexture",
+    provenance: `${rm37Evidence}: UTexture RequiresSorting 0x10336040, vtable slot +0x88 at 0x1087cb04, returns bit 1 of Texture+0x5c0, which mixed-mesh.json reads as bAlphaTexture; the bit-to-field identity is that reading, not derived from the binary`,
+    status: "unconfirmed",
+    interludeEvidence: null,
+    runtimeDefault: "bAlphaTexture",
+  },
   finalBlendPairs: {
     id: "blend.fb-pairs",
     value: finalBlendPairs,

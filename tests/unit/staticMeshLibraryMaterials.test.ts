@@ -19,7 +19,6 @@ import {
   joinStaticMeshSlot, parseStaticMeshMaterialsListing, staticMeshMaterialsResourceAbsentReason, staticMeshSlotMaterialNoneReason,
   staticMeshSlotMaterialUnlistedReason,
 } from "../../src/scene/world/staticMeshLibraryMaterials";
-import { shaderTreatAsTwoSidedPassValueUntracedReason } from "../../src/materials/ue2/model/blendTable";
 import {
   enumValue, field, nodeReference, programOf, reviewedNode, swatchTextureNode, swatchTexturePng, syntheticSwatchProgram, syntheticUnportedProgram, textureImageFor,
   type FixtureProgram,
@@ -135,7 +134,11 @@ function librarySettings(f: ReturnType<typeof slotMeshes>, load: StaticMeshMater
     loadVertexStreams: () => Promise.reject(new Error("no vertex streams in this test")), ...fields };
 }
 
-const onePlacementPerMesh = (meshes: readonly Mesh[]) => meshes.map((mesh, index) => staticMeshPlacementSurfacesFixture(`20_21.StaticMeshActor${index}`, index + 1, [mesh]));
+const bareShaderProgram = (twoSided: boolean, treatAsTwoSided: boolean) => programOf("Synthetic.Shader", [reviewedNode("Synthetic.Shader", "Engine.Shader", [
+  field("Diffuse", nodeReference("Synthetic.Texture")), field("OutputBlending", enumValue(0, "OB_Normal")), field("TwoSided", twoSided),
+  field("TreatAsTwoSided", treatAsTwoSided)]), swatchTextureNode("Synthetic.Texture", swatchImage)]);
+
+const onePlacementPerMesh =(meshes: readonly Mesh[]) => meshes.map((mesh, index) => staticMeshPlacementSurfacesFixture(`20_21.StaticMeshActor${index}`, index + 1, [mesh]));
 
 describe("static mesh slots through the UE2 material library", () => {
   const parsed = parseStaticMeshMaterialsListing(listing([portedEntry, unportedEntry, diagnosticEntry]), tileId);
@@ -163,15 +166,36 @@ describe("static mesh slots through the UE2 material library", () => {
     binding.dispose();
   });
 
-  it("names the untraced TreatAsTwoSided pass value on a compiled slot whose bare Shader root authors it", async () => {
+  it("names no reason on a compiled slot whose bare Shader root authors TreatAsTwoSided and draws it culled on the traced pass value 0 (RM-37)", async () => {
     const f = slotMeshes([portedEntry.sourceObject]);
-    const bareShader = programOf("Synthetic.Shader", [reviewedNode("Synthetic.Shader", "Engine.Shader", [field("Diffuse", nodeReference("Synthetic.Texture")),
-      field("OutputBlending", enumValue(0, "OB_Normal")), field("TwoSided", true), field("TreatAsTwoSided", true)]), swatchTextureNode("Synthetic.Texture", swatchImage)]);
     const binding = bindStaticMeshLibraryMaterials(librarySettings(f, { listing: parsed, gap: null },
-      { loadProgram: vi.fn(async (materialId: string) => loadedProgram(materialId, bareShader)) }));
+      { loadProgram: vi.fn(async (materialId: string) => loadedProgram(materialId, bareShaderProgram(true, true))) }));
     await binding.addChunk("chunk-0-0", onePlacementPerMesh(f.meshes));
     expect(binding.inspection().slots).toEqual([{ sourceObject: portedEntry.sourceObject, status: "library-compiled", programMaterialId: portedProgramSha256,
-      reasons: [shaderTreatAsTwoSidedPassValueUntracedReason], meshes: 1 }]);
+      reasons: [], meshes: 1 }]);
+    expect(f.meshes[0]!.material?.backFaceCulling).toBe(true);
+    expect(binding.inspection().sectionCullReasons).toEqual({});
+    binding.dispose();
+  });
+
+  it("draws every later section of a placement without culling once a TwoSided pass drew, and starts the next placement from its own winding (RM-37)", async () => {
+    const twoSidedSha256 = "d".repeat(64), treatedSha256 = "e".repeat(64);
+    const entryOf = (sourceObject: string, programSha256: string) => ({ sourceObject, program: { directory: `native-materials/${programSha256}`, programSha256 },
+      rootPorted: true, gapReasons: [] });
+    const twoSidedEntry = entryOf("Fixture_T.TwoSidedLeaf", twoSidedSha256), treatedEntry = entryOf("Fixture_T.TreatedLeaf", treatedSha256);
+    const f = slotMeshes([twoSidedEntry.sourceObject, treatedEntry.sourceObject, treatedEntry.sourceObject, twoSidedEntry.sourceObject, treatedEntry.sourceObject]);
+    const primitives = [0, 1, 0, 1, 0];
+    f.meshes.forEach((mesh, index) => { mesh._internalMetadata = { gltf: { pointers: [`/meshes/0/primitives/${primitives[index]}`] } }; });
+    const binding = bindStaticMeshLibraryMaterials(librarySettings(f, { listing: parseStaticMeshMaterialsListing(listing([twoSidedEntry, treatedEntry]), tileId), gap: null },
+      { loadProgram: vi.fn(async (materialId: string) => loadedProgram(materialId, bareShaderProgram(materialId === twoSidedSha256, materialId === treatedSha256))) }));
+    const [twoSidedFirst, treatedAfterTwoSided, treatedFirst, twoSidedAfterTreated, treatedAlone] = f.meshes;
+    await binding.addChunk("chunk-0-0", [staticMeshPlacementSurfacesFixture("20_21.StaticMeshActor1", 1, [treatedAfterTwoSided!, twoSidedFirst!]),
+      staticMeshPlacementSurfacesFixture("20_21.StaticMeshActor2", 2, [treatedFirst!, twoSidedAfterTreated!]),
+      staticMeshPlacementSurfacesFixture("20_21.StaticMeshActor3", 3, [treatedAlone!])]);
+    expect(f.meshes.map(mesh => mesh.material?.backFaceCulling)).toEqual([false, false, true, false, true]);
+    expect(treatedAfterTwoSided!.material).not.toBe(treatedAlone!.material);
+    expect(treatedFirst!.material).toBe(treatedAlone!.material);
+    expect(binding.inspection().sectionCullReasons).toEqual({});
     binding.dispose();
   });
 

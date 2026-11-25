@@ -164,10 +164,10 @@ async function librarySkySurface(settings: NativeSkyLibrarySettings, mesh: Abstr
   const loaded = await settings.loadProgram(join.programMaterialId, settings.signal);
   settings.signal.throwIfAborted();
   if (loaded.plan.status === "diagnostic") return unbound("library-diagnostic", join.programMaterialId, loaded.plan.reasons);
-  const stagedClasses = settings.sectionCullClasses(sourceReference), { twoSided: passTwoSided, twoSidedGap: passTwoSidedGap } = loaded.plan.blend;
+  const stagedClasses = settings.sectionCullClasses(sourceReference), passTwoSided = loaded.plan.blend.twoSided;
   const { modulation, rootChainWithoutColourModifier } = bspStageEligibility(loaded, loaded.plan);
   const reasons = [...(stagedClasses === null ? [skySectionCullUnstagedReason] : []),
-    ...(rootChainWithoutColourModifier ? [skySectionAmbientWrapperUnportedReason] : []), ...(passTwoSidedGap === null ? [] : [passTwoSidedGap])];
+    ...(rootChainWithoutColourModifier ? [skySectionAmbientWrapperUnportedReason] : [])];
   const drawMaterials = (stagedClasses ?? unstagedCullClasses).map((cullClass): SkyDrawMaterial => ({ cullClass, native: createNativeMaterial(settings.scene, loaded,
     { sessionSeed: settings.sessionSeed, lighting: "unlit",
       bspDraw: { cull: initialCullOf(cullClass, passTwoSided || stagedClasses === null), colourModifierStage: { modulation, sunZoneAmbient: false } } }) }));

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import fixturesText from "../fixtures/environment/bsp-cull-rm31-fixtures.json?raw";
 import rm33FixturesText from "../fixtures/environment/bsp-sun-pass-rm33-fixtures.json?raw";
 import {
-  blendFactorsForMaterial, passTwoSidedUnderOuterColourModifier, shaderTreatAsTwoSidedPassValueUntracedReason,
+  blendFactorsForMaterial, passTwoSidedUnderOuterColourModifier,
 } from "../../src/materials/ue2/model/blendTable";
 import { parseMaterialProgram, type MaterialProgram } from "../../src/materials/ue2/model/materialProgram";
 import {
@@ -49,17 +49,16 @@ describe("pass TwoSided walk (RM-31)", () => {
       ["PerformLightingOnSpecularPass", 0x08], ["TreatAsTwoSided", 0x10], ["ZWrite", 0x20], ["AlphaTest", 0x40]]);
   });
 
-  it("takes a bare Shader TwoSided with no gap while TreatAsTwoSided is clear, as 0x1000cba3 passes +0x18 = Shader.TwoSided", () => {
+  it("takes a bare Shader TwoSided while TreatAsTwoSided is clear, as 0x1000cba3 passes +0x18 = Shader.TwoSided", () => {
     for (const treatAsTwoSided of [null, false]) {
-      expect(twoSidedOf(program("Synthetic.Shader", [shader("Synthetic.Shader", true, treatAsTwoSided), texture(null)]))).toMatchObject({ twoSided: true,
-        twoSidedGap: null });
+      expect(twoSidedOf(program("Synthetic.Shader", [shader("Synthetic.Shader", true, treatAsTwoSided), texture(null)])).twoSided).toBe(true);
     }
   });
 
-  it("keeps the constructor pass value 0 for a bare Shader that authors TreatAsTwoSided and names the untraced per-draw reset", () => {
-    expect(twoSidedOf(program("Synthetic.Shader", [shader("Synthetic.Shader", true, true), texture(null)]))).toMatchObject({ twoSided: false,
-      twoSidedGap: shaderTreatAsTwoSidedPassValueUntracedReason });
-    expect(shaderTreatAsTwoSidedPassValueUntracedReason).toBe("shader-treat-as-two-sided-pass-value-untraced");
+  it("keeps the copied template pass value 0 for a bare Shader that authors TreatAsTwoSided, as every SetMaterial copies it at 0x10015f85 (RM-37)", () => {
+    for (const twoSided of [true, false]) {
+      expect(twoSidedOf(program("Synthetic.Shader", [shader("Synthetic.Shader", twoSided, true), texture(null)])).twoSided).toBe(false);
+    }
   });
 
   it("lets an inner FinalBlend assign over an outer ColorModifier RenderTwoSided", () => {

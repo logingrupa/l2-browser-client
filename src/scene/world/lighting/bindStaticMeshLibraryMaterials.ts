@@ -2,12 +2,13 @@ import type { Material } from "@babylonjs/core/Materials/material";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import type { Scene } from "@babylonjs/core/scene";
+import type { DrawCullMode } from "../../../shared/drawCullMode";
+import { cameraSceneCullMode, cameraSceneDeterminant } from "../bspVisibility/babylonTileVisibilityTargets";
 import { resolvedResult } from "../../../environment/model/lightmapRebuild/lightmapRebuildTypes";
 import type { RgbaBytes } from "../../../environment/model/nativeColourBytes";
 import { staticMeshDrawnComposition } from "../../../environment/model/nativeDrawLightingStates";
 import {
-  createNativeMaterial, type HardwareSunUniforms, type LoadedNativeMaterial, type MaterialLighting, type NativeMaterial, type NativeMaterialInspection,
-  type NativeMaterialUniforms,
+  createNativeMaterial, type HardwareSunUniforms, type LoadedNativeMaterial, type MaterialLighting, type NativeMaterial, type NativeMaterialUniforms,
 } from "../../../materials/ue2/babylon/material";
 import { readNativeSourceReference } from "../nativeSourceReference";
 import type { NativeTileChunkPlacement } from "../nativeTileChunkManifest";
@@ -22,6 +23,11 @@ import type { StaticMeshHardwareSunLight } from "./staticMeshHardwareLights";
 import { hardwareSunInspection, hardwareSunUniforms, type StaticMeshHardwareSunInspection } from "./staticMeshHardwareSunUniforms";
 import type { RebuildFieldResult } from "./rebuildFieldReaders";
 import type { RebuildLightEnvironment } from "./rebuildShadowLights";
+import { createStaticMeshDrawCullMaterials } from "./staticMeshDrawCullMaterials";
+import { primitiveVerticesOf } from "./staticMeshGltfPrimitives";
+import {
+  resolveStaticMeshPlacementCulls, staticMeshPlacementSectionCullModes, staticMeshSlotPassOf, type StaticMeshPlacementCulls, type StaticMeshSlotPass,
+} from "./staticMeshPlacementSectionCulls";
 import { createStaticMeshInstanceColourGeometry, type StaticMeshInstanceColourGeometry } from "./staticMeshInstanceColourGeometry";
 import { resolveStaticMeshHourlyEntries, type StaticMeshHourlyEntry } from "./staticMeshLightCacheGate";
 import { resolveStaticMeshOrdinaryTerm, type StaticMeshOrdinaryLightRecords } from "./staticMeshOrdinaryLights";
@@ -65,6 +71,8 @@ export interface StaticMeshLitPlacementProbe {
   readonly vertexZeroRgb: readonly [number, number, number];
   readonly hardware: StaticMeshHardwareProbe;
   readonly boundHardwareSuns: readonly (HardwareSunUniforms | null)[];
+  readonly sectionCulls: readonly DrawCullMode[] | null;
+  readonly sectionCullReason: string | null;
 }
 
 export interface StaticMeshLibraryInspection {
@@ -73,6 +81,7 @@ export interface StaticMeshLibraryInspection {
   readonly meshCount: number;
   readonly statusCounts: Readonly<Record<StaticMeshSlotStatus, number>>;
   readonly slots: readonly StaticMeshSlotInspection[];
+  readonly sectionCullReasons: Readonly<Record<string, number>>;
 }
 
 export interface StaticMeshPlacementSurfaces {
@@ -112,6 +121,7 @@ interface BoundStaticMeshSlot {
   readonly status: StaticMeshSlotStatus;
   readonly programMaterialId: string | null;
   readonly reasons: readonly string[];
+  readonly pass: StaticMeshSlotPass | null;
 }
 
 interface LitStaticMeshInstance {
@@ -128,6 +138,7 @@ interface LitStaticMeshPlacement {
   readonly geometries: readonly StaticMeshInstanceColourGeometry[];
   readonly materials: readonly NativeMaterial[];
   readonly hardware: StaticMeshHardwarePlacement;
+  readonly culls: StaticMeshPlacementCulls;
   vertexZeroRgb: readonly [number, number, number];
 }
 
@@ -135,18 +146,18 @@ interface BoundStaticMeshChunk {
   readonly slots: readonly BoundStaticMeshSlot[];
   readonly litPlacements: readonly LitStaticMeshPlacement[];
   readonly unlitPlacementReasons: readonly string[];
+  readonly sectionCullReasons: readonly string[];
 }
 
 const staticMeshRebuildTriggerUnresolvedReason = "static-mesh-hourly-rebuild-trigger-unresolved";
 
-const gltfPrimitivePointerPattern = /^\/meshes\/(\d+)\/primitives\/(\d+)$/;
 const byteMaximum = 255;
 
 const normalisedAmbient = (ambient: RgbaBytes): readonly [number, number, number] => [ambient[0] / byteMaximum, ambient[1] / byteMaximum, ambient[2] / byteMaximum];
 
-function materialKey(programMaterialId: string, lighting: MaterialLighting, ambient: StaticMeshPlacementAmbient | null): string {
-  if (ambient === null) return `${programMaterialId}:${lighting}`;
-  return ambient.source === "hourly" ? `${programMaterialId}:${lighting}:hourly` : `${programMaterialId}:${lighting}:${ambient.ambient.join(",")}`;
+function materialKey(programMaterialId: string, lighting: MaterialLighting, ambient: StaticMeshPlacementAmbient | null, inheritsNoCulling: boolean): string {
+  const ambientKey = ambient === null ? "" : ambient.source === "hourly" ? ":hourly" : `:${ambient.ambient.join(",")}`;
+  return `${programMaterialId}:${lighting}${ambientKey}${inheritsNoCulling ? ":inherits-no-culling" : ""}`;
 }
 
 const compareSourceObjects = (left: string | null, right: string | null) =>
@@ -163,27 +174,6 @@ function slotInspections(slots: readonly BoundStaticMeshSlot[]): StaticMeshSlotI
   return [...bySourceObject.values()].sort((left, right) => compareSourceObjects(left.sourceObject, right.sourceObject));
 }
 
-function gltfPrimitiveOf(mesh: AbstractMesh): { readonly mesh: number; readonly primitive: number } | null {
-  const pointers: unknown = mesh._internalMetadata?.gltf?.pointers;
-  const matches = (Array.isArray(pointers) ? pointers : []).flatMap(pointer => {
-    const match = typeof pointer === "string" ? gltfPrimitivePointerPattern.exec(pointer) : null;
-    return match ? [{ mesh: Number(match[1]), primitive: Number(match[2]) }] : [];
-  });
-  return matches.length === 1 ? matches[0]! : null;
-}
-
-function primitiveVerticesOf(mesh: AbstractMesh, streams: StaticMeshVertexStreams): Uint32Array | null {
-  const primitive = gltfPrimitiveOf(mesh);
-  if (primitive === null || !(mesh instanceof Mesh)) return null;
-  const joined = streams.primitives.find(entry => entry.mesh === primitive.mesh && entry.primitive === primitive.primitive);
-  return joined !== undefined && joined.nativeVertices.length === mesh.getTotalVertices() ? joined.nativeVertices : null;
-}
-
-function passTwoSidedGapReasons(inspected: NativeMaterialInspection): string[] {
-  const gap = inspected.blend?.twoSidedGap ?? null;
-  return gap === null ? [] : [gap];
-}
-
 function countReasons(reasons: readonly string[]): Record<string, number> {
   const counts: Record<string, number> = {};
   for (const reason of reasons) counts[reason] = (counts[reason] ?? 0) + 1;
@@ -194,7 +184,7 @@ export function bindStaticMeshLibraryMaterials(settings: StaticMeshLibrarySettin
   const { scene, load } = settings;
   const lifetime = new AbortController();
   const pendingMaterials = new Map<string, Promise<NativeMaterial>>(), readyMaterials = new Map<string, NativeMaterial>();
-  const hourlyAmbientMaterials = new Set<NativeMaterial>(), hardwareLitMaterials = new Set<NativeMaterial>();
+  const hourlyAmbientMaterials = new Set<NativeMaterial>(), hardwareLitMaterials = new Set<NativeMaterial>(), drawCulls = createStaticMeshDrawCullMaterials();
   const pendingStreams = new Map<string, Promise<StaticMeshVertexStreams>>();
   const chunks = new Map<string, BoundStaticMeshChunk>();
   const pendingChunkTokens = new Map<string, object>();
@@ -204,22 +194,23 @@ export function bindStaticMeshLibraryMaterials(settings: StaticMeshLibrarySettin
   const sourceObjectByMesh = new WeakMap<AbstractMesh, string | null>();
   let latchedFrame: StaticMeshHourlyLightingFrame | null = null, rebuildCount = 0, heldReason: string | null = null;
   let boundSun: RebuildFieldResult<StaticMeshHardwareSunLight> | null = null;
-  const createdMaterial = async (programMaterialId: string, lighting: MaterialLighting, ambient: StaticMeshPlacementAmbient | null) => {
+  const createdMaterial = async (programMaterialId: string, lighting: MaterialLighting, ambient: StaticMeshPlacementAmbient | null, inheritsNoCulling: boolean) => {
     const nativeMaterial = createNativeMaterial(scene, await settings.loadProgram(programMaterialId, lifetime.signal), { sessionSeed: settings.sessionSeed, lighting });
     if (lifetime.signal.aborted) { nativeMaterial.dispose(); lifetime.signal.throwIfAborted(); }
-    readyMaterials.set(materialKey(programMaterialId, lighting, ambient), nativeMaterial);
+    readyMaterials.set(materialKey(programMaterialId, lighting, ambient, inheritsNoCulling), nativeMaterial);
+    drawCulls.bind(nativeMaterial, inheritsNoCulling);
     if (ambient?.source === "hourly") hourlyAmbientMaterials.add(nativeMaterial);
     if (ambient !== null) hardwareLitMaterials.add(nativeMaterial);
     if (ambient?.source === "render-data") nativeMaterial.setStaticMeshAmbient(normalisedAmbient(ambient.ambient));
     return nativeMaterial;
   };
-  const nativeMaterialFor = (programMaterialId: string, lighting: MaterialLighting, ambient: StaticMeshPlacementAmbient | null) => {
-    const key = materialKey(programMaterialId, lighting, ambient);
+  const nativeMaterialFor = (programMaterialId: string, lighting: MaterialLighting, ambient: StaticMeshPlacementAmbient | null, inheritsNoCulling: boolean) => {
+    const key = materialKey(programMaterialId, lighting, ambient, inheritsNoCulling);
     const ready = readyMaterials.get(key);
     if (ready) return Promise.resolve(ready);
     let pending = pendingMaterials.get(key);
     if (!pending) {
-      pending = createdMaterial(programMaterialId, lighting, ambient);
+      pending = createdMaterial(programMaterialId, lighting, ambient, inheritsNoCulling);
       pendingMaterials.set(key, pending);
       const settled = () => { if (pendingMaterials.get(key) === pending) pendingMaterials.delete(key); };
       pending.then(settled, settled);
@@ -241,15 +232,15 @@ export function bindStaticMeshLibraryMaterials(settings: StaticMeshLibrarySettin
   };
   const boundSlot = async (mesh: AbstractMesh): Promise<BoundStaticMeshSlot & { readonly libraryMaterial: Material | null }> => {
     const sourceObject = slotSourceObject(mesh);
-    const gap = (reasons: readonly string[]) => ({ mesh, sourceObject, status: "program-gap" as const, programMaterialId: null, reasons, libraryMaterial: null });
+    const gap = (reasons: readonly string[]) => ({ mesh, sourceObject, status: "program-gap" as const, programMaterialId: null, reasons, pass: null, libraryMaterial: null });
     if (load.listing === null) return gap([load.gap]);
     const join = joinStaticMeshSlot(load.listing, sourceObject);
     if (join.kind === "gap") return { ...gap(join.reasons), sourceObject: join.sourceObject };
-    const nativeMaterial = await nativeMaterialFor(join.programMaterialId, "unlit", null);
+    const nativeMaterial = await nativeMaterialFor(join.programMaterialId, "unlit", null, false);
     const inspected = nativeMaterial.inspect();
     const compiled = inspected.status === "compiled";
     return { mesh, sourceObject: join.sourceObject, status: compiled ? "library-compiled" : "library-diagnostic", programMaterialId: join.programMaterialId,
-      reasons: compiled ? passTwoSidedGapReasons(inspected) : inspected.reasons, libraryMaterial: compiled ? nativeMaterial.material : null };
+      reasons: compiled ? [] : inspected.reasons, pass: compiled ? staticMeshSlotPassOf(inspected) : null, libraryMaterial: compiled ? nativeMaterial.material : null };
   };
   const latchedAmbient = () => latchedFrame?.status === "resolved" ? latchedFrame.ambient : null;
   const latchFrame = () => {
@@ -276,7 +267,8 @@ export function bindStaticMeshLibraryMaterials(settings: StaticMeshLibrarySettin
     return { lit: { instance, ordinary: { gain: instance.gain, lights: ordinaryLights.value }, hourlyEntries: hourlyEntries.value } };
   };
   const placementLighting = async (surfaces: StaticMeshPlacementSurfaces, slots: ReadonlyMap<AbstractMesh, BoundStaticMeshSlot>):
-    Promise<{ readonly reason: string } | Omit<LitStaticMeshPlacement, "geometries" | "materials" | "hardware" | "vertexZeroRgb"> & { readonly meshVertices: ReadonlyMap<Mesh, Uint32Array> }> => {
+    Promise<{ readonly reason: string } | Omit<LitStaticMeshPlacement, "geometries" | "materials" | "hardware" | "culls" | "vertexZeroRgb">
+      & { readonly meshVertices: ReadonlyMap<Mesh, Uint32Array> }> => {
     const join = staticMeshPlacementLightingJoin(settings.lightLists, settings.actorAmbients, surfaces.placement);
     if (join.status === "unlit") return { reason: join.reason };
     if (latchedFrame?.status !== "resolved") return { reason: heldReason ?? staticMeshRebuildTriggerUnresolvedReason };
@@ -304,6 +296,7 @@ export function bindStaticMeshLibraryMaterials(settings: StaticMeshLibrarySettin
     boundSun = settings.hardwareLighting.sunLight();
     const sun = hardwareSunUniforms(boundSun);
     for (const nativeMaterial of hardwareLitMaterials) nativeMaterial.setHardwareSun(sun);
+    drawCulls.followSceneCull(cameraSceneCullMode(scene));
     const frame = settings.hourlyLighting();
     if (frame.status !== "resolved") return;
     const ambient = normalisedAmbient(frame.ambient);
@@ -317,22 +310,31 @@ export function bindStaticMeshLibraryMaterials(settings: StaticMeshLibrarySettin
       if (latchedFrame === null) latchFrame();
       const slots = new Map<AbstractMesh, BoundStaticMeshSlot & { readonly libraryMaterial: Material | null }>();
       for (const mesh of placements.flatMap(surfaces => surfaces.meshes)) slots.set(mesh, await boundSlot(mesh));
-      const litPlacements: LitStaticMeshPlacement[] = [], unlitPlacementReasons: string[] = [];
-      const litMeshMaterials = new Map<Mesh, Material>();
+      const litPlacements: LitStaticMeshPlacement[] = [], unlitPlacementReasons: string[] = [], sectionCullReasons: string[] = [];
+      const drawnMaterials = new Map<AbstractMesh, Material>();
       for (const surfaces of placements) {
+        const culls = resolveStaticMeshPlacementCulls(surfaces.meshes.map(mesh => ({ mesh, pass: slots.get(mesh)!.pass })), drawCulls.appliedSceneCull());
+        if (culls.reason !== null) sectionCullReasons.push(culls.reason);
         const lighting = await placementLighting(surfaces, slots);
-        if ("reason" in lighting) { unlitPlacementReasons.push(lighting.reason); continue; }
+        if ("reason" in lighting) {
+          unlitPlacementReasons.push(lighting.reason);
+          for (const mesh of culls.meshesInheritingNoCulling) {
+            drawnMaterials.set(mesh, (await nativeMaterialFor(slots.get(mesh)!.programMaterialId!, "unlit", null, true)).material);
+          }
+          continue;
+        }
         const geometries: StaticMeshInstanceColourGeometry[] = [], materials: NativeMaterial[] = [];
         for (const [mesh, vertices] of lighting.meshVertices) {
-          const nativeMaterial = await nativeMaterialFor(slots.get(mesh)!.programMaterialId!, "vertex-modulate2x", lighting.ambient);
-          litMeshMaterials.set(mesh, nativeMaterial.material);
+          const nativeMaterial = await nativeMaterialFor(slots.get(mesh)!.programMaterialId!, "vertex-modulate2x", lighting.ambient,
+            culls.meshesInheritingNoCulling.has(mesh));
+          drawnMaterials.set(mesh, nativeMaterial.material);
           materials.push(nativeMaterial);
           geometries.push(createStaticMeshInstanceColourGeometry(mesh, vertices));
         }
         const hardware = settings.hardwareLighting.placement(lighting.placement.exportIndex, lighting.lit !== null, lighting.streams,
           bake => { for (const geometry of geometries) geometry.writeHardwareLighting(bake); });
         const lit: LitStaticMeshPlacement = { placement: lighting.placement, lit: lighting.lit, ambient: lighting.ambient, streams: lighting.streams, geometries,
-          materials, hardware, vertexZeroRgb: [0, 0, 0] };
+          materials, hardware, culls, vertexZeroRgb: [0, 0, 0] };
         colourPlacement(lit);
         litPlacements.push(lit);
       }
@@ -340,10 +342,10 @@ export function bindStaticMeshLibraryMaterials(settings: StaticMeshLibrarySettin
       if (pendingChunkTokens.get(chunkId) !== chunkToken) return;
       pendingChunkTokens.delete(chunkId);
       for (const slot of slots.values()) {
-        const material = slot.mesh instanceof Mesh ? litMeshMaterials.get(slot.mesh) ?? slot.libraryMaterial : slot.libraryMaterial;
+        const material = drawnMaterials.get(slot.mesh) ?? slot.libraryMaterial;
         if (material !== null) slot.mesh.material = material;
       }
-      chunks.set(chunkId, { slots: [...slots.values()], litPlacements, unlitPlacementReasons });
+      chunks.set(chunkId, { slots: [...slots.values()], litPlacements, unlitPlacementReasons, sectionCullReasons });
     },
     removeChunk(chunkId) {
       pendingChunkTokens.delete(chunkId);
@@ -359,7 +361,7 @@ export function bindStaticMeshLibraryMaterials(settings: StaticMeshLibrarySettin
       const boundChunks = [...chunks.values()];
       const slots = boundChunks.flatMap(chunk => chunk.slots);
       const litPlacements = boundChunks.flatMap(chunk => chunk.litPlacements);
-      const statusCounts = { "library-compiled": 0, "library-diagnostic": 0, "program-gap": 0 };
+      const statusCounts = { "library-compiled": 0, "library-diagnostic": 0, "program-gap": 0 }, sceneDeterminant = cameraSceneDeterminant(scene);
       for (const slot of slots) statusCounts[slot.status] += 1;
       const lighting: StaticMeshPlacementLightingInspection = { litPlacements: litPlacements.length,
         litMeshes: litPlacements.reduce((sum, lit) => sum + lit.geometries.length, 0),
@@ -372,9 +374,12 @@ export function bindStaticMeshLibraryMaterials(settings: StaticMeshLibrarySettin
         probes: litPlacements.map(lit => ({ sourceActor: lit.placement.sourceActor, exportIndex: lit.placement.exportIndex, hasInstance: lit.lit !== null,
           ambientSource: lit.ambient.source, ambient: lit.ambient.source === "render-data" ? lit.ambient.ambient : latchedAmbient(), vertexZeroRgb: lit.vertexZeroRgb,
           hardware: settings.hardwareLighting.probe(lit.hardware),
-          boundHardwareSuns: lit.materials.map(material => material.inspect().hardwareSun) }))
+          boundHardwareSuns: lit.materials.map(material => material.inspect().hardwareSun),
+          sectionCulls: sceneDeterminant === null ? null : staticMeshPlacementSectionCullModes(lit.culls, lit.placement.matrix, sceneDeterminant),
+          sectionCullReason: lit.culls.reason }))
           .sort((left, right) => left.exportIndex - right.exportIndex) };
-      return { gap: load.gap, lighting, meshCount: slots.length, statusCounts, slots: slotInspections(slots) };
+      return { gap: load.gap, lighting, meshCount: slots.length, statusCounts, slots: slotInspections(slots),
+        sectionCullReasons: countReasons(boundChunks.flatMap(chunk => chunk.sectionCullReasons)) };
     },
     dispose() {
       if (lifetime.signal.aborted) return;
@@ -386,6 +391,7 @@ export function bindStaticMeshLibraryMaterials(settings: StaticMeshLibrarySettin
       readyMaterials.clear();
       hourlyAmbientMaterials.clear();
       hardwareLitMaterials.clear();
+      drawCulls.clear();
     },
   };
 }

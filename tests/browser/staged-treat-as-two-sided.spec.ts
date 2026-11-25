@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { blendFactorsForMaterial, shaderTreatAsTwoSidedPassValueUntracedReason } from "../../src/materials/ue2/model/blendTable";
+import { blendFactorsForMaterial } from "../../src/materials/ue2/model/blendTable";
 import { parseMaterialProgram, programField, programNode, type MaterialProgram, type MaterialProgramNode } from "../../src/materials/ue2/model/materialProgram";
 import { colourModifierClass, finalBlendClass, walkModifierChain } from "../../src/materials/ue2/model/modifierChain";
 
@@ -45,7 +45,7 @@ function authoredFlag(node: MaterialProgramNode, fieldName: string): boolean {
 
 test.skip(laneName === "" || !existsSync(programsFolder), "run with NATIVE_STORE_ROOT=<lane> on a lane store that holds native-materials");
 
-test("names the untraced TreatAsTwoSided pass value on exactly the staged programs whose modifier chain ends in a bare Shader that authors TreatAsTwoSided (RM-33)", () => {
+test("keeps the pass value 0 on every staged program whose modifier chain ends in a bare Shader that authors TreatAsTwoSided (RM-33, RM-37)", () => {
   const directories = stagedProgramDirectories();
   const pinned = pinnedProgramSetsBySha256.get(programSetSha256(directories));
   expect(pinned, `program set ${programSetSha256(directories)} of ${directories.length} programs has no pinned TreatAsTwoSided count`).toBeDefined();
@@ -56,12 +56,7 @@ test("names the untraced TreatAsTwoSided pass value on exactly the staged progra
   });
   const authored = authoredTerminals.map(({ program }) => program);
   const authoredTwoSided = authoredTerminals.filter(({ terminal }) => authoredFlag(terminal, "TwoSided")).map(({ program }) => program);
-  const named = programs.filter(program => {
-    const blend = blendFactorsForMaterial(program);
-    return blend.status === "resolved" && blend.twoSidedGap === shaderTreatAsTwoSidedPassValueUntracedReason;
-  });
   expect({ lane: laneName, programs: programs.length, authored: authored.length, authoredTwoSided: authoredTwoSided.length }).toEqual(pinned);
   expect(authored.length).toBeGreaterThan(0);
-  expect(named.map(program => program.root).sort()).toEqual(authored.map(program => program.root).sort());
-  expect(authoredTwoSided.map(blendFactorsForMaterial).every(blend => blend.status === "resolved" && !blend.twoSided)).toBe(true);
+  expect(authored.map(blendFactorsForMaterial).every(blend => blend.status === "resolved" && !blend.twoSided)).toBe(true);
 });

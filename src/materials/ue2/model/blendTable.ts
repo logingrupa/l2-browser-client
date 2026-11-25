@@ -7,9 +7,7 @@ import { colourModifierClass, finalBlendClass, walkModifierChain } from "./modif
 
 export type BlendSource = "final-blend" | "shader" | "texture" | "non-blending-root";
 
-export const shaderTreatAsTwoSidedPassValueUntracedReason = "shader-treat-as-two-sided-pass-value-untraced";
-
-export type TwoSidedGap = typeof shaderTreatAsTwoSidedPassValueUntracedReason;
+export const materialRequiresSortingUntracedReason = "material-requires-sorting-untraced";
 
 export interface ResolvedMaterialBlend {
   readonly status: "resolved";
@@ -21,7 +19,7 @@ export interface ResolvedMaterialBlend {
   readonly depthWrite: boolean;
   readonly depthTest: boolean;
   readonly twoSided: boolean;
-  readonly twoSidedGap: TwoSidedGap | null;
+  readonly requiresSorting: boolean | null;
   readonly alphaTest: boolean;
   readonly alphaReference: number;
   readonly fogFamily: FogFamily;
@@ -72,7 +70,7 @@ function alphaTestOf(node: MaterialProgramNode): { alphaTest: boolean; alphaRefe
   return { alphaTest: optionalBoolean(node, "AlphaTest") ?? false, alphaReference: readNumberField(node, "AlphaRef") };
 }
 
-function finalBlendState(node: MaterialProgramNode, twoSided: boolean): MaterialBlend {
+function finalBlendState(node: MaterialProgramNode, twoSided: boolean, requiresSorting: boolean | null): MaterialBlend {
   const ordinal = readEnumOrdinal(node, "FrameBufferBlending");
   const entry = tableEntry(BLEND_CONSTANTS.finalBlendPairs.runtimeDefault, ordinal);
   const fogFamily = FOG_CONSTANTS.materialFamilies.runtimeDefault.finalBlend[ordinal];
@@ -81,12 +79,12 @@ function finalBlendState(node: MaterialProgramNode, twoSided: boolean): Material
   return {
     status: "resolved", source: "final-blend", sourceNode: node.id, modeName: entry.name, pair: entry.pair, colourWrite: writesColour(entry.pair),
     depthWrite: optionalBoolean(node, "ZWrite") ?? ruleDepthWrite, depthTest: optionalBoolean(node, "ZTest") ?? true,
-    twoSided, twoSidedGap: null, ...alphaTestOf(node), fogFamily,
+    twoSided, requiresSorting, ...alphaTestOf(node), fogFamily,
     constantIds: [BLEND_CONSTANTS.finalBlendPairs.id, BLEND_CONSTANTS.depthWriteRule.id, FOG_CONSTANTS.materialFamilies.id],
   };
 }
 
-function shaderState(node: MaterialProgramNode, twoSided: boolean, twoSidedGap: TwoSidedGap | null): MaterialBlend {
+function shaderState(node: MaterialProgramNode, twoSided: boolean, requiresSorting: boolean | null): MaterialBlend {
   const ordinal = readEnumOrdinal(node, "OutputBlending");
   const interludeEntry = BLEND_CONSTANTS.outputBlendingInterludePairs.runtimeDefault[ordinal];
   const referenceEntry = tableEntry(BLEND_CONSTANTS.outputBlendingPairs.runtimeDefault, ordinal);
@@ -104,32 +102,32 @@ function shaderState(node: MaterialProgramNode, twoSided: boolean, twoSidedGap: 
   if (masked) constantIds.push(BLEND_CONSTANTS.maskedAlphaReference.id);
   return {
     status: "resolved", source: "shader", sourceNode: node.id, modeName: entry.name, pair, colourWrite: writesColour(pair),
-    depthWrite: (ordinal === 0 && !hasOpacity) || masked, depthTest: true, twoSided, twoSidedGap,
+    depthWrite: (ordinal === 0 && !hasOpacity) || masked, depthTest: true, twoSided, requiresSorting,
     alphaTest: masked || authoredAlphaTest.alphaTest,
     alphaReference: masked ? BLEND_CONSTANTS.maskedAlphaReference.runtimeDefault : authoredAlphaTest.alphaReference,
     fogFamily, constantIds,
   };
 }
 
-function textureState(node: MaterialProgramNode, twoSided: boolean): MaterialBlend {
+function textureState(node: MaterialProgramNode, twoSided: boolean, requiresSorting: boolean | null): MaterialBlend {
   const masked = optionalBoolean(node, "bMasked") ?? false;
   const alphaTexture = optionalBoolean(node, "bAlphaTexture") ?? false;
   const pairs = BLEND_CONSTANTS.bareTexturePairs.runtimeDefault;
   const pair = alphaTexture ? pairs.alphaTexture : pairs.opaque;
   return {
     status: "resolved", source: "texture", sourceNode: node.id, modeName: alphaTexture ? "bAlphaTexture" : masked ? "bMasked" : "opaque", pair,
-    colourWrite: true, depthWrite: !alphaTexture, depthTest: true, twoSided, twoSidedGap: null,
+    colourWrite: true, depthWrite: !alphaTexture, depthTest: true, twoSided, requiresSorting,
     alphaTest: masked, alphaReference: masked ? BLEND_CONSTANTS.maskedAlphaReference.runtimeDefault : 0,
     fogFamily: FOG_CONSTANTS.nonBlendingRootFamily.runtimeDefault,
     constantIds: [BLEND_CONSTANTS.bareTexturePairs.id, BLEND_CONSTANTS.maskedAlphaReference.id, FOG_CONSTANTS.nonBlendingRootFamily.id],
   };
 }
 
-function nonBlendingRootState(node: MaterialProgramNode, twoSided: boolean): MaterialBlend {
+function nonBlendingRootState(node: MaterialProgramNode, twoSided: boolean, requiresSorting: boolean | null): MaterialBlend {
   const pair = BLEND_CONSTANTS.nonBlendingRoot.runtimeDefault;
   return {
     status: "resolved", source: "non-blending-root", sourceNode: node.id, modeName: node.class, pair, colourWrite: true, depthWrite: true, depthTest: true,
-    twoSided, twoSidedGap: null, alphaTest: false, alphaReference: 0, fogFamily: FOG_CONSTANTS.nonBlendingRootFamily.runtimeDefault,
+    twoSided, requiresSorting, alphaTest: false, alphaReference: 0, fogFamily: FOG_CONSTANTS.nonBlendingRootFamily.runtimeDefault,
     constantIds: [BLEND_CONSTANTS.nonBlendingRoot.id, FOG_CONSTANTS.nonBlendingRootFamily.id],
   };
 }
@@ -177,8 +175,17 @@ function chainPassTwoSided(chain: MaterialChain): boolean {
   return walk.twoSided;
 }
 
-function chainTwoSidedGap(chain: MaterialChain): TwoSidedGap | null {
-  return bareShaderTreatsAsTwoSided(chain) ? shaderTreatAsTwoSidedPassValueUntracedReason : null;
+function shaderRequiresSorting(node: MaterialProgramNode): boolean {
+  const ordinal = readEnumOrdinal(node, "OutputBlending");
+  if (ordinal === 0) return readReferenceField(node, "Opacity").kind !== "none";
+  return BLEND_CONSTANTS.shaderSortingOutputBlendings.runtimeDefault.includes(ordinal);
+}
+
+function chainRequiresSorting(program: MaterialProgram, { terminal }: MaterialChain): boolean | null {
+  if (terminal.id !== program.root) return null;
+  if (terminal.class === shaderClass) return shaderRequiresSorting(terminal);
+  if (terminal.class === textureClass) return optionalBoolean(terminal, BLEND_CONSTANTS.textureSortingFlag.runtimeDefault) ?? false;
+  return null;
 }
 
 function isUnresolved(chain: MaterialChain | UnresolvedMaterialBlend): chain is UnresolvedMaterialBlend {
@@ -188,11 +195,11 @@ function isUnresolved(chain: MaterialChain | UnresolvedMaterialBlend): chain is 
 export function blendFactorsForMaterial(program: MaterialProgram): MaterialBlend {
   const chain = materialChainOf(program, unwrappedWalk);
   if (isUnresolved(chain)) return chain;
-  const twoSided = chainPassTwoSided(chain), { blendNode } = chain;
-  if (blendNode.class === finalBlendClass) return finalBlendState(blendNode, twoSided);
-  if (blendNode.class === shaderClass) return shaderState(blendNode, twoSided, chainTwoSidedGap(chain));
-  if (blendNode.class === textureClass) return textureState(blendNode, twoSided);
-  return nonBlendingRootState(blendNode, twoSided);
+  const twoSided = chainPassTwoSided(chain), requiresSorting = chainRequiresSorting(program, chain), { blendNode } = chain;
+  if (blendNode.class === finalBlendClass) return finalBlendState(blendNode, twoSided, requiresSorting);
+  if (blendNode.class === shaderClass) return shaderState(blendNode, twoSided, requiresSorting);
+  if (blendNode.class === textureClass) return textureState(blendNode, twoSided, requiresSorting);
+  return nonBlendingRootState(blendNode, twoSided, requiresSorting);
 }
 
 export function passTwoSidedUnderOuterColourModifier(program: MaterialProgram): boolean {

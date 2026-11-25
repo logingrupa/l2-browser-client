@@ -1,4 +1,4 @@
-import type { DrawCullMode, SceneCullMode } from "../../../../shared/drawCullMode";
+import { passCullMode, type DrawCullMode, type SceneCullMode } from "../../../../shared/drawCullMode";
 import { confirmedInterludeConstantRow } from "../../../../shared/referenceConstant";
 import { mirroredDeterminant, nativeMatrixDeterminant, type NativeSceneMatrices } from "./nativeViewFrustum";
 
@@ -30,10 +30,6 @@ export function sectionDrawsWithoutCulling(sectionPolyFlags: number): boolean {
 
 export function sectionCullMode(sceneCull: SceneCullMode, sectionPolyFlags: number): DrawCullMode {
   return sectionDrawsWithoutCulling(sectionPolyFlags) ? "none" : sceneCull;
-}
-
-export function passCullMode(incoming: DrawCullMode, passTwoSided: boolean): DrawCullMode {
-  return passTwoSided ? "none" : incoming;
 }
 
 export function bspDrawCullMode(sceneCull: SceneCullMode, sectionPolyFlags: number, passTwoSided: boolean): DrawCullMode {
