@@ -154,13 +154,9 @@ def read_height_samples(raw_root, terrain):
 
 
 def read_topology_words(raw_root, terrain, native):
-    return read_terrain_bitmap_words(raw_root, terrain, native, TOPOLOGY_BITMAP_NAMES)
-
-
-def read_terrain_bitmap_words(raw_root, terrain, native, names):
     words = {}
-    for name in names:
-        record = next(r for r in terrain['bitmaps'] if r['name'] == name)
+    for name in TOPOLOGY_BITMAP_NAMES:
+        record = next(bitmap for bitmap in terrain['bitmaps'] if bitmap['name'] == name)
         payload = safe_path(raw_root, record['path']).read_bytes()
         words[name] = struct.unpack('<'+str(len(payload)//4)+'I', payload)
         if len(words[name])*32 != native['width']*native['height']:

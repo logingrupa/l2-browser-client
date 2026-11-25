@@ -13,7 +13,7 @@ from support.locked_terrain_tile import CONVERSION_CLIENT_ROOT, read_locked_terr
 from support.terrain_layer_rea_fixtures import layer_alpha_at_heightmap_vertex, read_db13_fixture, read_db24_fixture, serialized_palette_of_memory_palette
 from world.terrain_layer_coverage import (DXT1_FORMAT_ID, EMPTY_COVERAGE, FIRST_TRIANGLE, FULL_COVERAGE, MIXED_EMPTY_AND_FULL_COVERAGE, P8_FORMAT_ID,
                                           PAYLOAD_READ_FORMAT_IDS, RGBA8_FORMAT_ID, SECOND_TRIANGLE, AlphaMapCoverage, LayerAlphaMap,
-                                          packed565_channel_mean, sector_scan_bounds)
+                                          dxt1_block_coverage_table, packed565_channel_mean, sector_scan_bounds)
 
 FORMAT_BYTE_VALUES = 256
 ALL_ALPHA_DXT3_BLOCK = bytes.fromhex('ffffffffffffffff0000ffff55555555')
@@ -26,6 +26,23 @@ P8_ALPHA_MAP = 'T_23_24.Height.23_24_S2'
 
 def dxt1_map(width, height, block):
     return LayerAlphaMap('synthetic.dxt1', DXT1_FORMAT_ID, width, height, block * ((width // 4) * (height // 4)), None)
+
+
+def full_dxt1_coverage_plane(alpha_map):
+    plane = bytearray(alpha_map.width * alpha_map.height)
+    blocks_across = alpha_map.width // 4
+    for block_index, (first_endpoint, second_endpoint, selectors) in enumerate(struct.iter_unpack('<HHI', alpha_map.mip0)):
+        table = dxt1_block_coverage_table(first_endpoint, second_endpoint)
+        block_x, block_y = (block_index % blocks_across) * 4, (block_index // blocks_across) * 4
+        for texel in range(16):
+            plane[(block_y + (texel >> 2)) * alpha_map.width + block_x + (texel & 3)] = table[(selectors >> (2 * texel)) & 3]
+    return bytes(plane)
+
+
+def assert_lazy_dxt1_texels_equal_the_full_decode(test, alpha_map):
+    coverage, plane = AlphaMapCoverage(alpha_map, alpha_map.width, alpha_map.height), full_dxt1_coverage_plane(alpha_map)
+    lazy = bytes(coverage.texel(x, y) for y in range(alpha_map.height) for x in range(alpha_map.width))
+    test.assertEqual(lazy, plane, alpha_map.identity)
 
 
 def rgba8_map(width, height, alphas):
@@ -47,6 +64,10 @@ class NativeAlphaFixtureTests(unittest.TestCase):
             case = fixture['input']
             coverage = AlphaMapCoverage(LayerAlphaMap('fixture', DXT1_FORMAT_ID, 4, 4, bytes.fromhex(case['payloadHex']), None), 4, 4)
             self.assertEqual(coverage.texel(case['x'], case['y']), fixture['nativeResult'], case)
+
+    def test_the_block_by_block_dxt1_decode_equals_a_full_decode_of_a_map_tiled_from_every_helper_payload(self):
+        payloads = [bytes.fromhex(fixture['input']['payloadHex']) for fixture in self.fixtures if fixture['function'] == '0x1071a2c0']
+        assert_lazy_dxt1_texels_equal_the_full_decode(self, LayerAlphaMap('fixture.tiled', DXT1_FORMAT_ID, 32, 4 * len(payloads) // 8, b''.join(payloads), None))
 
     def test_every_get_layer_alpha_case_equals_the_executed_0x1071b6d0_result(self):
         for fixture in (fixture for fixture in self.fixtures if fixture['function'] == '0x1071b6d0'):
@@ -195,6 +216,13 @@ class RealAlphaMapCoverageTests(unittest.TestCase):
             coverage = AlphaMapCoverage(self.read_layer_alpha_map(fixture['alphaMap']), 256, 256)
             self.assertEqual(layer_alpha_at_heightmap_vertex(coverage, *fixture['vertex']['grid']), fixture['alphaWeight']['cpuCoverageByte'],
                              (fixture['sector'], fixture['layer'], fixture['vertex']['grid']))
+
+    def test_the_block_by_block_dxt1_decode_of_every_real_dxt1_fixture_alpha_map_equals_its_full_decode(self):
+        alpha_maps = [self.read_layer_alpha_map(name) for name in sorted({fixture['alphaMap'] for fixture in read_db13_fixture('alpha-fixtures.json')['fixtures']})]
+        dxt1_maps = [alpha_map for alpha_map in alpha_maps if alpha_map.format_id == DXT1_FORMAT_ID]
+        self.assertTrue(dxt1_maps)
+        for alpha_map in dxt1_maps:
+            assert_lazy_dxt1_texels_equal_the_full_decode(self, alpha_map)
 
     def test_a_real_p8_alpha_map_scanned_by_palette_red_agrees_with_every_cached_all_zero_and_all_255_sector_summary(self):
         from world.terrain_sector_layer_selection import seamless_scan_extent, valid_layer_prefix

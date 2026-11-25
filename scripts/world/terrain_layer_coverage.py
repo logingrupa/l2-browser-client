@@ -2,20 +2,19 @@ import math
 import struct
 from typing import NamedTuple
 
+from native_assets_lib.texture_block_alpha import rgba8_alpha
+from native_assets_lib.texture_source_reader import (BLOCK_BYTES_BY_FORMAT, DXT1_FORMAT_ID, P8_FORMAT_ID, PALETTE_COLOR_BYTES, PALETTE_COLOR_COUNT,
+                                                     RGBA8_FORMAT_ID, expected_mip_bytes)
 from native_catalog.ue2 import FormatError
+from world.terrain_coordinates import f32
 
-P8_FORMAT_ID = 0
-DXT1_FORMAT_ID = 3
-RGBA8_FORMAT_ID = 5
 PAYLOAD_READ_FORMAT_IDS = (P8_FORMAT_ID, DXT1_FORMAT_ID, RGBA8_FORMAT_ID)
-PALETTE_ENTRY_BYTES = 4
-PALETTE_ENTRY_COUNT = 256
 SERIALIZED_PALETTE_RED_OFFSET = 0
 SERIALIZED_PALETTE_ALPHA_OFFSET = 3
-RGBA8_TEXEL_BYTES = 4
-RGBA8_ALPHA_OFFSET = 3
 DXT1_BLOCK_SIDE = 4
-DXT1_BLOCK_BYTES = 8
+DXT1_SELECTOR_BITS = 2
+DXT1_SELECTOR_MASK = (1 << DXT1_SELECTOR_BITS) - 1
+DXT1_BLOCK_LAYOUT = '<HHI'
 EMPTY_COVERAGE = 0
 FULL_COVERAGE = 255
 MIXED_EMPTY_AND_FULL_COVERAGE = 100
@@ -39,10 +38,6 @@ class AlphaMapLayoutUnreviewed(NamedTuple):
     layout: str
 
 
-def float32(value):
-    return struct.unpack('<f', struct.pack('<f', value))[0]
-
-
 def packed565_channel_mean(packed_colour):
     return (((packed_colour >> 8) & 0xf8) + ((packed_colour >> 3) & 0xfc) + ((packed_colour & 0x1f) * 8)) // 3
 
@@ -61,16 +56,11 @@ def require_alpha_map_payload(alpha_map):
         raise FormatError(f'alpha map {alpha_map.identity} has size {alpha_map.width} x {alpha_map.height}')
     if alpha_map.format_id not in PAYLOAD_READ_FORMAT_IDS:
         return
-    if alpha_map.format_id == P8_FORMAT_ID:
-        expected_bytes = alpha_map.width * alpha_map.height
-        if alpha_map.palette is None or len(alpha_map.palette) != PALETTE_ENTRY_COUNT * PALETTE_ENTRY_BYTES:
-            raise FormatError(f'P8 alpha map {alpha_map.identity} has no 256-entry palette')
-    elif alpha_map.format_id == RGBA8_FORMAT_ID:
-        expected_bytes = alpha_map.width * alpha_map.height * RGBA8_TEXEL_BYTES
-    else:
-        if alpha_map.width % DXT1_BLOCK_SIDE or alpha_map.height % DXT1_BLOCK_SIDE:
-            raise FormatError(f'DXT1 alpha map {alpha_map.identity} size {alpha_map.width} x {alpha_map.height} is not whole 4 x 4 blocks')
-        expected_bytes = (alpha_map.width // DXT1_BLOCK_SIDE) * (alpha_map.height // DXT1_BLOCK_SIDE) * DXT1_BLOCK_BYTES
+    if alpha_map.format_id == P8_FORMAT_ID and (alpha_map.palette is None or len(alpha_map.palette) != PALETTE_COLOR_COUNT * PALETTE_COLOR_BYTES):
+        raise FormatError(f'P8 alpha map {alpha_map.identity} has no 256-entry palette')
+    if alpha_map.format_id == DXT1_FORMAT_ID and (alpha_map.width % DXT1_BLOCK_SIDE or alpha_map.height % DXT1_BLOCK_SIDE):
+        raise FormatError(f'DXT1 alpha map {alpha_map.identity} size {alpha_map.width} x {alpha_map.height} is not whole 4 x 4 blocks')
+    expected_bytes = expected_mip_bytes(alpha_map.format_id, alpha_map.width, alpha_map.height)
     if len(alpha_map.mip0) != expected_bytes:
         raise FormatError(f'alpha map {alpha_map.identity} mip 0 holds {len(alpha_map.mip0)} bytes, its format and size need {expected_bytes}')
 
@@ -79,35 +69,47 @@ def require_palette_alpha_equal_to_red(alpha_map):
     if alpha_map.format_id != P8_FORMAT_ID:
         return
     require_alpha_map_payload(alpha_map)
-    differing = [entry for entry in range(PALETTE_ENTRY_COUNT)
-                 if alpha_map.palette[entry * PALETTE_ENTRY_BYTES + SERIALIZED_PALETTE_ALPHA_OFFSET]
-                 != alpha_map.palette[entry * PALETTE_ENTRY_BYTES + SERIALIZED_PALETTE_RED_OFFSET]]
+    differing = [entry for entry in range(PALETTE_COLOR_COUNT)
+                 if alpha_map.palette[entry * PALETTE_COLOR_BYTES + SERIALIZED_PALETTE_ALPHA_OFFSET]
+                 != alpha_map.palette[entry * PALETTE_COLOR_BYTES + SERIALIZED_PALETTE_RED_OFFSET]]
     if differing:
         raise FormatError(f'P8 alpha map {alpha_map.identity} palette entries {differing[:8]} hold an alpha other than red; CalcLayerTexCoords '
                           '0x1071c920 sets A = R on all 256 entries, so the converted image alpha would differ from the native upload')
 
 
-def dxt1_coverage_plane(alpha_map):
-    plane = bytearray(alpha_map.width * alpha_map.height)
-    blocks_across = alpha_map.width // DXT1_BLOCK_SIDE
-    for block_index, (first_endpoint, second_endpoint, selectors) in enumerate(struct.iter_unpack('<HHI', alpha_map.mip0)):
-        table = dxt1_block_coverage_table(first_endpoint, second_endpoint)
-        block_x, block_y = (block_index % blocks_across) * DXT1_BLOCK_SIDE, (block_index // blocks_across) * DXT1_BLOCK_SIDE
-        for texel in range(DXT1_BLOCK_SIDE * DXT1_BLOCK_SIDE):
-            plane[(block_y + (texel >> 2)) * alpha_map.width + block_x + (texel & 3)] = table[(selectors >> (2 * texel)) & 3]
-    return bytes(plane)
+class Dxt1CoverageTexels:
+    def __init__(self, alpha_map):
+        self.mip0, self.blocks_across = alpha_map.mip0, alpha_map.width // DXT1_BLOCK_SIDE
+        self.decoded_blocks = {}
+
+    def decoded_block(self, block_index):
+        decoded = self.decoded_blocks.get(block_index)
+        if decoded is None:
+            first_endpoint, second_endpoint, selectors = struct.unpack_from(DXT1_BLOCK_LAYOUT, self.mip0,
+                                                                            block_index * BLOCK_BYTES_BY_FORMAT[DXT1_FORMAT_ID])
+            decoded = self.decoded_blocks[block_index] = (dxt1_block_coverage_table(first_endpoint, second_endpoint), selectors)
+        return decoded
+
+    def coverage(self, x, y):
+        table, selectors = self.decoded_block((y // DXT1_BLOCK_SIDE) * self.blocks_across + x // DXT1_BLOCK_SIDE)
+        texel = (y % DXT1_BLOCK_SIDE) * DXT1_BLOCK_SIDE + x % DXT1_BLOCK_SIDE
+        return table[(selectors >> (DXT1_SELECTOR_BITS * texel)) & DXT1_SELECTOR_MASK]
 
 
-def texel_coverage_plane(alpha_map):
+def plane_coverage_reader(plane, width):
+    return lambda x, y: plane[y * width + x]
+
+
+def texel_coverage_reader(alpha_map):
     require_alpha_map_payload(alpha_map)
     if alpha_map.format_id == P8_FORMAT_ID:
-        palette_red = bytes(alpha_map.palette[entry * PALETTE_ENTRY_BYTES + SERIALIZED_PALETTE_RED_OFFSET] for entry in range(PALETTE_ENTRY_COUNT))
-        return alpha_map.mip0.translate(palette_red)
+        palette_red = bytes(alpha_map.palette[entry * PALETTE_COLOR_BYTES + SERIALIZED_PALETTE_RED_OFFSET] for entry in range(PALETTE_COLOR_COUNT))
+        return plane_coverage_reader(alpha_map.mip0.translate(palette_red), alpha_map.width)
     if alpha_map.format_id == RGBA8_FORMAT_ID:
-        return alpha_map.mip0[RGBA8_ALPHA_OFFSET::RGBA8_TEXEL_BYTES]
+        return plane_coverage_reader(rgba8_alpha(alpha_map.width, alpha_map.height, alpha_map.mip0), alpha_map.width)
     if alpha_map.format_id == DXT1_FORMAT_ID:
-        return dxt1_coverage_plane(alpha_map)
-    return bytes(alpha_map.width * alpha_map.height)
+        return Dxt1CoverageTexels(alpha_map).coverage
+    return lambda x, y: EMPTY_COVERAGE
 
 
 def triangle_lattice_holds(column, row, span, triangle, edge_turned):
@@ -119,14 +121,14 @@ def triangle_lattice_holds(column, row, span, triangle, edge_turned):
 class AlphaMapCoverage:
     def __init__(self, alpha_map, heightmap_width, heightmap_height):
         self.alpha_map, self.heightmap_width = alpha_map, heightmap_width
-        self.plane = texel_coverage_plane(alpha_map)
-        self.scale_x = float32(alpha_map.width / heightmap_width)
-        self.scale_y = float32(alpha_map.height / heightmap_height)
+        self.coverage_at = texel_coverage_reader(alpha_map)
+        self.scale_x = f32(alpha_map.width / heightmap_width)
+        self.scale_y = f32(alpha_map.height / heightmap_height)
         self.footprint_x = math.trunc(self.scale_x + FOOTPRINT_ROUNDING)
         self.footprint_y = math.trunc(self.scale_y + FOOTPRINT_ROUNDING)
 
     def texel(self, x, y):
-        return self.plane[min(y, self.alpha_map.height - 1) * self.alpha_map.width + min(x, self.alpha_map.width - 1)]
+        return self.coverage_at(min(x, self.alpha_map.width - 1), min(y, self.alpha_map.height - 1))
 
     def footprint_alpha(self, texel_positions):
         seen_empty, seen_full, value = False, False, EMPTY_COVERAGE
@@ -154,7 +156,7 @@ class AlphaMapCoverage:
         if self.alpha_map.width == self.heightmap_width:
             return grid_x, grid_y, CORNER_TRIANGLE_LATTICE_SPAN
         first_x, last_x = sector_scan_bounds(grid_x, 1, self.scale_x)
-        return first_x, math.floor(float32(grid_y * self.scale_y)), last_x - first_x
+        return first_x, math.floor(f32(grid_y * self.scale_y)), last_x - first_x
 
     def triangle_is_all(self, grid_x, grid_y, triangle, edge_turned, value):
         first_x, first_y, span = self.triangle_lattice_origin_and_span(grid_x, grid_y)
@@ -163,4 +165,4 @@ class AlphaMapCoverage:
 
 
 def sector_scan_bounds(offset, extent, scale):
-    return math.floor(float32(offset * scale)), math.ceil(float32((offset + extent) * scale))
+    return math.floor(f32(offset * scale)), math.ceil(f32((offset + extent) * scale))

@@ -184,7 +184,7 @@ class TwentyFourFourteenDxt3Tests(LockedTileTestCase):
 
 
 class UnreviewedAlphaMapLayoutTests(LockedTileTestCase):
-    def test_a_scan_over_an_alpha_map_whose_layout_build_texture_source_refuses_names_one_reason_and_the_sector_still_draws_layer_0(self):
+    def test_a_scan_over_an_alpha_map_whose_layout_build_texture_source_refuses_names_one_reason_and_leaves_layer_0_of_the_sector_unresolved(self):
         from world.terrain_layer_coverage import AlphaMapLayoutUnreviewed
         from world.terrain_layer_selection_inputs import read_layer_alpha_map
         from world.terrain_sector_layer_selection import valid_layer_prefix
@@ -202,7 +202,8 @@ class UnreviewedAlphaMapLayoutTests(LockedTileTestCase):
             self.assertEqual(tile_rows, [f'terrain-alpha-map-layout-unreviewed:{drawn}:{layout}'
                                          for drawn in range(1, DRAWN_LAYERS_WITH_AN_UNREVIEWED_ALPHA_MAP_LAYOUT[tile_id] + 1)], tile_id)
             self.assertEqual(groups.drawn_layers()[1:], tuple(drawn for drawn, _ in groups.palette_unchecked_alpha_map_layouts), tile_id)
-            self.assertEqual((sector.groups[0].layer_index, len(sector.groups[0].quad_indices)), (0, SECTOR_QUADS), tile_id)
+            self.assertEqual((sector.groups[0].layer_index, len(sector.groups[0].quad_indices), len(sector.groups[0].unresolved_quad_indices)),
+                             (0, 0, SECTOR_QUADS), tile_id)
             self.assertEqual(sum(1 for item in groups.sectors if item.unreviewed_alpha_map_layouts), SECTORS_NAMING_AN_UNREVIEWED_ALPHA_MAP_LAYOUT[tile_id])
             self.assertTrue(all(item.groups for item in groups.sectors), tile_id)
             self.assertEqual(groups.quads_without_layer, 0, tile_id)

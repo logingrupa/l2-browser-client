@@ -169,12 +169,18 @@ class SectorSelectionTests(unittest.TestCase):
 class UnreviewedAlphaMapLayoutTests(unittest.TestCase):
     unreviewed_maps = staticmethod(lambda: alpha_maps(Alpha1=AlphaMapLayoutUnreviewed('T_x.Alpha1', '123/22')))
 
-    def test_an_unread_scan_keeps_every_layer_and_leaves_quads_unresolved_where_the_undecided_earlier_passes_change_the_mask_bit(self):
+    def test_an_unread_scan_leaves_every_quad_of_a_presence_undecided_layer_unresolved_and_decides_only_the_decided_layer(self):
         groups = groups_of(INTERIOR, [PARTIAL, SCAN, PARTIAL], layers(3), masks_with({0: 0b110, 1: 0b010, 2: 0b100}), self.unreviewed_maps())
         self.assertEqual([(decision.outcome, decision.blocking_layer_index) for decision in groups.decisions],
                          [(ALPHA_MAP_LAYOUT_UNREVIEWED_OUTCOME, 1), (ALPHA_MAP_LAYOUT_UNREVIEWED_OUTCOME, None), (RETAINED_OUTCOME, None)])
         self.assertEqual((summary(groups), groups.groups[1].quad_indices, groups.groups[2].quad_indices),
-                         ([(0, 0, 256, 0), (None, 1, 2, 254), (None, 2, 1, 255)], (0, 1), (0,)))
+                         ([(0, 0, 0, 256), (None, 1, 0, 256), (None, 2, 1, 255)], (), (0,)))
+
+    def test_a_first_layer_an_unread_later_layer_may_cover_has_no_decided_quad(self):
+        groups = groups_of(INTERIOR, [PARTIAL, SCAN], layers(2), [2] * 256, self.unreviewed_maps())
+        self.assertEqual([(decision.outcome, decision.blocking_layer_index) for decision in groups.decisions],
+                         [(ALPHA_MAP_LAYOUT_UNREVIEWED_OUTCOME, 1), (ALPHA_MAP_LAYOUT_UNREVIEWED_OUTCOME, None)])
+        self.assertEqual((summary(groups)[0], groups.groups[0].quad_indices), ((0, 0, 0, 256), ()))
         self.assertEqual((sector_layer_gap_reasons(groups, set()), groups.transparency_unresolved_layers),
                          (('terrain-alpha-map-layout-unreviewed:1:123/22',), ()))
 
@@ -299,7 +305,7 @@ class NativeBorderProbeTests(unittest.TestCase):
         prefix = layers(3)
         self.assertEqual((self.triangle_decisions(1, prefix, grid, True, scanner), self.triangle_decisions(2, prefix, grid, True, scanner)),
                          (probe['passShouldRenderTriangle'], probe['layer2AllZeroPassShouldRender']))
-        quads, unresolved, _ = gate.group_quads((1,), 1, prefix, ())
+        quads, unresolved, _ = gate.group_quads((1,), 1, prefix, (), False)
         self.assertEqual((quads, unresolved, QUAD_TRIANGLES * len(quads), probe['quadSelected']),
                          ((local_y * 16 + local_x,), (), probe['emittedTriangleCount'], True))
 
@@ -312,7 +318,7 @@ class NativeBorderProbeTests(unittest.TestCase):
         scanner, gate = self.corner_gate({'Alpha0': partial, 'Alpha1': partial, 'Alpha2': rgba8_map(FULL_COVERAGE)}, NO_EDGE_TURNS)
         self.assertEqual([self.triangle_decisions(ordinal, prefix, grid, False, scanner) for ordinal in range(3)],
                          [occlusion[f'pass{ordinal}PassShouldRender'] for ordinal in range(3)])
-        self.assertEqual([QUAD_TRIANGLES * len(gate.group_quads((ordinal,), ordinal, prefix, ())[0]) for ordinal in range(3)],
+        self.assertEqual([QUAD_TRIANGLES * len(gate.group_quads((ordinal,), ordinal, prefix, (), False)[0]) for ordinal in range(3)],
                          [occlusion['pass0TotalSectorTris'], occlusion['pass1TotalSectorTris'], occlusion['pass2BorderOnlySectorTris']])
         white_block = bytes.fromhex(white['whiteBlockHex'])
         self.assertEqual(packed565_channel_mean(struct.unpack_from('<H', white_block)[0]), int(white['packed565MeanHex'], 16))

@@ -17,7 +17,7 @@ import {
 } from "../../src/materials/ue2/model/terrainLayers";
 import {
   bindTerrainLayerMaterials, terrainLayerBaseUnconvertedReasonPrefix, terrainLayerSamplerBudgetReasonPrefix, terrainLayerUseAlphaUnverifiedReasonPrefix,
-  terrainLayerUvRowsDifferReason, type TerrainLayerVertexLighting,
+  terrainLayerUvRowsDifferReason, terrainQuadLayerBitsUnappliedReason, type TerrainLayerVertexLighting,
 } from "../../src/scene/world/lighting/bindTerrainLayerMaterials";
 import { parseNativeTileManifest } from "../../src/scene/world/nativeTileManifest";
 import {
@@ -209,7 +209,7 @@ describe("terrain layers through the UE2 library", () => {
     await binding.addChunk("chunk-0-0", f.meshes);
     expect(f.meshes[0]!.material).toBe(f.meshes[1]!.material);
     expect(f.meshes[0]!.material?.name).toBe(`UE2 terrain layers: ${tileId}`);
-    expect(binding.inspection()).toMatchObject({ gap: null, drawnLayers: [0, 1],
+    expect(binding.inspection()).toMatchObject({ gap: null, quadLayerGatingGap: terrainQuadLayerBitsUnappliedReason, drawnLayers: [0, 1],
       lighting: { litMeshCount: 0, unlitMeshCount: 2, unlitReasons: { "terrain-vertex-colour-unbuilt": 2 }, composition: terrainDrawnComposition },
       samplerCount: 3, meshCount: 2, statusCounts: { "library-terrain-layers": 2, "terrain-layer-gap": 0 },
       layerReasons: [{ index: 1, reasons: [`${terrainLayerUseAlphaUnverifiedReasonPrefix}1`] }, { index: 2, reasons: ["decode-failed:FormatError:missing"] },
@@ -261,7 +261,8 @@ describe("terrain layers through the UE2 library", () => {
     const baselessBinding = bindTerrainLayerMaterials({ scene: baseless.scene, load: { listing: unportedBase, gap: null }, fog: () => FOG_DISABLED,
       loadProgram: baseless.loadProgram, vertexLighting: vertexLightingDouble() });
     await baselessBinding.addChunk("chunk-0-0", baseless.meshes);
-    expect(baselessBinding.inspection()).toMatchObject({ gap: `${terrainLayerBaseUnconvertedReasonPrefix}0`, statusCounts: { "terrain-layer-gap": 1 } });
+    expect(baselessBinding.inspection()).toMatchObject({ gap: `${terrainLayerBaseUnconvertedReasonPrefix}0`, quadLayerGatingGap: null,
+      statusCounts: { "terrain-layer-gap": 1 } });
     expect(baseless.meshes[0]!.material).toBeNull();
 
     const differing = terrainScene([meshRows, [uvRows(0, "T.Base", "T.Alpha", 0.25), ...meshRows.slice(1)]]);

@@ -4,6 +4,7 @@ import struct
 from typing import NamedTuple
 
 from native_catalog.ue2 import FormatError
+from world.terrain_coordinates import f32
 
 CORE_DLL_PATH = 'system/Core.dll'
 CORE_DLL_SHA256 = '9462f87a5e77d21865e2e00264efd44df25feb47aa78f8a72e9cf66ce4e919bf'
@@ -60,14 +61,10 @@ class LayerTexCoordsParameters(NamedTuple):
 UNIT_COORDS = TerrainCoords((0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0))
 
 
-def float32(value):
-    return struct.unpack('<f', struct.pack('<f', value))[0]
-
-
 @lru_cache(maxsize=1)
 def sine_table():
     pi, step = SINE_TABLE_PI_SOURCE.value(), SINE_TABLE_STEP_SOURCE.value()
-    return tuple(float32(math.sin(float(index + index) * pi * step)) for index in range(SINE_TABLE_ENTRIES))
+    return tuple(f32(math.sin(float(index + index) * pi * step)) for index in range(SINE_TABLE_ENTRIES))
 
 
 def rotator_sine(angle):
@@ -79,12 +76,12 @@ def rotator_cosine(angle):
 
 
 def transform_vector(vector, coords):
-    return tuple(float32((vector[0] * axis[0] + vector[1] * axis[1]) + vector[2] * axis[2]) for axis in coords.axes())
+    return tuple(f32((vector[0] * axis[0] + vector[1] * axis[1]) + vector[2] * axis[2]) for axis in coords.axes())
 
 
 def transform_point(point, coords):
     delta = [point[component] - coords.origin[component] for component in range(3)]
-    return tuple(float32((delta[0] * axis[0] + delta[1] * axis[1]) + delta[2] * axis[2]) for axis in coords.axes())
+    return tuple(f32((delta[0] * axis[0] + delta[1] * axis[1]) + delta[2] * axis[2]) for axis in coords.axes())
 
 
 def compose_coords(coords, by):
@@ -108,8 +105,8 @@ def inverse_rotate_coords(coords, pitch, yaw, roll):
 
 
 def divide_vector(vector, divisor):
-    reciprocal = float32(1.0 / divisor)
-    return tuple(float32(component * reciprocal) for component in vector)
+    reciprocal = f32(1.0 / divisor)
+    return tuple(f32(component * reciprocal) for component in vector)
 
 
 def swapped(vector, first, second):
@@ -130,7 +127,7 @@ def map_axis_coords(coords, texture_map_axis):
 def coords_row_major_matrix(coords):
     x_axis, y_axis, z_axis = coords.axes()
     negated_origin = [-value for value in coords.origin]
-    translation = [float32((negated_origin[0] * axis[0] + negated_origin[1] * axis[1]) + negated_origin[2] * axis[2]) for axis in coords.axes()]
+    translation = [f32((negated_origin[0] * axis[0] + negated_origin[1] * axis[1]) + negated_origin[2] * axis[2]) for axis in coords.axes()]
     return [[x_axis[0], y_axis[0], z_axis[0], 0.0], [x_axis[1], y_axis[1], z_axis[1], 0.0], [x_axis[2], y_axis[2], z_axis[2], 0.0],
             [*translation, 1.0]]
 
@@ -140,15 +137,11 @@ def calc_layer_tex_coords_matrix(to_world, to_heightmap, parameters):
         raise FormatError(f'terrain layer scale {parameters.u_scale} x {parameters.v_scale} has no finite reciprocal')
     coords = compose_coords(inverse_rotate_coords(UNIT_COORDS, 0, math.trunc(parameters.texture_rotation), 0), transpose_coords(to_heightmap))
     coords = coords._replace(x_axis=divide_vector(coords.x_axis, parameters.u_scale), y_axis=divide_vector(coords.y_axis, parameters.v_scale))
-    pan = transform_vector((float32(parameters.u_pan * parameters.u_scale), float32(parameters.v_pan * parameters.v_scale), 0.0), to_world)
-    coords = coords._replace(origin=tuple(float32(pan[component] + coords.origin[component]) for component in range(3)))
+    pan = transform_vector((f32(parameters.u_pan * parameters.u_scale), f32(parameters.v_pan * parameters.v_scale), 0.0), to_world)
+    coords = coords._replace(origin=tuple(f32(pan[component] + coords.origin[component]) for component in range(3)))
     coords = map_axis_coords(coords, parameters.texture_map_axis)
     return coords_row_major_matrix(compose_coords(coords, inverse_rotate_coords(UNIT_COORDS, *parameters.layer_rotation)))
 
 
 def native_terrain_coords(serialized_coords):
     return TerrainCoords(tuple(serialized_coords['origin']), *(tuple(axis) for axis in serialized_coords['axes']))
-
-
-def row_major_matrix_float32_bytes(matrix):
-    return struct.pack('<16f', *(value for row in matrix for value in row))

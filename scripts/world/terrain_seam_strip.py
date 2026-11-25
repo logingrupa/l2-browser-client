@@ -29,6 +29,8 @@ MAP_INDEX_BIAS = 9.0
 PORTED_MAP_INDEX_RULE_VALUE = {'x': 'trunc((Location.X + 360448) / 32768 + 9)', 'y': 'trunc((Location.Y + 294912) / 32768 + 9)'}
 SEAM_ROLE_TILE_STEPS = {'column': (1, 0), 'row': (0, 1), 'corner': (1, 1)}
 SEAM_NEIGHBOUR_UNAVAILABLE_REASON_PREFIX = 'terrain-seam-neighbour-unavailable:'
+SEAM_RIM_INTENSITY_UNPORTED_REASON_PREFIX = 'terrain-seam-rim-intensity-unported:'
+ROW_NEIGHBOUR_ROLE = 'row'
 CONVERTED_STATE = 'converted'
 ABSENT_STATE = 'absent'
 PENDING_STATE = 'pending'
@@ -119,7 +121,7 @@ def own_clamped_heights(native, points, role):
     width, height = native['width'], native['height']
     if role == 'column':
         return [points[row * width + width - 1][2] for row in range(height)]
-    if role == 'row':
+    if role == ROW_NEIGHBOUR_ROLE:
         return [points[(height - 1) * width + column][2] for column in range(width)]
     return [points[-1][2]]
 
@@ -160,6 +162,8 @@ def seam_gap_statuses(strip):
             statuses[(PENDING_STATUS, RAW_STEP_PENDING_REASON)] = None
         elif neighbour.state == UNAVAILABLE_STATE:
             statuses[(GAP_STATUS, f'{SEAM_NEIGHBOUR_UNAVAILABLE_REASON_PREFIX}{neighbour.tile_id}')] = None
+        elif neighbour.state == CONVERTED_STATE and neighbour.role == ROW_NEIGHBOUR_ROLE:
+            statuses[(GAP_STATUS, f'{SEAM_RIM_INTENSITY_UNPORTED_REASON_PREFIX}{neighbour.tile_id}')] = None
     return list(statuses)
 
 

@@ -1,5 +1,5 @@
 from native_assets_lib.material_graph import read_material_graph
-from native_assets_lib.material_program import derive_material_program
+from native_assets_lib.material_program import TEXTURE_CLASS, derive_material_program
 from native_assets_lib.texture_mips import build_texture_source
 from native_assets_lib.texture_source_reader import TEXTURE_LICENSEE_UNSUPPORTED_REASON_PREFIX, UnsupportedTextureSource
 from native_catalog.ue2 import FormatError
@@ -8,9 +8,7 @@ from world.class_default_reads import kept_material_class_defaults
 from world.surface_material_programs import MATERIAL_CONVERSION_ERRORS, resolve_material_export, root_program_node
 from world.terrain_layer_coverage import AlphaMapLayoutUnreviewed, LayerAlphaMap
 
-TEXTURE_CLASS = 'Engine.Texture'
 TEXTURE_TRANSPARENCY_FIELDS = ('bMasked', 'bAlphaTexture')
-PALETTE_COLOURS_FILE = 'native/palette.rgba'
 
 
 def read_layer_alpha_map(map_sources, identity):
@@ -23,8 +21,9 @@ def read_layer_alpha_map(map_sources, identity):
         if not refusal.reason.startswith(TEXTURE_LICENSEE_UNSUPPORTED_REASON_PREFIX):
             raise
         return AlphaMapLayoutUnreviewed(identity, refusal.reason.removeprefix(TEXTURE_LICENSEE_UNSUPPORTED_REASON_PREFIX))
-    level = metadata['mips'][0]
-    return LayerAlphaMap(identity, metadata['format']['id'], level['width'], level['height'], files[level['file']], files.get(PALETTE_COLOURS_FILE))
+    level, palette_colours_file = metadata['mips'][0], metadata['palette'].get('colorsFile')
+    return LayerAlphaMap(identity, metadata['format']['id'], level['width'], level['height'], files[level['file']],
+                         None if palette_colours_file is None else files[palette_colours_file])
 
 
 def texture_program_is_transparent(program):

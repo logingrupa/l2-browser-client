@@ -12,7 +12,7 @@ from support.locked_terrain_tile import CONVERSION_CLIENT_ROOT, read_locked_terr
 from support.terrain_layer_rea_fixtures import read_db23_fixture, read_rea_fixture
 from world.terrain_layer_tex_coords import (CORE_CONSTANT_SOURCES, CORE_DLL_PATH, CORE_DLL_SHA256, LAYER_TEX_COORDS_PARAMETERS, UNIT_COORDS,
                                             LayerTexCoordsParameters, TerrainCoords, calc_layer_tex_coords_matrix, inverse_rotate_coords,
-                                            native_terrain_coords, row_major_matrix_float32_bytes)
+                                            native_terrain_coords)
 from world.terrain_layers import layer_tex_coords_parameters, serialized_matrix
 from world.terrain_sector_layer_selection import valid_layer_prefix
 
@@ -23,6 +23,10 @@ PARAMETER_STRUCT_FORMATS = {'UScale': '<f', 'VScale': '<f', 'UPan': '<f', 'VPan'
 PE_HEADER_OFFSET_FIELD = 0x3c
 PE_SECTION_HEADER_BYTES = 40
 TILES_WITH_AXIS_SCALE_AND_PAN_LAYERS = ('22_15', '21_20', '20_17')
+
+
+def row_major_matrix_float32_bytes(matrix):
+    return struct.pack('<16f', *(value for row in matrix for value in row))
 
 
 def coords_of_twelve_floats(values):

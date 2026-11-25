@@ -54,8 +54,8 @@ def serialized_matrix(properties):
 
 
 def texture_uv(matrix, native_point):
-    p = [*native_point, 1]
-    return [sum(p[row]*matrix[row][column] for row in range(4)) for column in (0, 1)]
+    homogeneous_point = [*native_point, 1]
+    return [sum(homogeneous_point[row]*matrix[row][column] for row in range(4)) for column in (0, 1)]
 
 
 def terrain_mask_uv(x, y, width, height, mask_uv_rule):
@@ -69,11 +69,11 @@ def layer_sampling_source(layer, package, terrain_export, source_path):
     names = ('Scale', 'ToWorld', 'ToMaskmap', 'bUseAlpha')
     properties = []
     start, end = terrain_export['offset'], terrain_export['offset'] + terrain_export['size']
-    for prop in layer['properties']:
-        if prop['name'] not in names:
+    for serialized_property in layer['properties']:
+        if serialized_property['name'] not in names:
             continue
-        payload = prop['payload']
-        tag_start, payload_start, size = prop['offset'], payload['offset'], payload['bytes']
+        payload = serialized_property['payload']
+        tag_start, payload_start, size = serialized_property['offset'], payload['offset'], payload['bytes']
         if (payload['path'] != 'raw/map.unwrapped.bin' or
                 not all(type(value) is int for value in (tag_start, payload_start, size)) or size < 0 or
                 not 0 <= start <= tag_start < payload_start <= payload_start + size <= end <= len(package.data)):
@@ -82,13 +82,13 @@ def layer_sampling_source(layer, package, terrain_export, source_path):
         if sha(raw_payload) != payload['sha256']:
             raise FormatError('Terrain layer property payload hash differs from native source')
         serialized = package.data[tag_start:payload_start+size]
-        properties.append({'property': prop, 'serializedTagAndPayload': {
+        properties.append({'property': serialized_property, 'serializedTagAndPayload': {
             'offset': tag_start, 'bytes': len(serialized), 'payloadOffsetWithinRecord': payload_start-tag_start,
             'sha256': sha(serialized), 'hex': serialized.hex()}})
     return {'package': source_path, 'packageSha256': package.source_hash,
             'object': terrain_export['object'], 'exportIndex': terrain_export['exportIndex'],
             'layerIndex': layer['index'], 'offsetBasis': 'unwrapped native package; raw map property paths are provenance only',
-            'properties': properties, 'omittedProperties': [name for name in names if not any(p['name'] == name for p in layer['properties'])],
+            'properties': properties, 'omittedProperties': [name for name in names if not any(present['name'] == name for present in layer['properties'])],
             'interpretation': 'Original property tags, array indices and bytes; no defaults, resampling or native sampling/blend semantics inferred.'}
 
 
@@ -102,10 +102,10 @@ def layer_records(terrain, native, package, source_path):
     records = []
     for index, texture, alpha_map in valid_layer_prefix(terrain['layers']):
         layer = slots[index]
-        props = layer['properties']
-        matrix = calc_layer_tex_coords_matrix(to_world, to_heightmap, layer_tex_coords_parameters(index, props))
-        serialized = serialized_matrix(props)
-        records.append({'index': index, 'texture': texture, 'alphaMap': alpha_map, 'useAlpha': property_value(props, 'bUseAlpha'),
+        properties = layer['properties']
+        matrix = calc_layer_tex_coords_matrix(to_world, to_heightmap, layer_tex_coords_parameters(index, properties))
+        serialized = serialized_matrix(properties)
+        records.append({'index': index, 'texture': texture, 'alphaMap': alpha_map, 'useAlpha': property_value(properties, 'bUseAlpha'),
                         'worldToTextureRowMajor': matrix, 'worldToTextureSource': TEX_COORDS_RECIPE,
                         'serializedMatrixMatches': None if serialized is None else matrix == serialized,
                         'maskUV': mask_uv_rule['formula'], 'maskUVStatus': mask_uv_rule['status'],

@@ -40,10 +40,10 @@ export const TERRAIN_LAYER_CONSTANTS = {
   },
   layerUv: {
     id: "terrain.layer-uv",
-    value: "u = P.x / (TerrainScale.x * UScale) - UPan, v = P.y / (TerrainScale.y * VScale) - VPan for TextureMapAxis 0 without rotation; the serialized TerrainMatrix holds it",
-    provenance: `${terrainLayerAnswer}: CalcLayerTexCoords 0x1071c920; layers with another axis, a rotation or a pan keep terrain-layer-uv-unverified`,
+    value: "u and v are columns 0 and 1 of the CalcLayerTexCoords world-to-texture matrix over every TextureMapAxis, TextureRotation, LayerRotation, pan and scale",
+    provenance: `${terrainLayerAnswer} and REA DB-23 Q1 b071c6ef: CalcLayerTexCoords 0x1071c920 ported in scripts/world/terrain_layer_tex_coords.py; a serialized TerrainMatrix that differs is named terrain-layer-matrix-differs`,
     status: "confirmed-interlude",
     interludeEvidence: "Engine.dll CalcLayerTexCoords 0x1071c920",
-    runtimeDefault: "serialized TerrainMatrix columns 0 and 1",
+    runtimeDefault: "converter-written worldToTextureRowMajor columns 0 and 1",
   },
 } as const satisfies Record<string, ReferenceConstantRow<unknown>>;

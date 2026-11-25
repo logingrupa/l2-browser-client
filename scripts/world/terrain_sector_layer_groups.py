@@ -107,15 +107,15 @@ def quad_passes_triangle_test(position, retained, presence_undecided_layers, gri
 
 
 class SectorQuadGate:
-    def __init__(self, native, sector, quad_pass_masks, orig_visibility_words, orig_edge_turn_words, scanner):
+    def __init__(self, native, sector, quad_pass_masks, post_load_visibility_words, authored_edge_turn_words, scanner):
         self.width, self.offset = native['width'], tuple(sector['offset'])
         self.quad_pass_masks, self.masks_present = quad_pass_masks, len(quad_pass_masks) >= MINIMUM_QUAD_PASS_MASK_WORDS
-        self.orig_visibility_words, self.orig_edge_turn_words, self.scanner = orig_visibility_words, orig_edge_turn_words, scanner
+        self.post_load_visibility_words, self.authored_edge_turn_words, self.scanner = post_load_visibility_words, authored_edge_turn_words, scanner
 
     def visible_local_quads(self):
         for local_y in range(SEAMLESS_SECTOR_QUADS):
             for local_x in range(SEAMLESS_SECTOR_QUADS):
-                if bit(self.orig_visibility_words, self.width, self.offset[0] + local_x, self.offset[1] + local_y):
+                if bit(self.post_load_visibility_words, self.width, self.offset[0] + local_x, self.offset[1] + local_y):
                     yield local_x, local_y
 
     def reads_quad_pass_mask(self, local_x, local_y):
@@ -128,7 +128,7 @@ class SectorQuadGate:
             return bool(self.quad_pass_masks[local_quad] & (1 << ordinal))
         return triangle.renders
 
-    def group_quads(self, ordinals, position, retained, presence_undecided_layers):
+    def group_quads(self, ordinals, position, retained, presence_undecided_layers, layer_presence_undecided):
         if max(ordinals) >= MAXIMUM_GROUP_PASSES:
             raise FormatError(f'sector at {list(self.offset)} needs group {max(ordinals)}; TriangulateLayer asserts pass < 16')
         quads, unresolved, transparency_unresolved_layers = [], [], []
@@ -138,8 +138,10 @@ class SectorQuadGate:
             if any(ordinals) and not self.reads_quad_pass_mask(local_x, local_y):
                 grid_x, grid_y = self.offset[0] + local_x, self.offset[1] + local_y
                 triangle = quad_passes_triangle_test(position, retained, presence_undecided_layers, grid_x, grid_y,
-                                                     bit(self.orig_edge_turn_words, self.width, grid_x, grid_y), self.scanner)
+                                                     bit(self.authored_edge_turn_words, self.width, grid_x, grid_y), self.scanner)
             renders = {self.quad_renders_at_ordinal(ordinal, local_quad, triangle) for ordinal in ordinals}
+            if layer_presence_undecided:
+                renders.add(False)
             if renders == {True}:
                 quads.append(local_quad)
             elif renders != {False}:
@@ -167,7 +169,8 @@ def sector_layer_groups(sector, serialization, prefix, scanner, gate):
     groups, removed, transparency_unresolved_layers = [], [], dict.fromkeys(choice.transparency_unresolved_layers)
     for layer_index in choice.retained_layers:
         position, ordinals = candidate_pass_ordinals(choice, layer_index, sector['offset'])
-        quads, unresolved, quad_transparency_unresolved_layers = gate.group_quads(ordinals, position, pass_layers, choice.presence_undecided_layers)
+        quads, unresolved, quad_transparency_unresolved_layers = gate.group_quads(ordinals, position, pass_layers, choice.presence_undecided_layers,
+                                                                                  layer_index in choice.presence_undecided_layers)
         original_group_index = ordinals[0] if len(ordinals) == 1 else None
         (groups if quads or unresolved else removed).append(SectorLayerGroup(original_group_index, layer_index, quads, unresolved))
         transparency_unresolved_layers.update(dict.fromkeys(quad_transparency_unresolved_layers))
@@ -209,11 +212,11 @@ def tile_layer_groups(native, sector_serializations, prefix, read_layer_alpha_ma
         raise FormatError(f'terrain {native["object"]} sector serializations do not follow its sector references')
     scanner = SectorCoverageScanner(native, read_layer_alpha_map)
     width, height = native['width'], native['height']
-    orig_visibility_words = post_load_quad_visibility(authored_visibility_words, width, height)
+    post_load_visibility_words = post_load_quad_visibility(authored_visibility_words, width, height)
     quad_layer_bits, unresolved_quad_layer_bits = array('H', bytes(2 * width * height)), array('H', bytes(2 * width * height))
     sectors, visible_quads = [], 0
     for sector, serialization in zip(native['sectors'], sector_serializations):
-        gate = SectorQuadGate(native, sector, serialization.quad_pass_masks, orig_visibility_words, authored_edge_turn_words, scanner)
+        gate = SectorQuadGate(native, sector, serialization.quad_pass_masks, post_load_visibility_words, authored_edge_turn_words, scanner)
         visible_quads += sum(1 for _ in gate.visible_local_quads())
         sectors.append(sector_layer_groups(sector, serialization, prefix, scanner, gate))
         write_sector_quad_bits(sectors[-1], width, quad_layer_bits, unresolved_quad_layer_bits)
