@@ -8,11 +8,12 @@ from world.environment_config_cache import float32, typed_setting_value
 
 ENVIRONMENT_NATIVE_RULES_PATH = Path(__file__).resolve().parents[2] / 'recipes' / 'world' / 'environment-native-rules.json'
 ENVIRONMENT_NATIVE_RULES_RELATIVE_PATH = 'recipes/world/environment-native-rules.json'
-REQUIRED_RULE_IDS = ('setup.section', 'setup.IsClock', 'setup.TimeRatio', 'setup.StartTime', 'setup.ShadowTick', 'setup.SlopeSunAngle',
+REQUIRED_RULE_IDS = ('setup.section', 'setup.IsClock', 'setup.TimeRatio', 'setup.StartTime', 'setup.ShadowTick', 'setup.SlopeSunAngle', 'setup.SubLightNum',
                      'setup.TimeEnvFileNum', 'setup.TimeEnvFileName', 'binding.SKYBOX', 'binding.HAZERING', 'binding.NumCloudColor',
                      'binding.CLOUD', 'table.environmentType', 'table.countKey', 'table.kind.rgb', 'table.kind.hsv', 'table.kind.scale',
                      'table.sections', 'fog.section', 'fog.StartRange', 'fog.EndRange', 'fog.FogSpeed')
-SETUP_VALUE_RULE_IDS = ('setup.IsClock', 'setup.TimeRatio', 'setup.StartTime', 'setup.ShadowTick', 'setup.SlopeSunAngle', 'setup.TimeEnvFileNum')
+SETUP_VALUE_RULE_IDS = ('setup.IsClock', 'setup.TimeRatio', 'setup.StartTime', 'setup.ShadowTick', 'setup.SlopeSunAngle', 'setup.SubLightNum',
+                        'setup.TimeEnvFileNum')
 SETTING_FROM_FILE = 'file'
 SETTING_FROM_NATIVE_DEFAULT = 'native-default'
 SETTING_UNRESOLVED = 'unresolved'

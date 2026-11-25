@@ -25,7 +25,7 @@ class EnvironmentSetupTests(unittest.TestCase):
         self.assertEqual(unresolved, [])
         self.assertEqual({key: (setting['value'], setting['source']) for key, setting in setup['values'].items()},
                          {'IsClock': (True, 'file'), 'TimeRatio': (6, 'file'), 'StartTime': (12.0, 'file'), 'ShadowTick': (float32(0.1), 'file'),
-                          'SlopeSunAngle': (30.0, 'file'), 'TimeEnvFileNum': (1, 'file')})
+                          'SlopeSunAngle': (30.0, 'file'), 'SubLightNum': (0, 'file'), 'TimeEnvFileNum': (1, 'file')})
         self.assertEqual((setup['values']['TimeRatio']['recordIndex'], setup['values']['TimeRatio']['raw']), (3, '6'))
         self.assertEqual([(cloud['key'], cloud['value']) for cloud in setup['bindings']['CLOUD']], [('CLOUD1', 'Cloud_Final')])
         self.assertEqual([(entry['index'], entry['value']) for entry in setup['timeEnvironmentFiles']], [(0, 'TimeEnv0.INT')])
@@ -34,13 +34,14 @@ class EnvironmentSetupTests(unittest.TestCase):
         setup, _ = setup_of(environment_setup_file_text('[EnvSetup]\r\nTimeEnvFileName0=TimeEnv0.INT\r\nHAZERING=HazeRing_Final\r\nNumCloudColor=0\r\n'))
         self.assertEqual({key: (setting['value'], setting['source']) for key, setting in setup['values'].items()},
                          {'IsClock': (True, 'native-default'), 'TimeRatio': (6, 'native-default'), 'StartTime': (6.0, 'native-default'),
-                          'ShadowTick': (-1.0, 'native-default'), 'SlopeSunAngle': (0.0, 'native-default'), 'TimeEnvFileNum': (1, 'native-default')})
+                          'ShadowTick': (-1.0, 'native-default'), 'SlopeSunAngle': (0.0, 'native-default'), 'SubLightNum': (None, 'unresolved'),
+                          'TimeEnvFileNum': (1, 'native-default')})
         self.assertEqual((setup['bindings']['SKYBOX']['value'], setup['bindings']['SKYBOX']['source']), ('SkybackgroundColor', 'native-default'))
 
     def test_bindings_without_an_audited_default_and_unparsed_values_stay_unresolved(self):
         setup, unresolved = setup_of(environment_setup_file_text('[EnvSetup]\r\nTimeRatio=fast\r\nTimeEnvFileName0=TimeEnv0.INT\r\n'))
         self.assertEqual(unresolved, ['environment-setup-value-missing:HAZERING', 'environment-setup-value-missing:NumCloudColor',
-                                      'environment-setup-value-unparsed:TimeRatio'])
+                                      'environment-setup-value-missing:SubLightNum', 'environment-setup-value-unparsed:TimeRatio'])
         self.assertEqual((setup['values']['TimeRatio']['value'], setup['values']['TimeRatio']['raw']), (None, 'fast'))
         self.assertEqual(setup['bindings']['CLOUD'], [])
 
@@ -71,9 +72,9 @@ class EnvironmentNativeRulesTests(unittest.TestCase):
         self.addCleanup(temporary_directory.cleanup)
         self.directory = Path(temporary_directory.name)
 
-    def test_every_rule_row_cites_db4_or_q12_and_the_17_sections_are_listed(self):
+    def test_every_rule_row_cites_db4_q12_or_rm33_and_the_17_sections_are_listed(self):
         document = json.loads(ENVIRONMENT_NATIVE_RULES_PATH.read_text(encoding='utf-8'))
-        self.assertTrue(all(('DB-4' in row['provenance'] or 'Q12' in row['provenance']) and row['status'] == 'confirmed-interlude'
+        self.assertTrue(all(any(source in row['provenance'] for source in ('DB-4', 'Q12', 'RM-33')) and row['status'] == 'confirmed-interlude'
                             for row in document['rows']))
         rules, _ = load_environment_native_rules()
         self.assertEqual(len(rules['table.sections']), 17)

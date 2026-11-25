@@ -162,7 +162,8 @@ class RealClientTimeTableTests(unittest.TestCase):
     def test_the_setup_keeps_its_file_values_and_names_the_three_cloud_materials(self):
         setup = self.document['setup']
         self.assertEqual({key: setting['value'] for key, setting in setup['values'].items()},
-                         {'IsClock': True, 'TimeRatio': 6, 'StartTime': 12.0, 'ShadowTick': float32(0.1), 'SlopeSunAngle': 30.0, 'TimeEnvFileNum': 4})
+                         {'IsClock': True, 'TimeRatio': 6, 'StartTime': 12.0, 'ShadowTick': float32(0.1), 'SlopeSunAngle': 30.0, 'SubLightNum': 0,
+                          'TimeEnvFileNum': 4})
         self.assertEqual([setup['bindings'][key]['value'] for key in ('SKYBOX', 'HAZERING', 'NumCloudColor')], ['SkybackgroundColor', 'HazeRing_Final', 3])
         self.assertEqual([cloud['value'] for cloud in setup['bindings']['CLOUD']], ['Cloud_Final', 'StarField_Final01', 'StarField_Final02'])
 
