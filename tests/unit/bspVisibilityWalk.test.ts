@@ -59,6 +59,14 @@ describe("portal walk", () => {
     expect(() => parseBspVisibilityRules({ schemaVersion: 1, rows })).toThrow(/portal-depth-cap runtimeDefault must be/);
   });
 
+  it("shows every chunk range of a node clipped into two chunks once the walk accepts the node", () => {
+    const payload = threeRoomVisibilityPayload(threeRoomVisibilityArrays().map(array => array.name === "RNGE.node" ? { ...array, values: [2, 3, 2] } : array));
+    const splitModel = decodeBspVisibility(payload.assetRecord, payload.payloadBytes);
+    const frame = computeTileVisibilityFrame(splitModel, new Map(), pose(-500), true, mostVisible, committedBspWalkRules);
+    expect([...frame.sectionVisible]).toEqual([1, 1]);
+    expect([...frame.rangeVisible]).toEqual([1, 1, 1]);
+  });
+
   it("uses the outdoor view for a camera in solid space", () => {
     const arrays = threeRoomVisibilityArrays().map(array => array.name === "NODE.leaf" ? { ...array, values: [0, -1, 1, -1, -1, -1, -1, -1, -1, -1] } : array)
       .map(array => array.name === "MEMB.leaves" ? { ...array, values: [0, 1, 1, 1] } : array);

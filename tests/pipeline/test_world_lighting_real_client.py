@@ -128,6 +128,39 @@ class RealClientLightmapTests(unittest.TestCase):
         self.assertEqual(outside, 0)
         self.assertEqual(sum(len(item.uvs) for item in ranges), 18599)
 
+    def test_every_lit_20_21_node_split_at_its_middle_blends_lightmap_uvs_that_stay_inside_its_record_rectangle(self):
+        from world.bsp_chunk_geometry import node_source_polygon
+        from world.bsp_chunk_pieces import blended_vertex_values, chunk_grid, clip_node_to_chunk_grid, piece_vertex_sources
+        from world.bsp_lightmaps import node_lightmap_uvs
+        from world.lighting_payload import lightmap_node_ranges
+        from world.static_placement_plan import ChunkRectangle
+        package, model = self.package, self.model
+        lightmaps = read_bsp_lightmaps(package, model)
+        piece_ranges = []
+        for index, node in enumerate(model.nodes):
+            points = node_source_polygon(model, node)
+            if node.i_light_map < 0 or node.num_vertices < 3 or min(point[0] for point in points) == max(point[0] for point in points):
+                continue
+            low = (min(point[0] for point in points) - 1, min(point[1] for point in points) - 1)
+            high = (max(point[0] for point in points) + 1, max(point[1] for point in points) + 1)
+            middle = (low[0] + high[0]) / 2
+            grid = chunk_grid([ChunkRectangle('west', low, (middle, high[1])), ChunkRectangle('east', (middle, low[1]), high)])
+            piece_ranges.extend({**node_range(index, 0), 'vertexSources': piece_vertex_sources(piece)}
+                                for piece in clip_node_to_chunk_grid(index, points, grid).pieces.values() if piece.triangles is not None)
+        ranges, reasons = lightmap_node_ranges(package, lightmaps, model, piece_ranges)
+        self.assertEqual(reasons, [])
+        self.assertGreater(sum(1 for lightmap_range in ranges if lightmap_range.uvs), 1000)
+        outside = 0
+        for lightmap_range in ranges:
+            if not lightmap_range.uvs:
+                continue
+            node_uvs = node_lightmap_uvs(package, lightmaps, model.nodes[lightmap_range.node_range['node']])
+            self.assertEqual(lightmap_range.uvs, tuple(blended_vertex_values(node_uvs, lightmap_range.node_range['vertexSources'])))
+            x, y, width, height = lightmaps.records[lightmap_range.record].rectangle
+            outside += sum(not (x - 0.75 <= u * LIGHTMAP_ATLAS_EDGE <= x + width + 0.75 and y - 0.75 <= v * LIGHTMAP_ATLAS_EDGE <= y + height + 0.75)
+                           for u, v in lightmap_range.uvs)
+        self.assertEqual(outside, 0)
+
     def test_each_20_21_render_section_stages_the_masked_poly_flags_of_every_node_drawn_from_it(self):
         from world.bsp_chunk_geometry import unsigned_flags
         from world.lighting_payload import render_section_arrays

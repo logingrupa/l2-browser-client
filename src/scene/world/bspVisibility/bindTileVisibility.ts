@@ -3,7 +3,7 @@ import type { HardwarePartitionNodes } from "../lighting/staticMeshHardwareDynam
 import type { ResidencyDrawLimitRule } from "../worldResidencyRing";
 import type { BspVisibilityLimitRule } from "./bspVisibilityRules";
 import { indexNone } from "./core/bspNodeArrays";
-import { memberKindMapEmitter, type BspVisibilityModel } from "./core/decodeBspVisibility";
+import { forEachNodeRange, memberKindMapEmitter, type BspVisibilityModel } from "./core/decodeBspVisibility";
 import type { TileVisibilityFrame, TileVisibilityFrameSource } from "./core/tileVisibilityFrame";
 import type { ViewPose } from "./core/nativeViewFrustum";
 
@@ -164,8 +164,11 @@ export function bindTileVisibility(input: TileVisibilityBindingInput): TileVisib
     applyTranslucentOrder(frame);
   };
   const listedRange = (chunkOrdinal: number, node: number): number => {
-    const range = Number.isInteger(node) && node >= 0 && node < model.nodeCount ? model.nodeRange[node]! : indexNone;
-    return range !== indexNone && model.ranges.chunk[range] === chunkOrdinal ? range : indexNone;
+    let listed = indexNone;
+    if (Number.isInteger(node) && node >= 0 && node < model.nodeCount) {
+      forEachNodeRange(model, node, range => { if (model.ranges.chunk[range] === chunkOrdinal) listed = range; });
+    }
+    return listed;
   };
   const forgetAppliedOrder = (targets: ChunkVisibilityTargets) => { for (const section of targets.translucentSections.keys()) appliedOrder.delete(section); };
   const stopFrames = view.onFrame(step);

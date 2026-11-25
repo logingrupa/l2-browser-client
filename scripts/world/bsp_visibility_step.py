@@ -103,7 +103,7 @@ def model_unreadable_reason(error):
 
 
 def tile_node_ranges(bsp, chunk_plan):
-    return [{'chunk': chunk_ordinal, **{field: node_range[field] for field in ('node', 'primitive', 'firstIndex', 'indexCount')}}
+    return [{'chunk': chunk_ordinal, **{field: node_range[field] for field in ('node', 'primitive', 'firstIndex', 'indexCount', 'vertexSources')}}
             for chunk_ordinal, chunk in enumerate(chunk_plan['chunks']) for node_range in bsp['chunks'][chunk['chunkId']]['nodeRanges']]
 
 

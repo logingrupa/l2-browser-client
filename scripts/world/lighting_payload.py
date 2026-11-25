@@ -1,6 +1,7 @@
 from typing import NamedTuple
 
 from native_store.canonical_json import canonical_json_bytes
+from world.bsp_chunk_pieces import blended_vertex_values
 from world.bsp_lightmaps import LIGHTMAP_PAGE_MIPS, NO_LIGHTMAP, node_lightmap_texture, node_lightmap_uvs
 from world.bsp_node_sun_affect import SUN_AFFECT_UNRESOLVED, SUN_AFFECTED, node_range_sun_affect
 from world.static_mesh_hardware_receivers import UNRESOLVED_SPHERE
@@ -42,6 +43,13 @@ def lightmap_page_hours(page):
     return HOURS_PER_DAY * page.slot / page.slot_count, HOURS_PER_DAY * (page.slot + 1) / page.slot_count
 
 
+def node_range_lightmap_uvs(package, lightmaps, node, node_range):
+    node_uvs = node_lightmap_uvs(package, lightmaps, node)
+    if node_range['vertexSources'] is None:
+        return tuple(node_uvs)
+    return tuple(blended_vertex_values(node_uvs, node_range['vertexSources']))
+
+
 def lightmap_node_ranges(package, lightmaps, model, node_ranges):
     ranges, reasons = [], set()
     for node_range in node_ranges:
@@ -53,7 +61,7 @@ def lightmap_node_ranges(package, lightmaps, model, node_ranges):
         elif texture == NO_LIGHTMAP:
             ranges.append(LightmapNodeRange(node_range, NO_LIGHTMAP, NO_LIGHTMAP, ()))
         else:
-            ranges.append(LightmapNodeRange(node_range, node.i_light_map, texture, tuple(node_lightmap_uvs(package, lightmaps, node))))
+            ranges.append(LightmapNodeRange(node_range, node.i_light_map, texture, node_range_lightmap_uvs(package, lightmaps, node, node_range)))
     return ranges, sorted(reasons)
 
 

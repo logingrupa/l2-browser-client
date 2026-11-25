@@ -1,7 +1,7 @@
 import type { Vector3 } from "../../../../shared/math/vector3";
 import { indexNone } from "./bspNodeArrays";
 import { walkSelectedBspNodes, type BspNodeSelectorRules } from "./bspNodeSelector";
-import type { BspVisibilityModel } from "./decodeBspVisibility";
+import { forEachNodeRange, type BspVisibilityModel } from "./decodeBspVisibility";
 import type { NativeViewFrustum } from "./nativeViewFrustum";
 import { zoneSetHas, type ZoneSet } from "./zoneSet";
 
@@ -22,17 +22,20 @@ export interface WalkedSections extends VisibleSections, SharedSkyTrigger {
 
 const frontSide = 1;
 
+function rangeShower(model: BspVisibilityModel, sectionVisible: Uint8Array, rangeVisible: Uint8Array): (range: number) => void {
+  return range => {
+    sectionVisible[model.ranges.section[range]!] = 1;
+    rangeVisible[range] = 1;
+  };
+}
+
 export function walkVisibleSections(model: BspVisibilityModel, eye: Vector3, sceneZone: number, visibleZones: ZoneSet, frustum: NativeViewFrustum | null,
   rules: BspNodeSelectorRules): WalkedSections {
   const sectionVisible = new Uint8Array(model.sections.count), rangeVisible = new Uint8Array(model.ranges.count), leafReached = new Uint8Array(model.leafCount);
+  const showRange = rangeShower(model, sectionVisible, rangeVisible);
   let triggerNode = indexNone, otherZoneCandidates = 0;
   walkSelectedBspNodes(model, { eye, sceneZone, visibleZones, frustum }, rules, {
-    accept(node) {
-      const range = model.nodeRange[node]!;
-      if (range === indexNone) return;
-      sectionVisible[model.ranges.section[range]!] = 1;
-      rangeVisible[range] = 1;
-    },
+    accept(node) { forEachNodeRange(model, node, showRange); },
     reachLeaf(leaf) { leafReached[leaf] = 1; },
     fakeBackdrop(node, visibilityZone) {
       if (visibilityZone !== sceneZone) otherZoneCandidates++;
@@ -45,11 +48,9 @@ export function walkVisibleSections(model: BspVisibilityModel, eye: Vector3, sce
 
 export function outdoorViewSections(model: BspVisibilityModel, outdoorZones: ZoneSet): VisibleSections {
   const sectionVisible = new Uint8Array(model.sections.count), rangeVisible = new Uint8Array(model.ranges.count);
+  const showRange = rangeShower(model, sectionVisible, rangeVisible);
   for (let node = 0; node < model.nodeCount; node++) {
-    const range = model.nodeRange[node]!;
-    if (range === indexNone || !zoneSetHas(outdoorZones, model.nodeZone[node * 2 + frontSide]!)) continue;
-    sectionVisible[model.ranges.section[range]!] = 1;
-    rangeVisible[range] = 1;
+    if (zoneSetHas(outdoorZones, model.nodeZone[node * 2 + frontSide]!)) forEachNodeRange(model, node, showRange);
   }
   const leafVisible = Uint8Array.from(model.leafZone, zone => zoneSetHas(outdoorZones, zone) ? 1 : 0);
   return { sectionVisible, rangeVisible, leafVisible };

@@ -16,10 +16,11 @@ from support.level_model_fixture import build_synthetic_level_model, square_poin
 from synthetic_class_scripts import scratch_work_root
 from test_material_program_images import synthetic_png_bytes
 from test_tile_manifest_step import synthetic_tile
-from world.bsp_chunk_geometry import (BspPolyFlags, BspSurfaceMaterial, assign_nodes_to_chunks, build_chunk_sections, chunk_bsp_glb,
-                                      drawn_node_indices, load_bsp_poly_flags)
+from world.bsp_chunk_geometry import (BspPolyFlags, BspSurfaceMaterial, build_chunk_sections, chunk_bsp_glb, drawn_node_indices,
+                                      load_bsp_poly_flags)
+from world.bsp_chunk_pieces import whole_node_piece
 from world.bsp_material_mapping_size import MaterialMappingSize
-from world.bsp_step import BSP_STEP_ALGORITHM_VERSION, BspGapRows, chunk_grid_nodes, drawable_chunk_nodes, sealed_bsp_chunks
+from world.bsp_step import BSP_STEP_ALGORITHM_VERSION, BspGapRows, chunk_grid_pieces, drawable_nodes, sealed_bsp_chunks
 from world.level_model import LevelModelLayoutError, LevelModelRangeError, read_level_model, require_level_model_ranges
 from world.raw_map_step import read_tile_map_lock_record
 from world.static_placement_plan import ChunkRectangle
@@ -40,6 +41,10 @@ SERVED_STORE = ROOT / 'public' / 'l2'
 
 def textured(identity, translucent=False):
     return BspSurfaceMaterial(identity, synthetic_png_bytes(), MaterialMappingSize(64, 32), translucent, None)
+
+
+def whole_pieces(nodes):
+    return [whole_node_piece(node) for node in nodes]
 
 
 def glb_document(glb):
@@ -93,33 +98,37 @@ class BspSectionTests(unittest.TestCase):
         cases = ({'surface_flags': 0x00400000}, {'light_map': 3}, {'section': 1})
         for second in cases:
             model = two_square_model(**second)
-            sections = build_chunk_sections(model, [0, 1], [MATERIAL, MATERIAL], FLAGS, {3: 4})
+            sections = build_chunk_sections(model, whole_pieces([0, 1]), [MATERIAL, MATERIAL], FLAGS, {3: 4})
             self.assertEqual(len(sections), 2, second)
-        same = build_chunk_sections(two_square_model(zones=(1, 2)), [0, 1], [MATERIAL, MATERIAL], FLAGS, {})
-        self.assertEqual([section.nodes for section in same], [[0, 1]])
-        unresolved = build_chunk_sections(two_square_model(light_map=3), [0, 1], [MATERIAL, MATERIAL], FLAGS, {})
+        same = build_chunk_sections(two_square_model(zones=(1, 2)), whole_pieces([0, 1]), [MATERIAL, MATERIAL], FLAGS, {})
+        self.assertEqual([[piece.node for piece in section.pieces] for section in same], [[0, 1]])
+        unresolved = build_chunk_sections(two_square_model(light_map=3), whole_pieces([0, 1]), [MATERIAL, MATERIAL], FLAGS, {})
         self.assertEqual([section.key.lightmap for section in unresolved], [-1, None])
 
     def test_every_section_record_names_its_native_render_section(self):
         model = two_square_model(section=1)
-        sections = build_chunk_sections(model, [0, 1], [MATERIAL, MATERIAL], FLAGS, {})
+        sections = build_chunk_sections(model, whole_pieces([0, 1]), [MATERIAL, MATERIAL], FLAGS, {})
         _, section_records, _, _ = chunk_bsp_glb(model, 'chunk-0-0', sections, {MATERIAL: textured(MATERIAL)})
         self.assertEqual([record['nativeRenderSection'] for record in section_records], [0, 1])
         self.assertTrue(all('outdoor' not in record for record in section_records))
 
     def test_sections_order_by_casefold_material_then_nodes_by_index(self):
         model = two_square_model()
-        sections = build_chunk_sections(model, [1, 0], [MATERIAL, OTHER_MATERIAL], FLAGS, {})
-        self.assertEqual([(section.key.material, section.nodes) for section in sections], [(OTHER_MATERIAL, [1]), (MATERIAL, [0])])
+        sections = build_chunk_sections(model, whole_pieces([1, 0]), [MATERIAL, OTHER_MATERIAL], FLAGS, {})
+        self.assertEqual([(section.key.material, [piece.node for piece in section.pieces]) for section in sections],
+                         [(OTHER_MATERIAL, [1]), (MATERIAL, [0])])
 
     def test_node_ranges_cover_every_triangle_once_and_stay_contiguous(self):
         polygons = [synthetic_polygon(square_points(0, 0, 100)), synthetic_polygon([(200, 0, 0), (300, 0, 0), (350, 50, 0), (300, 100, 0), (200, 100, 0)]),
                     synthetic_polygon(square_points(400, 0, 100), surface_flags=0x00400000)]
         model = build_synthetic_level_model(polygons)
-        sections = build_chunk_sections(model, [0, 1, 2], [MATERIAL] * 3, FLAGS, {})
+        sections = build_chunk_sections(model, whole_pieces([0, 1, 2]), [MATERIAL] * 3, FLAGS, {})
         glb, section_records, node_ranges, triangles = chunk_bsp_glb(model, 'chunk-0-0', sections, {MATERIAL: textured(MATERIAL)})
         document = glb_document(glb)
-        self.assertEqual((document['extras']['nativeBspSections'], document['extras']['nativeBspNodeRanges']), (section_records, node_ranges))
+        self.assertEqual(document['extras']['nativeBspSections'], section_records)
+        self.assertEqual(document['extras']['nativeBspNodeRanges'], [{field: entry[field] for field in ('node', 'primitive', 'firstIndex', 'indexCount')}
+                                                                     for entry in node_ranges])
+        self.assertEqual([entry['vertexSources'] for entry in node_ranges], [None] * 3)
         self.assertEqual(sorted(entry['node'] for entry in node_ranges), [0, 1, 2])
         self.assertEqual(triangles, 2 + 3 + 2)
         for primitive, mesh in enumerate(document['meshes']):
@@ -129,14 +138,9 @@ class BspSectionTests(unittest.TestCase):
         self.assertEqual(chunk_bsp_glb(model, 'chunk-0-0', sections, {MATERIAL: textured(MATERIAL)})[0], glb)
         self.assertEqual(document['materials'][1]['extensions'], {'KHR_materials_unlit': {}})
 
-    def test_a_border_node_is_drawn_by_exactly_one_chunk(self):
-        model = build_synthetic_level_model([synthetic_polygon(square_points(1000, 0, 48)), synthetic_polygon(square_points(5000, 0, 10))])
-        nodes_by_chunk, outside = assign_nodes_to_chunks(model, [0, 1], RECTANGLES)
-        self.assertEqual((nodes_by_chunk, outside), ({'chunk-0-0': [], 'chunk-1-0': [0]}, [1]))
-
     def test_an_unconverted_material_is_a_magenta_diagnostic(self):
         model = build_synthetic_level_model([synthetic_polygon(square_points(0, 0, 100))])
-        sections = build_chunk_sections(model, [0], [MATERIAL], FLAGS, {})
+        sections = build_chunk_sections(model, whole_pieces([0]), [MATERIAL], FLAGS, {})
         glb, _, _, _ = chunk_bsp_glb(model, 'chunk-0-0', sections, {MATERIAL: BspSurfaceMaterial(MATERIAL, None, None, False, None)})
         document = glb_document(glb)
         self.assertEqual(document['materials'][0]['pbrMetallicRoughness']['baseColorFactor'], [1, 0, 1, 1])
@@ -146,7 +150,7 @@ class BspSectionTests(unittest.TestCase):
 
     def test_a_baked_material_without_a_mapping_size_is_a_magenta_diagnostic_without_image_or_program(self):
         model = build_synthetic_level_model([synthetic_polygon(square_points(0, 0, 100))])
-        sections = build_chunk_sections(model, [0], [MATERIAL], FLAGS, {})
+        sections = build_chunk_sections(model, whole_pieces([0]), [MATERIAL], FLAGS, {})
         program_pin = {'directory': f'native-materials/{"a" * 64}', 'programSha256': 'a' * 64}
         unmapped = BspSurfaceMaterial(MATERIAL, synthetic_png_bytes(), None, False, program_pin)
         document = glb_document(chunk_bsp_glb(model, 'chunk-0-0', sections, {MATERIAL: unmapped})[0])
@@ -160,7 +164,7 @@ class BspSectionTests(unittest.TestCase):
 
     def test_an_unbaked_material_with_a_mapping_size_still_writes_its_texture_coordinates(self):
         model = build_synthetic_level_model([synthetic_polygon(square_points(0, 0, 100))])
-        sections = build_chunk_sections(model, [0], [MATERIAL], FLAGS, {})
+        sections = build_chunk_sections(model, whole_pieces([0]), [MATERIAL], FLAGS, {})
         glb, _, _, _ = chunk_bsp_glb(model, 'chunk-0-0', sections,
                                      {MATERIAL: BspSurfaceMaterial(MATERIAL, None, MaterialMappingSize(64, 32), False, None)})
         document = glb_document(glb)
@@ -179,7 +183,7 @@ class BspNodeGapRowTests(unittest.TestCase):
     def test_a_node_outside_every_chunk_rectangle_is_a_gap_row_naming_its_brush_actor(self):
         model = build_synthetic_level_model([synthetic_polygon(square_points(100, 0, 10)), synthetic_polygon(square_points(5000, 0, 10), actor=3)])
         gaps = self.gaps()
-        self.assertEqual(chunk_grid_nodes(model, self.package, [0, 1], RECTANGLES, gaps), {'chunk-0-0': [0], 'chunk-1-0': []})
+        self.assertEqual(chunk_grid_pieces(model, self.package, [0, 1], RECTANGLES, gaps), {'chunk-0-0': whole_pieces([0]), 'chunk-1-0': []})
         self.assertEqual([(row['status'], row['reason'], row['sourceIdentity']) for row in gaps.rows()],
                          [('gap', 'bsp-node-outside-chunk-grid', {**SOURCE_IDENTITY, 'object': '00_00.Brush9'})])
 
@@ -190,7 +194,7 @@ class BspNodeGapRowTests(unittest.TestCase):
         model.nodes[1].plane = tuple(-component for component in model.nodes[1].plane)
         model.nodes[2].plane = (1.0, 0.0, 0.0, 0.0)
         gaps = self.gaps()
-        self.assertEqual(drawable_chunk_nodes(model, self.package, {'chunk-0-0': [0, 1, 2]}, gaps), {'chunk-0-0': [0]})
+        self.assertEqual(drawable_nodes(model, self.package, [0, 1, 2], gaps), [0])
         self.assertEqual([(row['status'], row['reason'], row['sourceIdentity']) for row in gaps.rows()],
                          [('failed', 'decode-failed:BspPolygonError:node 2 polygon winding is reversed or degenerate against its stored plane',
                            {**SOURCE_IDENTITY, 'object': '00_00.Brush7'}),
@@ -223,7 +227,7 @@ class BspManifestTests(unittest.TestCase):
         self.assertEqual((manifest['bsp'], row['status'], row['reason']), (None, 'gap', 'bsp-chunk-without-nodes'))
 
     def test_the_step_version_is_pinned(self):
-        self.assertEqual(BSP_STEP_ALGORITHM_VERSION, 7)
+        self.assertEqual(BSP_STEP_ALGORITHM_VERSION, 8)
 
 
 def material_file(relative, payload):

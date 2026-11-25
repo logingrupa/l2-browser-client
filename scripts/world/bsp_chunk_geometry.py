@@ -7,8 +7,8 @@ from native_catalog.ue2 import FormatError
 from native_store.canonical_json import canonical_json_bytes
 from native_store.native_material_program_pins import NATIVE_MATERIAL_PROGRAM_EXTRAS_FIELD
 from native_store.verified_file_writes import sha256_hex
+from world.bsp_chunk_pieces import blended_vertex_values, fan_triangle_corners, newell_normal, piece_fan_indices, piece_vertex_sources
 from world.gltf_builder import GltfBuilder
-from world.static_placement_plan import chunk_for_origin
 from world.terrain_coordinates import f32
 
 BSP_POLY_FLAGS_PATH = Path(__file__).resolve().parents[2] / 'recipes' / 'world' / 'bsp-poly-flags.json'
@@ -25,6 +25,7 @@ MINIMUM_POLYGON_VERTICES = 3
 UNBOUND_MATERIAL_COLOUR = [1, 0, 1, 1]
 UNLIT_MATERIAL_EXTENSION = 'KHR_materials_unlit'
 CHUNK_BSP_GLTF_GENERATOR = Path(__file__).name
+GLB_NODE_RANGE_FIELDS = ('node', 'primitive', 'firstIndex', 'indexCount')
 
 
 class BspPolygonError(FormatError):
@@ -45,7 +46,7 @@ class BspSectionKey(NamedTuple):
 
 class BspSection(NamedTuple):
     key: BspSectionKey
-    nodes: list
+    pieces: list
 
 
 class BspSurfaceMaterial(NamedTuple):
@@ -88,10 +89,6 @@ def node_source_polygon(model, node):
     return [model.points[model.verts[node.i_vert_pool + offset][0]] for offset in range(node.num_vertices)]
 
 
-def polygon_centroid_xy(points):
-    return sum(point[0] for point in points) / len(points), sum(point[1] for point in points) / len(points)
-
-
 def is_drawn_polygon_node(model, node, flags):
     return node.num_vertices >= MINIMUM_POLYGON_VERTICES and not unsigned_flags(model.surfs[node.i_surf].flags) & flags.visual_skip_mask
 
@@ -99,17 +96,6 @@ def is_drawn_polygon_node(model, node, flags):
 def drawn_node_indices(model, flags, sky_zones):
     return [index for index, node in enumerate(model.nodes)
             if is_drawn_polygon_node(model, node, flags) and not any(zone in sky_zones for zone in node.i_zone)]
-
-
-def assign_nodes_to_chunks(model, node_indices, rectangles):
-    nodes_by_chunk, outside = {rectangle.chunk_id: [] for rectangle in rectangles}, []
-    for index in node_indices:
-        chunk_id = chunk_for_origin(rectangles, *polygon_centroid_xy(node_source_polygon(model, model.nodes[index])))
-        if chunk_id is None:
-            outside.append(index)
-        else:
-            nodes_by_chunk[chunk_id].append(index)
-    return nodes_by_chunk, outside
 
 
 def node_lightmap_texture(node, lightmap_texture_of_record):
@@ -129,35 +115,22 @@ def section_order(key):
     return key.material.casefold(), key.material, key.unlit, lightmap_order, key.native_render_section
 
 
-def build_chunk_sections(model, node_indices, material_of_surface, flags, lightmap_texture_of_record):
-    nodes_by_key = {}
-    for index in sorted(node_indices):
-        key = node_section_key(model, model.nodes[index], material_of_surface, flags, lightmap_texture_of_record)
-        nodes_by_key.setdefault(key, []).append(index)
-    return [BspSection(key, nodes_by_key[key]) for key in sorted(nodes_by_key, key=section_order)]
+def build_chunk_sections(model, pieces, material_of_surface, flags, lightmap_texture_of_record):
+    pieces_by_key = {}
+    for piece in sorted(pieces, key=lambda piece: piece.node):
+        key = node_section_key(model, model.nodes[piece.node], material_of_surface, flags, lightmap_texture_of_record)
+        pieces_by_key.setdefault(key, []).append(piece)
+    return [BspSection(key, pieces_by_key[key]) for key in sorted(pieces_by_key, key=section_order)]
 
 
 def dot(first, second):
     return sum(first[axis]*second[axis] for axis in range(3))
 
 
-def newell_normal(points):
-    normal = [0.0, 0.0, 0.0]
-    for index, current in enumerate(points):
-        following = points[(index + 1) % len(points)]
-        normal[0] += (current[1] - following[1]) * (current[2] + following[2])
-        normal[1] += (current[2] - following[2]) * (current[0] + following[0])
-        normal[2] += (current[0] - following[0]) * (current[1] + following[1])
-    return normal
-
-
 def fan_triangle_indices(points, normal, first_vertex, node_index):
     if dot(newell_normal(points), normal) <= 0:
         raise BspPolygonError(f'node {node_index} polygon winding is reversed or degenerate against its stored plane')
-    indices = []
-    for corner in range(1, len(points) - 1):
-        indices.extend((first_vertex, first_vertex + corner + 1, first_vertex + corner))
-    return indices
+    return [first_vertex + corner for corners in fan_triangle_corners(len(points)) for corner in corners]
 
 
 def source_point_to_scene(point):
@@ -194,19 +167,32 @@ def node_texture_coordinates(model, surface, points, mapping_size):
     return [list(pair) for pair in zip(*coordinates_by_axis)]
 
 
+def piece_geometry(model, piece, material, first_vertex):
+    node = model.nodes[piece.node]
+    points = node_source_polygon(model, node)
+    node_uvs = None if material.mapping_size is None else node_texture_coordinates(model, model.surfs[node.i_surf], points, material.mapping_size)
+    if piece.triangles is None:
+        return points, node_uvs, fan_triangle_indices(points, node.plane[:3], first_vertex, piece.node), None
+    vertex_sources = piece_vertex_sources(piece)
+    vertex_positions = [vertex.position for triangle in piece.triangles for vertex in triangle.vertices]
+    vertex_uvs = None if node_uvs is None else blended_vertex_values(node_uvs, vertex_sources)
+    return vertex_positions, vertex_uvs, piece_fan_indices(piece, first_vertex), vertex_sources
+
+
 def section_geometry(model, section, material, primitive, node_ranges):
     positions, normals, uvs, indices = [], [], [], []
-    for node_index in section.nodes:
-        node = model.nodes[node_index]
-        points = node_source_polygon(model, node)
+    for piece in section.pieces:
+        node = model.nodes[piece.node]
         first_vertex, first_index = len(positions), len(indices)
-        indices.extend(fan_triangle_indices(points, node.plane[:3], first_vertex, node_index))
-        for point in points:
-            positions.append(source_point_to_scene(point))
+        vertex_positions, vertex_uvs, piece_indices, vertex_sources = piece_geometry(model, piece, material, first_vertex)
+        indices.extend(piece_indices)
+        for position in vertex_positions:
+            positions.append(source_point_to_scene(position))
             normals.append([f32(node.plane[axis]) for axis in SOURCE_FRAME_AXIS_ORDER])
-        if material.mapping_size is not None:
-            uvs.extend(node_texture_coordinates(model, model.surfs[node.i_surf], points, material.mapping_size))
-        node_ranges.append({'node': node_index, 'primitive': primitive, 'firstIndex': first_index, 'indexCount': len(indices) - first_index})
+        if vertex_uvs is not None:
+            uvs.extend(vertex_uvs)
+        node_ranges.append({'node': piece.node, 'primitive': primitive, 'firstIndex': first_index, 'indexCount': len(indices) - first_index,
+                            'vertexSources': vertex_sources})
     return positions, normals, uvs, indices
 
 
@@ -254,7 +240,8 @@ def chunk_bsp_glb(model, chunk_id, sections, materials_by_identity):
     if any(UNLIT_MATERIAL_EXTENSION in material.get('extensions', {}) for material in gltf_materials):
         builder.data['extensionsUsed'] = [UNLIT_MATERIAL_EXTENSION]
     builder.data.update(materials=gltf_materials, meshes=meshes, nodes=nodes, scenes=[{'nodes': list(range(len(nodes)))}], scene=0,
-                        extras={'nativeBspChunk': chunk_id, 'nativeBspSections': section_records, 'nativeBspNodeRanges': node_ranges})
+                        extras={'nativeBspChunk': chunk_id, 'nativeBspSections': section_records,
+                                'nativeBspNodeRanges': [{field: node_range[field] for field in GLB_NODE_RANGE_FIELDS} for node_range in node_ranges]})
     triangle_count = sum(node_range['indexCount'] for node_range in node_ranges) // 3
     return builder.glb(), section_records, node_ranges, triangle_count
 

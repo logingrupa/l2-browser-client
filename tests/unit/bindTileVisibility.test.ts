@@ -20,7 +20,10 @@ import type { NativeBspSection } from "../../src/scene/world/nativeBspResources"
 import { parseNativeTileManifest } from "../../src/scene/world/nativeTileManifest";
 import { residencyDrawLimitRules, worldResidencySettingsForChunkEdge } from "../../src/scene/world/worldResidencyRing";
 import { committedBspVisibilityRules } from "../../src/scene/world/bspVisibility/bspVisibilityRules";
-import { threeRoomMembers, threeRoomSections, threeRoomViewport, threeRoomVisibilityModel } from "../support/bspVisibilityFixture";
+import { decodeBspVisibility } from "../../src/scene/world/bspVisibility/core/decodeBspVisibility";
+import {
+  threeRoomMembers, threeRoomSections, threeRoomViewport, threeRoomVisibilityArrays, threeRoomVisibilityModel, threeRoomVisibilityPayload,
+} from "../support/bspVisibilityFixture";
 
 vi.mock("../../src/scene/world/bspVisibility/loadBspVisibility", async () => {
   const { threeRoomVisibilityModel: model } = await import("../support/bspVisibilityFixture");
@@ -133,6 +136,18 @@ describe("bindTileVisibility", () => {
     expect([binding.nodeRangeListed(0, 2), binding.nodeRangeListed(0, 3), binding.nodeRangeListed(1, 4)]).toEqual([true, true, true]);
     expect([binding.nodeRangeListed(0, 4), binding.nodeRangeListed(1, 2), binding.nodeRangeListed(0, 0), binding.nodeRangeListed(0, 99), binding.nodeRangeListed(0, -1)])
       .toEqual([false, false, false, false, false]);
+    binding.dispose();
+  });
+
+  it("lists and shows each chunk range of a node clipped into two chunks under its own chunk ordinal", () => {
+    const payload = threeRoomVisibilityPayload(threeRoomVisibilityArrays().map(array => array.name === "RNGE.node" ? { ...array, values: [2, 3, 2] } : array));
+    const model = decodeBspVisibility(payload.assetRecord, payload.payloadBytes), manual = manualView(poseAt(-500));
+    const binding = bindTileVisibility({ tileId: "fixture", model, view: manual.view, limitRules: [],
+      frameSource: createTileVisibilityFrameSource(model, mostVisible, committedBspWalkRules) });
+    expect([binding.nodeRangeListed(0, 2), binding.nodeRangeListed(1, 2), binding.nodeRangeListed(1, 4)]).toEqual([true, true, false]);
+    binding.setCulling(true);
+    manual.render();
+    expect([binding.nodeRangeVisible(0, 2), binding.nodeRangeVisible(1, 2), binding.nodeRangeVisible(1, 4)]).toEqual([true, true, false]);
     binding.dispose();
   });
 

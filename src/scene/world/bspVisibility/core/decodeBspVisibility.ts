@@ -1,6 +1,6 @@
 import { readTypedPayload, type TypedPayload } from "../../../../shared/typedPayload";
 import {
-  decodeBspNodeArrays, indexNone, requireBspArrayCount, requireBspBytesBelow, requireBspIndicesInRange, requireBspPayload, type BspNodeArrays,
+  decodeBspNodeArrays, requireBspArrayCount, requireBspBytesBelow, requireBspIndicesInRange, requireBspPayload, type BspNodeArrays,
 } from "./bspNodeArrays";
 import { maximumZoneCount, zoneSetWordCount } from "./zoneSet";
 
@@ -31,9 +31,8 @@ export interface BspVisibilityMembers {
   readonly leaves: Int32Array;
 }
 
-export interface BspVisibilityModel extends BspNodeArrays {
+export interface BspVisibilityModel extends BspNodeArrays, NodeRangeGroups {
   readonly sourceSha256: string;
-  readonly nodeRange: Int32Array;
   readonly leafPvs: Uint32Array;
   readonly zoneCount: number;
   readonly zoneConnectivity: Uint32Array;
@@ -55,7 +54,31 @@ const knownMemberKinds = new Set([memberKindStaticMesh, memberKindMapEmitter]);
 const knownMemberFlags = memberFlagSky | memberFlagUnbounded;
 const label = bspVisibilityLabel;
 
-function decodeRanges(payload: TypedPayload, nodeCount: number): { ranges: BspVisibilityRanges; sections: BspVisibilitySections; nodeRange: Int32Array } {
+interface NodeRangeGroups {
+  readonly nodeRangeStart: Int32Array;
+  readonly nodeRangeList: Int32Array;
+}
+
+export function forEachNodeRange(model: NodeRangeGroups, node: number, visit: (range: number) => void): void {
+  for (let position = model.nodeRangeStart[node]!; position < model.nodeRangeStart[node + 1]!; position++) visit(model.nodeRangeList[position]!);
+}
+
+function groupRangesByNode(node: Int32Array, chunk: Int32Array, nodeCount: number): NodeRangeGroups {
+  const nodeRangeStart = new Int32Array(nodeCount + 1);
+  node.forEach(rangeNode => { nodeRangeStart[rangeNode + 1]! += 1; });
+  for (let groupNode = 0; groupNode < nodeCount; groupNode++) nodeRangeStart[groupNode + 1]! += nodeRangeStart[groupNode]!;
+  const nodeRangeList = new Int32Array(node.length), nextPosition = nodeRangeStart.slice(0, nodeCount);
+  node.forEach((rangeNode, range) => {
+    for (let position = nodeRangeStart[rangeNode]!; position < nextPosition[rangeNode]!; position++) {
+      requireBspPayload(label, chunk[nodeRangeList[position]!] !== chunk[range], `node ${rangeNode} has two index ranges in chunk ${chunk[range]}.`);
+    }
+    nodeRangeList[nextPosition[rangeNode]!] = range;
+    nextPosition[rangeNode]! += 1;
+  });
+  return { nodeRangeStart, nodeRangeList };
+}
+
+function decodeRanges(payload: TypedPayload, nodeCount: number): { ranges: BspVisibilityRanges; sections: BspVisibilitySections } & NodeRangeGroups {
   const chunk = payload.int32("RNGE.chunk"), node = payload.int32("RNGE.node"), primitive = payload.int32("RNGE.primitive");
   const firstIndex = payload.int32("RNGE.firstIndex"), indexCount = payload.int32("RNGE.indexCount"), count = node.length;
   for (const [name, values] of [["RNGE.chunk", chunk], ["RNGE.primitive", primitive], ["RNGE.firstIndex", firstIndex], ["RNGE.indexCount", indexCount]] as const) {
@@ -68,18 +91,14 @@ function decodeRanges(payload: TypedPayload, nodeCount: number): { ranges: BspVi
   }
   const badIndexCount = indexCount.findIndex(value => value <= 0 || value % 3 !== 0);
   requireBspPayload(label, badIndexCount === -1, `RNGE.indexCount[${badIndexCount}] is not a positive whole number of triangles.`);
-  const nodeRange = new Int32Array(nodeCount).fill(indexNone);
-  node.forEach((rangeNode, range) => {
-    requireBspPayload(label, nodeRange[rangeNode] === indexNone, `node ${rangeNode} has two index ranges.`);
-    nodeRange[rangeNode] = range;
-  });
+  const { nodeRangeStart, nodeRangeList } = groupRangesByNode(node, chunk, nodeCount);
   const sectionKeys = [...new Set([...node.keys()].map(range => `${chunk[range]}:${primitive[range]}`))]
     .map(key => key.split(":").map(Number) as [number, number])
     .sort((left, right) => left[0] - right[0] || left[1] - right[1]);
   const sectionByKey = new Map(sectionKeys.map(([sectionChunk, sectionPrimitive], section) => [`${sectionChunk}:${sectionPrimitive}`, section]));
   const section = Int32Array.from(node.keys(), range => sectionByKey.get(`${chunk[range]}:${primitive[range]}`)!);
-  return { ranges: { count, chunk, node, primitive, firstIndex, indexCount, section }, nodeRange,
-    sections: { count: sectionKeys.length, chunk: Int32Array.from(sectionKeys, key => key[0]), primitive: Int32Array.from(sectionKeys, key => key[1]) } };
+  return { ranges: { count, chunk, node, primitive, firstIndex, indexCount, section }, nodeRangeStart, nodeRangeList,
+    sections:{ count: sectionKeys.length, chunk: Int32Array.from(sectionKeys, key => key[0]), primitive: Int32Array.from(sectionKeys, key => key[1]) } };
 }
 
 function decodeMembers(payload: TypedPayload, leafCount: number): BspVisibilityMembers {
@@ -114,7 +133,7 @@ export function decodeBspVisibility(assetJson: unknown, payloadBytes: Uint8Array
   requireBspIndicesInRange(label, "PORT.node", portalNodes, 0, nodes.nodeCount);
   requireBspBytesBelow(label, "NODE.zone", nodes.nodeZone, zoneCount);
   requireBspBytesBelow(label, "LEAF.zone", nodes.leafZone, zoneCount);
-  const { ranges, sections, nodeRange } = decodeRanges(payload, nodes.nodeCount);
-  return { ...nodes, sourceSha256: payload.sourceSha256, nodeRange, leafPvs, zoneCount, zoneConnectivity, zoneClass, portalNodes, ranges, sections,
+  const { ranges, sections, nodeRangeStart, nodeRangeList } = decodeRanges(payload, nodes.nodeCount);
+  return { ...nodes, sourceSha256: payload.sourceSha256, nodeRangeStart, nodeRangeList, leafPvs, zoneCount, zoneConnectivity, zoneClass, portalNodes, ranges, sections,
     members: decodeMembers(payload, nodes.leafCount) };
 }

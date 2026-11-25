@@ -31,8 +31,15 @@ describe("decodeBspVisibility", () => {
     const model = threeRoomVisibilityModel();
     expect(model).toMatchObject({ nodeCount: 5, leafCount: 4, zoneCount: 4 });
     expect([...model.sections.chunk]).toEqual([0, 1]);
-    expect([...model.nodeRange]).toEqual([-1, -1, 0, 1, 2]);
+    expect([...model.nodeRangeStart]).toEqual([0, 0, 0, 1, 2, 3]);
+    expect([...model.nodeRangeList]).toEqual([0, 1, 2]);
     expect(model.members.count).toBe(5);
+  });
+
+  it("groups the ranges of a node clipped into two chunks under that node", () => {
+    const model = decodeArrays(replaceArray("RNGE.node", [2, 3, 2]));
+    expect([...model.nodeRangeStart]).toEqual([0, 0, 0, 2, 3, 3]);
+    expect([...model.nodeRangeList]).toEqual([0, 2, 1]);
   });
 
   it("refuses a resource whose counts disagree", () => {
@@ -50,7 +57,7 @@ describe("decodeBspVisibility", () => {
     expect(() => decodeArrays(replaceArray("NODE.front", [1, 4, -1, -1, 5]))).toThrow(/NODE\.front\[4\] = 5 is outside/);
     expect(() => decodeArrays(replaceArray("NODE.front", [1, 4, -1, -1, 0]))).toThrow(/node 0 is reached twice/);
     expect(() => decodeArrays(replaceArray("LEAF.zone", [1, 2, 3, 4]))).toThrow(/LEAF\.zone\[3\] = 4 is not below 4/);
-    expect(() => decodeArrays(replaceArray("RNGE.node", [2, 2, 4]))).toThrow(/node 2 has two index ranges/);
+    expect(() => decodeArrays(replaceArray("RNGE.node", [2, 2, 4]))).toThrow(/node 2 has two index ranges in chunk 0/);
   });
 });
 
@@ -90,6 +97,14 @@ describe("translucentOrder", () => {
     expect(drawnNodes(-500)).toEqual([3, 2]);
     expect(drawnNodes(2000)).toEqual([2, 3]);
     expect(drawnNodes(800)).toEqual([2, 3]);
+  });
+
+  it("orders every chunk range of a node clipped into two chunks in its own section", () => {
+    const splitModel = decodeArrays(replaceArray("RNGE.node", [2, 3, 2]));
+    const { translucentWalls, behindWallFloor } = threeRoomSections;
+    const order = orderTranslucentSections(splitModel, at(-500), translucentSectionRangesOf(splitModel, [translucentWalls, behindWallFloor]));
+    expect([...order.get(translucentWalls)!]).toEqual([1, 0]);
+    expect([...order.get(behindWallFloor)!]).toEqual([2]);
   });
 
   it("orders nothing when the tile has no translucent section", () => {

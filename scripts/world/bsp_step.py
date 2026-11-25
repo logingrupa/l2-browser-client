@@ -10,9 +10,9 @@ from native_store.gap_rows import QUALIFIED_OBJECT_NAME_PATTERN
 from native_store.store_file_publish import publish_store_files
 from native_store.store_paths import lane_store_root, lane_work_root
 from native_store.unit_ledger import RECEIPT_RECORD_NAME, UnitLedger, locked_input_records
-from world.bsp_chunk_geometry import (BspPolygonError, assign_nodes_to_chunks, build_chunk_sections, chunk_bsp_glb, chunk_bsp_record,
-                                      drawn_node_indices, fan_triangle_indices, load_bsp_poly_flags, node_source_polygon,
-                                      poly_flags_recipe_sha256)
+from world.bsp_chunk_geometry import (BspPolygonError, build_chunk_sections, chunk_bsp_glb, chunk_bsp_record, drawn_node_indices,
+                                      fan_triangle_indices, load_bsp_poly_flags, node_source_polygon, poly_flags_recipe_sha256)
+from world.bsp_chunk_pieces import chunk_grid, clip_node_to_chunk_grid
 from world.bsp_lightmaps import lightmap_texture_of_record, read_bsp_lightmaps
 from world.bsp_material_mapping_size import surface_material_identities
 from world.bsp_model_licensee_rules import read_bsp_model_licensee_rules
@@ -31,7 +31,7 @@ from world.world_lane_names import WORLD_LANE_NAME
 from world.tile_census_validation import GAP_STATUS
 from world.tile_chunk_plan import read_locked_map_package, sealed_chunk_plan
 
-BSP_STEP_ALGORITHM_VERSION = 7
+BSP_STEP_ALGORITHM_VERSION = 8
 BSP_STEP_NAME = 'bsp'
 BSP_CHUNKS_PRODUCT_NAME = 'bsp-chunks.json'
 CHUNK_BSP_FOLDER = 'native-tile-chunk-bsp'
@@ -107,26 +107,28 @@ def node_brush_actor_name(model, package, index):
     return package.object_name(model.surfs[model.nodes[index].i_surf].actor)
 
 
-def chunk_grid_nodes(model, package, node_indices, rectangles, gaps):
-    nodes_by_chunk, outside = assign_nodes_to_chunks(model, node_indices, rectangles)
-    for index in outside:
-        gaps.add(GAP_STATUS, BSP_NODE_OUTSIDE_CHUNK_GRID_REASON, node_brush_actor_name(model, package, index))
-    return nodes_by_chunk
-
-
-def drawable_chunk_nodes(model, package, nodes_by_chunk, gaps):
-    kept = {}
-    for chunk_id, node_indices in nodes_by_chunk.items():
-        kept[chunk_id] = []
-        for index in node_indices:
-            node = model.nodes[index]
-            try:
-                fan_triangle_indices(node_source_polygon(model, node), node.plane[:3], 0, index)
-            except BspPolygonError as error:
-                gaps.add(FAILED_STATUS, conversion_failure_reason(error), node_brush_actor_name(model, package, index))
-                continue
-            kept[chunk_id].append(index)
+def drawable_nodes(model, package, node_indices, gaps):
+    kept = []
+    for index in node_indices:
+        node = model.nodes[index]
+        try:
+            fan_triangle_indices(node_source_polygon(model, node), node.plane[:3], 0, index)
+        except BspPolygonError as error:
+            gaps.add(FAILED_STATUS, conversion_failure_reason(error), node_brush_actor_name(model, package, index))
+            continue
+        kept.append(index)
     return kept
+
+
+def chunk_grid_pieces(model, package, node_indices, rectangles, gaps):
+    grid, pieces_by_chunk = chunk_grid(rectangles), {rectangle.chunk_id: [] for rectangle in rectangles}
+    for index in node_indices:
+        clip = clip_node_to_chunk_grid(index, node_source_polygon(model, model.nodes[index]), grid)
+        for chunk_id, piece in clip.pieces.items():
+            pieces_by_chunk[chunk_id].append(piece)
+        if clip.outside_grid:
+            gaps.add(GAP_STATUS, BSP_NODE_OUTSIDE_CHUNK_GRID_REASON, node_brush_actor_name(model, package, index))
+    return pieces_by_chunk
 
 
 def surface_materials(identities, sources):
@@ -155,21 +157,21 @@ def material_store_outputs(project_root, material_files):
     return [{**record, 'path': (store_root / record['path']).relative_to(store_root.parent).as_posix()} for record in material_files]
 
 
-def chunk_records(level, chunk_plan, kept_nodes, identities, outcomes, flags, lightmap_textures, gaps):
+def chunk_records(level, chunk_plan, pieces_by_chunk, identities, outcomes, flags, lightmap_textures, gaps):
     records, glbs = {}, {}
     materials = {identity: outcome.material for identity, outcome in outcomes.items()}
     for chunk in chunk_plan['chunks']:
-        chunk_id, node_indices = chunk['chunkId'], kept_nodes.get(chunk['chunkId'], [])
-        used = sorted({identities[level.model.nodes[index].i_surf] for index in node_indices})
+        chunk_id, pieces = chunk['chunkId'], pieces_by_chunk.get(chunk['chunkId'], [])
+        used = sorted({identities[level.model.nodes[piece.node].i_surf] for piece in pieces})
         material_gaps = [gaps.add(material_gap_row_status(reason), reason, identity)
                          for identity in used for reason in outcomes[identity].gap_reasons]
-        if not node_indices:
+        if not pieces:
             records[chunk_id] = chunk_bsp_record(chunk_id, None, None, None, 0, [], [], 0, [])
             continue
-        sections = build_chunk_sections(level.model, node_indices, identities, flags, lightmap_textures)
+        sections = build_chunk_sections(level.model, pieces, identities, flags, lightmap_textures)
         glb, section_records, node_ranges, triangle_count = chunk_bsp_glb(level.model, chunk_id, sections, materials)
         glbs[chunk_id] = glb
-        records[chunk_id] = chunk_bsp_record(chunk_id, '/l2/' + chunk_bsp_store_path(sha256_hex(glb)), sha256_hex(glb), glb, len(node_indices),
+        records[chunk_id] = chunk_bsp_record(chunk_id, '/l2/' + chunk_bsp_store_path(sha256_hex(glb)), sha256_hex(glb), glb, len(pieces),
                                              section_records, node_ranges, triangle_count, material_gaps)
     return records, glbs
 
@@ -204,14 +206,13 @@ def run_bsp_step(project_root, client_root, tile_id):
     gaps, flags, sky_zones = BspGapRows(tile_id, source_identity, receipt_evidence), load_bsp_poly_flags(), sky_zone_indices(zones)
     outdoor_zones = outdoor_zone_indices(zones)
     drawn = drawn_node_indices(level.model, flags, sky_zones)
-    nodes_by_chunk = chunk_grid_nodes(level.model, package, drawn, rectangles, gaps)
-    kept_nodes = drawable_chunk_nodes(level.model, package, nodes_by_chunk, gaps)
-    used_identities = {identities[level.model.nodes[index].i_surf] for indices in kept_nodes.values() for index in indices}
+    pieces_by_chunk = chunk_grid_pieces(level.model, package, drawable_nodes(level.model, package, drawn, gaps), rectangles, gaps)
+    used_identities = {identities[level.model.nodes[piece.node].i_surf] for pieces in pieces_by_chunk.values() for piece in pieces}
     sources = world_material_sources(client, project_root)
     outcomes = surface_materials(used_identities, sources)
     inputs = locked_input_records(sorted({tile_map_path(tile_id), *sources.map_sources.dependencies}))
     fingerprint = ledger.unit_fingerprint([record['sha256'] for record in inputs], config)
-    records, glbs = chunk_records(level, chunk_plan, kept_nodes, identities, outcomes, flags, lightmap_textures, gaps)
+    records, glbs = chunk_records(level, chunk_plan, pieces_by_chunk, identities, outcomes, flags, lightmap_textures, gaps)
     gap_rows, material_files = gaps.rows(), surface_material_files(outcomes)
     product = {'tileId': tile_id, 'levelModel': level.binding['model'], 'nodeCount': len(level.model.nodes), 'drawnNodeCount': len(drawn),
                'outdoorZones': sorted(outdoor_zones), 'skyZones': sorted(sky_zones), 'chunks': records,

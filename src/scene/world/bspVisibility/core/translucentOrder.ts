@@ -1,6 +1,6 @@
 import type { Vector3 } from "../../../../shared/math/vector3";
 import { indexNone } from "./bspNodeArrays";
-import type { BspVisibilityModel } from "./decodeBspVisibility";
+import { forEachNodeRange, type BspVisibilityModel } from "./decodeBspVisibility";
 import { nodePlaneDot } from "./locateZone";
 
 interface TraversalEntry {
@@ -48,8 +48,7 @@ export function orderTranslucentSections(model: BspVisibilityModel, camera: Vect
   }
   const visitedNodes = nodesFrontToBack(model, camera);
   for (let position = visitedNodes.length - 1; position >= 0; position--) {
-    const range = model.nodeRange[visitedNodes[position]!]!;
-    if (range !== indexNone) drawnRangesOfRange[range]?.push(range);
+    forEachNodeRange(model, visitedNodes[position]!, range => drawnRangesOfRange[range]?.push(range));
   }
   for (const [section, ranges] of drawnRangesBySection) order.set(section, Int32Array.from(ranges));
   return order;

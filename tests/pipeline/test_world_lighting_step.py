@@ -45,7 +45,7 @@ RAW_TERRAIN_RECORD = {'id': 'TerrainInfo0', 'height': {'source': {'package': 'te
 
 
 def node_range(node, first_index):
-    return {'chunk': 0, 'node': node, 'primitive': 0, 'firstIndex': first_index, 'indexCount': 6}
+    return {'chunk': 0, 'node': node, 'primitive': 0, 'firstIndex': first_index, 'indexCount': 6, 'vertexSources': None}
 
 
 def three_surface_lightmaps(section_texture=0, front_zones=(0, 0, 0)):
@@ -86,6 +86,15 @@ class BspLightmapPayloadTests(unittest.TestCase):
         self.assertEqual(len(asset.payload_bytes), typed_payload_byte_count(arrays))
         texels = next(record for record in asset.asset_record['arrays'] if record['name'] == 'LMPG.texels')
         self.assertEqual(asset.payload_bytes[texels['byteOffset']:texels['byteOffset'] + 131072], page_mip_bytes(11)[0])
+
+    def test_a_clipped_node_piece_takes_the_blend_of_its_native_corner_lightmap_uvs(self):
+        package, model, _ = three_surface_lightmaps()
+        vertex_sources = [[0, 2, 1, 1.0, 0.0, 0.0], [0, 2, 1, 0.5, 0.5, 0.0], [0, 2, 1, 0.25, 0.25, 0.5]]
+        piece = {**node_range(0, 0), 'indexCount': 3, 'vertexSources': vertex_sources}
+        arrays, reasons, counts = bsp_lightmap_arrays(package, read_bsp_lightmaps(package, model), model, [piece], SUN_ZONES)
+        self.assertEqual(reasons, [])
+        self.assertEqual(arrays_by_name(arrays)['LMUV.uv'].values, (0.0, 0.0, 0.125, 0.125, 0.1875, 0.0625))
+        self.assertEqual((counts['litNodeRanges'], counts['uvs']), (1, 3))
 
     def test_a_section_texture_past_the_page_list_is_a_named_gap_with_no_uvs(self):
         package, model, _ = three_surface_lightmaps(section_texture=5)
@@ -325,7 +334,7 @@ class LightingActorTests(unittest.TestCase):
 class LightingRegistrationTests(unittest.TestCase):
     def test_the_step_kind_and_reasons_are_registered(self):
         self.assertIn(LIGHTING_STEP_NAME, TILE_STEP_NAMES)
-        self.assertEqual(LIGHTING_STEP_ALGORITHM_VERSION, 15)
+        self.assertEqual(LIGHTING_STEP_ALGORITHM_VERSION, 16)
         self.assertIn('lighting', load_tile_manifest_vocabulary().resource_kinds)
         patterns = load_gap_reason_patterns()
         for reason in ('lighting-lightmap-index-invalid:<index>', 'lighting-payload-too-large',
