@@ -161,7 +161,7 @@ def partition_fixtures(report):
 
 
 def static_leaf_lists(membership, package):
-    require(membership['source']['fileSha256'] == package.source_hash, 'the RM-30 static leaf membership decodes another 20_20.unr')
+    require(membership['source']['fileSha256'] == package.source_hash, f'the RM-30 static leaf membership decodes another {package.filename}')
     leaves = membership['leaves']
     require([leaf['leafIndex'] for leaf in leaves] == list(range(membership['leafCount'])), 'the RM-30 static leaf membership skips a leaf')
     return [{'zone': leaf['zoneIndex'], 'lights': leaf['staticLightExports']} for leaf in leaves]
@@ -196,7 +196,7 @@ def model_nodes(model):
 
 def actor_export_index(package, object_name):
     matches = [export['exportIndex'] for export in package.exports if export['object'] == object_name]
-    require(len(matches) == 1, f'20_20 holds {len(matches)} exports named {object_name}')
+    require(len(matches) == 1, f'{package.filename} holds {len(matches)} exports named {object_name}')
     return matches[0]
 
 

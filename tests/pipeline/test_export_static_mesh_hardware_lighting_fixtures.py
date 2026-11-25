@@ -5,7 +5,9 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
-from world.export_static_mesh_hardware_lighting_fixtures import capture_samples, dynamic_light_record, fill_fixtures, live_receiver_flags
+from types import SimpleNamespace
+
+from world.export_static_mesh_hardware_lighting_fixtures import actor_export_index, capture_samples, dynamic_light_record, fill_fixtures, live_receiver_flags, static_leaf_lists
 from world.static_mesh_hardware_receivers import HardwareReceiverFlags
 
 DYNAMIC_LIGHT_BYTES = 0x48
@@ -53,6 +55,21 @@ class DynamicLightRecordTests(unittest.TestCase):
                    'differingOffsets': []}
         with self.assertRaisesRegex(ValueError, 'names another light call'):
             fill_fixtures({'d3dFill': {'nativeFixtures': [fixture] * 28}}, samples)
+
+
+class MapPackageRefusalTests(unittest.TestCase):
+    def test_a_static_leaf_membership_of_another_map_file_is_refused_naming_the_read_package(self):
+        package = SimpleNamespace(filename='21_22.unr', source_hash='a' * 64)
+        membership = {'source': {'fileSha256': 'b' * 64}, 'leafCount': 0, 'leaves': []}
+        with self.assertRaisesRegex(ValueError, 'decodes another 21_22.unr'):
+            static_leaf_lists(membership, package)
+
+    def test_an_actor_name_the_read_package_does_not_hold_once_is_refused_naming_the_package(self):
+        package = SimpleNamespace(filename='21_22.unr', exports=[{'exportIndex': 1, 'object': 'Light1'}, {'exportIndex': 2, 'object': 'Light1'}])
+        with self.assertRaisesRegex(ValueError, '21_22.unr holds 2 exports named Light1'):
+            actor_export_index(package, 'Light1')
+        with self.assertRaisesRegex(ValueError, '21_22.unr holds 0 exports named Light2'):
+            actor_export_index(package, 'Light2')
 
 
 def receiver_sample(actor, bits_at_0x5c, bits_at_0x64, bits_at_0x2e4, max_lights):
