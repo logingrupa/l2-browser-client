@@ -4,6 +4,7 @@ import { rotatorVector } from "../../../environment/model/lightmapRebuild/rotato
 import { worldLightRadius } from "../../../environment/model/lightmapRebuild/worldLightRadius";
 import type { GatheredHardwareLight } from "../../../environment/model/staticMeshHardwareLightGather";
 import type { HardwareLightImportanceSource } from "../../../environment/model/staticMeshHardwareLightImportance";
+import { STATIC_MESH_HARDWARE_LIGHTING_CONSTANTS } from "../../../environment/model/staticMeshHardwareLightingEngineConstants";
 import type { HardwareLightAdmissionFlags } from "../../../environment/model/staticMeshHardwareLightSelection";
 import type { NativePlane } from "../../../environment/model/nativePlane";
 import { resolveLightActorColour, type LightActorColourEnvironment } from "./lightActorColour";
@@ -25,7 +26,6 @@ export const staticMeshHardwareLightReasons = {
   lightType7TimeSeconds: "static-mesh-hardware-light-type7-time-seconds-unverified",
 } as const;
 
-const switchedOffLightType = 0;
 const modulatedLightType = DYNAMIC_LIGHT_CONSTANTS.lightTypeMultipliers.value.modulated;
 
 const lightOwner = (actor: TileLightActorRecord) => ({ fields: actor.fields, reasonPrefix: "static-mesh-hardware-light", label: `light ${actor.object}` });
@@ -49,7 +49,7 @@ export function resolveStaticMeshHardwareLights(actors: readonly TileLightActorR
 }
 
 export function isSeededDynamicLight(light: StaticMeshHardwareLight): boolean {
-  return light.lightType !== switchedOffLightType && (light.dynamicFlag || light.changedFlag);
+  return light.lightType !== STATIC_MESH_HARDWARE_LIGHTING_CONSTANTS.noneLightType.value && (light.dynamicFlag || light.changedFlag);
 }
 
 export function staticMeshHardwareLightColour(light: StaticMeshHardwareLight, levelBrightness: number, environment: LightActorColourEnvironment):

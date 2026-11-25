@@ -51,11 +51,10 @@ export interface StaticMeshHardwareBakeInput {
   readonly colourOf: (light: StaticMeshHardwareLight) => RebuildFieldResult<NativePlane>;
 }
 
-const staticMeshDrawType = 8;
 const unselectedLevelOfDetail = -1;
 const halfColourType = 1;
 const vectorComponents = 3;
-const { gatherCandidateLimit, specialLitSphereRadius } = STATIC_MESH_HARDWARE_LIGHTING_CONSTANTS;
+const { dynamicSeedLimit, specialLitSphereRadius, staticPassDrawType } = STATIC_MESH_HARDWARE_LIGHTING_CONSTANTS;
 
 export function createStaticMeshHardwareScene(staged: StagedLightingInput<StaticMeshHardwareReceivers>, lightActors: readonly TileLightActorRecord[],
   partitionNodes: HardwarePartitionNodes | null): RebuildFieldResult<StaticMeshHardwareScene> {
@@ -93,7 +92,7 @@ export function staticMeshHardwareSlotsOf(scene: StaticMeshHardwareScene, actorE
   const { flags } = receiver;
   const candidates = gatherStaticMeshHardwareLights({ sphere: receiver.sphere, leaves: Array.from(receiver.leaves), specialLit: flags.specialLit,
     useDynamicLights: flags.useDynamicLights, unlit: false,
-    staticPassSkipped: receiver.drawType === staticMeshDrawType && flags.static && !flags.lightChanged && selectedInstance }, {
+    staticPassSkipped: receiver.drawType === staticPassDrawType.value && flags.static && !flags.lightChanged && selectedInstance }, {
     staticLights: leaf => staticLights.value.get(leaf)!,
     dynamicLights: leaf => leafReached(leaf) ? scene.dynamicByLeaf[leaf]! : null,
   });
@@ -104,7 +103,7 @@ export function staticMeshHardwareSlotsOf(scene: StaticMeshHardwareScene, actorE
   if (slots.some(light => isSpotLightEffect(light.effect))) return { status: "unresolved", reason: staticMeshHardwareReasons.spotLightUnported };
   const gaps = [...(slots.some(light => light.effect !== sunLightEffect) ? [staticMeshHardwareGaps.attenuationCache] : []),
     ...(slots.some(light => light.effect === sunLightEffect) ? [staticMeshHardwareGaps.sunHourly] : []),
-    ...(scene.seededCount > gatherCandidateLimit.value ? [staticMeshHardwareGaps.dynamicSeedCapOrder] : [])];
+    ...(scene.seededCount > dynamicSeedLimit.value ? [staticMeshHardwareGaps.dynamicSeedCapOrder] : [])];
   return { status: "resolved", slots, gaps };
 }
 

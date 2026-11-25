@@ -11,14 +11,12 @@ export interface HardwareLightImportanceSource {
   readonly cone: number;
 }
 
-export const sunLightEffect = 19;
-export const sunImportanceScore = 0x7ffffffe;
-const gl2ShaderSunImportanceScore = 1;
-const spotLightEffects: ReadonlySet<number> = new Set([8, 12]);
+const { importanceScale, coneByteScale, gl2ShaderSunImportanceScore, spotLightEffects, sunImportanceScore } = STATIC_MESH_HARDWARE_LIGHTING_CONSTANTS;
+export const sunLightEffect = STATIC_MESH_HARDWARE_LIGHTING_CONSTANTS.sunLightEffect.value;
+const spotLightEffectSet: ReadonlySet<number> = new Set(spotLightEffects.value);
 const f32 = Math.fround;
-const { importanceScale, coneByteScale } = STATIC_MESH_HARDWARE_LIGHTING_CONSTANTS;
 
-export const isSpotLightEffect = (effect: number) => spotLightEffects.has(effect);
+export const isSpotLightEffect = (effect: number) => spotLightEffectSet.has(effect);
 
 function sizeSquared(vector: NativeVector3): number {
   return f32(vector[0] * vector[0] + vector[1] * vector[1] + vector[2] * vector[2]);
@@ -42,7 +40,7 @@ function insideSpotCone(light: HardwareLightImportanceSource, sphere: NativePlan
 const wrapInt32 = (value: number) => value | 0;
 
 export function staticMeshHardwareLightImportance(light: HardwareLightImportanceSource, sphere: NativePlane, gl2Shader: boolean): number {
-  if (light.effect === sunLightEffect) return gl2Shader ? gl2ShaderSunImportanceScore : sunImportanceScore;
+  if (light.effect === sunLightEffect) return gl2Shader ? gl2ShaderSunImportanceScore.value : sunImportanceScore.value;
   if (isSpotLightEffect(light.effect) && !insideSpotCone(light, sphere)) return 0;
   const delta: NativeVector3 = [f32(light.position[0] - sphere[0]), f32(light.position[1] - sphere[1]), f32(light.position[2] - sphere[2])];
   const radius = f32(light.radius + sphere[3]);

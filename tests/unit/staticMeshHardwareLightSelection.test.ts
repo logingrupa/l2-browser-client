@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { staticMeshHardwareLightImportance, sunImportanceScore } from "../../src/environment/model/staticMeshHardwareLightImportance";
+import { staticMeshHardwareLightImportance } from "../../src/environment/model/staticMeshHardwareLightImportance";
 import { STATIC_MESH_HARDWARE_LIGHTING_CONSTANTS } from "../../src/environment/model/staticMeshHardwareLightingEngineConstants";
 import {
   admittedHardwareSlotLights, nativeDescendingScoreOrder, selectStaticMeshHardwareLights,
@@ -72,7 +72,7 @@ describe("hardware slot selection 0x10686f00 and admission 0x1067a720", () => {
   });
 
   it("ranks the sun first so the prepend walk puts it in the last slot", () => {
-    const slots = selectStaticMeshHardwareLights([{ id: 1, score: sunImportanceScore }, { id: 2, score: 155430 }, { id: 3, score: 200288 }], 4);
+    const slots = selectStaticMeshHardwareLights([{ id: 1, score: STATIC_MESH_HARDWARE_LIGHTING_CONSTANTS.sunImportanceScore.value }, { id: 2, score: 155430 }, { id: 3, score: 200288 }], 4);
     expect(slots.map(light => light.id)).toEqual([2, 3, 1]);
   });
 

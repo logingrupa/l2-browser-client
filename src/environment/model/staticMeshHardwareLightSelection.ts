@@ -15,9 +15,7 @@ export interface HardwareSlotReceiver {
   readonly selectedLevelOfDetail: number;
 }
 
-const selectionSortRunLimit = 8;
-const skippedLevelOfDetail = 2;
-const { hardwareSlotLimit, selectionCacheEntries } = STATIC_MESH_HARDWARE_LIGHTING_CONSTANTS;
+const { hardwareSlotLimit, selectionCacheEntries, selectionSortRunLimit, skippedLevelOfDetail } = STATIC_MESH_HARDWARE_LIGHTING_CONSTANTS;
 
 export function nativeDescendingScoreOrder(scores: readonly number[]): number[] {
   const order = scores.map((_, index) => index);
@@ -28,7 +26,7 @@ export function nativeDescendingScoreOrder(scores: readonly number[]): number[] 
   while (pending.length > 0) {
     let [low, high] = pending.pop()!;
     for (;;) {
-      if (high - low + 1 <= selectionSortRunLimit) {
+      if (high - low + 1 <= selectionSortRunLimit.value) {
         for (; high > low; high -= 1) {
           let lowest = low;
           for (let item = low + 1; item <= high; item += 1) if (scoreDifference(lowest, item) > 0) lowest = item;
@@ -83,6 +81,6 @@ export function selectStaticMeshHardwareLights<Light extends ScoredHardwareLight
 }
 
 export function admittedHardwareSlotLights<Light extends HardwareLightAdmissionFlags>(selected: readonly Light[], receiver: HardwareSlotReceiver): Light[] {
-  if (receiver.selectedLevelOfDetail === skippedLevelOfDetail) return [];
+  if (receiver.selectedLevelOfDetail === skippedLevelOfDetail.value) return [];
   return selected.filter(light => !receiver.selectedInstance || light.dynamicFlag || light.changedFlag);
 }
