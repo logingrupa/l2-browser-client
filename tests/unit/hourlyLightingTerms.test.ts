@@ -49,7 +49,7 @@ describe("hourlyLightingTerms", () => {
     }
     expect(terms.device.finalShaderColour).toMatchObject({ status: "unresolved", reason: "d3d-programmable-composition" });
     expect(terms.unresolvedItems).toEqual(hourlyLightingUnresolvedItems.map(item => item.id));
-    expect(terms.unresolvedItems).toHaveLength(21);
+    expect(terms.unresolvedItems).toHaveLength(20);
   });
 
   it("passes an environment type transition through as the named gap", () => {

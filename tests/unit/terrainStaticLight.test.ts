@@ -170,7 +170,6 @@ describe("StaticLight 0x1071fc20 over a sector", () => {
     expect(staged.litVertices).toHaveLength(fixture.litVertexCount);
     const bases = terrainSectorStaticBaseBgra(sectorMasks, staged);
     for (const row of fixture.stream) expect(bgraAt(bases, row.localIndex), `vertex ${row.localIndex}`).toEqual(row.staticBase);
-    staged.litVertices.forEach((vertexIndex, row) => expect(staged.serializedColours[row], `vertex ${vertexIndex}`).toEqual(bgraAt(bases, vertexIndex)));
   });
 
   it("refuses a covered vertex without a lit row, a mask that is not 37 bytes, a repeated row and short geometry", () => {

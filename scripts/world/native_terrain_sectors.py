@@ -5,7 +5,7 @@ from native_catalog.ue2 import FormatError
 from world.map_actor_properties import actor_properties
 from world.map_sources import safe_path, sha
 from world.reader_licensee_layouts import require_reviewed_reader_layout
-from world.terrain_coordinates import calculated_coords, coords_point, cross, read_coords, subtract, unit, xyz
+from world.terrain_coordinates import calculated_coords, coords_point, cross, f32, read_coords, safe_normal, subtract, xyz
 
 BOUND_TOLERANCE = 0.001
 TOPOLOGY_BITMAP_NAMES = ('QuadVisibilityBitmap', 'EdgeTurnBitmap')
@@ -28,7 +28,7 @@ def native_terrain(package):
     colors = reader.count(4096*4096)
     if colors != width*height:
         raise FormatError('Native terrain vertex-color count disagrees with dimensions')
-    color_bytes = reader.take(colors*4)
+    reader.take(colors*4)
     if reader.position != reader.end:
         raise FormatError('Native TerrainInfo layout has trailing bytes')
     sectors = []
@@ -53,7 +53,7 @@ def native_terrain(package):
         raise FormatError('Duplicate native sector origin')
     return {'object': item['object'], 'exportIndex': item['exportIndex'], 'toWorld': to_world, 'toHeightmap': to_height,
             'width': width, 'height': height, 'sectorsX': sectors_x, 'sectorsY': sectors_y,
-            'sectors': sectors, 'vertexColorsRGBA': color_bytes,
+            'sectors': sectors,
             'nativePayload': {'offset': start, 'bytes': reader.end-start, 'sha256': sha(package.data[start:reader.end])}}
 
 
@@ -171,13 +171,31 @@ def source_backed_terrain_points(native, terrain, terrain_actor, samples):
     return terrain_points(native, samples)
 
 
+def add_f32(left, right):
+    return [f32(left_component+right_component) for left_component, right_component in zip(left, right)]
+
+
+def triangle_face_normal(points, first, second, third):
+    second_edge = [f32(component) for component in subtract(points[second], points[first])]
+    third_edge = [f32(component) for component in subtract(points[third], points[first])]
+    return safe_normal(safe_normal([f32(component) for component in cross(second_edge, third_edge)]))
+
+
+def quad_face_normal_pair(points, words, width, height, x, y):
+    if not (x < width-1 and y < height-1):
+        return [0.0, 0.0, 0.0]
+    corner = y*width+x
+    first_face, second_face = (triangle_face_normal(points, *triangle)
+                               for triangle in quad_triangles(corner, corner+1, corner+width, corner+width+1, bit(words, width, x, y)))
+    return add_f32(second_face, first_face)
+
+
 def vertex_normal(points, words, width, height, x, y):
-    normals = []
-    for cy in (y, y-1):
-        for cx in (x, x-1):
-            if not (0 <= cx < width-1 and 0 <= cy < height-1):
-                continue
-            a = cy*width+cx
-            for i, j, k in quad_triangles(a, a+1, a+width, a+width+1, bit(words, width, cx, cy)):
-                normals.append(unit(cross(subtract(points[j], points[i]), subtract(points[k], points[i]))))
-    return unit([sum(row[i] for row in normals) for i in range(3)])
+    total = quad_face_normal_pair(points, words, width, height, x, y)
+    if x > 0:
+        total = add_f32(total, quad_face_normal_pair(points, words, width, height, x-1, y))
+    if y > 0:
+        total = add_f32(total, quad_face_normal_pair(points, words, width, height, x, y-1))
+    if x > 0 and y > 0:
+        total = add_f32(total, quad_face_normal_pair(points, words, width, height, x-1, y-1))
+    return safe_normal(total)

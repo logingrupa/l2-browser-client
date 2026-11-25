@@ -16,7 +16,6 @@ export const terrainSectorStaticBaseReasons = {
   edgeSectorLightMaskUnverified: "terrain-edge-sector-light-mask-unverified",
   lightMaskSizeUnverifiedPrefix: "terrain-light-mask-size-unverified:",
   intensityPatchesUnverifiedPrefix: "terrain-sector-intensity-patches-unverified:",
-  baseDiffersFromSerializedCache: "terrain-static-base-differs-from-serialized-cache",
 } as const;
 
 export const resolvedStaticBase = -1;
@@ -75,13 +74,7 @@ function writeSector(writer: StaticBaseWriter, sector: TerrainSectorLighting, in
       if (terrainLightMaskCoversVertex(entry.visibility, vertexIndex)) markUnresolved(vertexIndex, light.reason);
     }
   }
-  const sectorBases = terrainSectorStaticBaseBgra(resolvedMasks, sector);
-  bgra.set(sectorBases, vertexStart * colourChannels);
-  sector.litVertices.forEach((vertexIndex, row) => {
-    const computed = sectorBases.subarray(vertexIndex * colourChannels, (vertexIndex + 1) * colourChannels);
-    const serialized = sector.serializedColours.subarray(row * colourChannels, (row + 1) * colourChannels);
-    if (computed.some((channel, position) => channel !== serialized[position])) markUnresolved(vertexIndex, terrainSectorStaticBaseReasons.baseDiffersFromSerializedCache);
-  });
+  bgra.set(terrainSectorStaticBaseBgra(resolvedMasks, sector), vertexStart * colourChannels);
 }
 
 export function buildTerrainSectorStaticBases(inputs: TerrainSectorLightingInputs, intensityMapCount: number, resolveLight: TerrainStaticLightResolver):

@@ -23,7 +23,6 @@ import { untracedTransitionFields } from "../../src/environment/model/nativeEnvi
 
 const scenes: Scene[] = [];
 const absentLight = 999;
-const blackOpaque = [0, 0, 0, 255];
 
 afterEach(() => {
   for (const scene of scenes.splice(0)) {
@@ -102,7 +101,7 @@ describe("bindTerrainVertexLighting", () => {
     const mesh = probeMesh();
     const binding = bindingOf(probeTileInputs([{ sectorIndex: probeSectorIndex,
       lights: [{ light: absentLight, maskBytes: Array.from({ length: 37 }, (_, byte) => byte === Math.floor(probeSectorVertex / 8) ? 1 << (probeSectorVertex % 8) : 0) }],
-      litRows: [{ vertex: probeSectorVertex, position: [0, 0, 0], normal: [0, 0, 1], serializedColour: blackOpaque }] }]));
+      litRows: [{ vertex: probeSectorVertex, position: [0, 0, 0], normal: [0, 0, 1] }] }]));
     binding.addChunk("chunk-0-0", [mesh], () => hourlyEnvironmentAt(12));
     const reason = `terrain-static-light-record-absent:${absentLight}`;
     expect(binding.inspection()).toMatchObject({ rebuildCount: 1, colouredMeshCount: 0, meshGaps: { [reason]: 1 },

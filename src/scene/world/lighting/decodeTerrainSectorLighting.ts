@@ -18,7 +18,6 @@ export interface TerrainSectorLighting {
   readonly litVertices: Uint16Array;
   readonly positions: Float32Array;
   readonly normals: Float32Array;
-  readonly serializedColours: Uint8Array;
 }
 
 export interface TerrainSectorLightingInputs {
@@ -27,12 +26,11 @@ export interface TerrainSectorLightingInputs {
 
 export const terrainSectorLightingInputNames = [
   "TSEC.exportIndex", "TSEC.offset", "TSEC.lightStart", "TSEC.shadowMapStart", "TSEC.litVertexStart", "TLIT.light", "TLIT.bitStart", "TLIT.bits",
-  "TSHM.byteStart", "TSLV.vertex", "TSLV.position", "TSLV.normal", "TSLV.serializedColour",
+  "TSHM.byteStart", "TSLV.vertex", "TSLV.position", "TSLV.nativeNormal",
 ] as const;
 
 const offsetComponents = 2;
 const vectorComponents = 3;
-const colourChannels = 4;
 
 function decodeSectorOffsets(payload: TypedPayload, sectorCount: number): Int32Array {
   const offsets = payload.int32("TSEC.offset");
@@ -65,17 +63,16 @@ function maskedVertexUnion(lights: readonly TerrainSectorLightEntry[]): number[]
 
 function sectorLitVertices(payload: TypedPayload, sectorCount: number) {
   const litVertexStart = payload.uint32("TSEC.litVertexStart"), vertex = payload.uint32("TSLV.vertex");
-  const position = payload.float32("TSLV.position"), normal = payload.float32("TSLV.normal"), serializedColour = payload.uint8("TSLV.serializedColour");
+  const position = payload.float32("TSLV.position"), normal = payload.float32("TSLV.nativeNormal");
   requireLightingPrefixStarts("TSEC.litVertexStart", litVertexStart, sectorCount, vertex.length);
-  requireLightingInput(position.length === vertex.length * vectorComponents && normal.length === vertex.length * vectorComponents
-    && serializedColour.length === vertex.length * colourChannels,
-  `TSLV.position, TSLV.normal and TSLV.serializedColour hold ${position.length}, ${normal.length} and ${serializedColour.length} values for ${vertex.length} rows.`);
+  requireLightingInput(position.length === vertex.length * vectorComponents && normal.length === vertex.length * vectorComponents,
+    `TSLV.position and TSLV.nativeNormal hold ${position.length} and ${normal.length} values for ${vertex.length} rows.`);
   const outside = vertex.findIndex(value => value >= terrainSectorVertexCount);
   requireLightingInput(outside === -1, `TSLV.vertex[${outside}] = ${vertex[outside]} is outside 0..${terrainSectorVertexCount - 1}.`);
   return (sector: number) => {
     const start = litVertexStart[sector]!, end = litVertexStart[sector + 1]!;
     return { litVertices: Uint16Array.from(vertex.subarray(start, end)), positions: position.subarray(start * vectorComponents, end * vectorComponents),
-      normals: normal.subarray(start * vectorComponents, end * vectorComponents), serializedColours: serializedColour.subarray(start * colourChannels, end * colourChannels) };
+      normals: normal.subarray(start * vectorComponents, end * vectorComponents) };
   };
 }
 

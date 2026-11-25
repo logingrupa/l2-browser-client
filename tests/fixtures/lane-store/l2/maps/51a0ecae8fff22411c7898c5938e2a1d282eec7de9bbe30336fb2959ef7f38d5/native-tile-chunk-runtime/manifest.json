@@ -63,8 +63,8 @@
   },
   "terrain": {
     "maskUvRule": "extrapolated",
-    "resource": "/l2/maps/d8956840a22bb6d08f0faae1ea6d5cf3846156317b56794081608dd2fdd1ce17/native-tile-chunk-terrain/terrain.glb",
-    "sha256": "d8956840a22bb6d08f0faae1ea6d5cf3846156317b56794081608dd2fdd1ce17"
+    "resource": "/l2/maps/d4015f526196a84034c80af0f0a605ee966b22afd1ce08251025160920a50ea7/native-tile-chunk-terrain/terrain.glb",
+    "sha256": "d4015f526196a84034c80af0f0a605ee966b22afd1ce08251025160920a50ea7"
   },
   "tileId": "00_00"
 }

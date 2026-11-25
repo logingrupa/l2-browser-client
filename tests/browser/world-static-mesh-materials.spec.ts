@@ -65,7 +65,7 @@ const fogInfoUnresolvedGaps = ["fog-info-terrain-clip-range-unresolved", "fog-in
 const lightingRecordsArrayName = "RECS.canonicalJson";
 const horizonDragPixels = -320;
 
-const terrainSectorLightingArrayNames = ["TSEC.offset", "TSLV.vertex"];
+const terrainSectorLightingArrayNames = ["TSEC.offset", "TSLV.nativeNormal"];
 
 function lightingAsset(id: string) {
   return readJson<{ arrays: readonly { name: string; byteOffset: number; byteLength: number }[] }>(laneStoreFile(tileResource(id, "lighting")!.manifest));
@@ -147,8 +147,8 @@ test.describe("desktop", () => {
       const lighting = (await staticMeshSlots(page))!;
       const terrain = lighting.terrainLayers!;
       expect(terrain.gap).toBeNull();
-      if (terrainSectorLightingStaged(terrainTileId)) expect(terrain.lighting.litMeshCount, "lit after the lighting step 14 restage").toBeGreaterThan(0);
-      else expect(terrain.lighting.litMeshCount, `tile ${terrainTileId} lighting predates lighting step 14; restage --step lighting for lit terrain`).toBe(0);
+      if (terrainSectorLightingStaged(terrainTileId)) expect(terrain.lighting.litMeshCount, "lit after the lighting step 15 restage").toBeGreaterThan(0);
+      else expect(terrain.lighting.litMeshCount, `tile ${terrainTileId} lighting predates lighting step 15; restage --step lighting for lit terrain`).toBe(0);
       expect(terrain.lighting.composition).toEqual({ status: "inferred-d3d9", reasons: ["d3d-device-live-state", "d3d-programmable-composition",
         "terrain-layer-pass-quantisation-unmodelled", "terrain-sector-visible-rebuild-order-unmodelled"] });
       expect(terrain.drawnLayers[0]).toBe(listing.layers[0]!.index);

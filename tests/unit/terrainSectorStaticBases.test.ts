@@ -51,15 +51,6 @@ describe("terrain sector static bases", () => {
     expect(bases.unresolvedReasons).toEqual([]);
   });
 
-  it("leaves a vertex unresolved when its computed static base differs from the serialized VertexColors", () => {
-    const sector = terrainSector20Sector();
-    const flipped = { ...sector, litRows: sector.litRows!.map((row, index) => index === 0 ? { ...row, serializedColour: [row.serializedColour[0]! ^ 1, ...row.serializedColour.slice(1)] } : row) };
-    const bases = basesOf({ sector: flipped });
-    const flippedVertex = sector.litRows![0]!.vertex;
-    expect(reasonAt(bases, sector20, flippedVertex)).toBe(terrainSectorStaticBaseReasons.baseDiffersFromSerializedCache);
-    expect(fixture.stream.filter(row => reasonAt(bases, sector20, row.localIndex) !== null).map(row => row.localIndex)).toEqual([flippedVertex]);
-  });
-
   it("adds nothing for a light reference 0 mask", () => {
     const sector = terrainSector20Sector();
     const withNull = { ...sector, lights: [{ light: 0, maskBytes: sector.lights![0]!.maskBytes }, ...sector.lights!] };

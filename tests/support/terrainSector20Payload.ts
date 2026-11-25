@@ -53,7 +53,7 @@ export function terrainSector20Sector(): TerrainSectorFixture {
     sectorIndex: fixture.sector.sectorIndex,
     lights: fixture.lights.map(light => ({ light: light.exportIndex, maskBytes: Array.from(bytesFromHex(light.visibilityMaskHex)) })),
     litRows: Array.from(staged.litVertices, (vertex, row) => ({ vertex, position: Array.from(staged.positions.subarray(row * 3, row * 3 + 3)),
-      normal: Array.from(staged.normals.subarray(row * 3, row * 3 + 3)), serializedColour: [...staged.serializedColours[row]!] })),
+      normal: Array.from(staged.normals.subarray(row * 3, row * 3 + 3)) })),
   };
 }
 

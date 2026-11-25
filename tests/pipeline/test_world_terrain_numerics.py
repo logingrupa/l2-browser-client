@@ -14,6 +14,8 @@ from world.terrain_chunk_step import extrapolated_mask_uv_rule
 from world.terrain_coordinates import calculated_coords, coords_point, cross, native_to_gltf, subtract
 from world.terrain_layers import layer_sampling_source, terrain_mask_uv, texture_uv
 
+SINGLE_PRECISION_DECIMAL_PLACES = 6
+
 
 class TerrainNumericsTests(unittest.TestCase):
     def test_native_32767_midpoint_and_exact_serialized_coords(self):
@@ -50,7 +52,7 @@ class TerrainNumericsTests(unittest.TestCase):
             expected = [-.25, -.5, 1]
             length = sum(x*x for x in expected)**.5
             for a, b in zip(normal, expected):
-                self.assertAlmostEqual(a, b/length)
+                self.assertAlmostEqual(a, b/length, places=SINGLE_PRECISION_DECIMAL_PLACES)
 
     def test_source_texture_uv_preserves_native_phase_and_mask_half_texel(self):
         matrix = [[1/128, 0, 0, 0], [0, 1/128, 0, 0], [0, 0, 256/76, 0], [0, -.03125, 365643, 1]]

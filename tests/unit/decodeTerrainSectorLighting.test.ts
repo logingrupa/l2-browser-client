@@ -33,6 +33,11 @@ describe("decodeTerrainSectorLighting", () => {
     expect(sectorLighting(withoutArray(sector20Arrays(), "TSEC.offset"))).toEqual({ status: "unstaged", reason: "hourly-lighting-input-unstaged:TSEC.offset" });
   });
 
+  it("names a lighting step 14 payload, whose TSLV.normal holds converter normals, as unstaged until the DB-21 native normals are staged", () => {
+    const stepFourteenArrays = sector20Arrays().map(array => array.name === "TSLV.nativeNormal" ? { ...array, name: "TSLV.normal" } : array);
+    expect(sectorLighting(stepFourteenArrays)).toEqual({ status: "unstaged", reason: "hourly-lighting-input-unstaged:TSLV.nativeNormal" });
+  });
+
   it.each<[string, () => TypedPayloadFixtureArray[], RegExp]>([
     ["a sector count other than 256", () => replaceArray(sector20Arrays(), "TSEC.exportIndex", [1, 2]), /TSEC.exportIndex lists 2 sectors, not 256/],
     ["an offset that is not a multiple of 16", () => replaceArray(sector20Arrays(), "TSEC.offset", [8, ...valuesOf(sector20Arrays(), "TSEC.offset").slice(1)]),
@@ -52,9 +57,9 @@ describe("decodeTerrainSectorLighting", () => {
     ["a lit vertex past 288", () => replaceArray(sector20Arrays(), "TSLV.vertex", [289, ...valuesOf(sector20Arrays(), "TSLV.vertex").slice(1)]),
       /TSLV.vertex\[0\] = 289 is outside 0..288/],
     ["an edge sector with lit vertex rows", () => terrainSectorLightingArrays([{ sectorIndex: 255, lights: [{ light: 642, maskBytes: [1] }],
-      litRows: [{ vertex: 0, position: [0, 0, 0], normal: [0, 0, 1], serializedColour: [0, 0, 0, 255] }] }]), /edge terrain sector at \(240, 240\) holds 1 lit vertex rows/],
+      litRows: [{ vertex: 0, position: [0, 0, 0], normal: [0, 0, 1] }] }]), /edge terrain sector at \(240, 240\) holds 1 lit vertex rows/],
     ["positions that miss a row", () => replaceArray(sector20Arrays(), "TSLV.position", valuesOf(sector20Arrays(), "TSLV.position").slice(3)),
-      /TSLV.position, TSLV.normal and TSLV.serializedColour hold 210, 213 and 284 values for 71 rows/],
+      /TSLV.position and TSLV.nativeNormal hold 210 and 213 values for 71 rows/],
     ["patch starts that miss a sector", () => replaceArray(sector20Arrays(), "TSEC.shadowMapStart", valuesOf(sector20Arrays(), "TSEC.shadowMapStart").slice(1)),
       /TSEC.shadowMapStart must hold 257 starts/],
   ])("refuses %s", (_, arrays, message) => {

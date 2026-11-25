@@ -91,7 +91,7 @@ const minutesPerHour = 60;
 const staticMeshVisibilityProbeActor = "20_21.StaticMeshActor1905";
 const lightingArrayNames = lightingResource ? readJson<{ arrays: readonly { readonly name: string }[] }>(laneStoreFile(lightingResource.manifest)).arrays
   .map(array => array.name) : [];
-const hourlyInputsStaged = ["LMNR.sunAffect", "LMPG.compressedRevision", "TINT.time", "SMEN.bits", "TSEC.offset", "TSLV.vertex"].every(name => lightingArrayNames.includes(name));
+const hourlyInputsStaged = ["LMNR.sunAffect", "LMPG.compressedRevision", "TINT.time", "SMEN.bits", "TSEC.offset", "TSLV.nativeNormal"].every(name => lightingArrayNames.includes(name));
 
 const rm31Fixtures = readJson<Rm31Fixtures>(resolve("tests/fixtures/environment/bsp-cull-rm31-fixtures.json"));
 interface Rm33BspAmbientRow { readonly scenario: string; readonly hour: number; readonly rgb: readonly number[] }
@@ -171,7 +171,7 @@ function inspectedBspNodeCounts(sections: readonly LightingSection[]): BspNodeCo
 test.skip(process.env.NATIVE_STORE_ROOT !== laneName, "run with NATIVE_STORE_ROOT=world");
 test.skip(!environmentTimeTablesStaged(laneName), environmentTimeTablesRequirement);
 test.skip(lightingResource === null, "the world lane store has no tile 20_21 with a lighting resource; run convert_tile.py --map 20_21 --step lighting, then --step manifest");
-test.skip(!hourlyInputsStaged, "the tile 20_21 lighting resource predates the DB-7 converter or lighting step 14 (DB-20 TSEC.offset and TSLV rows); restage --step bsp, --step lighting, --step terrain, --step meshes and --step manifest");
+test.skip(!hourlyInputsStaged, "the tile 20_21 lighting resource predates the DB-7 converter or lighting step 15 (DB-20 TSEC.offset and DB-21 TSLV.nativeNormal rows); restage --step bsp, --step lighting, --step terrain, --step meshes and --step manifest");
 
 const worldInspection = (page: Page) => page.evaluate(() => {
   const world = window.__nativeSlice?.snapshot().world;

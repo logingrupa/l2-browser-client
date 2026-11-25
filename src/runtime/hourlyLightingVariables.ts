@@ -160,7 +160,7 @@ const hourlyVariableSources: Readonly<Record<string, string>> = {
   "lighting.terrain.light": "HSVTerrainLight plane, scaled by 0.5 and intensity / 255 (claim terrain-vertex-colour)",
   "lighting.terrain.probe": terrainProbeSample.source,
   "lighting.terrain.vertices": "COLOR vertex buffer copied per terrain mesh vertex from its owning sector vertex, keyed by nativeSampleGrid and seamSampleKeys",
-  "lighting.terrain.staticBase": "TLIT masks, StaticLight 0x1071fc20 (DB-20 C1 to C3); a covered vertex counts only where its static base equals the serialized VertexColors",
+  "lighting.terrain.staticBase": "TLIT masks, StaticLight 0x1071fc20 (DB-20 C1 to C3) over the staged positions and DB-21 GetVertexNormal 0x1071c6b0 normals",
   "lighting.terrain.colourSource": "satAdd(static base, hourly) per sector vertex, rebuilt once per lighting rebuild for the deco pass (DB-20 C4, C5)",
   "lighting.terrain.drawn": "D3DDrv SetTerrainMaterial 0x1000e100 stage 0 MODULATE2X (DB-20 C7)",
   "lighting.terrain.refreshThreshold": "manager +0x160 threshold; DB-7 did not confirm it holds Env.int ShadowTick",

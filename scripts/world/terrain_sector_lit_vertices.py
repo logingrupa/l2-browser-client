@@ -17,7 +17,6 @@ class TerrainSectorLitVertex(NamedTuple):
     vertex: int
     position: tuple
     normal: tuple
-    serialized_colour_bgra: bytes
 
 
 class TerrainSectorLitVertices(NamedTuple):
@@ -50,18 +49,11 @@ def sector_lit_vertex_indices(sector_lighting):
             if any(mask_bit_is_set(light.visibility_bits, vertex) for light in sector_lighting.lights)]
 
 
-def serialized_colour_bgra(native, sample_x, sample_y):
-    start = (sample_y * native['width'] + sample_x) * 4
-    red, green, blue, alpha = native['vertexColorsRGBA'][start:start + 4]
-    return bytes((blue, green, red, alpha))
-
-
 def sector_lit_vertex_row(native, points, edge_turn_words, offset, vertex):
     sample_x = offset[0] + vertex % SECTOR_VERTICES_PER_AXIS
     sample_y = offset[1] + vertex // SECTOR_VERTICES_PER_AXIS
     normal = edge_vertex_normal(points, edge_turn_words, native['width'], native['height'], sample_x, sample_y)
-    return TerrainSectorLitVertex(vertex, tuple(points[sample_y * native['width'] + sample_x]), tuple(f32(component) for component in normal),
-                                  serialized_colour_bgra(native, sample_x, sample_y))
+    return TerrainSectorLitVertex(vertex, tuple(points[sample_y * native['width'] + sample_x]), tuple(f32(component) for component in normal))
 
 
 def terrain_sector_lit_vertices(native, points, edge_turn_words, sectors_lighting):

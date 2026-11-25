@@ -49,7 +49,6 @@ export interface TerrainSectorFixtureLitRow {
   readonly vertex: number;
   readonly position: readonly number[];
   readonly normal: readonly number[];
-  readonly serializedColour: readonly number[];
 }
 
 export interface TerrainSectorFixture {
@@ -80,8 +79,7 @@ export function terrainSectorLightingArrays(sectors: readonly TerrainSectorFixtu
     { name: "TSHM.bytes", type: "uint8", values: [] },
     { name: "TSLV.vertex", type: "uint32", values: rows.map(row => row.vertex) },
     { name: "TSLV.position", type: "float32", values: rows.flatMap(row => row.position) },
-    { name: "TSLV.normal", type: "float32", values: rows.flatMap(row => row.normal) },
-    { name: "TSLV.serializedColour", type: "uint8", values: rows.flatMap(row => row.serializedColour) },
+    { name: "TSLV.nativeNormal", type: "float32", values: rows.flatMap(row => row.normal) },
   ];
 }
 

@@ -4,6 +4,7 @@ import struct
 from native_catalog.ue2 import FormatError
 
 SOURCE_TO_GLTF = [.01, 0, 0, 0, 0, 0, .01, 0, 0, .01, 0, 0, 0, 0, 0, 1]
+SAFE_NORMAL_MINIMUM_SQUARE = 1e-8
 
 
 def f32(value):
@@ -29,11 +30,12 @@ def cross(a, b):
     return [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]]
 
 
-def unit(v):
-    length = math.sqrt(dot(v, v))
-    if length <= 0 or not math.isfinite(length):
-        raise FormatError('Degenerate terrain normal')
-    return [x/length for x in v]
+def safe_normal(vector):
+    square = f32(dot(vector, vector))
+    if square < SAFE_NORMAL_MINIMUM_SQUARE:
+        return [0.0, 0.0, 0.0]
+    reciprocal = f32(1 / f32(math.sqrt(square)))
+    return [f32(component * reciprocal) for component in vector]
 
 
 def native_to_gltf(point):
