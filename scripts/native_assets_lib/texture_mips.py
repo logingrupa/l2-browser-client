@@ -6,8 +6,7 @@ from native_assets_lib.texture_package_118 import PACKAGE_118_LAYOUT, read_textu
 from native_assets_lib.texture_source_reader import (OMITTED_FORMAT_EVIDENCE, SHADER_BLOCK_REVIEWED_LICENSEE, UnsupportedTextureSource,
                                                      read_native_texture_source, texture_licensee_unsupported_reason)
 
-REVIEWED_VERSIONS = {(118, 0), (123, 0), (123, 12), (123, 16), (123, 18), (123, 19), (123, 20), (123, 22), (123, 23), (123, 25), (123, 27), (123, 28),
-                     (123, 30)}
+REVIEWED_VERSIONS = {(118, 0), (123, 0), (123, 16), (123, 18), (123, 20), (123, 23), (123, 25), (123, 27), (123, 28), (123, 30)}
 LAYOUT_EVIDENCE = {
     'repository': UEVIEWER_REPOSITORY,
     'revision': UEVIEWER_REVISION,

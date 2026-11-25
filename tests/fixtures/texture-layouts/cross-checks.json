@@ -115,32 +115,6 @@
   {
    "converterNativeMipsEqual": true,
    "elberaMipSha256": [
-    "5e947aa8df0c023f7d8135e4535c7a3432a06f3dce1193a7da42cbb28d5a99d8"
-   ],
-   "failingCheck": null,
-   "format": "DXT1",
-   "licensee": 12,
-   "lockSha256": "12b5e2555cc680bfed7af6a806901b82770017e1986ef271ae410c825a04ca41",
-   "materialPrefix": "none",
-   "object": "t_16_24.Height.16_24_C",
-   "ourMipSha256": [
-    "5e947aa8df0c023f7d8135e4535c7a3432a06f3dce1193a7da42cbb28d5a99d8"
-   ],
-   "package": "textures/t_16_24.utx",
-   "packageVersion": 123,
-   "selection": "first Texture export in export order whose Format has a reviewed block wrapper and whose leaf name is unique for UModel",
-   "status": "reviewed",
-   "tool": {
-    "commit": "12c9656",
-    "name": "Elbera l2lib",
-    "pins": {
-     "tools/l2lib/ue2package.py": "18fc5bf7b6e5a8758a426a7264b103f34ddbdad6fb9b784319ef7ba6bfe050fe"
-    }
-   }
-  },
-  {
-   "converterNativeMipsEqual": true,
-   "elberaMipSha256": [
     "f8afd26999c867ece8ec937b0b02e5863f9df41c3b6d9a750200de614307e3cd",
     "e5b4f3e2a46ea3f54daab9acd0b3eff56130facd4f8557bd19e27580e1faed99",
     "30901baa87ab37c3f12e2be1e0dbe9c5a4a04d334dc02622021c6ad61d9ad25e",
@@ -231,32 +205,6 @@
   {
    "converterNativeMipsEqual": true,
    "elberaMipSha256": [
-    "a7ca1a67e9322a54573f2069fa4845b0dcd38a4b9a572a3de22e4c18a814f45c"
-   ],
-   "failingCheck": null,
-   "format": "DXT1",
-   "licensee": 19,
-   "lockSha256": "a9014f03b5a00cb374b73bc0e3aee7fa8e5c3ec13fe624ba77037c32b364fd2b",
-   "materialPrefix": "reserved-int32",
-   "object": "t_24_11.Height.24_11_G",
-   "ourMipSha256": [
-    "a7ca1a67e9322a54573f2069fa4845b0dcd38a4b9a572a3de22e4c18a814f45c"
-   ],
-   "package": "textures/t_24_11.utx",
-   "packageVersion": 123,
-   "selection": "first Texture export in export order whose Format has a reviewed block wrapper and whose leaf name is unique for UModel",
-   "status": "reviewed",
-   "tool": {
-    "commit": "12c9656",
-    "name": "Elbera l2lib",
-    "pins": {
-     "tools/l2lib/ue2package.py": "18fc5bf7b6e5a8758a426a7264b103f34ddbdad6fb9b784319ef7ba6bfe050fe"
-    }
-   }
-  },
-  {
-   "converterNativeMipsEqual": true,
-   "elberaMipSha256": [
     "dc434ace0ad06818558ec4a76782e2d2f08d63688756fe25a25a79cef0961f12",
     "52d317286cc77e0de658ce96d07e8e888a97f98a3d0ad3d17d5a2b1e8350b6ce",
     "e441cdda56b0d78bc9a9c2b55d55dec6858a44636fc18ff6faca40cf3301db68",
@@ -281,32 +229,6 @@
     "4f79b02d122ec1dd47076b01eb5c64419632ec6ae70105fb306d92d71c524599"
    ],
    "package": "systextures/default.utx",
-   "packageVersion": 123,
-   "selection": "first Texture export in export order whose Format has a reviewed block wrapper and whose leaf name is unique for UModel",
-   "status": "reviewed",
-   "tool": {
-    "commit": "12c9656",
-    "name": "Elbera l2lib",
-    "pins": {
-     "tools/l2lib/ue2package.py": "18fc5bf7b6e5a8758a426a7264b103f34ddbdad6fb9b784319ef7ba6bfe050fe"
-    }
-   }
-  },
-  {
-   "converterNativeMipsEqual": true,
-   "elberaMipSha256": [
-    "6c1c33bb9f71aef71ca884d152d5fcfcd3011d3a7023cd5d7b8ff8c4d62f6377"
-   ],
-   "failingCheck": null,
-   "format": "DXT1",
-   "licensee": 22,
-   "lockSha256": "f80ad9794fea12a51566a863ce42c91cb19eaa47ff0cfb3476b9deee6e8db138",
-   "materialPrefix": "reserved-int32",
-   "object": "t_19_21.Height.19_21_R1",
-   "ourMipSha256": [
-    "6c1c33bb9f71aef71ca884d152d5fcfcd3011d3a7023cd5d7b8ff8c4d62f6377"
-   ],
-   "package": "textures/t_19_21.utx",
    "packageVersion": 123,
    "selection": "first Texture export in export order whose Format has a reviewed block wrapper and whose leaf name is unique for UModel",
    "status": "reviewed",
