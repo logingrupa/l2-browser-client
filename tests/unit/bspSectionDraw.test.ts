@@ -10,7 +10,7 @@ import { parseMaterialProgram } from "../../src/materials/ue2/model/materialProg
 import { compileMaterialStagePlan, type CompiledMaterialStagePlan } from "../../src/materials/ue2/model/stagePlan";
 import { BSP_DRAW_CULL_CONSTANTS } from "../../src/scene/world/bspVisibility/core/bspDrawCullMode";
 import {
-  nodeIndexRunsUntiledReason, planBspSectionDraw, type BspSectionDraw, renderSectionOutsidePayloadReason,
+  nodeIndexRunsUntiledReason, nodeSetCullInheritanceUntracedReason, planBspSectionDraw, type BspSectionDraw, renderSectionOutsidePayloadReason,
 } from "../../src/scene/world/lighting/bspSectionDraw";
 import type { LightmapSectionPlan } from "../../src/scene/world/lighting/tileLightmapSections";
 import { hourlyEnvironmentAt } from "../support/hourlyLightingInputsFixture";
@@ -98,7 +98,7 @@ describe("BSP section draw (RM-31)", () => {
     expect(treated.reasons).toEqual(drawOf(twoSidedShader(), sectionPlan(0, [], 2)).reasons);
   });
 
-  it("splits a mixed section into a wrapped sun-zone node set with the wrapper cull and a raw node set with the raw cull, as 0x1066ae65 does per node", () => {
+  it("splits a mixed section into a wrapped sun-zone node set with the wrapper cull and a raw node set with the raw cull, and names the untraced NONE carry between them", () => {
     const mixed = drawOf(twoSidedShader(), sectionPlan(0, [1, 2], 4));
     expect(mixed.sunNodes).toBe("some-nodes");
     expect(mixed.nodeSets).toMatchObject([
@@ -106,7 +106,7 @@ describe("BSP section draw (RM-31)", () => {
       { sunZone: false, cullsWithScene: false, nodes: [0, 3], options: { cull: "none", colourModifierStage: { sunZoneAmbient: false } } }]);
     expect(mixed.indexRuns).toEqual([{ nodeSet: 1, firstIndex: 0, indexCount: 6 }, { nodeSet: 0, firstIndex: 6, indexCount: 12 },
       { nodeSet: 1, firstIndex: 18, indexCount: 6 }]);
-    expect(mixed.reasons).toEqual(["d3d-device-live-state"]);
+    expect(mixed.reasons).toEqual(["d3d-device-live-state", nodeSetCullInheritanceUntracedReason]);
   });
 
   it("splits a mixed ColorModifier-rooted section into node sets that differ only in cull, with no wrapper stage", () => {
@@ -114,6 +114,7 @@ describe("BSP section draw (RM-31)", () => {
     expect(mixed.nodeSets.map(set => [set.sunZone, set.options.colourModifierStage])).toEqual([[true, { modulation: "modulate", sunZoneAmbient: false }],
       [false, { modulation: "modulate", sunZoneAmbient: false }]]);
     expect(mixed.wrappedSunNodes).toEqual([]);
+    expect(mixed.reasons).not.toContain(nodeSetCullInheritanceUntracedReason);
   });
 
   it("keeps a ColorModifier root at its own colour and 1x in a sun zone, with no wrapper stage", () => {

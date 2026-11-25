@@ -30,6 +30,7 @@ export interface BspSectionDraw {
 
 export const renderSectionOutsidePayloadReason = "lighting-render-section-outside-payload";
 export const nodeIndexRunsUntiledReason = "bsp-section-node-index-runs-untiled";
+export const nodeSetCullInheritanceUntracedReason = "bsp-node-set-cull-inheritance-untraced";
 
 type DrawnSectionPlan = Exclude<LightmapSectionPlan, { kind: "gap" }>;
 
@@ -80,8 +81,10 @@ export function planBspSectionDraw(loaded: LoadedNativeMaterial, stagePlan: Comp
   if (nodeSets.length > 1 && !indexRunsTileSection(indexRuns, sectionIndexCount)) return `${nodeIndexRunsUntiledReason}:${plan.nativeRenderSection}`;
   const wrapperDraws = nodeSets.some(set => set.options.colourModifierStage.sunZoneAmbient);
   const stageDraws = wrapperDraws || rootChainHoldsColourModifier(stagePlan);
+  const nodeSetsDifferInCull = nodeSets.some(set => set.cullsWithScene !== nodeSets[0]!.cullsWithScene);
   const reasons = [...(sunAffect.status === "gap" ? [sunAffect.reason] : []),
-    ...(stageDraws && operation.operation === "global-modulation" && plan.kind === "unlit" ? [operation.reason] : [])];
+    ...(stageDraws && operation.operation === "global-modulation" && plan.kind === "unlit" ? [operation.reason] : []),
+    ...(nodeSetsDifferInCull ? [nodeSetCullInheritanceUntracedReason] : [])];
   return { sunNodes, nodeSets, indexRuns,
     wrappedSunNodes: wrapperDraws && sunAffect.status === "placed" ? sunAffect.sunAffectedNodes : [], reasons };
 }

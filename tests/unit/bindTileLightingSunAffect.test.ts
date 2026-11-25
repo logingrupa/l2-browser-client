@@ -106,7 +106,7 @@ async function bindSharedSection(chunkOrdinal: number, visibility: TileLightingV
   const loaded = swatchMaterial(), meshes = sharedSectionMeshes(scene, loaded.materialId);
   let hour = 0;
   const binding = bindTileLighting({ scene, model: sharedSectionModel(undefined, chunkOrdinal), sessionSeed: 1, environment: () => environmentAtHour(hour),
-    levelSeconds: () => 0, fog: () => FOG_DISABLED, visibility, bspAmbient: () => hourlyEnvironmentAt(hour).bspAmbient, loadProgram: async () => loaded,
+    levelSeconds: () => 0, fog: () => FOG_DISABLED, visibility, bspAmbient: () => hourlyEnvironmentAt(hour).bspAmbient, sceneCull: () => null, loadProgram: async () => loaded,
     ...inThreadLightmapRebuild() });
   await binding.addChunk({ chunkId: `chunk-${chunkOrdinal}`, chunkOrdinal, sections, nodeRanges, meshes });
   const renderAtHour = (nextHour: number) => {

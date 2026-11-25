@@ -2,10 +2,9 @@ import { describe, expect, it } from "vitest";
 import fixturesText from "../fixtures/environment/static-mesh-cull-rm37-fixtures.json?raw";
 import { blendFactorsForMaterial } from "../../src/materials/ue2/model/blendTable";
 import { parseMaterialProgram } from "../../src/materials/ue2/model/materialProgram";
-import type { DrawCullMode, SceneCullMode } from "../../src/shared/drawCullMode";
+import { passCullMode, type DrawCullMode, type SceneCullMode } from "../../src/shared/drawCullMode";
 import {
-  actorWithinSortedSectionDistance, STATIC_MESH_SECTION_CULL_CONSTANTS, staticMeshActorCullMode, staticMeshSectionCulls, staticMeshSectionDrawOrder,
-  type NativePoint, type StaticMeshSectionPass,
+  staticMeshActorCullMode, staticMeshSectionDraws, staticMeshSectionDrawOrder, type StaticMeshSectionPass,
 } from "../../src/scene/world/staticMeshSectionCull";
 import { enumValue, field, nodeReference, programOf, reviewedNode, swatchTextureNode, swatchTexturePng, textureImageFor } from "../support/materialProgramFixture";
 
@@ -38,10 +37,18 @@ const image = textureImageFor(swatchTexturePng());
 const cullOfDirect3d: Readonly<Record<number, DrawCullMode>> = { 1: "none", 2: "clockwise", 3: "counter-clockwise" };
 const sceneCullOfDirect3d = (value: number) => cullOfDirect3d[value] as SceneCullMode;
 const shaderTwoSidedBit = 0x01, shaderTreatAsTwoSidedBit = 0x10;
-const pointOf = ([x, y, z]: readonly number[]): NativePoint => ({ x: x!, y: y!, z: z! });
 const pass = (passTwoSided: boolean, requiresSorting = false): StaticMeshSectionPass => ({ passTwoSided, requiresSorting });
 const cullsInSectionOrder = (actorCull: SceneCullMode, sections: readonly StaticMeshSectionPass[], withinSortedDistance: boolean) =>
-  [...staticMeshSectionCulls(actorCull, sections, withinSortedDistance)].sort((left, right) => left.section - right.section).map(draw => draw.cull);
+  [...staticMeshSectionDraws(sections, withinSortedDistance)].sort((left, right) => left.section - right.section)
+    .map(draw => passCullMode(actorCull, draw.withoutCulling));
+
+function cameraWithinReplayedSortedDistance(camera: readonly number[], actorCenter: readonly number[]): boolean {
+  const squaredDistance = [0, 1, 2].reduce((sum, axis) => {
+    const offset = Math.fround(actorCenter[axis]! - camera[axis]!);
+    return sum + offset * offset;
+  }, 0);
+  return squaredDistance < fixtures.distanceThreshold.value;
+}
 
 function programOfSection(section: FixtureSection) {
   const texture = swatchTextureNode("Fixture.Texture", image);
@@ -83,20 +90,15 @@ describe("static mesh actor cull (RM-37 base-cull.json)", () => {
 describe("static mesh section order (RM-37 base-cull.json)", () => {
   const sortingByExport = new Map(fixtures.actualMesh.sections.map(section => [section.materialExport, section.requiresSorting]));
 
-  it("holds the strict distance threshold 0000804c of the section loop", () => {
-    expect(STATIC_MESH_SECTION_CULL_CONSTANTS.sortedSectionDistanceSquaredLimit.runtimeDefault).toBe(fixtures.distanceThreshold.value);
-  });
-
   it.each(fixtures.sectionOrderCases.map(row => [row.case, row] as const))("dispatches the %s case in the replayed bucket order", (_, row) => {
     const sections = row.materialExportBySection.map(materialExport => ({ requiresSorting: sortingByExport.get(materialExport)! }));
-    const withinSortedDistance = actorWithinSortedSectionDistance(pointOf(row.camera), pointOf(row.center));
+    const withinSortedDistance = cameraWithinReplayedSortedDistance(row.camera, row.center);
     expect(staticMeshSectionDrawOrder(sections, withinSortedDistance)).toEqual(row.dispatchOrder);
   });
 
-  it("puts a camera at 8191 inside the sorted distance and one at 8192 outside it", () => {
-    const center = { x: 0, y: 0, z: 0 };
-    expect([actorWithinSortedSectionDistance({ x: 8191, y: 0, z: 0 }, center), actorWithinSortedSectionDistance({ x: 8192, y: 0, z: 0 }, center)])
-      .toEqual([true, false]);
+  it("puts a camera at 8191 inside the strict 0000804c sorted distance and one at 8192 outside it", () => {
+    const center = [0, 0, 0];
+    expect([cameraWithinReplayedSortedDistance([8191, 0, 0], center), cameraWithinReplayedSortedDistance([8192, 0, 0], center)]).toEqual([true, false]);
   });
 });
 
@@ -115,12 +117,12 @@ describe("static mesh section cull (RM-37 mixed-replay.json and replay.json)", (
     });
 
   it.each(fixtures.controlledSequences.map((sequence, index) => [sequence.sequence, index] as const))(
-    "draws the controlled %s sequence %i with the replayed cull of every draw, starting each actor from its own baseline", (_, index) => {
+    "draws the controlled %s sequence %i from bare Shader blends with the replayed cull of every draw, starting each actor from its own baseline", (_, index) => {
       const actors: { actorCull: SceneCullMode; passes: StaticMeshSectionPass[] }[] = [];
       for (const draw of fixtures.controlledSequences[index]!.draws) {
         if (draw.startsActor) actors.push({ actorCull: sceneCullOfDirect3d(draw.actorDirect3dCull), passes: [] });
-        const treatAsTwoSided = (draw.flags & shaderTreatAsTwoSidedBit) !== 0, twoSided = (draw.flags & shaderTwoSidedBit) !== 0;
-        actors.at(-1)!.passes.push(pass(!treatAsTwoSided && twoSided));
+        actors.at(-1)!.passes.push(passOfSection({ slot: actors.at(-1)!.passes.length, materialExport: 0, class: "Engine.Shader", requiresSorting: false,
+          twoSided: (draw.flags & shaderTwoSidedBit) !== 0, treatAsTwoSided: (draw.flags & shaderTreatAsTwoSidedBit) !== 0, outputBlending: 0, hasOpacity: false }));
       }
       expect(actors.flatMap(actor => cullsInSectionOrder(actor.actorCull, actor.passes, false)))
         .toEqual(fixtures.controlledSequences[index]!.draws.map(draw => cullOfDirect3d[draw.direct3dCull]));

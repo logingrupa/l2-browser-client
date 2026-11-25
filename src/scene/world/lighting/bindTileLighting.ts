@@ -15,7 +15,6 @@ import type { LightmapColourOperation } from "../../../environment/model/nativeD
 import type { BspAmbientResult } from "../../../environment/model/nativeEnvironmentColours";
 import type { RgbBytes } from "../../../environment/model/sampleNativeTimeTables";
 import type { DrawCullMode, SceneCullMode } from "../../../shared/drawCullMode";
-import { cameraSceneCullMode } from "../bspVisibility/babylonTileVisibilityTargets";
 import { bspStageColourOperation } from "./bspDrawStage";
 import { planBspSectionDraw, type BspNodeSetDraw, type BspSectionDraw, type SectionSunNodes } from "./bspSectionDraw";
 import { sectionNodeCountsOf, wrappedSunNodesInFrame } from "./bspSectionNodeCounts";
@@ -55,6 +54,7 @@ export interface TileLightingSettings {
   readonly fog: () => FogState;
   readonly visibility: TileLightingVisibility | null;
   readonly bspAmbient: () => BspAmbientResult;
+  readonly sceneCull: () => SceneCullMode | null;
   readonly loadProgram: (materialId: string, signal: AbortSignal) => Promise<LoadedNativeMaterial>;
   readonly rebuildEnvironment: () => RebuildLightEnvironment;
   readonly composeRebuiltLightmap: (request: RebuiltLightmapRequest) => Promise<RebuiltLightmapResult>;
@@ -304,7 +304,7 @@ export function bindTileLighting(settings: TileLightingSettings): TileLightingBi
   const step = () => {
     const environment = settings.environment(), uniforms = { levelSeconds: settings.levelSeconds(), hour: environment.hour,
       environmentType: environment.targetType, fog: settings.fog() };
-    const sceneCull = cameraSceneCullMode(scene), bspAmbient = settings.bspAmbient();
+    const sceneCull = settings.sceneCull(), bspAmbient = settings.bspAmbient();
     for (const chunk of chunks.values()) for (const section of chunk.sections) {
       if (section.nodeSetMaterials.length === 0) continue;
       for (const bound of section.nodeSetMaterials) applyNodeSetDraw(bound, sceneCull, bspAmbient);

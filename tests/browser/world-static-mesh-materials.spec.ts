@@ -18,7 +18,6 @@ interface StaticMeshPlacementLighting {
   readonly litMeshes: number;
   readonly unlitPlacementReasons: Record<string, number>;
   readonly rebuildTrigger: { readonly status: string; readonly reason: string };
-  readonly probes: readonly { readonly sourceActor: string; readonly sectionCulls: readonly string[] | null; readonly sectionCullReason: string | null }[];
 }
 interface StaticMeshSlotsInspection {
   readonly gap: string | null;
@@ -27,6 +26,7 @@ interface StaticMeshSlotsInspection {
   readonly statusCounts: Record<string, number>;
   readonly slots: readonly StaticMeshSlot[];
   readonly sectionCullReasons: Record<string, number>;
+  readonly placementCulls: readonly { readonly sourceActor: string; readonly sectionCulls: readonly string[] | null; readonly reason: string | null }[];
 }
 interface TerrainLayersInspection {
   readonly gap: string | null;
@@ -122,12 +122,11 @@ test.describe("desktop", () => {
       else expect(slot.reasons.length, `${slot.sourceObject} names why it keeps its texture material`).toBeGreaterThan(0);
     }
     for (const reason of Object.keys(slots.sectionCullReasons)) expect(reason).toMatch(/^[a-z0-9][a-z0-9:._-]+$/);
-    const swampTree = slots.lighting.probes.find(probe => probe.sourceActor === swampTreeActor);
-    if (swampTree !== undefined) {
-      expect(swampTree.sectionCullReason, "RM-37 StaticMeshActor2583 culls the same near and far").toBeNull();
-      expect(swampTree.sectionCulls, "RM-37 StaticMeshActor2583 keeps the actor winding on its bark and TreatAsTwoSided leaf sections")
-        .toEqual(Array.from({ length: swampTree.sectionCulls?.length ?? 0 }, () => "clockwise"));
-    }
+    const swampTree = slots.placementCulls.find(placement => placement.sourceActor === swampTreeActor);
+    expect(swampTree, "the RM-37 primary fixture placement StaticMeshActor2583 is bound, lit or unlit").toBeDefined();
+    expect(swampTree!.reason, "RM-37 StaticMeshActor2583 culls the same near and far").toBeNull();
+    expect(swampTree!.sectionCulls, "RM-37 StaticMeshActor2583 keeps the actor winding on its two bark and three TreatAsTwoSided leaf sections")
+      .toEqual(["clockwise", "clockwise", "clockwise", "clockwise", "clockwise"]);
     mkdirSync(evidenceFolder, { recursive: true });
     await page.screenshot({ path: resolve(evidenceFolder, "world-static-mesh-materials-20_21-desktop.png") });
     writeFileSync(resolve(evidenceFolder, "world-static-mesh-materials-20_21-inspection.json"), JSON.stringify(slots, null, 2));

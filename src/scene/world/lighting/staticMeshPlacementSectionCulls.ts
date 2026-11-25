@@ -1,9 +1,9 @@
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import type { NativeMaterialInspection } from "../../../materials/ue2/babylon/material";
 import { materialRequiresSortingUntracedReason } from "../../../materials/ue2/model/blendTable";
-import type { DrawCullMode, SceneCullMode } from "../../../shared/drawCullMode";
+import { passCullMode, type DrawCullMode } from "../../../shared/drawCullMode";
 import { nativeMatrixDeterminant } from "../bspVisibility/core/nativeViewFrustum";
-import { staticMeshActorCullMode, staticMeshSectionCulls, type StaticMeshSectionPass } from "../staticMeshSectionCull";
+import { staticMeshActorCullMode, staticMeshSectionDraws, type StaticMeshSectionPass } from "../staticMeshSectionCull";
 import { gltfPrimitiveOf } from "./staticMeshGltfPrimitives";
 
 export const staticMeshActorSortCenterUntracedReason = "static-mesh-actor-sort-center-untraced";
@@ -44,9 +44,9 @@ function isolatedCulls(sections: readonly StaticMeshPlacementSection[], reason: 
   return { sectionsWithoutCulling: sections.map(section => section.pass?.passTwoSided ?? false), meshesInheritingNoCulling: new Set(), reason };
 }
 
-function sectionsDrawingWithoutCulling(actorCull: SceneCullMode, passes: readonly StaticMeshSectionPass[], withinSortedDistance: boolean): boolean[] {
+function sectionsDrawingWithoutCulling(passes: readonly StaticMeshSectionPass[], withinSortedDistance: boolean): boolean[] {
   const withoutCulling = passes.map(() => false);
-  for (const draw of staticMeshSectionCulls(actorCull, passes, withinSortedDistance)) withoutCulling[draw.section] = draw.cull === "none";
+  for (const draw of staticMeshSectionDraws(passes, withinSortedDistance)) withoutCulling[draw.section] = draw.withoutCulling;
   return withoutCulling;
 }
 
@@ -54,24 +54,24 @@ function sortingTraced(passes: readonly StaticMeshSlotPass[]): passes is readonl
   return passes.every(pass => pass.requiresSorting !== null);
 }
 
-function nearOrderReason(actorCull: SceneCullMode, passes: readonly StaticMeshSlotPass[], farOrder: readonly boolean[]): string | null {
+function nearOrderReason(passes: readonly StaticMeshSlotPass[], farOrder: readonly boolean[]): string | null {
   if (passes.every(pass => pass.passTwoSided) || passes.every(pass => !pass.passTwoSided)) return null;
   if (!sortingTraced(passes)) return materialRequiresSortingUntracedReason;
-  const nearOrder = sectionsDrawingWithoutCulling(actorCull, passes, true);
+  const nearOrder = sectionsDrawingWithoutCulling(passes, true);
   return nearOrder.every((withoutCulling, section) => withoutCulling === farOrder[section]) ? null : staticMeshActorSortCenterUntracedReason;
 }
 
-export function resolveStaticMeshPlacementCulls(sections: readonly StaticMeshPlacementSection[], actorCull: SceneCullMode): StaticMeshPlacementCulls {
+export function resolveStaticMeshPlacementCulls(sections: readonly StaticMeshPlacementSection[]): StaticMeshPlacementCulls {
   const ordered = sectionsInSubmittedOrder(sections);
   if (ordered === null) return isolatedCulls(sections, staticMeshSectionOrderUnjoinedReason);
   const passes = ordered.flatMap(section => section.pass === null ? [] : [section.pass]);
   if (passes.length !== ordered.length) return isolatedCulls(ordered, staticMeshSectionSlotUncompiledReason);
-  const farOrder = sectionsDrawingWithoutCulling(actorCull, passes.map(pass => ({ passTwoSided: pass.passTwoSided, requiresSorting: false })), false);
-  return { sectionsWithoutCulling: farOrder, reason: nearOrderReason(actorCull, passes, farOrder),
+  const farOrder = sectionsDrawingWithoutCulling(passes.map(pass => ({ passTwoSided: pass.passTwoSided, requiresSorting: false })), false);
+  return { sectionsWithoutCulling: farOrder, reason: nearOrderReason(passes, farOrder),
     meshesInheritingNoCulling: new Set(ordered.flatMap((section, index) => farOrder[index] && !passes[index]!.passTwoSided ? [section.mesh] : [])) };
 }
 
 export function staticMeshPlacementSectionCullModes(culls: StaticMeshPlacementCulls, placementMatrix: readonly number[], sceneDeterminant: number): DrawCullMode[] {
   const actorCull = staticMeshActorCullMode(sceneDeterminant, nativeMatrixDeterminant(placementMatrix));
-  return culls.sectionsWithoutCulling.map(withoutCulling => withoutCulling ? "none" : actorCull);
+  return culls.sectionsWithoutCulling.map(withoutCulling => passCullMode(actorCull, withoutCulling));
 }

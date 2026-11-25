@@ -197,7 +197,7 @@ describe("bindTileLighting", () => {
     const chunk: TileLightingBspChunk = { chunkId: "chunk-0-0", chunkOrdinal: 0, sections, nodeRanges, meshes };
     let environment = environmentAtHour(1);
     const binding = bindTileLighting({ scene, model: tileLightingModel(), sessionSeed: 1, environment: () => environment,
-      levelSeconds: () => 0, fog: () => FOG_DISABLED, visibility: null, bspAmbient: () => hourlyEnvironmentAt(13).bspAmbient, loadProgram: async () => loaded,
+      levelSeconds: () => 0, fog: () => FOG_DISABLED, visibility: null, bspAmbient: () => hourlyEnvironmentAt(13).bspAmbient, sceneCull: () => null, loadProgram: async () => loaded,
       ...inThreadLightmapRebuild() });
     await binding.addChunk(chunk);
     const pagesAtOne = binding.inspection().sections.map(section => section.page);
@@ -257,7 +257,7 @@ describe("bindTileLighting", () => {
     const meshes = convertedMeshes(scene, loaded.materialId);
     const model = tileLightingModel();
     const binding = bindTileLighting({ scene, model, sessionSeed: 1, environment: () => environmentAtHour(13),
-      levelSeconds: () => 0, fog: () => FOG_DISABLED, visibility: null, bspAmbient: () => hourlyEnvironmentAt(13).bspAmbient, loadProgram: async () => loaded,
+      levelSeconds: () => 0, fog: () => FOG_DISABLED, visibility: null, bspAmbient: () => hourlyEnvironmentAt(13).bspAmbient, sceneCull: () => null, loadProgram: async () => loaded,
       ...inThreadLightmapRebuild() });
     await binding.addChunk({ chunkId: "chunk-0-0", chunkOrdinal: 0, sections, nodeRanges, meshes });
     const lightmap = meshes[0]!.material!.getActiveTextures().find(texture => texture.name === "Tile lightmap page 4")!;
@@ -294,7 +294,7 @@ describe("bindTileLighting", () => {
     const originalMaterials = meshes.map(mesh => mesh.material);
     let releaseProgram: (() => void) | null = null;
     const binding = bindTileLighting({ scene, model: tileLightingModel(), sessionSeed: 1,
-      environment: () => environmentAtHour(1), levelSeconds: () => 0, fog: () => FOG_DISABLED, visibility: null, bspAmbient: () => hourlyEnvironmentAt(1).bspAmbient,
+      environment: () => environmentAtHour(1), levelSeconds: () => 0, fog: () => FOG_DISABLED, visibility: null, bspAmbient: () => hourlyEnvironmentAt(1).bspAmbient, sceneCull: () => null,
       loadProgram: (_materialId, signal) => new Promise((_resolve, reject) => { releaseProgram = () => reject(signal.reason); }), ...inThreadLightmapRebuild() });
     const adding = binding.addChunk({ chunkId: "chunk-0-0", chunkOrdinal: 0, sections, nodeRanges, meshes });
     await vi.waitFor(() => expect(releaseProgram).not.toBeNull());

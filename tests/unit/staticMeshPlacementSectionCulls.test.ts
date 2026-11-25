@@ -32,34 +32,33 @@ describe("static mesh placement section culls", () => {
 
   it("orders sections by glTF primitive and lets a later one-sided section inherit no culling after a TwoSided pass", () => {
     const [opaque, twoSided, later] = [sectionMesh(2), sectionMesh(0), sectionMesh(1)];
-    const culls = resolveStaticMeshPlacementCulls([{ mesh: opaque, pass: pass(false) }, { mesh: twoSided, pass: pass(true) }, { mesh: later, pass: pass(false) }],
-      "clockwise");
+    const culls = resolveStaticMeshPlacementCulls([{ mesh: opaque, pass: pass(false) }, { mesh: twoSided, pass: pass(true) }, { mesh: later, pass: pass(false) }]);
     expect(culls).toEqual({ sectionsWithoutCulling: [true, true, true], meshesInheritingNoCulling: new Set([later, opaque]), reason: null });
   });
 
   it("names the untraced actor sort center when a near camera would change which sections inherit no culling", () => {
-    const culls = resolveStaticMeshPlacementCulls([{ mesh: sectionMesh(0), pass: pass(true, true) }, { mesh: sectionMesh(1), pass: pass(false) }], "clockwise");
+    const culls = resolveStaticMeshPlacementCulls([{ mesh: sectionMesh(0), pass: pass(true, true) }, { mesh: sectionMesh(1), pass: pass(false) }]);
     expect(culls.reason).toBe(staticMeshActorSortCenterUntracedReason);
     expect(culls.sectionsWithoutCulling).toEqual([true, true]);
   });
 
   it("names the untraced RequiresSorting only when the order could change a cull", () => {
     const mixed = [{ mesh: sectionMesh(0), pass: pass(true, null) }, { mesh: sectionMesh(1), pass: pass(false) }];
-    expect(resolveStaticMeshPlacementCulls(mixed, "clockwise").reason).toBe(materialRequiresSortingUntracedReason);
+    expect(resolveStaticMeshPlacementCulls(mixed).reason).toBe(materialRequiresSortingUntracedReason);
     const oneSided = [{ mesh: sectionMesh(0), pass: pass(false, null) }, { mesh: sectionMesh(1), pass: pass(false) }];
-    expect(resolveStaticMeshPlacementCulls(oneSided, "clockwise").reason).toBeNull();
+    expect(resolveStaticMeshPlacementCulls(oneSided).reason).toBeNull();
   });
 
   it("keeps each section on its own pass cull and names why when the section order or a slot pass is unknown", () => {
-    const unjoined = resolveStaticMeshPlacementCulls([{ mesh: sectionMesh(null), pass: pass(true) }, { mesh: sectionMesh(1), pass: pass(false) }], "clockwise");
+    const unjoined = resolveStaticMeshPlacementCulls([{ mesh: sectionMesh(null), pass: pass(true) }, { mesh: sectionMesh(1), pass: pass(false) }]);
     expect(unjoined).toEqual({ sectionsWithoutCulling: [true, false], meshesInheritingNoCulling: new Set(), reason: staticMeshSectionOrderUnjoinedReason });
-    const uncompiled = resolveStaticMeshPlacementCulls([{ mesh: sectionMesh(0), pass: pass(true) }, { mesh: sectionMesh(1), pass: null }], "clockwise");
+    const uncompiled = resolveStaticMeshPlacementCulls([{ mesh: sectionMesh(0), pass: pass(true) }, { mesh: sectionMesh(1), pass: null }]);
     expect(uncompiled).toEqual({ sectionsWithoutCulling: [true, false], meshesInheritingNoCulling: new Set(), reason: staticMeshSectionSlotUncompiledReason });
-    expect(resolveStaticMeshPlacementCulls([{ mesh: sectionMesh(null), pass: pass(false) }], "clockwise").reason).toBeNull();
+    expect(resolveStaticMeshPlacementCulls([{ mesh: sectionMesh(null), pass: pass(false) }]).reason).toBeNull();
   });
 
   it("reports the native cull of each section from the scene and the placement matrix determinants", () => {
-    const culls = resolveStaticMeshPlacementCulls([{ mesh: sectionMesh(0), pass: pass(false) }, { mesh: sectionMesh(1), pass: pass(true) }], "clockwise");
+    const culls = resolveStaticMeshPlacementCulls([{ mesh: sectionMesh(0), pass: pass(false) }, { mesh: sectionMesh(1), pass: pass(true) }]);
     expect(staticMeshPlacementSectionCullModes(culls, identityMatrix, 1)).toEqual(["clockwise", "none"]);
     expect(staticMeshPlacementSectionCullModes(culls, mirroredMatrix, 1)).toEqual(["counter-clockwise", "none"]);
     expect(staticMeshPlacementSectionCullModes(culls, mirroredMatrix, -1)).toEqual(["clockwise", "none"]);

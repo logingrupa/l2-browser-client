@@ -15,6 +15,7 @@ import type { LoadedNativeMaterial } from "../../src/materials/ue2/babylon/loadN
 import { sunDiffuseUniformName, sunDirectionUniformName } from "../../src/materials/ue2/babylon/fragmentChain";
 import { FOG_DISABLED, hardwareLightDiffuseAttributeName, hardwareSunNormalAttributeName, instanceColourAttributeName } from "../../src/materials/ue2/babylon/material";
 import type { StaticMeshHardwareLighting } from "../../src/scene/world/lighting/bindStaticMeshHardwareLighting";
+import { materialRequiresSortingUntracedReason } from "../../src/materials/ue2/model/blendTable";
 import { parseMaterialProgram } from "../../src/materials/ue2/model/materialProgram";
 import { compileMaterialStagePlan } from "../../src/materials/ue2/model/stagePlan";
 import {
@@ -27,7 +28,9 @@ import type { StagedLightingInput } from "../../src/scene/world/lighting/stagedL
 import { parseStaticMeshVertexStreams, type StaticMeshVertexStreams } from "../../src/scene/world/lighting/loadStaticMeshVertexStreams";
 import type { NativeTileChunkPlacement } from "../../src/scene/world/nativeTileChunkManifest";
 import { parseStaticMeshMaterialsListing } from "../../src/scene/world/staticMeshLibraryMaterials";
-import { swatchTexturePng, syntheticSwatchProgram, textureImageFor } from "../support/materialProgramFixture";
+import {
+  enumValue, field, nodeReference, programOf, reviewedNode, swatchTextureNode, swatchTexturePng, syntheticSwatchProgram, textureImageFor, type FixtureProgram,
+} from "../support/materialProgramFixture";
 import { maskBytes, readStaticMeshLightingFixtures, type StaticMeshLightingFixture } from "../support/staticMeshLightingFixtures";
 import { rebuildEnvironmentAtHourSix } from "../support/lightmapRebuildFixture";
 import {
@@ -47,9 +50,10 @@ const programSha256 = "a".repeat(64);
 const sidecarSha256 = "d".repeat(64);
 const slotObject = "cruma_s.f_04_material";
 const swatchImage = textureImageFor(swatchTexturePng());
-const parsedListing = parseStaticMeshMaterialsListing({ kind: "native-tile-static-mesh-materials", schemaVersion: 1, tileId: "20_21",
-  materials: [{ sourceObject: slotObject, program: { directory: `native-materials/${programSha256}`, programSha256 }, rootPorted: true, gapReasons: [] }],
-  files: { [`${programSha256}/program.json`]: { sha256: programSha256, bytes: 10 } } }, "20_21");
+const listingOf = (slots: readonly (readonly [string, string])[]) => parseStaticMeshMaterialsListing({ kind: "native-tile-static-mesh-materials", schemaVersion: 1,
+  tileId: "20_21", materials: slots.map(([sourceObject, sha256]) => ({ sourceObject, program: { directory: `native-materials/${sha256}`, programSha256: sha256 },
+    rootPorted: true, gapReasons: [] })), files: Object.fromEntries(slots.map(([, sha256]) => [`${sha256}/program.json`, { sha256, bytes: 10 }])) }, "20_21");
+const parsedListing = listingOf([[slotObject, programSha256]]);
 const releases: (() => void)[] = [];
 const rm20 = readStaticMeshAmbientFixtures();
 type ActorAmbients = StagedLightingInput<ReadonlyMap<number, StaticMeshActorAmbientResult>>;
@@ -59,11 +63,12 @@ const rm20ActorAmbient = (fixture: StaticMeshAmbientFixture): StaticMeshActorAmb
   ({ status: "resolved", value: { runtimeSunAffect: fixture.runtimeSunAffect, renderDataAmbient: fixture.cachedAmbientBGRA } });
 afterEach(() => { releases.splice(0).reverse().forEach(release => release()); });
 
-function pillarStreams(): StaticMeshVertexStreams {
+function pillarStreams(primitiveCount = 1): StaticMeshVertexStreams {
   return parseStaticMeshVertexStreams({ kind: "native-static-mesh-vertex-streams", schemaVersion: 3, sourceObject: pillar.meshObject,
     nativeVertexCount: pillar.vertexCount, nativePositions: pillarPositionsUnreadByDarkLights, nativeNormals: pillar.nativeNormals, primary: { bgraHex: pillar.primaryColoursHex, revision: 0 },
     alternate: { bgraHex: pillar.alternateColoursHex, revision: 0 }, selector: null, selectorGapReason: "static-mesh-colour-selector-unresolved",
-    primitives: [{ mesh: 0, primitive: 0, nativeVertices: Array.from({ length: pillar.vertexCount }, (_, vertex) => vertex) }] });
+    primitives: Array.from({ length: primitiveCount }, (_, primitive) => ({ mesh: 0, primitive,
+      nativeVertices: Array.from({ length: pillar.vertexCount }, (_, vertex) => vertex) })) });
 }
 
 function pillarList(fields: Partial<StaticMeshLightList> = {}): StaticMeshLightList {
@@ -96,13 +101,20 @@ function pillarMesh(scene: Scene, name: string, vertexCount = pillar.vertexCount
   return mesh;
 }
 
-function loadedProgram(materialId: string): LoadedNativeMaterial {
-  const program = parseMaterialProgram(JSON.parse(JSON.stringify(syntheticSwatchProgram(swatchImage))));
+function loadedProgram(materialId: string, fixtureProgram: FixtureProgram = syntheticSwatchProgram(swatchImage)): LoadedNativeMaterial {
+  const program = parseMaterialProgram(JSON.parse(JSON.stringify(fixtureProgram)));
   return { materialId, program, plan: compileMaterialStagePlan(program),
     texturePixels: new Map([[swatchImage.sha256, { width: 4, height: 4, rgba: new Uint8Array(64).fill(255) }]]), textureMipChains: new Map() };
 }
 
 type VertexStreamsLoader = ReturnType<typeof vi.fn<() => Promise<StaticMeshVertexStreams>>>;
+
+interface PillarLibrary {
+  readonly listing: ReturnType<typeof listingOf>;
+  readonly loadProgram: (materialId: string) => Promise<LoadedNativeMaterial>;
+}
+
+const pillarLibrary: PillarLibrary = { listing: parsedListing, loadProgram: async materialId => loadedProgram(materialId) };
 
 interface PillarBinding {
   readonly scene: Scene;
@@ -113,13 +125,14 @@ interface PillarBinding {
 
 function pillarBinding(list: StaticMeshLightList | null, fixture: StaticMeshLightingFixture = fixtures[0]!,
   loadVertexStreams: VertexStreamsLoader = vi.fn(async () => pillarStreams()), ordinaryLightRecords = lightRecords(),
-  actorAmbients: ActorAmbients = sunAffectedPillar, hardwareLighting: StaticMeshHardwareLighting = unstagedHardwareLighting()): PillarBinding {
+  actorAmbients: ActorAmbients = sunAffectedPillar, hardwareLighting: StaticMeshHardwareLighting = unstagedHardwareLighting(),
+  library: PillarLibrary = pillarLibrary): PillarBinding {
   const engine = new NullEngine(), scene = new Scene(engine);
   const frame = { current: frameOf(fixture) };
-  const binding = bindStaticMeshLibraryMaterials({ scene, load: { listing: parsedListing, gap: null }, sessionSeed: 3,
-    uniforms: () => ({ levelSeconds: 0, hour: fixture.hour, environmentType: 0, fog: FOG_DISABLED }), loadProgram: async materialId => loadedProgram(materialId),
+  const binding = bindStaticMeshLibraryMaterials({ scene, load: { listing: library.listing, gap: null }, sessionSeed: 3,
+    uniforms: () => ({ levelSeconds: 0, hour: fixture.hour, environmentType: 0, fog: FOG_DISABLED }), loadProgram: library.loadProgram,
     lightLists: { status: "staged", value: new Map(list === null ? [] : [[list.actorExportIndex, list]]) }, actorAmbients, ordinaryLightRecords,
-    hourlyLighting: () => frame.current, hardwareLighting, loadVertexStreams });
+    hourlyLighting: () => frame.current, sceneCull: () => null, hardwareLighting, loadVertexStreams });
   releases.push(() => { binding.dispose(); scene.dispose(); engine.dispose(); });
   return { scene, binding, frame, loadVertexStreams };
 }
@@ -148,6 +161,26 @@ describe("static mesh hourly instance colour drawn per placement (RM-10)", () =>
     await f.binding.addChunk("chunk-1-2", [staticMeshPlacementSurfacesFixture(sourceActor, exportIndex, [mesh], fields)]);
     expect(f.binding.inspection().lighting).toMatchObject({ litPlacements: 1, unlitPlacementReasons: {} });
     fixtures[0]!.vertexIndices.forEach((vertex, position) => expect(instanceColourBytes(mesh, vertex)).toEqual([...fixtureRgb(fixtures[0]!, position), 255]));
+  });
+
+  it("draws the lit one-sided section after a TwoSided section of the same placement without culling while the FinalBlend sort input stays untraced (RM-37)", async () => {
+    const twoSidedObject = "cruma_s.two_sided_leaf", twoSidedSha256 = "e".repeat(64);
+    const twoSidedProgram = programOf("Synthetic.TwoSided", [reviewedNode("Synthetic.TwoSided", "Engine.Shader", [field("Diffuse", nodeReference("Synthetic.Texture")),
+      field("OutputBlending", enumValue(0, "OB_Normal")), field("TwoSided", true)]), swatchTextureNode("Synthetic.Texture", swatchImage)]);
+    const f = pillarBinding(pillarList(), fixtures[0]!, vi.fn(async () => pillarStreams(2)), undefined, undefined, undefined,
+      { listing: listingOf([[slotObject, programSha256], [twoSidedObject, twoSidedSha256]]),
+        loadProgram: async materialId => materialId === twoSidedSha256 ? loadedProgram(materialId, twoSidedProgram) : loadedProgram(materialId) });
+    const twoSidedMesh = pillarMesh(f.scene, "two-sided leaf"), laterMesh = pillarMesh(f.scene, "later bark"), aloneMesh = pillarMesh(f.scene, "lone bark");
+    twoSidedMesh.material!.metadata = { gltf: { extras: { nativeSectionIndex: 0, nativeSourceReference: twoSidedObject } } };
+    laterMesh._internalMetadata = { gltf: { pointers: ["/meshes/0/primitives/1"] } };
+    const { sourceActor, exportIndex, fields } = pillarPlacement();
+    await f.binding.addChunk("chunk-1-2", [staticMeshPlacementSurfacesFixture(sourceActor, exportIndex, [laterMesh, twoSidedMesh], fields),
+      staticMeshPlacementSurfacesFixture("20_21.StaticMeshActor2068", exportIndex, [aloneMesh], fields)]);
+    expect(f.binding.inspection().lighting).toMatchObject({ litPlacements: 2, litMeshes: 3, unlitPlacementReasons: {} });
+    expect([twoSidedMesh, laterMesh, aloneMesh].map(mesh => mesh.material?.backFaceCulling)).toEqual([false, false, true]);
+    expect(laterMesh.material).not.toBe(aloneMesh.material);
+    expect(f.binding.inspection().placementCulls).toEqual([{ sourceActor, exportIndex, sectionCulls: null, reason: materialRequiresSortingUntracedReason },
+      { sourceActor: "20_21.StaticMeshActor2068", exportIndex, sectionCulls: null, reason: null }]);
   });
 
   it("names the unstaged hardware receivers on the probe and draws a zero hardware light diffuse", async () => {
