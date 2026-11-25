@@ -10,6 +10,7 @@ import {
 	NATIVE_STORE_FIXTURE_NAME,
 	NATIVE_STORE_PATH_PATTERN,
 	createNativeStoreRequestHandler,
+	nativeStoreCacheControl,
 	nativeStoreContentType,
 	nativeStoreRequestPath,
 	nativeStoreRootFromEnvironment,
@@ -254,6 +255,27 @@ describe("native store request handler", () => {
 		const sharedAnswer = await rawRequest(server, "GET", `/l2/${sharedOnlySha256}/asset.l2asset`);
 		expect([sharedAnswer.status, sharedAnswer.headers["x-native-store-source"]]).toEqual([200, "shared"]);
 		expect([...sharedAnswer.body]).toEqual([9, 8, 7]);
+	});
+
+	it("lets the browser keep files under a top-level hash folder and revalidates everything else", async () => {
+		const immutable = "public, max-age=31536000, immutable";
+		const archive = await rawRequest(server, "GET", `/l2/${archiveSha256}/asset.l2asset`);
+		const archiveRange = await rawRequest(server, "GET", `/l2/${archiveSha256}/asset.l2asset`, { Range: "bytes=0-1" });
+		const archiveHead = await rawRequest(server, "HEAD", `/l2/${sharedOnlySha256}/asset.l2asset`);
+		expect([archive.headers["cache-control"], archiveRange.headers["cache-control"], archiveHead.headers["cache-control"]]).toEqual([immutable, immutable, immutable]);
+		expect((await rawRequest(server, "GET", musicTrackPath)).headers["cache-control"]).toBe("no-store");
+		expect((await rawRequest(server, "GET", `/l2/${"c".repeat(64)}/asset.l2asset`)).headers["cache-control"]).toBe("no-store");
+	});
+
+	it("marks only paths inside a top-level 64-hex folder as content addressed", () => {
+		expect(nativeStoreCacheControl(`${"a".repeat(64)}/asset.l2asset`)).toBe("public, max-age=31536000, immutable");
+		expect(nativeStoreCacheControl(`${"a".repeat(64)}/models/x/asset.json`)).toBe("public, max-age=31536000, immutable");
+		expect(nativeStoreCacheControl("a".repeat(64))).toBe("no-store");
+		expect(nativeStoreCacheControl(`${"A".repeat(64)}/asset.l2asset`)).toBe("no-store");
+		expect(nativeStoreCacheControl(`${"a".repeat(63)}/asset.l2asset`)).toBe("no-store");
+		expect(nativeStoreCacheControl(`world-audio/${"d".repeat(64)}/track.ogg`)).toBe("no-store");
+		expect(nativeStoreCacheControl("catalog.json")).toBe("no-store");
+		expect(nativeStoreCacheControl("coverage.json")).toBe("no-store");
 	});
 
 	it("answers 404 for a path in neither store", async () => {

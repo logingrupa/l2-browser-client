@@ -25,6 +25,7 @@ const sharedStoreFolder = "public/l2";
 const storeCatalogFileName = "catalog.json";
 const laneOnlyCoverageFileName = "coverage.json";
 const sha256Pattern = /^[0-9a-f]{64}$/;
+const contentAddressedCacheControl = "public, max-age=31536000, immutable";
 const nativeStoreContentTypes: Readonly<Record<string, string>> = {
 	".json": "application/json",
 	".glb": "model/gltf-binary",
@@ -246,11 +247,16 @@ function answerWithStatus(response: ServerResponse, statusCode: number, reason =
 	response.end(reason);
 }
 
+export function nativeStoreCacheControl(relativePath: string): string {
+	const firstSegment = relativePath.split("/", 1)[0] ?? "";
+	return relativePath.includes("/") && sha256Pattern.test(firstSegment) ? contentAddressedCacheControl : "no-store";
+}
+
 function sendNativeStoreBody(request: IncomingMessage, response: ServerResponse, source: NativeStoreSource, fileName: string, size: number,
-	writeBody: (servedRange: SingleByteRange) => void): void {
+	cacheControl: string, writeBody: (servedRange: SingleByteRange) => void): void {
 	response.setHeader("Content-Type", nativeStoreContentType(fileName));
 	response.setHeader("Accept-Ranges", "bytes");
-	response.setHeader("Cache-Control", "no-store");
+	response.setHeader("Cache-Control", cacheControl);
 	response.setHeader(NATIVE_STORE_SOURCE_HEADER, source);
 	const byteRange = parseSingleByteRange(request.headers.range, size);
 	if (byteRange === "unsatisfiable") {
@@ -270,8 +276,8 @@ function sendNativeStoreBody(request: IncomingMessage, response: ServerResponse,
 	writeBody(servedRange);
 }
 
-function sendNativeStoreFile(request: IncomingMessage, response: ServerResponse, nativeStoreFile: NativeStoreFile): void {
-	sendNativeStoreBody(request, response, nativeStoreFile.source, nativeStoreFile.filePath, nativeStoreFile.size, (servedRange) => {
+function sendNativeStoreFile(request: IncomingMessage, response: ServerResponse, nativeStoreFile: NativeStoreFile, relativePath: string): void {
+	sendNativeStoreBody(request, response, nativeStoreFile.source, nativeStoreFile.filePath, nativeStoreFile.size, nativeStoreCacheControl(relativePath), (servedRange) => {
 		createReadStream(nativeStoreFile.filePath, servedRange)
 			.on("error", (error) => response.destroy(error))
 			.pipe(response);
@@ -292,7 +298,7 @@ async function sendServedNativeCatalog(request: IncomingMessage, response: Serve
 	}
 	const { bytes } = servedCatalog;
 	response.setHeader(NATIVE_STORE_LANE_CATALOG_SHA256_HEADER, servedCatalog.laneCatalogSha256);
-	sendNativeStoreBody(request, response, servedCatalog.source, storeCatalogFileName, bytes.length,
+	sendNativeStoreBody(request, response, servedCatalog.source, storeCatalogFileName, bytes.length, "no-store",
 		(servedRange) => response.end(bytes.subarray(servedRange.start, servedRange.end + 1)));
 }
 
@@ -322,7 +328,7 @@ export function createNativeStoreRequestHandler(nativeStoreRoot: NativeStoreRoot
 			answerWithStatus(response, 404);
 			return;
 		}
-		sendNativeStoreFile(request, response, nativeStoreFile);
+		sendNativeStoreFile(request, response, nativeStoreFile, relativePath);
 	};
 }
 
