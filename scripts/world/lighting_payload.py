@@ -45,7 +45,7 @@ def lightmap_page_hours(page):
 
 def node_range_lightmap_uvs(package, lightmaps, node, node_range):
     node_uvs = node_lightmap_uvs(package, lightmaps, node)
-    if node_range['vertexSources'] is None:
+    if 'vertexSources' not in node_range:
         return tuple(node_uvs)
     return tuple(blended_vertex_values(node_uvs, node_range['vertexSources']))
 

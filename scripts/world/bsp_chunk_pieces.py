@@ -114,7 +114,7 @@ def triangles_in_cell(points, drawn_corners, cell):
 
 
 def axis_cell_bounds(rectangles, axis):
-    return [-math.inf, *sorted({bound for rectangle in rectangles for bound in (rectangle.minimum[axis], rectangle.maximum[axis])}), math.inf]
+    return sorted({-math.inf, math.inf, *(bound for rectangle in rectangles for bound in (rectangle.minimum[axis], rectangle.maximum[axis]))})
 
 
 def cell_is_covered(rectangles, minimum, maximum):
@@ -122,12 +122,21 @@ def cell_is_covered(rectangles, minimum, maximum):
                for rectangle in rectangles)
 
 
+def rectangle_owning_past_grid_edges(rectangle, grid_minimum, grid_maximum):
+    minimum = tuple(-math.inf if rectangle.minimum[axis] == grid_minimum[axis] else rectangle.minimum[axis] for axis in HORIZONTAL_AXES)
+    maximum = tuple(math.inf if rectangle.maximum[axis] == grid_maximum[axis] else rectangle.maximum[axis] for axis in HORIZONTAL_AXES)
+    return rectangle._replace(minimum=minimum, maximum=maximum)
+
+
 def chunk_grid(rectangles):
+    grid_minimum = tuple(min(rectangle.minimum[axis] for rectangle in rectangles) for axis in HORIZONTAL_AXES)
+    grid_maximum = tuple(max(rectangle.maximum[axis] for rectangle in rectangles) for axis in HORIZONTAL_AXES)
+    owning_rectangles = [rectangle_owning_past_grid_edges(rectangle, grid_minimum, grid_maximum) for rectangle in rectangles]
     x_bounds, y_bounds = axis_cell_bounds(rectangles, 0), axis_cell_bounds(rectangles, 1)
     uncovered = [GridCell((x_low, y_low), (x_high, y_high))
                  for x_low, x_high in zip(x_bounds, x_bounds[1:]) for y_low, y_high in zip(y_bounds, y_bounds[1:])
-                 if not cell_is_covered(rectangles, (x_low, y_low), (x_high, y_high))]
-    return ChunkGrid(list(rectangles), uncovered)
+                 if not cell_is_covered(owning_rectangles, (x_low, y_low), (x_high, y_high))]
+    return ChunkGrid(owning_rectangles, uncovered)
 
 
 def clip_node_to_chunk_grid(node, points, grid):

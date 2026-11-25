@@ -20,7 +20,7 @@ from world.bsp_chunk_geometry import (BspPolyFlags, BspSurfaceMaterial, build_ch
                                       load_bsp_poly_flags)
 from world.bsp_chunk_pieces import whole_node_piece
 from world.bsp_material_mapping_size import MaterialMappingSize
-from world.bsp_step import BSP_STEP_ALGORITHM_VERSION, BspGapRows, chunk_grid_pieces, drawable_nodes, sealed_bsp_chunks
+from world.bsp_step import BSP_STEP_ALGORITHM_VERSION, BspGapRows, chunk_grid_pieces, sealed_bsp_chunks
 from world.level_model import LevelModelLayoutError, LevelModelRangeError, read_level_model, require_level_model_ranges
 from world.raw_map_step import read_tile_map_lock_record
 from world.static_placement_plan import ChunkRectangle
@@ -34,6 +34,7 @@ FLAGS = BspPolyFlags(visual_skip_mask=0x1 | 0x80 | 0x04000000, unlit_mask=0x0040
 MATERIAL = 'SyntheticTextures.Floor'
 OTHER_MATERIAL = 'syntheticTextures.Alpha'
 RECTANGLES = [ChunkRectangle('chunk-0-0', (0.0, 0.0), (1024.0, 1024.0)), ChunkRectangle('chunk-1-0', (1024.0, 0.0), (2048.0, 1024.0))]
+NOTCHED_RECTANGLES = [*RECTANGLES, ChunkRectangle('chunk-0-1', (0.0, 1024.0), (1024.0, 2048.0))]
 REFERENCE_CLIENT = Path('E:/Lineage2-client')
 ORACLE_PATH = ROOT / 'recipes/world/oracle/20_20/expected.json'
 SERVED_STORE = ROOT / 'public' / 'l2'
@@ -126,9 +127,8 @@ class BspSectionTests(unittest.TestCase):
         glb, section_records, node_ranges, triangles = chunk_bsp_glb(model, 'chunk-0-0', sections, {MATERIAL: textured(MATERIAL)})
         document = glb_document(glb)
         self.assertEqual(document['extras']['nativeBspSections'], section_records)
-        self.assertEqual(document['extras']['nativeBspNodeRanges'], [{field: entry[field] for field in ('node', 'primitive', 'firstIndex', 'indexCount')}
-                                                                     for entry in node_ranges])
-        self.assertEqual([entry['vertexSources'] for entry in node_ranges], [None] * 3)
+        self.assertEqual(document['extras']['nativeBspNodeRanges'], node_ranges)
+        self.assertEqual({tuple(entry) for entry in node_ranges}, {('node', 'primitive', 'firstIndex', 'indexCount')})
         self.assertEqual(sorted(entry['node'] for entry in node_ranges), [0, 1, 2])
         self.assertEqual(triangles, 2 + 3 + 2)
         for primitive, mesh in enumerate(document['meshes']):
@@ -180,12 +180,22 @@ class BspNodeGapRowTests(unittest.TestCase):
     def gaps(self):
         return BspGapRows(TILE_ID, SOURCE_IDENTITY, EVIDENCE)
 
-    def test_a_node_outside_every_chunk_rectangle_is_a_gap_row_naming_its_brush_actor(self):
-        model = build_synthetic_level_model([synthetic_polygon(square_points(100, 0, 10)), synthetic_polygon(square_points(5000, 0, 10), actor=3)])
+    def test_a_node_past_the_outer_grid_edges_draws_whole_in_the_edge_chunk_with_no_gap_row(self):
+        model = build_synthetic_level_model([synthetic_polygon(square_points(-500, -500, 10)), synthetic_polygon(square_points(5000, 3000, 10), actor=3)])
         gaps = self.gaps()
-        self.assertEqual(chunk_grid_pieces(model, self.package, [0, 1], RECTANGLES, gaps), {'chunk-0-0': whole_pieces([0]), 'chunk-1-0': []})
-        self.assertEqual([(row['status'], row['reason'], row['sourceIdentity']) for row in gaps.rows()],
-                         [('gap', 'bsp-node-outside-chunk-grid', {**SOURCE_IDENTITY, 'object': '00_00.Brush9'})])
+        self.assertEqual(chunk_grid_pieces(model, self.package, [0, 1], RECTANGLES, gaps), {'chunk-0-0': whole_pieces([0]), 'chunk-1-0': whole_pieces([1])})
+        self.assertEqual(gaps.rows(), [])
+
+    def test_a_node_in_a_notch_no_chunk_owns_is_a_gap_row_and_only_a_node_with_pieces_gets_the_winding_check(self):
+        model = build_synthetic_level_model([synthetic_polygon(square_points(1500, 1500, 10), actor=3), synthetic_polygon(square_points(1000, 1500, 100))])
+        for node in model.nodes:
+            node.plane = tuple(-component for component in node.plane)
+        gaps = self.gaps()
+        self.assertEqual(chunk_grid_pieces(model, self.package, [0, 1], NOTCHED_RECTANGLES, gaps), {'chunk-0-0': [], 'chunk-1-0': [], 'chunk-0-1': []})
+        self.assertEqual([(row['status'], row['reason'], row['sourceIdentity']['object']) for row in gaps.rows()],
+                         [('gap', 'bsp-node-outside-chunk-grid', '00_00.Brush7'),
+                          ('failed', 'decode-failed:BspPolygonError:node 1 polygon winding is reversed or degenerate against its stored plane', '00_00.Brush7'),
+                          ('gap', 'bsp-node-outside-chunk-grid', '00_00.Brush9')])
 
     def test_a_reversed_or_edge_on_winding_drops_the_node_with_a_failed_row_naming_its_brush_actor(self):
         polygons = [synthetic_polygon(square_points(0, 0, 10)), synthetic_polygon(square_points(20, 0, 10), actor=3),
@@ -194,7 +204,7 @@ class BspNodeGapRowTests(unittest.TestCase):
         model.nodes[1].plane = tuple(-component for component in model.nodes[1].plane)
         model.nodes[2].plane = (1.0, 0.0, 0.0, 0.0)
         gaps = self.gaps()
-        self.assertEqual(drawable_nodes(model, self.package, [0, 1, 2], gaps), [0])
+        self.assertEqual(chunk_grid_pieces(model, self.package, [0, 1, 2], RECTANGLES, gaps), {'chunk-0-0': whole_pieces([0]), 'chunk-1-0': []})
         self.assertEqual([(row['status'], row['reason'], row['sourceIdentity']) for row in gaps.rows()],
                          [('failed', 'decode-failed:BspPolygonError:node 2 polygon winding is reversed or degenerate against its stored plane',
                            {**SOURCE_IDENTITY, 'object': '00_00.Brush7'}),

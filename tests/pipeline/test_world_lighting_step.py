@@ -45,7 +45,7 @@ RAW_TERRAIN_RECORD = {'id': 'TerrainInfo0', 'height': {'source': {'package': 'te
 
 
 def node_range(node, first_index):
-    return {'chunk': 0, 'node': node, 'primitive': 0, 'firstIndex': first_index, 'indexCount': 6, 'vertexSources': None}
+    return {'chunk': 0, 'node': node, 'primitive': 0, 'firstIndex': first_index, 'indexCount': 6}
 
 
 def three_surface_lightmaps(section_texture=0, front_zones=(0, 0, 0)):

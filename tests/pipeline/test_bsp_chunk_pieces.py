@@ -47,6 +47,12 @@ def piece_area(piece):
     return sum(abs(newell_normal([vertex.position for vertex in triangle.vertices])[2]) / 2 for triangle in piece.triangles)
 
 
+def tile_clamped_rectangle(rectangle):
+    tile_maximum = tuple(minimum + TILE_EDGE for minimum in TILE_MINIMUM)
+    return rectangle.minimum, tuple(tile_maximum[axis] if rectangle.maximum[axis] == TILE_MINIMUM[axis] + CHUNK_EDGE * CHUNKS_PER_EDGE
+                                    else rectangle.maximum[axis] for axis in range(2))
+
+
 class SeaQuadPieceTests(unittest.TestCase):
     def setUp(self):
         self.rectangles = sea_grid_rectangles()
@@ -58,21 +64,22 @@ class SeaQuadPieceTests(unittest.TestCase):
         self.assertEqual({piece.node for piece in self.clip.pieces.values()}, {0})
         self.assertTrue(all(piece.triangles is not None for piece in self.clip.pieces.values()))
 
-    def test_the_pieces_tile_the_grid_part_of_the_quad_at_the_chunk_corners(self):
+    def test_the_pieces_tile_the_quad_at_the_chunk_corners_and_the_edge_chunks_reach_the_tile_edge(self):
         for rectangle in self.rectangles:
             piece = self.clip.pieces[rectangle.chunk_id]
-            corners = {(x, y, SEA_HEIGHT) for x in (rectangle.minimum[0], rectangle.maximum[0]) for y in (rectangle.minimum[1], rectangle.maximum[1])}
+            minimum, maximum = tile_clamped_rectangle(rectangle)
+            corners = {(x, y, SEA_HEIGHT) for x in (minimum[0], maximum[0]) for y in (minimum[1], maximum[1])}
             self.assertEqual(set(piece_positions(piece)), corners, rectangle.chunk_id)
-            self.assertEqual(piece_area(piece), CHUNK_EDGE * CHUNK_EDGE, rectangle.chunk_id)
-        self.assertEqual(sum(piece_area(piece) for piece in self.clip.pieces.values()), (CHUNK_EDGE * CHUNKS_PER_EDGE) ** 2)
+            self.assertEqual(piece_area(piece), (maximum[0] - minimum[0]) * (maximum[1] - minimum[1]), rectangle.chunk_id)
+        self.assertEqual(sum(piece_area(piece) for piece in self.clip.pieces.values()), TILE_EDGE * TILE_EDGE)
 
-    def test_the_sea_strip_outside_the_chunk_grid_keeps_one_named_gap_row(self):
-        self.assertTrue(self.clip.outside_grid)
+    def test_the_edge_chunks_own_the_seam_strip_past_the_chunk_grid_so_the_sea_has_no_gap_row(self):
+        self.assertFalse(self.clip.outside_grid)
+        self.assertEqual(chunk_grid(self.rectangles).uncovered_cells, [])
         gaps = BspGapRows(TILE_ID, SOURCE_IDENTITY, EVIDENCE)
         pieces_by_chunk = chunk_grid_pieces(self.model, SimpleNamespace(object_name=lambda reference: '00_00.Brush8'), [0], self.rectangles, gaps)
         self.assertEqual(sum(len(pieces) for pieces in pieces_by_chunk.values()), CHUNKS_PER_EDGE * CHUNKS_PER_EDGE)
-        self.assertEqual([(row['status'], row['reason'], row['sourceIdentity']['object']) for row in gaps.rows()],
-                         [('gap', 'bsp-node-outside-chunk-grid', '00_00.Brush8')])
+        self.assertEqual(gaps.rows(), [])
 
     def test_each_chunk_glb_draws_its_piece_as_one_range_of_the_node_with_vertex_sources(self):
         for rectangle in self.rectangles:

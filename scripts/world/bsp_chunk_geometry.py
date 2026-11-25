@@ -191,8 +191,8 @@ def section_geometry(model, section, material, primitive, node_ranges):
             normals.append([f32(node.plane[axis]) for axis in SOURCE_FRAME_AXIS_ORDER])
         if vertex_uvs is not None:
             uvs.extend(vertex_uvs)
-        node_ranges.append({'node': piece.node, 'primitive': primitive, 'firstIndex': first_index, 'indexCount': len(indices) - first_index,
-                            'vertexSources': vertex_sources})
+        node_range = {'node': piece.node, 'primitive': primitive, 'firstIndex': first_index, 'indexCount': len(indices) - first_index}
+        node_ranges.append(node_range if vertex_sources is None else {**node_range, 'vertexSources': vertex_sources})
     return positions, normals, uvs, indices
 
 

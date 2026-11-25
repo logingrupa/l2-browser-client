@@ -107,27 +107,25 @@ def node_brush_actor_name(model, package, index):
     return package.object_name(model.surfs[model.nodes[index].i_surf].actor)
 
 
-def drawable_nodes(model, package, node_indices, gaps):
-    kept = []
-    for index in node_indices:
-        node = model.nodes[index]
-        try:
-            fan_triangle_indices(node_source_polygon(model, node), node.plane[:3], 0, index)
-        except BspPolygonError as error:
-            gaps.add(FAILED_STATUS, conversion_failure_reason(error), node_brush_actor_name(model, package, index))
-            continue
-        kept.append(index)
-    return kept
+def has_drawable_winding(model, package, index, gaps):
+    node = model.nodes[index]
+    try:
+        fan_triangle_indices(node_source_polygon(model, node), node.plane[:3], 0, index)
+    except BspPolygonError as error:
+        gaps.add(FAILED_STATUS, conversion_failure_reason(error), node_brush_actor_name(model, package, index))
+        return False
+    return True
 
 
 def chunk_grid_pieces(model, package, node_indices, rectangles, gaps):
     grid, pieces_by_chunk = chunk_grid(rectangles), {rectangle.chunk_id: [] for rectangle in rectangles}
     for index in node_indices:
         clip = clip_node_to_chunk_grid(index, node_source_polygon(model, model.nodes[index]), grid)
-        for chunk_id, piece in clip.pieces.items():
-            pieces_by_chunk[chunk_id].append(piece)
         if clip.outside_grid:
             gaps.add(GAP_STATUS, BSP_NODE_OUTSIDE_CHUNK_GRID_REASON, node_brush_actor_name(model, package, index))
+        if clip.pieces and has_drawable_winding(model, package, index, gaps):
+            for chunk_id, piece in clip.pieces.items():
+                pieces_by_chunk[chunk_id].append(piece)
     return pieces_by_chunk
 
 
@@ -206,7 +204,7 @@ def run_bsp_step(project_root, client_root, tile_id):
     gaps, flags, sky_zones = BspGapRows(tile_id, source_identity, receipt_evidence), load_bsp_poly_flags(), sky_zone_indices(zones)
     outdoor_zones = outdoor_zone_indices(zones)
     drawn = drawn_node_indices(level.model, flags, sky_zones)
-    pieces_by_chunk = chunk_grid_pieces(level.model, package, drawable_nodes(level.model, package, drawn, gaps), rectangles, gaps)
+    pieces_by_chunk = chunk_grid_pieces(level.model, package, drawn, rectangles, gaps)
     used_identities = {identities[level.model.nodes[piece.node].i_surf] for pieces in pieces_by_chunk.values() for piece in pieces}
     sources = world_material_sources(client, project_root)
     outcomes = surface_materials(used_identities, sources)
