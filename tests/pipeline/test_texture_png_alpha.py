@@ -175,7 +175,7 @@ class TexturePngKeepingNativeAlphaTests(unittest.TestCase):
         self.assertEqual((native_alpha, native_alpha_limitations(native_alpha)), ({'status': 'exporter-alpha'}, []))
 
     def test_an_rgb_png_of_an_unreviewed_layout_keeps_the_exporter_png_and_lists_the_unverified_alpha(self):
-        for version in ((123, 12), (123, 31)):
+        for version in ((123, 14), (123, 31)):
             png = rgb_png(2, 2, bytes(12))
             with self.subTest(version=version):
                 kept, native_alpha = texture_png_keeping_native_alpha(png, self.rgba8_texture([0, 0, 0, 0], version))

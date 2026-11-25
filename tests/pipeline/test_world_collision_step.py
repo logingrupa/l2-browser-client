@@ -277,7 +277,7 @@ class CollisionManifestTests(unittest.TestCase):
                      'tile': {'resource': f'/l2/maps/{sha}/native-tile-collision/asset.json', 'sha256': sha, 'bytes': 2197}, 'gapRows': []}
         chunk_plan_entry = {'chunkId': 'chunk-0-0', 'sectorRange': {'firstColumn': 0, 'lastColumn': 3, 'firstRow': 0, 'lastRow': 3},
                             'sectorObjects': ['00_00.TerrainSector0']}
-        terrain_record = {'chunkId': 'chunk-0-0', 'terrain': {'sha256': 'b' * 64}, 'maskUvRule': 'extrapolated', 'gapRows': []}
+        terrain_record = {'chunkId': 'chunk-0-0', 'terrain': {'sha256': 'b' * 64}, 'maskUvRule': 'verified', 'gapRows': []}
         manifest = build_tile_chunk_manifest(TILE_ID, terrain_record, chunk_plan_entry, SOURCE_IDENTITY, EVIDENCE, collision=collision)
         self.assertEqual(set(manifest['collision']), {'resource', 'sha256'})
         validate_tile_chunk_manifest(manifest)

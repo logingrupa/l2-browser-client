@@ -13,7 +13,8 @@ from world.lighting_payload import terrain_sector_lit_vertex_arrays
 from world.lighting_step import terrain_sector_lit_vertex_outcome
 from world.native_terrain_sectors import terrain_points, vertex_normal
 from world.terrain_coordinates import coords_point
-from world.terrain_lighting import TerrainSectorLight, TerrainSectorLighting
+from world.terrain_lighting import TerrainSectorLighting
+from world.terrain_sector_serialization import TerrainSectorLight
 from world.terrain_sector_lit_vertices import (SEAMLESS_SECTOR_COUNT, SECTOR_VERTEX_COUNT, TerrainSectorLitVertex, TerrainSectorLitVertices,
                                                sector_world_box, terrain_sector_lit_vertices)
 

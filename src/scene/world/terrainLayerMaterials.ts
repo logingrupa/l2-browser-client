@@ -1,7 +1,7 @@
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import { fetchVerifiedNativeResource } from "../../assets/native/fetchVerifiedNativeResource";
 import { decodeNativeJsonResource } from "./loadNativeSection";
-import { hasExactKeys, isPlainRecord } from "./nativeManifestRecordGuards";
+import { hasExactKeys, isPlainRecord, nativeTileSha256Pattern } from "./nativeManifestRecordGuards";
 import type { TerrainLayerUvRow } from "../../materials/ue2/babylon/terrainLayerMaterial";
 import type { NativeTileManifest } from "./nativeTileManifest";
 import { parseListedProgramPin } from "./staticMeshLibraryMaterials";
@@ -15,11 +15,24 @@ export interface TerrainLayerListingEntry {
   readonly useAlpha: boolean;
   readonly rootsPorted: boolean;
   readonly gapReasons: readonly string[];
+  readonly drawnQuads: number;
+  readonly unresolvedQuads: number;
+}
+
+export interface TerrainQuadLayerBitsResource {
+  readonly resource: string;
+  readonly sha256: string;
+  readonly bytes: number;
+  readonly width: number;
+  readonly height: number;
 }
 
 export interface TerrainMaterialsListing {
   readonly tileId: string;
   readonly layers: readonly TerrainLayerListingEntry[];
+  readonly quadLayerBits: TerrainQuadLayerBitsResource;
+  readonly unresolvedQuadLayerBits: TerrainQuadLayerBitsResource;
+  readonly quadsWithoutLayer: number;
 }
 
 export type TerrainMaterialsLoad =
@@ -38,9 +51,14 @@ export const terrainMaterialsResourceKind = "terrain-materials";
 export const terrainMaterialsResourceAbsentReason = "terrain-materials-resource-absent";
 const listingInvalidReasonPrefix = "terrain-materials-invalid:";
 const listingKind = "native-tile-terrain-materials";
-const listingSchemaVersion = 1;
-const listingFields = ["kind", "schemaVersion", "tileId", "layers", "files"];
-const layerFields = ["index", "texture", "textureProgram", "alphaMap", "alphaMapProgram", "useAlpha", "rootsPorted", "gapReasons"];
+const listingSchemaVersion = 2;
+const listingFields = ["kind", "schemaVersion", "tileId", "layers", "quadLayerBits", "unresolvedQuadLayerBits", "quadsWithoutLayer", "files"];
+const layerFields = ["index", "texture", "textureProgram", "alphaMap", "alphaMapProgram", "useAlpha", "rootsPorted", "gapReasons", "drawnQuads",
+  "unresolvedQuads"];
+const quadLayerBitsFields = ["resource", "sha256", "bytes", "width", "height"];
+const quadLayerBitsResourcePattern = /^\/l2\/native-materials\/terrain-(?:unresolved-)?quad-layer-bits-[a-f0-9]{64}\.bin$/;
+const quadLayerBitsBytesPerQuad = 2;
+const maximumQuadGridSide = 4096;
 const maximumTerrainLayers = 32;
 const uvRowsMetadataField = "nativeTerrainLayerUvRows";
 const matrixRowCount = 4;
@@ -51,6 +69,17 @@ function listingError(label: string, problem: string): never {
 
 const isLayerIndex = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 0 && (value as number) < maximumTerrainLayers;
 const isObjectName = (value: unknown): value is string => typeof value === "string" && value.trim().length > 0;
+const isCount = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 0;
+const isGridSide = (value: unknown): value is number => Number.isInteger(value) && (value as number) > 0 && (value as number) <= maximumQuadGridSide;
+
+function parseQuadLayerBitsResource(value: unknown, label: string): TerrainQuadLayerBitsResource {
+  if (!hasExactKeys(value, quadLayerBitsFields) || typeof value.resource !== "string" || !quadLayerBitsResourcePattern.test(value.resource) ||
+    typeof value.sha256 !== "string" || !nativeTileSha256Pattern.test(value.sha256) || !value.resource.includes(value.sha256) ||
+    !isGridSide(value.width) || !isGridSide(value.height) || value.bytes !== value.width * value.height * quadLayerBitsBytesPerQuad) {
+    listingError(label, `must hold exactly ${quadLayerBitsFields.join(", ")} for a hash-addressed uint16 quad grid.`);
+  }
+  return { resource: value.resource, sha256: value.sha256, bytes: value.bytes as number, width: value.width, height: value.height };
+}
 
 function parseLayerEntry(value: unknown, label: string): TerrainLayerListingEntry {
   if (!hasExactKeys(value, layerFields) || !isLayerIndex(value.index) || !isObjectName(value.texture) || !isObjectName(value.alphaMap)) {
@@ -65,8 +94,11 @@ function parseLayerEntry(value: unknown, label: string): TerrainLayerListingEntr
   const alphaMapProgramId = parseListedProgramPin(value.alphaMapProgram, entryLabel);
   if (value.rootsPorted && (textureProgramId === null || alphaMapProgramId === null)) listingError(entryLabel, "names ported roots without both programs.");
   if (!value.rootsPorted && value.gapReasons.length === 0) listingError(entryLabel, "names unported roots without a gap reason.");
+  if (!isCount(value.drawnQuads) || !isCount(value.unresolvedQuads) || value.drawnQuads + value.unresolvedQuads === 0) {
+    listingError(entryLabel, "drawnQuads and unresolvedQuads must be counts of which at least one is above 0.");
+  }
   return { index: value.index, texture: value.texture, textureProgramId, alphaMap: value.alphaMap, alphaMapProgramId, useAlpha: value.useAlpha,
-    rootsPorted: value.rootsPorted, gapReasons: [...value.gapReasons as string[]] };
+    rootsPorted: value.rootsPorted, gapReasons: [...value.gapReasons as string[]], drawnQuads: value.drawnQuads, unresolvedQuads: value.unresolvedQuads };
 }
 
 export function parseTerrainMaterialsListing(input: unknown, expectedTileId: string): TerrainMaterialsListing {
@@ -81,7 +113,13 @@ export function parseTerrainMaterialsListing(input: unknown, expectedTileId: str
   }
   const layers = input.layers.map(value => parseLayerEntry(value, label));
   if (layers.some((layer, position) => position > 0 && layer.index <= layers[position - 1]!.index)) listingError(label, "layers must be in increasing layer order.");
-  return { tileId: expectedTileId, layers };
+  const quadLayerBits = parseQuadLayerBitsResource(input.quadLayerBits, `${label} quadLayerBits`);
+  const unresolvedQuadLayerBits = parseQuadLayerBitsResource(input.unresolvedQuadLayerBits, `${label} unresolvedQuadLayerBits`);
+  if (unresolvedQuadLayerBits.width !== quadLayerBits.width || unresolvedQuadLayerBits.height !== quadLayerBits.height) {
+    listingError(label, "quadLayerBits and unresolvedQuadLayerBits must cover the same quad grid.");
+  }
+  if (!isCount(input.quadsWithoutLayer)) listingError(label, "quadsWithoutLayer must be a count.");
+  return { tileId: expectedTileId, layers, quadLayerBits, unresolvedQuadLayerBits, quadsWithoutLayer: input.quadsWithoutLayer };
 }
 
 export async function loadTerrainMaterialsListing(manifest: NativeTileManifest, signal: AbortSignal): Promise<TerrainMaterialsLoad> {

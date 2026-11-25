@@ -27,7 +27,7 @@ describe("native tile chunk manifest parser", () => {
     const chunk = parseNativeTileChunkManifest(chunkDocument());
     expect(chunk).toMatchObject({ kind: "native-tile-chunk-runtime", schemaVersion: 1, tileId: fixtureTileId, chunkId: "chunk-0-0",
       sectorRange: { firstColumn: 0, lastColumn: 0, firstRow: 0, lastRow: 0 }, models: [], bsp: null, collision: null,
-      terrain: { resource: fixture.terrain.path, sha256: fixture.terrain.sha256, maskUvRule: "extrapolated" } });
+      terrain: { resource: fixture.terrain.path, sha256: fixture.terrain.sha256, maskUvRule: "verified" } });
     expect(chunk.gaps.map(row => [row.step, row.status, row.reason])).toEqual([
       ["bsp", "pending", "step-pending:bsp"], ["collision", "pending", "step-pending:collision"], ["meshes", "pending", "step-pending:meshes"],
       ["terrain-material", "pending", "step-pending:terrain-material"]]);
@@ -42,7 +42,7 @@ describe("native tile chunk manifest parser", () => {
     ["a terrain path other than its own hash folder", chunk => {
       (chunk.terrain as Document).resource = `/l2/maps/${"b".repeat(64)}/native-tile-chunk-terrain/terrain.glb`; }, /terrain resource must be/],
     ["a non-hex terrain hash", chunk => { (chunk.terrain as Document).sha256 = "Z".repeat(64); }, /terrain is invalid/],
-    ["a mask UV rule other than extrapolated", chunk => { (chunk.terrain as Document).maskUvRule = "qualified"; }, /maskUvRule is not supported/],
+    ["a mask UV rule other than verified", chunk => { (chunk.terrain as Document).maskUvRule = "qualified"; }, /maskUvRule is not supported/],
     ["a null terrain without a terrain gap row", chunk => { chunk.terrain = null; }, /has no terrain/],
     ["an unknown field", chunk => { chunk.extra = true; }, /kind, schema version or tile id/],
     ["gap rows out of step order", chunk => { (chunk.gaps as Document[]).reverse(); }, /sorted by step/],

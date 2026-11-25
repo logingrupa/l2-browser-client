@@ -65,7 +65,7 @@ def pinned_resource(kind, sha256):
 
 
 def chunk_terrain(sha256):
-    return {'resource': f'/l2/maps/{sha256}/native-tile-chunk-terrain/terrain.glb', 'sha256': sha256, 'maskUvRule': 'extrapolated'}
+    return {'resource': f'/l2/maps/{sha256}/native-tile-chunk-terrain/terrain.glb', 'sha256': sha256, 'maskUvRule': 'verified'}
 
 
 def chunk_placement(model_id, placement_id='placement-1', **fields):
@@ -240,7 +240,7 @@ class TileManifestVocabularyTests(unittest.TestCase):
     def test_first_world_shape_gives_the_base_sets_and_refuses_movers(self):
         vocabulary = load_tile_manifest_vocabulary(write_vocabulary_root(self, FIRST_WORLD_VOCABULARY))
         self.assertEqual((vocabulary.resource_kinds, vocabulary.mask_uv_rules), (frozenset(TILE_RESOURCE_KINDS_BASE), frozenset(MASK_UV_RULES_BASE)))
-        self.assertEqual((TILE_RESOURCE_KINDS_BASE, MASK_UV_RULES_BASE), ((), ('extrapolated',)))
+        self.assertEqual((TILE_RESOURCE_KINDS_BASE, MASK_UV_RULES_BASE), ((), ('verified',)))
         with self.assertRaisesRegex(TileManifestError, "resource kind 'movers' is not in the tile manifest vocabulary"):
             validate_tile_manifest(changed(GOLDEN_TILE_MANIFEST, resources=[pinned_resource('movers', SHA256_A)]), vocabulary)
 
@@ -264,7 +264,7 @@ class TileManifestVocabularyTests(unittest.TestCase):
             'extra key': (changed(FIRST_WORLD_VOCABULARY, extra=[]), 'must hold exactly'),
             'missing maskUvRules': ({'schemaVersion': 1, 'listVersion': 1, 'resourceKinds': []}, 'must hold exactly'),
             'repeated kind': (changed(FIRST_WORLD_VOCABULARY, resourceKinds=['movers', 'movers']), 'entry movers is listed twice'),
-            'base mask rule repeated': (changed(FIRST_WORLD_VOCABULARY, maskUvRules=['extrapolated']), 'entry extrapolated repeats a base entry'),
+            'base mask rule repeated': (changed(FIRST_WORLD_VOCABULARY, maskUvRules=['verified']), 'entry verified repeats a base entry'),
             'empty string': (changed(FIRST_WORLD_VOCABULARY, resourceKinds=['']), 'non-empty string'),
             'non-list kinds': (changed(FIRST_WORLD_VOCABULARY, resourceKinds='movers'), 'resourceKinds must be a list'),
             'duplicate JSON key': ('{"schemaVersion": 1, "schemaVersion": 1, "listVersion": 1, "resourceKinds": [], "maskUvRules": []}', 'not JSON'),

@@ -23,7 +23,7 @@ export interface NativeTileSectorRange {
 export interface NativeTileChunkTerrain {
   readonly resource: string;
   readonly sha256: string;
-  readonly maskUvRule: "extrapolated";
+  readonly maskUvRule: "verified";
 }
 
 export type NativeStaticMeshVertexStreamsPin =
@@ -150,8 +150,8 @@ function parseChunkTerrain(value: unknown, label: string): NativeTileChunkTerrai
   if (chunkTerrainResourcePattern.exec(value.resource)?.[1] !== value.sha256) {
     throw new Error(`${label} terrain resource must be /l2/maps/<its sha256>/native-tile-chunk-terrain/terrain.glb.`);
   }
-  if (value.maskUvRule !== "extrapolated") throw new Error(`${label} terrain maskUvRule is not supported.`);
-  return { resource: value.resource, sha256: value.sha256, maskUvRule: "extrapolated" };
+  if (value.maskUvRule !== "verified") throw new Error(`${label} terrain maskUvRule is not supported.`);
+  return { resource: value.resource, sha256: value.sha256, maskUvRule: "verified" };
 }
 
 function parseChunkCollision(value: unknown, label: string): NativeTileChunkCollision {

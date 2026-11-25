@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from data.pinned_elbera_module import ELBERA_ROOT
 from native_assets_lib.lineage_material_prefix import (NO_MATERIAL_PREFIX, RESERVED_INT32_MATERIAL_PREFIX, SHADER_BLOCK_MATERIAL_PREFIX,
                                                        lineage_material_prefix)
-from native_assets_lib.texture_mips import REVIEWED_VERSIONS, read_texture_source_for_layout
+from native_assets_lib.texture_mips import REVIEWED_VERSIONS, build_texture_source, read_texture_source_for_layout
 from native_assets_lib.texture_package_118 import read_unreal_package
 from native_assets_lib.texture_source_reader import UnsupportedTextureSource
 from native_store.texture_layout_cross_checks import (RECOMPUTED_FIELDS, REFUSED_STATUS, TEXTURE_LAYOUT_FIXTURE_FOLDER, TextureLayoutCrossCheckError,
@@ -113,6 +113,16 @@ class TextureLayoutFixtureTests(unittest.TestCase):
             with self.subTest(layout=layout):
                 metadata, _ = decode_texture_layout_fixture(fixture)
                 self.assertEqual(decoded_texture_layout_projection(metadata), fixture['expected'])
+
+    def test_every_reviewed_layout_fixture_passes_the_build_texture_source_gate_with_the_reader_decode(self):
+        for layout, fixture in self.fixtures.items():
+            with self.subTest(layout=layout):
+                package = read_unreal_package(synthetic_texture_layout_package_bytes(fixture), SYNTHETIC_PACKAGE_FILENAME)
+                self.assertEqual(decoded_texture_layout_projection(build_texture_source(package, package.exports[0])[0]), fixture['expected'])
+
+    def test_the_census_layouts_123_12_19_and_22_are_reviewed_with_the_prefix_the_cited_rule_gives(self):
+        self.assertEqual({layout: self.fixtures[layout]['materialPrefix'] for layout in ((123, 12), (123, 19), (123, 22))},
+                         {(123, 12): NO_MATERIAL_PREFIX, (123, 19): RESERVED_INT32_MATERIAL_PREFIX, (123, 22): RESERVED_INT32_MATERIAL_PREFIX})
 
     def test_a_licensee_27_fixture_decodes_exactly_as_the_licensee_28_fixture_with_the_same_body(self):
         licensee_27, licensee_28 = self.fixtures[(123, 27)], self.fixtures[(123, 28)]

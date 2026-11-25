@@ -15,7 +15,7 @@ from world.terrain_seam_facts import RAW_STEP_PENDING_REASON, terrain_seam_frame
 from world.terrain_seam_strip import (TERRAIN_SEAM_RULES_PATH, TerrainSeamRuleError, build_terrain_seam_strip, read_terrain_seam_rules,
                                       seam_gap_statuses, terrain_map_index)
 from world.tile_chunk_plan import plan_tile_chunks
-from synthetic_terrain_fixture import (SYNTHETIC_TERRAIN_OBJECT, glb_mesh_arrays, synthetic_layer_records, synthetic_serialized_layers,
+from synthetic_terrain_fixture import (SYNTHETIC_TERRAIN_OBJECT, glb_mesh_arrays, synthetic_layer_records,
                                        synthetic_terrain, synthetic_topology_words)
 
 OWNER_TILE_ID = '20_20'
@@ -51,7 +51,7 @@ def synthetic_chunks(native, points, far_heights):
     plan = plan_tile_chunks(OWNER_TILE_ID, native, {'id': terrain_actor['id'], 'terrainScale': {'X': 128.0, 'Y': 128.0, 'Z': 76.0}},
                             [terrain_actor], (None, 'player-start-missing'))
     records = synthetic_layer_records((0,))
-    summaries = tile_layer_summaries(synthetic_serialized_layers((0,)), records, {})
+    summaries = tile_layer_summaries(records)
     results = build_tile_terrain_chunks(OWNER_TILE_ID, native, points, synthetic_topology_words(native), records, summaries, plan['chunks'],
                                         SOURCE_IDENTITY, EVIDENCE, far_heights)
     return {record['chunkId']: (record, glb_mesh_arrays(glb)) for record, glb in results}

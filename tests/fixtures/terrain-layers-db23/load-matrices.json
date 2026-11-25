@@ -1,0 +1,92 @@
+{
+  "question": "DB-23 Q1",
+  "map": "20_21.TerrainInfo0",
+  "terrainExport": "0x78",
+  "method": "Unicorn x86 replay with pinned Engine and relocated Core, bound by imported symbol name. Physical map offsets in matrix-inputs.json supply the two FCoords, authored parameters and serialized matrix components. All nine layer rotations are zero. The fixture uses identity GMath coordinates, non-null texture stand-ins and AlphaMap Format 0x03. PostLoad tail uses an empty sector array. Post-matrix UpdateVertices and UpdateTriangles return through stubs. No GPU or game was launched.",
+  "answer": "Yes. PostLoad calls UpdateVTGroup, which calls UpdateVertices. Later in PostLoad the engine saves ToHeightmap at +0x222c and sets +0x20e4 to 1. On the primary seamless map UGameEngine::FinishLoadMap restores the saved origin and calls CheckComputeDataOnLoad at 0x10594639. A pending check calls Update at 0x10732cd4 and clears the flag after it returns. ATerrainInfo::Render also checks at 0x107375d6 before any terrain draw. If already consumed, this second check skips Update.",
+  "gates": "FinishLoadMap requires GIsL2Seamless, a primary level, and its terrain. Render requires a terrain map, with the hidden-editor exit bypassed in game mode. Inside Update, seamless mode skips PrecomputeLayerWeights and CombineLayerWeights. CalcLayerTexCoords at 0x10731d6f runs on either branch. The teleport completion path also calls SWUpdate, which calls the same matrix routine at 0x10732017.",
+  "consumer": "The matrix calculation reads the current actor FCoords at +0x212c and +0x215c. It processes up to 0x20 slots with non-null Texture and AlphaMap. The native store at 0x1071cb86 writes 0x40 bytes at terrain+0x3fc+layer*0xe8. In Render, 0x1073827c..0x1073829a copies that current matrix into the bound terrain-material layer at record+0x08. Replay is for 20_21 as the primary tile with its original coordinate frame.",
+  "engineSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+  "coreSha256": "9462f87a5e77d21865e2e00264efd44df25feb47aa78f8a72e9cf66ce4e919bf",
+  "mapSha256": "e123be27672ce30235829fc09a3da0aa381e7be14add0fe30ce15f1dd4379f93",
+  "controlWords": [
+    "0x7f",
+    "0x27f",
+    "0x37f"
+  ],
+  "matrices": [
+    {
+      "layer": "0x0",
+      "texture": "T_texture.Texture.Base",
+      "alpha": "T_texture.Texture.layer0",
+      "terrainOffset": "0x3fc",
+      "recomputedHexLE": "0000003c000000000000000000000000000000000000003c00000000000000000000000000000000369457400000000000000000000040bd6089b2480000803f",
+      "serializedHexLE": "0000003c000000000000000000000000000000000000003c00000000000000000000000000000000369457400000000000000000000040bd6089b2480000803f"
+    },
+    {
+      "layer": "0x1",
+      "texture": "T_Dion.DI_S6",
+      "alpha": "T_20_21.Height.20_21_S",
+      "terrainOffset": "0x4e4",
+      "recomputedHexLE": "0000003c000000000000000000000000000000000000003c00000000000000000000000000000000369457400000000000000000000040bd6089b2480000803f",
+      "serializedHexLE": "0000003c000000000000000000000000000000000000003c00000000000000000000000000000000369457400000000000000000000040bd6089b2480000803f"
+    },
+    {
+      "layer": "0x2",
+      "texture": "T_Dion.DI_G3",
+      "alpha": "T_20_21.Height.20_21_S2",
+      "terrainOffset": "0x5cc",
+      "recomputedHexLE": "0000003c000000000000000000000000000000000000003c00000000000000000000000000000000369457400000000000000000000040bd6089b2480000803f",
+      "serializedHexLE": "0000003c000000000000000000000000000000000000003c00000000000000000000000000000000369457400000000000000000000040bd6089b2480000803f"
+    },
+    {
+      "layer": "0x3",
+      "texture": "T_Dion.DI_G5",
+      "alpha": "T_20_21.Height.20_21_S1",
+      "terrainOffset": "0x6b4",
+      "recomputedHexLE": "0000003c000000000000000000000000000000000000003c00000000000000000000000000000000369457400000000000000000000040bd6089b2480000803f",
+      "serializedHexLE": "0000003c000000000000000000000000000000000000003c00000000000000000000000000000000369457400000000000000000000040bd6089b2480000803f"
+    },
+    {
+      "layer": "0x4",
+      "texture": "T_Dion.DI_G6",
+      "alpha": "T_20_21.Height.20_21_G2",
+      "terrainOffset": "0x79c",
+      "recomputedHexLE": "0000003c000000000000000000000000000000000000003c00000000000000000000000000000000369457400000000000000000000040bd6089b2480000803f",
+      "serializedHexLE": "0000003c000000000000000000000000000000000000003c00000000000000000000000000000000369457400000000000000000000040bd6089b2480000803f"
+    },
+    {
+      "layer": "0x5",
+      "texture": "T_Dion.DI_G4",
+      "alpha": "T_20_21.Height.20_21_G1",
+      "terrainOffset": "0x884",
+      "recomputedHexLE": "0000003c000000000000000000000000000000000000003c00000000000000000000000000000000369457400000000000000000000040bd6089b2480000803f",
+      "serializedHexLE": "0000003c000000000000000000000000000000000000003c00000000000000000000000000000000369457400000000000000000000040bd6089b2480000803f"
+    },
+    {
+      "layer": "0x6",
+      "texture": "T_Dion.DI_C3",
+      "alpha": "T_20_21.Height.20_21_C",
+      "terrainOffset": "0x96c",
+      "recomputedHexLE": "abaa2a3b00000000000000000000000000000000abaa2a3b00000000000000000000000000000000369457400000000000000000000080bc6089b2480000803f",
+      "serializedHexLE": "abaa2a3b00000000000000000000000000000000abaa2a3b00000000000000000000000000000000369457400000000000000000000080bc6089b2480000803f"
+    },
+    {
+      "layer": "0x7",
+      "texture": "T_Dion.DI_C4",
+      "alpha": "T_20_21.Height.20_21_C1",
+      "terrainOffset": "0xa54",
+      "recomputedHexLE": "0000003c000000000000000000000000000000000000003c00000000000000000000000000000000369457400000000000000000000040bd6089b2480000803f",
+      "serializedHexLE": "0000003c000000000000000000000000000000000000003c00000000000000000000000000000000369457400000000000000000000040bd6089b2480000803f"
+    },
+    {
+      "layer": "0x8",
+      "texture": "T_Dion.DI_G8",
+      "alpha": "T_20_21.Height.20_21_G",
+      "terrainOffset": "0xb3c",
+      "recomputedHexLE": "0000003c000000000000000000000000000000000000003c00000000000000000000000000000000369457400000000000000000000040bd6089b2480000803f",
+      "serializedHexLE": "0000003c000000000000000000000000000000000000003c00000000000000000000000000000000369457400000000000000000000040bd6089b2480000803f"
+    }
+  ],
+  "verification": "Before update the fixture fills all 32 output slots with 0xa5. Nine native stores replace the first nine. The 23 absent slots retain the sentinel. A second pending check from Render performs no stores. All 144 recomputed words match the individual serialized float fields at all three x87 precision settings."
+}

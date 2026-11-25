@@ -32,7 +32,8 @@ from world.static_mesh_light_list_fields import (StaticMeshLightListFields, stat
 from world.actor_field_values import ActorField
 from world.raw_map_step import read_tile_map_lock_record
 from world.struct_property_tag_rules import read_struct_property_tag_rules
-from world.terrain_lighting import TerrainSectorLight, TerrainSectorLighting, contributing_terrain_lighting, read_terrain_sector_lighting
+from world.terrain_lighting import TerrainSectorLighting, contributing_terrain_lighting, read_terrain_sector_lighting
+from world.terrain_sector_serialization import TerrainSectorLight
 from world.typed_payload import typed_payload_asset
 
 SHARED_STATUSES = {'ue2-data', 'unconfirmed', 'confirmed-interlude', 'corrected-interlude', 'unknown'}
