@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { hourlyEnvironmentAt } from "../support/hourlyLightingInputsFixture";
 import { sunAffectAttributeName } from "../../src/materials/ue2/babylon/fragmentChain";
 import {
-  bspAmbientSamplerUnreplayedReason, bspAmbientStageOrderUnresolvedReason,
+  bspAmbientSamplerUnreplayedReason,
 } from "../../src/scene/world/lighting/bspSectionDraw";
 import { Constants } from "@babylonjs/core/Engines/constants";
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
@@ -215,7 +215,7 @@ describe("bindTileLighting", () => {
     expect(binding.inspection().textureSlots).toEqual([{ texture: 0, childCount: 8, sunAffectedSlot: 4 }, { texture: 1, childCount: 1, sunAffectedSlot: 0 }]);
     expect(binding.inspection()).toMatchObject({ sunAffectedSectionCount: 1, lightmapUploads: { compressedChild: { format: "rgba8-mip0-cpu-decoded", reason: TEXTURE_COMPRESSION_BC_UNAVAILABLE_REASON } } });
     expect(binding.inspection().sections.map(section => [section.sunAffect, section.colourOperation?.operation ?? null, section.reasons])).toEqual([
-      [true, "global-modulation", ["d3d-device-live-state", bspAmbientSamplerUnreplayedReason, bspAmbientStageOrderUnresolvedReason]],
+      [true, "global-modulation", ["d3d-device-live-state", bspAmbientSamplerUnreplayedReason]],
       [false, "global-modulation", ["d3d-device-live-state"]], [null, null, ["section-unlit"]]]);
     expect(binding.inspection().sections.map(section => [section.sunNodes, section.sunZoneAmbient, section.nativeRenderSection]))
       .toEqual([["every-node", true, 0], ["no-node", false, 1], [null, false, 2]]);

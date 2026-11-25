@@ -18,7 +18,6 @@ export interface BspSectionDraw {
 
 export const sectionMixedSunCullReason = "bsp-section-mixed-sun-cull";
 export const bspAmbientSamplerUnreplayedReason = "bsp-ambient-sampler-unreplayed";
-export const bspAmbientStageOrderUnresolvedReason = "bsp-ambient-stage-order-unresolved";
 export const renderSectionOutsidePayloadReason = "lighting-render-section-outside-payload";
 
 type DrawnSectionPlan = Exclude<LightmapSectionPlan, { kind: "gap" }>;
@@ -52,7 +51,6 @@ export function planBspSectionDraw(loaded: LoadedNativeMaterial, stagePlan: Comp
   const stageDraws = wrapperDraws || rootChainHoldsColourModifier(stagePlan);
   const reasons = [...(sunAffect.status === "gap" ? [sunAffect.reason] : []), ...twoSided.reasons,
     ...(wrapperDraws ? [bspAmbientSamplerUnreplayedReason] : []),
-    ...(stageDraws && modulation === "modulate2x" ? [bspAmbientStageOrderUnresolvedReason] : []),
     ...(stageDraws && operation.operation === "global-modulation" && plan.kind === "unlit" ? [operation.reason] : [])];
   return { options: { cull: cullsWithScene ? "clockwise" : "none", colourModifierStage: { modulation, sunZoneAmbient: wrapperDraws } }, cullsWithScene, sunNodes,
     sunVertexWeights: wrapperDraws && sunAffect.status === "placed" ? sunAffect.vertexWeights : null,

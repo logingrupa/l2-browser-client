@@ -10,7 +10,8 @@ import "@babylonjs/core/Shaders/ShadersInclude/bonesVertex";
 import type { DrawCullMode } from "../../../shared/drawCullMode";
 import { createRandomStream, deriveStreamSeed, type RandomStream } from "../../../shared/random";
 import type { ResolvedMaterialBlend } from "../model/blendTable";
-import type { BspColourModifierStage } from "../model/bspColourModifierStage";
+import { colourModifierStageScale, type BspColourModifierStage } from "../model/bspColourModifierStage";
+import { LIGHTING_CONSTANTS } from "../model/constants/lightingConstants";
 import { DIAGNOSTIC_CONSTANTS } from "../model/constants/diagnosticConstants";
 import { FOG_DISABLED, type FogState } from "../model/fog";
 import { isLightmapLighting, isVertexLighting, type MaterialLighting } from "../model/lighting";
@@ -92,6 +93,7 @@ export interface NativeMaterial {
 const lightmapCoordinatesAttribute = "uv2";
 const vertexStageUniforms = ["world", "view", "viewProjection"];
 const colourByteScale = 255;
+const wrapperAlpha = LIGHTING_CONSTANTS.bspAmbientWrapperAlpha.runtimeDefault / colourByteScale;
 
 function sunZoneAmbientOf(bspDraw: BspDrawOptions | undefined): boolean {
   return bspDraw?.colourModifierStage.sunZoneAmbient === true;
@@ -238,7 +240,12 @@ function createCompiledMaterial(scene: Scene, loaded: LoadedNativeMaterial, plan
   let lastFrame: MaterialFrameState = initialFrame;
   let lightmapBound = false;
   let drawCull = bspDraw?.cull ?? null, bspAmbientRgb: readonly [number, number, number] | null = null;
-  if (sunZoneAmbient) material.setColor4(bspAmbientUniformName, new Color4(0, 0, 0, 0));
+  const stageIdentity = bspDraw === undefined ? 1 : 1 / colourModifierStageScale[bspDraw.colourModifierStage.modulation];
+  const writeBspAmbient = (ambientRgb: readonly [number, number, number] | null) => {
+    const [red, green, blue] = ambientRgb === null ? [stageIdentity, stageIdentity, stageIdentity] : ambientRgb.map(channel => channel / colourByteScale);
+    material.setColor4(bspAmbientUniformName, new Color4(red, green, blue, wrapperAlpha));
+  };
+  if (sunZoneAmbient) writeBspAmbient(null);
   const rgbByColourSourceIndex = new Map<number, ColourUnitsRgb>();
   const { status: _status, ...blendRecord } = plan.blend;
   const nativeMaterial: NativeMaterial = {
@@ -273,8 +280,7 @@ function createCompiledMaterial(scene: Scene, loaded: LoadedNativeMaterial, plan
     },
     setBspAmbient: ambientRgb => {
       if (!sunZoneAmbient) throw new Error(`UE2 material ${plan.root} draws no sun-zone ambient stage.`);
-      material.setColor4(bspAmbientUniformName, ambientRgb === null ? new Color4(0, 0, 0, 0)
-        : new Color4(ambientRgb[0] / colourByteScale, ambientRgb[1] / colourByteScale, ambientRgb[2] / colourByteScale, 1));
+      writeBspAmbient(ambientRgb);
       bspAmbientRgb = ambientRgb;
     },
     inspect: () => ({

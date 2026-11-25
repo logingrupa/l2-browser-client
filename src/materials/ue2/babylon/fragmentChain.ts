@@ -1,7 +1,7 @@
 import { COMBINER_CONSTANTS } from "../model/constants/combinerConstants";
 import { LIGHTING_CONSTANTS } from "../model/constants/lightingConstants";
 import { TEXTURE_SAMPLING_CONSTANTS } from "../model/constants/textureSamplingConstants";
-import type { BspColourModifierStage, ColourModifierStageModulation } from "../model/bspColourModifierStage";
+import { colourModifierStageScale, type BspColourModifierStage } from "../model/bspColourModifierStage";
 import { isLightmapLighting, isVertexLighting, type MaterialLighting } from "../model/lighting";
 import type { ColourExpression, CompiledMaterialStagePlan } from "../model/stagePlan";
 
@@ -142,33 +142,31 @@ function emitExpression(builder: ChainBuilder, expression: ColourExpression, use
       const coordinates = `vec2(dot(${textureCoordinateRowUName(index)}, vec3(ue2TextureCoordinates, 1.0)), dot(${textureCoordinateRowVName(index)}, vec3(ue2TextureCoordinates, 1.0)))`;
       return declare(builder, `texture2D(${samplerUniformName(index)}, ${coordinates}, ${nativeTextureMipBias})`);
     }
-    case "modulate": return emitModulate(builder, expression, usesDiffuseAlpha, null);
+    case "modulate": return emitModulate(builder, expression, usesDiffuseAlpha);
     case "combiner": return emitCombiner(builder, expression);
     case "shader": return emitShader(builder, expression, usesDiffuseAlpha);
   }
 }
 
-function emitModulate(builder: ChainBuilder, expression: Extract<ColourExpression, { kind: "modulate" }>, usesDiffuseAlpha: boolean, scale: number | null): string {
+function emitModulate(builder: ChainBuilder, expression: Extract<ColourExpression, { kind: "modulate" }>, usesDiffuseAlpha: boolean): string {
   const input = emitExpression(builder, expression.input, usesDiffuseAlpha);
   const colour = colourSourceUniformName(expression.colourSourceIndex);
-  const modulated = `vec4(${input}.rgb * ${colour}.rgb${scale === null ? "" : ` * ${glslFloat(scale)}`}, ${input}.a * ${colour}.a)`;
-  return declare(builder, scale === null ? modulated : `clamp(${modulated}, 0.0, 1.0)`);
+  return declare(builder, `vec4(${input}.rgb * ${colour}.rgb, ${input}.a * ${colour}.a)`);
 }
 
-const colourModifierStageScale: Readonly<Record<ColourModifierStageModulation, number>> = {
-  modulate: LIGHTING_CONSTANTS.lightmapModulateScale.runtimeDefault,
-  modulate2x: LIGHTING_CONSTANTS.globalModulationModulate2xScale.runtimeDefault,
-};
-
-function emitRootExpression(builder: ChainBuilder, expression: ColourExpression, usesDiffuseAlpha: boolean, bspStage: BspColourModifierStage | null): string {
-  if (bspStage === null || expression.kind !== "modulate") return emitExpression(builder, expression, usesDiffuseAlpha);
-  return emitModulate(builder, expression, usesDiffuseAlpha, colourModifierStageScale[bspStage.modulation]);
+function colourModifierStageFactor(stageColour: string, bspStage: BspColourModifierStage, sunZoneWrapper: boolean): string {
+  const factor = `${stageColour}.rgb * ${glslFloat(colourModifierStageScale[bspStage.modulation])}`;
+  return sunZoneWrapper ? `mix(vec3(1.0), ${factor}, ${sunAffectVaryingName})` : factor;
 }
 
-function sunZoneAmbientColour(litRgb: string, bspStage: BspColourModifierStage | null): string {
-  if (bspStage === null || !bspStage.sunZoneAmbient) return litRgb;
-  const factor = `${bspAmbientUniformName}.rgb * ${glslFloat(colourModifierStageScale[bspStage.modulation])}`;
-  return `clamp(${litRgb}, 0.0, 1.0) * mix(vec3(1.0), ${factor}, ${sunAffectVaryingName} * ${bspAmbientUniformName}.a)`;
+function emitBspStages(builder: ChainBuilder, expression: ColourExpression, usesDiffuseAlpha: boolean, lighting: MaterialLighting,
+  bspStage: BspColourModifierStage): string {
+  const authoredColourModifier = expression.kind === "modulate";
+  const base = emitExpression(builder, authoredColourModifier ? expression.input : expression, usesDiffuseAlpha);
+  const stageColour = authoredColourModifier ? colourSourceUniformName(expression.colourSourceIndex) : bspStage.sunZoneAmbient ? bspAmbientUniformName : null;
+  if (stageColour === null) return declare(builder, `vec4(${litColour(base, lighting)}, ${base}.a)`);
+  const factor = colourModifierStageFactor(stageColour, bspStage, !authoredColourModifier);
+  return declare(builder, `vec4(clamp(clamp(${litColour(base, lighting)}, 0.0, 1.0) * ${factor}, 0.0, 1.0), ${base}.a * ${stageColour}.a)`);
 }
 
 const lightmapOperationScale = {
@@ -236,7 +234,8 @@ export function buildFragmentChain(plan: CompiledMaterialStagePlan, lighting: Ma
   const builder: ChainBuilder = { statements: [], nextVariable: 0 };
   const blend = plan.blend;
   const usesSourceAlpha = blend.alphaTest || [blend.pair.source, blend.pair.destination].some(factor => factor === "source-alpha" || factor === "inverse-source-alpha");
-  const result = emitRootExpression(builder, plan.expression, usesSourceAlpha, bspStage);
+  const staged = bspStage === null ? null : emitBspStages(builder, plan.expression, usesSourceAlpha, lighting, bspStage);
+  const result = staged ?? emitExpression(builder, plan.expression, usesSourceAlpha);
   const samplers = [...plan.samplers.map((_, index) => samplerUniformName(index)), ...(isLightmapLighting(lighting) ? [lightmapSamplerName] : [])];
   const coordinateRows = plan.samplers.flatMap((_, index) => [textureCoordinateRowUName(index), textureCoordinateRowVName(index)]);
   const sunZoneAmbient = bspStage?.sunZoneAmbient === true;
@@ -258,7 +257,7 @@ export function buildFragmentChain(plan: CompiledMaterialStagePlan, lighting: Ma
     ...builder.statements.map(statement => `  ${statement}`),
     `  ${alphaTest}`,
     `  float ue2FogFactor = ${fogFactorExpression("ue2ViewDepth")};`,
-    `  gl_FragColor = ${foggedColourExpression(sunZoneAmbientColour(litColour(result, lighting), bspStage), `${result}.a`, "ue2FogFactor")};`,
+    `  gl_FragColor = ${foggedColourExpression(staged === null ? litColour(result, lighting) : `${staged}.rgb`, `${result}.a`, "ue2FogFactor")};`,
     "}",
   ].join("\n");
   return { fragmentSource, uniforms: [...coordinateRows, ...colourUniforms, fogUniformNames.range, fogUniformNames.colour], samplers };

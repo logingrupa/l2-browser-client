@@ -46,7 +46,7 @@ describe("the ColorModifier constant-colour stage (RM-31 0x1000f210)", () => {
     expect(buildFragmentChain(plan, "unlit", null).fragmentSource).toContain("ue2Value0.a * ue2Colour0.a");
   });
 
-  it("doubles and saturates the stage under a non-ColorModifier BSP root with the D3DDrv 0x1011c578 image default and keeps 1x under a ColorModifier root", () => {
+  it("doubles the stage under a non-ColorModifier BSP root with the D3DDrv 0x1011c578 image default and keeps 1x under a ColorModifier root", () => {
     const doubledCase = stageCases.find(row => row.currentStateModulate2X === 1)!, singleCase = stageCases.find(row => row.currentStateModulate2X === 0)!;
     expect([doubledCase.D3DTSS_COLOROP.value, doubledCase.globalDAT_1011c578]).toEqual([fixtures.modulate2xImageDefault.value, fixtures.modulate2xImageDefault.value]);
     expect(LIGHTING_CONSTANTS.globalModulationModulate2xScale.runtimeDefault).toBe(2);
@@ -54,7 +54,7 @@ describe("the ColorModifier constant-colour stage (RM-31 0x1000f210)", () => {
       colourModifier("Synthetic.Modifier", "Synthetic.Texture", "55667788", false)]);
     expect(rootChainHoldsColourModifier(underFinalBlend)).toBe(true);
     expect(statementWith(buildFragmentChain(underFinalBlend, "unlit", { modulation: "modulate2x", sunZoneAmbient: false }).fragmentSource, "ue2Colour0"))
-      .toContain("clamp(vec4(ue2Value0.rgb * ue2Colour0.rgb * 2.0, ue2Value0.a * ue2Colour0.a), 0.0, 1.0)");
+      .toContain("vec4(clamp(clamp(ue2Value0.rgb, 0.0, 1.0) * ue2Colour0.rgb * 2.0, 0.0, 1.0), ue2Value0.a * ue2Colour0.a)");
     expect(singleCase.D3DTSS_COLOROP.value).not.toBe(doubledCase.D3DTSS_COLOROP.value);
     const colourModifierRoot = compiled("Synthetic.Modifier", [colourModifier("Synthetic.Modifier", "Synthetic.Texture", "55667788", false)]);
     expect(statementWith(buildFragmentChain(colourModifierRoot, "unlit", { modulation: "modulate", sunZoneAmbient: false }).fragmentSource, "ue2Colour0"))
@@ -67,7 +67,7 @@ describe("the ColorModifier constant-colour stage (RM-31 0x1000f210)", () => {
     const source = buildFragmentChain(texture, "lightmap-modulate2x", { modulation: "modulate2x", sunZoneAmbient: true }).fragmentSource;
     expect(source).toContain("uniform vec4 ue2BspAmbient;");
     expect(source).toContain("varying float ue2SunAffectWeight;");
-    expect(source).toMatch(/clamp\(ue2Value0\.rgb \* 2\.0 \* texture2D\(ue2Lightmap, [^;]*\.rgb, 0\.0, 1\.0\) \* mix\(vec3\(1\.0\), ue2BspAmbient\.rgb \* 2\.0, ue2SunAffectWeight \* ue2BspAmbient\.a\)/);
+    expect(source).toMatch(/clamp\(clamp\(ue2Value0\.rgb \* 2\.0 \* texture2D\(ue2Lightmap, [^;]*\.rgb, 0\.0, 1\.0\) \* mix\(vec3\(1\.0\), ue2BspAmbient\.rgb \* 2\.0, ue2SunAffectWeight\), 0\.0, 1\.0\), ue2Value0\.a \* ue2BspAmbient\.a\)/);
     expect(buildFragmentChain(texture, "lightmap-modulate2x", null).fragmentSource).not.toContain("ue2BspAmbient");
   });
 });

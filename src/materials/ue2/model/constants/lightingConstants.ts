@@ -20,4 +20,12 @@ export const LIGHTING_CONSTANTS = {
     interludeEvidence: null,
     runtimeDefault: 2,
   },
+  bspAmbientWrapperAlpha: {
+    id: "light.bsp-ambient-wrapper-alpha",
+    value: 255,
+    provenance: "RM-33 bsp-sun-pass-stages.json d3e13f09: FBspDrawList::Render writes the Transient.ColorModifier0 Color alpha byte 0xff at Engine.dll 0x1066aa9d (mov byte ptr [ebp + 0x5f], 0xff) before the GetBSPAmbientColor RGB, so the TFACTOR alpha is 255 and ALPHAOP MODULATE keeps the drawn alpha",
+    status: "confirmed-interlude",
+    interludeEvidence: "RM-33 bsp-sun-pass-stages.json d3e13f09, verified-bsp-sun-pass-stages.md; Engine.dll 4dd2f63c 0x1066aa9d",
+    runtimeDefault: 255,
+  },
 } as const satisfies Record<string, ReferenceConstantRow<unknown>>;

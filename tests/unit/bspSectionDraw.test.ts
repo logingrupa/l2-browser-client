@@ -11,7 +11,7 @@ import { parseMaterialProgram } from "../../src/materials/ue2/model/materialProg
 import { compileMaterialStagePlan, type CompiledMaterialStagePlan } from "../../src/materials/ue2/model/stagePlan";
 import { BSP_DRAW_CULL_CONSTANTS } from "../../src/scene/world/bspVisibility/core/bspDrawCullMode";
 import {
-  bspAmbientSamplerUnreplayedReason, bspAmbientStageOrderUnresolvedReason, planBspSectionDraw, renderSectionOutsidePayloadReason, sectionMixedSunCullReason,
+  bspAmbientSamplerUnreplayedReason, planBspSectionDraw, renderSectionOutsidePayloadReason, sectionMixedSunCullReason,
 } from "../../src/scene/world/lighting/bspSectionDraw";
 import type { LightmapSectionPlan } from "../../src/scene/world/lighting/tileLightmapSections";
 import { hourlyEnvironmentAt } from "../support/hourlyLightingInputsFixture";
@@ -92,11 +92,10 @@ describe("BSP section draw (RM-31)", () => {
       options: { colourModifierStage: { modulation: "modulate", sunZoneAmbient: false } } });
   });
 
-  it("names the unresolved stage order for an authored ColorModifier stage doubled under a FinalBlend root in any zone, but not for a 1x ColorModifier root", () => {
+  it("doubles an authored ColorModifier stage under a FinalBlend root in any zone and names no stage order, since RM-33 draws it after the lightmap", () => {
     const authored = drawOf(colourModifierUnderFinalBlend(), sectionPlan(0, [], 1));
     expect(authored).toMatchObject({ sunVertexWeights: null, options: { colourModifierStage: { modulation: "modulate2x", sunZoneAmbient: false } } });
-    expect(authored.reasons).toContain(bspAmbientStageOrderUnresolvedReason);
-    expect(drawOf(colourModifierRoot(), sectionPlan(0, [0], 1)).reasons).not.toContain(bspAmbientStageOrderUnresolvedReason);
+    expect(authored.reasons).toEqual(["d3d-device-live-state"]);
   });
 
   it("refuses a render section the lighting payload does not list", () => {
