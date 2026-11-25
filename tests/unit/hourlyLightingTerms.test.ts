@@ -28,7 +28,7 @@ describe("hourlyLightingTerms", () => {
   it("keeps BSP ambient out of the draw and names every device fact and DB-7 item it cannot claim", () => {
     const terms = hourlyLightingTerms(hourlyEnvironmentAt(12));
     expect(terms.bsp).toEqual({ drawState: expect.objectContaining({ deviceLighting: false, ambientSource: "baked-into-compressed-lightmap" }) });
-    expect(terms.terrainDrawState).toMatchObject({ deviceLighting: false, colourVertex: true, ambientSource: "baked-into-vertex-colour" });
+    expect(terms.terrainDrawState).toMatchObject({ deviceLighting: true, colourVertex: true, ambientSource: "baked-into-vertex-colour" });
     expect(terms.staticMesh.colour0).toMatchObject({ drawn: "per-placement-instance-colour", ineligibleReason: "ma-final-static-vertex",
       composition: staticMeshDrawnComposition });
     expect(terms.staticMesh.colour0.condition).toMatch(/^inferred from the D3D9 fixed-function contract \(RM-10\), not GPU output/);
@@ -43,7 +43,7 @@ describe("hourlyLightingTerms", () => {
     }
     expect(terms.device.finalShaderColour).toMatchObject({ status: "unresolved", reason: "d3d-programmable-composition" });
     expect(terms.unresolvedItems).toEqual(hourlyLightingUnresolvedItems.map(item => item.id));
-    expect(terms.unresolvedItems).toHaveLength(18);
+    expect(terms.unresolvedItems).toHaveLength(21);
   });
 
   it("passes an environment type transition through as the named gap", () => {

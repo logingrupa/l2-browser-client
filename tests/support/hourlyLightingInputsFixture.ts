@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { environmentColour, environmentLightPlane } from "../../src/environment/model/nativeEnvironmentColours";
 import type { NativeEnvironmentBlend } from "../../src/environment/model/nativeEnvironmentManager";
+import { terrainSectorCount, terrainSectorOffsetOf } from "../../src/environment/model/terrainSectorLayout";
 import type { HourlyEnvironmentLighting } from "../../src/scene/world/worldTimeOfDay";
 import { readDayNightLoadedTables } from "./dayNightFixtures";
 import { readHourlyLightingFixtures } from "./hourlyLightingFixtures";
@@ -39,13 +40,48 @@ export function terrainIntensityArrays(): TypedPayloadFixtureArray[] {
   ];
 }
 
-export function terrainLightMaskArrays(maskBytes: readonly number[]): TypedPayloadFixtureArray[] {
+export interface TerrainSectorFixtureLight {
+  readonly light: number;
+  readonly maskBytes: readonly number[];
+}
+
+export interface TerrainSectorFixtureLitRow {
+  readonly vertex: number;
+  readonly position: readonly number[];
+  readonly normal: readonly number[];
+  readonly serializedColour: readonly number[];
+}
+
+export interface TerrainSectorFixture {
+  readonly sectorIndex: number;
+  readonly lights?: readonly TerrainSectorFixtureLight[];
+  readonly litRows?: readonly TerrainSectorFixtureLitRow[];
+  readonly intensityPatchCount?: number;
+}
+
+export const probeSectorIndex = 136, probeSectorVertex = 23;
+const terrainSectorExportBase = 2000;
+
+export function terrainSectorLightingArrays(sectors: readonly TerrainSectorFixture[] = []): TypedPayloadFixtureArray[] {
+  const bySector = new Map(sectors.map(sector => [sector.sectorIndex, sector]));
+  const all = Array.from({ length: terrainSectorCount }, (_, sectorIndex): TerrainSectorFixture => bySector.get(sectorIndex) ?? { sectorIndex });
+  const patchCounts = all.map(sector => sector.intensityPatchCount ?? readHourlyLightingFixtures().context.tIntMapTimes.length);
+  const lights = all.flatMap(sector => sector.lights ?? []), rows = all.flatMap(sector => sector.litRows ?? []);
   return [
-    { name: "TSEC.exportIndex", type: "int32", values: [2181] },
-    { name: "TSEC.lightStart", type: "uint32", values: [0, 1] },
-    { name: "TLIT.light", type: "int32", values: [361] },
-    { name: "TLIT.bitStart", type: "uint32", values: [0, maskBytes.length] },
-    { name: "TLIT.bits", type: "uint8", values: maskBytes },
+    { name: "TSEC.exportIndex", type: "int32", values: all.map(sector => terrainSectorExportBase + sector.sectorIndex) },
+    { name: "TSEC.offset", type: "int32", values: all.flatMap(sector => [...terrainSectorOffsetOf(sector.sectorIndex)]) },
+    { name: "TSEC.lightStart", type: "uint32", values: prefixStarts(all.map(sector => sector.lights?.length ?? 0)) },
+    { name: "TSEC.shadowMapStart", type: "uint32", values: prefixStarts(patchCounts) },
+    { name: "TSEC.litVertexStart", type: "uint32", values: prefixStarts(all.map(sector => sector.litRows?.length ?? 0)) },
+    { name: "TLIT.light", type: "int32", values: lights.map(entry => entry.light) },
+    { name: "TLIT.bitStart", type: "uint32", values: prefixStarts(lights.map(entry => entry.maskBytes.length)) },
+    { name: "TLIT.bits", type: "uint8", values: lights.flatMap(entry => entry.maskBytes) },
+    { name: "TSHM.byteStart", type: "uint32", values: new Array<number>(patchCounts.reduce((sum, count) => sum + count, 0) + 1).fill(0) },
+    { name: "TSHM.bytes", type: "uint8", values: [] },
+    { name: "TSLV.vertex", type: "uint32", values: rows.map(row => row.vertex) },
+    { name: "TSLV.position", type: "float32", values: rows.flatMap(row => row.position) },
+    { name: "TSLV.normal", type: "float32", values: rows.flatMap(row => row.normal) },
+    { name: "TSLV.serializedColour", type: "uint8", values: rows.flatMap(row => row.serializedColour) },
   ];
 }
 

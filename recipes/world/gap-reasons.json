@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "listVersion": 30,
+  "listVersion": 31,
   "reasons": [
     "terrain-height-version-unsupported:<version>",
     "terrain-quads-all-hidden",
@@ -44,6 +44,7 @@
     "lighting-water-volume-unlinked:<class>",
     "lighting-class-chain-unresolved:<class>",
     "terrain-intensity-map-layout-unread:<detail>",
+    "terrain-sector-lit-vertices-unread:<detail>",
     "static-mesh-ordinary-inputs-unresolved:<detail>",
     "static-mesh-ambient-zones-unresolved:<detail>",
     "object-gaps:<count>",

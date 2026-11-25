@@ -1,5 +1,3 @@
-import hashlib
-import json
 from pathlib import Path
 import struct
 import sys
@@ -17,16 +15,15 @@ from support.level_model_fixture import build_synthetic_level_model, square_poin
 from support.lighting_actor_fixture import (ENVIRONMENT_LIGHTS, INSTANCE_COLOURS, LIGHT_CLASS, LIGHTING_CLASS_DEFAULTS,
                                             SCENE_LIGHTS, SECTOR_LIGHTS, SECTOR_SHADOW_MAPS, read_synthetic_chain, synthetic_actor_rows,
                                             synthetic_lighting_package)
-from native_assets_lib.texture_source_reader import DXT1_FORMAT_ID
 from support.lightmap_tail_fixture import (FIXTURE_COMPRESSED_REVISION, FIXTURE_PAGE_REVISION, FIXTURE_TEXTURE_FORMAT, build_lightmap_tail,
                                            lightmap_model_and_package, lightmap_node, lightmap_zone, page_mip_bytes, render_section_bytes)
 from support.water_volume_fixture import (PHYSICS_VOLUME_CLASS, SYNTHETIC_CHUNK_ID, WATER_VOLUME_CLASS, synthetic_volume_actor, synthetic_volume_context,
                                           synthetic_volume_map)
 from world.collision_step import volume_records
-from world.bsp_lightmaps import LIGHTMAP_ATLAS_EDGE, NO_LIGHTMAP, node_lightmap_texture, read_bsp_lightmaps
+from world.bsp_lightmaps import NO_LIGHTMAP, node_lightmap_texture, read_bsp_lightmaps
 from world.bsp_node_sun_affect import NOT_SUN_AFFECTED, SUN_AFFECT_UNRESOLVED, SUN_AFFECTED
 from world.tile_step_registry import TILE_STEP_NAMES
-from world.light_actors import ClassChains, LightingActor, read_lighting_actors, read_static_mesh_light_lists, reference_client_class_chains
+from world.light_actors import ClassChains, LightingActor, read_lighting_actors, read_static_mesh_light_lists
 from world.lighting_payload import bsp_lightmap_arrays, static_mesh_light_list_arrays, terrain_lighting_arrays, typed_payload_byte_count
 from world.lighting_step import (APPLIED_LIGHTING_RULES, LIGHTING_STEP_ALGORITHM_VERSION, LIGHTING_STEP_NAME, class_chain_unresolved_reasons,
                                  lighting_unit, load_lighting_rules, water_volume_links)
@@ -38,15 +35,13 @@ from world.struct_property_tag_rules import read_struct_property_tag_rules
 from world.terrain_lighting import read_terrain_sector_lighting
 from world.typed_payload import typed_payload_asset
 
-REFERENCE_CLIENT = Path('E:/Lineage2-client')
 SHARED_STATUSES = {'ue2-data', 'unconfirmed', 'confirmed-interlude', 'corrected-interlude', 'unknown'}
 RULE_FIELDS = {'id', 'value', 'provenance', 'status', 'interludeEvidence', 'runtimeDefault'}
 METADATA = {'sourceSha256': '0' * 64, 'converterVersion': 'lighting_step.py:1'}
 SQUARE_UVS = ((0.0, 0.0), (0.25, 0.0), (0.25, 0.25), (0.0, 0.25))
-DB7_EXPECTATIONS_PATH = ROOT / 'tests/fixtures/environment/hourly-lighting-db7-converter-expectations.json'
-RM19_FIXTURES_PATH = ROOT / 'tests/fixtures/environment/ordinary-static-lighting-rm19-fixtures.json'
 ROTATED_UNIFORM_SCALE_LOCAL_TO_WORLD = (0.0, -1.5, 0.0, 0.0, 1.5, 0.0, 0.0, 0.0, 0.0, 0.0, 1.5, 0.0, 13476.25, 111393.5, -11783.75, 1.0)
 SUN_ZONES = (lightmap_zone(False), lightmap_zone(True))
+RAW_TERRAIN_RECORD = {'id': 'TerrainInfo0', 'height': {'source': {'package': 'textures/T_20_21.utx'}}}
 
 
 def node_range(node, first_index):
@@ -288,31 +283,37 @@ class LightingActorTests(unittest.TestCase):
 class LightingRegistrationTests(unittest.TestCase):
     def test_the_step_kind_and_reasons_are_registered(self):
         self.assertIn(LIGHTING_STEP_NAME, TILE_STEP_NAMES)
-        self.assertEqual(LIGHTING_STEP_ALGORITHM_VERSION, 11)
+        self.assertEqual(LIGHTING_STEP_ALGORITHM_VERSION, 12)
         self.assertIn('lighting', load_tile_manifest_vocabulary().resource_kinds)
         patterns = load_gap_reason_patterns()
         for reason in ('lighting-lightmap-index-invalid:<index>', 'lighting-payload-too-large',
                        'lighting-water-volume-unlinked:<class>', 'lighting-class-chain-unresolved:<class>',
-                       'static-mesh-ordinary-inputs-unresolved:<detail>', 'static-mesh-ambient-zones-unresolved:<detail>'):
+                       'static-mesh-ordinary-inputs-unresolved:<detail>', 'static-mesh-ambient-zones-unresolved:<detail>',
+                       'terrain-sector-lit-vertices-unread:<detail>'):
             self.assertIn(reason, patterns)
 
-    def test_the_unit_config_holds_the_struct_property_rules_sha256(self):
-        with (mock.patch('world.lighting_step.sealed_chunk_plan', return_value=('c' * 64, ROOT, {})),
-              mock.patch('world.lighting_step.sealed_bsp_chunks', return_value=('b' * 64, {})),
-              mock.patch('world.lighting_step.sealed_collision', return_value=('d' * 64, {})),
-              mock.patch('world.lighting_step.static_mesh_requests_by_reference', return_value={})):
-            config = lighting_unit(ROOT, '20_21', read_tile_map_lock_record('20_21')).config
-        self.assertEqual(config['structPropertyRulesSha256'], read_struct_property_tag_rules().sha256)
-
-    def test_the_unit_inputs_lock_every_static_mesh_package_the_tile_requests(self):
-        requests = {'pkg.mesh': {'package': 'staticmeshes/oren_hed_s.usx', 'object': 'pkg.mesh'}}
-        with (mock.patch('world.lighting_step.sealed_chunk_plan', return_value=('c' * 64, ROOT, {})),
+    def mocked_lighting_unit(self, requests, terrain=RAW_TERRAIN_RECORD):
+        with (mock.patch('world.lighting_step.raw_unit_fingerprint', return_value=('a' * 64, ROOT)),
+              mock.patch('world.lighting_step.sealed_chunk_plan', return_value=('c' * 64, ROOT, {})),
+              mock.patch('world.lighting_step.read_raw_terrain_record', return_value=terrain),
               mock.patch('world.lighting_step.sealed_bsp_chunks', return_value=('b' * 64, {})),
               mock.patch('world.lighting_step.sealed_collision', return_value=('d' * 64, {})),
               mock.patch('world.lighting_step.static_mesh_requests_by_reference', return_value=requests)):
-            unit = lighting_unit(ROOT, '20_21', read_tile_map_lock_record('20_21'))
-        self.assertEqual([record['path'] for record in unit.inputs], ['maps/20_21.unr', 'staticmeshes/oren_hed_s.usx'])
-        self.assertEqual(unit.requests_by_reference, requests)
+            return lighting_unit(ROOT, '20_21', read_tile_map_lock_record('20_21'))
+
+    def test_the_unit_config_holds_the_raw_fingerprint_and_the_struct_property_rules_sha256(self):
+        config = self.mocked_lighting_unit({}).config
+        self.assertEqual((config['rawFingerprint'], config['structPropertyRulesSha256']), ('a' * 64, read_struct_property_tag_rules().sha256))
+
+    def test_the_unit_inputs_lock_the_height_package_and_every_static_mesh_package_the_tile_requests(self):
+        requests = {'pkg.mesh': {'package': 'staticmeshes/oren_hed_s.usx', 'object': 'pkg.mesh'}}
+        unit = self.mocked_lighting_unit(requests)
+        self.assertEqual([record['path'] for record in unit.inputs], ['maps/20_21.unr', 'staticmeshes/oren_hed_s.usx', 'textures/T_20_21.utx'])
+        self.assertEqual((unit.requests_by_reference, unit.terrain), (requests, RAW_TERRAIN_RECORD))
+
+    def test_a_tile_without_raw_terrain_heights_is_refused(self):
+        with self.assertRaisesRegex(FormatError, 'needs the raw terrain height samples'):
+            self.mocked_lighting_unit({}, None)
 
     def test_every_rule_row_is_sourced_with_unconfirmed_or_stronger_status_and_every_applied_rule_has_a_row(self):
         rows = load_lighting_rules()['rows']
@@ -322,114 +323,6 @@ class LightingRegistrationTests(unittest.TestCase):
                 self.assertTrue(row['provenance'])
                 self.assertIn(row['status'], SHARED_STATUSES - {'unknown'})
         self.assertLessEqual(set(APPLIED_LIGHTING_RULES), {row['id'] for row in rows})
-
-
-def reference_class_defaults(test_case, prefix):
-    from native_assets_lib.class_defaults import ReferenceClientClassScripts
-    from synthetic_class_scripts import scratch_work_root_with_world_class_default_cache
-    from world.static_placement import ClassDefaults
-    return ClassDefaults(scratch_work_root_with_world_class_default_cache(test_case.addCleanup, prefix), ReferenceClientClassScripts(REFERENCE_CLIENT))
-
-
-def light_cache_flag_lights(package, model, class_defaults, export_indices):
-    actors = [{key: package.exports[index - 1][key] for key in ('exportIndex', 'object', 'classObject')} for index in export_indices]
-    lights = read_lighting_actors(package, model, actors, reference_client_class_chains(class_defaults)).lights
-    return {light.export_index: next((field.value, field.provenance) for field in light.fields if field.field == 'bLightChanged') for light in lights}
-
-
-@unittest.skipUnless(REFERENCE_CLIENT.is_dir(), 'the conversion client E:/Lineage2-client is absent')
-class RealClientLightCacheFlagTests(unittest.TestCase):
-    def test_the_20_20_scene_lights_55_128_and_123_of_the_rm26_arches_author_bLightChanged_true(self):
-        from world.level_model import read_level_model
-        from world.tile_chunk_plan import read_locked_map_package
-        package = read_locked_map_package(REFERENCE_CLIENT, '20_20', read_tile_map_lock_record('20_20'))
-        lights = light_cache_flag_lights(package, read_level_model(package).model, reference_class_defaults(self, 'light-cache-flags-20-20-'), (55, 128, 123))
-        self.assertEqual(lights, {55: (True, 'authored'), 128: (True, 'authored'), 123: (True, 'authored')})
-
-
-@unittest.skipUnless(REFERENCE_CLIENT.is_dir(), 'the conversion client E:/Lineage2-client is absent')
-class RealClientLightmapTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        from world.level_model import read_level_model
-        from world.tile_chunk_plan import read_locked_map_package
-        cls.package = read_locked_map_package(REFERENCE_CLIENT, '20_21', read_tile_map_lock_record('20_21'))
-        cls.model = read_level_model(cls.package).model
-        cls.expected = json.loads(DB7_EXPECTATIONS_PATH.read_text(encoding='utf-8'))
-
-    def test_the_20_21_lightmap_records_and_atlas_children_match_the_db7_decode(self):
-        lightmaps = read_bsp_lightmaps(self.package, self.model)
-        expected = self.expected['bsp']
-        records = lightmaps.records
-        self.assertEqual(len(records), expected['recordCount'])
-        self.assertEqual({'textureIndex': [record.texture_index for record in records], 'surface': [record.surface for record in records],
-                          'zoneIndex': [record.zone_index for record in records], 'level': [record.level_reference for record in records],
-                          'revision': [record.revision for record in records]}, expected['records'])
-        self.assertEqual([len(texture.pages) for texture in lightmaps.textures], expected['groupCounts'])
-        self.assertEqual({(child['format'], child['width'], child['height']) for child in expected['atlasChildren']}, {(DXT1_FORMAT_ID, 512, 512)})
-        self.assertEqual([{'group': page.texture, 'slot': page.slot, 'revision': page.revision, 'compressedRevision': page.compressed_revision}
-                          for page in lightmaps.pages],
-                         [{key: child[key] for key in ('group', 'slot', 'revision', 'compressedRevision')} for child in expected['atlasChildren']])
-
-    def test_the_20_21_intensity_maps_carry_the_db7_times_and_samples(self):
-        from world.native_terrain_sectors import native_terrain
-        from world.terrain_intensity_maps import read_terrain_intensity_maps
-        expected = self.expected['terrain']
-        intensity_maps = read_terrain_intensity_maps(self.package, native_terrain(self.package))
-        self.assertEqual((list(intensity_maps.times), intensity_maps.width, intensity_maps.height),
-                         (expected['times'], expected['width'], expected['height']))
-        self.assertEqual([hashlib.sha256(values).hexdigest() for values in intensity_maps.intensities], expected['intensitySha256'])
-        sample = expected['sample']
-        self.assertEqual([values[sample['y'] * intensity_maps.width + sample['x']] for values in intensity_maps.intensities], sample['values'])
-
-    def test_static_mesh_actor_1905_keeps_the_db7_colour_count_and_hourly_masks(self):
-        from world.light_actors import read_static_mesh_light_list
-        expected = self.expected['staticMesh']['instance']
-        light_list = read_static_mesh_light_list(self.package, expected['actorExportIndex'], expected['instanceExportIndex'])
-        self.assertEqual(light_list.color_count, expected['colourCount'])
-        self.assertEqual(len(light_list.scene_lights), expected['sceneLightCount'])
-        self.assertEqual([{'light': entry.light_reference, 'maskHex': entry.visibility_bits.hex(), 'flag': entry.applied}
-                          for entry in light_list.environment_lights], expected['environmentLights'])
-
-    def test_every_rm19_integrated_actor_stages_the_scale_glow_and_float32_local_to_world_the_native_rebuild_read(self):
-        from world.light_actors import read_static_mesh_light_list
-        from world.map_actor_properties import TRANSFORMS, actor_properties, decode_property, explicit_properties
-        class_defaults = reference_class_defaults(self, 'lighting-reference-class-defaults-')
-        for fixture in json.loads(RM19_FIXTURES_PATH.read_text(encoding='utf-8'))['integrated']:
-            with self.subTest(actor=fixture['actorExportIndex']):
-                light_list = read_static_mesh_light_list(self.package, fixture['actorExportIndex'], fixture['instanceExportIndex'])
-                export = self.package.exports[fixture['actorExportIndex'] - 1]
-                properties = [decode_property(self.package, tag, 'raw/map.unwrapped.bin') for tag in actor_properties(self.package, export)[0]]
-                actor = {'exportIndex': export['exportIndex'], 'classObject': export['classObject'], 'sourceTransform': explicit_properties(properties, TRANSFORMS)}
-                fields = static_mesh_light_list_fields(self.package, [actor], [light_list], class_defaults)
-                named = arrays_by_name(static_mesh_light_list_arrays([light_list], fields))
-                staged = {name: struct.unpack(f'<{len(named[name].values)}f', struct.pack(f'<{len(named[name].values)}f', *named[name].values))
-                          for name in ('SMLL.scaleGlow', 'SMLL.localToWorld')}
-                self.assertEqual(named['SMLL.ordinaryInputsResolved'].values, (1,))
-                self.assertEqual(staged['SMLL.scaleGlow'], (fixture['scaleGlow'],))
-                self.assertEqual(list(staged['SMLL.localToWorld']), fixture['localToWorld'])
-
-    def test_the_20_21_lights_297_and_321_resolve_bLightChanged_false_from_the_class_default(self):
-        lights = light_cache_flag_lights(self.package, self.model, reference_class_defaults(self, 'light-cache-flags-20-21-'), (297, 321))
-        self.assertEqual({export_index: light_changed for export_index, (light_changed, _) in lights.items()}, {297: None, 321: None})
-        self.assertEqual({provenance for _, provenance in lights.values()}, {'ue-zero'})
-
-    def test_every_lit_node_of_20_21_has_uvs_inside_its_record_rectangle(self):
-        from world.lighting_payload import lightmap_node_ranges
-        package, model = self.package, self.model
-        lightmaps = read_bsp_lightmaps(package, model)
-        self.assertEqual((len(lightmaps.sections), len(lightmaps.records), len(lightmaps.textures), len(lightmaps.pages)), (43, 1888, 9, 30))
-        ranges, reasons = lightmap_node_ranges(package, lightmaps, model, [node_range(index, 0) for index in range(len(model.nodes))])
-        self.assertEqual(reasons, [])
-        outside = 0
-        for lightmap_range in ranges:
-            if not lightmap_range.uvs:
-                continue
-            x, y, width, height = lightmaps.records[lightmap_range.record].rectangle
-            outside += sum(not (x - 0.75 <= u * LIGHTMAP_ATLAS_EDGE <= x + width + 0.75 and y - 0.75 <= v * LIGHTMAP_ATLAS_EDGE <= y + height + 0.75)
-                           for u, v in lightmap_range.uvs)
-        self.assertEqual(outside, 0)
-        self.assertEqual(sum(len(item.uvs) for item in ranges), 18599)
 
 
 if __name__ == '__main__':

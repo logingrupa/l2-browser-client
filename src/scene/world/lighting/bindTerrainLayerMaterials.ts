@@ -1,6 +1,8 @@
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import type { Scene } from "@babylonjs/core/scene";
+import { terrainDrawnComposition } from "../../../environment/model/nativeDrawLightingStates";
 import type { FogState, LoadedNativeMaterial } from "../../../materials/ue2/babylon/material";
+import type { TerrainLayerLighting } from "../../../materials/ue2/babylon/terrainLayerLighting";
 import {
   createTerrainLayerMaterial, terrainLayerSamplerCount, type TerrainLayerMaterial, type TerrainLayerMaterialLayer,
 } from "../../../materials/ue2/babylon/terrainLayerMaterial";
@@ -16,10 +18,21 @@ export interface TerrainLayerReasons {
   readonly reasons: readonly string[];
 }
 
+export interface TerrainLayerLightingInspection {
+  readonly litMeshCount: number;
+  readonly unlitMeshCount: number;
+  readonly unlitReasons: Readonly<Record<string, number>>;
+  readonly composition: typeof terrainDrawnComposition;
+}
+
+export interface TerrainLayerVertexLighting {
+  revision(): number;
+  meshColourGap(mesh: AbstractMesh): string | null;
+}
+
 export interface TerrainLayerInspection {
   readonly gap: string | null;
-  readonly lighting: "unlit";
-  readonly lightingReasons: readonly string[];
+  readonly lighting: TerrainLayerLightingInspection;
   readonly drawnLayers: readonly number[];
   readonly layerReasons: readonly TerrainLayerReasons[];
   readonly samplerCount: number;
@@ -32,6 +45,7 @@ export interface TerrainLayerSettings {
   readonly scene: Scene;
   readonly load: TerrainMaterialsLoad;
   readonly fog: () => FogState;
+  readonly vertexLighting: TerrainLayerVertexLighting;
   readonly loadProgram: (materialId: string, signal: AbortSignal) => Promise<LoadedNativeMaterial>;
 }
 
@@ -48,13 +62,18 @@ interface DrawnTerrainLayer {
   readonly alphaMap: LoadedNativeMaterial;
 }
 
+interface TerrainLayerChunk {
+  readonly meshes: readonly AbstractMesh[];
+  readonly status: TerrainLayerMeshStatus;
+  readonly layers: readonly TerrainLayerMaterialLayer[] | null;
+}
+
 interface TileTerrainLayers {
   readonly gap: string | null;
   readonly drawn: readonly DrawnTerrainLayer[];
   readonly layerReasons: readonly TerrainLayerReasons[];
 }
 
-export const terrainLightingUnportedReason = "library-terrain-lighting-unported";
 export const terrainLayerUseAlphaUnverifiedReasonPrefix = "terrain-layer-use-alpha-unverified:";
 export const terrainLayerBaseUnconvertedReasonPrefix = "terrain-layer-base-unconverted:";
 export const terrainLayerSamplerBudgetReasonPrefix = "terrain-layer-sampler-budget:";
@@ -93,15 +112,18 @@ function materialLayers(drawn: readonly DrawnTerrainLayer[], meshRows: readonly 
 }
 
 const meshRowsKey = (layers: readonly TerrainLayerMaterialLayer[]) => JSON.stringify(layers.map(layer => [layer.rowU, layer.rowV]));
+const litTerrainLayers: TerrainLayerLighting = "vertex-diffuse-modulate2x";
+const unlitTerrainLayers: TerrainLayerLighting = "unlit";
 
 export function bindTerrainLayerMaterials(settings: TerrainLayerSettings): TerrainLayerBinding {
-  const { scene, load } = settings;
+  const { scene, load, vertexLighting } = settings;
   const lifetime = new AbortController();
-  const chunks = new Map<string, { readonly meshes: readonly AbstractMesh[]; readonly status: TerrainLayerMeshStatus }>();
+  const chunks = new Map<string, TerrainLayerChunk>();
   const materials = new Map<string, TerrainLayerMaterial>();
+  const unlitReasonOfMesh = new Map<AbstractMesh, string | null>();
   let tileLayers: Promise<TileTerrainLayers> | null = null;
   let resolvedTileLayers: TileTerrainLayers | null = null;
-  let samplerCount = 0;
+  let samplerCount = 0, assignedRevision = vertexLighting.revision();
   const readTileLayers = async (): Promise<TileTerrainLayers> => {
     if (load.listing === null) return { gap: load.gap, drawn: [], layerReasons: [] };
     const drawn: DrawnTerrainLayer[] = [], layerReasons: TerrainLayerReasons[] = [];
@@ -121,29 +143,62 @@ export function bindTerrainLayerMaterials(settings: TerrainLayerSettings): Terra
     }
     return { gap: null, drawn, layerReasons };
   };
-  const materialFor = (resolved: TileTerrainLayers, meshes: readonly AbstractMesh[]): TerrainLayerMaterial | string => {
-    const meshRows = meshes.map(readTerrainLayerUvRows);
-    const layersOfMeshes = meshRows.map(rows => rows === null ? null : materialLayers(resolved.drawn, rows));
+  const chunkLayers = (resolved: TileTerrainLayers, meshes: readonly AbstractMesh[]): readonly TerrainLayerMaterialLayer[] | string => {
+    const layersOfMeshes = meshes.map(readTerrainLayerUvRows).map(rows => rows === null ? null : materialLayers(resolved.drawn, rows));
     const first = layersOfMeshes[0];
     if (first === null || first === undefined || layersOfMeshes.some(layers => layers === null || meshRowsKey(layers) !== meshRowsKey(first))) {
       return terrainLayerUvRowsDifferReason;
     }
-    const key = meshRowsKey(first);
+    const required = terrainLayerSamplerCount(first.length, first.slice(1).map(layer => layer.alphaMap));
+    return required > scene.getEngine().getCaps().maxTexturesImageUnits ? `${terrainLayerSamplerBudgetReasonPrefix}${required}` : first;
+  };
+  const materialFor = (layers: readonly TerrainLayerMaterialLayer[], lighting: TerrainLayerLighting): TerrainLayerMaterial => {
+    const key = `${meshRowsKey(layers)}|${lighting}`;
     const existing = materials.get(key);
     if (existing !== undefined) return existing;
-    const required = terrainLayerSamplerCount(first.length, first.slice(1).map(layer => layer.alphaMap));
-    if (required > scene.getEngine().getCaps().maxTexturesImageUnits) return `${terrainLayerSamplerBudgetReasonPrefix}${required}`;
-    const material = createTerrainLayerMaterial(scene, `UE2 terrain layers: ${load.listing!.tileId}`, first);
+    const material = createTerrainLayerMaterial(scene, `UE2 terrain layers: ${load.listing!.tileId}`, layers, lighting);
     material.update(settings.fog());
     materials.set(key, material);
     samplerCount = material.samplerCount;
     return material;
   };
+  const assignMaterials = (chunk: TerrainLayerChunk) => {
+    if (chunk.layers === null) return;
+    for (const mesh of chunk.meshes) {
+      const unlitReason = vertexLighting.meshColourGap(mesh);
+      mesh.material = materialFor(chunk.layers, unlitReason === null ? litTerrainLayers : unlitTerrainLayers).material;
+      unlitReasonOfMesh.set(mesh, unlitReason);
+    }
+  };
+  const releaseUnassignedMaterials = () => {
+    const assigned = new Set([...chunks.values()].flatMap(chunk => chunk.meshes.map(mesh => mesh.material)));
+    for (const [key, material] of materials) {
+      if (assigned.has(material.material)) continue;
+      material.dispose();
+      materials.delete(key);
+    }
+  };
   const observer = scene.onBeforeRenderObservable.add(() => {
+    const revision = vertexLighting.revision();
+    if (revision !== assignedRevision) {
+      assignedRevision = revision;
+      for (const chunk of chunks.values()) assignMaterials(chunk);
+      releaseUnassignedMaterials();
+    }
     if (materials.size === 0) return;
     const fog = settings.fog();
     for (const material of materials.values()) material.update(fog);
   });
+  const lightingInspection = (): TerrainLayerLightingInspection => {
+    const unlitReasons: Record<string, number> = {};
+    let litMeshCount = 0, unlitMeshCount = 0;
+    for (const reason of unlitReasonOfMesh.values()) {
+      if (reason === null) { litMeshCount += 1; continue; }
+      unlitMeshCount += 1;
+      unlitReasons[reason] = (unlitReasons[reason] ?? 0) + 1;
+    }
+    return { litMeshCount, unlitMeshCount, unlitReasons, composition: terrainDrawnComposition };
+  };
   let gapOfMeshes: string | null = null;
   return {
     async addChunk(chunkId, meshes) {
@@ -152,18 +207,22 @@ export function bindTerrainLayerMaterials(settings: TerrainLayerSettings): Terra
       const resolved = await tileLayers;
       lifetime.signal.throwIfAborted();
       resolvedTileLayers = resolved;
-      if (resolved.gap !== null) { chunks.set(chunkId, { meshes, status: "terrain-layer-gap" }); return; }
-      const material = materialFor(resolved, meshes);
-      if (typeof material === "string") { gapOfMeshes = material; chunks.set(chunkId, { meshes, status: "terrain-layer-gap" }); return; }
-      for (const mesh of meshes) mesh.material = material.material;
-      chunks.set(chunkId, { meshes, status: "library-terrain-layers" });
+      if (resolved.gap !== null) { chunks.set(chunkId, { meshes, status: "terrain-layer-gap", layers: null }); return; }
+      const layers = chunkLayers(resolved, meshes);
+      if (typeof layers === "string") { gapOfMeshes = layers; chunks.set(chunkId, { meshes, status: "terrain-layer-gap", layers: null }); return; }
+      const chunk: TerrainLayerChunk = { meshes, status: "library-terrain-layers", layers };
+      chunks.set(chunkId, chunk);
+      assignMaterials(chunk);
     },
-    removeChunk(chunkId) { chunks.delete(chunkId); },
+    removeChunk(chunkId) {
+      for (const mesh of chunks.get(chunkId)?.meshes ?? []) unlitReasonOfMesh.delete(mesh);
+      chunks.delete(chunkId);
+    },
     inspection() {
       const statusCounts = { "library-terrain-layers": 0, "terrain-layer-gap": 0 };
       let meshCount = 0;
       for (const chunk of chunks.values()) { statusCounts[chunk.status] += chunk.meshes.length; meshCount += chunk.meshes.length; }
-      return { gap: resolvedTileLayers?.gap ?? (load.listing === null ? load.gap : gapOfMeshes), lighting: "unlit", lightingReasons: [terrainLightingUnportedReason],
+      return { gap: resolvedTileLayers?.gap ?? (load.listing === null ? load.gap : gapOfMeshes), lighting: lightingInspection(),
         drawnLayers: resolvedTileLayers?.drawn.map(layer => layer.entry.index) ?? [], layerReasons: resolvedTileLayers?.layerReasons ?? [], samplerCount,
         constantIds: [...materials.values()][0]?.constantIds ?? [], meshCount, statusCounts };
     },
@@ -172,6 +231,7 @@ export function bindTerrainLayerMaterials(settings: TerrainLayerSettings): Terra
       lifetime.abort();
       scene.onBeforeRenderObservable.remove(observer);
       chunks.clear();
+      unlitReasonOfMesh.clear();
       for (const material of materials.values()) material.dispose();
       materials.clear();
     },

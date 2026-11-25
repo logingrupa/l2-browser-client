@@ -3,6 +3,7 @@ import { LIGHTING_CONSTANTS } from "../model/constants/lightingConstants";
 import { TEXTURE_SAMPLING_CONSTANTS } from "../model/constants/textureSamplingConstants";
 import { isLightmapLighting, isVertexLighting, type MaterialLighting } from "../model/lighting";
 import type { ColourExpression, CompiledMaterialStagePlan } from "../model/stagePlan";
+import type { TerrainLayerLighting } from "./terrainLayerLighting";
 
 export interface FragmentChainSource {
   readonly fragmentSource: string;
@@ -176,7 +177,12 @@ function terrainLayerColour(layerPosition: number): string {
   return `texture2D(${terrainLayerSamplerName(layerPosition)}, ${coordinates}).rgb`;
 }
 
-export function buildTerrainLayerFragmentChain(layerWeights: readonly TerrainLayerWeightSource[], maskTextureCount: number): FragmentChainSource {
+export function buildTerrainLayerFragmentChain(layerWeights: readonly TerrainLayerWeightSource[], maskTextureCount: number, lighting: TerrainLayerLighting):
+  FragmentChainSource {
+  const isLit = lighting === "vertex-diffuse-modulate2x";
+  const modulate2xScale = glslFloat(LIGHTING_CONSTANTS.globalModulationModulate2xScale.runtimeDefault);
+  const passColour = (layerPosition: number) => isLit
+    ? `clamp(${terrainLayerColour(layerPosition)} * ${modulate2xScale} * ${litDiffuseVaryingName}, 0.0, 1.0)` : terrainLayerColour(layerPosition);
   const layerCount = layerWeights.length + 1;
   const layerPositions = Array.from({ length: layerCount }, (_, layerPosition) => layerPosition);
   const samplers = [...layerPositions.map(terrainLayerSamplerName), ...Array.from({ length: maskTextureCount }, (_, maskTexture) => terrainMaskSamplerName(maskTexture))];
@@ -186,7 +192,7 @@ export function buildTerrainLayerFragmentChain(layerWeights: readonly TerrainLay
     const alpha = `ue2TerrainLayerAlpha${layerPosition}`;
     return [
       `  float ${alpha} = texture2D(${terrainMaskSamplerName(weight.maskTexture)}, ${terrainMaskCoordinatesVaryingName}).${maskChannelSwizzle[weight.channel]};`,
-      `  ue2TerrainColour = ${terrainLayerColour(layerPosition)} * ${alpha} + ue2TerrainColour * (1.0 - ${alpha});`,
+      `  ue2TerrainColour = ${passColour(layerPosition)} * ${alpha} + ue2TerrainColour * (1.0 - ${alpha});`,
     ];
   }).flat();
   const fragmentSource = [
@@ -194,12 +200,13 @@ export function buildTerrainLayerFragmentChain(layerWeights: readonly TerrainLay
     `varying vec3 ${terrainNativePositionVaryingName};`,
     `varying vec2 ${terrainMaskCoordinatesVaryingName};`,
     "varying float ue2ViewDepth;",
+    ...(isLit ? [`varying vec3 ${litDiffuseVaryingName};`] : []),
     ...samplers.map(name => `uniform sampler2D ${name};`),
     ...rows.map(name => `uniform vec4 ${name};`),
     `uniform vec4 ${fogUniformNames.range};`,
     `uniform vec4 ${fogUniformNames.colour};`,
     "void main() {",
-    `  vec3 ue2TerrainColour = ${terrainLayerColour(0)};`,
+    `  vec3 ue2TerrainColour = ${passColour(0)};`,
     ...layerPasses,
     `  float ue2FogFactor = ${fogFactorExpression("ue2ViewDepth")};`,
     `  gl_FragColor = ${foggedColourExpression("ue2TerrainColour", "1.0", "ue2FogFactor")};`,

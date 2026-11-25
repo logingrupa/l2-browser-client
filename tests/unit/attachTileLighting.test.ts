@@ -1,3 +1,4 @@
+import { terrainDrawnComposition } from "../../src/environment/model/nativeDrawLightingStates";
 import { describe, expect, it, vi } from "vitest";
 import { FreeCamera } from "@babylonjs/core/Cameras/freeCamera";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
@@ -8,7 +9,6 @@ import { Scene } from "@babylonjs/core/scene";
 import { cameraEnvironmentGaps } from "../../src/scene/world/cameraEnvironment";
 import { provideFogReferencePawn } from "../../src/scene/world/fogReferencePawn";
 import { attachTileLighting, type TileLightingRuntimeInspection } from "../../src/scene/world/lighting/attachTileLighting";
-import { terrainLightingUnportedReason } from "../../src/scene/world/lighting/bindTerrainLayerMaterials";
 import type { TileLightingBspChunk } from "../../src/scene/world/lighting/bindTileLighting";
 import type { NativeBspSection } from "../../src/scene/world/nativeBspResources";
 import { parseNativeTileManifest } from "../../src/scene/world/nativeTileManifest";
@@ -74,7 +74,9 @@ describe("attachTileLighting", () => {
     const inspection = attached.inspection() as TileLightingRuntimeInspection;
     expect(inspection.terrainLayers)
       .toMatchObject({ gap: terrainMaterialsResourceAbsentReason, meshCount: 1, statusCounts: { "library-terrain-layers": 0, "terrain-layer-gap": 1 } });
-    expect(inspection.hourly.terrain.drawn).toEqual({ value: false, reason: terrainLightingUnportedReason });
+    expect(inspection.terrainLayers.lighting).toEqual({ litMeshCount: 0, unlitMeshCount: 0, unlitReasons: {}, composition: terrainDrawnComposition });
+    expect(attached.terrainVertexColours?.revision).toBe(0);
+    expect(attached.terrainVertexColours?.vertexColourAt(20, 0)).toEqual({ status: "unresolved", reason: inspection.hourly.terrain.gap });
     attached.dispose();
     await new Promise(resolve => setTimeout(resolve, 0));
     expect(scene.onBeforeRenderObservable.observers.length).toBe(observersBefore);
@@ -167,6 +169,7 @@ describe("attachTileLighting", () => {
     const unprovided = await attachTileLighting(scene, lightingTileManifest(), null, new AbortController().signal);
     expect(unprovided.inspection()).toEqual({ gap: "environment-time-of-day-unprovided" });
     expect(unprovided.skyMaterialUniforms).toBeNull();
+    expect(unprovided.terrainVertexColours).toBeNull();
     provideWorldTimeOfDay(scene, { status: "gap", reason: "environment-time-tables-unstaged", detail: "not staged" });
     const unstaged = await attachTileLighting(scene, lightingTileManifest(), null, new AbortController().signal);
     expect(unstaged.inspection()).toEqual({ gap: "environment-time-tables-unstaged" });
