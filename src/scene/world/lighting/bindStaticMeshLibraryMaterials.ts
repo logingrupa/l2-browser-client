@@ -152,6 +152,7 @@ interface BoundStaticMeshChunk {
   readonly litPlacements: readonly LitStaticMeshPlacement[];
   readonly unlitPlacementReasons: readonly string[];
   readonly placementCulls: readonly PlacementCulls[];
+  readonly sortedPlacementCulls: readonly PlacementCulls[];
 }
 
 interface PlacementCulls extends StaticMeshFollowedPlacementCulls {
@@ -287,7 +288,7 @@ export function bindStaticMeshLibraryMaterials(settings: StaticMeshLibrarySettin
     for (const nativeMaterial of hardwareLitMaterials) nativeMaterial.setHardwareSun(sun);
     drawCulls.followSceneCull(settings.sceneCull());
     const eye = settings.sceneEye();
-    if (eye !== null) for (const chunk of chunks.values()) for (const followed of chunk.placementCulls) followStaticMeshSortedDistance(followed, eye);
+    if (eye !== null) for (const chunk of chunks.values()) for (const followed of chunk.sortedPlacementCulls) followStaticMeshSortedDistance(followed, eye);
     const frame = settings.hourlyLighting();
     if (frame.status !== "resolved") return;
     const ambient = normalisedAmbient(frame.ambient);
@@ -307,10 +308,10 @@ export function bindStaticMeshLibraryMaterials(settings: StaticMeshLibrarySettin
         const culls = resolveStaticMeshPlacementCulls(surfaces.meshes.map(mesh => ({ mesh, pass: slots.get(mesh)!.pass })),
           staticMeshActorSortCenter(settings.hardwareReceivers, surfaces.placement.exportIndex));
         const lighting = await placementLighting(surfaces, slots);
-        const programOf = (mesh: AbstractMesh) => slots.get(mesh)!.programMaterialId!;
-        const sectionMaterialOf: StaticMeshSectionMaterialOf = "reason" in lighting
-          ? async (mesh, inheritsNoCulling) => (await nativeMaterialFor(programOf(mesh), "unlit", null, inheritsNoCulling)).material
-          : async (mesh, inheritsNoCulling) => (await nativeMaterialFor(programOf(mesh), "vertex-modulate2x", lighting.ambient, inheritsNoCulling)).material;
+        const litAmbient = "reason" in lighting ? null : lighting.ambient;
+        const placementMaterialFor = (mesh: AbstractMesh, inheritsNoCulling: boolean) =>
+          nativeMaterialFor(slots.get(mesh)!.programMaterialId!, litAmbient === null ? "unlit" : "vertex-modulate2x", litAmbient, inheritsNoCulling);
+        const sectionMaterialOf: StaticMeshSectionMaterialOf = async (mesh, inheritsNoCulling) => (await placementMaterialFor(mesh, inheritsNoCulling)).material;
         placementCulls.push({ placement: surfaces.placement, culls, sortedSections: await staticMeshSortedSectionMaterials(culls, sectionMaterialOf),
           withinSortedDistance: false });
         if ("reason" in lighting) {
@@ -320,7 +321,7 @@ export function bindStaticMeshLibraryMaterials(settings: StaticMeshLibrarySettin
         }
         const geometries: StaticMeshInstanceColourGeometry[] = [], materials: NativeMaterial[] = [];
         for (const [mesh, vertices] of lighting.meshVertices) {
-          const nativeMaterial = await nativeMaterialFor(programOf(mesh), "vertex-modulate2x", lighting.ambient, culls.far.meshesInheritingNoCulling.has(mesh));
+          const nativeMaterial = await placementMaterialFor(mesh, culls.far.meshesInheritingNoCulling.has(mesh));
           drawnMaterials.set(mesh, nativeMaterial.material);
           materials.push(nativeMaterial);
           geometries.push(createStaticMeshInstanceColourGeometry(mesh, vertices));
@@ -339,7 +340,8 @@ export function bindStaticMeshLibraryMaterials(settings: StaticMeshLibrarySettin
         const material = drawnMaterials.get(slot.mesh) ?? slot.libraryMaterial;
         if (material !== null) slot.mesh.material = material;
       }
-      chunks.set(chunkId, { slots: [...slots.values()], litPlacements, unlitPlacementReasons, placementCulls });
+      chunks.set(chunkId, { slots: [...slots.values()], litPlacements, unlitPlacementReasons, placementCulls,
+        sortedPlacementCulls: placementCulls.filter(followed => followed.culls.sorted !== null) });
     },
     removeChunk(chunkId) {
       pendingChunkTokens.delete(chunkId);

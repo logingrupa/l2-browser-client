@@ -34,6 +34,8 @@ function nodeRequiresSorting(program: MaterialProgram, node: MaterialProgramNode
       return readsFields(node, ["OutputBlending", "Opacity"]) ? shaderRequiresSorting(node) : null;
     case "alpha-texture":
       return node.status === "reviewed" ? textureRequiresSorting(node) : null;
+    case "runtime-material-child":
+      return null;
     case "material-child": {
       if (!readsFields(node, [modifierChildField])) return null;
       const child = readReferenceField(node, modifierChildField);

@@ -145,6 +145,14 @@ describe("RequiresSorting of every material root class (RM-38 material-vtables.j
     expect([rules["Engine.L2ColorModifier"], rules["Engine.ColorModifier"]]).toEqual(["material-child", "material-child"]);
   });
 
+  it("names the input unread for a MaterialSequence or MaterialSwitch, whose +0x578 PreSetMaterial or the active item rewrites at runtime, over a null serialized Material", () => {
+    const sequenceItems = field("SequenceItems", [{ Material: nodeReference("Synthetic.Shader"), Time: 1 }]);
+    const sequence = reviewedNode("Synthetic.Sequence", "Engine.MaterialSequence", [field("Material", null), sequenceItems]);
+    expect(sortingOf("Synthetic.Sequence", [sequence, sortingShader, texture])).toBeNull();
+    const rules = MATERIAL_CONSTANT_TABLES.blend.requiresSortingClassRules.runtimeDefault;
+    expect([rules["Engine.MaterialSequence"], rules["Engine.MaterialSwitch"]]).toEqual(["runtime-material-child", "runtime-material-child"]);
+  });
+
   it("returns false from the UMaterial default 0x10333470 for constant colours and the other rendered materials", () => {
     expect(sortingOf("Synthetic.Constant", [reviewedNode("Synthetic.Constant", "Engine.ConstantColor", [])])).toBe(false);
     expect(sortingOf("Synthetic.Fade", [reviewedNode("Synthetic.Fade", "Engine.FadeColor", [])])).toBe(false);
@@ -154,7 +162,8 @@ describe("RequiresSorting of every material root class (RM-38 material-vtables.j
   it("covers all 40 reflected material classes and names an unread input for an unlisted class, an unported modifier or an external child", () => {
     const rules = MATERIAL_CONSTANT_TABLES.blend.requiresSortingClassRules.runtimeDefault;
     expect(Object.keys(rules)).toHaveLength(40);
-    expect(Object.values(rules).filter(rule => rule === "material-child")).toHaveLength(17);
+    expect(Object.values(rules).filter(rule => rule === "material-child")).toHaveLength(15);
+    expect(Object.values(rules).filter(rule => rule === "runtime-material-child")).toHaveLength(2);
     expect(sortingOf("Synthetic.Unknown", [unportedNode("Synthetic.Unknown", "Engine.HardwareShader")])).toBeNull();
     expect(sortingOf("Synthetic.Opacity", [unportedNode("Synthetic.Opacity", "Engine.OpacityModifier")])).toBeNull();
     expect(sortingOf("Synthetic.Modifier", [reviewedNode("Synthetic.Modifier", "Engine.ColorModifier", [field("Material", { externalObject: "Other.Shader" })])])).toBeNull();

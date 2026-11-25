@@ -50,19 +50,26 @@ export function cameraViewPose(scene: Scene): ViewPose | null {
     viewportWidth: engine.getRenderWidth() * camera.viewport.width, viewportHeight: engine.getRenderHeight() * camera.viewport.height };
 }
 
+export interface CameraSceneCullAndEye {
+  readonly cull: SceneCullMode;
+  readonly eye: NativeVector3;
+}
+
+function poseSceneDeterminant(pose: ViewPose): number {
+  const { frustum } = committedBspWalkRules;
+  return nativeMatrixDeterminant(nativeSceneMatrices(pose, frustum.nearClip, frustum.farClip).worldToScreen);
+}
+
 export function cameraSceneDeterminant(scene: Scene): number | null {
-  const pose = cameraViewPose(scene), { frustum } = committedBspWalkRules;
-  return pose === null ? null : nativeMatrixDeterminant(nativeSceneMatrices(pose, frustum.nearClip, frustum.farClip).worldToScreen);
-}
-
-export function cameraSceneEye(scene: Scene): NativeVector3 | null {
   const pose = cameraViewPose(scene);
-  return pose === null ? null : [Math.fround(pose.position.x), Math.fround(pose.position.y), Math.fround(pose.position.z)];
+  return pose === null ? null : poseSceneDeterminant(pose);
 }
 
-export function cameraSceneCullMode(scene: Scene): SceneCullMode | null {
-  const sceneDeterminant = cameraSceneDeterminant(scene);
-  return sceneDeterminant === null ? null : sceneCullModeOfDeterminant(sceneDeterminant);
+export function cameraSceneCullAndEye(scene: Scene): CameraSceneCullAndEye | null {
+  const pose = cameraViewPose(scene);
+  if (pose === null) return null;
+  const { x, y, z } = pose.position;
+  return { cull: sceneCullModeOfDeterminant(poseSceneDeterminant(pose)), eye: [Math.fround(x), Math.fround(y), Math.fround(z)] };
 }
 
 export function sceneTileViewSource(scene: Scene): TileViewSource {

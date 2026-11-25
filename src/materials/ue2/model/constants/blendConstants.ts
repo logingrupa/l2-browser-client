@@ -56,7 +56,7 @@ const rm38Evidence = "RM-38 material-vtables.json 7a6a2231, rm38.json a22fd79c, 
 
 const finalBlendSortingFrameBufferBlendings: readonly number[] = [1, 2, 3, 4, 5, 6];
 
-type RequiresSortingRule = "frame-buffer-blending" | "never" | "material-child" | "output-blending" | "alpha-texture" | "material-default";
+type RequiresSortingRule = "frame-buffer-blending" | "never" | "material-child" | "runtime-material-child" | "output-blending" | "alpha-texture" | "material-default";
 
 const engineClassRules = (rule: RequiresSortingRule, classNames: readonly string[]) => classNames.map(className => [`Engine.${className}`, rule] as const);
 
@@ -64,8 +64,8 @@ const requiresSortingClassRules: Readonly<Record<string, RequiresSortingRule>> =
   ...engineClassRules("frame-buffer-blending", ["FinalBlend"]),
   ...engineClassRules("never", ["Combiner"]),
   ...engineClassRules("material-child", ["Modifier", "TexModifier", "TexCoordSource", "TexEnvMap", "TexMatrix", "TexOscillator", "TexOscillatorTriggered",
-    "TexPanner", "TexPannerTriggered", "TexRotator", "TexScaler", "ColorModifier", "L2ColorModifier", "OpacityModifier", "GlowModifier", "MaterialSequence",
-    "MaterialSwitch"]),
+    "TexPanner", "TexPannerTriggered", "TexRotator", "TexScaler", "ColorModifier", "L2ColorModifier", "OpacityModifier", "GlowModifier"]),
+  ...engineClassRules("runtime-material-child", ["MaterialSequence", "MaterialSwitch"]),
   ...engineClassRules("output-blending", ["Shader"]),
   ...engineClassRules("alpha-texture", ["Texture", "Cubemap"]),
   ...engineClassRules("material-default", ["Material", "RenderedMaterial", "BitmapMaterial", "ProxyBitmapMaterial", "ScriptedTexture", "ShadowBitmapMaterial",
@@ -101,7 +101,7 @@ export const BLEND_CONSTANTS = {
   requiresSortingClassRules: {
     id: "blend.requires-sorting-class-rules",
     value: requiresSortingClassRules,
-    provenance: `${rm38Evidence}: vt+0x88 of all 40 ??_7U material vtables resolves to six bodies; UModifier 0x10349520 returns 0 for a null Material +0x578 and otherwise tail-calls its vt+0x88, shared by every Modifier, TexModifier, ColorModifier, L2ColorModifier, Opacity and Glow modifier, MaterialSequence and MaterialSwitch; UCombiner 0x1034cc30 is xor eax,eax; UMaterial 0x10333470 returns 0 for the remaining classes`,
+    provenance: `${rm38Evidence}: vt+0x88 of all 40 ??_7U material vtables resolves to six bodies; UModifier 0x10349520 returns 0 for a null Material +0x578 and otherwise tail-calls its vt+0x88, shared by every Modifier, TexModifier, ColorModifier, L2ColorModifier, Opacity and Glow modifier, MaterialSequence and MaterialSwitch, where the MaterialSequence PreSetMaterial vt+0x74 override and the MaterialSwitch active item rewrite +0x578 at runtime so the serialized Material is not the pointer read; UCombiner 0x1034cc30 is xor eax,eax; UMaterial 0x10333470 returns 0 for the remaining classes`,
     status: "confirmed-interlude",
     interludeEvidence: "Engine.dll 4dd2f63c RequiresSorting bodies 0x105dff70, 0x1034cc30, 0x10349520, 0x105de510, 0x10336040, 0x10333470",
     runtimeDefault: requiresSortingClassRules,
