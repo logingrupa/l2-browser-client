@@ -243,7 +243,7 @@ describe("bindTerrainVertexLighting DB-22 sector group DIFFUSE", () => {
     const mesh = withNativeStream(probeMesh());
     const binding = bindingOf(tileWithLights([sun, { ...unstaged, fields: unstaged.fields.filter(field => field.field !== "bStatic") }]));
     binding.addChunk("chunk-0-0", [mesh], () => hourlyEnvironmentAt(12));
-    const reason = "terrain-group-light-field-missing:bStatic";
+    const reason = "static-mesh-hardware-light-field-missing:bStatic";
     expect(binding.meshColourGap(mesh)).toBe(reason);
     expect(binding.inspection()).toMatchObject({ colouredMeshCount: 0, colouredVertexCount: 0, meshGaps: { [reason]: 1 } });
     expect(mesh.isVerticesDataPresent(VertexBuffer.ColorKind)).toBe(false);

@@ -8,7 +8,7 @@ import { nodePlaneDistance } from "../../src/scene/world/bspVisibility/core/bspN
 import {
   dynamicLightsByLeaf, hardwarePartitionSides, unculledPartitionLeaves,
 } from "../../src/scene/world/lighting/staticMeshHardwareDynamicLightLeaves";
-import { isSeededDynamicLight, resolveStaticMeshHardwareLights } from "../../src/scene/world/lighting/staticMeshHardwareLights";
+import { renderLevelSeeds, resolveStaticMeshHardwareLights } from "../../src/scene/world/lighting/staticMeshHardwareLights";
 import { float32BytesHex, float32FromBytesHex, readStaticMeshHardwareLightingFixtures } from "../support/staticMeshHardwareLightingFixtures";
 
 const document = readStaticMeshHardwareLightingFixtures();
@@ -18,7 +18,7 @@ const lightsByExportIndex = new Map([...resolved].map(([exportIndex, light]) => 
   return [exportIndex, light.value] as const;
 }));
 const lightOf = (exportIndex: number) => lightsByExportIndex.get(exportIndex)!;
-const seededLights = [...lightsByExportIndex.values()].filter(isSeededDynamicLight);
+const seededLights = renderLevelSeeds(document.lights, resolved).map(({ actor }) => lightOf(actor.exportIndex));
 const dynamicByLeaf = dynamicLightsByLeaf(document.model, seededLights);
 const sunExportIndex = 1;
 
@@ -58,8 +58,10 @@ describe("dynamic light partition 0x1068e1eb (RM-30)", () => {
     expect(unculledPartitionLeaves(document.model, lightOf(sunExportIndex)).length).toBe(document.model.leafCount);
   });
 
-  it("seeds every 20_20 light, since all 339 carry bLightChanged", () => {
-    expect(seededLights.length).toBe(339);
+  it("seeds only NMovableSunLight0 on 20_20: the walk 0x1068cf17 skips the 338 bStatic Engine.Light records at 0x1068d1a9 before both seed sites", () => {
+    expect(document.lights.filter(light => light.fields.get("bStatic")!.value === true).length).toBe(338);
+    expect(seededLights.map(light => light.actor.object)).toEqual(["20_20.NMovableSunLight0"]);
+    expect(dynamicByLeaf.every(lights => lights.every(light => light.exportIndex === sunExportIndex))).toBe(true);
   });
 });
 
@@ -104,6 +106,15 @@ describe("GatherReceiverLights 0x10687d00 to the 5383, 4900 and 7918 hardware sl
     const { candidates, slots } = receiverSlots(5383, () => false);
     expect(candidates.some(light => light.exportIndex === sunExportIndex)).toBe(false);
     expect(slots).toEqual([102, 123, 84, 55]);
+  });
+
+  it("reaches 5383 with the bStatic Light234, Light184 and Light182 through pass 0 Model.Lights only, which has no bStatic test", () => {
+    const bStaticSlots = [55, 84, 123];
+    for (const exportIndex of bStaticSlots) expect(lightOf(exportIndex).actor.fields.get("bStatic")!.value).toBe(true);
+    expect(dynamicByLeaf.flat().some(light => bStaticSlots.includes(light.exportIndex))).toBe(false);
+    const { candidates, slots } = receiverSlots(5383, () => true);
+    expect(candidates.filter(light => bStaticSlots.includes(light.exportIndex)).length).toBe(3);
+    expect(slots.filter(exportIndex => bStaticSlots.includes(exportIndex)).sort((left, right) => left - right)).toEqual(bStaticSlots);
   });
 
   it.each([[4900], [7918]])("selects the live slots of receiver %i", actorExportIndex => {

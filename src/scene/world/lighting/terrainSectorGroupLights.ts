@@ -14,7 +14,7 @@ import {
   allFieldsResolved, readBooleanField, readByteField, readNumberField, readVectorField, type RebuildFieldOwner, type RebuildFieldResult,
 } from "./rebuildFieldReaders";
 import { sameNumberLists } from "./sameNumberLists";
-import { isSeededDynamicLight, resolveStaticMeshHardwareLights, staticMeshHardwareLightColour, type StaticMeshHardwareLight } from "./staticMeshHardwareLights";
+import { renderLevelSeeds, resolveStaticMeshHardwareLights, staticMeshHardwareLightColour, type StaticMeshHardwareLight } from "./staticMeshHardwareLights";
 
 export interface TerrainGroupLight extends StaticMeshHardwareLight, TerrainGroupLightCandidate {}
 
@@ -79,13 +79,6 @@ function unresolvedCandidate(actor: TileLightActorRecord, reason: string): Terra
   return { status: "unresolved", reason, reach: authoredReach(actor) };
 }
 
-function seededLight(actor: TileLightActorRecord, light: RebuildFieldResult<StaticMeshHardwareLight>): RebuildFieldResult<StaticMeshHardwareLight> | null {
-  const isStatic = readBooleanField(groupLightOwner(actor), "bStatic");
-  if (isStatic.status !== "resolved") return isStatic;
-  if (isStatic.value) return null;
-  return light.status !== "resolved" || isSeededDynamicLight(light.value) ? light : null;
-}
-
 function groupCandidateOf(actor: TileLightActorRecord, light: RebuildFieldResult<StaticMeshHardwareLight>): TerrainGroupCandidate | null {
   if (light.status !== "resolved") return unresolvedCandidate(actor, light.reason);
   const owner = groupLightOwner(actor);
@@ -97,11 +90,7 @@ function groupCandidateOf(actor: TileLightActorRecord, light: RebuildFieldResult
 }
 
 export function gatherTerrainGroupLights(actors: readonly TileLightActorRecord[]): readonly TerrainGroupCandidate[] {
-  const lights = resolveStaticMeshHardwareLights(actors);
-  const seeded = actors.flatMap(actor => {
-    const light = seededLight(actor, lights.get(actor.exportIndex)!);
-    return light === null ? [] : [{ actor, light }];
-  });
+  const seeded = renderLevelSeeds(actors, resolveStaticMeshHardwareLights(actors));
   if (seeded.length > dynamicSeedLimit.value) return [{ status: "unresolved", reason: terrainGroupLightReasons.actorOrderUnresolved, reach: null }];
   return seeded.flatMap(({ actor, light }) => {
     const candidate = groupCandidateOf(actor, light);

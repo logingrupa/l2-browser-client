@@ -127,7 +127,8 @@ describe("DB-22 terrain group light gather (RenderLevel ctx+0x46c, shared seed t
     const sunClassStatic = converterLightRecords(sector20).find(record => record.actorClass === "Engine.NMovableSunLight")!.fields.get("bStatic")!;
     expect(sun20_20.fields.get("bLightChanged")).toMatchObject({ provenance: "authored", value: true });
     expect(sunClassStatic).toMatchObject({ provenance: "class-default", value: false });
-    const candidates = gatherTerrainGroupLights([{ ...sun20_20, fields: new Map([...sun20_20.fields, ["bStatic", sunClassStatic]]) }]);
+    expect(sun20_20.fields.get("bStatic")).toEqual(sunClassStatic);
+    const candidates = gatherTerrainGroupLights([sun20_20]);
     expect(candidates).toEqual([{ status: "noted", note: terrainGroupLightNotes.sunDynamicBoundsUnwritten }]);
     const binding = bindTerrainSectorGroups(candidates, [sector20Box, originBox]);
     binding.refresh(neutralColour);
@@ -142,7 +143,7 @@ describe("DB-22 terrain group light gather (RenderLevel ctx+0x46c, shared seed t
     const sun = lightRecord(2, "Engine.NMovableSunLight", sunOverrides), secondSun = lightRecord(3, "Engine.NMovableSunLight", sunOverrides);
     const binding = bindTerrainSectorGroups(gatherTerrainGroupLights([sun, unstaged]), [originBox]);
     binding.refresh(neutralColour);
-    expect(binding.groups).toEqual([{ status: "unresolved", reason: "terrain-group-light-field-missing:bStatic" }]);
+    expect(binding.groups).toEqual([{ status: "unresolved", reason: "static-mesh-hardware-light-field-missing:bStatic" }]);
     expect(binding.sectorNotes).toEqual([[terrainGroupLightNotes.sunDynamicBoundsUnwritten]]);
     expect(bindTerrainSectorGroups(gatherTerrainGroupLights([sun, secondSun]), [originBox, sector20Box]).sectorNotes)
       .toEqual([[terrainGroupLightNotes.sunDynamicBoundsUnwritten], [terrainGroupLightNotes.sunDynamicBoundsUnwritten]]);
@@ -157,7 +158,7 @@ describe("DB-22 terrain group light gather (RenderLevel ctx+0x46c, shared seed t
     const emitter = gatherTerrainGroupLights([lightRecord(6, "Engine.EmitterLight", { EmitterLightType: 1 })]);
     expect(emitter).toMatchObject([{ status: "resolved", value: { exportIndex: 6, classByte: 1 } }]);
     const unstaged = { ...lightRecord(7, "Engine.Light", {}), fields: new Map([...lightRecord(7, "Engine.Light", {}).fields].filter(([name]) => name !== "bStatic")) };
-    expect(gatherTerrainGroupLights([unstaged])).toEqual([{ status: "unresolved", reason: "terrain-group-light-field-missing:bStatic",
+    expect(gatherTerrainGroupLights([unstaged])).toEqual([{ status: "unresolved", reason: "static-mesh-hardware-light-field-missing:bStatic",
       reach: { position: [100, 200, 0], radius: worldLightRadius(10) } }]);
   });
 

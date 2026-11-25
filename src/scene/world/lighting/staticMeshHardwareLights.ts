@@ -62,8 +62,28 @@ export function resolveStaticMeshHardwareLights(actors: readonly TileLightActorR
   return new Map(actors.map(actor => [actor.exportIndex, hardwareLightOf(actor)]));
 }
 
-export function isSeededDynamicLight(light: StaticMeshHardwareLight): boolean {
+export interface RenderLevelSeed {
+  readonly actor: TileLightActorRecord;
+  readonly light: RebuildFieldResult<StaticMeshHardwareLight>;
+}
+
+function isSeededDynamicLight(light: StaticMeshHardwareLight): boolean {
   return light.lightType !== STATIC_MESH_HARDWARE_LIGHTING_CONSTANTS.noneLightType.value && (light.dynamicFlag || light.changedFlag);
+}
+
+function renderLevelSeedOf(actor: TileLightActorRecord, light: RebuildFieldResult<StaticMeshHardwareLight>): RebuildFieldResult<StaticMeshHardwareLight> | null {
+  const isStatic = readBooleanField(lightOwner(actor), "bStatic");
+  if (isStatic.status !== "resolved") return isStatic;
+  if (isStatic.value) return null;
+  return light.status !== "resolved" || isSeededDynamicLight(light.value) ? light : null;
+}
+
+export function renderLevelSeeds(actors: readonly TileLightActorRecord[], lights: ReadonlyMap<number, RebuildFieldResult<StaticMeshHardwareLight>>):
+  readonly RenderLevelSeed[] {
+  return actors.flatMap(actor => {
+    const light = renderLevelSeedOf(actor, lights.get(actor.exportIndex)!);
+    return light === null ? [] : [{ actor, light }];
+  });
 }
 
 export function movableSunHardwareLights(actors: readonly TileLightActorRecord[], lights: ReadonlyMap<number, RebuildFieldResult<StaticMeshHardwareLight>>):

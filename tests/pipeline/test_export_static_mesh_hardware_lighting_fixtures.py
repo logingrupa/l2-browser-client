@@ -7,7 +7,9 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 from types import SimpleNamespace
 
-from world.export_static_mesh_hardware_lighting_fixtures import actor_export_index, capture_samples, dynamic_light_record, fill_fixtures, live_receiver_flags, static_leaf_lists
+from world.actor_field_values import ActorField
+from world.export_static_mesh_hardware_lighting_fixtures import (actor_export_index, capture_samples, dynamic_light_record, fill_fixtures, light_record,
+                                                                live_receiver_flags, static_leaf_lists)
 from world.static_mesh_hardware_receivers import HardwareReceiverFlags
 
 DYNAMIC_LIGHT_BYTES = 0x48
@@ -55,6 +57,14 @@ class DynamicLightRecordTests(unittest.TestCase):
                    'differingOffsets': []}
         with self.assertRaisesRegex(ValueError, 'names another light call'):
             fill_fixtures({'d3dFill': {'nativeFixtures': [fixture] * 28}}, samples)
+
+
+class LightRecordTests(unittest.TestCase):
+    def test_a_light_record_keeps_the_class_default_bstatic_the_render_level_seed_walk_reads_and_drops_unlisted_fields(self):
+        fields = (ActorField('bStatic', False, 'class-default', 'Engine.NMovableSunLight'), ActorField('bDirectional', True, 'class-default', 'Engine.Light'))
+        light = SimpleNamespace(export_index=1, object='20_20.NMovableSunLight0', actor_class='Engine.NMovableSunLight', fields=fields)
+        self.assertEqual(light_record(light), {'exportIndex': 1, 'object': '20_20.NMovableSunLight0', 'actorClass': 'Engine.NMovableSunLight',
+                                               'fields': [['bStatic', False, 'class-default']]})
 
 
 class MapPackageRefusalTests(unittest.TestCase):

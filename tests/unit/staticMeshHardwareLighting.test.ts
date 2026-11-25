@@ -102,28 +102,47 @@ describe("staged static mesh hardware receivers (SMHR)", () => {
 });
 
 describe("static mesh hardware slots and bake", () => {
-  it("selects the live slots of 5383, 4900 and 7918, the sun last, with the cache and seed-order gaps named", () => {
+  it("selects the live slots of 5383, 4900 and 7918, the sun last, with the cache gap named and no seed-order gap", () => {
     const scene = decodedScene();
     for (const actorExportIndex of [5383, 4900, 7918]) {
       const slots = staticMeshHardwareSlotsOf(scene, actorExportIndex, true, () => true);
       if (slots.status !== "resolved") throw new Error(slots.reason);
       expect(slots.slots.map(light => light.exportIndex)).toEqual(liveSlotsOf(actorExportIndex).map(slot => slot.exportIndex));
       expect(slots.slots.at(-1)!.score).toBe(STATIC_MESH_HARDWARE_LIGHTING_CONSTANTS.sunImportanceScore.value);
-      expect(slots.gaps).toEqual([staticMeshHardwareGaps.attenuationCache, staticMeshHardwareGaps.dynamicSeedCapOrder]);
+      expect(slots.gaps).toEqual([staticMeshHardwareGaps.attenuationCache]);
     }
     expect(staticMeshHardwareSlotsOf(scene, 1, true, () => true)).toEqual({ status: "unresolved", reason: staticMeshHardwareReasons.receiverAbsent });
   });
 
-  it("names every light whose fields leave it out of the dynamic seeds on each resolved placement", () => {
+  it("seeds only the non-bStatic NMovableSunLight0, as the walk 0x1068cf17 skips bStatic actors at 0x1068d1a9 before both ctx+0x46c seed sites", () => {
+    const scene = decodedScene();
+    expect(scene.seededCount).toBe(1);
+    expect(scene.unresolvedSeedExports).toEqual([]);
+    const seededExports = new Set(scene.dynamicByLeaf.flatMap(lights => lights.map(light => light.exportIndex)));
+    expect([...seededExports]).toEqual([1]);
+    expect(scene.lights.get(1)).toMatchObject({ status: "resolved", value: { effect: 19, actor: { object: "20_20.NMovableSunLight0" } } });
+    expect(document.lights.find(light => light.exportIndex === 1)!.fields.get("bStatic")).toMatchObject({ value: false, provenance: "class-default" });
+  });
+
+  it("names a non-bStatic light whose fields leave it out of the dynamic seeds, a light without bStatic, and never a bStatic light", () => {
     const wallLeafLights = new Set([26, 1].flatMap(leaf => document.staticLeaves[leaf]!.lights));
     const wallSlots = new Set(liveSlotsOf(wallExportIndex).map(slot => slot.exportIndex));
-    const unseeded = document.lights.find(light => !wallLeafLights.has(light.exportIndex) && !wallSlots.has(light.exportIndex))!;
-    const lights = document.lights.map(light => light === unseeded
-      ? { ...light, fields: new Map([...light.fields, ["Location", { value: null, provenance: unresolvedFieldProvenance }]]) } : light);
-    const slots = staticMeshHardwareSlotsOf(decodedScene(lights), wallExportIndex, true, () => true);
+    const [unseeded, unstaged, staticUnresolved] = document.lights.filter(light => !wallLeafLights.has(light.exportIndex) && !wallSlots.has(light.exportIndex));
+    const unresolvedLocation = { value: null, provenance: unresolvedFieldProvenance };
+    const lights = document.lights.map(light => {
+      if (light === unseeded) return { ...light, fields: new Map([...light.fields, ["bStatic", { value: false, provenance: "authored" }], ["Location", unresolvedLocation]]) };
+      if (light === unstaged) return { ...light, fields: new Map([...light.fields].filter(([name]) => name !== "bStatic")) };
+      if (light === staticUnresolved) return { ...light, fields: new Map([...light.fields, ["Location", unresolvedLocation]]) };
+      return light;
+    });
+    const scene = decodedScene(lights);
+    expect(scene.unresolvedSeedExports).toEqual([unseeded!.exportIndex, unstaged!.exportIndex].sort((left, right) => left - right));
+    const slots = staticMeshHardwareSlotsOf(scene, wallExportIndex, true, () => true);
     if (slots.status !== "resolved") throw new Error(slots.reason);
     expect(slots.slots.map(light => light.exportIndex)).toEqual([123, 84, 55, 1]);
-    expect(slots.gaps).toContain(`${staticMeshHardwareGaps.dynamicSeedUnresolvedPrefix}${unseeded.exportIndex}`);
+    expect(slots.gaps).toContain(`${staticMeshHardwareGaps.dynamicSeedUnresolvedPrefix}${unseeded!.exportIndex}`);
+    expect(slots.gaps).toContain(`${staticMeshHardwareGaps.dynamicSeedUnresolvedPrefix}${unstaged!.exportIndex}`);
+    expect(slots.gaps).not.toContain(`${staticMeshHardwareGaps.dynamicSeedUnresolvedPrefix}${staticUnresolved!.exportIndex}`);
   });
 
   it("keeps the sun on a bUnlitCheck receiver while bCulledSunlight is clear and gives a culled receiver's last slot to Light183", () => {

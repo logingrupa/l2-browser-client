@@ -43,7 +43,7 @@ DYNAMIC_LIGHT_COLOUR_OFFSET = 0x38
 LIGHT_ACTOR_EFFECT_OFFSET = 0x3bd
 STATE_LIGHTING_2X_OFFSET = 8
 LIGHT_RECORD_FIELDS = ('Location', 'Rotation', 'LightType', 'LightEffect', 'LightBrightness', 'LightHue', 'LightSaturation', 'LightRadius', 'LightCone', 'LightPeriod',
-                       'LightPhase', 'bTimeLight', 'bSunlightColor', 'bSpecialLit', 'bDynamicLight', 'bLightChanged', 'bDeleteMe')
+                       'LightPhase', 'bTimeLight', 'bSunlightColor', 'bSpecialLit', 'bStatic', 'bDynamicLight', 'bLightChanged', 'bDeleteMe')
 LIGHT_CLASS_MARKER = 'light'
 RECEIVER_FLAG_PROPERTIES = (('static', 'bStatic'), ('special_lit', 'bSpecialLit'), ('static_lighting', 'bStaticLighting'), ('use_dynamic_lights', 'bUseDynamicLights'),
                             ('unlit_check', 'bUnlitCheck'), ('light_changed', 'bLightChanged'), ('culled_sunlight', 'bCulledSunlight'))

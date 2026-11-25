@@ -14,7 +14,7 @@ import type { RebuildFieldResult } from "./rebuildFieldReaders";
 import type { StagedLightingInput } from "./stagedLightingInput";
 import { dynamicLightsByLeaf, type HardwarePartitionNodes } from "./staticMeshHardwareDynamicLightLeaves";
 import {
-  isSeededDynamicLight, movableSunHardwareLights, resolveStaticMeshHardwareLights, type ScoredStaticMeshHardwareLight, type StaticMeshHardwareLight,
+  movableSunHardwareLights, renderLevelSeeds, resolveStaticMeshHardwareLights, type ScoredStaticMeshHardwareLight, type StaticMeshHardwareLight,
 } from "./staticMeshHardwareLights";
 
 export const staticMeshHardwareGaps = {
@@ -74,8 +74,9 @@ export function createStaticMeshHardwareScene(staged: StagedLightingInput<Static
   const receivers = staged.value;
   if (partitionNodes.leafCount !== receivers.leafCount) return { status: "unresolved", reason: staticMeshHardwareReasons.partitionNodesMismatch };
   const lights = resolveStaticMeshHardwareLights(lightActors);
-  const seeded = [...lights.values()].flatMap(light => light.status === "resolved" && isSeededDynamicLight(light.value) ? [light.value] : []);
-  const unresolvedSeedExports = [...lights].flatMap(([exportIndex, light]) => light.status === "resolved" ? [] : [exportIndex]).sort((left, right) => left - right);
+  const seeds = renderLevelSeeds(lightActors, lights);
+  const seeded = seeds.flatMap(({ light }) => light.status === "resolved" ? [light.value] : []);
+  const unresolvedSeedExports = seeds.flatMap(({ actor, light }) => light.status === "resolved" ? [] : [actor.exportIndex]).sort((left, right) => left - right);
   return resolvedResult({ receivers, lights, dynamicByLeaf: dynamicLightsByLeaf(partitionNodes, seeded), movableSuns: movableSunHardwareLights(lightActors, lights),
     seededCount: seeded.length, unresolvedSeedExports });
 }
