@@ -1,0 +1,203 @@
+{
+  "schemaVersion": 1,
+  "kind": "movable-sun-rm32-fixtures",
+  "source": {
+    "report": {
+      "file": "20261113-roadmap/movable-sun-hardware-lighting.json",
+      "sha256": "99e1a359c5247a0cdda40d5ac47949c1ce085d4981810c18fe1eb4bfd221288a"
+    },
+    "manifest": {
+      "file": "20261113-roadmap/movable-sun-hardware-lighting-rm32/manifest.json",
+      "sha256": "0a61ca8eb5a816d0b4739595f19c500e9d0e18e24d8f709eb62df388b9f534bf"
+    }
+  },
+  "setup": {
+    "isClock": true,
+    "startTimeHours": 12,
+    "timeRatio": 6,
+    "slopeSunAngle": 30.0,
+    "celestialPhiDegrees": 180.0
+  },
+  "receiverLayout": {
+    "flagsOffsetHex": "0x2e4",
+    "velocityOffsetHex": "0x1d4",
+    "unlitCheck": "0x20",
+    "culledSunlight": "0x40"
+  },
+  "clockCases": [
+    {
+      "case": "live_wall5383_settled",
+      "baseHour": 12,
+      "baseRealSeconds": 45786.52,
+      "nowRealSeconds": 45881.421,
+      "timeRatio": 6,
+      "hour": 12.15816879272461,
+      "dayPart": 1
+    },
+    {
+      "case": "live2_wall5383_settled",
+      "baseHour": 12,
+      "baseRealSeconds": 46340.13,
+      "nowRealSeconds": 46445.726,
+      "timeRatio": 6,
+      "hour": 12.175992965698242,
+      "dayPart": 1
+    },
+    {
+      "case": "night_wrap_00_00",
+      "baseHour": 12,
+      "baseRealSeconds": 1000.0,
+      "nowRealSeconds": 8200.0,
+      "timeRatio": 6,
+      "hour": 0.0,
+      "dayPart": 3
+    },
+    {
+      "case": "dawn_06_00",
+      "baseHour": 12,
+      "baseRealSeconds": 1000.0,
+      "nowRealSeconds": 11800.0,
+      "timeRatio": 6,
+      "hour": 6.0,
+      "dayPart": 0
+    },
+    {
+      "case": "dusk_22_30",
+      "baseHour": 12,
+      "baseRealSeconds": 1000.0,
+      "nowRealSeconds": 7300.0,
+      "timeRatio": 6,
+      "hour": 22.5,
+      "dayPart": 2
+    }
+  ],
+  "gateCases": [
+    {
+      "case": "static_mesh_bUnlitCheck_false",
+      "flagsHex": "0x816",
+      "velocity": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "zoneSunAffect": true,
+      "traceCalled": false,
+      "flagsAfterHex": "0x816",
+      "target": 1
+    },
+    {
+      "case": "moving_check_velocity_zero_preserves_culled",
+      "flagsHex": "0x60",
+      "velocity": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "zoneSunAffect": true,
+      "traceCalled": false,
+      "flagsAfterHex": "0x60",
+      "target": 0
+    },
+    {
+      "case": "moving_non_sun_affect_zone_culls_without_trace",
+      "flagsHex": "0x20",
+      "velocity": [
+        10.0,
+        0.0,
+        0.0
+      ],
+      "zoneSunAffect": false,
+      "traceCalled": false,
+      "flagsAfterHex": "0x60",
+      "target": 0
+    },
+    {
+      "case": "moving_beyond_512_xy_clears_without_trace",
+      "flagsHex": "0x60",
+      "velocity": [
+        10.0,
+        0.0,
+        0.0
+      ],
+      "zoneSunAffect": true,
+      "traceCalled": false,
+      "flagsAfterHex": "0x20",
+      "target": 1
+    },
+    {
+      "case": "moving_at_512_xy_large_dz_blocked_sets_culled",
+      "flagsHex": "0x20",
+      "velocity": [
+        10.0,
+        0.0,
+        0.0
+      ],
+      "zoneSunAffect": true,
+      "traceCalled": true,
+      "flagsAfterHex": "0x60",
+      "target": 0
+    },
+    {
+      "case": "moving_within_512_xy_clear_enables_sun",
+      "flagsHex": "0x60",
+      "velocity": [
+        10.0,
+        0.0,
+        0.0
+      ],
+      "zoneSunAffect": true,
+      "traceCalled": true,
+      "flagsAfterHex": "0x20",
+      "target": 1
+    }
+  ],
+  "liveHours": [
+    {
+      "run": "live",
+      "token": "wall5383-settled",
+      "loggedHour": 14.6286,
+      "hour": 12.158168,
+      "hourInterval": [
+        12.157973,
+        12.158363
+      ],
+      "rotation": [
+        -9032,
+        24988,
+        0
+      ],
+      "directionHex": "fda7f3be2a21e13ebefe42bf",
+      "dyn38Hex": "c7ec033fc7ec033fc7ec033fa1a0203f",
+      "d3dDiffuseHex": "5cde663e5cde663e5cde663e00000000"
+    },
+    {
+      "run": "live2",
+      "token": "wall5383-settled",
+      "loggedHour": 14.6286,
+      "hour": 12.175993,
+      "hourInterval": [
+        12.175856,
+        12.176131
+      ],
+      "rotation": [
+        -9052,
+        24949,
+        0
+      ],
+      "directionHex": "4b3ef2be638de13e125043bf",
+      "dyn38Hex": "c7ec033fc7ec033fc7ec033fa1a0203f",
+      "d3dDiffuseHex": "5cde663e5cde663e5cde663e00000000"
+    }
+  ],
+  "hours": [
+    {"hour": 0.0, "dayPart": 3, "modifier": "GetMoonModifierInfo", "rotation": [0, -32767, 0], "directionHex": "000080bf32310d2500000000", "dyn38Hex": "00000000000000000000000000000000", "dyn48Hex": "00000000000000000000000000000000", "getLightColorHex": "00000000000000000000000000000000", "d3dDiffuseOverbrightHex": "00000000000000000000000000000000", "d3dDiffuseNormalHex": "00000000000000000000000000000000"},
+    {"hour": 6.0, "dayPart": 0, "modifier": "GetSunModifierInfo", "rotation": [0, -32767, 0], "directionHex": "000080bf32310d2500000000", "dyn38Hex": "bb668e3ea3e5723e2ae3453ec9c8c83e", "dyn48Hex": "bb668e3ea3e5723e2ae3453ec9c8c83e", "getLightColorHex": "bb668e3ea3e5723e2ae3453ec9c8c83e", "d3dDiffuseOverbrightHex": "c733f93def88d43dc526ad3d00000000", "d3dDiffuseNormalHex": "bb668e3da3e5723d2ae3453d00000000"},
+    {"hour": 12.0, "dayPart": 1, "modifier": "GetSunModifierInfo", "rotation": [-8846, 25324, 0], "directionHex": "39f1ffbe7aa2dd3ef00940bf", "dyn38Hex": "c7ec033fc7ec033fc7ec033fa1a0203f", "dyn48Hex": "c7ec033fc7ec033fc7ec033fa1a0203f", "getLightColorHex": "c7ec033fc7ec033fc7ec033fa1a0203f", "d3dDiffuseOverbrightHex": "5cde663e5cde663e5cde663e00000000", "d3dDiffuseNormalHex": "c7ec033ec7ec033ec7ec033e00000000"},
+    {"hour": 14.6286, "dayPart": 1, "modifier": "GetSunModifierInfo", "rotation": [-10885, 17730, 0], "directionHex": "bc5684bd7956ff3e9e465dbf", "dyn38Hex": "c7ec033fc7ec033fc7ec033fa1a0203f", "dyn48Hex": "c7ec033fc7ec033fc7ec033fa1a0203f", "getLightColorHex": "c7ec033fc7ec033fc7ec033fa1a0203f", "d3dDiffuseOverbrightHex": "5cde663e5cde663e5cde663e00000000", "d3dDiffuseNormalHex": "c7ec033ec7ec033ec7ec033e00000000"},
+    {"hour": 18.0, "dayPart": 1, "modifier": "GetSunModifierInfo", "rotation": [-8846, 7443, 0], "directionHex": "7c03003f5789dd3ef00940bf", "dyn38Hex": "c7ec033fc7ec033fc7ec033fa1a0203f", "dyn48Hex": "c7ec033fc7ec033fc7ec033fa1a0203f", "getLightColorHex": "c7ec033fc7ec033fc7ec033fa1a0203f", "d3dDiffuseOverbrightHex": "5cde663e5cde663e5cde663e00000000", "d3dDiffuseNormalHex": "c7ec033ec7ec033ec7ec033e00000000"},
+    {"hour": 3.0, "dayPart": 3, "modifier": "GetMoonModifierInfo", "rotation": [-10923, 16383, 0], "directionHex": "740449397cf1ff3e07b85dbf", "dyn38Hex": "bc3c8d3e7990a23e6d8fb03ef1f0f03e", "dyn48Hex": "bc3c8d3e7990a23e6d8fb03ef1f0f03e", "getLightColorHex": "bc3c8d3e7990a23e6d8fb03ef1f0f03e", "d3dDiffuseOverbrightHex": "492af73d6a3e0e3e7f7d1a3e00000000", "d3dDiffuseNormalHex": "bc3c8d3d7990a23d6d8fb03d00000000"},
+    {"hour": 5.5, "dayPart": 3, "modifier": "GetMoonModifierInfo", "rotation": [-2358, 1388, 0], "directionHex": "f544773fdd66043e7ab865be", "dyn38Hex": "f00d8f3e2b4e8d3ead57873edddcdc3e", "dyn48Hex": "f00d8f3e2b4e8d3ead57873edddcdc3e", "getLightColorHex": "f00d8f3e2b4e8d3ead57873edddcdc3e", "d3dDiffuseOverbrightHex": "6458fa3dcb48f73d6fd9ec3d00000000", "d3dDiffuseNormalHex": "f00d8f3d2b4e8d3dad57873d00000000"},
+    {"hour": 9.5, "dayPart": 1, "modifier": "GetSunModifierInfo", "rotation": [-5422, 29255, 0], "directionHex": "fba751bfb2f4923e4a69febe", "dyn38Hex": "90d8f53e6f15e53e7114d33ea1a0203f", "dyn48Hex": "5024fe3e771af53e3a65eb3ea1a0203f", "getLightColorHex": "90d8f53e6f15e53e7114d33ea1a0203f", "d3dDiffuseOverbrightHex": "7e1d573ec172483ee3b1383e00000000", "d3dDiffuseNormalHex": "90d8f53d6f15e53d7114d33d00000000"},
+    {"hour": 22.5, "dayPart": 2, "modifier": "GetSunModifierInfo", "rotation": [-2358, 1388, 0], "directionHex": "f544773fdd66043e7ab865be", "dyn38Hex": "12c6013f3ea5b03e13be753ebfbe3e3f", "dyn48Hex": "12c6013f3ea5b03e13be753ebfbe3e3f", "getLightColorHex": "12c6013f3ea5b03e13be753ebfbe3e3f", "d3dDiffuseOverbrightHex": "a01a633e96901a3e5106d73d00000000", "d3dDiffuseNormalHex": "12c6013e3ea5b03d13be753d00000000"}
+  ]
+}
