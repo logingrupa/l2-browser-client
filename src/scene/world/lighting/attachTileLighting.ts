@@ -1,7 +1,6 @@
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import type { Scene } from "@babylonjs/core/scene";
 import { drawNativeSessionSeed } from "../../../assets/native/nativeSessionSeed";
-import { nativeSunLightDirection } from "../../../environment/model/nativeSunLightDirection";
 import { loadNativeMaterial, type NativeMaterialUniforms } from "../../../materials/ue2/babylon/material";
 import { createPresentationClock } from "../../../shared/presentationClock";
 import { worldPositionToSource } from "../../../world/sourceFrame";
@@ -13,14 +12,15 @@ import type { NativeTileManifest } from "../nativeTileManifest";
 import { loadStaticMeshMaterialsListing } from "../staticMeshLibraryMaterials";
 import { loadTerrainMaterialsListing } from "../terrainLayerMaterials";
 import {
-  bindStaticMeshLibraryMaterials, type StaticMeshHourlyLightingFrame, type StaticMeshLibraryBinding, type StaticMeshLibraryInspection, type StaticMeshPlacementSurfaces,
+  bindStaticMeshLibraryMaterials, type StaticMeshLibraryBinding, type StaticMeshLibraryInspection, type StaticMeshPlacementSurfaces,
 } from "./bindStaticMeshLibraryMaterials";
 import { createStaticMeshHardwareLighting } from "./bindStaticMeshHardwareLighting";
 import { bindTerrainLayerMaterials, type TerrainLayerInspection } from "./bindTerrainLayerMaterials";
 import { bindTerrainVertexLighting, type TerrainVertexLightingInspection } from "./bindTerrainVertexLighting";
 import { bindTileLighting, type TileLightingBinding, type TileLightingBspChunk, type TileLightingInspection } from "./bindTileLighting";
-import { hourlyLightingTerms, staticMeshInstanceAmbient, type HourlyLightingTerms } from "./hourlyLightingTerms";
+import { hourlyLightingTerms, type HourlyLightingTerms } from "./hourlyLightingTerms";
 import { loadStaticMeshVertexStreams } from "./loadStaticMeshVertexStreams";
+import { staticMeshHourlyLightingFrame } from "./staticMeshHourlyLightingFrame";
 import { bindStaticMeshHourlyVisibility, type StaticMeshHourlyVisibilityInspection } from "./staticMeshHourlyVisibility";
 import { staticMeshOrdinaryLightRecords } from "./staticMeshOrdinaryLights";
 import type { TileLightingModel } from "./decodeTileLighting";
@@ -120,15 +120,7 @@ export async function attachTileLighting(scene: Scene, manifest: NativeTileManif
   const terrainVertexLighting = bindTerrainVertexLighting(model.hourly.terrainIntensityMaps, model.hourly.terrainLightMasks);
   const staticMeshVisibility = bindStaticMeshHourlyVisibility(model.hourly.staticMeshLightLists);
   const hourlyEnvironment = () => timeOfDay.hourlyEnvironmentLighting();
-  const staticMeshHourlyLighting = (): StaticMeshHourlyLightingFrame => {
-    const environment = hourlyEnvironment(), ambient = staticMeshInstanceAmbient(environment);
-    if (ambient.status !== "resolved") return { status: "unresolved", reason: ambient.reason };
-    if (environment.staticMeshLight.status !== "resolved") return { status: "unresolved", reason: environment.staticMeshLight.reason };
-    const { dayPart, celestialPhiDegrees, slopeSunAngleDegrees } = timeOfDay.manager.snapshot();
-    const sun = nativeSunLightDirection({ hour: environment.hour, dayPart, phiDegrees: celestialPhiDegrees, slopeSunAngleDegrees });
-    return { status: "resolved", ambient: ambient.value, sun: { hour: environment.hour, lightDirection: sun.direction, staticSunPlane: environment.staticMeshLight.value },
-      lightEnvironment: rebuildLightEnvironment(timeOfDay, presentationClock.levelSeconds) };
-  };
+  const staticMeshHourlyLighting = () => staticMeshHourlyLightingFrame(hourlyEnvironment(), rebuildLightEnvironment(timeOfDay, presentationClock.levelSeconds));
   const referencePawn = fogReferencePawnFor(scene);
   const fogTransition = createCameraFogTransition(timeOfDay.fogSpeedSeconds);
   let cameraEnvironment = fogTransition.advance(cameraEnvironmentOf(scene, model, visibility?.frame() ?? null, timeOfDay, referencePawn), 0);

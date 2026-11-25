@@ -2,7 +2,6 @@ import { DYNAMIC_LIGHT_CONSTANTS } from "../../../environment/model/lightmapRebu
 import { lightAttenuationBranch, type AttenuationLight, type LightAttenuationBranch } from "../../../environment/model/lightmapRebuild/lightAttenuation";
 import { buildLightColourTable } from "../../../environment/model/lightmapRebuild/lightColourTable";
 import { resolvedResult } from "../../../environment/model/lightmapRebuild/lightmapRebuildTypes";
-import { movableSunRotation } from "../../../environment/model/lightmapRebuild/movableSunRotation";
 import { rotatorVector } from "../../../environment/model/lightmapRebuild/rotatorVector";
 import { applyTimeLightRule } from "../../../environment/model/lightmapRebuild/timedLightSwitch";
 import { worldLightRadius } from "../../../environment/model/lightmapRebuild/worldLightRadius";
@@ -15,6 +14,7 @@ import {
 import { rebuiltLightmapNotes, type RebuiltLightmapNote } from "./composeRebuiltLightmap";
 import { resolveLightActorColour } from "./lightActorColour";
 import type { TileLevelInfoRecord, TileLightActorRecord } from "./lightmapRebuildActors";
+import { movableSunState } from "./movableSunState";
 
 export interface RebuildFrozenFlag {
   readonly value: boolean;
@@ -73,10 +73,9 @@ function lightColourTable(owner: RebuildFieldOwner, lightType: number, levelBrig
 
 function sunDirectionLight(actor: TileLightActorRecord, owner: RebuildFieldOwner, environment: RebuildLightEnvironment): RebuildFieldResult<ShadowLightAttenuation> {
   if (actor.actorClass === movableSunLightClass) {
-    const rotation = movableSunRotation({ ...environment, frozen: environment.frozen.value });
     const notes = [...(environment.frozen.verified ? [] : [rebuiltLightmapNotes.sunFreezeFlag]),
       ...(environment.hourSource === "server-time" ? [] : [rebuiltLightmapNotes.sunBuiltBeforeServerTime])];
-    return resolvedResult({ light: { branch: "sun-direction", direction: rotatorVector(rotation) }, notes });
+    return resolvedResult({ light: { branch: "sun-direction", direction: movableSunState(environment).direction }, notes });
   }
   const rotation = readRotatorField(owner, "Rotation");
   return rotation.status === "resolved" ? resolvedResult({ light: { branch: "sun-direction", direction: rotatorVector(rotation.value) }, notes: [] }) : rotation;
