@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { actorAmbientLight } from "../../src/environment/model/meshLightingTerms";
 import { environmentColour, environmentLightPlane, environmentScale } from "../../src/environment/model/nativeEnvironmentColours";
-import type { NativeEnvironmentBlend } from "../../src/environment/model/nativeEnvironmentManager";
+import { untracedTransitionFields, type NativeEnvironmentBlend } from "../../src/environment/model/nativeEnvironmentManager";
 import {
   blackStartColourSections, hsvLightSections, scaleSections, skyLayerColourSections, type ScaleSection,
 } from "../../src/environment/model/nativeEnvironmentTypeTables";
@@ -14,7 +14,8 @@ const fixtureRows = readDayNightFixtureRows();
 const harnessCelestialPhiDegrees = 180;
 const harnessSettledWeight = 1;
 const harnessActorSunAffect = true;
-const settledBlend = (environmentType: number): NativeEnvironmentBlend => ({ oldType: environmentType, targetType: environmentType, weight: harnessSettledWeight });
+const settledBlend = (environmentType: number): NativeEnvironmentBlend => ({ oldType: environmentType, targetType: environmentType, weight: harnessSettledWeight,
+  transitionFields: untracedTransitionFields });
 
 const isMember = <Section extends string>(sections: readonly Section[], consumer: string): consumer is Section => (sections as readonly string[]).includes(consumer);
 

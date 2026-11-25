@@ -3,7 +3,13 @@ import type { BlackStartColourSection, HsvLightSection, NativeEnvironmentTables,
 import { lerpPlanes, zeroPlane, type NativePlane } from "./nativePlane";
 import { interpolateByteChannel, sampleTimeColour, sampleTimeHsv, sampleTimeScale, type RgbBytes, type TimeScaleSample } from "./sampleNativeTimeTables";
 
-export type EnvironmentTransitionGap = { readonly status: "unresolved"; readonly reason: "env-color-transition-unresolved" };
+export const environmentColourTransitionReason = "env-color-transition-unresolved";
+export const environmentTransitionFieldWritersReason = "env-transition-field-writers-untraced";
+
+export type EnvironmentTransitionGap = {
+  readonly status: "unresolved";
+  readonly reason: typeof environmentColourTransitionReason | typeof environmentTransitionFieldWritersReason;
+};
 export type EnvironmentResult<Value, Reason extends string = never> =
   | { readonly status: "resolved"; readonly value: Value }
   | EnvironmentTransitionGap
@@ -11,7 +17,8 @@ export type EnvironmentResult<Value, Reason extends string = never> =
 
 const defaultEnvironmentType = 0;
 const blackStart: RgbBytes = [0, 0, 0];
-const transitionGap: EnvironmentTransitionGap = { status: "unresolved", reason: "env-color-transition-unresolved" };
+const transitionGap: EnvironmentTransitionGap = { status: "unresolved", reason: environmentColourTransitionReason };
+const getEnvColorTracedSection: BlackStartColourSection = "BSPAmbient";
 
 function resolved<Value>(value: Value): { readonly status: "resolved"; readonly value: Value } {
   return { status: "resolved", value };
@@ -34,9 +41,19 @@ function sampleColour(tables: NativeEnvironmentTables, environmentType: number, 
   return sampleTimeColour(tables.get(environmentType)?.colour[section] ?? [], hour);
 }
 
+function getEnvColor(blend: NativeEnvironmentBlend, sampleType: (environmentType: number) => RgbBytes, hour: number): EnvironmentResult<RgbBytes> {
+  if (blend.oldType === blend.targetType) return settledEnvironmentValue(blend, sampleType, mixBytes);
+  const fields = blend.transitionFields;
+  if (fields.status === "untraced") return { status: "unresolved", reason: environmentTransitionFieldWritersReason };
+  const defaultColour = sampleType(defaultEnvironmentType);
+  const start = hour < Math.fround(fields.oldTypeEndHour) ? mixBytes(defaultColour, sampleType(blend.oldType), Math.fround(fields.oldTypeWeight)) : defaultColour;
+  return resolved(mixBytes(start, sampleType(blend.targetType), Math.fround(fields.targetTypeWeight)));
+}
+
 export function environmentColour(tables: NativeEnvironmentTables, blend: NativeEnvironmentBlend, section: BlackStartColourSection,
   hour: number): EnvironmentResult<RgbBytes> {
-  return settledEnvironmentValue(blend, environmentType => sampleColour(tables, environmentType, section, hour) ?? blackStart, mixBytes);
+  const sampleType = (environmentType: number) => sampleColour(tables, environmentType, section, hour) ?? blackStart;
+  return section === getEnvColorTracedSection ? getEnvColor(blend, sampleType, hour) : settledEnvironmentValue(blend, sampleType, mixBytes);
 }
 
 export function skyLayerColour(tables: NativeEnvironmentTables, blend: NativeEnvironmentBlend, section: SkyLayerColourSection,

@@ -5,6 +5,7 @@ import { cameraEnvironmentGaps, computeCameraEnvironment } from "../../src/scene
 import type { TileLightingRecords } from "../../src/scene/world/lighting/tileLightingRecords";
 import { readDayNightLoadedTables } from "../support/dayNightFixtures";
 import { convertedEnvironmentFogRanges, decodedFogWorkedCaseRecords, fogWorkedCaseTileRecords, frameInZone, zoneIndexOfActor } from "../support/fogWorkedCaseFixture";
+import { untracedTransitionFields } from "../../src/environment/model/nativeEnvironmentManager";
 
 const rm1Hour = 12.3;
 const rm1Pawn = { x: 9181.81, y: 119378.66, z: -3673.31 };
@@ -12,7 +13,7 @@ const tileRecords = fogWorkedCaseTileRecords("20_21");
 const records = decodedFogWorkedCaseRecords(tileRecords);
 const cameraZone = zoneIndexOfActor(tileRecords, "20_21.ZoneInfo40");
 const fogEnvironment = { hour: rm1Hour, fogRanges: convertedEnvironmentFogRanges(),
-  hazeColour: skyLayerColour(readDayNightLoadedTables(), { oldType: 0, targetType: 0, weight: 0 }, "HazeringColor", rm1Hour) };
+  hazeColour: skyLayerColour(readDayNightLoadedTables(), { oldType: 0, targetType: 0, weight: 0, transitionFields: untracedTransitionFields }, "HazeringColor", rm1Hour) };
 
 function environmentOf(fogRecords: TileLightingRecords) {
   return computeCameraEnvironment({ frame: frameInZone(cameraZone), cameraSourcePosition: null, referencePawnSourcePosition: rm1Pawn, collision: null,

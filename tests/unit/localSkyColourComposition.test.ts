@@ -10,6 +10,7 @@ import { fogInfoHourPair, type WeightedFogInfo } from "../../src/shared/fogInfoH
 import { environmentFogBaseline } from "../../src/scene/world/cameraEnvironment";
 import { convertedEnvironmentFogRanges, decodedFogWorkedCaseRecords, fogWorkedCaseTileRecords } from "../support/fogWorkedCaseFixture";
 import { dayNightTimeTables } from "../support/worldTimeOfDayFixture";
+import { untracedTransitionFields } from "../../src/environment/model/nativeEnvironmentManager";
 
 interface SkyColourSet {
   readonly SkyColor: RgbBytes;
@@ -55,7 +56,7 @@ function composedSet(fogInfos: readonly WeightedFogInfo[], base: SkyColourSet = 
 
 describe("local L2FogInfo sky colours before fog (Engine 0x1065e940, RM-21)", () => {
   it("starts from the shipped time-table colours at hour 12.30: sky 66,124,176, clouds 255,255,255 then black, haze 188,203,224", () => {
-    const { tables } = dayNightTimeTables(), settled = { oldType: 0, targetType: 0, weight: 0 };
+    const { tables } = dayNightTimeTables(), settled = { oldType: 0, targetType: 0, weight: 0, transitionFields: untracedTransitionFields };
     expect(environmentColour(tables, settled, "SkyBoxColor", hour)).toEqual({ status: "resolved", value: localSkyOverride.baselineRGB.SkyColor });
     expect(skyLayerColour(tables, settled, "HazeringColor", hour)).toEqual({ status: "resolved", value: localSkyOverride.baselineRGB.HazeRingColor[0] });
     expect(skyLayerColour(tables, settled, "CloudColor1", hour)).toEqual({ status: "resolved", value: localSkyOverride.baselineRGB.CloudColor[0] });

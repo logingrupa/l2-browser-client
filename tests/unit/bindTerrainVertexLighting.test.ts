@@ -11,6 +11,7 @@ import { hourlyEnvironmentAt, probeColumn, probeRow, terrainIntensityArrays, ter
 import { fixtureNumber, fixtureNumbers, readHourlyLightingFixtures } from "../support/hourlyLightingFixtures";
 import { tileLightingArrays, tileLightingPayload } from "../support/tileLightingFixture";
 import type { TypedPayloadFixtureArray } from "../support/typedPayloadFixture";
+import { untracedTransitionFields } from "../../src/environment/model/nativeEnvironmentManager";
 
 const scenes: Scene[] = [];
 const gridOrigin = [probeColumn - 1, probeRow - 1] as const, gridQuads = [2, 2] as const;
@@ -74,7 +75,7 @@ describe("bindTerrainVertexLighting", () => {
     expect(binding.inspection()).toMatchObject({ rebuildCount: 2, lastRebuildHour: 12, heldReason: null });
     expect(Array.from(mesh.getVerticesData(VertexBuffer.ColorKind)!)).not.toEqual(coloursAtZero);
     const coloursAtNoon = Array.from(mesh.getVerticesData(VertexBuffer.ColorKind)!);
-    binding.update(true, () => hourlyEnvironmentAt(18, { oldType: 0, targetType: 3, weight: 0.5 }));
+    binding.update(true, () => hourlyEnvironmentAt(18, { oldType: 0, targetType: 3, weight: 0.5, transitionFields: untracedTransitionFields }));
     expect(binding.inspection()).toMatchObject({ rebuildCount: 2, lastRebuildHour: 12, heldReason: "env-color-transition-unresolved" });
     expect(Array.from(mesh.getVerticesData(VertexBuffer.ColorKind)!)).toEqual(coloursAtNoon);
   });

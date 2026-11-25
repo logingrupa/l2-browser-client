@@ -4,6 +4,7 @@ import { dynamicLightColour, type DynamicLightColourSource, type DynamicLightEnv
 import { lightType7Modulation, lightTypeMultiplier } from "../../src/environment/model/lightmapRebuild/lightTypeMultiplier";
 import { fGetHsv } from "../../src/environment/model/fGetHsv";
 import { scalePlane } from "../../src/environment/model/nativePlane";
+import { untracedTransitionFields } from "../../src/environment/model/nativeEnvironmentManager";
 
 interface LightType7Fixture {
   readonly input: { readonly controlWord: string; readonly LightPeriod: number; readonly LightPhase: number; readonly levelTimeSeconds: number };
@@ -17,7 +18,7 @@ const lightType7Fixtures = (JSON.parse(readFileSync(new URL("../fixtures/db16/dy
 const staticLight = (lightType: number): DynamicLightColourSource => ({
   lightType, lightPeriod: 32, lightPhase: 0, lightHue: 26, lightSaturation: 150, lightBrightness: 70, sunlightColour: false,
 });
-const environment: DynamicLightEnvironment = { tables: new Map(), blend: { oldType: 3, targetType: 3, weight: 1 }, hour: 6, levelBrightness: 1, levelTimeSeconds: 1 };
+const environment: DynamicLightEnvironment = { tables: new Map(), blend: { oldType: 3, targetType: 3, weight: 1, transitionFields: untracedTransitionFields }, hour: 6, levelBrightness: 1, levelTimeSeconds: 1 };
 
 describe("LightType 7 modulation block 0x106749ce against native CW 0x027f runs", () => {
   it("covers periods 32, 30 and 0 and phase 64 at four level times", () => {

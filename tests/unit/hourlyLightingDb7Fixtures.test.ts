@@ -3,7 +3,7 @@ import { bspLightmapSlot } from "../../src/environment/model/bspLightmapSelectio
 import { actorAmbientLight, staticMeshAmbientLight } from "../../src/environment/model/meshLightingTerms";
 import { nativeDrawLightingStates } from "../../src/environment/model/nativeDrawLightingStates";
 import { environmentColour, environmentLightPlane } from "../../src/environment/model/nativeEnvironmentColours";
-import type { NativeEnvironmentBlend } from "../../src/environment/model/nativeEnvironmentManager";
+import { untracedTransitionFields, type NativeEnvironmentBlend } from "../../src/environment/model/nativeEnvironmentManager";
 import type { BlackStartColourSection, HsvLightSection } from "../../src/environment/model/nativeEnvironmentTypeTables";
 import { terrainIntensityMapBlend } from "../../src/environment/model/sampleNativeTimeTables";
 import {
@@ -21,7 +21,8 @@ const document = readHourlyLightingFixtures();
 const { context, fixtures } = document;
 const tables = readDayNightLoadedTables();
 const fixtureEnvironmentType = 0;
-const settledBlend: NativeEnvironmentBlend = { oldType: fixtureEnvironmentType, targetType: fixtureEnvironmentType, weight: 1 };
+const settledBlend: NativeEnvironmentBlend = { oldType: fixtureEnvironmentType, targetType: fixtureEnvironmentType, weight: 1,
+  transitionFields: untracedTransitionFields };
 const terrainSampleColumn = 134, terrainSampleRow = 129;
 const terrainMapSampleCount = 257 * 257;
 const visibilityVertex = 0;

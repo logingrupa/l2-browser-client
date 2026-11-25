@@ -2,11 +2,18 @@ import { calculateEnvironmentDelta } from "./calculateEnvironmentDelta";
 import { ENVIRONMENT_ENGINE_CONSTANTS } from "./nativeEnvironmentEngineConstants";
 import { createNativeTimeClock, type NativeTimeClockSetup, type NativeTimeClockSnapshot, type ReadRealSeconds } from "./nativeTimeClock";
 
+export type NativeEnvironmentTransitionFields =
+  | { readonly status: "traced"; readonly oldTypeEndHour: number; readonly oldTypeWeight: number; readonly targetTypeWeight: number }
+  | { readonly status: "untraced" };
+
 export interface NativeEnvironmentBlend {
   readonly oldType: number;
   readonly targetType: number;
   readonly weight: number;
+  readonly transitionFields: NativeEnvironmentTransitionFields;
 }
+
+export const untracedTransitionFields: NativeEnvironmentTransitionFields = { status: "untraced" };
 
 export interface NativeEnvironmentSetup extends NativeTimeClockSetup {
   readonly shadowTickHours: number;
@@ -185,9 +192,10 @@ export function createNativeEnvironmentManager(settings: NativeEnvironmentManage
       return changeEnvironment(redSkyChangeRequest(timeoutSeconds));
     },
     hour: () => clock.hour(),
-    blend: () => ({ oldType, targetType, weight }),
+    blend: () => ({ oldType, targetType, weight, transitionFields: untracedTransitionFields }),
     snapshot: () => ({
       clock: clock.snapshot(), frozen: frozenGate, dayPart, shadowTickHours, lastLightingHour, lightingDirty, oldType, targetType, weight,
+      transitionFields: untracedTransitionFields,
       persistentOldType, persistentTargetType, transitionStart, transitionEnd, transitionPeak, targetWeight, oldWeight, remainingRevertSeconds,
       celestialPhiDegrees: celestialPhiDegrees.value, slopeSunAngleDegrees,
     }),

@@ -3,6 +3,7 @@ import { hourlyLightingUnresolvedItems, staticMeshDrawnComposition } from "../..
 import { hourlyLightingTerms } from "../../src/scene/world/lighting/hourlyLightingTerms";
 import { hourlyEnvironmentAt } from "../support/hourlyLightingInputsFixture";
 import { fixtureNumber, fixtureNumbers, readHourlyLightingFixtures, type HourlyLightingFixtureRow } from "../support/hourlyLightingFixtures";
+import { untracedTransitionFields } from "../../src/environment/model/nativeEnvironmentManager";
 
 const { fixtures } = readHourlyLightingFixtures();
 const fixtureHours = [0, 6, 12, 18];
@@ -52,7 +53,7 @@ describe("hourlyLightingTerms", () => {
   });
 
   it("passes an environment type transition through as the named gap", () => {
-    const terms = hourlyLightingTerms(hourlyEnvironmentAt(12, { oldType: 0, targetType: 3, weight: 0.5 }));
+    const terms = hourlyLightingTerms(hourlyEnvironmentAt(12, { oldType: 0, targetType: 3, weight: 0.5, transitionFields: untracedTransitionFields }));
     expect(terms.actor.ambient).toMatchObject({ status: "unresolved", reason: "env-color-transition-unresolved" });
     expect(terms.staticMesh.levelOfDetailSunTermAmbient).toMatchObject({ status: "unresolved", reason: "env-color-transition-unresolved" });
   });

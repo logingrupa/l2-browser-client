@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { environmentColour, environmentLightPlane } from "../../src/environment/model/nativeEnvironmentColours";
-import type { NativeEnvironmentBlend } from "../../src/environment/model/nativeEnvironmentManager";
+import { untracedTransitionFields, type NativeEnvironmentBlend } from "../../src/environment/model/nativeEnvironmentManager";
 import type { HourlyEnvironmentLighting } from "../../src/scene/world/worldTimeOfDay";
 import { readDayNightLoadedTables } from "./dayNightFixtures";
 import { readHourlyLightingFixtures } from "./hourlyLightingFixtures";
@@ -17,7 +17,7 @@ interface ConverterExpectations {
 export const terrainMapEdge = 257;
 export const probeColumn = 134, probeRow = 129;
 const converterExpectationsFile = new URL("../fixtures/environment/hourly-lighting-db7-converter-expectations.json", import.meta.url);
-const settledBlend: NativeEnvironmentBlend = { oldType: 0, targetType: 0, weight: 1 };
+const settledBlend: NativeEnvironmentBlend = { oldType: 0, targetType: 0, weight: 1, transitionFields: untracedTransitionFields };
 
 const prefixStarts = (counts: readonly number[]) => counts.reduce<number[]>((starts, count) => [...starts, starts.at(-1)! + count], [0]);
 const hexBytes = (hex: string) => Array.from({ length: hex.length / 2 }, (_, index) => Number.parseInt(hex.slice(index * 2, index * 2 + 2), 16));

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   environmentColour, environmentLightPlane, environmentScale, skyLayerColour,
 } from "../../src/environment/model/nativeEnvironmentColours";
-import type { NativeEnvironmentBlend } from "../../src/environment/model/nativeEnvironmentManager";
+import { untracedTransitionFields, type NativeEnvironmentBlend } from "../../src/environment/model/nativeEnvironmentManager";
 import {
   blackStartColourSections, hsvLightSections, scaleSections, skyLayerColourSections, type NativeEnvironmentTables, type NativeEnvironmentTypeTables,
 } from "../../src/environment/model/nativeEnvironmentTypeTables";
@@ -19,8 +19,9 @@ function typeTables(colourRows: readonly NativeTimeColourRow[]): NativeEnvironme
 const constantRows = (red: number, green: number, blue: number): readonly NativeTimeColourRow[] =>
   [{ time: 0, red, green, blue }, { time: 24, red, green, blue }];
 const tables: NativeEnvironmentTables = new Map([[0, typeTables(constantRows(100, 100, 100))], [1, typeTables(constantRows(0, 51, 200))]]);
-const settled = (environmentType: number, weight: number): NativeEnvironmentBlend => ({ oldType: environmentType, targetType: environmentType, weight });
-const transition: NativeEnvironmentBlend = { oldType: 0, targetType: 1, weight: 0.5 };
+const settled = (environmentType: number, weight: number): NativeEnvironmentBlend => ({ oldType: environmentType, targetType: environmentType, weight,
+  transitionFields: untracedTransitionFields });
+const transition: NativeEnvironmentBlend = { oldType: 0, targetType: 1, weight: 0.5, transitionFields: untracedTransitionFields };
 
 describe("GetEnvColor 0x10515a70 steady branches", () => {
   it("returns the default sample for a settled type 0, whatever the weight", () => {

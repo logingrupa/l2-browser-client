@@ -4,9 +4,10 @@ import { FOG_UNRESOLVED } from "../../src/materials/ue2/model/fog";
 import { cameraEnvironmentGaps, computeCameraEnvironment, type FogEnvironment } from "../../src/scene/world/cameraEnvironment";
 import { readDayNightLoadedTables } from "../support/dayNightFixtures";
 import { convertedEnvironmentFogRanges, decodedFogWorkedCaseRecords, fogWorkedCaseTileRecords, frameInZone, zoneIndexOfActor } from "../support/fogWorkedCaseFixture";
+import { untracedTransitionFields } from "../../src/environment/model/nativeEnvironmentManager";
 
 const rm1Hour = 12.078453;
-const settledType0 = { oldType: 0, targetType: 0, weight: 0 };
+const settledType0 = { oldType: 0, targetType: 0, weight: 0, transitionFields: untracedTransitionFields };
 const tables = readDayNightLoadedTables();
 const fogEnvironment: FogEnvironment = { hour: rm1Hour, fogRanges: convertedEnvironmentFogRanges(),
   hazeColour: skyLayerColour(tables, settledType0, "HazeringColor", rm1Hour) };
@@ -59,7 +60,7 @@ describe("15_22 terrain zone fog, the RM-1 enabled call", () => {
     const unresolvedFlag = environmentOf(withTerrainFlag("unresolved", null));
     expect(unresolvedFlag.fog).toEqual(FOG_UNRESOLVED);
     expect(unresolvedFlag.gaps).toContain(`lighting-zone-terrain-flag-unresolved:${zoneInfo0}`);
-    const transition = environmentOf(undefined, { ...fogEnvironment, hazeColour: skyLayerColour(tables, { oldType: 0, targetType: 3, weight: 0.5 }, "HazeringColor", rm1Hour) });
+    const transition = environmentOf(undefined, { ...fogEnvironment, hazeColour: skyLayerColour(tables, { oldType: 0, targetType: 3, weight: 0.5, transitionFields: untracedTransitionFields }, "HazeringColor", rm1Hour) });
     expect(transition.fog).toEqual(FOG_UNRESOLVED);
     expect(transition.gaps).toContain("fog-terrain-zone-haze-unresolved:env-color-transition-unresolved");
   });
