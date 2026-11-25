@@ -122,14 +122,16 @@ class RealClientHardwareReceiverTests(unittest.TestCase):
         requests = {fixture['mesh']: {'package': f'staticmeshes/{fixture["mesh"].split(".")[0].lower()}.usx', 'object': fixture['mesh']}}
         return actor_ambient_zones(self.package, self.model, {}, actor, class_defaults, requests, StaticMeshPackages(require_reference_client(REFERENCE_CLIENT)))
 
-    def test_the_rm30_receivers_stage_the_native_sphere_bits_box_leaves_order_and_max_lights(self):
+    def test_the_rm30_receivers_stage_the_native_sphere_bits_box_leaves_order_and_the_live_receiver_flags(self):
         class_defaults = self.class_defaults('hardware-receivers-')
         for fixture in FIXTURES['receivers']:
             with self.subTest(actor=fixture['actorExportIndex']):
                 receiver = self.receiver_row(fixture, class_defaults).receiver
                 self.assertEqual(float32_bytes_hex(receiver.sphere), fixture['receiverSphereBytesHex'])
                 self.assertEqual(list(receiver.leaves), fixture['actorLeaves'])
-                self.assertEqual((receiver.draw_type, receiver.flags.max_lights), (8, 4))
+                self.assertEqual(receiver.draw_type, 8)
+                self.assertEqual(receiver.flags, HardwareReceiverFlags(**fixture['liveReceiverFlags']))
+                self.assertEqual(receiver.flags.flag_bits(), fixture['stagedFlagBits'])
 
     def test_the_hed_arch14_local_sphere_is_the_sixteen_bytes_after_the_bounding_box(self):
         from reference_client_guard import require_reference_client

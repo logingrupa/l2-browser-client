@@ -19,6 +19,7 @@ from world.level_actors import level_info_export
 from world.level_model import read_level_model
 from world.light_actors import read_lighting_actors, reference_client_class_chains
 from world.raw_map_step import tile_map_path
+from world.static_mesh_hardware_receivers import HardwareReceiverFlags
 
 RM28_REPORT_SHA256 = '4aa6411935e336f1ad087583a56ed4cdcf1b14bbee5d457c688809d5c508fc0d'
 RM28_MANIFEST_SHA256 = 'bb06b99371b4f8b3534155328acbc532c07146cdb1475d709d656002e729028a'
@@ -44,6 +45,9 @@ STATE_LIGHTING_2X_OFFSET = 8
 LIGHT_RECORD_FIELDS = ('Location', 'Rotation', 'LightType', 'LightEffect', 'LightBrightness', 'LightHue', 'LightSaturation', 'LightRadius', 'LightCone', 'LightPeriod',
                        'LightPhase', 'bTimeLight', 'bSunlightColor', 'bSpecialLit', 'bDynamicLight', 'bLightChanged', 'bDeleteMe')
 LIGHT_CLASS_MARKER = 'light'
+RECEIVER_FLAG_PROPERTIES = (('static', 'bStatic'), ('special_lit', 'bSpecialLit'), ('static_lighting', 'bStaticLighting'), ('use_dynamic_lights', 'bUseDynamicLights'),
+                            ('unlit_check', 'bUnlitCheck'), ('light_changed', 'bLightChanged'))
+MAX_LIGHTS_PROPERTY = 'MaxLights'
 
 
 def read_manifest_file(delivery_root, manifest_path, manifest_sha256, listed_file):
@@ -117,12 +121,36 @@ def vertex_reference(report):
                          for fixture in reference['fixtures']]}
 
 
-def receiver_fixtures(report):
-    fixtures = report['receiver']['actorFixtures']
+def actor_property_value(raw, layout_field):
+    offset = int(layout_field['offset'], 16)
+    value = int.from_bytes(raw[offset:offset + layout_field['size']], 'little')
+    return value if layout_field['boolMask'] is None else (value & int(layout_field['boolMask'], 16)) != 0
+
+
+def live_receiver_flags(rm28_report, samples, actor):
+    layout = {field['name']: field for field in rm28_report['selection']['properties']['fields']}
+    flags = set()
+    for sample in samples:
+        if sample['actor']['name'] != actor:
+            continue
+        raw = bytes.fromhex(sample['actorBytesHex'])
+        flags.add(HardwareReceiverFlags(max_lights=actor_property_value(raw, layout[MAX_LIGHTS_PROPERTY]),
+                                        **{field: actor_property_value(raw, layout[name]) for field, name in RECEIVER_FLAG_PROPERTIES}))
+    require(len(flags) == 1, f'the RM-28 capture holds {len(flags)} receiver flag sets for {actor}')
+    return flags.pop()
+
+
+def receiver_fixtures(rm30_report, rm28_report, samples):
+    fixtures = rm30_report['receiver']['actorFixtures']
     require(len(fixtures) == EXPECTED_RECEIVER_COUNT, f'RM-30 holds {len(fixtures)} receiver fixtures')
-    return [{'actorExportIndex': fixture['actorExport'], 'actor': fixture['actor'], 'mesh': fixture['mesh'], 'localSphereBytesHex': fixture['localSphereBytesHex'],
-             'localToWorld': fixture['localToWorld'], 'receiverSphereBytesHex': fixture['receiverSphereBytesHex'], 'worldBox': fixture['worldBox'],
-             'boxExtents': fixture['nativeBoxLeaves']['extents'], 'actorLeaves': fixture['actorLeaves']} for fixture in fixtures]
+    rows = []
+    for fixture in fixtures:
+        flags = live_receiver_flags(rm28_report, samples, fixture['actor'])
+        rows.append({'actorExportIndex': fixture['actorExport'], 'actor': fixture['actor'], 'mesh': fixture['mesh'], 'localSphereBytesHex': fixture['localSphereBytesHex'],
+                     'localToWorld': fixture['localToWorld'], 'receiverSphereBytesHex': fixture['receiverSphereBytesHex'], 'worldBox': fixture['worldBox'],
+                     'boxExtents': fixture['nativeBoxLeaves']['extents'], 'actorLeaves': fixture['actorLeaves'], 'liveReceiverFlags': flags._asdict(),
+                     'stagedFlagBits': flags.flag_bits()})
+    return rows
 
 
 def partition_fixtures(report):
@@ -206,7 +234,7 @@ def hardware_lighting_fixtures_document(inputs, package, class_defaults):
             'wall5383': {'actorExportIndex': wall_frames[0]['exportIndex'], 'ambientBGRA': wall_frames[0]['ambientBGRA'],
                          'color0BGRA': [vertex['color0BGRA'] for vertex in wall_frames[0]['vertices']]},
             'rm27Receiver': {'actorExportIndex': inputs['rm27Report']['actor']['exportIndex'], 'localToWorld': inputs['rm27Report']['localToWorld']['f32']},
-            'receivers': receiver_fixtures(rm30), 'partition': partition_fixtures(rm30), 'unculledBounds': unculled_bounds(rm30),
+            'receivers': receiver_fixtures(rm30, rm28, samples), 'partition': partition_fixtures(rm30), 'unculledBounds': unculled_bounds(rm30),
             'staticLeaves': static_leaf_lists(inputs['rm30StaticLeafMembership'], package),
             'lights': lights, 'levelInfos': level_infos, 'model': model_nodes(model)}
 

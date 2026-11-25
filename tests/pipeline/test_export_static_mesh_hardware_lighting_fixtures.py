@@ -5,10 +5,16 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
-from world.export_static_mesh_hardware_lighting_fixtures import capture_samples, dynamic_light_record, fill_fixtures
+from world.export_static_mesh_hardware_lighting_fixtures import capture_samples, dynamic_light_record, fill_fixtures, live_receiver_flags
+from world.static_mesh_hardware_receivers import HardwareReceiverFlags
 
 DYNAMIC_LIGHT_BYTES = 0x48
 LIGHT_ACTOR_BYTES = 0x3c0
+RECEIVER_ACTOR_BYTES = 0x3c0
+PROPERTY_LAYOUT = [{'name': 'bStatic', 'offset': '0x64', 'size': 4, 'boolMask': '0x10'}, {'name': 'bSpecialLit', 'offset': '0x5c', 'size': 4, 'boolMask': '0x1'},
+                   {'name': 'bUseDynamicLights', 'offset': '0x5c', 'size': 4, 'boolMask': '0x10'}, {'name': 'bLightChanged', 'offset': '0x5c', 'size': 4, 'boolMask': '0x20'},
+                   {'name': 'bStaticLighting', 'offset': '0x2e4', 'size': 4, 'boolMask': '0x4'}, {'name': 'bUnlitCheck', 'offset': '0x2e4', 'size': 4, 'boolMask': '0x20'},
+                   {'name': 'MaxLights', 'offset': '0x2b5', 'size': 1, 'boolMask': None}]
 
 
 def dynamic_light_bytes(position, direction, radius, dynamic_flag, changed_flag, score, colour):
@@ -47,6 +53,32 @@ class DynamicLightRecordTests(unittest.TestCase):
                    'differingOffsets': []}
         with self.assertRaisesRegex(ValueError, 'names another light call'):
             fill_fixtures({'d3dFill': {'nativeFixtures': [fixture] * 28}}, samples)
+
+
+def receiver_sample(actor, bits_at_0x5c, bits_at_0x64, bits_at_0x2e4, max_lights):
+    raw = bytearray(RECEIVER_ACTOR_BYTES)
+    struct.pack_into('<I', raw, 0x5c, bits_at_0x5c)
+    struct.pack_into('<I', raw, 0x64, bits_at_0x64)
+    struct.pack_into('<I', raw, 0x2e4, bits_at_0x2e4)
+    raw[0x2b5] = max_lights
+    return {'actor': {'name': actor}, 'actorBytesHex': raw.hex()}
+
+
+class LiveReceiverFlagTests(unittest.TestCase):
+    def test_the_receiver_flags_decode_from_the_live_actor_bytes_through_the_report_property_layout(self):
+        report = {'selection': {'properties': {'fields': PROPERTY_LAYOUT}}}
+        samples = [receiver_sample('wall', 0x10 | 0x20, 0x10, 0x4 | 0x20, 4), receiver_sample('other', 0, 0, 0, 1)]
+        self.assertEqual(live_receiver_flags(report, samples, 'wall'), HardwareReceiverFlags(4, True, False, True, True, True, True))
+
+    def test_samples_of_one_actor_with_different_flags_are_refused(self):
+        report = {'selection': {'properties': {'fields': PROPERTY_LAYOUT}}}
+        samples = [receiver_sample('wall', 0x10, 0, 0, 4), receiver_sample('wall', 0x30, 0, 0, 4)]
+        with self.assertRaisesRegex(ValueError, 'wall'):
+            live_receiver_flags(report, samples, 'wall')
+
+    def test_an_actor_without_samples_is_refused(self):
+        with self.assertRaisesRegex(ValueError, 'wall'):
+            live_receiver_flags({'selection': {'properties': {'fields': PROPERTY_LAYOUT}}}, [], 'wall')
 
 
 if __name__ == '__main__':
