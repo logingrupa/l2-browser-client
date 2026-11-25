@@ -11,6 +11,7 @@ from native_store.gap_rows import is_listed_reason, load_gap_reason_patterns
 from world.lighting_payload import terrain_intensity_map_arrays
 from world.lighting_step import terrain_intensity_map_outcome
 from world.terrain_intensity_maps import read_terrain_intensity_maps
+from world.terrain_seam_strip import ABSENT_STATE, SeamNeighbour
 from ue2_package_fixture import compact, package_bytes, tag
 
 INTEGER_PROPERTY_TYPE = 2
@@ -21,6 +22,7 @@ HEIGHTMAP_EDGE = 2
 SEAMLESS_SAMPLES = (HEIGHTMAP_EDGE + 1) ** 2
 MAP_TIMES = (6.0, 18.0)
 MAP_INTENSITIES = (bytes(range(SEAMLESS_SAMPLES)), bytes(range(100, 100 + SEAMLESS_SAMPLES)))
+ABSENT_SEAM_NEIGHBOURS = {role: SeamNeighbour(role, tile_id, ABSENT_STATE, None) for role, tile_id in (('column', '01_00'), ('row', '00_01'), ('corner', '01_01'))}
 
 
 def intensity_map_element(names, time, intensity):
@@ -66,12 +68,13 @@ class TerrainIntensityMapTests(unittest.TestCase):
                 read_terrain_intensity_maps(*terrain_of(body))
 
     def test_unreadable_intensity_maps_give_no_arrays_and_a_listed_gap_instead_of_an_error(self):
-        arrays, map_count, reasons = terrain_intensity_map_outcome(*terrain_of(terrain_info_body(declared_count=3)))
-        self.assertEqual((arrays, map_count), ([], 0))
+        arrays, map_count, reasons, seam_statuses = terrain_intensity_map_outcome(*terrain_of(terrain_info_body(declared_count=3)), ABSENT_SEAM_NEIGHBOURS, None)
+        self.assertEqual((arrays, map_count, seam_statuses), ([], 0, []))
         self.assertEqual(reasons, ['terrain-intensity-map-layout-unread:terrain 00_00.TerrainInfo0 NumIntMap is 3, but TIntMap holds 2 maps'])
         self.assertTrue(is_listed_reason(reasons[0], load_gap_reason_patterns()))
-        arrays, map_count, reasons = terrain_intensity_map_outcome(*terrain_of(terrain_info_body()))
-        self.assertEqual(([typed_array.name for typed_array in arrays], map_count, reasons), (['TINT.time', 'TINT.width', 'TINT.height', 'TINT.intensity'], 2, []))
+        arrays, map_count, reasons, seam_statuses = terrain_intensity_map_outcome(*terrain_of(terrain_info_body()), ABSENT_SEAM_NEIGHBOURS, None)
+        self.assertEqual(([typed_array.name for typed_array in arrays], map_count, reasons, seam_statuses),
+                         (['TINT.time', 'TINT.width', 'TINT.height', 'TINT.intensity'], 2, [], []))
 
 
 if __name__ == '__main__':

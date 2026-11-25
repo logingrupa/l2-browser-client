@@ -63,16 +63,14 @@ class SeamNeighbourTests(unittest.TestCase):
         self.assertEqual(terrain_map_index([-81920.0, -180224.0, 160.0]), (17, 12))
         self.assertEqual(terrain_map_index(OWNER_LOCATION), (20, 20))
 
-    def test_converted_neighbours_give_their_facing_heights_and_only_the_row_neighbour_names_its_unported_rim_intensity(self):
+    def test_converted_neighbours_give_their_facing_heights_and_write_no_gap_row(self):
         native, points = synthetic_terrain(8, 8)
         frames = {tile_id: (neighbour_frame(tile_id, native['width']), None) for tile_id in NEIGHBOUR_ROLES.values()}
         strip = build_terrain_seam_strip(frames.get, OWNER_TILE_ID, native, points, OWNER_LOCATION, neighbour_inputs())
         self.assertEqual(strip.far_heights['column'], [100.0 * 1 + 500 + row * 5 for row in range(17)])
         self.assertEqual(strip.far_heights['row'], [500 + 100.0 + column * 3 for column in range(17)])
         self.assertEqual(strip.far_heights['corner'], [700.0])
-        self.assertEqual(seam_gap_statuses(strip), [('gap', f'terrain-seam-rim-intensity-unported:{NEIGHBOUR_ROLES["row"]}')])
-        for row in terrain_seam_gap_rows(OWNER_TILE_ID, SOURCE_IDENTITY, SYNTHETIC_TERRAIN_OBJECT, seam_gap_statuses(strip), EVIDENCE):
-            validate_gap_row(row)
+        self.assertEqual(seam_gap_statuses(strip), [])
 
     def test_the_rea_seam_fixture_takes_the_row_256_colour_from_the_next_tile_as_set_hori_edge_does(self):
         seam = read_db23_fixture('seam-strip.json')

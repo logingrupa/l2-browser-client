@@ -335,7 +335,7 @@ class LightingActorTests(unittest.TestCase):
 class LightingRegistrationTests(unittest.TestCase):
     def test_the_step_kind_and_reasons_are_registered(self):
         self.assertIn(LIGHTING_STEP_NAME, TILE_STEP_NAMES)
-        self.assertEqual(LIGHTING_STEP_ALGORITHM_VERSION, 16)
+        self.assertEqual(LIGHTING_STEP_ALGORITHM_VERSION, 17)
         self.assertIn('lighting', load_tile_manifest_vocabulary().resource_kinds)
         patterns = load_gap_reason_patterns()
         for reason in ('lighting-lightmap-index-invalid:<index>', 'lighting-payload-too-large',
@@ -353,14 +353,17 @@ class LightingRegistrationTests(unittest.TestCase):
               mock.patch('world.lighting_step.static_mesh_requests_by_reference', return_value=requests)):
             return lighting_unit(ROOT, '20_21', read_tile_map_lock_record('20_21'))
 
-    def test_the_unit_config_holds_the_raw_fingerprint_and_the_struct_property_rules_sha256(self):
+    def test_the_unit_config_holds_the_raw_fingerprint_the_struct_property_rules_sha256_and_the_three_seam_neighbours(self):
         config = self.mocked_lighting_unit({}).config
         self.assertEqual((config['rawFingerprint'], config['structPropertyRulesSha256']), ('a' * 64, read_struct_property_tag_rules().sha256))
+        self.assertEqual([(neighbour['role'], neighbour['tileId'], neighbour['mapSha256']) for neighbour in config['seamNeighbours']],
+                         [(role, tile_id, read_tile_map_lock_record(tile_id)['eSha256']) for role, tile_id in (('column', '21_21'), ('row', '20_22'), ('corner', '21_22'))])
 
-    def test_the_unit_inputs_lock_the_height_package_and_every_static_mesh_package_the_tile_requests(self):
+    def test_the_unit_inputs_lock_the_height_package_the_seam_neighbour_maps_and_every_static_mesh_package_the_tile_requests(self):
         requests = {'pkg.mesh': {'package': 'staticmeshes/oren_hed_s.usx', 'object': 'pkg.mesh'}}
         unit = self.mocked_lighting_unit(requests)
-        self.assertEqual([record['path'] for record in unit.inputs], ['maps/20_21.unr', 'staticmeshes/oren_hed_s.usx', 'textures/T_20_21.utx'])
+        self.assertEqual([record['path'] for record in unit.inputs], ['maps/20_21.unr', 'maps/20_22.unr', 'maps/21_21.unr', 'maps/21_22.unr',
+                                                                     'staticmeshes/oren_hed_s.usx', 'textures/T_20_21.utx'])
         self.assertEqual((unit.requests_by_reference, unit.terrain), (requests, RAW_TERRAIN_RECORD))
 
     def test_a_tile_without_raw_terrain_heights_is_refused(self):

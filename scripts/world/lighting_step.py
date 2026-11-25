@@ -1,3 +1,4 @@
+from functools import partial
 import json
 from pathlib import Path
 from typing import NamedTuple
@@ -33,14 +34,17 @@ from world.static_placement_plan import FAILED_STATUS
 from world.struct_property_tag_rules import read_struct_property_tag_rules
 from world.terrain_intensity_maps import read_terrain_intensity_maps
 from world.terrain_lighting import contributing_terrain_lighting, read_terrain_lighting
+from world.terrain_seam_facts import sealed_tile_seam_frame
+from world.terrain_seam_rim import SeamRimReaders, seam_rim_intensity_maps, stitched_rim_heights
+from world.terrain_seam_strip import seam_neighbour_inputs, seam_neighbours
 from world.terrain_sector_lit_vertices import terrain_sector_lit_vertices
 from world.world_lane_names import WORLD_LANE_NAME
 from world.tile_census_validation import GAP_STATUS
-from world.tile_chunk_plan import read_locked_map_package, read_raw_terrain_record, raw_unit_fingerprint, sealed_chunk_plan
+from world.tile_chunk_plan import read_locked_map_package, read_raw_terrain_record, raw_unit_fingerprint, sealed_chunk_plan, serialized_location
 from world.typed_payload import write_tile_typed_payload_resource
 from world.error_detail import conversion_failure_reason, first_line_of_error
 
-LIGHTING_STEP_ALGORITHM_VERSION = 16
+LIGHTING_STEP_ALGORITHM_VERSION = 17
 LIGHTING_STEP_NAME = 'lighting'
 LIGHTING_PRODUCT_NAME = 'lighting.json'
 TILE_LIGHTING_FOLDER = 'native-tile-lighting'
@@ -51,7 +55,7 @@ APPLIED_LIGHTING_RULES = ('lightmap-render-section-texture', 'lightmap-record-la
                           'bsp-lightmap-slot', 'bsp-section-sun-affect', 'static-mesh-instance-layout', 'static-mesh-touched-zone-ambient', 'static-mesh-hardware-receivers',
                           'terrain-sector-lighting-layout', 'terrain-sector-light-not-light-skip',
                           'terrain-intensity-map-layout', 'terrain-light-mask-serialized-suffix', 'terrain-sector-lit-vertex-layout', 'terrain-sector-world-box',
-                          'time-slot-center')
+                          'time-slot-center', 'terrain-seam-rim-intensity')
 LIGHTING_PAYLOAD_TOO_LARGE_REASON = 'lighting-payload-too-large'
 WATER_VOLUME_UNLINKED_REASON_PREFIX = 'lighting-water-volume-unlinked:'
 CLASS_CHAIN_UNRESOLVED_REASON_PREFIX = 'lighting-class-chain-unresolved:'
@@ -60,6 +64,7 @@ TERRAIN_SECTOR_LIT_VERTICES_UNREAD_REASON_PREFIX = 'terrain-sector-lit-vertices-
 
 
 class LightingUnit(NamedTuple):
+    tile_id: str
     ledger: object
     unit_key: str
     fingerprint: str
@@ -100,13 +105,15 @@ def lighting_unit(project_root, tile_id, lock_record):
     collision_fingerprint, collision = sealed_collision(project_root, tile_id, lock_record)
     config = {'rawFingerprint': raw_fingerprint, 'chunksFingerprint': chunks_fingerprint, 'bspFingerprint': bsp_fingerprint,
               'collisionFingerprint': collision_fingerprint, 'rulesSha256': sha256_hex(canonical_json_bytes(load_lighting_rules())),
-              'structPropertyRulesSha256': read_struct_property_tag_rules().sha256}
+              'structPropertyRulesSha256': read_struct_property_tag_rules().sha256,
+              'seamNeighbours': seam_neighbour_inputs(project_root, tile_id)}
     requests_by_reference = static_mesh_requests_by_reference(raw_products)
-    inputs = locked_input_records(sorted({tile_map_path(tile_id), terrain['height']['source']['package'],
+    neighbour_maps = [tile_map_path(neighbour['tileId']) for neighbour in config['seamNeighbours'] if neighbour['mapSha256'] is not None]
+    inputs = locked_input_records(sorted({tile_map_path(tile_id), terrain['height']['source']['package'], *neighbour_maps,
                                           *(request['package'] for request in requests_by_reference.values())}))
     ledger = lighting_ledger(project_root)
     fingerprint = ledger.unit_fingerprint([record['sha256'] for record in inputs], config)
-    return LightingUnit(ledger, tile_unit_key(tile_id), fingerprint, config, inputs, raw_products, terrain, chunk_plan, bsp, collision,
+    return LightingUnit(tile_id, ledger, tile_unit_key(tile_id), fingerprint, config, inputs, raw_products, terrain, chunk_plan, bsp, collision,
                         requests_by_reference)
 
 
@@ -127,8 +134,9 @@ def tile_lighting_row(tile_id, source_identity, gap_rows, evidence):
     return tile_step_row(tile_id, LIGHTING_STEP_NAME, 'pass', None, source_identity, evidence)
 
 
-def lighting_gap_rows(tile_id, source_identity, evidence, reasons):
-    return [tile_step_row(tile_id, LIGHTING_STEP_NAME, GAP_STATUS, reason, source_identity, evidence) for reason in reasons]
+def lighting_gap_rows(tile_id, source_identity, evidence, reasons, seam_statuses):
+    statuses = [*((GAP_STATUS, reason) for reason in reasons), *seam_statuses]
+    return [tile_step_row(tile_id, LIGHTING_STEP_NAME, status, reason, source_identity, evidence) for status, reason in statuses]
 
 
 def water_volume_unlinked_reason(class_object):
@@ -150,24 +158,36 @@ def water_volume_links(water_volumes, collision):
     return links, reasons
 
 
-def terrain_intensity_map_outcome(package, terrain):
+def terrain_intensity_map_outcome(package, terrain, neighbours_by_role, read_neighbour_intensity_maps):
     try:
-        intensity_maps = read_terrain_intensity_maps(package, terrain)
+        intensity_maps, seam_statuses = seam_rim_intensity_maps(read_terrain_intensity_maps(package, terrain), neighbours_by_role,
+                                                                read_neighbour_intensity_maps)
     except FormatError as error:
-        return [], 0, [f'{TERRAIN_INTENSITY_MAP_LAYOUT_UNREAD_REASON_PREFIX}{first_line_of_error(error)}']
-    return terrain_intensity_map_arrays(intensity_maps), len(intensity_maps.times), []
+        return [], 0, [f'{TERRAIN_INTENSITY_MAP_LAYOUT_UNREAD_REASON_PREFIX}{first_line_of_error(error)}'], []
+    return terrain_intensity_map_arrays(intensity_maps), len(intensity_maps.times), [], seam_statuses
 
 
-def terrain_sector_lit_vertices_of_tile(native, unit, actors, class_defaults, sectors):
+def neighbour_terrain_intensity_maps(client, neighbour_id):
+    package = read_locked_map_package(client, neighbour_id, read_tile_map_lock_record(neighbour_id))
+    return read_terrain_intensity_maps(package, native_terrain(package))
+
+
+def lighting_seam_neighbours(read_neighbour_frame, unit, terrain, actors):
+    terrain_actor = next(actor for actor in actors if actor['id'] == unit.terrain['id'])
+    neighbours = seam_neighbours(read_neighbour_frame, unit.tile_id, terrain, serialized_location(terrain_actor), unit.config['seamNeighbours'])
+    return {neighbour.role: neighbour for neighbour in neighbours}
+
+
+def terrain_sector_lit_vertices_of_tile(native, unit, actors, class_defaults, sectors, rim_heights):
     require_terrain_not_inverted(next(actor for actor in actors if actor['id'] == unit.terrain['id']), class_defaults)
     points = terrain_points(native, read_height_samples(unit.raw_products, unit.terrain))
     edge_turn_words = read_topology_words(unit.raw_products, unit.terrain, native)['EdgeTurnBitmap']
-    return terrain_sector_lit_vertices(native, points, edge_turn_words, sectors)
+    return terrain_sector_lit_vertices(native, points, edge_turn_words, sectors, rim_heights)
 
 
-def terrain_sector_lit_vertex_outcome(native, unit, actors, class_defaults, sectors):
+def terrain_sector_lit_vertex_outcome(native, unit, actors, class_defaults, sectors, rim_heights):
     try:
-        sector_lit_vertices = terrain_sector_lit_vertices_of_tile(native, unit, actors, class_defaults, sectors)
+        sector_lit_vertices = terrain_sector_lit_vertices_of_tile(native, unit, actors, class_defaults, sectors, rim_heights)
     except FormatError as error:
         return [], 0, [f'{TERRAIN_SECTOR_LIT_VERTICES_UNREAD_REASON_PREFIX}{first_line_of_error(error)}']
     return terrain_sector_lit_vertex_arrays(sector_lit_vertices), sum(len(sector.rows) for sector in sector_lit_vertices), []
@@ -188,7 +208,7 @@ def terrain_lighting_counts(terrain_lighting, intensity_map_count, lit_vertex_co
             'terrainSectorLitVertices': lit_vertex_count}
 
 
-def tile_lighting_payload(package, unit, class_defaults, load_mesh_package):
+def tile_lighting_payload(package, unit, class_defaults, load_mesh_package, seam_rim_readers):
     level = read_level_model(package)
     model = level.model
     class_chains = reference_client_class_chains(class_defaults)
@@ -202,8 +222,11 @@ def tile_lighting_payload(package, unit, class_defaults, load_mesh_package):
     terrain = native_terrain(package)
     terrain_lighting = contributing_terrain_lighting(package, class_chains, read_terrain_lighting(package, terrain))
     sectors = terrain_lighting.sectors
-    lit_vertex_arrays, lit_vertex_count, lit_vertex_reasons = terrain_sector_lit_vertex_outcome(terrain, unit, actors, class_defaults, sectors)
-    intensity_map_arrays, intensity_map_count, intensity_map_reasons = terrain_intensity_map_outcome(package, terrain)
+    neighbours_by_role = lighting_seam_neighbours(seam_rim_readers.read_neighbour_frame, unit, terrain, actors)
+    lit_vertex_arrays, lit_vertex_count, lit_vertex_reasons = terrain_sector_lit_vertex_outcome(terrain, unit, actors, class_defaults, sectors,
+                                                                                                stitched_rim_heights(neighbours_by_role))
+    intensity_map_arrays, intensity_map_count, intensity_map_reasons, seam_statuses = terrain_intensity_map_outcome(
+        package, terrain, neighbours_by_role, seam_rim_readers.read_neighbour_intensity_maps)
     water_volumes, water_reasons = water_volume_links(lighting_actors.water_volumes, unit.collision)
     records = lighting_records(lighting_actors, zones, water_volumes, load_lighting_rules())
     light_list_fields = static_mesh_light_list_fields(package, actors, light_lists, class_defaults)
@@ -227,7 +250,7 @@ def tile_lighting_payload(package, unit, class_defaults, load_mesh_package):
     ambient_zone_reasons = static_mesh_ambient_zones_unresolved_reasons(ambient_zones)
     leaf_light_reasons = leaf_light_class_reasons(package, leaf_light_lists, light_exports)
     return arrays, sorted({*reasons, *rebuild_reasons, *water_reasons, *chain_reasons, *intensity_map_reasons, *lit_vertex_reasons, *ordinary_input_reasons,
-                           *ambient_zone_reasons, *leaf_light_reasons}), counts
+                           *ambient_zone_reasons, *leaf_light_reasons}), seam_statuses, counts
 
 
 def run_lighting_step(project_root, client_root, tile_id):
@@ -247,7 +270,9 @@ def run_lighting_step(project_root, client_root, tile_id):
     package = read_locked_map_package(client, tile_id, lock_record)
     class_defaults = ClassDefaults(lane_work_root(project_root, WORLD_LANE_NAME), ReferenceClientClassScripts(client))
     try:
-        arrays, reasons, counts = tile_lighting_payload(package, unit, class_defaults, StaticMeshPackages(require_reference_client(client)))
+        arrays, reasons, seam_statuses, counts = tile_lighting_payload(
+            package, unit, class_defaults, StaticMeshPackages(require_reference_client(client)),
+            SeamRimReaders(partial(sealed_tile_seam_frame, project_root, client), partial(neighbour_terrain_intensity_maps, client)))
     except LevelModelLayoutError as error:
         return tile_step_row(tile_id, LIGHTING_STEP_NAME, GAP_STATUS, error.reason, source_identity, step_evidence)
     except FormatError as error:
@@ -259,7 +284,7 @@ def run_lighting_step(project_root, client_root, tile_id):
     products_directory = unit.ledger.begin(unit.unit_key, unit.fingerprint) / PRODUCTS_FOLDER_NAME
     products_directory.mkdir()
     resource, outputs = write_tile_typed_payload_resource(lane_store_root(project_root, WORLD_LANE_NAME), TILE_LIGHTING_FOLDER, arrays, metadata)
-    gap_rows = lighting_gap_rows(tile_id, source_identity, receipt_evidence, reasons)
+    gap_rows = lighting_gap_rows(tile_id, source_identity, receipt_evidence, reasons, seam_statuses)
     product = {'tileId': tile_id, 'resource': resource, 'payloadBytes': payload_bytes, 'counts': counts, 'gapRows': gap_rows}
     product_payload = json_bytes(product)
     product_path = products_directory / LIGHTING_PRODUCT_NAME

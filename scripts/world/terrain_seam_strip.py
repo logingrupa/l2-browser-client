@@ -27,10 +27,11 @@ MAP_INDEX_ORIGIN_OFFSETS = (360448.0, 294912.0)
 MAP_INDEX_SCALE = 1 / 32768
 MAP_INDEX_BIAS = 9.0
 PORTED_MAP_INDEX_RULE_VALUE = {'x': 'trunc((Location.X + 360448) / 32768 + 9)', 'y': 'trunc((Location.Y + 294912) / 32768 + 9)'}
-SEAM_ROLE_TILE_STEPS = {'column': (1, 0), 'row': (0, 1), 'corner': (1, 1)}
-SEAM_NEIGHBOUR_UNAVAILABLE_REASON_PREFIX = 'terrain-seam-neighbour-unavailable:'
-SEAM_RIM_INTENSITY_UNPORTED_REASON_PREFIX = 'terrain-seam-rim-intensity-unported:'
+COLUMN_NEIGHBOUR_ROLE = 'column'
 ROW_NEIGHBOUR_ROLE = 'row'
+CORNER_NEIGHBOUR_ROLE = 'corner'
+SEAM_ROLE_TILE_STEPS = {COLUMN_NEIGHBOUR_ROLE: (1, 0), ROW_NEIGHBOUR_ROLE: (0, 1), CORNER_NEIGHBOUR_ROLE: (1, 1)}
+SEAM_NEIGHBOUR_UNAVAILABLE_REASON_PREFIX = 'terrain-seam-neighbour-unavailable:'
 CONVERTED_STATE = 'converted'
 ABSENT_STATE = 'absent'
 PENDING_STATE = 'pending'
@@ -119,7 +120,7 @@ def seam_neighbour(read_neighbour_frame, owner_index_matches, heightmap_size, ne
 
 def own_clamped_heights(native, points, role):
     width, height = native['width'], native['height']
-    if role == 'column':
+    if role == COLUMN_NEIGHBOUR_ROLE:
         return [points[row * width + width - 1][2] for row in range(height)]
     if role == ROW_NEIGHBOUR_ROLE:
         return [points[(height - 1) * width + column][2] for column in range(width)]
@@ -128,9 +129,9 @@ def own_clamped_heights(native, points, role):
 
 def neighbour_facing_heights(neighbour):
     frame = neighbour.frame
-    if neighbour.role == 'corner':
+    if neighbour.role == CORNER_NEIGHBOUR_ROLE:
         return [coords_point(frame['coords'], [0, 0, frame['samples'][0]])[2]]
-    _, facing_points = facing_edge(frame, 'x' if neighbour.role == 'column' else 'y', False)
+    _, facing_points = facing_edge(frame, 'x' if neighbour.role == COLUMN_NEIGHBOUR_ROLE else 'y', False)
     return [point[2] for point in facing_points]
 
 
@@ -142,11 +143,14 @@ def far_heights_of_neighbour(native, points, neighbour):
     return None
 
 
-def build_terrain_seam_strip(read_neighbour_frame, tile_id, native, points, owner_location, neighbour_inputs):
+def seam_neighbours(read_neighbour_frame, tile_id, native, owner_location, neighbour_inputs):
     owner_index_matches = terrain_map_index(owner_location) == tile_grid_position(tile_id)
     heightmap_size = [native['width'], native['height']]
-    neighbours = tuple(seam_neighbour(read_neighbour_frame, owner_index_matches, heightmap_size, neighbour_input)
-                       for neighbour_input in neighbour_inputs)
+    return tuple(seam_neighbour(read_neighbour_frame, owner_index_matches, heightmap_size, neighbour_input) for neighbour_input in neighbour_inputs)
+
+
+def build_terrain_seam_strip(read_neighbour_frame, tile_id, native, points, owner_location, neighbour_inputs):
+    neighbours = seam_neighbours(read_neighbour_frame, tile_id, native, owner_location, neighbour_inputs)
     return TerrainSeamStrip({neighbour.role: far_heights_of_neighbour(native, points, neighbour) for neighbour in neighbours}, neighbours)
 
 
@@ -155,16 +159,16 @@ def terrain_seam_strip(project_root, client, tile_id, native, points, owner_loca
                                     owner_location, neighbour_inputs)
 
 
+def seam_neighbour_status(neighbour):
+    if neighbour.state == PENDING_STATE:
+        return PENDING_STATUS, RAW_STEP_PENDING_REASON
+    if neighbour.state == UNAVAILABLE_STATE:
+        return GAP_STATUS, f'{SEAM_NEIGHBOUR_UNAVAILABLE_REASON_PREFIX}{neighbour.tile_id}'
+    return None
+
+
 def seam_gap_statuses(strip):
-    statuses = {}
-    for neighbour in strip.neighbours:
-        if neighbour.state == PENDING_STATE:
-            statuses[(PENDING_STATUS, RAW_STEP_PENDING_REASON)] = None
-        elif neighbour.state == UNAVAILABLE_STATE:
-            statuses[(GAP_STATUS, f'{SEAM_NEIGHBOUR_UNAVAILABLE_REASON_PREFIX}{neighbour.tile_id}')] = None
-        elif neighbour.state == CONVERTED_STATE and neighbour.role == ROW_NEIGHBOUR_ROLE:
-            statuses[(GAP_STATUS, f'{SEAM_RIM_INTENSITY_UNPORTED_REASON_PREFIX}{neighbour.tile_id}')] = None
-    return list(statuses)
+    return list(dict.fromkeys(status for status in map(seam_neighbour_status, strip.neighbours) if status is not None))
 
 
 def seam_strip_summary(strip):
@@ -182,14 +186,14 @@ def strip_vertices(native, far_heights, region):
     quads_x, quads_y = region['quads']
     reaches_last_column, reaches_last_row = origin_x + quads_x == width - 1, origin_y + quads_y == height - 1
     vertices = {}
-    if reaches_last_column and far_heights['column'] is not None:
+    if reaches_last_column and far_heights[COLUMN_NEIGHBOUR_ROLE] is not None:
         for y in range(origin_y, origin_y + quads_y + 1):
-            vertices[(width, y)] = far_vertex_point(native, width, y, far_heights['column'][y])
-    if reaches_last_row and far_heights['row'] is not None:
+            vertices[(width, y)] = far_vertex_point(native, width, y, far_heights[COLUMN_NEIGHBOUR_ROLE][y])
+    if reaches_last_row and far_heights[ROW_NEIGHBOUR_ROLE] is not None:
         for x in range(origin_x, origin_x + quads_x + 1):
-            vertices[(x, height)] = far_vertex_point(native, x, height, far_heights['row'][x])
+            vertices[(x, height)] = far_vertex_point(native, x, height, far_heights[ROW_NEIGHBOUR_ROLE][x])
     if reaches_last_column and reaches_last_row and all(far_heights[role] is not None for role in SEAM_ROLE_TILE_STEPS):
-        vertices[(width, height)] = far_vertex_point(native, width, height, far_heights['corner'][0])
+        vertices[(width, height)] = far_vertex_point(native, width, height, far_heights[CORNER_NEIGHBOUR_ROLE][0])
     return vertices
 
 
