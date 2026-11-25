@@ -4,7 +4,8 @@ import { blendFactorsForMaterial } from "../../src/materials/ue2/model/blendTabl
 import { parseMaterialProgram } from "../../src/materials/ue2/model/materialProgram";
 import { passCullMode, type DrawCullMode, type SceneCullMode } from "../../src/shared/drawCullMode";
 import {
-  staticMeshActorCullMode, staticMeshSectionDraws, staticMeshSectionDrawOrder, type StaticMeshSectionPass,
+  STATIC_MESH_SECTION_SORT_CONSTANTS, staticMeshActorCullMode, staticMeshActorWithinSortedDistance, staticMeshSectionDraws, staticMeshSectionDrawOrder,
+  type StaticMeshSectionPass,
 } from "../../src/scene/world/staticMeshSectionCull";
 import { enumValue, field, nodeReference, programOf, reviewedNode, swatchTextureNode, swatchTexturePng, textureImageFor } from "../support/materialProgramFixture";
 
@@ -59,13 +60,8 @@ const cullsInSectionOrder = (actorCull: SceneCullMode, sections: readonly Static
   [...staticMeshSectionDraws(sections, withinSortedDistance)].sort((left, right) => left.section - right.section)
     .map(draw => passCullMode(actorCull, draw.withoutCulling));
 
-function cameraWithinReplayedSortedDistance(camera: readonly number[], actorCenter: readonly number[]): boolean {
-  const squaredDistance = [0, 1, 2].reduce((sum, axis) => {
-    const offset = Math.fround(actorCenter[axis]! - camera[axis]!);
-    return sum + offset * offset;
-  }, 0);
-  return squaredDistance < fixtures.distanceThreshold.value;
-}
+const cameraWithinReplayedSortedDistance = (camera: readonly number[], actorCenter: readonly number[]) =>
+  staticMeshActorWithinSortedDistance([actorCenter[0]!, actorCenter[1]!, actorCenter[2]!], [camera[0]!, camera[1]!, camera[2]!]);
 
 function programOfSection(section: FixtureSectionMaterial) {
   const texture = swatchTextureNode("Fixture.Texture", image);
@@ -114,6 +110,7 @@ describe("static mesh section order (RM-37 base-cull.json)", () => {
   });
 
   it("puts a camera at 8191 inside the strict 0000804c sorted distance and one at 8192 outside it", () => {
+    expect(STATIC_MESH_SECTION_SORT_CONSTANTS.sortedDistanceSquared.value).toBe(fixtures.distanceThreshold.value);
     const center = [0, 0, 0];
     expect([cameraWithinReplayedSortedDistance([8191, 0, 0], center), cameraWithinReplayedSortedDistance([8192, 0, 0], center)]).toEqual([true, false]);
   });

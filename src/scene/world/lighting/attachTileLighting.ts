@@ -4,7 +4,7 @@ import { drawNativeSessionSeed } from "../../../assets/native/nativeSessionSeed"
 import { loadNativeMaterial, type NativeMaterialUniforms } from "../../../materials/ue2/babylon/material";
 import { createPresentationClock } from "../../../shared/presentationClock";
 import { worldPositionToSource } from "../../../world/sourceFrame";
-import { cameraSceneCullMode } from "../bspVisibility/babylonTileVisibilityTargets";
+import { cameraSceneCullMode, cameraSceneEye } from "../bspVisibility/babylonTileVisibilityTargets";
 import type { TileVisibilityFrame } from "../bspVisibility/core/tileVisibilityFrame";
 import { computeCameraEnvironment, type CameraEnvironment, type CameraEnvironmentFog } from "../cameraEnvironment";
 import { createCameraFogTransition, type CameraFogTransitionInspection } from "../cameraFogTransition";
@@ -133,9 +133,10 @@ export async function attachTileLighting(scene: Scene, manifest: NativeTileManif
   const referencePawn = fogReferencePawnFor(scene);
   const fogTransition = createCameraFogTransition(timeOfDay.fogSpeedSeconds);
   let cameraEnvironment = fogTransition.advance(cameraEnvironmentOf(scene, model, visibility?.frame() ?? null, timeOfDay, referencePawn), 0);
-  let frameSceneCull = cameraSceneCullMode(scene);
+  let frameSceneCull = cameraSceneCullMode(scene), frameSceneEye = cameraSceneEye(scene);
   const advance = scene.onBeforeRenderObservable.add(() => {
     frameSceneCull = cameraSceneCullMode(scene);
+    frameSceneEye = cameraSceneEye(scene);
     const frameSeconds = scene.getEngine().getDeltaTime() / millisecondsPerSecond;
     presentationClock.advance(frameSeconds);
     cameraEnvironment = fogTransition.advance(cameraEnvironmentOf(scene, model, visibility?.frame() ?? null, timeOfDay, referencePawn), Math.fround(frameSeconds));
@@ -166,7 +167,7 @@ export async function attachTileLighting(scene: Scene, manifest: NativeTileManif
   const staticMeshBinding: StaticMeshLibraryBinding = bindStaticMeshLibraryMaterials({ scene, load: staticMeshMaterials, sessionSeed, hardwareLighting,
     uniforms: materialUniforms, loadProgram: loadNativeMaterial, lightLists: model.hourly.staticMeshLightLists,
     actorAmbients: model.hourly.staticMeshActorAmbients, ordinaryLightRecords: staticMeshOrdinaryLightRecords(model.hourly.lightActors), hourlyLighting: staticMeshHourlyLighting, sceneCull: () => frameSceneCull,
-    loadVertexStreams: loadStaticMeshVertexStreams });
+    sceneEye: () => frameSceneEye, hardwareReceivers: model.hourly.staticMeshHardwareReceivers, loadVertexStreams: loadStaticMeshVertexStreams });
   const terrainLayerBinding = bindTerrainLayerMaterials({ scene, load: terrainMaterials, fog: () => cameraEnvironment.fog, loadProgram: loadNativeMaterial,
     vertexLighting: { revision: () => terrainVertexLighting.colourSource.revision, meshColourGap: mesh => terrainVertexLighting.meshColourGap(mesh) } });
   const hourlyInspection = (): HourlyLightingInspection => {

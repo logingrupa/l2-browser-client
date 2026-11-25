@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 import { blendFactorsForMaterial, blendFactorsForParticleDrawStyle } from "../../src/materials/ue2/model/blendTable";
 import { MATERIAL_CONSTANT_TABLES } from "../../src/materials/ue2/model/constants/materialConstants";
 import { parseMaterialProgram } from "../../src/materials/ue2/model/materialProgram";
+import { materialRequiresSorting } from "../../src/materials/ue2/model/materialRequiresSorting";
 import type { ReferenceConstantStatus } from "../../src/shared/referenceConstant";
 import {
-  enumValue, field, nodeReference, programOf, reviewedNode, swatchTextureNode, swatchTexturePng, textureImageFor, type FixtureProgramField,
+  enumValue, field, nodeReference, programOf, reviewedNode, swatchTextureNode, swatchTexturePng, textureImageFor, unportedNode, type FixtureProgramField,
+  type FixtureProgramNode,
 } from "../support/materialProgramFixture";
 
 const image = textureImageFor(swatchTexturePng());
@@ -94,11 +96,68 @@ describe("RequiresSorting of the section material (RM-37)", () => {
     expect(MATERIAL_CONSTANT_TABLES.blend.textureSortingFlag).toMatchObject({ status: "unconfirmed", runtimeDefault: "bAlphaTexture" });
   });
 
-  it("leaves RequiresSorting untraced for a FinalBlend or a ColorModifier root, whose sort virtuals RM-37 did not trace", () => {
-    expect(sortingOf(finalBlend(0))).toBeNull();
-    expect(sortingOf(programOfNodes("Synthetic.Modifier", [reviewedNode("Synthetic.Modifier", "Engine.ColorModifier", [field("Material", nodeReference("Synthetic.Shader"))]),
-      reviewedNode("Synthetic.Shader", "Engine.Shader", [field("Diffuse", nodeReference("Synthetic.Texture")), field("OutputBlending", enumValue(3, "OB_3"))]),
-      swatchTextureNode("Synthetic.Texture", image)]))).toBeNull();
+});
+
+describe("RequiresSorting of every material root class (RM-38 material-vtables.json 7a6a2231, verified-static-mesh-sort-inputs-rm38.md)", () => {
+  const programOfNodes = (root: string, nodes: FixtureProgramNode[]) => parseMaterialProgram(JSON.parse(JSON.stringify(programOf(root, nodes))));
+  const texture = swatchTextureNode("Synthetic.Texture", image);
+  const sortingShader = reviewedNode("Synthetic.Shader", "Engine.Shader", [field("Diffuse", nodeReference("Synthetic.Texture")), field("OutputBlending", enumValue(3, "OB_3"))]);
+  const modifierOver = (id: string, nodeClass: string, child: string | null) => reviewedNode(id, nodeClass, [field("Material", child === null ? null : nodeReference(child))]);
+  const sortingOf = (root: string, nodes: FixtureProgramNode[]) => materialRequiresSorting(programOfNodes(root, nodes));
+
+  it.each([[0, false], [1, true], [2, true], [3, true], [4, true], [5, true], [6, true], [7, false], [8, false]] as const)(
+    "sorts a FinalBlend with FrameBufferBlending %i as %s from byte +0x57c of UFinalBlend RequiresSorting 0x105dff70, never asking its inner sorting Shader", (ordinal, sorts) => {
+      const node = reviewedNode("Synthetic.FinalBlend", "Engine.FinalBlend", [field("Material", nodeReference("Synthetic.Shader")),
+        field("FrameBufferBlending", enumValue(ordinal, `FB_${ordinal}`))]);
+      expect(sortingOf("Synthetic.FinalBlend", [node, sortingShader, texture])).toBe(sorts);
+      expect(sortingOf("Synthetic.FinalBlend", [{ ...node, fields: node.fields.map(entry => entry.field === "Material" ? field("Material", nodeReference("Synthetic.Texture")) : entry) },
+        texture])).toBe(sorts);
+    });
+
+  it("draws an FB_Add FinalBlend through the blend table with RequiresSorting false", () => {
+    const blend = blendFactorsForMaterial(finalBlend(8));
+    expect(blend).toMatchObject({ status: "resolved", modeName: "FB_Add", requiresSorting: false });
+    expect(MATERIAL_CONSTANT_TABLES.blend.finalBlendSortingFrameBufferBlendings).toMatchObject({ status: "confirmed-interlude", runtimeDefault: [1, 2, 3, 4, 5, 6] });
+  });
+
+  it("never sorts a Combiner, whose RequiresSorting 0x1034cc30 is xor eax,eax, even over sorting inputs", () => {
+    const combiner = reviewedNode("Synthetic.Combiner", "Engine.Combiner", [field("Material1", nodeReference("Synthetic.Shader")),
+      field("Material2", nodeReference("Synthetic.Shader")), field("Mask", nodeReference("Synthetic.Shader"))]);
+    expect(sortingOf("Synthetic.Combiner", [combiner, sortingShader, texture])).toBe(false);
+  });
+
+  it.each(["Engine.ColorModifier", "Engine.TexPanner", "Engine.TexRotator", "Engine.TexOscillator", "Engine.TexScaler", "Engine.TexEnvMap", "Engine.TexCoordSource"])(
+    "forwards a %s to its Material through UModifier RequiresSorting 0x10349520 and returns false for a null Material", nodeClass => {
+      expect(sortingOf("Synthetic.Modifier", [modifierOver("Synthetic.Modifier", nodeClass, "Synthetic.Shader"), sortingShader, texture])).toBe(true);
+      expect(sortingOf("Synthetic.Modifier", [modifierOver("Synthetic.Modifier", nodeClass, "Synthetic.Texture"), texture])).toBe(false);
+      expect(sortingOf("Synthetic.Modifier", [modifierOver("Synthetic.Modifier", nodeClass, null)])).toBe(false);
+    });
+
+  it("forwards nested modifiers down to the first non-modifier root", () => {
+    expect(sortingOf("Synthetic.Panner", [modifierOver("Synthetic.Panner", "Engine.TexPanner", "Synthetic.Colour"),
+      modifierOver("Synthetic.Colour", "Engine.ColorModifier", "Synthetic.Shader"), sortingShader, texture])).toBe(true);
+  });
+
+  it("gives the section root unchanged under a Transient.ColorModifier0 wrapper and maps the bUseModify UL2ColorModifier singleton to the same forwarding body", () => {
+    const wrapped = (root: string, nodes: FixtureProgramNode[]) => sortingOf("Transient.ColorModifier0", [modifierOver("Transient.ColorModifier0", "Engine.ColorModifier", root), ...nodes]);
+    expect([wrapped("Synthetic.Shader", [sortingShader, texture]), wrapped("Synthetic.Texture", [texture])]).toEqual([true, false]);
+    const rules = MATERIAL_CONSTANT_TABLES.blend.requiresSortingClassRules.runtimeDefault;
+    expect([rules["Engine.L2ColorModifier"], rules["Engine.ColorModifier"]]).toEqual(["material-child", "material-child"]);
+  });
+
+  it("returns false from the UMaterial default 0x10333470 for constant colours and the other rendered materials", () => {
+    expect(sortingOf("Synthetic.Constant", [reviewedNode("Synthetic.Constant", "Engine.ConstantColor", [])])).toBe(false);
+    expect(sortingOf("Synthetic.Fade", [reviewedNode("Synthetic.Fade", "Engine.FadeColor", [])])).toBe(false);
+    expect(sortingOf("Synthetic.Vertex", [unportedNode("Synthetic.Vertex", "Engine.VertexColor")])).toBe(false);
+  });
+
+  it("covers all 40 reflected material classes and names an unread input for an unlisted class, an unported modifier or an external child", () => {
+    const rules = MATERIAL_CONSTANT_TABLES.blend.requiresSortingClassRules.runtimeDefault;
+    expect(Object.keys(rules)).toHaveLength(40);
+    expect(Object.values(rules).filter(rule => rule === "material-child")).toHaveLength(17);
+    expect(sortingOf("Synthetic.Unknown", [unportedNode("Synthetic.Unknown", "Engine.HardwareShader")])).toBeNull();
+    expect(sortingOf("Synthetic.Opacity", [unportedNode("Synthetic.Opacity", "Engine.OpacityModifier")])).toBeNull();
+    expect(sortingOf("Synthetic.Modifier", [reviewedNode("Synthetic.Modifier", "Engine.ColorModifier", [field("Material", { externalObject: "Other.Shader" })])])).toBeNull();
   });
 });
 
@@ -140,7 +199,7 @@ describe("material constants rows", () => {
   it("keep every other reference factor unconfirmed and cite NATIVE_FLAMES for the Interlude OB_Brighten and OB_Translucent pairs", () => {
     const blendRows = Object.values(MATERIAL_CONSTANT_TABLES.blend);
     const rowsWithOwnStatus = new Set(["blend.ob-brighten-translucent", "blend.enum-ordinals", "blend.non-blending-root", "blend.ptds-pairs", "blend.ob-normal-opacity",
-      "blend.fb-pairs", "blend.shader-requires-sorting"]);
+      "blend.fb-pairs", "blend.shader-requires-sorting", "blend.final-blend-requires-sorting", "blend.requires-sorting-class-rules"]);
     for (const row of blendRows.filter(row => !rowsWithOwnStatus.has(row.id))) {
       expect(row.status).toBe("unconfirmed");
     }

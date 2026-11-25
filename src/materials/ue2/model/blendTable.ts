@@ -3,11 +3,10 @@ import type { BlendFactorPair, FogFamily } from "./constants/blendFactorTypes";
 import { FOG_CONSTANTS } from "./constants/fogConstants";
 import { readEnumOrdinal, readNumberField, readReferenceField } from "./materialFieldValues";
 import { MaterialProgramError, programField, programNode, type MaterialProgram, type MaterialProgramNode } from "./materialProgram";
+import { materialRequiresSorting } from "./materialRequiresSorting";
 import { colourModifierClass, finalBlendClass, walkModifierChain } from "./modifierChain";
 
 export type BlendSource = "final-blend" | "shader" | "texture" | "non-blending-root";
-
-export const materialRequiresSortingUntracedReason = "material-requires-sorting-untraced";
 
 export interface ResolvedMaterialBlend {
   readonly status: "resolved";
@@ -175,19 +174,6 @@ function chainPassTwoSided(chain: MaterialChain): boolean {
   return walk.twoSided;
 }
 
-function shaderRequiresSorting(node: MaterialProgramNode): boolean {
-  const ordinal = readEnumOrdinal(node, "OutputBlending");
-  if (ordinal === 0) return readReferenceField(node, "Opacity").kind !== "none";
-  return BLEND_CONSTANTS.shaderSortingOutputBlendings.runtimeDefault.includes(ordinal);
-}
-
-function chainRequiresSorting(program: MaterialProgram, { terminal }: MaterialChain): boolean | null {
-  if (terminal.id !== program.root) return null;
-  if (terminal.class === shaderClass) return shaderRequiresSorting(terminal);
-  if (terminal.class === textureClass) return optionalBoolean(terminal, BLEND_CONSTANTS.textureSortingFlag.runtimeDefault) ?? false;
-  return null;
-}
-
 function isUnresolved(chain: MaterialChain | UnresolvedMaterialBlend): chain is UnresolvedMaterialBlend {
   return "status" in chain;
 }
@@ -195,7 +181,7 @@ function isUnresolved(chain: MaterialChain | UnresolvedMaterialBlend): chain is 
 export function blendFactorsForMaterial(program: MaterialProgram): MaterialBlend {
   const chain = materialChainOf(program, unwrappedWalk);
   if (isUnresolved(chain)) return chain;
-  const twoSided = chainPassTwoSided(chain), requiresSorting = chainRequiresSorting(program, chain), { blendNode } = chain;
+  const twoSided = chainPassTwoSided(chain), requiresSorting = materialRequiresSorting(program), { blendNode } = chain;
   if (blendNode.class === finalBlendClass) return finalBlendState(blendNode, twoSided, requiresSorting);
   if (blendNode.class === shaderClass) return shaderState(blendNode, twoSided, requiresSorting);
   if (blendNode.class === textureClass) return textureState(blendNode, twoSided, requiresSorting);

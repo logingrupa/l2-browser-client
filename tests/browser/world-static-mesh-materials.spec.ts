@@ -26,7 +26,8 @@ interface StaticMeshSlotsInspection {
   readonly statusCounts: Record<string, number>;
   readonly slots: readonly StaticMeshSlot[];
   readonly sectionCullReasons: Record<string, number>;
-  readonly placementCulls: readonly { readonly sourceActor: string; readonly sectionCulls: readonly string[] | null; readonly reason: string | null }[];
+  readonly placementCulls: readonly { readonly sourceActor: string; readonly sectionCulls: readonly string[] | null;
+    readonly withinSortedDistance: boolean | null; readonly reason: string | null }[];
 }
 interface TerrainLayersInspection {
   readonly gap: string | null;
@@ -125,6 +126,7 @@ test.describe("desktop", () => {
     const swampTree = slots.placementCulls.find(placement => placement.sourceActor === swampTreeActor);
     expect(swampTree, "the RM-37 primary fixture placement StaticMeshActor2583 is bound, lit or unlit").toBeDefined();
     expect(swampTree!.reason, "RM-37 StaticMeshActor2583 culls the same near and far").toBeNull();
+    expect(swampTree!.withinSortedDistance, "RM-38 StaticMeshActor2583 follows no sorted distance when its near and far culls agree").toBeNull();
     expect(swampTree!.sectionCulls, "RM-37 StaticMeshActor2583 keeps the actor winding on its two bark and three TreatAsTwoSided leaf sections")
       .toEqual(["clockwise", "clockwise", "clockwise", "clockwise", "clockwise"]);
     mkdirSync(evidenceFolder, { recursive: true });

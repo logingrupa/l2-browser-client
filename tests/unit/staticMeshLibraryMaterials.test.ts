@@ -23,6 +23,7 @@ import {
   enumValue, field, nodeReference, programOf, reviewedNode, swatchTextureNode, swatchTexturePng, syntheticSwatchProgram, syntheticUnportedProgram, textureImageFor,
   type FixtureProgram,
 } from "../support/materialProgramFixture";
+import { stagedHardwareReceiverSphere } from "../support/stagedHardwareReceiverSphere";
 import { unstagedHardwareLighting } from "../support/unstagedHardwareLighting";
 
 const tileId = "20_21";
@@ -130,7 +131,8 @@ function librarySettings(f: ReturnType<typeof slotMeshes>, load: StaticMeshMater
   return { scene: f.scene, load, sessionSeed: 3, uniforms: materialUniforms, loadProgram: f.loadProgram,
     lightLists: { status: "unstaged", reason: "hourly-lighting-input-unstaged:SMLL.actorExportIndex" },
     actorAmbients: { status: "unstaged", reason: "hourly-lighting-input-unstaged:SMAZ.actorExportIndex" },
-    ordinaryLightRecords: { lightsByExportIndex: new Map(), levelInfos: [] }, hourlyLighting: unresolvedHourlyLighting, sceneCull: () => null, hardwareLighting: unstagedHardwareLighting(),
+    ordinaryLightRecords: { lightsByExportIndex: new Map(), levelInfos: [] }, hourlyLighting: unresolvedHourlyLighting, sceneCull: () => null, sceneEye: () => null,
+    hardwareReceivers: { status: "unstaged", reason: "hourly-lighting-input-unstaged:SMHR.leafLightStart" }, hardwareLighting: unstagedHardwareLighting(),
     loadVertexStreams: () => Promise.reject(new Error("no vertex streams in this test")), ...fields };
 }
 
@@ -195,6 +197,37 @@ describe("static mesh slots through the UE2 material library", () => {
     expect(f.meshes.map(mesh => mesh.material?.backFaceCulling)).toEqual([false, false, true, false, true]);
     expect(treatedAfterTwoSided!.material).not.toBe(treatedAlone!.material);
     expect(treatedFirst!.material).toBe(treatedAlone!.material);
+    expect(binding.inspection().sectionCullReasons).toEqual({});
+    binding.dispose();
+  });
+
+  it("swaps the section after a sorting TwoSided section between its no-culling and culled variants as the eye crosses the RM-38 sorted distance", async () => {
+    const sortingSha256 = "d".repeat(64), opaqueSha256 = "e".repeat(64);
+    const entryOf = (sourceObject: string, programSha256: string) => ({ sourceObject, program: { directory: `native-materials/${programSha256}`, programSha256 },
+      rootPorted: true, gapReasons: [] });
+    const sortingEntry = entryOf("Fixture_T.TranslucentLeaf", sortingSha256), opaqueEntry = entryOf("Fixture_T.Bark", opaqueSha256);
+    const sortingProgram = programOf("Synthetic.Shader", [reviewedNode("Synthetic.Shader", "Engine.Shader", [field("Diffuse", nodeReference("Synthetic.Texture")),
+      field("OutputBlending", enumValue(3, "OB_Translucent")), field("TwoSided", true)]), swatchTextureNode("Synthetic.Texture", swatchImage)]);
+    const f = slotMeshes([sortingEntry.sourceObject, opaqueEntry.sourceObject]);
+    f.meshes.forEach((mesh, index) => { mesh._internalMetadata = { gltf: { pointers: [`/meshes/0/primitives/${index}`] } }; });
+    const eye = { current: [0, 0, 9000] as [number, number, number] };
+    const binding = bindStaticMeshLibraryMaterials(librarySettings(f, { listing: parseStaticMeshMaterialsListing(listing([sortingEntry, opaqueEntry]), tileId), gap: null },
+      { loadProgram: vi.fn(async (materialId: string) => loadedProgram(materialId, materialId === sortingSha256 ? sortingProgram : bareShaderProgram(false, false))),
+        hardwareReceivers: stagedHardwareReceiverSphere(1, [0, 0, 0], 100), sceneEye: () => eye.current }));
+    await binding.addChunk("chunk-0-0", [staticMeshPlacementSurfacesFixture("20_21.StaticMeshActor1", 1, f.meshes)]);
+    const [, opaque] = f.meshes;
+    const farMaterial = opaque!.material;
+    const sortedState = () => [binding.inspection().placementCulls[0]!.withinSortedDistance, opaque!.material?.backFaceCulling];
+    expect(sortedState()).toEqual([false, false]);
+    f.scene.onBeforeRenderObservable.notifyObservers(f.scene);
+    expect(sortedState()).toEqual([false, false]);
+    eye.current = [0, 0, 8191];
+    f.scene.onBeforeRenderObservable.notifyObservers(f.scene);
+    expect(sortedState()).toEqual([true, true]);
+    eye.current = [0, 0, 8192];
+    f.scene.onBeforeRenderObservable.notifyObservers(f.scene);
+    expect(sortedState()).toEqual([false, false]);
+    expect(opaque!.material).toBe(farMaterial);
     expect(binding.inspection().sectionCullReasons).toEqual({});
     binding.dispose();
   });

@@ -48,6 +48,14 @@ class TransformedSphereTests(unittest.TestCase):
         self.assertEqual(struct.unpack('<2f', struct.pack('<2f', center_x, radius)), (center_x, radius))
         self.assertNotEqual(center_x, 0.1)
 
+    def test_the_rm38_sort_center_of_20_21_static_mesh_actor_2583_is_its_primary_mesh_sphere_through_the_saved_cache_matrix(self):
+        saved_cache_matrix = ('213980bf701c54bf0000000000000000701c543f213980bf00000080000000000000000000000000'
+                              '6666a63f00000000ba2173461cacc74700fa6ac50000803f')
+        local_to_world = struct.unpack('<16f', bytes.fromhex(saved_cache_matrix))
+        dion_swamp_tree01_sphere = struct.unpack('<4f', bytes.fromhex('50f88541500b40c1f216be432b912644'))
+        world_sphere_bits = struct.unpack('<4I', struct.pack('<4f', *transformed_sphere(dion_swamp_tree01_sphere, local_to_world)))
+        self.assertEqual(world_sphere_bits, (0x4672b6d8, 0x47c7ab2f, 0xc54c1646, 0x44588984))
+
 
 class StaticLeafLightListTests(unittest.TestCase):
     def test_each_leaf_reads_its_null_terminated_lights_segment_and_an_empty_leaf_reads_none(self):

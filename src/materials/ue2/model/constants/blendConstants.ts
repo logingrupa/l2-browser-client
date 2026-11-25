@@ -52,6 +52,27 @@ const shaderSortingOutputBlendings: readonly number[] = [2, 3, 5, 6];
 
 const rm37Evidence = "RM-37 base-cull.json c2512676, mixed-mesh.json 9fa3df08, manifest 4b37d380, claim audit verified-shader-two-sided-rm37.md";
 
+const rm38Evidence = "RM-38 material-vtables.json 7a6a2231, rm38.json a22fd79c, manifest b770d6aa, claim audit verified-static-mesh-sort-inputs-rm38.md";
+
+const finalBlendSortingFrameBufferBlendings: readonly number[] = [1, 2, 3, 4, 5, 6];
+
+type RequiresSortingRule = "frame-buffer-blending" | "never" | "material-child" | "output-blending" | "alpha-texture" | "material-default";
+
+const engineClassRules = (rule: RequiresSortingRule, classNames: readonly string[]) => classNames.map(className => [`Engine.${className}`, rule] as const);
+
+const requiresSortingClassRules: Readonly<Record<string, RequiresSortingRule>> = Object.fromEntries([
+  ...engineClassRules("frame-buffer-blending", ["FinalBlend"]),
+  ...engineClassRules("never", ["Combiner"]),
+  ...engineClassRules("material-child", ["Modifier", "TexModifier", "TexCoordSource", "TexEnvMap", "TexMatrix", "TexOscillator", "TexOscillatorTriggered",
+    "TexPanner", "TexPannerTriggered", "TexRotator", "TexScaler", "ColorModifier", "L2ColorModifier", "OpacityModifier", "GlowModifier", "MaterialSequence",
+    "MaterialSwitch"]),
+  ...engineClassRules("output-blending", ["Shader"]),
+  ...engineClassRules("alpha-texture", ["Texture", "Cubemap"]),
+  ...engineClassRules("material-default", ["Material", "RenderedMaterial", "BitmapMaterial", "ProxyBitmapMaterial", "ScriptedTexture", "ShadowBitmapMaterial",
+    "BumpShader", "ConstantMaterial", "ConstantColor", "FadeColor", "ParticleMaterial", "ProjectorMaterial", "TerrainMaterial", "TexCoordMaterial",
+    "UnderWaterMaterial", "UnderWaterShader", "VertexColor", "WaterMaterial"]),
+]);
+
 export const BLEND_CONSTANTS = {
   shaderSortingOutputBlendings: {
     id: "blend.shader-requires-sorting",
@@ -68,6 +89,22 @@ export const BLEND_CONSTANTS = {
     status: "unconfirmed",
     interludeEvidence: null,
     runtimeDefault: "bAlphaTexture",
+  },
+  finalBlendSortingFrameBufferBlendings: {
+    id: "blend.final-blend-requires-sorting",
+    value: finalBlendSortingFrameBufferBlendings,
+    provenance: `${rm38Evidence}: UFinalBlend RequiresSorting 0x105dff70, vtable 0x108556bc slot +0x88, reads the FrameBufferBlending byte +0x57c and returns 1 only for 1 to 6; FB_Overwrite 0, FB_Invisible 7 and FB_Add 8 return 0 and the inner Material is never asked`,
+    status: "confirmed-interlude",
+    interludeEvidence: "Engine.dll 4dd2f63c UFinalBlend::RequiresSorting 0x105dff70",
+    runtimeDefault: finalBlendSortingFrameBufferBlendings,
+  },
+  requiresSortingClassRules: {
+    id: "blend.requires-sorting-class-rules",
+    value: requiresSortingClassRules,
+    provenance: `${rm38Evidence}: vt+0x88 of all 40 ??_7U material vtables resolves to six bodies; UModifier 0x10349520 returns 0 for a null Material +0x578 and otherwise tail-calls its vt+0x88, shared by every Modifier, TexModifier, ColorModifier, L2ColorModifier, Opacity and Glow modifier, MaterialSequence and MaterialSwitch; UCombiner 0x1034cc30 is xor eax,eax; UMaterial 0x10333470 returns 0 for the remaining classes`,
+    status: "confirmed-interlude",
+    interludeEvidence: "Engine.dll 4dd2f63c RequiresSorting bodies 0x105dff70, 0x1034cc30, 0x10349520, 0x105de510, 0x10336040, 0x10333470",
+    runtimeDefault: requiresSortingClassRules,
   },
   finalBlendPairs: {
     id: "blend.fb-pairs",

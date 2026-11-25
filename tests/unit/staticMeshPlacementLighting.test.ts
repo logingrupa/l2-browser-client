@@ -15,7 +15,6 @@ import type { LoadedNativeMaterial } from "../../src/materials/ue2/babylon/loadN
 import { sunDiffuseUniformName, sunDirectionUniformName } from "../../src/materials/ue2/babylon/fragmentChain";
 import { FOG_DISABLED, hardwareLightDiffuseAttributeName, hardwareSunNormalAttributeName, instanceColourAttributeName } from "../../src/materials/ue2/babylon/material";
 import type { StaticMeshHardwareLighting } from "../../src/scene/world/lighting/bindStaticMeshHardwareLighting";
-import { materialRequiresSortingUntracedReason } from "../../src/materials/ue2/model/blendTable";
 import { parseMaterialProgram } from "../../src/materials/ue2/model/materialProgram";
 import { compileMaterialStagePlan } from "../../src/materials/ue2/model/stagePlan";
 import {
@@ -132,7 +131,8 @@ function pillarBinding(list: StaticMeshLightList | null, fixture: StaticMeshLigh
   const binding = bindStaticMeshLibraryMaterials({ scene, load: { listing: library.listing, gap: null }, sessionSeed: 3,
     uniforms: () => ({ levelSeconds: 0, hour: fixture.hour, environmentType: 0, fog: FOG_DISABLED }), loadProgram: library.loadProgram,
     lightLists: { status: "staged", value: new Map(list === null ? [] : [[list.actorExportIndex, list]]) }, actorAmbients, ordinaryLightRecords,
-    hourlyLighting: () => frame.current, sceneCull: () => null, hardwareLighting, loadVertexStreams });
+    hourlyLighting: () => frame.current, sceneCull: () => null, sceneEye: () => null,
+    hardwareReceivers: { status: "unstaged", reason: "hourly-lighting-input-unstaged:SMHR.leafLightStart" }, hardwareLighting, loadVertexStreams });
   releases.push(() => { binding.dispose(); scene.dispose(); engine.dispose(); });
   return { scene, binding, frame, loadVertexStreams };
 }
@@ -163,7 +163,7 @@ describe("static mesh hourly instance colour drawn per placement (RM-10)", () =>
     fixtures[0]!.vertexIndices.forEach((vertex, position) => expect(instanceColourBytes(mesh, vertex)).toEqual([...fixtureRgb(fixtures[0]!, position), 255]));
   });
 
-  it("draws the lit one-sided section after a TwoSided section of the same placement without culling while the FinalBlend sort input stays untraced (RM-37)", async () => {
+  it("draws the lit one-sided section after a TwoSided section of the same placement without culling, as neither the FB_Overwrite FinalBlend nor the OB_Normal Shader sorts (RM-37, RM-38)", async () => {
     const twoSidedObject = "cruma_s.two_sided_leaf", twoSidedSha256 = "e".repeat(64);
     const twoSidedProgram = programOf("Synthetic.TwoSided", [reviewedNode("Synthetic.TwoSided", "Engine.Shader", [field("Diffuse", nodeReference("Synthetic.Texture")),
       field("OutputBlending", enumValue(0, "OB_Normal")), field("TwoSided", true)]), swatchTextureNode("Synthetic.Texture", swatchImage)]);
@@ -179,8 +179,8 @@ describe("static mesh hourly instance colour drawn per placement (RM-10)", () =>
     expect(f.binding.inspection().lighting).toMatchObject({ litPlacements: 2, litMeshes: 3, unlitPlacementReasons: {} });
     expect([twoSidedMesh, laterMesh, aloneMesh].map(mesh => mesh.material?.backFaceCulling)).toEqual([false, false, true]);
     expect(laterMesh.material).not.toBe(aloneMesh.material);
-    expect(f.binding.inspection().placementCulls).toEqual([{ sourceActor, exportIndex, sectionCulls: null, reason: materialRequiresSortingUntracedReason },
-      { sourceActor: "20_21.StaticMeshActor2068", exportIndex, sectionCulls: null, reason: null }]);
+    expect(f.binding.inspection().placementCulls).toEqual([{ sourceActor, exportIndex, sectionCulls: null, withinSortedDistance: null, reason: null },
+      { sourceActor: "20_21.StaticMeshActor2068", exportIndex, sectionCulls: null, withinSortedDistance: null, reason: null }]);
   });
 
   it("names the unstaged hardware receivers on the probe and draws a zero hardware light diffuse", async () => {

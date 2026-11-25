@@ -4,7 +4,7 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import type { Scene } from "@babylonjs/core/scene";
 import type { DrawCullMode, SceneCullMode } from "../../../shared/drawCullMode";
 import { cameraSceneDeterminant } from "../bspVisibility/babylonTileVisibilityTargets";
-import { resolvedResult } from "../../../environment/model/lightmapRebuild/lightmapRebuildTypes";
+import { resolvedResult, type NativeVector3 } from "../../../environment/model/lightmapRebuild/lightmapRebuildTypes";
 import type { RgbaBytes } from "../../../environment/model/nativeColourBytes";
 import { staticMeshDrawnComposition } from "../../../environment/model/nativeDrawLightingStates";
 import {
@@ -15,6 +15,7 @@ import type { NativeTileChunkPlacement } from "../nativeTileChunkManifest";
 import { joinStaticMeshSlot, type StaticMeshMaterialsLoad } from "../staticMeshLibraryMaterials";
 import type { StaticMeshLightList } from "./decodeHourlyLightingInputs";
 import type { StaticMeshActorAmbientResult } from "./decodeStaticMeshActorAmbients";
+import type { StaticMeshHardwareReceivers } from "./decodeStaticMeshHardwareReceivers";
 import type { StagedLightingInput } from "./stagedLightingInput";
 import type { StaticMeshVertexStreams } from "./loadStaticMeshVertexStreams";
 import type { StaticMeshHardwareLighting, StaticMeshHardwarePlacement, StaticMeshHardwareProbe } from "./bindStaticMeshHardwareLighting";
@@ -26,25 +27,20 @@ import type { RebuildLightEnvironment } from "./rebuildShadowLights";
 import { createStaticMeshDrawCullMaterials } from "./staticMeshDrawCullMaterials";
 import { primitiveVerticesOf } from "./staticMeshGltfPrimitives";
 import {
-  resolveStaticMeshPlacementCulls, staticMeshPlacementSectionCullModes, staticMeshSlotPassOf, type StaticMeshPlacementCulls, type StaticMeshSlotPass,
+  resolveStaticMeshPlacementCulls, staticMeshActorSortCenter, staticMeshPlacementCullOrder, staticMeshPlacementSectionCullModes, staticMeshSlotPassOf,
+  type StaticMeshSlotPass,
 } from "./staticMeshPlacementSectionCulls";
+import {
+  followStaticMeshSortedDistance, staticMeshSortedSectionMaterials, type StaticMeshFollowedPlacementCulls, type StaticMeshSectionMaterialOf,
+} from "./staticMeshSortedSectionMaterials";
 import { createStaticMeshInstanceColourGeometry, type StaticMeshInstanceColourGeometry } from "./staticMeshInstanceColourGeometry";
+import { countReasons, slotInspections, type StaticMeshSlotInspection, type StaticMeshSlotStatus } from "./staticMeshSlotInspections";
 import { resolveStaticMeshHourlyEntries, type StaticMeshHourlyEntry } from "./staticMeshLightCacheGate";
 import { resolveStaticMeshOrdinaryTerm, type StaticMeshOrdinaryLightRecords } from "./staticMeshOrdinaryLights";
 import {
   staticMeshAbsentInstanceColours, staticMeshLightingReasons, staticMeshPlacementInstanceColours, staticMeshPlacementLightingJoin, staticMeshVertexStreamsReason,
   type StaticMeshPlacementAmbient, type StaticMeshPlacementInstance, type StaticMeshPlacementOrdinaryTerm, type StaticMeshSunFrame,
 } from "./staticMeshPlacementLighting";
-
-export type StaticMeshSlotStatus = "library-compiled" | "library-diagnostic" | "program-gap";
-
-export interface StaticMeshSlotInspection {
-  readonly sourceObject: string | null;
-  readonly status: StaticMeshSlotStatus;
-  readonly programMaterialId: string | null;
-  readonly reasons: readonly string[];
-  readonly meshes: number;
-}
 
 export interface StaticMeshPlacementLightingInspection {
   readonly litPlacements: number;
@@ -77,6 +73,7 @@ export interface StaticMeshPlacementCullInspection {
   readonly sourceActor: string;
   readonly exportIndex: number;
   readonly sectionCulls: readonly DrawCullMode[] | null;
+  readonly withinSortedDistance: boolean | null;
   readonly reason: string | null;
 }
 
@@ -110,6 +107,8 @@ export interface StaticMeshLibrarySettings {
   readonly ordinaryLightRecords: StaticMeshOrdinaryLightRecords;
   readonly hourlyLighting: () => StaticMeshHourlyLightingFrame;
   readonly sceneCull: () => SceneCullMode | null;
+  readonly sceneEye: () => NativeVector3 | null;
+  readonly hardwareReceivers: StagedLightingInput<StaticMeshHardwareReceivers>;
   readonly hardwareLighting: StaticMeshHardwareLighting;
   readonly loadVertexStreams: (resource: string, sha256: string, bytes: number, signal: AbortSignal) => Promise<StaticMeshVertexStreams>;
 }
@@ -155,9 +154,8 @@ interface BoundStaticMeshChunk {
   readonly placementCulls: readonly PlacementCulls[];
 }
 
-interface PlacementCulls {
+interface PlacementCulls extends StaticMeshFollowedPlacementCulls {
   readonly placement: NativeTileChunkPlacement;
-  readonly culls: StaticMeshPlacementCulls;
 }
 
 const staticMeshRebuildTriggerUnresolvedReason = "static-mesh-hourly-rebuild-trigger-unresolved";
@@ -169,26 +167,6 @@ const normalisedAmbient = (ambient: RgbaBytes): readonly [number, number, number
 function materialKey(programMaterialId: string, lighting: MaterialLighting, ambient: StaticMeshPlacementAmbient | null, inheritsNoCulling: boolean): string {
   const ambientKey = ambient === null ? "" : ambient.source === "hourly" ? ":hourly" : `:${ambient.ambient.join(",")}`;
   return `${programMaterialId}:${lighting}${ambientKey}${inheritsNoCulling ? ":inherits-no-culling" : ""}`;
-}
-
-const compareSourceObjects = (left: string | null, right: string | null) =>
-  left === right ? 0 : left === null ? -1 : right === null ? 1 : left.toLowerCase() < right.toLowerCase() ? -1 : 1;
-
-function slotInspections(slots: readonly BoundStaticMeshSlot[]): StaticMeshSlotInspection[] {
-  const bySourceObject = new Map<string, StaticMeshSlotInspection>();
-  for (const slot of slots) {
-    const key = slot.sourceObject?.toLowerCase() ?? "";
-    const listed = bySourceObject.get(key);
-    bySourceObject.set(key, listed ? { ...listed, meshes: listed.meshes + 1 }
-      : { sourceObject: slot.sourceObject, status: slot.status, programMaterialId: slot.programMaterialId, reasons: slot.reasons, meshes: 1 });
-  }
-  return [...bySourceObject.values()].sort((left, right) => compareSourceObjects(left.sourceObject, right.sourceObject));
-}
-
-function countReasons(reasons: readonly string[]): Record<string, number> {
-  const counts: Record<string, number> = {};
-  for (const reason of reasons) counts[reason] = (counts[reason] ?? 0) + 1;
-  return counts;
 }
 
 export function bindStaticMeshLibraryMaterials(settings: StaticMeshLibrarySettings): StaticMeshLibraryBinding {
@@ -308,6 +286,8 @@ export function bindStaticMeshLibraryMaterials(settings: StaticMeshLibrarySettin
     const sun = hardwareSunUniforms(boundSun);
     for (const nativeMaterial of hardwareLitMaterials) nativeMaterial.setHardwareSun(sun);
     drawCulls.followSceneCull(settings.sceneCull());
+    const eye = settings.sceneEye();
+    if (eye !== null) for (const chunk of chunks.values()) for (const followed of chunk.placementCulls) followStaticMeshSortedDistance(followed, eye);
     const frame = settings.hourlyLighting();
     if (frame.status !== "resolved") return;
     const ambient = normalisedAmbient(frame.ambient);
@@ -324,20 +304,23 @@ export function bindStaticMeshLibraryMaterials(settings: StaticMeshLibrarySettin
       const litPlacements: LitStaticMeshPlacement[] = [], unlitPlacementReasons: string[] = [], placementCulls: PlacementCulls[] = [];
       const drawnMaterials = new Map<AbstractMesh, Material>();
       for (const surfaces of placements) {
-        const culls = resolveStaticMeshPlacementCulls(surfaces.meshes.map(mesh => ({ mesh, pass: slots.get(mesh)!.pass })));
-        placementCulls.push({ placement: surfaces.placement, culls });
+        const culls = resolveStaticMeshPlacementCulls(surfaces.meshes.map(mesh => ({ mesh, pass: slots.get(mesh)!.pass })),
+          staticMeshActorSortCenter(settings.hardwareReceivers, surfaces.placement.exportIndex));
         const lighting = await placementLighting(surfaces, slots);
+        const programOf = (mesh: AbstractMesh) => slots.get(mesh)!.programMaterialId!;
+        const sectionMaterialOf: StaticMeshSectionMaterialOf = "reason" in lighting
+          ? async (mesh, inheritsNoCulling) => (await nativeMaterialFor(programOf(mesh), "unlit", null, inheritsNoCulling)).material
+          : async (mesh, inheritsNoCulling) => (await nativeMaterialFor(programOf(mesh), "vertex-modulate2x", lighting.ambient, inheritsNoCulling)).material;
+        placementCulls.push({ placement: surfaces.placement, culls, sortedSections: await staticMeshSortedSectionMaterials(culls, sectionMaterialOf),
+          withinSortedDistance: false });
         if ("reason" in lighting) {
           unlitPlacementReasons.push(lighting.reason);
-          for (const mesh of culls.meshesInheritingNoCulling) {
-            drawnMaterials.set(mesh, (await nativeMaterialFor(slots.get(mesh)!.programMaterialId!, "unlit", null, true)).material);
-          }
+          for (const mesh of culls.far.meshesInheritingNoCulling) drawnMaterials.set(mesh, await sectionMaterialOf(mesh, true));
           continue;
         }
         const geometries: StaticMeshInstanceColourGeometry[] = [], materials: NativeMaterial[] = [];
         for (const [mesh, vertices] of lighting.meshVertices) {
-          const nativeMaterial = await nativeMaterialFor(slots.get(mesh)!.programMaterialId!, "vertex-modulate2x", lighting.ambient,
-            culls.meshesInheritingNoCulling.has(mesh));
+          const nativeMaterial = await nativeMaterialFor(programOf(mesh), "vertex-modulate2x", lighting.ambient, culls.far.meshesInheritingNoCulling.has(mesh));
           drawnMaterials.set(mesh, nativeMaterial.material);
           materials.push(nativeMaterial);
           geometries.push(createStaticMeshInstanceColourGeometry(mesh, vertices));
@@ -387,9 +370,11 @@ export function bindStaticMeshLibraryMaterials(settings: StaticMeshLibrarySettin
           hardware: settings.hardwareLighting.probe(lit.hardware),
           boundHardwareSuns: lit.materials.map(material => material.inspect().hardwareSun) }))
           .sort((left, right) => left.exportIndex - right.exportIndex) };
-      const placementCulls = boundChunks.flatMap(chunk => chunk.placementCulls).map(({ placement, culls }): StaticMeshPlacementCullInspection => ({
+      const placementCulls = boundChunks.flatMap(chunk => chunk.placementCulls).map(({ placement, culls, withinSortedDistance }): StaticMeshPlacementCullInspection => ({
         sourceActor: placement.sourceActor, exportIndex: placement.exportIndex, reason: culls.reason,
-        sectionCulls: sceneDeterminant === null ? null : staticMeshPlacementSectionCullModes(culls, placement.matrix, sceneDeterminant) }));
+        withinSortedDistance: culls.sorted === null ? null : withinSortedDistance,
+        sectionCulls: sceneDeterminant === null ? null
+          : staticMeshPlacementSectionCullModes(staticMeshPlacementCullOrder(culls, withinSortedDistance), placement.matrix, sceneDeterminant) }));
       return { gap: load.gap, lighting, meshCount: slots.length, statusCounts, slots: slotInspections(slots),
         sectionCullReasons: countReasons(placementCulls.flatMap(entry => entry.reason === null ? [] : [entry.reason])), placementCulls };
     },

@@ -3,6 +3,7 @@ import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import type { Scene } from "@babylonjs/core/scene";
+import type { NativeVector3 } from "../../../environment/model/lightmapRebuild/lightmapRebuildTypes";
 import { normalizeVector, type Vector3 as SourceVector } from "../../../shared/math/vector3";
 import { worldPositionToSource } from "../../../world/sourceFrame";
 import type { NativeBspNodeRange, NativeBspSection } from "../nativeBspResources";
@@ -52,6 +53,11 @@ export function cameraViewPose(scene: Scene): ViewPose | null {
 export function cameraSceneDeterminant(scene: Scene): number | null {
   const pose = cameraViewPose(scene), { frustum } = committedBspWalkRules;
   return pose === null ? null : nativeMatrixDeterminant(nativeSceneMatrices(pose, frustum.nearClip, frustum.farClip).worldToScreen);
+}
+
+export function cameraSceneEye(scene: Scene): NativeVector3 | null {
+  const pose = cameraViewPose(scene);
+  return pose === null ? null : [Math.fround(pose.position.x), Math.fround(pose.position.y), Math.fround(pose.position.z)];
 }
 
 export function cameraSceneCullMode(scene: Scene): SceneCullMode | null {
