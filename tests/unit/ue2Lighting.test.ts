@@ -85,7 +85,9 @@ describe("vertex-modulate2x static mesh lighting", () => {
     expect(lit.material.options.attributes).toContain(hardwareSunNormalAttributeName);
     expect(lit.material.options.uniforms).toEqual(expect.arrayContaining([sunDirectionUniformName, sunDiffuseUniformName]));
     lit.setStaticMeshAmbient([60 / 255, 60 / 255, 60 / 255]);
+    expect(lit.inspect().hardwareSun).toBeNull();
     lit.setHardwareSun({ direction: [0, 0, -1], diffuse: [0.25, 0.25, 0.25] });
+    expect(lit.inspect().hardwareSun).toEqual({ direction: [0, 0, -1], diffuse: [0.25, 0.25, 0.25] });
     const unlit = createNativeMaterial(scene, swatchMaterial(), { sessionSeed: 1, lighting: "unlit" });
     expect(unlit.material.options.attributes).not.toContain(instanceColourAttributeName);
     expect(unlit.material.options.attributes).not.toContain(hardwareLightDiffuseAttributeName);

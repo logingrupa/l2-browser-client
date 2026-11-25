@@ -8,7 +8,13 @@ import { environmentTimeTablesRequirement, environmentTimeTablesStaged } from ".
 
 interface TileCatalogRecord { readonly id: string; readonly manifest: string }
 interface HardwareProbe { readonly slots: readonly number[]; readonly gaps: readonly string[]; readonly reason: string | null }
-interface PlacementProbe { readonly exportIndex: number; readonly vertexZeroRgb: readonly number[]; readonly hardware: HardwareProbe }
+interface BoundHardwareSun { readonly direction: readonly number[]; readonly diffuse: readonly number[] }
+interface PlacementProbe {
+  readonly exportIndex: number;
+  readonly vertexZeroRgb: readonly number[];
+  readonly hardware: HardwareProbe;
+  readonly boundHardwareSuns: readonly (BoundHardwareSun | null)[];
+}
 interface HardwareSunProbe {
   readonly exportIndex: number;
   readonly hour: number;
@@ -18,7 +24,7 @@ interface HardwareSunProbe {
 }
 interface StaticMeshSlotsInspection {
   readonly lighting: { readonly litPlacements: number; readonly hardwareDynamicLeafSet: string; readonly probes: readonly PlacementProbe[];
-    readonly hardwareSun: { readonly status: "resolved"; readonly value: HardwareSunProbe } | { readonly status: "unresolved"; readonly reason: string } };
+    readonly hardwareSun: { readonly status: "resolved"; readonly value: HardwareSunProbe } | { readonly status: "unresolved"; readonly reason: string } | null };
 }
 interface HardwareFixtures { readonly liveSlots: readonly { readonly actorExportIndex: number; readonly slots: readonly { readonly exportIndex: number }[] }[] }
 interface MovableSunSetup { readonly setup: { readonly slopeSunAngle: number; readonly celestialPhiDegrees: number } }
@@ -45,7 +51,7 @@ const staticMeshSlots = (page: Page) => page.evaluate(() =>
 
 test.describe("desktop", () => {
   test.use({ viewport: desktopViewport });
-  test("draws wall 5383 of tile 20_20 with its live hardware slots, the movable sun last at the page hour, and names the cache and culling-off gaps at 1440 x 900",
+  test("draws wall 5383 of tile 20_20 with its live hardware slots, binds the movable sun of the frame hour on its materials, and names the cache and culling-off gaps at 1440 x 900",
     async ({ page }) => {
       test.skip(!tileStaged, "the world lane store has no tile 20_20; restage its world steps after lighting step 13");
       test.setTimeout(tileLoadTimeout + 60_000);
@@ -63,11 +69,13 @@ test.describe("desktop", () => {
       expect(wall.hardware.gaps).not.toContain("static-mesh-hardware-sun-hourly-unresolved");
       expect(slots.lighting.hardwareDynamicLeafSet).toBe("every-leaf-culling-off");
       const sun = slots.lighting.hardwareSun;
+      if (sun === null) throw new Error("no frame bound the hardware sun");
       if (sun.status !== "resolved") throw new Error(sun.reason);
       expect(sun.value.exportIndex).toBe(liveWallSlots.at(-1));
       const expected = movableSunState({ hour: sun.value.hour, dayPart: sun.value.dayPart, celestialPhiDegrees: setup.celestialPhiDegrees,
         slopeSunAngle: setup.slopeSunAngle, frozen: { value: false, verified: false } });
-      expect(sun.value.direction).toEqual(Array.from(expected.direction));
+      expect(wall.boundHardwareSuns.length).toBeGreaterThan(0);
+      for (const bound of wall.boundHardwareSuns) expect(bound).toEqual({ direction: Array.from(expected.direction), diffuse: sun.value.diffuse });
       mkdirSync(evidenceFolder, { recursive: true });
       await page.screenshot({ path: resolve(evidenceFolder, "world-static-mesh-hardware-lighting-20_20-desktop.png") });
       writeFileSync(resolve(evidenceFolder, "world-static-mesh-hardware-lighting-20_20-inspection.json"), JSON.stringify({ wall, sun: sun.value }, null, 2));

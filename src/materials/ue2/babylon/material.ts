@@ -81,6 +81,7 @@ export interface NativeMaterialInspection {
   readonly uniforms: NativeMaterialUniforms | null;
   readonly frame: MaterialFrameState | null;
   readonly bspDraw: BspDrawInspection | null;
+  readonly hardwareSun: HardwareSunUniforms | null;
 }
 
 export interface NativeMaterial {
@@ -197,7 +198,8 @@ function createDiagnosticMaterial(scene: Scene, loaded: LoadedNativeMaterial, li
     setDrawCull: () => {},
     setBspAmbient: () => {},
     inspect: () => ({ materialId: loaded.materialId, root: diagnostic.root, status: "diagnostic", lighting, lightmapBound: false, reasons: [...diagnostic.reasons],
-      unportedClass: diagnostic.unportedClass, blend: null, samplerCount: 0, samplers: [], colourSourceCount: 0, uniforms: lastUniforms, frame: null, bspDraw: null }),
+      unportedClass: diagnostic.unportedClass, blend: null, samplerCount: 0, samplers: [], colourSourceCount: 0, uniforms: lastUniforms, frame: null, bspDraw: null,
+      hardwareSun: null }),
     dispose: () => material.dispose(true, false),
   };
 }
@@ -245,7 +247,7 @@ function createCompiledMaterial(scene: Scene, loaded: LoadedNativeMaterial, plan
   let lastUniforms: NativeMaterialUniforms | null = null;
   let lastFrame: MaterialFrameState = initialFrame;
   let lightmapBound = false;
-  let drawCull = bspDraw?.cull ?? null, bspAmbientRgb: readonly [number, number, number] | null = null;
+  let drawCull = bspDraw?.cull ?? null, bspAmbientRgb: readonly [number, number, number] | null = null, hardwareSun: HardwareSunUniforms | null = null;
   const stageIdentity = bspDraw === undefined ? 1 : 1 / colourModifierStageScale[bspDraw.colourModifierStage.modulation];
   const writeBspAmbient = (ambientRgb: readonly [number, number, number] | null) => {
     const [red, green, blue] = ambientRgb === null ? [stageIdentity, stageIdentity, stageIdentity] : ambientRgb.map(channel => channel / colourByteScale);
@@ -283,6 +285,7 @@ function createCompiledMaterial(scene: Scene, loaded: LoadedNativeMaterial, plan
       if (!isVertexLighting(lighting)) throw new Error(`UE2 material ${plan.root} was built ${lighting} and takes no hardware sun.`);
       material.setVector3(sunDirectionUniformName, new Vector3(...sun.direction));
       material.setVector3(sunDiffuseUniformName, new Vector3(...sun.diffuse));
+      hardwareSun = sun;
     },
     setDrawCull: cull => {
       if (bspDraw === undefined) throw new Error(`UE2 material ${plan.root} was built without a BSP draw and keeps its material cull.`);
@@ -299,6 +302,7 @@ function createCompiledMaterial(scene: Scene, loaded: LoadedNativeMaterial, plan
       blend: { ...blendRecord, babylonAlphaMode: babylonBlend.alphaModeName }, samplerCount: plan.samplers.length,
       samplers: textures.flat().map(inspectNativeSampler), colourSourceCount: plan.colourSources.length, uniforms: lastUniforms, frame: lastFrame,
       bspDraw: bspDraw === undefined || drawCull === null ? null : { cull: drawCull, colourModifierStage: bspDraw.colourModifierStage, ambientRgb: bspAmbientRgb },
+      hardwareSun,
     }),
     dispose: () => {
       material.dispose(true, false);

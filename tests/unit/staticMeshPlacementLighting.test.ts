@@ -177,6 +177,7 @@ describe("static mesh hourly instance colour drawn per placement (RM-10)", () =>
     setVector3.mockRestore();
     expect(f.binding.inspection().lighting.hardwareSun).toEqual({ status: "resolved", value: { exportIndex: 1, hour: 12.158168, dayPart: 1, rotation: sunLight.rotation,
       direction: [-0.5, 0.25, -0.75], diffuse } });
+    expect(f.binding.inspection().lighting.probes[0]!.boundHardwareSuns).toEqual([{ direction: [-0.5, 0.25, -0.75], diffuse }]);
     const sunNormals = mesh.geometry!.getVertexBuffer(hardwareSunNormalAttributeName)!.getWrapperBuffer().getData() as Float32Array;
     expect(Array.from(sunNormals).every(value => value === 0)).toBe(true);
   });
@@ -186,10 +187,12 @@ describe("static mesh hourly instance colour drawn per placement (RM-10)", () =>
     const mesh = pillarMesh(f.scene, "pillar");
     const { sourceActor, exportIndex, fields } = pillarPlacement();
     await f.binding.addChunk("chunk-1-2", [staticMeshPlacementSurfacesFixture(sourceActor, exportIndex, [mesh], fields)]);
+    expect(f.binding.inspection().lighting.probes[0]!.boundHardwareSuns).toEqual([null]);
     const setVector3 = vi.spyOn(ShaderMaterial.prototype, "setVector3");
     f.scene.onBeforeRenderObservable.notifyObservers(f.scene);
     expect(setVector3).toHaveBeenCalledWith(sunDiffuseUniformName, new Vector3(0, 0, 0));
     setVector3.mockRestore();
+    expect(f.binding.inspection().lighting.probes[0]!.boundHardwareSuns).toEqual([{ direction: [0, 0, 0], diffuse: [0, 0, 0] }]);
     expect(f.binding.inspection().lighting.hardwareSun).toEqual({ status: "unresolved", reason: unstagedHardwareLightingReason });
   });
 
