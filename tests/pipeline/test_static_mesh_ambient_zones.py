@@ -12,11 +12,12 @@ from world.lighting_payload import static_mesh_ambient_zone_arrays
 from world.raw_map_step import read_tile_map_lock_record
 from world.static_mesh_ambient_zones import (AmbientActorFields, StaticMeshAmbientZones, actor_ambient_zones, ambient_field_refusal,
                                              static_mesh_ambient_zones_unresolved_reasons, transformed_box)
+from world.static_mesh_hardware_receivers import HardwareReceiverFlags
 
 REFERENCE_CLIENT = Path('E:/Lineage2-client')
 RM20_FIXTURES_PATH = ROOT / 'tests/fixtures/environment/static-mesh-ambient-rm20-fixtures.json'
 RM20_FIXTURES = json.loads(RM20_FIXTURES_PATH.read_text(encoding='utf-8'))['fixtures']
-PLAIN_FIELDS = AmbientActorFields(0, 8, None, 0, None, False, 0, False)
+PLAIN_FIELDS = AmbientActorFields(0, 8, None, 0, None, False, 0, False, HardwareReceiverFlags(4, False, False, False, True, False, False))
 
 
 def arrays_by_name(arrays):
@@ -34,13 +35,13 @@ class AmbientFieldRefusalTests(unittest.TestCase):
     def test_a_plain_static_mesh_actor_is_not_refused(self):
         self.assertIsNone(ambient_field_refusal(PLAIN_FIELDS))
         self.assertIsNone(ambient_field_refusal(PLAIN_FIELDS._replace(forced_region_tag='None', ambient_glow=40, unlit=True)))
+        self.assertIsNone(ambient_field_refusal(PLAIN_FIELDS._replace(forced_visibility_zone_tag='hall')))
 
     def test_each_field_the_native_producer_reads_beyond_the_box_is_a_named_refusal(self):
         for fields, detail in ((PLAIN_FIELDS._replace(physics=5), 'Physics 5 widens the render box'),
                                (PLAIN_FIELDS._replace(draw_type=10), 'DrawType 10 widens the render box'),
                                (PLAIN_FIELDS._replace(forced_region_tag='hall'), 'ForcedRegionTag or ForcedRegion filters BoxLeaves'),
                                (PLAIN_FIELDS._replace(forced_region=2), 'ForcedRegionTag or ForcedRegion filters BoxLeaves'),
-                               (PLAIN_FIELDS._replace(forced_visibility_zone_tag='hall'), 'ForcedVisibilityZoneTag filters the touched zones'),
                                (PLAIN_FIELDS._replace(use_lighting_from_base=True), 'bUseLightingFromBase reads the AmbientGlow of the Base actor'),
                                (PLAIN_FIELDS._replace(ambient_glow=255), 'AmbientGlow 255 pulses with the level time')):
             with self.subTest(detail=detail):
@@ -52,7 +53,7 @@ class ActorAmbientZonesTests(unittest.TestCase):
         actor = {'exportIndex': 7, 'staticMesh': {'object': 'pkg.mesh'}}
         with (mock.patch('world.static_mesh_ambient_zones.read_ambient_actor_fields', return_value=fields),
               mock.patch('world.static_mesh_ambient_zones.native_local_to_world', return_value=local_to_world)):
-            return actor_ambient_zones(None, None, actor, None, requests_by_reference, load_mesh_package)
+            return actor_ambient_zones(None, None, {}, actor, None, requests_by_reference, load_mesh_package)
 
     def test_an_unresolved_field_a_missing_request_a_transform_refusal_or_an_unreadable_box_keeps_its_detail(self):
         def unreadable(_):
@@ -102,13 +103,10 @@ class RealClientAmbientZonesTests(unittest.TestCase):
                 'sourceTransform': explicit_properties(properties, TRANSFORMS)}
 
     def test_the_native_box_leaves_of_each_rm20_world_box_reach_the_listed_leaves(self):
-        from world.bsp_leaf_membership import leaves_for_box
+        from world.bsp_leaf_membership import box_center_and_extent, box_leaves
         for fixture in RM20_FIXTURES:
             with self.subTest(actor=fixture['actorExportIndex']):
-                world_box = fixture['worldBox']
-                center = tuple((world_box[axis] + world_box[3 + axis]) * 0.5 for axis in range(3))
-                half_extent = tuple((world_box[3 + axis] - world_box[axis]) * 0.5 for axis in range(3))
-                self.assertEqual(leaves_for_box(self.model, center, half_extent), tuple(sorted(fixture['leafIndices'])))
+                self.assertEqual(sorted(box_leaves(self.model, *box_center_and_extent(fixture['worldBox']))), sorted(fixture['leafIndices']))
 
     def test_each_rm20_actor_stages_the_zones_its_mesh_bounding_box_touches_and_an_authored_forced_region_tag_is_refused(self):
         from reference_client_guard import require_reference_client
@@ -121,7 +119,7 @@ class RealClientAmbientZonesTests(unittest.TestCase):
             with self.subTest(actor=actor_export_index):
                 package_name = fixture['mesh'].split('.')[0].lower()
                 requests = {fixture['mesh']: {'package': f'staticmeshes/{package_name}.usx', 'object': fixture['mesh']}}
-                row = actor_ambient_zones(self.package, self.model, self.fixture_actor(fixture), class_defaults, requests, load_mesh_package)
+                row = actor_ambient_zones(self.package, self.model, {}, self.fixture_actor(fixture), class_defaults, requests, load_mesh_package)._replace(receiver=None)
                 expected = (StaticMeshAmbientZones(actor_export_index, (), 0, False, forced_region_tag_actors[actor_export_index])
                             if actor_export_index in forced_region_tag_actors
                             else StaticMeshAmbientZones(actor_export_index, tuple(fixture['zoneIndices']), fixture['ambientGlow'], False, None))

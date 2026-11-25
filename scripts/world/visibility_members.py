@@ -3,7 +3,7 @@ from typing import NamedTuple
 
 from native_catalog.ue2 import FormatError
 from native_store.glb_container import glb_document_and_binary
-from world.bsp_leaf_membership import leaf_for_point, leaves_for_box, zone_set_of_leaves
+from world.bsp_leaf_membership import box_leaves, leaf_for_point, zone_set_of_leaves
 from world.gltf_builder import GLTF_FLOAT_COMPONENT
 from world.static_collision_sources import GLTF_TO_SOURCE_AXIS_ORDER, GLTF_TO_SOURCE_UNITS, accessor_rows
 from world.static_placement import static_matrix, resolved_static_values
@@ -58,7 +58,7 @@ def placed_box(bounds, rows, margin):
 
 
 def located_member(model, member_id, kind, export_index, center, half_extent, sky_zones):
-    leaves = leaves_for_box(model, center, half_extent)
+    leaves = tuple(sorted(set(box_leaves(model, center, half_extent))))
     sky = leaf_for_point(model, center).zone in sky_zones
     return VisibilityMember(member_id, kind, export_index, MEMBER_SKY_FLAG if sky else 0, center, zone_set_of_leaves(model, leaves), leaves)
 

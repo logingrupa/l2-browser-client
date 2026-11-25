@@ -8,6 +8,7 @@ from world.reader_licensee_layouts import LEVEL_MODEL_READER, require_reviewed_r
 from world.shared_sky_visibility_rules import level_tail_rules
 
 INDEX_NONE = -1
+NULL_LIGHT_REFERENCE = 0
 UNDECODED_TAIL_BINDING_FIELDS = ('remainingTailBytes', 'remainingTailSHA256')
 LEAF_HULL_BOUND_WORDS = 6
 
@@ -57,7 +58,22 @@ def leaf_hull_run_end(leaf_hulls, start, node_index):
     return position
 
 
+def require_leaf_light_segments(model):
+    for leaf_index, leaf in enumerate(model.leaves):
+        permeating = leaf[1]
+        if permeating == INDEX_NONE:
+            continue
+        if not 0 <= permeating < len(model.lights):
+            raise LevelModelRangeError('iPermeating', f'leaf {leaf_index} points at {permeating} outside {len(model.lights)} Lights entries')
+        if NULL_LIGHT_REFERENCE not in model.lights[permeating:]:
+            raise LevelModelRangeError('Lights', f'segment of leaf {leaf_index} from {permeating} has no null terminator inside {len(model.lights)} entries')
+    imported = next((reference for reference in model.lights if reference < NULL_LIGHT_REFERENCE), None)
+    if imported is not None:
+        raise LevelModelRangeError('Lights', f'lists import reference {imported}, not a map export')
+
+
 def require_level_model_ranges(model):
+    require_leaf_light_segments(model)
     for node_index, node in enumerate(model.nodes):
         require_index_or_none(node.i_render_bound, len(model.model_bounds), 'iRenderBound', node_index)
         require_index_or_none(node.i_collision_bound, len(model.leaf_hulls), 'iCollisionBound', node_index)

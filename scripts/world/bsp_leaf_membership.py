@@ -39,20 +39,26 @@ def leaf_for_point(model, point):
         node = model.nodes[child]
 
 
-def leaves_for_box(model, center, half_extent):
-    leaves, pending = set(), [ROOT_NODE_INDEX] if model.nodes else []
+def box_center_and_extent(world_box):
+    extent = tuple(f32(f32(world_box[3 + axis] - world_box[axis]) * 0.5) for axis in range(3))
+    return tuple(f32(world_box[axis] + extent[axis]) for axis in range(3)), extent
+
+
+def box_leaves(model, center, extent):
+    leaves, pending = [], [ROOT_NODE_INDEX] if model.nodes else []
     while pending:
         node = model.nodes[pending.pop()]
-        distance = plane_dot(node.plane, center)
-        extent = sum(abs(node.plane[axis] * half_extent[axis]) for axis in range(3))
-        for side, child, reaches in ((BACK_SIDE, node.i_back, distance <= extent), (FRONT_SIDE, node.i_front, -distance <= extent)):
+        plane = node.plane
+        push = f32(abs(f32(plane[1] * extent[1])) + abs(f32(plane[0] * extent[0])) + abs(f32(plane[2] * extent[2])))
+        distance = f32(plane[0] * center[0] + plane[1] * center[1] + plane[2] * center[2] - plane[3])
+        for side, child, reaches in ((BACK_SIDE, node.i_back, distance < push), (FRONT_SIDE, node.i_front, -distance < push)):
             if not reaches:
                 continue
             if child != INDEX_NONE:
                 pending.append(child)
             elif node.i_leaf[side] != INDEX_NONE:
-                leaves.add(node.i_leaf[side])
-    return tuple(sorted(leaves))
+                leaves.append(node.i_leaf[side])
+    return tuple(leaves)
 
 
 def zone_set_of_leaves(model, leaves):
@@ -60,10 +66,6 @@ def zone_set_of_leaves(model, leaves):
     for leaf in leaves:
         zone_set |= 1 << model.leaves[leaf][0]
     return zone_set
-
-
-def zones_for_box(model, center, half_extent):
-    return zone_set_of_leaves(model, leaves_for_box(model, center, half_extent))
 
 
 def is_csg_node(node, not_csg_node_flags):

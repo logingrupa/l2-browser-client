@@ -16,13 +16,14 @@ from world.bsp_step import sealed_bsp_chunks
 from world.bsp_visibility_step import tile_node_ranges
 from world.collision_step import sealed_collision
 from world.level_model import LevelModelLayoutError, read_level_model
-from world.level_zones import read_level_zones
+from world.level_zones import read_level_zones, zone_tags
 from world.light_actors import read_lighting_actors, read_static_mesh_light_lists, reference_client_class_chains
 from world.lightmap_rebuild_inputs import lightmap_rebuild_input_arrays
-from world.lighting_payload import (bsp_lightmap_arrays, lighting_records_array, static_mesh_ambient_zone_arrays, static_mesh_light_list_arrays,
-                                    terrain_intensity_map_arrays, terrain_lighting_arrays, typed_payload_byte_count)
+from world.lighting_payload import (bsp_lightmap_arrays, lighting_records_array, static_mesh_ambient_zone_arrays, static_mesh_hardware_receiver_arrays,
+                                    static_mesh_light_list_arrays, terrain_intensity_map_arrays, terrain_lighting_arrays, typed_payload_byte_count)
 from world.native_terrain_sectors import native_terrain
 from world.static_mesh_ambient_zones import static_mesh_ambient_zones, static_mesh_ambient_zones_unresolved_reasons
+from world.static_mesh_hardware_receivers import leaf_light_class_reasons, static_leaf_light_lists
 from world.static_mesh_step import StaticMeshPackages, static_mesh_requests_by_reference
 from world.static_mesh_light_list_fields import static_mesh_light_list_fields, static_mesh_ordinary_inputs_unresolved_reasons
 from world.raw_map_step import PRODUCTS_FOLDER_NAME, read_tile_map_lock_record, require_tile_id, tile_map_path, tile_step_row, tile_unit_key
@@ -37,7 +38,7 @@ from world.tile_chunk_plan import read_locked_map_package, sealed_chunk_plan
 from world.typed_payload import write_tile_typed_payload_resource
 from world.error_detail import conversion_failure_reason, first_line_of_error
 
-LIGHTING_STEP_ALGORITHM_VERSION = 11
+LIGHTING_STEP_ALGORITHM_VERSION = 12
 LIGHTING_STEP_NAME = 'lighting'
 LIGHTING_PRODUCT_NAME = 'lighting.json'
 TILE_LIGHTING_FOLDER = 'native-tile-lighting'
@@ -45,7 +46,8 @@ LIGHTING_RECORDS_KIND = 'native-tile-lighting-records'
 LIGHTING_RECORDS_SCHEMA_VERSION = 1
 LIGHTING_RULES_PATH = Path(__file__).resolve().parents[2] / 'recipes' / 'world' / 'lighting-rules.json'
 APPLIED_LIGHTING_RULES = ('lightmap-render-section-texture', 'lightmap-record-layout', 'lightmap-page-layout', 'lightmap-render-vertex-uv',
-                          'bsp-lightmap-slot', 'bsp-section-sun-affect', 'static-mesh-instance-layout', 'static-mesh-touched-zone-ambient', 'terrain-sector-lighting-layout',
+                          'bsp-lightmap-slot', 'bsp-section-sun-affect', 'static-mesh-instance-layout', 'static-mesh-touched-zone-ambient', 'static-mesh-hardware-receivers',
+                          'terrain-sector-lighting-layout',
                           'terrain-intensity-map-layout', 'time-slot-center')
 LIGHTING_PAYLOAD_TOO_LARGE_REASON = 'lighting-payload-too-large'
 WATER_VOLUME_UNLINKED_REASON_PREFIX = 'lighting-water-volume-unlinked:'
@@ -168,8 +170,11 @@ def tile_lighting_payload(package, unit, class_defaults, load_mesh_package):
     water_volumes, water_reasons = water_volume_links(lighting_actors.water_volumes, unit.collision)
     records = lighting_records(lighting_actors, zones, water_volumes, load_lighting_rules())
     light_list_fields = static_mesh_light_list_fields(package, actors, light_lists, class_defaults)
-    ambient_zones = static_mesh_ambient_zones(package, model, actors, class_defaults, unit.requests_by_reference, load_mesh_package)
+    ambient_zones = static_mesh_ambient_zones(package, model, zone_tags(zones), actors, class_defaults, unit.requests_by_reference, load_mesh_package)
+    light_exports = {light.export_index for light in lighting_actors.lights}
+    leaf_light_lists = static_leaf_light_lists(model)
     arrays = [*bsp_arrays, *rebuild_arrays, *static_mesh_light_list_arrays(light_lists, light_list_fields), *static_mesh_ambient_zone_arrays(ambient_zones),
+              *static_mesh_hardware_receiver_arrays(ambient_zones, leaf_light_lists),
               *terrain_lighting_arrays(sectors), *intensity_map_arrays, lighting_records_array(records)]
     counts = {'bspLightmaps': {**bsp_counts, **rebuild_counts}, 'lights': len(lighting_actors.lights), 'fogInfos': len(lighting_actors.fog_infos),
               'levelInfos': len(lighting_actors.level_infos), 'zones': len(records['zones']),
@@ -178,13 +183,15 @@ def tile_lighting_payload(package, unit, class_defaults, load_mesh_package):
               'staticMeshEnvironmentLights': sum(len(light_list.environment_lights) for light_list in light_lists),
               'staticMeshLightListsOrdinaryInputsUnresolved': sum(not fields.ordinary_inputs_resolved() for fields in light_list_fields),
               'staticMeshAmbientZoneActors': len(ambient_zones), 'staticMeshAmbientZonesUnresolved': sum(not row.resolved() for row in ambient_zones),
+              'staticLeafLightLeaves': sum(1 for segment in leaf_light_lists if segment),
               'terrainSectors': len(sectors), 'terrainSectorLights': sum(len(sector.lights) for sector in sectors),
               'terrainShadowMaps': sum(len(sector.shadow_maps) for sector in sectors), 'terrainIntensityMaps': intensity_map_count}
     chain_reasons = class_chain_unresolved_reasons(lighting_actors.unresolved_classes)
     ordinary_input_reasons = static_mesh_ordinary_inputs_unresolved_reasons(light_list_fields)
     ambient_zone_reasons = static_mesh_ambient_zones_unresolved_reasons(ambient_zones)
+    leaf_light_reasons = leaf_light_class_reasons(package, leaf_light_lists, light_exports)
     return arrays, sorted({*reasons, *rebuild_reasons, *water_reasons, *chain_reasons, *intensity_map_reasons, *ordinary_input_reasons,
-                           *ambient_zone_reasons}), counts
+                           *ambient_zone_reasons, *leaf_light_reasons}), counts
 
 
 def run_lighting_step(project_root, client_root, tile_id):

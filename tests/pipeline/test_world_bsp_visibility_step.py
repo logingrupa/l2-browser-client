@@ -13,7 +13,7 @@ from support.actor_class_defaults import SyntheticActorClassDefaults
 from support.converted_model_fixture import converted_model_glb
 from support.bsp_room_fixture import ROOM_ZONES, room_model
 from world.bsp_visibility_census import build_bsp_visibility_census
-from world.bsp_leaf_membership import INDEX_NONE, leaf_for_point, leaves_for_box, point_check_outside, solidity_disagreements, zones_for_box
+from world.bsp_leaf_membership import INDEX_NONE, box_leaves, leaf_for_point, point_check_outside, solidity_disagreements, zone_set_of_leaves
 from world.bsp_visibility_step import (BSP_VISIBILITY_STEP_ALGORITHM_VERSION, BSP_VISIBILITY_STEP_NAME, bsp_visibility_unit, load_bsp_visibility_rules,
                                        model_unreadable_reason, solidity_census, solidity_gap_rows, tile_bsp_visibility_row, tile_visibility_payload)
 from world.raw_map_step import read_tile_map_lock_record
@@ -54,13 +54,14 @@ class ZoneLocateTests(unittest.TestCase):
 
     def test_a_box_across_a_plane_collects_both_leaves_and_their_zones(self):
         model = room_model()
-        self.assertEqual(leaves_for_box(model, (50.0, 10.0, 25.0), (5.0, 5.0, 5.0)), (0, 1))
-        self.assertEqual(zones_for_box(model, (50.0, 10.0, 25.0), (5.0, 5.0, 5.0)), (1 << 1) | (1 << 2))
-        self.assertEqual(zones_for_box(model, (25.0, 10.0, 25.0), (5.0, 5.0, 5.0)), 1 << 1)
+        self.assertEqual(box_leaves(model, (50.0, 10.0, 25.0), (5.0, 5.0, 5.0)), (0, 1))
+        self.assertEqual(zone_set_of_leaves(model, box_leaves(model, (50.0, 10.0, 25.0), (5.0, 5.0, 5.0))), (1 << 1) | (1 << 2))
+        self.assertEqual(zone_set_of_leaves(model, box_leaves(model, (25.0, 10.0, 25.0), (5.0, 5.0, 5.0))), 1 << 1)
 
-    def test_a_box_that_only_touches_a_plane_reaches_both_sides_as_native_box_leaves_does(self):
-        self.assertEqual(leaves_for_box(room_model(), (50.0, 10.0, 25.0), (0.0, 0.0, 0.0)), (0, 1))
-        self.assertEqual(leaves_for_box(room_model(), (45.0, 10.0, 25.0), (5.0, 5.0, 5.0)), (0, 1))
+    def test_a_box_that_only_touches_a_plane_stays_off_that_side_as_the_strict_native_box_leaves_compares(self):
+        self.assertEqual(box_leaves(room_model(), (50.0, 10.0, 25.0), (0.0, 0.0, 0.0)), ())
+        self.assertEqual(box_leaves(room_model(), (45.0, 10.0, 25.0), (5.0, 5.0, 5.0)), (0,))
+        self.assertEqual(box_leaves(room_model(), (55.0, 10.0, 25.0), (5.0, 5.0, 5.0)), (1,))
 
 
 class PointCheckTests(unittest.TestCase):

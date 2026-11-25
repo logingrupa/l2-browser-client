@@ -3,6 +3,7 @@ from typing import NamedTuple
 from native_store.canonical_json import canonical_json_bytes
 from world.bsp_lightmaps import LIGHTMAP_PAGE_MIPS, NO_LIGHTMAP, node_lightmap_texture, node_lightmap_uvs
 from world.bsp_node_sun_affect import SUN_AFFECT_UNRESOLVED, SUN_AFFECTED, node_range_sun_affect
+from world.static_mesh_hardware_receivers import UNRESOLVED_SPHERE
 from world.static_mesh_light_list_fields import LOCAL_TO_WORLD_COMPONENTS
 from world.typed_payload import BYTES_PER_ELEMENT_OF_TYPE, TYPED_PAYLOAD_ALIGNMENT, TypedPayloadArray
 
@@ -137,6 +138,22 @@ def static_mesh_ambient_zone_arrays(ambient_zones):
             array('SMAZ.unlit', 'int32', [int(row.unlit) for row in ambient_zones]),
             array('SMAZ.zoneStart', 'uint32', prefix_starts(len(row.zones) for row in ambient_zones)),
             array('SMAZ.zone', 'int32', [zone for row in ambient_zones for zone in row.zones])]
+
+
+def static_mesh_hardware_receiver_arrays(ambient_zones, leaf_light_lists):
+    receivers = [row.receiver for row in ambient_zones]
+    return [array('SMHR.leafLightStart', 'uint32', prefix_starts(len(segment) for segment in leaf_light_lists)),
+            array('SMHR.leafLight', 'int32', [reference for segment in leaf_light_lists for reference in segment]),
+            array('SMHR.actorExportIndex', 'int32', [row.actor_export_index for row in ambient_zones]),
+            array('SMHR.resolved', 'int32', [int(receiver is not None) for receiver in receivers]),
+            array('SMHR.drawType', 'int32', [0 if receiver is None else receiver.draw_type for receiver in receivers]),
+            array('SMHR.maxLights', 'int32', [0 if receiver is None else receiver.flags.max_lights for receiver in receivers]),
+            array('SMHR.flags', 'uint32', [0 if receiver is None else receiver.flags.flag_bits() for receiver in receivers]),
+            array('SMHR.localToWorld', 'float32', [value for receiver in receivers
+                                                   for value in (UNRESOLVED_LOCAL_TO_WORLD if receiver is None else receiver.local_to_world)]),
+            array('SMHR.sphere', 'float32', [value for receiver in receivers for value in (UNRESOLVED_SPHERE if receiver is None else receiver.sphere)]),
+            array('SMHR.leafStart', 'uint32', prefix_starts(0 if receiver is None else len(receiver.leaves) for receiver in receivers)),
+            array('SMHR.leaf', 'int32', [leaf for receiver in receivers if receiver is not None for leaf in receiver.leaves])]
 
 
 def terrain_lighting_arrays(sectors):

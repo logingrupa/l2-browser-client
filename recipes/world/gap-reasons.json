@@ -46,6 +46,7 @@
     "terrain-intensity-map-layout-unread:<detail>",
     "static-mesh-ordinary-inputs-unresolved:<detail>",
     "static-mesh-ambient-zones-unresolved:<detail>",
+    "static-mesh-hardware-leaf-light-not-light:<class>",
     "object-gaps:<count>",
     "batch-pending",
     "upstream-step-failed:<step>",
