@@ -18,9 +18,16 @@ import { isSeededDynamicLight, resolveStaticMeshHardwareLights, staticMeshHardwa
 
 export interface TerrainGroupLight extends StaticMeshHardwareLight, TerrainGroupLightCandidate {}
 
+export const terrainGroupLightNotes = {
+  sunDynamicBoundsUnwritten: "terrain-group-light-sun-dynamic-bounds-unwritten",
+} as const;
+
+export type TerrainGroupLightNote = typeof terrainGroupLightNotes[keyof typeof terrainGroupLightNotes];
+
 export type TerrainGroupCandidate =
   | { readonly status: "resolved"; readonly value: TerrainGroupLight }
-  | { readonly status: "unresolved"; readonly reason: string; readonly reach: TerrainGroupLightReach | null };
+  | { readonly status: "unresolved"; readonly reason: string; readonly reach: TerrainGroupLightReach | null }
+  | { readonly status: "noted"; readonly note: TerrainGroupLightNote };
 
 export interface TerrainSectorGroup {
   readonly lightExports: readonly number[];
@@ -29,13 +36,14 @@ export interface TerrainSectorGroup {
 
 export type TerrainSectorGroups = readonly RebuildFieldResult<TerrainSectorGroup>[];
 
+export type TerrainSectorGroupNotes = readonly (readonly TerrainGroupLightNote[])[];
+
 export interface TerrainGroupLightSource {
   readonly candidateCount: number;
   bindSectors(worldBoxes: readonly TerrainSectorWorldBox[]): TerrainSectorGroupRefresh;
 }
 
 export const terrainGroupLightReasons = {
-  sunDynamicBoundsUnwritten: "terrain-group-light-sun-dynamic-bounds-unwritten",
   actorOrderUnresolved: "terrain-group-light-actor-order-unresolved",
   zeroProfileUnresolved: "terrain-group-light-zero-profile-unresolved",
 } as const;
@@ -84,7 +92,7 @@ function groupCandidateOf(actor: TileLightActorRecord, light: RebuildFieldResult
   if (gates.status !== "resolved") return unresolvedCandidate(actor, gates.reason);
   const groupLight: TerrainGroupLight = { ...light.value, ...gates.value };
   if (!terrainGroupLightPassesSectorGates(groupLight)) return null;
-  return groupLight.effect === sunLightEffect.value ? unresolvedCandidate(actor, terrainGroupLightReasons.sunDynamicBoundsUnwritten) : resolvedResult(groupLight);
+  return groupLight.effect === sunLightEffect.value ? { status: "noted", note: terrainGroupLightNotes.sunDynamicBoundsUnwritten } : resolvedResult(groupLight);
 }
 
 export function gatherTerrainGroupLights(actors: readonly TileLightActorRecord[]): readonly TerrainGroupCandidate[] {
@@ -114,11 +122,13 @@ interface TerrainGroupLightFill {
 
 export interface TerrainSectorGroupBinding {
   readonly groups: TerrainSectorGroups;
+  readonly sectorNotes: TerrainSectorGroupNotes;
   refresh(colourOf: TerrainGroupLightColourOf): boolean;
 }
 
 export interface TerrainSectorGroupRefresh {
   readonly groups: TerrainSectorGroups;
+  readonly sectorNotes: TerrainSectorGroupNotes;
   refresh(): boolean;
 }
 
@@ -126,6 +136,7 @@ function terrainSectorGroupSelection(candidates: readonly TerrainGroupCandidate[
   const resolved: TerrainGroupLight[] = [];
   for (const candidate of candidates) {
     if (candidate.status === "resolved") { resolved.push(candidate.value); continue; }
+    if (candidate.status === "noted") continue;
     if (candidate.reach === null || terrainGroupLightReachesSector(candidate.reach, worldBox)) return { status: "unresolved", reason: candidate.reason };
   }
   const selection = selectTerrainSectorGroupLights(resolved, worldBox);
@@ -162,6 +173,7 @@ function selectsChangedLight(selection: TerrainSectorGroupSelection, changedLigh
 
 export function bindTerrainSectorGroups(candidates: readonly TerrainGroupCandidate[], worldBoxes: readonly TerrainSectorWorldBox[]): TerrainSectorGroupBinding {
   const selections = worldBoxes.map(worldBox => terrainSectorGroupSelection(candidates, worldBox));
+  const notes = [...new Set(candidates.flatMap(candidate => candidate.status === "noted" ? [candidate.note] : []))];
   const boundLights = [...new Set(selections.flatMap(selection => selection.status === "resolved" ? selection.value.lights : []))];
   const fills = new Map<TerrainGroupLight, TerrainGroupLightFill>();
   const changedLights = new Set<TerrainGroupLight>();
@@ -169,6 +181,7 @@ export function bindTerrainSectorGroups(candidates: readonly TerrainGroupCandida
   let refreshed = false;
   return {
     groups,
+    sectorNotes: worldBoxes.map(() => notes),
     refresh(colourOf) {
       changedLights.clear();
       for (const light of boundLights) {
@@ -204,7 +217,7 @@ export function terrainGroupLightSource(actors: readonly TileLightActorRecord[],
     candidateCount: candidates.length,
     bindSectors(worldBoxes) {
       const binding = bindTerrainSectorGroups(candidates, worldBoxes);
-      return { groups: binding.groups, refresh() {
+      return { groups: binding.groups, sectorNotes: binding.sectorNotes, refresh() {
         refreshEnvironment = null;
         return binding.refresh(colourOf);
       } };

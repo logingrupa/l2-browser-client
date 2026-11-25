@@ -16,7 +16,9 @@ import {
 } from "./terrainMeshDiffuse";
 import { terrainMeshSectorVertices } from "./terrainMeshSectorVertices";
 import { sameNumberLists } from "./sameNumberLists";
-import type { TerrainGroupLightSource, TerrainSectorGroupRefresh, TerrainSectorGroups } from "./terrainSectorGroupLights";
+import type {
+  TerrainGroupLightNote, TerrainGroupLightSource, TerrainSectorGroupNotes, TerrainSectorGroupRefresh, TerrainSectorGroups,
+} from "./terrainSectorGroupLights";
 import { buildTerrainSectorStaticBases, resolvedStaticBase, type TerrainSectorStaticBases } from "./terrainSectorStaticBases";
 import type { TerrainStaticLightResolver } from "./terrainStaticLights";
 import {
@@ -37,6 +39,7 @@ export interface TerrainGroupLightInspection {
   readonly boundSectorCount: number;
   readonly boundLightCount: number;
   readonly unresolvedSectors: Readonly<Record<string, readonly number[]>>;
+  readonly notedSectors: Readonly<Partial<Record<TerrainGroupLightNote, readonly number[]>>>;
 }
 
 export interface TerrainStaticBaseInspection {
@@ -181,15 +184,16 @@ function keyTerrainMesh(mesh: AbstractMesh, staticBases: TerrainSectorStaticBase
     diffuseWrites: createTerrainMeshDiffuseWrites(vertexCount) };
 }
 
-function groupLightInspection(source: TerrainGroupLightSource, groups: TerrainSectorGroups): TerrainGroupLightInspection {
-  const unresolvedSectors: Record<string, number[]> = {};
+function groupLightInspection(source: TerrainGroupLightSource, groups: TerrainSectorGroups, sectorNotes: TerrainSectorGroupNotes): TerrainGroupLightInspection {
+  const unresolvedSectors: Record<string, number[]> = {}, notedSectors: Partial<Record<TerrainGroupLightNote, number[]>> = {};
+  sectorNotes.forEach((notes, sectorIndex) => { for (const note of notes) (notedSectors[note] ??= []).push(sectorIndex); });
   let boundSectorCount = 0, boundLightCount = 0;
   groups.forEach((group, sectorIndex) => {
     if (group.status !== "resolved") { (unresolvedSectors[group.reason] ??= []).push(sectorIndex); return; }
     boundSectorCount += group.value.records.length > 0 ? 1 : 0;
     boundLightCount += group.value.records.length;
   });
-  return { candidateCount: source.candidateCount, boundSectorCount, boundLightCount, unresolvedSectors };
+  return { candidateCount: source.candidateCount, boundSectorCount, boundLightCount, unresolvedSectors, notedSectors };
 }
 
 function bindTerrainColours(inputs: TerrainVertexLightingInputs): BoundTerrainColours | string {
@@ -211,6 +215,7 @@ export function bindTerrainVertexLighting(inputs: TerrainVertexLightingInputs): 
   const meshGroupGaps = new WeakMap<KeyedTerrainMesh, string | null>();
   let latched: LatchedTerrainLighting | null = null, hourlyTable: HourlyColourTable | null = null, heldReason: string | null = null, rebuildCount = 0, rebuildAttempted = false;
   const groups: TerrainSectorGroups = colours?.groupLights.groups ?? [];
+  const sectorNotes: TerrainSectorGroupNotes = colours?.groupLights.sectorNotes ?? [];
   const writeMeshColours = (keyed: KeyedTerrainMesh, finalBgra: Uint8Array, groupsChanged: boolean) => {
     if (groupsChanged || !meshGroupGaps.has(keyed)) meshGroupGaps.set(keyed, terrainMeshGroupGap(keyed, groups));
     if (meshGroupGaps.get(keyed) === null) writeTerrainMeshDiffuse(keyed, finalBgra, groups);
@@ -284,7 +289,7 @@ export function bindTerrainVertexLighting(inputs: TerrainVertexLightingInputs): 
       const colouredMeshes = colouredMeshesOf();
       return { ...colourInputs, rebuildCount, lastRebuildHour: latched?.hour ?? null, heldReason, mapTimes: colours?.maps.times ?? [], mapBlend: latched?.mapBlend ?? null,
         ambient: latched?.ambient ?? null, halvedAmbient: latched === null ? null : halved(latched.ambient), light: latched?.light ?? null, probe: probe(),
-        groupLights: latched === null ? null : groupLightInspection(inputs.groupLights, groups),
+        groupLights: latched === null ? null : groupLightInspection(inputs.groupLights, groups, sectorNotes),
         colourSource: { revision: colourSource.revision, resolvedVertexCount: colours?.store.resolvedVertexCount() ?? 0, vertexCount: terrainSectorVertexTotal },
         colouredMeshCount: colouredMeshes.length, colouredVertexCount: colouredMeshes.reduce((sum, keyed) => sum + keyed.firstOwners.length, 0),
         meshGaps: meshGapCounts(), refreshThreshold: terrainRefreshThreshold };

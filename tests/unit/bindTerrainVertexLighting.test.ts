@@ -3,8 +3,8 @@ import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { Scene } from "@babylonjs/core/scene";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { bindTerrainVertexLighting } from "../../src/scene/world/lighting/bindTerrainVertexLighting";
+import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
+import { bindTerrainVertexLighting, type TerrainGroupLightInspection } from "../../src/scene/world/lighting/bindTerrainVertexLighting";
 import { terrainSectorBoundaryColourSplitReason } from "../../src/scene/world/lighting/terrainMeshDiffuse";
 import { decodeTileLighting } from "../../src/scene/world/lighting/decodeTileLighting";
 import type { HourlyLightingInputs } from "../../src/scene/world/lighting/decodeHourlyLightingInputs";
@@ -12,7 +12,8 @@ import type { NativePlane } from "../../src/environment/model/nativePlane";
 import { rebuildLevelBrightness, type RebuildLightEnvironment } from "../../src/scene/world/lighting/rebuildShadowLights";
 import { terrainSampleKeysUnstagedReason } from "../../src/scene/world/lighting/terrainMeshSectorVertices";
 import {
-  bindTerrainSectorGroups, gatherTerrainGroupLights, terrainGroupLightSource, type TerrainGroupLightSource, type TerrainSectorGroups,
+  bindTerrainSectorGroups, gatherTerrainGroupLights, terrainGroupLightNotes, terrainGroupLightSource, type TerrainGroupLightNote, type TerrainGroupLightSource,
+  type TerrainSectorGroups,
 } from "../../src/scene/world/lighting/terrainSectorGroupLights";
 import { refreshedTerrainSectorGroup } from "../support/refreshedTerrainSectorGroup";
 import { staticMeshHardwareLightColour } from "../../src/scene/world/lighting/staticMeshHardwareLights";
@@ -210,19 +211,43 @@ describe("bindTerrainVertexLighting DB-22 sector group DIFFUSE", () => {
     const written = Array.from(mesh.getVerticesData(VertexBuffer.ColorKind)!).slice(probeMeshVertex * 4, probeMeshVertex * 4 + 4);
     written.forEach((channel, index) => expect(channel).toBeCloseTo(expected[index]!, 6));
     expect(written.slice(0, 3).some((channel, index) => channel > [red, green, blue][index]! / 255)).toBe(true);
-    expect(binding.inspection().groupLights).toEqual({ candidateCount: 1, boundSectorCount: 256, boundLightCount: 256, unresolvedSectors: {} });
+    expect(binding.inspection().groupLights).toEqual({ candidateCount: 1, boundSectorCount: 256, boundLightCount: 256, unresolvedSectors: {}, notedSectors: {} });
   });
 
-  it("names the group reason per sector and draws the mesh unlit when the sun is seeded with unwritten dynamic bounds", () => {
+  const everySector = Array.from({ length: terrainSectorCount }, (_, sectorIndex) => sectorIndex);
+
+  it("draws COLOR0 on the white material with alpha 1 where the seeded sun joins no group, and names its unwritten dynamic bounds as a note on every sector", () => {
     const sun = { ...groupLightRecord("Engine.NMovableSunLight", { LightEffect: 19, bDynamicLight: false, bLightChanged: true }), exportIndex: 2 };
     const mesh = withNativeStream(probeMesh());
     const binding = bindingOf(tileWithLights([sun]));
     binding.addChunk("chunk-0-0", [mesh], () => hourlyEnvironmentAt(12));
-    const reason = "terrain-group-light-sun-dynamic-bounds-unwritten";
+    expect(binding.meshColourGap(mesh)).toBeNull();
+    expect(binding.inspection()).toMatchObject({ colouredMeshCount: 1, meshGaps: {} });
+    expect(binding.inspection().groupLights).toEqual({ candidateCount: 1, boundSectorCount: 0, boundLightCount: 0, unresolvedSectors: {},
+      notedSectors: { [terrainGroupLightNotes.sunDynamicBoundsUnwritten]: everySector } });
+    const colour0 = binding.colourSource.vertexColourAt(probeSectorIndex, probeSectorVertex);
+    if (colour0.status !== "resolved") throw new Error(colour0.reason);
+    expect(rgbaBytesAt(mesh, probeMeshVertex)).toEqual([...colour0.rgba.slice(0, 3), 255]);
+    expect(mesh.getVerticesData(VertexBuffer.ColorKind)![probeMeshVertex * 4 + 3]).toBe(1);
+  });
+
+  it("keys the inspection notes by the note names only, so a draw gap reason cannot be reported as a note", () => {
+    expectTypeOf<keyof TerrainGroupLightInspection["notedSectors"]>().toEqualTypeOf<TerrainGroupLightNote>();
+    expectTypeOf<TerrainGroupLightNote>().toEqualTypeOf<"terrain-group-light-sun-dynamic-bounds-unwritten">();
+  });
+
+  it("still draws unlit and names a real group gap per sector next to the sun note", () => {
+    const sun = { ...groupLightRecord("Engine.NMovableSunLight", { LightEffect: 19, bDynamicLight: false, bLightChanged: true }), exportIndex: 2 };
+    const unstaged = groupLightRecord("Engine.Light", {});
+    const mesh = withNativeStream(probeMesh());
+    const binding = bindingOf(tileWithLights([sun, { ...unstaged, fields: unstaged.fields.filter(field => field.field !== "bStatic") }]));
+    binding.addChunk("chunk-0-0", [mesh], () => hourlyEnvironmentAt(12));
+    const reason = "terrain-group-light-field-missing:bStatic";
     expect(binding.meshColourGap(mesh)).toBe(reason);
     expect(binding.inspection()).toMatchObject({ colouredMeshCount: 0, colouredVertexCount: 0, meshGaps: { [reason]: 1 } });
-    expect(binding.inspection().groupLights).toEqual({ candidateCount: 1, boundSectorCount: 0, boundLightCount: 0,
-      unresolvedSectors: { [reason]: Array.from({ length: 256 }, (_, sectorIndex) => sectorIndex) } });
+    expect(mesh.isVerticesDataPresent(VertexBuffer.ColorKind)).toBe(false);
+    expect(binding.inspection().groupLights).toMatchObject({ unresolvedSectors: { [reason]: expect.arrayContaining([probeSectorIndex]) },
+      notedSectors: { [terrainGroupLightNotes.sunDynamicBoundsUnwritten]: everySector } });
   });
 
   const colourStreamWrites = (mesh: Mesh) => {
@@ -260,7 +285,7 @@ describe("bindTerrainVertexLighting DB-22 sector group DIFFUSE", () => {
     let lightColour: NativePlane = [0.001, 0.002, 0.003, 1];
     const groupLights: TerrainGroupLightSource = { candidateCount: candidates.length, bindSectors(worldBoxes) {
       const sectorGroups = bindTerrainSectorGroups(candidates, worldBoxes);
-      return { groups: sectorGroups.groups, refresh: () => sectorGroups.refresh(() => ({ status: "resolved", value: lightColour })) };
+      return { groups: sectorGroups.groups, sectorNotes: sectorGroups.sectorNotes, refresh: () => sectorGroups.refresh(() => ({ status: "resolved", value: lightColour })) };
     } };
     const binding = bindTerrainVertexLighting({ intensityMaps: hourly.terrainIntensityMaps, sectorLighting: hourly.terrainSectorLighting,
       resolveLight: terrainStaticLightResolver(hourly.lightActors, rebuildEnvironmentAtHourSix), groupLights });
@@ -303,7 +328,8 @@ describe("bindTerrainVertexLighting DB-22 sector group DIFFUSE", () => {
       const groupLights: TerrainGroupLightSource = { candidateCount: candidates.length, bindSectors(worldBoxes) {
         const sectorGroups = bindTerrainSectorGroups(candidates, worldBoxes);
         state.groups = sectorGroups.groups;
-        return { groups: sectorGroups.groups, refresh: () => sectorGroups.refresh(light => ({ status: "resolved", value: state.colours[light.exportIndex]! })) };
+        return { groups: sectorGroups.groups, sectorNotes: sectorGroups.sectorNotes,
+          refresh: () => sectorGroups.refresh(light => ({ status: "resolved", value: state.colours[light.exportIndex]! })) };
       } };
       const binding = bindTerrainVertexLighting({ intensityMaps: hourly.terrainIntensityMaps, sectorLighting: hourly.terrainSectorLighting,
         resolveLight: terrainStaticLightResolver(hourly.lightActors, rebuildEnvironmentAtHourSix), groupLights });

@@ -2,19 +2,22 @@ import { describe, expect, it } from "vitest";
 import { fillDirect3dLightRecord, terrainColourType } from "../../src/environment/model/direct3dLightRecordFill";
 import type { NativeVector3 } from "../../src/environment/model/lightmapRebuild/lightmapRebuildTypes";
 import { worldLightRadius } from "../../src/environment/model/lightmapRebuild/worldLightRadius";
+import { HOURLY_LIGHTING_CONSTANTS } from "../../src/environment/model/hourlyLightingEngineConstants";
 import { TERRAIN_GROUP_LIGHTING_CONSTANTS } from "../../src/environment/model/terrainGroupLightingEngineConstants";
+import { terrainSectorCount, terrainSectorOffsetOf } from "../../src/environment/model/terrainSectorLayout";
 import {
   expandTerrainSectorWorldBox, selectTerrainSectorGroupLights, type TerrainGroupLightCandidate, type TerrainSectorWorldBox,
 } from "../../src/environment/model/terrainSectorGroupLights";
 import type { TileLightActorRecord } from "../../src/scene/world/lighting/lightmapRebuildActors";
 import type { NativePlane } from "../../src/environment/model/nativePlane";
 import {
-  bindTerrainSectorGroups, gatherTerrainGroupLights, terrainGroupLightReasons, terrainGroupLightSource, type TerrainGroupLight,
+  bindTerrainSectorGroups, gatherTerrainGroupLights, terrainGroupLightNotes, terrainGroupLightReasons, terrainGroupLightSource, type TerrainGroupLight,
 } from "../../src/scene/world/lighting/terrainSectorGroupLights";
 import { refreshedTerrainSectorGroup } from "../support/refreshedTerrainSectorGroup";
 import { readLightingFields } from "../../src/scene/world/lighting/lightingFieldRecords";
 import { rebuildEnvironmentAtHourSix } from "../support/lightmapRebuildFixture";
 import { readStaticMeshHardwareLightingFixtures } from "../support/staticMeshHardwareLightingFixtures";
+import { float32FromHex } from "../support/terrainSector20Fixture";
 import {
   converterLightRecords, float32ListFromHex, readTerrainLightStateFixture, readTerrainSector20ConverterFixture, type GroupReplayCandidate, type GroupReplayCase,
 } from "../support/terrainLightStateFixture";
@@ -79,6 +82,28 @@ describe("DB-22 terrain sector group selection (ATerrainInfo::Render 0x10737e4a.
     expect(selectTerrainSectorGroupLights([sun([6.244904823143583e-39, 6.15302308413627e-39, 1.0010205007172082e-38])], sector20Box).lights).toEqual([]);
   });
 
+  it("reads the captured 20_20 sun dyn bytes 410044002000430061006d00 and 63006800 as subnormals that reach 0 of 256 20_20 sectors laid out from the "
+    + "captured sector 117 box (tile X 0, Y 65536, edge 2048 as sun-box-20_20.json tileWorldExtent records), as computed twice in "
+    + "C:/laragon/l2b-orchestration/autonomous-roadmap/hourly-lighting/db21-port/sun-box/first and sun-box/second", () => {
+    const sunReplay = lightState.groupSelection.mapReplay.candidates.find(candidate => candidate.name === "20_20.NMovableSunLight0")!;
+    const position = float32ListFromHex("410044002000430061006d00") as unknown as NativeVector3, radius = float32FromHex("63006800");
+    expect([...position, radius]).toEqual([...sunReplay.position, sunReplay.radius].map(Math.fround));
+    const sun: NamedCandidate = { ...replayCandidate(sunReplay), position, radius };
+    const { case: mapReplayCase, box: sector117Box } = lightState.groupSelection.mapReplay, sector117Index = 117;
+    expect(mapReplayCase).toContain(`20_20 sector ${sector117Index} `);
+    const sectorEdge = sector117Box[3]! - sector117Box[0]!, quadEdge = sectorEdge / HOURLY_LIGHTING_CONSTANTS.terrainSectorQuads.value;
+    expect(sector117Box[4]! - sector117Box[1]!).toBe(sectorEdge);
+    const [sector117QuadX, sector117QuadY] = terrainSectorOffsetOf(sector117Index);
+    const tileMinimumX = sector117Box[0]! - sector117QuadX * quadEdge, tileMinimumY = sector117Box[1]! - sector117QuadY * quadEdge;
+    expect([tileMinimumX, tileMinimumY, sectorEdge]).toEqual([0, 65536, 2048]);
+    const unboundedHeightBoxes = Array.from({ length: terrainSectorCount }, (_, sectorIndex): TerrainSectorWorldBox => {
+      const [quadX, quadY] = terrainSectorOffsetOf(sectorIndex), minimumX = tileMinimumX + quadX * quadEdge, minimumY = tileMinimumY + quadY * quadEdge;
+      return { min: [minimumX, minimumY, -Infinity], max: [minimumX + sectorEdge, minimumY + sectorEdge, Infinity] };
+    });
+    expect(unboundedHeightBoxes.filter(box => selectTerrainSectorGroupLights([sun], box).lights.length > 0)).toEqual([]);
+    expect(selectTerrainSectorGroupLights([sun], boxOf(lightState.groupSelection.mapReplay.box)).lights).toEqual([]);
+  });
+
   it("counts every reaching light even after the eighth slot fills", () => {
     const candidates = Array.from({ length: 10 }, (_, index): NamedCandidate => ({ name: String(index), dynamicFlag: true, changedFlag: false, timeLight: false,
       classByte: 2, position: [0, 0, 0], radius: 0 }));
@@ -96,16 +121,31 @@ describe("DB-22 terrain group light gather (RenderLevel ctx+0x46c, shared seed t
     expect(lightState.live20_21.sourceGroup).toContain("8 x 0x00000000");
   });
 
-  it("seeds the 20_20 sun from its authored bLightChanged, the live dyn+0x28 = 1, and names its unwritten dynamic bounds on every sector", () => {
+  it("seeds the 20_20 sun from its authored bLightChanged, the live dyn+0x28 = 1, joins it to no group and notes its unwritten dynamic bounds on every sector", () => {
     const sun20_20 = readStaticMeshHardwareLightingFixtures().lights.find(record => record.object === "20_20.NMovableSunLight0")!;
     const sunClassStatic = converterLightRecords(sector20).find(record => record.actorClass === "Engine.NMovableSunLight")!.fields.get("bStatic")!;
     expect(sun20_20.fields.get("bLightChanged")).toMatchObject({ provenance: "authored", value: true });
     expect(sunClassStatic).toMatchObject({ provenance: "class-default", value: false });
     const candidates = gatherTerrainGroupLights([{ ...sun20_20, fields: new Map([...sun20_20.fields, ["bStatic", sunClassStatic]]) }]);
-    expect(candidates).toEqual([{ status: "unresolved", reason: terrainGroupLightReasons.sunDynamicBoundsUnwritten, reach: null }]);
-    for (const box of [sector20Box, originBox]) {
-      expect(refreshedTerrainSectorGroup(candidates, box, neutralColour)).toEqual({ status: "unresolved", reason: "terrain-group-light-sun-dynamic-bounds-unwritten" });
-    }
+    expect(candidates).toEqual([{ status: "noted", note: terrainGroupLightNotes.sunDynamicBoundsUnwritten }]);
+    const binding = bindTerrainSectorGroups(candidates, [sector20Box, originBox]);
+    binding.refresh(neutralColour);
+    expect(binding.groups).toEqual([{ status: "resolved", value: { lightExports: [], records: [] } }, { status: "resolved", value: { lightExports: [], records: [] } }]);
+    expect(binding.sectorNotes).toEqual([["terrain-group-light-sun-dynamic-bounds-unwritten"], ["terrain-group-light-sun-dynamic-bounds-unwritten"]]);
+  });
+
+  it("keeps a real group gap next to the sun note, names the note once per sector for two seeded suns and notes nothing without a seeded sun", () => {
+    const near = lightRecord(8, "Engine.Light", {});
+    const unstaged = { ...near, fields: new Map([...near.fields].filter(([name]) => name !== "bStatic")) };
+    const sunOverrides = { LightEffect: 19, bDynamicLight: false, bLightChanged: true };
+    const sun = lightRecord(2, "Engine.NMovableSunLight", sunOverrides), secondSun = lightRecord(3, "Engine.NMovableSunLight", sunOverrides);
+    const binding = bindTerrainSectorGroups(gatherTerrainGroupLights([sun, unstaged]), [originBox]);
+    binding.refresh(neutralColour);
+    expect(binding.groups).toEqual([{ status: "unresolved", reason: "terrain-group-light-field-missing:bStatic" }]);
+    expect(binding.sectorNotes).toEqual([[terrainGroupLightNotes.sunDynamicBoundsUnwritten]]);
+    expect(bindTerrainSectorGroups(gatherTerrainGroupLights([sun, secondSun]), [originBox, sector20Box]).sectorNotes)
+      .toEqual([[terrainGroupLightNotes.sunDynamicBoundsUnwritten], [terrainGroupLightNotes.sunDynamicBoundsUnwritten]]);
+    expect(bindTerrainSectorGroups(gatherTerrainGroupLights([near]), [originBox]).sectorNotes).toEqual([[]]);
   });
 
   it("excludes bStatic lights and lights without LightType, bTimeLight or an accepted class byte, and names a missing bStatic", () => {
@@ -144,7 +184,7 @@ describe("DB-22 terrain group light gather (RenderLevel ctx+0x46c, shared seed t
     const near = lightRecord(8, "Engine.Light", {}), far = lightRecord(9, "Engine.Light", { Location: { X: 9000, Y: 9000, Z: 0 } });
     const group = refreshedTerrainSectorGroup(gatherTerrainGroupLights([near, far]), originBox, neutralColour);
     const candidate = gatherTerrainGroupLights([near])[0]!;
-    if (candidate.status !== "resolved") throw new Error(candidate.reason);
+    if (candidate.status !== "resolved") throw new Error(`light 8 is ${candidate.status}`);
     const expected = fillDirect3dLightRecord({ ...candidate.value, colour: [0.5, 0.25, 0.125, 1] }, terrainColourType.value, true, [0, 0, 0, -1]);
     expect(expected.status).toBe("filled");
     expect(group).toEqual({ status: "resolved", value: { lightExports: [8], records: [expected.status === "filled" ? expected.record : null] } });

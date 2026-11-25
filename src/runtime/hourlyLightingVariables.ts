@@ -38,9 +38,10 @@ function terrainProbeReading(probe: TerrainVertexLightingProbe): HourlyReading {
 }
 
 function terrainGroupLightsReading(groupLights: TerrainGroupLightInspection): HourlyReading {
-  const { candidateCount, boundSectorCount, boundLightCount, unresolvedSectors } = groupLights;
-  const unresolved = Object.entries(unresolvedSectors).map(([reason, sectors]) => `${reason} in sectors ${sectors.join(" ")}`).join("; ") || "none";
-  const text = `${candidateCount} candidates, ${boundLightCount} lights bound in ${boundSectorCount} sectors; unresolved ${unresolved}`;
+  const { candidateCount, boundSectorCount, boundLightCount, unresolvedSectors, notedSectors } = groupLights;
+  const sectorsText = (sectorsByName: Readonly<Record<string, readonly number[]>>) =>
+    Object.entries(sectorsByName).map(([name, sectors]) => `${name} in sectors ${sectors.join(" ")}`).join("; ") || "none";
+  const text = `${candidateCount} candidates, ${boundLightCount} lights bound in ${boundSectorCount} sectors; unresolved ${sectorsText(unresolvedSectors)}; notes ${sectorsText(notedSectors)}`;
   return Object.keys(unresolvedSectors).length === 0 ? nativeReading(text) : unverifiedReading(text);
 }
 
@@ -167,7 +168,7 @@ const hourlyVariableSources: Readonly<Record<string, string>> = {
   "lighting.terrain.ambientHalved": "TerrainAmbient >> 1 with alpha 255, added inside the vertex colour (claim terrain-vertex-colour)",
   "lighting.terrain.light": "HSVTerrainLight plane, scaled by 0.5 and intensity / 255 (claim terrain-vertex-colour)",
   "lighting.terrain.probe": terrainProbeSample.source,
-  "lighting.terrain.groupLights": "DB-22 per-sector group: non-bStatic lights with LightType, dyn +0x24 or +0x28, no bTimeLight and class byte 1 or 2 whose position lies in the f32 ExpandBy(radius) sector box (0x10737e4a), first 8, filled with colour type 4 (0x107384f0) and lit as D3D9 DIFFUSE = sat(COLOR0 + 0 + lights); an empty group draws COLOR0; the camera-dependent RenderLevel visibility and range gates are not ported",
+  "lighting.terrain.groupLights": "DB-22 per-sector group: non-bStatic lights with LightType, dyn +0x24 or +0x28, no bTimeLight and class byte 1 or 2 whose position lies in the f32 ExpandBy(radius) sector box (0x10737e4a), first 8, filled with colour type 4 (0x107384f0) and lit as D3D9 DIFFUSE = sat(COLOR0 + 0 + lights); an empty group draws COLOR0; the effect-19 sun joins no group, since FDynamicLight::Update 0x10674f8a writes only its direction and the captured dyn bounds reach 0 of 256 20_20 sectors, and stays a per-sector note; the camera-dependent RenderLevel visibility and range gates are not ported",
   "lighting.terrain.vertices": "COLOR vertex buffer holds the DB-22 DIFFUSE per terrain mesh vertex, from the COLOR0 of its owning sector vertex, keyed by nativeSampleGrid and seamSampleKeys",
   "lighting.terrain.staticBase": "TLIT masks, StaticLight 0x1071fc20 (DB-20 C1 to C3) over the staged positions and DB-21 GetVertexNormal 0x1071c6b0 normals",
   "lighting.terrain.colourSource": "satAdd(static base, hourly) per sector vertex, rebuilt once per lighting rebuild for the deco pass (DB-20 C4, C5)",
