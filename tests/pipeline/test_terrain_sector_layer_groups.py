@@ -5,21 +5,25 @@ import re
 import struct
 import sys
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 sys.path.insert(0, str(Path(__file__).parent))
+from native_assets_lib.texture_source_reader import UnsupportedTextureSource, texture_format_unsupported_reason, texture_licensee_unsupported_reason
 from native_catalog.ue2 import FormatError
 from support.locked_terrain_tile import TEXTURE_CLASS_DEFAULT_PROGRAM
 from support.terrain_layer_rea_fixtures import read_db23_fixture
-from world.terrain_layer_coverage import (DXT1_FORMAT_ID, FIRST_TRIANGLE, FULL_COVERAGE, RGBA8_FORMAT_ID, SECOND_TRIANGLE, LayerAlphaMap,
-                                          packed565_channel_mean)
+from world import terrain_layer_selection_inputs
+from world.terrain_layer_coverage import (DXT1_FORMAT_ID, FIRST_TRIANGLE, FULL_COVERAGE, P8_FORMAT_ID, RGBA8_FORMAT_ID, SECOND_TRIANGLE,
+                                          AlphaMapLayoutUnreviewed, LayerAlphaMap, packed565_channel_mean)
 from world.terrain_layer_selection_inputs import texture_program_is_transparent
 from world.terrain_sector_layer_groups import (SectorQuadGate, pass_should_render_triangle, post_load_quad_visibility,
                                                quad_layer_bits_little_endian_bytes, sector_layer_gap_reasons, sector_layer_groups, tile_layer_groups)
-from world.terrain_sector_layer_selection import (ALL_ZERO_OUTCOME, COVERED_OUTCOME, RETAINED_OUTCOME, TRANSPARENCY_UNRESOLVED_COVER_OUTCOME,
-                                                  SectorCoverageScanner, TerrainSelectionLayer, valid_layer_prefix)
+from world.terrain_sector_layer_selection import (ALL_ZERO_OUTCOME, ALPHA_MAP_LAYOUT_UNREVIEWED_OUTCOME, COVERED_OUTCOME, RETAINED_OUTCOME,
+                                                  TRANSPARENCY_UNRESOLVED_COVER_OUTCOME, SectorCoverageScanner, TerrainSelectionLayer, valid_layer_prefix)
 from world.terrain_sector_serialization import TerrainSectorSerialization
+from world.terrain_tile_layer_selection import tile_layer_selection_gap_rows
 
 SIDE = 256
 SCAN = 0xffff
@@ -75,6 +79,15 @@ def rgba8_map_with_texels(texels):
 
 def white_dxt1_map():
     return LayerAlphaMap('white', DXT1_FORMAT_ID, SIDE, SIDE, struct.pack('<HHI', 0xffff, 0, 0) * (SIDE * SIDE // 16), None)
+
+
+def partial_rgba8_alpha_maps(identity):
+    return rgba8_map(PROBE_PARTIAL_ALPHA)
+
+
+def p8_map_with_palette_alpha_shifted_from_red(shift):
+    palette = b''.join(bytes((entry, entry, entry, (entry + shift) % 256)) for entry in range(256))
+    return LayerAlphaMap('p8', P8_FORMAT_ID, SIDE, SIDE, bytes(SIDE * SIDE), palette)
 
 
 def dxt3_map():
@@ -153,6 +166,55 @@ class SectorSelectionTests(unittest.TestCase):
         self.assertEqual(groups_of(INTERIOR, [PARTIAL, PARTIAL], layers(2), masks_with({0: 3}), alpha_maps(Alpha1=dxt3_map())).retained_layers, (0, 1))
 
 
+class UnreviewedAlphaMapLayoutTests(unittest.TestCase):
+    unreviewed_maps = staticmethod(lambda: alpha_maps(Alpha1=AlphaMapLayoutUnreviewed('T_x.Alpha1', '123/22')))
+
+    def test_an_unread_scan_keeps_every_layer_and_leaves_quads_unresolved_where_the_undecided_earlier_passes_change_the_mask_bit(self):
+        groups = groups_of(INTERIOR, [PARTIAL, SCAN, PARTIAL], layers(3), masks_with({0: 0b110, 1: 0b010, 2: 0b100}), self.unreviewed_maps())
+        self.assertEqual([(decision.outcome, decision.blocking_layer_index) for decision in groups.decisions],
+                         [(ALPHA_MAP_LAYOUT_UNREVIEWED_OUTCOME, 1), (ALPHA_MAP_LAYOUT_UNREVIEWED_OUTCOME, None), (RETAINED_OUTCOME, None)])
+        self.assertEqual((summary(groups), groups.groups[1].quad_indices, groups.groups[2].quad_indices),
+                         ([(0, 0, 256, 0), (None, 1, 2, 254), (None, 2, 1, 255)], (0, 1), (0,)))
+        self.assertEqual((sector_layer_gap_reasons(groups, set()), groups.transparency_unresolved_layers),
+                         (('terrain-alpha-map-layout-unreviewed:1:123/22',), ()))
+
+    def test_an_opaque_later_cover_decides_the_sector_while_the_unread_scan_it_needed_is_still_named(self):
+        groups = groups_of(INTERIOR, [PARTIAL, SCAN, 255], layers(3), read_alpha_map=self.unreviewed_maps())
+        self.assertEqual(([(decision.outcome, decision.blocking_layer_index) for decision in groups.decisions], summary(groups)),
+                         ([(COVERED_OUTCOME, 2), (COVERED_OUTCOME, 2), (RETAINED_OUTCOME, None)], [(0, 2, 256, 0)]))
+        self.assertEqual(sector_layer_gap_reasons(groups, set()), ('terrain-alpha-map-layout-unreviewed:1:123/22',))
+        self.assertEqual(sector_layer_gap_reasons(groups_of(INTERIOR, [PARTIAL, PARTIAL], layers(2), [2] * 256, self.unreviewed_maps()), set()), ())
+
+    def test_a_border_triangle_over_an_unread_alpha_map_is_unresolved_and_names_the_layout(self):
+        groups = groups_of(RIGHT_BORDER, [PARTIAL, PARTIAL], layers(2), [2] * 256, self.unreviewed_maps())
+        self.assertEqual((summary(groups), {quad % 16 for quad in groups.groups[1].unresolved_quad_indices}, groups.transparency_unresolved_layers),
+                         ([(0, 0, 256, 0), (1, 1, 240, 16)], {15}, ()))
+        self.assertEqual(sector_layer_gap_reasons(groups, set()), ('terrain-alpha-map-layout-unreviewed:1:123/22',))
+
+    def test_the_reader_turns_only_a_texture_layout_refusal_of_build_texture_source_into_an_unreviewed_layout(self):
+        def read_refused(refusal):
+            with (patch.object(terrain_layer_selection_inputs, 'resolve_material_export', return_value=(None, {'classObject': 'Engine.Texture'})),
+                  patch.object(terrain_layer_selection_inputs, 'build_texture_source', side_effect=refusal)):
+                return terrain_layer_selection_inputs.read_layer_alpha_map(None, 'T_x.Alpha1')
+        layout_refusal = UnsupportedTextureSource(texture_licensee_unsupported_reason(123, 19), 'unreviewed layout')
+        self.assertEqual(read_refused(layout_refusal), AlphaMapLayoutUnreviewed('T_x.Alpha1', '123/19'))
+        with self.assertRaises(UnsupportedTextureSource):
+            read_refused(UnsupportedTextureSource(texture_format_unsupported_reason(9), 'unreviewed format'))
+
+    def test_an_unread_scan_held_as_well_by_a_full_later_layer_of_unknown_transparency_names_both_layers(self):
+        groups = groups_of(INTERIOR, [PARTIAL, SCAN, 255], layers(3, {2: None}), read_alpha_map=self.unreviewed_maps())
+        self.assertEqual([(decision.outcome, decision.blocking_layer_index, decision.unresolved_transparency_cover_index) for decision in groups.decisions],
+                         [(ALPHA_MAP_LAYOUT_UNREVIEWED_OUTCOME, 1, 2), (ALPHA_MAP_LAYOUT_UNREVIEWED_OUTCOME, None, 2), (RETAINED_OUTCOME, None, None)])
+        self.assertEqual((groups.retained_layers, groups.transparency_unresolved_layers), ((0, 1, 2), (2,)))
+        self.assertEqual(sector_layer_gap_reasons(groups, set()), ('terrain-layer-transparency-unresolved:2', 'terrain-alpha-map-layout-unreviewed:1:123/22'))
+
+    def test_a_border_triangle_over_an_unread_alpha_map_under_a_full_layer_of_unknown_transparency_names_both_layers(self):
+        read_alpha_map = alpha_maps(Alpha1=AlphaMapLayoutUnreviewed('T_x.Alpha1', '123/22'), Alpha2=rgba8_map(FULL_COVERAGE))
+        groups = groups_of(RIGHT_BORDER, [PARTIAL, PARTIAL, PARTIAL], layers(3, {2: None}), [6] * 256, read_alpha_map)
+        self.assertEqual(([decision.outcome for decision in groups.decisions], groups.transparency_unresolved_layers), ([RETAINED_OUTCOME] * 3, (2,)))
+        self.assertEqual(sector_layer_gap_reasons(groups, set()), ('terrain-layer-transparency-unresolved:2', 'terrain-alpha-map-layout-unreviewed:1:123/22'))
+
+
 class QuadGateTests(unittest.TestCase):
     def test_group_zero_draws_every_visible_quad_and_a_later_group_its_original_ordinal_bit_even_after_an_empty_group_is_removed(self):
         visibility, first_quad = list(ALL_VISIBLE), INTERIOR['offset'][1] * SIDE + INTERIOR['offset'][0]
@@ -173,7 +235,7 @@ class QuadGateTests(unittest.TestCase):
         corner_texel = {(INTERIOR['offset'][0] + 1, INTERIOR['offset'][1]): 128}
         prefix = layers(2)
         scanner = SectorCoverageScanner(NATIVE, alpha_maps(Alpha1=rgba8_map_with_texels(corner_texel)))
-        decisions = [pass_should_render_triangle(1, prefix, *INTERIOR['offset'], triangle, False, scanner).renders
+        decisions = [pass_should_render_triangle(1, prefix, (), *INTERIOR['offset'], triangle, False, scanner).renders
                      for triangle in (FIRST_TRIANGLE, SECOND_TRIANGLE)]
         self.assertEqual(decisions, [False, True])
         groups = groups_of(INTERIOR, [PARTIAL, PARTIAL], prefix, (), alpha_maps(Alpha1=rgba8_map_with_texels(corner_texel)))
@@ -222,7 +284,7 @@ class NativeBorderProbeTests(unittest.TestCase):
         return scanner, SectorQuadGate(NATIVE, CORNER, (0,) * 256, ALL_VISIBLE, edge_turns, scanner)
 
     def triangle_decisions(self, ordinal, prefix, grid, edge_turned, scanner):
-        return {f'tri{triangle}': int(pass_should_render_triangle(ordinal, prefix, *grid, triangle, edge_turned, scanner).renders)
+        return {f'tri{triangle}': int(pass_should_render_triangle(ordinal, prefix, (), *grid, triangle, edge_turned, scanner).renders)
                 for triangle in (FIRST_TRIANGLE, SECOND_TRIANGLE)}
 
     def test_the_turned_border_quad_probe_passes_triangle_0_alone_and_draws_its_quad_whole(self):
@@ -237,7 +299,7 @@ class NativeBorderProbeTests(unittest.TestCase):
         prefix = layers(3)
         self.assertEqual((self.triangle_decisions(1, prefix, grid, True, scanner), self.triangle_decisions(2, prefix, grid, True, scanner)),
                          (probe['passShouldRenderTriangle'], probe['layer2AllZeroPassShouldRender']))
-        quads, unresolved, _ = gate.group_quads(1, prefix)
+        quads, unresolved, _ = gate.group_quads((1,), 1, prefix, ())
         self.assertEqual((quads, unresolved, QUAD_TRIANGLES * len(quads), probe['quadSelected']),
                          ((local_y * 16 + local_x,), (), probe['emittedTriangleCount'], True))
 
@@ -250,7 +312,7 @@ class NativeBorderProbeTests(unittest.TestCase):
         scanner, gate = self.corner_gate({'Alpha0': partial, 'Alpha1': partial, 'Alpha2': rgba8_map(FULL_COVERAGE)}, NO_EDGE_TURNS)
         self.assertEqual([self.triangle_decisions(ordinal, prefix, grid, False, scanner) for ordinal in range(3)],
                          [occlusion[f'pass{ordinal}PassShouldRender'] for ordinal in range(3)])
-        self.assertEqual([QUAD_TRIANGLES * len(gate.group_quads(ordinal, prefix)[0]) for ordinal in range(3)],
+        self.assertEqual([QUAD_TRIANGLES * len(gate.group_quads((ordinal,), ordinal, prefix, ())[0]) for ordinal in range(3)],
                          [occlusion['pass0TotalSectorTris'], occlusion['pass1TotalSectorTris'], occlusion['pass2BorderOnlySectorTris']])
         white_block = bytes.fromhex(white['whiteBlockHex'])
         self.assertEqual(packed565_channel_mean(struct.unpack_from('<H', white_block)[0]), int(white['packed565MeanHex'], 16))
@@ -261,7 +323,7 @@ class NativeBorderProbeTests(unittest.TestCase):
 
 
 class TileBitsTests(unittest.TestCase):
-    def tile(self, caches_by_sector, prefix, read_alpha_map=None):
+    def tile(self, caches_by_sector, prefix, read_alpha_map=partial_rgba8_alpha_maps):
         serializations = [serialization(sector, caches_by_sector.get(index, [0] * len(prefix)), [3] * 256)
                           for index, sector in enumerate(NATIVE['sectors'])]
         return tile_layer_groups(NATIVE, serializations, prefix, read_alpha_map, ALL_VISIBLE, NO_EDGE_TURNS)
@@ -294,6 +356,21 @@ class TileBitsTests(unittest.TestCase):
         converted = {sector.object.rsplit('Sector', 1)[1]: sector_layer_gap_reasons(sector, set()) for sector in groups.sectors
                      if sector_layer_gap_reasons(sector, set())}
         self.assertEqual(converted, {'19': ('terrain-layer-transparency-unresolved:1',)})
+
+    def test_a_drawn_layer_whose_alpha_map_layout_is_unreviewed_names_one_tile_row_because_its_palette_check_cannot_run(self):
+        groups = self.tile({17: [PARTIAL, PARTIAL]}, layers(2), alpha_maps(Alpha0=rgba8_map(PROBE_PARTIAL_ALPHA),
+                                                                           Alpha1=AlphaMapLayoutUnreviewed('T_x.Alpha1', '123/22')))
+        identity = {'path': 'maps/20_21.unr', 'sha256': '0' * 64}
+        rows = tile_layer_selection_gap_rows('20_21', 'terrain-material', identity, 'evidence', groups, set())
+        self.assertEqual((groups.drawn_layers(), groups.palette_unchecked_alpha_map_layouts), ((0, 1), ((1, '123/22'),)))
+        self.assertEqual([(row['reason'], row['sourceIdentity']) for row in rows if row['reason'].startswith('terrain-alpha-map-layout-unreviewed:')],
+                         [('terrain-alpha-map-layout-unreviewed:1:123/22', identity)])
+
+    def test_a_drawn_p8_alpha_map_whose_palette_alpha_differs_from_red_refuses_the_tile_and_an_equal_one_draws(self):
+        with self.assertRaisesRegex(FormatError, 'hold an alpha other than red'):
+            self.tile({17: [PARTIAL, PARTIAL]}, layers(2), alpha_maps(Alpha0=rgba8_map(PROBE_PARTIAL_ALPHA), Alpha1=p8_map_with_palette_alpha_shifted_from_red(1)))
+        groups = self.tile({17: [PARTIAL, PARTIAL]}, layers(2), alpha_maps(Alpha0=rgba8_map(PROBE_PARTIAL_ALPHA), Alpha1=p8_map_with_palette_alpha_shifted_from_red(0)))
+        self.assertEqual((groups.drawn_layers(), groups.palette_unchecked_alpha_map_layouts), ((0, 1), ()))
 
 
 class TextureTransparencyTests(unittest.TestCase):

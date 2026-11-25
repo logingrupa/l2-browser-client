@@ -34,6 +34,11 @@ class LayerAlphaMap(NamedTuple):
     palette: bytes | None
 
 
+class AlphaMapLayoutUnreviewed(NamedTuple):
+    identity: str
+    layout: str
+
+
 def float32(value):
     return struct.unpack('<f', struct.pack('<f', value))[0]
 

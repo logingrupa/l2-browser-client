@@ -11,7 +11,7 @@ from support.locked_terrain_tile import (CONVERSION_CLIENT_ROOT, locked_tile_lay
                                          texture_class_default_transparency_flags, texture_export_transparency)
 from support.terrain_layer_rea_fixtures import read_db23_fixture
 from world.native_terrain_sectors import bit
-from world.terrain_layer_coverage import FIRST_TRIANGLE, SECOND_TRIANGLE
+from world.terrain_layer_coverage import FIRST_TRIANGLE, SECOND_TRIANGLE, AlphaMapLayoutUnreviewed
 from world.terrain_layers import seamless_mask_uv_rule, terrain_mask_uv
 from world.terrain_seam_strip import CONVERTED_STATE, SeamNeighbour, far_heights_of_neighbour, far_vertex_point, neighbour_tile_id
 from world.terrain_sector_layer_groups import AUTHORED_EDGE_TURN_BITMAP, AUTHORED_QUAD_VISIBILITY_BITMAP, pass_should_render_triangle, post_load_quad_visibility
@@ -27,6 +27,7 @@ BORDER_QUADS = 511
 KEPT_QUAD_GROUP_ROWS = 3100
 SPLIT_TRIANGLE_DECISIONS = 51
 QUAD_TRIANGLES = 2
+STOCK_TEXTURE_PACKAGE_OF_UNREVIEWED_LAYOUT = ('T_Dion.', '123/19')
 OWNER_LAST_ROW_MASK_V_BITS = 0x3f7f8000
 NEIGHBOUR_FIRST_ROW_MASK_V_BITS = 0x3b000000
 HEIGHT_SAMPLE_BYTES = 2
@@ -71,7 +72,7 @@ class TwentyTwentyOneDb23Tests(unittest.TestCase):
                 rows += 1
                 self.assertEqual(sector.retained_layers.index(layer_index), original, quad['id'])
                 if original > 0:
-                    decisions = tuple(int(pass_should_render_triangle(original, retained, grid_x, grid_y, triangle, quad['et'], scanner).renders)
+                    decisions = tuple(int(pass_should_render_triangle(original, retained, (), grid_x, grid_y, triangle, quad['et'], scanner).renders)
                                       for triangle in (FIRST_TRIANGLE, SECOND_TRIANGLE))
                     self.assertEqual(decisions, (first, second), (quad['id'], layer_index))
                     split += first != second
@@ -169,7 +170,12 @@ class TwentyTwentyOneDb23Tests(unittest.TestCase):
         for layer_index, role, record in objects:
             self.assertEqual(record['object'], prefix[layer_index].texture if role == 'Texture' else prefix[layer_index].alpha_map)
             self.assertEqual((record['format'], record['bMaskedTag'], record['bAlphaTextureTag']), (DXT1_FORMAT_ID, None, None))
-            self.assertEqual(self.read_alpha_map(record['object']).format_id, record['format'], record['object'])
+            source = self.read_alpha_map(record['object'])
+            package_prefix, layout = STOCK_TEXTURE_PACKAGE_OF_UNREVIEWED_LAYOUT
+            if record['object'].startswith(package_prefix):
+                self.assertEqual((role, source), ('Texture', AlphaMapLayoutUnreviewed(record['object'], layout)))
+            else:
+                self.assertEqual(source.format_id, record['format'], record['object'])
             self.assertIs(texture_export_transparency(self.map_sources, record['object'], class_default_flags), False)
         self.assertTrue(all(layer.is_transparent is False for layer in prefix.values()))
 

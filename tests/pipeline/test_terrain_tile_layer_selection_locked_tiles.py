@@ -29,7 +29,7 @@ DRAWN_AND_CONVERTED_LAYERS_BY_TILE = {
     '26_14': ((0, 1, 2, 3, 4), (0, 1, 2, 3, 4)),
 }
 THEMEPARK_UNCONVERTED_SECTORS = 169
-P8_ALPHA_MAP = 'T_24_23.Height.24_23_SN'
+P8_ALPHA_MAP = 'T_23_24.Height.23_24_S2'
 
 
 def layer_roots_convert(sources, identity):

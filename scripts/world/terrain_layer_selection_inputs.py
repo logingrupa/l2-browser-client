@@ -1,11 +1,12 @@
 from native_assets_lib.material_graph import read_material_graph
 from native_assets_lib.material_program import derive_material_program
 from native_assets_lib.texture_mips import build_texture_source
+from native_assets_lib.texture_source_reader import TEXTURE_LICENSEE_UNSUPPORTED_REASON_PREFIX, UnsupportedTextureSource
 from native_catalog.ue2 import FormatError
 from native_store.store_paths import StorePathError
 from world.class_default_reads import kept_material_class_defaults
 from world.surface_material_programs import MATERIAL_CONVERSION_ERRORS, resolve_material_export, root_program_node
-from world.terrain_layer_coverage import LayerAlphaMap
+from world.terrain_layer_coverage import AlphaMapLayoutUnreviewed, LayerAlphaMap
 
 TEXTURE_CLASS = 'Engine.Texture'
 TEXTURE_TRANSPARENCY_FIELDS = ('bMasked', 'bAlphaTexture')
@@ -16,7 +17,12 @@ def read_layer_alpha_map(map_sources, identity):
     package, item = resolve_material_export(map_sources, identity)
     if item['classObject'] != TEXTURE_CLASS:
         raise FormatError(f'alpha map {identity} is a {item["classObject"]}, not an {TEXTURE_CLASS}')
-    metadata, files = build_texture_source(package, item)
+    try:
+        metadata, files = build_texture_source(package, item)
+    except UnsupportedTextureSource as refusal:
+        if not refusal.reason.startswith(TEXTURE_LICENSEE_UNSUPPORTED_REASON_PREFIX):
+            raise
+        return AlphaMapLayoutUnreviewed(identity, refusal.reason.removeprefix(TEXTURE_LICENSEE_UNSUPPORTED_REASON_PREFIX))
     level = metadata['mips'][0]
     return LayerAlphaMap(identity, metadata['format']['id'], level['width'], level['height'], files[level['file']], files.get(PALETTE_COLOURS_FILE))
 

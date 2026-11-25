@@ -19,9 +19,9 @@ FORMAT_BYTE_VALUES = 256
 ALL_ALPHA_DXT3_BLOCK = bytes.fromhex('ffffffffffffffff0000ffff55555555')
 WHITE_565 = 0xffff
 ALL_FIRST_ENDPOINT_SELECTORS = 0
-P8_TILE = '24_23'
-P8_LAYER = 3
-P8_ALPHA_MAP = 'T_24_23.Height.24_23_SN'
+P8_TILE = '23_24'
+P8_LAYER = 6
+P8_ALPHA_MAP = 'T_23_24.Height.23_24_S2'
 
 
 def dxt1_map(width, height, block):
@@ -206,7 +206,7 @@ class RealAlphaMapCoverageTests(unittest.TestCase):
         coverage = AlphaMapCoverage(alpha_map, 256, 256)
         cached = [(sector['offset'], item.layer_alpha_cache[P8_LAYER]) for sector, item in
                   zip(tile.native['sectors'], read_terrain_sector_serializations(tile.package, tile.native)) if item.layer_alpha_cache[P8_LAYER] in (0, 255)]
-        self.assertEqual(sorted(collections.Counter(value for _, value in cached).items()), [(0, 125), (255, 3)])
+        self.assertEqual(sorted(collections.Counter(value for _, value in cached).items()), [(0, 177), (255, 3)])
         self.assertTrue(all(coverage.sector_is_all(tuple(offset), seamless_scan_extent(offset), value) for offset, value in cached))
 
 

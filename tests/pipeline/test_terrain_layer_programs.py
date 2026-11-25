@@ -61,8 +61,8 @@ def synthetic_tile_groups(drawn_quads_by_sector, unresolved_quads_by_sector=None
                     x, y = sector_offset(sector_index)[0] + quad % SECTOR_SIDE, sector_offset(sector_index)[1] + quad // SECTOR_SIDE
                     target[y * GRID_SIDE + x] |= 1 << layer_index
         sectors.append(SectorLayerGroups(sector_object, sector_index + 2, sector_offset(sector_index), tuple(group.layer_index for group in groups), (),
-                                         tuple(groups), (), tuple((transparency_unresolved_layers_by_sector or {}).get(sector_index, ()))))
-    return TileLayerGroups(GRID_SIDE, GRID_SIDE, tuple(sectors), bits, unresolved_bits, quads_without_layer)
+                                         tuple(groups), (), tuple((transparency_unresolved_layers_by_sector or {}).get(sector_index, ())), ()))
+    return TileLayerGroups(GRID_SIDE, GRID_SIDE, tuple(sectors), bits, unresolved_bits, quads_without_layer, ())
 
 
 EVERY_QUAD = (0, 1, 2, 3)

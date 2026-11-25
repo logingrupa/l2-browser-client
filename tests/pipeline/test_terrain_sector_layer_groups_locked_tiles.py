@@ -19,6 +19,10 @@ THEMEPARK_CONVERTED_GROUPS_AFTER_A_COVERING_LAYER_ONE = {'18_17': 0, '19_16': 0,
 SEAMLESS_BORDER_SECTOR_OFFSET = 240
 SECTOR_QUADS = 256
 DXT3_LAYER_SECTORS_BY_CACHE = {0xffff: 111, 0xfffe: 97, 0x0000: 48}
+SECTORS_NAMING_AN_UNREVIEWED_ALPHA_MAP_LAYOUT = {'16_24': 68, '19_21': 255, '22_25': 227, '24_11': 226, '24_23': 87, '26_11': 23}
+DRAWN_LAYERS_WITH_AN_UNREVIEWED_ALPHA_MAP_LAYOUT = {'16_24': 8, '19_21': 8, '22_25': 7, '24_11': 7, '24_23': 3, '26_11': 6}
+UNREVIEWED_ALPHA_MAP_LAYOUT_SAMPLE_SECTOR = {'16_24': (158, 3, '123/12'), '19_21': (0, 1, '123/22'), '22_25': (2, 1, '123/22'), '24_11': (3, 7, '123/19'),
+                                             '24_23': (4, 3, '123/22'), '26_11': (128, 2, '123/19')}
 
 
 def sector_number(sector):
@@ -177,6 +181,32 @@ class TwentyFourFourteenDxt3Tests(LockedTileTestCase):
                              (bool(replay['isSectorAll_0x00']['nativeReturn']), bool(replay['isSectorAll_0xff']['nativeReturn'])), replay['sector'])
             self.assertEqual((replay['isSectorAll_0x00']['nativeReturn'], replay['isSectorAll_0xff']['nativeReturn']), (1, 0))
             self.assertNotIn(DXT3_LAYER, sector.retained_layers)
+
+
+class UnreviewedAlphaMapLayoutTests(LockedTileTestCase):
+    def test_a_scan_over_an_alpha_map_whose_layout_build_texture_source_refuses_names_one_reason_and_the_sector_still_draws_layer_0(self):
+        from world.terrain_layer_coverage import AlphaMapLayoutUnreviewed
+        from world.terrain_layer_selection_inputs import read_layer_alpha_map
+        from world.terrain_sector_layer_selection import valid_layer_prefix
+        from world.terrain_tile_layer_selection import tile_layer_selection_gap_rows
+        identity = {'path': 'maps/tile.unr', 'sha256': '0' * 64}
+        for tile_id, (sample_sector, layer, layout) in UNREVIEWED_ALPHA_MAP_LAYOUT_SAMPLE_SECTOR.items():
+            tile, groups = self.tile_groups(tile_id)
+            alpha_map = {index: alpha_map for index, _, alpha_map in valid_layer_prefix(tile.serialized_layers)}[layer]
+            self.assertEqual(read_layer_alpha_map(self.map_sources, alpha_map), AlphaMapLayoutUnreviewed(alpha_map, layout), tile_id)
+            sector = next(sector for sector in groups.sectors if sector_number(sector) == sample_sector)
+            all_rows = tile_layer_selection_gap_rows(tile_id, 'terrain-material', identity, 'evidence', groups, set())
+            rows = [row for row in all_rows if row['sourceIdentity'].get('object') == sector.object]
+            self.assertEqual([row['reason'] for row in rows], [f'terrain-alpha-map-layout-unreviewed:{layer}:{layout}'], tile_id)
+            tile_rows = [row['reason'] for row in all_rows if 'object' not in row['sourceIdentity']]
+            self.assertEqual(tile_rows, [f'terrain-alpha-map-layout-unreviewed:{drawn}:{layout}'
+                                         for drawn in range(1, DRAWN_LAYERS_WITH_AN_UNREVIEWED_ALPHA_MAP_LAYOUT[tile_id] + 1)], tile_id)
+            self.assertEqual(groups.drawn_layers()[1:], tuple(drawn for drawn, _ in groups.palette_unchecked_alpha_map_layouts), tile_id)
+            self.assertEqual((sector.groups[0].layer_index, len(sector.groups[0].quad_indices)), (0, SECTOR_QUADS), tile_id)
+            self.assertEqual(sum(1 for item in groups.sectors if item.unreviewed_alpha_map_layouts), SECTORS_NAMING_AN_UNREVIEWED_ALPHA_MAP_LAYOUT[tile_id])
+            self.assertTrue(all(item.groups for item in groups.sectors), tile_id)
+            self.assertEqual(groups.quads_without_layer, 0, tile_id)
+            self.groups_by_tile.pop(tile_id)
 
 
 if __name__ == '__main__':
