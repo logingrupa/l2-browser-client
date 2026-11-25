@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createNativeEnvironmentManager, type ChangeEnvironmentRequest, type NativeEnvironmentSetup } from "../../src/environment/model/nativeEnvironmentManager";
+import { readMovableSunFixtures } from "../support/movableSunFixtures";
 
 const shippedSetup: NativeEnvironmentSetup = { isClock: true, timeRatio: 6, startTimeHours: 12, shadowTickHours: 0.1, slopeSunAngleDegrees: 30 };
 const redSkyDelayHours = 0.0020000000949949026;
@@ -32,6 +33,16 @@ describe("native environment manager per-frame steps (UpdateNTime 0x1051b330)", 
     expect(manager.hour()).toBe(12);
     expect(manager.snapshot()).toMatchObject({ dayPart: 0, lightingDirty: false, targetType: 3, remainingRevertSeconds: 0, weight: 0 });
   });
+
+  it.each(readMovableSunFixtures().clockCases.map(clockCase => [clockCase.case, clockCase] as const))(
+    "matches the RM-32 UpdateNTime case %s in EnvTime and day part", (_case, clockCase) => {
+      let seconds = clockCase.baseRealSeconds;
+      const manager = createNativeEnvironmentManager({ setup: { ...shippedSetup, timeRatio: clockCase.timeRatio, startTimeHours: clockCase.baseHour },
+        loadedEnvironmentTypes: new Set([0]), readRealSeconds: () => seconds });
+      seconds = clockCase.nowRealSeconds;
+      manager.tick(0);
+      expect([manager.hour(), manager.snapshot().dayPart]).toEqual([clockCase.hour, clockCase.dayPart]);
+    });
 
   it("reports the freeze gate as false with its unresolved producer and still advances", () => {
     const { manager, advanceRealSeconds } = managerWith();
