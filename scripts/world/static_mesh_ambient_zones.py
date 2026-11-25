@@ -131,7 +131,7 @@ def ambient_field_refusal(fields):
     if fields.ambient_glow == PULSING_AMBIENT_GLOW:
         return f'AmbientGlow {PULSING_AMBIENT_GLOW} pulses with the level time'
     if fields.velocity != ZERO_VELOCITY:
-        return 'a nonzero Velocity sends the bUnlitCheck sun gate through the zone test and the pawn trace'
+        return 'Velocity is nonzero, so the bUnlitCheck sun gate is static-mesh-hardware-sun-occlusion-trace-unported'
     return None
 
 

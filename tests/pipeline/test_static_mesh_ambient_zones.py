@@ -45,7 +45,7 @@ class AmbientFieldRefusalTests(unittest.TestCase):
                                (PLAIN_FIELDS._replace(use_lighting_from_base=True), 'bUseLightingFromBase reads the AmbientGlow of the Base actor'),
                                (PLAIN_FIELDS._replace(ambient_glow=255), 'AmbientGlow 255 pulses with the level time'),
                                (PLAIN_FIELDS._replace(velocity=(10.0, 0.0, 0.0)),
-                                'a nonzero Velocity sends the bUnlitCheck sun gate through the zone test and the pawn trace')):
+                                'Velocity is nonzero, so the bUnlitCheck sun gate is static-mesh-hardware-sun-occlusion-trace-unported')):
             with self.subTest(detail=detail):
                 self.assertEqual(ambient_field_refusal(fields), detail)
 
