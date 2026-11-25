@@ -26,8 +26,8 @@ interface LightingSection {
   readonly lighting: string;
   readonly nativeRenderSection: number | null;
   readonly sunNodes: "every-node" | "no-node" | "some-nodes" | null;
-  readonly cull: "clockwise" | "counter-clockwise" | "none" | null;
-  readonly sunZoneAmbient: boolean;
+  readonly nodeSets: readonly { readonly sunZone: boolean; readonly cull: "clockwise" | "counter-clockwise" | "none" | null; readonly sunZoneAmbient: boolean;
+    readonly nodeCount: number }[];
   readonly nodeCount: number | null;
   readonly sunAffectedNodeCount: number | null;
   readonly sectionPolyFlags: number | null;
@@ -93,6 +93,7 @@ const lightingArrayNames = lightingResource ? readJson<{ arrays: readonly { read
 const hourlyInputsStaged = ["LMNR.sunAffect", "LMPG.compressedRevision", "TINT.time", "SMEN.bits"].every(name => lightingArrayNames.includes(name));
 
 const rm31Fixtures = readJson<Rm31Fixtures>(resolve("tests/fixtures/environment/bsp-cull-rm31-fixtures.json"));
+const rm33Fixtures = readJson<{ readonly mixedSections: readonly number[] }>(resolve("tests/fixtures/environment/bsp-sun-pass-rm33-fixtures.json"));
 const sunAffectedValue = 1;
 
 function servedBspSections(manifest: TileManifest): readonly (readonly ServedBspSection[])[] {
@@ -209,17 +210,25 @@ async function openTileAndReadLighting(page: Page, screenshotName: string) {
   const laterHour = (hour + hoursPerDay / hourSetSection!.hourPages.length) % hoursPerDay;
   expect(hourSetSection!.hourPages[bspLightmapSlot(laterHour, hourSetSection!.hourPages.length, true)]).not.toBe(hourSetSection!.page);
   const compiled = sections.filter(section => section.status === "library-compiled");
-  expect(new Set(compiled.map(section => section.cull)), "20_21 draws PF_TwoSided LMSC sections without culling beside clockwise ones (RM-31)")
+  expect(new Set(compiled.flatMap(section => section.nodeSets.map(set => set.cull))), "20_21 draws PF_TwoSided LMSC sections without culling beside clockwise ones (RM-31)")
     .toEqual(new Set(["clockwise", "none"]));
   expect(inspection.bspAmbient!.status).toBe("resolved");
-  const wrapped = compiled.filter(section => section.sunZoneAmbient);
+  const wrapped = compiled.filter(section => section.nodeSets.some(set => set.sunZoneAmbient));
   expect(wrapped.length, "a ZoneInfo40 section takes the sun-zone BSPAmbient stage").toBeGreaterThan(0);
   for (const section of wrapped) {
     expect(section.sunNodes).not.toBe("no-node");
     expect(section.reasons).toEqual(expect.arrayContaining(["bsp-ambient-sampler-unreplayed"]));
   }
   for (const section of compiled) {
-    if (((section.sectionPolyFlags ?? 0) & rm31Fixtures.drawCullNoneFlags.value) !== 0) expect(section.cull, `render section ${section.nativeRenderSection}`).toBe("none");
+    if (((section.sectionPolyFlags ?? 0) & rm31Fixtures.drawCullNoneFlags.value) !== 0) {
+      for (const set of section.nodeSets) expect(set.cull, `render section ${section.nativeRenderSection}`).toBe("none");
+    }
+  }
+  const mixed = compiled.filter(section => section.sunNodes === "some-nodes");
+  expect(new Set(mixed.map(section => section.nativeRenderSection)), "the 20_21 mixed sections are the RM-33 verifier set").toEqual(new Set(rm33Fixtures.mixedSections));
+  for (const section of mixed) {
+    expect(section.nodeSets.map(set => [set.sunZone, set.nodeCount]), `mixed render section ${section.nativeRenderSection}`)
+      .toEqual([[true, section.sunAffectedNodeCount], [false, section.nodeCount! - section.sunAffectedNodeCount!]]);
   }
   for (const section of sections.filter(entry => entry.nodeCount === null)) expect(section.status, `chunk ${section.chunkId} primitive ${section.primitive}`).toBe("lighting-gap");
   const counted = sections.filter(section => section.nodeCount !== null);
@@ -227,7 +236,7 @@ async function openTileAndReadLighting(page: Page, screenshotName: string) {
   const stagedCounts = stagedBspNodeCounts(new Set(counted.map(section => `${section.chunkId}:${section.primitive}`)));
   expect(inspectedCounts, "20_21 two-sided, sun-zone and mixed-section counts equal the staged LMSC.polyFlags and LMNR.sunAffect").toEqual(stagedCounts);
   writeFileSync(`test-results/${screenshotName.replace(/\.png$/, "")}-bsp-draw.json`, JSON.stringify({ counts: inspectedCounts, sections: compiled.map(section =>
-    ({ nativeRenderSection: section.nativeRenderSection, cull: section.cull, sunNodes: section.sunNodes, sunZoneAmbient: section.sunZoneAmbient })) }, null, 2));
+    ({ nativeRenderSection: section.nativeRenderSection, sunNodes: section.sunNodes, nodeSets: section.nodeSets })) }, null, 2));
   await page.screenshot({ path: `test-results/${screenshotName}` });
   expect(pageErrors).toEqual([]);
   return { ...inspection, sections: undefined, mapEmitterPlacements: world.mapEmitterPlacements };

@@ -1,6 +1,8 @@
 import type { BaseTexture } from "@babylonjs/core/Materials/Textures/baseTexture";
 import { VertexBuffer } from "@babylonjs/core/Buffers/buffer";
+import { MultiMaterial } from "@babylonjs/core/Materials/multiMaterial";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
+import { SubMesh } from "@babylonjs/core/Meshes/subMesh";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import type { Scene } from "@babylonjs/core/scene";
 import { createNativeMaterial, type FogState, type LightmapLighting, type LoadedNativeMaterial, type NativeMaterial } from "../../../materials/ue2/babylon/material";
@@ -12,11 +14,10 @@ import { TEXTURE_SAMPLING_CONSTANTS } from "../../../materials/ue2/model/constan
 import type { LightmapColourOperation } from "../../../environment/model/nativeDrawLightingStates";
 import type { EnvironmentResult } from "../../../environment/model/nativeEnvironmentColours";
 import type { RgbBytes } from "../../../environment/model/sampleNativeTimeTables";
-import { sunAffectAttributeName } from "../../../materials/ue2/babylon/fragmentChain";
 import type { DrawCullMode, SceneCullMode } from "../../../shared/drawCullMode";
 import { cameraSceneCullMode } from "../bspVisibility/babylonTileVisibilityTargets";
 import { bspStageColourOperation } from "./bspDrawStage";
-import { planBspSectionDraw, type BspSectionDraw, type SectionSunNodes } from "./bspSectionDraw";
+import { planBspSectionDraw, type BspNodeSetDraw, type BspSectionDraw, type SectionSunNodes } from "./bspSectionDraw";
 import { sectionNodeCountsOf, wrappedSunNodesInFrame } from "./bspSectionNodeCounts";
 import { bspLightmapSlot } from "../../../environment/model/bspLightmapSelection";
 import type { NativeBspNodeRange, NativeBspSection } from "../nativeBspResources";
@@ -59,6 +60,13 @@ export interface TileLightingSettings {
   readonly composeRebuiltLightmap: (request: RebuiltLightmapRequest) => Promise<RebuiltLightmapResult>;
 }
 
+export interface TileLightingNodeSetInspection {
+  readonly sunZone: boolean;
+  readonly cull: DrawCullMode | null;
+  readonly sunZoneAmbient: boolean;
+  readonly nodeCount: number;
+}
+
 export interface TileLightingSectionInspection {
   readonly chunkId: string;
   readonly primitive: number;
@@ -67,8 +75,7 @@ export interface TileLightingSectionInspection {
   readonly nativeRenderSection: number | null;
   readonly sunAffect: boolean | null;
   readonly sunNodes: SectionSunNodes | null;
-  readonly cull: DrawCullMode | null;
-  readonly sunZoneAmbient: boolean;
+  readonly nodeSets: readonly TileLightingNodeSetInspection[];
   readonly nodeCount: number | null;
   readonly sunAffectedNodeCount: number | null;
   readonly sectionPolyFlags: number | null;
@@ -129,10 +136,16 @@ interface BoundSection {
   readonly programMaterialId: string | null;
   readonly reasons: readonly string[];
   readonly colourOperation: LightmapColourOperation | null;
-  readonly nativeMaterial: NativeMaterial | null;
   readonly draw: BspSectionDraw | null;
+  readonly nodeSetMaterials: readonly BoundNodeSetMaterial[];
+  multiMaterial: MultiMaterial | null;
   boundPage: number | null;
-  appliedCull: DrawCullMode | null;
+}
+
+interface BoundNodeSetMaterial {
+  readonly nodeSet: BspNodeSetDraw;
+  readonly nativeMaterial: NativeMaterial;
+  appliedCull: DrawCullMode;
 }
 
 interface PreparedSection {
@@ -181,27 +194,44 @@ function pageAtHour(model: TileLightingModel, plan: LightmapSectionPlan, hour: n
 }
 
 function disposeSectionMaterials(sections: readonly BoundSection[]): void {
-  for (const section of sections) section.nativeMaterial?.dispose();
+  for (const section of sections) {
+    section.multiMaterial?.dispose();
+    for (const { nativeMaterial } of section.nodeSetMaterials) nativeMaterial.dispose();
+  }
+}
+
+function sectionMultiMaterial(mesh: Mesh, section: BoundSection, draw: BspSectionDraw): MultiMaterial {
+  const multiMaterial = new MultiMaterial(`UE2 BSP node sets: ${mesh.name}`, mesh.getScene());
+  multiMaterial.subMaterials = section.nodeSetMaterials.map(({ nativeMaterial }) => nativeMaterial.material);
+  const vertexCount = mesh.getTotalVertices();
+  mesh.subMeshes = [];
+  for (const run of draw.indexRuns) new SubMesh(run.nodeSet, 0, vertexCount, run.firstIndex, run.indexCount, mesh);
+  return multiMaterial;
 }
 
 function applyPreparedSections(prepared: readonly PreparedSection[]): BoundSection[] {
   for (const { section, mesh } of prepared) {
-    if (mesh === null || section.nativeMaterial === null) continue;
+    const [firstNodeSet] = section.nodeSetMaterials;
+    if (mesh === null || section.draw === null || firstNodeSet === undefined) continue;
     if (section.plan.kind === "lightmapped") mesh.setVerticesData(VertexBuffer.UV2Kind, section.plan.lightmapCoordinates, false, 2);
-    if (section.draw?.sunVertexWeights) mesh.setVerticesData(sunAffectAttributeName, section.draw.sunVertexWeights, false, 1);
-    mesh.material = section.nativeMaterial.material;
+    section.multiMaterial = section.nodeSetMaterials.length === 1 ? null : sectionMultiMaterial(mesh, section, section.draw);
+    mesh.material = section.multiMaterial ?? firstNodeSet.nativeMaterial.material;
   }
   return prepared.map(({ section }) => section);
 }
 
-function applySectionDraw(section: BoundSection, sceneCull: SceneCullMode | null, bspAmbient: EnvironmentResult<RgbBytes>): void {
-  const { draw, nativeMaterial } = section;
-  if (draw === null || nativeMaterial === null) return;
-  if (draw.cullsWithScene && sceneCull !== null && section.appliedCull !== sceneCull) {
+function applyNodeSetDraw(bound: BoundNodeSetMaterial, sceneCull: SceneCullMode | null, bspAmbient: EnvironmentResult<RgbBytes>): void {
+  const { nodeSet, nativeMaterial } = bound;
+  if (nodeSet.cullsWithScene && sceneCull !== null && bound.appliedCull !== sceneCull) {
     nativeMaterial.setDrawCull(sceneCull);
-    section.appliedCull = sceneCull;
+    bound.appliedCull = sceneCull;
   }
-  if (draw.sunVertexWeights !== null) nativeMaterial.setBspAmbient(bspAmbient.status === "resolved" ? bspAmbient.value : null);
+  if (nodeSet.options.colourModifierStage.sunZoneAmbient) nativeMaterial.setBspAmbient(bspAmbient.status === "resolved" ? bspAmbient.value : null);
+}
+
+function nodeSetInspection({ nodeSet, nativeMaterial }: BoundNodeSetMaterial): TileLightingNodeSetInspection {
+  return { sunZone: nodeSet.sunZone, cull: nativeMaterial.inspect().bspDraw?.cull ?? null, sunZoneAmbient: nodeSet.options.colourModifierStage.sunZoneAmbient,
+    nodeCount: nodeSet.nodes.length };
 }
 
 function lightmapTexture(texture: BaseTexture, name: string): BaseTexture {
@@ -249,7 +279,8 @@ export function bindTileLighting(settings: TileLightingSettings): TileLightingBi
   const prepareSection = async (plan: LightmapSectionPlan, mesh: AbstractMesh, signal: AbortSignal): Promise<PreparedSection> => {
     const programMaterialId = readNativeMaterialProgramPin(mesh.material);
     const unbound = (status: TileLightingSurfaceStatus, reasons: readonly string[]): PreparedSection =>
-      ({ section: { plan, status, programMaterialId, reasons, colourOperation: null, nativeMaterial: null, draw: null, boundPage: null, appliedCull: null }, mesh: null });
+      ({ section: { plan, status, programMaterialId, reasons, colourOperation: null, draw: null, nodeSetMaterials: [], multiMaterial: null, boundPage: null },
+        mesh: null });
     if (plan.kind === "gap") return unbound("lighting-gap", [plan.reason]);
     if (programMaterialId === null) return unbound("program-unconverted", []);
     const loaded = await programFor(programMaterialId, signal);
@@ -257,14 +288,16 @@ export function bindTileLighting(settings: TileLightingSettings): TileLightingBi
     const draw = planBspSectionDraw(loaded, loaded.plan, plan, model.sectionPolyFlags);
     if (typeof draw === "string") return unbound("lighting-gap", [draw]);
     const colourOperation = plan.kind === "lightmapped" ? bspStageColourOperation(loaded) : null;
-    const nativeMaterial = createNativeMaterial(scene, loaded, { sessionSeed: settings.sessionSeed,
-      lighting: colourOperation === null ? "unlit" : lightmapLightingFor(colourOperation), bspDraw: draw.options });
-    const inspected = nativeMaterial.inspect();
-    if (inspected.status !== "compiled") { nativeMaterial.dispose(); return unbound("library-diagnostic", inspected.reasons); }
-    if (!(mesh instanceof Mesh)) { nativeMaterial.dispose(); return unbound("lighting-gap", [`lighting-mesh-not-editable:${mesh.name}`]); }
+    const lighting = colourOperation === null ? "unlit" : lightmapLightingFor(colourOperation);
+    const nodeSetMaterials = draw.nodeSets.map(nodeSet => ({ nodeSet, appliedCull: nodeSet.options.cull,
+      nativeMaterial: createNativeMaterial(scene, loaded, { sessionSeed: settings.sessionSeed, lighting, bspDraw: nodeSet.options }) }));
+    const disposeNodeSetMaterials = () => { for (const { nativeMaterial } of nodeSetMaterials) nativeMaterial.dispose(); };
+    const diagnostic = nodeSetMaterials.map(({ nativeMaterial }) => nativeMaterial.inspect()).find(inspected => inspected.status !== "compiled");
+    if (diagnostic !== undefined) { disposeNodeSetMaterials(); return unbound("library-diagnostic", diagnostic.reasons); }
+    if (!(mesh instanceof Mesh)) { disposeNodeSetMaterials(); return unbound("lighting-gap", [`lighting-mesh-not-editable:${mesh.name}`]); }
     const reasons = [...(colourOperation?.operation === "global-modulation" ? [colourOperation.reason] : []), ...draw.reasons];
-    return { section: { plan, status: "library-compiled", programMaterialId, reasons, colourOperation, nativeMaterial, draw, boundPage: null,
-      appliedCull: draw.options.cull }, mesh };
+    return { section: { plan, status: "library-compiled", programMaterialId, reasons, colourOperation, draw, nodeSetMaterials, multiMaterial: null, boundPage: null },
+      mesh };
   };
   const { visibility } = settings;
   const sortedChunks = () => [...chunks.values()].sort((left, right) => left.chunkOrdinal - right.chunkOrdinal);
@@ -273,14 +306,15 @@ export function bindTileLighting(settings: TileLightingSettings): TileLightingBi
       environmentType: environment.targetType, fog: settings.fog() };
     const sceneCull = cameraSceneCullMode(scene), bspAmbient = settings.bspAmbient();
     for (const chunk of chunks.values()) for (const section of chunk.sections) {
-      if (!section.nativeMaterial) continue;
-      applySectionDraw(section, sceneCull, bspAmbient);
+      if (section.nodeSetMaterials.length === 0) continue;
+      for (const bound of section.nodeSetMaterials) applyNodeSetDraw(bound, sceneCull, bspAmbient);
       const page = pageAtHour(model, section.plan, environment.hour, sunAffectedNodeVisible(visibility, chunk.chunkOrdinal, section.plan));
       if (page !== null && page !== section.boundPage && section.plan.kind === "lightmapped") {
-        section.nativeMaterial.setLightmap(pageTexture(page, section.plan.lightmapTexture));
+        const texture = pageTexture(page, section.plan.lightmapTexture);
+        for (const { nativeMaterial } of section.nodeSetMaterials) nativeMaterial.setLightmap(texture);
         section.boundPage = page;
       }
-      section.nativeMaterial.update(uniforms);
+      for (const { nativeMaterial } of section.nodeSetMaterials) nativeMaterial.update(uniforms);
     }
   };
   const removeChunk = (chunkId: string) => {
@@ -327,11 +361,11 @@ export function bindTileLighting(settings: TileLightingSettings): TileLightingBi
         sunAffectedSectionCount: sections.filter(({ sunAffect }) => sunAffect).length, sunAffectNodeSet: sunAffectNodeSetOf(visibility),
         wrappedSunNodesInFrame: sections.reduce((sum, { wrappedSunNodesVisible }) => sum + wrappedSunNodesVisible, 0),
         textureSlots: textureSlots(model, environment.hour), lightmapUploads: lightmapPageUploads(scene), textureSources: rebuiltLightmaps.textureSources(), statusCounts,
-        sections: sections.map(({ section: { plan, status, programMaterialId, reasons, colourOperation, draw, nativeMaterial }, sunAffect }) => {
+        sections: sections.map(({ section: { plan, status, programMaterialId, reasons, colourOperation, draw, nodeSetMaterials }, sunAffect }) => {
           const page = pageAtHour(model, plan, environment.hour, sunAffect), nodeCounts = sectionNodeCountsOf(plan);
           return { chunkId: plan.chunkId, primitive: plan.primitive, lighting: plan.kind, lightmapTexture: plan.kind === "lightmapped" ? plan.lightmapTexture : null,
             nativeRenderSection: plan.kind === "gap" ? null : plan.nativeRenderSection, sunAffect: plan.kind === "lightmapped" ? sunAffect : null,
-            sunNodes: draw?.sunNodes ?? null, cull: nativeMaterial?.inspect().bspDraw?.cull ?? null, sunZoneAmbient: draw?.sunVertexWeights != null,
+            sunNodes: draw?.sunNodes ?? null, nodeSets: nodeSetMaterials.map(nodeSetInspection),
             nodeCount: nodeCounts?.nodeCount ?? null, sunAffectedNodeCount: nodeCounts?.sunAffectedNodeCount ?? null,
             sectionPolyFlags: plan.kind === "gap" ? null : model.sectionPolyFlags[plan.nativeRenderSection] ?? null, colourOperation,
             page, pageSource: page === null ? null : lightmapPageSource(model, page),

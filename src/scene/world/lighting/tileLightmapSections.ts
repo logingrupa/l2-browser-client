@@ -12,15 +12,23 @@ export interface LightmapSectionChunk {
   readonly primitiveIndices: (primitive: number) => ArrayLike<number>;
 }
 
+export interface SectionNodeIndexRange {
+  readonly node: number;
+  readonly firstIndex: number;
+  readonly indexCount: number;
+  readonly sunAffected: boolean;
+}
+
 export type SectionSunAffect =
-  | { readonly status: "placed"; readonly sunAffectedNodes: readonly number[]; readonly nodeCount: number; readonly vertexWeights: Float32Array }
+  | { readonly status: "placed"; readonly sunAffectedNodes: readonly number[]; readonly nodeCount: number; readonly nodeIndexRanges: readonly SectionNodeIndexRange[] }
   | { readonly status: "gap"; readonly reason: string };
 
 export type LightmapSectionPlan =
   | { readonly kind: "unlit"; readonly chunkId: string; readonly primitive: number; readonly reason: "section-unlit" | "section-without-lightmap";
     readonly nativeRenderSection: number; readonly sunAffect: SectionSunAffect }
   | { readonly kind: "lightmapped"; readonly chunkId: string; readonly primitive: number; readonly lightmapTexture: number; readonly nativeRenderSection: number;
-    readonly sunAffectedNodes: readonly number[]; readonly nodeCount: number; readonly sunAffectWeights: Float32Array; readonly lightmapCoordinates: Float32Array }
+    readonly sunAffectedNodes: readonly number[]; readonly nodeCount: number; readonly nodeIndexRanges: readonly SectionNodeIndexRange[];
+    readonly lightmapCoordinates: Float32Array }
   | { readonly kind: "gap"; readonly chunkId: string; readonly primitive: number; readonly reason: string };
 
 const coordinateComponents = 2;
@@ -77,9 +85,8 @@ function placeSectionRanges(chunk: LightmapSectionChunk, primitive: number, rang
   const nodeRangeSunAffect = model.hourly.nodeRangeSunAffect;
   if (nodeRangeSunAffect.status === "unstaged") return nodeRangeSunAffect.reason;
   const vertexCount = chunk.primitiveVertexCount(primitive), indices = chunk.primitiveIndices(primitive);
-  const coordinates = new Float32Array(lightmapTexture === null ? 0 : vertexCount * coordinateComponents), vertexWeights = new Float32Array(vertexCount);
-  const sunAffectedNodes: number[] = [];
-  let nodeCount = 0;
+  const coordinates = new Float32Array(lightmapTexture === null ? 0 : vertexCount * coordinateComponents);
+  const sunAffectedNodes: number[] = [], nodeIndexRanges: SectionNodeIndexRange[] = [];
   for (const glbRange of chunk.nodeRanges.filter(range => range.primitive === primitive)) {
     const rangeIndex = rangeIndexByNode.get(rangeKey(chunk.chunkOrdinal, glbRange.node));
     if (rangeIndex === undefined) return `lighting-node-range-unlisted:${glbRange.node}`;
@@ -95,13 +102,10 @@ function placeSectionRanges(chunk: LightmapSectionChunk, primitive: number, rang
       const placed = placeRangeCoordinates(range, span.lowest, span.highest, coordinates, vertexCount);
       if (placed !== null) return placed;
     }
-    if (sunAffect === sunAffected) {
-      sunAffectedNodes.push(range.node);
-      vertexWeights.fill(1, span.lowest, span.highest + 1);
-    }
-    nodeCount += 1;
+    if (sunAffect === sunAffected) sunAffectedNodes.push(range.node);
+    nodeIndexRanges.push({ node: range.node, firstIndex: range.firstIndex, indexCount: range.indexCount, sunAffected: sunAffect === sunAffected });
   }
-  return { sunAffect: { status: "placed", sunAffectedNodes, nodeCount, vertexWeights }, lightmapCoordinates: coordinates };
+  return { sunAffect: { status: "placed", sunAffectedNodes, nodeCount: nodeIndexRanges.length, nodeIndexRanges }, lightmapCoordinates: coordinates };
 }
 
 function planSection(chunk: LightmapSectionChunk, primitive: number, rangeIndexByNode: ReadonlyMap<string, number>, model: TileLightingModel,
@@ -120,12 +124,12 @@ function planSection(chunk: LightmapSectionChunk, primitive: number, rangeIndexB
   if (pagesGap !== null) return { kind: "gap", chunkId, primitive, reason: pagesGap };
   const placed = placeSectionRanges(chunk, primitive, rangeIndexByNode, model, lightmap);
   if (typeof placed === "string") return { kind: "gap", chunkId, primitive, reason: placed };
-  const { sunAffectedNodes, nodeCount, vertexWeights } = placed.sunAffect;
+  const { sunAffectedNodes, nodeCount, nodeIndexRanges } = placed.sunAffect;
   if (section.translucent && sunAffectedNodes.length > 0 && sunAffectedNodes.length < nodeCount) {
     return { kind: "gap", chunkId, primitive, reason: sortedSectionMixedSunAffectReason };
   }
   return { kind: "lightmapped", chunkId, primitive, lightmapTexture: lightmap, nativeRenderSection, sunAffectedNodes, nodeCount,
-    sunAffectWeights: vertexWeights, lightmapCoordinates: placed.lightmapCoordinates };
+    nodeIndexRanges, lightmapCoordinates: placed.lightmapCoordinates };
 }
 
 export function planLightmapSections(model: TileLightingModel, chunks: readonly LightmapSectionChunk[], textureSource: LightmapTextureSourceLookup): LightmapSectionPlan[] {

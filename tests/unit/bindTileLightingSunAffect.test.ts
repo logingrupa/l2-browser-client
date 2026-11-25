@@ -158,7 +158,7 @@ describe("bindTileLighting sun affect per frame", () => {
         for (const node of visible) stub.visibleNodes.add(node);
         renderAtHour(row.hour);
         const inspection = binding.inspection(), shared = inspection.sections[0]!;
-        expect(boundLightmapPages()).toEqual([`Tile lightmap page ${shared.page}`]);
+        expect(boundLightmapPages(), "the wrapped and raw node sets bind the one page").toEqual([`Tile lightmap page ${shared.page}`, `Tile lightmap page ${shared.page}`]);
         return { page: shared.page, sunAffect: shared.sunAffect, sunAffectedSectionCount: inspection.sunAffectedSectionCount };
       });
       expect(readSlots([sharedSectionSunNode, sharedSectionShelteredNode]))
@@ -168,6 +168,16 @@ describe("bindTileLighting sun affect per frame", () => {
       expect(binding.inspection().sections.map(section => section.sunAffect)).toEqual([true, false, null]);
       binding.dispose();
     });
+
+  it("draws the sun node of a mixed section through the wrapped node set and its sheltered node through the raw one, as two sub-meshes", async () => {
+    const { binding, meshes } = await bindSharedSection(0, null);
+    expect(binding.inspection().sections[0]!.nodeSets).toEqual([{ sunZone: true, cull: "clockwise", sunZoneAmbient: true, nodeCount: 1 },
+      { sunZone: false, cull: "clockwise", sunZoneAmbient: false, nodeCount: 1 }]);
+    expect(meshes[0]!.subMeshes.map(subMesh => [subMesh.materialIndex, subMesh.indexStart, subMesh.indexCount])).toEqual([[0, 0, 3], [1, 3, 3]]);
+    expect(meshes[0]!.material!.getClassName()).toBe("MultiMaterial");
+    expect(meshes[1]!.material!.getClassName()).toBe("ShaderMaterial");
+    binding.dispose();
+  });
 
   it("names the node set the sun choice used: the visibility walk, every node with culling off, or every node without a frame", async () => {
     const stub = visibilityStub(0);

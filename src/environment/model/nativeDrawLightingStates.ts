@@ -18,7 +18,7 @@ const { globalModulationImageDefault, lightmapModulateOperation } = HOURLY_LIGHT
 
 export const nativeDrawLightingStates: Readonly<Record<NativeLitSurface, NativeDrawLightingState>> = {
   bsp: { deviceLighting: false, colourVertex: false, ambientSource: "baked-into-compressed-lightmap-and-sun-zone-tfactor",
-    evidence: "BSP draw 0x10668ac0 calls EnableLighting(0, 0, arg3, lightmap, viewMode == 7, FSphere(0)); the compressed child carries the baked ambient (bsp-compressed-choice), and FBspDrawList::Render 0x1066aa70 wraps a draw whose nodes all have a bSunAffect zone in Transient.ColorModifier0 with Color = GetBSPAmbientColor(hour), a TFACTOR stage 0x1000f210 of MODULATE2X under a non-ColorModifier root (RM-31 bsp-cull-and-colormod.json 7dbad8c7, verified-bsp-cull-and-colormod.md)" },
+    evidence: "BSP draw 0x10668ac0 calls EnableLighting(0, 0, arg3, lightmap, viewMode == 7, FSphere(0)); the compressed child carries the baked ambient (bsp-compressed-choice), and FBspDrawList::Render 0x1066aa70 and 0x1066ae65 wrap per node each node of a bSunAffect zone in Transient.ColorModifier0 with Color = GetBSPAmbientColor(hour), a TFACTOR stage 0x1000f210 of MODULATE2X under a non-ColorModifier root (RM-31 bsp-cull-and-colormod.json 7dbad8c7, verified-bsp-cull-and-colormod.md)" },
   terrain: { deviceLighting: false, colourVertex: true, ambientSource: "baked-into-vertex-colour",
     evidence: "terrain renderer 0x10734190 calls EnableLighting(0, 1, 1, 0, 0, sphere); SetIntensityMap 0x10729bc0 adds TerrainAmbient >> 1 into the vertex colour (d3d-terrain-caller, terrain-vertex-colour)" },
   staticMesh: { deviceLighting: true, colourVertex: true, ambientSource: "render-state-ambient",

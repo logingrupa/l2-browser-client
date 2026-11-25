@@ -22,7 +22,7 @@ import { bindFogUniforms } from "./fogUniforms";
 import { forwardViewDepthExpression } from "./fogViewDepth";
 import {
   bspAmbientUniformName, buildFragmentChain, colourSourceUniformName, hardwareLightDiffuseAttributeName, instanceColourAttributeName, lightmapCoordinatesVaryingName, lightmapSamplerName,
-  litDiffuseVaryingName, samplerUniformName, staticMeshAmbientUniformName, sunAffectAttributeName, sunAffectVaryingName, textureCoordinateRowUName,
+  litDiffuseVaryingName, samplerUniformName, staticMeshAmbientUniformName, textureCoordinateRowUName,
   textureCoordinateRowVName,
 } from "./fragmentChain";
 import type { LoadedNativeMaterial } from "./loadNativeMaterial";
@@ -99,7 +99,7 @@ function sunZoneAmbientOf(bspDraw: BspDrawOptions | undefined): boolean {
   return bspDraw?.colourModifierStage.sunZoneAmbient === true;
 }
 
-function vertexSourceFor(scene: Scene, lighting: MaterialLighting, sunZoneAmbient: boolean): string {
+function vertexSourceFor(scene: Scene, lighting: MaterialLighting): string {
   const lightmapped = isLightmapLighting(lighting), vertexLit = isVertexLighting(lighting);
   return [
     "precision highp float;",
@@ -108,7 +108,6 @@ function vertexSourceFor(scene: Scene, lighting: MaterialLighting, sunZoneAmbien
     ...(lightmapped ? [`attribute vec2 ${lightmapCoordinatesAttribute};`, `varying vec2 ${lightmapCoordinatesVaryingName};`] : []),
     ...(vertexLit ? [`attribute vec4 ${instanceColourAttributeName};`, `attribute vec3 ${hardwareLightDiffuseAttributeName};`, `uniform vec4 ${staticMeshAmbientUniformName};`,
       `varying vec3 ${litDiffuseVaryingName};`] : []),
-    ...(sunZoneAmbient ? [`attribute float ${sunAffectAttributeName};`, `varying float ${sunAffectVaryingName};`] : []),
     "#include<bonesDeclaration>",
     "uniform mat4 world;",
     "uniform mat4 view;",
@@ -122,17 +121,15 @@ function vertexSourceFor(scene: Scene, lighting: MaterialLighting, sunZoneAmbien
     "  ue2TextureCoordinates = uv;",
     ...(lightmapped ? [`  ${lightmapCoordinatesVaryingName} = ${lightmapCoordinatesAttribute};`] : []),
     ...(vertexLit ? [`  ${litDiffuseVaryingName} = clamp(${instanceColourAttributeName}.rgb + ${staticMeshAmbientUniformName}.rgb + ${hardwareLightDiffuseAttributeName}, 0.0, 1.0);`] : []),
-    ...(sunZoneAmbient ? [`  ${sunAffectVaryingName} = ${sunAffectAttributeName};`] : []),
     `  ue2ViewDepth = ${forwardViewDepthExpression(scene, "view * ue2WorldPosition")};`,
     "  gl_Position = viewProjection * ue2WorldPosition;",
     "}",
   ].join("\n");
 }
 
-function vertexAttributesFor(lighting: MaterialLighting, sunZoneAmbient: boolean): string[] {
-  const sunAttributes = sunZoneAmbient ? [sunAffectAttributeName] : [];
-  if (isLightmapLighting(lighting)) return ["position", "uv", lightmapCoordinatesAttribute, ...sunAttributes];
-  return isVertexLighting(lighting) ? ["position", "uv", instanceColourAttributeName, hardwareLightDiffuseAttributeName, ...sunAttributes] : ["position", "uv", ...sunAttributes];
+function vertexAttributesFor(lighting: MaterialLighting): string[] {
+  if (isLightmapLighting(lighting)) return ["position", "uv", lightmapCoordinatesAttribute];
+  return isVertexLighting(lighting) ? ["position", "uv", instanceColourAttributeName, hardwareLightDiffuseAttributeName] : ["position", "uv"];
 }
 
 export function applyDrawCullMode(material: Material, cull: DrawCullMode): void {
@@ -172,8 +169,8 @@ export function bspDrawNativeMaterialOf(material: Material | null): NativeMateri
 
 function createDiagnosticMaterial(scene: Scene, loaded: LoadedNativeMaterial, lighting: MaterialLighting, reasons: readonly string[], unportedClass: string | null): NativeMaterial {
   const diagnostic: DiagnosticMaterialRecord = { root: loaded.program.root, unportedClass, reasons: [...reasons] };
-  const material = new ShaderMaterial(`UE2 diagnostic: ${diagnostic.root}`, scene, { vertexSource: vertexSourceFor(scene, "unlit", false), fragmentSource: diagnosticFragmentSource }, {
-    attributes: vertexAttributesFor("unlit", false), uniforms: [...vertexStageUniforms, diagnosticColourUniform], samplers: [],
+  const material = new ShaderMaterial(`UE2 diagnostic: ${diagnostic.root}`, scene, { vertexSource: vertexSourceFor(scene, "unlit"), fragmentSource: diagnosticFragmentSource }, {
+    attributes: vertexAttributesFor("unlit"), uniforms: [...vertexStageUniforms, diagnosticColourUniform], samplers: [],
   });
   material.doNotSerialize = true;
   const diagnosticMetadata: DiagnosticMaterialMetadata = { ue2Diagnostic: diagnostic };
@@ -228,8 +225,8 @@ function createCompiledMaterial(scene: Scene, loaded: LoadedNativeMaterial, plan
   const sunZoneAmbient = sunZoneAmbientOf(bspDraw);
   const chain = buildFragmentChain(plan, lighting, bspDraw?.colourModifierStage ?? null);
   const { textures, gapReasons: textureGapReasons } = createSamplerTextures(scene, loaded, plan);
-  const material = new ShaderMaterial(`UE2 material: ${plan.root}`, scene, { vertexSource: vertexSourceFor(scene, lighting, sunZoneAmbient), fragmentSource: chain.fragmentSource }, {
-    attributes: vertexAttributesFor(lighting, sunZoneAmbient), uniforms: [...vertexStageUniformsFor(lighting), ...chain.uniforms], samplers: [...chain.samplers],
+  const material = new ShaderMaterial(`UE2 material: ${plan.root}`, scene, { vertexSource: vertexSourceFor(scene, lighting), fragmentSource: chain.fragmentSource }, {
+    attributes: vertexAttributesFor(lighting), uniforms: [...vertexStageUniformsFor(lighting), ...chain.uniforms], samplers: [...chain.samplers],
     needAlphaBlending: babylonBlend.alphaMode !== Constants.ALPHA_DISABLE, needAlphaTesting: plan.blend.alphaTest,
   });
   material.doNotSerialize = true;

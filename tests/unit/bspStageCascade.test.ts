@@ -33,7 +33,7 @@ function drawnRgb(plan: CompiledMaterialStagePlan, lighting: LightmapLighting, s
   const source = buildFragmentChain(plan, lighting, stage).fragmentSource, { rgb } = stagedLightmapColourExpression(source);
   const lightmapSample = /texture2D\(ue2Lightmap, [^)]*\)\.rgb/.exec(rgb)![0];
   return [0, 1, 2].map(channel => evaluateGlslChannel(rgb, { [lightmapSample]: example.lightmapRgb[channel]!, "ue2Value0.rgb": example.baseRgb[channel]!,
-    [`${stageColour}.rgb`]: example.bspAmbientRgb[channel]! / byteMaximum, ue2SunAffectWeight: 1 }));
+    [`${stageColour}.rgb`]: example.bspAmbientRgb[channel]! / byteMaximum }));
 }
 
 const textureRoot = () => compiled("Synthetic.Texture", []);

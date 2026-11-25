@@ -11,7 +11,7 @@ import { parseMaterialProgram } from "../../src/materials/ue2/model/materialProg
 import { compileMaterialStagePlan, type CompiledMaterialStagePlan } from "../../src/materials/ue2/model/stagePlan";
 import { BSP_DRAW_CULL_CONSTANTS } from "../../src/scene/world/bspVisibility/core/bspDrawCullMode";
 import {
-  bspAmbientSamplerUnreplayedReason, planBspSectionDraw, renderSectionOutsidePayloadReason, sectionMixedSunCullReason,
+  bspAmbientSamplerUnreplayedReason, planBspSectionDraw, type BspSectionDraw, renderSectionOutsidePayloadReason,
 } from "../../src/scene/world/lighting/bspSectionDraw";
 import type { LightmapSectionPlan } from "../../src/scene/world/lighting/tileLightmapSections";
 import { hourlyEnvironmentAt } from "../support/hourlyLightingInputsFixture";
@@ -48,11 +48,20 @@ const colourModifierUnderFinalBlend = () => loadedProgram("Synthetic.Blend", [re
 const colourModifierRoot = () => loadedProgram("Synthetic.Modifier", [reviewedNode("Synthetic.Modifier", "Engine.ColorModifier", [
   field("Material", nodeReference("Synthetic.Texture")), field("Color", rawStruct("Color", "11223344"), "authored", "raw"), field("RenderTwoSided", false)])]);
 
+const indicesPerNode = 6;
+
 function sectionPlan(nativeRenderSection: number, sunNodes: readonly number[], nodeCount: number): LightmapSectionPlan {
-  const vertexWeights = Float32Array.from({ length: nodeCount * 4 }, (_, vertex) => (sunNodes.includes(Math.floor(vertex / 4)) ? 1 : 0));
+  const nodeIndexRanges = Array.from({ length: nodeCount }, (_, node) => ({ node, firstIndex: node * indicesPerNode, indexCount: indicesPerNode,
+    sunAffected: sunNodes.includes(node) }));
   return { kind: "unlit", chunkId: "chunk", primitive: 0, reason: "section-unlit", nativeRenderSection,
-    sunAffect: { status: "placed", sunAffectedNodes: [...sunNodes], nodeCount, vertexWeights } };
+    sunAffect: { status: "placed", sunAffectedNodes: [...sunNodes], nodeCount, nodeIndexRanges } };
 }
+
+const onlyNodeSet = (draw: BspSectionDraw) => {
+  expect(draw.nodeSets).toHaveLength(1);
+  expect(draw.indexRuns).toEqual([]);
+  return draw.nodeSets[0]!;
+};
 
 const drawOf = (program: ReturnType<typeof loadedProgram>, plan: LightmapSectionPlan) => {
   if (plan.kind === "gap") throw new Error("gap plan");
@@ -63,16 +72,19 @@ const drawOf = (program: ReturnType<typeof loadedProgram>, plan: LightmapSection
 
 describe("BSP section draw (RM-31)", () => {
   it("culls a one-sided section with the scene and draws a PF_TwoSided LMSC section without culling", () => {
-    expect(drawOf(colourModifierRoot(), sectionPlan(0, [], 1))).toMatchObject({ cullsWithScene: true, options: { cull: "clockwise" } });
-    expect(drawOf(colourModifierRoot(), sectionPlan(1, [], 1))).toMatchObject({ cullsWithScene: false, options: { cull: "none" } });
+    expect(onlyNodeSet(drawOf(colourModifierRoot(), sectionPlan(0, [], 1)))).toMatchObject({ cullsWithScene: true, options: { cull: "clockwise" } });
+    expect(onlyNodeSet(drawOf(colourModifierRoot(), sectionPlan(1, [], 1)))).toMatchObject({ cullsWithScene: false, options: { cull: "none" } });
   });
 
   it("wipes a Shader TwoSided when every node is in a sun zone, as the Transient.ColorModifier0 wrapper overwrites it", () => {
-    expect(drawOf(twoSidedShader(), sectionPlan(0, [], 2))).toMatchObject({ sunNodes: "no-node", cullsWithScene: false, sunVertexWeights: null });
+    const sheltered = drawOf(twoSidedShader(), sectionPlan(0, [], 2));
+    expect(sheltered.sunNodes).toBe("no-node");
+    expect(onlyNodeSet(sheltered)).toMatchObject({ sunZone: false, cullsWithScene: false, nodes: [0, 1],
+      options: { colourModifierStage: { sunZoneAmbient: false } } });
     const sunDraw = drawOf(twoSidedShader(), sectionPlan(0, [0, 1], 2));
-    expect(sunDraw).toMatchObject({ sunNodes: "every-node", cullsWithScene: true, options: { colourModifierStage: { modulation: "modulate2x", sunZoneAmbient: true } } });
+    expect(sunDraw).toMatchObject({ sunNodes: "every-node", wrappedSunNodes: [0, 1] });
+    expect(onlyNodeSet(sunDraw)).toMatchObject({ sunZone: true, cullsWithScene: true, options: { colourModifierStage: { modulation: "modulate2x", sunZoneAmbient: true } } });
     expect(sunDraw.reasons).toContain(bspAmbientSamplerUnreplayedReason);
-    expect([...sunDraw.sunVertexWeights!]).toEqual([1, 1, 1, 1, 1, 1, 1, 1]);
   });
 
   it("names the unnamed Shader TwoSided gate bit while a bare Shader section keeps its own TwoSided, not once the wrapper wipes it in every node", () => {
@@ -80,21 +92,33 @@ describe("BSP section draw (RM-31)", () => {
     expect(drawOf(twoSidedShader(), sectionPlan(0, [0, 1], 2)).reasons).not.toContain(shaderTwoSidedGateUnnamedReason);
   });
 
-  it("names a section whose sun and sheltered nodes would cull differently and keeps the unwrapped cull", () => {
-    const mixed = drawOf(twoSidedShader(), sectionPlan(0, [1], 2));
-    expect(mixed).toMatchObject({ sunNodes: "some-nodes", cullsWithScene: false });
-    expect(mixed.reasons).toEqual(expect.arrayContaining([shaderTwoSidedGateUnnamedReason, sectionMixedSunCullReason]));
-    expect([...mixed.sunVertexWeights!]).toEqual([0, 0, 0, 0, 1, 1, 1, 1]);
+  it("splits a mixed section into a wrapped sun-zone node set with the wrapper cull and a raw node set with the raw cull, as 0x1066ae65 does per node", () => {
+    const mixed = drawOf(twoSidedShader(), sectionPlan(0, [1, 2], 4));
+    expect(mixed.sunNodes).toBe("some-nodes");
+    expect(mixed.nodeSets).toMatchObject([
+      { sunZone: true, cullsWithScene: true, nodes: [1, 2], options: { cull: "clockwise", colourModifierStage: { sunZoneAmbient: true } } },
+      { sunZone: false, cullsWithScene: false, nodes: [0, 3], options: { cull: "none", colourModifierStage: { sunZoneAmbient: false } } }]);
+    expect(mixed.indexRuns).toEqual([{ nodeSet: 1, firstIndex: 0, indexCount: 6 }, { nodeSet: 0, firstIndex: 6, indexCount: 12 },
+      { nodeSet: 1, firstIndex: 18, indexCount: 6 }]);
+    expect(mixed.reasons).toEqual(expect.arrayContaining([shaderTwoSidedGateUnnamedReason, bspAmbientSamplerUnreplayedReason]));
+  });
+
+  it("splits a mixed ColorModifier-rooted section into node sets that differ only in cull, with no wrapper stage", () => {
+    const mixed = drawOf(colourModifierRoot(), sectionPlan(0, [0], 2));
+    expect(mixed.nodeSets.map(set => [set.sunZone, set.options.colourModifierStage])).toEqual([[true, { modulation: "modulate", sunZoneAmbient: false }],
+      [false, { modulation: "modulate", sunZoneAmbient: false }]]);
+    expect(mixed.wrappedSunNodes).toEqual([]);
   });
 
   it("keeps a ColorModifier root at its own colour and 1x in a sun zone, with no wrapper stage", () => {
-    expect(drawOf(colourModifierRoot(), sectionPlan(0, [0], 1))).toMatchObject({ sunVertexWeights: null,
-      options: { colourModifierStage: { modulation: "modulate", sunZoneAmbient: false } } });
+    const sunZone = drawOf(colourModifierRoot(), sectionPlan(0, [0], 1));
+    expect(onlyNodeSet(sunZone)).toMatchObject({ sunZone: true, options: { colourModifierStage: { modulation: "modulate", sunZoneAmbient: false } } });
+    expect(sunZone.wrappedSunNodes).toEqual([]);
   });
 
   it("doubles an authored ColorModifier stage under a FinalBlend root in any zone and names no stage order, since RM-33 draws it after the lightmap", () => {
     const authored = drawOf(colourModifierUnderFinalBlend(), sectionPlan(0, [], 1));
-    expect(authored).toMatchObject({ sunVertexWeights: null, options: { colourModifierStage: { modulation: "modulate2x", sunZoneAmbient: false } } });
+    expect(onlyNodeSet(authored)).toMatchObject({ options: { colourModifierStage: { modulation: "modulate2x", sunZoneAmbient: false } } });
     expect(authored.reasons).toEqual(["d3d-device-live-state"]);
   });
 
@@ -114,7 +138,7 @@ describe("BSP section draw (RM-31)", () => {
       const { loaded, plan } = textureRoot();
       const draw = drawOf(textureRoot(), sectionPlan(0, [0], 1));
       return createNativeMaterial(scene, { ...loaded, plan, texturePixels: new Map([[image.sha256, { width: 1, height: 1, rgba: new Uint8Array(4) }]]) },
-        { sessionSeed: 1, lighting: "lightmap-modulate2x", bspDraw: draw.options });
+        { sessionSeed: 1, lighting: "lightmap-modulate2x", bspDraw: onlyNodeSet(draw).options });
     };
     const drawnWrapperFactor = (native: ReturnType<typeof wrappedMaterial>, ambientRgb: readonly [number, number, number] | null) => {
       const writes = vi.spyOn(native.material, "setColor4");

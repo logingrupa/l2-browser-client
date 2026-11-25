@@ -31,8 +31,6 @@ export const instanceColourAttributeName = "ue2InstanceColour";
 export const hardwareLightDiffuseAttributeName = "ue2HardwareLightDiffuse";
 export const staticMeshAmbientUniformName = "ue2StaticMeshAmbient";
 export const litDiffuseVaryingName = "ue2LitDiffuse";
-export const sunAffectAttributeName = "ue2SunAffect";
-export const sunAffectVaryingName = "ue2SunAffectWeight";
 export const bspAmbientUniformName = "ue2BspAmbient";
 
 const maskChannelSwizzle = { red: "r", green: "g", blue: "b", alpha: "a" } as const;
@@ -154,19 +152,14 @@ function emitModulate(builder: ChainBuilder, expression: Extract<ColourExpressio
   return declare(builder, `vec4(${input}.rgb * ${colour}.rgb, ${input}.a * ${colour}.a)`);
 }
 
-function colourModifierStageFactor(stageColour: string, bspStage: BspColourModifierStage, sunZoneWrapper: boolean): string {
-  const factor = `${stageColour}.rgb * ${glslFloat(colourModifierStageScale[bspStage.modulation])}`;
-  return sunZoneWrapper ? `mix(vec3(1.0), ${factor}, ${sunAffectVaryingName})` : factor;
-}
-
 function emitBspStages(builder: ChainBuilder, expression: ColourExpression, usesDiffuseAlpha: boolean, lighting: MaterialLighting,
   bspStage: BspColourModifierStage): string {
   const authoredColourModifier = expression.kind === "modulate";
   const base = emitExpression(builder, authoredColourModifier ? expression.input : expression, usesDiffuseAlpha);
   const stageColour = authoredColourModifier ? colourSourceUniformName(expression.colourSourceIndex) : bspStage.sunZoneAmbient ? bspAmbientUniformName : null;
   if (stageColour === null) return declare(builder, `vec4(${litColour(base, lighting)}, ${base}.a)`);
-  const factor = colourModifierStageFactor(stageColour, bspStage, !authoredColourModifier);
-  return declare(builder, `vec4(clamp(clamp(${litColour(base, lighting)}, 0.0, 1.0) * ${factor}, 0.0, 1.0), ${base}.a * ${stageColour}.a)`);
+  const scale = glslFloat(colourModifierStageScale[bspStage.modulation]);
+  return declare(builder, `vec4(clamp(clamp(${litColour(base, lighting)}, 0.0, 1.0) * ${stageColour}.rgb * ${scale}, 0.0, 1.0), ${base}.a * ${stageColour}.a)`);
 }
 
 const lightmapOperationScale = {
@@ -247,7 +240,6 @@ export function buildFragmentChain(plan: CompiledMaterialStagePlan, lighting: Ma
     "varying float ue2ViewDepth;",
     ...(isLightmapLighting(lighting) ? [`varying vec2 ${lightmapCoordinatesVaryingName};`] : []),
     ...(isVertexLighting(lighting) ? [`varying vec3 ${litDiffuseVaryingName};`] : []),
-    ...(sunZoneAmbient ? [`varying float ${sunAffectVaryingName};`] : []),
     ...samplers.map(name => `uniform sampler2D ${name};`),
     ...coordinateRows.map(name => `uniform vec3 ${name};`),
     ...colourUniforms.map(name => `uniform vec4 ${name};`),

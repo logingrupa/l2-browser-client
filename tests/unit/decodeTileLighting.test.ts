@@ -5,7 +5,6 @@ import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { Scene } from "@babylonjs/core/scene";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { hourlyEnvironmentAt } from "../support/hourlyLightingInputsFixture";
-import { sunAffectAttributeName } from "../../src/materials/ue2/babylon/fragmentChain";
 import {
   bspAmbientSamplerUnreplayedReason,
 } from "../../src/scene/world/lighting/bspSectionDraw";
@@ -155,14 +154,16 @@ describe("planLightmapSections", () => {
     expect(Array.from(sunAffected?.kind === "lightmapped" ? sunAffected.lightmapCoordinates : [])).toEqual([0.25, 0.5, 0.75, 0.5, 0.75, 0.75, 0.25, 0.75]);
     expect(sheltered).toMatchObject({ kind: "lightmapped", lightmapTexture: 1, nativeRenderSection: 1, sunAffectedNodes: [] });
     expect(unlit).toEqual({ kind: "unlit", chunkId: "chunk-0-0", primitive: 2, reason: "section-unlit", nativeRenderSection: 2,
-      sunAffect: { status: "placed", sunAffectedNodes: [], nodeCount: 1, vertexWeights: new Float32Array(3) } });
+      sunAffect: { status: "placed", sunAffectedNodes: [], nodeCount: 1, nodeIndexRanges: [{ node: 12, firstIndex: 0, indexCount: 3, sunAffected: false }] } });
   });
 
-  it("weights the vertices of sun-affected node ranges 1 for the BSPAmbient wrapper, on unlit sections too", () => {
+  it("lists the index range and sun affect of each node range for the per-node BSPAmbient wrapper, on unlit sections too", () => {
     const allSun = decoded(replaceArray(tileLightingArrays(), "LMNR.sunAffect", [1, 0, 1]));
     const [sunAffected, sheltered, unlit] = planSectionsWithoutComposition(allSun, [plainChunk()]);
-    expect([sunAffected, sheltered].map(plan => (plan?.kind === "lightmapped" ? [...plan.sunAffectWeights] : null))).toEqual([[1, 1, 1, 1], [0, 0, 0]]);
-    expect(unlit).toMatchObject({ kind: "unlit", sunAffect: { status: "placed", sunAffectedNodes: [12], nodeCount: 1, vertexWeights: new Float32Array([1, 1, 1]) } });
+    expect([sunAffected, sheltered].map(plan => (plan?.kind === "lightmapped" ? plan.nodeIndexRanges : null))).toEqual([
+      [{ node: 10, firstIndex: 0, indexCount: 6, sunAffected: true }], [{ node: 11, firstIndex: 0, indexCount: 3, sunAffected: false }]]);
+    expect(unlit).toMatchObject({ kind: "unlit", sunAffect: { status: "placed", sunAffectedNodes: [12], nodeCount: 1,
+      nodeIndexRanges: [{ node: 12, firstIndex: 0, indexCount: 3, sunAffected: true }] } });
   });
 
   it("lists the sun-affected nodes of each section from the LMNR row of each node range", () => {
@@ -217,13 +218,11 @@ describe("bindTileLighting", () => {
     expect(binding.inspection().sections.map(section => [section.sunAffect, section.colourOperation?.operation ?? null, section.reasons])).toEqual([
       [true, "global-modulation", ["d3d-device-live-state", bspAmbientSamplerUnreplayedReason]],
       [false, "global-modulation", ["d3d-device-live-state"]], [null, null, ["section-unlit"]]]);
-    expect(binding.inspection().sections.map(section => [section.sunNodes, section.sunZoneAmbient, section.nativeRenderSection]))
-      .toEqual([["every-node", true, 0], ["no-node", false, 1], [null, false, 2]]);
+    expect(binding.inspection().sections.map(section => [section.sunNodes, section.nodeSets.map(set => [set.sunZone, set.sunZoneAmbient]), section.nativeRenderSection]))
+      .toEqual([["every-node", [[true, true]], 0], ["no-node", [[false, false]], 1], [null, [], 2]]);
     expect(binding.inspection().sections.map(section => [section.nodeCount, section.sunAffectedNodeCount, section.sectionPolyFlags]))
       .toEqual([[1, 1, 0], [1, 0, 0], [1, 0, 0]]);
     expect(binding.inspection().wrappedSunNodesInFrame).toBe(1);
-    expect(meshes[0]!.getVerticesData(sunAffectAttributeName)).toEqual(new Float32Array([1, 1, 1, 1]));
-    expect(meshes[1]!.getVerticesData(sunAffectAttributeName)).toBeNull();
     expect(binding.inspection().lightmapHourGap).toBeNull();
     const boundLightmapPages = () => meshes[0]!.material!.getActiveTextures().map(texture => texture.name).filter(name => name.startsWith("Tile lightmap page"));
     expect(boundLightmapPages()).toEqual(["Tile lightmap page 4"]);

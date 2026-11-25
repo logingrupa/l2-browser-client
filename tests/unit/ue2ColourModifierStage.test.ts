@@ -66,8 +66,8 @@ describe("the ColorModifier constant-colour stage (RM-31 0x1000f210)", () => {
     expect(rootChainHoldsColourModifier(texture)).toBe(false);
     const source = buildFragmentChain(texture, "lightmap-modulate2x", { modulation: "modulate2x", sunZoneAmbient: true }).fragmentSource;
     expect(source).toContain("uniform vec4 ue2BspAmbient;");
-    expect(source).toContain("varying float ue2SunAffectWeight;");
-    expect(source).toMatch(/clamp\(clamp\(ue2Value0\.rgb \* 2\.0 \* texture2D\(ue2Lightmap, [^;]*\.rgb, 0\.0, 1\.0\) \* mix\(vec3\(1\.0\), ue2BspAmbient\.rgb \* 2\.0, ue2SunAffectWeight\), 0\.0, 1\.0\), ue2Value0\.a \* ue2BspAmbient\.a\)/);
+    expect(source).not.toContain("ue2SunAffect");
+    expect(source).toMatch(/clamp\(clamp\(ue2Value0\.rgb \* 2\.0 \* texture2D\(ue2Lightmap, [^;]*\.rgb, 0\.0, 1\.0\) \* ue2BspAmbient\.rgb \* 2\.0, 0\.0, 1\.0\), ue2Value0\.a \* ue2BspAmbient\.a\)/);
     expect(buildFragmentChain(texture, "lightmap-modulate2x", null).fragmentSource).not.toContain("ue2BspAmbient");
   });
 });
