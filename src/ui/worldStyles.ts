@@ -71,7 +71,7 @@ export const worldStyles = String.raw`
 .world-interface[data-dev-sheet-mode="bottom"][data-dev-sheet-open] .dev-sheet-toggle { min-height: 44px; gap: 1px; padding: 3px 2px; flex-basis: 52px; font-size: 10.5px; }
 .world-interface[data-dev-sheet-mode="side"]:is([data-dev-sheet="overlay"], [data-dev-sheet="pinned"]) { padding-right: calc(var(--dev-sheet-width, 380px) + 12px); }
 .entity-labels { position: fixed; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }
-.entity-label { position: absolute; transform: translate(-50%, -100%); min-height: 44px; min-width: 70px; border: 0; background: transparent; padding: 10px 7px 4px; pointer-events: auto; font: 11px/1.2 "Segoe UI", sans-serif; color: #fff4d8; text-shadow: 0 1px 2px #101715, 1px 0 3px #101715; white-space: nowrap; }
+.entity-label { position: absolute; left: 0; top: 0; transform: translate(-50%, -100%); min-height: 44px; min-width: 70px; border: 0; background: transparent; padding: 10px 7px 4px; pointer-events: auto; font: 11px/1.2 "Segoe UI", sans-serif; color: #fff4d8; text-shadow: 0 1px 2px #101715, 1px 0 3px #101715; white-space: nowrap; }
 .entity-label > span:first-child { background: rgb(24 28 26 / 80%); padding: 1px 4px; }
 .entity-label[hidden] { display: none; }
 .entity-label[aria-pressed="true"] { color: #ffe3a5; }
