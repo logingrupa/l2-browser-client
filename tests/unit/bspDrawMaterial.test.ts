@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Scene } from "@babylonjs/core/scene";
-import { createNativeMaterial, type BspDrawOptions } from "../../src/materials/ue2/babylon/material";
+import { bspDrawNativeMaterialOf, createNativeMaterial, type BspDrawOptions } from "../../src/materials/ue2/babylon/material";
 import { parseMaterialProgram } from "../../src/materials/ue2/model/materialProgram";
 import { compileMaterialStagePlan } from "../../src/materials/ue2/model/stagePlan";
 import { programOf, swatchTextureNode, swatchTexturePng, textureImageFor } from "../support/materialProgramFixture";
@@ -44,6 +44,14 @@ describe("a BSP draw material", () => {
     expect(() => native.setDrawCull("none")).toThrow(/without a BSP draw/);
     expect(() => native.setBspAmbient([1, 2, 3])).toThrow(/no sun-zone ambient stage/);
     expect(native.inspect().bspDraw).toBeNull();
+    expect(bspDrawNativeMaterialOf(native.material)).toBeNull();
+    native.dispose();
+  });
+
+  it("lets the Babylon material of a BSP draw lead back to the native controls that drew it", () => {
+    const native = build({ cull: "clockwise", colourModifierStage: stage });
+    expect(bspDrawNativeMaterialOf(native.material)).toBe(native);
+    expect(bspDrawNativeMaterialOf(null)).toBeNull();
     native.dispose();
   });
 });

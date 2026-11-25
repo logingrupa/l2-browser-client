@@ -37,6 +37,7 @@ import type { WorldEnvironment, WorldEnvironmentInspection } from "./worldEnviro
 import type { NativeSliceCameraPose } from "./nativeSliceCameraPose";
 import type { DiagnosticMaterialRecord } from "../materials/ue2/babylon/material";
 import { visibleDiagnosticMaterials } from "../materials/ue2/babylon/visibleDiagnosticMaterials";
+import type { FrameVariant, FrameVariantCapture } from "./frameVariantProbe";
 
 export interface NativeSliceDiagnosticInputs {
   scene: Scene;
@@ -125,6 +126,17 @@ export function attachNativeSliceDiagnostics(inputs: NativeSliceDiagnosticInputs
       if (!enabled) audio.mixer.detachGestureUnlock(); else inputs.addRelease(audio.mixer.attachGestureUnlock(window));
       audio.worldAudio.music?.setEnabled(enabled); audio.worldAudio.ambience?.setEnabled(enabled);
     },
+    async captureFrameVariants(variants: readonly FrameVariant[]) {
+      if (inputs.isDisposed()) throw new Error("The native world is disposed.");
+      const module = await import("./frameVariantProbe");
+      if (inputs.isDisposed()) throw new Error("The native world was disposed while loading the frame variant probe.");
+      return module.captureFrameVariants(scene, variants);
+    },
+    setTileCulling(enabled: boolean) {
+      const tileVisibility = world.section?.tileVisibility;
+      if (!tileVisibility) throw new Error("The native tile has no BSP visibility binding.");
+      tileVisibility.setCulling(enabled);
+    },
     frameFlame: inputs.frameFlame,
     setCameraPose: inputs.setCameraPose,
     collisionSurfaceHeightsAt: (x: number, z: number) => inputs.movement.collisionSurfaceHeightsAt(x, z),
@@ -175,4 +187,4 @@ declare global { interface Window { __nativeSlice?: { snapshot(): { entities: Re
   world?: (ReturnType<NativeSection["inspection"]> & { manifestSha256: string; sourceSpawn: number[]; nativeLocationMatch: string; collision: string;
     walkTrace: MovementWalkTrace | null }) | null;
   fps?: number; camera?: { target: number[]; alpha: number; beta: number; radius: number;
-    lowerRadiusLimit: number | null; upperRadiusLimit: number | null; lowerBetaLimit: number | null; upperBetaLimit: number | null } }; dispatch: NativeSliceAdapter["dispatch"]; performance(): Promise<ReturnType<typeof createWorldPerformanceProbe>>; captureAudio?(): MediaStream | null; setWorldAudioEnabled?(enabled: boolean): void; setFlameReplay?(time: NativeFlameReplayTime): void; frameFlame?(placementId: string): void; setCameraPose?(pose: NativeSliceCameraPose): void; collisionSurfaceHeightsAt?(x: number, z: number): number[]; interactDoor?(id: string): void } } }
+    lowerRadiusLimit: number | null; upperRadiusLimit: number | null; lowerBetaLimit: number | null; upperBetaLimit: number | null } }; dispatch: NativeSliceAdapter["dispatch"]; performance(): Promise<ReturnType<typeof createWorldPerformanceProbe>>; captureAudio?(): MediaStream | null; captureFrameVariants?(variants: readonly FrameVariant[]): Promise<FrameVariantCapture[]>; setTileCulling?(enabled: boolean): void; setWorldAudioEnabled?(enabled: boolean): void; setFlameReplay?(time: NativeFlameReplayTime): void; frameFlame?(placementId: string): void; setCameraPose?(pose: NativeSliceCameraPose): void; collisionSurfaceHeightsAt?(x: number, z: number): number[]; interactDoor?(id: string): void } } }

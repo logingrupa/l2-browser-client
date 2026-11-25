@@ -158,6 +158,15 @@ export interface DiagnosticMaterialMetadata {
   readonly ue2Diagnostic: DiagnosticMaterialRecord;
 }
 
+export interface BspDrawMaterialMetadata {
+  readonly ue2BspDraw: NativeMaterial;
+}
+
+export function bspDrawNativeMaterialOf(material: Material | null): NativeMaterial | null {
+  const metadata: unknown = material?.metadata;
+  return typeof metadata === "object" && metadata !== null && "ue2BspDraw" in metadata ? (metadata as BspDrawMaterialMetadata).ue2BspDraw : null;
+}
+
 function createDiagnosticMaterial(scene: Scene, loaded: LoadedNativeMaterial, lighting: MaterialLighting, reasons: readonly string[], unportedClass: string | null): NativeMaterial {
   const diagnostic: DiagnosticMaterialRecord = { root: loaded.program.root, unportedClass, reasons: [...reasons] };
   const material = new ShaderMaterial(`UE2 diagnostic: ${diagnostic.root}`, scene, { vertexSource: vertexSourceFor(scene, "unlit", false), fragmentSource: diagnosticFragmentSource }, {
@@ -231,7 +240,7 @@ function createCompiledMaterial(scene: Scene, loaded: LoadedNativeMaterial, plan
   if (sunZoneAmbient) material.setColor4(bspAmbientUniformName, new Color4(0, 0, 0, 0));
   const rgbByColourSourceIndex = new Map<number, ColourUnitsRgb>();
   const { status: _status, ...blendRecord } = plan.blend;
-  return {
+  const nativeMaterial: NativeMaterial = {
     material,
     update: uniforms => {
       const evaluated = evaluateMaterialFrame(loaded.program, plan, uniforms.levelSeconds, jitterStream);
@@ -278,6 +287,11 @@ function createCompiledMaterial(scene: Scene, loaded: LoadedNativeMaterial, plan
       for (const frames of textures) for (const texture of frames) texture.dispose();
     },
   };
+  if (bspDraw !== undefined) {
+    const metadata: BspDrawMaterialMetadata = { ue2BspDraw: nativeMaterial };
+    material.metadata = metadata;
+  }
+  return nativeMaterial;
 }
 
 export function createNativeMaterial(scene: Scene, loaded: LoadedNativeMaterial, options: NativeMaterialOptions): NativeMaterial {
