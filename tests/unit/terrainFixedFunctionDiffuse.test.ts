@@ -10,7 +10,8 @@ import { terrainSectorVertexCount, terrainSectorVerticesPerAxis } from "../../sr
 import { terrainHourlyColour, terrainIntensitySampleIndex, terrainVertexColour, truncatedTerrainIntensity } from "../../src/environment/model/terrainVertexLighting";
 import { decodeTileLighting } from "../../src/scene/world/lighting/decodeTileLighting";
 import { buildTerrainSectorStaticBases } from "../../src/scene/world/lighting/terrainSectorStaticBases";
-import { gatherTerrainGroupLights, terrainSectorGroup } from "../../src/scene/world/lighting/terrainSectorGroupLights";
+import { gatherTerrainGroupLights } from "../../src/scene/world/lighting/terrainSectorGroupLights";
+import { refreshedTerrainSectorGroup } from "../support/refreshedTerrainSectorGroup";
 import { terrainStaticLightResolver } from "../../src/scene/world/lighting/terrainStaticLights";
 import { hourlyEnvironmentAt, terrainMapEdge } from "../support/hourlyLightingInputsFixture";
 import {
@@ -114,7 +115,7 @@ describe("DB-22 terrain fixed-function DIFFUSE", () => {
 
   it("reproduces the six live 20_21 TerrainSector20 DIFFUSE values at f32 hour ae476541 from our COLOR0 and the sector group", () => {
     const colour0 = our20_21Colour0AtLiveHour();
-    const group = terrainSectorGroup(gatherTerrainGroupLights(converterLightRecords(converter)),
+    const group = refreshedTerrainSectorGroup(gatherTerrainGroupLights(converterLightRecords(converter)),
       { min: float32ListFromHex(converter.worldBoxF32Hex.slice(0, 3).join("")) as unknown as NativeVector3,
         max: float32ListFromHex(converter.worldBoxF32Hex.slice(3).join("")) as unknown as NativeVector3 }, () => ({ status: "unresolved", reason: "unused" }));
     if (group.status !== "resolved") throw new Error(group.reason);

@@ -70,8 +70,9 @@ describe("terrain vertex colour source", () => {
     expect(source.revision).toBe(1);
     expect(source.vertexColourAt(sector20, 176)).toBe(colourAtFirstRevision);
     binding.update(true, () => environment);
-    expect(source.revision).toBe(2);
-    expect(source.vertexColourAt(sector20, 176)).toEqual(colourAtFirstRevision);
+    expect(source.revision).toBe(1);
+    expect(source.vertexColourAt(sector20, 176)).toBe(colourAtFirstRevision);
+    expect(binding.inspection().rebuildCount).toBe(2);
   });
 
   it("counts the vertices an unported light leaves unresolved in its sector status", () => {

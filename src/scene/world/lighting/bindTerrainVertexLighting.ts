@@ -12,15 +12,16 @@ import type { TerrainIntensityMaps } from "./decodeHourlyLightingInputs";
 import type { TerrainSectorLightingInputs } from "./decodeTerrainSectorLighting";
 import type { StagedLightingInput } from "./stagedLightingInput";
 import {
-  terrainMeshGroupGap, terrainSectorBoundaryColourSplitReason, writeTerrainMeshDiffuse, type KeyedTerrainMesh, type TerrainSectorGroups,
+  createTerrainMeshDiffuseWrites, terrainMeshGroupGap, terrainSectorBoundaryColourSplitReason, writeTerrainMeshDiffuse, type KeyedTerrainMesh,
 } from "./terrainMeshDiffuse";
 import { terrainMeshSectorVertices } from "./terrainMeshSectorVertices";
-import type { TerrainGroupLightSource } from "./terrainSectorGroupLights";
+import { sameNumberLists } from "./sameNumberLists";
+import type { TerrainGroupLightSource, TerrainSectorGroupRefresh, TerrainSectorGroups } from "./terrainSectorGroupLights";
 import { buildTerrainSectorStaticBases, resolvedStaticBase, type TerrainSectorStaticBases } from "./terrainSectorStaticBases";
 import type { TerrainStaticLightResolver } from "./terrainStaticLights";
 import {
-  createTerrainVertexColourStore, terrainSectorVertexTotal, terrainVertexColourGapSource, terrainVertexColourUnbuiltReason, type TerrainVertexColourSource,
-  type TerrainVertexColourStore,
+  createTerrainVertexColourStore, terrainIntensityLevels, terrainSectorVertexTotal, terrainVertexColourGapSource, terrainVertexColourUnbuiltReason, type TerrainIntensityBlend,
+  type TerrainVertexColourSource, type TerrainVertexColourStore,
 } from "./terrainVertexColourSource";
 
 export interface TerrainVertexLightingProbe {
@@ -86,27 +87,34 @@ interface KeyedTerrainChunk {
   readonly meshGaps: readonly string[];
 }
 
-interface LatchedTerrainLighting {
-  readonly hour: number;
-  readonly mapBlend: HourlyKeyBlend;
+interface LatchedTerrainLighting extends TerrainIntensityBlend {
+  hour: number;
+  mapBlend: HourlyKeyBlend;
+  ambient: RgbBytes;
+  light: NativePlane;
+  previousMap: Uint8Array;
+  nextMap: Uint8Array;
+  weight: number;
+}
+
+interface HourlyColourTable {
   readonly ambient: RgbBytes;
   readonly light: NativePlane;
-  readonly intensityAtSample: (sampleIndex: number) => number;
+  readonly hourly: readonly BgraBytes[];
 }
 
 interface BoundTerrainColours {
   readonly maps: TerrainIntensityMaps;
-  readonly sectorLighting: TerrainSectorLightingInputs;
   readonly staticBases: TerrainSectorStaticBases;
   readonly staticBase: TerrainStaticBaseInspection;
   readonly store: TerrainVertexColourStore;
+  readonly groupLights: TerrainSectorGroupRefresh;
 }
 
 export const terrainProbeSample = { column: 134, row: 129, source: "DB-7 claim audit terrain sample 20_21 TerrainSector136 vertex global (134,129)" } as const;
 const terrainIntensityMapsEmptyReason = "terrain-intensity-maps-empty";
 const terrainIntensityMapWidthUnportedPrefix = "terrain-intensity-map-size-unported:";
 const terrainMeshNotEditablePrefix = "terrain-mesh-not-editable:";
-const intensityLevels = 256;
 const colourChannels = 4;
 const { terrainIntensityMapWidth } = HOURLY_LIGHTING_CONSTANTS;
 const probeOwner = terrainSectorVertexOfQuadCorner(terrainProbeSample.column, terrainProbeSample.row, terrainProbeSample.column, terrainProbeSample.row);
@@ -133,15 +141,19 @@ function staticBaseInspection(inputs: TerrainSectorLightingInputs, staticBases: 
   return { litVertexCount: litSectors.reduce((sum, sector) => sum + sector.litVertices.length, 0), litSectorCount: litSectors.length, unresolvedVertexCounts };
 }
 
-function latchTerrainLighting(maps: TerrainIntensityMaps, environment: HourlyEnvironmentLighting): { latched: LatchedTerrainLighting; hourly: BgraBytes[] } | string {
-  const { terrainAmbient, terrainLight, hour } = environment;
-  if (terrainAmbient.status !== "resolved") return terrainAmbient.reason;
-  if (terrainLight.status !== "resolved") return terrainLight.reason;
-  const hourly = Array.from({ length: intensityLevels }, (_, intensity) => terrainHourlyColour(terrainLight.value, intensity, terrainAmbient.value));
+function hourlyColourTable(previous: HourlyColourTable | null, light: NativePlane, ambient: RgbBytes): HourlyColourTable {
+  if (previous !== null && sameNumberLists(previous.light, light) && sameNumberLists(previous.ambient, ambient)) return previous;
+  return { ambient, light, hourly: Array.from({ length: terrainIntensityLevels }, (_, intensity) => terrainHourlyColour(light, intensity, ambient)) };
+}
+
+function latchTerrainLighting(latched: LatchedTerrainLighting | null, maps: TerrainIntensityMaps, hour: number, ambient: RgbBytes, light: NativePlane):
+  LatchedTerrainLighting {
   const mapBlend = terrainIntensityMapBlend(maps.times, hour);
   const previousMap = maps.maps[mapBlend.index]!, nextMap = maps.maps[mapBlend.nextIndex]!;
-  const intensityAtSample = (sampleIndex: number) => truncatedTerrainIntensity(previousMap, nextMap, sampleIndex, mapBlend.weight);
-  return { latched: { hour, mapBlend, ambient: terrainAmbient.value, light: terrainLight.value, intensityAtSample }, hourly };
+  if (latched === null) return { hour, mapBlend, ambient, light, previousMap, nextMap, weight: mapBlend.weight };
+  latched.hour = hour; latched.mapBlend = mapBlend; latched.ambient = ambient; latched.light = light;
+  latched.previousMap = previousMap; latched.nextMap = nextMap; latched.weight = mapBlend.weight;
+  return latched;
 }
 
 function meshColourabilityGap(firstOwners: Int32Array, ownerStarts: Int32Array, owners: Int32Array, staticBases: TerrainSectorStaticBases): string | null {
@@ -165,7 +177,8 @@ function keyTerrainMesh(mesh: AbstractMesh, staticBases: TerrainSectorStaticBase
   if (keyed.status === "gap") return keyed.reason;
   const firstOwners = Int32Array.from({ length: vertexCount }, (_, vertex) => keyed.ownerSectorVertices[keyed.ownerStarts[vertex]!]!);
   const gap = meshColourabilityGap(firstOwners, keyed.ownerStarts, keyed.ownerSectorVertices, staticBases);
-  return gap ?? { mesh, ownerStarts: keyed.ownerStarts, owners: keyed.ownerSectorVertices, firstOwners, colours: new Float32Array(vertexCount * colourChannels) };
+  return gap ?? { mesh, ownerStarts: keyed.ownerStarts, owners: keyed.ownerSectorVertices, firstOwners, colours: new Float32Array(vertexCount * colourChannels),
+    diffuseWrites: createTerrainMeshDiffuseWrites(vertexCount) };
 }
 
 function groupLightInspection(source: TerrainGroupLightSource, groups: TerrainSectorGroups): TerrainGroupLightInspection {
@@ -184,8 +197,8 @@ function bindTerrainColours(inputs: TerrainVertexLightingInputs): BoundTerrainCo
   if (typeof maps === "string") return maps;
   if (inputs.sectorLighting.status !== "staged") return inputs.sectorLighting.reason;
   const staticBases = buildTerrainSectorStaticBases(inputs.sectorLighting.value, maps.times.length, inputs.resolveLight);
-  return { maps, sectorLighting: inputs.sectorLighting.value, staticBases, staticBase: staticBaseInspection(inputs.sectorLighting.value, staticBases),
-    store: createTerrainVertexColourStore(staticBases) };
+  return { maps, staticBases, staticBase: staticBaseInspection(inputs.sectorLighting.value, staticBases), store: createTerrainVertexColourStore(staticBases),
+    groupLights: inputs.groupLights.bindSectors(inputs.sectorLighting.value.sectors.map(sector => sector.worldBox)) };
 }
 
 export function bindTerrainVertexLighting(inputs: TerrainVertexLightingInputs): TerrainVertexLightingBinding {
@@ -196,22 +209,31 @@ export function bindTerrainVertexLighting(inputs: TerrainVertexLightingInputs): 
   const chunks = new Map<string, KeyedTerrainChunk>();
   const meshStates = new WeakMap<AbstractMesh, KeyedTerrainMesh | string>();
   const meshGroupGaps = new WeakMap<KeyedTerrainMesh, string | null>();
-  let latched: LatchedTerrainLighting | null = null, heldReason: string | null = null, rebuildCount = 0, groups: TerrainSectorGroups = [];
-  const writeMeshColours = (keyed: KeyedTerrainMesh, finalBgra: Uint8Array) => {
-    const groupGap = terrainMeshGroupGap(keyed, groups);
-    meshGroupGaps.set(keyed, groupGap);
-    if (groupGap === null) writeTerrainMeshDiffuse(keyed, finalBgra, groups);
+  let latched: LatchedTerrainLighting | null = null, hourlyTable: HourlyColourTable | null = null, heldReason: string | null = null, rebuildCount = 0, rebuildAttempted = false;
+  const groups: TerrainSectorGroups = colours?.groupLights.groups ?? [];
+  const writeMeshColours = (keyed: KeyedTerrainMesh, finalBgra: Uint8Array, groupsChanged: boolean) => {
+    if (groupsChanged || !meshGroupGaps.has(keyed)) meshGroupGaps.set(keyed, terrainMeshGroupGap(keyed, groups));
+    if (meshGroupGaps.get(keyed) === null) writeTerrainMeshDiffuse(keyed, finalBgra, groups);
+  };
+  const hold = (store: TerrainVertexColourStore, reason: string) => {
+    heldReason = reason;
+    store.holdUnbuilt(reason);
   };
   const rebuild = (environment: HourlyEnvironmentLighting) => {
     if (colours === null) return;
-    const latchedNow = latchTerrainLighting(colours.maps, environment);
-    if (typeof latchedNow === "string") { heldReason = latchedNow; colours.store.holdUnbuilt(latchedNow); return; }
-    latched = latchedNow.latched;
+    rebuildAttempted = true;
+    const { terrainAmbient, terrainLight, hour } = environment;
+    if (terrainAmbient.status !== "resolved") { hold(colours.store, terrainAmbient.reason); return; }
+    if (terrainLight.status !== "resolved") { hold(colours.store, terrainLight.reason); return; }
+    hourlyTable = hourlyColourTable(hourlyTable, terrainLight.value, terrainAmbient.value);
+    latched = latchTerrainLighting(latched, colours.maps, hour, terrainAmbient.value, terrainLight.value);
     heldReason = null;
     rebuildCount += 1;
-    colours.store.rebuild(latchedNow.hourly, latched.intensityAtSample);
-    groups = colours.sectorLighting.sectors.map(sector => inputs.groupLights.sectorGroup(sector.worldBox));
-    for (const chunk of chunks.values()) for (const keyed of chunk.keyedMeshes) writeMeshColours(keyed, colours.store.finalBgra);
+    const coloursChanged = colours.store.rebuild(hourlyTable.hourly, latched);
+    const groupsChanged = colours.groupLights.refresh();
+    if (!coloursChanged && !groupsChanged) return;
+    for (const chunk of chunks.values()) for (const keyed of chunk.keyedMeshes) writeMeshColours(keyed, colours.store.finalBgra, groupsChanged);
+    colours.store.advanceRevision();
   };
   const colouredMeshesOf = () => [...chunks.values()].flatMap(chunk => chunk.keyedMeshes).filter(keyed => meshGroupGaps.get(keyed) === null);
   const meshGapCounts = () => {
@@ -224,7 +246,8 @@ export function bindTerrainVertexLighting(inputs: TerrainVertexLightingInputs): 
   };
   const probe = (): TerrainVertexLightingProbe | null => {
     if (colours === null || latched === null) return null;
-    const intensity = latched.intensityAtSample(terrainIntensitySampleIndex(terrainProbeSample.column, terrainProbeSample.row));
+    const sampleIndex = terrainIntensitySampleIndex(terrainProbeSample.column, terrainProbeSample.row);
+    const intensity = truncatedTerrainIntensity(latched.previousMap, latched.nextMap, sampleIndex, latched.weight);
     const start = (probeOwner.sectorIndex * terrainSectorVertexCount + probeOwner.vertexIndex) * colourChannels;
     const bgra = colours.store.finalBgra;
     const colour = colourSource.vertexColourAt(probeOwner.sectorIndex, probeOwner.vertexIndex);
@@ -244,11 +267,11 @@ export function bindTerrainVertexLighting(inputs: TerrainVertexLightingInputs): 
       }
       chunks.set(chunkId, { keyedMeshes, meshGaps });
       if (latched === null) rebuild(environment());
-      else for (const keyed of keyedMeshes) writeMeshColours(keyed, colours.store.finalBgra);
+      else for (const keyed of keyedMeshes) writeMeshColours(keyed, colours.store.finalBgra, false);
     },
     removeChunk(chunkId) { chunks.delete(chunkId); },
     update(lightingDirty, environment) {
-      if (colours !== null && (latched === null || lightingDirty)) rebuild(environment());
+      if (colours !== null && (lightingDirty || !rebuildAttempted)) rebuild(environment());
     },
     meshColourGap(mesh) {
       if (gap !== null) return gap;

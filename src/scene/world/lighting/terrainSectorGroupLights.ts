@@ -13,6 +13,7 @@ import type { TileLightActorRecord } from "./lightmapRebuildActors";
 import {
   allFieldsResolved, readBooleanField, readByteField, readNumberField, readVectorField, type RebuildFieldOwner, type RebuildFieldResult,
 } from "./rebuildFieldReaders";
+import { sameNumberLists } from "./sameNumberLists";
 import { isSeededDynamicLight, resolveStaticMeshHardwareLights, staticMeshHardwareLightColour, type StaticMeshHardwareLight } from "./staticMeshHardwareLights";
 
 export interface TerrainGroupLight extends StaticMeshHardwareLight, TerrainGroupLightCandidate {}
@@ -26,9 +27,11 @@ export interface TerrainSectorGroup {
   readonly records: readonly Direct3dLightRecord[];
 }
 
+export type TerrainSectorGroups = readonly RebuildFieldResult<TerrainSectorGroup>[];
+
 export interface TerrainGroupLightSource {
   readonly candidateCount: number;
-  sectorGroup(worldBox: TerrainSectorWorldBox): RebuildFieldResult<TerrainSectorGroup>;
+  bindSectors(worldBoxes: readonly TerrainSectorWorldBox[]): TerrainSectorGroupRefresh;
 }
 
 export const terrainGroupLightReasons = {
@@ -97,8 +100,29 @@ export function gatherTerrainGroupLights(actors: readonly TileLightActorRecord[]
   });
 }
 
-export function terrainSectorGroup(candidates: readonly TerrainGroupCandidate[], worldBox: TerrainSectorWorldBox,
-  colourOf: (light: TerrainGroupLight) => RebuildFieldResult<NativePlane>): RebuildFieldResult<TerrainSectorGroup> {
+type TerrainGroupLightColourOf = (light: TerrainGroupLight) => RebuildFieldResult<NativePlane>;
+
+interface TerrainSectorGroupSelection {
+  readonly lightExports: readonly number[];
+  readonly lights: readonly TerrainGroupLight[];
+}
+
+interface TerrainGroupLightFill {
+  readonly colour: RebuildFieldResult<NativePlane>;
+  readonly record: RebuildFieldResult<Direct3dLightRecord>;
+}
+
+export interface TerrainSectorGroupBinding {
+  readonly groups: TerrainSectorGroups;
+  refresh(colourOf: TerrainGroupLightColourOf): boolean;
+}
+
+export interface TerrainSectorGroupRefresh {
+  readonly groups: TerrainSectorGroups;
+  refresh(): boolean;
+}
+
+function terrainSectorGroupSelection(candidates: readonly TerrainGroupCandidate[], worldBox: TerrainSectorWorldBox): RebuildFieldResult<TerrainSectorGroupSelection> {
   const resolved: TerrainGroupLight[] = [];
   for (const candidate of candidates) {
     if (candidate.status === "resolved") { resolved.push(candidate.value); continue; }
@@ -106,22 +130,84 @@ export function terrainSectorGroup(candidates: readonly TerrainGroupCandidate[],
   }
   const selection = selectTerrainSectorGroupLights(resolved, worldBox);
   if (selection.reachingCount > groupSlotLimit.value) return { status: "unresolved", reason: terrainGroupLightReasons.actorOrderUnresolved };
-  if (selection.lights.length === 0) return resolvedResult(emptyGroup);
+  return resolvedResult({ lightExports: selection.lights.map(light => light.exportIndex), lights: selection.lights });
+}
+
+function groupLightRecord(light: TerrainGroupLight, colour: RebuildFieldResult<NativePlane>): RebuildFieldResult<Direct3dLightRecord> {
+  if (colour.status !== "resolved") return colour;
+  const fill = fillDirect3dLightRecord({ ...light, colour: colour.value }, terrainColourType.value, capturedOverbrightLighting.value, receiverSphere.value);
+  return fill.status === "filled" ? resolvedResult(fill.record) : { status: "unresolved", reason: terrainGroupLightReasons.zeroProfileUnresolved };
+}
+
+function sameColourResult(first: RebuildFieldResult<NativePlane>, second: RebuildFieldResult<NativePlane>): boolean {
+  if (first.status !== "resolved") return second.status !== "resolved" && first.reason === second.reason;
+  if (second.status !== "resolved") return false;
+  return sameNumberLists(first.value, second.value);
+}
+
+function filledSectorGroup(selection: TerrainSectorGroupSelection, fills: ReadonlyMap<TerrainGroupLight, TerrainGroupLightFill>): RebuildFieldResult<TerrainSectorGroup> {
   const records: Direct3dLightRecord[] = [];
   for (const light of selection.lights) {
-    const colour = colourOf(light);
-    if (colour.status !== "resolved") return colour;
-    const fill = fillDirect3dLightRecord({ ...light, colour: colour.value }, terrainColourType.value, capturedOverbrightLighting.value, receiverSphere.value);
-    if (fill.status !== "filled") return { status: "unresolved", reason: terrainGroupLightReasons.zeroProfileUnresolved };
-    records.push(fill.record);
+    const { record } = fills.get(light)!;
+    if (record.status !== "resolved") return record;
+    records.push(record.value);
   }
-  return resolvedResult({ lightExports: selection.lights.map(light => light.exportIndex), records });
+  return resolvedResult({ lightExports: selection.lightExports, records });
+}
+
+function selectsChangedLight(selection: TerrainSectorGroupSelection, changedLights: ReadonlySet<TerrainGroupLight>): boolean {
+  for (const light of selection.lights) if (changedLights.has(light)) return true;
+  return false;
+}
+
+export function bindTerrainSectorGroups(candidates: readonly TerrainGroupCandidate[], worldBoxes: readonly TerrainSectorWorldBox[]): TerrainSectorGroupBinding {
+  const selections = worldBoxes.map(worldBox => terrainSectorGroupSelection(candidates, worldBox));
+  const boundLights = [...new Set(selections.flatMap(selection => selection.status === "resolved" ? selection.value.lights : []))];
+  const fills = new Map<TerrainGroupLight, TerrainGroupLightFill>();
+  const changedLights = new Set<TerrainGroupLight>();
+  const groups: RebuildFieldResult<TerrainSectorGroup>[] = [];
+  let refreshed = false;
+  return {
+    groups,
+    refresh(colourOf) {
+      changedLights.clear();
+      for (const light of boundLights) {
+        const colour = colourOf(light), previous = fills.get(light);
+        if (previous !== undefined && sameColourResult(previous.colour, colour)) continue;
+        fills.set(light, { colour, record: groupLightRecord(light, colour) });
+        changedLights.add(light);
+      }
+      const firstRefresh = !refreshed;
+      if (!firstRefresh && changedLights.size === 0) return false;
+      refreshed = true;
+      for (let sectorIndex = 0; sectorIndex < selections.length; sectorIndex += 1) {
+        const selection = selections[sectorIndex]!;
+        if (selection.status !== "resolved") { if (firstRefresh) groups[sectorIndex] = selection; continue; }
+        if (selection.value.lights.length === 0) { if (firstRefresh) groups[sectorIndex] = resolvedResult(emptyGroup); continue; }
+        if (firstRefresh || selectsChangedLight(selection.value, changedLights)) groups[sectorIndex] = filledSectorGroup(selection.value, fills);
+      }
+      return true;
+    },
+  };
 }
 
 export function terrainGroupLightSource(actors: readonly TileLightActorRecord[], levelBrightness: RebuildFieldResult<number>,
   environment: () => LightActorColourEnvironment): TerrainGroupLightSource {
   const candidates = gatherTerrainGroupLights(actors);
-  const colourOf = (light: TerrainGroupLight): RebuildFieldResult<NativePlane> => levelBrightness.status === "resolved"
-    ? staticMeshHardwareLightColour(light, levelBrightness.value, environment()) : levelBrightness;
-  return { candidateCount: candidates.length, sectorGroup: worldBox => terrainSectorGroup(candidates, worldBox, colourOf) };
+  let refreshEnvironment: LightActorColourEnvironment | null = null;
+  const colourOf: TerrainGroupLightColourOf = light => {
+    if (levelBrightness.status !== "resolved") return levelBrightness;
+    refreshEnvironment ??= environment();
+    return staticMeshHardwareLightColour(light, levelBrightness.value, refreshEnvironment);
+  };
+  return {
+    candidateCount: candidates.length,
+    bindSectors(worldBoxes) {
+      const binding = bindTerrainSectorGroups(candidates, worldBoxes);
+      return { groups: binding.groups, refresh() {
+        refreshEnvironment = null;
+        return binding.refresh(colourOf);
+      } };
+    },
+  };
 }
