@@ -1,4 +1,4 @@
-import { seamlessIndexTileId, seamlessMapIndexOf, SEAMLESS_TILE_LEVEL_CONSTANTS } from "../../shared/seamlessMapIndex";
+import { integerTowardZero, seamlessIndexTileId, seamlessMapIndexOf, SEAMLESS_TILE_LEVEL_CONSTANTS } from "../../shared/seamlessMapIndex";
 import type { SourcePosition } from "../../world/sourceFrame";
 import { zoneKeyHelper } from "./minimapRadarRouteRecipe";
 import type { NativeMinimapRoute, NativeMinimapRouteZoneKeyRow, NativeMinimapRouteZoneSampler } from "./nativeMinimapRoute";
@@ -34,7 +34,6 @@ const zoneKeyShift = 8;
 const maximumMipDimension = 16384;
 
 const tileScale = SEAMLESS_TILE_LEVEL_CONSTANTS.scale.value;
-const integerTowardZero = (value: number) => Math.trunc(value) + 0;
 
 export function radarZoneTile(sourcePosition: SourcePosition): RadarZoneTile {
   const index = seamlessMapIndexOf(sourcePosition.x, sourcePosition.y, { x: 0, y: 0 });

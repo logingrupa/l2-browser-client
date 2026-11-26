@@ -131,7 +131,7 @@ describe("DB-28 radar at the 20_20 / 21_20 seam (radar.json)", () => {
       const refused = { ...manifest, zoneSampler: { ...(manifest.zoneSampler as Record<string, unknown>), [field]: value } };
       expect(() => parseNativeMinimapRoute(refused), field).toThrow(NativeMinimapRouteError);
     }
-    expect(parseNativeMinimapRoute(manifest).zoneSampler).toMatchObject({ worldOffsetX: 360448, worldOffsetY: 294912, tileSize: 32768, tileBias: 9 });
+    expect(parseNativeMinimapRoute(manifest).zoneSampler).toEqual({ tileSize: 32768, originTileX: 20, originTileY: 18 });
   });
 });
 

@@ -16,15 +16,15 @@ DOCUMENT_FIELDS = {'schemaVersion', 'kind', 'binaries', 'verification', 'radar',
 PINNED_BINARY_PATHS = ('system/interface.u', 'system/nwindow.u', 'system/Core.dll', 'system/engine.dll', 'system/nwindow.dll', 'system/Localization.ini')
 FACTS_NAMES = ('minimapRadar', 'textureFormats', 'zoneSampler')
 ADDRESSED_RULES = (('radar', 'match'), ('textureFormat5', 'getFormatDesc'), ('worldMap', 'initializeMapDisplay'), ('worldMap', 'drawWorldMap'),
-                   ('worldMap', 'getMinimapPosition'), ('zoneSampler', 'sampler'), ('zoneSampler', 'lookup'), ('zoneKey', 'serialize'),
-                   ('zoneKey', 'helper'))
+                   ('worldMap', 'getMinimapPosition'), ('zoneSampler', 'sampler'), ('zoneSampler', 'controllerTick'), ('zoneSampler', 'lookup'),
+                   ('zoneKey', 'serialize'), ('zoneKey', 'helper'))
 RADAR_EVENT_NAMES = ('zoneTitleEvent', 'zoneCodeEvent')
 RADAR_SCRIPT_NAMES = ('onLoad', 'onEvent', 'getLocInfo')
 CASE_FIELDS ={'zoneName', 'texture', 'mapX', 'mapY'}
 DEFAULT_FIELDS = {'texture', 'mapX', 'mapY', 'isGlobal'}
 OPEN_FIELDS = {'id', 'what', 'tileGap', 'scope'}
 PIXEL_CHANNELS = {'R', 'G', 'B', 'A'}
-SAMPLER_INTEGER_FIELDS = ('worldOffsetX', 'worldOffsetY', 'tileSize', 'tileBias', 'originTileX', 'originTileY', 'missingTextureKey')
+SAMPLER_INTEGER_FIELDS = ('worldOffsetX', 'worldOffsetY', 'tileSize', 'tileBias', 'originTileX', 'originTileY')
 PROJECTION_INTEGER_FIELDS = ('offsetX', 'offsetY', 'scaleNumerator', 'scaleDenominator')
 
 

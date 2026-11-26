@@ -51,10 +51,7 @@ export interface NativeMinimapRouteWorldMap {
 }
 
 export interface NativeMinimapRouteZoneSampler {
-  readonly worldOffsetX: number;
-  readonly worldOffsetY: number;
   readonly tileSize: number;
-  readonly tileBias: number;
   readonly originTileX: number;
   readonly originTileY: number;
 }
@@ -165,9 +162,10 @@ function parseZoneSampler(value: unknown): NativeMinimapRouteZoneSampler {
   const sampler = requireRecord(value, "zoneSampler");
   if (sampler.clamp !== false) fail("zoneSampler must state clamp false.");
   const { xOffset, yOffset, scale, bias } = SEAMLESS_TILE_LEVEL_CONSTANTS;
-  return { worldOffsetX: requireSeamlessConstant(sampler.worldOffsetX, "zoneSampler worldOffsetX", xOffset.value),
-    worldOffsetY: requireSeamlessConstant(sampler.worldOffsetY, "zoneSampler worldOffsetY", yOffset.value),
-    tileSize: requireSeamlessConstant(sampler.tileSize, "zoneSampler tileSize", 1 / scale.value), tileBias: requireSeamlessConstant(sampler.tileBias, "zoneSampler tileBias", bias.value),
+  requireSeamlessConstant(sampler.worldOffsetX, "zoneSampler worldOffsetX", xOffset.value);
+  requireSeamlessConstant(sampler.worldOffsetY, "zoneSampler worldOffsetY", yOffset.value);
+  requireSeamlessConstant(sampler.tileBias, "zoneSampler tileBias", bias.value);
+  return { tileSize: requireSeamlessConstant(sampler.tileSize, "zoneSampler tileSize", 1 / scale.value),
     originTileX: requireInteger(sampler.originTileX, "zoneSampler originTileX"), originTileY: requireInteger(sampler.originTileY, "zoneSampler originTileY") };
 }
 

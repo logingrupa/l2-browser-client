@@ -77,6 +77,17 @@ class RecipeReaderTests(unittest.TestCase):
                          ['minimap-join-unresolved:radar-anchor', 'minimap-join-unresolved:zone-title-source', 'minimap-join-unresolved:zone-key-run'])
         self.assertEqual([entry['value'] for entry in document['zoneSampler']['constants']], [32768.0, 1 / 32768])
 
+    def test_the_zone_sampler_records_the_db28_controller_tick_path_and_no_public_helper_missing_texture_key(self):
+        sampler = read_minimap_radar_route_recipe()['document']['zoneSampler']
+        self.assertEqual(sampler['controllerTick']['address'], '0x105d6980')
+        self.assertNotIn('missingTextureKey', sampler)
+        self.assertIn('tileX = T((T(x) + 360448) / 32768 + 9)', sampler['formulas'])
+        self.assertIn('u = T((x - originX) * width / 32768)', sampler['formulas'])
+        self.assertIn('no texture: skip this update', sampler['formulas'])
+        document = recipe_document()
+        del document['zoneSampler']['controllerTick']
+        self.assert_refused(document, 'rule zoneSampler.controllerTick needs its function')
+
     def test_a_repeated_key_or_a_non_finite_number_is_refused(self):
         text = RECIPE_PATH.read_text(encoding='utf-8')
         with self.assertRaisesRegex(MinimapRadarRouteRecipeError, 'repeats a JSON key'):

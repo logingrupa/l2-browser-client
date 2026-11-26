@@ -22,7 +22,6 @@ ROUTE_REASONS = ['minimap-join-unresolved:zone-title-source', 'minimap-join-unre
 
 PACKAGE_SHA256 = '1' * 64
 TABLE_SHA256 = '2' * 64
-FRAME = {'frameMinimumNative': [0.0, 98304.0], 'frameMaximumNative': [32640.0, 130944.0]}
 READABLE_DXT1_SOURCE = {'status': 'readable', 'format': 'DXT1'}
 
 
@@ -107,13 +106,14 @@ def synthetic_sources():
 
 def synthetic_census():
     return minimap_join_census('8' * 64, read_minimap_radar_route_recipe(), synthetic_sources(), list(reversed(synthetic_census_tile_ids())),
-                               {'20_21': FRAME}, [{'windowId': 'MinimapWnd', 'controlNames': ['Minimap']}])
+                               [{'windowId': 'MinimapWnd', 'controlNames': ['Minimap']}])
 
 
 class MinimapJoinCensusTests(unittest.TestCase):
-    def test_the_census_is_schema_2_and_lists_the_route_cases_with_format_and_name_row_counts(self):
+    def test_the_census_is_schema_3_and_lists_the_route_cases_with_format_and_name_row_counts(self):
         census = synthetic_census()
-        self.assertEqual(census['schemaVersion'], 2)
+        self.assertEqual(census['schemaVersion'], 3)
+        self.assertNotIn('tilesWithFrame', census)
         recipe = read_minimap_radar_route_recipe()['document']
         self.assertEqual([case['zoneName'] for case in census['route']['cases']], [case['zoneName'] for case in recipe['radar']['cases']])
         gludio = next(case for case in census['route']['cases'] if case['zoneName'] == 'Town of Gludio')
@@ -141,8 +141,8 @@ class MinimapJoinCensusTests(unittest.TestCase):
         self.assertEqual(sorted(here['zoneIdsByKey'].values()), [[1, 3, 4], [2]])
         self.assertEqual((here['huntingZoneIds'], here['status']), ([4], 'gap'))
         self.assertEqual(census['tileGapReasons'], {'20_21': ['minimap-join-unresolved:zone-key-run']})
-        unframed = next(tile for tile in census['tiles'] if tile['tileId'] == '15_10')
-        self.assertIsNone(unframed['huntingZoneIds'])
+        without_chunk_plan = next(tile for tile in census['tiles'] if tile['tileId'] == '15_10')
+        self.assertEqual(without_chunk_plan['huntingZoneIds'], [])
         self.assertEqual(census['gapReasonCounts']['minimap-join-unresolved:zone-title-source'], 153)
         self.assertEqual(census['statusCounts'], {'gap': 153})
         self.assertEqual(census['gapReasonCounts']['minimap-join-unresolved:zone-key-run'], 1)

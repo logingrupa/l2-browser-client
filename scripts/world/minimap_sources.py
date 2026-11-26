@@ -5,7 +5,6 @@ from native_catalog.tables import decode_table
 from native_store.unit_ledger import process_reference_client_lock
 from reference_client_guard import REFERENCE_CLIENT_LOCK_PATH
 from world.minimap_join import HUNTINGZONE_TABLE_ROLE, ZONE_NAME_PACKAGE_ROLE, ZONENAME_TABLE_ROLE
-from world.terrain_coordinates import calculated_coords, coords_point
 
 MINIMAP_TILE_PACKAGE_PATHS = {ZONE_NAME_PACKAGE_ROLE: 'systextures/l2zonename.utx'}
 MINIMAP_TABLE_PATHS = {ZONENAME_TABLE_ROLE: 'system/zonename-e.dat', HUNTINGZONE_TABLE_ROLE: 'system/huntingzone-e.dat'}
@@ -44,10 +43,3 @@ def decoded_table_rows(client, role):
     return {'table': MINIMAP_TABLE_LAYOUTS[role], 'path': decoded['source'], 'sha256': decoded['sourceSha256'], 'rows': record_lists[0]}
 
 
-def tile_frame_extent(chunk_plan_frame):
-    width, height = chunk_plan_frame['heightmapDimensions']
-    coordinates = calculated_coords(chunk_plan_frame['location'], chunk_plan_frame['terrainScale'], width, height)
-    first_corner = coords_point(coordinates, [0, 0, coordinates['origin'][2]])
-    last_corner = coords_point(coordinates, [width - 1, height - 1, coordinates['origin'][2]])
-    return {'frameMinimumNative': [min(first_corner[axis], last_corner[axis]) for axis in (0, 1)],
-            'frameMaximumNative': [max(first_corner[axis], last_corner[axis]) for axis in (0, 1)]}

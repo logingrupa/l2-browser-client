@@ -9,14 +9,14 @@
   {"licensee":0,"packageVersion":118,"path":"systextures/L2_RadarMap.utx","sha256":"f0050b0663b5286092598c440cbdfcb63d2424e1a9010c9450b616db86924abd","textureExportCount":18},
   {"licensee":28,"packageVersion":123,"path":"systextures/l2zonename.utx","sha256":"ab0eae4e8adaefe1e6dde408247d136848a9665a035a4522e1eb0f224c5a66d7","textureExportCount":204}
  ],
- "recipe":{"path":"recipes/world/minimap-radar-route.json","sha256":"7ef3dd50c0bd7cef278cca518419654331b362b030a644144283d5f3393c69b2"},
+ "recipe":{"path":"recipes/world/minimap-radar-route.json","sha256":"edf60cdcfe01a290ce8611d4558f178f7c05a76bee795046a1069d89ff0155f3"},
  "referenceTreeLockSha256":"1957c96800aa45cb10c984f3f2e6f8d1f5f0b1713f086f20560db01f4d1d2b52",
  "route":{"cases":[{"format":"RGBA8","texture":"L2_RadarMap.RadarMaps.giran_castle_town","zoneName":"Giran Castle Town","zonenameRowsWithName":1},{"format":"RGBA8","texture":"L2_RadarMap.RadarMaps.town_of_aden","zoneName":"Town of Aden","zonenameRowsWithName":1},{"format":"RGBA8","texture":"L2_RadarMap.RadarMaps.town_of_oren","zoneName":"Town of Oren","zonenameRowsWithName":1},{"format":"RGBA8","texture":"L2_RadarMap.RadarMaps.dion_castle_town","zoneName":"Town of Dion","zonenameRowsWithName":1},{"format":"RGBA8","texture":"L2_RadarMap.RadarMaps.heine","zoneName":"Heine","zonenameRowsWithName":1},{"format":"RGBA8","texture":"L2_RadarMap.RadarMaps.gludio_castle_town","zoneName":"Town of Gludio","zonenameRowsWithName":1},{"format":"RGBA8","texture":"L2_RadarMap.RadarMaps.godard_castle_town","zoneName":"Town  of Goddard","zonenameRowsWithName":0},{"format":"RGBA8","texture":"L2_RadarMap.RadarMaps.town_of_schuttgart","zoneName":"Town of Schuttgart","zonenameRowsWithName":1},{"format":"RGBA8","texture":"L2_RadarMap.RadarMaps.gludin_village","zoneName":"Gludin Village","zonenameRowsWithName":1},{"format":"RGBA8","texture":"L2_RadarMap.RadarMaps.hunters_village","zoneName":"Hunters Village","zonenameRowsWithName":2},{"format":"RGBA8","texture":"L2_RadarMap.RadarMaps.floran_village","zoneName":"Floran Village","zonenameRowsWithName":1},{"format":"RGBA8","texture":"L2_RadarMap.RadarMaps.rune_village","zoneName":"Rune Township","zonenameRowsWithName":1},{"format":"RGBA8","texture":"L2_RadarMap.RadarMaps.elven_village","zoneName":"Elven Village","zonenameRowsWithName":1},{"format":"RGBA8","texture":"L2_RadarMap.RadarMaps.dark_elven_village","zoneName":"Dark Elf Village","zonenameRowsWithName":1},{"format":"RGBA8","texture":"L2_RadarMap.RadarMaps.talkin_island_village","zoneName":"Talking Island Village","zonenameRowsWithName":1},{"format":"RGBA8","texture":"L2_RadarMap.RadarMaps.dwarven_village","zoneName":"Dwarven Village","zonenameRowsWithName":1},{"format":"RGBA8","texture":"L2_RadarMap.RadarMaps.orc_village","zoneName":"Orc Village","zonenameRowsWithName":1}],"default":{"format":"DXT1","texture":"L2_RadarMap.RadarMaps.Global"},"worldMapPieces":[{"format":"DXT1","suffix":1,"texture":"L2Font-e.Minimap.int_worldmap1"},{"format":"DXT1","suffix":2,"texture":"L2Font-e.Minimap.int_worldmap2"},{"format":"DXT1","suffix":3,"texture":"L2Font-e.Minimap.int_worldmap3"},{"format":"DXT1","suffix":4,"texture":"L2Font-e.Minimap.int_worldmap4"},{"format":"DXT1","suffix":5,"texture":"L2Font-e.Minimap.int_worldmap5"},{"format":"DXT1","suffix":6,"texture":"L2Font-e.Minimap.int_worldmap6"}]},
  "routeGapReasons":[
   "minimap-join-unresolved:zone-title-source",
   "minimap-join-unresolved:radar-anchor"
  ],
- "schemaVersion":2,
+ "schemaVersion":3,
  "statusCounts":{"gap":153},
  "tables":[
   {"lockEqual":true,"path":"system/zonename-e.dat","rowCount":369,"sha256":"fa879035dfb15483f0dc073c460089e03a3d8a864caccc3c72afa14569586659","table":"zonename"},
@@ -50,7 +50,7 @@
   {"huntingZoneIds":[44,176],"status":"gap","tileId":"17_20","zoneIdsByKey":{"336720896":[194],"336721152":[225],"336722176":[123,126],"336722432":[127,128],"336723200":[26,125]},"zoneKeyTexture":"l2zonename.17_20"},
   {"huntingZoneIds":[39,175],"status":"gap","tileId":"17_21","zoneIdsByKey":{"353498368":[226],"353499392":[122,141],"353500928":[30]},"zoneKeyTexture":"l2zonename.17_21"},
   {"huntingZoneIds":[35,36,42],"status":"gap","tileId":"17_22","zoneIdsByKey":{"370275328":[231],"370277120":[18],"370277376":[130],"370277888":[22],"370278144":[21]},"zoneKeyTexture":"l2zonename.17_22"},
-  {"huntingZoneIds":null,"status":"gap","tileId":"17_23","zoneIdsByKey":{"387052544":[232]},"zoneKeyTexture":"l2zonename.17_23"},
+  {"huntingZoneIds":[58],"status":"gap","tileId":"17_23","zoneIdsByKey":{"387052544":[232]},"zoneKeyTexture":"l2zonename.17_23"},
   {"huntingZoneIds":[],"status":"gap","tileId":"17_24","zoneIdsByKey":{"403830016":[238]},"zoneKeyTexture":"l2zonename.17_24"},
   {"huntingZoneIds":[48,49,50,51,54,56],"status":"gap","tileId":"17_25","zoneIdsByKey":{"420607232":[239],"420609024":[40],"420609280":[36],"420609536":[37],"420609792":[35]},"zoneKeyTexture":"l2zonename.17_25"},
   {"huntingZoneIds":[],"status":"gap","tileId":"17_26","zoneIdsByKey":{"437384448":[240]},"zoneKeyTexture":"l2zonename.17_26"},
@@ -71,7 +71,7 @@
   {"huntingZoneIds":[],"status":"gap","tileId":"18_25","zoneIdsByKey":{"420672768":[241]},"zoneKeyTexture":"l2zonename.18_25"},
   {"huntingZoneIds":[],"status":"gap","tileId":"18_26","zoneIdsByKey":{"437449984":[242]},"zoneKeyTexture":"l2zonename.18_26"},
   {"huntingZoneIds":[],"status":"gap","tileId":"19_10","zoneIdsByKey":{"169081600":[353]},"zoneKeyTexture":"l2zonename.19_10"},
-  {"huntingZoneIds":null,"status":"gap","tileId":"19_11","zoneIdsByKey":{},"zoneKeyTexture":"l2zonename.19_11"},
+  {"huntingZoneIds":[],"status":"gap","tileId":"19_11","zoneIdsByKey":{},"zoneKeyTexture":"l2zonename.19_11"},
   {"huntingZoneIds":[136],"status":"gap","tileId":"19_13","zoneIdsByKey":{"219411456":[165]},"zoneKeyTexture":"l2zonename.19_13"},
   {"huntingZoneIds":[132],"status":"gap","tileId":"19_14","zoneIdsByKey":{"236188416":[174],"236188672":[166]},"zoneKeyTexture":"l2zonename.19_14"},
   {"huntingZoneIds":[137],"status":"gap","tileId":"19_15","zoneIdsByKey":{"252965888":[167],"252966144":[170]},"zoneKeyTexture":"l2zonename.19_15"},
@@ -86,7 +86,7 @@
   {"huntingZoneIds":[63],"status":"gap","tileId":"19_24","zoneIdsByKey":{"403961088":[224],"403963136":[133],"403963648":[131]},"zoneKeyTexture":"l2zonename.19_24"},
   {"huntingZoneIds":[],"status":"gap","tileId":"19_25","zoneIdsByKey":{},"zoneKeyTexture":"l2zonename.19_25"},
   {"huntingZoneIds":[],"status":"gap","tileId":"20_10","zoneIdsByKey":{"169147136":[359]},"zoneKeyTexture":"l2zonename.20_10"},
-  {"huntingZoneIds":null,"status":"gap","tileId":"20_11","zoneIdsByKey":{},"zoneKeyTexture":"l2zonename.20_11"},
+  {"huntingZoneIds":[],"status":"gap","tileId":"20_11","zoneIdsByKey":{},"zoneKeyTexture":"l2zonename.20_11"},
   {"huntingZoneIds":[134],"status":"gap","tileId":"20_13","zoneIdsByKey":{"219476992":[168],"219479808":[59]},"zoneKeyTexture":"l2zonename.20_13"},
   {"huntingZoneIds":[133,155],"status":"gap","tileId":"20_14","zoneIdsByKey":{"236254208":[169],"236254464":[171],"236257024":[58,157,310]},"zoneKeyTexture":"l2zonename.20_14"},
   {"huntingZoneIds":[],"status":"gap","tileId":"20_15","zoneIdsByKey":{"253031680":[172]},"zoneKeyTexture":"l2zonename.20_15"},
@@ -123,7 +123,7 @@
   {"huntingZoneIds":[84,89,171],"status":"gap","tileId":"22_20","zoneIdsByKey":{"337048576":[208],"337049856":[140,351],"337050880":[318],"337051136":[99,352]},"zoneKeyTexture":"l2zonename.22_20"},
   {"huntingZoneIds":[18,21],"status":"gap","tileId":"22_21","zoneIdsByKey":{"353826048":[192],"353827584":[46]},"zoneKeyTexture":"l2zonename.22_21"},
   {"huntingZoneIds":[25,26,28],"status":"gap","tileId":"22_22","zoneIdsByKey":{"370603264":[193],"370605312":[41],"370605568":[136],"370605824":[43]},"zoneKeyTexture":"l2zonename.22_22"},
-  {"huntingZoneIds":null,"status":"gap","tileId":"22_23","zoneIdsByKey":{"387383040":[113]},"zoneKeyTexture":"l2zonename.22_23"},
+  {"huntingZoneIds":[122],"status":"gap","tileId":"22_23","zoneIdsByKey":{"387383040":[113]},"zoneKeyTexture":"l2zonename.22_23"},
   {"huntingZoneIds":[123,168],"status":"gap","tileId":"22_24","zoneIdsByKey":{"404158720":[150,354],"404160256":[114]},"zoneKeyTexture":"l2zonename.22_24"},
   {"huntingZoneIds":[124],"status":"gap","tileId":"22_25","zoneIdsByKey":{"420937472":[118]},"zoneKeyTexture":"l2zonename.22_25"},
   {"huntingZoneIds":[],"status":"gap","tileId":"22_26","zoneIdsByKey":{},"zoneKeyTexture":"l2zonename.22_26"},
@@ -144,7 +144,7 @@
   {"huntingZoneIds":[126,128,215],"status":"gap","tileId":"23_24","zoneIdsByKey":{"404222976":[184],"404225536":[119],"404225792":[115]},"zoneKeyTexture":"l2zonename.23_24"},
   {"huntingZoneIds":[127],"status":"gap","tileId":"23_25","zoneIdsByKey":{"421003008":[120]},"zoneKeyTexture":"l2zonename.23_25"},
   {"huntingZoneIds":[],"status":"gap","tileId":"23_26","zoneIdsByKey":{},"zoneKeyTexture":"l2zonename.23_26"},
-  {"huntingZoneIds":null,"status":"gap","tileId":"24_10","zoneIdsByKey":{},"zoneKeyTexture":"l2zonename.24_10"},
+  {"huntingZoneIds":[],"status":"gap","tileId":"24_10","zoneIdsByKey":{},"zoneKeyTexture":"l2zonename.24_10"},
   {"huntingZoneIds":[141],"status":"gap","tileId":"24_11","zoneIdsByKey":{"186184704":[178],"186184960":[180]},"zoneKeyTexture":"l2zonename.24_11"},
   {"huntingZoneIds":[142],"status":"gap","tileId":"24_12","zoneIdsByKey":{"202961920":[179],"202962176":[181],"202964736":[64,160]},"zoneKeyTexture":"l2zonename.24_12"},
   {"huntingZoneIds":[],"status":"gap","tileId":"24_13","zoneIdsByKey":{},"zoneKeyTexture":"l2zonename.24_13"},
@@ -161,7 +161,7 @@
   {"huntingZoneIds":[],"status":"gap","tileId":"24_24","zoneIdsByKey":{},"zoneKeyTexture":"l2zonename.24_24"},
   {"huntingZoneIds":[],"status":"gap","tileId":"24_25","zoneIdsByKey":{},"zoneKeyTexture":"l2zonename.24_25"},
   {"huntingZoneIds":[],"status":"gap","tileId":"24_26","zoneIdsByKey":{},"zoneKeyTexture":"l2zonename.24_26"},
-  {"huntingZoneIds":null,"status":"gap","tileId":"25_10","zoneIdsByKey":{},"zoneKeyTexture":"l2zonename.25_10"},
+  {"huntingZoneIds":[],"status":"gap","tileId":"25_10","zoneIdsByKey":{},"zoneKeyTexture":"l2zonename.25_10"},
   {"huntingZoneIds":[146],"status":"gap","tileId":"25_11","zoneIdsByKey":{"186250496":[182]},"zoneKeyTexture":"l2zonename.25_11"},
   {"huntingZoneIds":[143],"status":"gap","tileId":"25_12","zoneIdsByKey":{"203027712":[183],"203030272":[63,161]},"zoneKeyTexture":"l2zonename.25_12"},
   {"huntingZoneIds":[186,187],"status":"gap","tileId":"25_14","zoneIdsByKey":{"236584448":[249,250,251],"236584704":[367]},"zoneKeyTexture":"l2zonename.25_14"},
@@ -178,6 +178,5 @@
   {"huntingZoneIds":[],"status":"gap","tileId":"26_15","zoneIdsByKey":{},"zoneKeyTexture":"l2zonename.26_15"},
   {"huntingZoneIds":[],"status":"gap","tileId":"26_16","zoneIdsByKey":{},"zoneKeyTexture":"l2zonename.26_16"}
  ],
- "tilesWithFrame":147,
  "zoneKeys":{"globalKeyRows":21,"keys":304,"overlappingRuns":[{"key":236257024,"rowIndices":[58,157,310],"tileId":"20_14"},{"key":320470784,"rowIndices":[324,326,327],"tileId":"25_19"},{"key":420871936,"rowIndices":[32,34],"tileId":"21_25"}],"rows":369,"rowsInSharedKeys":110,"rowsOutsideLockedTiles":0,"sharedKeys":45}
 }

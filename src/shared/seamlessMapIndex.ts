@@ -28,7 +28,7 @@ const { xOffset, yOffset, scale, bias, tableSide } = SEAMLESS_TILE_LEVEL_CONSTAN
 const tileIdsBySlot = new Array<string | undefined>(tableSide.value * tableSide.value);
 const lookupIndex: SeamlessMapIndex = { x: 0, y: 0 };
 
-const integerTowardZero = (value: number) => Math.trunc(value) + 0;
+export const integerTowardZero = (value: number) => Math.trunc(value) + 0;
 
 export const tileIdOfGrid = (column: number, row: number) => `${String(column).padStart(2, "0")}_${String(row).padStart(2, "0")}`;
 

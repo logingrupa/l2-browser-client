@@ -86,20 +86,23 @@
     "originTileY": 18,
     "texture": "L2ZoneName.<tileX>_<tileY>",
     "texturePackage": "systextures/l2zonename.utx",
+    "controllerTick": {"function": "player controller Tick", "binary": "system/engine.dll", "address": "0x105d6980",
+      "evidence": "REA DB-28 seamless-edges-db28 a389d400 edges.md Q3; tile pick 0x105d69b5, texture 0x105d69c7, float local texel 0x105d6a47 and 0x105d6a65, byte load 0x105d6a9d, raw pawn Z 0x105d6aa2"},
     "formulas": [
-      "tileX = T((x + 360448) / 32768 + 9)",
-      "tileY = T((y + 294912) / 32768 + 9)",
-      "originX = T((tileX - 20) * 32768)",
-      "originY = T((tileY - 18) * 32768)",
-      "px = T(i32((x - originX) * width) / 32768)",
-      "py = T(i32((y - originY) * height) / 32768)",
-      "key = byte of mip 0 at py * width + px",
-      "GetZoneNameInfo(key, tileX, tileY, float32(z))"
+      "tileX = T((T(x) + 360448) / 32768 + 9)",
+      "tileY = T((T(y) + 294912) / 32768 + 9)",
+      "originX = (tileX - 20) * 32768",
+      "originY = (tileY - 18) * 32768",
+      "u = T((x - originX) * width / 32768)",
+      "v = T((y - originY) * height / 32768)",
+      "no texture: skip this update",
+      "key = byte of mip 0 at v * width + u",
+      "GetZoneNameInfo(key, tileX, tileY, z)"
     ],
-    "truncation": "T truncates toward zero; i32 keeps the low 32 bits signed",
+    "truncation": "T truncates toward zero; x, y and z are the pawn's binary32 Location",
+    "publicHelper": "processGetZoneNameInfo takes T(x), T(y), T(z), multiplies the integer local coordinates by width and height at 0x10462a12 and 0x10462a2f and samples colour 0 when the texture is absent; the client does not port it",
     "missCacheKey": "(tileY << 8) | tileX",
     "clamp": false,
-    "missingTextureKey": 0,
     "constants": [{"address": "0x10854b70", "value": 32768.0}, {"address": "0x10898798", "value": 0.000030517578125}]
   },
   "zoneKey": {

@@ -18,7 +18,7 @@ from native_store.tile_manifest_validation import (TILE_MANIFEST_KIND, TILE_MANI
 from native_store.unit_ledger import UnitLedger
 from world import minimap_route_step, minimap_step
 from world.minimap_join import HUNTINGZONE_TABLE_ROLE, ZONE_NAME_PACKAGE_ROLE, ZONENAME_TABLE_ROLE
-from world.minimap_sources import MinimapSources, locked_tile_ids, tile_frame_extent
+from world.minimap_sources import MinimapSources, locked_tile_ids
 from world.minimap_step import MINIMAP_STEP_NAME, run_minimap_step, sealed_minimap
 from world.minimap_textures import MinimapTextureError
 from world.raw_map_step import (PRODUCTS_FOLDER_NAME, RAW_MAP_STEP_ALGORITHM_VERSION, RAW_STEP_NAME, raw_map_recipe, read_tile_map_lock_record,
@@ -227,9 +227,6 @@ class MinimapStepTests(unittest.TestCase):
         write_project(self.project_root, seal_raw=False)
         row = run_minimap_step(self.project_root, self.project_root / 'no-client', TILE_ID)
         self.assertEqual((row['status'], row['reason']), ('pending', 'upstream-step-failed:raw'))
-
-    def test_the_frame_extent_spans_the_heightmap_vertices_of_the_terrain_info_frame(self):
-        self.assertEqual(tile_frame_extent(CHUNK_PLAN_FRAME), {'frameMinimumNative': [0.0, 98304.0], 'frameMaximumNative': [32640.0, 130944.0]})
 
 
 class MinimapRegistrationTests(unittest.TestCase):
