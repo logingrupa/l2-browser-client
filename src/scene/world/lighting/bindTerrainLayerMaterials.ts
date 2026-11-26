@@ -3,20 +3,12 @@ import type { Scene } from "@babylonjs/core/scene";
 import { terrainDrawnComposition } from "../../../environment/model/nativeDrawLightingStates";
 import type { FogState, LoadedNativeMaterial } from "../../../materials/ue2/babylon/material";
 import type { TerrainLayerLighting } from "../../../materials/ue2/babylon/terrainLayerLighting";
-import {
-  createTerrainLayerMaterial, terrainLayerSamplerCount, type TerrainLayerMaterial, type TerrainLayerMaterialLayer,
-} from "../../../materials/ue2/babylon/terrainLayerMaterial";
-import {
-  alphaMapChannelsAreEqual, singleTextureSampler, terrainLayerAlphaChannelsDifferReason, terrainLayerProgramNotSingleTextureReason,
-} from "../../../materials/ue2/model/terrainLayers";
+import { createTerrainLayerMaterial, type TerrainLayerMaterial, type TerrainLayerUvRowPair } from "../../../materials/ue2/babylon/terrainLayerMaterial";
+import type { TerrainQuadClassCounts } from "../../../materials/ue2/model/terrainQuadClasses";
 import { readTerrainLayerUvRows, type TerrainLayerListingEntry, type TerrainLayerUvRows, type TerrainMaterialsLoad } from "../terrainLayerMaterials";
+import { readTerrainTileLayers, type TerrainLayerReasons, type TerrainQuadLayerBitsInspection, type TerrainTileLayers } from "./readTerrainTileLayers";
 
 export type TerrainLayerMeshStatus = "library-terrain-layers" | "terrain-layer-gap";
-
-export interface TerrainLayerReasons {
-  readonly index: number;
-  readonly reasons: readonly string[];
-}
 
 export interface TerrainLayerLightingInspection {
   readonly litMeshCount: number;
@@ -32,11 +24,13 @@ export interface TerrainLayerVertexLighting {
 
 export interface TerrainLayerInspection {
   readonly gap: string | null;
-  readonly quadLayerGatingGap: string | null;
   readonly lighting: TerrainLayerLightingInspection;
   readonly drawnLayers: readonly number[];
   readonly layerReasons: readonly TerrainLayerReasons[];
   readonly samplerCount: number;
+  readonly quadLayerBits: TerrainQuadLayerBitsInspection | null;
+  readonly quadClasses: TerrainQuadClassCounts | null;
+  readonly quadClassReasons: readonly string[];
   readonly constantIds: readonly string[];
   readonly meshCount: number;
   readonly statusCounts: Readonly<Record<TerrainLayerMeshStatus, number>>;
@@ -57,64 +51,31 @@ export interface TerrainLayerBinding {
   dispose(): void;
 }
 
-interface DrawnTerrainLayer {
-  readonly entry: TerrainLayerListingEntry;
-  readonly texture: LoadedNativeMaterial;
-  readonly alphaMap: LoadedNativeMaterial;
-}
-
 interface TerrainLayerChunk {
   readonly meshes: readonly AbstractMesh[];
   readonly status: TerrainLayerMeshStatus;
-  readonly layers: readonly TerrainLayerMaterialLayer[] | null;
+  readonly rows: readonly TerrainLayerUvRowPair[] | null;
+  readonly rowsKey: string;
 }
 
-interface TileTerrainLayers {
-  readonly gap: string | null;
-  readonly quadLayerGatingGap: string | null;
-  readonly drawn: readonly DrawnTerrainLayer[];
-  readonly layerReasons: readonly TerrainLayerReasons[];
-}
-
-export const terrainLayerUseAlphaUnverifiedReasonPrefix = "terrain-layer-use-alpha-unverified:";
-export const terrainLayerBaseUnconvertedReasonPrefix = "terrain-layer-base-unconverted:";
-export const terrainLayerSamplerBudgetReasonPrefix = "terrain-layer-sampler-budget:";
 export const terrainLayerUvRowsDifferReason = "terrain-layer-uv-rows-differ";
-export const terrainQuadLayerBitsUnappliedReason = "terrain-quad-layer-bits-unapplied";
-
-function textureInput(loaded: LoadedNativeMaterial) {
-  const sampler = singleTextureSampler(loaded.plan);
-  if (sampler === null) return null;
-  const pixels = loaded.texturePixels.get(sampler.frameImages[0]!.sha256);
-  if (pixels === undefined) throw new Error(`Terrain layer program ${loaded.materialId} has no loaded texture.`);
-  return { pixels, clampU: sampler.clampU, clampV: sampler.clampV, name: `UE2 terrain layer: ${sampler.textureNode}` };
-}
-
-function layerDrawReasons(layer: DrawnTerrainLayer, isBase: boolean): string[] {
-  const reasons: string[] = [];
-  const alphaMap = textureInput(layer.alphaMap);
-  if (textureInput(layer.texture) === null || alphaMap === null) reasons.push(terrainLayerProgramNotSingleTextureReason);
-  else if (!isBase && !alphaMapChannelsAreEqual(alphaMap.pixels)) reasons.push(terrainLayerAlphaChannelsDifferReason);
-  return reasons;
-}
 
 function uvRowsFor(meshRows: readonly TerrainLayerUvRows[], entry: TerrainLayerListingEntry): TerrainLayerUvRows | null {
   const rows = meshRows.find(candidate => candidate.index === entry.index);
   return rows !== undefined && rows.texture === entry.texture && rows.alphaMap === entry.alphaMap ? rows : null;
 }
 
-function materialLayers(drawn: readonly DrawnTerrainLayer[], meshRows: readonly TerrainLayerUvRows[]): TerrainLayerMaterialLayer[] | null {
-  const layers: TerrainLayerMaterialLayer[] = [];
-  for (const layer of drawn) {
-    const rows = uvRowsFor(meshRows, layer.entry);
-    const texture = textureInput(layer.texture), alphaMap = textureInput(layer.alphaMap);
-    if (rows === null || texture === null || alphaMap === null) return null;
-    layers.push({ texture, alphaMap: { pixels: alphaMap.pixels, clampU: alphaMap.clampU, clampV: alphaMap.clampV }, rowU: rows.rowU, rowV: rows.rowV });
+function chainRows(chain: readonly TerrainLayerListingEntry[], meshRows: readonly TerrainLayerUvRows[]): TerrainLayerUvRowPair[] | null {
+  const rows: TerrainLayerUvRowPair[] = [];
+  for (const entry of chain) {
+    const found = uvRowsFor(meshRows, entry);
+    if (found === null) return null;
+    rows.push({ rowU: found.rowU, rowV: found.rowV });
   }
-  return layers;
+  return rows;
 }
 
-const meshRowsKey = (layers: readonly TerrainLayerMaterialLayer[]) => JSON.stringify(layers.map(layer => [layer.rowU, layer.rowV]));
+const rowsKeyOf = (rows: readonly TerrainLayerUvRowPair[]) => JSON.stringify(rows.map(row => [row.rowU, row.rowV]));
 const litTerrainLayers: TerrainLayerLighting = "vertex-diffuse-modulate2x";
 const unlitTerrainLayers: TerrainLayerLighting = "unlit";
 
@@ -124,54 +85,33 @@ export function bindTerrainLayerMaterials(settings: TerrainLayerSettings): Terra
   const chunks = new Map<string, TerrainLayerChunk>();
   const materials = new Map<string, TerrainLayerMaterial>();
   const unlitReasonOfMesh = new Map<AbstractMesh, string | null>();
-  let tileLayers: Promise<TileTerrainLayers> | null = null;
-  let resolvedTileLayers: TileTerrainLayers | null = null;
-  let samplerCount = 0, assignedRevision = vertexLighting.revision();
-  const readTileLayers = async (): Promise<TileTerrainLayers> => {
-    if (load.listing === null) return { gap: load.gap, quadLayerGatingGap: null, drawn: [], layerReasons: [] };
-    const drawn: DrawnTerrainLayer[] = [], layerReasons: TerrainLayerReasons[] = [];
-    for (const entry of load.listing.layers) {
-      const isBase = entry === load.listing.layers[0];
-      let reasons = [...entry.gapReasons];
-      if (entry.rootsPorted) {
-        const layer = { entry, texture: await settings.loadProgram(entry.textureProgramId!, lifetime.signal),
-          alphaMap: await settings.loadProgram(entry.alphaMapProgramId!, lifetime.signal) };
-        const drawReasons = layerDrawReasons(layer, isBase);
-        if (drawReasons.length === 0) drawn.push(layer);
-        reasons = [...reasons, ...drawReasons];
-      }
-      if (entry.useAlpha) reasons.push(`${terrainLayerUseAlphaUnverifiedReasonPrefix}${entry.index}`);
-      if (reasons.length > 0) layerReasons.push({ index: entry.index, reasons });
-      if (isBase && drawn.length === 0) {
-        return { gap: `${terrainLayerBaseUnconvertedReasonPrefix}${entry.index}`, quadLayerGatingGap: null, drawn: [], layerReasons };
-      }
-    }
-    return { gap: null, quadLayerGatingGap: terrainQuadLayerBitsUnappliedReason, drawn, layerReasons };
+  let tileLayers: Promise<TerrainTileLayers> | null = null;
+  let resolvedTileLayers: TerrainTileLayers | null = null;
+  let gapOfMeshes: string | null = null;
+  let assignedRevision = vertexLighting.revision();
+  let frameFog: FogState = settings.fog();
+  const updateMaterialFog = (material: TerrainLayerMaterial) => material.update(frameFog);
+  const chunkRows = (resolved: TerrainTileLayers, meshes: readonly AbstractMesh[]): readonly TerrainLayerUvRowPair[] | null => {
+    const rowsOfMeshes = meshes.map(readTerrainLayerUvRows).map(rows => rows === null ? null : chainRows(resolved.composite!.chain, rows));
+    const first = rowsOfMeshes[0];
+    if (first === null || first === undefined) return null;
+    const firstKey = rowsKeyOf(first);
+    return rowsOfMeshes.every(rows => rows !== null && rowsKeyOf(rows) === firstKey) ? first : null;
   };
-  const chunkLayers = (resolved: TileTerrainLayers, meshes: readonly AbstractMesh[]): readonly TerrainLayerMaterialLayer[] | string => {
-    const layersOfMeshes = meshes.map(readTerrainLayerUvRows).map(rows => rows === null ? null : materialLayers(resolved.drawn, rows));
-    const first = layersOfMeshes[0];
-    if (first === null || first === undefined || layersOfMeshes.some(layers => layers === null || meshRowsKey(layers) !== meshRowsKey(first))) {
-      return terrainLayerUvRowsDifferReason;
-    }
-    const required = terrainLayerSamplerCount(first.length, first.slice(1).map(layer => layer.alphaMap));
-    return required > scene.getEngine().getCaps().maxTexturesImageUnits ? `${terrainLayerSamplerBudgetReasonPrefix}${required}` : first;
-  };
-  const materialFor = (layers: readonly TerrainLayerMaterialLayer[], lighting: TerrainLayerLighting): TerrainLayerMaterial => {
-    const key = `${meshRowsKey(layers)}|${lighting}`;
+  const materialFor = (chunk: TerrainLayerChunk, lighting: TerrainLayerLighting): TerrainLayerMaterial => {
+    const key = `${chunk.rowsKey}|${lighting}`;
     const existing = materials.get(key);
     if (existing !== undefined) return existing;
-    const material = createTerrainLayerMaterial(scene, `UE2 terrain layers: ${load.listing!.tileId}`, layers, lighting);
+    const material = createTerrainLayerMaterial(scene, `UE2 terrain layers: ${load.listing!.tileId}`, resolvedTileLayers!.composite!.textures, chunk.rows!, lighting);
     material.update(settings.fog());
     materials.set(key, material);
-    samplerCount = material.samplerCount;
     return material;
   };
   const assignMaterials = (chunk: TerrainLayerChunk) => {
-    if (chunk.layers === null) return;
+    if (chunk.rows === null) return;
     for (const mesh of chunk.meshes) {
       const unlitReason = vertexLighting.meshColourGap(mesh);
-      mesh.material = materialFor(chunk.layers, unlitReason === null ? litTerrainLayers : unlitTerrainLayers).material;
+      mesh.material = materialFor(chunk, unlitReason === null ? litTerrainLayers : unlitTerrainLayers).material;
       unlitReasonOfMesh.set(mesh, unlitReason);
     }
   };
@@ -191,8 +131,8 @@ export function bindTerrainLayerMaterials(settings: TerrainLayerSettings): Terra
       releaseUnassignedMaterials();
     }
     if (materials.size === 0) return;
-    const fog = settings.fog();
-    for (const material of materials.values()) material.update(fog);
+    frameFog = settings.fog();
+    materials.forEach(updateMaterialFog);
   });
   const lightingInspection = (): TerrainLayerLightingInspection => {
     const unlitReasons: Record<string, number> = {};
@@ -204,18 +144,18 @@ export function bindTerrainLayerMaterials(settings: TerrainLayerSettings): Terra
     }
     return { litMeshCount, unlitMeshCount, unlitReasons, composition: terrainDrawnComposition };
   };
-  let gapOfMeshes: string | null = null;
+  const gapChunk = (meshes: readonly AbstractMesh[]): TerrainLayerChunk => ({ meshes, status: "terrain-layer-gap", rows: null, rowsKey: "" });
   return {
     async addChunk(chunkId, meshes) {
       if (lifetime.signal.aborted || chunks.has(chunkId) || meshes.length === 0) return;
-      tileLayers ??= readTileLayers();
+      tileLayers ??= readTerrainTileLayers(scene, load, lifetime.signal, settings.loadProgram);
       const resolved = await tileLayers;
       lifetime.signal.throwIfAborted();
       resolvedTileLayers = resolved;
-      if (resolved.gap !== null) { chunks.set(chunkId, { meshes, status: "terrain-layer-gap", layers: null }); return; }
-      const layers = chunkLayers(resolved, meshes);
-      if (typeof layers === "string") { gapOfMeshes = layers; chunks.set(chunkId, { meshes, status: "terrain-layer-gap", layers: null }); return; }
-      const chunk: TerrainLayerChunk = { meshes, status: "library-terrain-layers", layers };
+      if (resolved.gap !== null || resolved.composite === null) { chunks.set(chunkId, gapChunk(meshes)); return; }
+      const rows = chunkRows(resolved, meshes);
+      if (rows === null) { gapOfMeshes = terrainLayerUvRowsDifferReason; chunks.set(chunkId, gapChunk(meshes)); return; }
+      const chunk: TerrainLayerChunk = { meshes, status: "library-terrain-layers", rows, rowsKey: rowsKeyOf(rows) };
       chunks.set(chunkId, chunk);
       assignMaterials(chunk);
     },
@@ -227,10 +167,11 @@ export function bindTerrainLayerMaterials(settings: TerrainLayerSettings): Terra
       const statusCounts = { "library-terrain-layers": 0, "terrain-layer-gap": 0 };
       let meshCount = 0;
       for (const chunk of chunks.values()) { statusCounts[chunk.status] += chunk.meshes.length; meshCount += chunk.meshes.length; }
-      return { gap: resolvedTileLayers?.gap ?? (load.listing === null ? load.gap : gapOfMeshes),
-        quadLayerGatingGap: resolvedTileLayers?.quadLayerGatingGap ?? null, lighting: lightingInspection(),
-        drawnLayers: resolvedTileLayers?.drawn.map(layer => layer.entry.index) ?? [], layerReasons: resolvedTileLayers?.layerReasons ?? [], samplerCount,
-        constantIds: [...materials.values()][0]?.constantIds ?? [], meshCount, statusCounts };
+      const tile = resolvedTileLayers;
+      return { gap: tile?.gap ?? (load.listing === null ? load.gap : gapOfMeshes), lighting: lightingInspection(), drawnLayers: tile?.drawnLayers ?? [],
+        layerReasons: tile?.layerReasons ?? [], samplerCount: tile?.samplerCount ?? 0, quadLayerBits: tile?.quadLayerBits ?? null,
+        quadClasses: tile?.quadClasses ?? null, quadClassReasons: tile?.quadClassReasons ?? [], constantIds: [...materials.values()][0]?.constantIds ?? [],
+        meshCount, statusCounts };
     },
     dispose() {
       if (lifetime.signal.aborted) return;
@@ -240,6 +181,7 @@ export function bindTerrainLayerMaterials(settings: TerrainLayerSettings): Terra
       unlitReasonOfMesh.clear();
       for (const material of materials.values()) material.dispose();
       materials.clear();
+      void tileLayers?.then(resolved => resolved.composite?.textures.dispose(), () => undefined);
     },
   };
 }

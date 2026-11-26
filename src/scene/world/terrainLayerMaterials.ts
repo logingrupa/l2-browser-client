@@ -12,7 +12,6 @@ export interface TerrainLayerListingEntry {
   readonly textureProgramId: string | null;
   readonly alphaMap: string;
   readonly alphaMapProgramId: string | null;
-  readonly useAlpha: boolean;
   readonly rootsPorted: boolean;
   readonly gapReasons: readonly string[];
   readonly drawnQuads: number;
@@ -33,6 +32,13 @@ export interface TerrainMaterialsListing {
   readonly quadLayerBits: TerrainQuadLayerBitsResource;
   readonly unresolvedQuadLayerBits: TerrainQuadLayerBitsResource;
   readonly quadsWithoutLayer: number;
+}
+
+export interface TerrainQuadLayerBits {
+  readonly width: number;
+  readonly height: number;
+  readonly drawn: Uint16Array;
+  readonly unresolved: Uint16Array;
 }
 
 export type TerrainMaterialsLoad =
@@ -58,6 +64,7 @@ const layerFields = ["index", "texture", "textureProgram", "alphaMap", "alphaMap
 const quadLayerBitsFields = ["resource", "sha256", "bytes", "width", "height"];
 const quadLayerBitsResourcePattern = /^\/l2\/native-materials\/terrain-(?:unresolved-)?quad-layer-bits-[a-f0-9]{64}\.bin$/;
 const quadLayerBitsBytesPerQuad = 2;
+const quadLayerBitCapacity = 16;
 const maximumQuadGridSide = 4096;
 const maximumTerrainLayers = 32;
 const uvRowsMetadataField = "nativeTerrainLayerUvRows";
@@ -97,8 +104,7 @@ function parseLayerEntry(value: unknown, label: string): TerrainLayerListingEntr
   if (!isCount(value.drawnQuads) || !isCount(value.unresolvedQuads) || value.drawnQuads + value.unresolvedQuads === 0) {
     listingError(entryLabel, "drawnQuads and unresolvedQuads must be counts of which at least one is above 0.");
   }
-  return { index: value.index, texture: value.texture, textureProgramId, alphaMap: value.alphaMap, alphaMapProgramId, useAlpha: value.useAlpha,
-    rootsPorted: value.rootsPorted, gapReasons: [...value.gapReasons as string[]], drawnQuads: value.drawnQuads, unresolvedQuads: value.unresolvedQuads };
+  return { index: value.index, texture: value.texture, textureProgramId, alphaMap: value.alphaMap, alphaMapProgramId, rootsPorted: value.rootsPorted, gapReasons: [...value.gapReasons as string[]], drawnQuads: value.drawnQuads, unresolvedQuads: value.unresolvedQuads };
 }
 
 export function parseTerrainMaterialsListing(input: unknown, expectedTileId: string): TerrainMaterialsListing {
@@ -133,6 +139,44 @@ export async function loadTerrainMaterialsListing(manifest: NativeTileManifest, 
     signal.throwIfAborted();
     return { listing: null, gap: `${listingInvalidReasonPrefix}${error instanceof Error ? error.message : String(error)}` };
   }
+}
+
+async function fetchQuadLayerWords(resource: TerrainQuadLayerBitsResource, signal: AbortSignal): Promise<Uint16Array> {
+  const bytes = await fetchVerifiedNativeResource(resource.resource, resource.sha256, signal, resource.bytes);
+  const quadCount = resource.width * resource.height;
+  return bytes.byteOffset % quadLayerBitsBytesPerQuad === 0 ? new Uint16Array(bytes.buffer, bytes.byteOffset, quadCount)
+    : new Uint16Array(bytes.slice().buffer, 0, quadCount);
+}
+
+const highestBitPosition = 31;
+
+function countQuadsPerLayerBit(words: Uint16Array): number[] {
+  const counts = new Array<number>(quadLayerBitCapacity).fill(0);
+  for (let quad = 0; quad < words.length; quad++) {
+    for (let remaining = words[quad]!; remaining !== 0; remaining &= remaining - 1) counts[highestBitPosition - Math.clz32(remaining & -remaining)]! += 1;
+  }
+  return counts;
+}
+
+export function validateTerrainQuadLayerBits(listing: TerrainMaterialsListing, bits: TerrainQuadLayerBits): TerrainQuadLayerBits {
+  const listedLayers = new Map(listing.layers.map(layer => [layer.index, layer]));
+  for (let quad = 0; quad < bits.drawn.length; quad++) {
+    if ((bits.drawn[quad]! & bits.unresolved[quad]!) !== 0) throw new Error(`quad ${quad} marks one layer both drawn and unresolved.`);
+  }
+  for (const [plane, words, countOf] of [["drawn", bits.drawn, (layer: TerrainLayerListingEntry) => layer.drawnQuads],
+    ["unresolved", bits.unresolved, (layer: TerrainLayerListingEntry) => layer.unresolvedQuads]] as const) {
+    countQuadsPerLayerBit(words).forEach((count, layerIndex) => {
+      const layer = listedLayers.get(layerIndex);
+      if (layer === undefined && count > 0) throw new Error(`${plane} bits set layer ${layerIndex} on ${count} quads, but the listing does not list it.`);
+      if (layer !== undefined && count !== countOf(layer)) throw new Error(`${plane} bits set layer ${layerIndex} on ${count} quads, but the listing counts ${countOf(layer)}.`);
+    });
+  }
+  return bits;
+}
+
+export async function loadTerrainQuadLayerBits(listing: TerrainMaterialsListing, signal: AbortSignal): Promise<TerrainQuadLayerBits> {
+  const [drawn, unresolved] = await Promise.all([fetchQuadLayerWords(listing.quadLayerBits, signal), fetchQuadLayerWords(listing.unresolvedQuadLayerBits, signal)]);
+  return validateTerrainQuadLayerBits(listing, { width: listing.quadLayerBits.width, height: listing.quadLayerBits.height, drawn, unresolved });
 }
 
 function matrixColumn(rows: readonly (readonly number[])[], column: number): TerrainLayerUvRow {

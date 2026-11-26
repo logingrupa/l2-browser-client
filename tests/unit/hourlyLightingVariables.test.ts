@@ -82,8 +82,8 @@ describe("hourly lighting developer variables", () => {
     expect([unresolvedProbe.value(), unresolvedProbe.status]).toEqual([`(134, 129) intensity ${probe.intensity}, BGRA ${probe.bgra.join(", ")} `
       + "(terrain-static-light-record-absent:999)", "unverified"]);
     expect(byName("lighting.terrain.colourSource")).toMatchObject({ value: "revision 1, 73984/73984 sector vertices", status: "native" });
-    expect(byName("lighting.terrain.drawn")).toMatchObject({ status: "unverified", value: "MODULATE2X per layer pass, 0 lit, 0 unlit (none); inferred-d3d9 "
-      + "(d3d-device-live-state, d3d-programmable-composition, terrain-layer-pass-quantisation-unmodelled, terrain-sector-visible-rebuild-order-unmodelled)" });
+    expect(byName("lighting.terrain.drawn")).toMatchObject({ status: "unverified", value: "MODULATE2X per layer pass, 0 lit, 0 unlit (none); measured-fixed-function "
+      + "(terrain-layer-pass-store-rounding-unmeasured, terrain-sector-visible-rebuild-order-unmodelled)" });
     expect(byName("lighting.terrain.refreshThreshold")).toMatchObject({ value: "terrain-refresh-threshold-unresolved", status: "unverified" });
     expect(byName("lighting.bsp.slots")).toMatchObject({ value: "0: 4 of 8 | 1: 0 of 1 (every node counts as submitted: no visibility frame)", status: "unverified" });
     expect(byName("lighting.bsp.sunAffect")).toMatchObject({ status: "unverified",
