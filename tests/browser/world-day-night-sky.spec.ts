@@ -29,7 +29,23 @@ interface TimeOfDayReading {
   readonly skyEnvironmentColours?: readonly ResolvedColourEntry[];
 }
 
+interface CelestialBillboardReading {
+  readonly actor: string;
+  readonly body: string;
+  readonly gate: string;
+  readonly diffuseArgb: number | null;
+  readonly colourModifierArgb: number | null;
+  readonly queueRank: number | null;
+  readonly materialStatus: string;
+}
+interface SunLensFlareReading { readonly pass: string; readonly verdict: string; readonly elements: readonly unknown[]; readonly reasons: readonly string[] }
+interface CelestialReading { readonly billboards: readonly CelestialBillboardReading[]; readonly sunLensFlare: readonly SunLensFlareReading[] }
+
 const serverGameMinutes = [0, 360, 720, 1080];
+const sharedCelestialActors = ["skylevel.NSun0", "skylevel.NMoon4", "skylevel.NMoon1", "skylevel.NMoon2", "skylevel.NMoon0", "skylevel.NMoon3"];
+const db30MoonDefaultArgbAtHourZero = 0xffffffff;
+const db30SunArgbAtHourTwelve = 0xffffdb97;
+const celestialSettleTimeout = 60_000;
 const minutesPerHour = 60;
 const transitionGameMinutes = 720;
 const redSkyTimeoutSeconds = 30;
@@ -64,6 +80,47 @@ async function readAfterNextFrames(page: Page): Promise<{ timeOfDay: TimeOfDayRe
     const sky = snapshot.nativeSky as { environmentColours?: unknown; librarySurfaces?: unknown } | null;
     return { timeOfDay: snapshot.environment!.timeOfDay as unknown, written: sky?.environmentColours ?? [], surfaces: sky?.librarySurfaces ?? [] };
   }) as Promise<{ timeOfDay: TimeOfDayReading; written: readonly WrittenColourEntry[]; surfaces: readonly { status: string }[] }>;
+}
+
+async function readCelestialAt(page: Page, gameMinutes: number): Promise<CelestialReading | null> {
+  return page.evaluate(async minutes => {
+    window.__nativeSlice!.dispatch({ type: "set-server-time", gameMinutes: minutes });
+    for (let frame = 0; frame < 2; frame += 1) await new Promise(resolveFrame => requestAnimationFrame(resolveFrame));
+    const sky = window.__nativeSlice!.snapshot().nativeSky as { celestial?: unknown } | null;
+    return sky?.celestial ?? null;
+  }, gameMinutes) as Promise<CelestialReading | null>;
+}
+
+function billboardOf(reading: CelestialReading, actor: string): CelestialBillboardReading {
+  const billboard = reading.billboards.find(entry => entry.actor === actor);
+  if (billboard === undefined) throw new Error(`The shared sky stages no ${actor} billboard.`);
+  return billboard;
+}
+
+async function expectCelestialBillboards(page: Page): Promise<void> {
+  await page.evaluate(({ position, heading }) => { window.__nativeSlice!.dispatch({ type: "teleport-local", position, heading }); },
+    { position: rm1ReferencePawn20_21.referencePawnSourcePosition, heading: rm1ReferencePawn20_21.referencePawnHeadingUnits });
+  await expect.poll(async () => billboardOf((await readCelestialAt(page, 0))!, "skylevel.NMoon0").gate,
+    { message: "the RM-1 reference view draws the shared sky and the Default_Moon at hour 0", timeout: celestialSettleTimeout, intervals: [500] }).toBe("drawn");
+  const midnight = (await readCelestialAt(page, 0))!;
+  expect(midnight.billboards.map(entry => entry.actor)).toEqual(sharedCelestialActors);
+  expect(midnight.billboards.every(entry => entry.materialStatus === "compiled")).toBe(true);
+  expect(billboardOf(midnight, "skylevel.NMoon0").colourModifierArgb, "DB-30 NMoon0 hour 0 ColorModifier A 255").toBe(db30MoonDefaultArgbAtHourZero);
+  for (const actor of ["skylevel.NMoon4", "skylevel.NMoon1", "skylevel.NMoon2", "skylevel.NMoon3"]) {
+    expect(billboardOf(midnight, actor).gate, `${actor} is not of the settled EnvType 0`).toBe("hour-or-environment-type");
+  }
+  const ranks = midnight.billboards.flatMap(entry => (entry.queueRank === null ? [] : [entry.queueRank])).sort((first, second) => first - second);
+  expect(ranks.length).toBeGreaterThan(0);
+  expect(ranks.map(rank => rank - ranks[0]!), "drawn billboards take consecutive ranks in the actor slot").toEqual(ranks.map((_, index) => index));
+  const noon = (await readCelestialAt(page, transitionGameMinutes))!;
+  const sun = billboardOf(noon, "skylevel.NSun0");
+  if (sun.gate === "drawn") expect(sun.diffuseArgb, "DB-30 NSun0 hour 12 diffuse").toBe(db30SunArgbAtHourTwelve);
+  else expect(sun.gate).toBe("leaf-not-admitted");
+  expect(noon.sunLensFlare.map(pass => pass.pass)).toEqual(["sky", "root"]);
+  for (const pass of noon.sunLensFlare.filter(entry => entry.verdict === "trace-unresolved")) {
+    expect(pass.reasons, `${pass.pass} flare pass is computed only`).toContain("sun-lens-flare-trace-unresolved");
+  }
+  expect(noon.sunLensFlare.map(pass => pass.verdict)).not.toContain("drawn");
 }
 
 async function openTimeOfDayGroup(page: Page, press: "click" | "tap"): Promise<void> {
@@ -103,6 +160,21 @@ test.describe("desktop", () => {
     await page.screenshot({ path: "test-results/world-day-night-sky-desktop.png" });
     expect(errors).toEqual([]);
   });
+});
+
+test.describe("desktop celestial billboards", () => {
+  test.use({ viewport: desktopViewport });
+  test("draws the Default_Moon at A 255 at hour 0 and the sun with the DB-30 hour 12 diffuse in the actor slot, with the lens flare held, at 1440 x 900",
+    async ({ page }) => {
+      test.skip(captureStoreTileRecord(rm1ReferencePawn20_21.tileId) === null, captureStoreTileRequirement(rm1ReferencePawn20_21.tileId));
+      test.setTimeout(360_000);
+      const errors = collectBrowserErrors(page);
+      await openCaptureStoreTile(page, rm1ReferencePawn20_21.tileId);
+      await expectCelestialBillboards(page);
+      await readCelestialAt(page, 0);
+      await page.screenshot({ path: "test-results/world-day-night-sky-celestial-desktop.png" });
+      expect(errors).toEqual([]);
+    });
 });
 
 test.describe("desktop local fog sky", () => {
@@ -167,6 +239,22 @@ test.describe("phone", () => {
     await expect.poll(async () => (await readAfterNextFrames(page)).timeOfDay.snapshot?.clock.hourSource).toBe("server-time");
     await expect(page.getByTestId("time-of-day-clock")).toContainText("18:0");
     await page.screenshot({ path: "test-results/world-day-night-sky-phone.png" });
+    await expectNoHorizontalScrollOnPortraitPhone(page);
+    expect(errors).toEqual([]);
+  });
+});
+
+test.describe("phone celestial billboards", () => {
+  test.use(landscapePhone);
+  test("draws the Default_Moon at A 255 at hour 0 at 932 x 430 landscape with touch and has no horizontal scroll in portrait", async ({ page, hasTouch, isMobile }) => {
+    test.skip(captureStoreTileRecord(rm1ReferencePawn20_21.tileId) === null, captureStoreTileRequirement(rm1ReferencePawn20_21.tileId));
+    test.setTimeout(360_000);
+    expect({ hasTouch, isMobile }).toEqual({ hasTouch: true, isMobile: true });
+    const errors = collectBrowserErrors(page);
+    await openCaptureStoreTile(page, rm1ReferencePawn20_21.tileId);
+    await expectCelestialBillboards(page);
+    await readCelestialAt(page, 0);
+    await page.screenshot({ path: "test-results/world-day-night-sky-celestial-phone.png" });
     await expectNoHorizontalScrollOnPortraitPhone(page);
     expect(errors).toEqual([]);
   });

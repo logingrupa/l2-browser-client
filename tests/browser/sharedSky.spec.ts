@@ -11,6 +11,11 @@ interface SkyCatalogRecord { readonly id: string; readonly manifest: string; rea
 interface SkyBundleManifest { readonly id: string; readonly counts: { readonly materialRoots: number } }
 interface SkySurfaceInspection { readonly sourceReference: string | null; readonly status: string; readonly reasons: readonly string[];
   readonly drawCulls: readonly string[] }
+interface CelestialInspection {
+  readonly billboards: readonly { readonly actor: string; readonly materialStatus: string; readonly reasons: readonly string[] }[];
+  readonly managerDirectionReasons: readonly string[];
+  readonly sunLensFlare: readonly { readonly pass: string; readonly verdict: string; readonly reasons: readonly string[] }[];
+}
 interface SkyVisibilityInspection { readonly drawn: boolean; readonly acceptedNodes: number; readonly runs: number; readonly runParts: readonly number[];
   readonly runCulls: readonly string[] }
 
@@ -23,6 +28,7 @@ const laneCatalogPath = resolve(laneFolder, "l2/catalog.json");
 const laneCatalog: { skies?: SkyCatalogRecord[] } | null = existsSync(laneCatalogPath) ? readJson(laneCatalogPath) : null;
 const skyRecord = laneCatalog?.skies?.find(record => record.id === "skylevel") ?? null;
 const tileLoadTimeout = 300_000;
+const sharedCelestialActors = ["skylevel.NSun0", "skylevel.NMoon4", "skylevel.NMoon1", "skylevel.NMoon2", "skylevel.NMoon0", "skylevel.NMoon3"];
 const terminalColourCodes = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g");
 
 test.skip(process.env.NATIVE_STORE_ROOT !== laneName, "run with NATIVE_STORE_ROOT=world");
@@ -84,6 +90,15 @@ async function openSharedSky(page: Page, tileId: string, screenshotName: string)
     expect(visibility!.runParts).toHaveLength(visibility!.runs);
     expect(visibility!.runCulls).toHaveLength(visibility!.runs);
     expect(new Set(visibility!.runCulls).has("counter-clockwise")).toBe(false);
+  }
+  const celestial = sky!.celestial as CelestialInspection | null;
+  expect(celestial!.billboards.map(entry => entry.actor)).toEqual(sharedCelestialActors);
+  expect(celestial!.billboards.flatMap(entry => (entry.materialStatus === "compiled" ? [] : [entry.actor, ...entry.reasons]))).toEqual([]);
+  expect(celestial!.managerDirectionReasons).toEqual(["celestial-tile-local-tick-unstaged", "celestial-sun-vector-reach-unresolved"]);
+  expect(sky!.gaps).not.toContain("environment-lighting-composition-unresolved");
+  if (sky!.drawn === true) {
+    expect(celestial!.sunLensFlare.map(pass => pass.pass)).toEqual(["sky", "root"]);
+    expect(celestial!.sunLensFlare.map(pass => pass.verdict)).not.toContain("drawn");
   }
   const surfaces = sky!.librarySurfaces as readonly SkySurfaceInspection[];
   expect(surfaces.find(surface => surface.sourceReference?.toLowerCase() === "l2_skies.shaders.hazering_final")?.drawCulls).toHaveLength(2);
