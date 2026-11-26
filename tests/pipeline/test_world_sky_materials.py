@@ -14,14 +14,16 @@ sys.path.insert(0, str(ROOT / 'scripts'))
 sys.path.insert(0, str(Path(__file__).parent))
 from native_assets_lib.material_graph import read_material_graph
 from native_assets_lib.material_resources import write_material_program_record
-from native_assets_lib.texture_package_118 import PACKAGE_118_LICENSEE, PACKAGE_118_VERSION, UnrealPackage118, read_unreal_package
+from native_assets_lib.texture_mips import REVIEWED_VERSIONS
+from native_assets_lib.texture_package_118 import PACKAGE_118_LAYOUT, PACKAGE_118_LAYOUT_EVIDENCE, PACKAGE_118_LICENSEE, PACKAGE_118_VERSION, \
+    UnrealPackage118, read_unreal_package
 from native_catalog.ue2 import FormatError, Package
 from native_store.gap_rows import is_listed_reason, load_gap_reason_patterns
 from ue2_package_fixture import compact, package_bytes, tag
 from world import pinned_image_decoder, sky_materials, sky_root_conversion
 from world.material_texture_images import MaterialTexturePng
 from world.sky_materials import SkyTextureUnsupported, native_texture_source, sky_material_program, sky_texture_pngs_by_node, \
-    sky_texture_products_by_node
+    sky_texture_products, sky_texture_products_by_node
 
 SKY_PACKAGE_FILENAME = 'Sky_T.utx'
 PACKAGE_VERSION_OFFSET = 4
@@ -36,6 +38,15 @@ DDS_HEADER_BYTES = 128
 UNREVIEWED_FORMAT = 4
 DXT1_BLOCK = bytes(range(8))
 COMPLETE_MIPS = ((2, 2, (1, 1)), (1, 1, (0, 0)))
+REFERENCE_CLIENT = Path('E:/Lineage2-client')
+SKY_TEXTURE_PACKAGE_PATH = 'textures/l2_skies.utx'
+SUN01_TEXTURE = 'L2_Skies.FlareSet.Sun01'
+DXT3_SKY_TEXTURES = (SUN01_TEXTURE, 'L2_Skies.moon.OpenEyeMoon_Aura4', 'L2_Skies.moon.OpenEyeMoon_Eye2')
+SUN01_FIRST_BC2_BLOCK = bytes.fromhex('ffffffffffffffff0000010000000000')
+SUN01_TEXEL_0_0_RGBA = (0, 0, 0, 255)
+BC2_BLOCK_BYTES = 16
+BC2_BLOCK_EDGE = 4
+BC2_COLOUR_BLOCK_OFFSET = 8
 
 
 def texture_properties(names, format_id, width, height):
@@ -75,6 +86,33 @@ def dxt3_dds_of_pixels(pixels):
     buffer = io.BytesIO()
     image.save(buffer, format='DDS', pixel_format='DXT3')
     return buffer.getvalue()
+
+
+def rgb565_bit_replicated(colour):
+    red, green, blue = colour >> 11 & 0x1f, colour >> 5 & 0x3f, colour & 0x1f
+    return red << 3 | red >> 2, green << 2 | green >> 4, blue << 3 | blue >> 2
+
+
+def dxt3_block_texel(block, column, row):
+    texel = row * BC2_BLOCK_EDGE + column
+    alpha = block[texel // 2] >> 4 * (texel % 2) & 0xf
+    endpoint0, endpoint1, indices = struct.unpack_from('<HHI', block, BC2_COLOUR_BLOCK_OFFSET)
+    colour0, colour1 = rgb565_bit_replicated(endpoint0), rgb565_bit_replicated(endpoint1)
+    palette = (colour0, colour1, tuple((2 * first + second) // 3 for first, second in zip(colour0, colour1)),
+               tuple((first + 2 * second) // 3 for first, second in zip(colour0, colour1)))
+    return (*palette[indices >> 2 * texel & 3], alpha << 4 | alpha)
+
+
+def dxt3_mip_texels(payload, width):
+    blocks_per_row = width // BC2_BLOCK_EDGE
+    texels = {}
+    for block_index in range(len(payload) // BC2_BLOCK_BYTES):
+        block = payload[block_index * BC2_BLOCK_BYTES:(block_index + 1) * BC2_BLOCK_BYTES]
+        block_column, block_row = block_index % blocks_per_row, block_index // blocks_per_row
+        for row in range(BC2_BLOCK_EDGE):
+            for column in range(BC2_BLOCK_EDGE):
+                texels[block_column * BC2_BLOCK_EDGE + column, block_row * BC2_BLOCK_EDGE + row] = dxt3_block_texel(block, column, row)
+    return texels
 
 
 def texture_118_source(data):
@@ -161,6 +199,50 @@ class SkyTextureBc2Tests(unittest.TestCase):
         reference = Image.open(io.BytesIO(dds)).convert('RGBA')
         self.assertEqual(Image.open(io.BytesIO(files['Haze.png'])).convert('RGBA').tobytes(), reference.tobytes())
         self.assertEqual(receipt['decodedRgbaSha256'], hashlib.sha256(reference.tobytes()).hexdigest())
+
+
+@unittest.skipUnless((REFERENCE_CLIENT / SKY_TEXTURE_PACKAGE_PATH).is_file(), 'the conversion client E:/Lineage2-client is absent on this host')
+class RealClientDxt3SkyTextureTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        packages = sky_root_conversion.SkyMaterialPackages(REFERENCE_CLIENT)
+        cls.package = packages.get(SKY_TEXTURE_PACKAGE_PATH)
+        cls.exports = {texture: packages.resolve(texture)[1] for texture in DXT3_SKY_TEXTURES}
+
+    def sun01_mip0(self):
+        metadata, originals = native_texture_source(self.package, self.exports[SUN01_TEXTURE])
+        mip0 = metadata['mips'][0]
+        return originals[mip0['file']], mip0['width']
+
+    def sun01_png_image(self):
+        receipt, files = sky_texture_products(self.package, self.exports[SUN01_TEXTURE])
+        return Image.open(io.BytesIO(files[receipt['png']['file']])).convert('RGBA')
+
+    def test_sun01_texel_0_0_decodes_from_its_first_source_block_to_the_pixel_the_step_produces(self):
+        payload, _ = self.sun01_mip0()
+        block = payload[:BC2_BLOCK_BYTES]
+        self.assertEqual(block, SUN01_FIRST_BC2_BLOCK)
+        self.assertEqual(dxt3_block_texel(block, 0, 0), SUN01_TEXEL_0_0_RGBA)
+        self.assertEqual(self.sun01_png_image().getpixel((0, 0)), SUN01_TEXEL_0_0_RGBA)
+
+    def test_every_sun01_mip_0_texel_matches_the_bit_replicated_truncated_bc2_reference_decode(self):
+        payload, width = self.sun01_mip0()
+        image = self.sun01_png_image()
+        reference_texels = dxt3_mip_texels(payload, width)
+        self.assertEqual(len(reference_texels), image.width * image.height)
+        self.assertEqual(reference_texels, {position: image.getpixel(position) for position in reference_texels})
+
+    def test_the_three_dxt3_sky_textures_pass_the_reviewed_118_0_layout(self):
+        self.assertIsInstance(self.package, UnrealPackage118)
+        layout = (self.package.summary['version'], self.package.summary['licenseeVersion'])
+        self.assertEqual(layout, PACKAGE_118_LAYOUT)
+        self.assertIn(layout, REVIEWED_VERSIONS)
+        for texture, item in self.exports.items():
+            metadata, _ = native_texture_source(self.package, item)
+            with self.subTest(texture=texture):
+                self.assertEqual(metadata['format'], {'id': DXT3_FORMAT, 'name': 'DXT3', 'propertyStatus': 'authored'})
+                self.assertEqual((metadata['layout']['packageVersion'], metadata['layout']['licenseeVersion']), PACKAGE_118_LAYOUT)
+                self.assertEqual({name: metadata['layout']['evidence'][name] for name in PACKAGE_118_LAYOUT_EVIDENCE}, PACKAGE_118_LAYOUT_EVIDENCE)
 
 
 class SharedPinnedImageDecoderTests(unittest.TestCase):
