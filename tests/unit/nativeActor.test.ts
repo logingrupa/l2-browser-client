@@ -6,7 +6,13 @@ import { Matrix, Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { GetEnvironmentBRDFTexture } from "@babylonjs/core/Misc/brdfTextureTools";
 import { SceneSerializer } from "@babylonjs/core/Misc/sceneSerializer";
 import "@babylonjs/core/Materials/standardMaterial";
-import { NativeActor } from "../../src/assets/native/NativeActor";
+import { actorSkinnedLightingUnportedReason, NativeActor } from "../../src/assets/native/NativeActor";
+import { createSceneViewFog, provideSceneViewFog } from "../../src/scene/world/sceneViewFog";
+import { startWorldTimeOfDay } from "../../src/scene/world/worldTimeOfDay";
+import { emptyPartitionNodes } from "../support/emptyPartitionNodes";
+import { frameInZone } from "../support/fogWorkedCaseFixture";
+import { tileLightingModel } from "../support/tileLightingFixture";
+import { dayNightTimeTables } from "../support/worldTimeOfDayFixture";
 import { unlistedActorMaterialPrograms } from "../fixtures/actorMaterialProgramsFixture";
 import { attack, nativeBoneX, nativeFixture, sceneResourceCounts, upper } from "../fixtures/nativeActorModelFixture";
 import { gatedModelLoad, openModelLoadGates, resetModelLoadGate } from "../fixtures/nativeModelLoadGate";
@@ -292,5 +298,33 @@ describe("native actor part assembly", () => {
     expect(anchor.root.parent).toBe(foreign); expect(child.parent).toBe(anchor.root);
     expect(Array.from(child.computeWorldMatrix(true).asArray())).toEqual(matrix);
     foreign.dispose(); expect(resources()).toEqual(sceneBaseline);
+  });
+});
+
+describe("native actor view fog and lighting gaps", () => {
+  it("names actor-skinned-lighting-unported on a spawned actor and takes the scene view fog once at spawn and once per change", async () => {
+    const engine = new NullEngine(), scene = new Scene(engine);
+    const viewFog = createSceneViewFog(scene, startWorldTimeOfDay(scene, dayNightTimeTables(), () => 0), { position: () => null });
+    const releaseViewFog = provideSceneViewFog(scene, viewFog);
+    let cameraZone = 1;
+    viewFog.registerTile({ tileId: "20_21", role: "view-tile", records: { ...tileLightingModel().records, fogInfos: [] },
+      visibility: { frame: () => frameInZone(cameraZone), partitionNodes: emptyPartitionNodes, nodeRangeVisible: () => true, nodeRangeListed: () => true } });
+    const setFog = vi.spyOn(NativeActor.prototype, "setFog");
+    const actor = await NativeActor.create(scene, await nativeFixture(), unlistedActorMaterialPrograms, new AbortController().signal);
+    expect(actor.snapshot()).toMatchObject({ lighting: { status: "unported", reason: actorSkinnedLightingUnportedReason }, materialFrameUndrivenSlotCount: 0 });
+    expect(setFog).toHaveBeenCalledTimes(1);
+    viewFog.advance(1);
+    viewFog.advance(1);
+    expect(setFog).toHaveBeenCalledTimes(2);
+    expect(setFog.mock.calls[1]![0]).toMatchObject({ enabled: true, source: "camera-zone" });
+    cameraZone = 2;
+    viewFog.advance(1);
+    expect(setFog).toHaveBeenCalledTimes(3);
+    actor.dispose();
+    cameraZone = 1;
+    viewFog.advance(1);
+    expect(setFog).toHaveBeenCalledTimes(3);
+    releaseViewFog(); setFog.mockRestore();
+    scene.dispose(); engine.dispose();
   });
 });

@@ -5,9 +5,9 @@ import { environmentColour, skyLayerColour } from "../../src/environment/model/n
 import type { SkyEnvironmentSection } from "../../src/environment/model/nativeEnvironmentTypeTables";
 import type { RgbBytes } from "../../src/environment/model/sampleNativeTimeTables";
 import { FOG_CONSTANTS } from "../../src/materials/ue2/model/constants/fogConstants";
-import { evaluateLocalFogList } from "../../src/materials/ue2/model/fog";
+import { environmentFogPresetRange, environmentFogPresetSlot, terrainClipRangeFogSlot } from "../../src/materials/ue2/model/fog";
 import { fogInfoHourPair, type WeightedFogInfo } from "../../src/shared/fogInfoHourlyColours";
-import { environmentFogBaseline } from "../../src/scene/world/cameraEnvironment";
+import { createLocalFogListEvaluator } from "../../src/scene/world/viewFogLocalList";
 import { convertedEnvironmentFogRanges, decodedFogWorkedCaseRecords, fogWorkedCaseTileRecords } from "../support/fogWorkedCaseFixture";
 import { dayNightTimeTables } from "../support/worldTimeOfDayFixture";
 import { untracedTransitionFields } from "../../src/environment/model/nativeEnvironmentManager";
@@ -45,9 +45,9 @@ const skySections: readonly { readonly section: SkyEnvironmentSection; readonly 
 function retainedAt20_21(): readonly WeightedFogInfo[] {
   const records = decodedFogWorkedCaseRecords(fogWorkedCaseTileRecords("20_21"));
   const fogInfos = records.fogInfos.flatMap(fogInfo => fogInfo.record === null ? [] : [fogInfo.record]);
-  const terrainClipRange = FOG_CONSTANTS.terrainClipRange.runtimeDefault;
-  return evaluateLocalFogList(fogInfos, environmentFogBaseline(convertedEnvironmentFogRanges(), terrainClipRange),
-    { hour, terrainClipRange, referencePosition: { x, y, z } }).retained;
+  const preset = environmentFogPresetRange(convertedEnvironmentFogRanges(), environmentFogPresetSlot(FOG_CONSTANTS.terrainClipRange.runtimeDefault, FOG_CONSTANTS.keepMinFrameRate.runtimeDefault));
+  return createLocalFogListEvaluator(fogInfos).evaluate({ x, y, z }, hour, { preset, fogInfoRangeSlot: terrainClipRangeFogSlot(FOG_CONSTANTS.terrainClipRange.runtimeDefault) })
+    .retained.map(entry => ({ ...entry }));
 }
 
 function composedSet(fogInfos: readonly WeightedFogInfo[], base: SkyColourSet = localSkyOverride.baselineRGB): RgbBytes[] {

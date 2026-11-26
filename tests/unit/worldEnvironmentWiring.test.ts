@@ -1,33 +1,38 @@
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Scene } from "@babylonjs/core/scene";
-import { afterEach, describe, expect, it } from "vitest";
-import { FOG_DISABLED, type FogState } from "../../src/materials/ue2/babylon/material";
-import { cameraFarPlane, wireWorldEnvironment } from "../../src/runtime/worldEnvironmentWiring";
-import type { CameraEnvironmentFog } from "../../src/scene/world/cameraEnvironment";
-import { startWorldTimeOfDay, type WorldTimeOfDay } from "../../src/scene/world/worldTimeOfDay";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { Color4 } from "@babylonjs/core/Maths/math.color";
+import { DIAGNOSTIC_CONSTANTS } from "../../src/materials/ue2/model/constants/diagnosticConstants";
+import { NATIVE_VIEW_PERSPECTIVE, viewClearSceneViewFogAbsentReason, wireWorldEnvironment } from "../../src/runtime/worldEnvironmentWiring";
+import { decodeTileLighting } from "../../src/scene/world/lighting/decodeTileLighting";
+import { createSceneViewFog, type SceneViewFog } from "../../src/scene/world/sceneViewFog";
+import { viewClearWithoutFogColourReason } from "../../src/scene/world/viewFogScene";
+import { startWorldTimeOfDay, type RunningWorldTimeOfDay, type WorldTimeOfDay } from "../../src/scene/world/worldTimeOfDay";
 import type { WorldEvent } from "../../src/world/worldTypes";
 import { dayNightTimeTables } from "../support/worldTimeOfDayFixture";
+import { emptyPartitionNodes } from "../support/emptyPartitionNodes";
+import { frameInZone } from "../support/fogWorkedCaseFixture";
+import { fieldRecord, tileLightingArrays, tileLightingPayload, tileLightingRecordsDocument } from "../support/tileLightingFixture";
 
-const zoneFog: FogState = { enabled: true, source: "camera-zone", colour: [.5, .5, .5], startSourceUnits: 1000, endSourceUnits: 12000 };
-const cameraFogOf = (level: FogState): CameraEnvironmentFog => ({ fog: level, skyFog: { route: "inherit-level", fog: level },
-  retainedFogInfos: { status: "listed", hour: 12, fogInfos: [] } });
 const unstagedTimeOfDay: WorldTimeOfDay = { status: "gap", reason: "environment-time-tables-unstaged", detail: "not staged" };
 const scenes: Scene[] = [];
 afterEach(() => { for (const scene of scenes.splice(0)) { const engine = scene.getEngine(); scene.dispose(); engine.dispose(); } });
 
-function runningTimeOfDay(): WorldTimeOfDay {
+function newScene(): Scene {
   const scene = new Scene(new NullEngine());
   scenes.push(scene);
+  return scene;
+}
+
+function runningTimeOfDay(scene: Scene = newScene()): RunningWorldTimeOfDay {
   return startWorldTimeOfDay(scene, dayNightTimeTables(), () => 0);
 }
 
-function environmentOn(fog: CameraEnvironmentFog | null, timeOfDay: WorldTimeOfDay = runningTimeOfDay()) {
+function environmentOn(timeOfDay: WorldTimeOfDay = runningTimeOfDay(), viewFog: SceneViewFog | null = null) {
   let emit!: (event: WorldEvent) => void;
-  const camera = { maxZ: 1 };
-  let currentFog = fog;
-  const environment = wireWorldEnvironment({ adapter: { subscribe(listener) { emit = listener; return () => { emit = () => {}; }; } }, camera,
-    timeOfDay, cameraFog: () => currentFog, presentationFarPlane: 480 });
-  return { environment, camera, emit: (event: WorldEvent) => emit(event), setFog: (next: CameraEnvironmentFog | null) => { currentFog = next; } };
+  const camera = { minZ: 0.005, maxZ: 1 }, scene = { clearColor: new Color4(0.25, 0.25, 0.25, 1) };
+  const environment = wireWorldEnvironment({ adapter: { subscribe(listener) { emit = listener; return () => { emit = () => {}; }; } }, camera, scene, timeOfDay, viewFog });
+  return { environment, camera, scene, emit: (event: WorldEvent) => emit(event) };
 }
 
 function runningSnapshot(environment: ReturnType<typeof environmentOn>["environment"]) {
@@ -38,7 +43,7 @@ function runningSnapshot(environment: ReturnType<typeof environmentOn>["environm
 
 describe("world environment wiring", () => {
   it("routes server time, SSQ info and red sky to the one environment manager", () => {
-    const { environment, emit } = environmentOn(null);
+    const { environment, emit } = environmentOn();
     expect(runningSnapshot(environment).clock).toMatchObject({ hour: 12, hourSource: "start-time" });
     emit({ type: "server-time", gameMinutes: 1200 });
     expect(runningSnapshot(environment).clock).toMatchObject({ hour: 20, hourSource: "server-time" });
@@ -52,7 +57,7 @@ describe("world environment wiring", () => {
   });
 
   it("counts an SSQ info or red sky that ChangeEnv ignores as ignored with its reason, not as applied", () => {
-    const { environment, emit } = environmentOn(null);
+    const { environment, emit } = environmentOn();
     const before = runningSnapshot(environment);
     emit({ type: "environment-ssq-info", first: 7, second: 0 });
     expect(runningSnapshot(environment)).toMatchObject({ oldType: before.oldType, targetType: before.targetType });
@@ -63,27 +68,56 @@ describe("world environment wiring", () => {
   });
 
   it("counts an event the manager refuses, and every event that reaches an unstaged time of day, instead of throwing", () => {
-    const { environment, emit } = environmentOn(null);
+    const { environment, emit } = environmentOn();
     expect(() => emit({ type: "environment-red-sky", timeoutSeconds: 0.5 })).not.toThrow();
     expect(environment.inspection()).toMatchObject({ appliedEventCount: 0, rejectedEventCount: 1, lastRejectedEvent: expect.stringContaining("0.5") });
-    const unstaged = environmentOn(null, unstagedTimeOfDay);
+    const unstaged = environmentOn(unstagedTimeOfDay);
     unstaged.emit({ type: "server-time", gameMinutes: 30 });
     unstaged.emit({ type: "environment-ssq-info", first: 1, second: 0 });
     expect(unstaged.environment.inspection()).toMatchObject({ timeOfDay: unstagedTimeOfDay, appliedEventCount: 0, rejectedEventCount: 2,
       lastRejectedEvent: "environment-time-tables-unstaged" });
   });
 
-  it("keeps the presentation far plane and names the far-plane source unresolved while the level fog is on, reading the fog every frame", () => {
-    expect(cameraFarPlane(cameraFogOf(zoneFog), 480)).toEqual({ maxZ: 480, source: "far-plane-source-unresolved" });
-    expect(cameraFarPlane(cameraFogOf(FOG_DISABLED), 480)).toEqual({ maxZ: 480, source: "presentation" });
-    expect(cameraFarPlane(null, 480)).toEqual({ maxZ: 480, source: "presentation" });
-    const { environment, camera, setFog } = environmentOn(cameraFogOf(zoneFog));
-    environment.update();
-    expect(camera.maxZ).toBe(480);
-    expect(environment.inspection().farPlane).toEqual({ maxZ: 480, source: "far-plane-source-unresolved" });
-    setFog(cameraFogOf(FOG_DISABLED));
-    environment.update();
-    expect(environment.inspection().farPlane).toEqual({ maxZ: 480, source: "presentation" });
-    expect(() => wireWorldEnvironment({ adapter: { subscribe: () => () => {} }, camera, timeOfDay: unstagedTimeOfDay, cameraFog: () => null, presentationFarPlane: 0 })).toThrow(RangeError);
+  it("keeps the presentation camera range and names the clear colour gap without a view fog, and takes the RM-41 native near 10 and far 65536 UU with one", () => {
+    const presentation = environmentOn(unstagedTimeOfDay);
+    expect(presentation.camera).toEqual({ minZ: 0.005, maxZ: 1 });
+    expect(presentation.environment.inspection()).toMatchObject({ perspective: { minZ: 0.005, maxZ: 1, source: "presentation" },
+      clearColour: { status: "unresolved", reason: viewClearSceneViewFogAbsentReason } });
+    expect(presentation.scene.clearColor.asArray()).toEqual([0.25, 0.25, 0.25, 1]);
+    const scene = newScene(), timeOfDay = runningTimeOfDay(scene);
+    const native = environmentOn(timeOfDay, createSceneViewFog(scene, timeOfDay, { position: () => null }));
+    expect(native.camera).toEqual({ minZ: 0.1, maxZ: 655.36 });
+    expect(native.environment.inspection().perspective).toEqual({ minZ: 0.1, maxZ: 655.36, source: "native-perspective" });
+    expect(NATIVE_VIEW_PERSPECTIVE.farSourceUnits).toMatchObject({ value: 65536, status: "confirmed-interlude" });
+    expect(NATIVE_VIEW_PERSPECTIVE.nearSourceUnits.provenance).toMatch(/^RM-41 .*rm41.json ff6f2d0a q3/);
+  });
+
+  it("writes the zone fog clear colour under bClearToFogColor, the named diagnostic otherwise, once per change and never on an unchanged frame", () => {
+    const scene = newScene(), timeOfDay = runningTimeOfDay(scene);
+    const viewFog = createSceneViewFog(scene, timeOfDay, { position: () => null });
+    const document = tileLightingRecordsDocument();
+    document.zones[1]!.distanceFog.push(fieldRecord("bClearToFogColor", true));
+    document.zones[2]!.distanceFog.push(fieldRecord("bClearToFogColor", null, "ue-zero"));
+    const payload = tileLightingPayload(tileLightingArrays(document));
+    let cameraZone = 1;
+    viewFog.registerTile({ tileId: "20_21", role: "view-tile", records: decodeTileLighting(payload.assetRecord, payload.payloadBytes).records,
+      visibility: { frame: () => frameInZone(cameraZone), partitionNodes: emptyPartitionNodes, nodeRangeVisible: () => true, nodeRangeListed: () => true } });
+    const wired = environmentOn(timeOfDay, viewFog);
+    const writes = vi.spyOn(wired.scene.clearColor, "set");
+    expect(wired.scene.clearColor.asArray()).toEqual(DIAGNOSTIC_CONSTANTS.magenta.runtimeDefault);
+    viewFog.advance(0.25);
+    expect(wired.scene.clearColor.asArray()).toEqual([95 / 255, 112 / 255, 116 / 255, 1]);
+    viewFog.advance(0.25);
+    expect(writes).toHaveBeenCalledTimes(1);
+    cameraZone = 2;
+    viewFog.advance(0.25);
+    expect(wired.scene.clearColor.asArray()).toEqual(DIAGNOSTIC_CONSTANTS.magenta.runtimeDefault);
+    expect(wired.environment.inspection().clearColour).toEqual({ status: "unresolved", reason: viewClearWithoutFogColourReason });
+    viewFog.advance(0.25);
+    expect(writes).toHaveBeenCalledTimes(2);
+    wired.environment.release();
+    cameraZone = 1;
+    viewFog.advance(0.25);
+    expect(writes).toHaveBeenCalledTimes(2);
   });
 });

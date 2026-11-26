@@ -1,0 +1,18 @@
+{
+ "schemaVersion": 1,
+ "kind": "actor-material-clock-rm48-fixtures",
+ "source": {
+  "delivery": "rea-in/20261113-roadmap/actor-material-clock-rm48",
+  "commit": "132ac70dede2380279d62da69d2371fbe844872a",
+  "manifestSha256": "98c25219d5b254989210a2b20bd3f74ff37f3c72c3579189c161a819e124a391",
+  "files": {
+   "rm48.json": "f981f16890b177ee9727a720b2636aebba66ffd8634c58b2cc5f6866a8c4d3d1"
+  }
+ },
+ "answer": {
+  "sharing": "Evaluation happens on material traversal. One frame can visit a shared node several times. The rendered actor supplies its material choice. The modifier receives the material object and the time, with no actor phase or actor random-seed argument. Separate material objects can carry separate state.",
+  "jitter": "TexOscillator jitter mode stores its last phase and sampled offset per axis on the material node. Each evaluation takes at most one sample per axis from Core appFrand, even after a long hidden interval. With a negative phase, the threshold can remain satisfied and a second bind can sample again at the same timestamp.",
+  "hidden": "A skipped actor draw does no material evaluation for that actor. Other users can still evaluate the same node. On return, an ordinary panner samples current level time and a timed bitmap selects from current viewport time. Jitter and triggered nodes retain their material-object state across skipped evaluations."
+ },
+ "primeCount": "If a texture has pending PrimeCount steps, its first evaluation can select a different frame from a second evaluation at the same time. Once primed, a timed chain selects the same frame for the same time."
+}

@@ -1,3 +1,5 @@
+import { DIAGNOSTIC_CONSTANTS } from "../materials/ue2/model/constants/diagnosticConstants";
+
 export type Vector3Tuple = readonly [number, number, number];
 export type ColorRgbTuple = readonly [number, number, number];
 export type ColorRgbaTuple = readonly [number, number, number, number];
@@ -110,7 +112,7 @@ export const nativeSandboxPresentation: PresentationConfiguration = {
     allowUpsideDown: true,
   },
   lights: lightsSavedInNativeParityScene,
-  clearColor: [0.49, 0.59, 0.56, 1],
+  clearColor: DIAGNOSTIC_CONSTANTS.magenta.runtimeDefault,
   ambientColor: [0, 0, 0],
   fog: { enabled: true, mode: 0, start: 32, end: 85, density: 0.006, color: [0.49, 0.59, 0.56] },
   statusLabel: formerlyEditorAuthoredStatusLabel,

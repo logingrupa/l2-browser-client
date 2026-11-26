@@ -23,7 +23,6 @@ import type { TileVisibilityBinding } from "./bspVisibility/bindTileVisibility";
 import type { TileLightingGapInspection, TileLightingRuntimeInspection } from "./lighting/attachTileLighting";
 import type { MapEmitterPlacementInspection } from "./tileMapEmitterPlacements";
 import type { NativeMaterialUniforms } from "../../materials/ue2/babylon/material";
-import type { CameraEnvironmentFog } from "./cameraEnvironment";
 
 interface Resource { file: string; sha256: string; bytes: number; }
 interface Model { id: string; sourceObject: string; model: Resource; archive: Resource; }
@@ -62,7 +61,6 @@ export interface NativeSection {
   readonly tileMovers?: NativeMovers | null;
   readonly tileVisibility?: TileVisibilityBinding | null;
   readonly skyMaterialUniforms?: (() => NativeMaterialUniforms) | null;
-  readonly cameraFog?: (() => CameraEnvironmentFog) | null;
   inspection(): NativeWorldSceneInspection;
   setTerrainPreview(enabled: boolean): void;
   dispose(): void;

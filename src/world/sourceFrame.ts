@@ -4,6 +4,12 @@ export interface SourcePosition {
   readonly z: number;
 }
 
+export interface MutableSourcePosition {
+  x: number;
+  y: number;
+  z: number;
+}
+
 export interface WorldPosition {
   readonly x: number;
   readonly y: number;
@@ -21,7 +27,14 @@ export function sourcePositionToWorld(source: SourcePosition): WorldPosition {
 }
 
 export function worldPositionToSource(world: WorldPosition): SourcePosition {
-  return { x: world.x * sourceUnitsPerMetre, y: world.z * sourceUnitsPerMetre, z: world.y * sourceUnitsPerMetre };
+  return writeWorldPositionAsSource(world, { x: 0, y: 0, z: 0 });
+}
+
+export function writeWorldPositionAsSource(world: WorldPosition, target: MutableSourcePosition): MutableSourcePosition {
+  target.x = world.x * sourceUnitsPerMetre;
+  target.y = world.z * sourceUnitsPerMetre;
+  target.z = world.y * sourceUnitsPerMetre;
+  return target;
 }
 
 export function sourceDistanceToWorld(sourceDistance: number): number {

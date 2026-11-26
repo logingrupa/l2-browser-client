@@ -2,7 +2,7 @@ import type { NativeMaterial } from "../../materials/ue2/babylon/material";
 import { composeLocalSkyColour } from "../../environment/model/localSkyColourComposition";
 import type { RgbBytes } from "../../environment/model/sampleNativeTimeTables";
 import type { SkyEnvironmentBinding } from "../../environment/parseNativeTimeTables";
-import type { RetainedFogInfoList } from "./cameraEnvironment";
+import type { RetainedFogInfoList } from "./viewFogScene";
 import type { SkyEnvironmentColour } from "./worldTimeOfDay";
 
 export interface SkyEnvironmentColourSurface {

@@ -3,13 +3,12 @@ import type { Scene } from "@babylonjs/core/scene";
 import { drawNativeSessionSeed } from "../../../assets/native/nativeSessionSeed";
 import { loadNativeMaterial, type NativeMaterialUniforms } from "../../../materials/ue2/babylon/material";
 import { createPresentationClock } from "../../../shared/presentationClock";
-import { worldPositionToSource } from "../../../world/sourceFrame";
 import { cameraSceneCullAndEye } from "../bspVisibility/babylonTileVisibilityTargets";
-import type { TileVisibilityFrame } from "../bspVisibility/core/tileVisibilityFrame";
-import { computeCameraEnvironment, type CameraEnvironment, type CameraEnvironmentFog } from "../cameraEnvironment";
-import { createCameraFogTransition, type CameraFogTransitionInspection } from "../cameraFogTransition";
-import { fogReferencePawnFor, type FogReferencePawn } from "../fogReferencePawn";
+import type { CameraEnvironment } from "../cameraEnvironment";
+import type { CameraFogTransitionInspection } from "../cameraFogTransition";
 import type { NativeTileManifest } from "../nativeTileManifest";
+import { sceneViewFogFor } from "../sceneViewFog";
+import type { ViewFogTileRole } from "../viewFogScene";
 import { loadStaticMeshMaterialsListing } from "../staticMeshLibraryMaterials";
 import { loadTerrainMaterialsListing } from "../terrainLayerMaterials";
 import {
@@ -50,6 +49,7 @@ export interface HourlyLightingInspection {
 }
 
 export interface TileLightingRuntimeInspection extends TileLightingInspection {
+  readonly viewFogTileId: string | null;
   readonly cameraEnvironment: CameraEnvironment;
   readonly fogTransition: CameraFogTransitionInspection;
   readonly staticMeshSlots: StaticMeshLibraryInspection;
@@ -66,7 +66,6 @@ export interface TileLightingChunkSurfaces {
 
 export interface AttachedTileLighting {
   readonly skyMaterialUniforms: (() => NativeMaterialUniforms) | null;
-  readonly cameraFog: (() => CameraEnvironmentFog) | null;
   readonly binding: TileLightingBinding | null;
   readonly terrainVertexColours: TerrainVertexColourSource | null;
   addChunk(surfaces: TileLightingChunkSurfaces): Promise<void>;
@@ -77,11 +76,12 @@ export interface AttachedTileLighting {
 
 const lightingResourceKind = "lighting";
 const lightingResourceAbsentReason = "lighting-resource-absent";
+export const sceneViewFogUnprovidedReason = "fog-scene-view-unprovided";
 const payloadInvalidReasonPrefix = "lighting-payload-invalid:";
 const millisecondsPerSecond = 1000;
 
 function unboundTileLighting(gap: string): AttachedTileLighting {
-  return { skyMaterialUniforms: null, cameraFog: null, binding: null, terrainVertexColours: null, addChunk: async () => {}, removeChunk() {},
+  return { skyMaterialUniforms: null, binding: null, terrainVertexColours: null, addChunk: async () => {}, removeChunk() {},
     inspection: () => ({ gap, bspDrawGap: bspSectionPolyFlagsUnstagedReason }),
     dispose() {} };
 }
@@ -96,22 +96,15 @@ export function rebuildLightEnvironment(timeOfDay: RunningWorldTimeOfDay, levelT
     frozen: { value: snapshot.frozen.value, verified: snapshot.frozen.status !== "unresolved" }, tables: timeOfDay.tables, blend: timeOfDay.manager.blend(), levelTimeSeconds };
 }
 
-function cameraEnvironmentOf(scene: Scene, model: TileLightingModel, frame: TileVisibilityFrame | null, timeOfDay: RunningWorldTimeOfDay,
-  referencePawn: FogReferencePawn): CameraEnvironment {
-  const cameraPosition = scene.activeCamera?.globalPosition;
-  const cameraSourcePosition = cameraPosition === undefined ? null : worldPositionToSource({ x: cameraPosition.x, y: cameraPosition.y, z: cameraPosition.z });
-  const pawnPosition = referencePawn.position();
-  return computeCameraEnvironment({ frame, cameraSourcePosition, referencePawnSourcePosition: pawnPosition === null ? null : worldPositionToSource(pawnPosition),
-    collision: null, records: model.records,
-    fogEnvironment: { hour: timeOfDay.sample().hour, fogRanges: timeOfDay.fogRanges, hazeColour: timeOfDay.hazeColour() } });
-}
-
-export async function attachTileLighting(scene: Scene, manifest: NativeTileManifest, visibility: TileLightingVisibility | null, signal: AbortSignal):
+export async function attachTileLighting(scene: Scene, manifest: NativeTileManifest, visibility: TileLightingVisibility | null, role: ViewFogTileRole,
+  signal: AbortSignal):
   Promise<AttachedTileLighting> {
   const resource = manifest.resources.find(entry => entry.kind === lightingResourceKind);
   if (resource === undefined) return unboundTileLighting(lightingResourceAbsentReason);
   const timeOfDay = worldTimeOfDayFor(scene);
   if (timeOfDay.status === "gap") return unboundTileLighting(timeOfDay.reason);
+  const viewFog = sceneViewFogFor(scene);
+  if (viewFog === null) return unboundTileLighting(sceneViewFogUnprovidedReason);
   let model: TileLightingModel;
   try {
     model = await loadTileLighting(resource, signal);
@@ -130,16 +123,14 @@ export async function attachTileLighting(scene: Scene, manifest: NativeTileManif
   const staticMeshVisibility = bindStaticMeshHourlyVisibility(model.hourly.staticMeshLightLists);
   const hourlyEnvironment = () => timeOfDay.hourlyEnvironmentLighting();
   const staticMeshHourlyLighting = () => staticMeshHourlyLightingFrame(hourlyEnvironment(), rebuildLightEnvironment(timeOfDay, presentationClock.levelSeconds));
-  const referencePawn = fogReferencePawnFor(scene);
-  const fogTransition = createCameraFogTransition(timeOfDay.fogSpeedSeconds);
-  let cameraEnvironment = fogTransition.advance(cameraEnvironmentOf(scene, model, visibility?.frame() ?? null, timeOfDay, referencePawn), 0);
+  const releaseViewFogTile = viewFog.registerTile({ tileId: manifest.tileId, role, records: model.records, visibility });
+  const viewFogLevel = () => viewFog.environment().fog;
   let frameCullAndEye = cameraSceneCullAndEye(scene);
   const frameSceneCull = () => frameCullAndEye?.cull ?? null, frameSceneEye = () => frameCullAndEye?.eye ?? null;
   const advance = scene.onBeforeRenderObservable.add(() => {
     frameCullAndEye = cameraSceneCullAndEye(scene);
     const frameSeconds = scene.getEngine().getDeltaTime() / millisecondsPerSecond;
     presentationClock.advance(frameSeconds);
-    cameraEnvironment = fogTransition.advance(cameraEnvironmentOf(scene, model, visibility?.frame() ?? null, timeOfDay, referencePawn), Math.fround(frameSeconds));
     const { lightingDirty } = timeOfDay.manager.snapshot();
     terrainVertexLighting.update(lightingDirty, hourlyEnvironment);
     staticMeshBinding.update(lightingDirty);
@@ -147,12 +138,12 @@ export async function attachTileLighting(scene: Scene, manifest: NativeTileManif
   const sessionSeed = drawNativeSessionSeed();
   const materialUniforms = (): NativeMaterialUniforms => {
     const environment = timeOfDay.sample();
-    return { levelSeconds: presentationClock.levelSeconds, hour: environment.hour, environmentType: environment.targetType, fog: cameraEnvironment.fog };
+    return { levelSeconds: presentationClock.levelSeconds, hour: environment.hour, environmentType: environment.targetType, fog: viewFogLevel() };
   };
-  const skyMaterialUniforms = (): NativeMaterialUniforms => ({ ...materialUniforms(), fog: cameraEnvironment.skyFog.fog });
+  const skyMaterialUniforms = (): NativeMaterialUniforms => ({ ...materialUniforms(), fog: viewFog.environment().skyFog.fog });
   const rebuiltLightmapComposer = createRebuiltLightmapWorkerComposer(startRebuiltLightmapWorker);
   const binding = bindTileLighting({ scene, model, sessionSeed, environment: () => timeOfDay.sample(),
-    levelSeconds: () => presentationClock.levelSeconds, fog: () => cameraEnvironment.fog, visibility, bspAmbient: () => hourlyEnvironment().bspAmbient, sceneCull: frameSceneCull,
+    levelSeconds: () => presentationClock.levelSeconds, fog: viewFogLevel, visibility, bspAmbient: () => hourlyEnvironment().bspAmbient, sceneCull: frameSceneCull,
     loadProgram: loadNativeMaterial,
     rebuildEnvironment: () => rebuildLightEnvironment(timeOfDay, presentationClock.levelSeconds), composeRebuiltLightmap: rebuiltLightmapComposer.compose });
   const hardwareScene = createStaticMeshHardwareScene(model.hourly.staticMeshHardwareReceivers, model.hourly.lightActors.lights, visibility?.partitionNodes ?? null);
@@ -168,14 +159,14 @@ export async function attachTileLighting(scene: Scene, manifest: NativeTileManif
     uniforms: materialUniforms, loadProgram: loadNativeMaterial, lightLists: model.hourly.staticMeshLightLists,
     actorAmbients: model.hourly.staticMeshActorAmbients, ordinaryLightRecords: staticMeshOrdinaryLightRecords(model.hourly.lightActors), hourlyLighting: staticMeshHourlyLighting, sceneCull: frameSceneCull,
     sceneEye: frameSceneEye, hardwareReceivers: model.hourly.staticMeshHardwareReceivers, loadVertexStreams: loadStaticMeshVertexStreams });
-  const terrainLayerBinding = bindTerrainLayerMaterials({ scene, load: terrainMaterials, fog: () => cameraEnvironment.fog, loadProgram: loadNativeMaterial,
+  const terrainLayerBinding = bindTerrainLayerMaterials({ scene, load: terrainMaterials, fog: viewFogLevel, loadProgram: loadNativeMaterial,
     vertexLighting: { revision: () => terrainVertexLighting.colourSource.revision, meshColourGap: mesh => terrainVertexLighting.meshColourGap(mesh) } });
   const hourlyInspection = (): HourlyLightingInspection => {
     const environment = hourlyEnvironment();
     return { terms: hourlyLightingTerms(environment), terrain: terrainVertexLighting.inspection(), staticMeshVisibility: staticMeshVisibility.inspection(environment.hour) };
   };
   return {
-    skyMaterialUniforms, cameraFog: () => cameraEnvironment, binding, terrainVertexColours: terrainVertexLighting.colourSource,
+    skyMaterialUniforms, binding, terrainVertexColours: terrainVertexLighting.colourSource,
     async addChunk(surfaces) {
       if (surfaces.bspChunk !== null) await binding.addChunk(surfaces.bspChunk);
       await staticMeshBinding.addChunk(surfaces.chunkId, surfaces.staticMeshPlacements);
@@ -191,10 +182,15 @@ export async function attachTileLighting(scene: Scene, manifest: NativeTileManif
       terrainVertexLighting.removeChunk(chunkId);
       staticMeshVisibility.removeChunk(chunkId);
     },
-    inspection: () => ({ ...binding.inspection(), cameraEnvironment, fogTransition: fogTransition.inspection(), staticMeshSlots: staticMeshBinding.inspection(),
-      terrainLayers: terrainLayerBinding.inspection(), hourly: hourlyInspection() }),
+    inspection: () => {
+      const viewFogInspection = viewFog.inspection();
+      return { ...binding.inspection(), viewFogTileId: viewFogInspection.viewTileId, cameraEnvironment: viewFogInspection.cameraEnvironment,
+        fogTransition: viewFogInspection.fogTransition, staticMeshSlots: staticMeshBinding.inspection(),
+        terrainLayers: terrainLayerBinding.inspection(), hourly: hourlyInspection() };
+    },
     dispose() {
       scene.onBeforeRenderObservable.remove(advance);
+      releaseViewFogTile();
       binding.dispose();
       rebuiltLightmapComposer.dispose();
       staticMeshBinding.dispose();

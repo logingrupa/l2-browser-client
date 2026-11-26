@@ -1,176 +1,170 @@
 import type { EnvironmentResult } from "../../environment/model/nativeEnvironmentColours";
-import { ENVIRONMENT_ENGINE_CONSTANTS } from "../../environment/model/nativeEnvironmentEngineConstants";
 import type { RgbBytes } from "../../environment/model/sampleNativeTimeTables";
 import { FOG_CONSTANTS } from "../../materials/ue2/model/constants/fogConstants";
-import {
-  environmentFogPreset, evaluateFogState, evaluateLocalFogList, type CameraZoneFogRecord, type EnvironmentFogRanges,
-  type FogRangeRecord, type FogState, type LocalFogList, type TerrainZoneEnvironmentFog,
-} from "../../materials/ue2/model/fog";
-import type { FogColourBytes, WeightedFogInfo } from "../../shared/fogInfoHourlyColours";
-import type { Vector3 } from "../../shared/math/vector3";
-import type { TileVisibilityFrame } from "./bspVisibility/core/tileVisibilityFrame";
-import type { CollisionWorld } from "./movement/core/collisionWorld";
-import type { MovementNativeRules } from "./movement/core/movementRules";
-import { volumesContaining, type ContainingVolume } from "./movement/core/volumeContainment";
-import { zoneFogBlendTimeUnstagedReason, type TileLightingRecords, type ZoneFogBlendTime } from "./lighting/tileLightingRecords";
-
-export interface CameraEnvironmentCollision {
-  readonly world: CollisionWorld;
-  readonly rules: MovementNativeRules;
-}
-
-export interface FogEnvironment {
-  readonly hour: number;
-  readonly fogRanges: EnvironmentFogRanges;
-  readonly hazeColour: EnvironmentResult<RgbBytes, string>;
-}
-
-export interface CameraEnvironmentSources {
-  readonly frame: TileVisibilityFrame | null;
-  readonly cameraSourcePosition: Vector3 | null;
-  readonly referencePawnSourcePosition: Vector3 | null;
-  readonly collision: CameraEnvironmentCollision | null;
-  readonly records: TileLightingRecords;
-  readonly fogEnvironment: FogEnvironment;
-}
+import { FOG_DISABLED, FOG_UNRESOLVED, FOG_ZONE_WITHOUT_FOG, type FogSourceName, type FogState } from "../../materials/ue2/model/fog";
+import type { FogSourcePosition, WeightedFogInfo } from "../../shared/fogInfoHourlyColours";
+import type { CameraFogTransition, CameraFogTransitionRoute } from "./cameraFogTransition";
+import type { LocalFogListRanges } from "./viewFogLocalList";
+import type { RetainedFogInfoList, ViewClearColour, ViewFogScene, ViewFogZone } from "./viewFogScene";
 
 export interface SkySceneFog {
   readonly route: typeof FOG_CONSTANTS.skySceneRoute.value;
   readonly fog: FogState;
 }
 
-export type EmptyListZoneFog =
-  | { readonly kind: "terrain-zone"; readonly hazeColour: FogColourBytes }
-  | { readonly kind: "distance-fog-zone"; readonly target: FogRangeRecord; readonly blendTime: ZoneFogBlendTime }
-  | { readonly kind: "without-fog" };
-
-export type CameraFogRoute =
-  | { readonly kind: "local-list"; readonly target: FogRangeRecord }
-  | { readonly kind: "empty-list"; readonly presetPair: readonly [start: number, end: number]; readonly zone: EmptyListZoneFog }
-  | { readonly kind: "bypass" };
-
-export type RetainedFogInfoList =
-  | { readonly status: "listed"; readonly hour: number; readonly fogInfos: readonly WeightedFogInfo[] }
-  | { readonly status: "unresolved"; readonly reason: string };
+export type CameraEnvironmentRoute = CameraFogTransitionRoute | "unresolved";
 
 export interface CameraEnvironment {
   readonly cameraZone: number;
-  readonly containingVolume: ContainingVolume | null;
+  readonly route: CameraEnvironmentRoute;
   readonly fog: FogState;
-  readonly fogRoute: CameraFogRoute;
   readonly skyFog: SkySceneFog;
   readonly retainedFogInfos: RetainedFogInfoList;
+  readonly clearColour: ViewClearColour;
   readonly gaps: readonly string[];
 }
 
-export type CameraEnvironmentFog = Pick<CameraEnvironment, "fog" | "skyFog" | "retainedFogInfos">;
-
-interface EvaluatedLocalFogList {
-  readonly list: LocalFogList;
-  readonly retainedFogInfos: RetainedFogInfoList;
+export interface ViewFogSettings extends LocalFogListRanges {
+  readonly entryMapMode: number;
+  readonly viewportFogFlag: boolean;
 }
 
-const noCameraZone = -1;
-const byteMaximum = 255;
-const unlistedZoneBlendTime: ZoneFogBlendTime = { status: "unstaged", reason: zoneFogBlendTimeUnstagedReason };
-const unresolvedTerrainZoneEnvironment: TerrainZoneEnvironmentFog = { status: "unresolved" };
-const [baselineRed, baselineGreen, baselineBlue] = ENVIRONMENT_ENGINE_CONSTANTS.fogBaselineColour.value;
-const environmentBaselineColour: FogColourBytes = [baselineRed, baselineGreen, baselineBlue];
+export interface CameraEnvironmentFrameSources {
+  readonly hour: number;
+  readonly referencePawnSourcePosition: FogSourcePosition | null;
+  readonly hazeColour: () => EnvironmentResult<RgbBytes, string>;
+  readonly deltaSeconds: number;
+}
+
+export interface CameraEnvironmentEvaluator {
+  readonly environment: CameraEnvironment;
+  advance(scene: ViewFogScene, sources: CameraEnvironmentFrameSources): CameraEnvironment;
+}
+
+interface MutableCameraEnvironment {
+  cameraZone: number;
+  route: CameraEnvironmentRoute;
+  fog: FogState;
+  skyFog: SkySceneFog;
+  retainedFogInfos: RetainedFogInfoList;
+  clearColour: ViewClearColour;
+  readonly gaps: string[];
+}
+
+interface ListedFogInfos {
+  readonly status: "listed";
+  hour: number;
+  fogInfos: readonly WeightedFogInfo[];
+}
+
 export const cameraEnvironmentGaps = {
   cameraZoneUnknown: "camera-zone-unknown",
   fogInfoReferencePawnAbsent: "fog-info-reference-pawn-absent",
-  fogInfoRetentionDistanceUnresolved: "fog-info-retention-distance-unresolved",
   fogInfoListOrderAssumed: "fog-info-list-order-assumed",
+  viewZoneCurrentLevelUnported: "fog-view-zone-current-level-unported",
   volumeQueryUnbound: "camera-volume-query-unbound",
-  volumeWaterFlagAbsent: "camera-volume-water-flag-absent",
-  volumePriorityUnknown: "camera-volume-priority-unknown",
   waterVolumeUnlinked: "lighting-water-volume-unlinked",
 } as const;
 
-export function environmentFogBaseline(ranges: EnvironmentFogRanges, terrainClipRange: number): FogRangeRecord {
-  return environmentFogPreset(ranges, terrainClipRange, environmentBaselineColour);
-}
+const noCameraZone = -1;
+const noRetainedFogInfos: readonly WeightedFogInfo[] = [];
+const byteMaximum = 255;
+const unknownZoneClear: ViewClearColour = { status: "unresolved", reason: cameraEnvironmentGaps.cameraZoneUnknown };
+const pawnAbsentRetained: RetainedFogInfoList = { status: "unresolved", reason: cameraEnvironmentGaps.fogInfoReferencePawnAbsent };
+const skySceneFogOf = (fog: FogState): SkySceneFog => ({ route: FOG_CONSTANTS.skySceneRoute.value, fog });
 
-function zoneFog(zoneIndex: number, records: TileLightingRecords, gaps: string[]): CameraZoneFogRecord | null {
-  if (zoneIndex === noCameraZone) { gaps.push(cameraEnvironmentGaps.cameraZoneUnknown); return null; }
-  const zone = records.zones.find(record => record.zoneIndex === zoneIndex);
-  if (zone === undefined) { gaps.push(`lighting-zone-unlisted:${zoneIndex}`); return null; }
-  if (zone.unresolvedReason !== null) gaps.push(zone.unresolvedReason);
-  return zone.fog;
-}
-
-function localFogList(sources: CameraEnvironmentSources, gaps: string[]): EvaluatedLocalFogList {
-  const { records: { fogInfos }, referencePawnSourcePosition, fogEnvironment } = sources;
-  if (fogInfos.length === 0) return { list: { status: "empty" }, retainedFogInfos: { status: "listed", hour: fogEnvironment.hour, fogInfos: [] } };
-  const unresolvedReasons = fogInfos.flatMap(fogInfo => fogInfo.unresolvedReason === null ? [] : [fogInfo.unresolvedReason]);
-  gaps.push(...unresolvedReasons);
-  if (referencePawnSourcePosition === null) {
-    gaps.push(cameraEnvironmentGaps.fogInfoReferencePawnAbsent);
-    return { list: { status: "unresolved" }, retainedFogInfos: { status: "unresolved", reason: cameraEnvironmentGaps.fogInfoReferencePawnAbsent } };
-  }
-  const resolvedFogInfos = fogInfos.flatMap(fogInfo => fogInfo.record === null ? [] : [fogInfo.record]);
-  const terrainClipRange = FOG_CONSTANTS.terrainClipRange.runtimeDefault;
-  const evaluation = evaluateLocalFogList(resolvedFogInfos, environmentFogBaseline(fogEnvironment.fogRanges, terrainClipRange),
-    { hour: fogEnvironment.hour, terrainClipRange, referencePosition: referencePawnSourcePosition });
-  if (evaluation.retentionDistanceDecides) gaps.push(cameraEnvironmentGaps.fogInfoRetentionDistanceUnresolved);
-  if (evaluation.orderCanChangeResult) gaps.push(cameraEnvironmentGaps.fogInfoListOrderAssumed);
-  const [firstUnresolvedReason] = unresolvedReasons;
-  const retainedFogInfos: RetainedFogInfoList = firstUnresolvedReason === undefined
-    ? { status: "listed", hour: fogEnvironment.hour, fogInfos: evaluation.retained } : { status: "unresolved", reason: firstUnresolvedReason };
-  return { list: evaluation.list, retainedFogInfos };
-}
-
-function terrainZoneEnvironment(fogEnvironment: FogEnvironment, gaps: string[]): TerrainZoneEnvironmentFog {
-  const haze = fogEnvironment.hazeColour;
-  if (haze.status !== "resolved") { gaps.push(`fog-terrain-zone-haze-unresolved:${haze.reason}`); return unresolvedTerrainZoneEnvironment; }
-  return { status: "resolved", record: environmentFogPreset(fogEnvironment.fogRanges, FOG_CONSTANTS.terrainClipRange.runtimeDefault, haze.value) };
-}
-
-function fogOfZone(zone: CameraZoneFogRecord | null, zoneIndex: number, list: LocalFogList, sources: CameraEnvironmentSources, gaps: string[]): FogState {
-  const routesByTerrainFlag = list.status === "empty" && zone !== null && zone.distanceFog;
-  if (routesByTerrainFlag && zone.terrainZone === null) gaps.push(`lighting-zone-terrain-flag-unresolved:${zoneIndex}`);
-  const environment = routesByTerrainFlag && zone.terrainZone === true ? terrainZoneEnvironment(sources.fogEnvironment, gaps) : unresolvedTerrainZoneEnvironment;
-  return evaluateFogState({ volume: null, localFogList: list, cameraZone: zone, terrainZoneEnvironment: environment });
-}
-
-function zoneBlendTime(zoneIndex: number, records: TileLightingRecords): ZoneFogBlendTime {
-  return records.zones.find(record => record.zoneIndex === zoneIndex)?.distanceFogBlendTime ?? unlistedZoneBlendTime;
-}
-
-function fogRouteOf(fog: FogState, zone: CameraZoneFogRecord | null, zoneIndex: number, list: LocalFogList, sources: CameraEnvironmentSources): CameraFogRoute {
-  if (fog.source === "local-fog-list" && list.status === "blended") return { kind: "local-list", target: list.record };
-  const preset = environmentFogBaseline(sources.fogEnvironment.fogRanges, FOG_CONSTANTS.terrainClipRange.runtimeDefault);
-  const emptyList = (emptyListZone: EmptyListZoneFog): CameraFogRoute => ({ kind: "empty-list", presetPair: [preset.startSourceUnits, preset.endSourceUnits],
-    zone: emptyListZone });
-  if (fog.source === "terrain-zone-environment") {
-    return emptyList({ kind: "terrain-zone", hazeColour: [Math.round(fog.colour[0] * byteMaximum), Math.round(fog.colour[1] * byteMaximum),
-      Math.round(fog.colour[2] * byteMaximum)] });
-  }
-  if (fog.source === "camera-zone" && zone?.fog) return emptyList({ kind: "distance-fog-zone", target: zone.fog, blendTime: zoneBlendTime(zoneIndex, sources.records) });
-  if (fog.source === "zone-without-fog" && list.status === "empty") return emptyList({ kind: "without-fog" });
-  return { kind: "bypass" };
-}
-
-function skySceneFog(levelFog: FogState): SkySceneFog {
-  return { route: FOG_CONSTANTS.skySceneRoute.value, fog: levelFog };
-}
-
-function cameraVolume(sources: CameraEnvironmentSources, gaps: string[]): ContainingVolume | null {
-  if (sources.collision === null || sources.cameraSourcePosition === null) { gaps.push(cameraEnvironmentGaps.volumeQueryUnbound); return null; }
-  const containing = volumesContaining(sources.collision.world, sources.cameraSourcePosition, sources.collision.rules);
-  if (containing.length === 0) return null;
-  gaps.push(cameraEnvironmentGaps.volumeWaterFlagAbsent);
-  if (containing.length > 1) { gaps.push(cameraEnvironmentGaps.volumePriorityUnknown); return null; }
-  return containing[0]!;
-}
-
-export function computeCameraEnvironment(sources: CameraEnvironmentSources): CameraEnvironment {
-  const gaps: string[] = [];
-  const cameraZone = sources.frame?.cameraZone ?? noCameraZone;
-  const cameraZoneFog = zoneFog(cameraZone, sources.records, gaps);
-  const { list, retainedFogInfos } = localFogList(sources, gaps);
-  const fog = fogOfZone(cameraZoneFog, cameraZone, list, sources, gaps);
-  if (sources.records.waterVolumeCount > 0) gaps.push(cameraEnvironmentGaps.waterVolumeUnlinked);
-  const containingVolume = cameraVolume(sources, gaps);
-  return { cameraZone, containingVolume, fog, fogRoute: fogRouteOf(fog, cameraZoneFog, cameraZone, list, sources), skyFog: skySceneFog(fog), retainedFogInfos, gaps };
+export function createCameraEnvironmentEvaluator(transition: CameraFogTransition, settings: ViewFogSettings): CameraEnvironmentEvaluator {
+  const listed: ListedFogInfos = { status: "listed", hour: 0, fogInfos: noRetainedFogInfos };
+  const environment: MutableCameraEnvironment = { cameraZone: noCameraZone, route: "unresolved", fog: FOG_DISABLED, skyFog: skySceneFogOf(FOG_DISABLED),
+    retainedFogInfos: listed, clearColour: unknownZoneClear, gaps: [] };
+  let unlistedZone = noCameraZone, unlistedZoneReason = "", unlistedZoneClear = unknownZoneClear, hazeReason = "", hazeGap = "";
+  const publishFog = (fog: FogState) => {
+    if (fog === environment.fog) return;
+    environment.fog = fog;
+    environment.skyFog = skySceneFogOf(fog);
+  };
+  const publishTransitionFog = (source: FogSourceName) => {
+    const { colourBgra, start, end } = transition.state, current = environment.fog;
+    const red = colourBgra[2] / byteMaximum, green = colourBgra[1] / byteMaximum, blue = colourBgra[0] / byteMaximum;
+    if (current.enabled && current.source === source && current.colour[0] === red && current.colour[1] === green && current.colour[2] === blue
+      && current.startSourceUnits === start && current.endSourceUnits === end) return;
+    publishFog({ enabled: true, source, colour: [red, green, blue], startSourceUnits: start, endSourceUnits: end });
+  };
+  const unresolved = (fog: FogState = FOG_UNRESOLVED) => { environment.route = "unresolved"; publishFog(fog); return environment; };
+  const unlistedZoneGap = (cameraZone: number) => {
+    if (unlistedZone !== cameraZone) {
+      unlistedZone = cameraZone;
+      unlistedZoneReason = `lighting-zone-unlisted:${cameraZone}`;
+      unlistedZoneClear = { status: "unresolved", reason: unlistedZoneReason };
+    }
+    return unlistedZoneReason;
+  };
+  const hazeGapOf = (reason: string) => {
+    if (hazeReason !== reason) { hazeReason = reason; hazeGap = `fog-terrain-zone-haze-unresolved:${reason}`; }
+    return hazeGap;
+  };
+  const advanceEmptyList = (viewZone: ViewFogZone, sources: CameraEnvironmentFrameSources): CameraEnvironment | FogSourceName => {
+    const zone = viewZone.emptyListZone;
+    if (zone === null) { environment.gaps.push(viewZone.terrainFlagUnresolvedReason); return unresolved(); }
+    if (!zone.terrainZone && zone.distanceFog && zone.target === null) return unresolved();
+    let hazeRgb: RgbBytes | null = null;
+    if (zone.terrainZone) {
+      const haze = sources.hazeColour();
+      if (haze.status !== "resolved") { environment.gaps.push(hazeGapOf(haze.reason)); return unresolved(); }
+      hazeRgb = haze.value;
+    }
+    const gap = transition.advanceEmptyList(zone, hazeRgb, sources.deltaSeconds);
+    if (gap !== null) environment.gaps.push(gap);
+    environment.route = "empty-list";
+    return zone.terrainZone ? "terrain-zone-environment" : "camera-zone";
+  };
+  return {
+    environment,
+    advance(scene, sources) {
+      const gaps = environment.gaps;
+      gaps.length = 0;
+      gaps.push(cameraEnvironmentGaps.volumeQueryUnbound);
+      if (scene.registeredTileIds.length > 1) gaps.push(cameraEnvironmentGaps.viewZoneCurrentLevelUnported);
+      if (scene.waterVolumeCount > 0) gaps.push(cameraEnvironmentGaps.waterVolumeUnlinked);
+      for (const reason of scene.unresolvedFogInfoReasons) gaps.push(reason);
+      const cameraZone = scene.visibility?.frame()?.cameraZone ?? noCameraZone;
+      const viewZone = cameraZone === noCameraZone ? undefined : scene.zonesByIndex.get(cameraZone);
+      environment.cameraZone = cameraZone;
+      if (cameraZone === noCameraZone) { gaps.push(cameraEnvironmentGaps.cameraZoneUnknown); environment.clearColour = unknownZoneClear; }
+      else if (viewZone === undefined) { gaps.push(unlistedZoneGap(cameraZone)); environment.clearColour = unlistedZoneClear; }
+      else environment.clearColour = viewZone.clearColour;
+      const pawn = sources.referencePawnSourcePosition;
+      const hasFogInfos = scene.localList.fogInfos.length > 0 || scene.firstUnresolvedFogInfo !== null;
+      const list = hasFogInfos && pawn !== null ? scene.localList.evaluate(pawn, sources.hour, settings) : null;
+      listed.hour = sources.hour;
+      listed.fogInfos = list?.retained ?? noRetainedFogInfos;
+      if (hasFogInfos && pawn === null) { gaps.push(cameraEnvironmentGaps.fogInfoReferencePawnAbsent); environment.retainedFogInfos = pawnAbsentRetained; }
+      else environment.retainedFogInfos = scene.firstUnresolvedFogInfo ?? listed;
+      if (list?.orderCanChangeResult === true) gaps.push(cameraEnvironmentGaps.fogInfoListOrderAssumed);
+      if (viewZone === undefined) return unresolved(FOG_DISABLED);
+      const { zone } = viewZone, zoneFog = zone.fog;
+      if (zone.unresolvedReason !== null) gaps.push(zone.unresolvedReason);
+      if (zoneFog === null || (hasFogInfos && pawn === null)) return unresolved();
+      let source: FogSourceName;
+      if (list !== null && list.retained.length > 0) {
+        transition.advanceLocalList(list.startSourceUnits, list.endSourceUnits, list.colourBgra, sources.deltaSeconds);
+        environment.route = "local-list";
+        source = "local-fog-list";
+      } else if (settings.entryMapMode === 0) {
+        const emptyListSource = advanceEmptyList(viewZone, sources);
+        if (typeof emptyListSource !== "string") return emptyListSource;
+        source = emptyListSource;
+      } else {
+        transition.bypassEmptyListUpdates();
+        environment.route = "entry-map-bypass";
+        if (!zoneFog.distanceFog || !settings.viewportFogFlag) publishFog(FOG_ZONE_WITHOUT_FOG);
+        else if (viewZone.zoneTupleFog !== null) publishFog(viewZone.zoneTupleFog);
+        else { if (zone.unresolvedReason === null) gaps.push(viewZone.zoneTupleUnstagedReason); publishFog(FOG_UNRESOLVED); }
+        return environment;
+      }
+      if (zoneFog.distanceFog && settings.viewportFogFlag) publishTransitionFog(source);
+      else publishFog(FOG_ZONE_WITHOUT_FOG);
+      return environment;
+    },
+  };
 }

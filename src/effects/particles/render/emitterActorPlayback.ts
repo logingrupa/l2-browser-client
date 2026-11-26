@@ -1,6 +1,7 @@
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Scene } from "@babylonjs/core/scene";
+import { sceneViewFogFor } from "../../../scene/world/sceneViewFog";
 import { createPresentationClock } from "../../../shared/presentationClock";
 import { loadEffectComponent, type LoadedEffectComponent } from "../../loadEffectComponent";
 import type { EffectBundle, EffectFrame } from "../../nativeEffectComponents";
@@ -93,6 +94,9 @@ export async function loadEmitterActorPlayback(scene: Scene, bundle: EffectBundl
     root.dispose(false, false);
     throw error;
   }
+  const releaseViewFog = sceneViewFogFor(scene)?.observeFog(fog => {
+    for (const component of components) for (const material of component.materials) material.setFog(fog);
+  }) ?? null;
   const clock = createPresentationClock();
   const scheduler = createEffectScheduler({ clock, sessionSeed: settings.sessionSeed, sampleOwner: () => stationaryOwner });
   let effect: ScheduledEffect | null = null, pins = unpinned, disposed = false;
@@ -162,7 +166,7 @@ export async function loadEmitterActorPlayback(scene: Scene, bundle: EffectBundl
     },
     dispose() {
       if (disposed) return;
-      disposed = true; releaseEffect();
+      disposed = true; releaseEffect(); releaseViewFog?.();
       for (const component of components) component.dispose();
       root.dispose(false, false);
     },

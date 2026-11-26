@@ -8,6 +8,7 @@ import { loadNativeTileMovers, type NativeTileMovers } from "./loadNativeTileMov
 import type { NativeModelInstance } from "./nativeModelPlacements";
 import type { NativeTileChunkPlacement } from "./nativeTileChunkManifest";
 import type { NativeTileManifest } from "./nativeTileManifest";
+import type { ViewFogTileRole } from "./viewFogScene";
 import { loadTileMapEmitterPlacements } from "./tileMapEmitterPlacements";
 import type { ResidencyDrawLimitRule } from "./worldResidencyRing";
 
@@ -19,6 +20,7 @@ export interface NativeTileChunkSystemContents {
 }
 
 export interface NativeTileSystemsContents {
+  readonly viewFogRole: ViewFogTileRole;
   readonly initialChunks: readonly NativeTileChunkSystemContents[];
   readonly drawLimitRules: readonly ResidencyDrawLimitRule[];
 }
@@ -44,7 +46,7 @@ function staticMeshPlacementsOf(instances: readonly NativeModelInstance<NativeTi
 
 export async function attachNativeTileSystems(scene: Scene, manifest: NativeTileManifest, contents: NativeTileSystemsContents, signal: AbortSignal,
   isDisposed: () => boolean): Promise<AttachedNativeTileSystems> {
-  const { initialChunks, drawLimitRules } = contents;
+  const { viewFogRole, initialChunks, drawLimitRules } = contents;
   let visibility: AttachedTileVisibility | null = null, lighting: AttachedTileLighting | null = null, movers: NativeTileMovers | null = null;
   const dispose = () => { movers?.dispose(); visibility?.dispose(); lighting?.dispose(); };
   try {
@@ -52,7 +54,7 @@ export async function attachNativeTileSystems(scene: Scene, manifest: NativeTile
     visibility = attachedVisibility;
     if (isDisposed()) throw disposedDuringLoading();
     const chunkOrdinalById = new Map(manifest.chunks.map((record, ordinal) => [record.chunkId, ordinal]));
-    const attachedLighting = await attachTileLighting(scene, manifest, attachedVisibility.binding, signal);
+    const attachedLighting = await attachTileLighting(scene, manifest, attachedVisibility.binding, viewFogRole, signal);
     lighting = attachedLighting;
     if (isDisposed()) throw disposedDuringLoading();
     const mapEmitterPlacements = await loadTileMapEmitterPlacements(manifest, signal);

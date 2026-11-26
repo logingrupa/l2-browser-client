@@ -5,6 +5,7 @@ import { materialNotes, sharedSkyPassesReplay } from "./materialNotes";
 const fogAnswer = "Q12 replay-verified l2foginfo-runtime.json 77cffb57...c465 (Engine.dll, D3DDrv.dll, Engine.u, Env.int, 20_21.unr lock-equal)";
 const skyFogDepthAnswer = "RM-18 replay-verified sky-fog-depth.json 2078c337...0492 (Engine.dll, Core.dll, D3DDrv.dll, skylevel.unr lock-equal)";
 const fogScopeAnswer = "RM-4 replay-verified fog-draw-scope.json b93571c0...c2ee4 (Engine.dll, Core.dll, D3DDrv.dll, Engine.u, Env.int, 15_22.unr, 20_21.unr lock-equal)";
+const fogSelectionAnswer = "DB-25 main-view-fog-db25 98e227ef db25.json fa3bf771";
 
 const materialFogFamilies = {
   finalBlend: ["fog-colour", "neutral-grey", "fog-colour", "black", "black", "black", "black", "black", "fog-colour"],
@@ -82,10 +83,26 @@ const fogConstantRows = {
   terrainClipRange: {
     id: "fog.terrain-clip-range",
     value: 8,
-    provenance: `${fogScopeAnswer}: Option.ini [ClippingRange] Terrain=8.000000 is read in UEngine::Init and clamped to [1, 16]; ModifyGlobalClippingRange 0x10589df0 keeps the origin value with IsKeepMinFrameRate=False; the 15_22 capture shows FogRange5. This is the configured state; the live GL2TerrainCR is unmeasured`,
+    provenance: `${fogScopeAnswer}: Option.ini [ClippingRange] Terrain=8.000000 is read in UEngine::Init and clamped to [1, 16]; ModifyGlobalClippingRange 0x10589df0 keeps the origin value with IsKeepMinFrameRate=False; the 15_22 capture shows FogRange5. ${fogSelectionAnswer} Q4, fog-slots.json 7ae341d8: UEngine::Init 0x1057a1a1..0x1057a361 picks the Env.int [FOG] slot from GL2TerrainCR in half-open bins <5, [5,6), [6,7), [7,8), >=8 (NaN falls to slot 5); the stock Option.ini d82601ed TerrainCR 8 selects slot 5 (8192..20480 UU) and live-terrain6.json TerrainCR 6 selects slot 3 (4096..12288 UU)`,
     status: "confirmed-interlude",
-    interludeEvidence: "Engine.dll ModifyGlobalClippingRange 0x10589df0",
+    interludeEvidence: "Engine.dll ModifyGlobalClippingRange 0x10589df0, UEngine::Init 0x1057a1a1..0x1057a361",
     runtimeDefault: 8,
+  },
+  keepMinFrameRate: {
+    id: "fog.keep-min-frame-rate",
+    value: false,
+    provenance: `${fogSelectionAnswer} Q4, fog-slots.json 7ae341d8: GL2KeepMinFrameRate (Option.ini [Video] IsKeepMinFrameRate, the Lower Detail box) forces Env.int slot 1 in UEngine::Init 0x1057a1a1 and NWindow 0x10147060 whatever the TerrainCR; the stock Option.ini d82601ed sets IsKeepMinFrameRate=False. The L2FogInfo FogRange selectors 0x10443580 and 0x10443650 read only GL2TerrainCR [0x11d8db78] in the same bins (FogRange1 +0x3c4 below 5 through FogRange5 +0x3e4 from 8; fog-draw-scope-rm4 local-actor-0x10443580.c, thresholds 5, 6 and 8 float32 and 5, 6, 7 and 8 float64 at 0x1089139c..0x10891830), so Lower Detail leaves the actor range on the TerrainCR slot`,
+    status: "confirmed-interlude",
+    interludeEvidence: "Engine.dll UEngine::Init 0x1057a1a1, NWindow.dll 0x10147060",
+    runtimeDefault: false,
+  },
+  entryMapMode: {
+    id: "fog.entry-map-mode",
+    value: 0,
+    provenance: `${fogSelectionAnswer} Q5, fog-switches.json 98785276: with an empty local list FLevelSceneNode::Render 0x1065f607 runs the empty-list manager updates only while global 0x10c51050 is 0 and skips them while it is set; seamless-world completion FinishLoadMap 0x10594766 clears it, and the live 20_20 and 20_21 world captures read 0x00000000 (only the stock lobby reads 1)`,
+    status: "confirmed-interlude",
+    interludeEvidence: "Engine.dll FLevelSceneNode::Render 0x1065f607, FinishLoadMap 0x10594766",
+    runtimeDefault: 0,
   },
   fadeReferencePosition: {
     id: "fog.fade-reference-position",
@@ -105,16 +122,16 @@ const fogConstantRows = {
   },
   localListOrder: {
     id: "fog.local-list-order",
-    value: "export-order",
-    provenance: `assumption: ${fogScopeAnswer} leaves the actor tick order unresolved, so the list follows map export order; the runtime names the assumption only when two contributing actors could blend differently in another order`,
+    value: "view-level-then-resident-levels",
+    provenance: `${fogSelectionAnswer} Q6, fog-manager.json a8268b09: the active level ticks first and the other levels follow in their resident-array order; each AL2FogInfo Tick adds its pointer once (AddUnique 0x104446c0), so the list is the view level's actors, then each other loaded level's, with no repeat. The client takes the view tile first and the other tiles in registration order. assumption: inside a level native ticks in Level Actors slot order (20_21 L2FogInfo84, export 0x2a0a, precedes L2FogInfo85, 0x29f6), RECS lists fogInfos in export order and stages no slot, so the runtime keeps export order and names it only when two contributing actors could blend differently in another order`,
     status: "unconfirmed",
     interludeEvidence: null,
-    runtimeDefault: "export-order",
+    runtimeDefault: "view-level-then-resident-levels",
   },
   localListRetention: {
     id: "fog.local-list-retention",
     value: "distance <= AffectRange.Max or distance < TextureDistance",
-    provenance: `${fogScopeAnswer}: retention 0x106560f0 keeps an actor when d <= AffectRange.Max (+0x3c0) or d < [+0x3ec] (0x10652540); the weight is unchanged. RM-4 does not say which position the retention distance is measured from; the runtime measures it from the fade reference pawn, as the weight is. Reading +0x3ec as TextureDistance is not re-derived`,
+    provenance: `${fogScopeAnswer}: retention 0x106560f0 keeps an actor when d <= AffectRange.Max (+0x3c0) or d < [+0x3ec] (0x10652540); the weight is unchanged. DB-11 main-view-fog-db11 fixtures 8194e583 replay the retention and the weight with the same f32 distance 0x10373830 from the fade reference pawn (each delta and square stored to float32, the sum and sqrt in 53-bit x87); ${fogSelectionAnswer} Q7 names +0x3ec TextureDistance`,
     status: "confirmed-interlude",
     interludeEvidence: "Engine.dll 0x106560f0",
     runtimeDefault: "distance <= AffectRange.Max or distance < TextureDistance",

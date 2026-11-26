@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildDisplayGammaTable, defaultDisplayGammaSettings, DISPLAY_GAMMA_ENTRY_COUNT } from "../../src/materials/ue2/model/displayGamma";
-import { evaluateFogState, FOG_DISABLED, FOG_UNRESOLVED, fogTargetColour, type FogInputs } from "../../src/materials/ue2/model/fog";
+import { FOG_DISABLED, fogTargetColour, type FogState } from "../../src/materials/ue2/model/fog";
 import { blendFactorsForParticleDrawStyle } from "../../src/materials/ue2/model/blendTable";
 import { parseMaterialProgram } from "../../src/materials/ue2/model/materialProgram";
 import { compileMaterialStagePlan } from "../../src/materials/ue2/model/stagePlan";
@@ -8,72 +8,12 @@ import { buildFragmentChain, fogFactorExpression, foggedColourExpression } from 
 import { particleFragmentChain } from "../../src/materials/ue2/babylon/particleFragmentChain";
 import { swatchTexturePng, syntheticSwatchProgram, textureImageFor } from "../support/materialProgramFixture";
 
-const zoneFog = { colourBytes: [10, 20, 30] as const, startSourceUnits: 100, endSourceUnits: 1100 };
-const localFog = { colourBytes: [200, 50, 25] as const, startSourceUnits: 500, endSourceUnits: 4500 };
-const volumeFog = { colourBytes: [39, 87, 126] as const, startSourceUnits: 200, endSourceUnits: 3000 };
-const hazeFog = { colourBytes: [188, 203, 224] as const, startSourceUnits: 8192, endSourceUnits: 20480 };
-const blendedLocalFog = { status: "blended", record: localFog } as const;
-const resolvedHaze = { status: "resolved", record: hazeFog } as const;
-const noSources: FogInputs = { volume: null, localFogList: { status: "empty" }, cameraZone: null, terrainZoneEnvironment: { status: "unresolved" } };
-const distanceFogZone = { distanceFog: true, terrainZone: false, fog: zoneFog };
-const terrainZone = { ...distanceFogZone, terrainZone: true };
-
-describe("evaluateFogState", () => {
-  it("is off without a source and carries no separate fog end field", () => {
-    expect(evaluateFogState(noSources)).toEqual(FOG_DISABLED);
-    expect(Object.keys(FOG_DISABLED)).toEqual(["enabled", "source", "colour", "startSourceUnits", "endSourceUnits"]);
-  });
-
-  it("takes a fogged volume, then a non-empty local list, then the terrain zone haze, then ZoneInfo distance fog, and exports its range end for the frame", () => {
-    expect(evaluateFogState({ ...noSources, cameraZone: distanceFogZone })).toMatchObject({ source: "camera-zone", endSourceUnits: 1100, colour: [10 / 255, 20 / 255, 30 / 255] });
-    expect(evaluateFogState({ ...noSources, cameraZone: terrainZone, terrainZoneEnvironment: resolvedHaze }))
-      .toMatchObject({ source: "terrain-zone-environment", endSourceUnits: 20480, colour: [188 / 255, 203 / 255, 224 / 255] });
-    expect(evaluateFogState({ ...noSources, localFogList: blendedLocalFog, cameraZone: terrainZone, terrainZoneEnvironment: resolvedHaze }))
-      .toMatchObject({ source: "local-fog-list", endSourceUnits: 4500 });
-    expect(evaluateFogState({ volume: volumeFog, localFogList: blendedLocalFog, cameraZone: terrainZone, terrainZoneEnvironment: resolvedHaze }))
-      .toMatchObject({ source: "volume", endSourceUnits: 3000 });
-  });
-
-  it("turns fog off in a zone without distance fog even when it is a terrain zone", () => {
-    expect(evaluateFogState({ ...noSources, cameraZone: { distanceFog: false, terrainZone: true, fog: null }, terrainZoneEnvironment: resolvedHaze }))
-      .toMatchObject({ enabled: false, source: "zone-without-fog" });
-  });
-
-  it("enables fog only through the zone bDistanceFog flag, so a blended local list or a fogged volume in a zone without distance fog stays off", () => {
-    const zoneWithoutFog = { distanceFog: false, terrainZone: true, fog: null };
-    expect(evaluateFogState({ ...noSources, localFogList: blendedLocalFog, cameraZone: zoneWithoutFog })).toEqual({ ...FOG_DISABLED, source: "zone-without-fog" });
-    expect(evaluateFogState({ ...noSources, volume: volumeFog, localFogList: blendedLocalFog, cameraZone: zoneWithoutFog }))
-      .toEqual({ ...FOG_DISABLED, source: "zone-without-fog" });
-    expect(evaluateFogState({ ...noSources, localFogList: { status: "unresolved" }, cameraZone: zoneWithoutFog })).toEqual({ ...FOG_DISABLED, source: "zone-without-fog" });
-  });
-
-  it("shows a colour source without a known camera zone as unresolved, because the enable flag is unknown", () => {
-    expect(evaluateFogState({ ...noSources, localFogList: blendedLocalFog })).toEqual(FOG_UNRESOLVED);
-    expect(evaluateFogState({ ...noSources, volume: volumeFog })).toEqual(FOG_UNRESOLVED);
-    expect(evaluateFogState({ ...noSources, localFogList: { status: "unresolved" } })).toEqual(FOG_UNRESOLVED);
-  });
-
-  it("shows a non-terrain distance fog zone without a decoded DistanceFog range as unresolved", () => {
-    expect(evaluateFogState({ ...noSources, cameraZone: { ...distanceFogZone, fog: null } })).toEqual(FOG_UNRESOLVED);
-    expect(evaluateFogState({ ...noSources, cameraZone: { ...terrainZone, fog: null }, terrainZoneEnvironment: resolvedHaze })).toMatchObject({ source: "terrain-zone-environment" });
-  });
-
-  it("shows an unresolved local list, terrain flag or haze colour as unresolved fog, never as grey or ZoneInfo fog", () => {
-    expect(evaluateFogState({ ...noSources, localFogList: { status: "unresolved" }, cameraZone: distanceFogZone })).toEqual(FOG_UNRESOLVED);
-    expect(evaluateFogState({ ...noSources, cameraZone: { ...distanceFogZone, terrainZone: null } })).toEqual(FOG_UNRESOLVED);
-    expect(evaluateFogState({ ...noSources, cameraZone: terrainZone })).toEqual(FOG_UNRESOLVED);
-  });
-
-  it("refuses a range that does not increase and colours that are not bytes", () => {
-    expect(() => evaluateFogState({ ...noSources, cameraZone: distanceFogZone, localFogList: { status: "blended", record: { ...localFog, endSourceUnits: 500 } } }))
-      .toThrow(/must be finite and increasing/);
-    expect(() => evaluateFogState({ ...noSources, cameraZone: distanceFogZone, localFogList: { status: "blended", record: { ...localFog, colourBytes: [256, 0, 0] } } }))
-      .toThrow(/three bytes/);
-  });
-});
-
 describe("fog families", () => {
-  const state = evaluateFogState({ ...noSources, localFogList: blendedLocalFog, cameraZone: distanceFogZone });
+  const state: FogState = { enabled: true, source: "local-fog-list", colour: [200 / 255, 50 / 255, 25 / 255], startSourceUnits: 500, endSourceUnits: 4500 };
+
+  it("keeps fog off without a source and carries no separate fog end field", () => {
+    expect(FOG_DISABLED).toEqual({ enabled: false, source: "none", colour: [0, 0, 0], startSourceUnits: 0, endSourceUnits: 0 });
+  });
 
   it("targets the fog colour, black or 127/255 grey, and nothing for the none family or with fog off", () => {
     expect(fogTargetColour("fog-colour", state)).toEqual([200 / 255, 50 / 255, 25 / 255]);

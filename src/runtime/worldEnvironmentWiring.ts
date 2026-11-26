@@ -1,28 +1,35 @@
+import type { Color4 } from "@babylonjs/core/Maths/math.color";
 import type { GameWorldAdapter } from "../world/GameWorldAdapter";
 import { inspectWorldTimeOfDay, type WorldTimeOfDay, type WorldTimeOfDayInspection } from "../scene/world/worldTimeOfDay";
 import type { WorldEvent } from "../world/worldTypes";
 import type { NativeEnvironmentManager } from "../environment/model/nativeEnvironmentManager";
-import type { CameraEnvironmentFog } from "../scene/world/cameraEnvironment";
+import type { SceneViewFog } from "../scene/world/sceneViewFog";
+import type { ViewClearColour } from "../scene/world/viewFogScene";
+import { DIAGNOSTIC_CONSTANTS } from "../materials/ue2/model/constants/diagnosticConstants";
+import { confirmedInterludeConstantRow } from "../shared/referenceConstant";
+import { sourceDistanceToWorld } from "../world/sourceFrame";
 
-export type CameraFarPlaneSource = "presentation" | "far-plane-source-unresolved";
+export type CameraPerspectiveSource = "presentation" | "native-perspective";
 
-export interface CameraFarPlane {
+export interface CameraPerspective {
+  readonly minZ: number;
   readonly maxZ: number;
-  readonly source: CameraFarPlaneSource;
+  readonly source: CameraPerspectiveSource;
 }
 
 export interface WorldEnvironmentOptions {
   readonly adapter: Pick<GameWorldAdapter, "subscribe">;
-  readonly camera: { maxZ: number };
+  readonly camera: { minZ: number; maxZ: number };
+  readonly scene: { readonly clearColor: Color4 };
   readonly timeOfDay: WorldTimeOfDay;
-  readonly cameraFog: () => CameraEnvironmentFog | null;
-  readonly presentationFarPlane: number;
+  readonly viewFog: SceneViewFog | null;
 }
 
 export interface WorldEnvironmentInspection {
   readonly timeOfDay: WorldTimeOfDayInspection;
   readonly serverPacket: typeof serverPacketGap;
-  readonly farPlane: CameraFarPlane;
+  readonly perspective: CameraPerspective;
+  readonly clearColour: ViewClearColour;
   readonly appliedEventCount: number;
   readonly ignoredEventCount: number;
   readonly lastIgnoredEvent: string | null;
@@ -31,15 +38,32 @@ export interface WorldEnvironmentInspection {
 }
 
 export interface WorldEnvironment {
-  update(): void;
   inspection(): WorldEnvironmentInspection;
   release(): void;
 }
 
+const perspectiveAnswer = "RM-41 bsp-tile-visibility-rm41 4ff7ef84 rm41.json ff6f2d0a q3, verified-bsp-show-flag-rm41.md: the stock perspective 0x10651c21..0x10651c9f takes 10 and 65536 UU as near and far forward depths";
+export const NATIVE_VIEW_PERSPECTIVE = {
+  nearSourceUnits: confirmedInterludeConstantRow("view.perspective-near", 10, perspectiveAnswer),
+  farSourceUnits: confirmedInterludeConstantRow("view.perspective-far", 65536, perspectiveAnswer),
+} as const;
+
 const serverPacketGap = { producer: "sandbox-command", status: "unresolved", reason: "server-packet-unresolved" } as const;
-export function cameraFarPlane(cameraFog: CameraEnvironmentFog | null, presentationFarPlane: number): CameraFarPlane {
-  const levelFog = cameraFog?.fog ?? null;
-  return { maxZ: presentationFarPlane, source: levelFog === null || !levelFog.enabled ? "presentation" : "far-plane-source-unresolved" };
+const byteMaximum = 255;
+export const viewClearSceneViewFogAbsentReason = "view-clear-scene-view-fog-absent";
+const sceneViewFogAbsentClear: ViewClearColour = { status: "unresolved", reason: viewClearSceneViewFogAbsentReason };
+const [unresolvedClearRed, unresolvedClearGreen, unresolvedClearBlue] = DIAGNOSTIC_CONSTANTS.magenta.runtimeDefault;
+
+function nativeCameraPerspective(): CameraPerspective {
+  return { minZ: sourceDistanceToWorld(NATIVE_VIEW_PERSPECTIVE.nearSourceUnits.value), maxZ: sourceDistanceToWorld(NATIVE_VIEW_PERSPECTIVE.farSourceUnits.value),
+    source: "native-perspective" };
+}
+
+function writeClearColour(clearColor: Color4, clearColour: ViewClearColour): void {
+  if (clearColour.status === "zone-fog-colour") {
+    const [red, green, blue] = clearColour.rgbBytes;
+    clearColor.set(red / byteMaximum, green / byteMaximum, blue / byteMaximum, clearColor.a);
+  } else clearColor.set(unresolvedClearRed, unresolvedClearGreen, unresolvedClearBlue, clearColor.a);
 }
 
 type EnvironmentWorldEvent = Extract<WorldEvent, { readonly type: "server-time" | "environment-ssq-info" | "environment-red-sky" }>;
@@ -69,11 +93,11 @@ function deliverEnvironmentEvent(timeOfDay: WorldTimeOfDay, event: WorldEvent): 
 }
 
 export function wireWorldEnvironment(options: WorldEnvironmentOptions): WorldEnvironment {
-  const { adapter, camera, timeOfDay, presentationFarPlane } = options;
-  if (!Number.isFinite(presentationFarPlane) || presentationFarPlane <= 0) throw new RangeError("The presentation far plane must be a positive finite distance.");
+  const { adapter, camera, scene, timeOfDay, viewFog } = options;
   let appliedEventCount = 0, ignoredEventCount = 0, rejectedEventCount = 0;
-  let lastIgnoredEvent: string | null = null, lastRejectedEvent: string | null = null;
-  let farPlane: CameraFarPlane = { maxZ: presentationFarPlane, source: "presentation" };
+  let lastIgnoredEvent: string | null = null, lastRejectedEvent: string | null = null, clearColour = sceneViewFogAbsentClear;
+  const perspective: CameraPerspective = viewFog === null ? { minZ: camera.minZ, maxZ: camera.maxZ, source: "presentation" } : nativeCameraPerspective();
+  if (viewFog !== null) { camera.minZ = perspective.minZ; camera.maxZ = perspective.maxZ; }
   const unsubscribe = adapter.subscribe(event => {
     const delivery = deliverEnvironmentEvent(timeOfDay, event);
     if (delivery === null) return;
@@ -81,13 +105,13 @@ export function wireWorldEnvironment(options: WorldEnvironmentOptions): WorldEnv
     else if (delivery.outcome === "ignored") { ignoredEventCount += 1; lastIgnoredEvent = delivery.reason; }
     else { rejectedEventCount += 1; lastRejectedEvent = delivery.reason; }
   });
+  const releaseClearColour = viewFog?.observeClearColour(next => { clearColour = next; writeClearColour(scene.clearColor, next); }) ?? null;
   return {
-    update() {
-      farPlane = cameraFarPlane(options.cameraFog(), presentationFarPlane);
-      camera.maxZ = farPlane.maxZ;
+    inspection: () => ({ timeOfDay: inspectWorldTimeOfDay(timeOfDay), serverPacket: serverPacketGap, perspective, clearColour, appliedEventCount, ignoredEventCount,
+      lastIgnoredEvent, rejectedEventCount, lastRejectedEvent }),
+    release() {
+      unsubscribe();
+      releaseClearColour?.();
     },
-    inspection: () => ({ timeOfDay: inspectWorldTimeOfDay(timeOfDay), serverPacket: serverPacketGap, farPlane, appliedEventCount, ignoredEventCount, lastIgnoredEvent,
-      rejectedEventCount, lastRejectedEvent }),
-    release: unsubscribe,
   };
 }

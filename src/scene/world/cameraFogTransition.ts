@@ -1,102 +1,95 @@
-import type { BgraBytes } from "../../environment/model/nativeColourBytes";
-import type { FogRangeRecord, FogState } from "../../materials/ue2/model/fog";
-import type { FogColourBytes } from "../../shared/fogInfoHourlyColours";
 import {
-  setFogTransitionColourTarget, setFogTransitionDuration, setFogTransitionRangeTarget, snapshotFogTransition, updateFogTransition, type FogTransitionState,
+  createColdFogTransitionState, seedFogTransitionColourFromTarget, setFogTransitionColourTarget, setFogTransitionDuration, setFogTransitionRangeTarget,
+  setFogTransitionRgbTarget, snapshotFogTransition, updateFogTransition, type FogTransitionState,
 } from "../../environment/model/fogTransition";
-import type { CameraEnvironment, CameraFogRoute } from "./cameraEnvironment";
+import type { RgbBytes } from "../../environment/model/sampleNativeTimeTables";
+import type { EnvironmentFogPresetRange } from "../../materials/ue2/model/fog";
+import type { ZoneFogBlendTime } from "./lighting/tileLightingRecords";
 
 export type FogTransitionRestartDuration = "FogSpeed" | "DistanceFogBlendTime" | "fog-zone-blend-time-unstaged";
 
+export type CameraFogTransitionRoute = "local-list" | "empty-list" | "entry-map-bypass";
+
+export interface ZoneFogTarget {
+  readonly colourBgra: readonly [blue: number, green: number, red: number, alpha: number];
+  readonly startSourceUnits: number;
+  readonly endSourceUnits: number;
+}
+
+export interface EmptyListZone {
+  readonly terrainZone: boolean;
+  readonly distanceFog: boolean;
+  readonly target: ZoneFogTarget | null;
+  readonly blendTime: ZoneFogBlendTime;
+}
+
 export interface CameraFogTransitionInspection {
-  readonly state: FogTransitionState | null;
-  readonly route: CameraFogRoute["kind"] | null;
+  readonly state: FogTransitionState;
+  readonly route: CameraFogTransitionRoute | null;
   readonly fogSpeedSeconds: number;
+  readonly preset: EnvironmentFogPresetRange;
   readonly previousLocal: boolean;
   readonly previousTerrainZone: boolean;
+  readonly terrainHazeSeen: boolean;
   readonly lastRestart: FogTransitionRestartDuration | null;
-  readonly initialState: { readonly status: "unresolved"; readonly reason: typeof fogTransitionInitialStateUnresolvedReason };
-  readonly scope: { readonly status: "unresolved"; readonly reason: typeof fogTransitionPerTileReason };
 }
 
 export interface CameraFogTransition {
-  advance(environment: CameraEnvironment, deltaSeconds: number): CameraEnvironment;
+  readonly state: FogTransitionState;
+  advanceLocalList(startSourceUnits: number, endSourceUnits: number, colourBgra: readonly number[], deltaSeconds: number): void;
+  advanceEmptyList(zone: EmptyListZone, hazeRgb: RgbBytes | null, deltaSeconds: number): string | null;
+  bypassEmptyListUpdates(): void;
   inspection(): CameraFogTransitionInspection;
 }
 
-const fogTransitionInitialStateUnresolvedReason = "fog-transition-initial-state-unresolved";
-const fogTransitionPerTileReason = "fog-transition-per-tile-not-per-scene";
-
-const byteMaximum = 255;
-const undrawnFogAlpha = 0;
-
-const bgraOf = (colour: FogColourBytes): BgraBytes => [colour[2], colour[1], colour[0], undrawnFogAlpha];
-
-function seededState(target: FogRangeRecord): FogTransitionState {
-  const colour = bgraOf(target.colourBytes);
-  return { targetColourBgra: colour, targetStart: Math.fround(target.startSourceUnits), targetEnd: Math.fround(target.endSourceUnits), oldColourBgra: colour,
-    oldStart: Math.fround(target.startSourceUnits), oldEnd: Math.fround(target.endSourceUnits), colourBgra: colour, start: Math.fround(target.startSourceUnits),
-    end: Math.fround(target.endSourceUnits), duration: 0, remaining: 0 };
-}
-
-function routeSeed(route: Exclude<CameraFogRoute, { kind: "bypass" }>): FogRangeRecord {
-  if (route.kind === "local-list") return route.target;
-  if (route.zone.kind === "distance-fog-zone") return route.zone.target;
-  const colourBytes = route.zone.kind === "terrain-zone" ? route.zone.hazeColour : [0, 0, 0] as const;
-  return { colourBytes, startSourceUnits: route.presetPair[0], endSourceUnits: route.presetPair[1] };
-}
-
-function transitionedFog(fog: FogState, state: FogTransitionState): FogState {
-  const [blue, green, red] = state.colourBgra;
-  return { ...fog, colour: [red / byteMaximum, green / byteMaximum, blue / byteMaximum], startSourceUnits: state.start, endSourceUnits: state.end };
-}
-
-export function createCameraFogTransition(fogSpeedSeconds: number): CameraFogTransition {
-  let state: FogTransitionState | null = null, route: CameraFogRoute["kind"] | null = null;
-  let previousLocal = false, previousTerrainZone = false, cachedPresetPair: readonly [number, number] | null = null;
-  let lastRestart: FogTransitionRestartDuration | null = null;
-  const restart = (current: FogTransitionState, seconds: number, duration: FogTransitionRestartDuration) => {
+export function createCameraFogTransition(preset: EnvironmentFogPresetRange, fogSpeedSeconds: number): CameraFogTransition {
+  const state = createColdFogTransitionState(preset.startSourceUnits, preset.endSourceUnits, fogSpeedSeconds);
+  let route: CameraFogTransitionRoute | null = null, lastRestart: FogTransitionRestartDuration | null = null;
+  let previousLocal = false, previousTerrainZone = false, terrainHazeSeen = false;
+  const restart = (seconds: number, duration: FogTransitionRestartDuration) => {
+    setFogTransitionDuration(state, seconds);
+    snapshotFogTransition(state);
     lastRestart = duration;
-    return snapshotFogTransition(setFogTransitionDuration(current, seconds));
   };
-  const step = (current: FogTransitionState, active: Exclude<CameraFogRoute, { kind: "bypass" }>): { readonly next: FogTransitionState; readonly gap: string | null } => {
-    if (active.kind === "local-list") {
-      const targeted = setFogTransitionRangeTarget(setFogTransitionColourTarget(current, bgraOf(active.target.colourBytes)),
-        active.target.startSourceUnits, active.target.endSourceUnits);
-      const next = previousLocal ? targeted : restart(targeted, fogSpeedSeconds, "FogSpeed");
-      previousLocal = true;
-      return { next, gap: null };
-    }
-    const { zone, presetPair } = active;
-    const terrainZone = zone.kind === "terrain-zone";
-    let next = terrainZone ? setFogTransitionColourTarget(current, bgraOf(zone.hazeColour)) : current;
-    let gap: string | null = null;
-    const presetPairChanged = cachedPresetPair === null || cachedPresetPair[0] !== presetPair[0] || cachedPresetPair[1] !== presetPair[1];
-    if (previousLocal || (terrainZone && !previousTerrainZone) || presetPairChanged) {
-      cachedPresetPair = presetPair;
-      next = restart(setFogTransitionRangeTarget(next, presetPair[0], presetPair[1]), fogSpeedSeconds, "FogSpeed");
-    } else if (zone.kind === "distance-fog-zone") {
-      next = setFogTransitionRangeTarget(setFogTransitionColourTarget(next, bgraOf(zone.target.colourBytes)), zone.target.startSourceUnits, zone.target.endSourceUnits);
-      if (zone.blendTime.status === "unstaged") gap = zone.blendTime.reason;
-      if (previousTerrainZone) {
-        next = zone.blendTime.status === "staged" ? restart(next, zone.blendTime.seconds, "DistanceFogBlendTime") : restart(next, 0, "fog-zone-blend-time-unstaged");
-      }
-    }
-    previousLocal = false;
-    previousTerrainZone = terrainZone;
-    return { next, gap };
+  const restartFromZone = (blendTime: ZoneFogBlendTime): string | null => {
+    if (blendTime.status === "staged") { restart(blendTime.seconds, "DistanceFogBlendTime"); return null; }
+    restart(0, "fog-zone-blend-time-unstaged");
+    return blendTime.reason;
   };
   return {
-    advance(environment, deltaSeconds) {
-      const active = environment.fogRoute;
-      route = active.kind;
-      if (active.kind === "bypass") return environment;
-      const { next, gap } = step(state ?? seededState(routeSeed(active)), active);
-      state = updateFogTransition(next, deltaSeconds);
-      const fog = environment.fog.enabled ? transitionedFog(environment.fog, state) : environment.fog;
-      return { ...environment, fog, skyFog: { ...environment.skyFog, fog }, gaps: gap === null ? environment.gaps : [...environment.gaps, gap] };
+    state,
+    advanceLocalList(startSourceUnits, endSourceUnits, colourBgra, deltaSeconds) {
+      route = "local-list";
+      setFogTransitionRangeTarget(state, startSourceUnits, endSourceUnits);
+      setFogTransitionColourTarget(state, colourBgra);
+      if (!previousLocal) restart(fogSpeedSeconds, "FogSpeed");
+      updateFogTransition(state, deltaSeconds);
+      previousLocal = true;
     },
-    inspection: () => ({ state, route, fogSpeedSeconds, previousLocal, previousTerrainZone, lastRestart,
-      initialState: { status: "unresolved", reason: fogTransitionInitialStateUnresolvedReason }, scope: { status: "unresolved", reason: fogTransitionPerTileReason } }),
+    advanceEmptyList(zone, hazeRgb, deltaSeconds) {
+      route = "empty-list";
+      let gap: string | null = null;
+      if (zone.terrainZone && hazeRgb !== null) {
+        setFogTransitionRgbTarget(state, hazeRgb[0], hazeRgb[1], hazeRgb[2]);
+        if (!terrainHazeSeen) { terrainHazeSeen = true; seedFogTransitionColourFromTarget(state); }
+      }
+      if (previousLocal || (zone.terrainZone && !previousTerrainZone)) {
+        setFogTransitionRangeTarget(state, preset.startSourceUnits, preset.endSourceUnits);
+        restart(fogSpeedSeconds, "FogSpeed");
+      } else if (!zone.terrainZone && zone.distanceFog && zone.target !== null) {
+        setFogTransitionColourTarget(state, zone.target.colourBgra);
+        setFogTransitionRangeTarget(state, zone.target.startSourceUnits, zone.target.endSourceUnits);
+        if (previousTerrainZone) gap = restartFromZone(zone.blendTime);
+      }
+      previousTerrainZone = zone.terrainZone;
+      updateFogTransition(state, deltaSeconds);
+      previousLocal = false;
+      return gap;
+    },
+    bypassEmptyListUpdates() {
+      route = "entry-map-bypass";
+      previousLocal = false;
+    },
+    inspection: () => ({ state: structuredClone(state), route, fogSpeedSeconds, preset, previousLocal, previousTerrainZone, terrainHazeSeen, lastRestart }),
   };
 }

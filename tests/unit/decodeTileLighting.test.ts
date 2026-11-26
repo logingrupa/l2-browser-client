@@ -89,12 +89,16 @@ describe("decodeTileLighting", () => {
     expect(model.pages[3]!.levels.map(level => [level.edge, level.texels.length])).toEqual([[8, 32], [4, 8]]);
     expect(model.nodeRanges.map(range => [range.node, range.texture, range.lightmapCoordinates.length])).toEqual([[10, 0, 8], [11, 1, 6], [12, -1, 0]]);
     const unstagedBlendTime = { status: "unstaged", reason: "fog-zone-blend-time-unstaged" };
+    const clearUnstaged = (zoneIndex: number) => ({ status: "unresolved", reason: `lighting-zone-fog-unresolved:${zoneIndex}:bClearToFogColor` });
     expect(model.records.zones).toEqual([
-      { zoneIndex: 0, fog: null, unresolvedReason: "lighting-zone-fog-unresolved:0:bDistanceFog", distanceFogBlendTime: unstagedBlendTime },
-      { zoneIndex: 1, unresolvedReason: null, distanceFogBlendTime: unstagedBlendTime, fog: { distanceFog: true, terrainZone: false,
-        fog: { colourBytes: [95, 112, 116], startSourceUnits: 100, endSourceUnits: 20000 } } },
-      { zoneIndex: 2, unresolvedReason: null, fog: { distanceFog: false, terrainZone: false, fog: null }, distanceFogBlendTime: unstagedBlendTime },
-      { zoneIndex: 3, unresolvedReason: null, fog: { distanceFog: true, terrainZone: true, fog: null }, distanceFogBlendTime: unstagedBlendTime },
+      { zoneIndex: 0, fog: null, distanceFogAlpha: null, unresolvedReason: "lighting-zone-fog-unresolved:0:bDistanceFog", distanceFogBlendTime: unstagedBlendTime,
+        clearToFogColour: clearUnstaged(0) },
+      { zoneIndex: 1, unresolvedReason: null, distanceFogBlendTime: unstagedBlendTime, distanceFogAlpha: 0, clearToFogColour: clearUnstaged(1),
+        fog: { distanceFog: true, terrainZone: false, fog: { colourBytes: [95, 112, 116], startSourceUnits: 100, endSourceUnits: 20000 } } },
+      { zoneIndex: 2, unresolvedReason: null, fog: { distanceFog: false, terrainZone: false, fog: null }, distanceFogAlpha: null, distanceFogBlendTime: unstagedBlendTime,
+        clearToFogColour: clearUnstaged(2) },
+      { zoneIndex: 3, unresolvedReason: null, fog: { distanceFog: true, terrainZone: true, fog: null }, distanceFogAlpha: null, distanceFogBlendTime: unstagedBlendTime,
+        clearToFogColour: clearUnstaged(3) },
     ]);
     expect(model.records.waterVolumeCount).toBe(1);
     expect(model.records.fogInfos.map(fogInfo => [fogInfo.exportIndex, fogInfo.unresolvedReason, fogInfo.record?.fogRanges.length])).toEqual([[9236, null, 5]]);

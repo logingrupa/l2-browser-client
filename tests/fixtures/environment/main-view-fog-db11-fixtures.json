@@ -1,0 +1,903 @@
+{
+ "schemaVersion": 1,
+ "kind": "main-view-fog-db11-fixtures",
+ "source": {
+  "delivery": "rea-in/20261113-roadmap/main-view-fog-db11",
+  "manifestSha256": "4a66a6ea7d55f7d11619d85c83312f0bae9213d420e846a4e591b02f50f48c73",
+  "files": {
+   "fixtures/native-main-fixtures.json": "8194e583d68c4aff5ac1fd6589460e0911c20677859e26b172ea648e665662d9",
+   "combination/native-state-fixtures.json": "a1a441b2f0d22a7f4a26fe5dc4bdb1bda451e46d6c4b88970fd704893db305c8"
+  },
+  "method": "Copied field for field from the REA fixtures, which replay the original Engine.dll fog manager and main-view route; both report passed."
+ },
+ "mainViewFrames": [
+  {
+   "point": [
+    16649.32421875,
+    114241.2421875,
+    0.0
+   ],
+   "zoneIndex": 1,
+   "zoneActor": "20_21.ZoneInfo40",
+   "hour": 12,
+   "frameNumber": 1,
+   "fogEnable": true,
+   "fogStart": 0.0,
+   "fogEnd": 166.66650390625,
+   "fogColor": {
+    "B": 1,
+    "G": 1,
+    "R": 1,
+    "A": 255
+   },
+   "managerAfter": {
+    "targetColor": [
+     97,
+     114,
+     107,
+     255
+    ],
+    "targetStart": 0.0,
+    "targetEnd": 10000.0,
+    "outputColor": [
+     1,
+     1,
+     1,
+     255
+    ],
+    "outputStart": 0.0,
+    "outputEnd": 166.66650390625,
+    "remaining": 0.9833333492279053
+   },
+   "renderDelta": 0.01666666753590107,
+   "retainedFog": [
+    {
+     "object": "20_21.L2FogInfo128",
+     "exportIndex": 9275,
+     "weight": 1.0,
+     "fogStart": 0.0,
+     "fogEnd": 10000.0,
+     "fogColor": {
+      "B": 97,
+      "G": 114,
+      "R": 107,
+      "A": 255
+     }
+    },
+    {
+     "object": "20_21.L2FogInfo117",
+     "exportIndex": 10730,
+     "weight": 1.0,
+     "fogStart": 0.0,
+     "fogEnd": 10000.0,
+     "fogColor": {
+      "B": 97,
+      "G": 114,
+      "R": 107,
+      "A": 255
+     }
+    },
+    {
+     "object": "20_21.L2FogInfo118",
+     "exportIndex": 10731,
+     "weight": 0.16230468451976776,
+     "fogStart": 0.0,
+     "fogEnd": 10000.0,
+     "fogColor": {
+      "B": 97,
+      "G": 114,
+      "R": 107,
+      "A": 255
+     }
+    },
+    {
+     "object": "20_21.L2FogInfo127",
+     "exportIndex": 10755,
+     "weight": 1.0,
+     "fogStart": 0.0,
+     "fogEnd": 10000.0,
+     "fogColor": {
+      "B": 97,
+      "G": 114,
+      "R": 107,
+      "A": 255
+     }
+    }
+   ]
+  },
+  {
+   "point": [
+    16649.32421875,
+    114241.2421875,
+    0.0
+   ],
+   "zoneIndex": 1,
+   "zoneActor": "20_21.ZoneInfo40",
+   "hour": 12,
+   "frameNumber": 64,
+   "fogEnable": true,
+   "fogStart": 0.0,
+   "fogEnd": 10000.0,
+   "fogColor": {
+    "B": 97,
+    "G": 114,
+    "R": 107,
+    "A": 255
+   },
+   "managerAfter": {
+    "targetColor": [
+     97,
+     114,
+     107,
+     255
+    ],
+    "targetStart": 0.0,
+    "targetEnd": 10000.0,
+    "outputColor": [
+     97,
+     114,
+     107,
+     255
+    ],
+    "outputStart": 0.0,
+    "outputEnd": 10000.0,
+    "remaining": 0.0
+   },
+   "renderDelta": 0.01666666753590107,
+   "retainedFog": [
+    {
+     "object": "20_21.L2FogInfo128",
+     "exportIndex": 9275,
+     "weight": 1.0,
+     "fogStart": 0.0,
+     "fogEnd": 10000.0,
+     "fogColor": {
+      "B": 97,
+      "G": 114,
+      "R": 107,
+      "A": 255
+     }
+    },
+    {
+     "object": "20_21.L2FogInfo117",
+     "exportIndex": 10730,
+     "weight": 1.0,
+     "fogStart": 0.0,
+     "fogEnd": 10000.0,
+     "fogColor": {
+      "B": 97,
+      "G": 114,
+      "R": 107,
+      "A": 255
+     }
+    },
+    {
+     "object": "20_21.L2FogInfo118",
+     "exportIndex": 10731,
+     "weight": 0.16230468451976776,
+     "fogStart": 0.0,
+     "fogEnd": 10000.0,
+     "fogColor": {
+      "B": 97,
+      "G": 114,
+      "R": 107,
+      "A": 255
+     }
+    },
+    {
+     "object": "20_21.L2FogInfo127",
+     "exportIndex": 10755,
+     "weight": 1.0,
+     "fogStart": 0.0,
+     "fogEnd": 10000.0,
+     "fogColor": {
+      "B": 97,
+      "G": 114,
+      "R": 107,
+      "A": 255
+     }
+    }
+   ]
+  },
+  {
+   "point": [
+    18958.41796875,
+    107917.4140625,
+    -6307.9501953125
+   ],
+   "zoneIndex": 2,
+   "zoneActor": "20_21.ZoneInfo36",
+   "hour": 12,
+   "frameNumber": 1,
+   "fogEnable": true,
+   "fogStart": 1.6666650772094727,
+   "fogEnd": 249.999755859375,
+   "fogColor": {
+    "B": 1,
+    "G": 1,
+    "R": 1,
+    "A": 255
+   },
+   "managerAfter": {
+    "targetColor": [
+     107,
+     100,
+     84,
+     0
+    ],
+    "targetStart": 100.0,
+    "targetEnd": 15000.0,
+    "outputColor": [
+     1,
+     1,
+     1,
+     255
+    ],
+    "outputStart": 1.6666650772094727,
+    "outputEnd": 249.999755859375,
+    "remaining": 0.9833333492279053
+   },
+   "renderDelta": 0.01666666753590107,
+   "retainedFog": []
+  },
+  {
+   "point": [
+    18958.41796875,
+    107917.4140625,
+    -6307.9501953125
+   ],
+   "zoneIndex": 2,
+   "zoneActor": "20_21.ZoneInfo36",
+   "hour": 12,
+   "frameNumber": 64,
+   "fogEnable": true,
+   "fogStart": 100.0,
+   "fogEnd": 15000.0,
+   "fogColor": {
+    "B": 107,
+    "G": 100,
+    "R": 84,
+    "A": 0
+   },
+   "managerAfter": {
+    "targetColor": [
+     107,
+     100,
+     84,
+     0
+    ],
+    "targetStart": 100.0,
+    "targetEnd": 15000.0,
+    "outputColor": [
+     107,
+     100,
+     84,
+     0
+    ],
+    "outputStart": 100.0,
+    "outputEnd": 15000.0,
+    "remaining": 0.0
+   },
+   "renderDelta": 0.01666666753590107,
+   "retainedFog": []
+  },
+  {
+   "point": [
+    13377.552734375,
+    109594.421875,
+    -11706.5712890625
+   ],
+   "zoneIndex": 31,
+   "zoneActor": "20_21.ZoneInfo32",
+   "hour": 12,
+   "frameNumber": 1,
+   "fogEnable": true,
+   "fogStart": 1.6666650772094727,
+   "fogEnd": 249.999755859375,
+   "fogColor": {
+    "B": 1,
+    "G": 1,
+    "R": 1,
+    "A": 255
+   },
+   "managerAfter": {
+    "targetColor": [
+     107,
+     100,
+     84,
+     0
+    ],
+    "targetStart": 100.0,
+    "targetEnd": 15000.0,
+    "outputColor": [
+     1,
+     1,
+     1,
+     255
+    ],
+    "outputStart": 1.6666650772094727,
+    "outputEnd": 249.999755859375,
+    "remaining": 0.9833333492279053
+   },
+   "renderDelta": 0.01666666753590107,
+   "retainedFog": []
+  },
+  {
+   "point": [
+    13377.552734375,
+    109594.421875,
+    -11706.5712890625
+   ],
+   "zoneIndex": 31,
+   "zoneActor": "20_21.ZoneInfo32",
+   "hour": 12,
+   "frameNumber": 64,
+   "fogEnable": true,
+   "fogStart": 100.0,
+   "fogEnd": 15000.0,
+   "fogColor": {
+    "B": 107,
+    "G": 100,
+    "R": 84,
+    "A": 0
+   },
+   "managerAfter": {
+    "targetColor": [
+     107,
+     100,
+     84,
+     0
+    ],
+    "targetStart": 100.0,
+    "targetEnd": 15000.0,
+    "outputColor": [
+     107,
+     100,
+     84,
+     0
+    ],
+    "outputStart": 100.0,
+    "outputEnd": 15000.0,
+    "remaining": 0.0
+   },
+   "renderDelta": 0.01666666753590107,
+   "retainedFog": []
+  },
+  {
+   "point": [
+    17744.0,
+    110784.0,
+    -6348.0
+   ],
+   "zoneIndex": 30,
+   "zoneActor": "20_21.ZoneInfo42",
+   "hour": 12,
+   "frameNumber": 1,
+   "fogEnable": true,
+   "fogStart": 1.6666650772094727,
+   "fogEnd": 249.999755859375,
+   "fogColor": {
+    "B": 1,
+    "G": 1,
+    "R": 1,
+    "A": 255
+   },
+   "managerAfter": {
+    "targetColor": [
+     107,
+     100,
+     84,
+     0
+    ],
+    "targetStart": 100.0,
+    "targetEnd": 15000.0,
+    "outputColor": [
+     1,
+     1,
+     1,
+     255
+    ],
+    "outputStart": 1.6666650772094727,
+    "outputEnd": 249.999755859375,
+    "remaining": 0.9833333492279053
+   },
+   "renderDelta": 0.01666666753590107,
+   "retainedFog": []
+  },
+  {
+   "point": [
+    17744.0,
+    110784.0,
+    -6348.0
+   ],
+   "zoneIndex": 30,
+   "zoneActor": "20_21.ZoneInfo42",
+   "hour": 12,
+   "frameNumber": 64,
+   "fogEnable": true,
+   "fogStart": 100.0,
+   "fogEnd": 15000.0,
+   "fogColor": {
+    "B": 107,
+    "G": 100,
+    "R": 84,
+    "A": 0
+   },
+   "managerAfter": {
+    "targetColor": [
+     107,
+     100,
+     84,
+     0
+    ],
+    "targetStart": 100.0,
+    "targetEnd": 15000.0,
+    "outputColor": [
+     107,
+     100,
+     84,
+     0
+    ],
+    "outputStart": 100.0,
+    "outputEnd": 15000.0,
+    "remaining": 0.0
+   },
+   "renderDelta": 0.01666666753590107,
+   "retainedFog": []
+  }
+ ],
+ "managerFixtures": [
+  {
+   "scenario": "fresh-local",
+   "delta": 0,
+   "before": {
+    "targetColorBGRA": [
+     97,
+     114,
+     107,
+     255
+    ],
+    "targetStart": 1000.0,
+    "targetEnd": 10000.0,
+    "oldColorBGRA": [
+     0,
+     0,
+     0,
+     255
+    ],
+    "oldStart": 0.0,
+    "oldEnd": 0.0,
+    "colorBGRA": [
+     0,
+     0,
+     0,
+     255
+    ],
+    "start": 0.0,
+    "end": 0.0,
+    "duration": 1.0,
+    "remaining": 1.0
+   },
+   "output": {
+    "targetColorBGRA": [
+     97,
+     114,
+     107,
+     255
+    ],
+    "targetStart": 1000.0,
+    "targetEnd": 10000.0,
+    "oldColorBGRA": [
+     0,
+     0,
+     0,
+     255
+    ],
+    "oldStart": 0.0,
+    "oldEnd": 0.0,
+    "colorBGRA": [
+     0,
+     0,
+     0,
+     255
+    ],
+    "start": 0.0,
+    "end": 0.0,
+    "duration": 1.0,
+    "remaining": 1.0
+   }
+  },
+  {
+   "scenario": "fresh-local",
+   "delta": 0.25,
+   "before": {
+    "targetColorBGRA": [
+     97,
+     114,
+     107,
+     255
+    ],
+    "targetStart": 1000.0,
+    "targetEnd": 10000.0,
+    "oldColorBGRA": [
+     0,
+     0,
+     0,
+     255
+    ],
+    "oldStart": 0.0,
+    "oldEnd": 0.0,
+    "colorBGRA": [
+     0,
+     0,
+     0,
+     255
+    ],
+    "start": 0.0,
+    "end": 0.0,
+    "duration": 1.0,
+    "remaining": 1.0
+   },
+   "output": {
+    "targetColorBGRA": [
+     97,
+     114,
+     107,
+     255
+    ],
+    "targetStart": 1000.0,
+    "targetEnd": 10000.0,
+    "oldColorBGRA": [
+     0,
+     0,
+     0,
+     255
+    ],
+    "oldStart": 0.0,
+    "oldEnd": 0.0,
+    "colorBGRA": [
+     24,
+     28,
+     26,
+     255
+    ],
+    "start": 250.0,
+    "end": 2500.0,
+    "duration": 1.0,
+    "remaining": 0.75
+   }
+  },
+  {
+   "scenario": "fresh-local",
+   "delta": 0.25,
+   "before": {
+    "targetColorBGRA": [
+     97,
+     114,
+     107,
+     255
+    ],
+    "targetStart": 1000.0,
+    "targetEnd": 10000.0,
+    "oldColorBGRA": [
+     0,
+     0,
+     0,
+     255
+    ],
+    "oldStart": 0.0,
+    "oldEnd": 0.0,
+    "colorBGRA": [
+     24,
+     28,
+     26,
+     255
+    ],
+    "start": 250.0,
+    "end": 2500.0,
+    "duration": 1.0,
+    "remaining": 0.75
+   },
+   "output": {
+    "targetColorBGRA": [
+     97,
+     114,
+     107,
+     255
+    ],
+    "targetStart": 1000.0,
+    "targetEnd": 10000.0,
+    "oldColorBGRA": [
+     0,
+     0,
+     0,
+     255
+    ],
+    "oldStart": 0.0,
+    "oldEnd": 0.0,
+    "colorBGRA": [
+     48,
+     57,
+     53,
+     255
+    ],
+    "start": 500.0,
+    "end": 5000.0,
+    "duration": 1.0,
+    "remaining": 0.5
+   }
+  },
+  {
+   "scenario": "fresh-local",
+   "delta": 0.5,
+   "before": {
+    "targetColorBGRA": [
+     97,
+     114,
+     107,
+     255
+    ],
+    "targetStart": 1000.0,
+    "targetEnd": 10000.0,
+    "oldColorBGRA": [
+     0,
+     0,
+     0,
+     255
+    ],
+    "oldStart": 0.0,
+    "oldEnd": 0.0,
+    "colorBGRA": [
+     48,
+     57,
+     53,
+     255
+    ],
+    "start": 500.0,
+    "end": 5000.0,
+    "duration": 1.0,
+    "remaining": 0.5
+   },
+   "output": {
+    "targetColorBGRA": [
+     97,
+     114,
+     107,
+     255
+    ],
+    "targetStart": 1000.0,
+    "targetEnd": 10000.0,
+    "oldColorBGRA": [
+     0,
+     0,
+     0,
+     255
+    ],
+    "oldStart": 0.0,
+    "oldEnd": 0.0,
+    "colorBGRA": [
+     97,
+     114,
+     107,
+     255
+    ],
+    "start": 1000.0,
+    "end": 10000.0,
+    "duration": 1.0,
+    "remaining": 0.0
+   }
+  },
+  {
+   "scenario": "fresh-local",
+   "delta": 0,
+   "before": {
+    "targetColorBGRA": [
+     97,
+     114,
+     107,
+     255
+    ],
+    "targetStart": 1000.0,
+    "targetEnd": 10000.0,
+    "oldColorBGRA": [
+     0,
+     0,
+     0,
+     255
+    ],
+    "oldStart": 0.0,
+    "oldEnd": 0.0,
+    "colorBGRA": [
+     97,
+     114,
+     107,
+     255
+    ],
+    "start": 1000.0,
+    "end": 10000.0,
+    "duration": 1.0,
+    "remaining": 0.0
+   },
+   "output": {
+    "targetColorBGRA": [
+     97,
+     114,
+     107,
+     255
+    ],
+    "targetStart": 1000.0,
+    "targetEnd": 10000.0,
+    "oldColorBGRA": [
+     97,
+     114,
+     107,
+     255
+    ],
+    "oldStart": 1000.0,
+    "oldEnd": 10000.0,
+    "colorBGRA": [
+     97,
+     114,
+     107,
+     255
+    ],
+    "start": 1000.0,
+    "end": 10000.0,
+    "duration": 1.0,
+    "remaining": 0.0
+   }
+  },
+  {
+   "scenario": "overshoot",
+   "delta": 1.25,
+   "before": {
+    "targetColorBGRA": [
+     97,
+     114,
+     107,
+     255
+    ],
+    "targetStart": 1000.0,
+    "targetEnd": 10000.0,
+    "oldColorBGRA": [
+     0,
+     0,
+     0,
+     255
+    ],
+    "oldStart": 0.0,
+    "oldEnd": 0.0,
+    "colorBGRA": [
+     0,
+     0,
+     0,
+     255
+    ],
+    "start": 0.0,
+    "end": 0.0,
+    "duration": 1.0,
+    "remaining": 1.0
+   },
+   "output": {
+    "targetColorBGRA": [
+     97,
+     114,
+     107,
+     255
+    ],
+    "targetStart": 1000.0,
+    "targetEnd": 10000.0,
+    "oldColorBGRA": [
+     0,
+     0,
+     0,
+     255
+    ],
+    "oldStart": 0.0,
+    "oldEnd": 0.0,
+    "colorBGRA": [
+     121,
+     142,
+     133,
+     255
+    ],
+    "start": 1250.0,
+    "end": 12500.0,
+    "duration": 1.0,
+    "remaining": -0.25
+   }
+  },
+  {
+   "scenario": "overshoot",
+   "delta": 0,
+   "before": {
+    "targetColorBGRA": [
+     97,
+     114,
+     107,
+     255
+    ],
+    "targetStart": 1000.0,
+    "targetEnd": 10000.0,
+    "oldColorBGRA": [
+     0,
+     0,
+     0,
+     255
+    ],
+    "oldStart": 0.0,
+    "oldEnd": 0.0,
+    "colorBGRA": [
+     121,
+     142,
+     133,
+     255
+    ],
+    "start": 1250.0,
+    "end": 12500.0,
+    "duration": 1.0,
+    "remaining": -0.25
+   },
+   "output": {
+    "targetColorBGRA": [
+     97,
+     114,
+     107,
+     255
+    ],
+    "targetStart": 1000.0,
+    "targetEnd": 10000.0,
+    "oldColorBGRA": [
+     97,
+     114,
+     107,
+     255
+    ],
+    "oldStart": 1000.0,
+    "oldEnd": 10000.0,
+    "colorBGRA": [
+     97,
+     114,
+     107,
+     255
+    ],
+    "start": 1000.0,
+    "end": 10000.0,
+    "duration": 1.0,
+    "remaining": 0.0
+   }
+  },
+  {
+   "scenario": "fresh-terrain-empty-list",
+   "delta": 0,
+   "output": {
+    "targetColorBGRA": [
+     224,
+     203,
+     188,
+     255
+    ],
+    "targetStart": 8192.0,
+    "targetEnd": 20480.0,
+    "oldColorBGRA": [
+     224,
+     203,
+     188,
+     255
+    ],
+    "oldStart": 0.0,
+    "oldEnd": 0.0,
+    "colorBGRA": [
+     224,
+     203,
+     188,
+     255
+    ],
+    "start": 0.0,
+    "end": 0.0,
+    "duration": 1.0,
+    "remaining": 1.0
+   }
+  }
+ ]
+}

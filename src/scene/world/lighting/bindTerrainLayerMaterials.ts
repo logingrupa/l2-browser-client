@@ -103,7 +103,7 @@ export function bindTerrainLayerMaterials(settings: TerrainLayerSettings): Terra
     const existing = materials.get(key);
     if (existing !== undefined) return existing;
     const material = createTerrainLayerMaterial(scene, `UE2 terrain layers: ${load.listing!.tileId}`, resolvedTileLayers!.composite!.textures, chunk.rows!, lighting);
-    material.update(settings.fog());
+    material.update(frameFog);
     materials.set(key, material);
     return material;
   };
@@ -130,8 +130,9 @@ export function bindTerrainLayerMaterials(settings: TerrainLayerSettings): Terra
       for (const chunk of chunks.values()) assignMaterials(chunk);
       releaseUnassignedMaterials();
     }
-    if (materials.size === 0) return;
-    frameFog = settings.fog();
+    const fog = settings.fog();
+    if (fog === frameFog) return;
+    frameFog = fog;
     materials.forEach(updateMaterialFog);
   });
   const lightingInspection = (): TerrainLayerLightingInspection => {

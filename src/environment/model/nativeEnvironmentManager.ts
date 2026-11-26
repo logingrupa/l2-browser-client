@@ -117,6 +117,7 @@ export function createNativeEnvironmentManager(settings: NativeEnvironmentManage
   let transitionStart = 0, transitionEnd = 0, transitionPeak = 0;
   let targetWeight = 0, oldWeight = 0, weight = 0;
   let remainingRevertSeconds = 0;
+  let currentBlend: NativeEnvironmentBlend = { oldType, targetType, weight, transitionFields: untracedTransitionFields };
 
   function changeEnvironment(request: ChangeEnvironmentRequest): ChangeEnvironmentOutcome {
     const environmentType = requireByte(request.environmentType, "Environment type");
@@ -192,7 +193,12 @@ export function createNativeEnvironmentManager(settings: NativeEnvironmentManage
       return changeEnvironment(redSkyChangeRequest(timeoutSeconds));
     },
     hour: () => clock.hour(),
-    blend: () => ({ oldType, targetType, weight, transitionFields: untracedTransitionFields }),
+    blend() {
+      if (currentBlend.oldType !== oldType || currentBlend.targetType !== targetType || currentBlend.weight !== weight) {
+        currentBlend = { oldType, targetType, weight, transitionFields: untracedTransitionFields };
+      }
+      return currentBlend;
+    },
     snapshot: () => ({
       clock: clock.snapshot(), frozen: frozenGate, dayPart, shadowTickHours, lastLightingHour, lightingDirty, oldType, targetType, weight,
       transitionFields: untracedTransitionFields,

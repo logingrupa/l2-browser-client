@@ -1,9 +1,10 @@
 import type { Material } from "@babylonjs/core/Materials/material";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import type { Scene } from "@babylonjs/core/scene";
-import { createNativeMaterial, type NativeMaterial } from "../../materials/ue2/babylon/material";
+import { createNativeMaterial, type FogState, type NativeMaterial } from "../../materials/ue2/babylon/material";
 import type { LoadedNativeMaterial } from "../../materials/ue2/babylon/loadNativeMaterial";
 import { actorSlotProvenanceAbsentReason, type ActorMaterialPrograms, type ActorModelSlotSourceObjects, type ActorSlotProgramJoin } from "./actorMaterialPrograms";
+import { actorMaterialFrameUndriven, type ActorMaterialFrameUndriven } from "./actorMaterialFrameUndriven";
 
 export type SkeletalSlotStatus = "library-compiled" | "library-diagnostic" | "program-gap";
 
@@ -13,11 +14,13 @@ export interface SkeletalSlotInspection {
   readonly status: SkeletalSlotStatus;
   readonly programMaterialId: string | null;
   readonly reasons: readonly string[];
+  readonly materialFrame: ActorMaterialFrameUndriven | null;
   readonly meshes: number;
 }
 
 export interface SkeletalSlotMaterialBinding {
   readonly slots: readonly SkeletalSlotInspection[];
+  setFog(fog: FogState): void;
   dispose(): void;
 }
 
@@ -58,22 +61,25 @@ export async function bindSkeletalSlotMaterials(scene: Scene, slotOwner: Skeleta
       const join = await slotJoin(slotMaterial, options, signal);
       signal.throwIfAborted();
       if (join.kind === "gap") {
-        slots.push({ slot: slotMaterial.name, sourceObject: join.sourceObject, status: "program-gap", programMaterialId: null, reasons: join.reasons, meshes: users.length });
+        slots.push({ slot: slotMaterial.name, sourceObject: join.sourceObject, status: "program-gap", programMaterialId: null, reasons: join.reasons, materialFrame: null,
+          meshes: users.length });
         continue;
       }
-      const nativeMaterial = createNativeMaterial(scene, await options.loadProgram(join.programMaterialId, signal), { sessionSeed: options.sessionSeed, lighting: "unlit" });
+      const loaded = await options.loadProgram(join.programMaterialId, signal);
+      const nativeMaterial = createNativeMaterial(scene, loaded, { sessionSeed: options.sessionSeed, lighting: "unlit" });
       const inspection = nativeMaterial.inspect();
       if (inspection.status !== "compiled") {
         nativeMaterial.dispose();
         slots.push({ slot: slotMaterial.name, sourceObject: join.sourceObject, status: "library-diagnostic", programMaterialId: join.programMaterialId,
-          reasons: inspection.reasons, meshes: users.length });
+          reasons: inspection.reasons, materialFrame: null, meshes: users.length });
         continue;
       }
+      const materialFrame = loaded.plan.status === "compiled" ? actorMaterialFrameUndriven(loaded.program, loaded.plan) : null;
       created.push(nativeMaterial);
       signal.throwIfAborted();
       for (const mesh of users) mesh.material = nativeMaterial.material;
-      slots.push({ slot: slotMaterial.name, sourceObject: join.sourceObject, status: "library-compiled", programMaterialId: join.programMaterialId, reasons: [],
-        meshes: users.length });
+      slots.push({ slot: slotMaterial.name, sourceObject: join.sourceObject, status: "library-compiled", programMaterialId: join.programMaterialId,
+        reasons: materialFrame === null ? [] : [materialFrame.reason], materialFrame, meshes: users.length });
     }
   } catch (error) {
     for (const nativeMaterial of created) nativeMaterial.dispose();
@@ -82,6 +88,7 @@ export async function bindSkeletalSlotMaterials(scene: Scene, slotOwner: Skeleta
   let disposed = false;
   return {
     slots,
+    setFog(fog) { for (const nativeMaterial of created) nativeMaterial.setFog(fog); },
     dispose() {
       if (disposed) return;
       disposed = true;
