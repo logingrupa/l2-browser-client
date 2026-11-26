@@ -8,12 +8,16 @@ FLOAT_PROPERTY_TYPE = 4
 LIGHT_CLASS = 'Engine.Light'
 FOG_INFO_CLASS = 'Engine.L2FogInfo'
 LEVEL_INFO_CLASS = 'Engine.LevelInfo'
+WATER_VOLUME_CLASS = 'Gameplay.WaterVolume'
+PHYSICS_VOLUME_CLASS = 'Engine.PhysicsVolume'
 STATIC_MESH_ACTOR_CLASS = 'Engine.StaticMeshActor'
 ACTOR_CLASS = 'Engine.Actor'
 LIGHTING_IMPORTS = [('Core', 'Package', 0, 'Engine'), ('Core', 'Class', -1, 'Light'), ('Core', 'Class', -1, 'L2FogInfo'),
-                    ('Core', 'Class', -1, 'LevelInfo'), ('Core', 'Class', -1, 'StaticMeshInstance'), ('Core', 'Class', -1, 'TerrainSector')]
-LIGHT_CLASS_IMPORT, FOG_INFO_CLASS_IMPORT, LEVEL_INFO_CLASS_IMPORT, INSTANCE_CLASS_IMPORT, SECTOR_CLASS_IMPORT = -2, -3, -4, -5, -6
-PROPERTY_NAMES = ['LightBrightness']
+                    ('Core', 'Class', -1, 'LevelInfo'), ('Core', 'Class', -1, 'StaticMeshInstance'), ('Core', 'Class', -1, 'TerrainSector'),
+                    ('Core', 'Class', -1, 'WaterVolume')]
+LIGHT_CLASS_IMPORT, FOG_INFO_CLASS_IMPORT, LEVEL_INFO_CLASS_IMPORT, INSTANCE_CLASS_IMPORT, SECTOR_CLASS_IMPORT, WATER_VOLUME_CLASS_IMPORT = -2, -3, -4, -5, -6, -7
+PROPERTY_NAMES = ['LightBrightness', 'DistanceFogStart']
+AUTHORED_WATER_FOG_START = 16.0
 SCENE_LIGHTS = ((1, b'\x05', 0), (2, b'\x0a\x01', 1))
 ENVIRONMENT_LIGHTS = ((1, b'\xff', 1),)
 INSTANCE_COLOURS = bytes((27, 27, 27, 255, 1, 2, 3, 4))
@@ -27,6 +31,8 @@ SYNTHETIC_CHAINS = {
     FOG_INFO_CLASS: [{'identity': {'object': FOG_INFO_CLASS}, 'declaredFields': [{'name': 'AffectRange'}, {'name': 'FogRange1'}]},
                      {'identity': {'object': ACTOR_CLASS}, 'declaredFields': [{'name': 'Location'}]}],
     LEVEL_INFO_CLASS: [{'identity': {'object': LEVEL_INFO_CLASS}, 'declaredFields': [{'name': 'Brightness'}]}],
+    WATER_VOLUME_CLASS: [{'identity': {'object': 'GamePlay.WaterVolume'}, 'declaredFields': []},
+                         {'identity': {'object': PHYSICS_VOLUME_CLASS}, 'declaredFields': [{'name': 'bDistanceFog'}, {'name': 'Priority'}]}],
 }
 ACTOR_LIGHT_DEFAULTS = {'Location': (None, 'ue-zero', ACTOR_CLASS), 'Rotation': (None, 'ue-zero', ACTOR_CLASS), 'bStatic': (True, 'class-default', ACTOR_CLASS),
                         'bDynamicLight': (None, 'ue-zero', ACTOR_CLASS), 'bDirectional': (None, 'ue-zero', ACTOR_CLASS),
@@ -37,7 +43,17 @@ LIGHTING_CLASS_DEFAULTS = SyntheticActorClassDefaults({
                   'LightBrightness': (64.0, 'class-default', LIGHT_CLASS)},
     FOG_INFO_CLASS: {'Location': (None, 'ue-zero', ACTOR_CLASS), 'AffectRange': (None, 'ue-zero', FOG_INFO_CLASS),
                      'FogRange1': (None, 'ue-zero', FOG_INFO_CLASS)},
-    LEVEL_INFO_CLASS: {'Brightness': (1.0, 'class-default', LEVEL_INFO_CLASS)},
+    LEVEL_INFO_CLASS: {'Brightness': (1.0, 'class-default', LEVEL_INFO_CLASS), 'PhysicsVolume': (None, 'ue-zero', LEVEL_INFO_CLASS)},
+    WATER_VOLUME_CLASS: {**ACTOR_LIGHT_DEFAULTS, 'bDistanceFog': (True, 'class-default', 'GamePlay.WaterVolume'),
+                         'DistanceFogColor': ({'B': 128, 'G': 64, 'R': 32, 'A': 64}, 'class-default', 'GamePlay.WaterVolume'),
+                         'DistanceFogStart': (8.0, 'class-default', 'GamePlay.WaterVolume'), 'DistanceFogEnd': (2000.0, 'class-default', 'GamePlay.WaterVolume'),
+                         'bUseDistanceFogColor': (None, 'ue-zero', PHYSICS_VOLUME_CLASS), 'bL2WaterVolume': (True, 'class-default', 'GamePlay.WaterVolume'),
+                         'Priority': (None, 'ue-zero', PHYSICS_VOLUME_CLASS), 'Brush': (None, 'ue-zero', 'Engine.Brush'),
+                         'bCollideActors': (True, 'class-default', 'Engine.Volume'), 'bBlockNonZeroExtentTraces': (True, 'class-default', ACTOR_CLASS),
+                         'CollisionRadius': (22.0, 'class-default', ACTOR_CLASS), 'CollisionHeight': (22.0, 'class-default', ACTOR_CLASS)},
+    'Engine.DefaultPhysicsVolume': {'bDistanceFog': (None, 'ue-zero', PHYSICS_VOLUME_CLASS), 'DistanceFogColor': (None, 'ue-zero', PHYSICS_VOLUME_CLASS),
+                                    'DistanceFogStart': (None, 'ue-zero', PHYSICS_VOLUME_CLASS), 'DistanceFogEnd': (None, 'ue-zero', PHYSICS_VOLUME_CLASS),
+                                    'bUseDistanceFogColor': (None, 'ue-zero', PHYSICS_VOLUME_CLASS), 'bL2WaterVolume': (None, 'ue-zero', PHYSICS_VOLUME_CLASS)},
 })
 
 
@@ -68,7 +84,9 @@ def synthetic_lighting_package():
                {'name': 'L2FogInfo0', 'class': FOG_INFO_CLASS_IMPORT, 'body': lambda offset, names: compact(names['None'])},
                {'name': 'LevelInfo0', 'class': LEVEL_INFO_CLASS_IMPORT, 'body': lambda offset, names: compact(names['None'])},
                {'name': 'StaticMeshInstance0', 'class': INSTANCE_CLASS_IMPORT, 'body': static_mesh_instance_body},
-               {'name': 'TerrainSector0', 'class': SECTOR_CLASS_IMPORT, 'body': terrain_sector_body}]
+               {'name': 'TerrainSector0', 'class': SECTOR_CLASS_IMPORT, 'body': terrain_sector_body},
+               {'name': 'WaterVolume0', 'class': WATER_VOLUME_CLASS_IMPORT,
+                'body': lambda offset, names: tag(names, 'DistanceFogStart', FLOAT_PROPERTY_TYPE, struct.pack('<f', AUTHORED_WATER_FOG_START)) + compact(names['None'])}]
     return Package(package_bytes(PROPERTY_NAMES, LIGHTING_IMPORTS, exports), '00_00.unr')
 
 
@@ -77,4 +95,5 @@ def synthetic_actor_rows():
             {'exportIndex': 2, 'object': '00_00.L2FogInfo0', 'classObject': FOG_INFO_CLASS, 'properties': []},
             {'exportIndex': 3, 'object': '00_00.LevelInfo0', 'classObject': LEVEL_INFO_CLASS, 'properties': []},
             {'exportIndex': 9, 'object': '00_00.StaticMeshActor0', 'classObject': STATIC_MESH_ACTOR_CLASS,
-             'properties': [{'name': 'StaticMeshInstance', 'value': {'index': 4, 'object': '00_00.StaticMeshInstance0'}}]}]
+             'properties': [{'name': 'StaticMeshInstance', 'value': {'index': 4, 'object': '00_00.StaticMeshInstance0'}}]},
+            {'exportIndex': 6, 'object': '00_00.WaterVolume0', 'classObject': WATER_VOLUME_CLASS, 'properties': []}]

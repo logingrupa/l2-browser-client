@@ -59,9 +59,9 @@ describe("parseNativeTimeTables", () => {
 
   it.each([
     ["the older source-tables export", (document: TimeTablesDocument) => { (document as { kind: string }).kind = "native-environment-source-tables"; },
-      /is not native-environment-time-tables schema 2/],
-    ["a schema 1 export without the Env.int [FOG] ranges", (document: TimeTablesDocument) => { (document as { schemaVersion: number }).schemaVersion = 1; },
-      /is not native-environment-time-tables schema 2/],
+      /is not native-environment-time-tables schema 3/],
+    ["a schema 2 export without the Env.int [WaterVolume] fog", (document: TimeTablesDocument) => { (document as { schemaVersion: number }).schemaVersion = 2; },
+      /is not native-environment-time-tables schema 3/],
     ["a fog range list that is not five slots", (document: TimeTablesDocument) => { document.setup.fog.startRanges.pop(); },
       /setup fog StartRange lists 4 ranges instead of 5/],
     ["a typedComplete flag that disagrees with the reasons", (document: TimeTablesDocument) => { document.typedComplete = false; }, /typedComplete disagrees/],

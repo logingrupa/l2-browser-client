@@ -23,7 +23,7 @@ from world.raw_map_step import PRODUCTS_FOLDER_NAME
 from world.world_lane_names import WORLD_LANE_NAME
 
 ENVIRONMENT_STEP_NAME = 'environment'
-ENVIRONMENT_STEP_ALGORITHM_VERSION = 1
+ENVIRONMENT_STEP_ALGORITHM_VERSION = 2
 ENVIRONMENT_UNIT_KEY = 'environment:interlude'
 ENVIRONMENT_RECORD_ID = 'interlude'
 ENVIRONMENTS_CATALOG_SLICE = 'environments'

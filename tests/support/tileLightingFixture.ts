@@ -42,8 +42,9 @@ export function tileLightingRecordsDocument() {
     ambient: [fieldRecord("AmbientBrightness", provenance === "unresolved" ? null : 40, provenance), fieldRecord("AmbientHue", provenance === "unresolved" ? null : 0, provenance),
       fieldRecord("AmbientSaturation", provenance === "unresolved" ? null : 255, provenance)],
     levelInfoFallback: false });
-  return { schemaVersion: 1, kind: "native-tile-lighting-records", lights: [], fogInfos: [fogInfo9236Record()], levelInfos: [], rules: [],
-    waterVolumes: [{ exportIndex: 8 }], zones: [zone(0, "unresolved", false), zone(1, "authored", true), zone(2, "authored", false), zone(3, "authored", true, true)] };
+  return { schemaVersion: 2, kind: "native-tile-lighting-records", lights: [], fogInfos: [fogInfo9236Record()], levelInfos: [], rules: [],
+    physicsVolumes: [{ exportIndex: 8, fields: [fieldRecord("bL2WaterVolume", true, "class-default")] }, { exportIndex: 9, fields: [fieldRecord("bL2WaterVolume", null, "ue-zero")] }],
+    zones: [zone(0, "unresolved", false), zone(1, "authored", true), zone(2, "authored", false), zone(3, "authored", true, true)] };
 }
 
 export function tileLightingArrays(records: unknown = tileLightingRecordsDocument()): TypedPayloadFixtureArray[] {

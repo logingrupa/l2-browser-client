@@ -12,6 +12,8 @@ FIELD_READ = 'read'
 FIELD_MISSING = 'missing'
 FIELD_UNPARSED = 'unparsed'
 FIELD_OUT_OF_BYTE_RANGE = 'out-of-byte-range'
+COLOUR_CHANNELS = ('R', 'G', 'B', 'A')
+COLOUR_CHANNEL_SEPARATOR = '='
 
 
 class TupleFieldReading(NamedTuple):
@@ -90,3 +92,16 @@ def read_tuple_field(text, match, field_type):
         value = int(number.group(1))
         return TupleFieldReading(FIELD_READ, value) if value in BYTE_RANGE else TupleFieldReading(FIELD_OUT_OF_BYTE_RANGE, None)
     raise ValueError(f'unknown environment tuple field type {field_type!r}')
+
+
+def read_colour_value(text, missing_channel_value):
+    channels = {}
+    for channel in COLOUR_CHANNELS:
+        reading = read_tuple_field(text, channel + COLOUR_CHANNEL_SEPARATOR, 'byte')
+        if reading.status == FIELD_READ:
+            channels[channel] = reading.value
+        elif reading.status == FIELD_MISSING:
+            channels[channel] = missing_channel_value
+        else:
+            return None
+    return channels

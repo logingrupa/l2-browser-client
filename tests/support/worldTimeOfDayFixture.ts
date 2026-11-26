@@ -24,6 +24,8 @@ export const shippedEnvironmentFogRanges: EnvironmentFogRanges = { startRanges: 
 
 export const shippedFogSpeedSeconds = 1;
 
+const shippedWaterVolumeFog = { colour: { R: 39, G: 87, B: 126, A: 255 }, start: 200, end: 3000 };
+
 export const installedSubLightCount: SubLightCount = { status: "staged",
   count: (JSON.parse(readFileSync(new URL("../fixtures/environment/bsp-sun-pass-rm33-fixtures.json", import.meta.url), "utf8")) as { readonly installedSubLightCount: number }).installedSubLightCount };
 
@@ -66,7 +68,7 @@ export function timeTablesDocument(tables: NativeEnvironmentTables = readDayNigh
   const tableCount = environmentTypes.reduce((count, entry) => count + entry.tables.length, 0);
   const rowCount = environmentTypes.reduce((count, entry) => count + entry.tables.reduce((rows, table) => rows + table.rows.length, 0), 0);
   return {
-    schemaVersion: 2, kind: "native-environment-time-tables", rules: { path: "recipes/world/environment-native-rules.json", canonicalSha256: "c".repeat(64) },
+    schemaVersion: 3, kind: "native-environment-time-tables", rules: { path: "recipes/world/environment-native-rules.json", canonicalSha256: "c".repeat(64) },
     setup: { file: "Env.int", section: "EnvSetup",
       values: { IsClock: setting("IsClock", setup.isClock), TimeRatio: setting("TimeRatio", setup.timeRatio), StartTime: setting("StartTime", setup.startTimeHours),
         ShadowTick: setting("ShadowTick", setup.shadowTickHours), SlopeSunAngle: setting("SlopeSunAngle", setup.slopeSunAngleDegrees),
@@ -76,7 +78,9 @@ export function timeTablesDocument(tables: NativeEnvironmentTables = readDayNigh
       timeEnvironmentFiles: [...tables.keys()].map((environmentType, index) => ({ index, ...setting(`TimeEnvFileName${index}`, `timeenv${environmentType}.int`) })),
       fog: { section: "FOG", startRanges: shippedEnvironmentFogRanges.startRanges.map((value, index) => ({ index: index + 1, ...setting(`StartRange${index + 1}`, value) })),
         endRanges: shippedEnvironmentFogRanges.endRanges.map((value, index) => ({ index: index + 1, ...setting(`EndRange${index + 1}`, value) })),
-        FogSpeed: setting("FogSpeed", shippedFogSpeedSeconds) } },
+        FogSpeed: setting("FogSpeed", shippedFogSpeedSeconds) },
+      waterVolumeFog: { section: "WaterVolume", WaterVolumeFogColor: setting("WaterVolumeFogColor", shippedWaterVolumeFog.colour),
+        WaterVolumeFogStart: setting("WaterVolumeFogStart", shippedWaterVolumeFog.start), WaterVolumeFogEnd: setting("WaterVolumeFogEnd", shippedWaterVolumeFog.end) } },
     environmentTypes, tableCount, rowCount, unresolved: [] as string[], typedComplete: true,
   };
 }

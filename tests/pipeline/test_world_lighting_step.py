@@ -17,16 +17,13 @@ from support.lighting_actor_fixture import (ENVIRONMENT_LIGHTS, INSTANCE_COLOURS
                                             synthetic_lighting_package)
 from support.lightmap_tail_fixture import (FIXTURE_COMPRESSED_REVISION, FIXTURE_PAGE_REVISION, FIXTURE_TEXTURE_FORMAT, build_lightmap_tail,
                                            lightmap_model_and_package, lightmap_node, lightmap_zone, page_mip_bytes, render_section_bytes)
-from support.water_volume_fixture import (PHYSICS_VOLUME_CLASS, SYNTHETIC_CHUNK_ID, WATER_VOLUME_CLASS, synthetic_volume_actor, synthetic_volume_context,
-                                          synthetic_volume_map)
-from world.collision_step import volume_records
 from world.bsp_lightmaps import NO_LIGHTMAP, node_lightmap_texture, read_bsp_lightmaps
 from world.bsp_node_sun_affect import NOT_SUN_AFFECTED, SUN_AFFECT_UNRESOLVED, SUN_AFFECTED
 from world.tile_step_registry import TILE_STEP_NAMES
-from world.light_actors import ClassChains, LightingActor, read_lighting_actors, read_static_mesh_light_lists
+from world.light_actors import ClassChains, read_lighting_actors, read_static_mesh_light_lists
 from world.lighting_payload import bsp_lightmap_arrays, static_mesh_light_list_arrays, terrain_lighting_arrays, typed_payload_byte_count
 from world.lighting_step import (APPLIED_LIGHTING_RULES, LIGHTING_STEP_ALGORITHM_VERSION, LIGHTING_STEP_NAME, class_chain_unresolved_reasons,
-                                 lighting_unit, load_lighting_rules, terrain_lighting_counts, water_volume_links)
+                                 lighting_unit, load_lighting_rules, terrain_lighting_counts)
 from world.static_mesh_light_list_fields import (StaticMeshLightListFields, static_mesh_light_list_fields,
                                                  static_mesh_ordinary_inputs_unresolved_reasons)
 from world.actor_field_values import ActorField
@@ -176,9 +173,9 @@ class LightingActorTests(unittest.TestCase):
         self.model = build_synthetic_level_model([synthetic_polygon(square_points(-64, -64, 128))])
 
     def test_light_and_fog_actors_keep_every_declared_field_with_its_provenance_and_level_brightness_as_declared(self):
-        lights, fog_infos, level_infos, water_volumes, unresolved_classes = read_lighting_actors(self.package, self.model, synthetic_actor_rows(),
-                                                                                                 self.class_chains)
-        self.assertEqual((water_volumes, unresolved_classes), ((), ()))
+        lights, fog_infos, level_infos, physics_volumes, unresolved_classes = read_lighting_actors(self.package, self.model, synthetic_actor_rows(),
+                                                                                                   self.class_chains)
+        self.assertEqual(([volume.object for volume in physics_volumes], unresolved_classes), (['00_00.WaterVolume0'], ()))
         self.assertEqual(field_rows(lights[0]), [('LightType', 1, 'class-default'), ('LightEffect', None, 'ue-zero'),
                                                  ('LightBrightness', 56.0, 'authored'), ('Location', None, 'ue-zero'),
                                                  ('Rotation', None, 'ue-zero'), ('bStatic', True, 'class-default'), ('bDynamicLight', None, 'ue-zero'),
@@ -186,7 +183,7 @@ class LightingActorTests(unittest.TestCase):
                                                  ('bSunAffect', None, 'ue-zero'), ('bDeleteMe', None, 'ue-zero'), ('bLightChanged', None, 'ue-zero'),
                                                  ('bSpecialLit', None, 'ue-zero')])
         self.assertEqual(field_rows(fog_infos[0]), [('AffectRange', None, 'ue-zero'), ('FogRange1', None, 'ue-zero'), ('Location', None, 'ue-zero')])
-        self.assertEqual(field_rows(level_infos[0]), [('Brightness', 1.0, 'class-default')])
+        self.assertEqual(field_rows(level_infos[0]), [('Brightness', 1.0, 'class-default'), ('PhysicsVolume', None, 'ue-zero')])
         self.assertEqual(lights[0].to_record()['fields'][2], {'field': 'LightBrightness', 'value': 56.0, 'provenance': 'authored',
                                                                'declaringClass': 'Engine.Light'})
         self.assertIsInstance(lights[0].zone, int)
@@ -295,27 +292,6 @@ class LightingActorTests(unittest.TestCase):
                 contributing_terrain_lighting(self.package, self.class_chains,
                                               (TerrainSectorLighting(5, '00_00.TerrainSector0', (TerrainSectorLight(reference, b''),), ()),))
 
-    def collision_volumes_of(self, actors):
-        package, level, rectangles = synthetic_volume_map()
-        _, records = volume_records(synthetic_volume_context(), package, level, actors, rectangles)
-        return {'volumes': records}
-
-    def water_volume_actors(self, export_indices):
-        return [LightingActor(index, f'00_00.WaterVolume{index}', 'GamePlay.WaterVolume', WATER_VOLUME_CLASS, 1, ()) for index in export_indices]
-
-    def test_a_water_volume_the_collision_step_admits_links_to_its_vols_entry_and_writes_no_unlinked_row(self):
-        collision = self.collision_volumes_of([synthetic_volume_actor(WATER_VOLUME_CLASS, 7), synthetic_volume_actor(PHYSICS_VOLUME_CLASS, 9)])
-        links, reasons = water_volume_links(self.water_volume_actors([7]), collision)
-        self.assertEqual([(link['exportIndex'], link['zone'], link['volsChunkId'], link['volsDecision']) for link in links],
-                         [(7, 1, SYNTHETIC_CHUNK_ID, 'declared-none')])
-        self.assertEqual(reasons, [])
-
-    def test_a_water_volume_missing_from_the_collision_volumes_is_a_named_gap(self):
-        collision = self.collision_volumes_of([synthetic_volume_actor(WATER_VOLUME_CLASS, 7)])
-        links, reasons = water_volume_links(self.water_volume_actors([7, 8]), collision)
-        self.assertEqual([(link['exportIndex'], link['volsChunkId']) for link in links], [(7, SYNTHETIC_CHUNK_ID), (8, None)])
-        self.assertEqual(reasons, ['lighting-water-volume-unlinked:GamePlay.WaterVolume'])
-
     def test_an_actor_whose_class_chain_cannot_be_read_stays_a_named_gap_instead_of_vanishing(self):
         def read_chain_refusing_lights(class_name):
             if class_name == LIGHT_CLASS:
@@ -335,11 +311,12 @@ class LightingActorTests(unittest.TestCase):
 class LightingRegistrationTests(unittest.TestCase):
     def test_the_step_kind_and_reasons_are_registered(self):
         self.assertIn(LIGHTING_STEP_NAME, TILE_STEP_NAMES)
-        self.assertEqual(LIGHTING_STEP_ALGORITHM_VERSION, 17)
+        self.assertEqual(LIGHTING_STEP_ALGORITHM_VERSION, 18)
         self.assertIn('lighting', load_tile_manifest_vocabulary().resource_kinds)
         patterns = load_gap_reason_patterns()
         for reason in ('lighting-lightmap-index-invalid:<index>', 'lighting-payload-too-large',
-                       'lighting-water-volume-unlinked:<class>', 'lighting-class-chain-unresolved:<class>',
+                       'lighting-physics-volume-unlinked:<class>', 'lighting-physics-volume-outside-chunk-grid:<object>',
+                       'lighting-level-physics-volume-unresolved:<object>', 'lighting-class-chain-unresolved:<class>',
                        'static-mesh-ordinary-inputs-unresolved:<detail>', 'static-mesh-ambient-zones-unresolved:<detail>',
                        'static-mesh-hardware-leaf-light-not-light:<class>', 'terrain-sector-lit-vertices-unread:<detail>'):
             self.assertIn(reason, patterns)

@@ -7,7 +7,8 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 from native_catalog.ue2 import FormatError
-from support.environment_source_files import ENVIRONMENT_SETUP_SECTION_TEXT, FOG_SECTION_TEXT, SETUP_FILE_TEXT, environment_setup_file_text, time_tables_of
+from support.environment_source_files import (ENVIRONMENT_SETUP_SECTION_TEXT, FOG_SECTION_TEXT, SETUP_FILE_TEXT, WATER_VOLUME_SECTION_TEXT,
+                                             environment_setup_file_text, time_tables_of)
 from world.environment_config_cache import float32
 from world.environment_program import ENVIRONMENT_NATIVE_RULES_PATH, load_environment_native_rules
 
@@ -63,7 +64,31 @@ class EnvironmentSetupTests(unittest.TestCase):
         self.assertEqual(unresolved, ['environment-setup-value-missing:EndRange5'])
         self.assertEqual((setup['fog']['endRanges'][4]['value'], setup['fog']['endRanges'][4]['source']), (None, 'unresolved'))
         _, without_section = setup_of(ENVIRONMENT_SETUP_SECTION_TEXT)
-        self.assertEqual(len([reason for reason in without_section if reason.startswith('environment-setup-value-missing:')]), 11)
+        self.assertEqual(len([reason for reason in without_section if reason.startswith('environment-setup-value-missing:')]), 12)
+
+    def test_the_water_volume_section_keeps_the_fog_colour_bytes_start_and_end_located_in_their_records(self):
+        setup, unresolved = setup_of(SETUP_FILE_TEXT)
+        water = setup['waterVolumeFog']
+        keys = ('WaterVolumeFogColor', 'WaterVolumeFogStart', 'WaterVolumeFogEnd')
+        self.assertEqual((unresolved, water['section']), ([], 'WaterVolume'))
+        self.assertEqual({key: (water[key]['value'], water[key]['source'], water[key]['raw']) for key in keys},
+                         {'WaterVolumeFogColor': ({'R': 39, 'G': 87, 'B': 126, 'A': 255}, 'file', '(R=39,G=87,B=126)'),
+                          'WaterVolumeFogStart': (200.0, 'file', '200'), 'WaterVolumeFogEnd': (3000.0, 'file', '3000')})
+
+    def test_a_missing_water_volume_fog_channel_is_0xff_and_missing_start_and_end_take_the_native_20_and_200(self):
+        setup, unresolved = setup_of(environment_setup_file_text(water_volume_section_text='[WaterVolume]\r\nWaterVolumeFogColor=(G=7,A=9)\r\n'))
+        water = setup['waterVolumeFog']
+        self.assertEqual(unresolved, [])
+        self.assertEqual(water['WaterVolumeFogColor']['value'], {'R': 255, 'G': 7, 'B': 255, 'A': 9})
+        self.assertEqual([(water[key]['value'], water[key]['source']) for key in ('WaterVolumeFogStart', 'WaterVolumeFogEnd')],
+                         [(20.0, 'native-default'), (200.0, 'native-default')])
+
+    def test_a_missing_water_volume_fog_colour_key_or_an_out_of_range_channel_stays_unresolved(self):
+        setup, unresolved = setup_of(environment_setup_file_text(water_volume_section_text=''))
+        self.assertEqual((setup['waterVolumeFog']['WaterVolumeFogColor']['value'], unresolved), (None, ['environment-setup-value-missing:WaterVolumeFogColor']))
+        out_of_range = WATER_VOLUME_SECTION_TEXT.replace('B=126', 'B=300')
+        setup, unresolved = setup_of(environment_setup_file_text(water_volume_section_text=out_of_range))
+        self.assertEqual((setup['waterVolumeFog']['WaterVolumeFogColor']['value'], unresolved), (None, ['environment-setup-value-unparsed:WaterVolumeFogColor']))
 
 
 class EnvironmentNativeRulesTests(unittest.TestCase):
@@ -72,9 +97,9 @@ class EnvironmentNativeRulesTests(unittest.TestCase):
         self.addCleanup(temporary_directory.cleanup)
         self.directory = Path(temporary_directory.name)
 
-    def test_every_rule_row_cites_db4_q12_or_rm33_and_the_17_sections_are_listed(self):
+    def test_every_rule_row_cites_db4_db11_q12_or_rm33_and_the_17_sections_are_listed(self):
         document = json.loads(ENVIRONMENT_NATIVE_RULES_PATH.read_text(encoding='utf-8'))
-        self.assertTrue(all(any(source in row['provenance'] for source in ('DB-4', 'Q12', 'RM-33')) and row['status'] == 'confirmed-interlude'
+        self.assertTrue(all(any(source in row['provenance'] for source in ('DB-4', 'DB-11', 'Q12', 'RM-33')) and row['status'] == 'confirmed-interlude'
                             for row in document['rows']))
         rules, _ = load_environment_native_rules()
         self.assertEqual(len(rules['table.sections']), 17)

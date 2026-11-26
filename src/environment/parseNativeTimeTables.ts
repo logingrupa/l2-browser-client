@@ -34,7 +34,7 @@ export class NativeTimeTablesFormatError extends Error {
 type JsonRecord = Readonly<Record<string, unknown>>;
 
 const timeTablesKind = "native-environment-time-tables";
-const timeTablesSchemaVersion = 2;
+const timeTablesSchemaVersion = 3;
 const colourSections: readonly NativeTimeColourSection[] = [...blackStartColourSections, ...skyLayerColourSections];
 const sectionKinds: ReadonlyMap<string, "rgb" | "hsv" | "scale"> = new Map([
   ...colourSections.map(section => [section, "rgb"] as const),

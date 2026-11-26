@@ -17,8 +17,11 @@ from world.bsp_step import sealed_bsp_chunks
 from world.bsp_visibility_step import tile_node_ranges
 from world.collision_step import sealed_collision
 from world.level_model import LevelModelLayoutError, read_level_model
+from world.actor_field_values import UNRESOLVED_PROVENANCE
+from world.level_actors import level_actor_references
 from world.level_zones import read_level_zones, zone_tags
-from world.light_actors import read_lighting_actors, read_static_mesh_light_lists, reference_client_class_chains
+from world.light_actors import (LEVEL_PHYSICS_VOLUME_FIELD, read_lighting_actors, read_static_mesh_light_lists, reference_client_class_chains,
+                                spawned_default_physics_volume_fields)
 from world.lightmap_rebuild_inputs import lightmap_rebuild_input_arrays
 from world.lighting_payload import (bsp_lightmap_arrays, lighting_records_array, static_mesh_ambient_zone_arrays, static_mesh_hardware_receiver_arrays,
                                     static_mesh_light_list_arrays, terrain_intensity_map_arrays, terrain_lighting_arrays, terrain_sector_lit_vertex_arrays,
@@ -44,20 +47,24 @@ from world.tile_chunk_plan import read_locked_map_package, read_raw_terrain_reco
 from world.typed_payload import write_tile_typed_payload_resource
 from world.error_detail import conversion_failure_reason, first_line_of_error
 
-LIGHTING_STEP_ALGORITHM_VERSION = 17
+LIGHTING_STEP_ALGORITHM_VERSION = 18
 LIGHTING_STEP_NAME = 'lighting'
 LIGHTING_PRODUCT_NAME = 'lighting.json'
 TILE_LIGHTING_FOLDER = 'native-tile-lighting'
 LIGHTING_RECORDS_KIND = 'native-tile-lighting-records'
-LIGHTING_RECORDS_SCHEMA_VERSION = 1
+LIGHTING_RECORDS_SCHEMA_VERSION = 2
 LIGHTING_RULES_PATH = Path(__file__).resolve().parents[2] / 'recipes' / 'world' / 'lighting-rules.json'
 APPLIED_LIGHTING_RULES = ('lightmap-render-section-texture', 'lightmap-record-layout', 'lightmap-page-layout', 'lightmap-render-vertex-uv',
                           'bsp-lightmap-slot', 'bsp-section-sun-affect', 'static-mesh-instance-layout', 'static-mesh-touched-zone-ambient', 'static-mesh-hardware-receivers',
                           'terrain-sector-lighting-layout', 'terrain-sector-light-not-light-skip',
                           'terrain-intensity-map-layout', 'terrain-light-mask-serialized-suffix', 'terrain-sector-lit-vertex-layout', 'terrain-sector-world-box',
-                          'time-slot-center', 'terrain-seam-rim-intensity')
+                          'time-slot-center', 'terrain-seam-rim-intensity', 'zone-clear-to-fog-colour', 'physics-volume-fog-records',
+                          'spawned-default-physics-volume-priority')
+SPAWNED_DEFAULT_PHYSICS_VOLUME_PRIORITY_RULE = 'spawned-default-physics-volume-priority'
 LIGHTING_PAYLOAD_TOO_LARGE_REASON = 'lighting-payload-too-large'
-WATER_VOLUME_UNLINKED_REASON_PREFIX = 'lighting-water-volume-unlinked:'
+PHYSICS_VOLUME_UNLINKED_REASON_PREFIX = 'lighting-physics-volume-unlinked:'
+PHYSICS_VOLUME_OUTSIDE_CHUNK_GRID_REASON_PREFIX = 'lighting-physics-volume-outside-chunk-grid:'
+LEVEL_PHYSICS_VOLUME_UNRESOLVED_REASON_PREFIX = 'lighting-level-physics-volume-unresolved:'
 CLASS_CHAIN_UNRESOLVED_REASON_PREFIX = 'lighting-class-chain-unresolved:'
 TERRAIN_INTENSITY_MAP_LAYOUT_UNREAD_REASON_PREFIX = 'terrain-intensity-map-layout-unread:'
 TERRAIN_SECTOR_LIT_VERTICES_UNREAD_REASON_PREFIX = 'terrain-sector-lit-vertices-unread:'
@@ -139,23 +146,42 @@ def lighting_gap_rows(tile_id, source_identity, evidence, reasons, seam_statuses
     return [tile_step_row(tile_id, LIGHTING_STEP_NAME, status, reason, source_identity, evidence) for status, reason in statuses]
 
 
-def water_volume_unlinked_reason(class_object):
-    return f'{WATER_VOLUME_UNLINKED_REASON_PREFIX}{class_object}'
+def physics_volume_join_reason(physics_volume, volume):
+    if volume is None:
+        return f'{PHYSICS_VOLUME_UNLINKED_REASON_PREFIX}{physics_volume.actor_class}'
+    if volume['brush'] is not None and volume['chunkId'] is None:
+        return f'{PHYSICS_VOLUME_OUTSIDE_CHUNK_GRID_REASON_PREFIX}{physics_volume.object}'
+    return None
 
 
 def class_chain_unresolved_reasons(unresolved_classes):
     return [f'{CLASS_CHAIN_UNRESOLVED_REASON_PREFIX}{class_object}' for class_object in unresolved_classes]
 
 
-def water_volume_links(water_volumes, collision):
+def physics_volume_records(physics_volumes, level_actor_export_indices, collision):
     volumes_by_export = {volume['exportIndex']: volume for volume in collision['volumes']}
-    links = []
-    for water_volume in water_volumes:
-        volume = volumes_by_export.get(water_volume.export_index)
-        links.append({**water_volume.to_record(), 'volsChunkId': None if volume is None else volume['chunkId'],
-                      'volsDecision': None if volume is None else volume['decision']})
-    reasons = sorted({water_volume_unlinked_reason(link['actorClass']) for link in links if link['volsDecision'] is None})
-    return links, reasons
+    records, reasons = [], set()
+    for physics_volume in physics_volumes:
+        volume = volumes_by_export.get(physics_volume.export_index)
+        records.append({**physics_volume.to_record(), 'levelActor': physics_volume.export_index in level_actor_export_indices,
+                        'vols': None if volume is None else {'chunkId': volume['chunkId'], 'decision': volume['decision']}})
+        reasons.add(physics_volume_join_reason(physics_volume, volume))
+    return records, sorted(reasons - {None})
+
+
+def referenced_object_name(field):
+    return field.value.get('object') if isinstance(field.value, dict) else None
+
+
+def level_physics_volume_reasons(level_infos, physics_volumes):
+    physics_volume_objects = {physics_volume.object for physics_volume in physics_volumes}
+    reasons = []
+    for level_info in level_infos:
+        field = next(field for field in level_info.fields if field.field == LEVEL_PHYSICS_VOLUME_FIELD)
+        object_name = referenced_object_name(field)
+        if field.provenance == UNRESOLVED_PROVENANCE or (object_name is not None and object_name not in physics_volume_objects):
+            reasons.append(f'{LEVEL_PHYSICS_VOLUME_UNRESOLVED_REASON_PREFIX}{level_info.object}')
+    return reasons
 
 
 def terrain_intensity_map_outcome(package, terrain, neighbours_by_role, read_neighbour_intensity_maps):
@@ -193,11 +219,19 @@ def terrain_sector_lit_vertex_outcome(native, unit, actors, class_defaults, sect
     return terrain_sector_lit_vertex_arrays(sector_lit_vertices), sum(len(sector.rows) for sector in sector_lit_vertices), []
 
 
-def lighting_records(actors, zones, water_volumes, rules):
+def spawned_default_physics_volume_record(class_defaults, rules):
+    priority = next(row['value'] for row in rules['rows'] if row['id'] == SPAWNED_DEFAULT_PHYSICS_VOLUME_PRIORITY_RULE)
+    if type(priority) is not int:
+        raise FormatError(f'lighting rule {SPAWNED_DEFAULT_PHYSICS_VOLUME_PRIORITY_RULE} value must be an int32, not {priority!r}')
+    return {'fields': [field.to_record() for field in spawned_default_physics_volume_fields(class_defaults)],
+            'priority': {'value': priority, 'rule': SPAWNED_DEFAULT_PHYSICS_VOLUME_PRIORITY_RULE}}
+
+
+def lighting_records(actors, zones, physics_volumes, spawned_default_physics_volume, rules):
     return {'schemaVersion': LIGHTING_RECORDS_SCHEMA_VERSION, 'kind': LIGHTING_RECORDS_KIND, 'lights': [light.to_record() for light in actors.lights],
             'fogInfos': [fog_info.to_record() for fog_info in actors.fog_infos],
             'levelInfos': [level_info.to_record() for level_info in actors.level_infos], 'zones': [zone.to_record() for zone in zones],
-            'waterVolumes': water_volumes, 'rules': rules['rows']}
+            'physicsVolumes': physics_volumes, 'spawnedDefaultPhysicsVolume': spawned_default_physics_volume, 'rules': rules['rows']}
 
 
 def terrain_lighting_counts(terrain_lighting, intensity_map_count, lit_vertex_count):
@@ -227,8 +261,9 @@ def tile_lighting_payload(package, unit, class_defaults, load_mesh_package, seam
                                                                                                 stitched_rim_heights(neighbours_by_role))
     intensity_map_arrays, intensity_map_count, intensity_map_reasons, seam_statuses = terrain_intensity_map_outcome(
         package, terrain, neighbours_by_role, seam_rim_readers.read_neighbour_intensity_maps)
-    water_volumes, water_reasons = water_volume_links(lighting_actors.water_volumes, unit.collision)
-    records = lighting_records(lighting_actors, zones, water_volumes, load_lighting_rules())
+    physics_volumes, physics_volume_reasons = physics_volume_records(lighting_actors.physics_volumes, set(level_actor_references(level)), unit.collision)
+    rules = load_lighting_rules()
+    records = lighting_records(lighting_actors, zones, physics_volumes, spawned_default_physics_volume_record(class_defaults, rules), rules)
     light_list_fields = static_mesh_light_list_fields(package, actors, light_lists, class_defaults)
     ambient_zones = static_mesh_ambient_zones(package, model, zone_tags(zones), actors, class_defaults, unit.requests_by_reference, load_mesh_package)
     light_exports = {light.export_index for light in lighting_actors.lights}
@@ -238,7 +273,7 @@ def tile_lighting_payload(package, unit, class_defaults, load_mesh_package, seam
               *terrain_lighting_arrays(sectors), *lit_vertex_arrays, *intensity_map_arrays, lighting_records_array(records)]
     counts = {'bspLightmaps': {**bsp_counts, **rebuild_counts}, 'lights': len(lighting_actors.lights), 'fogInfos': len(lighting_actors.fog_infos),
               'levelInfos': len(lighting_actors.level_infos), 'zones': len(records['zones']),
-              'waterVolumes': len(records['waterVolumes']), 'staticMeshLightLists': len(light_lists),
+              'physicsVolumes': len(records['physicsVolumes']), 'staticMeshLightLists': len(light_lists),
               'staticMeshSceneLights': sum(len(light_list.scene_lights) for light_list in light_lists),
               'staticMeshEnvironmentLights': sum(len(light_list.environment_lights) for light_list in light_lists),
               'staticMeshLightListsOrdinaryInputsUnresolved': sum(not fields.ordinary_inputs_resolved() for fields in light_list_fields),
@@ -249,7 +284,8 @@ def tile_lighting_payload(package, unit, class_defaults, load_mesh_package, seam
     ordinary_input_reasons = static_mesh_ordinary_inputs_unresolved_reasons(light_list_fields)
     ambient_zone_reasons = static_mesh_ambient_zones_unresolved_reasons(ambient_zones)
     leaf_light_reasons = leaf_light_class_reasons(package, leaf_light_lists, light_exports)
-    return arrays, sorted({*reasons, *rebuild_reasons, *water_reasons, *chain_reasons, *intensity_map_reasons, *lit_vertex_reasons, *ordinary_input_reasons,
+    volume_reasons = [*physics_volume_reasons, *level_physics_volume_reasons(lighting_actors.level_infos, lighting_actors.physics_volumes)]
+    return arrays, sorted({*reasons, *rebuild_reasons, *volume_reasons, *chain_reasons, *intensity_map_reasons, *lit_vertex_reasons, *ordinary_input_reasons,
                            *ambient_zone_reasons, *leaf_light_reasons}), seam_statuses, counts
 
 

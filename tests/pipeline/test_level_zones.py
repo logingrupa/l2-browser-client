@@ -33,14 +33,14 @@ ZONE_IMPORTS = [('Core', 'Package', 0, 'Engine'), ('Core', 'Class', -1, 'ZoneInf
 ZONE_INFO_CLASS_IMPORT = -2
 SKY_ZONE_INFO_CLASS_IMPORT = -3
 LEVEL_INFO_CLASS_IMPORT = -4
-PROPERTY_NAMES = ['bSunAffect', 'DistanceFogColor', 'Color', 'DistanceFogEnd', 'bTerrainZone']
+PROPERTY_NAMES = ['bSunAffect', 'DistanceFogColor', 'Color', 'DistanceFogEnd', 'bTerrainZone', 'bClearToFogColor']
 ZONE_INFO = 'Engine.ZoneInfo'
 SKY_ZONE_INFO = 'Engine.SkyZoneInfo'
 LEVEL_INFO = 'Engine.LevelInfo'
 ZONE_DEFAULTS = {
     'bSunAffect': (True, 'class-default', ZONE_INFO), 'AmbientVector': (None, 'ue-zero', ZONE_INFO), 'AmbientBrightness': (None, 'ue-zero', ZONE_INFO),
     'AmbientHue': (None, 'ue-zero', ZONE_INFO), 'AmbientSaturation': (255, 'authored', ZONE_INFO), 'bDistanceFog': (None, 'ue-zero', ZONE_INFO),
-    'bTerrainZone': (None, 'ue-zero', ZONE_INFO), 'DistanceFogColor': ({'A': 0, 'B': 128, 'G': 128, 'R': 128}, 'class-default', ZONE_INFO), 'DistanceFogStart': (3000.0, 'class-default', ZONE_INFO),
+    'bTerrainZone': (None, 'ue-zero', ZONE_INFO), 'bClearToFogColor': (None, 'ue-zero', ZONE_INFO), 'DistanceFogColor': ({'A': 0, 'B': 128, 'G': 128, 'R': 128}, 'class-default', ZONE_INFO), 'DistanceFogStart': (3000.0, 'class-default', ZONE_INFO),
     'DistanceFogEnd': (8000.0, 'class-default', ZONE_INFO), 'DistanceFogBlendTime': (None, 'ue-zero', ZONE_INFO)}
 CLASS_DEFAULTS = SyntheticActorClassDefaults({ZONE_INFO: ZONE_DEFAULTS, SKY_ZONE_INFO: ZONE_DEFAULTS, LEVEL_INFO: ZONE_DEFAULTS})
 ZONE_CLASS_CHAIN_NAMES = {ZONE_INFO: (ZONE_INFO,), SKY_ZONE_INFO: (SKY_ZONE_INFO, ZONE_INFO), LEVEL_INFO: (LEVEL_INFO, ZONE_INFO)}
@@ -65,7 +65,7 @@ def bool_tag(names, name, value):
 
 
 def indoor_zone_body(offset, names):
-    sun = bool_tag(names, 'bSunAffect', False) + bool_tag(names, 'bTerrainZone', True)
+    sun = bool_tag(names, 'bSunAffect', False) + bool_tag(names, 'bTerrainZone', True) + bool_tag(names, 'bClearToFogColor', True)
     fog_color = tag(names, 'DistanceFogColor', STRUCT_PROPERTY_TYPE, bytes([10, 20, 30, 40]), 'Color')
     fog_end = tag(names, 'DistanceFogEnd', FLOAT_PROPERTY_TYPE, struct.pack('<f', 12000.0))
     return sun + fog_color + fog_end + compact(names['None'])
@@ -108,9 +108,16 @@ class LevelZoneTableTests(unittest.TestCase):
     def test_the_zone_fog_fields_carry_the_terrain_zone_flag_that_routes_the_empty_fog_list(self):
         indoor, sky = self.zones[1], self.zones[2]
         self.assertEqual([field['field'] for field in indoor.to_record()['distanceFog']],
-                         ['bDistanceFog', 'bTerrainZone', 'DistanceFogColor', 'DistanceFogStart', 'DistanceFogEnd', 'DistanceFogBlendTime'])
+                         ['bDistanceFog', 'bTerrainZone', 'bClearToFogColor', 'DistanceFogColor', 'DistanceFogStart', 'DistanceFogEnd',
+                          'DistanceFogBlendTime'])
         self.assertEqual((self.field(indoor, 'bTerrainZone').value, self.field(indoor, 'bTerrainZone').provenance), (True, AUTHORED_PROVENANCE))
         self.assertEqual((self.field(sky, 'bTerrainZone').value, self.field(sky, 'bTerrainZone').provenance), (None, 'ue-zero'))
+
+    def test_the_zone_fog_fields_carry_the_clear_to_fog_colour_flag_authored_or_from_the_class_default(self):
+        indoor, sky = self.zones[1], self.zones[2]
+        self.assertEqual(self.field(indoor, 'bClearToFogColor').to_record(),
+                         {'field': 'bClearToFogColor', 'value': True, 'provenance': AUTHORED_PROVENANCE, 'declaringClass': ZONE_INFO})
+        self.assertEqual((self.field(sky, 'bClearToFogColor').value, self.field(sky, 'bClearToFogColor').provenance), (None, 'ue-zero'))
 
     def test_sun_resolution_sets_the_outdoor_class_and_zone_zero_is_always_outdoor(self):
         self.assertEqual(outdoor_zone_indices(self.zones), frozenset({0, 2}))
@@ -183,6 +190,19 @@ class RealMapZoneInputTests(unittest.TestCase):
         zones = read_level_zones(package, read_level_model(package), class_defaults, reference_client_class_chains(class_defaults))
         self.assertEqual(sorted(outdoor_zone_indices(zones)), bsp['outdoorZones'])
         self.assertEqual(sorted(sky_zone_indices(zones)), bsp['skyZones'])
+
+
+@unittest.skipIf(real_client_skip_reason() is not None, real_client_skip_reason() or '')
+class RealMapZoneClearToFogColourTests(unittest.TestCase):
+    def test_only_20_21_zone_info_39_authors_clear_to_fog_colour_and_every_other_zone_takes_ue_zero(self):
+        run_at_below_normal_priority()
+        package = read_locked_map_package(REAL_CLIENT_ROOT, REAL_TILE_ID, read_tile_map_lock_record(REAL_TILE_ID))
+        class_defaults = ClassDefaults(scratch_work_root_with_world_class_default_cache(self.addCleanup, 'level-zones-clear-to-fog-'),
+                                       ReferenceClientClassScripts(REAL_CLIENT_ROOT))
+        zones = read_level_zones(package, read_level_model(package), class_defaults, reference_client_class_chains(class_defaults))
+        clear_flags = {zone.actor: next((field.value, field.provenance) for field in zone.distance_fog if field.field == 'bClearToFogColor') for zone in zones}
+        self.assertEqual(clear_flags.pop('20_21.ZoneInfo39'), (True, AUTHORED_PROVENANCE))
+        self.assertEqual(set(clear_flags.values()), {(None, 'ue-zero')})
 
 
 if __name__ == '__main__':

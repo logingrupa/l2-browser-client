@@ -41,7 +41,7 @@ export function convertedEnvironmentFogRanges(): EnvironmentFogRanges {
 }
 
 export function decodedFogWorkedCaseRecords(tileRecords: FogWorkedCaseTileRecords): TileLightingRecords {
-  const document = { schemaVersion: 1, kind: "native-tile-lighting-records", fogInfos: tileRecords.fogInfos, zones: tileRecords.zones, waterVolumes: [] };
+  const document = { schemaVersion: 2, kind: "native-tile-lighting-records", fogInfos: tileRecords.fogInfos, zones: tileRecords.zones, physicsVolumes: [] };
   return decodeTileLightingRecords(readTileLightingRecordsDocument(new TextEncoder().encode(JSON.stringify(document))));
 }
 
