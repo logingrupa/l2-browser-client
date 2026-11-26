@@ -2,8 +2,9 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   createColdFogTransitionState, seedFogTransitionColourFromTarget, setFogTransitionColourTarget, setFogTransitionDuration, setFogTransitionRangeTarget,
-  setFogTransitionRgbTarget, snapshotFogTransition, updateFogTransition, type FogTransitionBgra, type FogTransitionState,
+  setFogTransitionRgbTarget, snapshotFogTransition, updateFogTransition, type FogTransitionState,
 } from "../../src/environment/model/fogTransition";
+import type { MutableBgraBytes } from "../../src/environment/model/nativeColourBytes";
 
 interface FixtureState {
   readonly targetColorBGRA: readonly number[];
@@ -35,7 +36,7 @@ const rm17 = readFixtures("fog-transition-rm17-fixtures.json");
 const db11 = JSON.parse(readFileSync(new URL("../fixtures/environment/main-view-fog-db11-fixtures.json", import.meta.url), "utf8")) as
   { readonly source: { readonly files: Record<string, string> }; readonly managerFixtures: readonly TransitionFixture[] };
 
-const bgra = (channels: readonly number[]): FogTransitionBgra => [channels[0]!, channels[1]!, channels[2]!, channels[3]!];
+const bgra = (channels: readonly number[]): MutableBgraBytes => [channels[0]!, channels[1]!, channels[2]!, channels[3]!];
 const stateOf = (fixture: FixtureState): FogTransitionState => ({ targetColourBgra: bgra(fixture.targetColorBGRA), targetStart: fixture.targetStart,
   targetEnd: fixture.targetEnd, oldColourBgra: bgra(fixture.oldColorBGRA), oldStart: fixture.oldStart, oldEnd: fixture.oldEnd, colourBgra: bgra(fixture.colorBGRA),
   start: fixture.start, end: fixture.end, duration: fixture.duration, remaining: fixture.remaining });

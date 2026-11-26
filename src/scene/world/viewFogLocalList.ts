@@ -1,3 +1,4 @@
+import type { BgraBytes, MutableBgraBytes } from "../../environment/model/nativeColourBytes";
 import { ENVIRONMENT_ENGINE_CONSTANTS } from "../../environment/model/nativeEnvironmentEngineConstants";
 import {
   writeFogInfoColourAtHour, type FogColourBytes, type FogRangeBounds, type FogSourcePosition, type L2FogInfoRecord, type WeightedFogInfo,
@@ -14,7 +15,7 @@ export interface LocalFogListResult {
   readonly retained: readonly WeightedFogInfo[];
   readonly startSourceUnits: number;
   readonly endSourceUnits: number;
-  readonly colourBgra: readonly [blue: number, green: number, red: number, alpha: number];
+  readonly colourBgra: BgraBytes;
   readonly orderCanChangeResult: boolean;
 }
 
@@ -37,7 +38,7 @@ interface MutableLocalFogListResult {
   readonly retained: WeightedFogInfo[];
   startSourceUnits: number;
   endSourceUnits: number;
-  readonly colourBgra: [number, number, number, number];
+  readonly colourBgra: MutableBgraBytes;
   orderCanChangeResult: boolean;
 }
 

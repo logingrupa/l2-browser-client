@@ -1,25 +1,24 @@
 import { lowByte, truncateToInt32 } from "../../shared/math/x87IntegerConversion";
-
-export type FogTransitionBgra = [blue: number, green: number, red: number, alpha: number];
+import type { BgraBytes, MutableBgraBytes } from "./nativeColourBytes";
 
 export interface FogTransitionState {
-  readonly targetColourBgra: FogTransitionBgra;
+  readonly targetColourBgra: MutableBgraBytes;
   targetStart: number;
   targetEnd: number;
-  readonly oldColourBgra: FogTransitionBgra;
+  readonly oldColourBgra: MutableBgraBytes;
   oldStart: number;
   oldEnd: number;
-  readonly colourBgra: FogTransitionBgra;
+  readonly colourBgra: MutableBgraBytes;
   start: number;
   end: number;
   duration: number;
   remaining: number;
 }
 
-const coldTargetColourBgra: readonly [number, number, number, number] = [0, 0, 0, 255];
+const coldTargetColourBgra: BgraBytes = [0, 0, 0, 255];
 
-function copyBgra(target: FogTransitionBgra, source: readonly number[]): void {
-  target[0] = source[0]!; target[1] = source[1]!; target[2] = source[2]!; target[3] = source[3]!;
+function copyBgra(target: MutableBgraBytes, source: BgraBytes): void {
+  target[0] = source[0]; target[1] = source[1]; target[2] = source[2]; target[3] = source[3];
 }
 
 export function createColdFogTransitionState(presetStartSourceUnits: number, presetEndSourceUnits: number, fogSpeedSeconds: number): FogTransitionState {
@@ -28,7 +27,7 @@ export function createColdFogTransitionState(presetStartSourceUnits: number, pre
     oldColourBgra: [...coldTargetColourBgra], oldStart: 0, oldEnd: 0, colourBgra: [...coldTargetColourBgra], start: 0, end: 0, duration, remaining: duration };
 }
 
-export function setFogTransitionColourTarget(state: FogTransitionState, colourBgra: readonly number[]): void {
+export function setFogTransitionColourTarget(state: FogTransitionState, colourBgra: BgraBytes): void {
   copyBgra(state.targetColourBgra, colourBgra);
 }
 

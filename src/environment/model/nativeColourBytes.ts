@@ -3,6 +3,7 @@ import type { NativePlane } from "./nativePlane";
 import { floorToInt32 } from "../../shared/math/x87IntegerConversion";
 
 export type BgraBytes = readonly [blue: number, green: number, red: number, alpha: number];
+export type MutableBgraBytes = { -readonly [Channel in keyof BgraBytes]: BgraBytes[Channel] };
 export type RgbaBytes = readonly [red: number, green: number, blue: number, alpha: number];
 export type BgrBytes = readonly [blue: number, green: number, red: number];
 

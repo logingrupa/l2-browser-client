@@ -2,6 +2,7 @@ import {
   createColdFogTransitionState, seedFogTransitionColourFromTarget, setFogTransitionColourTarget, setFogTransitionDuration, setFogTransitionRangeTarget,
   setFogTransitionRgbTarget, snapshotFogTransition, updateFogTransition, type FogTransitionState,
 } from "../../environment/model/fogTransition";
+import type { BgraBytes } from "../../environment/model/nativeColourBytes";
 import type { RgbBytes } from "../../environment/model/sampleNativeTimeTables";
 import type { EnvironmentFogPresetRange } from "../../materials/ue2/model/fog";
 import type { ZoneFogBlendTime } from "./lighting/tileLightingRecords";
@@ -11,7 +12,7 @@ export type FogTransitionRestartDuration = "FogSpeed" | "DistanceFogBlendTime" |
 export type CameraFogTransitionRoute = "local-list" | "empty-list" | "entry-map-bypass";
 
 export interface ZoneFogTarget {
-  readonly colourBgra: readonly [blue: number, green: number, red: number, alpha: number];
+  readonly colourBgra: BgraBytes;
   readonly startSourceUnits: number;
   readonly endSourceUnits: number;
 }
@@ -36,7 +37,7 @@ export interface CameraFogTransitionInspection {
 
 export interface CameraFogTransition {
   readonly state: FogTransitionState;
-  advanceLocalList(startSourceUnits: number, endSourceUnits: number, colourBgra: readonly number[], deltaSeconds: number): void;
+  advanceLocalList(startSourceUnits: number, endSourceUnits: number, colourBgra: BgraBytes, deltaSeconds: number): void;
   advanceEmptyList(zone: EmptyListZone, hazeRgb: RgbBytes | null, deltaSeconds: number): string | null;
   bypassEmptyListUpdates(): void;
   inspection(): CameraFogTransitionInspection;
