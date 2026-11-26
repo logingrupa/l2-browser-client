@@ -128,7 +128,7 @@ function pillarBinding(list: StaticMeshLightList | null, fixture: StaticMeshLigh
   library: PillarLibrary = pillarLibrary): PillarBinding {
   const engine = new NullEngine(), scene = new Scene(engine);
   const frame = { current: frameOf(fixture) };
-  const binding = bindStaticMeshLibraryMaterials({ scene, load: { listing: library.listing, gap: null }, sessionSeed: 3,
+  const binding = bindStaticMeshLibraryMaterials({ scene, load: { listing: library.listing, gap: null },
     uniforms: () => ({ levelSeconds: 0, hour: fixture.hour, environmentType: 0, fog: FOG_DISABLED }), loadProgram: library.loadProgram,
     lightLists: { status: "staged", value: new Map(list === null ? [] : [[list.actorExportIndex, list]]) }, actorAmbients, ordinaryLightRecords,
     hourlyLighting: () => frame.current, sceneCull: () => null, sceneEye: () => null,

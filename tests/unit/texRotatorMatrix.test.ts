@@ -15,6 +15,7 @@ import { truncateToInt32 } from "../../src/shared/math/x87IntegerConversion";
 import {
   field, nodeReference, programOf, rawStruct, reviewedNode, swatchTextureNode, swatchTexturePng, textureImageFor, type FixtureProgramField,
 } from "../support/materialProgramFixture";
+import { createTexModifierStates } from "../../src/materials/ue2/model/texModifierStates";
 
 interface PitchYawRoll { readonly Pitch: number; readonly Yaw: number; readonly Roll: number }
 type PitchYawRollTriple = readonly [pitch: number, yaw: number, roll: number];
@@ -180,7 +181,7 @@ describe("UTexRotator::GetMatrix 0x105e0c00 against the RM-29 native fixtures", 
     if (plan.status !== "compiled") throw new Error(plan.reasons.join(", "));
     expect(plan.samplers.map(sampler => [sampler.width, sampler.height])).toEqual([captured.resolvedSize]);
     expect(float32BytesHex(evaluatedRowMajor(node, levelSeconds, plan.samplers[0]!.width, plan.samplers[0]!.height).rowMajorMatrix)).toBe(captured.matrixBytesHex);
-    const frame = evaluateMaterialFrame(program, plan, levelSeconds, createRandomStream(1));
+    const frame = evaluateMaterialFrame(program, plan, levelSeconds, createTexModifierStates(createRandomStream(1)));
     if (frame.status !== "evaluated") throw new Error(frame.reason);
     expect(frame.samplerMatrices).toEqual([IDENTITY_TEXTURE_COORDINATE_MATRIX]);
   });
@@ -189,7 +190,7 @@ describe("UTexRotator::GetMatrix 0x105e0c00 against the RM-29 native fixtures", 
     const captured = capturedRotator(oceanRotatorCaptureObject);
     const native = float32ElementsOfHex(captured.matrixBytesHex);
     const evaluation = textureCoordinateModifierMatrix(rotatorNodeOf(capturedRotatorFields(captured)),
-      { levelSeconds: float32OfHex(captured.timeBytesHex), textureWidth: 0, textureHeight: 0, jitterStream: createRandomStream(1) });
+      { levelSeconds: float32OfHex(captured.timeBytesHex), textureWidth: 0, textureHeight: 0, texModifierStates: createTexModifierStates(createRandomStream(1)) });
     expect(evaluation).toEqual({ status: "evaluated", matrix: [native[0], native[4], native[8], native[1], native[5], native[9]] });
   });
 });
@@ -198,7 +199,7 @@ describe("TexRotator rules beyond the RM-29 fixtures", () => {
   const pitchedRotatorFields = [field("TexRotationType", 0), field("Rotation", rotatorStruct([4096, 0, 0]), "authored", "raw")];
   const pannerId = "Synthetic.InnerPanner";
   const innerPanner = reviewedNode(pannerId, "Engine.TexPanner", [field("Material", nodeReference(textureId)), field("PanRate", 1)]);
-  const context = (levelSeconds: number) => ({ levelSeconds, textureWidth: 256, textureHeight: 128, jitterStream: createRandomStream(1) });
+  const context = (levelSeconds: number) => ({ levelSeconds, textureWidth: 256, textureHeight: 128, texModifierStates: createTexModifierStates(createRandomStream(1)) });
 
   it("turns a set ConstantRotation bit into constant rotation as UTexRotator::PostLoad 0x1034b6d0 does", () => {
     const legacy = rotatorNodeOf([field("TexRotationType", 0), field("ConstantRotation", true), field("Rotation", rotatorStruct([0, 1000, 0]), "authored", "raw")]);

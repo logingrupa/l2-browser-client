@@ -12,7 +12,7 @@ import {
 } from "../support/materialProgramFixture";
 
 const swatchImage = textureImageFor(swatchTexturePng());
-const testMaterialOptions = { sessionSeed: 1, lighting: "unlit" } as const;
+const testMaterialOptions = { lighting: "unlit" } as const;
 const scenes: Scene[] = [];
 
 function loadedMaterial(program: FixtureProgram): LoadedNativeMaterial {

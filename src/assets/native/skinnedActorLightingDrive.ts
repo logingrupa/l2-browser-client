@@ -1,5 +1,5 @@
 import type { Scene } from "@babylonjs/core/scene";
-import type { SkinningVertexShaderRegisters } from "../../environment/model/skinningVertexShaderRegisters";
+import { createSkinningVertexShaderRegisters } from "../../environment/model/skinningVertexShaderRegisters";
 import { sceneSkinnedActorLightingFor } from "../../scene/world/lighting/sceneSkinnedActorLighting";
 import { createSkinnedActorLighting, skinnedActorLightingRoute, type SkinnedActorFrameLighting } from "../../scene/world/lighting/skinnedActorLighting";
 import type { SkinnedActorPose } from "../../scene/world/lighting/skinnedActorLightSlots";
@@ -26,6 +26,7 @@ export interface SkinnedActorLightingDrive {
 }
 
 const unlitSlots: SkeletalSlotLighting = { kind: "unlit" };
+const unresolvedRegisters = createSkinningVertexShaderRegisters();
 
 function unportedDrive(gaps: readonly string[], unstagedFields: readonly string[]): SkinnedActorLightingDrive {
   const inspection: SkinnedActorLightingInspection = { status: "unported", reason: actorSkinnedLightingUnportedReason, gaps, unstagedFields };
@@ -36,22 +37,24 @@ function litDrive(scene: Scene, profile: SkinnedActorLightingProfile, poseOf: ()
   const service = sceneSkinnedActorLightingFor(scene);
   if (service === null) return unportedDrive([skinnedActorLightingDriveReasons.sceneServiceAbsent], []);
   const lighting = createSkinnedActorLighting(profile);
-  let renderId = -1, registers: SkinningVertexShaderRegisters | null = null;
+  const drawnRegisters = createSkinningVertexShaderRegisters();
+  let renderId = -1;
   let latest: SkinnedActorFrameLighting = { status: "unresolved", reason: skinnedActorLightingDriveReasons.notYetRendered };
   const lightThisRender = (): SkinnedActorFrameLighting => {
     const choice = service.world();
     if (choice.status !== "resolved") return choice;
     const pose = poseOf();
     if (pose === null) return { status: "unresolved", reason: skinnedActorLightingDriveReasons.rootBoneAbsent };
-    return lighting.frame(choice.world, service.frame(), pose);
+    return lighting.frame(choice.world, service.frame(renderId), pose);
   };
   return {
     slotLighting: { kind: "skinned", renderedRegisters() {
-      if (scene.getRenderId() === renderId) return registers;
-      renderId = scene.getRenderId();
-      latest = lightThisRender();
-      if (latest.status === "lit") registers = service.upload(latest);
-      return registers;
+      if (scene.getRenderId() !== renderId) {
+        renderId = scene.getRenderId();
+        latest = lightThisRender();
+        if (latest.status === "lit") service.upload(latest, drawnRegisters);
+      }
+      return latest.status === "lit" ? drawnRegisters : unresolvedRegisters;
     } },
     inspection: () => latest,
   };

@@ -7,7 +7,8 @@
   "manifestSha256": "98c25219d5b254989210a2b20bd3f74ff37f3c72c3579189c161a819e124a391",
   "files": {
    "rm48.json": "f981f16890b177ee9727a720b2636aebba66ffd8634c58b2cc5f6866a8c4d3d1",
-   "npc-panner.json": "f0529d8608ee714f27ae95b3284a8eba72f0d5dea919e20427ed02b4407a30f6"
+   "npc-panner.json": "f0529d8608ee714f27ae95b3284a8eba72f0d5dea919e20427ed02b4407a30f6",
+   "modifier-state.json": "c6c34c6915f33d45f0d112b0281cd41a7c50d68f61afd46f68c5c683e07cc1a1"
   }
  },
  "npcPanner": {
@@ -17,12 +18,58 @@
   "child": "LineageMonstersTex.susceptor_prime.11",
   "panRate": 0.5,
   "panRateBits": "0x3f000000",
-  "directionPitchYawRoll": [0, 0, 0],
+  "directionPitchYawRoll": [
+   0,
+   0,
+   0
+  ],
   "frames": [
-   { "rootFrame": 5, "levelSecondsF32": 0.7670081257820129, "levelSecondsBits": "0x3f445aa5",
-     "afterShaderBindRowMajor": [1, 0, 0, 0, 0, 1, 0, 0, 0.38350406289100647, 0, 1, 0, 0, 0, 0, 1] },
-   { "rootFrame": 13, "levelSecondsF32": 0.7755070328712463, "levelSecondsBits": "0x3f4687a1",
-     "afterShaderBindRowMajor": [1, 0, 0, 0, 0, 1, 0, 0, 0.38775351643562317, 0, 1, 0, 0, 0, 0, 1] }
+   {
+    "rootFrame": 5,
+    "levelSecondsF32": 0.7670081257820129,
+    "levelSecondsBits": "0x3f445aa5",
+    "afterShaderBindRowMajor": [
+     1,
+     0,
+     0,
+     0,
+     0,
+     1,
+     0,
+     0,
+     0.38350406289100647,
+     0,
+     1,
+     0,
+     0,
+     0,
+     0,
+     1
+    ]
+   },
+   {
+    "rootFrame": 13,
+    "levelSecondsF32": 0.7755070328712463,
+    "levelSecondsBits": "0x3f4687a1",
+    "afterShaderBindRowMajor": [
+     1,
+     0,
+     0,
+     0,
+     0,
+     1,
+     0,
+     0,
+     0.38775351643562317,
+     0,
+     1,
+     0,
+     0,
+     0,
+     0,
+     1
+    ]
+   }
   ]
  },
  "answer": {
@@ -30,5 +77,51 @@
   "jitter": "TexOscillator jitter mode stores its last phase and sampled offset per axis on the material node. Each evaluation takes at most one sample per axis from Core appFrand, even after a long hidden interval. With a negative phase, the threshold can remain satisfied and a second bind can sample again at the same timestamp.",
   "hidden": "A skipped actor draw does no material evaluation for that actor. Other users can still evaluate the same node. On return, an ordinary panner samples current level time and a timed bitmap selects from current viewport time. Jitter and triggered nodes retain their material-object state across skipped evaluations."
  },
- "primeCount": "If a texture has pending PrimeCount steps, its first evaluation can select a different frame from a second evaluation at the same time. Once primed, a timed chain selects the same frame for the same time."
+ "primeCount": "If a texture has pending PrimeCount steps, its first evaluation can select a different frame from a second evaluation at the same time. Once primed, a timed chain selects the same frame for the same time.",
+ "texOscillatorJitter": {
+  "stateFields": [
+   "LastSu (+0x5a8)",
+   "LastSv (+0x5ac)",
+   "CurrentUJitter (+0x5b0)",
+   "CurrentVJitter (+0x5b4)"
+  ],
+  "appFrand": "Calls CRT _rand() (per-thread MSVC LCG holdrand = holdrand*0x343fd + 0x269ec3, (holdrand>>16)&0x7fff) and divides by 32767.0 (0x101d11b8). Process/thread-global RNG state, not per-material or per-actor.",
+  "vAxisBug": "V-axis OT_Jitter (case 3): checks LastSv (+0x5ac) < 1.0, then BUG at 0x105df9b5 loads LastSu (+0x5a8) instead of LastSv (+0x5ac) for the Sv + 1.0 < LastSu backward-time reset guard; when Sv - LastSv > 1.0 calls appFrand() * VOscillationAmplitude -> CurrentVJitter (+0x5b4) and updates LastSv.",
+  "sameTimeMultipleCalls": "Modes 0/1/2: bit-identical for Actor A and Actor B. Mode 3 (OT_Jitter, Engine path): if Phase >= 0, Actor A updates LastS = floor(S) + Phase so S - LastS = frac(S) - Phase < 1.0 and Actor B reuses the same CurrentJitter. HOWEVER if Phase < 0 and (frac(S) - Phase > 1.0), S - LastS stays > 1.0 after Actor A writes LastS = floor(S) + Phase, so Actor B at the EXACT same TimeSeconds rolls appFrand() again and gets a different offset. Mode 3 under D3DDrv GL2Shader path: local stack copy never writes back; if frozen_LastS >= 1.0 and S - frozen_LastS > 1.0, EVERY draw call (Actor A, Actor B, every pass) rolls appFrand() independently; if frozen_LastS < 1.0, every draw resets local LastS = floor(S) + Phase and only rolls when frac(S) - Phase > 1.0 (otherwise outputting frozen CurrentJitter).",
+  "coldHiddenReentry": "Modes 0/1/2: stateless. Mode 3 (OT_Jitter, Engine path): on first cold call (LastS == 0.0 < 1.0) with Phase == 0, sets LastS = floor(S) so S - LastS = frac(S) < 1.0 -> NO initial roll (CurrentJitter remains 0.0 until S > floor(S0) + 1.0). After long hidden skip (e.g. LastS=5.0 -> S=500.3), executes a single if (not a loop): rolls appFrand() ONCE and jumps LastS straight to floor(500.3) + Phase. On backward jump (S + 1.0 < LastSu), resets LastS = floor(S) + Phase without rolling unless new S - LastS > 1.0.",
+  "referenceExamples": [
+   {
+    "desc": "Cold start at Su=10.2, Phase=0.0: LastSu=0<1 resets LastSu=10.0, diff=0.2<=1 -> 0 rolls, CurrentUJitter stays 0.0",
+    "initLastSu": 0.0,
+    "su": 10.2,
+    "phase": 0.0,
+    "expectedRolls": 0,
+    "expectedLastSu": 10.0
+   },
+   {
+    "desc": "Skipped frames LastSu=5.0 -> Su=500.3, Phase=0.0: single roll, LastSu jumps to 500.0",
+    "initLastSu": 5.0,
+    "su": 500.3,
+    "phase": 0.0,
+    "expectedRolls": 1,
+    "expectedLastSu": 500.0
+   },
+   {
+    "desc": "Same-time Actor B after Phase=0.0 roll (LastSu=500.0, Su=500.3): diff=0.3<=1 -> 0 rolls",
+    "initLastSu": 500.0,
+    "su": 500.3,
+    "phase": 0.0,
+    "expectedRolls": 0,
+    "expectedLastSu": 500.0
+   },
+   {
+    "desc": "Negative phase same-time re-roll (LastSu=9.5, Su=10.6, Phase=-0.5): Actor A rolls and writes LastSu=9.5; Actor B sees diff=1.1>1 and rolls AGAIN",
+    "initLastSu": 9.5,
+    "su": 10.6,
+    "phase": -0.5,
+    "expectedRolls": 1,
+    "expectedLastSu": 9.5
+   }
+  ]
+ }
 }

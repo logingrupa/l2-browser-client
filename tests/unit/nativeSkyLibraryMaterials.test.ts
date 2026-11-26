@@ -82,7 +82,7 @@ describe("sky surfaces bound through the UE2 library", () => {
       texturePixels: new Map([[whiteChipImage.sha256, { width: 4, height: 4, rgba: new Uint8Array(64).fill(255) }]]), textureMipChains: new Map() };
   });
   const bind = (meshes: readonly Mesh[], listing: NativeSkyMaterialsListing, overrides: Partial<NativeSkyLibrarySettings> = {}) =>
-    bindNativeSkyLibraryMaterials({ scene, meshes, listing, sectionCullClasses: () => ["scene-cull"], sessionSeed: 1, materialUniforms: null, environmentColours: null, loadProgram,
+    bindNativeSkyLibraryMaterials({ scene, meshes, listing, sectionCullClasses: () => ["scene-cull"], materialUniforms: null, environmentColours: null, loadProgram,
       signal: new AbortController().signal, ...overrides });
   const backgroundListing = () => parseNativeSkyMaterialsListing(snapshot([listedMaterial(backgroundRoot, pin(backgroundProgramSha256))]));
 

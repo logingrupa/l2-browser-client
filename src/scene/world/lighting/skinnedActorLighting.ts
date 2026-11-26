@@ -1,10 +1,11 @@
 import type { RgbaBytes } from "../../../environment/model/nativeColourBytes";
 import type { ActorAmbientResult } from "../../../environment/model/nativeEnvironmentColours";
 import { skinnedActorAmbient, type SkinnedActorAmbientBranch } from "../../../environment/model/skinnedActorAmbient";
+import { SKINNED_ACTOR_LIGHTING_CONSTANTS } from "../../../environment/model/skinnedActorLightingConstants";
 import type { CommittedSkinningLightSlot } from "../../../environment/model/skinningVertexShaderRegisters";
 import type { NativePlane } from "../../../environment/model/nativePlane";
 import type { ZoneAmbients } from "./decodeStaticMeshActorAmbients";
-import { createSkinnedActorLightCache, skinnedActorLightSlots, type SkinnedActorLightWorld, type SkinnedActorPose } from "./skinnedActorLightSlots";
+import { createSkinnedActorLightSlotState, skinnedActorLightSlots, type SkinnedActorLightWorld, type SkinnedActorPose } from "./skinnedActorLightSlots";
 import type { SkinnedActorLightingProfile } from "./skinnedActorLightingProfile";
 import { skinnedActorRenderData, type SkinnedActorRenderData } from "./skinnedActorRenderData";
 import type { TilePartitionNodes } from "./tileLightingVisibility";
@@ -42,6 +43,7 @@ export const skinnedActorLightingGaps = {
   registerDrawOrder: "actor-skinned-register-draw-order-unverified",
   skinNormalSource: "actor-skin-normal-source-unconverted",
   renderDataRevision: "actor-render-data-revision-unported",
+  viewportLightingOnly: "actor-viewport-lighting-only-uncaptured",
 } as const;
 
 export const skinnedActorLightingReasons = {
@@ -49,18 +51,21 @@ export const skinnedActorLightingReasons = {
 } as const;
 
 const litActorGaps = [skinnedActorLightingGaps.pawnLights, skinnedActorLightingGaps.emitterLights, skinnedActorLightingGaps.movingSunVisibility,
-  skinnedActorLightingGaps.registerDrawOrder, skinnedActorLightingGaps.skinNormalSource, skinnedActorLightingGaps.renderDataRevision] as const;
+  skinnedActorLightingGaps.registerDrawOrder, skinnedActorLightingGaps.skinNormalSource, skinnedActorLightingGaps.renderDataRevision,
+  skinnedActorLightingGaps.viewportLightingOnly] as const;
 const nativeUnlitGaps = [skinnedActorLightingGaps.pawnLights] as const;
+const { rootViewportLit } = SKINNED_ACTOR_LIGHTING_CONSTANTS;
 
 export function skinnedActorLightingRoute(profile: SkinnedActorLightingProfile): SkinnedActorLightingRoute {
   if (profile.useLightingFromBase) return { kind: "unresolved", reason: skinnedActorLightingReasons.lightingFromBase };
-  if (profile.unlit) return { kind: "native-unlit", gaps: nativeUnlitGaps };
+  if (profile.unlit || !rootViewportLit.value) return { kind: "native-unlit", gaps: nativeUnlitGaps };
   return { kind: "lit" };
 }
 
 export function createSkinnedActorLighting(profile: SkinnedActorLightingProfile): SkinnedActorLighting {
-  const cache = createSkinnedActorLightCache();
+  const slotState = createSkinnedActorLightSlotState();
   let renderData: SkinnedActorRenderData | null = null, renderDataTileId: string | null = null;
+  let slotGaps: readonly string[] | null = null, frameGaps: readonly string[] = litActorGaps;
   return {
     frame(world, frame, pose) {
       const previous = renderDataTileId === world.tileId ? renderData : null;
@@ -69,10 +74,11 @@ export function createSkinnedActorLighting(profile: SkinnedActorLightingProfile)
       renderData = refreshed.value; renderDataTileId = world.tileId;
       const ambient = skinnedActorAmbient(renderData.sunAffect, frame.hourlyActorAmbient, renderData.cachedAmbient);
       if (ambient.status !== "resolved") return ambient;
-      const slots = skinnedActorLightSlots(cache, profile, renderData, pose, world, frame.viewportSeconds);
+      const slots = skinnedActorLightSlots(slotState, profile, renderData, pose, world, frame.viewportSeconds);
       if (slots.status !== "resolved") return slots;
+      if (slots.value.gaps !== slotGaps) { slotGaps = slots.value.gaps; frameGaps = [...litActorGaps, ...slotGaps]; }
       return { status: "lit", tileId: world.tileId, ambient: ambient.colour, ambientBranch: ambient.branch, receiverSphere: slots.value.receiverSphere,
-        committedSlots: slots.value.committedSlots, slotLights: slots.value.slotLights, gaps: [...litActorGaps, ...slots.value.gaps] };
+        committedSlots: slots.value.committedSlots, slotLights: slots.value.slotLights, gaps: frameGaps };
     },
   };
 }

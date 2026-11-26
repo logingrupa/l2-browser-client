@@ -114,7 +114,7 @@ describe("water section FinalBlend wrapper (RM-6, RM-43)", () => {
 
     it("blends SRCALPHA/INVSRCALPHA with alpha test, no depth write and LEQUAL depth for the wrapper route", () => {
       const draw = drawOf([], 1, waterSurface);
-      const native = createNativeMaterial(scene, draw.material.loaded, { sessionSeed: 1, lighting: "unlit", bspDraw: draw.nodeSets[0]!.options });
+      const native = createNativeMaterial(scene, draw.material.loaded, { lighting: "unlit", bspDraw: draw.nodeSets[0]!.options });
       const { material } = native;
       expect(native.inspect()).toMatchObject({ status: "compiled", root: "Transient.FinalBlend", blend: { modeName: "FB_AlphaBlend", depthWrite: false, twoSided: true },
         bspDraw: { cull: "none" } });

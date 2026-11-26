@@ -1,10 +1,12 @@
 import type { Scene } from "@babylonjs/core/scene";
 import type { ReadRealSeconds } from "../../../environment/model/nativeTimeClock";
 import {
-  copySkinningVertexShaderRegisters, createSkinningVertexShaderRegisters, uploadSkinningLightRegisters, type SkinningVertexShaderRegisters,
+  copySkinningVertexShaderRegistersInto, createSkinningVertexShaderRegisters, uploadSkinningLightRegisters, type SkinningVertexShaderRegisters,
 } from "../../../environment/model/skinningVertexShaderRegisters";
 import type { PresentationClock } from "../../../shared/presentationClock";
+import { createPerRenderValue } from "../../perRenderValue";
 import { createSceneScopedContext } from "../../sceneScopedContext";
+import { levelInfoTimeSeconds } from "../sceneLevelClock";
 import type { RunningWorldTimeOfDay } from "../worldTimeOfDay";
 import type { SkinnedActorFrameLighting, SkinnedActorLightingFrame, SkinnedActorLightingWorld } from "./skinnedActorLighting";
 
@@ -15,8 +17,8 @@ type SkinnedActorLightingWorldChoice =
 export interface SceneSkinnedActorLighting {
   registerWorld(world: SkinnedActorLightingWorld): () => void;
   world(): SkinnedActorLightingWorldChoice;
-  frame(): SkinnedActorLightingFrame;
-  upload(lighting: Extract<SkinnedActorFrameLighting, { status: "lit" }>): SkinningVertexShaderRegisters;
+  frame(renderId: number): SkinnedActorLightingFrame;
+  upload(lighting: Extract<SkinnedActorFrameLighting, { status: "lit" }>, drawnRegisters: SkinningVertexShaderRegisters): void;
 }
 
 export const sceneSkinnedActorLightingReasons = {
@@ -29,7 +31,9 @@ const sceneSkinnedActorLightingContexts = createSceneScopedContext<SceneSkinnedA
 export function createSceneSkinnedActorLighting(timeOfDay: RunningWorldTimeOfDay, levelClock: PresentationClock, readViewportSeconds: ReadRealSeconds):
   SceneSkinnedActorLighting {
   const worlds = new Set<SkinnedActorLightingWorld>();
-  const registers = createSkinningVertexShaderRegisters();
+  const deviceRegisters = createSkinningVertexShaderRegisters();
+  const renderFrame = createPerRenderValue((): SkinnedActorLightingFrame => ({ viewportSeconds: readViewportSeconds(), levelSeconds: levelInfoTimeSeconds(levelClock),
+    hourlyActorAmbient: timeOfDay.actorAmbient() }));
   return {
     registerWorld(world) {
       worlds.add(world);
@@ -38,12 +42,12 @@ export function createSceneSkinnedActorLighting(timeOfDay: RunningWorldTimeOfDay
     world() {
       if (worlds.size === 0) return { status: "unresolved", reason: sceneSkinnedActorLightingReasons.noWorld };
       if (worlds.size > 1) return { status: "unresolved", reason: sceneSkinnedActorLightingReasons.seamlessLevels };
-      return { status: "resolved", world: [...worlds][0]! };
+      return { status: "resolved", world: worlds.values().next().value! };
     },
-    frame: () => ({ viewportSeconds: readViewportSeconds(), levelSeconds: levelClock.levelSeconds, hourlyActorAmbient: timeOfDay.hourlyEnvironmentLighting().actorAmbient }),
-    upload(lighting) {
-      uploadSkinningLightRegisters(registers, lighting.committedSlots, lighting.ambient);
-      return copySkinningVertexShaderRegisters(registers);
+    frame: renderFrame,
+    upload(lighting, drawnRegisters) {
+      uploadSkinningLightRegisters(deviceRegisters, lighting.committedSlots, lighting.ambient);
+      copySkinningVertexShaderRegistersInto(drawnRegisters, deviceRegisters);
     },
   };
 }

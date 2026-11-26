@@ -17,7 +17,7 @@ describe("a BSP draw material", () => {
   beforeEach(() => { engine = new NullEngine(); scene = new Scene(engine); });
   afterEach(() => { scene.dispose(); engine.dispose(); });
 
-  const build = (bspDraw: BspDrawOptions) => createNativeMaterial(scene, loaded, { sessionSeed: 1, lighting: "unlit", bspDraw });
+  const build = (bspDraw: BspDrawOptions) => createNativeMaterial(scene, loaded, { lighting: "unlit", bspDraw });
   const stage = { modulation: "modulate2x", sunZoneAmbient: true } as const;
 
   it.each([["clockwise", true, true], ["counter-clockwise", true, false], ["none", false, true]] as const)(
@@ -39,7 +39,7 @@ describe("a BSP draw material", () => {
   });
 
   it("starts from the clockwise material TwoSided cull outside a BSP draw, takes a static mesh section cull and refuses BSPAmbient", () => {
-    const native = createNativeMaterial(scene, loaded, { sessionSeed: 1, lighting: "unlit" });
+    const native = createNativeMaterial(scene, loaded, { lighting: "unlit" });
     expect([native.material.backFaceCulling, native.material.cullBackFaces]).toEqual([true, true]);
     native.setDrawCull("none");
     expect(native.material.backFaceCulling).toBe(false);

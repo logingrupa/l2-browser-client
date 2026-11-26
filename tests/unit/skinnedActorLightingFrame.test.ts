@@ -11,6 +11,8 @@ import {
   actorLightingProfileFieldsUnstagedReason, resolveSkinnedActorLightingProfile, type SkinnedActorLightingProfile,
 } from "../../src/scene/world/lighting/skinnedActorLightingProfile";
 import { skinnedActorRenderDataReasons } from "../../src/scene/world/lighting/skinnedActorRenderData";
+import { hardwareReceiverLightGaps } from "../../src/scene/world/lighting/hardwareReceiverLights";
+import { SKINNED_ACTOR_LIGHTING_CONSTANTS } from "../../src/environment/model/skinnedActorLightingConstants";
 import { document, profileWith, wall, wallSphere, worldOf } from "../support/skinnedActorLightingWorldFixture";
 
 const wallBox = wall.worldBox as NativeBox;
@@ -72,24 +74,43 @@ describe("skinned actor lighting per frame on the RM-28 20_20 light scene", () =
     const world = worldOf("20_20", false);
     const first = lighting.frame(world, frameAt(10), stillPose);
     if (first.status !== "lit") throw new Error(first.reason);
+    const firstLights = [...first.slotLights];
     const farPose = { location: [0, 0, 0] as const, rootBoneOrigin: [1e6, 0, 0] as const };
     const held = lighting.frame(world, frameAt(10.1), farPose);
-    const released = lighting.frame(world, frameAt(10.5), farPose);
-    if (held.status !== "lit" || released.status !== "lit") throw new Error("frame unresolved");
+    if (held.status !== "lit") throw new Error(held.reason);
     const heldLights = held.slotLights.filter(name => name !== null);
     expect(heldLights).toHaveLength(4);
-    expect(heldLights.filter(name => first.slotLights.includes(name)).length).toBeGreaterThan(0);
+    expect(heldLights.filter(name => firstLights.includes(name)).length).toBeGreaterThan(0);
+    const released = lighting.frame(world, frameAt(10.5), farPose);
+    if (released.status !== "lit") throw new Error(released.reason);
     expect(released.slotLights.filter(name => name !== null)).toEqual([]);
+    expect(released.slotLights).toBe(held.slotLights);
   });
 
   it("evicts cached lights whose light records left the scene when their tile reloads", () => {
     const lighting = createSkinnedActorLighting(profileWith());
     const first = lighting.frame(worldOf("20_20", false), frameAt(0), stillPose);
+    if (first.status !== "lit") throw new Error(first.reason);
+    expect(first.slotLights.some(name => name !== null)).toBe(true);
     const reloadedLights = document.lights.map(light => ({ ...light }));
     const replaced = lighting.frame(worldOf("20_20", false, reloadedLights), frameAt(0.01), { location: [0, 0, 0], rootBoneOrigin: [1e7, 0, 0] });
-    if (first.status !== "lit" || replaced.status !== "lit") throw new Error("frame unresolved");
-    expect(first.slotLights.some(name => name !== null)).toBe(true);
+    if (replaced.status !== "lit") throw new Error(replaced.reason);
     expect(replaced.slotLights.every(name => name === null)).toBe(true);
+  });
+
+  it("names the every-leaf dynamic reach of an outdoor view or culling off, and builds the gap list once while its inputs hold", () => {
+    const lighting = createSkinnedActorLighting(profileWith());
+    const walked = worldOf("20_20", false);
+    const first = lighting.frame(walked, frameAt(0), stillPose), second = lighting.frame(walked, frameAt(0.01), stillPose);
+    if (first.status !== "lit" || second.status !== "lit") throw new Error("frame unresolved");
+    expect(second.gaps).toBe(first.gaps);
+    expect(first.gaps).not.toContain(hardwareReceiverLightGaps.dynamicLeavesOutdoorView);
+    const outdoor = { ...walked, dynamicLeafReach: () => ({ leafSet: "every-leaf-outdoor-view" as const, frame: null, reached: () => true }) };
+    const culledOff = { ...walked, dynamicLeafReach: () => ({ leafSet: "every-leaf-culling-off" as const, frame: null, reached: () => true }) };
+    const outdoorFrame = lighting.frame(outdoor, frameAt(0.02), stillPose), culledOffFrame = lighting.frame(culledOff, frameAt(0.03), stillPose);
+    if (outdoorFrame.status !== "lit" || culledOffFrame.status !== "lit") throw new Error("frame unresolved");
+    expect(outdoorFrame.gaps).toContain(hardwareReceiverLightGaps.dynamicLeavesOutdoorView);
+    expect(culledOffFrame.gaps).toContain(hardwareReceiverLightGaps.dynamicLeavesCullingOff);
   });
 
   it("names a touched zone without a staged ambient instead of lighting from a stand-in", () => {
@@ -122,5 +143,15 @@ describe("skinned actor lighting route and profile", () => {
     expect(skinnedActorLightingRoute(profileWith({ unlit: true }))).toEqual({ kind: "native-unlit", gaps: [skinnedActorLightingGaps.pawnLights] });
     expect(skinnedActorLightingRoute(profileWith({ useLightingFromBase: true }))).toEqual({ kind: "unresolved", reason: skinnedActorLightingReasons.lightingFromBase });
     expect(skinnedActorLightingRoute(profileWith())).toEqual({ kind: "lit" });
+  });
+
+  it("pins the game viewport as lit for the RM-49 actor and viewport gate, and names the uncaptured LightingOnly argument on every lit actor", () => {
+    const { rootViewportLit } = SKINNED_ACTOR_LIGHTING_CONSTANTS;
+    expect(rootViewportLit).toMatchObject({ id: "skinned-actor-lighting.root-viewport-lit", value: true, status: "confirmed-interlude" });
+    expect(rootViewportLit.interludeEvidence).toMatch(/0x106dd827.*0x106dd841.*live-indoor\.json f17d4251.*live-outdoor\.json e11d67e6/);
+    expect(skinnedActorLightingRoute(profileWith())).toEqual({ kind: "lit" });
+    const lighting = createSkinnedActorLighting(profileWith()).frame(worldOf("20_20", false), frameAt(0), stillPose);
+    if (lighting.status !== "lit") throw new Error(lighting.reason);
+    expect(lighting.gaps).toContain(skinnedActorLightingGaps.viewportLightingOnly);
   });
 });

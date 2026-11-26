@@ -25,9 +25,9 @@ describe("frame variant probe", () => {
     scene.activeCamera = new FreeCamera("probe camera", new Vector3(0, 0, -10), scene);
     const skyRoot = new TransformNode("sky root", scene);
     skyRoot.metadata = { nativeSharedSky: { schemaVersion: 1 } };
-    sky = createNativeMaterial(scene, loaded, { sessionSeed: 1, lighting: "unlit", bspDraw: { cull: "clockwise",
+    sky = createNativeMaterial(scene, loaded, { lighting: "unlit", bspDraw: { cull: "clockwise",
       colourModifierStage: { modulation: "modulate", sunZoneAmbient: false } } });
-    world = createNativeMaterial(scene, loaded, { sessionSeed: 1, lighting: "unlit", bspDraw: { cull: "clockwise",
+    world = createNativeMaterial(scene, loaded, { lighting: "unlit", bspDraw: { cull: "clockwise",
       colourModifierStage: { modulation: "modulate2x", sunZoneAmbient: true } } });
     world.setBspAmbient([120, 120, 120]);
     const skyMesh = MeshBuilder.CreateBox("sky part", {}, scene), worldMesh = MeshBuilder.CreateBox("world section", {}, scene);

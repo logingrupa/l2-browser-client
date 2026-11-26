@@ -147,7 +147,7 @@ describe("native texture mip chain upload", () => {
     const loaded = await loadedMaterialOf(object);
     const scene = nullScene(true);
     const uploads = recordLevelUploads(scene);
-    const material = createNativeMaterial(scene, loaded, { sessionSeed: 1, lighting: "unlit" });
+    const material = createNativeMaterial(scene, loaded, { lighting: "unlit" });
     const fixture = nativeMipChainFixture(object);
     expect(uploads).toEqual(fixture.mips.map(level => ({ babylonFormat, width: level.width, height: level.height, bytes: level.bytes, level: level.level })));
     expect(material.inspect().reasons).toEqual([]);
@@ -162,7 +162,7 @@ describe("native texture mip chain upload", () => {
     const loaded = await loadedMaterialOf("l2_skies.FlareSet.Sun01");
     const scene = nullScene(false);
     const uploads = recordLevelUploads(scene);
-    const material = createNativeMaterial(scene, loaded, { sessionSeed: 1, lighting: "unlit" });
+    const material = createNativeMaterial(scene, loaded, { lighting: "unlit" });
     expect(uploads).toEqual([]);
     expect(material.inspect().reasons).toEqual([TEXTURE_COMPRESSION_BC_UNAVAILABLE_REASON]);
     expect(material.material.getActiveTextures()[0]!.getInternalTexture()?.generateMipMaps).toBe(false);
@@ -172,7 +172,7 @@ describe("native texture mip chain upload", () => {
     const loaded = await loadedMaterialOf("l2_skies.Textures.mongebg");
     const scene = nullScene(false);
     const uploads = recordLevelUploads(scene);
-    const material = createNativeMaterial(scene, loaded, { sessionSeed: 1, lighting: "unlit" });
+    const material = createNativeMaterial(scene, loaded, { lighting: "unlit" });
     const fixture = nativeMipChainFixture("l2_skies.Textures.mongebg");
     expect(uploads).toEqual(fixture.mips.map(level => ({ babylonFormat: Constants.TEXTUREFORMAT_BGRA, width: level.width, height: level.height, bytes: level.bytes, level: level.level })));
     expect(material.inspect().reasons).toEqual([]);
@@ -184,7 +184,7 @@ describe("native texture mip chain upload", () => {
     const unaligned: LoadedNativeMaterial = { ...loaded, textureMipChains: new Map([[[...loaded.textureMipChains.keys()][0]!, { ...chain!, levels: chain!.levels.slice(6) }]]) };
     const scene = nullScene(true);
     const uploads = recordLevelUploads(scene);
-    const material = createNativeMaterial(scene, unaligned, { sessionSeed: 1, lighting: "unlit" });
+    const material = createNativeMaterial(scene, unaligned, { lighting: "unlit" });
     expect(uploads).toEqual([]);
     expect(material.inspect().reasons).toEqual([TEXTURE_COMPRESSION_BC_UNALIGNED_SIZE_REASON]);
   });

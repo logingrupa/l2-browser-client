@@ -1,12 +1,12 @@
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import type { Scene } from "@babylonjs/core/scene";
-import { drawNativeSessionSeed } from "../../../assets/native/nativeSessionSeed";
 import { loadNativeMaterial, type NativeMaterialUniforms } from "../../../materials/ue2/babylon/material";
 import { cameraSceneCullAndEye } from "../bspVisibility/babylonTileVisibilityTargets";
 import type { CameraEnvironment } from "../cameraEnvironment";
 import type { CameraFogTransitionInspection } from "../cameraFogTransition";
 import type { NativeTileManifest } from "../nativeTileManifest";
-import { sceneLevelClockFor } from "../sceneLevelClock";
+import { createPerRenderValue } from "../../perRenderValue";
+import { levelInfoTimeSeconds, sceneLevelClockFor } from "../sceneLevelClock";
 import { sceneViewFogFor } from "../sceneViewFog";
 import type { ViewFogTileRole } from "../viewFogScene";
 import { loadStaticMeshMaterialsListing } from "../staticMeshLibraryMaterials";
@@ -137,15 +137,14 @@ export async function attachTileLighting(scene: Scene, manifest: NativeTileManif
     terrainVertexLighting.update(lightingDirty, hourlyEnvironment);
     staticMeshBinding.update(lightingDirty);
   });
-  const sessionSeed = drawNativeSessionSeed();
   const materialUniforms = (): NativeMaterialUniforms => {
     const environment = timeOfDay.sample();
-    return { levelSeconds: levelClock.levelSeconds, hour: environment.hour, environmentType: environment.targetType, fog: viewFogLevel() };
+    return { levelSeconds: levelInfoTimeSeconds(levelClock), hour: environment.hour, environmentType: environment.targetType, fog: viewFogLevel() };
   };
   const skyMaterialUniforms = (): NativeMaterialUniforms => ({ ...materialUniforms(), fog: viewFog.environment().skyFog.fog });
   const rebuiltLightmapComposer = createRebuiltLightmapWorkerComposer(startRebuiltLightmapWorker);
-  const binding = bindTileLighting({ scene, model, sessionSeed, environment: () => timeOfDay.sample(),
-    levelSeconds: () => levelClock.levelSeconds, fog: viewFogLevel, visibility, bspAmbient: () => hourlyEnvironment().bspAmbient, sceneCull: frameSceneCull,
+  const binding = bindTileLighting({ scene, model, environment: () => timeOfDay.sample(),
+    levelSeconds: () => levelInfoTimeSeconds(levelClock), fog: viewFogLevel, visibility, bspAmbient: () => hourlyEnvironment().bspAmbient, sceneCull: frameSceneCull,
     loadProgram: loadNativeMaterial,
     rebuildEnvironment: () => rebuildLightEnvironment(timeOfDay, levelClock.levelSeconds), composeRebuiltLightmap: rebuiltLightmapComposer.compose });
   const hardwareScene = createStaticMeshHardwareScene(model.hourly.staticMeshHardwareReceivers, model.hourly.lightActors.lights, visibility?.partitionNodes ?? null);
@@ -159,14 +158,16 @@ export async function attachTileLighting(scene: Scene, manifest: NativeTileManif
     } });
   const actorLighting = sceneSkinnedActorLightingFor(scene);
   const zoneAmbients = model.hourly.zoneAmbients;
+  const renderedDynamicLeafReach = createPerRenderValue(() => dynamicLightLeafReach(visibility));
+  const renderedLightEnvironment = createPerRenderValue(() => rebuildLightEnvironment(timeOfDay, levelClock.levelSeconds));
   const releaseActorLightingWorld = actorLighting !== null && hardwareScene.status === "resolved" && visibility !== null && zoneAmbients.status === "staged"
     && levelBrightness.status === "resolved"
     ? actorLighting.registerWorld({ tileId: manifest.tileId, lightScene: hardwareScene.value, nodes: visibility.partitionNodes, zoneAmbients: zoneAmbients.value,
-      dynamicLeafReached: leaf => dynamicLightLeafReach(visibility).reached(leaf),
-      colourOf: light => worldHardwareLightColour(light, levelBrightness.value, rebuildLightEnvironment(timeOfDay, levelClock.levelSeconds)),
-      sunSource: () => movableSunHardwareSource(hardwareScene.value.movableSuns, levelBrightness.value, rebuildLightEnvironment(timeOfDay, levelClock.levelSeconds)) })
+      dynamicLeafReach: () => renderedDynamicLeafReach(scene.getRenderId()),
+      colourOf: light => worldHardwareLightColour(light, levelBrightness.value, renderedLightEnvironment(scene.getRenderId())),
+      sunSource: () => movableSunHardwareSource(hardwareScene.value.movableSuns, levelBrightness.value, renderedLightEnvironment(scene.getRenderId())) })
     : withoutActorLightingWorld;
-  const staticMeshBinding: StaticMeshLibraryBinding = bindStaticMeshLibraryMaterials({ scene, load: staticMeshMaterials, sessionSeed, hardwareLighting,
+  const staticMeshBinding: StaticMeshLibraryBinding = bindStaticMeshLibraryMaterials({ scene, load: staticMeshMaterials, hardwareLighting,
     uniforms: materialUniforms, loadProgram: loadNativeMaterial, lightLists: model.hourly.staticMeshLightLists,
     actorAmbients: model.hourly.staticMeshActorAmbients, ordinaryLightRecords: staticMeshOrdinaryLightRecords(model.hourly.lightActors), hourlyLighting: staticMeshHourlyLighting, sceneCull: frameSceneCull,
     sceneEye: frameSceneEye, hardwareReceivers: model.hourly.staticMeshHardwareReceivers, loadVertexStreams: loadStaticMeshVertexStreams });

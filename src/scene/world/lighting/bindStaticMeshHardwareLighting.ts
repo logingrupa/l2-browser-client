@@ -4,6 +4,7 @@ import type { TileVisibilityFrame } from "../bspVisibility/core/tileVisibilityFr
 import type { StaticMeshVertexStreams } from "./loadStaticMeshVertexStreams";
 import type { RebuildFieldResult } from "./rebuildFieldReaders";
 import type { DynamicLightLeafSet } from "./hardwareDynamicLightLeaves";
+import { dynamicLeafSetGaps } from "./hardwareReceiverLights";
 import type { WorldHardwareLight } from "./worldHardwareLights";
 import {
   bakeStaticMeshHardwareLighting, staticMeshHardwareGaps, staticMeshHardwareSlotsOf, type StaticMeshHardwareBake, type StaticMeshHardwareScene,
@@ -66,11 +67,6 @@ export function dynamicLightLeafReach(visibility: TileLightingVisibility | null)
   return { leafSet: "visibility-walk", frame, reached: leaf => leafReached[leaf] === 1 };
 }
 
-function leafSetGaps(leafSet: DynamicLightLeafSet): readonly string[] {
-  if (leafSet === "visibility-walk") return [];
-  return [leafSet === "every-leaf-outdoor-view" ? staticMeshHardwareGaps.dynamicLeavesOutdoorView : staticMeshHardwareGaps.dynamicLeavesCullingOff];
-}
-
 function visibleWithChangedReach(placement: StaticMeshHardwarePlacement, reach: LeafReach): boolean {
   let anyReached = false, changed = placement.gatheredLeafSet !== reach.leafSet;
   for (let position = 0; position < placement.receiverLeaves.length; position += 1) {
@@ -110,7 +106,7 @@ export function createStaticMeshHardwareLighting(settings: StaticMeshHardwareLig
     const slots = staticMeshHardwareSlotsOf(scene, placement.exportIndex, placement.selectedInstance, leaf => reach.reached(leaf));
     if (slots.status !== "resolved") { unlitBy(placement, slots.reason); return; }
     const exportIndices = slots.slots.map(slot => slot.exportIndex);
-    placement.gaps = [...slots.gaps, ...leafSetGaps(reach.leafSet)];
+    placement.gaps = [...slots.gaps, ...dynamicLeafSetGaps(reach.leafSet)];
     placement.sunSlot = slots.slots.some(slot => slot.effect === sunLightEffect);
     if (placement.baked && placement.reason === null && sameSlots(exportIndices, placement.slots)) return;
     const bake = bakeStaticMeshHardwareLighting({ receiver: scene.receivers.receivers.get(placement.exportIndex)!, slots: slots.slots,

@@ -3,7 +3,7 @@ import { AssetContainer } from "@babylonjs/core/assetContainer";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Material } from "@babylonjs/core/Materials/material";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
-import type { ShaderMaterial } from "@babylonjs/core/Materials/shaderMaterial";
+import { ShaderMaterial } from "@babylonjs/core/Materials/shaderMaterial";
 import { Bone } from "@babylonjs/core/Bones/bone";
 import { Skeleton } from "@babylonjs/core/Bones/skeleton";
 import { Matrix } from "@babylonjs/core/Maths/math.vector";
@@ -23,10 +23,10 @@ import { readFileSync } from "node:fs";
 import { FreeCamera } from "@babylonjs/core/Cameras/freeCamera";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import {
-  actorMaterialFrameChainRealTimeDetail, actorMaterialFrameChainRealTimeReason, actorMaterialLevelClockUnprovidedReason, actorMaterialTimeDrivenNodes,
-  driveActorSlotMaterialFrame,
+  actorMaterialFrameChainRealTimeDetail, actorMaterialFrameChainRealTimeReason, actorMaterialJitterRandomSequenceReason, actorMaterialLevelClockUnprovidedReason,
+  actorMaterialTimeDrivenNodes, driveActorSlotMaterialFrame,
 } from "../../src/assets/native/actorMaterialFrameDrive";
-import { sharedActorMaterialJitterStream } from "../../src/assets/native/actorMaterialJitterStreams";
+import { sceneTexModifierStates } from "../../src/materials/ue2/babylon/sceneTexModifierStates";
 import { createNativeMaterial } from "../../src/materials/ue2/babylon/material";
 import { fogUniformNames, textureCoordinateRowUName, textureCoordinateRowVName } from "../../src/materials/ue2/babylon/fragmentChain";
 import { provideSceneLevelClock, sceneLevelClockFor } from "../../src/scene/world/sceneLevelClock";
@@ -76,9 +76,9 @@ function pannedSwatchProgram(panRate = 2): FixtureProgram {
     field("PanRate", panRate), field("PanDirection", rawStruct("Rotator", "000000000000000000000000"), "authored", "raw")]));
 }
 
-function jitterSwatchProgram(): FixtureProgram {
+function jitterSwatchProgram(jitterRate = 0): FixtureProgram {
   return swatchProgramWithDiffuseModifier(reviewedNode(jitterNode, "Engine.TexOscillator", [field("Material", nodeReference("SyntheticSwatch.SwatchTexture")),
-    field("UOscillationType", enumValue(3, "OT_Jitter")), field("UOscillationAmplitude", 0.3), field("UOscillationRate", 0), field("UOscillationPhase", 0),
+    field("UOscillationType", enumValue(3, "OT_Jitter")), field("UOscillationAmplitude", 0.3), field("UOscillationRate", jitterRate), field("UOscillationPhase", 0),
     field("VOscillationType", enumValue(0, "OT_Pan")), field("VOscillationAmplitude", 0), field("VOscillationRate", 0), field("VOscillationPhase", 0)]));
 }
 const unlitSlotLighting: SkeletalSlotLighting = { kind: "unlit" };
@@ -130,7 +130,7 @@ function slotContainer(slots: readonly { name: string; skinned?: boolean; pointe
     [jitterProgramId]: jitterSwatchProgram(), ...replacedPrograms };
   const loadProgram = vi.fn(async (materialId: string) => loadedProgram(materialId, programsById[materialId]!));
   const bind = (slotSourceObjects: ActorModelSlotSourceObjects, lighting: SkeletalSlotLighting = unlitSlotLighting) =>
-    bindSkeletalSlotMaterials(scene, container, { lighting, sessionSeed: 5, loadProgram, slotSourceObjects, materialPrograms }, new AbortController().signal);
+    bindSkeletalSlotMaterials(scene, container, { lighting, loadProgram, slotSourceObjects, materialPrograms }, new AbortController().signal);
   return { scene, meshes, loadProgram, bind };
 }
 
@@ -299,27 +299,62 @@ describe("skeletal slot material frames on the scene level clock", () => {
     expect(rowU()).toHaveLength(2);
   });
 
-  it("draws jitter from one stream per program shared by every actor, and only for actors that render", async () => {
-    const f = slotContainer([{ name: "Body.Jitter", skinned: true }, { name: "Other.Jitter", skinned: true }]);
-    renderedWithPausedLevelClock(f);
+  const twoJitterActors = async (jitterRate: number) => {
+    const f = slotContainer([{ name: "Body.Jitter", skinned: true }, { name: "Other.Jitter", skinned: true }], { [jitterProgramId]: jitterSwatchProgram(jitterRate) });
+    const levelClock = renderedWithPausedLevelClock(f);
     const firstActor = await f.bind({ kind: "slots", sourceObjects: [jitterObject, null] });
     const secondActor = await bindSkeletalSlotMaterials(f.scene, { materials: [f.meshes[1]!.material!], meshes: [f.meshes[1]!] },
-      { lighting: { kind: "unlit" }, sessionSeed: 6, loadProgram: f.loadProgram, slotSourceObjects: { kind: "slots", sourceObjects: [null, jitterObject] }, materialPrograms },
+      { lighting: { kind: "unlit" }, loadProgram: f.loadProgram, slotSourceObjects: { kind: "slots", sourceObjects: [null, jitterObject] }, materialPrograms },
       new AbortController().signal);
-    const drivenJitter = { driven: true, timeDrivenNodes: [jitterNode], frameChainNodes: [], reasons: [], detail: null };
+    releases.push(() => { firstActor.dispose(); secondActor.dispose(); });
+    const rolls = vi.spyOn(sceneTexModifierStates(f.scene).randomSource, "nextUint32");
+    const [first, second] = f.meshes.map(mesh => coordinateRowWrites(mesh.material as ShaderMaterial));
+    const drawnJitter = () => [first!.rowU().at(-1)?.z, second!.rowU().at(-1)?.z];
+    return { f, levelClock, firstActor, secondActor, rolls, drawnJitter };
+  };
+
+  it("holds one OT_Jitter state per modifier object for every actor: at Rate 0 neither actor ever rolls and both draw CurrentUJitter 0", async () => {
+    const { f, firstActor, secondActor, rolls, drawnJitter } = await twoJitterActors(0);
+    const drivenJitter = { driven: true, timeDrivenNodes: [jitterNode], frameChainNodes: [], reasons: [actorMaterialJitterRandomSequenceReason], detail: null };
     expect([firstActor.slots[0]!.materialFrame, secondActor.slots[0]!.materialFrame]).toEqual([drivenJitter, drivenJitter]);
-    const draws = vi.spyOn(sharedActorMaterialJitterStream(f.scene, jitterProgramId), "nextUnit");
+    f.scene.render();
+    f.scene.render();
+    expect(drawnJitter()).toEqual([0, 0]);
+    expect(rolls).not.toHaveBeenCalled();
+  });
+
+  it("replays the RM-48 coldHiddenReentry and sameTimeMultipleCalls rules through two rendered actors", async () => {
+    const { f, levelClock, rolls, drawnJitter } = await twoJitterActors(1);
+    levelClock.seek(10.25);
+    f.scene.render();
+    expect([...drawnJitter(), rolls.mock.calls.length]).toEqual([0, 0, 0]);
     f.meshes[1]!.setEnabled(false);
+    levelClock.seek(500.25);
     f.scene.render();
-    expect(draws).toHaveBeenCalledTimes(1);
+    expect(rolls).toHaveBeenCalledTimes(1);
+    const rolled = Math.fround(Math.fround((((rolls.mock.results[0]!.value as number) >>> 16) & 0x7fff) / 32767) * Math.fround(0.3));
+    expect(drawnJitter()[0]).toBe(rolled);
     f.meshes[1]!.setEnabled(true);
-    f.meshes[0]!.setEnabled(false);
     f.scene.render();
-    expect(draws).toHaveBeenCalledTimes(2);
-    f.meshes[0]!.setEnabled(true);
+    expect([...drawnJitter(), rolls.mock.calls.length]).toEqual([rolled, rolled, 1]);
+    expect(rolled).toBeGreaterThanOrEqual(0);
+    expect(rolled).toBeLessThan(0.3);
+  });
+
+  it("evaluates and binds a slot material once per render however many meshes draw it", async () => {
+    const f = slotContainer([{ name: "Body.Panned", skinned: true }]);
+    const levelClock = renderedWithPausedLevelClock(f);
+    const sharedUser = skinnedBox("Body.Panned second mesh", f.scene);
+    sharedUser.material = f.meshes[0]!.material;
+    const binding = await bindSkeletalSlotMaterials(f.scene, { materials: [f.meshes[0]!.material!], meshes: [f.meshes[0]!, sharedUser] },
+      { lighting: { kind: "unlit" }, loadProgram: f.loadProgram, slotSourceObjects: { kind: "slots", sourceObjects: [pannedObject] }, materialPrograms },
+      new AbortController().signal);
+    expect(binding.slots[0]!.meshes).toBe(2);
+    const { rowU } = coordinateRowWrites(f.meshes[0]!.material as ShaderMaterial);
+    levelClock.seek(1);
     f.scene.render();
-    expect(draws).toHaveBeenCalledTimes(4);
-    firstActor.dispose(); secondActor.dispose();
+    expect(rowU()).toHaveLength(1);
+    binding.dispose();
   });
 
   it("names actor-material-level-clock-unprovided and drives nothing on a scene without a level clock", async () => {
@@ -336,7 +371,7 @@ describe("skeletal slot material frames on the scene level clock", () => {
     const program = parseMaterialProgram(JSON.parse(JSON.stringify(jitterSwatchProgram())));
     const plan = compileMaterialStagePlan(program);
     if (plan.status !== "compiled") throw new Error(`the jitter program did not compile: ${plan.reasons.join(", ")}`);
-    expect(actorMaterialTimeDrivenNodes(program, plan)).toEqual({ timeDrivenNodes: [jitterNode], frameChainNodes: [] });
+    expect(actorMaterialTimeDrivenNodes(program, plan)).toEqual({ timeDrivenNodes: [jitterNode], frameChainNodes: [], jitterNodes: [jitterNode] });
     const triggered = "Synthetic.Triggered", texture = "Synthetic.Texture";
     const triggeredProgram = parseMaterialProgram(JSON.parse(JSON.stringify(programOf(triggered, [
       reviewedNode(triggered, "Engine.TexOscillatorTriggered", [field("Material", nodeReference(texture)), field("UOscillationType", enumValue(0, "OT_Pan")),
@@ -345,20 +380,21 @@ describe("skeletal slot material frames on the scene level clock", () => {
       swatchTextureNode(texture, swatchImage)]))));
     const triggeredPlan = compileMaterialStagePlan(triggeredProgram);
     if (triggeredPlan.status !== "compiled") throw new Error(`the triggered program did not compile: ${triggeredPlan.reasons.join(", ")}`);
-    expect(actorMaterialTimeDrivenNodes(triggeredProgram, triggeredPlan)).toEqual({ timeDrivenNodes: [triggered], frameChainNodes: [] });
+    expect(actorMaterialTimeDrivenNodes(triggeredProgram, triggeredPlan)).toEqual({ timeDrivenNodes: [triggered], frameChainNodes: [], jitterNodes: [] });
     const chainTexture = plan.samplers[0]!.textureNode;
     const animated = { ...plan, samplers: plan.samplers.map(sampler => ({ ...sampler, frameNodes: [sampler.textureNode, `${sampler.textureNode}.Next`] })) };
-    expect(actorMaterialTimeDrivenNodes(program, animated)).toEqual({ timeDrivenNodes: [jitterNode, chainTexture], frameChainNodes: [chainTexture] });
+    expect(actorMaterialTimeDrivenNodes(program, animated)).toEqual({ timeDrivenNodes: [jitterNode, chainTexture], frameChainNodes: [chainTexture],
+      jitterNodes: [jitterNode] });
     const f = slotContainer([]);
     renderedWithPausedLevelClock(f);
     const loaded = loadedProgram(jitterProgramId, jitterSwatchProgram());
-    const nativeMaterial = createNativeMaterial(f.scene, loaded, { sessionSeed: 1, lighting: "unlit" });
-    const animatedFrame = driveActorSlotMaterialFrame(f.scene, { programMaterialId: jitterProgramId, program, plan: animated, nativeMaterial, meshes: [] });
+    const nativeMaterial = createNativeMaterial(f.scene, loaded, { lighting: "unlit" });
+    const animatedFrame = driveActorSlotMaterialFrame(f.scene, { program, plan: animated, nativeMaterial });
     expect(animatedFrame?.inspection).toEqual({ driven: true, timeDrivenNodes: [jitterNode, chainTexture], frameChainNodes: [chainTexture],
-      reasons: [actorMaterialFrameChainRealTimeReason], detail: actorMaterialFrameChainRealTimeDetail });
+      reasons: [actorMaterialFrameChainRealTimeReason, actorMaterialJitterRandomSequenceReason], detail: actorMaterialFrameChainRealTimeDetail });
     expect(actorMaterialFrameChainRealTimeDetail).toMatch(/RM-48 actor-material-clock-rm48 132ac70d \(manifest 98c25219, rm48.json f981f168\).*PrimeCount/);
     expect(rm48.primeCount).toMatch(/PrimeCount/);
-    animatedFrame?.release(); nativeMaterial.dispose();
+    nativeMaterial.dispose();
     const still = parseMaterialProgram(JSON.parse(JSON.stringify(syntheticSwatchProgram(swatchImage))));
     const stillPlan = compileMaterialStagePlan(still);
     if (stillPlan.status !== "compiled") throw new Error("the swatch program did not compile");
@@ -373,12 +409,15 @@ describe("skinned actor slot lighting (RM-49 FSkinningVertexShader, MODULATE2X a
     const registers = createSkinningVertexShaderRegisters();
     registers.pointDiffuse[2]!.splice(0, 4, 0.25, 0.5, 0.75, 1);
     const renderedRegisters = vi.fn(() => registers);
+    const arrayBinds = vi.spyOn(ShaderMaterial.prototype, "setArray4");
     const binding = await f.bind({ kind: "slots", sourceObjects: [compiledObject] }, { kind: "skinned", renderedRegisters });
-    const material = f.meshes[0]!.material as ShaderMaterial;
-    const arrayWrites = vi.spyOn(material, "setArray4");
+    const boundPointDiffuse = arrayBinds.mock.calls.find(([name]) => name === skinnedLightUniformNames.pointDiffuse)![1];
+    arrayBinds.mockClear();
     f.scene.render();
     expect(renderedRegisters).toHaveBeenCalledTimes(1);
-    expect(arrayWrites.mock.calls.find(([name]) => name === skinnedLightUniformNames.pointDiffuse)![1].slice(8, 12)).toEqual([0.25, 0.5, 0.75, 1]);
+    expect(boundPointDiffuse.slice(8, 12)).toEqual([0.25, 0.5, 0.75, 1]);
+    expect(arrayBinds).not.toHaveBeenCalled();
+    arrayBinds.mockRestore();
     f.meshes[0]!.setEnabled(false);
     f.scene.render();
     expect(renderedRegisters).toHaveBeenCalledTimes(1);

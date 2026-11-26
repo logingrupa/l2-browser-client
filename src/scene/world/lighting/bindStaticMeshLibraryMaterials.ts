@@ -100,7 +100,6 @@ export type StaticMeshHourlyLightingFrame =
 export interface StaticMeshLibrarySettings {
   readonly scene: Scene;
   readonly load: StaticMeshMaterialsLoad;
-  readonly sessionSeed: number;
   readonly uniforms: () => NativeMaterialUniforms;
   readonly loadProgram: (materialId: string, signal: AbortSignal) => Promise<LoadedNativeMaterial>;
   readonly lightLists: StagedLightingInput<ReadonlyMap<number, StaticMeshLightList>>;
@@ -186,7 +185,7 @@ export function bindStaticMeshLibraryMaterials(settings: StaticMeshLibrarySettin
   let latchedFrame: StaticMeshHourlyLightingFrame | null = null, rebuildCount = 0, heldReason: string | null = null;
   let boundSun: RebuildFieldResult<StaticMeshHardwareSunLight> | null = null;
   const createdMaterial = async (programMaterialId: string, lighting: MaterialLighting, ambient: StaticMeshPlacementAmbient | null, inheritsNoCulling: boolean) => {
-    const nativeMaterial = createNativeMaterial(scene, await settings.loadProgram(programMaterialId, lifetime.signal), { sessionSeed: settings.sessionSeed, lighting });
+    const nativeMaterial = createNativeMaterial(scene, await settings.loadProgram(programMaterialId, lifetime.signal), { lighting });
     if (lifetime.signal.aborted) { nativeMaterial.dispose(); lifetime.signal.throwIfAborted(); }
     readyMaterials.set(materialKey(programMaterialId, lighting, ambient, inheritsNoCulling), nativeMaterial);
     drawCulls.bind(nativeMaterial, inheritsNoCulling);

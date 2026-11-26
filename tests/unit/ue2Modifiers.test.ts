@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { evaluateNativeFlameFade, selectNativeFlameFrame } from "../../src/scene/world/nativeFlameMaterials";
 import type { NativeFlamePlan } from "../../src/scene/world/nativeMaterialGraph";
-import { createRandomStream, deriveStreamSeed, randomRange } from "../../src/shared/random";
+import { createRandomStream, deriveStreamSeed } from "../../src/shared/random";
 import { evaluateMaterialFrame } from "../../src/materials/ue2/model/materialFrame";
 import { parseMaterialProgram, programNode, type MaterialProgram } from "../../src/materials/ue2/model/materialProgram";
 import {
@@ -18,6 +18,7 @@ import {
   enumValue, field, nodeReference, oceanSTriggeredOscillatorNode, programOf, rawStruct, reviewedNode, swatchTextureNode, swatchTexturePng, textureImageFor,
   unportedNode, type FixtureProgramField, type FixtureProgramNode,
 } from "../support/materialProgramFixture";
+import { appFrandUnit, createTexModifierStates } from "../../src/materials/ue2/model/texModifierStates";
 
 const image = textureImageFor(swatchTexturePng());
 const textureId = "Synthetic.Texture";
@@ -48,7 +49,7 @@ function modifier(id: string, nodeClass: string, fields: FixtureProgramField[], 
 }
 
 function context(levelSeconds: number, seed = jitterSeed) {
-  return { levelSeconds, textureWidth: 4, textureHeight: 4, jitterStream: createRandomStream(seed) };
+  return { levelSeconds, textureWidth: 4, textureHeight: 4, texModifierStates: createTexModifierStates(createRandomStream(seed)) };
 }
 
 function evaluated(program: MaterialProgram, nodeId: string, levelSeconds: number): TextureCoordinateMatrix {
@@ -100,13 +101,18 @@ describe("texture coordinate modifiers", () => {
     expect(evaluated(repeat, "Synthetic.Oscillator", 0.5)[0]).toBeCloseTo(1 + Math.sin((Math.PI / 2) * 0.5), 9);
   });
 
-  it("TexOscillator jitter draws only from the tex-jitter stream", () => {
+  it("TexOscillator jitter rolls each axis once per cycle into the node state and holds it for every later evaluation in that cycle", () => {
     const program = programWith([modifier("Synthetic.Oscillator", "Engine.TexOscillator", [
-      field("UOscillationType", enumValue(3, "OT_Jitter")), field("UOscillationAmplitude", 0.3), field("UOscillationRate", 0), field("UOscillationPhase", 0),
-      field("VOscillationType", enumValue(3, "OT_Jitter")), field("VOscillationAmplitude", 0.1), field("VOscillationRate", 0), field("VOscillationPhase", 0)])]);
+      field("UOscillationType", enumValue(3, "OT_Jitter")), field("UOscillationAmplitude", 0.3), field("UOscillationRate", 1), field("UOscillationPhase", 0),
+      field("VOscillationType", enumValue(3, "OT_Jitter")), field("VOscillationAmplitude", 0.1), field("VOscillationRate", 1), field("VOscillationPhase", 0)])]);
+    const states = createTexModifierStates(createRandomStream(jitterSeed));
+    const at = (levelSeconds: number) => textureCoordinateModifierMatrix(programNode(program, "Synthetic.Oscillator"), { ...context(levelSeconds), texModifierStates: states });
+    expect(at(5.5)).toEqual({ status: "evaluated", matrix: [1, 0, 0, 0, 1, 0] });
     const reference = createRandomStream(jitterSeed);
-    const expectedU = randomRange(-0.3, 0.3, reference.nextUnit()), expectedV = randomRange(-0.1, 0.1, reference.nextUnit());
-    expectMatrix(evaluated(program, "Synthetic.Oscillator", 5), [1, 0, expectedU, 0, 1, expectedV]);
+    const expectedU = Math.fround(appFrandUnit(reference) * Math.fround(0.3)), expectedV = Math.fround(appFrandUnit(reference) * Math.fround(0.1));
+    expect(at(7.25)).toEqual({ status: "evaluated", matrix: [1, 0, expectedU, 0, 1, expectedV] });
+    expect(at(7.25)).toEqual({ status: "evaluated", matrix: [1, 0, expectedU, 0, 1, expectedV] });
+    expect(states.jitterStateOf("Synthetic.Oscillator")).toEqual({ lastSu: 7, lastSv: 7, currentUJitter: expectedU, currentVJitter: expectedV });
   });
 
   it("TexScaler scales then offsets, and a chain applies the outermost modifier first", () => {
@@ -183,7 +189,7 @@ function oceanProgram(overrides: FixtureProgramField[] = []): MaterialProgram {
 }
 
 function oceanContext(levelSeconds: number) {
-  return { levelSeconds, textureWidth: 256, textureHeight: 256, jitterStream: createRandomStream(jitterSeed) };
+  return { levelSeconds, textureWidth: 256, textureHeight: 256, texModifierStates: createTexModifierStates(createRandomStream(jitterSeed)) };
 }
 
 function oceanMatrix(program: MaterialProgram, levelSeconds: number) {
@@ -262,7 +268,7 @@ describe("TexOscillatorTriggered in its untriggered state", () => {
     const plan = compileMaterialStagePlan(program);
     if (plan.status !== "compiled") throw new Error(plan.reasons.join(", "));
     expect(plan.samplers.map(sampler => sampler.textureCoordinateModifiers)).toEqual([[oceanSId, oceanRotatorId]]);
-    const frame = evaluateMaterialFrame(program, plan, 2, createRandomStream(jitterSeed));
+    const frame = evaluateMaterialFrame(program, plan, 2, createTexModifierStates(createRandomStream(jitterSeed)));
     if (frame.status !== "evaluated") throw new Error(frame.reason);
     const expectedChain = textureCoordinateChainMatrix(program, [oceanSId, oceanRotatorId], { ...context(2), textureWidth: 4, textureHeight: 4 });
     if (expectedChain.status !== "evaluated") throw new Error(expectedChain.reason);
@@ -279,6 +285,7 @@ describe("TexOscillatorTriggered in its untriggered state", () => {
       id: "uv.chain-order", status: "confirmed-interlude", interludeEvidence: expect.stringMatching(/^D3DDrv\.dll 05622dde .*0x10011ca0/),
     });
     expect(TEXTURE_COORDINATE_CONSTANTS.oscillatorForm.status).toBe("unconfirmed");
+    expect(TEXTURE_COORDINATE_CONSTANTS.oscillatorJitterState.status).toBe("confirmed-interlude");
     const startState = TEXTURE_COORDINATE_CONSTANTS.triggeredOscillatorStartState;
     expect(startState).toMatchObject({ id: "uv.triggered-oscillator-start-state", status: "unconfirmed", value: 0, runtimeDefault: 0, interludeEvidence: null });
     expect(startState.provenance).toContain("Reset sets TriggeredTime -1");
@@ -340,7 +347,7 @@ describe("selectTextureFrame", () => {
     const program = programWith([modifier("Synthetic.Panner", "Engine.TexPanner", [field("PanRate", 2), field("PanDirection", rotator(0, 0, 0), "authored", "raw")])]);
     const plan = compileMaterialStagePlan(program);
     if (plan.status !== "compiled") throw new Error(plan.reasons.join(", "));
-    expect(evaluateMaterialFrame(program, plan, 0.25, createRandomStream(jitterSeed))).toEqual({
+    expect(evaluateMaterialFrame(program, plan, 0.25, createTexModifierStates(createRandomStream(jitterSeed)))).toEqual({
       status: "evaluated", samplerMatrices: [[1, 0, 0.5, 0, 1, 0]], samplerFrameIndices: [0], colourSourceValues: [] });
   });
 });

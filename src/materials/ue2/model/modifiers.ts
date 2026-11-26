@@ -1,8 +1,8 @@
 import { rotatorUnitsToRadians } from "../../../shared/math/rotator";
-import { randomRange, type RandomStream } from "../../../shared/random";
 import { TEXTURE_COORDINATE_CONSTANTS } from "./constants/textureCoordinateConstants";
 import { readColourField, readEnumName, readNumberField, readRotatorField, type ColourUnits } from "./materialFieldValues";
 import { MaterialProgramError, programNode, type MaterialProgram, type MaterialProgramNode } from "./materialProgram";
+import { stepTexOscillatorJitterAxis, type TexModifierStates } from "./texModifierStates";
 import { texRotatorRowMajorMatrix } from "./texRotatorMatrix";
 
 export type TextureCoordinateMatrix = readonly [number, number, number, number, number, number];
@@ -11,7 +11,7 @@ export interface TextureCoordinateContext {
   readonly levelSeconds: number;
   readonly textureWidth: number;
   readonly textureHeight: number;
-  readonly jitterStream: RandomStream;
+  readonly texModifierStates: TexModifierStates;
 }
 
 export type TextureCoordinateEvaluation =
@@ -21,6 +21,7 @@ export type TextureCoordinateEvaluation =
 export const IDENTITY_TEXTURE_COORDINATE_MATRIX: TextureCoordinateMatrix = [1, 0, 0, 0, 1, 0];
 
 const fullTurn = 2 * Math.PI;
+const f32 = Math.fround;
 const triggeredOscillatorStartTriggeredTime = TEXTURE_COORDINATE_CONSTANTS.triggeredOscillatorStartState.runtimeDefault;
 const pannerWrapPeriod = TEXTURE_COORDINATE_CONSTANTS.pannerForm.runtimeDefault.wrapPeriod;
 
@@ -59,11 +60,15 @@ function texRotatorMatrix(node: MaterialProgramNode, context: TextureCoordinateC
 }
 
 function oscillationOffset(node: MaterialProgramNode, axis: "U" | "V", oscillationType: string, context: TextureCoordinateContext): number | null {
-  const amplitude = readNumberField(node, `${axis}OscillationAmplitude`);
-  if (oscillationType === "OT_Jitter") return randomRange(-amplitude, amplitude, context.jitterStream.nextUnit());
   const angularScale = oscillationType === "OT_StretchRepeat" ? Math.PI / 2 : oscillationType === "OT_Pan" || oscillationType === "OT_Stretch" ? fullTurn : null;
-  if (angularScale === null) return null;
+  if (angularScale === null && oscillationType !== "OT_Jitter") return null;
+  const amplitude = readNumberField(node, `${axis}OscillationAmplitude`);
   const rate = readNumberField(node, `${axis}OscillationRate`), phase = readNumberField(node, `${axis}OscillationPhase`);
+  if (angularScale === null) {
+    const states = context.texModifierStates;
+    return stepTexOscillatorJitterAxis(states.jitterStateOf(node.id), { axis, cycles: context.levelSeconds * f32(rate), phase: f32(phase), amplitude: f32(amplitude) },
+      states.randomSource);
+  }
   return amplitude * Math.sin(angularScale * fraction(context.levelSeconds * rate) + fullTurn * phase);
 }
 

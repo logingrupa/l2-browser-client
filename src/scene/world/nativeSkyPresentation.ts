@@ -7,7 +7,6 @@ import type { AssetContainer } from "@babylonjs/core/assetContainer";
 import type { AbstractEngine } from "@babylonjs/core/Engines/abstractEngine";
 import type { Scene } from "@babylonjs/core/scene";
 import { fetchVerifiedNativeResource } from "../../assets/native/fetchVerifiedNativeResource";
-import { drawNativeSessionSeed } from "../../assets/native/nativeSessionSeed";
 import { loadNativeMaterial } from "../../materials/ue2/babylon/loadNativeMaterial";
 import type { NativeMaterialUniforms } from "../../materials/ue2/babylon/material";
 import { indexNone } from "./bspVisibility/core/bspNodeArrays";
@@ -107,7 +106,7 @@ export async function createNativeSkyPresentation(scene: Scene, signal: AbortSig
     const listing = await loadNativeSkyMaterialsListing(source.snapshot, signal);
     const visibility = await loadNativeSkyVisibility(source, signal);
     libraryBinding = await bindNativeSkyLibraryMaterials({ scene, meshes: skyMeshes, listing, sectionCullClasses: sectionCullClassesOf(visibility),
-      sessionSeed: drawNativeSessionSeed(), materialUniforms: skyMaterialUniforms, environmentColours, loadProgram: loadNativeMaterial, signal });
+      materialUniforms: skyMaterialUniforms, environmentColours, loadProgram: loadNativeMaterial, signal });
     const partMeshes = libraryBinding.drawParts.map(part => ({ mesh: requireSkyMesh(part.mesh), sourceReference: part.sourceReference, passTwoSided: part.passTwoSided,
       materialIndexOfCull: part.materialIndexOfCull }));
     visibilityDriver = visibility === null ? null : driveNativeSkyVisibility(scene, partMeshes, visibility);

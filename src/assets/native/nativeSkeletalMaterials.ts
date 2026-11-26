@@ -29,11 +29,10 @@ export interface SkeletalSlotMaterialBinding {
 
 export type SkeletalSlotLighting =
   | { readonly kind: "unlit" }
-  | { readonly kind: "skinned"; renderedRegisters(): SkinningVertexShaderRegisters | null };
+  | { readonly kind: "skinned"; renderedRegisters(): SkinningVertexShaderRegisters };
 
 export interface SkeletalSlotMaterialOptions {
   readonly lighting: SkeletalSlotLighting;
-  readonly sessionSeed: number;
   readonly loadProgram: (materialId: string, signal: AbortSignal) => Promise<LoadedNativeMaterial>;
   readonly slotSourceObjects: ActorModelSlotSourceObjects;
   readonly materialPrograms: ActorMaterialPrograms;
@@ -61,29 +60,43 @@ export interface SkeletalSlotOwner {
   readonly meshes: readonly AbstractMesh[];
 }
 
-function bindRenderedSkinnedLighting(lighting: Extract<SkeletalSlotLighting, { kind: "skinned" }>, nativeMaterial: NativeMaterial, meshes: readonly AbstractMesh[]):
-  [Mesh, Observer<Mesh>][] {
-  const bindRenderedRegisters = () => {
-    const registers = lighting.renderedRegisters();
-    if (registers !== null) nativeMaterial.setSkinnedLighting(registers);
-  };
+function drawnSlotMeshes(meshes: readonly AbstractMesh[]): Mesh[] {
   return meshes.map(mesh => {
-    if (!(mesh instanceof Mesh)) throw new Error(`Actor slot mesh ${mesh.name} is not a drawn Mesh, so its skinned lighting has no render observer.`);
-    return [mesh, mesh.onBeforeRenderObservable.add(bindRenderedRegisters)];
+    if (!(mesh instanceof Mesh)) throw new Error(`Actor slot mesh ${mesh.name} is not a drawn Mesh, so its slot material has no render observer.`);
+    return mesh;
   });
 }
 
+function observeSlotRenders(scene: Scene, meshes: readonly Mesh[], bindRenderedSlot: () => void): [Mesh, Observer<Mesh>][] {
+  let boundRenderId = -1;
+  const bindOncePerRender = () => {
+    if (scene.getRenderId() === boundRenderId) return;
+    boundRenderId = scene.getRenderId();
+    bindRenderedSlot();
+  };
+  return meshes.map(mesh => [mesh, mesh.onBeforeRenderObservable.add(bindOncePerRender)]);
+}
+
+function renderedSlotBinder(lighting: SkeletalSlotLighting, nativeMaterial: NativeMaterial, materialFrame: ActorSlotMaterialFrame | null): (() => void) | null {
+  const skinned = lighting.kind === "skinned" ? lighting : null, bindRenderedFrame = materialFrame?.bindRenderedFrame ?? null;
+  if (skinned === null && bindRenderedFrame === null) return null;
+  return () => {
+    bindRenderedFrame?.();
+    if (skinned !== null) nativeMaterial.setSkinnedLighting(skinned.renderedRegisters());
+  };
+}
+
 export async function bindSkeletalSlotMaterials(scene: Scene, slotOwner: SkeletalSlotOwner, options: SkeletalSlotMaterialOptions, signal: AbortSignal): Promise<SkeletalSlotMaterialBinding> {
-  const created: NativeMaterial[] = [], materialFrames: ActorSlotMaterialFrame[] = [], slots: SkeletalSlotInspection[] = [];
-  const lightingObservers: [Mesh, Observer<Mesh>][] = [];
+  const created: NativeMaterial[] = [], slots: SkeletalSlotInspection[] = [];
+  const renderObservers: [Mesh, Observer<Mesh>][] = [];
   const release = () => {
-    for (const [mesh, observer] of lightingObservers) mesh.onBeforeRenderObservable.remove(observer);
-    for (const materialFrame of materialFrames) materialFrame.release();
+    for (const [mesh, observer] of renderObservers) mesh.onBeforeRenderObservable.remove(observer);
+    renderObservers.length = 0;
     for (const nativeMaterial of created) nativeMaterial.dispose();
   };
   try {
     for (const slotMaterial of [...slotOwner.materials]) {
-      const users: AbstractMesh[] = slotOwner.meshes.filter(mesh => mesh.material === slotMaterial);
+      const users = slotOwner.meshes.filter(mesh => mesh.material === slotMaterial);
       const join = await slotJoin(slotMaterial, options, signal);
       signal.throwIfAborted();
       if (join.kind === "gap") {
@@ -92,7 +105,7 @@ export async function bindSkeletalSlotMaterials(scene: Scene, slotOwner: Skeleta
         continue;
       }
       const loaded = await options.loadProgram(join.programMaterialId, signal);
-      const nativeMaterial = createNativeMaterial(scene, loaded, { sessionSeed: options.sessionSeed,
+      const nativeMaterial = createNativeMaterial(scene, loaded, {
         lighting: options.lighting.kind === "skinned" ? "skinned-vertex-modulate2x" : "unlit" });
       const inspection = nativeMaterial.inspect();
       if (inspection.status !== "compiled") {
@@ -104,10 +117,9 @@ export async function bindSkeletalSlotMaterials(scene: Scene, slotOwner: Skeleta
       created.push(nativeMaterial);
       signal.throwIfAborted();
       for (const mesh of users) mesh.material = nativeMaterial.material;
-      if (options.lighting.kind === "skinned") lightingObservers.push(...bindRenderedSkinnedLighting(options.lighting, nativeMaterial, users));
-      const materialFrame = loaded.plan.status === "compiled" ? driveActorSlotMaterialFrame(scene, { programMaterialId: join.programMaterialId,
-        program: loaded.program, plan: loaded.plan, nativeMaterial, meshes: users }) : null;
-      if (materialFrame !== null) materialFrames.push(materialFrame);
+      const materialFrame = loaded.plan.status === "compiled" ? driveActorSlotMaterialFrame(scene, { program: loaded.program, plan: loaded.plan, nativeMaterial }) : null;
+      const bindRenderedSlot = renderedSlotBinder(options.lighting, nativeMaterial, materialFrame);
+      if (bindRenderedSlot !== null) renderObservers.push(...observeSlotRenders(scene, drawnSlotMeshes(users), bindRenderedSlot));
       slots.push({ slot: slotMaterial.name, sourceObject: join.sourceObject, status: "library-compiled", programMaterialId: join.programMaterialId,
         reasons: materialFrame?.inspection.reasons ?? [], materialFrame: materialFrame?.inspection ?? null, meshes: users.length });
     }

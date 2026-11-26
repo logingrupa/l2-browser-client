@@ -6,6 +6,8 @@ const engineConstant = (virtualAddress: string, bytesHex: string, use: string) =
   evidence(`Engine.dll 4dd2f63c float64 ${virtualAddress} (bytes ${bytesHex}); ${use}`);
 
 export const SKINNED_ACTOR_LIGHTING_CONSTANTS = {
+  rootViewportLit: confirmedInterludeConstantRow("skinned-actor-lighting.root-viewport-lit", true,
+    evidence("USkeletalMeshInstance::Render 0x106dd820..0x106dd851 (ambient-fog.json a9e308bf) skips the world light and ambient block unless the resolved actor is lit (0x106dd827) and the viewport is lit (0x106dd841); live-indoor.json f17d4251 and live-outdoor.json e11d67e6 sample the root game view of 20_21 with GL2Shader 0 and record that block's committed lights and c253 ambient, so the game viewport takes the lit path")),
   overbrightLighting: confirmedInterludeConstantRow("skinned-actor-lighting.overbright-lighting", true,
     evidence("USkeletalMeshInstance::Render 0x106dda1d calls EnableLighting(1, 0, 1, NULL, viewMode == 7, receiverSphere); argument 3 = 1 sets D3DDrv state+0x1a4, so points take x0.5 and the directional light x0.25 x3.5")),
   worldLightColourType: confirmedInterludeConstantRow("skinned-actor-lighting.world-light-colour-type", 0,

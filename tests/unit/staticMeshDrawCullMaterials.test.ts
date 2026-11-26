@@ -20,7 +20,7 @@ describe("static mesh draw cull materials", () => {
     swatchTextureNode("Synthetic.Texture", image)]))));
     return createNativeMaterial(scene, { materialId: name, program, plan: compileMaterialStagePlan(program),
       texturePixels: new Map([[image.sha256, { width: 4, height: 4, rgba: new Uint8Array(64).fill(255) }]]), textureMipChains: new Map() },
-    { sessionSeed: 1, lighting: "unlit" });
+    { lighting: "unlit" });
   };
   const sidesOf = (nativeMaterial: NativeMaterial) => [nativeMaterial.material.backFaceCulling, nativeMaterial.material.cullBackFaces];
 

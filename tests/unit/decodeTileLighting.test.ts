@@ -210,7 +210,7 @@ describe("bindTileLighting", () => {
     const meshes = convertedMeshes(scene, loaded.materialId);
     const chunk: TileLightingBspChunk = { chunkId: "chunk-0-0", chunkOrdinal: 0, sections, nodeRanges, meshes };
     let environment = environmentAtHour(1);
-    const binding = bindTileLighting({ scene, model: tileLightingModel(), sessionSeed: 1, environment: () => environment,
+    const binding = bindTileLighting({ scene, model: tileLightingModel(), environment: () => environment,
       levelSeconds: () => 0, fog: () => FOG_DISABLED, visibility: null, bspAmbient: () => hourlyEnvironmentAt(13).bspAmbient, sceneCull: () => null, loadProgram: async () => loaded,
       ...inThreadLightmapRebuild() });
     await binding.addChunk(chunk);
@@ -270,7 +270,7 @@ describe("bindTileLighting", () => {
     const loaded = swatchLoadedMaterial();
     const meshes = convertedMeshes(scene, loaded.materialId);
     const model = tileLightingModel();
-    const binding = bindTileLighting({ scene, model, sessionSeed: 1, environment: () => environmentAtHour(13),
+    const binding = bindTileLighting({ scene, model, environment: () => environmentAtHour(13),
       levelSeconds: () => 0, fog: () => FOG_DISABLED, visibility: null, bspAmbient: () => hourlyEnvironmentAt(13).bspAmbient, sceneCull: () => null, loadProgram: async () => loaded,
       ...inThreadLightmapRebuild() });
     await binding.addChunk({ chunkId: "chunk-0-0", chunkOrdinal: 0, sections, nodeRanges, meshes });
@@ -307,7 +307,7 @@ describe("bindTileLighting", () => {
     });
     const originalMaterials = meshes.map(mesh => mesh.material);
     let releaseProgram: (() => void) | null = null;
-    const binding = bindTileLighting({ scene, model: tileLightingModel(), sessionSeed: 1,
+    const binding = bindTileLighting({ scene, model: tileLightingModel(),
       environment: () => environmentAtHour(1), levelSeconds: () => 0, fog: () => FOG_DISABLED, visibility: null, bspAmbient: () => hourlyEnvironmentAt(1).bspAmbient, sceneCull: () => null,
       loadProgram: (_materialId, signal) => new Promise((_resolve, reject) => { releaseProgram = () => reject(signal.reason); }), ...inThreadLightmapRebuild() });
     const adding = binding.addChunk({ chunkId: "chunk-0-0", chunkOrdinal: 0, sections, nodeRanges, meshes });

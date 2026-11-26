@@ -15,7 +15,7 @@ afterEach(() => { releases.splice(0).reverse().forEach(release => release()); })
 
 function swatchMaterial(lighting: MaterialLighting) {
   const engine = new NullEngine(), scene = new Scene(engine);
-  const nativeMaterial = createNativeMaterial(scene, loadedNativeMaterialOf("ab".repeat(32), syntheticSwatchProgram(swatchImage), swatchImage), { sessionSeed: 1, lighting });
+  const nativeMaterial = createNativeMaterial(scene, loadedNativeMaterialOf("ab".repeat(32), syntheticSwatchProgram(swatchImage), swatchImage), { lighting });
   releases.push(() => { nativeMaterial.dispose(); scene.dispose(); engine.dispose(); });
   return nativeMaterial;
 }

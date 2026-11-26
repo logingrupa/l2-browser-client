@@ -36,7 +36,7 @@ export function createWorldHardwareLightScene(permeatingLights: PermeatingLeafLi
     seededCount: seeded.length, unresolvedSeedExports });
 }
 
-export function permeatingLightsByLeaf(scene: WorldHardwareLightScene, leaves: Int32Array): RebuildFieldResult<ReadonlyMap<number, readonly WorldHardwareLight[]>> {
+export function permeatingLightsByLeaf(scene: WorldHardwareLightScene, leaves: Iterable<number>): RebuildFieldResult<ReadonlyMap<number, readonly WorldHardwareLight[]>> {
   const byLeaf = new Map<number, WorldHardwareLight[]>();
   for (const leaf of leaves) {
     const lights: WorldHardwareLight[] = [];

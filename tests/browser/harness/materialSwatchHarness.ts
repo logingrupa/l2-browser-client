@@ -24,7 +24,6 @@ declare global {
 }
 
 const swatchFramesBeforeReadback = 4;
-const swatchSessionSeed = 0;
 const swatchState: MaterialSwatchState = { status: "loading", parameters: null, material: null, centrePixel: null, canvasFormat: null, failure: null };
 window.__materialSwatch = swatchState;
 
@@ -61,7 +60,7 @@ async function renderSwatch(): Promise<void> {
   camera.orthoBottom = -1;
   const quad = MeshBuilder.CreatePlane("material-swatch-quad", { size: 2 }, scene);
   const controller = new AbortController();
-  const nativeMaterial = createNativeMaterial(scene, await loadNativeMaterial(parameters.materialId, controller.signal), { sessionSeed: swatchSessionSeed, lighting: "unlit" });
+  const nativeMaterial = createNativeMaterial(scene, await loadNativeMaterial(parameters.materialId, controller.signal), { lighting: "unlit" });
   nativeMaterial.update({ levelSeconds: parameters.levelSeconds, hour: parameters.hour, environmentType: parameters.environmentType, fog: FOG_DISABLED });
   quad.material = nativeMaterial.material;
   swatchState.material = nativeMaterial.inspect();

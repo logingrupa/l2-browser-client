@@ -14,6 +14,7 @@ export const document = readStaticMeshHardwareLightingFixtures();
 const colourEnvironment = { tables: new Map(), blend: { oldType: 0, targetType: 0, weight: 0, transitionFields: untracedTransitionFields }, hour: 12, levelTimeSeconds: 0 } as const;
 const indoorZoneVector = Math.fround(0.15730468928813934);
 const sunDiffuse = 0.5;
+const everyLeafReach = { leafSet: "visibility-walk", frame: null, reached: () => true } as const;
 
 function lightScene(lightActors: readonly TileLightActorRecord[]) {
   const scene = createWorldHardwareLightScene({ leafLights: leaf => Int32Array.from(document.staticLeaves[leaf]!.lights), leafCount: document.staticLeaves.length },
@@ -27,7 +28,7 @@ export function worldOf(tileId: string, sunAffect: boolean, lightActors: readonl
   for (const zone of new Set(document.model.leafZone)) {
     zones.set(zone, { status: "resolved", value: { ambientVector: [indoorZoneVector, indoorZoneVector, indoorZoneVector, 0], sunAffect } });
   }
-  return { tileId, lightScene: lightScene(lightActors), nodes: document.model, zoneAmbients: zones, dynamicLeafReached: () => true,
+  return { tileId, lightScene: lightScene(lightActors), nodes: document.model, zoneAmbients: zones, dynamicLeafReach: () => everyLeafReach,
     colourOf: (light: WorldHardwareLight) => worldHardwareLightColour(light, 1, colourEnvironment),
     sunSource: () => ({ status: "resolved", value: { exportIndex: 1, hour: 12, dayPart: 1, rotation: { pitch: 0, yaw: 0, roll: 0 }, direction: [0, 0, -1],
       colour: [sunDiffuse, sunDiffuse, sunDiffuse, 1] } }) };

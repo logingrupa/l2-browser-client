@@ -51,15 +51,35 @@ export const skinnedVertexLightingStatements: readonly string[] = [
   `  ${litDiffuseVaryingName} = clamp(ue2SkinDiffuse + ${names.ambient}.xyz, 0.0, 1.0);`,
 ];
 
-export function bindSkinnedSourceFrame(material: ShaderMaterial): void {
-  material.setMatrix(names.sourceFromWorld, Matrix.FromArray(sourceFromWorldMatrixColumns));
+export interface SkinningLightUniformValues {
+  write(registers: SkinningVertexShaderRegisters): void;
 }
 
-export function bindSkinningVertexShaderRegisters(material: ShaderMaterial, registers: SkinningVertexShaderRegisters): void {
-  material.setArray4(names.pointPositions, registers.pointPositions.flat());
-  material.setArray4(names.pointDiffuse, registers.pointDiffuse.flat());
-  material.setArray4(names.pointAttenuations, registers.pointAttenuations.flat());
-  material.setVector4(names.sunDirection, new Vector4(...registers.sunDirection));
-  material.setVector4(names.sunDiffuse, new Vector4(...registers.sunDiffuse));
-  material.setVector4(names.ambient, new Vector4(...registers.ambient));
+const float4Components = 4;
+
+function writeFloat4List(target: number[], registers: readonly (readonly number[])[]): void {
+  registers.forEach((register, slot) => { for (let component = 0; component < float4Components; component += 1) target[slot * float4Components + component] = register[component]!; });
+}
+
+export function bindSkinnedVertexLightingUniforms(material: ShaderMaterial): SkinningLightUniformValues {
+  material.setMatrix(names.sourceFromWorld, Matrix.FromArray(sourceFromWorldMatrixColumns));
+  const pointPositions = new Array<number>(slotCount * float4Components).fill(0), pointDiffuse = new Array<number>(slotCount * float4Components).fill(0);
+  const pointAttenuations = new Array<number>(slotCount * float4Components).fill(0);
+  const sunDirection = Vector4.Zero(), sunDiffuse = Vector4.Zero(), ambient = Vector4.Zero();
+  material.setArray4(names.pointPositions, pointPositions);
+  material.setArray4(names.pointDiffuse, pointDiffuse);
+  material.setArray4(names.pointAttenuations, pointAttenuations);
+  material.setVector4(names.sunDirection, sunDirection);
+  material.setVector4(names.sunDiffuse, sunDiffuse);
+  material.setVector4(names.ambient, ambient);
+  return {
+    write(registers) {
+      writeFloat4List(pointPositions, registers.pointPositions);
+      writeFloat4List(pointDiffuse, registers.pointDiffuse);
+      writeFloat4List(pointAttenuations, registers.pointAttenuations);
+      sunDirection.set(...registers.sunDirection);
+      sunDiffuse.set(...registers.sunDiffuse);
+      ambient.set(...registers.ambient);
+    },
+  };
 }

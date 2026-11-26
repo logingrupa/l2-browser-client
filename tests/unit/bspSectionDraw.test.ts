@@ -168,7 +168,7 @@ describe("BSP section draw (RM-31)", () => {
       const { loaded, plan } = textureRoot();
       const draw = drawOf(textureRoot(), sectionPlan(0, [0], 1));
       return createNativeMaterial(scene, { ...loaded, plan, texturePixels: new Map([[image.sha256, { width: 1, height: 1, rgba: new Uint8Array(4) }]]) },
-        { sessionSeed: 1, lighting: "lightmap-modulate2x", bspDraw: onlyNodeSet(draw).options });
+        { lighting: "lightmap-modulate2x", bspDraw: onlyNodeSet(draw).options });
     };
     const drawnWrapperFactor = (native: ReturnType<typeof wrappedMaterial>, ambientRgb: readonly [number, number, number] | null) => {
       const writes = vi.spyOn(native.material, "setColor4");

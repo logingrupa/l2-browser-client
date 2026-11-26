@@ -8,7 +8,6 @@ import type { Scene } from "@babylonjs/core/scene";
 import "@babylonjs/core/Shaders/ShadersInclude/bonesDeclaration";
 import "@babylonjs/core/Shaders/ShadersInclude/bonesVertex";
 import { passCullMode, type DrawCullMode } from "../../../shared/drawCullMode";
-import { createRandomStream, deriveStreamSeed, type RandomStream } from "../../../shared/random";
 import type { ResolvedMaterialBlend } from "../model/blendTable";
 import { colourModifierStageScale, type BspColourModifierStage } from "../model/bspColourModifierStage";
 import { LIGHTING_CONSTANTS } from "../model/constants/lightingConstants";
@@ -18,6 +17,7 @@ import { hasLitDiffuseVarying, isLightmapLighting, isSkinnedVertexLighting, isSt
 import type { SkinningVertexShaderRegisters } from "../../../environment/model/skinningVertexShaderRegisters";
 import { colorModifierColourSourceIndices, evaluateMaterialFrame, withColourSourceRgb, type ColourUnitsRgb, type MaterialFrameState } from "../model/materialFrame";
 import type { CompiledMaterialStagePlan } from "../model/stagePlan";
+import { createTexModifierStates, type TexModifierStates } from "../model/texModifierStates";
 import { babylonBlendStateForPair, blendFactorPairKey, type BabylonBlendState } from "./blendState";
 import { createFogUniformsBinding } from "./fogUniforms";
 import { forwardViewDepthExpression } from "./fogViewDepth";
@@ -28,8 +28,9 @@ import {
 } from "./fragmentChain";
 import type { LoadedNativeMaterial } from "./loadNativeMaterial";
 import { createSamplerTextures, inspectNativeSampler, type NativeSamplerInspection } from "./samplerTextures";
+import { sceneTexModifierStates } from "./sceneTexModifierStates";
 import {
-  bindSkinnedSourceFrame, bindSkinningVertexShaderRegisters, skinnedNormalAttributeName, skinnedVertexLightingDeclarations, skinnedVertexLightingStatements,
+  bindSkinnedVertexLightingUniforms, skinnedNormalAttributeName, skinnedVertexLightingDeclarations, skinnedVertexLightingStatements,
   skinnedVertexLightingUniforms,
 } from "./skinnedVertexLighting";
 
@@ -58,7 +59,6 @@ export interface BspDrawOptions {
 }
 
 export interface NativeMaterialOptions {
-  readonly sessionSeed: number;
   readonly lighting: MaterialLighting;
   readonly bspDraw?: BspDrawOptions;
 }
@@ -258,11 +258,11 @@ function bindFrameUniforms(material: ShaderMaterial, textures: readonly (readonl
     material.setColor4(colourSourceUniformName(colourSourceIndex), values.colourSources[colourSourceIndex]!.set(colour[0], colour[1], colour[2], colour[3])));
 }
 
-function createCompiledMaterial(scene: Scene, loaded: LoadedNativeMaterial, plan: CompiledMaterialStagePlan, jitterStream: RandomStream, lighting: MaterialLighting,
+function createCompiledMaterial(scene: Scene, loaded: LoadedNativeMaterial, plan: CompiledMaterialStagePlan, texModifierStates: TexModifierStates, lighting: MaterialLighting,
   bspDraw: BspDrawOptions | undefined): NativeMaterial {
   const babylonBlend = babylonBlendStateForPair(plan.blend.pair);
   if (!babylonBlend) return createDiagnosticMaterial(scene, loaded, lighting, [`babylon-blend-pair-unavailable:${blendFactorPairKey(plan.blend.pair)}`], null);
-  const initialFrame = evaluateMaterialFrame(loaded.program, plan, 0, jitterStream);
+  const initialFrame = evaluateMaterialFrame(loaded.program, plan, 0, createTexModifierStates(texModifierStates.randomSource));
   if (initialFrame.status === "unported") return createDiagnosticMaterial(scene, loaded, lighting, [initialFrame.reason], null);
   const sunZoneAmbient = sunZoneAmbientOf(bspDraw);
   const chain = buildFragmentChain(plan, lighting, bspDraw?.colourModifierStage ?? null);
@@ -276,7 +276,7 @@ function createCompiledMaterial(scene: Scene, loaded: LoadedNativeMaterial, plan
   applyBlendState(material, plan.blend, babylonBlend, drawCull);
   const frameUniformValues = createFrameUniformValues(plan);
   bindFrameUniforms(material, textures, frameUniformValues, initialFrame);
-  if (isSkinnedVertexLighting(lighting)) bindSkinnedSourceFrame(material);
+  const skinnedLightUniforms = isSkinnedVertexLighting(lighting) ? bindSkinnedVertexLightingUniforms(material) : null;
   const fogUniforms = createFogUniformsBinding(material, plan.blend.fogFamily);
   fogUniforms.bind(FOG_DISABLED);
   let lastUniforms: NativeMaterialUniforms | null = null;
@@ -300,7 +300,7 @@ function createCompiledMaterial(scene: Scene, loaded: LoadedNativeMaterial, plan
     material,
     update: uniforms => {
       fogUniforms.bind(uniforms.fog);
-      const evaluated = evaluateMaterialFrame(loaded.program, plan, uniforms.levelSeconds, jitterStream);
+      const evaluated = evaluateMaterialFrame(loaded.program, plan, uniforms.levelSeconds, texModifierStates);
       if (evaluated.status === "unported") throw new Error(`UE2 material ${plan.root}: ${evaluated.reason} appeared after creation.`);
       bindFrame(evaluated);
       lastUniforms = uniforms;
@@ -327,8 +327,8 @@ function createCompiledMaterial(scene: Scene, loaded: LoadedNativeMaterial, plan
       hardwareSun = sun;
     },
     setSkinnedLighting: registers => {
-      if (!isSkinnedVertexLighting(lighting)) throw new Error(`UE2 material ${plan.root} was built ${lighting} and takes no skinned actor lighting.`);
-      bindSkinningVertexShaderRegisters(material, registers);
+      if (skinnedLightUniforms === null) throw new Error(`UE2 material ${plan.root} was built ${lighting} and takes no skinned actor lighting.`);
+      skinnedLightUniforms.write(registers);
     },
     setDrawCull: cull => {
       applyDrawCullMode(material, cull);
@@ -359,11 +359,7 @@ function createCompiledMaterial(scene: Scene, loaded: LoadedNativeMaterial, plan
   return nativeMaterial;
 }
 
-export function createMaterialJitterStream(sessionSeed: number, materialId: string): RandomStream {
-  return createRandomStream(deriveStreamSeed(sessionSeed, "tex-jitter", [materialId]));
-}
-
 export function createNativeMaterial(scene: Scene, loaded: LoadedNativeMaterial, options: NativeMaterialOptions): NativeMaterial {
   if (loaded.plan.status === "diagnostic") return createDiagnosticMaterial(scene, loaded, options.lighting, loaded.plan.reasons, loaded.plan.unportedClass);
-  return createCompiledMaterial(scene, loaded, loaded.plan, createMaterialJitterStream(options.sessionSeed, loaded.materialId), options.lighting, options.bspDraw);
+  return createCompiledMaterial(scene, loaded, loaded.plan, sceneTexModifierStates(scene), options.lighting, options.bspDraw);
 }

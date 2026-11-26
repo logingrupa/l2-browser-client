@@ -36,7 +36,7 @@ describe("shared sky material render state", () => {
       expect([direct3dBlendOfFactor[pair.source], direct3dBlendOfFactor[pair.destination]]).toEqual([tuple.SRCBLEND, tuple.DESTBLEND]);
       expect([depthWrite ? 1 : 0, depthTest ? direct3dLessEqual : null, tuple.ZENABLE]).toEqual([tuple.ZWRITEENABLE, tuple.ZFUNC, 1]);
       const onePixelImages = new Map(loaded.plan.samplers.flatMap(sampler => sampler.frameImages.map(image => [image.sha256, onePixelImage] as const)));
-      const native = createNativeMaterial(scene, { ...loaded, texturePixels: onePixelImages, textureMipChains: new Map() }, { sessionSeed: 1, lighting: "unlit" });
+      const native = createNativeMaterial(scene, { ...loaded, texturePixels: onePixelImages, textureMipChains: new Map() }, { lighting: "unlit" });
       const bound = native.material as ShaderMaterial;
       expect(bound.alphaMode).toBe(babylonAlphaModeOfDirect3dPair[`${tuple.SRCBLEND},${tuple.DESTBLEND}`]);
       expect(bound.alphaMode !== Constants.ALPHA_DISABLE).toBe(tuple.ALPHABLENDENABLE === 1);

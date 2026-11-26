@@ -60,6 +60,7 @@ export interface RunningWorldTimeOfDay {
   hazeColour(): SkyEnvironmentColourResult;
   celestial(): WorldCelestialSample;
   hourlyEnvironmentLighting(): HourlyEnvironmentLighting;
+  actorAmbient(): ActorAmbientResult;
   dispose(): void;
 }
 
@@ -115,6 +116,7 @@ export function startWorldTimeOfDay(scene: Scene, timeTables: NativeTimeTablesEx
         staticMeshLight: environmentLightPlane(tables, blend, "HSVStaticMeshLight", hour),
         actorAmbient: actorAmbientColour(tables, blend, subLightCount, hour), bspAmbient: bspAmbientColour(tables, blend, subLightCount, hour) };
     },
+    actorAmbient: () => actorAmbientColour(tables, manager.blend(), subLightCount, manager.hour()),
     dispose() {
       if (disposed) return;
       disposed = true;

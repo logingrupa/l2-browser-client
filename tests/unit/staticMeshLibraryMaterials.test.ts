@@ -128,7 +128,7 @@ const materialUniforms = () => ({ levelSeconds: 0, hour: 12, environmentType: 0,
 const unresolvedHourlyLighting = (): StaticMeshHourlyLightingFrame => ({ status: "unresolved", reason: "env-color-transition-unresolved" });
 
 function librarySettings(f: ReturnType<typeof slotMeshes>, load: StaticMeshMaterialsLoad, fields: Partial<StaticMeshLibrarySettings> = {}): StaticMeshLibrarySettings {
-  return { scene: f.scene, load, sessionSeed: 3, uniforms: materialUniforms, loadProgram: f.loadProgram,
+  return { scene: f.scene, load, uniforms: materialUniforms, loadProgram: f.loadProgram,
     lightLists: { status: "unstaged", reason: "hourly-lighting-input-unstaged:SMLL.actorExportIndex" },
     actorAmbients: { status: "unstaged", reason: "hourly-lighting-input-unstaged:SMAZ.actorExportIndex" },
     ordinaryLightRecords: { lightsByExportIndex: new Map(), levelInfos: [] }, hourlyLighting: unresolvedHourlyLighting, sceneCull: () => null, sceneEye: () => null,

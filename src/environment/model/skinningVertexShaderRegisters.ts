@@ -50,8 +50,10 @@ export function uploadSkinningLightRegisters(registers: SkinningVertexShaderRegi
   write(registers.ambient, [ambient[0] / ambientByteScale.value, ambient[1] / ambientByteScale.value, ambient[2] / ambientByteScale.value, 0]);
 }
 
-export function copySkinningVertexShaderRegisters(registers: SkinningVertexShaderRegisters): SkinningVertexShaderRegisters {
-  const copyEach = (list: readonly Float4Register[]) => list.map(register => [...register] as Float4Register);
-  return { pointPositions: copyEach(registers.pointPositions), pointDiffuse: copyEach(registers.pointDiffuse), pointAttenuations: copyEach(registers.pointAttenuations),
-    sunDirection: [...registers.sunDirection], sunDiffuse: [...registers.sunDiffuse], ambient: [...registers.ambient] };
+export function copySkinningVertexShaderRegistersInto(target: SkinningVertexShaderRegisters, source: SkinningVertexShaderRegisters): void {
+  const copyEach = (targets: readonly Float4Register[], sources: readonly Float4Register[]) => targets.forEach((register, slot) => register.splice(0, 4, ...sources[slot]!));
+  copyEach(target.pointPositions, source.pointPositions);
+  copyEach(target.pointDiffuse, source.pointDiffuse);
+  copyEach(target.pointAttenuations, source.pointAttenuations);
+  copyEach([target.sunDirection, target.sunDiffuse, target.ambient], [source.sunDirection, source.sunDiffuse, source.ambient]);
 }

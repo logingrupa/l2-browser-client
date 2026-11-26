@@ -9,11 +9,10 @@ import { loadNativeMaterial } from "../../materials/ue2/babylon/loadNativeMateri
 import { FOG_DISABLED, type FogState } from "../../materials/ue2/babylon/material";
 import { sceneViewFogFor } from "../../scene/world/sceneViewFog";
 import { readRetainedGlbBoneIdentity } from "./nativeGlbBoneIdentity";
-import { drawNativeSessionSeed } from "./nativeSessionSeed";
 import { readActorModelSlotSourceObjects, type ActorMaterialPrograms } from "./actorMaterialPrograms";
 import { bindSkeletalSlotMaterials, type SkeletalSlotLighting, type SkeletalSlotMaterialBinding } from "./nativeSkeletalMaterials";
 import { createSkinnedActorLightingDrive, type SkinnedActorLightingDrive } from "./skinnedActorLightingDrive";
-import { resolveSkinnedActorLightingProfile, type StagedSkinnedActorLightingFields } from "../../scene/world/lighting/skinnedActorLightingProfile";
+import { resolveSkinnedActorLightingProfile } from "../../scene/world/lighting/skinnedActorLightingProfile";
 import type { SkinnedActorPose } from "../../scene/world/lighting/skinnedActorLightSlots";
 import { worldPositionToSource } from "../../world/sourceFrame";
 
@@ -71,7 +70,6 @@ export interface NativeBoneAnchor extends NativeBoneAnchorView {
 }
 
 const withoutViewFog = () => {};
-const noStagedActorLightingFields: StagedSkinnedActorLightingFields = {};
 
 function gltfPointers(node: TransformNode): readonly string[] {
   const pointers: unknown = node._internalMetadata?.gltf?.pointers;
@@ -92,7 +90,7 @@ async function loadModel(scene: Scene, asset: AssetPackage, parent: TransformNod
     instance = instantiated.entries;
     for (const node of instance.rootNodes) node.parent = root;
     const nodes = instantiated.nodes;
-    slotMaterials = await bindSkeletalSlotMaterials(scene, { materials: template.materials, meshes: nodes.meshes }, { lighting, sessionSeed: drawNativeSessionSeed(),
+    slotMaterials = await bindSkeletalSlotMaterials(scene, { materials: template.materials, meshes: nodes.meshes }, { lighting,
       loadProgram: loadNativeMaterial, slotSourceObjects: readActorModelSlotSourceObjects(asset), materialPrograms }, signal);
     signal.throwIfAborted();
     const parts = new Map<string, readonly AbstractMesh[]>();
@@ -129,13 +127,12 @@ export class NativeActor {
     base.root.setEnabled(true);
   }
 
-  static async create(scene: Scene, asset: AssetPackage, materialPrograms: ActorMaterialPrograms, signal: AbortSignal,
-    lightingFields: StagedSkinnedActorLightingFields = noStagedActorLightingFields): Promise<NativeActor> {
+  static async create(scene: Scene, asset: AssetPackage, materialPrograms: ActorMaterialPrograms, signal: AbortSignal): Promise<NativeActor> {
     const root = new TransformNode("Native actor", scene);
     root.id = `native-actor:${root.uniqueId}`;
     try {
       let created: NativeActor | undefined;
-      const lighting = createSkinnedActorLightingDrive(scene, resolveSkinnedActorLightingProfile(lightingFields), () => created?.sourcePose() ?? null);
+      const lighting = createSkinnedActorLightingDrive(scene, resolveSkinnedActorLightingProfile({}), () => created?.sourcePose() ?? null);
       const base = await loadModel(scene, asset, root, materialPrograms, lighting.slotLighting, signal);
       const actor = new NativeActor(scene, asset, materialPrograms, lighting, base, root);
       created = actor;

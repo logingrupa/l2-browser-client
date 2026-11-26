@@ -55,11 +55,11 @@ describe("lightmap colour operation", () => {
 
   it("binds a lightmap texture on a lightmapped material and refuses one on an unlit material", () => {
     const scene = nullScene();
-    const lightmapped = createNativeMaterial(scene, swatchMaterial(), { sessionSeed: 1, lighting: "lightmap-modulate2x" });
+    const lightmapped = createNativeMaterial(scene, swatchMaterial(), { lighting: "lightmap-modulate2x" });
     expect(lightmapped.inspect()).toMatchObject({ status: "compiled", lighting: "lightmap-modulate2x", lightmapBound: false });
     lightmapped.setLightmap(RawTexture.CreateRGBATexture(new Uint8Array(16).fill(128), 2, 2, scene));
     expect(lightmapped.inspect().lightmapBound).toBe(true);
-    const unlit = createNativeMaterial(scene, swatchMaterial(), { sessionSeed: 1, lighting: "unlit" });
+    const unlit = createNativeMaterial(scene, swatchMaterial(), { lighting: "unlit" });
     expect(() => unlit.setLightmap(RawTexture.CreateRGBATexture(new Uint8Array(16), 2, 2, scene))).toThrow(/takes no lightmap/);
   });
 });
@@ -76,7 +76,7 @@ describe("vertex-modulate2x static mesh lighting", () => {
 
   it("clamps the emissive instance colour plus the ambient uniform plus the baked hardware light diffuse plus the frame sun per vertex, only on a vertex-lit material", () => {
     const scene = nullScene();
-    const lit = createNativeMaterial(scene, swatchMaterial(), { sessionSeed: 1, lighting: "vertex-modulate2x" });
+    const lit = createNativeMaterial(scene, swatchMaterial(), { lighting: "vertex-modulate2x" });
     expect((lit.material.shaderPath as { vertexSource: string }).vertexSource).toContain(
       `${litDiffuseVaryingName} = clamp(${instanceColourAttributeName}.rgb + ${staticMeshAmbientUniformName}.rgb + ${hardwareLightDiffuseAttributeName}`
       + ` + max(dot(${hardwareSunNormalAttributeName}, -${sunDirectionUniformName}), 0.0) * ${sunDiffuseUniformName}, 0.0, 1.0);`);
@@ -88,7 +88,7 @@ describe("vertex-modulate2x static mesh lighting", () => {
     expect(lit.inspect().hardwareSun).toBeNull();
     lit.setHardwareSun({ direction: [0, 0, -1], diffuse: [0.25, 0.25, 0.25] });
     expect(lit.inspect().hardwareSun).toEqual({ direction: [0, 0, -1], diffuse: [0.25, 0.25, 0.25] });
-    const unlit = createNativeMaterial(scene, swatchMaterial(), { sessionSeed: 1, lighting: "unlit" });
+    const unlit = createNativeMaterial(scene, swatchMaterial(), { lighting: "unlit" });
     expect(unlit.material.options.attributes).not.toContain(instanceColourAttributeName);
     expect(unlit.material.options.attributes).not.toContain(hardwareLightDiffuseAttributeName);
     expect(() => unlit.setStaticMeshAmbient([0, 0, 0])).toThrow(/takes no static mesh ambient/);

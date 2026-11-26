@@ -38,7 +38,7 @@ async function loadedLibraryMaterialOf(object: string) {
 }
 
 async function libraryMaterialOf(object: string) {
-  return createNativeMaterial(blockCompressionScene(), await loadedLibraryMaterialOf(object), { sessionSeed: 1, lighting: "unlit" });
+  return createNativeMaterial(blockCompressionScene(), await loadedLibraryMaterialOf(object), { lighting: "unlit" });
 }
 
 function webGpuSamplerDescriptorOf(texture: BaseTexture) {

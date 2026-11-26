@@ -69,7 +69,7 @@ function bindRebuilt(arrays: readonly TypedPayloadFixtureArray[], compose?: Tile
   const scene = new Scene(new NullEngine());
   scenes.push(scene);
   const loaded = swatchMaterial(), rebuild = inThreadLightmapRebuild(), composeRebuiltLightmap = vi.fn(compose ?? rebuild.composeRebuiltLightmap);
-  const binding = bindTileLighting({ scene, model: decoded(arrays), sessionSeed: 1, environment: () => ({ hour: 13, hourSource: "server-time", oldType: 0, targetType: 0, weight: 0 }),
+  const binding = bindTileLighting({ scene, model: decoded(arrays), environment: () => ({ hour: 13, hourSource: "server-time", oldType: 0, targetType: 0, weight: 0 }),
     levelSeconds: () => 0, fog: () => FOG_DISABLED, visibility: null, bspAmbient: () => hourlyEnvironmentAt(13).bspAmbient, sceneCull: () => null, loadProgram: async () => loaded,
     rebuildEnvironment: rebuild.rebuildEnvironment, composeRebuiltLightmap });
   return { binding, chunk: boundChunk(scene, loaded.materialId), composeRebuiltLightmap };

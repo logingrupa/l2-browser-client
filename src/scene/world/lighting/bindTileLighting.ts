@@ -49,7 +49,6 @@ export interface TileLightingBspChunk {
 export interface TileLightingSettings {
   readonly scene: Scene;
   readonly model: TileLightingModel;
-  readonly sessionSeed: number;
   readonly environment: () => WorldEnvironmentSample;
   readonly levelSeconds: () => number;
   readonly fog: () => FogState;
@@ -295,7 +294,7 @@ export function bindTileLighting(settings: TileLightingSettings): TileLightingBi
     const colourOperation = plan.kind === "lightmapped" ? bspStageColourOperation(loaded) : null;
     const lighting = colourOperation === null ? "unlit" : lightmapLightingFor(colourOperation);
     const nodeSetMaterials = draw.nodeSets.map(nodeSet => ({ nodeSet, appliedCull: nodeSet.options.cull,
-      nativeMaterial: createNativeMaterial(scene, draw.material.loaded, { sessionSeed: settings.sessionSeed, lighting, bspDraw: nodeSet.options }) }));
+      nativeMaterial: createNativeMaterial(scene, draw.material.loaded, { lighting, bspDraw: nodeSet.options }) }));
     const disposeNodeSetMaterials = () => { for (const { nativeMaterial } of nodeSetMaterials) nativeMaterial.dispose(); };
     const diagnostic = nodeSetMaterials.map(({ nativeMaterial }) => nativeMaterial.inspect()).find(inspected => inspected.status !== "compiled");
     if (diagnostic !== undefined) { disposeNodeSetMaterials(); return unbound("library-diagnostic", diagnostic.reasons); }

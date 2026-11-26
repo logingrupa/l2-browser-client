@@ -69,7 +69,6 @@ export interface NativeSkyLibrarySettings {
   readonly meshes: readonly AbstractMesh[];
   readonly listing: NativeSkyMaterialsListing;
   readonly sectionCullClasses: (sourceReference: string | null) => readonly SkySectionCullClass[] | null;
-  readonly sessionSeed: number;
   readonly materialUniforms: (() => NativeMaterialUniforms) | null;
   readonly environmentColours: SkyEnvironmentColourSources | null;
   readonly loadProgram: (materialId: string, signal: AbortSignal) => Promise<LoadedNativeMaterial>;
@@ -169,7 +168,7 @@ async function librarySkySurface(settings: NativeSkyLibrarySettings, mesh: Abstr
   const reasons = [...(stagedClasses === null ? [skySectionCullUnstagedReason] : []),
     ...(rootChainWithoutColourModifier ? [skySectionAmbientWrapperUnportedReason] : [])];
   const drawMaterials = (stagedClasses ?? unstagedCullClasses).map((cullClass): SkyDrawMaterial => ({ cullClass, native: createNativeMaterial(settings.scene, loaded,
-    { sessionSeed: settings.sessionSeed, lighting: "unlit",
+    { lighting: "unlit",
       bspDraw: { cull: initialCullOf(cullClass, passTwoSided || stagedClasses === null), colourModifierStage: { modulation, sunZoneAmbient: false } } }) }));
   const diagnostic = drawMaterials.find(({ native }) => native.inspect().status !== "compiled");
   if (diagnostic !== undefined) {

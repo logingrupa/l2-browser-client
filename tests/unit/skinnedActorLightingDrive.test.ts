@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Scene } from "@babylonjs/core/scene";
 import { actorSkinnedLightingUnportedReason, createSkinnedActorLightingDrive, skinnedActorLightingDriveReasons } from "../../src/assets/native/skinnedActorLightingDrive";
+import { createSkinningVertexShaderRegisters } from "../../src/environment/model/skinningVertexShaderRegisters";
 import { createPresentationClock } from "../../src/shared/presentationClock";
 import {
   createSceneSkinnedActorLighting, provideSceneSkinnedActorLighting, sceneSkinnedActorLightingReasons,
@@ -41,7 +42,11 @@ describe("scene skinned actor lighting service", () => {
   it("reads viewport real time for the cache, the level clock for the glow pulse and the hourly [ActorAmbient] colour", () => {
     const { service, levelClock, timeOfDay } = sceneWithActorLighting(() => 42.5);
     levelClock.advance(1.25);
-    expect(service.frame()).toEqual({ viewportSeconds: 42.5, levelSeconds: 1.25, hourlyActorAmbient: timeOfDay.hourlyEnvironmentLighting().actorAmbient });
+    const firstRender = service.frame(1);
+    expect(firstRender).toEqual({ viewportSeconds: 42.5, levelSeconds: 1.25, hourlyActorAmbient: timeOfDay.hourlyEnvironmentLighting().actorAmbient });
+    levelClock.advance(0.1);
+    expect(service.frame(1)).toBe(firstRender);
+    expect(service.frame(2).levelSeconds).toBe(Math.fround(1.35));
   });
 });
 
@@ -78,8 +83,27 @@ describe("skinned actor lighting drive", () => {
     expect(drive.slotLighting.renderedRegisters()).toBe(registers);
     const inspection = drive.inspection();
     if (inspection.status !== "lit") throw new Error(`the actor is ${inspection.status}`);
-    expect(registers?.ambient).toEqual([40 / 255, 40 / 255, 40 / 255, 0].map(Math.fround));
+    expect(registers.ambient).toEqual([40 / 255, 40 / 255, 40 / 255, 0].map(Math.fround));
     expect(inspection.slotLights.filter(name => name !== null)).toHaveLength(4);
+  });
+
+  it("keeps each actor's drawn registers apart from the shared device file, and draws the zero register file once its frame goes unresolved", () => {
+    const { scene, service } = sceneWithActorLighting();
+    const releaseWorld = service.registerWorld(worldOf("20_20", false));
+    const lit = createSkinnedActorLightingDrive(scene, { status: "resolved", profile: profileWith() }, stillPose);
+    const other = createSkinnedActorLightingDrive(scene, { status: "resolved", profile: profileWith({ maxLights: 1 }) }, stillPose);
+    if (lit.slotLighting.kind !== "skinned" || other.slotLighting.kind !== "skinned") throw new Error("the lit profile did not build skinned slots");
+    const drawn = lit.slotLighting.renderedRegisters();
+    const litDiffuse = drawn.pointDiffuse.map(register => [...register]);
+    expect(other.slotLighting.renderedRegisters()).not.toBe(drawn);
+    expect(drawn.pointDiffuse).toEqual(litDiffuse);
+    releaseWorld();
+    releases.push(service.registerWorld(worldOf("20_20", false)), service.registerWorld(worldOf("20_21", false)));
+    scene.incrementRenderId();
+    const unresolved = lit.slotLighting.renderedRegisters();
+    expect(lit.inspection()).toEqual({ status: "unresolved", reason: sceneSkinnedActorLightingReasons.seamlessLevels });
+    expect(unresolved).not.toBe(drawn);
+    expect(unresolved).toEqual(createSkinningVertexShaderRegisters());
   });
 
   it("names a missing root bone instead of lighting from the actor location", () => {
@@ -87,7 +111,7 @@ describe("skinned actor lighting drive", () => {
     releases.push(service.registerWorld(worldOf("20_20", false)));
     const drive = createSkinnedActorLightingDrive(scene, { status: "resolved", profile: profileWith() }, () => null);
     if (drive.slotLighting.kind !== "skinned") throw new Error("the lit profile did not build skinned slots");
-    expect(drive.slotLighting.renderedRegisters()).toBeNull();
+    expect(drive.slotLighting.renderedRegisters()).toEqual(createSkinningVertexShaderRegisters());
     expect(drive.inspection()).toEqual({ status: "unresolved", reason: skinnedActorLightingDriveReasons.rootBoneAbsent });
   });
 });

@@ -1,8 +1,8 @@
-import type { RandomStream } from "../../../shared/random";
 import type { ColourUnits } from "./materialFieldValues";
 import { programNode, type MaterialProgram } from "./materialProgram";
 import { colourSourceValue, textureCoordinateChainMatrix, type TextureCoordinateMatrix } from "./modifiers";
 import type { CompiledMaterialStagePlan } from "./stagePlan";
+import type { TexModifierStates } from "./texModifierStates";
 import { selectTextureFrame } from "./textureFrames";
 
 export interface MaterialFrameState {
@@ -14,10 +14,10 @@ export interface MaterialFrameState {
 
 export type MaterialFrameEvaluation = MaterialFrameState | { readonly status: "unported"; readonly reason: string };
 
-export function evaluateMaterialFrame(program: MaterialProgram, plan: CompiledMaterialStagePlan, levelSeconds: number, jitterStream: RandomStream): MaterialFrameEvaluation {
+export function evaluateMaterialFrame(program: MaterialProgram, plan: CompiledMaterialStagePlan, levelSeconds: number, texModifierStates: TexModifierStates): MaterialFrameEvaluation {
   const samplerMatrices: TextureCoordinateMatrix[] = [];
   for (const sampler of plan.samplers) {
-    const context = { levelSeconds, textureWidth: sampler.width, textureHeight: sampler.height, jitterStream };
+    const context = { levelSeconds, textureWidth: sampler.width, textureHeight: sampler.height, texModifierStates };
     const evaluation = textureCoordinateChainMatrix(program, sampler.textureCoordinateModifiers, context);
     if (evaluation.status === "unported") return evaluation;
     samplerMatrices.push(evaluation.matrix);

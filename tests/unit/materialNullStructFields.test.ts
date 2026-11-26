@@ -6,6 +6,7 @@ import { createRandomStream } from "../../src/shared/random";
 import {
   enumValue, field, nodeReference, programOf, rawStruct, reviewedNode, swatchTextureNode, swatchTexturePng, textureImageFor, type FixtureProgramField,
 } from "../support/materialProgramFixture";
+import { createTexModifierStates } from "../../src/materials/ue2/model/texModifierStates";
 
 const oceanRotatorId = "FX_E_T.WaterSurfaceShaderSet.ocn_rot";
 const constantColourId = "Synthetic.UnsetConstantColor";
@@ -36,7 +37,7 @@ const servedNullStruct = () => null;
 const explicitZeroStruct = (structName: string) => rawStruct(structName, zeroRotatorRawHex);
 
 function oceanContext(levelSeconds: number) {
-  return { levelSeconds, textureWidth: 256, textureHeight: 256, jitterStream: createRandomStream(1) };
+  return { levelSeconds, textureWidth: 256, textureHeight: 256, texModifierStates: createTexModifierStates(createRandomStream(1)) };
 }
 
 describe("struct fields the store serves as null at UE zero", () => {

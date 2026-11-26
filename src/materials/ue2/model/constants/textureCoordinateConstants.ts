@@ -6,7 +6,13 @@ const pannerForm = { translation: "1024 * frac(dir * t * PanRate / 1024), dir = 
 const rotatorEvidence = `Engine.dll 4dd2f63c UTexRotator::GetMatrix 0x105e0c00, FRotationMatrix 0x105263f0, UTexRotator::PostLoad 0x1034b6d0; Core.dll 9462f87a FMatrix::operator* 0x10111240, FGlobalMath 0x1014d330; ${skyTexRotatorReplay}`;
 const rotatorMatrixForm = "M = R(E) when UOffset = VOffset = 0, else (T(-u0, -v0) * R(E)) * T(u0, v0), u0 = f32(UOffset / USize), v0 = f32(VOffset / VSize); uv' = [u, v, 1, 0] * M";
 const rotatorModeOrdinals = { constantlyRotating: 1, oscillating: 2 } as const;
-const chainOrderEvidence = `D3DDrv.dll 05622dde 0x10011ca0 visits the outer modifier before its Material at +0x578 and accumulates identity (0x10007630) * current.GetMatrix(t) on the CPU path; ${texOscillatorTriggeredReplay}`;
+const oscillatorJitterState = { randomShift: 16, randomMask: 0x7fff, randomDivisor: 32767, rollThreshold: 1 } as const;
+const oscillatorJitterEvidence = "RM-48 actor-material-clock-rm48 132ac70d modifier-state.json c6c34c69: OT_Jitter keeps LastSu +0x5a8, LastSv +0x5ac, CurrentUJitter +0x5b0 and "
+  + "CurrentVJitter +0x5b4 on the UTexOscillator object, shared by every user; per axis S = f32(TimeSeconds * Rate), if LastS < 1.0 or S + 1.0 < LastSu then "
+  + "LastS = f32(floor(S) + Phase), and if S - LastS > 1.0 then CurrentJitter = f32(appFrand() * Amplitude) and LastS = f32(floor(S) + Phase), at most one roll per "
+  + "call; the V axis compares Sv + 1.0 with LastSu (Engine.dll 4dd2f63c 0x105df7f7 U, 0x105df9b5 V, 1.0 at 0x10852238); Core.dll 9462f87a appFrand 0x1012d800 is "
+  + "f32(((holdrand >> 16) & 0x7fff) / 32767.0) of the process CRT rand (32767.0 at 0x101d11b8); the fixed-function route RM-45 settles keeps this state";
+const chainOrderEvidence =`D3DDrv.dll 05622dde 0x10011ca0 visits the outer modifier before its Material at +0x578 and accumulates identity (0x10007630) * current.GetMatrix(t) on the CPU path; ${texOscillatorTriggeredReplay}`;
 
 export const TEXTURE_COORDINATE_CONSTANTS = {
   chainOrder: {
@@ -59,11 +65,19 @@ export const TEXTURE_COORDINATE_CONSTANTS = {
   },
   oscillatorForm: {
     id: "uv.oscillator",
-    value: "o = A * sin(w * frac(t * rate) + 2 * pi * phase), w = 2 * pi for Stretch, pi / 2 for StretchRepeat; Stretch u' = (u - k) * (1 + o) + k, k = UOffset / USize; Jitter draws A * (2u - 1) per update from tex-jitter",
-    provenance: `${materialNotes} uv.modifiers TexOscillator; lineage2js/src/materials/mesh-static-material/shader/shader-mesh-static.vs:407-444 (its constant Jitter is not followed); DB-2 decodes only OT_Pan and a zero-amplitude StretchRepeat, so Stretch, a nonzero StretchRepeat and Jitter stay open`,
+    value: "o = A * sin(w * frac(t * rate) + 2 * pi * phase), w = 2 * pi for Stretch, pi / 2 for StretchRepeat; Stretch u' = (u - k) * (1 + o) + k, k = UOffset / USize",
+    provenance: `${materialNotes} uv.modifiers TexOscillator; lineage2js/src/materials/mesh-static-material/shader/shader-mesh-static.vs:407-444; DB-2 decodes only OT_Pan and a zero-amplitude StretchRepeat, so Stretch and a nonzero StretchRepeat stay open`,
     status: "unconfirmed",
     interludeEvidence: null,
-    runtimeDefault: "o = A * sin(w * frac(t * rate) + 2 * pi * phase), w = 2 * pi for Stretch, pi / 2 for StretchRepeat; Stretch u' = (u - k) * (1 + o) + k, k = UOffset / USize; Jitter draws A * (2u - 1) per update from tex-jitter",
+    runtimeDefault: "o = A * sin(w * frac(t * rate) + 2 * pi * phase), w = 2 * pi for Stretch, pi / 2 for StretchRepeat; Stretch u' = (u - k) * (1 + o) + k, k = UOffset / USize",
+  },
+  oscillatorJitterState: {
+    id: "uv.oscillator-jitter-state",
+    value: oscillatorJitterState,
+    provenance: oscillatorJitterEvidence,
+    status: "confirmed-interlude",
+    interludeEvidence: oscillatorJitterEvidence,
+    runtimeDefault: oscillatorJitterState,
   },
   triggeredOscillatorWindow: {
     id: "uv.triggered-oscillator-window",
