@@ -104,6 +104,7 @@ export function attachNativeSliceWorldSheet(section: DevSection, context: Native
   const { timeOfDay, sky, skyFailure, section: worldSection } = context.world;
   attachTimeOfDayGroup(section, { timeOfDay, adapter: context.adapter,
     skyEnvironmentColours: sky ? () => sky.inspection().environmentColours : null, skyAbsentReason: skyFailure === null ? "sky-not-staged" : "sky-failed",
+    celestial: sky ? () => sky.inspection().celestial : null,
     tileLighting: () => worldSection?.inspection().lighting ?? { gap: worldSection ? "tile-lighting-absent" : "world-section-absent" } });
   attachDisplayGammaGroup(section, context.displayGamma, tools);
   const flameSheet = attachFlameGroup(section, context, tools);

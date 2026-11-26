@@ -7,6 +7,9 @@ import { ENVIRONMENT_ENGINE_CONSTANTS } from "../environment/model/nativeEnviron
 import { redSkyChangeRequest, ssqInfoChangeRequest, type ChangeEnvironmentRequest } from "../environment/model/nativeEnvironmentManager";
 import { actorLightingProfileFieldsUnstagedReason } from "../scene/world/lighting/skinnedActorLightingProfile";
 import type { SkyEnvironmentColourInspection } from "../scene/world/skyEnvironmentColours";
+import type { CelestialBillboardInspection, NativeCelestialInspection } from "../scene/world/nativeCelestialBillboards";
+import type { SunLensFlarePassInspection } from "../scene/world/sunLensFlareInspection";
+import type { Vector3 } from "../shared/math/vector3";
 import type { SkyEnvironmentBinding } from "../environment/parseNativeTimeTables";
 import { celestialRosterWithoutActors, type RunningWorldTimeOfDay, type WorldTimeOfDay } from "../scene/world/worldTimeOfDay";
 import { hourlyLightingVariables, type TileLightingReading } from "./hourlyLightingVariables";
@@ -16,10 +19,15 @@ export interface TimeOfDayGroupContext {
   readonly adapter: Pick<GameWorldAdapter, "dispatch">;
   readonly skyEnvironmentColours: (() => readonly SkyEnvironmentColourInspection[]) | null;
   readonly skyAbsentReason: string;
+  readonly celestial: (() => NativeCelestialInspection | null) | null;
   readonly tileLighting: () => TileLightingReading;
 }
 
 const dayNightReport = "DB-4 day-night-cycle.json fe5de165";
+const celestialTickReport = "DB-10 environment-transition-db10/celestial native-fixtures.json c98ba97a; centre skylevel.SkyZoneInfo0, DB-32 shared-sky-selection-db32 b950cb43";
+const billboardReport = "DB-30 celestial-billboards-db30 69f6e03a; sun colour DB-31 env-color-getters-db31 5eaa51fd";
+const lensFlareReport = "DB-33 sun-lens-flare-db33 0b5ab93d; computed and inspected, not submitted until DB-34";
+const celestialUnstagedReason = "celestial-actors-unstaged";
 const minutesPerHour = 60;
 const float32SignificantDigits = 9;
 const authoredSkyChannelOrderGap = "authored-sky-channel-order-unresolved";
@@ -28,7 +36,7 @@ const { dayPartBounds, hoursPerDay, transitionFieldOffsets, worldFreezeFlag } = 
 export const timeOfDayLightingHint = "Terrain vertex colour, static mesh visibility and ambient, and actor ambient follow the hour under Hourly lighting. "
   + `The terrain final colour is ${terrainDrawnComposition.status} (${terrainDrawnComposition.path}), the static mesh final colour is ${staticMeshDrawnComposition.status} `
   + `(${staticMeshDrawnComposition.path}), and actors use the RM-49 skinning shader and draw unlit under ${actorLightingProfileFieldsUnstagedReason}. `
-  + "Sun and moon have no Babylon applier (environment-lighting-composition-unresolved).";
+  + "The sun and moon billboards draw in the shared sky (sun.billboard, moon.billboards); the sun lens flare is computed but not drawn (sun-lens-flare-trace-unresolved).";
 
 const environmentTypeLabel = (environmentType: number) => `EnvType ${environmentType}`;
 const rgbText = (rgb: RgbBytes) => rgb.join(", ");
@@ -137,10 +145,97 @@ export function timeOfDayVariables(timeOfDay: RunningWorldTimeOfDay, context: Ti
       "ShadowTick hour step or old type != target type; the relight routine is relight-routine-unresolved"),
     ...timeOfDay.skyBindings.map(binding => skyColourVariable(binding, context, timeOfDay)),
     nativeVariable("sun.theta", () => String(timeOfDay.celestial(celestialRosterWithoutActors).sunTheta), "f32 radians",
-      "GetSunModifierInfo; no Babylon sun applier (environment-lighting-composition-unresolved)"),
+      "GetSunModifierInfo, the angle ANSun::Tick turns into sun.location"),
     nativeVariable("moon.theta", () => String(timeOfDay.celestial(celestialRosterWithoutActors).moonTheta), "f32 radians",
-      "GetMoonModifierInfo; no Babylon moon applier (environment-lighting-composition-unresolved)"),
+      "GetMoonModifierInfo, the angle ANMoon::Tick turns into moon.location"),
     scaleVariable("moonScale", () => timeOfDay.celestial(celestialRosterWithoutActors).moonScale, "GetMoonScale 0x105158b0: the target type MoonScale table when settled, the old type at the start to the target type at the end in a transition; a read past the table is not clamped"),
+    ...celestialVariables(context),
+  ];
+}
+
+const vectorText = ({ x, y, z }: Vector3) => [x, y, z].map(float32Text).join(", ");
+const argbText = (argb: number | null) => (argb === null ? "none" : `0x${argb.toString(16).padStart(8, "0")}`);
+
+interface CelestialReading { readonly text: string; readonly native: boolean }
+
+function celestialVariable(name: string, values: string, source: string, context: TimeOfDayGroupContext,
+  read: (celestial: NativeCelestialInspection) => CelestialReading): VariableInfo {
+  const reading = (): CelestialReading => {
+    const celestial = context.celestial?.() ?? null;
+    return celestial === null ? { text: context.celestial === null ? context.skyAbsentReason : celestialUnstagedReason, native: false } : read(celestial);
+  };
+  return { name, values, source, value: () => reading().text, get status() { return reading().native ? "native" : "unverified"; } };
+}
+
+function bodyBillboards(celestial: NativeCelestialInspection, body: CelestialBillboardInspection["body"]): readonly CelestialBillboardInspection[] {
+  return celestial.billboards.filter(entry => entry.body === body);
+}
+
+function perActor(entries: readonly CelestialBillboardInspection[], text: (entry: CelestialBillboardInspection) => string): string {
+  return entries.length === 0 ? "none staged" : entries.map(entry => `${entry.actor} ${text(entry)}`).join(" | ");
+}
+
+function managerVectorReading(celestial: NativeCelestialInspection, body: CelestialBillboardInspection["body"]): CelestialReading {
+  const writer = bodyBillboards(celestial, body).at(-1);
+  if (writer === undefined) return { text: "none staged", native: false };
+  return { text: `${vectorText(writer.managerDirection)} (last shared writer ${writer.actor}; ${celestial.managerDirectionReasons.join(", ")})`, native: false };
+}
+
+function billboardText(entry: CelestialBillboardInspection): string {
+  const rank = entry.queueRank === null ? "unranked" : `rank ${entry.queueRank}`;
+  const reasons = entry.reasons.length === 0 ? "" : ` (${entry.reasons.join(", ")})`;
+  if (entry.body === "sun") {
+    const sampleHour = entry.sunColourSampleHour === null ? "none" : float32Text(entry.sunColourSampleHour);
+    return `${entry.gate} · ARGB ${argbText(entry.diffuseArgb)} · sample hour ${sampleHour} · ${rank}${reasons}`;
+  }
+  const alpha = entry.colourModifierArgb === null ? "none" : String(entry.colourModifierArgb >>> 24);
+  return `type ${String(entry.environmentType)} ${entry.gate} · A ${alpha} · ${rank}${reasons}`;
+}
+
+function lensFlarePassText(pass: SunLensFlarePassInspection | undefined): string {
+  if (pass === undefined) return "sky not drawn";
+  const point = pass.canvasPoint === null ? "no canvas point" : `canvas ${pass.canvasPoint.map(float32Text).join(", ")}`;
+  return `${pass.verdict} · ${point} · ${pass.elements.length} elements · ${pass.reasons.join(", ")}`;
+}
+
+function drawScaleText(entry: CelestialBillboardInspection): string {
+  return entry.drawScale === null ? entry.reasons.join(", ") : float32Text(entry.drawScale);
+}
+
+function bodyReading(body: CelestialBillboardInspection["body"], text: (entry: CelestialBillboardInspection) => string) {
+  return (celestial: NativeCelestialInspection): CelestialReading =>
+    ({ text: perActor(bodyBillboards(celestial, body), text), native: bodyBillboards(celestial, body).length > 0 });
+}
+
+function lensFlareReading(pass: SunLensFlarePassInspection["pass"]) {
+  return (celestial: NativeCelestialInspection): CelestialReading => ({ text: lensFlarePassText(celestial.sunLensFlare.find(entry => entry.pass === pass)), native: false });
+}
+
+function celestialVariables(context: TimeOfDayGroupContext): VariableInfo[] {
+  const passValues = "verdict · canvas point · elements · reasons";
+  return [
+    celestialVariable("sun.location", "source x, y, z", `ANSun::Tick 0x105d7580: sky zone + RotateAngleAxis(orbit * Radius, SlopeSunAngle, X). ${celestialTickReport}`, context,
+      bodyReading("sun", entry => vectorText(entry.location))),
+    celestialVariable("moon.location", "source x, y, z per moon", `ANMoon::Tick 0x105d7b70, the same orbit with GetMoonModifierInfo. ${celestialTickReport}`, context,
+      bodyReading("moon", entry => vectorText(entry.location))),
+    celestialVariable("sun.rotation", "pitch, yaw, roll units", `ANSun::Tick Rotation(-q). ${celestialTickReport}`, context,
+      bodyReading("sun", entry => entry.rotation.join(", "))),
+    celestialVariable("sun.drawScale", "f32 | unresolved reason", `ANSun::Tick DrawScale = 8 * SunScale * GetSunScale(h). ${billboardReport}`, context,
+      bodyReading("sun", drawScaleText)),
+    celestialVariable("moon.drawScale", "f32 | unresolved reason", `ANMoon::Tick DrawScale = MoonScale * GetMoonScale(h). ${billboardReport}`, context,
+      bodyReading("moon", drawScaleText)),
+    celestialVariable("env.sunVector", "f32 x, y, z", `UL2NEnvManager +0x148 = -Normalize(q) from every ticked sun; a tile-local NSun0 can write last. ${celestialTickReport}`,
+      context, celestial => managerVectorReading(celestial, "sun")),
+    celestialVariable("env.moonVector", "f32 x, y, z", `UL2NEnvManager +0x154 = -Normalize(q) from every ticked moon; a tile-local NMoon0 can write last. ${celestialTickReport}`,
+      context, celestial => managerVectorReading(celestial, "moon")),
+    celestialVariable("sun.billboard", "gate · ARGB · sample hour · queue rank", `Sun drawer 0x10656c50 under the transient FB_Brighten FinalBlend. ${billboardReport}`, context,
+      bodyReading("sun", billboardText)),
+    celestialVariable("moon.billboards", "type · gate · A · queue rank per moon", `Moon drawer 0x10656160, ColorModifier 0xAAFFFFFF over FB_Brighten. ${billboardReport}`, context,
+      celestial => ({ ...bodyReading("moon", billboardText)(celestial), text: `${bodyReading("moon", billboardText)(celestial).text}; order ${celestial.orderBasis}` })),
+    celestialVariable("sunLensFlare.sky", passValues, `Lens pass 0x10657c00 in the sky scene with the skylevel.SkyZoneInfo0 slots. ${lensFlareReport}`, context,
+      lensFlareReading("sky")),
+    celestialVariable("sunLensFlare.root", passValues, `Lens pass 0x10657c00 in the root scene with the viewport tile sky zone slots. ${lensFlareReport}`, context,
+      lensFlareReading("root")),
   ];
 }
 

@@ -8,6 +8,7 @@ import { hourlyLightingVariables } from "../../src/runtime/hourlyLightingVariabl
 import { ENVIRONMENT_ENGINE_CONSTANTS } from "../../src/environment/model/nativeEnvironmentEngineConstants";
 import { redSkyChangeRequest, ssqInfoChangeRequest } from "../../src/environment/model/nativeEnvironmentManager";
 import type { SkyEnvironmentColourInspection } from "../../src/scene/world/skyEnvironmentColours";
+import type { CelestialBillboardInspection, NativeCelestialInspection } from "../../src/scene/world/nativeCelestialBillboards";
 import type { RunningWorldTimeOfDay, WorldTimeOfDay } from "../../src/scene/world/worldTimeOfDay";
 import type { WorldCommand } from "../../src/world/worldTypes";
 import { readDayNightFixtureRows } from "../support/dayNightFixtures";
@@ -22,6 +23,8 @@ const requiredVariableNames = [
   "env.sky.SkybackgroundColor", "env.sky.HazeRing_Final", "env.sky.Cloud_Final", "env.sky.StarField_Final01", "env.sky.StarField_Final02",
   "sun.theta", "moon.theta", "moonScale",
 ];
+const celestialVariableNames = ["sun.location", "moon.location", "sun.rotation", "sun.drawScale", "moon.drawScale", "env.sunVector", "env.moonVector",
+  "sun.billboard", "moon.billboards", "sunLensFlare.sky", "sunLensFlare.root"];
 
 let dom: MiniDom;
 const sheets: DevSheet[] = [];
@@ -55,7 +58,7 @@ function attachGroup(timeOfDay: WorldTimeOfDay, overrides: Partial<TimeOfDayGrou
   sheets.push(sheet);
   const dispatched: WorldCommand[] = [];
   const context: TimeOfDayGroupContext = { timeOfDay, adapter: { dispatch: vi.fn((command: WorldCommand) => { dispatched.push(command); }) },
-    skyEnvironmentColours: null, skyAbsentReason: "sky-not-staged", tileLighting: () => ({ gap: "world-section-absent" }), ...overrides };
+    skyEnvironmentColours: null, skyAbsentReason: "sky-not-staged", celestial: null, tileLighting: () => ({ gap: "world-section-absent" }), ...overrides };
   attachTimeOfDayGroup(section, context);
   const panel = section.element as unknown as FakeElement;
   const byTestId = (testId: string) => panel.querySelector(`[data-testid="${testId}"]`);
@@ -101,8 +104,12 @@ describe("time of day developer sheet group", () => {
     const timeOfDay = stoppedTimeOfDay();
     const { context } = attachGroup(timeOfDay);
     const variables = timeOfDayVariables(timeOfDay, context);
-    expect(variables.map(entry => entry.name)).toEqual(requiredVariableNames);
-    for (const entry of variables) expect(entry.source).toMatch(/DB-4 day-night-cycle\.json fe5de165/);
+    expect(variables.map(entry => entry.name)).toEqual([...requiredVariableNames, ...celestialVariableNames]);
+    for (const entry of variables.slice(0, requiredVariableNames.length)) expect(entry.source).toMatch(/DB-4 day-night-cycle\.json fe5de165/);
+    for (const entry of variables.slice(requiredVariableNames.length)) {
+      expect(entry.source).toMatch(/DB-10 .*c98ba97a|DB-30 .*69f6e03a|DB-33 .*0b5ab93d/);
+      expect({ value: entry.value(), status: entry.status }).toEqual({ value: "sky-not-staged", status: "unverified" });
+    }
     expect(variable(timeOfDay, context, "env.hour")).toMatchObject({ value: "12", status: "native" });
     expect(variable(timeOfDay, context, "env.hourSource")).toMatchObject({ value: "start-time", status: "native" });
     expect(variable(timeOfDay, context, "env.hourSource").source).toMatch(/^Env\.int StartTime until the serverGameMinutes world entry or a set-server-time sandbox command/);
@@ -130,6 +137,31 @@ describe("time of day developer sheet group", () => {
     expect(variable(timeOfDay, context, "env.dayPart").value).toBe("3");
     expect(variable(timeOfDay, context, "sun.theta").value).toBe(String(Math.fround((0 + 24 - 6) * Math.PI / 18 - Math.PI / 2)));
     expect(variable(timeOfDay, context, "moon.theta").value).toBe(String(Math.fround(-Math.PI / 2)));
+  });
+
+  it("shows the celestial ticks, billboards, manager vectors and the held lens flare from the sky inspection", () => {
+    const timeOfDay = stoppedTimeOfDay();
+    const billboard = (actor: string, body: "sun" | "moon", overrides: Partial<CelestialBillboardInspection>): CelestialBillboardInspection => ({ actor, body,
+      skin: `${actor}.Skin`, environmentType: body === "moon" ? 0 : null, materialStatus: "compiled", location: { x: -25.31640625, y: 264435.34375, z: 24536.03125 },
+      rotation: [0, 32768, 0], managerDirection: { x: 1, y: 0, z: 0 }, drawScale: 16, gate: "drawn", diffuseArgb: 0xff000000, colourModifierArgb: null,
+      sunColourSampleHour: null, queueRank: 4, reasons: [], ...overrides });
+    const inspection: NativeCelestialInspection = { orderBasis: "level order", managerDirectionReasons: ["celestial-tile-local-tick-unstaged"],
+      billboards: [billboard("skylevel.NSun0", "sun", {}), billboard("skylevel.NMoon0", "moon", { diffuseArgb: 0xffffffff, colourModifierArgb: 0xffffffff, queueRank: 5 }),
+        billboard("skylevel.NMoon3", "moon", { gate: "hour-or-environment-type", queueRank: null, managerDirection: { x: 0, y: 1, z: 0 } })],
+      sunLensFlare: [{ pass: "sky", verdict: "trace-unresolved", canvasPoint: [400.5, 300.5], elements: [], reasons: ["sun-lens-flare-trace-unresolved"] },
+        { pass: "root", verdict: "slots-unresolved", canvasPoint: null, elements: [], reasons: ["sun-lens-flare-tile-sky-zone-unresolved"] }] };
+    const { context } = attachGroup(timeOfDay, { celestial: () => inspection });
+    expect(variable(timeOfDay, context, "sun.location")).toMatchObject({ value: "skylevel.NSun0 -25.316406, 264435.34, 24536.031", status: "native" });
+    expect(variable(timeOfDay, context, "sun.billboard").value).toBe("skylevel.NSun0 drawn · ARGB 0xff000000 · sample hour none · rank 4");
+    expect(variable(timeOfDay, context, "moon.billboards").value).toBe("skylevel.NMoon0 type 0 drawn · A 255 · rank 5 | skylevel.NMoon3 type 0 "
+      + "hour-or-environment-type · A none · unranked; order level order");
+    expect(variable(timeOfDay, context, "env.moonVector")).toMatchObject({ value: "0, 1, 0 (last shared writer skylevel.NMoon3; celestial-tile-local-tick-unstaged)",
+      status: "unverified" });
+    expect(variable(timeOfDay, context, "sunLensFlare.sky")).toMatchObject({ value: "trace-unresolved · canvas 400.5, 300.5 · 0 elements · sun-lens-flare-trace-unresolved",
+      status: "unverified" });
+    expect(variable(timeOfDay, context, "sunLensFlare.root").value).toBe("slots-unresolved · no canvas point · 0 elements · sun-lens-flare-tile-sky-zone-unresolved");
+    const unstaged = attachGroup(timeOfDay, { celestial: () => null });
+    expect(variable(timeOfDay, unstaged.context, "sun.location")).toMatchObject({ value: "celestial-actors-unstaged", status: "unverified" });
   });
 
   it("reports an unwritten sky colour with the reason and the model colour, and a written one as native", () => {
