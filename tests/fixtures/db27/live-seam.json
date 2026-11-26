@@ -1,0 +1,334 @@
+{
+  "method": "External query plus ReadProcessMemory. Two matched root-scene records, each bracketed by equivalent root fields and the same viewport time. No instruction trace.",
+  "identity": {
+    "pid": "0x0000e7c4",
+    "creationFileTime": "0x1dd7d87f869e51c",
+    "image": "C:\\Users\\rolan\\.claude-scratch\\l2-skill-effects-01a1d1b7\\db26\\client\\system\\L2.bin",
+    "hwnd": "0x00e317d8",
+    "thread": "0x000064d0",
+    "x86Teb": "0x0036a000",
+    "stack": [
+      "0x0012f000",
+      "0x001b0000"
+    ],
+    "engineBase": "0x02570000",
+    "coreBase": "0x10100000",
+    "sha256": {
+      "Engine.dll": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+      "Core.dll": "9462f87a5e77d21865e2e00264efd44df25feb47aa78f8a72e9cf66ce4e919bf",
+      "D3DDrv.dll": "05622ddea5d96aec5618bc1ae064af9d27d83178f78d9631b5448377502e1323",
+      "l2.ini": "9881523b2145bb9f8cf08fed731cc7ed69bbbf59519f28313df335d1ab0d958c",
+      "Option.ini": "d82601edaaa6aadcd1f103ba942a574529a0d8e5860a9e0b2edc827a35d1f5fb"
+    }
+  },
+  "samples": [
+    {
+      "publishedAt": "0x049b80d8",
+      "publishedScene": "0x001aef5c",
+      "viewActorXLevel": "0x146b5000",
+      "fogSelector": {
+        "latchAddress": "0x03021ee0",
+        "latch": "0x00000000",
+        "controllerFlagsAddress": "0x12770a90",
+        "controllerFlags": "0x00000000"
+      },
+      "scene": "0x001aef5c",
+      "vtable": "0x02ac8df4",
+      "parent": "0x00000000",
+      "viewport": "0x049b7f80",
+      "viewport160": "0x00000000",
+      "viewportTimeAddress": "0x049b80c4",
+      "viewportTimeBits": "0x41060ebb7c328086",
+      "engine": "0x04a2cb00",
+      "main": {
+        "p": "0x146b5000",
+        "name": "20_21.myLevel",
+        "model": {
+          "p": "0x1dff0800",
+          "name": "20_21.Model327"
+        },
+        "loadFinished11d0": "0x00000001",
+        "added11d4": "0x00000001"
+      },
+      "skyLevel": {
+        "p": "0x04787800",
+        "name": "SkyLevel.myLevel"
+      },
+      "skyModel": {
+        "p": "0x047ce000",
+        "name": "SkyLevel.Model29"
+      },
+      "sceneLevel": "0x146b5000",
+      "sceneModel": {
+        "p": "0x1dff0800",
+        "name": "20_21.Model327"
+      },
+      "sceneActor": "0x12770000",
+      "cameraXYZ": [
+        "0x462f5783",
+        "0x47bff212",
+        "0xc552d18e"
+      ],
+      "cameraRotation": [
+        "0xfffff574",
+        "0x0000142e",
+        "0x00000000"
+      ],
+      "fovBits": "0x42480000",
+      "scenePawnXYZ": [
+        "0x46320000",
+        "0x47c02000",
+        "0xc55604af"
+      ],
+      "zoneNumberAddress": "0x001af134",
+      "zoneNumber": "0x00000001",
+      "zoneSlot": "0x1dff0950",
+      "zoneActor": {
+        "p": "0x100fd200",
+        "name": "20_21.ZoneInfo40"
+      },
+      "zoneFlags": "0x0000000e",
+      "zoneColour": "0x0074705f",
+      "controller": {
+        "p": "0x12770000",
+        "name": "20_21.CustomPlayerController4",
+        "xyz": [
+          "0x462f5783",
+          "0x47bff212",
+          "0xc552d18e"
+        ],
+        "rotation": [
+          "0xfffff574",
+          "0x0000142e",
+          "0x00000000"
+        ],
+        "xLevel": {
+          "p": "0x146b5000",
+          "name": "20_21.myLevel"
+        },
+        "cachedLevel": {
+          "p": "0x00000000",
+          "name": null
+        }
+      },
+      "pawn": {
+        "p": "0x294e7000",
+        "name": "20_21.MFighter0",
+        "xyz": [
+          "0x46320000",
+          "0x47c02000",
+          "0xc55604af"
+        ],
+        "rotation": [
+          "0x00000000",
+          "0x00000000",
+          "0x00000000"
+        ],
+        "xLevel": {
+          "p": "0x146b5000",
+          "name": "20_21.myLevel"
+        },
+        "cachedLevel": {
+          "p": "0x146b5000",
+          "name": "20_21.myLevel"
+        }
+      },
+      "tileSlots": {
+        "20_20": {
+          "address": "0x02ecb6a0",
+          "level": {
+            "p": "0x2134dc00",
+            "name": "20_20.myLevel",
+            "model": {
+              "p": "0x211ad000",
+              "name": "20_20.Model798"
+            },
+            "loadFinished11d0": "0x00000001",
+            "added11d4": "0x00000001"
+          }
+        },
+        "20_21": {
+          "address": "0x02ecb6a4",
+          "level": {
+            "p": "0x146b5000",
+            "name": "20_21.myLevel",
+            "model": {
+              "p": "0x1dff0800",
+              "name": "20_21.Model327"
+            },
+            "loadFinished11d0": "0x00000001",
+            "added11d4": "0x00000001"
+          }
+        }
+      },
+      "globals": {
+        "GL2SharedSky": {
+          "address": "0x1023f9d4",
+          "value": "0x00000001"
+        },
+        "GIsL2Seamless": {
+          "address": "0x1023f92c",
+          "value": "0x00000001"
+        },
+        "GIsEditor": {
+          "address": "0x1023e8c4",
+          "value": "0x00000000"
+        }
+      }
+    },
+    {
+      "publishedAt": "0x049b80d8",
+      "publishedScene": "0x001aef5c",
+      "viewActorXLevel": "0x146b5000",
+      "fogSelector": {
+        "latchAddress": "0x03021ee0",
+        "latch": "0x00000000",
+        "controllerFlagsAddress": "0x12770a90",
+        "controllerFlags": "0x00000000"
+      },
+      "scene": "0x001aef5c",
+      "vtable": "0x02ac8df4",
+      "parent": "0x00000000",
+      "viewport": "0x049b7f80",
+      "viewport160": "0x00000000",
+      "viewportTimeAddress": "0x049b80c4",
+      "viewportTimeBits": "0x41060ebb85966a3a",
+      "engine": "0x04a2cb00",
+      "main": {
+        "p": "0x146b5000",
+        "name": "20_21.myLevel",
+        "model": {
+          "p": "0x1dff0800",
+          "name": "20_21.Model327"
+        },
+        "loadFinished11d0": "0x00000001",
+        "added11d4": "0x00000001"
+      },
+      "skyLevel": {
+        "p": "0x04787800",
+        "name": "SkyLevel.myLevel"
+      },
+      "skyModel": {
+        "p": "0x047ce000",
+        "name": "SkyLevel.Model29"
+      },
+      "sceneLevel": "0x146b5000",
+      "sceneModel": {
+        "p": "0x1dff0800",
+        "name": "20_21.Model327"
+      },
+      "sceneActor": "0x12770000",
+      "cameraXYZ": [
+        "0x462f5783",
+        "0x47bff212",
+        "0xc552d18e"
+      ],
+      "cameraRotation": [
+        "0xfffff574",
+        "0x0000142e",
+        "0x00000000"
+      ],
+      "fovBits": "0x42480000",
+      "scenePawnXYZ": [
+        "0x46320000",
+        "0x47c02000",
+        "0xc55604af"
+      ],
+      "zoneNumberAddress": "0x001af134",
+      "zoneNumber": "0x00000001",
+      "zoneSlot": "0x1dff0950",
+      "zoneActor": {
+        "p": "0x100fd200",
+        "name": "20_21.ZoneInfo40"
+      },
+      "zoneFlags": "0x0000000e",
+      "zoneColour": "0x0074705f",
+      "controller": {
+        "p": "0x12770000",
+        "name": "20_21.CustomPlayerController4",
+        "xyz": [
+          "0x462f5783",
+          "0x47bff212",
+          "0xc552d18e"
+        ],
+        "rotation": [
+          "0xfffff574",
+          "0x0000142e",
+          "0x00000000"
+        ],
+        "xLevel": {
+          "p": "0x146b5000",
+          "name": "20_21.myLevel"
+        },
+        "cachedLevel": {
+          "p": "0x00000000",
+          "name": null
+        }
+      },
+      "pawn": {
+        "p": "0x294e7000",
+        "name": "20_21.MFighter0",
+        "xyz": [
+          "0x46320000",
+          "0x47c02000",
+          "0xc55604af"
+        ],
+        "rotation": [
+          "0x00000000",
+          "0x00000000",
+          "0x00000000"
+        ],
+        "xLevel": {
+          "p": "0x146b5000",
+          "name": "20_21.myLevel"
+        },
+        "cachedLevel": {
+          "p": "0x146b5000",
+          "name": "20_21.myLevel"
+        }
+      },
+      "tileSlots": {
+        "20_20": {
+          "address": "0x02ecb6a0",
+          "level": {
+            "p": "0x2134dc00",
+            "name": "20_20.myLevel",
+            "model": {
+              "p": "0x211ad000",
+              "name": "20_20.Model798"
+            },
+            "loadFinished11d0": "0x00000001",
+            "added11d4": "0x00000001"
+          }
+        },
+        "20_21": {
+          "address": "0x02ecb6a4",
+          "level": {
+            "p": "0x146b5000",
+            "name": "20_21.myLevel",
+            "model": {
+              "p": "0x1dff0800",
+              "name": "20_21.Model327"
+            },
+            "loadFinished11d0": "0x00000001",
+            "added11d4": "0x00000001"
+          }
+        }
+      },
+      "globals": {
+        "GL2SharedSky": {
+          "address": "0x1023f9d4",
+          "value": "0x00000001"
+        },
+        "GIsL2Seamless": {
+          "address": "0x1023f92c",
+          "value": "0x00000001"
+        },
+        "GIsEditor": {
+          "address": "0x1023e8c4",
+          "value": "0x00000000"
+        }
+      }
+    }
+  ]
+}

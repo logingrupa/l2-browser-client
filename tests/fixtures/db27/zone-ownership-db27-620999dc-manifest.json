@@ -1,0 +1,88 @@
+{
+  "commit": "620999dc022e8604f67874e815e26b885ea2980a",
+  "files": [
+    {
+      "file": "db27.md",
+      "sha256": "1f929bb55452f4135d78d94cf6add8763b9cef4c52fc450f56a3611efae660c0",
+      "bytes": 6843
+    },
+    {
+      "file": "camera-path.json",
+      "sha256": "1f6097bfed0d426b67134e19b3a8c703da34f0b3d64f3840bcf9905e70b14c02",
+      "bytes": 25512
+    },
+    {
+      "file": "tile-index.json",
+      "sha256": "a461b016950a2d01a2e30d82fdaac79a65943cd824f6a584aa72b6def76cc57b",
+      "bytes": 199777
+    },
+    {
+      "file": "verify-index.py",
+      "sha256": "be9f56a4ee2618c9096c416fa92ba582610495cb95d9c5d4b53e5774fd1b33e7",
+      "bytes": 53275
+    },
+    {
+      "file": "verify-path.py",
+      "sha256": "3c3dfe450642922a35991707dbcb78c017a1b01189c0fd4ed598f306997432e6",
+      "bytes": 6355
+    },
+    {
+      "file": "live-seam.json",
+      "sha256": "da389f1eb5e5d3b737431e223ec05b3b048893d5bf7e74a73cec5a900ad098d4",
+      "bytes": 9061
+    },
+    {
+      "file": "sample-root.py",
+      "sha256": "35924924acf2e9253878171fe685fca87433e393034104136ce4df1fd95b0ea2",
+      "bytes": 10786
+    },
+    {
+      "file": "verify-root.py",
+      "sha256": "ab96081f84e90363ac17b4fd48e4f1a6145fc56f763230961cd26fd43384c57c",
+      "bytes": 4004
+    },
+    {
+      "file": "model-replay.json",
+      "sha256": "35c2fd7c8442743f7e2c1398c2a91db6ec58bbc05d645e94310e5aba58533ba1",
+      "bytes": 4942
+    },
+    {
+      "file": "verify-models.py",
+      "sha256": "e4bd6418532828c3d300a5d2710a55427223f226f00c6ec567b25b1461eb6c89",
+      "bytes": 5364
+    },
+    {
+      "file": "package-reader.py",
+      "sha256": "2bc6939088ec837ace36b587c4be34b9d99064cb02ae37a005500ddbf320d49b",
+      "bytes": 88522
+    }
+  ],
+  "dependencies": {
+    "python": "3.11.9",
+    "unicorn": "2.1.4",
+    "pefile": "2024.8.26",
+    "capstone": "5.0.7",
+    "reader": "vendored package-reader.py",
+    "readerSha256": "2bc6939088ec837ace36b587c4be34b9d99064cb02ae37a005500ddbf320d49b"
+  },
+  "inputs": {
+    "profile": {
+      "Engine.dll": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+      "Core.dll": "9462f87a5e77d21865e2e00264efd44df25feb47aa78f8a72e9cf66ce4e919bf",
+      "D3DDrv.dll": "05622ddea5d96aec5618bc1ae064af9d27d83178f78d9631b5448377502e1323",
+      "l2.ini": "9881523b2145bb9f8cf08fed731cc7ed69bbbf59519f28313df335d1ab0d958c",
+      "Option.ini": "d82601edaaa6aadcd1f103ba942a574529a0d8e5860a9e0b2edc827a35d1f5fb"
+    },
+    "Engine.u": "9b04ff5cb4258e84dfa8efbdd85d9121f3bdcb5822a9a21ca69d200d05a69761",
+    "stockMaps": {
+      "20_20": "1beddad24c10a35a1b2e9151727a85158e3e01992299a6671de876645eb1f1e4",
+      "20_21": "e123be27672ce30235829fc09a3da0aa381e7be14add0fe30ce15f1dd4379f93"
+    }
+  },
+  "evidence": {
+    "live-seam.json": "two snapshots from the existing authenticated private-realm client",
+    "camera-path.json": "static stock binary analysis",
+    "tile-index.json": "executed stock instructions, controlled scalar fixtures",
+    "model-replay.json": "stock BSPs at the live binary32 camera position"
+  }
+}

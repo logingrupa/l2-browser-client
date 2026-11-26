@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  footprintDistanceMetres, neighbouringTileIds, planWorldResidency, residencyDrawLimitRules, validateWorldResidencySettings, WorldResidencyError,
+  footprintDistanceMetres, neighbouringTileIds, planWorldResidency, residencyDrawLimitRules, tileIdOfGrid, validateWorldResidencySettings, WorldResidencyError,
   worldResidencySettingsForChunkEdge, type WorldResidencyChunk, type WorldResidencySettings,
 } from "../../src/scene/world/worldResidencyRing";
 
@@ -95,5 +95,9 @@ describe("neighbouring tile ids", () => {
     expect(neighbouringTileIds("00_10")).toEqual(["00_09", "00_11", "01_09", "01_10", "01_11"]);
     expect(neighbouringTileIds("99_99")).toEqual(["98_98", "98_99", "99_98"]);
     for (const malformed of ["2021", "20_2", "../20_21", "20_21 "]) expect(() => neighbouringTileIds(malformed)).toThrow(WorldResidencyError);
+  });
+
+  it("formats a grid column and row as the two-digit XX_YY tile id", () => {
+    expect([tileIdOfGrid(20, 21), tileIdOfGrid(0, 9), tileIdOfGrid(99, 99)]).toEqual(["20_21", "00_09", "99_99"]);
   });
 });

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { decodeFogInfos, type DecodedFogInfo } from "../../src/scene/world/lighting/tileFogInfoRecords";
 import type { TileLightingRecords } from "../../src/scene/world/lighting/tileLightingRecords";
-import { buildViewFogScene, type ViewFogTileRole } from "../../src/scene/world/viewFogScene";
+import { buildViewFogScene, type ViewFogTileRegistration, type ViewFogTileRole } from "../../src/scene/world/viewFogScene";
 import { decodedFogWorkedCaseRecords, fogWorkedCaseTileRecords } from "../support/fogWorkedCaseFixture";
 import { fogInfo9236Record } from "../support/tileLightingFixture";
 
@@ -28,37 +28,50 @@ function fogInfoAt(exportIndex: number, levelActorSlot: number | null, authoredF
   return decoded!;
 }
 
-function tileOf(tileId: string, fogInfos: readonly DecodedFogInfo[], role: ViewFogTileRole = "view-tile") {
+function tileOf(tileId: string, fogInfos: readonly DecodedFogInfo[], role: ViewFogTileRole = "view-tile"): ViewFogTileRegistration {
   return { tileId, role, records: { ...emptyRecords, fogInfos }, visibility: null };
 }
+
+const fogInfoListOf = (tiles: readonly ViewFogTileRegistration[], controllerLevelTileId = "20_21") => buildViewFogScene(tiles).fogInfoListFor(controllerLevelTileId);
 
 const exportIndicesOf = (order: readonly { readonly exportIndex: number }[]) => order.map(entry => entry.exportIndex);
 
 describe("scene view fog tick order inside a level (DB-25 Q6)", () => {
   it("lists each tile's L2FogInfo actors by Level Actors slot, not export order, and leaves out an actor the Actors array does not list", () => {
-    const scene = buildViewFogScene([tileOf("20_21", [fogInfoAt(10, 7), fogInfoAt(11, 3), fogInfoAt(12, null), fogInfoAt(13, 5)]),
+    const fogInfoList = fogInfoListOf([tileOf("20_21", [fogInfoAt(10, 7), fogInfoAt(11, 3), fogInfoAt(12, null), fogInfoAt(13, 5)]),
       tileOf("20_20", [fogInfoAt(20, 9), fogInfoAt(21, 1)], "resident-tile")]);
-    expect(scene.listOrder).toEqual([{ tileId: "20_21", exportIndex: 11 }, { tileId: "20_21", exportIndex: 13 }, { tileId: "20_21", exportIndex: 10 },
+    expect(fogInfoList.listOrder).toEqual([{ tileId: "20_21", exportIndex: 11 }, { tileId: "20_21", exportIndex: 13 }, { tileId: "20_21", exportIndex: 10 },
       { tileId: "20_20", exportIndex: 21 }, { tileId: "20_20", exportIndex: 20 }]);
-    expect(scene.localList.fogInfos.map(fogInfo => fogInfo.exportIndex)).toEqual([11, 13, 10, 21, 20]);
+    expect(fogInfoList.localList.fogInfos.map(fogInfo => fogInfo.exportIndex)).toEqual([11, 13, 10, 21, 20]);
   });
 
   it("skips the unresolved reason of an actor the Actors array does not list, because it never ticks", () => {
     const unlisted: DecodedFogInfo = { exportIndex: 30, levelActorSlot: null, tickFlags: null, record: null, unresolvedReason: "lighting-fog-info-unresolved:30:FogRange3" };
     const listed: DecodedFogInfo = { exportIndex: 31, levelActorSlot: 2, tickFlags: null, record: null, unresolvedReason: "lighting-fog-info-unresolved:31:FogRange3" };
-    expect(buildViewFogScene([tileOf("20_21", [unlisted, listed])]).unresolvedFogInfoReasons).toEqual(["lighting-fog-info-unresolved:31:FogRange3"]);
+    expect(fogInfoListOf([tileOf("20_21", [unlisted, listed])]).unresolvedFogInfoReasons).toEqual(["lighting-fog-info-unresolved:31:FogRange3"]);
   });
 
-  it("leaves out a view level actor with bStatic, bDeleteMe or no L2NeedTick, as the root Actors walk does", () => {
-    const scene = buildViewFogScene([tileOf("20_21", [fogInfoAt(40, 1), fogInfoAt(41, 2, { bStatic: true }), fogInfoAt(42, 3, { bDeleteMe: true }),
+  it("leaves out a controller level actor with bStatic, bDeleteMe or no L2NeedTick, as the root Actors walk does", () => {
+    const fogInfoList = fogInfoListOf([tileOf("20_21", [fogInfoAt(40, 1), fogInfoAt(41, 2, { bStatic: true }), fogInfoAt(42, 3, { bDeleteMe: true }),
       fogInfoAt(43, 4, { L2NeedTick: false })])]);
-    expect(exportIndicesOf(scene.listOrder)).toEqual([40]);
+    expect(exportIndicesOf(fogInfoList.listOrder)).toEqual([40]);
   });
 
   it("keeps a resident level actor without L2NeedTick, since the neighbour walk tests only bStatic and bDeleteMe", () => {
-    const scene = buildViewFogScene([tileOf("20_21", []), tileOf("20_20", [fogInfoAt(50, 1, { L2NeedTick: false }), fogInfoAt(51, 2, { bStatic: true }),
+    const fogInfoList = fogInfoListOf([tileOf("20_21", []), tileOf("20_20", [fogInfoAt(50, 1, { L2NeedTick: false }), fogInfoAt(51, 2, { bStatic: true }),
       fogInfoAt(52, 3, { bDeleteMe: true })], "resident-tile")]);
-    expect(exportIndicesOf(scene.listOrder)).toEqual([50]);
+    expect(exportIndicesOf(fogInfoList.listOrder)).toEqual([50]);
+  });
+
+  it("orders and filters by the controller level tile, not by the registration role, and flags the resident order once two tiles tick an actor", () => {
+    const tiles = [tileOf("20_20", [fogInfoAt(60, 1), fogInfoAt(61, 2, { L2NeedTick: false })]),
+      tileOf("20_21", [fogInfoAt(70, 1), fogInfoAt(71, 2, { L2NeedTick: false })], "resident-tile")];
+    const scene = buildViewFogScene(tiles);
+    expect(exportIndicesOf(scene.fogInfoListFor("20_21").listOrder)).toEqual([70, 60, 61]);
+    expect(exportIndicesOf(scene.fogInfoListFor("20_20").listOrder)).toEqual([60, 70, 71]);
+    expect(scene.fogInfoListFor("20_21")).toBe(scene.fogInfoListFor("20_21"));
+    expect(scene.fogInfoListFor("20_21").residentLevelOrderUnproven).toBe(true);
+    expect(fogInfoListOf([tiles[0]!, tileOf("20_21", [], "resident-tile")]).residentLevelOrderUnproven).toBe(false);
   });
 
   it("names an unresolved tick flag and refuses one that is not a boolean", () => {
@@ -72,7 +85,7 @@ describe("scene view fog tick order inside a level (DB-25 Q6)", () => {
     expect(db25.source.files["fog-manager.json"]).toBe("a8268b096a6d000767b66f2f7eb860f015128f9f26c8c047896a11406c0d17c0");
     const records = decodedFogWorkedCaseRecords(fogWorkedCaseTileRecords("20_21"));
     const tickOrder = db25.levelActorSlots["20_21"]!.map(entry => entry.exportIndex);
-    const listed = exportIndicesOf(buildViewFogScene([tileOf("20_21", records.fogInfos)]).listOrder);
+    const listed = exportIndicesOf(fogInfoListOf([tileOf("20_21", records.fogInfos)]).listOrder);
     expect(listed).toHaveLength(88);
     expect(listed).toEqual(tickOrder);
     const exportOrder = records.fogInfos.map(fogInfo => fogInfo.exportIndex);

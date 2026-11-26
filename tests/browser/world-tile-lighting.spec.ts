@@ -50,7 +50,7 @@ interface LightingInspection {
   readonly sections?: readonly LightingSection[];
   readonly textureSlots?: readonly { readonly texture: number; readonly childCount: number; readonly sunAffectedSlot: number | null }[];
   readonly hourly?: HourlyLightingReading;
-  readonly cameraEnvironment?: { readonly cameraZone: number; readonly fog: FogReading; readonly gaps: readonly string[]; readonly route: string;
+  readonly cameraEnvironment?: { readonly rootLevelTileId: string | null; readonly dryFogLevelTileId: string | null; readonly cameraZone: number; readonly fog: FogReading; readonly gaps: readonly string[]; readonly route: string;
     readonly rootVolume: { readonly tileId: string; readonly exportIndex: number | string; readonly priority: number } | null;
     readonly skyFog: { readonly route: string | null; readonly fog: FogReading } };
 }
@@ -188,6 +188,10 @@ async function openTileAndReadLighting(page: Page, screenshotName: string) {
   const world = await worldInspection(page) as WorldInspection, inspection = world.lighting!;
   if (inspection.gap !== null) throw new Error(`tile ${tileId} has no bound lighting: ${inspection.gap}`);
   expect(inspection.cameraEnvironment!.cameraZone).toBe(world.bspVisibility!.cameraZone);
+  expect(inspection.cameraEnvironment, "the spawn tile is both held levels (DB-27 controller XLevel and pawn cached level)")
+    .toMatchObject({ rootLevelTileId: tileId, dryFogLevelTileId: tileId });
+  expect(inspection.cameraEnvironment!.gaps).not.toContain("fog-view-zone-current-level-unported");
+  expect(inspection.cameraEnvironment!.gaps).not.toContain("fog-view-level-switch-unported");
   const levelFog = inspection.cameraEnvironment!.fog;
   expect(["local-fog-list", "terrain-zone-environment", "camera-zone", "zone-without-fog"]).toContain(levelFog.source);
   if (levelFog.enabled) expect(levelFog.endSourceUnits).toBeGreaterThan(levelFog.startSourceUnits);
