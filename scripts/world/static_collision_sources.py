@@ -6,7 +6,7 @@ from typing import NamedTuple
 from native_assets_lib.class_defaults import ClassDefaultError
 from native_catalog.ue2 import FormatError
 from native_store.glb_container import glb_document_and_binary
-from world.collision_payload_groups import PHYSICS_VOLUME_PAYLOAD_FIELDS, VOLUME_KIND_CODE
+from world.collision_payload_groups import PHYSICS_VOLUME_PAYLOAD_FIELDS, TRACE_FLAG_PAYLOAD_FIELDS, VOLUME_KIND_CODE
 from world.gltf_builder import GLTF_FLOAT_COMPONENT
 
 COLLISION_RULES_PATH = Path(__file__).resolve().parents[2] / 'recipes' / 'world' / 'collision-declaration-rules.json'
@@ -14,9 +14,10 @@ COLLISION_RULES_SCHEMA_VERSION = 1
 CONSTANTS_ROW_FIELDS = frozenset({'id', 'value', 'provenance', 'status', 'interludeEvidence', 'runtimeDefault'})
 CONSTANTS_ROW_STATUSES = ('ue2-data', 'unconfirmed', 'confirmed-interlude', 'corrected-interlude', 'unknown')
 COLLISION_RULES_DOCUMENT_FIELDS = frozenset({'schemaVersion', 'volumeKinds', 'physicsVolumeFields', 'blockingFlagFields', 'crossCheckFlagFields',
-                                             'staticMeshSelectorFields', 'rules'})
+                                             'staticMeshSelectorFields', 'traceFlagFields', 'traceCylinderRouteField', 'rules'})
 VOLUME_KIND_RECORD_FIELDS = frozenset({'kind', 'baseClass'})
 PHYSICS_VOLUME_FIELD_RECORD_FIELDS = frozenset({'payloadField', 'field', 'declaredType'})
+TRACE_FLAG_FIELD_RECORD_FIELDS = frozenset({'payloadField', 'field'})
 COLLISION_UNREADABLE_REASON = 'collision-unreadable'
 DECLARED_NONE_DECISION = 'declared-none'
 SLOTS_DECISION = 'slots'
@@ -45,12 +46,19 @@ class PhysicsVolumeField(NamedTuple):
     declared_type: str
 
 
+class TraceFlagField(NamedTuple):
+    payload_field: str
+    field: str
+
+
 class CollisionRules(NamedTuple):
     volume_kinds: tuple
     physics_volume_fields: tuple
     blocking_fields: tuple
     cross_check_fields: tuple
     selector_fields: tuple
+    trace_flag_fields: tuple
+    trace_cylinder_route_field: str
 
 
 def require_string_records(path, name, records, record_fields):
@@ -79,6 +87,21 @@ def load_physics_volume_fields(path, records):
     return fields
 
 
+def load_trace_flag_fields(path, records):
+    fields = tuple(TraceFlagField(record['payloadField'], record['field'])
+                   for record in require_string_records(path, 'traceFlagFields', records, TRACE_FLAG_FIELD_RECORD_FIELDS))
+    if tuple(field.payload_field for field in fields) != TRACE_FLAG_PAYLOAD_FIELDS:
+        raise FormatError(f'collision declaration rules traceFlagFields {[field.payload_field for field in fields]} differ from the PLAC and VOLS '
+                          f'trace flag arrays {list(TRACE_FLAG_PAYLOAD_FIELDS)}: {path}')
+    return fields
+
+
+def require_field_name(path, name, value):
+    if not (isinstance(value, str) and value):
+        raise FormatError(f'collision declaration rules {name} must be a non-empty field name: {path}')
+    return value
+
+
 def load_collision_rules(path=COLLISION_RULES_PATH):
     document = json.loads(Path(path).read_text(encoding='utf-8'))
     if document.get('schemaVersion') != COLLISION_RULES_SCHEMA_VERSION:
@@ -91,7 +114,9 @@ def load_collision_rules(path=COLLISION_RULES_PATH):
                 and row['status'] in CONSTANTS_ROW_STATUSES):
             raise FormatError(f'collision declaration rule row is invalid: {row!r}')
     return CollisionRules(load_volume_kinds(path, document['volumeKinds']), load_physics_volume_fields(path, document['physicsVolumeFields']),
-                          tuple(document['blockingFlagFields']), tuple(document['crossCheckFlagFields']), tuple(document['staticMeshSelectorFields']))
+                          tuple(document['blockingFlagFields']), tuple(document['crossCheckFlagFields']), tuple(document['staticMeshSelectorFields']),
+                          load_trace_flag_fields(path, document['traceFlagFields']),
+                          require_field_name(path, 'traceCylinderRouteField', document['traceCylinderRouteField']))
 
 
 def serialized_actor_value(actor, field):

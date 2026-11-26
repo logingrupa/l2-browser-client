@@ -129,10 +129,12 @@ class VolumeTests(unittest.TestCase):
         self.assertEqual(surface_layouts, [True])
         unresolved = {'field': None, 'value': None, 'provenance': 'unresolved'}
         arrays = {array.name: array.values for array in vols_arrays([{**volume, 'kind': 'blocking',
-                                                                      'physicsFields': dict.fromkeys(('water', 'priority', 'gravity', 'terminalVelocity'), unresolved)}])}
+                                                                      'physicsFields': dict.fromkeys(('water', 'priority', 'gravity', 'terminalVelocity'), unresolved),
+                                                                      'traceFlags': {'collideActors': True, 'blockZeroExtentTraces': False, 'worldGeometry': None}}])}
         self.assertEqual(arrays['VOLS.rotation'], (0, 16384, 0))
         self.assertEqual((arrays['VOLS.drawScale'], arrays['VOLS.drawScale3D'], arrays['VOLS.prePivot']), ((2.0,), (1.0, 3.0, 1.0), (4.0, 5.0, 6.0)))
         self.assertEqual(arrays['VOLS.transformProvenance'], (0, 0, 0, 0, 0))
+        self.assertEqual((arrays['VOLS.collideActors'], arrays['VOLS.blockZeroExtentTraces'], arrays['VOLS.worldGeometry']), ((1,), (0,), (2,)))
 
     def test_a_licensee_18_brush_model_reads_its_surfaces_without_the_trailing_integer(self):
         brush = build_synthetic_level_model([synthetic_polygon(square_points(0, 0, 64))], root_outside=1)
@@ -206,17 +208,25 @@ class VolumeAdmissionTests(unittest.TestCase):
     def test_the_tile_collision_payload_holds_the_bsp_tree_and_every_tile_volume_and_the_chunk_payload_holds_no_volume_group(self):
         tile_volumes, _ = self.admitted([synthetic_volume_actor(WATER_VOLUME_CLASS, 11), synthetic_volume_actor(BLOCKING_VOLUME_CLASS, 5)])
         model = build_synthetic_level_model([synthetic_polygon(square_points(0, 0, 10))], root_outside=1)
-        arrays = {array.name: array.values for array in collision_step.tile_collision_arrays(model, lambda node: 0, tile_volumes, [], [])}
+        arrays = {array.name: array.values for array in collision_step.tile_collision_arrays(model, lambda node: 0, tile_volumes, [], [], [])}
         self.assertEqual((arrays['VOLS.exportIndex'], arrays['BSPT.rootOutside']), ((5, 11), (1,)))
         self.assertEqual((arrays['PLAC.exportIndex'], arrays['SMSH.vertexStart']), ((), ()))
         captured = []
         chunk_plan = {'chunks': [{'chunkId': 'chunk-0-0'}, {'chunkId': 'chunk-1-0'}]}
         with patch.object(collision_step, 'write_tile_typed_payload_resource',
                           side_effect=lambda store_root, folder, chunk_arrays, metadata: captured.append(chunk_arrays) or ({'resource': folder, 'sha256': 'f' * 64}, [])):
-            chunks, _ = collision_step.chunk_collision_records({'storeRoot': ROOT, 'metadata': {}}, chunk_plan, {}, {}, {}, {}, {})
+            chunks, _ = collision_step.chunk_collision_records({'storeRoot': ROOT, 'metadata': {}}, chunk_plan, ({}, {}, {}), {}, {}, {})
         self.assertEqual((len(captured), sorted(chunks)), (2, ['chunk-0-0', 'chunk-1-0']))
         self.assertFalse(any(array.name.startswith('VOLS.') for chunk_arrays in captured for array in chunk_arrays))
+        self.assertEqual({array.name: array.values for array in captured[0] if array.name.startswith('TREE.')}, {'TREE.assetSha256': (), 'TREE.nodeCount': ()})
         self.assertNotIn('volumes', chunks['chunk-0-0'])
+
+    def test_a_volume_carries_its_three_trace_flags_with_their_provenance(self):
+        tile_volumes, records = self.admitted([synthetic_volume_actor(WATER_VOLUME_CLASS, 9, properties=[('bWorldGeometry', True)])])
+        self.assertEqual(records[9]['traceFlags'], {'collideActors': True, 'blockZeroExtentTraces': None, 'worldGeometry': True})
+        self.assertEqual(records[9]['traceFlagProvenance'], {'bCollideActors': 'class-default', 'bBlockZeroExtentTraces': None, 'bWorldGeometry': 'authored'})
+        arrays = {array.name: array.values for array in vols_arrays(tile_volumes)}
+        self.assertEqual((arrays['VOLS.collideActors'], arrays['VOLS.blockZeroExtentTraces'], arrays['VOLS.worldGeometry']), ((1,), (2,), (1,)))
 
     def test_an_actor_outside_both_chains_or_with_an_unreadable_chain_is_not_a_vols_volume(self):
         _, records = self.admitted([synthetic_volume_actor(MUSIC_VOLUME_CLASS, 5), synthetic_volume_actor(STATIC_MESH_ACTOR_CLASS, 6),
@@ -306,7 +316,7 @@ class CollisionManifestTests(unittest.TestCase):
         validate_tile_chunk_manifest(manifest)
         self.assertEqual(tile_resources(collision, None)[0]['kind'], 'native-tile-collision')
         self.assertIn('native-tile-collision', load_tile_manifest_vocabulary().resource_kinds)
-        self.assertEqual(COLLISION_STEP_ALGORITHM_VERSION, 7)
+        self.assertEqual(COLLISION_STEP_ALGORITHM_VERSION, 8)
 
     def test_every_rule_row_has_provenance_and_a_shared_status(self):
         document = json.loads((ROOT / 'recipes/world/collision-declaration-rules.json').read_text(encoding='utf-8'))
@@ -336,10 +346,14 @@ class CollisionManifestTests(unittest.TestCase):
 
     def test_placement_records_keep_their_export_order_and_mesh_links(self):
         arrays = {array.name: array.values for array in plac_arrays([
-            {'exportIndex': 3, 'decision': 'slots', 'mesh': 0, 'matrix': [[1.0, 0.0, 0.0, 0.0]] * 4},
-            {'exportIndex': 9, 'decision': 'declared-none', 'mesh': -1, 'matrix': [[0.0] * 4] * 4}])}
+            {'exportIndex': 3, 'decision': 'slots', 'mesh': 0, 'matrix': [[1.0, 0.0, 0.0, 0.0]] * 4, 'collisionTree': 0,
+             'traceFlags': {'collideActors': True, 'blockZeroExtentTraces': True, 'worldGeometry': True}},
+            {'exportIndex': 9, 'decision': 'declared-none', 'mesh': -1, 'matrix': [[0.0] * 4] * 4, 'collisionTree': -1,
+             'traceFlags': {'collideActors': False, 'blockZeroExtentTraces': None, 'worldGeometry': True}}])}
         self.assertEqual((arrays['PLAC.exportIndex'], arrays['PLAC.decision'], arrays['PLAC.mesh']), ((3, 9), (1, 0), (0, -1)))
         self.assertEqual(len(arrays['PLAC.matrix']), 32)
+        self.assertEqual((arrays['PLAC.collideActors'], arrays['PLAC.blockZeroExtentTraces'], arrays['PLAC.worldGeometry'], arrays['PLAC.collisionTree']),
+                         ((1, 0), (1, 2), (1, 1), (0, -1)))
 
 
     def test_a_draw_rejected_cross_tile_static_registers_in_the_tile_level_group_with_its_own_mesh_not_in_a_chunk(self):
@@ -349,15 +363,23 @@ class CollisionManifestTests(unittest.TestCase):
         owners = collision_step.placement_owners(static_meshes)
         self.assertEqual(owners, {'16_25.StaticMeshActor9': ('chunk-0-0', 'interlude:Rock_S.Rock'),
                                   '16_25.StaticMeshActor442': (collision_step.CROSS_TILE_STATICS_GROUP, 'interlude:field_deco_S.skeleton05')})
-        cross_placement = {'exportIndex': 0x1fb, 'decision': 'slots', 'mesh': 0, 'matrix': [[1.0, 0.0, 0.0, 0.0]] * 4}
+        trace_flags = {'collideActors': True, 'blockZeroExtentTraces': True, 'worldGeometry': True}
+        cross_placement = {'exportIndex': 0x1fb, 'decision': 'slots', 'mesh': 0, 'matrix': [[1.0, 0.0, 0.0, 0.0]] * 4, 'traceFlags': trace_flags,
+                           'collisionTree': 0}
         cross_mesh = {'index': 0, 'modelId': 'interlude:field_deco_S.skeleton05', 'slots': [0], 'positions': [(0.0, 0.0, 0.0)] * 3, 'indices': [0, 1, 2]}
+        cross_tree = {'index': 0, 'assetSha256': '0123456789abcdef' * 4, 'nodeCount': 5}
         placements_by_chunk = {'chunk-0-0': [{**cross_placement, 'exportIndex': 9}], collision_step.CROSS_TILE_STATICS_GROUP: [cross_placement]}
         meshes_by_chunk = {'chunk-0-0': {}, collision_step.CROSS_TILE_STATICS_GROUP: {('model', (0,)): cross_mesh}}
-        placements, meshes = collision_step.cross_tile_static_records(placements_by_chunk, meshes_by_chunk)
-        self.assertEqual((placements, meshes, sorted(placements_by_chunk), sorted(meshes_by_chunk)), ([cross_placement], [cross_mesh], ['chunk-0-0'], ['chunk-0-0']))
+        trees_by_chunk = {'chunk-0-0': {}, collision_step.CROSS_TILE_STATICS_GROUP: {(cross_tree['assetSha256'], 5): cross_tree}}
+        placements, meshes, trees = collision_step.cross_tile_static_records(placements_by_chunk, meshes_by_chunk, trees_by_chunk)
+        self.assertEqual((placements, meshes, trees, sorted(placements_by_chunk), sorted(meshes_by_chunk), sorted(trees_by_chunk)),
+                         ([cross_placement], [cross_mesh], [cross_tree], ['chunk-0-0'], ['chunk-0-0'], ['chunk-0-0']))
         model = build_synthetic_level_model([synthetic_polygon(square_points(0, 0, 10))], root_outside=1)
-        arrays = {array.name: array.values for array in collision_step.tile_collision_arrays(model, lambda node: 0, [], placements, meshes)}
+        arrays = {array.name: array.values for array in collision_step.tile_collision_arrays(model, lambda node: 0, [], placements, meshes, trees)}
         self.assertEqual((arrays['PLAC.exportIndex'], arrays['PLAC.mesh'], arrays['SMSH.indexCount']), ((0x1fb,), (0,), (3,)))
+        self.assertEqual((arrays['PLAC.collideActors'], arrays['PLAC.blockZeroExtentTraces'], arrays['PLAC.worldGeometry'], arrays['PLAC.collisionTree']),
+                         ((1,), (1,), (1,), (0,)))
+        self.assertEqual((arrays['TREE.assetSha256'], arrays['TREE.nodeCount']), (tuple(bytes.fromhex(cross_tree['assetSha256'])), (5,)))
 
 
 if __name__ == '__main__':

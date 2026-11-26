@@ -4,7 +4,6 @@ import json
 from pathlib import Path
 import struct
 import sys
-from typing import NamedTuple
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -13,9 +12,10 @@ sys.path.insert(0, str(Path(__file__).parent))
 from native_catalog.ue2 import FormatError, Package
 from native_store.gap_rows import is_listed_reason, load_gap_reason_patterns
 from world.gltf_builder import GltfBuilder
-from world.static_mesh_vertex_streams import (COLOUR_SELECTOR_UNRESOLVED_REASON, COLOUR_STREAM_JOIN_MISMATCH_REASON, REVIEWED_COLOUR_STREAM_LAYOUTS,
+from world.static_mesh_vertex_streams import (COLOUR_SELECTOR_UNRESOLVED_REASON, COLOUR_STREAM_JOIN_MISMATCH_REASON, REVIEWED_STATIC_MESH_TAIL_LAYOUTS,
                                               read_static_mesh_vertex_streams, static_mesh_vertex_stream_outcome, static_mesh_export)
-from ue2_package_fixture import compact, package_bytes
+from support.static_mesh_package_fixture import (ALTERNATE_COLOURS, INDICES, PRIMARY_COLOURS, SECTIONS, SYNTHETIC_NORMALS, SYNTHETIC_POSITIONS, SYNTHETIC_UVS,
+                                                  SyntheticTail, synthetic_static_mesh_package, synthetic_static_mesh_package_bytes)
 
 REFERENCE_CLIENT = Path('E:/Lineage2-client')
 DB7_EXPECTATIONS_PATH = ROOT / 'tests/fixtures/environment/hourly-lighting-db7-converter-expectations.json'
@@ -23,63 +23,8 @@ RM10_STATIC_FIXTURES_PATH = ROOT / 'tests/fixtures/environment/runtime-lighting-
 RM19_FIXTURES_PATH = ROOT / 'tests/fixtures/environment/ordinary-static-lighting-rm19-fixtures.json'
 REVIEWED_LAYOUT = (123, 12)
 PACKAGE_RECORD = {'path': 'staticmeshes/Synthetic_S.usx', 'sha256': '0' * 64}
-SYNTHETIC_POSITIONS = ((100.0, 200.0, 300.0), (-100.0, 200.0, 300.0), (100.0, -200.0, 300.0))
 GLTF_POSITIONS = ((1.0, 3.0, 2.0), (-1.0, 3.0, 2.0), (1.0, 3.0, -2.0))
-SYNTHETIC_NORMALS = ((0.0, 0.0, 1.0), (0.5, -0.25, 0.75), (-1.0, 0.0, 0.0))
-SYNTHETIC_UVS = ((0.0, 0.0), (1.0, 0.0), (0.0, 1.0))
-PRIMARY_COLOURS = bytes((10, 20, 30, 255, 40, 50, 60, 255, 70, 80, 90, 128))
-ALTERNATE_COLOURS = bytes((255,) * 12)
-SECTIONS = ((0, 1), (3, 0), (3, 2))
-INDICES = (2, 0, 2, 0, 1, 2, 1, 0, 1)
-
-
 REFERENCE_PACKAGE_COLOURS_PATH = ROOT / 'tests/fixtures/environment/static-mesh-colour-stream-layouts.json'
-
-
-class SyntheticTail(NamedTuple):
-    uv_channel_count: int = 1
-    collision_triangles_end_shift: int = 0
-    extra_bytes: bytes = b''
-
-
-def section_bytes(first_index, triangle_count):
-    return struct.pack('<IHHHHH', 0, first_index, 0, 2, triangle_count, triangle_count)
-
-
-def declared_end_array(start, rows, count, end_shift=0):
-    array = compact(count) + rows
-    return struct.pack('<i', start + 4 + len(array) + end_shift) + array
-
-
-def lazy_licensee_tail(start, tail):
-    wireframe = compact(2) + struct.pack('<2H', 0, 1) + struct.pack('<i', 7) + compact(0)
-    collision_triangle = bytes(64) + compact(0) + compact(1) + compact(2) + compact(0)
-    collision_triangles = declared_end_array(start + len(wireframe), collision_triangle, 1, tail.collision_triangles_end_shift)
-    collision_node = compact(0) + compact(0) + compact(-1) + compact(-1) + bytes(25)
-    collision_nodes = declared_end_array(start + len(wireframe) + len(collision_triangles), collision_node, 1)
-    level_of_detail = struct.pack('<i', 0) + compact(0) + compact(0) + struct.pack('<ffiff', 0.0, 0.0, 0, 1.0, 1.0) + bytes(16)
-    authored_triangle = bytes(36) + struct.pack('<i', tail.uv_channel_count) + bytes(24 * tail.uv_channel_count) + struct.pack('<3i', -1, -1, -1) + struct.pack('<2i', 0, 2)
-    head = wireframe + collision_triangles + collision_nodes + level_of_detail
-    authored_triangles = declared_end_array(start + len(head), authored_triangle, 1)
-    return head + authored_triangles + struct.pack('<i', 8) + compact(0) + struct.pack('<i', 0) + tail.extra_bytes
-
-
-def static_mesh_body(positions, uvs, tail):
-    def body(offset, names):
-        vertex_count = len(positions)
-        vertices = b''.join(struct.pack('<6f', *position, *normal) for position, normal in zip(positions, SYNTHETIC_NORMALS))
-        head = (compact(names['None']) + bytes(25 + 16) + compact(len(SECTIONS)) + b''.join(section_bytes(*section) for section in SECTIONS)
-                + bytes(25) + compact(vertex_count) + vertices + struct.pack('<i', 1) + compact(vertex_count) + PRIMARY_COLOURS + struct.pack('<i', 3)
-                + compact(vertex_count) + ALTERNATE_COLOURS + struct.pack('<i', 4) + compact(1) + compact(vertex_count)
-                + b''.join(struct.pack('<2f', *uv) for uv in uvs) + struct.pack('<2i', 0, 5) + compact(len(INDICES))
-                + struct.pack(f'<{len(INDICES)}H', *INDICES) + struct.pack('<i', 6))
-        return head + lazy_licensee_tail(offset + len(head), tail)
-    return body
-
-
-def synthetic_static_mesh_package(positions=SYNTHETIC_POSITIONS, uvs=SYNTHETIC_UVS, tail=SyntheticTail()):
-    exports = [{'name': 'Rock', 'class': -2, 'body': static_mesh_body(positions, uvs, tail)}]
-    return Package(package_bytes([], [('Core', 'Package', 0, 'Engine'), ('Core', 'Class', -1, 'StaticMesh')], exports), 'Synthetic_S.usx')
 
 
 def synthetic_glb(primitive_vertices):
@@ -169,8 +114,7 @@ class StaticMeshVertexStreamTests(unittest.TestCase):
             read_static_mesh_vertex_streams(package, static_mesh_export(package, 'Synthetic_S.Rock'))
 
     def test_a_package_of_an_unreviewed_layout_is_refused_by_the_reader(self):
-        data = bytearray(package_bytes([], [('Core', 'Package', 0, 'Engine'), ('Core', 'Class', -1, 'StaticMesh')],
-                                       [{'name': 'Rock', 'class': -2, 'body': static_mesh_body(SYNTHETIC_POSITIONS, SYNTHETIC_UVS, SyntheticTail())}]))
+        data = bytearray(synthetic_static_mesh_package_bytes())
         struct.pack_into('<H', data, 6, 0)
         package = Package(bytes(data), 'Synthetic_S.usx')
         with self.assertRaisesRegex(FormatError, 'Synthetic_S.usx holds the unreviewed static mesh layout 123/0'):
@@ -206,7 +150,7 @@ class ReferenceClientVertexStreamTests(unittest.TestCase):
 
     def test_every_static_mesh_of_one_package_per_reviewed_layout_reads_to_its_export_end_with_its_measured_colours(self):
         measured = json.loads(REFERENCE_PACKAGE_COLOURS_PATH.read_text(encoding='utf-8'))['packages']
-        self.assertEqual({(row['packageVersion'], row['licensee']) for row in measured}, set(REVIEWED_COLOUR_STREAM_LAYOUTS))
+        self.assertEqual({(row['packageVersion'], row['licensee']) for row in measured}, set(REVIEWED_STATIC_MESH_TAIL_LAYOUTS))
         for row in measured:
             with self.subTest(package=row['package']):
                 path = REFERENCE_CLIENT / row['package']

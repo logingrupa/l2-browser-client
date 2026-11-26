@@ -1,0 +1,45 @@
+{
+  "source": "REA DB-35 db35.json claims, read as data",
+  "db35Sha256": "734d6dbdd25cb12c58a023d96c596a1df46a85d5c56ca926476dab91c082d02f",
+  "manifestSha256": "620d8684b112b4b0c5b46205a1e6bc7d2559540440cf5c2753a38e7917f9fdc6",
+  "meshAssetSha256": "59b99041b88346cf4cc3e185fd323db11ae915aae11bdf3a0c16083bd5e5bfb8",
+  "packageByteXorKey": 172,
+  "claims": [
+    {
+      "id": "Dungeon_deco_S.hed_spider_line03a-triAt-first",
+      "text": "Dungeon_deco_S.hed_spider_line03a first cooked triangle",
+      "file": "staticmeshes/Dungeon_deco_S.usx",
+      "fileSha256": "68104219ba2d061be75f885d2548412ca02745a94e06e0659f0f478fb080073d",
+      "fileOffset": 5562,
+      "bytesHex": "acacacacacac2c13acacacac38ab57edacac2c93acacacacacacacacf00c33eeb39bf913acacac2c4803a1137c66ae6eacacac2cacacacacacac2c9363dbdaeeacadaeac",
+      "decoded": "first cooked triangle; decoded indices = [0, 1, 2, 0]"
+    },
+    {
+      "id": "Dungeon_deco_S.hed_spider_line03a-nodeAt-first",
+      "text": "Dungeon_deco_S.hed_spider_line03a first collision node",
+      "file": "staticmeshes/Dungeon_deco_S.usx",
+      "fileSha256": "68104219ba2d061be75f885d2548412ca02745a94e06e0659f0f478fb080073d",
+      "fileOffset": 5839,
+      "bytesHex": "acad2d2df79d336e38ab576dfbb7d86ef00c33ee38ab576d63dbdaeead",
+      "decoded": "first collision node; decoded indices = [0, 1, -1, -1]"
+    },
+    {
+      "id": "Oren_tree_S.Elf_Colors.Oren_elf_tree09-triAt-first",
+      "text": "Oren_tree_S.Elf_Colors.Oren_elf_tree09 first cooked triangle",
+      "file": "staticmeshes/Oren_tree_S.usx",
+      "fileSha256": "74072d7fce630aa045870be3ccd541bbe62ca34fc382987be6851037afd8dafb",
+      "fileOffset": 2748302,
+      "bytesHex": "4418e513cb20be9352fbc4923ed8bdee13326592b4c3ec9397c3ab134f74396cfe549792d83da41215fed593046b8dee94f0a6137264fd1352edef92a2e96aedacadaeac",
+      "decoded": "first cooked triangle; decoded indices = [0, 1, 2, 0]"
+    },
+    {
+      "id": "Oren_tree_S.Elf_Colors.Oren_elf_tree09-nodeAt-first",
+      "text": "Oren_tree_S.Elf_Colors.Oren_elf_tree09 first collision node",
+      "file": "staticmeshes/Oren_tree_S.usx",
+      "fileSha256": "74072d7fce630aa045870be3ccd541bbe62ca34fc382987be6851037afd8dafb",
+      "fileOffset": 2751232,
+      "bytesHex": "8b2dad2d10a9cf6e59d5f36ecb28a66e0b44fcee892af4ee9194c3e8ad",
+      "decoded": "first collision node; decoded indices = [39, -1, 1, -1]"
+    }
+  ]
+}

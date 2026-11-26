@@ -6,6 +6,8 @@ from native_assets_lib.gltf import json_bytes
 from native_catalog.ue2 import FormatError
 from world.terrain_coordinates import f32
 from world.error_detail import first_line_of_error
+from world.static_mesh_collision_tree import StaticMeshCollisionTree, read_collision_nodes, read_collision_triangles
+from world.static_mesh_serialized_arrays import compact_indices, counted, declared_array_end, require_declared_array_end
 
 
 class StaticMeshTailLayout(NamedTuple):
@@ -13,7 +15,7 @@ class StaticMeshTailLayout(NamedTuple):
     level_of_detail_trailing_integers: int
 
 
-REVIEWED_COLOUR_STREAM_LAYOUTS = {
+REVIEWED_STATIC_MESH_TAIL_LAYOUTS = {
     (123, 12): StaticMeshTailLayout(lazy_collision_arrays=False, level_of_detail_trailing_integers=0),
     (123, 14): StaticMeshTailLayout(lazy_collision_arrays=False, level_of_detail_trailing_integers=3),
     (123, 16): StaticMeshTailLayout(lazy_collision_arrays=False, level_of_detail_trailing_integers=4),
@@ -27,16 +29,12 @@ COLOUR_BYTES = 4
 UV_FORMAT = '<2f'
 INDEX_FORMAT = '<H'
 VERTICES_PER_TRIANGLE = 3
-COLLISION_TRIANGLE_PLANES_BYTES = 4 * 16
-COLLISION_TRIANGLE_INDEX_COUNT = 4
-COLLISION_NODE_INDEX_COUNT = 4
 LEVEL_OF_DETAIL_REFERENCE_COUNT = 2
 LEVEL_OF_DETAIL_FIELDS_FORMAT = '<2fi2f'
 AUTHORED_TRIANGLE_POSITIONS_BYTES = VERTICES_PER_TRIANGLE * 3 * 4
 AUTHORED_TRIANGLE_UV_CHANNEL_BYTES = VERTICES_PER_TRIANGLE * 2 * 4
 AUTHORED_TRIANGLE_TRAILING_FORMAT = '<5i'
 INTEGER_BYTES = 4
-MAXIMUM_STREAM_ELEMENTS = 4_000_000
 MAXIMUM_SECTIONS = 4096
 MAXIMUM_UV_STREAMS = 8
 SOURCE_UNITS_TO_GLTF_METRES = 0.01
@@ -71,6 +69,11 @@ class StaticMeshVertexStreams(NamedTuple):
     indices: tuple
 
 
+class StaticMeshBody(NamedTuple):
+    vertex_streams: StaticMeshVertexStreams
+    collision_tree: StaticMeshCollisionTree
+
+
 class VertexStreamOutcome(NamedTuple):
     payload: bytes | None
     gap_reason: str | None
@@ -86,13 +89,6 @@ def colour_stream_unread_reason(error):
 
 def vertex_streams_store_path(payload_sha256):
     return f'{VERTEX_STREAMS_STORE_FOLDER}/{payload_sha256}/{VERTEX_STREAMS_FILE_NAME}'
-
-
-def counted(reader, label, maximum=MAXIMUM_STREAM_ELEMENTS):
-    count = reader.compact()
-    if not 0 <= count <= maximum:
-        raise FormatError(f'{label} declares {count} elements')
-    return count
 
 
 def unpacked_rows(reader, row_format, count):
@@ -127,48 +123,18 @@ def read_uv_streams(reader, vertex_count, label):
 
 def reviewed_tail_layout(package):
     layout = (package.summary['version'], package.summary['licenseeVersion'])
-    if layout not in REVIEWED_COLOUR_STREAM_LAYOUTS:
+    if layout not in REVIEWED_STATIC_MESH_TAIL_LAYOUTS:
         raise FormatError(f'{package.filename} holds the unreviewed static mesh layout {layout[0]}/{layout[1]}')
-    return REVIEWED_COLOUR_STREAM_LAYOUTS[layout]
-
-
-def skip_compact_indices(reader, count):
-    for _ in range(count):
-        reader.compact()
+    return REVIEWED_STATIC_MESH_TAIL_LAYOUTS[layout]
 
 
 def skip_object_references(reader, count):
-    skip_compact_indices(reader, count)
-
-
-def declared_array_end(reader, is_lazy):
-    return reader.number('i') if is_lazy else None
-
-
-def require_declared_array_end(reader, array_end, label):
-    if array_end is not None and array_end != reader.position:
-        raise FormatError(f'{label} end at {reader.position}, not at their declared end {array_end}')
+    compact_indices(reader, count)
 
 
 def skip_wireframe_index_buffer(reader, label):
     reader.take(struct.calcsize(INDEX_FORMAT) * counted(reader, f'{label} wireframe index buffer'))
     reader.number('i')
-
-
-def skip_collision_triangles(reader, tail_layout, label):
-    array_end = declared_array_end(reader, tail_layout.lazy_collision_arrays)
-    for _ in range(counted(reader, f'{label} collision triangles')):
-        reader.take(COLLISION_TRIANGLE_PLANES_BYTES)
-        skip_compact_indices(reader, COLLISION_TRIANGLE_INDEX_COUNT)
-    require_declared_array_end(reader, array_end, f'{label} collision triangles')
-
-
-def skip_collision_nodes(reader, tail_layout, label):
-    array_end = declared_array_end(reader, tail_layout.lazy_collision_arrays)
-    for _ in range(counted(reader, f'{label} collision nodes')):
-        skip_compact_indices(reader, COLLISION_NODE_INDEX_COUNT)
-        reader.take(STATIC_MESH_BOUNDING_BOX_BYTES)
-    require_declared_array_end(reader, array_end, f'{label} collision nodes')
 
 
 def skip_level_of_detail_fields(reader, tail_layout):
@@ -188,25 +154,27 @@ def skip_authored_triangles(reader, uv_stream_count, label):
     require_declared_array_end(reader, array_end, f'{label} authored triangles')
 
 
-def skip_internal_version_and_mesh_properties(reader):
-    reader.number('i')
+def read_internal_version_and_skip_mesh_properties(reader):
+    internal_version = reader.number('i')
     skip_object_references(reader, 1)
     reader.number('i')
+    return internal_version
 
 
-def skip_static_mesh_tail(reader, tail_layout, uv_stream_count, label):
+def read_static_mesh_tail(reader, tail_layout, uv_stream_count, label):
     skip_wireframe_index_buffer(reader, label)
-    skip_object_references(reader, 1)
-    skip_collision_triangles(reader, tail_layout, label)
-    skip_collision_nodes(reader, tail_layout, label)
+    collision_model = reader.compact()
+    triangles = read_collision_triangles(reader, tail_layout.lazy_collision_arrays, label)
+    nodes = read_collision_nodes(reader, tail_layout.lazy_collision_arrays, label)
     skip_level_of_detail_fields(reader, tail_layout)
     skip_authored_triangles(reader, uv_stream_count, label)
-    skip_internal_version_and_mesh_properties(reader)
+    internal_version = read_internal_version_and_skip_mesh_properties(reader)
     if reader.position != reader.end:
         raise FormatError(f'{label} leaves {reader.end - reader.position} bytes after its last field')
+    return StaticMeshCollisionTree(collision_model, triangles, nodes, internal_version)
 
 
-def read_static_mesh_vertex_streams(package, export):
+def read_static_mesh_body(package, export):
     label = f'static mesh {export["object"]}'
     tail_layout = reviewed_tail_layout(package)
     _, reader = package.properties(export)
@@ -221,9 +189,14 @@ def read_static_mesh_vertex_streams(package, export):
     uv_streams = read_uv_streams(reader, vertex_count, label)
     indices = tuple(index for (index,) in unpacked_rows(reader, INDEX_FORMAT, counted(reader, f'{label} index buffer')))
     reader.number('i')
-    skip_static_mesh_tail(reader, tail_layout, len(uv_streams), label)
-    return StaticMeshVertexStreams(sections, tuple(vertex[:3] for vertex in vertices), tuple(vertex[3:6] for vertex in vertices), primary_colours, primary_revision, alternate_colours,
-                                   alternate_revision, uv_streams[0], indices)
+    collision_tree = read_static_mesh_tail(reader, tail_layout, len(uv_streams), label)
+    streams = StaticMeshVertexStreams(sections, tuple(vertex[:3] for vertex in vertices), tuple(vertex[3:6] for vertex in vertices), primary_colours,
+                                      primary_revision, alternate_colours, alternate_revision, uv_streams[0], indices)
+    return StaticMeshBody(streams, collision_tree)
+
+
+def read_static_mesh_vertex_streams(package, export):
+    return read_static_mesh_body(package, export).vertex_streams
 
 
 def static_mesh_export(package, source_object):
@@ -298,7 +271,7 @@ def vertex_streams_document(source_object, package_record, streams, primitives):
 
 
 def static_mesh_vertex_stream_outcome(package_version, load_package, request, glb):
-    if package_version not in REVIEWED_COLOUR_STREAM_LAYOUTS:
+    if package_version not in REVIEWED_STATIC_MESH_TAIL_LAYOUTS:
         return VertexStreamOutcome(None, colour_stream_layout_unreviewed_reason(*package_version))
     package, package_record = load_package(request['package'])
     try:

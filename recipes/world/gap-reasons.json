@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "listVersion": 38,
+  "listVersion": 39,
   "reasons": [
     "terrain-height-version-unsupported:<version>",
     "terrain-quads-all-hidden",
@@ -26,6 +26,10 @@
     "material-mapping-size-zero",
     "material-mapping-size-class-unported:<class>",
     "collision-transform-field-unreadable:<field>",
+    "collision-trace-flag-unresolved:<field>",
+    "collision-trace-route-unported:<route>",
+    "collision-trace-tree-unstaged:<detail>",
+    "collision-trace-transform-unreadable",
     "bsp-visibility-model-unreadable:<field>",
     "bsp-visibility-solidity-disagreement",
     "sky-zone-class-unresolved:<class>",
