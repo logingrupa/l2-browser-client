@@ -13,6 +13,7 @@ const tables = readDayNightLoadedTables();
 const fixtureRows = readDayNightFixtureRows();
 const harnessCelestialPhiDegrees = 180;
 const harnessSettledWeight = 1;
+const settledTransitionHours = { transitionStart: 0, transitionEnd: 0 };
 const settledBlend = (environmentType: number): NativeEnvironmentBlend => ({ oldType: environmentType, targetType: environmentType, weight: harnessSettledWeight,
   oldWeight: 0, transitionPeak: 0 });
 
@@ -89,20 +90,20 @@ describe("DB-4 day/night fixtures through the native environment model", () => {
 
   it.each(scaleRows.filter(row => namedScaleOutcome(row) === "sampled").map(row => [`${row.consumer} type ${row.environmentType} hour ${row.hour}`, row] as const))(
     "reproduces %s bit for bit", (_, row) => {
-      const sample = environmentScale(tables, settledBlend(row.environmentType), row.consumer as ScaleSection, row.hour);
+      const sample = environmentScale(tables, settledBlend(row.environmentType), settledTransitionHours, row.consumer as ScaleSection, row.hour);
       expect(sample.status).toBe("sampled");
       if (sample.status === "sampled") expect(Object.is(sample.value, row.value)).toBe(true);
     });
 
   it.each(scaleRows.filter(row => namedScaleOutcome(row) === "unwritten").map(row => [`${row.consumer} type ${row.environmentType} hour ${row.hour}`, row] as const))(
     "leaves %s unwritten, so the harness seed passes through unchanged as the fixture holds", (_, row) => {
-      expect(environmentScale(tables, settledBlend(row.environmentType), "SunScale", row.hour)).toEqual({ status: "unwritten" });
+      expect(environmentScale(tables, settledBlend(row.environmentType), settledTransitionHours, "SunScale", row.hour)).toEqual({ status: "unwritten" });
       expect(row.value).toBe(harnessSeededScale);
     });
 
   it.each(scaleRows.filter(row => namedScaleOutcome(row) === "unresolved").map(row => [`${row.consumer} type ${row.environmentType} hour ${row.hour}`, row] as const))(
     "names %s as time-scale-read-past-table instead of asserting the seeded fixture value", (_, row) => {
-      expect(environmentScale(tables, settledBlend(row.environmentType), "MoonScale", row.hour)).toEqual({ status: "unresolved", reason: "time-scale-read-past-table" });
+      expect(environmentScale(tables, settledBlend(row.environmentType), settledTransitionHours, "MoonScale", row.hour)).toEqual({ status: "unresolved", reason: "time-scale-read-past-table" });
       expect(row.value).toBe(harnessSeededScale);
     });
 

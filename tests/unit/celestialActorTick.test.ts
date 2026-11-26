@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { celestialActorTick, type CelestialActorTickInput, type CelestialScaleSample } from "../../src/environment/model/celestialActorTick";
+import { celestialActorTick, type CelestialActorTickInput } from "../../src/environment/model/celestialActorTick";
 import { environmentScale } from "../../src/environment/model/nativeEnvironmentColours";
 import type { NativeEnvironmentBlend } from "../../src/environment/model/nativeEnvironmentManager";
+import type { TimeScaleSample } from "../../src/environment/model/sampleNativeTimeTables";
 import type { Vector3 } from "../../src/shared/math/vector3";
 import { celestialBodyOfActor, readCelestialBillboardsDb30Fixtures, type CelestialBillboardFixture } from "../support/celestialBillboardsDb30Fixtures";
 import { readDayNightLoadedTables } from "../support/dayNightFixtures";
@@ -13,7 +14,7 @@ type NumberTriple = readonly [number, number, number];
 const celestialInputs = readEnvironmentTransitionDb10Fixtures().celestial.inputs;
 const billboards = readCelestialBillboardsDb30Fixtures();
 const tables = readDayNightLoadedTables();
-const nativeScaleFixedToOne = (): CelestialScaleSample => ({ status: "sampled", value: 1 });
+const nativeScaleFixedToOne = (): TimeScaleSample => ({ status: "sampled", value: 1 });
 
 function vectorOf([x, y, z]: NumberTriple): Vector3 {
   return { x, y, z };
@@ -23,8 +24,8 @@ function componentsOf({ x, y, z }: Vector3): NumberTriple {
   return [x, y, z];
 }
 
-function settledBlend(environmentType: number): NativeEnvironmentBlend {
-  return { oldType: environmentType, targetType: environmentType, weight: 1, oldWeight: 0, transitionPeak: 0 };
+function fixtureBlend({ activeEnvironmentTypes: [oldType, targetType] }: CelestialBillboardFixture): NativeEnvironmentBlend {
+  return { oldType, targetType, weight: 1, oldWeight: 0, transitionPeak: 0 };
 }
 
 function billboardTickInput(fixture: CelestialBillboardFixture): CelestialActorTickInput {
@@ -33,16 +34,17 @@ function billboardTickInput(fixture: CelestialBillboardFixture): CelestialActorT
   return { body, managerHour: fixture.hour, dayPart: fixture.dayPart, phiDegrees: actorInputs.phiDegrees, slopeDegrees: actorInputs.slopeDegrees,
     slopeSignFlipped: actorInputs.slopeSignFlipped, radius: fixture.radius, skyZoneLocation: vectorOf(sharedSkyZone.location),
     scaleProperty: body === "sun" ? actorInputs.sunScale : actorInputs.moonScale,
-    scaleAtHour: sampleHour => environmentScale(tables, settledBlend(fixture.envTypesAt1e4_1e5[1]), body === "sun" ? "SunScale" : "MoonScale", sampleHour) };
+    scaleAtHour: sampleHour => environmentScale(tables, fixtureBlend(fixture), { transitionStart: fixture.transitionHours[0], transitionEnd: fixture.transitionHours[1] },
+      body === "sun" ? "SunScale" : "MoonScale", sampleHour) };
 }
 
-function syntheticScaleInput(body: "sun" | "moon", dayPart: 0 | 3, samples: ReadonlyMap<number, CelestialScaleSample>): CelestialActorTickInput {
+function syntheticScaleInput(body: "sun" | "moon", dayPart: 0 | 3, samples: ReadonlyMap<number, TimeScaleSample>): CelestialActorTickInput {
   return { body, managerHour: 0.5, dayPart, phiDegrees: celestialInputs.phiDegrees, slopeDegrees: celestialInputs.slopeDegrees, slopeSignFlipped: false,
     radius: 1, skyZoneLocation: { x: 0, y: 0, z: 0 }, scaleProperty: 1, scaleAtHour: sampleHour => samples.get(sampleHour) ?? { status: "unwritten" } };
 }
 
-const readPastTable: CelestialScaleSample = { status: "unresolved", reason: "time-scale-read-past-table" };
-const sampled = (value: number): CelestialScaleSample => ({ status: "sampled", value });
+const readPastTable: TimeScaleSample = { status: "unresolved", reason: "time-scale-read-past-table" };
+const sampled = (value: number): TimeScaleSample => ({ status: "sampled", value });
 
 describe("ANSun::Tick 0x105d7580 and ANMoon::Tick 0x105d7b70 against the 16 DB-10 native fixtures", () => {
   const tickFixtures = [...celestialFixturesOf("NSun"), ...celestialFixturesOf("NMoon")];
@@ -75,8 +77,7 @@ describe("shared sky tick centre and DrawScale against DB-30 and DB-32", () => {
     expect(float32Hex(componentsOf(celestialActorTick(billboardTickInput(fixture)).actorLocation))).toEqual(float32Hex(fixture.actorCenter));
   });
 
-  it.each(billboards.fixtures.filter(fixture => fixture.envTypesAt1e4_1e5[0] === fixture.envTypesAt1e4_1e5[1])
-    .map(fixture => [fixture.actor, fixture.hour, fixture] as const))("%s at hour %s gives the DB-30 tickDrawScale in a settled environment", (_actor, _hour, fixture) => {
+  it.each(billboards.fixtures.map(fixture => [fixture.actor, fixture.hour, fixture] as const))("%s at hour %s gives the DB-30 tickDrawScale", (_actor, _hour, fixture) => {
     expect(celestialActorTick(billboardTickInput(fixture)).drawScale).toEqual({ status: "resolved", value: fixture.tickDrawScale });
   });
 });

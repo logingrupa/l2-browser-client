@@ -20,10 +20,17 @@ DB30_REPORT = ('celestial-billboards-db30/db30.json', '69f6e03afea48ffe4f7afacd7
 DB30_MANIFEST = ('celestial-billboards-db30/manifest.json', '04049f05a4d6cb6344f2d5b63ad29439f75ca0b4f01717d51aacf6a7b3317fea')
 DB32_REPORT = ('shared-sky-selection-db32/db32.json', 'b950cb43f8970c2e0c9ce111b231b00e97ae8e360f3807fe32cb9728a321d51e')
 DB32_MANIFEST = ('shared-sky-selection-db32/manifest.json', 'afac15d74c2d936f05e009293ba866fd67dd7146b650b231d1db2edce8161089')
+DB31_REPORT = ('env-color-getters-db31/db31.json', '5eaa51fdd149a08a319eac5b758565f1e8e2f39f70671166935974f39b1c68d7')
+DB31_MANIFEST = ('env-color-getters-db31/manifest.json', 'bf46f6d1ee3cf2990bcf3f27acd54da7e354f3cad3685e46f88f34db088ec091')
 REA_FILE_PREFIX = 'rea-in/20261113-roadmap/'
 TRANSITION_FIXTURES_NAME = 'environment-transition-db10-fixtures.json'
 TRANSITION_FIXTURES_KIND = 'environment-transition-db10-fixtures'
 BILLBOARD_FIXTURES_NAME = 'celestial-billboards-db30-fixtures.json'
+COLOUR_GETTER_FIXTURES_NAME = 'env-color-getters-db31-fixtures.json'
+COLOUR_GETTER_SECTIONS = {'UL2NEnvManager::GetSunColor': 'SunColor', 'UL2NEnvManager::GetMoonColor': 'MoonColor',
+                          'UL2NEnvManager::GetTerrainAmbientColor': 'TerrainAmbient'}
+EXPECTED_COLOUR_GETTER_FIXTURE_COUNT = 9
+EXPECTED_BILLBOARD_CHECK_COUNT = 4
 EXPECTED_CELESTIAL_CONSUMER_COUNTS = {'NSun': 8, 'NMoon': 8, 'GetSunLightDirection': 8, 'NMovableSunLight': 8, 'GetMoonModifierInfo': 5}
 EXPECTED_BILLBOARD_COUNTS = {'fixtures': 8, 'gateReplays': 11, 'stageReplays': 3}
 CELESTIAL_INPUTS_CLAIM = 'C-20-20-inputs'
@@ -120,17 +127,34 @@ def billboard_document(report, selection_report):
             'fixtures': report['fixtures'], 'gateReplays': report['gateReplays'], 'stageReplays': report['stageReplays']}
 
 
+def colour_getter_fixtures(report):
+    require([getter['name'] for getter in report['getters']] == list(COLOUR_GETTER_SECTIONS), 'DB-31 lists other colour getters')
+    fixtures = [{'section': COLOUR_GETTER_SECTIONS[getter['name']], 'getter': getter['va'], **fixture} for getter in report['getters'] for fixture in getter['fixtures']]
+    require(len(fixtures) == EXPECTED_COLOUR_GETTER_FIXTURE_COUNT, f'DB-31 holds {len(fixtures)} colour getter fixtures')
+    return fixtures
+
+
+def colour_getter_document(report):
+    require(len(report['billboardCheck']) == EXPECTED_BILLBOARD_CHECK_COUNT, f'DB-31 holds {len(report["billboardCheck"])} sun billboard checks')
+    return {'schemaVersion': 1, 'kind': 'env-color-getters-db31-fixtures',
+            'source': {'report': pinned_source(DB31_REPORT), 'manifest': pinned_source(DB31_MANIFEST)},
+            'sampleRule': report['sampleRule'], 'transition': report['transition'], 'sunBillboard': report['sunBillboard'],
+            'fixtures': colour_getter_fixtures(report), 'billboardCheck': report['billboardCheck']}
+
+
 def export_celestial_fixtures(rea_directory, output_directory=DEFAULT_OUTPUT_DIRECTORY):
     output = require_output_directory_inside_fixtures(output_directory)
     require_manifest_lists(read_pinned_rea_json(rea_directory, DB10_CELESTIAL_MANIFEST), DB10_CELESTIAL_FIXTURES)
     require_manifest_lists(read_pinned_rea_json(rea_directory, DB30_MANIFEST), DB30_REPORT)
     require_manifest_lists(read_pinned_rea_json(rea_directory, DB32_MANIFEST), DB32_REPORT)
+    require_manifest_lists(read_pinned_rea_json(rea_directory, DB31_MANIFEST), DB31_REPORT)
     section = celestial_section(read_pinned_rea_json(rea_directory, DB10_CELESTIAL_FIXTURES), read_pinned_rea_json(rea_directory, DB10_CELESTIAL_PART))
     transition_path = output / TRANSITION_FIXTURES_NAME
     products = {
         TRANSITION_FIXTURES_NAME: compact_number_lists_json(transition_document_with_celestial(json.loads(transition_path.read_text(encoding='utf-8')), section)),
         BILLBOARD_FIXTURES_NAME: compact_number_lists_json(billboard_document(read_pinned_rea_json(rea_directory, DB30_REPORT),
                                                                               read_pinned_rea_json(rea_directory, DB32_REPORT))),
+        COLOUR_GETTER_FIXTURES_NAME: compact_number_lists_json(colour_getter_document(read_pinned_rea_json(rea_directory, DB31_REPORT))),
     }
     for name, data in products.items():
         (output / name).write_bytes(data)
@@ -138,7 +162,7 @@ def export_celestial_fixtures(rea_directory, output_directory=DEFAULT_OUTPUT_DIR
 
 
 def main(arguments):
-    parser = argparse.ArgumentParser(description='Write the DB-10 celestial, DB-30 billboard and DB-32 sky zone fixtures into tests/fixtures/environment.')
+    parser = argparse.ArgumentParser(description='Write the DB-10 celestial, DB-30 billboard, DB-31 colour getter and DB-32 sky zone fixtures into tests/fixtures/environment.')
     parser.add_argument('--rea-directory', required=True)
     parser.add_argument('--output-directory', default=str(DEFAULT_OUTPUT_DIRECTORY))
     options = parser.parse_args(arguments)

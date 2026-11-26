@@ -1,0 +1,145 @@
+{
+ "schemaVersion": 1,
+ "kind": "env-color-getters-db31-fixtures",
+ "source": {
+  "report": {
+   "file": "rea-in/20261113-roadmap/env-color-getters-db31/db31.json",
+   "sha256": "5eaa51fdd149a08a319eac5b758565f1e8e2f39f70671166935974f39b1c68d7"
+  },
+  "manifest": {
+   "file": "rea-in/20261113-roadmap/env-color-getters-db31/manifest.json",
+   "sha256": "bf46f6d1ee3cf2990bcf3f27acd54da7e354f3cad3685e46f88f34db088ec091"
+  }
+ },
+ "sampleRule": "For consecutive loaded rows with a.hour <= h < b.hour, use float32 t=(h-a.hour)/(b.hour-a.hour) and truncate each interpolated channel toward zero. Outside all pairs the three refs retain their input. For the manager main lights those inputs start black. No extrapolation or wrap inside the sampler.",
+ "transition": "Same type zero returns base. Otherwise, if old!=target and h<peak, truncate base+(old-base)*oldWeight per channel. Then truncate intermediate+(target-intermediate)*weight. Without that old-stage condition, interpolate base directly toward target. This is GetEnvColor at 0x10515a70, forwarded via 0x1030dcce.",
+ "sunBillboard": "The sample-hour choice belongs to the caller. Ordinary day parts pass float32(hour). On night part 3, use 6 for 5<h<7, 23 for 0<h<1, otherwise emit black if the draw itself was admitted. At exactly 5 and 0 or 1 the night fallback is black. In the open interval 1<h<5 the drawer exits earlier. Environment type 3 (red sky) and day part 3 (night) are different fields.",
+ "fixtures": [
+  {
+   "section": "SunColor",
+   "getter": "0x10517660",
+   "case": "settled-noon",
+   "hour": 12.0,
+   "oldType": 0,
+   "targetType": 0,
+   "peak": 0.0,
+   "oldWeight": 1.0,
+   "weight": 1.0,
+   "expectedRgba": [255, 219, 151, 255]
+  },
+  {
+   "section": "SunColor",
+   "getter": "0x10517660",
+   "case": "red-sky-noon-frozen-midpoint",
+   "hour": 12.0,
+   "oldType": 0,
+   "targetType": 3,
+   "peak": 12.001999855041504,
+   "oldWeight": 1.0,
+   "weight": 0.5002384185791016,
+   "expectedRgba": [255, 219, 151, 255]
+  },
+  {
+   "section": "SunColor",
+   "getter": "0x10517660",
+   "case": "settled-night",
+   "hour": 2.0,
+   "oldType": 0,
+   "targetType": 0,
+   "peak": 0.0,
+   "oldWeight": 1.0,
+   "weight": 1.0,
+   "expectedRgba": [0, 0, 0, 255]
+  },
+  {
+   "section": "MoonColor",
+   "getter": "0x10517b00",
+   "case": "settled-noon",
+   "hour": 12.0,
+   "oldType": 0,
+   "targetType": 0,
+   "peak": 0.0,
+   "oldWeight": 1.0,
+   "weight": 1.0,
+   "expectedRgba": [0, 0, 0, 255]
+  },
+  {
+   "section": "MoonColor",
+   "getter": "0x10517b00",
+   "case": "red-sky-noon-frozen-midpoint",
+   "hour": 12.0,
+   "oldType": 0,
+   "targetType": 3,
+   "peak": 12.001999855041504,
+   "oldWeight": 1.0,
+   "weight": 0.5002384185791016,
+   "expectedRgba": [0, 0, 0, 255]
+  },
+  {
+   "section": "MoonColor",
+   "getter": "0x10517b00",
+   "case": "settled-night",
+   "hour": 2.0,
+   "oldType": 0,
+   "targetType": 0,
+   "peak": 0.0,
+   "oldWeight": 1.0,
+   "weight": 1.0,
+   "expectedRgba": [255, 115, 21, 255]
+  },
+  {
+   "section": "TerrainAmbient",
+   "getter": "0x10515f40",
+   "case": "settled-noon",
+   "hour": 12.0,
+   "oldType": 0,
+   "targetType": 0,
+   "peak": 0.0,
+   "oldWeight": 1.0,
+   "weight": 1.0,
+   "expectedRgba": [120, 120, 120, 255]
+  },
+  {
+   "section": "TerrainAmbient",
+   "getter": "0x10515f40",
+   "case": "red-sky-noon-frozen-midpoint",
+   "hour": 12.0,
+   "oldType": 0,
+   "targetType": 3,
+   "peak": 12.001999855041504,
+   "oldWeight": 1.0,
+   "weight": 0.5002384185791016,
+   "expectedRgba": [104, 62, 62, 255]
+  },
+  {
+   "section": "TerrainAmbient",
+   "getter": "0x10515f40",
+   "case": "settled-night",
+   "hour": 2.0,
+   "oldType": 0,
+   "targetType": 0,
+   "peak": 0.0,
+   "oldWeight": 1.0,
+   "weight": 1.0,
+   "expectedRgba": [51, 98, 122, 255]
+  }
+ ],
+ "billboardCheck": [
+  {
+   "hour": 0.0,
+   "colorArgb": "0xff000000"
+  },
+  {
+   "hour": 6.0,
+   "colorArgb": "0xffff7a17"
+  },
+  {
+   "hour": 12.0,
+   "colorArgb": "0xffffdb97"
+  },
+  {
+   "hour": 0.5,
+   "colorArgb": "0xffb95c1f"
+  }
+ ]
+}

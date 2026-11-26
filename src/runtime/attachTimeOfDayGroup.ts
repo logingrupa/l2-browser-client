@@ -2,7 +2,6 @@ import type { DevGroup, DevSection } from "../ui/devSheet/DevSheet";
 import type { VariableInfo } from "../ui/devSheet/types";
 import type { GameWorldAdapter } from "../world/GameWorldAdapter";
 import type { RgbBytes, TimeScaleSample } from "../environment/model/sampleNativeTimeTables";
-import type { EnvironmentTransitionGap } from "../environment/model/nativeEnvironmentColours";
 import { staticMeshDrawnComposition, terrainDrawnComposition } from "../environment/model/nativeDrawLightingStates";
 import { ENVIRONMENT_ENGINE_CONSTANTS } from "../environment/model/nativeEnvironmentEngineConstants";
 import { redSkyChangeRequest, ssqInfoChangeRequest, type ChangeEnvironmentRequest } from "../environment/model/nativeEnvironmentManager";
@@ -76,7 +75,7 @@ function nativeVariable(name: string, value: () => string, values: string, sourc
   return { name, value, values, source: `${source}. ${dayNightReport}`, status: "native" };
 }
 
-function scaleVariable(name: string, sample: () => TimeScaleSample | EnvironmentTransitionGap, source: string): VariableInfo {
+function scaleVariable(name: string, sample: () => TimeScaleSample, source: string): VariableInfo {
   return {
     name, values: "f32 scale | unwritten (output unchanged) | unverified reason", source: `${source}. ${dayNightReport}`,
     value: () => { const current = sample(); return current.status === "sampled" ? String(current.value) : current.status === "unwritten" ? "unwritten" : current.reason; },
@@ -141,7 +140,7 @@ export function timeOfDayVariables(timeOfDay: RunningWorldTimeOfDay, context: Ti
       "GetSunModifierInfo; no Babylon sun applier (environment-lighting-composition-unresolved)"),
     nativeVariable("moon.theta", () => String(timeOfDay.celestial().moonTheta), "f32 radians",
       "GetMoonModifierInfo; no Babylon moon applier (environment-lighting-composition-unresolved)"),
-    scaleVariable("moonScale", () => timeOfDay.celestial().moonScale, "MoonScale table of the target type at the current hour; a read past the table is not clamped"),
+    scaleVariable("moonScale", () => timeOfDay.celestial().moonScale, "GetMoonScale 0x105158b0: the target type MoonScale table when settled, the old type at the start to the target type at the end in a transition; a read past the table is not clamped"),
   ];
 }
 

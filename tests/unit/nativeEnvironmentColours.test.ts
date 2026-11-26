@@ -12,6 +12,7 @@ import {
 } from "../../src/environment/model/nativeEnvironmentTypeTables";
 import { sampleTimeColour, type NativeTimeColourRow } from "../../src/environment/model/sampleNativeTimeTables";
 import { readDayNightLoadedTables } from "../support/dayNightFixtures";
+import { readEnvColorGettersDb31Fixtures } from "../support/envColorGettersDb31Fixtures";
 import {
   isNestedBoundaryFixture, readEnvironmentTransitionDb10Fixtures, transitionFixtureBlend, type TransitionFixtureRow, type TransitionScenarioDefinition,
 } from "../support/environmentTransitionDb10Fixtures";
@@ -31,6 +32,7 @@ const tables: NativeEnvironmentTables = new Map([[0, typeTables(constantRows(100
 const settled = (environmentType: number, weight: number): NativeEnvironmentBlend => ({ oldType: environmentType, targetType: environmentType, weight,
   oldWeight: 0, transitionPeak: 0 });
 const transition: NativeEnvironmentBlend = { oldType: 0, targetType: 1, weight: 0.5, oldWeight: 1, transitionPeak: 12 };
+const settledHours = { transitionStart: 0, transitionEnd: 0 };
 const db10 = readEnvironmentTransitionDb10Fixtures();
 const loadedTables = readDayNightLoadedTables();
 const realClockStartSeconds = 100;
@@ -153,7 +155,6 @@ describe("GetEnvColor 0x10515a70 transition (DB-10)", () => {
     for (const section of sections) expect(environmentColour(tables, transition, section, 11), section).toEqual({ status: "resolved", value: [50, 75, 150] });
     const gap = { status: "unresolved", reason: "env-color-transition-unresolved" };
     expect(environmentLightPlane(tables, transition, "HSVActorLight", 11)).toEqual(gap);
-    expect(environmentScale(tables, transition, "SunScale", 11)).toEqual(gap);
   });
 });
 
@@ -192,7 +193,44 @@ describe("grouped haze and cloud getters 0x1051c3c0 and 0x1051c9c0", () => {
   });
 
   it("reads scale from the settled target table only", () => {
-    expect(environmentScale(tables, settled(1, 0.1), "MoonScale", 12)).toEqual({ status: "sampled", value: 2 });
-    expect(environmentScale(tables, settled(9, 1), "SunScale", 12)).toEqual({ status: "unwritten" });
+    expect(environmentScale(tables, settled(1, 0.1), settledHours, "MoonScale", 12)).toEqual({ status: "sampled", value: 2 });
+    expect(environmentScale(tables, settled(9, 1), settledHours, "SunScale", 12)).toEqual({ status: "unwritten" });
+  });
+});
+
+describe("GetSunScale 0x105156f0 and GetMoonScale 0x105158b0 during a transition", () => {
+  const constantScale = (scale: number) => [{ time: 0, scale }, { time: 24, scale }];
+  const rampTables: NativeEnvironmentTables = new Map([
+    [0, { ...typeTables(constantRows(0, 0, 0)), scale: { SunScale: constantScale(2), MoonScale: constantScale(2) } }],
+    [1, { ...typeTables(constantRows(0, 0, 0)), scale: { SunScale: constantScale(5), MoonScale: [{ time: 1, scale: 9 }, { time: 12, scale: 9 }] } }],
+  ]);
+
+  it("lerps the old type at the start towards the target type at the end by the passed hour", () => {
+    expect(environmentScale(rampTables, transition, { transitionStart: 2, transitionEnd: 6 }, "SunScale", 3)).toEqual({ status: "sampled", value: 2.75 });
+  });
+
+  it("adds hoursPerDay to a span that wraps past midnight and keeps the numerator unwrapped", () => {
+    expect(environmentScale(rampTables, transition, { transitionStart: 22, transitionEnd: 2 }, "SunScale", 0)).toEqual({ status: "sampled", value: -14.5 });
+  });
+
+  it("starts a missing type or an unwritten sample at 0.0", () => {
+    expect(environmentScale(rampTables, { ...transition, oldType: 9 }, { transitionStart: 2, transitionEnd: 6 }, "SunScale", 4))
+      .toEqual({ status: "sampled", value: 2.5 });
+    expect(environmentScale(rampTables, transition, { transitionStart: 2, transitionEnd: 0.5 }, "MoonScale", 4))
+      .toEqual({ status: "sampled", value: Math.fround((0 - 2) * ((4 - 2) / 22.5) + 2) });
+  });
+
+  it("keeps the read-past-table gap of either sample", () => {
+    expect(environmentScale(rampTables, transition, { transitionStart: 2, transitionEnd: 12 }, "MoonScale", 4))
+      .toEqual({ status: "unresolved", reason: "time-scale-read-past-table" });
+  });
+});
+
+describe("GetSunColor 0x10517660, GetMoonColor 0x10517b00 and GetTerrainAmbient 0x10515f40 against the 9 DB-31 native fixtures", () => {
+  const { fixtures } = readEnvColorGettersDb31Fixtures();
+
+  it.each(fixtures.map(fixture => [fixture.section, fixture.case, fixture] as const))("%s %s", (section, _case, fixture) => {
+    const blend = { oldType: fixture.oldType, targetType: fixture.targetType, weight: fixture.weight, oldWeight: fixture.oldWeight, transitionPeak: fixture.peak };
+    expect(environmentColour(loadedTables, blend, section, fixture.hour)).toEqual({ status: "resolved", value: fixture.expectedRgba.slice(0, 3) });
   });
 });

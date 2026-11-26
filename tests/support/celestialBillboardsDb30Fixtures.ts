@@ -21,6 +21,7 @@ export interface CelestialBillboardFixture {
   readonly envTypesAt1e4_1e5: readonly [number, number];
   readonly actorEnvType: number;
   readonly transitionHours: readonly [number, number];
+  readonly activeEnvironmentTypes: readonly [number, number];
   readonly camera: { readonly axis1a0: NumberTriple; readonly axis1ac: NumberTriple; readonly origin: NumberTriple };
   readonly actorCenter: NumberTriple;
   readonly tickDrawScale: number;

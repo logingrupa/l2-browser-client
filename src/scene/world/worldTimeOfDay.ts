@@ -1,7 +1,7 @@
 import type { Scene } from "@babylonjs/core/scene";
 import {
   actorAmbientColour, bspAmbientColour, environmentLightPlane, environmentScale, skyBoxColour, skyLayerColour, staticMeshAmbientColour, terrainAmbientColour,
-  type ActorAmbientResult, type BspAmbientResult, type EnvironmentResult, type EnvironmentTransitionGap, type SkyColourResult, type StaticMeshAmbientResult,
+  type ActorAmbientResult, type BspAmbientResult, type EnvironmentResult, type SkyColourResult, type StaticMeshAmbientResult,
   type TerrainAmbientResult,
 } from "../../environment/model/nativeEnvironmentColours";
 import type { NativePlane } from "../../environment/model/nativePlane";
@@ -33,7 +33,7 @@ export interface SkyEnvironmentColour extends SkyEnvironmentBinding {
 export interface WorldCelestialSample {
   readonly sunTheta: number;
   readonly moonTheta: number;
-  readonly moonScale: TimeScaleSample | EnvironmentTransitionGap;
+  readonly moonScale: TimeScaleSample;
 }
 
 export interface HourlyEnvironmentLighting {
@@ -104,9 +104,9 @@ export function startWorldTimeOfDay(scene: Scene, timeTables: NativeTimeTablesEx
       return haze;
     },
     celestial() {
-      const hour = manager.hour(), { celestialPhiDegrees } = manager.snapshot();
-      return { sunTheta: sunAngles(hour, celestialPhiDegrees).theta, moonTheta: moonAngles(hour, celestialPhiDegrees).theta,
-        moonScale: environmentScale(tables, manager.blend(), "MoonScale", hour) };
+      const hour = manager.hour(), snapshot = manager.snapshot();
+      return { sunTheta: sunAngles(hour, snapshot.celestialPhiDegrees).theta, moonTheta: moonAngles(hour, snapshot.celestialPhiDegrees).theta,
+        moonScale: environmentScale(tables, manager.blend(), snapshot, "MoonScale", hour) };
     },
     hourlyEnvironmentLighting() {
       const hour = manager.hour(), blend = manager.blend();

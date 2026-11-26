@@ -2,15 +2,13 @@ import { vectorRotationUnits, type RotatorUnits } from "../../shared/math/rotato
 import { float32NormalizeVector, float32Scaled, float32Sum, type Vector3 } from "../../shared/math/vector3";
 import { celestialTiltedVector } from "./celestialTiltedVector";
 import { DYNAMIC_LIGHT_CONSTANTS } from "./lightmapRebuild/dynamicLightEngineConstants";
-import type { EnvironmentTransitionGap } from "./nativeEnvironmentColours";
 import { ENVIRONMENT_ENGINE_CONSTANTS } from "./nativeEnvironmentEngineConstants";
 import type { DayPart } from "./nativeEnvironmentManager";
 import { moonAngles, sunAngles } from "./nativeSunMoonDirection";
 import type { TimeScaleSample } from "./sampleNativeTimeTables";
 
 export type CelestialActorBody = "sun" | "moon";
-export type CelestialScaleSample = TimeScaleSample | EnvironmentTransitionGap;
-export type CelestialScaleReason = Extract<CelestialScaleSample, { readonly status: "unresolved" }>["reason"];
+export type CelestialScaleReason = Extract<TimeScaleSample, { readonly status: "unresolved" }>["reason"];
 export type CelestialDrawScale = { readonly status: "resolved"; readonly value: number } | { readonly status: "unresolved"; readonly reason: CelestialScaleReason };
 
 export interface CelestialActorTickInput {
@@ -23,7 +21,7 @@ export interface CelestialActorTickInput {
   readonly radius: number;
   readonly skyZoneLocation: Vector3;
   readonly scaleProperty: number;
-  readonly scaleAtHour: (sampleHour: number) => CelestialScaleSample;
+  readonly scaleAtHour: (sampleHour: number) => TimeScaleSample;
 }
 
 export interface CelestialActorTickResult {

@@ -1,8 +1,9 @@
-import type { ENVIRONMENT_ENGINE_CONSTANTS } from "./nativeEnvironmentEngineConstants";
+import { ENVIRONMENT_ENGINE_CONSTANTS } from "./nativeEnvironmentEngineConstants";
 import type { NativeEnvironmentBlend } from "./nativeEnvironmentManager";
 import type { HsvLightSection, NativeEnvironmentTables, NativeTimeColourSection, ScaleSection, SkyLayerColourSection } from "./nativeEnvironmentTypeTables";
 import { lerpPlanes, zeroPlane, type NativePlane } from "./nativePlane";
-import { interpolateByteChannel, sampleTimeColour, sampleTimeHsv, sampleTimeScale, type RgbBytes, type TimeScaleSample } from "./sampleNativeTimeTables";
+import { interpolateByteChannel, sampleTimeColour, sampleTimeHsv, sampleTimeScale, type NativeTimeScaleRow, type RgbBytes,
+  type TimeScaleSample } from "./sampleNativeTimeTables";
 
 export const environmentColourTransitionReason = "env-color-transition-unresolved";
 export const groupedSkyTableReason = "grouped-sky-table-unresolved";
@@ -113,8 +114,33 @@ export function environmentLightPlane(tables: NativeEnvironmentTables, blend: Na
   return resolved(lerpPlanes(defaultPlane, samplePlane(blend.targetType), blend.weight));
 }
 
-export function environmentScale(tables: NativeEnvironmentTables, blend: NativeEnvironmentBlend, section: ScaleSection,
-  hour: number): TimeScaleSample | EnvironmentTransitionGap {
-  if (blend.oldType !== blend.targetType) return transitionGap;
-  return sampleTimeScale(tables.get(blend.targetType)?.scale[section] ?? [], hour);
+export interface EnvironmentTransitionHours {
+  readonly transitionStart: number;
+  readonly transitionEnd: number;
+}
+
+const unwrittenTransitionScale = 0;
+
+function scaleRows(tables: NativeEnvironmentTables, environmentType: number, section: ScaleSection): readonly NativeTimeScaleRow[] {
+  return tables.get(environmentType)?.scale[section] ?? [];
+}
+
+function transitionScale(tables: NativeEnvironmentTables, blend: NativeEnvironmentBlend, section: ScaleSection,
+  { transitionStart, transitionEnd }: EnvironmentTransitionHours, hour: number): TimeScaleSample {
+  const start = Math.fround(transitionStart), end = Math.fround(transitionEnd);
+  const startSample = sampleTimeScale(scaleRows(tables, blend.oldType, section), start);
+  const endSample = sampleTimeScale(scaleRows(tables, blend.targetType, section), end);
+  if (startSample.status === "unresolved") return startSample;
+  if (endSample.status === "unresolved") return endSample;
+  const startScale = startSample.status === "sampled" ? startSample.value : unwrittenTransitionScale;
+  const endScale = endSample.status === "sampled" ? endSample.value : unwrittenTransitionScale;
+  const elapsedSpan = Math.fround(end - start);
+  const span = end < start ? Math.fround(elapsedSpan + ENVIRONMENT_ENGINE_CONSTANTS.hoursPerDay.value) : elapsedSpan;
+  return { status: "sampled", value: Math.fround((endScale - startScale) * ((Math.fround(hour) - start) / span) + startScale) };
+}
+
+export function environmentScale(tables: NativeEnvironmentTables, blend: NativeEnvironmentBlend, transitionHours: EnvironmentTransitionHours,
+  section: ScaleSection, hour: number): TimeScaleSample {
+  if (blend.oldType !== blend.targetType) return transitionScale(tables, blend, section, transitionHours, hour);
+  return sampleTimeScale(scaleRows(tables, blend.targetType, section), hour);
 }
