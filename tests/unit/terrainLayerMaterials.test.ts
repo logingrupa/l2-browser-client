@@ -12,7 +12,9 @@ import { FOG_DISABLED } from "../../src/materials/ue2/babylon/material";
 import { inspectNativeSampler } from "../../src/materials/ue2/babylon/samplerTextures";
 import { parseMaterialProgram } from "../../src/materials/ue2/model/materialProgram";
 import { compileMaterialStagePlan } from "../../src/materials/ue2/model/stagePlan";
-import { singleTextureSampler, terrainLayerProgramNotSingleTextureReason } from "../../src/materials/ue2/model/terrainLayers";
+import {
+  singleTextureSampler, terrainLayerDiffuseIsTransparent, terrainLayerDiffuseTransparencyUnresolvedReason, terrainLayerProgramNotSingleTextureReason,
+} from "../../src/materials/ue2/model/terrainLayers";
 import { TEXTURE_COMPRESSION_BC_UNAVAILABLE_REASON } from "../../src/materials/ue2/model/textureMipChain";
 import { bindTerrainLayerMaterials, terrainLayerUvRowsDifferReason, type TerrainLayerVertexLighting } from "../../src/scene/world/lighting/bindTerrainLayerMaterials";
 import {
@@ -23,7 +25,7 @@ import { parseNativeTileManifest } from "../../src/scene/world/nativeTileManifes
 import {
   attachTerrainLayerUvRows, loadTerrainQuadLayerBits, parseTerrainLayerUvExtras, parseTerrainMaterialsListing, validateTerrainQuadLayerBits, type TerrainLayerUvRows,
 } from "../../src/scene/world/terrainLayerMaterials";
-import { programOf, swatchTextureNode, swatchTexturePng, syntheticSwatchProgram, textureImageFor } from "../support/materialProgramFixture";
+import { alphaTestedHairFinalBlendProgram, programOf, swatchTextureNode, swatchTexturePng, syntheticSwatchProgram, textureImageFor } from "../support/materialProgramFixture";
 
 const tileId = "20_21";
 const grid = 256;
@@ -122,6 +124,9 @@ describe("terrain quad layer bits", () => {
     expect(() => validateTerrainQuadLayerBits(listed, { width: grid, height: grid, ...planes(quad => quad === 0 ? 0 : 1) })).toThrow(/layer 0 on 65535 quads, but the listing counts 65536/);
     expect(() => validateTerrainQuadLayerBits(listed, { width: grid, height: grid, ...planes(() => 0x100) })).toThrow(/drawn bits set layer 0 on 0 quads, but the listing counts 65536/);
     expect(() => validateTerrainQuadLayerBits(listed, { width: grid, height: grid, ...planes(() => 1, quad => quad === 0 ? 1 : 0) })).toThrow(/both drawn and unresolved/);
+    const beyondCapacity = parseTerrainMaterialsListing(listing([layerEntry(0, "A.B", "C.D", { drawnQuads: grid * grid }), layerEntry(16, "A.B", "C.D", { drawnQuads: 5 })]), tileId);
+    expect(() => validateTerrainQuadLayerBits(beyondCapacity, { width: grid, height: grid, ...all }))
+      .toThrow(/lists layer 16, but the uint16 quad layer bits hold layers 0 to 15 only/);
     const served = servedListing(layers, planes(quad => quad === 0 ? 0x201 : 1));
     vi.stubGlobal("fetch", vi.fn(async () => new Response(new Uint8Array(10))));
     await expect(loadTerrainQuadLayerBits(served, new AbortController().signal)).rejects.toThrow(/hash\/length mismatch/);
@@ -130,7 +135,11 @@ describe("terrain quad layer bits", () => {
 
 const grey = (width: number, value: number) => ({ width, height: width, rgba: new Uint8Array(width * width * 4).fill(value) });
 const textureImage = textureImageFor(swatchTexturePng());
-const textureRootProgram = (root: string) => programOf(root, [swatchTextureNode(root, textureImage)]);
+const textureRootProgram = (root: string, transparency: Partial<Record<"bMasked" | "bAlphaTexture", boolean>> = {}) => {
+  const node = swatchTextureNode(root, textureImage);
+  return programOf(root, [{ ...node, fields: node.fields.map(entry => entry.field in transparency ? { ...entry, value: transparency[entry.field as keyof typeof transparency]!, provenance: "authored" as const } : entry) }]);
+};
+const planOf = (program: ReturnType<typeof programOf>) => compileMaterialStagePlan(parseMaterialProgram(JSON.parse(JSON.stringify(program))));
 
 function loaded(materialId: string, program: ReturnType<typeof programOf>, value: number, compressed = false): LoadedNativeMaterial {
   const parsedProgram = parseMaterialProgram(JSON.parse(JSON.stringify(program)));
@@ -154,6 +163,7 @@ function terrainScene(rows: readonly TerrainLayerUvRows[][]) {
     ["b".repeat(64), loaded("b".repeat(64), textureRootProgram("T.Alpha"), 128)],
     ["c".repeat(64), loaded("c".repeat(64), syntheticSwatchProgram(textureImage), 50)],
     ["d".repeat(64), loaded("d".repeat(64), textureRootProgram("T.Base"), 100, true)],
+    ["e".repeat(64), loaded("e".repeat(64), alphaTestedHairFinalBlendProgram(textureImage), 100)],
   ]);
   return { scene, meshes, loadProgram: vi.fn(async (materialId: string) => programs.get(materialId)!) };
 }
@@ -308,7 +318,23 @@ describe("terrain layers through the UE2 library", () => {
   });
 
   it("accepts a plain texture root as a single texture", () => {
-    const plan = compileMaterialStagePlan(parseMaterialProgram(JSON.parse(JSON.stringify(textureRootProgram("T.Base")))));
-    expect(singleTextureSampler(plan)?.textureNode).toBe("T.Base");
+    expect(singleTextureSampler(planOf(textureRootProgram("T.Base")))?.textureNode).toBe("T.Base");
+  });
+
+  it("takes diffuse transparency only from a Texture blend: bMasked and bAlphaTexture are transparent, an opaque texture is not, a FinalBlend is unresolved", () => {
+    const transparencyOf = (program: ReturnType<typeof programOf>) => {
+      const plan = planOf(program);
+      if (plan.status !== "compiled" || singleTextureSampler(plan) === null) throw new Error(`${plan.root} is not a compiled single texture.`);
+      return terrainLayerDiffuseIsTransparent(plan);
+    };
+    expect([transparencyOf(textureRootProgram("T.Masked", { bMasked: true })), transparencyOf(textureRootProgram("T.Alpha", { bAlphaTexture: true })),
+      transparencyOf(textureRootProgram("T.Base")), transparencyOf(alphaTestedHairFinalBlendProgram(textureImage))]).toEqual([true, true, false, null]);
+  });
+
+  it("keeps a layer whose diffuse is a FinalBlend single texture out of the chain with a named reason", async () => {
+    const f = terrainScene([meshRows]);
+    const binding = bound(f, [base, layerEntry(1, "T.Base", "T.Alpha", { textureProgram: pin("e") })], planes(quad => quad % 2 === 0 ? 0b11 : 0b1));
+    await binding.addChunk("chunk-0-0", f.meshes);
+    expect(binding.inspection()).toMatchObject({ gap: null, drawnLayers: [0], layerReasons: [{ index: 1, reasons: [terrainLayerDiffuseTransparencyUnresolvedReason] }] });
   });
 });

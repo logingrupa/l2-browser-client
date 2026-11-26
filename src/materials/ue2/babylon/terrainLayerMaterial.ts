@@ -50,7 +50,8 @@ const vertexStageUniforms = ["world", "view", "viewProjection"];
 const unlitAttributes = ["position", "uv"];
 const litAttributes = [...unlitAttributes, "color"];
 const babylonDepthFunctionByComparison = { "less-equal": Constants.LEQUAL } as const;
-const terrainDepth = TERRAIN_LAYER_CONSTANTS.depth.runtimeDefault;
+const { depth: { runtimeDefault: terrainDepth }, layerSampler: { runtimeDefault: terrainLayerSampler } } = TERRAIN_LAYER_CONSTANTS;
+const singleLevelSamplingModeByFilter = { linear: Texture.BILINEAR_SAMPLINGMODE } as const;
 const terrainConstantIds = Object.values(TERRAIN_LAYER_CONSTANTS).map(row => row.id);
 const terrainQuadGridVaryingName = "ue2TerrainQuadGrid";
 
@@ -92,10 +93,11 @@ function terrainVertexSource(scene: Scene, isLit: boolean, quadGridSize: readonl
 export function createTerrainLayerTextures(scene: Scene, name: string, positions: readonly TerrainLayerCompositePosition[], packing: TerrainMaskPacking,
   quadGridSize: readonly [number, number]): TerrainLayerTextures {
   const masks = packing.maskTextures.map((mask, maskTexture) => {
-    const texture = RawTexture.CreateRGBATexture(mask.pixels.rgba, mask.pixels.width, mask.pixels.height, scene, false, false, Texture.BILINEAR_SAMPLINGMODE);
+    const texture = RawTexture.CreateRGBATexture(mask.pixels.rgba, mask.pixels.width, mask.pixels.height, scene, false, false,
+      singleLevelSamplingModeByFilter[terrainLayerSampler.filter]);
     texture.name = `${name} masks ${maskTexture}`;
     texture.gammaSpace = false;
-    texture.anisotropicFilteringLevel = TERRAIN_LAYER_CONSTANTS.layerSampler.runtimeDefault.anisotropy;
+    texture.anisotropicFilteringLevel = terrainLayerSampler.anisotropy;
     texture.wrapU = mask.clampU ? Texture.CLAMP_ADDRESSMODE : Texture.WRAP_ADDRESSMODE;
     texture.wrapV = mask.clampV ? Texture.CLAMP_ADDRESSMODE : Texture.WRAP_ADDRESSMODE;
     return texture;

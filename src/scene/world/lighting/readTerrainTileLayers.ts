@@ -4,8 +4,8 @@ import { createSamplerTextures } from "../../../materials/ue2/babylon/samplerTex
 import { createTerrainLayerTextures, type TerrainLayerCompositePosition, type TerrainLayerTextures } from "../../../materials/ue2/babylon/terrainLayerMaterial";
 import type { CompiledMaterialStagePlan } from "../../../materials/ue2/model/stagePlan";
 import {
-  packTerrainMasks, singleTextureSampler, terrainLayerDiffuseIsTransparent, terrainLayerProgramNotSingleTextureReason, terrainLayerSamplerCount,
-  type TerrainAlphaMap, type TerrainMaskChannelSource,
+  packTerrainMasks, singleTextureSampler, terrainLayerDiffuseIsTransparent, terrainLayerDiffuseTransparencyUnresolvedReason, terrainLayerProgramNotSingleTextureReason,
+  terrainLayerSamplerCount, type TerrainAlphaMap, type TerrainMaskChannelSource,
 } from "../../../materials/ue2/model/terrainLayers";
 import {
   countTerrainQuadClasses, terrainQuadClassReasons, terrainQuadLayerUnion, terrainQuadsWithoutConvertedLayerReasonPrefix, type TerrainQuadClassCounts,
@@ -56,6 +56,7 @@ interface ConvertedTerrainLayer {
   readonly entry: TerrainLayerListingEntry;
   readonly texture: LoadedNativeMaterial & { readonly plan: CompiledMaterialStagePlan };
   readonly alphaMap: TerrainAlphaMap;
+  readonly diffuseIsTransparent: boolean;
 }
 
 export const terrainLayersUnconvertedReason = "terrain-layers-unconverted";
@@ -80,11 +81,13 @@ function emptyTileLayers(gap: string, layerReasons: readonly TerrainLayerReasons
   return { gap, drawnLayers, layerReasons, samplerCount: 0, quadLayerBits: null, quadClasses: null, quadClassReasons: [], composite: null };
 }
 
-async function convertLayer(entry: TerrainLayerListingEntry, sources: TerrainTileLayerSources): Promise<ConvertedTerrainLayer | null> {
+async function convertLayer(entry: TerrainLayerListingEntry, sources: TerrainTileLayerSources): Promise<ConvertedTerrainLayer | string | null> {
   if (!entry.rootsPorted) return null;
   const texture = compiledSingleTexture(await sources.loadProgram(entry.textureProgramId!, sources.signal));
   const alphaMap = alphaMapInput(await sources.loadProgram(entry.alphaMapProgramId!, sources.signal));
-  return texture === null || alphaMap === null ? null : { entry, texture, alphaMap };
+  if (texture === null || alphaMap === null) return terrainLayerProgramNotSingleTextureReason;
+  const diffuseIsTransparent = terrainLayerDiffuseIsTransparent(texture.plan);
+  return diffuseIsTransparent === null ? terrainLayerDiffuseTransparencyUnresolvedReason : { entry, texture, alphaMap, diffuseIsTransparent };
 }
 
 async function loadBits(sources: TerrainTileLayerSources): Promise<TerrainQuadLayerBits | string> {
@@ -110,8 +113,8 @@ export async function readTerrainTileLayers(scene: Scene, load: TerrainMaterials
   for (const entry of listing.layers) {
     const converted = await convertLayer(entry, sources);
     const reasons = [...entry.gapReasons];
-    if (entry.rootsPorted && converted === null) reasons.push(terrainLayerProgramNotSingleTextureReason);
-    if (converted !== null) chain.push(converted);
+    if (typeof converted === "string") reasons.push(converted);
+    else if (converted !== null) chain.push(converted);
     reasonsByIndex.set(entry.index, reasons);
   }
   const layerReasons = () => [...reasonsByIndex].filter(([, reasons]) => reasons.length > 0).map(([index, reasons]) => ({ index, reasons }));
@@ -136,7 +139,7 @@ export async function readTerrainTileLayers(scene: Scene, load: TerrainMaterials
     const reasons = reasonsByIndex.get(layer.entry.index)!;
     if (layer.entry.unresolvedQuads > 0) reasons.push(`${terrainLayerQuadsDrawnOnUndecidedUnionReasonPrefix}${layer.entry.index}:${layer.entry.unresolvedQuads}`);
     reasons.push(...created.gapReasons);
-    return { authoredIndex: layer.entry.index, diffuseIsTransparent: terrainLayerDiffuseIsTransparent(layer.texture.plan), diffuse: created.textures[0]![0]! };
+    return { authoredIndex: layer.entry.index, diffuseIsTransparent: layer.diffuseIsTransparent, diffuse: created.textures[0]![0]! };
   });
   const textures = createTerrainLayerTextures(scene, `UE2 terrain layers: ${listing.tileId}`, positions, packing, [bits.width, bits.height]);
   return { ...inspected, layerReasons: layerReasons(), composite: { chain: chain.map(layer => layer.entry), textures } };

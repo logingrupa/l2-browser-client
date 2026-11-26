@@ -8,7 +8,8 @@ const terrainRuntimeDb24 = `REA DB-24 db24.json (live 20_21.myLevel draws 0x173 
 const basePassPair: BlendFactorPair = { source: "one", destination: "zero" };
 const layerPassPair: BlendFactorPair = { source: "source-alpha", destination: "inverse-source-alpha" };
 const maskUvStretch = { stretchStartGrid: 240, stretchDivisor: 4096 } as const;
-const layerSampler = { address: "wrap", filter: "linear", anisotropy: 1, mipBias: -0.5, diffuseLevels: 9, alphaMapLevels: 1 } as const;
+const layerSamplerRuntime = { filter: "linear", anisotropy: 1, mipBias: -0.5 } as const;
+const layerSamplerMeasured = { ...layerSamplerRuntime, address: "wrap", diffuseLevels: 9, alphaMapLevels: 1 } as const;
 const depthState = { comparison: "less-equal", write: true } as const;
 
 export const TERRAIN_LAYER_CONSTANTS = {
@@ -78,11 +79,11 @@ export const TERRAIN_LAYER_CONSTANTS = {
   },
   layerSampler: {
     id: "terrain.layer-sampler",
-    value: layerSampler,
-    provenance: `${terrainRuntimeDb24} Q2 live: ADDRESSU and ADDRESSV 1 (WRAP), MAG, MIN and MIP 2 (LINEAR), MAXANISOTROPY 1, MIPMAPLODBIAS 0xbf000000 on stages 0 and 1; 9 diffuse levels, 1 AlphaMap level`,
+    value: layerSamplerMeasured,
+    provenance: `${terrainRuntimeDb24} Q2 live: ADDRESSU and ADDRESSV 1 (WRAP), MAG, MIN and MIP 2 (LINEAR), MAXANISOTROPY 1, MIPMAPLODBIAS 0xbf000000 on stages 0 and 1; 9 diffuse levels, 1 AlphaMap level; the terrain chain takes its bias and the masks their filter and anisotropy from the runtime default, the diffuse address and levels come from each layer texture through the native sampler owner`,
     status: "confirmed-interlude",
     interludeEvidence: "DB-24 live GetSamplerState and GetLevelCount at draws 0x173 and 0x175",
-    runtimeDefault: layerSampler,
+    runtimeDefault: layerSamplerRuntime,
   },
   depth: {
     id: "terrain.depth",

@@ -1,9 +1,11 @@
 import { COMBINER_CONSTANTS } from "../model/constants/combinerConstants";
 import { LIGHTING_CONSTANTS } from "../model/constants/lightingConstants";
+import { TERRAIN_LAYER_CONSTANTS } from "../model/constants/terrainLayerConstants";
 import { TEXTURE_SAMPLING_CONSTANTS } from "../model/constants/textureSamplingConstants";
 import { colourModifierStageScale, type BspColourModifierStage } from "../model/bspColourModifierStage";
 import { isLightmapLighting, isVertexLighting, type MaterialLighting } from "../model/lighting";
 import type { ColourExpression, CompiledMaterialStagePlan } from "../model/stagePlan";
+import { terrainCompositeStep, type TerrainCompositeOperations } from "../model/terrainLayerCompositeStep";
 import type { TerrainLayerLighting } from "./terrainLayerLighting";
 
 export interface FragmentChainSource {
@@ -40,6 +42,7 @@ export const bspAmbientUniformName = "ue2BspAmbient";
 const maskChannelSwizzle = { red: "r", green: "g", blue: "b", alpha: "a" } as const;
 const glslFloat = (value: number) => (Number.isInteger(value) ? `${value}.0` : `${value}`);
 const nativeTextureMipBias = glslFloat(TEXTURE_SAMPLING_CONSTANTS.mipBias.runtimeDefault);
+const terrainLayerMipBias = glslFloat(TERRAIN_LAYER_CONSTANTS.layerSampler.runtimeDefault.mipBias);
 
 interface ChainBuilder {
   readonly statements: string[];
@@ -184,6 +187,21 @@ export const terrainMaskSamplerName = (maskTexture: number) => `ue2TerrainMask${
 export const terrainNativePositionVaryingName = "ue2TerrainNativePosition";
 export const terrainMaskCoordinatesVaryingName = "ue2TerrainMaskCoordinates";
 
+function terrainGlslOperations(layerPosition: number, statements: string[]): TerrainCompositeOperations<string> {
+  return {
+    one: glslFloat(1),
+    layerBit: (quadBits, authoredIndex) => `mod(floor(${quadBits} / ${glslFloat(2 ** authoredIndex)}), 2.0)`,
+    multiply: (left, right) => `${left} * ${right}`,
+    mix: (from, to, amount) => `mix(${from}, ${to}, ${amount})`,
+    maximum: (left, right) => `max(${left}, ${right})`,
+    name: (role, value) => {
+      const variable = `ue2Terrain${role}${layerPosition}`;
+      statements.push(`  float ${variable} = ${value};`);
+      return variable;
+    },
+  };
+}
+
 export interface TerrainLayerWeightSource {
   readonly maskTexture: number;
   readonly channel: keyof typeof maskChannelSwizzle;
@@ -216,19 +234,16 @@ export function buildTerrainLayerFragmentChain(composite: {
     `  float ue2TerrainQuadBits = ${quadBitsByte(low)}${high === null ? "" : ` + ${glslFloat(quadBitsHighByteScale)} * ${quadBitsByte(high)}`};`,
   ];
   const passStatements = composite.positions.flatMap((position, layerPosition) => {
-    const diffuse = `ue2TerrainDiffuse${layerPosition}`, drawn = `ue2TerrainDrawn${layerPosition}`, weight = `ue2TerrainWeight${layerPosition}`;
+    const diffuse = `ue2TerrainDiffuse${layerPosition}`;
     const coordinates = `vec2(dot(${nativePoint}, ${terrainLayerRowUName(layerPosition)}), dot(${nativePoint}, ${terrainLayerRowVName(layerPosition)}))`;
     const passColour = isLit ? `clamp(${diffuse}.rgb * ${modulate2xScale} * ${litDiffuseVaryingName}, 0.0, 1.0)` : `${diffuse}.rgb`;
-    const alpha = position.weight === null ? null
-      : `texture2D(${terrainMaskSamplerName(position.weight.maskTexture)}, ${terrainMaskCoordinatesVaryingName}, ${nativeTextureMipBias}).${maskChannelSwizzle[position.weight.channel]}`
+    const maskAlpha = position.weight === null ? null
+      : `texture2D(${terrainMaskSamplerName(position.weight.maskTexture)}, ${terrainMaskCoordinatesVaryingName}, ${terrainLayerMipBias}).${maskChannelSwizzle[position.weight.channel]}`
         + (position.diffuseIsTransparent ? ` * ${diffuse}.a` : "");
-    return [
-      `  vec4 ${diffuse} = texture2D(${terrainLayerSamplerName(layerPosition)}, ${coordinates}, ${nativeTextureMipBias});`,
-      `  float ${drawn} = mod(floor(ue2TerrainQuadBits / ${glslFloat(2 ** position.authoredIndex)}), 2.0);`,
-      `  float ${weight} = ${alpha === null ? drawn : `${drawn} * mix(1.0, ${alpha}, ue2TerrainBased)`};`,
-      `  ue2TerrainColour = mix(ue2TerrainColour, ${passColour}, ${weight});`,
-      `  ue2TerrainBased = max(ue2TerrainBased, ${drawn});`,
-    ];
+    const statements = [`  vec4 ${diffuse} = texture2D(${terrainLayerSamplerName(layerPosition)}, ${coordinates}, ${terrainLayerMipBias});`];
+    const step = terrainCompositeStep(terrainGlslOperations(layerPosition, statements),
+      { quadBits: "ue2TerrainQuadBits", authoredIndex: position.authoredIndex, maskAlpha, passColour, colour: "ue2TerrainColour", based: "ue2TerrainBased" });
+    return [...statements, `  ue2TerrainColour = ${step.colour};`, `  ue2TerrainBased = ${step.based};`];
   });
   const fragmentSource = [
     "precision highp float;",

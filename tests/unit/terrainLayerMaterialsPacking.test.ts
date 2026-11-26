@@ -156,8 +156,8 @@ function nullScene(): Scene {
 describe("terrain layer material DB-24 states", () => {
   it("names each DB-24 state on the fixed-function path and keeps the pass store rounding unconfirmed", () => {
     expect(TERRAIN_LAYER_CONSTANTS.blendOperation).toMatchObject({ status: "confirmed-interlude", runtimeDefault: "add" });
-    expect(TERRAIN_LAYER_CONSTANTS.layerSampler.runtimeDefault).toEqual({ address: "wrap", filter: "linear", anisotropy: 1, mipBias: -0.5, diffuseLevels: 9,
-      alphaMapLevels: 1 });
+    expect(TERRAIN_LAYER_CONSTANTS.layerSampler.value).toEqual({ address: "wrap", filter: "linear", anisotropy: 1, mipBias: -0.5, diffuseLevels: 9, alphaMapLevels: 1 });
+    expect(TERRAIN_LAYER_CONSTANTS.layerSampler.runtimeDefault).toEqual({ filter: "linear", anisotropy: 1, mipBias: -0.5 });
     expect(TERRAIN_LAYER_CONSTANTS.depth.runtimeDefault).toEqual({ comparison: "less-equal", write: true });
     expect(TERRAIN_LAYER_CONSTANTS.passStoreRounding).toMatchObject({ status: "unconfirmed", interludeEvidence: null });
     expect(TERRAIN_LAYER_CONSTANTS.passStoreRounding.provenance).toContain("terrain-layer-pass-store-rounding-unmeasured");

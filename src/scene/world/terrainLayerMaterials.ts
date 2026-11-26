@@ -2,7 +2,7 @@ import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import { fetchVerifiedNativeResource } from "../../assets/native/fetchVerifiedNativeResource";
 import { decodeNativeJsonResource } from "./loadNativeSection";
 import { hasExactKeys, isPlainRecord, nativeTileSha256Pattern } from "./nativeManifestRecordGuards";
-import type { TerrainLayerUvRow } from "../../materials/ue2/babylon/terrainLayerMaterial";
+import type { TerrainLayerUvRow, TerrainLayerUvRowPair } from "../../materials/ue2/babylon/terrainLayerMaterial";
 import type { NativeTileManifest } from "./nativeTileManifest";
 import { parseListedProgramPin } from "./staticMeshLibraryMaterials";
 
@@ -159,6 +159,10 @@ function countQuadsPerLayerBit(words: Uint16Array): number[] {
 }
 
 export function validateTerrainQuadLayerBits(listing: TerrainMaterialsListing, bits: TerrainQuadLayerBits): TerrainQuadLayerBits {
+  const layerBeyondBitCapacity = listing.layers.find(layer => layer.index >= quadLayerBitCapacity);
+  if (layerBeyondBitCapacity !== undefined) {
+    throw new Error(`the listing lists layer ${layerBeyondBitCapacity.index}, but the uint16 quad layer bits hold layers 0 to ${quadLayerBitCapacity - 1} only.`);
+  }
   const listedLayers = new Map(listing.layers.map(layer => [layer.index, layer]));
   for (let quad = 0; quad < bits.drawn.length; quad++) {
     if ((bits.drawn[quad]! & bits.unresolved[quad]!) !== 0) throw new Error(`quad ${quad} marks one layer both drawn and unresolved.`);
@@ -183,6 +187,10 @@ function matrixColumn(rows: readonly (readonly number[])[], column: number): Ter
   return [rows[0]![column]!, rows[1]![column]!, rows[2]![column]!, rows[3]![column]!];
 }
 
+export function worldToTextureUvRowPair(worldToTextureRowMajor: readonly (readonly number[])[]): TerrainLayerUvRowPair {
+  return { rowU: matrixColumn(worldToTextureRowMajor, 0), rowV: matrixColumn(worldToTextureRowMajor, 1) };
+}
+
 function parseLayerUvRows(value: unknown, position: number): TerrainLayerUvRows {
   const label = `Native terrain GLB nativeLayers[${position}]`;
   if (!isPlainRecord(value) || !isLayerIndex(value.index) || !isObjectName(value.texture) || !isObjectName(value.alphaMap)) {
@@ -194,7 +202,7 @@ function parseLayerUvRows(value: unknown, position: number): TerrainLayerUvRows 
     throw new Error(`${label} worldToTextureRowMajor must be four rows of four finite numbers.`);
   }
   const matrix = rows as number[][];
-  return { index: value.index, texture: value.texture, alphaMap: value.alphaMap, rowU: matrixColumn(matrix, 0), rowV: matrixColumn(matrix, 1) };
+  return { index: value.index, texture: value.texture, alphaMap: value.alphaMap, ...worldToTextureUvRowPair(matrix) };
 }
 
 export function parseTerrainLayerUvExtras(glbDocument: Record<string, unknown>): TerrainLayerUvRows[] {

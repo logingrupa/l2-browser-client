@@ -1,4 +1,4 @@
-import type { MaterialSampler, MaterialStagePlan } from "./stagePlan";
+import type { CompiledMaterialStagePlan, MaterialSampler, MaterialStagePlan } from "./stagePlan";
 
 export type TerrainMaskChannel = "red" | "green" | "blue" | "alpha";
 
@@ -57,6 +57,7 @@ const lowByteMask = 0xff;
 const firstHighByteLayerIndex = 8;
 
 export const terrainLayerProgramNotSingleTextureReason = "terrain-layer-program-not-single-texture";
+export const terrainLayerDiffuseTransparencyUnresolvedReason = "terrain-layer-diffuse-transparency-unresolved";
 
 export function singleTextureSampler(plan: MaterialStagePlan): MaterialSampler | null {
   if (plan.status !== "compiled" || plan.expression.kind !== "texture" || plan.samplers.length !== 1 || plan.colourSources.length !== 0) return null;
@@ -64,8 +65,8 @@ export function singleTextureSampler(plan: MaterialStagePlan): MaterialSampler |
   return sampler.frameImages.length === 1 && sampler.textureCoordinateModifiers.length === 0 ? sampler : null;
 }
 
-export function terrainLayerDiffuseIsTransparent(plan: MaterialStagePlan): boolean {
-  return plan.status === "compiled" && plan.blend.modeName !== "opaque";
+export function terrainLayerDiffuseIsTransparent(plan: CompiledMaterialStagePlan): boolean | null {
+  return plan.blend.source === "texture" ? plan.blend.modeName !== "opaque" : null;
 }
 
 function terrainQuadBitsNeedHighByte(highestDrawnLayerIndex: number): boolean {

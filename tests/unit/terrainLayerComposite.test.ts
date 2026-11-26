@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { terrainQuadGridVertexStatements } from "../../src/materials/ue2/babylon/terrainLayerMaterial";
 import { TERRAIN_LAYER_CONSTANTS } from "../../src/materials/ue2/model/constants/terrainLayerConstants";
+import { terrainCompositeStep, type TerrainCompositeOperations } from "../../src/materials/ue2/model/terrainLayerCompositeStep";
 import { countTerrainQuadClasses } from "../../src/materials/ue2/model/terrainQuadClasses";
 
 interface AlphaFixture {
@@ -40,21 +41,28 @@ function sectorQuadWords(group: GroupFixture): Uint16Array {
   return words;
 }
 
-function compositeWeights(word: number, chain: readonly number[], alphaOf: (layer: number) => number): number[] {
-  let based = 0;
-  return chain.map((layer, position) => {
-    const drawn = Math.floor(word / 2 ** layer) % 2;
-    const weight = position === 0 ? drawn : drawn * (1 + (alphaOf(layer) - 1) * based);
-    based = Math.max(based, drawn);
-    return weight;
+const numberOperations: TerrainCompositeOperations<number> = {
+  one: 1,
+  layerBit: (quadBits, authoredIndex) => Math.floor(quadBits / 2 ** authoredIndex) % 2,
+  multiply: (left, right) => left * right,
+  mix: (from, to, amount) => from * (1 - amount) + to * amount,
+  maximum: Math.max,
+  name: (_role, value) => value,
+};
+
+function compositeOf(word: number, chain: readonly number[], alphaOf: (layer: number) => number, colours: readonly number[] = chain.map(() => 0)) {
+  let colour = 0, based = 0;
+  const weights = chain.map((layer, position) => {
+    const step = terrainCompositeStep(numberOperations, { quadBits: word, authoredIndex: layer, maskAlpha: position === 0 ? null : alphaOf(layer), passColour: colours[position]!,
+      colour, based });
+    colour = step.colour;
+    based = step.based;
+    return step.weight;
   });
+  return { weights, colour };
 }
 
-function composite(weights: readonly number[], colours: readonly number[]): number {
-  return weights.reduce((colour, weight, position) => colour * (1 - weight) + colours[position]! * weight, 0);
-}
-
-describe("terrain quad composite oracle against the DB-13 fixtures", () => {
+describe("terrain composite step shared with the GLSL emitter against the DB-13 fixtures", () => {
   it("pins the DB-13 fixture files it reads", () => {
     for (const [name, sha256] of Object.entries(fixtureSha256)) expect(sha256Of(fixtureBytes(name)), name).toBe(sha256);
   });
@@ -73,7 +81,7 @@ describe("terrain quad composite oracle against the DB-13 fixtures", () => {
         const word = sectorWords[localQuad]!;
         const alphaAtVertex = (layer: number) => alphaFixtures.find(other => other.sector === fixture.sector && other.layer === layer
           && other.vertex.grid.join() === fixture.vertex.grid.join())!.alphaWeight[basis];
-        const weight = compositeWeights(word, drawnLayersOf20_21, alphaAtVertex)[fixture.layer]!;
+        const weight = compositeOf(word, drawnLayersOf20_21, alphaAtVertex).weights[fixture.layer]!;
         const bitSet = (word & (1 << fixture.layer)) !== 0;
         expect(sectorWords.some(sectorWord => (sectorWord & (1 << fixture.layer)) !== 0), label).toBe(fixture.drawn);
         if (fixture.firstPass === true) {
@@ -89,17 +97,16 @@ describe("terrain quad composite oracle against the DB-13 fixtures", () => {
 
   it("over-blends without normalisation, so the composite equals the DB-13 expansion w0 = prod(1 - Ak), wi = Ai * prod(1 - Ak, k > i)", () => {
     const alphas = [1, 0.25, 0.5, 0.75], colours = [0.2, 0.4, 0.6, 0.8];
-    const weights = compositeWeights(0b1111, [0, 1, 2, 3], layer => alphas[layer]!);
     const expansion = colours.reduce((sum, colour, layer) => sum + colour * (layer === 0 ? 1 : alphas[layer]!)
       * alphas.slice(layer + 1).reduce((product, alpha) => product * (1 - alpha), 1), 0);
-    expect(composite(weights, colours)).toBeCloseTo(expansion, 12);
+    expect(compositeOf(0b1111, [0, 1, 2, 3], layer => alphas[layer]!, colours).colour).toBeCloseTo(expansion, 12);
   });
 
   it("takes the lowest set bit as the opaque base, so a quad without its authored layer 0 bit draws its next layer opaque and never black", () => {
-    const weights = compositeWeights(0b1010, [0, 1, 2, 3], () => 0.25);
-    expect(weights).toEqual([0, 1, 0, 0.25]);
-    expect(composite(weights, [0, 0.5, 0.9, 1])).toBeCloseTo(0.5 * 0.75 + 0.25, 12);
-    expect(compositeWeights(0b0001, [0, 1], () => 1)).toEqual([1, 0]);
+    const gapped = compositeOf(0b1010, [0, 1, 2, 3], () => 0.25, [0, 0.5, 0.9, 1]);
+    expect(gapped.weights).toEqual([0, 1, 0, 0.25]);
+    expect(gapped.colour).toBeCloseTo(0.5 * 0.75 + 0.25, 12);
+    expect(compositeOf(0b0001, [0, 1], () => 1).weights).toEqual([1, 0]);
   });
 
   it("classes every quad of the two fixture sectors as a native base", () => {
