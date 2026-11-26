@@ -1,4 +1,3 @@
-import type { AssetContainer } from "@babylonjs/core/assetContainer";
 import type { Material } from "@babylonjs/core/Materials/material";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import type { Scene } from "@babylonjs/core/scene";
@@ -46,11 +45,16 @@ function slotJoin(material: Material, options: SkeletalSlotMaterialOptions, sign
   return options.materialPrograms.joinSlot(sourceObjects[index]!, signal);
 }
 
-export async function bindSkeletalSlotMaterials(scene: Scene, container: AssetContainer, options: SkeletalSlotMaterialOptions, signal: AbortSignal): Promise<SkeletalSlotMaterialBinding> {
+export interface SkeletalSlotOwner {
+  readonly materials: readonly Material[];
+  readonly meshes: readonly AbstractMesh[];
+}
+
+export async function bindSkeletalSlotMaterials(scene: Scene, slotOwner: SkeletalSlotOwner, options: SkeletalSlotMaterialOptions, signal: AbortSignal): Promise<SkeletalSlotMaterialBinding> {
   const created: NativeMaterial[] = [], slots: SkeletalSlotInspection[] = [];
   try {
-    for (const slotMaterial of [...container.materials]) {
-      const users: AbstractMesh[] = container.meshes.filter(mesh => mesh.material === slotMaterial);
+    for (const slotMaterial of [...slotOwner.materials]) {
+      const users: AbstractMesh[] = slotOwner.meshes.filter(mesh => mesh.material === slotMaterial);
       const join = await slotJoin(slotMaterial, options, signal);
       signal.throwIfAborted();
       if (join.kind === "gap") {

@@ -1,13 +1,10 @@
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
-import { LoadAssetContainerAsync } from "@babylonjs/core/Loading/sceneLoader";
 import type { Scene } from "@babylonjs/core/scene";
-import type { AssetContainer } from "@babylonjs/core/assetContainer";
+import type { InstantiatedEntries } from "@babylonjs/core/assetContainer";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
-import { GLTFLoaderAnimationStartMode } from "@babylonjs/loaders/glTF/glTFFileLoader";
-import "@babylonjs/loaders/glTF";
-import "../package/nativeSkinWeights";
-import { validatePackageModel, type AssetPackage } from "../package/readAssetPackage";
-import { createNativeClipPlayback, validateNativeClipDuration, type NativeClipPlayback } from "../package/nativeClipPlayback";
+import type { AssetPackage } from "../package/readAssetPackage";
+import { createNativeClipPlayback, type NativeClipPlayback } from "../package/nativeClipPlayback";
+import { instantiateNativeModel, leaseNativeModelTemplate, type NativeModelNodes } from "./nativeModelTemplates";
 import { loadNativeMaterial } from "../../materials/ue2/babylon/loadNativeMaterial";
 import { readRetainedGlbBoneIdentity } from "./nativeGlbBoneIdentity";
 import { drawNativeSessionSeed } from "./nativeSessionSeed";
@@ -15,7 +12,7 @@ import { readActorModelSlotSourceObjects, type ActorMaterialPrograms } from "./a
 import { bindSkeletalSlotMaterials, type SkeletalSlotMaterialBinding } from "./nativeSkeletalMaterials";
 
 interface NativeModel {
-  readonly container: AssetContainer;
+  readonly nodes: NativeModelNodes;
   readonly root: TransformNode;
   readonly clips: ReadonlyMap<string, { index: number; duration: number }>;
   readonly parts: ReadonlyMap<string, readonly AbstractMesh[]>;
@@ -73,36 +70,25 @@ function gltfPointers(node: TransformNode): readonly string[] {
 }
 
 async function loadModel(scene: Scene, asset: AssetPackage, parent: TransformNode, materialPrograms: ActorMaterialPrograms, signal: AbortSignal): Promise<NativeModel> {
-  if (asset.manifest.kind !== "model" || !asset.manifest.model) throw new Error("A native actor requires a model package.");
-  signal.throwIfAborted();
-  const bytes = asset.files.get(asset.manifest.model.file);
-  if (!bytes) throw new Error("Native model bytes are missing.");
-  const info = validatePackageModel(bytes);
-  const container = await LoadAssetContainerAsync(bytes.slice(), scene, { pluginExtension: ".glb",
-    pluginOptions: { gltf: { animationStartMode: GLTFLoaderAnimationStartMode.NONE } } });
-  let root: TransformNode | undefined, slotMaterials: SkeletalSlotMaterialBinding | undefined;
+  const lease = await leaseNativeModelTemplate(scene, asset, signal);
+  const { container: template, info, clips } = lease.template;
+  let root: TransformNode | undefined, instance: InstantiatedEntries | undefined, slotMaterials: SkeletalSlotMaterialBinding | undefined;
   try {
-    signal.throwIfAborted();
     if (scene.isDisposed) throw new Error("Native actor scene was disposed during loading.");
-    const clips = new Map<string, { index: number; duration: number }>();
-    container.animationGroups.forEach((group, index) => {
-      const source = info.animations[index];
-      if (source?.name !== group.name || source.nativeDurationSeconds === null || clips.has(group.name)) throw new Error("Native animation names or durations are missing or ambiguous.");
-      validateNativeClipDuration(group, source.nativeDurationSeconds);
-      clips.set(group.name, { index, duration: source.nativeDurationSeconds });
-      group.stop();
-    });
-    slotMaterials = await bindSkeletalSlotMaterials(scene, container, { sessionSeed: drawNativeSessionSeed(), loadProgram: loadNativeMaterial,
-      slotSourceObjects: readActorModelSlotSourceObjects(asset), materialPrograms }, signal);
     root = new TransformNode(asset.manifest.id, scene);
     root.parent = parent;
     root.setEnabled(false);
-    container.addAllToScene();
-    for (const node of [...container.meshes, ...container.transformNodes]) if (!node.parent) node.parent = root;
+    const instantiated = instantiateNativeModel(lease.template);
+    instance = instantiated.entries;
+    for (const node of instance.rootNodes) node.parent = root;
+    const nodes = instantiated.nodes;
+    slotMaterials = await bindSkeletalSlotMaterials(scene, { materials: template.materials, meshes: nodes.meshes }, { sessionSeed: drawNativeSessionSeed(),
+      loadProgram: loadNativeMaterial, slotSourceObjects: readActorModelSlotSourceObjects(asset), materialPrograms }, signal);
+    signal.throwIfAborted();
     const parts = new Map<string, readonly AbstractMesh[]>();
     for (const [meshIndex, mesh] of info.meshes.entries()) {
       if (!mesh.name || parts.has(mesh.name)) throw new Error("Native mesh identity is missing or duplicated.");
-      const primitives = container.meshes.filter(candidate => {
+      const primitives = nodes.meshes.filter(candidate => {
         const pointers: unknown = candidate._internalMetadata?.gltf?.pointers;
         return candidate.getTotalVertices() > 0 && Array.isArray(pointers) && pointers.some(pointer =>
           typeof pointer === "string" && pointer.startsWith(`/meshes/${meshIndex}/primitives/`));
@@ -110,9 +96,9 @@ async function loadModel(scene: Scene, asset: AssetPackage, parent: TransformNod
       if (primitives.length !== mesh.primitives) throw new Error("Native mesh primitive identity differs from the glTF loader.");
       parts.set(mesh.name, primitives);
     }
-    const ownedRoot = root, ownedSlotMaterials = slotMaterials;
-    return { container, root, clips, parts, slotMaterials, dispose() { ownedSlotMaterials.dispose(); container.dispose(); ownedRoot.dispose(); } };
-  } catch (error) { slotMaterials?.dispose(); container.dispose(); root?.dispose(); throw error; }
+    const ownedRoot = root, ownedInstance = instance, ownedSlotMaterials = slotMaterials;
+    return { nodes, root, clips, parts, slotMaterials, dispose() { ownedSlotMaterials.dispose(); ownedInstance.dispose(); ownedRoot.dispose(); lease.release(); } };
+  } catch (error) { slotMaterials?.dispose(); instance?.dispose(); root?.dispose(); lease.release(); throw error; }
 }
 
 export class NativeActor {
@@ -147,14 +133,14 @@ export class NativeActor {
   private models(): NativeModel[] { return [this.base, ...this.replacements.values()]; }
 
   ownedMeshes(): readonly AbstractMesh[] {
-    return this.disposed ? [] : this.models().flatMap(model => model.container.meshes);
+    return this.disposed ? [] : this.models().flatMap(model => model.nodes.meshes);
   }
 
   private start(model: NativeModel, name: string, mode: "loop" | "once", time = 0, playing = true): void {
     const clip = model.clips.get(name);
     if (!clip) throw new Error(`Native part has no exact clip ${name}.`);
     model.playback?.pause();
-    model.playback = createNativeClipPlayback(model.container.animationGroups[clip.index]!, clip.duration, mode);
+    model.playback = createNativeClipPlayback(model.nodes.animationGroups[clip.index]!, clip.duration, mode);
     model.playback.seek(time);
     if (playing) model.playback.play();
   }
@@ -180,8 +166,8 @@ export class NativeActor {
 
   measureBounds() {
     for (const model of this.models()) {
-      for (const skeleton of model.container.skeletons) { skeleton.computeAbsoluteMatrices(true); skeleton.prepare(); }
-      for (const mesh of model.container.meshes) if (mesh.getTotalVertices()) { mesh.computeWorldMatrix(true); mesh.refreshBoundingInfo({ applySkeleton: true }); }
+      for (const skeleton of model.nodes.skeletons) { skeleton.computeAbsoluteMatrices(true); skeleton.prepare(); }
+      for (const mesh of model.nodes.meshes) if (mesh.getTotalVertices()) { mesh.computeWorldMatrix(true); mesh.refreshBoundingInfo({ applySkeleton: true }); }
     }
     return this.root.getHierarchyBoundingVectors(true);
   }
@@ -202,13 +188,13 @@ export class NativeActor {
     if (!boneName) throw new Error("A native bone anchor requires an exact bone name.");
     const primitives = this.originalPart(sourceObject);
     const skeleton = primitives[0]!.skeleton;
-    if (!skeleton || !this.base.container.skeletons.includes(skeleton) || primitives.some(mesh => mesh.isDisposed() || mesh.skeleton !== skeleton)) {
+    if (!skeleton || !this.base.nodes.skeletons.includes(skeleton) || primitives.some(mesh => mesh.isDisposed() || mesh.skeleton !== skeleton)) {
       throw new Error("Native body part does not have one unique owned skeleton.");
     }
     const matches = skeleton.bones.filter(bone => bone.name === boneName);
     if (matches.length !== 1) throw new Error("Native bone name is missing or ambiguous in the loaded skeleton.");
     const bone = matches[0]!, linked = bone.getTransformNode(), binding = readRetainedGlbBoneIdentity(this.asset, sourceObject, boneName);
-    const ownedNodes = [...this.base.container.transformNodes, ...this.base.container.meshes];
+    const ownedNodes = [...this.base.nodes.transformNodes, ...this.base.nodes.meshes];
     const linkedOwned = () => !!linked && !linked.isDisposed() && linked.getScene() === this.scene && ownedNodes.includes(linked)
       && linked.isDescendantOf(this.base.root) && this.base.root.parent === this.root && bone.getTransformNode() === linked;
     if (!linked || !linkedOwned() || bone.getIndex() !== binding.jointIndex ||
@@ -286,7 +272,7 @@ export class NativeActor {
       timeSeconds: clock?.timeSeconds ?? 0, durationSeconds: clock?.durationSeconds ?? 0,
       playing: clock?.playing ?? false, completed: clock?.completed ?? false, unitScale: this.root.scaling.asArray(),
       replacements: [...this.replacements.keys()],
-      parts: this.models().flatMap(model => model.container.meshes.filter(mesh => mesh.getTotalVertices()).map(mesh => ({
+      parts: this.models().flatMap(model => model.nodes.meshes.filter(mesh => mesh.getTotalVertices()).map(mesh => ({
         name: mesh.name, enabled: mesh.isEnabled(), material: mesh.material?.name ?? null,
         bones: mesh.skeleton?.bones.length ?? 0, nativeSkin: mesh.metadata?.l2NativeSkinWeights ?? null,
       }))),
