@@ -11,7 +11,7 @@ import type { SunLensFlareCanvas } from "../../environment/model/sunLensFlareEle
 import { committedBspWalkRules } from "./bspVisibility/sharedSkyVisibilityRules";
 import { decodeNativeJsonResource } from "./loadNativeSection";
 import { isPlainRecord } from "./nativeManifestRecordGuards";
-import type { NativeSharedSkySource } from "./nativeSharedSkySource";
+import { sharedSkySnapshotLabel, type NativeSharedSkySource } from "./nativeSharedSkySource";
 import { bindSkyDrawQueue, type SkyPartMesh } from "./skyDrawQueueBinding";
 
 interface SkySnapshotPlacement {
@@ -54,7 +54,6 @@ export const skyMaterialSortingUnresolvedReason = "sky-material-requires-sorting
 export const sharedSkyMatrixConstructionUnreplayedReason = "shared-sky-matrix-construction-unreplayed";
 export const sharedSkySceneZoneDiffersReason = "shared-sky-scene-zone-differs";
 export const sharedSkyAcceptedNodeUnstagedReason = "shared-sky-accepted-node-unstaged";
-const skySnapshotLabel = "Native shared sky snapshot";
 const skyVisibilityLabel = "Native shared sky visibility";
 
 const rotationAxes = ["Pitch", "Yaw", "Roll"] as const;
@@ -66,22 +65,22 @@ function isUnrotated(rotation: unknown): boolean {
 
 function partSourceMaterialsOf(parts: unknown): string[] {
   if (!Array.isArray(parts) || !parts.every(part => isPlainRecord(part) && typeof part.sourceMaterial === "string" && part.sourceMaterial)) {
-    throw new Error(`${skySnapshotLabel} must name the source material of every part.`);
+    throw new Error(`${sharedSkySnapshotLabel} must name the source material of every part.`);
   }
   return parts.map(part => (part as { sourceMaterial: string }).sourceMaterial);
 }
 
 function skySnapshotPlacementOf(snapshot: unknown): SkySnapshotPlacement {
-  if (!isPlainRecord(snapshot)) throw new Error(`${skySnapshotLabel} must be a record.`);
+  if (!isPlainRecord(snapshot)) throw new Error(`${sharedSkySnapshotLabel} must be a record.`);
   const position = snapshot.sourceSkyZonePosition;
   if (!Array.isArray(position) || position.length !== 3 || !position.every(value => typeof value === "number" && Number.isFinite(value))) {
-    throw new Error(`${skySnapshotLabel} must hold the three source coordinates of its sky zone.`);
+    throw new Error(`${sharedSkySnapshotLabel} must hold the three source coordinates of its sky zone.`);
   }
   if (!isUnrotated(snapshot.sourceSkyZoneRotation)) {
-    throw new Error(`${skySnapshotLabel} rotates its sky zone; the sky scene matrices port only an unrotated sky zone.`);
+    throw new Error(`${sharedSkySnapshotLabel} rotates its sky zone; the sky scene matrices port only an unrotated sky zone.`);
   }
   const skyZoneIndex = snapshot.skyZoneIndex;
-  if (typeof skyZoneIndex !== "number" || !Number.isSafeInteger(skyZoneIndex) || skyZoneIndex < 0) throw new Error(`${skySnapshotLabel} must name its sky zone index.`);
+  if (typeof skyZoneIndex !== "number" || !Number.isSafeInteger(skyZoneIndex) || skyZoneIndex < 0) throw new Error(`${sharedSkySnapshotLabel} must name its sky zone index.`);
   const [x, y, z] = position as number[];
   return { skyLocation: { x: x!, y: y!, z: z! }, skyZoneIndex, partSourceMaterials: partSourceMaterialsOf(snapshot.parts) };
 }

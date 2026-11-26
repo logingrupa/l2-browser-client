@@ -160,6 +160,8 @@ describe("time of day developer sheet group", () => {
     expect(variable(timeOfDay, context, "sunLensFlare.sky")).toMatchObject({ value: "trace-unresolved · canvas 400.5, 300.5 · 0 elements · sun-lens-flare-trace-unresolved",
       status: "unverified" });
     expect(variable(timeOfDay, context, "sunLensFlare.root").value).toBe("slots-unresolved · no canvas point · 0 elements · sun-lens-flare-tile-sky-zone-unresolved");
+    expect(variable(timeOfDay, context, "sunLensFlare.root").source).toContain("DB-33 zone gate 0x10657c74");
+    expect(variable(timeOfDay, context, "sunLensFlare.sky").source).not.toContain("DB-33 zone gate 0x10657c74");
     const unstaged = attachGroup(timeOfDay, { celestial: () => null });
     expect(variable(timeOfDay, unstaged.context, "sun.location")).toMatchObject({ value: "celestial-actors-unstaged", status: "unverified" });
   });

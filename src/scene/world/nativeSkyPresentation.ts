@@ -110,7 +110,7 @@ export async function createNativeSkyPresentation(scene: Scene, signal: AbortSig
     const visibility = await loadNativeSkyVisibility(source, snapshot, signal);
     libraryBinding = await bindNativeSkyLibraryMaterials({ scene, meshes: skyMeshes, listing: parseNativeSkyMaterialsListing(snapshot),
       sectionCullClasses: sectionCullClassesOf(visibility), materialUniforms: skyMaterialUniforms, environmentColours, loadProgram: loadNativeMaterial, signal });
-    if (visibility !== null && celestialSources !== null) {
+    if (visibility !== null && celestialSources !== null && skyMaterialUniforms !== null) {
       celestial = await createNativeCelestialBillboards({ scene, root, roster: parseNativeCelestialRoster(snapshot), sunLensFlare: parseSharedSkySunLensFlare(snapshot),
         skyLocation: visibility.skyLocation, model: visibility.model, sources: celestialSources, materialUniforms: skyMaterialUniforms, loadProgram: loadNativeMaterial,
         signal });

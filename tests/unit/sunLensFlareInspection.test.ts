@@ -41,10 +41,7 @@ function centreInput(dayPart: SunLensFlareInspectionInput["dayPart"]): SunLensFl
 describe("sun lens flare inspection (DB-33, computed and not submitted)", () => {
   it.each(projectionFixtures.map(fixture => [fixture.id, fixture] as const))("projects the %s sun through the DB-33 worldToScreen to its divided XYZ", (_id, fixture) => {
     const projected = projectScenePoint(fixtureScene(fixture.camera.worldToScreen), vector(fixture.sunLocation));
-    const [x, y, z] = fixture.projectedSun;
-    expect(projected.x).toBeCloseTo(x, 6);
-    expect(projected.y).toBeCloseTo(y, 6);
-    expect(projected.z).toBeCloseTo(z, 6);
+    expect([projected.x, projected.y, projected.z]).toEqual(fixture.projectedSun.slice(0, 3));
   });
 
   it("computes the sky pass elements at the centre under trace-unresolved and names the trace causes and the exclusion volumes", () => {

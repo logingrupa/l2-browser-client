@@ -136,6 +136,18 @@ describe("DB-27 camera zone at the 20_20 / 20_21 seam, environment level", () =>
     expect(environment.gaps).toContain(cameraEnvironmentGaps.fogInfoResidentLevelOrderUnproven);
   });
 
+  it("gives no root level zones before a root tile is known, then the root tile's own lighting zones in record order", () => {
+    const { viewFog } = seamViewFog(eye, () => livePawn);
+    expect(viewFog.rootLevelZones()).toBeNull();
+    viewFog.registerTile(seamTile("20_20", "resident-tile"));
+    viewFog.registerTile(seamTile("20_21", "view-tile"));
+    viewFog.advance(1);
+    const zones = viewFog.rootLevelZones()!;
+    expect(viewFog.environment().rootLevelTileId).toBe("20_21");
+    expect(zones).toHaveLength(ownRecords.zones.length);
+    expect(zones.every((zone, index) => zone === ownRecords.zones[index])).toBe(true);
+  });
+
   it("holds a 20_20 spawn level after the pawn walks into 20_21 and names fog-view-pawn-render-level-flag-unresolved", () => {
     const { viewFog } = seamViewFog(eye, () => livePawn);
     viewFog.registerTile(seamTile("20_20", "view-tile"));

@@ -28,7 +28,7 @@ const skySnapshotFileName = "sky.json";
 const skyVisibilityFileName = "visibility.json";
 const skyVisibilityPayloadFileName = "payload.bin";
 const sharedSkyManifestLabel = "Native shared sky manifest";
-const sharedSkySnapshotLabel = "Native shared sky snapshot";
+export const sharedSkySnapshotLabel = "Native shared sky snapshot";
 
 function pinnedSkyBundleFile(files: unknown, fileName: string, manifestResource: string): NativeSkyBundleFile {
   const file = isPlainRecord(files) ? files[fileName] : undefined;

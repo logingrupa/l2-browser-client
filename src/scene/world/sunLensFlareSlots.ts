@@ -2,6 +2,7 @@ import type { SunLensFlareSlot } from "../../environment/model/sunLensFlareEleme
 import { confirmedInterludeConstantRow } from "../../shared/referenceConstant";
 import type { TileLightingZone } from "./lighting/tileLightingRecords";
 import { hasExactKeys, isPlainRecord } from "./nativeManifestRecordGuards";
+import { sharedSkySnapshotLabel } from "./nativeSharedSkySource";
 
 export type SunLensFlareSlotReading =
   | { readonly status: "resolved"; readonly slots: readonly SunLensFlareSlot[] }
@@ -15,9 +16,9 @@ export interface SharedSkySunLensFlare {
 export const SUN_LENS_FLARE_SLOT_COUNT = confirmedInterludeConstantRow("sun-lens-flare.slot-count", 12,
   "DB-33 sun-lens-flare-db33/db33.json 0b5ab93d (manifest c2b25f94) elements: Engine.ZoneInfo declares LensFlare[12] +0x418, LensFlareOffset[12] +0x448 and LensFlareScale[12] +0x478, and the lens pass 0x10657c00 walks slots 0 to 11 in order, skipping a null texture");
 
-export const sunLensFlareSlotFieldUnresolvedPrefix = "sun-lens-flare-slot-field-unresolved:";
-export const sunLensFlareTileSkyZoneUnresolvedReason = "sun-lens-flare-tile-sky-zone-unresolved";
-export const sunLensFlareTileTextureUnstagedPrefix = "sun-lens-flare-tile-texture-unstaged:";
+const sunLensFlareSlotFieldUnresolvedPrefix = "sun-lens-flare-slot-field-unresolved:";
+const sunLensFlareTileSkyZoneUnresolvedReason = "sun-lens-flare-tile-sky-zone-unresolved";
+const sunLensFlareTileTextureUnstagedPrefix = "sun-lens-flare-tile-texture-unstaged:";
 
 const slotKeys = ["slot", "texture", "fields"];
 const textureField = "LensFlare", offsetField = "LensFlareOffset", scaleField = "LensFlareScale";
@@ -75,12 +76,11 @@ export function parseSunLensFlareSlots(values: unknown, label: string): SunLensF
 }
 
 export function parseSharedSkySunLensFlare(snapshot: unknown): SharedSkySunLensFlare {
-  const label = "Native shared sky snapshot";
-  requireSlots(isPlainRecord(snapshot) && Array.isArray(snapshot.sunLensFlareTextures), label, "the sky snapshot must list sunLensFlareTextures.");
+  requireSlots(isPlainRecord(snapshot) && Array.isArray(snapshot.sunLensFlareTextures), sharedSkySnapshotLabel, "the sky snapshot must list sunLensFlareTextures.");
   const textures = snapshot.sunLensFlareTextures as unknown[];
-  requireSlots(textures.every(value => hasExactKeys(value, stagedTextureKeys) && typeof value.object === "string" && value.object.length > 0), label,
+  requireSlots(textures.every(value => hasExactKeys(value, stagedTextureKeys) && typeof value.object === "string" && value.object.length > 0), sharedSkySnapshotLabel,
     "each staged lens flare texture must name its object.");
-  return { slots: parseSunLensFlareSlots(snapshot.sunLensFlareSlots, label),
+  return { slots: parseSunLensFlareSlots(snapshot.sunLensFlareSlots, sharedSkySnapshotLabel),
     stagedTextures: new Set(textures.map(value => (value as { object: string }).object.toLowerCase())) };
 }
 

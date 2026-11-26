@@ -23,6 +23,7 @@ describe("shared sky celestial actor roster (sky.json v5)", () => {
     ["bStatic", { bStatic: true }, "is bStatic"],
     ["empty Skins", { Skins: [] }, "has no Skins"],
     ["a sizing texture that is not staged", { Texture: { class: "Texture", object: "Engine.Other" } }, "is not a staged sizing texture"],
+    ["a moon without an integer EnvType", { EnvType: null }, "skylevel.NMoon0 EnvType must be an integer."],
   ])("refuses %s", (_case, fieldOverrides, message) => {
     const actors = [celestialActorRecord({ object: "skylevel.NMoon0", levelActorIndex: 8, fieldOverrides })];
     expect(() => parseNativeCelestialRoster(celestialSkySnapshot(actors))).toThrow(message);

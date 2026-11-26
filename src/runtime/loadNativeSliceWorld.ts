@@ -166,7 +166,7 @@ export async function loadNativeSliceWorld(scene: Scene, camera: ArcRotateCamera
           timeOfDay.status === "running" && viewFog !== null && skyMaterialUniforms !== null
             ? { tableColours: () => timeOfDay.skyEnvironmentColours(), retainedFogInfos: () => viewFog.environment().retainedFogInfos } : null,
           section.tileVisibility ?? null,
-          timeOfDay.status === "running" && viewFog !== null ? { timeOfDay, rootLevelZones: () => viewFog.rootLevelZones() } : null);
+          timeOfDay.status === "running" && viewFog !== null && skyMaterialUniforms !== null ? { timeOfDay, rootLevelZones: () => viewFog.rootLevelZones() } : null);
         if (sky) releases.push(() => sky?.dispose());
       } catch (error) {
         options.validateLifetime();

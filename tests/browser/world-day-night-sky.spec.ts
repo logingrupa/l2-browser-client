@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { readCelestialBillboardsDb30Fixtures } from "../support/celestialBillboardsDb30Fixtures";
 import { readDayNightFixtureRows } from "../support/dayNightFixtures";
 import { redSkyTransitionRow } from "../support/environmentTransitionDb10Fixtures";
 import { collectBrowserErrors } from "./browserErrors";
@@ -43,8 +44,6 @@ interface CelestialReading { readonly billboards: readonly CelestialBillboardRea
 
 const serverGameMinutes = [0, 360, 720, 1080];
 const sharedCelestialActors = ["skylevel.NSun0", "skylevel.NMoon4", "skylevel.NMoon1", "skylevel.NMoon2", "skylevel.NMoon0", "skylevel.NMoon3"];
-const db30MoonDefaultArgbAtHourZero = 0xffffffff;
-const db30SunArgbAtHourTwelve = 0xffffdb97;
 const celestialSettleTimeout = 60_000;
 const minutesPerHour = 60;
 const transitionGameMinutes = 720;
@@ -58,6 +57,17 @@ const { localSkyOverride } = JSON.parse(readFileSync(resolve("tests/fixtures/env
 test.skip(process.env.NATIVE_STORE_ROOT !== captureStoreName, captureStoreRequirement);
 test.skip(captureTileRecord === null, captureTileRequirement);
 test.skip(!environmentTimeTablesStaged(captureStoreName), environmentTimeTablesRequirement);
+
+const db30Fixtures = readCelestialBillboardsDb30Fixtures().fixtures;
+
+function db30FixtureAt(actor: string, hour: number) {
+  const fixture = db30Fixtures.find(candidate => candidate.actor === actor && candidate.hour === hour);
+  if (fixture === undefined) throw new Error(`No DB-30 ${actor} fixture at hour ${hour}.`);
+  return fixture;
+}
+
+const db30MoonModifierArgbAtHourZero = Number(db30FixtureAt("skylevel.NMoon0", 0).modifierARGB);
+const db30SunDiffuseArgbAtHourTwelve = Number(db30FixtureAt("skylevel.NSun0", transitionGameMinutes / minutesPerHour).vertices[0]!.diffuseARGB);
 
 function fixtureColour(consumer: string, hour: number): readonly number[] {
   const row = readDayNightFixtureRows().find(candidate => candidate.consumer === consumer && candidate.hour === hour && candidate.environmentType === 0);
@@ -105,22 +115,20 @@ async function expectCelestialBillboards(page: Page): Promise<void> {
   const midnight = (await readCelestialAt(page, 0))!;
   expect(midnight.billboards.map(entry => entry.actor)).toEqual(sharedCelestialActors);
   expect(midnight.billboards.every(entry => entry.materialStatus === "compiled")).toBe(true);
-  expect(billboardOf(midnight, "skylevel.NMoon0").colourModifierArgb, "DB-30 NMoon0 hour 0 ColorModifier A 255").toBe(db30MoonDefaultArgbAtHourZero);
+  expect(billboardOf(midnight, "skylevel.NMoon0").colourModifierArgb, "DB-30 NMoon0 hour 0 ColorModifier A 255").toBe(db30MoonModifierArgbAtHourZero);
   for (const actor of ["skylevel.NMoon4", "skylevel.NMoon1", "skylevel.NMoon2", "skylevel.NMoon3"]) {
     expect(billboardOf(midnight, actor).gate, `${actor} is not of the settled EnvType 0`).toBe("hour-or-environment-type");
   }
   const ranks = midnight.billboards.flatMap(entry => (entry.queueRank === null ? [] : [entry.queueRank])).sort((first, second) => first - second);
   expect(ranks.length).toBeGreaterThan(0);
   expect(ranks.map(rank => rank - ranks[0]!), "drawn billboards take consecutive ranks in the actor slot").toEqual(ranks.map((_, index) => index));
+  await expect.poll(async () => billboardOf((await readCelestialAt(page, transitionGameMinutes))!, "skylevel.NSun0").gate,
+    { message: "the RM-1 reference view draws the NSun0 billboard at hour 12", timeout: celestialSettleTimeout, intervals: [500] }).toBe("drawn");
   const noon = (await readCelestialAt(page, transitionGameMinutes))!;
-  const sun = billboardOf(noon, "skylevel.NSun0");
-  if (sun.gate === "drawn") expect(sun.diffuseArgb, "DB-30 NSun0 hour 12 diffuse").toBe(db30SunArgbAtHourTwelve);
-  else expect(sun.gate).toBe("leaf-not-admitted");
-  expect(noon.sunLensFlare.map(pass => pass.pass)).toEqual(["sky", "root"]);
-  for (const pass of noon.sunLensFlare.filter(entry => entry.verdict === "trace-unresolved")) {
-    expect(pass.reasons, `${pass.pass} flare pass is computed only`).toContain("sun-lens-flare-trace-unresolved");
-  }
-  expect(noon.sunLensFlare.map(pass => pass.verdict)).not.toContain("drawn");
+  expect(billboardOf(noon, "skylevel.NSun0").diffuseArgb, "DB-30 NSun0 hour 12 diffuse").toBe(db30SunDiffuseArgbAtHourTwelve);
+  expect(noon.sunLensFlare.map(pass => ({ pass: pass.pass, verdict: pass.verdict, held: pass.reasons.includes("sun-lens-flare-trace-unresolved") })),
+    "both flare passes are computed and held under sun-lens-flare-trace-unresolved")
+    .toEqual([{ pass: "sky", verdict: "trace-unresolved", held: true }, { pass: "root", verdict: "trace-unresolved", held: true }]);
 }
 
 async function openTimeOfDayGroup(page: Page, press: "click" | "tap"): Promise<void> {

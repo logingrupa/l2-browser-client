@@ -10,7 +10,7 @@ import type { SkySectionCullClass } from "./bspVisibility/core/skyLevelVisibilit
 import { bspStageEligibility } from "./lighting/bspDrawStage";
 import { hasExactKeys, isPlainRecord } from "./nativeManifestRecordGuards";
 import { readNativeSourceReference } from "./nativeSourceReference";
-import { sharedSkyRecordId } from "./nativeSharedSkySource";
+import { sharedSkyRecordId, sharedSkySnapshotLabel } from "./nativeSharedSkySource";
 import {
   bindSkyEnvironmentColours, type SkyEnvironmentColourInspection, type SkyEnvironmentColourSources, type SkyEnvironmentColourWriter,
 } from "./skyEnvironmentColours";
@@ -91,7 +91,6 @@ export const skySurfaceProgramAbsentReason = "sky-surface-program-absent";
 export const skySectionCullUnstagedReason = "sky-section-cull-unstaged";
 export const skySectionAmbientWrapperUnportedReason = "sky-section-ambient-wrapper-unported";
 const skySnapshotKind = "native-shared-sky-snapshot";
-const skySnapshotLabel = "Native shared sky snapshot";
 const skySnapshotSchemaVersion = 1;
 const skyMaterialFields = ["mapReference", "root", "program", "gapReasons"];
 const maximumListedSkyMaterials = 64;
@@ -122,7 +121,7 @@ export function parseNativeSkyMaterialEntries(values: unknown, label: string): N
 }
 
 export function parseNativeSkyMaterialsListing(input: unknown): NativeSkyMaterialsListing {
-  const label = skySnapshotLabel;
+  const label = sharedSkySnapshotLabel;
   if (!isPlainRecord(input) || input.kind !== skySnapshotKind || input.schemaVersion !== skySnapshotSchemaVersion || input.map !== sharedSkyRecordId) {
     throw new Error(`${label} must be a ${skySnapshotKind} schema ${skySnapshotSchemaVersion} record of map ${sharedSkyRecordId}.`);
   }

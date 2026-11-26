@@ -36,10 +36,11 @@ const noWaterReflectionPass = false;
 const matrixSize = 4;
 
 export function projectScenePoint(matrices: NativeSceneMatrices, { x, y, z }: Vector3): Vector3 {
-  const m = matrices.worldToScreen;
-  const clip = (column: number) => Math.fround(x * m[column]! + y * m[matrixSize + column]! + z * m[2 * matrixSize + column]! + m[3 * matrixSize + column]!);
-  const w = clip(3);
-  return { x: Math.fround(clip(0) / w), y: Math.fround(clip(1) / w), z: Math.fround(clip(2) / w) };
+  const worldToScreen = matrices.worldToScreen;
+  const clipCoordinate = (column: number) => Math.fround(x * worldToScreen[column]! + y * worldToScreen[matrixSize + column]! + z * worldToScreen[2 * matrixSize + column]!
+    + worldToScreen[3 * matrixSize + column]!);
+  const homogeneousW = clipCoordinate(3);
+  return { x: Math.fround(clipCoordinate(0) / homogeneousW), y: Math.fround(clipCoordinate(1) / homogeneousW), z: Math.fround(clipCoordinate(2) / homogeneousW) };
 }
 
 function sunInsideInclusionVolume(skyScene: SkyLevelPoseScene, { x, y, z }: Vector3): boolean {

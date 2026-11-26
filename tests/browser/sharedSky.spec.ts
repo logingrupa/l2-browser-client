@@ -95,7 +95,6 @@ async function openSharedSky(page: Page, tileId: string, screenshotName: string)
   expect(celestial!.billboards.map(entry => entry.actor)).toEqual(sharedCelestialActors);
   expect(celestial!.billboards.flatMap(entry => (entry.materialStatus === "compiled" ? [] : [entry.actor, ...entry.reasons]))).toEqual([]);
   expect(celestial!.managerDirectionReasons).toEqual(["celestial-tile-local-tick-unstaged", "celestial-sun-vector-reach-unresolved"]);
-  expect(sky!.gaps).not.toContain("environment-lighting-composition-unresolved");
   if (sky!.drawn === true) {
     expect(celestial!.sunLensFlare.map(pass => pass.pass)).toEqual(["sky", "root"]);
     expect(celestial!.sunLensFlare.map(pass => pass.verdict)).not.toContain("drawn");

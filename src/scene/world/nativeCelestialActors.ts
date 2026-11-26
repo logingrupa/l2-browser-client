@@ -98,7 +98,7 @@ function parseCelestialActor(value: unknown, widths: ReadonlyMap<string, number>
   const hidden = fields.get("bHidden");
   requireCelestial(typeof hidden === "boolean", `${object} bHidden must be a boolean.`);
   const environmentType = body === "moon" ? fields.get("EnvType") : null;
-  requireCelestial(environmentType === null || Number.isSafeInteger(environmentType), `${object} EnvType must be an integer.`);
+  requireCelestial(body === "sun" || Number.isSafeInteger(environmentType), `${object} EnvType must be an integer.`);
   finiteNumber(fields.get("DrawScale"), object, "DrawScale");
   return { object, body, levelActorIndex: value.levelActorIndex as number, drawnSkin: value.drawnSkin, radius: finiteNumber(fields.get("Radius"), object, "Radius"),
     scaleProperty: finiteNumber(fields.get(scaleFieldOfBody[body]), object, scaleFieldOfBody[body]), environmentType: environmentType as number | null,

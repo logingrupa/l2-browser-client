@@ -36,7 +36,7 @@ export interface NativeCelestialBillboardSettings {
   readonly skyLocation: Vector3;
   readonly model: SkyLevelVisibilityModel;
   readonly sources: NativeCelestialSources;
-  readonly materialUniforms: (() => NativeMaterialUniforms) | null;
+  readonly materialUniforms: () => NativeMaterialUniforms;
   readonly loadProgram: (materialId: string, signal: AbortSignal) => Promise<LoadedNativeMaterial>;
   readonly signal: AbortSignal;
 }
@@ -81,9 +81,9 @@ interface CelestialActorDraw {
   readonly reasons: readonly string[];
 }
 
-export const celestialMaterialDiagnosticReason = "celestial-material-diagnostic";
-export const celestialTileLocalTickUnstagedReason = "celestial-tile-local-tick-unstaged";
-export const celestialSunVectorReachUnresolvedReason = "celestial-sun-vector-reach-unresolved";
+const celestialMaterialDiagnosticReason = "celestial-material-diagnostic";
+const celestialTileLocalTickUnstagedReason = "celestial-tile-local-tick-unstaged";
+const celestialSunVectorReachUnresolvedReason = "celestial-sun-vector-reach-unresolved";
 const colourByteScale = 255;
 const colourModifierNode = MOON_BILLBOARD_COLOUR_MODIFIER.value.wrapperNode;
 const skyRenderingGroup = 0;
@@ -132,7 +132,7 @@ function argbUnits(argb: number): readonly [number, number, number, number] {
   return [((argb >>> 16) & 0xff) / colourByteScale, ((argb >>> 8) & 0xff) / colourByteScale, (argb & 0xff) / colourByteScale, (argb >>> 24) / colourByteScale];
 }
 
-function drawReading(draw: CelestialActorDraw, reading: CelestialBillboardReading, skyLocation: Vector3, uniforms: NativeMaterialUniforms | null): void {
+function drawReading(draw: CelestialActorDraw, reading: CelestialBillboardReading, skyLocation: Vector3, uniforms: NativeMaterialUniforms): void {
   const { billboard } = reading;
   draw.mesh.isVisible = billboard !== null && draw.native !== null;
   if (billboard === null || draw.native === null) return;
@@ -140,7 +140,7 @@ function drawReading(draw: CelestialActorDraw, reading: CelestialBillboardReadin
   setSubMeshQueueRank(draw.mesh.subMeshes[0]!, reading.queueRank!);
   draw.native.setVertexDiffuse(argbUnits(billboard.diffuseArgb));
   if (billboard.colourModifierArgb !== null) draw.native.overrideColourSourceAlpha(colourModifierNode, argbUnits(billboard.colourModifierArgb)[3]);
-  if (uniforms !== null) draw.native.update(uniforms);
+  draw.native.update(uniforms);
 }
 
 function billboardInspection(draw: CelestialActorDraw, reading: CelestialBillboardReading | null, tick: CelestialBillboardReading["tick"]): CelestialBillboardInspection {
@@ -179,7 +179,7 @@ export async function createNativeCelestialBillboards(settings: NativeCelestialB
           persistentTargetType: snapshot.persistentTargetType, transitionStart: snapshot.transitionStart, transitionEnd: snapshot.transitionEnd },
         tables: timeOfDay.tables, blend: timeOfDay.manager.blend(), axes: celestialCameraAxesOfScene(skyScene.matrices), admittedLeaves: frame.admittedLeaves,
         actorSlotRunIndex: frame.actorSlotRunIndex, leafOfPoint });
-      const uniforms = settings.materialUniforms?.() ?? null;
+      const uniforms = settings.materialUniforms();
       draws.forEach((draw, index) => drawReading(draw, latestReadings![index]!, skyLocation, uniforms));
     },
     inspection() {

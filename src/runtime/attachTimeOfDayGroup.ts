@@ -8,7 +8,7 @@ import { redSkyChangeRequest, ssqInfoChangeRequest, type ChangeEnvironmentReques
 import { actorLightingProfileFieldsUnstagedReason } from "../scene/world/lighting/skinnedActorLightingProfile";
 import type { SkyEnvironmentColourInspection } from "../scene/world/skyEnvironmentColours";
 import type { CelestialBillboardInspection, NativeCelestialInspection } from "../scene/world/nativeCelestialBillboards";
-import type { SunLensFlarePassInspection } from "../scene/world/sunLensFlareInspection";
+import { sunLensFlareRootZoneBasis, type SunLensFlarePassInspection } from "../scene/world/sunLensFlareInspection";
 import type { Vector3 } from "../shared/math/vector3";
 import type { SkyEnvironmentBinding } from "../environment/parseNativeTimeTables";
 import { celestialRosterWithoutActors, type RunningWorldTimeOfDay, type WorldTimeOfDay } from "../scene/world/worldTimeOfDay";
@@ -36,7 +36,7 @@ const { dayPartBounds, hoursPerDay, transitionFieldOffsets, worldFreezeFlag } = 
 export const timeOfDayLightingHint = "Terrain vertex colour, static mesh visibility and ambient, and actor ambient follow the hour under Hourly lighting. "
   + `The terrain final colour is ${terrainDrawnComposition.status} (${terrainDrawnComposition.path}), the static mesh final colour is ${staticMeshDrawnComposition.status} `
   + `(${staticMeshDrawnComposition.path}), and actors use the RM-49 skinning shader and draw unlit under ${actorLightingProfileFieldsUnstagedReason}. `
-  + "The sun and moon billboards draw in the shared sky (sun.billboard, moon.billboards); the sun lens flare is computed but not drawn (sun-lens-flare-trace-unresolved).";
+  + "The sun and moon billboards are submitted to the shared sky (sun.billboard, moon.billboards); the sun lens flare is computed but not drawn (sun-lens-flare-trace-unresolved).";
 
 const environmentTypeLabel = (environmentType: number) => `EnvType ${environmentType}`;
 const rgbText = (rgb: RgbBytes) => rgb.join(", ");
@@ -234,7 +234,7 @@ function celestialVariables(context: TimeOfDayGroupContext): VariableInfo[] {
       celestial => ({ ...bodyReading("moon", billboardText)(celestial), text: `${bodyReading("moon", billboardText)(celestial).text}; order ${celestial.orderBasis}` })),
     celestialVariable("sunLensFlare.sky", passValues, `Lens pass 0x10657c00 in the sky scene with the skylevel.SkyZoneInfo0 slots. ${lensFlareReport}`, context,
       lensFlareReading("sky")),
-    celestialVariable("sunLensFlare.root", passValues, `Lens pass 0x10657c00 in the root scene with the viewport tile sky zone slots. ${lensFlareReport}`, context,
+    celestialVariable("sunLensFlare.root", passValues, `Lens pass 0x10657c00 in the root scene with the viewport tile sky zone slots, ${sunLensFlareRootZoneBasis}. ${lensFlareReport}`, context,
       lensFlareReading("root")),
   ];
 }
