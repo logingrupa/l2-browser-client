@@ -83,7 +83,7 @@ describe("hourly lighting developer variables", () => {
       + "(terrain-static-light-record-absent:999)", "unverified"]);
     expect(byName("lighting.terrain.colourSource")).toMatchObject({ value: "revision 1, 73984/73984 sector vertices", status: "native" });
     expect(byName("lighting.terrain.drawn")).toMatchObject({ status: "unverified", value: "MODULATE2X per layer pass, 0 lit, 0 unlit (none); measured-fixed-function "
-      + "(terrain-layer-pass-store-rounding-unmeasured, terrain-sector-visible-rebuild-order-unmodelled)" });
+      + "(terrain-sector-visible-rebuild-order-unmodelled)" });
     expect(byName("lighting.terrain.refreshThreshold")).toMatchObject({ value: "terrain-refresh-threshold-unresolved", status: "unverified" });
     expect(byName("lighting.bsp.slots")).toMatchObject({ value: "0: 4 of 8 | 1: 0 of 1 (every node counts as submitted: no visibility frame)", status: "unverified" });
     expect(byName("lighting.bsp.sunAffect")).toMatchObject({ status: "unverified",
@@ -111,7 +111,8 @@ describe("hourly lighting developer variables", () => {
       value: `1 of 1 placements with hourly masks; ${staticMeshVisibilityProbeActor} vertex 0 mask visibility 0.5 (entries 3 > 4 at 0.5), before the light cache gate` });
     expect(byName("lighting.actor.ambient")).toMatchObject({ status: "native" });
     expect(byName("lighting.device.finalShaderColour")).toMatchObject({ value: "d3d-programmable-composition", status: "unverified" });
-    expect(byName("lighting.unresolved").value.split(", ")).toHaveLength(20);
+    expect(byName("lighting.unresolved").value.split(", ")).toHaveLength(19);
+    expect(byName("lighting.unresolved").source).toContain("the terrain edge-sector neighbour height and sector rebuild order items");
     expect(byName("lighting.staticMesh.colour0").value).toMatch(
       /; composition inferred-d3d9 \(rm10-selected-shader, rm10-static-live-branch, rm10-live-device-state, rm10-final-gpu-colour\)$/);
     timeOfDay.dispose();

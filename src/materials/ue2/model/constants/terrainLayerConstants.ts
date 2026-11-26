@@ -11,6 +11,8 @@ const maskUvStretch = { stretchStartGrid: 240, stretchDivisor: 4096 } as const;
 const layerSamplerRuntime = { filter: "linear", anisotropy: 1, mipBias: -0.5 } as const;
 const layerSamplerMeasured = { ...layerSamplerRuntime, address: "wrap", diffuseLevels: 9, alphaMapLevels: 1 } as const;
 const depthState = { comparison: "less-equal", write: true } as const;
+const terrainBlendRoundingRm46 = "REA RM-46 rm46.json 063e66f9 (commit 8070e493, NVIDIA GeForce RTX 4090, stock profile, 20_21 TerrainSector20 frame 6, 1024 x 768 X8R8G8B8, no MSAA, dithering and sRGB writes off)";
+const passStoreRule = { unormByteMaximum: 255, outputConversionSteps: 4096, outputConversionBias: 2047, nearestStoreBias: 127 } as const;
 
 export const TERRAIN_LAYER_CONSTANTS = {
   passOrder: {
@@ -95,11 +97,11 @@ export const TERRAIN_LAYER_CONSTANTS = {
   },
   passStoreRounding: {
     id: "terrain.pass-store-rounding",
-    value: "each pass result is stored as X8R8G8B8 with DITHERENABLE 0 before the next pass reads it",
-    provenance: `${terrainRuntimeDb24} Q3 live: render target format 0x16 (X8R8G8B8), 4 samples, DITHERENABLE 0; the GPU rounding into 8 bits (nearest or truncate) was not measured, so the composite keeps full precision between passes (terrain-layer-pass-store-rounding-unmeasured)`,
-    status: "unconfirmed",
-    interludeEvidence: null,
-    runtimeDefault: "no per-pass quantisation",
+    value: passStoreRule,
+    provenance: `${terrainRuntimeDb24} Q3 live: render target format 0x16 (X8R8G8B8), 4 samples, DITHERENABLE 0; ${terrainBlendRoundingRm46}: the source and alpha bytes are the fixed-function output f as (floor(f * 4096) * 255 + 2047) // 4096 (pixels.json sourceCalibration: 0 of 2,136,240 RGBA components differ on both passes, round(f * 255) differs on 47,190), the first pass stores the source RGB (0 of 297,974 pixels differ) and each later pass stores (S8 * A8 + D8 * (255 - A8) + 127) // 255 per channel (19,920 of 19,920 channels, truncation 9,978); open: NVIDIA Pascal (GTX 1060) is unmeasured, since D3D9 leaves this rounding to the vendor`,
+    status: "confirmed-interlude",
+    interludeEvidence: `${terrainBlendRoundingRm46}, measured on the RTX 4090 only`,
+    runtimeDefault: passStoreRule,
   },
   layerUv: {
     id: "terrain.layer-uv",

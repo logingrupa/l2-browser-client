@@ -178,7 +178,7 @@ test.describe("desktop", () => {
       if (terrainSectorLightingStaged(terrainTileId)) expect(terrain.lighting.litMeshCount, "lit after the lighting step 15 restage").toBeGreaterThan(0);
       else expect(terrain.lighting.litMeshCount, `tile ${terrainTileId} lighting predates lighting step 15; restage --step lighting for lit terrain`).toBe(0);
       expect(terrain.lighting.composition).toMatchObject({ status: "measured-fixed-function", path: "fixed-function path",
-        reasons: ["terrain-layer-pass-store-rounding-unmeasured", "terrain-sector-visible-rebuild-order-unmodelled"] });
+        reasons: ["terrain-sector-visible-rebuild-order-unmodelled"] });
       expectTerrainLayersFollowTheListing(terrain, listing);
       expect(terrain.samplerCount).toBeLessThanOrEqual(webGpuDefaultSampledTexturesPerStage);
       expect(terrain.quadClasses!.withoutConvertedLayer).toBe(0);

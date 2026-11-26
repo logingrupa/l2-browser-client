@@ -1,0 +1,546 @@
+{
+  "stats": {
+    "validPixels": 6640,
+    "continuityFailures": 0,
+    "channelMatches": {
+      "nearest": [
+        6640,
+        6640,
+        6640
+      ],
+      "truncate": [
+        3321,
+        3325,
+        3332
+      ],
+      "separateTermNearest": [
+        4970,
+        4975,
+        4995
+      ],
+      "separateTermTruncate": [
+        858,
+        870,
+        854
+      ],
+      "floatSourceFloatAlphaNearest": [
+        5770,
+        5788,
+        5765
+      ],
+      "integerSourceFloatAlphaNearest": [
+        6489,
+        6543,
+        6487
+      ],
+      "floatSourceIntegerAlphaNearest": [
+        5789,
+        5787,
+        5772
+      ],
+      "overBlackNearest": [
+        6640,
+        6640,
+        6640
+      ],
+      "overWhiteNearest": [
+        6640,
+        6640,
+        6640
+      ]
+    }
+  },
+  "sourceCalibration": [
+    {
+      "sectorPixelsWithOneBatchFragment": 297974,
+      "eligibleRGBAComponents": 1191896,
+      "floatScaleNearestMismatchesRGBA": [
+        9197,
+        8807,
+        8770,
+        0
+      ],
+      "empirical12BitConversionMismatchesRGBA": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "nativeFirstCopyMismatchesRGB": 0
+    },
+    {
+      "sectorPixelsWithOneBatchFragment": 236086,
+      "eligibleRGBAComponents": 944344,
+      "floatScaleNearestMismatchesRGBA": [
+        7029,
+        6917,
+        6444,
+        26
+      ],
+      "empirical12BitConversionMismatchesRGBA": [
+        0,
+        0,
+        0,
+        0
+      ]
+    }
+  ],
+  "examples": [
+    {
+      "xy": [
+        194,
+        440
+      ],
+      "pass1SourceRGBA8": [
+        60,
+        54,
+        37,
+        255
+      ],
+      "pass1BeforeRGB": [
+        188,
+        200,
+        224
+      ],
+      "pass1AfterRGB": [
+        60,
+        54,
+        37
+      ],
+      "pass2SourceRGBA8": [
+        33,
+        32,
+        10,
+        32
+      ],
+      "pass2BeforeRGB": [
+        60,
+        54,
+        37
+      ],
+      "alphaFactor": "32/255",
+      "numeratorRGB": [
+        14436,
+        13066,
+        8571
+      ],
+      "truncateRGB": [
+        56,
+        51,
+        33
+      ],
+      "nearestRGB": [
+        57,
+        51,
+        34
+      ],
+      "pass2AfterRGB": [
+        57,
+        51,
+        34
+      ],
+      "pass2OverBlackRGB": [
+        4,
+        4,
+        1
+      ],
+      "pass2OverWhiteRGB": [
+        227,
+        227,
+        224
+      ],
+      "pass1FloatRGBAWords": [
+        "0x3e72ce1f",
+        "0x3e57f3d3",
+        "0x3e13305c",
+        "0x3f800000"
+      ],
+      "pass2FloatRGBAWords": [
+        "0x3e038800",
+        "0x3dfda859",
+        "0x3d1d77ac",
+        "0x3e000080"
+      ]
+    },
+    {
+      "xy": [
+        246,
+        473
+      ],
+      "pass1SourceRGBA8": [
+        65,
+        56,
+        35,
+        255
+      ],
+      "pass1BeforeRGB": [
+        188,
+        200,
+        224
+      ],
+      "pass1AfterRGB": [
+        65,
+        56,
+        35
+      ],
+      "pass2SourceRGBA8": [
+        28,
+        28,
+        7,
+        64
+      ],
+      "pass2BeforeRGB": [
+        65,
+        56,
+        35
+      ],
+      "alphaFactor": "64/255",
+      "numeratorRGB": [
+        14207,
+        12488,
+        7133
+      ],
+      "truncateRGB": [
+        55,
+        48,
+        27
+      ],
+      "nearestRGB": [
+        56,
+        49,
+        28
+      ],
+      "pass2AfterRGB": [
+        56,
+        49,
+        28
+      ],
+      "pass2OverBlackRGB": [
+        7,
+        7,
+        2
+      ],
+      "pass2OverWhiteRGB": [
+        198,
+        198,
+        193
+      ],
+      "pass1FloatRGBAWords": [
+        "0x3e8243a0",
+        "0x3e622b12",
+        "0x3e0dd307",
+        "0x3f800000"
+      ],
+      "pass2FloatRGBAWords": [
+        "0x3de421a2",
+        "0x3de27696",
+        "0x3ce99fc6",
+        "0x3e800080"
+      ]
+    },
+    {
+      "xy": [
+        290,
+        515
+      ],
+      "pass1SourceRGBA8": [
+        66,
+        57,
+        37,
+        255
+      ],
+      "pass1BeforeRGB": [
+        188,
+        200,
+        224
+      ],
+      "pass1AfterRGB": [
+        66,
+        57,
+        37
+      ],
+      "pass2SourceRGBA8": [
+        52,
+        48,
+        22,
+        96
+      ],
+      "pass2BeforeRGB": [
+        66,
+        57,
+        37
+      ],
+      "alphaFactor": "96/255",
+      "numeratorRGB": [
+        15486,
+        13671,
+        7995
+      ],
+      "truncateRGB": [
+        60,
+        53,
+        31
+      ],
+      "nearestRGB": [
+        61,
+        54,
+        31
+      ],
+      "pass2AfterRGB": [
+        61,
+        54,
+        31
+      ],
+      "pass2OverBlackRGB": [
+        20,
+        18,
+        8
+      ],
+      "pass2OverWhiteRGB": [
+        179,
+        177,
+        167
+      ],
+      "pass1FloatRGBAWords": [
+        "0x3e855440",
+        "0x3e6606ab",
+        "0x3e13ff0f",
+        "0x3f800000"
+      ],
+      "pass2FloatRGBAWords": [
+        "0x3e51a6ed",
+        "0x3e4058d3",
+        "0x3dadaaa2",
+        "0x3ec000c0"
+      ]
+    },
+    {
+      "xy": [
+        406,
+        711
+      ],
+      "pass1SourceRGBA8": [
+        100,
+        87,
+        54,
+        255
+      ],
+      "pass1BeforeRGB": [
+        188,
+        200,
+        224
+      ],
+      "pass1AfterRGB": [
+        100,
+        87,
+        54
+      ],
+      "pass2SourceRGBA8": [
+        58,
+        57,
+        19,
+        128
+      ],
+      "pass2BeforeRGB": [
+        100,
+        87,
+        54
+      ],
+      "alphaFactor": "128/255",
+      "numeratorRGB": [
+        20124,
+        18345,
+        9290
+      ],
+      "truncateRGB": [
+        78,
+        71,
+        36
+      ],
+      "nearestRGB": [
+        79,
+        72,
+        36
+      ],
+      "pass2AfterRGB": [
+        79,
+        72,
+        36
+      ],
+      "pass2OverBlackRGB": [
+        29,
+        29,
+        10
+      ],
+      "pass2OverWhiteRGB": [
+        156,
+        156,
+        137
+      ],
+      "pass1FloatRGBAWords": [
+        "0x3ec97464",
+        "0x3eaee30d",
+        "0x3e57b9f0",
+        "0x3f800000"
+      ],
+      "pass2FloatRGBAWords": [
+        "0x3e682a4f",
+        "0x3e64d18a",
+        "0x3d954346",
+        "0x3f00ff81"
+      ]
+    },
+    {
+      "xy": [
+        218,
+        443
+      ],
+      "pass1SourceRGBA8": [
+        57,
+        50,
+        31,
+        255
+      ],
+      "pass1BeforeRGB": [
+        188,
+        200,
+        224
+      ],
+      "pass1AfterRGB": [
+        57,
+        50,
+        31
+      ],
+      "pass2SourceRGBA8": [
+        36,
+        34,
+        9,
+        176
+      ],
+      "pass2BeforeRGB": [
+        57,
+        50,
+        31
+      ],
+      "alphaFactor": "176/255",
+      "numeratorRGB": [
+        10839,
+        9934,
+        4033
+      ],
+      "truncateRGB": [
+        42,
+        38,
+        15
+      ],
+      "nearestRGB": [
+        43,
+        39,
+        16
+      ],
+      "pass2AfterRGB": [
+        43,
+        39,
+        16
+      ],
+      "pass2OverBlackRGB": [
+        25,
+        23,
+        6
+      ],
+      "pass2OverWhiteRGB": [
+        104,
+        102,
+        85
+      ],
+      "pass1FloatRGBAWords": [
+        "0x3e66b978",
+        "0x3e4964a3",
+        "0x3dfcb5d8",
+        "0x3f800000"
+      ],
+      "pass2FloatRGBAWords": [
+        "0x3e0ec02d",
+        "0x3e095a68",
+        "0x3d17d22d",
+        "0x3f30ffb1"
+      ]
+    },
+    {
+      "xy": [
+        306,
+        542
+      ],
+      "pass1SourceRGBA8": [
+        66,
+        58,
+        40,
+        255
+      ],
+      "pass1BeforeRGB": [
+        188,
+        200,
+        224
+      ],
+      "pass1AfterRGB": [
+        66,
+        58,
+        40
+      ],
+      "pass2SourceRGBA8": [
+        40,
+        35,
+        13,
+        220
+      ],
+      "pass2BeforeRGB": [
+        66,
+        58,
+        40
+      ],
+      "alphaFactor": "220/255",
+      "numeratorRGB": [
+        11110,
+        9730,
+        4260
+      ],
+      "truncateRGB": [
+        43,
+        38,
+        16
+      ],
+      "nearestRGB": [
+        44,
+        38,
+        17
+      ],
+      "pass2AfterRGB": [
+        44,
+        38,
+        17
+      ],
+      "pass2OverBlackRGB": [
+        35,
+        30,
+        11
+      ],
+      "pass2OverWhiteRGB": [
+        70,
+        65,
+        46
+      ],
+      "pass1FloatRGBAWords": [
+        "0x3e852f80",
+        "0x3e699198",
+        "0x3e206b01",
+        "0x3f800000"
+      ],
+      "pass2FloatRGBAWords": [
+        "0x3e21b8dc",
+        "0x3e0c357d",
+        "0x3d4f818c",
+        "0x3f5cffdd"
+      ]
+    }
+  ]
+}

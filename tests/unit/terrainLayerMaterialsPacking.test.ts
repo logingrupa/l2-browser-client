@@ -123,24 +123,26 @@ describe("terrain quad gated fragment chain", () => {
     expect(chain.samplers).toEqual(["ue2TerrainLayer0", "ue2TerrainLayer1", "ue2TerrainLayer2", "ue2TerrainMask0", "ue2TerrainMask1"]);
   });
 
-  it("draws the lowest drawn layer opaque, blends each later one by its mask where its authored bit is set, and fogs once after blending", () => {
+  it("draws the lowest drawn layer opaque, blends each later one by its mask where its authored bit is set into the stored bytes, and fogs once after blending", () => {
     const source = buildTerrainLayerFragmentChain(compositeOf(), "unlit").fragmentSource;
     expect(source).toContain("float ue2TerrainDrawn0 = mod(floor(ue2TerrainQuadBits / 2.0), 2.0);");
     expect(source).toContain("float ue2TerrainWeight0 = ue2TerrainDrawn0;");
     expect(source).toContain("float ue2TerrainDrawn2 = mod(floor(ue2TerrainQuadBits / 512.0), 2.0);");
-    expect(source).toContain("float ue2TerrainWeight1 = ue2TerrainDrawn1 * mix(1.0, texture2D(ue2TerrainMask0, ue2TerrainMaskCoordinates, -0.5).r, ue2TerrainBased);");
-    expect(source).toContain("ue2TerrainColour = mix(ue2TerrainColour, ue2TerrainDiffuse1.rgb, ue2TerrainWeight1);");
+    expect(source).toContain("float ue2TerrainWeight1 = ue2TerrainDrawn1 * (texture2D(ue2TerrainMask0, ue2TerrainMaskCoordinates, -0.5).r * ue2TerrainBased + (1.0 - ue2TerrainBased));");
+    expect(source).toContain("vec3 ue2TerrainSourceBytes1 = floor(((floor(ue2TerrainDiffuse1.rgb * 4096.0) * 255.0 + 2047.0) + 0.5) / 4096.0);");
+    expect(source).toContain("float ue2TerrainWeightByte1 = floor(((floor(ue2TerrainWeight1 * 4096.0) * 255.0 + 2047.0) + 0.5) / 4096.0);");
+    expect(source).toContain("ue2TerrainStoredBytes = floor((((ue2TerrainSourceBytes1 * ue2TerrainWeightByte1 + ue2TerrainStoredBytes * (255.0 - ue2TerrainWeightByte1)) + 127.0) + 0.5) / 255.0);");
     expect(source).toContain("ue2TerrainBased = max(ue2TerrainBased, ue2TerrainDrawn1);");
     expect(source).not.toMatch(/discard/);
     expect(source.match(/ue2FogFactor = /g)).toHaveLength(1);
-    expect(source).toContain("gl_FragColor = vec4(mix(clamp(ue2TerrainColour, 0.0, 1.0), ue2FogColour.rgb, ue2FogFactor), clamp(1.0, 0.0, 1.0));");
+    expect(source).toContain("gl_FragColor = vec4(mix(clamp(ue2TerrainStoredBytes / 255.0, 0.0, 1.0), ue2FogColour.rgb, ue2FogFactor), clamp(1.0, 0.0, 1.0));");
   });
 
   it("samples every diffuse with the native LOD bias -0.5, multiplies a transparent diffuse alpha into its weight and lights each pass by MODULATE2X", () => {
     const source = buildTerrainLayerFragmentChain(compositeOf(true), "vertex-diffuse-modulate2x").fragmentSource;
     expect(source.match(/texture2D\(ue2TerrainLayer\d, [^;]*, -0\.5\);/g)).toHaveLength(3);
-    expect(source).toContain("texture2D(ue2TerrainMask0, ue2TerrainMaskCoordinates, -0.5).r * ue2TerrainDiffuse1.a, ue2TerrainBased)");
-    expect(source).toContain("ue2TerrainColour = mix(ue2TerrainColour, clamp(ue2TerrainDiffuse2.rgb * 2.0 * ue2LitDiffuse, 0.0, 1.0), ue2TerrainWeight2);");
+    expect(source).toContain("(texture2D(ue2TerrainMask0, ue2TerrainMaskCoordinates, -0.5).r * ue2TerrainDiffuse1.a * ue2TerrainBased + (1.0 - ue2TerrainBased))");
+    expect(source).toContain("vec3 ue2TerrainSourceBytes2 = floor(((floor(clamp(ue2TerrainDiffuse2.rgb * 2.0 * ue2LitDiffuse, 0.0, 1.0) * 4096.0) * 255.0 + 2047.0) + 0.5) / 4096.0);");
   });
 });
 
@@ -154,13 +156,16 @@ function nullScene(): Scene {
 }
 
 describe("terrain layer material DB-24 states", () => {
-  it("names each DB-24 state on the fixed-function path and keeps the pass store rounding unconfirmed", () => {
+  it("names each DB-24 state on the fixed-function path and pins the RM-46 pass store rounding as measured on the RTX 4090 only", () => {
     expect(TERRAIN_LAYER_CONSTANTS.blendOperation).toMatchObject({ status: "confirmed-interlude", runtimeDefault: "add" });
     expect(TERRAIN_LAYER_CONSTANTS.layerSampler.value).toEqual({ address: "wrap", filter: "linear", anisotropy: 1, mipBias: -0.5, diffuseLevels: 9, alphaMapLevels: 1 });
     expect(TERRAIN_LAYER_CONSTANTS.layerSampler.runtimeDefault).toEqual({ filter: "linear", anisotropy: 1, mipBias: -0.5 });
     expect(TERRAIN_LAYER_CONSTANTS.depth.runtimeDefault).toEqual({ comparison: "less-equal", write: true });
-    expect(TERRAIN_LAYER_CONSTANTS.passStoreRounding).toMatchObject({ status: "unconfirmed", interludeEvidence: null });
-    expect(TERRAIN_LAYER_CONSTANTS.passStoreRounding.provenance).toContain("terrain-layer-pass-store-rounding-unmeasured");
+    const passStoreRule = { unormByteMaximum: 255, outputConversionSteps: 4096, outputConversionBias: 2047, nearestStoreBias: 127 };
+    expect(TERRAIN_LAYER_CONSTANTS.passStoreRounding).toMatchObject({ id: "terrain.pass-store-rounding", status: "confirmed-interlude", value: passStoreRule,
+      runtimeDefault: passStoreRule, interludeEvidence: expect.stringContaining("measured on the RTX 4090 only") });
+    expect(TERRAIN_LAYER_CONSTANTS.passStoreRounding.provenance).toContain("(S8 * A8 + D8 * (255 - A8) + 127) // 255 per channel (19,920 of 19,920 channels, truncation 9,978)");
+    expect(TERRAIN_LAYER_CONSTANTS.passStoreRounding.provenance).toContain("NVIDIA Pascal (GTX 1060) is unmeasured");
     expect(TERRAIN_LAYER_CONSTANTS.useAlpha).toMatchObject({ status: "confirmed-interlude", runtimeDefault: "no effect" });
     for (const row of [TERRAIN_LAYER_CONSTANTS.blendOperation, TERRAIN_LAYER_CONSTANTS.layerSampler, TERRAIN_LAYER_CONSTANTS.depth]) {
       expect(row.provenance).toContain("fixed-function path");

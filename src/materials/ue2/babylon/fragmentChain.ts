@@ -5,7 +5,7 @@ import { TEXTURE_SAMPLING_CONSTANTS } from "../model/constants/textureSamplingCo
 import { colourModifierStageScale, type BspColourModifierStage } from "../model/bspColourModifierStage";
 import { isLightmapLighting, isVertexLighting, type MaterialLighting } from "../model/lighting";
 import type { ColourExpression, CompiledMaterialStagePlan } from "../model/stagePlan";
-import { terrainCompositeStep, type TerrainCompositeOperations } from "../model/terrainLayerCompositeStep";
+import { terrainCompositeStep, terrainStoredBytesColour, type TerrainCompositeNamedValue, type TerrainCompositeOperations } from "../model/terrainLayerCompositeStep";
 import type { TerrainLayerLighting } from "./terrainLayerLighting";
 
 export interface FragmentChainSource {
@@ -187,16 +187,23 @@ export const terrainMaskSamplerName = (maskTexture: number) => `ue2TerrainMask${
 export const terrainNativePositionVaryingName = "ue2TerrainNativePosition";
 export const terrainMaskCoordinatesVaryingName = "ue2TerrainMaskCoordinates";
 
+const terrainCompositeGlslTypes: Readonly<Record<TerrainCompositeNamedValue, "float" | "vec3">> = {
+  Drawn: "float", Weight: "float", SourceBytes: "vec3", WeightByte: "float",
+};
+
 function terrainGlslOperations(layerPosition: number, statements: string[]): TerrainCompositeOperations<string> {
   return {
-    one: glslFloat(1),
+    constant: glslFloat,
     layerBit: (quadBits, authoredIndex) => `mod(floor(${quadBits} / ${glslFloat(2 ** authoredIndex)}), 2.0)`,
+    add: (left, right) => `(${left} + ${right})`,
+    subtract: (left, right) => `(${left} - ${right})`,
     multiply: (left, right) => `${left} * ${right}`,
-    mix: (from, to, amount) => `mix(${from}, ${to}, ${amount})`,
+    divide: (numerator, denominator) => `${numerator} / ${denominator}`,
+    floor: value => `floor(${value})`,
     maximum: (left, right) => `max(${left}, ${right})`,
     name: (role, value) => {
       const variable = `ue2Terrain${role}${layerPosition}`;
-      statements.push(`  float ${variable} = ${value};`);
+      statements.push(`  ${terrainCompositeGlslTypes[role]} ${variable} = ${value};`);
       return variable;
     },
   };
@@ -242,8 +249,8 @@ export function buildTerrainLayerFragmentChain(composite: {
         + (position.diffuseIsTransparent ? ` * ${diffuse}.a` : "");
     const statements = [`  vec4 ${diffuse} = texture2D(${terrainLayerSamplerName(layerPosition)}, ${coordinates}, ${terrainLayerMipBias});`];
     const step = terrainCompositeStep(terrainGlslOperations(layerPosition, statements),
-      { quadBits: "ue2TerrainQuadBits", authoredIndex: position.authoredIndex, maskAlpha, passColour, colour: "ue2TerrainColour", based: "ue2TerrainBased" });
-    return [...statements, `  ue2TerrainColour = ${step.colour};`, `  ue2TerrainBased = ${step.based};`];
+      { quadBits: "ue2TerrainQuadBits", authoredIndex: position.authoredIndex, maskAlpha, passColour, storedBytes: "ue2TerrainStoredBytes", based: "ue2TerrainBased" });
+    return [...statements, `  ue2TerrainStoredBytes = ${step.storedBytes};`, `  ue2TerrainBased = ${step.based};`];
   });
   const fragmentSource = [
     "precision highp float;",
@@ -258,11 +265,11 @@ export function buildTerrainLayerFragmentChain(composite: {
     `uniform vec4 ${fogUniformNames.colour};`,
     "void main() {",
     ...quadBitsStatements,
-    "  vec3 ue2TerrainColour = vec3(0.0);",
+    "  vec3 ue2TerrainStoredBytes = vec3(0.0);",
     "  float ue2TerrainBased = 0.0;",
     ...passStatements,
     `  float ue2FogFactor = ${fogFactorExpression("ue2ViewDepth")};`,
-    `  gl_FragColor = ${foggedColourExpression("ue2TerrainColour", "1.0", "ue2FogFactor")};`,
+    `  gl_FragColor = ${foggedColourExpression(terrainStoredBytesColour(terrainGlslOperations(composite.positions.length, []), "ue2TerrainStoredBytes"), "1.0", "ue2FogFactor")};`,
     "}",
   ].join("\n");
   return { fragmentSource, uniforms: [...rows, fogUniformNames.range, fogUniformNames.colour], samplers };
