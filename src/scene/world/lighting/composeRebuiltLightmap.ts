@@ -18,7 +18,6 @@ export const rebuiltLightmapNotes = {
   tableControlWord: "bsp-rebuild-table-control-word-unverified",
   sunBuiltBeforeServerTime: "bsp-rebuild-sun-built-before-server-time",
   sunLocalSublights: "bsp-rebuild-sun-local-sublights-unverified",
-  sunFreezeFlag: "bsp-rebuild-sun-freeze-flag-unverified",
   lightType7TimeSeconds: "bsp-rebuild-light-type7-time-seconds-unverified",
   uncoveredTexels: "bsp-rebuild-uncovered-texels",
 } as const;

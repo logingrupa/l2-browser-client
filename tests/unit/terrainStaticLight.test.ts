@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { dynamicLightColour } from "../../src/environment/model/lightmapRebuild/dynamicLightColour";
-import { untracedTransitionFields } from "../../src/environment/model/nativeEnvironmentManager";
 import type { NativeVector3 } from "../../src/environment/model/lightmapRebuild/lightmapRebuildTypes";
 import { worldLightRadius } from "../../src/environment/model/lightmapRebuild/worldLightRadius";
 import type { BgraBytes } from "../../src/environment/model/nativeColourBytes";
@@ -35,7 +34,7 @@ function lightColourOf(light: TerrainSector20Light): NativePlane {
     lightType: properties.LightType, lightPeriod: steadyLightIgnoresPeriodAndPhase, lightPhase: steadyLightIgnoresPeriodAndPhase,
     lightHue: properties.LightHue, lightSaturation: properties.LightSaturation, lightBrightness: properties.LightBrightness, sunlightColour: properties.bSunlightColor,
   }, {
-    tables: new Map(), blend: { oldType: settledDayEnvironmentType, targetType: settledDayEnvironmentType, weight: 1, transitionFields: untracedTransitionFields },
+    tables: new Map(), blend: { oldType: settledDayEnvironmentType, targetType: settledDayEnvironmentType, weight: 1, oldWeight: 0, transitionPeak: 0 },
     hour: float32FromHex(fixture.hourFloat32Hex), levelBrightness: fixture.levelBrightness.value, levelTimeSeconds: 0,
   });
   if (colour.status !== "resolved") throw new Error(`${light.objectName} colour is unresolved: ${colour.reason}.`);

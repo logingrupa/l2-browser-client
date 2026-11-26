@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import type { NativeMaterial } from "../../src/materials/ue2/babylon/material";
 import type { RetainedFogInfoList } from "../../src/scene/world/viewFogScene";
 import { bindSkyEnvironmentColours, type SkyEnvironmentColourSources, type SkyEnvironmentColourSurface } from "../../src/scene/world/skyEnvironmentColours";
-import type { SkyEnvironmentColour, SkyEnvironmentColourResult } from "../../src/scene/world/worldTimeOfDay";
+import type { SkyColourResult } from "../../src/environment/model/nativeEnvironmentColours";
+import type { SkyEnvironmentColour } from "../../src/scene/world/worldTimeOfDay";
 import { decodeFogInfos } from "../../src/scene/world/lighting/tileFogInfoRecords";
 import { fogInfo9236Record } from "../support/tileLightingFixture";
 import { shippedSkyBindings } from "../support/worldTimeOfDayFixture";
@@ -15,11 +16,11 @@ function fakeSurface(colorModifierNodes: readonly string[]) {
 
 const noLocalFogInfos: RetainedFogInfoList = { status: "listed", hour: 12, fogInfos: [] };
 
-function tableColoursOf(colourBySetupKey: Readonly<Record<string, SkyEnvironmentColourResult>>): () => readonly SkyEnvironmentColour[] {
+function tableColoursOf(colourBySetupKey: Readonly<Record<string, SkyColourResult>>): () => readonly SkyEnvironmentColour[] {
   return () => shippedSkyBindings.map(binding => ({ ...binding, colour: colourBySetupKey[binding.setupKey] ?? { status: "resolved", value: [1, 2, 3] } }));
 }
 
-function coloursOf(colourBySetupKey: Readonly<Record<string, SkyEnvironmentColourResult>>,
+function coloursOf(colourBySetupKey: Readonly<Record<string, SkyColourResult>>,
   retainedFogInfos: () => RetainedFogInfoList = () => noLocalFogInfos): SkyEnvironmentColourSources {
   return { tableColours: tableColoursOf(colourBySetupKey), retainedFogInfos };
 }
@@ -43,21 +44,21 @@ describe("bindSkyEnvironmentColours", () => {
     ]);
   });
 
-  it("holds the last written colour and names the gap while the colour is unresolved, on every surface that shares the object", () => {
+  it("skips the write like the native writer and reports the last written colour still on every surface that shares the object", () => {
     const first = fakeSurface(["L2_Skies.Shaders.Cloud_Final"]);
     const second = fakeSurface(["L2_Skies.Shaders.Cloud_Final"]);
-    let cloud: SkyEnvironmentColourResult = { status: "resolved", value: [10, 20, 30] };
+    let cloud: SkyColourResult = { status: "resolved", value: [10, 20, 30] };
     const writer = bindSkyEnvironmentColours([first.surface, second.surface], { tableColours: () => tableColoursOf({ CLOUD1: cloud })(),
       retainedFogInfos: () => noLocalFogInfos });
     writer.write();
-    cloud = { status: "unresolved", reason: "env-color-transition-unresolved" };
+    cloud = { status: "unresolved", reason: "grouped-sky-table-unresolved" };
     writer.write();
     writer.write();
     for (const surface of [first, second]) {
       expect(surface.overrideColourSourceRgb.mock.calls).toEqual([["L2_Skies.Shaders.Cloud_Final", [10 / 255, 20 / 255, 30 / 255]]]);
     }
     expect(writer.inspection().find(entry => entry.setupKey === "CLOUD1"))
-      .toMatchObject({ writtenRgb: [10, 20, 30], materialColourSource: "held-environment-write", reason: "env-color-transition-unresolved" });
+      .toMatchObject({ writtenRgb: [10, 20, 30], materialColourSource: "last-write-kept", reason: "grouped-sky-table-unresolved" });
     cloud = { status: "resolved", value: [40, 50, 60] };
     writer.write();
     expect(first.overrideColourSourceRgb).toHaveBeenLastCalledWith("L2_Skies.Shaders.Cloud_Final", [40 / 255, 50 / 255, 60 / 255]);
@@ -65,15 +66,15 @@ describe("bindSkyEnvironmentColours", () => {
       .toMatchObject({ writtenRgb: [40, 50, 60], materialColourSource: "environment-write", reason: null });
   });
 
-  it("leaves the authored colour and names the gap when the first colour is already unresolved", () => {
+  it("keeps the cold authored colour and names the gap when the first colour is already unresolved", () => {
     const sky = fakeSurface(["L2_Skies.Shaders.SkybackgroundColor"]);
-    const writer = bindSkyEnvironmentColours([sky.surface], coloursOf({ SKYBOX: { status: "unresolved", reason: "sky-layer-start-colour-unresolved" } }));
+    const writer = bindSkyEnvironmentColours([sky.surface], coloursOf({ SKYBOX: { status: "unresolved", reason: "grouped-sky-table-unresolved" } }));
     writer.write();
     expect(sky.overrideColourSourceRgb).not.toHaveBeenCalled();
-    expect(writer.inspection()[0]).toMatchObject({ writtenRgb: null, materialColourSource: "authored-colour", reason: "sky-layer-start-colour-unresolved" });
+    expect(writer.inspection()[0]).toMatchObject({ writtenRgb: null, materialColourSource: "last-write-kept", reason: "grouped-sky-table-unresolved" });
   });
 
-  it("writes the local L2FogInfo sky colour over the table colour and holds the last write while the fog reference pawn is absent", () => {
+  it("writes the local L2FogInfo sky colour over the table colour and skips the write while the fog reference pawn is absent", () => {
     const sky = fakeSurface(["L2_Skies.Shaders.SkybackgroundColor"]);
     const fogInfo = decodeFogInfos([fogInfo9236Record()])[0]!.record!;
     let retained: RetainedFogInfoList = { status: "listed", hour: 12.3, fogInfos: [{ fogInfo, weight: 1 }] };
@@ -84,7 +85,7 @@ describe("bindSkyEnvironmentColours", () => {
     retained = { status: "unresolved", reason: "fog-info-reference-pawn-absent" };
     writer.write();
     expect(sky.overrideColourSourceRgb).toHaveBeenCalledTimes(1);
-    expect(writer.inspection()[0]).toMatchObject({ writtenRgb: [132, 146, 131], materialColourSource: "held-environment-write", reason: "fog-info-reference-pawn-absent" });
+    expect(writer.inspection()[0]).toMatchObject({ writtenRgb: [132, 146, 131], materialColourSource: "last-write-kept", reason: "fog-info-reference-pawn-absent" });
   });
 
   it("refuses an Env.int object name that matches two different ColorModifier objects", () => {

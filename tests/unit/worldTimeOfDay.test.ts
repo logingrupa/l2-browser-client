@@ -3,6 +3,7 @@ import { Scene } from "@babylonjs/core/scene";
 import { afterEach, describe, expect, it } from "vitest";
 import { inspectWorldTimeOfDay, provideWorldTimeOfDay, worldTimeOfDayFor } from "../../src/scene/world/worldTimeOfDay";
 import { readDayNightFixtureRows } from "../support/dayNightFixtures";
+import { redSkyTransitionRow } from "../support/environmentTransitionDb10Fixtures";
 import { provideDayNightTimeOfDay, shippedEnvironmentFogRanges, shippedEnvironmentSetup } from "../support/worldTimeOfDayFixture";
 
 const scenes: Scene[] = [];
@@ -62,20 +63,23 @@ describe("world time of day", () => {
     expect(timeOfDay.hazeColour()).toBe(haze);
     realSeconds += 600;
     scene.onBeforeRenderObservable.notifyObservers(scene);
-    expect(timeOfDay.hazeColour()).not.toBe(haze);
+    const settledHaze = timeOfDay.hazeColour();
+    expect(settledHaze).not.toBe(haze);
     timeOfDay.manager.receiveRedSky(30);
     expect(timeOfDay.manager.blend()).not.toBe(blend);
-    expect(timeOfDay.hazeColour()).toEqual({ status: "unresolved", reason: "env-color-transition-unresolved" });
+    expect(timeOfDay.hazeColour()).not.toBe(settledHaze);
+    expect(timeOfDay.hazeColour()).toEqual(settledHaze);
   });
 
-  it("shows a pending environment change as the unresolved transition branch, not a guessed colour", () => {
+  it("gives the sky, haze and cloud bindings the DB-10 red sky colours on the first frame of the transition", () => {
     const scene = newScene();
     const timeOfDay = provideDayNightTimeOfDay(scene, () => 0);
     timeOfDay.manager.receiveRedSky(30);
-    expect(timeOfDay.skyEnvironmentColours().every(entry => entry.colour.status === "unresolved" && entry.colour.reason === "env-color-transition-unresolved"))
-      .toBe(true);
+    scene.onBeforeRenderObservable.notifyObservers(scene);
+    expect(timeOfDay.skyEnvironmentColours().map(entry => entry.colour))
+      .toEqual(timeOfDay.skyBindings.map(binding => ({ status: "resolved", value: redSkyTransitionRow(0, binding.section).value })));
     const inspection = inspectWorldTimeOfDay(timeOfDay);
-    expect(inspection).toMatchObject({ status: "running", snapshot: { oldType: 0, targetType: 3, frozen: { reason: "freeze-producer-unresolved" } } });
+    expect(inspection).toMatchObject({ status: "running", snapshot: { oldType: 0, targetType: 3, frozen: false } });
   });
 
   it.each([0, 6, 12, 18])("inspects the loaded EnvTypes and the DB-4 sun and moon theta and moon scale at server hour %s", hour => {

@@ -3,6 +3,7 @@ import { confirmedInterludeConstantRow } from "../../shared/referenceConstant";
 const dayNightReport = "DB-4 report day-night-cycle.json fe5de165, claim audit verified-day-night-cycle.md";
 const engineConstant = (virtualAddress: string, byteOffset: number) =>
   `${dayNightReport}; Engine.dll 4dd2f63c constant ${virtualAddress} (file offset ${byteOffset}, day-night-work/constants.json)`;
+const transitionReport = "DB-10 environment-transition-sun-moon.json da75b320, claim audit environment-transition-db10-verify/claim-audit/claim-audit.json 6813273d";
 const precisionNote = "x87 runs at the CRT default 53-bit precision because D3DDrv.dll 05622dde creates the device with D3DCREATE_FPU_PRESERVE (or 2 at 0x1001DC26), so JavaScript doubles match the x87 intermediates and Math.fround marks each float32 store";
 
 export const ENVIRONMENT_ENGINE_CONSTANTS = {
@@ -37,7 +38,7 @@ export const ENVIRONMENT_ENGINE_CONSTANTS = {
   sunTheta: confirmedInterludeConstantRow("environment.sun-theta", { rangeStart: 5, morning: 6, radiansPerHour: 0.17453292519943295, quarterTurn: 1.5707963267948966, wrapEnd: 1, belowHorizon: -3.1415927410125732 },
     `${engineConstant("0x10891850", 5835856)} 5.0, ${engineConstant("0x10854ba0", 5586848)} 6.0, ${engineConstant("0x108ac9b0", 5946800)} pi/18, ${engineConstant("0x10854b80", 5586816)} pi/2, fld1 at 0x10514475, ${engineConstant("0x108ac9ac", 5946796)} -pi float32; GetSunModifierInfo 0x10514420`),
   moonTheta: confirmedInterludeConstantRow("environment.moon-theta", { hiddenStart: 7, hiddenEnd: 23, origin: 0, radiansPerHour: 0.5235987755982988, quarterTurn: 1.5707963267948966, belowHorizon: -3.1415927410125732 },
-    `${engineConstant("0x10891840", 5835840)} 7.0, ${engineConstant("0x108ac9cc", 5946828)} 23.0 float32, ${engineConstant("0x10854b60", 5586784)} 0.0, ${engineConstant("0x1089fe10", 5894672)} pi/6, pi/2 at 0x10854b80, -pi at 0x108ac9ac; GetMoonModifierInfo 0x105144e0 sends h == 23 to the formula (claim audit sun-moon)`),
+    `${engineConstant("0x10891840", 5835840)} 7.0, ${engineConstant("0x108ac9cc", 5946828)} 23.0 float32, ${engineConstant("0x10854b60", 5586784)} 0.0, ${engineConstant("0x1089fe10", 5894672)} pi/6, pi/2 at 0x10854b80, -pi at 0x108ac9ac; GetMoonModifierInfo 0x105144e0 sends h == 23 to the formula; ${transitionReport} claim C-angles: fcom 7.0 then 23.0f with test 0x41/jnp keeps -pi only for [7,23) and gives theta 10.471975326538086 at h = 23, correcting the DB-4 inclusive upper bound`),
   celestialBodyHours: confirmedInterludeConstantRow("environment.celestial-body-hours", { sunStart: 6, sunEnd: 24 },
     `${dayNightReport}; blind derivation of the direction helper 0x10514560: fcom 6.0 at 0x1051457a and 24.0 float32 at 0x10514587 choose the sun for 6 <= h < 24, else the moon`),
   hsvBrightness: confirmedInterludeConstantRow("environment.hsv-brightness", { scale: 1.399999976158142, numerator: 0.699999988079071, bias: 0.009999999776482582 },
@@ -48,6 +49,13 @@ export const ENVIRONMENT_ENGINE_CONSTANTS = {
     `${engineConstant("0x108dc5a0", 6142368)} 85.0 and ${engineConstant("0x108dc590", 6142352)} 84.0; FGetHSV 0x1073e713 cmp 0x56 and 0x1073e747 cmp 0xab`),
   bspAmbientScale: confirmedInterludeConstantRow("environment.bsp-ambient-scale", 0.5,
     `${engineConstant("0x1089fe6c", 5894764)}; the ordinary lightmap builder 0x10675390 reads this 0.5f to scale FGetHSV(AmbientHue +0x3f5, AmbientSaturation +0x3f6, AmbientBrightness +0x3f4) of the zone before it fills each rebuilt lightmap (DB-16 bsp-lightmap-cache-rebuild.json 599d44b8, spec 06-critic row 1)`),
+  transitionFieldOffsets: confirmedInterludeConstantRow("environment.transition-field-offsets", { transitionPeak: 0x1d0, oldWeight: 0x1d8, weight: 0x1e0 },
+    `${transitionReport}; transition.stateOffsets peakHour +0x1d0, savedTerminalWeight +0x1d8, currentWeight +0x1e0 of UL2NEnvManager; ChangeEnv 0x1051a420 writes the peak and saves the previous terminal weight (TR-CHANGE-STATE), the UpdateNTime 0x1051b330 tail saves the terminal weight on settle and writes CalcEnvDelta 0x10514720 to +0x1e0 (TR-PERSISTENT-REVERSION, TR-WEIGHT), and GetEnvColor 0x10515a70 compares f32 hour < +0x1d0 (TR-COLOR-FORMULA); +0x1d0 is the peak, superseding the RM-33 name oldEnvEndTime`),
+  getEnvColorScalarSections: confirmedInterludeConstantRow("environment.get-env-color-scalar-sections",
+    ["SkyBoxColor", "SunColor", "MoonColor", "TerrainAmbient", "ActorAmbient", "StaticMeshAmbient", "BSPAmbient"] as const,
+    `${transitionReport} claim TR-COLOR-BASE-TARGET-OLD: GetSkyBoxColor 0x105171c0; DB-7 hourly-lighting-composition.json f0a6eb0f mesh-actor part: GetActorAmbientColor 0x105163e0 and GetStaticMeshAmbientColor 0x10516880; RM-33 bsp-sun-pass-stages.json d3e13f09: GetBSPAmbientColor 0x10516d20; ${dayNightReport} fixtures and day-night-work: GetSunColor 0x10517660, GetMoonColor 0x10517b00 and GetTerrainAmbient 0x10515f40 (also DB-7 hourly-lighting-db7/terrain/0x10515f40.c); each starts base, target and old at (0,0,0,255), samples type 0, +0x1dd and +0x1dc through its section vtable slot (terrain +0xc8, actor +0xcc, static mesh +0xd0, BSP +0xd4, sky box +0xd8, sun +0xe4, moon +0xe8 in day-night-work engine-0x*.c) and calls GetEnvColor 0x10515a70 through the 0x1030dcce thunk, then blends the +0x1b0 local sub-lights (+0x1a0 positions, +0x1ac sub-light environments)`),
+  worldFreezeFlag: confirmedInterludeConstantRow("environment.world-freeze-flag", false,
+    `DB-25 main-view-fog-db25/db25.json fa3bf771 Q5: FinishLoadMap clears [0x10c51050] at 0x10594766 on the world route and the live capture reads 0 in 20_20 and 20_21; ${transitionReport} claim C-slope-rotation: ANMovableSunLight::Tick negates SlopeSunAngle only while it is set`),
   fogBaselineColour: confirmedInterludeConstantRow("environment.fog-baseline-colour", [127, 127, 127, 255] as const,
     `${dayNightReport}; claim fog-baseline, helper 0x10444a30 writes BGRA 7f7f7fff at 0x10444b31-0x10444b3e`),
 } as const;

@@ -28,7 +28,7 @@ import { readTerrainSector20Fixture } from "../support/terrainSector20Fixture";
 import { terrainSector20Payload } from "../support/terrainSector20Payload";
 import { tileLightingArrays, tileLightingPayload, tileLightingRecordsDocument } from "../support/tileLightingFixture";
 import type { TypedPayloadFixtureArray } from "../support/typedPayloadFixture";
-import { untracedTransitionFields } from "../../src/environment/model/nativeEnvironmentManager";
+import { redSkyTransitionRow, transitionFixtureBlend } from "../support/environmentTransitionDb10Fixtures";
 import { fixedFunctionPositionalDiffuseSum } from "../../src/environment/model/fixedFunctionVertexLighting";
 import { terrainFixedFunctionDiffuse } from "../../src/environment/model/terrainFixedFunctionDiffuse";
 import { terrainSectorCount, terrainSectorVertexCount } from "../../src/environment/model/terrainSectorLayout";
@@ -72,7 +72,7 @@ const probeMesh = () => terrainMesh([probeColumn - 1, probeRow - 1]);
 const probeMeshVertex = 4;
 const rgbaBytesAt = (mesh: Mesh, vertex: number) =>
   Array.from(mesh.getVerticesData(VertexBuffer.ColorKind)!).slice(vertex * 4, vertex * 4 + 4).map(channel => Math.round(channel * 255));
-const transitionBlend = { oldType: 0, targetType: 3, weight: 0.5, transitionFields: untracedTransitionFields } as const;
+const transitionBlend = transitionFixtureBlend(redSkyTransitionRow(0.6, "SkyBoxColor"));
 const terrainFixtureRows = () => readHourlyLightingFixtures().fixtures.filter(row => row.surfaceType === "terrain" && row.controlWord === "0x7f");
 
 describe("bindTerrainVertexLighting", () => {

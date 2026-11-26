@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { actorAmbientLight } from "../../src/environment/model/meshLightingTerms";
 import { environmentColour, environmentLightPlane, environmentScale } from "../../src/environment/model/nativeEnvironmentColours";
-import { untracedTransitionFields, type NativeEnvironmentBlend } from "../../src/environment/model/nativeEnvironmentManager";
+import type { NativeEnvironmentBlend } from "../../src/environment/model/nativeEnvironmentManager";
 import {
   blackStartColourSections, hsvLightSections, scaleSections, skyLayerColourSections, type ScaleSection,
 } from "../../src/environment/model/nativeEnvironmentTypeTables";
@@ -14,7 +14,7 @@ const fixtureRows = readDayNightFixtureRows();
 const harnessCelestialPhiDegrees = 180;
 const harnessSettledWeight = 1;
 const settledBlend = (environmentType: number): NativeEnvironmentBlend => ({ oldType: environmentType, targetType: environmentType, weight: harnessSettledWeight,
-  transitionFields: untracedTransitionFields });
+  oldWeight: 0, transitionPeak: 0 });
 
 const isMember = <Section extends string>(sections: readonly Section[], consumer: string): consumer is Section => (sections as readonly string[]).includes(consumer);
 
@@ -105,6 +105,15 @@ describe("DB-4 day/night fixtures through the native environment model", () => {
       expect(environmentScale(tables, settledBlend(row.environmentType), "MoonScale", row.hour)).toEqual({ status: "unresolved", reason: "time-scale-read-past-table" });
       expect(row.value).toBe(harnessSeededScale);
     });
+
+  it("reproduces the GetSunColor 0x10517660, GetMoonColor 0x10517b00 and GetTerrainAmbient 0x10515f40 rows the transition now resolves", () => {
+    const getterAddresses = { SunColor: "0x10517660", MoonColor: "0x10517b00", TerrainAmbient: "0x10515f40" } as const;
+    for (const [section, nativeFunction] of Object.entries(getterAddresses) as [keyof typeof getterAddresses, string][]) {
+      const rows = fixtureRows.filter(row => row.consumer === section);
+      expect(rows.map(row => row.nativeFunction), section).toEqual(Array(16).fill(nativeFunction));
+      expect(rows.map(row => resolvedValue(environmentColour(tables, settledBlend(row.environmentType), section, row.hour))), section).toEqual(rows.map(row => row.value));
+    }
+  });
 
   it("keeps a settled type 3 sky black because timeenv3 SkyBoxColor loads one row", () => {
     expect(tablesOfType(3).colour.SkyBoxColor).toHaveLength(1);

@@ -44,12 +44,12 @@ describe("native environment manager per-frame steps (UpdateNTime 0x1051b330)", 
       expect([manager.hour(), manager.snapshot().dayPart]).toEqual([clockCase.hour, clockCase.dayPart]);
     });
 
-  it("reports the freeze gate as false with its unresolved producer and still advances", () => {
+  it("reports the world freeze flag 0x10c51050 as 0, cleared by FinishLoadMap (DB-25 Q5), and still advances", () => {
     const { manager, advanceRealSeconds } = managerWith();
     advanceRealSeconds(600);
     manager.tick(0);
     expect(manager.hour()).toBe(13);
-    expect(manager.snapshot().frozen).toEqual({ value: false, status: "unresolved", reason: "freeze-producer-unresolved" });
+    expect(manager.snapshot().frozen).toBe(false);
   });
 
   it("never marks lighting dirty from the hour when ShadowTick is the native default -1", () => {
@@ -187,6 +187,32 @@ describe("native ChangeEnv 0x1051a420, OnSSQInfo 0x1048b890 and OnRedSky 0x1048d
       expect(snapshot.oldType).not.toBe(snapshot.targetType);
       if (manager.hour() < snapshot.transitionStart) expect(snapshot.weight).toBe(0.5);
     }
+  });
+
+  it("sends the DB-10 peak +0x1d0 and the saved terminal weight +0x1d8 with the blend", () => {
+    const { manager } = managerWith();
+    manager.receiveRedSky(30);
+    manager.tick(0);
+    expect(manager.blend()).toEqual({ oldType: 0, targetType: 3, weight: 0, oldWeight: 0, transitionPeak: Math.fround(redSkyDelayHours + 12) });
+    manager.receiveSsqInfo(0, 1);
+    manager.receiveRedSky(30);
+    expect(manager.blend()).toMatchObject({ oldWeight: 1, transitionPeak: Math.fround(redSkyDelayHours + 12) });
+  });
+
+  it("renews the blend identity when a same-target ChangeEnv moves only the peak and the saved weight, and keeps it on an unchanged frame", () => {
+    const { manager } = managerWith();
+    manager.changeEnvironment(request({ environmentType: 3, immediate: 1 }));
+    manager.tick(0);
+    const settled = manager.blend();
+    manager.tick(0);
+    expect(manager.blend()).toBe(settled);
+    manager.changeEnvironment(request({ environmentType: 3, targetWeight: 0.5 }));
+    const sameTarget = manager.blend();
+    expect(sameTarget).not.toBe(settled);
+    expect([settled, sameTarget]).toEqual([{ oldType: 3, targetType: 3, weight: 1, oldWeight: 1, transitionPeak: 12 },
+      { oldType: 3, targetType: 3, weight: 1, oldWeight: 1, transitionPeak: Math.fround(12.25) }]);
+    manager.changeEnvironment(request({ environmentType: 3, targetWeight: 0.5 }));
+    expect(manager.blend()).toMatchObject({ oldWeight: 0.5, transitionPeak: Math.fround(12.25) });
   });
 
   it.each([1.5, Number.NaN])("rejects a red sky timeout of %s", timeoutSeconds => {

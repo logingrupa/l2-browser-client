@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { readDayNightFixtureRows } from "../support/dayNightFixtures";
+import { redSkyTransitionRow } from "../support/environmentTransitionDb10Fixtures";
 import { collectBrowserErrors } from "./browserErrors";
 import { desktopViewport, expectNoHorizontalScrollOnPortraitPhone, landscapePhone } from "./browserViewports";
 import {
@@ -25,13 +26,14 @@ interface TimeOfDayReading {
   readonly status: string;
   readonly reason?: string;
   readonly snapshot?: { readonly clock: { readonly hour: number; readonly hourSource: string }; readonly oldType: number; readonly targetType: number };
-  readonly environmentTypes?: readonly number[];
   readonly skyEnvironmentColours?: readonly ResolvedColourEntry[];
 }
 
 const serverGameMinutes = [0, 360, 720, 1080];
 const minutesPerHour = 60;
 const transitionGameMinutes = 720;
+const redSkyTimeoutSeconds = 30;
+const redSkySettleTimeout = 30_000;
 const skyBoxSetupKey = "SKYBOX";
 const localFogSettleTimeout = 60_000;
 const { localSkyOverride } = JSON.parse(readFileSync(resolve("tests/fixtures/environment/shared-sky-rm21-fixtures.json"), "utf8")) as
@@ -129,26 +131,25 @@ test.describe("desktop local fog sky", () => {
 
 test.describe("desktop transition", () => {
   test.use({ viewport: desktopViewport });
-  test("holds the last written sky colours during an SSQ transition instead of showing the authored ColorModifier colour", async ({ page }) => {
+  test("writes the red sky at hour 12 from the type 0 sky table toward black every frame, never keeping an earlier write", async ({ page }) => {
     test.setTimeout(360_000);
     const errors = collectBrowserErrors(page);
     await openCaptureTile(page);
     const settled = await sendServerTimeAndReadTimeOfDay(page, transitionGameMinutes);
     if (settled.status !== "running") throw new Error(`Tile ${captureTileId} has no world time of day: ${settled.reason}.`);
-    const beforeTransition = await readAfterNextFrames(page);
-    const writtenBefore = beforeTransition.written.filter(entry => entry.materialNode !== null);
-    expect(writtenBefore.length, `tile ${captureTileId} binds at least one Env.int sky object`).toBeGreaterThan(0);
-    for (const entry of writtenBefore) expect(entry.materialColourSource, `${entry.objectName} before the transition`).toBe("environment-write");
-    const transitionType = settled.environmentTypes!.find(environmentType => environmentType !== 0);
-    if (transitionType === undefined) throw new Error("The staged time tables load no environment type besides 0.");
-    await page.evaluate(first => { window.__nativeSlice!.dispatch({ type: "set-environment-ssq-info", first, second: 0 }); }, transitionType);
-    const duringTransition = await readAfterNextFrames(page);
-    expect(duringTransition.timeOfDay.snapshot).toMatchObject({ oldType: 0, targetType: transitionType });
-    for (const before of writtenBefore) {
-      const during = duringTransition.written.find(entry => entry.setupKey === before.setupKey)!;
-      expect({ writtenRgb: during.writtenRgb, source: during.materialColourSource, reason: during.reason }, `${before.objectName} during the transition`)
-        .toEqual({ writtenRgb: before.writtenRgb, source: "held-environment-write", reason: "env-color-transition-unresolved" });
-    }
+    const skyBoxOf = (reading: Awaited<ReturnType<typeof readAfterNextFrames>>) => {
+      const entry = reading.written.find(written => written.setupKey === skyBoxSetupKey);
+      if (entry === undefined || entry.materialNode === null) throw new Error(`Tile ${captureTileId} binds no ${skyBoxSetupKey} ColorModifier.`);
+      return { tableRgb: entry.tableRgb, source: entry.materialColourSource, reason: entry.reason };
+    };
+    const start = redSkyTransitionRow(0, "SkyBoxColor"), end = redSkyTransitionRow(1.2, "SkyBoxColor");
+    expect(skyBoxOf(await readAfterNextFrames(page))).toEqual({ tableRgb: start.value, source: "environment-write", reason: null });
+    await page.evaluate(timeoutSeconds => { window.__nativeSlice!.dispatch({ type: "set-environment-red-sky", timeoutSeconds }); }, redSkyTimeoutSeconds);
+    await expect.poll(async () => {
+      const reading = await readAfterNextFrames(page), skyBox = skyBoxOf(reading);
+      expect(skyBox.source, "the writer never skips a red sky frame").toBe("environment-write");
+      return { oldType: reading.timeOfDay.snapshot?.oldType, targetType: reading.timeOfDay.snapshot?.targetType, tableRgb: skyBox.tableRgb };
+    }, { timeout: redSkySettleTimeout, intervals: [200] }).toEqual({ oldType: end.oldType, targetType: end.targetType, tableRgb: end.value });
     expect(errors).toEqual([]);
   });
 });

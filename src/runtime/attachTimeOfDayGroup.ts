@@ -24,7 +24,7 @@ const dayNightReport = "DB-4 day-night-cycle.json fe5de165";
 const minutesPerHour = 60;
 const float32SignificantDigits = 9;
 const authoredSkyChannelOrderGap = "authored-sky-channel-order-unresolved";
-const { dayPartBounds, hoursPerDay } = ENVIRONMENT_ENGINE_CONSTANTS;
+const { dayPartBounds, hoursPerDay, transitionFieldOffsets, worldFreezeFlag } = ENVIRONMENT_ENGINE_CONSTANTS;
 
 export const timeOfDayLightingHint = "Terrain vertex colour, static mesh visibility and ambient, and actor ambient follow the hour under Hourly lighting. "
   + `The terrain final colour is ${terrainDrawnComposition.status} (${terrainDrawnComposition.path}), the static mesh final colour is ${staticMeshDrawnComposition.status} `
@@ -33,6 +33,7 @@ export const timeOfDayLightingHint = "Terrain vertex colour, static mesh visibil
 
 const environmentTypeLabel = (environmentType: number) => `EnvType ${environmentType}`;
 const rgbText = (rgb: RgbBytes) => rgb.join(", ");
+const managerOffsetText = (offset: number) => `UL2NEnvManager +0x${offset.toString(16)} (${transitionFieldOffsets.id})`;
 
 export function float32Text(value: number): string {
   for (let digits = 1; digits <= float32SignificantDigits; digits += 1) {
@@ -75,10 +76,6 @@ function nativeVariable(name: string, value: () => string, values: string, sourc
   return { name, value, values, source: `${source}. ${dayNightReport}`, status: "native" };
 }
 
-function unresolvedVariable(name: string, value: () => string, reason: string, source: string): VariableInfo {
-  return { name, value: () => `${value()} (${reason})`, values: "unverified with the named reason", source: `${source}. ${dayNightReport}`, status: "unverified" };
-}
-
 function scaleVariable(name: string, sample: () => TimeScaleSample | EnvironmentTransitionGap, source: string): VariableInfo {
   return {
     name, values: "f32 scale | unwritten (output unchanged) | unverified reason", source: `${source}. ${dayNightReport}`,
@@ -95,7 +92,7 @@ function readSkyColour(binding: SkyEnvironmentBinding, context: TimeOfDayGroupCo
     const localFog = written.localFogInfoCount > 0 && written.tableRgb !== null ? ` (table ${rgbText(written.tableRgb)}, ${written.localFogInfoCount} local L2FogInfo)` : "";
     return { text: `${rgbText(written.writtenRgb)}${localFog}`, status: "native" };
   }
-  if (written?.writtenRgb) return { text: `${rgbText(written.writtenRgb)} held from an earlier frame (${written.reason})`, status: "unverified" };
+  if (written?.writtenRgb) return { text: `${rgbText(written.writtenRgb)} kept from the last write, this frame skipped it (${written.reason})`, status: "unverified" };
   const model = timeOfDay.skyEnvironmentColours().find(entry => entry.setupKey === binding.setupKey)?.colour ?? null;
   const reason = written === null ? context.skyAbsentReason : written.reason ?? (model?.status === "unresolved" ? model.reason : "sky-environment-colour-unwritten");
   const authoredColour = written?.materialNode ? `; authored colour shown (${authoredSkyChannelOrderGap})` : "";
@@ -120,15 +117,20 @@ export function timeOfDayVariables(timeOfDay: RunningWorldTimeOfDay, context: Ti
       "Env.int StartTime until the serverGameMinutes world entry or a set-server-time sandbox command (OnReceiveServerTime; the packet opcode and layout are server-packet-unresolved)"),
     nativeVariable("env.timeRatio", () => String(snapshot().clock.timeRatio), "integer game seconds per real second", "Env.int [EnvSetup] TimeRatio"),
     nativeVariable("env.isClock", () => snapshot().clock.isClock ? "1" : "0", "1 runs the clock | 0 keeps the hour", "Env.int [EnvSetup] IsClock"),
-    unresolvedVariable("env.frozen", () => "0", snapshot().frozen.reason, "Freeze flag stays 0; its producer 0x10c51050 is not identified"),
+    nativeVariable("env.frozen", () => snapshot().frozen ? "1" : "0", "0 on the world route | 1 in the lobby",
+      `Freeze flag [0x10c51050] (${worldFreezeFlag.id}): ${worldFreezeFlag.provenance}`),
     nativeVariable("env.dayPart", () => String(snapshot().dayPart), dayPartValues(), "UpdateNTime day part at +0x130"),
     nativeVariable("env.oldType", () => environmentTypeLabel(snapshot().oldType), typeValues, "ChangeEnv old type"),
     nativeVariable("env.targetType", () => environmentTypeLabel(snapshot().targetType), typeValues, "ChangeEnv target type"),
     nativeVariable("env.persistentType", () => environmentTypeLabel(snapshot().persistentTargetType), typeValues,
       "ChangeEnv persistent target, the red sky revert type"),
-    nativeVariable("env.weight", () => String(snapshot().weight), "f32 blend weight", "CalcEnvDelta in native branch order"),
+    nativeVariable("env.weight", () => String(snapshot().weight), "f32 blend weight",
+      `CalcEnvDelta in native branch order, ${managerOffsetText(transitionFieldOffsets.value.weight)}`),
+    nativeVariable("env.oldWeight", () => String(snapshot().oldWeight), "f32 weight in [0,1]",
+      `ChangeEnv saves the previous terminal weight, GetEnvColor blends the old type by it before the peak, ${managerOffsetText(transitionFieldOffsets.value.oldWeight)}`),
     nativeVariable("env.start", () => String(snapshot().transitionStart), "f32 hour", "ChangeEnv window start, no wrap"),
-    nativeVariable("env.peak", () => String(snapshot().transitionPeak), "f32 hour", "ChangeEnv window peak, no wrap"),
+    nativeVariable("env.peak", () => String(snapshot().transitionPeak), "f32 hour",
+      `ChangeEnv window peak, no wrap; GetEnvColor nests the old type while the f32 hour is below it, ${managerOffsetText(transitionFieldOffsets.value.transitionPeak)}`),
     nativeVariable("env.end", () => String(snapshot().transitionEnd), `f32 hour (past ${hoursPerDay.value} never settles)`, "ChangeEnv window end, no wrap"),
     nativeVariable("env.timeout", () => String(snapshot().remainingRevertSeconds), "f32 real seconds",
       "OnRedSky timeout countdown; reverts to the persistent type once it drops below 0"),

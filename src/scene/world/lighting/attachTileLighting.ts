@@ -96,7 +96,7 @@ function startRebuiltLightmapWorker(): Worker {
 export function rebuildLightEnvironment(timeOfDay: RunningWorldTimeOfDay, levelTimeSeconds: number): RebuildLightEnvironment {
   const snapshot = timeOfDay.manager.snapshot();
   return { hour: timeOfDay.manager.hour(), hourSource: snapshot.clock.hourSource, dayPart: snapshot.dayPart, celestialPhiDegrees: snapshot.celestialPhiDegrees, slopeSunAngle: snapshot.slopeSunAngleDegrees,
-    frozen: { value: snapshot.frozen.value, verified: snapshot.frozen.status !== "unresolved" }, tables: timeOfDay.tables, blend: timeOfDay.manager.blend(), levelTimeSeconds };
+    frozen: snapshot.frozen, tables: timeOfDay.tables, blend: timeOfDay.manager.blend(), levelTimeSeconds };
 }
 
 export async function attachTileLighting(scene: Scene, manifest: NativeTileManifest, visibility: TileLightingVisibility | null, role: ViewFogTileRole,

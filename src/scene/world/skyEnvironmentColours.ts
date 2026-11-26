@@ -10,7 +10,7 @@ export interface SkyEnvironmentColourSurface {
   readonly colorModifierNodes: readonly string[];
 }
 
-export type SkyMaterialColourSource = "environment-write" | "held-environment-write" | "authored-colour";
+export type SkyMaterialColourSource = "environment-write" | "last-write-kept" | "authored-colour";
 
 export interface SkyEnvironmentColourSources {
   readonly tableColours: () => readonly SkyEnvironmentColour[];
@@ -76,10 +76,9 @@ function writeResolvedColour(target: SkyEnvironmentColourTarget, rgb: RgbBytes):
   for (const { surface, node } of target.surfaces) surface.nativeMaterial.overrideColourSourceRgb(node, rgbUnits);
 }
 
-function heldInspection(target: SkyEnvironmentColourTarget, previous: SkyEnvironmentColourInspection, composition: SkyColourComposition,
+function skippedWriteInspection(target: SkyEnvironmentColourTarget, previous: SkyEnvironmentColourInspection, composition: SkyColourComposition,
   reason: string): SkyEnvironmentColourInspection {
-  if (previous.writtenRgb === null) return inspectionOf(target, composition, null, "authored-colour", reason);
-  return inspectionOf(target, composition, previous.writtenRgb, "held-environment-write", reason);
+  return inspectionOf(target, composition, previous.writtenRgb, "last-write-kept", reason);
 }
 
 export function bindSkyEnvironmentColours(surfaces: readonly SkyEnvironmentColourSurface[], sources: SkyEnvironmentColourSources): SkyEnvironmentColourWriter {
@@ -96,9 +95,9 @@ export function bindSkyEnvironmentColours(surfaces: readonly SkyEnvironmentColou
       inspections = colours.map((entry, index) => {
         const target = targets[index]!;
         if (target.materialNode === null) return inspectionOf(target, uncomposed, null, "authored-colour", skyEnvironmentMaterialAbsentReason);
-        if (entry.colour.status !== "resolved") return heldInspection(target, inspections[index]!, uncomposed, entry.colour.reason);
+        if (entry.colour.status !== "resolved") return skippedWriteInspection(target, inspections[index]!, uncomposed, entry.colour.reason);
         const tableComposition: SkyColourComposition = { tableRgb: entry.colour.value, localFogInfoCount: 0 };
-        if (retained.status === "unresolved") return heldInspection(target, inspections[index]!, tableComposition, retained.reason);
+        if (retained.status === "unresolved") return skippedWriteInspection(target, inspections[index]!, tableComposition, retained.reason);
         const rgb = composeLocalSkyColour(entry.colour.value, entry.section, retained.fogInfos, retained.hour);
         writeResolvedColour(target, rgb);
         return inspectionOf(target, { ...tableComposition, localFogInfoCount: retained.fogInfos.length }, rgb, "environment-write", null);

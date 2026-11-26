@@ -4,7 +4,7 @@ import { dynamicLightColour, type DynamicLightColourSource, type DynamicLightEnv
 import type { NativeVector3 } from "../../src/environment/model/lightmapRebuild/lightmapRebuildTypes";
 import { movableSunRotation } from "../../src/environment/model/lightmapRebuild/movableSunRotation";
 import { rotatorVector } from "../../src/environment/model/lightmapRebuild/rotatorVector";
-import { untracedTransitionFields, type DayPart } from "../../src/environment/model/nativeEnvironmentManager";
+import type { DayPart } from "../../src/environment/model/nativeEnvironmentManager";
 import { readDayNightLoadedTables } from "../support/dayNightFixtures";
 
 interface SunFixture {
@@ -38,7 +38,7 @@ const sunLight: DynamicLightColourSource = {
   lightType: setup.lightType, lightPeriod: 0, lightPhase: 0, lightHue: 0, lightSaturation: 255, lightBrightness: 70, sunlightColour: setup.sunlightColour,
 };
 const settledEnvironment = (environmentType: number): DynamicLightEnvironment => ({
-  tables: readDayNightLoadedTables(), blend: { oldType: environmentType, targetType: environmentType, weight: 1, transitionFields: untracedTransitionFields }, hour: setup.hour,
+  tables: readDayNightLoadedTables(), blend: { oldType: environmentType, targetType: environmentType, weight: 1, oldWeight: 0, transitionPeak: 0 }, hour: setup.hour,
   levelBrightness: setup.levelBrightness, levelTimeSeconds: 0,
 });
 

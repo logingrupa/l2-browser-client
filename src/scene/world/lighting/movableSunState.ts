@@ -19,6 +19,6 @@ export function isMovableSunLight(actor: Pick<TileLightActorRecord, "actorClass"
 }
 
 export function movableSunState(environment: MovableSunEnvironment): MovableSunState {
-  const rotation = movableSunRotation({ ...environment, frozen: environment.frozen.value });
+  const rotation = movableSunRotation(environment);
   return { rotation, direction: rotatorVector(rotation) };
 }

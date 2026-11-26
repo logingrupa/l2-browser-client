@@ -2,18 +2,13 @@ import { calculateEnvironmentDelta } from "./calculateEnvironmentDelta";
 import { ENVIRONMENT_ENGINE_CONSTANTS } from "./nativeEnvironmentEngineConstants";
 import { createNativeTimeClock, type NativeTimeClockSetup, type NativeTimeClockSnapshot, type ReadRealSeconds } from "./nativeTimeClock";
 
-export type NativeEnvironmentTransitionFields =
-  | { readonly status: "traced"; readonly oldTypeEndHour: number; readonly oldTypeWeight: number; readonly targetTypeWeight: number }
-  | { readonly status: "untraced" };
-
 export interface NativeEnvironmentBlend {
   readonly oldType: number;
   readonly targetType: number;
   readonly weight: number;
-  readonly transitionFields: NativeEnvironmentTransitionFields;
+  readonly oldWeight: number;
+  readonly transitionPeak: number;
 }
-
-export const untracedTransitionFields: NativeEnvironmentTransitionFields = { status: "untraced" };
 
 export interface NativeEnvironmentSetup extends NativeTimeClockSetup {
   readonly shadowTickHours: number;
@@ -42,7 +37,7 @@ export type ChangeEnvironmentOutcome = "changed" | "peak-delay-negative" | "end-
 
 export interface NativeEnvironmentSnapshot extends NativeEnvironmentBlend {
   readonly clock: NativeTimeClockSnapshot;
-  readonly frozen: { readonly value: false; readonly status: "unresolved"; readonly reason: "freeze-producer-unresolved" };
+  readonly frozen: boolean;
   readonly dayPart: DayPart;
   readonly shadowTickHours: number;
   readonly lastLightingHour: number;
@@ -51,9 +46,7 @@ export interface NativeEnvironmentSnapshot extends NativeEnvironmentBlend {
   readonly persistentTargetType: number;
   readonly transitionStart: number;
   readonly transitionEnd: number;
-  readonly transitionPeak: number;
   readonly targetWeight: number;
-  readonly oldWeight: number;
   readonly remainingRevertSeconds: number;
   readonly celestialPhiDegrees: number;
   readonly slopeSunAngleDegrees: number;
@@ -70,9 +63,8 @@ export interface NativeEnvironmentManager {
   snapshot(): NativeEnvironmentSnapshot;
 }
 
-const { dayPartBounds, ssqDelayHours, redSkyDelayHours, redSkyEnvironmentType, celestialPhiDegrees } = ENVIRONMENT_ENGINE_CONSTANTS;
+const { dayPartBounds, ssqDelayHours, redSkyDelayHours, redSkyEnvironmentType, celestialPhiDegrees, worldFreezeFlag } = ENVIRONMENT_ENGINE_CONSTANTS;
 const byteMask = 0xff;
-const frozenGate = { value: false, status: "unresolved", reason: "freeze-producer-unresolved" } as const;
 
 function signedCharacter(value: number): number {
   return (value << 24) >> 24;
@@ -117,7 +109,7 @@ export function createNativeEnvironmentManager(settings: NativeEnvironmentManage
   let transitionStart = 0, transitionEnd = 0, transitionPeak = 0;
   let targetWeight = 0, oldWeight = 0, weight = 0;
   let remainingRevertSeconds = 0;
-  let currentBlend: NativeEnvironmentBlend = { oldType, targetType, weight, transitionFields: untracedTransitionFields };
+  let currentBlend: NativeEnvironmentBlend = { oldType, targetType, weight, oldWeight, transitionPeak };
 
   function changeEnvironment(request: ChangeEnvironmentRequest): ChangeEnvironmentOutcome {
     const environmentType = requireByte(request.environmentType, "Environment type");
@@ -194,14 +186,14 @@ export function createNativeEnvironmentManager(settings: NativeEnvironmentManage
     },
     hour: () => clock.hour(),
     blend() {
-      if (currentBlend.oldType !== oldType || currentBlend.targetType !== targetType || currentBlend.weight !== weight) {
-        currentBlend = { oldType, targetType, weight, transitionFields: untracedTransitionFields };
+      if (currentBlend.oldType !== oldType || currentBlend.targetType !== targetType || currentBlend.weight !== weight
+        || currentBlend.oldWeight !== oldWeight || currentBlend.transitionPeak !== transitionPeak) {
+        currentBlend = { oldType, targetType, weight, oldWeight, transitionPeak };
       }
       return currentBlend;
     },
     snapshot: () => ({
-      clock: clock.snapshot(), frozen: frozenGate, dayPart, shadowTickHours, lastLightingHour, lightingDirty, oldType, targetType, weight,
-      transitionFields: untracedTransitionFields,
+      clock: clock.snapshot(), frozen: worldFreezeFlag.value, dayPart, shadowTickHours, lastLightingHour, lightingDirty, oldType, targetType, weight,
       persistentOldType, persistentTargetType, transitionStart, transitionEnd, transitionPeak, targetWeight, oldWeight, remainingRevertSeconds,
       celestialPhiDegrees: celestialPhiDegrees.value, slopeSunAngleDegrees,
     }),

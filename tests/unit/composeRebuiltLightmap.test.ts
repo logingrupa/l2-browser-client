@@ -130,13 +130,10 @@ describe("composeRebuiltLightmap, the ordinary builder 0x10675390 over one atlas
   it("composes a NMovableSunLight at the build hour and flags a build that ran before any server time, which the native login never does", () => {
     const image = resolvedImage(composeRebuiltLightmapRequest(movableSunRebuildRequest(rebuildEnvironmentAtHourSix), tables));
     expect(image.notes).toContain(rebuiltLightmapNotes.sunLocalSublights);
-    expect(image.notes).not.toContain(rebuiltLightmapNotes.sunFreezeFlag);
     expect(image.notes).not.toContain(rebuiltLightmapNotes.sunBuiltBeforeServerTime);
     const beforeServerTime = movableSunRebuildRequest({ ...rebuildEnvironmentAtHourSix, hourSource: "start-time" });
     expect(resolvedImage(composeRebuiltLightmapRequest(beforeServerTime, tables)).notes).toContain(rebuiltLightmapNotes.sunBuiltBeforeServerTime);
     expect(atlasBgra(image.rgba, 0, 0)[3]).toBe(255);
-    const unverifiedFreeze = movableSunRebuildRequest({ ...rebuildEnvironmentAtHourSix, frozen: { value: false, verified: false } });
-    expect(resolvedImage(composeRebuiltLightmapRequest(unverifiedFreeze, tables)).notes).toContain(rebuiltLightmapNotes.sunFreezeFlag);
   });
 
   it("flags a LightType 7 light, whose modulation reads the unpinned LevelInfo TimeSeconds, and leaves steady lights unflagged", () => {
