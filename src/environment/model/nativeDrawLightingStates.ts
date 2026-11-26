@@ -45,7 +45,7 @@ export const staticMeshColourStreams = {
 
 export const hourlyLightingUnresolvedItems = [
   { id: "terrain-edge-sector-neighbour-height-untraced", surface: "terrain", reason: "DB-21 b597f2b6 replayed 21_14 TerrainSector207 before neighbour substitution (289 of 289 colours), so an X or Y 256 lit row takes the own tile's last height; whether SetVertiEdge 0x10727580 stitches the neighbour Z before the first StaticLight is untraced" },
-  { id: "terrain-layer-pass-quantisation-unmodelled", surface: "terrain", reason: "each MODULATE2X layer pass is clamped, but the 8-bit framebuffer store between the alpha-blended layer passes is not modelled" },
+  { id: "terrain-layer-pass-store-rounding-unmeasured", surface: "terrain", reason: "DB-24 Q3 measured the X8R8G8B8 target with DITHERENABLE 0 that stores each layer pass before the next one blends over it, but not whether the GPU rounds a pass result into 8 bits to nearest or by truncation, so the composite keeps full precision between passes" },
   { id: "terrain-sector-visible-rebuild-order-unmodelled", surface: "terrain", reason: "DB-20 q3: ATerrainInfo::Render 0x10737550 rebuilds only the sectors it sees on a lightingDirty frame, a culled sector keeps bShadowDirty and its last colour until its first visible frame (edgeCaseIfTerrainCulled), and PostLoad and GenerateTriangles set bShadowDirty so a new sector rebuilds at the hour of its first frame (firstVisibleFrameOfSector); the GL2TerrainCR cull is not ported, so every dirty frame rebuilds all 256 sectors and a chunk added later takes the colours of the last rebuild hour" },
   { id: "terrain-full-runtime-map-reconstruction", surface: "terrain", reason: "the overlap write order of sector patches into one runtime map is not established; the runtime reads the authored TIntMap instead" },
   { id: "bsp-full-effect-attenuation", surface: "bsp", reason: "the light effect switch 0x10671890 of the lightmap rebuild is not a reviewed formula" },
@@ -73,9 +73,11 @@ export const staticMeshDrawnComposition = {
 export type HourlyLightingUnresolvedItem = typeof hourlyLightingUnresolvedItems[number]["id"];
 
 export const terrainDrawnComposition = {
-  status: "inferred-d3d9",
-  reasons: ["d3d-device-live-state", "d3d-programmable-composition", "terrain-layer-pass-quantisation-unmodelled", "terrain-sector-visible-rebuild-order-unmodelled"],
-} as const satisfies { readonly status: string; readonly reasons: readonly HourlyLightingUnresolvedItem[] };
+  status: "measured-fixed-function",
+  path: "fixed-function path",
+  evidence: "RM-45: the stock profile draws every family fixed-function; DB-22 4c987759 live-20_21.json stage 0 COLOROP 0x5 (MODULATE2X), COLORARG1 TEXTURE and COLORARG2 DIFFUSE read at the 20_21 terrain draw and DB-24 db24.json live blend, sampler, depth and X8R8G8B8 store state of draws 0x173 and 0x175 (GL2Shader 0)",
+  reasons: ["terrain-layer-pass-store-rounding-unmeasured", "terrain-sector-visible-rebuild-order-unmodelled"],
+} as const satisfies { readonly status: string; readonly path: string; readonly evidence: string; readonly reasons: readonly HourlyLightingUnresolvedItem[] };
 
 export const terrainRefreshThreshold = {
   status: "unresolved", reason: "terrain-refresh-threshold-unresolved",

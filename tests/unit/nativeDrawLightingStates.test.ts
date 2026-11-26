@@ -28,7 +28,7 @@ describe("native draw lighting states", () => {
 
   it("lists 12 DB-7 unresolved items, the DB-21 edge sector item, the DB-20 terrain items, the 4 RM-10 composition items, the RM-20 light-changed item and the terrain refresh threshold as visible gaps", () => {
     expect(hourlyLightingUnresolvedItems.map(item => item.id)).toEqual([
-      "terrain-edge-sector-neighbour-height-untraced", "terrain-layer-pass-quantisation-unmodelled", "terrain-sector-visible-rebuild-order-unmodelled",
+      "terrain-edge-sector-neighbour-height-untraced", "terrain-layer-pass-store-rounding-unmeasured", "terrain-sector-visible-rebuild-order-unmodelled",
       "terrain-full-runtime-map-reconstruction", "bsp-full-effect-attenuation", "bsp-shadow-slot-origin",
       "bsp-final-filtered-rgb", "bsp-live-cache-state", "ma-final-static-vertex", "ma-live-actor-fixture", "ma-scalar-field-name", "ma-temporal-light-types",
       "d3d-programmable-composition", "d3d-device-live-state", "d3d-universal-stage-number",
@@ -49,10 +49,13 @@ describe("native draw lighting states", () => {
     for (const reason of staticMeshDrawnComposition.reasons) expect(staticMeshItems).toContain(reason);
   });
 
-  it("marks the drawn terrain composition as inferred from the D3D9 contract with the device, pass quantisation and sector rebuild order items", () => {
+  it("marks the drawn terrain composition as the DB-22 and DB-24 measured fixed-function path with the pass store rounding and sector rebuild order items", () => {
     expect(nativeDrawLightingStates.terrain.evidence).toContain("0x10737550 calls EnableLighting(GL2Shader == 0, 1, 1, 0, viewMode == 7, sphere)");
-    expect(terrainDrawnComposition).toEqual({ status: "inferred-d3d9",
-      reasons: ["d3d-device-live-state", "d3d-programmable-composition", "terrain-layer-pass-quantisation-unmodelled", "terrain-sector-visible-rebuild-order-unmodelled"] });
+    expect(terrainDrawnComposition).toMatchObject({ status: "measured-fixed-function", path: "fixed-function path",
+      reasons: ["terrain-layer-pass-store-rounding-unmeasured", "terrain-sector-visible-rebuild-order-unmodelled"] });
+    expect(terrainDrawnComposition.evidence).toMatch(/RM-45.*DB-22 4c987759 live-20_21\.json stage 0 COLOROP 0x5 \(MODULATE2X\).*DB-24 db24\.json/);
+    expect(hourlyLightingUnresolvedItems.find(item => item.id === "terrain-layer-pass-store-rounding-unmeasured")?.reason)
+      .toContain("not whether the GPU rounds a pass result into 8 bits to nearest or by truncation");
     expect(hourlyLightingUnresolvedItems.find(item => item.id === "terrain-sector-visible-rebuild-order-unmodelled")?.reason)
       .toContain("a culled sector keeps bShadowDirty and its last colour until its first visible frame (edgeCaseIfTerrainCulled)");
     const itemIds: readonly string[] = hourlyLightingUnresolvedItems.map(item => item.id);
