@@ -6,91 +6,25 @@ import { Matrix, Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { GetEnvironmentBRDFTexture } from "@babylonjs/core/Misc/brdfTextureTools";
 import { SceneSerializer } from "@babylonjs/core/Misc/sceneSerializer";
 import "@babylonjs/core/Materials/standardMaterial";
-import type { AssetContainer } from "@babylonjs/core/assetContainer";
 import { NativeActor } from "../../src/assets/native/NativeActor";
-import { readAssetPackage, sha256, type AssetPackageManifest } from "../../src/assets/package/readAssetPackage";
-import { storedPackage } from "../fixtures/assetPackageFixture";
 import { unlistedActorMaterialPrograms } from "../fixtures/actorMaterialProgramsFixture";
+import { attack, nativeBoneX, nativeFixture, sceneResourceCounts, upper } from "../fixtures/nativeActorModelFixture";
+import { gatedModelLoad, openModelLoadGates, resetModelLoadGate } from "../fixtures/nativeModelLoadGate";
 
-const attack = "Native_Attack", wait = "Native_Wait", upper = "Fixture.Upper";
-const loadGate = vi.hoisted(() => ({ next: undefined as ((container: AssetContainer) => Promise<void>) | undefined, loads: 0 }));
-vi.mock("@babylonjs/core/Loading/sceneLoader", async importOriginal => {
-  const actual = await importOriginal<typeof import("@babylonjs/core/Loading/sceneLoader")>();
-  return { ...actual, LoadAssetContainerAsync: async (...args: Parameters<typeof actual.LoadAssetContainerAsync>) => {
-    const gate = loadGate.next; loadGate.next = undefined; loadGate.loads += 1;
-    const container = await actual.LoadAssetContainerAsync(...args);
-    await gate?.(container); return container;
-  } };
-});
-
-async function nativeFixture(options: {
-  parts?: string[]; material?: string; omitAttack?: boolean; duration?: number; invalidJoint?: boolean; primitives?: number;
-} = {}) {
-  const parts = options.parts ?? ["Upper", "Lower"], material = options.material ?? "base";
-  const bytes: number[] = [], bufferViews: Record<string, unknown>[] = [], accessors: Record<string, unknown>[] = [];
-  function accessor(values: Float32Array | Uint16Array, type: string, width: number, extra: Record<string, unknown> = {}) {
-    while (bytes.length % 4) bytes.push(0);
-    const view = bufferViews.length;
-    bufferViews.push({ buffer: 0, byteOffset: bytes.length, byteLength: values.byteLength });
-    bytes.push(...new Uint8Array(values.buffer, values.byteOffset, values.byteLength));
-    accessors.push({ bufferView: view, componentType: values instanceof Float32Array ? 5126 : 5123, count: values.length / width, type, ...extra });
-    return accessors.length - 1;
-  }
-  const position = accessor(new Float32Array([0, 0, 0, 1, 0, 0, 0, 2, 0]), "VEC3", 3, { min: [0, 0, 0], max: [1, 2, 0] });
-  const joints = accessor(new Uint16Array([0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0]), "VEC4", 4);
-  const weights = accessor(new Float32Array([.6, .4, 0, 0, .6, .4, 0, 0, .6, .4, 0, 0]), "VEC4", 4);
-  const nativeWeights = accessor(new Float32Array([.600001, .39997, 0, 0, .2, .3, .5, 0, .6, .39997, 0, 0]), "VEC4", 4);
-  const nativeJoints = accessor(new Uint16Array([0, 1, 0, 0, 0, 0, 1, 0, options.invalidJoint ? 9 : 0, 1, 0, 0]), "VEC4", 4);
-  const times = accessor(new Float32Array([0, 1.5]), "SCALAR", 1, { min: [0], max: [1.5] });
-  const attackValues = accessor(new Float32Array([0, 0, 0, 6, 0, 0]), "VEC3", 3);
-  const waitValues = accessor(new Float32Array([0, 0, 0, 0, 0, 0]), "VEC3", 3);
-  const nodes: Record<string, unknown>[] = [], meshes: Record<string, unknown>[] = [], skins: Record<string, unknown>[] = [];
-  const roots: number[] = [], targets: number[] = [];
-  for (const [index, part] of parts.entries()) {
-    const meshNode = nodes.length, root = meshNode + 1, bone = meshNode + 2;
-    nodes.push({ name: part, mesh: index, skin: index }, { name: "NativeRoot", children: [bone] }, { name: "NativeBone" });
-    meshes.push({ name: part, primitives: Array.from({ length: options.primitives ?? 1 }, () => ({
-      material: index, attributes: { POSITION: position, JOINTS_0: joints, WEIGHTS_0: weights,
-        _L2_NATIVE_WEIGHTS: nativeWeights, _L2_NATIVE_JOINTS: nativeJoints },
-    })) });
-    skins.push({ joints: [root, bone], skeleton: root }); roots.push(meshNode, root); targets.push(bone);
-  }
-  const clips = [{ name: wait, output: waitValues }, ...options.omitAttack ? [] : [{ name: attack, output: attackValues }]];
-  const doc = { asset: { version: "2.0", generator: "NativeActor integration fixture" }, buffers: [{ byteLength: bytes.length }], bufferViews, accessors,
-    nodes, meshes, skins, scenes: [{ nodes: roots }], scene: 0,
-    materials: parts.map(part => ({ name: `${material}:${part}`, pbrMetallicRoughness: { baseColorFactor: [.5, .6, .7, 1], metallicFactor: 0, roughnessFactor: 1 } })),
-    animations: clips.map(clip => ({ name: clip.name, extras: { nativeDurationSeconds: options.duration ?? 2 },
-      samplers: [{ input: times, output: clip.output, interpolation: "LINEAR" }],
-      channels: targets.map(node => ({ sampler: 0, target: { node, path: "translation" } })) })),
-  };
-  const json = new TextEncoder().encode(JSON.stringify(doc)), padded = Math.ceil(json.length / 4) * 4;
-  const glb = new Uint8Array(28 + padded + bytes.length), header = new DataView(glb.buffer);
-  header.setUint32(0, 0x46546c67, true); header.setUint32(4, 2, true); header.setUint32(8, glb.length, true);
-  header.setUint32(12, padded, true); header.setUint32(16, 0x4e4f534a, true);
-  glb.fill(32, 20, 20 + padded); glb.set(json, 20);
-  header.setUint32(20 + padded, bytes.length, true); header.setUint32(24 + padded, 0x004e4942, true); glb.set(bytes, 28 + padded);
-  const sourceObject = parts.length === 1 ? `Fixture.${parts[0]}` : "Fixture.Assembly";
-  const manifest: AssetPackageManifest = { schemaVersion: 1, id: `interlude:${material}:${sourceObject}`, name: material, kind: "model",
-    source: { edition: "interlude", package: "Fixture", object: sourceObject, sha256: "a".repeat(64),
-      ...parts.length > 1 ? { assembly: parts.map(part => `Fixture.${part}`) } : {} },
-    model: { file: "model.glb", unit: "metre", sourceUnitsPerMetre: 100, sourceToGltf: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] },
-    files: [{ path: "model.glb", bytes: glb.length, sha256: await sha256(glb), mime: "model/gltf-binary" }],
-    limitations: ["Synthetic integration fixture, not native artwork."],
-  };
-  return readAssetPackage(storedPackage([{ name: "asset.json", bytes: new TextEncoder().encode(JSON.stringify(manifest)) }, { name: "model.glb", bytes: glb }]));
-}
+vi.mock("@babylonjs/core/Loading/sceneLoader", async importOriginal =>
+  (await import("../fixtures/nativeModelLoadGate")).gatedSceneLoader(await importOriginal()));
 
 describe("native actor part assembly", () => {
   let engine: NullEngine, scene: Scene;
-  let actors: NativeActor[], releases: (() => void)[], operations: Promise<unknown>[];
+  let actors: NativeActor[], operations: Promise<unknown>[];
   let sceneBaseline: ReturnType<typeof resources>;
   beforeEach(() => {
     engine = new NullEngine(); scene = new Scene(engine);
     GetEnvironmentBRDFTexture(scene); sceneBaseline = resources();
-    actors = []; releases = []; operations = []; loadGate.next = undefined; loadGate.loads = 0;
+    actors = []; operations = []; resetModelLoadGate();
   });
   afterEach(async () => {
-    for (const release of releases) release();
+    openModelLoadGates();
     await Promise.allSettled(operations);
     for (const actor of actors) actor.dispose();
     scene.dispose(); engine.dispose(); vi.restoreAllMocks();
@@ -100,21 +34,10 @@ describe("native actor part assembly", () => {
     actors.push(actor); return actor;
   }
   function resources() {
-    return { meshes: scene.meshes.length, transforms: scene.transformNodes.length, skeletons: scene.skeletons.length,
-      animations: scene.animationGroups.length, geometries: scene.geometries.length, materials: scene.materials.length, textures: scene.textures.length };
+    return sceneResourceCounts(scene);
   }
   function boneX(material: string) {
-    const mesh = scene.meshes.find(mesh => mesh.material?.name === material);
-    if (!mesh?.skeleton) throw new Error(`Missing fixture skin ${material}`);
-    return mesh.skeleton.bones.find(bone => bone.name === "NativeBone")!.getTransformNode()!.position.x;
-  }
-  function gatedLoad() {
-    let release!: () => void, loaded!: (container: AssetContainer) => void;
-    const gate = new Promise<void>(resolve => { release = resolve; });
-    const ready = new Promise<AssetContainer>(resolve => { loaded = resolve; });
-    releases.push(release);
-    loadGate.next = async container => { loaded(container); await gate; };
-    return { ready, release };
+    return nativeBoneX(scene, material);
   }
 
   it("loads separate native rigs and synchronizes a replacement to the current clock after loading finishes", async () => {
@@ -123,7 +46,7 @@ describe("native actor part assembly", () => {
     expect(new Set(baseSkins).size).toBe(2);
     expect(baseSkins[0]!.bones[1]).not.toBe(baseSkins[1]!.bones[1]);
     const replacement = await nativeFixture({ parts: ["Upper"], material: "leather" });
-    const gate = gatedLoad(), pending = actor.replacePart(upper, replacement); operations.push(pending);
+    const gate = gatedModelLoad(), pending = actor.replacePart(upper, replacement); operations.push(pending);
     await gate.ready; actor.update(.5); gate.release(); await pending;
     expect(actor.snapshot()).toMatchObject({ clip: attack, timeSeconds: .75, playing: true, replacements: [upper], unitScale: [1, 1, 1] });
     expect(boneX("base:Lower")).toBeCloseTo(3); expect(boneX("leather:Upper")).toBeCloseTo(3);
@@ -184,7 +107,7 @@ describe("native actor part assembly", () => {
   it("cancels a pending replacement on unequip and disposes its late-loaded rig", async () => {
     const actor = await create(), before = resources();
     const replacement = await nativeFixture({ parts: ["Upper"], material: "late" });
-    const gate = gatedLoad(), result = actor.replacePart(upper, replacement).catch(error => error as Error); operations.push(result);
+    const gate = gatedModelLoad(), result = actor.replacePart(upper, replacement).catch(error => error as Error); operations.push(result);
     const container = await gate.ready;
     await actor.replacePart(upper, null); gate.release();
     expect(await result).toMatchObject({ name: "AbortError" });
@@ -197,7 +120,7 @@ describe("native actor part assembly", () => {
     const actor = await create(); actor.play(attack, "loop"); actor.update(.75);
     const oldAsset = await nativeFixture({ parts: ["Upper"], material: "old" });
     const newAsset = await nativeFixture({ parts: ["Upper"], material: "new" });
-    const gate = gatedLoad(), oldResult = actor.replacePart(upper, oldAsset).catch(error => error as Error); operations.push(oldResult);
+    const gate = gatedModelLoad(), oldResult = actor.replacePart(upper, oldAsset).catch(error => error as Error); operations.push(oldResult);
     await gate.ready;
     await actor.replacePart(upper, newAsset);
     gate.release(); expect(await oldResult).toMatchObject({ name: "AbortError" });
@@ -212,7 +135,7 @@ describe("native actor part assembly", () => {
     expect(actor.root.id).not.toBe(survivor.root.id);
     expect([actor.root.name, survivor.root.name]).toEqual(["Native actor", "Native actor"]);
     const replacement = await nativeFixture({ parts: ["Upper"], material: "late" });
-    const gate = gatedLoad(), result = actor.replacePart(upper, replacement).catch(error => error as Error); operations.push(result);
+    const gate = gatedModelLoad(), result = actor.replacePart(upper, replacement).catch(error => error as Error); operations.push(result);
     await gate.ready; actor.dispose(); actor.dispose(); gate.release();
     expect(await result).toMatchObject({ name: "AbortError" });
     expect(resources()).toEqual(survivorResources);
@@ -241,15 +164,6 @@ describe("native actor part assembly", () => {
     await expect(NativeActor.create(scene, await nativeFixture(), unlistedActorMaterialPrograms, aborted.signal)).rejects.toHaveProperty("name", "AbortError");
     expect(resources()).toEqual(sceneBaseline);
     await expect(NativeActor.create(scene, await nativeFixture({ invalidJoint: true }), unlistedActorMaterialPrograms, new AbortController().signal)).rejects.toThrow("invalid weight or joint");
-    expect(resources()).toEqual(sceneBaseline);
-  });
-
-  it("disposes a base model whose creation is aborted while the loader is pending", async () => {
-    const asset = await nativeFixture(), aborted = new AbortController(), gate = gatedLoad();
-    const result = NativeActor.create(scene, asset, unlistedActorMaterialPrograms, aborted.signal).catch(error => error as Error); operations.push(result);
-    const container = await gate.ready; aborted.abort(); gate.release();
-    expect(await result).toMatchObject({ name: "AbortError" });
-    expect(container.meshes).toHaveLength(0);
     expect(resources()).toEqual(sceneBaseline);
   });
 
@@ -364,66 +278,6 @@ describe("native actor part assembly", () => {
     const remaining = actor.createBoneAnchor(upper, "NativeBone"); actor.dispose();
     expect(remaining.root.isDisposed()).toBe(true); expect(remaining.inspection().status).toBe("disposed");
     expect(() => actor.createBoneAnchor(upper, "NativeBone")).toThrow("disposed native actor");
-    expect(resources()).toEqual(sceneBaseline);
-  });
-
-  it("loads one template for actors of one model, gives each its own rig, pose, skeleton and hand anchor, and frees it with the last actor", async () => {
-    const asset = await nativeFixture();
-    const [first, second] = await Promise.all([0, 1].map(() => NativeActor.create(scene, asset, unlistedActorMaterialPrograms, new AbortController().signal)));
-    actors.push(first!, second!);
-    expect(loadGate.loads).toBe(1);
-    const skeletonsOf = (actor: NativeActor) => new Set(actor.ownedMeshes().map(mesh => mesh.skeleton).filter(skeleton => skeleton !== null));
-    expect([...skeletonsOf(first!)].some(skeleton => skeletonsOf(second!).has(skeleton))).toBe(false);
-    first!.play(attack, "loop"); first!.seek(.5); second!.play(attack, "loop"); second!.seek(1.25);
-    const firstAnchor = first!.createBoneAnchor(upper, "NativeBone"), secondAnchor = second!.createBoneAnchor(upper, "NativeBone");
-    expect(firstAnchor.root.parent).not.toBe(secondAnchor.root.parent);
-    expect([(firstAnchor.root.parent as TransformNode).position.x, (secondAnchor.root.parent as TransformNode).position.x].map(x => Number(x.toFixed(5)))).toEqual([2, 5]);
-    expect([firstAnchor.inspection().gltfNodePointer, secondAnchor.inspection().gltfNodePointer]).toEqual(["/nodes/2", "/nodes/2"]);
-    expect(second!.snapshot().parts.map(part => part.material).sort()).toEqual(["base:Lower", "base:Upper"]);
-    first!.dispose();
-    second!.update(.25); expect((secondAnchor.root.parent as TransformNode).position.x).toBeCloseTo(6);
-    second!.dispose();
-    expect(resources()).toEqual(sceneBaseline);
-    actors.push(await NativeActor.create(scene, asset, unlistedActorMaterialPrograms, new AbortController().signal));
-    expect(loadGate.loads).toBe(2);
-  });
-
-  it("lets one spawn abort while the shared template load continues for the other", async () => {
-    const asset = await nativeFixture(), gate = gatedLoad(), aborted = new AbortController();
-    const abortedSpawn = NativeActor.create(scene, asset, unlistedActorMaterialPrograms, aborted.signal).catch(error => error as Error);
-    const keptSpawn = NativeActor.create(scene, asset, unlistedActorMaterialPrograms, new AbortController().signal);
-    operations.push(abortedSpawn, keptSpawn);
-    await gate.ready; aborted.abort(); gate.release();
-    expect(await abortedSpawn).toMatchObject({ name: "AbortError" });
-    const kept = await keptSpawn; actors.push(kept);
-    expect(loadGate.loads).toBe(1);
-    kept.play(attack, "loop"); kept.seek(.75);
-    expect(kept.createBoneAnchor(upper, "NativeBone").inspection().status).toBe("ready");
-    kept.dispose();
-    expect(resources()).toEqual(sceneBaseline);
-  });
-
-  it("forgets a failed template load so the next spawn of that model loads again", async () => {
-    const asset = await nativeFixture();
-    loadGate.next = async () => { throw new Error("transient loader failure"); };
-    await expect(NativeActor.create(scene, asset, unlistedActorMaterialPrograms, new AbortController().signal)).rejects.toThrow("transient loader failure");
-    expect(resources()).toEqual(sceneBaseline);
-    const actor = await create(); actor.dispose();
-    actors.push(await NativeActor.create(scene, asset, unlistedActorMaterialPrograms, new AbortController().signal));
-    expect(loadGate.loads).toBe(3);
-  });
-
-  it("shares one equipment template between actors and keeps it for the actor that still wears it", async () => {
-    const [first, second] = [await create(), await create()];
-    const leather = await nativeFixture({ parts: ["Upper"], material: "leather" });
-    const loadsBefore = loadGate.loads;
-    await Promise.all([first.replacePart(upper, leather), second.replacePart(upper, leather)]);
-    expect(loadGate.loads - loadsBefore).toBe(1);
-    await first.replacePart(upper, null);
-    expect(first.snapshot().parts.filter(part => part.enabled).map(part => part.material).sort()).toEqual(["base:Lower", "base:Upper"]);
-    expect(second.snapshot().parts.filter(part => part.enabled).map(part => part.material).sort()).toEqual(["base:Lower", "leather:Upper"]);
-    second.play(attack, "loop"); second.update(.5); expect(boneX("leather:Upper")).toBeCloseTo(2);
-    first.dispose(); second.dispose();
     expect(resources()).toEqual(sceneBaseline);
   });
 
