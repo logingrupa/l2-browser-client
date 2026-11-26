@@ -61,7 +61,7 @@ def payload_offset_of_slot(slot):
 def lens_flare_tag(name, slot, value, tag_type=None):
     tag_type = tag_type if tag_type is not None else OBJECT_PROPERTY_TYPE if name == 'LensFlare' else FLOAT_PROPERTY_TYPE
     payload_offset = payload_offset_of_slot(slot)
-    return {'name': name, 'type': tag_type, 'arrayIndex': None if slot == 0 else slot, 'offset': 1000 + slot, 'status': 'decoded',
+    return {'name': name, 'type': tag_type, 'arrayIndex': None if slot == 0 else slot, 'structName': None, 'offset': 1000 + slot, 'status': 'decoded',
             'payloadOffset': payload_offset, 'payloadHex': SYNTHETIC_SKY_PACKAGE.data[payload_offset:payload_offset + SYNTHETIC_TAG_PAYLOAD_BYTES].hex(),
             'value': value}
 
