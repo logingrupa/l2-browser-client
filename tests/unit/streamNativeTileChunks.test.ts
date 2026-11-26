@@ -10,14 +10,15 @@ import {
   createNativeTileChunkResidency, type NativeTileChunkResidency, type NativeTileChunkResidencyOptions, type ResidencyChunk, type ResidencyChunkEventListener,
   type ResidentChunk,
 } from "../../src/scene/world/nativeTileChunkResidency";
-import { readCatalogTileIds, readResidencyTile, type ResidencyTile } from "../../src/scene/world/nativeTileResidencyTiles";
+import { readResidencyTile, type ResidencyTile } from "../../src/scene/world/nativeTileResidencyTiles";
 import { committedMovementRules } from "../../src/runtime/committedMovementRules";
 import type { CollisionCellContext } from "../../src/scene/world/movement/collisionCellContext";
 import type { CollisionWorld } from "../../src/scene/world/movement/core/collisionWorld";
 import type { NativeTileBspChunk } from "../../src/scene/world/loadNativeTileChunks";
 import { residencyDrawLimitRules } from "../../src/scene/world/worldResidencyRing";
+import { sourcePositionToWorld, type WorldPosition } from "../../src/world/sourceFrame";
 
-vi.mock("../../src/scene/world/nativeTileResidencyTiles", () => ({ readResidencyTile: vi.fn(), readCatalogTileIds: vi.fn() }));
+vi.mock("../../src/scene/world/nativeTileResidencyTiles", () => ({ readResidencyTile: vi.fn() }));
 vi.mock("../../src/scene/world/nativeTileChunkResidency", () => ({ createNativeTileChunkResidency: vi.fn() }));
 vi.mock("../../src/scene/world/loadResidencyChunk", () => ({ createTileModelTemplates: vi.fn(), loadResidencyChunk: vi.fn(async () => ({})) }));
 vi.mock("../../src/scene/world/attachNativeTileSystems", () => ({ attachNativeTileSystems: vi.fn() }));
@@ -31,19 +32,24 @@ vi.mock("../../src/scene/world/nativeTileChunkContents", () => ({
   describeTerrainChunks: vi.fn(() => []),
 }));
 
-const selectedTileId = "20_20", readableNeighbourTileId = "20_21", unreadableNeighbourTileId = "21_21";
+const selectedTileId = "20_20", readableNeighbourTileId = "21_20", unreadableNeighbourTileId = "20_21";
 const chunkEdgeSourceUnits = 4096;
+const terrainLocations: Readonly<Record<string, readonly [number, number]>> = { "20_20": [16384, 81920], "21_20": [49152, 81920], "20_21": [16384, 114688] };
+const tileCentreAnchor = [16384, 81920, 0] as const, eastEdgeAnchor = [32704, 81920, 0] as const, northEdgeAnchor = [16384, 98000, 0] as const;
 
 function residencyChunk(tileId: string, chunkId: string): ResidencyChunk {
-  return { tileId, chunkId, cellId: `${tileId}:${chunkId}`, footprint: { minimumX: 0, minimumZ: 0, maximumX: 1, maximumZ: 1 } };
+  return { tileId, chunkId, cellId: `${tileId}:${chunkId}`, footprint: { minimumX: 0, minimumZ: 0, maximumX: 1, maximumZ: 1 }, ownership: null };
 }
 
-function residencyTile(tileId: string, chunkIds: readonly string[]): ResidencyTile {
-  const tile = { tileId, manifest: { tileId, anchor: { location: [0, 0, 0], playerStart: "Fixture.PlayerStart0" }, gaps: [], resources: [], chunks: [] },
-    manifestSha256: "b".repeat(64), chunks: chunkIds.map(chunkId => ({ chunkId })), grid: { chunkEdgeSourceUnits },
-    residencyChunks: chunkIds.map(chunkId => residencyChunk(tileId, chunkId)) };
+function residencyTile(tileId: string, chunkIds: readonly string[], anchorLocation: readonly number[]): ResidencyTile {
+  const [locationX, locationY] = terrainLocations[tileId]!;
+  const tile = { tileId, manifest: { tileId, anchor: { location: anchorLocation, playerStart: "Fixture.PlayerStart0" }, gaps: [], resources: [], chunks: [] },
+    manifestSha256: "b".repeat(64), chunks: chunkIds.map(chunkId => ({ chunkId })), grid: { chunkEdgeSourceUnits, locationX, locationY },
+    residencyChunks: chunkIds.map(chunkId => residencyChunk(tileId, chunkId)), ownershipGap: null };
   return tile as unknown as ResidencyTile;
 }
+
+const worldAtSource = (x: number, y: number): WorldPosition => sourcePositionToWorld({ x, y, z: 0 });
 
 interface RecordedTileSystems {
   readonly tileId: string;
@@ -58,9 +64,9 @@ describe("streamed native tile chunks", () => {
   let engine: NullEngine, scene: Scene;
   let residencyOptions: NativeTileChunkResidencyOptions<LoadedTileResidencyChunk> | null;
   let resident: ResidentChunk<LoadedTileResidencyChunk>[], chunkListeners: Set<ResidencyChunkEventListener<LoadedTileResidencyChunk>>;
-  let residencyDispose: Mock<() => void>, addedChunks: ResidencyChunk[][];
+  let residencyDispose: Mock<() => void>, setChunkCalls: ResidencyChunk[][], anchorLocation: readonly number[];
   let templateDisposals: Map<string, Mock<() => void>>, recordedSystems: RecordedTileSystems[], tilesWhoseSystemsFail: Set<string>;
-  const context: CollisionCellContext = { world: {} as CollisionWorld, rules: committedMovementRules, focusPosition: () => null };
+  let focus: WorldPosition | null, setLevelScope: Mock<CollisionWorld["setLevelScope"]>, context: CollisionCellContext;
 
   function loadedChunk(chunk: ResidencyChunk): LoadedTileResidencyChunk {
     const terrainMesh = MeshBuilder.CreateBox(`terrain ${chunk.cellId}`, { size: 1 }, scene);
@@ -85,13 +91,14 @@ describe("streamed native tile chunks", () => {
 
   beforeEach(() => {
     engine = new NullEngine(); scene = new Scene(engine); scene.useRightHandedSystem = true;
-    residencyOptions = null; resident = []; chunkListeners = new Set(); addedChunks = []; residencyDispose = vi.fn<() => void>(); templateDisposals = new Map();
-    recordedSystems = []; tilesWhoseSystemsFail = new Set();
-    vi.mocked(readCatalogTileIds).mockResolvedValue(new Set([selectedTileId, readableNeighbourTileId, unreadableNeighbourTileId]));
+    residencyOptions = null; resident = []; chunkListeners = new Set(); setChunkCalls = []; residencyDispose = vi.fn<() => void>(); templateDisposals = new Map();
+    recordedSystems = []; tilesWhoseSystemsFail = new Set(); anchorLocation = eastEdgeAnchor; focus = null;
+    setLevelScope = vi.fn<CollisionWorld["setLevelScope"]>();
+    context = { world: { setLevelScope } as unknown as CollisionWorld, rules: committedMovementRules, focusPosition: () => focus };
     vi.mocked(readResidencyTile).mockImplementation(async tileId => {
       if (tileId === unreadableNeighbourTileId) throw new Error(`Native tile ${tileId} pins no native-tile-collision resource.`);
-      if (tileId === selectedTileId) return residencyTile(tileId, ["chunk-0-0", "chunk-3-0"]);
-      if (tileId === readableNeighbourTileId) return residencyTile(tileId, ["chunk-0-0"]);
+      if (tileId === selectedTileId) return residencyTile(tileId, ["chunk-0-0", "chunk-3-0"], anchorLocation);
+      if (tileId === readableNeighbourTileId) return residencyTile(tileId, ["chunk-0-0"], anchorLocation);
       return null;
     });
     vi.mocked(createNativeTileChunkResidency).mockImplementation(options => {
@@ -99,7 +106,7 @@ describe("streamed native tile chunks", () => {
       const residency: NativeTileChunkResidency<LoadedTileResidencyChunk> = {
         ready: async () => {},
         subscribeChunkEvents: listener => { chunkListeners.add(listener); return () => { chunkListeners.delete(listener); }; },
-        addChunks: chunks => { addedChunks.push([...chunks]); },
+        setChunks: chunks => { setChunkCalls.push([...chunks]); },
         residentChunks: () => [...resident],
         inspection: () => ({ loadedChunkCount: resident.length }) as unknown as ReturnType<NativeTileChunkResidency<LoadedTileResidencyChunk>["inspection"]>,
         dispose: residencyDispose,
@@ -226,28 +233,41 @@ describe("streamed native tile chunks", () => {
     section.dispose();
   });
 
-  it("keeps the section and lists an unreadable neighbour tile as a streamed tile gap", async () => {
+  it("keeps the section and lists an unreadable requested tile as a streamed tile gap and a stalled level request", async () => {
+    anchorLocation = northEdgeAnchor;
     const section = await streamWithStartupChunks([residencyChunk(selectedTileId, "chunk-0-0")]);
     expect(section.inspection().streamedTiles!.map(({ tileId, chunkCount, gap }) => ({ tileId, chunkCount, gap }))).toEqual([
       { tileId: selectedTileId, chunkCount: 2, gap: null },
-      { tileId: readableNeighbourTileId, chunkCount: 1, gap: null },
       { tileId: unreadableNeighbourTileId, chunkCount: 0, gap: `Native tile ${unreadableNeighbourTileId} pins no native-tile-collision resource.` },
     ]);
+    expect(section.inspection().residency!.levelSet).toMatchObject({ mainTileId: selectedTileId, attachedTileIds: [], requestedTileIds: [unreadableNeighbourTileId],
+      gaps: [`seamless-level-load-failure-unresolved:${unreadableNeighbourTileId}`] });
+    expect(residencyOptions!.chunks.map(chunk => chunk.cellId)).toEqual([`${selectedTileId}:chunk-0-0`, `${selectedTileId}:chunk-3-0`]);
     section.dispose();
   });
 
-  it("adds the catalog neighbours of a newly focused tile once and reads each tile once", async () => {
+  it("follows the pawn: requests the east tile once past the anchor step, admits its chunks and scope, and drops them when the pawn leaves its purge distance", async () => {
+    anchorLocation = tileCentreAnchor;
     const section = await streamWithStartupChunks([residencyChunk(selectedTileId, "chunk-0-0")]);
-    residencyOptions!.onFocusChunks!([residencyChunk(selectedTileId, "chunk-0-0")]);
-    residencyOptions!.onFocusChunks!([residencyChunk(readableNeighbourTileId, "chunk-0-0")]);
-    residencyOptions!.onFocusChunks!([residencyChunk(readableNeighbourTileId, "chunk-0-0")]);
-    await vi.waitFor(() => expect(addedChunks).toHaveLength(1));
-    for (let flush = 0; flush < 5; flush += 1) await Promise.resolve();
-    expect(addedChunks).toHaveLength(1);
-    expect(addedChunks[0]!.map(chunk => chunk.cellId)).toEqual([`${selectedTileId}:chunk-0-0`, `${selectedTileId}:chunk-3-0`]);
-    expect(vi.mocked(readResidencyTile).mock.calls.map(([tileId]) => tileId).sort()).toEqual([selectedTileId, readableNeighbourTileId, unreadableNeighbourTileId]);
-    expect(section.inspection().streamedTiles!.find(tile => tile.tileId === unreadableNeighbourTileId)!.gap).toMatch(/pins no native-tile-collision/);
+    const renderFrame = () => scene.onBeforeRenderObservable.notifyObservers(scene);
+    expect(residencyOptions!.chunks.map(chunk => chunk.cellId)).toEqual([`${selectedTileId}:chunk-0-0`, `${selectedTileId}:chunk-3-0`]);
+    focus = worldAtSource(24576, 81920);
+    renderFrame();
+    expect(vi.mocked(readResidencyTile).mock.calls.map(([tileId]) => tileId)).toEqual([selectedTileId]);
+    focus = worldAtSource(24700, 81920);
+    for (let frame = 0; frame < 3; frame += 1) renderFrame();
+    await vi.waitFor(() => expect(setChunkCalls).toHaveLength(1));
+    expect(setChunkCalls[0]!.map(chunk => chunk.cellId)).toEqual([`${selectedTileId}:chunk-0-0`, `${selectedTileId}:chunk-3-0`, `${readableNeighbourTileId}:chunk-0-0`]);
+    expect(setLevelScope).toHaveBeenLastCalledWith({ ownerTileId: selectedTileId, attachedTileIds: [readableNeighbourTileId] });
+    expect(vi.mocked(readResidencyTile).mock.calls.map(([tileId]) => tileId)).toEqual([selectedTileId, readableNeighbourTileId]);
+    expect(section.inspection().residency).toMatchObject({ focusTileId: selectedTileId, levelSet: { anchor: { x: 24576, y: 81920 }, phase: { x: -1, y: 0 } } });
+    focus = worldAtSource(14151, 81920);
+    renderFrame();
+    expect(setChunkCalls).toHaveLength(2);
+    expect(setChunkCalls[1]!.map(chunk => chunk.cellId)).toEqual([`${selectedTileId}:chunk-0-0`, `${selectedTileId}:chunk-3-0`]);
+    expect(setLevelScope).toHaveBeenLastCalledWith({ ownerTileId: selectedTileId, attachedTileIds: [] });
     section.dispose();
+    expect(setLevelScope).toHaveBeenLastCalledWith(null);
   });
 
   it("releases the systems, the residency and the model templates of every tile on dispose and stops hearing chunk events", async () => {

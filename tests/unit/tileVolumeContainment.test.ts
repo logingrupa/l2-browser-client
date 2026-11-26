@@ -45,7 +45,7 @@ describe("tile volume containment", () => {
 
   it("traces a blocking volume crossing two resident chunks as one primitive", () => {
     const world = twoChunkTileWorld([blockingBox(straddlingCentre, straddlingHalfSize)]);
-    expect(residentPrimitives(world, {}, rules).filter(primitive => primitive.source === "blocking-volume")).toHaveLength(1);
+    expect(residentPrimitives(world, {}, rules, "line").filter(primitive => primitive.source === "blocking-volume")).toHaveLength(1);
   });
 
   it("keeps export order, so the first of equal priority volumes governs and a higher priority wins wherever it sits", () => {

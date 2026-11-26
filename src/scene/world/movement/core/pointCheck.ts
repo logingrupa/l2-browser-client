@@ -20,7 +20,7 @@ export function pointCheck(world: CollisionWorld, query: PointCheckQuery, rules:
   requireFiniteVector(query.point, "A point check point");
   requireExtent(query.extent, "A point check extent");
   requireSurroundings(query);
-  for (const resident of residentPrimitives(world, query, rules)) {
+  for (const resident of residentPrimitives(world, query, rules, "point")) {
     const primitive = resident.overlappedBy(query.point, query.extent);
     if (primitive !== null) return { primitive, source: resident.source };
   }

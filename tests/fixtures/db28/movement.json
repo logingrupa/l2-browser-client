@@ -1,0 +1,151 @@
+{
+  "assumptions": "Controlled accepted one-unit +X step. Pawn collides with actors and world, source actor supplied, world flag set, shape callbacks return no hit, one terrain registered in main's zone 0. Simulated object handles, genuine code dispatch and lookup. No live walk or geometry measurement.",
+  "handles": {
+    "20_20Main": "0x30110000",
+    "21_20Attached": "0x30114000",
+    "20_21TableOnly": "0x30118000",
+    "pawn": "0x3011c000"
+  },
+  "tableSlots": {
+    "20_20": "0x10c5b6a0",
+    "21_20": "0x10c5b830",
+    "20_21": "0x10c5b6a4"
+  },
+  "traceMask": "0x0000009f",
+  "yBits": "0x47a00000",
+  "zBits": "0xc53b8000",
+  "deltaXBits": "0x3f800000",
+  "before": {
+    "XLevel": "0x30110000",
+    "cache": "0x30110000",
+    "xBits": "0x46fffe00"
+  },
+  "noHitCallbacks": [
+    {
+      "kind": "BSP",
+      "object": "0x30124000",
+      "callReturnVA": "0x105c5e63"
+    },
+    {
+      "kind": "BSP",
+      "object": "0x30125000",
+      "callReturnVA": "0x105c6064"
+    },
+    {
+      "kind": "terrain",
+      "object": "0x30132000",
+      "callReturnVA": "0x105c62bb"
+    },
+    {
+      "kind": "hash",
+      "object": "0x30129000",
+      "callReturnVA": "0x105c6503"
+    },
+    {
+      "kind": "hash",
+      "object": "0x30129400",
+      "callReturnVA": "0x105c65f8"
+    }
+  ],
+  "afterAcceptedStep": {
+    "xBits": "0x47000000",
+    "XLevel": "0x30110000",
+    "cache": "0x30110000"
+  },
+  "afterRenderData": {
+    "XLevel": "0x30110000",
+    "cache": "0x30114000",
+    "xBits": "0x47000000"
+  },
+  "ifEastUnready": {
+    "XLevel": "0x30110000",
+    "cache": "0x30110000",
+    "xBits": "0x47000000"
+  },
+  "bodyPins": {
+    "walkSelector": {
+      "start": "0x10641310",
+      "endExclusive": "0x10641420",
+      "bytes": "0x00000110",
+      "sha256": "dfc7b39068fbb68b4b3a8b72cf53ed353989c783d5a7babc554f3c242dfe5c6a"
+    },
+    "walkMove": {
+      "start": "0x1063fd26",
+      "endExclusive": "0x1063fdb7",
+      "bytes": "0x00000091",
+      "sha256": "4d5987e9f48426185f7656e19ea00b2e930c92dd8e518b92bcdfb448ee6b252c"
+    },
+    "NMover": {
+      "start": "0x106358bc",
+      "endExclusive": "0x10635910",
+      "bytes": "0x00000054",
+      "sha256": "66aa670ed3c94e377285adbc748365185a984ff66e7d4ae5661aeb65e1c5ea33"
+    },
+    "moveTraceMaskAndCall": {
+      "start": "0x105c0c40",
+      "endExclusive": "0x105c0d6e",
+      "bytes": "0x0000012e",
+      "sha256": "c2d83f21289a9289a73bec7d9331a235979ebcce51b44a68b451d313683d777c"
+    },
+    "acceptedPosition": {
+      "start": "0x105c0fce",
+      "endExclusive": "0x105c0ffb",
+      "bytes": "0x0000002d",
+      "sha256": "8cf2e04fd58258ce2756af92fa32fce8b3cb65a594cf78ce108fdffb52d78410"
+    },
+    "trace": {
+      "start": "0x105c5de8",
+      "endExclusive": "0x105c6646",
+      "bytes": "0x0000085e",
+      "sha256": "2def7aa488a581ada17002b084f7171bb9c1f9a13df0bb57f4e5889d890898bb"
+    },
+    "pointCheck": {
+      "start": "0x105c4540",
+      "endExclusive": "0x105c4a30",
+      "bytes": "0x000004f0",
+      "sha256": "0f5634895714cd286e28564bd63050a6e0dc8e5496f53356d24fdca8af1fbab8"
+    },
+    "L2MultiLineCheck": {
+      "start": "0x105c4a30",
+      "endExclusive": "0x105c58e0",
+      "bytes": "0x00000eb0",
+      "sha256": "ef239b52750725765b731c36ba78763cbd609f78d133d3523dab72a0a0a6cbcb"
+    },
+    "cache": {
+      "start": "0x10530952",
+      "endExclusive": "0x105309c5",
+      "bytes": "0x00000073",
+      "sha256": "bcbddd801d88493468a465f520c8de2506f4df613028ec4e9ede4132589704a7"
+    },
+    "spawn": {
+      "start": "0x105be0cb",
+      "endExclusive": "0x105be0d1",
+      "bytes": "0x00000006",
+      "sha256": "2ea2ca48597559609a57ca34fd47988790a1466fe065112f36d3168835bc38fd"
+    },
+    "levelInsert": {
+      "start": "0x105cbe26",
+      "endExclusive": "0x105cbe2c",
+      "bytes": "0x00000006",
+      "sha256": "2ea2ca48597559609a57ca34fd47988790a1466fe065112f36d3168835bc38fd"
+    },
+    "load": {
+      "start": "0x105cd676",
+      "endExclusive": "0x105cd6f5",
+      "bytes": "0x0000007f",
+      "sha256": "c2d7938b59ed47c12bce82c30d3603458bde6bfe5af21e1fab75b835d5abc46c"
+    },
+    "vtableMove": {
+      "start": "0x1087d930",
+      "endExclusive": "0x1087d934",
+      "bytes": "0x00000004",
+      "sha256": "b38c5d496ea69dc5fc88e5bb23af0859f9f779ebbf99f920062d2857d0e1cd10"
+    },
+    "vtableTrace": {
+      "start": "0x1087d980",
+      "endExclusive": "0x1087d984",
+      "bytes": "0x00000004",
+      "sha256": "f3dc268c5cf8d6bd6261049bbf6f2a5ef8bfc19090ae4c6e0c4ae76b57c673c6"
+    }
+  }
+}

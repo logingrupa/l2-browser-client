@@ -2,7 +2,7 @@ import { readTileChunkManifests } from "../scene/world/nativeTileChunkContents";
 import { readNativeTileManifest } from "../scene/world/nativeTileManifest";
 import type { CollisionWorld } from "../scene/world/movement/core/collisionWorld";
 import { loadChunkCollisionCell, loadCollisionTile } from "../scene/world/movement/loadCollisionCells";
-import { collisionCellTerrainFootprint } from "../scene/world/nativeTileChunkFootprints";
+import { collisionCellOwnership } from "../scene/world/nativeTileChunkFootprints";
 
 export interface TileCollisionChunkGap {
   readonly chunkId: string;
@@ -36,13 +36,13 @@ export async function loadTileCollisionCells(world: CollisionWorld, tileId: stri
   const [collisionTile, decodedChunks] = await Promise.all([loadCollisionTile(tileId, tileCollision, signal),
     Promise.all(chunks.flatMap(chunk => chunk.collision === null ? [] : [loadChunkCollisionCell(chunk, signal).then(cell => ({ chunkId: chunk.chunkId, cell }))]))]);
   signal.throwIfAborted();
-  const footprintedCells = decodedChunks.flatMap(({ chunkId, cell }) => {
-    const footprint = collisionCellTerrainFootprint(cell);
-    if (footprint === null) { chunkGaps.push({ chunkId, reason: cellTerrainAbsentReason }); return []; }
-    return [{ cell, footprint }];
+  const ownedCells = decodedChunks.flatMap(({ chunkId, cell }) => {
+    const ownership = collisionCellOwnership(cell);
+    if (ownership === null) { chunkGaps.push({ chunkId, reason: cellTerrainAbsentReason }); return []; }
+    return [{ cell, ownership }];
   });
-  for (const { cell, footprint } of footprintedCells) world.requireCell(cell.cellId, footprint);
-  for (const { cell } of footprintedCells) world.addCell(cell.cellId, cell);
-  if (footprintedCells.length > 0) world.setCollisionTile(collisionTile);
-  return { tileId, residentCellIds: footprintedCells.map(({ cell }) => cell.cellId), chunkGaps };
+  for (const { cell, ownership } of ownedCells) world.requireCell(cell.cellId, ownership);
+  for (const { cell } of ownedCells) world.addCell(cell.cellId, cell);
+  if (ownedCells.length > 0) world.setCollisionTile(collisionTile);
+  return { tileId, residentCellIds: ownedCells.map(({ cell }) => cell.cellId), chunkGaps };
 }

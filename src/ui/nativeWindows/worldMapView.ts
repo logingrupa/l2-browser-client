@@ -40,7 +40,7 @@ export const worldMapViewOriginPresentationReason = "presentation:view-origin-ce
 const localPlayerAbsentReason = "adapter-field-absent:position";
 const worldMapPieceTextureAbsentReason = "world-map-piece-texture-absent";
 
-export function truncateToInt32(value: number): number {
+function truncateToInt32(value: number): number {
   return value | 0;
 }
 

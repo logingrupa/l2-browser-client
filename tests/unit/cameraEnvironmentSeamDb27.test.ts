@@ -74,7 +74,7 @@ function seamTile(tileId: "20_20" | "20_21", role: ViewFogTileRole): ViewFogTile
 function seamViewFog(camera: SourcePosition, pawn: () => SourcePosition) {
   const scene = new Scene(new NullEngine());
   scenes.push(scene);
-  provideCollisionCellContext(scene, { world: { collisionTile: (tileId: string): CollisionTile => ({ tileId, bspTree: {} as CollisionBspTree, volumes: [] }) } as unknown as CollisionWorld,
+  provideCollisionCellContext(scene, { world: { collisionTile: (tileId: string): CollisionTile => ({ tileId, bspTree: {} as CollisionBspTree, volumes: [] }), levelScope: () => null } as unknown as CollisionWorld,
     rules: committedMovementRules, focusPosition: () => null });
   const cameraWorld = sourcePositionToWorld(camera);
   const view = new FreeCamera("view", new Vector3(cameraWorld.x, cameraWorld.y, cameraWorld.z), scene);
@@ -130,20 +130,20 @@ describe("DB-27 camera zone at the 20_20 / 20_21 seam, environment level", () =>
     expect(inspection.levels).toEqual({ controllerLevelTileId: "20_21", pawnLevelTileId: "20_21", dryFogOverrideTrigger: "unported", dryFogOverrideLatched: false });
     expect(inspection.fogInfoOrder[0]!.tileId).toBe("20_21");
     expect(inspection.fogInfoOrder.at(-1)!.tileId).toBe("20_20");
-    expect(environment.gaps).not.toContain(cameraEnvironmentGaps.levelSwitchUnported);
+    expect(environment.gaps).not.toContain(cameraEnvironmentGaps.pawnRenderLevelFlagUnresolved);
     expect(environment.gaps).not.toContain("fog-view-zone-current-level-unported");
     expect(environment.gaps).toContain(cameraEnvironmentGaps.volumeLevelSetUnresolved);
     expect(environment.gaps).toContain(cameraEnvironmentGaps.fogInfoResidentLevelOrderUnproven);
   });
 
-  it("holds a 20_20 spawn level after the pawn walks into 20_21 and names fog-view-level-switch-unported", () => {
+  it("holds a 20_20 spawn level after the pawn walks into 20_21 and names fog-view-pawn-render-level-flag-unresolved", () => {
     const { viewFog } = seamViewFog(eye, () => livePawn);
     viewFog.registerTile(seamTile("20_20", "view-tile"));
     viewFog.registerTile(seamTile("20_21", "resident-tile"));
     viewFog.advance(1);
     expect(viewFog.environment()).toMatchObject({ rootLevelTileId: "20_20", cameraLeaf: 0x329, dryFogLevelTileId: "20_20", clearColour: { status: "zone-fog-colour" } });
     expect(viewFog.inspection().levels).toMatchObject({ controllerLevelTileId: "20_20", pawnLevelTileId: "20_20" });
-    expect(viewFog.environment().gaps).toContain(cameraEnvironmentGaps.levelSwitchUnported);
+    expect(viewFog.environment().gaps).toContain(cameraEnvironmentGaps.pawnRenderLevelFlagUnresolved);
     expect(viewFog.environment().gaps).not.toContain(cameraEnvironmentGaps.volumeLevelSetUnresolved);
   });
 });
@@ -163,9 +163,9 @@ describe("DB-27 binary32 positions in the scene view fog", () => {
     viewFog.registerTile(seamTile("20_21", "resident-tile"));
     expect(Math.trunc(pawnY)).toBeLessThan(seamY);
     viewFog.advance(1);
-    expect(viewFog.environment().gaps).toContain(cameraEnvironmentGaps.levelSwitchUnported);
+    expect(viewFog.environment().gaps).toContain(cameraEnvironmentGaps.pawnRenderLevelFlagUnresolved);
     pawnY = float32OfBits("0x47bfffff");
     viewFog.advance(1);
-    expect(viewFog.environment().gaps).not.toContain(cameraEnvironmentGaps.levelSwitchUnported);
+    expect(viewFog.environment().gaps).not.toContain(cameraEnvironmentGaps.pawnRenderLevelFlagUnresolved);
   });
 });

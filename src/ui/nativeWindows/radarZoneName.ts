@@ -1,18 +1,22 @@
+import { seamlessIndexTileId, seamlessMapIndexOf, SEAMLESS_TILE_LEVEL_CONSTANTS } from "../../shared/seamlessMapIndex";
 import type { SourcePosition } from "../../world/sourceFrame";
 import { zoneKeyHelper } from "./minimapRadarRouteRecipe";
 import type { NativeMinimapRoute, NativeMinimapRouteZoneKeyRow, NativeMinimapRouteZoneSampler } from "./nativeMinimapRoute";
-import { truncateToInt32 } from "./worldMapView";
 
-export interface ZoneSamplerTile { readonly tileX: number; readonly tileY: number; readonly tileId: string }
+export interface RadarZoneTile { readonly tileX: number; readonly tileY: number; readonly tileId: string }
 
 export interface ZoneKeyMip { readonly width: number; readonly height: number; readonly bytes: Uint8Array }
 
 export type ZoneKeyMipLoad = { readonly status: "loaded"; readonly mip: ZoneKeyMip } | { readonly status: "gap"; readonly reason: string };
 
-export type ZoneKeyByte = { readonly status: "sampled"; readonly byte: number } | { readonly status: "gap"; readonly reason: string };
+export type ZoneKeyByte =
+  | { readonly status: "sampled"; readonly byte: number }
+  | { readonly status: "unchanged" }
+  | { readonly status: "gap"; readonly reason: string };
 
 export type RadarZoneNameSample =
   | { readonly status: "named"; readonly zoneName: string; readonly rowIndex: number }
+  | { readonly status: "unchanged" }
   | { readonly status: "gap"; readonly reason: string };
 
 export interface RadarZoneNameInput {
@@ -29,22 +33,20 @@ const nativeTextureSourceFile = "native-texture-source.json";
 const zoneKeyShift = 8;
 const maximumMipDimension = 16384;
 
-function tileCoordinateText(coordinate: number): string {
-  return String(coordinate).padStart(2, "0");
+const tileScale = SEAMLESS_TILE_LEVEL_CONSTANTS.scale.value;
+const integerTowardZero = (value: number) => Math.trunc(value) + 0;
+
+export function radarZoneTile(sourcePosition: SourcePosition): RadarZoneTile {
+  const index = seamlessMapIndexOf(sourcePosition.x, sourcePosition.y, { x: 0, y: 0 });
+  return { tileX: index.x, tileY: index.y, tileId: seamlessIndexTileId(index) };
 }
 
-export function zoneSamplerTile(sampler: NativeMinimapRouteZoneSampler, sourcePosition: SourcePosition): ZoneSamplerTile {
-  const tileX = truncateToInt32((sourcePosition.x + sampler.worldOffsetX) / sampler.tileSize + sampler.tileBias);
-  const tileY = truncateToInt32((sourcePosition.y + sampler.worldOffsetY) / sampler.tileSize + sampler.tileBias);
-  return { tileX, tileY, tileId: `${tileCoordinateText(tileX)}_${tileCoordinateText(tileY)}` };
-}
-
-export function zoneKeyByte(sampler: NativeMinimapRouteZoneSampler, tile: ZoneSamplerTile, sourcePosition: SourcePosition, mip: ZoneKeyMip | null): ZoneKeyByte {
-  if (mip === null) return { status: "sampled", byte: sampler.missingTextureKey };
-  const originX = truncateToInt32((tile.tileX - sampler.originTileX) * sampler.tileSize);
-  const originY = truncateToInt32((tile.tileY - sampler.originTileY) * sampler.tileSize);
-  const pixelX = truncateToInt32(truncateToInt32((sourcePosition.x - originX) * mip.width) / sampler.tileSize);
-  const pixelY = truncateToInt32(truncateToInt32((sourcePosition.y - originY) * mip.height) / sampler.tileSize);
+export function zoneKeyByte(sampler: NativeMinimapRouteZoneSampler, tile: RadarZoneTile, sourcePosition: SourcePosition, mip: ZoneKeyMip | null): ZoneKeyByte {
+  if (mip === null) return { status: "unchanged" };
+  const originX = (tile.tileX - sampler.originTileX) * sampler.tileSize;
+  const originY = (tile.tileY - sampler.originTileY) * sampler.tileSize;
+  const pixelX = integerTowardZero((Math.fround(sourcePosition.x) - originX) * mip.width * tileScale);
+  const pixelY = integerTowardZero((Math.fround(sourcePosition.y) - originY) * mip.height * tileScale);
   if (pixelX < 0 || pixelX >= mip.width || pixelY < 0 || pixelY >= mip.height) return { status: "gap", reason: zoneSamplerPixelOutsideMipReason };
   return { status: "sampled", byte: mip.bytes[pixelY * mip.width + pixelX]! };
 }
@@ -64,9 +66,9 @@ export function zoneNameRow(rows: readonly NativeMinimapRouteZoneKeyRow[], key: 
 
 export function sampleRadarZoneName(input: RadarZoneNameInput): RadarZoneNameSample {
   const sampler = input.route.zoneSampler;
-  const tile = zoneSamplerTile(sampler, input.sourcePosition);
+  const tile = radarZoneTile(input.sourcePosition);
   const sampled = zoneKeyByte(sampler, tile, input.sourcePosition, input.zoneKeyMip);
-  if (sampled.status === "gap") return sampled;
+  if (sampled.status !== "sampled") return sampled;
   return zoneNameRow(input.route.zoneKeyRows, zoneNameKey(sampled.byte, tile.tileX, tile.tileY), input.sourcePosition.z);
 }
 

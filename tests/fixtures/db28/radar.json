@@ -1,0 +1,216 @@
+{
+  "sources": {
+    "zoneTexturePackage": "ab0eae4e8adaefe1e6dde408247d136848a9665a035a4522e1eb0f224c5a66d7",
+    "zonename-e.dat": "fa879035dfb15483f0dc073c460089e03a3d8a864caccc3c72afa14569586659",
+    "decodedZoneNames": "62fcb3c8ad192625dd1cdd7a9a42d1f7307d537b35d7b33c0eb9d0c557c1ba7d"
+  },
+  "textures": {
+    "20_20": {
+      "decoded": "0x0016aab4",
+      "width": "0x00000080",
+      "height": "0x00000080",
+      "physical": "0x0016aad0",
+      "wOffset": "0x0016aaad",
+      "hOffset": "0x0016aab3"
+    },
+    "21_20": {
+      "decoded": "0x001aeff1",
+      "width": "0x00000080",
+      "height": "0x00000080",
+      "physical": "0x001af00d",
+      "wOffset": "0x001aefea",
+      "hOffset": "0x001aeff0"
+    }
+  },
+  "records": [
+    {
+      "number": "0x00000006",
+      "colour": "0x00000006",
+      "decodedOffset": "0x000001a9",
+      "top": "0x46ea6000",
+      "bottom": "0xc6ea6000",
+      "name": "Elven Forest"
+    },
+    {
+      "number": "0x0000000b",
+      "colour": "0x0000000b",
+      "decodedOffset": "0x00000305",
+      "top": "0x46ea6000",
+      "bottom": "0xc6ea6000",
+      "name": "The Neutral Zone"
+    }
+  ],
+  "fixtures": [
+    {
+      "xRequested": "-0.5",
+      "xyzFloatBits": [
+        "0xbf000000",
+        "0x47a00000",
+        "0xc53b8c00"
+      ],
+      "publicIntXYZ": [
+        "0x00000000",
+        "0x00014000",
+        "0xfffff448"
+      ],
+      "mapXY": [
+        "0x00000014",
+        "0x00000014"
+      ],
+      "columnRow": [
+        "0x00000000",
+        "0x00000040"
+      ],
+      "colour": "0x0000000b",
+      "physicalPixelOffset": "0x0016cad0",
+      "publicZUsed": "0xc53b8000",
+      "tickZUsed": "0xc53b8c00",
+      "publicName": "The Neutral Zone",
+      "tickName": "The Neutral Zone"
+    },
+    {
+      "xRequested": "32767.99999",
+      "xyzFloatBits": [
+        "0x47000000",
+        "0x47a00000",
+        "0xc53b8c00"
+      ],
+      "publicIntXYZ": [
+        "0x00008000",
+        "0x00014000",
+        "0xfffff448"
+      ],
+      "mapXY": [
+        "0x00000015",
+        "0x00000014"
+      ],
+      "columnRow": [
+        "0x00000000",
+        "0x00000040"
+      ],
+      "colour": "0x00000006",
+      "physicalPixelOffset": "0x001b100d",
+      "publicZUsed": "0xc53b8000",
+      "tickZUsed": "0xc53b8c00",
+      "publicName": "Elven Forest",
+      "tickName": "Elven Forest"
+    },
+    {
+      "xRequested": "32768.0",
+      "xyzFloatBits": [
+        "0x47000000",
+        "0x47a00000",
+        "0xc53b8c00"
+      ],
+      "publicIntXYZ": [
+        "0x00008000",
+        "0x00014000",
+        "0xfffff448"
+      ],
+      "mapXY": [
+        "0x00000015",
+        "0x00000014"
+      ],
+      "columnRow": [
+        "0x00000000",
+        "0x00000040"
+      ],
+      "colour": "0x00000006",
+      "physicalPixelOffset": "0x001b100d",
+      "publicZUsed": "0xc53b8000",
+      "tickZUsed": "0xc53b8c00",
+      "publicName": "Elven Forest",
+      "tickName": "Elven Forest"
+    },
+    {
+      "xRequested": "predecessor",
+      "xyzFloatBits": [
+        "0x46ffffff",
+        "0x47a00000",
+        "0xc53b8c00"
+      ],
+      "publicIntXYZ": [
+        "0x00007fff",
+        "0x00014000",
+        "0xfffff448"
+      ],
+      "mapXY": [
+        "0x00000014",
+        "0x00000014"
+      ],
+      "columnRow": [
+        "0x0000007f",
+        "0x00000040"
+      ],
+      "colour": "0x00000006",
+      "physicalPixelOffset": "0x0016cb4f",
+      "publicZUsed": "0xc53b8000",
+      "tickZUsed": "0xc53b8c00",
+      "publicName": "Elven Forest",
+      "tickName": "Elven Forest"
+    }
+  ],
+  "strictHeightCases": [
+    {
+      "zBits": "0xc6ea6000",
+      "name": null
+    },
+    {
+      "zBits": "0xc6ea5fff",
+      "name": "Elven Forest"
+    },
+    {
+      "zBits": "0x46ea5fff",
+      "name": "Elven Forest"
+    },
+    {
+      "zBits": "0x46ea6000",
+      "name": null
+    }
+  ],
+  "pins": {
+    "GetZoneNameConversion": {
+      "start": "0x104797db",
+      "endExclusive": "0x104797fd",
+      "bytes": "0x00000022",
+      "sha256": "27e39d3927b02beaa38ba48a1f3ff328d6b8a43a1f76a10514b6d56d062c444f"
+    },
+    "GetZoneIDConversion": {
+      "start": "0x104798d0",
+      "endExclusive": "0x104798f3",
+      "bytes": "0x00000023",
+      "sha256": "f67d5b1b506cfb7c32039e859c695429dbc90b64f990810307b31bbe39602cd6"
+    },
+    "processGetZoneNameInfo": {
+      "start": "0x10462970",
+      "endExclusive": "0x10462aa6",
+      "bytes": "0x00000136",
+      "sha256": "3b6a583e776aefb95c76bf9d979f5a814e763ac990f7e6ecfc99b4e23e483bfa"
+    },
+    "GetZoneNameTexture": {
+      "start": "0x104584b0",
+      "endExclusive": "0x10458650",
+      "bytes": "0x000001a0",
+      "sha256": "4829d68ad9d09036cbe0ee8451a62dc78a43da0918a5aafccf1cf0277fed1cf1"
+    },
+    "recordKey": {
+      "start": "0x1044bf90",
+      "endExclusive": "0x1044bfbd",
+      "bytes": "0x0000002d",
+      "sha256": "96826be2fae29765331fe0aee477eb480f5fc3f1e7ca357087ba37f031c27068"
+    },
+    "recordLookup": {
+      "start": "0x10462780",
+      "endExclusive": "0x1046283f",
+      "bytes": "0x000000bf",
+      "sha256": "d65265a05381a10ec74743ce06ca456356268293081970dc969222530d2645b3"
+    },
+    "controllerTick": {
+      "start": "0x105d6980",
+      "endExclusive": "0x105d6ac0",
+      "bytes": "0x00000140",
+      "sha256": "f194514052f9d3d06e1ed2f1502d0e3876d568c73d3e3c59db32f08345103717"
+    }
+  },
+  "fixtureScope": "Native conversion, texel math, byte load and Z-selection with stock mip-zero bytes and matching English records. Fixture supplies resident texture/mip pointer and dictionary lookup. Valid texels only."
+}

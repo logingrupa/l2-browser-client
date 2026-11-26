@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
-  footprintDistanceMetres, neighbouringTileIds, planWorldResidency, residencyDrawLimitRules, tileIdOfGrid, validateWorldResidencySettings, WorldResidencyError,
+  footprintDistanceMetres, planWorldResidency, residencyDrawLimitRules, validateWorldResidencySettings, WorldResidencyError,
   worldResidencySettingsForChunkEdge, type WorldResidencyChunk, type WorldResidencySettings,
 } from "../../src/scene/world/worldResidencyRing";
+import { tileIdOfGrid } from "../../src/shared/seamlessMapIndex";
 
 const settings: WorldResidencySettings = { visualRadiusMetres: 10, collisionRadiusMetres: 20, retainRadiusMetres: 30, lodCullDistanceMetres: 10 };
 const origin = { x: 0, z: 0 };
@@ -89,14 +90,7 @@ describe("world residency settings", () => {
   });
 });
 
-describe("neighbouring tile ids", () => {
-  it("lists the eight sorted grid neighbours inside 00 to 99 and refuses a malformed id", () => {
-    expect(neighbouringTileIds("20_21")).toEqual(["19_20", "19_21", "19_22", "20_20", "20_22", "21_20", "21_21", "21_22"]);
-    expect(neighbouringTileIds("00_10")).toEqual(["00_09", "00_11", "01_09", "01_10", "01_11"]);
-    expect(neighbouringTileIds("99_99")).toEqual(["98_98", "98_99", "99_98"]);
-    for (const malformed of ["2021", "20_2", "../20_21", "20_21 "]) expect(() => neighbouringTileIds(malformed)).toThrow(WorldResidencyError);
-  });
-
+describe("tile ids", () => {
   it("formats a grid column and row as the two-digit XX_YY tile id", () => {
     expect([tileIdOfGrid(20, 21), tileIdOfGrid(0, 9), tileIdOfGrid(99, 99)]).toEqual(["20_21", "00_09", "99_99"]);
   });

@@ -2,11 +2,12 @@ import type { AssetContainer } from "@babylonjs/core/assetContainer";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import type { Scene } from "@babylonjs/core/scene";
-import { worldPositionToSource, type WorldPosition } from "../../world/sourceFrame";
+import type { WorldPosition } from "../../world/sourceFrame";
 import type { CollisionCell, CollisionTile } from "./movement/core/collisionCell";
-import type { CollisionCellFootprint, CollisionWorld } from "./movement/core/collisionWorld";
+import type { CollisionWorld } from "./movement/core/collisionWorld";
+import type { ChunkOwnershipRectangle } from "./movement/core/collisionCellOwnership";
 import {
-  footprintDistanceMetres, planWorldResidency, validateWorldResidencySettings, type WorldResidencyFootprint, type WorldResidencyPlan,
+  planWorldResidency, validateWorldResidencySettings, type WorldResidencyFootprint, type WorldResidencyPlan,
   type WorldResidencySettings,
 } from "./worldResidencyRing";
 
@@ -15,6 +16,7 @@ export interface ResidencyChunk {
   readonly chunkId: string;
   readonly cellId: string;
   readonly footprint: WorldResidencyFootprint;
+  readonly ownership: ChunkOwnershipRectangle | null;
 }
 
 export type ResidencyChunkContainer = Pick<AssetContainer, "addAllToScene" | "removeAllFromScene" | "dispose">;
@@ -47,7 +49,6 @@ export interface NativeTileChunkResidencyInspection {
   readonly loadedChunkCount: number;
   readonly loadingChunkCount: number;
   readonly disposedChunkCount: number;
-  readonly focusCellIds: readonly string[];
   readonly retainedCellIds: readonly string[];
   readonly loadedCellIds: readonly string[];
   readonly failedChunks: readonly FailedResidencyChunk[];
@@ -61,7 +62,6 @@ export interface NativeTileChunkResidencyOptions<Loaded extends LoadedResidencyC
   readonly initialFocus: WorldPosition;
   focusPosition(): WorldPosition | null;
   loadChunk(chunk: ResidencyChunk, signal: AbortSignal): Promise<Loaded>;
-  onFocusChunks?(chunks: readonly ResidencyChunk[]): void;
 }
 
 export interface ResidencyChunkEventListener<Loaded extends LoadedResidencyChunk> {
@@ -72,7 +72,7 @@ export interface ResidencyChunkEventListener<Loaded extends LoadedResidencyChunk
 export interface NativeTileChunkResidency<Loaded extends LoadedResidencyChunk> {
   ready(): Promise<void>;
   subscribeChunkEvents(listener: ResidencyChunkEventListener<Loaded>): () => void;
-  addChunks(chunks: readonly ResidencyChunk[]): void;
+  setChunks(chunks: readonly ResidencyChunk[]): void;
   residentChunks(): readonly ResidentChunk<Loaded>[];
   inspection(): NativeTileChunkResidencyInspection;
   dispose(): void;
@@ -91,12 +91,6 @@ const sameCellIds = (left: readonly string[], right: readonly string[]) => left.
 const samePlanRings = (left: WorldResidencyPlan, right: WorldResidencyPlan) => sameCellIds(left.visibleCellIds, right.visibleCellIds)
   && sameCellIds(left.requiredCellIds, right.requiredCellIds) && sameCellIds(left.retainedCellIds, right.retainedCellIds);
 
-function sourceFootprint(footprint: WorldResidencyFootprint): CollisionCellFootprint {
-  const minimum = worldPositionToSource({ x: footprint.minimumX, y: 0, z: footprint.minimumZ });
-  const maximum = worldPositionToSource({ x: footprint.maximumX, y: 0, z: footprint.maximumZ });
-  return { minimumX: minimum.x, minimumY: minimum.y, maximumX: maximum.x, maximumY: maximum.y };
-}
-
 const failureReason = (error: unknown) => error instanceof Error ? error.message : String(error);
 
 export function createNativeTileChunkResidency<Loaded extends LoadedResidencyChunk>(options: NativeTileChunkResidencyOptions<Loaded>): NativeTileChunkResidency<Loaded> {
@@ -105,7 +99,7 @@ export function createNativeTileChunkResidency<Loaded extends LoadedResidencyChu
   const chunksByCellId = new Map<string, ResidencyChunk>();
   const statesByCellId = new Map<string, ChunkState<Loaded>>();
   const requiredInWorld = new Set<string>();
-  let plan = emptyPlan, disposedChunkCount = 0, disposed = false, focusKey: string | null = null;
+  let plan = emptyPlan, disposedChunkCount = 0, disposed = false;
   let initialRingCellIds: readonly string[] | null = null;
   const readyWaiters: (() => void)[] = [];
   const chunkEventListeners = new Set<ResidencyChunkEventListener<Loaded>>();
@@ -116,8 +110,6 @@ export function createNativeTileChunkResidency<Loaded extends LoadedResidencyChu
     for (const chunk of chunks) if (!chunksByCellId.has(chunk.cellId)) chunksByCellId.set(chunk.cellId, chunk);
   };
   const focusPoint = () => options.focusPosition() ?? options.initialFocus;
-  const chunksHoldingFocus = (focus: WorldPosition) =>
-    [...chunksByCellId.values()].filter(chunk => footprintDistanceMetres(focus, chunk.footprint) === 0).sort((left, right) => compareCellIds(left.cellId, right.cellId));
 
   const releaseRequirement = (cellId: string) => {
     if (!requiredInWorld.delete(cellId)) return;
@@ -187,7 +179,7 @@ export function createNativeTileChunkResidency<Loaded extends LoadedResidencyChu
     const required = new Set(plan.requiredCellIds), retained = new Set(plan.retainedCellIds), visible = new Set(plan.visibleCellIds);
     for (const cellId of plan.requiredCellIds) {
       if (requiredInWorld.has(cellId)) continue;
-      collisionWorld.requireCell(cellId, sourceFootprint(chunksByCellId.get(cellId)!.footprint));
+      collisionWorld.requireCell(cellId, chunksByCellId.get(cellId)!.ownership);
       requiredInWorld.add(cellId);
     }
     for (const [cellId, state] of [...statesByCellId]) {
@@ -216,15 +208,17 @@ export function createNativeTileChunkResidency<Loaded extends LoadedResidencyChu
     resolveReadyWhenInitialRingSettled();
   }
 
+  const forgetChunk = (cellId: string) => {
+    const state = statesByCellId.get(cellId);
+    if (state?.kind === "loading") state.abort.abort();
+    if (state?.kind === "loaded") disposeLoaded(cellId, state.loaded);
+    statesByCellId.delete(cellId);
+    releaseRequirement(cellId);
+    chunksByCellId.delete(cellId);
+  };
+
   const observer = scene.onBeforeRenderObservable.add(() => {
-    const focus = focusPoint();
-    const holding = chunksHoldingFocus(focus);
-    const nextFocusKey = holding.map(chunk => chunk.cellId).join("|");
-    if (nextFocusKey !== focusKey) {
-      focusKey = nextFocusKey;
-      options.onFocusChunks?.(holding);
-    }
-    const nextPlan = planForFocus(focus);
+    const nextPlan = planForFocus(focusPoint());
     if (!samePlanRings(nextPlan, plan)) applyPlan(nextPlan);
   });
 
@@ -239,7 +233,9 @@ export function createNativeTileChunkResidency<Loaded extends LoadedResidencyChu
       chunkEventListeners.add(listener);
       return () => { chunkEventListeners.delete(listener); };
     },
-    addChunks(chunks) {
+    setChunks(chunks) {
+      const nextCellIds = new Set(chunks.map(chunk => chunk.cellId));
+      for (const cellId of [...chunksByCellId.keys()]) if (!nextCellIds.has(cellId)) forgetChunk(cellId);
       addKnownChunks(chunks);
       replan();
     },
@@ -257,7 +253,7 @@ export function createNativeTileChunkResidency<Loaded extends LoadedResidencyChu
         visibleChunkCount: states.filter(([, state]) => state.kind === "loaded" && state.visible).length,
         requiredChunkCount: plan.requiredCellIds.length, retainedChunkCount: plan.retainedCellIds.length,
         loadedChunkCount: loadedCellIds.length, loadingChunkCount: states.filter(([, state]) => state.kind === "loading").length,
-        disposedChunkCount, focusCellIds: chunksHoldingFocus(focusPoint()).map(chunk => chunk.cellId), retainedCellIds: plan.retainedCellIds, loadedCellIds,
+        disposedChunkCount, retainedCellIds: plan.retainedCellIds, loadedCellIds,
         failedChunks: states.flatMap(([cellId, state]) => state.kind === "failed" ? [{ cellId, reason: state.reason }] : [])
           .sort((left, right) => compareCellIds(left.cellId, right.cellId)),
       };

@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { CollisionCell } from "../../src/scene/world/movement/core/collisionCell";
-import { CollisionWorldError, createCollisionWorld, type CollisionCellFootprint, type CollisionWorld } from "../../src/scene/world/movement/core/collisionWorld";
+import type { ChunkOwnershipRectangle } from "../../src/scene/world/movement/core/collisionCellOwnership";
+import { CollisionWorldError, createCollisionWorld, terrainTraceSlidingTerrainGap, type CollisionWorld } from "../../src/scene/world/movement/core/collisionWorld";
 import { decodeNativeTileCollision, decodeNativeTileCollisionCell } from "../../src/scene/world/movement/core/decodeNativeTileCollision";
 import { collisionChunkFixtureArrays, collisionTileFixtureArrays, readCollisionFixturePayload } from "../support/nativeTileCollisionFixture";
 
 const firstCellId = "20_21/chunk-0-0";
-const firstFootprint: CollisionCellFootprint = { minimumX: 0, minimumY: 0, maximumX: 4096, maximumY: 4096 };
+const firstFootprint: ChunkOwnershipRectangle = { minimumX: 0, minimumY: 0, maximumX: 4096, maximumY: 4096 };
 const insideFirstCell = { x: 2048, y: 1024 };
 
 const decodedCell = (cellId: string, tileId = "20_21"): CollisionCell =>
@@ -18,27 +19,28 @@ describe("collision world cells", () => {
     expect(world.collisionReadiness(insideFirstCell)).toBe("no-collision-cell");
     world.requireCell(firstCellId, firstFootprint);
     expect(world.collisionReadiness(insideFirstCell)).toBe("cell-not-resident");
-    expect(world.inspection()).toEqual({ requiredCellCount: 1, residentCellCount: 0, missingCellIds: [firstCellId], revision: 1 });
+    expect(world.inspection()).toEqual({ requiredCellCount: 1, residentCellCount: 0, missingCellIds: [firstCellId], revision: 1, levelScope: null, gaps: [] });
     const cell = decodedCell(firstCellId);
     world.addCell(firstCellId, cell);
     expect(world.collisionReadiness(insideFirstCell)).toBe("ready");
     expect(world.residentCells()).toEqual([cell]);
-    expect(world.inspection()).toEqual({ requiredCellCount: 1, residentCellCount: 1, missingCellIds: [], revision: 2 });
+    expect(world.inspection()).toEqual({ requiredCellCount: 1, residentCellCount: 1, missingCellIds: [], revision: 2, levelScope: null, gaps: [] });
     world.removeCell(firstCellId);
     expect(world.residentCells()).toEqual([]);
-    expect(world.inspection()).toEqual({ requiredCellCount: 0, residentCellCount: 0, missingCellIds: [], revision: 3 });
+    expect(world.inspection()).toEqual({ requiredCellCount: 0, residentCellCount: 0, missingCellIds: [], revision: 3, levelScope: null, gaps: [] });
     expect(world.collisionReadiness(insideFirstCell)).toBe("no-collision-cell");
     world.requireCell(firstCellId, firstFootprint);
     expect(world.collisionReadiness(insideFirstCell)).toBe("cell-not-resident");
     expect(world.inspection().revision).toBe(4);
   });
 
-  it("is ready only inside a resident cell footprint and names a point outside every footprint as holding no collision cell", () => {
+  it("is ready only inside a resident cell's half-open integer ownership and names a point outside every ownership as holding no collision cell", () => {
     const world = createCollisionWorld();
     world.requireCell(firstCellId, firstFootprint);
     world.addCell(firstCellId, decodedCell(firstCellId));
-    expect(world.collisionReadiness({ x: 4096, y: 4096 })).toBe("ready");
-    expect(world.collisionReadiness({ x: 4097, y: 1024 })).toBe("no-collision-cell");
+    expect(world.collisionReadiness({ x: 4095.5, y: 4095.5 })).toBe("ready");
+    expect(world.collisionReadiness({ x: -0.5, y: 1024 })).toBe("ready");
+    expect(world.collisionReadiness({ x: 4096, y: 1024 })).toBe("no-collision-cell");
     expect(world.collisionReadiness({ x: -1, y: 1024 })).toBe("no-collision-cell");
   });
 
@@ -46,10 +48,10 @@ describe("collision world cells", () => {
     const world = createCollisionWorld();
     world.requireCell(firstCellId, firstFootprint);
     world.removeCell(firstCellId);
-    expect(world.inspection()).toEqual({ requiredCellCount: 0, residentCellCount: 0, missingCellIds: [], revision: 2 });
+    expect(world.inspection()).toEqual({ requiredCellCount: 0, residentCellCount: 0, missingCellIds: [], revision: 2, levelScope: null, gaps: [] });
   });
 
-  it("lists missing cell ids sorted and holds a shared footprint edge not ready until both cells are added", () => {
+  it("lists missing cell ids sorted and gives a shared edge to the cell whose ownership starts there", () => {
     const world = createCollisionWorld(), eastCellId = "20_21/chunk-1-0";
     world.requireCell(eastCellId, { minimumX: 4096, minimumY: 0, maximumX: 8192, maximumY: 4096 });
     world.requireCell(firstCellId, firstFootprint);
@@ -60,30 +62,50 @@ describe("collision world cells", () => {
     expect(world.collisionReadiness(insideFirstCell)).toBe("ready");
     world.addCell(eastCellId, decodedCell(eastCellId));
     expect(world.collisionReadiness(sharedEdge)).toBe("ready");
-    expect(world.inspection()).toEqual({ requiredCellCount: 2, residentCellCount: 2, missingCellIds: [], revision: 4 });
+    expect(world.inspection()).toEqual({ requiredCellCount: 2, residentCellCount: 2, missingCellIds: [], revision: 4, levelScope: null, gaps: [] });
     expect(world.residentCells().map(cell => cell.cellId)).toEqual([firstCellId, eastCellId]);
+    world.removeCell(firstCellId);
+    expect(world.collisionReadiness(sharedEdge)).toBe("ready");
   });
 
-  it("compares positions and footprints as float32 source units", () => {
+  it("rounds a position to float32 and truncates it toward zero before the ownership test, as GetSWMapXY does", () => {
     const world = createCollisionWorld();
-    world.requireCell(firstCellId, { minimumX: 0, minimumY: 0, maximumX: 0.1, maximumY: 0.1 });
-    expect(world.collisionReadiness({ x: Math.fround(0.1), y: 0 })).toBe("cell-not-resident");
-    world.requireCell(firstCellId, { minimumX: 0, minimumY: 0, maximumX: Math.fround(0.1), maximumY: Math.fround(0.1) });
+    world.requireCell(firstCellId, { minimumX: 24576, minimumY: 65536, maximumX: 32768, maximumY: 98304 });
+    expect(world.collisionReadiness({ x: Math.fround(32767.998046875), y: 81920 })).toBe("cell-not-resident");
+    expect(world.collisionReadiness({ x: 32767.99999, y: 81920 })).toBe("no-collision-cell");
+    world.requireCell(firstCellId, { minimumX: 24576, minimumY: 65536, maximumX: 32768, maximumY: 98304 });
     expect(world.inspection().revision).toBe(1);
+  });
+
+  it("requires a cell that owns no position, and inside the level scope holds an unowned position as not resident instead of absent", () => {
+    const world = createCollisionWorld();
+    world.requireCell("15_21/chunk-0-0", null);
+    world.addCell("15_21/chunk-0-0", decodedCell("15_21/chunk-0-0", "15_21"));
+    expect(world.collisionReadiness({ x: 16384, y: 81920 })).toBe("no-collision-cell");
+    world.setLevelScope({ ownerTileId: "20_20", attachedTileIds: ["21_20"] });
+    expect(world.collisionReadiness({ x: 16384, y: 81920 })).toBe("cell-not-resident");
+    expect(world.collisionReadiness({ x: 49152, y: 81920 })).toBe("cell-not-resident");
+    expect(world.collisionReadiness({ x: 16384, y: 114688 })).toBe("no-collision-cell");
+    expect(world.inspection()).toMatchObject({ levelScope: { ownerTileId: "20_20", attachedTileIds: ["21_20"] }, gaps: [terrainTraceSlidingTerrainGap] });
+    expect(() => world.requireCell("15_21/chunk-0-0", firstFootprint)).toThrow(/already required with a different ownership/);
   });
 
   it.each([
     ["an empty cell id", (world: CollisionWorld) => world.requireCell("", firstFootprint), /requireCell needs a non-empty cell id/],
-    ["a non-finite footprint", (world: CollisionWorld) => world.requireCell(firstCellId, { ...firstFootprint, maximumX: Number.POSITIVE_INFINITY }),
-      /cell 20_21\/chunk-0-0 footprint must hold finite source units/],
-    ["a not-a-number footprint", (world: CollisionWorld) => world.requireCell(firstCellId, { ...firstFootprint, minimumY: Number.NaN }),
-      /cell 20_21\/chunk-0-0 footprint must hold finite source units/],
-    ["an inverted footprint", (world: CollisionWorld) => world.requireCell(firstCellId, { ...firstFootprint, minimumX: 5000 }),
-      /cell 20_21\/chunk-0-0 footprint is inverted/],
-    ["a second require with a different footprint", (world: CollisionWorld) => {
+    ["a non-finite ownership", (world: CollisionWorld) => world.requireCell(firstCellId, { ...firstFootprint, maximumX: Number.POSITIVE_INFINITY }),
+      /cell 20_21\/chunk-0-0 ownership must hold integer source units/],
+    ["a not-a-number ownership", (world: CollisionWorld) => world.requireCell(firstCellId, { ...firstFootprint, minimumY: Number.NaN }),
+      /cell 20_21\/chunk-0-0 ownership must hold integer source units/],
+    ["a fractional ownership", (world: CollisionWorld) => world.requireCell(firstCellId, { ...firstFootprint, maximumX: 4095.5 }),
+      /cell 20_21\/chunk-0-0 ownership must hold integer source units/],
+    ["an inverted ownership", (world: CollisionWorld) => world.requireCell(firstCellId, { ...firstFootprint, minimumX: 5000 }),
+      /cell 20_21\/chunk-0-0 ownership is empty or inverted/],
+    ["an empty ownership", (world: CollisionWorld) => world.requireCell(firstCellId, { ...firstFootprint, maximumX: 0 }),
+      /cell 20_21\/chunk-0-0 ownership is empty or inverted/],
+    ["a second require with a different ownership", (world: CollisionWorld) => {
       world.requireCell(firstCellId, firstFootprint);
       world.requireCell(firstCellId, { ...firstFootprint, maximumY: 8192 });
-    }, /cell 20_21\/chunk-0-0 is already required with a different footprint/],
+    }, /cell 20_21\/chunk-0-0 is already required with a different ownership/],
     ["adding a cell that was never required", (world: CollisionWorld) => world.addCell(firstCellId, decodedCell(firstCellId)),
       /cell 20_21\/chunk-0-0 was never required/],
     ["adding a cell twice", (world: CollisionWorld) => {
@@ -117,7 +139,7 @@ describe("collision world cells", () => {
     world.addCell(firstCellId, decodedCell(firstCellId));
     world.setCollisionTile(decodedTile());
     world.clear();
-    expect(world.inspection()).toEqual({ requiredCellCount: 0, residentCellCount: 0, missingCellIds: [], revision: 4 });
+    expect(world.inspection()).toEqual({ requiredCellCount: 0, residentCellCount: 0, missingCellIds: [], revision: 4, levelScope: null, gaps: [] });
     expect(world.collisionTile("20_21")).toBeNull();
     expect(world.residentTiles()).toEqual([]);
     world.clear();

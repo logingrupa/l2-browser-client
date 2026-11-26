@@ -60,10 +60,12 @@ function tileMoverResponses(serverRealId: number): { readonly resource: Document
 }
 
 const flatCollisionTerrainHeight = 32767;
+const tileZeroZeroSourceX = -655360, tileZeroZeroSourceY = -589824;
+const fixtureAnchorX = tileZeroZeroSourceX + 128, fixtureAnchorY = tileZeroZeroSourceY + 128;
 
 function flatCollisionTerrainArrays(): TypedPayloadFixtureArray[] {
   const terrainArrays: readonly [string, readonly number[]][] = [
-    ["TERR.location", [128, 128, 0]], ["TERR.terrainScale", [128, 128, 256]], ["TERR.heightmapSize", [4, 4]], ["TERR.vertexRectangle", [0, 0, 4, 4]],
+    ["TERR.location", [fixtureAnchorX, fixtureAnchorY, 0]], ["TERR.terrainScale", [128, 128, 256]], ["TERR.heightmapSize", [4, 4]], ["TERR.vertexRectangle", [0, 0, 4, 4]],
     ["TERR.heights", Array.from({ length: 16 }, () => flatCollisionTerrainHeight)], ["TERR.quadVisibility", Array.from({ length: 9 }, () => 1)],
     ["TERR.edgeTurn", Array.from({ length: 9 }, () => 0)],
   ];
@@ -122,7 +124,7 @@ function tileStore(options: TileStoreOptions = {}) {
   const firstChunkBytes = jsonBytes(firstChunk), firstChunkSha256 = sha256Hex(firstChunkBytes);
   const firstChunkPath = `/l2/maps/${firstChunkSha256}/native-tile-chunk-runtime/manifest.json`;
   const tile = decodeJsonDocument(fixture.tile.bytes);
-  if (options.anchorLocation) tile.anchor = { ...(tile.anchor as Document), location: options.anchorLocation };
+  tile.anchor = { ...(tile.anchor as Document), location: options.anchorLocation ?? [fixtureAnchorX, fixtureAnchorY, 200] };
   const movers = options.tileMovers ? tileMoverResponses(options.tileMoverServerRealId ?? 0) : null;
   tile.resources = [{ kind: "native-tile-collision", manifest: tileCollision.resource, manifestSha256: tileCollision.sha256, manifestBytes: tileCollision.bytes },
     ...(movers ? [movers.resource] : [])];
@@ -189,12 +191,12 @@ describe("native tile chunk loading", () => {
       { tileId: fixtureTileId, chunkId: "chunk-0-0" }, { tileId: fixtureTileId, chunkId: "chunk-0-1" }]);
     expect(section.terrainMeshes.every(mesh => mesh.metadata.worldTerrain && mesh.metadata.worldSupportsWalking && mesh.isPickable)).toBe(true);
     const spawn = section.spawnCandidate!;
-    expect([spawn.x, spawn.z]).toEqual([1.28, 1.28]);
+    expect([spawn.x, spawn.z]).toEqual([fixtureAnchorX * 0.01, fixtureAnchorY * 0.01]);
     expect(spawn.y).toBeGreaterThanOrEqual(0);
     expect(spawn.y).toBeLessThan(0.01);
-    expect(view.anchor).toMatchObject({ playerStart: "Fixture.PlayerStart0", authoredSourceLocation: [128, 128, 200],
+    expect(view.anchor).toMatchObject({ playerStart: "Fixture.PlayerStart0", authoredSourceLocation: [fixtureAnchorX, fixtureAnchorY, 200],
       anchorChunk: { tileId: fixtureTileId, chunkId: "chunk-0-0" }, floorPrimitiveKind: "terrain", floorPosition: spawn.asArray(),
-      rule: "authored PlayerStart XY in the chunk plan footprint; first collision hit below the authored location; authored Z kept as a diagnostic" });
+      rule: "authored PlayerStart XY owned by the chunk (GetSWMapXY tile, integer half-open sector rectangle); first collision hit below the authored location; authored Z kept as a diagnostic" });
     expect(view.anchor.authoredHeightAboveFloorMetres).toBeCloseTo(2 - spawn.y, 6);
     expect(section.inspection().tileAnchor).toEqual(view.anchor);
     expect(section.supportMeshes).toEqual([]);
@@ -330,14 +332,14 @@ describe("native tile chunk loading", () => {
     expect(hiddenChunk.gaps).toContain("terrain: terrain-quads-all-hidden");
   });
 
-  it("refuses an anchor whose XY lies in no chunk plan footprint and leaves no mesh", async () => {
-    serve(tileStore({ anchorLocation: [128, 50_000, 200] }));
+  it("refuses an anchor whose XY no chunk owns and leaves no mesh", async () => {
+    serve(tileStore({ anchorLocation: [fixtureAnchorX, fixtureAnchorY + 50_000, 200] }));
     await expect(load()).rejects.toThrow("tile-anchor-outside-every-chunk-footprint");
     expect(scene.meshes).toHaveLength(0);
   });
 
   it("refuses an anchor with no collision below it with tile-anchor-has-no-floor and leaves no mesh", async () => {
-    serve(tileStore({ anchorLocation: [128, 128, -500] }));
+    serve(tileStore({ anchorLocation: [fixtureAnchorX, fixtureAnchorY, -500] }));
     await expect(load()).rejects.toThrow("tile-anchor-has-no-floor: no collision lies below the authored PlayerStart in 00_00/chunk-0-0.");
     expect(scene.meshes).toHaveLength(0);
   });

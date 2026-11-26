@@ -1,4 +1,6 @@
+import { seamlessTileIdOf } from "../../../../shared/seamlessMapIndex";
 import type { CollisionBspTree, CollisionCell, CollisionTile } from "./collisionCell";
+import { chunkOwnsPosition, type ChunkOwnershipRectangle } from "./collisionCellOwnership";
 
 export class CollisionWorldError extends Error {
   constructor(message: string) {
@@ -21,17 +23,26 @@ export interface CollisionHorizontalPosition {
 
 export type CollisionReadiness = "ready" | "cell-not-resident" | "no-collision-cell";
 
+export interface CollisionLevelScope {
+  readonly ownerTileId: string;
+  readonly attachedTileIds: readonly string[];
+}
+
 export interface CollisionWorldInspection {
   readonly requiredCellCount: number;
   readonly residentCellCount: number;
   readonly missingCellIds: readonly string[];
   readonly revision: number;
+  readonly levelScope: CollisionLevelScope | null;
+  readonly gaps: readonly string[];
 }
 
 export interface CollisionWorld {
-  requireCell(cellId: string, footprint: CollisionCellFootprint): void;
+  requireCell(cellId: string, ownership: ChunkOwnershipRectangle | null): void;
   addCell(cellId: string, cell: CollisionCell): void;
   removeCell(cellId: string): void;
+  setLevelScope(scope: CollisionLevelScope | null): void;
+  levelScope(): CollisionLevelScope | null;
   collisionReadiness(position: CollisionHorizontalPosition): CollisionReadiness;
   setCollisionTile(tile: CollisionTile): void;
   collisionTile(tileId: string): CollisionTile | null;
@@ -41,6 +52,8 @@ export interface CollisionWorld {
   inspection(): CollisionWorldInspection;
   clear(): void;
 }
+
+export const terrainTraceSlidingTerrainGap = "terrain-trace-sliding-terrain-unported";
 
 const compareIdentifiers = (left: string, right: string) => left < right ? -1 : left > right ? 1 : 0;
 const lowestPointZByBspTree = new WeakMap<CollisionBspTree, number>();
@@ -58,44 +71,43 @@ function requireCellId(cellId: unknown, operation: string): asserts cellId is st
   if (typeof cellId !== "string" || cellId.length === 0) throw new CollisionWorldError(`${operation} needs a non-empty cell id, not ${JSON.stringify(cellId)}.`);
 }
 
-function float32Footprint(cellId: string, footprint: CollisionCellFootprint): CollisionCellFootprint {
-  const { minimumX, minimumY, maximumX, maximumY } = footprint;
-  if (![minimumX, minimumY, maximumX, maximumY].every(Number.isFinite)) {
-    throw new CollisionWorldError(`cell ${cellId} footprint must hold finite source units.`);
+function validOwnership(cellId: string, ownership: ChunkOwnershipRectangle | null): ChunkOwnershipRectangle | null {
+  if (ownership === null) return null;
+  const { minimumX, minimumY, maximumX, maximumY } = ownership;
+  if (![minimumX, minimumY, maximumX, maximumY].every(Number.isSafeInteger)) {
+    throw new CollisionWorldError(`cell ${cellId} ownership must hold integer source units.`);
   }
-  if (minimumX > maximumX || minimumY > maximumY) throw new CollisionWorldError(`cell ${cellId} footprint is inverted.`);
-  return { minimumX: Math.fround(minimumX), minimumY: Math.fround(minimumY), maximumX: Math.fround(maximumX), maximumY: Math.fround(maximumY) };
+  if (!(minimumX < maximumX && minimumY < maximumY)) throw new CollisionWorldError(`cell ${cellId} ownership is empty or inverted.`);
+  return { minimumX, minimumY, maximumX, maximumY };
 }
 
-const sameFootprint = (left: CollisionCellFootprint, right: CollisionCellFootprint) =>
-  left.minimumX === right.minimumX && left.minimumY === right.minimumY && left.maximumX === right.maximumX && left.maximumY === right.maximumY;
+const sameOwnership = (left: ChunkOwnershipRectangle | null, right: ChunkOwnershipRectangle | null) => left === null || right === null ? left === right
+  : left.minimumX === right.minimumX && left.minimumY === right.minimumY && left.maximumX === right.maximumX && left.maximumY === right.maximumY;
 
-const footprintHolds = (footprint: CollisionCellFootprint, x: number, y: number) =>
-  x >= footprint.minimumX && x <= footprint.maximumX && y >= footprint.minimumY && y <= footprint.maximumY;
+export const levelScopeTileIds = (scope: CollisionLevelScope): ReadonlySet<string> => new Set([scope.ownerTileId, ...scope.attachedTileIds]);
 
 export function createCollisionWorld(): CollisionWorld {
-  const footprintsByCellId = new Map<string, CollisionCellFootprint>();
+  const ownershipsByCellId = new Map<string, ChunkOwnershipRectangle | null>();
   const cellsByCellId = new Map<string, CollisionCell>();
   const tilesByTileId = new Map<string, CollisionTile>();
-  let revision = 0;
+  let revision = 0, scope: CollisionLevelScope | null = null, scopeTileIds: ReadonlySet<string> = new Set();
 
   const tileHasResidentCell = (tileId: string) => [...cellsByCellId.values()].some(cell => cell.tileId === tileId);
 
   return {
-    requireCell(cellId, footprint) {
+    requireCell(cellId, ownership) {
       requireCellId(cellId, "requireCell");
-      const requiredFootprint = float32Footprint(cellId, footprint);
-      const existingFootprint = footprintsByCellId.get(cellId);
-      if (existingFootprint !== undefined) {
-        if (!sameFootprint(existingFootprint, requiredFootprint)) throw new CollisionWorldError(`cell ${cellId} is already required with a different footprint.`);
+      const requiredOwnership = validOwnership(cellId, ownership);
+      if (ownershipsByCellId.has(cellId)) {
+        if (!sameOwnership(ownershipsByCellId.get(cellId)!, requiredOwnership)) throw new CollisionWorldError(`cell ${cellId} is already required with a different ownership.`);
         return;
       }
-      footprintsByCellId.set(cellId, requiredFootprint);
+      ownershipsByCellId.set(cellId, requiredOwnership);
       revision += 1;
     },
     addCell(cellId, cell) {
       requireCellId(cellId, "addCell");
-      if (!footprintsByCellId.has(cellId)) throw new CollisionWorldError(`cell ${cellId} was never required.`);
+      if (!ownershipsByCellId.has(cellId)) throw new CollisionWorldError(`cell ${cellId} was never required.`);
       if (cellsByCellId.has(cellId)) throw new CollisionWorldError(`cell ${cellId} is already resident.`);
       if (cell.cellId !== cellId) throw new CollisionWorldError(`cell ${cellId} was given the decoded cell ${cell.cellId}.`);
       cellsByCellId.set(cellId, cell);
@@ -103,23 +115,25 @@ export function createCollisionWorld(): CollisionWorld {
     },
     removeCell(cellId) {
       requireCellId(cellId, "removeCell");
-      if (!footprintsByCellId.has(cellId)) throw new CollisionWorldError(`cell ${cellId} is not known.`);
+      if (!ownershipsByCellId.has(cellId)) throw new CollisionWorldError(`cell ${cellId} is not known.`);
       const removedCell = cellsByCellId.get(cellId);
-      footprintsByCellId.delete(cellId);
+      ownershipsByCellId.delete(cellId);
       cellsByCellId.delete(cellId);
       if (removedCell !== undefined && !tileHasResidentCell(removedCell.tileId)) tilesByTileId.delete(removedCell.tileId);
       revision += 1;
     },
+    setLevelScope(nextScope) {
+      scope = nextScope === null ? null : { ownerTileId: nextScope.ownerTileId, attachedTileIds: [...nextScope.attachedTileIds] };
+      scopeTileIds = scope === null ? new Set() : levelScopeTileIds(scope);
+      revision += 1;
+    },
+    levelScope: () => scope,
     collisionReadiness(position) {
       if (!Number.isFinite(position.x) || !Number.isFinite(position.y)) throw new CollisionWorldError("collisionReadiness needs a finite source-unit position.");
-      const x = Math.fround(position.x), y = Math.fround(position.y);
-      let heldByResidentCell = false;
-      for (const [cellId, footprint] of footprintsByCellId) {
-        if (!footprintHolds(footprint, x, y)) continue;
-        if (!cellsByCellId.has(cellId)) return "cell-not-resident";
-        heldByResidentCell = true;
+      for (const [cellId, ownership] of ownershipsByCellId) {
+        if (chunkOwnsPosition(ownership, position.x, position.y)) return cellsByCellId.has(cellId) ? "ready" : "cell-not-resident";
       }
-      return heldByResidentCell ? "ready" : "no-collision-cell";
+      return scope !== null && scopeTileIds.has(seamlessTileIdOf(position.x, position.y)) ? "cell-not-resident" : "no-collision-cell";
     },
     setCollisionTile(tile) {
       const { tileId } = tile;
@@ -143,12 +157,13 @@ export function createCollisionWorld(): CollisionWorld {
       return [...tilesByTileId.keys()].sort(compareIdentifiers).map(tileId => tilesByTileId.get(tileId)!);
     },
     inspection() {
-      const missingCellIds = [...footprintsByCellId.keys()].filter(cellId => !cellsByCellId.has(cellId)).sort(compareIdentifiers);
-      return { requiredCellCount: footprintsByCellId.size, residentCellCount: cellsByCellId.size, missingCellIds, revision };
+      const missingCellIds = [...ownershipsByCellId.keys()].filter(cellId => !cellsByCellId.has(cellId)).sort(compareIdentifiers);
+      return { requiredCellCount: ownershipsByCellId.size, residentCellCount: cellsByCellId.size, missingCellIds, revision, levelScope: scope,
+        gaps: scope === null ? [] : [terrainTraceSlidingTerrainGap] };
     },
     clear() {
-      if (footprintsByCellId.size === 0) return;
-      footprintsByCellId.clear();
+      if (ownershipsByCellId.size === 0) return;
+      ownershipsByCellId.clear();
       cellsByCellId.clear();
       tilesByTileId.clear();
       revision += 1;

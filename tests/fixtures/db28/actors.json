@@ -1,0 +1,1049 @@
+{
+  "sources": {
+    "19_20.unr": "2c3f272acd051066ac7d2376297475f0ef8a70bad2ac255f78a9ba63ed199514",
+    "16_25.unr": "9c8f3050d0fb8ff015253add6e35b0c1628b9a13c55c62e0ea90329fe3767a1f",
+    "Engine.u": "9b04ff5cb4258e84dfa8efbdd85d9121f3bdcb5822a9a21ca69d200d05a69761"
+  },
+  "maps": {
+    "19_20": {
+      "arraySpans": {
+        "+0x48": {
+          "physicalStart": "0x000440e5",
+          "physicalEndExclusive": "0x00045aae",
+          "entries": "0x00000cd4",
+          "capacityField": "0x00000cd4"
+        },
+        "+0x38": {
+          "physicalStart": "0x00045aae",
+          "physicalEndExclusive": "0x0004819a",
+          "entries": "0x0000127d",
+          "capacityField": "0x0000127d"
+        }
+      },
+      "outliers": [
+        {
+          "object": "19_20.StaticMeshActor526",
+          "exportIndex": "0x00002ad1",
+          "locationBits": [
+            "0x46487bf0",
+            "0x479ba162",
+            "0xc59635a7"
+          ],
+          "coordinateTile": [
+            "0x00000014",
+            "0x00000014"
+          ],
+          "locationPhysical": "0x00b2da1c",
+          "arrayReferenceOffsets": {
+            "+0x48": null,
+            "+0x38": null
+          },
+          "Level": {
+            "value": "19_20.LevelInfo0",
+            "physicalTag": "0x00b2d9f8",
+            "decodedBytes": "100501"
+          },
+          "StaticMesh": {
+            "value": "SSQ_dungeon_S.SSQ_Original.SSQ_coffin_set02",
+            "physicalTag": "0x00b2d9e9",
+            "decodedBytes": "2315f102"
+          },
+          "bDeleteMe": {
+            "value": true,
+            "physicalTag": "0x00b2d9f4",
+            "decodedBytes": "4e02d300"
+          },
+          "bPendingDelete": {
+            "value": true,
+            "physicalTag": "0x00b2da28",
+            "decodedBytes": "4c02d300"
+          }
+        },
+        {
+          "object": "19_20.StaticMeshActor1003",
+          "exportIndex": "0x00002ad2",
+          "locationBits": [
+            "0x466a5e96",
+            "0x47a3200e",
+            "0xc589757c"
+          ],
+          "coordinateTile": [
+            "0x00000014",
+            "0x00000014"
+          ],
+          "locationPhysical": "0x00b2daa6",
+          "arrayReferenceOffsets": {
+            "+0x48": null,
+            "+0x38": null
+          },
+          "Level": {
+            "value": "19_20.LevelInfo0",
+            "physicalTag": "0x00b2da82",
+            "decodedBytes": "100501"
+          },
+          "StaticMesh": {
+            "value": "SSQ_dungeon_S.SSQ_Original.SSQ_pillar_011",
+            "physicalTag": "0x00b2da73",
+            "decodedBytes": "2315e307"
+          },
+          "bDeleteMe": {
+            "value": true,
+            "physicalTag": "0x00b2da7e",
+            "decodedBytes": "4e02d300"
+          },
+          "bPendingDelete": {
+            "value": true,
+            "physicalTag": "0x00b2dab2",
+            "decodedBytes": "4c02d300"
+          }
+        },
+        {
+          "object": "19_20.StaticMeshActor454",
+          "exportIndex": "0x00002ad3",
+          "locationBits": [
+            "0x464882b6",
+            "0x479ba000",
+            "0xc593ec75"
+          ],
+          "coordinateTile": [
+            "0x00000014",
+            "0x00000014"
+          ],
+          "locationPhysical": "0x00b2db30",
+          "arrayReferenceOffsets": {
+            "+0x48": null,
+            "+0x38": null
+          },
+          "Level": {
+            "value": "19_20.LevelInfo0",
+            "physicalTag": "0x00b2db0c",
+            "decodedBytes": "100501"
+          },
+          "StaticMesh": {
+            "value": "SSQ_dungeon_S.SSQ_Original.SSQ_statue_Objset02",
+            "physicalTag": "0x00b2dafd",
+            "decodedBytes": "2315f202"
+          },
+          "bDeleteMe": {
+            "value": true,
+            "physicalTag": "0x00b2db08",
+            "decodedBytes": "4e02d300"
+          },
+          "bPendingDelete": {
+            "value": true,
+            "physicalTag": "0x00b2db3c",
+            "decodedBytes": "4c02d300"
+          }
+        },
+        {
+          "object": "19_20.StaticMeshActor304",
+          "exportIndex": "0x00002ad4",
+          "locationBits": [
+            "0x46488400",
+            "0x479ba000",
+            "0xc5928000"
+          ],
+          "coordinateTile": [
+            "0x00000014",
+            "0x00000014"
+          ],
+          "locationPhysical": "0x00b2dbba",
+          "arrayReferenceOffsets": {
+            "+0x48": null,
+            "+0x38": null
+          },
+          "Level": {
+            "value": "19_20.LevelInfo0",
+            "physicalTag": "0x00b2db96",
+            "decodedBytes": "100501"
+          },
+          "StaticMesh": {
+            "value": "SSQ_dungeon_S.SSQ_Original.SSQ_Room03",
+            "physicalTag": "0x00b2db87",
+            "decodedBytes": "2315f002"
+          },
+          "bDeleteMe": {
+            "value": true,
+            "physicalTag": "0x00b2db92",
+            "decodedBytes": "4e02d300"
+          },
+          "bPendingDelete": {
+            "value": true,
+            "physicalTag": "0x00b2dbc6",
+            "decodedBytes": "4c02d300"
+          }
+        },
+        {
+          "object": "19_20.StaticMeshActor307",
+          "exportIndex": "0x00002ad6",
+          "locationBits": [
+            "0x46488400",
+            "0x479ba000",
+            "0xc5928000"
+          ],
+          "coordinateTile": [
+            "0x00000014",
+            "0x00000014"
+          ],
+          "locationPhysical": "0x00b2dd00",
+          "arrayReferenceOffsets": {
+            "+0x48": null,
+            "+0x38": null
+          },
+          "Level": {
+            "value": "19_20.LevelInfo0",
+            "physicalTag": "0x00b2dcdc",
+            "decodedBytes": "100501"
+          },
+          "StaticMesh": {
+            "value": "SSQ_dungeon_S.SSQ_Original.SSQ_Room03_Top",
+            "physicalTag": "0x00b2dccd",
+            "decodedBytes": "2315f302"
+          },
+          "bDeleteMe": {
+            "value": true,
+            "physicalTag": "0x00b2dcd8",
+            "decodedBytes": "4e02d300"
+          },
+          "bPendingDelete": {
+            "value": true,
+            "physicalTag": "0x00b2dd0c",
+            "decodedBytes": "4c02d300"
+          }
+        },
+        {
+          "object": "19_20.StaticMeshActor449",
+          "exportIndex": "0x00002ad7",
+          "locationBits": [
+            "0x4653fe26",
+            "0x479e7017",
+            "0xc5933c75"
+          ],
+          "coordinateTile": [
+            "0x00000014",
+            "0x00000014"
+          ],
+          "locationPhysical": "0x00b2dd8a",
+          "arrayReferenceOffsets": {
+            "+0x48": null,
+            "+0x38": null
+          },
+          "Level": {
+            "value": "19_20.LevelInfo0",
+            "physicalTag": "0x00b2dd66",
+            "decodedBytes": "100501"
+          },
+          "StaticMesh": {
+            "value": "SSQ_dungeon_S.SSQ_Original.SSQ_statue_Objset01",
+            "physicalTag": "0x00b2dd57",
+            "decodedBytes": "2315ea04"
+          },
+          "bDeleteMe": {
+            "value": true,
+            "physicalTag": "0x00b2dd62",
+            "decodedBytes": "4e02d300"
+          },
+          "bPendingDelete": {
+            "value": true,
+            "physicalTag": "0x00b2ddb4",
+            "decodedBytes": "4c02d300"
+          }
+        },
+        {
+          "object": "19_20.StaticMeshActor382",
+          "exportIndex": "0x00002ad9",
+          "locationBits": [
+            "0x468080e0",
+            "0x479c2f79",
+            "0xc5963610"
+          ],
+          "coordinateTile": [
+            "0x00000014",
+            "0x00000014"
+          ],
+          "locationPhysical": "0x00b2df0f",
+          "arrayReferenceOffsets": {
+            "+0x48": null,
+            "+0x38": null
+          },
+          "Level": {
+            "value": "19_20.LevelInfo0",
+            "physicalTag": "0x00b2deeb",
+            "decodedBytes": "100501"
+          },
+          "StaticMesh": {
+            "value": "SSQ_dungeon_S.SSQ_Original.SSQ_coffin_set01",
+            "physicalTag": "0x00b2dedc",
+            "decodedBytes": "2315ee02"
+          },
+          "bDeleteMe": {
+            "value": true,
+            "physicalTag": "0x00b2dee7",
+            "decodedBytes": "4e02d300"
+          },
+          "bPendingDelete": {
+            "value": true,
+            "physicalTag": "0x00b2df1b",
+            "decodedBytes": "4c02d300"
+          }
+        },
+        {
+          "object": "19_20.StaticMeshActor2394",
+          "exportIndex": "0x00002ae1",
+          "locationBits": [
+            "0x4653fcfc",
+            "0x479e7020",
+            "0xc593a000"
+          ],
+          "coordinateTile": [
+            "0x00000014",
+            "0x00000014"
+          ],
+          "locationPhysical": "0x00b2e458",
+          "arrayReferenceOffsets": {
+            "+0x48": null,
+            "+0x38": null
+          },
+          "Level": {
+            "value": "19_20.LevelInfo0",
+            "physicalTag": "0x00b2e434",
+            "decodedBytes": "100501"
+          },
+          "StaticMesh": {
+            "value": "SSQ_dungeon_S.SSQ_Original.SSQ_Room01_Wall02",
+            "physicalTag": "0x00b2e425",
+            "decodedBytes": "2315d502"
+          },
+          "bDeleteMe": {
+            "value": true,
+            "physicalTag": "0x00b2e430",
+            "decodedBytes": "4e02d300"
+          },
+          "bPendingDelete": {
+            "value": true,
+            "physicalTag": "0x00b2e482",
+            "decodedBytes": "4c02d300"
+          }
+        },
+        {
+          "object": "19_20.StaticMeshActor2396",
+          "exportIndex": "0x00002ae2",
+          "locationBits": [
+            "0x4653fcfc",
+            "0x479e7020",
+            "0xc593a000"
+          ],
+          "coordinateTile": [
+            "0x00000014",
+            "0x00000014"
+          ],
+          "locationPhysical": "0x00b2e500",
+          "arrayReferenceOffsets": {
+            "+0x48": null,
+            "+0x38": null
+          },
+          "Level": {
+            "value": "19_20.LevelInfo0",
+            "physicalTag": "0x00b2e4dc",
+            "decodedBytes": "100501"
+          },
+          "StaticMesh": {
+            "value": "SSQ_dungeon_S.SSQ_Original.SSQ_Room01_Wall04",
+            "physicalTag": "0x00b2e4cd",
+            "decodedBytes": "2315e403"
+          },
+          "bDeleteMe": {
+            "value": true,
+            "physicalTag": "0x00b2e4d8",
+            "decodedBytes": "4e02d300"
+          },
+          "bPendingDelete": {
+            "value": true,
+            "physicalTag": "0x00b2e52a",
+            "decodedBytes": "4c02d300"
+          }
+        },
+        {
+          "object": "19_20.StaticMeshActor84",
+          "exportIndex": "0x00002ae3",
+          "locationBits": [
+            "0x4653fb60",
+            "0x479d8148",
+            "0xc5963676"
+          ],
+          "coordinateTile": [
+            "0x00000014",
+            "0x00000014"
+          ],
+          "locationPhysical": "0x00b2e5a8",
+          "arrayReferenceOffsets": {
+            "+0x48": null,
+            "+0x38": null
+          },
+          "Level": {
+            "value": "19_20.LevelInfo0",
+            "physicalTag": "0x00b2e584",
+            "decodedBytes": "100501"
+          },
+          "StaticMesh": {
+            "value": "SSQ_dungeon_S.SSQ_Original.SSQ_coffin_set",
+            "physicalTag": "0x00b2e575",
+            "decodedBytes": "2315d202"
+          },
+          "bDeleteMe": {
+            "value": true,
+            "physicalTag": "0x00b2e580",
+            "decodedBytes": "4e02d300"
+          },
+          "bPendingDelete": {
+            "value": true,
+            "physicalTag": "0x00b2e5d2",
+            "decodedBytes": "4c02d300"
+          }
+        },
+        {
+          "object": "19_20.StaticMeshActor2390",
+          "exportIndex": "0x00002ae4",
+          "locationBits": [
+            "0x4653fcfc",
+            "0x479e7020",
+            "0xc593a000"
+          ],
+          "coordinateTile": [
+            "0x00000014",
+            "0x00000014"
+          ],
+          "locationPhysical": "0x00b2e650",
+          "arrayReferenceOffsets": {
+            "+0x48": null,
+            "+0x38": null
+          },
+          "Level": {
+            "value": "19_20.LevelInfo0",
+            "physicalTag": "0x00b2e62c",
+            "decodedBytes": "100501"
+          },
+          "StaticMesh": {
+            "value": "SSQ_dungeon_S.SSQ_Original.SSQ_Room01_pillar01",
+            "physicalTag": "0x00b2e61d",
+            "decodedBytes": "2315ef04"
+          },
+          "bDeleteMe": {
+            "value": true,
+            "physicalTag": "0x00b2e628",
+            "decodedBytes": "4e02d300"
+          },
+          "bPendingDelete": {
+            "value": true,
+            "physicalTag": "0x00b2e67a",
+            "decodedBytes": "4c02d300"
+          }
+        },
+        {
+          "object": "19_20.StaticMeshActor2391",
+          "exportIndex": "0x00002ae5",
+          "locationBits": [
+            "0x4653fcfc",
+            "0x479e7020",
+            "0xc593a000"
+          ],
+          "coordinateTile": [
+            "0x00000014",
+            "0x00000014"
+          ],
+          "locationPhysical": "0x00b2e6f8",
+          "arrayReferenceOffsets": {
+            "+0x48": null,
+            "+0x38": null
+          },
+          "Level": {
+            "value": "19_20.LevelInfo0",
+            "physicalTag": "0x00b2e6d4",
+            "decodedBytes": "100501"
+          },
+          "StaticMesh": {
+            "value": "SSQ_dungeon_S.SSQ_Original.SSQ_Room01_pillar02",
+            "physicalTag": "0x00b2e6c5",
+            "decodedBytes": "2315ed04"
+          },
+          "bDeleteMe": {
+            "value": true,
+            "physicalTag": "0x00b2e6d0",
+            "decodedBytes": "4e02d300"
+          },
+          "bPendingDelete": {
+            "value": true,
+            "physicalTag": "0x00b2e722",
+            "decodedBytes": "4c02d300"
+          }
+        },
+        {
+          "object": "19_20.StaticMeshActor2389",
+          "exportIndex": "0x00002ae6",
+          "locationBits": [
+            "0x46643cfc",
+            "0x479e7020",
+            "0xc593a000"
+          ],
+          "coordinateTile": [
+            "0x00000014",
+            "0x00000014"
+          ],
+          "locationPhysical": "0x00b2e7a0",
+          "arrayReferenceOffsets": {
+            "+0x48": null,
+            "+0x38": null
+          },
+          "Level": {
+            "value": "19_20.LevelInfo0",
+            "physicalTag": "0x00b2e77c",
+            "decodedBytes": "100501"
+          },
+          "StaticMesh": {
+            "value": "SSQ_dungeon_S.SSQ_Original.SSQ_Room01_Gate",
+            "physicalTag": "0x00b2e76d",
+            "decodedBytes": "2315ce02"
+          },
+          "bDeleteMe": {
+            "value": true,
+            "physicalTag": "0x00b2e778",
+            "decodedBytes": "4e02d300"
+          },
+          "bPendingDelete": {
+            "value": true,
+            "physicalTag": "0x00b2e7ca",
+            "decodedBytes": "4c02d300"
+          }
+        },
+        {
+          "object": "19_20.StaticMeshActor2392",
+          "exportIndex": "0x00002ae7",
+          "locationBits": [
+            "0x4653fcfc",
+            "0x479e7020",
+            "0xc593a000"
+          ],
+          "coordinateTile": [
+            "0x00000014",
+            "0x00000014"
+          ],
+          "locationPhysical": "0x00b2e848",
+          "arrayReferenceOffsets": {
+            "+0x48": null,
+            "+0x38": null
+          },
+          "Level": {
+            "value": "19_20.LevelInfo0",
+            "physicalTag": "0x00b2e824",
+            "decodedBytes": "100501"
+          },
+          "StaticMesh": {
+            "value": "SSQ_dungeon_S.SSQ_Original.SSQ_Room01_Top",
+            "physicalTag": "0x00b2e815",
+            "decodedBytes": "2315ee04"
+          },
+          "bDeleteMe": {
+            "value": true,
+            "physicalTag": "0x00b2e820",
+            "decodedBytes": "4e02d300"
+          },
+          "bPendingDelete": {
+            "value": true,
+            "physicalTag": "0x00b2e872",
+            "decodedBytes": "4c02d300"
+          }
+        },
+        {
+          "object": "19_20.StaticMeshActor2393",
+          "exportIndex": "0x00002ae8",
+          "locationBits": [
+            "0x4653fcfc",
+            "0x479e7020",
+            "0xc593a000"
+          ],
+          "coordinateTile": [
+            "0x00000014",
+            "0x00000014"
+          ],
+          "locationPhysical": "0x00b2e8f0",
+          "arrayReferenceOffsets": {
+            "+0x48": null,
+            "+0x38": null
+          },
+          "Level": {
+            "value": "19_20.LevelInfo0",
+            "physicalTag": "0x00b2e8cc",
+            "decodedBytes": "100501"
+          },
+          "StaticMesh": {
+            "value": "SSQ_dungeon_S.SSQ_Original.SSQ_Room01_Wall01",
+            "physicalTag": "0x00b2e8bd",
+            "decodedBytes": "2315e603"
+          },
+          "bDeleteMe": {
+            "value": true,
+            "physicalTag": "0x00b2e8c8",
+            "decodedBytes": "4e02d300"
+          },
+          "bPendingDelete": {
+            "value": true,
+            "physicalTag": "0x00b2e91a",
+            "decodedBytes": "4c02d300"
+          }
+        },
+        {
+          "object": "19_20.StaticMeshActor2397",
+          "exportIndex": "0x00002ae9",
+          "locationBits": [
+            "0x4653fcfc",
+            "0x479e7020",
+            "0xc593a000"
+          ],
+          "coordinateTile": [
+            "0x00000014",
+            "0x00000014"
+          ],
+          "locationPhysical": "0x00b2e998",
+          "arrayReferenceOffsets": {
+            "+0x48": null,
+            "+0x38": null
+          },
+          "Level": {
+            "value": "19_20.LevelInfo0",
+            "physicalTag": "0x00b2e974",
+            "decodedBytes": "100501"
+          },
+          "StaticMesh": {
+            "value": "SSQ_dungeon_S.SSQ_Original.SSQ_Room01_Wall05",
+            "physicalTag": "0x00b2e965",
+            "decodedBytes": "2315d602"
+          },
+          "bDeleteMe": {
+            "value": true,
+            "physicalTag": "0x00b2e970",
+            "decodedBytes": "4e02d300"
+          },
+          "bPendingDelete": {
+            "value": true,
+            "physicalTag": "0x00b2e9c2",
+            "decodedBytes": "4c02d300"
+          }
+        },
+        {
+          "object": "19_20.StaticMeshActor2395",
+          "exportIndex": "0x00002aea",
+          "locationBits": [
+            "0x4653fcfc",
+            "0x479e7020",
+            "0xc593a000"
+          ],
+          "coordinateTile": [
+            "0x00000014",
+            "0x00000014"
+          ],
+          "locationPhysical": "0x00b2ea40",
+          "arrayReferenceOffsets": {
+            "+0x48": null,
+            "+0x38": null
+          },
+          "Level": {
+            "value": "19_20.LevelInfo0",
+            "physicalTag": "0x00b2ea1c",
+            "decodedBytes": "100501"
+          },
+          "StaticMesh": {
+            "value": "SSQ_dungeon_S.SSQ_Original.SSQ_Room01_Wall03",
+            "physicalTag": "0x00b2ea0d",
+            "decodedBytes": "2315cf02"
+          },
+          "bDeleteMe": {
+            "value": true,
+            "physicalTag": "0x00b2ea18",
+            "decodedBytes": "4e02d300"
+          },
+          "bPendingDelete": {
+            "value": true,
+            "physicalTag": "0x00b2ea6a",
+            "decodedBytes": "4c02d300"
+          }
+        },
+        {
+          "object": "19_20.StaticMeshActor1015",
+          "exportIndex": "0x00002aeb",
+          "locationBits": [
+            "0x467cfc00",
+            "0x479c3000",
+            "0xc5928000"
+          ],
+          "coordinateTile": [
+            "0x00000014",
+            "0x00000014"
+          ],
+          "locationPhysical": "0x00b2eae8",
+          "arrayReferenceOffsets": {
+            "+0x48": null,
+            "+0x38": null
+          },
+          "Level": {
+            "value": "19_20.LevelInfo0",
+            "physicalTag": "0x00b2eac4",
+            "decodedBytes": "100501"
+          },
+          "StaticMesh": {
+            "value": "SSQ_dungeon_S.SSQ_Original.SSQ_Room02_wall01",
+            "physicalTag": "0x00b2eab5",
+            "decodedBytes": "2315c902"
+          },
+          "bDeleteMe": {
+            "value": true,
+            "physicalTag": "0x00b2eac0",
+            "decodedBytes": "4e02d300"
+          },
+          "bPendingDelete": {
+            "value": true,
+            "physicalTag": "0x00b2eaf4",
+            "decodedBytes": "4c02d300"
+          }
+        },
+        {
+          "object": "19_20.StaticMeshActor1012",
+          "exportIndex": "0x00002aec",
+          "locationBits": [
+            "0x467cfc00",
+            "0x479da800",
+            "0xc5928000"
+          ],
+          "coordinateTile": [
+            "0x00000014",
+            "0x00000014"
+          ],
+          "locationPhysical": "0x00b2eb72",
+          "arrayReferenceOffsets": {
+            "+0x48": null,
+            "+0x38": null
+          },
+          "Level": {
+            "value": "19_20.LevelInfo0",
+            "physicalTag": "0x00b2eb4e",
+            "decodedBytes": "100501"
+          },
+          "StaticMesh": {
+            "value": "SSQ_dungeon_S.SSQ_Original.SSQ_Room02_Gate",
+            "physicalTag": "0x00b2eb3f",
+            "decodedBytes": "2315ec01"
+          },
+          "bDeleteMe": {
+            "value": true,
+            "physicalTag": "0x00b2eb4a",
+            "decodedBytes": "4e02d300"
+          },
+          "bPendingDelete": {
+            "value": true,
+            "physicalTag": "0x00b2eb7e",
+            "decodedBytes": "4c02d300"
+          }
+        },
+        {
+          "object": "19_20.StaticMeshActor1013",
+          "exportIndex": "0x00002aed",
+          "locationBits": [
+            "0x467cfc00",
+            "0x479c3000",
+            "0xc5928000"
+          ],
+          "coordinateTile": [
+            "0x00000014",
+            "0x00000014"
+          ],
+          "locationPhysical": "0x00b2ebfc",
+          "arrayReferenceOffsets": {
+            "+0x48": null,
+            "+0x38": null
+          },
+          "Level": {
+            "value": "19_20.LevelInfo0",
+            "physicalTag": "0x00b2ebd8",
+            "decodedBytes": "100501"
+          },
+          "StaticMesh": {
+            "value": "SSQ_dungeon_S.SSQ_Original.SSQ_Room02_pillar",
+            "physicalTag": "0x00b2ebc9",
+            "decodedBytes": "2315ed01"
+          },
+          "bDeleteMe": {
+            "value": true,
+            "physicalTag": "0x00b2ebd4",
+            "decodedBytes": "4e02d300"
+          },
+          "bPendingDelete": {
+            "value": true,
+            "physicalTag": "0x00b2ec08",
+            "decodedBytes": "4c02d300"
+          }
+        },
+        {
+          "object": "19_20.StaticMeshActor1014",
+          "exportIndex": "0x00002aee",
+          "locationBits": [
+            "0x467cfc00",
+            "0x479c3000",
+            "0xc5928000"
+          ],
+          "coordinateTile": [
+            "0x00000014",
+            "0x00000014"
+          ],
+          "locationPhysical": "0x00b2ec86",
+          "arrayReferenceOffsets": {
+            "+0x48": null,
+            "+0x38": null
+          },
+          "Level": {
+            "value": "19_20.LevelInfo0",
+            "physicalTag": "0x00b2ec62",
+            "decodedBytes": "100501"
+          },
+          "StaticMesh": {
+            "value": "SSQ_dungeon_S.SSQ_Original.SSQ_Room02_Top",
+            "physicalTag": "0x00b2ec53",
+            "decodedBytes": "2315c404"
+          },
+          "bDeleteMe": {
+            "value": true,
+            "physicalTag": "0x00b2ec5e",
+            "decodedBytes": "4e02d300"
+          },
+          "bPendingDelete": {
+            "value": true,
+            "physicalTag": "0x00b2ec92",
+            "decodedBytes": "4c02d300"
+          }
+        },
+        {
+          "object": "19_20.StaticMeshActor1016",
+          "exportIndex": "0x00002aef",
+          "locationBits": [
+            "0x467cfc00",
+            "0x479c3008",
+            "0xc5927ffc"
+          ],
+          "coordinateTile": [
+            "0x00000014",
+            "0x00000014"
+          ],
+          "locationPhysical": "0x00b2ed10",
+          "arrayReferenceOffsets": {
+            "+0x48": null,
+            "+0x38": null
+          },
+          "Level": {
+            "value": "19_20.LevelInfo0",
+            "physicalTag": "0x00b2ecec",
+            "decodedBytes": "100501"
+          },
+          "StaticMesh": {
+            "value": "SSQ_dungeon_S.SSQ_Original.SSQ_Room02_wall02",
+            "physicalTag": "0x00b2ecdd",
+            "decodedBytes": "2315c702"
+          },
+          "bDeleteMe": {
+            "value": true,
+            "physicalTag": "0x00b2ece8",
+            "decodedBytes": "4e02d300"
+          },
+          "bPendingDelete": {
+            "value": true,
+            "physicalTag": "0x00b2ed4a",
+            "decodedBytes": "4c02d300"
+          }
+        },
+        {
+          "object": "19_20.StaticMeshActor1017",
+          "exportIndex": "0x00002af0",
+          "locationBits": [
+            "0x467cfc00",
+            "0x479c3000",
+            "0xc5928000"
+          ],
+          "coordinateTile": [
+            "0x00000014",
+            "0x00000014"
+          ],
+          "locationPhysical": "0x00b2edc8",
+          "arrayReferenceOffsets": {
+            "+0x48": null,
+            "+0x38": null
+          },
+          "Level": {
+            "value": "19_20.LevelInfo0",
+            "physicalTag": "0x00b2eda4",
+            "decodedBytes": "100501"
+          },
+          "StaticMesh": {
+            "value": "SSQ_dungeon_S.SSQ_Original.SSQ_Room02_wall03",
+            "physicalTag": "0x00b2ed95",
+            "decodedBytes": "2315ed02"
+          },
+          "bDeleteMe": {
+            "value": true,
+            "physicalTag": "0x00b2eda0",
+            "decodedBytes": "4e02d300"
+          },
+          "bPendingDelete": {
+            "value": true,
+            "physicalTag": "0x00b2edd4",
+            "decodedBytes": "4c02d300"
+          }
+        }
+      ]
+    },
+    "16_25": {
+      "arraySpans": {
+        "+0x48": {
+          "physicalStart": "0x000e16f7",
+          "physicalEndExclusive": "0x000e227d",
+          "entries": "0x000005bf",
+          "capacityField": "0x000005bf"
+        },
+        "+0x38": {
+          "physicalStart": "0x000e227d",
+          "physicalEndExclusive": "0x000e28e4",
+          "entries": "0x00000340",
+          "capacityField": "0x00000340"
+        }
+      },
+      "outliers": [
+        {
+          "object": "16_25.StaticMeshActor442",
+          "exportIndex": "0x000001fb",
+          "locationBits": [
+            "0xc6b45e00",
+            "0x473877b9",
+            "0xc4457f1f"
+          ],
+          "coordinateTile": [
+            "0x00000013",
+            "0x00000013"
+          ],
+          "locationPhysical": "0x000ee1dd",
+          "arrayReferenceOffsets": {
+            "+0x48": null,
+            "+0x38": "0x000e2852"
+          },
+          "Level": {
+            "value": "16_25.LevelInfo0",
+            "physicalTag": "0x000ee1bd",
+            "decodedBytes": "1a0502"
+          },
+          "StaticMesh": {
+            "value": "field_deco_S.corpse.skeleton05",
+            "physicalTag": "0x000ee1b6",
+            "decodedBytes": "2015e404"
+          }
+        }
+      ]
+    }
+  },
+  "staticMeshDefaults": {
+    "class": "Engine.StaticMeshActor",
+    "flags": {
+      "bStatic": true,
+      "bCollideActors": true,
+      "bBlockActors": true,
+      "bBlockPlayers": true,
+      "bWorldGeometry": true
+    },
+    "defaultsSpan": {
+      "path": "system/Engine.u",
+      "fileOffset": 203699,
+      "decodedOffset": 203671,
+      "sizeBytes": 54,
+      "rawHex": "c7877fac89ada49b7facf6ab7facefbd7facf3af7fac9d88acac2c939e88acac2c93927facfcaf7face3af7facd4a87facc8ae7facac",
+      "decodedHex": "6b2bd30025010837d3005a07d3004311d3005f03d30031240000803f32240000803f3ed3005003d3004f03d3007804d3006402d30000"
+    }
+  },
+  "nativeCases": {
+    "declaredHandles": {
+      "authorLevel": "0x30104000",
+      "originLevel": "0x30108000",
+      "authorHash": "0x30118000",
+      "actor": "0x3010c000"
+    },
+    "candidateSubmittedTo": "0x30118000",
+    "onlineWorldStaticSlotCases": [
+      {
+        "cache": "0x30104000",
+        "slot": "0x30104000",
+        "originTableEntry": "0x30108000",
+        "endVA": "0x10687d5c",
+        "passesOwnershipChecks": false
+      },
+      {
+        "cache": "0x30108000",
+        "slot": "0x30104000",
+        "originTableEntry": "0x30108000",
+        "endVA": "0x10687d5c",
+        "passesOwnershipChecks": false
+      },
+      {
+        "cache": "0x30108000",
+        "slot": "0x30108000",
+        "originTableEntry": "0x30108000",
+        "endVA": "0x10687dcf",
+        "passesOwnershipChecks": true
+      }
+    ],
+    "control": "The third case supplies the origin as render slot. It tests the gate only."
+  },
+  "pins": {
+    "registerAuthored": {
+      "start": "0x105cde85",
+      "endExclusive": "0x105cdeb6",
+      "bytes": "0x00000031",
+      "sha256": "cbb957523cc5aed3fd84c2d531bcd86be0a1c400370f3905a6ab4cf432675eea"
+    },
+    "octree": {
+      "start": "0x10602af0",
+      "endExclusive": "0x10602d71",
+      "bytes": "0x00000281",
+      "sha256": "59ccaea4257abd7ae01f432fc0955995c26775bc59da56819808106902786509"
+    },
+    "staticLeaves": {
+      "start": "0x105cf44f",
+      "endExclusive": "0x105cf4a3",
+      "bytes": "0x00000054",
+      "sha256": "7bdb7270cb1ae2cd0deecd0d6dd987d1cebbada979da240d4ea69062385a6b0e"
+    },
+    "leafEnumeration": {
+      "start": "0x10688950",
+      "endExclusive": "0x106889dd",
+      "bytes": "0x0000008d",
+      "sha256": "cc3cf7e1d2d5324721b2d6e5f27e5490084b6a048f4e5b101114f9d5e2176b2f"
+    },
+    "staticDrawGate": {
+      "start": "0x10687d37",
+      "endExclusive": "0x10687dcf",
+      "bytes": "0x00000098",
+      "sha256": "19fd9c4e0ace4b481450878affe484e8cb1feca54b12eb4f136a75da297b0a81"
+    },
+    "drawRootQuery": {
+      "start": "0x1035d6e0",
+      "endExclusive": "0x1035d6e3",
+      "bytes": "0x00000003",
+      "sha256": "4bc724f3b1d0caf4fe369c18cba3102e6c4ea057f63fe1587e3973134a7f755e"
+    },
+    "dynamicBucket": {
+      "start": "0x1068d120",
+      "endExclusive": "0x1068d45e",
+      "bytes": "0x0000033e",
+      "sha256": "19350d07c6d565735dc147b8c528b856288a262543d3db0fe821c987010c245a"
+    },
+    "bboxLimits": {
+      "start": "0x108d6a2c",
+      "endExclusive": "0x108d6a34",
+      "bytes": "0x00000008",
+      "sha256": "568ac7aeb2b9375252c86ba8026a427c90aaecfa9e487819bba778385e4b5c3a"
+    }
+  },
+  "scope": "All cross-tile StaticMeshActor exports in 19_20 carrying Location; one positive placed control in 16_25. Eligibility for normal online root drawing and collision registration. No observed pixels or physical contact."
+}

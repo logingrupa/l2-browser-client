@@ -6,7 +6,7 @@ import type { NativeWindowMinimapSource, NativeWindowTextureResolution } from ".
 import { placeNativeWindowElement } from "./nativeWindowPlacement";
 import { showTextureImage, type TextureImageState } from "./nativeTextureImageElement";
 import { renderNewRadarTextureMap, type RadarZoneNameState } from "./newRadarTextureMap";
-import { sampleRadarZoneName, zoneSamplerTile, type ZoneKeyMipLoad } from "./radarZoneName";
+import { radarZoneTile, sampleRadarZoneName, type ZoneKeyMipLoad } from "./radarZoneName";
 import { planWorldMapView, worldMapViewOriginPresentationReason, type WorldMapPiecePlacement } from "./worldMapView";
 
 export const minimapControlType = "MinimapCtrl";
@@ -118,8 +118,8 @@ export function renderMinimapControl(element: HTMLElement, initialControlSize: M
     return { status: "loading" };
   };
 
-  const sampleZoneName = (route: NativeMinimapRoute, tileMinimaps: ReadonlyMap<string, NativeTileMinimap>, sourcePosition: SourcePosition): RadarZoneNameState => {
-    const tileId = zoneSamplerTile(route.zoneSampler, sourcePosition).tileId;
+  const sampleZoneName = (route: NativeMinimapRoute, tileMinimaps: ReadonlyMap<string, NativeTileMinimap>, sourcePosition: SourcePosition): RadarZoneNameState | { readonly status: "unchanged" } => {
+    const tileId = radarZoneTile(sourcePosition).tileId;
     const minimap = tileMinimaps.get(tileId);
     if (minimap === undefined) return { status: "gap", reason: tileMinimapNotInCatalogReason };
     zoneGaps = minimap.gaps.map(gap => gap.reason);
@@ -140,6 +140,7 @@ export function renderMinimapControl(element: HTMLElement, initialControlSize: M
   const drawZoneName = (route: NativeMinimapRoute, tileMinimaps: ReadonlyMap<string, NativeTileMinimap>, sourcePosition: SourcePosition): void => {
     zoneGaps = [];
     const zoneName = sampleZoneName(route, tileMinimaps, sourcePosition);
+    if (zoneName.status === "unchanged") return;
     if (zoneName.status === "gap") zoneGaps = [...zoneGaps, zoneName.reason];
     showZoneName(zoneName.status === "named" ? zoneName.zoneName : null);
     newRadarTextureMap?.show(zoneName, route.radar, textureImage);

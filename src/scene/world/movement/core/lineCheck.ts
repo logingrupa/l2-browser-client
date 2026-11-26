@@ -34,7 +34,7 @@ export function traceCollisionWorld(world: CollisionWorld, sweep: CollisionSweep
   if (traceLength === 0) return null;
   const zeroExtent = isZeroExtent(sweep.extent);
   let best: WorldSweepHit | null = null;
-  for (const resident of residentPrimitives(world, surroundings, rules)) {
+  for (const resident of residentPrimitives(world, surroundings, rules, "line")) {
     const hit = resident.trace(sweep);
     if (hit === null) continue;
     const time = hitTimeAfterBackoff(zeroExtent ? resident.rayBackoff : resident.boxBackoff, hit.time, traceLength);

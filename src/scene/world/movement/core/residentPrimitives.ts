@@ -2,7 +2,7 @@ import type { Vector3 } from "../../../../shared/math/vector3";
 import { solidTreeOverlapsBox, tileSolidCollisionTree, traceSolidTree } from "./bspCollisionTrace";
 import type { CollisionCell, CollisionTile } from "./collisionCell";
 import type { CollisionHitSource, CollisionPrimitive, CollisionSurroundings, CollisionSweep, PrimitiveSweepHit } from "./collisionTrace";
-import type { CollisionWorld } from "./collisionWorld";
+import { levelScopeTileIds, type CollisionWorld } from "./collisionWorld";
 import { cylinderOverlapsBox, traceCylinder } from "./cylinderTrace";
 import type { CollisionBackoffRule, MovementNativeRules } from "./movementRules";
 import { staticMeshOverlapsBox, traceStaticMesh } from "./staticMeshTrace";
@@ -12,6 +12,8 @@ import { traceVolume, volumeOverlapsBox } from "./volumeTrace";
 export interface LocatedSweepHit extends PrimitiveSweepHit {
   readonly primitive: CollisionPrimitive;
 }
+
+export type ResidentTraceCoverage = "line" | "point";
 
 export interface ResidentPrimitive {
   readonly source: CollisionHitSource;
@@ -114,13 +116,23 @@ function moverPrimitives(cell: CollisionCell, surroundings: CollisionSurrounding
   });
 }
 
-function cellPrimitives(cell: CollisionCell, surroundings: CollisionSurroundings, rules: MovementNativeRules): ResidentPrimitive[] {
+function cellPrimitives(cell: CollisionCell, surroundings: CollisionSurroundings, rules: MovementNativeRules, levelTraced: boolean): ResidentPrimitive[] {
   const fixedPrimitives = cellFixedPrimitives(cell, rules);
+  if (!levelTraced) return [...fixedPrimitives.terrain];
   return [...fixedPrimitives.placements, ...moverPrimitives(cell, surroundings, rules), ...fixedPrimitives.terrain];
 }
 
-export function residentPrimitives(world: CollisionWorld, surroundings: CollisionSurroundings, rules: MovementNativeRules): ResidentPrimitive[] {
-  const tiles = world.residentTiles().flatMap(tile => tileFixedPrimitives(tile, rules));
+function tracedLevelTileIds(world: CollisionWorld, coverage: ResidentTraceCoverage): ReadonlySet<string> | null {
+  const scope = world.levelScope();
+  if (scope === null) return null;
+  return coverage === "line" ? levelScopeTileIds(scope) : new Set([scope.ownerTileId]);
+}
+
+export function residentPrimitives(world: CollisionWorld, surroundings: CollisionSurroundings, rules: MovementNativeRules,
+  coverage: ResidentTraceCoverage): ResidentPrimitive[] {
+  const tracedTileIds = tracedLevelTileIds(world, coverage);
+  const levelTraced = (tileId: string) => tracedTileIds === null || tracedTileIds.has(tileId);
+  const tiles = world.residentTiles().filter(tile => levelTraced(tile.tileId)).flatMap(tile => tileFixedPrimitives(tile, rules));
   const pawns = (surroundings.pawns ?? []).map((pawn, pawnIndex): ResidentPrimitive => {
     const primitive: CollisionPrimitive = { kind: "pawn", pawnIndex };
     return {
@@ -129,5 +141,5 @@ export function residentPrimitives(world: CollisionWorld, surroundings: Collisio
       overlappedBy: (centre, extent) => cylinderOverlapsBox(pawn, centre, extent) ? primitive : null,
     };
   });
-  return [...tiles, ...world.residentCells().flatMap(cell => cellPrimitives(cell, surroundings, rules)), ...pawns];
+  return [...tiles, ...world.residentCells().flatMap(cell => cellPrimitives(cell, surroundings, rules, levelTraced(cell.tileId))), ...pawns];
 }

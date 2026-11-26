@@ -1,0 +1,14 @@
+{
+ "packet": "REA DB-28 seamless-edges-db28",
+ "delivery": "C:/laragon/l2b-orchestration/rea-in/20261113-roadmap/seamless-edges-db28",
+ "commit": "a389d400c73e68d5615efbd57a635a944a44df08",
+ "manifest": "seamless-edges-db28-a389d400-manifest.json",
+ "manifestSha256": "b79ddbceda9db222486e152e06cea46c8c3afd52061ff67e21f1900483aab002",
+ "files": {
+  "streaming.json": "91619ff409acf64320ac27c5d11f846dc3dc608edd796f0118cdfb01857315dc",
+  "movement.json": "94556d0c3622969426bfe3d595a5434836b6d73b19aa45d4a68ef614804f6895",
+  "radar.json": "ddf064c250b506d8bd5286b3a40c8a7de7e7da0744c62ba166d4377fa7ab5c31",
+  "actors.json": "17412d3b754a0dc4bbeb527873af7de004250f8a9c7b4c532381a1dadc7a4f6c"
+ },
+ "copied": "verbatim REA files; no store read and no exporter"
+}

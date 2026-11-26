@@ -1,16 +1,22 @@
+import type { Observer } from "@babylonjs/core/Misc/observable";
 import type { Scene } from "@babylonjs/core/scene";
-import { sourceDistanceToWorld } from "../../world/sourceFrame";
+import { seamlessTileIdOf } from "../../shared/seamlessMapIndex";
+import { sourceDistanceToWorld, worldPositionToSource } from "../../world/sourceFrame";
 import { nativeMeshBounds, type NativeSection, type NativeWorldSceneInspection } from "./loadNativeSection";
 import type { NativeTileSectionView } from "./loadNativeTileChunks";
 import { createTileModelTemplates, loadResidencyChunk, type LoadedTileResidencyChunk, type TileModelTemplates } from "./loadResidencyChunk";
 import type { CollisionCellContext } from "./movement/collisionCellContext";
 import { anchorOnChunkFloor, authoredAnchorPosition, collisionFloorBelow, describeTerrainChunks, tileSpawnAnchor } from "./nativeTileChunkContents";
-import { createNativeTileChunkResidency, type NativeTileChunkResidency, type ResidencyChunk, type ResidentChunk } from "./nativeTileChunkResidency";
+import {
+  createNativeTileChunkResidency, type NativeTileChunkResidency, type NativeTileChunkResidencyInspection, type ResidentChunk,
+} from "./nativeTileChunkResidency";
 import { describeNativeTileGapRow } from "./nativeTileChunkManifest";
-import { readCatalogTileIds, readResidencyTile, type ResidencyTile } from "./nativeTileResidencyTiles";
+import { readResidencyTile, type ResidencyTile } from "./nativeTileResidencyTiles";
 import { inspectNativeTileSection } from "./nativeTileSectionInspection";
+import type { SeamlessHorizontalPosition } from "./seamlessLevelAnchor";
+import { createSeamlessLevelSet, type SeamlessLevelSet, type SeamlessLevelSetInspection } from "./seamlessLevelSet";
 import { createStreamedTileSystems, type StreamedTileSystems, type StreamedTileSystemsInspection } from "./streamedTileSystems";
-import { neighbouringTileIds, residencyDrawLimitRules, worldResidencySettingsForChunkEdge } from "./worldResidencyRing";
+import { residencyDrawLimitRules, worldResidencySettingsForChunkEdge } from "./worldResidencyRing";
 
 export interface StreamedTileInspection {
   readonly tileId: string;
@@ -19,26 +25,36 @@ export interface StreamedTileInspection {
   readonly systems: StreamedTileSystemsInspection | null;
 }
 
+export interface StreamedResidencyInspection extends NativeTileChunkResidencyInspection {
+  readonly focusTileId: string;
+  readonly levelSet: SeamlessLevelSetInspection;
+}
+
 const disposedDuringLoading = () => new Error("Native tile was disposed during loading.");
 const failureText = (error: unknown) => error instanceof Error ? error.message : String(error);
+const tileAbsentFromCatalogReason = "native-tile-absent-from-catalog";
 
 function residentMeshes(resident: readonly ResidentChunk<LoadedTileResidencyChunk>[]) {
   return resident.flatMap(({ loaded }) => [...loaded.terrainMeshes, ...(loaded.bspChunk?.meshes ?? []), ...loaded.instances.flatMap(instance => instance.root.getChildMeshes())]);
 }
 
+const terrainLocationOf = (tile: ResidencyTile): SeamlessHorizontalPosition => ({ x: tile.grid.locationX, y: tile.grid.locationY });
+
 export async function streamNativeTileChunks(scene: Scene, signal: AbortSignal, tileId: string, context: CollisionCellContext): Promise<NativeSection | null> {
   const lifetime = new AbortController();
   const tileReads = new Map<string, Promise<ResidencyTile | null>>(), tiles = new Map<string, ResidencyTile>(), tileGaps = new Map<string, string>();
-  const templatesByTile = new Map<string, TileModelTemplates>(), tilesWithKnownNeighbours = new Set<string>();
+  const templatesByTile = new Map<string, TileModelTemplates>(), readsInFlight = new Set<string>(), failedTileIds = new Set<string>();
   let residency: NativeTileChunkResidency<LoadedTileResidencyChunk> | null = null, stopChunkEvents: (() => void) | null = null;
-  let tileSystems: StreamedTileSystems | null = null, disposed = false;
+  let tileSystems: StreamedTileSystems | null = null, levelObserver: Observer<Scene> | null = null, disposed = false;
   const dispose = () => {
     if (disposed) return;
     disposed = true; lifetime.abort(); signal.removeEventListener("abort", dispose);
     scene.onDisposeObservable.remove(observer);
+    if (levelObserver !== null) scene.onBeforeRenderObservable.remove(levelObserver);
     stopChunkEvents?.();
     tileSystems?.dispose();
     residency?.dispose();
+    context.world.setLevelScope(null);
     for (const templates of templatesByTile.values()) templates.dispose();
   };
   const observer = scene.onDisposeObservable.addOnce(dispose);
@@ -51,7 +67,11 @@ export async function streamNativeTileChunks(scene: Scene, signal: AbortSignal, 
   const readTileOnce = (residencyTileId: string) => {
     let read = tileReads.get(residencyTileId);
     if (read === undefined) {
-      read = readResidencyTile(residencyTileId, lifetime.signal).then(tile => { if (tile !== null) tiles.set(residencyTileId, tile); return tile; });
+      read = readResidencyTile(residencyTileId, lifetime.signal).then(tile => {
+        if (tile !== null) tiles.set(residencyTileId, tile);
+        if (tile?.ownershipGap) tileGaps.set(residencyTileId, tile.ownershipGap);
+        return tile;
+      });
       tileReads.set(residencyTileId, read);
     }
     return read;
@@ -59,47 +79,70 @@ export async function streamNativeTileChunks(scene: Scene, signal: AbortSignal, 
   try {
     const selected = await readTileOnce(tileId);
     if (selected === null) { dispose(); return null; }
-    const catalogTileIds = await readCatalogTileIds(lifetime.signal);
-    const chunksOfNeighbours = async (centreTileId: string): Promise<ResidencyChunk[]> => {
-      if (tilesWithKnownNeighbours.has(centreTileId)) return [];
-      tilesWithKnownNeighbours.add(centreTileId);
-      const neighbourIds = neighbouringTileIds(centreTileId).filter(neighbourId => catalogTileIds.has(neighbourId));
-      const reads = await Promise.all(neighbourIds.map(async neighbourId => {
-        try { return await readTileOnce(neighbourId); }
-        catch (error) {
-          lifetime.signal.throwIfAborted();
-          tileGaps.set(neighbourId, failureText(error));
-          return null;
-        }
-      }));
-      return reads.flatMap(tile => tile?.residencyChunks ?? []);
+    const [authoredX, authoredY] = selected.manifest.anchor.location;
+    const levelSet: SeamlessLevelSet = createSeamlessLevelSet({ mainTileId: tileId, mainTerrainLocation: terrainLocationOf(selected) });
+    const focusSource = (): SeamlessHorizontalPosition => {
+      const focus = context.focusPosition();
+      return focus === null ? { x: authoredX, y: authoredY } : worldPositionToSource(focus);
     };
-    const initialNeighbourChunks = await chunksOfNeighbours(tileId);
+    const admittedChunks = () => [...levelSet.admittedTileIds()].sort().flatMap(admittedTileId => tiles.get(admittedTileId)?.residencyChunks ?? []);
+    const admittedReadKey = () => [...levelSet.admittedTileIds()].filter(admittedTileId => tiles.has(admittedTileId)).sort().join("|");
+    const publishLevelScope = () => context.world.setLevelScope({ ownerTileId: tileId, attachedTileIds: levelSet.attachedTileIds() });
+    let publishedAdmittedKey: string | null = null;
+    const publishAdmitted = () => {
+      const nextKey = admittedReadKey();
+      if (residency === null || nextKey === publishedAdmittedKey) return;
+      publishedAdmittedKey = nextKey;
+      publishLevelScope();
+      residency.setChunks(admittedChunks());
+    };
+    const readRequestedTile = async (requestedTileId: string) => {
+      readsInFlight.add(requestedTileId);
+      try {
+        const tile = await readTileOnce(requestedTileId);
+        if (disposed) return;
+        if (tile === null) { tileGaps.set(requestedTileId, tileAbsentFromCatalogReason); failedTileIds.add(requestedTileId); levelSet.tileFailed(requestedTileId); }
+        else levelSet.tileReady(requestedTileId, terrainLocationOf(tile));
+      } catch (error) {
+        if (disposed) return;
+        tileGaps.set(requestedTileId, failureText(error));
+        failedTileIds.add(requestedTileId);
+        levelSet.tileFailed(requestedTileId);
+      } finally {
+        readsInFlight.delete(requestedTileId);
+      }
+      publishAdmitted();
+    };
+    const readNewRequests = () => levelSet.requestedTileIds()
+      .filter(requestedTileId => !readsInFlight.has(requestedTileId) && !failedTileIds.has(requestedTileId)).map(readRequestedTile);
+    levelSet.advance(focusSource());
+    await Promise.all(readNewRequests());
     const authoredAnchor = authoredAnchorPosition(selected.manifest);
     const residencySettings = worldResidencySettingsForChunkEdge(sourceDistanceToWorld(selected.grid.chunkEdgeSourceUnits));
     const activeTileSystems = createStreamedTileSystems({ scene, selectedTileId: tileId, signal: lifetime.signal, drawLimitRules: residencyDrawLimitRules(residencySettings),
       manifestOf: systemsTileId => tiles.get(systemsTileId)!.manifest, isDisposed: () => disposed || scene.isDisposed });
     tileSystems = activeTileSystems;
+    publishLevelScope();
+    publishedAdmittedKey = admittedReadKey();
     const activeResidency = createNativeTileChunkResidency<LoadedTileResidencyChunk>({
       scene, collisionWorld: context.world, settings: residencySettings,
-      chunks: [...selected.residencyChunks, ...initialNeighbourChunks], initialFocus: { x: authoredAnchor.x, y: authoredAnchor.y, z: authoredAnchor.z },
+      chunks: admittedChunks(), initialFocus: { x: authoredAnchor.x, y: authoredAnchor.y, z: authoredAnchor.z },
       focusPosition: () => context.focusPosition(),
       loadChunk: (chunk, chunkSignal) => loadResidencyChunk(scene, tiles.get(chunk.tileId)!, templatesFor(chunk.tileId), chunk, chunkSignal),
-      onFocusChunks: focusChunks => {
-        for (const focusTileId of new Set(focusChunks.map(chunk => chunk.tileId))) {
-          chunksOfNeighbours(focusTileId).then(chunks => { if (!disposed && chunks.length > 0) activeResidency.addChunks(chunks); },
-            (error: unknown) => { if (!disposed) tileGaps.set(focusTileId, failureText(error)); });
-        }
-      },
     });
     residency = activeResidency;
+    levelObserver = scene.onBeforeRenderObservable.add(() => {
+      levelSet.advance(focusSource());
+      readNewRequests();
+      publishAdmitted();
+    });
     stopChunkEvents = activeResidency.subscribeChunkEvents(activeTileSystems);
     await activeResidency.ready();
     if (disposed || scene.isDisposed) throw disposedDuringLoading();
     const startupResident = activeResidency.residentChunks();
     const selectedResident = startupResident.filter(({ chunk }) => chunk.tileId === tileId);
     const startupExtent = nativeMeshBounds(startupResident.flatMap(({ loaded }) => loaded.terrainMeshes));
-    const placement = anchorOnChunkFloor(startupResident.map(({ chunk, loaded }) => ({ ...chunk, terrain: loaded.terrain })), authoredAnchor,
+    const placement = anchorOnChunkFloor(startupResident.map(({ chunk, loaded }) => ({ ...chunk, terrain: loaded.terrain })), selected.manifest, authoredAnchor,
       authored => collisionFloorBelow(context.world, authored, startupExtent.minimum.y));
     const anchorTerrain = placement.chunk.terrain;
     if (anchorTerrain === null) throw new Error(`Native tile anchor chunk ${placement.chunk.cellId} has no loaded terrain.`);
@@ -118,15 +161,19 @@ export async function streamNativeTileChunks(scene: Scene, signal: AbortSignal, 
     const streamedTiles = (): StreamedTileInspection[] => [...new Set([...tiles.keys(), ...tileGaps.keys()])].sort()
       .map(streamedTileId => ({ tileId: streamedTileId, chunkCount: tiles.get(streamedTileId)?.chunks.length ?? 0, gap: tileGaps.get(streamedTileId) ?? null,
         systems: activeTileSystems.inspection(streamedTileId) }));
+    const residencyInspection = (): StreamedResidencyInspection => {
+      const focus = focusSource();
+      return { ...activeResidency.inspection(), focusTileId: seamlessTileIdOf(focus.x, focus.y), levelSet: levelSet.inspection() };
+    };
     const inspection = (): NativeWorldSceneInspection => {
       const resident = activeResidency.residentChunks(), selectedNow = resident.filter(({ chunk }) => chunk.tileId === tileId);
-      const residencyInspection = activeResidency.inspection();
+      const residencyNow = residencyInspection();
       return {
         ...inspectNativeTileSection({ tileId, chunks: selected.chunks, terrainMeshes: selectedNow.flatMap(({ loaded }) => loaded.terrainMeshes),
           instances: selectedNow.flatMap(({ loaded }) => loaded.instances), bspChunks: selectedNow.flatMap(({ loaded }) => loaded.bspChunk === null ? [] : [loaded.bspChunk]),
-          modelCount: templatesFor(tileId).loadedCount, disposed, anchor, systems: attached, loadedChunkCount: residencyInspection.loadedChunkCount,
+          modelCount: templatesFor(tileId).loadedCount, disposed, anchor, systems: attached, loadedChunkCount: residencyNow.loadedChunkCount,
           countedMeshes: residentMeshes(resident) }),
-        residency: residencyInspection, streamedTiles: streamedTiles(),
+        residency: residencyNow, streamedTiles: streamedTiles(),
       };
     };
     lifetime.signal.throwIfAborted();

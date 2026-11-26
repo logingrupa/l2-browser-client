@@ -1,5 +1,6 @@
 import { nativeResourceUrl } from "../../assets/native/nativeResourceUrl";
 import { isPlainRecord, nativeTileSha256Pattern } from "../../scene/world/nativeManifestRecordGuards";
+import { SEAMLESS_TILE_LEVEL_CONSTANTS } from "../../shared/seamlessMapIndex";
 
 export class NativeMinimapRouteError extends Error {
   override readonly name = "NativeMinimapRouteError";
@@ -56,7 +57,6 @@ export interface NativeMinimapRouteZoneSampler {
   readonly tileBias: number;
   readonly originTileX: number;
   readonly originTileY: number;
-  readonly missingTextureKey: number;
 }
 
 export interface NativeMinimapRouteZoneKeyRow {
@@ -156,13 +156,19 @@ function parseWorldMap(value: unknown): NativeMinimapRouteWorldMap {
   };
 }
 
+function requireSeamlessConstant(value: unknown, label: string, expected: number): number {
+  if (requireFinite(value, label) !== expected) fail(`${label} ${String(value)} differs from the GetSWMapXY constant ${expected}.`);
+  return expected;
+}
+
 function parseZoneSampler(value: unknown): NativeMinimapRouteZoneSampler {
   const sampler = requireRecord(value, "zoneSampler");
   if (sampler.clamp !== false) fail("zoneSampler must state clamp false.");
-  return { worldOffsetX: requireFinite(sampler.worldOffsetX, "zoneSampler worldOffsetX"), worldOffsetY: requireFinite(sampler.worldOffsetY, "zoneSampler worldOffsetY"),
-    tileSize: requireInteger(sampler.tileSize, "zoneSampler tileSize", 1), tileBias: requireInteger(sampler.tileBias, "zoneSampler tileBias"),
-    originTileX: requireInteger(sampler.originTileX, "zoneSampler originTileX"), originTileY: requireInteger(sampler.originTileY, "zoneSampler originTileY"),
-    missingTextureKey: requireInteger(sampler.missingTextureKey, "zoneSampler missingTextureKey", 0, 255) };
+  const { xOffset, yOffset, scale, bias } = SEAMLESS_TILE_LEVEL_CONSTANTS;
+  return { worldOffsetX: requireSeamlessConstant(sampler.worldOffsetX, "zoneSampler worldOffsetX", xOffset.value),
+    worldOffsetY: requireSeamlessConstant(sampler.worldOffsetY, "zoneSampler worldOffsetY", yOffset.value),
+    tileSize: requireSeamlessConstant(sampler.tileSize, "zoneSampler tileSize", 1 / scale.value), tileBias: requireSeamlessConstant(sampler.tileBias, "zoneSampler tileBias", bias.value),
+    originTileX: requireInteger(sampler.originTileX, "zoneSampler originTileX"), originTileY: requireInteger(sampler.originTileY, "zoneSampler originTileY") };
 }
 
 function parseZoneKeyRows(value: unknown): readonly NativeMinimapRouteZoneKeyRow[] {

@@ -37,6 +37,10 @@ const perpendicularOffsetsMetres = [0, 8, -8, 16, -16];
 const minimumHopProgressMetres = 1;
 const maximumHops = 60;
 const chunksPerTileEdge = 4;
+const sourceUnitsPerMetre = 100;
+const tileEdgeSourceUnits = 32768;
+const tileColumnAtSourceOrigin = 20;
+const tileRowAtSourceOrigin = 18;
 
 test.skip(process.env.NATIVE_STORE_ROOT !== laneName, "run with NATIVE_STORE_ROOT=world");
 test.skip(!environmentTimeTablesStaged(laneName), environmentTimeTablesRequirement);
@@ -47,6 +51,13 @@ function globalChunkPosition(cellId: string): [number, number] {
   const [tileColumn, tileRow] = tileId.split("_").map(Number) as [number, number];
   const [chunkColumn, chunkRow] = chunkId.split("-").slice(1).map(Number) as [number, number];
   return [tileColumn * chunksPerTileEdge + chunkColumn, tileRow * chunksPerTileEdge + chunkRow];
+}
+
+function focusChunkPosition(position: PlanarPoint): [number, number] {
+  const chunkEdgeSourceUnits = tileEdgeSourceUnits / chunksPerTileEdge;
+  const sourceX = Math.trunc(Math.fround(position.x * sourceUnitsPerMetre)), sourceY = Math.trunc(Math.fround(position.z * sourceUnitsPerMetre));
+  return [Math.floor((sourceX + tileColumnAtSourceOrigin * tileEdgeSourceUnits) / chunkEdgeSourceUnits),
+    Math.floor((sourceY + tileRowAtSourceOrigin * tileEdgeSourceUnits) / chunkEdgeSourceUnits)];
 }
 
 const streamedSnapshot = (page: Page) => page.evaluate(() => {
@@ -78,7 +89,7 @@ async function openTile(page: Page, tileId: string) {
 function nearestChunkBeyondStartupRing(startup: Awaited<ReturnType<typeof streamedSnapshot>>): StreamedTarget | null {
   const residency = startup.residency!;
   const loadableTileIds = new Set(residency.loadedCellIds.map(cellId => cellId.split("/")[0]!));
-  const focus = globalChunkPosition(residency.focusCellIds[0]!);
+  const focus = focusChunkPosition(startup.position);
   const distance = (cellId: string) => { const [column, row] = globalChunkPosition(cellId); return Math.hypot(column - focus[0], row - focus[1]); };
   const candidates = bspCellIdsOfLitAndCulledTiles.filter(cellId => loadableTileIds.has(cellId.split("/")[0]!) && !residency.loadedCellIds.includes(cellId))
     .sort((left, right) => distance(left) - distance(right) || (left < right ? -1 : 1));
@@ -125,8 +136,8 @@ async function walkIntoChunk(page: Page, target: StreamedTarget) {
   const [targetColumn, targetRow] = globalChunkPosition(target.cellId);
   for (let hop = 0; hop < maximumHops; hop += 1) {
     const now = await streamedSnapshot(page);
-    if (now.residency!.focusCellIds.includes(target.cellId)) return hop;
-    const [focusColumn, focusRow] = globalChunkPosition(now.residency!.focusCellIds[0]!);
+    const [focusColumn, focusRow] = focusChunkPosition(now.position);
+    if (focusColumn === targetColumn && focusRow === targetRow) return hop;
     const length = Math.hypot(targetColumn - focusColumn, targetRow - focusRow);
     try { await walkOneHop(page, { x: (targetColumn - focusColumn) / length, z: (targetRow - focusRow) / length }); }
     catch (error) { if (now.residency!.loadedCellIds.includes(target.cellId)) return hop; throw error; }

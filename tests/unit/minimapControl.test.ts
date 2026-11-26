@@ -205,6 +205,17 @@ describe("renderMinimapControl", () => {
         .toEqual([syntheticTextureImageUrl(syntheticArchiveSha256("L2_RadarMap.RadarMaps.Global"))]));
     });
 
+    it("keeps the shown zone name when the pawn enters a tile without a zone key texture, as the controller Tick skips that update", async () => {
+      const source = syntheticMinimapSource({ tileMinimaps: new Map([["20_21", syntheticTileMinimap("20_21")], ["21_21", syntheticTileMinimap("21_21", { zoneKeyTexture: false })]]),
+        route: { zoneKeyRows: syntheticZoneKeyRows }, zoneKeyMips: new Map([[syntheticZoneKeyObject("20_21"), { status: "loaded", mip: syntheticZoneKeyMip }]]) });
+      const rendered = render(syntheticLocalPlayerAtSource(giranPosition.x, giranPosition.y), source);
+      await readyMinimap();
+      await vi.waitFor(() => expect(minimapPart(container, "zone-name")?.getAttribute("data-native-zone-name")).toBe("Giran Castle Town"));
+      rendered.refresh(syntheticLocalPlayerAtSource(32768 + 8192, giranPosition.y));
+      await Promise.resolve();
+      expect(minimapPart(container, "zone-name")?.getAttribute("data-native-zone-name")).toBe("Giran Castle Town");
+    });
+
     it("lists the zone-key-run gap and draws no texture where an overlapping key run holds the position", async () => {
       const rendered = renderRadarWindow(syntheticLocalPlayerAtSource(keyRunPosition.x, keyRunPosition.y, 1000));
       await readyMinimap();

@@ -7,7 +7,7 @@ export interface DryFogOverrideLatch {
 
 export interface ViewFrameLevels {
   readonly controllerLevelTileId: string | null;
-  readonly levelSwitchUnported: boolean;
+  readonly pawnRenderLevelFlagUnresolved: boolean;
   readonly volumeLevelSetUnresolved: boolean;
   selectDryFogLevelTileId(): string | null;
 }
@@ -22,7 +22,7 @@ export interface ViewLevelInspection {
 export interface ViewLevelOwnership extends ViewFrameLevels {
   readonly pawnLevelTileId: string | null;
   seed(spawnTileId: string | null): void;
-  advance(camera: SourcePosition | null, pawn: SourcePosition | null, registeredTileIds: ReadonlySet<string>): void;
+  advance(camera: SourcePosition | null, pawn: SourcePosition | null, loadedTileIds: ReadonlySet<string>, readyTileIds: ReadonlySet<string>): void;
   inspection(): ViewLevelInspection;
 }
 
@@ -40,26 +40,25 @@ export function selectDryFogLevelTileId(latch: DryFogOverrideLatch, controllerOv
 export function createViewLevelOwnership(): ViewLevelOwnership {
   const latch: DryFogOverrideLatch = { latched: false };
   let controllerLevelTileId: string | null = null, pawnLevelTileId: string | null = null;
-  let levelSwitchUnported = false, volumeLevelSetUnresolved = false;
+  let pawnRenderLevelFlagUnresolved = false, volumeLevelSetUnresolved = false;
   let frameCamera: SourcePosition | null = null, framePawnPresent = false, frameLoadedTileIds = noRegisteredTileIds;
   return {
     get controllerLevelTileId() { return controllerLevelTileId; },
     get pawnLevelTileId() { return pawnLevelTileId; },
-    get levelSwitchUnported() { return levelSwitchUnported; },
+    get pawnRenderLevelFlagUnresolved() { return pawnRenderLevelFlagUnresolved; },
     get volumeLevelSetUnresolved() { return volumeLevelSetUnresolved; },
     seed(spawnTileId) {
       controllerLevelTileId = spawnTileId;
       pawnLevelTileId = spawnTileId;
     },
-    advance(camera, pawn, registeredTileIds) {
+    advance(camera, pawn, loadedTileIds, readyTileIds) {
       frameCamera = camera;
       framePawnPresent = pawn !== null;
-      frameLoadedTileIds = registeredTileIds;
+      frameLoadedTileIds = loadedTileIds;
       const controller = controllerLevelTileId;
-      if (controller === null) { levelSwitchUnported = false; volumeLevelSetUnresolved = false; return; }
-      const pawnTileId = pawn === null ? null : currentSeamlessTileId(pawn, registeredTileIds, controller);
-      levelSwitchUnported = pawnTileId !== null && (pawnTileId !== controller || pawnTileId !== pawnLevelTileId);
-      volumeLevelSetUnresolved = camera !== null && currentSeamlessTileId(camera, registeredTileIds, controller) !== controller;
+      if (controller === null) { pawnRenderLevelFlagUnresolved = false; volumeLevelSetUnresolved = false; return; }
+      pawnRenderLevelFlagUnresolved = pawn !== null && currentSeamlessTileId(pawn, readyTileIds, controller) !== pawnLevelTileId;
+      volumeLevelSetUnresolved = camera !== null && currentSeamlessTileId(camera, readyTileIds, controller) !== controller;
     },
     selectDryFogLevelTileId: () => selectDryFogLevelTileId(latch, controllerDryFogOverrideFlag, frameCamera, frameLoadedTileIds,
       framePawnPresent ? pawnLevelTileId : null, controllerLevelTileId),

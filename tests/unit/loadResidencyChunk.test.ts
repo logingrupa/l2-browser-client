@@ -52,12 +52,12 @@ function chunkManifest(overrides: Partial<NativeTileChunkManifest> = {}): Native
 
 function residencyTile(manifest: NativeTileChunkManifest, expectedCell: CollisionCell): ResidencyTile {
   const footprint = collisionCellTerrainFootprint(expectedCell)!;
-  const chunk: ResidencyChunk = { tileId, chunkId, cellId, footprint: { minimumX: 0, minimumZ: 0, maximumX: 1, maximumZ: 1 } };
+  const chunk: ResidencyChunk = { tileId, chunkId, cellId, footprint: { minimumX: 0, minimumZ: 0, maximumX: 1, maximumZ: 1 }, ownership: null };
   return { tileId, manifest: parseNativeTileManifest(decodeJsonDocument(readFixtureTileFiles().tile.bytes)), manifestSha256: sha256,
     chunks: [manifest], chunkManifestsById: new Map([[chunkId, manifest]]),
     tileCollision: { kind: "native-tile-collision", manifest: `/l2/maps/${sha256}/native-tile-collision/asset.json`, manifestSha256: sha256, manifestBytes: 1 },
     grid: { locationX: 0, locationY: 0, scaleX: 1, scaleY: 1, heightmapWidth: 4, heightmapHeight: 4, quadsPerSector: 3, chunkEdgeSourceUnits: 3 },
-    residencyChunks: [chunk], expectedSourceFootprints: new Map([[chunkId, footprint]]),
+    residencyChunks: [chunk], expectedSourceFootprints: new Map([[chunkId, footprint]]), ownershipGap: null,
     collisionTile: () => Promise.resolve(decodeNativeTileCollision(readCollisionFixturePayload(collisionTileArrays(wallTreeArrays())), tileId)) };
 }
 
@@ -84,7 +84,7 @@ describe("residency chunk loading", () => {
 
   const startLoad = (manifest: NativeTileChunkManifest, expectedCell: CollisionCell, signal = new AbortController().signal) =>
     loadResidencyChunk(scene, residencyTile(manifest, expectedCell), createTileModelTemplates(scene, signal),
-      { tileId, chunkId, cellId, footprint: { minimumX: 0, minimumZ: 0, maximumX: 1, maximumZ: 1 } }, signal);
+      { tileId, chunkId, cellId, footprint: { minimumX: 0, minimumZ: 0, maximumX: 1, maximumZ: 1 }, ownership: null }, signal);
 
   it("builds terrain, decoded collision and model instances, and lists only the instance meshes as visual", async () => {
     const manifest = chunkManifest(), cell = decodeCell(mixedChunkArrays());

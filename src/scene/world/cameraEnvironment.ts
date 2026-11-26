@@ -78,7 +78,7 @@ interface ListedFogInfos {
 export const cameraEnvironmentGaps = {
   cameraZoneUnknown: "camera-zone-unknown",
   fogInfoReferencePawnAbsent: "fog-info-reference-pawn-absent",
-  levelSwitchUnported: "fog-view-level-switch-unported",
+  pawnRenderLevelFlagUnresolved: "fog-view-pawn-render-level-flag-unresolved",
   volumeLevelSetUnresolved: "fog-volume-level-set-unresolved",
   fogInfoResidentLevelOrderUnproven: "fog-info-resident-level-order-unproven",
 } as const;
@@ -173,7 +173,7 @@ export function createCameraEnvironmentEvaluator(transition: CameraFogTransition
       gaps.length = 0;
       tickVolumeFogHistory(volumeHistory, sources.deltaSeconds);
       const { levels, rootVolume } = sources;
-      if (levels.levelSwitchUnported) gaps.push(cameraEnvironmentGaps.levelSwitchUnported);
+      if (levels.pawnRenderLevelFlagUnresolved) gaps.push(cameraEnvironmentGaps.pawnRenderLevelFlagUnresolved);
       if (levels.volumeLevelSetUnresolved) gaps.push(cameraEnvironmentGaps.volumeLevelSetUnresolved);
       for (const reason of rootVolume.unresolvedReasons) gaps.push(reason);
       if (rootVolume.octreeTieOrderUnproven) gaps.push(viewPhysicsVolumeGaps.octreeTieOrderUnproven);

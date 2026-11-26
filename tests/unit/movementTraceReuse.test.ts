@@ -54,7 +54,7 @@ describe("trace setup reuse", () => {
 
   it("keeps the volume, placement and terrain primitives of a resident cell and tile across traces", () => {
     const world = collisionWorldFromFixtures(mixedChunkArrays(), null, mixedTileVolumes);
-    const first = residentPrimitives(world, {}, rules), second = residentPrimitives(world, {}, rules);
+    const first = residentPrimitives(world, {}, rules, "line"), second = residentPrimitives(world, {}, rules, "line");
     const fixedSources = new Set(["blocking-volume", "static-mesh-slots", "terrain-heightmap"]);
     const fixedOf = (primitives: typeof first) => primitives.filter(primitive => fixedSources.has(primitive.source));
     expect(fixedOf(first)).toHaveLength(3);

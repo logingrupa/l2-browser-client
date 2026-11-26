@@ -17,6 +17,7 @@ import { collisionTileArrays, emptyChunkArrays, wallTreeArrays } from "../fixtur
 
 const tileId = "90_90";
 const chunkEdgeMetres = 10;
+const chunkEdgeSourceUnits = 1000;
 const settings: WorldResidencySettings = { visualRadiusMetres: 10, collisionRadiusMetres: 20, retainRadiusMetres: 30, lodCullDistanceMetres: 10 };
 const flush = () => new Promise(resolve => setTimeout(resolve, 0));
 const releases: (() => void)[] = [];
@@ -25,7 +26,8 @@ afterEach(() => { for (const release of releases.splice(0).reverse()) release();
 function residencyChunk(column: number, row = 0): ResidencyChunk {
   const chunkId = `chunk-${column}-${row}`;
   return { tileId, chunkId, cellId: `${tileId}/${chunkId}`,
-    footprint: { minimumX: column * chunkEdgeMetres, minimumZ: row * chunkEdgeMetres, maximumX: (column + 1) * chunkEdgeMetres, maximumZ: (row + 1) * chunkEdgeMetres } };
+    footprint: { minimumX: column * chunkEdgeMetres, minimumZ: row * chunkEdgeMetres, maximumX: (column + 1) * chunkEdgeMetres, maximumZ: (row + 1) * chunkEdgeMetres },
+    ownership: { minimumX: column * chunkEdgeSourceUnits, minimumY: row * chunkEdgeSourceUnits, maximumX: (column + 1) * chunkEdgeSourceUnits, maximumY: (row + 1) * chunkEdgeSourceUnits } };
 }
 
 interface PendingLoad {
@@ -39,7 +41,7 @@ function recordingCollisionWorld(events: string[]) {
   const argumentsSeen: unknown[] = [];
   const recorded: CollisionWorld = {
     ...world,
-    requireCell(cellId, footprint) { events.push(`requireCell:${cellId}`); argumentsSeen.push(footprint); world.requireCell(cellId, footprint); },
+    requireCell(cellId, ownership) { events.push(`requireCell:${cellId}`); argumentsSeen.push(ownership); world.requireCell(cellId, ownership); },
     addCell(cellId, cell) { events.push(`addCell:${cellId}`); argumentsSeen.push(cell); world.addCell(cellId, cell); },
     removeCell(cellId) { events.push(`removeCell:${cellId}`); world.removeCell(cellId); },
     setCollisionTile(tile) { events.push(`setCollisionTile:${tile.tileId}`); argumentsSeen.push(tile); world.setCollisionTile(tile); },
@@ -114,6 +116,18 @@ describe("native tile chunk residency collision inputs", () => {
     await resolveLoad("90_90/chunk-2-0");
     expect(loadCalls).toHaveLength(4);
     expect(loadCalls[3]).toBe("90_90/chunk-0-0");
+  });
+
+  it("plans only the chunks it is given and disposes, aborts and releases every chunk of a tile that leaves the admitted set", async () => {
+    const { world, events, pending, residency, resolveLoad } = residencyHarness([0, 1, 2], 5);
+    const loaded = await resolveLoad("90_90/chunk-0-0");
+    const loadingSignal = pending.get("90_90/chunk-1-0")!.signal;
+    residency.setChunks([residencyChunk(2)]);
+    expect(events).toContain("dispose:90_90/chunk-0-0");
+    expect(loadingSignal.aborted).toBe(true);
+    expect(world.residentCells()).not.toContain(loaded.collisionCell);
+    expect(world.inspection().missingCellIds).toEqual(["90_90/chunk-2-0"]);
+    expect(residency.inspection().knownChunkCount).toBe(1);
   });
 
   it("adds the decoded collision cell and its tile tree only, never a mesh, and culls only visual meshes with one null level", async () => {
@@ -198,7 +212,7 @@ describe("native tile chunk residency collision inputs", () => {
       settings: { ...settings, status: "presentation", source: "derived from the converted chunk edge" },
       levelOfDetail: { policy: "null-level-culling", derivatives: "lod-derivative-unplanned" },
       knownChunkCount: 3, visibleChunkCount: 2, requiredChunkCount: 3, retainedChunkCount: 3, loadedChunkCount: 3, loadingChunkCount: 0, failedChunks: [],
-      focusCellIds: ["90_90/chunk-0-0"], retainedCellIds: ["90_90/chunk-0-0", "90_90/chunk-1-0", "90_90/chunk-2-0"],
+      retainedCellIds: ["90_90/chunk-0-0", "90_90/chunk-1-0", "90_90/chunk-2-0"],
       loadedCellIds: ["90_90/chunk-0-0", "90_90/chunk-1-0", "90_90/chunk-2-0"],
     });
   });
@@ -212,7 +226,6 @@ describe("native tile chunk residency collision inputs", () => {
     expect(scene.meshes).not.toContain(diagonalVisual);
     setFocus(chunkEdgeMetres / 2, chunkEdgeMetres - 0.1);
     renderFrame();
-    expect(residency.inspection().focusCellIds).toEqual(["90_90/chunk-0-0"]);
     expect(scene.meshes).toContain(diagonalVisual);
     expect(residency.inspection().visibleChunkCount).toBe(4);
   });

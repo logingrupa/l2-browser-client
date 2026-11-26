@@ -1,0 +1,792 @@
+{
+  "evidence": "Stock instructions in Unicorn. Mock level handles, empty extras, successful package readiness, preallocated FArray. No client or async timing measurement.",
+  "build": {
+    "engineSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+    "coreSha256": "9462f87a5e77d21865e2e00264efd44df25feb47aa78f8a72e9cf66ce4e919bf",
+    "stockL2IniSha256": "9881523b2145bb9f8cf08fed731cc7ed69bbbf59519f28313df335d1ab0d958c",
+    "decodedIniSha256": "4a5a137b849ea21fca7846dc51ad2cc85022aa248e8e8c46000676c51641a6b3",
+    "maginotIniKeyPresent": false,
+    "coreDefaultVA": "0x10237374",
+    "defaultBytes": "0000403f",
+    "marginBits": "0x46680000"
+  },
+  "bodyPins": {
+    "LoadSWMap": {
+      "start": "0x1058a850",
+      "endExclusive": "0x1058a920",
+      "bytes": "0x000000d0",
+      "sha256": "f40a91cf76c931a0af01b5478aed970a92b1833a98f7b728ba139b001825556e"
+    },
+    "FinishLoadSWMap": {
+      "start": "0x1059a910",
+      "endExclusive": "0x1059aa70",
+      "bytes": "0x00000160",
+      "sha256": "0a971279a3a103d4234f3a94fa3d7edd337c2953ff4b53d25f695c53cfd6f853"
+    },
+    "Tick": {
+      "start": "0x10597290",
+      "endExclusive": "0x105979b6",
+      "bytes": "0x00000726",
+      "sha256": "0cb651f37511b110515312c69e7cdb101987502c42fb07c478dbf88342f04ae0"
+    },
+    "AdjustTerrainIncludingChunks": {
+      "start": "0x1059be70",
+      "endExclusive": "0x1059d510",
+      "bytes": "0x000016a0",
+      "sha256": "9f97539a1c69a49681789164961bbba4d094b1c2d078cc8a9d49bdf7313ae729"
+    },
+    "switchAndMargin": {
+      "start": "0x105974e9",
+      "endExclusive": "0x10597752",
+      "bytes": "0x00000269",
+      "sha256": "f5be4979f699fefc0d4a8b68975dcc7be38aac26de477ab8ba9f75a0672d40fc"
+    },
+    "normalConfig": {
+      "start": "0x10579e79",
+      "endExclusive": "0x10579e8e",
+      "bytes": "0x00000015",
+      "sha256": "80c892b6c9106c6dbd29a81b22d4b292077576d642732999bf5b4de200858677"
+    },
+    "clamp": {
+      "start": "0x1057a174",
+      "endExclusive": "0x1057a19e",
+      "bytes": "0x0000002a",
+      "sha256": "81469e09bf94b43a12f64ddd25f179270c46290a6080362ef469c664dfd9d944"
+    },
+    "replaySetting": {
+      "start": "0x1059113e",
+      "endExclusive": "0x10591169",
+      "bytes": "0x0000002b",
+      "sha256": "18de4881ffcd1dfb6ab133b9a3d22a58966e70e2be536f28eac71b4f3f57e0eb"
+    },
+    "purge": {
+      "start": "0x1059ee00",
+      "endExclusive": "0x1059eff3",
+      "bytes": "0x000001f3",
+      "sha256": "29a9b3670e2fc86171ea7e81a74395dcbf878992b2daa07366a7e90800c4ff78"
+    },
+    "removal": {
+      "start": "0x105ca340",
+      "endExclusive": "0x105ca3ef",
+      "bytes": "0x000000af",
+      "sha256": "727bb5987b7ea4bafbe62069f449c3593310f51bd7344cbe0481ae9d5f5a4f40"
+    },
+    "tableReadyLookup": {
+      "start": "0x105ca3f0",
+      "endExclusive": "0x105ca44f",
+      "bytes": "0x0000005f",
+      "sha256": "4b3c026fb18eda357c617c2d7aba51b6ec0d6280d62624f9657c9b4765df059a"
+    },
+    "add": {
+      "start": "0x105cc620",
+      "endExclusive": "0x105cc894",
+      "bytes": "0x00000274",
+      "sha256": "b0b7e1e6bdbf3fdbb988324ddc9e285e99ca541c32a88568bbaba715567263a3"
+    },
+    "loadTeleport": {
+      "start": "0x1059b380",
+      "endExclusive": "0x1059b4a1",
+      "bytes": "0x00000121",
+      "sha256": "742834131bcf2d83464f32d078553d99b126c4704d88186b2e6c363c43f851ca"
+    },
+    "attach": {
+      "start": "0x10598a30",
+      "endExclusive": "0x10598b20",
+      "bytes": "0x000000f0",
+      "sha256": "7f489c6feb4d2642bbbdac6fc9049feb7ce2730f0df6c2f4c9697364a7cc1382"
+    },
+    "event": {
+      "start": "0x10598c30",
+      "endExclusive": "0x10598d0a",
+      "bytes": "0x000000da",
+      "sha256": "a22522b2c7996ca4a68eb768e9dd922c1143380c7077acb2e288d5f5f6b05b05"
+    },
+    "actorTrigger": {
+      "start": "0x1059f850",
+      "endExclusive": "0x1059f9c0",
+      "bytes": "0x00000170",
+      "sha256": "34000111e511380018a83c6a933017f684113b4cd7674365da443675a69dd5d1"
+    },
+    "mapInt": {
+      "start": "0x105887b0",
+      "endExclusive": "0x10588830",
+      "bytes": "0x00000080",
+      "sha256": "53f5cbcbc7603d777b25cae2dbf2929613ff94a5da0d6c6eb0a8cf117b0c97bb"
+    },
+    "mapFloat": {
+      "start": "0x10588890",
+      "endExclusive": "0x105888f0",
+      "bytes": "0x00000060",
+      "sha256": "39eaad9c6a6da171a9dee03ade4d93da77dc5706418f0219efedac8510999472"
+    }
+  },
+  "stockMaps": [
+    {
+      "package": "20_20",
+      "sha256": "1beddad24c10a35a1b2e9151727a85158e3e01992299a6671de876645eb1f1e4",
+      "object": "20_20.TerrainInfo0",
+      "location": {
+        "property": "Location",
+        "physicalTag": "0x000e1446",
+        "physicalPayload": "0x000e1449",
+        "decodedTagBytes": "083a01000080460000a047b9a62043",
+        "value": [
+          16384.0,
+          81920.0,
+          160.65126037597656
+        ]
+      },
+      "xyzBits": [
+        "0x46800000",
+        "0x47a00000",
+        "0x4320a6b9"
+      ]
+    },
+    {
+      "package": "21_20",
+      "sha256": "234198bdc2b1044a16f28f3b9e12d35305eb9a8a7eb37937dcfa4322e387f5da",
+      "object": "21_20.TerrainInfo0",
+      "location": {
+        "property": "Location",
+        "physicalTag": "0x000a1adf",
+        "physicalPayload": "0x000a1ae2",
+        "decodedTagBytes": "073a01000040470000a047baa62043",
+        "value": [
+          49152.0,
+          81920.0,
+          160.65127563476562
+        ]
+      },
+      "xyzBits": [
+        "0x47400000",
+        "0x47a00000",
+        "0x4320a6ba"
+      ]
+    }
+  ],
+  "chooserAtEdge": {
+    "pawnXY": [
+      "0x46ff8000",
+      "0x47a00000"
+    ],
+    "anchorXY": [
+      "0x46800000",
+      "0x47a00000"
+    ],
+    "anchorPhase": [
+      "0x00000000",
+      "0x00000000"
+    ],
+    "tile": [
+      "0x00000014",
+      "0x00000014"
+    ],
+    "direction": "0x00000002",
+    "pendingPairs": [
+      [
+        "0x00000015",
+        "0x00000014"
+      ],
+      [
+        "0x00000015",
+        "0x00000014"
+      ]
+    ]
+  },
+  "caughtUpTileCalls": [
+    {
+      "returnVA": "0x10597706",
+      "tile": [
+        "0x00000015",
+        "0x00000014"
+      ]
+    }
+  ],
+  "afterSuccessfulLoad": {
+    "main": "20_20",
+    "attached": [
+      "21_20"
+    ],
+    "attachedCount": "0x00000001",
+    "readyAdded11d4": "0x00000001",
+    "anchorAfter": [
+      "0x46c00000",
+      "0x47a00000"
+    ],
+    "phaseAfter": [
+      "0xffffffff",
+      "0x00000000"
+    ]
+  },
+  "nextIdlePass": {
+    "pawnXY": [
+      "0x46ff8000",
+      "0x47a00000"
+    ],
+    "anchorXY": [
+      "0x46c00000",
+      "0x47a00000"
+    ],
+    "anchorPhase": [
+      "0xffffffff",
+      "0x00000000"
+    ],
+    "tile": [
+      "0x00000014",
+      "0x00000014"
+    ],
+    "direction": "0x00000000",
+    "pendingPairs": [
+      [
+        "0xffffffff",
+        "0xffffffff"
+      ],
+      [
+        "0xffffffff",
+        "0xffffffff"
+      ]
+    ]
+  },
+  "chooserBoundaries": [
+    {
+      "pawnXY": [
+        "0x46bfffff",
+        "0x47a00000"
+      ],
+      "anchorXY": [
+        "0x46800000",
+        "0x47a00000"
+      ],
+      "anchorPhase": [
+        "0x00000000",
+        "0x00000000"
+      ],
+      "tile": [
+        "0x00000014",
+        "0x00000014"
+      ],
+      "direction": "0x00000000",
+      "pendingPairs": [
+        [
+          "0xffffffff",
+          "0xffffffff"
+        ],
+        [
+          "0xffffffff",
+          "0xffffffff"
+        ]
+      ]
+    },
+    {
+      "pawnXY": [
+        "0x46c00000",
+        "0x47a00000"
+      ],
+      "anchorXY": [
+        "0x46800000",
+        "0x47a00000"
+      ],
+      "anchorPhase": [
+        "0x00000000",
+        "0x00000000"
+      ],
+      "tile": [
+        "0x00000014",
+        "0x00000014"
+      ],
+      "direction": "0x00000000",
+      "pendingPairs": [
+        [
+          "0xffffffff",
+          "0xffffffff"
+        ],
+        [
+          "0xffffffff",
+          "0xffffffff"
+        ]
+      ]
+    },
+    {
+      "pawnXY": [
+        "0x46c00001",
+        "0x47a00000"
+      ],
+      "anchorXY": [
+        "0x46800000",
+        "0x47a00000"
+      ],
+      "anchorPhase": [
+        "0x00000000",
+        "0x00000000"
+      ],
+      "tile": [
+        "0x00000014",
+        "0x00000014"
+      ],
+      "direction": "0x00000002",
+      "pendingPairs": [
+        [
+          "0x00000015",
+          "0x00000014"
+        ],
+        [
+          "0x00000015",
+          "0x00000014"
+        ]
+      ]
+    },
+    {
+      "pawnXY": [
+        "0x45ffffff",
+        "0x47a00000"
+      ],
+      "anchorXY": [
+        "0x46800000",
+        "0x47a00000"
+      ],
+      "anchorPhase": [
+        "0x00000000",
+        "0x00000000"
+      ],
+      "tile": [
+        "0x00000014",
+        "0x00000014"
+      ],
+      "direction": "0x00000001",
+      "pendingPairs": [
+        [
+          "0x00000013",
+          "0x00000014"
+        ],
+        [
+          "0x00000013",
+          "0x00000014"
+        ]
+      ]
+    },
+    {
+      "pawnXY": [
+        "0x46000000",
+        "0x47a00000"
+      ],
+      "anchorXY": [
+        "0x46800000",
+        "0x47a00000"
+      ],
+      "anchorPhase": [
+        "0x00000000",
+        "0x00000000"
+      ],
+      "tile": [
+        "0x00000014",
+        "0x00000014"
+      ],
+      "direction": "0x00000000",
+      "pendingPairs": [
+        [
+          "0xffffffff",
+          "0xffffffff"
+        ],
+        [
+          "0xffffffff",
+          "0xffffffff"
+        ]
+      ]
+    },
+    {
+      "pawnXY": [
+        "0x46000001",
+        "0x47a00000"
+      ],
+      "anchorXY": [
+        "0x46800000",
+        "0x47a00000"
+      ],
+      "anchorPhase": [
+        "0x00000000",
+        "0x00000000"
+      ],
+      "tile": [
+        "0x00000014",
+        "0x00000014"
+      ],
+      "direction": "0x00000000",
+      "pendingPairs": [
+        [
+          "0xffffffff",
+          "0xffffffff"
+        ],
+        [
+          "0xffffffff",
+          "0xffffffff"
+        ]
+      ]
+    },
+    {
+      "pawnXY": [
+        "0x46800000",
+        "0x47afffff"
+      ],
+      "anchorXY": [
+        "0x46800000",
+        "0x47a00000"
+      ],
+      "anchorPhase": [
+        "0x00000000",
+        "0x00000000"
+      ],
+      "tile": [
+        "0x00000014",
+        "0x00000014"
+      ],
+      "direction": "0x00000000",
+      "pendingPairs": [
+        [
+          "0xffffffff",
+          "0xffffffff"
+        ],
+        [
+          "0xffffffff",
+          "0xffffffff"
+        ]
+      ]
+    },
+    {
+      "pawnXY": [
+        "0x46800000",
+        "0x47b00000"
+      ],
+      "anchorXY": [
+        "0x46800000",
+        "0x47a00000"
+      ],
+      "anchorPhase": [
+        "0x00000000",
+        "0x00000000"
+      ],
+      "tile": [
+        "0x00000014",
+        "0x00000014"
+      ],
+      "direction": "0x00000000",
+      "pendingPairs": [
+        [
+          "0xffffffff",
+          "0xffffffff"
+        ],
+        [
+          "0xffffffff",
+          "0xffffffff"
+        ]
+      ]
+    },
+    {
+      "pawnXY": [
+        "0x46800000",
+        "0x47b00001"
+      ],
+      "anchorXY": [
+        "0x46800000",
+        "0x47a00000"
+      ],
+      "anchorPhase": [
+        "0x00000000",
+        "0x00000000"
+      ],
+      "tile": [
+        "0x00000014",
+        "0x00000014"
+      ],
+      "direction": "0x00000020",
+      "pendingPairs": [
+        [
+          "0x00000014",
+          "0x00000015"
+        ],
+        [
+          "0x00000014",
+          "0x00000015"
+        ]
+      ]
+    },
+    {
+      "pawnXY": [
+        "0x46800000",
+        "0x478fffff"
+      ],
+      "anchorXY": [
+        "0x46800000",
+        "0x47a00000"
+      ],
+      "anchorPhase": [
+        "0x00000000",
+        "0x00000000"
+      ],
+      "tile": [
+        "0x00000014",
+        "0x00000014"
+      ],
+      "direction": "0x00000010",
+      "pendingPairs": [
+        [
+          "0x00000014",
+          "0x00000013"
+        ],
+        [
+          "0x00000014",
+          "0x00000013"
+        ]
+      ]
+    },
+    {
+      "pawnXY": [
+        "0x46800000",
+        "0x47900000"
+      ],
+      "anchorXY": [
+        "0x46800000",
+        "0x47a00000"
+      ],
+      "anchorPhase": [
+        "0x00000000",
+        "0x00000000"
+      ],
+      "tile": [
+        "0x00000014",
+        "0x00000014"
+      ],
+      "direction": "0x00000000",
+      "pendingPairs": [
+        [
+          "0xffffffff",
+          "0xffffffff"
+        ],
+        [
+          "0xffffffff",
+          "0xffffffff"
+        ]
+      ]
+    },
+    {
+      "pawnXY": [
+        "0x46800000",
+        "0x47900001"
+      ],
+      "anchorXY": [
+        "0x46800000",
+        "0x47a00000"
+      ],
+      "anchorPhase": [
+        "0x00000000",
+        "0x00000000"
+      ],
+      "tile": [
+        "0x00000014",
+        "0x00000014"
+      ],
+      "direction": "0x00000000",
+      "pendingPairs": [
+        [
+          "0xffffffff",
+          "0xffffffff"
+        ],
+        [
+          "0xffffffff",
+          "0xffffffff"
+        ]
+      ]
+    }
+  ],
+  "purgeAndCatchupBoundaries": [
+    {
+      "predicate": "purge",
+      "pawnXY": [
+        "0xc708b800",
+        "0x00000000"
+      ],
+      "terrainXY": [
+        "0x00000000",
+        "0x00000000"
+      ],
+      "exitVA": "0x1059ef2f",
+      "queue": false
+    },
+    {
+      "predicate": "purge",
+      "pawnXY": [
+        "0xc708b801",
+        "0x00000000"
+      ],
+      "terrainXY": [
+        "0x00000000",
+        "0x00000000"
+      ],
+      "exitVA": "0x1059eef5",
+      "queue": true
+    },
+    {
+      "predicate": "purge",
+      "pawnXY": [
+        "0x4708b800",
+        "0x00000000"
+      ],
+      "terrainXY": [
+        "0x00000000",
+        "0x00000000"
+      ],
+      "exitVA": "0x1059ef2f",
+      "queue": false
+    },
+    {
+      "predicate": "purge",
+      "pawnXY": [
+        "0x4708b801",
+        "0x00000000"
+      ],
+      "terrainXY": [
+        "0x00000000",
+        "0x00000000"
+      ],
+      "exitVA": "0x1059eef5",
+      "queue": true
+    },
+    {
+      "predicate": "purge",
+      "pawnXY": [
+        "0x00000000",
+        "0xc708b800"
+      ],
+      "terrainXY": [
+        "0x00000000",
+        "0x00000000"
+      ],
+      "exitVA": "0x1059ef2f",
+      "queue": false
+    },
+    {
+      "predicate": "purge",
+      "pawnXY": [
+        "0x00000000",
+        "0xc708b801"
+      ],
+      "terrainXY": [
+        "0x00000000",
+        "0x00000000"
+      ],
+      "exitVA": "0x1059eef5",
+      "queue": true
+    },
+    {
+      "predicate": "purge",
+      "pawnXY": [
+        "0x00000000",
+        "0x4708b800"
+      ],
+      "terrainXY": [
+        "0x00000000",
+        "0x00000000"
+      ],
+      "exitVA": "0x1059ef2f",
+      "queue": false
+    },
+    {
+      "predicate": "purge",
+      "pawnXY": [
+        "0x00000000",
+        "0x4708b801"
+      ],
+      "terrainXY": [
+        "0x00000000",
+        "0x00000000"
+      ],
+      "exitVA": "0x1059eef5",
+      "queue": true
+    },
+    {
+      "predicate": "catchUp",
+      "pawnXY": [
+        "0x4667ffff",
+        "0x00000000"
+      ],
+      "anchorXY": [
+        "0x00000000",
+        "0x00000000"
+      ],
+      "exitVA": "0x1059762d",
+      "catchUp": false
+    },
+    {
+      "predicate": "catchUp",
+      "pawnXY": [
+        "0x46680000",
+        "0x00000000"
+      ],
+      "anchorXY": [
+        "0x00000000",
+        "0x00000000"
+      ],
+      "exitVA": "0x1059762d",
+      "catchUp": false
+    },
+    {
+      "predicate": "catchUp",
+      "pawnXY": [
+        "0x46680001",
+        "0x00000000"
+      ],
+      "anchorXY": [
+        "0x00000000",
+        "0x00000000"
+      ],
+      "exitVA": "0x10597693",
+      "catchUp": true
+    },
+    {
+      "predicate": "catchUp",
+      "pawnXY": [
+        "0x00000000",
+        "0x4667ffff"
+      ],
+      "anchorXY": [
+        "0x00000000",
+        "0x00000000"
+      ],
+      "exitVA": "0x1059762d",
+      "catchUp": false
+    },
+    {
+      "predicate": "catchUp",
+      "pawnXY": [
+        "0x00000000",
+        "0x46680000"
+      ],
+      "anchorXY": [
+        "0x00000000",
+        "0x00000000"
+      ],
+      "exitVA": "0x1059762d",
+      "catchUp": false
+    },
+    {
+      "predicate": "catchUp",
+      "pawnXY": [
+        "0x00000000",
+        "0x46680001"
+      ],
+      "anchorXY": [
+        "0x00000000",
+        "0x00000000"
+      ],
+      "exitVA": "0x10597695",
+      "catchUp": true
+    }
+  ],
+  "negativeFraction": {
+    "xBits": "0xbf000000",
+    "yBits": "0x47a00000",
+    "tile": [
+      "0x00000014",
+      "0x00000014"
+    ]
+  }
+}

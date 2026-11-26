@@ -9,7 +9,7 @@ interface BorderHop {
   readonly from: PlanarPoint;
   readonly to: PlanarPoint;
   readonly offsetMetres: number;
-  readonly focusCellIds: readonly string[];
+  readonly focusTileId: string | null;
   readonly playerHeight: number;
   readonly surfaceHeight: number | null;
 }
@@ -63,7 +63,9 @@ async function expectBoundedResidencyWithNearbyCollision(page: Page) {
   expect([position.x, position.y, position.z].every(Number.isFinite)).toBe(true);
   if (pawn !== null) expect(pawn.mode).toBe("walking");
   if (residency === null) throw new Error("the tile route reported no residency inspection");
-  expect(residency.focusCellIds.filter(cellId => collisionCells.missingCellIds.includes(cellId))).toEqual([]);
+  expect([residency.levelSet.mainTileId, ...residency.levelSet.attachedTileIds]).toContain(residency.focusTileId);
+  if (pawn !== null) expect(pawn.heldReason).not.toBe("collision-cell-absent");
+  expect(collisionCells.residentCellCount).toBeGreaterThan(0);
   expect(residency.loadedChunkCount + residency.loadingChunkCount).toBeLessThanOrEqual(residency.retainedChunkCount);
   return residency;
 }
@@ -80,7 +82,7 @@ async function walkOneHop(page: Page, direction: PlanarPoint): Promise<BorderHop
     const end = await settleHop(page);
     const progress = (end.position.x - from.x) * direction.x + (end.position.z - from.z) * direction.z;
     if (progress >= minimumHopProgressMetres) {
-      return { from, to, offsetMetres, focusCellIds: end.residency?.focusCellIds ?? [], playerHeight: end.position.y,
+      return { from, to, offsetMetres, focusTileId: end.residency?.focusTileId ?? null, playerHeight: end.position.y,
         surfaceHeight: await surfaceHeightNearest(page, { x: end.position.x, z: end.position.z }, end.position.y) };
     }
     attempts.push(`${offsetMetres} m: ${progress.toFixed(2)} m progress, held ${end.pawn?.heldReason ?? "no pawn"}`);
@@ -115,7 +117,7 @@ test("walks the player across the border between two adjacent converted tiles wi
     await expectBoundedResidencyWithNearbyCollision(page);
     expect.soft(hop.surfaceHeight === null ? Number.POSITIVE_INFINITY : Math.abs(hop.playerHeight - hop.surfaceHeight - feetAboveSurface),
       `hop ${hops.length} ends on the walked collision surface, not below it`).toBeLessThanOrEqual(groundedBandMetres);
-    if (hop.focusCellIds.some(cellId => cellId.startsWith(`${targetTileId}/`))) hopsInsideTarget += 1;
+    if (hop.focusTileId === targetTileId) hopsInsideTarget += 1;
   }
   const end = await expectBoundedResidencyWithNearbyCollision(page);
   const startChunksBeyondRetain = startLoadedCellIds.filter(cellId => !end.retainedCellIds.includes(cellId));

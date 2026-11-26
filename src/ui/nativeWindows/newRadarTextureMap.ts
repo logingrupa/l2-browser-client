@@ -5,7 +5,7 @@ import {
 } from "./newRadarTextureChoice";
 import type { RadarZoneNameSample } from "./radarZoneName";
 
-export type RadarZoneNameState = RadarZoneNameSample | { readonly status: "loading" };
+export type RadarZoneNameState = Exclude<RadarZoneNameSample, { readonly status: "unchanged" }> | { readonly status: "loading" };
 
 export interface RenderedNewRadarTextureMap {
   show(zoneName: RadarZoneNameState, radar: NativeMinimapRouteRadar, textureImage: (texture: NativeTextureArchivePin) => TextureImageState): void;

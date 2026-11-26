@@ -1,9 +1,11 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { chunkOwnsPosition } from "../../src/scene/world/movement/core/collisionCellOwnership";
+import { currentSeamlessTileId, seamlessTableTileId } from "../../src/scene/world/seamlessTileLevel";
 import {
-  currentSeamlessTileId, seamlessMapAssertExpressions, seamlessMapIndexOf, seamlessTableTileId, SEAMLESS_TILE_LEVEL_CONSTANTS, type SeamlessMapIndex,
-} from "../../src/scene/world/seamlessTileLevel";
+  seamlessMapAssertExpressions, seamlessMapIndexOf, SEAMLESS_TILE_LEVEL_CONSTANTS, type SeamlessMapIndex,
+} from "../../src/shared/seamlessMapIndex";
 import {
   db27FixtureUrl, db27LiveSamples, db27Manifest, db27Sources, db27TileIndex, float32OfBits, float64OfBits, sourcePositionOfBits,
 } from "../support/db27Fixtures";
@@ -64,6 +66,23 @@ describe("GetSWMapXY and GetCurrentSWLevel (DB-27 tile-index.json)", () => {
       expect(indexOf(input.xF32Hex, input.yF32Hex), fixture.name).toEqual(native.getSWMapXY);
       expect(currentSeamlessTileId(positionOf(input.xF32Hex, input.yF32Hex), loadedSeamTiles, receivingTileId), fixture.name)
         .toBe(tileIdOfLabel(native.getCurrentSWLevel.returnedLabel!));
+    }
+  });
+
+  it("gives each in-table fixture to a chunk of the native tile and to no chunk of its four neighbours, except the double-wide index 0 no terrain spans (DB-28 chunk ownership)", () => {
+    const tileEdge = 32768, chunkEdge = 8192;
+    const ownershipsOfTile = (tileX: number, tileY: number) => Array.from({ length: 16 }, (_, index) => {
+      const minimumX = (tileX - 20) * tileEdge + (index % 4) * chunkEdge, minimumY = (tileY - 18) * tileEdge + Math.floor(index / 4) * chunkEdge;
+      return { minimumX, minimumY, maximumX: minimumX + chunkEdge, maximumY: minimumY + chunkEdge };
+    });
+    const ownedIn = (tileX: number, tileY: number, x: number, y: number) => ownershipsOfTile(tileX, tileY).filter(ownership => chunkOwnsPosition(ownership, x, y)).length;
+    const inTable = fixtures.filter(fixture => !fixture.normalRuntimeCw027f.getCurrentSWLevel.asserted && fixture.category !== "double_wide_zero_tile");
+    expect(inTable).toHaveLength(20);
+    for (const fixture of inTable) {
+      const x = float32OfBits(fixture.input.xF32Hex), y = float32OfBits(fixture.input.yF32Hex);
+      const [tileX, tileY] = fixture.normalRuntimeCw027f.getSWMapXY;
+      expect(ownedIn(tileX, tileY, x, y), fixture.name).toBe(1);
+      for (const [stepX, stepY] of [[-1, 0], [1, 0], [0, -1], [0, 1]] as const) expect(ownedIn(tileX + stepX, tileY + stepY, x, y), fixture.name).toBe(0);
     }
   });
 

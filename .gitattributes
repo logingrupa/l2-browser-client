@@ -24,3 +24,4 @@ tests/fixtures/terrain-blend-rounding-rm46/** -text
 tests/fixtures/db26/** -text
 tests/fixtures/world/** -text
 tests/fixtures/db27/** -text
+tests/fixtures/db28/** -text

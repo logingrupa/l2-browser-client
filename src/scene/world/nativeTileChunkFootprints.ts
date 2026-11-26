@@ -1,16 +1,21 @@
 import { sourcePositionToWorld } from "../../world/sourceFrame";
+import { seamlessTileIdOf } from "../../shared/seamlessMapIndex";
 import type { CollisionCell } from "./movement/core/collisionCell";
+import type { ChunkOwnershipRectangle } from "./movement/core/collisionCellOwnership";
 import type { CollisionCellFootprint } from "./movement/core/collisionWorld";
 import type { NativeTileSectorRange } from "./nativeTileChunkManifest";
 import type { WorldResidencyFootprint } from "./worldResidencyRing";
 
-export interface TileTerrainGrid {
+interface TerrainHeightmapFrame {
   readonly locationX: number;
   readonly locationY: number;
   readonly scaleX: number;
   readonly scaleY: number;
   readonly heightmapWidth: number;
   readonly heightmapHeight: number;
+}
+
+export interface TileTerrainGrid extends TerrainHeightmapFrame {
   readonly quadsPerSector: number;
   readonly chunkEdgeSourceUnits: number;
 }
@@ -22,27 +27,60 @@ export class NativeTileFootprintError extends Error {
   }
 }
 
-export function collisionCellTerrainFootprint(cell: CollisionCell): CollisionCellFootprint | null {
+function heightmapSpan(frame: TerrainHeightmapFrame, firstColumn: number, firstRow: number, lastColumn: number, lastRow: number): CollisionCellFootprint {
+  const sourceX = (column: number) => frame.locationX + (column - Math.floor(frame.heightmapWidth / 2)) * frame.scaleX;
+  const sourceY = (row: number) => frame.locationY + (row - Math.floor(frame.heightmapHeight / 2)) * frame.scaleY;
+  return { minimumX: sourceX(firstColumn), minimumY: sourceY(firstRow), maximumX: sourceX(lastColumn), maximumY: sourceY(lastRow) };
+}
+
+function cellHeightmapFrame(cell: CollisionCell): TerrainHeightmapFrame | null {
   const terrain = cell.terrain;
   if (terrain === null) return null;
   const [locationX, locationY] = terrain.location, [scaleX, scaleY] = terrain.terrainScale;
-  const sourceX = (column: number) => locationX + (column - Math.floor(terrain.heightmapWidth / 2)) * scaleX;
-  const sourceY = (row: number) => locationY + (row - Math.floor(terrain.heightmapHeight / 2)) * scaleY;
-  return {
-    minimumX: sourceX(terrain.firstColumn), minimumY: sourceY(terrain.firstRow),
-    maximumX: sourceX(terrain.firstColumn + terrain.columns - 1), maximumY: sourceY(terrain.firstRow + terrain.rows - 1),
-  };
+  return { locationX, locationY, scaleX, scaleY, heightmapWidth: terrain.heightmapWidth, heightmapHeight: terrain.heightmapHeight };
+}
+
+export function collisionCellTerrainFootprint(cell: CollisionCell): CollisionCellFootprint | null {
+  const frame = cellHeightmapFrame(cell), terrain = cell.terrain;
+  if (frame === null || terrain === null) return null;
+  return heightmapSpan(frame, terrain.firstColumn, terrain.firstRow, terrain.firstColumn + terrain.columns - 1, terrain.firstRow + terrain.rows - 1);
+}
+
+function sectorSpanFootprint(grid: TileTerrainGrid, sectorRange: NativeTileSectorRange, lastVertexColumn: number, lastVertexRow: number): CollisionCellFootprint {
+  return heightmapSpan(grid, sectorRange.firstColumn * grid.quadsPerSector, sectorRange.firstRow * grid.quadsPerSector,
+    Math.min((sectorRange.lastColumn + 1) * grid.quadsPerSector, lastVertexColumn), Math.min((sectorRange.lastRow + 1) * grid.quadsPerSector, lastVertexRow));
 }
 
 export function chunkSourceFootprint(grid: TileTerrainGrid, sectorRange: NativeTileSectorRange): CollisionCellFootprint {
-  const lastColumn = Math.min((sectorRange.lastColumn + 1) * grid.quadsPerSector, grid.heightmapWidth - 1);
-  const lastRow = Math.min((sectorRange.lastRow + 1) * grid.quadsPerSector, grid.heightmapHeight - 1);
-  const sourceX = (column: number) => grid.locationX + (column - Math.floor(grid.heightmapWidth / 2)) * grid.scaleX;
-  const sourceY = (row: number) => grid.locationY + (row - Math.floor(grid.heightmapHeight / 2)) * grid.scaleY;
-  return {
-    minimumX: sourceX(sectorRange.firstColumn * grid.quadsPerSector), minimumY: sourceY(sectorRange.firstRow * grid.quadsPerSector),
-    maximumX: sourceX(lastColumn), maximumY: sourceY(lastRow),
-  };
+  return sectorSpanFootprint(grid, sectorRange, grid.heightmapWidth - 1, grid.heightmapHeight - 1);
+}
+
+function integerOwnership(span: CollisionCellFootprint): ChunkOwnershipRectangle {
+  if (![span.minimumX, span.minimumY, span.maximumX, span.maximumY].every(Number.isSafeInteger)) {
+    throw new NativeTileFootprintError(`chunk ownership ${JSON.stringify(span)} does not lie on integer source units.`);
+  }
+  const rectangle = { minimumX: Math.min(span.minimumX, span.maximumX), minimumY: Math.min(span.minimumY, span.maximumY),
+    maximumX: Math.max(span.minimumX, span.maximumX), maximumY: Math.max(span.minimumY, span.maximumY) };
+  if (!(rectangle.minimumX < rectangle.maximumX && rectangle.minimumY < rectangle.maximumY)) {
+    throw new NativeTileFootprintError(`chunk ownership ${JSON.stringify(span)} is empty.`);
+  }
+  return rectangle;
+}
+
+export function chunkOwnershipRectangle(grid: TileTerrainGrid, sectorRange: NativeTileSectorRange): ChunkOwnershipRectangle {
+  return integerOwnership(sectorSpanFootprint(grid, sectorRange, grid.heightmapWidth, grid.heightmapHeight));
+}
+
+export function collisionCellOwnership(cell: CollisionCell): ChunkOwnershipRectangle | null {
+  const frame = cellHeightmapFrame(cell), terrain = cell.terrain;
+  if (frame === null || terrain === null) return null;
+  const lastColumn = terrain.firstColumn + terrain.columns - 1, lastRow = terrain.firstRow + terrain.rows - 1;
+  return integerOwnership(heightmapSpan(frame, terrain.firstColumn, terrain.firstRow, lastColumn === frame.heightmapWidth - 1 ? frame.heightmapWidth : lastColumn,
+    lastRow === frame.heightmapHeight - 1 ? frame.heightmapHeight : lastRow));
+}
+
+export function ownershipLiesInTile(tileId: string, rectangle: ChunkOwnershipRectangle): boolean {
+  return seamlessTileIdOf(rectangle.minimumX, rectangle.minimumY) === tileId && seamlessTileIdOf(rectangle.maximumX - 1, rectangle.maximumY - 1) === tileId;
 }
 
 export function sameCollisionFootprint(left: CollisionCellFootprint, right: CollisionCellFootprint): boolean {

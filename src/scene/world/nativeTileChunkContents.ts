@@ -10,7 +10,7 @@ import { decodeNativeJsonResource, loadNativeGlbContainer, validateSectionGlb } 
 import type { CollisionPrimitive } from "./movement/core/collisionTrace";
 import type { CollisionWorld } from "./movement/core/collisionWorld";
 import { singleLineCheck } from "./movement/core/lineCheck";
-import type { WorldResidencyFootprint } from "./worldResidencyRing";
+import { chunkOwnsPosition, type ChunkOwnershipRectangle } from "./movement/core/collisionCellOwnership";
 import type { NativeTileBspChunk, NativeTileSpawnAnchor, NativeTileTerrainChunk } from "./loadNativeTileChunks";
 import { parseNativeBspSectionExtras, type NativeTileBspResource } from "./nativeBspResources";
 import {
@@ -29,7 +29,7 @@ export interface LoadedChunkTerrain {
 export interface TileAnchorCandidate {
   readonly tileId: string;
   readonly chunkId: string;
-  readonly footprint: WorldResidencyFootprint;
+  readonly ownership: ChunkOwnershipRectangle | null;
 }
 
 export interface TileAnchorFloor {
@@ -46,7 +46,7 @@ export type TileAnchorFloorProbe = (authored: Vector3) => TileAnchorFloor | null
 
 const maximumChunkTerrainBytes = 128 * 1024 * 1024;
 const maximumChunkBspBytes = 128 * 1024 * 1024;
-const tileSpawnAnchorRule = "authored PlayerStart XY in the chunk plan footprint; first collision hit below the authored location; authored Z kept as a diagnostic";
+const tileSpawnAnchorRule = "authored PlayerStart XY owned by the chunk (GetSWMapXY tile, integer half-open sector rectangle); first collision hit below the authored location; authored Z kept as a diagnostic";
 const staticMeshStep = "meshes";
 const zeroExtent = { x: 0, y: 0, z: 0 };
 
@@ -61,9 +61,6 @@ export function authoredAnchorPosition(manifest: NativeTileManifest): Vector3 {
   return new Vector3(world.x, world.y, world.z);
 }
 
-const footprintHolds = (footprint: WorldResidencyFootprint, x: number, z: number) =>
-  x >= footprint.minimumX && x <= footprint.maximumX && z >= footprint.minimumZ && z <= footprint.maximumZ;
-
 export function collisionFloorBelow(world: CollisionWorld, authored: Vector3, lowestTerrainHeightMetres: number): TileAnchorFloor | null {
   const start = worldPositionToSource(authored);
   const lowestTerrainZ = worldPositionToSource({ x: authored.x, y: lowestTerrainHeightMetres, z: authored.z }).z;
@@ -75,10 +72,11 @@ export function collisionFloorBelow(world: CollisionWorld, authored: Vector3, lo
   return { position: new Vector3(floor.x, floor.y, floor.z), primitiveKind: hit.primitive.kind };
 }
 
-export function anchorOnChunkFloor<Candidate extends TileAnchorCandidate>(candidates: readonly Candidate[], authored: Vector3,
+export function anchorOnChunkFloor<Candidate extends TileAnchorCandidate>(candidates: readonly Candidate[], manifest: NativeTileManifest, authored: Vector3,
   floorBelow: TileAnchorFloorProbe): TileAnchorPlacement<Candidate> {
-  const chunk = candidates.find(candidate => footprintHolds(candidate.footprint, authored.x, authored.z));
-  if (chunk === undefined) throw new Error(`${tileAnchorOutsideChunkFootprints}: the authored PlayerStart XY lies in no loaded chunk plan footprint.`);
+  const [sourceX, sourceY] = manifest.anchor.location;
+  const chunk = candidates.find(candidate => chunkOwnsPosition(candidate.ownership, sourceX, sourceY));
+  if (chunk === undefined) throw new Error(`${tileAnchorOutsideChunkFootprints}: the authored PlayerStart XY lies in no loaded chunk that owns it.`);
   const floor = floorBelow(authored);
   if (floor === null) throw new Error(`${tileAnchorHasNoFloor}: no collision lies below the authored PlayerStart in ${chunk.tileId}/${chunk.chunkId}.`);
   return { chunk, floor };

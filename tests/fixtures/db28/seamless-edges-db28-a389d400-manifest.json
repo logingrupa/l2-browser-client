@@ -1,0 +1,110 @@
+{
+  "commit": "a389d400c73e68d5615efbd57a635a944a44df08",
+  "stage": "complete",
+  "evidence": "Offline stock instructions and maps with declared fixture state",
+  "requirements": {
+    "pefile": "2024.8.26",
+    "unicorn": "2.1.4"
+  },
+  "python": "3.11.9",
+  "stockInputs": {
+    "engineSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+    "coreSha256": "9462f87a5e77d21865e2e00264efd44df25feb47aa78f8a72e9cf66ce4e919bf",
+    "stockL2IniSha256": "9881523b2145bb9f8cf08fed731cc7ed69bbbf59519f28313df335d1ab0d958c",
+    "decodedIniSha256": "4a5a137b849ea21fca7846dc51ad2cc85022aa248e8e8c46000676c51641a6b3",
+    "maginotIniKeyPresent": false,
+    "coreDefaultVA": "0x10237374",
+    "defaultBytes": "0000403f",
+    "marginBits": "0x46680000"
+  },
+  "maps": [
+    {
+      "package": "20_20",
+      "sha256": "1beddad24c10a35a1b2e9151727a85158e3e01992299a6671de876645eb1f1e4"
+    },
+    {
+      "package": "21_20",
+      "sha256": "234198bdc2b1044a16f28f3b9e12d35305eb9a8a7eb37937dcfa4322e387f5da"
+    }
+  ],
+  "verifiers": [
+    "verify-streaming.py",
+    "verify-movement.py",
+    "verify-radar.py",
+    "verify-actors.py"
+  ],
+  "files": [
+    {
+      "name": "streaming.md",
+      "sha256": "266cf6aec1bcfd5db2625a1005a8a3e86502e407608679f128ead6a23867ab39",
+      "bytes": 6617
+    },
+    {
+      "name": "streaming.json",
+      "sha256": "91619ff409acf64320ac27c5d11f846dc3dc608edd796f0118cdfb01857315dc",
+      "bytes": 16331
+    },
+    {
+      "name": "verify-streaming.py",
+      "sha256": "3a3cdb9d09ee1cc9b9401283d0668fa982b5f7fa605486c43033917b52cf92e9",
+      "bytes": 7937
+    },
+    {
+      "name": "package-reader.py",
+      "sha256": "2bc6939088ec837ace36b587c4be34b9d99064cb02ae37a005500ddbf320d49b",
+      "bytes": 88522
+    },
+    {
+      "name": "native.py",
+      "sha256": "932b117a61778924dbf7afb3b47944ca788f5095136f9652abe210c1205a1d1b",
+      "bytes": 5348
+    },
+    {
+      "name": "edges.md",
+      "sha256": "a105e9c2f6535779c69230a8cb9d6a140d3cf781af7878199aa4b48ae37d51ad",
+      "bytes": 10149
+    },
+    {
+      "name": "movement.json",
+      "sha256": "94556d0c3622969426bfe3d595a5434836b6d73b19aa45d4a68ef614804f6895",
+      "bytes": 4495
+    },
+    {
+      "name": "verify-movement.py",
+      "sha256": "a731f7c45a0f0b8518a821d519e040c07172276a635512dbd8e8a882f43f6d7a",
+      "bytes": 5095
+    },
+    {
+      "name": "radar.json",
+      "sha256": "ddf064c250b506d8bd5286b3a40c8a7de7e7da0744c62ba166d4377fa7ab5c31",
+      "bytes": 5548
+    },
+    {
+      "name": "verify-radar.py",
+      "sha256": "eef28144ee90908787bdcb316117c7625b85da2a21c84cbe2153c82a81bc09fd",
+      "bytes": 6262
+    },
+    {
+      "name": "actors.json",
+      "sha256": "17412d3b754a0dc4bbeb527873af7de004250f8a9c7b4c532381a1dadc7a4f6c",
+      "bytes": 30831
+    },
+    {
+      "name": "verify-actors.py",
+      "sha256": "e22e58f1c16e331b88fdf573871b3e4c7a0ce54cfe06be793cc0f14b6a46b98d",
+      "bytes": 5774
+    }
+  ],
+  "actorAndRadarInputs": {
+    "actors.json": {
+      "19_20.unr": "2c3f272acd051066ac7d2376297475f0ef8a70bad2ac255f78a9ba63ed199514",
+      "16_25.unr": "9c8f3050d0fb8ff015253add6e35b0c1628b9a13c55c62e0ea90329fe3767a1f",
+      "Engine.u": "9b04ff5cb4258e84dfa8efbdd85d9121f3bdcb5822a9a21ca69d200d05a69761"
+    },
+    "radar.json": {
+      "zoneTexturePackage": "ab0eae4e8adaefe1e6dde408247d136848a9665a035a4522e1eb0f224c5a66d7",
+      "zonename-e.dat": "fa879035dfb15483f0dc073c460089e03a3d8a864caccc3c72afa14569586659",
+      "decodedZoneNames": "62fcb3c8ad192625dd1cdd7a9a42d1f7307d537b35d7b33c0eb9d0c557c1ba7d"
+    }
+  }
+}

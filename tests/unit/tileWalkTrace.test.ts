@@ -4,6 +4,7 @@ import { sourcePositionToWorld, worldPositionToSource, type SourcePosition } fro
 import type { WorldEvent } from "../../src/world/worldTypes";
 import { NativeSliceAdapter } from "../../src/world/NativeSliceAdapter";
 import type { CollisionWorld } from "../../src/scene/world/movement/core/collisionWorld";
+import type { NativeTileManifest } from "../../src/scene/world/nativeTileManifest";
 import { createMovementPresenter } from "../../src/scene/world/movement/movementPresenter";
 import {
   anchorOnChunkFloor, collisionFloorBelow, tileAnchorHasNoFloor, tileAnchorOutsideChunkFootprints, type TileAnchorCandidate,
@@ -109,7 +110,8 @@ const worldVector = (source: SourcePosition) => {
 };
 
 const fixtureCandidate = (chunkId: string, minimumX: number, maximumX: number): TileAnchorCandidate =>
-  ({ tileId: "90_90", chunkId, footprint: { minimumX, minimumZ: -10, maximumX, maximumZ: 10 } });
+  ({ tileId: "90_90", chunkId, ownership: { minimumX, minimumY: -1000, maximumX, maximumY: 1000 } });
+const authoredAtOrigin = { anchor: { location: [0, 0, 200] } } as unknown as NativeTileManifest;
 
 describe("tile walk failure classes at their root cause", () => {
   it("held-speed-unresolved: the sandbox move record carries the aCis swim speed, so a pawn that starts in water swims to its goal", () => {
@@ -145,16 +147,16 @@ describe("tile walk failure classes at their root cause", () => {
     expect(belowSurface.endPosition.z).toBeLessThan(-100);
   });
 
-  it("tile-did-not-start: the anchor takes the chunk whose plan footprint holds the authored XY and the first collision hit below it", () => {
+  it("tile-did-not-start: the anchor takes the chunk that owns the authored XY and the first collision hit below it", () => {
     const authored = worldVector({ x: 0, y: 0, z: 200 });
-    const placement = anchorOnChunkFloor([fixtureCandidate("chunk-0-0", -20, -1), fixtureCandidate("chunk-1-0", -1, 20)], authored,
+    const placement = anchorOnChunkFloor([fixtureCandidate("chunk-0-0", -2000, 0), fixtureCandidate("chunk-1-0", 0, 2000)], authoredAtOrigin, authored,
       position => collisionFloorBelow(boxVolumeWorld([floorSlab(0)]), position, -1));
     expect(placement.chunk.chunkId).toBe("chunk-1-0");
     expect(placement.floor.primitiveKind).toBe("volume");
     expect(placement.floor.position.y).toBeGreaterThanOrEqual(0);
     expect(placement.floor.position.y).toBeLessThan(0.01);
-    expect(() => anchorOnChunkFloor([fixtureCandidate("chunk-0-0", -20, -1)], authored, () => null)).toThrow(tileAnchorOutsideChunkFootprints);
-    expect(() => anchorOnChunkFloor([fixtureCandidate("chunk-1-0", -1, 20)], authored, () => null))
+    expect(() => anchorOnChunkFloor([fixtureCandidate("chunk-0-0", -2000, 0)], authoredAtOrigin, authored, () => null)).toThrow(tileAnchorOutsideChunkFootprints);
+    expect(() => anchorOnChunkFloor([fixtureCandidate("chunk-1-0", 0, 2000)], authoredAtOrigin, authored, () => null))
       .toThrow(`${tileAnchorHasNoFloor}: no collision lies below the authored PlayerStart in 90_90/chunk-1-0.`);
   });
 

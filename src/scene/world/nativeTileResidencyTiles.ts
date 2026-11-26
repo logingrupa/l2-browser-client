@@ -1,10 +1,10 @@
-import { readTileCatalogRecord } from "../../assets/native/nativeCatalogRecords";
-import { readNativeCatalogUnlessNotStaged } from "../../assets/native/readNativeCatalog";
 import { createCollisionWorld, type CollisionCellFootprint, type CollisionWorld } from "./movement/core/collisionWorld";
 import type { CollisionTile } from "./movement/core/collisionCell";
 import { loadChunkCollisionCell, loadCollisionTile, nativeTileCollisionCellId } from "./movement/loadCollisionCells";
 import { readTileChunkManifests } from "./nativeTileChunkContents";
-import { chunkSourceFootprint, residencyFootprintFromSource, tileTerrainGridFromProbeCell, type TileTerrainGrid } from "./nativeTileChunkFootprints";
+import {
+  chunkOwnershipRectangle, chunkSourceFootprint, ownershipLiesInTile, residencyFootprintFromSource, tileTerrainGridFromProbeCell, type TileTerrainGrid,
+} from "./nativeTileChunkFootprints";
 import type { NativeTileChunkManifest } from "./nativeTileChunkManifest";
 import { readNativeTileManifest, type NativeTileManifest, type NativeTileResource } from "./nativeTileManifest";
 import type { ResidencyChunk } from "./nativeTileChunkResidency";
@@ -19,16 +19,13 @@ export interface ResidencyTile {
   readonly grid: TileTerrainGrid;
   readonly residencyChunks: readonly ResidencyChunk[];
   readonly expectedSourceFootprints: ReadonlyMap<string, CollisionCellFootprint>;
+  readonly ownershipGap: string | null;
   collisionTile(): Promise<CollisionTile>;
 }
 
 const tileCollisionResourceKind = "native-tile-collision";
 const tileIdPattern = /^\d{2}_\d{2}$/;
-
-export async function readCatalogTileIds(signal: AbortSignal): Promise<ReadonlySet<string>> {
-  const catalog = await readNativeCatalogUnlessNotStaged(signal);
-  return new Set(catalog === null ? [] : catalog.tiles.map(readTileCatalogRecord).map(record => record.tile));
-}
+const chunkOwnershipOutsideTileGapPrefix = "chunk-ownership-outside-tile:";
 
 export async function readResidencyTile(tileId: string, lifetimeSignal: AbortSignal): Promise<ResidencyTile | null> {
   if (!tileIdPattern.test(tileId)) throw new Error(`Residency tile id ${JSON.stringify(tileId)} is not XX_YY.`);
@@ -42,11 +39,15 @@ export async function readResidencyTile(tileId: string, lifetimeSignal: AbortSig
   if (probeChunk === undefined) throw new Error(`Native tile ${tileId} has no chunk collision resource to derive its chunk footprints.`);
   const grid = tileTerrainGridFromProbeCell(await loadChunkCollisionCell(probeChunk, lifetimeSignal), probeChunk.sectorRange);
   const expectedSourceFootprints = new Map(chunks.map(chunk => [chunk.chunkId, chunkSourceFootprint(grid, chunk.sectorRange)]));
-  const residencyChunks = chunks.map(chunk => ({ tileId, chunkId: chunk.chunkId, cellId: nativeTileCollisionCellId(tileId, chunk.chunkId),
-    footprint: residencyFootprintFromSource(expectedSourceFootprints.get(chunk.chunkId)!) }));
+  const residencyChunks = chunks.map(chunk => {
+    const ownership = chunkOwnershipRectangle(grid, chunk.sectorRange);
+    return { tileId, chunkId: chunk.chunkId, cellId: nativeTileCollisionCellId(tileId, chunk.chunkId),
+      footprint: residencyFootprintFromSource(expectedSourceFootprints.get(chunk.chunkId)!), ownership: ownershipLiesInTile(tileId, ownership) ? ownership : null };
+  });
+  const ownershipGap = residencyChunks.some(chunk => chunk.ownership === null) ? `${chunkOwnershipOutsideTileGapPrefix}${tileId}` : null;
   let collisionTileLoad: Promise<CollisionTile> | null = null;
   return { tileId, manifest, manifestSha256: pinned.manifestSha256, chunks, chunkManifestsById: new Map(chunks.map(chunk => [chunk.chunkId, chunk])),
-    tileCollision, grid, residencyChunks, expectedSourceFootprints,
+    tileCollision, grid, residencyChunks, expectedSourceFootprints, ownershipGap,
     collisionTile: () => collisionTileLoad ??= loadCollisionTile(tileId, tileCollision, lifetimeSignal) };
 }
 
@@ -55,7 +56,8 @@ export async function loadResidencyTileCollisionWorld(tile: ResidencyTile, signa
   const collisionChunks = tile.chunks.filter(chunk => chunk.collision !== null);
   const [cells, collisionTile] = await Promise.all([Promise.all(collisionChunks.map(chunk => loadChunkCollisionCell(chunk, signal))), tile.collisionTile()]);
   signal.throwIfAborted();
-  cells.forEach((cell, index) => world.requireCell(cell.cellId, tile.expectedSourceFootprints.get(collisionChunks[index]!.chunkId)!));
+  const ownershipByChunkId = new Map(tile.residencyChunks.map(chunk => [chunk.chunkId, chunk.ownership]));
+  cells.forEach((cell, index) => world.requireCell(cell.cellId, ownershipByChunkId.get(collisionChunks[index]!.chunkId) ?? null));
   for (const cell of cells) world.addCell(cell.cellId, cell);
   if (cells.length > 0) world.setCollisionTile(collisionTile);
   return world;

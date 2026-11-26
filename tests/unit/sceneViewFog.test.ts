@@ -38,7 +38,7 @@ afterEach(() => { for (const scene of scenes.splice(0)) { const engine = scene.g
 function viewFogOn(settings: ViewFogNativeSettings = nativeViewFogSettings, collisionTile: CollisionTile | null = null) {
   const scene = new Scene(new NullEngine());
   scenes.push(scene);
-  if (collisionTile !== null) provideCollisionCellContext(scene, { world: { collisionTile: (tileId: string) => tileId === collisionTile.tileId ? collisionTile : null } as unknown as CollisionWorld,
+  if (collisionTile !== null) provideCollisionCellContext(scene, { world: { collisionTile: (tileId: string) => tileId === collisionTile.tileId ? collisionTile : null, levelScope: () => null } as unknown as CollisionWorld,
     rules: committedMovementRules, focusPosition: () => null });
   const timeOfDay = startWorldTimeOfDay(scene, { ...dayNightTimeTables(), fogRanges: db25.envIntFog }, () => 0);
   return { scene, viewFog: createSceneViewFog(scene, timeOfDay, { position: () => null }, settings) };

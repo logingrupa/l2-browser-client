@@ -49,8 +49,6 @@ const collisionRadiusChunkEdges = 2;
 const retainRadiusChunkEdges = 3;
 const lodCullDistanceChunkEdges = 1;
 const residencyDrawLimitProvenance = "OVERNIGHT-DECISIONS row 735";
-const tileIdPattern = /^(\d{2})_(\d{2})$/;
-const lastTileGridIndex = 99;
 
 const compareCellIds = (left: string, right: string) => left < right ? -1 : left > right ? 1 : 0;
 
@@ -97,21 +95,4 @@ export function planWorldResidency(chunks: readonly WorldResidencyChunk[], focus
     retainedCellIds: sortedCellIdsWithin(settings.retainRadiusMetres),
     loadOrder: cellIdsWithin(settings.collisionRadiusMetres),
   };
-}
-
-export const tileIdOfGrid = (column: number, row: number) => `${String(column).padStart(2, "0")}_${String(row).padStart(2, "0")}`;
-
-export function neighbouringTileIds(tileId: string): readonly string[] {
-  const match = tileIdPattern.exec(tileId);
-  if (match === null) throw new WorldResidencyError(`tile id ${JSON.stringify(tileId)} is not XX_YY.`);
-  const column = Number(match[1]), row = Number(match[2]);
-  const neighbours: string[] = [];
-  for (const columnStep of [-1, 0, 1]) {
-    for (const rowStep of [-1, 0, 1]) {
-      const neighbourColumn = column + columnStep, neighbourRow = row + rowStep;
-      if ((columnStep === 0 && rowStep === 0) || neighbourColumn < 0 || neighbourRow < 0 || neighbourColumn > lastTileGridIndex || neighbourRow > lastTileGridIndex) continue;
-      neighbours.push(tileIdOfGrid(neighbourColumn, neighbourRow));
-    }
-  }
-  return neighbours.sort(compareCellIds);
 }

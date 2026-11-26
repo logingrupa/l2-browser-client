@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { radarTextureMapBinding, zoneKeyHelper } from "../../src/ui/nativeWindows/minimapRadarRouteRecipe";
 import { chooseNewRadarTexture } from "../../src/ui/nativeWindows/newRadarTextureChoice";
+import { NativeMinimapRouteError, parseNativeMinimapRoute } from "../../src/ui/nativeWindows/nativeMinimapRoute";
 import {
-  sampleRadarZoneName, zoneKeyByte, zoneKeyMipFromTexturePackage, zoneNameKey, zoneNameRow, zoneSamplerTile, type ZoneKeyMip,
+  radarZoneTile, sampleRadarZoneName, zoneKeyByte, zoneKeyMipFromTexturePackage, zoneNameKey, zoneNameRow, type ZoneKeyMip,
 } from "../../src/ui/nativeWindows/radarZoneName";
+import { syntheticMinimapRouteManifest } from "../fixtures/minimapRouteManifestFixture";
+import { float32OfBits, hexNumber } from "../support/db27Fixtures";
+import { db28Radar } from "../support/db28Fixtures";
 import { syntheticRoute } from "./support/tileMinimapFixtures";
 import { syntheticZoneKeyRows, syntheticZoneKeyMip } from "./support/radarZoneFixtures";
 
@@ -18,29 +22,29 @@ function mipFiles(width: number, height: number, mipBytes: Uint8Array | null): R
   return files;
 }
 
-describe("zone sampler tile", () => {
-  it("takes the tile from the position with T((x + 360448) / 32768 + 9) and T((y + 294912) / 32768 + 9)", () => {
-    expect(zoneSamplerTile(sampler, { x: 0, y: 98304, z: 0 })).toEqual({ tileX: 20, tileY: 21, tileId: "20_21" });
-    expect(zoneSamplerTile(sampler, { x: 32767.5, y: 131071.5, z: 0 })).toEqual({ tileX: 20, tileY: 21, tileId: "20_21" });
-    expect(zoneSamplerTile(sampler, { x: 32768, y: 131072, z: 0 })).toEqual({ tileX: 21, tileY: 22, tileId: "21_22" });
-    expect(zoneSamplerTile(sampler, { x: -0.5, y: -294912.5, z: 0 })).toEqual({ tileX: 19, tileY: 8, tileId: "19_08" });
-    expect(zoneSamplerTile(sampler, { x: -135200, y: 91163, z: 0 })).toEqual({ tileX: 15, tileY: 20, tileId: "15_20" });
+describe("radar zone tile", () => {
+  it("takes the tile from GetSWMapXY, truncating X and Y toward zero before T((i + 360448) / 32768 + 9) and T((i + 294912) / 32768 + 9)", () => {
+    expect(radarZoneTile({ x: 0, y: 98304, z: 0 })).toEqual({ tileX: 20, tileY: 21, tileId: "20_21" });
+    expect(radarZoneTile({ x: 32767.5, y: 131071.5, z: 0 })).toEqual({ tileX: 20, tileY: 21, tileId: "20_21" });
+    expect(radarZoneTile({ x: 32768, y: 131072, z: 0 })).toEqual({ tileX: 21, tileY: 22, tileId: "21_22" });
+    expect(radarZoneTile({ x: -0.5, y: -294912.5, z: 0 })).toEqual({ tileX: 20, tileY: 9, tileId: "20_09" });
+    expect(radarZoneTile({ x: -135200, y: 91163, z: 0 })).toEqual({ tileX: 15, tileY: 20, tileId: "15_20" });
   });
 });
 
 describe("zone key byte", () => {
   const mip: ZoneKeyMip = syntheticZoneKeyMip;
-  const tile = zoneSamplerTile(sampler, { x: 0, y: 98304, z: 0 });
+  const tile = radarZoneTile({ x: 0, y: 98304, z: 0 });
 
-  it("reads mip 0 at py * width + px with px = T(i32((x - originX) * width) / 32768)", () => {
+  it("reads mip 0 at py * width + px with px = T((float32 x - originX) * width * 2^-15), as the controller Tick path does", () => {
     expect(zoneKeyByte(sampler, tile, { x: 8192, y: 98304 + 16384, z: 0 }, mip)).toEqual({ status: "sampled", byte: mip.bytes[2 * 4 + 1] });
     expect(zoneKeyByte(sampler, tile, { x: 0, y: 98304, z: 0 }, mip)).toEqual({ status: "sampled", byte: mip.bytes[0] });
     expect(zoneKeyByte(sampler, tile, { x: 32767.9, y: 131071.9, z: 0 }, mip)).toEqual({ status: "sampled", byte: mip.bytes[15] });
     expect(zoneKeyByte(sampler, tile, { x: 8191.9, y: 98304, z: 0 }, mip)).toEqual({ status: "sampled", byte: mip.bytes[0] });
   });
 
-  it("uses key 0 when the tile has no zone key texture", () => {
-    expect(zoneKeyByte(sampler, tile, { x: 8192, y: 98304, z: 0 }, null)).toEqual({ status: "sampled", byte: 0 });
+  it("skips the update when the tile has no zone key texture, so the shown name stays (Tick 0x105d69d1 to 0x105d6b89)", () => {
+    expect(zoneKeyByte(sampler, tile, { x: 8192, y: 98304, z: 0 }, null)).toEqual({ status: "unchanged" });
   });
 
   it("names the gap instead of reading outside the mip, since the sampler does not clamp", () => {
@@ -91,8 +95,43 @@ describe("zone name row", () => {
   it("samples the zone name from the position, the mip and the key run", () => {
     expect(sampleRadarZoneName({ route, sourcePosition: { x: 8192, y: 98304 + 16384, z: 0 }, zoneKeyMip: syntheticZoneKeyMip }))
       .toMatchObject({ status: "named", zoneName: "Giran Castle Town" });
-    expect(sampleRadarZoneName({ route, sourcePosition: { x: 8192, y: 98304 + 16384, z: 0 }, zoneKeyMip: null }))
-      .toMatchObject({ status: "named", zoneName: "Synthetic waterways" });
+    expect(sampleRadarZoneName({ route, sourcePosition: { x: 8192, y: 98304 + 16384, z: 0 }, zoneKeyMip: null })).toEqual({ status: "unchanged" });
+  });
+});
+
+describe("DB-28 radar at the 20_20 / 21_20 seam (radar.json)", () => {
+  const recordRows = db28Radar.records.map(record => ({ name: record.name, key: zoneNameKey(hexNumber(record.colour), 0, 0), color: hexNumber(record.colour),
+    mapX: 0, mapY: 0, bottom: float32OfBits(record.bottom), top: float32OfBits(record.top), tileId: null }));
+  const db28Route = syntheticRoute({ zoneKeyRows: recordRows });
+  const mipWith = (column: number, row: number, colour: number, tileId: string): ZoneKeyMip => {
+    const width = hexNumber(db28Radar.textures[tileId]!.width), height = hexNumber(db28Radar.textures[tileId]!.height);
+    const bytes = new Uint8Array(width * height).fill(0xff);
+    bytes[row * width + column] = colour;
+    return { width, height, bytes };
+  };
+
+  it("picks the tile truncating first, samples the texel from the float pawn X and keeps the Tick Z -3000.75 for every fixture", () => {
+    expect(db28Radar.fixtures).toHaveLength(4);
+    for (const fixture of db28Radar.fixtures) {
+      const [xBits, yBits, zBits] = fixture.xyzFloatBits;
+      const sourcePosition = { x: float32OfBits(xBits), y: float32OfBits(yBits), z: float32OfBits(zBits) };
+      expect(zBits, fixture.xRequested).toBe(fixture.tickZUsed);
+      const tile = radarZoneTile(sourcePosition), [column, row] = fixture.columnRow.map(hexNumber) as [number, number];
+      expect([tile.tileX, tile.tileY], fixture.xRequested).toEqual(fixture.mapXY.map(hexNumber));
+      const mip = mipWith(column, row, hexNumber(fixture.colour), tile.tileId);
+      expect(zoneKeyByte(db28Route.zoneSampler, tile, sourcePosition, mip), fixture.xRequested).toEqual({ status: "sampled", byte: hexNumber(fixture.colour) });
+      expect(sampleRadarZoneName({ route: db28Route, sourcePosition, zoneKeyMip: mip }), fixture.xRequested)
+        .toMatchObject({ status: "named", zoneName: fixture.tickName });
+    }
+  });
+
+  it("refuses a route whose zone sampler offsets, tile size or bias differ from the GetSWMapXY constants", () => {
+    const manifest = syntheticMinimapRouteManifest();
+    for (const [field, value] of [["worldOffsetX", 360447], ["worldOffsetY", 294913], ["tileSize", 32767], ["tileBias", 8]] as const) {
+      const refused = { ...manifest, zoneSampler: { ...(manifest.zoneSampler as Record<string, unknown>), [field]: value } };
+      expect(() => parseNativeMinimapRoute(refused), field).toThrow(NativeMinimapRouteError);
+    }
+    expect(parseNativeMinimapRoute(manifest).zoneSampler).toMatchObject({ worldOffsetX: 360448, worldOffsetY: 294912, tileSize: 32768, tileBias: 9 });
   });
 });
 
