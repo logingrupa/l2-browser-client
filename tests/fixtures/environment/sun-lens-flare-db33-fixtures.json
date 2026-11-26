@@ -1,0 +1,779 @@
+{
+ "schemaVersion": 1,
+ "kind": "sun-lens-flare-db33-fixtures",
+ "source": {
+  "report": {
+   "file": "rea-in/20261113-roadmap/sun-lens-flare-db33/db33.json",
+   "sha256": "0b5ab93d426674beccc42013afe3c6fc030e4d424ad81703fc980d7d3c2d6b1a"
+  },
+  "manifest": {
+   "file": "rea-in/20261113-roadmap/sun-lens-flare-db33/manifest.json",
+   "sha256": "c2b25f94b23fdb9e4da73473ba04e8f096ba4c6c0fed53f733cbec8489165885"
+  }
+ },
+ "formula": [
+  "C=(trunc(W/2),trunc(H/2)); D=trunc(sqrt(C.x^2+C.y^2)); F=D-trunc(length(S.xy-C)); M=trunc(2*C-S.xy) component by component.",
+  "P=trunc((1-offset[i])*S.xy + offset[i]*M) per axis. unit=trunc(W*0.30000001192092896); cap=trunc(W*0.4000000059604645).",
+  "diameter=min(cap,trunc(scale[i]*(unit*F)/D)); half=trunc(diameter/2). Pixel-space corners are P +/- half. F and diameter have no lower clamp. A forced off-viewport candidate can produce zero area or inverted vertex positions."
+ ],
+ "projection": "S = canvas.InverseScreenTransform * projectedXYZ (affine point). D3D canvas dimensions are the render-target dimensions, with pixel-center offset +0.5. Viewport W,H supply the following center and size calculations; these can differ from the target dimensions.",
+ "skyZoneSlots": [
+  {
+   "slot": 0,
+   "texture": "L2_Skies.FlareSet.Flare02",
+   "offset": -0.11999999731779099,
+   "scale": 0.5
+  },
+  {
+   "slot": 1,
+   "texture": "L2_Skies.FlareSet.Flare02",
+   "offset": -0.10000000149011612,
+   "scale": 0.3799999952316284
+  },
+  {
+   "slot": 2,
+   "texture": "L2_Skies.FlareSet.Flare02",
+   "offset": 0.10000000149011612,
+   "scale": 0.30000001192092896
+  },
+  {
+   "slot": 3,
+   "texture": "L2_Skies.FlareSet.Flare02",
+   "offset": 0.11999999731779099,
+   "scale": 0.4000000059604645
+  },
+  {
+   "slot": 4,
+   "texture": "L2_Skies.FlareSet.Flare01",
+   "offset": 0.17000000178813934,
+   "scale": 1.0
+  },
+  {
+   "slot": 5,
+   "texture": "L2_Skies.FlareSet.Flare03",
+   "offset": 0.20000000298023224,
+   "scale": 1.0
+  },
+  {
+   "slot": 6,
+   "texture": "L2_Skies.FlareSet.Flare04",
+   "offset": 0.4000000059604645,
+   "scale": 1.0
+  },
+  {
+   "slot": 7,
+   "texture": "L2_Skies.FlareSet.Flare06",
+   "offset": 0.5,
+   "scale": 2.0
+  },
+  {
+   "slot": 8,
+   "texture": "L2_Skies.FlareSet.Flare06",
+   "offset": 0.6000000238418579,
+   "scale": 3.0
+  },
+  {
+   "slot": 9,
+   "texture": null,
+   "offset": 0.0,
+   "scale": 0.0
+  },
+  {
+   "slot": 10,
+   "texture": null,
+   "offset": 0.0,
+   "scale": 0.0
+  },
+  {
+   "slot": 11,
+   "texture": null,
+   "offset": 0.0,
+   "scale": 0.0
+  }
+ ],
+ "fixtures": [
+  {
+   "id": "center",
+   "hour": 6,
+   "dayPart": 0,
+   "camera": {
+    "origin": [324.68359375, 264435.34375, 24536.03125],
+    "yawDegrees": 0,
+    "forward": [1.0, 0.0, 0.0],
+    "right": [-0.0, 1.0, 0.0],
+    "up": [0.0, 0.0, 1.0],
+    "width": 800,
+    "height": 600,
+    "renderTargetSize": [800, 600],
+    "worldToScreen": [-0.0, 0.0, 1.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.3333333730697632, 0.0, 0.0, -264435.34375, -32714.708984375, -325.68359375, -324.68359375]
+   },
+   "passCounts": {
+    "skylevel.SkyZoneInfo0": 9,
+    "20_20.SkyZoneInfo0": 9
+   },
+   "waterReflectionBetween": false,
+   "sunLocation": [674.68359375, 264435.34375, 24536.03125],
+   "collectionPointPassed": true,
+   "projectedSun": [0.0, 9.255217605641519e-07, 0.9971428513526917, 350.0],
+   "conversionPath": "SSE2",
+   "canvasPoint": [400.5000305175781, 300.4997253417969, 0.9971428513526917],
+   "trace": [
+    {
+     "start": [10342.6630859375, 95034.0, -3323.5908203125],
+     "end": [12390.6630859375, 95034.0, -3323.5908203125],
+     "extent": [0.0, 0.0, 0.0],
+     "flags": "0x80",
+     "source": 0,
+     "impact": [0, 0, 0]
+    },
+    {
+     "start": [10342.6630859375, 95034.0, -3323.5908203125],
+     "end": [12390.6630859375, 95034.0, -3323.5908203125],
+     "extent": [0.0, 0.0, 0.0],
+     "flags": "0x80",
+     "source": 0,
+     "impact": [0, 0, 0]
+    }
+   ],
+   "visibility": "clear",
+   "elements": [
+    {
+     "slot": 0,
+     "texture": "L2_Skies.FlareSet.Flare02",
+     "vertices": [
+      {
+       "xyz": [340.0, 240.0, 0.0],
+       "uv": [0.0, 0.0],
+       "argb": "0xffffffff"
+      },
+      {
+       "xyz": [460.0, 240.0, 0.0],
+       "uv": [1.0, 0.0],
+       "argb": "0xffffffff"
+      },
+      {
+       "xyz": [460.0, 360.0, 0.0],
+       "uv": [1.0, 1.0],
+       "argb": "0xffffffff"
+      },
+      {
+       "xyz": [340.0, 360.0, 0.0],
+       "uv": [0.0, 1.0],
+       "argb": "0xffffffff"
+      }
+     ]
+    },
+    {
+     "slot": 1,
+     "texture": "L2_Skies.FlareSet.Flare02",
+     "vertices": [
+      {
+       "xyz": [355.0, 255.0, 0.0],
+       "uv": [0.0, 0.0],
+       "argb": "0xffffffff"
+      },
+      {
+       "xyz": [445.0, 255.0, 0.0],
+       "uv": [1.0, 0.0],
+       "argb": "0xffffffff"
+      },
+      {
+       "xyz": [445.0, 345.0, 0.0],
+       "uv": [1.0, 1.0],
+       "argb": "0xffffffff"
+      },
+      {
+       "xyz": [355.0, 345.0, 0.0],
+       "uv": [0.0, 1.0],
+       "argb": "0xffffffff"
+      }
+     ]
+    },
+    {
+     "slot": 2,
+     "texture": "L2_Skies.FlareSet.Flare02",
+     "vertices": [
+      {
+       "xyz": [364.0, 264.0, 0.0],
+       "uv": [0.0, 0.0],
+       "argb": "0xffffffff"
+      },
+      {
+       "xyz": [436.0, 264.0, 0.0],
+       "uv": [1.0, 0.0],
+       "argb": "0xffffffff"
+      },
+      {
+       "xyz": [436.0, 336.0, 0.0],
+       "uv": [1.0, 1.0],
+       "argb": "0xffffffff"
+      },
+      {
+       "xyz": [364.0, 336.0, 0.0],
+       "uv": [0.0, 1.0],
+       "argb": "0xffffffff"
+      }
+     ]
+    },
+    {
+     "slot": 3,
+     "texture": "L2_Skies.FlareSet.Flare02",
+     "vertices": [
+      {
+       "xyz": [352.0, 252.0, 0.0],
+       "uv": [0.0, 0.0],
+       "argb": "0xffffffff"
+      },
+      {
+       "xyz": [448.0, 252.0, 0.0],
+       "uv": [1.0, 0.0],
+       "argb": "0xffffffff"
+      },
+      {
+       "xyz": [448.0, 348.0, 0.0],
+       "uv": [1.0, 1.0],
+       "argb": "0xffffffff"
+      },
+      {
+       "xyz": [352.0, 348.0, 0.0],
+       "uv": [0.0, 1.0],
+       "argb": "0xffffffff"
+      }
+     ]
+    },
+    {
+     "slot": 4,
+     "texture": "L2_Skies.FlareSet.Flare01",
+     "vertices": [
+      {
+       "xyz": [280.0, 180.0, 0.0],
+       "uv": [0.0, 0.0],
+       "argb": "0xffffffff"
+      },
+      {
+       "xyz": [520.0, 180.0, 0.0],
+       "uv": [1.0, 0.0],
+       "argb": "0xffffffff"
+      },
+      {
+       "xyz": [520.0, 420.0, 0.0],
+       "uv": [1.0, 1.0],
+       "argb": "0xffffffff"
+      },
+      {
+       "xyz": [280.0, 420.0, 0.0],
+       "uv": [0.0, 1.0],
+       "argb": "0xffffffff"
+      }
+     ]
+    },
+    {
+     "slot": 5,
+     "texture": "L2_Skies.FlareSet.Flare03",
+     "vertices": [
+      {
+       "xyz": [280.0, 180.0, 0.0],
+       "uv": [0.0, 0.0],
+       "argb": "0xffffffff"
+      },
+      {
+       "xyz": [520.0, 180.0, 0.0],
+       "uv": [1.0, 0.0],
+       "argb": "0xffffffff"
+      },
+      {
+       "xyz": [520.0, 420.0, 0.0],
+       "uv": [1.0, 1.0],
+       "argb": "0xffffffff"
+      },
+      {
+       "xyz": [280.0, 420.0, 0.0],
+       "uv": [0.0, 1.0],
+       "argb": "0xffffffff"
+      }
+     ]
+    },
+    {
+     "slot": 6,
+     "texture": "L2_Skies.FlareSet.Flare04",
+     "vertices": [
+      {
+       "xyz": [279.0, 179.0, 0.0],
+       "uv": [0.0, 0.0],
+       "argb": "0xffffffff"
+      },
+      {
+       "xyz": [519.0, 179.0, 0.0],
+       "uv": [1.0, 0.0],
+       "argb": "0xffffffff"
+      },
+      {
+       "xyz": [519.0, 419.0, 0.0],
+       "uv": [1.0, 1.0],
+       "argb": "0xffffffff"
+      },
+      {
+       "xyz": [279.0, 419.0, 0.0],
+       "uv": [0.0, 1.0],
+       "argb": "0xffffffff"
+      }
+     ]
+    },
+    {
+     "slot": 7,
+     "texture": "L2_Skies.FlareSet.Flare06",
+     "vertices": [
+      {
+       "xyz": [239.0, 139.0, 0.0],
+       "uv": [0.0, 0.0],
+       "argb": "0xffffffff"
+      },
+      {
+       "xyz": [559.0, 139.0, 0.0],
+       "uv": [1.0, 0.0],
+       "argb": "0xffffffff"
+      },
+      {
+       "xyz": [559.0, 459.0, 0.0],
+       "uv": [1.0, 1.0],
+       "argb": "0xffffffff"
+      },
+      {
+       "xyz": [239.0, 459.0, 0.0],
+       "uv": [0.0, 1.0],
+       "argb": "0xffffffff"
+      }
+     ]
+    },
+    {
+     "slot": 8,
+     "texture": "L2_Skies.FlareSet.Flare06",
+     "vertices": [
+      {
+       "xyz": [239.0, 139.0, 0.0],
+       "uv": [0.0, 0.0],
+       "argb": "0xffffffff"
+      },
+      {
+       "xyz": [559.0, 139.0, 0.0],
+       "uv": [1.0, 0.0],
+       "argb": "0xffffffff"
+      },
+      {
+       "xyz": [559.0, 459.0, 0.0],
+       "uv": [1.0, 1.0],
+       "argb": "0xffffffff"
+      },
+      {
+       "xyz": [239.0, 459.0, 0.0],
+       "uv": [0.0, 1.0],
+       "argb": "0xffffffff"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "off-axis",
+   "hour": 6,
+   "dayPart": 0,
+   "camera": {
+    "origin": [324.68359375, 264435.34375, 24536.03125],
+    "yawDegrees": -25,
+    "forward": [0.9063077870366499, -0.42261826174069944, 0.0],
+    "right": [0.42261826174069944, 0.9063077870366499, 0.0],
+    "up": [0.0, 0.0, 1.0],
+    "width": 800,
+    "height": 600,
+    "renderTargetSize": [800, 600],
+    "worldToScreen": [0.4226182699203491, 0.0, 0.9063078165054321, 0.9063078165054321, 0.9063078165054321, 0.0, -0.4226182699203491, -0.4226182699203491, 0.0, 1.3333333730697632, 0.0, 0.0, -239797.03125, -32714.708984375, 111459.9453125, 111460.9453125]
+   },
+   "passCounts": {
+    "skylevel.SkyZoneInfo0": 9,
+    "20_20.SkyZoneInfo0": 9
+   },
+   "waterReflectionBetween": false,
+   "sunLocation": [674.68359375, 264435.34375, 24536.03125],
+   "collectionPointPassed": true,
+   "projectedSun": [0.466321736574173, 1.0211966809947626e-06, 0.9968475103378296, 317.2088317871094],
+   "conversionPath": "SSE2",
+   "canvasPoint": [587.0287475585938, 300.49969482421875, 0.9968475103378296],
+   "trace": [
+    {
+     "start": [10342.6630859375, 95034.0, -3323.5908203125],
+     "end": [12390.6630859375, 95034.0, -3323.5908203125],
+     "extent": [0.0, 0.0, 0.0],
+     "flags": "0x80",
+     "source": 0,
+     "impact": [0, 0, 0]
+    },
+    {
+     "start": [10342.6630859375, 95034.0, -3323.5908203125],
+     "end": [12390.6630859375, 95034.0, -3323.5908203125],
+     "extent": [0.0, 0.0, 0.0],
+     "flags": "0x80",
+     "source": 0,
+     "impact": [0, 0, 0]
+    }
+   ],
+   "visibility": "clear",
+   "elements": [
+    {
+     "slot": 0,
+     "texture": "L2_Skies.FlareSet.Flare02",
+     "vertices": [
+      {
+       "xyz": [595.0, 263.0, 0.0],
+       "uv": [0.0, 0.0],
+       "argb": "0xffffffff"
+      },
+      {
+       "xyz": [669.0, 263.0, 0.0],
+       "uv": [1.0, 0.0],
+       "argb": "0xffffffff"
+      },
+      {
+       "xyz": [669.0, 337.0, 0.0],
+       "uv": [1.0, 1.0],
+       "argb": "0xffffffff"
+      },
+      {
+       "xyz": [595.0, 337.0, 0.0],
+       "uv": [0.0, 1.0],
+       "argb": "0xffffffff"
+      }
+     ]
+    },
+    {
+     "slot": 1,
+     "texture": "L2_Skies.FlareSet.Flare02",
+     "vertices": [
+      {
+       "xyz": [596.0, 272.0, 0.0],
+       "uv": [0.0, 0.0],
+       "argb": "0xffffffff"
+      },
+      {
+       "xyz": [652.0, 272.0, 0.0],
+       "uv": [1.0, 0.0],
+       "argb": "0xffffffff"
+      },
+      {
+       "xyz": [652.0, 328.0, 0.0],
+       "uv": [1.0, 1.0],
+       "argb": "0xffffffff"
+      },
+      {
+       "xyz": [596.0, 328.0, 0.0],
+       "uv": [0.0, 1.0],
+       "argb": "0xffffffff"
+      }
+     ]
+    },
+    {
+     "slot": 2,
+     "texture": "L2_Skies.FlareSet.Flare02",
+     "vertices": [
+      {
+       "xyz": [527.0, 278.0, 0.0],
+       "uv": [0.0, 0.0],
+       "argb": "0xffffffff"
+      },
+      {
+       "xyz": [571.0, 278.0, 0.0],
+       "uv": [1.0, 0.0],
+       "argb": "0xffffffff"
+      },
+      {
+       "xyz": [571.0, 322.0, 0.0],
+       "uv": [1.0, 1.0],
+       "argb": "0xffffffff"
+      },
+      {
+       "xyz": [527.0, 322.0, 0.0],
+       "uv": [0.0, 1.0],
+       "argb": "0xffffffff"
+      }
+     ]
+    },
+    {
+     "slot": 3,
+     "texture": "L2_Skies.FlareSet.Flare02",
+     "vertices": [
+      {
+       "xyz": [512.0, 270.0, 0.0],
+       "uv": [0.0, 0.0],
+       "argb": "0xffffffff"
+      },
+      {
+       "xyz": [572.0, 270.0, 0.0],
+       "uv": [1.0, 0.0],
+       "argb": "0xffffffff"
+      },
+      {
+       "xyz": [572.0, 330.0, 0.0],
+       "uv": [1.0, 1.0],
+       "argb": "0xffffffff"
+      },
+      {
+       "xyz": [512.0, 330.0, 0.0],
+       "uv": [0.0, 1.0],
+       "argb": "0xffffffff"
+      }
+     ]
+    },
+    {
+     "slot": 4,
+     "texture": "L2_Skies.FlareSet.Flare01",
+     "vertices": [
+      {
+       "xyz": [448.0, 225.0, 0.0],
+       "uv": [0.0, 0.0],
+       "argb": "0xffffffff"
+      },
+      {
+       "xyz": [598.0, 225.0, 0.0],
+       "uv": [1.0, 0.0],
+       "argb": "0xffffffff"
+      },
+      {
+       "xyz": [598.0, 375.0, 0.0],
+       "uv": [1.0, 1.0],
+       "argb": "0xffffffff"
+      },
+      {
+       "xyz": [448.0, 375.0, 0.0],
+       "uv": [0.0, 1.0],
+       "argb": "0xffffffff"
+      }
+     ]
+    },
+    {
+     "slot": 5,
+     "texture": "L2_Skies.FlareSet.Flare03",
+     "vertices": [
+      {
+       "xyz": [437.0, 225.0, 0.0],
+       "uv": [0.0, 0.0],
+       "argb": "0xffffffff"
+      },
+      {
+       "xyz": [587.0, 225.0, 0.0],
+       "uv": [1.0, 0.0],
+       "argb": "0xffffffff"
+      },
+      {
+       "xyz": [587.0, 375.0, 0.0],
+       "uv": [1.0, 1.0],
+       "argb": "0xffffffff"
+      },
+      {
+       "xyz": [437.0, 375.0, 0.0],
+       "uv": [0.0, 1.0],
+       "argb": "0xffffffff"
+      }
+     ]
+    },
+    {
+     "slot": 6,
+     "texture": "L2_Skies.FlareSet.Flare04",
+     "vertices": [
+      {
+       "xyz": [362.0, 224.0, 0.0],
+       "uv": [0.0, 0.0],
+       "argb": "0xffffffff"
+      },
+      {
+       "xyz": [512.0, 224.0, 0.0],
+       "uv": [1.0, 0.0],
+       "argb": "0xffffffff"
+      },
+      {
+       "xyz": [512.0, 374.0, 0.0],
+       "uv": [1.0, 1.0],
+       "argb": "0xffffffff"
+      },
+      {
+       "xyz": [362.0, 374.0, 0.0],
+       "uv": [0.0, 1.0],
+       "argb": "0xffffffff"
+      }
+     ]
+    },
+    {
+     "slot": 7,
+     "texture": "L2_Skies.FlareSet.Flare06",
+     "vertices": [
+      {
+       "xyz": [249.0, 149.0, 0.0],
+       "uv": [0.0, 0.0],
+       "argb": "0xffffffff"
+      },
+      {
+       "xyz": [549.0, 149.0, 0.0],
+       "uv": [1.0, 0.0],
+       "argb": "0xffffffff"
+      },
+      {
+       "xyz": [549.0, 449.0, 0.0],
+       "uv": [1.0, 1.0],
+       "argb": "0xffffffff"
+      },
+      {
+       "xyz": [249.0, 449.0, 0.0],
+       "uv": [0.0, 1.0],
+       "argb": "0xffffffff"
+      }
+     ]
+    },
+    {
+     "slot": 8,
+     "texture": "L2_Skies.FlareSet.Flare06",
+     "vertices": [
+      {
+       "xyz": [202.0, 139.0, 0.0],
+       "uv": [0.0, 0.0],
+       "argb": "0xffffffff"
+      },
+      {
+       "xyz": [522.0, 139.0, 0.0],
+       "uv": [1.0, 0.0],
+       "argb": "0xffffffff"
+      },
+      {
+       "xyz": [522.0, 459.0, 0.0],
+       "uv": [1.0, 1.0],
+       "argb": "0xffffffff"
+      },
+      {
+       "xyz": [202.0, 459.0, 0.0],
+       "uv": [0.0, 1.0],
+       "argb": "0xffffffff"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "occluded",
+   "hour": 6,
+   "dayPart": 0,
+   "camera": {
+    "origin": [324.68359375, 264435.34375, 24536.03125],
+    "yawDegrees": -25,
+    "forward": [0.9063077870366499, -0.42261826174069944, 0.0],
+    "right": [0.42261826174069944, 0.9063077870366499, 0.0],
+    "up": [0.0, 0.0, 1.0],
+    "width": 800,
+    "height": 600,
+    "renderTargetSize": [800, 600],
+    "worldToScreen": [0.4226182699203491, 0.0, 0.9063078165054321, 0.9063078165054321, 0.9063078165054321, 0.0, -0.4226182699203491, -0.4226182699203491, 0.0, 1.3333333730697632, 0.0, 0.0, -239797.03125, -32714.708984375, 111459.9453125, 111460.9453125]
+   },
+   "passCounts": {
+    "skylevel.SkyZoneInfo0": 0,
+    "20_20.SkyZoneInfo0": 0
+   },
+   "waterReflectionBetween": false,
+   "sunLocation": [674.68359375, 264435.34375, 24536.03125],
+   "collectionPointPassed": true,
+   "projectedSun": [0.466321736574173, 1.0211966809947626e-06, 0.9968475103378296, 317.2088317871094],
+   "conversionPath": "SSE2",
+   "canvasPoint": null,
+   "trace": [
+    {
+     "start": [10342.6630859375, 95034.0, -3323.5908203125],
+     "end": [12390.6630859375, 95034.0, -3323.5908203125],
+     "extent": [0.0, 0.0, 0.0],
+     "flags": "0x80",
+     "source": 0,
+     "impact": [10854.6630859375, 95034.0, -3323.5908203125]
+    },
+    {
+     "start": [10342.6630859375, 95034.0, -3323.5908203125],
+     "end": [12390.6630859375, 95034.0, -3323.5908203125],
+     "extent": [0.0, 0.0, 0.0],
+     "flags": "0x80",
+     "source": 0,
+     "impact": [10854.6630859375, 95034.0, -3323.5908203125]
+    }
+   ],
+   "visibility": "blocked",
+   "elements": []
+  },
+  {
+   "id": "night",
+   "hour": 0,
+   "dayPart": 3,
+   "camera": {
+    "origin": [324.68359375, 264435.34375, 24536.03125],
+    "yawDegrees": 180,
+    "forward": [-1.0, 1.2246467991473532e-16, 0.0],
+    "right": [-1.2246467991473532e-16, -1.0, 0.0],
+    "up": [0.0, 0.0, 1.0],
+    "width": 800,
+    "height": 600,
+    "renderTargetSize": [800, 600],
+    "worldToScreen": [-1.2246468525851679e-16, 0.0, -1.0, -1.0, -1.0, 0.0, 1.2246468525851679e-16, 1.2246468525851679e-16, 0.0, 1.3333333730697632, 0.0, 0.0, 264435.34375, -32714.708984375, 323.68359375, 324.68359375]
+   },
+   "passCounts": {
+    "skylevel.SkyZoneInfo0": 0,
+    "20_20.SkyZoneInfo0": 0
+   },
+   "waterReflectionBetween": false,
+   "sunLocation": [-25.31640625, 264435.34375, 24536.03125],
+   "collectionPointPassed": true,
+   "projectedSun": [0.0, 9.255217605641519e-07, 0.9971428513526917, 350.0],
+   "conversionPath": "SSE2",
+   "canvasPoint": null,
+   "trace": [],
+   "visibility": "clear",
+   "elements": []
+  }
+ ],
+ "controls": [
+  {
+   "id": "x87",
+   "renderTargetSize": [800, 600],
+   "viewportSize": [800, 600],
+   "conversion": "x87",
+   "canvasPoint": [587.0287475585938, 300.49969482421875, 0.9968475103378296],
+   "firstElementSignedWidth": 74.0,
+   "elementCount": 9
+  },
+  {
+   "id": "zero diameter",
+   "renderTargetSize": [1800, 600],
+   "viewportSize": [800, 600],
+   "conversion": "SSE2",
+   "canvasPoint": [900.5001220703125, 300.4997253417969, 0.9971428513526917],
+   "firstElementSignedWidth": 0.0,
+   "elementCount": 9
+  },
+  {
+   "id": "negative diameter",
+   "renderTargetSize": [2000, 600],
+   "viewportSize": [800, 600],
+   "conversion": "SSE2",
+   "canvasPoint": [1000.5, 300.49969482421875, 0.9971427917480469],
+   "firstElementSignedWidth": -24.0,
+   "elementCount": 9
+  },
+  {
+   "id": "missing sky",
+   "renderTargetSize": [800, 600],
+   "viewportSize": [800, 600],
+   "conversion": "SSE2",
+   "canvasPoint": null,
+   "firstElementSignedWidth": null,
+   "elementCount": 0
+  },
+  {
+   "id": "water between sky and root",
+   "passCounts": {
+    "skylevel.SkyZoneInfo0": 9,
+    "20_20.SkyZoneInfo0": 0
+   },
+   "rootElements": []
+  }
+ ]
+}

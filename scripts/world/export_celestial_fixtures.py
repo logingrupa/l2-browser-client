@@ -22,6 +22,8 @@ DB32_REPORT = ('shared-sky-selection-db32/db32.json', 'b950cb43f8970c2e0c9ce111b
 DB32_MANIFEST = ('shared-sky-selection-db32/manifest.json', 'afac15d74c2d936f05e009293ba866fd67dd7146b650b231d1db2edce8161089')
 DB31_REPORT = ('env-color-getters-db31/db31.json', '5eaa51fdd149a08a319eac5b758565f1e8e2f39f70671166935974f39b1c68d7')
 DB31_MANIFEST = ('env-color-getters-db31/manifest.json', 'bf46f6d1ee3cf2990bcf3f27acd54da7e354f3cad3685e46f88f34db088ec091')
+DB33_REPORT = ('sun-lens-flare-db33/db33.json', '0b5ab93d426674beccc42013afe3c6fc030e4d424ad81703fc980d7d3c2d6b1a')
+DB33_MANIFEST = ('sun-lens-flare-db33/manifest.json', 'c2b25f94b23fdb9e4da73473ba04e8f096ba4c6c0fed53f733cbec8489165885')
 REA_FILE_PREFIX = 'rea-in/20261113-roadmap/'
 TRANSITION_FIXTURES_NAME = 'environment-transition-db10-fixtures.json'
 TRANSITION_FIXTURES_KIND = 'environment-transition-db10-fixtures'
@@ -31,6 +33,9 @@ COLOUR_GETTER_SECTIONS = {'UL2NEnvManager::GetSunColor': 'SunColor', 'UL2NEnvMan
                           'UL2NEnvManager::GetTerrainAmbientColor': 'TerrainAmbient'}
 EXPECTED_COLOUR_GETTER_FIXTURE_COUNT = 9
 EXPECTED_BILLBOARD_CHECK_COUNT = 4
+LENS_FLARE_FIXTURES_NAME = 'sun-lens-flare-db33-fixtures.json'
+EXPECTED_LENS_FLARE_COUNTS = {'elements': 12, 'fixtures': 4, 'controls': 5}
+LENS_FLARE_SLOT_FIELDS = ('slot', 'texture', 'offset', 'scale')
 EXPECTED_CELESTIAL_CONSUMER_COUNTS = {'NSun': 8, 'NMoon': 8, 'GetSunLightDirection': 8, 'NMovableSunLight': 8, 'GetMoonModifierInfo': 5}
 EXPECTED_BILLBOARD_COUNTS = {'fixtures': 8, 'gateReplays': 11, 'stageReplays': 3}
 CELESTIAL_INPUTS_CLAIM = 'C-20-20-inputs'
@@ -142,12 +147,23 @@ def colour_getter_document(report):
             'fixtures': colour_getter_fixtures(report), 'billboardCheck': report['billboardCheck']}
 
 
+def lens_flare_document(report):
+    counts = {field: len(report[field]) for field in EXPECTED_LENS_FLARE_COUNTS}
+    require(counts == EXPECTED_LENS_FLARE_COUNTS, f'DB-33 holds {counts}')
+    return {'schemaVersion': 1, 'kind': 'sun-lens-flare-db33-fixtures',
+            'source': {'report': pinned_source(DB33_REPORT), 'manifest': pinned_source(DB33_MANIFEST)},
+            'formula': report['fade']['formula'], 'projection': report['fade']['projection'],
+            'skyZoneSlots': [{field: element[field] for field in LENS_FLARE_SLOT_FIELDS} for element in report['elements']],
+            'fixtures': report['fixtures'], 'controls': report['controls']}
+
+
 def export_celestial_fixtures(rea_directory, output_directory=DEFAULT_OUTPUT_DIRECTORY):
     output = require_output_directory_inside_fixtures(output_directory)
     require_manifest_lists(read_pinned_rea_json(rea_directory, DB10_CELESTIAL_MANIFEST), DB10_CELESTIAL_FIXTURES)
     require_manifest_lists(read_pinned_rea_json(rea_directory, DB30_MANIFEST), DB30_REPORT)
     require_manifest_lists(read_pinned_rea_json(rea_directory, DB32_MANIFEST), DB32_REPORT)
     require_manifest_lists(read_pinned_rea_json(rea_directory, DB31_MANIFEST), DB31_REPORT)
+    require_manifest_lists(read_pinned_rea_json(rea_directory, DB33_MANIFEST), DB33_REPORT)
     section = celestial_section(read_pinned_rea_json(rea_directory, DB10_CELESTIAL_FIXTURES), read_pinned_rea_json(rea_directory, DB10_CELESTIAL_PART))
     transition_path = output / TRANSITION_FIXTURES_NAME
     products = {
@@ -155,6 +171,7 @@ def export_celestial_fixtures(rea_directory, output_directory=DEFAULT_OUTPUT_DIR
         BILLBOARD_FIXTURES_NAME: compact_number_lists_json(billboard_document(read_pinned_rea_json(rea_directory, DB30_REPORT),
                                                                               read_pinned_rea_json(rea_directory, DB32_REPORT))),
         COLOUR_GETTER_FIXTURES_NAME: compact_number_lists_json(colour_getter_document(read_pinned_rea_json(rea_directory, DB31_REPORT))),
+        LENS_FLARE_FIXTURES_NAME: compact_number_lists_json(lens_flare_document(read_pinned_rea_json(rea_directory, DB33_REPORT))),
     }
     for name, data in products.items():
         (output / name).write_bytes(data)
@@ -162,7 +179,7 @@ def export_celestial_fixtures(rea_directory, output_directory=DEFAULT_OUTPUT_DIR
 
 
 def main(arguments):
-    parser = argparse.ArgumentParser(description='Write the DB-10 celestial, DB-30 billboard, DB-31 colour getter and DB-32 sky zone fixtures into tests/fixtures/environment.')
+    parser = argparse.ArgumentParser(description='Write the DB-10 celestial, DB-30 billboard, DB-31 colour getter, DB-32 sky zone and DB-33 sun lens flare fixtures into tests/fixtures/environment.')
     parser.add_argument('--rea-directory', required=True)
     parser.add_argument('--output-directory', default=str(DEFAULT_OUTPUT_DIRECTORY))
     options = parser.parse_args(arguments)
