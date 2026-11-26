@@ -9,7 +9,10 @@
    "db25.json": "fa3bf771ce3cd87f1cae9993863e962740bf20d1e96296fd88ba9e073c47209d",
    "fog-slots.json": "7ae341d8f9b542e0fa6df257a8c9efdc2d9ee12030e5b0f1ec4dca8bd8f0e66d",
    "fog-manager.json": "a8268b096a6d000767b66f2f7eb860f015128f9f26c8c047896a11406c0d17c0",
-   "fog-switches.json": "987852762a750432e63fc70d7b903301b225fc028927e18825369420a88973dc"
+   "fog-switches.json": "987852762a750432e63fc70d7b903301b225fc028927e18825369420a88973dc",
+   "volume-selection.json": "bc96ecd31f8b504e7f3d87cbea3e7e40cdc784a01404127e187a176400d5a7fc",
+   "water-history.json": "3ea5d71bf5f9e2b421510295d7353bcced4bd4d97a5bf56b5e333741cf659dfb",
+   "live-20_20.json": "85134520eaa7b73af9a0673664a67f19e8b5c2ed2a6d7f703803686ac6e12c5e"
   }
  },
  "fogSlots": [
@@ -895,5 +898,1249 @@
     "exportIndex": 9238
    }
   ]
- }
+ },
+ "volumeSelection": {
+  "viewportActorLocationF32": [
+   "0x45904000",
+   "0x4785ca00",
+   "0xc5866000"
+  ],
+  "brushes": [
+   {
+    "actor": "20_20.WaterVolume14",
+    "exportIndex": 375,
+    "locationF32": [
+     "0x45907e9f",
+     "0x47895ff7",
+     "0xc56d0000"
+    ],
+    "prePivotF32": [
+     "0xc67fc0e0",
+     "0x467be010",
+     "0x43fb0020"
+    ],
+    "translationF32": [
+     "0x46a40018",
+     "0x4753c7ea",
+     "0xc5863002"
+    ],
+    "rootOutside": true,
+    "pointCheckReturn": 0,
+    "nodes": [
+     {
+      "localPlaneF32": [
+       "0xbf800000",
+       "0x00000000",
+       "0x00000000",
+       "0x46800000"
+      ],
+      "worldWF32": "0xc5900060",
+      "signedDistanceF32": "0xc0fe8000",
+      "back": 1,
+      "front": -1,
+      "nodeFlags": 0,
+      "numVertices": 4
+     },
+     {
+      "localPlaneF32": [
+       "0x00000000",
+       "0x3f800000",
+       "0x00000000",
+       "0x467c0000"
+      ],
+      "worldWF32": "0x478963f5",
+      "signedDistanceF32": "0xc4e67d40",
+      "back": 2,
+      "front": -1,
+      "nodeFlags": 0,
+      "numVertices": 4
+     },
+     {
+      "localPlaneF32": [
+       "0x3f800000",
+       "0x00000000",
+       "0x00000000",
+       "0x46380000"
+      ],
+      "worldWF32": "0x4700000c",
+      "signedDistanceF32": "0xc6dbf018",
+      "back": 3,
+      "front": -1,
+      "nodeFlags": 0,
+      "numVertices": 4
+     },
+     {
+      "localPlaneF32": [
+       "0x00000000",
+       "0xbf800000",
+       "0x00000000",
+       "0xc6300000"
+      ],
+      "worldWF32": "0xc77fc7ea",
+      "signedDistanceF32": "0xc53cc160",
+      "back": 4,
+      "front": -1,
+      "nodeFlags": 0,
+      "numVertices": 4
+     },
+     {
+      "localPlaneF32": [
+       "0x00000000",
+       "0x00000000",
+       "0x3f800000",
+       "0x43fa0000"
+      ],
+      "worldWF32": "0xc56d2004",
+      "signedDistanceF32": "0xc3fcffe0",
+      "back": 5,
+      "front": -1,
+      "nodeFlags": 0,
+      "numVertices": 4
+     },
+     {
+      "localPlaneF32": [
+       "0x00000000",
+       "0x00000000",
+       "0xbf800000",
+       "0x43fa0000"
+      ],
+      "worldWF32": "0x4595d002",
+      "signedDistanceF32": "0xc3f70020",
+      "back": -1,
+      "front": -1,
+      "nodeFlags": 0,
+      "numVertices": 4
+     }
+    ]
+   },
+   {
+    "actor": "20_20.WaterVolume5",
+    "exportIndex": 391,
+    "locationF32": [
+     "0x00000000",
+     "0x478e7000",
+     "0xc56e0000"
+    ],
+    "prePivotF32": [
+     "0xc67fc0e0",
+     "0x4687f008",
+     "0x43f30020"
+    ],
+    "translationF32": [
+     "0x467fc0e0",
+     "0x4758e7fc",
+     "0xc5863002"
+    ],
+    "rootOutside": true,
+    "pointCheckReturn": 0,
+    "nodes": [
+     {
+      "localPlaneF32": [
+       "0xbf800000",
+       "0x00000000",
+       "0x00000000",
+       "0x467fc000"
+      ],
+      "worldWF32": "0xbe600000",
+      "signedDistanceF32": "0xc5903e40",
+      "back": 1,
+      "front": -1,
+      "nodeFlags": 0,
+      "numVertices": 4
+     },
+     {
+      "localPlaneF32": [
+       "0x00000000",
+       "0x3f800000",
+       "0x00000000",
+       "0x46880000"
+      ],
+      "worldWF32": "0x478e73fe",
+      "signedDistanceF32": "0xc58a9fe0",
+      "back": 2,
+      "front": -1,
+      "nodeFlags": 0,
+      "numVertices": 4
+     },
+     {
+      "localPlaneF32": [
+       "0x3f800000",
+       "0x00000000",
+       "0x00000000",
+       "0xc6378000"
+      ],
+      "worldWF32": "0x459081c0",
+      "signedDistanceF32": "0xc1038000",
+      "back": 3,
+      "front": -1,
+      "nodeFlags": 0,
+      "numVertices": 4
+     },
+     {
+      "localPlaneF32": [
+       "0x00000000",
+       "0xbf800000",
+       "0x00000000",
+       "0xc6300000"
+      ],
+      "worldWF32": "0xc78273fe",
+      "signedDistanceF32": "0xc4d58080",
+      "back": 4,
+      "front": -1,
+      "nodeFlags": 0,
+      "numVertices": 4
+     },
+     {
+      "localPlaneF32": [
+       "0x00000000",
+       "0x00000000",
+       "0x3f800000",
+       "0x43fa0000"
+      ],
+      "worldWF32": "0xc56d2004",
+      "signedDistanceF32": "0xc3fcffe0",
+      "back": 5,
+      "front": -1,
+      "nodeFlags": 0,
+      "numVertices": 4
+     },
+     {
+      "localPlaneF32": [
+       "0x00000000",
+       "0x00000000",
+       "0xbf800000",
+       "0x43fa0000"
+      ],
+      "worldWF32": "0x4595d002",
+      "signedDistanceF32": "0xc3f70020",
+      "back": -1,
+      "front": -1,
+      "nodeFlags": 0,
+      "numVertices": 4
+     }
+    ]
+   }
+  ],
+  "priorityReplays": [
+   {
+    "description": "Authored equal priorities, supplied hit order A then B.",
+    "hitListHeadFirst": [
+     "20_20.WaterVolume14",
+     "20_20.WaterVolume5"
+    ],
+    "priorityI32": {
+     "default": -1000000,
+     "20_20.WaterVolume14": 0,
+     "20_20.WaterVolume5": 0
+    },
+    "selected": "20_20.WaterVolume14"
+   },
+   {
+    "description": "Authored equal priorities, reverse supplied hit order.",
+    "hitListHeadFirst": [
+     "20_20.WaterVolume5",
+     "20_20.WaterVolume14"
+    ],
+    "priorityI32": {
+     "default": -1000000,
+     "20_20.WaterVolume14": 0,
+     "20_20.WaterVolume5": 0
+    },
+    "selected": "20_20.WaterVolume5"
+   },
+   {
+    "description": "Controlled variant raises the second priority by one.",
+    "hitListHeadFirst": [
+     "20_20.WaterVolume14",
+     "20_20.WaterVolume5"
+    ],
+    "priorityI32": {
+     "default": -1000000,
+     "20_20.WaterVolume14": 0,
+     "20_20.WaterVolume5": 1
+    },
+    "selected": "20_20.WaterVolume5"
+   },
+   {
+    "description": "Same variant with reversed hit order.",
+    "hitListHeadFirst": [
+     "20_20.WaterVolume5",
+     "20_20.WaterVolume14"
+    ],
+    "priorityI32": {
+     "default": -1000000,
+     "20_20.WaterVolume14": 0,
+     "20_20.WaterVolume5": 1
+    },
+    "selected": "20_20.WaterVolume5"
+   },
+   {
+    "description": "Empty hit list.",
+    "hitListHeadFirst": [],
+    "priorityI32": {
+     "default": -1000000,
+     "20_20.WaterVolume14": 0,
+     "20_20.WaterVolume5": 0
+    },
+    "selected": "default"
+   },
+   {
+    "description": "Controlled signed lower bound and tie with the cached default.",
+    "hitListHeadFirst": [
+     "20_20.WaterVolume14",
+     "20_20.WaterVolume5"
+    ],
+    "priorityI32": {
+     "default": -1000000,
+     "20_20.WaterVolume14": -1000000,
+     "20_20.WaterVolume5": -1000001
+    },
+    "selected": "default"
+   }
+  ],
+  "serializedDefaults": [
+   {
+    "levelInfo": "20_20.LevelInfo0",
+    "initialPhysicsVolume": "20_20.PhysicsVolume0",
+    "exportIndex": 13247,
+    "levelActor": false,
+    "bDeleteMe": true,
+    "priority": -1000000
+   },
+   {
+    "levelInfo": "20_21.LevelInfo0",
+    "initialPhysicsVolume": "20_21.PhysicsVolume4",
+    "exportIndex": 3,
+    "levelActor": true,
+    "bDeleteMe": false,
+    "priority": -1000000
+   }
+  ]
+ },
+ "waterHistory": {
+  "waterClass": {
+   "argb": "0x40204080",
+   "start": "0x41000000",
+   "end": "0x44fa0000"
+  },
+  "envInt": {
+   "argb": "0xff27577e",
+   "start": "0x43480000",
+   "end": "0x453b8000"
+  },
+  "groups": {
+   "longDry": [
+    {
+     "previous": "dry",
+     "selected": "water",
+     "tickDelta": "0x3d000000",
+     "beforeTick": "0x40400000",
+     "afterRender": "0x40420000",
+     "ratioBefore": "0x00000000",
+     "ratioAfter": "0x00000000",
+     "route": "direct",
+     "start": "0x41000000",
+     "end": "0x44fa0000",
+     "rgb": "0x204080",
+     "writtenARGBMask": "0xffffffff",
+     "oldBefore": [
+      "0x00000000",
+      "0x00000000",
+      "0x00000000"
+     ],
+     "oldAfter": [
+      "0x00000000",
+      "0x00000000",
+      "0x00000000"
+     ],
+     "cachedBefore": [
+      "0x00000000",
+      "0x00000000",
+      "0x00000000"
+     ],
+     "cachedAfter": [
+      "0x00000000",
+      "0x00000000",
+      "0x00000000"
+     ]
+    },
+    {
+     "previous": "water",
+     "selected": "water",
+     "tickDelta": "0x3d000000",
+     "beforeTick": "0x40420000",
+     "afterRender": "0x49742400",
+     "ratioBefore": "0x00000000",
+     "ratioAfter": "0x3f800000",
+     "route": "history",
+     "start": "0x43480000",
+     "end": "0x453b8000",
+     "rgb": "0x27577e",
+     "writtenARGBMask": "0x00ffffff",
+     "oldBefore": [
+      "0x00000000",
+      "0x00000000",
+      "0x00000000"
+     ],
+     "oldAfter": [
+      "0xff27577e",
+      "0x43480000",
+      "0x453b8000"
+     ],
+     "cachedBefore": [
+      "0x00000000",
+      "0x00000000",
+      "0x00000000"
+     ],
+     "cachedAfter": [
+      "0x00000000",
+      "0x00000000",
+      "0x00000000"
+     ]
+    },
+    {
+     "previous": "water",
+     "selected": "water",
+     "tickDelta": "0x3d000000",
+     "beforeTick": "0x49742400",
+     "afterRender": "0x49742400",
+     "ratioBefore": "0x3f800000",
+     "ratioAfter": "0x3f800000",
+     "route": "history",
+     "start": "0x43480000",
+     "end": "0x453b8000",
+     "rgb": "0x27577e",
+     "writtenARGBMask": "0x00ffffff",
+     "oldBefore": [
+      "0xff27577e",
+      "0x43480000",
+      "0x453b8000"
+     ],
+     "oldAfter": [
+      "0xff27577e",
+      "0x43480000",
+      "0x453b8000"
+     ],
+     "cachedBefore": [
+      "0x00000000",
+      "0x00000000",
+      "0x00000000"
+     ],
+     "cachedAfter": [
+      "0x00000000",
+      "0x00000000",
+      "0x00000000"
+     ]
+    },
+    {
+     "previous": "water",
+     "selected": "dry",
+     "tickDelta": "0x3d000000",
+     "beforeTick": "0x49742400",
+     "afterRender": "0x49742400",
+     "ratioBefore": "0x3f800000",
+     "ratioAfter": "0x3f800000",
+     "route": "ordinary",
+     "start": "0x42c80000",
+     "end": "0x466a6000",
+     "rgb": "0x54646b",
+     "writtenARGBMask": "0xffffffff",
+     "oldBefore": [
+      "0xff27577e",
+      "0x43480000",
+      "0x453b8000"
+     ],
+     "oldAfter": [
+      "0xff27577e",
+      "0x43480000",
+      "0x453b8000"
+     ],
+     "cachedBefore": [
+      "0x00000000",
+      "0x00000000",
+      "0x00000000"
+     ],
+     "cachedAfter": [
+      "0x00000000",
+      "0x00000000",
+      "0x00000000"
+     ]
+    },
+    {
+     "previous": "dry",
+     "selected": "dry",
+     "tickDelta": "0x3d000000",
+     "beforeTick": "0x49742400",
+     "afterRender": "0x49742400",
+     "ratioBefore": "0x3f800000",
+     "ratioAfter": "0x3f800000",
+     "route": "ordinary",
+     "start": "0x42c80000",
+     "end": "0x466a6000",
+     "rgb": "0x54646b",
+     "writtenARGBMask": "0xffffffff",
+     "oldBefore": [
+      "0xff27577e",
+      "0x43480000",
+      "0x453b8000"
+     ],
+     "oldAfter": [
+      "0xff27577e",
+      "0x43480000",
+      "0x453b8000"
+     ],
+     "cachedBefore": [
+      "0x00000000",
+      "0x00000000",
+      "0x00000000"
+     ],
+     "cachedAfter": [
+      "0x00000000",
+      "0x00000000",
+      "0x00000000"
+     ]
+    },
+    {
+     "previous": "dry",
+     "selected": "dry",
+     "tickDelta": "0x3d000000",
+     "beforeTick": "0x49742400",
+     "afterRender": "0x49742400",
+     "ratioBefore": "0x3f800000",
+     "ratioAfter": "0x3f800000",
+     "route": "ordinary",
+     "start": "0x42c80000",
+     "end": "0x466a6000",
+     "rgb": "0x54646b",
+     "writtenARGBMask": "0xffffffff",
+     "oldBefore": [
+      "0xff27577e",
+      "0x43480000",
+      "0x453b8000"
+     ],
+     "oldAfter": [
+      "0xff27577e",
+      "0x43480000",
+      "0x453b8000"
+     ],
+     "cachedBefore": [
+      "0x00000000",
+      "0x00000000",
+      "0x00000000"
+     ],
+     "cachedAfter": [
+      "0x00000000",
+      "0x00000000",
+      "0x00000000"
+     ]
+    }
+   ],
+   "shortDry": [
+    {
+     "previous": "dry",
+     "selected": "water",
+     "tickDelta": "0x3d000000",
+     "beforeTick": "0x00000000",
+     "afterRender": "0x3d000000",
+     "ratioBefore": "0x00000000",
+     "ratioAfter": "0x00000000",
+     "route": "direct",
+     "start": "0x41000000",
+     "end": "0x44fa0000",
+     "rgb": "0x204080",
+     "writtenARGBMask": "0xffffffff",
+     "oldBefore": [
+      "0x00000000",
+      "0x00000000",
+      "0x00000000"
+     ],
+     "oldAfter": [
+      "0x00000000",
+      "0x00000000",
+      "0x00000000"
+     ],
+     "cachedBefore": [
+      "0x00000000",
+      "0x00000000",
+      "0x00000000"
+     ],
+     "cachedAfter": [
+      "0x00000000",
+      "0x00000000",
+      "0x00000000"
+     ]
+    },
+    {
+     "previous": "water",
+     "selected": "water",
+     "tickDelta": "0x3d000000",
+     "beforeTick": "0x3d000000",
+     "afterRender": "0x3d800000",
+     "ratioBefore": "0x00000000",
+     "ratioAfter": "0x3d000000",
+     "route": "history",
+     "start": "0x40c80000",
+     "end": "0x42bb8000",
+     "rgb": "0x010203",
+     "writtenARGBMask": "0x00ffffff",
+     "oldBefore": [
+      "0x00000000",
+      "0x00000000",
+      "0x00000000"
+     ],
+     "oldAfter": [
+      "0x00000000",
+      "0x00000000",
+      "0x00000000"
+     ],
+     "cachedBefore": [
+      "0x00000000",
+      "0x00000000",
+      "0x00000000"
+     ],
+     "cachedAfter": [
+      "0x00000000",
+      "0x00000000",
+      "0x00000000"
+     ]
+    },
+    {
+     "previous": "water",
+     "selected": "water",
+     "tickDelta": "0x3d000000",
+     "beforeTick": "0x3d800000",
+     "afterRender": "0x3dc00000",
+     "ratioBefore": "0x3d000000",
+     "ratioAfter": "0x3d400000",
+     "route": "history",
+     "start": "0x41160000",
+     "end": "0x430ca000",
+     "rgb": "0x010405",
+     "writtenARGBMask": "0x00ffffff",
+     "oldBefore": [
+      "0x00000000",
+      "0x00000000",
+      "0x00000000"
+     ],
+     "oldAfter": [
+      "0x00000000",
+      "0x00000000",
+      "0x00000000"
+     ],
+     "cachedBefore": [
+      "0x00000000",
+      "0x00000000",
+      "0x00000000"
+     ],
+     "cachedAfter": [
+      "0x00000000",
+      "0x00000000",
+      "0x00000000"
+     ]
+    },
+    {
+     "previous": "water",
+     "selected": "dry",
+     "tickDelta": "0x3d000000",
+     "beforeTick": "0x3dc00000",
+     "afterRender": "0x3e000000",
+     "ratioBefore": "0x3d400000",
+     "ratioAfter": "0x3d400000",
+     "route": "ordinary",
+     "start": "0x42c80000",
+     "end": "0x466a6000",
+     "rgb": "0x54646b",
+     "writtenARGBMask": "0xffffffff",
+     "oldBefore": [
+      "0x00000000",
+      "0x00000000",
+      "0x00000000"
+     ],
+     "oldAfter": [
+      "0x00000000",
+      "0x00000000",
+      "0x00000000"
+     ],
+     "cachedBefore": [
+      "0x00000000",
+      "0x00000000",
+      "0x00000000"
+     ],
+     "cachedAfter": [
+      "0x00000000",
+      "0x00000000",
+      "0x00000000"
+     ]
+    },
+    {
+     "previous": "dry",
+     "selected": "dry",
+     "tickDelta": "0x3d000000",
+     "beforeTick": "0x3e000000",
+     "afterRender": "0x3e200000",
+     "ratioBefore": "0x3d400000",
+     "ratioAfter": "0x3d400000",
+     "route": "ordinary",
+     "start": "0x42c80000",
+     "end": "0x466a6000",
+     "rgb": "0x54646b",
+     "writtenARGBMask": "0xffffffff",
+     "oldBefore": [
+      "0x00000000",
+      "0x00000000",
+      "0x00000000"
+     ],
+     "oldAfter": [
+      "0x00000000",
+      "0x00000000",
+      "0x00000000"
+     ],
+     "cachedBefore": [
+      "0x00000000",
+      "0x00000000",
+      "0x00000000"
+     ],
+     "cachedAfter": [
+      "0x00000000",
+      "0x00000000",
+      "0x00000000"
+     ]
+    },
+    {
+     "previous": "dry",
+     "selected": "dry",
+     "tickDelta": "0x3d000000",
+     "beforeTick": "0x3e200000",
+     "afterRender": "0x3e400000",
+     "ratioBefore": "0x3d400000",
+     "ratioAfter": "0x3d400000",
+     "route": "ordinary",
+     "start": "0x42c80000",
+     "end": "0x466a6000",
+     "rgb": "0x54646b",
+     "writtenARGBMask": "0xffffffff",
+     "oldBefore": [
+      "0x00000000",
+      "0x00000000",
+      "0x00000000"
+     ],
+     "oldAfter": [
+      "0x00000000",
+      "0x00000000",
+      "0x00000000"
+     ],
+     "cachedBefore": [
+      "0x00000000",
+      "0x00000000",
+      "0x00000000"
+     ],
+     "cachedAfter": [
+      "0x00000000",
+      "0x00000000",
+      "0x00000000"
+     ]
+    }
+   ],
+   "settledWaterToFoggedWater": [
+    {
+     "previous": "water",
+     "selected": "otherWater",
+     "tickDelta": "0x3d000000",
+     "beforeTick": "0x40000000",
+     "afterRender": "0x00000000",
+     "ratioBefore": "0x3f800000",
+     "ratioAfter": "0x00000000",
+     "route": "history",
+     "start": "0x43480000",
+     "end": "0x453b8000",
+     "rgb": "0x27577e",
+     "writtenARGBMask": "0x00ffffff",
+     "oldBefore": [
+      "0xff27577e",
+      "0x43480000",
+      "0x453b8000"
+     ],
+     "oldAfter": [
+      "0xff27577e",
+      "0x43480000",
+      "0x453b8000"
+     ],
+     "cachedBefore": [
+      "0xff27577e",
+      "0x43480000",
+      "0x453b8000"
+     ],
+     "cachedAfter": [
+      "0x40204080",
+      "0x41000000",
+      "0x44fa0000"
+     ]
+    },
+    {
+     "previous": "otherWater",
+     "selected": "otherWater",
+     "tickDelta": "0x3d000000",
+     "beforeTick": "0x00000000",
+     "afterRender": "0x3d000000",
+     "ratioBefore": "0x00000000",
+     "ratioAfter": "0x3c800000",
+     "route": "history",
+     "start": "0x43450000",
+     "end": "0x453a8600",
+     "rgb": "0x26567e",
+     "writtenARGBMask": "0x00ffffff",
+     "oldBefore": [
+      "0xff27577e",
+      "0x43480000",
+      "0x453b8000"
+     ],
+     "oldAfter": [
+      "0xff27577e",
+      "0x43480000",
+      "0x453b8000"
+     ],
+     "cachedBefore": [
+      "0x40204080",
+      "0x41000000",
+      "0x44fa0000"
+     ],
+     "cachedAfter": [
+      "0x40204080",
+      "0x41000000",
+      "0x44fa0000"
+     ]
+    },
+    {
+     "previous": "otherWater",
+     "selected": "otherWater",
+     "tickDelta": "0x3d000000",
+     "beforeTick": "0x3d000000",
+     "afterRender": "0x3d800000",
+     "ratioBefore": "0x3c800000",
+     "ratioAfter": "0x3d000000",
+     "route": "history",
+     "start": "0x43420000",
+     "end": "0x45398c00",
+     "rgb": "0x26567e",
+     "writtenARGBMask": "0x00ffffff",
+     "oldBefore": [
+      "0xff27577e",
+      "0x43480000",
+      "0x453b8000"
+     ],
+     "oldAfter": [
+      "0xff27577e",
+      "0x43480000",
+      "0x453b8000"
+     ],
+     "cachedBefore": [
+      "0x40204080",
+      "0x41000000",
+      "0x44fa0000"
+     ],
+     "cachedAfter": [
+      "0x40204080",
+      "0x41000000",
+      "0x44fa0000"
+     ]
+    }
+   ],
+   "interruptedWaterToWater": [
+    {
+     "previous": "otherWater",
+     "selected": "water",
+     "tickDelta": "0x3d000000",
+     "beforeTick": "0x3f000000",
+     "afterRender": "0x3fc00000",
+     "ratioBefore": "0x3e800000",
+     "ratioAfter": "0x3f400000",
+     "route": "history",
+     "start": "0x43180000",
+     "end": "0x452be000",
+     "rgb": "0x25517e",
+     "writtenARGBMask": "0x00ffffff",
+     "oldBefore": [
+      "0xff27577e",
+      "0x43480000",
+      "0x453b8000"
+     ],
+     "oldAfter": [
+      "0x40204080",
+      "0x41000000",
+      "0x44fa0000"
+     ],
+     "cachedBefore": [
+      "0x40204080",
+      "0x41000000",
+      "0x44fa0000"
+     ],
+     "cachedAfter": [
+      "0xff27577e",
+      "0x43480000",
+      "0x453b8000"
+     ]
+    },
+    {
+     "previous": "water",
+     "selected": "water",
+     "tickDelta": "0x3d000000",
+     "beforeTick": "0x3fc00000",
+     "afterRender": "0x3fc40000",
+     "ratioBefore": "0x3f400000",
+     "ratioAfter": "0x3f440000",
+     "route": "history",
+     "start": "0x431b0000",
+     "end": "0x452cda00",
+     "rgb": "0x25517e",
+     "writtenARGBMask": "0x00ffffff",
+     "oldBefore": [
+      "0x40204080",
+      "0x41000000",
+      "0x44fa0000"
+     ],
+     "oldAfter": [
+      "0x40204080",
+      "0x41000000",
+      "0x44fa0000"
+     ],
+     "cachedBefore": [
+      "0xff27577e",
+      "0x43480000",
+      "0x453b8000"
+     ],
+     "cachedAfter": [
+      "0xff27577e",
+      "0x43480000",
+      "0x453b8000"
+     ]
+    },
+    {
+     "previous": "water",
+     "selected": "water",
+     "tickDelta": "0x3d000000",
+     "beforeTick": "0x3fc40000",
+     "afterRender": "0x3fc80000",
+     "ratioBefore": "0x3f440000",
+     "ratioAfter": "0x3f480000",
+     "route": "history",
+     "start": "0x431e0000",
+     "end": "0x452dd400",
+     "rgb": "0x25517e",
+     "writtenARGBMask": "0x00ffffff",
+     "oldBefore": [
+      "0x40204080",
+      "0x41000000",
+      "0x44fa0000"
+     ],
+     "oldAfter": [
+      "0x40204080",
+      "0x41000000",
+      "0x44fa0000"
+     ],
+     "cachedBefore": [
+      "0xff27577e",
+      "0x43480000",
+      "0x453b8000"
+     ],
+     "cachedAfter": [
+      "0xff27577e",
+      "0x43480000",
+      "0x453b8000"
+     ]
+    }
+   ],
+   "exactlyTwoThenAbove": [
+    {
+     "previous": "water",
+     "selected": "water",
+     "tickDelta": "0x3d000000",
+     "beforeTick": "0x3ffc0000",
+     "afterRender": "0x40000000",
+     "ratioBefore": "0x3f800000",
+     "ratioAfter": "0x3f800000",
+     "route": "history",
+     "start": "0x43480000",
+     "end": "0x453b8000",
+     "rgb": "0x27577e",
+     "writtenARGBMask": "0x00ffffff",
+     "oldBefore": [
+      "0x40204080",
+      "0x41000000",
+      "0x44fa0000"
+     ],
+     "oldAfter": [
+      "0x40204080",
+      "0x41000000",
+      "0x44fa0000"
+     ],
+     "cachedBefore": [
+      "0x40204080",
+      "0x41000000",
+      "0x44fa0000"
+     ],
+     "cachedAfter": [
+      "0x40204080",
+      "0x41000000",
+      "0x44fa0000"
+     ]
+    },
+    {
+     "previous": "water",
+     "selected": "water",
+     "tickDelta": "0x3d000000",
+     "beforeTick": "0x40000000",
+     "afterRender": "0x49742400",
+     "ratioBefore": "0x3f800000",
+     "ratioAfter": "0x3f800000",
+     "route": "history",
+     "start": "0x43480000",
+     "end": "0x453b8000",
+     "rgb": "0x27577e",
+     "writtenARGBMask": "0x00ffffff",
+     "oldBefore": [
+      "0x40204080",
+      "0x41000000",
+      "0x44fa0000"
+     ],
+     "oldAfter": [
+      "0xff27577e",
+      "0x43480000",
+      "0x453b8000"
+     ],
+     "cachedBefore": [
+      "0x40204080",
+      "0x41000000",
+      "0x44fa0000"
+     ],
+     "cachedAfter": [
+      "0x40204080",
+      "0x41000000",
+      "0x44fa0000"
+     ]
+    }
+   ],
+   "stackAlphaControl": [
+    {
+     "previous": "water",
+     "selected": "water",
+     "tickDelta": "0x3d000000",
+     "beforeTick": "0x40400000",
+     "afterRender": "0x49742400",
+     "ratioBefore": "0x00000000",
+     "ratioAfter": "0x3f800000",
+     "route": "history",
+     "start": "0x43480000",
+     "end": "0x453b8000",
+     "rgb": "0x27577e",
+     "writtenARGBMask": "0x00ffffff",
+     "oldBefore": [
+      "0x40204080",
+      "0x41000000",
+      "0x44fa0000"
+     ],
+     "oldAfter": [
+      "0xff27577e",
+      "0x43480000",
+      "0x453b8000"
+     ],
+     "cachedBefore": [
+      "0x40204080",
+      "0x41000000",
+      "0x44fa0000"
+     ],
+     "cachedAfter": [
+      "0x40204080",
+      "0x41000000",
+      "0x44fa0000"
+     ]
+    }
+   ]
+  }
+ },
+ "liveWater20_20": [
+  {
+   "frame": 4,
+   "phase": "dry control",
+   "timer": "0x3f543c62",
+   "ratioAfter": "0x00000000",
+   "previous": "20_20.DefaultPhysicsVolume1",
+   "hitsHeadFirst": [],
+   "selected": "20_20.DefaultPhysicsVolume1",
+   "selectedFields": {
+    "0x00000460": "0xfff0bdc0",
+    "0x00000498": "0x00000000",
+    "0x0000049c": "0x00000000",
+    "0x000004a0": "0x00000000",
+    "0x000004a4": "0x00000000",
+    "0x000004a8": "0x00000000",
+    "0x000004c0": "0x00000000"
+   },
+   "fogCall": {
+    "returnSite": "0x1065f96c",
+    "enable": "0x00000001",
+    "start": "0x46000000",
+    "end": "0x46a00000",
+    "argb": "0xffbccbe0"
+   }
+  },
+  {
+   "frame": 5,
+   "phase": "water 1",
+   "timer": "0x3f55a72d",
+   "ratioAfter": "0x00000000",
+   "previous": "20_20.DefaultPhysicsVolume1",
+   "hitsHeadFirst": [
+    "20_20.WaterVolume5",
+    "20_20.WaterVolume14"
+   ],
+   "selected": "20_20.WaterVolume5",
+   "selectedFields": {
+    "0x00000460": "0x00000000",
+    "0x00000498": "0x00000001",
+    "0x0000049c": "0x40204080",
+    "0x000004a0": "0x41000000",
+    "0x000004a4": "0x44fa0000",
+    "0x000004a8": "0x00000000",
+    "0x000004c0": "0x00000001"
+   },
+   "fogCall": {
+    "returnSite": "0x1065ee2e",
+    "enable": "0x00000001",
+    "start": "0x41000000",
+    "end": "0x44fa0000",
+    "argb": "0x40204080"
+   }
+  },
+  {
+   "frame": 6,
+   "phase": "water 2",
+   "timer": "0x3f573c03",
+   "ratioAfter": "0x3ed73c03",
+   "previous": "20_20.WaterVolume5",
+   "hitsHeadFirst": [
+    "20_20.WaterVolume5",
+    "20_20.WaterVolume14"
+   ],
+   "selected": "20_20.WaterVolume5",
+   "selectedFields": {
+    "0x00000460": "0x00000000",
+    "0x00000498": "0x00000001",
+    "0x0000049c": "0x40204080",
+    "0x000004a0": "0x41000000",
+    "0x000004a4": "0x44fa0000",
+    "0x000004a8": "0x00000000",
+    "0x000004c0": "0x00000001"
+   },
+   "fogCall": {
+    "returnSite": "0x1065ee01",
+    "enable": "0x00000001",
+    "start": "0x42a826e2",
+    "end": "0x449da474",
+    "argb": "0x00102434"
+   }
+  },
+  {
+   "frame": 7,
+   "phase": "water 3",
+   "timer": "0x3f58f57a",
+   "ratioAfter": "0x3ed8f57a",
+   "previous": "20_20.WaterVolume5",
+   "hitsHeadFirst": [
+    "20_20.WaterVolume5",
+    "20_20.WaterVolume14"
+   ],
+   "selected": "20_20.WaterVolume5",
+   "selectedFields": {
+    "0x00000460": "0x00000000",
+    "0x00000498": "0x00000001",
+    "0x0000049c": "0x40204080",
+    "0x000004a0": "0x41000000",
+    "0x000004a4": "0x44fa0000",
+    "0x000004a8": "0x00000000",
+    "0x000004c0": "0x00000001"
+   },
+   "fogCall": {
+    "returnSite": "0x1065ee01",
+    "enable": "0x00000001",
+    "start": "0x42a97fc7",
+    "end": "0x449ee7cb",
+    "argb": "0x00102435"
+   }
+  },
+  {
+   "frame": 8,
+   "phase": "dry 1",
+   "timer": "0x3f5a7b15",
+   "ratioAfter": "0x3ed8f57a",
+   "previous": "20_20.WaterVolume5",
+   "hitsHeadFirst": [],
+   "selected": "20_20.DefaultPhysicsVolume1",
+   "selectedFields": {
+    "0x00000460": "0xfff0bdc0",
+    "0x00000498": "0x00000000",
+    "0x0000049c": "0x00000000",
+    "0x000004a0": "0x00000000",
+    "0x000004a4": "0x00000000",
+    "0x000004a8": "0x00000000",
+    "0x000004c0": "0x00000000"
+   },
+   "fogCall": {
+    "returnSite": "0x1065f96c",
+    "enable": "0x00000001",
+    "start": "0x46000000",
+    "end": "0x46a00000",
+    "argb": "0xffbccbe0"
+   }
+  },
+  {
+   "frame": 9,
+   "phase": "dry 2",
+   "timer": "0x3f5bfb37",
+   "ratioAfter": "0x3ed8f57a",
+   "previous": "20_20.DefaultPhysicsVolume1",
+   "hitsHeadFirst": [],
+   "selected": "20_20.DefaultPhysicsVolume1",
+   "selectedFields": {
+    "0x00000460": "0xfff0bdc0",
+    "0x00000498": "0x00000000",
+    "0x0000049c": "0x00000000",
+    "0x000004a0": "0x00000000",
+    "0x000004a4": "0x00000000",
+    "0x000004a8": "0x00000000",
+    "0x000004c0": "0x00000000"
+   },
+   "fogCall": {
+    "returnSite": "0x1065f96c",
+    "enable": "0x00000001",
+    "start": "0x46000000",
+    "end": "0x46a00000",
+    "argb": "0xffbccbe0"
+   }
+  },
+  {
+   "frame": 10,
+   "phase": "dry 3",
+   "timer": "0x3f5d8f1a",
+   "ratioAfter": "0x3ed8f57a",
+   "previous": "20_20.DefaultPhysicsVolume1",
+   "hitsHeadFirst": [],
+   "selected": "20_20.DefaultPhysicsVolume1",
+   "selectedFields": {
+    "0x00000460": "0xfff0bdc0",
+    "0x00000498": "0x00000000",
+    "0x0000049c": "0x00000000",
+    "0x000004a0": "0x00000000",
+    "0x000004a4": "0x00000000",
+    "0x000004a8": "0x00000000",
+    "0x000004c0": "0x00000000"
+   },
+   "fogCall": {
+    "returnSite": "0x1065f96c",
+    "enable": "0x00000001",
+    "start": "0x46000000",
+    "end": "0x46a00000",
+    "argb": "0xffbccbe0"
+   }
+  }
+ ]
 }

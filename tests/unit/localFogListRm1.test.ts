@@ -6,9 +6,11 @@ import { createCameraEnvironmentEvaluator } from "../../src/scene/world/cameraEn
 import { createCameraFogTransition } from "../../src/scene/world/cameraFogTransition";
 import type { TileLightingRecords } from "../../src/scene/world/lighting/tileLightingRecords";
 import { buildViewFogScene } from "../../src/scene/world/viewFogScene";
+import { createViewPhysicsVolumeSelection } from "../../src/scene/world/viewPhysicsVolumes";
 import { readDayNightLoadedTables } from "../support/dayNightFixtures";
 import { emptyPartitionNodes } from "../support/emptyPartitionNodes";
 import { convertedEnvironmentFogRanges, decodedFogWorkedCaseRecords, fogWorkedCaseTileRecords, frameInZone, zoneIndexOfActor } from "../support/fogWorkedCaseFixture";
+import { shippedWaterVolumeFogTuple } from "../support/worldTimeOfDayFixture";
 
 const rm1Hour = 12.3;
 const rm1Pawn = { x: 9181.81, y: 119378.66, z: -3673.31 };
@@ -19,10 +21,10 @@ const preset = environmentFogPresetRange(convertedEnvironmentFogRanges(), enviro
 const haze = skyLayerColour(readDayNightLoadedTables(), { oldType: 0, targetType: 0, weight: 0, transitionFields: untracedTransitionFields }, "HazeringColor", rm1Hour);
 
 function settledEnvironmentOf(fogRecords: TileLightingRecords) {
-  const evaluator = createCameraEnvironmentEvaluator(createCameraFogTransition(preset, 1), { preset, fogInfoRangeSlot: preset.slot, entryMapMode: 0, viewportFogFlag: true });
+  const evaluator = createCameraEnvironmentEvaluator(createCameraFogTransition(preset, 1), { preset, fogInfoRangeSlot: preset.slot, entryMapMode: 0, viewportFogFlag: true, waterVolumeFog: shippedWaterVolumeFogTuple });
   const scene = buildViewFogScene([{ tileId: "20_21", role: "view-tile", records: fogRecords,
     visibility: { frame: () => frameInZone(cameraZone), partitionNodes: emptyPartitionNodes, nodeRangeVisible: () => true, nodeRangeListed: () => true } }]);
-  const frame = { hour: rm1Hour, referencePawnSourcePosition: rm1Pawn, hazeColour: () => haze, deltaSeconds: 1 };
+  const frame = { hour: rm1Hour, referencePawnSourcePosition: rm1Pawn, hazeColour: () => haze, deltaSeconds: 1, rootVolume: createViewPhysicsVolumeSelection() };
   evaluator.advance(scene, frame);
   return evaluator.advance(scene, frame);
 }

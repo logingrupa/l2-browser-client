@@ -11,6 +11,7 @@ import {
   type ResidentChunk,
 } from "../../src/scene/world/nativeTileChunkResidency";
 import { readCatalogTileIds, readResidencyTile, type ResidencyTile } from "../../src/scene/world/nativeTileResidencyTiles";
+import { committedMovementRules } from "../../src/runtime/committedMovementRules";
 import type { CollisionCellContext } from "../../src/scene/world/movement/collisionCellContext";
 import type { CollisionWorld } from "../../src/scene/world/movement/core/collisionWorld";
 import type { NativeTileBspChunk } from "../../src/scene/world/loadNativeTileChunks";
@@ -59,7 +60,7 @@ describe("streamed native tile chunks", () => {
   let resident: ResidentChunk<LoadedTileResidencyChunk>[], chunkListeners: Set<ResidencyChunkEventListener<LoadedTileResidencyChunk>>;
   let residencyDispose: Mock<() => void>, addedChunks: ResidencyChunk[][];
   let templateDisposals: Map<string, Mock<() => void>>, recordedSystems: RecordedTileSystems[], tilesWhoseSystemsFail: Set<string>;
-  const context: CollisionCellContext = { world: {} as CollisionWorld, focusPosition: () => null };
+  const context: CollisionCellContext = { world: {} as CollisionWorld, rules: committedMovementRules, focusPosition: () => null };
 
   function loadedChunk(chunk: ResidencyChunk): LoadedTileResidencyChunk {
     const terrainMesh = MeshBuilder.CreateBox(`terrain ${chunk.cellId}`, { size: 1 }, scene);

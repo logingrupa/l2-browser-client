@@ -28,6 +28,14 @@ interface FogWorkedCaseTileRecords {
 }
 
 const fixturePath = new URL("../fixtures/fog/fog-worked-cases.json", import.meta.url);
+const lightingRulesPath = new URL("../../recipes/world/lighting-rules.json", import.meta.url);
+const spawnedDefaultPriorityRule = "spawned-default-physics-volume-priority";
+const physicsVolumeFogFieldNames = ["bDistanceFog", "DistanceFogColor", "DistanceFogStart", "DistanceFogEnd", "bUseDistanceFogColor", "bL2WaterVolume"] as const;
+const waterVolumeClassFields = { bDistanceFog: true, DistanceFogColor: { R: 32, G: 64, B: 128, A: 64 }, DistanceFogStart: 8, DistanceFogEnd: 2000,
+  bUseDistanceFogColor: null, bL2WaterVolume: true, Priority: null, bDeleteMe: null, bCollideActors: true, bBlockNonZeroExtentTraces: true, CollisionRadius: 22,
+  CollisionHeight: 22 } as const;
+
+export type PhysicsVolumeFieldValues = Readonly<Record<string, unknown>>;
 const fixture = JSON.parse(readFileSync(fixturePath, "utf8")) as { readonly environmentFog: { readonly setup: unknown };
   readonly tiles: Record<FogWorkedCaseTile, FogWorkedCaseTileRecords> };
 
@@ -58,8 +66,31 @@ export function convertedEnvironmentFogRanges(): EnvironmentFogRanges {
   return parsed.timeTables.fogRanges;
 }
 
+const physicsVolumeField = (field: string, value: unknown) =>
+  ({ declaringClass: "Engine.PhysicsVolume", field, provenance: value === null ? "ue-zero" : "class-default", value });
+
+export function physicsVolumeRecord(exportIndex: number, object: string, fieldValues: PhysicsVolumeFieldValues = {}, levelActor = true) {
+  const values: PhysicsVolumeFieldValues = { ...waterVolumeClassFields, Location: { X: 0, Y: 0, Z: 0 }, Brush: { class: "Object", object: `${object}.Brush` }, ...fieldValues };
+  return { exportIndex, object, actorClass: "Gameplay.WaterVolume", baseClass: "Engine.PhysicsVolume", zone: null, levelActor, vols: null,
+    fields: Object.entries(values).map(([field, value]) => physicsVolumeField(field, value)) };
+}
+
+export function levelInfoRecord(physicsVolumeObject: string | null) {
+  return { exportIndex: 1, object: "20_20.LevelInfo0", actorClass: "Engine.LevelInfo", baseClass: "Engine.LevelInfo", zone: null,
+    fields: [{ declaringClass: "Engine.LevelInfo", field: "PhysicsVolume", provenance: physicsVolumeObject === null ? "ue-zero" : "authored",
+      value: physicsVolumeObject === null ? null : { class: "Object", object: physicsVolumeObject } }] };
+}
+
+export function spawnedDefaultPhysicsVolumeRecord() {
+  const rules = JSON.parse(readFileSync(lightingRulesPath, "utf8")) as { readonly rows: readonly { readonly id: string; readonly value: unknown }[] };
+  const priority = rules.rows.find(row => row.id === spawnedDefaultPriorityRule)!.value;
+  return { fields: physicsVolumeFogFieldNames.map(field => ({ declaringClass: "Engine.PhysicsVolume", field, provenance: "ue-zero", value: null })),
+    priority: { value: priority, rule: spawnedDefaultPriorityRule } };
+}
+
 export function decodedFogWorkedCaseRecords(tileRecords: FogWorkedCaseTileRecords): TileLightingRecords {
-  const document = { schemaVersion: 3, kind: "native-tile-lighting-records", fogInfos: tileRecords.fogInfos, zones: tileRecords.zones, physicsVolumes: [] };
+  const document = { schemaVersion: 3, kind: "native-tile-lighting-records", fogInfos: tileRecords.fogInfos, zones: tileRecords.zones, physicsVolumes: [],
+    levelInfos: [levelInfoRecord(null)], spawnedDefaultPhysicsVolume: spawnedDefaultPhysicsVolumeRecord() };
   return decodeTileLightingRecords(readTileLightingRecordsDocument(new TextEncoder().encode(JSON.stringify(document))));
 }
 

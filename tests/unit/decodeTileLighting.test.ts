@@ -22,6 +22,7 @@ import {
   sectionSunAffectUnresolvedReason, type LightmapSectionChunk,
 } from "../../src/scene/world/lighting/tileLightmapSections";
 import type { WorldEnvironmentSample } from "../../src/scene/world/worldTimeOfDay";
+import { levelInfoRecord, physicsVolumeRecord } from "../support/fogWorkedCaseFixture";
 import { inThreadLightmapRebuild, planSectionsWithoutComposition } from "../support/lightmapRebuildFixture";
 import { swatchTexturePng, syntheticSwatchProgram, textureImageFor } from "../support/materialProgramFixture";
 import { replaceArray, tileLightingArrays, tileLightingModel, tileLightingPayload, tileLightingRecordsDocument, withoutArray } from "../support/tileLightingFixture";
@@ -100,7 +101,9 @@ describe("decodeTileLighting", () => {
       { zoneIndex: 3, unresolvedReason: null, fog: { distanceFog: true, terrainZone: true, fog: null }, distanceFogAlpha: null, distanceFogBlendTime: unstagedBlendTime,
         clearToFogColour: clearUnstaged(3) },
     ]);
-    expect(model.records.waterVolumeCount).toBe(1);
+    expect(model.records.physicsVolumes.volumes.map(volume => [volume.exportIndex, volume.object, volume.status])).toEqual([[8, "20_21.WaterVolume8", "resolved"],
+      [9, "20_21.PhysicsVolume9", "resolved"]]);
+    expect(model.records.physicsVolumes.levelDefault).toEqual({ status: "unresolved", cause: "level-info-count-0" });
     expect(model.records.fogInfos.map(fogInfo => [fogInfo.exportIndex, fogInfo.unresolvedReason, fogInfo.record?.fogRanges.length])).toEqual([[9236, null, 5]]);
   });
 
@@ -108,14 +111,67 @@ describe("decodeTileLighting", () => {
     expect(() => decoded(tileLightingArrays({ ...tileLightingRecordsDocument(), schemaVersion: 2 }))).toThrow(/must be native-tile-lighting-records schema 3/);
   });
 
-  it("counts only the physics volume records whose bL2WaterVolume is true and refuses schema 1 records with their waterVolumes list", () => {
-    const records = tileLightingRecordsDocument();
-    const twoWaterVolumes = { ...records, physicsVolumes: [...records.physicsVolumes, records.physicsVolumes[0]!] };
-    expect(decoded(tileLightingArrays(twoWaterVolumes)).records.waterVolumeCount).toBe(2);
-    const withoutPhysicsVolumes = Object.fromEntries(Object.entries(records).filter(([key]) => key !== "physicsVolumes"));
+  it("decodes each physics volume's fog route and volume query fields, with ue-zero as false, 0 and no brush, and the spawned default", () => {
+    const records = { ...tileLightingRecordsDocument(), physicsVolumes: [physicsVolumeRecord(375, "20_20.WaterVolume14", { Priority: -5, Location: { X: 4623.8, Y: 70335.93, Z: -3792 } }),
+      physicsVolumeRecord(13247, "20_20.PhysicsVolume0", { bDistanceFog: null, DistanceFogColor: null, DistanceFogStart: null, DistanceFogEnd: null, bL2WaterVolume: null,
+        Brush: null, bDeleteMe: true, Priority: -1000000 }, false)] };
+    const { volumes, spawnedDefault } = decoded(tileLightingArrays(records)).records.physicsVolumes;
+    expect(volumes[0]).toEqual({ exportIndex: 375, object: "20_20.WaterVolume14", levelActor: true, status: "resolved",
+      fog: { distanceFog: true, useDistanceFogColour: false, waterVolume: true, tuple: { colourBgra: [128, 64, 32, 64], startSourceUnits: 8, endSourceUnits: 2000 } },
+      query: { priority: -5, deleteMe: false, hasBrush: true, collideActors: true, blockNonZeroExtentTraces: true,
+        location: { x: Math.fround(4623.8), y: Math.fround(70335.93), z: -3792 }, collisionRadius: 22, collisionHeight: 22 } });
+    expect(volumes[1]).toMatchObject({ levelActor: false, fog: { distanceFog: false, waterVolume: false, tuple: { colourBgra: [0, 0, 0, 0], startSourceUnits: 0, endSourceUnits: 0 } },
+      query: { priority: -1000000, deleteMe: true, hasBrush: false } });
+    expect(spawnedDefault).toEqual({ status: "resolved", priority: -1000000,
+      fog: { distanceFog: false, useDistanceFogColour: false, waterVolume: false, tuple: { colourBgra: [0, 0, 0, 0], startSourceUnits: 0, endSourceUnits: 0 } } });
+  });
+
+  it("resolves the level default from the one LevelInfo PhysicsVolume: null or a bDeleteMe record spawns, a live record is cached, anything else is unresolved", () => {
+    const water = physicsVolumeRecord(375, "20_20.WaterVolume14"), deleted = physicsVolumeRecord(13247, "20_20.PhysicsVolume0", { bDeleteMe: true }, false);
+    const unresolvedPriority = { ...physicsVolumeRecord(3, "20_21.PhysicsVolume4"), fields: physicsVolumeRecord(3, "20_21.PhysicsVolume4").fields
+      .map(field => field.field === "Priority" ? { ...field, provenance: "unresolved" } : field) };
+    const levelDefaultOf = (levelInfos: readonly unknown[]) => decoded(tileLightingArrays({ ...tileLightingRecordsDocument(), levelInfos,
+      physicsVolumes: [water, deleted, unresolvedPriority] })).records.physicsVolumes.levelDefault;
+    expect(levelDefaultOf([levelInfoRecord(null)])).toEqual({ status: "spawned" });
+    expect(levelDefaultOf([levelInfoRecord("20_20.PhysicsVolume0")])).toEqual({ status: "spawned" });
+    expect(levelDefaultOf([levelInfoRecord("20_20.WaterVolume14")])).toEqual({ status: "cached", exportIndex: 375 });
+    expect(levelDefaultOf([levelInfoRecord("20_20.PhysicsVolume7")])).toEqual({ status: "unresolved", cause: "record-missing" });
+    expect(levelDefaultOf([levelInfoRecord("20_21.PhysicsVolume4")])).toEqual({ status: "unresolved", cause: "field:Priority" });
+    expect(levelDefaultOf([levelInfoRecord(null), levelInfoRecord(null)])).toEqual({ status: "unresolved", cause: "level-info-count-2" });
+    expect(levelDefaultOf([{ ...levelInfoRecord(null), fields: [] }])).toEqual({ status: "unresolved", cause: "physics-volume-unresolved" });
+  });
+
+  it.each([
+    ["a missing levelInfos list", (records: Record<string, unknown>) => { delete records.levelInfos; }, /need zones, fogInfos, physicsVolumes and levelInfos lists/],
+    ["a missing physicsVolumes list", (records: Record<string, unknown>) => { delete records.physicsVolumes; }, /need zones, fogInfos, physicsVolumes and levelInfos lists/],
+    ["a record without levelActor", (records: Record<string, unknown>) => { records.physicsVolumes = [{ ...physicsVolumeRecord(8, "W"), levelActor: undefined }]; },
+      /physicsVolumes\[0\] has no exportIndex, object and levelActor/],
+    ["a Priority outside int32", (records: Record<string, unknown>) => { records.physicsVolumes = [physicsVolumeRecord(8, "W", { Priority: 2 ** 31 })]; },
+      /physicsVolumes\[0\].Priority is not an int32/],
+    ["a colour channel outside a byte", (records: Record<string, unknown>) => { records.physicsVolumes = [physicsVolumeRecord(8, "W", { DistanceFogColor: { R: 256, G: 0, B: 0, A: 0 } })]; },
+      /DistanceFogColor channels must be bytes/],
+    ["a flag that is not a boolean", (records: Record<string, unknown>) => { records.physicsVolumes = [physicsVolumeRecord(8, "W", { bCollideActors: 1 })]; },
+      /physicsVolumes\[0\].bCollideActors is not a boolean/],
+    ["a Brush that is not an object reference", (records: Record<string, unknown>) => { records.physicsVolumes = [physicsVolumeRecord(8, "W", { Brush: "Model1" })]; },
+      /physicsVolumes\[0\].Brush is not an object reference/],
+    ["two records of one export", (records: Record<string, unknown>) => { records.physicsVolumes = [physicsVolumeRecord(8, "W"), physicsVolumeRecord(8, "V")]; },
+      /two physicsVolumes share an exportIndex/],
+    ["a spawned default without its priority rule", (records: Record<string, unknown>) => { records.spawnedDefaultPhysicsVolume = { fields: [], priority: { value: -1000000 } }; },
+      /spawnedDefaultPhysicsVolume.priority is not an int32 with its rule/],
+  ])("refuses %s", (_label, change, message) => {
+    const records: Record<string, unknown> = { ...tileLightingRecordsDocument() };
+    change(records);
+    expect(() => decoded(tileLightingArrays(records))).toThrow(message);
+  });
+
+  it("names a record whose field is unresolved and refuses schema 1 records with their waterVolumes list", () => {
+    const record = physicsVolumeRecord(8, "20_21.WaterVolume8");
+    const unresolved = { ...record, fields: record.fields.map(field => field.field === "CollisionHeight" ? { ...field, provenance: "unresolved", value: null } : field) };
+    expect(decoded(tileLightingArrays({ ...tileLightingRecordsDocument(), physicsVolumes: [unresolved] })).records.physicsVolumes.volumes)
+      .toEqual([{ exportIndex: 8, object: "20_21.WaterVolume8", levelActor: true, status: "unresolved", unresolvedField: "CollisionHeight" }]);
+    const withoutPhysicsVolumes = Object.fromEntries(Object.entries(tileLightingRecordsDocument()).filter(([key]) => key !== "physicsVolumes"));
     expect(() => decoded(tileLightingArrays({ ...withoutPhysicsVolumes, schemaVersion: 1, waterVolumes: [{ exportIndex: 8 }] })))
       .toThrow(/must be native-tile-lighting-records schema 3/);
-    expect(() => decoded(tileLightingArrays(withoutPhysicsVolumes))).toThrow(/need zones, fogInfos and physicsVolumes lists/);
   });
 
   it("refuses page counts that disagree with the page arrays", () => {

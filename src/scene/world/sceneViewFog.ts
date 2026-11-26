@@ -6,13 +6,26 @@ import { createSceneScopedContext } from "../sceneScopedContext";
 import { createCameraEnvironmentEvaluator, type CameraEnvironment, type CameraEnvironmentFrameSources, type ViewFogSettings } from "./cameraEnvironment";
 import { createCameraFogTransition, type CameraFogTransitionInspection } from "./cameraFogTransition";
 import type { FogReferencePawn } from "./fogReferencePawn";
+import { collisionCellContextFor } from "./movement/collisionCellContext";
 import { buildViewFogScene, type ViewClearColour, type ViewFogListedActor, type ViewFogScene, type ViewFogTileRegistration } from "./viewFogScene";
+import { createViewPhysicsVolumeSelection, selectViewPhysicsVolume, type ViewPhysicsVolume } from "./viewPhysicsVolumes";
+import type { MutableDistanceFogTuple } from "./viewVolumeFog";
 import type { RunningWorldTimeOfDay } from "./worldTimeOfDay";
 import { writeWorldPositionAsSource, type MutableSourcePosition } from "../../world/sourceFrame";
 
 export interface ViewFogNativeSettings extends ClippingRangeSettings {
   readonly entryMapMode: number;
   readonly viewportFogFlag: boolean;
+}
+
+interface ViewVolumeFogInspection {
+  readonly selected: { readonly tileId: string; readonly exportIndex: number | "spawned-default"; readonly object: string | null; readonly priority: number } | null;
+  readonly route: CameraEnvironment["route"];
+  readonly timer: number;
+  readonly ratio: number;
+  readonly previous: string | null;
+  readonly old: MutableDistanceFogTuple;
+  readonly cached: MutableDistanceFogTuple;
 }
 
 export interface SceneViewFogInspection {
@@ -23,6 +36,7 @@ export interface SceneViewFogInspection {
   readonly fogRevision: number;
   readonly cameraEnvironment: CameraEnvironment;
   readonly fogTransition: CameraFogTransitionInspection;
+  readonly volume: ViewVolumeFogInspection;
 }
 
 export interface SceneViewFog {
@@ -47,11 +61,15 @@ interface MutableFrameSources extends CameraEnvironmentFrameSources {
 }
 
 const millisecondsPerSecond = 1000;
+const spawnedDefaultName = "spawned-default";
 const sceneViewFogContexts = createSceneScopedContext<SceneViewFog>("scene view fog");
+
+const volumeIdentity = (volume: ViewPhysicsVolume) => ({ tileId: volume.tileId, exportIndex: volume.exportIndex, object: volume.object, priority: volume.priority });
+const volumeName = (volume: ViewPhysicsVolume) => volume.object ?? `${volume.tileId}.${spawnedDefaultName}`;
 
 function inspectionCopy(environment: CameraEnvironment): CameraEnvironment {
   const retained = environment.retainedFogInfos;
-  return { ...environment, gaps: [...environment.gaps],
+  return { ...environment, gaps: [...environment.gaps], rootVolume: structuredClone(environment.rootVolume),
     retainedFogInfos: retained.status === "listed" ? { ...retained, fogInfos: retained.fogInfos.map(entry => ({ ...entry })) } : retained };
 }
 
@@ -59,14 +77,30 @@ export function createSceneViewFog(scene: Scene, timeOfDay: RunningWorldTimeOfDa
   nativeSettings: ViewFogNativeSettings = nativeViewFogSettings): SceneViewFog {
   const preset = environmentFogPresetRange(timeOfDay.fogRanges, environmentFogPresetSlot(nativeSettings.terrainClipRange, nativeSettings.keepMinFrameRate));
   const settings: ViewFogSettings = { preset, fogInfoRangeSlot: fogInfoRangeSlot(nativeSettings), entryMapMode: nativeSettings.entryMapMode,
-    viewportFogFlag: nativeSettings.viewportFogFlag };
+    viewportFogFlag: nativeSettings.viewportFogFlag, waterVolumeFog: timeOfDay.waterVolumeFog };
   const transition = createCameraFogTransition(preset, timeOfDay.fogSpeedSeconds);
-  const evaluator = createCameraEnvironmentEvaluator(transition, settings);
+  const evaluator = createCameraEnvironmentEvaluator(transition, settings), { volumeHistory } = evaluator;
+  const collisionContext = collisionCellContextFor(scene);
   const tiles: ViewFogTileRegistration[] = [];
   const fogListeners = new Set<(fog: FogState) => void>(), clearListeners = new Set<(clearColour: ViewClearColour) => void>();
   let viewScene: ViewFogScene = buildViewFogScene(tiles), frameObserver: Observer<Scene> | null = null, fogRevision = 0, disposed = false;
-  const referencePawnSourcePosition: MutableSourcePosition = { x: 0, y: 0, z: 0 };
-  const frameSources: MutableFrameSources = { hour: 0, referencePawnSourcePosition: null, hazeColour: () => timeOfDay.hazeColour(), deltaSeconds: 0 };
+  const referencePawnSourcePosition: MutableSourcePosition = { x: 0, y: 0, z: 0 }, cameraSourcePosition: MutableSourcePosition = { x: 0, y: 0, z: 0 };
+  const frameSources: MutableFrameSources = { hour: 0, referencePawnSourcePosition: null, hazeColour: () => timeOfDay.hazeColour(), deltaSeconds: 0,
+    rootVolume: createViewPhysicsVolumeSelection() };
+  const cameraQueryPoint = (): MutableSourcePosition | null => {
+    const camera = scene.activeCamera;
+    if (!camera) return null;
+    writeWorldPositionAsSource(camera.globalPosition, cameraSourcePosition);
+    cameraSourcePosition.x = Math.fround(cameraSourcePosition.x);
+    cameraSourcePosition.y = Math.fround(cameraSourcePosition.y);
+    cameraSourcePosition.z = Math.fround(cameraSourcePosition.z);
+    return cameraSourcePosition;
+  };
+  const volumeInspection = (): ViewVolumeFogInspection => {
+    const selected = evaluator.environment.rootVolume, previous = volumeHistory.previous;
+    return { selected: selected === null ? null : volumeIdentity(selected), route: evaluator.environment.route, timer: volumeHistory.timer, ratio: volumeHistory.ratio,
+      previous: previous === null ? null : volumeName(previous), old: structuredClone(volumeHistory.old), cached: structuredClone(volumeHistory.cached) };
+  };
   const viewFog: SceneViewFog = {
     registerTile(tile) {
       if (disposed) throw new Error("The scene view fog is disposed.");
@@ -88,6 +122,7 @@ export function createSceneViewFog(scene: Scene, timeOfDay: RunningWorldTimeOfDa
       frameSources.referencePawnSourcePosition = pawn === null ? null : writeWorldPositionAsSource(pawn, referencePawnSourcePosition);
       frameSources.hour = timeOfDay.manager.hour();
       frameSources.deltaSeconds = deltaSeconds;
+      selectViewPhysicsVolume(viewScene.physicsVolumes, collisionContext, cameraQueryPoint(), frameSources.rootVolume);
       evaluator.advance(viewScene, frameSources);
       if (environment.fog !== priorFog) { fogRevision += 1; for (const listener of fogListeners) listener(environment.fog); }
       if (environment.clearColour !== priorClear) for (const listener of clearListeners) listener(environment.clearColour);
@@ -104,7 +139,7 @@ export function createSceneViewFog(scene: Scene, timeOfDay: RunningWorldTimeOfDa
       return () => { clearListeners.delete(listener); };
     },
     inspection: () => ({ viewTileId: viewScene.viewTileId, registeredTileIds: viewScene.registeredTileIds, fogInfoOrder: viewScene.listOrder, settings, fogRevision,
-      cameraEnvironment: inspectionCopy(evaluator.environment), fogTransition: transition.inspection() }),
+      cameraEnvironment: inspectionCopy(evaluator.environment), fogTransition: transition.inspection(), volume: volumeInspection() }),
     dispose() {
       if (disposed) return;
       disposed = true;

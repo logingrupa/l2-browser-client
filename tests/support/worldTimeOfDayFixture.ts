@@ -5,7 +5,7 @@ import type { NativeEnvironmentSetup } from "../../src/environment/model/nativeE
 import type { NativeEnvironmentTables, NativeEnvironmentTypeTables } from "../../src/environment/model/nativeEnvironmentTypeTables";
 import type { ReadRealSeconds } from "../../src/environment/model/nativeTimeClock";
 import type { EnvironmentFogRanges } from "../../src/materials/ue2/model/fog";
-import type { NativeTimeTablesExport, SkyEnvironmentBinding } from "../../src/environment/parseNativeTimeTables";
+import type { DistanceFogTuple, NativeTimeTablesExport, SkyEnvironmentBinding } from "../../src/environment/parseNativeTimeTables";
 import { provideWorldTimeOfDay, startWorldTimeOfDay, type RunningWorldTimeOfDay } from "../../src/scene/world/worldTimeOfDay";
 import { createSceneViewFog, provideSceneViewFog } from "../../src/scene/world/sceneViewFog";
 import { fogReferencePawnFor } from "../../src/scene/world/fogReferencePawn";
@@ -29,12 +29,15 @@ export const shippedFogSpeedSeconds = 1;
 
 const shippedWaterVolumeFog = { colour: { R: 39, G: 87, B: 126, A: 255 }, start: 200, end: 3000 };
 
+export const shippedWaterVolumeFogTuple: DistanceFogTuple = { colourBgra: [shippedWaterVolumeFog.colour.B, shippedWaterVolumeFog.colour.G, shippedWaterVolumeFog.colour.R,
+  shippedWaterVolumeFog.colour.A], startSourceUnits: shippedWaterVolumeFog.start, endSourceUnits: shippedWaterVolumeFog.end };
+
 export const installedSubLightCount: SubLightCount = { status: "staged",
   count: (JSON.parse(readFileSync(new URL("../fixtures/environment/bsp-sun-pass-rm33-fixtures.json", import.meta.url), "utf8")) as { readonly installedSubLightCount: number }).installedSubLightCount };
 
 export function dayNightTimeTables(setup: NativeEnvironmentSetup = shippedEnvironmentSetup): NativeTimeTablesExport {
   return { setup, subLightCount: installedSubLightCount, tables: readDayNightLoadedTables(), skyBindings: shippedSkyBindings, fogRanges: shippedEnvironmentFogRanges,
-    fogSpeedSeconds: shippedFogSpeedSeconds };
+    fogSpeedSeconds: shippedFogSpeedSeconds, waterVolumeFog: shippedWaterVolumeFogTuple };
 }
 
 export function provideDayNightTimeOfDay(scene: Scene, readRealSeconds: ReadRealSeconds = () => 0,

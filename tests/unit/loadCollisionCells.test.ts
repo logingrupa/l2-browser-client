@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Scene } from "@babylonjs/core/scene";
+import { committedMovementRules } from "../../src/runtime/committedMovementRules";
 import { createCollisionWorld, type CollisionWorld } from "../../src/scene/world/movement/core/collisionWorld";
 import {
   collisionCellContextFor, provideCollisionCellContext,
@@ -149,14 +150,15 @@ describe("collision cell context", () => {
     return { engine, scene: new Scene(engine) };
   };
 
-  it("hands the world and the focus to the scene and refuses a second provider", () => {
+  it("hands the world, the movement rules and the focus to the scene and refuses a second provider", () => {
     const { engine, scene } = createScene();
     const world = createCollisionWorld();
     expect(collisionCellContextFor(scene)).toBeNull();
-    const context = { world, focusPosition: () => ({ x: 1.5, y: 2, z: -3.25 }) };
+    const context = { world, rules: committedMovementRules, focusPosition: () => ({ x: 1.5, y: 2, z: -3.25 }) };
     const withdraw = provideCollisionCellContext(scene, context);
     expect(collisionCellContextFor(scene)).toBe(context);
-    expect(() => provideCollisionCellContext(scene, { world, focusPosition: () => null })).toThrow(/already has a collision cell context provider/);
+    expect(collisionCellContextFor(scene)?.rules).toBe(committedMovementRules);
+    expect(() => provideCollisionCellContext(scene, { world, rules: committedMovementRules, focusPosition: () => null })).toThrow(/already has a collision cell context provider/);
     withdraw();
     expect(collisionCellContextFor(scene)).toBeNull();
     scene.dispose();
@@ -165,7 +167,7 @@ describe("collision cell context", () => {
 
   it("withdraws the context when the scene is disposed", () => {
     const { engine, scene } = createScene();
-    provideCollisionCellContext(scene, { world: createCollisionWorld(), focusPosition: () => null });
+    provideCollisionCellContext(scene, { world: createCollisionWorld(), rules: committedMovementRules, focusPosition: () => null });
     scene.dispose();
     expect(collisionCellContextFor(scene)).toBeNull();
     engine.dispose();

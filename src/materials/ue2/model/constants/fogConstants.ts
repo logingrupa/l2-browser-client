@@ -6,6 +6,10 @@ const fogAnswer = "Q12 replay-verified l2foginfo-runtime.json 77cffb57...c465 (E
 const skyFogDepthAnswer = "RM-18 replay-verified sky-fog-depth.json 2078c337...0492 (Engine.dll, Core.dll, D3DDrv.dll, skylevel.unr lock-equal)";
 const fogScopeAnswer = "RM-4 replay-verified fog-draw-scope.json b93571c0...c2ee4 (Engine.dll, Core.dll, D3DDrv.dll, Engine.u, Env.int, 15_22.unr, 20_21.unr lock-equal)";
 const fogSelectionAnswer = "DB-25 main-view-fog-db25 98e227ef db25.json fa3bf771";
+const volumeSelectionAnswer = "DB-25 main-view-fog-db25 98e227ef volume-selection.json bc96ecd3";
+const waterHistoryAnswer = "DB-25 main-view-fog-db25 98e227ef water-history.json 3ea5d71b";
+const liveWaterAnswer = "DB-25 main-view-fog-db25 98e227ef live-20_20.json 85134520";
+const volumeWaterHistory = { weightPerSecond: 0.5, settledTimerSeconds: 1000000 } as const;
 
 const materialFogFamilies = {
   finalBlend: ["fog-colour", "neutral-grey", "fog-colour", "black", "black", "black", "black", "black", "fog-colour"],
@@ -67,7 +71,7 @@ const fogConstantRows = {
   sourcePrecedence: {
     id: "fog.source-precedence",
     value: ["volume", "local-fog-list", "terrain-zone-environment", "camera-zone"],
-    provenance: `${fogAnswer} and ${fogScopeAnswer}: fog is enabled only when the camera ZoneInfo has bDistanceFog (+0x3d8 & 8) and the viewport actor +0x5ac & 0x80000 (fog.viewport-actor-enable-flag), a separate argument from colour, so without a known camera zone a colour source is unresolved; the sources then pick colour and range: a physics volume with its fog flag sets fog directly; else a non-empty local L2FogInfo list blends over the Env.int preset; else with an empty list a ZoneInfo with bTerrainZone takes the Env.int haze colour at the hour over the Env.int preset; else ZoneInfo DistanceFog is the fallback; alpha never gates enable. Reading the +0x3d8 bits 0x04 and 0x08 as bTerrainZone and bDistanceFog is not re-derived from the Engine.u bool layout`,
+    provenance: `${fogAnswer} and ${fogScopeAnswer}: fog is enabled only when the camera ZoneInfo has bDistanceFog (+0x3d8 & 8) and the viewport actor +0x5ac & 0x80000 (fog.viewport-actor-enable-flag), a separate argument from colour, so without a known camera zone a colour source is unresolved; the sources then pick colour and range: a physics volume with its fog flag sets fog directly (${volumeSelectionAnswer} and ${waterHistoryAnswer}: the root volume route at 0x1065ebb8..0x1065ee46 tests bDistanceFog +0x498 bit 0 and, when set, bypasses the manager and the zone bDistanceFog, ShowFlags 0x80000 and entry-map gates through 0x1065ee40 -> 0x1065f9be); else a non-empty local L2FogInfo list blends over the Env.int preset; else with an empty list a ZoneInfo with bTerrainZone takes the Env.int haze colour at the hour over the Env.int preset; else ZoneInfo DistanceFog is the fallback; alpha never gates enable. Reading the +0x3d8 bits 0x04 and 0x08 as bTerrainZone and bDistanceFog is not re-derived from the Engine.u bool layout`,
     status: "confirmed-interlude",
     interludeEvidence: "Engine.dll FLevelSceneNode::Render 0x1065e940, setters 0x1065f96a and 0x1065f9ba",
     runtimeDefault: ["volume", "local-fog-list", "terrain-zone-environment", "camera-zone"],
@@ -79,6 +83,46 @@ const fogConstantRows = {
     status: "unconfirmed",
     interludeEvidence: null,
     runtimeDefault: true,
+  },
+  volumeQueryLocation: {
+    id: "fog.volume-query-location",
+    value: "viewport-actor-location",
+    provenance: `${volumeSelectionAnswer} Q1 callSites.root: FLevelSceneNode::Render 0x1065eb66..0x1065ebcf passes the viewport actor Location (actor+0x1bc..0x1c4) by value to ALevelInfo::L2GetPhysicsVolume at 0x1065ebb3 with final argument 0; Pawn and ViewOrigin are not read. ${liveWaterAnswer}: in all ten 20_20 frames (and live-20_21.json frames 4..6) the viewport actor CustomPlayerController0 Location equals the scene ViewOrigin, so the client queries the active camera world position as float32 source units`,
+    status: "confirmed-interlude",
+    interludeEvidence: "Engine.dll 4dd2f63c FLevelSceneNode::Render 0x1065eb66..0x1065ebcf, call 0x1065ebb3",
+    runtimeDefault: "active-camera-position",
+  },
+  volumeSelection: {
+    id: "fog.volume-selection",
+    value: "cached-level-default-then-strict-signed-priority",
+    provenance: `${volumeSelectionAnswer} Q1: the seed is LevelInfo.PhysicsVolume (+0x1b8) or, when null, a spawned DefaultPhysicsVolume with Priority -1000000 (0xfff0bdc0, 0x105c36eb..0x105c37bc, lighting rule spawned-default-physics-volume-priority); 20_20 LevelInfo0 names PhysicsVolume0 with bDeleteMe set and live 20_20 selects a spawned DefaultPhysicsVolume1, while 20_21 PhysicsVolume4 (export 3, level actor) keeps its own Priority. The point hits of ActorPointCheck 0x1060038e replace the best only on a strict signed Priority >, so the first equal keeps the win and a tie with the seed loses (priorityReplays 1 to 6). Membership 0x105cab99..0x105cabe0: level actor, bCollideActors, bBlockNonZeroExtentTraces even at zero extent, not bDeleteMe. A brush volume walks its BSP (the movement point walk); a brushless one is the shared cylinder 0x10645a29..0x10645aeb, inside when dz^2 < CollisionHeight^2 and dx^2 + dy^2 < CollisionRadius^2. The skeletal attachment exception 0x105c38ac..0x105c390c is not ported: the viewport actor is never attached. The client queries only the view tile: its CollisionTile brushes merged with the brushless RECS volumes the converter keeps out of VOLS, in export order; native visits a head-prepended octree list, so equal priorities between two hits name fog-volume-equal-priority-order-assumed (live 20_20 frames 5..7 pick WaterVolume5, export 0x187, where export order picks WaterVolume14, 0x177)`,
+    status: "confirmed-interlude",
+    interludeEvidence: "Engine.dll 4dd2f63c L2GetPhysicsVolume 0x105c36eb..0x105c37bc, ActorPointCheck 0x1060038e, cylinder 0x10645a29..0x10645aeb",
+    runtimeDefault: "cached-level-default-then-strict-signed-priority-in-export-order",
+  },
+  volumeViewportFlag: {
+    id: "fog.volume-viewport-flag",
+    value: true,
+    provenance: `${fogSelectionAnswer} Q3 and fog-switches.json 98785276: the volume route enables fog with GEdShowFogInViewports && !IsWire; GEdShowFogInViewports is the Core.dll export 0x102352e4 with image value 1, no game-path writer and no INI binding, and reads 1 live in the lobby, 20_20 and 20_21. The client has no wireframe viewport, so IsWire is false`,
+    status: "confirmed-interlude",
+    interludeEvidence: "Core.dll 9462f87a GEdShowFogInViewports 0x102352e4",
+    runtimeDefault: true,
+  },
+  volumeWaterHistory: {
+    id: "fog.volume-water-history",
+    value: volumeWaterHistory,
+    provenance: `${waterHistoryAnswer} Q2 pseudocode and fixtures: a selected volume with bDistanceFog after a previous volume without bL2WaterVolume (+0x4c0 bit 0) sends its own tuple; after a water volume an identity change sets timer = ratio = 0 when ratio >= 1, else ratio = f32(1 - ratio), timer = f32(2 * ratio) and old = cached, then cached = target; ratio = f32(timer * 0.5) (binary64 0.5 at 0x10859038, a 2 s blend); above 1 old = target, timer = 1e6 (binary32 0x49742400 at 0x108a7210, store 0x1065ed33) and ratio = 1; start and end are f32 lerps and RGB the low byte of the truncated lerp; only R, G and B are written, so alpha is not portable. The target is the volume tuple, or the Env.int [WaterVolume] tuple (UEngine+0xf4..0xfc, shipped 39,87,126 over 200..3000) when bUseDistanceFogColor is 0. ${liveWaterAnswer} frames 5..7 replay direct 0x40204080 8..2000, then ratio 0x3ed73c03 and 0x3ed8f57a`,
+    status: "confirmed-interlude",
+    interludeEvidence: "Engine.dll 4dd2f63c 0x1065ebb8..0x1065ee46, constants 0x10859038 and 0x108a7210",
+    runtimeDefault: volumeWaterHistory,
+  },
+  volumeHistoryClock: {
+    id: "fog.volume-history-clock",
+    value: "controller-tick-per-render-frame",
+    provenance: `${waterHistoryAnswer} writers: APlayerController::Tick 0x105d4f60 adds its float delta to TimeSinceLastFogChange (+0x690, store 0x105d4fae) on every controller tick before render. The REA replays assume one controller tick per root frame, and ${liveWaterAnswer} advances the timer once per captured frame; the client ticks it once per rendered frame with the float32 frame seconds the fog manager uses, which no capture pins against a different tick and render schedule`,
+    status: "unconfirmed",
+    interludeEvidence: null,
+    runtimeDefault: "controller-tick-per-render-frame",
   },
   terrainClipRange: {
     id: "fog.terrain-clip-range",

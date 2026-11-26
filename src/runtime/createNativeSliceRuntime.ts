@@ -139,7 +139,7 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
     boundaryReleases.push(installTransparentRenderingOrder(scene));
     const collisionWorld = createCollisionWorld();
     let localPlayerFocus: (() => WorldPosition | null) | null = null;
-    boundaryReleases.push(provideCollisionCellContext(scene, { world: collisionWorld, focusPosition: () => localPlayerFocus?.() ?? null }));
+    boundaryReleases.push(provideCollisionCellContext(scene, { world: collisionWorld, rules: committedMovementRules, focusPosition: () => localPlayerFocus?.() ?? null }));
     let localPawnLocation: (() => WorldPosition | null) | null = null;
     boundaryReleases.push(provideFogReferencePawn(scene, { position: () => localPawnLocation?.() ?? null }));
     const playerCapsuleFromSourceCollision = () => ({ radius: playerProfile.collisionRadius / playerProfile.sourceUnitsPerMetre,

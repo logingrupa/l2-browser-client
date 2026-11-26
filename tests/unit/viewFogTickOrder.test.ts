@@ -12,7 +12,7 @@ interface Db25LevelActorSlots {
 }
 
 const db25 = JSON.parse(readFileSync(new URL("../fixtures/environment/main-view-fog-db25-fixtures.json", import.meta.url), "utf8")) as Db25LevelActorSlots;
-const emptyRecords: TileLightingRecords = { zones: [], fogInfos: [], waterVolumeCount: 0 };
+const emptyRecords: TileLightingRecords = { zones: [], fogInfos: [], physicsVolumes: { volumes: [], levelDefault: { status: "spawned" }, spawnedDefault: { status: "unresolved", unresolvedField: "bDistanceFog" } } };
 
 type TickFlagField = "bStatic" | "bDeleteMe" | "L2NeedTick";
 

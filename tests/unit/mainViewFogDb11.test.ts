@@ -4,8 +4,10 @@ import { environmentFogPresetRange, environmentFogPresetSlot } from "../../src/m
 import { createCameraEnvironmentEvaluator } from "../../src/scene/world/cameraEnvironment";
 import { createCameraFogTransition } from "../../src/scene/world/cameraFogTransition";
 import { buildViewFogScene } from "../../src/scene/world/viewFogScene";
+import { createViewPhysicsVolumeSelection } from "../../src/scene/world/viewPhysicsVolumes";
 import { emptyPartitionNodes } from "../support/emptyPartitionNodes";
 import { convertedEnvironmentFogRanges, decodedFogWorkedCaseRecords, fogWorkedCaseTileRecords, frameInZone } from "../support/fogWorkedCaseFixture";
+import { shippedWaterVolumeFogTuple } from "../support/worldTimeOfDayFixture";
 
 interface MainViewFrame {
   readonly point: readonly [number, number, number];
@@ -30,12 +32,12 @@ const inTickOrder = (retained: readonly { readonly exportIndex: number; readonly
 
 function replay(frame: MainViewFrame) {
   const transition = createCameraFogTransition(preset, 1);
-  const evaluator = createCameraEnvironmentEvaluator(transition, { preset, fogInfoRangeSlot: preset.slot, entryMapMode: 0, viewportFogFlag: true });
+  const evaluator = createCameraEnvironmentEvaluator(transition, { preset, fogInfoRangeSlot: preset.slot, entryMapMode: 0, viewportFogFlag: true, waterVolumeFog: shippedWaterVolumeFogTuple });
   const scene = buildViewFogScene([{ tileId: "20_21", role: "view-tile", records,
     visibility: { frame: () => frameInZone(frame.zoneIndex), partitionNodes: emptyPartitionNodes, nodeRangeVisible: () => true, nodeRangeListed: () => true } }]);
   const [x, y, z] = frame.point;
   const sources = { hour: frame.hour, referencePawnSourcePosition: { x, y, z }, hazeColour: () => ({ status: "unresolved", reason: "fixture-without-haze" }) as const,
-    deltaSeconds: Math.fround(frame.renderDelta) };
+    deltaSeconds: Math.fround(frame.renderDelta), rootVolume: createViewPhysicsVolumeSelection() };
   let environment = evaluator.advance(scene, sources);
   for (let frameNumber = 2; frameNumber <= frame.frameNumber; frameNumber += 1) environment = evaluator.advance(scene, sources);
   return { environment, state: transition.state };

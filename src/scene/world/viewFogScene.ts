@@ -5,6 +5,7 @@ import type { DecodedFogInfo, FogInfoTickFlags } from "./lighting/tileFogInfoRec
 import type { TileLightingRecords, TileLightingZone } from "./lighting/tileLightingRecords";
 import type { TileLightingVisibility } from "./lighting/tileLightingVisibility";
 import { createLocalFogListEvaluator, type LocalFogListEvaluator } from "./viewFogLocalList";
+import { viewTilePhysicsVolumesOf, type ViewTilePhysicsVolumes } from "./viewPhysicsVolumes";
 
 export type ViewFogTileRole = "view-tile" | "resident-tile";
 
@@ -46,7 +47,7 @@ export interface ViewFogScene {
   readonly listOrder: readonly ViewFogListedActor[];
   readonly unresolvedFogInfoReasons: readonly string[];
   readonly firstUnresolvedFogInfo: RetainedFogInfoList | null;
-  readonly waterVolumeCount: number;
+  readonly physicsVolumes: ViewTilePhysicsVolumes | null;
 }
 
 export const zoneTupleUnstagedReasonPrefix = "fog-zone-distance-fog-tuple-unstaged:";
@@ -123,6 +124,6 @@ export function buildViewFogScene(tiles: readonly ViewFogTileRegistration[]): Vi
     zonesByIndex: new Map((viewTile?.records.zones ?? []).map(zone => [zone.zoneIndex, viewFogZoneOf(zone)])),
     localList: createLocalFogListEvaluator(resolved), listOrder, unresolvedFogInfoReasons,
     firstUnresolvedFogInfo: firstUnresolvedReason === undefined ? null : { status: "unresolved", reason: firstUnresolvedReason },
-    waterVolumeCount: viewTile?.records.waterVolumeCount ?? 0,
+    physicsVolumes: viewTile === null ? null : viewTilePhysicsVolumesOf(viewTile.tileId, viewTile.records.physicsVolumes),
   };
 }

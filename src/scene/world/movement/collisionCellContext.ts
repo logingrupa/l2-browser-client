@@ -2,9 +2,11 @@ import type { Scene } from "@babylonjs/core/scene";
 import { createSceneScopedContext } from "../../sceneScopedContext";
 import type { WorldPosition } from "../../../world/sourceFrame";
 import type { CollisionWorld } from "./core/collisionWorld";
+import type { MovementNativeRules } from "./core/movementRules";
 
 export interface CollisionCellContext {
   readonly world: CollisionWorld;
+  readonly rules: MovementNativeRules;
   focusPosition(): WorldPosition | null;
 }
 

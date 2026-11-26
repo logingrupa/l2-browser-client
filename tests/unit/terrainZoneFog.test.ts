@@ -2,13 +2,15 @@ import { describe, expect, it } from "vitest";
 import { skyLayerColour } from "../../src/environment/model/nativeEnvironmentColours";
 import { untracedTransitionFields } from "../../src/environment/model/nativeEnvironmentManager";
 import { environmentFogPresetRange, environmentFogPresetSlot, FOG_UNRESOLVED } from "../../src/materials/ue2/model/fog";
-import { cameraEnvironmentGaps, createCameraEnvironmentEvaluator } from "../../src/scene/world/cameraEnvironment";
+import { createCameraEnvironmentEvaluator } from "../../src/scene/world/cameraEnvironment";
 import { createCameraFogTransition } from "../../src/scene/world/cameraFogTransition";
 import type { TileLightingRecords } from "../../src/scene/world/lighting/tileLightingRecords";
 import { buildViewFogScene } from "../../src/scene/world/viewFogScene";
+import { createViewPhysicsVolumeSelection } from "../../src/scene/world/viewPhysicsVolumes";
 import { readDayNightLoadedTables } from "../support/dayNightFixtures";
 import { emptyPartitionNodes } from "../support/emptyPartitionNodes";
 import { convertedEnvironmentFogRanges, decodedFogWorkedCaseRecords, fogWorkedCaseTileRecords, frameInZone, zoneIndexOfActor } from "../support/fogWorkedCaseFixture";
+import { shippedWaterVolumeFogTuple } from "../support/worldTimeOfDayFixture";
 
 const rm1Hour = 12.078453;
 const settledType0 = { oldType: 0, targetType: 0, weight: 0, transitionFields: untracedTransitionFields };
@@ -19,10 +21,10 @@ const zoneInfo0 = zoneIndexOfActor(tileRecords, "15_22.ZoneInfo0");
 const preset = environmentFogPresetRange(convertedEnvironmentFogRanges(), environmentFogPresetSlot(8, false));
 
 function settledEnvironmentOf(records: TileLightingRecords = decodedFogWorkedCaseRecords(tileRecords), haze = settledHaze) {
-  const evaluator = createCameraEnvironmentEvaluator(createCameraFogTransition(preset, 1), { preset, fogInfoRangeSlot: preset.slot, entryMapMode: 0, viewportFogFlag: true });
+  const evaluator = createCameraEnvironmentEvaluator(createCameraFogTransition(preset, 1), { preset, fogInfoRangeSlot: preset.slot, entryMapMode: 0, viewportFogFlag: true, waterVolumeFog: shippedWaterVolumeFogTuple });
   const scene = buildViewFogScene([{ tileId: "15_22", role: "view-tile", records,
     visibility: { frame: () => frameInZone(zoneInfo0), partitionNodes: emptyPartitionNodes, nodeRangeVisible: () => true, nodeRangeListed: () => true } }]);
-  const frame = { hour: rm1Hour, referencePawnSourcePosition: null, hazeColour: () => haze, deltaSeconds: 1 };
+  const frame = { hour: rm1Hour, referencePawnSourcePosition: null, hazeColour: () => haze, deltaSeconds: 1, rootVolume: createViewPhysicsVolumeSelection() };
   evaluator.advance(scene, frame);
   return evaluator.advance(scene, frame);
 }
@@ -50,7 +52,7 @@ describe("15_22 terrain zone fog, the RM-1 enabled call", () => {
     const environment = settledEnvironmentOf();
     expect(environment.fog).toEqual({ enabled: true, source: "terrain-zone-environment", colour: [188 / 255, 203 / 255, 224 / 255],
       startSourceUnits: 8192, endSourceUnits: 20480 });
-    expect(environment.gaps).toEqual([cameraEnvironmentGaps.volumeQueryUnbound]);
+    expect(environment.gaps).toEqual([]);
     expect(environment.route).toBe("empty-list");
   });
 

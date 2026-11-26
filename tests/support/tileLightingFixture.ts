@@ -1,5 +1,7 @@
 import { decodeTileLighting, type TileLightingModel } from "../../src/scene/world/lighting/decodeTileLighting";
-import { fogWorkedCaseFogInfoField, fogWorkedCaseFogInfoFieldRecord, fogWorkedCaseLevelActorSlot } from "./fogWorkedCaseFixture";
+import {
+  fogWorkedCaseFogInfoField, fogWorkedCaseFogInfoFieldRecord, fogWorkedCaseLevelActorSlot, physicsVolumeRecord, spawnedDefaultPhysicsVolumeRecord,
+} from "./fogWorkedCaseFixture";
 import { goldenTypedPayloadMetadata, writeTypedPayloadFixture, type TypedPayloadFixture, type TypedPayloadFixtureArray } from "./typedPayloadFixture";
 
 export const hourSetSlotCount = 8;
@@ -45,7 +47,8 @@ export function tileLightingRecordsDocument() {
       fieldRecord("AmbientSaturation", provenance === "unresolved" ? null : 255, provenance)],
     levelInfoFallback: false });
   return { schemaVersion: 3, kind: "native-tile-lighting-records", lights: [], fogInfos: [fogInfo9236Record()], levelInfos: [], rules: [],
-    physicsVolumes: [{ exportIndex: 8, fields: [fieldRecord("bL2WaterVolume", true, "class-default")] }, { exportIndex: 9, fields: [fieldRecord("bL2WaterVolume", null, "ue-zero")] }],
+    physicsVolumes: [physicsVolumeRecord(8, "20_21.WaterVolume8"), physicsVolumeRecord(9, "20_21.PhysicsVolume9", { bDistanceFog: null, bL2WaterVolume: null })],
+    spawnedDefaultPhysicsVolume: spawnedDefaultPhysicsVolumeRecord(),
     zones: [zone(0, "unresolved", false), zone(1, "authored", true), zone(2, "authored", false), zone(3, "authored", true, true)] };
 }
 
