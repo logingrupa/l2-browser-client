@@ -6,6 +6,7 @@ import {
 import { decodeFogInfos, type DecodedFogInfo } from "./tileFogInfoRecords";
 import { decodeTilePhysicsVolumes, type TilePhysicsVolumeRecords } from "./tilePhysicsVolumeRecords";
 import { TileLightingDecodeError } from "./tileLightingDecodeError";
+import { parseSunLensFlareSlots, type SunLensFlareSlotReading } from "../sunLensFlareSlots";
 
 export type ZoneFogBlendTime =
   | { readonly status: "staged"; readonly seconds: number }
@@ -23,6 +24,7 @@ export interface TileLightingZone {
   readonly unresolvedReason: string | null;
   readonly distanceFogBlendTime: ZoneFogBlendTime;
   readonly clearToFogColour: ZoneClearToFogColour;
+  readonly sunLensFlareSlots: SunLensFlareSlotReading | null;
 }
 
 export interface TileLightingRecords {
@@ -43,6 +45,8 @@ const clearToFogColourField = "bClearToFogColor";
 const keepsClear: ZoneClearToFogColour = { status: "keeps-clear" };
 const zoneFogBlendTimeUnstagedReason = "fog-zone-blend-time-unstaged";
 const fogColourChannels = ["R", "G", "B", "A"] as const;
+const sunLensFlareSlotsField = "sunLensFlareSlots";
+const sunLensFlareTileSlotsUnstaged: SunLensFlareSlotReading = { status: "unresolved", reasons: ["sun-lens-flare-tile-slots-unstaged"] };
 
 function readFogColourRgba(value: unknown, label: string): readonly [number, number, number, number] {
   requireLightingRecords(isJsonRecord(value), `${label} DistanceFogColor is not a colour struct.`);
@@ -78,17 +82,23 @@ function readBlendTime(field: LightingFieldValue | undefined, unresolvedReason: 
   return { status: "staged", seconds };
 }
 
+function readSunLensFlareSlots(zone: Readonly<Record<string, unknown>>, label: string): SunLensFlareSlotReading | null {
+  if (Object.hasOwn(zone, sunLensFlareSlotsField)) return zone.sunLensFlareSlots === null ? null : parseSunLensFlareSlots(zone.sunLensFlareSlots, label);
+  return zone.sky === true ? sunLensFlareTileSlotsUnstaged : null;
+}
+
 function readZone(value: unknown, position: number): TileLightingZone {
   const label = `zones[${position}]`;
   requireLightingRecords(isJsonRecord(value) && Number.isSafeInteger(value.zoneIndex) && Array.isArray(value.distanceFog), `${label} has no zoneIndex and distanceFog list.`);
   const zoneIndex = value.zoneIndex as number;
+  const sunLensFlareSlots = readSunLensFlareSlots(value, label);
   const fields: LightingFields = readLightingFields(value.distanceFog, `${label}.distanceFog`);
   const isUnresolved = (field: string) => fields.get(field) === undefined || fields.get(field)!.provenance === unresolvedFieldProvenance;
   const unresolvedReason = (field: string) => `lighting-zone-fog-unresolved:${zoneIndex}:${field}`;
   const distanceFogBlendTime = readBlendTime(fields.get(blendTimeField), unresolvedReason(blendTimeField), label);
   const zoneOf = (fog: CameraZoneFogRecord | null, reason: string | null, distanceFogAlpha: number | null = null): TileLightingZone => ({ zoneIndex, fog,
     distanceFogAlpha, unresolvedReason: reason, distanceFogBlendTime,
-    clearToFogColour: readClearToFogColour(fields, fog === null ? null : fog.distanceFog, unresolvedReason, label) });
+    clearToFogColour: readClearToFogColour(fields, fog === null ? null : fog.distanceFog, unresolvedReason, label), sunLensFlareSlots });
   if (isUnresolved(distanceFogEnableField)) return zoneOf(null, unresolvedReason(distanceFogEnableField));
   const enabled = fields.get(distanceFogEnableField)!.value;
   requireLightingRecords(typeof enabled === "boolean" || enabled === null, `${label} bDistanceFog is not a boolean.`);

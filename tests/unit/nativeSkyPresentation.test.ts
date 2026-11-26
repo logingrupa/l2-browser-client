@@ -97,7 +97,7 @@ describe("shared sky presentation", () => {
     const { skyManifestSha256 } = sharedSkyStore({ materialRoots: 1, listedMaterials: [listedSkyBackground] });
     vi.mocked(LoadAssetContainerAsync).mockImplementation(async () => containerWithMeshes(scene, 1, [skyBackgroundRoot]));
     vi.mocked(loadNativeMaterial).mockImplementation(async materialId => loadedSkyBackgroundProgram(materialId));
-    const sky = await createNativeSkyPresentation(scene, new AbortController().signal, null, null, null);
+    const sky = await createNativeSkyPresentation(scene, new AbortController().signal, null, null, null, null);
     const drawn = scene.meshes.find(mesh => mesh.name === "shared sky part 0")!.material;
     expect(drawn).toBeInstanceOf(ShaderMaterial);
     expect(drawn?.name).toBe(`UE2 material: ${skyBackgroundRoot}`);
@@ -119,7 +119,7 @@ describe("shared sky presentation", () => {
     laterGroup.renderingGroupId = 2;
     scene.setRenderingAutoClearDepthStencil(1, false, false, false);
     const abort = new AbortController();
-    const sky = await createNativeSkyPresentation(scene, abort.signal, null, null, null);
+    const sky = await createNativeSkyPresentation(scene, abort.signal, null, null, null, null);
     expect(world.renderingGroupId).toBe(1); expect(laterGroup.renderingGroupId).toBe(2);
     const added = MeshBuilder.CreateBox("later actor", {}, scene);
     const camera = new FreeCamera("camera", new Vector3(8, 9, 10), scene); camera.getViewMatrix(true);
@@ -138,7 +138,7 @@ describe("shared sky presentation", () => {
     vi.spyOn(container.materials[0]!, "getActiveTextures").mockReturnValue([unreadyTexture]);
     vi.mocked(LoadAssetContainerAsync).mockResolvedValue(container);
     vi.mocked(loadNativeMaterial).mockImplementation(async materialId => loadedSkyBackgroundProgram(materialId));
-    const sky = await createNativeSkyPresentation(scene, new AbortController().signal, null, null, null);
+    const sky = await createNativeSkyPresentation(scene, new AbortController().signal, null, null, null, null);
     const drawnTextures = vi.spyOn(scene.meshes.find(mesh => mesh.name === "shared sky part 0")!.material!, "getActiveTextures").mockReturnValue([readyTexture]);
     expect(sky?.inspection().texturesReady).toBe(true);
     drawnTextures.mockReturnValue([unreadyTexture]);
@@ -149,7 +149,7 @@ describe("shared sky presentation", () => {
   it("refuses a shared sky whose meshes differ from its material root count", async () => {
     sharedSkyStore({ materialRoots: 3 });
     vi.mocked(LoadAssetContainerAsync).mockImplementation(async () => containerWithMeshes(scene, 2));
-    await expect(createNativeSkyPresentation(scene, new AbortController().signal, null, null, null)).rejects.toThrow("each of its 3 material roots");
+    await expect(createNativeSkyPresentation(scene, new AbortController().signal, null, null, null, null)).rejects.toThrow("each of its 3 material roots");
     expect(scene.meshes).toHaveLength(0);
   });
 
@@ -159,7 +159,7 @@ describe("shared sky presentation", () => {
     vi.mocked(loadNativeMaterial).mockImplementation(async materialId => loadedSkyBackgroundProgram(materialId));
     let mainView: { sharedSkyTriggerNode: number; sharedSkyOtherZoneCandidates: number } | null = null;
     const viewTrigger: SharedSkyViewTrigger = { frame: () => mainView };
-    const sky = await createNativeSkyPresentation(scene, new AbortController().signal, null, null, viewTrigger);
+    const sky = await createNativeSkyPresentation(scene, new AbortController().signal, null, null, viewTrigger, null);
     const skyMesh = scene.meshes.find(mesh => mesh.name === "shared sky part 0")!;
     const camera = new FreeCamera("camera", new Vector3(0, 0, 0), scene);
     const renderCamera = () => scene.onBeforeCameraRenderObservable.notifyObservers(camera);
@@ -180,7 +180,7 @@ describe("shared sky presentation", () => {
     sharedSkyStore({ materialRoots: 2, listedMaterials: [listedSkyBackground] });
     vi.mocked(LoadAssetContainerAsync).mockImplementation(async () => containerWithMeshes(scene, 2, [skyBackgroundRoot, "l2_skies.Shaders.Unlisted"]));
     vi.mocked(loadNativeMaterial).mockImplementation(async materialId => loadedSkyBackgroundProgram(materialId));
-    const sky = await createNativeSkyPresentation(scene, new AbortController().signal, null, null, null);
+    const sky = await createNativeSkyPresentation(scene, new AbortController().signal, null, null, null, null);
     const [library, gltf] = ["shared sky part 0", "shared sky part 1"].map(name => scene.meshes.find(mesh => mesh.name === name)!.material!);
     expect([library!.disableDepthWrite, gltf!.disableDepthWrite]).toEqual([false, true]);
     sky?.dispose();
@@ -190,7 +190,7 @@ describe("shared sky presentation", () => {
     sharedSkyStore({ materialRoots: 2, listedMaterials: [listedSkyBackground] });
     vi.mocked(LoadAssetContainerAsync).mockImplementation(async () => containerWithMeshes(scene, 2, [skyBackgroundRoot, "l2_skies.Shaders.Unlisted"]));
     vi.mocked(loadNativeMaterial).mockImplementation(async materialId => loadedSkyBackgroundProgram(materialId));
-    const sky = await createNativeSkyPresentation(scene, new AbortController().signal, null, null, null);
+    const sky = await createNativeSkyPresentation(scene, new AbortController().signal, null, null, null, null);
     const [library, gltf] = ["shared sky part 0", "shared sky part 1"].map(name => scene.meshes.find(mesh => mesh.name === name)!.material!);
     expect([library!.backFaceCulling, gltf!.backFaceCulling]).toEqual([false, false]);
     expect(sky!.inspection().librarySurfaces.map(surface => [surface.reasons, surface.drawCulls])).toEqual([[[skySectionCullUnstagedReason], ["none"]],
@@ -205,10 +205,10 @@ describe("shared sky presentation", () => {
 
   it("presents no sky while the catalog has no skylevel record and rejects corrupted sky bytes", async () => {
     sharedSkyStore({ materialRoots: 1, catalogHasSky: false });
-    await expect(createNativeSkyPresentation(scene, new AbortController().signal, null, null, null)).resolves.toBeNull();
+    await expect(createNativeSkyPresentation(scene, new AbortController().signal, null, null, null, null)).resolves.toBeNull();
     vi.unstubAllGlobals();
     sharedSkyStore({ materialRoots: 1, corruptGlb: true });
-    await expect(createNativeSkyPresentation(scene, new AbortController().signal, null, null, null)).rejects.toThrow();
+    await expect(createNativeSkyPresentation(scene, new AbortController().signal, null, null, null, null)).rejects.toThrow();
     expect(LoadAssetContainerAsync).not.toHaveBeenCalled();
     expect(scene.meshes).toHaveLength(0);
   });

@@ -1,4 +1,5 @@
 import type { Scene } from "@babylonjs/core/scene";
+import { celestialActorTick, type CelestialActorBody, type CelestialActorTickResult } from "../../environment/model/celestialActorTick";
 import {
   actorAmbientColour, bspAmbientColour, environmentLightPlane, environmentScale, skyBoxColour, skyLayerColour, staticMeshAmbientColour, terrainAmbientColour,
   type ActorAmbientResult, type BspAmbientResult, type EnvironmentResult, type SkyColourResult, type StaticMeshAmbientResult,
@@ -12,6 +13,7 @@ import {
 import type { NativeHourSource, ReadRealSeconds } from "../../environment/model/nativeTimeClock";
 import type { RgbBytes, TimeScaleSample } from "../../environment/model/sampleNativeTimeTables";
 import { moonAngles, sunAngles } from "../../environment/model/nativeSunMoonDirection";
+import type { Vector3 } from "../../shared/math/vector3";
 import type { DistanceFogTuple, NativeTimeTablesExport, SkyEnvironmentBinding } from "../../environment/parseNativeTimeTables";
 import type { EnvironmentFogRanges } from "../../materials/ue2/model/fog";
 import type { WorldEntry } from "../../world/worldTypes";
@@ -30,10 +32,22 @@ export interface SkyEnvironmentColour extends SkyEnvironmentBinding {
   readonly colour: SkyColourResult;
 }
 
+export interface CelestialTickActor {
+  readonly body: CelestialActorBody;
+  readonly radius: number;
+  readonly scaleProperty: number;
+}
+
+export interface CelestialTickRoster {
+  readonly skyZoneLocation: Vector3;
+  readonly actors: readonly CelestialTickActor[];
+}
+
 export interface WorldCelestialSample {
   readonly sunTheta: number;
   readonly moonTheta: number;
   readonly moonScale: TimeScaleSample;
+  readonly ticks: readonly CelestialActorTickResult[];
 }
 
 export interface HourlyEnvironmentLighting {
@@ -58,7 +72,7 @@ export interface RunningWorldTimeOfDay {
   sample(): WorldEnvironmentSample;
   skyEnvironmentColours(): readonly SkyEnvironmentColour[];
   hazeColour(): SkyColourResult;
-  celestial(): WorldCelestialSample;
+  celestial(roster: CelestialTickRoster): WorldCelestialSample;
   hourlyEnvironmentLighting(): HourlyEnvironmentLighting;
   actorAmbient(): ActorAmbientResult;
   dispose(): void;
@@ -78,6 +92,7 @@ export type WorldTimeOfDayInspection =
   | WorldTimeOfDayGap;
 
 const millisecondsPerSecond = 1000;
+export const celestialRosterWithoutActors: CelestialTickRoster = { skyZoneLocation: { x: 0, y: 0, z: 0 }, actors: [] };
 const worldTimeOfDayContexts = createSceneScopedContext<WorldTimeOfDay>("world time of day");
 const worldTimeOfDayUnprovidedGap: WorldTimeOfDayGap = { status: "gap", reason: "environment-time-of-day-unprovided",
   detail: "No world time of day was provided for this scene." };
@@ -103,10 +118,13 @@ export function startWorldTimeOfDay(scene: Scene, timeTables: NativeTimeTablesEx
       if (haze === null || hour !== hazeHour || blend !== hazeBlend) { hazeHour = hour; hazeBlend = blend; haze = skyLayerColour(tables, blend, subLightCount, "HazeringColor", hour); }
       return haze;
     },
-    celestial() {
-      const hour = manager.hour(), snapshot = manager.snapshot();
+    celestial({ skyZoneLocation, actors }) {
+      const hour = manager.hour(), snapshot = manager.snapshot(), blend = manager.blend();
+      const ticks = actors.map(({ body, radius, scaleProperty }) => celestialActorTick({ body, managerHour: hour, dayPart: snapshot.dayPart,
+        phiDegrees: snapshot.celestialPhiDegrees, slopeDegrees: snapshot.slopeSunAngleDegrees, slopeSignFlipped: snapshot.frozen, radius, skyZoneLocation, scaleProperty,
+        scaleAtHour: sampleHour => environmentScale(tables, blend, snapshot, body === "sun" ? "SunScale" : "MoonScale", sampleHour) }));
       return { sunTheta: sunAngles(hour, snapshot.celestialPhiDegrees).theta, moonTheta: moonAngles(hour, snapshot.celestialPhiDegrees).theta,
-        moonScale: environmentScale(tables, manager.blend(), snapshot, "MoonScale", hour) };
+        moonScale: environmentScale(tables, blend, snapshot, "MoonScale", hour), ticks };
     },
     hourlyEnvironmentLighting() {
       const hour = manager.hour(), blend = manager.blend();
@@ -142,7 +160,7 @@ export function enterWorldTimeOfDay(timeOfDay: WorldTimeOfDay, worldEntry: World
 export function inspectWorldTimeOfDay(timeOfDay: WorldTimeOfDay): WorldTimeOfDayInspection {
   if (timeOfDay.status === "gap") return timeOfDay;
   return { status: "running", snapshot: timeOfDay.manager.snapshot(), environmentTypes: timeOfDay.environmentTypes,
-    skyEnvironmentColours: timeOfDay.skyEnvironmentColours(), celestial: timeOfDay.celestial() };
+    skyEnvironmentColours: timeOfDay.skyEnvironmentColours(), celestial: timeOfDay.celestial(celestialRosterWithoutActors) };
 }
 
 export function provideWorldTimeOfDay(scene: Scene, timeOfDay: WorldTimeOfDay): () => void {

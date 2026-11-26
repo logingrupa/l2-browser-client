@@ -8,7 +8,7 @@ import { redSkyChangeRequest, ssqInfoChangeRequest, type ChangeEnvironmentReques
 import { actorLightingProfileFieldsUnstagedReason } from "../scene/world/lighting/skinnedActorLightingProfile";
 import type { SkyEnvironmentColourInspection } from "../scene/world/skyEnvironmentColours";
 import type { SkyEnvironmentBinding } from "../environment/parseNativeTimeTables";
-import type { RunningWorldTimeOfDay, WorldTimeOfDay } from "../scene/world/worldTimeOfDay";
+import { celestialRosterWithoutActors, type RunningWorldTimeOfDay, type WorldTimeOfDay } from "../scene/world/worldTimeOfDay";
 import { hourlyLightingVariables, type TileLightingReading } from "./hourlyLightingVariables";
 
 export interface TimeOfDayGroupContext {
@@ -136,11 +136,11 @@ export function timeOfDayVariables(timeOfDay: RunningWorldTimeOfDay, context: Ti
     nativeVariable("env.lightingDirty", () => String(snapshot().lightingDirty), "true | false",
       "ShadowTick hour step or old type != target type; the relight routine is relight-routine-unresolved"),
     ...timeOfDay.skyBindings.map(binding => skyColourVariable(binding, context, timeOfDay)),
-    nativeVariable("sun.theta", () => String(timeOfDay.celestial().sunTheta), "f32 radians",
+    nativeVariable("sun.theta", () => String(timeOfDay.celestial(celestialRosterWithoutActors).sunTheta), "f32 radians",
       "GetSunModifierInfo; no Babylon sun applier (environment-lighting-composition-unresolved)"),
-    nativeVariable("moon.theta", () => String(timeOfDay.celestial().moonTheta), "f32 radians",
+    nativeVariable("moon.theta", () => String(timeOfDay.celestial(celestialRosterWithoutActors).moonTheta), "f32 radians",
       "GetMoonModifierInfo; no Babylon moon applier (environment-lighting-composition-unresolved)"),
-    scaleVariable("moonScale", () => timeOfDay.celestial().moonScale, "GetMoonScale 0x105158b0: the target type MoonScale table when settled, the old type at the start to the target type at the end in a transition; a read past the table is not clamped"),
+    scaleVariable("moonScale", () => timeOfDay.celestial(celestialRosterWithoutActors).moonScale, "GetMoonScale 0x105158b0: the target type MoonScale table when settled, the old type at the start to the target type at the end in a transition; a read past the table is not clamped"),
   ];
 }
 

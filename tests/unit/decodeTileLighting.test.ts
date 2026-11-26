@@ -27,6 +27,7 @@ import { inThreadLightmapRebuild, planSectionsWithoutComposition } from "../supp
 import { swatchTexturePng, syntheticSwatchProgram, textureImageFor } from "../support/materialProgramFixture";
 import { replaceArray, tileLightingArrays, tileLightingModel, tileLightingPayload, tileLightingRecordsDocument, withoutArray } from "../support/tileLightingFixture";
 import type { TypedPayloadFixtureArray } from "../support/typedPayloadFixture";
+import { db33SkyZoneLensFlareSlots } from "../support/sunLensFlareSlotFixture";
 
 const sections: NativeBspSection[] = [
   { primitive: 0, material: "Synthetic.Lit", unlit: false, lightmap: 0, nativeRenderSection: 0, translucent: false, water: false },
@@ -93,13 +94,13 @@ describe("decodeTileLighting", () => {
     const clearUnstaged = (zoneIndex: number) => ({ status: "unresolved", reason: `lighting-zone-fog-unresolved:${zoneIndex}:bClearToFogColor` });
     expect(model.records.zones).toEqual([
       { zoneIndex: 0, fog: null, distanceFogAlpha: null, unresolvedReason: "lighting-zone-fog-unresolved:0:bDistanceFog", distanceFogBlendTime: unstagedBlendTime,
-        clearToFogColour: clearUnstaged(0) },
+        clearToFogColour: clearUnstaged(0), sunLensFlareSlots: null },
       { zoneIndex: 1, unresolvedReason: null, distanceFogBlendTime: unstagedBlendTime, distanceFogAlpha: 0, clearToFogColour: clearUnstaged(1),
-        fog: { distanceFog: true, terrainZone: false, fog: { colourBytes: [95, 112, 116], startSourceUnits: 100, endSourceUnits: 20000 } } },
+        fog: { distanceFog: true, terrainZone: false, fog: { colourBytes: [95, 112, 116], startSourceUnits: 100, endSourceUnits: 20000 } }, sunLensFlareSlots: null },
       { zoneIndex: 2, unresolvedReason: null, fog: { distanceFog: false, terrainZone: false, fog: null }, distanceFogAlpha: null, distanceFogBlendTime: unstagedBlendTime,
-        clearToFogColour: clearUnstaged(2) },
+        clearToFogColour: clearUnstaged(2), sunLensFlareSlots: null },
       { zoneIndex: 3, unresolvedReason: null, fog: { distanceFog: true, terrainZone: true, fog: null }, distanceFogAlpha: null, distanceFogBlendTime: unstagedBlendTime,
-        clearToFogColour: clearUnstaged(3) },
+        clearToFogColour: clearUnstaged(3), sunLensFlareSlots: { status: "resolved", slots: db33SkyZoneLensFlareSlots } },
     ]);
     expect(model.records.physicsVolumes.volumes.map(volume => [volume.exportIndex, volume.object, volume.status])).toEqual([[8, "20_21.WaterVolume8", "resolved"],
       [9, "20_21.PhysicsVolume9", "resolved"]]);

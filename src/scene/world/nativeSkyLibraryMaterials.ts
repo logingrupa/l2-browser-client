@@ -2,17 +2,15 @@ import type { Material } from "@babylonjs/core/Materials/material";
 import { MultiMaterial } from "@babylonjs/core/Materials/multiMaterial";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import type { Scene } from "@babylonjs/core/scene";
-import { fetchVerifiedNativeResource } from "../../assets/native/fetchVerifiedNativeResource";
 import {
   createNativeMaterial, type LoadedNativeMaterial, type NativeMaterial, type NativeMaterialUniforms,
 } from "../../materials/ue2/babylon/material";
 import type { DrawCullMode } from "../../shared/drawCullMode";
 import type { SkySectionCullClass } from "./bspVisibility/core/skyLevelVisibilityFrame";
 import { bspStageEligibility } from "./lighting/bspDrawStage";
-import { decodeNativeJsonResource } from "./loadNativeSection";
 import { hasExactKeys, isPlainRecord } from "./nativeManifestRecordGuards";
 import { readNativeSourceReference } from "./nativeSourceReference";
-import { sharedSkyRecordId, type NativeSkyBundleFile } from "./nativeSharedSkySource";
+import { sharedSkyRecordId } from "./nativeSharedSkySource";
 import {
   bindSkyEnvironmentColours, type SkyEnvironmentColourInspection, type SkyEnvironmentColourSources, type SkyEnvironmentColourWriter,
 } from "./skyEnvironmentColours";
@@ -103,7 +101,7 @@ const rootKey = (root: string) => root.toLowerCase();
 
 function parseSkyMaterialEntry(value: unknown, label: string): NativeSkyMaterialEntry {
   if (!hasExactKeys(value, skyMaterialFields) || typeof value.root !== "string" || !value.root.trim()) {
-    throw new Error(`${label} materials must hold exactly ${skyMaterialFields.join(", ")} with a root name.`);
+    throw new Error(`${label} must hold exactly ${skyMaterialFields.join(", ")} with a root name.`);
   }
   const entryLabel = `${label} material ${value.root}`;
   if (!Array.isArray(value.gapReasons) || !value.gapReasons.every(reason => typeof reason === "string" && reason)) {
@@ -112,16 +110,10 @@ function parseSkyMaterialEntry(value: unknown, label: string): NativeSkyMaterial
   return { root: value.root, programMaterialId: parseListedProgramPin(value.program, entryLabel), gapReasons: [...value.gapReasons as string[]] };
 }
 
-export function parseNativeSkyMaterialsListing(input: unknown): NativeSkyMaterialsListing {
-  const label = skySnapshotLabel;
-  if (!isPlainRecord(input) || input.kind !== skySnapshotKind || input.schemaVersion !== skySnapshotSchemaVersion || input.map !== sharedSkyRecordId) {
-    throw new Error(`${label} must be a ${skySnapshotKind} schema ${skySnapshotSchemaVersion} record of map ${sharedSkyRecordId}.`);
-  }
-  if (!Array.isArray(input.materials) || input.materials.length > maximumListedSkyMaterials) {
-    throw new Error(`${label} materials must be a list of at most ${maximumListedSkyMaterials} entries.`);
-  }
+export function parseNativeSkyMaterialEntries(values: unknown, label: string): NativeSkyMaterialsListing {
+  if (!Array.isArray(values) || values.length > maximumListedSkyMaterials) throw new Error(`${label} must be a list of at most ${maximumListedSkyMaterials} entries.`);
   const listing = new Map<string, NativeSkyMaterialEntry>();
-  for (const value of input.materials) {
+  for (const value of values) {
     const entry = parseSkyMaterialEntry(value, label);
     if (listing.has(rootKey(entry.root))) throw new Error(`${label} lists material ${entry.root} twice.`);
     listing.set(rootKey(entry.root), entry);
@@ -129,9 +121,12 @@ export function parseNativeSkyMaterialsListing(input: unknown): NativeSkyMateria
   return listing;
 }
 
-export async function loadNativeSkyMaterialsListing(snapshot: NativeSkyBundleFile, signal: AbortSignal): Promise<NativeSkyMaterialsListing> {
-  const bytes = await fetchVerifiedNativeResource(snapshot.resource, snapshot.sha256, signal, snapshot.bytes);
-  return parseNativeSkyMaterialsListing(decodeNativeJsonResource(bytes, skySnapshotLabel));
+export function parseNativeSkyMaterialsListing(input: unknown): NativeSkyMaterialsListing {
+  const label = skySnapshotLabel;
+  if (!isPlainRecord(input) || input.kind !== skySnapshotKind || input.schemaVersion !== skySnapshotSchemaVersion || input.map !== sharedSkyRecordId) {
+    throw new Error(`${label} must be a ${skySnapshotKind} schema ${skySnapshotSchemaVersion} record of map ${sharedSkyRecordId}.`);
+  }
+  return parseNativeSkyMaterialEntries(input.materials, `${label} materials`);
 }
 
 export function joinNativeSkySurface(listing: NativeSkyMaterialsListing, sourceReference: string | null): NativeSkySurfaceJoin {

@@ -3,7 +3,9 @@ import { Scene } from "@babylonjs/core/scene";
 import { afterEach, describe, expect, it } from "vitest";
 import { inspectWorldTimeOfDay, provideWorldTimeOfDay, worldTimeOfDayFor } from "../../src/scene/world/worldTimeOfDay";
 import { readDayNightFixtureRows } from "../support/dayNightFixtures";
+import { celestialBodyOfActor, readCelestialBillboardsDb30Fixtures } from "../support/celestialBillboardsDb30Fixtures";
 import { redSkyTransitionRow } from "../support/environmentTransitionDb10Fixtures";
+import { float32Hex } from "../support/movableSunFixtures";
 import { provideDayNightTimeOfDay, shippedEnvironmentFogRanges, shippedEnvironmentSetup } from "../support/worldTimeOfDayFixture";
 
 const scenes: Scene[] = [];
@@ -94,6 +96,19 @@ describe("world time of day", () => {
     expect(inspection.celestial.moonTheta).toBe((fixtureValue("MoonAngles") as readonly number[])[0]);
     expect(inspection.celestial.moonScale).toEqual(hour === 0 ? { status: "sampled", value: fixtureValue("MoonScale") }
       : { status: "unresolved", reason: "time-scale-read-past-table" });
+  });
+
+  it.each(readCelestialBillboardsDb30Fixtures().fixtures.filter(fixture => fixture.envTypesAt1e4_1e5.every(type => type === 0) && fixture.hour % 1 === 0)
+    .map(fixture => [fixture.actor, fixture.hour, fixture] as const))("ticks the staged %s at hour %s to the DB-30 centre and DrawScale", (actor, hour, fixture) => {
+    const scene = newScene();
+    const timeOfDay = provideDayNightTimeOfDay(scene, () => 0, { ...shippedEnvironmentSetup, startTimeHours: hour });
+    timeOfDay.manager.tick(0);
+    const { sharedSkyZone, actorInputs } = readCelestialBillboardsDb30Fixtures(), body = celestialBodyOfActor(actor);
+    const [tick] = timeOfDay.celestial({ skyZoneLocation: { x: sharedSkyZone.location[0], y: sharedSkyZone.location[1], z: sharedSkyZone.location[2] },
+      actors: [{ body, radius: fixture.radius, scaleProperty: body === "sun" ? actorInputs.sunScale : actorInputs.moonScale }] }).ticks;
+    expect(float32Hex([tick!.actorLocation.x, tick!.actorLocation.y, tick!.actorLocation.z])).toEqual(float32Hex(fixture.actorCenter));
+    expect(tick!.drawScale).toEqual({ status: "resolved", value: fixture.tickDrawScale });
+    expect(inspectWorldTimeOfDay(timeOfDay)).toMatchObject({ celestial: { ticks: [] } });
   });
 
   it("reports a scene without a provided time of day as a visible gap and refuses a second provider", () => {

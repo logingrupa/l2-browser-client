@@ -3,6 +3,7 @@ import {
   fogWorkedCaseFogInfoField, fogWorkedCaseFogInfoFieldRecord, fogWorkedCaseLevelActorSlot, physicsVolumeRecord, spawnedDefaultPhysicsVolumeRecord,
 } from "./fogWorkedCaseFixture";
 import { goldenTypedPayloadMetadata, writeTypedPayloadFixture, type TypedPayloadFixture, type TypedPayloadFixtureArray } from "./typedPayloadFixture";
+import { db33SkyZoneLensFlareSlots, lensFlareSlotRecords } from "./sunLensFlareSlotFixture";
 
 export const hourSetSlotCount = 8;
 const pageRevision = 3;
@@ -35,7 +36,10 @@ export function fogInfo9236Record() {
   ] };
 }
 
+export const tileLightingFixtureSkyZoneIndex = 3;
+
 export function tileLightingRecordsDocument() {
+  const skyZoneIndex = tileLightingFixtureSkyZoneIndex;
   const zone = (zoneIndex: number, provenance: string, distanceFog: boolean, terrainZone = false) => ({ zoneIndex, unresolved: provenance === "unresolved",
     distanceFog: [fieldRecord("bDistanceFog", provenance === "unresolved" ? null : distanceFog, provenance),
       fieldRecord("bTerrainZone", provenance === "unresolved" ? null : terrainZone, provenance),
@@ -44,7 +48,8 @@ export function tileLightingRecordsDocument() {
       fieldRecord("DistanceFogEnd", provenance === "unresolved" ? null : 20000, provenance)],
     sunAffect: fieldRecord("bSunAffect", provenance === "unresolved" ? null : true, provenance === "unresolved" ? provenance : "class-default"),
     ambient: [fieldRecord("AmbientBrightness", provenance === "unresolved" ? null : 40, provenance), fieldRecord("AmbientHue", provenance === "unresolved" ? null : 0, provenance),
-      fieldRecord("AmbientSaturation", provenance === "unresolved" ? null : 255, provenance)] });
+      fieldRecord("AmbientSaturation", provenance === "unresolved" ? null : 255, provenance)],
+    sunLensFlareSlots: zoneIndex === skyZoneIndex ? lensFlareSlotRecords(db33SkyZoneLensFlareSlots) : null });
   return { schemaVersion: 4, kind: "native-tile-lighting-records", lights: [], fogInfos: [fogInfo9236Record()], levelInfos: [], rules: [],
     physicsVolumes: [physicsVolumeRecord(8, "20_21.WaterVolume8"), physicsVolumeRecord(9, "20_21.PhysicsVolume9", { bDistanceFog: null, bL2WaterVolume: null })],
     spawnedDefaultPhysicsVolume: spawnedDefaultPhysicsVolumeRecord(),

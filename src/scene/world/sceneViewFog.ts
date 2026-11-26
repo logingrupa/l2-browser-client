@@ -8,6 +8,7 @@ import { createCameraFogTransition, type CameraFogTransitionInspection } from ".
 import type { FogReferencePawn } from "./fogReferencePawn";
 import { collisionCellContextFor } from "./movement/collisionCellContext";
 import { buildViewFogScene, viewFogTileViewAt, type ViewClearColour, type ViewFogListedActor, type ViewFogScene, type ViewFogTileRegistration } from "./viewFogScene";
+import type { TileLightingZone } from "./lighting/tileLightingRecords";
 import { createViewLevelOwnership, type ViewLevelInspection } from "./viewLevelOwnership";
 import { createViewPhysicsVolumeSelection, selectViewPhysicsVolume, type ViewPhysicsVolume } from "./viewPhysicsVolumes";
 import type { MutableDistanceFogTuple } from "./viewVolumeFog";
@@ -45,6 +46,7 @@ export interface SceneViewFog {
   registerTile(tile: ViewFogTileRegistration): () => void;
   advance(deltaSeconds: number): void;
   environment(): CameraEnvironment;
+  rootLevelZones(): readonly TileLightingZone[] | null;
   observeFog(listener: (fog: FogState) => void): () => void;
   observeClearColour(listener: (clearColour: ViewClearColour) => void): () => void;
   inspection(): SceneViewFogInspection;
@@ -139,6 +141,10 @@ export function createSceneViewFog(scene: Scene, timeOfDay: RunningWorldTimeOfDa
       if (environment.clearColour !== priorClear) for (const listener of clearListeners) listener(environment.clearColour);
     },
     environment: () => evaluator.environment,
+    rootLevelZones: () => {
+      const rootView = viewFogTileViewAt(viewScene, evaluator.environment.rootLevelTileId);
+      return rootView === null ? null : [...rootView.zonesByIndex.values()].map(entry => entry.zone);
+    },
     observeFog(listener) {
       fogListeners.add(listener);
       listener(evaluator.environment.fog);

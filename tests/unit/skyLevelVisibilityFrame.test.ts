@@ -110,6 +110,19 @@ describe("shared SkyLevel visibility at the RM-21 20_21 north pose", () => {
     expect(cullsOf(false)).toEqual(["unsorted-section", liveScene.cull, ...laterNodes.map(() => liveScene.cull), liveScene.cull]);
   });
 
+  it("never merges a run across the actor slot and points the slot at the first sorted run", () => {
+    const unsortedNodes = frame.draws.slice(0, frame.actorSlotDrawIndex).flatMap(draw => draw.nodes);
+    const sortedNodes = frame.draws.slice(frame.actorSlotDrawIndex).flatMap(draw => draw.nodes);
+    expect(frame.runs.slice(0, frame.actorSlotRunIndex).flatMap(run => run.nodes)).toEqual(unsortedNodes);
+    expect(frame.runs.slice(frame.actorSlotRunIndex).flatMap(run => run.nodes)).toEqual(sortedNodes);
+    expect([unsortedNodes.length > 0, sortedNodes.length > 0]).toEqual([true, true]);
+  });
+
+  it("returns every leaf the walk reaches once, the eye leaf included, for the celestial leaf gate", () => {
+    expect(new Set(frame.admittedLeaves).size).toBe(frame.admittedLeaves.length);
+    expect([...frame.admittedLeaves]).toContain(frame.sceneLeaf);
+  });
+
   it("stages an index range for every node it accepts at this pose", () => {
     expect(frame.unstagedAcceptedNodes).toEqual([]);
   });

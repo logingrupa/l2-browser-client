@@ -28,6 +28,7 @@ const skySnapshotFileName = "sky.json";
 const skyVisibilityFileName = "visibility.json";
 const skyVisibilityPayloadFileName = "payload.bin";
 const sharedSkyManifestLabel = "Native shared sky manifest";
+const sharedSkySnapshotLabel = "Native shared sky snapshot";
 
 function pinnedSkyBundleFile(files: unknown, fileName: string, manifestResource: string): NativeSkyBundleFile {
   const file = isPlainRecord(files) ? files[fileName] : undefined;
@@ -61,4 +62,9 @@ export async function readSharedSkySource(signal: AbortSignal): Promise<NativeSh
   if (record === undefined) return null;
   const bytes = await fetchVerifiedNativeResource(record.manifest, record.manifestSha256, signal, record.manifestBytes);
   return parseSharedSkyBundleManifest(decodeNativeJsonResource(bytes, sharedSkyManifestLabel), record.manifest, record.manifestSha256);
+}
+
+export async function loadSharedSkySnapshot(source: NativeSharedSkySource, signal: AbortSignal): Promise<unknown> {
+  const { resource, sha256, bytes } = source.snapshot;
+  return decodeNativeJsonResource(await fetchVerifiedNativeResource(resource, sha256, signal, bytes), sharedSkySnapshotLabel);
 }

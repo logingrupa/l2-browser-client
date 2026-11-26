@@ -13,10 +13,13 @@ import { indexNone } from "./bspVisibility/core/bspNodeArrays";
 import { skySectionCullClassesOfParts, type SkySectionCullClass } from "./bspVisibility/core/skyLevelVisibilityFrame";
 import { sharedSkyVisibilityRules, type SharedSkyDepthClear } from "./bspVisibility/sharedSkyVisibilityRules";
 import { validateSectionGlb } from "./loadNativeSection";
-import { readSharedSkySource, type NativeSharedSkySource } from "./nativeSharedSkySource";
-import { bindNativeSkyLibraryMaterials, loadNativeSkyMaterialsListing, type NativeSkyLibraryBinding } from "./nativeSkyLibraryMaterials";
+import { createNativeCelestialBillboards, type NativeCelestialBillboards, type NativeCelestialSources } from "./nativeCelestialBillboards";
+import { parseNativeCelestialRoster } from "./nativeCelestialActors";
+import { loadSharedSkySnapshot, readSharedSkySource, type NativeSharedSkySource } from "./nativeSharedSkySource";
+import { bindNativeSkyLibraryMaterials, parseNativeSkyMaterialsListing, type NativeSkyLibraryBinding } from "./nativeSkyLibraryMaterials";
 import { driveNativeSkyVisibility, loadNativeSkyVisibility, type LoadedNativeSkyVisibility, type NativeSkyVisibilityDriver } from "./nativeSkyVisibility";
 import type { SkyEnvironmentColourSources } from "./skyEnvironmentColours";
+import { parseSharedSkySunLensFlare } from "./sunLensFlareSlots";
 
 export const sharedSkyViewGateUnresolvedReason = "shared-sky-view-gate-unresolved";
 export const sharedSkyVisibilityUnstagedReason = "shared-sky-visibility-unstaged";
@@ -79,7 +82,7 @@ async function loadSharedSky(signal: AbortSignal): Promise<LoadedSharedSky | nul
 }
 
 export async function createNativeSkyPresentation(scene: Scene, signal: AbortSignal, skyMaterialUniforms: (() => NativeMaterialUniforms) | null,
-  environmentColours: SkyEnvironmentColourSources | null, viewTrigger: SharedSkyViewTrigger | null) {
+  environmentColours: SkyEnvironmentColourSources | null, viewTrigger: SharedSkyViewTrigger | null, celestialSources: NativeCelestialSources | null) {
   signal.throwIfAborted();
   if (!scene.useRightHandedSystem) throw new Error("Native sky needs the world right-handed coordinate adapter.");
   const loaded = await loadSharedSky(signal);
@@ -98,27 +101,33 @@ export async function createNativeSkyPresentation(scene: Scene, signal: AbortSig
   } catch (error) { container?.dispose(); skyRoot?.dispose(); throw error; }
   const root = skyRoot;
   const skyMeshes = root.getChildMeshes().filter(mesh => mesh.getTotalVertices() > 0);
-  let libraryBinding: NativeSkyLibraryBinding, visibilityDriver: NativeSkyVisibilityDriver | null;
+  let libraryBinding: NativeSkyLibraryBinding | undefined, visibilityDriver: NativeSkyVisibilityDriver | null, celestial: NativeCelestialBillboards | null = null;
   try {
     if (skyMeshes.length !== source.materialRoots || skyMeshes.some(mesh => !mesh.material)) {
       throw new Error(`Shared sky requires one material mesh for each of its ${source.materialRoots} material roots.`);
     }
-    const listing = await loadNativeSkyMaterialsListing(source.snapshot, signal);
-    const visibility = await loadNativeSkyVisibility(source, signal);
-    libraryBinding = await bindNativeSkyLibraryMaterials({ scene, meshes: skyMeshes, listing, sectionCullClasses: sectionCullClassesOf(visibility),
-      materialUniforms: skyMaterialUniforms, environmentColours, loadProgram: loadNativeMaterial, signal });
+    const snapshot = await loadSharedSkySnapshot(source, signal);
+    const visibility = await loadNativeSkyVisibility(source, snapshot, signal);
+    libraryBinding = await bindNativeSkyLibraryMaterials({ scene, meshes: skyMeshes, listing: parseNativeSkyMaterialsListing(snapshot),
+      sectionCullClasses: sectionCullClassesOf(visibility), materialUniforms: skyMaterialUniforms, environmentColours, loadProgram: loadNativeMaterial, signal });
+    if (visibility !== null && celestialSources !== null) {
+      celestial = await createNativeCelestialBillboards({ scene, root, roster: parseNativeCelestialRoster(snapshot), sunLensFlare: parseSharedSkySunLensFlare(snapshot),
+        skyLocation: visibility.skyLocation, model: visibility.model, sources: celestialSources, materialUniforms: skyMaterialUniforms, loadProgram: loadNativeMaterial,
+        signal });
+    }
     const partMeshes = libraryBinding.drawParts.map(part => ({ mesh: requireSkyMesh(part.mesh), sourceReference: part.sourceReference, passTwoSided: part.passTwoSided,
       materialIndexOfCull: part.materialIndexOfCull }));
-    visibilityDriver = visibility === null ? null : driveNativeSkyVisibility(scene, partMeshes, visibility);
-  } catch (error) { container.dispose(); root.dispose(); throw error; }
+    visibilityDriver = visibility === null ? null : driveNativeSkyVisibility(scene, partMeshes, visibility, celestial?.actorSlotRankCount ?? 0);
+  } catch (error) { celestial?.dispose(); libraryBinding?.dispose(); container.dispose(); root.dispose(); throw error; }
+  const boundLibrary = libraryBinding;
   const materials = [...new Set(skyMeshes.flatMap(mesh => mesh.material instanceof MultiMaterial ? mesh.material.subMaterials : [mesh.material]))];
   for (const material of materials) if (material) material.fogEnabled = false;
   skyMeshes.forEach((mesh, index) => {
-    if (libraryBinding.surfaces[index]!.status === "library-compiled") return;
+    if (boundLibrary.surfaces[index]!.status === "library-compiled") return;
     mesh.material!.disableDepthWrite = true;
     mesh.material!.backFaceCulling = false;
   });
-  const skySet = new Set(skyMeshes), worldGroups = new Map<AbstractMesh, number>();
+  const skySet = new Set<AbstractMesh>([...skyMeshes, ...(celestial?.meshes ?? [])]), worldGroups = new Map<AbstractMesh, number>();
   const rootPosition = root.position.clone();
   const autoClear = { ...scene.getAutoClearDepthStencilSetup(worldRenderingGroup) };
   const worldClear = worldGroupDepthClear(sharedSkyVisibilityRules.depthClear, scene.getEngine());
@@ -146,10 +155,12 @@ export async function createNativeSkyPresentation(scene: Scene, signal: AbortSig
     drawn = viewTrigger === null || (mainView !== null && mainView.sharedSkyTriggerNode !== indexNone);
     if (visibilityDriver !== null) visibilityDriver.step(drawn);
     else for (const mesh of skyMeshes) mesh.isVisible = drawn;
+    celestial?.step(visibilityDriver?.frameState() ?? null);
   });
   const dispose = () => {
     if (disposed) return; disposed = true;
-    libraryBinding.dispose();
+    celestial?.dispose();
+    boundLibrary.dispose();
     signal.removeEventListener("abort", dispose);
     scene.onDisposeObservable.remove(onDispose); scene.onBeforeCameraRenderObservable.remove(followCameraAndSeparateMeshesAddedBeforeDraw); scene.onNewMeshAddedObservable.remove(added);
     meshesNotifiedSinceLastDraw.clear();
@@ -169,7 +180,8 @@ export async function createNativeSkyPresentation(scene: Scene, signal: AbortSig
     drawGate: viewTrigger === null ? "always" : "fakebackdrop-trigger", drawn, triggerNode: mainView?.sharedSkyTriggerNode ?? indexNone,
     gaps: [...viewGateGaps(viewTrigger, mainView), ...(visibilityDriver === null ? [sharedSkyVisibilityUnstagedReason] : visibilityDriver.gaps())],
     skyVisibility: visibilityDriver?.inspection() ?? null,
-    librarySurfaces: libraryBinding.surfaces, environmentColours: libraryBinding.environmentColours(),
+    librarySurfaces: boundLibrary.surfaces, environmentColours: boundLibrary.environmentColours(),
+    celestial: celestial?.inspection() ?? null,
     nativeCloudMotion: "unverified", nativeVisibleParity: "unverified",
   }) };
 }

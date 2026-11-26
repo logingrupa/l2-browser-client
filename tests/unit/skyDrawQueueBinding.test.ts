@@ -5,7 +5,9 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { Scene } from "@babylonjs/core/scene";
 import fixturesText from "../fixtures/environment/shared-sky-visibility-fixtures.json?raw";
-import { computeSkyLevelVisibilityFrame, decodeSkyLevelVisibility } from "../../src/scene/world/bspVisibility/core/skyLevelVisibilityFrame";
+import {
+  actorSlotQueueRank, computeSkyLevelVisibilityFrame, decodeSkyLevelVisibility, skyRunQueueRank,
+} from "../../src/scene/world/bspVisibility/core/skyLevelVisibilityFrame";
 import type { NativeViewFrustum } from "../../src/scene/world/bspVisibility/core/nativeViewFrustum";
 import { committedBspWalkRules } from "../../src/scene/world/bspVisibility/sharedSkyVisibilityRules";
 import { bindSkyDrawQueue, type SkyPartMesh } from "../../src/scene/world/skyDrawQueueBinding";
@@ -41,7 +43,7 @@ describe("sky draw queue binding", () => {
 
   it("rewrites one mesh per material into one submesh per run whose queue ranks follow the native draw order", () => {
     const meshes = Array.from({ length: model.partCount }, (_, part) => partMesh(scene, part));
-    const binding = bindSkyDrawQueue([...meshes].reverse(), partSourceMaterials, model);
+    const binding = bindSkyDrawQueue([...meshes].reverse(), partSourceMaterials, model, 0);
     expect(binding.apply(frame)).toBe(true);
     expect(binding.apply(frame)).toBe(false);
     const drawnParts = new Set(frame.runs.map(run => run.part));
@@ -60,9 +62,21 @@ describe("sky draw queue binding", () => {
     expect(binding).toMatchObject({ appliedRunCount: frame.runs.length, orderWrites: drawnParts.size });
   });
 
+  it("leaves one queue rank per celestial actor between the unsorted runs and the sorted runs", () => {
+    const actorSlotRankCount = 6, meshes = Array.from({ length: model.partCount }, (_, part) => partMesh(scene, part));
+    bindSkyDrawQueue(meshes, partSourceMaterials, model, actorSlotRankCount).apply(frame);
+    const ordered = meshes.filter(entry => entry.mesh.isVisible).flatMap(entry => entry.mesh.subMeshes).sort(compareTransparentSubMeshes);
+    expect(ordered).toHaveLength(frame.runs.length);
+    expect(frame.runs.map((_, runIndex) => skyRunQueueRank(frame, runIndex, actorSlotRankCount))).toEqual(frame.runs.map((_, runIndex) =>
+      (runIndex < frame.actorSlotRunIndex ? runIndex : runIndex + actorSlotRankCount)));
+    expect(Array.from({ length: actorSlotRankCount }, (_, position) => actorSlotQueueRank(frame, position)))
+      .toEqual(Array.from({ length: actorSlotRankCount }, (_, position) => frame.actorSlotRunIndex + position));
+    expect(ordered.map(subMesh => meshes.findIndex(entry => entry.mesh === subMesh.getMesh()))).toEqual(frame.runs.map(run => run.part));
+  });
+
   it("hides a material mesh that the frame does not draw and every mesh while the sky is not triggered", () => {
     const meshes = Array.from({ length: model.partCount }, (_, part) => partMesh(scene, part));
-    const binding = bindSkyDrawQueue(meshes, partSourceMaterials, model);
+    const binding = bindSkyDrawQueue(meshes, partSourceMaterials, model, 0);
     binding.apply(frame);
     const drawnParts = new Set(frame.runs.map(run => run.part));
     meshes.forEach((entry, part) => expect(entry.mesh.isVisible).toBe(drawnParts.has(part)));
@@ -75,10 +89,10 @@ describe("sky draw queue binding", () => {
 
   it("refuses a part whose material names no mesh or two meshes, and a mesh that shares its geometry", () => {
     const meshes = Array.from({ length: model.partCount }, (_, part) => partMesh(scene, part));
-    expect(() => bindSkyDrawQueue([...meshes.slice(1), partMesh(scene, 0, null)], partSourceMaterials, model)).toThrow("Sky.Shaders.Part0 matches 0 meshes");
-    expect(() => bindSkyDrawQueue([...meshes, partMesh(scene, 1)], partSourceMaterials, model)).toThrow("Sky.Shaders.Part1 matches 2 meshes");
+    expect(() => bindSkyDrawQueue([...meshes.slice(1), partMesh(scene, 0, null)], partSourceMaterials, model, 0)).toThrow("Sky.Shaders.Part0 matches 0 meshes");
+    expect(() => bindSkyDrawQueue([...meshes, partMesh(scene, 1)], partSourceMaterials, model, 0)).toThrow("Sky.Shaders.Part1 matches 2 meshes");
     const shared = meshes[2]!.mesh.clone("shared geometry", null);
     expect(shared.geometry).toBe(meshes[2]!.mesh.geometry);
-    expect(() => bindSkyDrawQueue(meshes, partSourceMaterials, model)).toThrow("shares its geometry");
+    expect(() => bindSkyDrawQueue(meshes, partSourceMaterials, model, 0)).toThrow("shares its geometry");
   });
 });

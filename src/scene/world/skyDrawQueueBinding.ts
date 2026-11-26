@@ -4,7 +4,7 @@ import { setSubMeshQueueRank } from "../../runtime/transparentRenderingOrder";
 import type { DrawCullMode } from "../../shared/drawCullMode";
 import { indexBlockReorderTarget } from "./bspVisibility/babylonTileVisibilityTargets";
 import { sameOrder, type IndexBlock, type TranslucentSectionTarget } from "./bspVisibility/bindTileVisibility";
-import type { SkyLevelVisibilityFrame, SkyLevelVisibilityModel } from "./bspVisibility/core/skyLevelVisibilityFrame";
+import { skyRunQueueRank, type SkyLevelVisibilityFrame, type SkyLevelVisibilityModel } from "./bspVisibility/core/skyLevelVisibilityFrame";
 
 export interface SkyPartMesh {
   readonly mesh: Mesh;
@@ -50,7 +50,8 @@ function bindSkyPart(meshes: readonly SkyPartMesh[], sourceMaterial: string, par
   return { part: partMesh, target };
 }
 
-export function bindSkyDrawQueue(meshes: readonly SkyPartMesh[], partSourceMaterials: readonly string[], model: SkyLevelVisibilityModel): SkyDrawQueueBinding {
+export function bindSkyDrawQueue(meshes: readonly SkyPartMesh[], partSourceMaterials: readonly string[], model: SkyLevelVisibilityModel,
+  actorSlotRankCount: number): SkyDrawQueueBinding {
   if (partSourceMaterials.length !== model.partCount) {
     throw new Error(`Shared sky visibility lists ${model.partCount} material parts for ${partSourceMaterials.length} snapshot parts.`);
   }
@@ -67,7 +68,7 @@ export function bindSkyDrawQueue(meshes: readonly SkyPartMesh[], partSourceMater
       if (key === lastKey) return false;
       lastKey = key;
       const runsOfPart = parts.map(() => [] as { rank: number; cull: DrawCullMode; nodes: readonly number[] }[]);
-      frame.runs.forEach((run, rank) => runsOfPart[run.part]!.push({ rank, cull: run.cull, nodes: run.nodes }));
+      frame.runs.forEach((run, runIndex) => runsOfPart[run.part]!.push({ rank: skyRunQueueRank(frame, runIndex, actorSlotRankCount), cull: run.cull, nodes: run.nodes }));
       parts.forEach(({ part: partMesh, target }, part) => {
         const runs = runsOfPart[part]!, { mesh } = partMesh;
         mesh.isVisible = runs.length > 0;

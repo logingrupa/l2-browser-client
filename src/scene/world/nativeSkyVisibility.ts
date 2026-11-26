@@ -5,8 +5,9 @@ import type { Vector3 } from "../../shared/math/vector3";
 import { cameraViewPose } from "./bspVisibility/babylonTileVisibilityTargets";
 import { nativeSceneMatrices, type ViewPose } from "./bspVisibility/core/nativeViewFrustum";
 import {
-  computeSkyLevelVisibilityFrame, decodeSkyLevelVisibility, skyLevelSceneOfPose, type SkyLevelVisibilityFrame, type SkyLevelVisibilityModel,
+  computeSkyLevelVisibilityFrame, decodeSkyLevelVisibility, skyLevelSceneOfPose, type SkyLevelPoseScene, type SkyLevelVisibilityFrame, type SkyLevelVisibilityModel,
 } from "./bspVisibility/core/skyLevelVisibilityFrame";
+import type { SunLensFlareCanvas } from "../../environment/model/sunLensFlareElements";
 import { committedBspWalkRules } from "./bspVisibility/sharedSkyVisibilityRules";
 import { decodeNativeJsonResource } from "./loadNativeSection";
 import { isPlainRecord } from "./nativeManifestRecordGuards";
@@ -36,8 +37,15 @@ export interface NativeSkyVisibilityInspection {
   readonly unstagedAcceptedNodes: readonly number[];
 }
 
+export interface NativeSkyFrameState {
+  readonly frame: SkyLevelVisibilityFrame;
+  readonly skyScene: SkyLevelPoseScene;
+  readonly canvas: SunLensFlareCanvas;
+}
+
 export interface NativeSkyVisibilityDriver {
   step(drawn: boolean): void;
+  frameState(): NativeSkyFrameState | null;
   inspection(): NativeSkyVisibilityInspection | null;
   gaps(): string[];
 }
@@ -78,14 +86,12 @@ function skySnapshotPlacementOf(snapshot: unknown): SkySnapshotPlacement {
   return { skyLocation: { x: x!, y: y!, z: z! }, skyZoneIndex, partSourceMaterials: partSourceMaterialsOf(snapshot.parts) };
 }
 
-export async function loadNativeSkyVisibility(source: NativeSharedSkySource, signal: AbortSignal): Promise<LoadedNativeSkyVisibility | null> {
+export async function loadNativeSkyVisibility(source: NativeSharedSkySource, snapshot: unknown, signal: AbortSignal): Promise<LoadedNativeSkyVisibility | null> {
   if (source.visibility === null) return null;
   const { asset, payload } = source.visibility;
-  const [assetBytes, payloadBytes, snapshotBytes] = await Promise.all([
-    fetchVerifiedNativeResource(asset.resource, asset.sha256, signal, asset.bytes), fetchVerifiedNativeResource(payload.resource, payload.sha256, signal, payload.bytes),
-    fetchVerifiedNativeResource(source.snapshot.resource, source.snapshot.sha256, signal, source.snapshot.bytes)]);
-  return { model: decodeSkyLevelVisibility(decodeNativeJsonResource(assetBytes, skyVisibilityLabel), payloadBytes),
-    ...skySnapshotPlacementOf(decodeNativeJsonResource(snapshotBytes, skySnapshotLabel)) };
+  const [assetBytes, payloadBytes] = await Promise.all([
+    fetchVerifiedNativeResource(asset.resource, asset.sha256, signal, asset.bytes), fetchVerifiedNativeResource(payload.resource, payload.sha256, signal, payload.bytes)]);
+  return { model: decodeSkyLevelVisibility(decodeNativeJsonResource(assetBytes, skyVisibilityLabel), payloadBytes), ...skySnapshotPlacementOf(snapshot) };
 }
 
 function poseKey(pose: ViewPose): string {
@@ -102,23 +108,27 @@ export function sharedSkyVisibilityGaps(skyZoneIndex: number, frame: SkyLevelVis
     ...frame.unresolvedSortingParts.map(part => `${skyMaterialSortingUnresolvedReason}:${part}`)];
 }
 
-export function driveNativeSkyVisibility(scene: Scene, meshes: readonly SkyPartMesh[], loaded: LoadedNativeSkyVisibility): NativeSkyVisibilityDriver {
-  const queue = bindSkyDrawQueue(meshes, loaded.partSourceMaterials, loaded.model), { frustum, selector } = committedBspWalkRules;
-  let latest: SkyLevelVisibilityFrame | null = null, latestKey: string | null = null, drawnLast = false;
+export function driveNativeSkyVisibility(scene: Scene, meshes: readonly SkyPartMesh[], loaded: LoadedNativeSkyVisibility, actorSlotRankCount: number):
+  NativeSkyVisibilityDriver {
+  const queue = bindSkyDrawQueue(meshes, loaded.partSourceMaterials, loaded.model, actorSlotRankCount), { frustum, selector } = committedBspWalkRules;
+  let latest: SkyLevelVisibilityFrame | null = null, latestState: NativeSkyFrameState | null = null, latestKey: string | null = null, drawnLast = false;
   return {
     step(drawn) {
       drawnLast = drawn;
       if (!drawn) { queue.hide(); return; }
-      const pose = cameraViewPose(scene);
+      const pose = cameraViewPose(scene), engine = scene.getEngine();
       if (pose === null) return;
-      const key = poseKey(pose);
+      const key = `${poseKey(pose)},${engine.getRenderWidth()},${engine.getRenderHeight()}`;
       if (key !== latestKey) {
         latestKey = key;
         const skyScene = skyLevelSceneOfPose(nativeSceneMatrices(pose, frustum.nearClip, frustum.farClip), loaded.skyLocation, frustum);
         latest = computeSkyLevelVisibilityFrame(loaded.model, skyScene, selector, queue.partPassTwoSided);
+        latestState = { frame: latest, skyScene, canvas: { renderTargetSize: [engine.getRenderWidth(), engine.getRenderHeight()],
+          viewportSize: [pose.viewportWidth, pose.viewportHeight] } };
       }
       if (latest !== null) queue.apply(latest);
     },
+    frameState: () => (drawnLast ? latestState : null),
     inspection() {
       if (latest === null) return null;
       const accepted = [...latest.acceptedNodes];
