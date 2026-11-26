@@ -1,11 +1,12 @@
 import type { NativeVector3 } from "../../src/environment/model/lightmapRebuild/lightmapRebuildTypes";
+import { SKINNED_ACTOR_LIGHTING_CONSTANTS } from "../../src/environment/model/skinnedActorLightingConstants";
 import type { SkinningVertexShaderRegisters } from "../../src/environment/model/skinningVertexShaderRegisters";
 
 const dot = (left: readonly number[], right: readonly number[]) => left[0]! * right[0]! + left[1]! * right[1]! + left[2]! * right[2]!;
 
 export function skinningVertexShaderDiffuse(registers: SkinningVertexShaderRegisters, sourcePosition: NativeVector3, sourceNormal: NativeVector3): NativeVector3 {
-  const length = Math.sqrt(dot(sourceNormal, sourceNormal));
-  const normal = sourceNormal.map(component => component / length);
+  const squaredLength = dot(sourceNormal, sourceNormal);
+  const normal = squaredLength === 0 ? SKINNED_ACTOR_LIGHTING_CONSTANTS.zeroNormalDirection.value : sourceNormal.map(component => component / Math.sqrt(squaredLength));
   const sunFacing = Math.max(0, -dot(registers.sunDirection, normal));
   const sum = [0, 1, 2].map(channel => registers.sunDiffuse[channel]! * sunFacing);
   registers.pointPositions.forEach((lightPosition, slot) => {

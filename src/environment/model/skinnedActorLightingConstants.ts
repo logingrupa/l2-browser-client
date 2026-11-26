@@ -2,6 +2,7 @@ import { confirmedInterludeConstantRow } from "../../shared/referenceConstant";
 
 const skinnedLightingReport = "RM-49 actor-skinned-lighting-rm49 63e81e4c (manifest 1e89a450, verified-actor-skinned-lighting-rm49.md)";
 const evidence = (citation: string) => `${skinnedLightingReport}; ${citation}`;
+const zeroSkinNormalReport = "RM-51 zero-skin-normal-rm51 ac30f89a (manifest 5c8b8917, rm51.md)";
 const engineConstant = (virtualAddress: string, bytesHex: string, use: string) =>
   evidence(`Engine.dll 4dd2f63c float64 ${virtualAddress} (bytes ${bytesHex}); ${use}`);
 
@@ -18,6 +19,8 @@ export const SKINNED_ACTOR_LIGHTING_CONSTANTS = {
     evidence("live-indoor.json and live-outdoor.json: every ALight and NMovableSunLight0 candidate reads FDynamicLight+0x34 = 2")),
   direct3dSlotCount: confirmedInterludeConstantRow("skinned-actor-lighting.direct3d-slot-count", 8,
     evidence("D3DDrv.dll 05622dde 0x1002443e and 0x10024961: both SetLight entries discard slot >= 8; the skinning shader loop runs defi i1 = 8")),
+  zeroNormalDirection: confirmedInterludeConstantRow("skinned-actor-lighting.zero-normal-direction", [0, 0, 0] as const,
+    `${zeroSkinNormalReport}; FSkinningVertexShader d4bb0036 nrm r2.xyz, r9 at VS byte 0x8f0 scales a squared length of exactly 0 by FLT_MAX (D3D9 nrm reference), so the skinned world normal direction stays (+0,+0,+0) and every light term is 0; live-draw.json Kel Mahum Archer vertex 63 on the RTX 4090 reads oD0 = (c253.rgb, 1) as 3e20a0a1 x3 and replay.json reads r2.xyz = 00000000 x3`),
   actorAmbientShift: confirmedInterludeConstantRow("skinned-actor-lighting.actor-ambient-shift", 1,
     evidence("Engine.dll 0x106ddab6..0x106ddb39 shifts each [ActorAmbient] byte right once (d0e8, d0e9, d0ea) and packs alpha 0xff")),
   ambientByteScale: confirmedInterludeConstantRow("skinned-actor-lighting.ambient-byte-scale", 255,

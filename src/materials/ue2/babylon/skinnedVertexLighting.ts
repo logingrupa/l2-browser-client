@@ -19,6 +19,7 @@ export const skinnedNormalAttributeName = "normal";
 
 const slotCount = SKINNED_ACTOR_LIGHTING_CONSTANTS.direct3dSlotCount.value;
 const names = skinnedLightUniformNames;
+const zeroNormalDirectionLiteral = `vec3(${SKINNED_ACTOR_LIGHTING_CONSTANTS.zeroNormalDirection.value.map(component => component.toFixed(1)).join(", ")})`;
 
 export const skinnedVertexLightingUniforms: readonly string[] = Object.values(skinnedLightUniformNames);
 
@@ -35,7 +36,8 @@ export const skinnedVertexLightingDeclarations: readonly string[] = [
 
 export const skinnedVertexLightingStatements: readonly string[] = [
   `  vec3 ue2SkinSourcePosition = (${names.sourceFromWorld} * ue2WorldPosition).xyz;`,
-  `  vec3 ue2SkinSourceNormal = normalize(mat3(${names.sourceFromWorld}) * (mat3(finalWorld) * ${skinnedNormalAttributeName}));`,
+  `  vec3 ue2SkinSourceNormalSum = mat3(${names.sourceFromWorld}) * (mat3(finalWorld) * ${skinnedNormalAttributeName});`,
+  `  vec3 ue2SkinSourceNormal = dot(ue2SkinSourceNormalSum, ue2SkinSourceNormalSum) == 0.0 ? ${zeroNormalDirectionLiteral} : normalize(ue2SkinSourceNormalSum);`,
   `  vec3 ue2SkinDiffuse = ${names.sunDiffuse}.xyz * max(dot(-${names.sunDirection}.xyz, ue2SkinSourceNormal), 0.0);`,
   `  for (int ue2SkinSlot = 0; ue2SkinSlot < ${slotCount}; ue2SkinSlot++) {`,
   `    vec3 ue2SkinToLight = ${names.pointPositions}[ue2SkinSlot].xyz - ue2SkinSourcePosition;`,

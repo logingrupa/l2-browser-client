@@ -243,6 +243,19 @@ describe("RM-49 FSkinningVertexShader per-vertex diffuse (d4bb0036, instructions
     expect(skinningVertexShaderDiffuse(registers, [0, 0, 0], [0, 0, 2])).toEqual([1, 0.975, 0.875]);
   });
 
+  it("draws ambient only at a zero skinned normal per RM-51: no light term, oD0.rgb = c253 bit for bit (Kel Mahum Archer vertex 63, 3e20a0a1)", () => {
+    const registers = registersWith({ position: [10, 0, 0, 0], diffuse: [0.5, 0.5, 0.5, 1], attenuation: [1, 0, 100, 0] });
+    registers.sunDirection.splice(0, 4, 0, 0, -1, 0);
+    registers.sunDiffuse.splice(0, 4, 0.875, 0.875, 0.875, 0);
+    const liveAmbient = Math.fround(40 / 255);
+    registers.ambient.splice(0, 4, liveAmbient, liveAmbient, liveAmbient, 0);
+    expect(SKINNED_ACTOR_LIGHTING_CONSTANTS.zeroNormalDirection.value).toEqual([0, 0, 0]);
+    expect(skinningVertexShaderDiffuse(registers, [0, 0, 0], [0, 0, 0]).map(float32Bits)).toEqual(["3e20a0a1", "3e20a0a1", "3e20a0a1"]);
+    expect(skinningVertexShaderDiffuse(registers, [0, 0, 0], [1, 0, 1])[0]).toBeGreaterThan(liveAmbient);
+    registers.ambient.splice(0, 3, 0.125, 0.375, 0.625);
+    expect(skinningVertexShaderDiffuse(registers, [0, 0, 0], [0, 0, 0])).toEqual([0.125, 0.375, 0.625]);
+  });
+
   it("gives the stale outdoor c213 Light494 point nothing at the outdoor placement, 5085 units past its 2025 range", () => {
     const registers = createSkinningVertexShaderRegisters();
     for (const sample of rm49.samples) {

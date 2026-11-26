@@ -41,12 +41,18 @@ describe("skinned-vertex-modulate2x material (RM-49 FSkinningVertexShader d4bb00
     const shaderPath = swatchMaterial("skinned-vertex-modulate2x").material.shaderPath as { vertexSource: string; fragmentSource: string };
     const vertex = shaderPath.vertexSource;
     expect(vertex).toContain(`uniform vec4 ${skinnedLightUniformNames.pointPositions}[8];`);
-    expect(vertex.indexOf("#include<bonesVertex>")).toBeLessThan(vertex.indexOf("ue2SkinSourceNormal = normalize(mat3(ue2SourceFromWorld) * (mat3(finalWorld) * normal));"));
+    expect(vertex.indexOf("#include<bonesVertex>")).toBeLessThan(vertex.indexOf("ue2SkinSourceNormalSum = mat3(ue2SourceFromWorld) * (mat3(finalWorld) * normal);"));
     expect(vertex).toContain("float ue2SkinOutOfRange = ue2SkinLightAttenuation[ue2SkinSlot].z < ue2SkinDistance ? 1.0 : 0.0;");
     expect(vertex).toContain("float ue2SkinDivisor = -ue2SkinAttenuationSquared >= ue2SkinAttenuationSquared ? 1.0 : ue2SkinAttenuation;");
     expect(vertex.indexOf("ue2SkinAmbient.xyz")).toBeGreaterThan(vertex.indexOf("for (int ue2SkinSlot = 0; ue2SkinSlot < 8; ue2SkinSlot++) {"));
     expect(shaderPath.fragmentSource).toContain("* 2.0 * ue2LitDiffuse");
     expect(shaderPath.fragmentSource).toContain(fogUniformNames.range);
+  });
+
+  it("takes the RM-51 zero direction at a skinned normal of squared length exactly 0 instead of normalize(0), so the vertex draws c253 only", () => {
+    const vertex = (swatchMaterial("skinned-vertex-modulate2x").material.shaderPath as { vertexSource: string }).vertexSource;
+    expect(vertex).toContain("vec3 ue2SkinSourceNormal = dot(ue2SkinSourceNormalSum, ue2SkinSourceNormalSum) == 0.0 ? vec3(0.0, 0.0, 0.0) : normalize(ue2SkinSourceNormalSum);");
+    expect(vertex).not.toContain("normalize(mat3(");
   });
 
   it("compiles the uniform vec4[8] arrays and the light loop to WGSL through the staged glslang and twgsl, with and without four bone influences", () => {
