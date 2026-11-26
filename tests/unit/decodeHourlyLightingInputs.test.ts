@@ -72,6 +72,17 @@ describe("decodeHourlyLightingInputs", () => {
     }
   });
 
+  it("decodes each listed zone's FGetHSV AmbientVector and bSunAffect for skinned actors from the same records", () => {
+    const zoneAmbients = decodedHourly(rm20Arrays()).zoneAmbients;
+    if (zoneAmbients.status !== "staged") throw new Error("zone ambients not staged");
+    for (const zone of rm20.zones) {
+      const decoded = zoneAmbients.value.get(zone.zoneIndex);
+      if (decoded?.status !== "resolved") throw new Error(`zone ${zone.zoneIndex} is not resolved`);
+      expect(decoded.value.ambientVector.slice(0, 3)).toEqual(zone.ambientVector);
+      expect(decoded.value.sunAffect).toBe(zone.sunAffect);
+    }
+  });
+
   it("names an actor the converter could not resolve, a bUnlit actor and a touched zone whose ambient field is unresolved", () => {
     const ambients = decodedHourly(rm20Arrays([{ actorExportIndex: 7, zones: [], resolved: false }, { actorExportIndex: 8, zones: [5], unlit: true },
       { actorExportIndex: 9, zones: [5, 0] }])).staticMeshActorAmbients;
@@ -99,6 +110,7 @@ describe("decodeHourlyLightingInputs", () => {
       terrainSectorLighting: { status: "unstaged", reason: "hourly-lighting-input-unstaged:TSEC.exportIndex" },
       staticMeshLightLists: { status: "unstaged", reason: "hourly-lighting-input-unstaged:SMLL.actorExportIndex" },
       staticMeshActorAmbients: { status: "unstaged", reason: "hourly-lighting-input-unstaged:SMAZ.actorExportIndex" },
+      zoneAmbients: { status: "unstaged", reason: "hourly-lighting-input-unstaged:SMAZ.actorExportIndex" },
       staticMeshHardwareReceivers: { status: "unstaged", reason: "hourly-lighting-input-unstaged:SMHR.leafLightStart" },
       lightmapRebuild: { status: "unstaged", reason: "hourly-lighting-input-unstaged:LMTX.rebuildInputs" },
       lightActors: { lights: [], levelInfos: [] },

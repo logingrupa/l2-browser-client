@@ -11,7 +11,8 @@ import type { SceneStartupProgress } from "../scene/guardSceneStartup";
 import { createNativeSkyPresentation, type NativeSkyPresentation } from "../scene/world/nativeSkyPresentation";
 import { loadWorldTimeOfDay, provideWorldTimeOfDay, enterWorldTimeOfDay, type WorldTimeOfDay } from "../scene/world/worldTimeOfDay";
 import { createSceneViewFog, provideSceneViewFog, type SceneViewFog } from "../scene/world/sceneViewFog";
-import { provideSceneLevelClock } from "../scene/world/sceneLevelClock";
+import { provideSceneLevelClock, sceneLevelClockFor } from "../scene/world/sceneLevelClock";
+import { createSceneSkinnedActorLighting, provideSceneSkinnedActorLighting } from "../scene/world/lighting/sceneSkinnedActorLighting";
 import { fogReferencePawnFor } from "../scene/world/fogReferencePawn";
 import type { WorldEntry } from "../world/worldTypes";
 import type { NativeSliceWorldSource } from "./nativeSliceWorldSource";
@@ -113,6 +114,10 @@ export async function loadNativeSliceWorld(scene: Scene, camera: ArcRotateCamera
     if (timeOfDay.status === "running") releases.push(() => timeOfDay.dispose());
     releases.push(provideWorldTimeOfDay(scene, timeOfDay));
     releases.push(provideSceneLevelClock(scene));
+    const levelClock = sceneLevelClockFor(scene)!;
+    if (timeOfDay.status === "running") {
+      releases.push(provideSceneSkinnedActorLighting(scene, createSceneSkinnedActorLighting(timeOfDay, levelClock, readPerformanceSeconds)));
+    }
     enterWorldTimeOfDay(timeOfDay, options.worldEntry);
     const viewFog = timeOfDay.status === "running" ? createSceneViewFog(scene, timeOfDay, fogReferencePawnFor(scene)) : null;
     if (viewFog !== null) releases.push(provideSceneViewFog(scene, viewFog));

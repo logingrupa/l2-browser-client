@@ -6,7 +6,8 @@ import { Matrix, Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { GetEnvironmentBRDFTexture } from "@babylonjs/core/Misc/brdfTextureTools";
 import { SceneSerializer } from "@babylonjs/core/Misc/sceneSerializer";
 import "@babylonjs/core/Materials/standardMaterial";
-import { actorSkinnedLightingUnportedReason, NativeActor } from "../../src/assets/native/NativeActor";
+import { NativeActor } from "../../src/assets/native/NativeActor";
+import { actorSkinnedLightingUnportedReason } from "../../src/assets/native/skinnedActorLightingDrive";
 import type { SkeletalSlotMaterialBinding } from "../../src/assets/native/nativeSkeletalMaterials";
 import { createSceneViewFog, provideSceneViewFog } from "../../src/scene/world/sceneViewFog";
 import { startWorldTimeOfDay } from "../../src/scene/world/worldTimeOfDay";
@@ -314,7 +315,7 @@ describe("native actor part assembly", () => {
 });
 
 describe("native actor view fog and lighting gaps", () => {
-  it("names actor-skinned-lighting-unported on a spawned actor and takes the scene view fog once at spawn and once per change", async () => {
+  it("names actor-skinned-lighting-unported with actor-lighting-profile-fields-unstaged on a spawned actor and takes the scene view fog once at spawn and once per change", async () => {
     const engine = new NullEngine(), scene = new Scene(engine);
     const viewFog = createSceneViewFog(scene, startWorldTimeOfDay(scene, dayNightTimeTables(), () => 0), { position: () => null });
     const releaseViewFog = provideSceneViewFog(scene, viewFog);
@@ -323,7 +324,9 @@ describe("native actor view fog and lighting gaps", () => {
       visibility: { frame: () => frameInZone(cameraZone), partitionNodes: emptyPartitionNodes, nodeRangeVisible: () => true, nodeRangeListed: () => true } });
     const setFog = vi.spyOn(NativeActor.prototype, "setFog");
     const actor = await NativeActor.create(scene, await nativeFixture(), unlistedActorMaterialPrograms, new AbortController().signal);
-    expect(actor.snapshot()).toMatchObject({ lighting: { status: "unported", reason: actorSkinnedLightingUnportedReason }, materialFrameUndrivenSlotCount: 0 });
+    expect(actor.snapshot()).toMatchObject({ lighting: { status: "unported", reason: actorSkinnedLightingUnportedReason, gaps: ["actor-lighting-profile-fields-unstaged"],
+      unstagedFields: ["maxLights", "ambientGlow", "unlit", "useDynamicLights", "unlitCheck", "culledSunlight", "specialLit", "useLightingFromBase", "skeletalBounds"] },
+      materialFrameUndrivenSlotCount: 0 });
     expect(setFog).toHaveBeenCalledTimes(1);
     viewFog.advance(1);
     viewFog.advance(1);

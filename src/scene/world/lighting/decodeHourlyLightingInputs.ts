@@ -1,6 +1,8 @@
 import type { TypedPayload } from "../../../shared/typedPayload";
 import { decodeLightmapRebuildInputs, lightmapRebuildInputNames, type LightmapRebuildInputs } from "./decodeLightmapRebuildInputs";
-import { decodeStaticMeshActorAmbients, staticMeshAmbientZoneArrayNames, type StaticMeshActorAmbientResult } from "./decodeStaticMeshActorAmbients";
+import {
+  decodeStaticMeshActorAmbients, decodeZoneAmbients, staticMeshAmbientZoneArrayNames, type StaticMeshActorAmbientResult, type ZoneAmbients,
+} from "./decodeStaticMeshActorAmbients";
 import { decodeStaticMeshHardwareReceivers, staticMeshHardwareReceiverArrayNames, type StaticMeshHardwareReceivers } from "./decodeStaticMeshHardwareReceivers";
 import { decodeTerrainSectorLighting, terrainSectorLightingInputNames, type TerrainSectorLightingInputs } from "./decodeTerrainSectorLighting";
 import { decodeLightActorRecords, type LightActorRecords } from "./lightmapRebuildActors";
@@ -45,6 +47,7 @@ export interface HourlyLightingInputs {
   readonly terrainSectorLighting: StagedLightingInput<TerrainSectorLightingInputs>;
   readonly staticMeshLightLists: StagedLightingInput<ReadonlyMap<number, StaticMeshLightList>>;
   readonly staticMeshActorAmbients: StagedLightingInput<ReadonlyMap<number, StaticMeshActorAmbientResult>>;
+  readonly zoneAmbients: StagedLightingInput<ZoneAmbients>;
   readonly staticMeshHardwareReceivers: StagedLightingInput<StaticMeshHardwareReceivers>;
   readonly lightmapRebuild: StagedLightingInput<LightmapRebuildInputs>;
   readonly lightActors: LightActorRecords;
@@ -151,6 +154,7 @@ export function decodeHourlyLightingInputs(payload: TypedPayload, recordsDocumen
     staticMeshLightLists: stagedWhenListed(payload, ["SMLL.actorExportIndex", "SMLL.instanceExportIndex", "SMLL.colorCount", "SMLL.environmentStart",
       "SMLL.sceneStart", "SMEN.light", "SMEN.bitStart", "SMEN.bits", "SMSC.light", "SMSC.bitStart", "SMSC.bits"], () => decodeStaticMeshLightLists(payload)),
     staticMeshActorAmbients: stagedWhenListed(payload, staticMeshAmbientZoneArrayNames, () => decodeStaticMeshActorAmbients(payload, recordsDocument)),
+    zoneAmbients: stagedWhenListed(payload, staticMeshAmbientZoneArrayNames, () => decodeZoneAmbients(recordsDocument)),
     staticMeshHardwareReceivers: stagedWhenListed(payload, staticMeshHardwareReceiverArrayNames, () => decodeStaticMeshHardwareReceivers(payload)),
     lightmapRebuild: stagedWhenListed(payload, lightmapRebuildInputNames, () => decodeLightmapRebuildInputs(payload, recordsDocument, lightActors)),
     lightActors,

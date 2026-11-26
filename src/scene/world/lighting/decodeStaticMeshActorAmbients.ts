@@ -1,6 +1,6 @@
 import { fGetHsv } from "../../../environment/model/fGetHsv";
 import { resolvedResult } from "../../../environment/model/lightmapRebuild/lightmapRebuildTypes";
-import { staticMeshRenderDataAmbient } from "../../../environment/model/meshLightingTerms";
+import { renderDataAmbient } from "../../../environment/model/meshLightingTerms";
 import type { BgraBytes } from "../../../environment/model/nativeColourBytes";
 import type { NativePlane } from "../../../environment/model/nativePlane";
 import type { TypedPayload } from "../../../shared/typedPayload";
@@ -16,10 +16,12 @@ export interface StaticMeshActorAmbient {
 
 export type StaticMeshActorAmbientResult = RebuildFieldResult<StaticMeshActorAmbient>;
 
-interface ZoneAmbient {
+export interface ZoneAmbient {
   readonly ambientVector: NativePlane;
   readonly sunAffect: boolean;
 }
+
+export type ZoneAmbients = ReadonlyMap<number, RebuildFieldResult<ZoneAmbient>>;
 
 export const staticMeshActorAmbientReasons = {
   zonesUnresolved: "static-mesh-ambient-zones-unresolved",
@@ -29,6 +31,7 @@ export const staticMeshActorAmbientReasons = {
 export const staticMeshAmbientZoneArrayNames = ["SMAZ.actorExportIndex", "SMAZ.resolved", "SMAZ.ambientGlow", "SMAZ.unlit", "SMAZ.zoneStart", "SMAZ.zone"] as const;
 
 const byteMaximum = 0xff;
+const staticMeshLevelSecondsAbsent = null;
 const flagValues: ReadonlySet<number> = new Set([0, 1]);
 
 function readZoneFields(document: TileLightingRecordsDocument): ReadonlyMap<number, LightingFields> {
@@ -52,6 +55,10 @@ function zoneAmbient(fields: LightingFields, zoneIndex: number): RebuildFieldRes
   return resolvedResult({ ambientVector: fGetHsv(hue, saturation, brightness), sunAffect });
 }
 
+export function decodeZoneAmbients(document: TileLightingRecordsDocument): ZoneAmbients {
+  return new Map([...readZoneFields(document)].map(([zoneIndex, fields]) => [zoneIndex, zoneAmbient(fields, zoneIndex)]));
+}
+
 function requireFlags(name: string, values: Int32Array): void {
   const outside = values.findIndex(value => !flagValues.has(value));
   requireLightingInput(outside === -1, `${name}[${outside}] = ${values[outside]} is not 0 or 1.`);
@@ -68,14 +75,11 @@ export function decodeStaticMeshActorAmbients(payload: TypedPayload, document: T
   const glowOutside = ambientGlow.findIndex(glow => glow < 0 || glow > byteMaximum);
   requireLightingInput(glowOutside === -1, `SMAZ.ambientGlow[${glowOutside}] = ${ambientGlow[glowOutside]} is not a byte.`);
   requireLightingPrefixStarts("SMAZ.zoneStart", zoneStart, actorCount, zone.length);
-  const zoneFields = readZoneFields(document), zoneAmbients = new Map<number, RebuildFieldResult<ZoneAmbient>>();
+  const zoneAmbients = decodeZoneAmbients(document);
   const zoneAmbientOf = (zoneIndex: number) => {
-    if (!zoneAmbients.has(zoneIndex)) {
-      const fields = zoneFields.get(zoneIndex);
-      requireLightingInput(fields !== undefined, `SMAZ.zone names zone ${zoneIndex}, which the lighting records do not list.`);
-      zoneAmbients.set(zoneIndex, zoneAmbient(fields, zoneIndex));
-    }
-    return zoneAmbients.get(zoneIndex)!;
+    const ambient = zoneAmbients.get(zoneIndex);
+    requireLightingInput(ambient !== undefined, `SMAZ.zone names zone ${zoneIndex}, which the lighting records do not list.`);
+    return ambient;
   };
   const ambients = new Map<number, StaticMeshActorAmbientResult>();
   for (let actor = 0; actor < actorCount; actor += 1) {
@@ -95,6 +99,7 @@ function touchedZoneAmbient(touchedZones: readonly RebuildFieldResult<ZoneAmbien
     if (touched.status !== "resolved") return touched;
     zones.push(touched.value);
   }
-  return resolvedResult({ runtimeSunAffect: zones.some(entry => entry.sunAffect),
-    renderDataAmbient: staticMeshRenderDataAmbient(zones.map(entry => entry.ambientVector), ambientGlow) });
+  const cachedAmbient = renderDataAmbient(zones.map(entry => entry.ambientVector), ambientGlow, staticMeshLevelSecondsAbsent);
+  if (cachedAmbient.status !== "resolved") return cachedAmbient;
+  return resolvedResult({ runtimeSunAffect: zones.some(entry => entry.sunAffect), renderDataAmbient: cachedAmbient.value });
 }

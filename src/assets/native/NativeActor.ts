@@ -11,7 +11,11 @@ import { sceneViewFogFor } from "../../scene/world/sceneViewFog";
 import { readRetainedGlbBoneIdentity } from "./nativeGlbBoneIdentity";
 import { drawNativeSessionSeed } from "./nativeSessionSeed";
 import { readActorModelSlotSourceObjects, type ActorMaterialPrograms } from "./actorMaterialPrograms";
-import { bindSkeletalSlotMaterials, type SkeletalSlotMaterialBinding } from "./nativeSkeletalMaterials";
+import { bindSkeletalSlotMaterials, type SkeletalSlotLighting, type SkeletalSlotMaterialBinding } from "./nativeSkeletalMaterials";
+import { createSkinnedActorLightingDrive, type SkinnedActorLightingDrive } from "./skinnedActorLightingDrive";
+import { resolveSkinnedActorLightingProfile, type StagedSkinnedActorLightingFields } from "../../scene/world/lighting/skinnedActorLightingProfile";
+import type { SkinnedActorPose } from "../../scene/world/lighting/skinnedActorLightSlots";
+import { worldPositionToSource } from "../../world/sourceFrame";
 
 interface NativeModel {
   readonly nodes: NativeModelNodes;
@@ -66,17 +70,16 @@ export interface NativeBoneAnchor extends NativeBoneAnchorView {
   dispose(): void;
 }
 
-export const actorSkinnedLightingUnportedReason = "actor-skinned-lighting-unported";
-
-const actorLighting = { status: "unported", reason: actorSkinnedLightingUnportedReason } as const;
 const withoutViewFog = () => {};
+const noStagedActorLightingFields: StagedSkinnedActorLightingFields = {};
 
 function gltfPointers(node: TransformNode): readonly string[] {
   const pointers: unknown = node._internalMetadata?.gltf?.pointers;
   return Array.isArray(pointers) ? pointers.filter((pointer): pointer is string => typeof pointer === "string") : [];
 }
 
-async function loadModel(scene: Scene, asset: AssetPackage, parent: TransformNode, materialPrograms: ActorMaterialPrograms, signal: AbortSignal): Promise<NativeModel> {
+async function loadModel(scene: Scene, asset: AssetPackage, parent: TransformNode, materialPrograms: ActorMaterialPrograms, lighting: SkeletalSlotLighting,
+  signal: AbortSignal): Promise<NativeModel> {
   const lease = await leaseNativeModelTemplate(scene, asset, signal);
   const { container: template, info, clips } = lease.template;
   let root: TransformNode | undefined, instance: InstantiatedEntries | undefined, slotMaterials: SkeletalSlotMaterialBinding | undefined;
@@ -89,7 +92,7 @@ async function loadModel(scene: Scene, asset: AssetPackage, parent: TransformNod
     instance = instantiated.entries;
     for (const node of instance.rootNodes) node.parent = root;
     const nodes = instantiated.nodes;
-    slotMaterials = await bindSkeletalSlotMaterials(scene, { materials: template.materials, meshes: nodes.meshes }, { sessionSeed: drawNativeSessionSeed(),
+    slotMaterials = await bindSkeletalSlotMaterials(scene, { materials: template.materials, meshes: nodes.meshes }, { lighting, sessionSeed: drawNativeSessionSeed(),
       loadProgram: loadNativeMaterial, slotSourceObjects: readActorModelSlotSourceObjects(asset), materialPrograms }, signal);
     signal.throwIfAborted();
     const parts = new Map<string, readonly AbstractMesh[]>();
@@ -121,17 +124,21 @@ export class NativeActor {
   private releaseViewFog: () => void = withoutViewFog;
 
   private constructor(private readonly scene: Scene, private readonly asset: AssetPackage, private readonly materialPrograms: ActorMaterialPrograms,
-    private readonly base: NativeModel, root: TransformNode) {
+    private readonly lighting: SkinnedActorLightingDrive, private readonly base: NativeModel, root: TransformNode) {
     this.root = root;
     base.root.setEnabled(true);
   }
 
-  static async create(scene: Scene, asset: AssetPackage, materialPrograms: ActorMaterialPrograms, signal: AbortSignal): Promise<NativeActor> {
+  static async create(scene: Scene, asset: AssetPackage, materialPrograms: ActorMaterialPrograms, signal: AbortSignal,
+    lightingFields: StagedSkinnedActorLightingFields = noStagedActorLightingFields): Promise<NativeActor> {
     const root = new TransformNode("Native actor", scene);
     root.id = `native-actor:${root.uniqueId}`;
     try {
-      const base = await loadModel(scene, asset, root, materialPrograms, signal);
-      const actor = new NativeActor(scene, asset, materialPrograms, base, root);
+      let created: NativeActor | undefined;
+      const lighting = createSkinnedActorLightingDrive(scene, resolveSkinnedActorLightingProfile(lightingFields), () => created?.sourcePose() ?? null);
+      const base = await loadModel(scene, asset, root, materialPrograms, lighting.slotLighting, signal);
+      const actor = new NativeActor(scene, asset, materialPrograms, lighting, base, root);
+      created = actor;
       actor.releaseViewFog = sceneViewFogFor(scene)?.observeFog(fog => actor.setFog(fog)) ?? withoutViewFog;
       return actor;
     } catch (error) { root.dispose(); throw error; }
@@ -178,6 +185,13 @@ export class NativeActor {
     const playback = this.base.playback;
     return { clip: this.currentClip ?? null, mode: this.currentMode, elapsedSeconds: playback?.elapsedSeconds ?? 0,
       durationSeconds: playback?.durationSeconds ?? 0, playing: playback?.playing ?? false, completed: playback?.completed ?? false };
+  }
+
+  private sourcePose(): SkinnedActorPose | null {
+    const rootBone = this.base.nodes.skeletons[0]?.bones[0]?.getTransformNode();
+    if (!rootBone || this.disposed) return null;
+    const location = worldPositionToSource(this.root.getAbsolutePosition()), rootBoneOrigin = worldPositionToSource(rootBone.getAbsolutePosition());
+    return { location: [location.x, location.y, location.z], rootBoneOrigin: [rootBoneOrigin.x, rootBoneOrigin.y, rootBoneOrigin.z] };
   }
 
   measureBounds() {
@@ -266,7 +280,7 @@ export class NativeActor {
     const signal = AbortSignal.any([request.signal, this.lifetime.signal]);
     let candidate: NativeModel | undefined;
     try {
-      candidate = await loadModel(this.scene, replacement, this.root, this.materialPrograms, signal);
+      candidate = await loadModel(this.scene, replacement, this.root, this.materialPrograms, this.lighting.slotLighting, signal);
       if (candidate.clips.size !== this.base.clips.size || [...this.base.clips].some(([name, clip]) => candidate!.clips.get(name)?.duration !== clip.duration)) {
         throw new Error("Equipment does not share the original native animation relationships.");
       }
@@ -295,7 +309,7 @@ export class NativeActor {
       }))),
       slotMaterials: this.models().flatMap(model => model.slotMaterials.slots),
       materialFrameUndrivenSlotCount: this.models().reduce((count, model) => count + model.slotMaterials.slots.filter(slot => slot.materialFrame?.driven === false).length, 0),
-      lighting: actorLighting,
+      lighting: this.lighting.inspection(),
     };
   }
 

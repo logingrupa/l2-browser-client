@@ -1,0 +1,65 @@
+import { Matrix, Vector4 } from "@babylonjs/core/Maths/math.vector";
+import type { ShaderMaterial } from "@babylonjs/core/Materials/shaderMaterial";
+import { SKINNED_ACTOR_LIGHTING_CONSTANTS } from "../../../environment/model/skinnedActorLightingConstants";
+import type { SkinningVertexShaderRegisters } from "../../../environment/model/skinningVertexShaderRegisters";
+import { sourceFromWorldMatrixColumns } from "../../../world/sourceFrame";
+import { litDiffuseVaryingName } from "./fragmentChain";
+
+export const skinnedLightUniformNames = {
+  pointPositions: "ue2SkinLightPosition",
+  pointDiffuse: "ue2SkinLightDiffuse",
+  pointAttenuations: "ue2SkinLightAttenuation",
+  sunDirection: "ue2SkinSunDirection",
+  sunDiffuse: "ue2SkinSunDiffuse",
+  ambient: "ue2SkinAmbient",
+  sourceFromWorld: "ue2SourceFromWorld",
+} as const;
+
+export const skinnedNormalAttributeName = "normal";
+
+const slotCount = SKINNED_ACTOR_LIGHTING_CONSTANTS.direct3dSlotCount.value;
+const names = skinnedLightUniformNames;
+
+export const skinnedVertexLightingUniforms: readonly string[] = Object.values(skinnedLightUniformNames);
+
+export const skinnedVertexLightingDeclarations: readonly string[] = [
+  `attribute vec3 ${skinnedNormalAttributeName};`,
+  `uniform vec4 ${names.pointPositions}[${slotCount}];`,
+  `uniform vec4 ${names.pointDiffuse}[${slotCount}];`,
+  `uniform vec4 ${names.pointAttenuations}[${slotCount}];`,
+  `uniform vec4 ${names.sunDirection};`,
+  `uniform vec4 ${names.sunDiffuse};`,
+  `uniform vec4 ${names.ambient};`,
+  `uniform mat4 ${names.sourceFromWorld};`,
+];
+
+export const skinnedVertexLightingStatements: readonly string[] = [
+  `  vec3 ue2SkinSourcePosition = (${names.sourceFromWorld} * ue2WorldPosition).xyz;`,
+  `  vec3 ue2SkinSourceNormal = normalize(mat3(${names.sourceFromWorld}) * (mat3(finalWorld) * ${skinnedNormalAttributeName}));`,
+  `  vec3 ue2SkinDiffuse = ${names.sunDiffuse}.xyz * max(dot(-${names.sunDirection}.xyz, ue2SkinSourceNormal), 0.0);`,
+  `  for (int ue2SkinSlot = 0; ue2SkinSlot < ${slotCount}; ue2SkinSlot++) {`,
+  `    vec3 ue2SkinToLight = ${names.pointPositions}[ue2SkinSlot].xyz - ue2SkinSourcePosition;`,
+  "    float ue2SkinInverseDistance = inversesqrt(dot(ue2SkinToLight, ue2SkinToLight));",
+  "    float ue2SkinDistance = 1.0 / ue2SkinInverseDistance;",
+  "    float ue2SkinFacing = max(dot(ue2SkinToLight * ue2SkinInverseDistance, ue2SkinSourceNormal), 0.0);",
+  `    float ue2SkinOutOfRange = ${names.pointAttenuations}[ue2SkinSlot].z < ue2SkinDistance ? 1.0 : 0.0;`,
+  `    float ue2SkinAttenuation = ${names.pointAttenuations}[ue2SkinSlot].x + ${names.pointAttenuations}[ue2SkinSlot].y * ue2SkinDistance;`,
+  "    float ue2SkinAttenuationSquared = ue2SkinAttenuation * ue2SkinAttenuation;",
+  "    float ue2SkinDivisor = -ue2SkinAttenuationSquared >= ue2SkinAttenuationSquared ? 1.0 : ue2SkinAttenuation;",
+  `    ue2SkinDiffuse += (ue2SkinFacing - ue2SkinOutOfRange * ue2SkinFacing) * ${names.pointDiffuse}[ue2SkinSlot].xyz * (1.0 / ue2SkinDivisor);`,
+  "  }",
+  `  ${litDiffuseVaryingName} = clamp(ue2SkinDiffuse + ${names.ambient}.xyz, 0.0, 1.0);`,
+];
+
+export function bindSkinnedSourceFrame(material: ShaderMaterial): void {
+  material.setMatrix(names.sourceFromWorld, Matrix.FromArray(sourceFromWorldMatrixColumns));
+}
+
+export function bindSkinningVertexShaderRegisters(material: ShaderMaterial, registers: SkinningVertexShaderRegisters): void {
+  material.setArray4(names.pointPositions, registers.pointPositions.flat());
+  material.setArray4(names.pointDiffuse, registers.pointDiffuse.flat());
+  material.setArray4(names.pointAttenuations, registers.pointAttenuations.flat());
+  material.setVector4(names.sunDirection, new Vector4(...registers.sunDirection));
+  material.setVector4(names.sunDiffuse, new Vector4(...registers.sunDiffuse));
+  material.setVector4(names.ambient, new Vector4(...registers.ambient));
+}

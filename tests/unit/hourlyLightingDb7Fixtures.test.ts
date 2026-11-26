@@ -138,8 +138,8 @@ describe("DB-7 hourly lighting fixtures through the pure lighting model", () => 
     const { input, output, hour } = row;
     const ambient = hourlyColour("ActorAmbient", hour);
     expect(ambient).toEqual(fixtureNumbers(input, "hourlyAmbientRGB"));
-    expect(resolved(actorAmbientLight(ambient, fixtureBoolean(input, "assumedEnvironmentGate"))))
-      .toEqual([...fixtureNumbers(output, "ambientRGB"), fixtureNumber(output, "alpha")]);
+    expect(fixtureBoolean(input, "assumedEnvironmentGate")).toBe(true);
+    expect(actorAmbientLight(ambient)).toEqual([...fixtureNumbers(output, "ambientRGB"), fixtureNumber(output, "alpha")]);
   });
 
   it("reproduces every row in exactly one group: 12 terrain, 4 BSP, 4 + 4 + 4 static mesh and 4 actor", () => {

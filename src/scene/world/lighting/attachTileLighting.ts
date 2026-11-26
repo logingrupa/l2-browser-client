@@ -14,7 +14,7 @@ import { loadTerrainMaterialsListing } from "../terrainLayerMaterials";
 import {
   bindStaticMeshLibraryMaterials, type StaticMeshLibraryBinding, type StaticMeshLibraryInspection, type StaticMeshPlacementSurfaces,
 } from "./bindStaticMeshLibraryMaterials";
-import { createStaticMeshHardwareLighting } from "./bindStaticMeshHardwareLighting";
+import { createStaticMeshHardwareLighting, dynamicLightLeafReach } from "./bindStaticMeshHardwareLighting";
 import { bindTerrainLayerMaterials, type TerrainLayerInspection } from "./bindTerrainLayerMaterials";
 import { bindTerrainVertexLighting, type TerrainVertexLightingInspection } from "./bindTerrainVertexLighting";
 import { bindTileLighting, type TileLightingBinding, type TileLightingBspChunk, type TileLightingInspection } from "./bindTileLighting";
@@ -32,7 +32,8 @@ import { createRebuiltLightmapWorkerComposer } from "./rebuiltLightmapWorkerProt
 import { rebuildLevelBrightness, type RebuildLightEnvironment } from "./rebuildShadowLights";
 import { createStaticMeshHardwareScene } from "./staticMeshHardwareSlots";
 import { staticMeshHardwareSunLight } from "./staticMeshHardwareSunUniforms";
-import { worldHardwareLightColour } from "./worldHardwareLights";
+import { movableSunHardwareSource, worldHardwareLightColour } from "./worldHardwareLights";
+import { sceneSkinnedActorLightingFor } from "./sceneSkinnedActorLighting";
 import type { TileLightingVisibility } from "./tileLightingVisibility";
 import { worldTimeOfDayFor, type RunningWorldTimeOfDay } from "../worldTimeOfDay";
 
@@ -80,6 +81,7 @@ const lightingResourceAbsentReason = "lighting-resource-absent";
 export const sceneViewFogUnprovidedReason = "fog-scene-view-unprovided";
 export const sceneLevelClockUnprovidedReason = "lighting-scene-level-clock-unprovided";
 const payloadInvalidReasonPrefix = "lighting-payload-invalid:";
+const withoutActorLightingWorld = () => {};
 
 function unboundTileLighting(gap: string): AttachedTileLighting {
   return { skyMaterialUniforms: null, binding: null, terrainVertexColours: null, addChunk: async () => {}, removeChunk() {},
@@ -155,6 +157,15 @@ export async function attachTileLighting(scene: Scene, manifest: NativeTileManif
       if (levelBrightness.status !== "resolved") return levelBrightness;
       return staticMeshHardwareSunLight(hardwareScene.value.movableSuns, levelBrightness.value, rebuildLightEnvironment(timeOfDay, levelClock.levelSeconds));
     } });
+  const actorLighting = sceneSkinnedActorLightingFor(scene);
+  const zoneAmbients = model.hourly.zoneAmbients;
+  const releaseActorLightingWorld = actorLighting !== null && hardwareScene.status === "resolved" && visibility !== null && zoneAmbients.status === "staged"
+    && levelBrightness.status === "resolved"
+    ? actorLighting.registerWorld({ tileId: manifest.tileId, lightScene: hardwareScene.value, nodes: visibility.partitionNodes, zoneAmbients: zoneAmbients.value,
+      dynamicLeafReached: leaf => dynamicLightLeafReach(visibility).reached(leaf),
+      colourOf: light => worldHardwareLightColour(light, levelBrightness.value, rebuildLightEnvironment(timeOfDay, levelClock.levelSeconds)),
+      sunSource: () => movableSunHardwareSource(hardwareScene.value.movableSuns, levelBrightness.value, rebuildLightEnvironment(timeOfDay, levelClock.levelSeconds)) })
+    : withoutActorLightingWorld;
   const staticMeshBinding: StaticMeshLibraryBinding = bindStaticMeshLibraryMaterials({ scene, load: staticMeshMaterials, sessionSeed, hardwareLighting,
     uniforms: materialUniforms, loadProgram: loadNativeMaterial, lightLists: model.hourly.staticMeshLightLists,
     actorAmbients: model.hourly.staticMeshActorAmbients, ordinaryLightRecords: staticMeshOrdinaryLightRecords(model.hourly.lightActors), hourlyLighting: staticMeshHourlyLighting, sceneCull: frameSceneCull,
@@ -190,6 +201,7 @@ export async function attachTileLighting(scene: Scene, manifest: NativeTileManif
     },
     dispose() {
       scene.onBeforeRenderObservable.remove(updateFrameLighting);
+      releaseActorLightingWorld();
       releaseViewFogTile();
       binding.dispose();
       rebuiltLightmapComposer.dispose();

@@ -62,6 +62,15 @@ function latchTransitions<Light extends ScoredHardwareLight>(cache: HardwareLigh
   cache.newCache = false;
 }
 
+export function retainLiveHardwareLights<Light extends ScoredHardwareLight>(cache: HardwareLightCache<Light>, currentLightOf: (cached: Light) => Light | null): void {
+  cache.entries = cache.entries.flatMap(entry => {
+    const current = currentLightOf(entry.light);
+    if (current === null) return [];
+    entry.light = current;
+    return [entry];
+  });
+}
+
 export function refreshHardwareLightCache<Light extends ScoredHardwareLight>(cache: HardwareLightCache<Light>, candidates: readonly Light[], viewportSeconds: number): void {
   admitCandidates(cache, candidates);
   cache.entries = nativeDescendingSort(cache.entries, scoreOfEntry);

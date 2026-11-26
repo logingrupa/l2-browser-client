@@ -1,7 +1,7 @@
 import type { Scene } from "@babylonjs/core/scene";
 import {
-  bspAmbientColour, environmentColour, environmentLightPlane, environmentScale, skyLayerColour, type BspAmbientResult, type EnvironmentResult,
-  type EnvironmentTransitionGap,
+  actorAmbientColour, bspAmbientColour, environmentColour, environmentLightPlane, environmentScale, skyLayerColour, type ActorAmbientResult,
+  type BspAmbientResult, type EnvironmentResult, type EnvironmentTransitionGap,
 } from "../../environment/model/nativeEnvironmentColours";
 import type { NativePlane } from "../../environment/model/nativePlane";
 import type { NativeEnvironmentTables } from "../../environment/model/nativeEnvironmentTypeTables";
@@ -43,7 +43,7 @@ export interface HourlyEnvironmentLighting {
   readonly terrainLight: EnvironmentResult<NativePlane>;
   readonly staticMeshAmbient: EnvironmentResult<RgbBytes>;
   readonly staticMeshLight: EnvironmentResult<NativePlane>;
-  readonly actorAmbient: EnvironmentResult<RgbBytes>;
+  readonly actorAmbient: ActorAmbientResult;
   readonly bspAmbient: BspAmbientResult;
 }
 
@@ -113,7 +113,7 @@ export function startWorldTimeOfDay(scene: Scene, timeTables: NativeTimeTablesEx
         terrainAmbient: environmentColour(tables, blend, "TerrainAmbient", hour), terrainLight: environmentLightPlane(tables, blend, "HSVTerrainLight", hour),
         staticMeshAmbient: environmentColour(tables, blend, "StaticMeshAmbient", hour),
         staticMeshLight: environmentLightPlane(tables, blend, "HSVStaticMeshLight", hour),
-        actorAmbient: environmentColour(tables, blend, "ActorAmbient", hour), bspAmbient: bspAmbientColour(tables, blend, subLightCount, hour) };
+        actorAmbient: actorAmbientColour(tables, blend, subLightCount, hour), bspAmbient: bspAmbientColour(tables, blend, subLightCount, hour) };
     },
     dispose() {
       if (disposed) return;

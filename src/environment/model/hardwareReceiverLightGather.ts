@@ -17,6 +17,7 @@ export interface HardwareGatherReceiver {
   readonly specialLit: boolean;
   readonly useDynamicLights: boolean;
   readonly staticPassSkipped: boolean;
+  readonly sunLightAdmitted: boolean;
 }
 
 export interface HardwareLeafLightLists<Light extends GatheredHardwareLight> {
@@ -43,6 +44,7 @@ export function gatherHardwareReceiverLights<Light extends GatheredHardwareLight
       for (const light of lights) {
         if (gathered.length >= gatherCandidateLimit.value) return gathered;
         if (light.specialLit !== receiver.specialLit || !reachesReceiver(light, receiver.sphere) || seen.has(light.exportIndex)) continue;
+        if (light.effect === sunLightEffect && !receiver.sunLightAdmitted) continue;
         seen.add(light.exportIndex);
         gathered.push(light);
       }

@@ -13,7 +13,6 @@ const tables = readDayNightLoadedTables();
 const fixtureRows = readDayNightFixtureRows();
 const harnessCelestialPhiDegrees = 180;
 const harnessSettledWeight = 1;
-const harnessActorSunAffect = true;
 const settledBlend = (environmentType: number): NativeEnvironmentBlend => ({ oldType: environmentType, targetType: environmentType, weight: harnessSettledWeight,
   transitionFields: untracedTransitionFields });
 
@@ -50,7 +49,7 @@ function modelValueFor(row: DayNightFixtureRow): number | readonly number[] {
   }
   if (isMember(hsvLightSections, consumer)) return resolvedValue(environmentLightPlane(tables, settledBlend(environmentType), consumer, hour));
   if (consumer === "ActorAmbient half-intensity consumer branch") {
-    return resolvedValue(actorAmbientLight(resolvedValue(environmentColour(tables, settledBlend(environmentType), "ActorAmbient", hour)), harnessActorSunAffect)).slice(0, 3);
+    return actorAmbientLight(resolvedValue(environmentColour(tables, settledBlend(environmentType), "ActorAmbient", hour))).slice(0, 3);
   }
   if (consumer === "SunAngles" || consumer === "MoonAngles") {
     const angles = (consumer === "SunAngles" ? sunAngles : moonAngles)(hour, harnessCelestialPhiDegrees);

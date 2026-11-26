@@ -22,6 +22,13 @@ const headingUnitsPerTurn = 65536;
 const headingUnitsPerHalfTurn = 32768;
 const worldYawFacingWorldPlusX = Math.PI / 2;
 
+export const sourceFromWorldMatrixColumns: readonly number[] = [
+  sourceUnitsPerMetre, 0, 0, 0,
+  0, 0, sourceUnitsPerMetre, 0,
+  0, sourceUnitsPerMetre, 0, 0,
+  0, 0, 0, 1,
+];
+
 export function sourcePositionToWorld(source: SourcePosition): WorldPosition {
   return { x: source.x * metresPerSourceUnit, y: source.z * metresPerSourceUnit, z: source.y * metresPerSourceUnit };
 }

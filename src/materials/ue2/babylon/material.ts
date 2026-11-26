@@ -14,7 +14,8 @@ import { colourModifierStageScale, type BspColourModifierStage } from "../model/
 import { LIGHTING_CONSTANTS } from "../model/constants/lightingConstants";
 import { DIAGNOSTIC_CONSTANTS } from "../model/constants/diagnosticConstants";
 import { FOG_DISABLED, type FogState } from "../model/fog";
-import { hasLitDiffuseVarying, isLightmapLighting, isStaticVertexLighting, type MaterialLighting } from "../model/lighting";
+import { hasLitDiffuseVarying, isLightmapLighting, isSkinnedVertexLighting, isStaticVertexLighting, type MaterialLighting } from "../model/lighting";
+import type { SkinningVertexShaderRegisters } from "../../../environment/model/skinningVertexShaderRegisters";
 import { colorModifierColourSourceIndices, evaluateMaterialFrame, withColourSourceRgb, type ColourUnitsRgb, type MaterialFrameState } from "../model/materialFrame";
 import type { CompiledMaterialStagePlan } from "../model/stagePlan";
 import { babylonBlendStateForPair, blendFactorPairKey, type BabylonBlendState } from "./blendState";
@@ -27,10 +28,14 @@ import {
 } from "./fragmentChain";
 import type { LoadedNativeMaterial } from "./loadNativeMaterial";
 import { createSamplerTextures, inspectNativeSampler, type NativeSamplerInspection } from "./samplerTextures";
+import {
+  bindSkinnedSourceFrame, bindSkinningVertexShaderRegisters, skinnedNormalAttributeName, skinnedVertexLightingDeclarations, skinnedVertexLightingStatements,
+  skinnedVertexLightingUniforms,
+} from "./skinnedVertexLighting";
 
 export { particleFragmentChain, type ParticleFragmentChain } from "./particleFragmentChain";
 export { selectTextureFrame } from "../model/textureFrames";
-export type { LightmapLighting, MaterialLighting, VertexLighting } from "../model/lighting";
+export type { LightmapLighting, MaterialLighting, SkinnedVertexLighting, VertexLighting } from "../model/lighting";
 export { hardwareLightDiffuseAttributeName, hardwareSunNormalAttributeName, instanceColourAttributeName } from "./fragmentChain";
 export { FOG_DISABLED, type CameraZoneFogRecord, type FogState } from "../model/fog";
 export { loadNativeMaterial, type LoadedNativeMaterial } from "./loadNativeMaterial";
@@ -92,6 +97,7 @@ export interface NativeMaterial {
   setLightmap(lightmap: BaseTexture): void;
   setStaticMeshAmbient(ambientRgb: readonly [number, number, number]): void;
   setHardwareSun(sun: HardwareSunUniforms): void;
+  setSkinnedLighting(registers: SkinningVertexShaderRegisters): void;
   setDrawCull(cull: DrawCullMode): void;
   setBspAmbient(ambientRgb: readonly [number, number, number] | null): void;
   setFog(fog: FogState): void;
@@ -111,6 +117,7 @@ function sunZoneAmbientOf(bspDraw: BspDrawOptions | undefined): boolean {
 
 function vertexSourceFor(scene: Scene, lighting: MaterialLighting): string {
   const lightmapped = isLightmapLighting(lighting), litDiffuseVarying = hasLitDiffuseVarying(lighting), staticVertexLit = isStaticVertexLighting(lighting);
+  const skinnedVertexLit = isSkinnedVertexLighting(lighting);
   return [
     "precision highp float;",
     "attribute vec3 position;",
@@ -119,6 +126,7 @@ function vertexSourceFor(scene: Scene, lighting: MaterialLighting): string {
     ...(staticVertexLit ? [`attribute vec4 ${instanceColourAttributeName};`, `attribute vec3 ${hardwareLightDiffuseAttributeName};`,
       `attribute vec3 ${hardwareSunNormalAttributeName};`, `uniform vec4 ${staticMeshAmbientUniformName};`, `uniform vec3 ${sunDirectionUniformName};`,
       `uniform vec3 ${sunDiffuseUniformName};`] : []),
+    ...(skinnedVertexLit ? skinnedVertexLightingDeclarations : []),
     ...(litDiffuseVarying ? [`varying vec3 ${litDiffuseVaryingName};`] : []),
     "#include<bonesDeclaration>",
     "uniform mat4 world;",
@@ -134,6 +142,7 @@ function vertexSourceFor(scene: Scene, lighting: MaterialLighting): string {
     ...(lightmapped ? [`  ${lightmapCoordinatesVaryingName} = ${lightmapCoordinatesAttribute};`] : []),
     ...(staticVertexLit ? [`  ${litDiffuseVaryingName} = clamp(${instanceColourAttributeName}.rgb + ${staticMeshAmbientUniformName}.rgb + ${hardwareLightDiffuseAttributeName}`
       + ` + max(dot(${hardwareSunNormalAttributeName}, -${sunDirectionUniformName}), 0.0) * ${sunDiffuseUniformName}, 0.0, 1.0);`] : []),
+    ...(skinnedVertexLit ? skinnedVertexLightingStatements : []),
     `  ue2ViewDepth = ${forwardViewDepthExpression(scene, "view * ue2WorldPosition")};`,
     "  gl_Position = viewProjection * ue2WorldPosition;",
     "}",
@@ -142,6 +151,7 @@ function vertexSourceFor(scene: Scene, lighting: MaterialLighting): string {
 
 function vertexAttributesFor(lighting: MaterialLighting): string[] {
   if (isLightmapLighting(lighting)) return ["position", "uv", lightmapCoordinatesAttribute];
+  if (isSkinnedVertexLighting(lighting)) return ["position", "uv", skinnedNormalAttributeName];
   return isStaticVertexLighting(lighting) ? ["position", "uv", instanceColourAttributeName, hardwareLightDiffuseAttributeName, hardwareSunNormalAttributeName] : ["position", "uv"];
 }
 
@@ -151,6 +161,7 @@ export function applyDrawCullMode(material: Material, cull: DrawCullMode): void 
 }
 
 function vertexStageUniformsFor(lighting: MaterialLighting): string[] {
+  if (isSkinnedVertexLighting(lighting)) return [...vertexStageUniforms, ...skinnedVertexLightingUniforms];
   return isStaticVertexLighting(lighting) ? [...vertexStageUniforms, staticMeshAmbientUniformName, sunDirectionUniformName, sunDiffuseUniformName] : vertexStageUniforms;
 }
 
@@ -202,6 +213,7 @@ function createDiagnosticMaterial(scene: Scene, loaded: LoadedNativeMaterial, li
     setLightmap: () => {},
     setStaticMeshAmbient: () => {},
     setHardwareSun: () => {},
+    setSkinnedLighting: () => {},
     setDrawCull: () => {},
     setBspAmbient: () => {},
     setFog: () => {},
@@ -264,6 +276,7 @@ function createCompiledMaterial(scene: Scene, loaded: LoadedNativeMaterial, plan
   applyBlendState(material, plan.blend, babylonBlend, drawCull);
   const frameUniformValues = createFrameUniformValues(plan);
   bindFrameUniforms(material, textures, frameUniformValues, initialFrame);
+  if (isSkinnedVertexLighting(lighting)) bindSkinnedSourceFrame(material);
   const fogUniforms = createFogUniformsBinding(material, plan.blend.fogFamily);
   fogUniforms.bind(FOG_DISABLED);
   let lastUniforms: NativeMaterialUniforms | null = null;
@@ -312,6 +325,10 @@ function createCompiledMaterial(scene: Scene, loaded: LoadedNativeMaterial, plan
       material.setVector3(sunDirectionUniformName, new Vector3(...sun.direction));
       material.setVector3(sunDiffuseUniformName, new Vector3(...sun.diffuse));
       hardwareSun = sun;
+    },
+    setSkinnedLighting: registers => {
+      if (!isSkinnedVertexLighting(lighting)) throw new Error(`UE2 material ${plan.root} was built ${lighting} and takes no skinned actor lighting.`);
+      bindSkinningVertexShaderRegisters(material, registers);
     },
     setDrawCull: cull => {
       applyDrawCullMode(material, cull);

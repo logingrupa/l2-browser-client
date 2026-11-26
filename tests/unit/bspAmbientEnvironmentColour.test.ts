@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import fixturesText from "../fixtures/environment/bsp-sun-pass-rm33-fixtures.json?raw";
 import {
-  bspAmbientColour, bspAmbientSubLightsUnportedReason, environmentColour, environmentColourTransitionReason, environmentSubLightCountUnstagedReason,
+  actorAmbientColour, actorAmbientSubLightBlendUnportedReason, bspAmbientColour, bspAmbientSubLightsUnportedReason, environmentColour, environmentColourTransitionReason, environmentSubLightCountUnstagedReason,
   environmentTransitionFieldWritersReason,
 } from "../../src/environment/model/nativeEnvironmentColours";
 import { untracedTransitionFields, type NativeEnvironmentBlend } from "../../src/environment/model/nativeEnvironmentManager";
@@ -60,5 +60,12 @@ describe("GetBSPAmbientColor 0x10516d20 through GetEnvColor 0x10515a70 (RM-33)",
     expect(installedSubLightCount).toEqual({ status: "staged", count: 0 });
     expect(bspAmbientColour(tables, blend, { status: "staged", count: 1 }, row.hour)).toEqual({ status: "unresolved", reason: bspAmbientSubLightsUnportedReason });
     expect(bspAmbientColour(tables, blend, { status: "unstaged" }, row.hour)).toEqual({ status: "unresolved", reason: environmentSubLightCountUnstagedReason });
+  });
+
+  it("gates the RM-49 [ActorAmbient] colour on the same SubLightNum, so sub-light blending stays named instead of drawing the table colour", () => {
+    const row = settledRows[0]!, blend = { ...tracedBlend(row), transitionFields: untracedTransitionFields };
+    expect(actorAmbientColour(tables, blend, installedSubLightCount, row.hour)).toEqual(environmentColour(tables, blend, "ActorAmbient", row.hour));
+    expect(actorAmbientColour(tables, blend, { status: "staged", count: 2 }, row.hour)).toEqual({ status: "unresolved", reason: actorAmbientSubLightBlendUnportedReason });
+    expect(actorAmbientColour(tables, blend, { status: "unstaged" }, row.hour)).toEqual({ status: "unresolved", reason: environmentSubLightCountUnstagedReason });
   });
 });

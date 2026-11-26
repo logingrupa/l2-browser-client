@@ -1,7 +1,10 @@
 import type { Material } from "@babylonjs/core/Materials/material";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import type { Scene } from "@babylonjs/core/scene";
+import { Mesh } from "@babylonjs/core/Meshes/mesh";
+import type { Observer } from "@babylonjs/core/Misc/observable";
 import { createNativeMaterial, type FogState, type NativeMaterial } from "../../materials/ue2/babylon/material";
+import type { SkinningVertexShaderRegisters } from "../../environment/model/skinningVertexShaderRegisters";
 import type { LoadedNativeMaterial } from "../../materials/ue2/babylon/loadNativeMaterial";
 import { actorSlotProvenanceAbsentReason, type ActorMaterialPrograms, type ActorModelSlotSourceObjects, type ActorSlotProgramJoin } from "./actorMaterialPrograms";
 import { driveActorSlotMaterialFrame, type ActorMaterialFrameInspection, type ActorSlotMaterialFrame } from "./actorMaterialFrameDrive";
@@ -24,7 +27,12 @@ export interface SkeletalSlotMaterialBinding {
   dispose(): void;
 }
 
+export type SkeletalSlotLighting =
+  | { readonly kind: "unlit" }
+  | { readonly kind: "skinned"; renderedRegisters(): SkinningVertexShaderRegisters | null };
+
 export interface SkeletalSlotMaterialOptions {
+  readonly lighting: SkeletalSlotLighting;
   readonly sessionSeed: number;
   readonly loadProgram: (materialId: string, signal: AbortSignal) => Promise<LoadedNativeMaterial>;
   readonly slotSourceObjects: ActorModelSlotSourceObjects;
@@ -53,9 +61,23 @@ export interface SkeletalSlotOwner {
   readonly meshes: readonly AbstractMesh[];
 }
 
+function bindRenderedSkinnedLighting(lighting: Extract<SkeletalSlotLighting, { kind: "skinned" }>, nativeMaterial: NativeMaterial, meshes: readonly AbstractMesh[]):
+  [Mesh, Observer<Mesh>][] {
+  const bindRenderedRegisters = () => {
+    const registers = lighting.renderedRegisters();
+    if (registers !== null) nativeMaterial.setSkinnedLighting(registers);
+  };
+  return meshes.map(mesh => {
+    if (!(mesh instanceof Mesh)) throw new Error(`Actor slot mesh ${mesh.name} is not a drawn Mesh, so its skinned lighting has no render observer.`);
+    return [mesh, mesh.onBeforeRenderObservable.add(bindRenderedRegisters)];
+  });
+}
+
 export async function bindSkeletalSlotMaterials(scene: Scene, slotOwner: SkeletalSlotOwner, options: SkeletalSlotMaterialOptions, signal: AbortSignal): Promise<SkeletalSlotMaterialBinding> {
   const created: NativeMaterial[] = [], materialFrames: ActorSlotMaterialFrame[] = [], slots: SkeletalSlotInspection[] = [];
+  const lightingObservers: [Mesh, Observer<Mesh>][] = [];
   const release = () => {
+    for (const [mesh, observer] of lightingObservers) mesh.onBeforeRenderObservable.remove(observer);
     for (const materialFrame of materialFrames) materialFrame.release();
     for (const nativeMaterial of created) nativeMaterial.dispose();
   };
@@ -70,7 +92,8 @@ export async function bindSkeletalSlotMaterials(scene: Scene, slotOwner: Skeleta
         continue;
       }
       const loaded = await options.loadProgram(join.programMaterialId, signal);
-      const nativeMaterial = createNativeMaterial(scene, loaded, { sessionSeed: options.sessionSeed, lighting: "unlit" });
+      const nativeMaterial = createNativeMaterial(scene, loaded, { sessionSeed: options.sessionSeed,
+        lighting: options.lighting.kind === "skinned" ? "skinned-vertex-modulate2x" : "unlit" });
       const inspection = nativeMaterial.inspect();
       if (inspection.status !== "compiled") {
         nativeMaterial.dispose();
@@ -81,6 +104,7 @@ export async function bindSkeletalSlotMaterials(scene: Scene, slotOwner: Skeleta
       created.push(nativeMaterial);
       signal.throwIfAborted();
       for (const mesh of users) mesh.material = nativeMaterial.material;
+      if (options.lighting.kind === "skinned") lightingObservers.push(...bindRenderedSkinnedLighting(options.lighting, nativeMaterial, users));
       const materialFrame = loaded.plan.status === "compiled" ? driveActorSlotMaterialFrame(scene, { programMaterialId: join.programMaterialId,
         program: loaded.program, plan: loaded.plan, nativeMaterial, meshes: users }) : null;
       if (materialFrame !== null) materialFrames.push(materialFrame);

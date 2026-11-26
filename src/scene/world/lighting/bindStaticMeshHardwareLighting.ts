@@ -49,7 +49,7 @@ export interface StaticMeshHardwareLighting {
   regatherCount(): number;
 }
 
-interface LeafReach {
+export interface LeafReach {
   readonly leafSet: DynamicLightLeafSet;
   readonly frame: TileVisibilityFrame | null;
   reached(leaf: number): boolean;
@@ -58,7 +58,7 @@ interface LeafReach {
 const everyLeaf = () => true;
 const noReceiverLeaves = new Int32Array(0);
 
-function leafReachOf(visibility: TileLightingVisibility | null): LeafReach {
+export function dynamicLightLeafReach(visibility: TileLightingVisibility | null): LeafReach {
   const frame = visibility?.frame() ?? null;
   if (frame === null) return { leafSet: "every-leaf-no-frame", frame, reached: everyLeaf };
   const { leafReached } = frame;
@@ -127,11 +127,11 @@ export function createStaticMeshHardwareLighting(settings: StaticMeshHardwareLig
       const placement: StaticMeshHardwarePlacement = { exportIndex, selectedInstance, streams, writeLighting, receiverLeaves,
         gatheredLeafReached: new Uint8Array(receiverLeaves.length), gatheredLeafSet: "every-leaf-no-frame", slots: [], sunSlot: false, gaps: [], reason: null,
         baked: false };
-      light(placement, leafReachOf(settings.visibility));
+      light(placement, dynamicLightLeafReach(settings.visibility));
       return placement;
     },
     refresh(placements) {
-      const reach = leafReachOf(settings.visibility);
+      const reach = dynamicLightLeafReach(settings.visibility);
       if (reach.frame === lastFrame) return;
       lastFrame = reach.frame;
       for (const placement of placements()) {
@@ -146,7 +146,7 @@ export function createStaticMeshHardwareLighting(settings: StaticMeshHardwareLig
       return { slots: placement.slots, gaps: [...placement.gaps, ...sunGaps], reason: placement.reason };
     },
     sunLight: settings.sunLight,
-    dynamicLeafSet: () => leafReachOf(settings.visibility).leafSet,
+    dynamicLeafSet: () => dynamicLightLeafReach(settings.visibility).leafSet,
     regatherCount: () => regathers,
   };
 }

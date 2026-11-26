@@ -10,11 +10,12 @@ import { Matrix } from "@babylonjs/core/Maths/math.vector";
 import { VertexBuffer } from "@babylonjs/core/Buffers/buffer";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import { Scene } from "@babylonjs/core/scene";
-import type { LoadedNativeMaterial } from "../../src/materials/ue2/babylon/loadNativeMaterial";
 import { parseMaterialProgram } from "../../src/materials/ue2/model/materialProgram";
 import { compileMaterialStagePlan } from "../../src/materials/ue2/model/stagePlan";
 import { BLEND_CONSTANTS } from "../../src/materials/ue2/model/constants/blendConstants";
-import { bindSkeletalSlotMaterials } from "../../src/assets/native/nativeSkeletalMaterials";
+import { bindSkeletalSlotMaterials, type SkeletalSlotLighting } from "../../src/assets/native/nativeSkeletalMaterials";
+import { createSkinningVertexShaderRegisters } from "../../src/environment/model/skinningVertexShaderRegisters";
+import { skinnedLightUniformNames } from "../../src/materials/ue2/babylon/skinnedVertexLighting";
 import type { ActorMaterialPrograms, ActorModelSlotSourceObjects, ActorSlotProgramJoin } from "../../src/assets/native/actorMaterialPrograms";
 import { alphaTestedHairFinalBlendProgram, alphaTestedHairFinalBlendRoot, enumValue, field, nodeReference, programOf, rawStruct, reviewedNode, swatchTextureNode,
   swatchTexturePng, syntheticSwatchProgram, syntheticUnportedProgram, textureImageFor, type FixtureProgram } from "../support/materialProgramFixture";
@@ -35,6 +36,7 @@ import { emptyPartitionNodes } from "../support/emptyPartitionNodes";
 import { frameInZone } from "../support/fogWorkedCaseFixture";
 import { tileLightingModel } from "../support/tileLightingFixture";
 import { dayNightTimeTables } from "../support/worldTimeOfDayFixture";
+import { loadedNativeMaterialOf } from "../support/loadedNativeMaterialFixture";
 
 const compiledProgramId = "ab".repeat(32), unportedProgramId = "cd".repeat(32), hairProgramId = "ef".repeat(32), pannedProgramId = "12".repeat(32);
 const jitterProgramId = "34".repeat(32);
@@ -79,13 +81,11 @@ function jitterSwatchProgram(): FixtureProgram {
     field("UOscillationType", enumValue(3, "OT_Jitter")), field("UOscillationAmplitude", 0.3), field("UOscillationRate", 0), field("UOscillationPhase", 0),
     field("VOscillationType", enumValue(0, "OT_Pan")), field("VOscillationAmplitude", 0), field("VOscillationRate", 0), field("VOscillationPhase", 0)]));
 }
+const unlitSlotLighting: SkeletalSlotLighting = { kind: "unlit" };
 const releases: (() => void)[] = [];
 afterEach(() => { releases.splice(0).reverse().forEach(release => release()); });
 
-function loadedProgram(materialId: string, program: FixtureProgram): LoadedNativeMaterial {
-  const parsedProgram = parseMaterialProgram(JSON.parse(JSON.stringify(program)));
-  return { materialId, program: parsedProgram, plan: compileMaterialStagePlan(parsedProgram), texturePixels: new Map([[swatchImage.sha256, { width: 4, height: 4, rgba: new Uint8Array(64).fill(255) }]]), textureMipChains: new Map() };
-}
+const loadedProgram = (materialId: string, program: FixtureProgram) => loadedNativeMaterialOf(materialId, program, swatchImage);
 
 const joins: Readonly<Record<string, ActorSlotProgramJoin>> = {
   [compiledObject]: { kind: "program", sourceObject: compiledObject, programMaterialId: compiledProgramId },
@@ -129,8 +129,8 @@ function slotContainer(slots: readonly { name: string; skinned?: boolean; pointe
     [unportedProgramId]: syntheticUnportedProgram(), [hairProgramId]: alphaTestedHairFinalBlendProgram(swatchImage), [pannedProgramId]: pannedSwatchProgram(),
     [jitterProgramId]: jitterSwatchProgram(), ...replacedPrograms };
   const loadProgram = vi.fn(async (materialId: string) => loadedProgram(materialId, programsById[materialId]!));
-  const bind = (slotSourceObjects: ActorModelSlotSourceObjects) =>
-    bindSkeletalSlotMaterials(scene, container, { sessionSeed: 5, loadProgram, slotSourceObjects, materialPrograms }, new AbortController().signal);
+  const bind = (slotSourceObjects: ActorModelSlotSourceObjects, lighting: SkeletalSlotLighting = unlitSlotLighting) =>
+    bindSkeletalSlotMaterials(scene, container, { lighting, sessionSeed: 5, loadProgram, slotSourceObjects, materialPrograms }, new AbortController().signal);
   return { scene, meshes, loadProgram, bind };
 }
 
@@ -304,7 +304,7 @@ describe("skeletal slot material frames on the scene level clock", () => {
     renderedWithPausedLevelClock(f);
     const firstActor = await f.bind({ kind: "slots", sourceObjects: [jitterObject, null] });
     const secondActor = await bindSkeletalSlotMaterials(f.scene, { materials: [f.meshes[1]!.material!], meshes: [f.meshes[1]!] },
-      { sessionSeed: 6, loadProgram: f.loadProgram, slotSourceObjects: { kind: "slots", sourceObjects: [null, jitterObject] }, materialPrograms },
+      { lighting: { kind: "unlit" }, sessionSeed: 6, loadProgram: f.loadProgram, slotSourceObjects: { kind: "slots", sourceObjects: [null, jitterObject] }, materialPrograms },
       new AbortController().signal);
     const drivenJitter = { driven: true, timeDrivenNodes: [jitterNode], frameChainNodes: [], reasons: [], detail: null };
     expect([firstActor.slots[0]!.materialFrame, secondActor.slots[0]!.materialFrame]).toEqual([drivenJitter, drivenJitter]);
@@ -363,5 +363,28 @@ describe("skeletal slot material frames on the scene level clock", () => {
     const stillPlan = compileMaterialStagePlan(still);
     if (stillPlan.status !== "compiled") throw new Error("the swatch program did not compile");
     expect(actorMaterialTimeDrivenNodes(still, stillPlan)).toBeNull();
+  });
+});
+
+describe("skinned actor slot lighting (RM-49 FSkinningVertexShader, MODULATE2X after, DB-11b view fog)", () => {
+  it("builds skinned-vertex-modulate2x slots that take the shared register snapshot once per mesh render and never while hidden", async () => {
+    const f = slotContainer([{ name: "Body.Compiled", skinned: true }]);
+    new FreeCamera("rm49 camera", new Vector3(0, 0, -5), f.scene).setTarget(Vector3.Zero());
+    const registers = createSkinningVertexShaderRegisters();
+    registers.pointDiffuse[2]!.splice(0, 4, 0.25, 0.5, 0.75, 1);
+    const renderedRegisters = vi.fn(() => registers);
+    const binding = await f.bind({ kind: "slots", sourceObjects: [compiledObject] }, { kind: "skinned", renderedRegisters });
+    const material = f.meshes[0]!.material as ShaderMaterial;
+    const arrayWrites = vi.spyOn(material, "setArray4");
+    f.scene.render();
+    expect(renderedRegisters).toHaveBeenCalledTimes(1);
+    expect(arrayWrites.mock.calls.find(([name]) => name === skinnedLightUniformNames.pointDiffuse)![1].slice(8, 12)).toEqual([0.25, 0.5, 0.75, 1]);
+    f.meshes[0]!.setEnabled(false);
+    f.scene.render();
+    expect(renderedRegisters).toHaveBeenCalledTimes(1);
+    binding.dispose();
+    f.meshes[0]!.setEnabled(true);
+    f.scene.render();
+    expect(renderedRegisters).toHaveBeenCalledTimes(1);
   });
 });

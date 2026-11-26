@@ -1,10 +1,13 @@
+import type { BspNodeArrays } from "../bspVisibility/core/bspNodeArrays";
 import type { TileVisibilityFrame } from "../bspVisibility/core/tileVisibilityFrame";
 import type { HardwarePartitionNodes } from "./hardwareDynamicLightLeaves";
 import type { LightmapSectionPlan } from "./tileLightmapSections";
 
+export type TilePartitionNodes = HardwarePartitionNodes & Pick<BspNodeArrays, "leafZone">;
+
 export interface TileLightingVisibility {
   frame(): TileVisibilityFrame | null;
-  readonly partitionNodes: HardwarePartitionNodes;
+  readonly partitionNodes: TilePartitionNodes;
   nodeRangeVisible(chunkOrdinal: number, node: number): boolean;
   nodeRangeListed(chunkOrdinal: number, node: number): boolean;
 }

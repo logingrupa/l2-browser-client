@@ -88,7 +88,7 @@ export function staticMeshHardwareSlotsOf(scene: StaticMeshHardwareScene, actorE
   const { flags } = receiver;
   const candidates = gatherHardwareReceiverLights({ sphere: receiver.sphere, leaves: Array.from(receiver.leaves), specialLit: flags.specialLit,
     useDynamicLights: flags.useDynamicLights,
-    staticPassSkipped: receiver.drawType === staticPassDrawType.value && flags.static && !flags.lightChanged && selectedInstance }, {
+    staticPassSkipped: receiver.drawType === staticPassDrawType.value && flags.static && !flags.lightChanged && selectedInstance, sunLightAdmitted: true }, {
     staticLights: leaf => staticLights.value.get(leaf)!,
     dynamicLights: leaf => leafReached(leaf) ? scene.dynamicByLeaf[leaf]! : null,
   });

@@ -26,7 +26,7 @@ const sunExportIndex = 1;
 function receiverSlots(actorExportIndex: number, reached: (leaf: number) => boolean) {
   const fixture = document.receivers.find(receiver => receiver.actorExportIndex === actorExportIndex)!;
   const sphere = float32FromBytesHex(fixture.receiverSphereBytesHex) as unknown as NativePlane;
-  const candidates = gatherHardwareReceiverLights({ sphere, leaves: fixture.actorLeaves, specialLit: false, useDynamicLights: true, staticPassSkipped: false }, {
+  const candidates = gatherHardwareReceiverLights({ sphere, leaves: fixture.actorLeaves, specialLit: false, useDynamicLights: true, staticPassSkipped: false, sunLightAdmitted: true }, {
     staticLights: leaf => document.staticLeaves[leaf]!.lights.map(lightOf),
     dynamicLights: leaf => reached(leaf) ? dynamicByLeaf[leaf]! : null,
   });
@@ -68,7 +68,7 @@ describe("dynamic light partition 0x1068e1eb (RM-30)", () => {
 
 describe("GatherReceiverLights 0x10687d00 gates on synthetic leaves", () => {
   const { gatherCandidateLimit } = HARDWARE_LIGHTING_ENGINE_CONSTANTS;
-  const plainReceiver: HardwareGatherReceiver = { sphere: [0, 0, 0, 10], leaves: [0], specialLit: false, useDynamicLights: true, staticPassSkipped: false };
+  const plainReceiver: HardwareGatherReceiver = { sphere: [0, 0, 0, 10], leaves: [0], specialLit: false, useDynamicLights: true, staticPassSkipped: false, sunLightAdmitted: true };
   const pointLight = (exportIndex: number, specialLit = false): GatheredHardwareLight => ({ exportIndex, effect: 0, position: [0, 0, 0], radius: 10, specialLit });
   const gatheredExports = (receiver: HardwareGatherReceiver, staticLights: readonly GatheredHardwareLight[], dynamicLights: readonly GatheredHardwareLight[]) =>
     gatherHardwareReceiverLights(receiver, { staticLights: () => staticLights, dynamicLights: () => dynamicLights }).map(light => light.exportIndex);
@@ -80,6 +80,12 @@ describe("GatherReceiverLights 0x10687d00 gates on synthetic leaves", () => {
 
   it("gathers only the dynamic list when the static pass is skipped", () => {
     expect(gatheredExports({ ...plainReceiver, staticPassSkipped: true }, [pointLight(1)], [pointLight(2)])).toEqual([2]);
+  });
+
+  it("drops the effect 19 sun for a DrawType 2 receiver without bSunAffect (0x10688155, RM-49) and keeps points", () => {
+    const sun: GatheredHardwareLight = { exportIndex: 9, effect: 19, position: [1e6, 0, 0], radius: 1, specialLit: false };
+    expect(gatheredExports({ ...plainReceiver, sunLightAdmitted: false }, [pointLight(1)], [sun])).toEqual([1]);
+    expect(gatheredExports(plainReceiver, [pointLight(1)], [sun])).toEqual([1, 9]);
   });
 
   it("stops at the native candidate limit", () => {

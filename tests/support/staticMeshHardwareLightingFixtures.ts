@@ -3,7 +3,7 @@ import type { Direct3dLightRecord, Direct3dLightType } from "../../src/environme
 import type { NativeVector3 } from "../../src/environment/model/lightmapRebuild/lightmapRebuildTypes";
 import type { NativePlane } from "../../src/environment/model/nativePlane";
 import type { TileLevelInfoRecord, TileLightActorRecord } from "../../src/scene/world/lighting/lightmapRebuildActors";
-import type { HardwarePartitionNodes } from "../../src/scene/world/lighting/hardwareDynamicLightLeaves";
+import type { TilePartitionNodes } from "../../src/scene/world/lighting/tileLightingVisibility";
 
 export interface HardwareEngineConstantFixture {
   readonly name: string;
@@ -92,6 +92,7 @@ export interface HardwareReceiverFixture {
   readonly localToWorld: readonly number[];
   readonly receiverSphereBytesHex: string;
   readonly actorLeaves: readonly number[];
+  readonly worldBox: readonly [number, number, number, number, number, number];
   readonly liveReceiverFlags: { readonly max_lights: number };
   readonly stagedFlagBits: number;
 }
@@ -119,7 +120,7 @@ export interface StaticMeshHardwareLightingFixtures {
   readonly staticLeaves: readonly { readonly zone: number; readonly lights: readonly number[] }[];
   readonly lights: readonly TileLightActorRecord[];
   readonly levelInfos: readonly TileLevelInfoRecord[];
-  readonly model: HardwarePartitionNodes;
+  readonly model: TilePartitionNodes;
 }
 
 type FieldRow = readonly [field: string, value: unknown, provenance: string];
@@ -170,7 +171,8 @@ export function readStaticMeshHardwareLightingFixtures(): StaticMeshHardwareLigh
     readonly lights: readonly RawLight[]; readonly levelInfos: readonly RawLevelInfo[]; readonly model: RawModel };
   const lights = raw.lights.map(light => ({ exportIndex: light.exportIndex, object: light.object, actorClass: light.actorClass, fields: lightingFieldsOf(light.fields) }));
   const levelInfos = raw.levelInfos.map(levelInfo => ({ exportIndex: levelInfo.exportIndex, fields: lightingFieldsOf(levelInfo.fields) }));
-  const model: HardwarePartitionNodes = { nodePlane: Float32Array.from(raw.model.nodePlane), nodeFront: Int32Array.from(raw.model.nodeFront),
-    nodeBack: Int32Array.from(raw.model.nodeBack), nodeLeaf: Int32Array.from(raw.model.nodeLeaf), leafCount: raw.model.leafZone.length };
+  const model: TilePartitionNodes = { nodePlane: Float32Array.from(raw.model.nodePlane), nodeFront: Int32Array.from(raw.model.nodeFront),
+    nodeBack: Int32Array.from(raw.model.nodeBack), nodeLeaf: Int32Array.from(raw.model.nodeLeaf), leafCount: raw.model.leafZone.length,
+    leafZone: Uint8Array.from(raw.model.leafZone) };
   return { ...raw, lights, levelInfos, model };
 }

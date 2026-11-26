@@ -57,16 +57,28 @@ export function environmentColour(tables: NativeEnvironmentTables, blend: Native
 }
 
 export const bspAmbientSubLightsUnportedReason = "bsp-ambient-sub-lights-unported";
+export const actorAmbientSubLightBlendUnportedReason = "actor-ambient-sublight-blend-unported";
 export const environmentSubLightCountUnstagedReason = "environment-sub-light-count-unstaged";
 
 export type BspAmbientGapReason = typeof bspAmbientSubLightsUnportedReason | typeof environmentSubLightCountUnstagedReason;
 export type BspAmbientResult = EnvironmentResult<RgbBytes, BspAmbientGapReason>;
+export type ActorAmbientGapReason = typeof actorAmbientSubLightBlendUnportedReason | typeof environmentSubLightCountUnstagedReason;
+export type ActorAmbientResult = EnvironmentResult<RgbBytes, ActorAmbientGapReason>;
 export type SubLightCount = { readonly status: "staged"; readonly count: number } | { readonly status: "unstaged" };
 
-export function bspAmbientColour(tables: NativeEnvironmentTables, blend: NativeEnvironmentBlend, subLightCount: SubLightCount, hour: number): BspAmbientResult {
+function withoutSubLights<Reason extends string>(subLightCount: SubLightCount, subLightReason: Reason, colour: () => EnvironmentResult<RgbBytes>):
+  EnvironmentResult<RgbBytes, Reason | typeof environmentSubLightCountUnstagedReason> {
   if (subLightCount.status === "unstaged") return { status: "unresolved", reason: environmentSubLightCountUnstagedReason };
-  if (subLightCount.count > 0) return { status: "unresolved", reason: bspAmbientSubLightsUnportedReason };
-  return environmentColour(tables, blend, getEnvColorTracedSection, hour);
+  if (subLightCount.count > 0) return { status: "unresolved", reason: subLightReason };
+  return colour();
+}
+
+export function bspAmbientColour(tables: NativeEnvironmentTables, blend: NativeEnvironmentBlend, subLightCount: SubLightCount, hour: number): BspAmbientResult {
+  return withoutSubLights(subLightCount, bspAmbientSubLightsUnportedReason, () => environmentColour(tables, blend, getEnvColorTracedSection, hour));
+}
+
+export function actorAmbientColour(tables: NativeEnvironmentTables, blend: NativeEnvironmentBlend, subLightCount: SubLightCount, hour: number): ActorAmbientResult {
+  return withoutSubLights(subLightCount, actorAmbientSubLightBlendUnportedReason, () => environmentColour(tables, blend, "ActorAmbient", hour));
 }
 
 export function skyLayerColour(tables: NativeEnvironmentTables, blend: NativeEnvironmentBlend, section: SkyLayerColourSection,

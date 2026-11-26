@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fGetHsv } from "../../src/environment/model/fGetHsv";
 import {
-  actorAmbientLight, staticMeshAmbientLight, staticMeshRenderDataAmbient, staticMeshRenderDataAmbientLight, type StaticMeshAmbientInputs,
+  actorAmbientLight, renderDataAmbient, staticMeshAmbientLight, staticMeshRenderDataAmbientLight, type StaticMeshAmbientInputs,
 } from "../../src/environment/model/meshLightingTerms";
 import { readStaticMeshAmbientFixtures } from "../support/staticMeshAmbientFixtures";
 
@@ -50,7 +50,7 @@ describe("static mesh render data ambient (AActor::UpdateRenderData 0x105308e0)"
   it("stores FColor of the componentwise maximum touched-zone AmbientVector plus AmbientGlow, as each RM-20 actor caches", () => {
     for (const fixture of rm20.fixtures) {
       const vectors = fixture.zoneIndices.map(zoneVector);
-      expect(staticMeshRenderDataAmbient(vectors, fixture.ambientGlow)).toEqual(fixture.cachedAmbientBGRA);
+      expect(renderDataAmbient(vectors, fixture.ambientGlow, null)).toEqual({ status: "resolved", value: fixture.cachedAmbientBGRA });
     }
   });
 
@@ -62,15 +62,35 @@ describe("static mesh render data ambient (AActor::UpdateRenderData 0x105308e0)"
   });
 
   it("adds f32(AmbientGlow / 255) to every channel before FColor floors and clamps it", () => {
-    expect(staticMeshRenderDataAmbient([], 0)).toEqual([0, 0, 0, 0]);
-    expect(staticMeshRenderDataAmbient([[0.1, 0.5, 0.2, 1], [0.3, 0.2, 0.1, 1]], 51)).toEqual([102, 178, 127, 0]);
-    expect(staticMeshRenderDataAmbient([[0.9, 0.9, 0.9, 1]], 254)).toEqual([255, 255, 255, 0]);
+    const resolvedAmbient = (value: readonly number[]) => ({ status: "resolved", value });
+    expect(renderDataAmbient([], 0, null)).toEqual(resolvedAmbient([0, 0, 0, 0]));
+    expect(renderDataAmbient([[0.1, 0.5, 0.2, 1], [0.3, 0.2, 0.1, 1]], 51, null)).toEqual(resolvedAmbient([102, 178, 127, 0]));
+    expect(renderDataAmbient([[0.9, 0.9, 0.9, 1]], 254, null)).toEqual(resolvedAmbient([255, 255, 255, 0]));
+  });
+
+  it("takes the AmbientGlow 255 pulse f32(0.25 + 0.2f * sin(Level.TimeSeconds * 8)) from the level time (RM-49 0x10530e13)", () => {
+    const pulse = (levelSeconds: number) => Math.fround(0.25 + Math.fround(0.2) * Math.sin(levelSeconds * 8));
+    const byteOf = (channel: number) => Math.min(255, Math.max(0, Math.floor(Math.fround(channel * 255))));
+    for (const levelSeconds of [0, 0.25, 1.5]) {
+      const expectedChannel = byteOf(Math.fround(0.1 + pulse(levelSeconds)));
+      expect(renderDataAmbient([[0.1, 0.1, 0.1, 1]], 255, levelSeconds)).toEqual({ status: "resolved", value: [expectedChannel, expectedChannel, expectedChannel, 0] });
+    }
+    expect(renderDataAmbient([[0.1, 0.1, 0.1, 1]], 255, 0)).not.toEqual(renderDataAmbient([[0.1, 0.1, 0.1, 1]], 255, 0.2));
+  });
+
+  it("names render-data-glow-pulse-time-unresolved for a glow 255 static mesh that has no level time, instead of drawing the pulse at t = 0", () => {
+    expect(renderDataAmbient([[0.1, 0.1, 0.1, 1]], 255, null)).toEqual({ status: "unresolved", reason: "render-data-glow-pulse-time-unresolved" });
+  });
+
+  it("packs the RM-49 indoor ZoneInfo1 AmbientVector 0.15730469 with glow 0 into 0x00282828 (live-indoor.json cachedAmbient)", () => {
+    const zone = Math.fround(0.15730468928813934);
+    expect(renderDataAmbient([[zone, zone, zone, 0]], 0, 0)).toEqual({ status: "resolved", value: [40, 40, 40, 0] });
   });
 });
 
 describe("actor ambient (0x106ddab6)", () => {
-  it("halves ActorAmbient with alpha 255 and names the gap without bSunAffect", () => {
-    expect(actorAmbientLight([75, 103, 131], true)).toEqual({ status: "resolved", value: [37, 51, 65, 255] });
-    expect(actorAmbientLight([75, 103, 131], false)).toEqual({ status: "unresolved", reason: "actor-unhourly-ambient-unresolved" });
+  it("halves each ActorAmbient byte and packs alpha 255 (RM-49 0xff253341 at hour 0, 0xff4b4b4b at hour 12)", () => {
+    expect(actorAmbientLight([75, 103, 131])).toEqual([37, 51, 65, 255]);
+    expect(actorAmbientLight([150, 150, 150])).toEqual([75, 75, 75, 255]);
   });
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  createHardwareLightCache, refreshHardwareLightCache, selectCachedHardwareLights, selectHardwareLightsFromFreshCache,
+  createHardwareLightCache, refreshHardwareLightCache, retainLiveHardwareLights, selectCachedHardwareLights, selectHardwareLightsFromFreshCache,
 } from "../../src/environment/model/hardwareLightCache";
 import { HARDWARE_LIGHTING_ENGINE_CONSTANTS } from "../../src/environment/model/hardwareLightingEngineConstants";
 
@@ -43,5 +43,19 @@ describe("persistent hardware light cache 0x10686f00 (RM-28, RM-49)", () => {
     const a = lightOf("a", 10), c = lightOf("c", 7);
     const cache = persistentCacheAfter([[0, [a]], [1, [a]], [1.25, [a, c]]]);
     expect(selectedIds(selectCachedHardwareLights(cache, maxLights))).toEqual(["c", "a"]);
+  });
+
+  it("drops a cached light whose identity left the scene and re-scores the retained entries before the next selection (RM-49 receiver.json gates)", () => {
+    const a = lightOf("a", 10), b = lightOf("b", 5);
+    const cache = persistentCacheAfter([[0, [a, b]]]);
+    retainLiveHardwareLights(cache, cached => cached.id === "b" ? null : lightOf(cached.id, 20));
+    refreshHardwareLightCache(cache, [], 0.1);
+    expect(cache.entries.map(entry => [entry.light.id, entry.light.score])).toEqual([["a", 20]]);
+    expect(selectedIds(selectCachedHardwareLights(cache, maxLights))).toEqual(["a"]);
+  });
+
+  it("selects at most min(MaxLights, 8) entries even for a larger MaxLights", () => {
+    const lights = Array.from({ length: 12 }, (_, index) => lightOf(`light${index}`, 100 - index));
+    expect(selectCachedHardwareLights(persistentCacheAfter([[0, lights]]), 255)).toHaveLength(HARDWARE_LIGHTING_ENGINE_CONSTANTS.hardwareSlotLimit.value);
   });
 });
