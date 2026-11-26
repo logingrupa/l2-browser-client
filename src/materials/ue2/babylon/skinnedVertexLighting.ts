@@ -19,7 +19,8 @@ export const skinnedNormalAttributeName = "normal";
 
 const slotCount = SKINNED_ACTOR_LIGHTING_CONSTANTS.direct3dSlotCount.value;
 const names = skinnedLightUniformNames;
-const zeroNormalDirectionLiteral = `vec3(${SKINNED_ACTOR_LIGHTING_CONSTANTS.zeroNormalDirection.value.map(component => component.toFixed(1)).join(", ")})`;
+export const glslWholeNumberVector3Literal = (vector: readonly [number, number, number]) => `vec3(${vector.map(component => component.toFixed(1)).join(", ")})`;
+const zeroNormalDirectionLiteral = glslWholeNumberVector3Literal(SKINNED_ACTOR_LIGHTING_CONSTANTS.zeroNormalDirection.value);
 
 export const skinnedVertexLightingUniforms: readonly string[] = Object.values(skinnedLightUniformNames);
 

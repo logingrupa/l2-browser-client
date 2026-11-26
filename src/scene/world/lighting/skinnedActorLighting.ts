@@ -1,3 +1,4 @@
+import { fixedFunctionActorNormalizeNormalsGap } from "../../../environment/model/fixedFunctionActorLighting";
 import type { RgbaBytes } from "../../../environment/model/nativeColourBytes";
 import type { ActorAmbientResult } from "../../../environment/model/nativeEnvironmentColours";
 import { skinnedActorAmbient, type SkinnedActorAmbientBranch } from "../../../environment/model/skinnedActorAmbient";
@@ -44,7 +45,7 @@ export const skinnedActorLightingGaps = {
   skinNormalSource: "actor-skin-normal-source-unconverted",
   renderDataRevision: "actor-render-data-revision-unported",
   viewportLightingOnly: "actor-viewport-lighting-only-uncaptured",
-  rigidNormalizeNormals: "actor-rigid-normalize-normals-uncaptured",
+  rigidNormalizeNormals: fixedFunctionActorNormalizeNormalsGap,
   rigidVertexDeclaration: "actor-rigid-vertex-declaration-uncaptured",
   rigidStageState: "actor-rigid-stage-state-uncaptured",
   shadowBitmapDraws: "actor-shadow-bitmap-draws-unported",

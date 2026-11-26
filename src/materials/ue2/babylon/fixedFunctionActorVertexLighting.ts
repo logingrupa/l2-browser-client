@@ -1,11 +1,13 @@
 import { Matrix, Vector4 } from "@babylonjs/core/Maths/math.vector";
 import type { ShaderMaterial } from "@babylonjs/core/Materials/shaderMaterial";
 import { direct3dDirectionalLight, direct3dSpotLight } from "../../../environment/model/direct3dLightRecordFill";
-import { fixedFunctionActorGlobalAmbient, fixedFunctionActorLightDiffuse, type FixedFunctionActorLights } from "../../../environment/model/fixedFunctionActorLighting";
+import {
+  FIXED_FUNCTION_ACTOR_LIGHTING_CONSTANTS, fixedFunctionActorGlobalAmbient, fixedFunctionActorLightDiffuse, type FixedFunctionActorLights,
+} from "../../../environment/model/fixedFunctionActorLighting";
 import { SKINNED_ACTOR_LIGHTING_CONSTANTS } from "../../../environment/model/skinnedActorLightingConstants";
 import { sourceFromWorldMatrixColumns } from "../../../world/sourceFrame";
 import { litDiffuseVaryingName } from "./fragmentChain";
-import { skinnedLightUniformNames, skinnedNormalAttributeName } from "./skinnedVertexLighting";
+import { glslWholeNumberVector3Literal, skinnedLightUniformNames, skinnedNormalAttributeName } from "./skinnedVertexLighting";
 
 export const fixedFunctionActorLightUniformNames = {
   diffuse: "ue2FixedLightDiffuse",
@@ -22,6 +24,7 @@ const disabledFixedFunctionSlotType = 0;
 const slotCount = SKINNED_ACTOR_LIGHTING_CONSTANTS.direct3dSlotCount.value;
 const names = fixedFunctionActorLightUniformNames;
 const float4Components = 4;
+const renormalizedZeroNormalLiteral = glslWholeNumberVector3Literal(FIXED_FUNCTION_ACTOR_LIGHTING_CONSTANTS.renormalizedZeroNormalDirection.runtimeDefault);
 
 export const fixedFunctionActorVertexLightingUniforms: readonly string[] = Object.values(fixedFunctionActorLightUniformNames);
 
@@ -45,7 +48,7 @@ export const fixedFunctionActorVertexLightingStatements: readonly string[] = [
   "  float ue2FixedDeterminantSign = sign(dot(ue2FixedLinearColumns[0], ue2FixedCofactor0));",
   `  vec3 ue2FixedNormalSum = ue2FixedDeterminantSign * (mat3(ue2FixedCofactor0, ue2FixedCofactor1, ue2FixedCofactor2) * ${skinnedNormalAttributeName});`,
   "  float ue2FixedNormalLengthSquared = dot(ue2FixedNormalSum, ue2FixedNormalSum);",
-  "  vec3 ue2FixedNormal = ue2FixedNormalLengthSquared == 0.0 ? vec3(0.0) : ue2FixedNormalSum * inversesqrt(ue2FixedNormalLengthSquared);",
+  `  vec3 ue2FixedNormal = ue2FixedNormalLengthSquared == 0.0 ? ${renormalizedZeroNormalLiteral} : ue2FixedNormalSum * inversesqrt(ue2FixedNormalLengthSquared);`,
   "  vec3 ue2FixedDiffuse = vec3(0.0);",
   `  for (int ue2FixedSlot = 0; ue2FixedSlot < ${slotCount}; ue2FixedSlot++) {`,
   `    vec4 ue2FixedCone = ${names.coneType}[ue2FixedSlot];`,

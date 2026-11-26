@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { direct3dDirectionalLight, direct3dLightRecordBytes } from "../../src/environment/model/direct3dLightRecordFill";
-import { fixedFunctionDiffuseSum, inverseTransposeNormal, rowVectorTransform, type LinearRows } from "../../src/environment/model/fixedFunctionVertexLighting";
+import { fixedFunctionPositionalDiffuseSum, inverseTransposeNormal, rowVectorTransform, type LinearRows } from "../../src/environment/model/fixedFunctionVertexLighting";
 import type { NativeVector3 } from "../../src/environment/model/lightmapRebuild/lightmapRebuildTypes";
 import type { NativePlane } from "../../src/environment/model/nativePlane";
 import { HARDWARE_LIGHTING_ENGINE_CONSTANTS } from "../../src/environment/model/hardwareLightingEngineConstants";
@@ -202,7 +202,7 @@ describe("static mesh hardware slots and bake", () => {
     const origin: NativeVector3 = [receiver.localToWorld[12]!, receiver.localToWorld[13]!, receiver.localToWorld[14]!];
     const ambient = document.vertexReference.globalAmbient;
     const lit = document.vertexReference.vertices.map((vertex, index) => {
-      const nativeSum = fixedFunctionDiffuseSum(nativeFresh, rowVectorTransform(rows, origin, vertex.position), inverseTransposeNormal(rows, vertex.normal));
+      const nativeSum = fixedFunctionPositionalDiffuseSum(nativeFresh, rowVectorTransform(rows, origin, vertex.position), inverseTransposeNormal(rows, vertex.normal));
       return [0, 1, 2].map(channel => {
         expect(diffuse[index * 3 + channel]!).toBeCloseTo(nativeSum[channel]!, 6);
         return ambient[channel]! + diffuse[index * 3 + channel]!;

@@ -1,3 +1,4 @@
+import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import type { AssetPackage } from "../package/readAssetPackage";
 
 export const nativeWeightsSourceFile = "native-weights-source.json";
@@ -5,6 +6,8 @@ export const nativeWeightsSourceFile = "native-weights-source.json";
 export const actorSectionKindReasons = {
   unstaged: "actor-section-kind-unstaged",
   unmapped: "actor-section-kind-unmapped",
+  mixed: "actor-section-kind-mixed",
+  sectionless: "actor-section-kind-sectionless",
 } as const;
 
 export type ActorSectionKind =
@@ -18,6 +21,8 @@ const smooth: ActorSectionKind = { kind: "smooth" };
 const rigid: ActorSectionKind = { kind: "rigid" };
 const unstaged: ActorSectionKind = { kind: "unresolved", reason: actorSectionKindReasons.unstaged };
 const unmapped: ActorSectionKind = { kind: "unresolved", reason: actorSectionKindReasons.unmapped };
+const mixed: ActorSectionKind = { kind: "unresolved", reason: actorSectionKindReasons.mixed };
+const sectionless: ActorSectionKind = { kind: "unresolved", reason: actorSectionKindReasons.sectionless };
 const sectionKindsByAsset = new WeakMap<Pick<AssetPackage, "files">, ActorPartSectionKinds>();
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -35,9 +40,9 @@ function sectionCount(part: Record<string, unknown>, field: "softSections" | "ri
 
 function partSectionKind(part: Record<string, unknown>): ActorSectionKind {
   const soft = sectionCount(part, "softSections"), rigidSections = sectionCount(part, "rigidSections");
-  if (soft > 0 && rigidSections === 0) return smooth;
-  if (rigidSections > 0 && soft === 0) return rigid;
-  return unmapped;
+  if (soft > 0 && rigidSections > 0) return mixed;
+  if (soft > 0) return smooth;
+  return rigidSections > 0 ? rigid : sectionless;
 }
 
 function decodeNativeSectionKinds(bytes: Uint8Array): ReadonlyMap<string, ActorSectionKind> {
@@ -61,4 +66,13 @@ export function readNativeSectionKinds(asset: Pick<AssetPackage, "files">): Acto
   const sectionKindOf: ActorPartSectionKinds = partName => kinds === null ? unstaged : kinds.get(partName) ?? unmapped;
   sectionKindsByAsset.set(asset, sectionKindOf);
   return sectionKindOf;
+}
+
+export function readMeshSectionKinds(asset: Pick<AssetPackage, "files">, parts: ReadonlyMap<string, readonly AbstractMesh[]>): (mesh: AbstractMesh) => ActorSectionKind {
+  const sectionKindOfPart = readNativeSectionKinds(asset), partOfMesh = new Map<AbstractMesh, string>();
+  for (const [partName, primitives] of parts) for (const primitive of primitives) partOfMesh.set(primitive, partName);
+  return mesh => {
+    const partName = partOfMesh.get(mesh);
+    return partName === undefined ? unmapped : sectionKindOfPart(partName);
+  };
 }

@@ -4,7 +4,7 @@ import {
   type Direct3dLightRecord,
 } from "../../src/environment/model/direct3dLightRecordFill";
 import {
-  fixedFunctionDiffuseSum, fixedFunctionLightDiffuse, fixedFunctionVertexColour, inverseTransposeNormal, rowVectorTransform, type LinearRows,
+  fixedFunctionPositionalDiffuseSum, fixedFunctionPositionalLightDiffuse, fixedFunctionVertexColour, inverseTransposeNormal, rowVectorTransform, type LinearRows,
 } from "../../src/environment/model/fixedFunctionVertexLighting";
 import type { NativeVector3 } from "../../src/environment/model/lightmapRebuild/lightmapRebuildTypes";
 import type { NativePlane } from "../../src/environment/model/nativePlane";
@@ -33,7 +33,7 @@ function wallVertexColours(records: readonly Direct3dLightRecord[]): NativeVecto
   const rows = linearRows(wallLocalToWorld), offset = translation(wallLocalToWorld);
   const ambient: NativeVector3 = [reference.globalAmbient[0], reference.globalAmbient[1], reference.globalAmbient[2]];
   return reference.vertices.map(vertex => fixedFunctionVertexColour([vertex.color0[0], vertex.color0[1], vertex.color0[2]], ambient,
-    fixedFunctionDiffuseSum(records, rowVectorTransform(rows, offset, vertex.position), inverseTransposeNormal(rows, vertex.normal))));
+    fixedFunctionPositionalDiffuseSum(records, rowVectorTransform(rows, offset, vertex.position), inverseTransposeNormal(rows, vertex.normal))));
 }
 
 function boundRecord(light: (typeof reference.lights)[number]): Direct3dLightRecord {
@@ -88,14 +88,14 @@ describe("D3D9 fixed-function spot factor of the native spot record", () => {
   const distance = pointRecord.range / 4;
 
   it("lights a vertex inside the outer cone like the point light, since Falloff 0 makes the penumbra factor 1", () => {
-    expect(fixedFunctionLightDiffuse(spotRecord, vertexAlong(spotAxis, distance), facingLight(spotAxis)))
-      .toEqual(fixedFunctionLightDiffuse(pointRecord, vertexAlong(spotAxis, distance), facingLight(spotAxis)));
+    expect(fixedFunctionPositionalLightDiffuse(spotRecord, vertexAlong(spotAxis, distance), facingLight(spotAxis)))
+      .toEqual(fixedFunctionPositionalLightDiffuse(pointRecord, vertexAlong(spotAxis, distance), facingLight(spotAxis)));
   });
 
   it("leaves a vertex outside the outer cone of Phi / 2 dark", () => {
     const outsideAxis: NativeVector3 = [Math.sin(Math.PI / 3), 0, -Math.cos(Math.PI / 3)];
-    expect(fixedFunctionLightDiffuse(pointRecord, vertexAlong(outsideAxis, distance), facingLight(outsideAxis))[0]).toBeGreaterThan(0);
-    expect(fixedFunctionLightDiffuse(spotRecord, vertexAlong(outsideAxis, distance), facingLight(outsideAxis))).toEqual([0, 0, 0]);
+    expect(fixedFunctionPositionalLightDiffuse(pointRecord, vertexAlong(outsideAxis, distance), facingLight(outsideAxis))[0]).toBeGreaterThan(0);
+    expect(fixedFunctionPositionalLightDiffuse(spotRecord, vertexAlong(outsideAxis, distance), facingLight(outsideAxis))).toEqual([0, 0, 0]);
   });
 });
 

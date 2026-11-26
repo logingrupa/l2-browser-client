@@ -1,5 +1,5 @@
 import { fillDirect3dLightRecord, halfColourType, type Direct3dLightRecord } from "../../../environment/model/direct3dLightRecordFill";
-import { fixedFunctionDiffuseSum, inverseTransposeNormal, rowVectorTransform, type LinearRows } from "../../../environment/model/fixedFunctionVertexLighting";
+import { fixedFunctionPositionalDiffuseSum, inverseTransposeNormal, rowVectorTransform, type LinearRows } from "../../../environment/model/fixedFunctionVertexLighting";
 import { selectHardwareLightsFromFreshCache } from "../../../environment/model/hardwareLightCache";
 import { isSpotLightEffect, sunLightEffect } from "../../../environment/model/hardwareLightImportance";
 import { HARDWARE_LIGHTING_ENGINE_CONSTANTS } from "../../../environment/model/hardwareLightingEngineConstants";
@@ -121,7 +121,7 @@ export function bakeStaticMeshHardwareLighting(input: StaticMeshHardwareBakeInpu
     const worldNormal = inverseTransposeNormal(rows, vectorAt(input.nativeNormals, vertex));
     if (sunAdmitted) sunNormals.set(worldNormal, vertex * vectorComponents);
     if (records.length > 0) {
-      diffuse.set(fixedFunctionDiffuseSum(records, rowVectorTransform(rows, origin, vectorAt(input.nativePositions, vertex)), worldNormal), vertex * vectorComponents);
+      diffuse.set(fixedFunctionPositionalDiffuseSum(records, rowVectorTransform(rows, origin, vectorAt(input.nativePositions, vertex)), worldNormal), vertex * vectorComponents);
     }
   }
   return resolvedResult({ diffuse, sunNormals });

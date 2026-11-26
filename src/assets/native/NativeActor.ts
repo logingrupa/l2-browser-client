@@ -11,7 +11,7 @@ import { sceneViewFogFor } from "../../scene/world/sceneViewFog";
 import { readRetainedGlbBoneIdentity } from "./nativeGlbBoneIdentity";
 import { readActorModelSlotSourceObjects, type ActorMaterialPrograms } from "./actorMaterialPrograms";
 import { bindSkeletalSlotMaterials, type SkeletalSlotLighting, type SkeletalSlotMaterialBinding } from "./nativeSkeletalMaterials";
-import { actorSectionKindReasons, readNativeSectionKinds, type ActorSectionKind } from "./nativeSectionKinds";
+import { readMeshSectionKinds } from "./nativeSectionKinds";
 import { createSkinnedActorLightingDrive, type SkinnedActorLightingDrive } from "./skinnedActorLightingDrive";
 import { resolveSkinnedActorLightingProfile } from "../../scene/world/lighting/skinnedActorLightingProfile";
 import type { SkinnedActorPose } from "../../scene/world/lighting/skinnedActorLightSlots";
@@ -77,17 +77,6 @@ function gltfPointers(node: TransformNode): readonly string[] {
   return Array.isArray(pointers) ? pointers.filter((pointer): pointer is string => typeof pointer === "string") : [];
 }
 
-const unmappedSection: ActorSectionKind = { kind: "unresolved", reason: actorSectionKindReasons.unmapped };
-
-function partSectionKindOf(asset: AssetPackage, parts: ReadonlyMap<string, readonly AbstractMesh[]>): (mesh: AbstractMesh) => ActorSectionKind {
-  const sectionKindOfPart = readNativeSectionKinds(asset), partOfMesh = new Map<AbstractMesh, string>();
-  for (const [partName, primitives] of parts) for (const primitive of primitives) partOfMesh.set(primitive, partName);
-  return mesh => {
-    const partName = partOfMesh.get(mesh);
-    return partName === undefined ? unmappedSection : sectionKindOfPart(partName);
-  };
-}
-
 async function loadModel(scene: Scene, asset: AssetPackage, parent: TransformNode, materialPrograms: ActorMaterialPrograms, lighting: SkeletalSlotLighting,
   signal: AbortSignal): Promise<NativeModel> {
   const lease = await leaseNativeModelTemplate(scene, asset, signal);
@@ -114,7 +103,7 @@ async function loadModel(scene: Scene, asset: AssetPackage, parent: TransformNod
       parts.set(mesh.name, primitives);
     }
     slotMaterials = await bindSkeletalSlotMaterials(scene, { materials: template.materials, meshes: nodes.meshes }, { lighting,
-      sectionKindOf: partSectionKindOf(asset, parts), loadProgram: loadNativeMaterial, slotSourceObjects: readActorModelSlotSourceObjects(asset), materialPrograms }, signal);
+      sectionKindOf: readMeshSectionKinds(asset, parts), loadProgram: loadNativeMaterial, slotSourceObjects: readActorModelSlotSourceObjects(asset), materialPrograms }, signal);
     signal.throwIfAborted();
     const ownedRoot = root, ownedInstance = instance, ownedSlotMaterials = slotMaterials;
     return { nodes, root, clips, parts, slotMaterials, dispose() { ownedSlotMaterials.dispose(); ownedInstance.dispose(); ownedRoot.dispose(); lease.release(); } };

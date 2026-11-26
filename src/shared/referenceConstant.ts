@@ -12,3 +12,7 @@ export interface ReferenceConstantRow<Value> {
 export function confirmedInterludeConstantRow<Value>(id: string, value: Value, provenance: string): ReferenceConstantRow<Value> {
   return { id, value, provenance, status: "confirmed-interlude", interludeEvidence: provenance, runtimeDefault: value };
 }
+
+export function unresolvedRuntimeDefaultRow<Value>(id: string, runtimeDefault: Value, provenance: string): ReferenceConstantRow<Value> {
+  return { id, value: runtimeDefault, provenance, status: "unknown", interludeEvidence: null, runtimeDefault };
+}

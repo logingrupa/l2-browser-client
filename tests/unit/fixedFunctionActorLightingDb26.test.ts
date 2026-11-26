@@ -6,10 +6,7 @@ import { actorSectionLightingRoute } from "../../src/assets/native/nativeSkeleta
 import {
   direct3dDirectionalLight, direct3dLightRecordBytes, direct3dPointLight, direct3dSpotLight, fillDirect3dDirectionalLightRecord, type Direct3dLightRecord,
 } from "../../src/environment/model/direct3dLightRecordFill";
-import {
-  FIXED_FUNCTION_ACTOR_LIGHTING_CONSTANTS, fixedFunctionActorGlobalAmbient, fixedFunctionActorLightDiffuse, type Direct3dMaterial, type FixedFunctionActorLights,
-} from "../../src/environment/model/fixedFunctionActorLighting";
-import { fixedFunctionDiffuseSum, fixedFunctionVertexColour } from "../../src/environment/model/fixedFunctionVertexLighting";
+import { FIXED_FUNCTION_ACTOR_LIGHTING_CONSTANTS, type Direct3dMaterial, type FixedFunctionActorLights } from "../../src/environment/model/fixedFunctionActorLighting";
 import type { NativeVector3 } from "../../src/environment/model/lightmapRebuild/lightmapRebuildTypes";
 import type { RgbaBytes } from "../../src/environment/model/nativeColourBytes";
 import { nativeDrawLightingStates } from "../../src/environment/model/nativeDrawLightingStates";
@@ -19,6 +16,7 @@ import { createSkinningVertexShaderRegisters, uploadSkinningLightRegisters } fro
 import {
   createFixedFunctionActorLightUniformArrays, writeFixedFunctionActorLightUniformArrays,
 } from "../../src/materials/ue2/babylon/fixedFunctionActorVertexLighting";
+import { fixedFunctionActorShaderDiffuseAtSource } from "../support/fixedFunctionActorShaderEvaluation";
 import { direct3dLightRecordFromBytesHex } from "../support/staticMeshHardwareLightingFixtures";
 import { float32Bits, readRm49Fixtures } from "../support/skinnedActorLightingRm49Fixtures";
 
@@ -92,12 +90,6 @@ function bytesHex(bytes: Uint8Array): string {
   return Buffer.from(bytes).toString("hex");
 }
 
-function referenceVertexColour(lights: FixedFunctionActorLights, worldPosition: NativeVector3, worldNormal: NativeVector3): NativeVector3 {
-  const records = lights.committedSlots.filter((record): record is Direct3dLightRecord => record !== null)
-    .map(record => ({ ...record, diffuse: fixedFunctionActorLightDiffuse(record) }));
-  return fixedFunctionVertexColour([0, 0, 0], fixedFunctionActorGlobalAmbient(lights.ambient), fixedFunctionDiffuseSum(records, worldPosition, worldNormal));
-}
-
 const noonAmbient = (() => {
   const noon = readRm49Fixtures().ambientFixtures.find(fixture => fixture.hour === 12)!;
   const ambient = skinnedActorAmbient(true, { status: "resolved", value: noon.sourceRgb }, [0, 0, 0, 0]);
@@ -134,14 +126,16 @@ describe("DB-26 rigid actor draws (stock 20_20 frame, RTX 4090, MFighter0)", () 
     }
   });
 
-  it("names a part missing from the sidecar and a model without one, and refuses a malformed section list", () => {
+  it("names a part missing from the sidecar, a model without one, a part with both or neither section kinds, and refuses a malformed section list", () => {
     const staged = sources.stagedSectionKinds[0]!;
     const sectionKindOf = readNativeSectionKinds({ files: new Map([[nativeWeightsSourceFile, new TextEncoder().encode(JSON.stringify({ parts: staged.parts }))]]) });
     expect(sectionKindOf("small_shield_m00_sh")).toEqual({ kind: "unresolved", reason: "actor-section-kind-unmapped" });
     expect(readNativeSectionKinds({ files: new Map() })("MFighter_m000_f")).toEqual({ kind: "unresolved", reason: "actor-section-kind-unstaged" });
-    const mixed = { parts: [{ sourceObject: "Fixture.Mixed", softSections: [{ numFaces: 2 }], rigidSections: [{ numFaces: 1 }] }] };
-    expect(readNativeSectionKinds({ files: new Map([[nativeWeightsSourceFile, new TextEncoder().encode(JSON.stringify(mixed))]]) })("Mixed"))
-      .toEqual({ kind: "unresolved", reason: "actor-section-kind-unmapped" });
+    const mixedAndSectionless = { parts: [{ sourceObject: "Fixture.Mixed", softSections: [{ numFaces: 2 }], rigidSections: [{ numFaces: 1 }] },
+      { sourceObject: "Fixture.Sectionless", softSections: [], rigidSections: null }] };
+    const fixtureKindOf = readNativeSectionKinds({ files: new Map([[nativeWeightsSourceFile, new TextEncoder().encode(JSON.stringify(mixedAndSectionless))]]) });
+    expect(fixtureKindOf("Mixed")).toEqual({ kind: "unresolved", reason: "actor-section-kind-mixed" });
+    expect(fixtureKindOf("Sectionless")).toEqual({ kind: "unresolved", reason: "actor-section-kind-sectionless" });
     const malformed = { parts: [{ sourceObject: "Fixture.Broken", softSections: [{ numFaces: "many" }] }] };
     expect(() => readNativeSectionKinds({ files: new Map([[nativeWeightsSourceFile, new TextEncoder().encode(JSON.stringify(malformed))]]) }))
       .toThrow("Native weights source part Fixture.Broken has an invalid softSections list.");
@@ -187,16 +181,16 @@ describe("DB-26 rigid actor draws (stock 20_20 frame, RTX 4090, MFighter0)", () 
       .toThrow("reads 8 committed light slots, not 7");
   });
 
-  it("lights a normal facing the sun to sat(75/255 + 0.450915) and a normal facing away to the ambient alone, alpha 1 from the white material", () => {
+  it("evaluates the rigid shader statements to sat(75/255 + 0.450915) for a normal facing the sun and to the ambient alone facing away, alpha 1 from the white material", () => {
     const towardSun: NativeVector3 = [-sunRecord.direction[0], -sunRecord.direction[1], -sunRecord.direction[2]];
     const length = Math.hypot(...towardSun), unitTowardSun: NativeVector3 = [towardSun[0] / length, towardSun[1] / length, towardSun[2] / length];
     const ambient = Math.fround(75 / 255), sunDiffuse = sunRecord.diffuse[0];
-    referenceVertexColour(worldLights, [0, 0, 0], unitTowardSun).forEach(channel => expect(channel).toBeCloseTo(Math.min(ambient + sunDiffuse, 1), 6));
-    expect(referenceVertexColour(worldLights, [0, 0, 0], [-unitTowardSun[0], -unitTowardSun[1], -unitTowardSun[2]])).toEqual([ambient, ambient, ambient]);
+    fixedFunctionActorShaderDiffuseAtSource(worldLights, [0, 0, 0], unitTowardSun).forEach(channel => expect(channel).toBeCloseTo(Math.min(ambient + sunDiffuse, 1), 6));
+    expect(fixedFunctionActorShaderDiffuseAtSource(worldLights, [0, 0, 0], [-unitTowardSun[0], -unitTowardSun[1], -unitTowardSun[2]])).toEqual([ambient, ambient, ambient]);
     expect(FIXED_FUNCTION_ACTOR_LIGHTING_CONSTANTS.material.value.diffuse[3]).toBe(1);
   });
 
-  it("adds every enabled directional slot where the skin registers keep only the last one", () => {
+  it("evaluates the rigid shader statements adding every enabled directional slot where the skin registers keep only the last one", () => {
     const secondSun: Direct3dLightRecord = { ...sunRecord, direction: [0, 0, -1] };
     const twoSuns: FixedFunctionActorLights = { committedSlots: [sunRecord, secondSun, ...Array<null>(6).fill(null)], ambient: [0, 0, 0, 255] };
     const registers = createSkinningVertexShaderRegisters();
@@ -204,18 +198,18 @@ describe("DB-26 rigid actor draws (stock 20_20 frame, RTX 4090, MFighter0)", () 
     expect(registers.sunDirection.slice(0, 3)).toEqual([0, 0, -1]);
     const normal: NativeVector3 = [0, 0, 1];
     const facing = Math.max(-(sunRecord.direction[2] / Math.hypot(...sunRecord.direction)), 0);
-    expect(referenceVertexColour(twoSuns, [0, 0, 0], normal)[0]).toBeCloseTo(sunRecord.diffuse[0] * (1 + facing), 6);
+    expect(fixedFunctionActorShaderDiffuseAtSource(twoSuns, [0, 0, 0], normal)[0]).toBeCloseTo(sunRecord.diffuse[0] * (1 + facing), 6);
   });
 
-  it("attenuates a point slot with all three D3D terms, drops it past its range and cones a spot slot", () => {
+  it("evaluates the rigid shader statements attenuating a point slot with all three D3D terms, dropping it past its range and coning a spot slot", () => {
     const point: Direct3dLightRecord = { type: direct3dPointLight, diffuse: [1, 1, 1, 1], specular: [0, 0, 0, 0], ambient: [0, 0, 0, 0], position: [0, 0, 10],
       direction: [0, 0, 0], range: 20, falloff: 0, attenuation: [1, 0.1, 0.01], theta: 0, phi: 0 };
-    const lit = (record: Direct3dLightRecord, position: NativeVector3) => referenceVertexColour({ committedSlots: [record, ...Array<null>(7).fill(null)], ambient: [0, 0, 0, 255] },
+    const lit = (record: Direct3dLightRecord, position: NativeVector3) => fixedFunctionActorShaderDiffuseAtSource({ committedSlots: [record, ...Array<null>(7).fill(null)], ambient: [0, 0, 0, 255] },
       position, [0, 0, 1])[0];
-    expect(lit(point, [0, 0, 0])).toBeCloseTo(1 / (1 + 0.1 * 10 + 0.01 * 100), 12);
+    expect(lit(point, [0, 0, 0])).toBeCloseTo(1 / (1 + 0.1 * 10 + 0.01 * 100), 6);
     expect(lit(point, [0, 0, -15])).toBe(0);
     const spot: Direct3dLightRecord = { ...point, type: direct3dSpotLight, direction: [0, 0, -1], theta: 0, phi: Math.PI / 4 };
-    expect(lit(spot, [0, 0, 0])).toBeCloseTo(lit(point, [0, 0, 0]), 12);
+    expect(lit(spot, [0, 0, 0])).toBe(lit(point, [0, 0, 0]));
     expect(lit(spot, [10, 0, 0])).toBe(0);
   });
 
