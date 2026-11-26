@@ -60,7 +60,6 @@ interface ListedFogInfos {
 export const cameraEnvironmentGaps = {
   cameraZoneUnknown: "camera-zone-unknown",
   fogInfoReferencePawnAbsent: "fog-info-reference-pawn-absent",
-  fogInfoListOrderAssumed: "fog-info-list-order-assumed",
   viewZoneCurrentLevelUnported: "fog-view-zone-current-level-unported",
   volumeQueryUnbound: "camera-volume-query-unbound",
   waterVolumeUnlinked: "lighting-water-volume-unlinked",
@@ -140,7 +139,6 @@ export function createCameraEnvironmentEvaluator(transition: CameraFogTransition
       listed.fogInfos = list?.retained ?? noRetainedFogInfos;
       if (hasFogInfos && pawn === null) { gaps.push(cameraEnvironmentGaps.fogInfoReferencePawnAbsent); environment.retainedFogInfos = pawnAbsentRetained; }
       else environment.retainedFogInfos = scene.firstUnresolvedFogInfo ?? listed;
-      if (list?.orderCanChangeResult === true) gaps.push(cameraEnvironmentGaps.fogInfoListOrderAssumed);
       if (viewZone === undefined) return unresolved(FOG_DISABLED);
       const { zone } = viewZone, zoneFog = zone.fog;
       if (zone.unresolvedReason !== null) gaps.push(zone.unresolvedReason);

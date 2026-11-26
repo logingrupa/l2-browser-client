@@ -182,7 +182,8 @@ class LightingActorTests(unittest.TestCase):
                                                  ('bDirectional', None, 'ue-zero'),
                                                  ('bSunAffect', None, 'ue-zero'), ('bDeleteMe', None, 'ue-zero'), ('bLightChanged', None, 'ue-zero'),
                                                  ('bSpecialLit', None, 'ue-zero')])
-        self.assertEqual(field_rows(fog_infos[0]), [('AffectRange', None, 'ue-zero'), ('FogRange1', None, 'ue-zero'), ('Location', None, 'ue-zero')])
+        self.assertEqual(field_rows(fog_infos[0]), [('AffectRange', None, 'ue-zero'), ('FogRange1', None, 'ue-zero'), ('Location', None, 'ue-zero'),
+                                                    ('bStatic', None, 'ue-zero'), ('bDeleteMe', None, 'ue-zero'), ('L2NeedTick', True, 'class-default')])
         self.assertEqual(field_rows(level_infos[0]), [('Brightness', 1.0, 'class-default'), ('PhysicsVolume', None, 'ue-zero')])
         self.assertEqual(lights[0].to_record()['fields'][2], {'field': 'LightBrightness', 'value': 56.0, 'provenance': 'authored',
                                                                'declaringClass': 'Engine.Light'})
@@ -311,7 +312,7 @@ class LightingActorTests(unittest.TestCase):
 class LightingRegistrationTests(unittest.TestCase):
     def test_the_step_kind_and_reasons_are_registered(self):
         self.assertIn(LIGHTING_STEP_NAME, TILE_STEP_NAMES)
-        self.assertEqual(LIGHTING_STEP_ALGORITHM_VERSION, 19)
+        self.assertEqual(LIGHTING_STEP_ALGORITHM_VERSION, 20)
         self.assertIn('lighting', load_tile_manifest_vocabulary().resource_kinds)
         patterns = load_gap_reason_patterns()
         for reason in ('lighting-lightmap-index-invalid:<index>', 'lighting-payload-too-large',

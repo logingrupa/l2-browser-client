@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { skyLayerColour } from "../../src/environment/model/nativeEnvironmentColours";
 import { untracedTransitionFields } from "../../src/environment/model/nativeEnvironmentManager";
 import { environmentFogPresetRange, fogInfoWeight, environmentFogPresetSlot, nativeFogInfoDistance } from "../../src/materials/ue2/model/fog";
-import { cameraEnvironmentGaps, createCameraEnvironmentEvaluator } from "../../src/scene/world/cameraEnvironment";
+import { createCameraEnvironmentEvaluator } from "../../src/scene/world/cameraEnvironment";
 import { createCameraFogTransition } from "../../src/scene/world/cameraFogTransition";
 import type { TileLightingRecords } from "../../src/scene/world/lighting/tileLightingRecords";
 import { buildViewFogScene } from "../../src/scene/world/viewFogScene";
@@ -47,13 +47,12 @@ describe("20_21 local L2FogInfo list at the RM-1 pawn, the RM-1 enabled call", (
     expect(Math.fround(weightOf("20_21.L2FogInfo89").weight)).toBe(weightOf("20_21.L2FogInfo89").weight);
   });
 
-  it("settles on 107,114,97 at 0 to 10000 at hour 12.30 and CR 8, the same in export order and in reverse, with no order gap", () => {
+  it("settles on 107,114,97 at 0 to 10000 at hour 12.30 and CR 8, the same whatever order the records arrive in", () => {
     const reversed = { ...records, fogInfos: [...records.fogInfos].reverse() };
     for (const fogRecords of [records, reversed]) {
       const environment = settledEnvironmentOf(fogRecords);
       expect(environment.fog).toEqual({ enabled: true, source: "local-fog-list", colour: [107 / 255, 114 / 255, 97 / 255], startSourceUnits: 0, endSourceUnits: 10000 });
       expect(environment.route).toBe("local-list");
-      expect(environment.gaps).not.toContain(cameraEnvironmentGaps.fogInfoListOrderAssumed);
     }
   });
 });

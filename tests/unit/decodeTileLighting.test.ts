@@ -104,13 +104,17 @@ describe("decodeTileLighting", () => {
     expect(model.records.fogInfos.map(fogInfo => [fogInfo.exportIndex, fogInfo.unresolvedReason, fogInfo.record?.fogRanges.length])).toEqual([[9236, null, 5]]);
   });
 
+  it("refuses schema 2 records, whose fogInfos carry no levelActorSlot", () => {
+    expect(() => decoded(tileLightingArrays({ ...tileLightingRecordsDocument(), schemaVersion: 2 }))).toThrow(/must be native-tile-lighting-records schema 3/);
+  });
+
   it("counts only the physics volume records whose bL2WaterVolume is true and refuses schema 1 records with their waterVolumes list", () => {
     const records = tileLightingRecordsDocument();
     const twoWaterVolumes = { ...records, physicsVolumes: [...records.physicsVolumes, records.physicsVolumes[0]!] };
     expect(decoded(tileLightingArrays(twoWaterVolumes)).records.waterVolumeCount).toBe(2);
     const withoutPhysicsVolumes = Object.fromEntries(Object.entries(records).filter(([key]) => key !== "physicsVolumes"));
     expect(() => decoded(tileLightingArrays({ ...withoutPhysicsVolumes, schemaVersion: 1, waterVolumes: [{ exportIndex: 8 }] })))
-      .toThrow(/must be native-tile-lighting-records schema 2/);
+      .toThrow(/must be native-tile-lighting-records schema 3/);
     expect(() => decoded(tileLightingArrays(withoutPhysicsVolumes))).toThrow(/need zones, fogInfos and physicsVolumes lists/);
   });
 

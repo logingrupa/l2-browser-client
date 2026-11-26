@@ -14,8 +14,16 @@ interface FogWorkedCaseZoneRecord {
   distanceFog: { field: string; provenance: string; value: unknown }[];
 }
 
+interface FogWorkedCaseFieldRecord {
+  readonly field: string;
+  readonly value: unknown;
+  readonly provenance: string;
+  readonly declaringClass: string | null;
+}
+
 interface FogWorkedCaseTileRecords {
-  readonly fogInfos: { readonly exportIndex: number; readonly object: string; readonly fields: readonly { readonly field: string; readonly value: unknown }[] }[];
+  readonly fogInfos: { readonly exportIndex: number; readonly levelActorSlot: number | null; readonly object: string;
+    readonly fields: readonly FogWorkedCaseFieldRecord[] }[];
   readonly zones: FogWorkedCaseZoneRecord[];
 }
 
@@ -27,10 +35,20 @@ export function fogWorkedCaseTileRecords(tile: FogWorkedCaseTile): FogWorkedCase
   return structuredClone(fixture.tiles[tile]);
 }
 
-export function fogWorkedCaseFogInfoField(tile: FogWorkedCaseTile, exportIndex: number, fieldName: string): unknown {
+export function fogWorkedCaseFogInfoFieldRecord(tile: FogWorkedCaseTile, exportIndex: number, fieldName: string): FogWorkedCaseFieldRecord {
   const field = fixture.tiles[tile].fogInfos.find(fogInfo => fogInfo.exportIndex === exportIndex)?.fields.find(entry => entry.field === fieldName);
   if (field === undefined) throw new Error(`The worked-case fixture has no ${tile} fog info ${exportIndex} field ${fieldName}.`);
-  return structuredClone(field.value);
+  return structuredClone(field);
+}
+
+export function fogWorkedCaseFogInfoField(tile: FogWorkedCaseTile, exportIndex: number, fieldName: string): unknown {
+  return fogWorkedCaseFogInfoFieldRecord(tile, exportIndex, fieldName).value;
+}
+
+export function fogWorkedCaseLevelActorSlot(tile: FogWorkedCaseTile, exportIndex: number): number | null {
+  const fogInfo = fixture.tiles[tile].fogInfos.find(entry => entry.exportIndex === exportIndex);
+  if (fogInfo === undefined) throw new Error(`The worked-case fixture has no ${tile} fog info ${exportIndex}.`);
+  return fogInfo.levelActorSlot;
 }
 
 export function convertedEnvironmentFogRanges(): EnvironmentFogRanges {
@@ -41,7 +59,7 @@ export function convertedEnvironmentFogRanges(): EnvironmentFogRanges {
 }
 
 export function decodedFogWorkedCaseRecords(tileRecords: FogWorkedCaseTileRecords): TileLightingRecords {
-  const document = { schemaVersion: 2, kind: "native-tile-lighting-records", fogInfos: tileRecords.fogInfos, zones: tileRecords.zones, physicsVolumes: [] };
+  const document = { schemaVersion: 3, kind: "native-tile-lighting-records", fogInfos: tileRecords.fogInfos, zones: tileRecords.zones, physicsVolumes: [] };
   return decodeTileLightingRecords(readTileLightingRecordsDocument(new TextEncoder().encode(JSON.stringify(document))));
 }
 

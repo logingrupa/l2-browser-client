@@ -7,7 +7,7 @@ import { decodeTileLighting } from "../../src/scene/world/lighting/decodeTileLig
 import type { TileLightingRecords } from "../../src/scene/world/lighting/tileLightingRecords";
 import { buildViewFogScene, viewClearWithoutFogColourReason, zoneTupleUnstagedReasonPrefix } from "../../src/scene/world/viewFogScene";
 import { emptyPartitionNodes } from "../support/emptyPartitionNodes";
-import { frameInZone } from "../support/fogWorkedCaseFixture";
+import { fogWorkedCaseLevelActorSlot, frameInZone } from "../support/fogWorkedCaseFixture";
 import { fieldRecord, tileLightingArrays, tileLightingModel, tileLightingPayload, tileLightingRecordsDocument } from "../support/tileLightingFixture";
 
 const records = tileLightingModel().records;
@@ -89,7 +89,7 @@ describe("camera environment evaluator", () => {
     expect(pawnAbsent.retainedFogInfos).toEqual({ status: "unresolved", reason: cameraEnvironmentGaps.fogInfoReferencePawnAbsent });
     expect(pawnAbsent.fog).toBe(FOG_UNRESOLVED);
     const unresolvedReason = "lighting-fog-info-unresolved:9237:FogRange3";
-    const withUnresolved = { ...records, fogInfos: [...records.fogInfos, { exportIndex: 9237, record: null, unresolvedReason }] };
+    const withUnresolved = { ...records, fogInfos: [...records.fogInfos, { exportIndex: 9237, levelActorSlot: fogWorkedCaseLevelActorSlot("20_21", 9237), tickFlags: null, record: null, unresolvedReason }] };
     const environment = evaluatorOn(withUnresolved, frameInZone(1))({ referencePawnSourcePosition: fogInfoLocation });
     expect(environment.retainedFogInfos).toEqual({ status: "unresolved", reason: unresolvedReason });
     expect(environment.gaps).toContain(unresolvedReason);

@@ -1,5 +1,5 @@
 import { decodeTileLighting, type TileLightingModel } from "../../src/scene/world/lighting/decodeTileLighting";
-import { fogWorkedCaseFogInfoField } from "./fogWorkedCaseFixture";
+import { fogWorkedCaseFogInfoField, fogWorkedCaseFogInfoFieldRecord, fogWorkedCaseLevelActorSlot } from "./fogWorkedCaseFixture";
 import { goldenTypedPayloadMetadata, writeTypedPayloadFixture, type TypedPayloadFixture, type TypedPayloadFixtureArray } from "./typedPayloadFixture";
 
 export const hourSetSlotCount = 8;
@@ -23,11 +23,13 @@ export function fieldRecord(field: string, value: unknown, provenance = "authore
 const fogInfoField = (field: string, value: unknown, provenance = "authored") => ({ declaringClass: "Engine.L2FogInfo", field, provenance, value });
 
 export function fogInfo9236Record() {
-  return { exportIndex: 9236, object: "20_21.L2FogInfo46", actorClass: "Engine.L2FogInfo", baseClass: "Engine.L2FogInfo", zone: 1, fields: [
+  return { exportIndex: 9236, levelActorSlot: fogWorkedCaseLevelActorSlot("20_21", 9236), object: "20_21.L2FogInfo46", actorClass: "Engine.L2FogInfo",
+    baseClass: "Engine.L2FogInfo", zone: 1, fields: [
     fogInfoField("AffectRange", { Max: 4000, Min: 3000 }),
     ...[2000, 4000, 6000, 8000, 10000].map((maximum, slot) => fogInfoField(`FogRange${slot + 1}`, { Max: maximum, Min: 0 })),
     fogInfoField("TextureDistance", null, "ue-zero"), fogInfoField("Colors", fogWorkedCaseFogInfoField("20_21", 9236, "Colors")), fogInfoField("CloudTexture", null, "ue-zero"),
     fogInfoField("Location", { X: 28491.390625, Y: 110465.5, Z: -1361.5125732421875 }),
+    ...["bStatic", "bDeleteMe", "L2NeedTick"].map(field => fogWorkedCaseFogInfoFieldRecord("20_21", 9236, field)),
   ] };
 }
 
@@ -42,7 +44,7 @@ export function tileLightingRecordsDocument() {
     ambient: [fieldRecord("AmbientBrightness", provenance === "unresolved" ? null : 40, provenance), fieldRecord("AmbientHue", provenance === "unresolved" ? null : 0, provenance),
       fieldRecord("AmbientSaturation", provenance === "unresolved" ? null : 255, provenance)],
     levelInfoFallback: false });
-  return { schemaVersion: 2, kind: "native-tile-lighting-records", lights: [], fogInfos: [fogInfo9236Record()], levelInfos: [], rules: [],
+  return { schemaVersion: 3, kind: "native-tile-lighting-records", lights: [], fogInfos: [fogInfo9236Record()], levelInfos: [], rules: [],
     physicsVolumes: [{ exportIndex: 8, fields: [fieldRecord("bL2WaterVolume", true, "class-default")] }, { exportIndex: 9, fields: [fieldRecord("bL2WaterVolume", null, "ue-zero")] }],
     zones: [zone(0, "unresolved", false), zone(1, "authored", true), zone(2, "authored", false), zone(3, "authored", true, true)] };
 }

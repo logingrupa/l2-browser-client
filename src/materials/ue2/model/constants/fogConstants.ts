@@ -139,9 +139,9 @@ const fogConstantRows = {
   localListOrder: {
     id: "fog.local-list-order",
     value: "view-level-then-resident-levels",
-    provenance: `${fogSelectionAnswer} Q6, fog-manager.json a8268b09: the active level ticks first and the other levels follow in their resident-array order; each AL2FogInfo Tick adds its pointer once (AddUnique 0x104446c0), so the list is the view level's actors, then each other loaded level's, with no repeat. The client takes the view tile first and the other tiles in registration order. assumption: inside a level native ticks in Level Actors slot order (20_21 L2FogInfo84, export 0x2a0a, precedes L2FogInfo85, 0x29f6), RECS lists fogInfos in export order and stages no slot, so the runtime keeps export order and names it only when two contributing actors could blend differently in another order`,
-    status: "unconfirmed",
-    interludeEvidence: null,
+    provenance: `${fogSelectionAnswer} Q6, fog-manager.json a8268b09: the active level ticks first and the other levels follow in their resident-array order; each level walks its Actors array in increasing slot and each AL2FogInfo Tick adds its pointer once (AddUnique 0x104446c0), so the list is the view level's actors in Level Actors slot order, then each other loaded level's, with no repeat. The converter stages each fogInfos record's levelActorSlot (lighting rule fog-info-level-actor-slot) and the client sorts each tile by it, view tile first, then the other tiles in registration order, which stands for the resident array while more than one registered tile names fog-view-zone-current-level-unported; an actor the Actors array does not list never ticks, and the client keeps only actors whose staged bStatic, bDeleteMe and, in the view tile, L2NeedTick let the level tick reach them. live-20_21.json 57b01d5e registers the 0x58 20_21 actors in that order (L2FogInfo84, export 0x2a0a, slot 0x1072 before L2FogInfo85, 0x29f6, slot 0x1073)`,
+    status: "confirmed-interlude",
+    interludeEvidence: "Engine.dll 4dd2f63c AL2FogInfo::Tick 0x10444d10, AddUnique 0x104446c0",
     runtimeDefault: "view-level-then-resident-levels",
   },
   localListRetention: {

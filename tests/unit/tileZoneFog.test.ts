@@ -27,7 +27,8 @@ describe("decoded L2FogInfo of 20_21 export 9236", () => {
   it("names an unresolved field or colour times that do not increase instead of decoding them", () => {
     const record = fogInfo9236Record();
     record.fields = record.fields.map(field => field.field === "FogRange3" ? { ...field, provenance: "unresolved", value: null } : field);
-    expect(decodeFogInfos([record])[0]).toEqual({ exportIndex: 9236, record: null, unresolvedReason: "lighting-fog-info-unresolved:9236:FogRange3" });
+    expect(decodeFogInfos([record])[0]).toEqual({ exportIndex: 9236, levelActorSlot: record.levelActorSlot, tickFlags: null, record: null,
+      unresolvedReason: "lighting-fog-info-unresolved:9236:FogRange3" });
     const repeated = fogInfo9236Record();
     repeated.fields = repeated.fields.map(field => field.field === "Colors" ? { ...field, value: [(field.value as unknown[])[1], (field.value as unknown[])[1]] } : field);
     expect(decodeFogInfos([repeated])[0]!.unresolvedReason).toBe("lighting-fog-info-colour-times-not-increasing:9236");
@@ -44,10 +45,21 @@ describe("decoded L2FogInfo of 20_21 export 9236", () => {
   it("refuses a field list entry without a provenance and a Location that is not X, Y, Z", () => {
     const record = fogInfo9236Record();
     expect(() => decodeFogInfos([{ ...record, fields: [...record.fields, { field: "Location", value: null }] }]))
-      .toThrow("lighting records: fogInfos[0].fields[10] is not a field record with field, provenance and value.");
+      .toThrow("lighting records: fogInfos[0].fields[13] is not a field record with field, provenance and value.");
     expect(() => decodeFogInfos([{ ...record, fields: record.fields.map(field => field.field === "Location" ? { ...field, value: { X: 1, Y: 2 } } : field) }]))
       .toThrow("lighting records: fogInfos[0].Location is not an X, Y, Z location.");
     expect(() => decodeFogInfos([{ exportIndex: 9236 }])).toThrow("lighting records: fogInfos[0] has no exportIndex and fields list.");
+  });
+
+  it("refuses a fog info without a levelActorSlot, a slot that is not null or a non-negative integer, and two fog infos on one slot", () => {
+    const record = fogInfo9236Record();
+    const withoutSlot = Object.fromEntries(Object.entries(record).filter(([key]) => key !== "levelActorSlot"));
+    expect(() => decodeFogInfos([withoutSlot])).toThrow("lighting records: fogInfos[0] has no levelActorSlot.");
+    for (const levelActorSlot of [-1, 1.5, "4290"]) {
+      expect(() => decodeFogInfos([{ ...record, levelActorSlot }])).toThrow("lighting records: fogInfos[0] levelActorSlot must be null or a non-negative integer.");
+    }
+    expect(decodeFogInfos([{ ...record, levelActorSlot: null }])[0]!.levelActorSlot).toBeNull();
+    expect(() => decodeFogInfos([record, { ...record, exportIndex: 9237 }])).toThrow("lighting records: two fogInfos share a levelActorSlot.");
   });
 });
 
@@ -56,7 +68,6 @@ interface ListedFogInfos {
   readonly colourBytes: readonly number[];
   readonly startSourceUnits: number;
   readonly endSourceUnits: number;
-  readonly orderCanChangeResult: boolean;
 }
 
 function fogInfoColourAtHour(colours: readonly FogInfoColourKey[], hour: number): readonly number[] {
@@ -71,7 +82,7 @@ function listOf(fogInfos: readonly L2FogInfoRecord[], hour: number, terrainClipR
   const result = createLocalFogListEvaluator(fogInfos).evaluate(referencePosition, hour,
     { preset, fogInfoRangeSlot: fogInfoRangeSlot({ terrainClipRange, keepMinFrameRate, netLogin: FOG_CONSTANTS.netLogin.runtimeDefault }) });
   return { retained: result.retained.map(entry => ({ fogInfo: entry.fogInfo, weight: entry.weight })), colourBytes: [result.colourBgra[2], result.colourBgra[1], result.colourBgra[0]],
-    startSourceUnits: result.startSourceUnits, endSourceUnits: result.endSourceUnits, orderCanChangeResult: result.orderCanChangeResult };
+    startSourceUnits: result.startSourceUnits, endSourceUnits: result.endSourceUnits };
 }
 
 describe("L2FogInfo selection by the Q12 answer", () => {
@@ -79,7 +90,7 @@ describe("L2FogInfo selection by the Q12 answer", () => {
     expect(environmentFogPresetRange(convertedEnvironmentFogRanges(), environmentFogPresetSlot(4, false))).toEqual({ slot: 0, startSourceUnits: 2048, endSourceUnits: 8192 });
     expect(ENVIRONMENT_ENGINE_CONSTANTS.fogBaselineColour.value).toEqual([127, 127, 127, 255]);
     expect(listOf([fogInfo], 5.5, 4, atDistance(3500))).toEqual({ retained: [{ fogInfo, weight: 0.5 }], colourBytes: [107, 112, 108], startSourceUnits: 1024,
-      endSourceUnits: 5096, orderCanChangeResult: false });
+      endSourceUnits: 5096 });
   });
 
   it("selects FogRange1 below CR 5, FogRange2 from 5, FogRange5 from 8 and on NaN, on each side of a boundary, and FogRange1 under Lower Detail", () => {
@@ -128,33 +139,24 @@ describe("L2FogInfo selection by the Q12 answer", () => {
 
   it("blends each actor in list order over the earlier result without normalising", () => {
     const near: L2FogInfoRecord = { ...fogInfo, affectRange: { min: 10000, max: 20000 } };
-    expect(listOf([near, near], 6, 4, atDistance(0))).toMatchObject({ colourBytes: [107, 114, 97], startSourceUnits: 0, endSourceUnits: 2000, orderCanChangeResult: false });
-  });
-
-  it("names the export-order assumption only when two contributing actors could blend differently in another order", () => {
-    const partial: L2FogInfoRecord = { ...fogInfo, affectRange: { min: 3000, max: 4000 } };
-    expect(listOf([partial, partial], 6, 4, atDistance(3500)).orderCanChangeResult).toBe(true);
-    const fullOtherRange: L2FogInfoRecord = { ...fogInfo, affectRange: { min: 5000, max: 6000 }, fogRanges: fogInfo.fogRanges.map(range => ({ ...range, max: range.max + 1 })) };
-    expect(listOf([partial, fullOtherRange], 6, 4, atDistance(3500)).orderCanChangeResult).toBe(true);
-    const fullSameTarget: L2FogInfoRecord = { ...fogInfo, affectRange: { min: 5000, max: 6000 } };
-    expect(listOf([partial, fullSameTarget], 6, 4, atDistance(3500)).orderCanChangeResult).toBe(false);
+    expect(listOf([near, near], 6, 4, atDistance(0))).toMatchObject({ colourBytes: [107, 114, 97], startSourceUnits: 0, endSourceUnits: 2000 });
   });
 
   it("keeps an actor beyond AffectRange.Max inside TextureDistance at weight 0, so the list blends the grey preset instead of emptying", () => {
-    expect(listOf([fogInfo], 6, 8, atDistance(5000))).toEqual({ retained: [], colourBytes: [127, 127, 127], startSourceUnits: 8192, endSourceUnits: 20480,
-      orderCanChangeResult: false });
+    expect(listOf([fogInfo], 6, 8, atDistance(5000))).toEqual({ retained: [], colourBytes: [127, 127, 127], startSourceUnits: 8192, endSourceUnits: 20480 });
     const textured: L2FogInfoRecord = { ...fogInfo, textureDistance: 6000 };
     expect(listOf([textured], 6, 8, atDistance(5000))).toEqual({ retained: [{ fogInfo: textured, weight: 0 }], colourBytes: [127, 127, 127], startSourceUnits: 8192,
-      endSourceUnits: 20480, orderCanChangeResult: false });
+      endSourceUnits: 20480 });
   });
 
-  it("holds the RM-4 rows, the RM-17 shared-sky route and the RM-18 table fog curve, and keeps the list order as a named open row", () => {
+  it("holds the RM-4 rows, the RM-17 shared-sky route, the RM-18 table fog curve and the DB-25 Q6 list order by Level Actors slot", () => {
     expect(FOG_CONSTANTS.terrainClipRange).toMatchObject({ status: "confirmed-interlude", runtimeDefault: 8 });
     expect(FOG_CONSTANTS.fadeReferencePosition).toMatchObject({ status: "confirmed-interlude", runtimeDefault: "possessed-pawn-location" });
     expect(FOG_CONSTANTS.localListProducer).toMatchObject({ status: "confirmed-interlude", runtimeDefault: "al2foginfo-tick-add-unique" });
     expect(FOG_CONSTANTS.localListRetention).toMatchObject({ status: "confirmed-interlude", interludeEvidence: "Engine.dll 0x106560f0" });
-    expect(FOG_CONSTANTS.localListOrder).toMatchObject({ status: "unconfirmed", runtimeDefault: "view-level-then-resident-levels" });
-    expect(FOG_CONSTANTS.localListOrder.provenance).toMatch(/Q6, fog-manager.json a8268b09: .* assumption: inside a level native ticks in Level Actors slot order/);
+    expect(FOG_CONSTANTS.localListOrder).toMatchObject({ status: "confirmed-interlude", runtimeDefault: "view-level-then-resident-levels" });
+    expect(FOG_CONSTANTS.localListOrder.provenance).toMatch(/Q6, fog-manager.json a8268b09: .* Level Actors slot order/);
+    expect(FOG_CONSTANTS.localListOrder.provenance).not.toMatch(/assumption/);
     expect(FOG_CONSTANTS.skySceneRoute).toMatchObject({ status: "confirmed-interlude", runtimeDefault: "inherit-level" });
     expect(FOG_CONSTANTS.viewportActorEnableFlag).toMatchObject({ id: "fog.viewport-actor-enable-flag", status: "unconfirmed", runtimeDefault: true });
     expect(FOG_CONSTANTS.viewportActorEnableFlag.provenance).toMatch(/^assumption:.*\+0x5ac & 0x80000/);

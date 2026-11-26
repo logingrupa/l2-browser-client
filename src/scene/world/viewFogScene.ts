@@ -1,6 +1,7 @@
 import type { FogState } from "../../materials/ue2/model/fog";
 import type { FogColourBytes, L2FogInfoRecord, WeightedFogInfo } from "../../shared/fogInfoHourlyColours";
 import type { EmptyListZone, ZoneFogTarget } from "./cameraFogTransition";
+import type { DecodedFogInfo, FogInfoTickFlags } from "./lighting/tileFogInfoRecords";
 import type { TileLightingRecords, TileLightingZone } from "./lighting/tileLightingRecords";
 import type { TileLightingVisibility } from "./lighting/tileLightingVisibility";
 import { createLocalFogListEvaluator, type LocalFogListEvaluator } from "./viewFogLocalList";
@@ -91,12 +92,23 @@ function viewFogZoneOf(zone: TileLightingZone): ViewFogZone {
   return built;
 }
 
+type TickedFogInfo = DecodedFogInfo & { readonly levelActorSlot: number };
+
+function ticksInLevelRole(tickFlags: FogInfoTickFlags, role: ViewFogTileRole): boolean {
+  return !tickFlags.isStatic && !tickFlags.deleteMe && (role !== "view-tile" || tickFlags.needTick);
+}
+
+function tickedFogInfosInLevelActorSlotOrder(fogInfos: readonly DecodedFogInfo[], role: ViewFogTileRole): TickedFogInfo[] {
+  return fogInfos.filter((fogInfo): fogInfo is TickedFogInfo => fogInfo.levelActorSlot !== null && (fogInfo.tickFlags === null || ticksInLevelRole(fogInfo.tickFlags, role)))
+    .sort((first, second) => first.levelActorSlot - second.levelActorSlot);
+}
+
 export function buildViewFogScene(tiles: readonly ViewFogTileRegistration[]): ViewFogScene {
   const viewTile = tiles.find(tile => tile.role === "view-tile") ?? null;
   const tickOrder = viewTile === null ? tiles : [viewTile, ...tiles.filter(tile => tile !== viewTile)];
   const listed = new Set<L2FogInfoRecord>(), resolved: L2FogInfoRecord[] = [], listOrder: ViewFogListedActor[] = [], unresolvedFogInfoReasons: string[] = [];
   for (const tile of tickOrder) {
-    for (const fogInfo of tile.records.fogInfos) {
+    for (const fogInfo of tickedFogInfosInLevelActorSlotOrder(tile.records.fogInfos, tile.role)) {
       const record = fogInfo.record;
       if (record === null) { if (fogInfo.unresolvedReason !== null) unresolvedFogInfoReasons.push(fogInfo.unresolvedReason); continue; }
       if (listed.has(record)) continue;

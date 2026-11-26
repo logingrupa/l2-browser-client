@@ -18,7 +18,8 @@ LEVEL_BRIGHTNESS_FIELD = 'Brightness'
 LEVEL_PHYSICS_VOLUME_FIELD = 'PhysicsVolume'
 LOCATION_FIELD = 'Location'
 LIGHT_ACTOR_FIELDS = (LOCATION_FIELD, 'Rotation', 'bStatic', 'bDynamicLight', 'bDirectional', 'bSunAffect', 'bDeleteMe', 'bLightChanged', 'bSpecialLit')
-FOG_INFO_ACTOR_FIELDS = (LOCATION_FIELD,)
+FOG_INFO_TICK_FLAG_FIELDS = ('bStatic', 'bDeleteMe', 'L2NeedTick')
+FOG_INFO_ACTOR_FIELDS = (LOCATION_FIELD, *FOG_INFO_TICK_FLAG_FIELDS)
 PHYSICS_VOLUME_FOG_ROUTE_FIELDS = ('bDistanceFog', 'DistanceFogColor', 'DistanceFogStart', 'DistanceFogEnd', 'bUseDistanceFogColor', 'bL2WaterVolume')
 PHYSICS_VOLUME_SELECTION_FIELDS = (LOCATION_FIELD, 'Priority', 'bDeleteMe', 'Brush', 'bCollideActors', 'bBlockNonZeroExtentTraces', 'CollisionRadius',
                                    'CollisionHeight')

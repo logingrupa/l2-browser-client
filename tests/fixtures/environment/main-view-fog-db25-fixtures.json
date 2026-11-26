@@ -451,5 +451,449 @@
     "20_21.L2FogInfo52"
    ]
   }
- ]
+ ],
+ "levelActorSlots": {
+  "20_21": [
+   {
+    "actor": "20_21.L2FogInfo83",
+    "slot": 4072,
+    "exportIndex": 10720
+   },
+   {
+    "actor": "20_21.L2FogInfo84",
+    "slot": 4210,
+    "exportIndex": 10762
+   },
+   {
+    "actor": "20_21.L2FogInfo85",
+    "slot": 4211,
+    "exportIndex": 10742
+   },
+   {
+    "actor": "20_21.L2FogInfo86",
+    "slot": 4212,
+    "exportIndex": 10743
+   },
+   {
+    "actor": "20_21.L2FogInfo87",
+    "slot": 4213,
+    "exportIndex": 10744
+   },
+   {
+    "actor": "20_21.L2FogInfo88",
+    "slot": 4214,
+    "exportIndex": 10745
+   },
+   {
+    "actor": "20_21.L2FogInfo89",
+    "slot": 4215,
+    "exportIndex": 10746
+   },
+   {
+    "actor": "20_21.L2FogInfo90",
+    "slot": 4216,
+    "exportIndex": 10747
+   },
+   {
+    "actor": "20_21.L2FogInfo91",
+    "slot": 4217,
+    "exportIndex": 10721
+   },
+   {
+    "actor": "20_21.L2FogInfo93",
+    "slot": 4218,
+    "exportIndex": 10722
+   },
+   {
+    "actor": "20_21.L2FogInfo94",
+    "slot": 4219,
+    "exportIndex": 10723
+   },
+   {
+    "actor": "20_21.L2FogInfo95",
+    "slot": 4220,
+    "exportIndex": 10724
+   },
+   {
+    "actor": "20_21.L2FogInfo96",
+    "slot": 4221,
+    "exportIndex": 10725
+   },
+   {
+    "actor": "20_21.L2FogInfo97",
+    "slot": 4222,
+    "exportIndex": 10726
+   },
+   {
+    "actor": "20_21.L2FogInfo98",
+    "slot": 4223,
+    "exportIndex": 10756
+   },
+   {
+    "actor": "20_21.L2FogInfo99",
+    "slot": 4224,
+    "exportIndex": 10757
+   },
+   {
+    "actor": "20_21.L2FogInfo100",
+    "slot": 4225,
+    "exportIndex": 10719
+   },
+   {
+    "actor": "20_21.L2FogInfo101",
+    "slot": 4226,
+    "exportIndex": 10758
+   },
+   {
+    "actor": "20_21.L2FogInfo102",
+    "slot": 4227,
+    "exportIndex": 10759
+   },
+   {
+    "actor": "20_21.L2FogInfo103",
+    "slot": 4228,
+    "exportIndex": 10760
+   },
+   {
+    "actor": "20_21.L2FogInfo104",
+    "slot": 4229,
+    "exportIndex": 10748
+   },
+   {
+    "actor": "20_21.L2FogInfo105",
+    "slot": 4230,
+    "exportIndex": 10761
+   },
+   {
+    "actor": "20_21.L2FogInfo106",
+    "slot": 4231,
+    "exportIndex": 10734
+   },
+   {
+    "actor": "20_21.L2FogInfo107",
+    "slot": 4232,
+    "exportIndex": 10735
+   },
+   {
+    "actor": "20_21.L2FogInfo108",
+    "slot": 4233,
+    "exportIndex": 10736
+   },
+   {
+    "actor": "20_21.L2FogInfo109",
+    "slot": 4234,
+    "exportIndex": 10737
+   },
+   {
+    "actor": "20_21.L2FogInfo110",
+    "slot": 4235,
+    "exportIndex": 10738
+   },
+   {
+    "actor": "20_21.L2FogInfo111",
+    "slot": 4236,
+    "exportIndex": 10739
+   },
+   {
+    "actor": "20_21.L2FogInfo112",
+    "slot": 4237,
+    "exportIndex": 10740
+   },
+   {
+    "actor": "20_21.L2FogInfo113",
+    "slot": 4238,
+    "exportIndex": 10741
+   },
+   {
+    "actor": "20_21.L2FogInfo114",
+    "slot": 4239,
+    "exportIndex": 10727
+   },
+   {
+    "actor": "20_21.L2FogInfo115",
+    "slot": 4240,
+    "exportIndex": 10728
+   },
+   {
+    "actor": "20_21.L2FogInfo116",
+    "slot": 4241,
+    "exportIndex": 10729
+   },
+   {
+    "actor": "20_21.L2FogInfo117",
+    "slot": 4242,
+    "exportIndex": 10730
+   },
+   {
+    "actor": "20_21.L2FogInfo118",
+    "slot": 4243,
+    "exportIndex": 10731
+   },
+   {
+    "actor": "20_21.L2FogInfo119",
+    "slot": 4244,
+    "exportIndex": 10732
+   },
+   {
+    "actor": "20_21.L2FogInfo120",
+    "slot": 4245,
+    "exportIndex": 10733
+   },
+   {
+    "actor": "20_21.L2FogInfo121",
+    "slot": 4246,
+    "exportIndex": 10749
+   },
+   {
+    "actor": "20_21.L2FogInfo122",
+    "slot": 4247,
+    "exportIndex": 10750
+   },
+   {
+    "actor": "20_21.L2FogInfo123",
+    "slot": 4248,
+    "exportIndex": 10751
+   },
+   {
+    "actor": "20_21.L2FogInfo124",
+    "slot": 4249,
+    "exportIndex": 10752
+   },
+   {
+    "actor": "20_21.L2FogInfo125",
+    "slot": 4250,
+    "exportIndex": 10753
+   },
+   {
+    "actor": "20_21.L2FogInfo126",
+    "slot": 4251,
+    "exportIndex": 10754
+   },
+   {
+    "actor": "20_21.L2FogInfo127",
+    "slot": 4252,
+    "exportIndex": 10755
+   },
+   {
+    "actor": "20_21.L2FogInfo128",
+    "slot": 4253,
+    "exportIndex": 9275
+   },
+   {
+    "actor": "20_21.L2FogInfo129",
+    "slot": 4254,
+    "exportIndex": 9274
+   },
+   {
+    "actor": "20_21.L2FogInfo130",
+    "slot": 4255,
+    "exportIndex": 9273
+   },
+   {
+    "actor": "20_21.L2FogInfo131",
+    "slot": 4256,
+    "exportIndex": 9272
+   },
+   {
+    "actor": "20_21.L2FogInfo132",
+    "slot": 4257,
+    "exportIndex": 9271
+   },
+   {
+    "actor": "20_21.L2FogInfo133",
+    "slot": 4258,
+    "exportIndex": 9270
+   },
+   {
+    "actor": "20_21.L2FogInfo134",
+    "slot": 4259,
+    "exportIndex": 9269
+   },
+   {
+    "actor": "20_21.L2FogInfo135",
+    "slot": 4260,
+    "exportIndex": 9268
+   },
+   {
+    "actor": "20_21.L2FogInfo136",
+    "slot": 4261,
+    "exportIndex": 9267
+   },
+   {
+    "actor": "20_21.L2FogInfo137",
+    "slot": 4262,
+    "exportIndex": 9266
+   },
+   {
+    "actor": "20_21.L2FogInfo138",
+    "slot": 4263,
+    "exportIndex": 9265
+   },
+   {
+    "actor": "20_21.L2FogInfo139",
+    "slot": 4264,
+    "exportIndex": 9264
+   },
+   {
+    "actor": "20_21.L2FogInfo140",
+    "slot": 4265,
+    "exportIndex": 9263
+   },
+   {
+    "actor": "20_21.L2FogInfo141",
+    "slot": 4266,
+    "exportIndex": 9262
+   },
+   {
+    "actor": "20_21.L2FogInfo142",
+    "slot": 4267,
+    "exportIndex": 9261
+   },
+   {
+    "actor": "20_21.L2FogInfo143",
+    "slot": 4268,
+    "exportIndex": 9260
+   },
+   {
+    "actor": "20_21.L2FogInfo144",
+    "slot": 4269,
+    "exportIndex": 9259
+   },
+   {
+    "actor": "20_21.L2FogInfo145",
+    "slot": 4270,
+    "exportIndex": 9258
+   },
+   {
+    "actor": "20_21.L2FogInfo146",
+    "slot": 4271,
+    "exportIndex": 9257
+   },
+   {
+    "actor": "20_21.L2FogInfo147",
+    "slot": 4272,
+    "exportIndex": 9256
+   },
+   {
+    "actor": "20_21.L2FogInfo148",
+    "slot": 4273,
+    "exportIndex": 9255
+   },
+   {
+    "actor": "20_21.L2FogInfo149",
+    "slot": 4274,
+    "exportIndex": 9254
+   },
+   {
+    "actor": "20_21.L2FogInfo150",
+    "slot": 4275,
+    "exportIndex": 9253
+   },
+   {
+    "actor": "20_21.L2FogInfo151",
+    "slot": 4276,
+    "exportIndex": 9252
+   },
+   {
+    "actor": "20_21.L2FogInfo152",
+    "slot": 4277,
+    "exportIndex": 9251
+   },
+   {
+    "actor": "20_21.L2FogInfo153",
+    "slot": 4278,
+    "exportIndex": 9250
+   },
+   {
+    "actor": "20_21.L2FogInfo154",
+    "slot": 4279,
+    "exportIndex": 9249
+   },
+   {
+    "actor": "20_21.L2FogInfo155",
+    "slot": 4280,
+    "exportIndex": 9248
+   },
+   {
+    "actor": "20_21.L2FogInfo156",
+    "slot": 4281,
+    "exportIndex": 9247
+   },
+   {
+    "actor": "20_21.L2FogInfo157",
+    "slot": 4282,
+    "exportIndex": 9246
+   },
+   {
+    "actor": "20_21.L2FogInfo158",
+    "slot": 4283,
+    "exportIndex": 9245
+   },
+   {
+    "actor": "20_21.L2FogInfo159",
+    "slot": 4284,
+    "exportIndex": 9244
+   },
+   {
+    "actor": "20_21.L2FogInfo160",
+    "slot": 4285,
+    "exportIndex": 9243
+   },
+   {
+    "actor": "20_21.L2FogInfo161",
+    "slot": 4286,
+    "exportIndex": 9242
+   },
+   {
+    "actor": "20_21.L2FogInfo162",
+    "slot": 4287,
+    "exportIndex": 9241
+   },
+   {
+    "actor": "20_21.L2FogInfo44",
+    "slot": 4288,
+    "exportIndex": 9240
+   },
+   {
+    "actor": "20_21.L2FogInfo45",
+    "slot": 4289,
+    "exportIndex": 9239
+   },
+   {
+    "actor": "20_21.L2FogInfo46",
+    "slot": 4290,
+    "exportIndex": 9236
+   },
+   {
+    "actor": "20_21.L2FogInfo47",
+    "slot": 4291,
+    "exportIndex": 9237
+   },
+   {
+    "actor": "20_21.L2FogInfo48",
+    "slot": 4292,
+    "exportIndex": 9276
+   },
+   {
+    "actor": "20_21.L2FogInfo49",
+    "slot": 4293,
+    "exportIndex": 9277
+   },
+   {
+    "actor": "20_21.L2FogInfo50",
+    "slot": 4294,
+    "exportIndex": 9278
+   },
+   {
+    "actor": "20_21.L2FogInfo51",
+    "slot": 4295,
+    "exportIndex": 9279
+   },
+   {
+    "actor": "20_21.L2FogInfo52",
+    "slot": 4296,
+    "exportIndex": 9238
+   }
+  ]
+ }
 }
