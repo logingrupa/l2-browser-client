@@ -1,18 +1,9 @@
-import { rotatorSineFromTable, type RotatorUnits } from "../../../shared/math/rotator";
+import { sineTableCosine, sineTableSine, type RotatorUnits } from "../../../shared/math/rotator";
 import type { NativeVector3 } from "./lightmapRebuildTypes";
 
 type CoordinateAxes = readonly [xAxis: NativeVector3, yAxis: NativeVector3, zAxis: NativeVector3];
 
-const quarterTurnUnits = 0x4000;
 const unitCoordinatesXAxis: NativeVector3 = [1, 0, 0];
-
-export function sineTableSine(angle: number): number {
-  return rotatorSineFromTable(angle | 0);
-}
-
-export function sineTableCosine(angle: number): number {
-  return rotatorSineFromTable((angle + quarterTurnUnits) | 0);
-}
 
 function transformVectorByAxes(vector: NativeVector3, axes: CoordinateAxes): NativeVector3 {
   const projectOnto = (axis: NativeVector3) => Math.fround((vector[0] * axis[0] + vector[1] * axis[1]) + vector[2] * axis[2]);

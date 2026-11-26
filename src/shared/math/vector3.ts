@@ -1,3 +1,5 @@
+import { confirmedInterludeConstantRow } from "../referenceConstant";
+
 export interface Vector3 {
   readonly x: number;
   readonly y: number;
@@ -56,4 +58,31 @@ export function float32Scaled(vector: Vector3, scale: number): Vector3 {
 
 export function float32VectorSize(vector: Vector3): number {
   return Math.fround(Math.sqrt(vector.x * vector.x + vector.y * vector.y + vector.z * vector.z));
+}
+
+const coreVectorHelpers = "RM-8 sprite-direction-rm8 vector-helpers.json 8622fd15 with Ghidra core-0x1014e070.c c74391120 and core-0x1010cb20.c cf1bd289";
+
+export const VECTOR_NORMAL_CONSTANTS = {
+  minimumSquaredLength: confirmedInterludeConstantRow("vector.normal-minimum-squared-length", 1e-8,
+    `DB-10 environment-transition-db10/celestial/celestial-part.json: Core.dll 9462f87a constant 0x101cdf50 (file offset 843600, bytes 3a8c30e28e79453e); ${coreVectorHelpers}: FVector::Normalize 0x1010cb44 and FVector::SafeNormal 0x1014e094 fcom the float32 squared length against it`),
+} as const;
+
+function float32SquaredLength({ x, y, z }: Vector3): number {
+  return Math.fround((x * x + y * y) + z * z);
+}
+
+function float32ScaledByInverse(vector: Vector3, inverse: number): Vector3 {
+  return { x: Math.fround(inverse * vector.x), y: Math.fround(inverse * vector.y), z: Math.fround(inverse * vector.z) };
+}
+
+export function float32SafeNormal(vector: Vector3): Vector3 {
+  const squaredLength = float32SquaredLength(vector);
+  if (squaredLength < VECTOR_NORMAL_CONSTANTS.minimumSquaredLength.value) return { x: 0, y: 0, z: 0 };
+  return float32ScaledByInverse(vector, Math.fround(1 / Math.fround(Math.sqrt(squaredLength))));
+}
+
+export function float32NormalizeVector(vector: Vector3): Vector3 {
+  const squaredLength = float32SquaredLength(vector);
+  if (!(squaredLength >= VECTOR_NORMAL_CONSTANTS.minimumSquaredLength.value)) return vector;
+  return float32ScaledByInverse(vector, Math.fround(1 / Math.sqrt(squaredLength)));
 }

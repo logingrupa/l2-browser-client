@@ -1,4 +1,5 @@
-import type { ReferenceConstantRow } from "../referenceConstant";
+import { confirmedInterludeConstantRow, type ReferenceConstantRow } from "../referenceConstant";
+import { truncateToInt32 } from "./x87IntegerConversion";
 import type { Vector3 } from "./vector3";
 
 export interface RotatorUnits {
@@ -106,4 +107,44 @@ export function sineOfRadiansFromTable(radians: number): number {
 
 export function cosineOfRadiansFromTable(radians: number): number {
   return rotatorSineFromTable(rotatorUnitsPerQuarterTurn - Math.trunc(radians * rotatorUnitsPerTurn / -radiansPerTurn));
+}
+
+const vectorRotationClaimAudit = "DB-10 environment-transition-sun-moon.json da75b320 claim audit C-rotator-quantization (0x1014d5d8 fmul 65535.0 then fdiv 2*pi, correcting the 32768/pi in claims[25])";
+
+export const VECTOR_ROTATION_CONSTANTS = {
+  unitsPerTurn: confirmedInterludeConstantRow("rotator.vector-rotation-units-per-turn", 65535,
+    `${vectorRotationClaimAudit}; Core.dll 9462f87a constant 0x101d5e50 (file offset 876112, bytes 00000000e0ffef40); FVector::Rotation 0x1014d5d8 and 0x1014d619 fmul after appAtan2`),
+  radiansPerTurn: confirmedInterludeConstantRow("rotator.vector-rotation-radians-per-turn", 6.283185307179586,
+    `${vectorRotationClaimAudit}; Core.dll 9462f87a constant 0x101cdf90 (file offset 843664, bytes 182d4454fb211940); FVector::Rotation 0x1014d5de and 0x1014d622 fdiv before _ftol2`),
+} as const;
+
+export function sineTableSine(rotatorUnits: number): number {
+  return rotatorSineFromTable(rotatorUnits | 0);
+}
+
+export function sineTableCosine(rotatorUnits: number): number {
+  return rotatorSineFromTable((rotatorUnits + rotatorUnitsPerQuarterTurn) | 0);
+}
+
+export function rotateAngleAxis(vector: Vector3, rotatorUnits: number, axis: Vector3): Vector3 {
+  const sine = sineTableSine(rotatorUnits), cosine = sineTableCosine(rotatorUnits);
+  const productXY = Math.fround(axis.y * axis.x), productYZ = Math.fround(axis.z * axis.y), productXZ = Math.fround(axis.z * axis.x);
+  const sineX = Math.fround(axis.x * sine), sineY = Math.fround(axis.y * sine), sineZ = Math.fround(axis.z * sine);
+  const oneMinusCosine = Math.fround(1 - cosine);
+  const squareX = Math.fround(axis.x * axis.x), squareY = Math.fround(axis.y * axis.y), squareZ = Math.fround(axis.z * axis.z);
+  const { x, y, z } = vector;
+  return {
+    x: Math.fround(((squareX * oneMinusCosine + cosine) * x + (oneMinusCosine * productXY - sineZ) * y) + (oneMinusCosine * productXZ + sineY) * z),
+    y: Math.fround(((squareY * oneMinusCosine + cosine) * y + (oneMinusCosine * productXY + sineZ) * x) + (oneMinusCosine * productYZ - sineX) * z),
+    z: Math.fround(((oneMinusCosine * productYZ + sineX) * y + (oneMinusCosine * productXZ - sineY) * x) + (squareZ * oneMinusCosine + cosine) * z),
+  };
+}
+
+function radiansToVectorRotationUnits(radians: number): number {
+  return truncateToInt32((radians * VECTOR_ROTATION_CONSTANTS.unitsPerTurn.value) / VECTOR_ROTATION_CONSTANTS.radiansPerTurn.value) | 0;
+}
+
+export function vectorRotationUnits({ x, y, z }: Vector3): RotatorUnits {
+  const horizontalLength = Math.sqrt(x * x + y * y);
+  return { pitch: radiansToVectorRotationUnits(Math.atan2(z, horizontalLength)), yaw: radiansToVectorRotationUnits(Math.atan2(y, x)), roll: 0 };
 }

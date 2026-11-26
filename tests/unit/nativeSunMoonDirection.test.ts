@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { celestialBodyAtHour, moonAngles, sunAngles } from "../../src/environment/model/nativeSunMoonDirection";
+import { moonAngles, sunAngles } from "../../src/environment/model/nativeSunMoonDirection";
 
 const radiansPerSunHour = 0.17453292519943295;
 const radiansPerMoonHour = 0.5235987755982988;
@@ -29,11 +29,5 @@ describe("GetMoonModifierInfo 0x105144e0", () => {
 
   it.each([0, 6.5, 23.5])("uses h * pi / 6 - pi / 2 at hour %s", hour => {
     expect(moonAngles(hour, 180).theta).toBe(Math.fround(Math.fround(hour) * radiansPerMoonHour - quarterTurn));
-  });
-});
-
-describe("direction helper 0x10514560 body choice", () => {
-  it.each([[5.5, "moon"], [6, "sun"], [23.5, "sun"], [24, "moon"], [0, "moon"]])("at hour %s uses the %s", (hour, body) => {
-    expect(celestialBodyAtHour(hour)).toBe(body);
   });
 });

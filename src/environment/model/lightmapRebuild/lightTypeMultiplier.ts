@@ -1,7 +1,7 @@
+import { sineTableSine } from "../../../shared/math/rotator";
 import { truncateToInt64LowDword } from "../../../shared/math/x87IntegerConversion";
 import { DYNAMIC_LIGHT_CONSTANTS } from "./dynamicLightEngineConstants";
 import { requireByte, resolvedResult, type LightmapRebuildResult } from "./lightmapRebuildTypes";
-import { sineTableSine } from "./rotatorVector";
 
 export type UnportedLightTypeReason = `bsp-rebuild-light-type-unported:${number}`;
 

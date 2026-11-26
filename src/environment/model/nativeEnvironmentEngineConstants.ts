@@ -39,8 +39,6 @@ export const ENVIRONMENT_ENGINE_CONSTANTS = {
     `${engineConstant("0x10891850", 5835856)} 5.0, ${engineConstant("0x10854ba0", 5586848)} 6.0, ${engineConstant("0x108ac9b0", 5946800)} pi/18, ${engineConstant("0x10854b80", 5586816)} pi/2, fld1 at 0x10514475, ${engineConstant("0x108ac9ac", 5946796)} -pi float32; GetSunModifierInfo 0x10514420`),
   moonTheta: confirmedInterludeConstantRow("environment.moon-theta", { hiddenStart: 7, hiddenEnd: 23, origin: 0, radiansPerHour: 0.5235987755982988, quarterTurn: 1.5707963267948966, belowHorizon: -3.1415927410125732 },
     `${engineConstant("0x10891840", 5835840)} 7.0, ${engineConstant("0x108ac9cc", 5946828)} 23.0 float32, ${engineConstant("0x10854b60", 5586784)} 0.0, ${engineConstant("0x1089fe10", 5894672)} pi/6, pi/2 at 0x10854b80, -pi at 0x108ac9ac; GetMoonModifierInfo 0x105144e0 sends h == 23 to the formula; ${transitionReport} claim C-angles: fcom 7.0 then 23.0f with test 0x41/jnp keeps -pi only for [7,23) and gives theta 10.471975326538086 at h = 23, correcting the DB-4 inclusive upper bound`),
-  celestialBodyHours: confirmedInterludeConstantRow("environment.celestial-body-hours", { sunStart: 6, sunEnd: 24 },
-    `${dayNightReport}; blind derivation of the direction helper 0x10514560: fcom 6.0 at 0x1051457a and 24.0 float32 at 0x10514587 choose the sun for 6 <= h < 24, else the moon`),
   hsvBrightness: confirmedInterludeConstantRow("environment.hsv-brightness", { scale: 1.399999976158142, numerator: 0.699999988079071, bias: 0.009999999776482582 },
     `${engineConstant("0x108d9120", 6128928)}, ${engineConstant("0x108bc680", 6011520)} and ${engineConstant("0x108b57f0", 5983216)}; FGetHSV 0x1073e690`),
   byteMaximum: confirmedInterludeConstantRow("environment.byte-maximum", 255,

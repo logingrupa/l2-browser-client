@@ -6,9 +6,7 @@ export interface CelestialAngles {
   readonly zeroedThirdOutput: 0;
 }
 
-export type CelestialBody = "sun" | "moon";
-
-const { sunTheta, moonTheta, celestialBodyHours, degreesToRadians, hoursPerDay } = ENVIRONMENT_ENGINE_CONSTANTS;
+const { sunTheta, moonTheta, degreesToRadians, hoursPerDay } = ENVIRONMENT_ENGINE_CONSTANTS;
 
 function phiRadians(phiDegrees: number): number {
   return Math.fround(Math.fround(phiDegrees) * degreesToRadians.value);
@@ -33,9 +31,4 @@ export function sunAngles(hour: number, phiDegrees: number): CelestialAngles {
 
 export function moonAngles(hour: number, phiDegrees: number): CelestialAngles {
   return { theta: moonThetaAtHour(Math.fround(hour)), phi: phiRadians(phiDegrees), zeroedThirdOutput: 0 };
-}
-
-export function celestialBodyAtHour(hour: number): CelestialBody {
-  const fractionalHour = Math.fround(hour);
-  return celestialBodyHours.value.sunStart <= fractionalHour && fractionalHour < celestialBodyHours.value.sunEnd ? "sun" : "moon";
 }

@@ -2,6 +2,7 @@ import type { Scene } from "@babylonjs/core/scene";
 import type { Node } from "@babylonjs/core/node";
 import { Matrix } from "@babylonjs/core/Maths/math.vector";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
+import { vectorRotationUnits } from "../../shared/math/rotator";
 import { sourcePositionToWorld, worldPositionToSource } from "../../world/sourceFrame";
 
 export type NativeFlamePosition = readonly [number, number, number];
@@ -72,9 +73,9 @@ export function evaluateNativeFlameBillboard(actorLocation: NativeFlamePosition,
   validatePosition(actorLocation); validatePosition(viewportActorLocation);
   const directionNative = actorLocation.map((value, axis) => Math.fround(viewportActorLocation[axis]! - value)) as [number, number, number];
   requireValue(directionNative.every(Number.isFinite), "direction exceeds the finite binary32 model.");
-  const [directionX, directionY] = directionNative;
+  const [directionX, directionY, directionZ] = directionNative;
   if (directionX === 0 && directionY === 0) return null;
-  const yawInteger = Math.trunc(Math.atan2(directionY, directionX) * 65535 / (2 * Math.PI));
+  const yawInteger = vectorRotationUnits({ x: directionX, y: directionY, z: directionZ }).yaw;
   const billboardYaw = yawInteger + 16384;
   const sineIndex = (billboardYaw >> 2) & 16383;
   const sine = (index: number) => Math.fround(Math.sin((2 * index) * Math.PI * (1 / 16384)));
