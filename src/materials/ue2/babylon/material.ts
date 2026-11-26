@@ -32,7 +32,7 @@ export { particleFragmentChain, type ParticleFragmentChain } from "./particleFra
 export { selectTextureFrame } from "../model/textureFrames";
 export type { LightmapLighting, MaterialLighting, VertexLighting } from "../model/lighting";
 export { hardwareLightDiffuseAttributeName, hardwareSunNormalAttributeName, instanceColourAttributeName } from "./fragmentChain";
-export { FOG_DISABLED, type CameraZoneFogRecord, type FogRangeRecord, type FogState } from "../model/fog";
+export { FOG_DISABLED, type CameraZoneFogRecord, type FogState } from "../model/fog";
 export { loadNativeMaterial, type LoadedNativeMaterial } from "./loadNativeMaterial";
 
 export interface HardwareSunUniforms {

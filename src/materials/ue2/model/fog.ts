@@ -4,7 +4,7 @@ import type { FogColourBytes, FogRangeBounds, FogSourcePosition } from "../../..
 
 export type FogSourceName = "volume" | "local-fog-list" | "terrain-zone-environment" | "camera-zone";
 
-export interface FogRangeRecord {
+interface FogRangeRecord {
   readonly colourBytes: FogColourBytes;
   readonly startSourceUnits: number;
   readonly endSourceUnits: number;
