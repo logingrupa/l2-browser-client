@@ -21,7 +21,7 @@ export function rebuildLightActor(actorClass: string, values: Readonly<Record<st
 }
 
 export function rebuildZone(zoneIndex: number, ambient: Readonly<Record<string, number>>): RebuildZoneAmbient {
-  return { zoneIndex, ambient: authoredFields(ambient), levelInfoFallback: false };
+  return { zoneIndex, ambient: authoredFields(ambient) };
 }
 
 export const pointLightFields = { bDeleteMe: false, LightEffect: 0, LightType: 1, bTimeLight: false, LightPeriod: 32, LightPhase: 0, LightHue: 0, LightSaturation: 255,

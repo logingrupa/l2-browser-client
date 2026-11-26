@@ -44,8 +44,7 @@ export function tileLightingRecordsDocument() {
       fieldRecord("DistanceFogEnd", provenance === "unresolved" ? null : 20000, provenance)],
     sunAffect: fieldRecord("bSunAffect", provenance === "unresolved" ? null : true, provenance === "unresolved" ? provenance : "class-default"),
     ambient: [fieldRecord("AmbientBrightness", provenance === "unresolved" ? null : 40, provenance), fieldRecord("AmbientHue", provenance === "unresolved" ? null : 0, provenance),
-      fieldRecord("AmbientSaturation", provenance === "unresolved" ? null : 255, provenance)],
-    levelInfoFallback: false });
+      fieldRecord("AmbientSaturation", provenance === "unresolved" ? null : 255, provenance)] });
   return { schemaVersion: 4, kind: "native-tile-lighting-records", lights: [], fogInfos: [fogInfo9236Record()], levelInfos: [], rules: [],
     physicsVolumes: [physicsVolumeRecord(8, "20_21.WaterVolume8"), physicsVolumeRecord(9, "20_21.PhysicsVolume9", { bDistanceFog: null, bL2WaterVolume: null })],
     spawnedDefaultPhysicsVolume: spawnedDefaultPhysicsVolumeRecord(),

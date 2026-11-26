@@ -67,7 +67,11 @@ export function threeRoomVisibilityPayload(arrays: readonly TypedPayloadFixtureA
   return writeTypedPayloadFixture(arrays, goldenTypedPayloadMetadata);
 }
 
-export function threeRoomVisibilityModel(): BspVisibilityModel {
-  const payload = threeRoomVisibilityPayload();
+export function threeRoomVisibilityArraysWith(name: string, values: readonly number[]): TypedPayloadFixtureArray[] {
+  return threeRoomVisibilityArrays().map(array => array.name === name ? { ...array, values: [...values] } : array);
+}
+
+export function threeRoomVisibilityModel(arrays: readonly TypedPayloadFixtureArray[] = threeRoomVisibilityArrays()): BspVisibilityModel {
+  const payload = threeRoomVisibilityPayload(arrays);
   return decodeBspVisibility(payload.assetRecord, payload.payloadBytes);
 }

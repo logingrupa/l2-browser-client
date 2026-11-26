@@ -7,7 +7,7 @@ OUTDOOR_ZONE_INDEX = 0
 NO_ZONE_ACTOR_REFERENCE = 0
 SUN_AFFECT_FIELD = 'bSunAffect'
 TAG_FIELD = 'Tag'
-AMBIENT_FIELDS = ('AmbientVector', 'AmbientBrightness', 'AmbientHue', 'AmbientSaturation')
+AMBIENT_FIELDS = ('AmbientBrightness', 'AmbientHue', 'AmbientSaturation')
 ZONE_FOG_FIELDS = ('bDistanceFog', 'bTerrainZone', 'bClearToFogColor', 'DistanceFogColor', 'DistanceFogStart', 'DistanceFogEnd', 'DistanceFogBlendTime')
 SKY_ZONE_CLASS = 'Engine.SkyZoneInfo'
 ZONE_CLASS_OUTDOOR_BIT = 1
@@ -26,7 +26,6 @@ class LevelZone(NamedTuple):
     outdoor: bool
     sky: bool
     unresolved: bool
-    level_info_fallback: bool
     tag: ActorField
 
     @property
@@ -37,8 +36,7 @@ class LevelZone(NamedTuple):
         return {'zoneIndex': self.zone_index, 'actor': self.actor, 'actorClass': self.actor_class, 'connectivity': self.connectivity,
                 'visibility': self.visibility, 'sunAffect': self.sun_affect.to_record(),
                 'ambient': [field.to_record() for field in self.ambient], 'distanceFog': [field.to_record() for field in self.distance_fog],
-                'outdoor': self.outdoor, 'sky': self.sky, 'unresolved': self.unresolved, 'levelInfoFallback': self.level_info_fallback,
-                'tag': self.tag.to_record()}
+                'outdoor': self.outdoor, 'sky': self.sky, 'unresolved': self.unresolved, 'tag': self.tag.to_record()}
 
 
 def zone_actor_export(package, zone_actor_reference):
@@ -66,7 +64,7 @@ def read_level_zone(package, zone_index, zone, class_defaults, class_chains, lev
     sun_affect, ambient, distance_fog, tag = fields[0], tuple(fields[1:1 + len(AMBIENT_FIELDS)]), tuple(fields[1 + len(AMBIENT_FIELDS):-1]), fields[-1]
     return LevelZone(zone_index, actor, actor_class, connectivity, visibility, sun_affect, ambient, distance_fog,
                      zone_index == OUTDOOR_ZONE_INDEX or sun_affect.value is True, class_resolved and is_sky_zone_class(class_chains, actor_class),
-                     sun_affect.provenance == UNRESOLVED_PROVENANCE or (export is not None and not class_resolved), level_info_fallback, tag)
+                     sun_affect.provenance == UNRESOLVED_PROVENANCE or (export is not None and not class_resolved), tag)
 
 
 def read_level_zones(package, level, class_defaults, class_chains):

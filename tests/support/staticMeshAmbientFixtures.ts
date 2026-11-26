@@ -61,7 +61,6 @@ export function staticMeshAmbientFixtureOf(document: StaticMeshAmbientFixtureDoc
 
 export function zoneFieldRecords(zone: StaticMeshAmbientZoneFixture) {
   const field = (name: string, value: unknown) => ({ field: name, value, provenance: "authored", declaringClass: "Engine.ZoneInfo" });
-  return { zoneIndex: zone.zoneIndex, levelInfoFallback: false, distanceFog: [], sunAffect: field("bSunAffect", zone.sunAffect),
-    ambient: [field("AmbientVector", null), field("AmbientBrightness", zone.ambientBrightness), field("AmbientHue", zone.ambientHue),
-      field("AmbientSaturation", zone.ambientSaturation)] };
+  return { zoneIndex: zone.zoneIndex, distanceFog: [], sunAffect: field("bSunAffect", zone.sunAffect),
+    ambient: [field("AmbientBrightness", zone.ambientBrightness), field("AmbientHue", zone.ambientHue), field("AmbientSaturation", zone.ambientSaturation)] };
 }

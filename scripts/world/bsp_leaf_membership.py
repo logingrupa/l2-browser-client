@@ -32,7 +32,7 @@ def leaf_for_point(model, point):
         return PointLeaf(INDEX_NONE, 0)
     node = model.nodes[ROOT_NODE_INDEX]
     while True:
-        side = BACK_SIDE if f32(plane_dot(node.plane, point)) < 0 else FRONT_SIDE
+        side = FRONT_SIDE if f32(plane_dot(node.plane, point)) >= 0 else BACK_SIDE
         child = node.i_front if side == FRONT_SIDE else node.i_back
         if child == INDEX_NONE:
             return PointLeaf(node.i_leaf[side], node.i_zone[side])

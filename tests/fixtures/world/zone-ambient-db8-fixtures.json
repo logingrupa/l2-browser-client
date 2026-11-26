@@ -1,0 +1,118 @@
+{
+ "schemaVersion": 1,
+ "kind": "zone-ambient-db8-fixtures",
+ "source": {
+  "delivery": "rea-in/20261113-roadmap/zone-binding-db8",
+  "manifestSha256": "60c0633fb8fce34147c5c9b03e3d2ffdf31b79fd078083d0a717d67f104d5eaa",
+  "zipSha256": "45d54c0947bd8ede82db2b88f512de412cd91bef25d76a2dc57d8b9c5f9f151d",
+  "file": "fields/ambient-native-fixtures.json",
+  "fileSha256": "72d9662ae988c97bb39a4e0adc6d7b747e3dc26333b39439d57d2dd8b9cfe8f8",
+  "lightmapAmbientFunctionAddress": "0x10675390",
+  "zoneActorFunction": "ULevel::GetZoneActor",
+  "zoneActorFunctionAddress": "0x10377910"
+ },
+ "fixtures": [
+  {
+   "hue": 0,
+   "saturation": 255,
+   "brightness": 10,
+   "controlWord": "0x7f",
+   "ambientVector": [
+    0.15730468928813934,
+    0.15730468928813934,
+    0.15730468928813934
+   ],
+   "bspBaseBgra": [
+    20,
+    20,
+    20,
+    127
+   ]
+  },
+  {
+   "hue": 0,
+   "saturation": 255,
+   "brightness": 50,
+   "controlWord": "0x7f",
+   "ambientVector": [
+    0.35988688468933105,
+    0.35988688468933105,
+    0.35988688468933105
+   ],
+   "bspBaseBgra": [
+    45,
+    45,
+    45,
+    127
+   ]
+  },
+  {
+   "hue": 0,
+   "saturation": 255,
+   "brightness": 10,
+   "controlWord": "0x27f",
+   "ambientVector": [
+    0.15730468928813934,
+    0.15730468928813934,
+    0.15730468928813934
+   ],
+   "bspBaseBgra": [
+    20,
+    20,
+    20,
+    127
+   ]
+  },
+  {
+   "hue": 0,
+   "saturation": 255,
+   "brightness": 50,
+   "controlWord": "0x27f",
+   "ambientVector": [
+    0.35988685488700867,
+    0.35988685488700867,
+    0.35988685488700867
+   ],
+   "bspBaseBgra": [
+    45,
+    45,
+    45,
+    127
+   ]
+  },
+  {
+   "hue": 0,
+   "saturation": 255,
+   "brightness": 10,
+   "controlWord": "0x37f",
+   "ambientVector": [
+    0.15730468928813934,
+    0.15730468928813934,
+    0.15730468928813934
+   ],
+   "bspBaseBgra": [
+    20,
+    20,
+    20,
+    127
+   ]
+  },
+  {
+   "hue": 0,
+   "saturation": 255,
+   "brightness": 50,
+   "controlWord": "0x37f",
+   "ambientVector": [
+    0.35988685488700867,
+    0.35988685488700867,
+    0.35988685488700867
+   ],
+   "bspBaseBgra": [
+    45,
+    45,
+    45,
+    127
+   ]
+  }
+ ]
+}

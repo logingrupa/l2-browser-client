@@ -18,7 +18,7 @@ export function nodePlaneDot(model: BspNodeArrays, node: number, point: Vector3)
 
 export function locateZone(model: BspNodeArrays, point: Vector3): ZoneLocation {
   for (let node = 0; ;) {
-    const side = Math.fround(nodePlaneDot(model, node, point)) < 0 ? backSide : frontSide;
+    const side = Math.fround(nodePlaneDot(model, node, point)) >= 0 ? frontSide : backSide;
     const child = side === frontSide ? model.nodeFront[node]! : model.nodeBack[node]!;
     if (child === indexNone) return { leaf: model.nodeLeaf[node * sidesPerNode + side]!, zone: model.nodeZone[node * sidesPerNode + side]! };
     node = child;
