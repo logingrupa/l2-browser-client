@@ -65,6 +65,7 @@ function brushVolume(brush: BrushFixture): CollisionVolume {
     transformProvenance: { location: authored, rotation: authored, drawScale: authored, drawScale3D: authored, prePivot: authored },
     water: true, priority: 0, gravity: null, terminalVelocity: null,
     physicsFieldProvenance: { water: authored, priority: authored, gravity: "unresolved", terminalVelocity: "unresolved" }, rootOutside: brush.rootOutside,
+    traceFlags: { collideActors: null, blockZeroExtentTraces: null, worldGeometry: null },
     nodes: brush.nodes.map(node => ({ plane: node.localPlaneF32.map(floatOfWord) as unknown as CollisionVolume["nodes"][number]["plane"], front: node.front,
       back: node.back, nodeFlags: node.nodeFlags, polygon: new Float32Array(node.numVertices * 3) })) };
 }

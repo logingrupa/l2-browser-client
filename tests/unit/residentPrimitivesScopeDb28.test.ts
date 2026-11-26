@@ -4,7 +4,7 @@ import { createCollisionWorld, terrainTraceSlidingTerrainGap, type CollisionWorl
 import { decodeNativeTileCollision, decodeNativeTileCollisionCell } from "../../src/scene/world/movement/core/decodeNativeTileCollision";
 import { residentPrimitives, type ResidentPrimitive, type ResidentTraceCoverage } from "../../src/scene/world/movement/core/residentPrimitives";
 import { collisionTileArrays, committedMovementRules, mixedChunkArrays, wallTreeArrays } from "../fixtures/movement/movementCollisionFixtures";
-import { readCollisionFixturePayload } from "../support/nativeTileCollisionFixture";
+import { fixtureTreeNodeCount, readCollisionFixturePayload } from "../support/nativeTileCollisionFixture";
 import { float32BitsOf, float32OfBits } from "../support/db27Fixtures";
 import { db28Movement } from "../support/db28Fixtures";
 
@@ -73,10 +73,12 @@ describe("DB-28 walk across X 32768: trace coverage by level (movement.json)", (
   });
 
   it("decodes a draw-rejected author-slot static into the tile's cross-tile statics and traces it with its author level's scope", () => {
-    const placementArrays = mixedChunkArrays().filter(array => array.name.startsWith("SMSH.") || array.name.startsWith("PLAC."));
-    const tileArrays = [...collisionTileArrays(wallTreeArrays()).filter(array => !array.name.startsWith("SMSH.") && !array.name.startsWith("PLAC.")), ...placementArrays];
+    const isCrossTileStaticArray = (name: string) => ["SMSH.", "PLAC.", "TREE."].some(group => name.startsWith(group));
+    const placementArrays = mixedChunkArrays().filter(array => isCrossTileStaticArray(array.name));
+    const tileArrays = [...collisionTileArrays(wallTreeArrays()).filter(array => !isCrossTileStaticArray(array.name)), ...placementArrays];
     const authorTile = decodeNativeTileCollision(readCollisionFixturePayload(tileArrays), attachedTileId);
     expect(authorTile.crossTileStatics.placements.map(placement => placement.exportIndex)).toEqual([512, 513]);
+    expect(authorTile.crossTileStatics.placements.map(placement => placement.collisionTree?.nodeCount ?? null)).toEqual([fixtureTreeNodeCount, null]);
     const scoped = createCollisionWorld();
     for (const tileId of [mainTileId, attachedTileId]) {
       const { cell } = partsByTileId.get(tileId)!;

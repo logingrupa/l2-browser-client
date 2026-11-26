@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { CollisionWorldError } from "../../src/scene/world/movement/core/collisionWorld";
 import { decodeNativeTileCollision, decodeNativeTileCollisionCell } from "../../src/scene/world/movement/core/decodeNativeTileCollision";
 import {
-  collisionChunkFixtureArrays, collisionTileFixtureArrays, float32Words, readCollisionFixturePayload, replaceFixtureArray,
+  collisionChunkFixtureArrays, collisionTileFixtureArrays, fixtureTreeAssetSha256, fixtureTreeNodeCount, float32Words, readCollisionFixturePayload, replaceFixtureArray,
+  treeAssetSha256Bytes,
 } from "../support/nativeTileCollisionFixture";
 import type { TypedPayloadFixtureArray } from "../support/typedPayloadFixture";
 
@@ -15,6 +16,7 @@ const replaceFixtureArrays = (arrays: readonly TypedPayloadFixtureArray[], repla
   Object.entries(replacements).reduce((replaced, [name, values]) => replaceFixtureArray(replaced, name, values), [...arrays]);
 const volumeNodeArrays = ["VOLS.planes", "VOLS.front", "VOLS.back", "VOLS.nodeFlags", "VOLS.vertexStart", "VOLS.vertexCount", "VOLS.vertices"];
 const hullBoxWords = float32Words([0, 0, 0, 512, 512, 0]);
+const zeroDigestBytes = treeAssetSha256Bytes("00".repeat(32));
 
 describe("decodeNativeTileCollision volumes", () => {
   it("returns every brush volume of the tile in source units with its declared sources", () => {
@@ -126,6 +128,48 @@ describe("decodeNativeTileCollisionCell", () => {
     let arrays = replaceFixtureArray(collisionChunkFixtureArrays(), "SMSH.indexCount", [5]);
     arrays = replaceFixtureArray(arrays, "SMSH.indices", [0, 2, 1, 0, 3]);
     expect(() => decodeCell(arrays)).toThrow(/SMSH\.indexCount\[0\] = 5 is not whole triangles/);
+  });
+});
+
+describe("decodeNativeTileCollision zero-extent trace flags and collision trees", () => {
+  it("decodes each placement's three trace flags and its tree reference", () => {
+    expect(decodeCell(collisionChunkFixtureArrays()).placements[0]).toMatchObject({
+      traceFlags: { collideActors: true, blockZeroExtentTraces: true, worldGeometry: true },
+      collisionTree: { assetSha256: fixtureTreeAssetSha256, nodeCount: fixtureTreeNodeCount },
+    });
+  });
+
+  it("maps flag code 2 to null, tree index -1 to null and an empty tree row to a null digest", () => {
+    const arrays = replaceFixtureArrays(collisionChunkFixtureArrays(), {
+      "PLAC.collideActors": [0], "PLAC.blockZeroExtentTraces": [2], "PLAC.collisionTree": [-1],
+    });
+    expect(decodeCell(arrays).placements[0]).toMatchObject({
+      traceFlags: { collideActors: false, blockZeroExtentTraces: null, worldGeometry: true }, collisionTree: null,
+    });
+    const emptyTree = replaceFixtureArrays(collisionChunkFixtureArrays(), { "TREE.assetSha256": zeroDigestBytes, "TREE.nodeCount": [0] });
+    expect(decodeCell(emptyTree).placements[0]!.collisionTree).toEqual({ assetSha256: null, nodeCount: 0 });
+  });
+
+  it("decodes the three volume trace flags", () => {
+    expect(decodeTile(collisionTileFixtureArrays()).volumes[0]!.traceFlags).toEqual({ collideActors: true, blockZeroExtentTraces: false, worldGeometry: true });
+  });
+
+  it.each([
+    ["an unknown placement trace flag", "PLAC.worldGeometry", [3], /PLAC\.worldGeometry\[0\] holds the unknown code 3/],
+    ["a short placement trace flag array", "PLAC.collideActors", [], /PLAC\.collideActors holds 0 values; 1 are declared/],
+    ["a tree index outside the tree table", "PLAC.collisionTree", [1], /PLAC\.collisionTree\[0\] = 1 is outside -1 to 0/],
+    ["a tree digest table off its row count", "TREE.assetSha256", [1, 2, 3], /TREE\.assetSha256 holds 3 values; 32 are declared/],
+    ["a zero digest for a tree with nodes", "TREE.assetSha256", zeroDigestBytes, /TREE\.assetSha256\[0\] is all zero for a tree of 4 nodes/],
+  ])("throws CollisionWorldError naming the cell and field for %s", (_case, name, values, message) => {
+    const decode = () => decodeCell(replaceFixtureArray(collisionChunkFixtureArrays(), name, values));
+    expect(decode).toThrow(CollisionWorldError);
+    expect(decode).toThrow(message);
+  });
+
+  it("refuses a nonzero digest for an empty tree and an unknown volume trace flag", () => {
+    expect(() => decodeCell(replaceFixtureArray(collisionChunkFixtureArrays(), "TREE.nodeCount", [0])))
+      .toThrow(/TREE\.assetSha256\[0\] is an asset digest for a tree of 0 nodes/);
+    expect(() => decodeTile(replaceFixtureArray(collisionTileFixtureArrays(), "VOLS.worldGeometry", [5]))).toThrow(/VOLS\.worldGeometry\[0\] holds the unknown code 5/);
   });
 });
 

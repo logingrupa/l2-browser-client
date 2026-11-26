@@ -6,7 +6,8 @@ import { decodeNativeTileCollision, decodeNativeTileCollisionCell } from "../../
 import { parseMovementNativeRules, type MovementNativeRules } from "../../../src/scene/world/movement/core/movementRules";
 import { compareFloat32ByUlp, readGoldenTrace, writeGoldenTrace, type GoldenTrace } from "../../support/goldenTrace";
 import {
-  boxFacePolygon, boxHalfExtent, boxPlanes, collisionBspTreeFixtureArrays, collisionChunkFixtureArrays, emptyCrossTileStaticArrays, float32Words, readCollisionFixturePayload,
+  boxFacePolygon, boxHalfExtent, boxPlanes, collisionBspTreeFixtureArrays, collisionChunkFixtureArrays, emptyCrossTileStaticArrays, fixtureTreeAssetSha256,
+  fixtureTreeNodeCount, float32Words, readCollisionFixturePayload, treeAssetSha256Bytes,
 } from "../../support/nativeTileCollisionFixture";
 import type { TypedPayloadFixtureArray } from "../../support/typedPayloadFixture";
 
@@ -101,13 +102,16 @@ export interface BoxVolumeDeclaration {
   readonly drawScale3D: readonly [number, number, number];
   readonly water: boolean | null;
   readonly priority: number | null;
+  readonly traceFlagCodes: readonly [number, number, number];
 }
 
 export const blockingBoxVolume: BoxVolumeDeclaration = {
   kindCode: 0, decisionCode: 1, location: [1600, -2400, 300], rotation: [0, 0, 0], drawScale3D: [1, 1, 2], water: null, priority: null,
+  traceFlagCodes: [1, 0, 1],
 };
 export const waterPhysicsVolume: BoxVolumeDeclaration = {
   kindCode: 1, decisionCode: 0, location: [-1000, 0, 0], rotation: [0, 8192, 0], drawScale3D: [4, 4, 2], water: true, priority: 0,
+  traceFlagCodes: [1, 1, 0],
 };
 export const mixedTileVolumes: readonly BoxVolumeDeclaration[] = [blockingBoxVolume, waterPhysicsVolume];
 const authoredProvenanceCode = 0, unresolvedProvenanceCode = 3;
@@ -144,6 +148,8 @@ export function volumeArrays(volumes: readonly BoxVolumeDeclaration[]): TypedPay
       values: volumes.flatMap(volume => [fieldProvenanceCode(volume.water), fieldProvenanceCode(volume.priority), unresolvedProvenanceCode, unresolvedProvenanceCode]),
     },
     { name: "VOLS.rootOutside", type: "uint8", values: volumes.map(() => 1) },
+    ...(["collideActors", "blockZeroExtentTraces", "worldGeometry"] as const).map((field, fieldIndex): TypedPayloadFixtureArray =>
+      ({ name: `VOLS.${field}`, type: "uint8", values: volumes.map(volume => volume.traceFlagCodes[fieldIndex]!) })),
     { name: "VOLS.nodeStart", type: "uint32", values: volumes.map((_, volumeIndex) => volumeIndex * nodeCount) },
     { name: "VOLS.nodeCount", type: "uint32", values: volumes.map(() => nodeCount) },
     { name: "VOLS.planes", type: "float32", values: volumes.flatMap(() => boxPlanes.flatMap(normal => [...normal, boxHalfExtent])) },
@@ -185,6 +191,12 @@ export function mixedChunkArrays(options: MixedChunkOptions = { turnedQuad: fals
     { name: "PLAC.decision", type: "uint8", values: [1, 0] },
     { name: "PLAC.mesh", type: "int32", values: [0, -1] },
     { name: "PLAC.matrix", type: "float32", values: [...translatedRows(placementTranslation), ...translatedRows([0, 0, 0])] },
+    { name: "PLAC.collideActors", type: "uint8", values: [1, 0] },
+    { name: "PLAC.blockZeroExtentTraces", type: "uint8", values: [1, 1] },
+    { name: "PLAC.worldGeometry", type: "uint8", values: [1, 1] },
+    { name: "PLAC.collisionTree", type: "int32", values: [0, -1] },
+    { name: "TREE.assetSha256", type: "uint8", values: treeAssetSha256Bytes(fixtureTreeAssetSha256) },
+    { name: "TREE.nodeCount", type: "uint32", values: [fixtureTreeNodeCount] },
     { name: "MOVR.exportIndex", type: "uint32", values: [moverExportIndex] },
     { name: "MOVR.slot", type: "uint32", values: [0] },
     { name: "MOVR.collisionSource", type: "uint8", values: [0] },

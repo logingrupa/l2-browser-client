@@ -23,12 +23,13 @@ interface BoxPhysicsFields {
 }
 
 const unresolvedPhysicsFields: BoxPhysicsFields = { water: null, priority: null };
+const unresolvedTraceFlagCodes = [2, 2, 2] as const;
 
 const boxDeclaration = (
   kindCode: number, decisionCode: number, centre: SourceTriple, halfSize: SourceTriple, rotation: SourceTriple, physicsFields: BoxPhysicsFields,
 ): BoxVolumeDeclaration => ({
   kindCode, decisionCode, location: centre, rotation, drawScale3D: [halfSize[0] / boxHalfExtent, halfSize[1] / boxHalfExtent, halfSize[2] / boxHalfExtent],
-  ...physicsFields,
+  ...physicsFields, traceFlagCodes: unresolvedTraceFlagCodes,
 });
 
 export const blockingBox = (centre: SourceTriple, halfSize: SourceTriple, rotation: SourceTriple = [0, 0, 0]) =>

@@ -1,8 +1,8 @@
 import type { TypedPayload } from "../../../../shared/typedPayload";
 import type {
   CollisionBspTree, CollisionCell, CollisionMover, CollisionMoverSource, CollisionPhysicsFieldProvenance, CollisionPlacement, CollisionPlacementDecision,
-  CollisionSourceVector, CollisionStaticMesh, CollisionTerrain, CollisionTile, CollisionTransformProvenance, CollisionVolume, CollisionVolumeDecision, CollisionVolumeKind,
-  CollisionVolumeNode, CollisionVolumePhysicsFieldProvenance,
+  CollisionSourceVector, CollisionStaticMesh, CollisionTerrain, CollisionTile, CollisionTraceFlags, CollisionTransformProvenance, CollisionTreeReference,
+  CollisionVolume, CollisionVolumeDecision, CollisionVolumeKind, CollisionVolumeNode, CollisionVolumePhysicsFieldProvenance,
 } from "./collisionCell";
 import { CollisionWorldError } from "./collisionWorld";
 
@@ -24,6 +24,9 @@ const volumeTransformFieldCount = 5;
 const matrixElementCount = 16;
 const noIndex = -1;
 const leafHullBoxWordCount = 6;
+const traceFlagByCode: readonly (boolean | null)[] = [false, true, null];
+const traceFlagFields = ["collideActors", "blockZeroExtentTraces", "worldGeometry"] as const;
+const treeAssetSha256ByteCount = 32;
 
 export function leafHullBoxFloats(leafHulls: Int32Array, boxStart: number): Float32Array {
   return new Float32Array(Int32Array.from(leafHulls.subarray(boxStart, boxStart + leafHullBoxWordCount)).buffer);
@@ -72,6 +75,31 @@ function requireTraceableVolume(volumeOwner: string, drawScale: number, drawScal
     `is 0 for all ${nodes.length} nodes, so the volume has no hull box.`);
 }
 
+function traceFlagReader(payload: TypedPayload, owner: string, group: "PLAC" | "VOLS", count: number): (index: number) => CollisionTraceFlags {
+  const views = traceFlagFields.map(field => {
+    const view = payload.uint8(`${group}.${field}`);
+    requireCount(owner, `${group}.${field}`, view, count);
+    return view;
+  });
+  return index => {
+    const [collideActors, blockZeroExtentTraces, worldGeometry] = traceFlagFields.map((field, fieldIndex) =>
+      decodeCode(owner, `${group}.${field}`, traceFlagByCode, views[fieldIndex]![index]!, index));
+    return { collideActors: collideActors!, blockZeroExtentTraces: blockZeroExtentTraces!, worldGeometry: worldGeometry! };
+  };
+}
+
+function decodeTreeTable(payload: TypedPayload, owner: string): CollisionTreeReference[] {
+  const assetSha256 = payload.uint8("TREE.assetSha256"), nodeCount = payload.uint32("TREE.nodeCount");
+  requireCount(owner, "TREE.assetSha256", assetSha256, nodeCount.length * treeAssetSha256ByteCount);
+  return Array.from(nodeCount, (treeNodeCount, treeIndex): CollisionTreeReference => {
+    const digest = assetSha256.subarray(treeIndex * treeAssetSha256ByteCount, (treeIndex + 1) * treeAssetSha256ByteCount);
+    const isEmptyDigest = digest.every(byte => byte === 0);
+    requireCollision(isEmptyDigest === (treeNodeCount === 0), owner, `TREE.assetSha256[${treeIndex}]`,
+      `is ${isEmptyDigest ? "all zero" : "an asset digest"} for a tree of ${treeNodeCount} nodes.`);
+    return { assetSha256: isEmptyDigest ? null : Array.from(digest, byte => byte.toString(16).padStart(2, "0")).join(""), nodeCount: treeNodeCount };
+  });
+}
+
 type VolumePhysicsFields = Pick<CollisionVolume, "water" | "priority" | "gravity" | "terminalVelocity" | "physicsFieldProvenance">;
 
 function volumePhysicsFieldReader(payload: TypedPayload, owner: string, volumeCount: number): (volumeIndex: number) => VolumePhysicsFields {
@@ -117,6 +145,7 @@ function decodeVolumes(payload: TypedPayload, owner: string): CollisionVolume[] 
     ["VOLS.prePivot", prePivot]] as const) requireCount(owner, field, view, volumeCount * 3);
   requireCount(owner, "VOLS.transformProvenance", transformProvenance, volumeCount * volumeTransformFieldCount);
   const physicsFields = volumePhysicsFieldReader(payload, owner, volumeCount);
+  const traceFlags = traceFlagReader(payload, owner, "VOLS", volumeCount);
   const planes = payload.float32("VOLS.planes"), front = payload.int32("VOLS.front"), back = payload.int32("VOLS.back");
   const nodeFlags = payload.uint8("VOLS.nodeFlags"), vertexStart = payload.uint32("VOLS.vertexStart"), vertexCount = payload.uint32("VOLS.vertexCount");
   const vertices = payload.float32("VOLS.vertices"), totalNodeCount = front.length;
@@ -155,6 +184,7 @@ function decodeVolumes(payload: TypedPayload, owner: string): CollisionVolume[] 
       },
       ...physicsFields(volumeIndex),
       rootOutside: decodeBoolean(owner, "VOLS.rootOutside", rootOutside[volumeIndex]!, volumeIndex),
+      traceFlags: traceFlags(volumeIndex),
       nodes,
     };
   });
@@ -184,15 +214,21 @@ function decodeStaticMeshes(payload: TypedPayload, owner: string): CollisionStat
 function decodePlacements(payload: TypedPayload, owner: string, staticMeshCount: number): CollisionPlacement[] {
   const exportIndex = payload.uint32("PLAC.exportIndex"), decision = payload.uint8("PLAC.decision");
   const mesh = payload.int32("PLAC.mesh"), matrix = payload.float32("PLAC.matrix"), placementCount = exportIndex.length;
+  const collisionTree = payload.int32("PLAC.collisionTree"), trees = decodeTreeTable(payload, owner);
   requireCount(owner, "PLAC.decision", decision, placementCount);
   requireCount(owner, "PLAC.mesh", mesh, placementCount);
   requireCount(owner, "PLAC.matrix", matrix, placementCount * matrixElementCount);
+  requireCount(owner, "PLAC.collisionTree", collisionTree, placementCount);
   requireIndexRange(owner, "PLAC.mesh", mesh, noIndex, staticMeshCount);
+  requireIndexRange(owner, "PLAC.collisionTree", collisionTree, noIndex, trees.length);
+  const traceFlags = traceFlagReader(payload, owner, "PLAC", placementCount);
   return Array.from(exportIndex, (placementExportIndex, placementIndex): CollisionPlacement => ({
     exportIndex: placementExportIndex,
     decision: decodeCode(owner, "PLAC.decision", placementDecisionByCode, decision[placementIndex]!, placementIndex),
     staticMeshIndex: mesh[placementIndex] === noIndex ? null : mesh[placementIndex]!,
     matrix: matrix.subarray(placementIndex * matrixElementCount, (placementIndex + 1) * matrixElementCount),
+    traceFlags: traceFlags(placementIndex),
+    collisionTree: collisionTree[placementIndex] === noIndex ? null : trees[collisionTree[placementIndex]!]!,
   }));
 }
 

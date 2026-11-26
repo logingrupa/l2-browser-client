@@ -4,6 +4,12 @@ import { writeTypedPayloadFixture, type TypedPayloadFixture, type TypedPayloadFi
 export const collisionFixtureMetadata = { sourceSha256: "ab".repeat(32), converterVersion: "collision-fixture-1" } as const;
 
 export const boxHalfExtent = 64;
+export const fixtureTreeAssetSha256 = "cd".repeat(32);
+export const fixtureTreeNodeCount = 4;
+
+export function treeAssetSha256Bytes(assetSha256: string): number[] {
+  return Array.from({ length: assetSha256.length / 2 }, (_, byteIndex) => Number.parseInt(assetSha256.slice(byteIndex * 2, byteIndex * 2 + 2), 16));
+}
 export const boxPlanes = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]] as const;
 
 export function boxFacePolygon(normal: readonly [number, number, number]): number[] {
@@ -44,6 +50,9 @@ export function collisionVolumeFixtureArrays(): TypedPayloadFixtureArray[] {
     { name: "VOLS.terminalVelocity", type: "float32", values: [0] },
     { name: "VOLS.physicsFieldProvenance", type: "uint8", values: [3, 3, 3, 3] },
     { name: "VOLS.rootOutside", type: "uint8", values: [1] },
+    { name: "VOLS.collideActors", type: "uint8", values: [1] },
+    { name: "VOLS.blockZeroExtentTraces", type: "uint8", values: [0] },
+    { name: "VOLS.worldGeometry", type: "uint8", values: [1] },
     { name: "VOLS.nodeStart", type: "uint32", values: [0] },
     { name: "VOLS.nodeCount", type: "uint32", values: [boxNodeCount] },
     { name: "VOLS.planes", type: "float32", values: boxPlanes.flatMap(normal => [...normal, boxHalfExtent]) },
@@ -68,6 +77,12 @@ export function collisionChunkFixtureArrays(): TypedPayloadFixtureArray[] {
     { name: "PLAC.decision", type: "uint8", values: [1] },
     { name: "PLAC.mesh", type: "int32", values: [0] },
     { name: "PLAC.matrix", type: "float32", values: translatedMatrix(1500, -2500, 40) },
+    { name: "PLAC.collideActors", type: "uint8", values: [1] },
+    { name: "PLAC.blockZeroExtentTraces", type: "uint8", values: [1] },
+    { name: "PLAC.worldGeometry", type: "uint8", values: [1] },
+    { name: "PLAC.collisionTree", type: "int32", values: [0] },
+    { name: "TREE.assetSha256", type: "uint8", values: treeAssetSha256Bytes(fixtureTreeAssetSha256) },
+    { name: "TREE.nodeCount", type: "uint32", values: [fixtureTreeNodeCount] },
     { name: "MOVR.exportIndex", type: "uint32", values: [733] },
     { name: "MOVR.slot", type: "uint32", values: [0] },
     { name: "MOVR.collisionSource", type: "uint8", values: [0] },
@@ -91,6 +106,9 @@ export function emptyCrossTileStaticArrays(): TypedPayloadFixtureArray[] {
     { name: "SMSH.positions", type: "float32", values: [] }, { name: "SMSH.indices", type: "uint32", values: [] },
     { name: "PLAC.exportIndex", type: "uint32", values: [] }, { name: "PLAC.decision", type: "uint8", values: [] },
     { name: "PLAC.mesh", type: "int32", values: [] }, { name: "PLAC.matrix", type: "float32", values: [] },
+    { name: "PLAC.collideActors", type: "uint8", values: [] }, { name: "PLAC.blockZeroExtentTraces", type: "uint8", values: [] },
+    { name: "PLAC.worldGeometry", type: "uint8", values: [] }, { name: "PLAC.collisionTree", type: "int32", values: [] },
+    { name: "TREE.assetSha256", type: "uint8", values: [] }, { name: "TREE.nodeCount", type: "uint32", values: [] },
   ];
 }
 

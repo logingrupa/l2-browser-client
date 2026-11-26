@@ -8,6 +8,17 @@ export type CollisionTransformProvenance = "authored" | "class-default" | "ue-ze
 export type CollisionPhysicsFieldProvenance = CollisionTransformProvenance | "unresolved";
 export type CollisionMoverSource = "static-slot-enable-collision";
 
+export interface CollisionTraceFlags {
+  readonly collideActors: boolean | null;
+  readonly blockZeroExtentTraces: boolean | null;
+  readonly worldGeometry: boolean | null;
+}
+
+export interface CollisionTreeReference {
+  readonly assetSha256: string | null;
+  readonly nodeCount: number;
+}
+
 export interface CollisionVolumePhysicsFieldProvenance {
   readonly water: CollisionPhysicsFieldProvenance;
   readonly priority: CollisionPhysicsFieldProvenance;
@@ -47,6 +58,7 @@ export interface CollisionVolume {
   readonly terminalVelocity: number | null;
   readonly physicsFieldProvenance: CollisionVolumePhysicsFieldProvenance;
   readonly rootOutside: boolean;
+  readonly traceFlags: CollisionTraceFlags;
   readonly nodes: readonly CollisionVolumeNode[];
 }
 
@@ -60,6 +72,8 @@ export interface CollisionPlacement {
   readonly decision: CollisionPlacementDecision;
   readonly staticMeshIndex: number | null;
   readonly matrix: Float32Array;
+  readonly traceFlags: CollisionTraceFlags;
+  readonly collisionTree: CollisionTreeReference | null;
 }
 
 export interface CollisionMover {
