@@ -102,7 +102,7 @@ export function createSceneViewFog(scene: Scene, timeOfDay: RunningWorldTimeOfDa
   const readyTileIds = (): ReadonlySet<string> => collisionContext?.world.levelScopeTileIds() ?? viewScene.registeredTileIdSet;
   const rebuildViewScene = () => {
     viewScene = buildViewFogScene(tiles);
-    levels.seed(viewScene.viewTileId);
+    levels.seed(collisionContext?.world.levelScope()?.ownerTileId ?? viewScene.viewTileId);
   };
   const volumeInspection = (): ViewVolumeFogInspection => {
     const selected = evaluator.environment.rootVolume, previous = volumeHistory.previous;

@@ -11,6 +11,7 @@ import { decodeNativeTileCollision, decodeNativeTileCollisionCell } from "../../
 import { wireWorldMovement, type WorldMovement } from "../../src/runtime/worldMovementWiring";
 import type { TileCollisionLoad } from "../../src/runtime/tileCollisionCells";
 import { createCollisionWorldNavigation } from "../../src/runtime/collisionWorldNavigation";
+import { seamlessMainLevelTeleportUntracedGap } from "../../src/scene/world/seamlessLevelSet";
 import { readCollisionFixturePayload } from "../support/nativeTileCollisionFixture";
 import { collisionTileArrays, emptyChunkArrays, fixtureCellId, fixtureTileId, type BoxVolumeDeclaration } from "../fixtures/movement/movementCollisionFixtures";
 import { blockingBox, committedMoveTypes, floorSlab, pawnRules, sourcedHumanFighterSpeed } from "../fixtures/movement/pawnWorldFixtures";
@@ -113,6 +114,22 @@ describe("world movement wiring", () => {
     expect(teleported.feetPosition.z).toBeCloseTo(1, 5);
     expect(teleported.feetPosition.y).toBeCloseTo(settled.feetPosition.y, 2);
     expect(teleported.orientationRadians).toBeCloseTo(sourceHeadingToWorldYaw(16384), 6);
+    expect(movement.inspection().rejectedRecordCount).toBe(0);
+  });
+
+  it("names seamless-main-level-teleport-untraced only once a local teleport lands on a tile other than the level set main, and keeps it", async () => {
+    const { adapter, movement, settle } = await wiredWorld();
+    await settle();
+    const teleportTo = (x: number) => adapter.dispatch({ type: "teleport-local", position: { x, y: 100, z: 0 }, heading: 0 });
+    teleportTo(40000);
+    expect(movement.inspection().gaps).toEqual([]);
+    movement.collisionWorld.setLevelScope({ ownerTileId: "20_18", attachedTileIds: ["21_18"] });
+    teleportTo(300);
+    expect(movement.inspection().gaps).toEqual([]);
+    teleportTo(40000);
+    expect(movement.inspection().gaps).toEqual([seamlessMainLevelTeleportUntracedGap]);
+    teleportTo(300);
+    expect(movement.inspection().gaps).toEqual([seamlessMainLevelTeleportUntracedGap]);
     expect(movement.inspection().rejectedRecordCount).toBe(0);
   });
 

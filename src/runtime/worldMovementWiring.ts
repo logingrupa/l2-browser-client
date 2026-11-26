@@ -2,13 +2,15 @@ import type { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
 import type { GameWorldAdapter } from "../world/GameWorldAdapter";
 import type { SourceCollisionCylinder, WorldEvent } from "../world/worldTypes";
 import {
-  sourceDistanceToWorld, sourceHeadingToWorldYaw, sourcePositionToWorld, worldDistanceToSource, worldPositionToSource, type WorldPosition,
+  sourceDistanceToWorld, sourceHeadingToWorldYaw, sourcePositionToWorld, worldDistanceToSource, worldPositionToSource, type SourcePosition, type WorldPosition,
 } from "../world/sourceFrame";
 import type { CollisionWorld, CollisionWorldInspection } from "../scene/world/movement/core/collisionWorld";
 import type { MovementNativeRules } from "../scene/world/movement/core/movementRules";
 import { traceClickDestination } from "../scene/world/movement/core/clickTrace";
 import { calculateBehindView, type BehindView } from "../scene/world/movement/core/behindViewCamera";
 import { singleLineCheck } from "../scene/world/movement/core/lineCheck";
+import { seamlessMainLevelTeleportUntracedGap } from "../scene/world/seamlessLevelSet";
+import { seamlessTileIdOf } from "../shared/seamlessMapIndex";
 import {
   createMovementPresenter, MovementPresenterError, type MovementIntent, type MovementPresenterInspection, type MovementWalkTrace,
 } from "../scene/world/movement/movementPresenter";
@@ -55,6 +57,7 @@ export interface WorldMovementInspection {
   readonly lastLocalDestination: WorldPosition | null;
   readonly dispatchedIntentCounts: Readonly<Record<MovementIntent["type"], number>>;
   readonly followCamera: { readonly desiredRadius: number | null; readonly appliedRadius: number | null; readonly hitDistance: number | null };
+  readonly gaps: readonly string[];
 }
 
 export interface WorldMovement {
@@ -98,7 +101,7 @@ export function wireWorldMovement(options: WorldMovementOptions): WorldMovement 
   });
   let status: CollisionLoadStatus = "loading", failure: string | null = null, load: TileCollisionLoad | null = null;
   let rejectedRecordCount = 0, lastRejectedRecord: string | null = null, released = false;
-  let lastLocalDestination: WorldPosition | null = null;
+  let lastLocalDestination: WorldPosition | null = null, mainLevelTeleportUntraced = false;
   const groundByQuery = new Map<string, WorldPosition | null>();
   let lastBehindView: { readonly queryKey: string; readonly view: BehindView } | null = null;
   const dispatchedIntentCounts: Record<MovementIntent["type"], number> = { "report-position": 0, "cannot-move": 0 };
@@ -106,11 +109,16 @@ export function wireWorldMovement(options: WorldMovementOptions): WorldMovement 
   options.loadCollisionCells(collisionWorld, options.signal).then(
     result => { if (!released) { load = result; status = "resident"; } },
     (error: unknown) => { if (!released) { status = "failed"; failure = error instanceof Error ? error.message : String(error); } });
+  const landsOffMainLevel = (destination: SourcePosition) => {
+    const mainTileId = collisionWorld.levelScope()?.ownerTileId;
+    return mainTileId !== undefined && seamlessTileIdOf(destination.x, destination.y) !== mainTileId;
+  };
   const presentRecord = (event: WorldEvent) => {
     if (!presentedRecordTypes.has(event.type)) return;
     try {
       presenter.applyEvent(event);
       if (event.type === "move" && event.entityId === localPlayerId) lastLocalDestination = sourcePositionToWorld(event.destination);
+      if (event.type === "teleport" && event.entityId === localPlayerId && landsOffMainLevel(event.position)) mainLevelTeleportUntraced = true;
     }
     catch (error) {
       if (!(error instanceof MovementPresenterError)) throw error;
@@ -205,6 +213,7 @@ export function wireWorldMovement(options: WorldMovementOptions): WorldMovement 
       return {
         collisionCells: { ...collisionWorld.inspection(), status, failure, load },
         presenter: presenter.inspection(), rejectedRecordCount, lastRejectedRecord, lastLocalDestination, dispatchedIntentCounts: { ...dispatchedIntentCounts }, followCamera: { desiredRadius, appliedRadius, hitDistance },
+        gaps: mainLevelTeleportUntraced ? [seamlessMainLevelTeleportUntracedGap] : [],
       };
     },
     localWalkTrace() {

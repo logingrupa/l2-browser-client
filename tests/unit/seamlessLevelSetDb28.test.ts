@@ -40,6 +40,21 @@ describe("seamless level set (DB-28 Tick, AddSWLevel, CheckPurgeLevel)", () => {
     }
   });
 
+  it("never purges main, even on every DB-28 purge row where the pawn stands more than 35000 from main's TerrainInfo, because CheckPurgeLevel scans only the attached list", () => {
+    const mainTerrain = terrainOf("20_20"), { purgeDistance } = SEAMLESS_LEVEL_SET_CONSTANTS;
+    const purgeRows = db28Streaming.purgeAndCatchupBoundaries.filter(row => row.predicate === "purge");
+    for (const row of purgeRows) {
+      const pawn = pawnOf(row.pawnXY);
+      expect(Math.max(Math.abs(pawn.x - mainTerrain.x), Math.abs(pawn.y - mainTerrain.y)), row.pawnXY.join(",")).toBeGreaterThan(purgeDistance.value);
+      const levelSet = mainAt20_20();
+      levelSet.tileReady("20_18", pawnOf(row.terrainXY!));
+      levelSet.advance(pawn);
+      expect(levelSet.mainTileId, row.pawnXY.join(",")).toBe("20_20");
+      expect(levelSet.admittedTileIds().has("20_20"), row.pawnXY.join(",")).toBe(true);
+      expect(levelSet.attachedTileIds(), row.pawnXY.join(",")).not.toContain("20_20");
+    }
+  });
+
   it("skips the main tile and duplicates, orders extras by squared XY distance to their terrain origins and keeps at most four", () => {
     expect(SEAMLESS_LEVEL_SET_CONSTANTS.attachedLimit.value).toBe(4);
     const levelSet = mainAt20_20();

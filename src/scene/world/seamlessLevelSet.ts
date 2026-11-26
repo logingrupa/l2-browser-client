@@ -54,6 +54,7 @@ export const SEAMLESS_LEVEL_SET_CONSTANTS = {
 } as const;
 
 const seamlessLevelLoadFailureGapPrefix = "seamless-level-load-failure-unresolved:";
+export const seamlessMainLevelTeleportUntracedGap = "seamless-main-level-teleport-untraced";
 
 const { purgeDistance, attachedLimit } = SEAMLESS_LEVEL_SET_CONSTANTS;
 

@@ -38,7 +38,7 @@ afterEach(() => { for (const scene of scenes.splice(0)) { const engine = scene.g
 function viewFogOn(settings: ViewFogNativeSettings = nativeViewFogSettings, collisionTile: CollisionTile | null = null) {
   const scene = new Scene(new NullEngine());
   scenes.push(scene);
-  if (collisionTile !== null) provideCollisionCellContext(scene, { world: { collisionTile: (tileId: string) => tileId === collisionTile.tileId ? collisionTile : null, levelScopeTileIds: () => null } as unknown as CollisionWorld,
+  if (collisionTile !== null) provideCollisionCellContext(scene, { world: { collisionTile: (tileId: string) => tileId === collisionTile.tileId ? collisionTile : null, levelScope: () => null, levelScopeTileIds: () => null } as unknown as CollisionWorld,
     rules: committedMovementRules, focusPosition: () => null });
   const timeOfDay = startWorldTimeOfDay(scene, { ...dayNightTimeTables(), fogRanges: db25.envIntFog }, () => 0);
   return { scene, viewFog: createSceneViewFog(scene, timeOfDay, { position: () => null }, settings) };
@@ -73,7 +73,7 @@ describe("one scene view fog per scene", () => {
       "live-20_20.json": "85134520eaa7b73af9a0673664a67f19e8b5c2ed2a6d7f703803686ac6e12c5e" });
   });
 
-  it("drives every registered tile from one manager and seeds both held levels from the view tile even when a resident tile registers first", () => {
+  it("drives every registered tile from one manager and, with no level scope published, seeds both held levels from the view tile even when a resident tile registers first", () => {
     const { viewFog } = viewFogOn();
     viewFog.registerTile(tileIn("20_20", recordsWithoutFogInfos, () => 2, "resident-tile"));
     const unregisterView = viewFog.registerTile(tileIn("20_21", recordsWithoutFogInfos, () => 1));

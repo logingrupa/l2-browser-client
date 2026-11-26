@@ -19,6 +19,7 @@ Terrain, static meshes, section loader. One hand-built `20_20` section loads tod
 - 784 final terrain COLOR0 colors missing (WORLD-01, CHECK-01). Terrain packet review: WORLD-07.
 - Static mesh and BSP collision from source declarations (WORLD-08). Walking any tile: WORLD-05.
 - Audit open questions: Z window, mask UV extrapolation.
+- Main level after a teleport: DB-28 traces no write of the seamless main, so a local teleport to a tile other than main names `seamless-main-level-teleport-untraced`.
 
 ## Pointers
 

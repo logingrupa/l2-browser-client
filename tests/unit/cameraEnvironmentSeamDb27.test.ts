@@ -13,7 +13,7 @@ import { decodeTileLighting } from "../../src/scene/world/lighting/decodeTileLig
 import type { TileLightingRecords } from "../../src/scene/world/lighting/tileLightingRecords";
 import { provideCollisionCellContext } from "../../src/scene/world/movement/collisionCellContext";
 import type { CollisionBspTree, CollisionTile } from "../../src/scene/world/movement/core/collisionCell";
-import type { CollisionWorld } from "../../src/scene/world/movement/core/collisionWorld";
+import type { CollisionLevelScope, CollisionWorld } from "../../src/scene/world/movement/core/collisionWorld";
 import { createSceneViewFog } from "../../src/scene/world/sceneViewFog";
 import { buildViewFogScene, type ViewFogTileRegistration, type ViewFogTileRole } from "../../src/scene/world/viewFogScene";
 import { startWorldTimeOfDay } from "../../src/scene/world/worldTimeOfDay";
@@ -71,10 +71,14 @@ function seamTile(tileId: "20_20" | "20_21", role: ViewFogTileRole): ViewFogTile
     visibility: { frame: () => frame, partitionNodes: emptyPartitionNodes, nodeRangeVisible: () => true, nodeRangeListed: () => true } };
 }
 
-function seamViewFog(camera: SourcePosition, pawn: () => SourcePosition, levelScopeTileIds: () => ReadonlySet<string> | null = () => null) {
+function seamViewFog(camera: SourcePosition, pawn: () => SourcePosition, levelScope: () => CollisionLevelScope | null = () => null) {
+  const levelScopeTileIds = () => {
+    const scope = levelScope();
+    return scope === null ? null : new Set([scope.ownerTileId, ...scope.attachedTileIds]);
+  };
   const scene = new Scene(new NullEngine());
   scenes.push(scene);
-  provideCollisionCellContext(scene, { world: { collisionTile: (tileId: string): CollisionTile => ({ tileId, bspTree: {} as CollisionBspTree, volumes: [], crossTileStatics: { staticMeshes: [], placements: [] } }), levelScopeTileIds } as unknown as CollisionWorld,
+  provideCollisionCellContext(scene, { world: { collisionTile: (tileId: string): CollisionTile => ({ tileId, bspTree: {} as CollisionBspTree, volumes: [], crossTileStatics: { staticMeshes: [], placements: [] } }), levelScope, levelScopeTileIds } as unknown as CollisionWorld,
     rules: committedMovementRules, focusPosition: () => null });
   const cameraWorld = sourcePositionToWorld(camera);
   const view = new FreeCamera("view", new Vector3(cameraWorld.x, cameraWorld.y, cameraWorld.z), scene);
@@ -131,7 +135,6 @@ describe("DB-27 camera zone at the 20_20 / 20_21 seam, environment level", () =>
     expect(inspection.fogInfoOrder[0]!.tileId).toBe("20_21");
     expect(inspection.fogInfoOrder.at(-1)!.tileId).toBe("20_20");
     expect(environment.gaps).not.toContain(cameraEnvironmentGaps.pawnRenderLevelFlagUnresolved);
-    expect(environment.gaps).not.toContain("fog-view-zone-current-level-unported");
     expect(environment.gaps).toContain(cameraEnvironmentGaps.volumeLevelSetUnresolved);
     expect(environment.gaps).toContain(cameraEnvironmentGaps.fogInfoResidentLevelOrderUnproven);
   });
@@ -148,16 +151,34 @@ describe("DB-27 camera zone at the 20_20 / 20_21 seam, environment level", () =>
   });
 
   it("reads the pawn tile against the collision level scope, not the registered tiles, once the stream publishes a scope", () => {
-    let scopeTileIds: ReadonlySet<string> = new Set(["20_20"]);
-    const { viewFog } = seamViewFog(eye, () => livePawn, () => scopeTileIds);
+    let scope: CollisionLevelScope = { ownerTileId: "20_20", attachedTileIds: [] };
+    const { viewFog } = seamViewFog(eye, () => livePawn, () => scope);
     viewFog.registerTile(seamTile("20_20", "view-tile"));
     viewFog.registerTile(seamTile("20_21", "resident-tile"));
     viewFog.advance(1);
     expect(viewFog.inspection().levels).toMatchObject({ controllerLevelTileId: "20_20", pawnLevelTileId: "20_20" });
     expect(viewFog.environment().gaps).not.toContain(cameraEnvironmentGaps.pawnRenderLevelFlagUnresolved);
-    scopeTileIds = new Set(["20_20", "20_21"]);
+    scope = { ownerTileId: "20_20", attachedTileIds: ["20_21"] };
     viewFog.advance(1);
     expect(viewFog.environment().gaps).toContain(cameraEnvironmentGaps.pawnRenderLevelFlagUnresolved);
+  });
+
+  it("seeds both held levels from the level set main, not the view-tile role, and keeps that seed across later tile registers and unregisters", () => {
+    const { viewFog } = seamViewFog(eye, () => livePawn, () => ({ ownerTileId: "20_20", attachedTileIds: ["20_21"] }));
+    const heldLevels = () => viewFog.inspection().levels;
+    const unregisterOtherView = viewFog.registerTile(seamTile("20_21", "view-tile"));
+    expect(viewFog.inspection().viewTileId).toBe("20_21");
+    expect(heldLevels()).toMatchObject({ controllerLevelTileId: "20_20", pawnLevelTileId: "20_20" });
+    const unregisterMain = viewFog.registerTile(seamTile("20_20", "resident-tile"));
+    expect(heldLevels()).toMatchObject({ controllerLevelTileId: "20_20", pawnLevelTileId: "20_20" });
+    unregisterOtherView();
+    expect(viewFog.inspection().viewTileId).toBeNull();
+    expect(heldLevels()).toMatchObject({ controllerLevelTileId: "20_20", pawnLevelTileId: "20_20" });
+    viewFog.advance(1);
+    expect(viewFog.environment()).toMatchObject({ rootLevelTileId: "20_20", cameraLeaf: 0x329, dryFogLevelTileId: "20_20" });
+    unregisterMain();
+    viewFog.registerTile(seamTile("20_21", "resident-tile"));
+    expect(heldLevels()).toMatchObject({ controllerLevelTileId: "20_20", pawnLevelTileId: "20_20" });
   });
 });
 

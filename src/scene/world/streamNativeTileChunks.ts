@@ -89,7 +89,7 @@ export async function streamNativeTileChunks(scene: Scene, signal: AbortSignal, 
     };
     const admittedChunks = () => [...levelSet.admittedTileIds()].sort().flatMap(admittedTileId => tiles.get(admittedTileId)?.residencyChunks ?? []);
     const admittedReadKey = () => [...levelSet.admittedTileIds()].filter(admittedTileId => tiles.has(admittedTileId)).sort().join("|");
-    const publishLevelScope = () => context.world.setLevelScope({ ownerTileId: tileId, attachedTileIds: levelSet.attachedTileIds() });
+    const publishLevelScope = () => context.world.setLevelScope({ ownerTileId: levelSet.mainTileId, attachedTileIds: levelSet.attachedTileIds() });
     let publishedAdmittedKey: string | null = null;
     const publishAdmitted = () => {
       const nextKey = admittedReadKey();
