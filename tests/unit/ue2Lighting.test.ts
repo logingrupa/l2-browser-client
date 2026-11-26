@@ -39,9 +39,10 @@ afterEach(() => {
 describe("lightmap colour operation", () => {
   it("samples the lightmap on its own coordinates and scales it by the D3D operation before fog only when the material is lightmapped", () => {
     expect(LIGHTING_CONSTANTS.lightmapModulateScale).toMatchObject({ status: "confirmed-interlude", runtimeDefault: 1 });
-    expect(LIGHTING_CONSTANTS.globalModulationModulate2xScale).toMatchObject({ id: "light.global-modulation-modulate2x-scale", status: "unconfirmed",
+    expect(LIGHTING_CONSTANTS.globalModulationModulate2xScale).toMatchObject({ id: "light.global-modulation-modulate2x-scale", status: "confirmed-interlude",
       runtimeDefault: 2 });
-    expect(LIGHTING_CONSTANTS.globalModulationModulate2xScale.provenance).toMatch(/RM-10 static mesh vertex stage/);
+    expect(LIGHTING_CONSTANTS.globalModulationModulate2xScale.provenance).toMatch(/RM-10 static mesh vertex stage.*the BSP lightmap and TFACTOR stages read the same global by static trace/);
+    expect(LIGHTING_CONSTANTS.globalModulationModulate2xScale.interludeEvidence).toMatch(/^DB-22 live-20_21\.json efcb5b71 .*stage 0 COLOROP 05000000/);
     const plan = swatchMaterial().plan as CompiledMaterialStagePlan;
     const modulated = buildFragmentChain(plan, "lightmap-modulate", null), doubled = buildFragmentChain(plan, "lightmap-modulate2x", null);
     const unlit = buildFragmentChain(plan, "unlit", null);

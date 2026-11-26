@@ -31,12 +31,15 @@ describe("static mesh hardware light constants (RM-28)", () => {
 });
 
 describe("receiver light importance 0x10686430 (RM-28)", () => {
-  it("covers the 8 native importance fixtures", () => {
+  const stockProfileImportance = document.importance.filter(fixture => fixture.GL2Shader === 0);
+
+  it("covers the 6 GL2Shader 0 importance fixtures of the 8 native ones, since the stock profile runs GL2Shader 0 (RM-45)", () => {
     expect(document.importance.length).toBe(8);
+    expect(stockProfileImportance.length).toBe(6);
   });
 
-  it.each(document.importance.map((fixture, index) => [index, fixture] as const))("matches native fixture %i", (_, fixture) => {
-    expect(hardwareLightImportance(fixture, fixture.sphere, fixture.GL2Shader === 1)).toBe(fixture.nativeScore);
+  it.each(stockProfileImportance.map((fixture, index) => [index, fixture] as const))("matches GL2Shader 0 native fixture %i", (_, fixture) => {
+    expect(hardwareLightImportance(fixture, fixture.sphere)).toBe(fixture.nativeScore);
   });
 
   it("recomputes every live candidate score of the RM-28 samples from the captured light and receiver sphere", () => {
@@ -45,7 +48,7 @@ describe("receiver light importance 0x10686430 (RM-28)", () => {
       const sphere = document.fill.find(fixture => fixture.token === sample.token && fixture.actor === sample.actor)!.receiverSphere;
       for (const slot of sample.slots) {
         const brightness = document.lights.find(light => light.exportIndex === slot.exportIndex)!.fields.get("LightBrightness")!.value as number;
-        expect(hardwareLightImportance({ ...slot, brightness, cone: 0 }, sphere, false)).toBe(slot.score);
+        expect(hardwareLightImportance({ ...slot, brightness, cone: 0 }, sphere)).toBe(slot.score);
       }
     }
   });

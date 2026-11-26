@@ -16,6 +16,7 @@ import { SKINNED_ACTOR_LIGHTING_CONSTANTS } from "../../src/environment/model/sk
 import { document, profileWith, wall, wallSphere, worldOf } from "../support/skinnedActorLightingWorldFixture";
 
 const wallBox = wall.worldBox as NativeBox;
+const stockGpuAnimation = SKINNED_ACTOR_LIGHTING_CONSTANTS.stockGpuAnimation.value;
 const frameAt = (viewportSeconds: number, hourly: [number, number, number] = [75, 103, 131]): SkinnedActorLightingFrame =>
   ({ viewportSeconds, levelSeconds: 0, hourlyActorAmbient: { status: "resolved", value: hourly } });
 const stillPose = { location: [wallSphere[0], wallSphere[1], wallSphere[2]] as const, rootBoneOrigin: [wallSphere[0], wallSphere[1], wallSphere[2]] as const };
@@ -140,16 +141,23 @@ describe("skinned actor lighting route and profile", () => {
   });
 
   it("keeps a resolved bUnlit actor on the unlit material with pawn lights named, and names the Base lighting walk", () => {
-    expect(skinnedActorLightingRoute(profileWith({ unlit: true }))).toEqual({ kind: "native-unlit", gaps: [skinnedActorLightingGaps.pawnLights] });
-    expect(skinnedActorLightingRoute(profileWith({ useLightingFromBase: true }))).toEqual({ kind: "unresolved", reason: skinnedActorLightingReasons.lightingFromBase });
-    expect(skinnedActorLightingRoute(profileWith())).toEqual({ kind: "lit" });
+    expect(skinnedActorLightingRoute(profileWith({ unlit: true }), stockGpuAnimation)).toEqual({ kind: "native-unlit", gaps: [skinnedActorLightingGaps.pawnLights] });
+    expect(skinnedActorLightingRoute(profileWith({ useLightingFromBase: true }), stockGpuAnimation)).toEqual({ kind: "unresolved", reason: skinnedActorLightingReasons.lightingFromBase });
+    expect(skinnedActorLightingRoute(profileWith(), stockGpuAnimation)).toEqual({ kind: "lit" });
+  });
+
+  it("draws the skinning shader route only under the stock [Video] GPUAnimation 1 and names the unported CPU skinning route for a profile of 0", () => {
+    expect(SKINNED_ACTOR_LIGHTING_CONSTANTS.stockGpuAnimation).toMatchObject({ id: "skinned-actor-lighting.stock-gpu-animation", value: 1, status: "confirmed-interlude" });
+    expect(SKINNED_ACTOR_LIGHTING_CONSTANTS.stockGpuAnimation.interludeEvidence).toMatch(/Option\.ini d82601ed.*GL2GPUSkinning=1.*cpu_skinning_fallback.*0x10579de9.*absent Option\.ini gives 0/);
+    expect(skinnedActorLightingRoute(profileWith(), 0)).toEqual({ kind: "unresolved", reason: skinnedActorLightingReasons.cpuSkinningRoute });
+    expect(skinnedActorLightingRoute(profileWith({ unlit: true }), 0)).toEqual({ kind: "unresolved", reason: "actor-cpu-skinning-route-unported" });
   });
 
   it("pins the game viewport as lit for the RM-49 actor and viewport gate, and names the uncaptured LightingOnly argument on every lit actor", () => {
     const { rootViewportLit } = SKINNED_ACTOR_LIGHTING_CONSTANTS;
     expect(rootViewportLit).toMatchObject({ id: "skinned-actor-lighting.root-viewport-lit", value: true, status: "confirmed-interlude" });
     expect(rootViewportLit.interludeEvidence).toMatch(/0x106dd827.*0x106dd841.*live-indoor\.json f17d4251.*live-outdoor\.json e11d67e6/);
-    expect(skinnedActorLightingRoute(profileWith())).toEqual({ kind: "lit" });
+    expect(skinnedActorLightingRoute(profileWith(), stockGpuAnimation)).toEqual({ kind: "lit" });
     const lighting = createSkinnedActorLighting(profileWith()).frame(worldOf("20_20", false), frameAt(0), stillPose);
     if (lighting.status !== "lit") throw new Error(lighting.reason);
     expect(lighting.gaps).toContain(skinnedActorLightingGaps.viewportLightingOnly);

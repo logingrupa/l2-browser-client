@@ -91,7 +91,7 @@ describe("BSP section draw (RM-31)", () => {
     const sunDraw = drawOf(twoSidedShader(), sectionPlan(0, [0, 1], 2));
     expect(sunDraw).toMatchObject({ sunNodes: "every-node", wrappedSunNodes: [0, 1] });
     expect(onlyNodeSet(sunDraw)).toMatchObject({ sunZone: true, cullsWithScene: true, options: { colourModifierStage: { modulation: "modulate2x", sunZoneAmbient: true } } });
-    expect(sunDraw.reasons).toEqual(["d3d-device-live-state"]);
+    expect(sunDraw.reasons).toEqual(["bsp-global-modulation-static-trace"]);
   });
 
   it("culls a bare TreatAsTwoSided Shader section with the scene on the traced pass value 0 and names no reason for it (RM-37)", () => {
@@ -108,7 +108,7 @@ describe("BSP section draw (RM-31)", () => {
       { sunZone: false, cullsWithScene: false, nodes: [0, 3], options: { cull: "none", colourModifierStage: { sunZoneAmbient: false } } }]);
     expect(mixed.indexRuns).toEqual([{ nodeSet: 1, firstIndex: 0, indexCount: 6 }, { nodeSet: 0, firstIndex: 6, indexCount: 12 },
       { nodeSet: 1, firstIndex: 18, indexCount: 6 }]);
-    expect(mixed.reasons).toEqual(["d3d-device-live-state", nodeSetAppendOrderUnstagedReason]);
+    expect(mixed.reasons).toEqual(["bsp-global-modulation-static-trace", nodeSetAppendOrderUnstagedReason]);
   });
 
   it("draws a sorted mixed section as one-node lists with each node set at its own pass cull and no append order reason (RM-39 0x1068fed0)", () => {
@@ -134,7 +134,7 @@ describe("BSP section draw (RM-31)", () => {
   it("doubles an authored ColorModifier stage under a FinalBlend root in any zone and names no stage order, since RM-33 draws it after the lightmap", () => {
     const authored = drawOf(colourModifierUnderFinalBlend(), sectionPlan(0, [], 1));
     expect(onlyNodeSet(authored)).toMatchObject({ options: { colourModifierStage: { modulation: "modulate2x", sunZoneAmbient: false } } });
-    expect(authored.reasons).toEqual(["d3d-device-live-state"]);
+    expect(authored.reasons).toEqual(["bsp-global-modulation-static-trace"]);
   });
 
   it("refuses a render section the lighting payload does not list", () => {

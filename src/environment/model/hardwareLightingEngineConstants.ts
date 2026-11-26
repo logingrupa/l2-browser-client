@@ -26,8 +26,6 @@ export const HARDWARE_LIGHTING_ENGINE_CONSTANTS = {
     listingEvidence(hardwareLightingReport, "importance 0x10686430 at 0x1068643c cmp al, 0x13 (3c13) on LightEffect +0x3bd; GatherReceiverLights 0x10687d00 at 0x10688118 and 0x10688155 exempts it from the reach test")),
   sunImportanceScore: confirmedInterludeConstantRow("hardware-lighting.sun-importance-score", 0x7ffffffe,
     listingEvidence(hardwareLightingReport, "importance 0x10686430 at 0x10686451 add ecx, 0x7ffffffe (81c1feffff7f) with ecx 0 when GL2Shader [0x11d8dd94] is clear")),
-  gl2ShaderSunImportanceScore: confirmedInterludeConstantRow("hardware-lighting.gl2-shader-sun-importance-score", 1,
-    listingEvidence(hardwareLightingReport, "importance 0x10686430 at 0x10686447..0x10686451 neg, sbb, and ecx, 0x80000003 then add ecx, 0x7ffffffe wraps to 1 when GL2Shader [0x11d8dd94] is set")),
   spotLightEffects: confirmedInterludeConstantRow("hardware-lighting.spot-light-effects", [8, 12] as const,
     listingEvidence(hardwareLightingReport, "importance 0x10686430 at 0x1068645f cmp al, 0xc (3c0c) and 0x10686467 cmp al, 8 (3c08) branch to the cone test")),
   selectionSortRunLimit: confirmedInterludeConstantRow("hardware-lighting.selection-sort-run-limit", 8,

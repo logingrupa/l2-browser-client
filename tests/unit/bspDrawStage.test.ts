@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import fixturesText from "../fixtures/environment/bsp-sun-pass-rm33-fixtures.json?raw";
-import { globalModulationOperation } from "../../src/environment/model/nativeDrawLightingStates";
+import { bspGlobalModulationOperation } from "../../src/environment/model/nativeDrawLightingStates";
 import type { LoadedNativeMaterial } from "../../src/materials/ue2/babylon/loadNativeMaterial";
 import { parseMaterialProgram } from "../../src/materials/ue2/model/materialProgram";
 import { compileMaterialStagePlan } from "../../src/materials/ue2/model/stagePlan";
@@ -24,7 +24,7 @@ describe("BSP lightmap and ColorModifier stage gate (RM-33 Current+0x1a4)", () =
     expect(shaderFlagBits.find(bit => bit.field === "ModulateStaticLighting2X")!.mask).toBe(0x04);
     const loaded = shaderRoot(modulateStaticLighting2x);
     if (loaded.plan.status !== "compiled") throw new Error("the Shader root did not compile");
-    expect(bspStageColourOperation(loaded)).toEqual(globalModulationOperation);
+    expect(bspStageColourOperation(loaded)).toEqual(bspGlobalModulationOperation);
     expect(bspStageEligibility(loaded, loaded.plan).modulation).toBe("modulate2x");
   });
 });

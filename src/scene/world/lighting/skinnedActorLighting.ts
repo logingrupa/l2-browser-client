@@ -48,6 +48,7 @@ export const skinnedActorLightingGaps = {
 
 export const skinnedActorLightingReasons = {
   lightingFromBase: "actor-attachment-lighting-base-unported",
+  cpuSkinningRoute: "actor-cpu-skinning-route-unported",
 } as const;
 
 const litActorGaps = [skinnedActorLightingGaps.pawnLights, skinnedActorLightingGaps.emitterLights, skinnedActorLightingGaps.movingSunVisibility,
@@ -56,7 +57,8 @@ const litActorGaps = [skinnedActorLightingGaps.pawnLights, skinnedActorLightingG
 const nativeUnlitGaps = [skinnedActorLightingGaps.pawnLights] as const;
 const { rootViewportLit } = SKINNED_ACTOR_LIGHTING_CONSTANTS;
 
-export function skinnedActorLightingRoute(profile: SkinnedActorLightingProfile): SkinnedActorLightingRoute {
+export function skinnedActorLightingRoute(profile: SkinnedActorLightingProfile, gpuAnimation: number): SkinnedActorLightingRoute {
+  if (gpuAnimation === 0) return { kind: "unresolved", reason: skinnedActorLightingReasons.cpuSkinningRoute };
   if (profile.useLightingFromBase) return { kind: "unresolved", reason: skinnedActorLightingReasons.lightingFromBase };
   if (profile.unlit || !rootViewportLit.value) return { kind: "native-unlit", gaps: nativeUnlitGaps };
   return { kind: "lit" };

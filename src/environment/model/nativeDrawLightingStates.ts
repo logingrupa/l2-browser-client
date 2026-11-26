@@ -1,4 +1,5 @@
 import { HOURLY_LIGHTING_CONSTANTS } from "./hourlyLightingEngineConstants";
+import { TERRAIN_GROUP_LIGHTING_CONSTANTS } from "./terrainGroupLightingEngineConstants";
 
 export type NativeLitSurface = "bsp" | "terrain" | "staticMesh" | "actor";
 export type AmbientSource = "baked-into-compressed-lightmap-and-sun-zone-tfactor" | "baked-into-vertex-colour" | "render-state-ambient";
@@ -10,11 +11,15 @@ export interface NativeDrawLightingState {
   readonly evidence: string;
 }
 
+export const bspGlobalModulationStaticTraceReason = "bsp-global-modulation-static-trace";
+
 export type LightmapColourOperation =
   | { readonly operation: "modulate"; readonly opcode: number }
-  | { readonly operation: "global-modulation"; readonly imageDefaultOpcode: number; readonly status: "unresolved"; readonly reason: "d3d-device-live-state" };
+  | { readonly operation: "global-modulation"; readonly opcode: number; readonly status: "static-trace";
+      readonly reason: typeof bspGlobalModulationStaticTraceReason; readonly evidence: string };
 
 const { globalModulationImageDefault, lightmapModulateOperation } = HOURLY_LIGHTING_CONSTANTS;
+const { stageZeroColourOperation } = TERRAIN_GROUP_LIGHTING_CONSTANTS;
 
 export const nativeDrawLightingStates: Readonly<Record<NativeLitSurface, NativeDrawLightingState>> = {
   bsp: { deviceLighting: false, colourVertex: false, ambientSource: "baked-into-compressed-lightmap-and-sun-zone-tfactor",
@@ -27,12 +32,17 @@ export const nativeDrawLightingStates: Readonly<Record<NativeLitSurface, NativeD
     evidence: "skeletal render 0x106dda27 EnableLighting and 0x106ddb32 SetAmbientLight; SetAmbientLight 0x10023e00 writes D3DRS_AMBIENT (ma-render-calls, d3d-ambient)" },
 };
 
-export const globalModulationOperation = {
-  operation: "global-modulation", imageDefaultOpcode: globalModulationImageDefault.value, status: "unresolved", reason: "d3d-device-live-state",
+export const bspGlobalModulationOperation = {
+  operation: "global-modulation", opcode: globalModulationImageDefault.value, status: "static-trace", reason: bspGlobalModulationStaticTraceReason,
+  evidence: "the BSP lightmap stage 0x1000f090 and the Transient.ColorModifier0 TFACTOR stage 0x1000f210 read the global modulation opcode at D3DDrv.dll 0x1011c578 when state+0x1a4 is set (DB-7 d3d-modulation, RM-31 bsp-cull-and-colormod.json 7dbad8c7 0x1066a272, DB-12 lighting-shader-programs.json fb8a449c FIX-d3d-modulation); no BSP draw stage state was captured live, and a vendor 0x121a device with device+0x4704 < 9 writes 4",
 } as const satisfies LightmapColourOperation;
 
+export const terrainGlobalModulationOperation = {
+  operation: "global-modulation", opcode: stageZeroColourOperation.value, status: "measured", evidence: stageZeroColourOperation.provenance,
+} as const;
+
 export function lightmapStageColourOperation(materialIsColourModifier: boolean): LightmapColourOperation {
-  return materialIsColourModifier ? { operation: "modulate", opcode: lightmapModulateOperation.value } : globalModulationOperation;
+  return materialIsColourModifier ? { operation: "modulate", opcode: lightmapModulateOperation.value } : bspGlobalModulationOperation;
 }
 
 export const staticMeshColourStreams = {
@@ -55,19 +65,20 @@ export const hourlyLightingUnresolvedItems = [
   { id: "ma-live-actor-fixture", surface: "actor", reason: "20_21 has no Pawn export, so no runtime skeletal actor fixes its lights and normals" },
   { id: "ma-scalar-field-name", surface: "actor", reason: "DB-7 left the light actor +0xe0 +0x5b0 multiplier unnamed; DB-8 verified-zone-binding.md names it Level (+0xe0) LevelInfo.Brightness (+0x5b0)" },
   { id: "ma-temporal-light-types", surface: "actor", reason: "the temporal light factor of each authored light type is the native switch result, not portable pseudocode" },
-  { id: "d3d-programmable-composition", surface: "device", reason: "the GL2Shader vertex and pixel equations are not decoded, so no surface claims a final framebuffer colour" },
-  { id: "d3d-device-live-state", surface: "device", reason: "the modulation opcode, device+0x4244 bit 0x02, GL2Shader and the light list of the actor draws were not observed live" },
+  { id: "d3d-device-live-state", surface: "device", reason: "device+0x4244 bit 0x02 and the light list of the actor draws were not observed live" },
   { id: "d3d-universal-stage-number", surface: "device", reason: "the terrain and material stage count depends on the material path, so no single stage number holds" },
-  { id: "rm10-selected-shader", surface: "staticMesh", reason: "RM-10 logged no GL2Shader or selected vertex and pixel bytecode, and L2CompiledShader.bin holds four zero bytes, so the programmable final equation is not claimed" },
-  { id: "rm10-static-live-branch", surface: "staticMesh", reason: "RM-10 captured no live GL2Shader, device caps, cache flags, selected LOD or extra dynamic light list, so the CPU fixture branch is not proved to be the drawn one" },
+  { id: "rm10-static-live-branch", surface: "staticMesh", reason: "GL2Shader 0 (RM-45) always runs the CPU hourly helper 0x10679960 (DB-12 lighting-shader-programs.json fb8a449c, 0x10678b80), but RM-10 captured no live cache flags, selected LOD or extra dynamic light list, so the CPU fixture branch is not proved to be the drawn one" },
   { id: "rm10-live-device-state", surface: "staticMesh", reason: "RM-10 observed no live capability branch, stage number, active lights, material fallback, material source state or GPU precision; the fixed-function equations are a conditional API reading" },
-  { id: "rm10-final-gpu-colour", surface: "staticMesh", reason: "RM-10 proves the CPU instance colour only; the programmable shader output and device quantization of the final textured RGB are not observed" },
+  { id: "rm10-final-gpu-colour", surface: "staticMesh", reason: "RM-10 proves the CPU instance colour only; the device quantization of the final textured RGB is not observed" },
   { id: "static-mesh-light-changed-clearing", surface: "staticMesh", reason: "RM-20 normal-play-lightchanged-clearing and first-render needsOrdinary are unresolved: COLOR0 uses the RM-19 rebuild gated on bLightChanged as staged, not the serialized cache; RM-26 and RM-27 saw dyn +0x28 kept at 1, but no capture proves nothing clears it later (950 retained 60 vs cleared 71,69,68)" },
 ] as const;
 
 export const staticMeshDrawnComposition = {
-  status: "inferred-d3d9", reasons: ["rm10-selected-shader", "rm10-static-live-branch", "rm10-live-device-state", "rm10-final-gpu-colour"],
-} as const satisfies { readonly status: string; readonly reasons: readonly HourlyLightingUnresolvedItem[] };
+  status: "inferred-d3d9",
+  path: "fixed-function path",
+  evidence: "RM-45: GL2Shader is 0 in the stock profile, and the offline 20_20 static mesh draws (Debug l2.ini e0e4a52e) bound a null vertex and pixel shader; the stage equations are read from the D3D9 fixed-function contract (RM-10), since no static mesh stage state was captured live",
+  reasons: ["rm10-static-live-branch", "rm10-live-device-state", "rm10-final-gpu-colour"],
+} as const satisfies { readonly status: string; readonly path: string; readonly evidence: string; readonly reasons: readonly HourlyLightingUnresolvedItem[] };
 
 export type HourlyLightingUnresolvedItem = typeof hourlyLightingUnresolvedItems[number]["id"];
 

@@ -3,12 +3,15 @@ import { confirmedInterludeConstantRow } from "../../shared/referenceConstant";
 const skinnedLightingReport = "RM-49 actor-skinned-lighting-rm49 63e81e4c (manifest 1e89a450, verified-actor-skinned-lighting-rm49.md)";
 const evidence = (citation: string) => `${skinnedLightingReport}; ${citation}`;
 const zeroSkinNormalReport = "RM-51 zero-skin-normal-rm51 ac30f89a (manifest 5c8b8917, rm51.md)";
+const shaderSelectionReport = "RM-45 shader-selection-rm45 97a62fbd (rm45.json ae63e397, verified-shader-selection-rm45.md)";
 const engineConstant = (virtualAddress: string, bytesHex: string, use: string) =>
   evidence(`Engine.dll 4dd2f63c float64 ${virtualAddress} (bytes ${bytesHex}); ${use}`);
 
 export const SKINNED_ACTOR_LIGHTING_CONSTANTS = {
   rootViewportLit: confirmedInterludeConstantRow("skinned-actor-lighting.root-viewport-lit", true,
     evidence("USkeletalMeshInstance::Render 0x106dd820..0x106dd851 (ambient-fog.json a9e308bf) skips the world light and ambient block unless the resolved actor is lit (0x106dd827) and the viewport is lit (0x106dd841); live-indoor.json f17d4251 and live-outdoor.json e11d67e6 sample the root game view of 20_21 with GL2Shader 0 and record that block's committed lights and c253 ambient, so the game viewport takes the lit path")),
+  stockGpuAnimation: confirmedInterludeConstantRow("skinned-actor-lighting.stock-gpu-animation", 1,
+    `${evidence("rm49.md: the archive Option.ini d82601ed is byte-identical and the runtime reports GL2GPUSkinning=1; shader-lighting.json cpu_skinning_fallback: GL2GPUSkinning 0 skins on the CPU and binds the null vertex shader (Engine 0x106caca0, 0x106e0070)")}; ${shaderSelectionReport} optionProfiles: [Video] GPUAnimation is read at Engine 0x10579de9, True in the archive Option.ini, and an absent Option.ini gives 0`),
   overbrightLighting: confirmedInterludeConstantRow("skinned-actor-lighting.overbright-lighting", true,
     evidence("USkeletalMeshInstance::Render 0x106dda1d calls EnableLighting(1, 0, 1, NULL, viewMode == 7, receiverSphere); argument 3 = 1 sets D3DDrv state+0x1a4, so points take x0.5 and the directional light x0.25 x3.5")),
   worldLightColourType: confirmedInterludeConstantRow("skinned-actor-lighting.world-light-colour-type", 0,

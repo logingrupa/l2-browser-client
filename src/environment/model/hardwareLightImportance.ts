@@ -11,7 +11,7 @@ export interface HardwareLightImportanceSource {
   readonly cone: number;
 }
 
-const { importanceScale, coneByteScale, gl2ShaderSunImportanceScore, spotLightEffects, sunImportanceScore } = HARDWARE_LIGHTING_ENGINE_CONSTANTS;
+const { importanceScale, coneByteScale, spotLightEffects, sunImportanceScore } = HARDWARE_LIGHTING_ENGINE_CONSTANTS;
 export const sunLightEffect = HARDWARE_LIGHTING_ENGINE_CONSTANTS.sunLightEffect.value;
 const spotLightEffectSet: ReadonlySet<number> = new Set(spotLightEffects.value);
 const f32 = Math.fround;
@@ -37,15 +37,12 @@ function insideSpotCone(light: HardwareLightImportanceSource, sphere: NativePlan
   return f32(cone * cone) < dot;
 }
 
-const wrapInt32 = (value: number) => value | 0;
-
-export function hardwareLightImportance(light: HardwareLightImportanceSource, sphere: NativePlane, gl2Shader: boolean): number {
-  if (light.effect === sunLightEffect) return gl2Shader ? gl2ShaderSunImportanceScore.value : sunImportanceScore.value;
+export function hardwareLightImportance(light: HardwareLightImportanceSource, sphere: NativePlane): number {
+  if (light.effect === sunLightEffect) return sunImportanceScore.value;
   if (isSpotLightEffect(light.effect) && !insideSpotCone(light, sphere)) return 0;
   const delta: NativeVector3 = [f32(light.position[0] - sphere[0]), f32(light.position[1] - sphere[1]), f32(light.position[2] - sphere[2])];
   const radius = f32(light.radius + sphere[3]);
   const radiusSquared = f32(radius * radius);
   const beforeRound = f32((1 - sizeSquared(delta) / radiusSquared) * light.brightness * importanceScale.value);
-  const score = Math.floor(beforeRound + 0.5);
-  return gl2Shader && score !== 0 ? wrapInt32(score + 1) : score;
+  return Math.floor(beforeRound + 0.5);
 }

@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { hourlyLightingUnresolvedItems, staticMeshDrawnComposition } from "../../src/environment/model/nativeDrawLightingStates";
+import {
+  bspGlobalModulationOperation, hourlyLightingUnresolvedItems, staticMeshDrawnComposition, terrainGlobalModulationOperation,
+} from "../../src/environment/model/nativeDrawLightingStates";
 import { hourlyLightingTerms } from "../../src/scene/world/lighting/hourlyLightingTerms";
 import { hourlyEnvironmentAt } from "../support/hourlyLightingInputsFixture";
 import { fixtureNumber, fixtureNumbers, readHourlyLightingFixtures, type HourlyLightingFixtureRow } from "../support/hourlyLightingFixtures";
@@ -43,14 +45,16 @@ describe("hourlyLightingTerms", () => {
       gaps: ["static-mesh-hardware-light-attenuation-cache", "static-mesh-hardware-dynamic-leaves-culling-off", "static-mesh-hardware-dynamic-leaves-outdoor-view"] });
     expect(terms.staticMesh.hardwareLights.condition).toContain("min(MaxLights, 8)");
     expect(terms.staticMesh.hardwareLights.condition).toContain("NMovableSunLight slot");
-    expect(terms.device.modulationOperation).toMatchObject({ imageDefaultOpcode: 5, status: "unresolved", reason: "d3d-device-live-state" });
-    for (const fact of [terms.device.gl2Shader, terms.device.materialSourceBit, terms.device.lightList]) {
+    expect(terms.device.modulationOperation).toEqual({ terrain: terrainGlobalModulationOperation, bsp: bspGlobalModulationOperation });
+    expect(terms.device.modulationOperation.terrain).toMatchObject({ opcode: 5, status: "measured" });
+    expect(terms.device.modulationOperation.bsp).toMatchObject({ opcode: 5, status: "static-trace", reason: "bsp-global-modulation-static-trace" });
+    expect(Object.keys(terms.device)).toEqual(["modulationOperation", "materialSourceBit", "lightList", "seamlessTerrainAmbient"]);
+    for (const fact of [terms.device.materialSourceBit, terms.device.lightList]) {
       expect(fact).toMatchObject({ status: "unresolved", reason: "d3d-device-live-state" });
     }
     expect(terms.device.seamlessTerrainAmbient).toEqual({ status: "resolved", value: [0, 0, 0], evidence: expect.stringContaining("0x106600a5") });
-    expect(terms.device.finalShaderColour).toMatchObject({ status: "unresolved", reason: "d3d-programmable-composition" });
     expect(terms.unresolvedItems).toEqual(hourlyLightingUnresolvedItems.map(item => item.id));
-    expect(terms.unresolvedItems).toHaveLength(19);
+    expect(terms.unresolvedItems).toHaveLength(17);
   });
 
   it("passes an environment type transition through as the named gap", () => {
