@@ -9,6 +9,7 @@ import type { NativeTimeTablesExport, SkyEnvironmentBinding } from "../../src/en
 import { provideWorldTimeOfDay, startWorldTimeOfDay, type RunningWorldTimeOfDay } from "../../src/scene/world/worldTimeOfDay";
 import { createSceneViewFog, provideSceneViewFog } from "../../src/scene/world/sceneViewFog";
 import { fogReferencePawnFor } from "../../src/scene/world/fogReferencePawn";
+import { provideSceneLevelClock } from "../../src/scene/world/sceneLevelClock";
 import { readDayNightLoadedTables } from "./dayNightFixtures";
 
 export const shippedEnvironmentSetup: NativeEnvironmentSetup = { isClock: true, timeRatio: 6, startTimeHours: 12, shadowTickHours: Math.fround(0.1),
@@ -40,6 +41,7 @@ export function provideDayNightTimeOfDay(scene: Scene, readRealSeconds: ReadReal
   setup: NativeEnvironmentSetup = shippedEnvironmentSetup): RunningWorldTimeOfDay {
   const timeOfDay = startWorldTimeOfDay(scene, dayNightTimeTables(setup), readRealSeconds);
   provideWorldTimeOfDay(scene, timeOfDay);
+  provideSceneLevelClock(scene);
   provideSceneViewFog(scene, createSceneViewFog(scene, timeOfDay, { position: () => fogReferencePawnFor(scene).position() }));
   return timeOfDay;
 }

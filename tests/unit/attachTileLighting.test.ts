@@ -8,8 +8,10 @@ import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { Scene } from "@babylonjs/core/scene";
 import { cameraEnvironmentGaps } from "../../src/scene/world/cameraEnvironment";
 import { provideFogReferencePawn } from "../../src/scene/world/fogReferencePawn";
-import { sceneViewFogFor } from "../../src/scene/world/sceneViewFog";
-import { attachTileLighting, sceneViewFogUnprovidedReason, type TileLightingRuntimeInspection } from "../../src/scene/world/lighting/attachTileLighting";
+import { createSceneViewFog, provideSceneViewFog, sceneViewFogFor } from "../../src/scene/world/sceneViewFog";
+import {
+  attachTileLighting, sceneLevelClockUnprovidedReason, sceneViewFogUnprovidedReason, type TileLightingRuntimeInspection,
+} from "../../src/scene/world/lighting/attachTileLighting";
 import type { TileLightingBspChunk } from "../../src/scene/world/lighting/bindTileLighting";
 import type { NativeBspSection } from "../../src/scene/world/nativeBspResources";
 import { parseNativeTileManifest } from "../../src/scene/world/nativeTileManifest";
@@ -169,7 +171,7 @@ describe("attachTileLighting", () => {
     engine.dispose();
   });
 
-  it("reports the world time-of-day gap, then the absent scene view fog, instead of lighting the tile", async () => {
+  it("reports the world time-of-day gap, then the absent scene view fog, then the absent scene level clock, instead of lighting the tile", async () => {
     const engine = new NullEngine();
     const scene = new Scene(engine);
     const observersBefore = scene.onBeforeRenderObservable.observers.length;
@@ -185,6 +187,10 @@ describe("attachTileLighting", () => {
     provideWorldTimeOfDay(runningScene, startWorldTimeOfDay(runningScene, dayNightTimeTables(), () => 0));
     const withoutViewFog = await attachTileLighting(runningScene, lightingTileManifest(), null, "view-tile", new AbortController().signal);
     expect(withoutViewFog.inspection()).toEqual({ gap: sceneViewFogUnprovidedReason, bspDrawGap: "bsp-section-poly-flags-unstaged" });
+    const runningTimeOfDay = startWorldTimeOfDay(runningScene, dayNightTimeTables(), () => 0);
+    provideSceneViewFog(runningScene, createSceneViewFog(runningScene, runningTimeOfDay, { position: () => null }));
+    const withoutLevelClock = await attachTileLighting(runningScene, lightingTileManifest(), null, "view-tile", new AbortController().signal);
+    expect(withoutLevelClock.inspection()).toEqual({ gap: sceneLevelClockUnprovidedReason, bspDrawGap: "bsp-section-poly-flags-unstaged" });
     runningScene.dispose();
     scene.dispose();
     engine.dispose();

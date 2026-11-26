@@ -87,6 +87,7 @@ export interface NativeMaterialInspection {
 export interface NativeMaterial {
   readonly material: ShaderMaterial;
   update(uniforms: NativeMaterialUniforms): void;
+  bindFrame(frame: MaterialFrameState): void;
   overrideColourSourceRgb(colorModifierNode: string, rgb: ColourUnitsRgb): void;
   setLightmap(lightmap: BaseTexture): void;
   setStaticMeshAmbient(ambientRgb: readonly [number, number, number]): void;
@@ -191,6 +192,9 @@ function createDiagnosticMaterial(scene: Scene, loaded: LoadedNativeMaterial, li
   return {
     material,
     update: uniforms => { lastUniforms = uniforms; },
+    bindFrame: () => {
+      throw new Error(`UE2 diagnostic material ${diagnostic.root} has no material frame.`);
+    },
     overrideColourSourceRgb: colorModifierNode => {
       throw new Error(`UE2 diagnostic material ${diagnostic.root} has no ColorModifier colour source ${colorModifierNode}.`);
     },
@@ -219,14 +223,26 @@ function applyBlendState(material: ShaderMaterial, blend: ResolvedMaterialBlend,
   applyDrawCullMode(material, drawCull);
 }
 
-function bindFrame(material: ShaderMaterial, textures: readonly (readonly BaseTexture[])[], frame: MaterialFrameState): void {
+interface FrameUniformValues {
+  readonly textureCoordinateRowsU: readonly Vector3[];
+  readonly textureCoordinateRowsV: readonly Vector3[];
+  readonly colourSources: readonly Color4[];
+}
+
+function createFrameUniformValues(plan: CompiledMaterialStagePlan): FrameUniformValues {
+  return { textureCoordinateRowsU: plan.samplers.map(() => new Vector3()), textureCoordinateRowsV: plan.samplers.map(() => new Vector3()),
+    colourSources: plan.colourSources.map(() => new Color4()) };
+}
+
+function bindFrameUniforms(material: ShaderMaterial, textures: readonly (readonly BaseTexture[])[], values: FrameUniformValues, frame: MaterialFrameState): void {
   textures.forEach((frames, samplerIndex) => {
     const matrix = frame.samplerMatrices[samplerIndex]!;
     material.setTexture(samplerUniformName(samplerIndex), frames[frame.samplerFrameIndices[samplerIndex]!]!);
-    material.setVector3(textureCoordinateRowUName(samplerIndex), new Vector3(matrix[0], matrix[1], matrix[2]));
-    material.setVector3(textureCoordinateRowVName(samplerIndex), new Vector3(matrix[3], matrix[4], matrix[5]));
+    material.setVector3(textureCoordinateRowUName(samplerIndex), values.textureCoordinateRowsU[samplerIndex]!.set(matrix[0], matrix[1], matrix[2]));
+    material.setVector3(textureCoordinateRowVName(samplerIndex), values.textureCoordinateRowsV[samplerIndex]!.set(matrix[3], matrix[4], matrix[5]));
   });
-  frame.colourSourceValues.forEach((colour, colourSourceIndex) => material.setColor4(colourSourceUniformName(colourSourceIndex), new Color4(...colour)));
+  frame.colourSourceValues.forEach((colour, colourSourceIndex) =>
+    material.setColor4(colourSourceUniformName(colourSourceIndex), values.colourSources[colourSourceIndex]!.set(colour[0], colour[1], colour[2], colour[3])));
 }
 
 function createCompiledMaterial(scene: Scene, loaded: LoadedNativeMaterial, plan: CompiledMaterialStagePlan, jitterStream: RandomStream, lighting: MaterialLighting,
@@ -245,7 +261,8 @@ function createCompiledMaterial(scene: Scene, loaded: LoadedNativeMaterial, plan
   material.doNotSerialize = true;
   let drawCull = bspDraw?.cull ?? passCullMode(materialDefaultCull, plan.blend.twoSided);
   applyBlendState(material, plan.blend, babylonBlend, drawCull);
-  bindFrame(material, textures, initialFrame);
+  const frameUniformValues = createFrameUniformValues(plan);
+  bindFrameUniforms(material, textures, frameUniformValues, initialFrame);
   const fogUniforms = createFogUniformsBinding(material, plan.blend.fogFamily);
   fogUniforms.bind(FOG_DISABLED);
   let lastUniforms: NativeMaterialUniforms | null = null;
@@ -260,17 +277,21 @@ function createCompiledMaterial(scene: Scene, loaded: LoadedNativeMaterial, plan
   if (sunZoneAmbient) writeBspAmbient(null);
   const rgbByColourSourceIndex = new Map<number, ColourUnitsRgb>();
   const { status: _status, ...blendRecord } = plan.blend;
+  const bindFrame = (evaluated: MaterialFrameState) => {
+    const frame = withColourSourceRgb(evaluated, rgbByColourSourceIndex);
+    bindFrameUniforms(material, textures, frameUniformValues, frame);
+    lastFrame = frame;
+  };
   const nativeMaterial: NativeMaterial = {
     material,
     update: uniforms => {
       fogUniforms.bind(uniforms.fog);
       const evaluated = evaluateMaterialFrame(loaded.program, plan, uniforms.levelSeconds, jitterStream);
       if (evaluated.status === "unported") throw new Error(`UE2 material ${plan.root}: ${evaluated.reason} appeared after creation.`);
-      const frame = withColourSourceRgb(evaluated, rgbByColourSourceIndex);
-      bindFrame(material, textures, frame);
+      bindFrame(evaluated);
       lastUniforms = uniforms;
-      lastFrame = frame;
     },
+    bindFrame,
     overrideColourSourceRgb: (colorModifierNode, rgb) => {
       const indices = colorModifierColourSourceIndices(plan, colorModifierNode);
       if (indices.length === 0) throw new Error(`UE2 material ${plan.root} has no ColorModifier colour source ${colorModifierNode}.`);
@@ -320,8 +341,11 @@ function createCompiledMaterial(scene: Scene, loaded: LoadedNativeMaterial, plan
   return nativeMaterial;
 }
 
+export function createMaterialJitterStream(sessionSeed: number, materialId: string): RandomStream {
+  return createRandomStream(deriveStreamSeed(sessionSeed, "tex-jitter", [materialId]));
+}
+
 export function createNativeMaterial(scene: Scene, loaded: LoadedNativeMaterial, options: NativeMaterialOptions): NativeMaterial {
   if (loaded.plan.status === "diagnostic") return createDiagnosticMaterial(scene, loaded, options.lighting, loaded.plan.reasons, loaded.plan.unportedClass);
-  const jitterStream = createRandomStream(deriveStreamSeed(options.sessionSeed, "tex-jitter", [loaded.materialId]));
-  return createCompiledMaterial(scene, loaded, loaded.plan, jitterStream, options.lighting, options.bspDraw);
+  return createCompiledMaterial(scene, loaded, loaded.plan, createMaterialJitterStream(options.sessionSeed, loaded.materialId), options.lighting, options.bspDraw);
 }

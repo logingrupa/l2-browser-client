@@ -294,7 +294,7 @@ export class NativeActor {
         bones: mesh.skeleton?.bones.length ?? 0, nativeSkin: mesh.metadata?.l2NativeSkinWeights ?? null,
       }))),
       slotMaterials: this.models().flatMap(model => model.slotMaterials.slots),
-      materialFrameUndrivenSlotCount: this.models().reduce((count, model) => count + model.slotMaterials.slots.filter(slot => slot.materialFrame !== null).length, 0),
+      materialFrameUndrivenSlotCount: this.models().reduce((count, model) => count + model.slotMaterials.slots.filter(slot => slot.materialFrame?.driven === false).length, 0),
       lighting: actorLighting,
     };
   }

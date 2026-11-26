@@ -4,7 +4,7 @@ import type { Scene } from "@babylonjs/core/scene";
 import { createNativeMaterial, type FogState, type NativeMaterial } from "../../materials/ue2/babylon/material";
 import type { LoadedNativeMaterial } from "../../materials/ue2/babylon/loadNativeMaterial";
 import { actorSlotProvenanceAbsentReason, type ActorMaterialPrograms, type ActorModelSlotSourceObjects, type ActorSlotProgramJoin } from "./actorMaterialPrograms";
-import { actorMaterialFrameUndriven, type ActorMaterialFrameUndriven } from "./actorMaterialFrameUndriven";
+import { driveActorSlotMaterialFrame, type ActorMaterialFrameInspection, type ActorSlotMaterialFrame } from "./actorMaterialFrameDrive";
 
 export type SkeletalSlotStatus = "library-compiled" | "library-diagnostic" | "program-gap";
 
@@ -14,7 +14,7 @@ export interface SkeletalSlotInspection {
   readonly status: SkeletalSlotStatus;
   readonly programMaterialId: string | null;
   readonly reasons: readonly string[];
-  readonly materialFrame: ActorMaterialFrameUndriven | null;
+  readonly materialFrame: ActorMaterialFrameInspection | null;
   readonly meshes: number;
 }
 
@@ -54,7 +54,11 @@ export interface SkeletalSlotOwner {
 }
 
 export async function bindSkeletalSlotMaterials(scene: Scene, slotOwner: SkeletalSlotOwner, options: SkeletalSlotMaterialOptions, signal: AbortSignal): Promise<SkeletalSlotMaterialBinding> {
-  const created: NativeMaterial[] = [], slots: SkeletalSlotInspection[] = [];
+  const created: NativeMaterial[] = [], materialFrames: ActorSlotMaterialFrame[] = [], slots: SkeletalSlotInspection[] = [];
+  const release = () => {
+    for (const materialFrame of materialFrames) materialFrame.release();
+    for (const nativeMaterial of created) nativeMaterial.dispose();
+  };
   try {
     for (const slotMaterial of [...slotOwner.materials]) {
       const users: AbstractMesh[] = slotOwner.meshes.filter(mesh => mesh.material === slotMaterial);
@@ -74,15 +78,17 @@ export async function bindSkeletalSlotMaterials(scene: Scene, slotOwner: Skeleta
           reasons: inspection.reasons, materialFrame: null, meshes: users.length });
         continue;
       }
-      const materialFrame = loaded.plan.status === "compiled" ? actorMaterialFrameUndriven(loaded.program, loaded.plan) : null;
       created.push(nativeMaterial);
       signal.throwIfAborted();
       for (const mesh of users) mesh.material = nativeMaterial.material;
+      const materialFrame = loaded.plan.status === "compiled" ? driveActorSlotMaterialFrame(scene, { programMaterialId: join.programMaterialId,
+        program: loaded.program, plan: loaded.plan, nativeMaterial, meshes: users }) : null;
+      if (materialFrame !== null) materialFrames.push(materialFrame);
       slots.push({ slot: slotMaterial.name, sourceObject: join.sourceObject, status: "library-compiled", programMaterialId: join.programMaterialId,
-        reasons: materialFrame === null ? [] : [materialFrame.reason], materialFrame, meshes: users.length });
+        reasons: materialFrame?.inspection.reasons ?? [], materialFrame: materialFrame?.inspection ?? null, meshes: users.length });
     }
   } catch (error) {
-    for (const nativeMaterial of created) nativeMaterial.dispose();
+    release();
     throw error;
   }
   let disposed = false;
@@ -92,7 +98,7 @@ export async function bindSkeletalSlotMaterials(scene: Scene, slotOwner: Skeleta
     dispose() {
       if (disposed) return;
       disposed = true;
-      for (const nativeMaterial of created) nativeMaterial.dispose();
+      release();
     },
   };
 }

@@ -19,8 +19,16 @@ import type { ActorMaterialPrograms, ActorModelSlotSourceObjects, ActorSlotProgr
 import { alphaTestedHairFinalBlendProgram, alphaTestedHairFinalBlendRoot, enumValue, field, nodeReference, programOf, rawStruct, reviewedNode, swatchTextureNode,
   swatchTexturePng, syntheticSwatchProgram, syntheticUnportedProgram, textureImageFor, type FixtureProgram } from "../support/materialProgramFixture";
 import { readFileSync } from "node:fs";
-import { actorMaterialFrameSharedStateDetail, actorMaterialFrameUndriven, actorMaterialFrameUndrivenReason } from "../../src/assets/native/actorMaterialFrameUndriven";
-import { fogUniformNames } from "../../src/materials/ue2/babylon/fragmentChain";
+import { FreeCamera } from "@babylonjs/core/Cameras/freeCamera";
+import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import {
+  actorMaterialFrameChainRealTimeDetail, actorMaterialFrameChainRealTimeReason, actorMaterialLevelClockUnprovidedReason, actorMaterialTimeDrivenNodes,
+  driveActorSlotMaterialFrame,
+} from "../../src/assets/native/actorMaterialFrameDrive";
+import { sharedActorMaterialJitterStream } from "../../src/assets/native/actorMaterialJitterStreams";
+import { createNativeMaterial } from "../../src/materials/ue2/babylon/material";
+import { fogUniformNames, textureCoordinateRowUName, textureCoordinateRowVName } from "../../src/materials/ue2/babylon/fragmentChain";
+import { provideSceneLevelClock, sceneLevelClockFor } from "../../src/scene/world/sceneLevelClock";
 import { createSceneViewFog } from "../../src/scene/world/sceneViewFog";
 import { startWorldTimeOfDay } from "../../src/scene/world/worldTimeOfDay";
 import { emptyPartitionNodes } from "../support/emptyPartitionNodes";
@@ -29,19 +37,47 @@ import { tileLightingModel } from "../support/tileLightingFixture";
 import { dayNightTimeTables } from "../support/worldTimeOfDayFixture";
 
 const compiledProgramId = "ab".repeat(32), unportedProgramId = "cd".repeat(32), hairProgramId = "ef".repeat(32), pannedProgramId = "12".repeat(32);
+const jitterProgramId = "34".repeat(32);
 const compiledObject = "Npc.Body.Compiled", unportedObject = "Npc.Body.Unported", gapObject = "Npc.Body.Gap", pannedObject = "Npc.Body.Panned";
-const pannerNode = "SyntheticSwatch.Panner";
+const jitterObject = "Npc.Body.Jitter";
+const pannerNode = "SyntheticSwatch.Panner", jitterNode = "SyntheticSwatch.Jitter";
+
+interface NpcPannerFrame {
+  readonly rootFrame: number;
+  readonly levelSecondsF32: number;
+  readonly levelSecondsBits: string;
+  readonly afterShaderBindRowMajor: readonly number[];
+}
+
 const rm48 = JSON.parse(readFileSync(new URL("../fixtures/environment/actor-material-clock-rm48-fixtures.json", import.meta.url), "utf8")) as {
   readonly source: { readonly commit: string; readonly manifestSha256: string; readonly files: Record<string, string> };
-  readonly answer: { readonly sharing: string; readonly jitter: string; readonly hidden: string }; readonly primeCount: string };
+  readonly answer: { readonly sharing: string; readonly jitter: string; readonly hidden: string }; readonly primeCount: string;
+  readonly npcPanner: { readonly skin: string; readonly node: string; readonly panRate: number; readonly panRateBits: string;
+    readonly directionPitchYawRoll: readonly number[]; readonly frames: readonly NpcPannerFrame[] } };
 const swatchImage = textureImageFor(swatchTexturePng());
 
-function pannedSwatchProgram(): FixtureProgram {
+function float32OfBits(bits: string): number {
+  const view = new DataView(new ArrayBuffer(4));
+  view.setUint32(0, Number.parseInt(bits, 16));
+  return view.getFloat32(0);
+}
+
+function swatchProgramWithDiffuseModifier(modifier: ReturnType<typeof reviewedNode>): FixtureProgram {
   const program = syntheticSwatchProgram(swatchImage);
-  program.nodes[1]!.fields[0] = field("Diffuse", nodeReference(pannerNode));
-  program.nodes.push(reviewedNode(pannerNode, "Engine.TexPanner", [field("Material", nodeReference("SyntheticSwatch.SwatchTexture")), field("PanRate", 2),
-    field("PanDirection", rawStruct("Rotator", "000000000000000000000000"), "authored", "raw")]));
+  program.nodes[1]!.fields[0] = field("Diffuse", nodeReference(modifier.id));
+  program.nodes.push(modifier);
   return program;
+}
+
+function pannedSwatchProgram(panRate = 2): FixtureProgram {
+  return swatchProgramWithDiffuseModifier(reviewedNode(pannerNode, "Engine.TexPanner", [field("Material", nodeReference("SyntheticSwatch.SwatchTexture")),
+    field("PanRate", panRate), field("PanDirection", rawStruct("Rotator", "000000000000000000000000"), "authored", "raw")]));
+}
+
+function jitterSwatchProgram(): FixtureProgram {
+  return swatchProgramWithDiffuseModifier(reviewedNode(jitterNode, "Engine.TexOscillator", [field("Material", nodeReference("SyntheticSwatch.SwatchTexture")),
+    field("UOscillationType", enumValue(3, "OT_Jitter")), field("UOscillationAmplitude", 0.3), field("UOscillationRate", 0), field("UOscillationPhase", 0),
+    field("VOscillationType", enumValue(0, "OT_Pan")), field("VOscillationAmplitude", 0), field("VOscillationRate", 0), field("VOscillationPhase", 0)]));
 }
 const releases: (() => void)[] = [];
 afterEach(() => { releases.splice(0).reverse().forEach(release => release()); });
@@ -57,6 +93,7 @@ const joins: Readonly<Record<string, ActorSlotProgramJoin>> = {
   [gapObject]: { kind: "gap", sourceObject: gapObject, reasons: ["material-class-unported:Engine.GlowModifier"] },
   [alphaTestedHairFinalBlendRoot]: { kind: "program", sourceObject: alphaTestedHairFinalBlendRoot, programMaterialId: hairProgramId },
   [pannedObject]: { kind: "program", sourceObject: pannedObject, programMaterialId: pannedProgramId },
+  [jitterObject]: { kind: "program", sourceObject: jitterObject, programMaterialId: jitterProgramId },
 };
 
 const materialPrograms: ActorMaterialPrograms = {
@@ -77,7 +114,7 @@ function skinnedBox(name: string, scene: Scene) {
   return mesh;
 }
 
-function slotContainer(slots: readonly { name: string; skinned?: boolean; pointer?: string | null }[]) {
+function slotContainer(slots: readonly { name: string; skinned?: boolean; pointer?: string | null }[], replacedPrograms: Readonly<Record<string, FixtureProgram>> = {}) {
   const engine = new NullEngine(), scene = new Scene(engine), container = new AssetContainer(scene);
   releases.push(() => { scene.dispose(); engine.dispose(); });
   const meshes = slots.map((slot, index) => {
@@ -89,7 +126,8 @@ function slotContainer(slots: readonly { name: string; skinned?: boolean; pointe
     return mesh;
   });
   const programsById: Readonly<Record<string, FixtureProgram>> = { [compiledProgramId]: syntheticSwatchProgram(swatchImage),
-    [unportedProgramId]: syntheticUnportedProgram(), [hairProgramId]: alphaTestedHairFinalBlendProgram(swatchImage), [pannedProgramId]: pannedSwatchProgram() };
+    [unportedProgramId]: syntheticUnportedProgram(), [hairProgramId]: alphaTestedHairFinalBlendProgram(swatchImage), [pannedProgramId]: pannedSwatchProgram(),
+    [jitterProgramId]: jitterSwatchProgram(), ...replacedPrograms };
   const loadProgram = vi.fn(async (materialId: string) => loadedProgram(materialId, programsById[materialId]!));
   const bind = (slotSourceObjects: ActorModelSlotSourceObjects) =>
     bindSkeletalSlotMaterials(scene, container, { sessionSeed: 5, loadProgram, slotSourceObjects, materialPrograms }, new AbortController().signal);
@@ -169,7 +207,7 @@ describe("skeletal slot materials through the UE2 material library", () => {
   });
 });
 
-describe("skeletal slot fog and undriven material frames", () => {
+describe("skeletal slot fog", () => {
   it("binds the scene view fog to a compiled slot material once per change and writes nothing on an unchanged frame", async () => {
     const f = slotContainer([{ name: "Body.Compiled", skinned: true }]);
     const binding = await f.bind({ kind: "slots", sourceObjects: [compiledObject] });
@@ -193,35 +231,113 @@ describe("skeletal slot fog and undriven material frames", () => {
     binding.dispose();
   });
 
-  it("names actor-material-frame-undriven on a slot whose program has time-driven nodes, with the RM-48 shared-state detail, and drives nothing", async () => {
+});
+
+describe("skeletal slot material frames on the scene level clock", () => {
+  const renderedWithPausedLevelClock = (f: ReturnType<typeof slotContainer>) => {
+    const camera = new FreeCamera("rm48 camera", new Vector3(0, 0, -5), f.scene);
+    camera.setTarget(Vector3.Zero());
+    releases.push(provideSceneLevelClock(f.scene));
+    const levelClock = sceneLevelClockFor(f.scene)!;
+    levelClock.pause();
+    return levelClock;
+  };
+  const coordinateRowWrites = (material: ShaderMaterial) => {
+    const writes = vi.spyOn(material, "setVector3");
+    const rowWrites = (name: string) => writes.mock.calls.filter(([written]) => written === name).map(([, value]) => value);
+    return { rowU: () => rowWrites(textureCoordinateRowUName(0)), rowV: () => rowWrites(textureCoordinateRowVName(0)) };
+  };
+
+  it("reproduces the RM-48 Susceptor Prime TexPanner M[2][0] at both captured level times through a rendered actor slot", async () => {
     expect(rm48.source).toMatchObject({ commit: "132ac70dede2380279d62da69d2371fbe844872a",
       manifestSha256: "98c25219d5b254989210a2b20bd3f74ff37f3c72c3579189c161a819e124a391",
-      files: { "rm48.json": "f981f16890b177ee9727a720b2636aebba66ffd8634c58b2cc5f6866a8c4d3d1" } });
+      files: { "rm48.json": "f981f16890b177ee9727a720b2636aebba66ffd8634c58b2cc5f6866a8c4d3d1",
+        "npc-panner.json": "f0529d8608ee714f27ae95b3284a8eba72f0d5dea919e20427ed02b4407a30f6" } });
     expect(rm48.answer.sharing).toMatch(/no actor phase or actor random-seed argument/);
-    expect(rm48.answer.jitter).toMatch(/on the material node/);
-    expect(rm48.answer.hidden).toMatch(/Jitter and triggered nodes retain their material-object state/);
-    expect(rm48.primeCount).toMatch(/PrimeCount/);
-    const f = slotContainer([{ name: "Body.Panned", skinned: true }, { name: "Body.Compiled", skinned: true }]);
-    const binding = await f.bind({ kind: "slots", sourceObjects: [pannedObject, compiledObject] });
-    expect(binding.slots.map(slot => [slot.slot, slot.status, slot.reasons])).toEqual([["Body.Panned", "library-compiled", [actorMaterialFrameUndrivenReason]],
-      ["Body.Compiled", "library-compiled", []]]);
-    expect(binding.slots[0]!.materialFrame).toEqual({ reason: actorMaterialFrameUndrivenReason, timeDrivenNodes: [pannerNode], sharedStateNodes: [],
-      detail: actorMaterialFrameSharedStateDetail });
-    expect(actorMaterialFrameSharedStateDetail).toMatch(/RM-48 actor-material-clock-rm48 132ac70d \(manifest 98c25219, rm48.json f981f168\).*jitter, triggered or PrimeCount/);
+    const panner = rm48.npcPanner;
+    expect(panner).toMatchObject({ skin: "LineageMonstersTex.susceptor_prime.susceptor_prime_t00", node: "LineageMonstersTex.susceptor_prime.12",
+      panRate: 0.5, directionPitchYawRoll: [0, 0, 0] });
+    expect(float32OfBits(panner.panRateBits)).toBe(panner.panRate);
+    const f = slotContainer([{ name: "Body.Panned", skinned: true }], { [pannedProgramId]: pannedSwatchProgram(panner.panRate) });
+    const levelClock = renderedWithPausedLevelClock(f);
+    const binding = await f.bind({ kind: "slots", sourceObjects: [pannedObject] });
+    expect(binding.slots[0]).toMatchObject({ status: "library-compiled", reasons: [], materialFrame: { driven: true, timeDrivenNodes: [pannerNode], frameChainNodes: [] } });
+    const { rowU, rowV } = coordinateRowWrites(f.meshes[0]!.material as ShaderMaterial);
+    for (const frame of panner.frames) {
+      expect(float32OfBits(frame.levelSecondsBits)).toBe(frame.levelSecondsF32);
+      levelClock.seek(frame.levelSecondsF32);
+      f.scene.render();
+      expect(rowU().at(-1)).toMatchObject({ x: 1, y: 0, z: frame.afterShaderBindRowMajor[8] });
+      expect(rowV().at(-1)).toMatchObject({ x: 0, y: 1, z: frame.afterShaderBindRowMajor[9] });
+    }
+    expect(panner.frames.map(frame => frame.afterShaderBindRowMajor[8])).toEqual([0.38350406289100647, 0.38775351643562317]);
     binding.dispose();
   });
 
-  it("lists a jitter TexOscillator, a TexOscillatorTriggered and an animated frame chain as shared-state nodes and a still program as nothing undriven", () => {
-    const oscillator = "Synthetic.Jitter", texture = "Synthetic.Texture";
-    const program = parseMaterialProgram(JSON.parse(JSON.stringify(programOf(oscillator, [
-      reviewedNode(oscillator, "Engine.TexOscillator", [field("Material", nodeReference(texture)), field("UOscillationType", enumValue(3, "OT_Jitter")),
-        field("UOscillationAmplitude", 0.3), field("UOscillationRate", 0), field("UOscillationPhase", 0), field("VOscillationType", enumValue(0, "OT_Pan")),
-        field("VOscillationAmplitude", 0), field("VOscillationRate", 0), field("VOscillationPhase", 0)]),
-      swatchTextureNode(texture, swatchImage)]))));
+  it("evaluates nothing for a hidden actor, reuses its uniform vectors and render observer every frame, and releases the observer on dispose", async () => {
+    const f = slotContainer([{ name: "Body.Panned", skinned: true }]);
+    const levelClock = renderedWithPausedLevelClock(f);
+    const mesh = f.meshes[0]!, observersBeforeBind = mesh.onBeforeRenderObservable.observers.length;
+    const binding = await f.bind({ kind: "slots", sourceObjects: [pannedObject] });
+    expect(mesh.onBeforeRenderObservable.observers.length).toBe(observersBeforeBind + 1);
+    const { rowU } = coordinateRowWrites(mesh.material as ShaderMaterial);
+    mesh.setEnabled(false);
+    levelClock.seek(1);
+    f.scene.render();
+    expect(rowU()).toEqual([]);
+    mesh.setEnabled(true);
+    f.scene.render();
+    expect(rowU().map(row => row.z)).toEqual([2]);
+    levelClock.seek(2);
+    f.scene.render();
+    expect(rowU().map(row => row.z)).toEqual([4, 4]);
+    expect(rowU()[1]).toBe(rowU()[0]);
+    expect(mesh.onBeforeRenderObservable.observers.length).toBe(observersBeforeBind + 1);
+    binding.dispose();
+    levelClock.seek(3);
+    f.scene.render();
+    expect(rowU()).toHaveLength(2);
+  });
+
+  it("draws jitter from one stream per program shared by every actor, and only for actors that render", async () => {
+    const f = slotContainer([{ name: "Body.Jitter", skinned: true }, { name: "Other.Jitter", skinned: true }]);
+    renderedWithPausedLevelClock(f);
+    const firstActor = await f.bind({ kind: "slots", sourceObjects: [jitterObject, null] });
+    const secondActor = await bindSkeletalSlotMaterials(f.scene, { materials: [f.meshes[1]!.material!], meshes: [f.meshes[1]!] },
+      { sessionSeed: 6, loadProgram: f.loadProgram, slotSourceObjects: { kind: "slots", sourceObjects: [null, jitterObject] }, materialPrograms },
+      new AbortController().signal);
+    const drivenJitter = { driven: true, timeDrivenNodes: [jitterNode], frameChainNodes: [], reasons: [], detail: null };
+    expect([firstActor.slots[0]!.materialFrame, secondActor.slots[0]!.materialFrame]).toEqual([drivenJitter, drivenJitter]);
+    const draws = vi.spyOn(sharedActorMaterialJitterStream(f.scene, jitterProgramId), "nextUnit");
+    f.meshes[1]!.setEnabled(false);
+    f.scene.render();
+    expect(draws).toHaveBeenCalledTimes(1);
+    f.meshes[1]!.setEnabled(true);
+    f.meshes[0]!.setEnabled(false);
+    f.scene.render();
+    expect(draws).toHaveBeenCalledTimes(2);
+    f.meshes[0]!.setEnabled(true);
+    f.scene.render();
+    expect(draws).toHaveBeenCalledTimes(4);
+    firstActor.dispose(); secondActor.dispose();
+  });
+
+  it("names actor-material-level-clock-unprovided and drives nothing on a scene without a level clock", async () => {
+    const f = slotContainer([{ name: "Body.Panned", skinned: true }, { name: "Body.Compiled", skinned: true }]);
+    const observersBeforeBind = f.meshes[0]!.onBeforeRenderObservable.observers.length;
+    const binding = await f.bind({ kind: "slots", sourceObjects: [pannedObject, compiledObject] });
+    expect(binding.slots.map(slot => [slot.slot, slot.reasons, slot.materialFrame?.driven ?? null])).toEqual([
+      ["Body.Panned", [actorMaterialLevelClockUnprovidedReason], false], ["Body.Compiled", [], null]]);
+    expect(f.meshes[0]!.onBeforeRenderObservable.observers.length).toBe(observersBeforeBind);
+    binding.dispose();
+  });
+
+  it("lists oscillators and triggered oscillators as time-driven, names an animated frame chain by its real-time reason and a still program as nothing", () => {
+    const program = parseMaterialProgram(JSON.parse(JSON.stringify(jitterSwatchProgram())));
     const plan = compileMaterialStagePlan(program);
     if (plan.status !== "compiled") throw new Error(`the jitter program did not compile: ${plan.reasons.join(", ")}`);
-    expect(actorMaterialFrameUndriven(program, plan)).toMatchObject({ timeDrivenNodes: [oscillator], sharedStateNodes: [oscillator] });
-    const triggered = "Synthetic.Triggered";
+    expect(actorMaterialTimeDrivenNodes(program, plan)).toEqual({ timeDrivenNodes: [jitterNode], frameChainNodes: [] });
+    const triggered = "Synthetic.Triggered", texture = "Synthetic.Texture";
     const triggeredProgram = parseMaterialProgram(JSON.parse(JSON.stringify(programOf(triggered, [
       reviewedNode(triggered, "Engine.TexOscillatorTriggered", [field("Material", nodeReference(texture)), field("UOscillationType", enumValue(0, "OT_Pan")),
         field("UOscillationAmplitude", 0), field("UOscillationRate", 0), field("UOscillationPhase", 0), field("VOscillationType", enumValue(0, "OT_Pan")),
@@ -229,12 +345,23 @@ describe("skeletal slot fog and undriven material frames", () => {
       swatchTextureNode(texture, swatchImage)]))));
     const triggeredPlan = compileMaterialStagePlan(triggeredProgram);
     if (triggeredPlan.status !== "compiled") throw new Error(`the triggered program did not compile: ${triggeredPlan.reasons.join(", ")}`);
-    expect(actorMaterialFrameUndriven(triggeredProgram, triggeredPlan)).toMatchObject({ timeDrivenNodes: [triggered], sharedStateNodes: [triggered] });
-    const animated = { ...plan, samplers: plan.samplers.map(sampler => ({ ...sampler, frameNodes: [texture, `${texture}.Next`] })) };
-    expect(actorMaterialFrameUndriven(program, animated)).toMatchObject({ timeDrivenNodes: [oscillator, texture], sharedStateNodes: [oscillator, texture] });
+    expect(actorMaterialTimeDrivenNodes(triggeredProgram, triggeredPlan)).toEqual({ timeDrivenNodes: [triggered], frameChainNodes: [] });
+    const chainTexture = plan.samplers[0]!.textureNode;
+    const animated = { ...plan, samplers: plan.samplers.map(sampler => ({ ...sampler, frameNodes: [sampler.textureNode, `${sampler.textureNode}.Next`] })) };
+    expect(actorMaterialTimeDrivenNodes(program, animated)).toEqual({ timeDrivenNodes: [jitterNode, chainTexture], frameChainNodes: [chainTexture] });
+    const f = slotContainer([]);
+    renderedWithPausedLevelClock(f);
+    const loaded = loadedProgram(jitterProgramId, jitterSwatchProgram());
+    const nativeMaterial = createNativeMaterial(f.scene, loaded, { sessionSeed: 1, lighting: "unlit" });
+    const animatedFrame = driveActorSlotMaterialFrame(f.scene, { programMaterialId: jitterProgramId, program, plan: animated, nativeMaterial, meshes: [] });
+    expect(animatedFrame?.inspection).toEqual({ driven: true, timeDrivenNodes: [jitterNode, chainTexture], frameChainNodes: [chainTexture],
+      reasons: [actorMaterialFrameChainRealTimeReason], detail: actorMaterialFrameChainRealTimeDetail });
+    expect(actorMaterialFrameChainRealTimeDetail).toMatch(/RM-48 actor-material-clock-rm48 132ac70d \(manifest 98c25219, rm48.json f981f168\).*PrimeCount/);
+    expect(rm48.primeCount).toMatch(/PrimeCount/);
+    animatedFrame?.release(); nativeMaterial.dispose();
     const still = parseMaterialProgram(JSON.parse(JSON.stringify(syntheticSwatchProgram(swatchImage))));
     const stillPlan = compileMaterialStagePlan(still);
     if (stillPlan.status !== "compiled") throw new Error("the swatch program did not compile");
-    expect(actorMaterialFrameUndriven(still, stillPlan)).toBeNull();
+    expect(actorMaterialTimeDrivenNodes(still, stillPlan)).toBeNull();
   });
 });

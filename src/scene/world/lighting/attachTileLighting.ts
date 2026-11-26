@@ -2,11 +2,11 @@ import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import type { Scene } from "@babylonjs/core/scene";
 import { drawNativeSessionSeed } from "../../../assets/native/nativeSessionSeed";
 import { loadNativeMaterial, type NativeMaterialUniforms } from "../../../materials/ue2/babylon/material";
-import { createPresentationClock } from "../../../shared/presentationClock";
 import { cameraSceneCullAndEye } from "../bspVisibility/babylonTileVisibilityTargets";
 import type { CameraEnvironment } from "../cameraEnvironment";
 import type { CameraFogTransitionInspection } from "../cameraFogTransition";
 import type { NativeTileManifest } from "../nativeTileManifest";
+import { sceneLevelClockFor } from "../sceneLevelClock";
 import { sceneViewFogFor } from "../sceneViewFog";
 import type { ViewFogTileRole } from "../viewFogScene";
 import { loadStaticMeshMaterialsListing } from "../staticMeshLibraryMaterials";
@@ -77,8 +77,8 @@ export interface AttachedTileLighting {
 const lightingResourceKind = "lighting";
 const lightingResourceAbsentReason = "lighting-resource-absent";
 export const sceneViewFogUnprovidedReason = "fog-scene-view-unprovided";
+export const sceneLevelClockUnprovidedReason = "lighting-scene-level-clock-unprovided";
 const payloadInvalidReasonPrefix = "lighting-payload-invalid:";
-const millisecondsPerSecond = 1000;
 
 function unboundTileLighting(gap: string): AttachedTileLighting {
   return { skyMaterialUniforms: null, binding: null, terrainVertexColours: null, addChunk: async () => {}, removeChunk() {},
@@ -105,6 +105,8 @@ export async function attachTileLighting(scene: Scene, manifest: NativeTileManif
   if (timeOfDay.status === "gap") return unboundTileLighting(timeOfDay.reason);
   const viewFog = sceneViewFogFor(scene);
   if (viewFog === null) return unboundTileLighting(sceneViewFogUnprovidedReason);
+  const levelClock = sceneLevelClockFor(scene);
+  if (levelClock === null) return unboundTileLighting(sceneLevelClockUnprovidedReason);
   let model: TileLightingModel;
   try {
     model = await loadTileLighting(resource, signal);
@@ -115,22 +117,19 @@ export async function attachTileLighting(scene: Scene, manifest: NativeTileManif
   }
   const staticMeshMaterials = await loadStaticMeshMaterialsListing(manifest, signal);
   const terrainMaterials = await loadTerrainMaterialsListing(manifest, signal);
-  const presentationClock = createPresentationClock();
   const levelBrightness = rebuildLevelBrightness(model.hourly.lightActors.levelInfos);
   const terrainVertexLighting = bindTerrainVertexLighting({ intensityMaps: model.hourly.terrainIntensityMaps, sectorLighting: model.hourly.terrainSectorLighting,
-    resolveLight: terrainStaticLightResolver(model.hourly.lightActors, rebuildLightEnvironment(timeOfDay, presentationClock.levelSeconds)),
-    groupLights: terrainGroupLightSource(model.hourly.lightActors.lights, levelBrightness, () => rebuildLightEnvironment(timeOfDay, presentationClock.levelSeconds)) });
+    resolveLight: terrainStaticLightResolver(model.hourly.lightActors, rebuildLightEnvironment(timeOfDay, levelClock.levelSeconds)),
+    groupLights: terrainGroupLightSource(model.hourly.lightActors.lights, levelBrightness, () => rebuildLightEnvironment(timeOfDay, levelClock.levelSeconds)) });
   const staticMeshVisibility = bindStaticMeshHourlyVisibility(model.hourly.staticMeshLightLists);
   const hourlyEnvironment = () => timeOfDay.hourlyEnvironmentLighting();
-  const staticMeshHourlyLighting = () => staticMeshHourlyLightingFrame(hourlyEnvironment(), rebuildLightEnvironment(timeOfDay, presentationClock.levelSeconds));
+  const staticMeshHourlyLighting = () => staticMeshHourlyLightingFrame(hourlyEnvironment(), rebuildLightEnvironment(timeOfDay, levelClock.levelSeconds));
   const releaseViewFogTile = viewFog.registerTile({ tileId: manifest.tileId, role, records: model.records, visibility });
   const viewFogLevel = () => viewFog.environment().fog;
   let frameCullAndEye = cameraSceneCullAndEye(scene);
   const frameSceneCull = () => frameCullAndEye?.cull ?? null, frameSceneEye = () => frameCullAndEye?.eye ?? null;
-  const advance = scene.onBeforeRenderObservable.add(() => {
+  const updateFrameLighting = scene.onBeforeRenderObservable.add(() => {
     frameCullAndEye = cameraSceneCullAndEye(scene);
-    const frameSeconds = scene.getEngine().getDeltaTime() / millisecondsPerSecond;
-    presentationClock.advance(frameSeconds);
     const { lightingDirty } = timeOfDay.manager.snapshot();
     terrainVertexLighting.update(lightingDirty, hourlyEnvironment);
     staticMeshBinding.update(lightingDirty);
@@ -138,22 +137,22 @@ export async function attachTileLighting(scene: Scene, manifest: NativeTileManif
   const sessionSeed = drawNativeSessionSeed();
   const materialUniforms = (): NativeMaterialUniforms => {
     const environment = timeOfDay.sample();
-    return { levelSeconds: presentationClock.levelSeconds, hour: environment.hour, environmentType: environment.targetType, fog: viewFogLevel() };
+    return { levelSeconds: levelClock.levelSeconds, hour: environment.hour, environmentType: environment.targetType, fog: viewFogLevel() };
   };
   const skyMaterialUniforms = (): NativeMaterialUniforms => ({ ...materialUniforms(), fog: viewFog.environment().skyFog.fog });
   const rebuiltLightmapComposer = createRebuiltLightmapWorkerComposer(startRebuiltLightmapWorker);
   const binding = bindTileLighting({ scene, model, sessionSeed, environment: () => timeOfDay.sample(),
-    levelSeconds: () => presentationClock.levelSeconds, fog: viewFogLevel, visibility, bspAmbient: () => hourlyEnvironment().bspAmbient, sceneCull: frameSceneCull,
+    levelSeconds: () => levelClock.levelSeconds, fog: viewFogLevel, visibility, bspAmbient: () => hourlyEnvironment().bspAmbient, sceneCull: frameSceneCull,
     loadProgram: loadNativeMaterial,
-    rebuildEnvironment: () => rebuildLightEnvironment(timeOfDay, presentationClock.levelSeconds), composeRebuiltLightmap: rebuiltLightmapComposer.compose });
+    rebuildEnvironment: () => rebuildLightEnvironment(timeOfDay, levelClock.levelSeconds), composeRebuiltLightmap: rebuiltLightmapComposer.compose });
   const hardwareScene = createStaticMeshHardwareScene(model.hourly.staticMeshHardwareReceivers, model.hourly.lightActors.lights, visibility?.partitionNodes ?? null);
   const hardwareLighting = createStaticMeshHardwareLighting({ visibility, scene: hardwareScene,
     colourOf: light => levelBrightness.status === "resolved"
-      ? staticMeshHardwareLightColour(light, levelBrightness.value, rebuildLightEnvironment(timeOfDay, presentationClock.levelSeconds)) : levelBrightness,
+      ? staticMeshHardwareLightColour(light, levelBrightness.value, rebuildLightEnvironment(timeOfDay, levelClock.levelSeconds)) : levelBrightness,
     sunLight: () => {
       if (hardwareScene.status !== "resolved") return hardwareScene;
       if (levelBrightness.status !== "resolved") return levelBrightness;
-      return staticMeshHardwareSunLight(hardwareScene.value.movableSuns, levelBrightness.value, rebuildLightEnvironment(timeOfDay, presentationClock.levelSeconds));
+      return staticMeshHardwareSunLight(hardwareScene.value.movableSuns, levelBrightness.value, rebuildLightEnvironment(timeOfDay, levelClock.levelSeconds));
     } });
   const staticMeshBinding: StaticMeshLibraryBinding = bindStaticMeshLibraryMaterials({ scene, load: staticMeshMaterials, sessionSeed, hardwareLighting,
     uniforms: materialUniforms, loadProgram: loadNativeMaterial, lightLists: model.hourly.staticMeshLightLists,
@@ -189,7 +188,7 @@ export async function attachTileLighting(scene: Scene, manifest: NativeTileManif
         terrainLayers: terrainLayerBinding.inspection(), hourly: hourlyInspection() };
     },
     dispose() {
-      scene.onBeforeRenderObservable.remove(advance);
+      scene.onBeforeRenderObservable.remove(updateFrameLighting);
       releaseViewFogTile();
       binding.dispose();
       rebuiltLightmapComposer.dispose();

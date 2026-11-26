@@ -6,8 +6,24 @@
   "commit": "132ac70dede2380279d62da69d2371fbe844872a",
   "manifestSha256": "98c25219d5b254989210a2b20bd3f74ff37f3c72c3579189c161a819e124a391",
   "files": {
-   "rm48.json": "f981f16890b177ee9727a720b2636aebba66ffd8634c58b2cc5f6866a8c4d3d1"
+   "rm48.json": "f981f16890b177ee9727a720b2636aebba66ffd8634c58b2cc5f6866a8c4d3d1",
+   "npc-panner.json": "f0529d8608ee714f27ae95b3284a8eba72f0d5dea919e20427ed02b4407a30f6"
   }
+ },
+ "npcPanner": {
+  "npc": "Susceptor Prime, NPC 25395",
+  "skin": "LineageMonstersTex.susceptor_prime.susceptor_prime_t00",
+  "node": "LineageMonstersTex.susceptor_prime.12",
+  "child": "LineageMonstersTex.susceptor_prime.11",
+  "panRate": 0.5,
+  "panRateBits": "0x3f000000",
+  "directionPitchYawRoll": [0, 0, 0],
+  "frames": [
+   { "rootFrame": 5, "levelSecondsF32": 0.7670081257820129, "levelSecondsBits": "0x3f445aa5",
+     "afterShaderBindRowMajor": [1, 0, 0, 0, 0, 1, 0, 0, 0.38350406289100647, 0, 1, 0, 0, 0, 0, 1] },
+   { "rootFrame": 13, "levelSecondsF32": 0.7755070328712463, "levelSecondsBits": "0x3f4687a1",
+     "afterShaderBindRowMajor": [1, 0, 0, 0, 0, 1, 0, 0, 0.38775351643562317, 0, 1, 0, 0, 0, 0, 1] }
+  ]
  },
  "answer": {
   "sharing": "Evaluation happens on material traversal. One frame can visit a shared node several times. The rendered actor supplies its material choice. The modifier receives the material object and the time, with no actor phase or actor random-seed argument. Separate material objects can carry separate state.",
