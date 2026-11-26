@@ -247,6 +247,27 @@ class TrackTests(unittest.TestCase):
             x, y, z, w = values[1]
             self.assertAlmostEqual(2 * (x*z - w*y), 1, places=6)
 
+    def test_every_written_animation_sampler_is_linear_with_one_output_per_key_time(self):
+        sequences = [{'name': name, 'numFrames': 4, 'rate': 30, 'sourceDurationSeconds': 4/30} for name in ('Wait', 'run')]
+        metadata = {'trackTime': 4, 'sha256': 'fixture', 'rootSpeed3D': [0, 0, 0], 'startBone': 0, 'flags': 0}
+        animation = {'object': 'Fixture.Native', 'bones': [{'name': 'root', 'parentIndex': 0}, {'name': 'head', 'parentIndex': 0}], 'sequences': sequences, 'motionMetadata': [metadata, metadata]}
+        class NativeFixture:
+            summary = {'version': 123, 'licenseeVersion': 30}
+            def animation(self, item):
+                return animation
+        track = {'rotations': [(0, 0, 0, 1), (0, 0, .1, .995), (0, 0, .2, .98)], 'translations': [(0, 0, 0), (1, 0, 0), (2, 0, 0)], 'times': [0, 2, 3]}
+        single_key = {'rotations': [(0, 0, 0, 1)], 'translations': [(0, 1, 0)], 'times': []}
+        motion = {'tracks': [track, single_key], 'boneIndices': [0, 1], 'rootTrack': {}}
+        with tempfile.TemporaryDirectory() as directory:
+            document, _ = RigidAttachmentTests().document(Path(directory))
+            with patch('native_assets_lib.animation.decode_tracks', return_value=[motion, motion]):
+                add_animations(document, NativeFixture(), {})
+            samplers = [sampler for clip in document.data['animations'] for sampler in clip['samplers']]
+            self.assertEqual(len(samplers), 8)
+            self.assertEqual({sampler['interpolation'] for sampler in samplers}, {'LINEAR'})
+            for sampler in samplers:
+                self.assertEqual(document.data['accessors'][sampler['input']]['count'], document.data['accessors'][sampler['output']]['count'])
+
 
 class RigidAttachmentTests(unittest.TestCase):
     def document(self, root):

@@ -1,37 +1,7 @@
 import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { Animation } from "@babylonjs/core/Animations/animation";
 import type { AnimationGroup } from "@babylonjs/core/Animations/animationGroup";
-
-/** UEViewer SkeletalMesh.cpp GetKeyParams/GetBonePosition: source keys remain
- * untouched. A repeating clip interpolates its final key back to key zero
- * across NumFrames - finalKeyTime, independently for each native track.
- */
-export function sampleNativeLoop(animation: Animation, timeSeconds: number, durationSeconds: number): unknown {
-  const keys = animation.getKeys(), first = keys[0], last = keys.at(-1);
-  if (!first || !last || !Number.isFinite(durationSeconds) || durationSeconds <= 0) throw new Error("Invalid native animation duration or keys.");
-  const frame = ((timeSeconds % durationSeconds) + durationSeconds) % durationSeconds * animation.framePerSecond;
-  if (keys.length === 1 || frame <= first.frame) return first.value;
-  if (frame <= last.frame) return animation.evaluate(frame);
-  const end = durationSeconds * animation.framePerSecond;
-  if (end <= last.frame) return last.value;
-  const fraction = (frame - last.frame) / (end - last.frame);
-  if (last.value instanceof Quaternion && first.value instanceof Quaternion) return Quaternion.Slerp(last.value, first.value, fraction);
-  if (last.value instanceof Vector3 && first.value instanceof Vector3) return Vector3.Lerp(last.value, first.value, fraction);
-  if (typeof last.value === "number" && typeof first.value === "number") return last.value + (first.value - last.value) * fraction;
-  throw new Error(`Unsupported native loop channel: ${animation.targetProperty}`);
-}
-
-/** One-shot sequences hold the final authored key through the remaining source
- * duration. They never interpolate back to the first pose as loops do. */
-export function sampleNativeOnce(animation: Animation, timeSeconds: number, durationSeconds: number): unknown {
-  const keys = animation.getKeys(), first = keys[0], last = keys.at(-1);
-  if (!first || !last || !Number.isFinite(durationSeconds) || durationSeconds <= 0 || !Number.isFinite(timeSeconds)) {
-    throw new Error("Invalid native animation duration, time or keys.");
-  }
-  const frame = Math.max(0, Math.min(timeSeconds, durationSeconds)) * animation.framePerSecond;
-  if (keys.length === 1 || frame <= first.frame) return first.value;
-  return frame >= last.frame ? last.value : animation.evaluate(frame);
-}
+import { AnimationKeyInterpolation, type IAnimationKey } from "@babylonjs/core/Animations/animationKey";
 
 export interface NativeClipPlayback {
   readonly durationSeconds: number;
@@ -48,6 +18,16 @@ export interface NativeClipPlayback {
   advance(deltaSeconds: number): void;
 }
 
+type NativeKeyValue = Vector3 | Quaternion | number;
+
+interface NativeChannelWriter {
+  readonly framesPerSecond: number;
+  readonly keys: readonly IAnimationKey[];
+  readonly owner: Record<string, unknown>;
+  readonly property: string;
+  keyCursor: number;
+}
+
 export function validateNativeClipDuration(group: AnimationGroup, durationSeconds: number): void {
   if (!Number.isFinite(durationSeconds) || durationSeconds <= 0) throw new Error("Invalid native clip duration.");
   if (!group.targetedAnimations.length) throw new Error("The native clip has no animated channels.");
@@ -57,35 +37,87 @@ export function validateNativeClipDuration(group: AnimationGroup, durationSecond
   }
 }
 
-/** Babylon clamps AnimationGroup's end frame to each channel's final key.
- * This source-duration clock samples the original channels directly, retaining
- * sparse-key timing and the source wrap interpolation without inventing keys.
- */
+function keyValueKind(value: unknown): "vector" | "quaternion" | "number" | undefined {
+  if (value instanceof Quaternion) return "quaternion";
+  if (value instanceof Vector3) return "vector";
+  return typeof value === "number" ? "number" : undefined;
+}
+
+function requireLinearNativeKeys(animation: Animation): readonly IAnimationKey[] {
+  const keys = animation.getKeys(), kind = keyValueKind(keys[0]?.value);
+  if (kind === undefined || animation.getEasingFunction()) throw new Error(`Unsupported native animation channel: ${animation.targetProperty}`);
+  for (const key of keys) {
+    if (keyValueKind(key.value) !== kind || key.interpolation === AnimationKeyInterpolation.STEP || key.inTangent !== undefined
+      || key.outTangent !== undefined || key.easingFunction) throw new Error(`Unsupported native animation key in ${animation.targetProperty}.`);
+  }
+  return keys;
+}
+
+function createNativeChannelWriter(animation: Animation, target: unknown): NativeChannelWriter {
+  const path = animation.targetPropertyPath;
+  let owner = target as Record<string, unknown>;
+  for (const segment of path.slice(0, -1)) {
+    const child = owner[segment];
+    if (typeof child !== "object" || child === null) throw new Error(`Unsupported animation target: ${animation.targetProperty}`);
+    owner = child as Record<string, unknown>;
+  }
+  const property = path.at(-1);
+  if (!property) throw new Error("The native animation has an empty target property.");
+  const keys = requireLinearNativeKeys(animation), firstValue = keys[0]!.value as NativeKeyValue;
+  owner[property] = typeof firstValue === "number" ? firstValue : firstValue.clone();
+  return { framesPerSecond: animation.framePerSecond, keys, owner, property, keyCursor: 0 };
+}
+
+function writeKeyValue(writer: NativeChannelWriter, value: NativeKeyValue): void {
+  if (typeof value === "number") writer.owner[writer.property] = value;
+  else (writer.owner[writer.property] as Vector3 & Quaternion).copyFrom(value as Vector3 & Quaternion);
+}
+
+function writeBlendedValue(writer: NativeChannelWriter, from: NativeKeyValue, to: NativeKeyValue, amount: number): void {
+  const current = writer.owner[writer.property];
+  if (from instanceof Quaternion) Quaternion.SlerpToRef(from, to as Quaternion, amount, current as Quaternion);
+  else if (from instanceof Vector3) Vector3.LerpToRef(from, to as Vector3, amount, current as Vector3);
+  else writer.owner[writer.property] = from + ((to as number) - from) * amount;
+}
+
+function writeFrameBetweenKeys(writer: NativeChannelWriter, frame: number): void {
+  const keys = writer.keys, lastIndex = keys.length - 1;
+  let key = writer.keyCursor;
+  while (key >= 0 && frame < keys[key]!.frame) --key;
+  while (key + 1 <= lastIndex && frame >= keys[key + 1]!.frame) ++key;
+  writer.keyCursor = key;
+  if (key < 0) return writeKeyValue(writer, keys[0]!.value as NativeKeyValue);
+  if (key + 1 > lastIndex) return writeKeyValue(writer, keys[lastIndex]!.value as NativeKeyValue);
+  const start = keys[key]!, end = keys[key + 1]!;
+  writeBlendedValue(writer, start.value as NativeKeyValue, end.value as NativeKeyValue, (frame - start.frame) / (end.frame - start.frame));
+}
+
+function writeLoopingFrame(writer: NativeChannelWriter, timeSeconds: number, durationSeconds: number): void {
+  const keys = writer.keys, first = keys[0]!, last = keys.at(-1)!;
+  const frame = ((timeSeconds % durationSeconds) + durationSeconds) % durationSeconds * writer.framesPerSecond;
+  if (keys.length === 1 || frame <= first.frame) return writeKeyValue(writer, first.value as NativeKeyValue);
+  if (frame <= last.frame) return writeFrameBetweenKeys(writer, frame);
+  const wrapEndFrame = durationSeconds * writer.framesPerSecond;
+  if (wrapEndFrame <= last.frame) return writeKeyValue(writer, last.value as NativeKeyValue);
+  writeBlendedValue(writer, last.value as NativeKeyValue, first.value as NativeKeyValue, (frame - last.frame) / (wrapEndFrame - last.frame));
+}
+
+function writeOneShotFrame(writer: NativeChannelWriter, timeSeconds: number, durationSeconds: number): void {
+  const keys = writer.keys, first = keys[0]!, last = keys.at(-1)!;
+  const frame = Math.max(0, Math.min(timeSeconds, durationSeconds)) * writer.framesPerSecond;
+  if (keys.length === 1 || frame <= first.frame) return writeKeyValue(writer, first.value as NativeKeyValue);
+  if (frame >= last.frame) return writeKeyValue(writer, last.value as NativeKeyValue);
+  writeFrameBetweenKeys(writer, frame);
+}
+
 export function createNativeClipPlayback(group: AnimationGroup, durationSeconds: number, mode: "loop" | "once" = "loop"): NativeClipPlayback {
   validateNativeClipDuration(group, durationSeconds);
-  const channels = group.targetedAnimations.map(({ animation, target }) => {
-    const path = animation.targetPropertyPath;
-    let owner: Record<string, unknown> = target as Record<string, unknown>;
-    for (const segment of path.slice(0, -1)) {
-      const child = owner[segment];
-      if (typeof child !== "object" || child === null) throw new Error(`Unsupported animation target: ${animation.targetProperty}`);
-      owner = child as Record<string, unknown>;
-    }
-    const property = path.at(-1);
-    if (!property) throw new Error("The native animation has an empty target property.");
-    return { animation, owner, property };
-  });
+  const writers = group.targetedAnimations.map(({ animation, target }) => createNativeChannelWriter(animation, target));
   let elapsed = 0, playing = false;
   const looping = mode === "loop";
   const completed = () => !looping && elapsed >= durationSeconds;
-  const apply = () => {
-    for (const { animation, owner, property } of channels) {
-      const value = looping ? sampleNativeLoop(animation, elapsed, durationSeconds) : sampleNativeOnce(animation, elapsed, durationSeconds);
-      // A held key must not alias a mutable transform property: attachment or
-      // Editor manipulation would otherwise modify the original clip itself.
-      owner[property] = value instanceof Vector3 || value instanceof Quaternion ? value.clone() : value;
-    }
-  };
+  const writeFrame = looping ? writeLoopingFrame : writeOneShotFrame;
+  const apply = () => { for (const writer of writers) writeFrame(writer, elapsed, durationSeconds); };
   group.stop(); apply();
   return {
     durationSeconds,
