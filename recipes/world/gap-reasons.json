@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "listVersion": 37,
+  "listVersion": 38,
   "reasons": [
     "terrain-height-version-unsupported:<version>",
     "terrain-quads-all-hidden",
@@ -47,7 +47,9 @@
     "lighting-lightmap-index-invalid:<index>",
     "bsp-rebuild-shadow-light-unlisted:<reference>",
     "lighting-payload-too-large",
-    "lighting-water-volume-unlinked:<class>",
+    "lighting-physics-volume-unlinked:<class>",
+    "lighting-physics-volume-outside-chunk-grid:<object>",
+    "lighting-level-physics-volume-unresolved:<object>",
     "lighting-class-chain-unresolved:<class>",
     "terrain-intensity-map-layout-unread:<detail>",
     "terrain-sector-lit-vertices-unread:<detail>",

@@ -129,13 +129,16 @@ function verifySetup(sources, setup) {
   if (setup === null) return;
   const source = object(setup) ? [...sources.values()].find(entry => folded(entry.name) === folded(setup.file)) : undefined;
   require(source && object(setup.values) && object(setup.bindings) && Array.isArray(setup.bindings.CLOUD) && Array.isArray(setup.timeEnvironmentFiles) &&
-    object(setup.fog) && typeof setup.fog.section === "string" && Array.isArray(setup.fog.startRanges) && Array.isArray(setup.fog.endRanges),
+    object(setup.fog) && typeof setup.fog.section === "string" && Array.isArray(setup.fog.startRanges) && Array.isArray(setup.fog.endRanges) &&
+    object(setup.waterVolumeFog) && typeof setup.waterVolumeFog.section === "string",
     "time tables setup does not join its source");
   const settings = [...Object.values(setup.values), setup.bindings.SKYBOX, setup.bindings.HAZERING, setup.bindings.NumCloudColor,
     ...setup.bindings.CLOUD, ...setup.timeEnvironmentFiles];
   settings.forEach((setting, index) => verifySetting(source, setup.section, setting, `setup setting ${index}`));
   const fogSettings = [...setup.fog.startRanges, ...setup.fog.endRanges, setup.fog.FogSpeed];
   fogSettings.forEach((setting, index) => verifySetting(source, setup.fog.section, setting, `fog setting ${index}`));
+  const { section: waterVolumeFogSection, ...waterVolumeFogSettings } = setup.waterVolumeFog;
+  Object.values(waterVolumeFogSettings).forEach((setting, index) => verifySetting(source, waterVolumeFogSection, setting, `water volume fog setting ${index}`));
 }
 
 function verifyTimeTable(source, table, label) {
@@ -156,7 +159,7 @@ function verifyTimeTable(source, table, label) {
 }
 
 function verifyTimeTables(sources, tables) {
-  require(tables.schemaVersion === 2 && tables.kind === "native-environment-time-tables" && Array.isArray(tables.environmentTypes) &&
+  require(tables.schemaVersion === 3 && tables.kind === "native-environment-time-tables" && Array.isArray(tables.environmentTypes) &&
     Array.isArray(tables.unresolved) && tables.unresolved.every(reason => typeof reason === "string") &&
     tables.typedComplete === (tables.unresolved.length === 0), "unsupported time tables");
   verifySetup(sources, tables.setup);

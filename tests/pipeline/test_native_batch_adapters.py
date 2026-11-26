@@ -14,7 +14,7 @@ import native_batch_adapters as adapters
 import native_assets
 from native_environment import HEADER, build_products
 from native_assets_lib.gltf import json_bytes
-from support.environment_source_files import FOG_SECTION_TEXT
+from support.environment_source_files import FOG_SECTION_TEXT, WATER_VOLUME_SECTION_TEXT
 
 
 def sha(data):
@@ -29,7 +29,7 @@ def write(root, name, data):
 
 
 ENVIRONMENT_SETUP_SECTION_PAYLOAD = b'[EnvSetup]\r\nHAZERING=HazeRing_Final\r\nNumCloudColor=0\r\nSubLightNum=0\r\nTimeEnvFileName0=timeenv0.int\r\n'
-ENVIRONMENT_SETUP_PAYLOAD = ENVIRONMENT_SETUP_SECTION_PAYLOAD + FOG_SECTION_TEXT.encode('latin-1')
+ENVIRONMENT_SETUP_PAYLOAD = ENVIRONMENT_SETUP_SECTION_PAYLOAD + (FOG_SECTION_TEXT + WATER_VOLUME_SECTION_TEXT).encode('latin-1')
 
 
 def envelope(payload):
@@ -290,11 +290,11 @@ class AdapterTests(unittest.TestCase):
         self.assertEqual(result['unsupported'], [{'status': 'time-tables-unresolved',
                                                   'reasons': ['time-table-field-unparsed:timeenv0.int:SkyBoxColor:COLOR1:R']}])
 
-    def test_environment_without_fog_section_is_partial_with_each_missing_fog_key(self):
+    def test_environment_without_fog_sections_is_partial_with_each_missing_fog_key_that_has_no_native_default(self):
         job = self.environment(setup_payload=ENVIRONMENT_SETUP_SECTION_PAYLOAD)
         result = adapters.collect(job, self.output, self.lock, self.root)
         self.assertEqual(result['status'], 'partial')
-        fog_keys = [*(f'StartRange{index}' for index in range(1, 6)), *(f'EndRange{index}' for index in range(1, 6)), 'FogSpeed']
+        fog_keys = [*(f'StartRange{index}' for index in range(1, 6)), *(f'EndRange{index}' for index in range(1, 6)), 'FogSpeed', 'WaterVolumeFogColor']
         self.assertEqual(result['unsupported'], [{'status': 'time-tables-unresolved',
                                                   'reasons': sorted(f'environment-setup-value-missing:{key}' for key in fog_keys)}])
 

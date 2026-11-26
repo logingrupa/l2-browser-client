@@ -177,6 +177,14 @@ class RealClientTimeTableTests(unittest.TestCase):
         self.assertEqual([setting['recordIndex'] for setting in settings], list(range(53, 64)))
         self.assertEqual({setting['source'] for setting in settings}, {'file'})
 
+    def test_the_water_volume_fog_reads_the_shipped_env_int_records_66_to_68_as_db25_reads_them(self):
+        water = self.document['setup']['waterVolumeFog']
+        keys = ('WaterVolumeFogColor', 'WaterVolumeFogStart', 'WaterVolumeFogEnd')
+        self.assertEqual([(water[key]['value'], water[key]['recordIndex'], water[key]['valueSourceOffset']) for key in keys],
+                         [({'R': 39, 'G': 87, 'B': 126, 'A': 255}, 66, 0x417 + len('WaterVolumeFogColor=')),
+                          (200.0, 67, 0x43e + len('WaterVolumeFogStart=')), (3000.0, 68, 0x457 + len('WaterVolumeFogEnd='))])
+        self.assertEqual(self.document['schemaVersion'], 3)
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -2,22 +2,27 @@ from typing import NamedTuple
 
 from native_assets_lib.class_defaults import ClassDefaultError
 from native_catalog.ue2 import FormatError
-from world.actor_field_values import resolved_actor_field, serialized_actor_values
+from world.actor_field_values import resolved_actor_field, serialized_actor_values, serialized_property_tags
 from world.bsp_leaf_membership import leaf_for_point
 from world.class_default_reads import kept_class_chain
 
 LIGHT_BASE_CLASS = 'Engine.Light'
 FOG_INFO_BASE_CLASS = 'Engine.L2FogInfo'
 LEVEL_INFO_CLASS = 'Engine.LevelInfo'
-WATER_VOLUME_BASE_CLASS = 'Gameplay.WaterVolume'
+PHYSICS_VOLUME_BASE_CLASS = 'Engine.PhysicsVolume'
+DEFAULT_PHYSICS_VOLUME_CLASS = 'Engine.DefaultPhysicsVolume'
 STATIC_MESH_ACTOR_CLASS = 'Engine.StaticMeshActor'
 STATIC_MESH_INSTANCE_CLASS = 'Engine.StaticMeshInstance'
 STATIC_MESH_INSTANCE_FIELD = 'StaticMeshInstance'
 LEVEL_BRIGHTNESS_FIELD = 'Brightness'
+LEVEL_PHYSICS_VOLUME_FIELD = 'PhysicsVolume'
 LOCATION_FIELD = 'Location'
 LIGHT_ACTOR_FIELDS = (LOCATION_FIELD, 'Rotation', 'bStatic', 'bDynamicLight', 'bDirectional', 'bSunAffect', 'bDeleteMe', 'bLightChanged', 'bSpecialLit')
 FOG_INFO_ACTOR_FIELDS = (LOCATION_FIELD,)
-WATER_VOLUME_ACTOR_FIELDS = (LOCATION_FIELD, 'bWaterVolume', 'bDistanceFog', 'DistanceFogColor', 'DistanceFogStart', 'DistanceFogEnd')
+PHYSICS_VOLUME_FOG_ROUTE_FIELDS = ('bDistanceFog', 'DistanceFogColor', 'DistanceFogStart', 'DistanceFogEnd', 'bUseDistanceFogColor', 'bL2WaterVolume')
+PHYSICS_VOLUME_SELECTION_FIELDS = (LOCATION_FIELD, 'Priority', 'bDeleteMe', 'Brush', 'bCollideActors', 'bBlockNonZeroExtentTraces', 'CollisionRadius',
+                                   'CollisionHeight')
+PHYSICS_VOLUME_ACTOR_FIELDS = (*PHYSICS_VOLUME_FOG_ROUTE_FIELDS, *PHYSICS_VOLUME_SELECTION_FIELDS)
 LOCATION_AXES = ('X', 'Y', 'Z')
 UE_ZERO_PROVENANCE = 'ue-zero'
 UE_ZERO_LOCATION = (0.0, 0.0, 0.0)
@@ -44,7 +49,7 @@ class LightingActors(NamedTuple):
     lights: tuple
     fog_infos: tuple
     level_infos: tuple
-    water_volumes: tuple
+    physics_volumes: tuple
     unresolved_classes: tuple
 
 
@@ -112,34 +117,45 @@ def placement_zone(model, location_field):
     return leaf_for_point(model, point).zone
 
 
-def lighting_actor(package, model, actor, class_chains, base_class, extra_fields):
-    export = package.exports[actor['exportIndex'] - 1]
-    serialized = serialized_actor_values(package, export)
-    names = class_chains.declared_fields_down_to(actor['classObject'], base_class)
-    names += [field for field in extra_fields if field.casefold() not in {name.casefold() for name in names}]
+def lighting_actor_with_fields(package, model, actor, class_chains, base_class, names):
+    serialized = serialized_actor_values(package, package.exports[actor['exportIndex'] - 1])
     fields = tuple(resolved_actor_field(name, serialized, actor['classObject'], class_chains.class_defaults) for name in names)
     location = next((field for field in fields if field.field == LOCATION_FIELD), None)
     zone = placement_zone(model, location) if location is not None else None
     return LightingActor(actor['exportIndex'], actor['object'], actor['classObject'], base_class, zone, fields)
 
 
+def lighting_actor(package, model, actor, class_chains, base_class, extra_fields):
+    names = class_chains.declared_fields_down_to(actor['classObject'], base_class)
+    names += [field for field in extra_fields if field.casefold() not in {name.casefold() for name in names}]
+    return lighting_actor_with_fields(package, model, actor, class_chains, base_class, names)
+
+
+def level_info_actor(package, actor, class_defaults):
+    serialized = serialized_actor_values(package, package.exports[actor['exportIndex'] - 1])
+    fields = tuple(resolved_actor_field(name, serialized, actor['classObject'], class_defaults) for name in (LEVEL_BRIGHTNESS_FIELD, LEVEL_PHYSICS_VOLUME_FIELD))
+    return LightingActor(actor['exportIndex'], actor['object'], actor['classObject'], LEVEL_INFO_CLASS, None, fields)
+
+
 def read_lighting_actors(package, model, actors, class_chains):
-    lights, fog_infos, level_infos, water_volumes, unresolved_classes = [], [], [], [], set()
+    lights, fog_infos, level_infos, physics_volumes, unresolved_classes = [], [], [], [], set()
     for actor in actors:
         if actor['classObject'] == LEVEL_INFO_CLASS:
-            export = package.exports[actor['exportIndex'] - 1]
-            brightness = resolved_actor_field(LEVEL_BRIGHTNESS_FIELD, serialized_actor_values(package, export), actor['classObject'],
-                                              class_chains.class_defaults)
-            level_infos.append(LightingActor(actor['exportIndex'], actor['object'], actor['classObject'], LEVEL_INFO_CLASS, None, (brightness,)))
+            level_infos.append(level_info_actor(package, actor, class_chains.class_defaults))
         elif class_chains.chain(actor['classObject']) is None:
             unresolved_classes.add(actor['classObject'])
         elif class_chains.is_subclass(actor['classObject'], LIGHT_BASE_CLASS):
             lights.append(lighting_actor(package, model, actor, class_chains, LIGHT_BASE_CLASS, LIGHT_ACTOR_FIELDS))
         elif class_chains.is_subclass(actor['classObject'], FOG_INFO_BASE_CLASS):
             fog_infos.append(lighting_actor(package, model, actor, class_chains, FOG_INFO_BASE_CLASS, FOG_INFO_ACTOR_FIELDS))
-        elif class_chains.is_subclass(actor['classObject'], WATER_VOLUME_BASE_CLASS):
-            water_volumes.append(lighting_actor(package, model, actor, class_chains, WATER_VOLUME_BASE_CLASS, WATER_VOLUME_ACTOR_FIELDS))
-    return LightingActors(tuple(lights), tuple(fog_infos), tuple(level_infos), tuple(water_volumes), tuple(sorted(unresolved_classes)))
+        elif class_chains.is_subclass(actor['classObject'], PHYSICS_VOLUME_BASE_CLASS):
+            physics_volumes.append(lighting_actor_with_fields(package, model, actor, class_chains, PHYSICS_VOLUME_BASE_CLASS, PHYSICS_VOLUME_ACTOR_FIELDS))
+    return LightingActors(tuple(lights), tuple(fog_infos), tuple(level_infos), tuple(physics_volumes), tuple(sorted(unresolved_classes)))
+
+
+def spawned_default_physics_volume_fields(class_defaults):
+    no_serialized_tags = serialized_property_tags(None, ())
+    return tuple(resolved_actor_field(name, no_serialized_tags, DEFAULT_PHYSICS_VOLUME_CLASS, class_defaults) for name in PHYSICS_VOLUME_FOG_ROUTE_FIELDS)
 
 
 def instance_reference(actor):
