@@ -21,7 +21,7 @@ from native_store.store_paths import REPOSITORY_ROOT, StorePathError, lane_store
 from native_store.unit_ledger import RECEIPT_RECORD_NAME, UnitLedger, locked_input_records, run_at_below_normal_priority
 from native_store.verified_file_writes import sha256_hex
 from reference_client_guard import require_reference_client
-from world.actor_field_values import UNRESOLVED_PROVENANCE
+from world.actor_field_values import UNRESOLVED_PROVENANCE, serialized_actor_values
 from world.bsp_chunk_geometry import load_bsp_poly_flags, poly_flags_recipe_sha256
 from world.bsp_material_mapping_size import surface_material_identities
 from world.bsp_model_licensee_rules import read_bsp_model_licensee_rules
@@ -236,7 +236,7 @@ def convert_shared_sky(project_root, client, package, level, selection, class_de
     if eye_zone_gap is not None:
         gaps.add(GAP_STATUS, eye_zone_gap, selection.actor['object'])
     celestial = {**convert_celestial_actors(package, level, class_defaults, conversion, gaps),
-                 **convert_sun_lens_flare(selection.actor, actor_properties_record, class_defaults, conversion)}
+                 **convert_sun_lens_flare(selection.actor, serialized_actor_values(package, selection.actor), class_defaults, conversion)}
     snapshot = shared_sky_snapshot(level, selection, location, actor_properties_record, parts, conversion.materials, celestial, map_sha256)
     material_listing = shared_sky_material_listing(conversion.material_files)
     files, counts = shared_sky_bundle_files(snapshot, conversion.texture_files, material_listing,

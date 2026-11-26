@@ -38,6 +38,8 @@
     "celestial-actor-field-unresolved:<field>",
     "celestial-actor-skins-empty",
     "celestial-actor-drawn-skin-null",
+    "celestial-actor-draw-type-not-celestial",
+    "celestial-actor-static",
     "ambient-emitter-unreadable",
     "map-emitter-struct-unparsed:<property>",
     "map-emitter-resource-unconverted:<object>",
