@@ -32,7 +32,7 @@ function attachCameraGroup(section: DevSection, context: NativeSliceSheetContext
   }
   tools.button(cameraGroup, "Frame world", cameraControls.frameWorld, { hint: "Frames the whole staged 20_20 section.", variables: cameraVariables });
   tools.button(cameraGroup, "Follow fighter", cameraControls.follow, { hint: "Returns the orbit camera to the fighter.", variables: cameraVariables });
-  tools.button(cameraGroup, "Source textures", () => nativeSection.setTerrainPreview(true), { hint: "Original terrain layer textures and alpha masks (blend is a browser shader; native look unverified).", variables: cameraVariables });
+  tools.button(cameraGroup, "Source textures", () => nativeSection.setTerrainPreview(true), { hint: "Original terrain layer textures and alpha masks drawn by the UE2 terrain layer material with the section gaps named in the world inspection (native look unverified).", variables: cameraVariables });
   tools.button(cameraGroup, "Neutral terrain", () => nativeSection.setTerrainPreview(false), { hint: "Plain inspection material to read terrain shape and support.", variables: cameraVariables });
   const tileVisibility = nativeSection.tileVisibility;
   if (!tileVisibility) return;

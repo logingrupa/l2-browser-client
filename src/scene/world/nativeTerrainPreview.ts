@@ -1,4 +1,5 @@
-import { ShaderMaterial } from "@babylonjs/core/Materials/shaderMaterial";
+import type { ShaderMaterial } from "@babylonjs/core/Materials/shaderMaterial";
+import type { BaseTexture } from "@babylonjs/core/Materials/Textures/baseTexture";
 import { RawTexture } from "@babylonjs/core/Materials/Textures/rawTexture";
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
@@ -7,6 +8,9 @@ import { sha256 } from "../../assets/package/readAssetPackage";
 import { nativeResourceUrl } from "../../assets/native/nativeResourceUrl";
 import { terrainMaterialBindingKey } from "./nativeTerrainPatch";
 import { decodeNativeStorePng, type NativeStorePngPixels } from "../../assets/native/decodeNativeStorePng";
+import { createTerrainLayerMaterial, createTerrainLayerTextures, type TerrainLayerMaterial } from "../../materials/ue2/babylon/terrainLayerMaterial";
+import { packTerrainMasks, terrainLayerSamplerCount } from "../../materials/ue2/model/terrainLayers";
+import { worldToTextureUvRowPair } from "./terrainLayerMaterials";
 
 interface Layer { index: number; texture: string; alphaMap: string; worldToTextureRowMajor: number[][]; }
 interface TextureRecord { id: string; assetId: string; image: string; imageSha256: string; imageBytes: number; archiveSha256: string; }
@@ -18,30 +22,18 @@ export interface NativeTerrainPreview {
   dispose(): void;
 }
 const HASH = /^[a-f0-9]{64}$/;
+const previewLayerCount = 9;
+const everyPreviewLayerBit = (1 << previewLayerCount) - 1;
+export const sectionTerrainQuadLayerBitsAbsentReason = "section-terrain-quad-layer-bits-absent";
+export const sectionTerrainDiffuseTransparencyUnresolvedReason = "section-terrain-diffuse-transparency-unresolved";
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 const finite = (value: unknown, length: number): value is number[] => Array.isArray(value) && value.length === length && value.every(item => typeof item === "number" && Number.isFinite(item));
-
-export function packNativePreviewMasks(masks: readonly NativeStorePngPixels[]): NativeStorePngPixels {
-  const first = masks[0];
-  if (!first || masks.length > 4 || masks.some(mask => mask.width !== first.width || mask.height !== first.height || mask.rgba.length !== first.width * first.height * 4)) {
-    throw new Error("Native preview masks must have matching dimensions and one to four channels.");
-  }
-  const rgba = new Uint8Array(first.width * first.height * 4);
-  for (const [channel, mask] of masks.entries()) for (let pixel = 0; pixel < first.width * first.height; pixel++) {
-    const start = pixel * 4, value = mask.rgba[start]!;
-    if (mask.rgba[start + 1] !== value || mask.rgba[start + 2] !== value || mask.rgba[start + 3] !== value) {
-      throw new Error("Native preview mask RGBA channels differ; scalar channel semantics require review.");
-    }
-    rgba[start + channel] = value;
-  }
-  return { width: first.width, height: first.height, rgba };
-}
 
 function layersFor(mesh: AbstractMesh): Layer[] {
   const metadata: unknown = mesh.metadata;
   const extras = isObject(metadata) && isObject(metadata.gltf) ? metadata.gltf.extras : null;
   const layers = isObject(extras) ? extras.nativeLayers : null;
-  if (!Array.isArray(layers) || layers.length !== 9 || !mesh.isVerticesDataPresent("uv")) throw new Error("Native preview requires the nine retained terrain layers and mask UVs.");
+  if (!Array.isArray(layers) || layers.length !== previewLayerCount || !mesh.isVerticesDataPresent("uv")) throw new Error("Native preview requires the nine retained terrain layers and mask UVs.");
   for (const [index, layer] of layers.entries()) {
     if (!isObject(layer) || layer.index !== index || typeof layer.texture !== "string" || typeof layer.alphaMap !== "string" ||
       !Array.isArray(layer.worldToTextureRowMajor) || layer.worldToTextureRowMajor.length !== 4 || !layer.worldToTextureRowMajor.every(row => finite(row, 4))) {
@@ -72,16 +64,15 @@ export async function applyNativeTerrainPreview(scene: Scene, meshes: readonly A
   if (!meshes.length || scene.isDisposed || !scene.useRightHandedSystem) throw new Error("Native preview requires live right-handed terrain.");
   const layers = layersFor(meshes[0]!);
   if (meshes.some(mesh => terrainMaterialBindingKey(layersFor(mesh)) !== terrainMaterialBindingKey(layers))) throw new Error("Native preview terrain layer bindings differ between meshes.");
-  if (scene.getEngine().getCaps().maxTexturesImageUnits < 12) throw new Error("Native preview requires 12 fragment texture samplers.");
-  const records = ownedTextureRecords(catalog, ownedTextureIdPrefix), textures: RawTexture[] = [], original = meshes.map(mesh => ({ mesh, material: mesh.material }));
+  const records = ownedTextureRecords(catalog, ownedTextureIdPrefix), textures: BaseTexture[] = [], original = meshes.map(mesh => ({ mesh, material: mesh.material }));
   const lifetime = new AbortController();
-  let material: ShaderMaterial | undefined, disposed = false, committed = false;
+  let layerMaterial: TerrainLayerMaterial | undefined, disposed = false, committed = false;
   const dispose = () => {
     if (disposed) return;
     disposed = true; lifetime.abort();
     signal.removeEventListener("abort", dispose); scene.onDisposeObservable.remove(observer);
-    for (const entry of original) if (!entry.mesh.isDisposed() && entry.mesh.material === material) entry.mesh.material = entry.material;
-    material?.dispose(false, false); textures.forEach(texture => texture.dispose());
+    for (const entry of original) if (!entry.mesh.isDisposed() && entry.mesh.material === layerMaterial?.material) entry.mesh.material = entry.material;
+    layerMaterial?.dispose(); textures.forEach(texture => texture.dispose());
   };
   const observer = scene.onDisposeObservable.addOnce(dispose);
   signal.addEventListener("abort", dispose, { once: true });
@@ -108,10 +99,10 @@ export async function applyNativeTerrainPreview(scene: Scene, meshes: readonly A
     if (bytes.length !== record.imageBytes || await sha256(bytes) !== record.imageSha256) throw new Error(`Native preview texture hash/length differs: ${reference}`);
     const pixels = await decodeNativeStorePng(bytes, lifetime.signal); alive(); decoded.set(key, pixels); return pixels;
   };
-  const texture = (pixels: NativeStorePngPixels, name: string, wrap: boolean) => {
+  const wrappedDiffuseTexture = (pixels: NativeStorePngPixels, name: string) => {
     alive();
     const value = RawTexture.CreateRGBATexture(pixels.rgba, pixels.width, pixels.height, scene, false, false, Texture.BILINEAR_SAMPLINGMODE);
-    value.name = name; value.gammaSpace = false; value.wrapU = value.wrapV = wrap ? Texture.WRAP_ADDRESSMODE : Texture.CLAMP_ADDRESSMODE;
+    value.name = name; value.gammaSpace = false; value.wrapU = value.wrapV = Texture.WRAP_ADDRESSMODE;
     textures.push(value); return value;
   };
   try {
@@ -121,37 +112,30 @@ export async function applyNativeTerrainPreview(scene: Scene, meshes: readonly A
       throw new Error("Native preview texture dimensions differ from the reviewed map layers.");
     }
     if (masks[0]!.rgba.some(value => value !== 255)) throw new Error("Native preview base mask is not constant white.");
-    const groups = [[1, 2, 3, 4], [5, 7, 8], [6]], packed = groups.map(group => packNativePreviewMasks(group.map(index => masks[index]!)));
-    const f = (value: number) => Number.isInteger(value) ? `${value}.0` : value.toPrecision(17);
-    const uv = (layer: Layer) => [0, 1].map(axis => `dot(nativePoint,vec4(${layer.worldToTextureRowMajor.map(row => f(row[axis]!)).join(",")}))`).join(",");
-    const weight = (index: number) => { const group = groups.findIndex(indices => indices.includes(index)); return `texture2D(mask${group},vMaskUV).${"rgba"[groups[group]!.indexOf(index)]}`; };
-    const vertexSource = `precision highp float; attribute vec3 position; attribute vec2 uv; uniform mat4 worldViewProjection;
-varying vec3 vNativePosition; varying vec2 vMaskUV;
-void main(){vNativePosition=position.xzy*100.0;vMaskUV=uv;gl_Position=worldViewProjection*vec4(position,1.0);}`;
-    const fragmentSource = `precision highp float; varying vec3 vNativePosition; varying vec2 vMaskUV;
-${layers.map(layer => `uniform sampler2D layer${layer.index};`).join("\n")}
-uniform sampler2D mask0;uniform sampler2D mask1;uniform sampler2D mask2;
-void main(){vec4 nativePoint=vec4(vNativePosition,1.0);vec3 color=texture2D(layer0,vec2(${uv(layers[0]!)})).rgb;
-${layers.slice(1).map(layer => `color=mix(color,texture2D(layer${layer.index},vec2(${uv(layer)})).rgb,${weight(layer.index)});`).join("\n")}
-gl_FragColor=vec4(color,1.0);}`;
-    material = new ShaderMaterial("Native terrain source-texture candidate · unverified blending", scene, { vertexSource, fragmentSource }, {
-      attributes: ["position", "uv"], uniforms: ["worldViewProjection"], samplers: [...layers.map(layer => `layer${layer.index}`), "mask0", "mask1", "mask2"],
-    });
-    for (const layer of layers) material.setTexture(`layer${layer.index}`, texture(diffuse[layer.index]!, layer.texture, true));
-    for (const [index, pixels] of packed.entries()) material.setTexture(`mask${index}`, texture(pixels, `native-mask-byte-pack-${index}`, false));
+    const quadGridSize = [masks[0]!.width, masks[0]!.height] as const;
+    const quadLayerWords = { width: quadGridSize[0], height: quadGridSize[1], words: new Uint16Array(quadGridSize[0] * quadGridSize[1]).fill(everyPreviewLayerBit) };
+    const packing = packTerrainMasks(masks.slice(1).map(pixels => ({ pixels, clampU: true, clampV: true })), quadLayerWords, previewLayerCount - 1);
+    const samplerCount = terrainLayerSamplerCount(layers.length, packing);
+    if (scene.getEngine().getCaps().maxTexturesImageUnits < samplerCount) throw new Error(`Native preview requires ${samplerCount} fragment texture samplers.`);
+    const positions = layers.map(layer => ({ authoredIndex: layer.index, diffuseIsTransparent: false, diffuse: wrappedDiffuseTexture(diffuse[layer.index]!, layer.texture) }));
+    const layerTextures = createTerrainLayerTextures(scene, "Native terrain source-texture candidate", positions, packing, quadGridSize);
+    textures.push(...layerTextures.masks);
+    layerMaterial = createTerrainLayerMaterial(scene, "Native terrain source-texture candidate · unverified blending", layerTextures,
+      layers.map(layer => worldToTextureUvRowPair(layer.worldToTextureRowMajor)), "unlit");
+    const material = layerMaterial.material;
     for (const mesh of meshes) await compile(material, mesh);
     const setEnabled = (enabled: boolean) => {
       if (disposed || !committed) return;
       for (const entry of original) if (!entry.mesh.isDisposed()) {
-        if (enabled && entry.mesh.material === entry.material) entry.mesh.material = material!;
+        if (enabled && entry.mesh.material === entry.material) entry.mesh.material = material;
         else if (!enabled && entry.mesh.material === material) entry.mesh.material = entry.material;
       }
     };
     committed = true; setEnabled(true);
-    return { status: "candidate-source-textures", samplerCount: 12, details: [
-      "Exact source diffuse UV matrices and PNG pixel bytes; no geometry edits or resampling.",
-      "Candidate ordered overwrite blend, geometry mask UV, unlit encoded-color output and bilinear mip0 sampling; native rendering remains unverified.",
-      "Equal RGBA mask channels are byte-packed into same-size GPU textures; original textures remain unchanged.",
+    return { status: "candidate-source-textures", samplerCount, details: [
+      "Exact source diffuse UV matrices and PNG pixel bytes through the UE2 terrain layer material; no geometry edits or resampling.",
+      `${sectionTerrainQuadLayerBitsAbsentReason}: the section has no quad layer bits, so every layer draws on every quad; unlit, mip0 only.`,
+      `${sectionTerrainDiffuseTransparencyUnresolvedReason}: the section has no layer texture programs, so each later layer weight is its AlphaMap alpha alone.`,
     ], setEnabled, dispose };
   } catch (error) { dispose(); throw error; }
 }

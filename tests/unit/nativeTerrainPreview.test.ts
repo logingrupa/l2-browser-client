@@ -5,24 +5,12 @@ import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { ShaderMaterial } from "@babylonjs/core/Materials/shaderMaterial";
 import { sha256 } from "../../src/assets/package/readAssetPackage";
-import { applyNativeTerrainPreview, packNativePreviewMasks } from "../../src/scene/world/nativeTerrainPreview";
+import { applyNativeTerrainPreview, sectionTerrainDiffuseTransparencyUnresolvedReason, sectionTerrainQuadLayerBitsAbsentReason } from "../../src/scene/world/nativeTerrainPreview";
 import { syntheticPngBytes } from "../support/syntheticPngBytes";
 
 const signal = () => new AbortController().signal;
 const ownedTextureIdPrefix = "map-20-20-textures:";
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
-
-describe("native terrain mask byte packing", () => {
-  it("packs one equal scalar per source texel without interpolation or alpha premultiplication", () => {
-    const mask = (a: number, b: number) => ({ width: 2, height: 1, rgba: new Uint8Array([a, a, a, a, b, b, b, b]) });
-    const first = mask(3, 97), second = mask(215, 0), before = first.rgba.slice();
-    expect([...packNativePreviewMasks([first, second]).rgba]).toEqual([3, 215, 0, 0, 97, 0, 0, 0]);
-    expect(first.rgba).toEqual(before);
-    const unequal = mask(1, 2); unequal.rgba[3] = 255;
-    expect(() => packNativePreviewMasks([unequal])).toThrow("channels differ");
-    expect(() => packNativePreviewMasks([first, { ...second, width: 1 }])).toThrow("matching dimensions");
-  });
-});
 
 describe("optional native terrain material ownership", () => {
   const layers = Array.from({ length: 9 }, (_, index) => ({ index, texture: `Texture.Diffuse${index}`, alphaMap: `Texture.Mask${index}`,
@@ -55,6 +43,10 @@ describe("optional native terrain material ownership", () => {
       const preview = await applyNativeTerrainPreview(value.scene, [value.mesh], value.catalog, ownedTextureIdPrefix, signal());
       expect(preview.samplerCount).toBe(12); expect(preview.status).toBe("candidate-source-textures");
       expect(value.mesh.material).toBeInstanceOf(ShaderMaterial); expect(value.scene.textures.length - originalTextures).toBe(12);
+      expect(preview.details.join(" ")).toContain(sectionTerrainQuadLayerBitsAbsentReason);
+      expect(preview.details.join(" ")).toContain(sectionTerrainDiffuseTransparencyUnresolvedReason);
+      const uniformNames = (value.mesh.material as ShaderMaterial).options.uniforms;
+      expect(uniformNames).toEqual(expect.arrayContaining(["ue2TerrainLayerRowU8", "ue2FogRange"]));
       expect(value.mesh.getVerticesData("position")).toEqual(positions);
       preview.setEnabled(false); expect(value.mesh.material).toBe(value.neutral);
       preview.setEnabled(true); expect(value.mesh.material).not.toBe(value.neutral);
