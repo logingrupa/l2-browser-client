@@ -79,7 +79,7 @@ describe("world time of day", () => {
     expect(timeOfDay.skyEnvironmentColours().map(entry => entry.colour))
       .toEqual(timeOfDay.skyBindings.map(binding => ({ status: "resolved", value: redSkyTransitionRow(0, binding.section).value })));
     const inspection = inspectWorldTimeOfDay(timeOfDay);
-    expect(inspection).toMatchObject({ status: "running", snapshot: { oldType: 0, targetType: 3, frozen: { reason: "freeze-producer-unresolved" } } });
+    expect(inspection).toMatchObject({ status: "running", snapshot: { oldType: 0, targetType: 3, frozen: false } });
   });
 
   it.each([0, 6, 12, 18])("inspects the loaded EnvTypes and the DB-4 sun and moon theta and moon scale at server hour %s", hour => {

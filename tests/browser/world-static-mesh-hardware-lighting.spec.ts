@@ -73,7 +73,7 @@ test.describe("desktop", () => {
       if (sun.status !== "resolved") throw new Error(sun.reason);
       expect(sun.value.exportIndex).toBe(liveWallSlots.at(-1));
       const expected = movableSunState({ hour: sun.value.hour, dayPart: sun.value.dayPart, celestialPhiDegrees: setup.celestialPhiDegrees,
-        slopeSunAngle: setup.slopeSunAngle, frozen: { value: false, verified: false } });
+        slopeSunAngle: setup.slopeSunAngle, frozen: false });
       expect(wall.boundHardwareSuns.length).toBeGreaterThan(0);
       for (const bound of wall.boundHardwareSuns) expect(bound).toEqual({ direction: Array.from(expected.direction), diffuse: sun.value.diffuse });
       mkdirSync(evidenceFolder, { recursive: true });

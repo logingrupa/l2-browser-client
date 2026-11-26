@@ -74,6 +74,6 @@ export function terrainSector20Payload(options: TerrainSector20PayloadOptions = 
   const environment: HourlyEnvironmentLighting = { ...hourlyEnvironmentAt(hour), terrainAmbient: { status: "resolved", value: fixture.terrainAmbientRGB },
     terrainLight: { status: "resolved", value: terrainLight } };
   const rebuildEnvironment: RebuildLightEnvironment = { hour, hourSource: "server-time", dayPart: 0, celestialPhiDegrees: 0, slopeSunAngle: 0,
-    frozen: { value: false, verified: true }, tables: new Map(), blend: settledBlend, levelTimeSeconds: 0 };
+    frozen: false, tables: new Map(), blend: settledBlend, levelTimeSeconds: 0 };
   return { arrays: [...tileLightingArrays(records), ...sector20IntensityArrays(), ...terrainSectorLightingArrays([sector, ...(options.otherSectors ?? [])])], sector, environment, rebuildEnvironment };
 }

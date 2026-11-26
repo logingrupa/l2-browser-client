@@ -12,7 +12,7 @@ const { setup, hours, liveHours } = readMovableSunFixtures();
 const middayDayPart: DayPart = 1;
 
 const environmentAt = (hour: number, dayPart: DayPart) => ({ hour, dayPart, celestialPhiDegrees: setup.celestialPhiDegrees, slopeSunAngle: setup.slopeSunAngle,
-  frozen: { value: false, verified: false } });
+  frozen: false });
 const rotationTriple = ({ pitch, yaw, roll }: { readonly pitch: number; readonly yaw: number; readonly roll: number }) => [pitch, yaw, roll];
 
 describe("movable sun state: ANMovableSunLight::Tick 0x105d8150 then Rotation.Vector() at dyn+0x14 (RM-32)", () => {

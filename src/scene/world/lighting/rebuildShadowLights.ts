@@ -17,18 +17,13 @@ import { lightActorDirection } from "./lightActorSampler";
 import type { TileLevelInfoRecord, TileLightActorRecord } from "./lightmapRebuildActors";
 import { isMovableSunLight } from "./movableSunState";
 
-export interface RebuildFrozenFlag {
-  readonly value: boolean;
-  readonly verified: boolean;
-}
-
 export interface RebuildLightEnvironment {
   readonly hour: number;
   readonly hourSource: NativeHourSource;
   readonly dayPart: DayPart;
   readonly celestialPhiDegrees: number;
   readonly slopeSunAngle: number;
-  readonly frozen: RebuildFrozenFlag;
+  readonly frozen: boolean;
   readonly tables: NativeEnvironmentTables;
   readonly blend: NativeEnvironmentBlend;
   readonly levelTimeSeconds: number;
@@ -74,8 +69,7 @@ function lightColourTable(owner: RebuildFieldOwner, lightType: number, levelBrig
 function sunDirectionLight(actor: TileLightActorRecord, owner: RebuildFieldOwner, environment: RebuildLightEnvironment): RebuildFieldResult<ShadowLightAttenuation> {
   const direction = lightActorDirection(actor, owner, environment);
   if (direction.status !== "resolved") return direction;
-  const notes = isMovableSunLight(actor) ? [...(environment.frozen.verified ? [] : [rebuiltLightmapNotes.sunFreezeFlag]),
-    ...(environment.hourSource === "server-time" ? [] : [rebuiltLightmapNotes.sunBuiltBeforeServerTime])] : [];
+  const notes = isMovableSunLight(actor) && environment.hourSource !== "server-time" ? [rebuiltLightmapNotes.sunBuiltBeforeServerTime] : [];
   return resolvedResult({ light: { branch: "sun-direction", direction: direction.value }, notes });
 }
 

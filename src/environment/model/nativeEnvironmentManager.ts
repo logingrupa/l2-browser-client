@@ -37,7 +37,7 @@ export type ChangeEnvironmentOutcome = "changed" | "peak-delay-negative" | "end-
 
 export interface NativeEnvironmentSnapshot extends NativeEnvironmentBlend {
   readonly clock: NativeTimeClockSnapshot;
-  readonly frozen: { readonly value: false; readonly status: "unresolved"; readonly reason: "freeze-producer-unresolved" };
+  readonly frozen: boolean;
   readonly dayPart: DayPart;
   readonly shadowTickHours: number;
   readonly lastLightingHour: number;
@@ -63,9 +63,8 @@ export interface NativeEnvironmentManager {
   snapshot(): NativeEnvironmentSnapshot;
 }
 
-const { dayPartBounds, ssqDelayHours, redSkyDelayHours, redSkyEnvironmentType, celestialPhiDegrees } = ENVIRONMENT_ENGINE_CONSTANTS;
+const { dayPartBounds, ssqDelayHours, redSkyDelayHours, redSkyEnvironmentType, celestialPhiDegrees, worldFreezeFlag } = ENVIRONMENT_ENGINE_CONSTANTS;
 const byteMask = 0xff;
-const frozenGate = { value: false, status: "unresolved", reason: "freeze-producer-unresolved" } as const;
 
 function signedCharacter(value: number): number {
   return (value << 24) >> 24;
@@ -194,7 +193,7 @@ export function createNativeEnvironmentManager(settings: NativeEnvironmentManage
       return currentBlend;
     },
     snapshot: () => ({
-      clock: clock.snapshot(), frozen: frozenGate, dayPart, shadowTickHours, lastLightingHour, lightingDirty, oldType, targetType, weight,
+      clock: clock.snapshot(), frozen: worldFreezeFlag.value, dayPart, shadowTickHours, lastLightingHour, lightingDirty, oldType, targetType, weight,
       persistentOldType, persistentTargetType, transitionStart, transitionEnd, transitionPeak, targetWeight, oldWeight, remainingRevertSeconds,
       celestialPhiDegrees: celestialPhiDegrees.value, slopeSunAngleDegrees,
     }),

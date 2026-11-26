@@ -15,11 +15,12 @@ import {
   bindNativeSkyLibraryMaterials, joinNativeSkySurface, parseNativeSkyMaterialsListing, skySectionAmbientWrapperUnportedReason, skySectionCullUnstagedReason,
   skySurfaceMaterialUnlistedReason, skySurfaceProgramAbsentReason, skySurfaceSourceReferenceNoneReason, type NativeSkyLibrarySettings, type NativeSkyMaterialsListing,
 } from "../../src/scene/world/nativeSkyLibraryMaterials";
-import type { SkyEnvironmentColour } from "../../src/scene/world/worldTimeOfDay";
+import { enterWorldTimeOfDay, type SkyEnvironmentColour } from "../../src/scene/world/worldTimeOfDay";
 import {
   enumValue, field, nodeReference, programOf, reviewedNode, swatchTextureNode, swatchTexturePng, syntheticSkyColourModifierProgram, syntheticUnportedProgram, textureImageFor,
 } from "../support/materialProgramFixture";
-import { shippedSkyBindings } from "../support/worldTimeOfDayFixture";
+import { readDayNightFixtureRows } from "../support/dayNightFixtures";
+import { provideDayNightTimeOfDay, shippedSkyBindings } from "../support/worldTimeOfDayFixture";
 
 const backgroundRoot = "l2_skies.Shaders.SkybackgroundColor";
 const backgroundProgramSha256 = "a".repeat(64);
@@ -162,7 +163,7 @@ describe("sky surfaces bound through the UE2 library", () => {
     expect(scene.materials.includes(drawn)).toBe(false);
   });
 
-  it("writes the time-of-day sky colour into the listed SkybackgroundColor ColorModifier before the first frame and holds it through an unresolved frame", async () => {
+  it("writes the time-of-day sky colour into the listed SkybackgroundColor ColorModifier before the first frame and keeps it through a skipped frame", async () => {
     let skyBoxColour: SkyEnvironmentColour["colour"] = { status: "resolved", value: [66, 124, 176] };
     const environmentColours = vi.fn((): readonly SkyEnvironmentColour[] => shippedSkyBindings.map(binding =>
       ({ ...binding, colour: binding.setupKey === "SKYBOX" ? skyBoxColour : { status: "resolved", value: [1, 2, 3] } })));
@@ -172,11 +173,30 @@ describe("sky surfaces bound through the UE2 library", () => {
       writtenRgb: [66, 124, 176], materialColourSource: "environment-write", reason: null });
     expect(binding.environmentColours().slice(1).map(entry => entry.reason)).toEqual(Array(4).fill("sky-environment-material-absent"));
     const callsBeforeFrame = environmentColours.mock.calls.length;
-    skyBoxColour = { status: "unresolved", reason: "env-color-transition-unresolved" };
+    skyBoxColour = { status: "unresolved", reason: "grouped-sky-table-unresolved" };
     scene.onBeforeRenderObservable.notifyObservers(scene);
     expect(environmentColours.mock.calls.length).toBe(callsBeforeFrame + 1);
-    expect(binding.environmentColours()[0]).toMatchObject({ writtenRgb: [66, 124, 176], materialColourSource: "held-environment-write", reason: "env-color-transition-unresolved" });
+    expect(binding.environmentColours()[0]).toMatchObject({ writtenRgb: [66, 124, 176], materialColourSource: "last-write-kept", reason: "grouped-sky-table-unresolved" });
     binding.dispose();
+  });
+
+  it("writes the first sky colour at bind from the server-time hour, before any frame draws the sky (SKY-FIRST-ELIGIBLE-RENDER, DB-19)", async () => {
+    const serverHour = 18, skyBoxAtServerHour = readDayNightFixtureRows()
+      .find(row => row.consumer === "SkyBoxColor" && row.environmentType === 0 && row.hour === serverHour)!.value;
+    const timeOfDay = provideDayNightTimeOfDay(scene);
+    enterWorldTimeOfDay(timeOfDay, { serverGameMinutes: serverHour * 60 });
+    const frames = vi.fn();
+    scene.onBeforeRenderObservable.add(frames);
+    const mesh = skyMesh(backgroundRoot), coldMaterial = mesh.material;
+    const binding = await bind([mesh], backgroundListing(), { materialUniforms: () => skyUniforms(),
+      environmentColours: { tableColours: () => timeOfDay.skyEnvironmentColours(), retainedFogInfos: () => ({ status: "listed", hour: serverHour, fogInfos: [] }) } });
+    expect(frames).not.toHaveBeenCalled();
+    expect(timeOfDay.manager.snapshot().clock).toMatchObject({ hour: serverHour, hourSource: "server-time" });
+    expect(mesh.material).not.toBe(coldMaterial);
+    expect(binding.environmentColours()[0]).toMatchObject({ tableRgb: skyBoxAtServerHour, writtenRgb: skyBoxAtServerHour, materialColourSource: "environment-write",
+      reason: null });
+    binding.dispose();
+    timeOfDay.dispose();
   });
 
   it("writes no time-of-day colour without tile material uniforms and keeps the library sky", async () => {

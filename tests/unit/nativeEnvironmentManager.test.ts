@@ -44,12 +44,12 @@ describe("native environment manager per-frame steps (UpdateNTime 0x1051b330)", 
       expect([manager.hour(), manager.snapshot().dayPart]).toEqual([clockCase.hour, clockCase.dayPart]);
     });
 
-  it("reports the freeze gate as false with its unresolved producer and still advances", () => {
+  it("reports the world freeze flag 0x10c51050 as 0, cleared by FinishLoadMap (DB-25 Q5), and still advances", () => {
     const { manager, advanceRealSeconds } = managerWith();
     advanceRealSeconds(600);
     manager.tick(0);
     expect(manager.hour()).toBe(13);
-    expect(manager.snapshot().frozen).toEqual({ value: false, status: "unresolved", reason: "freeze-producer-unresolved" });
+    expect(manager.snapshot().frozen).toBe(false);
   });
 
   it("never marks lighting dirty from the hour when ShadowTick is the native default -1", () => {

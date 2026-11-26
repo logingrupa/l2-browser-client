@@ -26,7 +26,7 @@ export function rebuildZone(zoneIndex: number, ambient: Readonly<Record<string, 
 export const pointLightFields = { bDeleteMe: false, LightEffect: 0, LightType: 1, bTimeLight: false, LightPeriod: 32, LightPhase: 0, LightHue: 0, LightSaturation: 255,
   LightBrightness: 64, bSunlightColor: false, LightRadius: 64, Location: { X: 8, Y: 8, Z: 32 } } as const;
 
-export const rebuildEnvironmentAtHourSix: RebuildLightEnvironment = { hour: 6, hourSource: "server-time", dayPart: 0, celestialPhiDegrees: 180, slopeSunAngle: 30, frozen: { value: false, verified: true },
+export const rebuildEnvironmentAtHourSix: RebuildLightEnvironment = { hour: 6, hourSource: "server-time", dayPart: 0, celestialPhiDegrees: 180, slopeSunAngle: 30, frozen: false,
   tables: readDayNightLoadedTables(), blend: { oldType: 0, targetType: 0, weight: 1, oldWeight: 0, transitionPeak: 0 }, levelTimeSeconds: 0 };
 
 export const movableSunLightFields = { bDeleteMe: false, LightEffect: 19, LightType: 1, bTimeLight: false, LightPeriod: 32, LightPhase: 0, LightHue: 0,

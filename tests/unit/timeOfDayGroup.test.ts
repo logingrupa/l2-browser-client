@@ -11,13 +11,14 @@ import type { SkyEnvironmentColourInspection } from "../../src/scene/world/skyEn
 import type { RunningWorldTimeOfDay, WorldTimeOfDay } from "../../src/scene/world/worldTimeOfDay";
 import type { WorldCommand } from "../../src/world/worldTypes";
 import { readDayNightFixtureRows } from "../support/dayNightFixtures";
+import { redSkyTransitionRow } from "../support/environmentTransitionDb10Fixtures";
 import { provideDayNightTimeOfDay, shippedEnvironmentSetup, shippedSkyBindings } from "../support/worldTimeOfDayFixture";
 import { fire, installMiniDom, type FakeElement, type MiniDom } from "./support/miniDom";
 import { createSandboxSection } from "./support/sandboxCommandSheetFakes";
 
 const requiredVariableNames = [
   "env.hour", "env.hourSource", "env.timeRatio", "env.isClock", "env.frozen", "env.dayPart", "env.oldType", "env.targetType", "env.persistentType",
-  "env.weight", "env.start", "env.peak", "env.end", "env.timeout", "env.lightingDirty",
+  "env.weight", "env.oldWeight", "env.start", "env.peak", "env.end", "env.timeout", "env.lightingDirty",
   "env.sky.SkybackgroundColor", "env.sky.HazeRing_Final", "env.sky.Cloud_Final", "env.sky.StarField_Final01", "env.sky.StarField_Final02",
   "sun.theta", "moon.theta", "moonScale",
 ];
@@ -108,7 +109,11 @@ describe("time of day developer sheet group", () => {
     expect(variable(timeOfDay, context, "env.timeRatio")).toMatchObject({ value: "6", status: "native" });
     expect(variable(timeOfDay, context, "env.isClock")).toMatchObject({ value: "0", status: "native" });
     expect(variable(timeOfDay, context, "env.lightingDirty").value).toBe("false");
-    expect(variable(timeOfDay, context, "env.frozen")).toMatchObject({ value: "0 (freeze-producer-unresolved)", status: "unverified" });
+    expect(variable(timeOfDay, context, "env.frozen")).toMatchObject({ value: "0", status: "native" });
+    expect(variable(timeOfDay, context, "env.frozen").source).toContain("FinishLoadMap clears [0x10c51050] at 0x10594766");
+    expect(variable(timeOfDay, context, "env.peak").source).toContain("UL2NEnvManager +0x1d0");
+    expect(variable(timeOfDay, context, "env.oldWeight").source).toContain("UL2NEnvManager +0x1d8");
+    expect(variable(timeOfDay, context, "env.weight").source).toContain("UL2NEnvManager +0x1e0");
     expect(variable(timeOfDay, context, "env.dayPart").value).toBe("0");
     expect(variable(timeOfDay, context, "env.targetType").value).toBe("EnvType 0");
     expect(variable(timeOfDay, context, "moonScale")).toMatchObject({ value: "time-scale-read-past-table", status: "unverified" });
@@ -146,25 +151,28 @@ describe("time of day developer sheet group", () => {
       .toMatchObject({ value: `not written (sky-environment-material-absent); model ${fixtureColour("HazeringColor", 12).join(", ")}`, status: "unverified" });
   });
 
-  it("names a pending transition before the first write as the unresolved GetEnvColor branch", () => {
+  it("shows a sky skipped before its first write as the authored colour with the reason and the red sky model colour", () => {
     const timeOfDay = stoppedTimeOfDay();
-    const boundBeforeFirstWrite: SkyEnvironmentColourInspection[] = shippedSkyBindings.map(binding => ({ ...binding,
-      materialNode: `SkyBox.${binding.objectName}`, tableRgb: null, localFogInfoCount: 0, writtenRgb: null, materialColourSource: "authored-colour", reason: null }));
-    const { context } = attachGroup(timeOfDay, { skyEnvironmentColours: () => boundBeforeFirstWrite });
+    const skippedBeforeFirstWrite: SkyEnvironmentColourInspection[] = shippedSkyBindings.map(binding => ({ ...binding,
+      materialNode: `SkyBox.${binding.objectName}`, tableRgb: null, localFogInfoCount: 0, writtenRgb: null, materialColourSource: "last-write-kept",
+      reason: "fog-info-reference-pawn-absent" }));
+    const { context } = attachGroup(timeOfDay, { skyEnvironmentColours: () => skippedBeforeFirstWrite });
     timeOfDay.manager.receiveRedSky(30);
     expect(variable(timeOfDay, context, "env.sky.Cloud_Final")).toMatchObject({
-      value: "not written (env-color-transition-unresolved); authored colour shown (authored-sky-channel-order-unresolved)", status: "unverified" });
+      value: `not written (fog-info-reference-pawn-absent); authored colour shown (authored-sky-channel-order-unresolved); model ${redSkyTransitionRow(0, "CloudColor1").value.join(", ")}`,
+      status: "unverified" });
     expect(variable(timeOfDay, context, "env.targetType").value).toBe("EnvType 3");
     expect(variable(timeOfDay, context, "env.timeout").value).toBe("30");
+    expect(variable(timeOfDay, context, "env.oldWeight").value).toBe("0");
   });
 
-  it("shows a colour held through an unresolved frame as unverified with the reason", () => {
+  it("shows the colour a skipped frame left on the material as unverified with the reason", () => {
     const timeOfDay = stoppedTimeOfDay();
-    const heldSky: SkyEnvironmentColourInspection[] = shippedSkyBindings.map(binding => ({ ...binding, materialNode: `SkyBox.${binding.objectName}`,
-      tableRgb: null, localFogInfoCount: 0, writtenRgb: [66, 124, 176], materialColourSource: "held-environment-write", reason: "env-color-transition-unresolved" }));
-    const { context } = attachGroup(timeOfDay, { skyEnvironmentColours: () => heldSky });
+    const keptSky: SkyEnvironmentColourInspection[] = shippedSkyBindings.map(binding => ({ ...binding, materialNode: `SkyBox.${binding.objectName}`,
+      tableRgb: null, localFogInfoCount: 0, writtenRgb: [66, 124, 176], materialColourSource: "last-write-kept", reason: "grouped-sky-table-unresolved" }));
+    const { context } = attachGroup(timeOfDay, { skyEnvironmentColours: () => keptSky });
     expect(variable(timeOfDay, context, "env.sky.SkybackgroundColor"))
-      .toMatchObject({ value: "66, 124, 176 held from an earlier frame (env-color-transition-unresolved)", status: "unverified" });
+      .toMatchObject({ value: "66, 124, 176 kept from the last write, this frame skipped it (grouped-sky-table-unresolved)", status: "unverified" });
   });
 
   it("sends server time as whole game minutes through the adapter and refuses a clock outside the day", () => {
