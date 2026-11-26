@@ -9,8 +9,9 @@ export const environmentColourTransitionReason = "env-color-transition-unresolve
 export const groupedSkyTableReason = "grouped-sky-table-unresolved";
 
 export type EnvironmentTransitionGap = { readonly status: "unresolved"; readonly reason: typeof environmentColourTransitionReason };
+export type ResolvedEnvironmentValue<Value> = { readonly status: "resolved"; readonly value: Value };
 export type EnvironmentResult<Value, Reason extends string = never> =
-  | { readonly status: "resolved"; readonly value: Value }
+  | ResolvedEnvironmentValue<Value>
   | EnvironmentTransitionGap
   | { readonly status: "unresolved"; readonly reason: Reason };
 
@@ -20,7 +21,7 @@ const transitionGap: EnvironmentTransitionGap = { status: "unresolved", reason: 
 
 type GetEnvColorScalarSection = typeof ENVIRONMENT_ENGINE_CONSTANTS.getEnvColorScalarSections.value[number];
 
-function resolved<Value>(value: Value): { readonly status: "resolved"; readonly value: Value } {
+function resolved<Value>(value: Value): ResolvedEnvironmentValue<Value> {
   return { status: "resolved", value };
 }
 
@@ -42,7 +43,7 @@ function sampleColour(tables: NativeEnvironmentTables, environmentType: number, 
 }
 
 export function environmentColour(tables: NativeEnvironmentTables, blend: NativeEnvironmentBlend, section: GetEnvColorScalarSection,
-  hour: number): EnvironmentResult<RgbBytes> {
+  hour: number): ResolvedEnvironmentValue<RgbBytes> {
   const sampleType = (environmentType: number) => sampleColour(tables, environmentType, section, hour) ?? blackStart;
   return resolved(environmentTransitionColour(sampleType(defaultEnvironmentType), sampleType(blend.targetType), sampleType(blend.oldType), blend, hour));
 }
