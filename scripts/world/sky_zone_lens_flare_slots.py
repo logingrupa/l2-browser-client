@@ -61,7 +61,8 @@ def serialized_lens_flare_field(package, zone_class: str, field: str, tag: dict)
                        'payload': source_range(package.data, tile_map_path(package.package_name), tag['payloadOffset'], payload_end)}}
 
 
-def object_reference_name(value) -> str | None:
+def lens_flare_texture_name(texture_field: dict) -> str | None:
+    value = texture_field['value']
     return value['object'] if isinstance(value, dict) and isinstance(value.get('object'), str) and value['object'] else None
 
 
@@ -73,5 +74,5 @@ def sky_zone_lens_flare_slots(serialized_tags, zone_class: str, class_defaults) 
     for slot in range(LENS_FLARE_SLOT_COUNT):
         fields = {field: serialized_lens_flare_field(serialized_tags.package, zone_class, field, tags_of_slot[slot]) if slot in tags_of_slot
                   else unserialized[field] for field, tags_of_slot in tags_of_field.items()}
-        slots.append({'slot': slot, 'texture': object_reference_name(fields[LENS_FLARE_TEXTURE_FIELD]['value']), 'fields': fields})
+        slots.append({'slot': slot, 'texture': lens_flare_texture_name(fields[LENS_FLARE_TEXTURE_FIELD]), 'fields': fields})
     return tuple(slots)

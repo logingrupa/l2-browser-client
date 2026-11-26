@@ -145,8 +145,8 @@ class LevelZoneTableTests(unittest.TestCase):
         self.assertEqual([(zone.actor, zone.unresolved) for zone in zones],
                          [('00_00.LevelInfo0', False), ('00_00.ZoneInfo3', False), ('00_00.SkyZoneInfo0', False), ('00_00.LevelInfo0', False)])
         self.assertEqual((zones[0].sun_affect.value, zones[0].sun_affect.provenance), (True, 'class-default'))
-        self.assertEqual(sorted(zones[0].to_record()), ['actor', 'actorClass', 'ambient', 'connectivity', 'distanceFog', 'outdoor', 'sky', 'sunAffect', 'tag',
-                                                        'unresolved', 'visibility', 'zoneIndex'])
+        self.assertEqual(sorted(zones[0].to_record()), ['actor', 'actorClass', 'ambient', 'connectivity', 'distanceFog', 'outdoor', 'sky', 'sunAffect',
+                                                        'sunLensFlareSlots', 'tag', 'unresolved', 'visibility', 'zoneIndex'])
         self.assertEqual([zone.class_bits for zone in zones], [1, 0, 1, 1])
 
     def test_actors_zero_that_is_not_a_level_info_leaves_actorless_zones_unresolved(self):

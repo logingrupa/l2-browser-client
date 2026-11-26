@@ -2,6 +2,7 @@ from typing import NamedTuple
 
 from world.actor_field_values import UNRESOLVED_PROVENANCE, ActorField, resolved_actor_field, serialized_actor_values, unresolved_actor_field
 from world.level_actors import level_info_export
+from world.sky_zone_lens_flare_slots import sky_zone_lens_flare_slots
 
 OUTDOOR_ZONE_INDEX = 0
 NO_ZONE_ACTOR_REFERENCE = 0
@@ -27,6 +28,7 @@ class LevelZone(NamedTuple):
     sky: bool
     unresolved: bool
     tag: ActorField
+    sun_lens_flare_slots: tuple | None
 
     @property
     def class_bits(self):
@@ -36,7 +38,8 @@ class LevelZone(NamedTuple):
         return {'zoneIndex': self.zone_index, 'actor': self.actor, 'actorClass': self.actor_class, 'connectivity': self.connectivity,
                 'visibility': self.visibility, 'sunAffect': self.sun_affect.to_record(),
                 'ambient': [field.to_record() for field in self.ambient], 'distanceFog': [field.to_record() for field in self.distance_fog],
-                'outdoor': self.outdoor, 'sky': self.sky, 'unresolved': self.unresolved, 'tag': self.tag.to_record()}
+                'outdoor': self.outdoor, 'sky': self.sky, 'unresolved': self.unresolved, 'tag': self.tag.to_record(),
+                'sunLensFlareSlots': None if self.sun_lens_flare_slots is None else list(self.sun_lens_flare_slots)}
 
 
 def zone_actor_export(package, zone_actor_reference):
@@ -55,16 +58,18 @@ def read_level_zone(package, zone_index, zone, class_defaults, class_chains, lev
     export = level_info if level_info_fallback else zone_actor_export(package, actor_reference)
     if export is None:
         fields = [unresolved_actor_field(field) for field in (SUN_AFFECT_FIELD, *AMBIENT_FIELDS, *ZONE_FOG_FIELDS, TAG_FIELD)]
-        actor, actor_class, class_resolved = None, None, False
+        actor, actor_class, class_resolved, sky, lens_flare_slots = None, None, False, False, None
     else:
         serialized_values, actor, actor_class = serialized_actor_values(package, export), export['object'], export['classObject']
         fields = [resolved_actor_field(field, serialized_values, actor_class, class_defaults)
                   for field in (SUN_AFFECT_FIELD, *AMBIENT_FIELDS, *ZONE_FOG_FIELDS, TAG_FIELD)]
         class_resolved = class_chains.chain(actor_class) is not None
+        sky = class_resolved and is_sky_zone_class(class_chains, actor_class)
+        lens_flare_slots = sky_zone_lens_flare_slots(serialized_values, actor_class, class_defaults) if sky else None
     sun_affect, ambient, distance_fog, tag = fields[0], tuple(fields[1:1 + len(AMBIENT_FIELDS)]), tuple(fields[1 + len(AMBIENT_FIELDS):-1]), fields[-1]
     return LevelZone(zone_index, actor, actor_class, connectivity, visibility, sun_affect, ambient, distance_fog,
-                     zone_index == OUTDOOR_ZONE_INDEX or sun_affect.value is True, class_resolved and is_sky_zone_class(class_chains, actor_class),
-                     sun_affect.provenance == UNRESOLVED_PROVENANCE or (export is not None and not class_resolved), tag)
+                     zone_index == OUTDOOR_ZONE_INDEX or sun_affect.value is True, sky,
+                     sun_affect.provenance == UNRESOLVED_PROVENANCE or (export is not None and not class_resolved), tag, lens_flare_slots)
 
 
 def read_level_zones(package, level, class_defaults, class_chains):
