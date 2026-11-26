@@ -13,11 +13,11 @@ import { storedPackage } from "../fixtures/assetPackageFixture";
 import { unlistedActorMaterialPrograms } from "../fixtures/actorMaterialProgramsFixture";
 
 const attack = "Native_Attack", wait = "Native_Wait", upper = "Fixture.Upper";
-const loadGate = vi.hoisted(() => ({ next: undefined as ((container: AssetContainer) => Promise<void>) | undefined }));
+const loadGate = vi.hoisted(() => ({ next: undefined as ((container: AssetContainer) => Promise<void>) | undefined, loads: 0 }));
 vi.mock("@babylonjs/core/Loading/sceneLoader", async importOriginal => {
   const actual = await importOriginal<typeof import("@babylonjs/core/Loading/sceneLoader")>();
   return { ...actual, LoadAssetContainerAsync: async (...args: Parameters<typeof actual.LoadAssetContainerAsync>) => {
-    const gate = loadGate.next; loadGate.next = undefined;
+    const gate = loadGate.next; loadGate.next = undefined; loadGate.loads += 1;
     const container = await actual.LoadAssetContainerAsync(...args);
     await gate?.(container); return container;
   } };
@@ -87,7 +87,7 @@ describe("native actor part assembly", () => {
   beforeEach(() => {
     engine = new NullEngine(); scene = new Scene(engine);
     GetEnvironmentBRDFTexture(scene); sceneBaseline = resources();
-    actors = []; releases = []; operations = []; loadGate.next = undefined;
+    actors = []; releases = []; operations = []; loadGate.next = undefined; loadGate.loads = 0;
   });
   afterEach(async () => {
     for (const release of releases) release();
@@ -364,6 +364,66 @@ describe("native actor part assembly", () => {
     const remaining = actor.createBoneAnchor(upper, "NativeBone"); actor.dispose();
     expect(remaining.root.isDisposed()).toBe(true); expect(remaining.inspection().status).toBe("disposed");
     expect(() => actor.createBoneAnchor(upper, "NativeBone")).toThrow("disposed native actor");
+    expect(resources()).toEqual(sceneBaseline);
+  });
+
+  it("loads one template for actors of one model, gives each its own rig, pose, skeleton and hand anchor, and frees it with the last actor", async () => {
+    const asset = await nativeFixture();
+    const [first, second] = await Promise.all([0, 1].map(() => NativeActor.create(scene, asset, unlistedActorMaterialPrograms, new AbortController().signal)));
+    actors.push(first!, second!);
+    expect(loadGate.loads).toBe(1);
+    const skeletonsOf = (actor: NativeActor) => new Set(actor.ownedMeshes().map(mesh => mesh.skeleton).filter(skeleton => skeleton !== null));
+    expect([...skeletonsOf(first!)].some(skeleton => skeletonsOf(second!).has(skeleton))).toBe(false);
+    first!.play(attack, "loop"); first!.seek(.5); second!.play(attack, "loop"); second!.seek(1.25);
+    const firstAnchor = first!.createBoneAnchor(upper, "NativeBone"), secondAnchor = second!.createBoneAnchor(upper, "NativeBone");
+    expect(firstAnchor.root.parent).not.toBe(secondAnchor.root.parent);
+    expect([(firstAnchor.root.parent as TransformNode).position.x, (secondAnchor.root.parent as TransformNode).position.x].map(x => Number(x.toFixed(5)))).toEqual([2, 5]);
+    expect([firstAnchor.inspection().gltfNodePointer, secondAnchor.inspection().gltfNodePointer]).toEqual(["/nodes/2", "/nodes/2"]);
+    expect(second!.snapshot().parts.map(part => part.material).sort()).toEqual(["base:Lower", "base:Upper"]);
+    first!.dispose();
+    second!.update(.25); expect((secondAnchor.root.parent as TransformNode).position.x).toBeCloseTo(6);
+    second!.dispose();
+    expect(resources()).toEqual(sceneBaseline);
+    actors.push(await NativeActor.create(scene, asset, unlistedActorMaterialPrograms, new AbortController().signal));
+    expect(loadGate.loads).toBe(2);
+  });
+
+  it("lets one spawn abort while the shared template load continues for the other", async () => {
+    const asset = await nativeFixture(), gate = gatedLoad(), aborted = new AbortController();
+    const abortedSpawn = NativeActor.create(scene, asset, unlistedActorMaterialPrograms, aborted.signal).catch(error => error as Error);
+    const keptSpawn = NativeActor.create(scene, asset, unlistedActorMaterialPrograms, new AbortController().signal);
+    operations.push(abortedSpawn, keptSpawn);
+    await gate.ready; aborted.abort(); gate.release();
+    expect(await abortedSpawn).toMatchObject({ name: "AbortError" });
+    const kept = await keptSpawn; actors.push(kept);
+    expect(loadGate.loads).toBe(1);
+    kept.play(attack, "loop"); kept.seek(.75);
+    expect(kept.createBoneAnchor(upper, "NativeBone").inspection().status).toBe("ready");
+    kept.dispose();
+    expect(resources()).toEqual(sceneBaseline);
+  });
+
+  it("forgets a failed template load so the next spawn of that model loads again", async () => {
+    const asset = await nativeFixture();
+    loadGate.next = async () => { throw new Error("transient loader failure"); };
+    await expect(NativeActor.create(scene, asset, unlistedActorMaterialPrograms, new AbortController().signal)).rejects.toThrow("transient loader failure");
+    expect(resources()).toEqual(sceneBaseline);
+    const actor = await create(); actor.dispose();
+    actors.push(await NativeActor.create(scene, asset, unlistedActorMaterialPrograms, new AbortController().signal));
+    expect(loadGate.loads).toBe(3);
+  });
+
+  it("shares one equipment template between actors and keeps it for the actor that still wears it", async () => {
+    const [first, second] = [await create(), await create()];
+    const leather = await nativeFixture({ parts: ["Upper"], material: "leather" });
+    const loadsBefore = loadGate.loads;
+    await Promise.all([first.replacePart(upper, leather), second.replacePart(upper, leather)]);
+    expect(loadGate.loads - loadsBefore).toBe(1);
+    await first.replacePart(upper, null);
+    expect(first.snapshot().parts.filter(part => part.enabled).map(part => part.material).sort()).toEqual(["base:Lower", "base:Upper"]);
+    expect(second.snapshot().parts.filter(part => part.enabled).map(part => part.material).sort()).toEqual(["base:Lower", "leather:Upper"]);
+    second.play(attack, "loop"); second.update(.5); expect(boneX("leather:Upper")).toBeCloseTo(2);
+    first.dispose(); second.dispose();
     expect(resources()).toEqual(sceneBaseline);
   });
 
