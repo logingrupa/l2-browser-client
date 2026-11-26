@@ -2,6 +2,7 @@ import { sha256 } from "../assets/package/readAssetPackage";
 import { nativeResourceUrl } from "../assets/native/nativeResourceUrl";
 import { readNativeCatalog } from "../assets/native/readNativeCatalog";
 import { SIMULATED_EMITTER_CLASSES } from "./particles/sim/emitterRecords";
+import { createVerifiedResourceCache, type VerifiedResourceCache } from "./verifiedResourceCache";
 import { buildCastSkillIndex, lookupCastSkill, reviewedPowerStrikeSkill, selectedCastSkill, type CastSkillRecord, type SkillEffectComponentIdentity } from "./castSkillIndex";
 
 export interface EffectResource {
@@ -37,6 +38,11 @@ export const simulatedEffectEmitterClasses: ReadonlySet<string> = new Set(SIMULA
 const digest = (value: unknown): value is string => typeof value === "string" && /^[a-f0-9]{64}$/.test(value);
 const named = (value: unknown): value is string => typeof value === "string" && value.length > 0 && value.length < 512;
 const integer = (value: unknown): value is number => Number.isSafeInteger(value) && Number(value) >= 0;
+const maximumCachedEffectResourceBytes = 64 * 1024 * 1024;
+
+export function createEffectResourceCache(): VerifiedResourceCache {
+  return createVerifiedResourceCache(maximumCachedEffectResourceBytes);
+}
 function requireValue(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(`Effect components: ${message}.`);
 }
@@ -105,32 +111,39 @@ export function parseEffectManifest(input: unknown): EffectManifest {
   return input as unknown as EffectManifest;
 }
 
-async function verified(path: string, expected: { sha256: string; bytes?: number }, signal: AbortSignal, maximum: number) {
-  signal.throwIfAborted();
+function differsFromManifest(bytes: Uint8Array, expected: { bytes?: number }, maximum: number): boolean {
+  return bytes.length > maximum || (expected.bytes !== undefined && bytes.length !== expected.bytes);
+}
+
+async function fetchVerified(path: string, expected: { sha256: string; bytes?: number }, signal: AbortSignal, maximum: number) {
   const response = await fetch(nativeResourceUrl(path), { signal });
   if (!response.ok) throw new Error(`Effect resource returned HTTP ${response.status}.`);
   const bytes = new Uint8Array(await response.arrayBuffer());
-  if (bytes.length > maximum || (expected.bytes !== undefined && bytes.length !== expected.bytes) || await sha256(bytes) !== expected.sha256) {
-    throw new Error("Effect resource content differs from its manifest.");
-  }
-  signal.throwIfAborted(); return bytes;
+  if (differsFromManifest(bytes, expected, maximum) || await sha256(bytes) !== expected.sha256) throw new Error("Effect resource content differs from its manifest.");
+  return bytes;
+}
+
+async function verified(resources: VerifiedResourceCache, path: string, expected: { sha256: string; bytes?: number }, signal: AbortSignal, maximum: number) {
+  const bytes = await resources.read(expected.sha256, loadSignal => fetchVerified(path, expected, loadSignal, maximum), signal);
+  if (differsFromManifest(bytes, expected, maximum)) throw new Error("Effect resource content differs from its manifest.");
+  return bytes;
 }
 
 export async function loadNativeSkillEffectComponents(signal: AbortSignal, skill: SkillEffectComponentIdentity): Promise<EffectBundle | null> {
   signal.throwIfAborted();
   const { effectComponents } = await readNativeCatalog(signal);
   const selected = lookupCastSkill(buildCastSkillIndex(effectComponents), skill.skillId, skill.level);
-  return selected ? loadCastSkillEffectBundle(selected, signal) : null;
+  return selected ? loadCastSkillEffectBundle(selected, createEffectResourceCache(), signal) : null;
 }
 
-export async function loadCastSkillEffectBundle(selected: CastSkillRecord, signal: AbortSignal): Promise<EffectBundle> {
+export async function loadCastSkillEffectBundle(selected: CastSkillRecord, resources: VerifiedResourceCache, signal: AbortSignal): Promise<EffectBundle> {
   signal.throwIfAborted();
   const entry = selected.entry;
   requireValue(digest(entry.manifestSha256), "selected effect has no manifest SHA-256");
   requireValue(entry.bundleId === undefined || named(entry.bundleId), "selected effect bundle id is invalid");
   const manifestSha256 = entry.manifestSha256, base = `/l2/effects/${manifestSha256}/`;
   requireValue(entry.manifest === base + "manifest.json", "invalid manifest path");
-  const manifest = parseEffectManifest(JSON.parse(new TextDecoder().decode(await verified(entry.manifest,
+  const manifest = parseEffectManifest(JSON.parse(new TextDecoder().decode(await verified(resources, entry.manifest,
     { sha256: manifestSha256 }, signal, 2 * 1024 * 1024))));
   requireValue((manifest.bundleId ?? manifest.id) === (entry.bundleId ?? entry.id), "bundle identity differs");
   return { manifest, manifestSha256, readResource: (resource, resourceSignal) => {
@@ -138,7 +151,7 @@ export async function loadCastSkillEffectBundle(selected: CastSkillRecord, signa
     requireValue(canonical && canonical.sha256 === resource.sha256 && canonical.file === resource.file &&
       canonical.object === resource.object && canonical.bytes === resource.bytes &&
       JSON.stringify(canonical.source) === JSON.stringify(resource.source), "resource is not owned by this bundle");
-    return verified(base + canonical.file, canonical, resourceSignal, 128 * 1024 * 1024);
+    return verified(resources, base + canonical.file, canonical, resourceSignal, 128 * 1024 * 1024);
   } };
 }
 
