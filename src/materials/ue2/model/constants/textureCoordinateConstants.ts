@@ -12,6 +12,12 @@ const oscillatorJitterEvidence = "RM-48 actor-material-clock-rm48 132ac70d modif
   + "LastS = f32(floor(S) + Phase), and if S - LastS > 1.0 then CurrentJitter = f32(appFrand() * Amplitude) and LastS = f32(floor(S) + Phase), at most one roll per "
   + "call; the V axis compares Sv + 1.0 with LastSu (Engine.dll 4dd2f63c 0x105df7f7 U, 0x105df9b5 V, 1.0 at 0x10852238); Core.dll 9462f87a appFrand 0x1012d800 is "
   + "f32(((holdrand >> 16) & 0x7fff) / 32767.0) of the process CRT rand (32767.0 at 0x101d11b8); the fixed-function route RM-45 settles keeps this state";
+const oscillatorStretchForm = "o = A * sin(w * frac(t * rate) + 2 * pi * phase), w = 2 * pi for Stretch, pi / 2 for StretchRepeat; Stretch u' = (u - k) * (1 + o) + k, k = UOffset / USize";
+const oscillatorStretchEvidence = "RM-48 actor-material-clock-rm48 132ac70d modifier-state.json c6c34c69 UTexOscillator: S = TimeSeconds * Rate per axis on identity M; "
+  + "OT_Stretch (1) M[0][0] or M[1][1] = 1.0 + appSin((frac(S) + Phase) * 2 pi) * Amp, OT_StretchRepeat (2) 1.0 + appSin(frac(S) * pi / 2 + Phase * 2 pi) * Amp "
+  + "(Engine.dll 4dd2f63c 0x105dfab8, pi / 2 at 0x10854b80, 2 pi at 0x108a88b0, 1.0 at 0x10852238); a nonzero UOffset or VOffset pivots M = (T(-u0, -v0) * M) * T(u0, v0) "
+  + "with u0 = UOffset / MaterialUSize(), v0 = VOffset / MaterialVSize() (portRules 1), the row-vector form of (u - k) * (1 + o) + k with k = u0; MaterialUSize "
+  + "reaches the chain's texture USize, the sampler width k divides by (DB-30 69f6e03a L2_Skies.moon.TexOscillator0 UOffset 128 over OpenEyeMoon_myst_bitmap2 USize 256)";
 const chainOrderEvidence =`D3DDrv.dll 05622dde 0x10011ca0 visits the outer modifier before its Material at +0x578 and accumulates identity (0x10007630) * current.GetMatrix(t) on the CPU path; ${texOscillatorTriggeredReplay}`;
 
 export const TEXTURE_COORDINATE_CONSTANTS = {
@@ -65,11 +71,11 @@ export const TEXTURE_COORDINATE_CONSTANTS = {
   },
   oscillatorForm: {
     id: "uv.oscillator",
-    value: "o = A * sin(w * frac(t * rate) + 2 * pi * phase), w = 2 * pi for Stretch, pi / 2 for StretchRepeat; Stretch u' = (u - k) * (1 + o) + k, k = UOffset / USize",
-    provenance: `${materialNotes} uv.modifiers TexOscillator; lineage2js/src/materials/mesh-static-material/shader/shader-mesh-static.vs:407-444; DB-2 decodes only OT_Pan and a zero-amplitude StretchRepeat, so Stretch and a nonzero StretchRepeat stay open`,
-    status: "unconfirmed",
-    interludeEvidence: null,
-    runtimeDefault: "o = A * sin(w * frac(t * rate) + 2 * pi * phase), w = 2 * pi for Stretch, pi / 2 for StretchRepeat; Stretch u' = (u - k) * (1 + o) + k, k = UOffset / USize",
+    value: oscillatorStretchForm,
+    provenance: oscillatorStretchEvidence,
+    status: "confirmed-interlude",
+    interludeEvidence: oscillatorStretchEvidence,
+    runtimeDefault: oscillatorStretchForm,
   },
   oscillatorJitterState: {
     id: "uv.oscillator-jitter-state",

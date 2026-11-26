@@ -38,6 +38,7 @@ export const sunDiffuseUniformName = "ue2SunDiffuse";
 export const staticMeshAmbientUniformName = "ue2StaticMeshAmbient";
 export const litDiffuseVaryingName = "ue2LitDiffuse";
 export const bspAmbientUniformName = "ue2BspAmbient";
+export const vertexDiffuseUniformName = "ue2VertexDiffuse";
 
 const maskChannelSwizzle = { red: "r", green: "g", blue: "b", alpha: "a" } as const;
 const glslFloat = (value: number) => (Number.isInteger(value) ? `${value}.0` : `${value}`);
@@ -47,6 +48,7 @@ const terrainLayerMipBias = glslFloat(TERRAIN_LAYER_CONSTANTS.layerSampler.runti
 interface ChainBuilder {
   readonly statements: string[];
   nextVariable: number;
+  vertexDiffuseEmitted: boolean;
 }
 
 function declare(builder: ChainBuilder, expression: string): string {
@@ -148,6 +150,11 @@ function emitExpression(builder: ChainBuilder, expression: ColourExpression, use
       return declare(builder, `texture2D(${samplerUniformName(index)}, ${coordinates}, ${nativeTextureMipBias})`);
     }
     case "modulate": return emitModulate(builder, expression, usesDiffuseAlpha);
+    case "vertex-diffuse": {
+      const input = emitExpression(builder, expression.input, usesDiffuseAlpha);
+      builder.vertexDiffuseEmitted = true;
+      return declare(builder, `${input} * ${vertexDiffuseUniformName}`);
+    }
     case "combiner": return emitCombiner(builder, expression);
     case "shader": return emitShader(builder, expression, usesDiffuseAlpha);
   }
@@ -276,7 +283,7 @@ export function buildTerrainLayerFragmentChain(composite: {
 }
 
 export function buildFragmentChain(plan: CompiledMaterialStagePlan, lighting: MaterialLighting, bspStage: BspColourModifierStage | null): FragmentChainSource {
-  const builder: ChainBuilder = { statements: [], nextVariable: 0 };
+  const builder: ChainBuilder = { statements: [], nextVariable: 0, vertexDiffuseEmitted: false };
   const blend = plan.blend;
   const usesSourceAlpha = blend.alphaTest || [blend.pair.source, blend.pair.destination].some(factor => factor === "source-alpha" || factor === "inverse-source-alpha");
   const staged = bspStage === null ? null : emitBspStages(builder, plan.expression, usesSourceAlpha, lighting, bspStage);
@@ -284,7 +291,8 @@ export function buildFragmentChain(plan: CompiledMaterialStagePlan, lighting: Ma
   const samplers = [...plan.samplers.map((_, index) => samplerUniformName(index)), ...(isLightmapLighting(lighting) ? [lightmapSamplerName] : [])];
   const coordinateRows = plan.samplers.flatMap((_, index) => [textureCoordinateRowUName(index), textureCoordinateRowVName(index)]);
   const sunZoneAmbient = bspStage?.sunZoneAmbient === true;
-  const colourUniforms = [...plan.colourSources.map((_, index) => colourSourceUniformName(index)), ...(sunZoneAmbient ? [bspAmbientUniformName] : [])];
+  const colourUniforms = [...plan.colourSources.map((_, index) => colourSourceUniformName(index)), ...(sunZoneAmbient ? [bspAmbientUniformName] : []),
+    ...(builder.vertexDiffuseEmitted ? [vertexDiffuseUniformName] : [])];
   const alphaTest = blend.alphaTest ? `if (${result}.a < ${glslFloat(blend.alphaReference / 255)}) { discard; }` : "";
   const fragmentSource = [
     "precision highp float;",

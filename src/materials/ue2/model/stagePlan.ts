@@ -14,6 +14,7 @@ export type ColourExpression =
   | { readonly kind: "white" }
   | { readonly kind: "colour-source"; readonly colourSourceIndex: number }
   | { readonly kind: "modulate"; readonly input: ColourExpression; readonly colourSourceIndex: number }
+  | { readonly kind: "vertex-diffuse"; readonly input: ColourExpression }
   | {
       readonly kind: "combiner";
       readonly colourOperation: number;

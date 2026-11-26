@@ -8,7 +8,7 @@ import { hourlyEnvironmentAt } from "../support/hourlyLightingInputsFixture";
 import { FOG_DISABLED, type LoadedNativeMaterial } from "../../src/materials/ue2/babylon/material";
 import { parseMaterialProgram } from "../../src/materials/ue2/model/materialProgram";
 import { compileMaterialStagePlan } from "../../src/materials/ue2/model/stagePlan";
-import { waterReflectionRouteOptionPendingReason } from "../../src/materials/ue2/model/waterSectionFinalBlend";
+import { waterReflectionRouteOptionPendingReason } from "../../src/materials/ue2/model/transientFinalBlend";
 import type { TileVisibilityFrame } from "../../src/scene/world/bspVisibility/core/tileVisibilityFrame";
 import { emptyZoneSet } from "../../src/scene/world/bspVisibility/core/zoneSet";
 import { bindTileLighting } from "../../src/scene/world/lighting/bindTileLighting";

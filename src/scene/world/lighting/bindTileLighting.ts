@@ -17,7 +17,7 @@ import type { RgbBytes } from "../../../environment/model/sampleNativeTimeTables
 import type { DrawCullMode, SceneCullMode } from "../../../shared/drawCullMode";
 import { bspStageColourOperation } from "./bspDrawStage";
 import { isBspSectionDrawRefusal, planBspSectionDraw, type BspNodeSetDraw, type BspSectionDraw, type BspSectionMaterialRoute, type SectionSunNodes } from "./bspSectionDraw";
-import { waterReflectionRouteOptionPendingReason } from "../../../materials/ue2/model/waterSectionFinalBlend";
+import { waterReflectionRouteOptionPendingReason } from "../../../materials/ue2/model/transientFinalBlend";
 import { sectionNodeCountsOf, wrappedSunNodesInFrame } from "./bspSectionNodeCounts";
 import { bspLightmapSlot } from "../../../environment/model/bspLightmapSelection";
 import type { NativeBspNodeRange, NativeBspSection } from "../nativeBspResources";

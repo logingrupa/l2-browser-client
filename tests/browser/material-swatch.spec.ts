@@ -24,7 +24,7 @@ function expectedCombinerPixel(program: FixtureProgram): number[] {
   const plan = compileMaterialStagePlan(parseMaterialProgram(JSON.parse(JSON.stringify(program))));
   if (plan.status !== "compiled") throw new Error(`combiner swatch program did not compile: ${plan.reasons.join(", ")}`);
   const samplerTexels = plan.samplers.map(sampler => unitColour(swatchInputRgbaByTextureNode[sampler.textureNode]!));
-  return evaluateColourExpression(plan.expression, { samplerTexels, colourSourceValues: [], usesDiffuseAlpha: false }).map(channel => channel * byteMaximum);
+  return evaluateColourExpression(plan.expression, { samplerTexels, colourSourceValues: [], vertexDiffuse: [1, 1, 1, 1], usesDiffuseAlpha: false }).map(channel => channel * byteMaximum);
 }
 
 function expectPixelWithinReadbackQuantisation(actual: readonly number[] | null, expected: readonly number[], swatchName: string): void {

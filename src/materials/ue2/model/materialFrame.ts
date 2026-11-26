@@ -34,10 +34,17 @@ export function colorModifierColourSourceIndices(plan: CompiledMaterialStagePlan
   return plan.colourSources.flatMap((source, index) => source.kind === "color-modifier" && source.node === nodeId ? [index] : []);
 }
 
-export function withColourSourceRgb(frame: MaterialFrameState, rgbByColourSourceIndex: ReadonlyMap<number, ColourUnitsRgb>): MaterialFrameState {
-  if (rgbByColourSourceIndex.size === 0) return frame;
+export interface ColourSourceOverride {
+  readonly rgb: ColourUnitsRgb | null;
+  readonly alpha: number | null;
+}
+
+export function withColourSourceOverrides(frame: MaterialFrameState, overrideByColourSourceIndex: ReadonlyMap<number, ColourSourceOverride>): MaterialFrameState {
+  if (overrideByColourSourceIndex.size === 0) return frame;
   return { ...frame, colourSourceValues: frame.colourSourceValues.map((colour, index) => {
-    const rgb = rgbByColourSourceIndex.get(index);
-    return rgb === undefined ? colour : [rgb[0], rgb[1], rgb[2], colour[3]];
+    const override = overrideByColourSourceIndex.get(index);
+    if (override === undefined) return colour;
+    const [red, green, blue] = override.rgb ?? colour;
+    return [red, green, blue, override.alpha ?? colour[3]];
   }) };
 }

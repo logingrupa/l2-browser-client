@@ -41,7 +41,7 @@ describe("the ColorModifier constant-colour stage (RM-31 0x1000f210)", () => {
   it("modulates alpha by the TFACTOR alpha whatever AlphaBlend says, as ALPHAOP is MODULATE in every captured case", () => {
     expect(new Set(stageCases.map(row => row.D3DTSS_ALPHAOP.name))).toEqual(new Set(["D3DTOP_MODULATE"]));
     const plan = compiled("Synthetic.Modifier", [colourModifier("Synthetic.Modifier", "Synthetic.Texture", "00000080", false)]);
-    expect(evaluateColourExpression(plan.expression, { samplerTexels: [[1, 1, 1, 0.5]], colourSourceValues: [[1, 1, 1, 0.25]], usesDiffuseAlpha: true })[3])
+    expect(evaluateColourExpression(plan.expression, { samplerTexels: [[1, 1, 1, 0.5]], colourSourceValues: [[1, 1, 1, 0.25]], vertexDiffuse: [1, 1, 1, 1], usesDiffuseAlpha: true })[3])
       .toBe(0.125);
     expect(buildFragmentChain(plan, "unlit", null).fragmentSource).toContain("ue2Value0.a * ue2Colour0.a");
   });

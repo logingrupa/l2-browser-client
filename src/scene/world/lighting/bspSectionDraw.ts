@@ -1,7 +1,7 @@
 import type { BspDrawOptions, LoadedNativeMaterial } from "../../../materials/ue2/babylon/material";
 import { passTwoSidedUnderOuterColourModifier } from "../../../materials/ue2/model/blendTable";
 import { compileMaterialStagePlan, rootChainHoldsColourModifier, type CompiledMaterialStagePlan } from "../../../materials/ue2/model/stagePlan";
-import { wrapProgramInWaterSectionFinalBlend } from "../../../materials/ue2/model/waterSectionFinalBlend";
+import { WATER_SECTION_FINAL_BLEND, wrapProgramInTransientFinalBlend } from "../../../materials/ue2/model/transientFinalBlend";
 import { bspDrawListPassesWithoutCulling } from "../bspVisibility/core/bspDrawCullMode";
 import { bspStageColourOperation, bspStageEligibility } from "./bspDrawStage";
 import type { LightmapSectionPlan, SectionNodeIndexRange, SectionSunAffect } from "./tileLightmapSections";
@@ -90,7 +90,7 @@ export function isBspSectionDrawRefusal<Planned extends object>(planned: Planned
 
 function drawnSectionMaterial(loaded: LoadedNativeMaterial, stagePlan: CompiledMaterialStagePlan, route: BspSectionMaterialRoute): DrawnSectionMaterial | BspSectionDrawRefusal {
   if (route === "section-material") return { loaded, plan: stagePlan };
-  const program = wrapProgramInWaterSectionFinalBlend(loaded.program), plan = compileMaterialStagePlan(program);
+  const program = wrapProgramInTransientFinalBlend(loaded.program, WATER_SECTION_FINAL_BLEND), plan = compileMaterialStagePlan(program);
   if (plan.status === "compiled") return { loaded: { ...loaded, program, plan }, plan };
   return { refusal: "library-diagnostic", reason: `${waterSectionFinalBlendDiagnosticReason}:${plan.reasons.join("|")}` };
 }

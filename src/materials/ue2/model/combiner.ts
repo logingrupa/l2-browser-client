@@ -7,6 +7,7 @@ export type ColourChannels = readonly [number, number, number];
 export interface ColourExpressionInputs {
   readonly samplerTexels: readonly ColourUnits[];
   readonly colourSourceValues: readonly ColourUnits[];
+  readonly vertexDiffuse: ColourUnits;
   readonly usesDiffuseAlpha: boolean;
 }
 
@@ -116,6 +117,10 @@ export function evaluateColourExpression(expression: ColourExpression, inputs: C
       const input = evaluateColourExpression(expression.input, inputs);
       const colour = requireInput(inputs.colourSourceValues, expression.colourSourceIndex, "colour source");
       return [input[0] * colour[0], input[1] * colour[1], input[2] * colour[2], input[3] * colour[3]];
+    }
+    case "vertex-diffuse": {
+      const input = evaluateColourExpression(expression.input, inputs), diffuse = inputs.vertexDiffuse;
+      return [input[0] * diffuse[0], input[1] * diffuse[1], input[2] * diffuse[2], input[3] * diffuse[3]];
     }
     case "combiner": {
       const nested = { ...inputs, usesDiffuseAlpha: true };

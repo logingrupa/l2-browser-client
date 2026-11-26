@@ -113,7 +113,7 @@ describe("Combiner InvertMask routing", () => {
     kind: "combiner", colourOperation, alphaOperation, colourMultiplier: 1, material1: material1Expression, material2: material2Expression, mask, ...routing,
   });
   const constantMask = bytes(10, 20, 30, 64);
-  const inputs = { samplerTexels: [material1, material2], colourSourceValues: [constantMask], usesDiffuseAlpha: true };
+  const inputs = { samplerTexels: [material1, material2], colourSourceValues: [constantMask], vertexDiffuse: [1, 1, 1, 1] as const, usesDiffuseAlpha: true };
   const evaluate = (expression: ColourExpression) => evaluateColourExpression(expression, inputs);
 
   it("keeps the alpha of a ConstantColor Mask uninverted for operation 5 and alpha operation 0", () => {
@@ -164,7 +164,7 @@ describe("the combiner swatch programs of the GPU pixel oracle", () => {
 
   it.each(combinerSwatchCases)("compile colour operation $colourOperation, alpha operation $alphaOperation, mask $mask, Material2 $material2 to the CPU combiner result", swatchCase => {
     const plan = compiledPlan(syntheticCombinerSwatchProgram(swatchCase));
-    const evaluated = evaluateColourExpression(plan.expression, { samplerTexels: samplerTexelsOf(plan), colourSourceValues: [], usesDiffuseAlpha: false });
+    const evaluated = evaluateColourExpression(plan.expression, { samplerTexels: samplerTexelsOf(plan), colourSourceValues: [], vertexDiffuse: [1, 1, 1, 1], usesDiffuseAlpha: false });
     const operands: CombinerOperands = {
       material1, material2, firstEmitted: swatchCase.material2 === "nested-combiner" ? material2 : material1,
       routedMaskAlpha: swatchCase.mask === "mask-texture" ? maskAlpha : null,
@@ -191,7 +191,7 @@ describe("the WaterShader01 five-stage chain", () => {
   it("blends SRCALPHA, INVSRCALPHA without depth write and evaluates to the DB-1 water arithmetic", () => {
     const plan = compiledPlan(syntheticWaterShaderProgram());
     expect(plan.blend).toMatchObject({ source: "shader", pair: { source: "source-alpha", destination: "inverse-source-alpha" }, depthWrite: false });
-    const inputs = { samplerTexels: samplerTexelsOf(plan), colourSourceValues: [], usesDiffuseAlpha: true };
+    const inputs = { samplerTexels: samplerTexelsOf(plan), colourSourceValues: [], vertexDiffuse: [1, 1, 1, 1] as const, usesDiffuseAlpha: true };
     const shader = plan.expression as Extract<ColourExpression, { kind: "shader" }>;
     const reflection = shader.diffuse as Extract<ColourExpression, { kind: "combiner" }>;
     const com = reflection.material2 as Extract<ColourExpression, { kind: "combiner" }>;
@@ -236,7 +236,7 @@ describe("evaluateColourExpression", () => {
       diffuse: { kind: "combiner", colourOperation: 2, alphaOperation: 3, colourMultiplier: 2, firstEmittedMaterial: "material2", alphaComplementedMaterial: null, maskAlphaComplemented: false,
         material1: { kind: "texture", samplerIndex: 0 }, material2: { kind: "colour-source", colourSourceIndex: 0 }, mask: null },
       opacity: null, specular: null, specularityMask: null, selfIllumination: null, selfIlluminationMask: null,
-    }, { samplerTexels: [texel], colourSourceValues: [constant], usesDiffuseAlpha: true });
+    }, { samplerTexels: [texel], colourSourceValues: [constant], vertexDiffuse: [1, 1, 1, 1], usesDiffuseAlpha: true });
     expect(result[0] * 255).toBeCloseTo(200, 6);
     expect(result[1] * 255).toBeCloseTo((150 / 255) * (128 / 255) * 2 * 255, 6);
     expect(result[2] * 255).toBeCloseTo((200 / 255) * (64 / 255) * 2 * 255, 6);
@@ -249,7 +249,7 @@ describe("evaluateColourExpression", () => {
       opacity: opacity ? { kind: "colour-source" as const, colourSourceIndex: 0 } : null,
       specular: null, specularityMask: null, selfIllumination: null, selfIlluminationMask: null,
     });
-    const inputs = { samplerTexels: [bytes(10, 20, 30, 40)], colourSourceValues: [bytes(0, 0, 0, 90)] };
+    const inputs = { samplerTexels: [bytes(10, 20, 30, 40)], colourSourceValues: [bytes(0, 0, 0, 90)], vertexDiffuse: [1, 1, 1, 1] as const };
     expect(evaluateColourExpression(shader(false), { ...inputs, usesDiffuseAlpha: false })[3]).toBe(1);
     expect(evaluateColourExpression(shader(true), { ...inputs, usesDiffuseAlpha: false })[3]).toBeCloseTo(90 / 255, 9);
   });

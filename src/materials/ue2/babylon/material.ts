@@ -5,40 +5,34 @@ import { Material } from "@babylonjs/core/Materials/material";
 import { ShaderMaterial } from "@babylonjs/core/Materials/shaderMaterial";
 import type { BaseTexture } from "@babylonjs/core/Materials/Textures/baseTexture";
 import type { Scene } from "@babylonjs/core/scene";
-import "@babylonjs/core/Shaders/ShadersInclude/bonesDeclaration";
-import "@babylonjs/core/Shaders/ShadersInclude/bonesVertex";
 import { passCullMode, type DrawCullMode } from "../../../shared/drawCullMode";
 import type { ResolvedMaterialBlend } from "../model/blendTable";
 import { colourModifierStageScale, type BspColourModifierStage } from "../model/bspColourModifierStage";
 import { LIGHTING_CONSTANTS } from "../model/constants/lightingConstants";
 import { DIAGNOSTIC_CONSTANTS } from "../model/constants/diagnosticConstants";
 import { FOG_DISABLED, type FogState } from "../model/fog";
-import {
-  hasLitDiffuseVarying, isActorFixedFunctionVertexLighting, isLightmapLighting, isSkinnedVertexLighting, isStaticVertexLighting, type MaterialLighting,
-} from "../model/lighting";
+import { isActorFixedFunctionVertexLighting, isLightmapLighting, isSkinnedVertexLighting, isStaticVertexLighting, type MaterialLighting } from "../model/lighting";
 import type { SkinningVertexShaderRegisters } from "../../../environment/model/skinningVertexShaderRegisters";
 import type { FixedFunctionActorLights } from "../../../environment/model/fixedFunctionActorLighting";
-import { colorModifierColourSourceIndices, evaluateMaterialFrame, withColourSourceRgb, type ColourUnitsRgb, type MaterialFrameState } from "../model/materialFrame";
+import { withFirstStageVertexDiffuse } from "../model/firstStageVertexDiffuse";
+import type { ColourUnits } from "../model/materialFieldValues";
+import {
+  colorModifierColourSourceIndices, evaluateMaterialFrame, withColourSourceOverrides, type ColourSourceOverride, type ColourUnitsRgb, type MaterialFrameState,
+} from "../model/materialFrame";
 import type { CompiledMaterialStagePlan } from "../model/stagePlan";
 import { createTexModifierStates, type TexModifierStates } from "../model/texModifierStates";
 import { babylonBlendStateForPair, blendFactorPairKey, type BabylonBlendState } from "./blendState";
-import {
-  bindFixedFunctionActorLightUniforms, fixedFunctionActorVertexLightingDeclarations, fixedFunctionActorVertexLightingStatements, fixedFunctionActorVertexLightingUniforms,
-} from "./fixedFunctionActorVertexLighting";
+import { bindFixedFunctionActorLightUniforms } from "./fixedFunctionActorVertexLighting";
 import { createFogUniformsBinding } from "./fogUniforms";
-import { forwardViewDepthExpression } from "./fogViewDepth";
 import {
-  bspAmbientUniformName, buildFragmentChain, colourSourceUniformName, hardwareLightDiffuseAttributeName, hardwareSunNormalAttributeName, instanceColourAttributeName,
-  lightmapCoordinatesVaryingName, lightmapSamplerName, litDiffuseVaryingName, samplerUniformName, staticMeshAmbientUniformName, sunDiffuseUniformName,
-  sunDirectionUniformName, textureCoordinateRowUName, textureCoordinateRowVName,
+  bspAmbientUniformName, buildFragmentChain, colourSourceUniformName, lightmapSamplerName, samplerUniformName, staticMeshAmbientUniformName, sunDiffuseUniformName,
+  sunDirectionUniformName, textureCoordinateRowUName, textureCoordinateRowVName, vertexDiffuseUniformName,
 } from "./fragmentChain";
 import type { LoadedNativeMaterial } from "./loadNativeMaterial";
+import { vertexAttributesFor, vertexSourceFor, vertexStageUniforms, vertexStageUniformsFor } from "./nativeMaterialVertexStage";
 import { createSamplerTextures, inspectNativeSampler, type NativeSamplerInspection } from "./samplerTextures";
 import { sceneTexModifierStates } from "./sceneTexModifierStates";
-import {
-  bindSkinnedVertexLightingUniforms, skinnedNormalAttributeName, skinnedVertexLightingDeclarations, skinnedVertexLightingStatements,
-  skinnedVertexLightingUniforms,
-} from "./skinnedVertexLighting";
+import { bindSkinnedVertexLightingUniforms } from "./skinnedVertexLighting";
 
 export { particleFragmentChain, type ParticleFragmentChain } from "./particleFragmentChain";
 export { selectTextureFrame } from "../model/textureFrames";
@@ -67,6 +61,7 @@ export interface BspDrawOptions {
 export interface NativeMaterialOptions {
   readonly lighting: MaterialLighting;
   readonly bspDraw?: BspDrawOptions;
+  readonly firstStageVertexDiffuse?: boolean;
 }
 
 export interface BspDrawInspection extends BspDrawOptions {
@@ -93,6 +88,7 @@ export interface NativeMaterialInspection {
   readonly frame: MaterialFrameState | null;
   readonly bspDraw: BspDrawInspection | null;
   readonly hardwareSun: HardwareSunUniforms | null;
+  readonly vertexDiffuse: ColourUnits | null;
 }
 
 export interface NativeMaterial {
@@ -100,6 +96,8 @@ export interface NativeMaterial {
   update(uniforms: NativeMaterialUniforms): void;
   bindFrame(frame: MaterialFrameState): void;
   overrideColourSourceRgb(colorModifierNode: string, rgb: ColourUnitsRgb): void;
+  overrideColourSourceAlpha(colorModifierNode: string, alpha: number): void;
+  setVertexDiffuse(rgba: ColourUnits): void;
   setLightmap(lightmap: BaseTexture): void;
   setStaticMeshAmbient(ambientRgb: readonly [number, number, number]): void;
   setHardwareSun(sun: HardwareSunUniforms): void;
@@ -112,8 +110,6 @@ export interface NativeMaterial {
   dispose(): void;
 }
 
-const lightmapCoordinatesAttribute = "uv2";
-const vertexStageUniforms = ["world", "view", "viewProjection"];
 const colourByteScale = 255;
 const wrapperAlpha = LIGHTING_CONSTANTS.bspAmbientWrapperAlpha.runtimeDefault / colourByteScale;
 const materialDefaultCull: DrawCullMode = "clockwise";
@@ -122,57 +118,9 @@ function sunZoneAmbientOf(bspDraw: BspDrawOptions | undefined): boolean {
   return bspDraw?.colourModifierStage.sunZoneAmbient === true;
 }
 
-function vertexSourceFor(scene: Scene, lighting: MaterialLighting): string {
-  const lightmapped = isLightmapLighting(lighting), litDiffuseVarying = hasLitDiffuseVarying(lighting), staticVertexLit = isStaticVertexLighting(lighting);
-  const skinnedVertexLit = isSkinnedVertexLighting(lighting), actorFixedFunctionLit = isActorFixedFunctionVertexLighting(lighting);
-  return [
-    "precision highp float;",
-    "attribute vec3 position;",
-    "attribute vec2 uv;",
-    ...(lightmapped ? [`attribute vec2 ${lightmapCoordinatesAttribute};`, `varying vec2 ${lightmapCoordinatesVaryingName};`] : []),
-    ...(staticVertexLit ? [`attribute vec4 ${instanceColourAttributeName};`, `attribute vec3 ${hardwareLightDiffuseAttributeName};`,
-      `attribute vec3 ${hardwareSunNormalAttributeName};`, `uniform vec4 ${staticMeshAmbientUniformName};`, `uniform vec3 ${sunDirectionUniformName};`,
-      `uniform vec3 ${sunDiffuseUniformName};`] : []),
-    ...(skinnedVertexLit ? skinnedVertexLightingDeclarations : []),
-    ...(actorFixedFunctionLit ? fixedFunctionActorVertexLightingDeclarations : []),
-    ...(litDiffuseVarying ? [`varying vec3 ${litDiffuseVaryingName};`] : []),
-    "#include<bonesDeclaration>",
-    "uniform mat4 world;",
-    "uniform mat4 view;",
-    "uniform mat4 viewProjection;",
-    "varying vec2 ue2TextureCoordinates;",
-    "varying float ue2ViewDepth;",
-    "void main() {",
-    "  mat4 finalWorld = world;",
-    "#include<bonesVertex>",
-    "  vec4 ue2WorldPosition = finalWorld * vec4(position, 1.0);",
-    "  ue2TextureCoordinates = uv;",
-    ...(lightmapped ? [`  ${lightmapCoordinatesVaryingName} = ${lightmapCoordinatesAttribute};`] : []),
-    ...(staticVertexLit ? [`  ${litDiffuseVaryingName} = clamp(${instanceColourAttributeName}.rgb + ${staticMeshAmbientUniformName}.rgb + ${hardwareLightDiffuseAttributeName}`
-      + ` + max(dot(${hardwareSunNormalAttributeName}, -${sunDirectionUniformName}), 0.0) * ${sunDiffuseUniformName}, 0.0, 1.0);`] : []),
-    ...(skinnedVertexLit ? skinnedVertexLightingStatements : []),
-    ...(actorFixedFunctionLit ? fixedFunctionActorVertexLightingStatements : []),
-    `  ue2ViewDepth = ${forwardViewDepthExpression(scene, "view * ue2WorldPosition")};`,
-    "  gl_Position = viewProjection * ue2WorldPosition;",
-    "}",
-  ].join("\n");
-}
-
-function vertexAttributesFor(lighting: MaterialLighting): string[] {
-  if (isLightmapLighting(lighting)) return ["position", "uv", lightmapCoordinatesAttribute];
-  if (isSkinnedVertexLighting(lighting) || isActorFixedFunctionVertexLighting(lighting)) return ["position", "uv", skinnedNormalAttributeName];
-  return isStaticVertexLighting(lighting) ? ["position", "uv", instanceColourAttributeName, hardwareLightDiffuseAttributeName, hardwareSunNormalAttributeName] : ["position", "uv"];
-}
-
 export function applyDrawCullMode(material: Material, cull: DrawCullMode): void {
   material.backFaceCulling = cull !== "none";
   material.cullBackFaces = cull !== "counter-clockwise";
-}
-
-function vertexStageUniformsFor(lighting: MaterialLighting): string[] {
-  if (isSkinnedVertexLighting(lighting)) return [...vertexStageUniforms, ...skinnedVertexLightingUniforms];
-  if (isActorFixedFunctionVertexLighting(lighting)) return [...vertexStageUniforms, ...fixedFunctionActorVertexLightingUniforms];
-  return isStaticVertexLighting(lighting) ? [...vertexStageUniforms, staticMeshAmbientUniformName, sunDirectionUniformName, sunDiffuseUniformName] : vertexStageUniforms;
 }
 
 const diagnosticColourUniform = "ue2DiagnosticColour";
@@ -220,6 +168,10 @@ function createDiagnosticMaterial(scene: Scene, loaded: LoadedNativeMaterial, li
     overrideColourSourceRgb: colorModifierNode => {
       throw new Error(`UE2 diagnostic material ${diagnostic.root} has no ColorModifier colour source ${colorModifierNode}.`);
     },
+    overrideColourSourceAlpha: colorModifierNode => {
+      throw new Error(`UE2 diagnostic material ${diagnostic.root} has no ColorModifier colour source ${colorModifierNode}.`);
+    },
+    setVertexDiffuse: () => {},
     setLightmap: () => {},
     setStaticMeshAmbient: () => {},
     setHardwareSun: () => {},
@@ -230,7 +182,7 @@ function createDiagnosticMaterial(scene: Scene, loaded: LoadedNativeMaterial, li
     setFog: () => {},
     inspect: () => ({ materialId: loaded.materialId, root: diagnostic.root, status: "diagnostic", lighting, lightmapBound: false, reasons: [...diagnostic.reasons],
       unportedClass: diagnostic.unportedClass, blend: null, samplerCount: 0, samplers: [], colourSourceCount: 0, uniforms: lastUniforms, frame: null, bspDraw: null,
-      hardwareSun: null }),
+      hardwareSun: null, vertexDiffuse: null }),
     dispose: () => material.dispose(true, false),
   };
 }
@@ -269,14 +221,19 @@ function bindFrameUniforms(material: ShaderMaterial, textures: readonly (readonl
     material.setColor4(colourSourceUniformName(colourSourceIndex), values.colourSources[colourSourceIndex]!.set(colour[0], colour[1], colour[2], colour[3])));
 }
 
+const firstStageVertexDiffuseDefault: ColourUnits = [1, 1, 1, 1];
+
 function createCompiledMaterial(scene: Scene, loaded: LoadedNativeMaterial, plan: CompiledMaterialStagePlan, texModifierStates: TexModifierStates, lighting: MaterialLighting,
-  bspDraw: BspDrawOptions | undefined): NativeMaterial {
+  bspDraw: BspDrawOptions | undefined, firstStageVertexDiffuse: boolean): NativeMaterial {
   const babylonBlend = babylonBlendStateForPair(plan.blend.pair);
   if (!babylonBlend) return createDiagnosticMaterial(scene, loaded, lighting, [`babylon-blend-pair-unavailable:${blendFactorPairKey(plan.blend.pair)}`], null);
   const initialFrame = evaluateMaterialFrame(loaded.program, plan, 0, createTexModifierStates(texModifierStates.randomSource));
   if (initialFrame.status === "unported") return createDiagnosticMaterial(scene, loaded, lighting, [initialFrame.reason], null);
   const sunZoneAmbient = sunZoneAmbientOf(bspDraw);
-  const chain = buildFragmentChain(plan, lighting, bspDraw?.colourModifierStage ?? null);
+  const vertexDiffusePlacement = firstStageVertexDiffuse ? withFirstStageVertexDiffuse(plan.expression) : null;
+  if (vertexDiffusePlacement?.status === "unported") return createDiagnosticMaterial(scene, loaded, lighting, [vertexDiffusePlacement.reason], null);
+  const chainPlan = vertexDiffusePlacement === null ? plan : { ...plan, expression: vertexDiffusePlacement.expression };
+  const chain = buildFragmentChain(chainPlan, lighting, bspDraw?.colourModifierStage ?? null);
   const { textures, gapReasons: textureGapReasons } = createSamplerTextures(scene, loaded, plan);
   const material = new ShaderMaterial(`UE2 material: ${plan.root}`, scene, { vertexSource: vertexSourceFor(scene, lighting), fragmentSource: chain.fragmentSource }, {
     attributes: vertexAttributesFor(lighting), uniforms: [...vertexStageUniformsFor(lighting), ...chain.uniforms], samplers: [...chain.samplers],
@@ -295,16 +252,27 @@ function createCompiledMaterial(scene: Scene, loaded: LoadedNativeMaterial, plan
   let lastFrame: MaterialFrameState = initialFrame;
   let lightmapBound = false;
   let bspAmbientRgb: readonly [number, number, number] | null = null, hardwareSun: HardwareSunUniforms | null = null;
+  let vertexDiffuse: ColourUnits | null = null;
+  const writeVertexDiffuse = (rgba: ColourUnits) => {
+    material.setColor4(vertexDiffuseUniformName, new Color4(rgba[0], rgba[1], rgba[2], rgba[3]));
+    vertexDiffuse = rgba;
+  };
+  if (vertexDiffusePlacement !== null) writeVertexDiffuse(firstStageVertexDiffuseDefault);
   const stageIdentity = bspDraw === undefined ? 1 : 1 / colourModifierStageScale[bspDraw.colourModifierStage.modulation];
   const writeBspAmbient = (ambientRgb: readonly [number, number, number] | null) => {
     const [red, green, blue] = ambientRgb === null ? [stageIdentity, stageIdentity, stageIdentity] : ambientRgb.map(channel => channel / colourByteScale);
     material.setColor4(bspAmbientUniformName, new Color4(red, green, blue, wrapperAlpha));
   };
   if (sunZoneAmbient) writeBspAmbient(null);
-  const rgbByColourSourceIndex = new Map<number, ColourUnitsRgb>();
+  const overrideByColourSourceIndex = new Map<number, ColourSourceOverride>();
+  const overrideColourSource = (colorModifierNode: string, override: (current: ColourSourceOverride) => ColourSourceOverride) => {
+    const indices = colorModifierColourSourceIndices(plan, colorModifierNode);
+    if (indices.length === 0) throw new Error(`UE2 material ${plan.root} has no ColorModifier colour source ${colorModifierNode}.`);
+    for (const index of indices) overrideByColourSourceIndex.set(index, override(overrideByColourSourceIndex.get(index) ?? { rgb: null, alpha: null }));
+  };
   const { status: _status, ...blendRecord } = plan.blend;
   const bindFrame = (evaluated: MaterialFrameState) => {
-    const frame = withColourSourceRgb(evaluated, rgbByColourSourceIndex);
+    const frame = withColourSourceOverrides(evaluated, overrideByColourSourceIndex);
     bindFrameUniforms(material, textures, frameUniformValues, frame);
     lastFrame = frame;
   };
@@ -318,10 +286,11 @@ function createCompiledMaterial(scene: Scene, loaded: LoadedNativeMaterial, plan
       lastUniforms = uniforms;
     },
     bindFrame,
-    overrideColourSourceRgb: (colorModifierNode, rgb) => {
-      const indices = colorModifierColourSourceIndices(plan, colorModifierNode);
-      if (indices.length === 0) throw new Error(`UE2 material ${plan.root} has no ColorModifier colour source ${colorModifierNode}.`);
-      for (const index of indices) rgbByColourSourceIndex.set(index, rgb);
+    overrideColourSourceRgb: (colorModifierNode, rgb) => overrideColourSource(colorModifierNode, current => ({ ...current, rgb })),
+    overrideColourSourceAlpha: (colorModifierNode, alpha) => overrideColourSource(colorModifierNode, current => ({ ...current, alpha })),
+    setVertexDiffuse: rgba => {
+      if (vertexDiffusePlacement === null) throw new Error(`UE2 material ${plan.root} was built without a first-stage vertex diffuse.`);
+      writeVertexDiffuse(rgba);
     },
     setLightmap: lightmap => {
       if (!isLightmapLighting(lighting)) throw new Error(`UE2 material ${plan.root} was built ${lighting} and takes no lightmap.`);
@@ -361,7 +330,7 @@ function createCompiledMaterial(scene: Scene, loaded: LoadedNativeMaterial, plan
       blend: { ...blendRecord, babylonAlphaMode: babylonBlend.alphaModeName }, samplerCount: plan.samplers.length,
       samplers: textures.flat().map(inspectNativeSampler), colourSourceCount: plan.colourSources.length, uniforms: lastUniforms, frame: lastFrame,
       bspDraw: bspDraw === undefined ? null : { cull: drawCull, colourModifierStage: bspDraw.colourModifierStage, ambientRgb: bspAmbientRgb },
-      hardwareSun,
+      hardwareSun, vertexDiffuse,
     }),
     dispose: () => {
       material.dispose(true, false);
@@ -377,5 +346,6 @@ function createCompiledMaterial(scene: Scene, loaded: LoadedNativeMaterial, plan
 
 export function createNativeMaterial(scene: Scene, loaded: LoadedNativeMaterial, options: NativeMaterialOptions): NativeMaterial {
   if (loaded.plan.status === "diagnostic") return createDiagnosticMaterial(scene, loaded, options.lighting, loaded.plan.reasons, loaded.plan.unportedClass);
-  return createCompiledMaterial(scene, loaded, loaded.plan, sceneTexModifierStates(scene), options.lighting, options.bspDraw);
+  return createCompiledMaterial(scene, loaded, loaded.plan, sceneTexModifierStates(scene), options.lighting, options.bspDraw,
+    options.firstStageVertexDiffuse === true);
 }

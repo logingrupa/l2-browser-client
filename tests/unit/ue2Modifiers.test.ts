@@ -101,6 +101,27 @@ describe("texture coordinate modifiers", () => {
     expect(evaluated(repeat, "Synthetic.Oscillator", 0.5)[0]).toBeCloseTo(1 + Math.sin((Math.PI / 2) * 0.5), 9);
   });
 
+  it("pivots the moon.0 Stretch at u0 = UOffset / MaterialUSize as RM-48 (T(-u0, -v0) * M) * T(u0, v0), the sampler texture USize k divides by", () => {
+    const moonOscillator = programWith([modifier("Synthetic.MoonOscillator", "Engine.TexOscillator", [
+      field("UOscillationType", enumValue(1, "OT_Stretch")), field("UOscillationRate", Math.fround(0.05)), field("UOscillationPhase", 0),
+      field("UOscillationAmplitude", 30), field("VOscillationType", enumValue(1, "OT_Stretch")), field("VOscillationRate", Math.fround(0.05)),
+      field("VOscillationPhase", 0), field("VOscillationAmplitude", 30), field("UOffset", 128), field("VOffset", 128)])]);
+    const levelSeconds = 7.5, materialUSize = 256;
+    const cycles = levelSeconds * Math.fround(0.05);
+    const stretchScale = 1 + Math.sin((cycles - Math.floor(cycles) + 0) * 2 * Math.PI) * 30;
+    const u0 = Math.fround(128 / materialUSize);
+    const pivoted = (coordinate: number) => (coordinate - u0) * stretchScale + u0;
+    const evaluation = textureCoordinateModifierMatrix(programNode(moonOscillator, "Synthetic.MoonOscillator"),
+      { ...context(levelSeconds), textureWidth: materialUSize, textureHeight: materialUSize });
+    if (evaluation.status !== "evaluated") throw new Error(evaluation.reason);
+    expect(u0).toBe(0.5);
+    for (const coordinate of [0, 0.25, 1]) {
+      const [u, v] = transformedCoordinates(evaluation.matrix, coordinate, coordinate);
+      expect(u).toBeCloseTo(pivoted(coordinate), 9);
+      expect(v).toBeCloseTo(pivoted(coordinate), 9);
+    }
+  });
+
   it("TexOscillator jitter rolls each axis once per cycle into the node state and holds it for every later evaluation in that cycle", () => {
     const program = programWith([modifier("Synthetic.Oscillator", "Engine.TexOscillator", [
       field("UOscillationType", enumValue(3, "OT_Jitter")), field("UOscillationAmplitude", 0.3), field("UOscillationRate", 1), field("UOscillationPhase", 0),
@@ -284,7 +305,8 @@ describe("TexOscillatorTriggered in its untriggered state", () => {
     expect(TEXTURE_COORDINATE_CONSTANTS.chainOrder).toMatchObject({
       id: "uv.chain-order", status: "confirmed-interlude", interludeEvidence: expect.stringMatching(/^D3DDrv\.dll 05622dde .*0x10011ca0/),
     });
-    expect(TEXTURE_COORDINATE_CONSTANTS.oscillatorForm.status).toBe("unconfirmed");
+    expect(TEXTURE_COORDINATE_CONSTANTS.oscillatorForm).toMatchObject({ id: "uv.oscillator", status: "confirmed-interlude",
+      interludeEvidence: expect.stringMatching(/^RM-48 actor-material-clock-rm48 132ac70d modifier-state\.json c6c34c69 .*0x105dfab8.*MaterialUSize/) });
     expect(TEXTURE_COORDINATE_CONSTANTS.oscillatorJitterState.status).toBe("confirmed-interlude");
     const startState = TEXTURE_COORDINATE_CONSTANTS.triggeredOscillatorStartState;
     expect(startState).toMatchObject({ id: "uv.triggered-oscillator-start-state", status: "unconfirmed", value: 0, runtimeDefault: 0, interludeEvidence: null });
