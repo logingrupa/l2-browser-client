@@ -189,6 +189,32 @@ describe("native ChangeEnv 0x1051a420, OnSSQInfo 0x1048b890 and OnRedSky 0x1048d
     }
   });
 
+  it("sends the DB-10 peak +0x1d0 and the saved terminal weight +0x1d8 with the blend", () => {
+    const { manager } = managerWith();
+    manager.receiveRedSky(30);
+    manager.tick(0);
+    expect(manager.blend()).toEqual({ oldType: 0, targetType: 3, weight: 0, oldWeight: 0, transitionPeak: Math.fround(redSkyDelayHours + 12) });
+    manager.receiveSsqInfo(0, 1);
+    manager.receiveRedSky(30);
+    expect(manager.blend()).toMatchObject({ oldWeight: 1, transitionPeak: Math.fround(redSkyDelayHours + 12) });
+  });
+
+  it("renews the blend identity when a same-target ChangeEnv moves only the peak and the saved weight, and keeps it on an unchanged frame", () => {
+    const { manager } = managerWith();
+    manager.changeEnvironment(request({ environmentType: 3, immediate: 1 }));
+    manager.tick(0);
+    const settled = manager.blend();
+    manager.tick(0);
+    expect(manager.blend()).toBe(settled);
+    manager.changeEnvironment(request({ environmentType: 3, targetWeight: 0.5 }));
+    const sameTarget = manager.blend();
+    expect(sameTarget).not.toBe(settled);
+    expect([settled, sameTarget]).toEqual([{ oldType: 3, targetType: 3, weight: 1, oldWeight: 1, transitionPeak: 12 },
+      { oldType: 3, targetType: 3, weight: 1, oldWeight: 1, transitionPeak: Math.fround(12.25) }]);
+    manager.changeEnvironment(request({ environmentType: 3, targetWeight: 0.5 }));
+    expect(manager.blend()).toMatchObject({ oldWeight: 0.5, transitionPeak: Math.fround(12.25) });
+  });
+
   it.each([1.5, Number.NaN])("rejects a red sky timeout of %s", timeoutSeconds => {
     expect(() => managerWith().manager.receiveRedSky(timeoutSeconds)).toThrow(RangeError);
   });

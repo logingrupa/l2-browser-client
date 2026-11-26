@@ -1,4 +1,3 @@
-import { untracedTransitionFields } from "../../src/environment/model/nativeEnvironmentManager";
 import type { NativePlane } from "../../src/environment/model/nativePlane";
 import type { NativeBox } from "../../src/scene/world/bspVisibility/core/boxLeaves";
 import type { ZoneAmbient } from "../../src/scene/world/lighting/decodeStaticMeshActorAmbients";
@@ -11,7 +10,7 @@ import { worldHardwareLightColour, type WorldHardwareLight } from "../../src/sce
 import { float32FromBytesHex, readStaticMeshHardwareLightingFixtures } from "./staticMeshHardwareLightingFixtures";
 
 export const document = readStaticMeshHardwareLightingFixtures();
-const colourEnvironment = { tables: new Map(), blend: { oldType: 0, targetType: 0, weight: 0, transitionFields: untracedTransitionFields }, hour: 12, levelTimeSeconds: 0 } as const;
+const colourEnvironment = { tables: new Map(), blend: { oldType: 0, targetType: 0, weight: 0, oldWeight: 0, transitionPeak: 0 }, hour: 12, levelTimeSeconds: 0 } as const;
 const indoorZoneVector = Math.fround(0.15730468928813934);
 const sunDiffuse = 0.5;
 const everyLeafReach = { leafSet: "visibility-walk", frame: null, reached: () => true } as const;

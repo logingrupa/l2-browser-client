@@ -2,10 +2,14 @@ import { describe, expect, it } from "vitest";
 import {
   bspGlobalModulationOperation, hourlyLightingUnresolvedItems, staticMeshDrawnComposition, terrainGlobalModulationOperation,
 } from "../../src/environment/model/nativeDrawLightingStates";
+import { actorAmbientLight } from "../../src/environment/model/meshLightingTerms";
+import { environmentTransitionColour } from "../../src/environment/model/nativeEnvironmentColours";
+import { sampleTimeColour } from "../../src/environment/model/sampleNativeTimeTables";
 import { hourlyLightingTerms } from "../../src/scene/world/lighting/hourlyLightingTerms";
+import { readDayNightLoadedTables } from "../support/dayNightFixtures";
+import { redSkyTransitionRow, transitionFixtureBlend } from "../support/environmentTransitionDb10Fixtures";
 import { hourlyEnvironmentAt } from "../support/hourlyLightingInputsFixture";
 import { fixtureNumber, fixtureNumbers, readHourlyLightingFixtures, type HourlyLightingFixtureRow } from "../support/hourlyLightingFixtures";
-import { untracedTransitionFields } from "../../src/environment/model/nativeEnvironmentManager";
 
 const { fixtures } = readHourlyLightingFixtures();
 const fixtureHours = [0, 6, 12, 18];
@@ -57,9 +61,13 @@ describe("hourlyLightingTerms", () => {
     expect(terms.unresolvedItems).toHaveLength(16);
   });
 
-  it("passes an environment type transition through as the named gap", () => {
-    const terms = hourlyLightingTerms(hourlyEnvironmentAt(12, { oldType: 0, targetType: 3, weight: 0.5, transitionFields: untracedTransitionFields }));
-    expect(terms.actor.ambient).toMatchObject({ status: "unresolved", reason: "env-color-transition-unresolved" });
+  it("passes a red sky transition through GetEnvColor for actor and static mesh ambient and keeps the HSV plane gap of the LOD sun term", () => {
+    const blend = transitionFixtureBlend(redSkyTransitionRow(0.6, "SkyBoxColor"));
+    const actorAmbientSample = (environmentType: number) => sampleTimeColour(readDayNightLoadedTables().get(environmentType)!.colour.ActorAmbient, 12) ?? ([0, 0, 0] as const);
+    const terms = hourlyLightingTerms(hourlyEnvironmentAt(12, blend));
+    expect(terms.actor.ambient).toMatchObject({ status: "resolved",
+      value: actorAmbientLight(environmentTransitionColour(actorAmbientSample(0), actorAmbientSample(3), actorAmbientSample(0), blend, 12)) });
+    expect(terms.staticMesh.ambient).toMatchObject({ status: "resolved" });
     expect(terms.staticMesh.levelOfDetailSunTermAmbient).toMatchObject({ status: "unresolved", reason: "env-color-transition-unresolved" });
   });
 });

@@ -1,4 +1,4 @@
-import { untracedTransitionFields, type NativeEnvironmentBlend } from "../../src/environment/model/nativeEnvironmentManager";
+import type { NativeEnvironmentBlend } from "../../src/environment/model/nativeEnvironmentManager";
 import type { RebuildLightEnvironment } from "../../src/scene/world/lighting/rebuildShadowLights";
 import type { HourlyEnvironmentLighting } from "../../src/scene/world/worldTimeOfDay";
 import { hourlyEnvironmentAt, terrainMapEdge, terrainSectorLightingArrays, type TerrainSectorFixture } from "./hourlyLightingInputsFixture";
@@ -15,7 +15,7 @@ export interface TerrainSector20Payload {
 }
 
 const levelInfoExportIndex = 1;
-const settledBlend: NativeEnvironmentBlend = { oldType: 0, targetType: 0, weight: 1, transitionFields: untracedTransitionFields };
+const settledBlend: NativeEnvironmentBlend = { oldType: 0, targetType: 0, weight: 1, oldWeight: 0, transitionPeak: 0 };
 
 const lightField = (field: string, value: unknown) => ({ declaringClass: "Engine.Light", field, provenance: "authored", value });
 const ueZeroField = (field: string) => ({ declaringClass: "Engine.Light", field, provenance: "ue-zero", value: null });

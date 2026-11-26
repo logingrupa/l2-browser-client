@@ -1,7 +1,7 @@
 import type { Scene } from "@babylonjs/core/scene";
 import {
   actorAmbientColour, bspAmbientColour, environmentColour, environmentLightPlane, environmentScale, skyLayerColour, type ActorAmbientResult,
-  type BspAmbientResult, type EnvironmentResult, type EnvironmentTransitionGap,
+  type BspAmbientResult, type EnvironmentResult, type EnvironmentTransitionGap, type groupedSkyTableReason,
 } from "../../environment/model/nativeEnvironmentColours";
 import type { NativePlane } from "../../environment/model/nativePlane";
 import type { NativeEnvironmentTables } from "../../environment/model/nativeEnvironmentTypeTables";
@@ -25,7 +25,7 @@ export interface WorldEnvironmentSample {
   readonly weight: number;
 }
 
-export type SkyEnvironmentColourResult = EnvironmentResult<RgbBytes, "sky-layer-start-colour-unresolved">;
+export type SkyEnvironmentColourResult = EnvironmentResult<RgbBytes, typeof groupedSkyTableReason>;
 
 export interface SkyEnvironmentColour extends SkyEnvironmentBinding {
   readonly colour: SkyEnvironmentColourResult;

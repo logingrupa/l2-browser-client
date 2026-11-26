@@ -23,11 +23,10 @@ import {
 } from "../support/staticMeshHardwareLightingFixtures";
 import { tileLightingArrays, tileLightingPayload } from "../support/tileLightingFixture";
 import type { TypedPayloadFixtureArray } from "../support/typedPayloadFixture";
-import { untracedTransitionFields } from "../../src/environment/model/nativeEnvironmentManager";
 
 const document = readStaticMeshHardwareLightingFixtures();
 const wallExportIndex = 5383;
-const colourEnvironment = { tables: new Map(), blend: { oldType: 0, targetType: 0, weight: 0, transitionFields: untracedTransitionFields }, hour: 12, levelTimeSeconds: 0 } as const;
+const colourEnvironment = { tables: new Map(), blend: { oldType: 0, targetType: 0, weight: 0, oldWeight: 0, transitionPeak: 0 }, hour: 12, levelTimeSeconds: 0 } as const;
 
 const prefixStarts = (counts: readonly number[]) => counts.reduce<number[]>((starts, count) => [...starts, starts[starts.length - 1]! + count], [0]);
 

@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { skyLayerColour } from "../../src/environment/model/nativeEnvironmentColours";
-import { untracedTransitionFields } from "../../src/environment/model/nativeEnvironmentManager";
 import { environmentFogPresetRange, fogInfoWeight, environmentFogPresetSlot, nativeFogInfoDistance } from "../../src/materials/ue2/model/fog";
 import { createCameraEnvironmentEvaluator } from "../../src/scene/world/cameraEnvironment";
 import { createCameraFogTransition } from "../../src/scene/world/cameraFogTransition";
@@ -19,7 +18,7 @@ const tileRecords = fogWorkedCaseTileRecords("20_21");
 const records = decodedFogWorkedCaseRecords(tileRecords);
 const cameraZone = zoneIndexOfActor(tileRecords, "20_21.ZoneInfo40");
 const preset = environmentFogPresetRange(convertedEnvironmentFogRanges(), environmentFogPresetSlot(8, false));
-const haze = skyLayerColour(readDayNightLoadedTables(), { oldType: 0, targetType: 0, weight: 0, transitionFields: untracedTransitionFields }, "HazeringColor", rm1Hour);
+const haze = skyLayerColour(readDayNightLoadedTables(), { oldType: 0, targetType: 0, weight: 0, oldWeight: 0, transitionPeak: 0 }, "HazeringColor", rm1Hour);
 
 function settledEnvironmentOf(fogRecords: TileLightingRecords) {
   const evaluator = createCameraEnvironmentEvaluator(createCameraFogTransition(preset, 1), { preset, fogInfoRangeSlot: preset.slot, entryMapMode: 0, viewportFogFlag: true, waterVolumeFog: shippedWaterVolumeFogTuple });

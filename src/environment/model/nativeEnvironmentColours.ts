@@ -1,15 +1,13 @@
+import { ENVIRONMENT_ENGINE_CONSTANTS } from "./nativeEnvironmentEngineConstants";
 import type { NativeEnvironmentBlend } from "./nativeEnvironmentManager";
 import type { BlackStartColourSection, HsvLightSection, NativeEnvironmentTables, NativeTimeColourSection, ScaleSection, SkyLayerColourSection } from "./nativeEnvironmentTypeTables";
 import { lerpPlanes, zeroPlane, type NativePlane } from "./nativePlane";
 import { interpolateByteChannel, sampleTimeColour, sampleTimeHsv, sampleTimeScale, type RgbBytes, type TimeScaleSample } from "./sampleNativeTimeTables";
 
 export const environmentColourTransitionReason = "env-color-transition-unresolved";
-export const environmentTransitionFieldWritersReason = "env-transition-field-writers-untraced";
+export const groupedSkyTableReason = "grouped-sky-table-unresolved";
 
-export type EnvironmentTransitionGap = {
-  readonly status: "unresolved";
-  readonly reason: typeof environmentColourTransitionReason | typeof environmentTransitionFieldWritersReason;
-};
+export type EnvironmentTransitionGap = { readonly status: "unresolved"; readonly reason: typeof environmentColourTransitionReason };
 export type EnvironmentResult<Value, Reason extends string = never> =
   | { readonly status: "resolved"; readonly value: Value }
   | EnvironmentTransitionGap
@@ -18,42 +16,34 @@ export type EnvironmentResult<Value, Reason extends string = never> =
 const defaultEnvironmentType = 0;
 const blackStart: RgbBytes = [0, 0, 0];
 const transitionGap: EnvironmentTransitionGap = { status: "unresolved", reason: environmentColourTransitionReason };
-const getEnvColorTracedSection: BlackStartColourSection = "BSPAmbient";
+const getEnvColorScalarSections: readonly BlackStartColourSection[] = ENVIRONMENT_ENGINE_CONSTANTS.getEnvColorScalarSections.value;
 
 function resolved<Value>(value: Value): { readonly status: "resolved"; readonly value: Value } {
   return { status: "resolved", value };
 }
 
-function settledEnvironmentValue<Value>(blend: NativeEnvironmentBlend, sampleType: (environmentType: number) => Value,
-  mix: (defaultValue: Value, targetValue: Value, weight: number) => Value): EnvironmentResult<Value> {
-  if (blend.oldType !== blend.targetType) return transitionGap;
-  const defaultValue = sampleType(defaultEnvironmentType);
-  if (blend.targetType === defaultEnvironmentType) return resolved(defaultValue);
-  return resolved(mix(defaultValue, sampleType(blend.targetType), blend.weight));
+function interpolateRgbBytes(from: RgbBytes, to: RgbBytes, weight: number): RgbBytes {
+  return [interpolateByteChannel(from[0], to[0], weight), interpolateByteChannel(from[1], to[1], weight), interpolateByteChannel(from[2], to[2], weight)];
 }
 
-function mixBytes(defaultColour: RgbBytes, targetColour: RgbBytes, weight: number): RgbBytes {
-  return [interpolateByteChannel(defaultColour[0], targetColour[0], weight), interpolateByteChannel(defaultColour[1], targetColour[1], weight),
-    interpolateByteChannel(defaultColour[2], targetColour[2], weight)];
+export function environmentTransitionColour(base: RgbBytes, target: RgbBytes, old: RgbBytes, blend: NativeEnvironmentBlend, hour: number): RgbBytes {
+  if (blend.oldType === blend.targetType && blend.targetType === defaultEnvironmentType) return base;
+  const weight = Math.fround(blend.weight);
+  if (blend.oldType !== blend.targetType && Math.fround(hour) < Math.fround(blend.transitionPeak)) {
+    return interpolateRgbBytes(interpolateRgbBytes(base, old, Math.fround(blend.oldWeight)), target, weight);
+  }
+  return interpolateRgbBytes(base, target, weight);
 }
 
 function sampleColour(tables: NativeEnvironmentTables, environmentType: number, section: NativeTimeColourSection, hour: number): RgbBytes | null {
   return sampleTimeColour(tables.get(environmentType)?.colour[section] ?? [], hour);
 }
 
-function getEnvColor(blend: NativeEnvironmentBlend, sampleType: (environmentType: number) => RgbBytes, hour: number): EnvironmentResult<RgbBytes> {
-  if (blend.oldType === blend.targetType) return settledEnvironmentValue(blend, sampleType, mixBytes);
-  const fields = blend.transitionFields;
-  if (fields.status === "untraced") return { status: "unresolved", reason: environmentTransitionFieldWritersReason };
-  const defaultColour = sampleType(defaultEnvironmentType);
-  const start = hour < Math.fround(fields.oldTypeEndHour) ? mixBytes(defaultColour, sampleType(blend.oldType), Math.fround(fields.oldTypeWeight)) : defaultColour;
-  return resolved(mixBytes(start, sampleType(blend.targetType), Math.fround(fields.targetTypeWeight)));
-}
-
 export function environmentColour(tables: NativeEnvironmentTables, blend: NativeEnvironmentBlend, section: BlackStartColourSection,
   hour: number): EnvironmentResult<RgbBytes> {
+  if (blend.oldType !== blend.targetType && !getEnvColorScalarSections.includes(section)) return transitionGap;
   const sampleType = (environmentType: number) => sampleColour(tables, environmentType, section, hour) ?? blackStart;
-  return section === getEnvColorTracedSection ? getEnvColor(blend, sampleType, hour) : settledEnvironmentValue(blend, sampleType, mixBytes);
+  return resolved(environmentTransitionColour(sampleType(defaultEnvironmentType), sampleType(blend.targetType), sampleType(blend.oldType), blend, hour));
 }
 
 export const bspAmbientSubLightsUnportedReason = "bsp-ambient-sub-lights-unported";
@@ -74,7 +64,7 @@ function withoutSubLights<Reason extends string>(subLightCount: SubLightCount, s
 }
 
 export function bspAmbientColour(tables: NativeEnvironmentTables, blend: NativeEnvironmentBlend, subLightCount: SubLightCount, hour: number): BspAmbientResult {
-  return withoutSubLights(subLightCount, bspAmbientSubLightsUnportedReason, () => environmentColour(tables, blend, getEnvColorTracedSection, hour));
+  return withoutSubLights(subLightCount, bspAmbientSubLightsUnportedReason, () => environmentColour(tables, blend, "BSPAmbient", hour));
 }
 
 export function actorAmbientColour(tables: NativeEnvironmentTables, blend: NativeEnvironmentBlend, subLightCount: SubLightCount, hour: number): ActorAmbientResult {
@@ -82,16 +72,21 @@ export function actorAmbientColour(tables: NativeEnvironmentTables, blend: Nativ
 }
 
 export function skyLayerColour(tables: NativeEnvironmentTables, blend: NativeEnvironmentBlend, section: SkyLayerColourSection,
-  hour: number): EnvironmentResult<RgbBytes, "sky-layer-start-colour-unresolved"> {
-  const result = settledEnvironmentValue(blend, environmentType => sampleColour(tables, environmentType, section, hour),
-    (defaultColour, targetColour, weight) => defaultColour === null || targetColour === null ? null : mixBytes(defaultColour, targetColour, weight));
-  if (result.status === "unresolved") return result;
-  return result.value === null ? { status: "unresolved", reason: "sky-layer-start-colour-unresolved" } : resolved(result.value);
+  hour: number): EnvironmentResult<RgbBytes, typeof groupedSkyTableReason> {
+  const base = sampleColour(tables, defaultEnvironmentType, section, hour);
+  const target = sampleColour(tables, blend.targetType, section, hour);
+  const old = sampleColour(tables, blend.oldType, section, hour);
+  if (base === null || target === null || old === null) return { status: "unresolved", reason: groupedSkyTableReason };
+  return resolved(environmentTransitionColour(base, target, old, blend, hour));
 }
 
 export function environmentLightPlane(tables: NativeEnvironmentTables, blend: NativeEnvironmentBlend, section: HsvLightSection,
   hour: number): EnvironmentResult<NativePlane> {
-  return settledEnvironmentValue(blend, environmentType => sampleTimeHsv(tables.get(environmentType)?.hsv[section] ?? [], hour) ?? zeroPlane, lerpPlanes);
+  if (blend.oldType !== blend.targetType) return transitionGap;
+  const samplePlane = (environmentType: number) => sampleTimeHsv(tables.get(environmentType)?.hsv[section] ?? [], hour) ?? zeroPlane;
+  const defaultPlane = samplePlane(defaultEnvironmentType);
+  if (blend.targetType === defaultEnvironmentType) return resolved(defaultPlane);
+  return resolved(lerpPlanes(defaultPlane, samplePlane(blend.targetType), blend.weight));
 }
 
 export function environmentScale(tables: NativeEnvironmentTables, blend: NativeEnvironmentBlend, section: ScaleSection,

@@ -67,10 +67,10 @@ describe("bindSkyEnvironmentColours", () => {
 
   it("leaves the authored colour and names the gap when the first colour is already unresolved", () => {
     const sky = fakeSurface(["L2_Skies.Shaders.SkybackgroundColor"]);
-    const writer = bindSkyEnvironmentColours([sky.surface], coloursOf({ SKYBOX: { status: "unresolved", reason: "sky-layer-start-colour-unresolved" } }));
+    const writer = bindSkyEnvironmentColours([sky.surface], coloursOf({ SKYBOX: { status: "unresolved", reason: "grouped-sky-table-unresolved" } }));
     writer.write();
     expect(sky.overrideColourSourceRgb).not.toHaveBeenCalled();
-    expect(writer.inspection()[0]).toMatchObject({ writtenRgb: null, materialColourSource: "authored-colour", reason: "sky-layer-start-colour-unresolved" });
+    expect(writer.inspection()[0]).toMatchObject({ writtenRgb: null, materialColourSource: "authored-colour", reason: "grouped-sky-table-unresolved" });
   });
 
   it("writes the local L2FogInfo sky colour over the table colour and holds the last write while the fog reference pawn is absent", () => {
