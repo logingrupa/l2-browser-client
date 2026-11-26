@@ -73,12 +73,22 @@ function viewClearColourOf(zone: TileLightingZone): ViewClearColour {
   return clear.status === "unresolved" ? { status: "unresolved", reason: clear.reason } : clearWithoutFogColour;
 }
 
-function viewFogZoneOf(zone: TileLightingZone): ViewFogZone {
+const viewFogZonesByZone = new WeakMap<TileLightingZone, ViewFogZone>();
+
+function buildViewFogZone(zone: TileLightingZone): ViewFogZone {
   const fog = zone.fog;
   const emptyListZone: EmptyListZone | null = fog === null || fog.terrainZone === null ? null
     : { terrainZone: fog.terrainZone, distanceFog: fog.distanceFog, target: zoneFogTarget(zone), blendTime: zone.distanceFogBlendTime };
   return { zone, emptyListZone, zoneTupleFog: zoneTupleFog(zone), clearColour: viewClearColourOf(zone),
     terrainFlagUnresolvedReason: `lighting-zone-terrain-flag-unresolved:${zone.zoneIndex}`, zoneTupleUnstagedReason: `${zoneTupleUnstagedReasonPrefix}${zone.zoneIndex}` };
+}
+
+function viewFogZoneOf(zone: TileLightingZone): ViewFogZone {
+  const known = viewFogZonesByZone.get(zone);
+  if (known !== undefined) return known;
+  const built = buildViewFogZone(zone);
+  viewFogZonesByZone.set(zone, built);
+  return built;
 }
 
 export function buildViewFogScene(tiles: readonly ViewFogTileRegistration[]): ViewFogScene {

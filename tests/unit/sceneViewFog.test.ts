@@ -5,13 +5,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { FOG_CONSTANTS } from "../../src/materials/ue2/model/constants/fogConstants";
 import type { FogState } from "../../src/materials/ue2/model/fog";
 import { cameraEnvironmentGaps } from "../../src/scene/world/cameraEnvironment";
+import { decodeTileLighting } from "../../src/scene/world/lighting/decodeTileLighting";
 import type { TileLightingRecords } from "../../src/scene/world/lighting/tileLightingRecords";
 import { createSceneViewFog, nativeViewFogSettings, provideSceneViewFog, sceneViewFogFor, type ViewFogNativeSettings } from "../../src/scene/world/sceneViewFog";
-import type { ViewFogTileRegistration, ViewFogTileRole } from "../../src/scene/world/viewFogScene";
+import type { ViewClearColour, ViewFogTileRegistration, ViewFogTileRole } from "../../src/scene/world/viewFogScene";
 import { startWorldTimeOfDay } from "../../src/scene/world/worldTimeOfDay";
 import { emptyPartitionNodes } from "../support/emptyPartitionNodes";
 import { decodedFogWorkedCaseRecords, fogWorkedCaseTileRecords, frameInZone } from "../support/fogWorkedCaseFixture";
-import { tileLightingModel } from "../support/tileLightingFixture";
+import { fieldRecord, tileLightingArrays, tileLightingModel, tileLightingPayload, tileLightingRecordsDocument } from "../support/tileLightingFixture";
 import { dayNightTimeTables } from "../support/worldTimeOfDayFixture";
 
 interface Db25Fixtures {
@@ -113,6 +114,27 @@ describe("one scene view fog per scene", () => {
     unregister();
     await new Promise(resolve => setTimeout(resolve, 0));
     expect(scene.onBeforeRenderObservable.observers.length).toBe(observersBefore);
+  });
+
+  it("keeps the view zones when a resident tile registers or leaves, so no clear colour or zone tuple fog listener fires on an unchanged view", () => {
+    const document = tileLightingRecordsDocument();
+    document.zones[1]!.distanceFog.push(fieldRecord("bClearToFogColor", true));
+    const payload = tileLightingPayload(tileLightingArrays(document));
+    const records = { ...decodeTileLighting(payload.assetRecord, payload.payloadBytes).records, fogInfos: [] };
+    const { viewFog } = viewFogOn({ ...nativeViewFogSettings, entryMapMode: 1 });
+    viewFog.registerTile(tileIn("20_21", records, () => 1));
+    const fogs: FogState[] = [], clears: ViewClearColour[] = [];
+    viewFog.observeFog(fog => fogs.push(fog));
+    viewFog.observeClearColour(clearColour => clears.push(clearColour));
+    viewFog.advance(1);
+    expect(fogs.at(-1)).toMatchObject({ enabled: true, source: "camera-zone" });
+    expect(clears.at(-1)).toMatchObject({ status: "zone-fog-colour", zoneIndex: 1 });
+    const [fogCount, clearCount] = [fogs.length, clears.length];
+    const unregisterResident = viewFog.registerTile(tileIn("20_20", recordsWithoutFogInfos, () => 1, "resident-tile"));
+    viewFog.advance(1);
+    unregisterResident();
+    viewFog.advance(1);
+    expect([fogs.length, clears.length]).toEqual([fogCount, clearCount]);
   });
 
   it("picks the Env.int fog preset by TerrainCR and Lower Detail as DB-25 Q4 replays: CR 6 slot 3, stock CR 8 slot 5, Lower Detail slot 1, and the actor FogRange by the live GL2TerrainCR", () => {
