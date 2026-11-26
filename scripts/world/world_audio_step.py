@@ -16,13 +16,12 @@ from world.locked_input_receipt import receipt_with_current_version_config_and_l
 from world.placement_audio_inventory import inventory_placement_audio, placement_audio_properties
 from world.raw_map_step import PRODUCTS_FOLDER_NAME, read_tile_map_lock_record, require_tile_id, tile_map_path, tile_unit_key
 from world.error_detail import conversion_failure_reason
-from world.static_placement_plan import FAILED_STATUS
 from world.world_lane_names import WORLD_LANE_NAME
 from world.tile_census_validation import GAP_STATUS
 from world.tile_chunk_plan import raw_unit_fingerprint, read_locked_map_package
 from world.tile_json_resource import BUNDLE_MANIFEST_NAME, write_tile_resource_bundle
 from world.tile_music import MUSIC_KIND, convert_tile_music, music_derivative_spec, pinned_music_encoder
-from world.tile_step_gap_rows import TileStepGapRows, tile_step_summary_row
+from world.tile_step_gap_rows import FAILED_STATUS, TileStepGapRows, tile_step_summary_row
 
 WORLD_AUDIO_STEP_ALGORITHM_VERSION = 1
 WORLD_AUDIO_STEP_NAME = 'audio'

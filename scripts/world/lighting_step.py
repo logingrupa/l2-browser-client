@@ -19,7 +19,7 @@ from world.bsp_visibility_step import tile_node_ranges
 from world.collision_step import sealed_collision
 from world.level_model import LevelModelLayoutError, read_level_model, read_model_body
 from world.actor_field_values import UNRESOLVED_PROVENANCE
-from world.level_actors import level_actor_references
+from world.level_actors import level_actor_membership, level_actor_references
 from world.level_zones import read_level_zones, zone_tags
 from world.light_actors import (LEVEL_PHYSICS_VOLUME_FIELD, read_lighting_actors, read_static_mesh_light_lists, reference_client_class_chains,
                                 spawned_default_physics_volume_fields)
@@ -35,7 +35,6 @@ from world.static_mesh_step import StaticMeshPackages, static_mesh_requests_by_r
 from world.static_mesh_light_list_fields import static_mesh_light_list_fields, static_mesh_ordinary_inputs_unresolved_reasons
 from world.raw_map_step import PRODUCTS_FOLDER_NAME, read_tile_map_lock_record, require_tile_id, tile_map_path, tile_step_row, tile_unit_key
 from world.static_placement import ClassDefaults, require_terrain_not_inverted, static_matrix
-from world.static_placement_plan import FAILED_STATUS
 from world.struct_property_tag_rules import read_struct_property_tag_rules
 from world.terrain_intensity_maps import read_terrain_intensity_maps
 from world.terrain_lighting import contributing_terrain_lighting, read_terrain_lighting
@@ -45,6 +44,7 @@ from world.terrain_seam_strip import seam_neighbour_inputs, seam_neighbours
 from world.terrain_sector_lit_vertices import terrain_sector_lit_vertices
 from world.world_lane_names import WORLD_LANE_NAME
 from world.tile_census_validation import GAP_STATUS
+from world.tile_step_gap_rows import FAILED_STATUS
 from world.tile_chunk_plan import read_locked_map_package, read_raw_terrain_record, raw_unit_fingerprint, sealed_chunk_plan, serialized_location
 from world.typed_payload import write_tile_typed_payload_resource
 from world.error_detail import conversion_failure_reason, first_line_of_error
@@ -298,7 +298,8 @@ def tile_lighting_payload(package, unit, class_defaults, load_mesh_package, seam
                                                                      partial(padded_octree_box, level, padding=octree_box_padding(rules)))
     records = lighting_records(lighting_actors, level_actor_slots, zones, physics_volumes, spawned_default_physics_volume_record(class_defaults, rules), rules)
     light_list_fields = static_mesh_light_list_fields(package, actors, light_lists, class_defaults)
-    ambient_zones = static_mesh_ambient_zones(package, model, zone_tags(zones), actors, class_defaults, unit.requests_by_reference, load_mesh_package)
+    ambient_zones = static_mesh_ambient_zones(package, model, zone_tags(zones), actors, level_actor_membership(level), class_defaults, unit.requests_by_reference,
+                                              load_mesh_package)
     light_exports = {light.export_index for light in lighting_actors.lights}
     leaf_light_lists = static_leaf_light_lists(model)
     arrays = [*bsp_arrays, *rebuild_arrays, *static_mesh_light_list_arrays(light_lists, light_list_fields), *static_mesh_ambient_zone_arrays(ambient_zones),

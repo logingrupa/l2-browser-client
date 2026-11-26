@@ -8,7 +8,7 @@ from world.error_detail import first_line_of_error
 from world.static_mesh_hardware_receivers import HardwareReceiverFlags, StaticMeshHardwareReceiver, transformed_sphere
 from world.static_mesh_light_list_fields import native_local_to_world
 from world.static_mesh_vertex_streams import static_mesh_export
-from world.static_placement_plan import static_mesh_actors
+from world.static_placement_plan import live_static_mesh_actors
 from world.terrain_coordinates import f32
 
 AMBIENT_ZONES_UNRESOLVED_REASON_PREFIX = 'static-mesh-ambient-zones-unresolved:'
@@ -156,9 +156,10 @@ def actor_ambient_zones(map_package, model, zone_tags, actor, class_defaults, re
     return StaticMeshAmbientZones(actor_export_index, touched_zones(model, leaves), fields.ambient_glow, fields.unlit, None, receiver)
 
 
-def static_mesh_ambient_zones(map_package, model, zone_tags, actors, class_defaults, requests_by_reference, load_mesh_package):
+def static_mesh_ambient_zones(map_package, model, zone_tags, actors, membership, class_defaults, requests_by_reference, load_mesh_package):
+    live_actors, _ = live_static_mesh_actors(actors, membership)
     return tuple(actor_ambient_zones(map_package, model, zone_tags, actor, class_defaults, requests_by_reference, load_mesh_package)
-                 for actor in static_mesh_actors(actors))
+                 for actor in live_actors)
 
 
 def static_mesh_ambient_zones_unresolved_reasons(ambient_zones):

@@ -24,10 +24,11 @@ from world.error_detail import MODEL_CONVERSION_ERRORS, conversion_failure_reaso
 from world.static_mesh_vertex_streams import static_mesh_vertex_stream_outcome, vertex_streams_store_path
 from world.static_mesh_converter_folder import STATIC_MESH_CONVERTER_FOLDER
 from world.static_placement import read_class_evidence
-from world.static_placement_plan import FAILED_STATUS, chunk_rectangles, plan_static_placements, static_mesh_actor_subclass_actors, static_mesh_actors
+from world.static_placement_plan import chunk_rectangles, plan_static_placements, static_mesh_actor_subclass_actors, static_mesh_actors
 from world.package_header import read_package_header
 from world.world_lane_names import WORLD_LANE_NAME
 from world.tile_census_validation import GAP_STATUS
+from world.tile_step_gap_rows import FAILED_STATUS
 from world.tile_chunk_plan import read_locked_map_package, sealed_chunk_plan
 
 STATIC_MESH_STEP_ALGORITHM_VERSION = 9

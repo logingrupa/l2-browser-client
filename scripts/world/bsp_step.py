@@ -26,10 +26,11 @@ from world.native_terrain_sectors import native_terrain
 from world.raw_map_step import PRODUCTS_FOLDER_NAME, read_tile_map_lock_record, require_tile_id, tile_map_path, tile_step_row, tile_unit_key
 from world.error_detail import conversion_failure_reason
 from world.static_placement import ClassDefaults
-from world.static_placement_plan import FAILED_STATUS, chunk_rectangles
+from world.static_placement_plan import chunk_rectangles
 from world.surface_material_programs import material_gap_row_status, world_material_sources
 from world.world_lane_names import WORLD_LANE_NAME
 from world.tile_census_validation import GAP_STATUS
+from world.tile_step_gap_rows import FAILED_STATUS
 from world.tile_chunk_plan import read_locked_map_package, sealed_chunk_plan
 
 BSP_STEP_ALGORITHM_VERSION = 10

@@ -11,11 +11,11 @@ from world.sky_geometry import SkyRootSurface
 from world.sky_material_sorting import program_requires_sorting
 from world.sky_materials import SkyTextureUnsupported, read_sky_material_graph, single_graph_texture_export, sky_material_program, \
     sky_texture_pngs_by_node, sky_texture_products_by_node
-from world.static_placement_plan import FAILED_STATUS
 from world.struct_property_tag_rules import read_struct_property_tag_rules
 from world.struct_property_values import decode_binary_struct_hex
 from world.surface_material_programs import material_gap_row_status
 from world.tile_census_validation import GAP_STATUS
+from world.tile_step_gap_rows import FAILED_STATUS
 
 MATERIAL_FEATURE_UNPORTED_REASON_PREFIX = 'material-feature-unported:'
 UNPORTED_NODE_STATUS = 'unported'

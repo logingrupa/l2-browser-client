@@ -27,12 +27,13 @@ from world.static_mesh_step import sealed_static_meshes, static_mesh_requests_by
 from world.error_detail import conversion_failure_reason
 from world.static_placement import TransformFieldError, read_class_evidence, resolved_static_values, static_matrix
 from world.level_actors import level_actor_membership
-from world.static_placement_plan import (FAILED_STATUS, PLACEMENT_CLASS_UNSUPPORTED_REASON_PREFIX, chunk_owning_origin, chunk_rectangles,
+from world.static_placement_plan import (PLACEMENT_CLASS_UNSUPPORTED_REASON_PREFIX, chunk_owning_origin, chunk_rectangles,
                                          live_static_mesh_actors, static_mesh_actor_subclass_actors)
 from world.terrain_chunk_step import sealed_terrain_chunks
 from world.terrain_collision_source import read_terrain_collision
 from world.world_lane_names import WORLD_LANE_NAME
 from world.tile_census_validation import GAP_STATUS
+from world.tile_step_gap_rows import FAILED_STATUS
 from world.tile_chunk_plan import read_locked_map_package, sealed_chunk_plan
 from world.typed_payload import write_tile_typed_payload_resource
 

@@ -19,9 +19,9 @@ from world.material_texture_images import (material_texture_image_pins, material
                                            stored_material_texture_images, write_material_texture_images)
 from world.error_detail import conversion_failure_reason
 from world.static_mesh_converter_folder import STATIC_MESH_CONVERTER_FOLDER
-from world.static_placement_plan import FAILED_STATUS
 from world.world_lane_names import WORLD_LANE_NAME
 from world.tile_census_validation import GAP_STATUS
+from world.tile_step_gap_rows import FAILED_STATUS
 
 UNPORTED_NODE_STATUS = 'unported'
 MATERIAL_GAP_REASON_PREFIX = 'material-'

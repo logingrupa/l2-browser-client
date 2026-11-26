@@ -11,7 +11,8 @@ sys.path.insert(0, str(SCRIPTS_ROOT))
 
 from native_store.canonical_json import canonical_json_bytes
 from native_store.converter_source_closure import ScriptsSourceIndex
-from native_store.step_source_modules import STEP_SOURCE_MODULES_BY_LANE, StepSourceModulesError, step_converter_sources_sha256, step_source_modules
+from native_store.step_source_modules import (ACTORS_BATCH_SOURCE_MODULES, STEP_SOURCE_MODULES_BY_LANE, StepSourceModulesError, step_converter_sources_sha256,
+                                              step_source_modules)
 from native_store.unit_ledger import UnitLedger, UnitLedgerError, sha256_of_bytes
 
 LOADED_SCRIPTS_MODULES_PROGRAM = '''
@@ -33,6 +34,8 @@ for entry in sys.argv[2:]:
 print(json.dumps(loaded_by_entry))
 '''
 FIRST_INPUT_SHA256 = 'a' * 64
+WORLD_PLACEMENT_SOURCES = ('world/static_placement_plan.py', 'world/static_placement.py', 'world/level_actors.py', 'world/seamless_map_index.py',
+                           'world/minimap_radar_route_recipe.py')
 SYNTHETIC_CONFIG = {'chunkSize': 4}
 
 
@@ -57,6 +60,12 @@ class StepSourceModulesTests(unittest.TestCase):
         from world.tile_step_registry import TILE_STEP_NAMES
         self.assertEqual(sorted(set(TILE_STEP_NAMES) - set(STEP_SOURCE_MODULES_BY_LANE['world'])), [])
         self.assertEqual(step_source_modules('world', 'meshes'), ('world.static_mesh_step',))
+
+    def test_the_actors_closure_reaches_the_surface_material_programs_without_any_world_placement_source(self):
+        closure = ScriptsSourceIndex(SCRIPTS_ROOT).closure_relative_paths(ACTORS_BATCH_SOURCE_MODULES)
+        self.assertEqual(ACTORS_BATCH_SOURCE_MODULES, ('actors.convert_actors',))
+        self.assertIn('world/surface_material_programs.py', closure)
+        self.assertEqual([path for path in WORLD_PLACEMENT_SOURCES if path in closure], [])
 
     def test_an_unlisted_step_is_refused(self):
         with self.assertRaisesRegex(StepSourceModulesError, 'step invented-step of lane world names no converter source modules'):

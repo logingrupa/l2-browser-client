@@ -6,11 +6,11 @@ from world.seamless_map_index import seamless_integer_coordinate, seamless_map_i
 from world.static_placement import STATIC_MESH_ACTOR_CLASS, gltf_placement, resolved_static_values, static_matrix
 from world.terrain_coordinates import coords_point
 from world.tile_census_validation import GAP_STATUS
+from world.tile_step_gap_rows import FAILED_STATUS
 
 PLACEMENT_OUTSIDE_CHUNK_GRID_REASON = 'placement-outside-chunk-grid'
 DELETED_EXPORT_REASON = 'deleted-export'
 PLACEMENT_CLASS_UNSUPPORTED_REASON_PREFIX = 'placement-class-unsupported:'
-FAILED_STATUS = 'failed'
 
 
 class ChunkRectangle(NamedTuple):
@@ -38,6 +38,10 @@ def heightmap_point_xy(native, column, row):
     return world[0], world[1]
 
 
+def ownership_end_sample(last_sample, heightmap_samples):
+    return heightmap_samples if last_sample == heightmap_samples - 1 else last_sample
+
+
 def chunk_rectangles(chunk_plan, native):
     sectors_by_offset = {tuple(sector['offset']): sector for sector in native['sectors']}
     rectangles = []
@@ -48,7 +52,8 @@ def chunk_rectangles(chunk_plan, native):
         if last_sector is None or (first_column, first_row) not in sectors_by_offset:
             raise FormatError(f'Chunk {chunk["chunkId"]} sector rectangle names no native sector origin')
         minimum = heightmap_point_xy(native, first_column, first_row)
-        maximum = heightmap_point_xy(native, last_offset[0] + last_sector['quads'][0], last_offset[1] + last_sector['quads'][1])
+        maximum = heightmap_point_xy(native, ownership_end_sample(last_offset[0] + last_sector['quads'][0], native['width']),
+                                     ownership_end_sample(last_offset[1] + last_sector['quads'][1], native['height']))
         if not (minimum[0] < maximum[0] and minimum[1] < maximum[1]):
             raise FormatError(f'Chunk {chunk["chunkId"]} native rectangle is empty or reversed: {minimum} {maximum}')
         rectangles.append(ChunkRectangle(chunk['chunkId'], minimum, maximum))

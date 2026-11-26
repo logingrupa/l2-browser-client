@@ -10,7 +10,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from native_catalog.ue2 import FormatError
 from world.lighting_payload import static_mesh_ambient_zone_arrays
 from world.raw_map_step import read_tile_map_lock_record
-from world.static_mesh_ambient_zones import (AmbientActorFields, StaticMeshAmbientZones, actor_ambient_zones, ambient_field_refusal,
+from world.static_mesh_ambient_zones import (AmbientActorFields, StaticMeshAmbientZones, actor_ambient_zones, ambient_field_refusal, static_mesh_ambient_zones,
                                              static_mesh_ambient_zones_unresolved_reasons, transformed_box, velocity_vector)
 from world.static_mesh_hardware_receivers import HardwareReceiverFlags
 
@@ -59,6 +59,21 @@ class VelocityVectorTests(unittest.TestCase):
         self.assertEqual(velocity_vector({'X': 1, 'Y': 0.5, 'Z': -2}), (1.0, 0.5, -2.0))
         self.assertIsNone(velocity_vector({'X': 1, 'Y': 0}))
         self.assertIsNone(velocity_vector(3.0))
+
+
+def ambient_static_mesh_actor(export_index, properties):
+    return {'object': f'19_20.StaticMeshActor{export_index}', 'classObject': 'Engine.StaticMeshActor', 'exportIndex': export_index,
+            'staticMesh': {'object': 'pkg.mesh'}, 'properties': properties}
+
+
+class StaticMeshAmbientZonesTests(unittest.TestCase):
+    def test_a_deleted_export_absent_from_level_actors_produces_no_ambient_zone_row(self):
+        deleted_flags = [{'name': name, 'arrayIndex': None, 'value': True} for name in ('bDeleteMe', 'bPendingDelete')]
+        actors = [ambient_static_mesh_actor(9, deleted_flags), ambient_static_mesh_actor(4, [])]
+        with mock.patch('world.static_mesh_ambient_zones.actor_ambient_zones',
+                        side_effect=lambda map_package, model, zone_tags, actor, *_: actor['exportIndex']) as actor_zones:
+            rows = static_mesh_ambient_zones(None, None, {}, actors, frozenset([4]), None, {}, None)
+        self.assertEqual((rows, actor_zones.call_count), ((4,), 1))
 
 
 class ActorAmbientZonesTests(unittest.TestCase):

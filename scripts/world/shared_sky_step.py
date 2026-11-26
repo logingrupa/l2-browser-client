@@ -40,12 +40,11 @@ from world.sky_geometry import SKY_COORDINATE_RULE, SKY_UV_RULE, build_sky_glb, 
 from world.sky_root_conversion import SkyRootConversion
 from world.sky_zone_selection import SHARED_SKY_ZONE_RULE, select_shared_sky_zone, sky_actor_rotation
 from world.static_placement import ClassDefaults
-from world.static_placement_plan import FAILED_STATUS
 from world.struct_property_tag_rules import read_struct_property_tag_rules
 from world.tile_census_validation import GAP_STATUS
 from world.tile_chunk_plan import read_locked_map_package_by_path
 from world.tile_json_resource import BUNDLE_MANIFEST_NAME, write_tile_resource_bundle
-from world.tile_step_gap_rows import UnitStepGapRows
+from world.tile_step_gap_rows import FAILED_STATUS, UnitStepGapRows
 from world.shared_sky_visibility_rules import read_shared_sky_visibility_rules
 from world.sky_material_sorting import require_sorting_matches_observed_route, sky_eye_zone_gap
 from world.typed_payload import TYPED_PAYLOAD_PAYLOAD_NAME, typed_payload_asset

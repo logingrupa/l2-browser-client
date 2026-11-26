@@ -42,7 +42,8 @@ SOURCE_IDENTITY = {'path': f'maps/{TILE_ID}.unr', 'sha256': hashlib.sha256(b'syn
 EVIDENCE = f'work/tile__{TILE_ID}/meshes/receipt.json'
 SECTOR_SPACING = 128.0
 CHUNK_EDGE = 1024.0
-TILE_EDGE = 2048.0
+LAST_SAMPLE_EDGE = 2048.0
+HEIGHTMAP_EDGE = LAST_SAMPLE_EDGE + SECTOR_SPACING
 REFERENCE_CLIENT = Path('E:/Lineage2-client')
 ORACLE_TILE_ID = '20_20'
 ORACLE_PATH = ROOT / 'recipes/world/oracle/20_20/expected.json'
@@ -117,10 +118,10 @@ class ChunkOwningOriginTests(unittest.TestCase):
         native = synthetic_native()
         self.rectangles = chunk_rectangles(synthetic_chunk_plan(native), native)
 
-    def test_rectangles_follow_the_native_sector_quads_through_the_terrain_frame(self):
+    def test_rectangles_follow_the_native_sector_quads_and_the_edge_chunks_reach_the_heightmap_size(self):
         self.assertEqual([(rectangle.chunk_id, rectangle.minimum, rectangle.maximum) for rectangle in self.rectangles], [
-            ('chunk-0-0', (0.0, 0.0), (CHUNK_EDGE, CHUNK_EDGE)), ('chunk-0-1', (0.0, CHUNK_EDGE), (CHUNK_EDGE, TILE_EDGE)),
-            ('chunk-1-0', (CHUNK_EDGE, 0.0), (TILE_EDGE, CHUNK_EDGE)), ('chunk-1-1', (CHUNK_EDGE, CHUNK_EDGE), (TILE_EDGE, TILE_EDGE))])
+            ('chunk-0-0', (0.0, 0.0), (CHUNK_EDGE, CHUNK_EDGE)), ('chunk-0-1', (0.0, CHUNK_EDGE), (CHUNK_EDGE, HEIGHTMAP_EDGE)),
+            ('chunk-1-0', (CHUNK_EDGE, 0.0), (HEIGHTMAP_EDGE, CHUNK_EDGE)), ('chunk-1-1', (CHUNK_EDGE, CHUNK_EDGE), (HEIGHTMAP_EDGE, HEIGHTMAP_EDGE))])
 
     def test_an_origin_on_a_shared_edge_belongs_to_the_chunk_whose_minimum_equals_it(self):
         self.assertEqual(chunk_owning_origin(self.rectangles, TILE_ID, CHUNK_EDGE, 10.0), 'chunk-1-0')
@@ -133,11 +134,29 @@ class ChunkOwningOriginTests(unittest.TestCase):
         self.assertEqual(chunk_owning_origin(self.rectangles, TILE_ID, 10.0, -0.5), 'chunk-0-0')
         self.assertEqual(chunk_owning_origin(self.rectangles, TILE_ID, CHUNK_EDGE - 0.00001, 10.0), 'chunk-1-0')
 
+    def test_an_origin_past_the_last_height_sample_belongs_to_the_edge_chunk(self):
+        self.assertEqual(chunk_owning_origin(self.rectangles, TILE_ID, LAST_SAMPLE_EDGE, 10.0), 'chunk-1-0')
+        self.assertEqual(chunk_owning_origin(self.rectangles, TILE_ID, 10.0, LAST_SAMPLE_EDGE + 1), 'chunk-0-1')
+        self.assertEqual(chunk_owning_origin(self.rectangles, TILE_ID, HEIGHTMAP_EDGE - 1, HEIGHTMAP_EDGE - 1), 'chunk-1-1')
+
     def test_an_origin_outside_every_chunk_or_in_another_tile_has_no_chunk(self):
-        for origin in ((TILE_EDGE, 10.0), (10.0, TILE_EDGE), (-1.0, 10.0), (10.0, -1.0)):
+        for origin in ((HEIGHTMAP_EDGE, 10.0), (10.0, HEIGHTMAP_EDGE), (-1.0, 10.0), (10.0, -1.0)):
             with self.subTest(origin=origin):
                 self.assertIsNone(chunk_owning_origin(self.rectangles, TILE_ID, *origin))
         self.assertIsNone(chunk_owning_origin(self.rectangles, '19_18', 10.0, 10.0))
+
+
+class ReferenceTileChunkOwnershipTests(unittest.TestCase):
+    def test_the_20_20_east_edge_chunk_owns_the_strip_past_the_last_height_sample_up_to_the_tile_edge(self):
+        if not REFERENCE_CLIENT.is_dir():
+            self.skipTest(f'the reference client {REFERENCE_CLIENT} is absent')
+        native = native_terrain(read_locked_map_package(REFERENCE_CLIENT, ORACLE_TILE_ID, read_tile_map_lock_record(ORACLE_TILE_ID)))
+        rectangles = chunk_rectangles({'chunks': tile_chunk_records(native, *native_sector_axes(native))}, native)
+        east_edge = next(rectangle for rectangle in rectangles if rectangle.chunk_id == 'chunk-3-2')
+        self.assertEqual((east_edge.minimum, east_edge.maximum), ((24576.0, 81920.0), (32768.0, 90112.0)))
+        self.assertEqual(chunk_owning_origin(rectangles, ORACLE_TILE_ID, 32700.0, 85000.0), 'chunk-3-2')
+        self.assertEqual(chunk_owning_origin(rectangles, ORACLE_TILE_ID, 20000.0, 98300.0), 'chunk-2-3')
+        self.assertIsNone(chunk_owning_origin(rectangles, ORACLE_TILE_ID, 32768.0, 85000.0))
 
 
 class PlanStaticPlacementsTests(unittest.TestCase):
@@ -159,7 +178,7 @@ class PlanStaticPlacementsTests(unittest.TestCase):
         self.assertEqual(set(placement), {'id', 'sourceActor', 'exportIndex', 'sourceMesh', 'matrix', 'materialOverrides', 'collision'})
 
     def test_outside_grid_and_singular_actors_are_rows_and_other_classes_are_not_placements(self):
-        actors = [static_mesh_actor(1, 'Rock_S.Rock', TILE_EDGE + 1, 5.0), static_mesh_actor(2, 'Rock_S.Rock', 5.0, 5.0, draw_scale=0.0),
+        actors = [static_mesh_actor(1, 'Rock_S.Rock', HEIGHTMAP_EDGE + 1, 5.0), static_mesh_actor(2, 'Rock_S.Rock', 5.0, 5.0, draw_scale=0.0),
                   static_mesh_actor(3, None, 5.0, 5.0), static_mesh_actor(4, 'Rock_S.Rock', 5.0, 5.0, class_object='Engine.Mover')]
         plan = plan_of(actors, self.rectangles)
         self.assertEqual([(entry.placement['exportIndex'], entry.status, entry.reason) for entry in plan.unplaced], [
@@ -287,7 +306,7 @@ def synthetic_tile_actors():
     return [static_mesh_actor(10, 'Rock_S.Rock', 100.0, 100.0), static_mesh_actor(11, 'rock_s.rock', CHUNK_EDGE, 100.0),
             static_mesh_actor(12, 'Tree_S.Tree', 200.0, 1500.0), static_mesh_actor(13, 'Rock_S.Rock', 300.0, 300.0, overrides=[{'name': 'Skins'}]),
             static_mesh_actor(14, 'Lost_S.Lost', 400.0, 400.0), static_mesh_actor(15, 'Old_S.Rock', 500.0, 500.0),
-            static_mesh_actor(16, 'Rock_S.Broken', 600.0, 600.0), static_mesh_actor(17, 'Rock_S.Rock', TILE_EDGE + 5, 5.0),
+            static_mesh_actor(16, 'Rock_S.Broken', 600.0, 600.0), static_mesh_actor(17, 'Rock_S.Rock', HEIGHTMAP_EDGE + 5, 5.0),
             static_mesh_actor(18, None, 5.0, 5.0)]
 
 
