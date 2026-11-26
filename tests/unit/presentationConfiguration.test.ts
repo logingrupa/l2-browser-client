@@ -34,22 +34,20 @@ function expectPresentationEqualsSavedScene(configuration: PresentationConfigura
   expect(config.clearColor).toEqual([0.49, 0.59, 0.56, 1]);
   expect(configuration.clearColor).toEqual(DIAGNOSTIC_CONSTANTS.magenta.runtimeDefault);
   expect(configuration.ambientColor).toEqual(config.ambientColor);
-  const fog = config.fog as SavedJson;
-  expect(configuration.fog).toEqual({ enabled: fog.fogEnabled, mode: fog.fogMode, start: fog.fogStart, end: fog.fogEnd,
-    density: fog.fogDensity, color: fog.fogColor });
+  expect(config.fog).toMatchObject({ fogEnabled: true, fogColor: [0.49, 0.59, 0.56] });
+  expect("fog" in configuration).toBe(false);
   expect(configuration.source).toEqual(files);
   expect(configuration.statusLabel).toBe(formerlyEditorAuthoredStatusLabel);
 }
 
 describe("presentation values formerly authored in Editor scenes", () => {
-  it("native sandbox presentation equals the saved native-parity scene field by field, except the invented clear colour, now the named diagnostic", () => {
+  it("native sandbox presentation equals the saved native-parity scene field by field, except the invented clear colour, now the named diagnostic, and the invented fog it drops", () => {
     expectPresentationEqualsSavedScene(nativeSandboxPresentation, {
       camera: "assets/native-parity.scene/cameras/World camera.json",
       skyLight: "assets/native-parity.scene/lights/Sky light.json",
       sunlight: "assets/native-parity.scene/lights/Sunlight.json",
       config: "assets/native-parity.scene/config.json",
     });
-    expect(nativeSandboxPresentation.fog.mode).toBe(0);
   });
 
   it("native sandbox settings equal every saved Editor script value", () => {

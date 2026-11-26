@@ -156,7 +156,8 @@ test("native packages retain rigs, change equipment, hold death, move and clean 
   expect(initial.worldFailure).toBeNull();
   expect(initial.world?.terrainMaterial).toBe("candidate-source-textures");
   expect(initial.world?.materialFailure).toBeNull();
-  expect(initial.fog?.mode).toBe(0);
+  expect(initial).not.toHaveProperty("fog");
+  expect(initial.viewFog?.source).toEqual(expect.any(String));
   await expect(page.getByTestId("fps")).toBeVisible();
   assertRigs(initial, sandbox, sandbox.settings.leatherShirt);
   await expect.poll(() => page.evaluate(() => window.__nativeSlice!.snapshot().collisionCells!.status), { timeout: 120_000 }).toBe("resident");

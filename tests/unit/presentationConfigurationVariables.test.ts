@@ -8,7 +8,7 @@ const cameraFields = ["alpha", "beta", "radius", "target", "minZ", "maxZ", "fov"
   "lowerBetaLimit", "upperBetaLimit", "inertia", "panningInertia", "speed", "pinchToPanMaxDistance", "allowUpsideDown"];
 
 describe("presentation configuration sheet variables", () => {
-  it("lists every camera, light, clear colour and fog value with the formerly Editor-authored label", () => {
+  it("lists every camera, light and clear colour value with the formerly Editor-authored label and no Babylon scene fog", () => {
     const variables = presentationConfigurationVariables(nativeSandboxPresentation);
     const names = variables.map(variable => variable.name);
     expect(names).toEqual([
@@ -16,7 +16,6 @@ describe("presentation configuration sheet variables", () => {
       ...["intensity", "direction", "diffuse", "specular", "groundColor"].map(field => `presentation.lights.sky.${field}`),
       ...["intensity", "direction", "position", "diffuse", "specular"].map(field => `presentation.lights.sun.${field}`),
       "presentation.clearColor", "presentation.ambientColor",
-      ...["enabled", "mode", "start", "end", "density", "color"].map(field => `presentation.fog.${field}`),
     ]);
     for (const variable of variables) {
       expect(variable.status).toBe("presentation");
@@ -28,8 +27,7 @@ describe("presentation configuration sheet variables", () => {
     expect(byName.get("presentation.lights.sun.direction")!.value()).toBe("-0.5, -1, 0.6");
     expect(byName.get("presentation.lights.sky.intensity")!.source).toBe(`assets/native-parity.scene/lights/Sky light.json - ${formerlyEditorAuthoredStatusLabel}`);
     expect(byName.get("presentation.lights.sun.intensity")!.source).toBe(`assets/native-parity.scene/lights/Sunlight.json - ${formerlyEditorAuthoredStatusLabel}`);
-    expect(byName.get("presentation.fog.mode")!.value()).toBe("0");
-    expect(byName.get("presentation.fog.mode")!.source).toBe(`assets/native-parity.scene/config.json - ${formerlyEditorAuthoredStatusLabel}`);
+    expect(byName.get("presentation.ambientColor")!.source).toBe(`assets/native-parity.scene/config.json - ${formerlyEditorAuthoredStatusLabel}`);
   });
 
   it("lists the sandbox player, shirt and material settings with the same label and no clip override", () => {

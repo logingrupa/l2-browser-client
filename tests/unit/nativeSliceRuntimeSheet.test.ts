@@ -12,7 +12,8 @@ describe("native slice runtime developer sheet", () => {
     expect(sandboxVariables.find(variable => variable.name === "sandbox.materialEntityId")!.value()).toBe("Received actor");
     expect(sandboxVariables.some(variable => variable.name.startsWith("sandbox.fighter"))).toBe(false);
     const presentationVariables = runtimeBoundaryMocks.sheetGroups.get("scene-presentation")!.variables!();
-    expect(presentationVariables.some(variable => variable.name === "presentation.fog.mode")).toBe(true);
+    expect(presentationVariables.some(variable => variable.name === "presentation.clearColor")).toBe(true);
+    expect(presentationVariables.some(variable => variable.name.startsWith("presentation.fog."))).toBe(false);
     for (const variable of [...sandboxVariables, ...presentationVariables]) expect(variable.source?.endsWith(formerlyEditorAuthoredStatusLabel)).toBe(true);
   });
 

@@ -16,7 +16,7 @@ function presentationVariable(name: string, value: SettingValue, trackedPath: st
 }
 
 export function presentationConfigurationVariables(configuration: PresentationConfiguration): VariableInfo[] {
-  const { camera, lights, fog, source } = configuration;
+  const { camera, lights, source } = configuration;
   return [
     ...(["alpha", "beta", "radius", "target", "minZ", "maxZ", "fov", "fovMode", "lowerRadiusLimit", "upperRadiusLimit",
       "lowerBetaLimit", "upperBetaLimit", "inertia", "panningInertia", "speed", "pinchToPanMaxDistance", "allowUpsideDown"] as const)
@@ -27,8 +27,6 @@ export function presentationConfigurationVariables(configuration: PresentationCo
       .map(field => presentationVariable(`presentation.lights.sun.${field}`, lights.sun[field], source.sunlight)),
     presentationVariable("presentation.clearColor", configuration.clearColor, source.config),
     presentationVariable("presentation.ambientColor", configuration.ambientColor, source.config),
-    ...(["enabled", "mode", "start", "end", "density", "color"] as const)
-      .map(field => presentationVariable(`presentation.fog.${field}`, fog[field], source.config)),
   ];
 }
 

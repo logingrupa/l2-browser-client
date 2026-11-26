@@ -35,8 +35,7 @@ describe("environment routing", () => {
     expect((camera as ArcRotateCamera).alpha).toBe(nativeSandboxPresentation.camera.alpha);
     expect(scene.lights.map(light => [light.name, light.intensity])).toEqual([["Sky light", 0.65], ["Sunlight", 0.65]]);
     expect(scene.clearColor.asArray()).toEqual([1, 0, 1, 1]);
-    expect(scene.fogMode).toBe(0);
-    expect([scene.fogStart, scene.fogEnd]).toEqual([32, 85]);
+    expect([scene.fogEnabled, scene.fogMode]).toEqual([false, 0]);
     expect(scene.useRightHandedSystem).toBe(true);
     expect(document.title).toBe("Native asset slice · L2 Browser Client");
     expect(isSceneStartupRequired(scene, "native-world")).toBe(true);

@@ -47,11 +47,7 @@ export function buildPresentationScene(engine: AbstractEngine, configuration: Pr
   createLights(scene, configuration.lights);
   scene.clearColor = Color4.FromArray(configuration.clearColor);
   scene.ambientColor = Color3.FromArray(configuration.ambientColor);
-  scene.fogEnabled = configuration.fog.enabled;
-  scene.fogMode = configuration.fog.mode;
-  scene.fogStart = configuration.fog.start;
-  scene.fogEnd = configuration.fog.end;
-  scene.fogDensity = configuration.fog.density;
-  scene.fogColor = Color3.FromArray(configuration.fog.color);
+  scene.fogEnabled = false;
+  scene.fogMode = Scene.FOGMODE_NONE;
   return { scene, camera };
 }

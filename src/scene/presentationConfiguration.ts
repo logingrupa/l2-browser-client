@@ -45,15 +45,6 @@ export interface DirectionalLightConfiguration {
   specular: ColorRgbTuple;
 }
 
-export interface FogConfiguration {
-  enabled: boolean;
-  mode: number;
-  start: number;
-  end: number;
-  density: number;
-  color: ColorRgbTuple;
-}
-
 export interface PresentationSourceFiles {
   camera: string;
   skyLight: string;
@@ -66,7 +57,6 @@ export interface PresentationConfiguration {
   lights: { sky: HemisphericLightConfiguration; sun: DirectionalLightConfiguration };
   clearColor: ColorRgbaTuple;
   ambientColor: ColorRgbTuple;
-  fog: FogConfiguration;
   statusLabel: typeof formerlyEditorAuthoredStatusLabel;
   source: PresentationSourceFiles;
 }
@@ -114,7 +104,6 @@ export const nativeSandboxPresentation: PresentationConfiguration = {
   lights: lightsSavedInNativeParityScene,
   clearColor: DIAGNOSTIC_CONSTANTS.magenta.runtimeDefault,
   ambientColor: [0, 0, 0],
-  fog: { enabled: true, mode: 0, start: 32, end: 85, density: 0.006, color: [0.49, 0.59, 0.56] },
   statusLabel: formerlyEditorAuthoredStatusLabel,
   source: {
     camera: "assets/native-parity.scene/cameras/World camera.json",

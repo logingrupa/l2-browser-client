@@ -35,7 +35,7 @@ import type { WorldMovement, WorldMovementCollisionCells, WorldMovementInspectio
 import type { MovementWalkTrace } from "../scene/world/movement/movementPresenter";
 import type { WorldEnvironment, WorldEnvironmentInspection } from "./worldEnvironmentWiring";
 import type { NativeSliceCameraPose } from "./nativeSliceCameraPose";
-import type { DiagnosticMaterialRecord } from "../materials/ue2/babylon/material";
+import type { DiagnosticMaterialRecord, FogState } from "../materials/ue2/babylon/material";
 import { visibleDiagnosticMaterials } from "../materials/ue2/babylon/visibleDiagnosticMaterials";
 import type { FrameVariant, FrameVariantCapture } from "./frameVariantProbe";
 
@@ -101,7 +101,7 @@ function nativeSliceSnapshot(inputs: NativeSliceDiagnosticInputs) {
     flameReplay: flames.clock ? { ...flames.clock.inspect(), billboardTarget: "browser camera position proxy; native viewport actor equality unverified" } : null,
     nativeTerrain: section ? "source-section-loaded" : "not-loaded-in-actor-scene", phase2Networking: false,
     worldFailure: world.worldFailure ?? null,
-    fog: { enabled: scene.fogEnabled, mode: scene.fogMode, start: scene.fogStart, end: scene.fogEnd },
+    viewFog: world.viewFog?.environment().fog ?? null,
     world: section ? { manifestSha256: section.manifestSha256, ...section.inspection(),
       sourceSpawn: sourcePositionComponents(worldPositionToSource(origin)), nativeLocationMatch: "unverified", walkTrace: inputs.movement.localWalkTrace(),
       collision: "MOVE-01 collision world over native-tile-collision cells; native server geodata unverified" } : null,
@@ -183,7 +183,7 @@ declare global { interface Window { __nativeSlice?: { snapshot(): { entities: Re
   powerStrike?: { reason: string | null; action: ReturnType<NativePowerStrikePreview["snapshot"]> | null; shot: ReturnType<NativeEffectShotPreview["snapshot"]> | null };
   devSheet?: ReturnType<WorldInterface["sheet"]["inspect"]>;
   flameReplay?: (ReturnType<NativeFlameReplayClock["inspect"]> & { billboardTarget: string }) | null;
-  fog?: { enabled: boolean; mode: number; start: number; end: number };
+  viewFog?: FogState | null;
   world?: (ReturnType<NativeSection["inspection"]> & { manifestSha256: string; sourceSpawn: number[]; nativeLocationMatch: string; collision: string;
     walkTrace: MovementWalkTrace | null }) | null;
   fps?: number; camera?: { target: number[]; alpha: number; beta: number; radius: number;
