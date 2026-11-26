@@ -3,7 +3,7 @@ import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import type { Scene } from "@babylonjs/core/scene";
 import { worldPositionToSource, type WorldPosition } from "../../world/sourceFrame";
-import type { CollisionBspTree, CollisionCell } from "./movement/core/collisionCell";
+import type { CollisionCell, CollisionTile } from "./movement/core/collisionCell";
 import type { CollisionCellFootprint, CollisionWorld } from "./movement/core/collisionWorld";
 import {
   footprintDistanceMetres, planWorldResidency, validateWorldResidencySettings, type WorldResidencyFootprint, type WorldResidencyPlan,
@@ -24,7 +24,7 @@ export interface LoadedResidencyChunk {
   readonly terrainMeshes: readonly AbstractMesh[];
   readonly visualMeshes: readonly Mesh[];
   readonly collisionCell: CollisionCell;
-  readonly collisionBspTree: CollisionBspTree;
+  readonly collisionTile: CollisionTile;
 }
 
 export interface ResidentChunk<Loaded extends LoadedResidencyChunk> {
@@ -154,7 +154,7 @@ export function createNativeTileChunkResidency<Loaded extends LoadedResidencyChu
       const { loaded } = outcome;
       try {
         collisionWorld.addCell(chunk.cellId, loaded.collisionCell);
-        if (collisionWorld.tileBspTree(chunk.tileId) === null) collisionWorld.setTileBspTree(chunk.tileId, loaded.collisionBspTree);
+        if (collisionWorld.collisionTile(chunk.tileId) === null) collisionWorld.setCollisionTile(loaded.collisionTile);
       } catch (error) {
         loaded.container.dispose();
         statesByCellId.set(chunk.cellId, { kind: "failed", reason: failureReason(error) });

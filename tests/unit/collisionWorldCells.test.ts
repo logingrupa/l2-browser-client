@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { CollisionCell } from "../../src/scene/world/movement/core/collisionCell";
 import { CollisionWorldError, createCollisionWorld, type CollisionCellFootprint, type CollisionWorld } from "../../src/scene/world/movement/core/collisionWorld";
-import { decodeNativeTileBspTree, decodeNativeTileCollisionCell } from "../../src/scene/world/movement/core/decodeNativeTileCollision";
-import { collisionBspTreeFixtureArrays, collisionChunkFixtureArrays, readCollisionFixturePayload } from "../support/nativeTileCollisionFixture";
+import { decodeNativeTileCollision, decodeNativeTileCollisionCell } from "../../src/scene/world/movement/core/decodeNativeTileCollision";
+import { collisionChunkFixtureArrays, collisionTileFixtureArrays, readCollisionFixturePayload } from "../support/nativeTileCollisionFixture";
 
 const firstCellId = "20_21/chunk-0-0";
 const firstFootprint: CollisionCellFootprint = { minimumX: 0, minimumY: 0, maximumX: 4096, maximumY: 4096 };
@@ -10,7 +10,7 @@ const insideFirstCell = { x: 2048, y: 1024 };
 
 const decodedCell = (cellId: string, tileId = "20_21"): CollisionCell =>
   decodeNativeTileCollisionCell(readCollisionFixturePayload(collisionChunkFixtureArrays()), { cellId, tileId });
-const decodedTree = (tileId = "20_21") => decodeNativeTileBspTree(readCollisionFixturePayload(collisionBspTreeFixtureArrays()), tileId);
+const decodedTile = (tileId = "20_21") => decodeNativeTileCollision(readCollisionFixturePayload(collisionTileFixtureArrays()), tileId);
 
 describe("collision world cells", () => {
   it("is not ready inside a required cell until the cell is added, and removing the cell drops its requirement", () => {
@@ -96,14 +96,14 @@ describe("collision world cells", () => {
       world.addCell(firstCellId, decodedCell("20_21/chunk-9-9"));
     }, /cell 20_21\/chunk-0-0 was given the decoded cell 20_21\/chunk-9-9/],
     ["removing an unknown cell", (world: CollisionWorld) => world.removeCell(firstCellId), /cell 20_21\/chunk-0-0 is not known/],
-    ["a BSP tree for a tile with no resident cell", (world: CollisionWorld) => world.setTileBspTree("20_21", decodedTree()),
-      /tile 20_21 has no resident cell to hold its BSP tree/],
-    ["a second BSP tree for one tile", (world: CollisionWorld) => {
+    ["a collision tile with no resident cell", (world: CollisionWorld) => world.setCollisionTile(decodedTile()),
+      /tile 20_21 has no resident cell to hold its collision tile/],
+    ["a second collision tile for one tile", (world: CollisionWorld) => {
       world.requireCell(firstCellId, firstFootprint);
       world.addCell(firstCellId, decodedCell(firstCellId));
-      world.setTileBspTree("20_21", decodedTree());
-      world.setTileBspTree("20_21", decodedTree());
-    }, /tile 20_21 already holds its BSP tree/],
+      world.setCollisionTile(decodedTile());
+      world.setCollisionTile(decodedTile());
+    }, /tile 20_21 already holds its collision tile/],
     ["a non-finite readiness position", (world: CollisionWorld) => world.collisionReadiness({ x: Number.NaN, y: 0 }), /collisionReadiness needs a finite source-unit position/],
   ])("throws CollisionWorldError for %s", (_case, act, message) => {
     const world = createCollisionWorld();
@@ -111,30 +111,32 @@ describe("collision world cells", () => {
     expect(() => act(createCollisionWorld())).toThrow(message);
   });
 
-  it("clears every cell, requirement and BSP tree in one revision", () => {
+  it("clears every cell, requirement and collision tile in one revision", () => {
     const world = createCollisionWorld();
     world.requireCell(firstCellId, firstFootprint);
     world.addCell(firstCellId, decodedCell(firstCellId));
-    world.setTileBspTree("20_21", decodedTree());
+    world.setCollisionTile(decodedTile());
     world.clear();
     expect(world.inspection()).toEqual({ requiredCellCount: 0, residentCellCount: 0, missingCellIds: [], revision: 4 });
-    expect(world.tileBspTree("20_21")).toBeNull();
+    expect(world.collisionTile("20_21")).toBeNull();
+    expect(world.residentTiles()).toEqual([]);
     world.clear();
     expect(world.inspection().revision).toBe(4);
   });
 
-  it("keeps one BSP tree per tile and releases it with the last resident cell of that tile", () => {
-    const world = createCollisionWorld(), secondCellId = "20_21/chunk-0-1", tree = decodedTree();
+  it("keeps one collision tile per tile and releases it with the last resident cell of that tile", () => {
+    const world = createCollisionWorld(), secondCellId = "20_21/chunk-0-1", tile = decodedTile();
     world.requireCell(firstCellId, firstFootprint);
     world.requireCell(secondCellId, { minimumX: 0, minimumY: 4096, maximumX: 4096, maximumY: 8192 });
     world.addCell(firstCellId, decodedCell(firstCellId));
-    world.setTileBspTree("20_21", tree);
+    world.setCollisionTile(tile);
     world.addCell(secondCellId, decodedCell(secondCellId));
-    expect(world.tileBspTree("20_21")).toBe(tree);
+    expect(world.collisionTile("20_21")).toBe(tile);
+    expect(world.residentTiles()).toEqual([tile]);
     world.removeCell(firstCellId);
-    expect(world.tileBspTree("20_21")).toBe(tree);
+    expect(world.collisionTile("20_21")).toBe(tile);
     world.removeCell(secondCellId);
-    expect(world.tileBspTree("20_21")).toBeNull();
+    expect(world.collisionTile("20_21")).toBeNull();
     expect(world.inspection().revision).toBe(7);
   });
 });

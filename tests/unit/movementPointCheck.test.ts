@@ -3,7 +3,7 @@ import { pointCheck } from "../../src/scene/world/movement/core/pointCheck";
 import { volumesContaining } from "../../src/scene/world/movement/core/volumeContainment";
 import { replaceFixtureArray } from "../support/nativeTileCollisionFixture";
 import {
-  collisionWorldFromFixtures, committedMovementRules, emptyChunkArrays, fixtureCellId, fixtureTileId, flatTerrainZ, mixedChunkArrays, moverExportIndex,
+  collisionWorldFromFixtures, committedMovementRules, emptyChunkArrays, fixtureCellId, fixtureTileId, flatTerrainZ, mixedChunkArrays, mixedTileVolumes, moverExportIndex,
   terrainWorldPoint, waterPhysicsVolume, wallTreeArrays,
 } from "../fixtures/movement/movementCollisionFixtures";
 
@@ -11,7 +11,7 @@ const rules = committedMovementRules();
 const zeroExtent = { x: 0, y: 0, z: 0 };
 const pawnExtent = { x: 9, y: 9, z: 23 };
 const wallWorld = (treeArrays = wallTreeArrays()) => collisionWorldFromFixtures(emptyChunkArrays(), treeArrays);
-const mixedWorld = () => collisionWorldFromFixtures(mixedChunkArrays(), null);
+const mixedWorld = () => collisionWorldFromFixtures(mixedChunkArrays(), null, mixedTileVolumes);
 const bspHit = { primitive: { kind: "bsp-tree", tileId: fixtureTileId }, source: "bsp-collision-tree" };
 
 describe("pointCheck over the BSP tree", () => {
@@ -39,7 +39,7 @@ describe("pointCheck over the BSP tree", () => {
 describe("pointCheck over volumes, static meshes, movers, terrain and pawns", () => {
   it("finds the blocking volume around a point and ignores the non-blocking physics volume", () => {
     expect(pointCheck(mixedWorld(), { point: { x: 1600, y: -2400, z: 300 }, extent: zeroExtent }, rules))
-      .toEqual({ primitive: { kind: "volume", tileId: fixtureTileId, cellId: fixtureCellId, volumeIndex: 0, exportIndex: 900 }, source: "blocking-volume" });
+      .toEqual({ primitive: { kind: "volume", tileId: fixtureTileId, volumeIndex: 0, exportIndex: 900 }, source: "blocking-volume" });
     expect(pointCheck(mixedWorld(), { point: { x: -1000, y: 0, z: 0 }, extent: zeroExtent }, rules)).toBeNull();
   });
 
@@ -68,8 +68,8 @@ describe("volumesContaining", () => {
   it("returns the rotated and scaled water physics volume around a point and nothing outside it", () => {
     const [centreX, centreY, centreZ] = waterPhysicsVolume.location;
     const inside = volumesContaining(mixedWorld(), { x: centreX + 300, y: centreY, z: centreZ + 50 }, rules);
-    expect(inside.map(containing => [containing.cellId, containing.volumeIndex, containing.volume.kind]))
-      .toEqual([[fixtureCellId, 1, "physics"]]);
+    expect(inside.map(containing => [containing.tileId, containing.volumeIndex, containing.volume.kind]))
+      .toEqual([[fixtureTileId, 1, "physics"]]);
     expect(volumesContaining(mixedWorld(), { x: centreX + 380, y: centreY, z: centreZ }, rules)).toEqual([]);
     expect(volumesContaining(mixedWorld(), { x: centreX, y: centreY, z: centreZ + 140 }, rules)).toEqual([]);
     expect(volumesContaining(mixedWorld(), { x: 1600, y: -2400, z: 300 }, rules)).toEqual([]);

@@ -17,7 +17,7 @@ from native_store.tile_manifest_validation import load_tile_manifest_vocabulary,
 from support.converted_model_fixture import converted_model_glb
 from support.actor_class_defaults import ACTOR_DEFAULTS, SYNTHETIC_ACTOR_CLASS_DEFAULTS, SyntheticActorClassDefaults
 from support.level_model_fixture import build_synthetic_level_model, square_points, synthetic_polygon
-from support.water_volume_fixture import (BLOCKING_VOLUME_CLASS, MUSIC_VOLUME_CLASS, PHYSICS_VOLUME_CLASS, STATIC_MESH_ACTOR_CLASS, SYNTHETIC_CHUNK_ID,
+from support.water_volume_fixture import (BLOCKING_VOLUME_CLASS, MUSIC_VOLUME_CLASS, PHYSICS_VOLUME_CLASS, STATIC_MESH_ACTOR_CLASS, SYNTHETIC_BRUSH_NODE_COUNT,
                                           SYNTHETIC_GRAVITY, SYNTHETIC_TERMINAL_VELOCITY, UNREADABLE_CLASS, WATER_VOLUME_CLASS, read_synthetic_volume_chain,
                                           synthetic_volume_actor, synthetic_volume_context, synthetic_volume_map)
 from synthetic_terrain_fixture import synthetic_native_terrain
@@ -153,21 +153,21 @@ class VolumeTests(unittest.TestCase):
 
 class VolumeAdmissionTests(unittest.TestCase):
     def admitted(self, actors):
-        package, level, rectangles = synthetic_volume_map()
-        volumes_by_chunk, records = volume_records(synthetic_volume_context(), package, level, actors, rectangles)
-        return volumes_by_chunk, {record['exportIndex']: record for record in records}
+        package, level = synthetic_volume_map()
+        tile_volumes, records = volume_records(synthetic_volume_context(), package, level, actors)
+        return tile_volumes, {record['exportIndex']: record for record in records}
 
     def test_a_water_volume_whose_chain_reaches_physics_volume_is_one_physics_record_with_its_declared_water_flag(self):
-        volumes_by_chunk, records = self.admitted([synthetic_volume_actor(WATER_VOLUME_CLASS, 9)])
+        tile_volumes, records = self.admitted([synthetic_volume_actor(WATER_VOLUME_CLASS, 9)])
         self.assertEqual(list(records), [9])
         water_volume = records[9]
-        self.assertEqual((water_volume['classObject'], water_volume['kind'], water_volume['chunkId']), (WATER_VOLUME_CLASS, 'physics', SYNTHETIC_CHUNK_ID))
+        self.assertEqual((water_volume['classObject'], water_volume['kind'], water_volume['nodeCount']), (WATER_VOLUME_CLASS, 'physics', SYNTHETIC_BRUSH_NODE_COUNT))
         self.assertEqual(water_volume['physicsFields'], {
             'water': {'field': 'bL2WaterVolume', 'value': True, 'provenance': 'class-default'},
             'priority': {'field': 'Priority', 'value': 0, 'provenance': 'ue-zero'},
             'gravity': {'field': 'Gravity', 'value': SYNTHETIC_GRAVITY, 'provenance': 'class-default'},
             'terminalVelocity': {'field': 'TerminalVelocity', 'value': SYNTHETIC_TERMINAL_VELOCITY, 'provenance': 'class-default'}})
-        arrays = {array.name: array.values for array in vols_arrays(volumes_by_chunk[SYNTHETIC_CHUNK_ID])}
+        arrays = {array.name: array.values for array in vols_arrays(tile_volumes)}
         self.assertEqual((arrays['VOLS.exportIndex'], arrays['VOLS.kind'], arrays['VOLS.water'], arrays['VOLS.priority']), ((9,), (1,), (1,), (0,)))
         self.assertEqual((arrays['VOLS.gravity'], arrays['VOLS.terminalVelocity']),
                          (tuple(SYNTHETIC_GRAVITY[axis] for axis in ('X', 'Y', 'Z')), (SYNTHETIC_TERMINAL_VELOCITY,)))
@@ -180,9 +180,9 @@ class VolumeAdmissionTests(unittest.TestCase):
                          ({'field': 'Priority', 'value': -7, 'provenance': 'authored'}, {'field': 'bL2WaterVolume', 'value': True, 'provenance': 'authored'}))
 
     def test_a_blocking_volume_is_kind_blocking_and_its_undeclared_physics_fields_stay_unresolved(self):
-        volumes_by_chunk, records = self.admitted([synthetic_volume_actor(BLOCKING_VOLUME_CLASS, 4)])
+        tile_volumes, records = self.admitted([synthetic_volume_actor(BLOCKING_VOLUME_CLASS, 4)])
         self.assertEqual((records[4]['kind'], {record['provenance'] for record in records[4]['physicsFields'].values()}), ('blocking', {'unresolved'}))
-        arrays = {array.name: array.values for array in vols_arrays(volumes_by_chunk[SYNTHETIC_CHUNK_ID])}
+        arrays = {array.name: array.values for array in vols_arrays(tile_volumes)}
         self.assertEqual((arrays['VOLS.kind'], arrays['VOLS.water'], arrays['VOLS.physicsFieldProvenance']), ((0,), (0,), (3, 3, 3, 3)))
 
     def test_a_declared_field_whose_type_differs_from_the_recipe_is_unresolved_and_never_defaulted(self):
@@ -191,9 +191,31 @@ class VolumeAdmissionTests(unittest.TestCase):
                                                       for declared in definition['declaredFields']]}
                     for definition in read_synthetic_volume_chain(class_name)]
         context = {**synthetic_volume_context(), 'classChains': ClassChains(None, read_chain_with_float_priority)}
-        package, level, rectangles = synthetic_volume_map()
-        _, records = volume_records(context, package, level, [synthetic_volume_actor(WATER_VOLUME_CLASS, 9)], rectangles)
+        package, level = synthetic_volume_map()
+        _, records = volume_records(context, package, level, [synthetic_volume_actor(WATER_VOLUME_CLASS, 9)])
         self.assertEqual(records[0]['physicsFields']['priority'], {'field': 'Priority', 'value': None, 'provenance': 'unresolved'})
+
+    def test_every_brush_volume_joins_the_one_tile_list_in_export_order_and_a_brushless_volume_keeps_only_its_record(self):
+        brushless = {**synthetic_volume_actor(PHYSICS_VOLUME_CLASS, 2), 'properties': []}
+        tile_volumes, records = self.admitted([synthetic_volume_actor(WATER_VOLUME_CLASS, 11), brushless, synthetic_volume_actor(BLOCKING_VOLUME_CLASS, 5)])
+        self.assertEqual([volume['exportIndex'] for volume in tile_volumes], [5, 11])
+        self.assertEqual({export_index: (record['brush'] is None, record['nodeCount']) for export_index, record in records.items()},
+                         {2: (True, 0), 5: (False, SYNTHETIC_BRUSH_NODE_COUNT), 11: (False, SYNTHETIC_BRUSH_NODE_COUNT)})
+        self.assertNotIn('chunkId', records[11])
+
+    def test_the_tile_collision_payload_holds_the_bsp_tree_and_every_tile_volume_and_the_chunk_payload_holds_no_volume_group(self):
+        tile_volumes, _ = self.admitted([synthetic_volume_actor(WATER_VOLUME_CLASS, 11), synthetic_volume_actor(BLOCKING_VOLUME_CLASS, 5)])
+        model = build_synthetic_level_model([synthetic_polygon(square_points(0, 0, 10))], root_outside=1)
+        arrays = {array.name: array.values for array in collision_step.tile_collision_arrays(model, lambda node: 0, tile_volumes)}
+        self.assertEqual((arrays['VOLS.exportIndex'], arrays['BSPT.rootOutside']), ((5, 11), (1,)))
+        captured = []
+        chunk_plan = {'chunks': [{'chunkId': 'chunk-0-0'}, {'chunkId': 'chunk-1-0'}]}
+        with patch.object(collision_step, 'write_tile_typed_payload_resource',
+                          side_effect=lambda store_root, folder, chunk_arrays, metadata: captured.append(chunk_arrays) or ({'resource': folder, 'sha256': 'f' * 64}, [])):
+            chunks, _ = collision_step.chunk_collision_records({'storeRoot': ROOT, 'metadata': {}}, chunk_plan, {}, {}, {}, {}, {})
+        self.assertEqual((len(captured), sorted(chunks)), (2, ['chunk-0-0', 'chunk-1-0']))
+        self.assertFalse(any(array.name.startswith('VOLS.') for chunk_arrays in captured for array in chunk_arrays))
+        self.assertNotIn('volumes', chunks['chunk-0-0'])
 
     def test_an_actor_outside_both_chains_or_with_an_unreadable_chain_is_not_a_vols_volume(self):
         _, records = self.admitted([synthetic_volume_actor(MUSIC_VOLUME_CLASS, 5), synthetic_volume_actor(STATIC_MESH_ACTOR_CLASS, 6),
@@ -283,7 +305,7 @@ class CollisionManifestTests(unittest.TestCase):
         validate_tile_chunk_manifest(manifest)
         self.assertEqual(tile_resources(collision, None)[0]['kind'], 'native-tile-collision')
         self.assertIn('native-tile-collision', load_tile_manifest_vocabulary().resource_kinds)
-        self.assertEqual(COLLISION_STEP_ALGORITHM_VERSION, 5)
+        self.assertEqual(COLLISION_STEP_ALGORITHM_VERSION, 6)
 
     def test_every_rule_row_has_provenance_and_a_shared_status(self):
         document = json.loads((ROOT / 'recipes/world/collision-declaration-rules.json').read_text(encoding='utf-8'))

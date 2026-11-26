@@ -35,7 +35,7 @@ from world.tile_census_validation import GAP_STATUS
 from world.tile_chunk_plan import read_locked_map_package, sealed_chunk_plan
 from world.typed_payload import write_tile_typed_payload_resource
 
-COLLISION_STEP_ALGORITHM_VERSION = 5
+COLLISION_STEP_ALGORITHM_VERSION = 6
 COLLISION_STEP_NAME = 'collision'
 COLLISION_PRODUCT_NAME = 'collision.json'
 TILE_COLLISION_FOLDER = 'native-tile-collision'
@@ -192,16 +192,19 @@ def admitted_volume_actors(class_chains, rules, actors):
     return [(actor, kind) for actor, kind in admitted if kind is not None]
 
 
-def volume_records(context, package, level, actors, rectangles):
-    volumes_by_chunk, records = {}, []
+def volume_records(context, package, level, actors):
+    tile_volumes, records = [], []
     for actor, kind in admitted_volume_actors(context['classChains'], context['rules'], actors):
         volume = {**read_volume(package, level.adapter, level.reader, actor, context['classEvidence'], context['rules']), 'kind': kind,
                   'physicsFields': read_physics_volume_fields(actor, context['classChains'], context['classEvidence'], context['rules'])}
-        chunk_id = chunk_for_origin(rectangles, volume['centroid'][0], volume['centroid'][1]) if volume['centroid'] else None
-        records.append({key: value for key, value in volume.items() if key != 'nodes'} | {'chunkId': chunk_id, 'nodeCount': len(volume['nodes'])})
-        if chunk_id is not None:
-            volumes_by_chunk.setdefault(chunk_id, []).append(volume)
-    return volumes_by_chunk, records
+        records.append({key: value for key, value in volume.items() if key != 'nodes'} | {'nodeCount': len(volume['nodes'])})
+        if volume['brush'] is not None:
+            tile_volumes.append(volume)
+    return tile_volumes, records
+
+
+def tile_collision_arrays(model, surface_flags_of_node, tile_volumes):
+    return [*bspt_arrays(model, surface_flags_of_node), *vols_arrays(tile_volumes)]
 
 
 def unsupported_placement_class_records(class_chains, actors):
@@ -226,18 +229,17 @@ def terrain_by_chunk(project_root, tile_id, lock_record, package, actors, chunk_
     return {chunk['chunkId']: read_terrain_collision(native, samples, words, terrain, terrain_actor, chunk) for chunk in chunk_plan['chunks']}
 
 
-def chunk_collision_records(context, chunk_plan, placements_by_chunk, meshes_by_chunk, volumes_by_chunk, movers_by_chunk, terrains, gap_rows_by_chunk):
+def chunk_collision_records(context, chunk_plan, placements_by_chunk, meshes_by_chunk, movers_by_chunk, terrains, gap_rows_by_chunk):
     records, outputs = {}, []
     for chunk in chunk_plan['chunks']:
         chunk_id = chunk['chunkId']
         placements = sorted(placements_by_chunk.get(chunk_id, []), key=lambda placement: placement['exportIndex'])
         meshes = sorted(meshes_by_chunk.get(chunk_id, {}).values(), key=lambda mesh: mesh['index'])
-        volumes = volumes_by_chunk.get(chunk_id, [])
         mover_slots = sorted(movers_by_chunk.get(chunk_id, []), key=lambda record: (record['exportIndex'], record['slot']))
-        arrays = [*vols_arrays(volumes), *smsh_arrays(meshes), *plac_arrays(placements), *movr_arrays(mover_slots), *terr_arrays(terrains.get(chunk_id))]
+        arrays = [*smsh_arrays(meshes), *plac_arrays(placements), *movr_arrays(mover_slots), *terr_arrays(terrains.get(chunk_id))]
         resource, written = write_tile_typed_payload_resource(context['storeRoot'], CHUNK_COLLISION_FOLDER, arrays, context['metadata'])
         outputs.extend(written)
-        records[chunk_id] = {**resource, 'volumes': len(volumes), 'meshes': len(meshes), 'placements': len(placements),
+        records[chunk_id] = {**resource, 'meshes': len(meshes), 'placements': len(placements),
                              'terrainSamples': len(terrains[chunk_id]['heights']) if chunk_id in terrains else 0,
                              'meshModels': [{'modelId': mesh['modelId'], 'slots': mesh['slots']} for mesh in meshes],
                              'movers': [{key: record[key] for key in ('moverId', 'slot', 'collisionSource', 'mesh')} for record in mover_slots],
@@ -280,7 +282,7 @@ def run_collision_step(project_root, client_root, tile_id):
         raise FormatError(f'collision of {unit_key} needs a sealed bsp unit; run --step bsp first')
     context = collision_context(project_root, client, unit, lock_record)
     placements_by_chunk, meshes_by_chunk, decisions = placement_records(context, actors)
-    volumes_by_chunk, volumes = volume_records(context, package, level, actors, rectangles)
+    tile_volumes, volumes = volume_records(context, package, level, actors)
     movers_by_chunk, mover_decisions = mover_slot_records(context, unit.movers, rectangles, meshes_by_chunk)
     terrains = terrain_by_chunk(project_root, tile_id, lock_record, package, actors, chunk_plan)
     placement_gaps = object_gap_rows(tile_id, source_identity, receipt_evidence, decisions)
@@ -291,16 +293,15 @@ def run_collision_step(project_root, client_root, tile_id):
     gap_rows = sorted([*placement_gaps, *volume_gaps, *mover_gaps, *unsupported_placement_class_gaps],
                       key=lambda row: (row['sourceIdentity']['object'].casefold(), row['reason']))
     gap_rows_by_chunk = {}
-    for record, row in zip([record for record in [*decisions, *volumes, *mover_decisions] if record['decision'] == GAP_DECISION],
-                           [*placement_gaps, *volume_gaps, *mover_gaps]):
+    for record, row in zip([record for record in [*decisions, *mover_decisions] if record['decision'] == GAP_DECISION], [*placement_gaps, *mover_gaps]):
         gap_rows_by_chunk.setdefault(record['chunkId'], []).append(row)
     ledger.begin(unit_key, fingerprint)
     surface_flags = lambda node: unsigned_flags(level.model.surfs[node.i_surf].flags)
-    tile_resource, outputs = write_tile_typed_payload_resource(context['storeRoot'], TILE_COLLISION_FOLDER, bspt_arrays(level.model, surface_flags), context['metadata'])
-    chunks, chunk_outputs = chunk_collision_records(context, chunk_plan, placements_by_chunk, meshes_by_chunk, volumes_by_chunk, movers_by_chunk, terrains,
-                                                    gap_rows_by_chunk)
+    tile_resource, outputs = write_tile_typed_payload_resource(context['storeRoot'], TILE_COLLISION_FOLDER, tile_collision_arrays(level.model, surface_flags, tile_volumes),
+                                                               context['metadata'])
+    chunks, chunk_outputs = chunk_collision_records(context, chunk_plan, placements_by_chunk, meshes_by_chunk, movers_by_chunk, terrains, gap_rows_by_chunk)
     product = {'tileId': tile_id, 'tile': {**tile_resource, 'nodeCount': len(level.model.nodes), 'leafHulls': len(level.model.leaf_hulls),
-                                           'rootOutside': level.model.root_outside},
+                                           'rootOutside': level.model.root_outside, 'volumes': len(tile_volumes)},
                'chunks': chunks, 'decisions': sorted(decisions, key=lambda record: record['exportIndex']),
                'moverDecisions': sorted(mover_decisions, key=lambda record: record['exportIndex']), 'volumes': volumes, 'gapRows': gap_rows}
     products_directory = step_directory / PRODUCTS_FOLDER_NAME

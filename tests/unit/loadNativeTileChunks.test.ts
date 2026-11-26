@@ -14,7 +14,7 @@ import { loadNativeSection, type NativeSection } from "../../src/scene/world/loa
 import { loadNativeTileChunks, type NativeTileSectionView } from "../../src/scene/world/loadNativeTileChunks";
 import { decodeJsonDocument, fixtureTileId, jsonBytes, readFixtureTileFiles, sha256Hex } from "../support/nativeTileFixtureStore";
 import { assetFixture } from "../fixtures/assetPackageFixture";
-import { emptyChunkArrays, wallTreeArrays } from "../fixtures/movement/movementCollisionFixtures";
+import { collisionTileArrays, emptyChunkArrays, wallTreeArrays } from "../fixtures/movement/movementCollisionFixtures";
 import { replaceFixtureArray, writeCollisionFixture } from "../support/nativeTileCollisionFixture";
 import type { TypedPayloadFixtureArray } from "../support/typedPayloadFixture";
 
@@ -116,7 +116,7 @@ function tileStore(options: TileStoreOptions = {}) {
   }
   const secondChunkBytes = jsonBytes(secondChunk), secondChunkSha256 = sha256Hex(secondChunkBytes);
   const chunkCollision = storedCollisionResource("native-tile-chunk-collision", flatCollisionTerrainArrays());
-  const tileCollision = storedCollisionResource("native-tile-collision", wallTreeArrays());
+  const tileCollision = storedCollisionResource("native-tile-collision", collisionTileArrays(wallTreeArrays()));
   const firstChunk = decodeJsonDocument(fixture.chunk.bytes);
   firstChunk.collision = { resource: chunkCollision.resource, sha256: chunkCollision.sha256 };
   const firstChunkBytes = jsonBytes(firstChunk), firstChunkSha256 = sha256Hex(firstChunkBytes);

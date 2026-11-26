@@ -5,10 +5,10 @@ import { createCollisionWorld, type CollisionWorld } from "../../src/scene/world
 import {
   collisionCellContextFor, provideCollisionCellContext,
 } from "../../src/scene/world/movement/collisionCellContext";
-import { loadChunkCollisionCell, loadTileBspTree, nativeTileCollisionCellId } from "../../src/scene/world/movement/loadCollisionCells";
+import { loadChunkCollisionCell, loadCollisionTile, nativeTileCollisionCellId } from "../../src/scene/world/movement/loadCollisionCells";
 import type { NativeTileChunkManifest } from "../../src/scene/world/nativeTileChunkManifest";
 import type { NativeTileResource } from "../../src/scene/world/nativeTileManifest";
-import { collisionBspTreeFixtureArrays, collisionChunkFixtureArrays, writeCollisionFixture } from "../support/nativeTileCollisionFixture";
+import { collisionChunkFixtureArrays, collisionTileFixtureArrays, writeCollisionFixture } from "../support/nativeTileCollisionFixture";
 import { jsonBytes, sha256Hex } from "../support/nativeTileFixtureStore";
 import type { TypedPayloadFixtureArray } from "../support/typedPayloadFixture";
 
@@ -69,15 +69,16 @@ function flipStoredByte(responses: Map<string, Uint8Array<ArrayBuffer>>, path: s
 afterEach(() => { vi.unstubAllGlobals(); });
 
 describe("collision cell loading", () => {
-  it("decodes a pinned chunk cell and a tile BSP tree and leaves adding them to the caller", async () => {
+  it("decodes a pinned chunk cell and a collision tile and leaves adding them to the caller", async () => {
     const { store } = createFixtureStore();
     const chunk = chunkManifest("chunk-0-0", store("native-tile-chunk-collision", collisionChunkFixtureArrays()));
-    const tileCollision = tileCollisionResource(store("native-tile-collision", collisionBspTreeFixtureArrays()));
+    const tileCollision = tileCollisionResource(store("native-tile-collision", collisionTileFixtureArrays()));
     const world = requiredWorld("chunk-0-0");
     const cell = await loadChunkCollisionCell(chunk, signal());
     expect(cell.cellId).toBe("20_21/chunk-0-0");
-    expect(cell.volumes[0]!.exportIndex).toBe(417);
-    expect((await loadTileBspTree(tileId, tileCollision, signal())).nodeCount).toBe(3);
+    const tile = await loadCollisionTile(tileId, tileCollision, signal());
+    expect(tile.volumes.map(volume => volume.exportIndex)).toEqual([417]);
+    expect(tile.bspTree.nodeCount).toBe(3);
     expect(world.residentCells()).toEqual([]);
     expect(world.collisionReadiness({ x: 100, y: 100 })).toBe("cell-not-resident");
   });
@@ -91,16 +92,16 @@ describe("collision cell loading", () => {
 
   it("refuses a tile collision resource whose length differs from its record", async () => {
     const { store } = createFixtureStore();
-    const tileStored = store("native-tile-collision", collisionBspTreeFixtureArrays());
-    await expect(loadTileBspTree(tileId, { ...tileCollisionResource(tileStored), manifestBytes: tileStored.bytes + 1 }, signal()))
+    const tileStored = store("native-tile-collision", collisionTileFixtureArrays());
+    await expect(loadCollisionTile(tileId, { ...tileCollisionResource(tileStored), manifestBytes: tileStored.bytes + 1 }, signal()))
       .rejects.toThrow(/hash\/length mismatch/);
   });
 
   it("refuses a payload whose bytes differ from the payload pin in asset.json", async () => {
     const { store, responses } = createFixtureStore();
-    const tileStored = store("native-tile-collision", collisionBspTreeFixtureArrays());
+    const tileStored = store("native-tile-collision", collisionTileFixtureArrays());
     flipStoredByte(responses, tileStored.resource.replace("asset.json", "payload.bin"));
-    await expect(loadTileBspTree(tileId, tileCollisionResource(tileStored), signal())).rejects.toThrow(/hash\/length mismatch/);
+    await expect(loadCollisionTile(tileId, tileCollisionResource(tileStored), signal())).rejects.toThrow(/hash\/length mismatch/);
   });
 
   it.each([
@@ -111,8 +112,8 @@ describe("collision cell loading", () => {
       /payload pin must name payload\.bin/],
   ])("refuses an asset.json with %s", async (_case, editAssetRecord, message) => {
     const { store } = createFixtureStore();
-    const tileStored = store("native-tile-collision", collisionBspTreeFixtureArrays(), editAssetRecord);
-    await expect(loadTileBspTree(tileId, tileCollisionResource(tileStored), signal())).rejects.toThrow(message);
+    const tileStored = store("native-tile-collision", collisionTileFixtureArrays(), editAssetRecord);
+    await expect(loadCollisionTile(tileId, tileCollisionResource(tileStored), signal())).rejects.toThrow(message);
   });
 
   it("refuses a resource path outside /l2/", async () => {
@@ -121,13 +122,13 @@ describe("collision cell loading", () => {
     const tileCollision: NativeTileResource = { kind: "native-tile-collision", manifest: "/etc/asset.json", manifestSha256: "b".repeat(64), manifestBytes: 1 };
     await expect(loadChunkCollisionCell(chunkManifest("chunk-0-0", outsidePath), signal()))
       .rejects.toThrow(/bounded \/l2 path/);
-    await expect(loadTileBspTree(tileId, tileCollision, signal())).rejects.toThrow(/bounded \/l2 path/);
+    await expect(loadCollisionTile(tileId, tileCollision, signal())).rejects.toThrow(/bounded \/l2 path/);
   });
 
   it("refuses a tile resource that is not native-tile-collision and a chunk without a collision resource", async () => {
     const { store } = createFixtureStore();
-    const tileStored = store("native-tile-collision", collisionBspTreeFixtureArrays());
-    await expect(loadTileBspTree(tileId, { ...tileCollisionResource(tileStored), kind: "movers" }, signal())).rejects.toThrow(/is not a native-tile-collision resource/);
+    const tileStored = store("native-tile-collision", collisionTileFixtureArrays());
+    await expect(loadCollisionTile(tileId, { ...tileCollisionResource(tileStored), kind: "movers" }, signal())).rejects.toThrow(/is not a native-tile-collision resource/);
     await expect(loadChunkCollisionCell(chunkManifest("chunk-0-0", null), signal()))
       .rejects.toThrow(/20_21\/chunk-0-0 has no collision resource/);
   });

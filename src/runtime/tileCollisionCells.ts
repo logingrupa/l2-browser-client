@@ -1,7 +1,7 @@
 import { readTileChunkManifests } from "../scene/world/nativeTileChunkContents";
 import { readNativeTileManifest } from "../scene/world/nativeTileManifest";
 import type { CollisionWorld } from "../scene/world/movement/core/collisionWorld";
-import { loadChunkCollisionCell, loadTileBspTree } from "../scene/world/movement/loadCollisionCells";
+import { loadChunkCollisionCell, loadCollisionTile } from "../scene/world/movement/loadCollisionCells";
 import { collisionCellTerrainFootprint } from "../scene/world/nativeTileChunkFootprints";
 
 export interface TileCollisionChunkGap {
@@ -33,7 +33,7 @@ export async function loadTileCollisionCells(world: CollisionWorld, tileId: stri
   if (tileCollision === undefined) throw new TileCollisionLoadError(tileId, `the tile manifest pins no ${collisionResourceKind} resource.`);
   const chunks = await readTileChunkManifests(pinned.manifest, signal);
   const chunkGaps: TileCollisionChunkGap[] = chunks.filter(chunk => chunk.collision === null).map(chunk => ({ chunkId: chunk.chunkId, reason: chunkCollisionAbsentReason }));
-  const [tree, decodedChunks] = await Promise.all([loadTileBspTree(tileId, tileCollision, signal),
+  const [collisionTile, decodedChunks] = await Promise.all([loadCollisionTile(tileId, tileCollision, signal),
     Promise.all(chunks.flatMap(chunk => chunk.collision === null ? [] : [loadChunkCollisionCell(chunk, signal).then(cell => ({ chunkId: chunk.chunkId, cell }))]))]);
   signal.throwIfAborted();
   const footprintedCells = decodedChunks.flatMap(({ chunkId, cell }) => {
@@ -43,6 +43,6 @@ export async function loadTileCollisionCells(world: CollisionWorld, tileId: stri
   });
   for (const { cell, footprint } of footprintedCells) world.requireCell(cell.cellId, footprint);
   for (const { cell } of footprintedCells) world.addCell(cell.cellId, cell);
-  if (footprintedCells.length > 0) world.setTileBspTree(tileId, tree);
+  if (footprintedCells.length > 0) world.setCollisionTile(collisionTile);
   return { tileId, residentCellIds: footprintedCells.map(({ cell }) => cell.cellId), chunkGaps };
 }

@@ -88,7 +88,7 @@ export async function loadResidencyChunk(scene: Scene, tile: ResidencyTile, temp
   }
   const parts: AssetContainer[] = [];
   try {
-    const [cell, tileBspTree] = await Promise.all([loadChunkCollisionCell(chunkManifest, signal), tile.tileBspTree()]);
+    const [cell, collisionTile] = await Promise.all([loadChunkCollisionCell(chunkManifest, signal), tile.collisionTile()]);
     signal.throwIfAborted();
     const decodedFootprint = collisionCellTerrainFootprint(cell);
     if (decodedFootprint !== null && !sameCollisionFootprint(decodedFootprint, tile.expectedSourceFootprints.get(chunk.chunkId)!)) {
@@ -106,7 +106,7 @@ export async function loadResidencyChunk(scene: Scene, tile: ResidencyTile, temp
     const instanceMeshes = instances.flatMap(instance => instance.root.getChildMeshes());
     return {
       container: chunkContainer(parts), terrainMeshes: terrain?.meshes ?? [], visualMeshes: [...drawnMeshes(bsp?.chunk.meshes ?? []), ...drawnMeshes(instanceMeshes)],
-      collisionCell: cell, collisionBspTree: tileBspTree, chunkManifest, terrain, bspChunk: bsp?.chunk ?? null, instances,
+      collisionCell: cell, collisionTile, chunkManifest, terrain, bspChunk: bsp?.chunk ?? null, instances,
     };
   } catch (error) {
     for (const part of parts) part.dispose();

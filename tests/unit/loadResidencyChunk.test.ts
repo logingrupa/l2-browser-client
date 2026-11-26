@@ -6,7 +6,7 @@ import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
 import { CreateGround } from "@babylonjs/core/Meshes/Builders/groundBuilder";
 import { createTileModelTemplates, loadResidencyChunk } from "../../src/scene/world/loadResidencyChunk";
 import type { CollisionCell } from "../../src/scene/world/movement/core/collisionCell";
-import { decodeNativeTileBspTree, decodeNativeTileCollisionCell } from "../../src/scene/world/movement/core/decodeNativeTileCollision";
+import { decodeNativeTileCollision, decodeNativeTileCollisionCell } from "../../src/scene/world/movement/core/decodeNativeTileCollision";
 import { loadChunkCollisionCell } from "../../src/scene/world/movement/loadCollisionCells";
 import { loadChunkBsp, loadChunkTerrain, loadTileModelTemplate, type LoadedChunkTerrain } from "../../src/scene/world/nativeTileChunkContents";
 import { collisionCellTerrainFootprint } from "../../src/scene/world/nativeTileChunkFootprints";
@@ -16,7 +16,7 @@ import { parseNativeTileManifest } from "../../src/scene/world/nativeTileManifes
 import type { ResidencyTile } from "../../src/scene/world/nativeTileResidencyTiles";
 import { readCollisionFixturePayload } from "../support/nativeTileCollisionFixture";
 import { decodeJsonDocument, readFixtureTileFiles } from "../support/nativeTileFixtureStore";
-import { emptyChunkArrays, mixedChunkArrays, wallTreeArrays } from "../fixtures/movement/movementCollisionFixtures";
+import { collisionTileArrays, emptyChunkArrays, mixedChunkArrays, wallTreeArrays } from "../fixtures/movement/movementCollisionFixtures";
 
 vi.mock("../../src/scene/world/nativeTileChunkContents", async importOriginal => ({
   ...await importOriginal<typeof import("../../src/scene/world/nativeTileChunkContents")>(),
@@ -58,7 +58,7 @@ function residencyTile(manifest: NativeTileChunkManifest, expectedCell: Collisio
     tileCollision: { kind: "native-tile-collision", manifest: `/l2/maps/${sha256}/native-tile-collision/asset.json`, manifestSha256: sha256, manifestBytes: 1 },
     grid: { locationX: 0, locationY: 0, scaleX: 1, scaleY: 1, heightmapWidth: 4, heightmapHeight: 4, quadsPerSector: 3, chunkEdgeSourceUnits: 3 },
     residencyChunks: [chunk], expectedSourceFootprints: new Map([[chunkId, footprint]]),
-    tileBspTree: () => Promise.resolve(decodeNativeTileBspTree(readCollisionFixturePayload(wallTreeArrays()), tileId)) };
+    collisionTile: () => Promise.resolve(decodeNativeTileCollision(readCollisionFixturePayload(collisionTileArrays(wallTreeArrays())), tileId)) };
 }
 
 describe("residency chunk loading", () => {

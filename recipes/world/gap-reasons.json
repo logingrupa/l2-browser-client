@@ -48,7 +48,6 @@
     "bsp-rebuild-shadow-light-unlisted:<reference>",
     "lighting-payload-too-large",
     "lighting-physics-volume-unlinked:<class>",
-    "lighting-physics-volume-outside-chunk-grid:<object>",
     "lighting-level-physics-volume-unresolved:<object>",
     "lighting-class-chain-unresolved:<class>",
     "terrain-intensity-map-layout-unread:<detail>",

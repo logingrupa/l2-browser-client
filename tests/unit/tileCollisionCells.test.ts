@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { loadTileCollisionCells } from "../../src/runtime/tileCollisionCells";
 import { createCollisionWorld } from "../../src/scene/world/movement/core/collisionWorld";
-import { collisionBspTreeFixtureArrays, collisionChunkFixtureArrays, replaceFixtureArray, writeCollisionFixture } from "../support/nativeTileCollisionFixture";
+import { collisionChunkFixtureArrays, collisionTileFixtureArrays, replaceFixtureArray, writeCollisionFixture } from "../support/nativeTileCollisionFixture";
 import { decodeJsonDocument, fixtureTileId, jsonBytes, readFixtureTileFiles, sha256Hex } from "../support/nativeTileFixtureStore";
 import type { TypedPayloadFixtureArray } from "../support/typedPayloadFixture";
 
@@ -45,7 +45,7 @@ function servedTileStore(chunkCollisions: readonly ChunkCollision[], { pinsTileC
     responses.set(manifest, bytes);
     return { chunkId: chunk.chunkId, manifest, manifestSha256: sha256, manifestBytes: bytes.byteLength };
   });
-  const tileCollision = storeCollision("native-tile-collision", collisionBspTreeFixtureArrays());
+  const tileCollision = storeCollision("native-tile-collision", collisionTileFixtureArrays());
   const tile = decodeJsonDocument(fixture.tile.bytes);
   tile.chunks = chunkRecords;
   if (pinsTileCollision) {
@@ -73,7 +73,7 @@ describe("tile collision cell loading", () => {
       { chunkId: "chunk-0-0", reason: "chunk-collision-resource-absent" }, { chunkId: "chunk-0-1", reason: "collision-cell-terrain-absent" }] });
     expect(world.inspection()).toMatchObject({ requiredCellCount: 1, residentCellCount: 1, missingCellIds: [] });
     expect(world.residentCells().map(cell => cell.cellId)).toEqual([`${fixtureTileId}/chunk-0-2`]);
-    expect(world.tileBspTree(fixtureTileId)?.nodeCount).toBe(3);
+    expect(world.collisionTile(fixtureTileId)).toMatchObject({ bspTree: { nodeCount: 3 }, volumes: [{ exportIndex: 417 }] });
   });
 
   it("leaves the tile BSP tree out when no chunk cell has a terrain footprint", async () => {
@@ -83,7 +83,7 @@ describe("tile collision cell loading", () => {
     expect(load.residentCellIds).toEqual([]);
     expect(load.chunkGaps.map(gap => gap.reason)).toEqual(["chunk-collision-resource-absent", "collision-cell-terrain-absent"]);
     expect(world.inspection()).toMatchObject({ requiredCellCount: 0, residentCellCount: 0 });
-    expect(world.tileBspTree(fixtureTileId)).toBeNull();
+    expect(world.collisionTile(fixtureTileId)).toBeNull();
   });
 
   it("refuses a tile the served catalog does not list and a tile manifest that pins no tile collision resource", async () => {

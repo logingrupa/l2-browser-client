@@ -5,7 +5,7 @@ import type { MovementNativeRules } from "../../../src/scene/world/movement/core
 import { nativeSliceSpeedProfile } from "../../../src/world/NativeSliceAdapter";
 import { boxHalfExtent } from "../../support/nativeTileCollisionFixture";
 import {
-  collisionWorldFromFixtures, committedMovementRules, emptyChunkArrays, flatTerrainChunkArrays, floorTreeArrays, terrainWorldPoint, volumeArrays,
+  collisionWorldFromFixtures, committedMovementRules, emptyChunkArrays, flatTerrainChunkArrays, floorTreeArrays, terrainWorldPoint,
   type BoxVolumeDeclaration,
 } from "./movementCollisionFixtures";
 
@@ -43,8 +43,7 @@ export const floorSlab = (topZ: number, minimumX = -2048, maximumX = 2048) =>
   blockingBox([(minimumX + maximumX) / 2, 0, topZ - 64], [(maximumX - minimumX) / 2, 2048, 64]);
 
 export function boxVolumeWorld(boxes: readonly BoxVolumeDeclaration[]): CollisionWorld {
-  const otherArrays = emptyChunkArrays().filter(array => !array.name.startsWith("VOLS."));
-  return collisionWorldFromFixtures([...volumeArrays(boxes), ...otherArrays], null);
+  return collisionWorldFromFixtures(emptyChunkArrays(), null, boxes);
 }
 
 export const flatTerrainWorld = (floorZ: number) => collisionWorldFromFixtures(flatTerrainChunkArrays(floorZ), null);

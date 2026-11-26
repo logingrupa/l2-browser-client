@@ -7,12 +7,12 @@ import { NativeSliceAdapter } from "../../src/world/NativeSliceAdapter";
 import type { WorldCommand, WorldEvent } from "../../src/world/worldTypes";
 import { sourceHeadingToWorldYaw, type WorldPosition } from "../../src/world/sourceFrame";
 import { createCollisionWorld, type CollisionWorld } from "../../src/scene/world/movement/core/collisionWorld";
-import { decodeNativeTileCollisionCell } from "../../src/scene/world/movement/core/decodeNativeTileCollision";
+import { decodeNativeTileCollision, decodeNativeTileCollisionCell } from "../../src/scene/world/movement/core/decodeNativeTileCollision";
 import { wireWorldMovement, type WorldMovement } from "../../src/runtime/worldMovementWiring";
 import type { TileCollisionLoad } from "../../src/runtime/tileCollisionCells";
 import { createCollisionWorldNavigation } from "../../src/runtime/collisionWorldNavigation";
 import { readCollisionFixturePayload } from "../support/nativeTileCollisionFixture";
-import { emptyChunkArrays, fixtureCellId, fixtureTileId, volumeArrays, type BoxVolumeDeclaration } from "../fixtures/movement/movementCollisionFixtures";
+import { collisionTileArrays, emptyChunkArrays, fixtureCellId, fixtureTileId, type BoxVolumeDeclaration } from "../fixtures/movement/movementCollisionFixtures";
 import { blockingBox, committedMoveTypes, floorSlab, pawnRules, sourcedHumanFighterSpeed } from "../fixtures/movement/pawnWorldFixtures";
 
 const localPlayerId = "local-player";
@@ -27,9 +27,9 @@ function boxCellLoader(boxes: readonly BoxVolumeDeclaration[]) {
   const gate = new Promise<void>(resolve => { resolveLoad = resolve; });
   const load = async (world: CollisionWorld): Promise<TileCollisionLoad> => {
     await gate;
-    const otherArrays = emptyChunkArrays().filter(array => !array.name.startsWith("VOLS."));
     world.requireCell(fixtureCellId, fixtureFootprint);
-    world.addCell(fixtureCellId, decodeNativeTileCollisionCell(readCollisionFixturePayload([...volumeArrays(boxes), ...otherArrays]), { cellId: fixtureCellId, tileId: fixtureTileId }));
+    world.addCell(fixtureCellId, decodeNativeTileCollisionCell(readCollisionFixturePayload(emptyChunkArrays()), { cellId: fixtureCellId, tileId: fixtureTileId }));
+    world.setCollisionTile(decodeNativeTileCollision(readCollisionFixturePayload(collisionTileArrays(undefined, boxes)), fixtureTileId));
     return { tileId: fixtureTileId, residentCellIds: [fixtureCellId], chunkGaps: [] };
   };
   return { load, resolveLoad };

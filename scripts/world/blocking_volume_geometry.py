@@ -11,14 +11,6 @@ NO_BRUSH_REFERENCE = 0
 UNREADABLE_BRUSH_REFERENCE = -1
 
 
-def transformed_point(rows, point):
-    return [sum(point[axis] * rows[axis][column] for axis in range(3)) + rows[3][column] for column in range(3)]
-
-
-def bounds_centroid(points):
-    return [(min(point[axis] for point in points) + max(point[axis] for point in points)) / 2 for axis in range(3)]
-
-
 def brush_reference(actor, class_evidence):
     serialized, value = serialized_actor_value(actor, BRUSH_FIELD)
     if serialized:
@@ -38,11 +30,10 @@ def brush_nodes(model):
     return nodes
 
 
-def volume_record(actor, decision, evidence, provenance, transform=None, brush=None, model=None, centroid=None):
+def volume_record(actor, decision, evidence, provenance, transform=None, brush=None, model=None):
     return {'exportIndex': actor['exportIndex'], 'object': actor['object'], 'classObject': actor['classObject'], 'decision': decision,
             'evidence': evidence, 'flagProvenance': provenance, 'transform': transform, 'brush': brush,
-            'rootOutside': None if model is None else model.root_outside, 'nodes': [] if model is None else brush_nodes(model),
-            'centroid': centroid}
+            'rootOutside': None if model is None else model.root_outside, 'nodes': [] if model is None else brush_nodes(model)}
 
 
 def read_volume(package, adapter, reader, actor, class_evidence, rules):
@@ -51,7 +42,7 @@ def read_volume(package, adapter, reader, actor, class_evidence, rules):
     decision = BLOCKING_DECISION if decision == SLOTS_DECISION else decision
     try:
         transform = resolved_transform_values(actor, class_evidence, actor['classObject'])
-        rows = static_matrix(transform)
+        static_matrix(transform)
     except TransformFieldError as error:
         return volume_record(actor, GAP_DECISION, [f'transform-field:{error.field}'], provenance)
     except FormatError:
@@ -69,6 +60,5 @@ def read_volume(package, adapter, reader, actor, class_evidence, rules):
         return volume_record(actor, GAP_DECISION, ['field:Brush'], provenance, transform)
     if not model.points:
         return volume_record(actor, GAP_DECISION, ['field:Brush'], provenance, transform)
-    centroid = bounds_centroid([transformed_point(rows, point) for point in model.points])
     brush = {'object': package.exports[reference - 1]['object'], 'exportIndex': reference}
-    return volume_record(actor, decision, evidence, provenance, transform, brush, model, centroid)
+    return volume_record(actor, decision, evidence, provenance, transform, brush, model)

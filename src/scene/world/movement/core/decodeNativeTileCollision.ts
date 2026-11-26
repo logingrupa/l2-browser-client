@@ -1,7 +1,7 @@
 import type { TypedPayload } from "../../../../shared/typedPayload";
 import type {
   CollisionBspTree, CollisionCell, CollisionMover, CollisionMoverSource, CollisionPhysicsFieldProvenance, CollisionPlacement, CollisionPlacementDecision,
-  CollisionSourceVector, CollisionStaticMesh, CollisionTerrain, CollisionTransformProvenance, CollisionVolume, CollisionVolumeDecision, CollisionVolumeKind,
+  CollisionSourceVector, CollisionStaticMesh, CollisionTerrain, CollisionTile, CollisionTransformProvenance, CollisionVolume, CollisionVolumeDecision, CollisionVolumeKind,
   CollisionVolumeNode, CollisionVolumePhysicsFieldProvenance,
 } from "./collisionCell";
 import { CollisionWorldError } from "./collisionWorld";
@@ -248,7 +248,6 @@ export function decodeNativeTileCollisionCell(payload: TypedPayload, identity: C
   return {
     cellId: identity.cellId,
     tileId: identity.tileId,
-    volumes: decodeVolumes(payload, owner),
     staticMeshes,
     placements: decodePlacements(payload, owner, staticMeshes.length),
     terrain: decodeTerrain(payload, owner),
@@ -266,8 +265,7 @@ function requireLeafHullRun(owner: string, leafHulls: Int32Array, runStart: numb
   requireCollision(leafHullBoxFloats(leafHulls, boxStart).every(Number.isFinite), owner, field, "holds a non-finite hull box.");
 }
 
-export function decodeNativeTileBspTree(payload: TypedPayload, tileId: string): CollisionBspTree {
-  const owner = `tile ${tileId}`;
+function decodeBspTree(payload: TypedPayload, owner: string): CollisionBspTree {
   const front = payload.int32("BSPT.front"), nodeCount = front.length;
   const planes = payload.float32("BSPT.planes"), back = payload.int32("BSPT.back"), coplanar = payload.int32("BSPT.coplanar");
   const nodeFlags = payload.uint8("BSPT.nodeFlags"), numVertices = payload.uint8("BSPT.numVertices");
@@ -301,4 +299,9 @@ export function decodeNativeTileBspTree(payload: TypedPayload, tileId: string): 
     nodeCount, planes, front, back, coplanar, nodeFlags, numVertices, collisionBound, vertexPool, vertexPoints, points, leafHulls,
     rootOutside: decodeBoolean(owner, "BSPT.rootOutside", rootOutside[0]!, 0), surfaceFlags,
   };
+}
+
+export function decodeNativeTileCollision(payload: TypedPayload, tileId: string): CollisionTile {
+  const owner = `tile ${tileId}`;
+  return { tileId, bspTree: decodeBspTree(payload, owner), volumes: decodeVolumes(payload, owner) };
 }

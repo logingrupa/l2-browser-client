@@ -47,7 +47,7 @@ from world.tile_chunk_plan import read_locked_map_package, read_raw_terrain_reco
 from world.typed_payload import write_tile_typed_payload_resource
 from world.error_detail import conversion_failure_reason, first_line_of_error
 
-LIGHTING_STEP_ALGORITHM_VERSION = 18
+LIGHTING_STEP_ALGORITHM_VERSION = 19
 LIGHTING_STEP_NAME = 'lighting'
 LIGHTING_PRODUCT_NAME = 'lighting.json'
 TILE_LIGHTING_FOLDER = 'native-tile-lighting'
@@ -63,7 +63,6 @@ APPLIED_LIGHTING_RULES = ('lightmap-render-section-texture', 'lightmap-record-la
 SPAWNED_DEFAULT_PHYSICS_VOLUME_PRIORITY_RULE = 'spawned-default-physics-volume-priority'
 LIGHTING_PAYLOAD_TOO_LARGE_REASON = 'lighting-payload-too-large'
 PHYSICS_VOLUME_UNLINKED_REASON_PREFIX = 'lighting-physics-volume-unlinked:'
-PHYSICS_VOLUME_OUTSIDE_CHUNK_GRID_REASON_PREFIX = 'lighting-physics-volume-outside-chunk-grid:'
 LEVEL_PHYSICS_VOLUME_UNRESOLVED_REASON_PREFIX = 'lighting-level-physics-volume-unresolved:'
 CLASS_CHAIN_UNRESOLVED_REASON_PREFIX = 'lighting-class-chain-unresolved:'
 TERRAIN_INTENSITY_MAP_LAYOUT_UNREAD_REASON_PREFIX = 'terrain-intensity-map-layout-unread:'
@@ -147,11 +146,7 @@ def lighting_gap_rows(tile_id, source_identity, evidence, reasons, seam_statuses
 
 
 def physics_volume_join_reason(physics_volume, volume):
-    if volume is None:
-        return f'{PHYSICS_VOLUME_UNLINKED_REASON_PREFIX}{physics_volume.actor_class}'
-    if volume['brush'] is not None and volume['chunkId'] is None:
-        return f'{PHYSICS_VOLUME_OUTSIDE_CHUNK_GRID_REASON_PREFIX}{physics_volume.object}'
-    return None
+    return f'{PHYSICS_VOLUME_UNLINKED_REASON_PREFIX}{physics_volume.actor_class}' if volume is None else None
 
 
 def class_chain_unresolved_reasons(unresolved_classes):
@@ -164,7 +159,7 @@ def physics_volume_records(physics_volumes, level_actor_export_indices, collisio
     for physics_volume in physics_volumes:
         volume = volumes_by_export.get(physics_volume.export_index)
         records.append({**physics_volume.to_record(), 'levelActor': physics_volume.export_index in level_actor_export_indices,
-                        'vols': None if volume is None else {'chunkId': volume['chunkId'], 'decision': volume['decision']}})
+                        'vols': None if volume is None else {'decision': volume['decision'], 'nodeCount': volume['nodeCount']}})
         reasons.add(physics_volume_join_reason(physics_volume, volume))
     return records, sorted(reasons - {None})
 

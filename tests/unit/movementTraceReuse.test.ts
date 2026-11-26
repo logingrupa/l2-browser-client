@@ -4,7 +4,7 @@ import { convexHullClipPlanes, type ConvexHull } from "../../src/scene/world/mov
 import { residentPrimitives } from "../../src/scene/world/movement/core/residentPrimitives";
 import { staticMeshOverlapsBox, traceStaticMesh } from "../../src/scene/world/movement/core/staticMeshTrace";
 import {
-  collisionWorldFromFixtures, committedMovementRules, mixedChunkArrays, placementTranslation,
+  collisionWorldFromFixtures, committedMovementRules, mixedChunkArrays, mixedTileVolumes, placementTranslation,
 } from "../fixtures/movement/movementCollisionFixtures";
 
 vi.mock("../../src/shared/math/vector3", async importOriginal => {
@@ -52,8 +52,8 @@ describe("trace setup reuse", () => {
     expect(convexHullClipPlanes(hull, rules)).toBe(convexHullClipPlanes(hull, rules));
   });
 
-  it("keeps the volume, placement and terrain primitives of a resident cell across traces", () => {
-    const world = collisionWorldFromFixtures(mixedChunkArrays(), null);
+  it("keeps the volume, placement and terrain primitives of a resident cell and tile across traces", () => {
+    const world = collisionWorldFromFixtures(mixedChunkArrays(), null, mixedTileVolumes);
     const first = residentPrimitives(world, {}, rules), second = residentPrimitives(world, {}, rules);
     const fixedSources = new Set(["blocking-volume", "static-mesh-slots", "terrain-heightmap"]);
     const fixedOf = (primitives: typeof first) => primitives.filter(primitive => fixedSources.has(primitive.source));

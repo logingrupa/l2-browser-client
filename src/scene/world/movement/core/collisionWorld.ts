@@ -1,4 +1,4 @@
-import type { CollisionBspTree, CollisionCell } from "./collisionCell";
+import type { CollisionBspTree, CollisionCell, CollisionTile } from "./collisionCell";
 
 export class CollisionWorldError extends Error {
   constructor(message: string) {
@@ -33,15 +33,16 @@ export interface CollisionWorld {
   addCell(cellId: string, cell: CollisionCell): void;
   removeCell(cellId: string): void;
   collisionReadiness(position: CollisionHorizontalPosition): CollisionReadiness;
-  setTileBspTree(tileId: string, tree: CollisionBspTree): void;
-  tileBspTree(tileId: string): CollisionBspTree | null;
+  setCollisionTile(tile: CollisionTile): void;
+  collisionTile(tileId: string): CollisionTile | null;
   lowestBspPointZ(): number | null;
   residentCells(): readonly CollisionCell[];
+  residentTiles(): readonly CollisionTile[];
   inspection(): CollisionWorldInspection;
   clear(): void;
 }
 
-const compareCellIds = (left: string, right: string) => left < right ? -1 : left > right ? 1 : 0;
+const compareIdentifiers = (left: string, right: string) => left < right ? -1 : left > right ? 1 : 0;
 const lowestPointZByBspTree = new WeakMap<CollisionBspTree, number>();
 
 function lowestPointZOfBspTree(tree: CollisionBspTree): number {
@@ -75,7 +76,7 @@ const footprintHolds = (footprint: CollisionCellFootprint, x: number, y: number)
 export function createCollisionWorld(): CollisionWorld {
   const footprintsByCellId = new Map<string, CollisionCellFootprint>();
   const cellsByCellId = new Map<string, CollisionCell>();
-  const bspTreesByTileId = new Map<string, CollisionBspTree>();
+  const tilesByTileId = new Map<string, CollisionTile>();
   let revision = 0;
 
   const tileHasResidentCell = (tileId: string) => [...cellsByCellId.values()].some(cell => cell.tileId === tileId);
@@ -106,7 +107,7 @@ export function createCollisionWorld(): CollisionWorld {
       const removedCell = cellsByCellId.get(cellId);
       footprintsByCellId.delete(cellId);
       cellsByCellId.delete(cellId);
-      if (removedCell !== undefined && !tileHasResidentCell(removedCell.tileId)) bspTreesByTileId.delete(removedCell.tileId);
+      if (removedCell !== undefined && !tileHasResidentCell(removedCell.tileId)) tilesByTileId.delete(removedCell.tileId);
       revision += 1;
     },
     collisionReadiness(position) {
@@ -120,32 +121,36 @@ export function createCollisionWorld(): CollisionWorld {
       }
       return heldByResidentCell ? "ready" : "no-collision-cell";
     },
-    setTileBspTree(tileId, tree) {
-      if (typeof tileId !== "string" || tileId.length === 0) throw new CollisionWorldError("setTileBspTree needs a non-empty tile id.");
-      if (bspTreesByTileId.has(tileId)) throw new CollisionWorldError(`tile ${tileId} already holds its BSP tree.`);
-      if (!tileHasResidentCell(tileId)) throw new CollisionWorldError(`tile ${tileId} has no resident cell to hold its BSP tree.`);
-      bspTreesByTileId.set(tileId, tree);
+    setCollisionTile(tile) {
+      const { tileId } = tile;
+      if (typeof tileId !== "string" || tileId.length === 0) throw new CollisionWorldError("setCollisionTile needs a non-empty tile id.");
+      if (tilesByTileId.has(tileId)) throw new CollisionWorldError(`tile ${tileId} already holds its collision tile.`);
+      if (!tileHasResidentCell(tileId)) throw new CollisionWorldError(`tile ${tileId} has no resident cell to hold its collision tile.`);
+      tilesByTileId.set(tileId, tile);
       revision += 1;
     },
-    tileBspTree(tileId) {
-      return bspTreesByTileId.get(tileId) ?? null;
+    collisionTile(tileId) {
+      return tilesByTileId.get(tileId) ?? null;
     },
     lowestBspPointZ() {
-      const lowestZ = Math.min(...[...bspTreesByTileId.values()].map(lowestPointZOfBspTree));
+      const lowestZ = Math.min(...[...tilesByTileId.values()].map(tile => lowestPointZOfBspTree(tile.bspTree)));
       return Number.isFinite(lowestZ) ? lowestZ : null;
     },
     residentCells() {
-      return [...cellsByCellId.keys()].sort(compareCellIds).map(cellId => cellsByCellId.get(cellId)!);
+      return [...cellsByCellId.keys()].sort(compareIdentifiers).map(cellId => cellsByCellId.get(cellId)!);
+    },
+    residentTiles() {
+      return [...tilesByTileId.keys()].sort(compareIdentifiers).map(tileId => tilesByTileId.get(tileId)!);
     },
     inspection() {
-      const missingCellIds = [...footprintsByCellId.keys()].filter(cellId => !cellsByCellId.has(cellId)).sort(compareCellIds);
+      const missingCellIds = [...footprintsByCellId.keys()].filter(cellId => !cellsByCellId.has(cellId)).sort(compareIdentifiers);
       return { requiredCellCount: footprintsByCellId.size, residentCellCount: cellsByCellId.size, missingCellIds, revision };
     },
     clear() {
       if (footprintsByCellId.size === 0) return;
       footprintsByCellId.clear();
       cellsByCellId.clear();
-      bspTreesByTileId.clear();
+      tilesByTileId.clear();
       revision += 1;
     },
   };

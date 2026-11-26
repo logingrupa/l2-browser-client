@@ -1,6 +1,6 @@
 import type { Vector3 } from "../../../../shared/math/vector3";
 import { solidTreeOverlapsBox, tileSolidCollisionTree, traceSolidTree } from "./bspCollisionTrace";
-import type { CollisionCell } from "./collisionCell";
+import type { CollisionCell, CollisionTile } from "./collisionCell";
 import type { CollisionHitSource, CollisionPrimitive, CollisionSurroundings, CollisionSweep, PrimitiveSweepHit } from "./collisionTrace";
 import type { CollisionWorld } from "./collisionWorld";
 import { cylinderOverlapsBox, traceCylinder } from "./cylinderTrace";
@@ -24,24 +24,47 @@ export interface ResidentPrimitive {
 const locate = (hit: PrimitiveSweepHit | null, primitive: CollisionPrimitive): LocatedSweepHit | null => hit === null ? null : { ...hit, primitive };
 
 interface CellFixedPrimitives {
-  readonly volumesAndPlacements: readonly ResidentPrimitive[];
+  readonly placements: readonly ResidentPrimitive[];
   readonly terrain: readonly ResidentPrimitive[];
 }
 
 const cellFixedPrimitivesByRules = new WeakMap<MovementNativeRules, WeakMap<CollisionCell, CellFixedPrimitives>>();
 
-function buildCellFixedPrimitives(cell: CollisionCell, rules: MovementNativeRules): CellFixedPrimitives {
-  const { cellId, tileId } = cell, bspBackoff = { rayBackoff: rules.backoff.bspRay, boxBackoff: rules.backoff.bspBox };
-  const meshBackoff = { rayBackoff: rules.backoff.staticMesh, boxBackoff: rules.backoff.staticMesh };
-  const volumes = cell.volumes.flatMap((volume, volumeIndex): ResidentPrimitive[] => {
+const tileFixedPrimitivesByRules = new WeakMap<MovementNativeRules, WeakMap<CollisionTile, readonly ResidentPrimitive[]>>();
+
+function buildTileFixedPrimitives(tile: CollisionTile, rules: MovementNativeRules): ResidentPrimitive[] {
+  const { tileId } = tile, bspBackoff = { rayBackoff: rules.backoff.bspRay, boxBackoff: rules.backoff.bspBox };
+  const solidTree = tileSolidCollisionTree(tileId, tile.bspTree, rules), treePrimitive: CollisionPrimitive = { kind: "bsp-tree", tileId };
+  const tree: ResidentPrimitive = {
+    source: "bsp-collision-tree", ...bspBackoff,
+    trace: sweep => locate(traceSolidTree(solidTree, sweep, rules), treePrimitive),
+    overlappedBy: (centre, extent) => solidTreeOverlapsBox(solidTree, centre, extent, rules) ? treePrimitive : null,
+  };
+  const volumes = tile.volumes.flatMap((volume, volumeIndex): ResidentPrimitive[] => {
     if (volume.decision !== "blocking" || volume.nodes.length === 0) return [];
-    const primitive: CollisionPrimitive = { kind: "volume", tileId, cellId, volumeIndex, exportIndex: volume.exportIndex }, owner = `cell ${cellId} volume ${volumeIndex}`;
+    const primitive: CollisionPrimitive = { kind: "volume", tileId, volumeIndex, exportIndex: volume.exportIndex }, owner = `tile ${tileId} volume ${volumeIndex}`;
     return [{
       source: "blocking-volume", ...bspBackoff,
       trace: sweep => locate(traceVolume(volume, owner, sweep, rules), primitive),
       overlappedBy: (centre, extent) => volumeOverlapsBox(volume, owner, centre, extent, rules) ? primitive : null,
     }];
   });
+  return [tree, ...volumes];
+}
+
+function tileFixedPrimitives(tile: CollisionTile, rules: MovementNativeRules): readonly ResidentPrimitive[] {
+  const fixedPrimitivesByTile = tileFixedPrimitivesByRules.get(rules) ?? new WeakMap<CollisionTile, readonly ResidentPrimitive[]>();
+  tileFixedPrimitivesByRules.set(rules, fixedPrimitivesByTile);
+  const cached = fixedPrimitivesByTile.get(tile);
+  if (cached !== undefined) return cached;
+  const fixedPrimitives = buildTileFixedPrimitives(tile, rules);
+  fixedPrimitivesByTile.set(tile, fixedPrimitives);
+  return fixedPrimitives;
+}
+
+function buildCellFixedPrimitives(cell: CollisionCell, rules: MovementNativeRules): CellFixedPrimitives {
+  const { cellId, tileId } = cell;
+  const meshBackoff = { rayBackoff: rules.backoff.staticMesh, boxBackoff: rules.backoff.staticMesh };
   const placements = cell.placements.flatMap((placement, placementIndex): ResidentPrimitive[] => {
     if (placement.decision !== "slots" || placement.staticMeshIndex === null) return [];
     const mesh = cell.staticMeshes[placement.staticMeshIndex]!;
@@ -64,7 +87,7 @@ function buildCellFixedPrimitives(cell: CollisionCell, rules: MovementNativeRule
       return contact === null ? null : { kind: "terrain", tileId, cellId, quadIndex: contact.quadIndex };
     },
   }];
-  return { volumesAndPlacements: [...volumes, ...placements], terrain: terrains };
+  return { placements, terrain: terrains };
 }
 
 function cellFixedPrimitives(cell: CollisionCell, rules: MovementNativeRules): CellFixedPrimitives {
@@ -93,21 +116,11 @@ function moverPrimitives(cell: CollisionCell, surroundings: CollisionSurrounding
 
 function cellPrimitives(cell: CollisionCell, surroundings: CollisionSurroundings, rules: MovementNativeRules): ResidentPrimitive[] {
   const fixedPrimitives = cellFixedPrimitives(cell, rules);
-  return [...fixedPrimitives.volumesAndPlacements, ...moverPrimitives(cell, surroundings, rules), ...fixedPrimitives.terrain];
+  return [...fixedPrimitives.placements, ...moverPrimitives(cell, surroundings, rules), ...fixedPrimitives.terrain];
 }
 
 export function residentPrimitives(world: CollisionWorld, surroundings: CollisionSurroundings, rules: MovementNativeRules): ResidentPrimitive[] {
-  const cells = world.residentCells();
-  const trees = [...new Set(cells.map(cell => cell.tileId))].flatMap((tileId): ResidentPrimitive[] => {
-    const tree = world.tileBspTree(tileId);
-    if (tree === null) return [];
-    const solidTree = tileSolidCollisionTree(tileId, tree, rules), primitive: CollisionPrimitive = { kind: "bsp-tree", tileId };
-    return [{
-      source: "bsp-collision-tree", rayBackoff: rules.backoff.bspRay, boxBackoff: rules.backoff.bspBox,
-      trace: sweep => locate(traceSolidTree(solidTree, sweep, rules), primitive),
-      overlappedBy: (centre, extent) => solidTreeOverlapsBox(solidTree, centre, extent, rules) ? primitive : null,
-    }];
-  });
+  const tiles = world.residentTiles().flatMap(tile => tileFixedPrimitives(tile, rules));
   const pawns = (surroundings.pawns ?? []).map((pawn, pawnIndex): ResidentPrimitive => {
     const primitive: CollisionPrimitive = { kind: "pawn", pawnIndex };
     return {
@@ -116,5 +129,5 @@ export function residentPrimitives(world: CollisionWorld, surroundings: Collisio
       overlappedBy: (centre, extent) => cylinderOverlapsBox(pawn, centre, extent) ? primitive : null,
     };
   });
-  return [...trees, ...cells.flatMap(cell => cellPrimitives(cell, surroundings, rules)), ...pawns];
+  return [...tiles, ...world.residentCells().flatMap(cell => cellPrimitives(cell, surroundings, rules)), ...pawns];
 }

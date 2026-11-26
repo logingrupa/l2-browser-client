@@ -11,7 +11,7 @@ import {
 import { replaceFixtureArray } from "../support/nativeTileCollisionFixture";
 import { rm12FloorFixture } from "../fixtures/movement/pawnFloorPlacementRm12";
 import {
-  collisionWorldFromFixtures, emptyChunkArrays, fixtureCellId, volumeArrays, wallTreeArrays,
+  collisionWorldFromFixtures, emptyChunkArrays, wallTreeArrays,
 } from "../fixtures/movement/movementCollisionFixtures";
 import {
   boxVolumeWorld, blockingBox, committedMoveTypes, floorSlab, pawnRules, sourcedHumanFighterSpeed, syntheticPawnHalfHeight, waterBox,
@@ -50,7 +50,7 @@ describe("movement presenter walk trace", () => {
     advanceFrames(30);
     const trace = presenter.walkTrace(localPlayerId)!;
     const residentCellIds = world.residentCells().map(cell => cell.cellId);
-    expect(trace).toMatchObject({ physicsMode: "walking", floorHit: { primitiveKind: "volume", cellId: fixtureCellId }, residentCellIds });
+    expect(trace).toMatchObject({ physicsMode: "walking", floorHit: { primitiveKind: "volume", cellId: null }, residentCellIds });
     expect(trace.lastMoveResult).toMatchObject({ kind: "advanced", hasGoal: true });
     expect(trace.lastMoveResult!.kind === "advanced" && trace.lastMoveResult!.movedSourceUnits).toBeGreaterThan(0);
     expect(trace.endPosition).toEqual(presenter.inspection().pawns[0]!.feetPosition);
@@ -68,7 +68,7 @@ describe("movement presenter walk trace", () => {
     presenter.applyEvent(groundMoveEvent({ x: 0, y: 0, z: feetZ }, { x: 300, y: 0, z: feetZ }));
     advanceFrames(4 * 60);
     const trace = presenter.walkTrace(localPlayerId)!;
-    expect(trace).toMatchObject({ physicsMode: "walking", lastMoveResult: { kind: "cannot-move", blockingHit: { primitiveKind: "volume", cellId: fixtureCellId } } });
+    expect(trace).toMatchObject({ physicsMode: "walking", lastMoveResult: { kind: "cannot-move", blockingHit: { primitiveKind: "volume", cellId: null } } });
     expect(trace.lastMoveResult!.kind === "cannot-move" && trace.lastMoveResult!.blockingHit!.distanceSourceUnits).toBeLessThan(pawnRules.pawn.arrivalSlack + 9);
   });
 
@@ -166,10 +166,9 @@ describe("tile walk failure classes at their root cause", () => {
   });
 
   it("fell-to-level-bottom: the walk trace marks a pawn resting within maxStepHeight of the lowest resident BSP point", () => {
-    const otherArrays = emptyChunkArrays().filter(array => !array.name.startsWith("VOLS."));
     const levelBottomZ = -1024;
     const restingZAfterWalk = (floorTopZ: number) => {
-      const { presenter, advanceFrames } = presenterOn(collisionWorldFromFixtures([...volumeArrays([floorSlab(floorTopZ)]), ...otherArrays], wallTreeArrays()));
+      const { presenter, advanceFrames } = presenterOn(collisionWorldFromFixtures(emptyChunkArrays(), wallTreeArrays(), [floorSlab(floorTopZ)]));
       presenter.applyEvent(groundMoveEvent({ x: 0, y: 0, z: floorTopZ + feetZ }, { x: 100, y: 0, z: floorTopZ + feetZ }));
       advanceFrames(2 * 60);
       return presenter.walkTrace(localPlayerId)!;
@@ -180,8 +179,7 @@ describe("tile walk failure classes at their root cause", () => {
   });
 
   it("tile-did-not-start: a floor probe reaches a floor below the loaded terrain when a resident BSP tree reaches lower", () => {
-    const otherArrays = emptyChunkArrays().filter(array => !array.name.startsWith("VOLS."));
-    const world = collisionWorldFromFixtures([...volumeArrays([floorSlab(-500)]), ...otherArrays], wallTreeArrays());
+    const world = collisionWorldFromFixtures(emptyChunkArrays(), wallTreeArrays(), [floorSlab(-500)]);
     expect(collisionFloorBelow(boxVolumeWorld([floorSlab(-500)]), worldVector({ x: 0, y: 0, z: 200 }), 0)).toBeNull();
     expect(collisionFloorBelow(world, worldVector({ x: 0, y: 0, z: 200 }), 0)).toMatchObject({ primitiveKind: "volume" });
   });

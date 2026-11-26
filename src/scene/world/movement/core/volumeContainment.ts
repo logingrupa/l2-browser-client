@@ -6,7 +6,7 @@ import type { MovementNativeRules } from "./movementRules";
 import { volumeHoldsPoint } from "./volumeTrace";
 
 export interface ContainingVolume {
-  readonly cellId: string;
+  readonly tileId: string;
   readonly volumeIndex: number;
   readonly volume: CollisionVolume;
 }
@@ -21,8 +21,8 @@ export function governingPhysicsVolume(containing: readonly ContainingVolume[]):
 
 export function volumesContaining(world: CollisionWorld, point: Vector3, rules: MovementNativeRules): readonly ContainingVolume[] {
   requireFiniteVector(point, "A volume containment point");
-  return world.residentCells().flatMap(cell => cell.volumes.flatMap((volume, volumeIndex): ContainingVolume[] => {
+  return world.residentTiles().flatMap(tile => tile.volumes.flatMap((volume, volumeIndex): ContainingVolume[] => {
     if (volume.kind !== "physics" || volume.nodes.length === 0) return [];
-    return volumeHoldsPoint(volume, `cell ${cell.cellId} volume ${volumeIndex}`, point, rules) ? [{ cellId: cell.cellId, volumeIndex, volume }] : [];
+    return volumeHoldsPoint(volume, `tile ${tile.tileId} volume ${volumeIndex}`, point, rules) ? [{ tileId: tile.tileId, volumeIndex, volume }] : [];
   }));
 }

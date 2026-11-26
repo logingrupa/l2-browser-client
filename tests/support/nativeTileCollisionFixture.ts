@@ -26,7 +26,7 @@ export function float32Words(values: readonly number[]): number[] {
 const identityMatrix = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 const translatedMatrix = (x: number, y: number, z: number) => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1];
 
-export function collisionChunkFixtureArrays(): TypedPayloadFixtureArray[] {
+export function collisionVolumeFixtureArrays(): TypedPayloadFixtureArray[] {
   const boxNodeCount = boxPlanes.length;
   return [
     { name: "VOLS.exportIndex", type: "uint32", values: [417] },
@@ -53,6 +53,11 @@ export function collisionChunkFixtureArrays(): TypedPayloadFixtureArray[] {
     { name: "VOLS.vertexStart", type: "uint32", values: boxPlanes.map((_, node) => node * 4) },
     { name: "VOLS.vertexCount", type: "uint32", values: boxPlanes.map(() => 4) },
     { name: "VOLS.vertices", type: "float32", values: boxPlanes.flatMap(boxFacePolygon) },
+  ];
+}
+
+export function collisionChunkFixtureArrays(): TypedPayloadFixtureArray[] {
+  return [
     { name: "SMSH.vertexStart", type: "uint32", values: [0] },
     { name: "SMSH.vertexCount", type: "uint32", values: [4] },
     { name: "SMSH.indexStart", type: "uint32", values: [0] },
@@ -95,6 +100,10 @@ export function collisionBspTreeFixtureArrays(): TypedPayloadFixtureArray[] {
     { name: "BSPT.rootOutside", type: "uint8", values: [1] },
     { name: "BSPT.surfaceFlags", type: "uint32", values: [0, 32, 2147483648] },
   ];
+}
+
+export function collisionTileFixtureArrays(): TypedPayloadFixtureArray[] {
+  return [...collisionBspTreeFixtureArrays(), ...collisionVolumeFixtureArrays()];
 }
 
 export function replaceFixtureArray(arrays: readonly TypedPayloadFixtureArray[], name: string, values: readonly number[]): TypedPayloadFixtureArray[] {

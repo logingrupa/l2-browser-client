@@ -88,7 +88,6 @@ export interface CollisionTerrain {
 export interface CollisionCell {
   readonly cellId: string;
   readonly tileId: string;
-  readonly volumes: readonly CollisionVolume[];
   readonly staticMeshes: readonly CollisionStaticMesh[];
   readonly placements: readonly CollisionPlacement[];
   readonly terrain: CollisionTerrain | null;
@@ -110,4 +109,10 @@ export interface CollisionBspTree {
   readonly leafHulls: Int32Array;
   readonly rootOutside: boolean;
   readonly surfaceFlags: Uint32Array;
+}
+
+export interface CollisionTile {
+  readonly tileId: string;
+  readonly bspTree: CollisionBspTree;
+  readonly volumes: readonly CollisionVolume[];
 }

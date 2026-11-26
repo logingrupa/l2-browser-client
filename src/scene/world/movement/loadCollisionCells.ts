@@ -2,8 +2,8 @@ import { readTypedPayload } from "../../../shared/typedPayload";
 import { fetchNativeTypedPayloadFiles } from "../fetchNativeTypedPayload";
 import type { NativeTileChunkManifest } from "../nativeTileChunkManifest";
 import type { NativeTileResource } from "../nativeTileManifest";
-import type { CollisionBspTree, CollisionCell } from "./core/collisionCell";
-import { decodeNativeTileBspTree, decodeNativeTileCollisionCell } from "./core/decodeNativeTileCollision";
+import type { CollisionCell, CollisionTile } from "./core/collisionCell";
+import { decodeNativeTileCollision, decodeNativeTileCollisionCell } from "./core/decodeNativeTileCollision";
 
 const collisionResourceLabel = "Collision resource";
 
@@ -16,10 +16,10 @@ async function fetchCollisionPayload(resource: string, sha256: string, signal: A
   return readTypedPayload(assetJson, payloadBytes);
 }
 
-export async function loadTileBspTree(tileId: string, tileCollision: NativeTileResource, signal: AbortSignal): Promise<CollisionBspTree> {
+export async function loadCollisionTile(tileId: string, tileCollision: NativeTileResource, signal: AbortSignal): Promise<CollisionTile> {
   if (tileCollision.kind !== "native-tile-collision") throw new Error(`Native tile resource ${tileCollision.manifest} is not a native-tile-collision resource.`);
   const payload = await fetchCollisionPayload(tileCollision.manifest, tileCollision.manifestSha256, signal, tileCollision.manifestBytes);
-  return decodeNativeTileBspTree(payload, tileId);
+  return decodeNativeTileCollision(payload, tileId);
 }
 
 export async function loadChunkCollisionCell(chunk: NativeTileChunkManifest, signal: AbortSignal): Promise<CollisionCell> {

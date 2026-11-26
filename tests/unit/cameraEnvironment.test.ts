@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { FOG_DISABLED, FOG_UNRESOLVED } from "../../src/materials/ue2/model/fog";
 import { cameraEnvironmentGaps, computeCameraEnvironment, type CameraEnvironmentSources } from "../../src/scene/world/cameraEnvironment";
-import { collisionWorldFromFixtures, committedMovementRules, fixtureCellId, mixedChunkArrays, waterPhysicsVolume } from "../fixtures/movement/movementCollisionFixtures";
+import { collisionWorldFromFixtures, committedMovementRules, fixtureTileId, mixedChunkArrays, mixedTileVolumes, waterPhysicsVolume } from "../fixtures/movement/movementCollisionFixtures";
 import { decodeTileLighting } from "../../src/scene/world/lighting/decodeTileLighting";
 import { frameInZone } from "../support/fogWorkedCaseFixture";
 import { fieldRecord, tileLightingArrays, tileLightingModel, tileLightingPayload, tileLightingRecordsDocument } from "../support/tileLightingFixture";
@@ -86,10 +86,10 @@ describe("computeCameraEnvironment", () => {
   });
 
   it("finds the physics volume around the camera through volumesContaining and names the missing water flag", () => {
-    const world = collisionWorldFromFixtures(mixedChunkArrays(), null);
+    const world = collisionWorldFromFixtures(mixedChunkArrays(), null, mixedTileVolumes);
     const [x, y, z] = waterPhysicsVolume.location;
     const inside = computeCameraEnvironment(sources({ cameraSourcePosition: { x: x + 300, y, z: z + 50 }, collision: { world, rules } }));
-    expect(inside.containingVolume).toMatchObject({ cellId: fixtureCellId, volumeIndex: 1, volume: { kind: "physics" } });
+    expect(inside.containingVolume).toMatchObject({ tileId: fixtureTileId, volumeIndex: 1, volume: { kind: "physics" } });
     expect(inside.gaps).toContain(cameraEnvironmentGaps.volumeWaterFlagAbsent);
     expect(inside.fog.source).toBe("camera-zone");
     const outside = computeCameraEnvironment(sources({ cameraSourcePosition: { x: x + 380, y, z }, collision: { world, rules } }));

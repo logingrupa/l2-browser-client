@@ -1,19 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { CollisionWorldError } from "../../src/scene/world/movement/core/collisionWorld";
-import { decodeNativeTileCollisionCell } from "../../src/scene/world/movement/core/decodeNativeTileCollision";
+import { decodeNativeTileCollision } from "../../src/scene/world/movement/core/decodeNativeTileCollision";
 import { isPawnInWater } from "../../src/scene/world/movement/core/pawnBody";
 import { advancePawnSimulation } from "../../src/scene/world/movement/core/pawnPhysics";
-import { blockingBoxVolume, emptyChunkArrays, fixtureCellId, fixtureTileId, volumeArrays, waterPhysicsVolume } from "../fixtures/movement/movementCollisionFixtures";
+import { collisionTileArrays, fixtureTileId, mixedTileVolumes } from "../fixtures/movement/movementCollisionFixtures";
 import { blockingBox, boxVolumeWorld, centreAboveFloor, floorSlab, pawnContext, physicsBox, standingPawn, waterBox } from "../fixtures/movement/pawnWorldFixtures";
 import { readCollisionFixturePayload, replaceFixtureArray } from "../support/nativeTileCollisionFixture";
 import type { TypedPayloadFixtureArray } from "../support/typedPayloadFixture";
 
-const kindedVolumeArrays = (): TypedPayloadFixtureArray[] => [
-  ...volumeArrays([blockingBoxVolume, waterPhysicsVolume]),
-  ...emptyChunkArrays().filter(array => !array.name.startsWith("VOLS.")),
-];
-const decodeVolumes = (arrays: readonly TypedPayloadFixtureArray[]) =>
-  decodeNativeTileCollisionCell(readCollisionFixturePayload(arrays), { cellId: fixtureCellId, tileId: fixtureTileId }).volumes;
+const kindedVolumeArrays = (): TypedPayloadFixtureArray[] => collisionTileArrays(undefined, mixedTileVolumes);
+const decodeVolumes = (arrays: readonly TypedPayloadFixtureArray[]) => decodeNativeTileCollision(readCollisionFixturePayload(arrays), fixtureTileId).volumes;
 
 describe("VOLS volume kinds and physics fields", () => {
   it("decodes the kind, water flag and priority of each volume with their provenance", () => {

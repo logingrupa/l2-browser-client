@@ -7,12 +7,12 @@ import type { GoldenTrace } from "../support/goldenTrace";
 import { replaceFixtureArray } from "../support/nativeTileCollisionFixture";
 import {
   collisionWorldFromFixtures, committedMovementRules, emptyChunkArrays, expectMovementGoldenTrace, fixtureCellId, fixtureTileId, flatTerrainZ,
-  hiddenQuadIndex, mixedChunkArrays, moverExportIndex, raisedTerrainZ, terrainWorldPoint, turnedQuadIndex, wallTreeArrays,
+  hiddenQuadIndex, mixedChunkArrays, mixedTileVolumes, moverExportIndex, raisedTerrainZ, terrainWorldPoint, turnedQuadIndex, wallTreeArrays,
 } from "../fixtures/movement/movementCollisionFixtures";
 
 const rules = committedMovementRules();
 const zeroExtent = { x: 0, y: 0, z: 0 };
-const mixedWorld = (turnedQuad = false) => collisionWorldFromFixtures(mixedChunkArrays({ turnedQuad }), null);
+const mixedWorld = (turnedQuad = false) => collisionWorldFromFixtures(mixedChunkArrays({ turnedQuad }), null, mixedTileVolumes);
 const downRay = (x: number, y: number, fromZ = 2000, toZ = -2000): LineCheckQuery =>
   ({ start: { x, y, z: fromZ }, end: { x, y, z: toZ }, extent: zeroExtent });
 const rayBackoffUnits = 0.5;
@@ -24,7 +24,7 @@ describe("singleLineCheck over every converted primitive kind", () => {
   it("hits the nearest of a blocking volume, a static mesh triangle and a terrain quad stacked under one ray", () => {
     const world = mixedWorld();
     const volumeHit = singleLineCheck(world, downRay(1600, -2400), rules);
-    expect(volumeHit).toMatchObject({ source: "blocking-volume", primitive: { kind: "volume", cellId: fixtureCellId, volumeIndex: 0 }, normal: up });
+    expect(volumeHit).toMatchObject({ source: "blocking-volume", primitive: { kind: "volume", tileId: fixtureTileId, volumeIndex: 0 }, normal: up });
     expect(volumeHit!.location.z).toBeCloseTo(300 + 128 + rayBackoffUnits, 3);
     const meshHit = singleLineCheck(world, downRay(1600, -2400, 150), rules);
     expect(meshHit).toMatchObject({ source: "static-mesh-slots", primitive: { kind: "static-mesh", placementIndex: 0, exportIndex: 512 }, normal: up });

@@ -6,14 +6,14 @@ import { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder";
 import { CreateGround } from "@babylonjs/core/Meshes/Builders/groundBuilder";
 import { createCollisionWorld, type CollisionWorld } from "../../src/scene/world/movement/core/collisionWorld";
-import { decodeNativeTileBspTree, decodeNativeTileCollisionCell } from "../../src/scene/world/movement/core/decodeNativeTileCollision";
+import { decodeNativeTileCollision, decodeNativeTileCollisionCell } from "../../src/scene/world/movement/core/decodeNativeTileCollision";
 import {
   createNativeTileChunkResidency, type LoadedResidencyChunk, type NativeTileChunkResidency, type ResidencyChunk,
 } from "../../src/scene/world/nativeTileChunkResidency";
 import { WorldResidencyError, type WorldResidencySettings } from "../../src/scene/world/worldResidencyRing";
 import type { WorldPosition } from "../../src/world/sourceFrame";
 import { readCollisionFixturePayload } from "../support/nativeTileCollisionFixture";
-import { emptyChunkArrays, wallTreeArrays } from "../fixtures/movement/movementCollisionFixtures";
+import { collisionTileArrays, emptyChunkArrays, wallTreeArrays } from "../fixtures/movement/movementCollisionFixtures";
 
 const tileId = "90_90";
 const chunkEdgeMetres = 10;
@@ -42,7 +42,7 @@ function recordingCollisionWorld(events: string[]) {
     requireCell(cellId, footprint) { events.push(`requireCell:${cellId}`); argumentsSeen.push(footprint); world.requireCell(cellId, footprint); },
     addCell(cellId, cell) { events.push(`addCell:${cellId}`); argumentsSeen.push(cell); world.addCell(cellId, cell); },
     removeCell(cellId) { events.push(`removeCell:${cellId}`); world.removeCell(cellId); },
-    setTileBspTree(treeTileId, tree) { events.push(`setTileBspTree:${treeTileId}`); argumentsSeen.push(tree); world.setTileBspTree(treeTileId, tree); },
+    setCollisionTile(tile) { events.push(`setCollisionTile:${tile.tileId}`); argumentsSeen.push(tile); world.setCollisionTile(tile); },
   };
   return { world: recorded, argumentsSeen };
 }
@@ -80,8 +80,8 @@ function residencyHarnessForChunks(chunks: readonly ResidencyChunk[], initialFoc
     const originalDispose = container.dispose.bind(container);
     container.dispose = () => { events.push(`dispose:${cellId}`); originalDispose(); };
     const collisionCell = decodeNativeTileCollisionCell(readCollisionFixturePayload(emptyChunkArrays()), { cellId, tileId });
-    const collisionBspTree = decodeNativeTileBspTree(readCollisionFixturePayload(wallTreeArrays()), tileId);
-    const loaded: LoadedResidencyChunk = { container, terrainMeshes: [terrain], visualMeshes: [visual], collisionCell, collisionBspTree };
+    const collisionTile = decodeNativeTileCollision(readCollisionFixturePayload(collisionTileArrays(wallTreeArrays())), tileId);
+    const loaded: LoadedResidencyChunk = { container, terrainMeshes: [terrain], visualMeshes: [visual], collisionCell, collisionTile };
     builtChunks.set(cellId, loaded);
     load.resolve(loaded);
     await flush();
@@ -122,9 +122,9 @@ describe("native tile chunk residency collision inputs", () => {
     const farthest = await resolveLoad("90_90/chunk-2-0");
     expect(world.residentCells()).toContain(nearest.collisionCell);
     expect(argumentsSeen).toContain(nearest.collisionCell);
-    expect(argumentsSeen).toContain(nearest.collisionBspTree);
+    expect(argumentsSeen).toContain(nearest.collisionTile);
     expect(argumentsSeen.some(argument => argument instanceof AbstractMesh)).toBe(false);
-    expect(world.tileBspTree(tileId)).toBe(nearest.collisionBspTree);
+    expect(world.collisionTile(tileId)).toBe(nearest.collisionTile);
     for (const loaded of [nearest, farthest]) {
       const [visual] = loaded.visualMeshes, [terrain] = loaded.terrainMeshes;
       expect(visual!.getLODLevels().map(level => ({ distance: level.distanceOrScreenCoverage, mesh: level.mesh }))).toEqual([{ distance: 10, mesh: null }]);

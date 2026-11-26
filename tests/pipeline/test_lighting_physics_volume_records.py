@@ -8,7 +8,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from support.level_model_fixture import build_synthetic_level_model, square_points, synthetic_polygon
 from support.lighting_actor_fixture import (AUTHORED_WATER_FOG_START, LIGHTING_CLASS_DEFAULTS, read_synthetic_chain, synthetic_actor_rows,
                                             synthetic_lighting_package)
-from support.water_volume_fixture import (PHYSICS_VOLUME_CLASS, SYNTHETIC_CHUNK_ID, WATER_VOLUME_CLASS, synthetic_volume_actor, synthetic_volume_context,
+from support.water_volume_fixture import (PHYSICS_VOLUME_CLASS, SYNTHETIC_BRUSH_NODE_COUNT, WATER_VOLUME_CLASS, synthetic_volume_actor, synthetic_volume_context,
                                           synthetic_volume_map)
 from native_catalog.ue2 import FormatError
 from world.actor_field_values import ActorField
@@ -24,7 +24,8 @@ WATER_VOLUME_CLASS_DEFAULT_FOG = {'bDistanceFog': (True, 'class-default'), 'Dist
                                   'bUseDistanceFogColor': (None, 'ue-zero'), 'bL2WaterVolume': (True, 'class-default')}
 LEVEL_PHYSICS_VOLUME_GAP = ['lighting-level-physics-volume-unresolved:00_00.LevelInfo0']
 SPAWNED_DEFAULT_PHYSICS_VOLUME_PRIORITY = {'value': -1000000, 'rule': 'spawned-default-physics-volume-priority'}
-DB25_OUTSIDE_CHUNK_GRID_REASONS = ['lighting-physics-volume-outside-chunk-grid:20_20.WaterVolume14', 'lighting-physics-volume-outside-chunk-grid:20_20.WaterVolume5']
+BRUSH_VOLS_JOIN = {'decision': 'declared-none', 'nodeCount': SYNTHETIC_BRUSH_NODE_COUNT}
+BRUSHLESS_VOLS_JOIN = {'decision': 'declared-none', 'nodeCount': 0}
 
 
 def field_values(actor, names):
@@ -37,8 +38,8 @@ def physics_volume_actors(export_indices):
 
 
 def collision_volumes_of(actors):
-    package, level, rectangles = synthetic_volume_map()
-    _, records = volume_records(synthetic_volume_context(), package, level, actors, rectangles)
+    package, level = synthetic_volume_map()
+    _, records = volume_records(synthetic_volume_context(), package, level, actors)
     return {'volumes': records}
 
 
@@ -61,28 +62,20 @@ class PhysicsVolumeRecordTests(unittest.TestCase):
     def test_a_physics_volume_the_collision_step_admits_joins_its_vols_entry_by_export_index_and_names_its_level_actor_membership(self):
         collision = collision_volumes_of([synthetic_volume_actor(WATER_VOLUME_CLASS, 7), synthetic_volume_actor(PHYSICS_VOLUME_CLASS, 9)])
         records, reasons = physics_volume_records(physics_volume_actors([7, 9]), {9}, collision)
-        vols = {'chunkId': SYNTHETIC_CHUNK_ID, 'decision': 'declared-none'}
         self.assertEqual([(record['exportIndex'], record['zone'], record['levelActor'], record['vols']) for record in records],
-                         [(7, 1, False, vols), (9, 1, True, vols)])
+                         [(7, 1, False, BRUSH_VOLS_JOIN), (9, 1, True, BRUSH_VOLS_JOIN)])
         self.assertEqual(reasons, [])
 
     def test_a_physics_volume_missing_from_the_collision_volumes_is_a_named_gap(self):
         records, reasons = physics_volume_records(physics_volume_actors([7, 8]), set(), collision_volumes_of([synthetic_volume_actor(WATER_VOLUME_CLASS, 7)]))
         self.assertEqual([(record['exportIndex'], record['vols']) for record in records],
-                         [(7, {'chunkId': SYNTHETIC_CHUNK_ID, 'decision': 'declared-none'}), (8, None)])
+                         [(7, BRUSH_VOLS_JOIN), (8, None)])
         self.assertEqual(reasons, ['lighting-physics-volume-unlinked:GamePlay.WaterVolume'])
 
-    def test_a_physics_volume_whose_vols_brush_sits_in_no_chunk_is_a_named_gap_with_its_object(self):
-        package, level, _ = synthetic_volume_map()
-        _, volumes = volume_records(synthetic_volume_context(), package, level, [synthetic_volume_actor(WATER_VOLUME_CLASS, 7)], [])
-        records, reasons = physics_volume_records(physics_volume_actors([7]), set(), {'volumes': volumes})
-        self.assertEqual((records[0]['vols'], reasons), ({'chunkId': None, 'decision': 'declared-none'},
-                                                          ['lighting-physics-volume-outside-chunk-grid:00_00.WaterVolume7']))
-
-    def test_a_brushless_physics_volume_has_no_vols_chunk_by_design_and_is_no_gap(self):
+    def test_a_brushless_physics_volume_joins_vols_with_no_brush_nodes_and_is_no_gap(self):
         brushless = {**synthetic_volume_actor(PHYSICS_VOLUME_CLASS, 9), 'properties': []}
         records, reasons = physics_volume_records(physics_volume_actors([9]), {9}, collision_volumes_of([brushless]))
-        self.assertEqual((records[0]['vols'], reasons), ({'chunkId': None, 'decision': 'declared-none'}, []))
+        self.assertEqual((records[0]['vols'], reasons), (BRUSHLESS_VOLS_JOIN, []))
 
     def test_the_spawned_default_physics_volume_takes_the_default_physics_volume_class_defaults_of_the_fog_route_fields(self):
         fields = spawned_default_physics_volume_fields(LIGHTING_CLASS_DEFAULTS)
@@ -111,27 +104,23 @@ def real_tile_physics_volumes(tile_id, class_defaults, chains):
     import json
     from world.level_actors import level_actor_references
     from world.level_model import read_level_model
-    from world.native_terrain_sectors import native_terrain
     from world.raw_map_extraction import build_map
     from world.raw_map_step import raw_map_recipe, read_tile_map_lock_record
     from world.static_collision_sources import load_collision_rules
-    from world.static_placement_plan import chunk_rectangles
-    from world.tile_chunk_plan import native_sector_axes, read_locked_map_package, tile_chunk_records
+    from world.tile_chunk_plan import read_locked_map_package
     lock_record = read_tile_map_lock_record(tile_id)
     products = {}
     manifest, _ = build_map(REFERENCE_CLIENT.resolve(), raw_map_recipe(tile_id, lock_record), products.__setitem__)
     actors = json.loads(products[manifest['files']['actors']])
     package = read_locked_map_package(REFERENCE_CLIENT, tile_id, lock_record)
     level = read_level_model(package)
-    native = native_terrain(package)
-    rectangles = chunk_rectangles({'chunks': tile_chunk_records(native, *native_sector_axes(native))}, native)
-    _, volumes = volume_records({'rules': load_collision_rules(), 'classChains': chains, 'classEvidence': class_defaults}, package, level, actors, rectangles)
+    tile_volumes, volumes = volume_records({'rules': load_collision_rules(), 'classChains': chains, 'classEvidence': class_defaults}, package, level, actors)
     volume_and_level_info_actors = [actor for actor in actors if actor['classObject'] == 'Engine.LevelInfo' or (
         chains.chain(actor['classObject']) is not None and chains.is_subclass(actor['classObject'], 'Engine.PhysicsVolume'))]
     lighting_actors = read_lighting_actors(package, level.model, volume_and_level_info_actors, chains)
     level_actor_export_indices = set(level_actor_references(level))
     records, reasons = physics_volume_records(lighting_actors.physics_volumes, level_actor_export_indices, {'volumes': volumes})
-    return lighting_actors, level_actor_export_indices, {record['object']: record for record in records}, reasons
+    return lighting_actors, level_actor_export_indices, {record['object']: record for record in records}, reasons, tile_volumes
 
 
 @unittest.skipUnless(REFERENCE_CLIENT.is_dir(), 'the conversion client E:/Lineage2-client is absent')
@@ -147,8 +136,8 @@ class RealTilePhysicsVolumeRecordTests(unittest.TestCase):
         cls.class_defaults = ClassDefaults(link_world_class_default_cache(scratch_folder(cls.addClassCleanup, 'physics-volume-records-')),
                                            ReferenceClientClassScripts(REFERENCE_CLIENT))
         chains = reference_client_class_chains(cls.class_defaults)
-        cls.lighting_actors, cls.level_actor_export_indices, cls.records, cls.reasons = real_tile_physics_volumes('20_20', cls.class_defaults, chains)
-        cls.lighting_actors_20_21, _, cls.records_20_21, cls.reasons_20_21 = real_tile_physics_volumes('20_21', cls.class_defaults, chains)
+        cls.lighting_actors, cls.level_actor_export_indices, cls.records, cls.reasons, cls.tile_volumes = real_tile_physics_volumes('20_20', cls.class_defaults, chains)
+        cls.lighting_actors_20_21, _, cls.records_20_21, cls.reasons_20_21, _ = real_tile_physics_volumes('20_21', cls.class_defaults, chains)
 
     def volume(self, object_name):
         return next(volume for volume in self.lighting_actors.physics_volumes if volume.object == object_name)
@@ -160,13 +149,21 @@ class RealTilePhysicsVolumeRecordTests(unittest.TestCase):
                 self.assertEqual((volume.export_index, volume.actor_class), (export_index, 'Gameplay.WaterVolume'))
                 self.assertEqual(field_values(volume, PHYSICS_VOLUME_FOG_ROUTE_FIELDS), WATER_VOLUME_CLASS_DEFAULT_FOG)
                 self.assertEqual(field_values(volume, ('Priority',)), {'Priority': (None, 'ue-zero')})
-                self.assertEqual((self.records[object_name]['levelActor'], self.records[object_name]['vols']), (True, {'chunkId': None, 'decision': 'declared-none'}))
+                self.assertEqual(self.records[object_name]['levelActor'], True)
+                self.assertEqual(self.records[object_name]['vols']['decision'], 'declared-none')
+                self.assertGreater(self.records[object_name]['vols']['nodeCount'], 0)
 
-    def test_on_20_20_only_the_db25_pair_whose_vols_brushes_sit_outside_the_chunk_grid_are_gaps_and_brushless_volumes_are_not(self):
-        self.assertEqual(self.reasons, DB25_OUTSIDE_CHUNK_GRID_REASONS)
-        self.assertEqual(self.records['20_20.WaterVolume2']['vols'], {'chunkId': 'chunk-0-2', 'decision': 'declared-none'})
+    def test_the_db25_pair_whose_brush_centres_sit_outside_every_chunk_rectangle_join_the_tile_vols_list_with_their_brush_nodes(self):
+        tile_volumes_by_export = {volume['exportIndex']: volume for volume in self.tile_volumes}
+        for object_name, export_index in (('20_20.WaterVolume5', 0x187), ('20_20.WaterVolume14', 0x177)):
+            with self.subTest(object_name):
+                self.assertEqual(len(tile_volumes_by_export[export_index]['nodes']), self.records[object_name]['vols']['nodeCount'])
+        self.assertEqual([volume['exportIndex'] for volume in self.tile_volumes], sorted(volume['exportIndex'] for volume in self.tile_volumes))
+
+    def test_on_20_20_no_physics_volume_is_a_gap_and_brushless_volumes_join_with_no_nodes(self):
+        self.assertEqual(self.reasons, [])
         self.assertEqual((self.records['20_20.PhysicsVolume0']['vols'], self.records['20_20.DefaultPhysicsVolume2']['vols']),
-                         ({'chunkId': None, 'decision': 'declared-none'}, {'chunkId': None, 'decision': 'declared-none'}))
+                         ({'decision': 'declared-none', 'nodeCount': 0}, {'decision': 'declared-none', 'nodeCount': 0}))
 
     def test_on_20_21_every_physics_volume_joins_vols_without_a_gap_and_the_level_info_names_the_brushless_physics_volume_4(self):
         self.assertEqual(self.reasons_20_21, [])
