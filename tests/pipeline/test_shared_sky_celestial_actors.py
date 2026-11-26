@@ -1,0 +1,230 @@
+import hashlib
+import json
+from pathlib import Path
+import sys
+import unittest
+from types import SimpleNamespace
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'scripts'))
+sys.path.insert(0, str(Path(__file__).parent))
+from native_catalog.ue2 import FormatError
+from native_store.converter_source_closure import process_scripts_source_index
+from native_store.gap_rows import is_listed_reason, load_gap_reason_patterns
+from native_store.step_source_modules import step_source_modules
+from synthetic_class_scripts import scratch_work_root
+from world.actor_field_values import ActorField
+from world.bsp_material_mapping_size import MaterialMappingSizeReader, bitmap_mapping_size
+from world.shared_sky_celestial_actors import CelestialLevelActor, celestial_actor_outcome, celestial_level_actors, sizing_texture_width
+
+REFERENCE_CLIENT = Path('E:/Lineage2-client')
+CELESTIAL_MODULE = 'world/shared_sky_celestial_actors.py'
+INTEGER_PROPERTY_TYPE = 2
+SYNTHETIC_ACTOR_BYTES = bytes(range(16))
+SYNTHETIC_CLASS_CHAINS = {'Engine.LevelInfo': ('Engine.LevelInfo', 'Engine.Actor'), 'Engine.NSun': ('Engine.NSun', 'Engine.Actor'),
+                          'Engine.Brush': ('Engine.Brush', 'Engine.Actor'), 'Mod.AuroraMoon': ('Mod.AuroraMoon', 'Engine.NMoon', 'Engine.Actor'),
+                          'Engine.NMovableSunLight': ('Engine.NMovableSunLight', 'Engine.Light', 'Engine.Actor')}
+DB30_ROSTER = [('skylevel.NSun0', 3, 'sun', 'L2_Skies.FlareSet.Sun01'), ('skylevel.NMoon4', 4, 'moon', 'L2_Skies.moon.3'),
+               ('skylevel.NMoon1', 6, 'moon', 'L2_Skies.moon.0'), ('skylevel.NMoon2', 7, 'moon', 'L2_Skies.moon.1'),
+               ('skylevel.NMoon0', 8, 'moon', 'L2_Skies.moon.Default_Moon'), ('skylevel.NMoon3', 9, 'moon', 'L2_Skies.moon.2')]
+DB30_ENV_TYPE_OF_MOON = {'skylevel.NMoon0': (0, 'ue-zero'), 'skylevel.NMoon1': (1, 'authored'), 'skylevel.NMoon2': (1, 'authored'),
+                         'skylevel.NMoon3': (1, 'authored'), 'skylevel.NMoon4': (2, 'authored')}
+DB30_RADIUS_OF_BODY = {'sun': 350.0, 'moon': 245.0}
+DB30_SKIN_TEXTURES = {'l2_skies.flareset.sun01', 'l2_skies.moon.default_moon', 'l2_skies.moon.openeyemoon_blur', 'l2_skies.moon.openeyemoon7',
+                      'l2_skies.moon.openeyemoon_myst_bitmap4', 'l2_skies.moon.openeyemoon_aura4', 'l2_skies.moon.openeyemoon_eye',
+                      'l2_skies.moon.openeyemoon_myst_bitmap2', 'l2_skies.moon.openeyemoon_eye2', 'l2_skies.moon.openeyemoon5'}
+DB30_S_ACTOR_WIDTH = 32
+
+
+class SyntheticClassChains:
+    def chain(self, class_name):
+        return SYNTHETIC_CLASS_CHAINS.get(class_name)
+
+    def is_subclass(self, class_name, base_class):
+        return base_class in SYNTHETIC_CLASS_CHAINS[class_name]
+
+
+def synthetic_export(index, class_object):
+    return {'exportIndex': index, 'object': f'skylevel.Actor{index}', 'classObject': class_object, 'offset': 4, 'size': 8}
+
+
+def synthetic_level(references):
+    return SimpleNamespace(binding={'actorArrays': [{'nativeField': '0x38', 'references': references}]})
+
+
+def synthetic_moon_fields(**changed):
+    fields = {'Radius': ActorField('Radius', 245.0, 'authored', 'Engine.NMoon'),
+              'MoonScale': ActorField('MoonScale', 1.0, 'class-default', 'Engine.NMoon'),
+              'EnvType': ActorField('EnvType', None, 'ue-zero', 'Engine.NMoon'),
+              'DrawScale': ActorField('DrawScale', 1.0, 'class-default', 'Engine.Actor'),
+              'DrawScale3D': ActorField('DrawScale3D', {'X': 1.0, 'Y': 1.0, 'Z': 1.0}, 'class-default', 'Engine.Actor'),
+              'Skins': ActorField('Skins', [{'class': 'Object', 'object': 'L2_Skies.moon.Default_Moon'}], 'authored', 'Engine.NMoon'),
+              'Texture': ActorField('Texture', {'class': 'Texture', 'object': 'Engine.S_Actor'}, 'class-default', 'Engine.Actor'),
+              'bHidden': ActorField('bHidden', None, 'ue-zero', 'Engine.Actor')}
+    return list({**fields, **changed}.values())
+
+
+def synthetic_moon_outcome(**changed):
+    actor = CelestialLevelActor(8, synthetic_export(38, 'Engine.NMoon'), 'moon')
+    return celestial_actor_outcome(actor, synthetic_moon_fields(**changed), SYNTHETIC_ACTOR_BYTES)
+
+
+def integer_tag(name, value):
+    return {'name': name, 'arrayIndex': None, 'type': INTEGER_PROPERTY_TYPE, 'status': 'decoded', 'value': value}
+
+
+class CelestialActorSelectionTests(unittest.TestCase):
+    def test_only_actors_whose_class_chain_reaches_nsun_or_nmoon_are_kept_with_their_level_actor_index(self):
+        exports = [synthetic_export(index, class_object) for index, class_object in
+                   enumerate(('Engine.LevelInfo', 'Engine.NSun', 'Engine.Brush', 'Mod.AuroraMoon', 'Engine.NMovableSunLight'), 1)]
+        package = SimpleNamespace(exports=exports)
+        actors = celestial_level_actors(package, synthetic_level([1, 0, 2, 3, 4, 5]), SyntheticClassChains())
+        self.assertEqual([(actor.level_actor_index, actor.export['classObject'], actor.body) for actor in actors],
+                         [(2, 'Engine.NSun', 'sun'), (4, 'Mod.AuroraMoon', 'moon')])
+
+    def test_an_actor_class_without_a_readable_chain_is_refused(self):
+        package = SimpleNamespace(exports=[synthetic_export(1, 'Mod.Unknown')])
+        with self.assertRaisesRegex(FormatError, 'Mod.Unknown has no readable class chain'):
+            celestial_level_actors(package, synthetic_level([1]), SyntheticClassChains())
+
+
+class CelestialActorRecordTests(unittest.TestCase):
+    def test_class_defaults_keep_their_provenance_and_ue_zero_fields_take_the_typed_zero(self):
+        outcome = synthetic_moon_outcome()
+        self.assertIsNone(outcome.gap_reason)
+        fields = outcome.record['fields']
+        self.assertEqual(fields['DrawScale'], {'field': 'DrawScale', 'value': 1.0, 'provenance': 'class-default', 'declaringClass': 'Engine.Actor'})
+        self.assertEqual(fields['EnvType'], {'field': 'EnvType', 'value': 0, 'provenance': 'ue-zero', 'declaringClass': 'Engine.NMoon'})
+        self.assertEqual(fields['bHidden']['value'], False)
+        self.assertNotIn('Location', fields)
+        self.assertEqual((outcome.record['levelActorIndex'], outcome.record['body'], outcome.record['drawnSkin']),
+                         (8, 'moon', 'L2_Skies.moon.Default_Moon'))
+        self.assertEqual(outcome.record['source'], {'exportIndex': 38, 'offset': 4, 'bytes': 8,
+                                                    'sha256': hashlib.sha256(SYNTHETIC_ACTOR_BYTES[4:12]).hexdigest()})
+
+    def test_an_unresolved_field_drops_the_actor_with_a_named_gap(self):
+        self.assertEqual(synthetic_moon_outcome(Radius=ActorField('Radius', None, 'unresolved', None)),
+                         (None, 'celestial-actor-field-unresolved:Radius'))
+        self.assertEqual(synthetic_moon_outcome(Texture=ActorField('Texture', None, 'ue-zero', 'Engine.Actor')),
+                         (None, 'celestial-actor-field-unresolved:Texture'))
+
+    def test_an_actor_without_a_drawn_skin_is_dropped_with_the_empty_skins_gap(self):
+        for skins in (ActorField('Skins', [], 'authored', 'Engine.NMoon'), ActorField('Skins', None, 'ue-zero', 'Engine.Actor'),
+                      ActorField('Skins', [{'index': 0, 'object': None}], 'authored', 'Engine.NMoon')):
+            with self.subTest(skins=skins):
+                self.assertEqual(synthetic_moon_outcome(Skins=skins), (None, 'celestial-actor-skins-empty'))
+
+    def test_both_celestial_reasons_are_listed(self):
+        patterns = load_gap_reason_patterns(ROOT)
+        for reason in ('celestial-actor-field-unresolved:EnvType', 'celestial-actor-skins-empty'):
+            self.assertTrue(is_listed_reason(reason, patterns), reason)
+
+
+class CelestialSizingTextureTests(unittest.TestCase):
+    def test_the_sizing_width_is_the_usize_field_without_the_loss_detail_shift(self):
+        item = {'object': 'Engine.S_Actor', 'classObject': 'Engine.Texture'}
+        package = SimpleNamespace(properties=lambda _: ([integer_tag('USize', 32), integer_tag('VSize', 16), integer_tag('LossDetail', 2)],))
+        reader = MaterialMappingSizeReader(None, lambda class_object, field: None)
+        self.assertEqual(sizing_texture_width(reader, package, item), 32)
+        self.assertEqual(bitmap_mapping_size(reader, package, item, ()).u, 128)
+
+    def test_a_sizing_material_that_is_not_a_bitmap_is_refused(self):
+        item = {'object': 'L2_Skies.moon.0', 'classObject': 'Engine.Shader'}
+        with self.assertRaisesRegex(FormatError, 'not a bitmap material'):
+            sizing_texture_width(MaterialMappingSizeReader(None, lambda class_object, field: None), SimpleNamespace(), item)
+
+
+class CelestialConverterClosureTests(unittest.TestCase):
+    def test_the_celestial_module_joins_only_the_shared_sky_closure(self):
+        index = process_scripts_source_index()
+        self.assertIn(CELESTIAL_MODULE, index.closure_relative_paths(step_source_modules('world', 'shared-sky')))
+        for step in ('environment', 'lighting', 'bsp', 'bsp-visibility'):
+            with self.subTest(step=step):
+                self.assertNotIn(CELESTIAL_MODULE, index.closure_relative_paths(step_source_modules('world', step)))
+
+
+@unittest.skipUnless((REFERENCE_CLIENT / 'maps/skylevel.unr').is_file(), 'the conversion client E:/Lineage2-client is absent on this host')
+class RealClientCelestialActorTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        from native_store.unit_ledger import run_at_below_normal_priority
+        from world.shared_sky_step import SHARED_SKY_UNIT_KEY, run_shared_sky_step, shared_sky_ledger, shared_sky_product_path
+        run_at_below_normal_priority()
+        cls.scratch = scratch_work_root(cls(), 'shared-sky-celestial-')
+        cls.row = run_shared_sky_step(cls.scratch, REFERENCE_CLIENT)
+        cls.product = json.loads(shared_sky_product_path(shared_sky_ledger(cls.scratch)).read_text(encoding='utf-8'))
+        cls.receipt = shared_sky_ledger(cls.scratch).sealed_receipt(SHARED_SKY_UNIT_KEY)
+        cls.store_root = cls.scratch / 'artifacts' / 'lane-store' / 'world' / 'l2'
+        cls.bundle_folder = (cls.store_root / cls.product['manifest']['resource'].removeprefix('/l2/')).parent
+        cls.snapshot = json.loads((cls.bundle_folder / 'sky.json').read_text(encoding='utf-8'))
+        cls.actors = {actor['object']: actor for actor in cls.snapshot['celestialActors']}
+
+    @classmethod
+    def tearDownClass(cls):
+        import shutil
+        shutil.rmtree(cls.scratch, True)
+
+    def field_value(self, actor, field):
+        return self.actors[actor]['fields'][field]['value']
+
+    def test_the_roster_is_the_db30_level_order_with_its_level_actor_indices_bodies_and_drawn_skins(self):
+        self.assertEqual([(actor['object'], actor['levelActorIndex'], actor['body'], actor['drawnSkin']) for actor in self.snapshot['celestialActors']],
+                         DB30_ROSTER)
+        self.assertEqual(self.row['status'], 'pass')
+        self.assertEqual([row['reason'] for row in self.product['gapRows'] if row['reason'].startswith('celestial-')], [])
+
+    def test_the_authored_radii_and_moon_env_types_match_db30(self):
+        for actor, _, body, _ in DB30_ROSTER:
+            with self.subTest(actor=actor):
+                self.assertEqual((self.field_value(actor, 'Radius'), self.actors[actor]['fields']['Radius']['provenance']),
+                                 (DB30_RADIUS_OF_BODY[body], 'authored'))
+        for actor, (env_type, provenance) in DB30_ENV_TYPE_OF_MOON.items():
+            with self.subTest(actor=actor):
+                self.assertEqual((self.field_value(actor, 'EnvType'), self.actors[actor]['fields']['EnvType']['provenance']), (env_type, provenance))
+
+    def test_draw_scale_scales_sizing_texture_and_hidden_are_unauthored_class_defaults(self):
+        for actor, _, body, _ in DB30_ROSTER:
+            fields = self.actors[actor]['fields']
+            scale_field, scale_class = ('SunScale', 'Engine.NSun') if body == 'sun' else ('MoonScale', 'Engine.NMoon')
+            with self.subTest(actor=actor):
+                self.assertEqual({name: (fields[name]['value'], fields[name]['provenance'], fields[name]['declaringClass'])
+                                  for name in ('DrawScale', 'DrawScale3D', scale_field, 'Texture', 'bHidden')},
+                                 {'DrawScale': (1.0, 'class-default', 'Engine.Actor'),
+                                  'DrawScale3D': ({'X': 1.0, 'Y': 1.0, 'Z': 1.0}, 'class-default', 'Engine.Actor'),
+                                  scale_field: (1.0, 'class-default', scale_class),
+                                  'Texture': ({'class': 'Texture', 'object': 'Engine.S_Actor'}, 'class-default', 'Engine.Actor'),
+                                  'bHidden': (False, 'ue-zero', 'Engine.Actor')})
+                self.assertNotIn('Location', fields)
+
+    def test_the_s_actor_sizing_texture_is_32_wide(self):
+        self.assertEqual([(texture['object'], texture['class'], texture['uSize']) for texture in self.snapshot['celestialSizingTextures']],
+                         [('Engine.S_Actor', 'Engine.Texture', DB30_S_ACTOR_WIDTH)])
+
+    def test_the_six_skins_are_staged_as_celestial_programs_reaching_the_ten_db30_textures_pinned_by_the_sky_listing(self):
+        materials = self.snapshot['celestialMaterials']
+        self.assertEqual([(material['mapReference'], material['root'].casefold()) for material in materials],
+                         [(skin, skin.casefold()) for _, _, _, skin in DB30_ROSTER])
+        self.assertEqual({material['root'] for material in self.snapshot['materials']} & {material['root'] for material in materials}, set())
+        manifest = json.loads((self.bundle_folder / 'manifest.json').read_text(encoding='utf-8'))
+        listing = json.loads((self.store_root / manifest['materials']['manifest'].removeprefix('/l2/')).read_text(encoding='utf-8'))
+        images = {}
+        for material in materials:
+            program = json.loads((self.store_root / material['program']['directory'] / 'program.json').read_text(encoding='utf-8'))
+            images.update((node['id'].casefold(), node['image']) for node in program['nodes'] if node.get('image') is not None)
+        self.assertEqual(set(images), DB30_SKIN_TEXTURES)
+        for texture, image in images.items():
+            with self.subTest(texture=texture):
+                self.assertIn(image['path'].removeprefix('/l2/native-materials/'), listing['files'])
+        bundle_images = {path.stem.casefold() for path in self.bundle_folder.glob('*.png')}
+        self.assertEqual(bundle_images & {texture.rsplit('.', 1)[-1] for texture in DB30_SKIN_TEXTURES}, set())
+
+    def test_the_receipt_inputs_hold_engine_u_and_l2_skies(self):
+        inputs = {record['path'].casefold() for record in self.receipt['inputs']}
+        self.assertTrue({'system/engine.u', 'textures/l2_skies.utx', 'maps/skylevel.unr'} <= inputs, inputs)
+
+    def test_the_visibility_payload_names_converter_version_five(self):
+        self.assertEqual(json.loads((self.bundle_folder / 'visibility.json').read_text(encoding='utf-8'))['converterVersion'], 'shared-sky-5')
+
+
+if __name__ == '__main__':
+    unittest.main()

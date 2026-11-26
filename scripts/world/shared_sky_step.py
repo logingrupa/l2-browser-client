@@ -34,6 +34,7 @@ from world.locked_input_receipt import receipt_with_current_version_config_and_l
 from world.map_actor_properties import actor_properties, decode_property
 from world.native_material_listings import publish_native_material_listing, shared_sky_materials_listing, unique_native_material_files
 from world.raw_map_step import PRODUCTS_FOLDER_NAME, read_map_lock_record, unit_step_row
+from world.shared_sky_celestial_actors import convert_celestial_actors
 from world.shared_sky_map import SHARED_SKY_CENSUS_KEY, SHARED_SKY_MAP_NAME, SHARED_SKY_MAP_PATH, SHARED_SKY_STEP_NAME
 from world.sky_geometry import SKY_COORDINATE_RULE, SKY_UV_RULE, build_sky_glb, build_sky_zone_parts, sky_root_translation_metres, \
     sky_zone_material_identities
@@ -50,7 +51,7 @@ from world.sky_material_sorting import require_sorting_matches_observed_route, s
 from world.typed_payload import TYPED_PAYLOAD_PAYLOAD_NAME, typed_payload_asset
 from world.world_lane_names import WORLD_LANE_NAME
 
-SHARED_SKY_STEP_ALGORITHM_VERSION = 4
+SHARED_SKY_STEP_ALGORITHM_VERSION = 5
 SHARED_SKY_UNIT_KEY = f'{SHARED_SKY_STEP_NAME}:{SHARED_SKY_MAP_NAME}'
 SHARED_SKY_PRODUCT_NAME = 'shared-sky.json'
 SHARED_SKY_SNAPSHOT_NAME = 'sky.json'
@@ -82,7 +83,7 @@ SHARED_SKY_LIMITATIONS = ['Frozen authored sky source state; no native visible-p
                           'selector route 0x1068a4c9 are open (RM-22 c) and the runtime names them.',
                           'Texture panner rates and stored matrices are retained in the material programs.',
                           'Source ColorModifier bytes are B, G, R, A (research Q6 binary-member-order).',
-                          'Original mip blocks are preserved; PNG is an ordinary BC1/BC3 decode of mip 0, without alpha/channel repair, '
+                          'Original mip blocks are preserved; PNG is an ordinary BC1/BC2/BC3 decode of mip 0, without alpha/channel repair, '
                           'recoloring or generated mipmaps.']
 
 
@@ -150,14 +151,15 @@ def sky_counts(parts):
             'textures': len({part['texture']['sourceReference'] for part in parts})}
 
 
-def shared_sky_snapshot(level, selection, location, actor_properties_record, parts, materials, map_sha256):
+def shared_sky_snapshot(level, selection, location, actor_properties_record, parts, materials, celestial, map_sha256):
     sky_actor = selection.actor
     return {'schemaVersion': 1, 'kind': SHARED_SKY_SNAPSHOT_KIND, 'id': f'interlude:{level.binding["model"]["qualified"]}.{sky_actor["name"]}',
             'map': SHARED_SKY_MAP_NAME, 'drawRule': SHARED_SKY_DRAW_RULE, 'zoneRule': SHARED_SKY_ZONE_RULE, 'eyeRule': SHARED_SKY_EYE_RULE,
             'nodeSelection': SHARED_SKY_NODE_SELECTION, 'sourceSkyZone': sky_actor['object'], 'skyZoneIndex': selection.zone_index,
             'sourceSkyZonePosition': location, 'sourceSkyZoneRotation': selection.rotation,
             'rootTranslationMetres': sky_root_translation_metres(location), 'coordinateRule': SKY_COORDINATE_RULE, 'uvRule': SKY_UV_RULE,
-            'parts': parts, 'materials': materials, 'skyActorProperties': actor_properties_record, 'levelModelBinding': level.binding,
+            'parts': parts, 'materials': materials, **celestial, 'skyActorProperties': actor_properties_record,
+            'levelModelBinding': level.binding,
             'source': {'map': SHARED_SKY_MAP_PATH, 'mapSha256': map_sha256,
                        'modelSha256': sha256_hex(level.package.data[level.export.serial_offset:level.export.serial_offset + level.export.serial_size]),
                        'modelOffset': level.export.serial_offset, 'modelBytes': level.export.serial_size,
@@ -214,7 +216,7 @@ def select_shared_sky_root(package, level, class_defaults, gaps):
     return SharedSkyRootSelection(selection.zone_index, selection.actor, rotation.to_record())
 
 
-def convert_shared_sky(project_root, client, package, level, selection, map_sha256, gaps):
+def convert_shared_sky(project_root, client, package, level, selection, class_defaults, map_sha256, gaps):
     location, actor_properties_record = sky_actor_location(package, selection.actor)
     if location is None:
         gaps.add(GAP_STATUS, SKY_LOCATION_UNRESOLVED_REASON, selection.actor['object'])
@@ -224,20 +226,20 @@ def convert_shared_sky(project_root, client, package, level, selection, map_sha2
     flags = load_bsp_poly_flags()
     roots = [root for identity in sky_zone_material_identities(material_of_surface, level.model, selection.zone_index, flags)
              if (root := conversion.convert(identity)) is not None]
-    package_paths = sorted(conversion.packages.packages)
     if not roots:
-        return SharedSkyConversion(None, None, None, package_paths)
+        return SharedSkyConversion(None, None, None, sorted(conversion.packages.packages))
     parts = build_sky_zone_parts(package, material_of_surface, level.model, selection.zone_index, flags, roots)
     for part in parts:
         require_sorting_matches_observed_route(part['sourceMaterial'], part['requiresSorting'])
     eye_zone_gap = sky_eye_zone_gap(level.model, location, selection.zone_index)
     if eye_zone_gap is not None:
         gaps.add(GAP_STATUS, eye_zone_gap, selection.actor['object'])
-    snapshot = shared_sky_snapshot(level, selection, location, actor_properties_record, parts, conversion.materials, map_sha256)
+    celestial = convert_celestial_actors(package, level, class_defaults, conversion, gaps)
+    snapshot = shared_sky_snapshot(level, selection, location, actor_properties_record, parts, conversion.materials, celestial, map_sha256)
     material_listing = shared_sky_material_listing(conversion.material_files)
     files, counts = shared_sky_bundle_files(snapshot, conversion.texture_files, material_listing,
                                             sky_visibility_asset(level.model, parts, map_sha256))
-    return SharedSkyConversion(files, counts, material_listing, package_paths)
+    return SharedSkyConversion(files, counts, material_listing, sorted(conversion.packages.packages))
 
 
 def publish_shared_sky_files(store_root, converted):
@@ -274,7 +276,7 @@ def run_shared_sky_step(project_root, client_root):
         level = read_level_model(package)
         selection = select_shared_sky_root(package, level, class_defaults, gaps)
         converted = SharedSkyConversion(None, None, None, []) if selection is None else convert_shared_sky(
-            project_root, client, package, level, selection, lock_record['eSha256'], gaps)
+            project_root, client, package, level, selection, class_defaults, lock_record['eSha256'], gaps)
     except LevelModelLayoutError as error:
         return unit_step_row(SHARED_SKY_CENSUS_KEY, SHARED_SKY_STEP_NAME, GAP_STATUS, error.reason, source_identity, step_evidence)
     except StorePathError:

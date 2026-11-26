@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "listVersion": 38,
+  "listVersion": 39,
   "reasons": [
     "terrain-height-version-unsupported:<version>",
     "terrain-quads-all-hidden",
@@ -35,6 +35,8 @@
     "sky-texture-format-unsupported:<id>",
     "sky-material-texture-count:<count>",
     "shared-sky-eye-zone-differs:<zone>",
+    "celestial-actor-field-unresolved:<field>",
+    "celestial-actor-skins-empty",
     "ambient-emitter-unreadable",
     "map-emitter-struct-unparsed:<property>",
     "map-emitter-resource-unconverted:<object>",

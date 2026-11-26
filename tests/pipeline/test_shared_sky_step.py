@@ -188,14 +188,14 @@ class SkyMaterialTests(unittest.TestCase):
 
 class SharedSkyStepRecordTests(unittest.TestCase):
     def test_the_step_is_one_world_unit_with_its_own_converter_closure(self):
-        self.assertEqual((SHARED_SKY_UNIT_KEY, SHARED_SKY_STEP_ALGORITHM_VERSION), ('shared-sky:skylevel', 4))
+        self.assertEqual((SHARED_SKY_UNIT_KEY, SHARED_SKY_STEP_ALGORITHM_VERSION), ('shared-sky:skylevel', 5))
         self.assertEqual(step_source_modules('world', 'shared-sky'), ('world.shared_sky_step',))
 
     def test_the_sky_reasons_it_can_write_are_listed_and_the_tile_detail_mode_reasons_are_gone(self):
         patterns = load_gap_reason_patterns(ROOT)
         for reason in ('sky-zone-class-unresolved:Engine.Foo', 'sky-zone-rotation-unported', 'sky-zone-rotation-unresolved',
                        'sky-material-external:Other_T', 'sky-texture-format-unsupported:0', 'sky-material-texture-count:2',
-                       'shared-sky-eye-zone-differs:2'):
+                       'shared-sky-eye-zone-differs:2', 'celestial-actor-field-unresolved:Radius', 'celestial-actor-skins-empty'):
             self.assertTrue(is_listed_reason(reason, patterns), reason)
         for reason in REMOVED_TILE_SKY_REASONS:
             self.assertFalse(is_listed_reason(reason, patterns), reason)

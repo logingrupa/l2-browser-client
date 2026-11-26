@@ -1,3 +1,5 @@
+from typing import NamedTuple
+
 from native_assets_lib.class_defaults import ReferenceClientClassScripts
 from native_assets_lib.material_resources import write_material_program_record
 from native_assets_lib.texture_package_118 import read_unreal_package
@@ -23,6 +25,15 @@ AUTHORED_PROVENANCE = 'authored'
 SKY_ROOT_PRESENTATION_FIELDS = ('Color', 'AlphaBlend', 'RenderTwoSided')
 COLOR_STRUCT_NAME = 'Color'
 RGBA_CHANNEL_ORDER = ('R', 'G', 'B', 'A')
+
+
+class SkyMaterialProgram(NamedTuple):
+    package: object
+    root_export: dict
+    graph: dict
+    program: dict
+    products: dict
+    entry: dict
 
 
 class SkyMaterialPackages:
@@ -98,7 +109,7 @@ class SkyRootConversion:
                 raise FormatError(f'two sky textures write different bytes to {name}')
             self.texture_files[name] = payload
 
-    def convert(self, identity):
+    def convert_program(self, identity: str) -> SkyMaterialProgram | None:
         try:
             package, root_export = self.packages.resolve(identity)
             [material] = read_sky_material_graph(package, [root_export])
@@ -114,29 +125,38 @@ class SkyRootConversion:
             self.gaps.add(FAILED_STATUS, conversion_failure_reason(error), identity)
             return None
         self.material_files.update((record['path'], record) for record in [*program_files, *image_files])
-        self.materials.append({'mapReference': identity, 'root': root_export['object'], 'program': program_record, 'gapReasons': material.gap_reasons})
         for reason in [*material.gap_reasons, *texture_gap_reasons]:
             self.gaps.add(GAP_STATUS, reason, root_export['object'])
-        root_node = next(node for node in material.graph['nodes'] if node['exportIndex'] == root_export['exportIndex'])
-        fields = root_presentation_fields(program)
+        entry = {'mapReference': identity, 'root': root_export['object'], 'program': program_record, 'gapReasons': material.gap_reasons}
+        return SkyMaterialProgram(package, root_export, material.graph, program, products, entry)
+
+    def convert(self, identity: str) -> SkyRootSurface | None:
+        converted = self.convert_program(identity)
+        if converted is None:
+            return None
+        self.materials.append(converted.entry)
+        root_export = converted.root_export
+        root_node = next(node for node in converted.graph['nodes'] if node['exportIndex'] == root_export['exportIndex'])
+        fields = root_presentation_fields(converted.program)
         field_gap = presentation_field_gap(fields)
         if root_node['status'] == UNPORTED_NODE_STATUS or field_gap is not None:
             if field_gap is not None:
                 self.gaps.add(GAP_STATUS, field_gap, root_export['object'])
             return None
         try:
-            drawn_texture = single_graph_texture_export(package, material.graph)
+            drawn_texture = single_graph_texture_export(converted.package, converted.graph)
         except SkyTextureUnsupported as error:
             self.gaps.add(GAP_STATUS, error.reason, root_export['object'])
             return None
-        if drawn_texture['object'] not in products:
+        if drawn_texture['object'] not in converted.products:
             return None
         mapping_size, mapping_gap_reasons = mapping_size_outcome(identity, self.packages, self.class_default_value)
         for reason in mapping_gap_reasons:
             self.gaps.add(material_gap_row_status(reason), reason, root_export['object'])
         if mapping_size is None:
             return None
-        receipt, files = products[drawn_texture['object']]
+        receipt, files = converted.products[drawn_texture['object']]
         self.add_texture_files(files)
         return SkyRootSurface(root_export['object'], identity, root_colour_rgba(fields['Color']['value']), fields['AlphaBlend']['value'],
-                              alpha_source(fields['AlphaBlend']), fields['RenderTwoSided']['value'], receipt, mapping_size, program_requires_sorting(program))
+                              alpha_source(fields['AlphaBlend']), fields['RenderTwoSided']['value'], receipt, mapping_size,
+                              program_requires_sorting(converted.program))

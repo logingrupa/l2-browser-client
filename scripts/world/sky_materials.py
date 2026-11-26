@@ -11,7 +11,7 @@ from native_assets_lib.material_graph import read_material_graph
 from native_assets_lib.material_program import derive_material_program
 from native_assets_lib.texture_dds import UnsupportedTextureDDS, build_texture_dds
 from native_assets_lib.texture_mips import UnsupportedTextureSource, build_texture_source
-from native_assets_lib.texture_source_reader import TEXTURE_FORMAT_UNSUPPORTED_REASON_PREFIX
+from native_assets_lib.texture_source_reader import DXT3_FORMAT_ID, TEXTURE_FORMAT_UNSUPPORTED_REASON_PREFIX
 from native_catalog.ue2 import FormatError
 from world.class_default_reads import kept_material_class_defaults
 from world.material_texture_images import TEXTURE_CLASS, material_texture_image_pins, material_texture_png_with_native_levels, reviewed_texture_nodes
@@ -21,6 +21,8 @@ OBJECT_PROPERTY_IMPORT_TARGET = 'import'
 SKY_MATERIAL_EXTERNAL_REASON_PREFIX = 'sky-material-external:'
 SKY_TEXTURE_FORMAT_UNSUPPORTED_REASON_PREFIX = 'sky-texture-format-unsupported:'
 SKY_MATERIAL_TEXTURE_COUNT_REASON_PREFIX = 'sky-material-texture-count:'
+BC2_DECODER_NAME = 'bcn'
+BC2_DECODER_ARGUMENTS = (2, 'DXT3')
 
 
 class SkyTextureUnsupported(ValueError):
@@ -86,27 +88,39 @@ def sky_texture_file_stem(texture_object):
     return texture_object.rsplit('.', 1)[-1]
 
 
-def sky_texture_products(package, texture_export):
-    metadata, originals = native_texture_source(package, texture_export)
+def bc2_mip0_image(metadata, originals):
+    mip0 = metadata['mips'][0]
+    return Image.frombytes('RGBA', (mip0['width'], mip0['height']), originals[mip0['file']], BC2_DECODER_NAME, *BC2_DECODER_ARGUMENTS)
+
+
+def sky_texture_decoded_image(metadata, originals):
+    if metadata['format']['id'] == DXT3_FORMAT_ID:
+        return bc2_mip0_image(metadata, originals), {}
     try:
         dds_metadata, dds_files = build_texture_dds(metadata, originals)
     except UnsupportedTextureDDS as error:
         raise format_unsupported(metadata['format']['id'], str(error)) from error
-    require_pinned_image_decoder()
     dds = dds_files['texture.dds']
+    return Image.open(io.BytesIO(dds)).convert('RGBA'), {'dds': dds, 'dds.json': json_bytes(dds_metadata)}
+
+
+def sky_texture_products(package, texture_export):
+    metadata, originals = native_texture_source(package, texture_export)
+    require_pinned_image_decoder()
+    image, dds_files = sky_texture_decoded_image(metadata, originals)
     width, height = metadata['mips'][0]['width'], metadata['mips'][0]['height']
-    image = Image.open(io.BytesIO(dds)).convert('RGBA')
     if image.size != (width, height):
         raise FormatError(f'decoded sky texture {texture_export["object"]} is {image.size}, not {width}x{height}')
     buffer = io.BytesIO()
     image.save(buffer, format='PNG', compress_level=9)
     name = sky_texture_file_stem(texture_export['object'])
-    files = {f'{name}.png': buffer.getvalue(), f'{name}.dds': dds, f'{name}.export.bin': originals['native/texture-export.bin'],
-             f'{name}.native.json': json_bytes(metadata), f'{name}.dds.json': json_bytes(dds_metadata)}
+    files = {f'{name}.png': buffer.getvalue(), f'{name}.export.bin': originals['native/texture-export.bin'], f'{name}.native.json': json_bytes(metadata),
+             **{f'{name}.{suffix}': payload for suffix, payload in dds_files.items()}}
     files.update({f'{name}.mip{mip["level"]}.bin': originals[mip['file']] for mip in metadata['mips']})
+    dds_receipt = {'file': f'{name}.dds', 'sha256': sha256_hex(dds_files['dds'])} if dds_files else None
     receipt = {'sourceReference': texture_export['object'], 'width': width, 'height': height, 'format': metadata['format'],
                'source': metadata['source'], 'mips': metadata['mips'], 'png': {'file': f'{name}.png', 'sha256': sha256_hex(files[f'{name}.png'])},
-               'dds': {'file': f'{name}.dds', 'sha256': sha256_hex(dds)}, 'decodedRgbaSha256': sha256_hex(image.tobytes()),
+               'dds': dds_receipt, 'decodedRgbaSha256': sha256_hex(image.tobytes()),
                'decoder': {'pillow': PIL.__version__, 'ddsPluginSha256': DDS_PLUGIN_SHA256, 'imagingBinarySha256': IMAGING_BINARY_SHA256}}
     return receipt, files
 

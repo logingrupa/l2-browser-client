@@ -1,10 +1,13 @@
 import hashlib
+import io
 import json
 from pathlib import Path
 import struct
 import sys
 import unittest
 from unittest.mock import patch
+
+from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
@@ -28,6 +31,8 @@ TEXTURE_PROPERTY_NAMES = ['Format', 'USize', 'VSize']
 BYTE_PROPERTY_KIND = 1
 INTEGER_PROPERTY_KIND = 2
 DXT1_FORMAT = 3
+DXT3_FORMAT = 7
+DDS_HEADER_BYTES = 128
 UNREVIEWED_FORMAT = 4
 DXT1_BLOCK = bytes(range(8))
 COMPLETE_MIPS = ((2, 2, (1, 1)), (1, 1, (0, 0)))
@@ -49,11 +54,11 @@ def properties_only_texture_body(format_id):
     return lambda offset, names: texture_properties(names, format_id, 2, 2)
 
 
-def texture_118_body(mips, format_id=DXT1_FORMAT, dimensions=(2, 2), lazy_array_end_shift=0, trailing=b''):
+def texture_118_body(mips, format_id=DXT1_FORMAT, dimensions=(2, 2), lazy_array_end_shift=0, trailing=b'', block=DXT1_BLOCK):
     def body(offset, names):
         record = texture_properties(names, format_id, *dimensions) + compact(len(mips))
         for width, height, bits in mips:
-            payload, size = DXT1_BLOCK, compact(len(DXT1_BLOCK))
+            payload, size = block, compact(len(block))
             payload_end = offset + len(record) + 4 + len(size) + len(payload)
             record += struct.pack('<i', payload_end + lazy_array_end_shift) + size + payload + struct.pack('<ii', width, height) + bytes(bits)
         return record + trailing
@@ -62,6 +67,14 @@ def texture_118_body(mips, format_id=DXT1_FORMAT, dimensions=(2, 2), lazy_array_
 
 def package_118_bytes(**texture_options):
     return texture_package_bytes(PACKAGE_118_VERSION, PACKAGE_118_LICENSEE, texture_118_body(COMPLETE_MIPS, **texture_options))
+
+
+def dxt3_dds_of_pixels(pixels):
+    image = Image.new('RGBA', (4, 4))
+    image.putdata(pixels)
+    buffer = io.BytesIO()
+    image.save(buffer, format='DDS', pixel_format='DXT3')
+    return buffer.getvalue()
 
 
 def texture_118_source(data):
@@ -131,6 +144,23 @@ class SkyTexture118Tests(unittest.TestCase):
         with self.assertRaises(SkyTextureUnsupported) as caught:
             texture_118_source(package_118_bytes(format_id=UNREVIEWED_FORMAT))
         self.assertEqual(caught.exception.reason, f'sky-texture-format-unsupported:{UNREVIEWED_FORMAT}')
+
+
+class SkyTextureBc2Tests(unittest.TestCase):
+    def test_a_dxt3_texture_decodes_mip_0_like_the_dds_plugin_and_keeps_no_dds_file(self):
+        dds = dxt3_dds_of_pixels([(index * 16, 255 - index * 16, index * 37 % 256, index * 53 % 256) for index in range(16)])
+        block = dds[DDS_HEADER_BYTES:]
+        data = texture_package_bytes(PACKAGE_118_VERSION, PACKAGE_118_LICENSEE,
+                                     texture_118_body(((4, 4, (2, 2)),), format_id=DXT3_FORMAT, dimensions=(4, 4), block=block))
+        package = read_unreal_package(data, SKY_PACKAGE_FILENAME)
+        products, gap_reasons = sky_texture_products_by_node(package, read_material_graph(package, package.exports[0]))
+        receipt, files = products['Sky_T.Haze']
+        self.assertEqual(gap_reasons, [])
+        self.assertEqual((receipt['format']['name'], receipt['dds']), ('DXT3', None))
+        self.assertEqual(sorted(files), ['Haze.export.bin', 'Haze.mip0.bin', 'Haze.native.json', 'Haze.png'])
+        reference = Image.open(io.BytesIO(dds)).convert('RGBA')
+        self.assertEqual(Image.open(io.BytesIO(files['Haze.png'])).convert('RGBA').tobytes(), reference.tobytes())
+        self.assertEqual(receipt['decodedRgbaSha256'], hashlib.sha256(reference.tobytes()).hexdigest())
 
 
 class SharedPinnedImageDecoderTests(unittest.TestCase):
