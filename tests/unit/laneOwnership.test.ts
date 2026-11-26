@@ -77,7 +77,7 @@ function nativeStoreWriterScriptPaths(): string[] {
 function decisionIdentifiersDefinedInProject(): string[] {
   return readFileSync(".planning/PROJECT.md", "utf8")
     .split(/\r?\n/)
-    .map((line) => /^- (DEC-[A-Z]+-\d+)\b/.exec(line)?.[1])
+    .map((line) => /^- (DEC-[A-Z]+(?:-[A-Z]+)*-\d+)\b/.exec(line)?.[1])
     .filter((identifier): identifier is string => identifier !== undefined);
 }
 
@@ -260,7 +260,7 @@ describe("shared process files", () => {
   });
 
   it("has one dated DECISIONS.md line per unique decision ID pointing at PROJECT.md, for every decision PROJECT.md defines", () => {
-    const decisionLinePattern = /^- \d{4}-\d{2}-\d{2} (DEC-[A-Z]+-\d+): .+ Full text: \.planning\/PROJECT\.md$/;
+    const decisionLinePattern = /^- \d{4}-\d{2}-\d{2} (DEC-[A-Z]+(?:-[A-Z]+)*-\d+):.+ Full text: \.planning\/PROJECT\.md$/;
     const decisionIdentifiers = bulletLinesOf("DECISIONS.md").map((line) => {
       const match = decisionLinePattern.exec(line);
       expect(match, line).not.toBeNull();
