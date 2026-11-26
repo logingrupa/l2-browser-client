@@ -91,10 +91,26 @@ const fogConstantRows = {
   keepMinFrameRate: {
     id: "fog.keep-min-frame-rate",
     value: false,
-    provenance: `${fogSelectionAnswer} Q4, fog-slots.json 7ae341d8: GL2KeepMinFrameRate (Option.ini [Video] IsKeepMinFrameRate, the Lower Detail box) forces Env.int slot 1 in UEngine::Init 0x1057a1a1 and NWindow 0x10147060 whatever the TerrainCR; the stock Option.ini d82601ed sets IsKeepMinFrameRate=False. The L2FogInfo FogRange selectors 0x10443580 and 0x10443650 read only GL2TerrainCR [0x11d8db78] in the same bins (FogRange1 +0x3c4 below 5 through FogRange5 +0x3e4 from 8; fog-draw-scope-rm4 local-actor-0x10443580.c, thresholds 5, 6 and 8 float32 and 5, 6, 7 and 8 float64 at 0x1089139c..0x10891830), so Lower Detail leaves the actor range on the TerrainCR slot`,
+    provenance: `${fogSelectionAnswer} Q4, fog-slots.json 7ae341d8: GL2KeepMinFrameRate (Option.ini [Video] IsKeepMinFrameRate, the Lower Detail box) forces Env.int slot 1 in UEngine::Init 0x1057a1a1 and NWindow 0x10147060 whatever the TerrainCR; the stock Option.ini d82601ed sets IsKeepMinFrameRate=False. The L2FogInfo FogRange selectors 0x10443580 and 0x10443650 read only GL2TerrainCR [0x11d8db78] in the same bins (FogRange1 +0x3c4 below 5 through FogRange5 +0x3e4 from 8; fog-draw-scope-rm4 local-actor-0x10443580.c, thresholds 5, 6 and 8 float32 and 5, 6, 7 and 8 float64 at 0x1089139c..0x10891830). ${fogScopeAnswer} cr-runtime-writer and fog-slots.json keepMinFrameRateDifference: UGameEngine::ModifyGlobalClippingRange 0x10589df0 stores GL2TerrainCR = 4.0f (0x1089f98c) while GL2KeepMinFrameRate != 0 (fog.keep-min-frame-rate-terrain-clip-range), so under Lower Detail the actors blend FogRange1 once the tick runs (fog.net-login)`,
     status: "confirmed-interlude",
-    interludeEvidence: "Engine.dll UEngine::Init 0x1057a1a1, NWindow.dll 0x10147060",
+    interludeEvidence: "Engine.dll UEngine::Init 0x1057a1a1, ModifyGlobalClippingRange 0x10589df0, NWindow.dll 0x10147060",
     runtimeDefault: false,
+  },
+  keepMinFrameRateTerrainClipRange: {
+    id: "fog.keep-min-frame-rate-terrain-clip-range",
+    value: 4,
+    provenance: `${fogScopeAnswer} cr-runtime-writer: ModifyGlobalClippingRange 0x10589df0 writes GL2TerrainCR = 4.0f from 0x1089f98c when GL2KeepMinFrameRate != 0, else restores GL2OriginTerrainCR unscaled. assumption: it first stores 8.0f (0x1089183c) when the LineagePlayerController +0x9b4 bit 0 camera flag is set; the client has no such controller, so the flag is taken as clear`,
+    status: "confirmed-interlude",
+    interludeEvidence: "Engine.dll ModifyGlobalClippingRange 0x10589df0, float32 4.0 at 0x1089f98c",
+    runtimeDefault: 4,
+  },
+  netLogin: {
+    id: "fog.net-login",
+    value: true,
+    provenance: `${fogScopeAnswer} cr-update-call: UGameEngine::Tick 0x10597290 calls ModifyGlobalClippingRange (0x1059743c) only while GIsL2NetLogin is nonzero. ${fogSelectionAnswer} db25.json fa3bf771: the stock archive l2.ini sets IsL2NetLogin=True and live-archive.json reads GIsL2NetLogin 1; the 20_20 and 20_21 world captures read 0 only because their offline URL keys clear it, and network-authenticated play was not sampled`,
+    status: "confirmed-interlude",
+    interludeEvidence: "Engine.dll UGameEngine::Tick 0x10597290 call 0x1059743c; archive l2.ini IsL2NetLogin=True",
+    runtimeDefault: true,
   },
   entryMapMode: {
     id: "fog.entry-map-mode",

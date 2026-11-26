@@ -35,6 +35,12 @@ export interface EnvironmentFogPresetRange {
   readonly endSourceUnits: number;
 }
 
+export interface ClippingRangeSettings {
+  readonly terrainClipRange: number;
+  readonly keepMinFrameRate: boolean;
+  readonly netLogin: boolean;
+}
+
 export const FOG_DISABLED: FogState = { enabled: false, source: "none", colour: [0, 0, 0], startSourceUnits: 0, endSourceUnits: 0 };
 export const FOG_UNRESOLVED: FogState = { ...FOG_DISABLED, source: "unresolved" };
 export const FOG_ZONE_WITHOUT_FOG: FogState = { ...FOG_DISABLED, source: "zone-without-fog" };
@@ -50,6 +56,14 @@ export function terrainClipRangeFogSlot(terrainClipRange: number): number {
 
 export function environmentFogPresetSlot(terrainClipRange: number, keepMinFrameRate: boolean): number {
   return keepMinFrameRate ? keepMinFrameRateSlot : terrainClipRangeFogSlot(terrainClipRange);
+}
+
+export function liveTerrainClipRange(settings: ClippingRangeSettings): number {
+  return settings.netLogin && settings.keepMinFrameRate ? FOG_CONSTANTS.keepMinFrameRateTerrainClipRange.runtimeDefault : settings.terrainClipRange;
+}
+
+export function fogInfoRangeSlot(settings: ClippingRangeSettings): number {
+  return terrainClipRangeFogSlot(liveTerrainClipRange(settings));
 }
 
 export function nativeFogInfoDistance(referencePosition: FogSourcePosition, fogInfoPosition: FogSourcePosition): number {

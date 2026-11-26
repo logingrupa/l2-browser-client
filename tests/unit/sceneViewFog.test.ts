@@ -115,7 +115,7 @@ describe("one scene view fog per scene", () => {
     expect(scene.onBeforeRenderObservable.observers.length).toBe(observersBefore);
   });
 
-  it("picks the Env.int fog preset by TerrainCR and Lower Detail as DB-25 Q4 replays: CR 6 slot 3, stock CR 8 slot 5, Lower Detail slot 1, and the actor FogRange by TerrainCR alone", () => {
+  it("picks the Env.int fog preset by TerrainCR and Lower Detail as DB-25 Q4 replays: CR 6 slot 3, stock CR 8 slot 5, Lower Detail slot 1, and the actor FogRange by the live GL2TerrainCR", () => {
     expect(db25.fogSlots.map(slot => slot.name)).toEqual(["terrainCR_6_normal", "terrainCR_8_normal", "terrainCR_8_keepMinFrameRate_1"]);
     for (const slot of db25.fogSlots) {
       const { viewFog } = viewFogOn({ ...nativeViewFogSettings, terrainClipRange: slot.terrainClipRange, keepMinFrameRate: slot.keepMinFrameRate });
@@ -123,8 +123,9 @@ describe("one scene view fog per scene", () => {
       expect(viewFog.inspection().fogTransition.state).toMatchObject({ targetStart: slot.startSourceUnits, targetEnd: slot.endSourceUnits });
     }
     expect(db25.fogSlots.map(slot => viewFogOn({ ...nativeViewFogSettings, terrainClipRange: slot.terrainClipRange, keepMinFrameRate: slot.keepMinFrameRate })
-      .viewFog.inspection().settings.fogInfoRangeSlot)).toEqual([2, 4, 4]);
-    expect([FOG_CONSTANTS.terrainClipRange.runtimeDefault, FOG_CONSTANTS.keepMinFrameRate.runtimeDefault]).toEqual([8, false]);
+      .viewFog.inspection().settings.fogInfoRangeSlot)).toEqual([2, 4, 0]);
+    expect(viewFogOn({ ...nativeViewFogSettings, keepMinFrameRate: true, netLogin: false }).viewFog.inspection().settings.fogInfoRangeSlot).toBe(4);
+    expect([FOG_CONSTANTS.terrainClipRange.runtimeDefault, FOG_CONSTANTS.keepMinFrameRate.runtimeDefault, FOG_CONSTANTS.netLogin.runtimeDefault]).toEqual([8, false, true]);
   });
 
   it("bypasses the empty-list manager updates while the entry map flag 0x10c51050 is set, which the world captures read as 0 (DB-25 Q5)", () => {

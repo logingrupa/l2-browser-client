@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ENVIRONMENT_ENGINE_CONSTANTS } from "../../src/environment/model/nativeEnvironmentEngineConstants";
 import { FOG_CONSTANTS } from "../../src/materials/ue2/model/constants/fogConstants";
-import { environmentFogPresetRange, environmentFogPresetSlot, fogInfoWeight, nativeFogInfoDistance, terrainClipRangeFogSlot } from "../../src/materials/ue2/model/fog";
+import { environmentFogPresetRange, environmentFogPresetSlot, fogInfoRangeSlot, fogInfoWeight, liveTerrainClipRange, nativeFogInfoDistance, terrainClipRangeFogSlot } from "../../src/materials/ue2/model/fog";
 import { createLocalFogListEvaluator } from "../../src/scene/world/viewFogLocalList";
 import { decodeFogInfos } from "../../src/scene/world/lighting/tileFogInfoRecords";
 import { writeFogInfoColourAtHour, type FogInfoColourKey, type L2FogInfoRecord } from "../../src/shared/fogInfoHourlyColours";
@@ -68,7 +68,8 @@ function fogInfoColourAtHour(colours: readonly FogInfoColourKey[], hour: number)
 function listOf(fogInfos: readonly L2FogInfoRecord[], hour: number, terrainClipRange: number, referencePosition: ReturnType<typeof atDistance>,
   keepMinFrameRate = false): ListedFogInfos {
   const preset = environmentFogPresetRange(convertedEnvironmentFogRanges(), environmentFogPresetSlot(terrainClipRange, keepMinFrameRate));
-  const result = createLocalFogListEvaluator(fogInfos).evaluate(referencePosition, hour, { preset, fogInfoRangeSlot: terrainClipRangeFogSlot(terrainClipRange) });
+  const result = createLocalFogListEvaluator(fogInfos).evaluate(referencePosition, hour,
+    { preset, fogInfoRangeSlot: fogInfoRangeSlot({ terrainClipRange, keepMinFrameRate, netLogin: FOG_CONSTANTS.netLogin.runtimeDefault }) });
   return { retained: result.retained.map(entry => ({ fogInfo: entry.fogInfo, weight: entry.weight })), colourBytes: [result.colourBgra[2], result.colourBgra[1], result.colourBgra[0]],
     startSourceUnits: result.startSourceUnits, endSourceUnits: result.endSourceUnits, orderCanChangeResult: result.orderCanChangeResult };
 }
@@ -87,12 +88,19 @@ describe("L2FogInfo selection by the Q12 answer", () => {
     expect(environmentFogPresetRange(convertedEnvironmentFogRanges(), environmentFogPresetSlot(8, false))).toMatchObject({ startSourceUnits: 4 * 2048, endSourceUnits: 10 * 2048 });
   });
 
-  it("blends each L2FogInfo toward the FogRange its TerrainCR selects, also under Lower Detail, which only moves the Env.int baseline to slot 1", () => {
+  it("blends each L2FogInfo toward the FogRange of the live GL2TerrainCR, which Lower Detail holds at 4 once the net login tick runs, so it takes FogRange1", () => {
     expect([4.999, 5, 6, 7, 8, 12].map(terrainClipRangeFogSlot)).toEqual([0, 1, 2, 3, 4, 4]);
     expect(FOG_CONSTANTS.keepMinFrameRate.provenance).toMatch(/0x10443580 and 0x10443650 read only GL2TerrainCR/);
+    expect(FOG_CONSTANTS.keepMinFrameRateTerrainClipRange).toMatchObject({ value: 4, status: "confirmed-interlude" });
+    expect(FOG_CONSTANTS.keepMinFrameRateTerrainClipRange.provenance).toMatch(/0x10589df0 writes GL2TerrainCR = 4\.0f from 0x1089f98c/);
+    expect(FOG_CONSTANTS.netLogin.provenance).toMatch(/0x10597290 calls ModifyGlobalClippingRange \(0x1059743c\) only while GIsL2NetLogin is nonzero/);
+    expect([{ terrainClipRange: 8, keepMinFrameRate: true, netLogin: true }, { terrainClipRange: 6, keepMinFrameRate: true, netLogin: true },
+      { terrainClipRange: 8, keepMinFrameRate: false, netLogin: true }, { terrainClipRange: 8, keepMinFrameRate: true, netLogin: false },
+      { terrainClipRange: 6, keepMinFrameRate: true, netLogin: false }].map(liveTerrainClipRange)).toEqual([4, 4, 8, 8, 6]);
     const insideMin = atDistance(1000);
-    expect(listOf([fogInfo], 12, 8, insideMin, true)).toMatchObject({ retained: [{ fogInfo, weight: 1 }], startSourceUnits: 0, endSourceUnits: 10000 });
-    expect(listOf([fogInfo], 12, 6, insideMin, true)).toMatchObject({ startSourceUnits: 0, endSourceUnits: 6000 });
+    expect(listOf([fogInfo], 12, 8, insideMin)).toMatchObject({ retained: [{ fogInfo, weight: 1 }], startSourceUnits: 0, endSourceUnits: 10000 });
+    expect(listOf([fogInfo], 12, 8, insideMin, true)).toMatchObject({ retained: [{ fogInfo, weight: 1 }], startSourceUnits: 0, endSourceUnits: 2000 });
+    expect(listOf([fogInfo], 12, 6, insideMin, true)).toMatchObject({ startSourceUnits: 0, endSourceUnits: 2000 });
   });
 
   it("takes the fog colour of the first hour pair that holds the hour, both ends inclusive, wraps the last pair past 24 and is black without a match", () => {

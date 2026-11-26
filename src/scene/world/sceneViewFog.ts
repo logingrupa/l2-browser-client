@@ -1,7 +1,7 @@
 import type { Observer } from "@babylonjs/core/Misc/observable";
 import type { Scene } from "@babylonjs/core/scene";
 import { FOG_CONSTANTS } from "../../materials/ue2/model/constants/fogConstants";
-import { environmentFogPresetRange, environmentFogPresetSlot, terrainClipRangeFogSlot, type FogState } from "../../materials/ue2/model/fog";
+import { environmentFogPresetRange, environmentFogPresetSlot, fogInfoRangeSlot, type ClippingRangeSettings, type FogState } from "../../materials/ue2/model/fog";
 import { createSceneScopedContext } from "../sceneScopedContext";
 import { createCameraEnvironmentEvaluator, type CameraEnvironment, type CameraEnvironmentFrameSources, type ViewFogSettings } from "./cameraEnvironment";
 import { createCameraFogTransition, type CameraFogTransitionInspection } from "./cameraFogTransition";
@@ -10,9 +10,7 @@ import { buildViewFogScene, type ViewClearColour, type ViewFogListedActor, type 
 import type { RunningWorldTimeOfDay } from "./worldTimeOfDay";
 import { writeWorldPositionAsSource, type MutableSourcePosition } from "../../world/sourceFrame";
 
-export interface ViewFogNativeSettings {
-  readonly terrainClipRange: number;
-  readonly keepMinFrameRate: boolean;
+export interface ViewFogNativeSettings extends ClippingRangeSettings {
   readonly entryMapMode: number;
   readonly viewportFogFlag: boolean;
 }
@@ -38,7 +36,7 @@ export interface SceneViewFog {
 }
 
 export const nativeViewFogSettings: ViewFogNativeSettings = {
-  terrainClipRange: FOG_CONSTANTS.terrainClipRange.runtimeDefault, keepMinFrameRate: FOG_CONSTANTS.keepMinFrameRate.runtimeDefault,
+  terrainClipRange: FOG_CONSTANTS.terrainClipRange.runtimeDefault, keepMinFrameRate: FOG_CONSTANTS.keepMinFrameRate.runtimeDefault, netLogin: FOG_CONSTANTS.netLogin.runtimeDefault,
   entryMapMode: FOG_CONSTANTS.entryMapMode.runtimeDefault, viewportFogFlag: FOG_CONSTANTS.viewportActorEnableFlag.runtimeDefault,
 };
 
@@ -60,7 +58,7 @@ function inspectionCopy(environment: CameraEnvironment): CameraEnvironment {
 export function createSceneViewFog(scene: Scene, timeOfDay: RunningWorldTimeOfDay, referencePawn: FogReferencePawn,
   nativeSettings: ViewFogNativeSettings = nativeViewFogSettings): SceneViewFog {
   const preset = environmentFogPresetRange(timeOfDay.fogRanges, environmentFogPresetSlot(nativeSettings.terrainClipRange, nativeSettings.keepMinFrameRate));
-  const settings: ViewFogSettings = { preset, fogInfoRangeSlot: terrainClipRangeFogSlot(nativeSettings.terrainClipRange), entryMapMode: nativeSettings.entryMapMode,
+  const settings: ViewFogSettings = { preset, fogInfoRangeSlot: fogInfoRangeSlot(nativeSettings), entryMapMode: nativeSettings.entryMapMode,
     viewportFogFlag: nativeSettings.viewportFogFlag };
   const transition = createCameraFogTransition(preset, timeOfDay.fogSpeedSeconds);
   const evaluator = createCameraEnvironmentEvaluator(transition, settings);
