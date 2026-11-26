@@ -4,6 +4,7 @@ const dayNightReport = "DB-4 report day-night-cycle.json fe5de165, claim audit v
 const engineConstant = (virtualAddress: string, byteOffset: number) =>
   `${dayNightReport}; Engine.dll 4dd2f63c constant ${virtualAddress} (file offset ${byteOffset}, day-night-work/constants.json)`;
 const transitionReport = "DB-10 environment-transition-sun-moon.json da75b320, claim audit environment-transition-db10-verify/claim-audit/claim-audit.json 6813273d";
+const celestialBillboardReport = "DB-30 celestial-billboards-db30/db30.json 69f6e03a (manifest 04049f05)";
 const precisionNote = "x87 runs at the CRT default 53-bit precision because D3DDrv.dll 05622dde creates the device with D3DCREATE_FPU_PRESERVE (or 2 at 0x1001DC26), so JavaScript doubles match the x87 intermediates and Math.fround marks each float32 store";
 
 export const ENVIRONMENT_ENGINE_CONSTANTS = {
@@ -39,6 +40,8 @@ export const ENVIRONMENT_ENGINE_CONSTANTS = {
     `${engineConstant("0x10891850", 5835856)} 5.0, ${engineConstant("0x10854ba0", 5586848)} 6.0, ${engineConstant("0x108ac9b0", 5946800)} pi/18, ${engineConstant("0x10854b80", 5586816)} pi/2, fld1 at 0x10514475, ${engineConstant("0x108ac9ac", 5946796)} -pi float32; GetSunModifierInfo 0x10514420`),
   moonTheta: confirmedInterludeConstantRow("environment.moon-theta", { hiddenStart: 7, hiddenEnd: 23, origin: 0, radiansPerHour: 0.5235987755982988, quarterTurn: 1.5707963267948966, belowHorizon: -3.1415927410125732 },
     `${engineConstant("0x10891840", 5835840)} 7.0, ${engineConstant("0x108ac9cc", 5946828)} 23.0 float32, ${engineConstant("0x10854b60", 5586784)} 0.0, ${engineConstant("0x1089fe10", 5894672)} pi/6, pi/2 at 0x10854b80, -pi at 0x108ac9ac; GetMoonModifierInfo 0x105144e0 sends h == 23 to the formula; ${transitionReport} claim C-angles: fcom 7.0 then 23.0f with test 0x41/jnp keeps -pi only for [7,23) and gives theta 10.471975326538086 at h = 23, correcting the DB-4 inclusive upper bound`),
+  celestialDrawScale: confirmedInterludeConstantRow("environment.celestial-draw-scale", { sunFactor: 8, sunNightSampleHour: 6, moonDaySampleHour: 0 },
+    `${celestialBillboardReport} sun.extent.tick and moon.extent.tick: claim sun-scale-eight ANSun::Tick 0x105d7706 fmul qword [0x10891830] (bytes dc0d30188910), the double 8.0 at ${engineConstant("0x10891830", 5835824)} that day-part-bounds reads as the day start, before the float32 store to DrawScale +0x27c at 0x105d79da; claim sun-tick-scale 0x105d7681 fld dword [0x10854bb0] (bytes d905b04b8510) resamples GetSunScale (vtable +0xec) at 6.0 in day part 3 over the float32 manager hour sample; claim moon-scale-zero ANMoon::Tick 0x105d7c6c fldz resamples GetMoonScale (vtable +0xf0) at 0.0 outside day part 3; both locals start at fld1 (0x105d7604, 0x105d7bef) and keep their value when the getter writes nothing`),
   hsvBrightness: confirmedInterludeConstantRow("environment.hsv-brightness", { scale: 1.399999976158142, numerator: 0.699999988079071, bias: 0.009999999776482582 },
     `${engineConstant("0x108d9120", 6128928)}, ${engineConstant("0x108bc680", 6011520)} and ${engineConstant("0x108b57f0", 5983216)}; FGetHSV 0x1073e690`),
   byteMaximum: confirmedInterludeConstantRow("environment.byte-maximum", 255,

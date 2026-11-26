@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { celestialTiltedVector } from "../../src/environment/model/celestialTiltedVector";
 import { moonAngles, sunAngles } from "../../src/environment/model/nativeSunMoonDirection";
+import { float32NormalizeVector } from "../../src/shared/math/vector3";
+import { celestialFixturesOf, readEnvironmentTransitionDb10Fixtures } from "../support/environmentTransitionDb10Fixtures";
+import { float32Hex } from "../support/movableSunFixtures";
 
 const radiansPerSunHour = 0.17453292519943295;
 const radiansPerMoonHour = 0.5235987755982988;
@@ -30,4 +34,26 @@ describe("GetMoonModifierInfo 0x105144e0", () => {
   it.each([0, 6.5, 23.5])("uses h * pi / 6 - pi / 2 at hour %s", hour => {
     expect(moonAngles(hour, 180).theta).toBe(Math.fround(Math.fround(hour) * radiansPerMoonHour - quarterTurn));
   });
+});
+
+const celestialInputs = readEnvironmentTransitionDb10Fixtures().celestial.inputs;
+
+describe("GetMoonModifierInfo 0x105144e0 against the 5 DB-10 native boundary fixtures", () => {
+  it.each(celestialFixturesOf("GetMoonModifierInfo").map(fixture => [fixture.hour, fixture] as const))("gives theta and phi word for word at hour %s", (_hour, fixture) => {
+    const angles = moonAngles(fixture.hour, celestialInputs.phiDegrees);
+    expect(float32Hex([angles.theta, angles.phi])).toBe(float32Hex([fixture.thetaRadians, fixture.phiRadians]));
+  });
+});
+
+describe("direction helper 0x10514560 against the 8 DB-10 GetSunLightDirection fixtures", () => {
+  const sunHoursFromDb4Helper = { start: 6, end: 24 };
+
+  it.each(celestialFixturesOf("GetSunLightDirection").map(fixture => [fixture.hour, fixture.slopeFlipGlobal, fixture] as const))(
+    "is the outward unit tilted vector of the body the helper picks at hour %s with slope flip %s", (hour, slopeFlipGlobal, fixture) => {
+      const angles = sunHoursFromDb4Helper.start <= hour && hour < sunHoursFromDb4Helper.end
+        ? sunAngles(hour, celestialInputs.phiDegrees) : moonAngles(hour, celestialInputs.phiDegrees);
+      const direction = float32NormalizeVector(celestialTiltedVector({ angles, radius: 1, slopeDegrees: celestialInputs.slopeDegrees,
+        slopeSignFlipped: slopeFlipGlobal === 1 }));
+      expect(float32Hex([direction.x, direction.y, direction.z])).toBe(float32Hex(fixture.direction));
+    });
 });

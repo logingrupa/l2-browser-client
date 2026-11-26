@@ -1,0 +1,695 @@
+{
+ "schemaVersion": 1,
+ "kind": "celestial-billboards-db30-fixtures",
+ "source": {
+  "report": {
+   "file": "rea-in/20261113-roadmap/celestial-billboards-db30/db30.json",
+   "sha256": "69f6e03afea48ffe4f7afacd7ab67611b6b859c3449d75537c68eff6c4d9329c"
+  },
+  "manifest": {
+   "file": "rea-in/20261113-roadmap/celestial-billboards-db30/manifest.json",
+   "sha256": "04049f05a4d6cb6344f2d5b63ad29439f75ca0b4f01717d51aacf6a7b3317fea"
+  }
+ },
+ "actorInputs": {
+  "phiDegrees": 180,
+  "slopeDegrees": 30,
+  "slopeSignFlipped": false,
+  "sunScale": 1.0,
+  "moonScale": 1.0,
+  "drawScale": 1.0,
+  "drawScale3D": [1.0, 1.0, 1.0],
+  "sizingTexture": "Engine.S_Actor",
+  "sizingTextureUSize": 32
+ },
+ "sharedSkyZone": {
+  "source": {
+   "file": "rea-in/20261113-roadmap/shared-sky-selection-db32/db32.json",
+   "sha256": "b950cb43f8970c2e0c9ce111b231b00e97ae8e360f3807fe32cb9728a321d51e"
+  },
+  "manifest": {
+   "file": "rea-in/20261113-roadmap/shared-sky-selection-db32/manifest.json",
+   "sha256": "afac15d74c2d936f05e009293ba866fd67dd7146b650b231d1db2edce8161089"
+  },
+  "zoneName": "skylevel.SkyZoneInfo0",
+  "tickOrder": [
+   "skylevel.NSun0",
+   "skylevel.NMoon4",
+   "skylevel.NMoon1",
+   "skylevel.NMoon2",
+   "skylevel.NMoon0",
+   "skylevel.NMoon3"
+  ],
+  "locationWords": [
+   "0x43a25780",
+   "0x48811e6b",
+   "0x46bfb010"
+  ],
+  "location": [324.68359375, 264435.34375, 24536.03125],
+  "hourSource": "actor.XLevel (+0xe4) -> level.Engine (+0x74) -> UL2NEnvManager (+0x6c) -> NTime double (+0x134), narrowed to binary32 for the modifier/scale sample; day part can override the scale sampling hour. UGameEngine updates the manager once before level dispatch. Its active world clock uses elapsed high-resolution seconds and TimeRatio. ULevel.TimeSeconds is independent."
+ },
+ "fixtures": [
+  {
+   "actor": "skylevel.NSun0",
+   "hour": 0.0,
+   "dayPart": 3,
+   "envTypesAt1e4_1e5": [0, 0],
+   "actorEnvType": 0,
+   "transitionHours": [0, 0],
+   "activeEnvironmentTypes": [0, 0],
+   "camera": {
+    "axis1a0": [1, 0, 0],
+    "axis1ac": [0, 1, 0],
+    "space": "shared sky scene basis",
+    "origin": [324.68359375, 264435.34375, 24536.03125]
+   },
+   "actorCenter": [-25.31640625, 264435.34375, 24536.03125],
+   "tickDrawScale": 16.0,
+   "drawScale3D": [1, 1, 1],
+   "vertices": [
+    {
+     "xyz": [-281.31640625, 264691.34375, 24536.03125],
+     "uv": [0.0, 0.0],
+     "diffuseARGB": "0xff000000"
+    },
+    {
+     "xyz": [230.68359375, 264691.34375, 24536.03125],
+     "uv": [1.0, 0.0],
+     "diffuseARGB": "0xff000000"
+    },
+    {
+     "xyz": [230.68359375, 264179.34375, 24536.03125],
+     "uv": [1.0, 1.0],
+     "diffuseARGB": "0xff000000"
+    },
+    {
+     "xyz": [-281.31640625, 264179.34375, 24536.03125],
+     "uv": [0.0, 1.0],
+     "diffuseARGB": "0xff000000"
+    }
+   ],
+   "modifierARGB": null,
+   "stream96Hex": "80a88cc36b3e814810b0bf46000000ff000000000000000000af66436b3e814810b0bf46000000ff0000803f0000000000af66436bfe804810b0bf46000000ff0000803f0000803f80a88cc36bfe804810b0bf46000000ff000000000000803f",
+   "drawArguments": [2, 17, 2, 4294967295, 4294967295],
+   "lightingArgs": [0, 1, 0, 0, 0, 0, 0, 0, 0],
+   "materialBound": "UFinalBlend",
+   "finalBlend": {
+    "mode": 6,
+    "lowFlags": 10
+   },
+   "riCalls": [
+    "0xa8",
+    "0x40",
+    "0x24",
+    "0x44",
+    "0xac",
+    "0xb4"
+   ],
+   "skin": "L2_Skies.FlareSet.Sun01",
+   "radius": 350.0,
+   "expectedColourRGBA": [0, 0, 0, 255]
+  },
+  {
+   "actor": "skylevel.NSun0",
+   "hour": 6.0,
+   "dayPart": 0,
+   "envTypesAt1e4_1e5": [0, 0],
+   "actorEnvType": 0,
+   "transitionHours": [0, 0],
+   "activeEnvironmentTypes": [0, 0],
+   "camera": {
+    "axis1a0": [0, 1, 0],
+    "axis1ac": [0, 0, 1],
+    "space": "shared sky scene basis",
+    "origin": [324.68359375, 264435.34375, 24536.03125]
+   },
+   "actorCenter": [674.68359375, 264435.34375, 24536.03125],
+   "tickDrawScale": 16.0,
+   "drawScale3D": [1, 1, 1],
+   "vertices": [
+    {
+     "xyz": [674.68359375, 264179.34375, 24792.03125],
+     "uv": [0.0, 0.0],
+     "diffuseARGB": "0xffff7a17"
+    },
+    {
+     "xyz": [674.68359375, 264691.34375, 24792.03125],
+     "uv": [1.0, 0.0],
+     "diffuseARGB": "0xffff7a17"
+    },
+    {
+     "xyz": [674.68359375, 264691.34375, 24280.03125],
+     "uv": [1.0, 1.0],
+     "diffuseARGB": "0xffff7a17"
+    },
+    {
+     "xyz": [674.68359375, 264179.34375, 24280.03125],
+     "uv": [0.0, 1.0],
+     "diffuseARGB": "0xffff7a17"
+    }
+   ],
+   "modifierARGB": null,
+   "stream96Hex": "c0ab28446bfe804810b0c146177affff0000000000000000c0ab28446b3e814810b0c146177affff0000803f00000000c0ab28446b3e814810b0bd46177affff0000803f0000803fc0ab28446bfe804810b0bd46177affff000000000000803f",
+   "drawArguments": [2, 17, 2, 4294967295, 4294967295],
+   "lightingArgs": [0, 1, 0, 0, 0, 0, 0, 0, 0],
+   "materialBound": "UFinalBlend",
+   "finalBlend": {
+    "mode": 6,
+    "lowFlags": 10
+   },
+   "riCalls": [
+    "0xa8",
+    "0x40",
+    "0x24",
+    "0x44",
+    "0xac",
+    "0xb4"
+   ],
+   "skin": "L2_Skies.FlareSet.Sun01",
+   "radius": 350.0,
+   "expectedColourRGBA": [255, 122, 23, 255]
+  },
+  {
+   "actor": "skylevel.NSun0",
+   "hour": 12.0,
+   "dayPart": 1,
+   "envTypesAt1e4_1e5": [0, 0],
+   "actorEnvType": 0,
+   "transitionHours": [0, 0],
+   "activeEnvironmentTypes": [0, 0],
+   "camera": {
+    "axis1a0": [0, 0, 1],
+    "axis1ac": [1, 0, 0],
+    "space": "shared sky scene basis",
+    "origin": [324.68359375, 264435.34375, 24536.03125]
+   },
+   "actorCenter": [499.68359375, 264283.8125, 24798.55078125],
+   "tickDrawScale": 2.6285712718963623,
+   "drawScale3D": [1, 1, 1],
+   "vertices": [
+    {
+     "xyz": [541.74072265625, 264283.8125, 24756.494140625],
+     "uv": [0.0, 0.0],
+     "diffuseARGB": "0xffffdb97"
+    },
+    {
+     "xyz": [541.74072265625, 264283.8125, 24840.607421875],
+     "uv": [1.0, 0.0],
+     "diffuseARGB": "0xffffdb97"
+    },
+    {
+     "xyz": [457.62646484375, 264283.8125, 24840.607421875],
+     "uv": [1.0, 1.0],
+     "diffuseARGB": "0xffffdb97"
+    },
+    {
+     "xyz": [457.62646484375, 264283.8125, 24756.494140625],
+     "uv": [0.0, 1.0],
+     "diffuseARGB": "0xffffdb97"
+    }
+   ],
+   "modifierARGB": null,
+   "stream96Hex": "686f07447a0b8148fd68c14697dbffff0000000000000000686f07447a0b81483711c24697dbffff0000803f0000000030d0e4437a0b81483711c24697dbffff0000803f0000803f30d0e4437a0b8148fd68c14697dbffff000000000000803f",
+   "drawArguments": [2, 17, 2, 4294967295, 4294967295],
+   "lightingArgs": [0, 1, 0, 0, 0, 0, 0, 0, 0],
+   "materialBound": "UFinalBlend",
+   "finalBlend": {
+    "mode": 6,
+    "lowFlags": 10
+   },
+   "riCalls": [
+    "0xa8",
+    "0x40",
+    "0x24",
+    "0x44",
+    "0xac",
+    "0xb4"
+   ],
+   "skin": "L2_Skies.FlareSet.Sun01",
+   "radius": 350.0,
+   "expectedColourRGBA": [255, 219, 151, 255]
+  },
+  {
+   "actor": "skylevel.NSun0",
+   "hour": 0.5,
+   "dayPart": 3,
+   "envTypesAt1e4_1e5": [0, 0],
+   "actorEnvType": 0,
+   "transitionHours": [0, 0],
+   "activeEnvironmentTypes": [0, 0],
+   "camera": {
+    "axis1a0": [0, -1, 0],
+    "axis1ac": [1, 0, 0],
+    "space": "shared sky scene basis",
+    "origin": [324.68359375, 264435.34375, 24536.03125]
+   },
+   "actorCenter": [-23.98455810546875, 264450.59375, 24509.611328125],
+   "tickDrawScale": 16.0,
+   "drawScale3D": [1, 1, 1],
+   "vertices": [
+    {
+     "xyz": [232.01544189453125, 264706.59375, 24509.611328125],
+     "uv": [0.0, 0.0],
+     "diffuseARGB": "0xffb95c1f"
+    },
+    {
+     "xyz": [232.01544189453125, 264194.59375, 24509.611328125],
+     "uv": [1.0, 0.0],
+     "diffuseARGB": "0xffb95c1f"
+    },
+    {
+     "xyz": [-279.98455810546875, 264194.59375, 24509.611328125],
+     "uv": [1.0, 1.0],
+     "diffuseARGB": "0xffb95c1f"
+    },
+    {
+     "xyz": [-279.98455810546875, 264706.59375, 24509.611328125],
+     "uv": [0.0, 1.0],
+     "diffuseARGB": "0xffb95c1f"
+    }
+   ],
+   "modifierARGB": null,
+   "stream96Hex": "f403684353408148397bbf461f5cb9ff0000000000000000f403684353008148397bbf461f5cb9ff0000803f0000000006fe8bc353008148397bbf461f5cb9ff0000803f0000803f06fe8bc353408148397bbf461f5cb9ff000000000000803f",
+   "drawArguments": [2, 17, 2, 4294967295, 4294967295],
+   "lightingArgs": [0, 1, 0, 0, 0, 0, 0, 0, 0],
+   "materialBound": "UFinalBlend",
+   "finalBlend": {
+    "mode": 6,
+    "lowFlags": 10
+   },
+   "riCalls": [
+    "0xa8",
+    "0x40",
+    "0x24",
+    "0x44",
+    "0xac",
+    "0xb4"
+   ],
+   "skin": "L2_Skies.FlareSet.Sun01",
+   "radius": 350.0,
+   "expectedColourRGBA": [185, 92, 31, 255]
+  },
+  {
+   "actor": "skylevel.NMoon0",
+   "hour": 0.0,
+   "dayPart": 3,
+   "envTypesAt1e4_1e5": [0, 0],
+   "actorEnvType": 0,
+   "transitionHours": [0, 0],
+   "activeEnvironmentTypes": [0, 0],
+   "camera": {
+    "axis1a0": [1, 0, 0],
+    "axis1ac": [0, 1, 0],
+    "space": "shared sky scene basis",
+    "origin": [324.68359375, 264435.34375, 24536.03125]
+   },
+   "actorCenter": [569.68359375, 264435.34375, 24536.03125],
+   "tickDrawScale": 4.5,
+   "drawScale3D": [1, 1, 1],
+   "vertices": [
+    {
+     "xyz": [497.68359375, 264507.34375, 24536.03125],
+     "uv": [0.0, 0.0],
+     "diffuseARGB": "0xffffffff"
+    },
+    {
+     "xyz": [641.68359375, 264507.34375, 24536.03125],
+     "uv": [1.0, 0.0],
+     "diffuseARGB": "0xffffffff"
+    },
+    {
+     "xyz": [641.68359375, 264363.34375, 24536.03125],
+     "uv": [1.0, 1.0],
+     "diffuseARGB": "0xffffffff"
+    },
+    {
+     "xyz": [497.68359375, 264363.34375, 24536.03125],
+     "uv": [0.0, 1.0],
+     "diffuseARGB": "0xffffffff"
+    }
+   ],
+   "modifierARGB": "0xffffffff",
+   "stream96Hex": "80d7f8436b27814810b0bf46ffffffff0000000000000000c06b20446b27814810b0bf46ffffffff0000803f00000000c06b20446b15814810b0bf46ffffffff0000803f0000803f80d7f8436b15814810b0bf46ffffffff000000000000803f",
+   "drawArguments": [2, 17, 2, 4294967295, 4294967295],
+   "lightingArgs": [0, 1, 0, 0, 0, 0, 0, 0, 0],
+   "materialBound": "UColorModifier",
+   "finalBlend": {
+    "mode": 6,
+    "lowFlags": 14
+   },
+   "riCalls": [
+    "0xa8",
+    "0x40",
+    "0x24",
+    "0x44",
+    "0xac",
+    "0xb4"
+   ],
+   "skin": "L2_Skies.moon.Default_Moon",
+   "radius": 245.0,
+   "expectedColourRGBA": [255, 255, 255, 255]
+  },
+  {
+   "actor": "skylevel.NMoon0",
+   "hour": 2.0,
+   "dayPart": 3,
+   "envTypesAt1e4_1e5": [0, 1],
+   "actorEnvType": 0,
+   "transitionHours": [1, 5],
+   "activeEnvironmentTypes": [0, 1],
+   "camera": {
+    "axis1a0": [0, 1, 0],
+    "axis1ac": [0, 0, 1],
+    "space": "shared sky scene basis",
+    "origin": [324.68359375, 264435.34375, 24536.03125]
+   },
+   "actorCenter": [447.18359375, 264329.28125, 24719.794921875],
+   "tickDrawScale": 4.0,
+   "drawScale3D": [1, 1, 1],
+   "vertices": [
+    {
+     "xyz": [447.18359375, 264265.28125, 24783.794921875],
+     "uv": [0.0, 0.0],
+     "diffuseARGB": "0xbfffffff"
+    },
+    {
+     "xyz": [447.18359375, 264393.28125, 24783.794921875],
+     "uv": [1.0, 0.0],
+     "diffuseARGB": "0xbfffffff"
+    },
+    {
+     "xyz": [447.18359375, 264393.28125, 24655.794921875],
+     "uv": [1.0, 1.0],
+     "diffuseARGB": "0xbfffffff"
+    },
+    {
+     "xyz": [447.18359375, 264265.28125, 24655.794921875],
+     "uv": [0.0, 1.0],
+     "diffuseARGB": "0xbfffffff"
+    }
+   ],
+   "modifierARGB": "0xbfffffff",
+   "stream96Hex": "8097df4329098148979fc146ffffffbf00000000000000008097df4329198148979fc146ffffffbf0000803f000000008097df4329198148979fc046ffffffbf0000803f0000803f8097df4329098148979fc046ffffffbf000000000000803f",
+   "drawArguments": [2, 17, 2, 4294967295, 4294967295],
+   "lightingArgs": [0, 1, 0, 0, 0, 0, 0, 0, 0],
+   "materialBound": "UColorModifier",
+   "finalBlend": {
+    "mode": 6,
+    "lowFlags": 14
+   },
+   "riCalls": [
+    "0xa8",
+    "0x40",
+    "0x24",
+    "0x44",
+    "0xac",
+    "0xb4"
+   ],
+   "skin": "L2_Skies.moon.Default_Moon",
+   "radius": 245.0,
+   "expectedColourRGBA": [255, 255, 255, 191]
+  },
+  {
+   "actor": "skylevel.NMoon1",
+   "hour": 3.0,
+   "dayPart": 3,
+   "envTypesAt1e4_1e5": [0, 1],
+   "actorEnvType": 1,
+   "transitionHours": [1, 5],
+   "activeEnvironmentTypes": [0, 1],
+   "camera": {
+    "axis1a0": [0, 0, 1],
+    "axis1ac": [1, 0, 0],
+    "space": "shared sky scene basis",
+    "origin": [324.68359375, 264435.34375, 24536.03125]
+   },
+   "actorCenter": [324.68359375, 264312.875, 24748.22265625],
+   "tickDrawScale": 4.0,
+   "drawScale3D": [1, 1, 1],
+   "vertices": [
+    {
+     "xyz": [388.68359375, 264312.875, 24684.22265625],
+     "uv": [0.0, 0.0],
+     "diffuseARGB": "0x7fffffff"
+    },
+    {
+     "xyz": [388.68359375, 264312.875, 24812.22265625],
+     "uv": [1.0, 0.0],
+     "diffuseARGB": "0x7fffffff"
+    },
+    {
+     "xyz": [260.68359375, 264312.875, 24812.22265625],
+     "uv": [1.0, 1.0],
+     "diffuseARGB": "0x7fffffff"
+    },
+    {
+     "xyz": [260.68359375, 264312.875, 24684.22265625],
+     "uv": [0.0, 1.0],
+     "diffuseARGB": "0x7fffffff"
+    }
+   ],
+   "modifierARGB": "0x7fffffff",
+   "stream96Hex": "8057c2431c0f814872d8c046ffffff7f00000000000000008057c2431c0f814872d8c146ffffff7f0000803f00000000805782431c0f814872d8c146ffffff7f0000803f0000803f805782431c0f814872d8c046ffffff7f000000000000803f",
+   "drawArguments": [2, 17, 2, 4294967295, 4294967295],
+   "lightingArgs": [0, 1, 0, 0, 0, 0, 0, 0, 0],
+   "materialBound": "UColorModifier",
+   "finalBlend": {
+    "mode": 6,
+    "lowFlags": 14
+   },
+   "riCalls": [
+    "0xa8",
+    "0x40",
+    "0x24",
+    "0x44",
+    "0xac",
+    "0xb4"
+   ],
+   "skin": "L2_Skies.moon.0",
+   "radius": 245.0,
+   "expectedColourRGBA": [255, 255, 255, 127]
+  },
+  {
+   "actor": "skylevel.NMoon4",
+   "hour": 23.0,
+   "dayPart": 2,
+   "envTypesAt1e4_1e5": [2, 2],
+   "actorEnvType": 2,
+   "transitionHours": [0, 0],
+   "activeEnvironmentTypes": [2, 2],
+   "camera": {
+    "axis1a0": [0, -1, 0],
+    "axis1ac": [1, 0, 0],
+    "space": "shared sky scene basis",
+    "origin": [324.68359375, 264435.34375, 24536.03125]
+   },
+   "actorCenter": [536.8598022460938, 264496.59375, 24429.935546875],
+   "tickDrawScale": 4.5,
+   "drawScale3D": [1, 1, 1],
+   "vertices": [
+    {
+     "xyz": [608.8598022460938, 264568.59375, 24429.935546875],
+     "uv": [0.0, 0.0],
+     "diffuseARGB": "0xffffffff"
+    },
+    {
+     "xyz": [608.8598022460938, 264424.59375, 24429.935546875],
+     "uv": [1.0, 0.0],
+     "diffuseARGB": "0xffffffff"
+    },
+    {
+     "xyz": [464.85980224609375, 264424.59375, 24429.935546875],
+     "uv": [1.0, 1.0],
+     "diffuseARGB": "0xffffffff"
+    },
+    {
+     "xyz": [464.85980224609375, 264568.59375, 24429.935546875],
+     "uv": [0.0, 1.0],
+     "diffuseARGB": "0xffffffff"
+    }
+   ],
+   "modifierARGB": "0xffffffff",
+   "stream96Hex": "07371844132f8148dfdbbe46ffffffff000000000000000007371844131d8148dfdbbe46ffffffff0000803f000000000e6ee843131d8148dfdbbe46ffffffff0000803f0000803f0e6ee843132f8148dfdbbe46ffffffff000000000000803f",
+   "drawArguments": [2, 17, 2, 4294967295, 4294967295],
+   "lightingArgs": [0, 1, 0, 0, 0, 0, 0, 0, 0],
+   "materialBound": "UColorModifier",
+   "finalBlend": {
+    "mode": 6,
+    "lowFlags": 14
+   },
+   "riCalls": [
+    "0xa8",
+    "0x40",
+    "0x24",
+    "0x44",
+    "0xac",
+    "0xb4"
+   ],
+   "skin": "L2_Skies.moon.3",
+   "radius": 245.0,
+   "expectedColourRGBA": [255, 255, 255, 255]
+  }
+ ],
+ "gateReplays": [
+  {
+   "billboard": "sun",
+   "hour": 1.0,
+   "actorType": 0,
+   "oldTarget": [0, 0],
+   "skinCount": 1,
+   "submitted": true
+  },
+  {
+   "billboard": "sun",
+   "hour": 1.001,
+   "actorType": 0,
+   "oldTarget": [0, 0],
+   "skinCount": 1,
+   "submitted": false
+  },
+  {
+   "billboard": "sun",
+   "hour": 4.999,
+   "actorType": 0,
+   "oldTarget": [0, 0],
+   "skinCount": 1,
+   "submitted": false
+  },
+  {
+   "billboard": "sun",
+   "hour": 5.0,
+   "actorType": 0,
+   "oldTarget": [0, 0],
+   "skinCount": 1,
+   "submitted": true
+  },
+  {
+   "billboard": "sun",
+   "hour": 12.0,
+   "actorType": 0,
+   "oldTarget": [0, 0],
+   "skinCount": 0,
+   "submitted": false
+  },
+  {
+   "billboard": "moon",
+   "hour": 7.0,
+   "actorType": 0,
+   "oldTarget": [0, 0],
+   "skinCount": 1,
+   "submitted": true
+  },
+  {
+   "billboard": "moon",
+   "hour": 7.001,
+   "actorType": 0,
+   "oldTarget": [0, 0],
+   "skinCount": 1,
+   "submitted": false
+  },
+  {
+   "billboard": "moon",
+   "hour": 22.999,
+   "actorType": 0,
+   "oldTarget": [0, 0],
+   "skinCount": 1,
+   "submitted": false
+  },
+  {
+   "billboard": "moon",
+   "hour": 23.0,
+   "actorType": 0,
+   "oldTarget": [0, 0],
+   "skinCount": 1,
+   "submitted": true
+  },
+  {
+   "billboard": "moon",
+   "hour": 0.0,
+   "actorType": 2,
+   "oldTarget": [0, 1],
+   "skinCount": 1,
+   "submitted": false
+  },
+  {
+   "billboard": "moon",
+   "hour": 0.0,
+   "actorType": 0,
+   "oldTarget": [0, 0],
+   "skinCount": 0,
+   "submitted": false
+  }
+ ],
+ "stageReplays": [
+  {
+   "condition": "Single stage selected for static-light modulation",
+   "input": "texture",
+   "diffuseStage": {
+    "COLOROP": 4,
+    "ALPHAOP": 4,
+    "COLORARG1": 2,
+    "COLORARG2": 0,
+    "ALPHAARG1": 2,
+    "ALPHAARG2": 0
+   },
+   "colorModifierStage": {
+    "COLOROP": 4,
+    "ALPHAOP": 4,
+    "COLORARG1": 1,
+    "COLORARG2": 3,
+    "ALPHAARG1": 1,
+    "ALPHAARG2": 3
+   },
+   "method": "Original D3DDrv 0x1000f110 and 0x1000f210 executed with the specified incoming base argument and saved state+0x1a4=0. Stage enum 4=MODULATE, arguments 0=DIFFUSE, 1=CURRENT, 2=TEXTURE, 3=TFACTOR."
+  },
+  {
+   "condition": "Single stage selected for static-light modulation",
+   "input": "current selection",
+   "diffuseStage": {
+    "COLOROP": 4,
+    "ALPHAOP": 4,
+    "COLORARG1": 1,
+    "COLORARG2": 0,
+    "ALPHAARG1": 1,
+    "ALPHAARG2": 0
+   },
+   "colorModifierStage": {
+    "COLOROP": 4,
+    "ALPHAOP": 4,
+    "COLORARG1": 1,
+    "COLORARG2": 3,
+    "ALPHAARG1": 1,
+    "ALPHAARG2": 3
+   },
+   "method": "Original D3DDrv 0x1000f110 and 0x1000f210 executed with the specified incoming base argument and saved state+0x1a4=0. Stage enum 4=MODULATE, arguments 0=DIFFUSE, 1=CURRENT, 2=TEXTURE, 3=TFACTOR."
+  },
+  {
+   "condition": "Masked self-illumination texture and mask resolve, two sampler slots fit in the same pass; shader compiler 0x1000ae10",
+   "maskStage": {
+    "COLOROP": 3,
+    "ALPHAOP": 2,
+    "COLORARG1": 0,
+    "COLORARG2": 1,
+    "ALPHAARG1": 2,
+    "ALPHAARG2": 1
+   },
+   "emissiveStage": {
+    "COLOROP": 16,
+    "ALPHAOP": 2,
+    "COLORARG1": 2,
+    "COLORARG2": 1,
+    "ALPHAARG1": 1,
+    "ALPHAARG2": 0
+   },
+   "colorModifierStage": {
+    "COLOROP": 4,
+    "ALPHAOP": 4,
+    "COLORARG1": 1,
+    "COLORARG2": 3,
+    "ALPHAARG1": 1,
+    "ALPHAARG2": 3
+   },
+   "method": "Executed original D3DDrv 0x1000f8e0, 0x1000f960 and 0x1000f210. Texture-resource binding is modeled. Numeric operation 2=SELECTARG1, 3=SELECTARG2, 16=BLENDCURRENTALPHA."
+  }
+ ]
+}

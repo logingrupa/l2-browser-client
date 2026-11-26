@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import type { NativeEnvironmentBlend } from "../../src/environment/model/nativeEnvironmentManager";
+import type { DayPart, NativeEnvironmentBlend } from "../../src/environment/model/nativeEnvironmentManager";
 import type { RgbBytes } from "../../src/environment/model/sampleNativeTimeTables";
 import type { SkyEnvironmentSection } from "../../src/environment/model/nativeEnvironmentTypeTables";
 
@@ -71,12 +71,55 @@ interface SourcedFile {
   readonly sha256: string;
 }
 
+type NumberTriple = readonly [number, number, number];
+
+export interface CelestialTickFixture {
+  readonly consumer: "NSun" | "NMoon";
+  readonly hour: number;
+  readonly dayPart: DayPart;
+  readonly slopeFlipGlobal: 0 | 1;
+  readonly radius: number;
+  readonly thetaRadians: number;
+  readonly phiRadians: number;
+  readonly skyZoneLocation: NumberTriple;
+  readonly location: NumberTriple;
+  readonly managerDirection: NumberTriple;
+  readonly rotationPitchYawRoll: NumberTriple;
+}
+
+export interface SunLightDirectionFixture {
+  readonly consumer: "GetSunLightDirection";
+  readonly hour: number;
+  readonly slopeFlipGlobal: 0 | 1;
+  readonly direction: NumberTriple;
+}
+
+export interface MoonModifierFixture {
+  readonly consumer: "GetMoonModifierInfo";
+  readonly hour: number;
+  readonly thetaRadians: number;
+  readonly phiRadians: number;
+}
+
+interface MovableSunLightFixture {
+  readonly consumer: "NMovableSunLight";
+}
+
+export type CelestialFixture = CelestialTickFixture | SunLightDirectionFixture | MoonModifierFixture | MovableSunLightFixture;
+
+interface CelestialSection {
+  readonly source: SourcedFile;
+  readonly inputs: { readonly source: SourcedFile; readonly phiDegrees: number; readonly slopeDegrees: number };
+  readonly fixtures: readonly CelestialFixture[];
+}
+
 interface EnvironmentTransitionDb10Fixtures {
   readonly report: SourcedFile;
   readonly transition: { readonly source: SourcedFile; readonly scenarios: { readonly definitions: readonly TransitionScenarioDefinition[] };
     readonly fixtures: readonly TransitionFixtureRow[] };
   readonly boundary: { readonly source: SourcedFile; readonly fixtures: readonly BoundaryFixture[] };
   readonly loadedSkyTables: { readonly source: SourcedFile; readonly tables: readonly LoadedSkyTable[] };
+  readonly celestial: CelestialSection;
 }
 
 const fixtureFile = new URL("../fixtures/environment/environment-transition-db10-fixtures.json", import.meta.url);
@@ -98,4 +141,17 @@ export function redSkyTransitionRow(realElapsedSeconds: number, consumer: SkyEnv
     && candidate.realElapsedSeconds === realElapsedSeconds && candidate.consumer === consumer);
   if (row === undefined) throw new Error(`No DB-10 red sky fixture at ${realElapsedSeconds} s for ${consumer}.`);
   return row;
+}
+
+interface CelestialFixtureByConsumer {
+  readonly NSun: CelestialTickFixture;
+  readonly NMoon: CelestialTickFixture;
+  readonly GetSunLightDirection: SunLightDirectionFixture;
+  readonly GetMoonModifierInfo: MoonModifierFixture;
+  readonly NMovableSunLight: MovableSunLightFixture;
+}
+
+export function celestialFixturesOf<Consumer extends keyof CelestialFixtureByConsumer>(consumer: Consumer): readonly CelestialFixtureByConsumer[Consumer][] {
+  return readEnvironmentTransitionDb10Fixtures().celestial.fixtures
+    .filter((fixture): fixture is CelestialFixtureByConsumer[Consumer] => fixture.consumer === consumer);
 }
