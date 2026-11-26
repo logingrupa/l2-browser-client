@@ -42,7 +42,7 @@ describe("source-backed native NPC profile loading", () => {
     expect([...catalog.models.keys()]).toEqual([fixturePlayerProfile.catalogId, fixturePlayerProfile.upperItems[0]!.catalogId, "musveren:0"]);
     const prefix = protocol === "file:" ? "l2/" : "/l2/", served = (path: string) => path.replace("/l2/", prefix);
     expect(fetcher.mock.calls.map(([url]) => url)).toEqual([served("/l2/catalog.json"), served(npcManifest.record.manifest),
-      served(store.playerManifest.record.manifest), served(store.body.archive), served(store.body.archive), served(store.npcModel.archive)]);
+      served(store.playerManifest.record.manifest), served(store.body.archive), served(store.npcModel.archive)]);
   });
 
   it("keeps the shared-store npc 21622 on musveren:0 in a merged catalog and requests no npc-model: archive", async () => {
