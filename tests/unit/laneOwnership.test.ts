@@ -77,8 +77,7 @@ function nativeStoreWriterScriptPaths(): string[] {
 function decisionIdentifiersDefinedInProject(): string[] {
   return readFileSync(".planning/PROJECT.md", "utf8")
     .split(/\r?\n/)
-    .map((line) => /^- (DEC-[A-Z]+(?:-[A-Z]+)*-\d+)\b/.exec(line)?.[1])
-    .filter((identifier): identifier is string => identifier !== undefined);
+    .flatMap((line) => /^- (DEC-[A-Z]+(?:-[A-Z]+)*-\d+(?: \/ DEC-[A-Z]+(?:-[A-Z]+)*-\d+)*)\b/.exec(line)?.[1]?.split(" / ") ?? []);
 }
 
 describe("lane ownership check", () => {
@@ -259,7 +258,7 @@ describe("shared process files", () => {
     }
   });
 
-  it("has one dated DECISIONS.md line per unique decision ID pointing at PROJECT.md, for every decision PROJECT.md defines", () => {
+  it("has one dated DECISIONS.md line per unique decision ID pointing at PROJECT.md, for every decision PROJECT.md defines and only for those", () => {
     const decisionLinePattern = /^- \d{4}-\d{2}-\d{2} (DEC-[A-Z]+(?:-[A-Z]+)*-\d+):.+ Full text: \.planning\/PROJECT\.md$/;
     const decisionIdentifiers = bulletLinesOf("DECISIONS.md").map((line) => {
       const match = decisionLinePattern.exec(line);
@@ -267,8 +266,10 @@ describe("shared process files", () => {
       return match?.[1] ?? "";
     });
     expect(new Set(decisionIdentifiers).size).toBe(decisionIdentifiers.length);
-    const requiredIdentifiers = decisionIdentifiersDefinedInProject();
-    expect(requiredIdentifiers).toContain("DEC-OWN-10");
-    expect(decisionIdentifiers).toEqual(expect.arrayContaining(requiredIdentifiers));
+    const projectDecisionIdentifiers = decisionIdentifiersDefinedInProject();
+    expect(projectDecisionIdentifiers).toContain("DEC-OWN-10");
+    expect(decisionIdentifiers).toEqual(expect.arrayContaining(projectDecisionIdentifiers));
+    const decisionIdentifiersWithoutProjectEntry = decisionIdentifiers.filter((identifier) => !projectDecisionIdentifiers.includes(identifier));
+    expect(decisionIdentifiersWithoutProjectEntry, "DECISIONS.md decision IDs with no .planning/PROJECT.md entry").toEqual([]);
   });
 });
