@@ -54,7 +54,7 @@ describe("attachNativeTileSystems", () => {
   }
 
   it("adds a chunk to the visibility walk and the lighting at once and takes it out of both on remove", async () => {
-    const systems = await attachNativeTileSystems(scene, systemsTileManifest(), { initialChunks: [], drawLimitRules: [] }, new AbortController().signal, () => false);
+    const systems = await attachNativeTileSystems(scene, systemsTileManifest(), { viewFogRole: "view-tile", initialChunks: [], drawLimitRules: [] }, new AbortController().signal, () => false);
     expect(systems.boundChunkIds()).toEqual([]);
     await systems.addChunk(wallsChunk());
     expect(systems.boundChunkIds()).toEqual(["chunk-0-0"]);
@@ -68,7 +68,7 @@ describe("attachNativeTileSystems", () => {
   });
 
   it("takes a chunk whose lighting refuses it back out of the visibility walk", async () => {
-    const systems = await attachNativeTileSystems(scene, systemsTileManifest(), { initialChunks: [], drawLimitRules: [] }, new AbortController().signal, () => false);
+    const systems = await attachNativeTileSystems(scene, systemsTileManifest(), { viewFogRole: "view-tile", initialChunks: [], drawLimitRules: [] }, new AbortController().signal, () => false);
     const chunk = wallsChunk(), walls = chunk.bspChunk!.meshes[0]!;
     walls.material = new StandardMaterial("malformed-pin", scene);
     walls.material.metadata = { gltf: { extras: { nativeMaterialProgram: { directory: "native-materials/not-a-digest", programSha256: "not-a-digest" } } } };

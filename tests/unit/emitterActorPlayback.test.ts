@@ -8,8 +8,17 @@ import type { EffectScheduler } from "../../src/effects/particles/effectSchedule
 import { loadEmitterActorPlayback } from "../../src/effects/particles/render/emitterActorPlayback";
 import { EmitterNativeError } from "../../src/effects/particles/sim/emitterNatives";
 import { readSyntheticParticleFixture } from "./support/particleFixtures";
+import type { ParticleMaterialBinding } from "../../src/effects/particles/render/particleMaterialBinding";
+import type { FogState } from "../../src/materials/ue2/model/fog";
+import { createSceneViewFog, provideSceneViewFog } from "../../src/scene/world/sceneViewFog";
+import { startWorldTimeOfDay } from "../../src/scene/world/worldTimeOfDay";
+import { emptyPartitionNodes } from "../support/emptyPartitionNodes";
+import { frameInZone } from "../support/fogWorkedCaseFixture";
+import { tileLightingModel } from "../support/tileLightingFixture";
+import { dayNightTimeTables } from "../support/worldTimeOfDayFixture";
 
 const createdSchedulers = vi.hoisted(() => [] as EffectScheduler[]);
+const componentFogWrites = vi.hoisted(() => [] as { readonly component: string; readonly fog: FogState }[]);
 
 vi.mock("../../src/effects/particles/effectScheduler", async importOriginal => {
   const original = await importOriginal<typeof import("../../src/effects/particles/effectScheduler")>();
@@ -27,7 +36,8 @@ vi.mock("../../src/effects/loadEffectComponent", () => ({
   loadEffectComponent: async (scene: Scene, _bundle: EffectBundle, component: EffectComponent): Promise<LoadedEffectComponent> => {
     const root = new TransformNode(`stub component ${component.object}`, scene);
     return {
-      root, meshes: [], frames: [], component, record: {} as LoadedEffectComponent["record"], materials: [],
+      root, meshes: [], frames: [], component, record: {} as LoadedEffectComponent["record"],
+      materials: [{ setFog: (fog: FogState) => { componentFogWrites.push({ component: component.object, fog }); } } as unknown as ParticleMaterialBinding],
       render: () => 0, inspection: () => ({}), dispose: () => root.dispose(),
     };
   },
@@ -35,7 +45,7 @@ vi.mock("../../src/effects/loadEffectComponent", () => ({
 
 const spriteFixture = readSyntheticParticleFixture("synthetic-sprite");
 const releases: (() => void)[] = [];
-afterEach(() => { releases.splice(0).reverse().forEach(release => release()); createdSchedulers.splice(0); });
+afterEach(() => { releases.splice(0).reverse().forEach(release => release()); createdSchedulers.splice(0); componentFogWrites.splice(0); });
 
 function loopingBundle(actorOverrides: Record<string, unknown> = {}): EffectBundle {
   const actor = spriteFixture.actor;
@@ -102,5 +112,34 @@ describe("emitter actor playback native hook", () => {
   it("refuses a native before the playback starts an effect", async () => {
     const { playback } = await loadedPlayback();
     expect(() => playback.applyNative({ name: "Kill" })).toThrow("has no started effect");
+  });
+});
+
+describe("emitter actor playback view fog", () => {
+  it("feeds the scene view fog to each effect material once at load and once per change, and stops at dispose", async () => {
+    const engine = new NullEngine(), scene = new Scene(engine);
+    releases.push(() => { scene.dispose(); engine.dispose(); });
+    const viewFog = createSceneViewFog(scene, startWorldTimeOfDay(scene, dayNightTimeTables(), () => 0), { position: () => null });
+    releases.push(provideSceneViewFog(scene, viewFog));
+    let cameraZone = 1;
+    viewFog.registerTile({ tileId: "20_21", role: "view-tile", records: { ...tileLightingModel().records, fogInfos: [] },
+      visibility: { frame: () => frameInZone(cameraZone), partitionNodes: emptyPartitionNodes, nodeRangeVisible: () => true, nodeRangeListed: () => true } });
+    const playback = await loadEmitterActorPlayback(scene, loopingBundle(), { actorObject: spriteFixture.actor.object, emitterObjects: null, sessionSeed: 5 },
+      new AbortController().signal);
+    const componentCount = spriteFixture.components.length;
+    expect(componentFogWrites).toHaveLength(componentCount);
+    viewFog.advance(1);
+    viewFog.advance(1);
+    expect(componentFogWrites).toHaveLength(2 * componentCount);
+    expect(componentFogWrites.at(-1)!.fog).toMatchObject({ enabled: true, source: "camera-zone" });
+    playback.start(); playback.advance(0.25);
+    expect(componentFogWrites).toHaveLength(2 * componentCount);
+    cameraZone = 2;
+    viewFog.advance(1);
+    expect(componentFogWrites).toHaveLength(3 * componentCount);
+    playback.dispose();
+    cameraZone = 1;
+    viewFog.advance(1);
+    expect(componentFogWrites).toHaveLength(3 * componentCount);
   });
 });

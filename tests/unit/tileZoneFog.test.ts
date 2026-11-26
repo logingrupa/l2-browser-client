@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { ENVIRONMENT_ENGINE_CONSTANTS } from "../../src/environment/model/nativeEnvironmentEngineConstants";
 import { FOG_CONSTANTS } from "../../src/materials/ue2/model/constants/fogConstants";
-import { evaluateLocalFogList, fogInfoWeight, fogRangeSlot } from "../../src/materials/ue2/model/fog";
-import { environmentFogBaseline } from "../../src/scene/world/cameraEnvironment";
+import { environmentFogPresetRange, environmentFogPresetSlot, fogInfoWeight, nativeFogInfoDistance, terrainClipRangeFogSlot } from "../../src/materials/ue2/model/fog";
+import { createLocalFogListEvaluator } from "../../src/scene/world/viewFogLocalList";
 import { decodeFogInfos } from "../../src/scene/world/lighting/tileFogInfoRecords";
-import { fogInfoColourAtHour, type L2FogInfoRecord } from "../../src/shared/fogInfoHourlyColours";
+import { writeFogInfoColourAtHour, type FogInfoColourKey, type L2FogInfoRecord } from "../../src/shared/fogInfoHourlyColours";
 import { convertedEnvironmentFogRanges } from "../support/fogWorkedCaseFixture";
 import { fogInfo9236Record } from "../support/tileLightingFixture";
 
@@ -51,18 +51,48 @@ describe("decoded L2FogInfo of 20_21 export 9236", () => {
   });
 });
 
+interface ListedFogInfos {
+  readonly retained: readonly { readonly fogInfo: L2FogInfoRecord; readonly weight: number }[];
+  readonly colourBytes: readonly number[];
+  readonly startSourceUnits: number;
+  readonly endSourceUnits: number;
+  readonly orderCanChangeResult: boolean;
+}
+
+function fogInfoColourAtHour(colours: readonly FogInfoColourKey[], hour: number): readonly number[] {
+  const colour: [number, number, number] = [-1, -1, -1];
+  writeFogInfoColourAtHour(colours, hour, colour);
+  return colour;
+}
+
+function listOf(fogInfos: readonly L2FogInfoRecord[], hour: number, terrainClipRange: number, referencePosition: ReturnType<typeof atDistance>,
+  keepMinFrameRate = false): ListedFogInfos {
+  const preset = environmentFogPresetRange(convertedEnvironmentFogRanges(), environmentFogPresetSlot(terrainClipRange, keepMinFrameRate));
+  const result = createLocalFogListEvaluator(fogInfos).evaluate(referencePosition, hour, { preset, fogInfoRangeSlot: terrainClipRangeFogSlot(terrainClipRange) });
+  return { retained: result.retained.map(entry => ({ fogInfo: entry.fogInfo, weight: entry.weight })), colourBytes: [result.colourBgra[2], result.colourBgra[1], result.colourBgra[0]],
+    startSourceUnits: result.startSourceUnits, endSourceUnits: result.endSourceUnits, orderCanChangeResult: result.orderCanChangeResult };
+}
+
 describe("L2FogInfo selection by the Q12 answer", () => {
   it("matches the replay checker example: d 3500, hour 5.5, CR 4 gives start 1024, end 5096 and colour (107, 112, 108)", () => {
-    expect(environmentFogBaseline(convertedEnvironmentFogRanges(), 4)).toEqual({ colourBytes: [127, 127, 127], startSourceUnits: 2048, endSourceUnits: 8192 });
-    expect(ENVIRONMENT_ENGINE_CONSTANTS.fogBaselineColour.value.slice(0, 3)).toEqual([127, 127, 127]);
-    expect(evaluateLocalFogList([fogInfo], environmentFogBaseline(convertedEnvironmentFogRanges(), 4), { hour: 5.5, terrainClipRange: 4, referencePosition: atDistance(3500) }))
-      .toEqual({ list: { status: "blended", record: { colourBytes: [107, 112, 108], startSourceUnits: 1024, endSourceUnits: 5096 } },
-        retained: [{ fogInfo, weight: 0.5 }], retentionDistanceDecides: false, orderCanChangeResult: false });
+    expect(environmentFogPresetRange(convertedEnvironmentFogRanges(), environmentFogPresetSlot(4, false))).toEqual({ slot: 0, startSourceUnits: 2048, endSourceUnits: 8192 });
+    expect(ENVIRONMENT_ENGINE_CONSTANTS.fogBaselineColour.value).toEqual([127, 127, 127, 255]);
+    expect(listOf([fogInfo], 5.5, 4, atDistance(3500))).toEqual({ retained: [{ fogInfo, weight: 0.5 }], colourBytes: [107, 112, 108], startSourceUnits: 1024,
+      endSourceUnits: 5096, orderCanChangeResult: false });
   });
 
-  it("selects FogRange1 below CR 5, FogRange2 from 5, and FogRange5 from 8, on each side of a boundary", () => {
-    expect([4.999, 5, 5.999, 6, 6.999, 7, 7.999, 8, 12].map(fogRangeSlot)).toEqual([0, 1, 1, 2, 2, 3, 3, 4, 4]);
-    expect(environmentFogBaseline(convertedEnvironmentFogRanges(), 8)).toMatchObject({ startSourceUnits: 4 * 2048, endSourceUnits: 10 * 2048 });
+  it("selects FogRange1 below CR 5, FogRange2 from 5, FogRange5 from 8 and on NaN, on each side of a boundary, and FogRange1 under Lower Detail", () => {
+    expect([4.999, 5, 5.999, 6, 6.999, 7, 7.999, 8, 12, Number.NaN].map(range => environmentFogPresetSlot(range, false))).toEqual([0, 1, 1, 2, 2, 3, 3, 4, 4, 4]);
+    expect([4, 6, 8, 12].map(range => environmentFogPresetSlot(range, true))).toEqual([0, 0, 0, 0]);
+    expect(environmentFogPresetRange(convertedEnvironmentFogRanges(), environmentFogPresetSlot(8, false))).toMatchObject({ startSourceUnits: 4 * 2048, endSourceUnits: 10 * 2048 });
+  });
+
+  it("blends each L2FogInfo toward the FogRange its TerrainCR selects, also under Lower Detail, which only moves the Env.int baseline to slot 1", () => {
+    expect([4.999, 5, 6, 7, 8, 12].map(terrainClipRangeFogSlot)).toEqual([0, 1, 2, 3, 4, 4]);
+    expect(FOG_CONSTANTS.keepMinFrameRate.provenance).toMatch(/0x10443580 and 0x10443650 read only GL2TerrainCR/);
+    const insideMin = atDistance(1000);
+    expect(listOf([fogInfo], 12, 8, insideMin, true)).toMatchObject({ retained: [{ fogInfo, weight: 1 }], startSourceUnits: 0, endSourceUnits: 10000 });
+    expect(listOf([fogInfo], 12, 6, insideMin, true)).toMatchObject({ startSourceUnits: 0, endSourceUnits: 6000 });
   });
 
   it("takes the fog colour of the first hour pair that holds the hour, both ends inclusive, wraps the last pair past 24 and is black without a match", () => {
@@ -72,41 +102,42 @@ describe("L2FogInfo selection by the Q12 answer", () => {
     expect(fogInfoColourAtHour(fogInfo.colours.slice(1), 2)).toEqual([0, 0, 0]);
   });
 
-  it("weights an actor 1 inside AffectRange.Min, 0 from AffectRange.Max or with fewer than two colours, and linearly between", () => {
+  it("weights an actor 1 only when AffectRange.Min exceeds the distance, gives 1 at Min through the f32 quotient, 0 from Max or under two colours", () => {
     expect(fogInfoWeight(fogInfo.affectRange, 2999.9, 7)).toBe(1);
     expect(fogInfoWeight(fogInfo.affectRange, 3000, 7)).toBe(1);
     expect(fogInfoWeight(fogInfo.affectRange, 3750, 7)).toBe(0.25);
+    expect(fogInfoWeight(fogInfo.affectRange, 3999.9, 7)).toBe(Math.fround((4000 - 3999.9) / 1000));
     expect(fogInfoWeight(fogInfo.affectRange, 4000, 7)).toBe(0);
     expect(fogInfoWeight(fogInfo.affectRange, 100, 1)).toBe(0);
   });
 
+  it("measures the distance with float32 deltas and squares and a 53-bit sum and square root, rounded to float32", () => {
+    const reference = { x: 0.1, y: 0.2, z: 0.3 }, location = { x: 1000.7, y: -2000.3, z: 77.77 };
+    const delta = (axis: "x" | "y" | "z") => Math.fround(Math.fround(location[axis]) - Math.fround(reference[axis]));
+    const square = (axis: "x" | "y" | "z") => Math.fround(delta(axis) * delta(axis));
+    expect(nativeFogInfoDistance(reference, location)).toBe(Math.fround(Math.sqrt(square("x") + square("y") + square("z"))));
+  });
+
   it("blends each actor in list order over the earlier result without normalising", () => {
     const near: L2FogInfoRecord = { ...fogInfo, affectRange: { min: 10000, max: 20000 } };
-    const both = evaluateLocalFogList([near, near], environmentFogBaseline(convertedEnvironmentFogRanges(), 4), { hour: 6, terrainClipRange: 4, referencePosition: atDistance(0) });
-    expect(both.list).toEqual({ status: "blended", record: { colourBytes: [107, 114, 97], startSourceUnits: 0, endSourceUnits: 2000 } });
-    expect(both.orderCanChangeResult).toBe(false);
+    expect(listOf([near, near], 6, 4, atDistance(0))).toMatchObject({ colourBytes: [107, 114, 97], startSourceUnits: 0, endSourceUnits: 2000, orderCanChangeResult: false });
   });
 
   it("names the export-order assumption only when two contributing actors could blend differently in another order", () => {
-    const inputs = { hour: 6, terrainClipRange: 4, referencePosition: atDistance(3500) };
-    const baseline = environmentFogBaseline(convertedEnvironmentFogRanges(), 4);
     const partial: L2FogInfoRecord = { ...fogInfo, affectRange: { min: 3000, max: 4000 } };
-    expect(evaluateLocalFogList([partial, partial], baseline, inputs).orderCanChangeResult).toBe(true);
+    expect(listOf([partial, partial], 6, 4, atDistance(3500)).orderCanChangeResult).toBe(true);
     const fullOtherRange: L2FogInfoRecord = { ...fogInfo, affectRange: { min: 5000, max: 6000 }, fogRanges: fogInfo.fogRanges.map(range => ({ ...range, max: range.max + 1 })) };
-    expect(evaluateLocalFogList([partial, fullOtherRange], baseline, inputs).orderCanChangeResult).toBe(true);
+    expect(listOf([partial, fullOtherRange], 6, 4, atDistance(3500)).orderCanChangeResult).toBe(true);
     const fullSameTarget: L2FogInfoRecord = { ...fogInfo, affectRange: { min: 5000, max: 6000 } };
-    expect(evaluateLocalFogList([partial, fullSameTarget], baseline, inputs).orderCanChangeResult).toBe(false);
+    expect(listOf([partial, fullSameTarget], 6, 4, atDistance(3500)).orderCanChangeResult).toBe(false);
   });
 
   it("keeps an actor beyond AffectRange.Max inside TextureDistance at weight 0, so the list blends the grey preset instead of emptying", () => {
-    const inputs = { hour: 6, terrainClipRange: 8, referencePosition: atDistance(5000) };
-    const baseline = environmentFogBaseline(convertedEnvironmentFogRanges(), 8);
-    expect(evaluateLocalFogList([fogInfo], baseline, inputs))
-      .toEqual({ list: { status: "empty" }, retained: [], retentionDistanceDecides: true, orderCanChangeResult: false });
+    expect(listOf([fogInfo], 6, 8, atDistance(5000))).toEqual({ retained: [], colourBytes: [127, 127, 127], startSourceUnits: 8192, endSourceUnits: 20480,
+      orderCanChangeResult: false });
     const textured: L2FogInfoRecord = { ...fogInfo, textureDistance: 6000 };
-    expect(evaluateLocalFogList([textured], baseline, inputs))
-      .toEqual({ list: { status: "blended", record: { colourBytes: [127, 127, 127], startSourceUnits: 8192, endSourceUnits: 20480 } },
-        retained: [{ fogInfo: textured, weight: 0 }], retentionDistanceDecides: true, orderCanChangeResult: false });
+    expect(listOf([textured], 6, 8, atDistance(5000))).toEqual({ retained: [{ fogInfo: textured, weight: 0 }], colourBytes: [127, 127, 127], startSourceUnits: 8192,
+      endSourceUnits: 20480, orderCanChangeResult: false });
   });
 
   it("holds the RM-4 rows, the RM-17 shared-sky route and the RM-18 table fog curve, and keeps the list order as a named open row", () => {
@@ -114,13 +145,13 @@ describe("L2FogInfo selection by the Q12 answer", () => {
     expect(FOG_CONSTANTS.fadeReferencePosition).toMatchObject({ status: "confirmed-interlude", runtimeDefault: "possessed-pawn-location" });
     expect(FOG_CONSTANTS.localListProducer).toMatchObject({ status: "confirmed-interlude", runtimeDefault: "al2foginfo-tick-add-unique" });
     expect(FOG_CONSTANTS.localListRetention).toMatchObject({ status: "confirmed-interlude", interludeEvidence: "Engine.dll 0x106560f0" });
-    expect(FOG_CONSTANTS.localListOrder).toMatchObject({ status: "unconfirmed", runtimeDefault: "export-order" });
-    expect(FOG_CONSTANTS.localListOrder.provenance).toMatch(/^assumption:/);
+    expect(FOG_CONSTANTS.localListOrder).toMatchObject({ status: "unconfirmed", runtimeDefault: "view-level-then-resident-levels" });
+    expect(FOG_CONSTANTS.localListOrder.provenance).toMatch(/Q6, fog-manager.json a8268b09: .* assumption: inside a level native ticks in Level Actors slot order/);
     expect(FOG_CONSTANTS.skySceneRoute).toMatchObject({ status: "confirmed-interlude", runtimeDefault: "inherit-level" });
     expect(FOG_CONSTANTS.viewportActorEnableFlag).toMatchObject({ id: "fog.viewport-actor-enable-flag", status: "unconfirmed", runtimeDefault: true });
     expect(FOG_CONSTANTS.viewportActorEnableFlag.provenance).toMatch(/^assumption:.*\+0x5ac & 0x80000/);
     expect(FOG_CONSTANTS.fadeReferencePosition.provenance).toMatch(/movement pose feet plus the profile collision height/);
-    expect(FOG_CONSTANTS.localListRetention.provenance).toMatch(/does not say which position the retention distance is measured from; the runtime measures it from the fade reference pawn/);
+    expect(FOG_CONSTANTS.localListRetention.provenance).toMatch(/same f32 distance 0x10373830 from the fade reference pawn/);
     expect(FOG_CONSTANTS.sourcePrecedence.provenance).toMatch(/enabled only when the camera ZoneInfo has bDistanceFog \(\+0x3d8 & 8\) and the viewport actor \+0x5ac & 0x80000/);    expect(FOG_CONSTANTS.sourcePrecedence.runtimeDefault).toEqual(["volume", "local-fog-list", "terrain-zone-environment", "camera-zone"]);
     expect(FOG_CONSTANTS.rangeUnit).toMatchObject({ status: "confirmed-interlude", runtimeDefault: 2048 });
     expect(FOG_CONSTANTS.factor).toMatchObject({ status: "unconfirmed" });

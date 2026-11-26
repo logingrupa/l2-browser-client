@@ -52,6 +52,22 @@ describe("world time of day", () => {
     expect(timeOfDay.fogRanges).toEqual(shippedEnvironmentFogRanges);
   });
 
+  it("samples the haze colour once per change of hour or blend and returns the same result on an unchanged frame", () => {
+    const scene = newScene();
+    let realSeconds = 0;
+    const timeOfDay = provideDayNightTimeOfDay(scene, () => realSeconds);
+    const blend = timeOfDay.manager.blend(), haze = timeOfDay.hazeColour();
+    scene.onBeforeRenderObservable.notifyObservers(scene);
+    expect(timeOfDay.manager.blend()).toBe(blend);
+    expect(timeOfDay.hazeColour()).toBe(haze);
+    realSeconds += 600;
+    scene.onBeforeRenderObservable.notifyObservers(scene);
+    expect(timeOfDay.hazeColour()).not.toBe(haze);
+    timeOfDay.manager.receiveRedSky(30);
+    expect(timeOfDay.manager.blend()).not.toBe(blend);
+    expect(timeOfDay.hazeColour()).toEqual({ status: "unresolved", reason: "env-color-transition-unresolved" });
+  });
+
   it("shows a pending environment change as the unresolved transition branch, not a guessed colour", () => {
     const scene = newScene();
     const timeOfDay = provideDayNightTimeOfDay(scene, () => 0);

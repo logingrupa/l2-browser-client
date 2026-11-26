@@ -3,6 +3,7 @@ import {
   sourceHeadingToWorldYaw,
   sourcePositionToWorld,
   worldPositionToSource,
+  writeWorldPositionAsSource,
   worldYawToSourceHeading,
 } from "../../src/world/sourceFrame";
 import { headingOfDirection } from "../../src/scene/world/movement/core/pawnRotation";
@@ -21,6 +22,9 @@ describe("source frame positions", () => {
   it("maps world (x, y, z) to source (x, z, y) * 100", () => {
     expect(worldPositionToSource({ x: 1, y: 3, z: 2 })).toEqual({ x: 100, y: 200, z: 300 });
     expect(worldPositionToSource({ x: 212, y: -30, z: 794 })).toEqual({ x: 21200, y: 79400, z: -3000 });
+    const reused = { x: 0, y: 0, z: 0 };
+    expect(writeWorldPositionAsSource({ x: 1, y: 3, z: 2 }, reused)).toBe(reused);
+    expect(reused).toEqual({ x: 100, y: 200, z: 300 });
   });
 
   it("keeps every float32 source value through a round trip", () => {

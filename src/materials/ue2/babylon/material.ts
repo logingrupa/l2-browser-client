@@ -32,7 +32,7 @@ export { particleFragmentChain, type ParticleFragmentChain } from "./particleFra
 export { selectTextureFrame } from "../model/textureFrames";
 export type { LightmapLighting, MaterialLighting, VertexLighting } from "../model/lighting";
 export { hardwareLightDiffuseAttributeName, hardwareSunNormalAttributeName, instanceColourAttributeName } from "./fragmentChain";
-export { evaluateFogState, FOG_DISABLED, type CameraZoneFogRecord, type FogInputs, type FogRangeRecord, type FogState } from "../model/fog";
+export { FOG_DISABLED, type CameraZoneFogRecord, type FogRangeRecord, type FogState } from "../model/fog";
 export { loadNativeMaterial, type LoadedNativeMaterial } from "./loadNativeMaterial";
 
 export interface HardwareSunUniforms {
@@ -93,6 +93,7 @@ export interface NativeMaterial {
   setHardwareSun(sun: HardwareSunUniforms): void;
   setDrawCull(cull: DrawCullMode): void;
   setBspAmbient(ambientRgb: readonly [number, number, number] | null): void;
+  setFog(fog: FogState): void;
   inspect(): NativeMaterialInspection;
   dispose(): void;
 }
@@ -198,6 +199,7 @@ function createDiagnosticMaterial(scene: Scene, loaded: LoadedNativeMaterial, li
     setHardwareSun: () => {},
     setDrawCull: () => {},
     setBspAmbient: () => {},
+    setFog: () => {},
     inspect: () => ({ materialId: loaded.materialId, root: diagnostic.root, status: "diagnostic", lighting, lightmapBound: false, reasons: [...diagnostic.reasons],
       unportedClass: diagnostic.unportedClass, blend: null, samplerCount: 0, samplers: [], colourSourceCount: 0, uniforms: lastUniforms, frame: null, bspDraw: null,
       hardwareSun: null }),
@@ -298,6 +300,7 @@ function createCompiledMaterial(scene: Scene, loaded: LoadedNativeMaterial, plan
       writeBspAmbient(ambientRgb);
       bspAmbientRgb = ambientRgb;
     },
+    setFog: fog => fogUniforms.bind(fog),
     inspect: () => ({
       materialId: loaded.materialId, root: plan.root, status: "compiled", lighting, lightmapBound, reasons: [...textureGapReasons], unportedClass: null,
       blend: { ...blendRecord, babylonAlphaMode: babylonBlend.alphaModeName }, samplerCount: plan.samplers.length,

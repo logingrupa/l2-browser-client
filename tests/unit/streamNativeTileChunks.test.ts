@@ -142,7 +142,7 @@ describe("streamed native tile chunks", () => {
     return (await streamNativeTileChunks(scene, new AbortController().signal, selectedTileId, context))!;
   }
 
-  it("attaches the selected tile's systems with its startup chunks and a startup neighbour chunk to its own tile's systems", async () => {
+  it("attaches the selected tile's systems as the view fog tile with its startup chunks and a startup neighbour chunk to its own resident tile's systems", async () => {
     const section = await streamWithStartupChunks([residencyChunk(selectedTileId, "chunk-0-0"), residencyChunk(readableNeighbourTileId, "chunk-0-0")]);
     await vi.waitFor(() => expect(systemsOf(readableNeighbourTileId)[0]?.added).toEqual(["chunk-0-0"]));
     const selectedCall = vi.mocked(attachNativeTileSystems).mock.calls.find(([, manifest]) => manifest.tileId === selectedTileId)!;
@@ -152,6 +152,7 @@ describe("streamed native tile chunks", () => {
       `${selectedTileId}:chunk-0-0`, `${selectedTileId}:chunk-3-0`, `${readableNeighbourTileId}:chunk-0-0`]);
     const neighbourCall = vi.mocked(attachNativeTileSystems).mock.calls.find(([, manifest]) => manifest.tileId === readableNeighbourTileId)!;
     for (const call of [selectedCall, neighbourCall]) expect(call[2].drawLimitRules).toEqual(residencyDrawLimitRules(residencyOptions!.settings));
+    expect([selectedCall[2].viewFogRole, neighbourCall[2].viewFogRole]).toEqual(["view-tile", "resident-tile"]);
     section.dispose();
   });
 

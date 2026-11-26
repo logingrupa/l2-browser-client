@@ -49,7 +49,7 @@ describe("hourly lighting developer variables", () => {
     const scene = new Scene(new NullEngine());
     scenes.push(scene);
     const timeOfDay = provideDayNightTimeOfDay(scene);
-    const attached = await attachTileLighting(scene, lightingTileManifest(), null, new AbortController().signal);
+    const attached = await attachTileLighting(scene, lightingTileManifest(), null, "view-tile", new AbortController().signal);
     const { instance } = readConverterExpectations().staticMesh;
     await attached.addChunk({ chunkId: "chunk-0-0", bspChunk: null, terrainMeshes: [keyedTerrainMesh(scene)],
       staticMeshPlacements: [staticMeshPlacementSurfacesFixture(staticMeshVisibilityProbeActor, instance.actorExportIndex)] });

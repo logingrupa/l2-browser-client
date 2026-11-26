@@ -18,7 +18,7 @@ interface FogInspection {
   readonly lightingGap: string | null;
   readonly levelFog: LevelFogReading | null;
   readonly skyRoute: string | null | undefined;
-  readonly farPlaneSource: string | null;
+  readonly perspectiveSource: string | null;
 }
 
 interface Rm1EnabledFogCall extends Rm1ReferencePawn {
@@ -71,9 +71,9 @@ function laneStoreGap(call: Rm1EnabledFogCall): string | null {
 const fogInspection = (page: Page) => page.evaluate((): FogInspection => {
   const snapshot = window.__nativeSlice?.snapshot();
   const lighting = snapshot?.world?.lighting as { gap?: string | null; cameraEnvironment?: { fog: LevelFogReading; skyFog: { route: string | null } } } | undefined;
-  const farPlane = (snapshot?.environment as { farPlane?: { source: string } } | undefined)?.farPlane;
+  const perspective = (snapshot?.environment as { perspective?: { source: string } } | undefined)?.perspective;
   return { lightingGap: lighting?.gap ?? null, levelFog: lighting?.cameraEnvironment?.fog ?? null, skyRoute: lighting?.cameraEnvironment?.skyFog.route,
-    farPlaneSource: farPlane?.source ?? null };
+    perspectiveSource: perspective?.source ?? null };
 });
 
 test.skip(process.env.NATIVE_STORE_ROOT !== laneName, "run with NATIVE_STORE_ROOT=world");
@@ -102,7 +102,7 @@ for (const call of rm1EnabledFogCalls) {
     const inspection = await fogInspection(page);
     expect(inspection.lightingGap).toBeNull();
     expect(inspection.skyRoute).toBe("inherit-level");
-    expect(inspection.farPlaneSource).toBe("far-plane-source-unresolved");
+    expect(inspection.perspectiveSource).toBe("native-perspective");
     expect(pageErrors).toEqual([]);
   });
 }

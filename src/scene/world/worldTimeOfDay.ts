@@ -5,7 +5,9 @@ import {
 } from "../../environment/model/nativeEnvironmentColours";
 import type { NativePlane } from "../../environment/model/nativePlane";
 import type { NativeEnvironmentTables } from "../../environment/model/nativeEnvironmentTypeTables";
-import { createNativeEnvironmentManager, type NativeEnvironmentManager, type NativeEnvironmentSnapshot } from "../../environment/model/nativeEnvironmentManager";
+import {
+  createNativeEnvironmentManager, type NativeEnvironmentBlend, type NativeEnvironmentManager, type NativeEnvironmentSnapshot,
+} from "../../environment/model/nativeEnvironmentManager";
 import type { NativeHourSource, ReadRealSeconds } from "../../environment/model/nativeTimeClock";
 import type { RgbBytes, TimeScaleSample } from "../../environment/model/sampleNativeTimeTables";
 import { moonAngles, sunAngles } from "../../environment/model/nativeSunMoonDirection";
@@ -83,7 +85,7 @@ export function startWorldTimeOfDay(scene: Scene, timeTables: NativeTimeTablesEx
   const { setup, subLightCount, tables, skyBindings, fogRanges, fogSpeedSeconds } = timeTables;
   const manager = createNativeEnvironmentManager({ setup, loadedEnvironmentTypes: new Set(tables.keys()), readRealSeconds });
   const tick = scene.onBeforeRenderObservable.add(() => manager.tick(scene.getEngine().getDeltaTime() / millisecondsPerSecond));
-  let disposed = false;
+  let disposed = false, hazeHour = 0, hazeBlend: NativeEnvironmentBlend | null = null, haze: SkyEnvironmentColourResult | null = null;
   return {
     status: "running", manager, skyBindings, fogRanges, fogSpeedSeconds, tables, environmentTypes: [...tables.keys()].sort((first, second) => first - second),
     sample() {
@@ -95,7 +97,11 @@ export function startWorldTimeOfDay(scene: Scene, timeTables: NativeTimeTablesEx
       return skyBindings.map(binding => ({ ...binding, colour: binding.section === "SkyBoxColor"
         ? environmentColour(tables, blend, binding.section, hour) : skyLayerColour(tables, blend, binding.section, hour) }));
     },
-    hazeColour: () => skyLayerColour(tables, manager.blend(), "HazeringColor", manager.hour()),
+    hazeColour() {
+      const hour = manager.hour(), blend = manager.blend();
+      if (haze === null || hour !== hazeHour || blend !== hazeBlend) { hazeHour = hour; hazeBlend = blend; haze = skyLayerColour(tables, blend, "HazeringColor", hour); }
+      return haze;
+    },
     celestial() {
       const hour = manager.hour(), { celestialPhiDegrees } = manager.snapshot();
       return { sunTheta: sunAngles(hour, celestialPhiDegrees).theta, moonTheta: moonAngles(hour, celestialPhiDegrees).theta,

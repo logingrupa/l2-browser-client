@@ -6,6 +6,8 @@ import type { AssetPackage } from "../package/readAssetPackage";
 import { createNativeClipPlayback, type NativeClipPlayback } from "../package/nativeClipPlayback";
 import { instantiateNativeModel, leaseNativeModelTemplate, type NativeModelNodes } from "./nativeModelTemplates";
 import { loadNativeMaterial } from "../../materials/ue2/babylon/loadNativeMaterial";
+import { FOG_DISABLED, type FogState } from "../../materials/ue2/babylon/material";
+import { sceneViewFogFor } from "../../scene/world/sceneViewFog";
 import { readRetainedGlbBoneIdentity } from "./nativeGlbBoneIdentity";
 import { drawNativeSessionSeed } from "./nativeSessionSeed";
 import { readActorModelSlotSourceObjects, type ActorMaterialPrograms } from "./actorMaterialPrograms";
@@ -64,6 +66,11 @@ export interface NativeBoneAnchor extends NativeBoneAnchorView {
   dispose(): void;
 }
 
+export const actorSkinnedLightingUnportedReason = "actor-skinned-lighting-unported";
+
+const actorLighting = { status: "unported", reason: actorSkinnedLightingUnportedReason } as const;
+const withoutViewFog = () => {};
+
 function gltfPointers(node: TransformNode): readonly string[] {
   const pointers: unknown = node._internalMetadata?.gltf?.pointers;
   return Array.isArray(pointers) ? pointers.filter((pointer): pointer is string => typeof pointer === "string") : [];
@@ -110,6 +117,8 @@ export class NativeActor {
   private currentClip: string | undefined;
   private currentMode: "loop" | "once" = "loop";
   private disposed = false;
+  private fog: FogState = FOG_DISABLED;
+  private releaseViewFog: () => void = withoutViewFog;
 
   private constructor(private readonly scene: Scene, private readonly asset: AssetPackage, private readonly materialPrograms: ActorMaterialPrograms,
     private readonly base: NativeModel, root: TransformNode) {
@@ -122,7 +131,9 @@ export class NativeActor {
     root.id = `native-actor:${root.uniqueId}`;
     try {
       const base = await loadModel(scene, asset, root, materialPrograms, signal);
-      return new NativeActor(scene, asset, materialPrograms, base, root);
+      const actor = new NativeActor(scene, asset, materialPrograms, base, root);
+      actor.releaseViewFog = sceneViewFogFor(scene)?.observeFog(fog => actor.setFog(fog)) ?? withoutViewFog;
+      return actor;
     } catch (error) { root.dispose(); throw error; }
   }
 
@@ -152,6 +163,11 @@ export class NativeActor {
       this.currentClip = name; this.currentMode = mode;
       for (const model of this.models()) this.start(model, name, mode);
     } else for (const model of this.models()) model.playback?.play();
+  }
+
+  setFog(fog: FogState): void {
+    this.fog = fog;
+    for (const model of this.models()) model.slotMaterials.setFog(fog);
   }
 
   pause(): void { for (const model of this.models()) model.playback?.pause(); }
@@ -255,6 +271,7 @@ export class NativeActor {
         throw new Error("Equipment does not share the original native animation relationships.");
       }
       signal.throwIfAborted();
+      candidate.slotMaterials.setFog(this.fog);
       const clock = this.base.playback;
       if (this.currentClip) this.start(candidate, this.currentClip, this.currentMode, clock?.elapsedSeconds ?? 0, clock?.playing ?? false);
       this.replacements.get(sourceObject)?.dispose();
@@ -277,12 +294,14 @@ export class NativeActor {
         bones: mesh.skeleton?.bones.length ?? 0, nativeSkin: mesh.metadata?.l2NativeSkinWeights ?? null,
       }))),
       slotMaterials: this.models().flatMap(model => model.slotMaterials.slots),
+      materialFrameUndrivenSlotCount: this.models().reduce((count, model) => count + model.slotMaterials.slots.filter(slot => slot.materialFrame !== null).length, 0),
+      lighting: actorLighting,
     };
   }
 
   dispose(): void {
     if (this.disposed) return;
-    this.disposed = true; this.lifetime.abort();
+    this.disposed = true; this.lifetime.abort(); this.releaseViewFog();
     for (const anchor of [...this.boneAnchors]) anchor.dispose();
     this.pause(); for (const model of this.models()) model.dispose();
     this.replacements.clear(); this.pending.clear(); this.root.dispose();

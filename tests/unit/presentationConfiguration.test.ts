@@ -5,6 +5,7 @@ import {
   type PresentationConfiguration, type PresentationSourceFiles,
 } from "../../src/scene/presentationConfiguration";
 import { nativeSandboxConfiguration } from "../../src/runtime/nativeSandboxConfiguration";
+import { DIAGNOSTIC_CONSTANTS } from "../../src/materials/ue2/model/constants/diagnosticConstants";
 
 type SavedJson = Record<string, unknown>;
 
@@ -30,7 +31,8 @@ function expectPresentationEqualsSavedScene(configuration: PresentationConfigura
     expect(configuration.lights.sun[field], `sunlight ${field}`).toEqual(sunlight[field]);
   }
   const config = readSavedEditorJson(files.config);
-  expect(configuration.clearColor).toEqual(config.clearColor);
+  expect(config.clearColor).toEqual([0.49, 0.59, 0.56, 1]);
+  expect(configuration.clearColor).toEqual(DIAGNOSTIC_CONSTANTS.magenta.runtimeDefault);
   expect(configuration.ambientColor).toEqual(config.ambientColor);
   const fog = config.fog as SavedJson;
   expect(configuration.fog).toEqual({ enabled: fog.fogEnabled, mode: fog.fogMode, start: fog.fogStart, end: fog.fogEnd,
@@ -40,7 +42,7 @@ function expectPresentationEqualsSavedScene(configuration: PresentationConfigura
 }
 
 describe("presentation values formerly authored in Editor scenes", () => {
-  it("native sandbox presentation equals the saved native-parity scene field by field", () => {
+  it("native sandbox presentation equals the saved native-parity scene field by field, except the invented clear colour, now the named diagnostic", () => {
     expectPresentationEqualsSavedScene(nativeSandboxPresentation, {
       camera: "assets/native-parity.scene/cameras/World camera.json",
       skyLight: "assets/native-parity.scene/lights/Sky light.json",

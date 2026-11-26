@@ -136,7 +136,7 @@ export async function loadNativeTileChunks(scene: Scene, signal: AbortSignal, ti
     }
     const terrainMeshes = loaded.flatMap(entry => entry.meshes);
     const attached = await attachNativeTileSystems(scene, manifest,
-      { initialChunks: chunkSystemContentsOfTile(chunks, terrainMeshesByChunkId, bspChunks, instances), drawLimitRules: [] }, lifetime.signal,
+      { viewFogRole: "view-tile", initialChunks: chunkSystemContentsOfTile(chunks, terrainMeshesByChunkId, bspChunks, instances), drawLimitRules: [] }, lifetime.signal,
       () => disposed || scene.isDisposed);
     systems = attached;
     for (const container of containers) container.addAllToScene();
@@ -147,7 +147,7 @@ export async function loadNativeTileChunks(scene: Scene, signal: AbortSignal, ti
     const countedMeshes = () => [...terrainMeshes, ...bspChunks.flatMap(chunk => chunk.meshes), ...instances.flatMap(instance => instance.root.getChildMeshes())];
     lifetime.signal.throwIfAborted();
     return { manifest: view, manifestSha256: tile.manifestSha256, terrainMeshes, supportMeshes: [], ...extent, spawnCandidate,
-      tileMovers: attached.movers, tileVisibility: attached.visibility.binding, skyMaterialUniforms: attached.lighting.skyMaterialUniforms, cameraFog: attached.lighting.cameraFog,
+      tileMovers: attached.movers, tileVisibility: attached.visibility.binding, skyMaterialUniforms: attached.lighting.skyMaterialUniforms,
       inspection: () => inspectNativeTileSection({ tileId, chunks, terrainMeshes, instances, bspChunks, modelCount: templates.size, disposed, anchor,
         systems: attached, loadedChunkCount: chunks.length, countedMeshes: countedMeshes() }),
       setTerrainPreview() {}, dispose };

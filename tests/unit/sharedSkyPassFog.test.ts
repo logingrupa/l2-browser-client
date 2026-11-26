@@ -4,9 +4,8 @@ import { fogFactorExpression, fogUniformNames } from "../../src/materials/ue2/ba
 import { blendFactorsForMaterial } from "../../src/materials/ue2/model/blendTable";
 import type { BlendFactor, FogFamily } from "../../src/materials/ue2/model/constants/blendFactorTypes";
 import { FOG_CONSTANTS } from "../../src/materials/ue2/model/constants/fogConstants";
-import { fogTargetColour, type FogState } from "../../src/materials/ue2/model/fog";
+import { environmentFogPresetRange, environmentFogPresetSlot, fogTargetColour, type FogState } from "../../src/materials/ue2/model/fog";
 import { parseMaterialProgram } from "../../src/materials/ue2/model/materialProgram";
-import { environmentFogBaseline } from "../../src/scene/world/cameraEnvironment";
 import { convertedEnvironmentFogRanges } from "../support/fogWorkedCaseFixture";
 import { enumValue, field, nodeReference, programOf, reviewedNode, swatchTextureNode, swatchTexturePng, textureImageFor } from "../support/materialProgramFixture";
 
@@ -119,7 +118,7 @@ describe("pass equations on the shared sky fog depth (RM-21)", () => {
   });
 
   it("gives the 15_22 terrain fog 8192 to 20480 weight 0 at the sky depth", () => {
-    const terrainFog = environmentFogBaseline(convertedEnvironmentFogRanges(), FOG_CONSTANTS.terrainClipRange.runtimeDefault);
+    const terrainFog = environmentFogPresetRange(convertedEnvironmentFogRanges(), environmentFogPresetSlot(FOG_CONSTANTS.terrainClipRange.runtimeDefault, false));
     expect([terrainFog.startSourceUnits, terrainFog.endSourceUnits]).toEqual([8192, 20480]);
     expect(shaderFogWeight(fogCrossCheck.depth, terrainFog.startSourceUnits, terrainFog.endSourceUnits)).toBe(0);
   });

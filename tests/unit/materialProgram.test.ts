@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { createNativeMaterial, particleFragmentChain, selectTextureFrame } from "../../src/materials/ue2/babylon/material";
 import { nativeMaterialProgramPath, type LoadedNativeMaterial } from "../../src/materials/ue2/babylon/loadNativeMaterial";
 import { blendFactorsForMaterial } from "../../src/materials/ue2/model/blendTable";
-import { evaluateFogState, FOG_DISABLED } from "../../src/materials/ue2/model/fog";
+import { FOG_DISABLED, type FogState } from "../../src/materials/ue2/model/fog";
 import { readRotatorField } from "../../src/materials/ue2/model/materialFieldValues";
 import { MaterialProgramError, parseMaterialProgram, programNode } from "../../src/materials/ue2/model/materialProgram";
 import { compileMaterialStagePlan } from "../../src/materials/ue2/model/stagePlan";
@@ -152,8 +152,7 @@ describe("createNativeMaterial", () => {
     program.nodes.push(reviewedNode("SyntheticSwatch.Panner", "Engine.TexPanner", [field("Material", nodeReference("SyntheticSwatch.SwatchTexture")),
       field("PanRate", 2), field("PanDirection", rawStruct("Rotator", "000000000000000000000000"), "authored", "raw")]));
     const nativeMaterial = createNativeMaterial(nullScene(), loadedMaterial(program), testMaterialOptions);
-    const fog = evaluateFogState({ volume: null, cameraZone: { distanceFog: true, terrainZone: null, fog: null }, terrainZoneEnvironment: { status: "unresolved" },
-      localFogList: { status: "blended", record: { colourBytes: [10, 20, 30], startSourceUnits: 100, endSourceUnits: 900 } } });
+    const fog: FogState = { enabled: true, source: "local-fog-list", colour: [10 / 255, 20 / 255, 30 / 255], startSourceUnits: 100, endSourceUnits: 900 };
     nativeMaterial.update({ levelSeconds: 0.25, hour: 6.5, environmentType: 2, fog });
     const inspection = nativeMaterial.inspect();
     expect(inspection.uniforms).toEqual({ levelSeconds: 0.25, hour: 6.5, environmentType: 2, fog });

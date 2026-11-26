@@ -10,6 +10,8 @@ import type { NativeFlameReplayTime } from "../scene/world/nativeFlameMaterials"
 import type { SceneStartupProgress } from "../scene/guardSceneStartup";
 import { createNativeSkyPresentation, type NativeSkyPresentation } from "../scene/world/nativeSkyPresentation";
 import { loadWorldTimeOfDay, provideWorldTimeOfDay, enterWorldTimeOfDay, type WorldTimeOfDay } from "../scene/world/worldTimeOfDay";
+import { createSceneViewFog, provideSceneViewFog, type SceneViewFog } from "../scene/world/sceneViewFog";
+import { fogReferencePawnFor } from "../scene/world/fogReferencePawn";
 import type { WorldEntry } from "../world/worldTypes";
 import type { NativeSliceWorldSource } from "./nativeSliceWorldSource";
 import type { NativeSliceSettings } from "./createNativeSliceRuntime";
@@ -58,6 +60,7 @@ export interface NativeSliceWorld {
   worldFailure: string | undefined;
   flames: NativeSliceFlames;
   timeOfDay: WorldTimeOfDay;
+  viewFog: SceneViewFog | null;
   sky: NativeSkyPresentation | null;
   skyFailure: string | null;
   release: () => void;
@@ -109,6 +112,8 @@ export async function loadNativeSliceWorld(scene: Scene, camera: ArcRotateCamera
     if (timeOfDay.status === "running") releases.push(() => timeOfDay.dispose());
     releases.push(provideWorldTimeOfDay(scene, timeOfDay));
     enterWorldTimeOfDay(timeOfDay, options.worldEntry);
+    const viewFog = timeOfDay.status === "running" ? createSceneViewFog(scene, timeOfDay, fogReferencePawnFor(scene)) : null;
+    if (viewFog !== null) releases.push(provideSceneViewFog(scene, viewFog));
     options.validateLifetime();
     try {
       options.onProgress?.({ stage: "assets", detail: "Preparing native terrain and scenery…" });
@@ -149,10 +154,10 @@ export async function loadNativeSliceWorld(scene: Scene, camera: ArcRotateCamera
     if (section) {
       try {
         options.onProgress?.({ stage: "assets", detail: "Preparing original sky geometry and textures…" });
-        const cameraFog = section.cameraFog ?? null;
-        sky = await createNativeSkyPresentation(scene, worldLifetime.signal, section.skyMaterialUniforms ?? null,
-          timeOfDay.status === "running" && cameraFog !== null
-            ? { tableColours: () => timeOfDay.skyEnvironmentColours(), retainedFogInfos: () => cameraFog().retainedFogInfos } : null,
+        const skyMaterialUniforms = section.skyMaterialUniforms ?? null;
+        sky = await createNativeSkyPresentation(scene, worldLifetime.signal, skyMaterialUniforms,
+          timeOfDay.status === "running" && viewFog !== null && skyMaterialUniforms !== null
+            ? { tableColours: () => timeOfDay.skyEnvironmentColours(), retainedFogInfos: () => viewFog.environment().retainedFogInfos } : null,
           section.tileVisibility ?? null);
         if (sky) releases.push(() => sky?.dispose());
       } catch (error) {
@@ -160,7 +165,7 @@ export async function loadNativeSliceWorld(scene: Scene, camera: ArcRotateCamera
         skyFailure = failureText(error, "Original sky preview failed.");
       }
     }
-    return { section, movers, origin, worldFailure, flames, timeOfDay, sky, skyFailure, release };
+    return { section, movers, origin, worldFailure, flames, timeOfDay, viewFog, sky, skyFailure, release };
   } catch (error) {
     release();
     throw error;

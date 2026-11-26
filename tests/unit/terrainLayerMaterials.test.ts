@@ -8,7 +8,7 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { Scene } from "@babylonjs/core/scene";
 import { terrainDrawnComposition } from "../../src/environment/model/nativeDrawLightingStates";
 import type { LoadedNativeMaterial } from "../../src/materials/ue2/babylon/loadNativeMaterial";
-import { FOG_DISABLED } from "../../src/materials/ue2/babylon/material";
+import { FOG_DISABLED, type FogState } from "../../src/materials/ue2/babylon/material";
 import { inspectNativeSampler } from "../../src/materials/ue2/babylon/samplerTextures";
 import { parseMaterialProgram } from "../../src/materials/ue2/model/materialProgram";
 import { compileMaterialStagePlan } from "../../src/materials/ue2/model/stagePlan";
@@ -315,6 +315,27 @@ describe("terrain layers through the UE2 library", () => {
     expect(f.scene.materials).not.toContain(unlitMaterial);
     expect((f.meshes[0]!.material as ShaderMaterial).getActiveTextures()).toEqual(sharedTextures);
     expect(sharedTextures.every(texture => texture.getInternalTexture() !== null)).toBe(true);
+  });
+
+  it("binds the view fog to its terrain materials on the frame the fog changes and reads nothing from an unchanged fog", async () => {
+    const f = terrainScene([meshRows]);
+    let fogReads = 0;
+    const countedFog = (state: FogState): FogState => ({ ...state, get enabled() { fogReads += 1; return state.enabled; } });
+    let fog = countedFog({ enabled: true, source: "camera-zone", colour: [0.5, 0.25, 0.125], startSourceUnits: 100, endSourceUnits: 2000 });
+    const binding = bindTerrainLayerMaterials({ scene: f.scene, load: { listing: servedListing([base, blended], planes(() => 0b11)), gap: null }, fog: () => fog,
+      loadProgram: f.loadProgram, vertexLighting: vertexLightingDouble() });
+    releases.push(() => binding.dispose());
+    await binding.addChunk("chunk-0-0", f.meshes);
+    const setColour = vi.spyOn(f.meshes[0]!.material as ShaderMaterial, "setColor4");
+    fogReads = 0;
+    f.scene.onBeforeRenderObservable.notifyObservers(f.scene);
+    f.scene.onBeforeRenderObservable.notifyObservers(f.scene);
+    expect([fogReads, setColour.mock.calls.length]).toEqual([0, 0]);
+    fog = countedFog(FOG_DISABLED);
+    f.scene.onBeforeRenderObservable.notifyObservers(f.scene);
+    f.scene.onBeforeRenderObservable.notifyObservers(f.scene);
+    expect(setColour).toHaveBeenCalledTimes(2);
+    expect(fogReads).toBe(1);
   });
 
   it("accepts a plain texture root as a single texture", () => {

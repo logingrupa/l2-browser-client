@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { NativeMaterial } from "../../src/materials/ue2/babylon/material";
-import type { RetainedFogInfoList } from "../../src/scene/world/cameraEnvironment";
+import type { RetainedFogInfoList } from "../../src/scene/world/viewFogScene";
 import { bindSkyEnvironmentColours, type SkyEnvironmentColourSources, type SkyEnvironmentColourSurface } from "../../src/scene/world/skyEnvironmentColours";
 import type { SkyEnvironmentColour, SkyEnvironmentColourResult } from "../../src/scene/world/worldTimeOfDay";
 import { decodeFogInfos } from "../../src/scene/world/lighting/tileFogInfoRecords";

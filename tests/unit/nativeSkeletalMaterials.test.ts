@@ -16,12 +16,33 @@ import { compileMaterialStagePlan } from "../../src/materials/ue2/model/stagePla
 import { BLEND_CONSTANTS } from "../../src/materials/ue2/model/constants/blendConstants";
 import { bindSkeletalSlotMaterials } from "../../src/assets/native/nativeSkeletalMaterials";
 import type { ActorMaterialPrograms, ActorModelSlotSourceObjects, ActorSlotProgramJoin } from "../../src/assets/native/actorMaterialPrograms";
-import { alphaTestedHairFinalBlendProgram, alphaTestedHairFinalBlendRoot, swatchTexturePng, syntheticSwatchProgram, syntheticUnportedProgram, textureImageFor,
-  type FixtureProgram } from "../support/materialProgramFixture";
+import { alphaTestedHairFinalBlendProgram, alphaTestedHairFinalBlendRoot, enumValue, field, nodeReference, programOf, rawStruct, reviewedNode, swatchTextureNode,
+  swatchTexturePng, syntheticSwatchProgram, syntheticUnportedProgram, textureImageFor, type FixtureProgram } from "../support/materialProgramFixture";
+import { readFileSync } from "node:fs";
+import { actorMaterialFrameSharedStateDetail, actorMaterialFrameUndriven, actorMaterialFrameUndrivenReason } from "../../src/assets/native/actorMaterialFrameUndriven";
+import { fogUniformNames } from "../../src/materials/ue2/babylon/fragmentChain";
+import { createSceneViewFog } from "../../src/scene/world/sceneViewFog";
+import { startWorldTimeOfDay } from "../../src/scene/world/worldTimeOfDay";
+import { emptyPartitionNodes } from "../support/emptyPartitionNodes";
+import { frameInZone } from "../support/fogWorkedCaseFixture";
+import { tileLightingModel } from "../support/tileLightingFixture";
+import { dayNightTimeTables } from "../support/worldTimeOfDayFixture";
 
-const compiledProgramId = "ab".repeat(32), unportedProgramId = "cd".repeat(32), hairProgramId = "ef".repeat(32);
-const compiledObject = "Npc.Body.Compiled", unportedObject = "Npc.Body.Unported", gapObject = "Npc.Body.Gap";
+const compiledProgramId = "ab".repeat(32), unportedProgramId = "cd".repeat(32), hairProgramId = "ef".repeat(32), pannedProgramId = "12".repeat(32);
+const compiledObject = "Npc.Body.Compiled", unportedObject = "Npc.Body.Unported", gapObject = "Npc.Body.Gap", pannedObject = "Npc.Body.Panned";
+const pannerNode = "SyntheticSwatch.Panner";
+const rm48 = JSON.parse(readFileSync(new URL("../fixtures/environment/actor-material-clock-rm48-fixtures.json", import.meta.url), "utf8")) as {
+  readonly source: { readonly commit: string; readonly manifestSha256: string; readonly files: Record<string, string> };
+  readonly answer: { readonly sharing: string; readonly jitter: string; readonly hidden: string }; readonly primeCount: string };
 const swatchImage = textureImageFor(swatchTexturePng());
+
+function pannedSwatchProgram(): FixtureProgram {
+  const program = syntheticSwatchProgram(swatchImage);
+  program.nodes[1]!.fields[0] = field("Diffuse", nodeReference(pannerNode));
+  program.nodes.push(reviewedNode(pannerNode, "Engine.TexPanner", [field("Material", nodeReference("SyntheticSwatch.SwatchTexture")), field("PanRate", 2),
+    field("PanDirection", rawStruct("Rotator", "000000000000000000000000"), "authored", "raw")]));
+  return program;
+}
 const releases: (() => void)[] = [];
 afterEach(() => { releases.splice(0).reverse().forEach(release => release()); });
 
@@ -35,6 +56,7 @@ const joins: Readonly<Record<string, ActorSlotProgramJoin>> = {
   [unportedObject]: { kind: "program", sourceObject: unportedObject, programMaterialId: unportedProgramId },
   [gapObject]: { kind: "gap", sourceObject: gapObject, reasons: ["material-class-unported:Engine.GlowModifier"] },
   [alphaTestedHairFinalBlendRoot]: { kind: "program", sourceObject: alphaTestedHairFinalBlendRoot, programMaterialId: hairProgramId },
+  [pannedObject]: { kind: "program", sourceObject: pannedObject, programMaterialId: pannedProgramId },
 };
 
 const materialPrograms: ActorMaterialPrograms = {
@@ -67,7 +89,7 @@ function slotContainer(slots: readonly { name: string; skinned?: boolean; pointe
     return mesh;
   });
   const programsById: Readonly<Record<string, FixtureProgram>> = { [compiledProgramId]: syntheticSwatchProgram(swatchImage),
-    [unportedProgramId]: syntheticUnportedProgram(), [hairProgramId]: alphaTestedHairFinalBlendProgram(swatchImage) };
+    [unportedProgramId]: syntheticUnportedProgram(), [hairProgramId]: alphaTestedHairFinalBlendProgram(swatchImage), [pannedProgramId]: pannedSwatchProgram() };
   const loadProgram = vi.fn(async (materialId: string) => loadedProgram(materialId, programsById[materialId]!));
   const bind = (slotSourceObjects: ActorModelSlotSourceObjects) =>
     bindSkeletalSlotMaterials(scene, container, { sessionSeed: 5, loadProgram, slotSourceObjects, materialPrograms }, new AbortController().signal);
@@ -79,7 +101,8 @@ describe("skeletal slot materials through the UE2 material library", () => {
     const f = slotContainer([{ name: "Body.Compiled", skinned: true }, { name: "Body.Unported", skinned: true }]);
     const textureMaterialOfTheDiagnosticSlot = f.meshes[1]!.material;
     const binding = await f.bind({ kind: "slots", sourceObjects: [compiledObject, unportedObject] });
-    expect(binding.slots[0]).toEqual({ slot: "Body.Compiled", sourceObject: compiledObject, status: "library-compiled", programMaterialId: compiledProgramId, reasons: [], meshes: 1 });
+    expect(binding.slots[0]).toEqual({ slot: "Body.Compiled", sourceObject: compiledObject, status: "library-compiled", programMaterialId: compiledProgramId, reasons: [],
+      materialFrame: null, meshes: 1 });
     expect(binding.slots[1]).toMatchObject({ slot: "Body.Unported", sourceObject: unportedObject, status: "library-diagnostic", programMaterialId: unportedProgramId, meshes: 1 });
     expect(binding.slots[1]!.reasons.length).toBeGreaterThan(0);
     const libraryMaterial = f.meshes[0]!.material as ShaderMaterial;
@@ -103,7 +126,7 @@ describe("skeletal slot materials through the UE2 material library", () => {
     const f = slotContainer([{ name: "Hair.Front", skinned: true }]);
     const binding = await f.bind({ kind: "slots", sourceObjects: [alphaTestedHairFinalBlendRoot] });
     expect(binding.slots[0]).toEqual({ slot: "Hair.Front", sourceObject: alphaTestedHairFinalBlendRoot, status: "library-compiled", programMaterialId: hairProgramId,
-      reasons: [], meshes: 1 });
+      reasons: [], materialFrame: null, meshes: 1 });
     const material = f.meshes[0]!.material as ShaderMaterial;
     expect(material.name).toBe(`UE2 material: ${alphaTestedHairFinalBlendRoot}`);
     expect(material.transparencyMode).toBe(Material.MATERIAL_ALPHATESTANDBLEND);
@@ -143,5 +166,75 @@ describe("skeletal slot materials through the UE2 material library", () => {
     const f = slotContainer([{ name: "Body.Compiled", pointer: "/materials/0" }, { name: "Body.Broken", pointer }]);
     await expect(f.bind({ kind: "slots", sourceObjects: [compiledObject] })).rejects.toThrow(message);
     expect(f.scene.materials.filter(material => material.getClassName() === "ShaderMaterial")).toEqual([]);
+  });
+});
+
+describe("skeletal slot fog and undriven material frames", () => {
+  it("binds the scene view fog to a compiled slot material once per change and writes nothing on an unchanged frame", async () => {
+    const f = slotContainer([{ name: "Body.Compiled", skinned: true }]);
+    const binding = await f.bind({ kind: "slots", sourceObjects: [compiledObject] });
+    const material = f.meshes[0]!.material as ShaderMaterial;
+    const fogWrites = vi.spyOn(material, "setColor4");
+    const rangeWriteCount = () => fogWrites.mock.calls.filter(([name]) => name === fogUniformNames.range).length;
+    const viewFog = createSceneViewFog(f.scene, startWorldTimeOfDay(f.scene, dayNightTimeTables(), () => 0), { position: () => null });
+    let cameraZone = 1;
+    viewFog.registerTile({ tileId: "20_21", role: "view-tile", records: { ...tileLightingModel().records, fogInfos: [] },
+      visibility: { frame: () => frameInZone(cameraZone), partitionNodes: emptyPartitionNodes, nodeRangeVisible: () => true, nodeRangeListed: () => true } });
+    viewFog.observeFog(fog => binding.setFog(fog));
+    expect(rangeWriteCount()).toBe(0);
+    viewFog.advance(1);
+    expect(rangeWriteCount()).toBe(1);
+    viewFog.advance(1);
+    viewFog.advance(1);
+    expect(rangeWriteCount()).toBe(1);
+    cameraZone = 2;
+    viewFog.advance(1);
+    expect(rangeWriteCount()).toBe(2);
+    binding.dispose();
+  });
+
+  it("names actor-material-frame-undriven on a slot whose program has time-driven nodes, with the RM-48 shared-state detail, and drives nothing", async () => {
+    expect(rm48.source).toMatchObject({ commit: "132ac70dede2380279d62da69d2371fbe844872a",
+      manifestSha256: "98c25219d5b254989210a2b20bd3f74ff37f3c72c3579189c161a819e124a391",
+      files: { "rm48.json": "f981f16890b177ee9727a720b2636aebba66ffd8634c58b2cc5f6866a8c4d3d1" } });
+    expect(rm48.answer.sharing).toMatch(/no actor phase or actor random-seed argument/);
+    expect(rm48.answer.jitter).toMatch(/on the material node/);
+    expect(rm48.answer.hidden).toMatch(/Jitter and triggered nodes retain their material-object state/);
+    expect(rm48.primeCount).toMatch(/PrimeCount/);
+    const f = slotContainer([{ name: "Body.Panned", skinned: true }, { name: "Body.Compiled", skinned: true }]);
+    const binding = await f.bind({ kind: "slots", sourceObjects: [pannedObject, compiledObject] });
+    expect(binding.slots.map(slot => [slot.slot, slot.status, slot.reasons])).toEqual([["Body.Panned", "library-compiled", [actorMaterialFrameUndrivenReason]],
+      ["Body.Compiled", "library-compiled", []]]);
+    expect(binding.slots[0]!.materialFrame).toEqual({ reason: actorMaterialFrameUndrivenReason, timeDrivenNodes: [pannerNode], sharedStateNodes: [],
+      detail: actorMaterialFrameSharedStateDetail });
+    expect(actorMaterialFrameSharedStateDetail).toMatch(/RM-48 actor-material-clock-rm48 132ac70d \(manifest 98c25219, rm48.json f981f168\).*jitter, triggered or PrimeCount/);
+    binding.dispose();
+  });
+
+  it("lists a jitter TexOscillator, a TexOscillatorTriggered and an animated frame chain as shared-state nodes and a still program as nothing undriven", () => {
+    const oscillator = "Synthetic.Jitter", texture = "Synthetic.Texture";
+    const program = parseMaterialProgram(JSON.parse(JSON.stringify(programOf(oscillator, [
+      reviewedNode(oscillator, "Engine.TexOscillator", [field("Material", nodeReference(texture)), field("UOscillationType", enumValue(3, "OT_Jitter")),
+        field("UOscillationAmplitude", 0.3), field("UOscillationRate", 0), field("UOscillationPhase", 0), field("VOscillationType", enumValue(0, "OT_Pan")),
+        field("VOscillationAmplitude", 0), field("VOscillationRate", 0), field("VOscillationPhase", 0)]),
+      swatchTextureNode(texture, swatchImage)]))));
+    const plan = compileMaterialStagePlan(program);
+    if (plan.status !== "compiled") throw new Error(`the jitter program did not compile: ${plan.reasons.join(", ")}`);
+    expect(actorMaterialFrameUndriven(program, plan)).toMatchObject({ timeDrivenNodes: [oscillator], sharedStateNodes: [oscillator] });
+    const triggered = "Synthetic.Triggered";
+    const triggeredProgram = parseMaterialProgram(JSON.parse(JSON.stringify(programOf(triggered, [
+      reviewedNode(triggered, "Engine.TexOscillatorTriggered", [field("Material", nodeReference(texture)), field("UOscillationType", enumValue(0, "OT_Pan")),
+        field("UOscillationAmplitude", 0), field("UOscillationRate", 0), field("UOscillationPhase", 0), field("VOscillationType", enumValue(0, "OT_Pan")),
+        field("VOscillationAmplitude", 0), field("VOscillationRate", 0), field("VOscillationPhase", 0)]),
+      swatchTextureNode(texture, swatchImage)]))));
+    const triggeredPlan = compileMaterialStagePlan(triggeredProgram);
+    if (triggeredPlan.status !== "compiled") throw new Error(`the triggered program did not compile: ${triggeredPlan.reasons.join(", ")}`);
+    expect(actorMaterialFrameUndriven(triggeredProgram, triggeredPlan)).toMatchObject({ timeDrivenNodes: [triggered], sharedStateNodes: [triggered] });
+    const animated = { ...plan, samplers: plan.samplers.map(sampler => ({ ...sampler, frameNodes: [texture, `${texture}.Next`] })) };
+    expect(actorMaterialFrameUndriven(program, animated)).toMatchObject({ timeDrivenNodes: [oscillator, texture], sharedStateNodes: [oscillator, texture] });
+    const still = parseMaterialProgram(JSON.parse(JSON.stringify(syntheticSwatchProgram(swatchImage))));
+    const stillPlan = compileMaterialStagePlan(still);
+    if (stillPlan.status !== "compiled") throw new Error("the swatch program did not compile");
+    expect(actorMaterialFrameUndriven(still, stillPlan)).toBeNull();
   });
 });

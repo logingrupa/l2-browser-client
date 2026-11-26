@@ -1,4 +1,5 @@
 import type { CameraZoneFogRecord } from "../../../materials/ue2/babylon/material";
+import type { FogColourBytes } from "../../../shared/fogInfoHourlyColours";
 import {
   isJsonRecord, readLightingFields, requireLightingRecords, unresolvedFieldProvenance, type LightingFieldValue, type LightingFields,
 } from "./lightingFieldRecords";
@@ -9,11 +10,18 @@ export type ZoneFogBlendTime =
   | { readonly status: "staged"; readonly seconds: number }
   | { readonly status: "unstaged"; readonly reason: string };
 
+export type ZoneClearToFogColour =
+  | { readonly status: "clears-to-fog-colour"; readonly rgbBytes: FogColourBytes }
+  | { readonly status: "keeps-clear" }
+  | { readonly status: "unresolved"; readonly reason: string };
+
 export interface TileLightingZone {
   readonly zoneIndex: number;
   readonly fog: CameraZoneFogRecord | null;
+  readonly distanceFogAlpha: number | null;
   readonly unresolvedReason: string | null;
   readonly distanceFogBlendTime: ZoneFogBlendTime;
+  readonly clearToFogColour: ZoneClearToFogColour;
 }
 
 export interface TileLightingRecords {
@@ -31,15 +39,29 @@ const distanceFogEnableField = "bDistanceFog";
 const distanceFogRangeFields = ["DistanceFogColor", "DistanceFogStart", "DistanceFogEnd"] as const;
 const terrainZoneField = "bTerrainZone";
 const blendTimeField = "DistanceFogBlendTime";
-export const zoneFogBlendTimeUnstagedReason = "fog-zone-blend-time-unstaged";
-const fogColourChannels = ["R", "G", "B"] as const;
+const clearToFogColourField = "bClearToFogColor";
+const keepsClear: ZoneClearToFogColour = { status: "keeps-clear" };
+const zoneFogBlendTimeUnstagedReason = "fog-zone-blend-time-unstaged";
+const fogColourChannels = ["R", "G", "B", "A"] as const;
 
-function readFogColourBytes(value: unknown, label: string): readonly [number, number, number] {
+function readFogColourRgba(value: unknown, label: string): readonly [number, number, number, number] {
   requireLightingRecords(isJsonRecord(value), `${label} DistanceFogColor is not a colour struct.`);
   const channels = fogColourChannels.map(channel => value[channel]);
   requireLightingRecords(channels.every(channel => Number.isInteger(channel) && (channel as number) >= 0 && (channel as number) <= 255),
     `${label} DistanceFogColor channels must be bytes.`);
-  return channels as unknown as readonly [number, number, number];
+  return channels as unknown as readonly [number, number, number, number];
+}
+
+function readClearToFogColour(fields: LightingFields, distanceFog: boolean | null, unresolvedReason: (field: string) => string, label: string): ZoneClearToFogColour {
+  const field = fields.get(clearToFogColourField);
+  if (field === undefined || field.provenance === unresolvedFieldProvenance) return { status: "unresolved", reason: unresolvedReason(clearToFogColourField) };
+  requireLightingRecords(typeof field.value === "boolean" || field.value === null, `${label} bClearToFogColor is not a boolean.`);
+  if (field.value !== true || distanceFog === false) return keepsClear;
+  if (distanceFog === null) return { status: "unresolved", reason: unresolvedReason(distanceFogEnableField) };
+  const colour = fields.get("DistanceFogColor");
+  if (colour === undefined || colour.provenance === unresolvedFieldProvenance) return { status: "unresolved", reason: unresolvedReason("DistanceFogColor") };
+  const [red, green, blue] = readFogColourRgba(colour.value, label);
+  return { status: "clears-to-fog-colour", rgbBytes: [red, green, blue] };
 }
 
 function readTerrainZone(field: LightingFieldValue | undefined, label: string): boolean | null {
@@ -64,21 +86,23 @@ function readZone(value: unknown, position: number): TileLightingZone {
   const isUnresolved = (field: string) => fields.get(field) === undefined || fields.get(field)!.provenance === unresolvedFieldProvenance;
   const unresolvedReason = (field: string) => `lighting-zone-fog-unresolved:${zoneIndex}:${field}`;
   const distanceFogBlendTime = readBlendTime(fields.get(blendTimeField), unresolvedReason(blendTimeField), label);
-  if (isUnresolved(distanceFogEnableField)) return { zoneIndex, fog: null, unresolvedReason: unresolvedReason(distanceFogEnableField), distanceFogBlendTime };
+  const zoneOf = (fog: CameraZoneFogRecord | null, reason: string | null, distanceFogAlpha: number | null = null): TileLightingZone => ({ zoneIndex, fog,
+    distanceFogAlpha, unresolvedReason: reason, distanceFogBlendTime,
+    clearToFogColour: readClearToFogColour(fields, fog === null ? null : fog.distanceFog, unresolvedReason, label) });
+  if (isUnresolved(distanceFogEnableField)) return zoneOf(null, unresolvedReason(distanceFogEnableField));
   const enabled = fields.get(distanceFogEnableField)!.value;
   requireLightingRecords(typeof enabled === "boolean" || enabled === null, `${label} bDistanceFog is not a boolean.`);
   const terrainZone = readTerrainZone(fields.get(terrainZoneField), label);
-  if (enabled !== true) return { zoneIndex, fog: { distanceFog: false, terrainZone, fog: null }, unresolvedReason: null, distanceFogBlendTime };
-  if (terrainZone !== false) return { zoneIndex, fog: { distanceFog: true, terrainZone, fog: null }, unresolvedReason: null, distanceFogBlendTime };
-  const zoneWithoutRange = (reason: string): TileLightingZone => ({ zoneIndex, fog: { distanceFog: true, terrainZone, fog: null }, unresolvedReason: reason,
-    distanceFogBlendTime });
+  if (enabled !== true) return zoneOf({ distanceFog: false, terrainZone, fog: null }, null);
+  if (terrainZone !== false) return zoneOf({ distanceFog: true, terrainZone, fog: null }, null);
+  const zoneWithoutRange = (reason: string) => zoneOf({ distanceFog: true, terrainZone, fog: null }, reason);
   const unresolvedRangeField = distanceFogRangeFields.find(isUnresolved);
   if (unresolvedRangeField !== undefined) return zoneWithoutRange(unresolvedReason(unresolvedRangeField));
   const start = fields.get("DistanceFogStart")!.value, end = fields.get("DistanceFogEnd")!.value;
   requireLightingRecords(typeof start === "number" && typeof end === "number" && Number.isFinite(start) && Number.isFinite(end), `${label} fog range is not two numbers.`);
   if (end <= start) return zoneWithoutRange(`lighting-zone-fog-range-not-increasing:${zoneIndex}:${start}:${end}`);
-  return { zoneIndex, unresolvedReason: null, distanceFogBlendTime, fog: { distanceFog: true, terrainZone,
-    fog: { colourBytes: readFogColourBytes(fields.get("DistanceFogColor")!.value, label), startSourceUnits: start, endSourceUnits: end } } };
+  const [red, green, blue, alpha] = readFogColourRgba(fields.get("DistanceFogColor")!.value, label);
+  return zoneOf({ distanceFog: true, terrainZone, fog: { colourBytes: [red, green, blue], startSourceUnits: start, endSourceUnits: end } }, null, alpha);
 }
 
 export function readTileLightingRecordsDocument(bytes: Uint8Array): TileLightingRecordsDocument {

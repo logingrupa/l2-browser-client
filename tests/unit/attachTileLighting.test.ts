@@ -8,16 +8,17 @@ import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { Scene } from "@babylonjs/core/scene";
 import { cameraEnvironmentGaps } from "../../src/scene/world/cameraEnvironment";
 import { provideFogReferencePawn } from "../../src/scene/world/fogReferencePawn";
-import { attachTileLighting, type TileLightingRuntimeInspection } from "../../src/scene/world/lighting/attachTileLighting";
+import { sceneViewFogFor } from "../../src/scene/world/sceneViewFog";
+import { attachTileLighting, sceneViewFogUnprovidedReason, type TileLightingRuntimeInspection } from "../../src/scene/world/lighting/attachTileLighting";
 import type { TileLightingBspChunk } from "../../src/scene/world/lighting/bindTileLighting";
 import type { NativeBspSection } from "../../src/scene/world/nativeBspResources";
 import { parseNativeTileManifest } from "../../src/scene/world/nativeTileManifest";
 import { staticMeshMaterialsResourceAbsentReason } from "../../src/scene/world/staticMeshLibraryMaterials";
 import { terrainMaterialsResourceAbsentReason } from "../../src/scene/world/terrainLayerMaterials";
-import { provideWorldTimeOfDay } from "../../src/scene/world/worldTimeOfDay";
+import { provideWorldTimeOfDay, startWorldTimeOfDay } from "../../src/scene/world/worldTimeOfDay";
 import { sourcePositionToWorld } from "../../src/world/sourceFrame";
 import { frameInZone } from "../support/fogWorkedCaseFixture";
-import { provideDayNightTimeOfDay } from "../support/worldTimeOfDayFixture";
+import { dayNightTimeTables, provideDayNightTimeOfDay } from "../support/worldTimeOfDayFixture";
 import { staticMeshPlacementSurfacesFixture } from "../support/staticMeshPlacementFixture";
 import { emptyPartitionNodes } from "../support/emptyPartitionNodes";
 
@@ -69,7 +70,7 @@ describe("attachTileLighting", () => {
     scene.activeCamera = new FreeCamera("camera", Vector3.Zero(), scene);
     const terrainMesh = new Mesh("terrain-mesh", scene);
     const observersBefore = scene.onBeforeRenderObservable.observers.length;
-    const attached = await attachTileLighting(scene, lightingTileManifest(), null, new AbortController().signal);
+    const attached = await attachTileLighting(scene, lightingTileManifest(), null, "view-tile", new AbortController().signal);
     await attached.addChunk({ chunkId: lateChunkId, bspChunk: null, staticMeshPlacements: [], terrainMeshes: [terrainMesh] });
     expect(terrainMesh.material).toBeNull();
     const inspection = attached.inspection() as TileLightingRuntimeInspection;
@@ -85,19 +86,24 @@ describe("attachTileLighting", () => {
     engine.dispose();
   });
 
-  it("measures the local fog list from the provided reference pawn, never the camera, and keeps the sky unfogged behind the named route gap", async () => {
+  it("registers the tile with the scene view fog, which measures the local fog list from the provided reference pawn, never the camera", async () => {
     const engine = new NullEngine();
     const scene = new Scene(engine);
     provideDayNightTimeOfDay(scene);
     scene.activeCamera = new FreeCamera("camera", Vector3.Zero(), scene);
-    const unplaced = await attachTileLighting(scene, lightingTileManifest(), null, new AbortController().signal);
+    const unplaced = await attachTileLighting(scene, lightingTileManifest(), null, "view-tile", new AbortController().signal);
+    const viewFog = sceneViewFogFor(scene)!;
+    expect(viewFog.inspection().registeredTileIds).toEqual(["20_21"]);
+    viewFog.advance(1);
     const unplacedEnvironment = (unplaced.inspection() as TileLightingRuntimeInspection).cameraEnvironment;
     expect(unplacedEnvironment.gaps).toContain(cameraEnvironmentGaps.fogInfoReferencePawnAbsent);
     expect(unplacedEnvironment.skyFog).toEqual({ route: "inherit-level", fog: unplacedEnvironment.fog });
     unplaced.dispose();
+    expect(viewFog.inspection().registeredTileIds).toEqual([]);
     provideFogReferencePawn(scene, { position: () => sourcePositionToWorld({ x: 28491.390625 + 3500, y: 110465.5, z: -1361.5125732421875 }) });
     const visibilityInDistanceFogZone = { frame: () => frameInZone(1), partitionNodes: emptyPartitionNodes, nodeRangeVisible: () => true, nodeRangeListed: () => true };
-    const placed = await attachTileLighting(scene, lightingTileManifest(), visibilityInDistanceFogZone, new AbortController().signal);
+    const placed = await attachTileLighting(scene, lightingTileManifest(), visibilityInDistanceFogZone, "view-tile", new AbortController().signal);
+    viewFog.advance(1);
     const placedEnvironment = (placed.inspection() as TileLightingRuntimeInspection).cameraEnvironment;
     expect(placedEnvironment.gaps).not.toContain(cameraEnvironmentGaps.fogInfoReferencePawnAbsent);
     expect(placedEnvironment.fog).toMatchObject({ enabled: true, source: "local-fog-list" });
@@ -111,7 +117,7 @@ describe("attachTileLighting", () => {
     const engine = new NullEngine();
     const scene = new Scene(engine);
     provideDayNightTimeOfDay(scene);
-    const attached = await attachTileLighting(scene, lightingTileManifest(), null, new AbortController().signal);
+    const attached = await attachTileLighting(scene, lightingTileManifest(), null, "view-tile", new AbortController().signal);
     expect(attached.inspection()).toHaveProperty("cameraEnvironment");
     attached.dispose();
     scene.dispose();
@@ -122,7 +128,7 @@ describe("attachTileLighting", () => {
     const engine = new NullEngine();
     const scene = new Scene(engine);
     const timeOfDay = provideDayNightTimeOfDay(scene);
-    const attached = await attachTileLighting(scene, lightingTileManifest(), null, new AbortController().signal);
+    const attached = await attachTileLighting(scene, lightingTileManifest(), null, "view-tile", new AbortController().signal);
     expect(lightmappedSectionsOf(attached.inspection(), lateChunkId)).toBe(0);
     const staticMesh = new Mesh("late static mesh", scene);
     await attached.addChunk({ chunkId: lateChunkId, bspChunk: lateBspChunk(scene), staticMeshPlacements: [staticMeshPlacementSurfacesFixture("20_21.StaticMeshActor0", 1, [staticMesh])], terrainMeshes: [] });
@@ -147,7 +153,7 @@ describe("attachTileLighting", () => {
     const scene = new Scene(engine);
     provideDayNightTimeOfDay(scene);
     const ambientBefore = scene.ambientColor.asArray();
-    const attached = await attachTileLighting(scene, lightingTileManifest(), null, new AbortController().signal);
+    const attached = await attachTileLighting(scene, lightingTileManifest(), null, "view-tile", new AbortController().signal);
     const staticMesh = new Mesh("late static mesh", scene);
     await attached.addChunk({ chunkId: lateChunkId, bspChunk: lateBspChunk(scene), staticMeshPlacements: [staticMeshPlacementSurfacesFixture("20_21.StaticMeshActor1905", 7706, [staticMesh])],
       terrainMeshes: [] });
@@ -163,18 +169,23 @@ describe("attachTileLighting", () => {
     engine.dispose();
   });
 
-  it("reports the world time-of-day gap instead of lighting the tile when no hour exists", async () => {
+  it("reports the world time-of-day gap, then the absent scene view fog, instead of lighting the tile", async () => {
     const engine = new NullEngine();
     const scene = new Scene(engine);
     const observersBefore = scene.onBeforeRenderObservable.observers.length;
-    const unprovided = await attachTileLighting(scene, lightingTileManifest(), null, new AbortController().signal);
+    const unprovided = await attachTileLighting(scene, lightingTileManifest(), null, "view-tile", new AbortController().signal);
     expect(unprovided.inspection()).toEqual({ gap: "environment-time-of-day-unprovided", bspDrawGap: "bsp-section-poly-flags-unstaged" });
     expect(unprovided.skyMaterialUniforms).toBeNull();
     expect(unprovided.terrainVertexColours).toBeNull();
     provideWorldTimeOfDay(scene, { status: "gap", reason: "environment-time-tables-unstaged", detail: "not staged" });
-    const unstaged = await attachTileLighting(scene, lightingTileManifest(), null, new AbortController().signal);
+    const unstaged = await attachTileLighting(scene, lightingTileManifest(), null, "view-tile", new AbortController().signal);
     expect(unstaged.inspection()).toEqual({ gap: "environment-time-tables-unstaged", bspDrawGap: "bsp-section-poly-flags-unstaged" });
     expect(scene.onBeforeRenderObservable.observers.length).toBe(observersBefore);
+    const runningScene = new Scene(engine);
+    provideWorldTimeOfDay(runningScene, startWorldTimeOfDay(runningScene, dayNightTimeTables(), () => 0));
+    const withoutViewFog = await attachTileLighting(runningScene, lightingTileManifest(), null, "view-tile", new AbortController().signal);
+    expect(withoutViewFog.inspection()).toEqual({ gap: sceneViewFogUnprovidedReason, bspDrawGap: "bsp-section-poly-flags-unstaged" });
+    runningScene.dispose();
     scene.dispose();
     engine.dispose();
   });

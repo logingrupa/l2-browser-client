@@ -1,0 +1,152 @@
+import { readFileSync } from "node:fs";
+import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
+import { Scene } from "@babylonjs/core/scene";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { FOG_CONSTANTS } from "../../src/materials/ue2/model/constants/fogConstants";
+import type { FogState } from "../../src/materials/ue2/model/fog";
+import { cameraEnvironmentGaps } from "../../src/scene/world/cameraEnvironment";
+import type { TileLightingRecords } from "../../src/scene/world/lighting/tileLightingRecords";
+import { createSceneViewFog, nativeViewFogSettings, provideSceneViewFog, sceneViewFogFor, type ViewFogNativeSettings } from "../../src/scene/world/sceneViewFog";
+import type { ViewFogTileRegistration, ViewFogTileRole } from "../../src/scene/world/viewFogScene";
+import { startWorldTimeOfDay } from "../../src/scene/world/worldTimeOfDay";
+import { emptyPartitionNodes } from "../support/emptyPartitionNodes";
+import { decodedFogWorkedCaseRecords, fogWorkedCaseTileRecords, frameInZone } from "../support/fogWorkedCaseFixture";
+import { tileLightingModel } from "../support/tileLightingFixture";
+import { dayNightTimeTables } from "../support/worldTimeOfDayFixture";
+
+interface Db25Fixtures {
+  readonly source: { readonly commit: string; readonly manifestSha256: string; readonly files: Record<string, string> };
+  readonly fogSlots: readonly { readonly name: string; readonly terrainClipRange: number; readonly keepMinFrameRate: boolean; readonly slot: number;
+    readonly startSourceUnits: number; readonly endSourceUnits: number }[];
+  readonly envIntFog: { readonly startRanges: readonly number[]; readonly endRanges: readonly number[] };
+  readonly entryMapMode: Record<string, readonly [string, string]>;
+  readonly fogInfoOrder: readonly { readonly viewLevel: string; readonly otherLevel: string; readonly order: readonly string[] }[];
+}
+
+const db25 = JSON.parse(readFileSync(new URL("../fixtures/environment/main-view-fog-db25-fixtures.json", import.meta.url), "utf8")) as Db25Fixtures;
+const scenes: Scene[] = [];
+afterEach(() => { for (const scene of scenes.splice(0)) { const engine = scene.getEngine(); scene.dispose(); engine.dispose(); } });
+
+function viewFogOn(settings: ViewFogNativeSettings = nativeViewFogSettings) {
+  const scene = new Scene(new NullEngine());
+  scenes.push(scene);
+  const timeOfDay = startWorldTimeOfDay(scene, { ...dayNightTimeTables(), fogRanges: db25.envIntFog }, () => 0);
+  return { scene, viewFog: createSceneViewFog(scene, timeOfDay, { position: () => null }, settings) };
+}
+
+function tileIn(tileId: string, records: TileLightingRecords, cameraZone: () => number, role: ViewFogTileRole = "view-tile"): ViewFogTileRegistration {
+  return { tileId, role, records, visibility: { frame: () => frameInZone(cameraZone()), partitionNodes: emptyPartitionNodes, nodeRangeVisible: () => true,
+    nodeRangeListed: () => true } };
+}
+
+const recordsWithoutFogInfos = { ...tileLightingModel().records, fogInfos: [] };
+
+describe("one scene view fog per scene", () => {
+  it("pins the DB-25 fixtures by sha256", () => {
+    expect(db25.source).toMatchObject({ commit: "98e227efe5a927ee223dd82986ba8d1a37bbeb4a",
+      manifestSha256: "173203f1b0a34bfebda3ea1fa98cc2d5e19674400944492260575e5d0b042216" });
+    expect(db25.source.files).toEqual({ "db25.json": "fa3bf771ce3cd87f1cae9993863e962740bf20d1e96296fd88ba9e073c47209d",
+      "fog-slots.json": "7ae341d8f9b542e0fa6df257a8c9efdc2d9ee12030e5b0f1ec4dca8bd8f0e66d", "fog-manager.json": "a8268b096a6d000767b66f2f7eb860f015128f9f26c8c047896a11406c0d17c0",
+      "fog-switches.json": "987852762a750432e63fc70d7b903301b225fc028927e18825369420a88973dc" });
+  });
+
+  it("drives every registered tile from one manager and takes the camera zone of the view tile even when a resident tile registers first", () => {
+    const { viewFog } = viewFogOn();
+    viewFog.registerTile(tileIn("20_20", recordsWithoutFogInfos, () => 2, "resident-tile"));
+    const unregisterView = viewFog.registerTile(tileIn("20_21", recordsWithoutFogInfos, () => 1));
+    viewFog.advance(1);
+    expect(viewFog.inspection()).toMatchObject({ viewTileId: "20_21", registeredTileIds: ["20_20", "20_21"], cameraEnvironment: { cameraZone: 1, fog: { source: "camera-zone" } } });
+    expect(viewFog.environment().gaps).toContain(cameraEnvironmentGaps.viewZoneCurrentLevelUnported);
+    expect(viewFog.inspection().fogTransition.state).toMatchObject({ targetStart: 100, targetEnd: 20000, start: 100, end: 20000, remaining: 0 });
+    unregisterView();
+    viewFog.advance(1);
+    expect(viewFog.inspection()).toMatchObject({ viewTileId: null, registeredTileIds: ["20_20"], cameraEnvironment: { cameraZone: -1 } });
+    expect(viewFog.environment().gaps).toContain(cameraEnvironmentGaps.cameraZoneUnknown);
+    expect(viewFog.environment().gaps).not.toContain(cameraEnvironmentGaps.viewZoneCurrentLevelUnported);
+  });
+
+  it("lists the view tile's L2FogInfo actors first, then each other tile's in registration order, each record once (DB-25 Q6)", () => {
+    const viewLevel = decodedFogWorkedCaseRecords(fogWorkedCaseTileRecords("20_21"));
+    const [first, second, third] = viewLevel.fogInfos;
+    const otherLevel = { ...recordsWithoutFogInfos, fogInfos: [first!, second!, third!].map(fogInfo => ({ ...fogInfo, record: { ...fogInfo.record!, exportIndex: fogInfo.exportIndex + 1 } })) };
+    const twoLevel = db25.fogInfoOrder.find(entry => entry.viewLevel === "20_21" && entry.otherLevel === "19_22")!;
+    const reversed = db25.fogInfoOrder.find(entry => entry.viewLevel === "19_22" && entry.otherLevel === "20_21")!;
+    const levelsOf = (order: readonly { readonly tileId: string }[]) => order.map(entry => entry.tileId);
+    const viewFirst = viewFogOn().viewFog;
+    viewFirst.registerTile(tileIn("20_21", viewLevel, () => 1));
+    viewFirst.registerTile(tileIn("19_22", otherLevel, () => 1, "resident-tile"));
+    viewFirst.registerTile(tileIn("20_21-again", { ...recordsWithoutFogInfos, fogInfos: viewLevel.fogInfos.slice(0, 2) }, () => 1, "resident-tile"));
+    expect(levelsOf(viewFirst.inspection().fogInfoOrder)).toEqual(twoLevel.order.map(name => name.slice(0, 5)));
+    const residentFirst = viewFogOn().viewFog;
+    residentFirst.registerTile(tileIn("19_22", otherLevel, () => 1, "resident-tile"));
+    residentFirst.registerTile(tileIn("20_21", viewLevel, () => 1));
+    expect(levelsOf(residentFirst.inspection().fogInfoOrder)).toEqual(twoLevel.order.map(name => name.slice(0, 5)));
+    const otherView = viewFogOn().viewFog;
+    otherView.registerTile(tileIn("19_22", otherLevel, () => 1));
+    otherView.registerTile(tileIn("20_21", viewLevel, () => 1, "resident-tile"));
+    expect(levelsOf(otherView.inspection().fogInfoOrder)).toEqual(reversed.order.map(name => name.slice(0, 5)));
+    expect(FOG_CONSTANTS.localListOrder.runtimeDefault).toBe("view-level-then-resident-levels");
+  });
+
+  it("notifies a fog observer at once, then exactly once per changed tuple and never on an unchanged frame, and frames only while a tile is registered", async () => {
+    const { scene, viewFog } = viewFogOn();
+    const observed: FogState[] = [];
+    const release = viewFog.observeFog(fog => observed.push(fog));
+    expect(observed).toHaveLength(1);
+    const observersBefore = scene.onBeforeRenderObservable.observers.length;
+    let cameraZone = 1;
+    const unregister = viewFog.registerTile(tileIn("20_21", recordsWithoutFogInfos, () => cameraZone));
+    expect(scene.onBeforeRenderObservable.observers.length).toBe(observersBefore + 1);
+    viewFog.advance(1);
+    viewFog.advance(1);
+    viewFog.advance(1);
+    expect(observed).toHaveLength(2);
+    expect(viewFog.inspection().fogRevision).toBe(1);
+    cameraZone = 2;
+    viewFog.advance(1);
+    viewFog.advance(1);
+    expect(observed.map(fog => fog.source)).toEqual(["none", "camera-zone", "zone-without-fog"]);
+    release();
+    cameraZone = 1;
+    viewFog.advance(1);
+    expect(observed).toHaveLength(3);
+    unregister();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(scene.onBeforeRenderObservable.observers.length).toBe(observersBefore);
+  });
+
+  it("picks the Env.int fog preset by TerrainCR and Lower Detail as DB-25 Q4 replays: CR 6 slot 3, stock CR 8 slot 5, Lower Detail slot 1, and the actor FogRange by TerrainCR alone", () => {
+    expect(db25.fogSlots.map(slot => slot.name)).toEqual(["terrainCR_6_normal", "terrainCR_8_normal", "terrainCR_8_keepMinFrameRate_1"]);
+    for (const slot of db25.fogSlots) {
+      const { viewFog } = viewFogOn({ ...nativeViewFogSettings, terrainClipRange: slot.terrainClipRange, keepMinFrameRate: slot.keepMinFrameRate });
+      expect(viewFog.inspection().settings.preset).toEqual({ slot: slot.slot - 1, startSourceUnits: slot.startSourceUnits, endSourceUnits: slot.endSourceUnits });
+      expect(viewFog.inspection().fogTransition.state).toMatchObject({ targetStart: slot.startSourceUnits, targetEnd: slot.endSourceUnits });
+    }
+    expect(db25.fogSlots.map(slot => viewFogOn({ ...nativeViewFogSettings, terrainClipRange: slot.terrainClipRange, keepMinFrameRate: slot.keepMinFrameRate })
+      .viewFog.inspection().settings.fogInfoRangeSlot)).toEqual([2, 4, 4]);
+    expect([FOG_CONSTANTS.terrainClipRange.runtimeDefault, FOG_CONSTANTS.keepMinFrameRate.runtimeDefault]).toEqual([8, false]);
+  });
+
+  it("bypasses the empty-list manager updates while the entry map flag 0x10c51050 is set, which the world captures read as 0 (DB-25 Q5)", () => {
+    expect(db25.entryMapMode).toEqual({ stockLobby: ["0x03041050", "0x00000001"], "20_20": ["0x03051050", "0x00000000"], "20_21": ["0x03021050", "0x00000000"] });
+    expect(FOG_CONSTANTS.entryMapMode.runtimeDefault).toBe(0);
+    const { viewFog } = viewFogOn({ ...nativeViewFogSettings, entryMapMode: 1 });
+    viewFog.registerTile(tileIn("20_21", recordsWithoutFogInfos, () => 1));
+    const before = structuredClone(viewFog.inspection().fogTransition.state);
+    viewFog.advance(1);
+    expect(viewFog.inspection().fogTransition).toMatchObject({ route: "entry-map-bypass", state: before });
+    expect(viewFog.environment().fog).toMatchObject({ enabled: true, source: "camera-zone", startSourceUnits: 100, endSourceUnits: 20000 });
+  });
+
+  it("is provided once per scene and disposed with its provider", () => {
+    const { scene, viewFog } = viewFogOn();
+    const withdraw = provideSceneViewFog(scene, viewFog);
+    expect(sceneViewFogFor(scene)).toBe(viewFog);
+    expect(() => provideSceneViewFog(scene, viewFog)).toThrow("already has a scene view fog provider");
+    const listener = vi.fn();
+    viewFog.observeFog(listener);
+    withdraw();
+    expect(sceneViewFogFor(scene)).toBeNull();
+    expect(() => viewFog.registerTile(tileIn("20_21", recordsWithoutFogInfos, () => 1))).toThrow("disposed");
+  });
+});

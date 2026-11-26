@@ -110,7 +110,8 @@ export function createStreamedTileSystems(options: StreamedTileSystemsOptions): 
     return [...record.residentChunks].filter(([chunkId]) => !boundChunkIds.has(chunkId));
   };
   const attachStreamedTile = (record: TileSystemsRecord) => {
-    attachNativeTileSystems(scene, options.manifestOf(record.tileId), { initialChunks: [], drawLimitRules }, signal, () => isDisposed() || record.released).then(systems => {
+    attachNativeTileSystems(scene, options.manifestOf(record.tileId), { viewFogRole: "resident-tile", initialChunks: [], drawLimitRules }, signal,
+      () => isDisposed() || record.released).then(systems => {
       if (isDisposed() || record.released) { systems.dispose(); return; }
       for (const [chunkId, loaded] of adoptSystems(record, systems)) void bindChunk(record, systems, chunkId, loaded);
     }, (error: unknown) => {
@@ -125,7 +126,8 @@ export function createStreamedTileSystems(options: StreamedTileSystemsOptions): 
   return {
     async attachSelectedTile() {
       const startupChunks = [...selected.residentChunks].map(([chunkId, loaded]) => chunkSystemContents(chunkId, loaded));
-      const systems = await attachNativeTileSystems(scene, options.manifestOf(selectedTileId), { initialChunks: startupChunks, drawLimitRules }, signal, isDisposed);
+      const systems = await attachNativeTileSystems(scene, options.manifestOf(selectedTileId), { viewFogRole: "view-tile", initialChunks: startupChunks, drawLimitRules },
+        signal, isDisposed);
       if (isDisposed()) { systems.dispose(); throw disposedDuringLoading(); }
       for (const [chunkId, loaded] of adoptSystems(selected, systems)) {
         try { await systems.addChunk(chunkSystemContents(chunkId, loaded)); }

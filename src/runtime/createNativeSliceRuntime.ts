@@ -318,8 +318,7 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
         camera.minZ = authoredCamera.minZ; camera.maxZ = authoredCamera.maxZ; camera.upperRadiusLimit = authoredCamera.upperRadiusLimit;
       });
     }
-    const environment = wireWorldEnvironment({ adapter, camera, timeOfDay: world.timeOfDay,
-      cameraFog: section?.cameraFog ?? (() => null), presentationFarPlane: camera.maxZ });
+    const environment = wireWorldEnvironment({ adapter, camera, scene, timeOfDay: world.timeOfDay, viewFog: world.viewFog });
     boundaryReleases.push(() => environment.release());
     if (effectComponents) {
       let priorFollow = followFighter;
@@ -375,7 +374,6 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
         camera.setTarget(registry.localPlayerPosition.add(new Vector3(.6, .35, 0)), false, false, true);
         movement.constrainFollowCamera();
       }
-      environment.update();
       if (flames.presentation && flames.clock) {
         try { flames.update(flames.clock.advance(uncappedFrameSeconds, adapter.isPaused)); }
         catch (error) { failFlames(error); }
