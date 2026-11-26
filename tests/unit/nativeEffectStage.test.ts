@@ -3,11 +3,11 @@ import { existsSync, promises as fs } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { pathToFileURL } from "node:url";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
 const { planNativeEffectStage, applyNativeEffectStage, stageNativeEffect } =
   await import(pathToFileURL(resolve("scripts/stage-native-effect.mjs")).href);
-const roots: string[] = [], hash = (value: Buffer) => createHash("sha256").update(value).digest("hex");
+const roots: string[] = [], sharedRoots: string[] = [], hash = (value: Buffer) => createHash("sha256").update(value).digest("hex");
 const encode = (value: unknown) => Buffer.from(JSON.stringify(value) + "\n");
 const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jL1sAAAAASUVORK5CYII=", "base64");
 type Json = Record<string, any>;
@@ -32,8 +32,8 @@ function model() {
   a.writeUInt32LE(json.length); a.writeUInt32LE(0x4e4f534a, 4); b.writeUInt32LE(bin.length); b.writeUInt32LE(0x004e4942, 4);
   return Buffer.concat([header, a, json, b, bin]);
 }
-async function fixture() {
-  const root = await fs.mkdtemp(join(tmpdir(), "native-effect-stage-test-")); roots.push(root);
+async function fixture(ownedRoots = roots) {
+  const root = await fs.mkdtemp(join(tmpdir(), "native-effect-stage-test-")); ownedRoots.push(root);
   const bundleDir = join(root, "bundle"), outputDir = join(root, "runtime"), products = new Map<string, Buffer>();
   const assets: Json[] = [];
   function asset(kind: string, object: string, primary: Buffer) {
@@ -68,18 +68,28 @@ async function fixture() {
   }
   await save(); return { root, bundleDir, outputDir, options: { bundleDir, outputDir }, graph, manifest, products, save };
 }
-afterEach(async () => {
-  for (const root of roots.splice(0)) {
+async function removeTestRoots(ownedRoots: string[]) {
+  for (const root of ownedRoots.splice(0)) {
     const real = await fs.realpath(root);
     if (dirname(real) !== await fs.realpath(tmpdir()) || !basename(real).startsWith("native-effect-stage-test-")) throw Error("Unexpected cleanup root");
     await fs.rm(real, { recursive: true, force: true });
   }
-});
+}
+afterEach(() => removeTestRoots(roots));
+afterAll(() => removeTestRoots(sharedRoots));
 
 describe("dedicated retained native effect staging", () => {
-  it("plans without writes and retains ordered components, stage spelling, material routes, atlas and texture links", async () => {
-    const f = await fixture(), before = await tree(f.bundleDir), plan = await planNativeEffectStage(f.options), m = plan.manifest;
-    expect(await tree(f.bundleDir)).toEqual(before); expect(existsSync(f.outputDir)).toBe(false);
+  let shared: { fixture: Awaited<ReturnType<typeof fixture>>; bundleTreeBeforePlan: Awaited<ReturnType<typeof tree>>;
+    bundleTreeAfterPlan: Awaited<ReturnType<typeof tree>>; outputExistedAfterPlan: boolean; plan: Json; production: Json };
+  beforeAll(async () => {
+    const sharedFixture = await fixture(sharedRoots), bundleTreeBeforePlan = await tree(sharedFixture.bundleDir);
+    const plan = await planNativeEffectStage(sharedFixture.options);
+    const bundleTreeAfterPlan = await tree(sharedFixture.bundleDir), outputExistedAfterPlan = existsSync(sharedFixture.outputDir);
+    shared = { fixture: sharedFixture, bundleTreeBeforePlan, bundleTreeAfterPlan, outputExistedAfterPlan, plan, production: await applyNativeEffectStage(plan) };
+  });
+  it("plans without writes and retains ordered components, stage spelling, material routes, atlas and texture links", () => {
+    const m = shared.plan.manifest;
+    expect(shared.bundleTreeAfterPlan).toEqual(shared.bundleTreeBeforePlan); expect(shared.outputExistedAfterPlan).toBe(false);
     expect(m.actors[0].dispatchStages).toEqual(["init"]);
     expect(m.actors[0].stageBindings[0].identityJoin).toEqual({ actorObject: "fixture.actor", bindingEffectObject: "Fixture.Actor", comparison: "case-insensitive-full-object" });
     expect(m.actors[0].effectiveProperties.DrawScale).toBe(2);
@@ -92,17 +102,16 @@ describe("dedicated retained native effect staging", () => {
     expect(Object.keys(m.resources)).toHaveLength(3); expect(m.unresolved.excludedAudioAssets).toHaveLength(1);
   });
   it("stages only exact GLB/PNG, the source bundle manifest and graph, plus manifest; repeated and verify runs preserve output/source bytes and mtimes", async () => {
-    const f = await fixture(), input = await tree(f.bundleDir), plan = await planNativeEffectStage(f.options);
-    const made = await applyNativeEffectStage(plan), staged = await tree(made.outputDirectory);
+    const made = shared.production, staged = await tree(made.outputDirectory);
     expect(made.status).toBe("produced"); expect(Object.keys(staged)).toHaveLength(5);
     expect(Object.keys(staged).every(name => name === "manifest.json" || /^resources\/[a-f0-9]{64}\.(glb|png)$/.test(name) ||
       /^source-bundle\/[a-f0-9]{64}\.json$/.test(name))).toBe(true);
-    expect((await applyNativeEffectStage(plan)).status).toBe("preserved");
-    expect((await applyNativeEffectStage(plan, { verifyOnly: true })).status).toBe("verified");
-    expect(await tree(made.outputDirectory)).toEqual(staged); expect(await tree(f.bundleDir)).toEqual(input);
+    expect((await applyNativeEffectStage(shared.plan)).status).toBe("preserved");
+    expect((await applyNativeEffectStage(shared.plan, { verifyOnly: true })).status).toBe("verified");
+    expect(await tree(made.outputDirectory)).toEqual(staged); expect(await tree(shared.fixture.bundleDir)).toEqual(shared.bundleTreeBeforePlan);
   });
   it("writes every file its manifest pins inside the staged folder, the source bundle manifest and graph included", async () => {
-    const f = await fixture(), staged = await stageNativeEffect(f.options), manifest: Json = JSON.parse(await fs.readFile(staged.manifestFile, "utf8"));
+    const f = shared.fixture, staged = shared.production, manifest: Json = JSON.parse(await fs.readFile(staged.manifestFile, "utf8"));
     const pins: Json[] = [];
     const collectPins = (value: unknown): void => {
       if (Array.isArray(value)) { value.forEach(collectPins); return; }
@@ -122,7 +131,7 @@ describe("dedicated retained native effect staging", () => {
     }
   });
   it("produces identical content identities in independent output directories", async () => {
-    const f = await fixture(), a = await stageNativeEffect(f.options), b = await stageNativeEffect({ ...f.options, outputDir: join(f.root, "other") });
+    const a = shared.production, b = await stageNativeEffect({ ...shared.fixture.options, outputDir: join(shared.fixture.root, "other") });
     expect(a.manifestSha256).toBe(b.manifestSha256);
     expect(await fs.readFile(a.manifestFile)).toEqual(await fs.readFile(b.manifestFile));
   });
@@ -138,16 +147,16 @@ describe("dedicated retained native effect staging", () => {
     await expect(applyNativeEffectStage(plan)).rejects.toThrow(/changed/); expect(existsSync(f.outputDir)).toBe(false);
   });
   it("preserves and rejects altered or foreign existing outputs", async () => {
-    const f = await fixture(), staged = await stageNativeEffect(f.options);
+    const f = await fixture(), plan = await planNativeEffectStage(f.options), staged = await applyNativeEffectStage(plan);
     await fs.writeFile(join(staged.outputDirectory, "foreign.txt"), "retained");
-    await expect(stageNativeEffect(f.options)).rejects.toThrow(/file set differs/);
+    await expect(applyNativeEffectStage(plan)).rejects.toThrow(/file set differs/);
     expect(await fs.readFile(join(staged.outputDirectory, "foreign.txt"), "utf8")).toBe("retained");
   });
   it("rejects a mutated existing payload without repairing it", async () => {
     const f = await fixture(), plan = await planNativeEffectStage(f.options); await applyNativeEffectStage(plan);
     const resource = Object.values(plan.manifest.resources)[0] as Json, file = join(plan.outputDirectory, resource.file);
     await fs.writeFile(file, Buffer.alloc(resource.bytes));
-    await expect(stageNativeEffect({ ...f.options, verifyOnly: true })).rejects.toThrow(/identity changed/);
+    await expect(applyNativeEffectStage(plan, { verifyOnly: true })).rejects.toThrow(/identity changed/);
     expect(await fs.readFile(file)).toEqual(Buffer.alloc(resource.bytes));
   });
   it.each(["../outside", "assets\\outside", "C:/outside", "assets/CON.txt"])("rejects declared traversal/device path %s", async file => {
