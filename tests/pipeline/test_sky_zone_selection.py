@@ -52,7 +52,8 @@ def level_with_model_zones(exports, model_zones):
 
 def zones_of(exports, model_zones):
     with mock.patch('world.level_zones.serialized_actor_values', lambda package, export: export['fields']), \
-            mock.patch('world.level_zones.resolved_actor_field', resolved_field),             mock.patch('world.level_zones.sky_zone_lens_flare_slots', lambda serialized_tags, zone_class, class_defaults: ()):
+            mock.patch('world.level_zones.resolved_actor_field', resolved_field), \
+            mock.patch('world.level_zones.sky_zone_lens_flare_slots', lambda serialized_tags, zone_class, class_defaults: ()):
         return read_level_zones(SimpleNamespace(exports=exports), level_with_model_zones(exports, model_zones), None, SyntheticClassChains())
 
 

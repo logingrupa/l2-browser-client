@@ -1,7 +1,7 @@
 from native_assets_lib.class_defaults import ClassDefaultError
 from native_catalog.ue2 import FormatError
 from world.actor_field_values import AUTHORED_PROVENANCE, UNRESOLVED_PROVENANCE
-from world.map_actor_properties import source_range
+from world.map_actor_properties import decode_property
 from world.raw_map_step import tile_map_path
 from world.static_placement import UE_ZERO_PROVENANCE
 
@@ -55,14 +55,12 @@ def unserialized_lens_flare_field(class_defaults, zone_class: str, field: str) -
 
 
 def serialized_lens_flare_field(package, zone_class: str, field: str, tag: dict) -> dict:
-    payload_end = tag['payloadOffset'] + len(bytes.fromhex(tag['payloadHex']))
-    return {'field': field, 'value': lens_flare_field_value(field, tag['value']), 'provenance': AUTHORED_PROVENANCE, 'declaringClass': zone_class,
-            'source': {'tagOffset': tag['offset'],
-                       'payload': source_range(package.data, tile_map_path(package.package_name), tag['payloadOffset'], payload_end)}}
+    decoded = decode_property(package, tag, tile_map_path(package.package_name))
+    return {'field': field, 'value': lens_flare_field_value(field, decoded['value']), 'provenance': AUTHORED_PROVENANCE, 'declaringClass': zone_class,
+            'source': {'tagOffset': decoded['offset'], 'payload': decoded['payload']}}
 
 
-def lens_flare_texture_name(texture_field: dict) -> str | None:
-    value = texture_field['value']
+def object_reference_name(value) -> str | None:
     return value['object'] if isinstance(value, dict) and isinstance(value.get('object'), str) and value['object'] else None
 
 
@@ -74,5 +72,5 @@ def sky_zone_lens_flare_slots(serialized_tags, zone_class: str, class_defaults) 
     for slot in range(LENS_FLARE_SLOT_COUNT):
         fields = {field: serialized_lens_flare_field(serialized_tags.package, zone_class, field, tags_of_slot[slot]) if slot in tags_of_slot
                   else unserialized[field] for field, tags_of_slot in tags_of_field.items()}
-        slots.append({'slot': slot, 'texture': lens_flare_texture_name(fields[LENS_FLARE_TEXTURE_FIELD]), 'fields': fields})
+        slots.append({'slot': slot, 'texture': object_reference_name(fields[LENS_FLARE_TEXTURE_FIELD]['value']), 'fields': fields})
     return tuple(slots)

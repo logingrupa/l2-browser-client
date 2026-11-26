@@ -20,12 +20,11 @@ from world.level_model import read_level_model
 from world.level_zones import read_level_zones
 from world.light_actors import ClassChains, reference_client_class_chains
 from world.raw_map_step import read_tile_map_lock_record
-from world.sky_zone_lens_flare_slots import LENS_FLARE_SLOT_COUNT
+from world.sky_zone_lens_flare_slots import (FLOAT_PROPERTY_TYPE, LENS_FLARE_SLOT_COUNT, OBJECT_PROPERTY_TYPE, lens_flare_field_value,
+                                             serialized_lens_flare_tags)
 from world.static_placement import ClassDefaults
 from world.tile_chunk_plan import read_locked_map_package
 
-OBJECT_PROPERTY_TYPE = 5
-FLOAT_PROPERTY_TYPE = 4
 ARRAY_INDEX_BIT = 128
 SIZE_CODE_OF_PAYLOAD_BYTES = {1: 0, 4: 2}
 LENS_FLARE_FIELDS = ('LensFlare', 'LensFlareOffset', 'LensFlareScale')
@@ -71,9 +70,14 @@ def sky_zone_lens_flare_body(offset, names):
     return tags + compact(names['None'])
 
 
-def synthetic_lens_flare_zones(class_defaults, class_chains=None):
+def sky_zone_body_serializing_slot_zero_twice(offset, names):
+    texture_tag = array_tag(names, 'LensFlare', OBJECT_PROPERTY_TYPE, compact(FLARE02_IMPORT), 0)
+    return texture_tag + texture_tag + compact(names['None'])
+
+
+def synthetic_lens_flare_zones(class_defaults, class_chains=None, sky_zone_body=sky_zone_lens_flare_body):
     exports = [{'name': 'ZoneInfo3', 'class': ZONE_INFO_CLASS_IMPORT, 'body': sky_zone_lens_flare_body},
-               {'name': 'SkyZoneInfo0', 'class': SKY_ZONE_INFO_CLASS_IMPORT, 'body': sky_zone_lens_flare_body}]
+               {'name': 'SkyZoneInfo0', 'class': SKY_ZONE_INFO_CLASS_IMPORT, 'body': sky_zone_body}]
     package = Package(package_bytes(list(LENS_FLARE_FIELDS), FLARE_IMPORTS, exports), '00_00.unr')
     model = build_synthetic_level_model([], zones=(synthetic_zone(), synthetic_zone(1), synthetic_zone(2)))
     return read_level_zones(package, level_with_actors(model, []), class_defaults, class_chains or zone_class_chains())
@@ -81,6 +85,15 @@ def synthetic_lens_flare_zones(class_defaults, class_chains=None):
 
 def refuse_class_chain(class_name):
     raise ClassDefaultError(f'no class script for {class_name}')
+
+
+def lens_flare_tag(kind, array_index, status='decoded'):
+    return {'type': kind, 'status': status, 'arrayIndex': array_index}
+
+
+class StubSerializedTags:
+    def __init__(self, tags_by_field):
+        self.tags_by_field = tags_by_field
 
 
 def field_triples(slot_record):
@@ -126,6 +139,36 @@ class SyntheticSkyZoneLensFlareSlotTests(unittest.TestCase):
     def test_an_unresolved_class_chain_is_not_a_sky_zone_and_reads_no_slots(self):
         chains = ClassChains(FLARE_CLASS_DEFAULTS, refuse_class_chain)
         self.assertEqual([zone.sun_lens_flare_slots for zone in synthetic_lens_flare_zones(FLARE_CLASS_DEFAULTS, chains)], [None, None, None])
+
+
+class SkyZoneLensFlareRefusalTests(unittest.TestCase):
+    def test_a_lens_flare_offset_tag_of_object_type_is_refused(self):
+        with self.assertRaisesRegex(FormatError, r'LensFlareOffset\[0\] is a decoded type 5 tag, not a decoded type 4 tag'):
+            serialized_lens_flare_tags(StubSerializedTags({'LensFlareOffset': [lens_flare_tag(OBJECT_PROPERTY_TYPE, None)]}))
+
+    def test_a_lens_flare_tag_that_did_not_decode_is_refused(self):
+        with self.assertRaisesRegex(FormatError, 'not a decoded type 5 tag'):
+            serialized_lens_flare_tags(StubSerializedTags({'LensFlare': [lens_flare_tag(OBJECT_PROPERTY_TYPE, 3, status='undecoded')]}))
+
+    def test_a_slot_past_the_twelve_lens_flare_slots_is_refused(self):
+        with self.assertRaisesRegex(FormatError, 'LensFlareScale slot 12 lies outside its 12 slots'):
+            serialized_lens_flare_tags(StubSerializedTags({'LensFlareScale': [lens_flare_tag(FLOAT_PROPERTY_TYPE, LENS_FLARE_SLOT_COUNT)]}))
+
+    def test_a_slot_serialized_twice_is_refused(self):
+        with self.assertRaisesRegex(FormatError, r'serializes LensFlare\[0\] twice'):
+            serialized_lens_flare_tags(StubSerializedTags({'LensFlare': [lens_flare_tag(OBJECT_PROPERTY_TYPE, None), lens_flare_tag(OBJECT_PROPERTY_TYPE, 0)]}))
+
+    def test_a_slot_serialized_twice_in_decoded_sky_zone_bytes_is_refused(self):
+        with self.assertRaisesRegex(FormatError, r'serializes LensFlare\[0\] twice'):
+            synthetic_lens_flare_zones(FLARE_CLASS_DEFAULTS, sky_zone_body=sky_zone_body_serializing_slot_zero_twice)
+
+    def test_a_lens_flare_value_without_an_object_reference_is_refused(self):
+        with self.assertRaisesRegex(FormatError, 'LensFlare value 7 is not an object reference'):
+            lens_flare_field_value('LensFlare', 7)
+
+    def test_a_lens_flare_scale_value_that_is_not_a_float_is_refused(self):
+        with self.assertRaisesRegex(FormatError, "LensFlareScale value 'x' is not a float"):
+            lens_flare_field_value('LensFlareScale', 'x')
 
 
 @unittest.skipIf(real_client_skip_reason() is not None, real_client_skip_reason() or '')
