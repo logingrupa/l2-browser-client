@@ -159,7 +159,7 @@ export async function attachTileLighting(scene: Scene, manifest: NativeTileManif
     uniforms: materialUniforms, loadProgram: loadNativeMaterial, lightLists: model.hourly.staticMeshLightLists,
     actorAmbients: model.hourly.staticMeshActorAmbients, ordinaryLightRecords: staticMeshOrdinaryLightRecords(model.hourly.lightActors), hourlyLighting: staticMeshHourlyLighting, sceneCull: frameSceneCull,
     sceneEye: frameSceneEye, hardwareReceivers: model.hourly.staticMeshHardwareReceivers, loadVertexStreams: loadStaticMeshVertexStreams });
-  const terrainLayerBinding = bindTerrainLayerMaterials({ scene, load: terrainMaterials, fog: viewFogLevel, loadProgram: loadNativeMaterial,
+  const terrainLayerBinding = bindTerrainLayerMaterials({ scene, load: terrainMaterials, observeFog: listener => viewFog.observeFog(listener), loadProgram: loadNativeMaterial,
     vertexLighting: { revision: () => terrainVertexLighting.colourSource.revision, meshColourGap: mesh => terrainVertexLighting.meshColourGap(mesh) } });
   const hourlyInspection = (): HourlyLightingInspection => {
     const environment = hourlyEnvironment();

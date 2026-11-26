@@ -189,10 +189,24 @@ function vertexLightingDouble(unlitReason = "terrain-vertex-colour-unbuilt"): Ve
 
 function bound(f: ReturnType<typeof terrainScene>, layers: readonly ReturnType<typeof layerEntry>[], quadPlanes: QuadPlanes, vertexLighting = vertexLightingDouble(),
   extra: Record<string, unknown> = {}) {
-  const binding = bindTerrainLayerMaterials({ scene: f.scene, load: { listing: servedListing(layers, quadPlanes, extra), gap: null }, fog: () => FOG_DISABLED,
+  const binding = bindTerrainLayerMaterials({ scene: f.scene, load: { listing: servedListing(layers, quadPlanes, extra), gap: null }, observeFog: observeDisabledFog,
     loadProgram: f.loadProgram, vertexLighting });
   releases.push(() => binding.dispose());
   return binding;
+}
+
+function observeDisabledFog(listener: (fog: FogState) => void): () => void {
+  listener(FOG_DISABLED);
+  return () => {};
+}
+
+function viewFogSourceDouble(initial: FogState) {
+  const listeners = new Set<(fog: FogState) => void>();
+  return {
+    observeFog(listener: (fog: FogState) => void) { listeners.add(listener); listener(initial); return () => { listeners.delete(listener); }; },
+    publish(fog: FogState) { for (const listener of listeners) listener(fog); },
+    listenerCount: () => listeners.size,
+  };
 }
 
 const attributesOf = (mesh: AbstractMesh) => (mesh.material as ShaderMaterial).options.attributes;
@@ -255,7 +269,7 @@ describe("terrain layers through the UE2 library", () => {
     const invalid = terrainScene([meshRows]);
     const listed = servedListing([base, blended], planes(() => 0b11));
     vi.stubGlobal("fetch", vi.fn(async () => new Response(new Uint8Array(grid * grid * 2))));
-    const invalidBinding = bindTerrainLayerMaterials({ scene: invalid.scene, load: { listing: listed, gap: null }, fog: () => FOG_DISABLED,
+    const invalidBinding = bindTerrainLayerMaterials({ scene: invalid.scene, load: { listing: listed, gap: null }, observeFog: observeDisabledFog,
       loadProgram: invalid.loadProgram, vertexLighting: vertexLightingDouble() });
     releases.push(() => invalidBinding.dispose());
     await invalidBinding.addChunk("chunk-0-0", invalid.meshes);
@@ -317,25 +331,23 @@ describe("terrain layers through the UE2 library", () => {
     expect(sharedTextures.every(texture => texture.getInternalTexture() !== null)).toBe(true);
   });
 
-  it("binds the view fog to its terrain materials on the frame the fog changes and reads nothing from an unchanged fog", async () => {
+  it("takes the view fog by its observer, binds each change once to its terrain materials, touches no fog on a frame and releases the observer on dispose", async () => {
     const f = terrainScene([meshRows]);
-    let fogReads = 0;
-    const countedFog = (state: FogState): FogState => ({ ...state, get enabled() { fogReads += 1; return state.enabled; } });
-    let fog = countedFog({ enabled: true, source: "camera-zone", colour: [0.5, 0.25, 0.125], startSourceUnits: 100, endSourceUnits: 2000 });
-    const binding = bindTerrainLayerMaterials({ scene: f.scene, load: { listing: servedListing([base, blended], planes(() => 0b11)), gap: null }, fog: () => fog,
-      loadProgram: f.loadProgram, vertexLighting: vertexLightingDouble() });
+    const viewFog = viewFogSourceDouble({ enabled: true, source: "camera-zone", colour: [0.5, 0.25, 0.125], startSourceUnits: 100, endSourceUnits: 2000 });
+    const binding = bindTerrainLayerMaterials({ scene: f.scene, load: { listing: servedListing([base, blended], planes(() => 0b11)), gap: null },
+      observeFog: listener => viewFog.observeFog(listener), loadProgram: f.loadProgram, vertexLighting: vertexLightingDouble() });
     releases.push(() => binding.dispose());
     await binding.addChunk("chunk-0-0", f.meshes);
     const setColour = vi.spyOn(f.meshes[0]!.material as ShaderMaterial, "setColor4");
-    fogReads = 0;
     f.scene.onBeforeRenderObservable.notifyObservers(f.scene);
     f.scene.onBeforeRenderObservable.notifyObservers(f.scene);
-    expect([fogReads, setColour.mock.calls.length]).toEqual([0, 0]);
-    fog = countedFog(FOG_DISABLED);
-    f.scene.onBeforeRenderObservable.notifyObservers(f.scene);
+    expect(setColour).not.toHaveBeenCalled();
+    viewFog.publish(FOG_DISABLED);
     f.scene.onBeforeRenderObservable.notifyObservers(f.scene);
     expect(setColour).toHaveBeenCalledTimes(2);
-    expect(fogReads).toBe(1);
+    expect(viewFog.listenerCount()).toBe(1);
+    binding.dispose();
+    expect(viewFog.listenerCount()).toBe(0);
   });
 
   it("accepts a plain texture root as a single texture", () => {

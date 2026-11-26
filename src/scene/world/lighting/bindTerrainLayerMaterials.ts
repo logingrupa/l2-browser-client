@@ -1,7 +1,7 @@
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import type { Scene } from "@babylonjs/core/scene";
 import { terrainDrawnComposition } from "../../../environment/model/nativeDrawLightingStates";
-import type { FogState, LoadedNativeMaterial } from "../../../materials/ue2/babylon/material";
+import { FOG_DISABLED, type FogState, type LoadedNativeMaterial } from "../../../materials/ue2/babylon/material";
 import type { TerrainLayerLighting } from "../../../materials/ue2/babylon/terrainLayerLighting";
 import { createTerrainLayerMaterial, type TerrainLayerMaterial, type TerrainLayerUvRowPair } from "../../../materials/ue2/babylon/terrainLayerMaterial";
 import type { TerrainQuadClassCounts } from "../../../materials/ue2/model/terrainQuadClasses";
@@ -39,7 +39,7 @@ export interface TerrainLayerInspection {
 export interface TerrainLayerSettings {
   readonly scene: Scene;
   readonly load: TerrainMaterialsLoad;
-  readonly fog: () => FogState;
+  readonly observeFog: (listener: (fog: FogState) => void) => () => void;
   readonly vertexLighting: TerrainLayerVertexLighting;
   readonly loadProgram: (materialId: string, signal: AbortSignal) => Promise<LoadedNativeMaterial>;
 }
@@ -89,8 +89,7 @@ export function bindTerrainLayerMaterials(settings: TerrainLayerSettings): Terra
   let resolvedTileLayers: TerrainTileLayers | null = null;
   let gapOfMeshes: string | null = null;
   let assignedRevision = vertexLighting.revision();
-  let frameFog: FogState = settings.fog();
-  const updateMaterialFog = (material: TerrainLayerMaterial) => material.update(frameFog);
+  let currentFog: FogState = FOG_DISABLED;
   const chunkRows = (resolved: TerrainTileLayers, meshes: readonly AbstractMesh[]): readonly TerrainLayerUvRowPair[] | null => {
     const rowsOfMeshes = meshes.map(readTerrainLayerUvRows).map(rows => rows === null ? null : chainRows(resolved.composite!.chain, rows));
     const first = rowsOfMeshes[0];
@@ -103,7 +102,7 @@ export function bindTerrainLayerMaterials(settings: TerrainLayerSettings): Terra
     const existing = materials.get(key);
     if (existing !== undefined) return existing;
     const material = createTerrainLayerMaterial(scene, `UE2 terrain layers: ${load.listing!.tileId}`, resolvedTileLayers!.composite!.textures, chunk.rows!, lighting);
-    material.update(frameFog);
+    material.update(currentFog);
     materials.set(key, material);
     return material;
   };
@@ -125,15 +124,14 @@ export function bindTerrainLayerMaterials(settings: TerrainLayerSettings): Terra
   };
   const observer = scene.onBeforeRenderObservable.add(() => {
     const revision = vertexLighting.revision();
-    if (revision !== assignedRevision) {
-      assignedRevision = revision;
-      for (const chunk of chunks.values()) assignMaterials(chunk);
-      releaseUnassignedMaterials();
-    }
-    const fog = settings.fog();
-    if (fog === frameFog) return;
-    frameFog = fog;
-    materials.forEach(updateMaterialFog);
+    if (revision === assignedRevision) return;
+    assignedRevision = revision;
+    for (const chunk of chunks.values()) assignMaterials(chunk);
+    releaseUnassignedMaterials();
+  });
+  const releaseViewFog = settings.observeFog(fog => {
+    currentFog = fog;
+    for (const material of materials.values()) material.update(fog);
   });
   const lightingInspection = (): TerrainLayerLightingInspection => {
     const unlitReasons: Record<string, number> = {};
@@ -178,6 +176,7 @@ export function bindTerrainLayerMaterials(settings: TerrainLayerSettings): Terra
       if (lifetime.signal.aborted) return;
       lifetime.abort();
       scene.onBeforeRenderObservable.remove(observer);
+      releaseViewFog();
       chunks.clear();
       unlitReasonOfMesh.clear();
       for (const material of materials.values()) material.dispose();
