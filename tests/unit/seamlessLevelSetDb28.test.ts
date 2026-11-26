@@ -66,6 +66,23 @@ describe("seamless level set (DB-28 Tick, AddSWLevel, CheckPurgeLevel)", () => {
     expect(levelSet.inspection()).toMatchObject({ attachedTileIds: [], pending: { primaryTileId: "21_20" }, gaps: ["seamless-level-load-failure-unresolved:21_20"] });
   });
 
+  it("moves its revision only when a request, an attach, a settled anchor or a purge changes, so an idle frame reads nothing new", () => {
+    const levelSet = mainAt20_20();
+    const revisionAfter = (step: () => void) => { step(); return levelSet.revision(); };
+    const idle = levelSet.revision();
+    expect(revisionAfter(() => levelSet.advance(terrainOf("20_20")))).toBe(idle);
+    const requested = revisionAfter(() => levelSet.advance(pawnOf(db28Streaming.chooserAtEdge.pawnXY)));
+    expect(requested).toBeGreaterThan(idle);
+    expect(revisionAfter(() => levelSet.advance(pawnOf(db28Streaming.chooserAtEdge.pawnXY)))).toBe(requested);
+    expect(revisionAfter(() => levelSet.tileFailed("21_20"))).toBe(requested);
+    const attached = revisionAfter(() => levelSet.tileReady("21_20", terrainOf("21_20")));
+    expect(attached).toBeGreaterThan(requested);
+    expect(revisionAfter(() => levelSet.tileReady("21_20", terrainOf("21_20")))).toBe(attached);
+    const centre = terrainOf("20_20");
+    expect(revisionAfter(() => levelSet.advance({ x: centre.x - 2500, y: centre.y }))).toBeGreaterThan(attached);
+    expect(levelSet.attachedTileIds()).toEqual([]);
+  });
+
   it("asks for the pawn tile plus both axis steps and the diagonal once the pawn is past the margin on both axes", () => {
     const levelSet = mainAt20_20();
     const centre = terrainOf("20_20");

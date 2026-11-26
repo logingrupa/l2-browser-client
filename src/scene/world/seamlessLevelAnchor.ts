@@ -59,13 +59,13 @@ export function seededSeamlessAnchor(terrainLocation: SeamlessHorizontalPosition
 }
 
 const seamlessRequestPending = (state: SeamlessAnchorState) => state.primary !== null || state.secondary !== null;
+const noSeamlessCatchUpOffsets: readonly SeamlessMapIndex[] = Object.freeze([]);
 
 export function chooseSeamlessRequest(pawn: SeamlessHorizontalPosition, state: SeamlessAnchorState): boolean {
   if (seamlessRequestPending(state)) return false;
-  const anchorIndex = seamlessMapIndexOf(state.anchorX, state.anchorY, { x: 0, y: 0 });
   for (const rule of seamlessRequestRules) {
     if (!(rule.step * (Math.fround(pawn[rule.axis]) - anchorOf(state, rule.axis)) > anchorStep.value)) continue;
-    const primary = { ...anchorIndex };
+    const primary = seamlessMapIndexOf(state.anchorX, state.anchorY, { x: 0, y: 0 });
     if (rule.step * phaseOf(state, rule.axis) <= 0) primary[rule.axis] += rule.step;
     const secondary = { ...primary };
     secondary[otherAxis(rule.axis)] -= Math.sign(phaseOf(state, otherAxis(rule.axis)));
@@ -91,9 +91,9 @@ export function advanceSeamlessAnchor(state: SeamlessAnchorState): void {
 }
 
 export function seamlessCatchUpOffsets(pawn: SeamlessHorizontalPosition, state: SeamlessAnchorState): readonly SeamlessMapIndex[] {
-  if (!seamlessRequestPending(state)) return [];
+  if (!seamlessRequestPending(state)) return noSeamlessCatchUpOffsets;
   const distanceX = Math.fround(pawn.x) - state.anchorX, distanceY = Math.fround(pawn.y) - state.anchorY;
-  if (Math.abs(distanceX) <= seamlessCatchUpMargin && Math.abs(distanceY) <= seamlessCatchUpMargin) return [];
+  if (Math.abs(distanceX) <= seamlessCatchUpMargin && Math.abs(distanceY) <= seamlessCatchUpMargin) return noSeamlessCatchUpOffsets;
   const signX = Math.sign(distanceX), signY = Math.sign(distanceY);
   return [
     ...(signX !== 0 ? [{ x: signX, y: 0 }] : []),

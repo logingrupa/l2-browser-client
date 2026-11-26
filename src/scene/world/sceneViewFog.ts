@@ -7,7 +7,6 @@ import { createCameraEnvironmentEvaluator, type CameraEnvironment, type CameraEn
 import { createCameraFogTransition, type CameraFogTransitionInspection } from "./cameraFogTransition";
 import type { FogReferencePawn } from "./fogReferencePawn";
 import { collisionCellContextFor } from "./movement/collisionCellContext";
-import { levelScopeTileIds, type CollisionLevelScope } from "./movement/core/collisionWorld";
 import { buildViewFogScene, viewFogTileViewAt, type ViewClearColour, type ViewFogListedActor, type ViewFogScene, type ViewFogTileRegistration } from "./viewFogScene";
 import { createViewLevelOwnership, type ViewLevelInspection } from "./viewLevelOwnership";
 import { createViewPhysicsVolumeSelection, selectViewPhysicsVolume, type ViewPhysicsVolume } from "./viewPhysicsVolumes";
@@ -100,13 +99,7 @@ export function createSceneViewFog(scene: Scene, timeOfDay: RunningWorldTimeOfDa
     cameraSourcePosition.z = Math.fround(cameraSourcePosition.z);
     return cameraSourcePosition;
   };
-  let readyScope: CollisionLevelScope | null = null, readyScopeTileIds: ReadonlySet<string> = new Set();
-  const readyTileIds = (): ReadonlySet<string> => {
-    const scope = collisionContext?.world.levelScope() ?? null;
-    if (scope === null) return viewScene.registeredTileIdSet;
-    if (scope !== readyScope) { readyScope = scope; readyScopeTileIds = levelScopeTileIds(scope); }
-    return readyScopeTileIds;
-  };
+  const readyTileIds = (): ReadonlySet<string> => collisionContext?.world.levelScopeTileIds() ?? viewScene.registeredTileIdSet;
   const rebuildViewScene = () => {
     viewScene = buildViewFogScene(tiles);
     levels.seed(viewScene.viewTileId);

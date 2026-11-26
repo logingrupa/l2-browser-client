@@ -3,6 +3,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { bspLightmapSlot } from "../../src/environment/model/bspLightmapSelection";
 import type { FrameVariantCapture } from "../../src/runtime/frameVariantProbe";
+import { cameraEnvironmentGaps } from "../../src/scene/world/cameraEnvironment";
 import { readTypedPayload } from "../../src/shared/typedPayload";
 import { sourceHeadingToWorldYaw, sourcePositionToWorld, type SourcePosition } from "../../src/world/sourceFrame";
 import { fixtureNumber, fixtureNumbers, readHourlyLightingFixtures, type HourlyLightingFixtureRow } from "../support/hourlyLightingFixtures";
@@ -191,7 +192,7 @@ async function openTileAndReadLighting(page: Page, screenshotName: string) {
   expect(inspection.cameraEnvironment, "the spawn tile is both held levels (DB-27 controller XLevel and pawn cached level)")
     .toMatchObject({ rootLevelTileId: tileId, dryFogLevelTileId: tileId });
   expect(inspection.cameraEnvironment!.gaps).not.toContain("fog-view-zone-current-level-unported");
-  expect(inspection.cameraEnvironment!.gaps).not.toContain("fog-view-level-switch-unported");
+  expect(inspection.cameraEnvironment!.gaps, "the spawned pawn stands in its held level").not.toContain(cameraEnvironmentGaps.pawnRenderLevelFlagUnresolved);
   const levelFog = inspection.cameraEnvironment!.fog;
   expect(["local-fog-list", "terrain-zone-environment", "camera-zone", "zone-without-fog"]).toContain(levelFog.source);
   if (levelFog.enabled) expect(levelFog.endSourceUnits).toBeGreaterThan(levelFog.startSourceUnits);

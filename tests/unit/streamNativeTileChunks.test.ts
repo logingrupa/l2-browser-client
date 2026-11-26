@@ -246,6 +246,19 @@ describe("streamed native tile chunks", () => {
     section.dispose();
   });
 
+  it("lists a tile whose chunk ownership leaves the tile as a streamed tile gap and keeps the section", async () => {
+    anchorLocation = tileCentreAnchor;
+    const readTile = vi.mocked(readResidencyTile).getMockImplementation()!;
+    vi.mocked(readResidencyTile).mockImplementation(async (tileId, signal) => {
+      const tile = await readTile(tileId, signal);
+      return tile === null || tileId !== selectedTileId ? tile : { ...tile, ownershipGap: `chunk-ownership-outside-tile:${tileId}` };
+    });
+    const section = await streamWithStartupChunks([residencyChunk(selectedTileId, "chunk-0-0")]);
+    expect(section.inspection().streamedTiles!.map(({ tileId, gap }) => ({ tileId, gap })))
+      .toEqual([{ tileId: selectedTileId, gap: `chunk-ownership-outside-tile:${selectedTileId}` }]);
+    section.dispose();
+  });
+
   it("follows the pawn: requests the east tile once past the anchor step, admits its chunks and scope, and drops them when the pawn leaves its purge distance", async () => {
     anchorLocation = tileCentreAnchor;
     const section = await streamWithStartupChunks([residencyChunk(selectedTileId, "chunk-0-0")]);

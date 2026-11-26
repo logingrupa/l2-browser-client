@@ -43,6 +43,8 @@ export interface CollisionWorld {
   removeCell(cellId: string): void;
   setLevelScope(scope: CollisionLevelScope | null): void;
   levelScope(): CollisionLevelScope | null;
+  levelScopeTileIds(): ReadonlySet<string> | null;
+  levelOwnerTileIds(): ReadonlySet<string> | null;
   collisionReadiness(position: CollisionHorizontalPosition): CollisionReadiness;
   setCollisionTile(tile: CollisionTile): void;
   collisionTile(tileId: string): CollisionTile | null;
@@ -84,13 +86,12 @@ function validOwnership(cellId: string, ownership: ChunkOwnershipRectangle | nul
 const sameOwnership = (left: ChunkOwnershipRectangle | null, right: ChunkOwnershipRectangle | null) => left === null || right === null ? left === right
   : left.minimumX === right.minimumX && left.minimumY === right.minimumY && left.maximumX === right.maximumX && left.maximumY === right.maximumY;
 
-export const levelScopeTileIds = (scope: CollisionLevelScope): ReadonlySet<string> => new Set([scope.ownerTileId, ...scope.attachedTileIds]);
-
 export function createCollisionWorld(): CollisionWorld {
   const ownershipsByCellId = new Map<string, ChunkOwnershipRectangle | null>();
   const cellsByCellId = new Map<string, CollisionCell>();
   const tilesByTileId = new Map<string, CollisionTile>();
-  let revision = 0, scope: CollisionLevelScope | null = null, scopeTileIds: ReadonlySet<string> = new Set();
+  let revision = 0, scope: CollisionLevelScope | null = null;
+  let scopeTileIds: ReadonlySet<string> | null = null, ownerTileIds: ReadonlySet<string> | null = null;
 
   const tileHasResidentCell = (tileId: string) => [...cellsByCellId.values()].some(cell => cell.tileId === tileId);
 
@@ -124,16 +125,19 @@ export function createCollisionWorld(): CollisionWorld {
     },
     setLevelScope(nextScope) {
       scope = nextScope === null ? null : { ownerTileId: nextScope.ownerTileId, attachedTileIds: [...nextScope.attachedTileIds] };
-      scopeTileIds = scope === null ? new Set() : levelScopeTileIds(scope);
+      scopeTileIds = scope === null ? null : new Set([scope.ownerTileId, ...scope.attachedTileIds]);
+      ownerTileIds = scope === null ? null : new Set([scope.ownerTileId]);
       revision += 1;
     },
     levelScope: () => scope,
+    levelScopeTileIds: () => scopeTileIds,
+    levelOwnerTileIds: () => ownerTileIds,
     collisionReadiness(position) {
       if (!Number.isFinite(position.x) || !Number.isFinite(position.y)) throw new CollisionWorldError("collisionReadiness needs a finite source-unit position.");
       for (const [cellId, ownership] of ownershipsByCellId) {
         if (chunkOwnsPosition(ownership, position.x, position.y)) return cellsByCellId.has(cellId) ? "ready" : "cell-not-resident";
       }
-      return scope !== null && scopeTileIds.has(seamlessTileIdOf(position.x, position.y)) ? "cell-not-resident" : "no-collision-cell";
+      return scopeTileIds !== null && scopeTileIds.has(seamlessTileIdOf(position.x, position.y)) ? "cell-not-resident" : "no-collision-cell";
     },
     setCollisionTile(tile) {
       const { tileId } = tile;

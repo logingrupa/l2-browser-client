@@ -1,7 +1,7 @@
 import type { Observer } from "@babylonjs/core/Misc/observable";
 import type { Scene } from "@babylonjs/core/scene";
 import { seamlessTileIdOf } from "../../shared/seamlessMapIndex";
-import { sourceDistanceToWorld, worldPositionToSource } from "../../world/sourceFrame";
+import { sourceDistanceToWorld, writeWorldPositionAsSource, type MutableSourcePosition } from "../../world/sourceFrame";
 import { nativeMeshBounds, type NativeSection, type NativeWorldSceneInspection } from "./loadNativeSection";
 import type { NativeTileSectionView } from "./loadNativeTileChunks";
 import { createTileModelTemplates, loadResidencyChunk, type LoadedTileResidencyChunk, type TileModelTemplates } from "./loadResidencyChunk";
@@ -81,9 +81,11 @@ export async function streamNativeTileChunks(scene: Scene, signal: AbortSignal, 
     if (selected === null) { dispose(); return null; }
     const [authoredX, authoredY] = selected.manifest.anchor.location;
     const levelSet: SeamlessLevelSet = createSeamlessLevelSet({ mainTileId: tileId, mainTerrainLocation: terrainLocationOf(selected) });
+    const authoredSource: SeamlessHorizontalPosition = { x: authoredX, y: authoredY };
+    const focusSourceScratch: MutableSourcePosition = { x: 0, y: 0, z: 0 };
     const focusSource = (): SeamlessHorizontalPosition => {
       const focus = context.focusPosition();
-      return focus === null ? { x: authoredX, y: authoredY } : worldPositionToSource(focus);
+      return focus === null ? authoredSource : writeWorldPositionAsSource(focus, focusSourceScratch);
     };
     const admittedChunks = () => [...levelSet.admittedTileIds()].sort().flatMap(admittedTileId => tiles.get(admittedTileId)?.residencyChunks ?? []);
     const admittedReadKey = () => [...levelSet.admittedTileIds()].filter(admittedTileId => tiles.has(admittedTileId)).sort().join("|");
@@ -131,8 +133,12 @@ export async function streamNativeTileChunks(scene: Scene, signal: AbortSignal, 
       loadChunk: (chunk, chunkSignal) => loadResidencyChunk(scene, tiles.get(chunk.tileId)!, templatesFor(chunk.tileId), chunk, chunkSignal),
     });
     residency = activeResidency;
+    let observedLevelSetRevision = levelSet.revision();
     levelObserver = scene.onBeforeRenderObservable.add(() => {
       levelSet.advance(focusSource());
+      const revision = levelSet.revision();
+      if (revision === observedLevelSetRevision) return;
+      observedLevelSetRevision = revision;
       readNewRequests();
       publishAdmitted();
     });

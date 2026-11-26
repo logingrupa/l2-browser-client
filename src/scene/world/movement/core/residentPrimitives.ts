@@ -2,7 +2,7 @@ import type { Vector3 } from "../../../../shared/math/vector3";
 import { solidTreeOverlapsBox, tileSolidCollisionTree, traceSolidTree } from "./bspCollisionTrace";
 import type { CollisionCell, CollisionCrossTileStatics, CollisionTile } from "./collisionCell";
 import type { CollisionHitSource, CollisionPrimitive, CollisionSurroundings, CollisionSweep, PrimitiveSweepHit } from "./collisionTrace";
-import { levelScopeTileIds, type CollisionWorld } from "./collisionWorld";
+import type { CollisionWorld } from "./collisionWorld";
 import { cylinderOverlapsBox, traceCylinder } from "./cylinderTrace";
 import type { CollisionBackoffRule, MovementNativeRules } from "./movementRules";
 import { staticMeshOverlapsBox, traceStaticMesh } from "./staticMeshTrace";
@@ -131,9 +131,7 @@ function cellPrimitives(cell: CollisionCell, surroundings: CollisionSurroundings
 }
 
 function tracedLevelTileIds(world: CollisionWorld, coverage: ResidentTraceCoverage): ReadonlySet<string> | null {
-  const scope = world.levelScope();
-  if (scope === null) return null;
-  return coverage === "line" ? levelScopeTileIds(scope) : new Set([scope.ownerTileId]);
+  return coverage === "line" ? world.levelScopeTileIds() : world.levelOwnerTileIds();
 }
 
 export function residentPrimitives(world: CollisionWorld, surroundings: CollisionSurroundings, rules: MovementNativeRules,

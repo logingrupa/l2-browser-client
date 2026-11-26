@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  advanceSeamlessAnchor, chooseSeamlessRequest, seamlessCatchUpMargin, seamlessCatchUpOffsets, SEAMLESS_LEVEL_ANCHOR_CONSTANTS, type SeamlessAnchorState,
+  advanceSeamlessAnchor, chooseSeamlessRequest, seamlessCatchUpMargin, seamlessCatchUpOffsets, seededSeamlessAnchor, SEAMLESS_LEVEL_ANCHOR_CONSTANTS,
+  type SeamlessAnchorState,
 } from "../../src/scene/world/seamlessLevelAnchor";
 import { seamlessMapIndexOf } from "../../src/shared/seamlessMapIndex";
 import { float32BitsOf, float32OfBits, float64OfBits, hexNumber } from "../support/db27Fixtures";
@@ -94,6 +95,8 @@ describe("AdjustTerrain chooser and anchor (DB-28 streaming.json)", () => {
         direction: 0x02, primary: { x: 21, y: 20 }, secondary: { x: 21, y: 20 } };
       expect(seamlessCatchUpOffsets(pawnOf(row), state).length > 0, row.pawnXY.join(",")).toBe(row.catchUp);
     }
+    const idle = seededSeamlessAnchor({ x: 16384, y: 81920 });
+    expect(seamlessCatchUpOffsets({ x: 16384, y: 81920 }, idle)).toBe(seamlessCatchUpOffsets({ x: 32000, y: 81920 }, idle));
     const state = expectChooserRow(db28Streaming.chooserAtEdge, "chooserAtEdge");
     const pawn = pawnOf(db28Streaming.chooserAtEdge), pawnTile = seamlessMapIndexOf(pawn.x, pawn.y, { x: 0, y: 0 });
     const caughtUp = seamlessCatchUpOffsets(pawn, state).map(offset => pairBits({ x: pawnTile.x + offset.x, y: pawnTile.y + offset.y }));
