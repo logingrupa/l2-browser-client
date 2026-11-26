@@ -3,6 +3,7 @@ import type { VariableInfo } from "../ui/devSheet/types";
 import type { GameWorldAdapter } from "../world/GameWorldAdapter";
 import type { RgbBytes, TimeScaleSample } from "../environment/model/sampleNativeTimeTables";
 import type { EnvironmentTransitionGap } from "../environment/model/nativeEnvironmentColours";
+import { staticMeshDrawnComposition, terrainDrawnComposition } from "../environment/model/nativeDrawLightingStates";
 import { ENVIRONMENT_ENGINE_CONSTANTS } from "../environment/model/nativeEnvironmentEngineConstants";
 import { redSkyChangeRequest, ssqInfoChangeRequest, type ChangeEnvironmentRequest } from "../environment/model/nativeEnvironmentManager";
 import type { SkyEnvironmentColourInspection } from "../scene/world/skyEnvironmentColours";
@@ -23,6 +24,10 @@ const minutesPerHour = 60;
 const float32SignificantDigits = 9;
 const authoredSkyChannelOrderGap = "authored-sky-channel-order-unresolved";
 const { dayPartBounds, hoursPerDay } = ENVIRONMENT_ENGINE_CONSTANTS;
+
+export const timeOfDayLightingHint = "Terrain vertex colour, static mesh visibility and ambient, and actor ambient follow the hour under Hourly lighting. "
+  + `The terrain final colour is ${terrainDrawnComposition.status} (${terrainDrawnComposition.path}), the static mesh final colour is ${staticMeshDrawnComposition.status} `
+  + "and the actor final colour is d3d-programmable-composition. Sun and moon have no Babylon applier (environment-lighting-composition-unresolved).";
 
 const environmentTypeLabel = (environmentType: number) => `EnvType ${environmentType}`;
 const rgbText = (rgb: RgbBytes) => rgb.join(", ");
@@ -171,7 +176,7 @@ export function attachTimeOfDayGroup(section: DevSection, context: TimeOfDayGrou
   const variables = () => timeOfDayVariables(timeOfDay, context);
   group.note("DB-4 time of day from the staged Env.int and timeenv tables. The sky, haze and cloud colours and the BSP lightmap hour reach the screen.", {
     testId: "time-of-day-status", tone: "info", variables,
-    hint: "Terrain vertex colour, static mesh visibility and ambient, and actor ambient follow the hour under Hourly lighting; their final colour is d3d-programmable-composition. Sun and moon have no Babylon applier (environment-lighting-composition-unresolved)." });
+    hint: timeOfDayLightingHint });
   attachTimeOfDayControls(group, timeOfDay, context, variables);
   const lightingVariables = hourlyLightingVariables(context.tileLighting);
   group.readout({ label: "Hourly lighting", testId: "time-of-day-hourly-lighting", variables: () => lightingVariables,

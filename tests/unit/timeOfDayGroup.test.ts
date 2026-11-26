@@ -2,7 +2,8 @@ import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Scene } from "@babylonjs/core/scene";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DevSheet } from "../../src/ui/devSheet/DevSheet";
-import { attachTimeOfDayGroup, changeEnvironmentCallText, float32Text, timeOfDayVariables, type TimeOfDayGroupContext } from "../../src/runtime/attachTimeOfDayGroup";
+import { attachTimeOfDayGroup, changeEnvironmentCallText, float32Text, timeOfDayLightingHint, timeOfDayVariables, type TimeOfDayGroupContext } from "../../src/runtime/attachTimeOfDayGroup";
+import { terrainDrawnComposition } from "../../src/environment/model/nativeDrawLightingStates";
 import { hourlyLightingVariables } from "../../src/runtime/hourlyLightingVariables";
 import { ENVIRONMENT_ENGINE_CONSTANTS } from "../../src/environment/model/nativeEnvironmentEngineConstants";
 import { redSkyChangeRequest, ssqInfoChangeRequest } from "../../src/environment/model/nativeEnvironmentManager";
@@ -72,6 +73,16 @@ function variable(timeOfDay: RunningWorldTimeOfDay, context: TimeOfDayGroupConte
 }
 
 describe("time of day developer sheet group", () => {
+  it("names the terrain final colour by the drawn terrain composition, not the undecoded GL2Shader composition", () => {
+    const { panel } = attachGroup(stoppedTimeOfDay());
+    const sheet = sheets[sheets.length - 1]!;
+    sheet.open();
+    (panel.querySelector('[data-testid="time-of-day-status"]')!.parentElement!.querySelector(".dev-info")!).click();
+    const description = (sheet.cards.element as unknown as FakeElement).querySelector(".dev-hovercard-description")!.textContent;
+    expect(description).toBe(timeOfDayLightingHint);
+    expect(description).toContain(`The terrain final colour is measured-fixed-function (${terrainDrawnComposition.path})`);
+  });
+
   it("shows a visible gap and no controls when the time tables are not staged", () => {
     const { byTestId, panel } = attachGroup({ status: "gap", reason: "environment-time-tables-unstaged", detail: "/l2/environments/e10827c4 is an older export." });
     expect(byTestId("time-of-day-status")!.textContent).toBe("Time of day unavailable: environment-time-tables-unstaged. /l2/environments/e10827c4 is an older export.");
