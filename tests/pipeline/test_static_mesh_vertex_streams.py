@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from native_catalog.ue2 import FormatError, Package
 from native_store.gap_rows import is_listed_reason, load_gap_reason_patterns
 from world.gltf_builder import GltfBuilder
-from world.static_mesh_vertex_streams import (COLOUR_SELECTOR_UNRESOLVED_REASON, COLOUR_STREAM_JOIN_MISMATCH_REASON, REVIEWED_STATIC_MESH_TAIL_LAYOUTS,
+from world.static_mesh_vertex_streams import (COLOUR_SELECTOR_UNRESOLVED_REASON, COLOUR_STREAM_JOIN_MISMATCH_REASON, REVIEWED_COLOUR_STREAM_LAYOUTS,
                                               read_static_mesh_vertex_streams, static_mesh_vertex_stream_outcome, static_mesh_export)
 from support.static_mesh_package_fixture import (ALTERNATE_COLOURS, INDICES, PRIMARY_COLOURS, SECTIONS, SYNTHETIC_NORMALS, SYNTHETIC_POSITIONS, SYNTHETIC_UVS,
                                                   SyntheticTail, synthetic_static_mesh_package, synthetic_static_mesh_package_bytes)
@@ -150,7 +150,7 @@ class ReferenceClientVertexStreamTests(unittest.TestCase):
 
     def test_every_static_mesh_of_one_package_per_reviewed_layout_reads_to_its_export_end_with_its_measured_colours(self):
         measured = json.loads(REFERENCE_PACKAGE_COLOURS_PATH.read_text(encoding='utf-8'))['packages']
-        self.assertEqual({(row['packageVersion'], row['licensee']) for row in measured}, set(REVIEWED_STATIC_MESH_TAIL_LAYOUTS))
+        self.assertEqual({(row['packageVersion'], row['licensee']) for row in measured}, set(REVIEWED_COLOUR_STREAM_LAYOUTS))
         for row in measured:
             with self.subTest(package=row['package']):
                 path = REFERENCE_CLIENT / row['package']

@@ -24,7 +24,8 @@ REFERENCE_CLIENT = Path('E:/Lineage2-client')
 SOURCE_LANE = ROOT / 'artifacts' / 'lane-store' / 'world'
 TILE_ID = '20_20'
 COLLISION_7_DIGESTS_PATH = ROOT / 'tests/fixtures/world/collision-7-20-20-array-digests.json'
-UPSTREAM_CONFIG = {name: name[0] * 64 for name in ('chunksFingerprint', 'meshesFingerprint', 'bspFingerprint', 'moversFingerprint', 'rulesSha256')}
+UPSTREAM_CONFIG = {name: name[0] * 64 for name in ('chunksFingerprint', 'meshesFingerprint', 'bspFingerprint', 'moversFingerprint', 'rulesSha256',
+                                                         'traceRulesSha256')}
 TRACE_ARRAY_NAMES = ('PLAC.collideActors', 'PLAC.blockZeroExtentTraces', 'PLAC.worldGeometry')
 SPIDER_COUNTEREXAMPLES = ('Dungeon_deco_S.hed_spider_line03a', 'Dungeon_deco_S.hed_spider_line04a', 'Dungeon_deco_S.hed_spider_line05a',
                           'Dungeon_deco_S.hed_spider_line06a')

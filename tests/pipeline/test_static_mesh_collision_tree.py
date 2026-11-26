@@ -12,11 +12,11 @@ from native_catalog.ue2 import FormatError, Package, Reader
 from native_store.gap_rows import is_listed_reason, load_gap_reason_patterns
 from support.static_mesh_package_fixture import (SyntheticCollisionNode, SyntheticCollisionTriangle, SyntheticMeshProperties, SyntheticStaticMeshSources, SyntheticTail,
                                                   collision_node_bytes, collision_triangle_bytes, serialized_collision_array, synthetic_static_mesh_package)
-from world.collision_payload_groups import collision_tree_asset_arrays
+from world.collision_trace_payload_groups import collision_tree_asset_arrays
 from world.collision_trace_sources import (TRACE_TREE_UNSTAGED_REASON_PREFIX, serialized_material_count, staged_collision_tree,
                                            static_mesh_collision_tree_outcome)
-from world.static_mesh_collision_tree import read_collision_nodes, read_collision_triangles, require_collision_tree_indices
-from world.static_mesh_vertex_streams import REVIEWED_STATIC_MESH_TAIL_LAYOUTS, read_static_mesh_body, static_mesh_export
+from world.static_mesh_collision_tree import read_collision_nodes, read_collision_triangles, read_static_mesh_collision_tree, require_collision_tree_indices
+from world.static_mesh_vertex_streams import REVIEWED_COLOUR_STREAM_LAYOUTS, read_static_mesh_vertex_streams, static_mesh_export
 
 REFERENCE_CLIENT = Path('E:/Lineage2-client')
 DB35_CLAIMS_PATH = ROOT / 'tests/fixtures/world/static-mesh-collision-tree-db35-claims.json'
@@ -53,18 +53,21 @@ class CollisionArrayReaderTests(unittest.TestCase):
             read_collision_triangles(Reader(data), True, 'fixture')
 
     def test_every_reviewed_layout_reads_lazy_arrays_exactly_from_licensee_17(self):
-        for (version, licensee), layout in REVIEWED_STATIC_MESH_TAIL_LAYOUTS.items():
+        for (version, licensee), layout in REVIEWED_COLOUR_STREAM_LAYOUTS.items():
             with self.subTest(licensee=licensee):
                 self.assertEqual(layout.lazy_collision_arrays, licensee >= LAZY_ARRAY_FIRST_LICENSEE)
 
 
 class CollisionTreeIndexGuardTests(unittest.TestCase):
+    def tree_of_tail(self, tail):
+        package = synthetic_static_mesh_package(tail=tail)
+        return read_static_mesh_collision_tree(package, static_mesh_export(package, REQUEST['object']))
+
     def tree(self, triangles=(SyntheticCollisionTriangle(),), nodes=(SyntheticCollisionNode(),)):
-        package = synthetic_static_mesh_package(tail=SyntheticTail(collision_triangles=triangles, collision_nodes=nodes))
-        return read_static_mesh_body(package, static_mesh_export(package, REQUEST['object'])).collision_tree
+        return self.tree_of_tail(SyntheticTail(collision_triangles=triangles, collision_nodes=nodes))
 
     def test_indices_inside_the_vertices_materials_triangles_and_nodes_pass(self):
-        require_collision_tree_indices(self.tree(), 3, 1, 'fixture')
+        require_collision_tree_indices(self.tree(), 1, 'fixture')
 
     def test_an_index_outside_its_array_is_refused_with_the_owner_and_value(self):
         cases = (
@@ -77,11 +80,22 @@ class CollisionTreeIndexGuardTests(unittest.TestCase):
         )
         for tree, message in cases:
             with self.subTest(message=message), self.assertRaisesRegex(FormatError, message):
-                require_collision_tree_indices(tree, 3, 1, 'fixture')
+                require_collision_tree_indices(tree, 1, 'fixture')
 
     def test_a_material_index_above_uint8_is_refused_even_inside_the_materials(self):
         with self.assertRaisesRegex(FormatError, 'names material 256 above the uint8 material index'):
-            require_collision_tree_indices(self.tree(triangles=(SyntheticCollisionTriangle(material_index=256),)), 3, 300, 'fixture')
+            require_collision_tree_indices(self.tree(triangles=(SyntheticCollisionTriangle(material_index=256),)), 300, 'fixture')
+
+    def test_the_tree_reader_walks_the_whole_export_and_counts_the_mesh_vertices(self):
+        package = synthetic_static_mesh_package(tail=SyntheticTail(collision_model=1, internal_version=7))
+        export = static_mesh_export(package, REQUEST['object'])
+        tree = read_static_mesh_collision_tree(package, export)
+        self.assertEqual((tree.collision_model, tree.internal_version, tree.mesh_vertex_count, len(tree.triangles), len(tree.nodes)), (1, 7, 3, 1, 1))
+        self.assertEqual(tree.mesh_vertex_count, len(read_static_mesh_vertex_streams(package, export).positions))
+
+    def test_trailing_bytes_after_the_tree_tail_are_refused(self):
+        with self.assertRaisesRegex(FormatError, 'static mesh Synthetic_S.Rock leaves 2 bytes after its last field'):
+            self.tree_of_tail(SyntheticTail(extra_bytes=bytes(2)))
 
 
 class CollisionTreeOutcomeTests(unittest.TestCase):
@@ -107,6 +121,13 @@ class CollisionTreeOutcomeTests(unittest.TestCase):
         outcome = synthetic_outcome(tail=SyntheticTail(internal_version=7))
         self.assertEqual((outcome.tree, outcome.gap_detail), (None, 'static-mesh-collision-tree-rebuilt-at-load:7'))
         self.assertTrue(is_listed_reason(TRACE_TREE_UNSTAGED_REASON_PREFIX + outcome.gap_detail, load_gap_reason_patterns()))
+
+    def test_a_stale_tree_is_rebuilt_at_load_before_its_indices_are_checked(self):
+        for tail, properties in ((SyntheticTail(internal_version=7), SyntheticMeshProperties()),
+                                 (SyntheticTail(internal_version=7, collision_triangles=(SyntheticCollisionTriangle(vertex_indices=(0, 1, 3)),)), TWO_MATERIALS)):
+            with self.subTest(tail=tail, properties=properties):
+                outcome = synthetic_outcome(tail=tail, properties=properties)
+                self.assertEqual((outcome.tree, outcome.gap_detail), (None, 'static-mesh-collision-tree-rebuilt-at-load:7'))
 
     def test_the_collision_model_comes_from_the_native_index_and_the_simple_line_flag_defaults_false(self):
         outcome = synthetic_outcome(tail=SyntheticTail(collision_model=1))
@@ -145,7 +166,7 @@ class ReferenceClientCollisionTreeTests(unittest.TestCase):
             data = (REFERENCE_CLIENT / relative).read_bytes()
             self.packages[relative] = (data, Package(data, Path(relative).name))
         data, package = self.packages[relative]
-        return data, read_static_mesh_body(package, static_mesh_export(package, mesh)).collision_tree
+        return data, read_static_mesh_collision_tree(package, static_mesh_export(package, mesh))
 
     def claim(self, claim_id):
         return next(claim for claim in self.claims['claims'] if claim['id'] == claim_id)

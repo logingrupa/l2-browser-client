@@ -3,7 +3,10 @@ import struct
 from typing import NamedTuple
 
 from native_catalog.ue2 import FormatError
-from world.static_mesh_serialized_arrays import compact_indices, counted, declared_array_end, require_declared_array_end
+from world.static_mesh_vertex_streams import (INDEX_FORMAT, PRIMITIVE_BOUNDS_BYTES, STATIC_MESH_BOUNDING_BOX_BYTES, STATIC_MESH_VERTEX_FORMAT, counted,
+                                              declared_array_end, read_colour_stream, read_sections, read_uv_streams, require_declared_array_end,
+                                              reviewed_tail_layout, skip_authored_triangles, skip_level_of_detail_fields, skip_object_references,
+                                              skip_wireframe_index_buffer)
 
 COLLISION_TRIANGLE_PLANES_FORMAT = '<16f'
 COLLISION_TRIANGLE_INDEX_COUNT = 4
@@ -33,16 +36,26 @@ class StaticMeshCollisionTree(NamedTuple):
     triangles: tuple
     nodes: tuple
     internal_version: int
+    mesh_vertex_count: int
+
+
+class StaticMeshStreamCounts(NamedTuple):
+    vertex_count: int
+    uv_stream_count: int
+
+
+def read_compact_indices(reader, count):
+    return tuple(reader.compact() for _ in range(count))
 
 
 def read_collision_triangle(reader):
     planes = struct.unpack(COLLISION_TRIANGLE_PLANES_FORMAT, reader.take(struct.calcsize(COLLISION_TRIANGLE_PLANES_FORMAT)))
-    *vertex_indices, material_index = compact_indices(reader, COLLISION_TRIANGLE_INDEX_COUNT)
+    *vertex_indices, material_index = read_compact_indices(reader, COLLISION_TRIANGLE_INDEX_COUNT)
     return CollisionTriangle(planes, tuple(vertex_indices), material_index)
 
 
 def read_collision_node(reader):
-    triangle, coplanar, *children = compact_indices(reader, COLLISION_NODE_INDEX_COUNT)
+    triangle, coplanar, *children = read_compact_indices(reader, COLLISION_NODE_INDEX_COUNT)
     *box, box_valid = struct.unpack(COLLISION_NODE_BOX_FORMAT, reader.take(struct.calcsize(COLLISION_NODE_BOX_FORMAT)))
     return CollisionNode(triangle, coplanar, tuple(children), tuple(box), box_valid)
 
@@ -60,6 +73,40 @@ def read_collision_triangles(reader, lazy_collision_arrays, label):
 
 def read_collision_nodes(reader, lazy_collision_arrays, label):
     return read_lazy_or_plain_array(reader, lazy_collision_arrays, f'{label} collision nodes', read_collision_node)
+
+
+def skip_static_mesh_streams(reader, label):
+    reader.take(PRIMITIVE_BOUNDS_BYTES)
+    read_sections(reader, label)
+    reader.take(STATIC_MESH_BOUNDING_BOX_BYTES)
+    vertex_count = counted(reader, f'{label} vertex stream')
+    reader.take(struct.calcsize(STATIC_MESH_VERTEX_FORMAT) * vertex_count)
+    reader.number('i')
+    read_colour_stream(reader, vertex_count, f'{label} colour stream')
+    read_colour_stream(reader, vertex_count, f'{label} alternate colour stream')
+    uv_streams = read_uv_streams(reader, vertex_count, label)
+    reader.take(struct.calcsize(INDEX_FORMAT) * counted(reader, f'{label} index buffer'))
+    reader.number('i')
+    return StaticMeshStreamCounts(vertex_count, len(uv_streams))
+
+
+def read_static_mesh_collision_tree(package, export):
+    label = f'static mesh {export["object"]}'
+    tail_layout = reviewed_tail_layout(package)
+    _, reader = package.properties(export)
+    stream_counts = skip_static_mesh_streams(reader, label)
+    skip_wireframe_index_buffer(reader, label)
+    collision_model = reader.compact()
+    triangles = read_collision_triangles(reader, tail_layout.lazy_collision_arrays, label)
+    nodes = read_collision_nodes(reader, tail_layout.lazy_collision_arrays, label)
+    skip_level_of_detail_fields(reader, tail_layout)
+    skip_authored_triangles(reader, stream_counts.uv_stream_count, label)
+    internal_version = reader.number('i')
+    skip_object_references(reader, 1)
+    reader.number('i')
+    if reader.position != reader.end:
+        raise FormatError(f'{label} leaves {reader.end - reader.position} bytes after its last field')
+    return StaticMeshCollisionTree(collision_model, triangles, nodes, internal_version, stream_counts.vertex_count)
 
 
 def is_node_reference(value, node_count):
@@ -90,8 +137,8 @@ def require_collision_node(node, node_index, triangle_count, node_count, label):
         raise FormatError(f'{owner} holds a box word that is not finite')
 
 
-def require_collision_tree_indices(tree, vertex_count, material_count, label):
+def require_collision_tree_indices(tree, material_count, label):
     for triangle_index, triangle in enumerate(tree.triangles):
-        require_collision_triangle(triangle, triangle_index, vertex_count, material_count, label)
+        require_collision_triangle(triangle, triangle_index, tree.mesh_vertex_count, material_count, label)
     for node_index, node in enumerate(tree.nodes):
         require_collision_node(node, node_index, len(tree.triangles), len(tree.nodes), label)

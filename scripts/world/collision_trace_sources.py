@@ -1,15 +1,24 @@
+import json
+from pathlib import Path
 from typing import NamedTuple
 
 from native_catalog.ue2 import FormatError, Reader
 from native_store.verified_file_writes import sha256_hex
-from world.collision_payload_groups import EMPTY_COLLISION_TREE_ASSET_SHA256, NO_COLLISION_TREE, collision_tree_asset_arrays
+from world.collision_trace_payload_groups import (EMPTY_COLLISION_TREE_ASSET_SHA256, NO_COLLISION_TREE, TRACE_FLAG_PAYLOAD_FIELDS,
+                                                  collision_tree_asset_arrays)
 from world.error_detail import first_line_of_error
 from world.level_actors import serialized_delete_flags
-from world.static_collision_sources import resolve_actor_flags
-from world.static_mesh_collision_tree import MINIMUM_COOKED_TREE_INTERNAL_VERSION, StaticMeshCollisionTree, require_collision_tree_indices
-from world.static_mesh_vertex_streams import REVIEWED_STATIC_MESH_TAIL_LAYOUTS, read_static_mesh_body, static_mesh_export
+from world.static_collision_sources import CONSTANTS_ROW_FIELDS, CONSTANTS_ROW_STATUSES, require_string_records, resolve_actor_flags
+from world.static_mesh_collision_tree import (MINIMUM_COOKED_TREE_INTERNAL_VERSION, StaticMeshCollisionTree, read_static_mesh_collision_tree,
+                                              require_collision_tree_indices)
+from world.static_mesh_vertex_streams import REVIEWED_COLOUR_STREAM_LAYOUTS, static_mesh_export
+from world.static_placement_plan import PLACEMENT_OUTSIDE_CHUNK_GRID_REASON
 from world.typed_payload import TYPED_PAYLOAD_ASSET_NAME, TYPED_PAYLOAD_PAYLOAD_NAME, typed_payload_asset, write_typed_payload_asset
 
+COLLISION_TRACE_RULES_PATH = Path(__file__).resolve().parents[2] / 'recipes' / 'world' / 'collision-trace-rules.json'
+COLLISION_TRACE_RULES_SCHEMA_VERSION = 1
+COLLISION_TRACE_RULES_DOCUMENT_FIELDS = frozenset({'schemaVersion', 'traceFlagFields', 'traceCylinderRouteField', 'rules'})
+TRACE_FLAG_FIELD_RECORD_FIELDS = frozenset({'payloadField', 'field'})
 TRACE_FLAG_UNRESOLVED_REASON_PREFIX = 'collision-trace-flag-unresolved:'
 TRACE_ROUTE_UNPORTED_REASON_PREFIX = 'collision-trace-route-unported:'
 TRACE_TREE_UNSTAGED_REASON_PREFIX = 'collision-trace-tree-unstaged:'
@@ -27,6 +36,16 @@ SIMPLE_LINE_COLLISION_PROPERTY = 'UseSimpleLineCollision'
 SIMPLE_LINE_COLLISION_DEFAULT = False
 COLLISION_TREE_STORE_FOLDER = 'static-mesh-collision-trees'
 NO_COLLISION_MODEL = 0
+
+
+class TraceFlagField(NamedTuple):
+    payload_field: str
+    field: str
+
+
+class CollisionTraceRules(NamedTuple):
+    trace_flag_fields: tuple
+    trace_cylinder_route_field: str
 
 
 class CollisionTreeOutcome(NamedTuple):
@@ -47,6 +66,40 @@ class PlacementTrace(NamedTuple):
     flags: dict
     record: dict
     staged_tree: StagedCollisionTree | None
+
+
+def load_trace_flag_fields(path, records):
+    fields = tuple(TraceFlagField(record['payloadField'], record['field'])
+                   for record in require_string_records(path, 'traceFlagFields', records, TRACE_FLAG_FIELD_RECORD_FIELDS))
+    if tuple(field.payload_field for field in fields) != TRACE_FLAG_PAYLOAD_FIELDS:
+        raise FormatError(f'collision trace rules traceFlagFields {[field.payload_field for field in fields]} differ from the PLAC and VOLS '
+                          f'trace flag arrays {list(TRACE_FLAG_PAYLOAD_FIELDS)}: {path}')
+    return fields
+
+
+def require_field_name(path, name, value):
+    if not (isinstance(value, str) and value):
+        raise FormatError(f'collision trace rules {name} must be a non-empty field name: {path}')
+    return value
+
+
+def require_trace_rule_rows(path, rows):
+    for row in rows:
+        if not (isinstance(row, dict) and set(row) == CONSTANTS_ROW_FIELDS and isinstance(row['provenance'], str) and row['provenance']
+                and row['status'] in CONSTANTS_ROW_STATUSES):
+            raise FormatError(f'collision trace rule row is invalid: {row!r} in {path}')
+
+
+def load_collision_trace_rules(path=COLLISION_TRACE_RULES_PATH):
+    document = json.loads(Path(path).read_text(encoding='utf-8'))
+    if document.get('schemaVersion') != COLLISION_TRACE_RULES_SCHEMA_VERSION:
+        raise FormatError(f'collision trace rules must be schemaVersion {COLLISION_TRACE_RULES_SCHEMA_VERSION}: {path}')
+    if set(document) != COLLISION_TRACE_RULES_DOCUMENT_FIELDS:
+        raise FormatError(f'collision trace rules fields {sorted(document)} differ from the fields the collision step reads '
+                          f'{sorted(COLLISION_TRACE_RULES_DOCUMENT_FIELDS)}: {path}')
+    require_trace_rule_rows(path, document['rules'])
+    return CollisionTraceRules(load_trace_flag_fields(path, document['traceFlagFields']),
+                               require_field_name(path, 'traceCylinderRouteField', document['traceCylinderRouteField']))
 
 
 def serialized_material_count(tags, label):
@@ -72,20 +125,20 @@ def static_mesh_collision_tree_outcome(map_sources, request):
         return CollisionTreeOutcome(None, STATIC_MESH_REQUEST_MISSING_DETAIL, None, None)
     package = map_sources.get(request['package'])
     layout = (package.summary['version'], package.summary['licenseeVersion'])
-    if layout not in REVIEWED_STATIC_MESH_TAIL_LAYOUTS:
+    if layout not in REVIEWED_COLOUR_STREAM_LAYOUTS:
         return CollisionTreeOutcome(None, f'{TREE_LAYOUT_UNREVIEWED_DETAIL_PREFIX}{layout[0]}/{layout[1]}', None, None)
     try:
         export = static_mesh_export(package, request['object'])
         label = f'static mesh {export["object"]}'
-        body = read_static_mesh_body(package, export)
+        tree = read_static_mesh_collision_tree(package, export)
+        if tree.internal_version < MINIMUM_COOKED_TREE_INTERNAL_VERSION:
+            return CollisionTreeOutcome(None, f'{TREE_REBUILT_AT_LOAD_DETAIL_PREFIX}{tree.internal_version}', None, None)
         tags, _ = package.properties(export)
-        require_collision_tree_indices(body.collision_tree, len(body.vertex_streams.positions), serialized_material_count(tags, label), label)
+        require_collision_tree_indices(tree, serialized_material_count(tags, label), label)
         simple_line_collision = serialized_simple_line_collision(tags, label)
     except FormatError as error:
         return CollisionTreeOutcome(None, TREE_UNREAD_DETAIL_PREFIX + first_line_of_error(error), None, None)
-    if body.collision_tree.internal_version < MINIMUM_COOKED_TREE_INTERNAL_VERSION:
-        return CollisionTreeOutcome(None, f'{TREE_REBUILT_AT_LOAD_DETAIL_PREFIX}{body.collision_tree.internal_version}', None, None)
-    return CollisionTreeOutcome(body.collision_tree, None, package.source_hash, simple_line_collision)
+    return CollisionTreeOutcome(tree, None, package.source_hash, simple_line_collision)
 
 
 def staged_collision_tree(outcome, converter_version):
@@ -106,7 +159,7 @@ def write_collision_tree_asset(store_root, staged_tree):
             for name, payload in ((TYPED_PAYLOAD_ASSET_NAME, asset.asset_bytes), (TYPED_PAYLOAD_PAYLOAD_NAME, asset.payload_bytes))]
 
 
-def placement_trace_blocker(flags, cylinder, cylinder_field, flag_fields, delete_flags, transform_evidence):
+def placement_trace_blocker(flags, cylinder, cylinder_field, flag_fields, delete_flags, transform_evidence, owned_by_chunk):
     if any(value is True for value in delete_flags.values()):
         return DELETE_FLAG_EXCLUSION, None
     if any(value is False for value in flags.values()):
@@ -118,18 +171,20 @@ def placement_trace_blocker(flags, cylinder, cylinder_field, flag_fields, delete
         return None, TRACE_FLAG_UNRESOLVED_REASON_PREFIX + cylinder_field
     if cylinder:
         return None, TRACE_ROUTE_UNPORTED_REASON_PREFIX + CYLINDER_ROUTE
+    if not owned_by_chunk:
+        return None, PLACEMENT_OUTSIDE_CHUNK_GRID_REASON
     if transform_evidence:
         return None, TRACE_TRANSFORM_UNREADABLE_REASON
     return None, None
 
 
-def placement_trace(actor, context, request, transform_evidence):
-    rules = context['rules']
+def placement_trace(actor, context, request, transform_evidence, owned_by_chunk):
+    rules = context['traceRules']
     cylinder_field = rules.trace_cylinder_route_field
     values, provenance = resolve_actor_flags(actor, context['classEvidence'], (*(field.field for field in rules.trace_flag_fields), cylinder_field))
     flags = {field.payload_field: values[field.field] for field in rules.trace_flag_fields}
     exclusion, gap_reason = placement_trace_blocker(flags, values[cylinder_field], cylinder_field, rules.trace_flag_fields, serialized_delete_flags(actor),
-                                                    transform_evidence)
+                                                    transform_evidence, owned_by_chunk)
     staged_tree = None
     if exclusion is None and gap_reason is None:
         outcome = cached_collision_tree_outcome(context, request)

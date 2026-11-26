@@ -3,6 +3,7 @@ from types import SimpleNamespace
 from native_assets_lib.class_defaults import ClassDefaultError
 from support.actor_class_defaults import ACTOR_DEFAULTS, SYNTHETIC_ACTOR_CLASS_DEFAULTS, SyntheticActorClassDefaults
 from support.level_model_fixture import build_synthetic_level_model, square_points, synthetic_polygon
+from world.collision_trace_sources import load_collision_trace_rules
 from world.light_actors import ClassChains
 from world.static_collision_sources import load_collision_rules
 
@@ -57,7 +58,7 @@ def synthetic_volume_actor(class_object, export_index, properties=()):
 
 def synthetic_volume_context():
     class_evidence = SyntheticActorClassDefaults(WATER_VOLUME_CLASS_DEFAULTS)
-    return {'rules': load_collision_rules(), 'classEvidence': class_evidence, 'classChains': ClassChains(class_evidence, read_synthetic_volume_chain)}
+    return {'rules': load_collision_rules(), 'traceRules': load_collision_trace_rules(), 'classEvidence': class_evidence, 'classChains': ClassChains(class_evidence, read_synthetic_volume_chain)}
 
 
 def synthetic_volume_map():

@@ -23,6 +23,7 @@ from support.water_volume_fixture import (BLOCKING_VOLUME_CLASS, MUSIC_VOLUME_CL
 from synthetic_terrain_fixture import synthetic_native_terrain
 from world.blocking_volume_geometry import read_volume
 from world.collision_payload_groups import bspt_arrays, plac_arrays, vols_arrays
+from world.collision_trace_payload_groups import plac_trace_arrays, trace_flag_arrays
 from world import collision_step
 from world.collision_step import COLLISION_STEP_ALGORITHM_VERSION, CollisionUnit, gap_reason_of, run_collision_step, unsupported_placement_class_records, volume_records
 from world.level_model import LevelModelLayoutError
@@ -128,9 +129,9 @@ class VolumeTests(unittest.TestCase):
         self.assertEqual((volume['decision'], volume['rootOutside'], len(volume['nodes'])), ('blocking', 1, 1))
         self.assertEqual(surface_layouts, [True])
         unresolved = {'field': None, 'value': None, 'provenance': 'unresolved'}
-        arrays = {array.name: array.values for array in vols_arrays([{**volume, 'kind': 'blocking',
-                                                                      'physicsFields': dict.fromkeys(('water', 'priority', 'gravity', 'terminalVelocity'), unresolved),
-                                                                      'traceFlags': {'collideActors': True, 'blockZeroExtentTraces': False, 'worldGeometry': None}}])}
+        traced_volume = {**volume, 'kind': 'blocking', 'physicsFields': dict.fromkeys(('water', 'priority', 'gravity', 'terminalVelocity'), unresolved),
+                         'traceFlags': {'collideActors': True, 'blockZeroExtentTraces': False, 'worldGeometry': None}}
+        arrays = {array.name: array.values for array in [*vols_arrays([traced_volume]), *trace_flag_arrays('VOLS', [traced_volume])]}
         self.assertEqual(arrays['VOLS.rotation'], (0, 16384, 0))
         self.assertEqual((arrays['VOLS.drawScale'], arrays['VOLS.drawScale3D'], arrays['VOLS.prePivot']), ((2.0,), (1.0, 3.0, 1.0), (4.0, 5.0, 6.0)))
         self.assertEqual(arrays['VOLS.transformProvenance'], (0, 0, 0, 0, 0))
@@ -225,7 +226,7 @@ class VolumeAdmissionTests(unittest.TestCase):
         tile_volumes, records = self.admitted([synthetic_volume_actor(WATER_VOLUME_CLASS, 9, properties=[('bWorldGeometry', True)])])
         self.assertEqual(records[9]['traceFlags'], {'collideActors': True, 'blockZeroExtentTraces': None, 'worldGeometry': True})
         self.assertEqual(records[9]['traceFlagProvenance'], {'bCollideActors': 'class-default', 'bBlockZeroExtentTraces': None, 'bWorldGeometry': 'authored'})
-        arrays = {array.name: array.values for array in vols_arrays(tile_volumes)}
+        arrays = {array.name: array.values for array in trace_flag_arrays('VOLS', tile_volumes)}
         self.assertEqual((arrays['VOLS.collideActors'], arrays['VOLS.blockZeroExtentTraces'], arrays['VOLS.worldGeometry']), ((1,), (2,), (1,)))
 
     def test_an_actor_outside_both_chains_or_with_an_unreadable_chain_is_not_a_vols_volume(self):
@@ -345,11 +346,11 @@ class CollisionManifestTests(unittest.TestCase):
                     load_collision_rules(recipe_path)
 
     def test_placement_records_keep_their_export_order_and_mesh_links(self):
-        arrays = {array.name: array.values for array in plac_arrays([
-            {'exportIndex': 3, 'decision': 'slots', 'mesh': 0, 'matrix': [[1.0, 0.0, 0.0, 0.0]] * 4, 'collisionTree': 0,
-             'traceFlags': {'collideActors': True, 'blockZeroExtentTraces': True, 'worldGeometry': True}},
-            {'exportIndex': 9, 'decision': 'declared-none', 'mesh': -1, 'matrix': [[0.0] * 4] * 4, 'collisionTree': -1,
-             'traceFlags': {'collideActors': False, 'blockZeroExtentTraces': None, 'worldGeometry': True}}])}
+        placements = [{'exportIndex': 3, 'decision': 'slots', 'mesh': 0, 'matrix': [[1.0, 0.0, 0.0, 0.0]] * 4, 'collisionTree': 0,
+                       'traceFlags': {'collideActors': True, 'blockZeroExtentTraces': True, 'worldGeometry': True}},
+                      {'exportIndex': 9, 'decision': 'declared-none', 'mesh': -1, 'matrix': [[0.0] * 4] * 4, 'collisionTree': -1,
+                       'traceFlags': {'collideActors': False, 'blockZeroExtentTraces': None, 'worldGeometry': True}}]
+        arrays = {array.name: array.values for array in [*plac_arrays(placements), *plac_trace_arrays(placements)]}
         self.assertEqual((arrays['PLAC.exportIndex'], arrays['PLAC.decision'], arrays['PLAC.mesh']), ((3, 9), (1, 0), (0, -1)))
         self.assertEqual(len(arrays['PLAC.matrix']), 32)
         self.assertEqual((arrays['PLAC.collideActors'], arrays['PLAC.blockZeroExtentTraces'], arrays['PLAC.worldGeometry'], arrays['PLAC.collisionTree']),

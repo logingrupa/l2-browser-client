@@ -3,7 +3,7 @@ from typing import NamedTuple
 
 from native_catalog.ue2 import Package
 from ue2_package_fixture import compact, package_bytes
-from world.static_mesh_vertex_streams import REVIEWED_STATIC_MESH_TAIL_LAYOUTS
+from world.static_mesh_vertex_streams import REVIEWED_COLOUR_STREAM_LAYOUTS
 
 LAZY_LICENSEE = 28
 SYNTHETIC_POSITIONS = ((100.0, 200.0, 300.0), (-100.0, 200.0, 300.0), (100.0, -200.0, 300.0))
@@ -78,7 +78,7 @@ def collision_node_bytes(node):
 
 
 def static_mesh_tail(start, tail, licensee):
-    layout = REVIEWED_STATIC_MESH_TAIL_LAYOUTS[(123, licensee)]
+    layout = REVIEWED_COLOUR_STREAM_LAYOUTS[(123, licensee)]
     wireframe = compact(2) + struct.pack('<2H', 0, 1) + struct.pack('<i', 7) + compact(tail.collision_model)
     triangles = serialized_collision_array(start + len(wireframe), b''.join(map(collision_triangle_bytes, tail.collision_triangles)),
                                            len(tail.collision_triangles), layout.lazy_collision_arrays, tail.collision_triangles_end_shift)

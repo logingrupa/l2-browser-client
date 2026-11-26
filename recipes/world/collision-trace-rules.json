@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 1,
+  "traceFlagFields": [
+    {"payloadField": "collideActors", "field": "bCollideActors"},
+    {"payloadField": "blockZeroExtentTraces", "field": "bBlockZeroExtentTraces"},
+    {"payloadField": "worldGeometry", "field": "bWorldGeometry"}
+  ],
+  "traceCylinderRouteField": "bUseCylinderCollision",
+  "rules": [
+    {
+      "id": "collision.trace-hash-membership",
+      "value": "an actor reaches the zero-extent trace only from the level collision hash: ULevel::SetActorCollision adds each nonnull Level.Actors slot whose bCollideActors is set, and FCollisionOctree::AddActor skips an actor whose serialized bDeleteMe or bPendingDelete is set; a placement with a set delete flag keeps its authored bCollideActors and gets PLAC.collisionTree -1",
+      "provenance": "REA DB-35 db35.json (sha256 734d6dbdd25cb12c58a023d96c596a1df46a85d5c56ca926476dab91c082d02f, manifest 620d8684b112b4b0c5b46205a1e6bc7d2559540440cf5c2753a38e7917f9fdc6) on the locked system/Engine.dll (sha256 4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08) claims level-add (0x105cabc4 test byte [eax+0x2f8],1) and octree-add (0x10602b21 bit 0, then actor+0x64 & 0x80 and actor+0x2e4 & 0x4000)",
+      "status": "confirmed-interlude",
+      "interludeEvidence": "DB-35 hashMembership fixtures: a 0x21 StaticMeshActor is stored and hit, a 0x2c one with bCollideActors clear is never stored",
+      "runtimeDefault": "PLAC.collideActors from bCollideActors; delete flags clear the tree index"
+    },
+    {
+      "id": "collision.trace-zero-extent-gate",
+      "value": "the zero-extent node walk tests bBlockZeroExtentTraces on each hashed actor before its primitive is called",
+      "provenance": "REA DB-35 db35.json (sha256 734d6dbdd25cb12c58a023d96c596a1df46a85d5c56ca926476dab91c082d02f, manifest 620d8684b112b4b0c5b46205a1e6bc7d2559540440cf5c2753a38e7917f9fdc6) on the locked system/Engine.dll (sha256 4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08) claim zero-gate (0x105ff5c8 test byte [esi+0x2f8],0x20)",
+      "status": "confirmed-interlude",
+      "interludeEvidence": "DB-35 stockCensus.actorGateCounts: 3,642 of the 4,183 20_20 placements set it with bCollideActors",
+      "runtimeDefault": "PLAC.blockZeroExtentTraces and VOLS.blockZeroExtentTraces from bBlockZeroExtentTraces"
+    },
+    {
+      "id": "collision.trace-world-geometry",
+      "value": "the flare query mask 0x480 holds the world geometry selector 0x80, so AActor::ShouldTrace and AVolume::ShouldTrace pass only actors whose bWorldGeometry is set; BlockingVolume vetoes 0x20000 and delegates the rest to AVolume",
+      "provenance": "REA DB-35 db35.json (sha256 734d6dbdd25cb12c58a023d96c596a1df46a85d5c56ca926476dab91c082d02f, manifest 620d8684b112b4b0c5b46205a1e6bc7d2559540440cf5c2753a38e7917f9fdc6) on the locked system/Engine.dll (sha256 4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08) claims mesh-world (0x1052ff5a), volume-world (0x1052e74b) and blocking-delegate (0x10530160)",
+      "status": "confirmed-interlude",
+      "interludeEvidence": "DB-35 volume_fixture.py toggles bWorldGeometry on BlockingVolume13, MusicVolume0 and WaterVolume14: ShouldTrace 0 when clear, 1 when set",
+      "runtimeDefault": "PLAC.worldGeometry and VOLS.worldGeometry from bWorldGeometry"
+    },
+    {
+      "id": "collision.static-mesh-cooked-tree",
+      "value": "a placement whose bCollideActors, bBlockZeroExtentTraces and bWorldGeometry all resolve true traces its base UStaticMesh cooked collision tree: triangles of 16 plane floats (face plane then three edge planes) and four compact indices (three vertices, then the material index), nodes of four compact indices (triangle, coplanar, two children) and a 25-byte FBox; licensee 17 and later prefix each array with a 32-bit end offset; a tree with no nodes misses; the material lookup follows the geometric hit, so material EnableCollision never filters the tree; an internal version below 8 rebuilds the tree at load and is not staged",
+      "provenance": "REA DB-35 db35.json (sha256 734d6dbdd25cb12c58a023d96c596a1df46a85d5c56ca926476dab91c082d02f, manifest 620d8684b112b4b0c5b46205a1e6bc7d2559540440cf5c2753a38e7917f9fdc6) on the locked system/Engine.dll (sha256 4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08) claims array-version (0x106f7c13 cmp eax,0x11), walk (0x1070344d), empty (0x107033f9), hit-material (0x107009d5), postload-version (0x106f6157 cmp [esi+0x1dc],8); disk layout from mesh_asset.py (sha256 59b99041b88346cf4cc3e185fd323db11ae915aae11bdf3a0c16083bd5e5bfb8)",
+      "status": "confirmed-interlude",
+      "interludeEvidence": "DB-35 mesh_replay.py (sha256 fdb7e24dde13ef0030b33b272fe2dada99af4f923e9f78bb02daf766ee09ef45): StaticMeshActor4268 hits Oren_elf_tree09 triangle 39 at time 0.430663526, StaticMeshActor3132 hits hed_spider_line03a triangle 0 in an EnableCollision-false slot, StaticMeshActor3144 misses the empty hed_spider_line02a tree",
+      "runtimeDefault": "one shared tree asset per mesh under static-mesh-collision-trees, indexed by PLAC.collisionTree through the payload TREE table"
+    },
+    {
+      "id": "collision.trace-route-collision-model",
+      "value": "a nonnull CollisionModel, read from the native object index serialized just before the collision triangle array, with UseSimpleLineCollision true routes the zero-extent trace to the collision model instead of the cooked tree; that route is not ported and gives collision-trace-route-unported:CollisionModel; UseSimpleLineCollision defaults to false",
+      "provenance": "REA DB-35 db35.json (sha256 734d6dbdd25cb12c58a023d96c596a1df46a85d5c56ca926476dab91c082d02f, manifest 620d8684b112b4b0c5b46205a1e6bc7d2559540440cf5c2753a38e7917f9fdc6) on the locked system/Engine.dll (sha256 4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08) claims simple (0x10703365 [edi+0x178] then [edi+0x180]), model-call (0x107033e3) and simple-defaults (0x106f4e62), and the per-mesh modelAt claims",
+      "status": "confirmed-interlude",
+      "interludeEvidence": "DB-35 hitPrimitive: 0 of the 285 20_20 base meshes hold a nonnull CollisionModel",
+      "runtimeDefault": "no tree index and a route gap row"
+    },
+    {
+      "id": "collision.trace-route-cylinder",
+      "value": "an actor whose cylinder bit (actor+0x2f8 & 0x100) is set delegates the static mesh trace to UPrimitive::LineCheck before the cooked tree; the bit is read from the bUseCylinderCollision property, a binding DB-35 does not name; that route is not ported and gives collision-trace-route-unported:cylinder",
+      "provenance": "REA DB-35 db35.json (sha256 734d6dbdd25cb12c58a023d96c596a1df46a85d5c56ca926476dab91c082d02f, manifest 620d8684b112b4b0c5b46205a1e6bc7d2559540440cf5c2753a38e7917f9fdc6) on the locked system/Engine.dll (sha256 4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08) claim cylinder (0x107032f2 test dword [ebx+0x2f8],0x100); the bUseCylinderCollision property read follows mesh_replay.py (sha256 fdb7e24dde13ef0030b33b272fe2dada99af4f923e9f78bb02daf766ee09ef45), which asserts it false before replaying",
+      "status": "unconfirmed",
+      "interludeEvidence": "DB-35 hitPrimitive: 0 of 4,183 20_20 placements match the cylinder route",
+      "runtimeDefault": "no tree index and a route gap row"
+    }
+  ]
+}

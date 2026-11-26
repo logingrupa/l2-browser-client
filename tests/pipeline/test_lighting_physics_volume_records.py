@@ -158,6 +158,7 @@ def real_tile_physics_volumes(tile_id, class_defaults, chains):
     from world.raw_map_extraction import build_map
     from world.raw_map_step import raw_map_recipe, read_tile_map_lock_record
     from world.lighting_step import level_actor_slots_by_export_index
+    from world.collision_trace_sources import load_collision_trace_rules
     from world.static_collision_sources import load_collision_rules
     from world.tile_chunk_plan import read_locked_map_package
     lock_record = read_tile_map_lock_record(tile_id)
@@ -166,7 +167,7 @@ def real_tile_physics_volumes(tile_id, class_defaults, chains):
     actors = json.loads(products[manifest['files']['actors']])
     package = read_locked_map_package(REFERENCE_CLIENT, tile_id, lock_record)
     level = read_level_model(package)
-    tile_volumes, volumes = volume_records({'rules': load_collision_rules(), 'classChains': chains, 'classEvidence': class_defaults}, package, level, actors)
+    tile_volumes, volumes = volume_records({'rules': load_collision_rules(), 'traceRules': load_collision_trace_rules(), 'classChains': chains, 'classEvidence': class_defaults}, package, level, actors)
     volume_and_level_info_actors = [actor for actor in actors if actor['classObject'] == 'Engine.LevelInfo' or (
         chains.chain(actor['classObject']) is not None and chains.is_subclass(actor['classObject'], 'Engine.PhysicsVolume'))]
     lighting_actors = read_lighting_actors(package, level.model, volume_and_level_info_actors, chains)

@@ -12,8 +12,10 @@ from world.blocking_volume_geometry import read_volume
 from world.bsp_chunk_geometry import unsigned_flags
 from world.bsp_step import sealed_bsp_chunks
 from world.collision_payload_groups import (NO_MESH, STATIC_SLOT_ENABLE_COLLISION_SOURCE, bspt_arrays, movr_arrays, plac_arrays, smsh_arrays, terr_arrays,
-                                            tree_arrays, vols_arrays)
-from world.collision_trace_sources import collision_tree_index, placement_trace, reachable_collision_tree_outputs
+                                            vols_arrays)
+from world.collision_trace_payload_groups import plac_trace_arrays, trace_flag_arrays, tree_arrays
+from world.collision_trace_sources import (COLLISION_TRACE_RULES_PATH, collision_tree_index, load_collision_trace_rules, placement_trace,
+                                           reachable_collision_tree_outputs)
 from world.level_model import LevelModelLayoutError, read_level_model
 from world.light_actors import reference_client_class_chains
 from world.map_sources import MapSources
@@ -71,6 +73,10 @@ def collision_converter_version():
     return f'{Path(__file__).name}:{COLLISION_STEP_ALGORITHM_VERSION}'
 
 
+def recipe_sha256(path):
+    return sha256_hex(canonical_json_bytes(json.loads(path.read_text(encoding='utf-8'))))
+
+
 def collision_unit(project_root, tile_id, lock_record):
     chunks_fingerprint, raw_products, chunk_plan = sealed_chunk_plan(project_root, tile_id, lock_record)
     meshes_fingerprint, static_meshes = sealed_static_meshes(project_root, tile_id, lock_record)
@@ -78,9 +84,9 @@ def collision_unit(project_root, tile_id, lock_record):
     movers_fingerprint, movers = sealed_movers(project_root, tile_id, lock_record)
     requests = static_mesh_requests_by_reference(raw_products)
     inputs = locked_input_records(sorted({tile_map_path(tile_id), *(request['package'] for request in requests.values())}))
-    rules_sha256 = sha256_hex(canonical_json_bytes(json.loads(COLLISION_RULES_PATH.read_text(encoding='utf-8'))))
     config = {'chunksFingerprint': chunks_fingerprint, 'meshesFingerprint': meshes_fingerprint, 'bspFingerprint': bsp_fingerprint,
-              'moversFingerprint': movers_fingerprint, 'rulesSha256': rules_sha256}
+              'moversFingerprint': movers_fingerprint, 'rulesSha256': recipe_sha256(COLLISION_RULES_PATH),
+              'traceRulesSha256': recipe_sha256(COLLISION_TRACE_RULES_PATH)}
     ledger = collision_ledger(project_root)
     fingerprint = ledger.unit_fingerprint([record['sha256'] for record in inputs], config)
     return CollisionUnit(ledger, tile_unit_key(tile_id), fingerprint, config, inputs, raw_products, chunk_plan, static_meshes, requests, movers)
@@ -153,7 +159,7 @@ def placement_records(context, actors, membership):
         matrix, transform_evidence = placement_matrix(actor, context['classEvidence'])
         if transform_evidence and decision['decision'] == SLOTS_DECISION:
             decision = {**decision, 'decision': GAP_DECISION, 'slots': [], 'evidence': transform_evidence}
-        trace = placement_trace(actor, context, request, transform_evidence)
+        trace = placement_trace(actor, context, request, transform_evidence, chunk_id is not None)
         decisions.append({**decision, 'object': actor['object'], 'chunkId': chunk_id, **trace.record})
         if chunk_id is None:
             continue
@@ -211,7 +217,7 @@ def admitted_volume_actors(class_chains, rules, actors):
 def volume_records(context, package, level, actors):
     tile_volumes, records = [], []
     for actor, kind in admitted_volume_actors(context['classChains'], context['rules'], actors):
-        trace_fields = context['rules'].trace_flag_fields
+        trace_fields = context['traceRules'].trace_flag_fields
         trace_values, trace_provenance = resolve_actor_flags(actor, context['classEvidence'], tuple(field.field for field in trace_fields))
         volume = {**read_volume(package, level.adapter, level.reader, actor, context['classEvidence'], context['rules']), 'kind': kind,
                   'physicsFields': read_physics_volume_fields(actor, context['classChains'], context['classEvidence'], context['rules']),
@@ -223,8 +229,8 @@ def volume_records(context, package, level, actors):
 
 
 def tile_collision_arrays(model, surface_flags_of_node, tile_volumes, cross_tile_placements, cross_tile_meshes, cross_tile_trees):
-    return [*bspt_arrays(model, surface_flags_of_node), *vols_arrays(tile_volumes), *smsh_arrays(cross_tile_meshes), *plac_arrays(cross_tile_placements),
-            *tree_arrays(cross_tile_trees)]
+    return [*bspt_arrays(model, surface_flags_of_node), *vols_arrays(tile_volumes), *trace_flag_arrays('VOLS', tile_volumes), *smsh_arrays(cross_tile_meshes),
+            *plac_arrays(cross_tile_placements), *plac_trace_arrays(cross_tile_placements), *tree_arrays(cross_tile_trees)]
 
 
 def indexed_records(records_by_key):
@@ -272,7 +278,7 @@ def chunk_collision_records(context, chunk_plan, placement_groups, movers_by_chu
         placements = sorted(placements_by_chunk.get(chunk_id, []), key=lambda placement: placement['exportIndex'])
         meshes = indexed_records(meshes_by_chunk.get(chunk_id, {}))
         mover_slots = sorted(movers_by_chunk.get(chunk_id, []), key=lambda record: (record['exportIndex'], record['slot']))
-        arrays = [*smsh_arrays(meshes), *plac_arrays(placements), *movr_arrays(mover_slots), *terr_arrays(terrains.get(chunk_id)),
+        arrays = [*smsh_arrays(meshes), *plac_arrays(placements), *plac_trace_arrays(placements), *movr_arrays(mover_slots), *terr_arrays(terrains.get(chunk_id)),
                   *tree_arrays(indexed_records(trees_by_chunk.get(chunk_id, {})))]
         resource, written = write_tile_typed_payload_resource(context['storeRoot'], CHUNK_COLLISION_FOLDER, arrays, context['metadata'])
         outputs.extend(written)
@@ -286,7 +292,8 @@ def chunk_collision_records(context, chunk_plan, placement_groups, movers_by_chu
 
 def collision_context(project_root, client, tile_id, unit, lock_record):
     class_evidence = read_class_evidence(client, lane_work_root(project_root, WORLD_LANE_NAME))
-    return {'storeRoot': lane_store_root(project_root, WORLD_LANE_NAME), 'rules': load_collision_rules(), 'requests': unit.requests,
+    return {'storeRoot': lane_store_root(project_root, WORLD_LANE_NAME), 'rules': load_collision_rules(), 'traceRules': load_collision_trace_rules(),
+            'requests': unit.requests,
             'classEvidence': class_evidence, 'classChains': reference_client_class_chains(class_evidence), 'mapSources': MapSources(client),
             'staticMeshes': unit.static_meshes, 'tileId': tile_id, 'collisionTreeOutcomes': {}, 'stagedCollisionTrees': {},
             'metadata': {'sourceSha256': lock_record['eSha256'], 'converterVersion': collision_converter_version()}}

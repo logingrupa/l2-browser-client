@@ -1,4 +1,5 @@
 import hashlib
+import json
 from pathlib import Path
 import shutil
 import sys
@@ -8,16 +9,19 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 sys.path.insert(0, str(Path(__file__).parent))
+from native_catalog.ue2 import FormatError
 from native_store.gap_rows import validate_gap_row
 from support.actor_class_defaults import SYNTHETIC_ACTOR_CLASS_DEFAULTS, SyntheticActorClassDefaults
 from support.converted_model_fixture import converted_model_glb
 from support.static_mesh_package_fixture import SyntheticMeshProperties, SyntheticStaticMeshSources, SyntheticTail, synthetic_static_mesh_package
 from synthetic_class_scripts import TEST_SCRATCH_ROOT
 from world import collision_step
-from world.collision_trace_sources import collision_tree_index, placement_trace, reachable_collision_tree_outputs
+from world.collision_trace_sources import (COLLISION_TRACE_RULES_PATH, collision_tree_index, load_collision_trace_rules, placement_trace,
+                                           reachable_collision_tree_outputs)
 from world.static_collision_sources import load_collision_rules
 
 RULES = load_collision_rules()
+TRACE_RULES = load_collision_trace_rules()
 TILE_ID = '00_00'
 SOURCE_IDENTITY = {'path': f'maps/{TILE_ID}.unr', 'sha256': hashlib.sha256(b'synthetic trace tile').hexdigest()}
 EVIDENCE = f'work/tile__{TILE_ID}/collision/receipt.json'
@@ -33,7 +37,7 @@ AUTHOR_SLOT_EXPORT_INDEX = 0x1fb
 
 
 def trace_context(tail=SyntheticTail(), properties=TWO_MATERIALS, defaults=TRACE_DEFAULTS, store_root=None):
-    return {'rules': RULES, 'classEvidence': SyntheticActorClassDefaults(defaults), 'storeRoot': store_root,
+    return {'rules': RULES, 'traceRules': TRACE_RULES, 'classEvidence': SyntheticActorClassDefaults(defaults), 'storeRoot': store_root,
             'mapSources': SyntheticStaticMeshSources(synthetic_static_mesh_package(tail=tail, properties=properties)),
             'collisionTreeOutcomes': {}, 'stagedCollisionTrees': {}, 'metadata': {'converterVersion': CONVERTER_VERSION}}
 
@@ -44,9 +48,29 @@ def placement(collision=None, properties=(), export_index=7):
             'properties': [{'name': name, 'status': 'decoded', 'arrayIndex': None, 'value': value} for name, value in properties]}
 
 
+class CollisionTraceRulesTests(unittest.TestCase):
+    def test_the_trace_rules_name_the_three_flag_fields_and_the_cylinder_route_and_every_row_has_provenance(self):
+        self.assertEqual([(field.payload_field, field.field) for field in TRACE_RULES.trace_flag_fields],
+                         [('collideActors', 'bCollideActors'), ('blockZeroExtentTraces', 'bBlockZeroExtentTraces'), ('worldGeometry', 'bWorldGeometry')])
+        self.assertEqual(TRACE_RULES.trace_cylinder_route_field, 'bUseCylinderCollision')
+        for row in json.loads(COLLISION_TRACE_RULES_PATH.read_text(encoding='utf-8'))['rules']:
+            self.assertTrue(row['provenance'])
+
+    def test_a_trace_rules_recipe_with_other_flag_fields_an_ungoverned_field_or_an_empty_route_field_is_rejected(self):
+        document = json.loads(COLLISION_TRACE_RULES_PATH.read_text(encoding='utf-8'))
+        for name, value, message in (('traceFlagFields', document['traceFlagFields'][1:], 'differ from the PLAC and VOLS trace flag arrays'),
+                                     ('traceCylinderRouteField', '', 'must be a non-empty field name'),
+                                     ('rulesSha256', 'unread', 'differ from the fields the collision step reads')):
+            with self.subTest(field=name), tempfile.TemporaryDirectory() as folder:
+                recipe_path = Path(folder) / 'collision-trace-rules.json'
+                recipe_path.write_text(json.dumps({**document, name: value}), encoding='utf-8')
+                with self.assertRaisesRegex(FormatError, message):
+                    load_collision_trace_rules(recipe_path)
+
+
 class PlacementTraceTests(unittest.TestCase):
     def test_a_placement_with_all_three_flags_gets_its_mesh_tree_whatever_its_movement_decision(self):
-        trace = placement_trace(placement(), trace_context(), REQUEST, [])
+        trace = placement_trace(placement(), trace_context(), REQUEST, [], True)
         self.assertEqual(trace.flags, {'collideActors': True, 'blockZeroExtentTraces': True, 'worldGeometry': True})
         self.assertEqual((trace.record['traceExclusion'], trace.record['traceGapReason'], trace.record['traceTree']['nodeCount']), (None, None, 1))
         self.assertEqual(trace.record['traceFlagProvenance'], {'bCollideActors': 'class-default', 'bBlockZeroExtentTraces': 'class-default',
@@ -58,7 +82,7 @@ class PlacementTraceTests(unittest.TestCase):
                                                  (placement(properties=[('bDeleteMe', True)]), 'delete-flag', True),
                                                  (placement(properties=[('bPendingDelete', True)], collision={'bCollideActors': False}), 'delete-flag', False)):
             with self.subTest(exclusion=exclusion, collide_actors=collide_actors):
-                trace = placement_trace(actor, trace_context(), REQUEST, [])
+                trace = placement_trace(actor, trace_context(), REQUEST, [], True)
                 self.assertEqual((trace.record['traceExclusion'], trace.record['traceGapReason'], trace.staged_tree), (exclusion, None, None))
                 self.assertEqual(trace.flags['collideActors'], collide_actors)
                 self.assertEqual(collision_tree_index({}, trace.staged_tree), -1)
@@ -74,22 +98,34 @@ class PlacementTraceTests(unittest.TestCase):
                   'collision-trace-tree-unstaged:static-mesh-collision-tree-rebuilt-at-load:7'))
         for actor, context, transform_evidence, reason in cases:
             with self.subTest(reason=reason):
-                trace = placement_trace(actor, context, REQUEST, transform_evidence)
+                trace = placement_trace(actor, context, REQUEST, transform_evidence, True)
                 self.assertEqual((trace.record['traceGapReason'], trace.staged_tree), (reason, None))
                 (row,) = collision_step.trace_gap_rows_of(TILE_ID, SOURCE_IDENTITY, EVIDENCE, [{'object': actor['object'], **trace.record}])
                 validate_gap_row(row)
                 self.assertEqual(row['reason'], reason)
 
     def test_a_collision_model_without_simple_line_collision_keeps_the_cooked_tree(self):
-        trace = placement_trace(placement(), trace_context(tail=SyntheticTail(collision_model=1)), REQUEST, [])
+        trace = placement_trace(placement(), trace_context(tail=SyntheticTail(collision_model=1)), REQUEST, [], True)
         self.assertEqual((trace.record['traceGapReason'], trace.record['traceTree']['nodeCount']), (None, 1))
 
     def test_an_empty_tree_takes_a_zero_node_table_row_and_stages_no_file(self):
-        trace = placement_trace(placement(), trace_context(tail=SyntheticTail(collision_triangles=(), collision_nodes=())), REQUEST, [])
+        trace = placement_trace(placement(), trace_context(tail=SyntheticTail(collision_triangles=(), collision_nodes=())), REQUEST, [], True)
         trees = {}
         self.assertEqual((collision_tree_index(trees, trace.staged_tree), collision_tree_index(trees, trace.staged_tree)), (0, 0))
         self.assertEqual(list(trees.values()), [{'index': 0, 'assetSha256': '0' * 64, 'nodeCount': 0}])
         self.assertEqual(reachable_collision_tree_outputs(trace_context(), [trace.staged_tree]), [])
+
+
+    def test_a_traceable_placement_that_no_chunk_owns_is_a_trace_gap_and_stages_no_tree(self):
+        context = {**trace_context(), 'requests': {REQUEST['object']: REQUEST}, 'staticMeshes': {'chunks': {}, 'models': [], 'authorSlotDrawRejected': []}}
+        actor = {**placement(), 'staticMesh': {'index': 1, 'object': REQUEST['object']},
+                 'sourceTransform': {name: OMITTED for name in ('Location', 'Rotation', 'DrawScale', 'DrawScale3D', 'PrePivot')}}
+        placements_by_chunk, _, trees_by_chunk, decisions, reachable_trees = collision_step.placement_records(context, [actor], frozenset({actor['exportIndex']}))
+        self.assertEqual((decisions[0]['chunkId'], decisions[0]['traceTree'], decisions[0]['traceGapReason']), (None, None, 'placement-outside-chunk-grid'))
+        self.assertEqual((placements_by_chunk, trees_by_chunk, reachable_trees), ({}, {}, []))
+        (row,) = collision_step.trace_gap_rows_of(TILE_ID, SOURCE_IDENTITY, EVIDENCE, decisions)
+        validate_gap_row(row)
+        self.assertEqual((row['sourceIdentity']['object'], row['reason']), (actor['object'], 'placement-outside-chunk-grid'))
 
 
 class TraceGapRowTests(unittest.TestCase):
@@ -119,7 +155,7 @@ class SharedCollisionTreeStoreTests(ScratchStoreTestCase):
         outputs = []
         for export_index in (3, 9):
             context = trace_context(store_root=self.store_root)
-            trace = placement_trace(placement(export_index=export_index), context, REQUEST, [])
+            trace = placement_trace(placement(export_index=export_index), context, REQUEST, [], True)
             outputs.append(reachable_collision_tree_outputs(context, [trace.staged_tree, trace.staged_tree]))
         self.assertEqual(outputs[0], outputs[1])
         self.assertEqual(len(outputs[0]), 2)
