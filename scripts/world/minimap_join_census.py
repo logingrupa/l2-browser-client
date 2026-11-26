@@ -101,7 +101,7 @@ def zone_ids_by_key(zone_keys, tile_id):
 
 def census_tile_row_and_gap_reasons(tile_id, frame, sources, zone_keys, overlapping_run_tile_ids, route_reasons):
     tables = {ZONENAME_TABLE_ROLE: sources.tables[ZONENAME_TABLE_ROLE], HUNTINGZONE_TABLE_ROLE: sources.tables[HUNTINGZONE_TABLE_ROLE]}
-    tile = join_tile_route_half(tile_id, frame, sources.zone_name_package, tables, overlapping_run_tile_ids)
+    tile = join_tile_route_half(tile_id, sources.zone_name_package, tables, overlapping_run_tile_ids)
     tile_reasons = [gap['reason'] for gap in tile['gaps']]
     row = {'tileId': tile_id, 'status': GAP_STATUS if route_reasons or tile_reasons else JOINED_STATUS,
            'zoneKeyTexture': None if tile['zoneKeyTexture'] is None else tile['zoneKeyTexture']['object'],

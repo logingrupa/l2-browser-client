@@ -44,9 +44,9 @@ def table(name, rows):
     return {'table': name, 'path': f'system/{name}-e.dat', 'sha256': TABLE_SHA256, 'rows': rows}
 
 
-def route_half(zone_name_exports=('20_21',), hunting_rows=(), frame=FRAME, overlapping=frozenset(), tables=None):
+def route_half(zone_name_exports=('20_21',), hunting_rows=(), overlapping=frozenset(), tables=None, tile_id='20_21'):
     tables = tables if tables is not None else {'zonename': table('zonename', []), 'huntingzone': table('huntingzone', list(hunting_rows))}
-    return join_tile_route_half('20_21', frame, texture_package('l2zonename', list(zone_name_exports)), tables, overlapping)
+    return join_tile_route_half(tile_id, texture_package('l2zonename', list(zone_name_exports)), tables, overlapping)
 
 
 class TileRouteHalfTests(unittest.TestCase):
@@ -56,9 +56,16 @@ class TileRouteHalfTests(unittest.TestCase):
                          ('l2zonename.20_21', 'zone-sampler-tile', 2))
         self.assertIsNone(route_half(zone_name_exports=['map_20_21'])['zoneKeyTexture'])
 
-    def test_a_hunting_zone_on_the_frame_maximum_edge_is_inside_and_one_unit_beyond_is_outside(self):
-        tile = route_half(hunting_rows=[hunting_row(1, 32640.0, 130944.0), hunting_row(2, 32641.0, 100000.0), hunting_row(3, 0.0, 98304.0)])
-        self.assertEqual([zone['id'] for zone in tile['huntingZones']], [1, 3])
+    def test_a_hunting_zone_joins_the_get_sw_map_xy_tile_of_its_start_including_the_strip_beyond_the_last_heightmap_vertex(self):
+        tile = route_half(hunting_rows=[hunting_row(1, 32640.0, 130944.0), hunting_row(2, 32767.5, 131071.5), hunting_row(3, 0.0, 98304.0),
+                                        hunting_row(4, 32768.0, 100000.0), hunting_row(5, 0.0, 98303.0)])
+        self.assertEqual([zone['id'] for zone in tile['huntingZones']], [1, 2, 3])
+        self.assertEqual({zone['rule'] for zone in tile['huntingZones']}, {'huntingzone-start-seamless-tile'})
+
+    def test_the_db28_seam_starts_join_20_20_and_the_float32_rounded_32768_joins_21_20(self):
+        rows = [hunting_row(1, 32700.0, 81920.0), hunting_row(2, -0.5, 81920.0), hunting_row(3, 32767.99999, 81920.0), hunting_row(4, 32768.0, 81920.0)]
+        self.assertEqual([zone['id'] for zone in route_half(hunting_rows=rows, tile_id='20_20')['huntingZones']], [1, 2])
+        self.assertEqual([zone['id'] for zone in route_half(hunting_rows=rows, tile_id='21_20')['huntingZones']], [3, 4])
 
     def test_zero_hunting_rows_and_an_absent_table_are_listed_gaps(self):
         self.assertEqual([gap['reason'] for gap in route_half()['gaps']], ['minimap-join-unresolved:hunting-zone-rows'])

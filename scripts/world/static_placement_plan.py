@@ -1,11 +1,14 @@
 from typing import NamedTuple
 
 from native_catalog.ue2 import FormatError
+from world.level_actors import is_deleted_export, serialized_delete_flags
+from world.seamless_map_index import seamless_integer_coordinate, seamless_map_index
 from world.static_placement import STATIC_MESH_ACTOR_CLASS, gltf_placement, resolved_static_values, static_matrix
 from world.terrain_coordinates import coords_point
 from world.tile_census_validation import GAP_STATUS
 
 PLACEMENT_OUTSIDE_CHUNK_GRID_REASON = 'placement-outside-chunk-grid'
+DELETED_EXPORT_REASON = 'deleted-export'
 PLACEMENT_CLASS_UNSUPPORTED_REASON_PREFIX = 'placement-class-unsupported:'
 FAILED_STATUS = 'failed'
 
@@ -25,6 +28,8 @@ class UnplacedStaticActor(NamedTuple):
 class StaticPlacementPlan(NamedTuple):
     placements_by_chunk: dict
     unplaced: list
+    absent_exports: list
+    author_slot_draw_rejected: list
 
 
 def heightmap_point_xy(native, column, row):
@@ -50,9 +55,12 @@ def chunk_rectangles(chunk_plan, native):
     return rectangles
 
 
-def chunk_for_origin(rectangles, origin_x, origin_y):
+def chunk_owning_origin(rectangles, tile_id, origin_x, origin_y):
+    if seamless_map_index(origin_x, origin_y).tile_id() != tile_id:
+        return None
+    x, y = seamless_integer_coordinate(origin_x), seamless_integer_coordinate(origin_y)
     for rectangle in rectangles:
-        if rectangle.minimum[0] <= origin_x < rectangle.maximum[0] and rectangle.minimum[1] <= origin_y < rectangle.maximum[1]:
+        if rectangle.minimum[0] <= x < rectangle.maximum[0] and rectangle.minimum[1] <= y < rectangle.maximum[1]:
             return rectangle.chunk_id
     return None
 
@@ -86,11 +94,24 @@ def placement_identity(actor):
             'matrix': None, 'materialOverrides': actor['materialOverrides'], 'collision': actor['collision']}
 
 
-def plan_static_placements(actors, rectangles, class_chains):
+def absent_export_record(actor):
+    return {'object': actor['object'], 'exportIndex': actor['exportIndex'], 'reason': DELETED_EXPORT_REASON, 'flags': serialized_delete_flags(actor)}
+
+
+def live_static_mesh_actors(actors, membership):
+    live, absent = [], []
+    for actor in static_mesh_actors(actors):
+        (absent if is_deleted_export(actor, membership) else live).append(actor)
+    return live, [absent_export_record(actor) for actor in absent]
+
+
+def plan_static_placements(actors, rectangles, class_chains, tile_id, membership):
     placements_by_chunk = {rectangle.chunk_id: [] for rectangle in rectangles}
     unplaced = [UnplacedStaticActor(unsupported_class_placement(actor), GAP_STATUS, PLACEMENT_CLASS_UNSUPPORTED_REASON_PREFIX + actor['classObject'])
                 for actor in static_mesh_actor_subclass_actors(actors, class_chains)]
-    for actor in static_mesh_actors(actors):
+    live, absent_exports = live_static_mesh_actors(actors, membership)
+    author_slot_draw_rejected = []
+    for actor in live:
         placement = placement_identity(actor)
         try:
             values = resolved_static_values(actor, class_chains.class_defaults)
@@ -99,9 +120,13 @@ def plan_static_placements(actors, rectangles, class_chains):
             unplaced.append(UnplacedStaticActor(placement, FAILED_STATUS, f'decode-failed:{type(error).__name__}:{error}'))
             continue
         location = values['Location']['value']
-        chunk_id = chunk_for_origin(rectangles, location['X'], location['Y'])
+        origin_tile_id = seamless_map_index(location['X'], location['Y']).tile_id()
+        if origin_tile_id != tile_id:
+            author_slot_draw_rejected.append({**placement, 'originTileId': origin_tile_id})
+            continue
+        chunk_id = chunk_owning_origin(rectangles, tile_id, location['X'], location['Y'])
         if chunk_id is None:
             unplaced.append(UnplacedStaticActor(placement, GAP_STATUS, PLACEMENT_OUTSIDE_CHUNK_GRID_REASON))
             continue
         placements_by_chunk[chunk_id].append(placement)
-    return StaticPlacementPlan(placements_by_chunk, unplaced)
+    return StaticPlacementPlan(placements_by_chunk, unplaced, absent_exports, author_slot_draw_rejected)

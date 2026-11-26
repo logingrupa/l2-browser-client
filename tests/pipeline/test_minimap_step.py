@@ -147,7 +147,7 @@ class MinimapStepTests(unittest.TestCase):
         self.assertEqual([gap['reason'] for gap in manifest['gaps']], ROUTE_REASONS)
         self.assertEqual(sorted(gap['reason'] for gap in product['gapRows']), sorted(ROUTE_REASONS))
         self.assertEqual(self.converter.requests, [{'kind': 'texture', 'package': 'l2zonename', 'object': f'l2zonename.{TILE_ID}'}])
-        self.assertEqual(minimap_step.minimap_ledger(self.project_root).sealed_receipt(tile_unit_key(TILE_ID))['algorithmVersion'], 3)
+        self.assertEqual(minimap_step.minimap_ledger(self.project_root).sealed_receipt(tile_unit_key(TILE_ID))['algorithmVersion'], 4)
         self.assertEqual(self.run_step()['reason'], ROUTE_REASONS[1])
         self.assertEqual(len(self.converter.requests), 1)
 
@@ -278,7 +278,7 @@ class RealClientMinimapTests(unittest.TestCase):
     def test_tile_20_21_takes_its_zone_key_texture_by_the_sampler_name(self):
         from world.minimap_join import join_tile_route_half
         sources = minimap_step.read_minimap_sources(CLIENT_ROOT.resolve())
-        tile = join_tile_route_half(TILE_ID, tile_frame_extent(CHUNK_PLAN_FRAME), sources.packages[ZONE_NAME_PACKAGE_ROLE], sources.tables, set())
+        tile = join_tile_route_half(TILE_ID, sources.packages[ZONE_NAME_PACKAGE_ROLE], sources.tables, set())
         self.assertEqual((tile['zoneKeyTexture']['object'], tile['zoneKeyTexture']['rule']), (f'l2zonename.{TILE_ID}', 'zone-sampler-tile'))
         self.assertEqual(tile['gaps'], [])
 

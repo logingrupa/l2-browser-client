@@ -206,8 +206,9 @@ class VolumeAdmissionTests(unittest.TestCase):
     def test_the_tile_collision_payload_holds_the_bsp_tree_and_every_tile_volume_and_the_chunk_payload_holds_no_volume_group(self):
         tile_volumes, _ = self.admitted([synthetic_volume_actor(WATER_VOLUME_CLASS, 11), synthetic_volume_actor(BLOCKING_VOLUME_CLASS, 5)])
         model = build_synthetic_level_model([synthetic_polygon(square_points(0, 0, 10))], root_outside=1)
-        arrays = {array.name: array.values for array in collision_step.tile_collision_arrays(model, lambda node: 0, tile_volumes)}
+        arrays = {array.name: array.values for array in collision_step.tile_collision_arrays(model, lambda node: 0, tile_volumes, [], [])}
         self.assertEqual((arrays['VOLS.exportIndex'], arrays['BSPT.rootOutside']), ((5, 11), (1,)))
+        self.assertEqual((arrays['PLAC.exportIndex'], arrays['SMSH.vertexStart']), ((), ()))
         captured = []
         chunk_plan = {'chunks': [{'chunkId': 'chunk-0-0'}, {'chunkId': 'chunk-1-0'}]}
         with patch.object(collision_step, 'write_tile_typed_payload_resource',
@@ -305,7 +306,7 @@ class CollisionManifestTests(unittest.TestCase):
         validate_tile_chunk_manifest(manifest)
         self.assertEqual(tile_resources(collision, None)[0]['kind'], 'native-tile-collision')
         self.assertIn('native-tile-collision', load_tile_manifest_vocabulary().resource_kinds)
-        self.assertEqual(COLLISION_STEP_ALGORITHM_VERSION, 6)
+        self.assertEqual(COLLISION_STEP_ALGORITHM_VERSION, 7)
 
     def test_every_rule_row_has_provenance_and_a_shared_status(self):
         document = json.loads((ROOT / 'recipes/world/collision-declaration-rules.json').read_text(encoding='utf-8'))
@@ -339,6 +340,24 @@ class CollisionManifestTests(unittest.TestCase):
             {'exportIndex': 9, 'decision': 'declared-none', 'mesh': -1, 'matrix': [[0.0] * 4] * 4}])}
         self.assertEqual((arrays['PLAC.exportIndex'], arrays['PLAC.decision'], arrays['PLAC.mesh']), ((3, 9), (1, 0), (0, -1)))
         self.assertEqual(len(arrays['PLAC.matrix']), 32)
+
+
+    def test_a_draw_rejected_cross_tile_static_registers_in_the_tile_level_group_with_its_own_mesh_not_in_a_chunk(self):
+        static_meshes = {'chunks': {'chunk-0-0': {'models': [{'id': 'interlude:Rock_S.Rock', 'placements': [{'sourceActor': '16_25.StaticMeshActor9'}]}],
+                                                  'gapRows': []}},
+                         'authorSlotDrawRejected': [{'sourceActor': '16_25.StaticMeshActor442', 'modelId': 'interlude:field_deco_S.skeleton05'}]}
+        owners = collision_step.placement_owners(static_meshes)
+        self.assertEqual(owners, {'16_25.StaticMeshActor9': ('chunk-0-0', 'interlude:Rock_S.Rock'),
+                                  '16_25.StaticMeshActor442': (collision_step.CROSS_TILE_STATICS_GROUP, 'interlude:field_deco_S.skeleton05')})
+        cross_placement = {'exportIndex': 0x1fb, 'decision': 'slots', 'mesh': 0, 'matrix': [[1.0, 0.0, 0.0, 0.0]] * 4}
+        cross_mesh = {'index': 0, 'modelId': 'interlude:field_deco_S.skeleton05', 'slots': [0], 'positions': [(0.0, 0.0, 0.0)] * 3, 'indices': [0, 1, 2]}
+        placements_by_chunk = {'chunk-0-0': [{**cross_placement, 'exportIndex': 9}], collision_step.CROSS_TILE_STATICS_GROUP: [cross_placement]}
+        meshes_by_chunk = {'chunk-0-0': {}, collision_step.CROSS_TILE_STATICS_GROUP: {('model', (0,)): cross_mesh}}
+        placements, meshes = collision_step.cross_tile_static_records(placements_by_chunk, meshes_by_chunk)
+        self.assertEqual((placements, meshes, sorted(placements_by_chunk), sorted(meshes_by_chunk)), ([cross_placement], [cross_mesh], ['chunk-0-0'], ['chunk-0-0']))
+        model = build_synthetic_level_model([synthetic_polygon(square_points(0, 0, 10))], root_outside=1)
+        arrays = {array.name: array.values for array in collision_step.tile_collision_arrays(model, lambda node: 0, [], placements, meshes)}
+        self.assertEqual((arrays['PLAC.exportIndex'], arrays['PLAC.mesh'], arrays['SMSH.indexCount']), ((0x1fb,), (0,), (3,)))
 
 
 if __name__ == '__main__':

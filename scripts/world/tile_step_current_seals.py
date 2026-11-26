@@ -133,10 +133,9 @@ def mover_seal_is_current(project_root, unit_key, ledger):
 
 def minimap_seal_is_current(project_root, unit_key, ledger):
     tile_id = tile_id_of_unit_key(unit_key)
-    pending_upstream_step, upstream = upstream_sealed_fingerprints(project_root, tile_id, read_tile_map_lock_record(tile_id))
+    pending_upstream_step, config = upstream_sealed_fingerprints(project_root, tile_id, read_tile_map_lock_record(tile_id))
     if pending_upstream_step is not None:
         raise UpstreamUnitPendingError(f'minimap of {unit_key} waits for its {pending_upstream_step} unit')
-    config, _ = upstream
     return current_minimap_route(project_root).product is not None and current_minimap_receipt(ledger, unit_key, config, minimap_input_records(tile_id)) is not None
 
 

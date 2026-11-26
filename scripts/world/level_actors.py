@@ -1,7 +1,9 @@
 from native_catalog.ue2 import FormatError
 from world.light_actors import LEVEL_INFO_CLASS
+from world.map_actor_properties import property_value
 
 LEVEL_ACTORS_NATIVE_FIELD = '0x38'
+DELETE_FLAG_FIELDS = ('bDeleteMe', 'bPendingDelete')
 
 
 def level_actor_references(level):
@@ -9,6 +11,22 @@ def level_actor_references(level):
     if len(arrays) != 1:
         raise FormatError(f'Level names {len(arrays)} Actors arrays at {LEVEL_ACTORS_NATIVE_FIELD}')
     return arrays[0]['references']
+
+
+def level_actor_membership(level):
+    return frozenset(reference for reference in level_actor_references(level) if reference > 0)
+
+
+def serialized_delete_flags(actor):
+    return {field: property_value(actor['properties'], field) for field in DELETE_FLAG_FIELDS}
+
+
+def is_deleted_export(actor, membership):
+    if actor['exportIndex'] in membership:
+        return False
+    if property_value(actor['properties'], 'bDeleteMe') is not True:
+        raise FormatError(f'{actor["object"]} is absent from Level Actors {LEVEL_ACTORS_NATIVE_FIELD} without a serialized bDeleteMe')
+    return True
 
 
 def level_actor_exports(package, level):

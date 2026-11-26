@@ -26,8 +26,9 @@ from world.static_collision_sources import (COLLISION_RULES_PATH, COLLISION_UNRE
 from world.static_mesh_step import sealed_static_meshes, static_mesh_requests_by_reference
 from world.error_detail import conversion_failure_reason
 from world.static_placement import TransformFieldError, read_class_evidence, resolved_static_values, static_matrix
-from world.static_placement_plan import (FAILED_STATUS, PLACEMENT_CLASS_UNSUPPORTED_REASON_PREFIX, chunk_for_origin, chunk_rectangles,
-                                         static_mesh_actor_subclass_actors, static_mesh_actors)
+from world.level_actors import level_actor_membership
+from world.static_placement_plan import (FAILED_STATUS, PLACEMENT_CLASS_UNSUPPORTED_REASON_PREFIX, chunk_owning_origin, chunk_rectangles,
+                                         live_static_mesh_actors, static_mesh_actor_subclass_actors)
 from world.terrain_chunk_step import sealed_terrain_chunks
 from world.terrain_collision_source import read_terrain_collision
 from world.world_lane_names import WORLD_LANE_NAME
@@ -35,7 +36,7 @@ from world.tile_census_validation import GAP_STATUS
 from world.tile_chunk_plan import read_locked_map_package, sealed_chunk_plan
 from world.typed_payload import write_tile_typed_payload_resource
 
-COLLISION_STEP_ALGORITHM_VERSION = 6
+COLLISION_STEP_ALGORITHM_VERSION = 7
 COLLISION_STEP_NAME = 'collision'
 COLLISION_PRODUCT_NAME = 'collision.json'
 TILE_COLLISION_FOLDER = 'native-tile-collision'
@@ -43,6 +44,7 @@ CHUNK_COLLISION_FOLDER = 'native-tile-chunk-collision'
 TRANSFORM_FIELD_UNREADABLE_REASON_PREFIX = 'collision-transform-field-unreadable:'
 TRANSFORM_FIELD_EVIDENCE_PREFIX = 'transform-field:'
 MOVER_OUTSIDE_CHUNK_GRID_EVIDENCE = 'chunk:outside-grid'
+CROSS_TILE_STATICS_GROUP = 'crossTileStatics'
 ZERO_MATRIX = [[0.0] * 4 for _ in range(4)]
 
 
@@ -128,10 +130,18 @@ def placement_matrix(actor, class_evidence):
         return ZERO_MATRIX, ['transform-singular-scale']
 
 
-def placement_records(context, actors):
-    chunk_by_object, models_by_id = chunk_of_placement(context['staticMeshes']), {model['id']: model for model in context['staticMeshes']['models']}
+def placement_owners(static_meshes):
+    owner_by_object = chunk_of_placement(static_meshes)
+    for placement in static_meshes['authorSlotDrawRejected']:
+        owner_by_object[placement['sourceActor']] = (CROSS_TILE_STATICS_GROUP, placement['modelId'])
+    return owner_by_object
+
+
+def placement_records(context, actors, membership):
+    chunk_by_object, models_by_id = placement_owners(context['staticMeshes']), {model['id']: model for model in context['staticMeshes']['models']}
     placements_by_chunk, meshes_by_chunk, decisions = {}, {}, []
-    for actor in static_mesh_actors(actors):
+    live_actors, _ = live_static_mesh_actors(actors, membership)
+    for actor in live_actors:
         chunk_id, model_id = chunk_by_object.get(actor['object'], (None, None))
         model = models_by_id.get(model_id)
         glb = (context['storeRoot'] / model['model']['file']).read_bytes() if model else None
@@ -161,7 +171,7 @@ def placement_records(context, actors):
 def mover_slot_records(context, movers, rectangles, meshes_by_chunk):
     movers_by_chunk, decisions = {}, []
     for mover in movers['movers']:
-        chunk_id = chunk_for_origin(rectangles, mover['origin'][0], mover['origin'][1])
+        chunk_id = chunk_owning_origin(rectangles, context['tileId'], mover['origin'][0], mover['origin'][1])
         decision = mover['collision']
         if decision['decision'] == SLOTS_DECISION and chunk_id is None:
             decision = {**decision, 'decision': GAP_DECISION, 'slots': [], 'evidence': [MOVER_OUTSIDE_CHUNK_GRID_EVIDENCE]}
@@ -203,8 +213,14 @@ def volume_records(context, package, level, actors):
     return tile_volumes, records
 
 
-def tile_collision_arrays(model, surface_flags_of_node, tile_volumes):
-    return [*bspt_arrays(model, surface_flags_of_node), *vols_arrays(tile_volumes)]
+def tile_collision_arrays(model, surface_flags_of_node, tile_volumes, cross_tile_placements, cross_tile_meshes):
+    return [*bspt_arrays(model, surface_flags_of_node), *vols_arrays(tile_volumes), *smsh_arrays(cross_tile_meshes), *plac_arrays(cross_tile_placements)]
+
+
+def cross_tile_static_records(placements_by_chunk, meshes_by_chunk):
+    placements = sorted(placements_by_chunk.pop(CROSS_TILE_STATICS_GROUP, []), key=lambda placement: placement['exportIndex'])
+    meshes = sorted(meshes_by_chunk.pop(CROSS_TILE_STATICS_GROUP, {}).values(), key=lambda mesh: mesh['index'])
+    return placements, meshes
 
 
 def unsupported_placement_class_records(class_chains, actors):
@@ -247,11 +263,12 @@ def chunk_collision_records(context, chunk_plan, placements_by_chunk, meshes_by_
     return records, outputs
 
 
-def collision_context(project_root, client, unit, lock_record):
+def collision_context(project_root, client, tile_id, unit, lock_record):
     class_evidence = read_class_evidence(client, lane_work_root(project_root, WORLD_LANE_NAME))
     return {'storeRoot': lane_store_root(project_root, WORLD_LANE_NAME), 'rules': load_collision_rules(), 'requests': unit.requests,
             'classEvidence': class_evidence, 'classChains': reference_client_class_chains(class_evidence), 'mapSources': MapSources(client),
-            'staticMeshes': unit.static_meshes, 'metadata': {'sourceSha256': lock_record['eSha256'], 'converterVersion': collision_converter_version()}}
+            'staticMeshes': unit.static_meshes, 'tileId': tile_id,
+            'metadata': {'sourceSha256': lock_record['eSha256'], 'converterVersion': collision_converter_version()}}
 
 
 def run_collision_step(project_root, client_root, tile_id):
@@ -280,8 +297,9 @@ def run_collision_step(project_root, client_root, tile_id):
                              step_directory.relative_to(ledger.lane_folder).as_posix())
     if config['bspFingerprint'] is None:
         raise FormatError(f'collision of {unit_key} needs a sealed bsp unit; run --step bsp first')
-    context = collision_context(project_root, client, unit, lock_record)
-    placements_by_chunk, meshes_by_chunk, decisions = placement_records(context, actors)
+    context = collision_context(project_root, client, tile_id, unit, lock_record)
+    placements_by_chunk, meshes_by_chunk, decisions = placement_records(context, actors, level_actor_membership(level))
+    cross_tile_placements, cross_tile_meshes = cross_tile_static_records(placements_by_chunk, meshes_by_chunk)
     tile_volumes, volumes = volume_records(context, package, level, actors)
     movers_by_chunk, mover_decisions = mover_slot_records(context, unit.movers, rectangles, meshes_by_chunk)
     terrains = terrain_by_chunk(project_root, tile_id, lock_record, package, actors, chunk_plan)
@@ -297,11 +315,14 @@ def run_collision_step(project_root, client_root, tile_id):
         gap_rows_by_chunk.setdefault(record['chunkId'], []).append(row)
     ledger.begin(unit_key, fingerprint)
     surface_flags = lambda node: unsigned_flags(level.model.surfs[node.i_surf].flags)
-    tile_resource, outputs = write_tile_typed_payload_resource(context['storeRoot'], TILE_COLLISION_FOLDER, tile_collision_arrays(level.model, surface_flags, tile_volumes),
+    tile_resource, outputs = write_tile_typed_payload_resource(context['storeRoot'], TILE_COLLISION_FOLDER,
+                                                               tile_collision_arrays(level.model, surface_flags, tile_volumes, cross_tile_placements, cross_tile_meshes),
                                                                context['metadata'])
     chunks, chunk_outputs = chunk_collision_records(context, chunk_plan, placements_by_chunk, meshes_by_chunk, movers_by_chunk, terrains, gap_rows_by_chunk)
     product = {'tileId': tile_id, 'tile': {**tile_resource, 'nodeCount': len(level.model.nodes), 'leafHulls': len(level.model.leaf_hulls),
-                                           'rootOutside': level.model.root_outside, 'volumes': len(tile_volumes)},
+                                           'rootOutside': level.model.root_outside, 'volumes': len(tile_volumes),
+                                           CROSS_TILE_STATICS_GROUP: {'placements': len(cross_tile_placements),
+                                                                      'meshModels': [{'modelId': mesh['modelId'], 'slots': mesh['slots']} for mesh in cross_tile_meshes]}},
                'chunks': chunks, 'decisions': sorted(decisions, key=lambda record: record['exportIndex']),
                'moverDecisions': sorted(mover_decisions, key=lambda record: record['exportIndex']), 'volumes': volumes, 'gapRows': gap_rows}
     products_directory = step_directory / PRODUCTS_FOLDER_NAME

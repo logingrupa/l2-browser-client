@@ -28,14 +28,16 @@ from world.light_actors import ClassChains, reference_client_class_chains
 from world.native_terrain_sectors import native_terrain
 from world.raw_map_step import read_tile_map_lock_record
 from world.static_placement import gltf_placement, read_class_evidence, resolved_static_values, static_matrix
-from world.static_placement_plan import chunk_for_origin, chunk_rectangles, plan_static_placements
+from world.level_actors import level_actor_membership
+from world.level_model import read_level_model
+from world.static_placement_plan import chunk_owning_origin, chunk_rectangles, plan_static_placements
 from world.tile_chunk_plan import ChunkPlanStepError, native_sector_axes, read_locked_map_package, tile_chunk_records
 from world.tile_manifest_step import build_tile_chunk_manifest, tile_store_files
 from support.actor_class_defaults import SyntheticActorClassDefaults
 from synthetic_class_scripts import scratch_work_root_with_world_class_default_cache
 from synthetic_terrain_fixture import synthetic_native_terrain
 
-TILE_ID = '00_00'
+TILE_ID = '20_18'
 SOURCE_IDENTITY = {'path': f'maps/{TILE_ID}.unr', 'sha256': hashlib.sha256(b'synthetic static mesh tile').hexdigest()}
 EVIDENCE = f'work/tile__{TILE_ID}/meshes/receipt.json'
 SECTOR_SPACING = 128.0
@@ -58,6 +60,14 @@ def read_synthetic_class_chain(class_name):
 
 
 CLASS_CHAINS = ClassChains(CLASS_EVIDENCE, read_synthetic_class_chain)
+
+
+def every_export_in_level_actors(actors):
+    return frozenset(actor['exportIndex'] for actor in actors)
+
+
+def plan_of(actors, rectangles):
+    return plan_static_placements(actors, rectangles, CLASS_CHAINS, TILE_ID, every_export_in_level_actors(actors))
 
 
 def synthetic_native():
@@ -102,7 +112,7 @@ def converted_mesh(package, name):
     return ConvertedStaticMesh(record, store_files)
 
 
-class ChunkForOriginTests(unittest.TestCase):
+class ChunkOwningOriginTests(unittest.TestCase):
     def setUp(self):
         native = synthetic_native()
         self.rectangles = chunk_rectangles(synthetic_chunk_plan(native), native)
@@ -113,15 +123,21 @@ class ChunkForOriginTests(unittest.TestCase):
             ('chunk-1-0', (CHUNK_EDGE, 0.0), (TILE_EDGE, CHUNK_EDGE)), ('chunk-1-1', (CHUNK_EDGE, CHUNK_EDGE), (TILE_EDGE, TILE_EDGE))])
 
     def test_an_origin_on_a_shared_edge_belongs_to_the_chunk_whose_minimum_equals_it(self):
-        self.assertEqual(chunk_for_origin(self.rectangles, CHUNK_EDGE, 10.0), 'chunk-1-0')
-        self.assertEqual(chunk_for_origin(self.rectangles, 10.0, CHUNK_EDGE), 'chunk-0-1')
-        self.assertEqual(chunk_for_origin(self.rectangles, CHUNK_EDGE, CHUNK_EDGE), 'chunk-1-1')
-        self.assertEqual(chunk_for_origin(self.rectangles, CHUNK_EDGE - 0.5, 10.0), 'chunk-0-0')
+        self.assertEqual(chunk_owning_origin(self.rectangles, TILE_ID, CHUNK_EDGE, 10.0), 'chunk-1-0')
+        self.assertEqual(chunk_owning_origin(self.rectangles, TILE_ID, 10.0, CHUNK_EDGE), 'chunk-0-1')
+        self.assertEqual(chunk_owning_origin(self.rectangles, TILE_ID, CHUNK_EDGE, CHUNK_EDGE), 'chunk-1-1')
+        self.assertEqual(chunk_owning_origin(self.rectangles, TILE_ID, CHUNK_EDGE - 0.5, 10.0), 'chunk-0-0')
 
-    def test_an_origin_outside_every_chunk_has_no_chunk(self):
-        for origin in ((TILE_EDGE, 10.0), (10.0, TILE_EDGE), (-0.5, 10.0), (10.0, -0.5)):
+    def test_an_origin_truncates_toward_zero_after_float32_rounding_as_get_sw_map_xy_does(self):
+        self.assertEqual(chunk_owning_origin(self.rectangles, TILE_ID, -0.5, 10.0), 'chunk-0-0')
+        self.assertEqual(chunk_owning_origin(self.rectangles, TILE_ID, 10.0, -0.5), 'chunk-0-0')
+        self.assertEqual(chunk_owning_origin(self.rectangles, TILE_ID, CHUNK_EDGE - 0.00001, 10.0), 'chunk-1-0')
+
+    def test_an_origin_outside_every_chunk_or_in_another_tile_has_no_chunk(self):
+        for origin in ((TILE_EDGE, 10.0), (10.0, TILE_EDGE), (-1.0, 10.0), (10.0, -1.0)):
             with self.subTest(origin=origin):
-                self.assertIsNone(chunk_for_origin(self.rectangles, *origin))
+                self.assertIsNone(chunk_owning_origin(self.rectangles, TILE_ID, *origin))
+        self.assertIsNone(chunk_owning_origin(self.rectangles, '19_18', 10.0, 10.0))
 
 
 class PlanStaticPlacementsTests(unittest.TestCase):
@@ -133,7 +149,7 @@ class PlanStaticPlacementsTests(unittest.TestCase):
         actors = [static_mesh_actor(9, 'Rock_S.Rock', 100.0, 100.0), static_mesh_actor(3, 'Rock_S.Rock', 1500.0, 100.0),
                   static_mesh_actor(5, 'Tree_S.Tree', 110.0, 120.0)]
         actors[1]['sourceTransform']['Location']['value']['Z'] = -90000.0
-        plan = plan_static_placements(list(reversed(actors)), self.rectangles, CLASS_CHAINS)
+        plan = plan_of(list(reversed(actors)), self.rectangles)
         self.assertEqual([placement['exportIndex'] for placement in plan.placements_by_chunk['chunk-0-0']], [5, 9])
         self.assertEqual([placement['exportIndex'] for placement in plan.placements_by_chunk['chunk-1-0']], [3])
         self.assertEqual(plan.placements_by_chunk['chunk-1-1'], [])
@@ -145,7 +161,7 @@ class PlanStaticPlacementsTests(unittest.TestCase):
     def test_outside_grid_and_singular_actors_are_rows_and_other_classes_are_not_placements(self):
         actors = [static_mesh_actor(1, 'Rock_S.Rock', TILE_EDGE + 1, 5.0), static_mesh_actor(2, 'Rock_S.Rock', 5.0, 5.0, draw_scale=0.0),
                   static_mesh_actor(3, None, 5.0, 5.0), static_mesh_actor(4, 'Rock_S.Rock', 5.0, 5.0, class_object='Engine.Mover')]
-        plan = plan_static_placements(actors, self.rectangles, CLASS_CHAINS)
+        plan = plan_of(actors, self.rectangles)
         self.assertEqual([(entry.placement['exportIndex'], entry.status, entry.reason) for entry in plan.unplaced], [
             (1, 'gap', 'placement-outside-chunk-grid'), (2, 'failed', 'decode-failed:FormatError:Singular static actor scale')])
         self.assertTrue(all(not placements for placements in plan.placements_by_chunk.values()))
@@ -153,7 +169,7 @@ class PlanStaticPlacementsTests(unittest.TestCase):
     def test_a_static_mesh_actor_subclass_is_one_gap_row_naming_its_class_and_an_unreadable_class_is_skipped(self):
         actors = [static_mesh_actor(6, 'Rock_S.Rock', 5.0, 5.0), static_mesh_actor(8, None, 5.0, 5.0, class_object='Engine.MovableStaticMeshActor'),
                   static_mesh_actor(9, None, 5.0, 5.0, class_object='Synthetic.UnreadableClass')]
-        plan = plan_static_placements(actors, self.rectangles, CLASS_CHAINS)
+        plan = plan_of(actors, self.rectangles)
         self.assertEqual([(entry.placement['sourceActor'], entry.status, entry.reason) for entry in plan.unplaced],
                          [(f'{TILE_ID}.StaticMeshActor8', 'gap', 'placement-class-unsupported:Engine.MovableStaticMeshActor')])
         self.assertEqual([placement['exportIndex'] for placement in plan.placements_by_chunk['chunk-0-0']], [6])
@@ -161,7 +177,7 @@ class PlanStaticPlacementsTests(unittest.TestCase):
         patterns = load_gap_reason_patterns()
         for row in assignment.gap_rows():
             validate_gap_row(row, patterns)
-        self.assertIsNone(placement_accounting_difference(actors, CLASS_CHAINS, assignment))
+        self.assertIsNone(placement_accounting_difference(actors, CLASS_CHAINS, plan, assignment))
 
 
 class RecordingConverter:
@@ -290,7 +306,7 @@ class StaticMeshAssignmentTests(unittest.TestCase):
     def setUp(self):
         native = synthetic_native()
         self.chunk_plan = synthetic_chunk_plan(native)
-        self.plan = plan_static_placements(synthetic_tile_actors(), chunk_rectangles(self.chunk_plan, native), CLASS_CHAINS)
+        self.plan = plan_of(synthetic_tile_actors(), chunk_rectangles(self.chunk_plan, native))
 
     def assignment(self):
         return assign_static_placements(self.plan, synthetic_requests_by_reference(), synthetic_outcomes(),
@@ -307,14 +323,14 @@ class StaticMeshAssignmentTests(unittest.TestCase):
         self.assertEqual(placed, {10, 11, 12})
         self.assertEqual(gapped, {13, 14, 15, 16, 17})
         self.assertFalse(placed & gapped)
-        self.assertIsNone(placement_accounting_difference(synthetic_tile_actors(), CLASS_CHAINS, assignment))
+        self.assertIsNone(placement_accounting_difference(synthetic_tile_actors(), CLASS_CHAINS, self.plan, assignment))
         self.assertEqual(placement_accounting_difference([*synthetic_tile_actors(), static_mesh_actor(19, 'Rock_S.Rock', 1.0, 1.0)], CLASS_CHAINS,
-                                                         assignment),
-                         '8 placed or gapped of 9 StaticMeshActor exports with a StaticMesh reference or of a StaticMeshActor subclass')
+                                                         self.plan, assignment),
+                         '8 placed, gapped, draw-rejected or absent of 9 StaticMeshActor exports with a StaticMesh reference or of a StaticMeshActor subclass')
         self.assertEqual(placement_accounting_difference([*synthetic_tile_actors(), static_mesh_actor(19, None, 1.0, 1.0,
                                                                                                       class_object='Engine.MovableStaticMeshActor')],
-                                                         CLASS_CHAINS, assignment),
-                         '8 placed or gapped of 9 StaticMeshActor exports with a StaticMesh reference or of a StaticMeshActor subclass')
+                                                         CLASS_CHAINS, self.plan, assignment),
+                         '8 placed, gapped, draw-rejected or absent of 9 StaticMeshActor exports with a StaticMesh reference or of a StaticMeshActor subclass')
 
     def test_each_gap_row_names_its_listed_reason_and_object(self):
         rows = self.assignment().gap_rows()
@@ -329,7 +345,7 @@ class StaticMeshAssignmentTests(unittest.TestCase):
             (f'{TILE_ID}.StaticMeshActor17', 'gap', 'placement-outside-chunk-grid')])
 
     def test_the_product_sorts_models_by_source_object_and_placements_by_export_index_and_lists_every_chunk(self):
-        product = static_meshes_product(TILE_ID, self.chunk_plan, self.assignment(), synthetic_outcomes())
+        product = static_meshes_product(TILE_ID, self.chunk_plan, self.plan, self.assignment(), synthetic_outcomes())
         self.assertEqual([model['sourceObject'] for model in product['models']], ['Rock_S.Rock', 'Tree_S.Tree'])
         self.assertEqual(list(product['chunks']), ['chunk-0-0', 'chunk-0-1', 'chunk-1-0', 'chunk-1-1'])
         chunk = product['chunks']['chunk-0-0']
@@ -338,10 +354,10 @@ class StaticMeshAssignmentTests(unittest.TestCase):
         self.assertEqual(product['chunks']['chunk-1-0']['models'][0]['placements'][0]['modelId'], 'interlude:Rock_S.Rock')
         self.assertEqual(product['chunks']['chunk-1-1'], {'models': [], 'gapRows': []})
         self.assertEqual([row['sourceIdentity']['object'] for row in product['unplacedGapRows']], [f'{TILE_ID}.StaticMeshActor17'])
-        self.assertEqual(json_bytes(product), json_bytes(static_meshes_product(TILE_ID, self.chunk_plan, self.assignment(), synthetic_outcomes())))
+        self.assertEqual(json_bytes(product), json_bytes(static_meshes_product(TILE_ID, self.chunk_plan, self.plan, self.assignment(), synthetic_outcomes())))
 
     def test_each_chunk_model_carries_its_vertex_stream_sidecar_record_with_the_store_prefix(self):
-        product = static_meshes_product(TILE_ID, self.chunk_plan, self.assignment(), synthetic_outcomes())
+        product = static_meshes_product(TILE_ID, self.chunk_plan, self.plan, self.assignment(), synthetic_outcomes())
         sidecar = synthetic_outcomes()['Rock_S.Rock'].model_record['vertexStreams']
         self.assertEqual(product['chunks']['chunk-0-0']['models'][0]['vertexStreams'],
                          {'resource': '/l2/' + sidecar['file'], 'sha256': sidecar['sha256'], 'bytes': sidecar['bytes']})
@@ -350,24 +366,42 @@ class StaticMeshAssignmentTests(unittest.TestCase):
         outcomes = synthetic_outcomes()
         rock = outcomes['Rock_S.Rock']
         outcomes['Rock_S.Rock'] = with_vertex_streams(rock, VertexStreamOutcome(None, 'static-mesh-colour-stream-join-mismatch'))
-        product = static_meshes_product(TILE_ID, self.chunk_plan, self.assignment(), outcomes)
+        product = static_meshes_product(TILE_ID, self.chunk_plan, self.plan, self.assignment(), outcomes)
         self.assertEqual(product['chunks']['chunk-0-0']['models'][0]['vertexStreams'], {'gapReason': 'static-mesh-colour-stream-join-mismatch'})
         rows = [row for row in product['gapRows'] if row['reason'] == 'static-mesh-colour-stream-join-mismatch']
         self.assertEqual([(row['sourceIdentity']['object'], row['status']) for row in rows], [('Rock_S.Rock', 'gap')])
         validate_gap_row(rows[0], load_gap_reason_patterns())
         self.assertEqual(len(product['gapRows']), len(self.assignment().gap_rows()) + 1)
-        self.assertEqual(product['chunks']['chunk-0-0']['gapRows'], static_meshes_product(TILE_ID, self.chunk_plan, self.assignment(),
+        self.assertEqual(product['chunks']['chunk-0-0']['gapRows'], static_meshes_product(TILE_ID, self.chunk_plan, self.plan, self.assignment(),
                                                                                            synthetic_outcomes())['chunks']['chunk-0-0']['gapRows'])
+
+    def test_a_deleted_export_and_a_cross_tile_origin_leave_every_chunk_draw_list_while_the_cross_tile_model_stays_converted(self):
+        native = synthetic_native()
+        deleted = {**static_mesh_actor(20, 'Tree_S.Tree', 100.0, 100.0), 'properties': [{'name': 'bDeleteMe', 'arrayIndex': None, 'value': True}]}
+        cross_tile = static_mesh_actor(21, 'Tree_S.Tree', -40000.0, 100.0)
+        actors = [static_mesh_actor(10, 'Rock_S.Rock', 100.0, 100.0), deleted, cross_tile]
+        plan = plan_static_placements(actors, chunk_rectangles(self.chunk_plan, native), CLASS_CHAINS, TILE_ID, frozenset([10, 21]))
+        assignment = assign_static_placements(plan, synthetic_requests_by_reference(), synthetic_outcomes(), StaticMeshAssignment(TILE_ID, SOURCE_IDENTITY, EVIDENCE))
+        self.assertEqual([request['object'] for request in placeable_requests(plan, synthetic_requests_by_reference())], ['Rock_S.Rock', 'Tree_S.Tree'])
+        product = static_meshes_product(TILE_ID, self.chunk_plan, plan, assignment, synthetic_outcomes())
+        self.assertEqual(product['nativeAbsentExports'], [{'object': f'{TILE_ID}.StaticMeshActor20', 'exportIndex': 20, 'reason': 'deleted-export',
+                                                           'flags': {'bDeleteMe': True, 'bPendingDelete': None}}])
+        self.assertEqual([(placement['exportIndex'], placement['originTileId'], placement['modelId']) for placement in product['authorSlotDrawRejected']],
+                         [(21, '18_18', 'interlude:Tree_S.Tree')])
+        self.assertEqual([model['id'] for model in product['models']], ['interlude:Rock_S.Rock', 'interlude:Tree_S.Tree'])
+        drawn = {placement['exportIndex'] for chunk in product['chunks'].values() for model in chunk['models'] for placement in model['placements']}
+        self.assertEqual(drawn, {10})
+        self.assertIsNone(placement_accounting_difference(actors, CLASS_CHAINS, plan, assignment))
 
     def test_a_shuffled_actor_list_writes_the_same_product(self):
         native = synthetic_native()
         shuffled = synthetic_tile_actors()
         random.Random(29).shuffle(shuffled)
-        plan = plan_static_placements(shuffled, chunk_rectangles(self.chunk_plan, native), CLASS_CHAINS)
+        plan = plan_of(shuffled, chunk_rectangles(self.chunk_plan, native))
         assignment = assign_static_placements(plan, synthetic_requests_by_reference(), synthetic_outcomes(),
                                               StaticMeshAssignment(TILE_ID, SOURCE_IDENTITY, EVIDENCE))
-        self.assertEqual(json_bytes(static_meshes_product(TILE_ID, self.chunk_plan, assignment, synthetic_outcomes())),
-                         json_bytes(static_meshes_product(TILE_ID, self.chunk_plan, self.assignment(), synthetic_outcomes())))
+        self.assertEqual(json_bytes(static_meshes_product(TILE_ID, self.chunk_plan, plan, assignment, synthetic_outcomes())),
+                         json_bytes(static_meshes_product(TILE_ID, self.chunk_plan, self.plan, self.assignment(), synthetic_outcomes())))
 
 
 def terrain_records(chunk_plan):
@@ -380,10 +414,10 @@ class ChunkManifestStaticMeshTests(unittest.TestCase):
         self.chunk_plan = synthetic_chunk_plan(native)
         self.chunk_plan.update(frame={'terrainInfo': 'Fixture.TerrainInfo0', 'location': [0.0, 0.0, 0.0], 'terrainScale': [128.0, 128.0, 76.0]},
                                anchor={'playerStart': 'Fixture.PlayerStart0', 'location': [1.0, 1.0, 1.0]})
-        plan = plan_static_placements(synthetic_tile_actors(), chunk_rectangles(self.chunk_plan, native), CLASS_CHAINS)
+        plan = plan_of(synthetic_tile_actors(), chunk_rectangles(self.chunk_plan, native))
         assignment = assign_static_placements(plan, synthetic_requests_by_reference(), synthetic_outcomes(),
                                               StaticMeshAssignment(TILE_ID, SOURCE_IDENTITY, EVIDENCE))
-        self.product = static_meshes_product(TILE_ID, self.chunk_plan, assignment, synthetic_outcomes())
+        self.product = static_meshes_product(TILE_ID, self.chunk_plan, plan, assignment, synthetic_outcomes())
 
     def chunk_manifest(self, index, static_meshes):
         chunk = self.chunk_plan['chunks'][index]
@@ -437,6 +471,8 @@ class RunStaticMeshStepTests(unittest.TestCase):
         with patch.object(static_mesh_step, 'read_tile_map_lock_record', return_value={'eSha256': SOURCE_IDENTITY['sha256']}), \
                 patch.object(static_mesh_step, 'static_mesh_unit', return_value=unit), \
                 patch.object(static_mesh_step, 'read_locked_map_package'), \
+                patch.object(static_mesh_step, 'read_level_model'), \
+                patch.object(static_mesh_step, 'level_actor_membership', return_value=every_export_in_level_actors(actors)), \
                 patch.object(static_mesh_step, 'native_terrain', return_value=self.native), \
                 patch.object(static_mesh_step, 'read_class_evidence', return_value=CLASS_EVIDENCE), \
                 patch.object(static_mesh_step, 'reference_client_class_chains', return_value=CLASS_CHAINS), \
@@ -518,9 +554,11 @@ class OracleSectionSubsetTests(unittest.TestCase):
         except ChunkPlanStepError as error:
             self.skipTest(f'the {ORACLE_TILE_ID} raw and chunk plan units are not sealed: {error}')
         actors = json.loads((unit.raw_products / 'actors.json').read_text(encoding='utf-8'))
-        rectangles = chunk_rectangles(unit.chunk_plan, native_terrain(read_locked_map_package(REFERENCE_CLIENT, ORACLE_TILE_ID, lock_record)))
+        package = read_locked_map_package(REFERENCE_CLIENT, ORACLE_TILE_ID, lock_record)
+        rectangles = chunk_rectangles(unit.chunk_plan, native_terrain(package))
         class_work_root = scratch_work_root_with_world_class_default_cache(self.addCleanup, 'static-mesh-oracle-class-defaults-')
-        return unit, plan_static_placements(actors, rectangles, reference_client_class_chains(read_class_evidence(REFERENCE_CLIENT, class_work_root)))
+        return unit, plan_static_placements(actors, rectangles, reference_client_class_chains(read_class_evidence(REFERENCE_CLIENT, class_work_root)),
+                                            ORACLE_TILE_ID, level_actor_membership(read_level_model(package)))
 
     def test_the_generic_20_20_plan_holds_every_oracle_placement_with_its_mesh_and_rotation_scale(self):
         oracle_section = json.loads(ORACLE_PATH.read_text(encoding='utf-8'))['section']

@@ -255,7 +255,7 @@ class MinimapAndTileManifestCurrentSealTests(CurrentSealTestCase):
     def test_a_minimap_receipt_answers_on_its_upstream_config_and_route_and_waits_for_its_upstream_units(self):
         current_config = upstream_config(CURRENT_UPSTREAM_FINGERPRINT)
         inputs = minimap_input_records(LOCKED_TILE_ID)
-        with patch.object(tile_step_current_seals, 'upstream_sealed_fingerprints', lambda *arguments: (None, (current_config, None))):
+        with patch.object(tile_step_current_seals, 'upstream_sealed_fingerprints', lambda *arguments: (None, current_config)):
             self.seal_step(MINIMAP_STEP_NAME, current_config, inputs)
             states = [(self.seal_state(MINIMAP_STEP_NAME).state, STALE_SEAL_STATE)]
             seal_synthetic_minimap_route(self.project_root)
@@ -270,7 +270,7 @@ class MinimapAndTileManifestCurrentSealTests(CurrentSealTestCase):
         current_config = upstream_config(CURRENT_UPSTREAM_FINGERPRINT)
         inputs = minimap_input_records(LOCKED_TILE_ID)
         seal_synthetic_minimap_route(self.project_root)
-        with patch.object(tile_step_current_seals, 'upstream_sealed_fingerprints', lambda *arguments: (None, (current_config, None))):
+        with patch.object(tile_step_current_seals, 'upstream_sealed_fingerprints', lambda *arguments: (None, current_config)):
             self.seal_step(MINIMAP_STEP_NAME, current_config, inputs)
             states = [(self.seal_state(MINIMAP_STEP_NAME).state, CURRENT_SEAL_STATE)]
             with patch('native_store.unit_ledger.step_converter_sources_sha256', return_value=OTHER_CONVERTER_SOURCES_SHA256):

@@ -30,6 +30,7 @@ from world.static_placement_plan import ChunkRectangle
 from world.tile_manifest_step import PENDING_TILE_STEPS, pending_steps_after_sealed, tile_resources
 
 TILE_ID = '00_00'
+CHUNK_GRID_TILE_ID = '20_18'
 LANE_FOLDER = ROOT / 'artifacts' / 'lane-store' / 'world'
 ORACLE_PATH = ROOT / 'recipes' / 'world' / 'oracle' / '20_20' / 'expected.json'
 SERVED_STORE = ROOT / 'public' / 'l2'
@@ -60,7 +61,7 @@ class MoverCollisionGroupTests(unittest.TestCase):
 
     def test_a_slots_decision_adds_one_movr_record_per_listed_slot_with_both_matrices_in_source_units(self):
         movers = {'movers': [product_mover(5, 'slots', [0, 2]), product_mover(9, 'gap', [])]}
-        movers_by_chunk, decisions = mover_slot_records({'storeRoot': self.store_root}, movers, self.rectangles, {})
+        movers_by_chunk, decisions = mover_slot_records({'storeRoot': self.store_root, 'tileId': CHUNK_GRID_TILE_ID}, movers, self.rectangles, {})
         records = movers_by_chunk['chunk-0-0']
         self.assertEqual([(record['moverId'], record['slot'], record['collisionSource']) for record in records],
                          [(f'interlude:{TILE_ID}.Mover5', 0, 'static-slot-enable-collision'), (f'interlude:{TILE_ID}.Mover5', 2, 'static-slot-enable-collision')])
@@ -73,19 +74,19 @@ class MoverCollisionGroupTests(unittest.TestCase):
         self.assertEqual(arrays['MOVR.openMatrix'][14], 166.0)
 
     def test_a_gap_decision_adds_no_movr_record_and_keeps_the_gap_for_one_collision_unreadable_row(self):
-        movers_by_chunk, decisions = mover_slot_records({'storeRoot': self.store_root}, {'movers': [product_mover(9, 'gap', [])]}, self.rectangles, {})
+        movers_by_chunk, decisions = mover_slot_records({'storeRoot': self.store_root, 'tileId': CHUNK_GRID_TILE_ID}, {'movers': [product_mover(9, 'gap', [])]}, self.rectangles, {})
         self.assertEqual(movers_by_chunk, {})
         self.assertEqual([(decision['decision'], decision['object']) for decision in decisions], [('gap', f'{TILE_ID}.Mover9')])
 
     def test_a_slots_mover_outside_the_chunk_grid_becomes_a_gap(self):
-        movers_by_chunk, decisions = mover_slot_records({'storeRoot': self.store_root},
+        movers_by_chunk, decisions = mover_slot_records({'storeRoot': self.store_root, 'tileId': CHUNK_GRID_TILE_ID},
                                                         {'movers': [product_mover(5, 'slots', [0], origin=(5000.0, 5000.0, 0.0))]}, self.rectangles, {})
         self.assertEqual(movers_by_chunk, {})
         self.assertEqual((decisions[0]['decision'], decisions[0]['evidence']), ('gap', ['chunk:outside-grid']))
 
     def test_mover_meshes_are_never_merged_with_a_static_placement_of_the_same_model(self):
         meshes_by_chunk = {'chunk-0-0': {('interlude:fixture_s.Door', (0,)): {'index': 0}}}
-        movers_by_chunk, _ = mover_slot_records({'storeRoot': self.store_root}, {'movers': [product_mover(5, 'slots', [0])]}, self.rectangles,
+        movers_by_chunk, _ = mover_slot_records({'storeRoot': self.store_root, 'tileId': CHUNK_GRID_TILE_ID}, {'movers': [product_mover(5, 'slots', [0])]}, self.rectangles,
                                                 meshes_by_chunk)
         self.assertEqual(movers_by_chunk['chunk-0-0'][0]['mesh'], 1)
         self.assertEqual(len(meshes_by_chunk['chunk-0-0']), 2)

@@ -15,6 +15,8 @@ from native_store.store_paths import REPOSITORY_ROOT, lane_store_root, lane_work
 from native_store.unit_ledger import RECEIPT_RECORD_NAME, UnitLedger, locked_input_records
 from reference_client_guard import require_reference_client
 from static_material_package_census import STATIC_MESH_PACKAGE_CENSUS_RELATIVE_PATH, validate_static_mesh_package_census
+from world.level_actors import level_actor_membership
+from world.level_model import LevelModelLayoutError, read_level_model
 from world.light_actors import reference_client_class_chains
 from world.native_terrain_sectors import native_terrain
 from world.raw_map_step import PRODUCTS_FOLDER_NAME, read_tile_map_lock_record, require_tile_id, tile_map_path, tile_step_row, tile_unit_key
@@ -28,7 +30,7 @@ from world.world_lane_names import WORLD_LANE_NAME
 from world.tile_census_validation import GAP_STATUS
 from world.tile_chunk_plan import read_locked_map_package, sealed_chunk_plan
 
-STATIC_MESH_STEP_ALGORITHM_VERSION = 8
+STATIC_MESH_STEP_ALGORITHM_VERSION = 9
 STATIC_MESH_STEP_NAME = 'meshes'
 STATIC_MESHES_PRODUCT_NAME = 'static-meshes.json'
 STATIC_MESH_REQUESTS_PRODUCT_NAME = 'static-mesh-requests.json'
@@ -168,7 +170,7 @@ def convert_static_mesh(converter, request):
 class StaticMeshAssignment:
     def __init__(self, tile_id, source_identity, evidence):
         self.tile_id, self.source_identity, self.evidence = tile_id, source_identity, evidence
-        self.placed_by_chunk, self.gapped = {}, []
+        self.placed_by_chunk, self.gapped, self.draw_rejected = {}, [], []
 
     def gap(self, chunk_id, placement, status, reason):
         row = tile_step_row(self.tile_id, STATIC_MESH_STEP_NAME, status, reason, {**self.source_identity, 'object': placement['sourceActor']},
@@ -177,6 +179,9 @@ class StaticMeshAssignment:
 
     def place(self, chunk_id, placement, model_id):
         self.placed_by_chunk.setdefault(chunk_id, []).append({**placement, 'modelId': model_id})
+
+    def reject_draw(self, placement, model_id):
+        self.draw_rejected.append({**placement, 'modelId': model_id})
 
     def placed_count(self):
         return sum(len(placements) for placements in self.placed_by_chunk.values())
@@ -188,31 +193,38 @@ class StaticMeshAssignment:
         return [row for _, gapped_chunk_id, row in sorted(self.gapped, key=lambda entry: entry[0]) if gapped_chunk_id == chunk_id]
 
 
+def assign_static_placement(chunk_id, placement, requests_by_reference, mesh_outcomes, assignment, keep_model):
+    request = requests_by_reference.get(placement['sourceMesh'])
+    if placement['materialOverrides']:
+        assignment.gap(chunk_id, placement, GAP_STATUS, PLACEMENT_MATERIAL_OVERRIDE_REASON)
+    elif request is None:
+        assignment.gap(chunk_id, placement, GAP_STATUS, STATIC_MESH_REFERENCE_UNRESOLVED_REASON)
+    elif isinstance(mesh_outcomes[request['object']], ConvertedStaticMesh):
+        keep_model(mesh_outcomes[request['object']].model_record['id'])
+    else:
+        status, reason = mesh_outcomes[request['object']]
+        assignment.gap(chunk_id, placement, status, reason)
+
+
 def assign_static_placements(plan, requests_by_reference, mesh_outcomes, assignment):
     for unplaced in plan.unplaced:
         assignment.gap(None, unplaced.placement, unplaced.status, unplaced.reason)
     for chunk_id, placements in plan.placements_by_chunk.items():
         for placement in placements:
-            request = requests_by_reference.get(placement['sourceMesh'])
-            if placement['materialOverrides']:
-                assignment.gap(chunk_id, placement, GAP_STATUS, PLACEMENT_MATERIAL_OVERRIDE_REASON)
-            elif request is None:
-                assignment.gap(chunk_id, placement, GAP_STATUS, STATIC_MESH_REFERENCE_UNRESOLVED_REASON)
-            elif isinstance(mesh_outcomes[request['object']], ConvertedStaticMesh):
-                assignment.place(chunk_id, placement, mesh_outcomes[request['object']].model_record['id'])
-            else:
-                status, reason = mesh_outcomes[request['object']]
-                assignment.gap(chunk_id, placement, status, reason)
+            assign_static_placement(chunk_id, placement, requests_by_reference, mesh_outcomes, assignment,
+                                    lambda model_id, chunk_id=chunk_id, placement=placement: assignment.place(chunk_id, placement, model_id))
+    for placement in plan.author_slot_draw_rejected:
+        assign_static_placement(None, placement, requests_by_reference, mesh_outcomes, assignment,
+                                lambda model_id, placement=placement: assignment.reject_draw(placement, model_id))
     return assignment
 
 
 def placeable_requests(plan, requests_by_reference):
     requests = {}
-    for placements in plan.placements_by_chunk.values():
-        for placement in placements:
-            request = requests_by_reference.get(placement['sourceMesh'])
-            if request is not None and not placement['materialOverrides']:
-                requests[request['object']] = request
+    for placement in [*(placement for placements in plan.placements_by_chunk.values() for placement in placements), *plan.author_slot_draw_rejected]:
+        request = requests_by_reference.get(placement['sourceMesh'])
+        if request is not None and not placement['materialOverrides']:
+            requests[request['object']] = request
     return [requests[name] for name in sorted(requests, key=lambda name: (name.casefold(), name))]
 
 
@@ -260,24 +272,26 @@ def vertex_stream_gap_rows(tile_id, step_name, source_identity, evidence, models
             for model in models if 'gapReason' in model['vertexStreams']]
 
 
-def static_meshes_product(tile_id, chunk_plan, assignment, mesh_outcomes):
+def static_meshes_product(tile_id, chunk_plan, plan, assignment, mesh_outcomes):
     converted = [outcome for outcome in mesh_outcomes.values() if isinstance(outcome, ConvertedStaticMesh)]
-    placed_model_ids = {placement['modelId'] for placements in assignment.placed_by_chunk.values() for placement in placements}
+    placed_model_ids = {placement['modelId'] for placements in [*assignment.placed_by_chunk.values(), assignment.draw_rejected] for placement in placements}
     models_by_id = {outcome.model_record['id']: outcome.model_record for outcome in converted if outcome.model_record['id'] in placed_model_ids}
     chunks = {chunk['chunkId']: {'models': chunk_model_records(assignment.placed_by_chunk.get(chunk['chunkId'], []), models_by_id),
                                  'gapRows': assignment.chunk_gap_rows(chunk['chunkId'])}
               for chunk in chunk_plan['chunks']}
     models = sorted(models_by_id.values(), key=model_sort_key)
     return {'tileId': tile_id, 'models': models, 'chunks': chunks, 'unplacedGapRows': assignment.chunk_gap_rows(None),
+            'nativeAbsentExports': plan.absent_exports,
+            'authorSlotDrawRejected': sorted(assignment.draw_rejected, key=lambda placement: placement['exportIndex']),
             'gapRows': assignment.gap_rows() + vertex_stream_gap_rows(assignment.tile_id, STATIC_MESH_STEP_NAME, assignment.source_identity,
                                                                        assignment.evidence, models)}
 
 
-def placement_accounting_difference(actors, class_chains, assignment):
+def placement_accounting_difference(actors, class_chains, plan, assignment):
     expected = len(static_mesh_actors(actors)) + len(static_mesh_actor_subclass_actors(actors, class_chains))
-    accounted = assignment.placed_count() + len(assignment.gapped)
-    return None if accounted == expected else (f'{accounted} placed or gapped of {expected} StaticMeshActor exports with a StaticMesh reference '
-                                               'or of a StaticMeshActor subclass')
+    accounted = assignment.placed_count() + len(assignment.gapped) + len(assignment.draw_rejected) + len(plan.absent_exports)
+    return None if accounted == expected else (f'{accounted} placed, gapped, draw-rejected or absent of {expected} StaticMeshActor exports with a StaticMesh '
+                                               'reference or of a StaticMeshActor subclass')
 
 
 def write_static_mesh_store_files(project_root, product, mesh_outcomes):
@@ -310,19 +324,23 @@ def run_static_mesh_step(project_root, client_root, tile_id):
     actors = json.loads((unit.raw_products / 'actors.json').read_text(encoding='utf-8'))
     class_chains = reference_client_class_chains(read_class_evidence(client, lane_work_root(project_root, WORLD_LANE_NAME)))
     try:
-        rectangles = chunk_rectangles(unit.chunk_plan, native_terrain(read_locked_map_package(client, tile_id, lock_record)))
-        plan = plan_static_placements(actors, rectangles, class_chains)
+        package = read_locked_map_package(client, tile_id, lock_record)
+        rectangles = chunk_rectangles(unit.chunk_plan, native_terrain(package))
+        plan = plan_static_placements(actors, rectangles, class_chains, tile_id, level_actor_membership(read_level_model(package)))
+    except LevelModelLayoutError as error:
+        return tile_step_row(tile_id, STATIC_MESH_STEP_NAME, GAP_STATUS, error.reason, source_identity,
+                             step_directory.relative_to(unit.ledger.lane_folder).as_posix())
     except FormatError as error:
         return tile_step_row(tile_id, STATIC_MESH_STEP_NAME, FAILED_STATUS, f'decode-failed:{error}', source_identity,
                              step_directory.relative_to(unit.ledger.lane_folder).as_posix())
     mesh_outcomes = static_mesh_outcomes(project_root, client, placeable_requests(plan, unit.requests_by_reference))
     assignment = assign_static_placements(plan, unit.requests_by_reference, mesh_outcomes,
                                           StaticMeshAssignment(tile_id, source_identity, receipt_evidence))
-    difference = placement_accounting_difference(actors, class_chains, assignment)
+    difference = placement_accounting_difference(actors, class_chains, plan, assignment)
     if difference is not None:
         return tile_step_row(tile_id, STATIC_MESH_STEP_NAME, FAILED_STATUS, f'decode-failed:placement accounting: {difference}', source_identity,
                              step_directory.relative_to(unit.ledger.lane_folder).as_posix())
-    product = static_meshes_product(tile_id, unit.chunk_plan, assignment, mesh_outcomes)
+    product = static_meshes_product(tile_id, unit.chunk_plan, plan, assignment, mesh_outcomes)
     products_directory = unit.ledger.begin(unit.unit_key, unit.fingerprint) / PRODUCTS_FOLDER_NAME
     products_directory.mkdir()
     outputs = write_static_mesh_store_files(project_root, product, mesh_outcomes)
