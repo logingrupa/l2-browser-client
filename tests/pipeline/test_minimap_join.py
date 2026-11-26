@@ -9,7 +9,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 from world.minimap_join import join_tile_route_half
-from world.minimap_join_census import (MINIMAP_JOIN_CENSUS_RELATIVE_PATH, MinimapCensusSources, minimap_join_census, minimap_join_census_bytes,
+from world.minimap_join_census import (MINIMAP_JOIN_CENSUS_RELATIVE_PATH, MINIMAP_JOIN_CENSUS_SCHEMA_VERSION, MinimapCensusSources, minimap_join_census, minimap_join_census_bytes,
                                        package_summary)
 from world.minimap_join_census import main as minimap_join_census_main
 from world.minimap_radar_route_recipe import read_minimap_radar_route_recipe
@@ -164,10 +164,10 @@ class MinimapJoinCensusTests(unittest.TestCase):
             minimap_join_census_main(['--client', str(ROOT), '--output', 'docs/minimap.json'])
 
     @unittest.skipUnless(COMMITTED_CENSUS_PATH.is_file(), 'the committed minimap join census is not written yet')
-    def test_the_committed_census_is_schema_2_lists_the_153_locked_tiles_and_stays_under_the_byte_limit(self):
+    def test_the_committed_census_carries_the_current_schema_lists_the_153_locked_tiles_and_stays_under_the_byte_limit(self):
         text = COMMITTED_CENSUS_PATH.read_text(encoding='utf-8')
         census = json.loads(text)
-        self.assertEqual((census['schemaVersion'], len(census['tiles'])), (2, 153))
+        self.assertEqual((census['schemaVersion'], len(census['tiles'])), (MINIMAP_JOIN_CENSUS_SCHEMA_VERSION, 153))
         self.assertFalse(any(reason.endswith(DELETED_REASON_SUFFIXES) for reason in census['gapReasonCounts']))
         self.assertLess(COMMITTED_CENSUS_PATH.stat().st_size, CENSUS_BYTE_LIMIT)
         self.assertIsNone(LONG_BINARY_RUN_PATTERN.search(text))
