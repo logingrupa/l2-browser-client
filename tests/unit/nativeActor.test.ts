@@ -7,6 +7,7 @@ import { GetEnvironmentBRDFTexture } from "@babylonjs/core/Misc/brdfTextureTools
 import { SceneSerializer } from "@babylonjs/core/Misc/sceneSerializer";
 import "@babylonjs/core/Materials/standardMaterial";
 import { actorSkinnedLightingUnportedReason, NativeActor } from "../../src/assets/native/NativeActor";
+import type { SkeletalSlotMaterialBinding } from "../../src/assets/native/nativeSkeletalMaterials";
 import { createSceneViewFog, provideSceneViewFog } from "../../src/scene/world/sceneViewFog";
 import { startWorldTimeOfDay } from "../../src/scene/world/worldTimeOfDay";
 import { emptyPartitionNodes } from "../support/emptyPartitionNodes";
@@ -19,6 +20,17 @@ import { gatedModelLoad, openModelLoadGates, resetModelLoadGate } from "../fixtu
 
 vi.mock("@babylonjs/core/Loading/sceneLoader", async importOriginal =>
   (await import("../fixtures/nativeModelLoadGate")).gatedSceneLoader(await importOriginal()));
+
+const boundSlotMaterials = vi.hoisted(() => [] as SkeletalSlotMaterialBinding[]);
+vi.mock("../../src/assets/native/nativeSkeletalMaterials", async importOriginal => {
+  const original = await importOriginal<typeof import("../../src/assets/native/nativeSkeletalMaterials")>();
+  return { ...original, bindSkeletalSlotMaterials: async (...parameters: Parameters<typeof original.bindSkeletalSlotMaterials>) => {
+    const binding = await original.bindSkeletalSlotMaterials(...parameters);
+    vi.spyOn(binding, "setFog");
+    boundSlotMaterials.push(binding);
+    return binding;
+  } };
+});
 
 describe("native actor part assembly", () => {
   let engine: NullEngine, scene: Scene;
@@ -325,6 +337,25 @@ describe("native actor view fog and lighting gaps", () => {
     viewFog.advance(1);
     expect(setFog).toHaveBeenCalledTimes(3);
     releaseViewFog(); setFog.mockRestore();
+    scene.dispose(); engine.dispose();
+  });
+
+  it("gives an equipped replacement part the current view fog at once, before any further fog change", async () => {
+    const engine = new NullEngine(), scene = new Scene(engine);
+    const viewFog = createSceneViewFog(scene, startWorldTimeOfDay(scene, dayNightTimeTables(), () => 0), { position: () => null });
+    const releaseViewFog = provideSceneViewFog(scene, viewFog);
+    viewFog.registerTile({ tileId: "20_21", role: "view-tile", records: { ...tileLightingModel().records, fogInfos: [] },
+      visibility: { frame: () => frameInZone(1), partitionNodes: emptyPartitionNodes, nodeRangeVisible: () => true, nodeRangeListed: () => true } });
+    const actor = await NativeActor.create(scene, await nativeFixture(), unlistedActorMaterialPrograms, new AbortController().signal);
+    viewFog.advance(1);
+    const currentFog = viewFog.environment().fog;
+    expect(currentFog).toMatchObject({ enabled: true, source: "camera-zone" });
+    const boundBefore = boundSlotMaterials.length;
+    await actor.replacePart(upper, await nativeFixture({ parts: ["Upper"], material: "leather" }));
+    const replacementSlots = boundSlotMaterials.slice(boundBefore);
+    expect(replacementSlots).toHaveLength(1);
+    expect(replacementSlots[0]!.setFog).toHaveBeenCalledExactlyOnceWith(currentFog);
+    actor.dispose(); releaseViewFog();
     scene.dispose(); engine.dispose();
   });
 });
