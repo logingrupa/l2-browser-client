@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { terrainQuadGridVertexStatements } from "../../src/materials/ue2/babylon/terrainLayerMaterial";
 import { TERRAIN_LAYER_CONSTANTS } from "../../src/materials/ue2/model/constants/terrainLayerConstants";
-import { terrainCompositeStep, type TerrainCompositeOperations } from "../../src/materials/ue2/model/terrainLayerCompositeStep";
+import { terrainCompositeStep, terrainStoredBytesColour, type TerrainCompositeOperations } from "../../src/materials/ue2/model/terrainLayerCompositeStep";
 import { countTerrainQuadClasses } from "../../src/materials/ue2/model/terrainQuadClasses";
 
 interface AlphaFixture {
@@ -42,24 +42,27 @@ function sectorQuadWords(group: GroupFixture): Uint16Array {
 }
 
 const numberOperations: TerrainCompositeOperations<number> = {
-  one: 1,
+  constant: value => value,
   layerBit: (quadBits, authoredIndex) => Math.floor(quadBits / 2 ** authoredIndex) % 2,
+  add: (left, right) => left + right,
+  subtract: (left, right) => left - right,
   multiply: (left, right) => left * right,
-  mix: (from, to, amount) => from * (1 - amount) + to * amount,
+  divide: (numerator, denominator) => numerator / denominator,
+  floor: Math.floor,
   maximum: Math.max,
   name: (_role, value) => value,
 };
 
 function compositeOf(word: number, chain: readonly number[], alphaOf: (layer: number) => number, colours: readonly number[] = chain.map(() => 0)) {
-  let colour = 0, based = 0;
+  let storedBytes = 0, based = 0;
   const weights = chain.map((layer, position) => {
-    const step = terrainCompositeStep(numberOperations, { quadBits: word, authoredIndex: layer, maskAlpha: position === 0 ? null : alphaOf(layer), passColour: colours[position]!,
-      colour, based });
-    colour = step.colour;
+    const step = terrainCompositeStep(numberOperations, { quadBits: word, authoredIndex: layer, maskAlpha: position === 0 ? null : alphaOf(layer),
+      passColour: colours[position]!, storedBytes, based });
+    storedBytes = step.storedBytes;
     based = step.based;
     return step.weight;
   });
-  return { weights, colour };
+  return { weights, storedBytes };
 }
 
 describe("terrain composite step shared with the GLSL emitter against the DB-13 fixtures", () => {
@@ -95,17 +98,14 @@ describe("terrain composite step shared with the GLSL emitter against the DB-13 
     }
   });
 
-  it("over-blends without normalisation, so the composite equals the DB-13 expansion w0 = prod(1 - Ak), wi = Ai * prod(1 - Ak, k > i)", () => {
-    const alphas = [1, 0.25, 0.5, 0.75], colours = [0.2, 0.4, 0.6, 0.8];
-    const expansion = colours.reduce((sum, colour, layer) => sum + colour * (layer === 0 ? 1 : alphas[layer]!)
-      * alphas.slice(layer + 1).reduce((product, alpha) => product * (1 - alpha), 1), 0);
-    expect(compositeOf(0b1111, [0, 1, 2, 3], layer => alphas[layer]!, colours).colour).toBeCloseTo(expansion, 12);
+  it("over-blends each pass onto the stored byte of the one before, without normalisation", () => {
+    expect(compositeOf(0b1111, [0, 1, 2, 3], layer => [1, 0.25, 0.5, 0.75][layer]!, [0.2, 0.4, 0.6, 0.8]).storedBytes).toBe(180);
   });
 
   it("takes the lowest set bit as the opaque base, so a quad without its authored layer 0 bit draws its next layer opaque and never black", () => {
     const gapped = compositeOf(0b1010, [0, 1, 2, 3], () => 0.25, [0, 0.5, 0.9, 1]);
     expect(gapped.weights).toEqual([0, 1, 0, 0.25]);
-    expect(gapped.colour).toBeCloseTo(0.5 * 0.75 + 0.25, 12);
+    expect(gapped.storedBytes).toBe(159);
     expect(compositeOf(0b0001, [0, 1], () => 1).weights).toEqual([1, 0]);
   });
 
@@ -118,7 +118,164 @@ describe("terrain composite step shared with the GLSL emitter against the DB-13 
   });
 });
 
+type ByteTriple = readonly [number, number, number];
+type ByteQuadruple = readonly [number, number, number, number];
+interface Rm46PixelExample {
+  readonly xy: readonly [number, number];
+  readonly pass1SourceRGBA8: ByteQuadruple;
+  readonly pass1BeforeRGB: ByteTriple;
+  readonly pass1AfterRGB: ByteTriple;
+  readonly pass2SourceRGBA8: ByteQuadruple;
+  readonly pass2BeforeRGB: ByteTriple;
+  readonly truncateRGB: ByteTriple;
+  readonly pass2AfterRGB: ByteTriple;
+  readonly pass2OverBlackRGB: ByteTriple;
+  readonly pass2OverWhiteRGB: ByteTriple;
+  readonly pass1FloatRGBAWords: readonly string[];
+  readonly pass2FloatRGBAWords: readonly string[];
+}
+interface Rm46Pixels {
+  readonly stats: { readonly validPixels: number; readonly continuityFailures: number; readonly channelMatches: { readonly nearest: ByteTriple; readonly truncate: ByteTriple } };
+  readonly sourceCalibration: readonly { readonly floatScaleNearestMismatchesRGBA: ByteQuadruple; readonly empirical12BitConversionMismatchesRGBA: ByteQuadruple }[];
+  readonly examples: readonly Rm46PixelExample[];
+}
+
+const rm46PixelsBytes = readFileSync(resolve("tests/fixtures/terrain-blend-rounding-rm46/pixels.json"));
+const rm46PixelsSha256 = "77d3cc1a96f07683776cd978921f6ba8e7b23120fbadcae36e5ceb98266cb457";
+const rm46Pixels = JSON.parse(rm46PixelsBytes.toString("utf8")) as Rm46Pixels;
+const rgbChannels = [0, 1, 2] as const;
+const alphaChannel = 3;
+const byteMaximum = 255;
+const float32OfWord = (word: string) => new Float32Array(new Uint32Array([Number.parseInt(word, 16)]).buffer)[0]!;
+
+function rm46PassesOf(example: Rm46PixelExample, channel: number, pass2Destination: number) {
+  const pass1 = terrainCompositeStep(numberOperations, { quadBits: 0b11, authoredIndex: 0, maskAlpha: null,
+    passColour: float32OfWord(example.pass1FloatRGBAWords[channel]!), storedBytes: example.pass1BeforeRGB[channel]!, based: 0 });
+  const pass2 = terrainCompositeStep(numberOperations, { quadBits: 0b11, authoredIndex: 1, maskAlpha: float32OfWord(example.pass2FloatRGBAWords[alphaChannel]!),
+    passColour: float32OfWord(example.pass2FloatRGBAWords[channel]!), storedBytes: pass2Destination, based: pass1.based });
+  return { pass1, pass2 };
+}
+
+describe("terrain pass store against the RM-46 RTX 4090 pixels", () => {
+  it("pins the RM-46 pixels.json of manifest 80b8ff4b", () => {
+    expect(sha256Of(rm46PixelsBytes)).toBe(rm46PixelsSha256);
+    expect(rm46Pixels.examples).toHaveLength(6);
+  });
+
+  it("turns every fixed-function output float into its measured source and alpha byte, the conversion RM-46 calibrated on both passes", () => {
+    for (const calibration of rm46Pixels.sourceCalibration) {
+      expect(calibration.empirical12BitConversionMismatchesRGBA).toEqual([0, 0, 0, 0]);
+      expect(calibration.floatScaleNearestMismatchesRGBA.some(mismatches => mismatches > 0)).toBe(true);
+    }
+    for (const example of rm46Pixels.examples) {
+      for (const channel of rgbChannels) {
+        const { pass1, pass2 } = rm46PassesOf(example, channel, example.pass2BeforeRGB[channel]);
+        const label = `${example.xy.join(",")} channel ${channel}`;
+        expect([pass1.sourceBytes, pass1.weightByte], label).toEqual([example.pass1SourceRGBA8[channel], example.pass1SourceRGBA8[alphaChannel]]);
+        expect([pass2.sourceBytes, pass2.weightByte], label).toEqual([example.pass2SourceRGBA8[channel], example.pass2SourceRGBA8[alphaChannel]]);
+      }
+    }
+  });
+
+  it("stores the first pass source and rounds each later pass to nearest, matching every measured channel and the over black and over white controls", () => {
+    expect(rm46Pixels.stats.continuityFailures).toBe(0);
+    expect(rm46Pixels.stats.channelMatches.nearest).toEqual(rgbChannels.map(() => rm46Pixels.stats.validPixels));
+    let reproducedChannels = 0;
+    for (const example of rm46Pixels.examples) {
+      for (const channel of rgbChannels) {
+        const label = `${example.xy.join(",")} channel ${channel}`;
+        const { pass1, pass2 } = rm46PassesOf(example, channel, example.pass2BeforeRGB[channel]);
+        expect(pass1.storedBytes, label).toBe(example.pass1AfterRGB[channel]);
+        expect(example.pass2BeforeRGB[channel], label).toBe(pass1.storedBytes);
+        expect(pass2.storedBytes, label).toBe(example.pass2AfterRGB[channel]);
+        expect(rm46PassesOf(example, channel, 0).pass2.storedBytes, `${label} over black`).toBe(example.pass2OverBlackRGB[channel]);
+        expect(rm46PassesOf(example, channel, byteMaximum).pass2.storedBytes, `${label} over white`).toBe(example.pass2OverWhiteRGB[channel]);
+        reproducedChannels++;
+      }
+    }
+    expect(reproducedChannels).toBe(18);
+  });
+
+  it("would miss the measured bytes if each later pass truncated into 8 bits", () => {
+    expect(rm46Pixels.stats.channelMatches.truncate.reduce((sum, matches) => sum + matches, 0)).toBe(9978);
+    const truncatedMisses = rm46Pixels.examples.flatMap(example => rgbChannels.filter(channel => {
+      const alpha = example.pass2SourceRGBA8[alphaChannel];
+      const truncated = Math.floor((example.pass2SourceRGBA8[channel] * alpha + example.pass2BeforeRGB[channel] * (byteMaximum - alpha)) / byteMaximum);
+      expect(truncated, `${example.xy.join(",")} channel ${channel}`).toBe(example.truncateRGB[channel]);
+      return truncated !== example.pass2AfterRGB[channel];
+    }));
+    expect(truncatedMisses).toHaveLength(14);
+  });
+
+  it("draws the stored bytes on the byte scale of the rule", () => {
+    expect([0, 180, byteMaximum].map(storedBytes => terrainStoredBytesColour(numberOperations, storedBytes))).toEqual([0, 180 / byteMaximum, 1]);
+  });
+});
+
 const float32 = Math.fround;
+const float32Value = new Float32Array(1);
+const float32Word = new Uint32Array(float32Value.buffer);
+const beyondWgslDivisionErrorUlps = 3;
+
+function float32ShiftedByUlps(value: number, ulps: number): number {
+  float32Value[0] = value;
+  float32Word[0] = float32Word[0]! + ulps;
+  return float32Value[0]!;
+}
+
+function float32OperationsWithDivisionError(divisionErrorUlps: number): TerrainCompositeOperations<number> {
+  return {
+    ...numberOperations,
+    add: (left, right) => float32(left + right),
+    subtract: (left, right) => float32(left - right),
+    multiply: (left, right) => float32(left * right),
+    divide: (numerator, denominator) => float32ShiftedByUlps(float32(numerator / denominator), divisionErrorUlps),
+  };
+}
+
+const conversionSteps = TERRAIN_LAYER_CONSTANTS.passStoreRounding.runtimeDefault.outputConversionSteps;
+const outputOfByte: number[] = [];
+for (let conversionStep = conversionSteps; conversionStep >= 0; conversionStep--) {
+  const output = conversionStep / conversionSteps;
+  outputOfByte[terrainCompositeStep(numberOperations, { quadBits: 0b1, authoredIndex: 0, maskAlpha: null, passColour: output, storedBytes: 0, based: 0 }).sourceBytes] = output;
+}
+
+describe("terrain pass store in GPU float32", () => {
+  it("stores every reachable later pass numerator exactly even when each division is 3 ULP off, past the WGSL 2.5 ULP bound", () => {
+    expect(outputOfByte.filter(output => output !== undefined)).toHaveLength(byteMaximum + 1);
+    const misses: string[] = [];
+    const numerators = new Set<number>();
+    const alphaByteOne = 1;
+    for (const divisionErrorUlps of [-beyondWgslDivisionErrorUlps, beyondWgslDivisionErrorUlps]) {
+      const operations = float32OperationsWithDivisionError(divisionErrorUlps);
+      for (let alphaByte = 0; alphaByte <= byteMaximum; alphaByte++) {
+        const weightByte = terrainCompositeStep(operations, { quadBits: 0b11, authoredIndex: 1, maskAlpha: outputOfByte[alphaByte]!,
+          passColour: 1, storedBytes: 0, based: 1 }).weightByte;
+        if (weightByte !== alphaByte) misses.push(`alpha ${alphaByte} gave ${weightByte}`);
+      }
+      for (let sourceByte = 0; sourceByte <= byteMaximum; sourceByte++) {
+        for (let destinationByte = 0; destinationByte <= byteMaximum; destinationByte++) {
+          const step = terrainCompositeStep(operations, { quadBits: 0b11, authoredIndex: 1, maskAlpha: outputOfByte[alphaByteOne]!,
+            passColour: outputOfByte[sourceByte]!, storedBytes: destinationByte, based: 1 });
+          const numerator = sourceByte * alphaByteOne + destinationByte * (byteMaximum - alphaByteOne);
+          numerators.add(numerator);
+          const measuredRule = Math.floor((numerator + 127) / byteMaximum);
+          if (step.sourceBytes !== sourceByte || step.storedBytes !== measuredRule) misses.push(`${divisionErrorUlps} ULP ${sourceByte} over ${destinationByte}`);
+        }
+      }
+    }
+    expect(misses).toEqual([]);
+    expect(numerators.size).toBe(byteMaximum * byteMaximum + 1);
+  });
+
+  it("keeps a later pass weight equal to its float32 mask alpha, so a 12-bit step boundary cannot move", () => {
+    const belowNinthStep = float32(9 / conversionSteps - 2 ** -32);
+    expect(belowNinthStep).toBeLessThan(9 / conversionSteps);
+    const step = terrainCompositeStep(float32OperationsWithDivisionError(0), { quadBits: 0b11, authoredIndex: 1, maskAlpha: belowNinthStep,
+      passColour: 1, storedBytes: 0, based: 1 });
+    expect([step.weight, step.weightByte, step.storedBytes]).toEqual([belowNinthStep, 0, 0]);
+  });
+});
 
 function maskUvOfGrid(grid: number, dimension: number, stretch: boolean): number {
   const { stretchStartGrid, stretchDivisor } = TERRAIN_LAYER_CONSTANTS.maskUv.runtimeDefault;

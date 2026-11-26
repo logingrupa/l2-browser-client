@@ -83,7 +83,7 @@ describe("terrain layer shaders through the WebGPU GLSL route", () => {
   });
 
   for (const lighting of ["unlit", "vertex-diffuse-modulate2x"] as const) {
-    it(`compiles the ${lighting} quad gated composite with the bits in spare mask channels to WGSL textureLoad at level 0`, () => {
+    it(`compiles the ${lighting} quad gated composite with the bits in spare mask channels to WGSL textureLoad at level 0 and keeps every pass store rounding statement`, () => {
       const sources = terrainShaderSources(lighting, [1024, 1024, 256], 11);
       expect(sources.packing.maskTextures).toHaveLength(2);
       const vertexWgsl = compiledWgsl(sources.vertexCode, "vertex"), fragmentWgsl = compiledWgsl(sources.fragmentCode, "fragment");
@@ -91,6 +91,11 @@ describe("terrain layer shaders through the WebGPU GLSL route", () => {
       expect(fragmentWgsl).toContain("@fragment");
       expect(fragmentWgsl.match(/textureLoad\([^;]*, 0i\)/g)).toHaveLength(1);
       expect(fragmentWgsl).toContain("textureSampleBias(");
+      const drawnPositions = 4;
+      expect(fragmentWgsl.match(/ue2TerrainSourceBytes\d = floor\([^;]* \* 4096\.0f\)\) \* 255\.0f\) \+ vec3<f32>\(2047\.0f[^;]*\/ vec3<f32>\(4096\.0f, 4096\.0f, 4096\.0f\)\)\);/g)).toHaveLength(drawnPositions);
+      expect(fragmentWgsl.match(/ue2TerrainWeightByte\d = floor\(\(\(\(\(floor\(\([^;]* \* 4096\.0f\)\) \* 255\.0f\) \+ 2047\.0f\) \+ 0\.5f\) \/ 4096\.0f\)\);/g)).toHaveLength(drawnPositions);
+      expect(fragmentWgsl.match(/ue2TerrainStoredBytes = floor\([^;]*\(255\.0f - [^;]*vec3<f32>\(127\.0f, 127\.0f, 127\.0f\)\) \+ vec3<f32>\(0\.5f, 0\.5f, 0\.5f\)\) \/ vec3<f32>\(255\.0f, 255\.0f, 255\.0f\)\)\);/g)).toHaveLength(drawnPositions);
+      expect(fragmentWgsl.match(/ue2TerrainWeight\d = \([^;]* \+ \(1\.0f - [^;]*\)\)\);/g)).toHaveLength(drawnPositions - 1);
     });
   }
 

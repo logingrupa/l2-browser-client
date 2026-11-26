@@ -199,7 +199,7 @@ const hourlyVariableSources: Readonly<Record<string, string>> = {
   "lighting.device.materialSourceBit": "device+0x4244 bit 0x02 makes COLOR1 the diffuse and ambient source",
   "lighting.device.lightList": "the enabled D3D light list of mesh and actor draws",
   "lighting.device.finalShaderColour": "the GL2Shader equations are not decoded; no surface claims a framebuffer colour",
-  "lighting.unresolved": "12 DB-7 items, the terrain edge-sector neighbour height and pass quantisation items, the 4 RM-10 composition items and the RM-20 light-changed item (nativeDrawLightingStates.ts)",
+  "lighting.unresolved": "12 DB-7 items, the terrain edge-sector neighbour height and sector rebuild order items, the 4 RM-10 composition items and the RM-20 light-changed item (nativeDrawLightingStates.ts)",
 };
 
 function hourlyReadings(lighting: TileLightingRuntimeInspection): Record<string, () => HourlyReading> {

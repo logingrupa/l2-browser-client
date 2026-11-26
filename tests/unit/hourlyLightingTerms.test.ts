@@ -50,7 +50,7 @@ describe("hourlyLightingTerms", () => {
     expect(terms.device.seamlessTerrainAmbient).toEqual({ status: "resolved", value: [0, 0, 0], evidence: expect.stringContaining("0x106600a5") });
     expect(terms.device.finalShaderColour).toMatchObject({ status: "unresolved", reason: "d3d-programmable-composition" });
     expect(terms.unresolvedItems).toEqual(hourlyLightingUnresolvedItems.map(item => item.id));
-    expect(terms.unresolvedItems).toHaveLength(20);
+    expect(terms.unresolvedItems).toHaveLength(19);
   });
 
   it("passes an environment type transition through as the named gap", () => {
