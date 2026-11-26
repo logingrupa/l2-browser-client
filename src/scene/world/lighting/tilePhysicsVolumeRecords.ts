@@ -1,5 +1,7 @@
 import type { DistanceFogTuple } from "../../../environment/parseNativeTimeTables";
-import { isJsonRecord, readLightingFields, requireLightingRecords, unresolvedFieldProvenance, type LightingFields } from "./lightingFieldRecords";
+import {
+  isJsonRecord, readLevelActorSlot, readLightingFields, requireDistinctLevelActorSlots, requireLightingRecords, unresolvedFieldProvenance, type LightingFields,
+} from "./lightingFieldRecords";
 
 export interface PhysicsVolumeFog {
   readonly distanceFog: boolean;
@@ -19,10 +21,21 @@ export interface PhysicsVolumeQueryFields {
   readonly collisionHeight: number;
 }
 
+export interface PhysicsVolumeOctreeBox {
+  readonly minimum: { readonly x: number; readonly y: number; readonly z: number };
+  readonly maximum: { readonly x: number; readonly y: number; readonly z: number };
+}
+
+interface PhysicsVolumeIdentity {
+  readonly exportIndex: number;
+  readonly object: string;
+  readonly levelActorSlot: number | null;
+  readonly octreeBox: PhysicsVolumeOctreeBox | null;
+}
+
 type DecodedPhysicsVolume =
-  | { readonly exportIndex: number; readonly object: string; readonly levelActor: boolean; readonly status: "resolved"; readonly fog: PhysicsVolumeFog;
-      readonly query: PhysicsVolumeQueryFields }
-  | { readonly exportIndex: number; readonly object: string; readonly levelActor: boolean; readonly status: "unresolved"; readonly unresolvedField: string };
+  | PhysicsVolumeIdentity & { readonly status: "resolved"; readonly fog: PhysicsVolumeFog; readonly query: PhysicsVolumeQueryFields }
+  | PhysicsVolumeIdentity & { readonly status: "unresolved"; readonly unresolvedField: string };
 
 type LevelDefaultPhysicsVolume =
   | { readonly status: "cached"; readonly exportIndex: number }
@@ -103,11 +116,25 @@ function readQuery(fields: LightingFields, label: string): PhysicsVolumeQueryFie
     collisionRadius: readFloat32(fields, "CollisionRadius", label), collisionHeight: readFloat32(fields, "CollisionHeight", label) };
 }
 
+function readOctreeBox(value: Readonly<Record<string, unknown>>, label: string): PhysicsVolumeOctreeBox | null {
+  requireLightingRecords(Object.hasOwn(value, "vols"), `${label} has no vols join.`);
+  const vols = value.vols;
+  if (vols === null) return null;
+  requireLightingRecords(isJsonRecord(vols) && Object.hasOwn(vols, "octreeBox"), `${label}.vols has no octreeBox.`);
+  const box = vols.octreeBox;
+  if (box === null) return null;
+  requireLightingRecords(Array.isArray(box) && box.length === 6 && box.every(bound => typeof bound === "number" && Number.isFinite(bound)),
+    `${label}.vols.octreeBox must be null or six finite numbers.`);
+  const [minimumX, minimumY, minimumZ, maximumX, maximumY, maximumZ] = (box as number[]).map(bound => Math.fround(bound)) as [number, number, number, number, number, number];
+  requireLightingRecords(minimumX <= maximumX && minimumY <= maximumY && minimumZ <= maximumZ, `${label}.vols.octreeBox minimum exceeds its maximum.`);
+  return { minimum: { x: minimumX, y: minimumY, z: minimumZ }, maximum: { x: maximumX, y: maximumY, z: maximumZ } };
+}
+
 function readPhysicsVolume(value: unknown, position: number): DecodedPhysicsVolume {
   const label = `physicsVolumes[${position}]`;
-  requireLightingRecords(isJsonRecord(value) && Number.isSafeInteger(value.exportIndex) && typeof value.object === "string" && typeof value.levelActor === "boolean",
-    `${label} has no exportIndex, object and levelActor.`);
-  const identity = { exportIndex: value.exportIndex as number, object: value.object as string, levelActor: value.levelActor as boolean };
+  requireLightingRecords(isJsonRecord(value) && Number.isSafeInteger(value.exportIndex) && typeof value.object === "string", `${label} has no exportIndex and object.`);
+  const identity: PhysicsVolumeIdentity = { exportIndex: value.exportIndex as number, object: value.object as string,
+    levelActorSlot: readLevelActorSlot(value, label), octreeBox: readOctreeBox(value, label) };
   const fields = readLightingFields(value.fields, `${label}.fields`);
   const unresolvedField = firstUnresolvedField(fields, [...fogFieldNames, ...queryFieldNames]);
   if (unresolvedField !== undefined) return { ...identity, status: "unresolved", unresolvedField };
@@ -142,5 +169,6 @@ function readSpawnedDefault(value: unknown): SpawnedDefaultPhysicsVolume {
 export function decodeTilePhysicsVolumes(physicsVolumes: readonly unknown[], levelInfos: readonly unknown[], spawnedDefault: unknown): TilePhysicsVolumeRecords {
   const volumes = physicsVolumes.map(readPhysicsVolume);
   requireLightingRecords(new Set(volumes.map(volume => volume.exportIndex)).size === volumes.length, "two physicsVolumes share an exportIndex.");
+  requireDistinctLevelActorSlots(volumes, "physicsVolumes");
   return { volumes, levelDefault: readLevelDefault(levelInfos, volumes), spawnedDefault: readSpawnedDefault(spawnedDefault) };
 }

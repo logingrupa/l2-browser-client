@@ -1,10 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import type { NativeMaterial } from "../../src/materials/ue2/babylon/material";
+import { FOG_CONSTANTS } from "../../src/materials/ue2/model/constants/fogConstants";
 import { FOG_DISABLED, FOG_UNRESOLVED, FOG_ZONE_WITHOUT_FOG } from "../../src/materials/ue2/model/fog";
 import { cameraEnvironmentGaps, createCameraEnvironmentEvaluator, type CameraEnvironmentFrameSources } from "../../src/scene/world/cameraEnvironment";
 import { createCameraFogTransition } from "../../src/scene/world/cameraFogTransition";
 import type { TileVisibilityFrame } from "../../src/scene/world/bspVisibility/core/tileVisibilityFrame";
 import { decodeTileLighting } from "../../src/scene/world/lighting/decodeTileLighting";
 import type { TileLightingRecords } from "../../src/scene/world/lighting/tileLightingRecords";
+import { bindSkyEnvironmentColours } from "../../src/scene/world/skyEnvironmentColours";
 import { buildViewFogScene, viewClearWithoutFogColourReason, zoneTupleUnstagedReasonPrefix } from "../../src/scene/world/viewFogScene";
 import {
   createViewPhysicsVolumeSelection, viewPhysicsVolumeGaps, viewTilePhysicsVolumesOf, type ViewPhysicsVolume, type ViewPhysicsVolumeSelection,
@@ -12,7 +15,7 @@ import {
 import { emptyPartitionNodes } from "../support/emptyPartitionNodes";
 import { fogWorkedCaseLevelActorSlot, frameInZone } from "../support/fogWorkedCaseFixture";
 import { fieldRecord, tileLightingArrays, tileLightingModel, tileLightingPayload, tileLightingRecordsDocument } from "../support/tileLightingFixture";
-import { shippedWaterVolumeFogTuple } from "../support/worldTimeOfDayFixture";
+import { shippedSkyBindings, shippedWaterVolumeFogTuple } from "../support/worldTimeOfDayFixture";
 
 const records = tileLightingModel().records;
 const preset = { slot: 4, startSourceUnits: 8192, endSourceUnits: 20480 };
@@ -21,8 +24,8 @@ const pawnOutsideFogInfo = { ...fogInfoLocation, x: fogInfoLocation.x + 10000 };
 const hazeBytes = [188, 203, 224] as const;
 const tileVolumes = viewTilePhysicsVolumesOf("20_21", records.physicsVolumes);
 const waterVolume = tileVolumes.volumesByExportIndex.get(8)!, dryVolume = tileVolumes.volumesByExportIndex.get(9)!;
-const selectionOf = (volume: ViewPhysicsVolume | null, unresolvedReasons: readonly string[] = [], equalPriorityOrderAssumed = false): ViewPhysicsVolumeSelection =>
-  ({ volume, unresolvedReasons, equalPriorityOrderAssumed });
+const selectionOf = (volume: ViewPhysicsVolume | null, unresolvedReasons: readonly string[] = [], octreeTieOrderUnproven = false): ViewPhysicsVolumeSelection =>
+  ({ volume, unresolvedReasons, octreeTieOrderUnproven });
 
 function recordsOf(document: ReturnType<typeof tileLightingRecordsDocument>): TileLightingRecords {
   const payload = tileLightingPayload(tileLightingArrays(document));
@@ -142,12 +145,31 @@ describe("camera environment evaluator", () => {
     const environment = evaluatorOn(records, frameInZone(2), 1)({ referencePawnSourcePosition: null, rootVolume: selectionOf(waterVolume) });
     expect(environment).toMatchObject({ route: "volume-direct", rootVolume: waterVolume,
       fog: { enabled: true, source: "volume", colour: [32 / 255, 64 / 255, 128 / 255], startSourceUnits: 8, endSourceUnits: 2000 } });
-    expect(environment.gaps).not.toContain(cameraEnvironmentGaps.fogInfoReferencePawnAbsent);
-    expect(environment.gaps).toContain(cameraEnvironmentGaps.volumeSkyFogInfoListUnresolved);
-    expect(environment.retainedFogInfos).toEqual({ status: "unresolved", reason: cameraEnvironmentGaps.volumeSkyFogInfoListUnresolved });
-    const withoutFogInfos = evaluatorOn({ ...records, fogInfos: [] }, frameInZone(2))({ rootVolume: selectionOf(waterVolume) });
-    expect(withoutFogInfos.retainedFogInfos).toEqual({ status: "listed", hour: 12, fogInfos: [] });
-    expect(withoutFogInfos.gaps).toEqual([]);
+    expect(environment.gaps).toEqual([]);
+    expect(environment.retainedFogInfos).toEqual({ status: "listed", hour: 12, fogInfos: [] });
+  });
+
+  it("colours the sky materials from the hourly environment on a volume frame, not the L2FogInfo list the pawn stands in, and keeps the volume fog on the sky pass", () => {
+    expect(FOG_CONSTANTS.volumeSkyMaterialColour).toMatchObject({ status: "confirmed-interlude", runtimeDefault: "hourly-environment" });
+    expect(FOG_CONSTANTS.volumeSkyMaterialColour.provenance).toMatch(/0x1065f9c7 with \(scene, 0, 0, 0, 0\).*GetSkyBoxColor 0x105171c0, GetHazeColor 0x1051c3c0 and GetCloudColor 0x1051c9c0.*0x1065f474/);
+    const skyRgbOn = (rootVolume: ViewPhysicsVolumeSelection) => {
+      const environment = evaluatorOn(records, frameInZone(1))({ referencePawnSourcePosition: fogInfoLocation, rootVolume });
+      const overrideColourSourceRgb = vi.fn<NativeMaterial["overrideColourSourceRgb"]>();
+      const writer = bindSkyEnvironmentColours([{ nativeMaterial: { overrideColourSourceRgb } as unknown as NativeMaterial,
+        colorModifierNodes: ["L2_Skies.Shaders.SkybackgroundColor"] }], { retainedFogInfos: () => environment.retainedFogInfos,
+        tableColours: () => shippedSkyBindings.map(binding => ({ ...binding, colour: { status: "resolved", value: [66, 124, 176] } })) });
+      writer.write();
+      return { environment, sky: writer.inspection().find(entry => entry.setupKey === "SKYBOX")! };
+    };
+    const listFrame = skyRgbOn(createViewPhysicsVolumeSelection());
+    expect(listFrame.environment.route).toBe("local-list");
+    expect(listFrame.sky.localFogInfoCount).toBe(1);
+    expect(listFrame.sky.writtenRgb).not.toEqual([66, 124, 176]);
+    const volumeFrame = skyRgbOn(selectionOf(waterVolume));
+    expect(volumeFrame.environment).toMatchObject({ route: "volume-direct", gaps: [], skyFog: { route: "inherit-level", fog: volumeFrame.environment.fog } });
+    expect(volumeFrame.environment.fog).toMatchObject({ source: "volume", startSourceUnits: 8, endSourceUnits: 2000 });
+    expect(volumeFrame.sky).toMatchObject({ tableRgb: [66, 124, 176], localFogInfoCount: 0, writtenRgb: [66, 124, 176], materialColourSource: "environment-write",
+      reason: null });
   });
 
   it("leaves the manager untouched through the water frames and restores the dry fog on the first frame back in a volume without fog", () => {
@@ -165,9 +187,9 @@ describe("camera environment evaluator", () => {
     expect(back.fog).toEqual(dryFog);
   });
 
-  it("lists the selection's unresolved reasons and the equal priority order gap every frame", () => {
+  it("lists the selection's unresolved reasons and the unproven octree tie order every frame", () => {
     const environment = evaluatorOn(records, frameInZone(1))({ rootVolume: selectionOf(waterVolume, ["fog-volume-candidate-unresolved:20_21:77:record-missing"], true) });
-    expect(environment.gaps).toEqual(["fog-volume-candidate-unresolved:20_21:77:record-missing", viewPhysicsVolumeGaps.equalPriorityOrderAssumed,
-      cameraEnvironmentGaps.volumeSkyFogInfoListUnresolved]);
+    expect(environment.gaps).toEqual(["fog-volume-candidate-unresolved:20_21:77:record-missing", "fog-volume-octree-tie-order-unproven"]);
+    expect(viewPhysicsVolumeGaps.octreeTieOrderUnproven).toBe("fog-volume-octree-tie-order-unproven");
   });
 });

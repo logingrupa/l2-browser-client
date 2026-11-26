@@ -7,10 +7,13 @@ import { decodeTilePhysicsVolumes, type TilePhysicsVolumeRecords } from "../../s
 import { solidTreeHoldsPoint } from "../../src/scene/world/movement/core/bspCollisionTrace";
 import type { CollisionBspTree, CollisionTile, CollisionVolume } from "../../src/scene/world/movement/core/collisionCell";
 import { ue2ActorLocalToWorld, volumeSolidCollisionTree } from "../../src/scene/world/movement/core/volumeTrace";
+import { tieWinnerSitsInQueryLeaf, walkSplittableOctreeBranch } from "../../src/scene/world/physicsVolumeOctreeTieOrder";
 import {
   createViewPhysicsVolumeSelection, selectViewPhysicsVolume, viewPhysicsVolumeGaps, viewTilePhysicsVolumesOf, type ViewVolumeCollision,
 } from "../../src/scene/world/viewPhysicsVolumes";
-import { levelInfoRecord, physicsVolumeRecord, spawnedDefaultPhysicsVolumeRecord, type PhysicsVolumeFieldValues } from "../support/fogWorkedCaseFixture";
+import {
+  levelInfoRecord, physicsVolumeRecord, spawnedDefaultPhysicsVolumeRecord, type PhysicsVolumeFieldValues, type PhysicsVolumeVolsJoin,
+} from "../support/fogWorkedCaseFixture";
 
 interface BrushFixture {
   readonly actor: string;
@@ -36,7 +39,17 @@ interface Db25VolumeFixtures {
   };
 }
 
+interface Rm52VolumeOrderFixtures {
+  readonly source: { readonly manifestSha256: string; readonly files: Record<string, string> };
+  readonly frame5: { readonly map: string; readonly point: readonly number[]; readonly observedLeafDepth: number; readonly replayedResidentsHere: readonly string[];
+    readonly headFirstHits: readonly string[]; readonly selected: string; readonly comparedDb25Frames: readonly number[] };
+  readonly volumes: readonly { readonly actor: string; readonly exportIndex: number; readonly slot: number; readonly slotHex: string; readonly priority: number;
+    readonly octreeBoundsF32: readonly string[] }[];
+  readonly octreeWalk: { readonly nodes: readonly { readonly path: readonly number[]; readonly cube: readonly number[]; readonly residents: readonly string[] }[] };
+}
+
 const db25 = JSON.parse(readFileSync(new URL("../fixtures/environment/main-view-fog-db25-fixtures.json", import.meta.url), "utf8")) as Db25VolumeFixtures;
+const rm52 = JSON.parse(readFileSync(new URL("../fixtures/environment/volume-order-rm52-fixtures.json", import.meta.url), "utf8")) as Rm52VolumeOrderFixtures;
 const floatOfWord = (word: string) => new Float32Array(new Uint32Array([Number.parseInt(word, 16) >>> 0]).buffer)[0]!;
 const wordOfFloat = (value: number) => `0x${new Uint32Array(new Float32Array([value]).buffer)[0]!.toString(16).padStart(8, "0")}`;
 const vectorOfWords = (words: readonly string[]) => [floatOfWord(words[0]!), floatOfWord(words[1]!), floatOfWord(words[2]!)] as const;
@@ -71,9 +84,29 @@ function selectionOn(records: TilePhysicsVolumeRecords, tile: CollisionTile | nu
   return selectViewPhysicsVolume(viewTilePhysicsVolumesOf(tileId, records), collisionOf(tile), point, createViewPhysicsVolumeSelection());
 }
 
-const waterRecord = (actor: string, fields: PhysicsVolumeFieldValues = {}) => physicsVolumeRecord(brushesByActor.get(actor)!.exportIndex, actor, fields);
-const cylinderRecord = (exportIndex: number, fields: PhysicsVolumeFieldValues = {}, levelActor = true) =>
-  physicsVolumeRecord(exportIndex, `20_20.PhysicsVolume${exportIndex}`, { Brush: null, Priority: 5, Location: { X: 0, Y: 0, Z: 0 }, ...fields }, levelActor);
+const waterRecord = (actor: string, fields: PhysicsVolumeFieldValues = {}, levelActorSlot: number | null = brushesByActor.get(actor)!.exportIndex,
+  vols: PhysicsVolumeVolsJoin | null = null) => physicsVolumeRecord(brushesByActor.get(actor)!.exportIndex, actor, fields, levelActorSlot, vols);
+const cylinderRecord = (exportIndex: number, fields: PhysicsVolumeFieldValues = {}, levelActorSlot: number | null = exportIndex) =>
+  physicsVolumeRecord(exportIndex, `20_20.PhysicsVolume${exportIndex}`, { Brush: null, Priority: 5, Location: { X: 0, Y: 0, Z: 0 }, ...fields }, levelActorSlot,
+    { decision: "declared-none", nodeCount: 0, octreeBox: null });
+const rm52VolumesByActor = new Map(rm52.volumes.map(volume => [volume.actor, volume]));
+const rm52Vols = (actor: string): PhysicsVolumeVolsJoin => ({ decision: "declared-none", nodeCount: brushesByActor.get(actor)!.nodes.length,
+  octreeBox: rm52VolumesByActor.get(actor)!.octreeBoundsF32.map(floatOfWord) });
+const rm52Record = (actor: string, fields: PhysicsVolumeFieldValues = {}, levelActorSlot = rm52VolumesByActor.get(actor)!.slot) =>
+  waterRecord(actor, { Priority: rm52VolumesByActor.get(actor)!.priority, ...fields }, levelActorSlot, rm52Vols(actor));
+const rm52Tile = () => tileOf(rm52.volumes.map(volume => brushVolume(brushesByActor.get(volume.actor)!)));
+const rm52OctreeBox = (actor: string) => { const [minimumX, minimumY, minimumZ, maximumX, maximumY, maximumZ] = rm52Vols(actor).octreeBox!;
+  return { minimum: { x: minimumX!, y: minimumY!, z: minimumZ! }, maximum: { x: maximumX!, y: maximumY!, z: maximumZ! } }; };
+const cubeBox = (centreX: number, centreY: number, centreZ: number, halfwidth: number) => ({ minimum: { x: centreX - halfwidth, y: centreY - halfwidth, z: centreZ - halfwidth },
+  maximum: { x: centreX + halfwidth, y: centreY + halfwidth, z: centreZ + halfwidth } });
+const splittableOctreeBranchOf = (point: typeof viewportPoint) => {
+  const branch: { centre: typeof viewportPoint; halfwidth: number }[] = [];
+  const walkEnd = walkSplittableOctreeBranch(point, branch, (nodes, centreX, centreY, centreZ, halfwidth) => {
+    nodes.push({ centre: { x: centreX, y: centreY, z: centreZ }, halfwidth });
+    return false;
+  });
+  return walkEnd === "point-on-split-plane" ? null : branch;
+};
 
 describe("DB-25 root physics volume selection (volume-selection.json replays, L2GetPhysicsVolume 0x105c36eb)", () => {
   it("pins the volume selection, water history and live 20_20 files by sha256", () => {
@@ -87,7 +120,7 @@ describe("DB-25 root physics volume selection (volume-selection.json replays, L2
       runtimeDefault: "active-camera-position" });
     expect(FOG_CONSTANTS.volumeQueryLocation.provenance).toMatch(/Location equals the scene ViewOrigin/);
     expect(FOG_CONSTANTS.volumeSelection).toMatchObject({ id: "fog.volume-selection", status: "confirmed-interlude",
-      runtimeDefault: "cached-level-default-then-strict-signed-priority-in-export-order" });
+      runtimeDefault: "cached-level-default-then-strict-signed-priority-over-the-hits-in-descending-level-slot" });
     expect(FOG_CONSTANTS.volumeSelection.provenance).toMatch(/strict signed Priority >.*brushless one is the shared cylinder 0x10645a29\.\.0x10645aeb/);
   });
 
@@ -104,14 +137,15 @@ describe("DB-25 root physics volume selection (volume-selection.json replays, L2
     }
   });
 
-  it.each(db25.volumeSelection.priorityReplays.map(replay => [replay.description, replay] as const))("replays %s", (_description, replay) => {
+  it.each(db25.volumeSelection.priorityReplays.map(replay => [replay.description, replay] as const))("replays %s, the supplied hit list as descending level slots", (_description, replay) => {
     expect(replay.priorityI32.default).toBe(-1000000);
-    const records = recordsOf(replay.hitListHeadFirst.map(actor => waterRecord(actor, { Priority: replay.priorityI32[actor] })));
+    const records = recordsOf(replay.hitListHeadFirst.map((actor, headFirstPosition) => waterRecord(actor, { Priority: replay.priorityI32[actor] },
+      replay.hitListHeadFirst.length - headFirstPosition)));
     const selection = selectionOn(records, tileOf(replay.hitListHeadFirst.map(actor => brushVolume(brushesByActor.get(actor)!))));
     expect(selection.volume?.exportIndex === "spawned-default" ? "default" : selection.volume?.object).toBe(replay.selected);
     const [first, second] = replay.hitListHeadFirst;
     const hitsTie = first !== undefined && second !== undefined && replay.priorityI32[first] === replay.priorityI32[second] && replay.priorityI32[first]! > replay.priorityI32.default!;
-    expect(selection.equalPriorityOrderAssumed).toBe(hitsTie);
+    expect(selection.octreeTieOrderUnproven).toBe(hitsTie);
     expect(selection.unresolvedReasons).toEqual([]);
   });
 
@@ -126,7 +160,7 @@ describe("DB-25 root physics volume selection (volume-selection.json replays, L2
   });
 
   it("never hits a volume outside the collision membership: not a level actor, bCollideActors or bBlockNonZeroExtentTraces false, or bDeleteMe", () => {
-    const records = recordsOf([cylinderRecord(41, {}, false), cylinderRecord(42, { bCollideActors: false }), cylinderRecord(43, { bBlockNonZeroExtentTraces: false }),
+    const records = recordsOf([cylinderRecord(41, {}, null), cylinderRecord(42, { bCollideActors: false }), cylinderRecord(43, { bBlockNonZeroExtentTraces: false }),
       cylinderRecord(44, { bDeleteMe: true })]);
     const selection = selectionOn(records, tileOf([]), { x: 0, y: 0, z: 0 });
     expect(selection.volume?.exportIndex).toBe("spawned-default");
@@ -138,7 +172,7 @@ describe("DB-25 root physics volume selection (volume-selection.json replays, L2
     expect(deleted).toMatchObject({ initialPhysicsVolume: "20_20.PhysicsVolume0", levelActor: false, bDeleteMe: true, priority: -1000000 });
     expect(live).toMatchObject({ initialPhysicsVolume: "20_21.PhysicsVolume4", exportIndex: 3, levelActor: true, bDeleteMe: false, priority: -1000000 });
     const defaultRecord = (entry: typeof deleted) => physicsVolumeRecord(entry!.exportIndex, entry!.initialPhysicsVolume, { Brush: null, bDistanceFog: null,
-      bL2WaterVolume: null, Priority: entry!.priority, bDeleteMe: entry!.bDeleteMe }, entry!.levelActor);
+      bL2WaterVolume: null, Priority: entry!.priority, bDeleteMe: entry!.bDeleteMe }, entry!.levelActor ? entry!.exportIndex : null);
     const seedOf = (records: TilePhysicsVolumeRecords) => selectionOn(records, null).volume;
     expect(seedOf(recordsOf([]))).toMatchObject({ tileId, exportIndex: "spawned-default", object: null, priority: -1000000, fog: { distanceFog: false } });
     expect(seedOf(recordsOf([defaultRecord(deleted)], deleted!.initialPhysicsVolume))).toMatchObject({ exportIndex: "spawned-default", priority: -1000000 });
@@ -166,13 +200,77 @@ describe("DB-25 root physics volume selection (volume-selection.json replays, L2
     expect(selectViewPhysicsVolume(tileVolumes, collisionOf(tile), null, createViewPhysicsVolumeSelection())).toMatchObject({ volume: null, unresolvedReasons: [] });
   });
 
-  it("merges brushless RECS volumes with the VOLS brushes in export order, so an equal Priority tie goes to the lower export", () => {
-    const water14 = "20_20.WaterVolume14", water14Export = brushesByActor.get(water14)!.exportIndex;
-    const tile = tileOf([brushVolume(brushesByActor.get(water14)!)]);
-    const enclosingCylinder = (exportIndex: number) => cylinderRecord(exportIndex, { Priority: 7, Location: { X: viewportPoint.x, Y: viewportPoint.y, Z: viewportPoint.z },
-      CollisionRadius: 100, CollisionHeight: 100 });
-    const winnerWith = (exportIndex: number) => selectionOn(recordsOf([waterRecord(water14, { Priority: 7 }), enclosingCylinder(exportIndex)]), tile);
-    expect(winnerWith(water14Export - 1)).toMatchObject({ volume: { exportIndex: water14Export - 1 }, equalPriorityOrderAssumed: true, unresolvedReasons: [] });
-    expect(winnerWith(water14Export + 1)).toMatchObject({ volume: { object: water14 }, equalPriorityOrderAssumed: true, unresolvedReasons: [] });
+  it("visits VOLS brushes and brushless RECS cylinders together in ascending level slot, so an equal Priority goes to the higher slot whatever the export order", () => {
+    const water14 = "20_20.WaterVolume14", water14Slot = rm52VolumesByActor.get(water14)!.slot;
+    const enclosingCylinder = (levelActorSlot: number) => cylinderRecord(9, { Priority: 7, Location: { X: viewportPoint.x, Y: viewportPoint.y, Z: viewportPoint.z },
+      CollisionRadius: 100, CollisionHeight: 100 }, levelActorSlot);
+    const winnerWith = (cylinderSlot: number) => selectionOn(recordsOf([rm52Record(water14, { Priority: 7 }), enclosingCylinder(cylinderSlot)]),
+      tileOf([brushVolume(brushesByActor.get(water14)!)]));
+    expect(winnerWith(water14Slot + 1)).toMatchObject({ volume: { exportIndex: 9 }, octreeTieOrderUnproven: true, unresolvedReasons: [] });
+    expect(winnerWith(water14Slot - 1)).toMatchObject({ volume: { object: water14 }, octreeTieOrderUnproven: false, unresolvedReasons: [] });
+  });
+});
+
+describe("RM-52 PhysicsVolume tie order (volume-order-sky-rm52 frame-5.json, load.json, tree.json, octree-walk.json)", () => {
+  it("pins the delivery manifest and the frame-5 and load sha256", () => {
+    expect(rm52.source.manifestSha256).toBe("ba4e7f2afa5f3ff47f30489a683ca0dfda4c6924250e517b9a8af9e78f1aa05f");
+    expect(rm52.source.files).toMatchObject({ "frame-5.json": "9b0858a84ee2e9bdb8781966dc8ac2cb1876a784e77a6f4bc2a0c1d03c5d6261",
+      "load.json": "0a4825d7f89acb6221a5daac0fe7dc0a545fa6c9e67bdf00ac3245bc82d5dda2" });
+    expect(rm52.volumes.map(volume => [volume.actor, volume.exportIndex, volume.slotHex, volume.priority]))
+      .toEqual([["20_20.WaterVolume14", 0x177, "0x1386", 0], ["20_20.WaterVolume5", 0x187, "0x1388", 0]]);
+    expect(FOG_CONSTANTS.volumeTieOctree).toMatchObject({ status: "confirmed-interlude", value: { rootHalfwidth: 360448, splitWhenChildHalfwidthAbove: 100 } });
+  });
+
+  it("selects WaterVolume5, the later slot, at the DB-25 frame 5 to 7 point with the leaf-local order proven, whatever the record order", () => {
+    expect([rm52.frame5.map, rm52.frame5.point, rm52.frame5.selected, rm52.frame5.comparedDb25Frames, rm52.frame5.headFirstHits])
+      .toEqual(["20_20", [4616, 68500, -4300], "20_20.WaterVolume5", [5, 6, 7], ["20_20.WaterVolume5", "20_20.WaterVolume14"]]);
+    expect(viewportPoint).toEqual({ x: rm52.frame5.point[0], y: rm52.frame5.point[1], z: rm52.frame5.point[2] });
+    for (const order of [["20_20.WaterVolume14", "20_20.WaterVolume5"], ["20_20.WaterVolume5", "20_20.WaterVolume14"]]) {
+      const selection = selectionOn(recordsOf(order.map(actor => rm52Record(actor))), rm52Tile());
+      expect(selection).toMatchObject({ volume: { object: rm52.frame5.selected }, octreeTieOrderUnproven: false, unresolvedReasons: [] });
+    }
+  });
+
+  it("follows the registration order and the strict Priority as the frame-5 replay predicts", () => {
+    const [water14, water5] = rm52.volumes;
+    const swapped = selectionOn(recordsOf([rm52Record(water14!.actor, {}, water5!.slot), rm52Record(water5!.actor, {}, water14!.slot)]), rm52Tile());
+    expect(swapped).toMatchObject({ volume: { object: water14!.actor }, octreeTieOrderUnproven: false });
+    const raised = selectionOn(recordsOf([rm52Record(water14!.actor, { Priority: 1 }), rm52Record(water5!.actor)]), rm52Tile());
+    expect(raised).toMatchObject({ volume: { object: water14!.actor }, octreeTieOrderUnproven: false });
+  });
+
+  it("decodes each staged octreeBox as float32 bounds and walks the live 20_20 query branch node for node", () => {
+    const records = recordsOf(rm52.volumes.map(volume => rm52Record(volume.actor)));
+    expect(records.volumes.map(volume => volume.octreeBox)).toEqual(rm52.volumes.map(volume => rm52OctreeBox(volume.actor)));
+    const branch = splittableOctreeBranchOf(viewportPoint)!;
+    expect(branch).toHaveLength(11);
+    expect(branch.at(-1)!.halfwidth).toBe(352);
+    const walk = rm52.octreeWalk.nodes;
+    expect(walk).toHaveLength(rm52.frame5.observedLeafDepth + 1);
+    expect(branch.slice(0, walk.length).map(node => [node.centre.x, node.centre.y, node.centre.z, node.halfwidth])).toEqual(walk.map(node => node.cube));
+    expect(walk.at(-1)!.residents).toEqual(rm52.frame5.replayedResidentsHere);
+  });
+
+  it("proves the leaf-local order only when the winner's octreeBox contains no splittable node on the branch and the point lies on no split plane", () => {
+    const [leafCentreX, leafCentreY, leafCentreZ, leafHalfwidth] = rm52.octreeWalk.nodes.at(-1)!.cube as [number, number, number, number];
+    const [parentCentreX, parentCentreY, parentCentreZ, parentHalfwidth] = rm52.octreeWalk.nodes.at(-2)!.cube as [number, number, number, number];
+    for (const volume of rm52.volumes) expect(tieWinnerSitsInQueryLeaf(viewportPoint, rm52OctreeBox(volume.actor))).toBe(true);
+    expect(tieWinnerSitsInQueryLeaf(viewportPoint, null)).toBe(false);
+    expect(tieWinnerSitsInQueryLeaf(viewportPoint, cubeBox(parentCentreX, parentCentreY, parentCentreZ, parentHalfwidth))).toBe(false);
+    expect(tieWinnerSitsInQueryLeaf(viewportPoint, cubeBox(leafCentreX, leafCentreY, leafCentreZ, leafHalfwidth))).toBe(false);
+    const [smallestNode] = splittableOctreeBranchOf(viewportPoint)!.slice(-1).map(node => ({ x: node.centre.x, y: node.centre.y, z: node.centre.z, halfwidth: node.halfwidth / 2 }));
+    const depthElevenCentre = { x: smallestNode!.x + smallestNode!.halfwidth, y: smallestNode!.y - smallestNode!.halfwidth, z: smallestNode!.z + smallestNode!.halfwidth };
+    expect(tieWinnerSitsInQueryLeaf(viewportPoint, cubeBox(depthElevenCentre.x, depthElevenCentre.y, depthElevenCentre.z, smallestNode!.halfwidth))).toBe(true);
+    expect(tieWinnerSitsInQueryLeaf({ ...viewportPoint, x: leafCentreX }, rm52OctreeBox("20_20.WaterVolume5"))).toBe(false);
+    expect(splittableOctreeBranchOf({ ...viewportPoint, x: leafCentreX })).toBeNull();
+    const parentBox = cubeBox(parentCentreX, parentCentreY, parentCentreZ, parentHalfwidth);
+    const visitedHalfwidths: number[] = [];
+    const walkEnd = walkSplittableOctreeBranch(viewportPoint, visitedHalfwidths, (halfwidths, centreX, centreY, centreZ, halfwidth) => {
+      halfwidths.push(halfwidth);
+      return parentBox.minimum.x <= centreX - halfwidth && parentBox.maximum.x >= centreX + halfwidth && parentBox.minimum.y <= centreY - halfwidth
+        && parentBox.maximum.y >= centreY + halfwidth && parentBox.minimum.z <= centreZ - halfwidth && parentBox.maximum.z >= centreZ + halfwidth;
+    });
+    expect(walkEnd).toBe("stopped-at-node");
+    expect(visitedHalfwidths.at(-1)).toBe(parentHalfwidth);
   });
 });

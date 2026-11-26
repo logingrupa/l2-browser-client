@@ -1,6 +1,9 @@
 import { FOG_RANGE_SLOT_COUNT } from "../../../materials/ue2/model/fog";
 import type { FogColourBytes, FogInfoColourKey, FogRangeBounds, L2FogInfoRecord } from "../../../shared/fogInfoHourlyColours";
-import { isJsonRecord, readLightingFields, requireLightingRecords, ueZeroFieldProvenance, unresolvedFieldProvenance, type LightingFields, type LightingFieldValue } from "./lightingFieldRecords";
+import {
+  isJsonRecord, readLevelActorSlot, readLightingFields, requireDistinctLevelActorSlots, requireLightingRecords, ueZeroFieldProvenance, unresolvedFieldProvenance,
+  type LightingFields, type LightingFieldValue,
+} from "./lightingFieldRecords";
 
 export interface FogInfoTickFlags {
   readonly isStatic: boolean;
@@ -23,13 +26,6 @@ const colourChannels = ["R", "G", "B"] as const;
 const locationAxes = ["X", "Y", "Z"] as const;
 
 const isFiniteNumber = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
-
-function readLevelActorSlot(value: Readonly<Record<string, unknown>>, label: string): number | null {
-  requireLightingRecords(Object.hasOwn(value, "levelActorSlot"), `${label} has no levelActorSlot.`);
-  const slot = value.levelActorSlot;
-  requireLightingRecords(slot === null || (Number.isSafeInteger(slot) && (slot as number) >= 0), `${label} levelActorSlot must be null or a non-negative integer.`);
-  return slot as number | null;
-}
 
 function readTickFlag(field: LightingFieldValue, label: string): boolean {
   if (field.provenance === ueZeroFieldProvenance && field.value === null) return false;
@@ -107,7 +103,6 @@ function readFogInfo(value: unknown, position: number): DecodedFogInfo {
 
 export function decodeFogInfos(values: readonly unknown[]): DecodedFogInfo[] {
   const fogInfos = values.map(readFogInfo);
-  const slots = fogInfos.flatMap(fogInfo => fogInfo.levelActorSlot === null ? [] : [fogInfo.levelActorSlot]);
-  requireLightingRecords(new Set(slots).size === slots.length, "two fogInfos share a levelActorSlot.");
+  requireDistinctLevelActorSlots(fogInfos, "fogInfos");
   return fogInfos;
 }

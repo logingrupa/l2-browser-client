@@ -107,27 +107,27 @@ describe("decodeTileLighting", () => {
     expect(model.records.fogInfos.map(fogInfo => [fogInfo.exportIndex, fogInfo.unresolvedReason, fogInfo.record?.fogRanges.length])).toEqual([[9236, null, 5]]);
   });
 
-  it("refuses schema 2 records, whose fogInfos carry no levelActorSlot", () => {
-    expect(() => decoded(tileLightingArrays({ ...tileLightingRecordsDocument(), schemaVersion: 2 }))).toThrow(/must be native-tile-lighting-records schema 3/);
+  it("refuses schema 3 records, whose physicsVolumes carry no levelActorSlot or octreeBox", () => {
+    expect(() => decoded(tileLightingArrays({ ...tileLightingRecordsDocument(), schemaVersion: 3 }))).toThrow(/must be native-tile-lighting-records schema 4/);
   });
 
   it("decodes each physics volume's fog route and volume query fields, with ue-zero as false, 0 and no brush, and the spawned default", () => {
     const records = { ...tileLightingRecordsDocument(), physicsVolumes: [physicsVolumeRecord(375, "20_20.WaterVolume14", { Priority: -5, Location: { X: 4623.8, Y: 70335.93, Z: -3792 } }),
       physicsVolumeRecord(13247, "20_20.PhysicsVolume0", { bDistanceFog: null, DistanceFogColor: null, DistanceFogStart: null, DistanceFogEnd: null, bL2WaterVolume: null,
-        Brush: null, bDeleteMe: true, Priority: -1000000 }, false)] };
+        Brush: null, bDeleteMe: true, Priority: -1000000 }, null, { decision: "declared-none", nodeCount: 0, octreeBox: null })] };
     const { volumes, spawnedDefault } = decoded(tileLightingArrays(records)).records.physicsVolumes;
-    expect(volumes[0]).toEqual({ exportIndex: 375, object: "20_20.WaterVolume14", levelActor: true, status: "resolved",
+    expect(volumes[0]).toEqual({ exportIndex: 375, object: "20_20.WaterVolume14", levelActorSlot: 375, octreeBox: null, status: "resolved",
       fog: { distanceFog: true, useDistanceFogColour: false, waterVolume: true, tuple: { colourBgra: [128, 64, 32, 64], startSourceUnits: 8, endSourceUnits: 2000 } },
       query: { priority: -5, deleteMe: false, hasBrush: true, collideActors: true, blockNonZeroExtentTraces: true,
         location: { x: Math.fround(4623.8), y: Math.fround(70335.93), z: -3792 }, collisionRadius: 22, collisionHeight: 22 } });
-    expect(volumes[1]).toMatchObject({ levelActor: false, fog: { distanceFog: false, waterVolume: false, tuple: { colourBgra: [0, 0, 0, 0], startSourceUnits: 0, endSourceUnits: 0 } },
+    expect(volumes[1]).toMatchObject({ levelActorSlot: null, octreeBox: null, fog: { distanceFog: false, waterVolume: false, tuple: { colourBgra: [0, 0, 0, 0], startSourceUnits: 0, endSourceUnits: 0 } },
       query: { priority: -1000000, deleteMe: true, hasBrush: false } });
     expect(spawnedDefault).toEqual({ status: "resolved", priority: -1000000,
       fog: { distanceFog: false, useDistanceFogColour: false, waterVolume: false, tuple: { colourBgra: [0, 0, 0, 0], startSourceUnits: 0, endSourceUnits: 0 } } });
   });
 
   it("resolves the level default from the one LevelInfo PhysicsVolume: null or a bDeleteMe record spawns, a live record is cached, anything else is unresolved", () => {
-    const water = physicsVolumeRecord(375, "20_20.WaterVolume14"), deleted = physicsVolumeRecord(13247, "20_20.PhysicsVolume0", { bDeleteMe: true }, false);
+    const water = physicsVolumeRecord(375, "20_20.WaterVolume14"), deleted = physicsVolumeRecord(13247, "20_20.PhysicsVolume0", { bDeleteMe: true }, null);
     const unresolvedPriority = { ...physicsVolumeRecord(3, "20_21.PhysicsVolume4"), fields: physicsVolumeRecord(3, "20_21.PhysicsVolume4").fields
       .map(field => field.field === "Priority" ? { ...field, provenance: "unresolved" } : field) };
     const levelDefaultOf = (levelInfos: readonly unknown[]) => decoded(tileLightingArrays({ ...tileLightingRecordsDocument(), levelInfos,
@@ -144,8 +144,26 @@ describe("decodeTileLighting", () => {
   it.each([
     ["a missing levelInfos list", (records: Record<string, unknown>) => { delete records.levelInfos; }, /need zones, fogInfos, physicsVolumes and levelInfos lists/],
     ["a missing physicsVolumes list", (records: Record<string, unknown>) => { delete records.physicsVolumes; }, /need zones, fogInfos, physicsVolumes and levelInfos lists/],
-    ["a record without levelActor", (records: Record<string, unknown>) => { records.physicsVolumes = [{ ...physicsVolumeRecord(8, "W"), levelActor: undefined }]; },
-      /physicsVolumes\[0\] has no exportIndex, object and levelActor/],
+    ["a record without levelActorSlot", (records: Record<string, unknown>) => {
+      const { levelActorSlot: _levelActorSlot, ...withoutSlot } = physicsVolumeRecord(8, "W");
+      records.physicsVolumes = [withoutSlot];
+    }, /physicsVolumes\[0\] has no levelActorSlot/],
+    ["a negative levelActorSlot", (records: Record<string, unknown>) => { records.physicsVolumes = [physicsVolumeRecord(8, "W", {}, -1)]; },
+      /physicsVolumes\[0\] levelActorSlot must be null or a non-negative integer/],
+    ["two records in one levelActorSlot", (records: Record<string, unknown>) => { records.physicsVolumes = [physicsVolumeRecord(8, "W", {}, 40), physicsVolumeRecord(9, "V", {}, 40)]; },
+      /two physicsVolumes share a levelActorSlot/],
+    ["a record without its vols join", (records: Record<string, unknown>) => {
+      const { vols: _vols, ...withoutVols } = physicsVolumeRecord(8, "W");
+      records.physicsVolumes = [withoutVols];
+    }, /physicsVolumes\[0\] has no vols join/],
+    ["a vols join without octreeBox", (records: Record<string, unknown>) => { records.physicsVolumes = [{ ...physicsVolumeRecord(8, "W"), vols: { decision: "declared-none", nodeCount: 6 } }]; },
+      /physicsVolumes\[0\].vols has no octreeBox/],
+    ["an octreeBox of five bounds", (records: Record<string, unknown>) => {
+      records.physicsVolumes = [physicsVolumeRecord(8, "W", {}, 8, { decision: "declared-none", nodeCount: 6, octreeBox: [0, 0, 0, 1, 1] })];
+    }, /physicsVolumes\[0\].vols.octreeBox must be null or six finite numbers/],
+    ["an octreeBox whose minimum exceeds its maximum", (records: Record<string, unknown>) => {
+      records.physicsVolumes = [physicsVolumeRecord(8, "W", {}, 8, { decision: "declared-none", nodeCount: 6, octreeBox: [2, 0, 0, 1, 1, 1] })];
+    }, /physicsVolumes\[0\].vols.octreeBox minimum exceeds its maximum/],
     ["a Priority outside int32", (records: Record<string, unknown>) => { records.physicsVolumes = [physicsVolumeRecord(8, "W", { Priority: 2 ** 31 })]; },
       /physicsVolumes\[0\].Priority is not an int32/],
     ["a colour channel outside a byte", (records: Record<string, unknown>) => { records.physicsVolumes = [physicsVolumeRecord(8, "W", { DistanceFogColor: { R: 256, G: 0, B: 0, A: 0 } })]; },
@@ -168,10 +186,10 @@ describe("decodeTileLighting", () => {
     const record = physicsVolumeRecord(8, "20_21.WaterVolume8");
     const unresolved = { ...record, fields: record.fields.map(field => field.field === "CollisionHeight" ? { ...field, provenance: "unresolved", value: null } : field) };
     expect(decoded(tileLightingArrays({ ...tileLightingRecordsDocument(), physicsVolumes: [unresolved] })).records.physicsVolumes.volumes)
-      .toEqual([{ exportIndex: 8, object: "20_21.WaterVolume8", levelActor: true, status: "unresolved", unresolvedField: "CollisionHeight" }]);
+      .toEqual([{ exportIndex: 8, object: "20_21.WaterVolume8", levelActorSlot: 8, octreeBox: null, status: "unresolved", unresolvedField: "CollisionHeight" }]);
     const withoutPhysicsVolumes = Object.fromEntries(Object.entries(tileLightingRecordsDocument()).filter(([key]) => key !== "physicsVolumes"));
     expect(() => decoded(tileLightingArrays({ ...withoutPhysicsVolumes, schemaVersion: 1, waterVolumes: [{ exportIndex: 8 }] })))
-      .toThrow(/must be native-tile-lighting-records schema 3/);
+      .toThrow(/must be native-tile-lighting-records schema 4/);
   });
 
   it("refuses page counts that disagree with the page arrays", () => {

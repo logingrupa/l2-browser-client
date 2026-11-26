@@ -1,0 +1,331 @@
+{
+ "schemaVersion": 1,
+ "kind": "volume-order-rm52-fixtures",
+ "source": {
+  "delivery": "rea-in/20261113-roadmap/volume-order-sky-rm52",
+  "commit": "5e22d30e1c14dbf141190a7d37df1218d01dd608",
+  "manifestSha256": "ba4e7f2afa5f3ff47f30489a683ca0dfda4c6924250e517b9a8af9e78f1aa05f",
+  "files": {
+   "frame-5.json": "9b0858a84ee2e9bdb8781966dc8ac2cb1876a784e77a6f4bc2a0c1d03c5d6261",
+   "load.json": "0a4825d7f89acb6221a5daac0fe7dc0a545fa6c9e67bdf00ac3245bc82d5dda2",
+   "tree.json": "bcfc8614d24d041f0e91c1445d6c62998fced6b4c6c8284eacdfbe833ef8c656",
+   "octree-walk.json": "2b1ad854f17c3a68b0e27e773f9738d835d5edb5040f8e087fa2154402036ed3",
+   "sky.json": "c9e6a1fbcad80b2d3678a86c3e31224018ef522ccd582a5f9f7e235ac3f64231"
+  }
+ },
+ "frame5": {
+  "map": "20_20",
+  "point": [
+   4616.0,
+   68500.0,
+   -4300.0
+  ],
+  "possibleTerminalDepthsChecked": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10,
+   11
+  ],
+  "observedLeafDepth": 9,
+  "observedBranch": [
+   6,
+   1,
+   1,
+   3,
+   3,
+   1,
+   1,
+   4,
+   4
+  ],
+  "replayedResidentsHere": [
+   "20_20.WaterVolume14",
+   "20_20.WaterVolume5"
+  ],
+  "headFirstHits": [
+   "20_20.WaterVolume5",
+   "20_20.WaterVolume14"
+  ],
+  "selected": "20_20.WaterVolume5",
+  "comparedDb25Frames": [
+   5,
+   6,
+   7
+  ]
+ },
+ "volumes": [
+  {
+   "actor": "20_20.WaterVolume14",
+   "exportIndex": 375,
+   "slot": 4998,
+   "slotHex": "0x1386",
+   "priority": 0,
+   "locationF32": [
+    "0x45907e9f",
+    "0x47895ff7",
+    "0xc56d0000"
+   ],
+   "prePivotF32": [
+    "0xc67fc0e0",
+    "0x467be010",
+    "0x43fb0020"
+   ],
+   "localToWorldTranslationF32": [
+    "0x46a40018",
+    "0x4753c7ea",
+    "0xc5863002"
+   ],
+   "modelBoundsF32": [
+    "0xc6800000",
+    "0x46300000",
+    "0xc3fa0000",
+    "0x46380000",
+    "0x467c0000",
+    "0x43fa0000"
+   ],
+   "octreeBoundsF32": [
+    "0x458fdec6",
+    "0x477fc3b7",
+    "0xc595f19c",
+    "0x4700043f",
+    "0x4789660f",
+    "0xc56cdcd1"
+   ]
+  },
+  {
+   "actor": "20_20.WaterVolume5",
+   "exportIndex": 391,
+   "slot": 5000,
+   "slotHex": "0x1388",
+   "priority": 0,
+   "locationF32": [
+    "0x00000000",
+    "0x478e7000",
+    "0xc56e0000"
+   ],
+   "prePivotF32": [
+    "0xc67fc0e0",
+    "0x4687f008",
+    "0x43f30020"
+   ],
+   "localToWorldTranslationF32": [
+    "0x467fc0e0",
+    "0x4758e7fc",
+    "0xc5863002"
+   ],
+   "modelBoundsF32": [
+    "0xc67fc000",
+    "0x46300000",
+    "0xc3fa0000",
+    "0xc6378000",
+    "0x46880000",
+    "0x43fa0000"
+   ],
+   "octreeBoundsF32": [
+    "0xc07ecccc",
+    "0x478271e4",
+    "0xc595f19c",
+    "0x4590a35a",
+    "0x478e7618",
+    "0xc56cdcd1"
+   ]
+  }
+ ],
+ "octreeWalk": {
+  "rootCubeAddress": "0x10dad250",
+  "nodes": [
+   {
+    "path": [],
+    "cube": [
+     0.0,
+     0.0,
+     0.0,
+     360448.0
+    ],
+    "residents": []
+   },
+   {
+    "path": [
+     6
+    ],
+    "cube": [
+     180224.0,
+     180224.0,
+     -180224.0,
+     180224.0
+    ],
+    "residents": []
+   },
+   {
+    "path": [
+     6,
+     1
+    ],
+    "cube": [
+     90112.0,
+     90112.0,
+     -90112.0,
+     90112.0
+    ],
+    "residents": []
+   },
+   {
+    "path": [
+     6,
+     1,
+     1
+    ],
+    "cube": [
+     45056.0,
+     45056.0,
+     -45056.0,
+     45056.0
+    ],
+    "residents": []
+   },
+   {
+    "path": [
+     6,
+     1,
+     1,
+     3
+    ],
+    "cube": [
+     22528.0,
+     67584.0,
+     -22528.0,
+     22528.0
+    ],
+    "residents": []
+   },
+   {
+    "path": [
+     6,
+     1,
+     1,
+     3,
+     3
+    ],
+    "cube": [
+     11264.0,
+     78848.0,
+     -11264.0,
+     11264.0
+    ],
+    "residents": []
+   },
+   {
+    "path": [
+     6,
+     1,
+     1,
+     3,
+     3,
+     1
+    ],
+    "cube": [
+     5632.0,
+     73216.0,
+     -5632.0,
+     5632.0
+    ],
+    "residents": []
+   },
+   {
+    "path": [
+     6,
+     1,
+     1,
+     3,
+     3,
+     1,
+     1
+    ],
+    "cube": [
+     2816.0,
+     70400.0,
+     -2816.0,
+     2816.0
+    ],
+    "residents": []
+   },
+   {
+    "path": [
+     6,
+     1,
+     1,
+     3,
+     3,
+     1,
+     1,
+     4
+    ],
+    "cube": [
+     4224.0,
+     68992.0,
+     -4224.0,
+     1408.0
+    ],
+    "residents": []
+   },
+   {
+    "path": [
+     6,
+     1,
+     1,
+     3,
+     3,
+     1,
+     1,
+     4,
+     4
+    ],
+    "cube": [
+     4928.0,
+     68288.0,
+     -4928.0,
+     704.0
+    ],
+    "residents": [
+     "20_20.WaterVolume14",
+     "20_20.WaterVolume5"
+    ]
+   }
+  ]
+ },
+ "skyWaterFrames": [
+  {
+   "frame": "0x00000004",
+   "selectedVolume": "20_20.DefaultPhysicsVolume1",
+   "routeTaken": "non_volume_route (zone/manager)"
+  },
+  {
+   "frame": "0x00000005",
+   "selectedVolume": "20_20.WaterVolume5",
+   "routeTaken": "bDistanceFog_volume_route -> 0x1065ee40 jne 0x1065f9be -> FUN_10657850(scene,0,0,0,0)"
+  },
+  {
+   "frame": "0x00000006",
+   "selectedVolume": "20_20.WaterVolume5",
+   "routeTaken": "bDistanceFog_volume_route -> 0x1065ee40 jne 0x1065f9be -> FUN_10657850(scene,0,0,0,0)"
+  },
+  {
+   "frame": "0x00000007",
+   "selectedVolume": "20_20.WaterVolume5",
+   "routeTaken": "bDistanceFog_volume_route -> 0x1065ee40 jne 0x1065f9be -> FUN_10657850(scene,0,0,0,0)"
+  },
+  {
+   "frame": "0x00000008",
+   "selectedVolume": "20_20.DefaultPhysicsVolume1",
+   "routeTaken": "non_volume_route (zone/manager)"
+  }
+ ]
+}
