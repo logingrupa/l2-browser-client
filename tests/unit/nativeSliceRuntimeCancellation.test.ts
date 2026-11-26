@@ -88,11 +88,12 @@ describe("native slice runtime cancellation and rollback", () => {
 
   it("rolls back UI, adapter and registry when attaching the authored camera fails", async () => {
     runtimeBoundaryMocks.camera.mockImplementationOnce(() => { throw new Error("Camera attachment failed"); });
-    const before = harness.scene.onBeforeRenderObservable.observers.length;
+    const liveBeforeRenderObserverCount = () => harness.scene.onBeforeRenderObservable.observers.filter(observer => !observer._willBeUnregistered).length;
+    const before = liveBeforeRenderObserverCount();
     await expect(startRuntime(baseRuntimeSettings, new AbortController().signal)).rejects.toThrow("Camera attachment failed");
     for (const registry of runtimeBoundaryMocks.registries) expect(registry.dispose).toHaveBeenCalledTimes(1);
     for (const ui of runtimeBoundaryMocks.uis) { expect(ui.dispose).toHaveBeenCalledTimes(1); expect(ui.adapter.getInitialState()).toEqual([]); }
-    expect(harness.scene.onBeforeRenderObservable.observers.length).toBe(before);
+    expect(liveBeforeRenderObserverCount()).toBe(before);
     expect(window.__nativeSlice).toBeUndefined();
   });
 
