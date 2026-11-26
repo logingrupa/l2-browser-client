@@ -69,7 +69,6 @@ export const cameraEnvironmentGaps = {
   cameraZoneUnknown: "camera-zone-unknown",
   fogInfoReferencePawnAbsent: "fog-info-reference-pawn-absent",
   viewZoneCurrentLevelUnported: "fog-view-zone-current-level-unported",
-  volumeSkyFogInfoListUnresolved: "fog-volume-sky-fog-info-list-unresolved",
 } as const;
 
 const noCameraZone = -1;
@@ -77,7 +76,6 @@ const noRetainedFogInfos: readonly WeightedFogInfo[] = [];
 const byteMaximum = 255;
 const unknownZoneClear: ViewClearColour = { status: "unresolved", reason: cameraEnvironmentGaps.cameraZoneUnknown };
 const pawnAbsentRetained: RetainedFogInfoList = { status: "unresolved", reason: cameraEnvironmentGaps.fogInfoReferencePawnAbsent };
-const volumeSkyListRetained: RetainedFogInfoList = { status: "unresolved", reason: cameraEnvironmentGaps.volumeSkyFogInfoListUnresolved };
 const volumeFogEnabled: boolean = FOG_CONSTANTS.volumeViewportFlag.runtimeDefault;
 const skySceneFogOf = (fog: FogState): SkySceneFog => ({ route: FOG_CONSTANTS.skySceneRoute.value, fog });
 
@@ -102,10 +100,11 @@ export function createCameraEnvironmentEvaluator(transition: CameraFogTransition
     const { colourBgra, start, end } = transition.state;
     publishTupleFog(true, source, colourBgra[2], colourBgra[1], colourBgra[0], start, end);
   };
-  const advanceVolumeRoute = (sources: CameraEnvironmentFrameSources, route: VolumeFogRoute, hasFogInfos: boolean) => {
+  const advanceVolumeRoute = (sources: CameraEnvironmentFrameSources, route: VolumeFogRoute) => {
     environment.route = route;
-    if (hasFogInfos) { environment.gaps.push(cameraEnvironmentGaps.volumeSkyFogInfoListUnresolved); environment.retainedFogInfos = volumeSkyListRetained; }
-    else { listed.hour = sources.hour; listed.fogInfos = noRetainedFogInfos; environment.retainedFogInfos = listed; }
+    listed.hour = sources.hour;
+    listed.fogInfos = noRetainedFogInfos;
+    environment.retainedFogInfos = listed;
     const { rgbBytes, startSourceUnits, endSourceUnits } = volumeHistory.output;
     publishTupleFog(volumeFogEnabled, "volume", rgbBytes[0], rgbBytes[1], rgbBytes[2], startSourceUnits, endSourceUnits);
     return environment;
@@ -148,7 +147,7 @@ export function createCameraEnvironmentEvaluator(transition: CameraFogTransition
       if (scene.registeredTileIds.length > 1) gaps.push(cameraEnvironmentGaps.viewZoneCurrentLevelUnported);
       const { rootVolume } = sources;
       for (const reason of rootVolume.unresolvedReasons) gaps.push(reason);
-      if (rootVolume.equalPriorityOrderAssumed) gaps.push(viewPhysicsVolumeGaps.equalPriorityOrderAssumed);
+      if (rootVolume.octreeTieOrderUnproven) gaps.push(viewPhysicsVolumeGaps.octreeTieOrderUnproven);
       for (const reason of scene.unresolvedFogInfoReasons) gaps.push(reason);
       const cameraZone = scene.visibility?.frame()?.cameraZone ?? noCameraZone;
       const viewZone = cameraZone === noCameraZone ? undefined : scene.zonesByIndex.get(cameraZone);
@@ -156,10 +155,10 @@ export function createCameraEnvironmentEvaluator(transition: CameraFogTransition
       if (cameraZone === noCameraZone) { gaps.push(cameraEnvironmentGaps.cameraZoneUnknown); environment.clearColour = unknownZoneClear; }
       else if (viewZone === undefined) { gaps.push(unlistedZoneGap(cameraZone)); environment.clearColour = unlistedZoneClear; }
       else environment.clearColour = viewZone.clearColour;
-      const hasFogInfos = scene.localList.fogInfos.length > 0 || scene.firstUnresolvedFogInfo !== null;
       environment.rootVolume = rootVolume.volume;
       const volumeRoute = advanceVolumeFogHistory(volumeHistory, rootVolume.volume, settings.waterVolumeFog);
-      if (volumeRoute !== null) return advanceVolumeRoute(sources, volumeRoute, hasFogInfos);
+      if (volumeRoute !== null) return advanceVolumeRoute(sources, volumeRoute);
+      const hasFogInfos = scene.localList.fogInfos.length > 0 || scene.firstUnresolvedFogInfo !== null;
       const pawn = sources.referencePawnSourcePosition;
       const list = hasFogInfos && pawn !== null ? scene.localList.evaluate(pawn, sources.hour, settings) : null;
       listed.hour = sources.hour;

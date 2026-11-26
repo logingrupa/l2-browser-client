@@ -16,6 +16,18 @@ export function requireLightingRecords(condition: boolean, message: string): ass
   if (!condition) throw new TileLightingDecodeError(`lighting records: ${message}`);
 }
 
+export function readLevelActorSlot(value: Readonly<Record<string, unknown>>, label: string): number | null {
+  requireLightingRecords(Object.hasOwn(value, "levelActorSlot"), `${label} has no levelActorSlot.`);
+  const slot = value.levelActorSlot;
+  requireLightingRecords(slot === null || (Number.isSafeInteger(slot) && (slot as number) >= 0), `${label} levelActorSlot must be null or a non-negative integer.`);
+  return slot as number | null;
+}
+
+export function requireDistinctLevelActorSlots(records: readonly { readonly levelActorSlot: number | null }[], listName: string): void {
+  const slots = records.flatMap(record => record.levelActorSlot === null ? [] : [record.levelActorSlot]);
+  requireLightingRecords(new Set(slots).size === slots.length, `two ${listName} share a levelActorSlot.`);
+}
+
 export function readLightingFields(list: unknown, label: string): LightingFields {
   requireLightingRecords(Array.isArray(list), `${label} is not a field list.`);
   const fields = new Map<string, LightingFieldValue>();

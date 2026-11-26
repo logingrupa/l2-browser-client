@@ -9,7 +9,10 @@ const fogSelectionAnswer = "DB-25 main-view-fog-db25 98e227ef db25.json fa3bf771
 const volumeSelectionAnswer = "DB-25 main-view-fog-db25 98e227ef volume-selection.json bc96ecd3";
 const waterHistoryAnswer = "DB-25 main-view-fog-db25 98e227ef water-history.json 3ea5d71b";
 const liveWaterAnswer = "DB-25 main-view-fog-db25 98e227ef live-20_20.json 85134520";
+const volumeOrderAnswer = "RM-52 volume-order-sky-rm52 5e22d30e tree.json bcfc8614 and frame-5.json 9b0858a8";
+const volumeSkyAnswer = "RM-52 volume-order-sky-rm52 5e22d30e sky.json c9e6a1fb";
 const volumeWaterHistory = { weightPerSecond: 0.5, settledTimerSeconds: 1000000 } as const;
+const volumeTieOctree = { rootHalfwidth: 360448, splitWhenChildHalfwidthAbove: 100 } as const;
 
 const materialFogFamilies = {
   finalBlend: ["fog-colour", "neutral-grey", "fog-colour", "black", "black", "black", "black", "black", "fog-colour"],
@@ -95,10 +98,18 @@ const fogConstantRows = {
   volumeSelection: {
     id: "fog.volume-selection",
     value: "cached-level-default-then-strict-signed-priority",
-    provenance: `${volumeSelectionAnswer} Q1: the seed is LevelInfo.PhysicsVolume (+0x1b8) or, when null, a spawned DefaultPhysicsVolume with Priority -1000000 (0xfff0bdc0, 0x105c36eb..0x105c37bc, lighting rule spawned-default-physics-volume-priority); 20_20 LevelInfo0 names PhysicsVolume0 with bDeleteMe set and live 20_20 selects a spawned DefaultPhysicsVolume1, while 20_21 PhysicsVolume4 (export 3, level actor) keeps its own Priority. The point hits of ActorPointCheck 0x1060038e replace the best only on a strict signed Priority >, so the first equal keeps the win and a tie with the seed loses (priorityReplays 1 to 6). Membership 0x105cab99..0x105cabe0: level actor, bCollideActors, bBlockNonZeroExtentTraces even at zero extent, not bDeleteMe. A brush volume walks its BSP (the movement point walk); a brushless one is the shared cylinder 0x10645a29..0x10645aeb, inside when dz^2 < CollisionHeight^2 and dx^2 + dy^2 < CollisionRadius^2. The skeletal attachment exception 0x105c38ac..0x105c390c is not ported: the viewport actor is never attached. The client queries only the view tile: its CollisionTile brushes merged with the brushless RECS volumes the converter keeps out of VOLS, in export order; native visits a head-prepended octree list, so equal priorities between two hits name fog-volume-equal-priority-order-assumed (live 20_20 frames 5..7 pick WaterVolume5, export 0x187, where export order picks WaterVolume14, 0x177)`,
+    provenance: `${volumeSelectionAnswer} Q1: the seed is LevelInfo.PhysicsVolume (+0x1b8) or, when null, a spawned DefaultPhysicsVolume with Priority -1000000 (0xfff0bdc0, 0x105c36eb..0x105c37bc, lighting rule spawned-default-physics-volume-priority); 20_20 LevelInfo0 names PhysicsVolume0 with bDeleteMe set and live 20_20 selects a spawned DefaultPhysicsVolume1, while 20_21 PhysicsVolume4 (export 3, level actor) keeps its own Priority. The point hits of ActorPointCheck 0x1060038e replace the best only on a strict signed Priority >, so the first equal keeps the win and a tie with the seed loses (priorityReplays 1 to 6). Membership 0x105cab99..0x105cabe0: level actor, bCollideActors, bBlockNonZeroExtentTraces even at zero extent, not bDeleteMe. A brush volume walks its BSP (the movement point walk); a brushless one is the shared cylinder 0x10645a29..0x10645aeb, inside when dz^2 < CollisionHeight^2 and dx^2 + dy^2 < CollisionRadius^2. The skeletal attachment exception 0x105c38ac..0x105c390c is not ported: the viewport actor is never attached. The client queries only the view tile: its CollisionTile brushes and the brushless RECS volumes the converter keeps out of VOLS. ${volumeOrderAnswer}: volumes register in serialized Level Actors slot order (0x105cab99..0x105cabe0, 0x105cde77..0x105cdeea), ActorPointCheck tests a node's residents in ascending index (0x10600350) and prepends each hit (0x10600482), so the client visits candidates in ascending levelActorSlot and compares the reversed hit list; 20_20 WaterVolume14 (slot 0x1386) and WaterVolume5 (slot 0x1388) give WaterVolume5 at DB-25 frames 5..7. That order is leaf-local; fog.volume-tie-octree names when it is proven`,
     status: "confirmed-interlude",
     interludeEvidence: "Engine.dll 4dd2f63c L2GetPhysicsVolume 0x105c36eb..0x105c37bc, ActorPointCheck 0x1060038e, cylinder 0x10645a29..0x10645aeb",
-    runtimeDefault: "cached-level-default-then-strict-signed-priority-in-export-order",
+    runtimeDefault: "cached-level-default-then-strict-signed-priority-over-the-hits-in-descending-level-slot",
+  },
+  volumeTieOctree: {
+    id: "fog.volume-tie-octree",
+    value: volumeTieOctree,
+    provenance: `${volumeOrderAnswer}: the root cube 0x10dad250 is (0,0,0,360448); StoreActor 0x10601ce0 splits a leaf on its fourth resident when halfwidth/2 > 100 and refilters the prior residents in order, so the smallest node is 176 UU at depth 11; MultiNodeFilter 0x105feb00 (every placed volume, registered before bBegunPlay) stores an actor on a leaf or on a node its padded OctreeBox (lighting rule physics-volume-octree-box) contains, inclusive; the query 0x105fe8e0 descends into the child whose X=4, Y=2, Z=1 bits are the strict sides of the point and stops after a node's residents when the point equals a split plane. A tie therefore goes to the highest slot exactly when that hit sits in the query leaf: proven when the point lies on no split plane of a node that can split and the winner's OctreeBox contains none of those nodes on the query branch, else fog-volume-octree-tie-order-unproven. The frame-5 replay shows neither water box contains an ancestor at any leaf depth 0..11 and the live walk finds both in the depth 9 leaf. Registration history of other actors is not modelled`,
+    status: "confirmed-interlude",
+    interludeEvidence: "Engine.dll 4dd2f63c root cube 0x10dad250, MultiNodeFilter 0x105feb00, StoreActor 0x10601ce0, child select 0x105fe8e0",
+    runtimeDefault: volumeTieOctree,
   },
   volumeViewportFlag: {
     id: "fog.volume-viewport-flag",
@@ -211,6 +222,14 @@ const fogConstantRows = {
     status: "confirmed-interlude",
     interludeEvidence: "Engine.dll FSkySceneNode::Render 0x10660000, world entry 0x1058a916, SkyLevel gate 0x10591691; l2.ini 9881523b",
     runtimeDefault: "inherit-level",
+  },
+  volumeSkyMaterialColour: {
+    id: "fog.volume-sky-material-colour",
+    value: "hourly-environment",
+    provenance: `${volumeSkyAnswer}: after the volume or water-history SetDistanceFog the root jumps at 0x1065ee40 past the zone, FL2FogManager and L2FogInfo list region and calls FUN_10657850 (thunk 0x1030b9a6) at 0x1065f9c7 with (scene, 0, 0, 0, 0); override 0 samples UL2NEnvManager at the game hour Env+0x134 through GetSkyBoxColor 0x105171c0, GetHazeColor 0x1051c3c0 and GetCloudColor 0x1051c9c0 and writes RGB only into the matched UColorModifier; the L2FogInfo list sky override is the other call site 0x1065f474. DB-25 live 20_20 frames 5..7 take this route; the shared-sky pass keeps the volume distance fog (fog.sky-scene-route)`,
+    status: "confirmed-interlude",
+    interludeEvidence: "Engine.dll 4dd2f63c FLevelSceneNode::Render 0x1065ee40, 0x1065f9c7, FUN_10657850 0x10657850..0x10657b0d",
+    runtimeDefault: "hourly-environment",
   },
 } as const satisfies Record<string, ReferenceConstantRow<unknown>>;
 

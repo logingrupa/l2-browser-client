@@ -51,8 +51,8 @@ class FogInfoLevelActorSlotTests(unittest.TestCase):
                          (DB25_MANIFEST_SHA256, DB25_FOG_MANAGER_SHA256))
         self.assertEqual(len(DB25_FIXTURES['levelActorSlots']['20_21']), DB25_FOG_INFO_COUNT_20_21)
 
-    def test_the_records_schema_is_3_and_the_slot_rule_is_applied_from_the_recipe(self):
-        self.assertEqual(LIGHTING_RECORDS_SCHEMA_VERSION, 3)
+    def test_the_records_schema_is_4_and_the_slot_rule_is_applied_from_the_recipe(self):
+        self.assertEqual(LIGHTING_RECORDS_SCHEMA_VERSION, 4)
         self.assertIn(SLOT_RULE, APPLIED_LIGHTING_RULES)
         rule = next(row for row in load_lighting_rules()['rows'] if row['id'] == SLOT_RULE)
         self.assertEqual(rule['status'], 'confirmed-interlude')

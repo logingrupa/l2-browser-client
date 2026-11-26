@@ -69,9 +69,16 @@ export function convertedEnvironmentFogRanges(): EnvironmentFogRanges {
 const physicsVolumeField = (field: string, value: unknown) =>
   ({ declaringClass: "Engine.PhysicsVolume", field, provenance: value === null ? "ue-zero" : "class-default", value });
 
-export function physicsVolumeRecord(exportIndex: number, object: string, fieldValues: PhysicsVolumeFieldValues = {}, levelActor = true) {
+export interface PhysicsVolumeVolsJoin {
+  readonly decision: string;
+  readonly nodeCount: number;
+  readonly octreeBox: readonly number[] | null;
+}
+
+export function physicsVolumeRecord(exportIndex: number, object: string, fieldValues: PhysicsVolumeFieldValues = {}, levelActorSlot: number | null = exportIndex,
+  vols: PhysicsVolumeVolsJoin | null = null) {
   const values: PhysicsVolumeFieldValues = { ...waterVolumeClassFields, Location: { X: 0, Y: 0, Z: 0 }, Brush: { class: "Object", object: `${object}.Brush` }, ...fieldValues };
-  return { exportIndex, object, actorClass: "Gameplay.WaterVolume", baseClass: "Engine.PhysicsVolume", zone: null, levelActor, vols: null,
+  return { exportIndex, object, actorClass: "Gameplay.WaterVolume", baseClass: "Engine.PhysicsVolume", zone: null, levelActorSlot, vols,
     fields: Object.entries(values).map(([field, value]) => physicsVolumeField(field, value)) };
 }
 
@@ -89,7 +96,7 @@ export function spawnedDefaultPhysicsVolumeRecord() {
 }
 
 export function decodedFogWorkedCaseRecords(tileRecords: FogWorkedCaseTileRecords): TileLightingRecords {
-  const document = { schemaVersion: 3, kind: "native-tile-lighting-records", fogInfos: tileRecords.fogInfos, zones: tileRecords.zones, physicsVolumes: [],
+  const document = { schemaVersion: 4, kind: "native-tile-lighting-records", fogInfos: tileRecords.fogInfos, zones: tileRecords.zones, physicsVolumes: [],
     levelInfos: [levelInfoRecord(null)], spawnedDefaultPhysicsVolume: spawnedDefaultPhysicsVolumeRecord() };
   return decodeTileLightingRecords(readTileLightingRecordsDocument(new TextEncoder().encode(JSON.stringify(document))));
 }

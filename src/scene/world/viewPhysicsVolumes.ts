@@ -1,10 +1,11 @@
 import type { Vector3 } from "../../shared/math/vector3";
-import type { PhysicsVolumeFog, PhysicsVolumeQueryFields, TilePhysicsVolumeRecords } from "./lighting/tilePhysicsVolumeRecords";
+import type { PhysicsVolumeFog, PhysicsVolumeOctreeBox, PhysicsVolumeQueryFields, TilePhysicsVolumeRecords } from "./lighting/tilePhysicsVolumeRecords";
 import { solidTreeHoldsPoint } from "./movement/core/bspCollisionTrace";
 import type { CollisionTile, CollisionVolume } from "./movement/core/collisionCell";
 import type { CollisionWorld } from "./movement/core/collisionWorld";
 import type { MovementNativeRules } from "./movement/core/movementRules";
 import { volumeSolidCollisionTree } from "./movement/core/volumeTrace";
+import { tieWinnerSitsInQueryLeaf } from "./physicsVolumeOctreeTieOrder";
 
 export interface ViewPhysicsVolume {
   readonly tileId: string;
@@ -16,6 +17,8 @@ export interface ViewPhysicsVolume {
 
 interface ViewVolumeCandidate {
   readonly volume: ViewPhysicsVolume;
+  readonly levelActorSlot: number;
+  readonly octreeBox: PhysicsVolumeOctreeBox | null;
   readonly holdsPoint: (point: Vector3) => boolean;
 }
 
@@ -42,7 +45,7 @@ export interface ViewVolumeCollision {
 export interface ViewPhysicsVolumeSelection {
   volume: ViewPhysicsVolume | null;
   unresolvedReasons: readonly string[];
-  equalPriorityOrderAssumed: boolean;
+  octreeTieOrderUnproven: boolean;
 }
 
 export const viewPhysicsVolumeGaps = {
@@ -50,7 +53,7 @@ export const viewPhysicsVolumeGaps = {
   collisionTileAbsentPrefix: "fog-volume-collision-tile-absent:",
   defaultUnresolvedPrefix: "fog-volume-default-unresolved:",
   candidateUnresolvedPrefix: "fog-volume-candidate-unresolved:",
-  equalPriorityOrderAssumed: "fog-volume-equal-priority-order-assumed",
+  octreeTieOrderUnproven: "fog-volume-octree-tie-order-unproven",
 } as const;
 
 const noReasons: readonly string[] = [];
@@ -58,7 +61,7 @@ const collisionWorldAbsentReasons: readonly string[] = [viewPhysicsVolumeGaps.co
 const tileVolumesByRecords = new WeakMap<TilePhysicsVolumeRecords, Map<string, ViewTilePhysicsVolumes>>();
 
 export function createViewPhysicsVolumeSelection(): ViewPhysicsVolumeSelection {
-  return { volume: null, unresolvedReasons: noReasons, equalPriorityOrderAssumed: false };
+  return { volume: null, unresolvedReasons: noReasons, octreeTieOrderUnproven: false };
 }
 
 function isCollisionMember(query: PhysicsVolumeQueryFields): boolean {
@@ -120,24 +123,16 @@ function candidateHoldsPoint(entry: TileVolumeEntry, tileId: string, query: Phys
   return point => solidTreeHoldsPoint(tree, point);
 }
 
-function tileVolumeEntriesInExportOrder(records: TilePhysicsVolumeRecords, tile: CollisionTile): TileVolumeEntry[] {
-  const collisionEntries: TileVolumeEntry[] = [];
+function tileVolumeEntries(records: TilePhysicsVolumeRecords, tile: CollisionTile): TileVolumeEntry[] {
+  const entries: TileVolumeEntry[] = [];
   tile.volumes.forEach((collisionVolume, collisionVolumeIndex) => {
-    if (collisionVolume.kind === "physics") collisionEntries.push({ exportIndex: collisionVolume.exportIndex, collisionVolume, collisionVolumeIndex });
+    if (collisionVolume.kind === "physics") entries.push({ exportIndex: collisionVolume.exportIndex, collisionVolume, collisionVolumeIndex });
   });
-  const collisionExportIndices = new Set(collisionEntries.map(entry => entry.exportIndex));
-  const recordOnlyEntries = records.volumes.filter(record => !collisionExportIndices.has(record.exportIndex))
-    .map(record => ({ exportIndex: record.exportIndex, collisionVolume: null, collisionVolumeIndex: -1 }))
-    .sort((left, right) => left.exportIndex - right.exportIndex);
-  const merged: TileVolumeEntry[] = [];
-  let collisionPosition = 0, recordOnlyPosition = 0;
-  while (collisionPosition < collisionEntries.length || recordOnlyPosition < recordOnlyEntries.length) {
-    const collisionEntry = collisionEntries[collisionPosition], recordOnlyEntry = recordOnlyEntries[recordOnlyPosition];
-    const takeRecordOnly = recordOnlyEntry !== undefined && (collisionEntry === undefined || recordOnlyEntry.exportIndex < collisionEntry.exportIndex);
-    if (takeRecordOnly) { merged.push(recordOnlyEntry); recordOnlyPosition += 1; }
-    else { merged.push(collisionEntry!); collisionPosition += 1; }
+  const collisionExportIndices = new Set(entries.map(entry => entry.exportIndex));
+  for (const record of records.volumes) {
+    if (!collisionExportIndices.has(record.exportIndex)) entries.push({ exportIndex: record.exportIndex, collisionVolume: null, collisionVolumeIndex: -1 });
   }
-  return merged;
+  return entries.sort((left, right) => left.exportIndex - right.exportIndex);
 }
 
 function buildCandidates(tileVolumes: ViewTilePhysicsVolumes, tile: CollisionTile, rules: MovementNativeRules): ViewVolumeCandidates {
@@ -145,16 +140,18 @@ function buildCandidates(tileVolumes: ViewTilePhysicsVolumes, tile: CollisionTil
   const recordsByExportIndex = new Map(records.volumes.map(record => [record.exportIndex, record]));
   const members: ViewVolumeCandidate[] = [], unresolvedReasons: string[] = [];
   const unresolved = (exportIndex: number, cause: string) => unresolvedReasons.push(`${viewPhysicsVolumeGaps.candidateUnresolvedPrefix}${tileId}:${exportIndex}:${cause}`);
-  for (const entry of tileVolumeEntriesInExportOrder(records, tile)) {
+  for (const entry of tileVolumeEntries(records, tile)) {
     const record = recordsByExportIndex.get(entry.exportIndex);
     if (record === undefined) { unresolved(entry.exportIndex, "record-missing"); continue; }
-    if (!record.levelActor) continue;
+    const { levelActorSlot, octreeBox } = record;
+    if (levelActorSlot === null) continue;
     if (record.status === "unresolved") { unresolved(entry.exportIndex, `field:${record.unresolvedField}`); continue; }
     if (!isCollisionMember(record.query)) continue;
     const holdsPoint = candidateHoldsPoint(entry, tileId, record.query, rules);
     if (holdsPoint === null) { unresolved(entry.exportIndex, "brush-unlinked"); continue; }
-    members.push({ volume: volumesByExportIndex.get(entry.exportIndex)!, holdsPoint });
+    members.push({ volume: volumesByExportIndex.get(entry.exportIndex)!, levelActorSlot, octreeBox, holdsPoint });
   }
+  members.sort((left, right) => left.levelActorSlot - right.levelActorSlot);
   return { members, unresolvedReasons };
 }
 
@@ -168,7 +165,7 @@ function candidatesOf(tileVolumes: ViewTilePhysicsVolumes, tile: CollisionTile, 
 
 export function selectViewPhysicsVolume(tileVolumes: ViewTilePhysicsVolumes | null, collision: ViewVolumeCollision | null, point: Vector3 | null,
   selection: ViewPhysicsVolumeSelection): ViewPhysicsVolumeSelection {
-  selection.equalPriorityOrderAssumed = false;
+  selection.octreeTieOrderUnproven = false;
   selection.volume = null;
   selection.unresolvedReasons = noReasons;
   if (tileVolumes === null || point === null) return selection;
@@ -178,16 +175,17 @@ export function selectViewPhysicsVolume(tileVolumes: ViewTilePhysicsVolumes | nu
   selection.volume = seed;
   const tile = collision.world.collisionTile(tileVolumes.tileId);
   if (tile === null) { selection.unresolvedReasons = tileVolumes.collisionTileAbsentReasons; return selection; }
-  const candidates = candidatesOf(tileVolumes, tile, collision.rules);
-  let best = seed, tied = false;
-  for (const candidate of candidates.members) {
+  const { members, unresolvedReasons } = candidatesOf(tileVolumes, tile, collision.rules);
+  let best: ViewVolumeCandidate | null = null, tied = false;
+  for (let index = members.length - 1; index >= 0; index -= 1) {
+    const candidate = members[index]!;
     if (!candidate.holdsPoint(point)) continue;
     const priority = candidate.volume.priority;
-    if (priority > best.priority) { best = candidate.volume; tied = false; }
-    else if (priority === best.priority && best !== seed) tied = true;
+    if (priority > (best?.volume ?? seed).priority) { best = candidate; tied = false; }
+    else if (best !== null && priority === best.volume.priority) tied = true;
   }
-  selection.volume = best;
-  selection.unresolvedReasons = candidates.unresolvedReasons;
-  selection.equalPriorityOrderAssumed = tied;
+  selection.volume = best?.volume ?? seed;
+  selection.unresolvedReasons = unresolvedReasons;
+  selection.octreeTieOrderUnproven = tied && !tieWinnerSitsInQueryLeaf(point, best!.octreeBox);
   return selection;
 }

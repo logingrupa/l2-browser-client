@@ -34,7 +34,7 @@ export interface TileLightingRecords {
 export type TileLightingRecordsDocument = Readonly<Record<string, unknown>>;
 
 const recordsKind = "native-tile-lighting-records";
-const recordsSchemaVersion = 3;
+const recordsSchemaVersion = 4;
 const distanceFogEnableField = "bDistanceFog";
 const distanceFogRangeFields = ["DistanceFogColor", "DistanceFogStart", "DistanceFogEnd"] as const;
 const terrainZoneField = "bTerrainZone";
