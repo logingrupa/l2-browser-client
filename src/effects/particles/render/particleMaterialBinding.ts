@@ -5,6 +5,7 @@ import type { BaseTexture } from "@babylonjs/core/Materials/Textures/baseTexture
 import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import type { Scene } from "@babylonjs/core/scene";
 import { particleFragmentChain, type ParticleFragmentChain } from "../../../materials/ue2/babylon/material";
+import { createFogUniformsBinding } from "../../../materials/ue2/babylon/fogUniforms";
 import { forwardViewDepthExpression } from "../../../materials/ue2/babylon/fogViewDepth";
 import { FOG_DISABLED, type FogState } from "../../../materials/ue2/model/fog";
 import { PARTICLE_CONSTANTS } from "../sim/emitterConstants";
@@ -160,7 +161,8 @@ export function bindParticleMaterial(scene: Scene, mesh: Mesh, input: ParticleMa
   material.setFloat(alphaTestUniform, record.AlphaTest ? 1 : 0);
   let texture = input.texture;
   material.setTexture(samplerName, texture);
-  chain.bindFog(material, FOG_DISABLED);
+  const fogUniforms = createFogUniformsBinding(material, chain.blend.fogFamily);
+  fogUniforms.bind(FOG_DISABLED);
   mesh.material = material;
   const metadata: NativeEmitterMeshMetadata = { nativeEmitterOrdinal: emitterOrdinal };
   mesh.metadata = metadata;
@@ -168,7 +170,7 @@ export function bindParticleMaterial(scene: Scene, mesh: Mesh, input: ParticleMa
     material,
     chain,
     setTexture(next) { texture = next; material.setTexture(samplerName, next); },
-    setFog(fog) { chain.bindFog(material, fog); },
+    setFog(fog) { fogUniforms.bind(fog); },
     inspect: () => ({
       emitter: record.object, emitterOrdinal, drawStyle: record.DrawStyle, blendModeName: chain.blend.modeName, babylonAlphaMode: chain.babylonBlend.alphaModeName,
       fogFamily: chain.blend.fogFamily, backFaceCulling: material.backFaceCulling, depthTest: record.ZTest, depthWrite: record.ZWrite, alphaTest: record.AlphaTest,

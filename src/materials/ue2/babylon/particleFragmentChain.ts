@@ -1,8 +1,5 @@
-import type { ShaderMaterial } from "@babylonjs/core/Materials/shaderMaterial";
 import { blendFactorsForParticleDrawStyle, type ParticleDrawStyleBlend } from "../model/blendTable";
-import type { FogState } from "../model/fog";
 import { babylonBlendStateForPair, blendFactorPairKey, type BabylonBlendState } from "./blendState";
-import { bindFogUniforms } from "./fogUniforms";
 import { fogFactorExpression, foggedColourExpression, fogUniformNames } from "./fragmentChain";
 
 export interface ParticleFragmentChain {
@@ -11,7 +8,6 @@ export interface ParticleFragmentChain {
   readonly fragmentFunctionSource: string;
   readonly fragmentFunctionName: "ue2ParticleFragment";
   readonly uniforms: readonly string[];
-  bindFog(material: ShaderMaterial, fog: FogState): void;
 }
 
 const particleFragmentFunctionSource = [
@@ -30,6 +26,5 @@ export function particleFragmentChain(drawStyle: number): ParticleFragmentChain 
   return {
     blend, babylonBlend, fragmentFunctionSource: particleFragmentFunctionSource, fragmentFunctionName: "ue2ParticleFragment",
     uniforms: [fogUniformNames.range, fogUniformNames.colour],
-    bindFog: (material, fog) => bindFogUniforms(material, blend.fogFamily, fog),
   };
 }

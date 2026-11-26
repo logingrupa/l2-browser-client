@@ -18,7 +18,7 @@ import { isLightmapLighting, isVertexLighting, type MaterialLighting } from "../
 import { colorModifierColourSourceIndices, evaluateMaterialFrame, withColourSourceRgb, type ColourUnitsRgb, type MaterialFrameState } from "../model/materialFrame";
 import type { CompiledMaterialStagePlan } from "../model/stagePlan";
 import { babylonBlendStateForPair, blendFactorPairKey, type BabylonBlendState } from "./blendState";
-import { bindFogUniforms } from "./fogUniforms";
+import { createFogUniformsBinding } from "./fogUniforms";
 import { forwardViewDepthExpression } from "./fogViewDepth";
 import {
   bspAmbientUniformName, buildFragmentChain, colourSourceUniformName, hardwareLightDiffuseAttributeName, hardwareSunNormalAttributeName, instanceColourAttributeName,
@@ -244,7 +244,8 @@ function createCompiledMaterial(scene: Scene, loaded: LoadedNativeMaterial, plan
   let drawCull = bspDraw?.cull ?? passCullMode(materialDefaultCull, plan.blend.twoSided);
   applyBlendState(material, plan.blend, babylonBlend, drawCull);
   bindFrame(material, textures, initialFrame);
-  bindFogUniforms(material, plan.blend.fogFamily, FOG_DISABLED);
+  const fogUniforms = createFogUniformsBinding(material, plan.blend.fogFamily);
+  fogUniforms.bind(FOG_DISABLED);
   let lastUniforms: NativeMaterialUniforms | null = null;
   let lastFrame: MaterialFrameState = initialFrame;
   let lightmapBound = false;
@@ -260,11 +261,11 @@ function createCompiledMaterial(scene: Scene, loaded: LoadedNativeMaterial, plan
   const nativeMaterial: NativeMaterial = {
     material,
     update: uniforms => {
+      fogUniforms.bind(uniforms.fog);
       const evaluated = evaluateMaterialFrame(loaded.program, plan, uniforms.levelSeconds, jitterStream);
       if (evaluated.status === "unported") throw new Error(`UE2 material ${plan.root}: ${evaluated.reason} appeared after creation.`);
       const frame = withColourSourceRgb(evaluated, rgbByColourSourceIndex);
       bindFrame(material, textures, frame);
-      bindFogUniforms(material, plan.blend.fogFamily, uniforms.fog);
       lastUniforms = uniforms;
       lastFrame = frame;
     },
