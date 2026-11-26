@@ -287,8 +287,8 @@ describe("bindTileLighting", () => {
     expect(binding.inspection().textureSlots).toEqual([{ texture: 0, childCount: 8, sunAffectedSlot: 4 }, { texture: 1, childCount: 1, sunAffectedSlot: 0 }]);
     expect(binding.inspection()).toMatchObject({ sunAffectedSectionCount: 1, lightmapUploads: { compressedChild: { format: "rgba8-mip0-cpu-decoded", reason: TEXTURE_COMPRESSION_BC_UNAVAILABLE_REASON } } });
     expect(binding.inspection().sections.map(section => [section.sunAffect, section.colourOperation?.operation ?? null, section.reasons])).toEqual([
-      [true, "global-modulation", ["d3d-device-live-state"]],
-      [false, "global-modulation", ["d3d-device-live-state"]], [null, null, ["section-unlit"]]]);
+      [true, "global-modulation", ["bsp-global-modulation-static-trace"]],
+      [false, "global-modulation", ["bsp-global-modulation-static-trace"]], [null, null, ["section-unlit"]]]);
     expect(binding.inspection().sections.map(section => [section.sunNodes, section.nodeSets.map(set => [set.sunZone, set.sunZoneAmbient]), section.nativeRenderSection]))
       .toEqual([["every-node", [[true, true]], 0], ["no-node", [[false, false]], 1], [null, [], 2]]);
     expect(binding.inspection().sections.map(section => [section.nodeCount, section.sunAffectedNodeCount, section.sectionPolyFlags]))
@@ -344,14 +344,14 @@ describe("bindTileLighting", () => {
     binding.dispose();
   });
 
-  it("takes D3DTOP_MODULATE for a ColorModifier root and the MODULATE2X image default with the live device gap otherwise", () => {
+  it("takes D3DTOP_MODULATE for a ColorModifier root and the static-trace global opcode 5 otherwise", () => {
     const swatchImage = textureImageFor(swatchTexturePng());
     const program = parseMaterialProgram(JSON.parse(JSON.stringify(syntheticSwatchProgram(swatchImage))));
     const loaded: LoadedNativeMaterial = { materialId: "ef".repeat(32), program, plan: compileMaterialStagePlan(program), texturePixels: new Map(), textureMipChains: new Map() };
     const colourModifierRoot: LoadedNativeMaterial = { ...loaded, program: { ...program,
       nodes: program.nodes.map(node => node.id === program.root ? { ...node, class: "Engine.ColorModifier" } : node) } };
     expect(bspStageColourOperation(colourModifierRoot)).toEqual({ operation: "modulate", opcode: 4 });
-    expect(bspStageColourOperation(loaded)).toEqual({ operation: "global-modulation", imageDefaultOpcode: 5, status: "unresolved", reason: "d3d-device-live-state" });
+    expect(bspStageColourOperation(loaded)).toMatchObject({ operation: "global-modulation", opcode: 5, status: "static-trace", reason: "bsp-global-modulation-static-trace" });
   });
 
   it("binds no material for a chunk removed while its program loads and keeps no sections for it", async () => {

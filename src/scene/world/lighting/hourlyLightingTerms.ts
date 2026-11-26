@@ -2,7 +2,8 @@ import { HOURLY_LIGHTING_CONSTANTS } from "../../../environment/model/hourlyLigh
 import { actorAmbientLight, staticMeshAmbientLight, type AmbientLight } from "../../../environment/model/meshLightingTerms";
 import type { RgbaBytes } from "../../../environment/model/nativeColourBytes";
 import {
-  globalModulationOperation, hourlyLightingUnresolvedItems, nativeDrawLightingStates, staticMeshColourStreams, staticMeshDrawnComposition,
+  bspGlobalModulationOperation, hourlyLightingUnresolvedItems, nativeDrawLightingStates, staticMeshColourStreams, staticMeshDrawnComposition,
+  terrainGlobalModulationOperation,
   type HourlyLightingUnresolvedItem, type NativeDrawLightingState,
 } from "../../../environment/model/nativeDrawLightingStates";
 import type { BspAmbientResult, EnvironmentResult } from "../../../environment/model/nativeEnvironmentColours";
@@ -19,7 +20,7 @@ export type HourlyAmbientInspection =
 
 export interface UnresolvedDeviceFact {
   readonly status: "unresolved";
-  readonly reason: "d3d-device-live-state" | "d3d-programmable-composition";
+  readonly reason: "d3d-device-live-state";
   readonly evidence: string;
 }
 
@@ -50,12 +51,10 @@ export interface HourlyLightingTerms {
   readonly terrainDrawState: NativeDrawLightingState;
   readonly dynamicLights: { readonly applied: false; readonly reasons: readonly ["d3d-device-live-state", "ma-temporal-light-types"] };
   readonly device: {
-    readonly modulationOperation: typeof globalModulationOperation;
-    readonly gl2Shader: UnresolvedDeviceFact;
+    readonly modulationOperation: { readonly terrain: typeof terrainGlobalModulationOperation; readonly bsp: typeof bspGlobalModulationOperation };
     readonly materialSourceBit: UnresolvedDeviceFact;
     readonly lightList: UnresolvedDeviceFact;
     readonly seamlessTerrainAmbient: ResolvedDeviceFact<typeof inheritedAmbient.value>;
-    readonly finalShaderColour: UnresolvedDeviceFact;
   };
   readonly unresolvedItems: readonly HourlyLightingUnresolvedItem[];
 }
@@ -116,13 +115,10 @@ export function hourlyLightingTerms(environment: HourlyEnvironmentLighting): Hou
     terrainDrawState: nativeDrawLightingStates.terrain,
     dynamicLights: { applied: false, reasons: ["d3d-device-live-state", "ma-temporal-light-types"] },
     device: {
-      modulationOperation: globalModulationOperation,
-      gl2Shader: deviceLiveState("GL2Shader on or off decides the static mesh shader-visibility path against the CPU rebuild path"),
+      modulationOperation: { terrain: terrainGlobalModulationOperation, bsp: bspGlobalModulationOperation },
       materialSourceBit: deviceLiveState("device+0x4244 bit 0x02 makes COLOR1 the diffuse and ambient material source, otherwise the material is white"),
       lightList: deviceLiveState("the D3D light list the actor draws enable; static meshes take the RM-28 hardware slots and terrain the DB-22 sector groups"),
       seamlessTerrainAmbient: { status: "resolved", value: inheritedAmbient.value, evidence: inheritedAmbient.provenance },
-      finalShaderColour: { status: "unresolved", reason: "d3d-programmable-composition",
-        evidence: "the GL2Shader vertex and pixel equations are not decoded, so no surface claims a final framebuffer colour" },
     },
     unresolvedItems: hourlyLightingUnresolvedItems.map(item => item.id),
   };

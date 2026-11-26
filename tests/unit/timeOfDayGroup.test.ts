@@ -73,7 +73,7 @@ function variable(timeOfDay: RunningWorldTimeOfDay, context: TimeOfDayGroupConte
 }
 
 describe("time of day developer sheet group", () => {
-  it("names the terrain final colour by the drawn terrain composition, not the undecoded GL2Shader composition", () => {
+  it("names the terrain and static mesh final colours by their fixed-function compositions and the actor colour by the RM-49 skinning shader drawn unlit", () => {
     const { panel } = attachGroup(stoppedTimeOfDay());
     const sheet = sheets[sheets.length - 1]!;
     sheet.open();
@@ -81,6 +81,9 @@ describe("time of day developer sheet group", () => {
     const description = (sheet.cards.element as unknown as FakeElement).querySelector(".dev-hovercard-description")!.textContent;
     expect(description).toBe(timeOfDayLightingHint);
     expect(description).toContain(`The terrain final colour is measured-fixed-function (${terrainDrawnComposition.path})`);
+    expect(description).toContain("the static mesh final colour is inferred-d3d9 (fixed-function path)");
+    expect(description).toContain("actors use the RM-49 skinning shader and draw unlit under actor-lighting-profile-fields-unstaged.");
+    expect(description).not.toMatch(/GL2Shader|d3d-programmable-composition/);
   });
 
   it("shows a visible gap and no controls when the time tables are not staged", () => {

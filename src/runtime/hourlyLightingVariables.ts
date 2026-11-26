@@ -1,3 +1,4 @@
+import { bspGlobalModulationOperation } from "../environment/model/nativeDrawLightingStates";
 import type { NativePlane } from "../environment/model/nativePlane";
 import type { TileLightingRuntimeInspection } from "../scene/world/lighting/attachTileLighting";
 import type { SunAffectNodeSet } from "../scene/world/lighting/tileLightingVisibility";
@@ -101,7 +102,8 @@ function bspReadings(lighting: TileLightingRuntimeInspection): Record<string, ()
   const operations = () => {
     const lightmapped = lighting.sections.filter(section => section.colourOperation !== null);
     const modulate = lightmapped.filter(section => section.colourOperation?.operation === "modulate").length;
-    return `${modulate} MODULATE (ColorModifier), ${lightmapped.length - modulate} global op at the MODULATE2X image default (d3d-device-live-state)`;
+    const { opcode, status, reason } = bspGlobalModulationOperation;
+    return `${modulate} MODULATE (ColorModifier), ${lightmapped.length - modulate} global opcode ${opcode} by ${status} (${reason})`;
   };
   const nodeSet = sunAffectNodeSetText[lighting.sunAffectNodeSet];
   return {
@@ -153,11 +155,12 @@ function meshAndDeviceReadings(lighting: TileLightingRuntimeInspection): Record<
     "lighting.staticMesh.instanceColour": () => unverifiedReading(terms().staticMesh.serializedInstanceColour),
     "lighting.actor.ambient": () => ambientText(terms().actor.ambient),
     "lighting.dynamicLights": () => unverifiedReading(`not applied (${terms().dynamicLights.reasons.join(", ")})`),
-    "lighting.device.modulationOperation": () => unverifiedReading(`image default opcode ${terms().device.modulationOperation.imageDefaultOpcode} (${terms().device.modulationOperation.reason})`),
-    "lighting.device.gl2Shader": () => unverifiedReading(terms().device.gl2Shader.reason),
+    "lighting.device.modulationOperation": () => {
+      const { terrain, bsp } = terms().device.modulationOperation;
+      return unverifiedReading(`terrain opcode ${terrain.opcode} ${terrain.status}; BSP lightmap and TFACTOR opcode ${bsp.opcode} by ${bsp.status} (${bsp.reason})`);
+    },
     "lighting.device.materialSourceBit": () => unverifiedReading(terms().device.materialSourceBit.reason),
     "lighting.device.lightList": () => unverifiedReading(terms().device.lightList.reason),
-    "lighting.device.finalShaderColour": () => unverifiedReading(terms().device.finalShaderColour.reason),
     "lighting.unresolved": () => unverifiedReading(terms().unresolvedItems.join(", ")),
   };
 }
@@ -194,12 +197,10 @@ const hourlyVariableSources: Readonly<Record<string, string>> = {
   "lighting.staticMesh.instanceColour": "StaticMeshInstance serialized colours, read and not staged",
   "lighting.actor.ambient": "ActorAmbient >> 1, alpha 255, light ambient only, COLORVERTEX off (claim ma-actor-ambient)",
   "lighting.dynamicLights": "no Babylon light or scene ambient reaches native materials",
-  "lighting.device.modulationOperation": "D3DDrv.dll 0x1011c578 image default 5 (D3DTOP_MODULATE2X); vendor 0x121a writes 4",
-  "lighting.device.gl2Shader": "GL2Shader decides the static mesh shader-visibility path",
+  "lighting.device.modulationOperation": "D3DDrv.dll 0x1011c578 image default 5 (D3DTOP_MODULATE2X), read live as 5 at the DB-22 20_21 terrain stage 0; BSP stages by static trace; vendor 0x121a writes 4",
   "lighting.device.materialSourceBit": "device+0x4244 bit 0x02 makes COLOR1 the diffuse and ambient source",
   "lighting.device.lightList": "the enabled D3D light list of mesh and actor draws",
-  "lighting.device.finalShaderColour": "the GL2Shader equations are not decoded; no surface claims a framebuffer colour",
-  "lighting.unresolved": "12 DB-7 items, the terrain edge-sector neighbour height and sector rebuild order items, the 4 RM-10 composition items and the RM-20 light-changed item (nativeDrawLightingStates.ts)",
+  "lighting.unresolved": "11 DB-7 items, the terrain edge-sector neighbour height and sector rebuild order items, the 3 RM-10 composition items and the RM-20 light-changed item (nativeDrawLightingStates.ts)",
 };
 
 function hourlyReadings(lighting: TileLightingRuntimeInspection): Record<string, () => HourlyReading> {

@@ -1,4 +1,5 @@
 import type { Scene } from "@babylonjs/core/scene";
+import { SKINNED_ACTOR_LIGHTING_CONSTANTS } from "../../environment/model/skinnedActorLightingConstants";
 import { createSkinningVertexShaderRegisters } from "../../environment/model/skinningVertexShaderRegisters";
 import { sceneSkinnedActorLightingFor } from "../../scene/world/lighting/sceneSkinnedActorLighting";
 import { createSkinnedActorLighting, skinnedActorLightingRoute, type SkinnedActorFrameLighting } from "../../scene/world/lighting/skinnedActorLighting";
@@ -63,7 +64,7 @@ function litDrive(scene: Scene, profile: SkinnedActorLightingProfile, poseOf: ()
 export function createSkinnedActorLightingDrive(scene: Scene, profileResult: SkinnedActorLightingProfileResult, poseOf: () => SkinnedActorPose | null):
   SkinnedActorLightingDrive {
   if (profileResult.status !== "resolved") return unportedDrive([profileResult.reason], profileResult.fields);
-  const route = skinnedActorLightingRoute(profileResult.profile);
+  const route = skinnedActorLightingRoute(profileResult.profile, SKINNED_ACTOR_LIGHTING_CONSTANTS.stockGpuAnimation.value);
   if (route.kind === "native-unlit") return { slotLighting: unlitSlots, inspection: () => ({ status: "native-unlit", gaps: route.gaps }) };
   if (route.kind === "unresolved") return unportedDrive([route.reason], []);
   return litDrive(scene, profileResult.profile, poseOf);

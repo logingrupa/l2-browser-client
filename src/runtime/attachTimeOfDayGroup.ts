@@ -6,6 +6,7 @@ import type { EnvironmentTransitionGap } from "../environment/model/nativeEnviro
 import { staticMeshDrawnComposition, terrainDrawnComposition } from "../environment/model/nativeDrawLightingStates";
 import { ENVIRONMENT_ENGINE_CONSTANTS } from "../environment/model/nativeEnvironmentEngineConstants";
 import { redSkyChangeRequest, ssqInfoChangeRequest, type ChangeEnvironmentRequest } from "../environment/model/nativeEnvironmentManager";
+import { actorLightingProfileFieldsUnstagedReason } from "../scene/world/lighting/skinnedActorLightingProfile";
 import type { SkyEnvironmentColourInspection } from "../scene/world/skyEnvironmentColours";
 import type { SkyEnvironmentBinding } from "../environment/parseNativeTimeTables";
 import type { RunningWorldTimeOfDay, WorldTimeOfDay } from "../scene/world/worldTimeOfDay";
@@ -27,7 +28,8 @@ const { dayPartBounds, hoursPerDay } = ENVIRONMENT_ENGINE_CONSTANTS;
 
 export const timeOfDayLightingHint = "Terrain vertex colour, static mesh visibility and ambient, and actor ambient follow the hour under Hourly lighting. "
   + `The terrain final colour is ${terrainDrawnComposition.status} (${terrainDrawnComposition.path}), the static mesh final colour is ${staticMeshDrawnComposition.status} `
-  + "and the actor final colour is d3d-programmable-composition. Sun and moon have no Babylon applier (environment-lighting-composition-unresolved).";
+  + `(${staticMeshDrawnComposition.path}), and actors use the RM-49 skinning shader and draw unlit under ${actorLightingProfileFieldsUnstagedReason}. `
+  + "Sun and moon have no Babylon applier (environment-lighting-composition-unresolved).";
 
 const environmentTypeLabel = (environmentType: number) => `EnvType ${environmentType}`;
 const rgbText = (rgb: RgbBytes) => rgb.join(", ");

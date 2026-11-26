@@ -18,4 +18,6 @@ export const TERRAIN_GROUP_LIGHTING_CONSTANTS = {
     `${materialStateReport}; the draw-time D3DMATERIAL9 equals all 68 bytes of the native SetRes setter with Diffuse, Ambient and Specular (1, 1, 1, 1) and Emissive 0, DIFFUSEMATERIALSOURCE and AMBIENTMATERIALSOURCE name COLOR2, which the stream does not carry, so the white material is used, and EMISSIVEMATERIALSOURCE takes COLOR1, the stream COLOR0 at +0x18`),
   inheritedAmbient: confirmedInterludeConstantRow("terrain-group-lighting.inherited-ambient", [0, 0, 0] as const,
     `${ambientReport}; terrain supplies no SetAmbientLight and inherits the saved ancestor-scope ambient, which is 0 in normal play: 20_20 TerrainSector117 root frame 12 reads GetRenderState(139) = 0 after the sky PopState return 0x106600a5, 20_21 TerrainSector20 at hour 14.33 reads 0, the cached submit 0x1002f352 sends only a changed value, and the static mesh fill ambient 0xff4f4f4f set by 0x1067b370 in frame 11 is discarded when its scope pops`),
+  stageZeroColourOperation: confirmedInterludeConstantRow("terrain-group-lighting.stage-zero-colour-operation", 5,
+    `${materialStateReport}; the 20_21 TerrainSector20 draw at hour 14.33 reads stage 0 COLOROP 05000000, D3DTOP_MODULATE2X in d3d9types.h, the global modulation opcode D3DDrv SetTerrainMaterial 0x1000e100 writes at 0x1000e2e7 (DB-20 C7)`),
 } as const;

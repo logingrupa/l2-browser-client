@@ -33,7 +33,7 @@ export function dynamicLeafSetGaps(leafSet: DynamicLightLeafSet): readonly strin
 }
 
 export function scoreHardwareReceiverLight(light: WorldHardwareLight, sphere: NativePlane, sunGate: StationarySunGateReceiver): ScoredWorldHardwareLight {
-  return { ...light, score: hardwareLightImportance(light, sphere, false), cacheTarget: stationaryReceiverCacheTarget(light.effect, sunGate) };
+  return { ...light, score: hardwareLightImportance(light, sphere), cacheTarget: stationaryReceiverCacheTarget(light.effect, sunGate) };
 }
 
 export function scoredHardwareReceiverLights(scene: WorldHardwareLightScene, receiver: HardwareGatherReceiver, sunGate: StationarySunGateReceiver,

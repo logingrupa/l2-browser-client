@@ -3,7 +3,9 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { Scene } from "@babylonjs/core/scene";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { lightmapStageColourOperation } from "../../src/environment/model/nativeDrawLightingStates";
 import { hourlyLightingVariables, staticMeshVisibilityProbeActor } from "../../src/runtime/hourlyLightingVariables";
+import type { TileLightingSectionInspection } from "../../src/scene/world/lighting/bindTileLighting";
 import { attachTileLighting, type TileLightingRuntimeInspection } from "../../src/scene/world/lighting/attachTileLighting";
 import { parseNativeTileManifest } from "../../src/scene/world/nativeTileManifest";
 import { readConverterExpectations } from "../support/hourlyLightingInputsFixture";
@@ -106,15 +108,27 @@ describe("hourly lighting developer variables", () => {
       lightmapUploads: { compressedChild: { format: "bc1-native-levels", reason: null }, rebuiltComposite: { format: "rgba8-single-mip-rebuilt", reason: null } } }));
     expect(blockCompressedReadings.find(entry => entry.name === "lighting.bsp.upload")!.value())
       .toBe("compressed child bc1-native-levels; rebuilt composite rgba8-single-mip-rebuilt");
+    const lightmappedSection = (materialIsColourModifier: boolean, primitive: number): TileLightingSectionInspection => ({ chunkId: "chunk-0-0", primitive,
+      lighting: "lightmapped", lightmapTexture: 0, nativeRenderSection: primitive, water: false, materialRoute: null, sunAffect: null, sunNodes: null, nodeSets: [],
+      nodeCount: null, sunAffectedNodeCount: null, sectionPolyFlags: null, colourOperation: lightmapStageColourOperation(materialIsColourModifier), page: null,
+      pageSource: null, hourPages: [], status: "library-compiled", programMaterialId: null, reasons: [] });
+    const operationReadings = hourlyLightingVariables(() => ({ ...(attached.inspection() as TileLightingRuntimeInspection),
+      sections: [lightmappedSection(true, 0), lightmappedSection(false, 1), lightmappedSection(false, 2)] }));
+    expect(operationReadings.find(entry => entry.name === "lighting.bsp.colourOperation")!.value())
+      .toBe("1 MODULATE (ColorModifier), 2 global opcode 5 by static-trace (bsp-global-modulation-static-trace)");
     expect(byName("lighting.staticMesh.ambient")).toMatchObject({ status: "native" });
     expect(byName("lighting.staticMesh.visibility")).toMatchObject({ status: "native",
       value: `1 of 1 placements with hourly masks; ${staticMeshVisibilityProbeActor} vertex 0 mask visibility 0.5 (entries 3 > 4 at 0.5), before the light cache gate` });
     expect(byName("lighting.actor.ambient")).toMatchObject({ status: "native" });
-    expect(byName("lighting.device.finalShaderColour")).toMatchObject({ value: "d3d-programmable-composition", status: "unverified" });
-    expect(byName("lighting.unresolved").value.split(", ")).toHaveLength(19);
+    expect(byName("lighting.device.modulationOperation")).toMatchObject({ status: "unverified",
+      value: "terrain opcode 5 measured; BSP lightmap and TFACTOR opcode 5 by static-trace (bsp-global-modulation-static-trace)" });
+    expect(variables.map(entry => entry.name).filter(name => name.startsWith("lighting.device."))).toEqual([
+      "lighting.device.modulationOperation", "lighting.device.materialSourceBit", "lighting.device.lightList"]);
+    expect(byName("lighting.unresolved").value.split(", ")).toHaveLength(17);
+    expect(byName("lighting.unresolved").source).toContain("11 DB-7 items");
     expect(byName("lighting.unresolved").source).toContain("the terrain edge-sector neighbour height and sector rebuild order items");
     expect(byName("lighting.staticMesh.colour0").value).toMatch(
-      /; composition inferred-d3d9 \(rm10-selected-shader, rm10-static-live-branch, rm10-live-device-state, rm10-final-gpu-colour\)$/);
+      /; composition inferred-d3d9 \(rm10-static-live-branch, rm10-live-device-state, rm10-final-gpu-colour\)$/);
     timeOfDay.dispose();
     attached.dispose();
   });
