@@ -30,7 +30,6 @@ function memoised<Value>(resolve: (key: number) => Value): (key: number) => Valu
 function zoneAmbient(zones: ReadonlyMap<number, RebuildZoneAmbient>, zoneIndex: number): RebuildFieldResult<BgraBytes> {
   const zone = zones.get(zoneIndex);
   if (zone === undefined) return { status: "unresolved", reason: `bsp-rebuild-zone-unlisted:${zoneIndex}` };
-  if (zone.levelInfoFallback) return { status: "unresolved", reason: `bsp-rebuild-zone-actor-fallback:${zoneIndex}` };
   const owner = { fields: zone.ambient, reasonPrefix: "bsp-rebuild-zone-ambient", label: `zone ${zoneIndex} ambient` };
   const ambient = allFieldsResolved({ hue: readByteField(owner, "AmbientHue"), saturation: readByteField(owner, "AmbientSaturation"),
     brightness: readByteField(owner, "AmbientBrightness") });

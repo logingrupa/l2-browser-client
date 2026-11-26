@@ -38,7 +38,7 @@ ZONE_INFO = 'Engine.ZoneInfo'
 SKY_ZONE_INFO = 'Engine.SkyZoneInfo'
 LEVEL_INFO = 'Engine.LevelInfo'
 ZONE_DEFAULTS = {
-    'bSunAffect': (True, 'class-default', ZONE_INFO), 'AmbientVector': (None, 'ue-zero', ZONE_INFO), 'AmbientBrightness': (None, 'ue-zero', ZONE_INFO),
+    'bSunAffect': (True, 'class-default', ZONE_INFO), 'AmbientBrightness': (None, 'ue-zero', ZONE_INFO),
     'AmbientHue': (None, 'ue-zero', ZONE_INFO), 'AmbientSaturation': (255, 'authored', ZONE_INFO), 'bDistanceFog': (None, 'ue-zero', ZONE_INFO),
     'bTerrainZone': (None, 'ue-zero', ZONE_INFO), 'bClearToFogColor': (None, 'ue-zero', ZONE_INFO), 'DistanceFogColor': ({'A': 0, 'B': 128, 'G': 128, 'R': 128}, 'class-default', ZONE_INFO), 'DistanceFogStart': (3000.0, 'class-default', ZONE_INFO),
     'DistanceFogEnd': (8000.0, 'class-default', ZONE_INFO), 'DistanceFogBlendTime': (None, 'ue-zero', ZONE_INFO)}
@@ -105,6 +105,9 @@ class LevelZoneTableTests(unittest.TestCase):
         self.assertEqual(self.field(indoor, 'AmbientBrightness').provenance, 'ue-zero')
         self.assertEqual(self.field(indoor, 'AmbientSaturation').provenance, 'class-default')
 
+    def test_the_zone_record_stages_hue_saturation_and_brightness_but_not_the_ambient_vector_the_client_rebuilds_from_them(self):
+        self.assertEqual([field['field'] for field in self.zones[1].to_record()['ambient']], ['AmbientBrightness', 'AmbientHue', 'AmbientSaturation'])
+
     def test_the_zone_fog_fields_carry_the_terrain_zone_flag_that_routes_the_empty_fog_list(self):
         indoor, sky = self.zones[1], self.zones[2]
         self.assertEqual([field['field'] for field in indoor.to_record()['distanceFog']],
@@ -139,11 +142,11 @@ class LevelZoneTableTests(unittest.TestCase):
 
     def test_a_zone_with_actor_reference_zero_reads_the_level_info_as_get_zone_actor_does(self):
         zones = read_level_zones(synthetic_zone_package(), level_with_actors(synthetic_zone_model(), [3, 1, 2]), CLASS_DEFAULTS, zone_class_chains())
-        self.assertEqual([(zone.actor, zone.level_info_fallback, zone.unresolved) for zone in zones],
-                         [('00_00.LevelInfo0', True, False), ('00_00.ZoneInfo3', False, False), ('00_00.SkyZoneInfo0', False, False),
-                          ('00_00.LevelInfo0', True, False)])
+        self.assertEqual([(zone.actor, zone.unresolved) for zone in zones],
+                         [('00_00.LevelInfo0', False), ('00_00.ZoneInfo3', False), ('00_00.SkyZoneInfo0', False), ('00_00.LevelInfo0', False)])
         self.assertEqual((zones[0].sun_affect.value, zones[0].sun_affect.provenance), (True, 'class-default'))
-        self.assertEqual(zones[0].to_record()['levelInfoFallback'], True)
+        self.assertEqual(sorted(zones[0].to_record()), ['actor', 'actorClass', 'ambient', 'connectivity', 'distanceFog', 'outdoor', 'sky', 'sunAffect', 'tag',
+                                                        'unresolved', 'visibility', 'zoneIndex'])
         self.assertEqual([zone.class_bits for zone in zones], [1, 0, 1, 1])
 
     def test_actors_zero_that_is_not_a_level_info_leaves_actorless_zones_unresolved(self):

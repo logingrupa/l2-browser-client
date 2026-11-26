@@ -1,7 +1,12 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { fGetHsv } from "../../src/environment/model/fGetHsv";
+import { buildLightingTables } from "../../src/environment/model/lightmapRebuild/lightingTables";
 import { lightmapAmbientBgra } from "../../src/environment/model/lightmapRebuild/lightmapAmbientColour";
+import type { LightmapRebuildRecord } from "../../src/scene/world/lighting/decodeLightmapRebuildInputs";
+import { decodeLightmapRebuildActors } from "../../src/scene/world/lighting/lightmapRebuildActors";
+import { composeRebuiltLightmapRequest } from "../../src/scene/world/lighting/rebuiltLightmapRequest";
+import { rebuildEnvironmentAtHourSix } from "../support/lightmapRebuildFixture";
 
 interface ZoneAmbientInput {
   readonly AmbientHue: number;
@@ -37,11 +42,28 @@ interface SmallAmbientFixture {
   readonly resultBGRA: readonly number[];
 }
 
+interface ZoneAmbientDb8Fixture {
+  readonly hue: number;
+  readonly saturation: number;
+  readonly brightness: number;
+  readonly controlWord: string;
+  readonly ambientVector: readonly number[];
+  readonly bspBaseBgra: readonly number[];
+}
+
 const readFixture = <Document>(fileName: string) => JSON.parse(readFileSync(new URL(`../fixtures/db16/${fileName}`, import.meta.url), "utf8")) as Document;
 const document = readFixture<AmbientNativeDocument>("ambient-native.json");
 const smallAmbientFixtures = readFixture<{ readonly ambientFixtures: readonly SmallAmbientFixture[] }>("dynamic-light-small-native.json").ambientFixtures;
 const hsvFixtures = document.fixtures.filter((fixture): fixture is HsvFixture => fixture.function.startsWith("FColor(FGetHSV"));
 const builderFixtures = document.fixtures.filter((fixture): fixture is BuilderFixture => fixture.function.startsWith("0x10675390"));
+
+const zoneAmbientDb8 = JSON.parse(readFileSync(new URL("../fixtures/world/zone-ambient-db8-fixtures.json", import.meta.url), "utf8")) as {
+  readonly source: { readonly fileSha256: string };
+  readonly fixtures: readonly ZoneAmbientDb8Fixture[];
+};
+const liveControlWord = "0x27f";
+const pageEdge = 512;
+const levelInfoZoneIndex = 0;
 
 const zoneAmbient = (zone: ZoneAmbientInput) => ({ hue: zone.AmbientHue, saturation: zone.AmbientSaturation, brightness: zone.AmbientBrightness });
 
@@ -81,4 +103,40 @@ describe("lightmap ambient FColor(FGetHSV(H, S, V) * 0.5) against native Unicorn
     Array.from(fGetHsv(140, 80, 70)).forEach((component, index) => expect(Object.is(component, fixture!.hsvPlane[index])).toBe(true));
     expect(lightmapAmbientBgra({ hue: 140, saturation: 80, brightness: 70 })).toEqual(fixture!.resultBGRA);
   });
+});
+
+function levelInfoZoneRecord(fixture: ZoneAmbientDb8Fixture) {
+  const field = (name: string, value: number) => ({ field: name, value, provenance: "authored", declaringClass: "Engine.LevelInfo" });
+  return { zoneIndex: levelInfoZoneIndex, actor: "20_21.LevelInfo0", actorClass: "Engine.LevelInfo",
+    ambient: [field("AmbientBrightness", fixture.brightness), field("AmbientHue", fixture.hue), field("AmbientSaturation", fixture.saturation)] };
+}
+
+function levelInfoZoneLightmap(): LightmapRebuildRecord {
+  return { zone: levelInfoZoneIndex, atlasX: 0, atlasY: 0, surface: { normal: [0, 0, 1], polyFlags: 0 },
+    projection: { width: 1, height: 1, origin: [0, 0, 0], uStep: [1, 0, 0], vStep: [0, 1, 0] }, shadows: [] };
+}
+
+describe("BSP lightmap rebuild of a zone whose slot has no ZoneInfo (DB-8)", () => {
+  const tables = buildLightingTables();
+
+  it("reads the six rows of the pinned DB-8 ambient file", () => {
+    expect(zoneAmbientDb8.source.fileSha256).toBe("72d9662ae988c97bb39a4e0adc6d7b747e3dc26333b39439d57d2dd8b9cfe8f8");
+    expect(zoneAmbientDb8.fixtures).toHaveLength(6);
+  });
+
+  it.each(zoneAmbientDb8.fixtures.filter(fixture => fixture.controlWord === liveControlWord).map(fixture => [fixture.brightness, fixture] as const))(
+    "matches the DB-8 FGetHSV(0, 255, %s) AmbientVector at the live control word 0x27f", (_brightness, fixture) => {
+      Array.from(fGetHsv(fixture.hue, fixture.saturation, fixture.brightness)).slice(0, 3)
+        .forEach((component, index) => expect(Object.is(component, fixture.ambientVector[index])).toBe(true));
+    });
+
+  it.each(zoneAmbientDb8.fixtures.map(fixture => [fixture.brightness, fixture.controlWord, fixture] as const))(
+    "fills the lightmap from the LevelInfo ambient that GetZoneActor 0x10377910 returns, brightness %s at control word %s", (_brightness, _controlWord, fixture) => {
+      const { zoneAmbients } = decodeLightmapRebuildActors({ lights: [], levelInfos: [] }, { zones: [levelInfoZoneRecord(fixture)] });
+      const result = composeRebuiltLightmapRequest({ edge: pageEdge, records: [levelInfoZoneLightmap()], lights: [], zones: zoneAmbients, levelInfos: [],
+        environment: rebuildEnvironmentAtHourSix }, tables);
+      if (result.status !== "resolved") throw new Error(`Expected a rebuilt page, got ${result.reason}.`);
+      const [red, green, blue, alpha] = result.value.rgba.subarray(0, 4);
+      expect([blue, green, red, alpha]).toEqual(fixture.bspBaseBgra);
+    });
 });

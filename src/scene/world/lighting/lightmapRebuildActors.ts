@@ -16,7 +16,6 @@ export interface TileLevelInfoRecord {
 export interface RebuildZoneAmbient {
   readonly zoneIndex: number;
   readonly ambient: LightingFields;
-  readonly levelInfoFallback: boolean;
 }
 
 export interface LightActorRecords {
@@ -44,9 +43,8 @@ function readLevelInfo(value: unknown, position: number): TileLevelInfoRecord {
 
 function readZoneAmbient(value: unknown, position: number): RebuildZoneAmbient {
   const label = `zones[${position}]`;
-  requireLightingRecords(isJsonRecord(value) && Number.isSafeInteger(value.zoneIndex) && typeof value.levelInfoFallback === "boolean",
-    `${label} has no zoneIndex and levelInfoFallback.`);
-  return { zoneIndex: value.zoneIndex as number, levelInfoFallback: value.levelInfoFallback as boolean, ambient: readLightingFields(value.ambient, `${label}.ambient`) };
+  requireLightingRecords(isJsonRecord(value) && Number.isSafeInteger(value.zoneIndex), `${label} has no zoneIndex.`);
+  return { zoneIndex: value.zoneIndex as number, ambient: readLightingFields(value.ambient, `${label}.ambient`) };
 }
 
 export function decodeLightActorRecords(document: TileLightingRecordsDocument): LightActorRecords {

@@ -49,7 +49,7 @@ from world.tile_chunk_plan import read_locked_map_package, read_raw_terrain_reco
 from world.typed_payload import write_tile_typed_payload_resource
 from world.error_detail import conversion_failure_reason, first_line_of_error
 
-LIGHTING_STEP_ALGORITHM_VERSION = 21
+LIGHTING_STEP_ALGORITHM_VERSION = 22
 LIGHTING_STEP_NAME = 'lighting'
 LIGHTING_PRODUCT_NAME = 'lighting.json'
 TILE_LIGHTING_FOLDER = 'native-tile-lighting'

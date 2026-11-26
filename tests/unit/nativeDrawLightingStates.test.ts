@@ -30,15 +30,15 @@ describe("native draw lighting states", () => {
     expect(staticMeshColourStreams.authoredColour).toMatchObject({ declarationUsage: "COLOR1", status: "unresolved", reason: "d3d-device-live-state" });
   });
 
-  it("lists 11 DB-7 unresolved items, the DB-21 edge sector item, the DB-20 terrain items, the 3 RM-10 composition items, the RM-20 light-changed item and the terrain refresh threshold as visible gaps", () => {
+  it("lists 10 DB-7 unresolved items, the DB-21 edge sector item, the DB-20 terrain items, the 3 RM-10 composition items, the RM-20 light-changed item and the terrain refresh threshold as visible gaps", () => {
     expect(hourlyLightingUnresolvedItems.map(item => item.id)).toEqual([
       "terrain-edge-sector-neighbour-height-untraced", "terrain-sector-visible-rebuild-order-unmodelled",
       "terrain-full-runtime-map-reconstruction", "bsp-full-effect-attenuation", "bsp-shadow-slot-origin",
-      "bsp-final-filtered-rgb", "bsp-live-cache-state", "ma-final-static-vertex", "ma-live-actor-fixture", "ma-scalar-field-name", "ma-temporal-light-types",
+      "bsp-final-filtered-rgb", "bsp-live-cache-state", "ma-final-static-vertex", "ma-live-actor-fixture", "ma-temporal-light-types",
       "d3d-device-live-state", "d3d-universal-stage-number",
       "rm10-static-live-branch", "rm10-live-device-state", "rm10-final-gpu-colour", "static-mesh-light-changed-clearing",
     ]);
-    expect(hourlyLightingUnresolvedItems).toHaveLength(17);
+    expect(hourlyLightingUnresolvedItems).toHaveLength(16);
     expect(hourlyLightingUnresolvedItems.find(item => item.id === "d3d-device-live-state")?.reason)
       .toBe("device+0x4244 bit 0x02 and the light list of the actor draws were not observed live");
     for (const item of hourlyLightingUnresolvedItems) expect(item.reason).not.toMatch(/GL2Shader (vertex|or selected)|programmable shader|modulation opcode/);

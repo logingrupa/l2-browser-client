@@ -114,12 +114,10 @@ describe("composeRebuiltLightmap, the ordinary builder 0x10675390 over one atlas
     expect(atlasBgra(resolvedImage(composeRebuiltLightmapRequest(request([record], [deleted]), tables)).rgba, 0, 0)).toEqual([40, 40, 40, 127]);
   });
 
-  it("names a field the converter left unresolved and a zone without a ZoneInfo", () => {
+  it("names a field the converter left unresolved", () => {
     const record = lightmapRecord(0, 0, 4, 2, [singleTexelShadow]);
     const unresolvedRadius = rebuildLightActor("Engine.Light", { bDeleteMe: false, LightEffect: 0, Location: { X: 0, Y: 0, Z: 32 } });
     expect(composeRebuiltLightmapRequest(request([record], [unresolvedRadius]), tables)).toEqual({ status: "unresolved", reason: "bsp-rebuild-light-field-missing:LightRadius" });
-    expect(composeRebuiltLightmapRequest({ ...request([record]), zones: [{ ...rebuildZone(2, grey40Zone), levelInfoFallback: true }] }, tables))
-      .toEqual({ status: "unresolved", reason: "bsp-rebuild-zone-actor-fallback:2" });
   });
 
   it("refuses a sun record that does not cover its whole lightmap, which the native loop walks", () => {

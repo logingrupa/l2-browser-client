@@ -200,7 +200,7 @@ const hourlyVariableSources: Readonly<Record<string, string>> = {
   "lighting.device.modulationOperation": "D3DDrv.dll 0x1011c578 image default 5 (D3DTOP_MODULATE2X), read live as 5 at the DB-22 20_21 terrain stage 0; BSP stages by static trace; vendor 0x121a writes 4",
   "lighting.device.materialSourceBit": "device+0x4244 bit 0x02 makes COLOR1 the diffuse and ambient source",
   "lighting.device.lightList": "the enabled D3D light list of mesh and actor draws",
-  "lighting.unresolved": "11 DB-7 items, the terrain edge-sector neighbour height and sector rebuild order items, the 3 RM-10 composition items and the RM-20 light-changed item (nativeDrawLightingStates.ts)",
+  "lighting.unresolved": "10 DB-7 items, the terrain edge-sector neighbour height and sector rebuild order items, the 3 RM-10 composition items and the RM-20 light-changed item (nativeDrawLightingStates.ts)",
 };
 
 function hourlyReadings(lighting: TileLightingRuntimeInspection): Record<string, () => HourlyReading> {

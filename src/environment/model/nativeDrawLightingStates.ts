@@ -63,7 +63,6 @@ export const hourlyLightingUnresolvedItems = [
   { id: "bsp-live-cache-state", surface: "bsp", reason: "loaded revisions, the compressed texture option and cache invalidation were not observed live" },
   { id: "ma-final-static-vertex", surface: "staticMesh", reason: "placements outside the lit set (an ordinary light of LightType 7, an unported effect or a time-varying colour, bUnlit, a ForcedRegionTag or ForcedRegion, no vertex stream sidecar, unresolved ScaleGlow or LocalToWorld, a sun-affected actor without a static mesh instance (static-mesh-level-of-detail-unresolved), whose LOD 2 draw adds the sun-plane term) draw unlit; those light terms are not reduced to formulas" },
   { id: "ma-live-actor-fixture", surface: "actor", reason: "20_21 has no Pawn export, so no runtime skeletal actor fixes its lights and normals" },
-  { id: "ma-scalar-field-name", surface: "actor", reason: "DB-7 left the light actor +0xe0 +0x5b0 multiplier unnamed; DB-8 verified-zone-binding.md names it Level (+0xe0) LevelInfo.Brightness (+0x5b0)" },
   { id: "ma-temporal-light-types", surface: "actor", reason: "the temporal light factor of each authored light type is the native switch result, not portable pseudocode" },
   { id: "d3d-device-live-state", surface: "device", reason: "device+0x4244 bit 0x02 and the light list of the actor draws were not observed live" },
   { id: "d3d-universal-stage-number", surface: "device", reason: "the terrain and material stage count depends on the material path, so no single stage number holds" },

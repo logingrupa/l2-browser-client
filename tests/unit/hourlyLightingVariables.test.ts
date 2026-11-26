@@ -124,8 +124,8 @@ describe("hourly lighting developer variables", () => {
       value: "terrain opcode 5 measured; BSP lightmap and TFACTOR opcode 5 by static-trace (bsp-global-modulation-static-trace)" });
     expect(variables.map(entry => entry.name).filter(name => name.startsWith("lighting.device."))).toEqual([
       "lighting.device.modulationOperation", "lighting.device.materialSourceBit", "lighting.device.lightList"]);
-    expect(byName("lighting.unresolved").value.split(", ")).toHaveLength(17);
-    expect(byName("lighting.unresolved").source).toContain("11 DB-7 items");
+    expect(byName("lighting.unresolved").value.split(", ")).toHaveLength(16);
+    expect(byName("lighting.unresolved").source).toContain("10 DB-7 items");
     expect(byName("lighting.unresolved").source).toContain("the terrain edge-sector neighbour height and sector rebuild order items");
     expect(byName("lighting.staticMesh.colour0").value).toMatch(
       /; composition inferred-d3d9 \(rm10-static-live-branch, rm10-live-device-state, rm10-final-gpu-colour\)$/);

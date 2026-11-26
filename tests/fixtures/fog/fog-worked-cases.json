@@ -149,16 +149,6 @@
      "ambient": [
       {
        "declaringClass": "Engine.LevelInfo",
-       "field": "AmbientVector",
-       "provenance": "authored",
-       "value": {
-        "X": 0.045699480921030045,
-        "Y": 0.045699480921030045,
-        "Z": 0.045699480921030045
-       }
-      },
-      {
-       "declaringClass": "Engine.LevelInfo",
        "field": "AmbientBrightness",
        "provenance": "authored",
        "value": 1
@@ -214,7 +204,6 @@
        "value": 8000.0
       }
      ],
-     "levelInfoFallback": true,
      "outdoor": true,
      "sky": false,
      "sunAffect": {
@@ -231,12 +220,6 @@
      "actor": "15_22.ZoneInfo0",
      "actorClass": "Engine.ZoneInfo",
      "ambient": [
-      {
-       "declaringClass": "Engine.ZoneInfo",
-       "field": "AmbientVector",
-       "provenance": "ue-zero",
-       "value": null
-      },
       {
        "declaringClass": "Engine.ZoneInfo",
        "field": "AmbientBrightness",
@@ -294,7 +277,6 @@
        "value": 15000.0
       }
      ],
-     "levelInfoFallback": false,
      "outdoor": true,
      "sky": false,
      "sunAffect": {
@@ -311,12 +293,6 @@
      "actor": "15_22.SkyZoneInfo0",
      "actorClass": "Engine.SkyZoneInfo",
      "ambient": [
-      {
-       "declaringClass": "Engine.ZoneInfo",
-       "field": "AmbientVector",
-       "provenance": "ue-zero",
-       "value": null
-      },
       {
        "declaringClass": "Engine.ZoneInfo",
        "field": "AmbientBrightness",
@@ -374,7 +350,6 @@
        "value": 8000.0
       }
      ],
-     "levelInfoFallback": false,
      "outdoor": true,
      "sky": true,
      "sunAffect": {
@@ -29283,12 +29258,6 @@
      "ambient": [
       {
        "declaringClass": "Engine.ZoneInfo",
-       "field": "AmbientVector",
-       "provenance": "ue-zero",
-       "value": null
-      },
-      {
-       "declaringClass": "Engine.ZoneInfo",
        "field": "AmbientBrightness",
        "provenance": "ue-zero",
        "value": null
@@ -29344,7 +29313,6 @@
        "value": 8000.0
       }
      ],
-     "levelInfoFallback": true,
      "outdoor": true,
      "sky": false,
      "sunAffect": {
@@ -29361,16 +29329,6 @@
      "actor": "20_21.ZoneInfo40",
      "actorClass": "Engine.ZoneInfo",
      "ambient": [
-      {
-       "declaringClass": "Engine.ZoneInfo",
-       "field": "AmbientVector",
-       "provenance": "authored",
-       "value": {
-        "X": 0.35988685488700867,
-        "Y": 0.35988685488700867,
-        "Z": 0.35988685488700867
-       }
-      },
       {
        "declaringClass": "Engine.ZoneInfo",
        "field": "AmbientBrightness",
@@ -29428,7 +29386,6 @@
        "value": 20000.0
       }
      ],
-     "levelInfoFallback": false,
      "outdoor": true,
      "sky": false,
      "sunAffect": {
@@ -29445,16 +29402,6 @@
      "actor": "20_21.ZoneInfo36",
      "actorClass": "Engine.ZoneInfo",
      "ambient": [
-      {
-       "declaringClass": "Engine.ZoneInfo",
-       "field": "AmbientVector",
-       "provenance": "authored",
-       "value": {
-        "X": 0.15730468928813934,
-        "Y": 0.15730468928813934,
-        "Z": 0.15730468928813934
-       }
-      },
       {
        "declaringClass": "Engine.ZoneInfo",
        "field": "AmbientBrightness",
@@ -29512,7 +29459,6 @@
        "value": 15000.0
       }
      ],
-     "levelInfoFallback": false,
      "outdoor": false,
      "sky": false,
      "sunAffect": {
@@ -29529,16 +29475,6 @@
      "actor": "20_21.ZoneInfo13",
      "actorClass": "Engine.ZoneInfo",
      "ambient": [
-      {
-       "declaringClass": "Engine.ZoneInfo",
-       "field": "AmbientVector",
-       "provenance": "authored",
-       "value": {
-        "X": 0.15730468928813934,
-        "Y": 0.15730468928813934,
-        "Z": 0.15730468928813934
-       }
-      },
       {
        "declaringClass": "Engine.ZoneInfo",
        "field": "AmbientBrightness",
@@ -29596,7 +29532,6 @@
        "value": 15000.0
       }
      ],
-     "levelInfoFallback": false,
      "outdoor": false,
      "sky": false,
      "sunAffect": {
@@ -29613,16 +29548,6 @@
      "actor": "20_21.ZoneInfo23",
      "actorClass": "Engine.ZoneInfo",
      "ambient": [
-      {
-       "declaringClass": "Engine.ZoneInfo",
-       "field": "AmbientVector",
-       "provenance": "authored",
-       "value": {
-        "X": 0.15730468928813934,
-        "Y": 0.15730468928813934,
-        "Z": 0.15730468928813934
-       }
-      },
       {
        "declaringClass": "Engine.ZoneInfo",
        "field": "AmbientBrightness",
@@ -29680,7 +29605,6 @@
        "value": 15000.0
       }
      ],
-     "levelInfoFallback": false,
      "outdoor": false,
      "sky": false,
      "sunAffect": {
@@ -29697,12 +29621,6 @@
      "actor": "20_21.SkyZoneInfo0",
      "actorClass": "Engine.SkyZoneInfo",
      "ambient": [
-      {
-       "declaringClass": "Engine.ZoneInfo",
-       "field": "AmbientVector",
-       "provenance": "ue-zero",
-       "value": null
-      },
       {
        "declaringClass": "Engine.ZoneInfo",
        "field": "AmbientBrightness",
@@ -29760,7 +29678,6 @@
        "value": 8000.0
       }
      ],
-     "levelInfoFallback": false,
      "outdoor": true,
      "sky": true,
      "sunAffect": {
@@ -29777,16 +29694,6 @@
      "actor": "20_21.ZoneInfo19",
      "actorClass": "Engine.ZoneInfo",
      "ambient": [
-      {
-       "declaringClass": "Engine.ZoneInfo",
-       "field": "AmbientVector",
-       "provenance": "authored",
-       "value": {
-        "X": 0.15730468928813934,
-        "Y": 0.15730468928813934,
-        "Z": 0.15730468928813934
-       }
-      },
       {
        "declaringClass": "Engine.ZoneInfo",
        "field": "AmbientBrightness",
@@ -29844,7 +29751,6 @@
        "value": 15000.0
       }
      ],
-     "levelInfoFallback": false,
      "outdoor": false,
      "sky": false,
      "sunAffect": {
@@ -29861,16 +29767,6 @@
      "actor": "20_21.ZoneInfo37",
      "actorClass": "Engine.ZoneInfo",
      "ambient": [
-      {
-       "declaringClass": "Engine.ZoneInfo",
-       "field": "AmbientVector",
-       "provenance": "authored",
-       "value": {
-        "X": 0.15730468928813934,
-        "Y": 0.15730468928813934,
-        "Z": 0.15730468928813934
-       }
-      },
       {
        "declaringClass": "Engine.ZoneInfo",
        "field": "AmbientBrightness",
@@ -29928,7 +29824,6 @@
        "value": 15000.0
       }
      ],
-     "levelInfoFallback": false,
      "outdoor": false,
      "sky": false,
      "sunAffect": {
@@ -29945,16 +29840,6 @@
      "actor": "20_21.ZoneInfo25",
      "actorClass": "Engine.ZoneInfo",
      "ambient": [
-      {
-       "declaringClass": "Engine.ZoneInfo",
-       "field": "AmbientVector",
-       "provenance": "authored",
-       "value": {
-        "X": 0.15730468928813934,
-        "Y": 0.15730468928813934,
-        "Z": 0.15730468928813934
-       }
-      },
       {
        "declaringClass": "Engine.ZoneInfo",
        "field": "AmbientBrightness",
@@ -30012,7 +29897,6 @@
        "value": 15000.0
       }
      ],
-     "levelInfoFallback": false,
      "outdoor": false,
      "sky": false,
      "sunAffect": {
@@ -30029,16 +29913,6 @@
      "actor": "20_21.ZoneInfo30",
      "actorClass": "Engine.ZoneInfo",
      "ambient": [
-      {
-       "declaringClass": "Engine.ZoneInfo",
-       "field": "AmbientVector",
-       "provenance": "authored",
-       "value": {
-        "X": 0.15730468928813934,
-        "Y": 0.15730468928813934,
-        "Z": 0.15730468928813934
-       }
-      },
       {
        "declaringClass": "Engine.ZoneInfo",
        "field": "AmbientBrightness",
@@ -30096,7 +29970,6 @@
        "value": 15000.0
       }
      ],
-     "levelInfoFallback": false,
      "outdoor": false,
      "sky": false,
      "sunAffect": {
@@ -30113,16 +29986,6 @@
      "actor": "20_21.ZoneInfo26",
      "actorClass": "Engine.ZoneInfo",
      "ambient": [
-      {
-       "declaringClass": "Engine.ZoneInfo",
-       "field": "AmbientVector",
-       "provenance": "authored",
-       "value": {
-        "X": 0.15730468928813934,
-        "Y": 0.15730468928813934,
-        "Z": 0.15730468928813934
-       }
-      },
       {
        "declaringClass": "Engine.ZoneInfo",
        "field": "AmbientBrightness",
@@ -30180,7 +30043,6 @@
        "value": 15000.0
       }
      ],
-     "levelInfoFallback": false,
      "outdoor": false,
      "sky": false,
      "sunAffect": {
@@ -30197,16 +30059,6 @@
      "actor": "20_21.ZoneInfo39",
      "actorClass": "Engine.ZoneInfo",
      "ambient": [
-      {
-       "declaringClass": "Engine.ZoneInfo",
-       "field": "AmbientVector",
-       "provenance": "authored",
-       "value": {
-        "X": 0.15730468928813934,
-        "Y": 0.15730468928813934,
-        "Z": 0.15730468928813934
-       }
-      },
       {
        "declaringClass": "Engine.ZoneInfo",
        "field": "AmbientBrightness",
@@ -30264,7 +30116,6 @@
        "value": 15000.0
       }
      ],
-     "levelInfoFallback": false,
      "outdoor": false,
      "sky": false,
      "sunAffect": {
@@ -30281,16 +30132,6 @@
      "actor": "20_21.ZoneInfo1",
      "actorClass": "Engine.ZoneInfo",
      "ambient": [
-      {
-       "declaringClass": "Engine.ZoneInfo",
-       "field": "AmbientVector",
-       "provenance": "authored",
-       "value": {
-        "X": 0.15730468928813934,
-        "Y": 0.15730468928813934,
-        "Z": 0.15730468928813934
-       }
-      },
       {
        "declaringClass": "Engine.ZoneInfo",
        "field": "AmbientBrightness",
@@ -30348,7 +30189,6 @@
        "value": 15000.0
       }
      ],
-     "levelInfoFallback": false,
      "outdoor": false,
      "sky": false,
      "sunAffect": {
@@ -30365,16 +30205,6 @@
      "actor": "20_21.ZoneInfo38",
      "actorClass": "Engine.ZoneInfo",
      "ambient": [
-      {
-       "declaringClass": "Engine.ZoneInfo",
-       "field": "AmbientVector",
-       "provenance": "authored",
-       "value": {
-        "X": 0.15730468928813934,
-        "Y": 0.15730468928813934,
-        "Z": 0.15730468928813934
-       }
-      },
       {
        "declaringClass": "Engine.ZoneInfo",
        "field": "AmbientBrightness",
@@ -30432,7 +30262,6 @@
        "value": 15000.0
       }
      ],
-     "levelInfoFallback": false,
      "outdoor": false,
      "sky": false,
      "sunAffect": {
@@ -30449,16 +30278,6 @@
      "actor": "20_21.ZoneInfo5",
      "actorClass": "Engine.ZoneInfo",
      "ambient": [
-      {
-       "declaringClass": "Engine.ZoneInfo",
-       "field": "AmbientVector",
-       "provenance": "authored",
-       "value": {
-        "X": 0.15730468928813934,
-        "Y": 0.15730468928813934,
-        "Z": 0.15730468928813934
-       }
-      },
       {
        "declaringClass": "Engine.ZoneInfo",
        "field": "AmbientBrightness",
@@ -30516,7 +30335,6 @@
        "value": 15000.0
       }
      ],
-     "levelInfoFallback": false,
      "outdoor": false,
      "sky": false,
      "sunAffect": {
@@ -30533,16 +30351,6 @@
      "actor": "20_21.ZoneInfo22",
      "actorClass": "Engine.ZoneInfo",
      "ambient": [
-      {
-       "declaringClass": "Engine.ZoneInfo",
-       "field": "AmbientVector",
-       "provenance": "authored",
-       "value": {
-        "X": 0.15730468928813934,
-        "Y": 0.15730468928813934,
-        "Z": 0.15730468928813934
-       }
-      },
       {
        "declaringClass": "Engine.ZoneInfo",
        "field": "AmbientBrightness",
@@ -30600,7 +30408,6 @@
        "value": 15000.0
       }
      ],
-     "levelInfoFallback": false,
      "outdoor": false,
      "sky": false,
      "sunAffect": {
@@ -30617,16 +30424,6 @@
      "actor": "20_21.ZoneInfo20",
      "actorClass": "Engine.ZoneInfo",
      "ambient": [
-      {
-       "declaringClass": "Engine.ZoneInfo",
-       "field": "AmbientVector",
-       "provenance": "authored",
-       "value": {
-        "X": 0.15730468928813934,
-        "Y": 0.15730468928813934,
-        "Z": 0.15730468928813934
-       }
-      },
       {
        "declaringClass": "Engine.ZoneInfo",
        "field": "AmbientBrightness",
@@ -30684,7 +30481,6 @@
        "value": 15000.0
       }
      ],
-     "levelInfoFallback": false,
      "outdoor": false,
      "sky": false,
      "sunAffect": {
@@ -30701,16 +30497,6 @@
      "actor": "20_21.ZoneInfo4",
      "actorClass": "Engine.ZoneInfo",
      "ambient": [
-      {
-       "declaringClass": "Engine.ZoneInfo",
-       "field": "AmbientVector",
-       "provenance": "authored",
-       "value": {
-        "X": 0.15730468928813934,
-        "Y": 0.15730468928813934,
-        "Z": 0.15730468928813934
-       }
-      },
       {
        "declaringClass": "Engine.ZoneInfo",
        "field": "AmbientBrightness",
@@ -30768,7 +30554,6 @@
        "value": 15000.0
       }
      ],
-     "levelInfoFallback": false,
      "outdoor": false,
      "sky": false,
      "sunAffect": {
@@ -30785,16 +30570,6 @@
      "actor": "20_21.ZoneInfo18",
      "actorClass": "Engine.ZoneInfo",
      "ambient": [
-      {
-       "declaringClass": "Engine.ZoneInfo",
-       "field": "AmbientVector",
-       "provenance": "authored",
-       "value": {
-        "X": 0.15730468928813934,
-        "Y": 0.15730468928813934,
-        "Z": 0.15730468928813934
-       }
-      },
       {
        "declaringClass": "Engine.ZoneInfo",
        "field": "AmbientBrightness",
@@ -30852,7 +30627,6 @@
        "value": 15000.0
       }
      ],
-     "levelInfoFallback": false,
      "outdoor": false,
      "sky": false,
      "sunAffect": {
@@ -30869,16 +30643,6 @@
      "actor": "20_21.ZoneInfo12",
      "actorClass": "Engine.ZoneInfo",
      "ambient": [
-      {
-       "declaringClass": "Engine.ZoneInfo",
-       "field": "AmbientVector",
-       "provenance": "authored",
-       "value": {
-        "X": 0.15730468928813934,
-        "Y": 0.15730468928813934,
-        "Z": 0.15730468928813934
-       }
-      },
       {
        "declaringClass": "Engine.ZoneInfo",
        "field": "AmbientBrightness",
@@ -30936,7 +30700,6 @@
        "value": 15000.0
       }
      ],
-     "levelInfoFallback": false,
      "outdoor": false,
      "sky": false,
      "sunAffect": {
@@ -30953,16 +30716,6 @@
      "actor": "20_21.ZoneInfo6",
      "actorClass": "Engine.ZoneInfo",
      "ambient": [
-      {
-       "declaringClass": "Engine.ZoneInfo",
-       "field": "AmbientVector",
-       "provenance": "authored",
-       "value": {
-        "X": 0.15730468928813934,
-        "Y": 0.15730468928813934,
-        "Z": 0.15730468928813934
-       }
-      },
       {
        "declaringClass": "Engine.ZoneInfo",
        "field": "AmbientBrightness",
@@ -31020,7 +30773,6 @@
        "value": 15000.0
       }
      ],
-     "levelInfoFallback": false,
      "outdoor": false,
      "sky": false,
      "sunAffect": {
@@ -31037,16 +30789,6 @@
      "actor": "20_21.ZoneInfo16",
      "actorClass": "Engine.ZoneInfo",
      "ambient": [
-      {
-       "declaringClass": "Engine.ZoneInfo",
-       "field": "AmbientVector",
-       "provenance": "authored",
-       "value": {
-        "X": 0.15730468928813934,
-        "Y": 0.15730468928813934,
-        "Z": 0.15730468928813934
-       }
-      },
       {
        "declaringClass": "Engine.ZoneInfo",
        "field": "AmbientBrightness",
@@ -31104,7 +30846,6 @@
        "value": 15000.0
       }
      ],
-     "levelInfoFallback": false,
      "outdoor": false,
      "sky": false,
      "sunAffect": {
@@ -31121,16 +30862,6 @@
      "actor": "20_21.ZoneInfo15",
      "actorClass": "Engine.ZoneInfo",
      "ambient": [
-      {
-       "declaringClass": "Engine.ZoneInfo",
-       "field": "AmbientVector",
-       "provenance": "authored",
-       "value": {
-        "X": 0.15730468928813934,
-        "Y": 0.15730468928813934,
-        "Z": 0.15730468928813934
-       }
-      },
       {
        "declaringClass": "Engine.ZoneInfo",
        "field": "AmbientBrightness",
@@ -31188,7 +30919,6 @@
        "value": 15000.0
       }
      ],
-     "levelInfoFallback": false,
      "outdoor": false,
      "sky": false,
      "sunAffect": {
@@ -31205,16 +30935,6 @@
      "actor": "20_21.ZoneInfo35",
      "actorClass": "Engine.ZoneInfo",
      "ambient": [
-      {
-       "declaringClass": "Engine.ZoneInfo",
-       "field": "AmbientVector",
-       "provenance": "authored",
-       "value": {
-        "X": 0.15730468928813934,
-        "Y": 0.15730468928813934,
-        "Z": 0.15730468928813934
-       }
-      },
       {
        "declaringClass": "Engine.ZoneInfo",
        "field": "AmbientBrightness",
@@ -31272,7 +30992,6 @@
        "value": 15000.0
       }
      ],
-     "levelInfoFallback": false,
      "outdoor": false,
      "sky": false,
      "sunAffect": {
@@ -31289,16 +31008,6 @@
      "actor": "20_21.ZoneInfo14",
      "actorClass": "Engine.ZoneInfo",
      "ambient": [
-      {
-       "declaringClass": "Engine.ZoneInfo",
-       "field": "AmbientVector",
-       "provenance": "authored",
-       "value": {
-        "X": 0.15730468928813934,
-        "Y": 0.15730468928813934,
-        "Z": 0.15730468928813934
-       }
-      },
       {
        "declaringClass": "Engine.ZoneInfo",
        "field": "AmbientBrightness",
@@ -31356,7 +31065,6 @@
        "value": 15000.0
       }
      ],
-     "levelInfoFallback": false,
      "outdoor": false,
      "sky": false,
      "sunAffect": {
@@ -31373,16 +31081,6 @@
      "actor": "20_21.ZoneInfo17",
      "actorClass": "Engine.ZoneInfo",
      "ambient": [
-      {
-       "declaringClass": "Engine.ZoneInfo",
-       "field": "AmbientVector",
-       "provenance": "authored",
-       "value": {
-        "X": 0.15730468928813934,
-        "Y": 0.15730468928813934,
-        "Z": 0.15730468928813934
-       }
-      },
       {
        "declaringClass": "Engine.ZoneInfo",
        "field": "AmbientBrightness",
@@ -31440,7 +31138,6 @@
        "value": 15000.0
       }
      ],
-     "levelInfoFallback": false,
      "outdoor": false,
      "sky": false,
      "sunAffect": {
@@ -31457,16 +31154,6 @@
      "actor": "20_21.ZoneInfo21",
      "actorClass": "Engine.ZoneInfo",
      "ambient": [
-      {
-       "declaringClass": "Engine.ZoneInfo",
-       "field": "AmbientVector",
-       "provenance": "authored",
-       "value": {
-        "X": 0.15730468928813934,
-        "Y": 0.15730468928813934,
-        "Z": 0.15730468928813934
-       }
-      },
       {
        "declaringClass": "Engine.ZoneInfo",
        "field": "AmbientBrightness",
@@ -31524,7 +31211,6 @@
        "value": 15000.0
       }
      ],
-     "levelInfoFallback": false,
      "outdoor": false,
      "sky": false,
      "sunAffect": {
@@ -31541,16 +31227,6 @@
      "actor": "20_21.ZoneInfo24",
      "actorClass": "Engine.ZoneInfo",
      "ambient": [
-      {
-       "declaringClass": "Engine.ZoneInfo",
-       "field": "AmbientVector",
-       "provenance": "authored",
-       "value": {
-        "X": 0.15730468928813934,
-        "Y": 0.15730468928813934,
-        "Z": 0.15730468928813934
-       }
-      },
       {
        "declaringClass": "Engine.ZoneInfo",
        "field": "AmbientBrightness",
@@ -31608,7 +31284,6 @@
        "value": 15000.0
       }
      ],
-     "levelInfoFallback": false,
      "outdoor": false,
      "sky": false,
      "sunAffect": {
@@ -31625,16 +31300,6 @@
      "actor": "20_21.ZoneInfo28",
      "actorClass": "Engine.ZoneInfo",
      "ambient": [
-      {
-       "declaringClass": "Engine.ZoneInfo",
-       "field": "AmbientVector",
-       "provenance": "authored",
-       "value": {
-        "X": 0.15730468928813934,
-        "Y": 0.15730468928813934,
-        "Z": 0.15730468928813934
-       }
-      },
       {
        "declaringClass": "Engine.ZoneInfo",
        "field": "AmbientBrightness",
@@ -31692,7 +31357,6 @@
        "value": 15000.0
       }
      ],
-     "levelInfoFallback": false,
      "outdoor": false,
      "sky": false,
      "sunAffect": {
@@ -31709,16 +31373,6 @@
      "actor": "20_21.ZoneInfo31",
      "actorClass": "Engine.ZoneInfo",
      "ambient": [
-      {
-       "declaringClass": "Engine.ZoneInfo",
-       "field": "AmbientVector",
-       "provenance": "authored",
-       "value": {
-        "X": 0.15730468928813934,
-        "Y": 0.15730468928813934,
-        "Z": 0.15730468928813934
-       }
-      },
       {
        "declaringClass": "Engine.ZoneInfo",
        "field": "AmbientBrightness",
@@ -31776,7 +31430,6 @@
        "value": 15000.0
       }
      ],
-     "levelInfoFallback": false,
      "outdoor": false,
      "sky": false,
      "sunAffect": {
@@ -31793,16 +31446,6 @@
      "actor": "20_21.ZoneInfo42",
      "actorClass": "Engine.ZoneInfo",
      "ambient": [
-      {
-       "declaringClass": "Engine.ZoneInfo",
-       "field": "AmbientVector",
-       "provenance": "authored",
-       "value": {
-        "X": 0.15730468928813934,
-        "Y": 0.15730468928813934,
-        "Z": 0.15730468928813934
-       }
-      },
       {
        "declaringClass": "Engine.ZoneInfo",
        "field": "AmbientBrightness",
@@ -31860,7 +31503,6 @@
        "value": 15000.0
       }
      ],
-     "levelInfoFallback": false,
      "outdoor": false,
      "sky": false,
      "sunAffect": {
@@ -31877,16 +31519,6 @@
      "actor": "20_21.ZoneInfo32",
      "actorClass": "Engine.ZoneInfo",
      "ambient": [
-      {
-       "declaringClass": "Engine.ZoneInfo",
-       "field": "AmbientVector",
-       "provenance": "authored",
-       "value": {
-        "X": 0.15730468928813934,
-        "Y": 0.15730468928813934,
-        "Z": 0.15730468928813934
-       }
-      },
       {
        "declaringClass": "Engine.ZoneInfo",
        "field": "AmbientBrightness",
@@ -31944,7 +31576,6 @@
        "value": 15000.0
       }
      ],
-     "levelInfoFallback": false,
      "outdoor": false,
      "sky": false,
      "sunAffect": {
@@ -31961,16 +31592,6 @@
      "actor": "20_21.ZoneInfo9",
      "actorClass": "Engine.ZoneInfo",
      "ambient": [
-      {
-       "declaringClass": "Engine.ZoneInfo",
-       "field": "AmbientVector",
-       "provenance": "authored",
-       "value": {
-        "X": 0.15730468928813934,
-        "Y": 0.15730468928813934,
-        "Z": 0.15730468928813934
-       }
-      },
       {
        "declaringClass": "Engine.ZoneInfo",
        "field": "AmbientBrightness",
@@ -32028,7 +31649,6 @@
        "value": 15000.0
       }
      ],
-     "levelInfoFallback": false,
      "outdoor": false,
      "sky": false,
      "sunAffect": {
@@ -32045,16 +31665,6 @@
      "actor": "20_21.ZoneInfo7",
      "actorClass": "Engine.ZoneInfo",
      "ambient": [
-      {
-       "declaringClass": "Engine.ZoneInfo",
-       "field": "AmbientVector",
-       "provenance": "authored",
-       "value": {
-        "X": 0.15730468928813934,
-        "Y": 0.15730468928813934,
-        "Z": 0.15730468928813934
-       }
-      },
       {
        "declaringClass": "Engine.ZoneInfo",
        "field": "AmbientBrightness",
@@ -32112,7 +31722,6 @@
        "value": 15000.0
       }
      ],
-     "levelInfoFallback": false,
      "outdoor": false,
      "sky": false,
      "sunAffect": {
@@ -32129,16 +31738,6 @@
      "actor": "20_21.ZoneInfo33",
      "actorClass": "Engine.ZoneInfo",
      "ambient": [
-      {
-       "declaringClass": "Engine.ZoneInfo",
-       "field": "AmbientVector",
-       "provenance": "authored",
-       "value": {
-        "X": 0.15730468928813934,
-        "Y": 0.15730468928813934,
-        "Z": 0.15730468928813934
-       }
-      },
       {
        "declaringClass": "Engine.ZoneInfo",
        "field": "AmbientBrightness",
@@ -32196,7 +31795,6 @@
        "value": 15000.0
       }
      ],
-     "levelInfoFallback": false,
      "outdoor": false,
      "sky": false,
      "sunAffect": {
@@ -32213,16 +31811,6 @@
      "actor": "20_21.ZoneInfo34",
      "actorClass": "Engine.ZoneInfo",
      "ambient": [
-      {
-       "declaringClass": "Engine.ZoneInfo",
-       "field": "AmbientVector",
-       "provenance": "authored",
-       "value": {
-        "X": 0.15730468928813934,
-        "Y": 0.15730468928813934,
-        "Z": 0.15730468928813934
-       }
-      },
       {
        "declaringClass": "Engine.ZoneInfo",
        "field": "AmbientBrightness",
@@ -32280,7 +31868,6 @@
        "value": 15000.0
       }
      ],
-     "levelInfoFallback": false,
      "outdoor": false,
      "sky": false,
      "sunAffect": {
@@ -32297,16 +31884,6 @@
      "actor": "20_21.ZoneInfo10",
      "actorClass": "Engine.ZoneInfo",
      "ambient": [
-      {
-       "declaringClass": "Engine.ZoneInfo",
-       "field": "AmbientVector",
-       "provenance": "authored",
-       "value": {
-        "X": 0.15730468928813934,
-        "Y": 0.15730468928813934,
-        "Z": 0.15730468928813934
-       }
-      },
       {
        "declaringClass": "Engine.ZoneInfo",
        "field": "AmbientBrightness",
@@ -32364,7 +31941,6 @@
        "value": 15000.0
       }
      ],
-     "levelInfoFallback": false,
      "outdoor": false,
      "sky": false,
      "sunAffect": {
@@ -32381,16 +31957,6 @@
      "actor": "20_21.ZoneInfo3",
      "actorClass": "Engine.ZoneInfo",
      "ambient": [
-      {
-       "declaringClass": "Engine.ZoneInfo",
-       "field": "AmbientVector",
-       "provenance": "authored",
-       "value": {
-        "X": 0.15730468928813934,
-        "Y": 0.15730468928813934,
-        "Z": 0.15730468928813934
-       }
-      },
       {
        "declaringClass": "Engine.ZoneInfo",
        "field": "AmbientBrightness",
@@ -32448,7 +32014,6 @@
        "value": 15000.0
       }
      ],
-     "levelInfoFallback": false,
      "outdoor": false,
      "sky": false,
      "sunAffect": {
@@ -32465,16 +32030,6 @@
      "actor": "20_21.ZoneInfo11",
      "actorClass": "Engine.ZoneInfo",
      "ambient": [
-      {
-       "declaringClass": "Engine.ZoneInfo",
-       "field": "AmbientVector",
-       "provenance": "authored",
-       "value": {
-        "X": 0.15730468928813934,
-        "Y": 0.15730468928813934,
-        "Z": 0.15730468928813934
-       }
-      },
       {
        "declaringClass": "Engine.ZoneInfo",
        "field": "AmbientBrightness",
@@ -32532,7 +32087,6 @@
        "value": 15000.0
       }
      ],
-     "levelInfoFallback": false,
      "outdoor": false,
      "sky": false,
      "sunAffect": {
