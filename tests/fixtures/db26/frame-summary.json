@@ -1,0 +1,441 @@
+{
+  "level": "20_20.myLevel",
+  "gpu": {
+    "adapter": "0x00000000",
+    "type": "0x00000001",
+    "behavior": "0x00000042",
+    "description": "NVIDIA GeForce RTX 4090",
+    "driver": "nvldumd.dll",
+    "driverVersion": [
+      "0x00200000",
+      "0x00100440"
+    ],
+    "vendor": "0x000010de",
+    "deviceId": "0x00002684"
+  },
+  "drawCount": "0x000003df",
+  "actorDrawCount": "0x0000001c",
+  "programs": {
+    "0x18d544e0": {
+      "stage": "VS",
+      "shaderVersion": "0xfffe0200",
+      "size": "0x00000afc",
+      "sha256": "d4bb0036f92f52456465d7f5d2a91bd98500cdd7957e1b9e922b0c977ab722ef"
+    }
+  },
+  "programsAtDrawByFamily": [
+    {
+      "family": "ID3DXSprite::Flush",
+      "vs": "null",
+      "ps": "null",
+      "drawCount": "0x0000000e"
+    },
+    {
+      "family": "bspWorld",
+      "vs": "null",
+      "ps": "null",
+      "drawCount": "0x000000a6"
+    },
+    {
+      "family": "canvas",
+      "vs": "null",
+      "ps": "null",
+      "drawCount": "0x000000d2"
+    },
+    {
+      "family": "skeletal",
+      "vs": "null",
+      "ps": "null",
+      "drawCount": "0x00000006"
+    },
+    {
+      "family": "staticMesh",
+      "vs": "null",
+      "ps": "null",
+      "drawCount": "0x0000007f"
+    },
+    {
+      "family": "subEffectSection",
+      "vs": "FSkinningVertexShader",
+      "ps": "null",
+      "drawCount": "0x00000008"
+    },
+    {
+      "family": "subEffectSection",
+      "vs": "null",
+      "ps": "null",
+      "drawCount": "0x00000002"
+    },
+    {
+      "family": "subSkeletal",
+      "vs": "FSkinningVertexShader",
+      "ps": "null",
+      "drawCount": "0x00000008"
+    },
+    {
+      "family": "subSkeletal",
+      "vs": "null",
+      "ps": "null",
+      "drawCount": "0x00000004"
+    },
+    {
+      "family": "terrain",
+      "vs": "null",
+      "ps": "null",
+      "drawCount": "0x0000001a"
+    },
+    {
+      "family": "terrainDecorations",
+      "vs": "null",
+      "ps": "null",
+      "drawCount": "0x0000019f"
+    },
+    {
+      "family": "water",
+      "vs": "null",
+      "ps": "null",
+      "drawCount": "0x00000005"
+    }
+  ],
+  "actorDrawsByTargetAndVS": [
+    {
+      "actor": "20_20.MFighter0",
+      "target": "back buffer",
+      "vs": "FSkinningVertexShader",
+      "IsShadowF32Bits": "0x00000000",
+      "drawCount": "0x00000004"
+    },
+    {
+      "actor": "20_20.MFighter0",
+      "target": "back buffer",
+      "vs": "null",
+      "IsShadowF32Bits": "0x00000000",
+      "drawCount": "0x00000006"
+    },
+    {
+      "actor": "20_20.MFighter0",
+      "target": "shadow bitmap",
+      "vs": "FSkinningVertexShader",
+      "IsShadowF32Bits": "0x3f800000",
+      "drawCount": "0x00000004"
+    },
+    {
+      "actor": "20_20.MFighter0",
+      "target": "shadow bitmap",
+      "vs": "null",
+      "IsShadowF32Bits": "0x3f800000",
+      "drawCount": "0x00000006"
+    },
+    {
+      "actor": "20_20.a_common_people_MElf0",
+      "target": "back buffer",
+      "vs": "FSkinningVertexShader",
+      "IsShadowF32Bits": "0x00000000",
+      "drawCount": "0x00000004"
+    },
+    {
+      "actor": "20_20.a_common_people_MElf0",
+      "target": "shadow bitmap",
+      "vs": "FSkinningVertexShader",
+      "IsShadowF32Bits": "0x3f800000",
+      "drawCount": "0x00000004"
+    }
+  ],
+  "nullVSFixedStates": {
+    "0x00000000": {
+      "D3DRS_LIGHTING": "0x00000000",
+      "D3DRS_AMBIENT": "0x00000000",
+      "D3DRS_COLORVERTEX": "0x00000001",
+      "materialSources": {
+        "diffuse": "0x00000002",
+        "specular": "0x00000000",
+        "ambient": "0x00000002",
+        "emissive": "0x00000001"
+      },
+      "D3DMATERIAL9": {
+        "bytes": "0000803f0000803f0000803f0000803f0000803f0000803f0000803f0000803f0000803f0000803f0000803f0000803f0000000000000000000000000000000000000000",
+        "diffuseRGBA": [
+          "0x3f800000",
+          "0x3f800000",
+          "0x3f800000",
+          "0x3f800000"
+        ],
+        "ambientRGBA": [
+          "0x3f800000",
+          "0x3f800000",
+          "0x3f800000",
+          "0x3f800000"
+        ],
+        "specularRGBA": [
+          "0x3f800000",
+          "0x3f800000",
+          "0x3f800000",
+          "0x3f800000"
+        ],
+        "emissiveRGBA": [
+          "0x00000000",
+          "0x00000000",
+          "0x00000000",
+          "0x00000000"
+        ],
+        "power": "0x00000000"
+      },
+      "lights": [
+        {
+          "slot": "0x00000000",
+          "enableHR": "0x00000000",
+          "driverEnable": "0x00000000",
+          "enabled": "0x00000000"
+        },
+        {
+          "slot": "0x00000001",
+          "enableHR": "0x00000000",
+          "driverEnable": "0x00000000",
+          "enabled": "0x00000000"
+        },
+        {
+          "slot": "0x00000002",
+          "enableHR": "0x00000000",
+          "driverEnable": "0x00000000",
+          "enabled": "0x00000000"
+        },
+        {
+          "slot": "0x00000003",
+          "enableHR": "0x00000000",
+          "driverEnable": "0x00000000",
+          "enabled": "0x00000000"
+        },
+        {
+          "slot": "0x00000004",
+          "enableHR": "0x8876086c",
+          "driverEnable": "0x00000000"
+        },
+        {
+          "slot": "0x00000005",
+          "enableHR": "0x8876086c",
+          "driverEnable": "0x00000000"
+        },
+        {
+          "slot": "0x00000006",
+          "enableHR": "0x8876086c",
+          "driverEnable": "0x00000000"
+        },
+        {
+          "slot": "0x00000007",
+          "enableHR": "0x8876086c",
+          "driverEnable": "0x00000000"
+        }
+      ]
+    },
+    "0x00000001": {
+      "D3DRS_LIGHTING": "0x00000001",
+      "D3DRS_AMBIENT": "0xff4b4b4b",
+      "D3DRS_COLORVERTEX": "0x00000001",
+      "materialSources": {
+        "diffuse": "0x00000002",
+        "specular": "0x00000000",
+        "ambient": "0x00000002",
+        "emissive": "0x00000001"
+      },
+      "D3DMATERIAL9": {
+        "bytes": "0000803f0000803f0000803f0000803f0000803f0000803f0000803f0000803f0000803f0000803f0000803f0000803f0000000000000000000000000000000000000000",
+        "diffuseRGBA": [
+          "0x3f800000",
+          "0x3f800000",
+          "0x3f800000",
+          "0x3f800000"
+        ],
+        "ambientRGBA": [
+          "0x3f800000",
+          "0x3f800000",
+          "0x3f800000",
+          "0x3f800000"
+        ],
+        "specularRGBA": [
+          "0x3f800000",
+          "0x3f800000",
+          "0x3f800000",
+          "0x3f800000"
+        ],
+        "emissiveRGBA": [
+          "0x00000000",
+          "0x00000000",
+          "0x00000000",
+          "0x00000000"
+        ],
+        "power": "0x00000000"
+      },
+      "lights": [
+        {
+          "slot": "0x00000000",
+          "enableHR": "0x00000000",
+          "driverEnable": "0x00000001",
+          "enabled": "0x00000080",
+          "type": "0x00000003",
+          "d3dLight9": "030000005cdee63e5cdee63e5cdee63e000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000bb2ffdbdf2eefd3e0e085cbf00000000000000000000000000000000000000000000000000000000",
+          "diffuseRGBA": [
+            "0x3ee6de5c",
+            "0x3ee6de5c",
+            "0x3ee6de5c",
+            "0x00000000"
+          ],
+          "specularRGBA": [
+            "0x00000000",
+            "0x00000000",
+            "0x00000000",
+            "0x00000000"
+          ],
+          "ambientRGBA": [
+            "0x00000000",
+            "0x00000000",
+            "0x00000000",
+            "0x00000000"
+          ],
+          "positionXYZ": [
+            "0x00000000",
+            "0x00000000",
+            "0x00000000"
+          ],
+          "directionXYZ": [
+            "0xbdfd2fbb",
+            "0x3efdeef2",
+            "0xbf5c080e"
+          ],
+          "range": [
+            "0x00000000"
+          ],
+          "falloff": [
+            "0x00000000"
+          ],
+          "attenuation012": [
+            "0x00000000",
+            "0x00000000",
+            "0x00000000"
+          ],
+          "theta": [
+            "0x00000000"
+          ],
+          "phi": [
+            "0x00000000"
+          ]
+        },
+        {
+          "slot": "0x00000001",
+          "enableHR": "0x00000000",
+          "driverEnable": "0x00000000",
+          "enabled": "0x00000000"
+        },
+        {
+          "slot": "0x00000002",
+          "enableHR": "0x00000000",
+          "driverEnable": "0x00000000",
+          "enabled": "0x00000000"
+        },
+        {
+          "slot": "0x00000003",
+          "enableHR": "0x00000000",
+          "driverEnable": "0x00000000",
+          "enabled": "0x00000000"
+        },
+        {
+          "slot": "0x00000004",
+          "enableHR": "0x8876086c",
+          "driverEnable": "0x00000000"
+        },
+        {
+          "slot": "0x00000005",
+          "enableHR": "0x8876086c",
+          "driverEnable": "0x00000000"
+        },
+        {
+          "slot": "0x00000006",
+          "enableHR": "0x8876086c",
+          "driverEnable": "0x00000000"
+        },
+        {
+          "slot": "0x00000007",
+          "enableHR": "0x8876086c",
+          "driverEnable": "0x00000000"
+        }
+      ]
+    }
+  },
+  "postProcess": {
+    "cameraEffectEntry": {
+      "address": "0x1058b670",
+      "count": "0x00000001"
+    },
+    "cameraPositiveBlock": {
+      "address": "0x1058b719",
+      "count": "0x00000000"
+    },
+    "glowPreEntry": {
+      "address": "0x1053cd20",
+      "count": "0x00000000"
+    },
+    "glowPrePositiveBlock": {
+      "address": "0x1053cd64",
+      "count": "0x00000000"
+    },
+    "glowPostEntry": {
+      "address": "0x10541c90",
+      "count": "0x00000000"
+    },
+    "glowPostPositiveBlock": {
+      "address": "0x10541cdb",
+      "count": "0x00000000"
+    },
+    "hdrPreEntry": {
+      "address": "0x1053c870",
+      "count": "0x00000000"
+    },
+    "hdrPrePositiveBlock": {
+      "address": "0x1053c8e6",
+      "count": "0x00000000"
+    },
+    "hdrPostEntry": {
+      "address": "0x10540f50",
+      "count": "0x00000000"
+    },
+    "hdrPostPositiveBlock": {
+      "address": "0x10540fc5",
+      "count": "0x00000000"
+    },
+    "underWaterPreEntry": {
+      "address": "0x1053c1b0",
+      "count": "0x00000000"
+    },
+    "underWaterPostEntry": {
+      "address": "0x1053d9f0",
+      "count": "0x00000000"
+    },
+    "motionBlurPreEntry": {
+      "address": "0x1053bdc0",
+      "count": "0x00000000"
+    },
+    "motionBlurPostEntry": {
+      "address": "0x1053d570",
+      "count": "0x00000000"
+    },
+    "cameraOverlayPostEntry": {
+      "address": "0x1053d0c0",
+      "count": "0x00000000"
+    },
+    "blackWhitePreEntry": {
+      "address": "0x1053c3f0",
+      "count": "0x00000000"
+    },
+    "blackWhitePostEntry": {
+      "address": "0x1053b450",
+      "count": "0x00000000"
+    },
+    "fadeBlackWhitePreEntry": {
+      "address": "0x1053c510",
+      "count": "0x00000000"
+    },
+    "fadeBlackWhitePostEntry": {
+      "address": "0x1053b530",
+      "count": "0x00000000"
+    }
+  }
+}

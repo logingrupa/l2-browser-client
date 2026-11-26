@@ -44,6 +44,10 @@ export const skinnedActorLightingGaps = {
   skinNormalSource: "actor-skin-normal-source-unconverted",
   renderDataRevision: "actor-render-data-revision-unported",
   viewportLightingOnly: "actor-viewport-lighting-only-uncaptured",
+  rigidNormalizeNormals: "actor-rigid-normalize-normals-uncaptured",
+  rigidVertexDeclaration: "actor-rigid-vertex-declaration-uncaptured",
+  rigidStageState: "actor-rigid-stage-state-uncaptured",
+  shadowBitmapDraws: "actor-shadow-bitmap-draws-unported",
 } as const;
 
 export const skinnedActorLightingReasons = {
@@ -53,7 +57,8 @@ export const skinnedActorLightingReasons = {
 
 const litActorGaps = [skinnedActorLightingGaps.pawnLights, skinnedActorLightingGaps.emitterLights, skinnedActorLightingGaps.movingSunVisibility,
   skinnedActorLightingGaps.registerDrawOrder, skinnedActorLightingGaps.skinNormalSource, skinnedActorLightingGaps.renderDataRevision,
-  skinnedActorLightingGaps.viewportLightingOnly] as const;
+  skinnedActorLightingGaps.viewportLightingOnly, skinnedActorLightingGaps.rigidNormalizeNormals, skinnedActorLightingGaps.rigidVertexDeclaration,
+  skinnedActorLightingGaps.rigidStageState, skinnedActorLightingGaps.shadowBitmapDraws] as const;
 const nativeUnlitGaps = [skinnedActorLightingGaps.pawnLights] as const;
 const { rootViewportLit } = SKINNED_ACTOR_LIGHTING_CONSTANTS;
 

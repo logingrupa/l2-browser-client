@@ -11,7 +11,7 @@ describe("native draw lighting states", () => {
         bsp: [false, false, "baked-into-compressed-lightmap-and-sun-zone-tfactor"],
         terrain: [true, true, "baked-into-vertex-colour"],
         staticMesh: [true, true, "render-state-ambient"],
-        actor: [true, false, "render-state-ambient"],
+        actor: [true, true, "render-state-ambient"],
       });
   });
 

@@ -28,8 +28,8 @@ export const nativeDrawLightingStates: Readonly<Record<NativeLitSurface, NativeD
     evidence: "seamless terrain renderer 0x10737550 calls EnableLighting(GL2Shader == 0, 1, 1, 0, viewMode == 7, sphere), so fixed-function play runs D3DRS_LIGHTING 1 with COLORVERTEX; SetIntensityMap 0x10729bc0 adds TerrainAmbient >> 1 into the vertex colour (DB-20 q5, d3d-terrain-caller, terrain-vertex-colour); DB-22 4c987759: COLOR0 is the emissive source on a white material with the inherited D3DRS_AMBIENT 0, so stage 0 DIFFUSE is sat(COLOR0 + the sector group lights) and equals COLOR0 for an empty group (live 20_21 TerrainSector20, 6 of 6)" },
   staticMesh: { deviceLighting: true, colourVertex: true, ambientSource: "render-state-ambient",
     evidence: "static render 0x1067b15f EnableLighting and 0x1067b36e SetAmbientLight; SetAmbientLight 0x10023e00 writes D3DRS_AMBIENT (ma-render-calls, d3d-ambient)" },
-  actor: { deviceLighting: true, colourVertex: false, ambientSource: "render-state-ambient",
-    evidence: "skeletal render 0x106dda27 EnableLighting and 0x106ddb32 SetAmbientLight; SetAmbientLight 0x10023e00 writes D3DRS_AMBIENT (ma-render-calls, d3d-ambient)" },
+  actor: { deviceLighting: true, colourVertex: true, ambientSource: "render-state-ambient",
+    evidence: "skeletal render 0x106dda27 EnableLighting and 0x106ddb32 SetAmbientLight; SetAmbientLight 0x10023e00 writes D3DRS_AMBIENT (ma-render-calls, d3d-ambient); DB-26 be8cb7a1 frame-summary.json aafc2273: the six MFighter0 rigid back-buffer draws (face, hair bh and ah, Short Sword, Small Shield sections 0 and 1, null VS) read D3DRS_LIGHTING 1, D3DRS_AMBIENT 0xff4b4b4b and D3DRS_COLORVERTEX 1 with sources COLOR2, MATERIAL, COLOR2 and COLOR1; the rigid vertex stream carries no colour, so the white material applies" },
 };
 
 export const bspGlobalModulationOperation = {

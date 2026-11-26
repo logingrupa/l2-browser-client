@@ -3,13 +3,20 @@ import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import type { Scene } from "@babylonjs/core/scene";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import type { Observer } from "@babylonjs/core/Misc/observable";
-import { createNativeMaterial, type FogState, type NativeMaterial } from "../../materials/ue2/babylon/material";
+import { createNativeMaterial, type FogState, type MaterialLighting, type NativeMaterial } from "../../materials/ue2/babylon/material";
+import type { FixedFunctionActorLights } from "../../environment/model/fixedFunctionActorLighting";
 import type { SkinningVertexShaderRegisters } from "../../environment/model/skinningVertexShaderRegisters";
 import type { LoadedNativeMaterial } from "../../materials/ue2/babylon/loadNativeMaterial";
 import { actorSlotProvenanceAbsentReason, type ActorMaterialPrograms, type ActorModelSlotSourceObjects, type ActorSlotProgramJoin } from "./actorMaterialPrograms";
 import { driveActorSlotMaterialFrame, type ActorMaterialFrameInspection, type ActorSlotMaterialFrame } from "./actorMaterialFrameDrive";
+import type { ActorSectionKind } from "./nativeSectionKinds";
 
 export type SkeletalSlotStatus = "library-compiled" | "library-diagnostic" | "program-gap";
+
+export type ActorSectionLightingRoute =
+  | { readonly route: "skinning-vertex-shader" }
+  | { readonly route: "fixed-function" }
+  | { readonly route: "unresolved"; readonly reason: string };
 
 export interface SkeletalSlotInspection {
   readonly slot: string;
@@ -18,6 +25,7 @@ export interface SkeletalSlotInspection {
   readonly programMaterialId: string | null;
   readonly reasons: readonly string[];
   readonly materialFrame: ActorMaterialFrameInspection | null;
+  readonly sectionLighting: ActorSectionLightingRoute;
   readonly meshes: number;
 }
 
@@ -29,10 +37,11 @@ export interface SkeletalSlotMaterialBinding {
 
 export type SkeletalSlotLighting =
   | { readonly kind: "unlit" }
-  | { readonly kind: "skinned"; renderedRegisters(): SkinningVertexShaderRegisters };
+  | { readonly kind: "actor-lit"; renderedRegisters(): SkinningVertexShaderRegisters; renderedFixedFunctionLights(): FixedFunctionActorLights };
 
 export interface SkeletalSlotMaterialOptions {
   readonly lighting: SkeletalSlotLighting;
+  readonly sectionKindOf: (mesh: AbstractMesh) => ActorSectionKind;
   readonly loadProgram: (materialId: string, signal: AbortSignal) => Promise<LoadedNativeMaterial>;
   readonly slotSourceObjects: ActorModelSlotSourceObjects;
   readonly materialPrograms: ActorMaterialPrograms;
@@ -77,12 +86,52 @@ function observeSlotRenders(scene: Scene, meshes: readonly Mesh[], bindRenderedS
   return meshes.map(mesh => [mesh, mesh.onBeforeRenderObservable.add(bindOncePerRender)]);
 }
 
-function renderedSlotBinder(lighting: SkeletalSlotLighting, nativeMaterial: NativeMaterial, materialFrame: ActorSlotMaterialFrame | null): (() => void) | null {
-  const skinned = lighting.kind === "skinned" ? lighting : null, bindRenderedFrame = materialFrame?.bindRenderedFrame ?? null;
-  if (skinned === null && bindRenderedFrame === null) return null;
+const skinningVertexShaderRoute: ActorSectionLightingRoute = { route: "skinning-vertex-shader" };
+const fixedFunctionRoute: ActorSectionLightingRoute = { route: "fixed-function" };
+
+export function actorSectionLightingRoute(section: ActorSectionKind): ActorSectionLightingRoute {
+  if (section.kind === "smooth") return skinningVertexShaderRoute;
+  if (section.kind === "rigid") return fixedFunctionRoute;
+  return { route: "unresolved", reason: section.reason };
+}
+
+export function actorSectionMaterialLighting(lighting: SkeletalSlotLighting, route: ActorSectionLightingRoute): MaterialLighting {
+  if (lighting.kind === "unlit") return "unlit";
+  if (route.route === "skinning-vertex-shader") return "skinned-vertex-modulate2x";
+  return route.route === "fixed-function" ? "actor-fixed-function-vertex-modulate2x" : "unlit";
+}
+
+interface SectionLightingGroup {
+  readonly route: ActorSectionLightingRoute;
+  readonly meshes: AbstractMesh[];
+}
+
+const routeKey = (route: ActorSectionLightingRoute) => route.route === "unresolved" ? `unresolved:${route.reason}` : route.route;
+
+function sectionLightingGroups(users: readonly AbstractMesh[], sectionKindOf: SkeletalSlotMaterialOptions["sectionKindOf"]): SectionLightingGroup[] {
+  const groups = new Map<string, SectionLightingGroup>();
+  for (const mesh of users) {
+    const route = actorSectionLightingRoute(sectionKindOf(mesh)), key = routeKey(route);
+    const group = groups.get(key) ?? { route, meshes: [] };
+    group.meshes.push(mesh);
+    groups.set(key, group);
+  }
+  return [...groups.values()];
+}
+
+function renderedLightingBinder(lighting: SkeletalSlotLighting, materialLighting: MaterialLighting, nativeMaterial: NativeMaterial): (() => void) | null {
+  if (lighting.kind === "unlit") return null;
+  if (materialLighting === "skinned-vertex-modulate2x") return () => nativeMaterial.setSkinnedLighting(lighting.renderedRegisters());
+  if (materialLighting === "actor-fixed-function-vertex-modulate2x") return () => nativeMaterial.setActorFixedFunctionLights(lighting.renderedFixedFunctionLights());
+  return null;
+}
+
+function renderedSlotBinder(bindLighting: (() => void) | null, materialFrame: ActorSlotMaterialFrame | null): (() => void) | null {
+  const bindRenderedFrame = materialFrame?.bindRenderedFrame ?? null;
+  if (bindLighting === null && bindRenderedFrame === null) return null;
   return () => {
     bindRenderedFrame?.();
-    if (skinned !== null) nativeMaterial.setSkinnedLighting(skinned.renderedRegisters());
+    bindLighting?.();
   };
 }
 
@@ -96,32 +145,34 @@ export async function bindSkeletalSlotMaterials(scene: Scene, slotOwner: Skeleta
   };
   try {
     for (const slotMaterial of [...slotOwner.materials]) {
-      const users = slotOwner.meshes.filter(mesh => mesh.material === slotMaterial);
+      const groups = sectionLightingGroups(slotOwner.meshes.filter(mesh => mesh.material === slotMaterial), options.sectionKindOf);
       const join = await slotJoin(slotMaterial, options, signal);
       signal.throwIfAborted();
       if (join.kind === "gap") {
-        slots.push({ slot: slotMaterial.name, sourceObject: join.sourceObject, status: "program-gap", programMaterialId: null, reasons: join.reasons, materialFrame: null,
-          meshes: users.length });
+        for (const group of groups) slots.push({ slot: slotMaterial.name, sourceObject: join.sourceObject, status: "program-gap", programMaterialId: null, reasons: join.reasons,
+          materialFrame: null, sectionLighting: group.route, meshes: group.meshes.length });
         continue;
       }
       const loaded = await options.loadProgram(join.programMaterialId, signal);
-      const nativeMaterial = createNativeMaterial(scene, loaded, {
-        lighting: options.lighting.kind === "skinned" ? "skinned-vertex-modulate2x" : "unlit" });
-      const inspection = nativeMaterial.inspect();
-      if (inspection.status !== "compiled") {
-        nativeMaterial.dispose();
-        slots.push({ slot: slotMaterial.name, sourceObject: join.sourceObject, status: "library-diagnostic", programMaterialId: join.programMaterialId,
-          reasons: inspection.reasons, materialFrame: null, meshes: users.length });
-        continue;
-      }
-      created.push(nativeMaterial);
       signal.throwIfAborted();
-      for (const mesh of users) mesh.material = nativeMaterial.material;
-      const materialFrame = loaded.plan.status === "compiled" ? driveActorSlotMaterialFrame(scene, { program: loaded.program, plan: loaded.plan, nativeMaterial }) : null;
-      const bindRenderedSlot = renderedSlotBinder(options.lighting, nativeMaterial, materialFrame);
-      if (bindRenderedSlot !== null) renderObservers.push(...observeSlotRenders(scene, drawnSlotMeshes(users), bindRenderedSlot));
-      slots.push({ slot: slotMaterial.name, sourceObject: join.sourceObject, status: "library-compiled", programMaterialId: join.programMaterialId,
-        reasons: materialFrame?.inspection.reasons ?? [], materialFrame: materialFrame?.inspection ?? null, meshes: users.length });
+      for (const group of groups) {
+        const materialLighting = actorSectionMaterialLighting(options.lighting, group.route);
+        const nativeMaterial = createNativeMaterial(scene, loaded, { lighting: materialLighting });
+        const inspection = nativeMaterial.inspect();
+        if (inspection.status !== "compiled") {
+          nativeMaterial.dispose();
+          slots.push({ slot: slotMaterial.name, sourceObject: join.sourceObject, status: "library-diagnostic", programMaterialId: join.programMaterialId,
+            reasons: inspection.reasons, materialFrame: null, sectionLighting: group.route, meshes: group.meshes.length });
+          continue;
+        }
+        created.push(nativeMaterial);
+        for (const mesh of group.meshes) mesh.material = nativeMaterial.material;
+        const materialFrame = loaded.plan.status === "compiled" ? driveActorSlotMaterialFrame(scene, { program: loaded.program, plan: loaded.plan, nativeMaterial }) : null;
+        const bindRenderedSlot = renderedSlotBinder(renderedLightingBinder(options.lighting, materialLighting, nativeMaterial), materialFrame);
+        if (bindRenderedSlot !== null) renderObservers.push(...observeSlotRenders(scene, drawnSlotMeshes(group.meshes), bindRenderedSlot));
+        slots.push({ slot: slotMaterial.name, sourceObject: join.sourceObject, status: "library-compiled", programMaterialId: join.programMaterialId,
+          reasons: materialFrame?.inspection.reasons ?? [], materialFrame: materialFrame?.inspection ?? null, sectionLighting: group.route, meshes: group.meshes.length });
+      }
     }
   } catch (error) {
     release();

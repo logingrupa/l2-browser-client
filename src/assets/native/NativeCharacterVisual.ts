@@ -129,7 +129,7 @@ export function nativeCharacterFactory(profiles: ReadonlyMap<string, NativeChara
     let bounds: CharacterBounds = { minimum: new Vector3(-.2, 0, -.2), maximum: new Vector3(.2, .45, .2),
       labelHeight: .6, selectionRadius: .25 };
     const profile = profiles.get(initial.appearanceId ?? "");
-    const bodyPartItems = new NativeEquippedBodyPartItems(scene, equippedItemSource, materialPrograms, lifetime.signal, message => status?.(message));
+    const bodyPartItems = new NativeEquippedBodyPartItems(equippedItemSource, lifetime.signal, message => status?.(message));
     const presentBodyPartItem: EquippedItemPresenter = (slot, lookup) => presentEquippedItem(slot, lookup,
       { asset: characterAsset!, ...(profile?.generatedProfile ? { generatedProfile: profile.generatedProfile } : {}) });
     const updateBodyPartItems = () => { if (actor && initialized && !disposed) bodyPartItems.update(actor, current.equipment, presentBodyPartItem); };

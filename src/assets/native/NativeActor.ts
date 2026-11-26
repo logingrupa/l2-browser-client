@@ -11,6 +11,7 @@ import { sceneViewFogFor } from "../../scene/world/sceneViewFog";
 import { readRetainedGlbBoneIdentity } from "./nativeGlbBoneIdentity";
 import { readActorModelSlotSourceObjects, type ActorMaterialPrograms } from "./actorMaterialPrograms";
 import { bindSkeletalSlotMaterials, type SkeletalSlotLighting, type SkeletalSlotMaterialBinding } from "./nativeSkeletalMaterials";
+import { actorSectionKindReasons, readNativeSectionKinds, type ActorSectionKind } from "./nativeSectionKinds";
 import { createSkinnedActorLightingDrive, type SkinnedActorLightingDrive } from "./skinnedActorLightingDrive";
 import { resolveSkinnedActorLightingProfile } from "../../scene/world/lighting/skinnedActorLightingProfile";
 import type { SkinnedActorPose } from "../../scene/world/lighting/skinnedActorLightSlots";
@@ -76,6 +77,17 @@ function gltfPointers(node: TransformNode): readonly string[] {
   return Array.isArray(pointers) ? pointers.filter((pointer): pointer is string => typeof pointer === "string") : [];
 }
 
+const unmappedSection: ActorSectionKind = { kind: "unresolved", reason: actorSectionKindReasons.unmapped };
+
+function partSectionKindOf(asset: AssetPackage, parts: ReadonlyMap<string, readonly AbstractMesh[]>): (mesh: AbstractMesh) => ActorSectionKind {
+  const sectionKindOfPart = readNativeSectionKinds(asset), partOfMesh = new Map<AbstractMesh, string>();
+  for (const [partName, primitives] of parts) for (const primitive of primitives) partOfMesh.set(primitive, partName);
+  return mesh => {
+    const partName = partOfMesh.get(mesh);
+    return partName === undefined ? unmappedSection : sectionKindOfPart(partName);
+  };
+}
+
 async function loadModel(scene: Scene, asset: AssetPackage, parent: TransformNode, materialPrograms: ActorMaterialPrograms, lighting: SkeletalSlotLighting,
   signal: AbortSignal): Promise<NativeModel> {
   const lease = await leaseNativeModelTemplate(scene, asset, signal);
@@ -90,9 +102,6 @@ async function loadModel(scene: Scene, asset: AssetPackage, parent: TransformNod
     instance = instantiated.entries;
     for (const node of instance.rootNodes) node.parent = root;
     const nodes = instantiated.nodes;
-    slotMaterials = await bindSkeletalSlotMaterials(scene, { materials: template.materials, meshes: nodes.meshes }, { lighting,
-      loadProgram: loadNativeMaterial, slotSourceObjects: readActorModelSlotSourceObjects(asset), materialPrograms }, signal);
-    signal.throwIfAborted();
     const parts = new Map<string, readonly AbstractMesh[]>();
     for (const [meshIndex, mesh] of info.meshes.entries()) {
       if (!mesh.name || parts.has(mesh.name)) throw new Error("Native mesh identity is missing or duplicated.");
@@ -104,6 +113,9 @@ async function loadModel(scene: Scene, asset: AssetPackage, parent: TransformNod
       if (primitives.length !== mesh.primitives) throw new Error("Native mesh primitive identity differs from the glTF loader.");
       parts.set(mesh.name, primitives);
     }
+    slotMaterials = await bindSkeletalSlotMaterials(scene, { materials: template.materials, meshes: nodes.meshes }, { lighting,
+      sectionKindOf: partSectionKindOf(asset, parts), loadProgram: loadNativeMaterial, slotSourceObjects: readActorModelSlotSourceObjects(asset), materialPrograms }, signal);
+    signal.throwIfAborted();
     const ownedRoot = root, ownedInstance = instance, ownedSlotMaterials = slotMaterials;
     return { nodes, root, clips, parts, slotMaterials, dispose() { ownedSlotMaterials.dispose(); ownedInstance.dispose(); ownedRoot.dispose(); lease.release(); } };
   } catch (error) { slotMaterials?.dispose(); instance?.dispose(); root?.dispose(); lease.release(); throw error; }
@@ -128,14 +140,24 @@ export class NativeActor {
   }
 
   static async create(scene: Scene, asset: AssetPackage, materialPrograms: ActorMaterialPrograms, signal: AbortSignal): Promise<NativeActor> {
+    let created: NativeActor | undefined;
+    const lighting = createSkinnedActorLightingDrive(scene, resolveSkinnedActorLightingProfile({}), () => created?.sourcePose() ?? null);
+    created = await NativeActor.load(scene, asset, materialPrograms, lighting, signal);
+    return created;
+  }
+
+  async createAttachedActor(asset: AssetPackage, signal: AbortSignal): Promise<NativeActor> {
+    if (this.disposed) throw new Error("Cannot attach a model to a disposed native actor.");
+    return NativeActor.load(this.scene, asset, this.materialPrograms, this.lighting, signal);
+  }
+
+  private static async load(scene: Scene, asset: AssetPackage, materialPrograms: ActorMaterialPrograms, lighting: SkinnedActorLightingDrive,
+    signal: AbortSignal): Promise<NativeActor> {
     const root = new TransformNode("Native actor", scene);
     root.id = `native-actor:${root.uniqueId}`;
     try {
-      let created: NativeActor | undefined;
-      const lighting = createSkinnedActorLightingDrive(scene, resolveSkinnedActorLightingProfile({}), () => created?.sourcePose() ?? null);
       const base = await loadModel(scene, asset, root, materialPrograms, lighting.slotLighting, signal);
       const actor = new NativeActor(scene, asset, materialPrograms, lighting, base, root);
-      created = actor;
       actor.releaseViewFog = sceneViewFogFor(scene)?.observeFog(fog => actor.setFog(fog)) ?? withoutViewFog;
       return actor;
     } catch (error) { root.dispose(); throw error; }

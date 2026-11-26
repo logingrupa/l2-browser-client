@@ -1,4 +1,4 @@
-import { direct3dSpotLight, type Direct3dLightRecord } from "./direct3dLightRecordFill";
+import { direct3dDirectionalLight, direct3dSpotLight, type Direct3dLightRecord } from "./direct3dLightRecordFill";
 import type { NativeVector3 } from "./lightmapRebuild/lightmapRebuildTypes";
 
 export type LinearRows = readonly [NativeVector3, NativeVector3, NativeVector3];
@@ -30,21 +30,28 @@ function spotFactor(record: Direct3dLightRecord, toLight: NativeVector3): number
   return ((rho - outer) / (inner - outer)) ** record.falloff;
 }
 
-export function fixedFunctionPositionalLightDiffuse(record: Direct3dLightRecord, worldPosition: NativeVector3, worldNormal: NativeVector3): NativeVector3 {
+function scaledDiffuse(record: Direct3dLightRecord, term: number): NativeVector3 {
+  return [record.diffuse[0] * term, record.diffuse[1] * term, record.diffuse[2] * term];
+}
+
+export function fixedFunctionLightDiffuse(record: Direct3dLightRecord, worldPosition: NativeVector3, worldNormal: NativeVector3): NativeVector3 {
+  if (record.type === direct3dDirectionalLight) {
+    const travelDirection = normalized(record.direction);
+    return scaledDiffuse(record, Math.max(-dot(worldNormal, travelDirection), 0));
+  }
   const offset: NativeVector3 = [record.position[0] - worldPosition[0], record.position[1] - worldPosition[1], record.position[2] - worldPosition[2]];
   const distance = Math.sqrt(dot(offset, offset));
   if (distance > record.range) return [0, 0, 0];
   const toLight = normalized(offset), [constant, linear, quadratic] = record.attenuation;
   const attenuation = 1 / (constant + linear * distance + quadratic * distance * distance);
   const spot = record.type === direct3dSpotLight ? spotFactor(record, toLight) : 1;
-  const term = attenuation * spot * Math.max(dot(worldNormal, toLight), 0);
-  return [record.diffuse[0] * term, record.diffuse[1] * term, record.diffuse[2] * term];
+  return scaledDiffuse(record, attenuation * spot * Math.max(dot(worldNormal, toLight), 0));
 }
 
-export function fixedFunctionPositionalDiffuseSum(records: readonly Direct3dLightRecord[], worldPosition: NativeVector3, worldNormal: NativeVector3): NativeVector3 {
+export function fixedFunctionDiffuseSum(records: readonly Direct3dLightRecord[], worldPosition: NativeVector3, worldNormal: NativeVector3): NativeVector3 {
   const sum: [number, number, number] = [0, 0, 0];
   for (const record of records) {
-    const diffuse = fixedFunctionPositionalLightDiffuse(record, worldPosition, worldNormal);
+    const diffuse = fixedFunctionLightDiffuse(record, worldPosition, worldNormal);
     sum[0] += diffuse[0]; sum[1] += diffuse[1]; sum[2] += diffuse[2];
   }
   return sum;

@@ -195,7 +195,7 @@ const hourlyVariableSources: Readonly<Record<string, string>> = {
   "lighting.staticMesh.colour0": "instance FRawColorStream COLOR0, the emissive source (claim ma-stream-colours)",
   "lighting.staticMesh.colour1": "authored FStaticMeshColorStream COLOR1; the mesh+0x188 selector and device+0x4244 bit 0x02 are unresolved",
   "lighting.staticMesh.instanceColour": "StaticMeshInstance serialized colours, read and not staged",
-  "lighting.actor.ambient": "ActorAmbient >> 1, alpha 255, light ambient only, COLORVERTEX off (claim ma-actor-ambient)",
+  "lighting.actor.ambient": "ActorAmbient >> 1, alpha 255, D3DRS_AMBIENT on rigid fixed-function draws and c253 on skinned draws; COLORVERTEX on over a stream without colour, so the white material applies (claim ma-actor-ambient, DB-26)",
   "lighting.dynamicLights": "no Babylon light or scene ambient reaches native materials",
   "lighting.device.modulationOperation": "D3DDrv.dll 0x1011c578 image default 5 (D3DTOP_MODULATE2X), read live as 5 at the DB-22 20_21 terrain stage 0; BSP stages by static trace; vendor 0x121a writes 4",
   "lighting.device.materialSourceBit": "device+0x4244 bit 0x02 makes COLOR1 the diffuse and ambient source",

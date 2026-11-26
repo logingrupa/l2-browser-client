@@ -77,7 +77,7 @@ describe("skinned actor lighting drive", () => {
     const { scene, service } = sceneWithActorLighting();
     releases.push(service.registerWorld(worldOf("20_20", false)));
     const drive = createSkinnedActorLightingDrive(scene, { status: "resolved", profile: profileWith() }, stillPose);
-    if (drive.slotLighting.kind !== "skinned") throw new Error("the lit profile did not build skinned slots");
+    if (drive.slotLighting.kind !== "actor-lit") throw new Error("the lit profile did not build lit slots");
     expect(drive.inspection()).toEqual({ status: "unresolved", reason: skinnedActorLightingDriveReasons.notYetRendered });
     const registers = drive.slotLighting.renderedRegisters();
     expect(drive.slotLighting.renderedRegisters()).toBe(registers);
@@ -87,12 +87,29 @@ describe("skinned actor lighting drive", () => {
     expect(inspection.slotLights.filter(name => name !== null)).toHaveLength(4);
   });
 
+  it("serves rigid sections the committed slots and ambient bytes of the same frame that fills c253, once per render, and no lights once unresolved", () => {
+    const { scene, service } = sceneWithActorLighting();
+    const releaseWorld = service.registerWorld(worldOf("20_20", false));
+    const drive = createSkinnedActorLightingDrive(scene, { status: "resolved", profile: profileWith() }, stillPose);
+    if (drive.slotLighting.kind !== "actor-lit") throw new Error("the lit profile did not build lit slots");
+    const lights = drive.slotLighting.renderedFixedFunctionLights(), registers = drive.slotLighting.renderedRegisters();
+    const inspection = drive.inspection();
+    if (inspection.status !== "lit") throw new Error(`the actor is ${inspection.status}`);
+    expect(drive.slotLighting.renderedFixedFunctionLights()).toBe(lights);
+    expect(lights).toEqual({ committedSlots: inspection.committedSlots, ambient: inspection.ambient });
+    expect(lights.ambient.slice(0, 3).map(channel => Math.fround(channel / 255))).toEqual(registers.ambient.slice(0, 3));
+    expect(lights.committedSlots.filter(record => record !== null)).toHaveLength(4);
+    releaseWorld();
+    scene.incrementRenderId();
+    expect(drive.slotLighting.renderedFixedFunctionLights()).toEqual({ committedSlots: Array(8).fill(null), ambient: [0, 0, 0, 0] });
+  });
+
   it("keeps each actor's drawn registers apart from the shared device file, and draws the zero register file once its frame goes unresolved", () => {
     const { scene, service } = sceneWithActorLighting();
     const releaseWorld = service.registerWorld(worldOf("20_20", false));
     const lit = createSkinnedActorLightingDrive(scene, { status: "resolved", profile: profileWith() }, stillPose);
     const other = createSkinnedActorLightingDrive(scene, { status: "resolved", profile: profileWith({ maxLights: 1 }) }, stillPose);
-    if (lit.slotLighting.kind !== "skinned" || other.slotLighting.kind !== "skinned") throw new Error("the lit profile did not build skinned slots");
+    if (lit.slotLighting.kind !== "actor-lit" || other.slotLighting.kind !== "actor-lit") throw new Error("the lit profile did not build lit slots");
     const drawn = lit.slotLighting.renderedRegisters();
     const litDiffuse = drawn.pointDiffuse.map(register => [...register]);
     expect(other.slotLighting.renderedRegisters()).not.toBe(drawn);
@@ -110,7 +127,7 @@ describe("skinned actor lighting drive", () => {
     const { scene, service } = sceneWithActorLighting();
     releases.push(service.registerWorld(worldOf("20_20", false)));
     const drive = createSkinnedActorLightingDrive(scene, { status: "resolved", profile: profileWith() }, () => null);
-    if (drive.slotLighting.kind !== "skinned") throw new Error("the lit profile did not build skinned slots");
+    if (drive.slotLighting.kind !== "actor-lit") throw new Error("the lit profile did not build lit slots");
     expect(drive.slotLighting.renderedRegisters()).toEqual(createSkinningVertexShaderRegisters());
     expect(drive.inspection()).toEqual({ status: "unresolved", reason: skinnedActorLightingDriveReasons.rootBoneAbsent });
   });

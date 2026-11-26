@@ -10,6 +10,8 @@ import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import { Scene } from "@babylonjs/core/scene";
 import { bindSkeletalSlotMaterials, type SkeletalSlotLighting } from "../../src/assets/native/nativeSkeletalMaterials";
 import type { ActorMaterialPrograms, ActorModelSlotSourceObjects, ActorSlotProgramJoin } from "../../src/assets/native/actorMaterialPrograms";
+import type { ActorSectionKind } from "../../src/assets/native/nativeSectionKinds";
+import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import { alphaTestedHairFinalBlendProgram, alphaTestedHairFinalBlendRoot, enumValue, field, nodeReference, rawStruct, reviewedNode,
   swatchTexturePng, syntheticSwatchProgram, syntheticUnportedProgram, textureImageFor, type FixtureProgram } from "./materialProgramFixture";
 import { loadedNativeMaterialOf } from "./loadedNativeMaterialFixture";
@@ -40,6 +42,7 @@ export function jitterSwatchProgram(jitterRate = 0): FixtureProgram {
     field("VOscillationType", enumValue(0, "OT_Pan")), field("VOscillationAmplitude", 0), field("VOscillationRate", 0), field("VOscillationPhase", 0)]));
 }
 const unlitSlotLighting: SkeletalSlotLighting = { kind: "unlit" };
+export const smoothSection: ActorSectionKind = { kind: "smooth" }, rigidSection: ActorSectionKind = { kind: "rigid" };
 
 export const loadedProgram = (materialId: string, program: FixtureProgram) => loadedNativeMaterialOf(materialId, program, swatchImage);
 
@@ -70,15 +73,17 @@ export function skinnedBox(name: string, scene: Scene) {
   return mesh;
 }
 
-function createSkeletalSlotContainer(releases: (() => void)[], slots: readonly { name: string; skinned?: boolean; pointer?: string | null }[],
+function createSkeletalSlotContainer(releases: (() => void)[], slots: readonly { name: string; skinned?: boolean; pointer?: string | null; section?: ActorSectionKind }[],
   replacedPrograms: Readonly<Record<string, FixtureProgram>> = {}) {
   const engine = new NullEngine(), scene = new Scene(engine), container = new AssetContainer(scene);
   releases.push(() => { scene.dispose(); engine.dispose(); });
+  const sectionByMesh = new Map<AbstractMesh, ActorSectionKind>();
   const meshes = slots.map((slot, index) => {
     const material = new PBRMaterial(slot.name, scene);
     if (slot.pointer !== null) material._internalMetadata = { gltf: { pointers: [slot.pointer ?? `/materials/${index}`] } };
     const mesh = slot.skinned ? skinnedBox(`${slot.name} mesh`, scene) : MeshBuilder.CreateBox(`${slot.name} mesh`, { size: 1 }, scene);
     mesh.material = material;
+    sectionByMesh.set(mesh, slot.section ?? smoothSection);
     container.materials.push(material); container.meshes.push(mesh);
     return mesh;
   });
@@ -86,9 +91,10 @@ function createSkeletalSlotContainer(releases: (() => void)[], slots: readonly {
     [unportedProgramId]: syntheticUnportedProgram(), [hairProgramId]: alphaTestedHairFinalBlendProgram(swatchImage), [pannedProgramId]: pannedSwatchProgram(),
     [jitterProgramId]: jitterSwatchProgram(), ...replacedPrograms };
   const loadProgram = vi.fn(async (materialId: string) => loadedProgram(materialId, programsById[materialId]!));
+  const sectionKindOf = (mesh: AbstractMesh) => sectionByMesh.get(mesh) ?? smoothSection;
   const bind = (slotSourceObjects: ActorModelSlotSourceObjects, lighting: SkeletalSlotLighting = unlitSlotLighting) =>
-    bindSkeletalSlotMaterials(scene, container, { lighting, loadProgram, slotSourceObjects, materialPrograms }, new AbortController().signal);
-  return { scene, meshes, loadProgram, bind };
+    bindSkeletalSlotMaterials(scene, container, { lighting, sectionKindOf, loadProgram, slotSourceObjects, materialPrograms }, new AbortController().signal);
+  return { scene, meshes, loadProgram, sectionKindOf, bind };
 }
 
 export type SkeletalSlotContainer = ReturnType<typeof createSkeletalSlotContainer>;

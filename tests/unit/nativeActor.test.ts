@@ -362,3 +362,29 @@ describe("native actor view fog and lighting gaps", () => {
     scene.dispose(); engine.dispose();
   });
 });
+
+describe("native actor section lighting routes (DB-26 rigid sections, RM-49 smooth sections)", () => {
+  it("routes each part by the staged native-weights-source section kind and names a model without one", async () => {
+    const engine = new NullEngine(), scene = new Scene(engine);
+    const routed = await NativeActor.create(scene, await nativeFixture({ sectionKinds: { Upper: "softSections", Lower: "rigidSections" } }), unlistedActorMaterialPrograms,
+      new AbortController().signal);
+    expect(routed.snapshot().slotMaterials.map(slot => [slot.slot, slot.sectionLighting])).toEqual([
+      ["base:Upper", { route: "skinning-vertex-shader" }], ["base:Lower", { route: "fixed-function" }]]);
+    const unstaged = await NativeActor.create(scene, await nativeFixture(), unlistedActorMaterialPrograms, new AbortController().signal);
+    expect(unstaged.snapshot().slotMaterials.map(slot => slot.sectionLighting)).toEqual(Array(2).fill({ route: "unresolved", reason: "actor-section-kind-unstaged" }));
+    routed.dispose(); unstaged.dispose();
+    scene.dispose(); engine.dispose();
+  });
+
+  it("lights an attached item model from its owner's drive, since it draws under the owner actor, and refuses an owner already disposed", async () => {
+    const engine = new NullEngine(), scene = new Scene(engine);
+    const owner = await NativeActor.create(scene, await nativeFixture(), unlistedActorMaterialPrograms, new AbortController().signal);
+    const attached = await owner.createAttachedActor(await nativeFixture({ parts: ["Sword"], material: "sword", sectionKinds: { Sword: "rigidSections" } }),
+      new AbortController().signal);
+    expect(attached.snapshot().lighting).toBe(owner.snapshot().lighting);
+    expect(attached.snapshot().slotMaterials.map(slot => slot.sectionLighting)).toEqual([{ route: "fixed-function" }]);
+    attached.dispose(); owner.dispose();
+    await expect(owner.createAttachedActor(await nativeFixture(), new AbortController().signal)).rejects.toThrow("disposed native actor");
+    scene.dispose(); engine.dispose();
+  });
+});

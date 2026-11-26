@@ -1,6 +1,6 @@
 import { VertexBuffer } from "@babylonjs/core/Buffers/buffer";
 import type { Mesh } from "@babylonjs/core/Meshes/mesh";
-import { fixedFunctionPositionalDiffuseSum } from "../../../environment/model/fixedFunctionVertexLighting";
+import { fixedFunctionDiffuseSum } from "../../../environment/model/fixedFunctionVertexLighting";
 import type { NativeVector3 } from "../../../environment/model/lightmapRebuild/lightmapRebuildTypes";
 import type { NativePlane } from "../../../environment/model/nativePlane";
 import { terrainFixedFunctionDiffuse } from "../../../environment/model/terrainFixedFunctionDiffuse";
@@ -88,7 +88,7 @@ function groupLightDiffuseSum(keyed: KeyedTerrainMesh, vertex: number, group: Te
     sourcePositionScratch[component] = streams.positions[start + component]!;
     sourceNormalScratch[component] = streams.normals[start + component]!;
   }
-  return fixedFunctionPositionalDiffuseSum(group.records, sourcePositionScratch, sourceNormalScratch);
+  return fixedFunctionDiffuseSum(group.records, sourcePositionScratch, sourceNormalScratch);
 }
 
 function colour0Unchanged(writes: TerrainMeshDiffuseWrites, written: number, finalBgra: Uint8Array, start: number): boolean {

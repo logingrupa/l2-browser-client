@@ -13,12 +13,18 @@ import { colourModifierStageScale, type BspColourModifierStage } from "../model/
 import { LIGHTING_CONSTANTS } from "../model/constants/lightingConstants";
 import { DIAGNOSTIC_CONSTANTS } from "../model/constants/diagnosticConstants";
 import { FOG_DISABLED, type FogState } from "../model/fog";
-import { hasLitDiffuseVarying, isLightmapLighting, isSkinnedVertexLighting, isStaticVertexLighting, type MaterialLighting } from "../model/lighting";
+import {
+  hasLitDiffuseVarying, isActorFixedFunctionVertexLighting, isLightmapLighting, isSkinnedVertexLighting, isStaticVertexLighting, type MaterialLighting,
+} from "../model/lighting";
 import type { SkinningVertexShaderRegisters } from "../../../environment/model/skinningVertexShaderRegisters";
+import type { FixedFunctionActorLights } from "../../../environment/model/fixedFunctionActorLighting";
 import { colorModifierColourSourceIndices, evaluateMaterialFrame, withColourSourceRgb, type ColourUnitsRgb, type MaterialFrameState } from "../model/materialFrame";
 import type { CompiledMaterialStagePlan } from "../model/stagePlan";
 import { createTexModifierStates, type TexModifierStates } from "../model/texModifierStates";
 import { babylonBlendStateForPair, blendFactorPairKey, type BabylonBlendState } from "./blendState";
+import {
+  bindFixedFunctionActorLightUniforms, fixedFunctionActorVertexLightingDeclarations, fixedFunctionActorVertexLightingStatements, fixedFunctionActorVertexLightingUniforms,
+} from "./fixedFunctionActorVertexLighting";
 import { createFogUniformsBinding } from "./fogUniforms";
 import { forwardViewDepthExpression } from "./fogViewDepth";
 import {
@@ -98,6 +104,7 @@ export interface NativeMaterial {
   setStaticMeshAmbient(ambientRgb: readonly [number, number, number]): void;
   setHardwareSun(sun: HardwareSunUniforms): void;
   setSkinnedLighting(registers: SkinningVertexShaderRegisters): void;
+  setActorFixedFunctionLights(lights: FixedFunctionActorLights): void;
   setDrawCull(cull: DrawCullMode): void;
   setBspAmbient(ambientRgb: readonly [number, number, number] | null): void;
   setFog(fog: FogState): void;
@@ -117,7 +124,7 @@ function sunZoneAmbientOf(bspDraw: BspDrawOptions | undefined): boolean {
 
 function vertexSourceFor(scene: Scene, lighting: MaterialLighting): string {
   const lightmapped = isLightmapLighting(lighting), litDiffuseVarying = hasLitDiffuseVarying(lighting), staticVertexLit = isStaticVertexLighting(lighting);
-  const skinnedVertexLit = isSkinnedVertexLighting(lighting);
+  const skinnedVertexLit = isSkinnedVertexLighting(lighting), actorFixedFunctionLit = isActorFixedFunctionVertexLighting(lighting);
   return [
     "precision highp float;",
     "attribute vec3 position;",
@@ -127,6 +134,7 @@ function vertexSourceFor(scene: Scene, lighting: MaterialLighting): string {
       `attribute vec3 ${hardwareSunNormalAttributeName};`, `uniform vec4 ${staticMeshAmbientUniformName};`, `uniform vec3 ${sunDirectionUniformName};`,
       `uniform vec3 ${sunDiffuseUniformName};`] : []),
     ...(skinnedVertexLit ? skinnedVertexLightingDeclarations : []),
+    ...(actorFixedFunctionLit ? fixedFunctionActorVertexLightingDeclarations : []),
     ...(litDiffuseVarying ? [`varying vec3 ${litDiffuseVaryingName};`] : []),
     "#include<bonesDeclaration>",
     "uniform mat4 world;",
@@ -143,6 +151,7 @@ function vertexSourceFor(scene: Scene, lighting: MaterialLighting): string {
     ...(staticVertexLit ? [`  ${litDiffuseVaryingName} = clamp(${instanceColourAttributeName}.rgb + ${staticMeshAmbientUniformName}.rgb + ${hardwareLightDiffuseAttributeName}`
       + ` + max(dot(${hardwareSunNormalAttributeName}, -${sunDirectionUniformName}), 0.0) * ${sunDiffuseUniformName}, 0.0, 1.0);`] : []),
     ...(skinnedVertexLit ? skinnedVertexLightingStatements : []),
+    ...(actorFixedFunctionLit ? fixedFunctionActorVertexLightingStatements : []),
     `  ue2ViewDepth = ${forwardViewDepthExpression(scene, "view * ue2WorldPosition")};`,
     "  gl_Position = viewProjection * ue2WorldPosition;",
     "}",
@@ -151,7 +160,7 @@ function vertexSourceFor(scene: Scene, lighting: MaterialLighting): string {
 
 function vertexAttributesFor(lighting: MaterialLighting): string[] {
   if (isLightmapLighting(lighting)) return ["position", "uv", lightmapCoordinatesAttribute];
-  if (isSkinnedVertexLighting(lighting)) return ["position", "uv", skinnedNormalAttributeName];
+  if (isSkinnedVertexLighting(lighting) || isActorFixedFunctionVertexLighting(lighting)) return ["position", "uv", skinnedNormalAttributeName];
   return isStaticVertexLighting(lighting) ? ["position", "uv", instanceColourAttributeName, hardwareLightDiffuseAttributeName, hardwareSunNormalAttributeName] : ["position", "uv"];
 }
 
@@ -162,6 +171,7 @@ export function applyDrawCullMode(material: Material, cull: DrawCullMode): void 
 
 function vertexStageUniformsFor(lighting: MaterialLighting): string[] {
   if (isSkinnedVertexLighting(lighting)) return [...vertexStageUniforms, ...skinnedVertexLightingUniforms];
+  if (isActorFixedFunctionVertexLighting(lighting)) return [...vertexStageUniforms, ...fixedFunctionActorVertexLightingUniforms];
   return isStaticVertexLighting(lighting) ? [...vertexStageUniforms, staticMeshAmbientUniformName, sunDirectionUniformName, sunDiffuseUniformName] : vertexStageUniforms;
 }
 
@@ -214,6 +224,7 @@ function createDiagnosticMaterial(scene: Scene, loaded: LoadedNativeMaterial, li
     setStaticMeshAmbient: () => {},
     setHardwareSun: () => {},
     setSkinnedLighting: () => {},
+    setActorFixedFunctionLights: () => {},
     setDrawCull: () => {},
     setBspAmbient: () => {},
     setFog: () => {},
@@ -277,6 +288,7 @@ function createCompiledMaterial(scene: Scene, loaded: LoadedNativeMaterial, plan
   const frameUniformValues = createFrameUniformValues(plan);
   bindFrameUniforms(material, textures, frameUniformValues, initialFrame);
   const skinnedLightUniforms = isSkinnedVertexLighting(lighting) ? bindSkinnedVertexLightingUniforms(material) : null;
+  const fixedFunctionLightUniforms = isActorFixedFunctionVertexLighting(lighting) ? bindFixedFunctionActorLightUniforms(material) : null;
   const fogUniforms = createFogUniformsBinding(material, plan.blend.fogFamily);
   fogUniforms.bind(FOG_DISABLED);
   let lastUniforms: NativeMaterialUniforms | null = null;
@@ -329,6 +341,10 @@ function createCompiledMaterial(scene: Scene, loaded: LoadedNativeMaterial, plan
     setSkinnedLighting: registers => {
       if (skinnedLightUniforms === null) throw new Error(`UE2 material ${plan.root} was built ${lighting} and takes no skinned actor lighting.`);
       skinnedLightUniforms.write(registers);
+    },
+    setActorFixedFunctionLights: lights => {
+      if (fixedFunctionLightUniforms === null) throw new Error(`UE2 material ${plan.root} was built ${lighting} and takes no fixed-function actor lights.`);
+      fixedFunctionLightUniforms.write(lights);
     },
     setDrawCull: cull => {
       applyDrawCullMode(material, cull);

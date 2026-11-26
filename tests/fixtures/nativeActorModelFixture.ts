@@ -6,6 +6,7 @@ export const attack = "Native_Attack", wait = "Native_Wait", upper = "Fixture.Up
 
 export async function nativeFixture(options: {
   parts?: string[]; material?: string; omitAttack?: boolean; duration?: number; invalidJoint?: boolean; primitives?: number;
+  sectionKinds?: Readonly<Record<string, "softSections" | "rigidSections">>;
 } = {}) {
   const parts = options.parts ?? ["Upper", "Lower"], material = options.material ?? "base";
   const bytes: number[] = [], bufferViews: Record<string, unknown>[] = [], accessors: Record<string, unknown>[] = [];
@@ -51,14 +52,19 @@ export async function nativeFixture(options: {
   glb.fill(32, 20, 20 + padded); glb.set(json, 20);
   header.setUint32(20 + padded, bytes.length, true); header.setUint32(24 + padded, 0x004e4942, true); glb.set(bytes, 28 + padded);
   const sourceObject = parts.length === 1 ? `Fixture.${parts[0]}` : "Fixture.Assembly";
+  const sectionKinds = options.sectionKinds;
+  const weightsSource = sectionKinds === undefined ? [] : [{ name: "native-weights-source.json", bytes: new TextEncoder().encode(JSON.stringify({
+    parts: parts.map(part => ({ sourceObject: `Fixture.${part}`, softSections: [], rigidSections: [], [sectionKinds[part]!]: [{ material: 0, bone: 0, numFaces: 1 }] })) })) }];
   const manifest: AssetPackageManifest = { schemaVersion: 1, id: `interlude:${material}:${sourceObject}`, name: material, kind: "model",
     source: { edition: "interlude", package: "Fixture", object: sourceObject, sha256: "a".repeat(64),
       ...parts.length > 1 ? { assembly: parts.map(part => `Fixture.${part}`) } : {} },
     model: { file: "model.glb", unit: "metre", sourceUnitsPerMetre: 100, sourceToGltf: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] },
-    files: [{ path: "model.glb", bytes: glb.length, sha256: await sha256(glb), mime: "model/gltf-binary" }],
+    files: [{ path: "model.glb", bytes: glb.length, sha256: await sha256(glb), mime: "model/gltf-binary" },
+      ...await Promise.all(weightsSource.map(async file => ({ path: file.name, bytes: file.bytes.length, sha256: await sha256(file.bytes), mime: "application/json" })))],
     limitations: ["Synthetic integration fixture, not native artwork."],
   };
-  return readAssetPackage(storedPackage([{ name: "asset.json", bytes: new TextEncoder().encode(JSON.stringify(manifest)) }, { name: "model.glb", bytes: glb }]));
+  return readAssetPackage(storedPackage([{ name: "asset.json", bytes: new TextEncoder().encode(JSON.stringify(manifest)) }, { name: "model.glb", bytes: glb },
+    ...weightsSource]));
 }
 
 export function sceneResourceCounts(scene: Scene) {

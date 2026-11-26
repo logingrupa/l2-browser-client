@@ -111,7 +111,7 @@ describe("skeletal slot material frames on the scene level clock", () => {
     const levelClock = renderedWithPausedLevelClock(f);
     const firstActor = await f.bind({ kind: "slots", sourceObjects: [jitterObject, null] });
     const secondActor = await bindSkeletalSlotMaterials(f.scene, { materials: [f.meshes[1]!.material!], meshes: [f.meshes[1]!] },
-      { lighting: { kind: "unlit" }, loadProgram: f.loadProgram, slotSourceObjects: { kind: "slots", sourceObjects: [null, jitterObject] }, materialPrograms },
+      { lighting: { kind: "unlit" }, sectionKindOf: f.sectionKindOf, loadProgram: f.loadProgram, slotSourceObjects: { kind: "slots", sourceObjects: [null, jitterObject] }, materialPrograms },
       new AbortController().signal);
     releases.push(() => { firstActor.dispose(); secondActor.dispose(); });
     const rolls = vi.spyOn(sceneTexModifierStates(f.scene).randomSource, "nextUint32");
@@ -154,7 +154,7 @@ describe("skeletal slot material frames on the scene level clock", () => {
     const sharedUser = skinnedBox("Body.Panned second mesh", f.scene);
     sharedUser.material = f.meshes[0]!.material;
     const binding = await bindSkeletalSlotMaterials(f.scene, { materials: [f.meshes[0]!.material!], meshes: [f.meshes[0]!, sharedUser] },
-      { lighting: { kind: "unlit" }, loadProgram: f.loadProgram, slotSourceObjects: { kind: "slots", sourceObjects: [pannedObject] }, materialPrograms },
+      { lighting: { kind: "unlit" }, sectionKindOf: f.sectionKindOf, loadProgram: f.loadProgram, slotSourceObjects: { kind: "slots", sourceObjects: [pannedObject] }, materialPrograms },
       new AbortController().signal);
     expect(binding.slots[0]!.meshes).toBe(2);
     const { rowU } = coordinateRowWrites(f.meshes[0]!.material as ShaderMaterial);

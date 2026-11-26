@@ -21,3 +21,4 @@ tests/fixtures/terrain-layers-db23/** -text
 tests/fixtures/terrain-runtime-db24/** -text
 tests/fixtures/terrain-layer-mapping-q11/** -text
 tests/fixtures/terrain-blend-rounding-rm46/** -text
+tests/fixtures/db26/** -text

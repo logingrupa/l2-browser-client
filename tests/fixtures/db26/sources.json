@@ -1,0 +1,114 @@
+{
+ "packet": "REA DB-26 stock-profile-db26",
+ "commit": "be8cb7a1f5490e00bdb1c35a88a4decd2b5749cb",
+ "manifestSha256": "2689baf785d0e790435c08e258b469f5672a3e385a6749dcb118496016bafe59",
+ "files": {
+  "actor-draws.tsv": "9dc017a1cb4fb3113058b5d930562a5e97cb2385e0ea6aef5ecae6e0efe3c1e2",
+  "frame-summary.json": "aafc22737cf9c249bb008f2c194d934d7ed4184500218e19dd4d3ea920478a71"
+ },
+ "exporter": "C:/laragon/l2b-orchestration/autonomous-roadmap/actor-lighting/export_db26_fixtures.py",
+ "stagedSectionKinds": [
+  {
+   "catalogId": "human-male-fighter:0",
+   "archive": "/l2/678067311414990c82307a045f01b3da0cb083d2075ed927c83372ca647bd2d5/asset.l2asset",
+   "nativeWeightsSourceSha256": "1536396f900e11b712818a9cc788fbfaa93c1f0f63138925020efd8b558d3d75",
+   "parts": [
+    {
+     "sourceObject": "Fighter.MFighter_m001_u",
+     "softSections": [
+      {
+       "material": 0,
+       "bone": 65278,
+       "numFaces": 486
+      }
+     ],
+     "rigidSections": []
+    },
+    {
+     "sourceObject": "Fighter.MFighter_m001_l",
+     "softSections": [
+      {
+       "material": 0,
+       "bone": 65278,
+       "numFaces": 544
+      }
+     ],
+     "rigidSections": []
+    },
+    {
+     "sourceObject": "Fighter.MFighter_m001_g",
+     "softSections": [
+      {
+       "material": 0,
+       "bone": 65278,
+       "numFaces": 296
+      }
+     ],
+     "rigidSections": []
+    },
+    {
+     "sourceObject": "Fighter.MFighter_m001_b",
+     "softSections": [
+      {
+       "material": 0,
+       "bone": 65278,
+       "numFaces": 226
+      }
+     ],
+     "rigidSections": []
+    },
+    {
+     "sourceObject": "Fighter.MFighter_m000_f",
+     "softSections": [],
+     "rigidSections": [
+      {
+       "material": 0,
+       "bone": 0,
+       "numFaces": 352
+      }
+     ]
+    },
+    {
+     "sourceObject": "Fighter.MFighter_m000_m00_ah",
+     "softSections": [],
+     "rigidSections": [
+      {
+       "material": 0,
+       "bone": 0,
+       "numFaces": 132
+      }
+     ]
+    },
+    {
+     "sourceObject": "Fighter.MFighter_m000_m00_bh",
+     "softSections": [],
+     "rigidSections": [
+      {
+       "material": 0,
+       "bone": 0,
+       "numFaces": 226
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "catalogId": "fighter-equipment:1",
+   "archive": "/l2/44674d8f0f2e8c1b857cf0645f3995a5893590f877665fbe99b6256d44fe6f58/asset.l2asset",
+   "nativeWeightsSourceSha256": "c14815c8142efa98512b992de0823d0e503dc9434329053373fa0926cb4b31dd",
+   "parts": [
+    {
+     "sourceObject": "LineageWeapons.small_sword_m00_wp",
+     "softSections": [],
+     "rigidSections": [
+      {
+       "material": 0,
+       "bone": 0,
+       "numFaces": 86
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

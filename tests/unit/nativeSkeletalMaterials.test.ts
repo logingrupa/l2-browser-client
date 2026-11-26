@@ -11,9 +11,15 @@ import { skinnedLightUniformNames } from "../../src/materials/ue2/babylon/skinne
 import { fogUniformNames } from "../../src/materials/ue2/babylon/fragmentChain";
 import { createSceneViewFog } from "../../src/scene/world/sceneViewFog";
 import { startWorldTimeOfDay } from "../../src/scene/world/worldTimeOfDay";
+import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
+import { fillDirect3dDirectionalLightRecord } from "../../src/environment/model/direct3dLightRecordFill";
+import type { FixedFunctionActorLights } from "../../src/environment/model/fixedFunctionActorLighting";
+import { actorSectionLightingRoute, actorSectionMaterialLighting, bindSkeletalSlotMaterials } from "../../src/assets/native/nativeSkeletalMaterials";
+import { actorSectionKindReasons, type ActorSectionKind } from "../../src/assets/native/nativeSectionKinds";
+import { fixedFunctionActorLightUniformNames } from "../../src/materials/ue2/babylon/fixedFunctionActorVertexLighting";
 import { alphaTestedHairFinalBlendProgram, alphaTestedHairFinalBlendRoot } from "../support/materialProgramFixture";
-import { compiledObject, compiledProgramId, gapObject, hairProgramId, swatchImage, unportedObject, unportedProgramId,
-  useSkeletalSlotContainers } from "../support/skeletalSlotMaterialFixture";
+import { compiledObject, compiledProgramId, gapObject, hairProgramId, materialPrograms, rigidSection, skinnedBox, smoothSection, swatchImage, unportedObject,
+  unportedProgramId, useSkeletalSlotContainers } from "../support/skeletalSlotMaterialFixture";
 import { emptyPartitionNodes } from "../support/emptyPartitionNodes";
 import { frameInZone } from "../support/fogWorkedCaseFixture";
 import { tileLightingModel } from "../support/tileLightingFixture";
@@ -27,7 +33,7 @@ describe("skeletal slot materials through the UE2 material library", () => {
     const textureMaterialOfTheDiagnosticSlot = f.meshes[1]!.material;
     const binding = await f.bind({ kind: "slots", sourceObjects: [compiledObject, unportedObject] });
     expect(binding.slots[0]).toEqual({ slot: "Body.Compiled", sourceObject: compiledObject, status: "library-compiled", programMaterialId: compiledProgramId, reasons: [],
-      materialFrame: null, meshes: 1 });
+      materialFrame: null, sectionLighting: { route: "skinning-vertex-shader" }, meshes: 1 });
     expect(binding.slots[1]).toMatchObject({ slot: "Body.Unported", sourceObject: unportedObject, status: "library-diagnostic", programMaterialId: unportedProgramId, meshes: 1 });
     expect(binding.slots[1]!.reasons.length).toBeGreaterThan(0);
     const libraryMaterial = f.meshes[0]!.material as ShaderMaterial;
@@ -51,7 +57,7 @@ describe("skeletal slot materials through the UE2 material library", () => {
     const f = slotContainer([{ name: "Hair.Front", skinned: true }]);
     const binding = await f.bind({ kind: "slots", sourceObjects: [alphaTestedHairFinalBlendRoot] });
     expect(binding.slots[0]).toEqual({ slot: "Hair.Front", sourceObject: alphaTestedHairFinalBlendRoot, status: "library-compiled", programMaterialId: hairProgramId,
-      reasons: [], materialFrame: null, meshes: 1 });
+      reasons: [], materialFrame: null, sectionLighting: { route: "skinning-vertex-shader" }, meshes: 1 });
     const material = f.meshes[0]!.material as ShaderMaterial;
     expect(material.name).toBe(`UE2 material: ${alphaTestedHairFinalBlendRoot}`);
     expect(material.transparencyMode).toBe(Material.MATERIAL_ALPHATESTANDBLEND);
@@ -128,7 +134,8 @@ describe("skinned actor slot lighting (RM-49 FSkinningVertexShader, MODULATE2X a
     registers.pointDiffuse[2]!.splice(0, 4, 0.25, 0.5, 0.75, 1);
     const renderedRegisters = vi.fn(() => registers);
     const arrayBinds = vi.spyOn(ShaderMaterial.prototype, "setArray4");
-    const binding = await f.bind({ kind: "slots", sourceObjects: [compiledObject] }, { kind: "skinned", renderedRegisters });
+    const renderedFixedFunctionLights = vi.fn(() => { throw new Error("a smooth slot read the fixed-function lights"); });
+    const binding = await f.bind({ kind: "slots", sourceObjects: [compiledObject] }, { kind: "actor-lit", renderedRegisters, renderedFixedFunctionLights });
     const boundPointDiffuse = arrayBinds.mock.calls.find(([name]) => name === skinnedLightUniformNames.pointDiffuse)![1];
     arrayBinds.mockClear();
     f.scene.render();
@@ -143,5 +150,45 @@ describe("skinned actor slot lighting (RM-49 FSkinningVertexShader, MODULATE2X a
     f.meshes[0]!.setEnabled(true);
     f.scene.render();
     expect(renderedRegisters).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("rigid actor section lighting (DB-26 null VS, D3DRS_LIGHTING 1, the committed light slots)", () => {
+  const rigidLights: FixedFunctionActorLights = { committedSlots: Array.from({ length: 8 }, (_, slot) => slot === 0 ? fillDirect3dDirectionalLightRecord(
+    { direction: [0, 0, -1], colour: [0.5, 0.5, 0.5, 1] }, 0, true) : null), ambient: [75, 75, 75, 255] };
+  const vertexSourceOf = (mesh: AbstractMesh) => ((mesh.material as ShaderMaterial).shaderPath as { vertexSource: string }).vertexSource;
+
+  it("splits one slot into a skinned material for its smooth users and a fixed-function material for its rigid users, each fed once per render", async () => {
+    const f = slotContainer([{ name: "Body.Compiled", skinned: true }]);
+    new FreeCamera("db26 camera", new Vector3(0, 0, -5), f.scene).setTarget(Vector3.Zero());
+    const rigidUser = skinnedBox("Body.Compiled rigid mesh", f.scene);
+    rigidUser.material = f.meshes[0]!.material;
+    const sections = new Map<AbstractMesh, ActorSectionKind>([[rigidUser, rigidSection]]);
+    const renderedRegisters = vi.fn(() => createSkinningVertexShaderRegisters()), renderedFixedFunctionLights = vi.fn(() => rigidLights);
+    const binding = await bindSkeletalSlotMaterials(f.scene, { materials: [f.meshes[0]!.material!], meshes: [f.meshes[0]!, rigidUser] },
+      { lighting: { kind: "actor-lit", renderedRegisters, renderedFixedFunctionLights }, sectionKindOf: mesh => sections.get(mesh) ?? f.sectionKindOf(mesh),
+        loadProgram: f.loadProgram, slotSourceObjects: { kind: "slots", sourceObjects: [compiledObject] }, materialPrograms }, new AbortController().signal);
+    expect(binding.slots.map(slot => [slot.sectionLighting, slot.meshes])).toEqual([[{ route: "skinning-vertex-shader" }, 1], [{ route: "fixed-function" }, 1]]);
+    expect(f.meshes[0]!.material).not.toBe(rigidUser.material);
+    expect(vertexSourceOf(f.meshes[0]!)).toContain(skinnedLightUniformNames.sunDiffuse);
+    expect(vertexSourceOf(rigidUser)).toContain(`uniform vec4 ${fixedFunctionActorLightUniformNames.coneType}[8];`);
+    expect(vertexSourceOf(rigidUser)).not.toContain(skinnedLightUniformNames.sunDiffuse);
+    f.scene.render();
+    expect([renderedRegisters.mock.calls.length, renderedFixedFunctionLights.mock.calls.length]).toEqual([1, 1]);
+    binding.dispose();
+  });
+
+  it("still selects the fixed-function route for a rigid section of an unlit actor and draws it unlit, and names an unresolved section kind", async () => {
+    const f = slotContainer([{ name: "Face.Compiled", skinned: true, section: rigidSection },
+      { name: "Hair.Compiled", skinned: true, section: { kind: "unresolved", reason: actorSectionKindReasons.unstaged } }]);
+    const binding = await f.bind({ kind: "slots", sourceObjects: [compiledObject, compiledObject] });
+    expect(binding.slots.map(slot => slot.sectionLighting)).toEqual([{ route: "fixed-function" }, { route: "unresolved", reason: "actor-section-kind-unstaged" }]);
+    expect(f.meshes.map(mesh => vertexSourceOf(mesh).includes(fixedFunctionActorLightUniformNames.coneType))).toEqual([false, false]);
+    expect(actorSectionMaterialLighting({ kind: "unlit" }, { route: "fixed-function" })).toBe("unlit");
+    const lit = { kind: "actor-lit" as const, renderedRegisters: createSkinningVertexShaderRegisters, renderedFixedFunctionLights: () => rigidLights };
+    expect([smoothSection, rigidSection, { kind: "unresolved" as const, reason: "actor-section-kind-unmapped" }]
+      .map(section => actorSectionMaterialLighting(lit, actorSectionLightingRoute(section))))
+      .toEqual(["skinned-vertex-modulate2x", "actor-fixed-function-vertex-modulate2x", "unlit"]);
+    binding.dispose();
   });
 });

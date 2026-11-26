@@ -59,9 +59,9 @@ async function fixture() {
     },
   };
   const diagnostics: string[] = [];
-  const items = new NativeEquippedBodyPartItems(scene, source, unlistedActorMaterialPrograms, lifetime.signal, diagnostic => diagnostics.push(diagnostic));
+  const items = new NativeEquippedBodyPartItems(source, lifetime.signal, diagnostic => diagnostics.push(diagnostic));
   releases.push(() => items.dispose());
-  const createdModels = vi.spyOn(NativeActor, "create");
+  const createdModels = vi.spyOn(character, "createAttachedActor");
   const modelCreationsSettled = async () => { await Promise.allSettled(createdModels.mock.results.map(result => result.value)); await drainPendingCallbacks(); };
   const baseline = { meshes: scene.meshes.length, transformNodes: scene.transformNodes.length };
   return { scene, lifetime, character, weapon, source, items, diagnostics, pendingLookups, pendingModels, lookupRequests, modelRequests,

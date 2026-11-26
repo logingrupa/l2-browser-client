@@ -29,7 +29,7 @@ import { terrainSector20Payload } from "../support/terrainSector20Payload";
 import { tileLightingArrays, tileLightingPayload, tileLightingRecordsDocument } from "../support/tileLightingFixture";
 import type { TypedPayloadFixtureArray } from "../support/typedPayloadFixture";
 import { untracedTransitionFields } from "../../src/environment/model/nativeEnvironmentManager";
-import { fixedFunctionPositionalDiffuseSum } from "../../src/environment/model/fixedFunctionVertexLighting";
+import { fixedFunctionDiffuseSum } from "../../src/environment/model/fixedFunctionVertexLighting";
 import { terrainFixedFunctionDiffuse } from "../../src/environment/model/terrainFixedFunctionDiffuse";
 import { terrainSectorCount, terrainSectorVertexCount } from "../../src/environment/model/terrainSectorLayout";
 
@@ -208,7 +208,7 @@ describe("bindTerrainVertexLighting DB-22 sector group DIFFUSE", () => {
     const colour0 = binding.colourSource.vertexColourAt(probeSectorIndex, probeSectorVertex);
     if (colour0.status !== "resolved") throw new Error(colour0.reason);
     const [red, green, blue, alpha] = colour0.rgba;
-    const expected = terrainFixedFunctionDiffuse([blue, green, red, alpha], fixedFunctionPositionalDiffuseSum(group.value.records, [16400, 16400, 0], [0, 0, 1]));
+    const expected = terrainFixedFunctionDiffuse([blue, green, red, alpha], fixedFunctionDiffuseSum(group.value.records, [16400, 16400, 0], [0, 0, 1]));
     const written = Array.from(mesh.getVerticesData(VertexBuffer.ColorKind)!).slice(probeMeshVertex * 4, probeMeshVertex * 4 + 4);
     written.forEach((channel, index) => expect(channel).toBeCloseTo(expected[index]!, 6));
     expect(written.slice(0, 3).some((channel, index) => channel > [red, green, blue][index]! / 255)).toBe(true);

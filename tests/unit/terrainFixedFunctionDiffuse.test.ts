@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { direct3dPointLight, type Direct3dLightRecord } from "../../src/environment/model/direct3dLightRecordFill";
-import { fixedFunctionPositionalDiffuseSum } from "../../src/environment/model/fixedFunctionVertexLighting";
+import { fixedFunctionDiffuseSum } from "../../src/environment/model/fixedFunctionVertexLighting";
 import type { NativeVector3 } from "../../src/environment/model/lightmapRebuild/lightmapRebuildTypes";
 import type { BgraBytes } from "../../src/environment/model/nativeColourBytes";
 import { terrainIntensityMapBlend } from "../../src/environment/model/sampleNativeTimeTables";
@@ -94,7 +94,7 @@ describe("DB-22 terrain fixed-function DIFFUSE", () => {
     expect(lightState.live20_21.sourceGroup).toContain("8 x 0x00000000");
     for (const sample of lightState.live20_21.samples) {
       const vertex = liveTerrainVertex(sample.vertexBytesLE);
-      const diffuse = terrainFixedFunctionDiffuse(vertex.colour0Bgra, fixedFunctionPositionalDiffuseSum([], vertex.position, vertex.normal));
+      const diffuse = terrainFixedFunctionDiffuse(vertex.colour0Bgra, fixedFunctionDiffuseSum([], vertex.position, vertex.normal));
       expect(diffuse).toEqual([vertex.colour0Bgra[2] / byteMaximum, vertex.colour0Bgra[1] / byteMaximum, vertex.colour0Bgra[0] / byteMaximum, 1]);
       expect(diffuseBytes(diffuse), `vertex ${sample.localIndex}`).toEqual(argbBytesAsBgra(sample.diffuseARGB));
     }
@@ -104,7 +104,7 @@ describe("DB-22 terrain fixed-function DIFFUSE", () => {
     const light: Direct3dLightRecord = { type: direct3dPointLight, diffuse: [0.5, 0.25, 1, 1], specular: [0, 0, 0, 0], ambient: [0, 0, 0, 0], position: [0, 0, 100],
       direction: [0, 0, 0], range: 1000, falloff: 0, attenuation: [1, 0, 0], theta: 0, phi: 0 };
     const position: NativeVector3 = [0, 0, 0], normal: NativeVector3 = [0, 0, 1];
-    const sum = fixedFunctionPositionalDiffuseSum([light], position, normal), [red, green, blue] = sum;
+    const sum = fixedFunctionDiffuseSum([light], position, normal), [red, green, blue] = sum;
     expect(terrainFixedFunctionDiffuse([51, 102, 204, 255], sum)).toEqual([Math.min(204 / 255 + red!, 1), 102 / 255 + green!, Math.min(51 / 255 + blue!, 1), 1]);
   });
 
@@ -123,7 +123,7 @@ describe("DB-22 terrain fixed-function DIFFUSE", () => {
       const vertex = liveTerrainVertex(sample.vertexBytesLE);
       const ours = colour0.get(sample.localIndex)!;
       expect(ours, `COLOR0 of vertex ${sample.localIndex}`).toEqual(vertex.colour0Bgra);
-      expect(diffuseBytes(terrainFixedFunctionDiffuse(ours, fixedFunctionPositionalDiffuseSum(group.value.records, vertex.position, vertex.normal))), `DIFFUSE of vertex ${sample.localIndex}`)
+      expect(diffuseBytes(terrainFixedFunctionDiffuse(ours, fixedFunctionDiffuseSum(group.value.records, vertex.position, vertex.normal))), `DIFFUSE of vertex ${sample.localIndex}`)
         .toEqual(argbBytesAsBgra(sample.diffuseARGB));
     }
   });
