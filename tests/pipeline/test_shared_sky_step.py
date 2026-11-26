@@ -195,7 +195,8 @@ class SharedSkyStepRecordTests(unittest.TestCase):
         patterns = load_gap_reason_patterns(ROOT)
         for reason in ('sky-zone-class-unresolved:Engine.Foo', 'sky-zone-rotation-unported', 'sky-zone-rotation-unresolved',
                        'sky-material-external:Other_T', 'sky-texture-format-unsupported:0', 'sky-material-texture-count:2',
-                       'shared-sky-eye-zone-differs:2', 'celestial-actor-field-unresolved:Radius', 'celestial-actor-skins-empty'):
+                       'shared-sky-eye-zone-differs:2', 'celestial-actor-field-unresolved:Radius', 'celestial-actor-skins-empty',
+                       'celestial-actor-drawn-skin-null'):
             self.assertTrue(is_listed_reason(reason, patterns), reason)
         for reason in REMOVED_TILE_SKY_REASONS:
             self.assertFalse(is_listed_reason(reason, patterns), reason)

@@ -23,6 +23,7 @@ UE_ZERO_VALUE_OF_CELESTIAL_FIELD = {'Radius': 0.0, 'SunScale': 0.0, 'MoonScale':
                                     'DrawScale3D': {'X': 0.0, 'Y': 0.0, 'Z': 0.0}, SKINS_FIELD: [], 'bHidden': False}
 CELESTIAL_ACTOR_FIELD_UNRESOLVED_REASON_PREFIX = 'celestial-actor-field-unresolved:'
 CELESTIAL_ACTOR_SKINS_EMPTY_REASON = 'celestial-actor-skins-empty'
+CELESTIAL_ACTOR_DRAWN_SKIN_NULL_REASON = 'celestial-actor-drawn-skin-null'
 CELESTIAL_FIELD_LAYOUT = ('Engine.u declarations (DB-10 C-celestial-field-layout, celestial-part.json): NSun and NMoon Radius +0x3bc, '
                           'SunScale and MoonScale +0x3cc, NMoon EnvType +0x3e4; Actor.Texture +0x270 (class default Engine.S_Actor) is the '
                           'billboard sizing material read at 0x10656d5a and 0x1065631d (DB-30 sun-size, moon-size); UBitmapMaterial::MaterialUSize '
@@ -75,14 +76,12 @@ def object_reference_name(value) -> str | None:
 def unresolved_celestial_field(field: ActorField) -> bool:
     if field.provenance == UNRESOLVED_PROVENANCE:
         return True
-    if field.field == SIZING_TEXTURE_FIELD:
-        return object_reference_name(field.value) is None
-    return field.provenance == UE_ZERO_PROVENANCE and field.value is None and field.field not in UE_ZERO_VALUE_OF_CELESTIAL_FIELD
+    return field.field == SIZING_TEXTURE_FIELD and object_reference_name(field.value) is None
 
 
-def drawn_skin(skins_record: dict) -> str | None:
-    skins = skins_record['value']
-    return object_reference_name(skins[0]) if skins else None
+def export_source(package_data: bytes, export: dict) -> dict:
+    payload = package_data[export['offset']:export['offset'] + export['size']]
+    return {'exportIndex': export['exportIndex'], 'offset': export['offset'], 'bytes': export['size'], 'sha256': sha256_hex(payload)}
 
 
 def celestial_actor_outcome(actor: CelestialLevelActor, fields: list[ActorField], package_data: bytes) -> CelestialActorOutcome:
@@ -90,15 +89,16 @@ def celestial_actor_outcome(actor: CelestialLevelActor, fields: list[ActorField]
     if unresolved is not None:
         return CelestialActorOutcome(None, CELESTIAL_ACTOR_FIELD_UNRESOLVED_REASON_PREFIX + unresolved)
     records = {field.field: celestial_field_record(field) for field in fields}
-    skin = drawn_skin(records[SKINS_FIELD])
-    if skin is None:
+    skins = records[SKINS_FIELD]['value']
+    if not skins:
         return CelestialActorOutcome(None, CELESTIAL_ACTOR_SKINS_EMPTY_REASON)
+    skin = object_reference_name(skins[0])
+    if skin is None:
+        return CelestialActorOutcome(None, CELESTIAL_ACTOR_DRAWN_SKIN_NULL_REASON)
     export = actor.export
-    payload = package_data[export['offset']:export['offset'] + export['size']]
     return CelestialActorOutcome({'object': export['object'], 'class': export['classObject'], 'body': actor.body,
                                   'levelActorIndex': actor.level_actor_index, 'drawnSkin': skin, 'fields': records,
-                                  'source': {'exportIndex': export['exportIndex'], 'offset': export['offset'], 'bytes': export['size'],
-                                             'sha256': sha256_hex(payload)}}, None)
+                                  'source': export_source(package_data, export)}, None)
 
 
 def resolved_celestial_fields(package, actor: CelestialLevelActor, class_defaults) -> list[ActorField]:
@@ -115,9 +115,8 @@ def sizing_texture_width(reader: MaterialMappingSizeReader, package, item: dict)
 def celestial_sizing_texture(conversion, identity: str) -> dict:
     package, item = conversion.packages.resolve(identity)
     reader = MaterialMappingSizeReader(conversion.packages, conversion.class_default_value)
-    payload = package.data[item['offset']:item['offset'] + item['size']]
     return {'object': item['object'], 'class': item['classObject'], 'uSize': sizing_texture_width(reader, package, item),
-            'source': {'exportIndex': item['exportIndex'], 'offset': item['offset'], 'bytes': item['size'], 'sha256': sha256_hex(payload)}}
+            'source': export_source(package.data, item)}
 
 
 def unique_in_order(values):

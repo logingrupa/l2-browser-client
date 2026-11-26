@@ -36,6 +36,7 @@ from world.native_material_listings import publish_native_material_listing, shar
 from world.raw_map_step import PRODUCTS_FOLDER_NAME, read_map_lock_record, unit_step_row
 from world.shared_sky_celestial_actors import convert_celestial_actors
 from world.shared_sky_map import SHARED_SKY_CENSUS_KEY, SHARED_SKY_MAP_NAME, SHARED_SKY_MAP_PATH, SHARED_SKY_STEP_NAME
+from world.shared_sky_sun_lens_flare import convert_sun_lens_flare
 from world.sky_geometry import SKY_COORDINATE_RULE, SKY_UV_RULE, build_sky_glb, build_sky_zone_parts, sky_root_translation_metres, \
     sky_zone_material_identities
 from world.sky_root_conversion import SkyRootConversion
@@ -234,7 +235,8 @@ def convert_shared_sky(project_root, client, package, level, selection, class_de
     eye_zone_gap = sky_eye_zone_gap(level.model, location, selection.zone_index)
     if eye_zone_gap is not None:
         gaps.add(GAP_STATUS, eye_zone_gap, selection.actor['object'])
-    celestial = convert_celestial_actors(package, level, class_defaults, conversion, gaps)
+    celestial = {**convert_celestial_actors(package, level, class_defaults, conversion, gaps),
+                 **convert_sun_lens_flare(selection.actor, actor_properties_record, class_defaults, conversion)}
     snapshot = shared_sky_snapshot(level, selection, location, actor_properties_record, parts, conversion.materials, celestial, map_sha256)
     material_listing = shared_sky_material_listing(conversion.material_files)
     files, counts = shared_sky_bundle_files(snapshot, conversion.texture_files, material_listing,

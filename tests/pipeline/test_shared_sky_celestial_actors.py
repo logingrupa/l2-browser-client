@@ -34,6 +34,23 @@ DB30_SKIN_TEXTURES = {'l2_skies.flareset.sun01', 'l2_skies.moon.default_moon', '
                       'l2_skies.moon.openeyemoon_myst_bitmap4', 'l2_skies.moon.openeyemoon_aura4', 'l2_skies.moon.openeyemoon_eye',
                       'l2_skies.moon.openeyemoon_myst_bitmap2', 'l2_skies.moon.openeyemoon_eye2', 'l2_skies.moon.openeyemoon5'}
 DB30_S_ACTOR_WIDTH = 32
+DB33_POPULATED_LENS_FLARE_SLOTS = [(0, 'L2_Skies.FlareSet.Flare02', -0.11999999731779099, 0.5, 0x140e, 0x1431, 0x146f),
+                                   (1, 'L2_Skies.FlareSet.Flare02', -0.10000000149011612, 0.3799999952316284, 0x1411, 0x1437, 0x1475),
+                                   (2, 'L2_Skies.FlareSet.Flare02', 0.10000000149011612, 0.30000001192092896, 0x1415, 0x143e, 0x147c),
+                                   (3, 'L2_Skies.FlareSet.Flare02', 0.11999999731779099, 0.4000000059604645, 0x1419, 0x1445, 0x1483),
+                                   (4, 'L2_Skies.FlareSet.Flare01', 0.17000000178813934, 1.0, 0x141d, 0x144c, 0x148a),
+                                   (5, 'L2_Skies.FlareSet.Flare03', 0.20000000298023224, 1.0, 0x1421, 0x1453, 0x1491),
+                                   (6, 'L2_Skies.FlareSet.Flare04', 0.4000000059604645, 1.0, 0x1425, 0x145a, 0x1498),
+                                   (7, 'L2_Skies.FlareSet.Flare06', 0.5, 2.0, 0x1429, 0x1461, 0x149f),
+                                   (8, 'L2_Skies.FlareSet.Flare06', 0.6000000238418579, 3.0, 0x142d, 0x1468, 0x14a6)]
+DB33_EMPTY_LENS_FLARE_SLOTS = (9, 10, 11)
+DB33_LENS_FLARE_TEXTURES = [('L2_Skies.FlareSet.Flare02', 87, 0x15589c0, 'dea1966a7d9a3d5481723183104457c1f4ae5280088dff29430b3b605e6cecb2'),
+                            ('L2_Skies.FlareSet.Flare01', 86, 0x1553394, '397a57a4ca0f421a85ee7381b929c6a4d3e89eaba41bf19580c263d6a39c36a5'),
+                            ('L2_Skies.FlareSet.Flare03', 85, 0x154dd68, '4548d11f980fb9b07bbc247a7434794d1a2d552a6c5e6fcc285dec587cd73008'),
+                            ('L2_Skies.FlareSet.Flare04', 84, 0x154873c, 'c15b0f99471b7245838899448e5b599bebfa3ea0c245379843f1126d71a466e4'),
+                            ('L2_Skies.FlareSet.Flare06', 83, 0x1543110, 'aabed9d9f0c02607d9ef9ab76307a169181e6630460f38e4338f74ffe8d9015a')]
+DB33_LENS_FLARE_TEXTURE_BYTES = 22060
+LINEAGE2_PACKAGE_FILE_HEADER_BYTES = 28
 
 
 class SyntheticClassChains:
@@ -108,15 +125,18 @@ class CelestialActorRecordTests(unittest.TestCase):
         self.assertEqual(synthetic_moon_outcome(Texture=ActorField('Texture', None, 'ue-zero', 'Engine.Actor')),
                          (None, 'celestial-actor-field-unresolved:Texture'))
 
-    def test_an_actor_without_a_drawn_skin_is_dropped_with_the_empty_skins_gap(self):
-        for skins in (ActorField('Skins', [], 'authored', 'Engine.NMoon'), ActorField('Skins', None, 'ue-zero', 'Engine.Actor'),
-                      ActorField('Skins', [{'index': 0, 'object': None}], 'authored', 'Engine.NMoon')):
+    def test_an_actor_with_no_skins_is_dropped_with_the_empty_skins_gap(self):
+        for skins in (ActorField('Skins', [], 'authored', 'Engine.NMoon'), ActorField('Skins', None, 'ue-zero', 'Engine.Actor')):
             with self.subTest(skins=skins):
                 self.assertEqual(synthetic_moon_outcome(Skins=skins), (None, 'celestial-actor-skins-empty'))
 
-    def test_both_celestial_reasons_are_listed(self):
+    def test_an_actor_whose_counted_skins_hold_a_null_first_skin_is_dropped_with_the_drawn_skin_null_gap(self):
+        self.assertEqual(synthetic_moon_outcome(Skins=ActorField('Skins', [{'index': 0, 'object': None}], 'authored', 'Engine.NMoon')),
+                         (None, 'celestial-actor-drawn-skin-null'))
+
+    def test_every_celestial_reason_is_listed(self):
         patterns = load_gap_reason_patterns(ROOT)
-        for reason in ('celestial-actor-field-unresolved:EnvType', 'celestial-actor-skins-empty'):
+        for reason in ('celestial-actor-field-unresolved:EnvType', 'celestial-actor-skins-empty', 'celestial-actor-drawn-skin-null'):
             self.assertTrue(is_listed_reason(reason, patterns), reason)
 
 
@@ -217,6 +237,49 @@ class RealClientCelestialActorTests(unittest.TestCase):
                 self.assertIn(image['path'].removeprefix('/l2/native-materials/'), listing['files'])
         bundle_images = {path.stem.casefold() for path in self.bundle_folder.glob('*.png')}
         self.assertEqual(bundle_images & {texture.rsplit('.', 1)[-1] for texture in DB30_SKIN_TEXTURES}, set())
+
+    def test_the_nine_populated_lens_flare_slots_are_the_db33_skyzoneinfo0_tags(self):
+        slots = self.snapshot['sunLensFlareSlots']
+        self.assertEqual(len(slots), 12)
+        for slot, texture, offset, scale, texture_tag, offset_tag, scale_tag in DB33_POPULATED_LENS_FLARE_SLOTS:
+            fields = slots[slot]['fields']
+            with self.subTest(slot=slot):
+                self.assertEqual((slots[slot]['slot'], slots[slot]['texture']), (slot, texture))
+                self.assertEqual((fields['LensFlareOffset']['value'], fields['LensFlareScale']['value']), (offset, scale))
+                self.assertEqual([fields[name]['source']['tagOffset'] for name in ('LensFlare', 'LensFlareOffset', 'LensFlareScale')],
+                                 [texture_tag, offset_tag, scale_tag])
+                self.assertEqual({(field['provenance'], field['declaringClass'], field['source']['payload']['path']) for field in fields.values()},
+                                 {('authored', 'Engine.SkyZoneInfo', 'maps/skylevel.unr')})
+
+    def test_the_three_unserialized_lens_flare_slots_inherit_the_ue_zero_zoneinfo_default(self):
+        for slot in DB33_EMPTY_LENS_FLARE_SLOTS:
+            record = self.snapshot['sunLensFlareSlots'][slot]
+            with self.subTest(slot=slot):
+                self.assertIsNone(record['texture'])
+                self.assertEqual({name: (field['value'], field['provenance'], field['declaringClass'], field['source'])
+                                  for name, field in record['fields'].items()},
+                                 {'LensFlare': (None, 'ue-zero', 'Engine.ZoneInfo', None), 'LensFlareOffset': (0.0, 'ue-zero', 'Engine.ZoneInfo', None),
+                                  'LensFlareScale': (0.0, 'ue-zero', 'Engine.ZoneInfo', None)})
+
+    def test_the_five_db33_flareset_textures_are_staged_as_lens_flare_programs_pinned_by_the_sky_listing(self):
+        textures = self.snapshot['sunLensFlareTextures']
+        self.assertEqual([(texture['object'].casefold(), texture['class'], texture['source']['exportIndex'],
+                           texture['source']['offset'] + LINEAGE2_PACKAGE_FILE_HEADER_BYTES, texture['source']['bytes'], texture['source']['sha256'])
+                          for texture in textures],
+                         [(name.casefold(), 'Engine.Texture', export_index, serial_file_offset, DB33_LENS_FLARE_TEXTURE_BYTES, sha256)
+                          for name, export_index, serial_file_offset, sha256 in DB33_LENS_FLARE_TEXTURES])
+        materials = self.snapshot['sunLensFlareMaterials']
+        self.assertEqual([(material['mapReference'], material['root'].casefold()) for material in materials],
+                         [(name, name.casefold()) for name, _, _, _ in DB33_LENS_FLARE_TEXTURES])
+        self.assertNotIn('l2_skies.flareset.sun01', {material['root'].casefold() for material in materials})
+        manifest = json.loads((self.bundle_folder / 'manifest.json').read_text(encoding='utf-8'))
+        listing = json.loads((self.store_root / manifest['materials']['manifest'].removeprefix('/l2/')).read_text(encoding='utf-8'))
+        for material in materials:
+            program = json.loads((self.store_root / material['program']['directory'] / 'program.json').read_text(encoding='utf-8'))
+            images = [node['image'] for node in program['nodes'] if node.get('image') is not None]
+            with self.subTest(material=material['root']):
+                self.assertEqual(len(images), 1)
+                self.assertIn(images[0]['path'].removeprefix('/l2/native-materials/'), listing['files'])
 
     def test_the_receipt_inputs_hold_engine_u_and_l2_skies(self):
         inputs = {record['path'].casefold() for record in self.receipt['inputs']}

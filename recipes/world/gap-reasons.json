@@ -37,6 +37,7 @@
     "shared-sky-eye-zone-differs:<zone>",
     "celestial-actor-field-unresolved:<field>",
     "celestial-actor-skins-empty",
+    "celestial-actor-drawn-skin-null",
     "ambient-emitter-unreadable",
     "map-emitter-struct-unparsed:<property>",
     "map-emitter-resource-unconverted:<object>",
