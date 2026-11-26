@@ -59,7 +59,7 @@ function waterTileRecords(): TileLightingRecords {
   return decodeTileLighting(payload.assetRecord, payload.payloadBytes).records;
 }
 
-const waterCollisionTileWithoutBrushVolumes: CollisionTile = { tileId: "20_21", bspTree: {} as CollisionBspTree, volumes: [] };
+const waterCollisionTileWithoutBrushVolumes: CollisionTile = { tileId: "20_21", bspTree: {} as CollisionBspTree, volumes: [], crossTileStatics: { staticMeshes: [], placements: [] } };
 
 describe("one scene view fog per scene", () => {
   it("pins the DB-25 fixtures by sha256", () => {

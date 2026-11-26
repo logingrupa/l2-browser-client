@@ -72,6 +72,26 @@ describe("DB-28 walk across X 32768: trace coverage by level (movement.json)", (
     expect(world.inspection().gaps).toEqual([terrainTraceSlidingTerrainGap]);
   });
 
+  it("decodes a draw-rejected author-slot static into the tile's cross-tile statics and traces it with its author level's scope", () => {
+    const placementArrays = mixedChunkArrays().filter(array => array.name.startsWith("SMSH.") || array.name.startsWith("PLAC."));
+    const tileArrays = [...collisionTileArrays(wallTreeArrays()).filter(array => !array.name.startsWith("SMSH.") && !array.name.startsWith("PLAC.")), ...placementArrays];
+    const authorTile = decodeNativeTileCollision(readCollisionFixturePayload(tileArrays), attachedTileId);
+    expect(authorTile.crossTileStatics.placements.map(placement => placement.exportIndex)).toEqual([512, 513]);
+    const scoped = createCollisionWorld();
+    for (const tileId of [mainTileId, attachedTileId]) {
+      const { cell } = partsByTileId.get(tileId)!;
+      scoped.requireCell(cell.cellId, null);
+      scoped.addCell(cell.cellId, cell);
+      scoped.setCollisionTile(tileId === attachedTileId ? authorTile : partsByTileId.get(tileId)!.tile);
+    }
+    scoped.setLevelScope({ ownerTileId: mainTileId, attachedTileIds: [attachedTileId] });
+    const slotCount = (coverage: ResidentTraceCoverage) => residentPrimitives(scoped, {}, rules, coverage).filter(primitive => primitive.source === "static-mesh-slots").length;
+    expect([slotCount("line"), slotCount("point")]).toEqual([3, 1]);
+    const crossTileHit = residentPrimitives(scoped, {}, rules, "line").map(primitive => primitive.overlappedBy({ x: 1500 + 128, y: -2500 + 128, z: 40 }, { x: 1, y: 1, z: 1 }))
+      .find(primitive => primitive?.kind === "cross-tile-static");
+    expect(crossTileHit).toEqual({ kind: "cross-tile-static", tileId: attachedTileId, placementIndex: 0, exportIndex: 512 });
+  });
+
   it("traces every resident tile without a level scope", () => {
     const unscoped = worldOf([mainTileId, attachedTileId, tableOnlyTileId]);
     for (const coverage of ["line", "point"] as const) expect(cachedPrimitives(unscoped, coverage, "bsp-collision-tree"), coverage).toHaveLength(3);

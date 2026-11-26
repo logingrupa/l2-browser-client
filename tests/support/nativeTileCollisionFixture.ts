@@ -84,6 +84,16 @@ export function collisionChunkFixtureArrays(): TypedPayloadFixtureArray[] {
   ];
 }
 
+export function emptyCrossTileStaticArrays(): TypedPayloadFixtureArray[] {
+  return [
+    { name: "SMSH.vertexStart", type: "uint32", values: [] }, { name: "SMSH.vertexCount", type: "uint32", values: [] },
+    { name: "SMSH.indexStart", type: "uint32", values: [] }, { name: "SMSH.indexCount", type: "uint32", values: [] },
+    { name: "SMSH.positions", type: "float32", values: [] }, { name: "SMSH.indices", type: "uint32", values: [] },
+    { name: "PLAC.exportIndex", type: "uint32", values: [] }, { name: "PLAC.decision", type: "uint8", values: [] },
+    { name: "PLAC.mesh", type: "int32", values: [] }, { name: "PLAC.matrix", type: "float32", values: [] },
+  ];
+}
+
 export function collisionBspTreeFixtureArrays(): TypedPayloadFixtureArray[] {
   return [
     { name: "BSPT.planes", type: "float32", values: [0, 0, 1, 0, 1, 0, 0, 512, 0, 1, 0, -512] },
@@ -103,7 +113,7 @@ export function collisionBspTreeFixtureArrays(): TypedPayloadFixtureArray[] {
 }
 
 export function collisionTileFixtureArrays(): TypedPayloadFixtureArray[] {
-  return [...collisionBspTreeFixtureArrays(), ...collisionVolumeFixtureArrays()];
+  return [...collisionBspTreeFixtureArrays(), ...collisionVolumeFixtureArrays(), ...emptyCrossTileStaticArrays()];
 }
 
 export function replaceFixtureArray(arrays: readonly TypedPayloadFixtureArray[], name: string, values: readonly number[]): TypedPayloadFixtureArray[] {

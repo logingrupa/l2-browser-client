@@ -111,8 +111,14 @@ export interface CollisionBspTree {
   readonly surfaceFlags: Uint32Array;
 }
 
+export interface CollisionCrossTileStatics {
+  readonly staticMeshes: readonly CollisionStaticMesh[];
+  readonly placements: readonly CollisionPlacement[];
+}
+
 export interface CollisionTile {
   readonly tileId: string;
   readonly bspTree: CollisionBspTree;
   readonly volumes: readonly CollisionVolume[];
+  readonly crossTileStatics: CollisionCrossTileStatics;
 }

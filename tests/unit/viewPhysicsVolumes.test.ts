@@ -73,7 +73,7 @@ function recordlessBrushVolume(exportIndex: number): CollisionVolume {
   return { ...brushVolume(db25.volumeSelection.brushes[0]!), exportIndex };
 }
 
-const tileOf = (volumes: readonly CollisionVolume[]): CollisionTile => ({ tileId, bspTree: {} as CollisionBspTree, volumes });
+const tileOf = (volumes: readonly CollisionVolume[]): CollisionTile => ({ tileId, bspTree: {} as CollisionBspTree, volumes, crossTileStatics: { staticMeshes: [], placements: [] } });
 const collisionOf = (tile: CollisionTile | null): ViewVolumeCollision => ({ world: { collisionTile: requested => requested === tileId ? tile : null }, rules: committedMovementRules });
 
 function recordsOf(volumes: readonly unknown[], physicsVolumeObject: string | null = null): TilePhysicsVolumeRecords {

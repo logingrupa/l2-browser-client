@@ -1,6 +1,6 @@
 import type { Vector3 } from "../../../../shared/math/vector3";
 import { solidTreeOverlapsBox, tileSolidCollisionTree, traceSolidTree } from "./bspCollisionTrace";
-import type { CollisionCell, CollisionTile } from "./collisionCell";
+import type { CollisionCell, CollisionCrossTileStatics, CollisionTile } from "./collisionCell";
 import type { CollisionHitSource, CollisionPrimitive, CollisionSurroundings, CollisionSweep, PrimitiveSweepHit } from "./collisionTrace";
 import { levelScopeTileIds, type CollisionWorld } from "./collisionWorld";
 import { cylinderOverlapsBox, traceCylinder } from "./cylinderTrace";
@@ -51,7 +51,9 @@ function buildTileFixedPrimitives(tile: CollisionTile, rules: MovementNativeRule
       overlappedBy: (centre, extent) => volumeOverlapsBox(volume, owner, centre, extent, rules) ? primitive : null,
     }];
   });
-  return [tree, ...volumes];
+  const crossTileStatics = placementPrimitives(tile.crossTileStatics, rules,
+    (placementIndex, exportIndex): CollisionPrimitive => ({ kind: "cross-tile-static", tileId, placementIndex, exportIndex }));
+  return [tree, ...volumes, ...crossTileStatics];
 }
 
 function tileFixedPrimitives(tile: CollisionTile, rules: MovementNativeRules): readonly ResidentPrimitive[] {
@@ -64,19 +66,25 @@ function tileFixedPrimitives(tile: CollisionTile, rules: MovementNativeRules): r
   return fixedPrimitives;
 }
 
-function buildCellFixedPrimitives(cell: CollisionCell, rules: MovementNativeRules): CellFixedPrimitives {
-  const { cellId, tileId } = cell;
+function placementPrimitives(statics: CollisionCrossTileStatics, rules: MovementNativeRules,
+  primitiveOf: (placementIndex: number, exportIndex: number) => CollisionPrimitive): ResidentPrimitive[] {
   const meshBackoff = { rayBackoff: rules.backoff.staticMesh, boxBackoff: rules.backoff.staticMesh };
-  const placements = cell.placements.flatMap((placement, placementIndex): ResidentPrimitive[] => {
+  return statics.placements.flatMap((placement, placementIndex): ResidentPrimitive[] => {
     if (placement.decision !== "slots" || placement.staticMeshIndex === null) return [];
-    const mesh = cell.staticMeshes[placement.staticMeshIndex]!;
-    const primitive: CollisionPrimitive = { kind: "static-mesh", tileId, cellId, placementIndex, exportIndex: placement.exportIndex };
+    const mesh = statics.staticMeshes[placement.staticMeshIndex]!;
+    const primitive = primitiveOf(placementIndex, placement.exportIndex);
     return [{
       source: "static-mesh-slots", ...meshBackoff,
       trace: sweep => locate(traceStaticMesh(mesh, placement.matrix, sweep, rules), primitive),
       overlappedBy: (centre, extent) => staticMeshOverlapsBox(mesh, placement.matrix, centre, extent) ? primitive : null,
     }];
   });
+}
+
+function buildCellFixedPrimitives(cell: CollisionCell, rules: MovementNativeRules): CellFixedPrimitives {
+  const { cellId, tileId } = cell;
+  const placements = placementPrimitives(cell, rules,
+    (placementIndex, exportIndex): CollisionPrimitive => ({ kind: "static-mesh", tileId, cellId, placementIndex, exportIndex }));
   const terrain = cell.terrain;
   const terrains: ResidentPrimitive[] = terrain === null ? [] : [{
     source: "terrain-heightmap", rayBackoff: rules.backoff.terrain, boxBackoff: rules.backoff.terrain,

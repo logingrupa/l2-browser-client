@@ -159,8 +159,8 @@ function parseRowSource(value: unknown, label: string): NativeTileMinimapRowSour
 
 function parseHuntingZone(value: unknown, label: string): NativeTileMinimapHuntingZone {
   if (!hasExactKeys(value, huntingZoneFields) || !isBoundedInteger(value.id, 0, Number.MAX_SAFE_INTEGER) || typeof value.name !== "string" ||
-    value.rule !== "huntingzone-start-in-frame" || !isFiniteNumbers(value.startLocation, 3)) {
-    fail(label, "hunting zone must hold an id, name, the start-in-frame rule and a finite start location.");
+    value.rule !== "huntingzone-start-seamless-tile" || !isFiniteNumbers(value.startLocation, 3)) {
+    fail(label, "hunting zone must hold an id, name, the start-seamless-tile rule and a finite start location.");
   }
   const [x, y, z] = value.startLocation;
   return { id: value.id, name: value.name, rule: value.rule, startLocation: [x!, y!, z!], source: parseRowSource(value.source, label) };

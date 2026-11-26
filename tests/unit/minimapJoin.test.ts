@@ -17,7 +17,7 @@ function minimapManifest(overrides: Record<string, unknown> = {}) {
     route: { manifest: `/l2/maps/${routeSha256}/native-minimap-route/manifest.json`, manifestSha256: routeSha256, manifestBytes: 60000 },
     zoneKeyTexture: { archive: `/l2/${zoneKeyArchiveSha256}/asset.l2asset`, archiveSha256: zoneKeyArchiveSha256, archiveBytes: 2048,
       sourceObject: "l2zonename.20_21", rule: "zone-sampler-tile", source: { path: "systextures/l2zonename.utx", sha256: packageSha256, exportIndex: 93 } },
-    huntingZones: [{ id: 4, name: "Cruma Marshlands", rule: "huntingzone-start-in-frame", startLocation: [5106, 126916, -3664],
+    huntingZones: [{ id: 4, name: "Cruma Marshlands", rule: "huntingzone-start-seamless-tile", startLocation: [5106, 126916, -3664],
       source: { table: "huntingzone", path: "system/huntingzone-e.dat", sha256: tableSha256, rowIndex: 3, field: "loc" } }],
     gaps: [{ reason: zoneTitleReason, evidence: "the ShowZoneTitle caller chain is not derived" }, { reason: radarAnchorReason, evidence: "anchor" }],
     labels: { schemaFieldMeaning: "schema field name, meaning unverified on IMPORTA" },

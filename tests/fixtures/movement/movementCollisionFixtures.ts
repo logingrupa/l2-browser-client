@@ -6,7 +6,7 @@ import { decodeNativeTileCollision, decodeNativeTileCollisionCell } from "../../
 import { parseMovementNativeRules, type MovementNativeRules } from "../../../src/scene/world/movement/core/movementRules";
 import { compareFloat32ByUlp, readGoldenTrace, writeGoldenTrace, type GoldenTrace } from "../../support/goldenTrace";
 import {
-  boxFacePolygon, boxHalfExtent, boxPlanes, collisionBspTreeFixtureArrays, collisionChunkFixtureArrays, float32Words, readCollisionFixturePayload,
+  boxFacePolygon, boxHalfExtent, boxPlanes, collisionBspTreeFixtureArrays, collisionChunkFixtureArrays, emptyCrossTileStaticArrays, float32Words, readCollisionFixturePayload,
 } from "../../support/nativeTileCollisionFixture";
 import type { TypedPayloadFixtureArray } from "../../support/typedPayloadFixture";
 
@@ -158,7 +158,7 @@ export function volumeArrays(volumes: readonly BoxVolumeDeclaration[]): TypedPay
 
 export function collisionTileArrays(treeArrays: readonly TypedPayloadFixtureArray[] = emptyTreeArrays(),
   volumes: readonly BoxVolumeDeclaration[] = []): TypedPayloadFixtureArray[] {
-  return [...treeArrays, ...volumeArrays(volumes)];
+  return [...treeArrays, ...volumeArrays(volumes), ...emptyCrossTileStaticArrays()];
 }
 
 function terrainHeights(): number[] {

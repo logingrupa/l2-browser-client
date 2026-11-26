@@ -74,7 +74,7 @@ function seamTile(tileId: "20_20" | "20_21", role: ViewFogTileRole): ViewFogTile
 function seamViewFog(camera: SourcePosition, pawn: () => SourcePosition) {
   const scene = new Scene(new NullEngine());
   scenes.push(scene);
-  provideCollisionCellContext(scene, { world: { collisionTile: (tileId: string): CollisionTile => ({ tileId, bspTree: {} as CollisionBspTree, volumes: [] }), levelScope: () => null } as unknown as CollisionWorld,
+  provideCollisionCellContext(scene, { world: { collisionTile: (tileId: string): CollisionTile => ({ tileId, bspTree: {} as CollisionBspTree, volumes: [], crossTileStatics: { staticMeshes: [], placements: [] } }), levelScope: () => null } as unknown as CollisionWorld,
     rules: committedMovementRules, focusPosition: () => null });
   const cameraWorld = sourcePositionToWorld(camera);
   const view = new FreeCamera("view", new Vector3(cameraWorld.x, cameraWorld.y, cameraWorld.z), scene);

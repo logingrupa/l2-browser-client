@@ -303,5 +303,7 @@ function decodeBspTree(payload: TypedPayload, owner: string): CollisionBspTree {
 
 export function decodeNativeTileCollision(payload: TypedPayload, tileId: string): CollisionTile {
   const owner = `tile ${tileId}`;
-  return { tileId, bspTree: decodeBspTree(payload, owner), volumes: decodeVolumes(payload, owner) };
+  const staticMeshes = decodeStaticMeshes(payload, owner);
+  return { tileId, bspTree: decodeBspTree(payload, owner), volumes: decodeVolumes(payload, owner),
+    crossTileStatics: { staticMeshes, placements: decodePlacements(payload, owner, staticMeshes.length) } };
 }

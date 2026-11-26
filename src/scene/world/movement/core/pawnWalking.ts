@@ -20,6 +20,7 @@ function floorBaseActorKey(floor: CollisionPrimitive): string {
       return `${floor.kind} ${floor.tileId}`;
     case "volume":
     case "static-mesh":
+    case "cross-tile-static":
     case "mover":
       return `${floor.tileId} export ${floor.exportIndex}`;
     case "pawn":
