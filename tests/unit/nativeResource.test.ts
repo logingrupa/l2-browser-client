@@ -42,9 +42,9 @@ describe("native public resources in browser and Editor Play", () => {
     const signal = new AbortController().signal;
     await expect(loadNativeActorCatalog(signal)).rejects.toThrow("Native player body source identity mismatch.");
     expect(fetcher.mock.calls.map(([url]) => url)).toEqual([...responses.keys()]);
-    expect(fetcher).toHaveBeenLastCalledWith(`${prefix}${hash}/asset.l2asset`, { signal });
+    expect(fetcher).toHaveBeenLastCalledWith(`${prefix}${hash}/asset.l2asset`, { signal: expect.any(AbortSignal) });
     responses.set(`${prefix}${hash}/asset.l2asset`, new Uint8Array([1, 2, 3]));
-    await expect(loadNativeActorCatalog(signal)).rejects.toThrow("archive hash mismatch");
+    await expect(loadNativeActorCatalog(new AbortController().signal)).rejects.toThrow("archive hash mismatch");
   });
 
   it.each(["https:", "file:"])("retains section hash validation and cleanup under %s", async protocol => {

@@ -28,6 +28,33 @@ describe("loadConvertedNpcModel", () => {
     expect(asset.manifest.kind).toBe("model");
   });
 
+  it("fetches, hashes and reads one archive once per catalog however many NPCs of that model spawn", async () => {
+    const catalog = await servedModelCatalog(gremlinMesh), signal = new AbortController().signal;
+    const fetcher = vi.mocked(fetch);
+    const spawned = await Promise.all([0, 1, 2].map(() => loadConvertedNpcModel(catalog, record, gremlinProfile, signal)));
+    const later = await loadConvertedNpcModel(catalog, record, gremlinProfile, signal);
+    expect(new Set([...spawned, later]).size).toBe(1);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    const otherCatalog = catalogWith({ models: catalog.models });
+    await loadConvertedNpcModel(otherCatalog, record, gremlinProfile, signal);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
+  it("lets one spawn abort while the shared archive load finishes for the others, and retries after a failed load", async () => {
+    const catalog = await servedModelCatalog(gremlinMesh), served = vi.mocked(fetch).getMockImplementation()!;
+    const aborting = new AbortController(), reason = new Error("despawned");
+    const abortedSpawn = loadConvertedNpcModel(catalog, record, gremlinProfile, aborting.signal);
+    const keptSpawn = loadConvertedNpcModel(catalog, record, gremlinProfile, new AbortController().signal);
+    aborting.abort(reason);
+    await expect(abortedSpawn).rejects.toBe(reason);
+    expect((await keptSpawn).manifest.source.object).toBe(gremlinMesh);
+    const failing = catalogWith({ models: catalog.models });
+    vi.mocked(fetch).mockImplementationOnce(async () => new Response(null, { status: 503 }));
+    await expect(loadConvertedNpcModel(failing, record, gremlinProfile, new AbortController().signal)).rejects.toThrow("returned 503");
+    vi.mocked(fetch).mockImplementation(served);
+    expect((await loadConvertedNpcModel(failing, record, gremlinProfile, new AbortController().signal)).manifest.kind).toBe("model");
+  });
+
   it("refuses a modelCatalogId that the catalog does not hold", async () => {
     const catalog = await servedModelCatalog(gremlinMesh);
     const missing = { ...record, modelCatalogId: `npc-model:${"c".repeat(64)}` };

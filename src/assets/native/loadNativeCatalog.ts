@@ -1,10 +1,36 @@
-import { readAssetPackage, sha256, type AssetPackage } from "../package/readAssetPackage";
+import { assetPackageLimits, readAssetPackage, sha256, type AssetPackage } from "../package/readAssetPackage";
+import { createSharedLoadCache, type SharedLoadCache } from "../../shared/sharedLoadCache";
 import { nativeResourceUrl } from "./nativeResourceUrl";
 import { loadNativeNpcProfiles, type NativeNpcProfile } from "./loadNativeNpcProfiles";
 import { defaultNativePlayerProfile, loadNativePlayerProfiles, validateNativePlayerAssets } from "./loadNativePlayerProfiles";
 import { npcCatalogKey, readModelSourceObjects } from "./nativeCatalogIndex";
 import { joinNpcProfileToModel } from "./nativeNpcModelJoin";
 import { readNativeCatalog, type NativeCatalog } from "./readNativeCatalog";
+
+const modelPackagesByCatalog = new WeakMap<NativeCatalog, SharedLoadCache<AssetPackage>>();
+
+function packageByteLength(asset: AssetPackage): number {
+  let total = 0;
+  for (const bytes of asset.files.values()) total += bytes.byteLength;
+  return total;
+}
+
+function modelPackagesOf(catalog: NativeCatalog): SharedLoadCache<AssetPackage> {
+  let packages = modelPackagesByCatalog.get(catalog);
+  if (!packages) {
+    packages = createSharedLoadCache(assetPackageLimits.archiveBytes, packageByteLength);
+    modelPackagesByCatalog.set(catalog, packages);
+  }
+  return packages;
+}
+
+async function fetchVerifiedModelPackage(archive: string, archiveSha256: string, signal: AbortSignal): Promise<AssetPackage> {
+  const response = await fetch(nativeResourceUrl(archive), { signal });
+  if (!response.ok) throw new Error(`Native package request returned ${response.status}.`);
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  if (await sha256(bytes) !== archiveSha256) throw new Error("Native catalog archive hash mismatch.");
+  return readAssetPackage(bytes);
+}
 
 export async function loadNativeModelPackages(catalog: NativeCatalog, signal: AbortSignal, wanted: readonly string[]): Promise<ReadonlyMap<string, AssetPackage>> {
   const result = new Map<string, AssetPackage>(), ids = new Set<string>();
@@ -15,11 +41,8 @@ export async function loadNativeModelPackages(catalog: NativeCatalog, signal: Ab
       record.archive !== `/l2/${record.archiveSha256}/asset.l2asset` || ids.has(record.id)) throw new Error("Native catalog entry is invalid.");
     ids.add(record.id);
     if (!wanted.includes(record.id)) continue;
-    const archive = await fetch(nativeResourceUrl(record.archive), { signal });
-    if (!archive.ok) throw new Error(`Native package request returned ${archive.status}.`);
-    const bytes = new Uint8Array(await archive.arrayBuffer());
-    if (await sha256(bytes) !== record.archiveSha256) throw new Error("Native catalog archive hash mismatch.");
-    const asset = await readAssetPackage(bytes);
+    const { archive, archiveSha256 } = record;
+    const asset = await modelPackagesOf(catalog).read(archiveSha256, loadSignal => fetchVerifiedModelPackage(archive, archiveSha256, loadSignal), signal);
     signal.throwIfAborted(); result.set(record.id, asset);
   }
   return result;
