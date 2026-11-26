@@ -4,7 +4,7 @@ import { skillCatalogKey, type NativeCatalogIndex, type NativeCatalogLookup } fr
 import { drawNativeSessionSeed } from "../assets/native/nativeSessionSeed";
 import type { WorldEvent } from "../world/worldTypes";
 import { lookupCastSkill, type CastSkillIndex } from "./castSkillIndex";
-import { loadCastSkillEffectBundle, simulatedEffectEmitterClasses, type EffectBundle, type EffectComponent } from "./nativeEffectComponents";
+import { createEffectResourceCache, loadCastSkillEffectBundle, simulatedEffectEmitterClasses, type EffectBundle, type EffectComponent } from "./nativeEffectComponents";
 import { loadEmitterActorPlayback, type EmitterActorPlayback } from "./particles/render/emitterActorPlayback";
 import { recordedSkillEffectPlacements, type SkillEffectPlacement } from "./skillEffectPlacements";
 
@@ -59,6 +59,7 @@ function failureMessage(failure: unknown): string {
 export function createSkillCastPresentation(context: SkillCastPresentationContext): SkillCastPresentation {
   const { scene, catalogIndex, castSkillIndex, anchors, signal } = context;
   const presentationsByCaster = new Map<string, CasterPresentation>();
+  const effectResources = createEffectResourceCache();
   let disposed = false;
 
   const releaseCaster = (casterId: string) => {
@@ -132,7 +133,7 @@ export function createSkillCastPresentation(context: SkillCastPresentationContex
       const notDrawn: SkillCastNotDrawn[] = [];
       let placements: readonly SkillEffectPlacement[] = [];
       try {
-        const bundle = await loadCastSkillEffectBundle(record, presentation.controller.signal);
+        const bundle = await loadCastSkillEffectBundle(record, effectResources, presentation.controller.signal);
         presentation.controller.signal.throwIfAborted();
         placements = recordedSkillEffectPlacements(bundle.manifest);
         await startPlacements(bundle, event, presentation, placements, notDrawn);

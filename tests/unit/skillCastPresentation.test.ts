@@ -10,12 +10,14 @@ import { createSkillCastPresentation } from "../../src/effects/skillCastPresenta
 import { readSyntheticParticleFixture } from "./support/particleFixtures";
 
 const bundlesByManifestSha256 = vi.hoisted(() => new Map<string, EffectBundle>());
+const resourceCachesPassedToBundleLoads = vi.hoisted(() => [] as unknown[]);
 
 vi.mock("../../src/effects/nativeEffectComponents", async importOriginal => {
   const original = await importOriginal<typeof import("../../src/effects/nativeEffectComponents")>();
   return {
     ...original,
-    loadCastSkillEffectBundle: async (record: { entry: Readonly<Record<string, unknown>> }) => {
+    loadCastSkillEffectBundle: async (record: { entry: Readonly<Record<string, unknown>> }, resources: unknown) => {
+      resourceCachesPassedToBundleLoads.push(resources);
       const bundle = bundlesByManifestSha256.get(String(record.entry.manifestSha256));
       if (!bundle) throw new Error("the test serves no bundle for this record");
       return bundle;
@@ -101,6 +103,25 @@ describe("skill cast presentation", () => {
     expect(anchors.get("npc-1")!.getChildren()).toEqual([]);
     presentation.advance(0.25);
     expect((playbackRoot as TransformNode).isEnabled()).toBe(true);
+  });
+
+  it("reads every cast's bundle through the one verified resource cache the presentation owns", async () => {
+    const manifestSha256 = "7".repeat(64);
+    bundlesByManifestSha256.set(manifestSha256, syntheticBundle(manifestSha256, [casterStage(actorObject)]));
+    const { scene, anchors } = presentationScene(["local-player", "npc-1"]);
+    const presentations = [0, 1].map(() => createSkillCastPresentation({
+      scene, catalogIndex: catalogIndexOf([convertedSkill(7, 2)]), castSkillIndex: buildCastSkillIndex([effectComponentRecord(7, 2, manifestSha256)]),
+      anchors: entityId => anchors.get(entityId) ?? null, signal: new AbortController().signal,
+    }));
+    for (const presentation of presentations) releases.push(() => presentation.dispose());
+    resourceCachesPassedToBundleLoads.length = 0;
+    await presentations[0]!.present({ type: "skill-cast", casterId: "local-player", skillId: 7, level: 2 });
+    await presentations[0]!.present({ type: "skill-cast", casterId: "npc-1", skillId: 7, level: 2 });
+    await presentations[1]!.present({ type: "skill-cast", casterId: "local-player", skillId: 7, level: 2 });
+    const [first, second, other] = resourceCachesPassedToBundleLoads;
+    expect(first).toBeDefined();
+    expect(second).toBe(first);
+    expect(other).not.toBe(first);
   });
 
   it("answers a key absent from the catalog index with its catalog reason and starts nothing", async () => {
