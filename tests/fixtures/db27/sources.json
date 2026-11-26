@@ -1,0 +1,13 @@
+{
+ "packet": "REA DB-27 zone-ownership-db27",
+ "delivery": "C:/laragon/l2b-orchestration/rea-in/20261113-roadmap/zone-ownership-db27",
+ "commit": "620999dc022e8604f67874e815e26b885ea2980a",
+ "manifest": "zone-ownership-db27-620999dc-manifest.json",
+ "manifestSha256": "e300891546256d2d2bf9549413e7e0e15eb2c360e76ab6b8f4d842c6fee23335",
+ "files": {
+  "tile-index.json": "a461b016950a2d01a2e30d82fdaac79a65943cd824f6a584aa72b6def76cc57b",
+  "live-seam.json": "da389f1eb5e5d3b737431e223ec05b3b048893d5bf7e74a73cec5a900ad098d4",
+  "model-replay.json": "35c2fd7c8442743f7e2c1398c2a91db6ec58bbc05d645e94310e5aba58533ba1"
+ },
+ "copied": "verbatim REA files; no store read and no exporter"
+}

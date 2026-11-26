@@ -6,6 +6,7 @@ import { createCameraFogTransition } from "../../src/scene/world/cameraFogTransi
 import { buildViewFogScene } from "../../src/scene/world/viewFogScene";
 import { createViewPhysicsVolumeSelection } from "../../src/scene/world/viewPhysicsVolumes";
 import { emptyPartitionNodes } from "../support/emptyPartitionNodes";
+import { heldViewLevels } from "../support/heldViewLevels";
 import { convertedEnvironmentFogRanges, decodedFogWorkedCaseRecords, fogWorkedCaseTileRecords, frameInZone } from "../support/fogWorkedCaseFixture";
 import { shippedWaterVolumeFogTuple } from "../support/worldTimeOfDayFixture";
 
@@ -37,7 +38,7 @@ function replay(frame: MainViewFrame) {
     visibility: { frame: () => frameInZone(frame.zoneIndex), partitionNodes: emptyPartitionNodes, nodeRangeVisible: () => true, nodeRangeListed: () => true } }]);
   const [x, y, z] = frame.point;
   const sources = { hour: frame.hour, referencePawnSourcePosition: { x, y, z }, hazeColour: () => ({ status: "unresolved", reason: "fixture-without-haze" }) as const,
-    deltaSeconds: Math.fround(frame.renderDelta), rootVolume: createViewPhysicsVolumeSelection() };
+    deltaSeconds: Math.fround(frame.renderDelta), rootVolume: createViewPhysicsVolumeSelection(), levels: heldViewLevels("20_21") };
   let environment = evaluator.advance(scene, sources);
   for (let frameNumber = 2; frameNumber <= frame.frameNumber; frameNumber += 1) environment = evaluator.advance(scene, sources);
   return { environment, state: transition.state };

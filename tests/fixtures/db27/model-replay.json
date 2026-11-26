@@ -1,0 +1,162 @@
+{
+  "eyeBinary32": [
+    "0x462f5783",
+    "0x47bff212",
+    "0xc552d18e"
+  ],
+  "engineSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+  "controlWord": "0x027f",
+  "method": "Native PointRegion and ChildOutside replay at the captured eye using stock map bytes. UObject handles in the emulator resolve back to package exports.",
+  "maps": {
+    "20_20": {
+      "mapSha256": "1beddad24c10a35a1b2e9151727a85158e3e01992299a6671de876645eb1f1e4",
+      "model": "20_20.Model798",
+      "modelExport": "0x000023e0",
+      "atCapturedEye": {
+        "zoneNumber": "0x00000001",
+        "iLeaf": "0x00000329",
+        "zoneTableExportIndex": "0x00000004",
+        "zoneRecordFileOffset": "0x005d6ca9",
+        "resolvedActor": "20_20.ZoneInfo1",
+        "resolvedExportIndex": "0x00000004",
+        "tests": [
+          {
+            "index": "0x00000000",
+            "side": "0x00000001",
+            "serializedFileOffset": "0x0050c857"
+          },
+          {
+            "index": "0x00000001",
+            "side": "0x00000000",
+            "serializedFileOffset": "0x0050c8b3"
+          },
+          {
+            "index": "0x00000464",
+            "side": "0x00000001",
+            "serializedFileOffset": "0x0052575f"
+          },
+          {
+            "index": "0x00000468",
+            "side": "0x00000000",
+            "serializedFileOffset": "0x005258ce"
+          },
+          {
+            "index": "0x0000057f",
+            "side": "0x00000001",
+            "serializedFileOffset": "0x0052bc0c"
+          },
+          {
+            "index": "0x00000580",
+            "side": "0x00000001",
+            "serializedFileOffset": "0x0052bc68"
+          },
+          {
+            "index": "0x00000583",
+            "side": "0x00000001",
+            "serializedFileOffset": "0x0052bd7a"
+          },
+          {
+            "index": "0x00000585",
+            "side": "0x00000001",
+            "serializedFileOffset": "0x0052be30"
+          },
+          {
+            "index": "0x00000587",
+            "side": "0x00000001",
+            "serializedFileOffset": "0x0052bee4"
+          },
+          {
+            "index": "0x00000589",
+            "side": "0x00000001",
+            "serializedFileOffset": "0x0052bf98"
+          },
+          {
+            "index": "0x0000058d",
+            "side": "0x00000001",
+            "serializedFileOffset": "0x0052c104"
+          },
+          {
+            "index": "0x0000058e",
+            "side": "0x00000000",
+            "serializedFileOffset": "0x0052c160"
+          },
+          {
+            "index": "0x00000592",
+            "side": "0x00000001",
+            "serializedFileOffset": "0x0052c2cc"
+          },
+          {
+            "index": "0x00000593",
+            "side": "0x00000000",
+            "serializedFileOffset": "0x0052c327"
+          }
+        ]
+      }
+    },
+    "20_21": {
+      "mapSha256": "e123be27672ce30235829fc09a3da0aa381e7be14add0fe30ce15f1dd4379f93",
+      "model": "20_21.Model327",
+      "modelExport": "0x0000059c",
+      "atCapturedEye": {
+        "zoneNumber": "0x00000001",
+        "iLeaf": "0x00000455",
+        "zoneTableExportIndex": "0x00000011",
+        "zoneRecordFileOffset": "0x00224991",
+        "resolvedActor": "20_21.ZoneInfo40",
+        "resolvedExportIndex": "0x00000011",
+        "tests": [
+          {
+            "index": "0x00000000",
+            "side": "0x00000001",
+            "serializedFileOffset": "0x001668f1"
+          },
+          {
+            "index": "0x00000004",
+            "side": "0x00000000",
+            "serializedFileOffset": "0x00166a55"
+          },
+          {
+            "index": "0x0000045e",
+            "side": "0x00000001",
+            "serializedFileOffset": "0x0017f6a6"
+          },
+          {
+            "index": "0x0000045f",
+            "side": "0x00000000",
+            "serializedFileOffset": "0x0017f703"
+          },
+          {
+            "index": "0x00000525",
+            "side": "0x00000001",
+            "serializedFileOffset": "0x00183d59"
+          },
+          {
+            "index": "0x00000528",
+            "side": "0x00000001",
+            "serializedFileOffset": "0x00183e67"
+          },
+          {
+            "index": "0x00000529",
+            "side": "0x00000001",
+            "serializedFileOffset": "0x00183ec3"
+          },
+          {
+            "index": "0x0000052a",
+            "side": "0x00000001",
+            "serializedFileOffset": "0x00183f1f"
+          },
+          {
+            "index": "0x0000052b",
+            "side": "0x00000001",
+            "serializedFileOffset": "0x00183f7a"
+          },
+          {
+            "index": "0x0000052c",
+            "side": "0x00000001",
+            "serializedFileOffset": "0x00183fd6"
+          }
+        ]
+      }
+    }
+  }
+}

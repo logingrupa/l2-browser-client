@@ -7,7 +7,8 @@ import { createCameraEnvironmentEvaluator, type CameraEnvironment, type CameraEn
 import { createCameraFogTransition, type CameraFogTransitionInspection } from "./cameraFogTransition";
 import type { FogReferencePawn } from "./fogReferencePawn";
 import { collisionCellContextFor } from "./movement/collisionCellContext";
-import { buildViewFogScene, type ViewClearColour, type ViewFogListedActor, type ViewFogScene, type ViewFogTileRegistration } from "./viewFogScene";
+import { buildViewFogScene, viewFogTileViewAt, type ViewClearColour, type ViewFogListedActor, type ViewFogScene, type ViewFogTileRegistration } from "./viewFogScene";
+import { createViewLevelOwnership, type ViewLevelInspection } from "./viewLevelOwnership";
 import { createViewPhysicsVolumeSelection, selectViewPhysicsVolume, type ViewPhysicsVolume } from "./viewPhysicsVolumes";
 import type { MutableDistanceFogTuple } from "./viewVolumeFog";
 import type { RunningWorldTimeOfDay } from "./worldTimeOfDay";
@@ -31,6 +32,7 @@ interface ViewVolumeFogInspection {
 export interface SceneViewFogInspection {
   readonly viewTileId: string | null;
   readonly registeredTileIds: readonly string[];
+  readonly levels: ViewLevelInspection;
   readonly fogInfoOrder: readonly ViewFogListedActor[];
   readonly settings: ViewFogSettings;
   readonly fogRevision: number;
@@ -83,10 +85,11 @@ export function createSceneViewFog(scene: Scene, timeOfDay: RunningWorldTimeOfDa
   const collisionContext = collisionCellContextFor(scene);
   const tiles: ViewFogTileRegistration[] = [];
   const fogListeners = new Set<(fog: FogState) => void>(), clearListeners = new Set<(clearColour: ViewClearColour) => void>();
+  const levels = createViewLevelOwnership();
   let viewScene: ViewFogScene = buildViewFogScene(tiles), frameObserver: Observer<Scene> | null = null, fogRevision = 0, disposed = false;
   const referencePawnSourcePosition: MutableSourcePosition = { x: 0, y: 0, z: 0 }, cameraSourcePosition: MutableSourcePosition = { x: 0, y: 0, z: 0 };
   const frameSources: MutableFrameSources = { hour: 0, referencePawnSourcePosition: null, hazeColour: () => timeOfDay.hazeColour(), deltaSeconds: 0,
-    rootVolume: createViewPhysicsVolumeSelection() };
+    rootVolume: createViewPhysicsVolumeSelection(), levels };
   const cameraQueryPoint = (): MutableSourcePosition | null => {
     const camera = scene.activeCamera;
     if (!camera) return null;
@@ -95,6 +98,10 @@ export function createSceneViewFog(scene: Scene, timeOfDay: RunningWorldTimeOfDa
     cameraSourcePosition.y = Math.fround(cameraSourcePosition.y);
     cameraSourcePosition.z = Math.fround(cameraSourcePosition.z);
     return cameraSourcePosition;
+  };
+  const rebuildViewScene = () => {
+    viewScene = buildViewFogScene(tiles);
+    levels.seed(viewScene.viewTileId);
   };
   const volumeInspection = (): ViewVolumeFogInspection => {
     const selected = evaluator.environment.rootVolume, previous = volumeHistory.previous;
@@ -105,24 +112,27 @@ export function createSceneViewFog(scene: Scene, timeOfDay: RunningWorldTimeOfDa
     registerTile(tile) {
       if (disposed) throw new Error("The scene view fog is disposed.");
       tiles.push(tile);
-      viewScene = buildViewFogScene(tiles);
+      rebuildViewScene();
       frameObserver ??= scene.onBeforeRenderObservable.add(() => viewFog.advance(Math.fround(scene.getEngine().getDeltaTime() / millisecondsPerSecond)));
       let registered = true;
       return () => {
         if (!registered) return;
         registered = false;
         tiles.splice(tiles.indexOf(tile), 1);
-        viewScene = buildViewFogScene(tiles);
+        rebuildViewScene();
         if (tiles.length === 0 && frameObserver !== null) { scene.onBeforeRenderObservable.remove(frameObserver); frameObserver = null; }
       };
     },
     advance(deltaSeconds) {
       const environment = evaluator.environment, priorFog = environment.fog, priorClear = environment.clearColour;
       const pawn = referencePawn.position();
-      frameSources.referencePawnSourcePosition = pawn === null ? null : writeWorldPositionAsSource(pawn, referencePawnSourcePosition);
+      const pawnSource = pawn === null ? null : writeWorldPositionAsSource(pawn, referencePawnSourcePosition), camera = cameraQueryPoint();
+      frameSources.referencePawnSourcePosition = pawnSource;
       frameSources.hour = timeOfDay.manager.hour();
       frameSources.deltaSeconds = deltaSeconds;
-      selectViewPhysicsVolume(viewScene.physicsVolumes, collisionContext, cameraQueryPoint(), frameSources.rootVolume);
+      levels.advance(camera, pawnSource, viewScene.registeredTileIdSet);
+      const rootView = viewFogTileViewAt(viewScene, levels.controllerLevelTileId);
+      selectViewPhysicsVolume(rootView?.physicsVolumes ?? null, collisionContext, camera, frameSources.rootVolume);
       evaluator.advance(viewScene, frameSources);
       if (environment.fog !== priorFog) { fogRevision += 1; for (const listener of fogListeners) listener(environment.fog); }
       if (environment.clearColour !== priorClear) for (const listener of clearListeners) listener(environment.clearColour);
@@ -138,7 +148,8 @@ export function createSceneViewFog(scene: Scene, timeOfDay: RunningWorldTimeOfDa
       listener(evaluator.environment.clearColour);
       return () => { clearListeners.delete(listener); };
     },
-    inspection: () => ({ viewTileId: viewScene.viewTileId, registeredTileIds: viewScene.registeredTileIds, fogInfoOrder: viewScene.listOrder, settings, fogRevision,
+    inspection: () => ({ viewTileId: viewScene.viewTileId, registeredTileIds: viewScene.registeredTileIds, levels: levels.inspection(),
+      fogInfoOrder: viewScene.fogInfoListFor(levels.controllerLevelTileId).listOrder, settings, fogRevision,
       cameraEnvironment: inspectionCopy(evaluator.environment), fogTransition: transition.inspection(), volume: volumeInspection() }),
     dispose() {
       if (disposed) return;

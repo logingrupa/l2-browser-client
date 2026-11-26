@@ -38,16 +38,27 @@ export interface ViewFogListedActor {
   readonly exportIndex: number;
 }
 
-export interface ViewFogScene {
-  readonly viewTileId: string | null;
-  readonly registeredTileIds: readonly string[];
+export interface ViewFogTileView {
+  readonly tileId: string;
   readonly visibility: TileLightingVisibility | null;
   readonly zonesByIndex: ReadonlyMap<number, ViewFogZone>;
+  readonly physicsVolumes: ViewTilePhysicsVolumes;
+}
+
+export interface ViewFogInfoList {
   readonly localList: LocalFogListEvaluator;
   readonly listOrder: readonly ViewFogListedActor[];
   readonly unresolvedFogInfoReasons: readonly string[];
   readonly firstUnresolvedFogInfo: RetainedFogInfoList | null;
-  readonly physicsVolumes: ViewTilePhysicsVolumes | null;
+  readonly residentLevelOrderUnproven: boolean;
+}
+
+export interface ViewFogScene {
+  readonly viewTileId: string | null;
+  readonly registeredTileIds: readonly string[];
+  readonly registeredTileIdSet: ReadonlySet<string>;
+  readonly tileViews: ReadonlyMap<string, ViewFogTileView>;
+  fogInfoListFor(controllerLevelTileId: string | null): ViewFogInfoList;
 }
 
 export const zoneTupleUnstagedReasonPrefix = "fog-zone-distance-fog-tuple-unstaged:";
@@ -93,23 +104,39 @@ function viewFogZoneOf(zone: TileLightingZone): ViewFogZone {
   return built;
 }
 
-type TickedFogInfo = DecodedFogInfo & { readonly levelActorSlot: number };
+const viewFogTileViewsByRegistration = new WeakMap<ViewFogTileRegistration, ViewFogTileView>();
 
-function ticksInLevelRole(tickFlags: FogInfoTickFlags, role: ViewFogTileRole): boolean {
-  return !tickFlags.isStatic && !tickFlags.deleteMe && (role !== "view-tile" || tickFlags.needTick);
+function viewFogTileViewOf(tile: ViewFogTileRegistration): ViewFogTileView {
+  const known = viewFogTileViewsByRegistration.get(tile);
+  if (known !== undefined) return known;
+  const built: ViewFogTileView = { tileId: tile.tileId, visibility: tile.visibility,
+    zonesByIndex: new Map(tile.records.zones.map(zone => [zone.zoneIndex, viewFogZoneOf(zone)])),
+    physicsVolumes: viewTilePhysicsVolumesOf(tile.tileId, tile.records.physicsVolumes) };
+  viewFogTileViewsByRegistration.set(tile, built);
+  return built;
 }
 
-function tickedFogInfosInLevelActorSlotOrder(fogInfos: readonly DecodedFogInfo[], role: ViewFogTileRole): TickedFogInfo[] {
-  return fogInfos.filter((fogInfo): fogInfo is TickedFogInfo => fogInfo.levelActorSlot !== null && (fogInfo.tickFlags === null || ticksInLevelRole(fogInfo.tickFlags, role)))
+type TickedFogInfo = DecodedFogInfo & { readonly levelActorSlot: number };
+
+function ticksInLevel(tickFlags: FogInfoTickFlags, isControllerLevel: boolean): boolean {
+  return !tickFlags.isStatic && !tickFlags.deleteMe && (!isControllerLevel || tickFlags.needTick);
+}
+
+function tickedFogInfosInLevelActorSlotOrder(fogInfos: readonly DecodedFogInfo[], isControllerLevel: boolean): TickedFogInfo[] {
+  return fogInfos.filter((fogInfo): fogInfo is TickedFogInfo => fogInfo.levelActorSlot !== null
+    && (fogInfo.tickFlags === null || ticksInLevel(fogInfo.tickFlags, isControllerLevel)))
     .sort((first, second) => first.levelActorSlot - second.levelActorSlot);
 }
 
-export function buildViewFogScene(tiles: readonly ViewFogTileRegistration[]): ViewFogScene {
-  const viewTile = tiles.find(tile => tile.role === "view-tile") ?? null;
-  const tickOrder = viewTile === null ? tiles : [viewTile, ...tiles.filter(tile => tile !== viewTile)];
+function buildViewFogInfoList(tiles: readonly ViewFogTileRegistration[], controllerLevelTileId: string | null): ViewFogInfoList {
+  const controllerTile = tiles.find(tile => tile.tileId === controllerLevelTileId);
+  const tickOrder = controllerTile === undefined ? tiles : [controllerTile, ...tiles.filter(tile => tile !== controllerTile)];
   const listed = new Set<L2FogInfoRecord>(), resolved: L2FogInfoRecord[] = [], listOrder: ViewFogListedActor[] = [], unresolvedFogInfoReasons: string[] = [];
+  let tilesWithTickingFogInfo = 0;
   for (const tile of tickOrder) {
-    for (const fogInfo of tickedFogInfosInLevelActorSlotOrder(tile.records.fogInfos, tile.role)) {
+    const ticked = tickedFogInfosInLevelActorSlotOrder(tile.records.fogInfos, tile === controllerTile);
+    if (ticked.length > 0) tilesWithTickingFogInfo += 1;
+    for (const fogInfo of ticked) {
       const record = fogInfo.record;
       if (record === null) { if (fogInfo.unresolvedReason !== null) unresolvedFogInfoReasons.push(fogInfo.unresolvedReason); continue; }
       if (listed.has(record)) continue;
@@ -119,11 +146,29 @@ export function buildViewFogScene(tiles: readonly ViewFogTileRegistration[]): Vi
     }
   }
   const [firstUnresolvedReason] = unresolvedFogInfoReasons;
-  return {
-    viewTileId: viewTile?.tileId ?? null, registeredTileIds: tiles.map(tile => tile.tileId), visibility: viewTile?.visibility ?? null,
-    zonesByIndex: new Map((viewTile?.records.zones ?? []).map(zone => [zone.zoneIndex, viewFogZoneOf(zone)])),
-    localList: createLocalFogListEvaluator(resolved), listOrder, unresolvedFogInfoReasons,
+  return { localList: createLocalFogListEvaluator(resolved), listOrder, unresolvedFogInfoReasons,
     firstUnresolvedFogInfo: firstUnresolvedReason === undefined ? null : { status: "unresolved", reason: firstUnresolvedReason },
-    physicsVolumes: viewTile === null ? null : viewTilePhysicsVolumesOf(viewTile.tileId, viewTile.records.physicsVolumes),
+    residentLevelOrderUnproven: tilesWithTickingFogInfo > 1 };
+}
+
+export function viewFogTileViewAt(scene: ViewFogScene, tileId: string | null): ViewFogTileView | null {
+  return tileId === null ? null : scene.tileViews.get(tileId) ?? null;
+}
+
+export function buildViewFogScene(tiles: readonly ViewFogTileRegistration[]): ViewFogScene {
+  const registered = [...tiles];
+  const fogInfoLists = new Map<string | null, ViewFogInfoList>();
+  return {
+    viewTileId: registered.find(tile => tile.role === "view-tile")?.tileId ?? null,
+    registeredTileIds: registered.map(tile => tile.tileId),
+    registeredTileIdSet: new Set(registered.map(tile => tile.tileId)),
+    tileViews: new Map(registered.map(tile => [tile.tileId, viewFogTileViewOf(tile)])),
+    fogInfoListFor(controllerLevelTileId) {
+      const known = fogInfoLists.get(controllerLevelTileId);
+      if (known !== undefined) return known;
+      const built = buildViewFogInfoList(registered, controllerLevelTileId);
+      fogInfoLists.set(controllerLevelTileId, built);
+      return built;
+    },
   };
 }

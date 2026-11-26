@@ -99,7 +99,7 @@ export function planWorldResidency(chunks: readonly WorldResidencyChunk[], focus
   };
 }
 
-const tileGridPart = (index: number) => String(index).padStart(2, "0");
+export const tileIdOfGrid = (column: number, row: number) => `${String(column).padStart(2, "0")}_${String(row).padStart(2, "0")}`;
 
 export function neighbouringTileIds(tileId: string): readonly string[] {
   const match = tileIdPattern.exec(tileId);
@@ -110,7 +110,7 @@ export function neighbouringTileIds(tileId: string): readonly string[] {
     for (const rowStep of [-1, 0, 1]) {
       const neighbourColumn = column + columnStep, neighbourRow = row + rowStep;
       if ((columnStep === 0 && rowStep === 0) || neighbourColumn < 0 || neighbourRow < 0 || neighbourColumn > lastTileGridIndex || neighbourRow > lastTileGridIndex) continue;
-      neighbours.push(`${tileGridPart(neighbourColumn)}_${tileGridPart(neighbourRow)}`);
+      neighbours.push(tileIdOfGrid(neighbourColumn, neighbourRow));
     }
   }
   return neighbours.sort(compareCellIds);

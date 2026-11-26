@@ -9,6 +9,7 @@ import { buildViewFogScene } from "../../src/scene/world/viewFogScene";
 import { createViewPhysicsVolumeSelection } from "../../src/scene/world/viewPhysicsVolumes";
 import { readDayNightLoadedTables } from "../support/dayNightFixtures";
 import { emptyPartitionNodes } from "../support/emptyPartitionNodes";
+import { heldViewLevels } from "../support/heldViewLevels";
 import { convertedEnvironmentFogRanges, decodedFogWorkedCaseRecords, fogWorkedCaseTileRecords, frameInZone, zoneIndexOfActor } from "../support/fogWorkedCaseFixture";
 import { shippedWaterVolumeFogTuple } from "../support/worldTimeOfDayFixture";
 
@@ -24,7 +25,7 @@ function settledEnvironmentOf(records: TileLightingRecords = decodedFogWorkedCas
   const evaluator = createCameraEnvironmentEvaluator(createCameraFogTransition(preset, 1), { preset, fogInfoRangeSlot: preset.slot, entryMapMode: 0, viewportFogFlag: true, waterVolumeFog: shippedWaterVolumeFogTuple });
   const scene = buildViewFogScene([{ tileId: "15_22", role: "view-tile", records,
     visibility: { frame: () => frameInZone(zoneInfo0), partitionNodes: emptyPartitionNodes, nodeRangeVisible: () => true, nodeRangeListed: () => true } }]);
-  const frame = { hour: rm1Hour, referencePawnSourcePosition: null, hazeColour: () => haze, deltaSeconds: 1, rootVolume: createViewPhysicsVolumeSelection() };
+  const frame = { hour: rm1Hour, referencePawnSourcePosition: null, hazeColour: () => haze, deltaSeconds: 1, rootVolume: createViewPhysicsVolumeSelection(), levels: heldViewLevels("15_22") };
   evaluator.advance(scene, frame);
   return evaluator.advance(scene, frame);
 }

@@ -73,22 +73,24 @@ describe("one scene view fog per scene", () => {
       "live-20_20.json": "85134520eaa7b73af9a0673664a67f19e8b5c2ed2a6d7f703803686ac6e12c5e" });
   });
 
-  it("drives every registered tile from one manager and takes the camera zone of the view tile even when a resident tile registers first", () => {
+  it("drives every registered tile from one manager and seeds both held levels from the view tile even when a resident tile registers first", () => {
     const { viewFog } = viewFogOn();
     viewFog.registerTile(tileIn("20_20", recordsWithoutFogInfos, () => 2, "resident-tile"));
     const unregisterView = viewFog.registerTile(tileIn("20_21", recordsWithoutFogInfos, () => 1));
     viewFog.advance(1);
-    expect(viewFog.inspection()).toMatchObject({ viewTileId: "20_21", registeredTileIds: ["20_20", "20_21"], cameraEnvironment: { cameraZone: 1, fog: { source: "camera-zone" } } });
-    expect(viewFog.environment().gaps).toContain(cameraEnvironmentGaps.viewZoneCurrentLevelUnported);
+    expect(viewFog.inspection()).toMatchObject({ viewTileId: "20_21", registeredTileIds: ["20_20", "20_21"],
+      levels: { controllerLevelTileId: "20_21", pawnLevelTileId: "20_21", dryFogOverrideTrigger: "unported", dryFogOverrideLatched: false },
+      cameraEnvironment: { rootLevelTileId: "20_21", cameraZone: 1, dryFogLevelTileId: "20_21", dryFogZone: 1, fog: { source: "camera-zone" } } });
+    expect(viewFog.environment().gaps).toEqual([]);
     expect(viewFog.inspection().fogTransition.state).toMatchObject({ targetStart: 100, targetEnd: 20000, start: 100, end: 20000, remaining: 0 });
     unregisterView();
     viewFog.advance(1);
-    expect(viewFog.inspection()).toMatchObject({ viewTileId: null, registeredTileIds: ["20_20"], cameraEnvironment: { cameraZone: -1 } });
-    expect(viewFog.environment().gaps).toContain(cameraEnvironmentGaps.cameraZoneUnknown);
-    expect(viewFog.environment().gaps).not.toContain(cameraEnvironmentGaps.viewZoneCurrentLevelUnported);
+    expect(viewFog.inspection()).toMatchObject({ viewTileId: null, registeredTileIds: ["20_20"], levels: { controllerLevelTileId: null, pawnLevelTileId: null },
+      cameraEnvironment: { rootLevelTileId: null, cameraZone: -1, dryFogLevelTileId: null } });
+    expect(viewFog.environment().gaps).toEqual([cameraEnvironmentGaps.cameraZoneUnknown]);
   });
 
-  it("lists the view tile's L2FogInfo actors first, then each other tile's in registration order, each record once (DB-25 Q6)", () => {
+  it("lists the controller level tile's L2FogInfo actors first, then each other tile's in registration order, each record once (DB-25 Q6)", () => {
     const viewLevel = decodedFogWorkedCaseRecords(fogWorkedCaseTileRecords("20_21"));
     const [first, second, third] = viewLevel.fogInfos;
     const otherLevel = { ...recordsWithoutFogInfos, fogInfos: [first!, second!, third!].map(fogInfo => ({ ...fogInfo, record: { ...fogInfo.record!, exportIndex: fogInfo.exportIndex + 1 } })) };

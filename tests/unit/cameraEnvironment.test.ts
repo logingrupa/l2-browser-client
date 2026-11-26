@@ -13,6 +13,7 @@ import {
   createViewPhysicsVolumeSelection, viewPhysicsVolumeGaps, viewTilePhysicsVolumesOf, type ViewPhysicsVolume, type ViewPhysicsVolumeSelection,
 } from "../../src/scene/world/viewPhysicsVolumes";
 import { emptyPartitionNodes } from "../support/emptyPartitionNodes";
+import { heldViewLevels } from "../support/heldViewLevels";
 import { fogWorkedCaseLevelActorSlot, frameInZone } from "../support/fogWorkedCaseFixture";
 import { fieldRecord, tileLightingArrays, tileLightingModel, tileLightingPayload, tileLightingRecordsDocument } from "../support/tileLightingFixture";
 import { shippedSkyBindings, shippedWaterVolumeFogTuple } from "../support/worldTimeOfDayFixture";
@@ -43,7 +44,8 @@ function transitionEvaluatorOn(tileRecords: TileLightingRecords, frame: TileVisi
   const scene = buildViewFogScene([{ tileId: "20_21", role: "view-tile", records: tileRecords,
     visibility: { frame: () => frame, partitionNodes: emptyPartitionNodes, nodeRangeVisible: () => true, nodeRangeListed: () => true } }]);
   const advance = (change: Partial<CameraEnvironmentFrameSources> = {}) => evaluator.advance(scene, { hour: 12, referencePawnSourcePosition: pawnOutsideFogInfo,
-    hazeColour: () => ({ status: "resolved", value: hazeBytes }), deltaSeconds: 1, rootVolume: createViewPhysicsVolumeSelection(), ...change });
+    hazeColour: () => ({ status: "resolved", value: hazeBytes }), deltaSeconds: 1, rootVolume: createViewPhysicsVolumeSelection(), levels: heldViewLevels("20_21"),
+    ...change });
   return { transition, evaluator, advance };
 }
 
@@ -93,7 +95,7 @@ describe("camera environment evaluator", () => {
     const scene = buildViewFogScene([{ tileId: "20_21", role: "view-tile", records: clearRecords,
       visibility: { frame: () => frameInZone(1), partitionNodes: emptyPartitionNodes, nodeRangeVisible: () => true, nodeRangeListed: () => true } }]);
     const withoutShowFlag = noFlagEvaluator.advance(scene, { hour: 12, referencePawnSourcePosition: pawnOutsideFogInfo, hazeColour: () => ({ status: "resolved", value: hazeBytes }),
-      deltaSeconds: 1, rootVolume: createViewPhysicsVolumeSelection() });
+      deltaSeconds: 1, rootVolume: createViewPhysicsVolumeSelection(), levels: heldViewLevels("20_21") });
     expect(withoutShowFlag.fog).toBe(FOG_ZONE_WITHOUT_FOG);
     expect(withoutShowFlag.clearColour).toEqual({ status: "zone-fog-colour", zoneIndex: 1, rgbBytes: [95, 112, 116] });
     expect(evaluatorOn(clearRecords, frameInZone(2))().clearColour).toEqual({ status: "unresolved", reason: viewClearWithoutFogColourReason });

@@ -1,0 +1,7936 @@
+{
+  "question": "DB-27 Q2",
+  "scope": "Exact tile-index derivation for ULevel::GetCurrentSWLevel (0x105ca3f0) -> UGameEngine::GetSWMapXY (0x10588890 / 0x105887b0) -> SWLevelTable::Get (0x10598d90) on global 100x100 ULevel* table (0x10c59710), x87 precision/rounding and _ftol2 (0x107a6660) truncations under normal runtime CW 0x027f and alternate CWs, unloaded/outside fallbacks and asserts, and direct comparison on both X and Y axes with ATerrainInfo::PostLoad (0x1072e2f2).",
+  "answer": "ULevel::GetCurrentSWLevel (0x105ca3f0, export thunk 0x10304548) passes raw FVector bits to UGameEngine::GetSWMapXY(FVector,int&,int&) (0x10588890), which ignores Z, pre-truncates float32 Y then X toward zero via _ftol2 (0x107a6660), and calls UGameEngine::GetSWMapXY(int,int,int&,int&) (0x105887b0). There x87 evaluates tileX = _ftol2((double(xi) + 360448.0) * 2^-15 + 9.0) and tileY = _ftol2((double(yi) + 294912.0) * 2^-15 + 9.0) using exact binary64 constants at 0x108b2ee8 (360448.0), 0x10898798 (2^-15), 0x108a3588 (9.0), and 0x108b5740 (294912.0). SWLevelTable::Get (0x10598d90) does an O(1) direct lookup (no scan or tie-break): signed bounds check x in [0, 99] then y in [0, 99] (else Core.dll appFailAssert UnGame.h:893/894), then reads *(ULevel**)(0x10c59710 + (x * 100 + y) * 4). If the slot is NULL or *(int*)(slot + 0x11d0) == 0 or *(int*)(slot + 0x11d4) == 0, GetCurrentSWLevel returns `this` (esi), never NULL. ATerrainInfo::PostLoad (0x1072e2f2..0x1072e335) uses the exact same four constants, x87 op order, and _ftol2 (writing +0x220c and +0x2210), EXCEPT it loads float32 Location.X (+0x1bc) and Location.Y (+0x1c0) directly via fld dword with NO pre-truncation to int32. Under normal runtime CW 0x027f (53-bit RN-even), both paths agree on all positive seams including 20_20/20_21 shared Y=98304.0 (0x47c00000) and east X=32768.0 (0x47000000), but diverge across the 1-unit negative-side strip (-1.0, -3*2^-35] at every seam <= 0 including 20_20's west edge X=0.0 and Y=0.0: GetCurrentSWLevel truncates (-1.0, 0.0) to int 0 (tileX=20 / tileY=18) and only flips at -1.0 (0xbf800000), whereas PostLoad flips at -3*2^-35 (0xaec00000) because (-3*2^-35, -2^-35) fadd-rounds to 360448-2^-34 whose fadd 9.0 step hits exact 53-bit tie 20-2^-49 and rounds back up to 20.0. Additionally, because the final _ftol2 truncates toward zero, tile index 0 is double-wide on both axes (xi in [-688127, -622593], yi in [-622591, -557057]).",
+  "method": "Read-only binary byte verification and native x86 Unicorn execution of pinned Engine.dll (4dd2f63c) code bytes across 6 x87 control words (0x027f, 0x037f, 0x007f, 0x067f, 0x0a7f, 0x0e7f) and both _ftol2 CPU dispatch paths (DAT_11d8b2ec = 0 and 1), 100% cross-checked against an independent exact-rational IEEE-754/x87 simulator. No client process launched, no shared services or client files modified.",
+  "sources": [
+    {
+      "relativePath": "system/Engine.dll",
+      "sha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+      "sizeBytes": 30704468,
+      "imageBase": "0x10300000"
+    }
+  ],
+  "formulas": {
+    "getCurrentSWLevel": {
+      "entryVa": "0x105ca3f0",
+      "exportThunkVa": "0x10304548",
+      "fvectorCopy": "raw 12-byte dword copy (X, Y, Z); Z unused by GetSWMapXY",
+      "truncation1": "xi = _ftol2(float32(Pos.X)); yi = _ftol2(float32(Pos.Y)) -- truncates toward zero before offset",
+      "x87Evaluation": {
+        "tileX": "_ftol2((double(xi) + 360448.0) * 2^-15 + 9.0) = _ftol2((xi + 360448) / 32768 + 9)",
+        "tileY": "_ftol2((double(yi) + 294912.0) * 2^-15 + 9.0) = _ftol2((yi + 294912) / 32768 + 9)",
+        "exactIn53And64Bit": true,
+        "note": "Since xi, yi are 32-bit ints, xi + 360448 fits in 33 bits, * 2^-15 is exact exponent shift, + 9.0 fits in <=33 bits; exact in both PC=53 (0x027f) and PC=64 (0x037f)."
+      },
+      "tableLookup": {
+        "tableVa": "0x10c59710",
+        "boundsCheckOrder": [
+          "1. signed x < 0 || x >= 100 -> Core.dll!appFailAssert(\"x >= 0 && x < MAX_X\", UnGame.h, 893 [0x37d])",
+          "2. signed y < 0 || y >= 100 -> Core.dll!appFailAssert(\"y >= 0 && y < MAX_Y\", UnGame.h, 894 [0x37e])"
+        ],
+        "scanOrTieBreak": "none (direct O(1) 2D index, row-major in X)",
+        "slotAddress": "0x10c59710 + (tileX * 100 + tileY) * 4"
+      },
+      "fallbackGate": {
+        "conditionsReturningThis": [
+          "slot == NULL (0x105ca433: test eax, eax; je 0x105ca449)",
+          "*(int*)(slot + 0x11d0) == 0 (0x105ca437: not finished EndLoadSWLevel / LoadMap / FinishLoadSWMap)",
+          "*(int*)(slot + 0x11d4) == 0 (0x105ca440: not added via AddSWLevel / LoadMap / FinishLoadSWMap)"
+        ],
+        "fallbackValue": "this (incoming ULevel* in esi), never NULL"
+      }
+    },
+    "terrainInfoPostLoad": {
+      "startVa": "0x1072e2f2",
+      "endVa": "0x1072e336",
+      "inputs": {
+        "x": "float32 *(ebx + 0x1bc) (ATerrainInfo::Location.X)",
+        "y": "float32 *(ebx + 0x1c0) (ATerrainInfo::Location.Y)"
+      },
+      "outputs": {
+        "tileX": "int32 *(ebx + 0x220c)",
+        "tileY": "int32 *(ebx + 0x2210)"
+      },
+      "x87Evaluation": {
+        "tileX": "_ftol2((float32(Location.X) + 360448.0) * 2^-15 + 9.0)",
+        "tileY": "_ftol2((float32(Location.Y) + 294912.0) * 2^-15 + 9.0)"
+      },
+      "differencesVsGetCurrentSWLevel": [
+        "No pre-truncation to int32 on either X or Y axis (direct fld dword instead of fld -> _ftol2 -> fild).",
+        "At positive seams (X > 0, Y > 0), agrees with GetCurrentSWLevel under normal runtime CW 0x027f (PC=53) and 0x037f (PC=64), but diverges under degraded 24-bit CW 0x007f (e.g. D3D without FPU_PRESERVE), where 32767.998046875 and 98303.9921875 round up to tile 21 in PostLoad while staying tile 20 in GetCurrentSWLevel.",
+        "At X=0.0, Y=0.0, and every negative seam S = -k*32768 (k >= 0), GetCurrentSWLevel shifts the seam by -1.0 world unit (all values in (S-1.0, S) truncate toward zero to S and stay in the upper tile), whereas PostLoad under CW 0x027f flips to the lower tile at -3*2^-35 (0xaec00000) for X=0.0 and Y=0.0 (values in (-3*2^-35, -2^-35) round down by 1 ULP in fadd offset, then tie-to-even round back up to 20.0 / 18.0 in fadd 9.0 when the exponent steps from 2^3 to 2^4).",
+        "Sub-53-bit perturbations near X=0.0 or Y=0.0 (e.g. -2^-35 and -2^-44) also expose the SSE2 _ftol2 (DAT_11d8b2ec=1) fstp qword rounding vs x87 fallback (DAT_11d8b2ec=0) under 64-bit CW 0x037f."
+      ]
+    },
+    "runtimeFpuPrecision": {
+      "normalRuntimeCwHex": "0x027f",
+      "normalRuntimeDescription": "53-bit double precision (PC=10b), round-to-nearest-even (RC=00b), all 6 x87 exceptions masked (0x3f), matching DB-6 findings (CRT startup sets 53-bit precision; normal D3D device creation uses D3DCREATE_FPU_PRESERVE).",
+      "ftol2Sse2FlagVa": "0x11d8b2ec",
+      "ftol2Behavior": "Always truncates toward zero on both SSE2 (fstp qword + cvttsd2si) and x87 fallback (fistp + remainder sign correction) paths; SSE2 path rounds 80-bit ST0 to binary64 via current x87 RC before truncation."
+    },
+    "tileWorldBounds": {
+      "20_20": {
+        "nominalX": [
+          0.0,
+          32768.0
+        ],
+        "nominalY": [
+          65536.0,
+          98304.0
+        ],
+        "actualGetCurrentSWLevelX": "(-1.0, 32768.0) in float32, i.e. [0xbf7fffff (-0.9999999403953552) .. 0x46ffffff (32767.998046875)]",
+        "actualGetCurrentSWLevelY": "[65536.0, 98304.0) in float32, i.e. [0x47800000 .. 0x47bfffff (98303.9921875)]"
+      },
+      "20_21": {
+        "nominalX": [
+          0.0,
+          32768.0
+        ],
+        "nominalY": [
+          98304.0,
+          131072.0
+        ],
+        "actualGetCurrentSWLevelX": "(-1.0, 32768.0) in float32, i.e. [0xbf7fffff (-0.9999999403953552) .. 0x46ffffff (32767.998046875)]",
+        "actualGetCurrentSWLevelY": "[98304.0, 131072.0) in float32, i.e. [0x47c00000 .. 0x47ffffff (131071.9921875)]"
+      },
+      "validTableRangeGetCurrentSWLevel": {
+        "tileX0To99Int": [
+          -688127,
+          2621439
+        ],
+        "tileY0To99Int": [
+          -622591,
+          2686975
+        ],
+        "tileXAssertThresholds": {
+          "below0": -688128,
+          "atOrAbove100": 2621440
+        },
+        "tileYAssertThresholds": {
+          "below0": -622592,
+          "atOrAbove100": 2686976
+        },
+        "doubleWideTile0": {
+          "tileXInt": [
+            -688127,
+            -622593
+          ],
+          "tileYInt": [
+            -622591,
+            -557057
+          ]
+        }
+      }
+    }
+  },
+  "binaryPins": {
+    "exports": {
+      "?GetCurrentSWLevel@ULevel@@QAEPAV1@ABVFVector@@@Z": {
+        "ordinal": 4536,
+        "va": "0x10304548"
+      },
+      "?GetSWMapXY@UGameEngine@@QAEXHHAAH0@Z": {
+        "ordinal": 5054,
+        "va": "0x1030df17"
+      },
+      "?GetSWMapXY@UGameEngine@@QAEXVFVector@@AAH1@Z": {
+        "ordinal": 5055,
+        "va": "0x10301efb"
+      }
+    },
+    "iatAppFailAssert": {
+      "va": "0x11d8d6ac",
+      "rva": "0x01a8d6ac",
+      "symbol": "core.dll!?appFailAssert@@YAXPBD0H@Z"
+    },
+    "globalSwTable": {
+      "va": "0x10c59710",
+      "rva": "0x00959710",
+      "fileOffset": "0x00958b10",
+      "dimensions": [
+        100,
+        100
+      ],
+      "elementBytes": 4,
+      "totalSlots": 10000,
+      "totalBytes": 40000,
+      "fileImageAllZero": true,
+      "addressFormula": "0x10c59710 + (tileX * 100 + tileY) * 4",
+      "keySlots": {
+        "19_20": {
+          "tileX": 19,
+          "tileY": 20,
+          "index": 1920,
+          "byteOffsetHex": "0x1e00",
+          "va": "0x10c5b510"
+        },
+        "20_19": {
+          "tileX": 20,
+          "tileY": 19,
+          "index": 2019,
+          "byteOffsetHex": "0x1f8c",
+          "va": "0x10c5b69c"
+        },
+        "20_20": {
+          "tileX": 20,
+          "tileY": 20,
+          "index": 2020,
+          "byteOffsetHex": "0x1f90",
+          "va": "0x10c5b6a0"
+        },
+        "20_21": {
+          "tileX": 20,
+          "tileY": 21,
+          "index": 2021,
+          "byteOffsetHex": "0x1f94",
+          "va": "0x10c5b6a4"
+        },
+        "20_22": {
+          "tileX": 20,
+          "tileY": 22,
+          "index": 2022,
+          "byteOffsetHex": "0x1f98",
+          "va": "0x10c5b6a8"
+        },
+        "21_20": {
+          "tileX": 21,
+          "tileY": 20,
+          "index": 2120,
+          "byteOffsetHex": "0x2120",
+          "va": "0x10c5b830"
+        },
+        "21_21": {
+          "tileX": 21,
+          "tileY": 21,
+          "index": 2121,
+          "byteOffsetHex": "0x2124",
+          "va": "0x10c5b834"
+        }
+      }
+    },
+    "globalSse2Flag": {
+      "va": "0x11d8b2ec",
+      "rva": "0x01a8b2ec",
+      "fileOffset": "0x01a8a6ec"
+    },
+    "constants": [
+      {
+        "name": "x_offset_360448",
+        "va": "0x108b2ee8",
+        "rva": "0x005b2ee8",
+        "fileOffset": "0x005b22e8",
+        "bytesHex": "0000000000001641",
+        "u64Hex": "0x4116000000000000",
+        "doubleValue": 360448.0,
+        "ieeeHexFloat": "0x1.6000000000000p+18",
+        "note": "11 * 32768"
+      },
+      {
+        "name": "scale_inv_32768",
+        "va": "0x10898798",
+        "rva": "0x00598798",
+        "fileOffset": "0x00597b98",
+        "bytesHex": "000000000000003f",
+        "u64Hex": "0x3f00000000000000",
+        "doubleValue": 3.0517578125e-05,
+        "ieeeHexFloat": "0x1.0000000000000p-15",
+        "note": "2^-15 = 1 / 32768"
+      },
+      {
+        "name": "tile_bias_9",
+        "va": "0x108a3588",
+        "rva": "0x005a3588",
+        "fileOffset": "0x005a2988",
+        "bytesHex": "0000000000002240",
+        "u64Hex": "0x4022000000000000",
+        "doubleValue": 9.0,
+        "ieeeHexFloat": "0x1.2000000000000p+3",
+        "note": "base tile index bias"
+      },
+      {
+        "name": "y_offset_294912",
+        "va": "0x108b5740",
+        "rva": "0x005b5740",
+        "fileOffset": "0x005b4b40",
+        "bytesHex": "0000000000001241",
+        "u64Hex": "0x4112000000000000",
+        "doubleValue": 294912.0,
+        "ieeeHexFloat": "0x1.2000000000000p+18",
+        "note": "9 * 32768"
+      }
+    ],
+    "assertStrings": [
+      {
+        "name": "x_bounds_expr",
+        "va": "0x108c56e0",
+        "fileOffset": "0x005c4ae0",
+        "text": "x >= 0 && x < MAX_X",
+        "bytesHex": "78203e3d20302026262078203c204d41585f5800"
+      },
+      {
+        "name": "y_bounds_expr",
+        "va": "0x108c56c8",
+        "fileOffset": "0x005c4ac8",
+        "text": "y >= 0 && y < MAX_Y",
+        "bytesHex": "79203e3d20302026262079203c204d41585f5900"
+      },
+      {
+        "name": "source_file",
+        "va": "0x108c56f8",
+        "fileOffset": "0x005c4af8",
+        "text": "d:\\work\\interlude\\2007_05_23\\warfare2110\\engine\\inc\\UnGame.h",
+        "bytesHex": "643a5c776f726b5c696e7465726c7564655c323030375f30355f32335c77617266617265323131305c656e67696e655c696e635c556e47616d652e6800"
+      }
+    ],
+    "codeBlocks": [
+      {
+        "label": "ULevel::GetCurrentSWLevel export thunk (ord 4536)",
+        "startVa": "0x10304548",
+        "endVa": "0x1030454d",
+        "rva": "0x00004548",
+        "fileOffset": "0x00003948",
+        "sizeBytes": 5,
+        "bytesHex": "e9a35e2c00",
+        "sha256": "b0e74035150a39e2a02b5c02f823fe68315827b9b6bf35b3116d8d68d6328d56",
+        "instructions": [
+          {
+            "va": "0x10304548",
+            "bytesHex": "e9a35e2c00",
+            "mnemonic": "jmp",
+            "opStr": "0x105ca3f0"
+          }
+        ]
+      },
+      {
+        "label": "ULevel::GetCurrentSWLevel body",
+        "startVa": "0x105ca3f0",
+        "endVa": "0x105ca450",
+        "rva": "0x002ca3f0",
+        "fileOffset": "0x002c97f0",
+        "sizeBytes": 96,
+        "bytesHex": "51568bf18d44240c508d4c2408518b4c24148b1183ec0c8bc489108b51048b49088950048948088b4e74e8dc7ad3ff8b54240c8b4424045250b91097c510e810afd4ff85c0741283b8d011000000740983b8d41100000075028bc65e59c20400",
+        "sha256": "b66eba75c89ad110de9d79d5a5da5a65e9b8981a37cccbeb8e00e1f495bf3d13",
+        "instructions": [
+          {
+            "va": "0x105ca3f0",
+            "bytesHex": "51",
+            "mnemonic": "push",
+            "opStr": "ecx"
+          },
+          {
+            "va": "0x105ca3f1",
+            "bytesHex": "56",
+            "mnemonic": "push",
+            "opStr": "esi"
+          },
+          {
+            "va": "0x105ca3f2",
+            "bytesHex": "8bf1",
+            "mnemonic": "mov",
+            "opStr": "esi, ecx"
+          },
+          {
+            "va": "0x105ca3f4",
+            "bytesHex": "8d44240c",
+            "mnemonic": "lea",
+            "opStr": "eax, [esp + 0xc]"
+          },
+          {
+            "va": "0x105ca3f8",
+            "bytesHex": "50",
+            "mnemonic": "push",
+            "opStr": "eax"
+          },
+          {
+            "va": "0x105ca3f9",
+            "bytesHex": "8d4c2408",
+            "mnemonic": "lea",
+            "opStr": "ecx, [esp + 8]"
+          },
+          {
+            "va": "0x105ca3fd",
+            "bytesHex": "51",
+            "mnemonic": "push",
+            "opStr": "ecx"
+          },
+          {
+            "va": "0x105ca3fe",
+            "bytesHex": "8b4c2414",
+            "mnemonic": "mov",
+            "opStr": "ecx, dword ptr [esp + 0x14]"
+          },
+          {
+            "va": "0x105ca402",
+            "bytesHex": "8b11",
+            "mnemonic": "mov",
+            "opStr": "edx, dword ptr [ecx]"
+          },
+          {
+            "va": "0x105ca404",
+            "bytesHex": "83ec0c",
+            "mnemonic": "sub",
+            "opStr": "esp, 0xc"
+          },
+          {
+            "va": "0x105ca407",
+            "bytesHex": "8bc4",
+            "mnemonic": "mov",
+            "opStr": "eax, esp"
+          },
+          {
+            "va": "0x105ca409",
+            "bytesHex": "8910",
+            "mnemonic": "mov",
+            "opStr": "dword ptr [eax], edx"
+          },
+          {
+            "va": "0x105ca40b",
+            "bytesHex": "8b5104",
+            "mnemonic": "mov",
+            "opStr": "edx, dword ptr [ecx + 4]"
+          },
+          {
+            "va": "0x105ca40e",
+            "bytesHex": "8b4908",
+            "mnemonic": "mov",
+            "opStr": "ecx, dword ptr [ecx + 8]"
+          },
+          {
+            "va": "0x105ca411",
+            "bytesHex": "895004",
+            "mnemonic": "mov",
+            "opStr": "dword ptr [eax + 4], edx"
+          },
+          {
+            "va": "0x105ca414",
+            "bytesHex": "894808",
+            "mnemonic": "mov",
+            "opStr": "dword ptr [eax + 8], ecx"
+          },
+          {
+            "va": "0x105ca417",
+            "bytesHex": "8b4e74",
+            "mnemonic": "mov",
+            "opStr": "ecx, dword ptr [esi + 0x74]"
+          },
+          {
+            "va": "0x105ca41a",
+            "bytesHex": "e8dc7ad3ff",
+            "mnemonic": "call",
+            "opStr": "0x10301efb"
+          },
+          {
+            "va": "0x105ca41f",
+            "bytesHex": "8b54240c",
+            "mnemonic": "mov",
+            "opStr": "edx, dword ptr [esp + 0xc]"
+          },
+          {
+            "va": "0x105ca423",
+            "bytesHex": "8b442404",
+            "mnemonic": "mov",
+            "opStr": "eax, dword ptr [esp + 4]"
+          },
+          {
+            "va": "0x105ca427",
+            "bytesHex": "52",
+            "mnemonic": "push",
+            "opStr": "edx"
+          },
+          {
+            "va": "0x105ca428",
+            "bytesHex": "50",
+            "mnemonic": "push",
+            "opStr": "eax"
+          },
+          {
+            "va": "0x105ca429",
+            "bytesHex": "b91097c510",
+            "mnemonic": "mov",
+            "opStr": "ecx, 0x10c59710"
+          },
+          {
+            "va": "0x105ca42e",
+            "bytesHex": "e810afd4ff",
+            "mnemonic": "call",
+            "opStr": "0x10315343"
+          },
+          {
+            "va": "0x105ca433",
+            "bytesHex": "85c0",
+            "mnemonic": "test",
+            "opStr": "eax, eax"
+          },
+          {
+            "va": "0x105ca435",
+            "bytesHex": "7412",
+            "mnemonic": "je",
+            "opStr": "0x105ca449"
+          },
+          {
+            "va": "0x105ca437",
+            "bytesHex": "83b8d011000000",
+            "mnemonic": "cmp",
+            "opStr": "dword ptr [eax + 0x11d0], 0"
+          },
+          {
+            "va": "0x105ca43e",
+            "bytesHex": "7409",
+            "mnemonic": "je",
+            "opStr": "0x105ca449"
+          },
+          {
+            "va": "0x105ca440",
+            "bytesHex": "83b8d411000000",
+            "mnemonic": "cmp",
+            "opStr": "dword ptr [eax + 0x11d4], 0"
+          },
+          {
+            "va": "0x105ca447",
+            "bytesHex": "7502",
+            "mnemonic": "jne",
+            "opStr": "0x105ca44b"
+          },
+          {
+            "va": "0x105ca449",
+            "bytesHex": "8bc6",
+            "mnemonic": "mov",
+            "opStr": "eax, esi"
+          },
+          {
+            "va": "0x105ca44b",
+            "bytesHex": "5e",
+            "mnemonic": "pop",
+            "opStr": "esi"
+          },
+          {
+            "va": "0x105ca44c",
+            "bytesHex": "59",
+            "mnemonic": "pop",
+            "opStr": "ecx"
+          },
+          {
+            "va": "0x105ca44d",
+            "bytesHex": "c20400",
+            "mnemonic": "ret",
+            "opStr": "4"
+          }
+        ]
+      },
+      {
+        "label": "UGameEngine::GetSWMapXY(FVector,int&,int&) export thunk (ord 5055)",
+        "startVa": "0x10301efb",
+        "endVa": "0x10301f00",
+        "rva": "0x00001efb",
+        "fileOffset": "0x000012fb",
+        "sizeBytes": 5,
+        "bytesHex": "e990692800",
+        "sha256": "bc741c808cfcfbf2cf5dffbc45027f14cb7cbe9e15f9349ea5e418c1e4d38007",
+        "instructions": [
+          {
+            "va": "0x10301efb",
+            "bytesHex": "e990692800",
+            "mnemonic": "jmp",
+            "opStr": "0x10588890"
+          }
+        ]
+      },
+      {
+        "label": "UGameEngine::GetSWMapXY(FVector,int&,int&) normal body",
+        "startVa": "0x10588890",
+        "endVa": "0x105888f7",
+        "rva": "0x00288890",
+        "fileOffset": "0x00287c90",
+        "sizeBytes": 103,
+        "bytesHex": "558bec6aff6820da811064a100000000506489250000000083ec0c5356578965f08bf1c745fc000000009b8b4518508b4d1451d9450ce895dd210050d94508e88cdd2100508bcee83b56d8ff9bc745fcffffffff8b4df464890d000000005f5e5b8be55dc21400",
+        "sha256": "dc4d23338245b4f8b649be444d5822615b7a4c74d0773e06c99ae6452b2a2deb",
+        "instructions": [
+          {
+            "va": "0x10588890",
+            "bytesHex": "55",
+            "mnemonic": "push",
+            "opStr": "ebp"
+          },
+          {
+            "va": "0x10588891",
+            "bytesHex": "8bec",
+            "mnemonic": "mov",
+            "opStr": "ebp, esp"
+          },
+          {
+            "va": "0x10588893",
+            "bytesHex": "6aff",
+            "mnemonic": "push",
+            "opStr": "-1"
+          },
+          {
+            "va": "0x10588895",
+            "bytesHex": "6820da8110",
+            "mnemonic": "push",
+            "opStr": "0x1081da20"
+          },
+          {
+            "va": "0x1058889a",
+            "bytesHex": "64a100000000",
+            "mnemonic": "mov",
+            "opStr": "eax, dword ptr fs:[0]"
+          },
+          {
+            "va": "0x105888a0",
+            "bytesHex": "50",
+            "mnemonic": "push",
+            "opStr": "eax"
+          },
+          {
+            "va": "0x105888a1",
+            "bytesHex": "64892500000000",
+            "mnemonic": "mov",
+            "opStr": "dword ptr fs:[0], esp"
+          },
+          {
+            "va": "0x105888a8",
+            "bytesHex": "83ec0c",
+            "mnemonic": "sub",
+            "opStr": "esp, 0xc"
+          },
+          {
+            "va": "0x105888ab",
+            "bytesHex": "53",
+            "mnemonic": "push",
+            "opStr": "ebx"
+          },
+          {
+            "va": "0x105888ac",
+            "bytesHex": "56",
+            "mnemonic": "push",
+            "opStr": "esi"
+          },
+          {
+            "va": "0x105888ad",
+            "bytesHex": "57",
+            "mnemonic": "push",
+            "opStr": "edi"
+          },
+          {
+            "va": "0x105888ae",
+            "bytesHex": "8965f0",
+            "mnemonic": "mov",
+            "opStr": "dword ptr [ebp - 0x10], esp"
+          },
+          {
+            "va": "0x105888b1",
+            "bytesHex": "8bf1",
+            "mnemonic": "mov",
+            "opStr": "esi, ecx"
+          },
+          {
+            "va": "0x105888b3",
+            "bytesHex": "c745fc00000000",
+            "mnemonic": "mov",
+            "opStr": "dword ptr [ebp - 4], 0"
+          },
+          {
+            "va": "0x105888ba",
+            "bytesHex": "9b",
+            "mnemonic": "wait",
+            "opStr": ""
+          },
+          {
+            "va": "0x105888bb",
+            "bytesHex": "8b4518",
+            "mnemonic": "mov",
+            "opStr": "eax, dword ptr [ebp + 0x18]"
+          },
+          {
+            "va": "0x105888be",
+            "bytesHex": "50",
+            "mnemonic": "push",
+            "opStr": "eax"
+          },
+          {
+            "va": "0x105888bf",
+            "bytesHex": "8b4d14",
+            "mnemonic": "mov",
+            "opStr": "ecx, dword ptr [ebp + 0x14]"
+          },
+          {
+            "va": "0x105888c2",
+            "bytesHex": "51",
+            "mnemonic": "push",
+            "opStr": "ecx"
+          },
+          {
+            "va": "0x105888c3",
+            "bytesHex": "d9450c",
+            "mnemonic": "fld",
+            "opStr": "dword ptr [ebp + 0xc]"
+          },
+          {
+            "va": "0x105888c6",
+            "bytesHex": "e895dd2100",
+            "mnemonic": "call",
+            "opStr": "0x107a6660"
+          },
+          {
+            "va": "0x105888cb",
+            "bytesHex": "50",
+            "mnemonic": "push",
+            "opStr": "eax"
+          },
+          {
+            "va": "0x105888cc",
+            "bytesHex": "d94508",
+            "mnemonic": "fld",
+            "opStr": "dword ptr [ebp + 8]"
+          },
+          {
+            "va": "0x105888cf",
+            "bytesHex": "e88cdd2100",
+            "mnemonic": "call",
+            "opStr": "0x107a6660"
+          },
+          {
+            "va": "0x105888d4",
+            "bytesHex": "50",
+            "mnemonic": "push",
+            "opStr": "eax"
+          },
+          {
+            "va": "0x105888d5",
+            "bytesHex": "8bce",
+            "mnemonic": "mov",
+            "opStr": "ecx, esi"
+          },
+          {
+            "va": "0x105888d7",
+            "bytesHex": "e83b56d8ff",
+            "mnemonic": "call",
+            "opStr": "0x1030df17"
+          },
+          {
+            "va": "0x105888dc",
+            "bytesHex": "9b",
+            "mnemonic": "wait",
+            "opStr": ""
+          },
+          {
+            "va": "0x105888dd",
+            "bytesHex": "c745fcffffffff",
+            "mnemonic": "mov",
+            "opStr": "dword ptr [ebp - 4], 0xffffffff"
+          },
+          {
+            "va": "0x105888e4",
+            "bytesHex": "8b4df4",
+            "mnemonic": "mov",
+            "opStr": "ecx, dword ptr [ebp - 0xc]"
+          },
+          {
+            "va": "0x105888e7",
+            "bytesHex": "64890d00000000",
+            "mnemonic": "mov",
+            "opStr": "dword ptr fs:[0], ecx"
+          },
+          {
+            "va": "0x105888ee",
+            "bytesHex": "5f",
+            "mnemonic": "pop",
+            "opStr": "edi"
+          },
+          {
+            "va": "0x105888ef",
+            "bytesHex": "5e",
+            "mnemonic": "pop",
+            "opStr": "esi"
+          },
+          {
+            "va": "0x105888f0",
+            "bytesHex": "5b",
+            "mnemonic": "pop",
+            "opStr": "ebx"
+          },
+          {
+            "va": "0x105888f1",
+            "bytesHex": "8be5",
+            "mnemonic": "mov",
+            "opStr": "esp, ebp"
+          },
+          {
+            "va": "0x105888f3",
+            "bytesHex": "5d",
+            "mnemonic": "pop",
+            "opStr": "ebp"
+          },
+          {
+            "va": "0x105888f4",
+            "bytesHex": "c21400",
+            "mnemonic": "ret",
+            "opStr": "0x14"
+          }
+        ]
+      },
+      {
+        "label": "UGameEngine::GetSWMapXY(int,int,int&,int&) export thunk (ord 5054)",
+        "startVa": "0x1030df17",
+        "endVa": "0x1030df1c",
+        "rva": "0x0000df17",
+        "fileOffset": "0x0000d317",
+        "sizeBytes": 5,
+        "bytesHex": "e994a82700",
+        "sha256": "16e21be0faf410148c6ca17561b9d45cd76d92044da1af6f1d356c37d252ac1e",
+        "instructions": [
+          {
+            "va": "0x1030df17",
+            "bytesHex": "e994a82700",
+            "mnemonic": "jmp",
+            "opStr": "0x105887b0"
+          }
+        ]
+      },
+      {
+        "label": "UGameEngine::GetSWMapXY(int,int,int&,int&) normal body",
+        "startVa": "0x105887b0",
+        "endVa": "0x10588830",
+        "rva": "0x002887b0",
+        "fileOffset": "0x00287bb0",
+        "sizeBytes": 128,
+        "bytesHex": "558bec6aff6810da811064a100000000506489250000000083ec0c5356578965f0c745fc000000009bdb4508dc05e82e8b10dd0598878910dcc9dd0588358a10dcc2d9cae867de21008b4d108901db450cdc0540578b10dec9dec1e850de21008b551489029bc745fcffffffff8b4df464890d000000005f5e5b8be55dc21000",
+        "sha256": "53f5cbcbc7603d777b25cae2dbf2929613ff94a5da0d6c6eb0a8cf117b0c97bb",
+        "instructions": [
+          {
+            "va": "0x105887b0",
+            "bytesHex": "55",
+            "mnemonic": "push",
+            "opStr": "ebp"
+          },
+          {
+            "va": "0x105887b1",
+            "bytesHex": "8bec",
+            "mnemonic": "mov",
+            "opStr": "ebp, esp"
+          },
+          {
+            "va": "0x105887b3",
+            "bytesHex": "6aff",
+            "mnemonic": "push",
+            "opStr": "-1"
+          },
+          {
+            "va": "0x105887b5",
+            "bytesHex": "6810da8110",
+            "mnemonic": "push",
+            "opStr": "0x1081da10"
+          },
+          {
+            "va": "0x105887ba",
+            "bytesHex": "64a100000000",
+            "mnemonic": "mov",
+            "opStr": "eax, dword ptr fs:[0]"
+          },
+          {
+            "va": "0x105887c0",
+            "bytesHex": "50",
+            "mnemonic": "push",
+            "opStr": "eax"
+          },
+          {
+            "va": "0x105887c1",
+            "bytesHex": "64892500000000",
+            "mnemonic": "mov",
+            "opStr": "dword ptr fs:[0], esp"
+          },
+          {
+            "va": "0x105887c8",
+            "bytesHex": "83ec0c",
+            "mnemonic": "sub",
+            "opStr": "esp, 0xc"
+          },
+          {
+            "va": "0x105887cb",
+            "bytesHex": "53",
+            "mnemonic": "push",
+            "opStr": "ebx"
+          },
+          {
+            "va": "0x105887cc",
+            "bytesHex": "56",
+            "mnemonic": "push",
+            "opStr": "esi"
+          },
+          {
+            "va": "0x105887cd",
+            "bytesHex": "57",
+            "mnemonic": "push",
+            "opStr": "edi"
+          },
+          {
+            "va": "0x105887ce",
+            "bytesHex": "8965f0",
+            "mnemonic": "mov",
+            "opStr": "dword ptr [ebp - 0x10], esp"
+          },
+          {
+            "va": "0x105887d1",
+            "bytesHex": "c745fc00000000",
+            "mnemonic": "mov",
+            "opStr": "dword ptr [ebp - 4], 0"
+          },
+          {
+            "va": "0x105887d8",
+            "bytesHex": "9b",
+            "mnemonic": "wait",
+            "opStr": ""
+          },
+          {
+            "va": "0x105887d9",
+            "bytesHex": "db4508",
+            "mnemonic": "fild",
+            "opStr": "dword ptr [ebp + 8]"
+          },
+          {
+            "va": "0x105887dc",
+            "bytesHex": "dc05e82e8b10",
+            "mnemonic": "fadd",
+            "opStr": "qword ptr [0x108b2ee8]"
+          },
+          {
+            "va": "0x105887e2",
+            "bytesHex": "dd0598878910",
+            "mnemonic": "fld",
+            "opStr": "qword ptr [0x10898798]"
+          },
+          {
+            "va": "0x105887e8",
+            "bytesHex": "dcc9",
+            "mnemonic": "fmul",
+            "opStr": "st(1), st(0)"
+          },
+          {
+            "va": "0x105887ea",
+            "bytesHex": "dd0588358a10",
+            "mnemonic": "fld",
+            "opStr": "qword ptr [0x108a3588]"
+          },
+          {
+            "va": "0x105887f0",
+            "bytesHex": "dcc2",
+            "mnemonic": "fadd",
+            "opStr": "st(2), st(0)"
+          },
+          {
+            "va": "0x105887f2",
+            "bytesHex": "d9ca",
+            "mnemonic": "fxch",
+            "opStr": "st(2)"
+          },
+          {
+            "va": "0x105887f4",
+            "bytesHex": "e867de2100",
+            "mnemonic": "call",
+            "opStr": "0x107a6660"
+          },
+          {
+            "va": "0x105887f9",
+            "bytesHex": "8b4d10",
+            "mnemonic": "mov",
+            "opStr": "ecx, dword ptr [ebp + 0x10]"
+          },
+          {
+            "va": "0x105887fc",
+            "bytesHex": "8901",
+            "mnemonic": "mov",
+            "opStr": "dword ptr [ecx], eax"
+          },
+          {
+            "va": "0x105887fe",
+            "bytesHex": "db450c",
+            "mnemonic": "fild",
+            "opStr": "dword ptr [ebp + 0xc]"
+          },
+          {
+            "va": "0x10588801",
+            "bytesHex": "dc0540578b10",
+            "mnemonic": "fadd",
+            "opStr": "qword ptr [0x108b5740]"
+          },
+          {
+            "va": "0x10588807",
+            "bytesHex": "dec9",
+            "mnemonic": "fmulp",
+            "opStr": "st(1)"
+          },
+          {
+            "va": "0x10588809",
+            "bytesHex": "dec1",
+            "mnemonic": "faddp",
+            "opStr": "st(1)"
+          },
+          {
+            "va": "0x1058880b",
+            "bytesHex": "e850de2100",
+            "mnemonic": "call",
+            "opStr": "0x107a6660"
+          },
+          {
+            "va": "0x10588810",
+            "bytesHex": "8b5514",
+            "mnemonic": "mov",
+            "opStr": "edx, dword ptr [ebp + 0x14]"
+          },
+          {
+            "va": "0x10588813",
+            "bytesHex": "8902",
+            "mnemonic": "mov",
+            "opStr": "dword ptr [edx], eax"
+          },
+          {
+            "va": "0x10588815",
+            "bytesHex": "9b",
+            "mnemonic": "wait",
+            "opStr": ""
+          },
+          {
+            "va": "0x10588816",
+            "bytesHex": "c745fcffffffff",
+            "mnemonic": "mov",
+            "opStr": "dword ptr [ebp - 4], 0xffffffff"
+          },
+          {
+            "va": "0x1058881d",
+            "bytesHex": "8b4df4",
+            "mnemonic": "mov",
+            "opStr": "ecx, dword ptr [ebp - 0xc]"
+          },
+          {
+            "va": "0x10588820",
+            "bytesHex": "64890d00000000",
+            "mnemonic": "mov",
+            "opStr": "dword ptr fs:[0], ecx"
+          },
+          {
+            "va": "0x10588827",
+            "bytesHex": "5f",
+            "mnemonic": "pop",
+            "opStr": "edi"
+          },
+          {
+            "va": "0x10588828",
+            "bytesHex": "5e",
+            "mnemonic": "pop",
+            "opStr": "esi"
+          },
+          {
+            "va": "0x10588829",
+            "bytesHex": "5b",
+            "mnemonic": "pop",
+            "opStr": "ebx"
+          },
+          {
+            "va": "0x1058882a",
+            "bytesHex": "8be5",
+            "mnemonic": "mov",
+            "opStr": "esp, ebp"
+          },
+          {
+            "va": "0x1058882c",
+            "bytesHex": "5d",
+            "mnemonic": "pop",
+            "opStr": "ebp"
+          },
+          {
+            "va": "0x1058882d",
+            "bytesHex": "c21000",
+            "mnemonic": "ret",
+            "opStr": "0x10"
+          }
+        ]
+      },
+      {
+        "label": "SWLevelTable::Get thunk",
+        "startVa": "0x10315343",
+        "endVa": "0x10315348",
+        "rva": "0x00015343",
+        "fileOffset": "0x00014743",
+        "sizeBytes": 5,
+        "bytesHex": "e9483a2800",
+        "sha256": "1b68b7f170041a1c391f28b6c250662a71310d868b2ce7a0338055c3c1aba12a",
+        "instructions": [
+          {
+            "va": "0x10315343",
+            "bytesHex": "e9483a2800",
+            "mnemonic": "jmp",
+            "opStr": "0x10598d90"
+          }
+        ]
+      },
+      {
+        "label": "SWLevelTable::Get body",
+        "startVa": "0x10598d90",
+        "endVa": "0x10598ded",
+        "rva": "0x00298d90",
+        "fileOffset": "0x00298190",
+        "sizeBytes": 93,
+        "bytesHex": "53558b2dacd6d811568b74241085f6578bd97c0583fe647c14687d03000068f8568c1068e0568c10ffd583c40c8b7c241885ff7c0583ff647c14687e03000068f8568c1068c8568c10ffd583c40c6bf66403f78b04b35f5e5d5bc20800",
+        "sha256": "a18e03698f5d7e2d8f8ea853e465131001de5d7837d54698af021c9b16fddf0c",
+        "instructions": [
+          {
+            "va": "0x10598d90",
+            "bytesHex": "53",
+            "mnemonic": "push",
+            "opStr": "ebx"
+          },
+          {
+            "va": "0x10598d91",
+            "bytesHex": "55",
+            "mnemonic": "push",
+            "opStr": "ebp"
+          },
+          {
+            "va": "0x10598d92",
+            "bytesHex": "8b2dacd6d811",
+            "mnemonic": "mov",
+            "opStr": "ebp, dword ptr [0x11d8d6ac]"
+          },
+          {
+            "va": "0x10598d98",
+            "bytesHex": "56",
+            "mnemonic": "push",
+            "opStr": "esi"
+          },
+          {
+            "va": "0x10598d99",
+            "bytesHex": "8b742410",
+            "mnemonic": "mov",
+            "opStr": "esi, dword ptr [esp + 0x10]"
+          },
+          {
+            "va": "0x10598d9d",
+            "bytesHex": "85f6",
+            "mnemonic": "test",
+            "opStr": "esi, esi"
+          },
+          {
+            "va": "0x10598d9f",
+            "bytesHex": "57",
+            "mnemonic": "push",
+            "opStr": "edi"
+          },
+          {
+            "va": "0x10598da0",
+            "bytesHex": "8bd9",
+            "mnemonic": "mov",
+            "opStr": "ebx, ecx"
+          },
+          {
+            "va": "0x10598da2",
+            "bytesHex": "7c05",
+            "mnemonic": "jl",
+            "opStr": "0x10598da9"
+          },
+          {
+            "va": "0x10598da4",
+            "bytesHex": "83fe64",
+            "mnemonic": "cmp",
+            "opStr": "esi, 0x64"
+          },
+          {
+            "va": "0x10598da7",
+            "bytesHex": "7c14",
+            "mnemonic": "jl",
+            "opStr": "0x10598dbd"
+          },
+          {
+            "va": "0x10598da9",
+            "bytesHex": "687d030000",
+            "mnemonic": "push",
+            "opStr": "0x37d"
+          },
+          {
+            "va": "0x10598dae",
+            "bytesHex": "68f8568c10",
+            "mnemonic": "push",
+            "opStr": "0x108c56f8"
+          },
+          {
+            "va": "0x10598db3",
+            "bytesHex": "68e0568c10",
+            "mnemonic": "push",
+            "opStr": "0x108c56e0"
+          },
+          {
+            "va": "0x10598db8",
+            "bytesHex": "ffd5",
+            "mnemonic": "call",
+            "opStr": "ebp"
+          },
+          {
+            "va": "0x10598dba",
+            "bytesHex": "83c40c",
+            "mnemonic": "add",
+            "opStr": "esp, 0xc"
+          },
+          {
+            "va": "0x10598dbd",
+            "bytesHex": "8b7c2418",
+            "mnemonic": "mov",
+            "opStr": "edi, dword ptr [esp + 0x18]"
+          },
+          {
+            "va": "0x10598dc1",
+            "bytesHex": "85ff",
+            "mnemonic": "test",
+            "opStr": "edi, edi"
+          },
+          {
+            "va": "0x10598dc3",
+            "bytesHex": "7c05",
+            "mnemonic": "jl",
+            "opStr": "0x10598dca"
+          },
+          {
+            "va": "0x10598dc5",
+            "bytesHex": "83ff64",
+            "mnemonic": "cmp",
+            "opStr": "edi, 0x64"
+          },
+          {
+            "va": "0x10598dc8",
+            "bytesHex": "7c14",
+            "mnemonic": "jl",
+            "opStr": "0x10598dde"
+          },
+          {
+            "va": "0x10598dca",
+            "bytesHex": "687e030000",
+            "mnemonic": "push",
+            "opStr": "0x37e"
+          },
+          {
+            "va": "0x10598dcf",
+            "bytesHex": "68f8568c10",
+            "mnemonic": "push",
+            "opStr": "0x108c56f8"
+          },
+          {
+            "va": "0x10598dd4",
+            "bytesHex": "68c8568c10",
+            "mnemonic": "push",
+            "opStr": "0x108c56c8"
+          },
+          {
+            "va": "0x10598dd9",
+            "bytesHex": "ffd5",
+            "mnemonic": "call",
+            "opStr": "ebp"
+          },
+          {
+            "va": "0x10598ddb",
+            "bytesHex": "83c40c",
+            "mnemonic": "add",
+            "opStr": "esp, 0xc"
+          },
+          {
+            "va": "0x10598dde",
+            "bytesHex": "6bf664",
+            "mnemonic": "imul",
+            "opStr": "esi, esi, 0x64"
+          },
+          {
+            "va": "0x10598de1",
+            "bytesHex": "03f7",
+            "mnemonic": "add",
+            "opStr": "esi, edi"
+          },
+          {
+            "va": "0x10598de3",
+            "bytesHex": "8b04b3",
+            "mnemonic": "mov",
+            "opStr": "eax, dword ptr [ebx + esi*4]"
+          },
+          {
+            "va": "0x10598de6",
+            "bytesHex": "5f",
+            "mnemonic": "pop",
+            "opStr": "edi"
+          },
+          {
+            "va": "0x10598de7",
+            "bytesHex": "5e",
+            "mnemonic": "pop",
+            "opStr": "esi"
+          },
+          {
+            "va": "0x10598de8",
+            "bytesHex": "5d",
+            "mnemonic": "pop",
+            "opStr": "ebp"
+          },
+          {
+            "va": "0x10598de9",
+            "bytesHex": "5b",
+            "mnemonic": "pop",
+            "opStr": "ebx"
+          },
+          {
+            "va": "0x10598dea",
+            "bytesHex": "c20800",
+            "mnemonic": "ret",
+            "opStr": "8"
+          }
+        ]
+      },
+      {
+        "label": "SWLevelTable::Set thunk",
+        "startVa": "0x1030a475",
+        "endVa": "0x1030a47a",
+        "rva": "0x0000a475",
+        "fileOffset": "0x00009875",
+        "sizeBytes": 5,
+        "bytesHex": "e976f32700",
+        "sha256": "5ab7ecfab045fc0d51bdd9d4319293ccd066978a83c5de8d38491bb740da6cfd",
+        "instructions": [
+          {
+            "va": "0x1030a475",
+            "bytesHex": "e976f32700",
+            "mnemonic": "jmp",
+            "opStr": "0x105897f0"
+          }
+        ]
+      },
+      {
+        "label": "SWLevelTable::Set body",
+        "startVa": "0x105897f0",
+        "endVa": "0x10589851",
+        "rva": "0x002897f0",
+        "fileOffset": "0x00288bf0",
+        "sizeBytes": 97,
+        "bytesHex": "53558b2dacd6d811568b74241085f6578bd97c0583fe647c14687703000068f8568c1068e0568c10ffd583c40c8b7c241885ff7c0583ff647c14687803000068f8568c1068c8568c10ffd583c40c8b44241c6bf66403f75f8904b35e5d5bc20c00",
+        "sha256": "b9bf4f0f98bcb21e426077a1561e92d4e0583594793f3bc4cc511019e95cc0fd",
+        "instructions": [
+          {
+            "va": "0x105897f0",
+            "bytesHex": "53",
+            "mnemonic": "push",
+            "opStr": "ebx"
+          },
+          {
+            "va": "0x105897f1",
+            "bytesHex": "55",
+            "mnemonic": "push",
+            "opStr": "ebp"
+          },
+          {
+            "va": "0x105897f2",
+            "bytesHex": "8b2dacd6d811",
+            "mnemonic": "mov",
+            "opStr": "ebp, dword ptr [0x11d8d6ac]"
+          },
+          {
+            "va": "0x105897f8",
+            "bytesHex": "56",
+            "mnemonic": "push",
+            "opStr": "esi"
+          },
+          {
+            "va": "0x105897f9",
+            "bytesHex": "8b742410",
+            "mnemonic": "mov",
+            "opStr": "esi, dword ptr [esp + 0x10]"
+          },
+          {
+            "va": "0x105897fd",
+            "bytesHex": "85f6",
+            "mnemonic": "test",
+            "opStr": "esi, esi"
+          },
+          {
+            "va": "0x105897ff",
+            "bytesHex": "57",
+            "mnemonic": "push",
+            "opStr": "edi"
+          },
+          {
+            "va": "0x10589800",
+            "bytesHex": "8bd9",
+            "mnemonic": "mov",
+            "opStr": "ebx, ecx"
+          },
+          {
+            "va": "0x10589802",
+            "bytesHex": "7c05",
+            "mnemonic": "jl",
+            "opStr": "0x10589809"
+          },
+          {
+            "va": "0x10589804",
+            "bytesHex": "83fe64",
+            "mnemonic": "cmp",
+            "opStr": "esi, 0x64"
+          },
+          {
+            "va": "0x10589807",
+            "bytesHex": "7c14",
+            "mnemonic": "jl",
+            "opStr": "0x1058981d"
+          },
+          {
+            "va": "0x10589809",
+            "bytesHex": "6877030000",
+            "mnemonic": "push",
+            "opStr": "0x377"
+          },
+          {
+            "va": "0x1058980e",
+            "bytesHex": "68f8568c10",
+            "mnemonic": "push",
+            "opStr": "0x108c56f8"
+          },
+          {
+            "va": "0x10589813",
+            "bytesHex": "68e0568c10",
+            "mnemonic": "push",
+            "opStr": "0x108c56e0"
+          },
+          {
+            "va": "0x10589818",
+            "bytesHex": "ffd5",
+            "mnemonic": "call",
+            "opStr": "ebp"
+          },
+          {
+            "va": "0x1058981a",
+            "bytesHex": "83c40c",
+            "mnemonic": "add",
+            "opStr": "esp, 0xc"
+          },
+          {
+            "va": "0x1058981d",
+            "bytesHex": "8b7c2418",
+            "mnemonic": "mov",
+            "opStr": "edi, dword ptr [esp + 0x18]"
+          },
+          {
+            "va": "0x10589821",
+            "bytesHex": "85ff",
+            "mnemonic": "test",
+            "opStr": "edi, edi"
+          },
+          {
+            "va": "0x10589823",
+            "bytesHex": "7c05",
+            "mnemonic": "jl",
+            "opStr": "0x1058982a"
+          },
+          {
+            "va": "0x10589825",
+            "bytesHex": "83ff64",
+            "mnemonic": "cmp",
+            "opStr": "edi, 0x64"
+          },
+          {
+            "va": "0x10589828",
+            "bytesHex": "7c14",
+            "mnemonic": "jl",
+            "opStr": "0x1058983e"
+          },
+          {
+            "va": "0x1058982a",
+            "bytesHex": "6878030000",
+            "mnemonic": "push",
+            "opStr": "0x378"
+          },
+          {
+            "va": "0x1058982f",
+            "bytesHex": "68f8568c10",
+            "mnemonic": "push",
+            "opStr": "0x108c56f8"
+          },
+          {
+            "va": "0x10589834",
+            "bytesHex": "68c8568c10",
+            "mnemonic": "push",
+            "opStr": "0x108c56c8"
+          },
+          {
+            "va": "0x10589839",
+            "bytesHex": "ffd5",
+            "mnemonic": "call",
+            "opStr": "ebp"
+          },
+          {
+            "va": "0x1058983b",
+            "bytesHex": "83c40c",
+            "mnemonic": "add",
+            "opStr": "esp, 0xc"
+          },
+          {
+            "va": "0x1058983e",
+            "bytesHex": "8b44241c",
+            "mnemonic": "mov",
+            "opStr": "eax, dword ptr [esp + 0x1c]"
+          },
+          {
+            "va": "0x10589842",
+            "bytesHex": "6bf664",
+            "mnemonic": "imul",
+            "opStr": "esi, esi, 0x64"
+          },
+          {
+            "va": "0x10589845",
+            "bytesHex": "03f7",
+            "mnemonic": "add",
+            "opStr": "esi, edi"
+          },
+          {
+            "va": "0x10589847",
+            "bytesHex": "5f",
+            "mnemonic": "pop",
+            "opStr": "edi"
+          },
+          {
+            "va": "0x10589848",
+            "bytesHex": "8904b3",
+            "mnemonic": "mov",
+            "opStr": "dword ptr [ebx + esi*4], eax"
+          },
+          {
+            "va": "0x1058984b",
+            "bytesHex": "5e",
+            "mnemonic": "pop",
+            "opStr": "esi"
+          },
+          {
+            "va": "0x1058984c",
+            "bytesHex": "5d",
+            "mnemonic": "pop",
+            "opStr": "ebp"
+          },
+          {
+            "va": "0x1058984d",
+            "bytesHex": "5b",
+            "mnemonic": "pop",
+            "opStr": "ebx"
+          },
+          {
+            "va": "0x1058984e",
+            "bytesHex": "c20c00",
+            "mnemonic": "ret",
+            "opStr": "0xc"
+          }
+        ]
+      },
+      {
+        "label": "SWLevelTable CRT static zero-init",
+        "startVa": "0x108441e0",
+        "endVa": "0x108441f1",
+        "rva": "0x005441e0",
+        "fileOffset": "0x005435e0",
+        "sizeBytes": 17,
+        "bytesHex": "57b91027000033c0bf1097c510f3ab5fc3",
+        "sha256": "ca384b03947dcac03cc84a10845fbcd459b4025572318f6c191d228668c10a20",
+        "instructions": [
+          {
+            "va": "0x108441e0",
+            "bytesHex": "57",
+            "mnemonic": "push",
+            "opStr": "edi"
+          },
+          {
+            "va": "0x108441e1",
+            "bytesHex": "b910270000",
+            "mnemonic": "mov",
+            "opStr": "ecx, 0x2710"
+          },
+          {
+            "va": "0x108441e6",
+            "bytesHex": "33c0",
+            "mnemonic": "xor",
+            "opStr": "eax, eax"
+          },
+          {
+            "va": "0x108441e8",
+            "bytesHex": "bf1097c510",
+            "mnemonic": "mov",
+            "opStr": "edi, 0x10c59710"
+          },
+          {
+            "va": "0x108441ed",
+            "bytesHex": "f3ab",
+            "mnemonic": "rep stosd",
+            "opStr": "dword ptr es:[edi], eax"
+          },
+          {
+            "va": "0x108441ef",
+            "bytesHex": "5f",
+            "mnemonic": "pop",
+            "opStr": "edi"
+          },
+          {
+            "va": "0x108441f0",
+            "bytesHex": "c3",
+            "mnemonic": "ret",
+            "opStr": ""
+          }
+        ]
+      },
+      {
+        "label": "_ftol2 (SSE2 + x87 fallback)",
+        "startVa": "0x107a6660",
+        "endVa": "0x107a670b",
+        "rva": "0x004a6660",
+        "fileOffset": "0x004a5a60",
+        "sizeBytes": 171,
+        "bytesHex": "833decb2d81100742d558bec83ec0883e4f8dd1c24f20f2c0424c9c3833decb2d81100741183ec04d93c24586683e07f6683f87f74d3558bec83ec2083e4f0d9c0d9542418df7c2410df6c24108b5424188b44241085c0743cdee985d2791ed91c248b0c2481f10000008081c1ffffff7f83d0008b54241483d200eb2cd91c248b0c2481c1ffffff7f83d8008b54241483da00eb148b542414f7c2ffffff7f75b8d95c2418d95c2418c9c3",
+        "sha256": "5b62a21252d5c2b10da9699338c8c48545dddd92008268901d0637fddb9c2933",
+        "instructions": [
+          {
+            "va": "0x107a6660",
+            "bytesHex": "833decb2d81100",
+            "mnemonic": "cmp",
+            "opStr": "dword ptr [0x11d8b2ec], 0"
+          },
+          {
+            "va": "0x107a6667",
+            "bytesHex": "742d",
+            "mnemonic": "je",
+            "opStr": "0x107a6696"
+          },
+          {
+            "va": "0x107a6669",
+            "bytesHex": "55",
+            "mnemonic": "push",
+            "opStr": "ebp"
+          },
+          {
+            "va": "0x107a666a",
+            "bytesHex": "8bec",
+            "mnemonic": "mov",
+            "opStr": "ebp, esp"
+          },
+          {
+            "va": "0x107a666c",
+            "bytesHex": "83ec08",
+            "mnemonic": "sub",
+            "opStr": "esp, 8"
+          },
+          {
+            "va": "0x107a666f",
+            "bytesHex": "83e4f8",
+            "mnemonic": "and",
+            "opStr": "esp, 0xfffffff8"
+          },
+          {
+            "va": "0x107a6672",
+            "bytesHex": "dd1c24",
+            "mnemonic": "fstp",
+            "opStr": "qword ptr [esp]"
+          },
+          {
+            "va": "0x107a6675",
+            "bytesHex": "f20f2c0424",
+            "mnemonic": "cvttsd2si",
+            "opStr": "eax, qword ptr [esp]"
+          },
+          {
+            "va": "0x107a667a",
+            "bytesHex": "c9",
+            "mnemonic": "leave",
+            "opStr": ""
+          },
+          {
+            "va": "0x107a667b",
+            "bytesHex": "c3",
+            "mnemonic": "ret",
+            "opStr": ""
+          },
+          {
+            "va": "0x107a667c",
+            "bytesHex": "833decb2d81100",
+            "mnemonic": "cmp",
+            "opStr": "dword ptr [0x11d8b2ec], 0"
+          },
+          {
+            "va": "0x107a6683",
+            "bytesHex": "7411",
+            "mnemonic": "je",
+            "opStr": "0x107a6696"
+          },
+          {
+            "va": "0x107a6685",
+            "bytesHex": "83ec04",
+            "mnemonic": "sub",
+            "opStr": "esp, 4"
+          },
+          {
+            "va": "0x107a6688",
+            "bytesHex": "d93c24",
+            "mnemonic": "fnstcw",
+            "opStr": "word ptr [esp]"
+          },
+          {
+            "va": "0x107a668b",
+            "bytesHex": "58",
+            "mnemonic": "pop",
+            "opStr": "eax"
+          },
+          {
+            "va": "0x107a668c",
+            "bytesHex": "6683e07f",
+            "mnemonic": "and",
+            "opStr": "ax, 0x7f"
+          },
+          {
+            "va": "0x107a6690",
+            "bytesHex": "6683f87f",
+            "mnemonic": "cmp",
+            "opStr": "ax, 0x7f"
+          },
+          {
+            "va": "0x107a6694",
+            "bytesHex": "74d3",
+            "mnemonic": "je",
+            "opStr": "0x107a6669"
+          },
+          {
+            "va": "0x107a6696",
+            "bytesHex": "55",
+            "mnemonic": "push",
+            "opStr": "ebp"
+          },
+          {
+            "va": "0x107a6697",
+            "bytesHex": "8bec",
+            "mnemonic": "mov",
+            "opStr": "ebp, esp"
+          },
+          {
+            "va": "0x107a6699",
+            "bytesHex": "83ec20",
+            "mnemonic": "sub",
+            "opStr": "esp, 0x20"
+          },
+          {
+            "va": "0x107a669c",
+            "bytesHex": "83e4f0",
+            "mnemonic": "and",
+            "opStr": "esp, 0xfffffff0"
+          },
+          {
+            "va": "0x107a669f",
+            "bytesHex": "d9c0",
+            "mnemonic": "fld",
+            "opStr": "st(0)"
+          },
+          {
+            "va": "0x107a66a1",
+            "bytesHex": "d9542418",
+            "mnemonic": "fst",
+            "opStr": "dword ptr [esp + 0x18]"
+          },
+          {
+            "va": "0x107a66a5",
+            "bytesHex": "df7c2410",
+            "mnemonic": "fistp",
+            "opStr": "qword ptr [esp + 0x10]"
+          },
+          {
+            "va": "0x107a66a9",
+            "bytesHex": "df6c2410",
+            "mnemonic": "fild",
+            "opStr": "qword ptr [esp + 0x10]"
+          },
+          {
+            "va": "0x107a66ad",
+            "bytesHex": "8b542418",
+            "mnemonic": "mov",
+            "opStr": "edx, dword ptr [esp + 0x18]"
+          },
+          {
+            "va": "0x107a66b1",
+            "bytesHex": "8b442410",
+            "mnemonic": "mov",
+            "opStr": "eax, dword ptr [esp + 0x10]"
+          },
+          {
+            "va": "0x107a66b5",
+            "bytesHex": "85c0",
+            "mnemonic": "test",
+            "opStr": "eax, eax"
+          },
+          {
+            "va": "0x107a66b7",
+            "bytesHex": "743c",
+            "mnemonic": "je",
+            "opStr": "0x107a66f5"
+          },
+          {
+            "va": "0x107a66b9",
+            "bytesHex": "dee9",
+            "mnemonic": "fsubp",
+            "opStr": "st(1)"
+          },
+          {
+            "va": "0x107a66bb",
+            "bytesHex": "85d2",
+            "mnemonic": "test",
+            "opStr": "edx, edx"
+          },
+          {
+            "va": "0x107a66bd",
+            "bytesHex": "791e",
+            "mnemonic": "jns",
+            "opStr": "0x107a66dd"
+          },
+          {
+            "va": "0x107a66bf",
+            "bytesHex": "d91c24",
+            "mnemonic": "fstp",
+            "opStr": "dword ptr [esp]"
+          },
+          {
+            "va": "0x107a66c2",
+            "bytesHex": "8b0c24",
+            "mnemonic": "mov",
+            "opStr": "ecx, dword ptr [esp]"
+          },
+          {
+            "va": "0x107a66c5",
+            "bytesHex": "81f100000080",
+            "mnemonic": "xor",
+            "opStr": "ecx, 0x80000000"
+          },
+          {
+            "va": "0x107a66cb",
+            "bytesHex": "81c1ffffff7f",
+            "mnemonic": "add",
+            "opStr": "ecx, 0x7fffffff"
+          },
+          {
+            "va": "0x107a66d1",
+            "bytesHex": "83d000",
+            "mnemonic": "adc",
+            "opStr": "eax, 0"
+          },
+          {
+            "va": "0x107a66d4",
+            "bytesHex": "8b542414",
+            "mnemonic": "mov",
+            "opStr": "edx, dword ptr [esp + 0x14]"
+          },
+          {
+            "va": "0x107a66d8",
+            "bytesHex": "83d200",
+            "mnemonic": "adc",
+            "opStr": "edx, 0"
+          },
+          {
+            "va": "0x107a66db",
+            "bytesHex": "eb2c",
+            "mnemonic": "jmp",
+            "opStr": "0x107a6709"
+          },
+          {
+            "va": "0x107a66dd",
+            "bytesHex": "d91c24",
+            "mnemonic": "fstp",
+            "opStr": "dword ptr [esp]"
+          },
+          {
+            "va": "0x107a66e0",
+            "bytesHex": "8b0c24",
+            "mnemonic": "mov",
+            "opStr": "ecx, dword ptr [esp]"
+          },
+          {
+            "va": "0x107a66e3",
+            "bytesHex": "81c1ffffff7f",
+            "mnemonic": "add",
+            "opStr": "ecx, 0x7fffffff"
+          },
+          {
+            "va": "0x107a66e9",
+            "bytesHex": "83d800",
+            "mnemonic": "sbb",
+            "opStr": "eax, 0"
+          },
+          {
+            "va": "0x107a66ec",
+            "bytesHex": "8b542414",
+            "mnemonic": "mov",
+            "opStr": "edx, dword ptr [esp + 0x14]"
+          },
+          {
+            "va": "0x107a66f0",
+            "bytesHex": "83da00",
+            "mnemonic": "sbb",
+            "opStr": "edx, 0"
+          },
+          {
+            "va": "0x107a66f3",
+            "bytesHex": "eb14",
+            "mnemonic": "jmp",
+            "opStr": "0x107a6709"
+          },
+          {
+            "va": "0x107a66f5",
+            "bytesHex": "8b542414",
+            "mnemonic": "mov",
+            "opStr": "edx, dword ptr [esp + 0x14]"
+          },
+          {
+            "va": "0x107a66f9",
+            "bytesHex": "f7c2ffffff7f",
+            "mnemonic": "test",
+            "opStr": "edx, 0x7fffffff"
+          },
+          {
+            "va": "0x107a66ff",
+            "bytesHex": "75b8",
+            "mnemonic": "jne",
+            "opStr": "0x107a66b9"
+          },
+          {
+            "va": "0x107a6701",
+            "bytesHex": "d95c2418",
+            "mnemonic": "fstp",
+            "opStr": "dword ptr [esp + 0x18]"
+          },
+          {
+            "va": "0x107a6705",
+            "bytesHex": "d95c2418",
+            "mnemonic": "fstp",
+            "opStr": "dword ptr [esp + 0x18]"
+          },
+          {
+            "va": "0x107a6709",
+            "bytesHex": "c9",
+            "mnemonic": "leave",
+            "opStr": ""
+          },
+          {
+            "va": "0x107a670a",
+            "bytesHex": "c3",
+            "mnemonic": "ret",
+            "opStr": ""
+          }
+        ]
+      },
+      {
+        "label": "ATerrainInfo::PostLoad tile X/Y computation",
+        "startVa": "0x1072e2f2",
+        "endVa": "0x1072e336",
+        "rva": "0x0042e2f2",
+        "fileOffset": "0x0042d6f2",
+        "sizeBytes": 68,
+        "bytesHex": "d983bc010000dc05e82e8b10dd0598878910dcc9dd0588358a10dcc2d9cae84b83070089830c220000d983c0010000dc0540578b10dec9dec1e830830700898310220000",
+        "sha256": "afdd3577f663c6f8196bb96cc00d1ea66920db8a499fea77201368ddf341ab8e",
+        "instructions": [
+          {
+            "va": "0x1072e2f2",
+            "bytesHex": "d983bc010000",
+            "mnemonic": "fld",
+            "opStr": "dword ptr [ebx + 0x1bc]"
+          },
+          {
+            "va": "0x1072e2f8",
+            "bytesHex": "dc05e82e8b10",
+            "mnemonic": "fadd",
+            "opStr": "qword ptr [0x108b2ee8]"
+          },
+          {
+            "va": "0x1072e2fe",
+            "bytesHex": "dd0598878910",
+            "mnemonic": "fld",
+            "opStr": "qword ptr [0x10898798]"
+          },
+          {
+            "va": "0x1072e304",
+            "bytesHex": "dcc9",
+            "mnemonic": "fmul",
+            "opStr": "st(1), st(0)"
+          },
+          {
+            "va": "0x1072e306",
+            "bytesHex": "dd0588358a10",
+            "mnemonic": "fld",
+            "opStr": "qword ptr [0x108a3588]"
+          },
+          {
+            "va": "0x1072e30c",
+            "bytesHex": "dcc2",
+            "mnemonic": "fadd",
+            "opStr": "st(2), st(0)"
+          },
+          {
+            "va": "0x1072e30e",
+            "bytesHex": "d9ca",
+            "mnemonic": "fxch",
+            "opStr": "st(2)"
+          },
+          {
+            "va": "0x1072e310",
+            "bytesHex": "e84b830700",
+            "mnemonic": "call",
+            "opStr": "0x107a6660"
+          },
+          {
+            "va": "0x1072e315",
+            "bytesHex": "89830c220000",
+            "mnemonic": "mov",
+            "opStr": "dword ptr [ebx + 0x220c], eax"
+          },
+          {
+            "va": "0x1072e31b",
+            "bytesHex": "d983c0010000",
+            "mnemonic": "fld",
+            "opStr": "dword ptr [ebx + 0x1c0]"
+          },
+          {
+            "va": "0x1072e321",
+            "bytesHex": "dc0540578b10",
+            "mnemonic": "fadd",
+            "opStr": "qword ptr [0x108b5740]"
+          },
+          {
+            "va": "0x1072e327",
+            "bytesHex": "dec9",
+            "mnemonic": "fmulp",
+            "opStr": "st(1)"
+          },
+          {
+            "va": "0x1072e329",
+            "bytesHex": "dec1",
+            "mnemonic": "faddp",
+            "opStr": "st(1)"
+          },
+          {
+            "va": "0x1072e32b",
+            "bytesHex": "e830830700",
+            "mnemonic": "call",
+            "opStr": "0x107a6660"
+          },
+          {
+            "va": "0x1072e330",
+            "bytesHex": "898310220000",
+            "mnemonic": "mov",
+            "opStr": "dword ptr [ebx + 0x2210], eax"
+          }
+        ]
+      },
+      {
+        "label": "ULevel::EndLoadSWLevel sets +0x11d0 = 1",
+        "startVa": "0x105cddb3",
+        "endVa": "0x105cddbd",
+        "rva": "0x002cddb3",
+        "fileOffset": "0x002cd1b3",
+        "sizeBytes": 10,
+        "bytesHex": "c786d011000001000000",
+        "sha256": "f3494bb9d669b5dfaef0f6941998e8916faafa0198e5d8bccd1ec755698b0f3e",
+        "instructions": [
+          {
+            "va": "0x105cddb3",
+            "bytesHex": "c786d011000001000000",
+            "mnemonic": "mov",
+            "opStr": "dword ptr [esi + 0x11d0], 1"
+          }
+        ]
+      },
+      {
+        "label": "ULevel::AddSWLevel sets +0x11d4 = 1",
+        "startVa": "0x105cc819",
+        "endVa": "0x105cc823",
+        "rva": "0x002cc819",
+        "fileOffset": "0x002cbc19",
+        "sizeBytes": 10,
+        "bytesHex": "d4110000010000008b83",
+        "sha256": "4c0a3a435807659a956adc619d6633835ddefa831e08deeacab72b47b5b76fc2",
+        "instructions": [
+          {
+            "va": "0x105cc819",
+            "bytesHex": "d411",
+            "mnemonic": "aam",
+            "opStr": "0x11"
+          },
+          {
+            "va": "0x105cc81b",
+            "bytesHex": "0000",
+            "mnemonic": "add",
+            "opStr": "byte ptr [eax], al"
+          },
+          {
+            "va": "0x105cc81d",
+            "bytesHex": "0100",
+            "mnemonic": "add",
+            "opStr": "dword ptr [eax], eax"
+          },
+          {
+            "va": "0x105cc81f",
+            "bytesHex": "0000",
+            "mnemonic": "add",
+            "opStr": "byte ptr [eax], al"
+          }
+        ]
+      },
+      {
+        "label": "LoadMap sets +0x11d0 = 1 and +0x11d4 = 1",
+        "startVa": "0x105946b5",
+        "endVa": "0x105946cc",
+        "rva": "0x002946b5",
+        "fileOffset": "0x00293ab5",
+        "sizeBytes": 23,
+        "bytesHex": "be0100000089b2d01100008b839c01000089b0d4110000",
+        "sha256": "ccb964f71139b578fa92045865f3e45dbcdbee6d4fa7c813bc8f854efb04fac1",
+        "instructions": [
+          {
+            "va": "0x105946b5",
+            "bytesHex": "be01000000",
+            "mnemonic": "mov",
+            "opStr": "esi, 1"
+          },
+          {
+            "va": "0x105946ba",
+            "bytesHex": "89b2d0110000",
+            "mnemonic": "mov",
+            "opStr": "dword ptr [edx + 0x11d0], esi"
+          },
+          {
+            "va": "0x105946c0",
+            "bytesHex": "8b839c010000",
+            "mnemonic": "mov",
+            "opStr": "eax, dword ptr [ebx + 0x19c]"
+          },
+          {
+            "va": "0x105946c6",
+            "bytesHex": "89b0d4110000",
+            "mnemonic": "mov",
+            "opStr": "dword ptr [eax + 0x11d4], esi"
+          }
+        ]
+      },
+      {
+        "label": "FinishLoadSWMap sets +0x11d0 = 1 and +0x11d4 = 1",
+        "startVa": "0x1059aa42",
+        "endVa": "0x1059aa59",
+        "rva": "0x0029aa42",
+        "fileOffset": "0x00299e42",
+        "sizeBytes": 23,
+        "bytesHex": "b8010000008982d01100008b8f9c0100008981d4110000",
+        "sha256": "09138d71e37c2bf7558c731a53fe9e245e520396224d689bb8fe6b11eca794f9",
+        "instructions": [
+          {
+            "va": "0x1059aa42",
+            "bytesHex": "b801000000",
+            "mnemonic": "mov",
+            "opStr": "eax, 1"
+          },
+          {
+            "va": "0x1059aa47",
+            "bytesHex": "8982d0110000",
+            "mnemonic": "mov",
+            "opStr": "dword ptr [edx + 0x11d0], eax"
+          },
+          {
+            "va": "0x1059aa4d",
+            "bytesHex": "8b8f9c010000",
+            "mnemonic": "mov",
+            "opStr": "ecx, dword ptr [edi + 0x19c]"
+          },
+          {
+            "va": "0x1059aa53",
+            "bytesHex": "8981d4110000",
+            "mnemonic": "mov",
+            "opStr": "dword ptr [ecx + 0x11d4], eax"
+          }
+        ]
+      },
+      {
+        "label": "ULevel constructor zeroes +0x11d0 and +0x11d4",
+        "startVa": "0x105d06bd",
+        "endVa": "0x105d06cb",
+        "rva": "0x002d06bd",
+        "fileOffset": "0x002cfabd",
+        "sizeBytes": 14,
+        "bytesHex": "0089bed011000089bed411000089",
+        "sha256": "74602d5d4b33cc04d81b610093191548eeaa2cecd73e58d8e72d107723531f61",
+        "instructions": [
+          {
+            "va": "0x105d06bd",
+            "bytesHex": "0089bed01100",
+            "mnemonic": "add",
+            "opStr": "byte ptr [ecx + 0x11d0be], cl"
+          },
+          {
+            "va": "0x105d06c3",
+            "bytesHex": "0089bed41100",
+            "mnemonic": "add",
+            "opStr": "byte ptr [ecx + 0x11d4be], cl"
+          }
+        ]
+      }
+    ]
+  },
+  "replay": {
+    "totalUnicornVsModelCrossChecks": 624,
+    "fixtures": [
+      {
+        "name": "ulp_x_below_east_32768",
+        "category": "primary_ulp_edge",
+        "note": "1 binary32 ULP below X=32768.0 (20_20 east seam)",
+        "input": {
+          "x": 32767.998046875,
+          "xF32Hex": "0x46ffffff",
+          "xExact": "16777215/512",
+          "y": 81920.0,
+          "yF32Hex": "0x47a00000",
+          "yExact": "81920",
+          "zF32Hex": "0x00000000"
+        },
+        "normalRuntimeCw027f": {
+          "preTruncInt": [
+            32767,
+            81920
+          ],
+          "getSWMapXY": [
+            20,
+            20
+          ],
+          "postLoad": [
+            20,
+            20
+          ],
+          "axesAgreeAtCw027f": true,
+          "tableSlotVa": "0x10c5b6a0",
+          "getCurrentSWLevel": {
+            "asserted": false,
+            "assert": null,
+            "returnedPtrHex": "0x00404000",
+            "returnedLabel": "LEVEL_20_20"
+          }
+        },
+        "cwAndSse2Sweep": [
+          {
+            "cwHex": "0x027f",
+            "pc": 53,
+            "rc": "RN",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              20,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x027f",
+            "pc": 53,
+            "rc": "RN",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              20,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x037f",
+            "pc": 64,
+            "rc": "RN",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              20,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x037f",
+            "pc": 64,
+            "rc": "RN",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              20,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x007f",
+            "pc": 24,
+            "rc": "RN",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              21,
+              20
+            ],
+            "diverges": true
+          },
+          {
+            "cwHex": "0x007f",
+            "pc": 24,
+            "rc": "RN",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              21,
+              20
+            ],
+            "diverges": true
+          },
+          {
+            "cwHex": "0x067f",
+            "pc": 53,
+            "rc": "RD",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              20,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x067f",
+            "pc": 53,
+            "rc": "RD",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              20,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0a7f",
+            "pc": 53,
+            "rc": "RU",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              20,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0a7f",
+            "pc": 53,
+            "rc": "RU",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              20,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0e7f",
+            "pc": 53,
+            "rc": "RZ",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              20,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0e7f",
+            "pc": 53,
+            "rc": "RZ",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              20,
+              20
+            ],
+            "diverges": false
+          }
+        ]
+      },
+      {
+        "name": "edge_x_exact_east_32768",
+        "category": "exact_edge",
+        "note": "Exact X=32768.0 east edge of 20_20 (enters unloaded 21_20 -> fallback this)",
+        "input": {
+          "x": 32768.0,
+          "xF32Hex": "0x47000000",
+          "xExact": "32768",
+          "y": 81920.0,
+          "yF32Hex": "0x47a00000",
+          "yExact": "81920",
+          "zF32Hex": "0x00000000"
+        },
+        "normalRuntimeCw027f": {
+          "preTruncInt": [
+            32768,
+            81920
+          ],
+          "getSWMapXY": [
+            21,
+            20
+          ],
+          "postLoad": [
+            21,
+            20
+          ],
+          "axesAgreeAtCw027f": true,
+          "tableSlotVa": "0x10c5b830",
+          "getCurrentSWLevel": {
+            "asserted": false,
+            "assert": null,
+            "returnedPtrHex": "0x00400000",
+            "returnedLabel": "THIS_LEVEL (fallback)"
+          }
+        },
+        "cwAndSse2Sweep": [
+          {
+            "cwHex": "0x027f",
+            "pc": 53,
+            "rc": "RN",
+            "sse2": 0,
+            "getSWMapXY": [
+              21,
+              20
+            ],
+            "postLoad": [
+              21,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x027f",
+            "pc": 53,
+            "rc": "RN",
+            "sse2": 1,
+            "getSWMapXY": [
+              21,
+              20
+            ],
+            "postLoad": [
+              21,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x037f",
+            "pc": 64,
+            "rc": "RN",
+            "sse2": 0,
+            "getSWMapXY": [
+              21,
+              20
+            ],
+            "postLoad": [
+              21,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x037f",
+            "pc": 64,
+            "rc": "RN",
+            "sse2": 1,
+            "getSWMapXY": [
+              21,
+              20
+            ],
+            "postLoad": [
+              21,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x007f",
+            "pc": 24,
+            "rc": "RN",
+            "sse2": 0,
+            "getSWMapXY": [
+              21,
+              20
+            ],
+            "postLoad": [
+              21,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x007f",
+            "pc": 24,
+            "rc": "RN",
+            "sse2": 1,
+            "getSWMapXY": [
+              21,
+              20
+            ],
+            "postLoad": [
+              21,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x067f",
+            "pc": 53,
+            "rc": "RD",
+            "sse2": 0,
+            "getSWMapXY": [
+              21,
+              20
+            ],
+            "postLoad": [
+              21,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x067f",
+            "pc": 53,
+            "rc": "RD",
+            "sse2": 1,
+            "getSWMapXY": [
+              21,
+              20
+            ],
+            "postLoad": [
+              21,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0a7f",
+            "pc": 53,
+            "rc": "RU",
+            "sse2": 0,
+            "getSWMapXY": [
+              21,
+              20
+            ],
+            "postLoad": [
+              21,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0a7f",
+            "pc": 53,
+            "rc": "RU",
+            "sse2": 1,
+            "getSWMapXY": [
+              21,
+              20
+            ],
+            "postLoad": [
+              21,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0e7f",
+            "pc": 53,
+            "rc": "RZ",
+            "sse2": 0,
+            "getSWMapXY": [
+              21,
+              20
+            ],
+            "postLoad": [
+              21,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0e7f",
+            "pc": 53,
+            "rc": "RZ",
+            "sse2": 1,
+            "getSWMapXY": [
+              21,
+              20
+            ],
+            "postLoad": [
+              21,
+              20
+            ],
+            "diverges": false
+          }
+        ]
+      },
+      {
+        "name": "ulp_x_above_east_32768",
+        "category": "primary_ulp_edge",
+        "note": "1 binary32 ULP above X=32768.0 (inside unloaded 21_20 -> fallback this)",
+        "input": {
+          "x": 32768.00390625,
+          "xF32Hex": "0x47000001",
+          "xExact": "8388609/256",
+          "y": 81920.0,
+          "yF32Hex": "0x47a00000",
+          "yExact": "81920",
+          "zF32Hex": "0x00000000"
+        },
+        "normalRuntimeCw027f": {
+          "preTruncInt": [
+            32768,
+            81920
+          ],
+          "getSWMapXY": [
+            21,
+            20
+          ],
+          "postLoad": [
+            21,
+            20
+          ],
+          "axesAgreeAtCw027f": true,
+          "tableSlotVa": "0x10c5b830",
+          "getCurrentSWLevel": {
+            "asserted": false,
+            "assert": null,
+            "returnedPtrHex": "0x00400000",
+            "returnedLabel": "THIS_LEVEL (fallback)"
+          }
+        },
+        "cwAndSse2Sweep": [
+          {
+            "cwHex": "0x027f",
+            "pc": 53,
+            "rc": "RN",
+            "sse2": 0,
+            "getSWMapXY": [
+              21,
+              20
+            ],
+            "postLoad": [
+              21,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x027f",
+            "pc": 53,
+            "rc": "RN",
+            "sse2": 1,
+            "getSWMapXY": [
+              21,
+              20
+            ],
+            "postLoad": [
+              21,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x037f",
+            "pc": 64,
+            "rc": "RN",
+            "sse2": 0,
+            "getSWMapXY": [
+              21,
+              20
+            ],
+            "postLoad": [
+              21,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x037f",
+            "pc": 64,
+            "rc": "RN",
+            "sse2": 1,
+            "getSWMapXY": [
+              21,
+              20
+            ],
+            "postLoad": [
+              21,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x007f",
+            "pc": 24,
+            "rc": "RN",
+            "sse2": 0,
+            "getSWMapXY": [
+              21,
+              20
+            ],
+            "postLoad": [
+              21,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x007f",
+            "pc": 24,
+            "rc": "RN",
+            "sse2": 1,
+            "getSWMapXY": [
+              21,
+              20
+            ],
+            "postLoad": [
+              21,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x067f",
+            "pc": 53,
+            "rc": "RD",
+            "sse2": 0,
+            "getSWMapXY": [
+              21,
+              20
+            ],
+            "postLoad": [
+              21,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x067f",
+            "pc": 53,
+            "rc": "RD",
+            "sse2": 1,
+            "getSWMapXY": [
+              21,
+              20
+            ],
+            "postLoad": [
+              21,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0a7f",
+            "pc": 53,
+            "rc": "RU",
+            "sse2": 0,
+            "getSWMapXY": [
+              21,
+              20
+            ],
+            "postLoad": [
+              21,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0a7f",
+            "pc": 53,
+            "rc": "RU",
+            "sse2": 1,
+            "getSWMapXY": [
+              21,
+              20
+            ],
+            "postLoad": [
+              21,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0e7f",
+            "pc": 53,
+            "rc": "RZ",
+            "sse2": 0,
+            "getSWMapXY": [
+              21,
+              20
+            ],
+            "postLoad": [
+              21,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0e7f",
+            "pc": 53,
+            "rc": "RZ",
+            "sse2": 1,
+            "getSWMapXY": [
+              21,
+              20
+            ],
+            "postLoad": [
+              21,
+              20
+            ],
+            "diverges": false
+          }
+        ]
+      },
+      {
+        "name": "ulp_y_below_shared_98304",
+        "category": "primary_ulp_edge",
+        "note": "1 binary32 ULP below Y=98304.0 (20_20/20_21 shared seam -> 20_20)",
+        "input": {
+          "x": 16384.0,
+          "xF32Hex": "0x46800000",
+          "xExact": "16384",
+          "y": 98303.9921875,
+          "yF32Hex": "0x47bfffff",
+          "yExact": "12582911/128",
+          "zF32Hex": "0x00000000"
+        },
+        "normalRuntimeCw027f": {
+          "preTruncInt": [
+            16384,
+            98303
+          ],
+          "getSWMapXY": [
+            20,
+            20
+          ],
+          "postLoad": [
+            20,
+            20
+          ],
+          "axesAgreeAtCw027f": true,
+          "tableSlotVa": "0x10c5b6a0",
+          "getCurrentSWLevel": {
+            "asserted": false,
+            "assert": null,
+            "returnedPtrHex": "0x00404000",
+            "returnedLabel": "LEVEL_20_20"
+          }
+        },
+        "cwAndSse2Sweep": [
+          {
+            "cwHex": "0x027f",
+            "pc": 53,
+            "rc": "RN",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              20,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x027f",
+            "pc": 53,
+            "rc": "RN",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              20,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x037f",
+            "pc": 64,
+            "rc": "RN",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              20,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x037f",
+            "pc": 64,
+            "rc": "RN",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              20,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x007f",
+            "pc": 24,
+            "rc": "RN",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              20,
+              21
+            ],
+            "diverges": true
+          },
+          {
+            "cwHex": "0x007f",
+            "pc": 24,
+            "rc": "RN",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              20,
+              21
+            ],
+            "diverges": true
+          },
+          {
+            "cwHex": "0x067f",
+            "pc": 53,
+            "rc": "RD",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              20,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x067f",
+            "pc": 53,
+            "rc": "RD",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              20,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0a7f",
+            "pc": 53,
+            "rc": "RU",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              20,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0a7f",
+            "pc": 53,
+            "rc": "RU",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              20,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0e7f",
+            "pc": 53,
+            "rc": "RZ",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              20,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0e7f",
+            "pc": 53,
+            "rc": "RZ",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              20,
+              20
+            ],
+            "diverges": false
+          }
+        ]
+      },
+      {
+        "name": "edge_y_exact_shared_98304",
+        "category": "exact_edge",
+        "note": "Exact Y=98304.0 shared seam between 20_20 and 20_21 (-> 20_21)",
+        "input": {
+          "x": 16384.0,
+          "xF32Hex": "0x46800000",
+          "xExact": "16384",
+          "y": 98304.0,
+          "yF32Hex": "0x47c00000",
+          "yExact": "98304",
+          "zF32Hex": "0x00000000"
+        },
+        "normalRuntimeCw027f": {
+          "preTruncInt": [
+            16384,
+            98304
+          ],
+          "getSWMapXY": [
+            20,
+            21
+          ],
+          "postLoad": [
+            20,
+            21
+          ],
+          "axesAgreeAtCw027f": true,
+          "tableSlotVa": "0x10c5b6a4",
+          "getCurrentSWLevel": {
+            "asserted": false,
+            "assert": null,
+            "returnedPtrHex": "0x00406000",
+            "returnedLabel": "LEVEL_20_21"
+          }
+        },
+        "cwAndSse2Sweep": [
+          {
+            "cwHex": "0x027f",
+            "pc": 53,
+            "rc": "RN",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              21
+            ],
+            "postLoad": [
+              20,
+              21
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x027f",
+            "pc": 53,
+            "rc": "RN",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              21
+            ],
+            "postLoad": [
+              20,
+              21
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x037f",
+            "pc": 64,
+            "rc": "RN",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              21
+            ],
+            "postLoad": [
+              20,
+              21
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x037f",
+            "pc": 64,
+            "rc": "RN",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              21
+            ],
+            "postLoad": [
+              20,
+              21
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x007f",
+            "pc": 24,
+            "rc": "RN",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              21
+            ],
+            "postLoad": [
+              20,
+              21
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x007f",
+            "pc": 24,
+            "rc": "RN",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              21
+            ],
+            "postLoad": [
+              20,
+              21
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x067f",
+            "pc": 53,
+            "rc": "RD",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              21
+            ],
+            "postLoad": [
+              20,
+              21
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x067f",
+            "pc": 53,
+            "rc": "RD",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              21
+            ],
+            "postLoad": [
+              20,
+              21
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0a7f",
+            "pc": 53,
+            "rc": "RU",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              21
+            ],
+            "postLoad": [
+              20,
+              21
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0a7f",
+            "pc": 53,
+            "rc": "RU",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              21
+            ],
+            "postLoad": [
+              20,
+              21
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0e7f",
+            "pc": 53,
+            "rc": "RZ",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              21
+            ],
+            "postLoad": [
+              20,
+              21
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0e7f",
+            "pc": 53,
+            "rc": "RZ",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              21
+            ],
+            "postLoad": [
+              20,
+              21
+            ],
+            "diverges": false
+          }
+        ]
+      },
+      {
+        "name": "ulp_y_above_shared_98304",
+        "category": "primary_ulp_edge",
+        "note": "1 binary32 ULP above Y=98304.0 (20_20/20_21 shared seam -> 20_21)",
+        "input": {
+          "x": 16384.0,
+          "xF32Hex": "0x46800000",
+          "xExact": "16384",
+          "y": 98304.0078125,
+          "yF32Hex": "0x47c00001",
+          "yExact": "12582913/128",
+          "zF32Hex": "0x00000000"
+        },
+        "normalRuntimeCw027f": {
+          "preTruncInt": [
+            16384,
+            98304
+          ],
+          "getSWMapXY": [
+            20,
+            21
+          ],
+          "postLoad": [
+            20,
+            21
+          ],
+          "axesAgreeAtCw027f": true,
+          "tableSlotVa": "0x10c5b6a4",
+          "getCurrentSWLevel": {
+            "asserted": false,
+            "assert": null,
+            "returnedPtrHex": "0x00406000",
+            "returnedLabel": "LEVEL_20_21"
+          }
+        },
+        "cwAndSse2Sweep": [
+          {
+            "cwHex": "0x027f",
+            "pc": 53,
+            "rc": "RN",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              21
+            ],
+            "postLoad": [
+              20,
+              21
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x027f",
+            "pc": 53,
+            "rc": "RN",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              21
+            ],
+            "postLoad": [
+              20,
+              21
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x037f",
+            "pc": 64,
+            "rc": "RN",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              21
+            ],
+            "postLoad": [
+              20,
+              21
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x037f",
+            "pc": 64,
+            "rc": "RN",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              21
+            ],
+            "postLoad": [
+              20,
+              21
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x007f",
+            "pc": 24,
+            "rc": "RN",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              21
+            ],
+            "postLoad": [
+              20,
+              21
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x007f",
+            "pc": 24,
+            "rc": "RN",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              21
+            ],
+            "postLoad": [
+              20,
+              21
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x067f",
+            "pc": 53,
+            "rc": "RD",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              21
+            ],
+            "postLoad": [
+              20,
+              21
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x067f",
+            "pc": 53,
+            "rc": "RD",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              21
+            ],
+            "postLoad": [
+              20,
+              21
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0a7f",
+            "pc": 53,
+            "rc": "RU",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              21
+            ],
+            "postLoad": [
+              20,
+              21
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0a7f",
+            "pc": 53,
+            "rc": "RU",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              21
+            ],
+            "postLoad": [
+              20,
+              21
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0e7f",
+            "pc": 53,
+            "rc": "RZ",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              21
+            ],
+            "postLoad": [
+              20,
+              21
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0e7f",
+            "pc": 53,
+            "rc": "RZ",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              21
+            ],
+            "postLoad": [
+              20,
+              21
+            ],
+            "diverges": false
+          }
+        ]
+      },
+      {
+        "name": "ulp_x_below_west_0",
+        "category": "west_zero_seam",
+        "note": "1 binary32 ULP below X=0.0 (-2^-149): GetCurrentSWLevel stays 20_20 due to _ftol2 toward zero",
+        "input": {
+          "x": -1.401298464324817e-45,
+          "xF32Hex": "0x80000001",
+          "xExact": "-1/713623846352979940529142984724747568191373312",
+          "y": 81920.0,
+          "yF32Hex": "0x47a00000",
+          "yExact": "81920",
+          "zF32Hex": "0x00000000"
+        },
+        "normalRuntimeCw027f": {
+          "preTruncInt": [
+            0,
+            81920
+          ],
+          "getSWMapXY": [
+            20,
+            20
+          ],
+          "postLoad": [
+            20,
+            20
+          ],
+          "axesAgreeAtCw027f": true,
+          "tableSlotVa": "0x10c5b6a0",
+          "getCurrentSWLevel": {
+            "asserted": false,
+            "assert": null,
+            "returnedPtrHex": "0x00404000",
+            "returnedLabel": "LEVEL_20_20"
+          }
+        },
+        "cwAndSse2Sweep": [
+          {
+            "cwHex": "0x027f",
+            "pc": 53,
+            "rc": "RN",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              20,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x027f",
+            "pc": 53,
+            "rc": "RN",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              20,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x037f",
+            "pc": 64,
+            "rc": "RN",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              20,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x037f",
+            "pc": 64,
+            "rc": "RN",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              20,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x007f",
+            "pc": 24,
+            "rc": "RN",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              20,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x007f",
+            "pc": 24,
+            "rc": "RN",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              20,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x067f",
+            "pc": 53,
+            "rc": "RD",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              19,
+              20
+            ],
+            "diverges": true
+          },
+          {
+            "cwHex": "0x067f",
+            "pc": 53,
+            "rc": "RD",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              19,
+              20
+            ],
+            "diverges": true
+          },
+          {
+            "cwHex": "0x0a7f",
+            "pc": 53,
+            "rc": "RU",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              20,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0a7f",
+            "pc": 53,
+            "rc": "RU",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              20,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0e7f",
+            "pc": 53,
+            "rc": "RZ",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              19,
+              20
+            ],
+            "diverges": true
+          },
+          {
+            "cwHex": "0x0e7f",
+            "pc": 53,
+            "rc": "RZ",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              19,
+              20
+            ],
+            "diverges": true
+          }
+        ]
+      },
+      {
+        "name": "edge_x_exact_west_0",
+        "category": "exact_edge",
+        "note": "Exact X=0.0 west edge of 20_20 (-> 20_20)",
+        "input": {
+          "x": 0.0,
+          "xF32Hex": "0x00000000",
+          "xExact": "0",
+          "y": 81920.0,
+          "yF32Hex": "0x47a00000",
+          "yExact": "81920",
+          "zF32Hex": "0x00000000"
+        },
+        "normalRuntimeCw027f": {
+          "preTruncInt": [
+            0,
+            81920
+          ],
+          "getSWMapXY": [
+            20,
+            20
+          ],
+          "postLoad": [
+            20,
+            20
+          ],
+          "axesAgreeAtCw027f": true,
+          "tableSlotVa": "0x10c5b6a0",
+          "getCurrentSWLevel": {
+            "asserted": false,
+            "assert": null,
+            "returnedPtrHex": "0x00404000",
+            "returnedLabel": "LEVEL_20_20"
+          }
+        },
+        "cwAndSse2Sweep": [
+          {
+            "cwHex": "0x027f",
+            "pc": 53,
+            "rc": "RN",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              20,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x027f",
+            "pc": 53,
+            "rc": "RN",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              20,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x037f",
+            "pc": 64,
+            "rc": "RN",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              20,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x037f",
+            "pc": 64,
+            "rc": "RN",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              20,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x007f",
+            "pc": 24,
+            "rc": "RN",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              20,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x007f",
+            "pc": 24,
+            "rc": "RN",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              20,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x067f",
+            "pc": 53,
+            "rc": "RD",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              20,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x067f",
+            "pc": 53,
+            "rc": "RD",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              20,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0a7f",
+            "pc": 53,
+            "rc": "RU",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              20,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0a7f",
+            "pc": 53,
+            "rc": "RU",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              20,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0e7f",
+            "pc": 53,
+            "rc": "RZ",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              20,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0e7f",
+            "pc": 53,
+            "rc": "RZ",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              20,
+              20
+            ],
+            "diverges": false
+          }
+        ]
+      },
+      {
+        "name": "ulp_x_above_west_0",
+        "category": "west_zero_seam",
+        "note": "1 binary32 ULP above X=0.0 (+2^-149 -> 20_20)",
+        "input": {
+          "x": 1.401298464324817e-45,
+          "xF32Hex": "0x00000001",
+          "xExact": "1/713623846352979940529142984724747568191373312",
+          "y": 81920.0,
+          "yF32Hex": "0x47a00000",
+          "yExact": "81920",
+          "zF32Hex": "0x00000000"
+        },
+        "normalRuntimeCw027f": {
+          "preTruncInt": [
+            0,
+            81920
+          ],
+          "getSWMapXY": [
+            20,
+            20
+          ],
+          "postLoad": [
+            20,
+            20
+          ],
+          "axesAgreeAtCw027f": true,
+          "tableSlotVa": "0x10c5b6a0",
+          "getCurrentSWLevel": {
+            "asserted": false,
+            "assert": null,
+            "returnedPtrHex": "0x00404000",
+            "returnedLabel": "LEVEL_20_20"
+          }
+        },
+        "cwAndSse2Sweep": [
+          {
+            "cwHex": "0x027f",
+            "pc": 53,
+            "rc": "RN",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              20,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x027f",
+            "pc": 53,
+            "rc": "RN",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              20,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x037f",
+            "pc": 64,
+            "rc": "RN",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              20,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x037f",
+            "pc": 64,
+            "rc": "RN",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              20,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x007f",
+            "pc": 24,
+            "rc": "RN",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              20,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x007f",
+            "pc": 24,
+            "rc": "RN",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              20,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x067f",
+            "pc": 53,
+            "rc": "RD",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              20,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x067f",
+            "pc": 53,
+            "rc": "RD",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              20,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0a7f",
+            "pc": 53,
+            "rc": "RU",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              20,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0a7f",
+            "pc": 53,
+            "rc": "RU",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              20,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0e7f",
+            "pc": 53,
+            "rc": "RZ",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              20,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0e7f",
+            "pc": 53,
+            "rc": "RZ",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              20,
+              20
+            ],
+            "diverges": false
+          }
+        ]
+      },
+      {
+        "name": "divergence_x_neg_half",
+        "category": "postload_divergence",
+        "note": "X=-0.5: GetCurrentSWLevel returns 20_20 (tileX=20) while PostLoad computes tileX=19 under normal CW 0x027f",
+        "input": {
+          "x": -0.5,
+          "xF32Hex": "0xbf000000",
+          "xExact": "-1/2",
+          "y": 81920.0,
+          "yF32Hex": "0x47a00000",
+          "yExact": "81920",
+          "zF32Hex": "0x00000000"
+        },
+        "normalRuntimeCw027f": {
+          "preTruncInt": [
+            0,
+            81920
+          ],
+          "getSWMapXY": [
+            20,
+            20
+          ],
+          "postLoad": [
+            19,
+            20
+          ],
+          "axesAgreeAtCw027f": false,
+          "tableSlotVa": "0x10c5b6a0",
+          "getCurrentSWLevel": {
+            "asserted": false,
+            "assert": null,
+            "returnedPtrHex": "0x00404000",
+            "returnedLabel": "LEVEL_20_20"
+          }
+        },
+        "cwAndSse2Sweep": [
+          {
+            "cwHex": "0x027f",
+            "pc": 53,
+            "rc": "RN",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              19,
+              20
+            ],
+            "diverges": true
+          },
+          {
+            "cwHex": "0x027f",
+            "pc": 53,
+            "rc": "RN",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              19,
+              20
+            ],
+            "diverges": true
+          },
+          {
+            "cwHex": "0x037f",
+            "pc": 64,
+            "rc": "RN",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              19,
+              20
+            ],
+            "diverges": true
+          },
+          {
+            "cwHex": "0x037f",
+            "pc": 64,
+            "rc": "RN",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              19,
+              20
+            ],
+            "diverges": true
+          },
+          {
+            "cwHex": "0x007f",
+            "pc": 24,
+            "rc": "RN",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              19,
+              20
+            ],
+            "diverges": true
+          },
+          {
+            "cwHex": "0x007f",
+            "pc": 24,
+            "rc": "RN",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              19,
+              20
+            ],
+            "diverges": true
+          },
+          {
+            "cwHex": "0x067f",
+            "pc": 53,
+            "rc": "RD",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              19,
+              20
+            ],
+            "diverges": true
+          },
+          {
+            "cwHex": "0x067f",
+            "pc": 53,
+            "rc": "RD",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              19,
+              20
+            ],
+            "diverges": true
+          },
+          {
+            "cwHex": "0x0a7f",
+            "pc": 53,
+            "rc": "RU",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              19,
+              20
+            ],
+            "diverges": true
+          },
+          {
+            "cwHex": "0x0a7f",
+            "pc": 53,
+            "rc": "RU",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              19,
+              20
+            ],
+            "diverges": true
+          },
+          {
+            "cwHex": "0x0e7f",
+            "pc": 53,
+            "rc": "RZ",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              19,
+              20
+            ],
+            "diverges": true
+          },
+          {
+            "cwHex": "0x0e7f",
+            "pc": 53,
+            "rc": "RZ",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              19,
+              20
+            ],
+            "diverges": true
+          }
+        ]
+      },
+      {
+        "name": "divergence_x_above_neg1_1ulp",
+        "category": "postload_divergence",
+        "note": "1 binary32 ULP above X=-1.0 (-0.99999994): last negative float returning tileX=20 in GetCurrentSWLevel vs 19 in PostLoad",
+        "input": {
+          "x": -0.9999999403953552,
+          "xF32Hex": "0xbf7fffff",
+          "xExact": "-16777215/16777216",
+          "y": 81920.0,
+          "yF32Hex": "0x47a00000",
+          "yExact": "81920",
+          "zF32Hex": "0x00000000"
+        },
+        "normalRuntimeCw027f": {
+          "preTruncInt": [
+            0,
+            81920
+          ],
+          "getSWMapXY": [
+            20,
+            20
+          ],
+          "postLoad": [
+            19,
+            20
+          ],
+          "axesAgreeAtCw027f": false,
+          "tableSlotVa": "0x10c5b6a0",
+          "getCurrentSWLevel": {
+            "asserted": false,
+            "assert": null,
+            "returnedPtrHex": "0x00404000",
+            "returnedLabel": "LEVEL_20_20"
+          }
+        },
+        "cwAndSse2Sweep": [
+          {
+            "cwHex": "0x027f",
+            "pc": 53,
+            "rc": "RN",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              19,
+              20
+            ],
+            "diverges": true
+          },
+          {
+            "cwHex": "0x027f",
+            "pc": 53,
+            "rc": "RN",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              19,
+              20
+            ],
+            "diverges": true
+          },
+          {
+            "cwHex": "0x037f",
+            "pc": 64,
+            "rc": "RN",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              19,
+              20
+            ],
+            "diverges": true
+          },
+          {
+            "cwHex": "0x037f",
+            "pc": 64,
+            "rc": "RN",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              19,
+              20
+            ],
+            "diverges": true
+          },
+          {
+            "cwHex": "0x007f",
+            "pc": 24,
+            "rc": "RN",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              19,
+              20
+            ],
+            "diverges": true
+          },
+          {
+            "cwHex": "0x007f",
+            "pc": 24,
+            "rc": "RN",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              19,
+              20
+            ],
+            "diverges": true
+          },
+          {
+            "cwHex": "0x067f",
+            "pc": 53,
+            "rc": "RD",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              19,
+              20
+            ],
+            "diverges": true
+          },
+          {
+            "cwHex": "0x067f",
+            "pc": 53,
+            "rc": "RD",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              19,
+              20
+            ],
+            "diverges": true
+          },
+          {
+            "cwHex": "0x0a7f",
+            "pc": 53,
+            "rc": "RU",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              19,
+              20
+            ],
+            "diverges": true
+          },
+          {
+            "cwHex": "0x0a7f",
+            "pc": 53,
+            "rc": "RU",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              19,
+              20
+            ],
+            "diverges": true
+          },
+          {
+            "cwHex": "0x0e7f",
+            "pc": 53,
+            "rc": "RZ",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              19,
+              20
+            ],
+            "diverges": true
+          },
+          {
+            "cwHex": "0x0e7f",
+            "pc": 53,
+            "rc": "RZ",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              19,
+              20
+            ],
+            "diverges": true
+          }
+        ]
+      },
+      {
+        "name": "edge_x_actual_flip_neg1",
+        "category": "west_zero_seam",
+        "note": "Exact X=-1.0: actual GetCurrentSWLevel flip point from tileX=20 to tileX=19 (unloaded 19_20 -> fallback this)",
+        "input": {
+          "x": -1.0,
+          "xF32Hex": "0xbf800000",
+          "xExact": "-1",
+          "y": 81920.0,
+          "yF32Hex": "0x47a00000",
+          "yExact": "81920",
+          "zF32Hex": "0x00000000"
+        },
+        "normalRuntimeCw027f": {
+          "preTruncInt": [
+            -1,
+            81920
+          ],
+          "getSWMapXY": [
+            19,
+            20
+          ],
+          "postLoad": [
+            19,
+            20
+          ],
+          "axesAgreeAtCw027f": true,
+          "tableSlotVa": "0x10c5b510",
+          "getCurrentSWLevel": {
+            "asserted": false,
+            "assert": null,
+            "returnedPtrHex": "0x00400000",
+            "returnedLabel": "THIS_LEVEL (fallback)"
+          }
+        },
+        "cwAndSse2Sweep": [
+          {
+            "cwHex": "0x027f",
+            "pc": 53,
+            "rc": "RN",
+            "sse2": 0,
+            "getSWMapXY": [
+              19,
+              20
+            ],
+            "postLoad": [
+              19,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x027f",
+            "pc": 53,
+            "rc": "RN",
+            "sse2": 1,
+            "getSWMapXY": [
+              19,
+              20
+            ],
+            "postLoad": [
+              19,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x037f",
+            "pc": 64,
+            "rc": "RN",
+            "sse2": 0,
+            "getSWMapXY": [
+              19,
+              20
+            ],
+            "postLoad": [
+              19,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x037f",
+            "pc": 64,
+            "rc": "RN",
+            "sse2": 1,
+            "getSWMapXY": [
+              19,
+              20
+            ],
+            "postLoad": [
+              19,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x007f",
+            "pc": 24,
+            "rc": "RN",
+            "sse2": 0,
+            "getSWMapXY": [
+              19,
+              20
+            ],
+            "postLoad": [
+              19,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x007f",
+            "pc": 24,
+            "rc": "RN",
+            "sse2": 1,
+            "getSWMapXY": [
+              19,
+              20
+            ],
+            "postLoad": [
+              19,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x067f",
+            "pc": 53,
+            "rc": "RD",
+            "sse2": 0,
+            "getSWMapXY": [
+              19,
+              20
+            ],
+            "postLoad": [
+              19,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x067f",
+            "pc": 53,
+            "rc": "RD",
+            "sse2": 1,
+            "getSWMapXY": [
+              19,
+              20
+            ],
+            "postLoad": [
+              19,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0a7f",
+            "pc": 53,
+            "rc": "RU",
+            "sse2": 0,
+            "getSWMapXY": [
+              19,
+              20
+            ],
+            "postLoad": [
+              19,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0a7f",
+            "pc": 53,
+            "rc": "RU",
+            "sse2": 1,
+            "getSWMapXY": [
+              19,
+              20
+            ],
+            "postLoad": [
+              19,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0e7f",
+            "pc": 53,
+            "rc": "RZ",
+            "sse2": 0,
+            "getSWMapXY": [
+              19,
+              20
+            ],
+            "postLoad": [
+              19,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0e7f",
+            "pc": 53,
+            "rc": "RZ",
+            "sse2": 1,
+            "getSWMapXY": [
+              19,
+              20
+            ],
+            "postLoad": [
+              19,
+              20
+            ],
+            "diverges": false
+          }
+        ]
+      },
+      {
+        "name": "ulp_x_below_actual_flip_neg1",
+        "category": "west_zero_seam",
+        "note": "1 binary32 ULP below X=-1.0: both paths yield tileX=19",
+        "input": {
+          "x": -1.0000001192092896,
+          "xF32Hex": "0xbf800001",
+          "xExact": "-8388609/8388608",
+          "y": 81920.0,
+          "yF32Hex": "0x47a00000",
+          "yExact": "81920",
+          "zF32Hex": "0x00000000"
+        },
+        "normalRuntimeCw027f": {
+          "preTruncInt": [
+            -1,
+            81920
+          ],
+          "getSWMapXY": [
+            19,
+            20
+          ],
+          "postLoad": [
+            19,
+            20
+          ],
+          "axesAgreeAtCw027f": true,
+          "tableSlotVa": "0x10c5b510",
+          "getCurrentSWLevel": {
+            "asserted": false,
+            "assert": null,
+            "returnedPtrHex": "0x00400000",
+            "returnedLabel": "THIS_LEVEL (fallback)"
+          }
+        },
+        "cwAndSse2Sweep": [
+          {
+            "cwHex": "0x027f",
+            "pc": 53,
+            "rc": "RN",
+            "sse2": 0,
+            "getSWMapXY": [
+              19,
+              20
+            ],
+            "postLoad": [
+              19,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x027f",
+            "pc": 53,
+            "rc": "RN",
+            "sse2": 1,
+            "getSWMapXY": [
+              19,
+              20
+            ],
+            "postLoad": [
+              19,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x037f",
+            "pc": 64,
+            "rc": "RN",
+            "sse2": 0,
+            "getSWMapXY": [
+              19,
+              20
+            ],
+            "postLoad": [
+              19,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x037f",
+            "pc": 64,
+            "rc": "RN",
+            "sse2": 1,
+            "getSWMapXY": [
+              19,
+              20
+            ],
+            "postLoad": [
+              19,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x007f",
+            "pc": 24,
+            "rc": "RN",
+            "sse2": 0,
+            "getSWMapXY": [
+              19,
+              20
+            ],
+            "postLoad": [
+              19,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x007f",
+            "pc": 24,
+            "rc": "RN",
+            "sse2": 1,
+            "getSWMapXY": [
+              19,
+              20
+            ],
+            "postLoad": [
+              19,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x067f",
+            "pc": 53,
+            "rc": "RD",
+            "sse2": 0,
+            "getSWMapXY": [
+              19,
+              20
+            ],
+            "postLoad": [
+              19,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x067f",
+            "pc": 53,
+            "rc": "RD",
+            "sse2": 1,
+            "getSWMapXY": [
+              19,
+              20
+            ],
+            "postLoad": [
+              19,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0a7f",
+            "pc": 53,
+            "rc": "RU",
+            "sse2": 0,
+            "getSWMapXY": [
+              19,
+              20
+            ],
+            "postLoad": [
+              19,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0a7f",
+            "pc": 53,
+            "rc": "RU",
+            "sse2": 1,
+            "getSWMapXY": [
+              19,
+              20
+            ],
+            "postLoad": [
+              19,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0e7f",
+            "pc": 53,
+            "rc": "RZ",
+            "sse2": 0,
+            "getSWMapXY": [
+              19,
+              20
+            ],
+            "postLoad": [
+              19,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0e7f",
+            "pc": 53,
+            "rc": "RZ",
+            "sse2": 1,
+            "getSWMapXY": [
+              19,
+              20
+            ],
+            "postLoad": [
+              19,
+              20
+            ],
+            "diverges": false
+          }
+        ]
+      },
+      {
+        "name": "x87_pc_tie_x_neg2m35",
+        "category": "x87_precision_probe",
+        "note": "X=-2^-35 (0xae000000): exact 53-bit RN-even tie at 360448.0 (PostLoad 0x027f->20, 0x037f/sse2=0->19, 0x037f/sse2=1->20)",
+        "input": {
+          "x": -2.9103830456733704e-11,
+          "xF32Hex": "0xae000000",
+          "xExact": "-1/34359738368",
+          "y": 81920.0,
+          "yF32Hex": "0x47a00000",
+          "yExact": "81920",
+          "zF32Hex": "0x00000000"
+        },
+        "normalRuntimeCw027f": {
+          "preTruncInt": [
+            0,
+            81920
+          ],
+          "getSWMapXY": [
+            20,
+            20
+          ],
+          "postLoad": [
+            20,
+            20
+          ],
+          "axesAgreeAtCw027f": true,
+          "tableSlotVa": "0x10c5b6a0",
+          "getCurrentSWLevel": {
+            "asserted": false,
+            "assert": null,
+            "returnedPtrHex": "0x00404000",
+            "returnedLabel": "LEVEL_20_20"
+          }
+        },
+        "cwAndSse2Sweep": [
+          {
+            "cwHex": "0x027f",
+            "pc": 53,
+            "rc": "RN",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              20,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x027f",
+            "pc": 53,
+            "rc": "RN",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              20,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x037f",
+            "pc": 64,
+            "rc": "RN",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              19,
+              20
+            ],
+            "diverges": true
+          },
+          {
+            "cwHex": "0x037f",
+            "pc": 64,
+            "rc": "RN",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              20,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x007f",
+            "pc": 24,
+            "rc": "RN",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              20,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x007f",
+            "pc": 24,
+            "rc": "RN",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              20,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x067f",
+            "pc": 53,
+            "rc": "RD",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              19,
+              20
+            ],
+            "diverges": true
+          },
+          {
+            "cwHex": "0x067f",
+            "pc": 53,
+            "rc": "RD",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              19,
+              20
+            ],
+            "diverges": true
+          },
+          {
+            "cwHex": "0x0a7f",
+            "pc": 53,
+            "rc": "RU",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              20,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0a7f",
+            "pc": 53,
+            "rc": "RU",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              20,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0e7f",
+            "pc": 53,
+            "rc": "RZ",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              19,
+              20
+            ],
+            "diverges": true
+          },
+          {
+            "cwHex": "0x0e7f",
+            "pc": 53,
+            "rc": "RZ",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              19,
+              20
+            ],
+            "diverges": true
+          }
+        ]
+      },
+      {
+        "name": "x87_pc_double_round_x_aebfffff",
+        "category": "x87_precision_probe",
+        "note": "X=0xaebfffff (1 f32-ULP above -3*2^-35): fadd 360448 rounds down to 360448-2^-34, then fadd 9.0 hits exact tie 20-2^-49 and rounds back UP to 20.0 under 0x027f",
+        "input": {
+          "x": -8.731148443130721e-11,
+          "xF32Hex": "0xaebfffff",
+          "xExact": "-12582911/144115188075855872",
+          "y": 81920.0,
+          "yF32Hex": "0x47a00000",
+          "yExact": "81920",
+          "zF32Hex": "0x00000000"
+        },
+        "normalRuntimeCw027f": {
+          "preTruncInt": [
+            0,
+            81920
+          ],
+          "getSWMapXY": [
+            20,
+            20
+          ],
+          "postLoad": [
+            20,
+            20
+          ],
+          "axesAgreeAtCw027f": true,
+          "tableSlotVa": "0x10c5b6a0",
+          "getCurrentSWLevel": {
+            "asserted": false,
+            "assert": null,
+            "returnedPtrHex": "0x00404000",
+            "returnedLabel": "LEVEL_20_20"
+          }
+        },
+        "cwAndSse2Sweep": [
+          {
+            "cwHex": "0x027f",
+            "pc": 53,
+            "rc": "RN",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              20,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x027f",
+            "pc": 53,
+            "rc": "RN",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              20,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x037f",
+            "pc": 64,
+            "rc": "RN",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              19,
+              20
+            ],
+            "diverges": true
+          },
+          {
+            "cwHex": "0x037f",
+            "pc": 64,
+            "rc": "RN",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              19,
+              20
+            ],
+            "diverges": true
+          },
+          {
+            "cwHex": "0x007f",
+            "pc": 24,
+            "rc": "RN",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              20,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x007f",
+            "pc": 24,
+            "rc": "RN",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              20,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x067f",
+            "pc": 53,
+            "rc": "RD",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              19,
+              20
+            ],
+            "diverges": true
+          },
+          {
+            "cwHex": "0x067f",
+            "pc": 53,
+            "rc": "RD",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              19,
+              20
+            ],
+            "diverges": true
+          },
+          {
+            "cwHex": "0x0a7f",
+            "pc": 53,
+            "rc": "RU",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              20,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0a7f",
+            "pc": 53,
+            "rc": "RU",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              20,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0e7f",
+            "pc": 53,
+            "rc": "RZ",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              19,
+              20
+            ],
+            "diverges": true
+          },
+          {
+            "cwHex": "0x0e7f",
+            "pc": 53,
+            "rc": "RZ",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              19,
+              20
+            ],
+            "diverges": true
+          }
+        ]
+      },
+      {
+        "name": "x87_pc_flip_x_neg3x2m35",
+        "category": "x87_precision_probe",
+        "note": "X=-3*2^-35 (0xaec00000): exact first negative float32 where PostLoad flips to tileX=19 under normal runtime CW 0x027f (GetCurrentSWLevel remains 20)",
+        "input": {
+          "x": -8.731149137020111e-11,
+          "xF32Hex": "0xaec00000",
+          "xExact": "-3/34359738368",
+          "y": 81920.0,
+          "yF32Hex": "0x47a00000",
+          "yExact": "81920",
+          "zF32Hex": "0x00000000"
+        },
+        "normalRuntimeCw027f": {
+          "preTruncInt": [
+            0,
+            81920
+          ],
+          "getSWMapXY": [
+            20,
+            20
+          ],
+          "postLoad": [
+            19,
+            20
+          ],
+          "axesAgreeAtCw027f": false,
+          "tableSlotVa": "0x10c5b6a0",
+          "getCurrentSWLevel": {
+            "asserted": false,
+            "assert": null,
+            "returnedPtrHex": "0x00404000",
+            "returnedLabel": "LEVEL_20_20"
+          }
+        },
+        "cwAndSse2Sweep": [
+          {
+            "cwHex": "0x027f",
+            "pc": 53,
+            "rc": "RN",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              19,
+              20
+            ],
+            "diverges": true
+          },
+          {
+            "cwHex": "0x027f",
+            "pc": 53,
+            "rc": "RN",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              19,
+              20
+            ],
+            "diverges": true
+          },
+          {
+            "cwHex": "0x037f",
+            "pc": 64,
+            "rc": "RN",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              19,
+              20
+            ],
+            "diverges": true
+          },
+          {
+            "cwHex": "0x037f",
+            "pc": 64,
+            "rc": "RN",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              19,
+              20
+            ],
+            "diverges": true
+          },
+          {
+            "cwHex": "0x007f",
+            "pc": 24,
+            "rc": "RN",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              20,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x007f",
+            "pc": 24,
+            "rc": "RN",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              20,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x067f",
+            "pc": 53,
+            "rc": "RD",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              19,
+              20
+            ],
+            "diverges": true
+          },
+          {
+            "cwHex": "0x067f",
+            "pc": 53,
+            "rc": "RD",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              19,
+              20
+            ],
+            "diverges": true
+          },
+          {
+            "cwHex": "0x0a7f",
+            "pc": 53,
+            "rc": "RU",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              20,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0a7f",
+            "pc": 53,
+            "rc": "RU",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              20,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0e7f",
+            "pc": 53,
+            "rc": "RZ",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              19,
+              20
+            ],
+            "diverges": true
+          },
+          {
+            "cwHex": "0x0e7f",
+            "pc": 53,
+            "rc": "RZ",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              19,
+              20
+            ],
+            "diverges": true
+          }
+        ]
+      },
+      {
+        "name": "x87_pc_64bit_x_neg2m44",
+        "category": "x87_precision_probe",
+        "note": "X=-2^-44 (0xa9800000): PostLoad 0x027f->20, 0x037f/sse2=0->19, 0x037f/sse2=1->20 (exposes fstp qword in SSE2 _ftol2)",
+        "input": {
+          "x": -5.684341886080802e-14,
+          "xF32Hex": "0xa9800000",
+          "xExact": "-1/17592186044416",
+          "y": 81920.0,
+          "yF32Hex": "0x47a00000",
+          "yExact": "81920",
+          "zF32Hex": "0x00000000"
+        },
+        "normalRuntimeCw027f": {
+          "preTruncInt": [
+            0,
+            81920
+          ],
+          "getSWMapXY": [
+            20,
+            20
+          ],
+          "postLoad": [
+            20,
+            20
+          ],
+          "axesAgreeAtCw027f": true,
+          "tableSlotVa": "0x10c5b6a0",
+          "getCurrentSWLevel": {
+            "asserted": false,
+            "assert": null,
+            "returnedPtrHex": "0x00404000",
+            "returnedLabel": "LEVEL_20_20"
+          }
+        },
+        "cwAndSse2Sweep": [
+          {
+            "cwHex": "0x027f",
+            "pc": 53,
+            "rc": "RN",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              20,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x027f",
+            "pc": 53,
+            "rc": "RN",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              20,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x037f",
+            "pc": 64,
+            "rc": "RN",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              19,
+              20
+            ],
+            "diverges": true
+          },
+          {
+            "cwHex": "0x037f",
+            "pc": 64,
+            "rc": "RN",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              20,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x007f",
+            "pc": 24,
+            "rc": "RN",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              20,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x007f",
+            "pc": 24,
+            "rc": "RN",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              20,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x067f",
+            "pc": 53,
+            "rc": "RD",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              19,
+              20
+            ],
+            "diverges": true
+          },
+          {
+            "cwHex": "0x067f",
+            "pc": 53,
+            "rc": "RD",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              19,
+              20
+            ],
+            "diverges": true
+          },
+          {
+            "cwHex": "0x0a7f",
+            "pc": 53,
+            "rc": "RU",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              20,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0a7f",
+            "pc": 53,
+            "rc": "RU",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              20,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0e7f",
+            "pc": 53,
+            "rc": "RZ",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              19,
+              20
+            ],
+            "diverges": true
+          },
+          {
+            "cwHex": "0x0e7f",
+            "pc": 53,
+            "rc": "RZ",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              20
+            ],
+            "postLoad": [
+              19,
+              20
+            ],
+            "diverges": true
+          }
+        ]
+      },
+      {
+        "name": "divergence_y_neg_half_zero_seam",
+        "category": "postload_divergence",
+        "note": "Y=-0.5 (17<->18 seam): GetCurrentSWLevel computes tileY=18 while PostLoad computes tileY=17 (same asymmetry on Y axis)",
+        "input": {
+          "x": 16384.0,
+          "xF32Hex": "0x46800000",
+          "xExact": "16384",
+          "y": -0.5,
+          "yF32Hex": "0xbf000000",
+          "yExact": "-1/2",
+          "zF32Hex": "0x00000000"
+        },
+        "normalRuntimeCw027f": {
+          "preTruncInt": [
+            16384,
+            0
+          ],
+          "getSWMapXY": [
+            20,
+            18
+          ],
+          "postLoad": [
+            20,
+            17
+          ],
+          "axesAgreeAtCw027f": false,
+          "tableSlotVa": "0x10c5b698",
+          "getCurrentSWLevel": {
+            "asserted": false,
+            "assert": null,
+            "returnedPtrHex": "0x00400000",
+            "returnedLabel": "THIS_LEVEL (fallback)"
+          }
+        },
+        "cwAndSse2Sweep": [
+          {
+            "cwHex": "0x027f",
+            "pc": 53,
+            "rc": "RN",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              18
+            ],
+            "postLoad": [
+              20,
+              17
+            ],
+            "diverges": true
+          },
+          {
+            "cwHex": "0x027f",
+            "pc": 53,
+            "rc": "RN",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              18
+            ],
+            "postLoad": [
+              20,
+              17
+            ],
+            "diverges": true
+          },
+          {
+            "cwHex": "0x037f",
+            "pc": 64,
+            "rc": "RN",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              18
+            ],
+            "postLoad": [
+              20,
+              17
+            ],
+            "diverges": true
+          },
+          {
+            "cwHex": "0x037f",
+            "pc": 64,
+            "rc": "RN",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              18
+            ],
+            "postLoad": [
+              20,
+              17
+            ],
+            "diverges": true
+          },
+          {
+            "cwHex": "0x007f",
+            "pc": 24,
+            "rc": "RN",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              18
+            ],
+            "postLoad": [
+              20,
+              17
+            ],
+            "diverges": true
+          },
+          {
+            "cwHex": "0x007f",
+            "pc": 24,
+            "rc": "RN",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              18
+            ],
+            "postLoad": [
+              20,
+              17
+            ],
+            "diverges": true
+          },
+          {
+            "cwHex": "0x067f",
+            "pc": 53,
+            "rc": "RD",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              18
+            ],
+            "postLoad": [
+              20,
+              17
+            ],
+            "diverges": true
+          },
+          {
+            "cwHex": "0x067f",
+            "pc": 53,
+            "rc": "RD",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              18
+            ],
+            "postLoad": [
+              20,
+              17
+            ],
+            "diverges": true
+          },
+          {
+            "cwHex": "0x0a7f",
+            "pc": 53,
+            "rc": "RU",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              18
+            ],
+            "postLoad": [
+              20,
+              17
+            ],
+            "diverges": true
+          },
+          {
+            "cwHex": "0x0a7f",
+            "pc": 53,
+            "rc": "RU",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              18
+            ],
+            "postLoad": [
+              20,
+              17
+            ],
+            "diverges": true
+          },
+          {
+            "cwHex": "0x0e7f",
+            "pc": 53,
+            "rc": "RZ",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              18
+            ],
+            "postLoad": [
+              20,
+              17
+            ],
+            "diverges": true
+          },
+          {
+            "cwHex": "0x0e7f",
+            "pc": 53,
+            "rc": "RZ",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              18
+            ],
+            "postLoad": [
+              20,
+              17
+            ],
+            "diverges": true
+          }
+        ]
+      },
+      {
+        "name": "outside_loaded_north_20_19",
+        "category": "outside_loaded_map",
+        "note": "1 binary32 ULP below Y=65536.0 (tile 20_19 unloaded -> fallback this)",
+        "input": {
+          "x": 16384.0,
+          "xF32Hex": "0x46800000",
+          "xExact": "16384",
+          "y": 65535.99609375,
+          "yF32Hex": "0x477fffff",
+          "yExact": "16777215/256",
+          "zF32Hex": "0x00000000"
+        },
+        "normalRuntimeCw027f": {
+          "preTruncInt": [
+            16384,
+            65535
+          ],
+          "getSWMapXY": [
+            20,
+            19
+          ],
+          "postLoad": [
+            20,
+            19
+          ],
+          "axesAgreeAtCw027f": true,
+          "tableSlotVa": "0x10c5b69c",
+          "getCurrentSWLevel": {
+            "asserted": false,
+            "assert": null,
+            "returnedPtrHex": "0x00400000",
+            "returnedLabel": "THIS_LEVEL (fallback)"
+          }
+        },
+        "cwAndSse2Sweep": [
+          {
+            "cwHex": "0x027f",
+            "pc": 53,
+            "rc": "RN",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              19
+            ],
+            "postLoad": [
+              20,
+              19
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x027f",
+            "pc": 53,
+            "rc": "RN",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              19
+            ],
+            "postLoad": [
+              20,
+              19
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x037f",
+            "pc": 64,
+            "rc": "RN",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              19
+            ],
+            "postLoad": [
+              20,
+              19
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x037f",
+            "pc": 64,
+            "rc": "RN",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              19
+            ],
+            "postLoad": [
+              20,
+              19
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x007f",
+            "pc": 24,
+            "rc": "RN",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              19
+            ],
+            "postLoad": [
+              20,
+              20
+            ],
+            "diverges": true
+          },
+          {
+            "cwHex": "0x007f",
+            "pc": 24,
+            "rc": "RN",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              19
+            ],
+            "postLoad": [
+              20,
+              20
+            ],
+            "diverges": true
+          },
+          {
+            "cwHex": "0x067f",
+            "pc": 53,
+            "rc": "RD",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              19
+            ],
+            "postLoad": [
+              20,
+              19
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x067f",
+            "pc": 53,
+            "rc": "RD",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              19
+            ],
+            "postLoad": [
+              20,
+              19
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0a7f",
+            "pc": 53,
+            "rc": "RU",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              19
+            ],
+            "postLoad": [
+              20,
+              19
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0a7f",
+            "pc": 53,
+            "rc": "RU",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              19
+            ],
+            "postLoad": [
+              20,
+              19
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0e7f",
+            "pc": 53,
+            "rc": "RZ",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              19
+            ],
+            "postLoad": [
+              20,
+              19
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0e7f",
+            "pc": 53,
+            "rc": "RZ",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              19
+            ],
+            "postLoad": [
+              20,
+              19
+            ],
+            "diverges": false
+          }
+        ]
+      },
+      {
+        "name": "outside_loaded_south_20_22",
+        "category": "outside_loaded_map",
+        "note": "Exact Y=131072.0 south edge of 20_21 (tile 20_22 unloaded -> fallback this)",
+        "input": {
+          "x": 16384.0,
+          "xF32Hex": "0x46800000",
+          "xExact": "16384",
+          "y": 131072.0,
+          "yF32Hex": "0x48000000",
+          "yExact": "131072",
+          "zF32Hex": "0x00000000"
+        },
+        "normalRuntimeCw027f": {
+          "preTruncInt": [
+            16384,
+            131072
+          ],
+          "getSWMapXY": [
+            20,
+            22
+          ],
+          "postLoad": [
+            20,
+            22
+          ],
+          "axesAgreeAtCw027f": true,
+          "tableSlotVa": "0x10c5b6a8",
+          "getCurrentSWLevel": {
+            "asserted": false,
+            "assert": null,
+            "returnedPtrHex": "0x00400000",
+            "returnedLabel": "THIS_LEVEL (fallback)"
+          }
+        },
+        "cwAndSse2Sweep": [
+          {
+            "cwHex": "0x027f",
+            "pc": 53,
+            "rc": "RN",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              22
+            ],
+            "postLoad": [
+              20,
+              22
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x027f",
+            "pc": 53,
+            "rc": "RN",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              22
+            ],
+            "postLoad": [
+              20,
+              22
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x037f",
+            "pc": 64,
+            "rc": "RN",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              22
+            ],
+            "postLoad": [
+              20,
+              22
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x037f",
+            "pc": 64,
+            "rc": "RN",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              22
+            ],
+            "postLoad": [
+              20,
+              22
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x007f",
+            "pc": 24,
+            "rc": "RN",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              22
+            ],
+            "postLoad": [
+              20,
+              22
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x007f",
+            "pc": 24,
+            "rc": "RN",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              22
+            ],
+            "postLoad": [
+              20,
+              22
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x067f",
+            "pc": 53,
+            "rc": "RD",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              22
+            ],
+            "postLoad": [
+              20,
+              22
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x067f",
+            "pc": 53,
+            "rc": "RD",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              22
+            ],
+            "postLoad": [
+              20,
+              22
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0a7f",
+            "pc": 53,
+            "rc": "RU",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              22
+            ],
+            "postLoad": [
+              20,
+              22
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0a7f",
+            "pc": 53,
+            "rc": "RU",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              22
+            ],
+            "postLoad": [
+              20,
+              22
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0e7f",
+            "pc": 53,
+            "rc": "RZ",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              22
+            ],
+            "postLoad": [
+              20,
+              22
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0e7f",
+            "pc": 53,
+            "rc": "RZ",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              22
+            ],
+            "postLoad": [
+              20,
+              22
+            ],
+            "diverges": false
+          }
+        ]
+      },
+      {
+        "name": "double_zero_x_neg688127",
+        "category": "double_wide_zero_tile",
+        "note": "X=-688127.0: (x+360448)/32768+9 = -0.999969... truncates toward zero to tileX=0 (no assert)",
+        "input": {
+          "x": -688127.0,
+          "xF32Hex": "0xc927fff0",
+          "xExact": "-688127",
+          "y": 81920.0,
+          "yF32Hex": "0x47a00000",
+          "yExact": "81920",
+          "zF32Hex": "0x00000000"
+        },
+        "normalRuntimeCw027f": {
+          "preTruncInt": [
+            -688127,
+            81920
+          ],
+          "getSWMapXY": [
+            0,
+            20
+          ],
+          "postLoad": [
+            0,
+            20
+          ],
+          "axesAgreeAtCw027f": true,
+          "tableSlotVa": "0x10c59760",
+          "getCurrentSWLevel": {
+            "asserted": false,
+            "assert": null,
+            "returnedPtrHex": "0x00400000",
+            "returnedLabel": "THIS_LEVEL (fallback)"
+          }
+        },
+        "cwAndSse2Sweep": [
+          {
+            "cwHex": "0x027f",
+            "pc": 53,
+            "rc": "RN",
+            "sse2": 0,
+            "getSWMapXY": [
+              0,
+              20
+            ],
+            "postLoad": [
+              0,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x027f",
+            "pc": 53,
+            "rc": "RN",
+            "sse2": 1,
+            "getSWMapXY": [
+              0,
+              20
+            ],
+            "postLoad": [
+              0,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x037f",
+            "pc": 64,
+            "rc": "RN",
+            "sse2": 0,
+            "getSWMapXY": [
+              0,
+              20
+            ],
+            "postLoad": [
+              0,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x037f",
+            "pc": 64,
+            "rc": "RN",
+            "sse2": 1,
+            "getSWMapXY": [
+              0,
+              20
+            ],
+            "postLoad": [
+              0,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x007f",
+            "pc": 24,
+            "rc": "RN",
+            "sse2": 0,
+            "getSWMapXY": [
+              0,
+              20
+            ],
+            "postLoad": [
+              0,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x007f",
+            "pc": 24,
+            "rc": "RN",
+            "sse2": 1,
+            "getSWMapXY": [
+              0,
+              20
+            ],
+            "postLoad": [
+              0,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x067f",
+            "pc": 53,
+            "rc": "RD",
+            "sse2": 0,
+            "getSWMapXY": [
+              0,
+              20
+            ],
+            "postLoad": [
+              0,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x067f",
+            "pc": 53,
+            "rc": "RD",
+            "sse2": 1,
+            "getSWMapXY": [
+              0,
+              20
+            ],
+            "postLoad": [
+              0,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0a7f",
+            "pc": 53,
+            "rc": "RU",
+            "sse2": 0,
+            "getSWMapXY": [
+              0,
+              20
+            ],
+            "postLoad": [
+              0,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0a7f",
+            "pc": 53,
+            "rc": "RU",
+            "sse2": 1,
+            "getSWMapXY": [
+              0,
+              20
+            ],
+            "postLoad": [
+              0,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0e7f",
+            "pc": 53,
+            "rc": "RZ",
+            "sse2": 0,
+            "getSWMapXY": [
+              0,
+              20
+            ],
+            "postLoad": [
+              0,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0e7f",
+            "pc": 53,
+            "rc": "RZ",
+            "sse2": 1,
+            "getSWMapXY": [
+              0,
+              20
+            ],
+            "postLoad": [
+              0,
+              20
+            ],
+            "diverges": false
+          }
+        ]
+      },
+      {
+        "name": "outside_table_x_neg1_assert",
+        "category": "outside_table_assert",
+        "note": "X=-688128.0: tileX=-1 triggers appFailAssert(x >= 0 && x < MAX_X, UnGame.h, 893)",
+        "input": {
+          "x": -688128.0,
+          "xF32Hex": "0xc9280000",
+          "xExact": "-688128",
+          "y": 81920.0,
+          "yF32Hex": "0x47a00000",
+          "yExact": "81920",
+          "zF32Hex": "0x00000000"
+        },
+        "normalRuntimeCw027f": {
+          "preTruncInt": [
+            -688128,
+            81920
+          ],
+          "getSWMapXY": [
+            -1,
+            20
+          ],
+          "postLoad": [
+            -1,
+            20
+          ],
+          "axesAgreeAtCw027f": true,
+          "tableSlotVa": null,
+          "getCurrentSWLevel": {
+            "asserted": true,
+            "assert": {
+              "returnVa": "0x10598dba",
+              "exprVa": "0x108c56e0",
+              "expr": "x >= 0 && x < MAX_X",
+              "fileVa": "0x108c56f8",
+              "file": "d:\\work\\interlude\\2007_05_23\\warfare2110\\engine\\inc\\UnGame.h",
+              "line": 893,
+              "lineHex": "0x37d"
+            },
+            "returnedPtrHex": null,
+            "returnedLabel": null
+          }
+        },
+        "cwAndSse2Sweep": [
+          {
+            "cwHex": "0x027f",
+            "pc": 53,
+            "rc": "RN",
+            "sse2": 0,
+            "getSWMapXY": [
+              -1,
+              20
+            ],
+            "postLoad": [
+              -1,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x027f",
+            "pc": 53,
+            "rc": "RN",
+            "sse2": 1,
+            "getSWMapXY": [
+              -1,
+              20
+            ],
+            "postLoad": [
+              -1,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x037f",
+            "pc": 64,
+            "rc": "RN",
+            "sse2": 0,
+            "getSWMapXY": [
+              -1,
+              20
+            ],
+            "postLoad": [
+              -1,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x037f",
+            "pc": 64,
+            "rc": "RN",
+            "sse2": 1,
+            "getSWMapXY": [
+              -1,
+              20
+            ],
+            "postLoad": [
+              -1,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x007f",
+            "pc": 24,
+            "rc": "RN",
+            "sse2": 0,
+            "getSWMapXY": [
+              -1,
+              20
+            ],
+            "postLoad": [
+              -1,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x007f",
+            "pc": 24,
+            "rc": "RN",
+            "sse2": 1,
+            "getSWMapXY": [
+              -1,
+              20
+            ],
+            "postLoad": [
+              -1,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x067f",
+            "pc": 53,
+            "rc": "RD",
+            "sse2": 0,
+            "getSWMapXY": [
+              -1,
+              20
+            ],
+            "postLoad": [
+              -1,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x067f",
+            "pc": 53,
+            "rc": "RD",
+            "sse2": 1,
+            "getSWMapXY": [
+              -1,
+              20
+            ],
+            "postLoad": [
+              -1,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0a7f",
+            "pc": 53,
+            "rc": "RU",
+            "sse2": 0,
+            "getSWMapXY": [
+              -1,
+              20
+            ],
+            "postLoad": [
+              -1,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0a7f",
+            "pc": 53,
+            "rc": "RU",
+            "sse2": 1,
+            "getSWMapXY": [
+              -1,
+              20
+            ],
+            "postLoad": [
+              -1,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0e7f",
+            "pc": 53,
+            "rc": "RZ",
+            "sse2": 0,
+            "getSWMapXY": [
+              -1,
+              20
+            ],
+            "postLoad": [
+              -1,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0e7f",
+            "pc": 53,
+            "rc": "RZ",
+            "sse2": 1,
+            "getSWMapXY": [
+              -1,
+              20
+            ],
+            "postLoad": [
+              -1,
+              20
+            ],
+            "diverges": false
+          }
+        ]
+      },
+      {
+        "name": "outside_table_x_100_assert",
+        "category": "outside_table_assert",
+        "note": "X=2621440.0: tileX=100 triggers appFailAssert(x >= 0 && x < MAX_X, UnGame.h, 893)",
+        "input": {
+          "x": 2621440.0,
+          "xF32Hex": "0x4a200000",
+          "xExact": "2621440",
+          "y": 81920.0,
+          "yF32Hex": "0x47a00000",
+          "yExact": "81920",
+          "zF32Hex": "0x00000000"
+        },
+        "normalRuntimeCw027f": {
+          "preTruncInt": [
+            2621440,
+            81920
+          ],
+          "getSWMapXY": [
+            100,
+            20
+          ],
+          "postLoad": [
+            100,
+            20
+          ],
+          "axesAgreeAtCw027f": true,
+          "tableSlotVa": null,
+          "getCurrentSWLevel": {
+            "asserted": true,
+            "assert": {
+              "returnVa": "0x10598dba",
+              "exprVa": "0x108c56e0",
+              "expr": "x >= 0 && x < MAX_X",
+              "fileVa": "0x108c56f8",
+              "file": "d:\\work\\interlude\\2007_05_23\\warfare2110\\engine\\inc\\UnGame.h",
+              "line": 893,
+              "lineHex": "0x37d"
+            },
+            "returnedPtrHex": null,
+            "returnedLabel": null
+          }
+        },
+        "cwAndSse2Sweep": [
+          {
+            "cwHex": "0x027f",
+            "pc": 53,
+            "rc": "RN",
+            "sse2": 0,
+            "getSWMapXY": [
+              100,
+              20
+            ],
+            "postLoad": [
+              100,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x027f",
+            "pc": 53,
+            "rc": "RN",
+            "sse2": 1,
+            "getSWMapXY": [
+              100,
+              20
+            ],
+            "postLoad": [
+              100,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x037f",
+            "pc": 64,
+            "rc": "RN",
+            "sse2": 0,
+            "getSWMapXY": [
+              100,
+              20
+            ],
+            "postLoad": [
+              100,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x037f",
+            "pc": 64,
+            "rc": "RN",
+            "sse2": 1,
+            "getSWMapXY": [
+              100,
+              20
+            ],
+            "postLoad": [
+              100,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x007f",
+            "pc": 24,
+            "rc": "RN",
+            "sse2": 0,
+            "getSWMapXY": [
+              100,
+              20
+            ],
+            "postLoad": [
+              100,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x007f",
+            "pc": 24,
+            "rc": "RN",
+            "sse2": 1,
+            "getSWMapXY": [
+              100,
+              20
+            ],
+            "postLoad": [
+              100,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x067f",
+            "pc": 53,
+            "rc": "RD",
+            "sse2": 0,
+            "getSWMapXY": [
+              100,
+              20
+            ],
+            "postLoad": [
+              100,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x067f",
+            "pc": 53,
+            "rc": "RD",
+            "sse2": 1,
+            "getSWMapXY": [
+              100,
+              20
+            ],
+            "postLoad": [
+              100,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0a7f",
+            "pc": 53,
+            "rc": "RU",
+            "sse2": 0,
+            "getSWMapXY": [
+              100,
+              20
+            ],
+            "postLoad": [
+              100,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0a7f",
+            "pc": 53,
+            "rc": "RU",
+            "sse2": 1,
+            "getSWMapXY": [
+              100,
+              20
+            ],
+            "postLoad": [
+              100,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0e7f",
+            "pc": 53,
+            "rc": "RZ",
+            "sse2": 0,
+            "getSWMapXY": [
+              100,
+              20
+            ],
+            "postLoad": [
+              100,
+              20
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0e7f",
+            "pc": 53,
+            "rc": "RZ",
+            "sse2": 1,
+            "getSWMapXY": [
+              100,
+              20
+            ],
+            "postLoad": [
+              100,
+              20
+            ],
+            "diverges": false
+          }
+        ]
+      },
+      {
+        "name": "double_zero_y_neg622591",
+        "category": "double_wide_zero_tile",
+        "note": "Y=-622591.0: (y+294912)/32768+9 = -0.999969... truncates toward zero to tileY=0 (no assert)",
+        "input": {
+          "x": 16384.0,
+          "xF32Hex": "0x46800000",
+          "xExact": "16384",
+          "y": -622591.0,
+          "yF32Hex": "0xc917fff0",
+          "yExact": "-622591",
+          "zF32Hex": "0x00000000"
+        },
+        "normalRuntimeCw027f": {
+          "preTruncInt": [
+            16384,
+            -622591
+          ],
+          "getSWMapXY": [
+            20,
+            0
+          ],
+          "postLoad": [
+            20,
+            0
+          ],
+          "axesAgreeAtCw027f": true,
+          "tableSlotVa": "0x10c5b650",
+          "getCurrentSWLevel": {
+            "asserted": false,
+            "assert": null,
+            "returnedPtrHex": "0x00400000",
+            "returnedLabel": "THIS_LEVEL (fallback)"
+          }
+        },
+        "cwAndSse2Sweep": [
+          {
+            "cwHex": "0x027f",
+            "pc": 53,
+            "rc": "RN",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              0
+            ],
+            "postLoad": [
+              20,
+              0
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x027f",
+            "pc": 53,
+            "rc": "RN",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              0
+            ],
+            "postLoad": [
+              20,
+              0
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x037f",
+            "pc": 64,
+            "rc": "RN",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              0
+            ],
+            "postLoad": [
+              20,
+              0
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x037f",
+            "pc": 64,
+            "rc": "RN",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              0
+            ],
+            "postLoad": [
+              20,
+              0
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x007f",
+            "pc": 24,
+            "rc": "RN",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              0
+            ],
+            "postLoad": [
+              20,
+              0
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x007f",
+            "pc": 24,
+            "rc": "RN",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              0
+            ],
+            "postLoad": [
+              20,
+              0
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x067f",
+            "pc": 53,
+            "rc": "RD",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              0
+            ],
+            "postLoad": [
+              20,
+              0
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x067f",
+            "pc": 53,
+            "rc": "RD",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              0
+            ],
+            "postLoad": [
+              20,
+              0
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0a7f",
+            "pc": 53,
+            "rc": "RU",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              0
+            ],
+            "postLoad": [
+              20,
+              0
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0a7f",
+            "pc": 53,
+            "rc": "RU",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              0
+            ],
+            "postLoad": [
+              20,
+              0
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0e7f",
+            "pc": 53,
+            "rc": "RZ",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              0
+            ],
+            "postLoad": [
+              20,
+              0
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0e7f",
+            "pc": 53,
+            "rc": "RZ",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              0
+            ],
+            "postLoad": [
+              20,
+              0
+            ],
+            "diverges": false
+          }
+        ]
+      },
+      {
+        "name": "outside_table_y_neg1_assert",
+        "category": "outside_table_assert",
+        "note": "Y=-622592.0: tileY=-1 triggers appFailAssert(y >= 0 && y < MAX_Y, UnGame.h, 894)",
+        "input": {
+          "x": 16384.0,
+          "xF32Hex": "0x46800000",
+          "xExact": "16384",
+          "y": -622592.0,
+          "yF32Hex": "0xc9180000",
+          "yExact": "-622592",
+          "zF32Hex": "0x00000000"
+        },
+        "normalRuntimeCw027f": {
+          "preTruncInt": [
+            16384,
+            -622592
+          ],
+          "getSWMapXY": [
+            20,
+            -1
+          ],
+          "postLoad": [
+            20,
+            -1
+          ],
+          "axesAgreeAtCw027f": true,
+          "tableSlotVa": null,
+          "getCurrentSWLevel": {
+            "asserted": true,
+            "assert": {
+              "returnVa": "0x10598ddb",
+              "exprVa": "0x108c56c8",
+              "expr": "y >= 0 && y < MAX_Y",
+              "fileVa": "0x108c56f8",
+              "file": "d:\\work\\interlude\\2007_05_23\\warfare2110\\engine\\inc\\UnGame.h",
+              "line": 894,
+              "lineHex": "0x37e"
+            },
+            "returnedPtrHex": null,
+            "returnedLabel": null
+          }
+        },
+        "cwAndSse2Sweep": [
+          {
+            "cwHex": "0x027f",
+            "pc": 53,
+            "rc": "RN",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              -1
+            ],
+            "postLoad": [
+              20,
+              -1
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x027f",
+            "pc": 53,
+            "rc": "RN",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              -1
+            ],
+            "postLoad": [
+              20,
+              -1
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x037f",
+            "pc": 64,
+            "rc": "RN",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              -1
+            ],
+            "postLoad": [
+              20,
+              -1
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x037f",
+            "pc": 64,
+            "rc": "RN",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              -1
+            ],
+            "postLoad": [
+              20,
+              -1
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x007f",
+            "pc": 24,
+            "rc": "RN",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              -1
+            ],
+            "postLoad": [
+              20,
+              -1
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x007f",
+            "pc": 24,
+            "rc": "RN",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              -1
+            ],
+            "postLoad": [
+              20,
+              -1
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x067f",
+            "pc": 53,
+            "rc": "RD",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              -1
+            ],
+            "postLoad": [
+              20,
+              -1
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x067f",
+            "pc": 53,
+            "rc": "RD",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              -1
+            ],
+            "postLoad": [
+              20,
+              -1
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0a7f",
+            "pc": 53,
+            "rc": "RU",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              -1
+            ],
+            "postLoad": [
+              20,
+              -1
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0a7f",
+            "pc": 53,
+            "rc": "RU",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              -1
+            ],
+            "postLoad": [
+              20,
+              -1
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0e7f",
+            "pc": 53,
+            "rc": "RZ",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              -1
+            ],
+            "postLoad": [
+              20,
+              -1
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0e7f",
+            "pc": 53,
+            "rc": "RZ",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              -1
+            ],
+            "postLoad": [
+              20,
+              -1
+            ],
+            "diverges": false
+          }
+        ]
+      },
+      {
+        "name": "outside_table_y_100_assert",
+        "category": "outside_table_assert",
+        "note": "Y=2686976.0: tileY=100 triggers appFailAssert(y >= 0 && y < MAX_Y, UnGame.h, 894)",
+        "input": {
+          "x": 16384.0,
+          "xF32Hex": "0x46800000",
+          "xExact": "16384",
+          "y": 2686976.0,
+          "yF32Hex": "0x4a240000",
+          "yExact": "2686976",
+          "zF32Hex": "0x00000000"
+        },
+        "normalRuntimeCw027f": {
+          "preTruncInt": [
+            16384,
+            2686976
+          ],
+          "getSWMapXY": [
+            20,
+            100
+          ],
+          "postLoad": [
+            20,
+            100
+          ],
+          "axesAgreeAtCw027f": true,
+          "tableSlotVa": null,
+          "getCurrentSWLevel": {
+            "asserted": true,
+            "assert": {
+              "returnVa": "0x10598ddb",
+              "exprVa": "0x108c56c8",
+              "expr": "y >= 0 && y < MAX_Y",
+              "fileVa": "0x108c56f8",
+              "file": "d:\\work\\interlude\\2007_05_23\\warfare2110\\engine\\inc\\UnGame.h",
+              "line": 894,
+              "lineHex": "0x37e"
+            },
+            "returnedPtrHex": null,
+            "returnedLabel": null
+          }
+        },
+        "cwAndSse2Sweep": [
+          {
+            "cwHex": "0x027f",
+            "pc": 53,
+            "rc": "RN",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              100
+            ],
+            "postLoad": [
+              20,
+              100
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x027f",
+            "pc": 53,
+            "rc": "RN",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              100
+            ],
+            "postLoad": [
+              20,
+              100
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x037f",
+            "pc": 64,
+            "rc": "RN",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              100
+            ],
+            "postLoad": [
+              20,
+              100
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x037f",
+            "pc": 64,
+            "rc": "RN",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              100
+            ],
+            "postLoad": [
+              20,
+              100
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x007f",
+            "pc": 24,
+            "rc": "RN",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              100
+            ],
+            "postLoad": [
+              20,
+              100
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x007f",
+            "pc": 24,
+            "rc": "RN",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              100
+            ],
+            "postLoad": [
+              20,
+              100
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x067f",
+            "pc": 53,
+            "rc": "RD",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              100
+            ],
+            "postLoad": [
+              20,
+              100
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x067f",
+            "pc": 53,
+            "rc": "RD",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              100
+            ],
+            "postLoad": [
+              20,
+              100
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0a7f",
+            "pc": 53,
+            "rc": "RU",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              100
+            ],
+            "postLoad": [
+              20,
+              100
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0a7f",
+            "pc": 53,
+            "rc": "RU",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              100
+            ],
+            "postLoad": [
+              20,
+              100
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0e7f",
+            "pc": 53,
+            "rc": "RZ",
+            "sse2": 0,
+            "getSWMapXY": [
+              20,
+              100
+            ],
+            "postLoad": [
+              20,
+              100
+            ],
+            "diverges": false
+          },
+          {
+            "cwHex": "0x0e7f",
+            "pc": 53,
+            "rc": "RZ",
+            "sse2": 1,
+            "getSWMapXY": [
+              20,
+              100
+            ],
+            "postLoad": [
+              20,
+              100
+            ],
+            "diverges": false
+          }
+        ]
+      }
+    ],
+    "readinessGateTests": [
+      {
+        "name": "slot_null_returns_this",
+        "returnedPtrHex": "0x00400000",
+        "returnedLabel": "THIS_LEVEL (fallback)",
+        "expectedLabel": "THIS_LEVEL (fallback)",
+        "passed": true
+      },
+      {
+        "name": "slot_loaded_both_flags_0_returns_this",
+        "returnedPtrHex": "0x00400000",
+        "returnedLabel": "THIS_LEVEL (fallback)",
+        "expectedLabel": "THIS_LEVEL (fallback)",
+        "passed": true
+      },
+      {
+        "name": "slot_loaded_flag_11d0_zero_returns_this",
+        "returnedPtrHex": "0x00400000",
+        "returnedLabel": "THIS_LEVEL (fallback)",
+        "expectedLabel": "THIS_LEVEL (fallback)",
+        "passed": true
+      },
+      {
+        "name": "slot_loaded_flag_11d4_zero_returns_this",
+        "returnedPtrHex": "0x00400000",
+        "returnedLabel": "THIS_LEVEL (fallback)",
+        "expectedLabel": "THIS_LEVEL (fallback)",
+        "passed": true
+      },
+      {
+        "name": "slot_loaded_both_flags_nonzero_returns_slot",
+        "returnedPtrHex": "0x00404000",
+        "returnedLabel": "LEVEL_20_20",
+        "expectedLabel": "LEVEL_20_20",
+        "passed": true
+      }
+    ],
+    "eastSeamWith21_20Loaded": {
+      "xBelow1Ulp": "LEVEL_20_20",
+      "xExact32768": "LEVEL_21_20",
+      "xAbove1Ulp": "LEVEL_21_20"
+    },
+    "bothAxesOutOfBoundsOrderCheck": {
+      "input": {
+        "xF32Hex": "0xc9280000",
+        "yF32Hex": "0xc9180000"
+      },
+      "assert": {
+        "returnVa": "0x10598dba",
+        "exprVa": "0x108c56e0",
+        "expr": "x >= 0 && x < MAX_X",
+        "fileVa": "0x108c56f8",
+        "file": "d:\\work\\interlude\\2007_05_23\\warfare2110\\engine\\inc\\UnGame.h",
+        "line": 893,
+        "lineHex": "0x37d"
+      },
+      "provesXCheckedBeforeY": true
+    }
+  }
+}
