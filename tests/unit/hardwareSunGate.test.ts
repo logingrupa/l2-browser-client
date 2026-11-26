@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { stationaryReceiverCacheTarget, stationaryReceiverSunTarget } from "../../src/environment/model/staticMeshHardwareSunGate";
-import { STATIC_MESH_HARDWARE_LIGHTING_CONSTANTS } from "../../src/environment/model/staticMeshHardwareLightingEngineConstants";
+import { stationaryReceiverCacheTarget, stationaryReceiverSunTarget } from "../../src/environment/model/hardwareSunGate";
+import { HARDWARE_LIGHTING_ENGINE_CONSTANTS } from "../../src/environment/model/hardwareLightingEngineConstants";
 import { readMovableSunFixtures, type MovableSunGateFixture } from "../support/movableSunFixtures";
 
 const { gateCases, receiverLayout } = readMovableSunFixtures();
@@ -14,7 +14,7 @@ describe("hardware sun gate 0x106873c0 for stationary receivers (RM-32)", () => 
   it.each(stationary.map(gateCase => [gateCase.case, gateCase] as const))("takes the native cache Target of %s with no zone test and no trace", (_case, gateCase) => {
     expect(gateCase.traceCalled).toBe(false);
     expect(stationaryReceiverSunTarget(receiverOf(gateCase))).toBe(gateCase.target === 1);
-    expect(stationaryReceiverCacheTarget(STATIC_MESH_HARDWARE_LIGHTING_CONSTANTS.sunLightEffect.value, receiverOf(gateCase))).toBe(gateCase.target === 1);
+    expect(stationaryReceiverCacheTarget(HARDWARE_LIGHTING_ENGINE_CONSTANTS.sunLightEffect.value, receiverOf(gateCase))).toBe(gateCase.target === 1);
   });
 
   it("leaves only moving receivers, which the converter refuses, to the zone test and the pawn trace, and keeps every other light's Target set", () => {

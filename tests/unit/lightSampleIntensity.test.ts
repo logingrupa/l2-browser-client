@@ -4,7 +4,7 @@ import type { NativeVector3 } from "../../src/environment/model/lightmapRebuild/
 import { float32Bits } from "../../src/environment/model/lightmapRebuild/nativeFloatOperations";
 import { lightSampleIntensity, lightSamplerForEffect, sunlightSampleIntensity, type LightSampler } from "../../src/environment/model/lightSampleIntensity";
 import { LIGHT_SAMPLE_INTENSITY_CONSTANTS } from "../../src/environment/model/lightSampleIntensityEngineConstants";
-import { STATIC_MESH_HARDWARE_LIGHTING_CONSTANTS } from "../../src/environment/model/staticMeshHardwareLightingEngineConstants";
+import { HARDWARE_LIGHTING_ENGINE_CONSTANTS } from "../../src/environment/model/hardwareLightingEngineConstants";
 import { readOrdinaryStaticLightingFixtures, type OrdinarySampleIntensityFixture } from "../support/ordinaryStaticLightingFixtures";
 
 interface EffectBranchCase {
@@ -76,7 +76,7 @@ describe("SampleIntensity 0x10670640 effects 8, 12, 13, 17, 19 and 20 (DB-21 Q6)
     expect(effectBranches.effectLabels["12"]!.body).toBe("0x106709a8");
     const effectOfLabel = (label: string) => Number(Object.entries(effectBranches.effectLabels).find(([, entry]) => entry.label === label)![0]);
     const { nonIncidenceLightEffect, cylinderLightEffect, quadraticNonIncidenceLightEffect } = LIGHT_SAMPLE_INTENSITY_CONSTANTS;
-    const { spotLightEffects, sunLightEffect } = STATIC_MESH_HARDWARE_LIGHTING_CONSTANTS;
+    const { spotLightEffects, sunLightEffect } = HARDWARE_LIGHTING_ENGINE_CONSTANTS;
     expect([...spotLightEffects.value, nonIncidenceLightEffect.value, cylinderLightEffect.value, sunLightEffect.value, quadraticNonIncidenceLightEffect.value])
       .toEqual(["Spotlight", "StaticSpot", "NonIncidence", "Cylinder", "Sunlight", "QuadraticNonIncidence"].map(effectOfLabel));
     expect(LIGHT_SAMPLE_INTENSITY_CONSTANTS.pointLightEffect.value).toBe(0);

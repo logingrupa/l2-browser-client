@@ -1,21 +1,21 @@
 import { fillDirect3dLightRecord, halfColourType, type Direct3dLightRecord } from "../../../environment/model/direct3dLightRecordFill";
 import { fixedFunctionPositionalDiffuseSum, inverseTransposeNormal, rowVectorTransform, type LinearRows } from "../../../environment/model/fixedFunctionVertexLighting";
+import { selectHardwareLightsFromFreshCache } from "../../../environment/model/hardwareLightCache";
+import { hardwareLightImportance, isSpotLightEffect, sunLightEffect } from "../../../environment/model/hardwareLightImportance";
+import { HARDWARE_LIGHTING_ENGINE_CONSTANTS } from "../../../environment/model/hardwareLightingEngineConstants";
+import { gatherHardwareReceiverLights } from "../../../environment/model/hardwareReceiverLightGather";
+import { stationaryReceiverCacheTarget } from "../../../environment/model/hardwareSunGate";
 import { resolvedResult, type NativeVector3 } from "../../../environment/model/lightmapRebuild/lightmapRebuildTypes";
 import type { NativePlane } from "../../../environment/model/nativePlane";
-import { gatherStaticMeshHardwareLights } from "../../../environment/model/staticMeshHardwareLightGather";
-import { isSpotLightEffect, staticMeshHardwareLightImportance, sunLightEffect } from "../../../environment/model/staticMeshHardwareLightImportance";
-import { STATIC_MESH_HARDWARE_LIGHTING_CONSTANTS } from "../../../environment/model/staticMeshHardwareLightingEngineConstants";
-import { admittedHardwareSlotLights, selectStaticMeshHardwareLights } from "../../../environment/model/staticMeshHardwareLightSelection";
-import { stationaryReceiverCacheTarget } from "../../../environment/model/staticMeshHardwareSunGate";
 import type { StaticMeshHardwareReceiver, StaticMeshHardwareReceivers } from "./decodeStaticMeshHardwareReceivers";
+import type { HardwarePartitionNodes } from "./hardwareDynamicLightLeaves";
 import type { TileLightActorRecord } from "./lightmapRebuildActors";
 import { isMovableSunLight } from "./movableSunState";
 import type { RebuildFieldResult } from "./rebuildFieldReaders";
+import type { DynamicLightCacheFlags } from "./staticMeshLightCacheGate";
 import type { StagedLightingInput } from "./stagedLightingInput";
-import { dynamicLightsByLeaf, type HardwarePartitionNodes } from "./staticMeshHardwareDynamicLightLeaves";
-import {
-  movableSunHardwareLights, renderLevelSeeds, resolveStaticMeshHardwareLights, type ScoredStaticMeshHardwareLight, type StaticMeshHardwareLight,
-} from "./staticMeshHardwareLights";
+import { createWorldHardwareLightScene, permeatingLightsByLeaf, type WorldHardwareLightScene } from "./worldHardwareLightScene";
+import type { ScoredWorldHardwareLight, WorldHardwareLight } from "./worldHardwareLights";
 
 export const staticMeshHardwareGaps = {
   attenuationCache: "static-mesh-hardware-light-attenuation-cache",
@@ -29,25 +29,23 @@ export const staticMeshHardwareGaps = {
 export const staticMeshHardwareReasons = {
   receiverAbsent: "static-mesh-hardware-receiver-absent",
   receiverUnresolved: "static-mesh-hardware-receiver-unresolved",
-  partitionNodesMismatch: "static-mesh-hardware-partition-nodes-mismatch",
-  partitionNodesAbsent: "static-mesh-hardware-partition-nodes-absent",
-  lightRecordAbsentPrefix: "static-mesh-hardware-light-record-absent:",
   spotLightUnported: "static-mesh-hardware-spot-light-unported",
   zeroProfileUnresolved: "static-mesh-hardware-light-zero-profile-unresolved",
   sunNotMovableSun: "static-mesh-hardware-sun-light-not-movable-sun",
 } as const;
 
-export interface StaticMeshHardwareScene {
+export interface StaticMeshHardwareScene extends WorldHardwareLightScene {
   readonly receivers: StaticMeshHardwareReceivers;
-  readonly lights: ReadonlyMap<number, RebuildFieldResult<StaticMeshHardwareLight>>;
-  readonly dynamicByLeaf: readonly (readonly StaticMeshHardwareLight[])[];
-  readonly movableSuns: readonly RebuildFieldResult<StaticMeshHardwareLight>[];
-  readonly seededCount: number;
-  readonly unresolvedSeedExports: readonly number[];
+}
+
+export interface HardwareSlotReceiver {
+  readonly maxLights: number;
+  readonly selectedInstance: boolean;
+  readonly selectedLevelOfDetail: number;
 }
 
 export type StaticMeshHardwareSlots =
-  | { readonly status: "resolved"; readonly slots: readonly ScoredStaticMeshHardwareLight[]; readonly gaps: readonly string[] }
+  | { readonly status: "resolved"; readonly slots: readonly ScoredWorldHardwareLight[]; readonly gaps: readonly string[] }
   | { readonly status: "unresolved"; readonly reason: string };
 
 export interface StaticMeshHardwareBake {
@@ -57,43 +55,27 @@ export interface StaticMeshHardwareBake {
 
 export interface StaticMeshHardwareBakeInput {
   readonly receiver: StaticMeshHardwareReceiver;
-  readonly slots: readonly ScoredStaticMeshHardwareLight[];
+  readonly slots: readonly ScoredWorldHardwareLight[];
   readonly nativePositions: Float32Array;
   readonly nativeNormals: Float32Array;
-  readonly colourOf: (light: StaticMeshHardwareLight) => RebuildFieldResult<NativePlane>;
+  readonly colourOf: (light: WorldHardwareLight) => RebuildFieldResult<NativePlane>;
 }
 
 const unselectedLevelOfDetail = -1;
 const vectorComponents = 3;
-const { capturedOverbrightLighting, dynamicSeedLimit, specialLitSphereRadius, staticPassDrawType } = STATIC_MESH_HARDWARE_LIGHTING_CONSTANTS;
+const { capturedOverbrightLighting, dynamicSeedLimit, skippedLevelOfDetail, specialLitSphereRadius, staticPassDrawType } = HARDWARE_LIGHTING_ENGINE_CONSTANTS;
 
 export function createStaticMeshHardwareScene(staged: StagedLightingInput<StaticMeshHardwareReceivers>, lightActors: readonly TileLightActorRecord[],
   partitionNodes: HardwarePartitionNodes | null): RebuildFieldResult<StaticMeshHardwareScene> {
   if (staged.status !== "staged") return { status: "unresolved", reason: staged.reason };
-  if (partitionNodes === null) return { status: "unresolved", reason: staticMeshHardwareReasons.partitionNodesAbsent };
   const receivers = staged.value;
-  if (partitionNodes.leafCount !== receivers.leafCount) return { status: "unresolved", reason: staticMeshHardwareReasons.partitionNodesMismatch };
-  const lights = resolveStaticMeshHardwareLights(lightActors);
-  const seeds = renderLevelSeeds(lightActors, lights);
-  const seeded = seeds.flatMap(({ light }) => light.status === "resolved" ? [light.value] : []);
-  const unresolvedSeedExports = seeds.flatMap(({ actor, light }) => light.status === "resolved" ? [] : [actor.exportIndex]).sort((left, right) => left - right);
-  return resolvedResult({ receivers, lights, dynamicByLeaf: dynamicLightsByLeaf(partitionNodes, seeded), movableSuns: movableSunHardwareLights(lightActors, lights),
-    seededCount: seeded.length, unresolvedSeedExports });
+  const scene = createWorldHardwareLightScene(receivers, lightActors, partitionNodes);
+  return scene.status === "resolved" ? resolvedResult({ ...scene.value, receivers }) : scene;
 }
 
-function staticLeafLights(scene: StaticMeshHardwareScene, leaves: Int32Array): RebuildFieldResult<ReadonlyMap<number, readonly StaticMeshHardwareLight[]>> {
-  const byLeaf = new Map<number, StaticMeshHardwareLight[]>();
-  for (const leaf of leaves) {
-    const lights: StaticMeshHardwareLight[] = [];
-    for (const exportIndex of scene.receivers.leafLights(leaf)) {
-      const light = scene.lights.get(exportIndex);
-      if (light === undefined) return { status: "unresolved", reason: `${staticMeshHardwareReasons.lightRecordAbsentPrefix}${exportIndex}` };
-      if (light.status !== "resolved") return light;
-      lights.push(light.value);
-    }
-    byLeaf.set(leaf, lights);
-  }
-  return resolvedResult(byLeaf);
+export function admittedHardwareSlotLights<Light extends DynamicLightCacheFlags>(selected: readonly Light[], receiver: HardwareSlotReceiver): Light[] {
+  if (receiver.selectedLevelOfDetail === skippedLevelOfDetail.value) return [];
+  return selected.filter(light => !receiver.selectedInstance || light.dynamicFlag || light.changedFlag);
 }
 
 export function staticMeshHardwareSlotsOf(scene: StaticMeshHardwareScene, actorExportIndex: number, selectedInstance: boolean, leafReached: (leaf: number) => boolean):
@@ -101,18 +83,18 @@ export function staticMeshHardwareSlotsOf(scene: StaticMeshHardwareScene, actorE
   const receiver = scene.receivers.receivers.get(actorExportIndex);
   if (receiver === undefined) return { status: "unresolved", reason: staticMeshHardwareReasons.receiverAbsent };
   if (receiver === null) return { status: "unresolved", reason: staticMeshHardwareReasons.receiverUnresolved };
-  const staticLights = staticLeafLights(scene, receiver.leaves);
+  const staticLights = permeatingLightsByLeaf(scene, receiver.leaves);
   if (staticLights.status !== "resolved") return staticLights;
   const { flags } = receiver;
-  const candidates = gatherStaticMeshHardwareLights({ sphere: receiver.sphere, leaves: Array.from(receiver.leaves), specialLit: flags.specialLit,
+  const candidates = gatherHardwareReceiverLights({ sphere: receiver.sphere, leaves: Array.from(receiver.leaves), specialLit: flags.specialLit,
     useDynamicLights: flags.useDynamicLights,
     staticPassSkipped: receiver.drawType === staticPassDrawType.value && flags.static && !flags.lightChanged && selectedInstance }, {
     staticLights: leaf => staticLights.value.get(leaf)!,
     dynamicLights: leaf => leafReached(leaf) ? scene.dynamicByLeaf[leaf]! : null,
   });
-  const scored = candidates.map(light => ({ ...light, score: staticMeshHardwareLightImportance(light, receiver.sphere, false),
+  const scored = candidates.map(light => ({ ...light, score: hardwareLightImportance(light, receiver.sphere, false),
     cacheTarget: stationaryReceiverCacheTarget(light.effect, flags) }));
-  const slots = admittedHardwareSlotLights(selectStaticMeshHardwareLights(scored, receiver.maxLights),
+  const slots = admittedHardwareSlotLights(selectHardwareLightsFromFreshCache(scored, receiver.maxLights),
     { maxLights: receiver.maxLights, selectedInstance, selectedLevelOfDetail: unselectedLevelOfDetail });
   if (slots.some(light => isSpotLightEffect(light.effect))) return { status: "unresolved", reason: staticMeshHardwareReasons.spotLightUnported };
   if (slots.some(light => light.effect === sunLightEffect && !isMovableSunLight(light.actor))) {

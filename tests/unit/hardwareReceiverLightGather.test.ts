@@ -1,18 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { gatherStaticMeshHardwareLights, type GatheredHardwareLight, type HardwareGatherReceiver } from "../../src/environment/model/staticMeshHardwareLightGather";
-import { STATIC_MESH_HARDWARE_LIGHTING_CONSTANTS } from "../../src/environment/model/staticMeshHardwareLightingEngineConstants";
-import { staticMeshHardwareLightImportance } from "../../src/environment/model/staticMeshHardwareLightImportance";
-import { admittedHardwareSlotLights, selectStaticMeshHardwareLights } from "../../src/environment/model/staticMeshHardwareLightSelection";
+import { gatherHardwareReceiverLights, type GatheredHardwareLight, type HardwareGatherReceiver } from "../../src/environment/model/hardwareReceiverLightGather";
+import { HARDWARE_LIGHTING_ENGINE_CONSTANTS } from "../../src/environment/model/hardwareLightingEngineConstants";
+import { hardwareLightImportance } from "../../src/environment/model/hardwareLightImportance";
+import { selectHardwareLightsFromFreshCache } from "../../src/environment/model/hardwareLightCache";
 import type { NativePlane } from "../../src/environment/model/nativePlane";
 import { nodePlaneDistance } from "../../src/scene/world/bspVisibility/core/bspNodeSelector";
 import {
   dynamicLightsByLeaf, hardwarePartitionSides, unculledPartitionLeaves,
-} from "../../src/scene/world/lighting/staticMeshHardwareDynamicLightLeaves";
-import { renderLevelSeeds, resolveStaticMeshHardwareLights } from "../../src/scene/world/lighting/staticMeshHardwareLights";
+} from "../../src/scene/world/lighting/hardwareDynamicLightLeaves";
+import { admittedHardwareSlotLights } from "../../src/scene/world/lighting/staticMeshHardwareSlots";
+import { renderLevelSeeds, resolveWorldHardwareLights } from "../../src/scene/world/lighting/worldHardwareLights";
 import { float32BytesHex, float32FromBytesHex, readStaticMeshHardwareLightingFixtures } from "../support/staticMeshHardwareLightingFixtures";
 
 const document = readStaticMeshHardwareLightingFixtures();
-const resolved = resolveStaticMeshHardwareLights(document.lights);
+const resolved = resolveWorldHardwareLights(document.lights);
 const lightsByExportIndex = new Map([...resolved].map(([exportIndex, light]) => {
   if (light.status !== "resolved") throw new Error(`light ${exportIndex} is unresolved: ${light.reason}`);
   return [exportIndex, light.value] as const;
@@ -25,12 +26,12 @@ const sunExportIndex = 1;
 function receiverSlots(actorExportIndex: number, reached: (leaf: number) => boolean) {
   const fixture = document.receivers.find(receiver => receiver.actorExportIndex === actorExportIndex)!;
   const sphere = float32FromBytesHex(fixture.receiverSphereBytesHex) as unknown as NativePlane;
-  const candidates = gatherStaticMeshHardwareLights({ sphere, leaves: fixture.actorLeaves, specialLit: false, useDynamicLights: true, staticPassSkipped: false }, {
+  const candidates = gatherHardwareReceiverLights({ sphere, leaves: fixture.actorLeaves, specialLit: false, useDynamicLights: true, staticPassSkipped: false }, {
     staticLights: leaf => document.staticLeaves[leaf]!.lights.map(lightOf),
     dynamicLights: leaf => reached(leaf) ? dynamicByLeaf[leaf]! : null,
   });
-  const scored = candidates.map(light => ({ ...light, score: staticMeshHardwareLightImportance(light, sphere, false), cacheTarget: true }));
-  const admitted = admittedHardwareSlotLights(selectStaticMeshHardwareLights(scored, 4), { maxLights: 4, selectedInstance: true, selectedLevelOfDetail: -1 });
+  const scored = candidates.map(light => ({ ...light, score: hardwareLightImportance(light, sphere, false), cacheTarget: true }));
+  const admitted = admittedHardwareSlotLights(selectHardwareLightsFromFreshCache(scored, 4), { maxLights: 4, selectedInstance: true, selectedLevelOfDetail: -1 });
   return { candidates: scored, slots: admitted.map(light => light.exportIndex) };
 }
 
@@ -66,11 +67,11 @@ describe("dynamic light partition 0x1068e1eb (RM-30)", () => {
 });
 
 describe("GatherReceiverLights 0x10687d00 gates on synthetic leaves", () => {
-  const { gatherCandidateLimit } = STATIC_MESH_HARDWARE_LIGHTING_CONSTANTS;
+  const { gatherCandidateLimit } = HARDWARE_LIGHTING_ENGINE_CONSTANTS;
   const plainReceiver: HardwareGatherReceiver = { sphere: [0, 0, 0, 10], leaves: [0], specialLit: false, useDynamicLights: true, staticPassSkipped: false };
   const pointLight = (exportIndex: number, specialLit = false): GatheredHardwareLight => ({ exportIndex, effect: 0, position: [0, 0, 0], radius: 10, specialLit });
   const gatheredExports = (receiver: HardwareGatherReceiver, staticLights: readonly GatheredHardwareLight[], dynamicLights: readonly GatheredHardwareLight[]) =>
-    gatherStaticMeshHardwareLights(receiver, { staticLights: () => staticLights, dynamicLights: () => dynamicLights }).map(light => light.exportIndex);
+    gatherHardwareReceiverLights(receiver, { staticLights: () => staticLights, dynamicLights: () => dynamicLights }).map(light => light.exportIndex);
 
   it("drops a light whose bSpecialLit differs from the receiver in either pass", () => {
     expect(gatheredExports(plainReceiver, [pointLight(1, true), pointLight(2)], [pointLight(3, true)])).toEqual([2]);

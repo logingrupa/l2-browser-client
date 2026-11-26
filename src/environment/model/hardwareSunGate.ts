@@ -1,4 +1,4 @@
-import { sunLightEffect } from "./staticMeshHardwareLightImportance";
+import { sunLightEffect } from "./hardwareLightImportance";
 
 export interface StationarySunGateReceiver {
   readonly unlitCheck: boolean;

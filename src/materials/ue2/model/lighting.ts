@@ -6,6 +6,10 @@ export function isLightmapLighting(lighting: MaterialLighting): lighting is Ligh
   return lighting === "lightmap-modulate" || lighting === "lightmap-modulate2x";
 }
 
-export function isVertexLighting(lighting: MaterialLighting): lighting is VertexLighting {
+export function hasLitDiffuseVarying(lighting: MaterialLighting): lighting is VertexLighting {
+  return lighting === "vertex-modulate2x";
+}
+
+export function isStaticVertexLighting(lighting: MaterialLighting): lighting is VertexLighting {
   return lighting === "vertex-modulate2x";
 }

@@ -3,7 +3,7 @@ import { direct3dDirectionalLight, direct3dLightRecordBytes } from "../../src/en
 import { fixedFunctionPositionalDiffuseSum, inverseTransposeNormal, rowVectorTransform, type LinearRows } from "../../src/environment/model/fixedFunctionVertexLighting";
 import type { NativeVector3 } from "../../src/environment/model/lightmapRebuild/lightmapRebuildTypes";
 import type { NativePlane } from "../../src/environment/model/nativePlane";
-import { STATIC_MESH_HARDWARE_LIGHTING_CONSTANTS } from "../../src/environment/model/staticMeshHardwareLightingEngineConstants";
+import { HARDWARE_LIGHTING_ENGINE_CONSTANTS } from "../../src/environment/model/hardwareLightingEngineConstants";
 import type { TileVisibilityFrame } from "../../src/scene/world/bspVisibility/core/tileVisibilityFrame";
 import { emptyZoneSet } from "../../src/scene/world/bspVisibility/core/zoneSet";
 import { createStaticMeshHardwareLighting } from "../../src/scene/world/lighting/bindStaticMeshHardwareLighting";
@@ -12,7 +12,7 @@ import { decodeTileLighting } from "../../src/scene/world/lighting/decodeTileLig
 import { unresolvedFieldProvenance } from "../../src/scene/world/lighting/lightingFieldRecords";
 import type { TileLightActorRecord } from "../../src/scene/world/lighting/lightmapRebuildActors";
 import type { StaticMeshVertexStreams } from "../../src/scene/world/lighting/loadStaticMeshVertexStreams";
-import { staticMeshHardwareLightColour, type StaticMeshHardwareLight } from "../../src/scene/world/lighting/staticMeshHardwareLights";
+import { worldHardwareLightColour, type WorldHardwareLight } from "../../src/scene/world/lighting/worldHardwareLights";
 import {
   bakeStaticMeshHardwareLighting, createStaticMeshHardwareScene, type StaticMeshHardwareBake, staticMeshHardwareGaps, staticMeshHardwareReasons, staticMeshHardwareSlotsOf,
   type StaticMeshHardwareScene,
@@ -59,7 +59,7 @@ function decodedScene(lights: readonly TileLightActorRecord[] = document.lights,
   return scene.value;
 }
 
-const colourOf = (light: StaticMeshHardwareLight) => staticMeshHardwareLightColour(light, 1, colourEnvironment);
+const colourOf = (light: WorldHardwareLight) => worldHardwareLightColour(light, 1, colourEnvironment);
 const sunLight = () => ({ status: "unresolved", reason: "sun-not-under-test" }) as const;
 const liveSlotsOf = (actorExportIndex: number) => document.liveSlots.find(sample => sample.actorExportIndex === actorExportIndex)!.slots;
 
@@ -108,7 +108,7 @@ describe("static mesh hardware slots and bake", () => {
       const slots = staticMeshHardwareSlotsOf(scene, actorExportIndex, true, () => true);
       if (slots.status !== "resolved") throw new Error(slots.reason);
       expect(slots.slots.map(light => light.exportIndex)).toEqual(liveSlotsOf(actorExportIndex).map(slot => slot.exportIndex));
-      expect(slots.slots.at(-1)!.score).toBe(STATIC_MESH_HARDWARE_LIGHTING_CONSTANTS.sunImportanceScore.value);
+      expect(slots.slots.at(-1)!.score).toBe(HARDWARE_LIGHTING_ENGINE_CONSTANTS.sunImportanceScore.value);
       expect(slots.gaps).toEqual([staticMeshHardwareGaps.attenuationCache]);
     }
     expect(staticMeshHardwareSlotsOf(scene, 1, true, () => true)).toEqual({ status: "unresolved", reason: staticMeshHardwareReasons.receiverAbsent });
@@ -170,7 +170,7 @@ describe("static mesh hardware slots and bake", () => {
     const streams = referenceStreams();
     const bake = (receiver: typeof wall) => bakeStaticMeshHardwareLighting({ receiver, slots: slots.slots, nativePositions: streams.nativePositions,
       nativeNormals: streams.nativeNormals, colourOf });
-    const unitRadiusWall = { ...wall, sphere: [wall.sphere[0], wall.sphere[1], wall.sphere[2], STATIC_MESH_HARDWARE_LIGHTING_CONSTANTS.specialLitSphereRadius.value] as NativePlane };
+    const unitRadiusWall = { ...wall, sphere: [wall.sphere[0], wall.sphere[1], wall.sphere[2], HARDWARE_LIGHTING_ENGINE_CONSTANTS.specialLitSphereRadius.value] as NativePlane };
     expect(bake(specialLitWall)).toEqual(bake(unitRadiusWall));
     expect(bake(specialLitWall)).not.toEqual(bake(wall));
     expect(bake({ ...specialLitWall, flags: { ...specialLitWall.flags, staticLighting: true } })).toEqual(bake(wall));

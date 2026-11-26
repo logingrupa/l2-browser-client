@@ -8,7 +8,7 @@ import {
 } from "../../src/environment/model/fixedFunctionVertexLighting";
 import type { NativeVector3 } from "../../src/environment/model/lightmapRebuild/lightmapRebuildTypes";
 import type { NativePlane } from "../../src/environment/model/nativePlane";
-import { STATIC_MESH_HARDWARE_LIGHTING_CONSTANTS } from "../../src/environment/model/staticMeshHardwareLightingEngineConstants";
+import { HARDWARE_LIGHTING_ENGINE_CONSTANTS } from "../../src/environment/model/hardwareLightingEngineConstants";
 import { readStaticMeshHardwareLightingFixtures, type HardwareFillFixture } from "../support/staticMeshHardwareLightingFixtures";
 import { float32ListFromHex, readTerrainLightStateFixture } from "../support/terrainLightStateFixture";
 
@@ -60,10 +60,10 @@ describe("D3DLIGHT9 fill 0x10024410 (RM-28)", () => {
   it("fills a spot light of either native spot effect like the point fit with its direction, Theta 0, Phi f32 pi / 2 and Falloff 0", () => {
     const fixture = document.fill.find(entry => entry.light.effect !== 19)!;
     const point = filled(fixture);
-    for (const effect of STATIC_MESH_HARDWARE_LIGHTING_CONSTANTS.spotLightEffects.value) {
+    for (const effect of HARDWARE_LIGHTING_ENGINE_CONSTANTS.spotLightEffects.value) {
       const spot = fillDirect3dLightRecord({ ...fixture.light, effect, direction: spotAxis }, fixture.colorType, true, fixture.receiverSphere);
       expect(spot).toEqual({ status: "filled", record: { ...point, type: direct3dSpotLight, direction: spotAxis, theta: 0,
-        phi: Math.fround(STATIC_MESH_HARDWARE_LIGHTING_CONSTANTS.spotOuterCone.value), falloff: 0 } });
+        phi: Math.fround(HARDWARE_LIGHTING_ENGINE_CONSTANTS.spotOuterCone.value), falloff: 0 } });
     }
     expect(point.type).toBe(direct3dPointLight);
   });
@@ -78,7 +78,7 @@ describe("D3DLIGHT9 fill 0x10024410 (RM-28)", () => {
 describe("D3D9 fixed-function spot factor of the native spot record", () => {
   const fixture = document.fill.find(entry => entry.light.effect !== 19)!;
   const pointRecord = filled(fixture);
-  const spotFill = fillDirect3dLightRecord({ ...fixture.light, effect: STATIC_MESH_HARDWARE_LIGHTING_CONSTANTS.spotLightEffects.value[0], direction: spotAxis },
+  const spotFill = fillDirect3dLightRecord({ ...fixture.light, effect: HARDWARE_LIGHTING_ENGINE_CONSTANTS.spotLightEffects.value[0], direction: spotAxis },
     fixture.colorType, true, fixture.receiverSphere);
   if (spotFill.status !== "filled") throw new Error("the spot fill has a zero profile");
   const spotRecord = spotFill.record;

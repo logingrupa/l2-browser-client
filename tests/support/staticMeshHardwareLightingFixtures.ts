@@ -3,7 +3,7 @@ import type { Direct3dLightRecord, Direct3dLightType } from "../../src/environme
 import type { NativeVector3 } from "../../src/environment/model/lightmapRebuild/lightmapRebuildTypes";
 import type { NativePlane } from "../../src/environment/model/nativePlane";
 import type { TileLevelInfoRecord, TileLightActorRecord } from "../../src/scene/world/lighting/lightmapRebuildActors";
-import type { HardwarePartitionNodes } from "../../src/scene/world/lighting/staticMeshHardwareDynamicLightLeaves";
+import type { HardwarePartitionNodes } from "../../src/scene/world/lighting/hardwareDynamicLightLeaves";
 
 export interface HardwareEngineConstantFixture {
   readonly name: string;

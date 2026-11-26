@@ -1,7 +1,7 @@
 import type { NativeVector3 } from "./lightmapRebuild/lightmapRebuildTypes";
 import type { NativePlane } from "./nativePlane";
-import { sunLightEffect } from "./staticMeshHardwareLightImportance";
-import { STATIC_MESH_HARDWARE_LIGHTING_CONSTANTS } from "./staticMeshHardwareLightingEngineConstants";
+import { sunLightEffect } from "./hardwareLightImportance";
+import { HARDWARE_LIGHTING_ENGINE_CONSTANTS } from "./hardwareLightingEngineConstants";
 
 export interface GatheredHardwareLight {
   readonly exportIndex: number;
@@ -25,7 +25,7 @@ export interface HardwareLeafLightLists<Light extends GatheredHardwareLight> {
 }
 
 const f32 = Math.fround;
-const { gatherCandidateLimit } = STATIC_MESH_HARDWARE_LIGHTING_CONSTANTS;
+const { gatherCandidateLimit } = HARDWARE_LIGHTING_ENGINE_CONSTANTS;
 
 function reachesReceiver(light: GatheredHardwareLight, sphere: NativePlane): boolean {
   if (light.effect === sunLightEffect) return true;
@@ -34,7 +34,7 @@ function reachesReceiver(light: GatheredHardwareLight, sphere: NativePlane): boo
   return !(f32(reach * reach) < f32(x * x + y * y + z * z));
 }
 
-export function gatherStaticMeshHardwareLights<Light extends GatheredHardwareLight>(receiver: HardwareGatherReceiver, lists: HardwareLeafLightLists<Light>): Light[] {
+export function gatherHardwareReceiverLights<Light extends GatheredHardwareLight>(receiver: HardwareGatherReceiver, lists: HardwareLeafLightLists<Light>): Light[] {
   const gathered: Light[] = [], seen = new Set<number>();
   const passes = (leaf: number) => [...(receiver.staticPassSkipped ? [] : [lists.staticLights(leaf)]),
     ...(receiver.useDynamicLights ? [lists.dynamicLights(leaf) ?? []] : [])];

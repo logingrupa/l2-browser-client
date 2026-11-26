@@ -19,9 +19,10 @@ import type { StaticMeshHardwareReceivers } from "./decodeStaticMeshHardwareRece
 import type { StagedLightingInput } from "./stagedLightingInput";
 import type { StaticMeshVertexStreams } from "./loadStaticMeshVertexStreams";
 import type { StaticMeshHardwareLighting, StaticMeshHardwarePlacement, StaticMeshHardwareProbe } from "./bindStaticMeshHardwareLighting";
-import type { DynamicLightLeafSet } from "./staticMeshHardwareDynamicLightLeaves";
-import type { StaticMeshHardwareSunLight } from "./staticMeshHardwareLights";
-import { hardwareSunInspection, hardwareSunUniforms, type StaticMeshHardwareSunInspection } from "./staticMeshHardwareSunUniforms";
+import type { DynamicLightLeafSet } from "./hardwareDynamicLightLeaves";
+import {
+  hardwareSunInspection, hardwareSunUniforms, type StaticMeshHardwareSunInspection, type StaticMeshHardwareSunLight,
+} from "./staticMeshHardwareSunUniforms";
 import type { RebuildFieldResult } from "./rebuildFieldReaders";
 import type { RebuildLightEnvironment } from "./rebuildShadowLights";
 import { createStaticMeshDrawCullMaterials } from "./staticMeshDrawCullMaterials";

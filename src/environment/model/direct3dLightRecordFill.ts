@@ -1,8 +1,8 @@
 import { confirmedInterludeConstantRow } from "../../shared/referenceConstant";
 import type { NativeVector3 } from "./lightmapRebuild/lightmapRebuildTypes";
 import type { NativePlane } from "./nativePlane";
-import { isSpotLightEffect, sunLightEffect } from "./staticMeshHardwareLightImportance";
-import { STATIC_MESH_HARDWARE_LIGHTING_CONSTANTS } from "./staticMeshHardwareLightingEngineConstants";
+import { isSpotLightEffect, sunLightEffect } from "./hardwareLightImportance";
+import { HARDWARE_LIGHTING_ENGINE_CONSTANTS } from "./hardwareLightingEngineConstants";
 
 export interface Direct3dLightSource {
   readonly effect: number;
@@ -41,7 +41,7 @@ export const terrainColourType = confirmedInterludeConstantRow("direct3d-light-f
 const zeroPlane: NativePlane = [0, 0, 0, 0];
 const zeroVector: NativeVector3 = [0, 0, 0];
 const f32 = Math.fround;
-const constants = STATIC_MESH_HARDWARE_LIGHTING_CONSTANTS;
+const constants = HARDWARE_LIGHTING_ENGINE_CONSTANTS;
 
 function distanceProfile(distance: number, radius: number): number {
   if (radius < distance) return 0;

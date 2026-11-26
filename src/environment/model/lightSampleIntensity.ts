@@ -1,7 +1,7 @@
 import { absoluteFloat32, dotProductFloat32 } from "./lightmapRebuild/nativeFloatOperations";
 import { resolvedResult, type LightmapRebuildResult, type NativeVector3 } from "./lightmapRebuild/lightmapRebuildTypes";
 import { LIGHT_SAMPLE_INTENSITY_CONSTANTS } from "./lightSampleIntensityEngineConstants";
-import { STATIC_MESH_HARDWARE_LIGHTING_CONSTANTS } from "./staticMeshHardwareLightingEngineConstants";
+import { HARDWARE_LIGHTING_ENGINE_CONSTANTS } from "./hardwareLightingEngineConstants";
 
 type PositionedLightSamplerEffect = "point" | "non-incidence" | "cylinder" | "quadratic-non-incidence";
 
@@ -23,7 +23,7 @@ const {
   pointFalloffCubicScale, pointFalloffSquareScale, pointFalloffOffset, coneUnitScale, nonIncidenceBias, sunlightIncidenceScale, cylinderAttenuationFloor,
   pointLightEffect, nonIncidenceLightEffect, cylinderLightEffect, quadraticNonIncidenceLightEffect,
 } = LIGHT_SAMPLE_INTENSITY_CONSTANTS;
-const { spotLightEffects, sunLightEffect } = STATIC_MESH_HARDWARE_LIGHTING_CONSTANTS;
+const { spotLightEffects, sunLightEffect } = HARDWARE_LIGHTING_ENGINE_CONSTANTS;
 
 const lightSamplerEffectByLightEffect: ReadonlyMap<number, LightSampler["effect"]> = new Map<number, LightSampler["effect"]>([
   [pointLightEffect.value, "point"], ...spotLightEffects.value.map(effect => [effect, "spot"] as const), [nonIncidenceLightEffect.value, "non-incidence"],

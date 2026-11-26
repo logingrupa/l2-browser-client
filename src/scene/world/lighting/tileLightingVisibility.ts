@@ -1,5 +1,5 @@
 import type { TileVisibilityFrame } from "../bspVisibility/core/tileVisibilityFrame";
-import type { HardwarePartitionNodes } from "./staticMeshHardwareDynamicLightLeaves";
+import type { HardwarePartitionNodes } from "./hardwareDynamicLightLeaves";
 import type { LightmapSectionPlan } from "./tileLightmapSections";
 
 export interface TileLightingVisibility {

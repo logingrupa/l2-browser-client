@@ -1,6 +1,6 @@
 import type { NativeVector3 } from "./lightmapRebuild/lightmapRebuildTypes";
 import type { NativePlane } from "./nativePlane";
-import { STATIC_MESH_HARDWARE_LIGHTING_CONSTANTS } from "./staticMeshHardwareLightingEngineConstants";
+import { HARDWARE_LIGHTING_ENGINE_CONSTANTS } from "./hardwareLightingEngineConstants";
 
 export interface HardwareLightImportanceSource {
   readonly effect: number;
@@ -11,8 +11,8 @@ export interface HardwareLightImportanceSource {
   readonly cone: number;
 }
 
-const { importanceScale, coneByteScale, gl2ShaderSunImportanceScore, spotLightEffects, sunImportanceScore } = STATIC_MESH_HARDWARE_LIGHTING_CONSTANTS;
-export const sunLightEffect = STATIC_MESH_HARDWARE_LIGHTING_CONSTANTS.sunLightEffect.value;
+const { importanceScale, coneByteScale, gl2ShaderSunImportanceScore, spotLightEffects, sunImportanceScore } = HARDWARE_LIGHTING_ENGINE_CONSTANTS;
+export const sunLightEffect = HARDWARE_LIGHTING_ENGINE_CONSTANTS.sunLightEffect.value;
 const spotLightEffectSet: ReadonlySet<number> = new Set(spotLightEffects.value);
 const f32 = Math.fround;
 
@@ -39,7 +39,7 @@ function insideSpotCone(light: HardwareLightImportanceSource, sphere: NativePlan
 
 const wrapInt32 = (value: number) => value | 0;
 
-export function staticMeshHardwareLightImportance(light: HardwareLightImportanceSource, sphere: NativePlane, gl2Shader: boolean): number {
+export function hardwareLightImportance(light: HardwareLightImportanceSource, sphere: NativePlane, gl2Shader: boolean): number {
   if (light.effect === sunLightEffect) return gl2Shader ? gl2ShaderSunImportanceScore.value : sunImportanceScore.value;
   if (isSpotLightEffect(light.effect) && !insideSpotCone(light, sphere)) return 0;
   const delta: NativeVector3 = [f32(light.position[0] - sphere[0]), f32(light.position[1] - sphere[1]), f32(light.position[2] - sphere[2])];

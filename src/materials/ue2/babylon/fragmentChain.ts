@@ -3,7 +3,7 @@ import { LIGHTING_CONSTANTS } from "../model/constants/lightingConstants";
 import { TERRAIN_LAYER_CONSTANTS } from "../model/constants/terrainLayerConstants";
 import { TEXTURE_SAMPLING_CONSTANTS } from "../model/constants/textureSamplingConstants";
 import { colourModifierStageScale, type BspColourModifierStage } from "../model/bspColourModifierStage";
-import { isLightmapLighting, isVertexLighting, type MaterialLighting } from "../model/lighting";
+import { hasLitDiffuseVarying, isLightmapLighting, type MaterialLighting } from "../model/lighting";
 import type { ColourExpression, CompiledMaterialStagePlan } from "../model/stagePlan";
 import { terrainCompositeStep, terrainStoredBytesColour, type TerrainCompositeNamedValue, type TerrainCompositeOperations } from "../model/terrainLayerCompositeStep";
 import type { TerrainLayerLighting } from "./terrainLayerLighting";
@@ -175,7 +175,7 @@ const lightmapOperationScale = {
 } as const;
 
 function litColour(result: string, lighting: MaterialLighting): string {
-  if (isVertexLighting(lighting)) return `${result}.rgb * ${glslFloat(LIGHTING_CONSTANTS.globalModulationModulate2xScale.runtimeDefault)} * ${litDiffuseVaryingName}`;
+  if (hasLitDiffuseVarying(lighting)) return `${result}.rgb * ${glslFloat(LIGHTING_CONSTANTS.globalModulationModulate2xScale.runtimeDefault)} * ${litDiffuseVaryingName}`;
   if (!isLightmapLighting(lighting)) return `${result}.rgb`;
   return `${result}.rgb * ${glslFloat(lightmapOperationScale[lighting])} * texture2D(${lightmapSamplerName}, ${lightmapCoordinatesVaryingName}, ${nativeTextureMipBias}).rgb`;
 }
@@ -291,7 +291,7 @@ export function buildFragmentChain(plan: CompiledMaterialStagePlan, lighting: Ma
     "varying vec2 ue2TextureCoordinates;",
     "varying float ue2ViewDepth;",
     ...(isLightmapLighting(lighting) ? [`varying vec2 ${lightmapCoordinatesVaryingName};`] : []),
-    ...(isVertexLighting(lighting) ? [`varying vec3 ${litDiffuseVaryingName};`] : []),
+    ...(hasLitDiffuseVarying(lighting) ? [`varying vec3 ${litDiffuseVaryingName};`] : []),
     ...samplers.map(name => `uniform sampler2D ${name};`),
     ...coordinateRows.map(name => `uniform vec3 ${name};`),
     ...colourUniforms.map(name => `uniform vec4 ${name};`),

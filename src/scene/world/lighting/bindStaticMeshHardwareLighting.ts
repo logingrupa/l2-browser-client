@@ -1,19 +1,20 @@
 import type { NativePlane } from "../../../environment/model/nativePlane";
-import { sunLightEffect } from "../../../environment/model/staticMeshHardwareLightImportance";
+import { sunLightEffect } from "../../../environment/model/hardwareLightImportance";
 import type { TileVisibilityFrame } from "../bspVisibility/core/tileVisibilityFrame";
 import type { StaticMeshVertexStreams } from "./loadStaticMeshVertexStreams";
 import type { RebuildFieldResult } from "./rebuildFieldReaders";
-import type { DynamicLightLeafSet } from "./staticMeshHardwareDynamicLightLeaves";
-import type { StaticMeshHardwareLight, StaticMeshHardwareSunLight } from "./staticMeshHardwareLights";
+import type { DynamicLightLeafSet } from "./hardwareDynamicLightLeaves";
+import type { WorldHardwareLight } from "./worldHardwareLights";
 import {
   bakeStaticMeshHardwareLighting, staticMeshHardwareGaps, staticMeshHardwareSlotsOf, type StaticMeshHardwareBake, type StaticMeshHardwareScene,
 } from "./staticMeshHardwareSlots";
+import type { StaticMeshHardwareSunLight } from "./staticMeshHardwareSunUniforms";
 import type { TileLightingVisibility } from "./tileLightingVisibility";
 
 export interface StaticMeshHardwareLightingSettings {
   readonly scene: RebuildFieldResult<StaticMeshHardwareScene>;
   readonly visibility: TileLightingVisibility | null;
-  readonly colourOf: (light: StaticMeshHardwareLight) => RebuildFieldResult<NativePlane>;
+  readonly colourOf: (light: WorldHardwareLight) => RebuildFieldResult<NativePlane>;
   readonly sunLight: () => RebuildFieldResult<StaticMeshHardwareSunLight>;
 }
 

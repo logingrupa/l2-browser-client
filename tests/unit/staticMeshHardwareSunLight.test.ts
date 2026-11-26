@@ -1,13 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { fillDirect3dDirectionalLightRecord, halfColourType } from "../../src/environment/model/direct3dLightRecordFill";
 import type { DayPart } from "../../src/environment/model/nativeEnvironmentManager";
-import { STATIC_MESH_HARDWARE_LIGHTING_CONSTANTS } from "../../src/environment/model/staticMeshHardwareLightingEngineConstants";
+import { HARDWARE_LIGHTING_ENGINE_CONSTANTS } from "../../src/environment/model/hardwareLightingEngineConstants";
 import { resolveLightActorColour } from "../../src/scene/world/lighting/lightActorColour";
 import { movableSunState } from "../../src/scene/world/lighting/movableSunState";
 import { rebuildLevelBrightness, type RebuildLightEnvironment } from "../../src/scene/world/lighting/rebuildShadowLights";
-import {
-  movableSunHardwareLights, resolveStaticMeshHardwareLights, staticMeshHardwareLightReasons, staticMeshHardwareSunLight,
-} from "../../src/scene/world/lighting/staticMeshHardwareLights";
+import { staticMeshHardwareSunLight } from "../../src/scene/world/lighting/staticMeshHardwareSunUniforms";
+import { movableSunHardwareLights, resolveWorldHardwareLights, worldHardwareLightReasons } from "../../src/scene/world/lighting/worldHardwareLights";
 import { unresolvedFieldProvenance } from "../../src/scene/world/lighting/lightingFieldRecords";
 import type { TileLightActorRecord } from "../../src/scene/world/lighting/lightmapRebuildActors";
 import { rebuildEnvironmentAtHourSix } from "../support/lightmapRebuildFixture";
@@ -16,7 +15,7 @@ import { readStaticMeshHardwareLightingFixtures } from "../support/staticMeshHar
 
 const { hours, liveHours, setup } = readMovableSunFixtures();
 const hardware = readStaticMeshHardwareLightingFixtures();
-const movableSunsOf = (lights: readonly TileLightActorRecord[]) => movableSunHardwareLights(lights, resolveStaticMeshHardwareLights(lights));
+const movableSunsOf = (lights: readonly TileLightActorRecord[]) => movableSunHardwareLights(lights, resolveWorldHardwareLights(lights));
 const movableSuns = movableSunsOf(hardware.lights);
 const sunActor = hardware.lights.find(light => light.exportIndex === 1)!;
 const levelBrightnessResult = rebuildLevelBrightness(hardware.levelInfos);
@@ -37,7 +36,7 @@ describe("hardware sun slot fill: SetLight 0x10024410 over FDynamicLight::Update
   it("takes the one 20_20 NMovableSunLight, export 1", () => {
     expect(movableSuns.map(light => light.status === "resolved" ? light.value.exportIndex : light.reason)).toEqual([1]);
     expect(staticMeshHardwareSunLight([], levelBrightness, environmentAt(12, middayDayPart)))
-      .toEqual({ status: "unresolved", reason: `${staticMeshHardwareLightReasons.movableSunCountPrefix}0` });
+      .toEqual({ status: "unresolved", reason: `${worldHardwareLightReasons.movableSunCountPrefix}0` });
   });
 
   it("counts an unresolved NMovableSunLight and names its own reason", () => {
@@ -46,7 +45,7 @@ describe("hardware sun slot fill: SetLight 0x10024410 over FDynamicLight::Update
     const sun = staticMeshHardwareSunLight(movableSunsOf(lights), levelBrightness, environmentAt(12, middayDayPart));
     expect(sun).toEqual({ status: "unresolved", reason: "static-mesh-hardware-light-field-unresolved:Rotation" });
     expect(staticMeshHardwareSunLight(movableSunsOf([...lights, { ...sunActor, exportIndex: 9001 }]), levelBrightness, environmentAt(12, middayDayPart)))
-      .toEqual({ status: "unresolved", reason: `${staticMeshHardwareLightReasons.movableSunCountPrefix}2` });
+      .toEqual({ status: "unresolved", reason: `${worldHardwareLightReasons.movableSunCountPrefix}2` });
   });
 
   it.each(hours.map(row => [row.hour, row] as const))("matches dyn+0x38, the direction and both D3D diffuses at hour %f", (_hour, row) => {
@@ -73,7 +72,7 @@ describe("hardware sun slot fill: SetLight 0x10024410 over FDynamicLight::Update
   });
 
   it("fills with the captured RM-28 bOverbright, set on every captured SetLight call", () => {
-    expect(STATIC_MESH_HARDWARE_LIGHTING_CONSTANTS.capturedOverbrightLighting.value).toBe(true);
+    expect(HARDWARE_LIGHTING_ENGINE_CONSTANTS.capturedOverbrightLighting.value).toBe(true);
     expect(new Set(hardware.fill.map(fixture => fixture.lighting2X))).toEqual(new Set([1]));
   });
 });

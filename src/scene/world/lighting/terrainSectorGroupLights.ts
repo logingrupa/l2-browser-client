@@ -2,7 +2,7 @@ import { fillDirect3dLightRecord, terrainColourType, type Direct3dLightRecord } 
 import { resolvedResult } from "../../../environment/model/lightmapRebuild/lightmapRebuildTypes";
 import { worldLightRadius } from "../../../environment/model/lightmapRebuild/worldLightRadius";
 import type { NativePlane } from "../../../environment/model/nativePlane";
-import { STATIC_MESH_HARDWARE_LIGHTING_CONSTANTS } from "../../../environment/model/staticMeshHardwareLightingEngineConstants";
+import { HARDWARE_LIGHTING_ENGINE_CONSTANTS } from "../../../environment/model/hardwareLightingEngineConstants";
 import { TERRAIN_GROUP_LIGHTING_CONSTANTS } from "../../../environment/model/terrainGroupLightingEngineConstants";
 import {
   selectTerrainSectorGroupLights, terrainGroupLightPassesSectorGates, terrainGroupLightReachesSector, type TerrainGroupLightCandidate, type TerrainGroupLightReach,
@@ -14,9 +14,9 @@ import {
   allFieldsResolved, readBooleanField, readByteField, readNumberField, readVectorField, type RebuildFieldOwner, type RebuildFieldResult,
 } from "./rebuildFieldReaders";
 import { sameNumberLists } from "./sameNumberLists";
-import { renderLevelSeeds, resolveStaticMeshHardwareLights, staticMeshHardwareLightColour, type StaticMeshHardwareLight } from "./staticMeshHardwareLights";
+import { renderLevelSeeds, resolveWorldHardwareLights, worldHardwareLightColour, type WorldHardwareLight } from "./worldHardwareLights";
 
-export interface TerrainGroupLight extends StaticMeshHardwareLight, TerrainGroupLightCandidate {}
+export interface TerrainGroupLight extends WorldHardwareLight, TerrainGroupLightCandidate {}
 
 export const terrainGroupLightNotes = {
   sunDynamicBoundsUnwritten: "terrain-group-light-sun-dynamic-bounds-unwritten",
@@ -50,7 +50,7 @@ export const terrainGroupLightReasons = {
 
 const emitterLightClass = "Engine.EmitterLight";
 const emitterLightTypeField = "EmitterLightType";
-const { capturedOverbrightLighting, dynamicSeedLimit, sunLightEffect } = STATIC_MESH_HARDWARE_LIGHTING_CONSTANTS;
+const { capturedOverbrightLighting, dynamicSeedLimit, sunLightEffect } = HARDWARE_LIGHTING_ENGINE_CONSTANTS;
 const { groupSlotLimit, ordinaryLightClassByte, receiverSphere } = TERRAIN_GROUP_LIGHTING_CONSTANTS;
 const emptyGroup: TerrainSectorGroup = Object.freeze({ lightExports: [], records: [] });
 const unchangedGroups: TerrainSectorGroupChanges = Object.freeze({ recordsChanged: false, resolutionChanged: false });
@@ -79,7 +79,7 @@ function unresolvedCandidate(actor: TileLightActorRecord, reason: string): Terra
   return { status: "unresolved", reason, reach: authoredReach(actor) };
 }
 
-function groupCandidateOf(actor: TileLightActorRecord, light: RebuildFieldResult<StaticMeshHardwareLight>): TerrainGroupCandidate | null {
+function groupCandidateOf(actor: TileLightActorRecord, light: RebuildFieldResult<WorldHardwareLight>): TerrainGroupCandidate | null {
   if (light.status !== "resolved") return unresolvedCandidate(actor, light.reason);
   const owner = groupLightOwner(actor);
   const gates = allFieldsResolved({ timeLight: readBooleanField(owner, "bTimeLight"), classByte: lightClassByte(actor, owner) });
@@ -90,7 +90,7 @@ function groupCandidateOf(actor: TileLightActorRecord, light: RebuildFieldResult
 }
 
 export function gatherTerrainGroupLights(actors: readonly TileLightActorRecord[]): readonly TerrainGroupCandidate[] {
-  const seeded = renderLevelSeeds(actors, resolveStaticMeshHardwareLights(actors));
+  const seeded = renderLevelSeeds(actors, resolveWorldHardwareLights(actors));
   if (seeded.length > dynamicSeedLimit.value) return [{ status: "unresolved", reason: terrainGroupLightReasons.actorOrderUnresolved, reach: null }];
   return seeded.flatMap(({ actor, light }) => {
     const candidate = groupCandidateOf(actor, light);
@@ -215,7 +215,7 @@ export function terrainGroupLightSource(actors: readonly TileLightActorRecord[],
   const colourOf: TerrainGroupLightColourOf = light => {
     if (levelBrightness.status !== "resolved") return levelBrightness;
     refreshEnvironment ??= environment();
-    return staticMeshHardwareLightColour(light, levelBrightness.value, refreshEnvironment);
+    return worldHardwareLightColour(light, levelBrightness.value, refreshEnvironment);
   };
   return {
     candidateCount: candidates.length,

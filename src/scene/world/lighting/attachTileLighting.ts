@@ -30,8 +30,9 @@ import type { TileLightingModel } from "./decodeTileLighting";
 import { loadTileLighting } from "./loadTileLighting";
 import { createRebuiltLightmapWorkerComposer } from "./rebuiltLightmapWorkerProtocol";
 import { rebuildLevelBrightness, type RebuildLightEnvironment } from "./rebuildShadowLights";
-import { staticMeshHardwareLightColour, staticMeshHardwareSunLight } from "./staticMeshHardwareLights";
 import { createStaticMeshHardwareScene } from "./staticMeshHardwareSlots";
+import { staticMeshHardwareSunLight } from "./staticMeshHardwareSunUniforms";
+import { worldHardwareLightColour } from "./worldHardwareLights";
 import type { TileLightingVisibility } from "./tileLightingVisibility";
 import { worldTimeOfDayFor, type RunningWorldTimeOfDay } from "../worldTimeOfDay";
 
@@ -148,7 +149,7 @@ export async function attachTileLighting(scene: Scene, manifest: NativeTileManif
   const hardwareScene = createStaticMeshHardwareScene(model.hourly.staticMeshHardwareReceivers, model.hourly.lightActors.lights, visibility?.partitionNodes ?? null);
   const hardwareLighting = createStaticMeshHardwareLighting({ visibility, scene: hardwareScene,
     colourOf: light => levelBrightness.status === "resolved"
-      ? staticMeshHardwareLightColour(light, levelBrightness.value, rebuildLightEnvironment(timeOfDay, levelClock.levelSeconds)) : levelBrightness,
+      ? worldHardwareLightColour(light, levelBrightness.value, rebuildLightEnvironment(timeOfDay, levelClock.levelSeconds)) : levelBrightness,
     sunLight: () => {
       if (hardwareScene.status !== "resolved") return hardwareScene;
       if (levelBrightness.status !== "resolved") return levelBrightness;

@@ -1,5 +1,5 @@
-import type { GatheredHardwareLight } from "../../../environment/model/staticMeshHardwareLightGather";
-import { sunLightEffect } from "../../../environment/model/staticMeshHardwareLightImportance";
+import type { GatheredHardwareLight } from "../../../environment/model/hardwareReceiverLightGather";
+import { sunLightEffect } from "../../../environment/model/hardwareLightImportance";
 import { indexNone, type BspNodeArrays } from "../bspVisibility/core/bspNodeArrays";
 import { nodePlaneDistance } from "../bspVisibility/core/bspNodeSelector";
 

@@ -1,5 +1,5 @@
 import type { VariableInfo } from "../../../ui/devSheet/types";
-import type { HardwarePartitionNodes } from "../lighting/staticMeshHardwareDynamicLightLeaves";
+import type { HardwarePartitionNodes } from "../lighting/hardwareDynamicLightLeaves";
 import type { ResidencyDrawLimitRule } from "../worldResidencyRing";
 import type { BspVisibilityLimitRule } from "./bspVisibilityRules";
 import { indexNone } from "./core/bspNodeArrays";

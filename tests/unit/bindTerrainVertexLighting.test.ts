@@ -17,7 +17,7 @@ import {
   type TerrainSectorGroups,
 } from "../../src/scene/world/lighting/terrainSectorGroupLights";
 import { refreshedTerrainSectorGroup } from "../support/refreshedTerrainSectorGroup";
-import { staticMeshHardwareLightColour } from "../../src/scene/world/lighting/staticMeshHardwareLights";
+import { worldHardwareLightColour } from "../../src/scene/world/lighting/worldHardwareLights";
 import { terrainStaticLightResolver } from "../../src/scene/world/lighting/terrainStaticLights";
 import {
   hourlyEnvironmentAt, probeColumn, probeRow, probeSectorIndex, probeSectorVertex, terrainIntensityArrays, terrainSectorLightingArrays, type TerrainSectorFixture,
@@ -202,7 +202,7 @@ describe("bindTerrainVertexLighting DB-22 sector group DIFFUSE", () => {
     binding.addChunk("chunk-0-0", [mesh], () => hourlyEnvironmentAt(12));
     expect(binding.meshColourGap(mesh)).toBeNull();
     const group = refreshedTerrainSectorGroup(gatherTerrainGroupLights(hourly.lightActors.lights), { min: [16384, 16384, 0], max: [18432, 18432, 0] },
-      light => staticMeshHardwareLightColour(light, 1, rebuildEnvironmentAtHourSix));
+      light => worldHardwareLightColour(light, 1, rebuildEnvironmentAtHourSix));
     if (group.status !== "resolved") throw new Error(group.reason);
     expect(group.value.lightExports).toEqual([77]);
     const colour0 = binding.colourSource.vertexColourAt(probeSectorIndex, probeSectorVertex);
