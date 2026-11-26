@@ -54,6 +54,11 @@ function timeTableRow(record: FixtureRecord, keyNumber: number, values: Record<s
     valueSourceOffset: record.valueSourceOffset!, raw: record.valueAscii!, values, defaultedFields: [] as string[], unresolved: [] as string[] };
 }
 
+function locatedSetting(record: FixtureRecord, value: unknown) {
+  return { key: record.key!, value, source: "file", recordIndex: record.recordIndex as number | null,
+    valueSourceOffset: record.valueSourceOffset! as number | null, raw: record.valueAscii! as string | null, unresolved: null as string | null };
+}
+
 function unlocatedSetting(key: string, value: unknown, source: string, unresolved: string | null) {
   return { key, value, source, recordIndex: null as number | null, valueSourceOffset: null as number | null, raw: null as string | null, unresolved };
 }
@@ -62,18 +67,15 @@ async function fixture() {
   const root = await temporary(), inputDir = join(root, "converted"), outputDir = join(root, "public/l2/environments");
   await fs.mkdir(inputDir);
   const lines = ["[EnvSetup]\r\n", "TimeRatio=6\r\n", "[SkyBoxColor]\r\n", "NUM=2\r\n",
-    "COLOR1=(T=0,R=40,G=49,B=70)\r\n", "COLOR2=(T=12,R=66,G=124,B=176)\r\n"];
+    "COLOR1=(T=0,R=40,G=49,B=70)\r\n", "COLOR2=(T=12,R=66,G=124,B=176)\r\n", "[WaterVolume]\r\n", "WaterVolumeFogEnd=200\r\n"];
   const decoded = Buffer.from(lines.join("")), encrypted = Buffer.from(decoded.map(byte => byte ^ 0xac));
   const original = Buffer.concat([Buffer.from("Lineage2Ver111", "utf16le"), encrypted, Buffer.alloc(20)]);
   const source = { name: "Fixture.int", originalBytes: original.length, originalSha256: hash(original) };
   const records = sourceRecords(lines) as unknown as FixtureRecord[];
-  const timeRatio = records[1]!;
   const tables = {
     schemaVersion: 3, kind: "native-environment-time-tables", rules: { path: "recipes/world/environment-native-rules.json", canonicalSha256: "d".repeat(64) },
     setup: { file: source.name, section: "EnvSetup",
-      values: { TimeRatio: { key: "TimeRatio", value: 6 as unknown, source: "file", recordIndex: timeRatio.recordIndex as number | null,
-        valueSourceOffset: timeRatio.valueSourceOffset! as number | null, raw: timeRatio.valueAscii! as string | null, unresolved: null as string | null },
-      IsClock: unlocatedSetting("IsClock", true, "native-default", null) },
+      values: { TimeRatio: locatedSetting(records[1]!, 6), IsClock: unlocatedSetting("IsClock", true, "native-default", null) },
       bindings: { SKYBOX: unlocatedSetting("SKYBOX", "SkybackgroundColor", "native-default", null),
         HAZERING: unlocatedSetting("HAZERING", null, "unresolved", "environment-setup-value-missing:HAZERING"),
         NumCloudColor: unlocatedSetting("NumCloudColor", null, "unresolved", "environment-setup-value-missing:NumCloudColor"), CLOUD: [] },
@@ -82,7 +84,7 @@ async function fixture() {
       waterVolumeFog: { section: "WaterVolume",
         WaterVolumeFogColor: unlocatedSetting("WaterVolumeFogColor", null, "unresolved", "environment-setup-value-missing:WaterVolumeFogColor"),
         WaterVolumeFogStart: unlocatedSetting("WaterVolumeFogStart", 20, "native-default", null),
-        WaterVolumeFogEnd: unlocatedSetting("WaterVolumeFogEnd", 200, "native-default", null) } },
+        WaterVolumeFogEnd: locatedSetting(records[7]!, 200) } },
     environmentTypes: [{ file: source.name, originalSha256: source.originalSha256, decodedSha256: hash(decoded), environmentType: 0,
       environmentTypeSource: "native-default", environmentTypeRecordIndex: null, mergedDuplicateSections: [],
       tables: [{ section: "SkyBoxColor", kind: "rgb", sectionPresent: true, num: 2, numRecordIndex: 3, numSourceOffset: records[3]!.valueSourceOffset!,
@@ -93,7 +95,7 @@ async function fixture() {
       "environment-setup-value-missing:WaterVolumeFogColor"],
     typedComplete: false,
   };
-  const ordered = { schemaVersion: 1, kind: "native-environment-ordered-records", sourceFileCount: 1, propertyRecords: 4,
+  const ordered = { schemaVersion: 1, kind: "native-environment-ordered-records", sourceFileCount: 1, propertyRecords: 5,
     offsetSpace: "synthetic fixture", files: [{ ...source, decodedBytes: decoded.length, decodedSha256: hash(decoded), records }] };
   const products = new Map([
     ["original/Fixture.int", original], ["decoded/Fixture.int.bin", decoded], ["decoded/Fixture.int.txt", decoded],
@@ -192,6 +194,20 @@ describe("immutable converted environment browser staging", () => {
     await expect(stageNativeEnvironment(f.options)).rejects.toThrow("differs from its source record");
     f.tables.setup.values.TimeRatio.raw = "6"; f.tables.typedComplete = true; await f.updateProduct("time-tables.json", f.tables);
     await expect(stageNativeEnvironment(f.options)).rejects.toThrow("unsupported time tables");
+  });
+
+  it("rejects a missing water volume fog setup, a located water setting that differs from its Env.int record and a missing water setting", async () => {
+    const f = await fixture(), waterVolumeFog = f.tables.setup.waterVolumeFog, fogEnd = waterVolumeFog.WaterVolumeFogEnd;
+    Reflect.deleteProperty(f.tables.setup, "waterVolumeFog"); await f.updateProduct("time-tables.json", f.tables);
+    await expect(stageNativeEnvironment(f.options)).rejects.toThrow("time tables setup does not join its source");
+    f.tables.setup.waterVolumeFog = waterVolumeFog; fogEnd.raw = "2000"; await f.updateProduct("time-tables.json", f.tables);
+    await expect(stageNativeEnvironment(f.options)).rejects.toThrow("water volume fog setting WaterVolumeFogEnd differs from its source record");
+    fogEnd.raw = "200"; fogEnd.valueSourceOffset = fogEnd.valueSourceOffset! + 1; await f.updateProduct("time-tables.json", f.tables);
+    await expect(stageNativeEnvironment(f.options)).rejects.toThrow("water volume fog setting WaterVolumeFogEnd differs from its source record");
+    fogEnd.valueSourceOffset = fogEnd.valueSourceOffset! - 1; Reflect.deleteProperty(waterVolumeFog, "WaterVolumeFogStart");
+    await f.updateProduct("time-tables.json", f.tables);
+    await expect(stageNativeEnvironment(f.options)).rejects.toThrow("water volume fog setting WaterVolumeFogStart is not a setting");
+    expect(existsSync(f.outputDir)).toBe(false);
   });
 
   it("refuses changed or partial existing destinations without overwriting bytes", async () => {

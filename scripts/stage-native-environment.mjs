@@ -137,8 +137,9 @@ function verifySetup(sources, setup) {
   settings.forEach((setting, index) => verifySetting(source, setup.section, setting, `setup setting ${index}`));
   const fogSettings = [...setup.fog.startRanges, ...setup.fog.endRanges, setup.fog.FogSpeed];
   fogSettings.forEach((setting, index) => verifySetting(source, setup.fog.section, setting, `fog setting ${index}`));
-  const { section: waterVolumeFogSection, ...waterVolumeFogSettings } = setup.waterVolumeFog;
-  Object.values(waterVolumeFogSettings).forEach((setting, index) => verifySetting(source, waterVolumeFogSection, setting, `water volume fog setting ${index}`));
+  const { section: waterVolumeFogSection, WaterVolumeFogColor, WaterVolumeFogStart, WaterVolumeFogEnd } = setup.waterVolumeFog;
+  const waterVolumeFogSettings = { WaterVolumeFogColor, WaterVolumeFogStart, WaterVolumeFogEnd };
+  Object.entries(waterVolumeFogSettings).forEach(([name, setting]) => verifySetting(source, waterVolumeFogSection, setting, `water volume fog setting ${name}`));
 }
 
 function verifyTimeTable(source, table, label) {
