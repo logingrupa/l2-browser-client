@@ -1,11 +1,13 @@
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { Scene } from "@babylonjs/core/scene";
 import type { WorldEntity } from "../world/worldTypes";
-import { projectPosition } from "../scene/projectPosition";
-import { getWorldCanvas } from "../scene/getWorldCanvas";
+import { projectPositionToRef, type WorldCanvasSize } from "../scene/projectPosition";
 
 export class EntityLabel {
   readonly element = document.createElement("button");
+  private readonly projected = new Vector3();
+  private shownX = Number.NaN;
+  private shownY = Number.NaN;
   private readonly name = document.createElement("span");
   private readonly health = document.createElement("span");
   private readonly fill = document.createElement("span");
@@ -39,16 +41,14 @@ export class EntityLabel {
     this.health.setAttribute("aria-valuenow", String(entity.health));
   }
 
-  update(scene: Scene, position: Vector3, height: number): void {
-    const camera = scene.activeCamera;
-    if (!camera) return;
-    const engine = scene.getEngine();
-    const canvas = getWorldCanvas(engine);
-    if (!canvas) return;
-    const projected = projectPosition(scene, position.add(new Vector3(0, height, 0)));
-    this.element.hidden = projected.z < 0 || projected.z > 1 || projected.x < 0 || projected.x > canvas.clientWidth || projected.y < 0 || projected.y > canvas.clientHeight;
-    this.element.style.left = `${projected.x}px`;
-    this.element.style.top = `${projected.y}px`;
+  update(scene: Scene, position: Vector3, height: number, canvasSize: WorldCanvasSize): void {
+    if (!projectPositionToRef(scene, position.x, position.y + height, position.z, canvasSize, this.projected)) return;
+    const { x, y, z } = this.projected;
+    const hidden = z < 0 || z > 1 || x < 0 || x > canvasSize.width || y < 0 || y > canvasSize.height;
+    if (this.element.hidden !== hidden) this.element.hidden = hidden;
+    if (hidden || (x === this.shownX && y === this.shownY)) return;
+    this.shownX = x; this.shownY = y;
+    this.element.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;
   }
 
   setDiagnostic(text: string | null): void {

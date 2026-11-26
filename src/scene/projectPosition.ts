@@ -1,12 +1,25 @@
 import { Matrix, Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { Viewport } from "@babylonjs/core/Maths/math.viewport";
 import type { Scene } from "@babylonjs/core/scene";
-import type { WorldPosition } from "../world/sourceFrame";
 import { getWorldCanvas } from "./getWorldCanvas";
 
-export function projectPosition(scene: Scene, position: WorldPosition): Vector3 {
+export interface WorldCanvasSize {
+  readonly width: number;
+  readonly height: number;
+}
+
+const projectionViewport = new Viewport(0, 0, 1, 1);
+const projectionSource = new Vector3();
+
+export function readWorldCanvasSize(scene: Scene): WorldCanvasSize | null {
   const canvas = getWorldCanvas(scene.getEngine());
-  const viewport = scene.activeCamera?.viewport.toGlobal(canvas?.clientWidth ?? 1, canvas?.clientHeight ?? 1);
-  return viewport
-    ? Vector3.Project(new Vector3(position.x, position.y, position.z), Matrix.IdentityReadOnly, scene.getTransformMatrix(), viewport)
-    : new Vector3(0, 0, -1);
+  return canvas ? { width: canvas.clientWidth, height: canvas.clientHeight } : null;
+}
+
+export function projectPositionToRef(scene: Scene, x: number, y: number, z: number, canvasSize: WorldCanvasSize, result: Vector3): boolean {
+  const camera = scene.activeCamera;
+  if (!camera) return false;
+  camera.viewport.toGlobalToRef(canvasSize.width, canvasSize.height, projectionViewport);
+  Vector3.ProjectToRef(projectionSource.copyFromFloats(x, y, z), Matrix.IdentityReadOnly, scene.getTransformMatrix(), projectionViewport, result);
+  return true;
 }

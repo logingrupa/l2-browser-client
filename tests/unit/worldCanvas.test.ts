@@ -4,7 +4,7 @@ import { Scene } from "@babylonjs/core/scene";
 import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { getWorldCanvas } from "../../src/scene/getWorldCanvas";
-import { projectPosition } from "../../src/scene/projectPosition";
+import { projectPositionToRef, readWorldCanvasSize } from "../../src/scene/projectPosition";
 
 let engine: NullEngine;
 beforeEach(() => { engine = new NullEngine(); });
@@ -19,7 +19,9 @@ it("uses the Editor display canvas for projection instead of its detached render
   scene.activeCamera = new ArcRotateCamera("World camera", -Math.PI / 2, Math.PI / 2, 5, Vector3.Zero(), scene);
   scene.updateTransformMatrix(true);
   expect(getWorldCanvas(engine)).toBe(visible);
-  const point = projectPosition(scene, Vector3.Zero());
+  const canvasSize = readWorldCanvasSize(scene), point = new Vector3();
+  expect(canvasSize).toEqual({ width: 800, height: 360 });
+  expect(projectPositionToRef(scene, 0, 0, 0, canvasSize!, point)).toBe(true);
   expect(point.x).toBeCloseTo(400);
   expect(point.y).toBeCloseTo(180);
   expect(point.z).toBeGreaterThan(0);

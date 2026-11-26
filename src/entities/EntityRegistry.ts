@@ -11,6 +11,7 @@ import type { WorldPosition } from "../world/sourceFrame";
 import { PositionInterpolator } from "../interpolation/PositionInterpolator";
 import type { CharacterVisual, CharacterVisualFactory } from "../assets/CharacterVisual";
 import { EntityLabel } from "../ui/EntityLabel";
+import { readWorldCanvasSize } from "../scene/projectPosition";
 import { playActorClip, type ActorClipPlayer } from "../animation/actorClipPlayback";
 
 interface EntityPresentation {
@@ -178,6 +179,7 @@ export class EntityRegistry {
   }
 
   update(deltaTimeSeconds: number): void {
+    const canvasSize = readWorldCanvasSize(this.scene);
     this.entities.forEach((presentation) => {
       const interpolatedPosition = presentation.interpolation.update(deltaTimeSeconds);
       const pose = this.options.movementPose?.(presentation.entity.id) ?? null;
@@ -191,7 +193,7 @@ export class EntityRegistry {
         presentation.visual.root.rotation.y += difference * (1 - Math.exp(-12 * deltaTimeSeconds));
       }
       presentation.visual.animation.update(deltaTimeSeconds);
-      presentation.label.update(this.scene, presentation.visual.root.position, presentation.visual.bounds.labelHeight);
+      if (canvasSize) presentation.label.update(this.scene, presentation.visual.root.position, presentation.visual.bounds.labelHeight, canvasSize);
     });
     const selected = this.entities.get(this.selectedEntityId ?? "");
     if (selected) {
