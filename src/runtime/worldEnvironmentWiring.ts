@@ -23,6 +23,7 @@ export interface WorldEnvironmentOptions {
   readonly scene: { readonly clearColor: Color4 };
   readonly timeOfDay: WorldTimeOfDay;
   readonly viewFog: SceneViewFog | null;
+  readonly nativeSectionLoaded: boolean;
 }
 
 export interface WorldEnvironmentInspection {
@@ -93,11 +94,11 @@ function deliverEnvironmentEvent(timeOfDay: WorldTimeOfDay, event: WorldEvent): 
 }
 
 export function wireWorldEnvironment(options: WorldEnvironmentOptions): WorldEnvironment {
-  const { adapter, camera, scene, timeOfDay, viewFog } = options;
+  const { adapter, camera, scene, timeOfDay, viewFog, nativeSectionLoaded } = options;
   let appliedEventCount = 0, ignoredEventCount = 0, rejectedEventCount = 0;
   let lastIgnoredEvent: string | null = null, lastRejectedEvent: string | null = null, clearColour = sceneViewFogAbsentClear;
-  const perspective: CameraPerspective = viewFog === null ? { minZ: camera.minZ, maxZ: camera.maxZ, source: "presentation" } : nativeCameraPerspective();
-  if (viewFog !== null) { camera.minZ = perspective.minZ; camera.maxZ = perspective.maxZ; }
+  const perspective: CameraPerspective = nativeSectionLoaded ? nativeCameraPerspective() : { minZ: camera.minZ, maxZ: camera.maxZ, source: "presentation" };
+  if (nativeSectionLoaded) { camera.minZ = perspective.minZ; camera.maxZ = perspective.maxZ; }
   const unsubscribe = adapter.subscribe(event => {
     const delivery = deliverEnvironmentEvent(timeOfDay, event);
     if (delivery === null) return;

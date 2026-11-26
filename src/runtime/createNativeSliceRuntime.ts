@@ -311,14 +311,13 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
     };
     if (section) {
       camera.upperRadiusLimit = Math.max(60, section.maximum.subtract(section.minimum).length() * 2);
-      camera.maxZ = Math.max(camera.maxZ, camera.upperRadiusLimit * 4);
-      camera.minZ = .03; follow();
+      follow();
       boundaryReleases.push(() => {
         camera.setTarget(authoredCamera.target, false, false, true); camera.radius = authoredCamera.radius;
         camera.minZ = authoredCamera.minZ; camera.maxZ = authoredCamera.maxZ; camera.upperRadiusLimit = authoredCamera.upperRadiusLimit;
       });
     }
-    const environment = wireWorldEnvironment({ adapter, camera, scene, timeOfDay: world.timeOfDay, viewFog: world.viewFog });
+    const environment = wireWorldEnvironment({ adapter, camera, scene, timeOfDay: world.timeOfDay, viewFog: world.viewFog, nativeSectionLoaded: section !== null });
     boundaryReleases.push(() => environment.release());
     if (effectComponents) {
       let priorFollow = followFighter;
