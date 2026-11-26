@@ -40,10 +40,8 @@ const templatesByScene = new WeakMap<Scene, Map<string, TemplateEntry>>();
 function templatesOf(scene: Scene): Map<string, TemplateEntry> {
   let templates = templatesByScene.get(scene);
   if (!templates) {
-    const created = new Map<string, TemplateEntry>();
-    scene.onDisposeObservable.addOnce(() => { for (const entry of created.values()) entry.template?.container.dispose(); created.clear(); });
-    templatesByScene.set(scene, created);
-    templates = created;
+    templates = new Map<string, TemplateEntry>();
+    templatesByScene.set(scene, templates);
   }
   return templates;
 }
@@ -93,8 +91,7 @@ export async function leaseNativeModelTemplate(scene: Scene, asset: AssetPackage
     released = true; leased.leases -= 1;
     if (leased.leases > 0) return;
     if (templates.get(key) === leased) templates.delete(key);
-    if (leased.template) leased.template.container.dispose();
-    else leased.loaded.then(template => template.container.dispose(), () => {});
+    leased.template?.container.dispose();
   };
   try {
     const template = await leased.loaded;
