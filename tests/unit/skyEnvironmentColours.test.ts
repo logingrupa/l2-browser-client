@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import type { NativeMaterial } from "../../src/materials/ue2/babylon/material";
 import type { RetainedFogInfoList } from "../../src/scene/world/viewFogScene";
 import { bindSkyEnvironmentColours, type SkyEnvironmentColourSources, type SkyEnvironmentColourSurface } from "../../src/scene/world/skyEnvironmentColours";
-import type { SkyEnvironmentColour, SkyEnvironmentColourResult } from "../../src/scene/world/worldTimeOfDay";
+import type { SkyColourResult } from "../../src/environment/model/nativeEnvironmentColours";
+import type { SkyEnvironmentColour } from "../../src/scene/world/worldTimeOfDay";
 import { decodeFogInfos } from "../../src/scene/world/lighting/tileFogInfoRecords";
 import { fogInfo9236Record } from "../support/tileLightingFixture";
 import { shippedSkyBindings } from "../support/worldTimeOfDayFixture";
@@ -15,11 +16,11 @@ function fakeSurface(colorModifierNodes: readonly string[]) {
 
 const noLocalFogInfos: RetainedFogInfoList = { status: "listed", hour: 12, fogInfos: [] };
 
-function tableColoursOf(colourBySetupKey: Readonly<Record<string, SkyEnvironmentColourResult>>): () => readonly SkyEnvironmentColour[] {
+function tableColoursOf(colourBySetupKey: Readonly<Record<string, SkyColourResult>>): () => readonly SkyEnvironmentColour[] {
   return () => shippedSkyBindings.map(binding => ({ ...binding, colour: colourBySetupKey[binding.setupKey] ?? { status: "resolved", value: [1, 2, 3] } }));
 }
 
-function coloursOf(colourBySetupKey: Readonly<Record<string, SkyEnvironmentColourResult>>,
+function coloursOf(colourBySetupKey: Readonly<Record<string, SkyColourResult>>,
   retainedFogInfos: () => RetainedFogInfoList = () => noLocalFogInfos): SkyEnvironmentColourSources {
   return { tableColours: tableColoursOf(colourBySetupKey), retainedFogInfos };
 }
@@ -46,7 +47,7 @@ describe("bindSkyEnvironmentColours", () => {
   it("skips the write like the native writer and reports the last written colour still on every surface that shares the object", () => {
     const first = fakeSurface(["L2_Skies.Shaders.Cloud_Final"]);
     const second = fakeSurface(["L2_Skies.Shaders.Cloud_Final"]);
-    let cloud: SkyEnvironmentColourResult = { status: "resolved", value: [10, 20, 30] };
+    let cloud: SkyColourResult = { status: "resolved", value: [10, 20, 30] };
     const writer = bindSkyEnvironmentColours([first.surface, second.surface], { tableColours: () => tableColoursOf({ CLOUD1: cloud })(),
       retainedFogInfos: () => noLocalFogInfos });
     writer.write();

@@ -1,7 +1,8 @@
 import type { Scene } from "@babylonjs/core/scene";
 import {
-  actorAmbientColour, bspAmbientColour, environmentColour, environmentLightPlane, environmentScale, skyLayerColour, type ActorAmbientResult,
-  type BspAmbientResult, type EnvironmentResult, type EnvironmentTransitionGap, type groupedSkyTableReason,
+  actorAmbientColour, bspAmbientColour, environmentLightPlane, environmentScale, skyBoxColour, skyLayerColour, staticMeshAmbientColour, terrainAmbientColour,
+  type ActorAmbientResult, type BspAmbientResult, type EnvironmentResult, type EnvironmentTransitionGap, type SkyColourResult, type StaticMeshAmbientResult,
+  type TerrainAmbientResult,
 } from "../../environment/model/nativeEnvironmentColours";
 import type { NativePlane } from "../../environment/model/nativePlane";
 import type { NativeEnvironmentTables } from "../../environment/model/nativeEnvironmentTypeTables";
@@ -25,10 +26,8 @@ export interface WorldEnvironmentSample {
   readonly weight: number;
 }
 
-export type SkyEnvironmentColourResult = EnvironmentResult<RgbBytes, typeof groupedSkyTableReason>;
-
 export interface SkyEnvironmentColour extends SkyEnvironmentBinding {
-  readonly colour: SkyEnvironmentColourResult;
+  readonly colour: SkyColourResult;
 }
 
 export interface WorldCelestialSample {
@@ -39,9 +38,9 @@ export interface WorldCelestialSample {
 
 export interface HourlyEnvironmentLighting {
   readonly hour: number;
-  readonly terrainAmbient: EnvironmentResult<RgbBytes>;
+  readonly terrainAmbient: TerrainAmbientResult;
   readonly terrainLight: EnvironmentResult<NativePlane>;
-  readonly staticMeshAmbient: EnvironmentResult<RgbBytes>;
+  readonly staticMeshAmbient: StaticMeshAmbientResult;
   readonly staticMeshLight: EnvironmentResult<NativePlane>;
   readonly actorAmbient: ActorAmbientResult;
   readonly bspAmbient: BspAmbientResult;
@@ -58,7 +57,7 @@ export interface RunningWorldTimeOfDay {
   readonly tables: NativeEnvironmentTables;
   sample(): WorldEnvironmentSample;
   skyEnvironmentColours(): readonly SkyEnvironmentColour[];
-  hazeColour(): SkyEnvironmentColourResult;
+  hazeColour(): SkyColourResult;
   celestial(): WorldCelestialSample;
   hourlyEnvironmentLighting(): HourlyEnvironmentLighting;
   actorAmbient(): ActorAmbientResult;
@@ -87,7 +86,7 @@ export function startWorldTimeOfDay(scene: Scene, timeTables: NativeTimeTablesEx
   const { setup, subLightCount, tables, skyBindings, fogRanges, fogSpeedSeconds, waterVolumeFog } = timeTables;
   const manager = createNativeEnvironmentManager({ setup, loadedEnvironmentTypes: new Set(tables.keys()), readRealSeconds });
   const tick = scene.onBeforeRenderObservable.add(() => manager.tick(scene.getEngine().getDeltaTime() / millisecondsPerSecond));
-  let disposed = false, hazeHour = 0, hazeBlend: NativeEnvironmentBlend | null = null, haze: SkyEnvironmentColourResult | null = null;
+  let disposed = false, hazeHour = 0, hazeBlend: NativeEnvironmentBlend | null = null, haze: SkyColourResult | null = null;
   return {
     status: "running", manager, skyBindings, fogRanges, fogSpeedSeconds, waterVolumeFog, tables, environmentTypes: [...tables.keys()].sort((first, second) => first - second),
     sample() {
@@ -97,11 +96,11 @@ export function startWorldTimeOfDay(scene: Scene, timeTables: NativeTimeTablesEx
     skyEnvironmentColours() {
       const hour = manager.hour(), blend = manager.blend();
       return skyBindings.map(binding => ({ ...binding, colour: binding.section === "SkyBoxColor"
-        ? environmentColour(tables, blend, binding.section, hour) : skyLayerColour(tables, blend, binding.section, hour) }));
+        ? skyBoxColour(tables, blend, subLightCount, hour) : skyLayerColour(tables, blend, subLightCount, binding.section, hour) }));
     },
     hazeColour() {
       const hour = manager.hour(), blend = manager.blend();
-      if (haze === null || hour !== hazeHour || blend !== hazeBlend) { hazeHour = hour; hazeBlend = blend; haze = skyLayerColour(tables, blend, "HazeringColor", hour); }
+      if (haze === null || hour !== hazeHour || blend !== hazeBlend) { hazeHour = hour; hazeBlend = blend; haze = skyLayerColour(tables, blend, subLightCount, "HazeringColor", hour); }
       return haze;
     },
     celestial() {
@@ -112,8 +111,8 @@ export function startWorldTimeOfDay(scene: Scene, timeTables: NativeTimeTablesEx
     hourlyEnvironmentLighting() {
       const hour = manager.hour(), blend = manager.blend();
       return { hour,
-        terrainAmbient: environmentColour(tables, blend, "TerrainAmbient", hour), terrainLight: environmentLightPlane(tables, blend, "HSVTerrainLight", hour),
-        staticMeshAmbient: environmentColour(tables, blend, "StaticMeshAmbient", hour),
+        terrainAmbient: terrainAmbientColour(tables, blend, subLightCount, hour), terrainLight: environmentLightPlane(tables, blend, "HSVTerrainLight", hour),
+        staticMeshAmbient: staticMeshAmbientColour(tables, blend, subLightCount, hour),
         staticMeshLight: environmentLightPlane(tables, blend, "HSVStaticMeshLight", hour),
         actorAmbient: actorAmbientColour(tables, blend, subLightCount, hour), bspAmbient: bspAmbientColour(tables, blend, subLightCount, hour) };
     },

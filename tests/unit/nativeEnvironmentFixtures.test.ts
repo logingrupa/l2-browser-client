@@ -106,6 +106,15 @@ describe("DB-4 day/night fixtures through the native environment model", () => {
       expect(row.value).toBe(harnessSeededScale);
     });
 
+  it("reproduces the GetSunColor 0x10517660, GetMoonColor 0x10517b00 and GetTerrainAmbient 0x10515f40 rows the transition now resolves", () => {
+    const getterAddresses = { SunColor: "0x10517660", MoonColor: "0x10517b00", TerrainAmbient: "0x10515f40" } as const;
+    for (const [section, nativeFunction] of Object.entries(getterAddresses) as [keyof typeof getterAddresses, string][]) {
+      const rows = fixtureRows.filter(row => row.consumer === section);
+      expect(rows.map(row => row.nativeFunction), section).toEqual(Array(16).fill(nativeFunction));
+      expect(rows.map(row => resolvedValue(environmentColour(tables, settledBlend(row.environmentType), section, row.hour))), section).toEqual(rows.map(row => row.value));
+    }
+  });
+
   it("keeps a settled type 3 sky black because timeenv3 SkyBoxColor loads one row", () => {
     expect(tablesOfType(3).colour.SkyBoxColor).toHaveLength(1);
     expect([0, 6, 12, 18].map(hour => resolvedValue(environmentColour(tables, settledBlend(3), "SkyBoxColor", hour)))).toEqual(Array(4).fill([0, 0, 0]));

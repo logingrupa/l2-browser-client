@@ -26,7 +26,6 @@ interface TimeOfDayReading {
   readonly status: string;
   readonly reason?: string;
   readonly snapshot?: { readonly clock: { readonly hour: number; readonly hourSource: string }; readonly oldType: number; readonly targetType: number };
-  readonly environmentTypes?: readonly number[];
   readonly skyEnvironmentColours?: readonly ResolvedColourEntry[];
 }
 

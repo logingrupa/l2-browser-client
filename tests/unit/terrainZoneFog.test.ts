@@ -10,12 +10,12 @@ import { readDayNightLoadedTables } from "../support/dayNightFixtures";
 import { emptyPartitionNodes } from "../support/emptyPartitionNodes";
 import { heldViewLevels } from "../support/heldViewLevels";
 import { convertedEnvironmentFogRanges, decodedFogWorkedCaseRecords, fogWorkedCaseTileRecords, frameInZone, zoneIndexOfActor } from "../support/fogWorkedCaseFixture";
-import { shippedWaterVolumeFogTuple } from "../support/worldTimeOfDayFixture";
+import { installedSubLightCount, shippedWaterVolumeFogTuple } from "../support/worldTimeOfDayFixture";
 
 const rm1Hour = 12.078453;
 const settledType0 = { oldType: 0, targetType: 0, weight: 0, oldWeight: 0, transitionPeak: 0 };
 const tables = readDayNightLoadedTables();
-const settledHaze = skyLayerColour(tables, settledType0, "HazeringColor", rm1Hour);
+const settledHaze = skyLayerColour(tables, settledType0, installedSubLightCount, "HazeringColor", rm1Hour);
 const tileRecords = fogWorkedCaseTileRecords("15_22");
 const zoneInfo0 = zoneIndexOfActor(tileRecords, "15_22.ZoneInfo0");
 const preset = environmentFogPresetRange(convertedEnvironmentFogRanges(), environmentFogPresetSlot(8, false));
@@ -65,7 +65,7 @@ describe("15_22 terrain zone fog, the RM-1 enabled call", () => {
     const unresolvedFlag = settledEnvironmentOf(withTerrainFlag("unresolved", null));
     expect(unresolvedFlag.fog).toBe(FOG_UNRESOLVED);
     expect(unresolvedFlag.gaps).toContain(`lighting-zone-terrain-flag-unresolved:${zoneInfo0}`);
-    const unloadedTarget = settledEnvironmentOf(undefined, skyLayerColour(tables, { ...settledType0, targetType: 9 }, "HazeringColor", rm1Hour));
+    const unloadedTarget = settledEnvironmentOf(undefined, skyLayerColour(tables, { ...settledType0, targetType: 9 }, installedSubLightCount, "HazeringColor", rm1Hour));
     expect(unloadedTarget.fog).toBe(FOG_UNRESOLVED);
     expect(unloadedTarget.gaps).toContain("fog-terrain-zone-haze-unresolved:grouped-sky-table-unresolved");
   });

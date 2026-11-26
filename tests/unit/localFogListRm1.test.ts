@@ -10,7 +10,7 @@ import { readDayNightLoadedTables } from "../support/dayNightFixtures";
 import { emptyPartitionNodes } from "../support/emptyPartitionNodes";
 import { heldViewLevels } from "../support/heldViewLevels";
 import { convertedEnvironmentFogRanges, decodedFogWorkedCaseRecords, fogWorkedCaseTileRecords, frameInZone, zoneIndexOfActor } from "../support/fogWorkedCaseFixture";
-import { shippedWaterVolumeFogTuple } from "../support/worldTimeOfDayFixture";
+import { installedSubLightCount, shippedWaterVolumeFogTuple } from "../support/worldTimeOfDayFixture";
 
 const rm1Hour = 12.3;
 const rm1Pawn = { x: 9181.81, y: 119378.66, z: -3673.31 };
@@ -18,7 +18,8 @@ const tileRecords = fogWorkedCaseTileRecords("20_21");
 const records = decodedFogWorkedCaseRecords(tileRecords);
 const cameraZone = zoneIndexOfActor(tileRecords, "20_21.ZoneInfo40");
 const preset = environmentFogPresetRange(convertedEnvironmentFogRanges(), environmentFogPresetSlot(8, false));
-const haze = skyLayerColour(readDayNightLoadedTables(), { oldType: 0, targetType: 0, weight: 0, oldWeight: 0, transitionPeak: 0 }, "HazeringColor", rm1Hour);
+const haze = skyLayerColour(readDayNightLoadedTables(), { oldType: 0, targetType: 0, weight: 0, oldWeight: 0, transitionPeak: 0 }, installedSubLightCount,
+  "HazeringColor", rm1Hour);
 
 function settledEnvironmentOf(fogRecords: TileLightingRecords) {
   const evaluator = createCameraEnvironmentEvaluator(createCameraFogTransition(preset, 1), { preset, fogInfoRangeSlot: preset.slot, entryMapMode: 0, viewportFogFlag: true, waterVolumeFog: shippedWaterVolumeFogTuple });

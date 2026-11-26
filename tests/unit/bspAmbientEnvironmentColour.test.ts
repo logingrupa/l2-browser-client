@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import fixturesText from "../fixtures/environment/bsp-sun-pass-rm33-fixtures.json?raw";
 import {
-  actorAmbientColour, actorAmbientSubLightBlendUnportedReason, bspAmbientColour, bspAmbientSubLightsUnportedReason, environmentColour, environmentColourTransitionReason,
+  actorAmbientColour, actorAmbientSubLightBlendUnportedReason, bspAmbientColour, bspAmbientSubLightsUnportedReason, environmentColour,
   environmentSubLightCountUnstagedReason,
 } from "../../src/environment/model/nativeEnvironmentColours";
 import type { NativeEnvironmentBlend } from "../../src/environment/model/nativeEnvironmentManager";
@@ -47,11 +47,6 @@ describe("GetBSPAmbientColor 0x10516d20 through GetEnvColor 0x10515a70 (RM-33)",
     "blends the %s transition base to old by +0x1d8 before the DB-10 peak +0x1d0 (RM-33 oldEnvEndTime), then to target by +0x1e0", (_, row) => {
       expect(environmentColour(tables, rowBlend(row), "BSPAmbient", row.hour)).toEqual({ status: "resolved", value: row.rgb });
     });
-
-  it("keeps the transition gap for TerrainAmbient, which no report cites with a getter", () => {
-    const transition = transitionRows[0]!;
-    expect(environmentColour(tables, rowBlend(transition), "TerrainAmbient", transition.hour)).toEqual({ status: "unresolved", reason: environmentColourTransitionReason });
-  });
 
   it("takes the GetEnvColor result with the installed SubLightNum 0 and refuses SubLights or an unstaged count by name", () => {
     const row = settledRows[0]!, blend = rowBlend(row);

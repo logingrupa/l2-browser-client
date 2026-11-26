@@ -36,7 +36,7 @@ interface InferredSource {
   readonly source: { readonly file: string; readonly sha256: string; readonly lines: string };
 }
 
-export interface NestedBoundaryFixture {
+interface NestedBoundaryFixture {
   readonly id: "nested-byte-truncation-before-peak" | "at-peak-discards-old";
   readonly hour: number;
   readonly base: RgbBytes;
@@ -48,7 +48,7 @@ export interface NestedBoundaryFixture {
   readonly inputs: InferredSource & { readonly oldType: number; readonly targetType: number; readonly transitionPeak: number };
 }
 
-export interface ScalarBoundaryFixture {
+interface ScalarBoundaryFixture {
   readonly id: "scalar-missing-target" | "scalar-missing-old" | "scalar-missing-base";
   readonly oldType: number;
   readonly targetType: number;
@@ -57,9 +57,9 @@ export interface ScalarBoundaryFixture {
     readonly section: "SkyBoxColor"; readonly absentTypes: readonly number[] };
 }
 
-export type BoundaryFixture = NestedBoundaryFixture | ScalarBoundaryFixture;
+type BoundaryFixture = NestedBoundaryFixture | ScalarBoundaryFixture;
 
-export interface LoadedSkyTable {
+interface LoadedSkyTable {
   readonly environmentType: number;
   readonly section: SkyEnvironmentSection;
   readonly num: number;
@@ -71,7 +71,7 @@ interface SourcedFile {
   readonly sha256: string;
 }
 
-export interface EnvironmentTransitionDb10Fixtures {
+interface EnvironmentTransitionDb10Fixtures {
   readonly report: SourcedFile;
   readonly transition: { readonly source: SourcedFile; readonly scenarios: { readonly definitions: readonly TransitionScenarioDefinition[] };
     readonly fixtures: readonly TransitionFixtureRow[] };

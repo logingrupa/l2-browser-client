@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
-  environmentColour, environmentLightPlane, environmentScale, environmentTransitionColour, groupedSkyTableReason, skyLayerColour,
+  environmentColour, environmentLightPlane, environmentScale, environmentSubLightCountUnstagedReason, environmentTransitionColour, groupedSkyTableReason,
+  skyBoxColour, skyLayerColour, skySubLightBlendUnportedReason, staticMeshAmbientColour, staticMeshAmbientSubLightBlendUnportedReason, terrainAmbientColour,
+  terrainAmbientSubLightsUnportedReason, type SubLightCount,
 } from "../../src/environment/model/nativeEnvironmentColours";
+import { ENVIRONMENT_ENGINE_CONSTANTS } from "../../src/environment/model/nativeEnvironmentEngineConstants";
 import { createNativeEnvironmentManager, type NativeEnvironmentBlend, type NativeEnvironmentManager } from "../../src/environment/model/nativeEnvironmentManager";
 import {
   blackStartColourSections, hsvLightSections, scaleSections, skyLayerColourSections, type NativeEnvironmentTables, type NativeEnvironmentTypeTables,
@@ -12,7 +15,7 @@ import { readDayNightLoadedTables } from "../support/dayNightFixtures";
 import {
   isNestedBoundaryFixture, readEnvironmentTransitionDb10Fixtures, transitionFixtureBlend, type TransitionFixtureRow, type TransitionScenarioDefinition,
 } from "../support/environmentTransitionDb10Fixtures";
-import { shippedEnvironmentSetup } from "../support/worldTimeOfDayFixture";
+import { installedSubLightCount, shippedEnvironmentSetup } from "../support/worldTimeOfDayFixture";
 
 function typeTables(colourRows: readonly NativeTimeColourRow[]): NativeEnvironmentTypeTables {
   return {
@@ -30,10 +33,13 @@ const settled = (environmentType: number, weight: number): NativeEnvironmentBlen
 const transition: NativeEnvironmentBlend = { oldType: 0, targetType: 1, weight: 0.5, oldWeight: 1, transitionPeak: 12 };
 const db10 = readEnvironmentTransitionDb10Fixtures();
 const loadedTables = readDayNightLoadedTables();
-const qpcBaseSeconds = 100;
+const realClockStartSeconds = 100;
+const stagedSubLight: SubLightCount = { status: "staged", count: 1 };
+const unstagedSubLights: SubLightCount = { status: "unstaged" };
 
 function colourOf(section: SkyEnvironmentSection, environmentTables: NativeEnvironmentTables, blend: NativeEnvironmentBlend, hour: number) {
-  return section === "SkyBoxColor" ? environmentColour(environmentTables, blend, section, hour) : skyLayerColour(environmentTables, blend, section, hour);
+  return section === "SkyBoxColor" ? skyBoxColour(environmentTables, blend, installedSubLightCount, hour)
+    : skyLayerColour(environmentTables, blend, installedSubLightCount, section, hour);
 }
 
 function runScenarioCallback(manager: NativeEnvironmentManager, definition: TransitionScenarioDefinition): void {
@@ -95,7 +101,7 @@ describe("GetEnvColor 0x10515a70 transition (DB-10)", () => {
 
   it.each(db10.transition.scenarios.definitions.map(definition => [definition.name, definition] as const))(
     "replays the %s scenario from a settled type 0 with terminal and saved weights 1 through ChangeEnv, UpdateNTime and the getters", (name, definition) => {
-      let realSeconds = qpcBaseSeconds;
+      let realSeconds = realClockStartSeconds;
       const manager = createNativeEnvironmentManager({ setup: { ...shippedEnvironmentSetup, startTimeHours: definition.startHour },
         loadedEnvironmentTypes: new Set(loadedTables.keys()), readRealSeconds: () => realSeconds });
       manager.receiveSsqInfo(0, 1);
@@ -103,7 +109,7 @@ describe("GetEnvColor 0x10515a70 transition (DB-10)", () => {
       const rows = db10.transition.fixtures.filter(row => row.scenario === name);
       let previousElapsed = 0;
       const replayed = definition.realElapsedSeconds.flatMap(elapsed => {
-        realSeconds = qpcBaseSeconds + elapsed;
+        realSeconds = realClockStartSeconds + elapsed;
         manager.tick(elapsed - previousElapsed);
         previousElapsed = elapsed;
         return rows.filter(row => row.realElapsedSeconds === elapsed).map(row => ({ elapsed, consumer: row.consumer, ...nativeStateOf(manager),
@@ -141,12 +147,11 @@ describe("GetEnvColor 0x10515a70 transition (DB-10)", () => {
     expect(environmentTransitionColour(nested.base, nested.target, nested.old, { ...blend, transitionPeak: 13 }, Number.NaN)).toEqual(afterPeak.value);
   });
 
-  it("resolves SkyBoxColor, ActorAmbient, StaticMeshAmbient and BSPAmbient during a transition and keeps the gap for the getters no report cites", () => {
-    for (const section of ["SkyBoxColor", "ActorAmbient", "StaticMeshAmbient", "BSPAmbient"] as const) {
-      expect(environmentColour(tables, transition, section, 11)).toEqual({ status: "resolved", value: [50, 75, 150] });
-    }
+  it("resolves every GetEnvColor colour getter during a transition", () => {
+    const sections = ENVIRONMENT_ENGINE_CONSTANTS.getEnvColorScalarSections.value;
+    expect(new Set(sections)).toEqual(new Set(blackStartColourSections));
+    for (const section of sections) expect(environmentColour(tables, transition, section, 11), section).toEqual({ status: "resolved", value: [50, 75, 150] });
     const gap = { status: "unresolved", reason: "env-color-transition-unresolved" };
-    for (const section of ["SunColor", "MoonColor", "TerrainAmbient"] as const) expect(environmentColour(tables, transition, section, 11)).toEqual(gap);
     expect(environmentLightPlane(tables, transition, "HSVActorLight", 11)).toEqual(gap);
     expect(environmentScale(tables, transition, "SunScale", 11)).toEqual(gap);
   });
@@ -154,18 +159,32 @@ describe("GetEnvColor 0x10515a70 transition (DB-10)", () => {
 
 describe("grouped haze and cloud getters 0x1051c3c0 and 0x1051c9c0", () => {
   it("samples haze and cloud tables like the sky inside the table", () => {
-    expect(skyLayerColour(tables, settled(1, 1), "HazeringColor", 6)).toEqual({ status: "resolved", value: [0, 51, 200] });
-    expect(skyLayerColour(tables, transition, "CloudColor2", 11)).toEqual({ status: "resolved", value: [50, 75, 150] });
+    expect(skyLayerColour(tables, settled(1, 1), installedSubLightCount, "HazeringColor", 6)).toEqual({ status: "resolved", value: [0, 51, 200] });
+    expect(skyLayerColour(tables, transition, installedSubLightCount, "CloudColor2", 11)).toEqual({ status: "resolved", value: [50, 75, 150] });
   });
 
   it("names the grouped table gap when the target, old or type 0 array is missing or has no row for the hour, with no black fallback", () => {
     const gap = { status: "unresolved", reason: groupedSkyTableReason };
     expect(groupedSkyTableReason).toBe("grouped-sky-table-unresolved");
-    expect(skyLayerColour(tables, { ...transition, targetType: 9 }, "HazeringColor", 12)).toEqual(gap);
-    expect(skyLayerColour(tables, { ...transition, oldType: 9 }, "CloudColor1", 12)).toEqual(gap);
-    expect(skyLayerColour(withoutTypes(tables, [0]), settled(1, 1), "CloudColor3", 12)).toEqual(gap);
-    expect(skyLayerColour(tables, settled(0, 1), "CloudColor1", 25)).toEqual(gap);
+    expect(skyLayerColour(tables, { ...transition, targetType: 9 }, installedSubLightCount, "HazeringColor", 12)).toEqual(gap);
+    expect(skyLayerColour(tables, { ...transition, oldType: 9 }, installedSubLightCount, "CloudColor1", 12)).toEqual(gap);
+    expect(skyLayerColour(withoutTypes(tables, [0]), settled(1, 1), installedSubLightCount, "CloudColor3", 12)).toEqual(gap);
+    expect(skyLayerColour(tables, settled(0, 1), installedSubLightCount, "CloudColor1", 25)).toEqual(gap);
     expect(environmentColour(tables, { ...transition, targetType: 9 }, "SkyBoxColor", 13)).toEqual({ status: "resolved", value: [50, 50, 50] });
+  });
+
+  it("names the +0x1b0 sub-light blend of the sky box 0x105171c0, haze 0x1051c3c0, cloud 0x1051c9c0, static mesh 0x10516880 and terrain 0x10515f40 getters", () => {
+    const gated = (subLightCount: SubLightCount) => [skyBoxColour(tables, transition, subLightCount, 11),
+      skyLayerColour(tables, transition, subLightCount, "HazeringColor", 11), skyLayerColour(tables, transition, subLightCount, "CloudColor1", 11),
+      staticMeshAmbientColour(tables, transition, subLightCount, 11), terrainAmbientColour(tables, transition, subLightCount, 11)];
+    const resolvedColour = { status: "resolved", value: [50, 75, 150] };
+    expect(installedSubLightCount).toEqual({ status: "staged", count: 0 });
+    expect(gated(installedSubLightCount)).toEqual(Array(5).fill(resolvedColour));
+    expect(gated(stagedSubLight).map(result => result.status === "unresolved" ? result.reason : null)).toEqual([skySubLightBlendUnportedReason,
+      skySubLightBlendUnportedReason, skySubLightBlendUnportedReason, staticMeshAmbientSubLightBlendUnportedReason, terrainAmbientSubLightsUnportedReason]);
+    expect(gated(unstagedSubLights)).toEqual(Array(5).fill({ status: "unresolved", reason: environmentSubLightCountUnstagedReason }));
+    expect(skyLayerColour(tables, { ...transition, targetType: 9 }, stagedSubLight, "HazeringColor", 12))
+      .toEqual({ status: "unresolved", reason: skySubLightBlendUnportedReason });
   });
 
   it("starts light planes at zero when no row brackets the hour", () => {

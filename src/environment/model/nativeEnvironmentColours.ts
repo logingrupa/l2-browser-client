@@ -1,6 +1,6 @@
-import { ENVIRONMENT_ENGINE_CONSTANTS } from "./nativeEnvironmentEngineConstants";
+import type { ENVIRONMENT_ENGINE_CONSTANTS } from "./nativeEnvironmentEngineConstants";
 import type { NativeEnvironmentBlend } from "./nativeEnvironmentManager";
-import type { BlackStartColourSection, HsvLightSection, NativeEnvironmentTables, NativeTimeColourSection, ScaleSection, SkyLayerColourSection } from "./nativeEnvironmentTypeTables";
+import type { HsvLightSection, NativeEnvironmentTables, NativeTimeColourSection, ScaleSection, SkyLayerColourSection } from "./nativeEnvironmentTypeTables";
 import { lerpPlanes, zeroPlane, type NativePlane } from "./nativePlane";
 import { interpolateByteChannel, sampleTimeColour, sampleTimeHsv, sampleTimeScale, type RgbBytes, type TimeScaleSample } from "./sampleNativeTimeTables";
 
@@ -16,7 +16,8 @@ export type EnvironmentResult<Value, Reason extends string = never> =
 const defaultEnvironmentType = 0;
 const blackStart: RgbBytes = [0, 0, 0];
 const transitionGap: EnvironmentTransitionGap = { status: "unresolved", reason: environmentColourTransitionReason };
-const getEnvColorScalarSections: readonly BlackStartColourSection[] = ENVIRONMENT_ENGINE_CONSTANTS.getEnvColorScalarSections.value;
+
+type GetEnvColorScalarSection = typeof ENVIRONMENT_ENGINE_CONSTANTS.getEnvColorScalarSections.value[number];
 
 function resolved<Value>(value: Value): { readonly status: "resolved"; readonly value: Value } {
   return { status: "resolved", value };
@@ -39,25 +40,29 @@ function sampleColour(tables: NativeEnvironmentTables, environmentType: number, 
   return sampleTimeColour(tables.get(environmentType)?.colour[section] ?? [], hour);
 }
 
-export function environmentColour(tables: NativeEnvironmentTables, blend: NativeEnvironmentBlend, section: BlackStartColourSection,
+export function environmentColour(tables: NativeEnvironmentTables, blend: NativeEnvironmentBlend, section: GetEnvColorScalarSection,
   hour: number): EnvironmentResult<RgbBytes> {
-  if (blend.oldType !== blend.targetType && !getEnvColorScalarSections.includes(section)) return transitionGap;
   const sampleType = (environmentType: number) => sampleColour(tables, environmentType, section, hour) ?? blackStart;
   return resolved(environmentTransitionColour(sampleType(defaultEnvironmentType), sampleType(blend.targetType), sampleType(blend.oldType), blend, hour));
 }
 
 export const bspAmbientSubLightsUnportedReason = "bsp-ambient-sub-lights-unported";
 export const actorAmbientSubLightBlendUnportedReason = "actor-ambient-sublight-blend-unported";
+export const staticMeshAmbientSubLightBlendUnportedReason = "static-mesh-ambient-sublight-blend-unported";
+export const terrainAmbientSubLightsUnportedReason = "terrain-ambient-sub-lights-unported";
+export const skySubLightBlendUnportedReason = "sky-sublight-blend-unported";
 export const environmentSubLightCountUnstagedReason = "environment-sub-light-count-unstaged";
 
-export type BspAmbientGapReason = typeof bspAmbientSubLightsUnportedReason | typeof environmentSubLightCountUnstagedReason;
-export type BspAmbientResult = EnvironmentResult<RgbBytes, BspAmbientGapReason>;
-export type ActorAmbientGapReason = typeof actorAmbientSubLightBlendUnportedReason | typeof environmentSubLightCountUnstagedReason;
-export type ActorAmbientResult = EnvironmentResult<RgbBytes, ActorAmbientGapReason>;
+type SubLightGapReason<Reason extends string> = Reason | typeof environmentSubLightCountUnstagedReason;
+export type BspAmbientResult = EnvironmentResult<RgbBytes, SubLightGapReason<typeof bspAmbientSubLightsUnportedReason>>;
+export type ActorAmbientResult = EnvironmentResult<RgbBytes, SubLightGapReason<typeof actorAmbientSubLightBlendUnportedReason>>;
+export type StaticMeshAmbientResult = EnvironmentResult<RgbBytes, SubLightGapReason<typeof staticMeshAmbientSubLightBlendUnportedReason>>;
+export type TerrainAmbientResult = EnvironmentResult<RgbBytes, SubLightGapReason<typeof terrainAmbientSubLightsUnportedReason>>;
+export type SkyColourResult = EnvironmentResult<RgbBytes, SubLightGapReason<typeof skySubLightBlendUnportedReason> | typeof groupedSkyTableReason>;
 export type SubLightCount = { readonly status: "staged"; readonly count: number } | { readonly status: "unstaged" };
 
-function withoutSubLights<Reason extends string>(subLightCount: SubLightCount, subLightReason: Reason, colour: () => EnvironmentResult<RgbBytes>):
-  EnvironmentResult<RgbBytes, Reason | typeof environmentSubLightCountUnstagedReason> {
+function withoutSubLights<SubLightReason extends string, ColourReason extends string>(subLightCount: SubLightCount, subLightReason: SubLightReason,
+  colour: () => EnvironmentResult<RgbBytes, ColourReason>): EnvironmentResult<RgbBytes, SubLightGapReason<SubLightReason> | ColourReason> {
   if (subLightCount.status === "unstaged") return { status: "unresolved", reason: environmentSubLightCountUnstagedReason };
   if (subLightCount.count > 0) return { status: "unresolved", reason: subLightReason };
   return colour();
@@ -71,13 +76,32 @@ export function actorAmbientColour(tables: NativeEnvironmentTables, blend: Nativ
   return withoutSubLights(subLightCount, actorAmbientSubLightBlendUnportedReason, () => environmentColour(tables, blend, "ActorAmbient", hour));
 }
 
-export function skyLayerColour(tables: NativeEnvironmentTables, blend: NativeEnvironmentBlend, section: SkyLayerColourSection,
+export function staticMeshAmbientColour(tables: NativeEnvironmentTables, blend: NativeEnvironmentBlend, subLightCount: SubLightCount,
+  hour: number): StaticMeshAmbientResult {
+  return withoutSubLights(subLightCount, staticMeshAmbientSubLightBlendUnportedReason, () => environmentColour(tables, blend, "StaticMeshAmbient", hour));
+}
+
+export function terrainAmbientColour(tables: NativeEnvironmentTables, blend: NativeEnvironmentBlend, subLightCount: SubLightCount,
+  hour: number): TerrainAmbientResult {
+  return withoutSubLights(subLightCount, terrainAmbientSubLightsUnportedReason, () => environmentColour(tables, blend, "TerrainAmbient", hour));
+}
+
+export function skyBoxColour(tables: NativeEnvironmentTables, blend: NativeEnvironmentBlend, subLightCount: SubLightCount, hour: number): SkyColourResult {
+  return withoutSubLights(subLightCount, skySubLightBlendUnportedReason, () => environmentColour(tables, blend, "SkyBoxColor", hour));
+}
+
+function groupedSkyLayerColour(tables: NativeEnvironmentTables, blend: NativeEnvironmentBlend, section: SkyLayerColourSection,
   hour: number): EnvironmentResult<RgbBytes, typeof groupedSkyTableReason> {
   const base = sampleColour(tables, defaultEnvironmentType, section, hour);
   const target = sampleColour(tables, blend.targetType, section, hour);
   const old = sampleColour(tables, blend.oldType, section, hour);
   if (base === null || target === null || old === null) return { status: "unresolved", reason: groupedSkyTableReason };
   return resolved(environmentTransitionColour(base, target, old, blend, hour));
+}
+
+export function skyLayerColour(tables: NativeEnvironmentTables, blend: NativeEnvironmentBlend, subLightCount: SubLightCount, section: SkyLayerColourSection,
+  hour: number): SkyColourResult {
+  return withoutSubLights(subLightCount, skySubLightBlendUnportedReason, () => groupedSkyLayerColour(tables, blend, section, hour));
 }
 
 export function environmentLightPlane(tables: NativeEnvironmentTables, blend: NativeEnvironmentBlend, section: HsvLightSection,
