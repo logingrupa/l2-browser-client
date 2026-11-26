@@ -4,8 +4,10 @@ import { environmentFogPresetRange, environmentFogPresetSlot } from "../../src/m
 import { createCameraEnvironmentEvaluator } from "../../src/scene/world/cameraEnvironment";
 import { createCameraFogTransition } from "../../src/scene/world/cameraFogTransition";
 import { buildViewFogScene } from "../../src/scene/world/viewFogScene";
+import { createViewPhysicsVolumeSelection } from "../../src/scene/world/viewPhysicsVolumes";
 import { emptyPartitionNodes } from "../support/emptyPartitionNodes";
 import { convertedEnvironmentFogRanges, decodedFogWorkedCaseRecords, fogWorkedCaseTileRecords, frameInZone } from "../support/fogWorkedCaseFixture";
+import { shippedWaterVolumeFogTuple } from "../support/worldTimeOfDayFixture";
 
 interface MainViewFrame {
   readonly point: readonly [number, number, number];
@@ -24,15 +26,18 @@ const fixture = JSON.parse(readFileSync(new URL("../fixtures/environment/main-vi
   { readonly source: { readonly files: Record<string, string> }; readonly mainViewFrames: readonly MainViewFrame[] };
 const records = decodedFogWorkedCaseRecords(fogWorkedCaseTileRecords("20_21"));
 const preset = environmentFogPresetRange(convertedEnvironmentFogRanges(), environmentFogPresetSlot(8, false));
+const levelActorSlotOf = (exportIndex: number) => records.fogInfos.find(fogInfo => fogInfo.exportIndex === exportIndex)!.levelActorSlot!;
+const inTickOrder = (retained: readonly { readonly exportIndex: number; readonly weight: number }[]) =>
+  [...retained].sort((first, second) => levelActorSlotOf(first.exportIndex) - levelActorSlotOf(second.exportIndex));
 
 function replay(frame: MainViewFrame) {
   const transition = createCameraFogTransition(preset, 1);
-  const evaluator = createCameraEnvironmentEvaluator(transition, { preset, fogInfoRangeSlot: preset.slot, entryMapMode: 0, viewportFogFlag: true });
+  const evaluator = createCameraEnvironmentEvaluator(transition, { preset, fogInfoRangeSlot: preset.slot, entryMapMode: 0, viewportFogFlag: true, waterVolumeFog: shippedWaterVolumeFogTuple });
   const scene = buildViewFogScene([{ tileId: "20_21", role: "view-tile", records,
     visibility: { frame: () => frameInZone(frame.zoneIndex), partitionNodes: emptyPartitionNodes, nodeRangeVisible: () => true, nodeRangeListed: () => true } }]);
   const [x, y, z] = frame.point;
   const sources = { hour: frame.hour, referencePawnSourcePosition: { x, y, z }, hazeColour: () => ({ status: "unresolved", reason: "fixture-without-haze" }) as const,
-    deltaSeconds: Math.fround(frame.renderDelta) };
+    deltaSeconds: Math.fround(frame.renderDelta), rootVolume: createViewPhysicsVolumeSelection() };
   let environment = evaluator.advance(scene, sources);
   for (let frameNumber = 2; frameNumber <= frame.frameNumber; frameNumber += 1) environment = evaluator.advance(scene, sources);
   return { environment, state: transition.state };
@@ -44,7 +49,7 @@ describe("DB-11 cold main-view fog frames on 20_21 (Engine.dll 0x1065e940 replay
     expect(fixture.mainViewFrames).toHaveLength(8);
   });
 
-  it.each(fixture.mainViewFrames.map(frame => [frame.zoneActor, frame.frameNumber, frame] as const))("replays %s frame %i bit for bit", (_, __, frame) => {
+  it.each(fixture.mainViewFrames.map(frame => [frame.zoneActor, frame.frameNumber, frame] as const))("replays %s frame %i bit for bit, its retained list in DB-25 tick order", (_, __, frame) => {
     const { environment, state } = replay(frame);
     const after = frame.managerAfter;
     expect({ targetColour: state.targetColourBgra, targetStart: state.targetStart, targetEnd: state.targetEnd, colour: state.colourBgra, start: state.start, end: state.end,
@@ -52,8 +57,8 @@ describe("DB-11 cold main-view fog frames on 20_21 (Engine.dll 0x1065e940 replay
       start: after.outputStart, end: after.outputEnd, remaining: after.remaining });
     expect(environment.fog.enabled).toBe(frame.fogEnable);
     const retained = environment.retainedFogInfos.status === "listed" ? environment.retainedFogInfos.fogInfos : [];
-    expect(retained.map(entry => ({ exportIndex: entry.fogInfo.exportIndex, weight: entry.weight }))).toEqual(frame.retainedFog.map(entry => ({ exportIndex: entry.exportIndex,
-      weight: entry.weight })));
+    expect(retained.map(entry => ({ exportIndex: entry.fogInfo.exportIndex, weight: entry.weight }))).toEqual(inTickOrder(frame.retainedFog.map(entry => ({
+      exportIndex: entry.exportIndex, weight: entry.weight }))));
   });
 
   it("weights L2FogInfo118 at the f32 distance to exactly 0.16230468451976776", () => {

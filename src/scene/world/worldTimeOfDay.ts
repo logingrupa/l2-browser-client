@@ -11,7 +11,7 @@ import {
 import type { NativeHourSource, ReadRealSeconds } from "../../environment/model/nativeTimeClock";
 import type { RgbBytes, TimeScaleSample } from "../../environment/model/sampleNativeTimeTables";
 import { moonAngles, sunAngles } from "../../environment/model/nativeSunMoonDirection";
-import type { NativeTimeTablesExport, SkyEnvironmentBinding } from "../../environment/parseNativeTimeTables";
+import type { DistanceFogTuple, NativeTimeTablesExport, SkyEnvironmentBinding } from "../../environment/parseNativeTimeTables";
 import type { EnvironmentFogRanges } from "../../materials/ue2/model/fog";
 import type { WorldEntry } from "../../world/worldTypes";
 import { createSceneScopedContext } from "../sceneScopedContext";
@@ -54,6 +54,7 @@ export interface RunningWorldTimeOfDay {
   readonly environmentTypes: readonly number[];
   readonly fogRanges: EnvironmentFogRanges;
   readonly fogSpeedSeconds: number;
+  readonly waterVolumeFog: DistanceFogTuple;
   readonly tables: NativeEnvironmentTables;
   sample(): WorldEnvironmentSample;
   skyEnvironmentColours(): readonly SkyEnvironmentColour[];
@@ -83,12 +84,12 @@ const worldTimeOfDayUnprovidedGap: WorldTimeOfDayGap = { status: "gap", reason: 
   detail: "No world time of day was provided for this scene." };
 
 export function startWorldTimeOfDay(scene: Scene, timeTables: NativeTimeTablesExport, readRealSeconds: ReadRealSeconds): RunningWorldTimeOfDay {
-  const { setup, subLightCount, tables, skyBindings, fogRanges, fogSpeedSeconds } = timeTables;
+  const { setup, subLightCount, tables, skyBindings, fogRanges, fogSpeedSeconds, waterVolumeFog } = timeTables;
   const manager = createNativeEnvironmentManager({ setup, loadedEnvironmentTypes: new Set(tables.keys()), readRealSeconds });
   const tick = scene.onBeforeRenderObservable.add(() => manager.tick(scene.getEngine().getDeltaTime() / millisecondsPerSecond));
   let disposed = false, hazeHour = 0, hazeBlend: NativeEnvironmentBlend | null = null, haze: SkyEnvironmentColourResult | null = null;
   return {
-    status: "running", manager, skyBindings, fogRanges, fogSpeedSeconds, tables, environmentTypes: [...tables.keys()].sort((first, second) => first - second),
+    status: "running", manager, skyBindings, fogRanges, fogSpeedSeconds, waterVolumeFog, tables, environmentTypes: [...tables.keys()].sort((first, second) => first - second),
     sample() {
       const snapshot = manager.snapshot();
       return { hour: snapshot.clock.hour, hourSource: snapshot.clock.hourSource, oldType: snapshot.oldType, targetType: snapshot.targetType, weight: snapshot.weight };

@@ -31,6 +31,14 @@ describe("parseNativeTimeTables", () => {
     expect(parsed.timeTables.fogSpeedSeconds).toBe(shippedFogSpeedSeconds);
   });
 
+  it("reads the Env.int [WaterVolume] fog tuple as float32 BGRA bytes over the start and end, the shipped 39,87,126 over 200 to 3000", () => {
+    const parsed = parseNativeTimeTables(timeTablesDocument());
+    expect(parsed.status === "complete" && parsed.timeTables.waterVolumeFog).toEqual({ colourBgra: [126, 87, 39, 255], startSourceUnits: 200, endSourceUnits: 3000 });
+    const fractional = changedDocument(changed => { changed.setup.waterVolumeFog.WaterVolumeFogEnd.value = 0.1; });
+    const fractionalParse = parseNativeTimeTables(fractional);
+    expect(fractionalParse.status === "complete" && fractionalParse.timeTables.waterVolumeFog.endSourceUnits).toBe(Math.fround(0.1));
+  });
+
   it("names the SubLightNum of an Env config staged before RM-33 unstaged", () => {
     const document = changedDocument(changed => { delete (changed.setup.values as { SubLightNum?: unknown }).SubLightNum; });
     const parsed = parseNativeTimeTables(document);
@@ -79,6 +87,12 @@ describe("parseNativeTimeTables", () => {
     ["an IsClock that is not a boolean", (document: TimeTablesDocument) => { document.setup.values.IsClock.value = 1; }, /IsClock is not a boolean/],
     ["a SubLightNum that is not an integer", (document: TimeTablesDocument) => { document.setup.values.SubLightNum.value = 0.5; }, /SubLightNum is not an integer/],
     ["a negative SubLightNum", (document: TimeTablesDocument) => { document.setup.values.SubLightNum.value = -1; }, /SubLightNum -1 is negative/],
+    ["a water volume fog channel outside a byte", (document: TimeTablesDocument) => { (document.setup.waterVolumeFog.WaterVolumeFogColor.value as { G: number }).G = 300; },
+      /setup WaterVolumeFogColor G is not a byte/],
+    ["a water volume fog start that is not a number", (document: TimeTablesDocument) => {
+      (document.setup.waterVolumeFog.WaterVolumeFogStart as { value: unknown }).value = null; }, /setup WaterVolumeFogStart is not a finite number/],
+    ["a setup without the Env.int [WaterVolume] block", (document: TimeTablesDocument) => { delete (document.setup as { waterVolumeFog?: unknown }).waterVolumeFog; },
+      /setup waterVolumeFog is not an object/],
   ])("refuses %s", (_label, change, message) => {
     expect(() => parseNativeTimeTables(changedDocument(change))).toThrow(NativeTimeTablesFormatError);
     expect(() => parseNativeTimeTables(changedDocument(change))).toThrow(message);

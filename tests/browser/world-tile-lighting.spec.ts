@@ -50,7 +50,8 @@ interface LightingInspection {
   readonly sections?: readonly LightingSection[];
   readonly textureSlots?: readonly { readonly texture: number; readonly childCount: number; readonly sunAffectedSlot: number | null }[];
   readonly hourly?: HourlyLightingReading;
-  readonly cameraEnvironment?: { readonly cameraZone: number; readonly fog: FogReading; readonly gaps: readonly string[];
+  readonly cameraEnvironment?: { readonly cameraZone: number; readonly fog: FogReading; readonly gaps: readonly string[]; readonly route: string;
+    readonly rootVolume: { readonly tileId: string; readonly exportIndex: number | string; readonly priority: number } | null;
     readonly skyFog: { readonly route: string | null; readonly fog: FogReading } };
 }
 interface FogReading {
@@ -191,6 +192,11 @@ async function openTileAndReadLighting(page: Page, screenshotName: string) {
   expect(["local-fog-list", "terrain-zone-environment", "camera-zone", "zone-without-fog"]).toContain(levelFog.source);
   if (levelFog.enabled) expect(levelFog.endSourceUnits).toBeGreaterThan(levelFog.startSourceUnits);
   expect(inspection.cameraEnvironment!.gaps).not.toContain("fog-info-reference-pawn-absent");
+  expect(inspection.cameraEnvironment!.gaps).not.toContain("camera-volume-query-unbound");
+  expect(inspection.cameraEnvironment!.gaps).not.toContain("fog-volume-collision-world-absent");
+  expect(["local-list", "empty-list", "entry-map-bypass"], "a dry spawn takes the ordinary fog route").toContain(inspection.cameraEnvironment!.route);
+  expect(inspection.cameraEnvironment!.rootVolume, "a dry spawn selects the 20_21 level default PhysicsVolume4 (DB-25 serializedDefaults)")
+    .toMatchObject({ tileId: "20_21", exportIndex: 3, priority: -1000000 });
   expect(inspection.cameraEnvironment!.skyFog).toEqual({ route: "inherit-level", fog: levelFog });
   expect(world.mapEmitterPlacements!.gap).toBeNull();
   expect(world.mapEmitterPlacements!.placements.length).toBeGreaterThan(0);

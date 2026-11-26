@@ -1,5 +1,6 @@
 import { FOG_CONSTANTS } from "../materials/ue2/model/constants/fogConstants";
 import { FOG_RANGE_SLOT_COUNT, type EnvironmentFogRanges } from "../materials/ue2/model/fog";
+import type { BgraBytes } from "./model/nativeColourBytes";
 import type { SubLightCount } from "./model/nativeEnvironmentColours";
 import type { NativeEnvironmentSetup } from "./model/nativeEnvironmentManager";
 import {
@@ -14,6 +15,12 @@ export interface SkyEnvironmentBinding {
   readonly section: SkyEnvironmentSection;
 }
 
+export interface DistanceFogTuple {
+  readonly colourBgra: BgraBytes;
+  readonly startSourceUnits: number;
+  readonly endSourceUnits: number;
+}
+
 export interface NativeTimeTablesExport {
   readonly setup: NativeEnvironmentSetup;
   readonly subLightCount: SubLightCount;
@@ -21,6 +28,7 @@ export interface NativeTimeTablesExport {
   readonly skyBindings: readonly SkyEnvironmentBinding[];
   readonly fogRanges: EnvironmentFogRanges;
   readonly fogSpeedSeconds: number;
+  readonly waterVolumeFog: DistanceFogTuple;
 }
 
 export type NativeTimeTablesParse =
@@ -138,6 +146,15 @@ function readFogRanges(setup: JsonRecord): EnvironmentFogRanges {
   return { startRanges: readFogRangeValues(fog.startRanges, "setup fog StartRange"), endRanges: readFogRangeValues(fog.endRanges, "setup fog EndRange") };
 }
 
+function readWaterVolumeFog(setup: JsonRecord): DistanceFogTuple {
+  const water = requireRecord(setup.waterVolumeFog, "setup waterVolumeFog");
+  const colour = requireRecord(settingValue(water.WaterVolumeFogColor, "setup WaterVolumeFogColor"), "setup WaterVolumeFogColor");
+  const channel = (name: string) => requireByte(colour[name], `setup WaterVolumeFogColor ${name}`);
+  const range = (key: string) => Math.fround(requireFiniteNumber(settingValue(water[key], `setup ${key}`), `setup ${key}`));
+  return { colourBgra: [channel("B"), channel("G"), channel("R"), channel("A")], startSourceUnits: range("WaterVolumeFogStart"),
+    endSourceUnits: range("WaterVolumeFogEnd") };
+}
+
 function rowValues(row: unknown, label: string): JsonRecord {
   return requireRecord(requireRecord(row, label).values, `${label} values`);
 }
@@ -201,5 +218,5 @@ export function parseNativeTimeTables(document: unknown): NativeTimeTablesParse 
   if (unresolved.length > 0) return { status: "incomplete", unresolved: unresolved as string[] };
   const setup = requireRecord(root.setup, "setup");
   return { status: "complete", timeTables: { setup: readSetup(setup), subLightCount: readSubLightCount(setup), tables: readEnvironmentTables(requireList(root.environmentTypes, "environmentTypes")),
-    skyBindings: readSkyBindings(setup), fogRanges: readFogRanges(setup), fogSpeedSeconds: readFogSpeedSeconds(setup) } };
+    skyBindings: readSkyBindings(setup), fogRanges: readFogRanges(setup), fogSpeedSeconds: readFogSpeedSeconds(setup), waterVolumeFog: readWaterVolumeFog(setup) } };
 }

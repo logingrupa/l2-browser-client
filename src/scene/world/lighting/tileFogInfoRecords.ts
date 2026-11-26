@@ -1,19 +1,47 @@
 import { FOG_RANGE_SLOT_COUNT } from "../../../materials/ue2/model/fog";
 import type { FogColourBytes, FogInfoColourKey, FogRangeBounds, L2FogInfoRecord } from "../../../shared/fogInfoHourlyColours";
-import { isJsonRecord, readLightingFields, requireLightingRecords, ueZeroFieldProvenance, unresolvedFieldProvenance, type LightingFieldValue } from "./lightingFieldRecords";
+import { isJsonRecord, readLightingFields, requireLightingRecords, ueZeroFieldProvenance, unresolvedFieldProvenance, type LightingFields, type LightingFieldValue } from "./lightingFieldRecords";
+
+export interface FogInfoTickFlags {
+  readonly isStatic: boolean;
+  readonly deleteMe: boolean;
+  readonly needTick: boolean;
+}
 
 export interface DecodedFogInfo {
   readonly exportIndex: number;
+  readonly levelActorSlot: number | null;
+  readonly tickFlags: FogInfoTickFlags | null;
   readonly record: L2FogInfoRecord | null;
   readonly unresolvedReason: string | null;
 }
 
 const fogRangeFields = Array.from({ length: FOG_RANGE_SLOT_COUNT }, (_, slot) => `FogRange${slot + 1}`);
-const requiredFogInfoFields = ["Location", "AffectRange", "TextureDistance", ...fogRangeFields, "Colors"];
+const tickFlagFields = { isStatic: "bStatic", deleteMe: "bDeleteMe", needTick: "L2NeedTick" } as const;
+const requiredFogInfoFields = [...Object.values(tickFlagFields), "Location", "AffectRange", "TextureDistance", ...fogRangeFields, "Colors"];
 const colourChannels = ["R", "G", "B"] as const;
 const locationAxes = ["X", "Y", "Z"] as const;
 
 const isFiniteNumber = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
+
+function readLevelActorSlot(value: Readonly<Record<string, unknown>>, label: string): number | null {
+  requireLightingRecords(Object.hasOwn(value, "levelActorSlot"), `${label} has no levelActorSlot.`);
+  const slot = value.levelActorSlot;
+  requireLightingRecords(slot === null || (Number.isSafeInteger(slot) && (slot as number) >= 0), `${label} levelActorSlot must be null or a non-negative integer.`);
+  return slot as number | null;
+}
+
+function readTickFlag(field: LightingFieldValue, label: string): boolean {
+  if (field.provenance === ueZeroFieldProvenance && field.value === null) return false;
+  requireLightingRecords(typeof field.value === "boolean", `${label} is not a boolean.`);
+  return field.value;
+}
+
+function readTickFlags(fields: LightingFields, label: string): FogInfoTickFlags {
+  return { isStatic: readTickFlag(fields.get(tickFlagFields.isStatic)!, `${label}.${tickFlagFields.isStatic}`),
+    deleteMe: readTickFlag(fields.get(tickFlagFields.deleteMe)!, `${label}.${tickFlagFields.deleteMe}`),
+    needTick: readTickFlag(fields.get(tickFlagFields.needTick)!, `${label}.${tickFlagFields.needTick}`) };
+}
 
 function readRange(field: LightingFieldValue, label: string): FogRangeBounds {
   if (field.provenance === ueZeroFieldProvenance && field.value === null) return { min: 0, max: 0 };
@@ -62,20 +90,24 @@ function readColours(field: LightingFieldValue, label: string): FogInfoColourKey
 function readFogInfo(value: unknown, position: number): DecodedFogInfo {
   const label = `fogInfos[${position}]`;
   requireLightingRecords(isJsonRecord(value) && Number.isSafeInteger(value.exportIndex) && Array.isArray(value.fields), `${label} has no exportIndex and fields list.`);
-  const exportIndex = value.exportIndex as number;
+  const exportIndex = value.exportIndex as number, levelActorSlot = readLevelActorSlot(value, label);
   const fields = readLightingFields(value.fields, `${label}.fields`);
   const unresolved = requiredFogInfoFields.find(name => fields.get(name) === undefined || fields.get(name)!.provenance === unresolvedFieldProvenance);
-  if (unresolved !== undefined) return { exportIndex, record: null, unresolvedReason: `lighting-fog-info-unresolved:${exportIndex}:${unresolved}` };
+  if (unresolved !== undefined) return { exportIndex, levelActorSlot, tickFlags: null, record: null, unresolvedReason: `lighting-fog-info-unresolved:${exportIndex}:${unresolved}` };
+  const tickFlags = readTickFlags(fields, label);
   const colours = readColours(fields.get("Colors")!, `${label}.Colors`);
   if (colours.some((colour, index) => index > 0 && colour.time <= colours[index - 1]!.time)) {
-    return { exportIndex, record: null, unresolvedReason: `lighting-fog-info-colour-times-not-increasing:${exportIndex}` };
+    return { exportIndex, levelActorSlot, tickFlags, record: null, unresolvedReason: `lighting-fog-info-colour-times-not-increasing:${exportIndex}` };
   }
-  return { exportIndex, unresolvedReason: null, record: {
+  return { exportIndex, levelActorSlot, tickFlags, unresolvedReason: null, record: {
     exportIndex, sourceLocation: readLocation(fields.get("Location")!, `${label}.Location`), affectRange: readRange(fields.get("AffectRange")!, `${label}.AffectRange`),
     textureDistance: readTextureDistance(fields.get("TextureDistance")!, `${label}.TextureDistance`),
     fogRanges: fogRangeFields.map(name => readRange(fields.get(name)!, `${label}.${name}`)), colours } };
 }
 
 export function decodeFogInfos(values: readonly unknown[]): DecodedFogInfo[] {
-  return values.map(readFogInfo);
+  const fogInfos = values.map(readFogInfo);
+  const slots = fogInfos.flatMap(fogInfo => fogInfo.levelActorSlot === null ? [] : [fogInfo.levelActorSlot]);
+  requireLightingRecords(new Set(slots).size === slots.length, "two fogInfos share a levelActorSlot.");
+  return fogInfos;
 }

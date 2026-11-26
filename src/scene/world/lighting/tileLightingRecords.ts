@@ -4,6 +4,7 @@ import {
   isJsonRecord, readLightingFields, requireLightingRecords, unresolvedFieldProvenance, type LightingFieldValue, type LightingFields,
 } from "./lightingFieldRecords";
 import { decodeFogInfos, type DecodedFogInfo } from "./tileFogInfoRecords";
+import { decodeTilePhysicsVolumes, type TilePhysicsVolumeRecords } from "./tilePhysicsVolumeRecords";
 import { TileLightingDecodeError } from "./tileLightingDecodeError";
 
 export type ZoneFogBlendTime =
@@ -27,14 +28,13 @@ export interface TileLightingZone {
 export interface TileLightingRecords {
   readonly zones: readonly TileLightingZone[];
   readonly fogInfos: readonly DecodedFogInfo[];
-  readonly waterVolumeCount: number;
+  readonly physicsVolumes: TilePhysicsVolumeRecords;
 }
 
 export type TileLightingRecordsDocument = Readonly<Record<string, unknown>>;
 
 const recordsKind = "native-tile-lighting-records";
-const recordsSchemaVersion = 2;
-const waterVolumeField = "bL2WaterVolume";
+const recordsSchemaVersion = 3;
 const distanceFogEnableField = "bDistanceFog";
 const distanceFogRangeFields = ["DistanceFogColor", "DistanceFogStart", "DistanceFogEnd"] as const;
 const terrainZoneField = "bTerrainZone";
@@ -117,16 +117,11 @@ export function readTileLightingRecordsDocument(bytes: Uint8Array): TileLighting
   return document;
 }
 
-function isWaterPhysicsVolume(value: unknown, position: number): boolean {
-  const label = `physicsVolumes[${position}]`;
-  requireLightingRecords(isJsonRecord(value) && Number.isSafeInteger(value.exportIndex), `${label} has no exportIndex.`);
-  return readLightingFields(value.fields, `${label}.fields`).get(waterVolumeField)?.value === true;
-}
-
 export function decodeTileLightingRecords(document: TileLightingRecordsDocument): TileLightingRecords {
-  requireLightingRecords(Array.isArray(document.zones) && Array.isArray(document.fogInfos) && Array.isArray(document.physicsVolumes),
-    "the records need zones, fogInfos and physicsVolumes lists.");
+  requireLightingRecords(Array.isArray(document.zones) && Array.isArray(document.fogInfos) && Array.isArray(document.physicsVolumes) && Array.isArray(document.levelInfos),
+    "the records need zones, fogInfos, physicsVolumes and levelInfos lists.");
   const zones = (document.zones as unknown[]).map(readZone);
   requireLightingRecords(new Set(zones.map(zone => zone.zoneIndex)).size === zones.length, "two zone records share a zoneIndex.");
-  return { zones, fogInfos: decodeFogInfos(document.fogInfos), waterVolumeCount: (document.physicsVolumes as unknown[]).filter(isWaterPhysicsVolume).length };
+  return { zones, fogInfos: decodeFogInfos(document.fogInfos),
+    physicsVolumes: decodeTilePhysicsVolumes(document.physicsVolumes as unknown[], document.levelInfos as unknown[], document.spawnedDefaultPhysicsVolume) };
 }

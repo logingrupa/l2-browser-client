@@ -1,9 +1,11 @@
 import type { FogState } from "../../materials/ue2/model/fog";
 import type { FogColourBytes, L2FogInfoRecord, WeightedFogInfo } from "../../shared/fogInfoHourlyColours";
 import type { EmptyListZone, ZoneFogTarget } from "./cameraFogTransition";
+import type { DecodedFogInfo, FogInfoTickFlags } from "./lighting/tileFogInfoRecords";
 import type { TileLightingRecords, TileLightingZone } from "./lighting/tileLightingRecords";
 import type { TileLightingVisibility } from "./lighting/tileLightingVisibility";
 import { createLocalFogListEvaluator, type LocalFogListEvaluator } from "./viewFogLocalList";
+import { viewTilePhysicsVolumesOf, type ViewTilePhysicsVolumes } from "./viewPhysicsVolumes";
 
 export type ViewFogTileRole = "view-tile" | "resident-tile";
 
@@ -45,7 +47,7 @@ export interface ViewFogScene {
   readonly listOrder: readonly ViewFogListedActor[];
   readonly unresolvedFogInfoReasons: readonly string[];
   readonly firstUnresolvedFogInfo: RetainedFogInfoList | null;
-  readonly waterVolumeCount: number;
+  readonly physicsVolumes: ViewTilePhysicsVolumes | null;
 }
 
 export const zoneTupleUnstagedReasonPrefix = "fog-zone-distance-fog-tuple-unstaged:";
@@ -91,12 +93,23 @@ function viewFogZoneOf(zone: TileLightingZone): ViewFogZone {
   return built;
 }
 
+type TickedFogInfo = DecodedFogInfo & { readonly levelActorSlot: number };
+
+function ticksInLevelRole(tickFlags: FogInfoTickFlags, role: ViewFogTileRole): boolean {
+  return !tickFlags.isStatic && !tickFlags.deleteMe && (role !== "view-tile" || tickFlags.needTick);
+}
+
+function tickedFogInfosInLevelActorSlotOrder(fogInfos: readonly DecodedFogInfo[], role: ViewFogTileRole): TickedFogInfo[] {
+  return fogInfos.filter((fogInfo): fogInfo is TickedFogInfo => fogInfo.levelActorSlot !== null && (fogInfo.tickFlags === null || ticksInLevelRole(fogInfo.tickFlags, role)))
+    .sort((first, second) => first.levelActorSlot - second.levelActorSlot);
+}
+
 export function buildViewFogScene(tiles: readonly ViewFogTileRegistration[]): ViewFogScene {
   const viewTile = tiles.find(tile => tile.role === "view-tile") ?? null;
   const tickOrder = viewTile === null ? tiles : [viewTile, ...tiles.filter(tile => tile !== viewTile)];
   const listed = new Set<L2FogInfoRecord>(), resolved: L2FogInfoRecord[] = [], listOrder: ViewFogListedActor[] = [], unresolvedFogInfoReasons: string[] = [];
   for (const tile of tickOrder) {
-    for (const fogInfo of tile.records.fogInfos) {
+    for (const fogInfo of tickedFogInfosInLevelActorSlotOrder(tile.records.fogInfos, tile.role)) {
       const record = fogInfo.record;
       if (record === null) { if (fogInfo.unresolvedReason !== null) unresolvedFogInfoReasons.push(fogInfo.unresolvedReason); continue; }
       if (listed.has(record)) continue;
@@ -111,6 +124,6 @@ export function buildViewFogScene(tiles: readonly ViewFogTileRegistration[]): Vi
     zonesByIndex: new Map((viewTile?.records.zones ?? []).map(zone => [zone.zoneIndex, viewFogZoneOf(zone)])),
     localList: createLocalFogListEvaluator(resolved), listOrder, unresolvedFogInfoReasons,
     firstUnresolvedFogInfo: firstUnresolvedReason === undefined ? null : { status: "unresolved", reason: firstUnresolvedReason },
-    waterVolumeCount: viewTile?.records.waterVolumeCount ?? 0,
+    physicsVolumes: viewTile === null ? null : viewTilePhysicsVolumesOf(viewTile.tileId, viewTile.records.physicsVolumes),
   };
 }

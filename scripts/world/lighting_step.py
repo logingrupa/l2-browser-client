@@ -47,19 +47,19 @@ from world.tile_chunk_plan import read_locked_map_package, read_raw_terrain_reco
 from world.typed_payload import write_tile_typed_payload_resource
 from world.error_detail import conversion_failure_reason, first_line_of_error
 
-LIGHTING_STEP_ALGORITHM_VERSION = 19
+LIGHTING_STEP_ALGORITHM_VERSION = 20
 LIGHTING_STEP_NAME = 'lighting'
 LIGHTING_PRODUCT_NAME = 'lighting.json'
 TILE_LIGHTING_FOLDER = 'native-tile-lighting'
 LIGHTING_RECORDS_KIND = 'native-tile-lighting-records'
-LIGHTING_RECORDS_SCHEMA_VERSION = 2
+LIGHTING_RECORDS_SCHEMA_VERSION = 3
 LIGHTING_RULES_PATH = Path(__file__).resolve().parents[2] / 'recipes' / 'world' / 'lighting-rules.json'
 APPLIED_LIGHTING_RULES = ('lightmap-render-section-texture', 'lightmap-record-layout', 'lightmap-page-layout', 'lightmap-render-vertex-uv',
                           'bsp-lightmap-slot', 'bsp-section-sun-affect', 'static-mesh-instance-layout', 'static-mesh-touched-zone-ambient', 'static-mesh-hardware-receivers',
                           'terrain-sector-lighting-layout', 'terrain-sector-light-not-light-skip',
                           'terrain-intensity-map-layout', 'terrain-light-mask-serialized-suffix', 'terrain-sector-lit-vertex-layout', 'terrain-sector-world-box',
                           'time-slot-center', 'terrain-seam-rim-intensity', 'zone-clear-to-fog-colour', 'physics-volume-fog-records',
-                          'spawned-default-physics-volume-priority')
+                          'spawned-default-physics-volume-priority', 'fog-info-level-actor-slot')
 SPAWNED_DEFAULT_PHYSICS_VOLUME_PRIORITY_RULE = 'spawned-default-physics-volume-priority'
 LIGHTING_PAYLOAD_TOO_LARGE_REASON = 'lighting-payload-too-large'
 PHYSICS_VOLUME_UNLINKED_REASON_PREFIX = 'lighting-physics-volume-unlinked:'
@@ -222,9 +222,21 @@ def spawned_default_physics_volume_record(class_defaults, rules):
             'priority': {'value': priority, 'rule': SPAWNED_DEFAULT_PHYSICS_VOLUME_PRIORITY_RULE}}
 
 
-def lighting_records(actors, zones, physics_volumes, spawned_default_physics_volume, rules):
+def level_actor_slots_by_export_index(level):
+    slots = {}
+    for slot, reference in enumerate(level_actor_references(level)):
+        if reference > 0:
+            slots.setdefault(reference, slot)
+    return slots
+
+
+def fog_info_records(fog_infos, level_actor_slots):
+    return [{**fog_info.to_record(), 'levelActorSlot': level_actor_slots.get(fog_info.export_index)} for fog_info in fog_infos]
+
+
+def lighting_records(actors, level_actor_slots, zones, physics_volumes, spawned_default_physics_volume, rules):
     return {'schemaVersion': LIGHTING_RECORDS_SCHEMA_VERSION, 'kind': LIGHTING_RECORDS_KIND, 'lights': [light.to_record() for light in actors.lights],
-            'fogInfos': [fog_info.to_record() for fog_info in actors.fog_infos],
+            'fogInfos': fog_info_records(actors.fog_infos, level_actor_slots),
             'levelInfos': [level_info.to_record() for level_info in actors.level_infos], 'zones': [zone.to_record() for zone in zones],
             'physicsVolumes': physics_volumes, 'spawnedDefaultPhysicsVolume': spawned_default_physics_volume, 'rules': rules['rows']}
 
@@ -258,7 +270,8 @@ def tile_lighting_payload(package, unit, class_defaults, load_mesh_package, seam
         package, terrain, neighbours_by_role, seam_rim_readers.read_neighbour_intensity_maps)
     physics_volumes, physics_volume_reasons = physics_volume_records(lighting_actors.physics_volumes, set(level_actor_references(level)), unit.collision)
     rules = load_lighting_rules()
-    records = lighting_records(lighting_actors, zones, physics_volumes, spawned_default_physics_volume_record(class_defaults, rules), rules)
+    records = lighting_records(lighting_actors, level_actor_slots_by_export_index(level), zones, physics_volumes,
+                               spawned_default_physics_volume_record(class_defaults, rules), rules)
     light_list_fields = static_mesh_light_list_fields(package, actors, light_lists, class_defaults)
     ambient_zones = static_mesh_ambient_zones(package, model, zone_tags(zones), actors, class_defaults, unit.requests_by_reference, load_mesh_package)
     light_exports = {light.export_index for light in lighting_actors.lights}

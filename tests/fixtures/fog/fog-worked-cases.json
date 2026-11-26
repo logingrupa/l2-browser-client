@@ -133,6 +133,10 @@
      "lightingPayloadSha256": "3bdb3db3e4087e0025e207ceabe7e375598626a354a416a382e07c4309b492ef",
      "tileManifestSha256": "c126e2d5028ebb2861842481e788616824cbf36292519ad22211e848f186be82"
     },
+    "levelActorSlots": {
+     "mapSha256": "5bb74724b08b4c2b849d75f1a9a6dc96f8d6a14d1e0dada9a27d3b46433a8884",
+     "reader": "scripts/world/lighting_step.py level_actor_slots_by_export_index"
+    },
     "zones": {
      "mapSha256": "5bb74724b08b4c2b849d75f1a9a6dc96f8d6a14d1e0dada9a27d3b46433a8884",
      "reader": "scripts/world/level_zones.py read_level_zones"
@@ -691,8 +695,27 @@
         "Y": 110465.5,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4290,
      "object": "20_21.L2FogInfo46",
      "zone": 1
     },
@@ -1000,8 +1023,27 @@
         "Y": 113283.3828125,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4291,
      "object": "20_21.L2FogInfo47",
      "zone": 1
     },
@@ -1309,8 +1351,27 @@
         "Y": 127401.5703125,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4296,
      "object": "20_21.L2FogInfo52",
      "zone": 1
     },
@@ -1618,8 +1679,27 @@
         "Y": 107636.09375,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4289,
      "object": "20_21.L2FogInfo45",
      "zone": 1
     },
@@ -1927,8 +2007,27 @@
         "Y": 104822.6875,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4288,
      "object": "20_21.L2FogInfo44",
      "zone": 1
     },
@@ -2236,8 +2335,27 @@
         "Y": 127443.3515625,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4287,
      "object": "20_21.L2FogInfo162",
      "zone": 1
     },
@@ -2545,8 +2663,27 @@
         "Y": 124613.9453125,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4286,
      "object": "20_21.L2FogInfo161",
      "zone": 1
     },
@@ -2854,8 +2991,27 @@
         "Y": 121797.3828125,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4285,
      "object": "20_21.L2FogInfo160",
      "zone": 1
     },
@@ -3163,8 +3319,27 @@
         "Y": 118967.9765625,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4284,
      "object": "20_21.L2FogInfo159",
      "zone": 1
     },
@@ -3472,8 +3647,27 @@
         "Y": 116154.5703125,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4283,
      "object": "20_21.L2FogInfo158",
      "zone": 1
     },
@@ -3781,8 +3975,27 @@
         "Y": 113325.1640625,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4282,
      "object": "20_21.L2FogInfo157",
      "zone": 1
     },
@@ -4090,8 +4303,27 @@
         "Y": 110507.28125,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4281,
      "object": "20_21.L2FogInfo156",
      "zone": 1
     },
@@ -4399,8 +4631,27 @@
         "Y": 107677.875,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4280,
      "object": "20_21.L2FogInfo155",
      "zone": 1
     },
@@ -4708,8 +4959,27 @@
         "Y": 104864.46875,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4279,
      "object": "20_21.L2FogInfo154",
      "zone": 1
     },
@@ -5017,8 +5287,27 @@
         "Y": 102035.0625,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4278,
      "object": "20_21.L2FogInfo153",
      "zone": 1
     },
@@ -5326,8 +5615,27 @@
         "Y": 127442.1796875,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4277,
      "object": "20_21.L2FogInfo152",
      "zone": 1
     },
@@ -5635,8 +5943,27 @@
         "Y": 124612.7734375,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4276,
      "object": "20_21.L2FogInfo151",
      "zone": 1
     },
@@ -5944,8 +6271,27 @@
         "Y": 121796.2109375,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4275,
      "object": "20_21.L2FogInfo150",
      "zone": 1
     },
@@ -6253,8 +6599,27 @@
         "Y": 118966.8046875,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4274,
      "object": "20_21.L2FogInfo149",
      "zone": 1
     },
@@ -6562,8 +6927,27 @@
         "Y": 116153.3984375,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4273,
      "object": "20_21.L2FogInfo148",
      "zone": 1
     },
@@ -6871,8 +7255,27 @@
         "Y": 113323.9921875,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4272,
      "object": "20_21.L2FogInfo147",
      "zone": 1
     },
@@ -7180,8 +7583,27 @@
         "Y": 110506.109375,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4271,
      "object": "20_21.L2FogInfo146",
      "zone": 1
     },
@@ -7489,8 +7911,27 @@
         "Y": 107676.703125,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4270,
      "object": "20_21.L2FogInfo145",
      "zone": 1
     },
@@ -7798,8 +8239,27 @@
         "Y": 104863.296875,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4269,
      "object": "20_21.L2FogInfo144",
      "zone": 1
     },
@@ -8107,8 +8567,27 @@
         "Y": 102033.890625,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4268,
      "object": "20_21.L2FogInfo143",
      "zone": 1
     },
@@ -8416,8 +8895,27 @@
         "Y": 127463.3984375,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4267,
      "object": "20_21.L2FogInfo142",
      "zone": 1
     },
@@ -8725,8 +9223,27 @@
         "Y": 124633.9921875,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4266,
      "object": "20_21.L2FogInfo141",
      "zone": 1
     },
@@ -9034,8 +9551,27 @@
         "Y": 121817.4296875,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4265,
      "object": "20_21.L2FogInfo140",
      "zone": 1
     },
@@ -9343,8 +9879,27 @@
         "Y": 118988.0234375,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4264,
      "object": "20_21.L2FogInfo139",
      "zone": 1
     },
@@ -9652,8 +10207,27 @@
         "Y": 116174.6171875,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4263,
      "object": "20_21.L2FogInfo138",
      "zone": 1
     },
@@ -9961,8 +10535,27 @@
         "Y": 113345.2109375,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4262,
      "object": "20_21.L2FogInfo137",
      "zone": 1
     },
@@ -10270,8 +10863,27 @@
         "Y": 110527.328125,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4261,
      "object": "20_21.L2FogInfo136",
      "zone": 1
     },
@@ -10579,8 +11191,27 @@
         "Y": 107697.921875,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4260,
      "object": "20_21.L2FogInfo135",
      "zone": 1
     },
@@ -10888,8 +11519,27 @@
         "Y": 104884.515625,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4259,
      "object": "20_21.L2FogInfo134",
      "zone": 1
     },
@@ -11197,8 +11847,27 @@
         "Y": 102055.109375,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4258,
      "object": "20_21.L2FogInfo133",
      "zone": 1
     },
@@ -11506,8 +12175,27 @@
         "Y": 127462.2265625,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4257,
      "object": "20_21.L2FogInfo132",
      "zone": 1
     },
@@ -11815,8 +12503,27 @@
         "Y": 124632.8203125,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4256,
      "object": "20_21.L2FogInfo131",
      "zone": 1
     },
@@ -12124,8 +12831,27 @@
         "Y": 121816.2578125,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4255,
      "object": "20_21.L2FogInfo130",
      "zone": 1
     },
@@ -12433,8 +13159,27 @@
         "Y": 118986.8515625,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4254,
      "object": "20_21.L2FogInfo129",
      "zone": 1
     },
@@ -12742,8 +13487,27 @@
         "Y": 116173.4453125,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4253,
      "object": "20_21.L2FogInfo128",
      "zone": 1
     },
@@ -13051,8 +13815,27 @@
         "Y": 116112.7890625,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4292,
      "object": "20_21.L2FogInfo48",
      "zone": 1
     },
@@ -13360,8 +14143,27 @@
         "Y": 118926.1953125,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4293,
      "object": "20_21.L2FogInfo49",
      "zone": 1
     },
@@ -13669,8 +14471,27 @@
         "Y": 121755.6015625,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4294,
      "object": "20_21.L2FogInfo50",
      "zone": 1
     },
@@ -13978,8 +14799,27 @@
         "Y": 124572.1640625,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4295,
      "object": "20_21.L2FogInfo51",
      "zone": 1
     },
@@ -14287,8 +15127,27 @@
         "Y": 121841.359375,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4225,
      "object": "20_21.L2FogInfo100",
      "zone": 1
     },
@@ -14596,8 +15455,27 @@
         "Y": 102077.8671875,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4072,
      "object": "20_21.L2FogInfo83",
      "zone": 1
     },
@@ -14905,8 +15783,27 @@
         "Y": 125295.015625,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4217,
      "object": "20_21.L2FogInfo91",
      "zone": 1
     },
@@ -15214,8 +16111,27 @@
         "Y": 102079.0390625,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4218,
      "object": "20_21.L2FogInfo93",
      "zone": 1
     },
@@ -15523,8 +16439,27 @@
         "Y": 104908.4453125,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4219,
      "object": "20_21.L2FogInfo94",
      "zone": 1
     },
@@ -15832,8 +16767,27 @@
         "Y": 107721.8515625,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4220,
      "object": "20_21.L2FogInfo95",
      "zone": 1
     },
@@ -16141,8 +17095,27 @@
         "Y": 110551.2578125,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4221,
      "object": "20_21.L2FogInfo96",
      "zone": 1
     },
@@ -16450,8 +17423,27 @@
         "Y": 113369.140625,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4222,
      "object": "20_21.L2FogInfo97",
      "zone": 1
     },
@@ -16759,8 +17751,27 @@
         "Y": 104888.3984375,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4239,
      "object": "20_21.L2FogInfo114",
      "zone": 1
     },
@@ -17068,8 +18079,27 @@
         "Y": 107701.8046875,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4240,
      "object": "20_21.L2FogInfo115",
      "zone": 1
     },
@@ -17377,8 +18407,27 @@
         "Y": 110531.2109375,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4241,
      "object": "20_21.L2FogInfo116",
      "zone": 1
     },
@@ -17686,8 +18735,27 @@
         "Y": 113349.09375,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4242,
      "object": "20_21.L2FogInfo117",
      "zone": 1
     },
@@ -17995,8 +19063,27 @@
         "Y": 116178.5,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4243,
      "object": "20_21.L2FogInfo118",
      "zone": 1
     },
@@ -18304,8 +19391,27 @@
         "Y": 118991.90625,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4244,
      "object": "20_21.L2FogInfo119",
      "zone": 1
     },
@@ -18613,8 +19719,27 @@
         "Y": 121821.3125,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4245,
      "object": "20_21.L2FogInfo120",
      "zone": 1
     },
@@ -18922,8 +20047,27 @@
         "Y": 110530.0390625,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4231,
      "object": "20_21.L2FogInfo106",
      "zone": 1
     },
@@ -19231,8 +20375,27 @@
         "Y": 113347.921875,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4232,
      "object": "20_21.L2FogInfo107",
      "zone": 1
     },
@@ -19540,8 +20703,27 @@
         "Y": 116177.328125,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4233,
      "object": "20_21.L2FogInfo108",
      "zone": 1
     },
@@ -19849,8 +21031,27 @@
         "Y": 118990.734375,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4234,
      "object": "20_21.L2FogInfo109",
      "zone": 1
     },
@@ -20158,8 +21359,27 @@
         "Y": 121820.140625,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4235,
      "object": "20_21.L2FogInfo110",
      "zone": 1
     },
@@ -20467,8 +21687,27 @@
         "Y": 124636.703125,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4236,
      "object": "20_21.L2FogInfo111",
      "zone": 1
     },
@@ -20776,8 +22015,27 @@
         "Y": 127466.109375,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4237,
      "object": "20_21.L2FogInfo112",
      "zone": 1
     },
@@ -21085,8 +22343,27 @@
         "Y": 102058.9921875,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4238,
      "object": "20_21.L2FogInfo113",
      "zone": 1
     },
@@ -21394,8 +22671,27 @@
         "Y": 107720.6796875,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4211,
      "object": "20_21.L2FogInfo85",
      "zone": 1
     },
@@ -21703,8 +22999,27 @@
         "Y": 110550.0859375,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4212,
      "object": "20_21.L2FogInfo86",
      "zone": 1
     },
@@ -22012,8 +23327,27 @@
         "Y": 113367.96875,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4213,
      "object": "20_21.L2FogInfo87",
      "zone": 1
     },
@@ -22321,8 +23655,27 @@
         "Y": 116197.375,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4214,
      "object": "20_21.L2FogInfo88",
      "zone": 1
     },
@@ -22630,8 +23983,27 @@
         "Y": 119010.78125,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4215,
      "object": "20_21.L2FogInfo89",
      "zone": 1
     },
@@ -22939,8 +24311,27 @@
         "Y": 121840.1875,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4216,
      "object": "20_21.L2FogInfo90",
      "zone": 1
     },
@@ -23248,8 +24639,27 @@
         "Y": 104887.2265625,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4229,
      "object": "20_21.L2FogInfo104",
      "zone": 1
     },
@@ -23557,8 +24967,27 @@
         "Y": 124637.875,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4246,
      "object": "20_21.L2FogInfo121",
      "zone": 1
     },
@@ -23866,8 +25295,27 @@
         "Y": 127467.28125,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4247,
      "object": "20_21.L2FogInfo122",
      "zone": 1
     },
@@ -24175,8 +25623,27 @@
         "Y": 102053.9375,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4248,
      "object": "20_21.L2FogInfo123",
      "zone": 1
     },
@@ -24484,8 +25951,27 @@
         "Y": 104883.34375,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4249,
      "object": "20_21.L2FogInfo124",
      "zone": 1
     },
@@ -24793,8 +26279,27 @@
         "Y": 107696.75,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4250,
      "object": "20_21.L2FogInfo125",
      "zone": 1
     },
@@ -25102,8 +26607,27 @@
         "Y": 110526.15625,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4251,
      "object": "20_21.L2FogInfo126",
      "zone": 1
     },
@@ -25411,8 +26935,27 @@
         "Y": 113344.0390625,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4252,
      "object": "20_21.L2FogInfo127",
      "zone": 1
     },
@@ -25720,8 +27263,27 @@
         "Y": 116198.546875,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4223,
      "object": "20_21.L2FogInfo98",
      "zone": 1
     },
@@ -26029,8 +27591,27 @@
         "Y": 119011.953125,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4224,
      "object": "20_21.L2FogInfo99",
      "zone": 1
     },
@@ -26338,8 +27919,27 @@
         "Y": 124657.921875,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4226,
      "object": "20_21.L2FogInfo101",
      "zone": 1
     },
@@ -26647,8 +28247,27 @@
         "Y": 127487.328125,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4227,
      "object": "20_21.L2FogInfo102",
      "zone": 1
     },
@@ -26956,8 +28575,27 @@
         "Y": 102057.8203125,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4228,
      "object": "20_21.L2FogInfo103",
      "zone": 1
     },
@@ -27265,8 +28903,27 @@
         "Y": 107700.6328125,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4230,
      "object": "20_21.L2FogInfo105",
      "zone": 1
     },
@@ -27574,18 +29231,45 @@
         "Y": 104907.2734375,
         "Z": -1361.5125732421875
        }
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bStatic",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "bDeleteMe",
+       "provenance": "ue-zero",
+       "value": null
+      },
+      {
+       "declaringClass": "Engine.Actor",
+       "field": "L2NeedTick",
+       "provenance": "class-default",
+       "value": true
       }
      ],
+     "levelActorSlot": 4210,
      "object": "20_21.L2FogInfo84",
      "zone": 1
     }
    ],
    "source": {
+    "fogInfoTickFlags": {
+     "mapSha256": "e123be27672ce30235829fc09a3da0aa381e7be14add0fe30ce15f1dd4379f93",
+     "reader": "scripts/world/light_actors.py read_lighting_actors FOG_INFO_TICK_FLAG_FIELDS"
+    },
     "fogInfos": {
      "converterVersion": "lighting_step.py:6",
      "lightingManifestSha256": "2fdfaea238fd20127d8cd779e76680b1434edc6d0bac263af48c0df191d4250c",
      "lightingPayloadSha256": "67e50560ff1b7a079e02cd2257af194396c33f26799e3bbd015099862b7c9750",
      "tileManifestSha256": "688f3507a0034bb4a4b26663a93b58c8655e0dd5182236d14c2b0b2d755f9f77"
+    },
+    "levelActorSlots": {
+     "mapSha256": "e123be27672ce30235829fc09a3da0aa381e7be14add0fe30ce15f1dd4379f93",
+     "reader": "scripts/world/lighting_step.py level_actor_slots_by_export_index"
     },
     "zones": {
      "mapSha256": "e123be27672ce30235829fc09a3da0aa381e7be14add0fe30ce15f1dd4379f93",

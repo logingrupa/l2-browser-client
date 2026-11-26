@@ -27,8 +27,8 @@ def step_closure(step):
 
 
 class TerrainRestageTests(unittest.TestCase):
-    def test_the_step_versions_are_terrain_6_terrain_material_2_and_lighting_18(self):
-        self.assertEqual((TERRAIN_CHUNK_STEP_ALGORITHM_VERSION, TERRAIN_MATERIAL_STEP_ALGORITHM_VERSION, LIGHTING_STEP_ALGORITHM_VERSION), (6, 2, 18))
+    def test_the_step_versions_are_terrain_6_terrain_material_2_and_lighting_20(self):
+        self.assertEqual((TERRAIN_CHUNK_STEP_ALGORITHM_VERSION, TERRAIN_MATERIAL_STEP_ALGORITHM_VERSION, LIGHTING_STEP_ALGORITHM_VERSION), (6, 2, 20))
 
     def test_the_source_closures_hold_the_recipe_the_selection_and_the_shared_sector_reader(self):
         self.assertLessEqual({'world/terrain_layer_tex_coords.py', 'world/terrain_layers.py', 'world/terrain_sector_layer_selection.py'},
