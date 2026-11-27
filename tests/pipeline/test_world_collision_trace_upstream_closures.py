@@ -12,11 +12,11 @@ from world.static_mesh_step import sealed_static_meshes
 from world.world_lane_names import WORLD_LANE_NAME
 
 COLLISION_TRACE_ONLY_MODULES = ('world/static_mesh_collision_tree.py', 'world/collision_trace_sources.py', 'world/collision_trace_payload_groups.py')
-UPSTREAM_CONVERTER_SOURCES_SHA256_AT_B2C9C968 = {
-    'meshes': '3522238836ceab7253bc0343529549e74fc53e2bc7a01b6789f948ca10ea512e',
-    'static-mesh-materials': '06c271887fd020dd4172279556e1bed39fcf3049c1e08785863bc210a9f3c992',
-    'movers': '75ab560a2f8e1210628795a0e88866f7695e0bd1caf631d9a39456a3a095ca44',
-    'bsp-visibility': '735e58019823a93569423d7ad1c13efe9f0d240bd305b8a5651fb45b64d53d6d',
+PINNED_UPSTREAM_CONVERTER_SOURCES_SHA256 = {
+    'meshes': '07155eb8a2999f23266178d986628c8c7e8ead893f0d62decf6abfff3499c9e8',
+    'static-mesh-materials': '6ed08feb642060c4a0dccf5f8dc79694b54c8e0faaeb3497d5b8748ee10c0103',
+    'movers': '331a5d31a1e3f372df51002ae709855920da3dd1d3c25bd213505b16ab94af29',
+    'bsp-visibility': '471ea1716c2e24ff868715118d38ac2a8685b517a43950b3b26dc2902e9bc0ae',
 }
 MOVER_COLLISION_RULES_SHA256_AT_B2C9C968 = 'a8f2ef5d1ad6d1f59e72fbf98f9b1267f961359555f5862bb99181d37219c334'
 REFERENCE_TILE_ID = '20_20'
@@ -32,12 +32,12 @@ class CollisionTraceUpstreamClosureTests(unittest.TestCase):
         self.assertTrue(set(COLLISION_TRACE_ONLY_MODULES) <= set(closure_relative_paths('collision')))
 
     def test_no_upstream_step_closure_reaches_a_collision_trace_module(self):
-        for step in UPSTREAM_CONVERTER_SOURCES_SHA256_AT_B2C9C968:
+        for step in PINNED_UPSTREAM_CONVERTER_SOURCES_SHA256:
             with self.subTest(step=step):
                 self.assertFalse(set(COLLISION_TRACE_ONLY_MODULES) & set(closure_relative_paths(step)))
 
-    def test_every_upstream_step_keeps_its_base_converter_sources_so_its_sealed_units_stay_sealed(self):
-        for step, expected in UPSTREAM_CONVERTER_SOURCES_SHA256_AT_B2C9C968.items():
+    def test_every_upstream_step_keeps_its_pinned_converter_sources_so_a_collision_trace_change_leaves_its_units_sealed(self):
+        for step, expected in PINNED_UPSTREAM_CONVERTER_SOURCES_SHA256.items():
             with self.subTest(step=step):
                 self.assertEqual(step_converter_sources_sha256(WORLD_LANE_NAME, step), expected)
 

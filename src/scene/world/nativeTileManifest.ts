@@ -6,6 +6,7 @@ import {
   isFiniteVector, isQualifiedObjectName, nativeTileChunkGridPosition, parseNativeTileGapRows, type NativeTileGapRow, type NativeTileVector,
 } from "./nativeTileChunkManifest";
 import { hasExactKeys, nativeTileSha256Pattern } from "./nativeManifestRecordGuards";
+import { nativeTileResourceKindRules } from "./nativeTileManifestVocabulary";
 
 export interface NativeTileChunkRecord {
   readonly chunkId: string;
@@ -14,25 +15,10 @@ export interface NativeTileChunkRecord {
   readonly manifestBytes: number;
 }
 
-const tileResourcePathTemplates = {
-  "native-tile-collision": "/l2/maps/<sha256>/native-tile-collision/asset.json",
-  movers: "/l2/movers/<sha256>/tile-movers.json",
-  "bsp-visibility": "/l2/maps/<sha256>/native-tile-bsp-visibility/asset.json",
-  "map-emitters": "/l2/map-emitters/<sha256>/tile-emitters.json",
-  "world-audio": "/l2/world-audio/<sha256>/manifest.json",
-  lighting: "/l2/maps/<sha256>/native-tile-lighting/asset.json",
-  minimap: "/l2/maps/<sha256>/native-tile-minimap/manifest.json",
-  "surface-materials": "/l2/native-materials/surface-materials-<sha256>.json",
-  "static-mesh-materials": "/l2/native-materials/static-mesh-materials-<sha256>.json",
-  "terrain-materials": "/l2/native-materials/terrain-materials-<sha256>.json",
-} as const;
-
-export type NativeTileResourceKind = keyof typeof tileResourcePathTemplates;
-
-export const nativeTileResourceKinds = Object.keys(tileResourcePathTemplates) as readonly NativeTileResourceKind[];
+export const nativeTileResourceKinds: readonly string[] = [...nativeTileResourceKindRules.keys()];
 
 export interface NativeTileResource {
-  readonly kind: NativeTileResourceKind;
+  readonly kind: string;
   readonly manifest: string;
   readonly manifestSha256: string;
   readonly manifestBytes: number;
@@ -57,8 +43,6 @@ const anchorFields = ["playerStart", "location"];
 const chunkRecordFields = ["chunkId", "manifest", "manifestSha256", "manifestBytes"];
 const chunkManifestPathPattern = /^\/l2\/maps\/([a-f0-9]{64})\/native-tile-chunk-runtime\/manifest\.json$/;
 const tileResourceFields = ["kind", "manifest", "manifestSha256", "manifestBytes"];
-const repeatableTileResourceKinds: ReadonlySet<NativeTileResourceKind> = new Set(["world-audio"]);
-const isTileResourceKind = (value: unknown): value is NativeTileResourceKind => typeof value === "string" && Object.hasOwn(tileResourcePathTemplates, value);
 const maximumTileResourceBytes = 128 * 1024 * 1024;
 const maximumTileChunks = 256;
 const maximumChunkManifestBytes = 8_000_000;
@@ -87,16 +71,16 @@ function parseChunkRecords(value: unknown, label: string): readonly NativeTileCh
   });
 }
 
-function parseTileResource(resource: unknown, listedKinds: Set<NativeTileResourceKind>, label: string): NativeTileResource {
+function parseTileResource(resource: unknown, listedKinds: Set<string>, label: string): NativeTileResource {
   if (!hasExactKeys(resource, tileResourceFields)) {
     throw new Error(`${label} resource must hold exactly ${tileResourceFields.join(", ")}.`);
   }
-  const kind = resource.kind;
-  if (!isTileResourceKind(kind)) {
+  const kind = resource.kind, rule = typeof kind === "string" ? nativeTileResourceKindRules.get(kind) : undefined;
+  if (typeof kind !== "string" || rule === undefined) {
     throw new Error(`${label} resource kind ${JSON.stringify(kind)} is not in the tile manifest vocabulary (${nativeTileResourceKinds.join(", ")}).`);
   }
-  if (listedKinds.has(kind) && !repeatableTileResourceKinds.has(kind)) throw new Error(`${label} lists more than one ${kind} resource.`);
-  const pathTemplate = tileResourcePathTemplates[kind], manifest = resource.manifest, manifestSha256 = resource.manifestSha256;
+  if (listedKinds.has(kind) && !rule.repeatable) throw new Error(`${label} lists more than one ${kind} resource.`);
+  const pathTemplate = rule.pathTemplate, manifest = resource.manifest, manifestSha256 = resource.manifestSha256;
   if (typeof manifestSha256 !== "string" || !nativeTileSha256Pattern.test(manifestSha256) || typeof manifest !== "string" ||
     manifest !== pathTemplate.replace("<sha256>", manifestSha256)) {
     throw new Error(`${label} ${kind} resource must be ${pathTemplate} with its SHA-256.`);
@@ -111,7 +95,7 @@ function parseTileResource(resource: unknown, listedKinds: Set<NativeTileResourc
 
 function parseTileResources(value: unknown, label: string): readonly NativeTileResource[] {
   if (!Array.isArray(value)) throw new Error(`${label} resources must be a list.`);
-  const listedKinds = new Set<NativeTileResourceKind>(), listedManifests = new Set<string>();
+  const listedKinds = new Set<string>(), listedManifests = new Set<string>();
   return value.map(resource => {
     const parsed = parseTileResource(resource, listedKinds, label);
     if (listedManifests.has(parsed.manifest)) throw new Error(`${label} lists the resource ${parsed.manifest} twice.`);

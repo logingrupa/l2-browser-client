@@ -8,6 +8,7 @@ from native_store.verified_file_writes import sha256_hex
 from native_store.glb_container import glb_document_and_binary
 from native_store.store_paths import confined_child_path, lane_store_root, lane_work_root
 from native_store.unit_ledger import RECEIPT_RECORD_NAME, UnitLedger, locked_input_records
+from native_store.tile_manifest_validation import load_tile_manifest_vocabulary
 from world.locked_input_receipt import receipt_with_current_version_config_and_locked_inputs
 from world.native_material_listings import publish_native_material_listing, static_mesh_materials_listing, unique_native_material_files
 from world.raw_map_step import PRODUCTS_FOLDER_NAME, read_tile_map_lock_record, require_tile_id, tile_map_path, tile_step_row, tile_unit_key
@@ -33,7 +34,7 @@ def static_mesh_materials_ledger(project_root):
 
 def static_mesh_materials_unit_config(project_root, tile_id, lock_record):
     meshes_fingerprint, _ = sealed_static_meshes(project_root, tile_id, lock_record)
-    return {'meshesFingerprint': meshes_fingerprint, 'converterSha256': implementation_hash()}
+    return {'meshesFingerprint': meshes_fingerprint, 'converterSha256': implementation_hash(), 'tileManifestVocabularySha256': load_tile_manifest_vocabulary().sha256}
 
 
 def static_mesh_materials_product_path(ledger, unit_key):

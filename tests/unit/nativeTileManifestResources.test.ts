@@ -2,6 +2,15 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { nativeTileResourceKinds, parseNativeTileManifest } from "../../src/scene/world/nativeTileManifest";
+import { nativeTileResourceKindRules, parseNativeTileResourceKindRules } from "../../src/scene/world/nativeTileManifestVocabulary";
+
+interface VocabularyResourceKind {
+  readonly kind: string;
+  readonly pathTemplate: string;
+  readonly repeatable: boolean;
+}
+
+const vocabularyDocument = (resourceKinds: readonly unknown[]) => ({ schemaVersion: 2, listVersion: 1, resourceKinds, maskUvRules: [] });
 
 const mapSha256 = "c".repeat(64);
 const visibilitySha256 = "7".repeat(64);
@@ -40,9 +49,30 @@ describe("native tile manifest resources", () => {
     expect(() => parseNativeTileManifest(tileManifest([worldAudio[0], worldAudio[0]]))).toThrow(/lists the resource \/l2\/world-audio\/a{64}\/manifest\.json twice/);
   });
 
-  it("reads exactly the resource kinds of the tile manifest vocabulary the Python validator reads", () => {
-    const vocabulary = JSON.parse(readFileSync(tileManifestVocabularyPath, "utf8")) as { readonly resourceKinds: readonly string[] };
-    expect([...nativeTileResourceKinds].sort()).toEqual([...vocabulary.resourceKinds].sort());
+  it("reads exactly the resource kinds, path templates and repeatable flags of the tile manifest vocabulary the Python validator reads", () => {
+    const vocabulary = JSON.parse(readFileSync(tileManifestVocabularyPath, "utf8")) as { readonly resourceKinds: readonly VocabularyResourceKind[] };
+    expect([...nativeTileResourceKinds].sort()).toEqual(vocabulary.resourceKinds.map(entry => entry.kind).sort());
+    expect(vocabulary.resourceKinds.map(entry => [entry.kind, nativeTileResourceKindRules.get(entry.kind)]))
+      .toEqual(vocabulary.resourceKinds.map(entry => [entry.kind, { pathTemplate: entry.pathTemplate, repeatable: entry.repeatable }]));
+  });
+
+  it("takes a kind, its path and its repeatability from the vocabulary document", () => {
+    const weather = { kind: "weather", pathTemplate: "/l2/weather/<sha256>/tile-weather.json", repeatable: true };
+    const rules = parseNativeTileResourceKindRules(vocabularyDocument([weather]));
+    expect(rules.get("weather")).toEqual({ pathTemplate: weather.pathTemplate, repeatable: true });
+    expect(rules.has("movers")).toBe(false);
+  });
+
+  it.each([
+    ["an older schema", { ...vocabularyDocument([]), schemaVersion: 1 }, /must hold schemaVersion 2/],
+    ["a bare kind name", vocabularyDocument(["movers"]), /must hold a kind, a \/l2\/ pathTemplate/],
+    ["a template outside /l2/", vocabularyDocument([{ kind: "movers", pathTemplate: "/etc/<sha256>.json", repeatable: false }]), /pathTemplate/],
+    ["a template without its hash", vocabularyDocument([{ kind: "movers", pathTemplate: "/l2/movers.json", repeatable: false }]), /pathTemplate/],
+    ["a repeatable flag that is not a boolean", vocabularyDocument([{ kind: "movers", pathTemplate: "/l2/<sha256>.json", repeatable: 1 }]), /repeatable flag/],
+    ["a kind listed twice", vocabularyDocument([{ kind: "movers", pathTemplate: "/l2/<sha256>.json", repeatable: false },
+      { kind: "movers", pathTemplate: "/l2/<sha256>.json", repeatable: false }]), /lists resource kind movers twice/],
+  ])("refuses a vocabulary with %s", (_case, document, message) => {
+    expect(() => parseNativeTileResourceKindRules(document)).toThrow(message);
   });
 
   it("accepts one pinned map-emitters manifest and refuses it at another path", () => {

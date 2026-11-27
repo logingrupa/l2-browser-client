@@ -1,4 +1,5 @@
 import copy
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -18,23 +19,24 @@ from native_store.catalog_writer import (NATIVE_RESOURCE_PATH_PATTERN, TABLE_ID_
 from native_store.verified_file_writes import CatalogWriteError
 from native_store import tile_manifest_validation
 from native_store.data_ui_table_manifest import DECODED_TABLE_KIND, DECODED_TABLE_RECORDS_TYPE_BY_ROUTE, DECODED_TABLE_SCHEMA_VERSION
+from native_store.canonical_json import canonical_json_bytes
 from native_store.tile_manifest_validation import (CHUNK_COMPONENT_PATH_TEMPLATES, CHUNK_MANIFEST_PATH_TEMPLATE, MASK_UV_RULES_BASE,
-                                                   MAXIMUM_CHUNK_MODELS, MAXIMUM_CHUNK_PLACEMENTS, MODEL_ARCHIVE_PATH_TEMPLATE,
-                                                   REPEATABLE_TILE_RESOURCE_KINDS, TILE_RESOURCE_KINDS_BASE, TILE_RESOURCE_PATH_TEMPLATES, VOCABULARY_FILE,
-                                                   TileManifestError, load_tile_manifest_vocabulary, validate_tile_chunk_manifest, validate_tile_manifest)
+                                                   MAXIMUM_CHUNK_MODELS, MAXIMUM_CHUNK_PLACEMENTS, MODEL_ARCHIVE_PATH_TEMPLATE, RESOURCE_KIND_PATTERN,
+                                                   VOCABULARY_FILE, VOCABULARY_SCHEMA_VERSION, TileManifestError, load_tile_manifest_vocabulary,
+                                                   validate_tile_chunk_manifest, validate_tile_manifest)
 
 GOLDEN_ROOT = ROOT / 'tests' / 'fixtures' / 'golden'
 GOLDEN_CATALOG = json.loads((GOLDEN_ROOT / 'l2' / 'catalog.json').read_bytes())
 BROWSER_RESOURCE_URL_SOURCE = ROOT / 'src' / 'assets' / 'native' / 'nativeResourceUrl.ts'
 BROWSER_TILE_MANIFEST_SOURCES = tuple(ROOT / 'src' / 'scene' / 'world' / name
                                       for name in ('nativeTileManifest.ts', 'nativeTileChunkManifest.ts', 'nativeBspResources.ts'))
+BROWSER_TILE_MANIFEST_VOCABULARY_SOURCE = ROOT / 'src' / 'scene' / 'world' / 'nativeTileManifestVocabulary.ts'
 CATALOG_INDEX_KEYS_PATH = ROOT / 'tests' / 'fixtures' / 'catalog-index-keys.json'
 TABLE_INVENTORY_PATH = ROOT / 'docs' / 'parts' / 'data' / 'dat-table-inventory.json'
 SKILL_EFFECT_COMPONENT_PATTERN = re.compile(r'^interlude:skill:(\d+):level:(\d+):')
 LEGACY_SECTION_TILE_PATTERN = re.compile(r'^map-(\d{2})-(\d{2})-section$')
-FIRST_WORLD_VOCABULARY = {'schemaVersion': 1, 'listVersion': 1, 'resourceKinds': [], 'maskUvRules': []}
-MOVERS_VOCABULARY = {'schemaVersion': 1, 'listVersion': 2, 'resourceKinds': ['movers'], 'maskUvRules': []}
-FOUR_KIND_VOCABULARY = {'schemaVersion': 1, 'listVersion': 5, 'resourceKinds': ['movers', 'map-emitters', 'world-audio', 'minimap'], 'maskUvRules': []}
+REPOSITORY_VOCABULARY = json.loads((ROOT / VOCABULARY_FILE).read_text(encoding='utf-8'))
+REPOSITORY_RESOURCE_KIND_ENTRIES = {entry['kind']: entry for entry in REPOSITORY_VOCABULARY['resourceKinds']}
 FILE_IMPORT_REFUSAL_SCRIPT = '''
 import builtins, io, pathlib, sys
 import copy, hashlib, json, math, os, re, stat, tempfile, typing
@@ -46,6 +48,20 @@ pathlib.Path.open = pathlib.Path.read_text = pathlib.Path.read_bytes = refuse_fi
 import native_store.tile_manifest_validation
 print('imported')
 '''
+
+
+def vocabulary_document(list_version, resource_kind_entries):
+    return {'schemaVersion': VOCABULARY_SCHEMA_VERSION, 'listVersion': list_version, 'resourceKinds': list(resource_kind_entries), 'maskUvRules': []}
+
+
+def repository_vocabulary_document(list_version, kinds):
+    return vocabulary_document(list_version, [REPOSITORY_RESOURCE_KIND_ENTRIES[kind] for kind in kinds])
+
+
+FIRST_WORLD_VOCABULARY = repository_vocabulary_document(1, ())
+MOVERS_VOCABULARY = repository_vocabulary_document(2, ('movers',))
+FOUR_KIND_VOCABULARY = repository_vocabulary_document(5, ('movers', 'map-emitters', 'world-audio', 'minimap'))
+WEATHER_TEMPLATE = '/l2/weather/<sha256>/tile-weather.json'
 
 
 def golden_store_json(resource_path):
@@ -60,8 +76,9 @@ GOLDEN_CHUNK_MANIFEST = golden_store_json(GOLDEN_TILE_MANIFEST['chunks'][0]['man
 SHA256_A, SHA256_B = 'a' * 64, 'b' * 64
 
 
-def pinned_resource(kind, sha256):
-    return {'kind': kind, 'manifest': TILE_RESOURCE_PATH_TEMPLATES[kind].replace('<sha256>', sha256), 'manifestSha256': sha256, 'manifestBytes': 10}
+def pinned_resource(kind, sha256, path_template=None):
+    template = path_template or REPOSITORY_RESOURCE_KIND_ENTRIES[kind]['pathTemplate']
+    return {'kind': kind, 'manifest': template.replace('<sha256>', sha256), 'manifestSha256': sha256, 'manifestBytes': 10}
 
 
 def chunk_terrain(sha256):
@@ -239,8 +256,9 @@ class TileManifestVocabularyTests(unittest.TestCase):
 
     def test_first_world_shape_gives_the_base_sets_and_refuses_movers(self):
         vocabulary = load_tile_manifest_vocabulary(write_vocabulary_root(self, FIRST_WORLD_VOCABULARY))
-        self.assertEqual((vocabulary.resource_kinds, vocabulary.mask_uv_rules), (frozenset(TILE_RESOURCE_KINDS_BASE), frozenset(MASK_UV_RULES_BASE)))
-        self.assertEqual((TILE_RESOURCE_KINDS_BASE, MASK_UV_RULES_BASE), ((), ('verified',)))
+        self.assertEqual((dict(vocabulary.resource_path_templates), vocabulary.repeatable_resource_kinds, vocabulary.mask_uv_rules),
+                         ({}, frozenset(), frozenset(MASK_UV_RULES_BASE)))
+        self.assertEqual(MASK_UV_RULES_BASE, ('verified',))
         with self.assertRaisesRegex(TileManifestError, "resource kind 'movers' is not in the tile manifest vocabulary"):
             validate_tile_manifest(changed(GOLDEN_TILE_MANIFEST, resources=[pinned_resource('movers', SHA256_A)]), vocabulary)
 
@@ -257,17 +275,25 @@ class TileManifestVocabularyTests(unittest.TestCase):
         self.assertEqual(validate_tile_manifest(manifest, vocabulary), manifest)
 
     def test_vocabulary_file_refusals(self):
+        movers = REPOSITORY_RESOURCE_KIND_ENTRIES['movers']
         cases = {
             'listVersion 0': (changed(FIRST_WORLD_VOCABULARY, listVersion=0), 'listVersion must be an integer'),
             'listVersion 1.5': (changed(FIRST_WORLD_VOCABULARY, listVersion=1.5), 'listVersion must be an integer'),
-            'schemaVersion 2': (changed(FIRST_WORLD_VOCABULARY, schemaVersion=2), 'schemaVersion must be 1'),
+            'schemaVersion 1': (changed(FIRST_WORLD_VOCABULARY, schemaVersion=1), 'schemaVersion must be 2'),
             'extra key': (changed(FIRST_WORLD_VOCABULARY, extra=[]), 'must hold exactly'),
-            'missing maskUvRules': ({'schemaVersion': 1, 'listVersion': 1, 'resourceKinds': []}, 'must hold exactly'),
-            'repeated kind': (changed(FIRST_WORLD_VOCABULARY, resourceKinds=['movers', 'movers']), 'entry movers is listed twice'),
+            'missing maskUvRules': ({'schemaVersion': 2, 'listVersion': 1, 'resourceKinds': []}, 'must hold exactly'),
+            'repeated kind': (vocabulary_document(1, [movers, movers]), 'resource kind movers is listed twice'),
             'base mask rule repeated': (changed(FIRST_WORLD_VOCABULARY, maskUvRules=['verified']), 'entry verified repeats a base entry'),
-            'empty string': (changed(FIRST_WORLD_VOCABULARY, resourceKinds=['']), 'non-empty string'),
+            'empty kind': (vocabulary_document(1, [changed(movers, kind='')]), 'resource kind must match'),
+            'upper case kind': (vocabulary_document(1, [changed(movers, kind='Movers')]), 'resource kind must match'),
+            'bare kind name': (changed(FIRST_WORLD_VOCABULARY, resourceKinds=['movers']), 'must be an object holding kind, pathTemplate, repeatable'),
+            'kind without repeatable': (vocabulary_document(1, [{'kind': 'movers', 'pathTemplate': movers['pathTemplate']}]), 'must hold exactly'),
+            'repeatable as a number': (vocabulary_document(1, [changed(movers, repeatable=1)]), 'repeatable must be true or false'),
+            'template outside /l2/': (vocabulary_document(1, [changed(movers, pathTemplate='/etc/<sha256>/tile-movers.json')]), 'pathTemplate must start with /l2/'),
+            'template without its hash': (vocabulary_document(1, [changed(movers, pathTemplate='/l2/movers/tile-movers.json')]), 'hold <sha256> once'),
+            'template with two hashes': (vocabulary_document(1, [changed(movers, pathTemplate='/l2/<sha256>/<sha256>.json')]), 'hold <sha256> once'),
             'non-list kinds': (changed(FIRST_WORLD_VOCABULARY, resourceKinds='movers'), 'resourceKinds must be a list'),
-            'duplicate JSON key': ('{"schemaVersion": 1, "schemaVersion": 1, "listVersion": 1, "resourceKinds": [], "maskUvRules": []}', 'not JSON'),
+            'duplicate JSON key': ('{"schemaVersion": 2, "schemaVersion": 2, "listVersion": 1, "resourceKinds": [], "maskUvRules": []}', 'not JSON'),
         }
         for label, (document, message) in cases.items():
             with self.subTest(label), self.assertRaisesRegex(TileManifestError, message):
@@ -393,9 +419,28 @@ class TileManifestValidationTests(unittest.TestCase):
                            collision={'resource': f'/l2/maps/{SHA256_B}/native-tile-chunk-collision/asset.json', 'sha256': SHA256_B})
         self.assertEqual(validate_tile_chunk_manifest(manifest, self.vocabulary), manifest)
 
-    def test_a_vocabulary_kind_without_a_path_template_is_refused(self):
-        with self.assertRaisesRegex(TileManifestError, 'resource kinds have no path template: weather'):
-            load_tile_manifest_vocabulary(write_vocabulary_root(self, changed(FIRST_WORLD_VOCABULARY, resourceKinds=['weather'])))
+    def test_a_recipe_kind_takes_its_path_template_and_repeatable_flag_from_the_recipe(self):
+        weather = {'kind': 'weather', 'pathTemplate': WEATHER_TEMPLATE, 'repeatable': True}
+        repeatable = load_tile_manifest_vocabulary(write_vocabulary_root(self, vocabulary_document(1, [weather])))
+        two_weather = changed(GOLDEN_TILE_MANIFEST, resources=[pinned_resource('weather', SHA256_A, WEATHER_TEMPLATE),
+                                                              pinned_resource('weather', SHA256_B, WEATHER_TEMPLATE)])
+        self.assertEqual(validate_tile_manifest(two_weather, repeatable), two_weather)
+        single = load_tile_manifest_vocabulary(write_vocabulary_root(self, vocabulary_document(1, [changed(weather, repeatable=False)])))
+        with self.assertRaisesRegex(TileManifestError, 'lists more than one weather resource'):
+            validate_tile_manifest(two_weather, single)
+        with self.assertRaisesRegex(TileManifestError, 'weather resource manifest path must match'):
+            validate_tile_manifest(changed(GOLDEN_TILE_MANIFEST, resources=[pinned_resource('weather', SHA256_A, '/l2/maps/<sha256>/weather.json')]),
+                                   repeatable)
+        with self.assertRaisesRegex(TileManifestError, "resource kind 'weather' is not in the tile manifest vocabulary"):
+            validate_tile_manifest(changed(GOLDEN_TILE_MANIFEST, resources=[pinned_resource('weather', SHA256_A, WEATHER_TEMPLATE)]),
+                                   load_tile_manifest_vocabulary())
+
+    def test_the_vocabulary_digest_is_the_canonical_recipe_hash_and_moves_with_the_recipe(self):
+        vocabulary = load_tile_manifest_vocabulary()
+        self.assertEqual(vocabulary.sha256, hashlib.sha256(canonical_json_bytes(REPOSITORY_VOCABULARY)).hexdigest())
+        changed_vocabulary = load_tile_manifest_vocabulary(write_vocabulary_root(self, changed(REPOSITORY_VOCABULARY,
+                                                                                                listVersion=REPOSITORY_VOCABULARY['listVersion'] + 1)))
+        self.assertNotEqual(changed_vocabulary.sha256, vocabulary.sha256)
 
 
 def browser_path_regex_text(template):
@@ -407,12 +452,15 @@ class TileManifestBrowserParityTests(unittest.TestCase):
         self.tile_source = BROWSER_TILE_MANIFEST_SOURCES[0].read_text(encoding='utf-8')
         self.browser_sources = '\n'.join(path.read_text(encoding='utf-8') for path in BROWSER_TILE_MANIFEST_SOURCES)
 
-    def test_tile_resource_path_templates_and_repeatable_kinds_match_the_browser_reader(self):
-        template_block = re.search(r'const tileResourcePathTemplates = \{\n(?P<body>.*?)\n\} as const;', self.tile_source, re.DOTALL)
-        browser_templates = dict(re.findall(r'^\s*"?([a-z][a-z-]*)"?: "([^"]+)",$', template_block['body'], re.MULTILINE))
-        self.assertEqual(browser_templates, dict(TILE_RESOURCE_PATH_TEMPLATES))
-        repeatable_kinds = re.search(r'repeatableTileResourceKinds[^=]*= new Set\(\[(?P<kinds>[^\]]*)\]\)', self.tile_source)['kinds']
-        self.assertEqual(frozenset(re.findall(r'"([^"]+)"', repeatable_kinds)), REPEATABLE_TILE_RESOURCE_KINDS)
+    def test_the_browser_reader_reads_its_resource_kinds_from_the_vocabulary_recipe(self):
+        vocabulary_source = BROWSER_TILE_MANIFEST_VOCABULARY_SOURCE.read_text(encoding='utf-8')
+        self.assertIn(f'from "../../../{VOCABULARY_FILE}?raw";', vocabulary_source)
+        self.assertIn(f'const vocabularySchemaVersion = {VOCABULARY_SCHEMA_VERSION};', vocabulary_source)
+        self.assertIn(f'const resourceKindPattern = /{RESOURCE_KIND_PATTERN.pattern}/;', vocabulary_source)
+        self.assertIn('from "./nativeTileManifestVocabulary";', self.tile_source)
+        for entry in REPOSITORY_VOCABULARY['resourceKinds']:
+            with self.subTest(kind=entry['kind']):
+                self.assertNotIn(entry['pathTemplate'], self.browser_sources)
 
     def test_chunk_paths_and_bounds_match_the_browser_reader(self):
         for template in (CHUNK_MANIFEST_PATH_TEMPLATE, MODEL_ARCHIVE_PATH_TEMPLATE, *CHUNK_COMPONENT_PATH_TEMPLATES.values()):

@@ -8,6 +8,7 @@ from native_store.canonical_json import canonical_json_bytes
 from native_store.verified_file_writes import sha256_hex
 from native_store.store_paths import lane_store_root, lane_work_root
 from native_store.unit_ledger import RECEIPT_RECORD_NAME, UnitLedger, locked_input_records
+from native_store.tile_manifest_validation import load_tile_manifest_vocabulary
 from world.blocking_volume_geometry import read_volume
 from world.bsp_chunk_geometry import unsigned_flags
 from world.bsp_step import sealed_bsp_chunks
@@ -86,7 +87,7 @@ def collision_unit(project_root, tile_id, lock_record):
     inputs = locked_input_records(sorted({tile_map_path(tile_id), *(request['package'] for request in requests.values())}))
     config = {'chunksFingerprint': chunks_fingerprint, 'meshesFingerprint': meshes_fingerprint, 'bspFingerprint': bsp_fingerprint,
               'moversFingerprint': movers_fingerprint, 'rulesSha256': recipe_sha256(COLLISION_RULES_PATH),
-              'traceRulesSha256': recipe_sha256(COLLISION_TRACE_RULES_PATH)}
+              'traceRulesSha256': recipe_sha256(COLLISION_TRACE_RULES_PATH), 'tileManifestVocabularySha256': load_tile_manifest_vocabulary().sha256}
     ledger = collision_ledger(project_root)
     fingerprint = ledger.unit_fingerprint([record['sha256'] for record in inputs], config)
     return CollisionUnit(ledger, tile_unit_key(tile_id), fingerprint, config, inputs, raw_products, chunk_plan, static_meshes, requests, movers)

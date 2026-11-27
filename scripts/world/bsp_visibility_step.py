@@ -9,6 +9,7 @@ from native_store.canonical_json import canonical_json_bytes
 from native_store.verified_file_writes import sha256_hex
 from native_store.store_paths import lane_store_root, lane_work_root
 from native_store.unit_ledger import RECEIPT_RECORD_NAME, UnitLedger, locked_input_records
+from native_store.tile_manifest_validation import load_tile_manifest_vocabulary
 from world.bsp_chunk_geometry import BSP_POLY_FLAGS_PATH
 from world.bsp_leaf_membership import solidity_disagreements
 from world.bsp_step import sealed_bsp_chunks
@@ -74,7 +75,8 @@ def bsp_visibility_unit(project_root, tile_id, lock_record):
     emitters_fingerprint, map_emitters = sealed_map_emitters(project_root, tile_id, lock_record)
     document, _ = load_bsp_visibility_rules()
     config = {'bspFingerprint': bsp_fingerprint, 'meshesFingerprint': meshes_fingerprint, 'emittersFingerprint': emitters_fingerprint,
-              'rulesSha256': sha256_hex(canonical_json_bytes(document)), 'structPropertyRulesSha256': read_struct_property_tag_rules().sha256}
+              'rulesSha256': sha256_hex(canonical_json_bytes(document)), 'structPropertyRulesSha256': read_struct_property_tag_rules().sha256,
+              'tileManifestVocabularySha256': load_tile_manifest_vocabulary().sha256}
     inputs = locked_input_records([tile_map_path(tile_id)])
     ledger = bsp_visibility_ledger(project_root)
     fingerprint = ledger.unit_fingerprint([record['sha256'] for record in inputs], config)

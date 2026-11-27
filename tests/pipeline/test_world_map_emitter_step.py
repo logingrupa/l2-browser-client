@@ -174,7 +174,7 @@ class MapEmitterExportTests(unittest.TestCase):
             read_tile_map_emitters(package, RAW_ACTORS, CLASS_DEFAULTS, SIMULATED_EMITTER_CLASSES, TILE_ID, SOURCE_IDENTITY, EVIDENCE)
 
     def test_the_kind_is_in_the_vocabulary_and_the_tile_resource_pins_the_manifest(self):
-        self.assertIn('map-emitters', load_tile_manifest_vocabulary().resource_kinds)
+        self.assertIn('map-emitters', load_tile_manifest_vocabulary().resource_path_templates)
         sha256 = '5' * 64
         product = {'manifest': {'resource': f'/l2/map-emitters/{sha256}/tile-emitters.json', 'sha256': sha256, 'bytes': 900}}
         self.assertEqual(tile_resources(None, None, None, product),

@@ -141,7 +141,7 @@ class MoverManifestResourceTests(unittest.TestCase):
         resources = tile_resources(None, movers)
         self.assertEqual(resources, [{'kind': 'movers', 'manifest': f'/l2/movers/{sha256}/tile-movers.json', 'manifestSha256': sha256, 'manifestBytes': 900}])
         validate_tile_manifest(tile_manifest_with(resources))
-        self.assertIn('movers', load_tile_manifest_vocabulary().resource_kinds)
+        self.assertIn('movers', load_tile_manifest_vocabulary().resource_path_templates)
         with tempfile.TemporaryDirectory() as repository_without_vocabulary:
             with self.assertRaisesRegex(TileManifestError, 'vocabulary file missing'):
                 validate_tile_manifest(tile_manifest_with(resources), load_tile_manifest_vocabulary(repository_without_vocabulary))

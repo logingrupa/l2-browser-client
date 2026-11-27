@@ -8,6 +8,7 @@ from native_store.canonical_json import canonical_json_bytes
 from native_store.verified_file_writes import sha256_hex
 from native_store.store_paths import REPOSITORY_ROOT, lane_store_root, lane_work_root
 from native_store.unit_ledger import RECEIPT_RECORD_NAME, UnitLedger, locked_input_records
+from native_store.tile_manifest_validation import load_tile_manifest_vocabulary
 from reference_client_guard import ReferenceClientLockError, require_reference_client
 from world.ambient_sound_inventory import AMBIENT_EMITTER_UNREADABLE_REASON, AmbientEmitterUnreadable, ambient_emitter_row, inventory_ambient_sounds
 from world.exact_sound_sources import ExactSoundPackages, SoundSourceGap, convert_exact_sound, lock_equal_sound_package_paths, resolve_exact_sound, \
@@ -57,7 +58,7 @@ def world_audio_unit_config(project_root, tile_id, lock_record, music_encoder):
             'placementPropertiesSha256': sha256_hex(canonical_json_bytes(list(placement_audio_properties()))),
             'radiusSymbolsSha256': sha256_hex(canonical_json_bytes(radius_symbols())),
             'musicDerivativeSha256': sha256_hex(canonical_json_bytes(music_derivative_spec())),
-            'musicEncoder': music_encoder.identity}
+            'musicEncoder': music_encoder.identity, 'tileManifestVocabularySha256': load_tile_manifest_vocabulary().sha256}
 
 
 def world_audio_product_path(ledger, unit_key):

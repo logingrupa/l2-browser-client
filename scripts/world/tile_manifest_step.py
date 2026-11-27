@@ -7,8 +7,8 @@ from native_store.catalog_writer import add_store_file, merge_catalog_slice, rea
 from native_store.verified_file_writes import sha256_hex
 from native_store.store_paths import confined_child_path, lane_store_root, lane_work_root, require_converter_output
 from native_store.tile_manifest_validation import (FRAME_FIELDS, TILE_CHUNK_MANIFEST_KIND, TILE_MANIFEST_FIELDS, TILE_MANIFEST_KIND,
-                                                   TILE_MANIFEST_SCHEMA_VERSION, require_manifest_kind, validate_tile_chunk_manifest,
-                                                   validate_tile_manifest)
+                                                   TILE_MANIFEST_SCHEMA_VERSION, load_tile_manifest_vocabulary, require_manifest_kind,
+                                                   validate_tile_chunk_manifest, validate_tile_manifest)
 from native_store.unit_ledger import RECEIPT_RECORD_NAME, UnitLedger
 from world.bsp_step import BSP_STEP_NAME, sealed_bsp_chunks, tile_bsp_row
 from world.bsp_visibility_step import BSP_VISIBILITY_STEP_NAME, sealed_bsp_visibility, tile_bsp_visibility_row
@@ -333,7 +333,8 @@ def tile_manifest_unit_config(terrain_unit, sealed_upstream, audio_product_sha25
             'audioFingerprint': fingerprints[WORLD_AUDIO_STEP_NAME], 'audioProductSha256': audio_product_sha256,
             'lightingFingerprint': fingerprints[LIGHTING_STEP_NAME], 'minimapFingerprint': fingerprints[MINIMAP_STEP_NAME],
             'staticMeshMaterialsFingerprint': fingerprints[STATIC_MESH_MATERIALS_STEP_NAME],
-            'terrainMaterialFingerprint': fingerprints[TERRAIN_MATERIAL_STEP_NAME]}
+            'terrainMaterialFingerprint': fingerprints[TERRAIN_MATERIAL_STEP_NAME],
+            'tileManifestVocabularySha256': load_tile_manifest_vocabulary().sha256}
 
 
 def tile_manifest_unit(project_root, tile_id, lock_record, terrain_unit):

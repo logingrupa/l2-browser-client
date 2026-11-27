@@ -7,24 +7,28 @@ import re
 from types import MappingProxyType
 from typing import NamedTuple
 
+from native_store.canonical_json import canonical_json_bytes
 from native_store.catalog_writer import (TILE_ID_PATTERN, TILE_MANIFEST_MAXIMUM_BYTES, is_safe_integer, refuse_duplicate_json_keys,
                                          refuse_non_finite_json_number, require_byte_length, require_pinned_path)
 from native_store.gap_rows import QUALIFIED_OBJECT_NAME_PATTERN as QUALIFIED_OBJECT_PATTERN
 from native_store.gap_rows import GapRowError, load_gap_reason_patterns, validate_gap_row
 from native_store.store_paths import REPOSITORY_ROOT, SHA256_PATTERN
+from native_store.verified_file_writes import sha256_hex
 
 TILE_MANIFEST_KIND = 'native-tile-runtime'
 TILE_CHUNK_MANIFEST_KIND = 'native-tile-chunk-runtime'
 TILE_MANIFEST_SCHEMA_VERSION = 1
-VOCABULARY_SCHEMA_VERSION = 1
+VOCABULARY_SCHEMA_VERSION = 2
 CHUNK_ID_PATTERN = re.compile(r'^chunk-(\d{1,3})-(\d{1,3})$')
 CHUNK_SECTOR_SPAN = 4
 MAXIMUM_TILE_CHUNKS = 256
-TILE_RESOURCE_KINDS_BASE = ()
 VERIFIED_MASK_UV_RULE = 'verified'
 MASK_UV_RULES_BASE = (VERIFIED_MASK_UV_RULE,)
 VOCABULARY_FILE = 'recipes/world/tile-manifest-vocabulary.json'
 VOCABULARY_FIELDS = ('schemaVersion', 'listVersion', 'resourceKinds', 'maskUvRules')
+RESOURCE_KIND_FIELDS = ('kind', 'pathTemplate', 'repeatable')
+RESOURCE_KIND_PATTERN = re.compile(r'^[a-z][a-z0-9-]*$')
+RESOURCE_PATH_TEMPLATE_PREFIX = '/l2/'
 TILE_MANIFEST_FIELDS = ('kind', 'schemaVersion', 'tileId', 'sourceMap', 'sourceSha256', 'frame', 'anchor', 'chunks', 'resources', 'gaps')
 TILE_CHUNK_MANIFEST_FIELDS = ('kind', 'schemaVersion', 'tileId', 'chunkId', 'sectorRange', 'terrain', 'models', 'bsp', 'collision', 'gaps')
 FRAME_FIELDS = ('terrainInfo', 'location', 'terrainScale')
@@ -42,19 +46,6 @@ PLACEMENT_FIELDS = ('id', 'modelId', 'sourceActor', 'exportIndex', 'sourceMesh',
 NULLABLE_CHUNK_COMPONENT_STEPS = ('terrain', 'bsp', 'collision')
 TILE_RESOURCE_MAXIMUM_BYTES = 128 * 1024 * 1024
 SHA256_PLACEHOLDER = '<sha256>'
-TILE_RESOURCE_PATH_TEMPLATES = MappingProxyType({
-    'native-tile-collision': '/l2/maps/<sha256>/native-tile-collision/asset.json',
-    'movers': '/l2/movers/<sha256>/tile-movers.json',
-    'bsp-visibility': '/l2/maps/<sha256>/native-tile-bsp-visibility/asset.json',
-    'map-emitters': '/l2/map-emitters/<sha256>/tile-emitters.json',
-    'world-audio': '/l2/world-audio/<sha256>/manifest.json',
-    'lighting': '/l2/maps/<sha256>/native-tile-lighting/asset.json',
-    'minimap': '/l2/maps/<sha256>/native-tile-minimap/manifest.json',
-    'surface-materials': '/l2/native-materials/surface-materials-<sha256>.json',
-    'static-mesh-materials': '/l2/native-materials/static-mesh-materials-<sha256>.json',
-    'terrain-materials': '/l2/native-materials/terrain-materials-<sha256>.json',
-})
-REPEATABLE_TILE_RESOURCE_KINDS = frozenset({'world-audio'})
 CHUNK_MANIFEST_PATH_TEMPLATE = '/l2/maps/<sha256>/native-tile-chunk-runtime/manifest.json'
 CHUNK_COMPONENT_PATH_TEMPLATES = MappingProxyType({'terrain': '/l2/maps/<sha256>/native-tile-chunk-terrain/terrain.glb',
                                                    'bsp': '/l2/maps/<sha256>/native-tile-chunk-bsp/bsp.glb',
@@ -73,7 +64,6 @@ def hash_addressed_path_pattern(template):
     return re.compile('^' + re.escape(template).replace(re.escape(SHA256_PLACEHOLDER), '(?P<sha256>[a-f0-9]{64})') + '$')
 
 
-TILE_RESOURCE_PATH_PATTERNS = MappingProxyType({kind: hash_addressed_path_pattern(template) for kind, template in TILE_RESOURCE_PATH_TEMPLATES.items()})
 CHUNK_MANIFEST_PATH_PATTERN = hash_addressed_path_pattern(CHUNK_MANIFEST_PATH_TEMPLATE)
 CHUNK_COMPONENT_PATH_PATTERNS = MappingProxyType({step: hash_addressed_path_pattern(template) for step, template in CHUNK_COMPONENT_PATH_TEMPLATES.items()})
 MODEL_ARCHIVE_PATH_PATTERN = hash_addressed_path_pattern(MODEL_ARCHIVE_PATH_TEMPLATE)
@@ -85,8 +75,11 @@ class TileManifestError(ValueError):
 
 
 class TileManifestVocabulary(NamedTuple):
-    resource_kinds: frozenset
+    resource_path_templates: MappingProxyType
+    resource_path_patterns: MappingProxyType
+    repeatable_resource_kinds: frozenset
     mask_uv_rules: frozenset
+    sha256: str
 
 
 def require_exact_keys(value, fields, label):
@@ -142,6 +135,33 @@ def read_vocabulary_entries(document, list_name, base_entries, vocabulary_path):
     return frozenset((*base_entries, *entries))
 
 
+def require_resource_path_template(template, kind, vocabulary_path):
+    if not (isinstance(template, str) and template.startswith(RESOURCE_PATH_TEMPLATE_PREFIX) and template.count(SHA256_PLACEHOLDER) == 1):
+        raise TileManifestError(f'tile manifest vocabulary resource kind {kind} pathTemplate must start with {RESOURCE_PATH_TEMPLATE_PREFIX} and hold '
+                                f'{SHA256_PLACEHOLDER} once: {template!r} in {vocabulary_path}')
+    return template
+
+
+def read_resource_kind_entries(document, vocabulary_path):
+    entries = document['resourceKinds']
+    if not isinstance(entries, list):
+        raise TileManifestError(f'tile manifest vocabulary resourceKinds must be a list: {vocabulary_path}')
+    templates, repeatable_kinds = {}, set()
+    for entry in entries:
+        require_exact_keys(entry, RESOURCE_KIND_FIELDS, f'tile manifest vocabulary resource kind in {vocabulary_path}')
+        kind = entry['kind']
+        if not (isinstance(kind, str) and RESOURCE_KIND_PATTERN.fullmatch(kind)):
+            raise TileManifestError(f'tile manifest vocabulary resource kind must match {RESOURCE_KIND_PATTERN.pattern}: {kind!r} in {vocabulary_path}')
+        if kind in templates:
+            raise TileManifestError(f'tile manifest vocabulary resource kind {kind} is listed twice: {vocabulary_path}')
+        if type(entry['repeatable']) is not bool:
+            raise TileManifestError(f'tile manifest vocabulary resource kind {kind} repeatable must be true or false: {vocabulary_path}')
+        templates[kind] = require_resource_path_template(entry['pathTemplate'], kind, vocabulary_path)
+        if entry['repeatable']:
+            repeatable_kinds.add(kind)
+    return MappingProxyType(templates), frozenset(repeatable_kinds)
+
+
 def load_tile_manifest_vocabulary(repository_root=REPOSITORY_ROOT):
     vocabulary_path = Path(repository_root) / VOCABULARY_FILE
     if not vocabulary_path.is_file():
@@ -156,11 +176,10 @@ def load_tile_manifest_vocabulary(repository_root=REPOSITORY_ROOT):
         raise TileManifestError(f'tile manifest vocabulary schemaVersion must be {VOCABULARY_SCHEMA_VERSION}: {vocabulary_path}')
     if not (type(document['listVersion']) is int and document['listVersion'] >= 1):
         raise TileManifestError(f'tile manifest vocabulary listVersion must be an integer of at least 1: {vocabulary_path}')
-    resource_kinds = read_vocabulary_entries(document, 'resourceKinds', TILE_RESOURCE_KINDS_BASE, vocabulary_path)
-    untemplated_kinds = sorted(resource_kinds - set(TILE_RESOURCE_PATH_TEMPLATES))
-    if untemplated_kinds:
-        raise TileManifestError(f'tile manifest vocabulary resource kinds have no path template: {", ".join(untemplated_kinds)} in {vocabulary_path}')
-    return TileManifestVocabulary(resource_kinds, read_vocabulary_entries(document, 'maskUvRules', MASK_UV_RULES_BASE, vocabulary_path))
+    templates, repeatable_kinds = read_resource_kind_entries(document, vocabulary_path)
+    patterns = MappingProxyType({kind: hash_addressed_path_pattern(template) for kind, template in templates.items()})
+    mask_uv_rules = read_vocabulary_entries(document, 'maskUvRules', MASK_UV_RULES_BASE, vocabulary_path)
+    return TileManifestVocabulary(templates, patterns, repeatable_kinds, mask_uv_rules, sha256_hex(canonical_json_bytes(document)))
 
 
 def require_gap_rows(gaps, tile_id, label):
@@ -207,18 +226,18 @@ def require_chunk_records(chunks, label):
         raise TileManifestError(f'{label} chunks must be sorted by (column, row)')
 
 
-def require_tile_resources(resources, resource_kinds, label):
+def require_tile_resources(resources, vocabulary, label):
     if not isinstance(resources, list):
         raise TileManifestError(f'{label} resources must be a list: {resources!r}')
     order_keys = []
     for resource in resources:
         require_exact_keys(resource, TILE_RESOURCE_FIELDS, f'{label} resource')
-        if resource['kind'] not in resource_kinds:
-            known_kinds = ', '.join(sorted(resource_kinds)) or 'none'
+        if not (isinstance(resource['kind'], str) and resource['kind'] in vocabulary.resource_path_patterns):
+            known_kinds = ', '.join(sorted(vocabulary.resource_path_patterns)) or 'none'
             raise TileManifestError(f'{label} resource kind {resource["kind"]!r} is not in the tile manifest vocabulary ({known_kinds})')
-        if resource['kind'] not in REPEATABLE_TILE_RESOURCE_KINDS and any(kind == resource['kind'] for kind, _ in order_keys):
+        if resource['kind'] not in vocabulary.repeatable_resource_kinds and any(kind == resource['kind'] for kind, _ in order_keys):
             raise TileManifestError(f'{label} lists more than one {resource["kind"]} resource')
-        require_pinned_manifest_entry(resource, TILE_RESOURCE_PATH_PATTERNS[resource['kind']], TILE_RESOURCE_MAXIMUM_BYTES,
+        require_pinned_manifest_entry(resource, vocabulary.resource_path_patterns[resource['kind']], TILE_RESOURCE_MAXIMUM_BYTES,
                                       f'{label} {resource["kind"]} resource')
         order_key = (resource['kind'], resource['manifest'])
         if order_key in order_keys:
@@ -231,7 +250,7 @@ def require_tile_resources(resources, resource_kinds, label):
 def validate_tile_manifest(manifest, vocabulary=None):
     tile_id = require_manifest_kind(manifest, TILE_MANIFEST_FIELDS, TILE_MANIFEST_KIND, 'tile manifest')
     label = f'tile manifest {tile_id}'
-    resource_kinds = (vocabulary or load_tile_manifest_vocabulary()).resource_kinds
+    vocabulary = vocabulary or load_tile_manifest_vocabulary()
     if manifest['sourceMap'] != f'maps/{tile_id}.unr':
         raise TileManifestError(f'{label} sourceMap must be maps/{tile_id}.unr: {manifest["sourceMap"]!r}')
     if not (isinstance(manifest['sourceSha256'], str) and SHA256_PATTERN.fullmatch(manifest['sourceSha256'])):
@@ -244,7 +263,7 @@ def validate_tile_manifest(manifest, vocabulary=None):
     require_qualified_object(anchor['playerStart'], f'{label} anchor playerStart')
     require_vector3(anchor['location'], f'{label} anchor location')
     require_chunk_records(manifest['chunks'], label)
-    require_tile_resources(manifest['resources'], resource_kinds, label)
+    require_tile_resources(manifest['resources'], vocabulary, label)
     require_gap_rows(manifest['gaps'], tile_id, label)
     return manifest
 

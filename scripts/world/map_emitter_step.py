@@ -8,6 +8,7 @@ from native_assets_lib.gltf import json_bytes
 from native_store.verified_file_writes import sha256_hex
 from native_store.store_paths import lane_store_root, lane_work_root
 from native_store.unit_ledger import RECEIPT_RECORD_NAME, UnitLedger, locked_input_records
+from native_store.tile_manifest_validation import load_tile_manifest_vocabulary
 from world.map_emitter_records import MapEmitterGap, emitter_actor_exports, read_map_emitter_placement
 from world.raw_map_step import PRODUCTS_FOLDER_NAME, read_tile_map_lock_record, require_tile_id, tile_map_path, tile_step_row, tile_unit_key
 from world.static_placement import ClassDefaults
@@ -50,7 +51,8 @@ def raw_manifest_counts_emitters(raw_products):
 def map_emitter_unit(project_root, tile_id, lock_record):
     chunks_fingerprint, raw_products, _ = sealed_chunk_plan(project_root, tile_id, lock_record)
     inputs = locked_input_records([tile_map_path(tile_id)])
-    config = {'chunksFingerprint': chunks_fingerprint, 'simulatedEmitterClasses': sorted(read_simulated_emitter_classes(project_root))}
+    config = {'chunksFingerprint': chunks_fingerprint, 'simulatedEmitterClasses': sorted(read_simulated_emitter_classes(project_root)),
+              'tileManifestVocabularySha256': load_tile_manifest_vocabulary().sha256}
     if raw_manifest_counts_emitters(raw_products):
         config['structPropertyRulesSha256'] = read_struct_property_tag_rules().sha256
     ledger = map_emitter_ledger(project_root)

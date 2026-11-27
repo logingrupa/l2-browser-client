@@ -1,6 +1,17 @@
 {
-  "schemaVersion": 1,
-  "listVersion": 13,
-  "resourceKinds": ["native-tile-collision", "movers", "bsp-visibility", "map-emitters", "world-audio", "lighting", "minimap", "surface-materials", "static-mesh-materials", "terrain-materials"],
+  "schemaVersion": 2,
+  "listVersion": 14,
+  "resourceKinds": [
+    {"kind": "native-tile-collision", "pathTemplate": "/l2/maps/<sha256>/native-tile-collision/asset.json", "repeatable": false},
+    {"kind": "movers", "pathTemplate": "/l2/movers/<sha256>/tile-movers.json", "repeatable": false},
+    {"kind": "bsp-visibility", "pathTemplate": "/l2/maps/<sha256>/native-tile-bsp-visibility/asset.json", "repeatable": false},
+    {"kind": "map-emitters", "pathTemplate": "/l2/map-emitters/<sha256>/tile-emitters.json", "repeatable": false},
+    {"kind": "world-audio", "pathTemplate": "/l2/world-audio/<sha256>/manifest.json", "repeatable": true},
+    {"kind": "lighting", "pathTemplate": "/l2/maps/<sha256>/native-tile-lighting/asset.json", "repeatable": false},
+    {"kind": "minimap", "pathTemplate": "/l2/maps/<sha256>/native-tile-minimap/manifest.json", "repeatable": false},
+    {"kind": "surface-materials", "pathTemplate": "/l2/native-materials/surface-materials-<sha256>.json", "repeatable": false},
+    {"kind": "static-mesh-materials", "pathTemplate": "/l2/native-materials/static-mesh-materials-<sha256>.json", "repeatable": false},
+    {"kind": "terrain-materials", "pathTemplate": "/l2/native-materials/terrain-materials-<sha256>.json", "repeatable": false}
+  ],
   "maskUvRules": []
 }

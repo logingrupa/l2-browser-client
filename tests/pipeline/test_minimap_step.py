@@ -262,7 +262,7 @@ class MinimapRegistrationTests(unittest.TestCase):
         self.assertEqual([resource['kind'] for resource in validate_tile_manifest(manifest, load_tile_manifest_vocabulary())['resources']], ['minimap'])
         with tempfile.TemporaryDirectory() as directory:
             vocabulary = json.loads((ROOT / 'recipes' / 'world' / 'tile-manifest-vocabulary.json').read_text(encoding='utf-8'))
-            vocabulary['resourceKinds'] = [kind for kind in vocabulary['resourceKinds'] if kind != 'minimap']
+            vocabulary['resourceKinds'] = [entry for entry in vocabulary['resourceKinds'] if entry['kind'] != 'minimap']
             vocabulary_path = Path(directory) / 'recipes' / 'world' / 'tile-manifest-vocabulary.json'
             vocabulary_path.parent.mkdir(parents=True)
             vocabulary_path.write_text(json.dumps(vocabulary), encoding='utf-8')

@@ -10,6 +10,7 @@ from native_store.verified_file_writes import sha256_hex
 from native_store.interprocess_lock import unit_lock
 from native_store.store_paths import lane_store_root, lane_work_root
 from native_store.unit_ledger import RECEIPT_RECORD_NAME, UnitLedger, locked_input_records
+from native_store.tile_manifest_validation import load_tile_manifest_vocabulary
 from world.locked_input_receipt import receipt_with_current_version_config_and_locked_inputs
 from world.map_sources import MapSources
 from world.mover_class_defaults import MOVER_CLASS, MOVER_CLASS_UNIT_KEY, mover_class_evidence, sealed_mover_class_receipt_sha256
@@ -68,7 +69,7 @@ def collision_rules_sha256():
 
 def mover_unit_config(chunks_fingerprint, class_receipt_sha256):
     return {'chunksFingerprint': chunks_fingerprint, 'classDefaultsReceiptSha256': class_receipt_sha256, 'converterSha256': implementation_hash(),
-            'collisionRulesSha256': collision_rules_sha256()}
+            'collisionRulesSha256': collision_rules_sha256(), 'tileManifestVocabularySha256': load_tile_manifest_vocabulary().sha256}
 
 
 def mover_actors(raw_products):

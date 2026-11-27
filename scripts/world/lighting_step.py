@@ -12,6 +12,7 @@ from native_store.canonical_json import canonical_json_bytes
 from native_store.verified_file_writes import sha256_hex
 from native_store.store_paths import lane_store_root, lane_work_root
 from native_store.unit_ledger import RECEIPT_RECORD_NAME, UnitLedger, locked_input_records
+from native_store.tile_manifest_validation import load_tile_manifest_vocabulary
 from reference_client_guard import require_reference_client
 from world.bsp_lightmaps import read_bsp_lightmaps
 from world.bsp_step import sealed_bsp_chunks
@@ -116,7 +117,7 @@ def lighting_unit(project_root, tile_id, lock_record):
     config = {'rawFingerprint': raw_fingerprint, 'chunksFingerprint': chunks_fingerprint, 'bspFingerprint': bsp_fingerprint,
               'collisionFingerprint': collision_fingerprint, 'rulesSha256': sha256_hex(canonical_json_bytes(load_lighting_rules())),
               'structPropertyRulesSha256': read_struct_property_tag_rules().sha256,
-              'seamNeighbours': seam_neighbour_inputs(project_root, tile_id)}
+              'seamNeighbours': seam_neighbour_inputs(project_root, tile_id), 'tileManifestVocabularySha256': load_tile_manifest_vocabulary().sha256}
     requests_by_reference = static_mesh_requests_by_reference(raw_products)
     neighbour_maps = [tile_map_path(neighbour['tileId']) for neighbour in config['seamNeighbours'] if neighbour['mapSha256'] is not None]
     inputs = locked_input_records(sorted({tile_map_path(tile_id), terrain['height']['source']['package'], *neighbour_maps,

@@ -13,6 +13,7 @@ from native_store.interprocess_lock import convert_under_request_lock
 from native_store.store_file_publish import publish_store_files
 from native_store.store_paths import REPOSITORY_ROOT, lane_store_root, lane_work_root
 from native_store.unit_ledger import RECEIPT_RECORD_NAME, UnitLedger, locked_input_records
+from native_store.tile_manifest_validation import load_tile_manifest_vocabulary
 from reference_client_guard import require_reference_client
 from static_material_package_census import STATIC_MESH_PACKAGE_CENSUS_RELATIVE_PATH, validate_static_mesh_package_census
 from world.level_actors import level_actor_membership
@@ -98,7 +99,8 @@ def static_mesh_unit(project_root, tile_id, lock_record):
     ledger = static_mesh_ledger(project_root)
     config = {'chunksFingerprint': chunks_fingerprint, 'converterSha256': implementation_hash(),
               'staticMaterialReviewState': static_material_review_state(read_static_mesh_package_census(),
-                                                                        [record for record in inputs if record['path'] in package_paths])}
+                                                                        [record for record in inputs if record['path'] in package_paths]),
+              'tileManifestVocabularySha256': load_tile_manifest_vocabulary().sha256}
     fingerprint = ledger.unit_fingerprint([record['sha256'] for record in inputs], config)
     return StaticMeshUnit(ledger, tile_unit_key(tile_id), fingerprint, config, inputs, chunk_plan, raw_products, requests_by_reference)
 

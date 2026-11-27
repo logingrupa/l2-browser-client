@@ -316,7 +316,7 @@ class CollisionManifestTests(unittest.TestCase):
         self.assertEqual(set(manifest['collision']), {'resource', 'sha256'})
         validate_tile_chunk_manifest(manifest)
         self.assertEqual(tile_resources(collision, None)[0]['kind'], 'native-tile-collision')
-        self.assertIn('native-tile-collision', load_tile_manifest_vocabulary().resource_kinds)
+        self.assertIn('native-tile-collision', load_tile_manifest_vocabulary().resource_path_templates)
         self.assertEqual(COLLISION_STEP_ALGORITHM_VERSION, 8)
 
     def test_every_rule_row_has_provenance_and_a_shared_status(self):

@@ -10,6 +10,7 @@ from native_store.gap_rows import QUALIFIED_OBJECT_NAME_PATTERN
 from native_store.store_file_publish import publish_store_files
 from native_store.store_paths import lane_store_root, lane_work_root
 from native_store.unit_ledger import RECEIPT_RECORD_NAME, UnitLedger, locked_input_records
+from native_store.tile_manifest_validation import load_tile_manifest_vocabulary
 from world.bsp_chunk_geometry import (BspPolygonError, build_chunk_sections, chunk_bsp_glb, chunk_bsp_record, drawn_node_indices,
                                       fan_triangle_indices, load_bsp_poly_flags, node_source_polygon, poly_flags_recipe_sha256,
                                       untraced_show_flag_route_exits, water_snap_plan)
@@ -61,7 +62,8 @@ def tile_level_model_layout(raw_products):
 
 def bsp_unit_config(chunks_fingerprint, level_model_layout):
     return {'chunksFingerprint': chunks_fingerprint, 'converterSha256': implementation_hash(), 'polyFlagsSha256': poly_flags_recipe_sha256(),
-            'levelModelLayout': level_model_layout, 'levelModelRulesSha256': read_bsp_model_licensee_rules()['sha256']}
+            'levelModelLayout': level_model_layout, 'levelModelRulesSha256': read_bsp_model_licensee_rules()['sha256'],
+            'tileManifestVocabularySha256': load_tile_manifest_vocabulary().sha256}
 
 
 def bsp_product_path(ledger, unit_key):

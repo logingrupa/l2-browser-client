@@ -7,6 +7,7 @@ from native_catalog.ue2 import FormatError
 from native_store.verified_file_writes import sha256_hex
 from native_store.store_paths import lane_store_root, lane_work_root
 from native_store.unit_ledger import RECEIPT_RECORD_NAME, UnitLedger, locked_input_records
+from native_store.tile_manifest_validation import load_tile_manifest_vocabulary
 from world.locked_input_receipt import receipt_with_current_version_config_and_locked_inputs
 from world.native_material_listings import (publish_native_material_listing, publish_terrain_quad_layer_bits, terrain_materials_listing,
                                             unique_native_material_files)
@@ -34,7 +35,7 @@ def terrain_material_ledger(project_root):
 
 def terrain_material_unit_config(project_root, tile_id, lock_record):
     terrain_unit, _, _ = sealed_terrain_chunks(project_root, tile_id, lock_record)
-    return {'terrainFingerprint': terrain_unit.fingerprint, 'converterSha256': implementation_hash()}
+    return {'terrainFingerprint': terrain_unit.fingerprint, 'converterSha256': implementation_hash(), 'tileManifestVocabularySha256': load_tile_manifest_vocabulary().sha256}
 
 
 def terrain_material_product_path(ledger, unit_key):

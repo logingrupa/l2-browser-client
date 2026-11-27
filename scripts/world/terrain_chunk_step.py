@@ -8,6 +8,7 @@ from native_catalog.ue2 import FormatError
 from native_store.canonical_json import canonical_json_bytes
 from native_store.store_paths import lane_work_root
 from native_store.unit_ledger import RECEIPT_RECORD_NAME, UnitLedger, locked_input_records
+from native_store.tile_manifest_validation import load_tile_manifest_vocabulary
 from world.map_sources import safe_path
 from world.native_terrain_sectors import (read_height_samples, read_topology_words, sector_oracle, select_terrain_sectors,
                                           source_backed_terrain_points, native_terrain)
@@ -98,7 +99,7 @@ def terrain_step_ledger(project_root):
 
 def terrain_unit_config(chunks_fingerprint, seam_neighbours, seam_rules_sha256):
     return {'chunksFingerprint': chunks_fingerprint, 'cachedSectorBoundsPolicy': CACHED_SECTOR_BOUNDS_POLICY, 'seamNeighbours': seam_neighbours,
-            'seamRulesSha256': seam_rules_sha256}
+            'seamRulesSha256': seam_rules_sha256, 'tileManifestVocabularySha256': load_tile_manifest_vocabulary().sha256}
 
 
 def terrain_layer_gap_rows(tile_id, source_identity, terrain_object, layer_gap_reasons, evidence):

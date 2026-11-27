@@ -6,6 +6,7 @@ from native_assets_lib.gltf import json_bytes
 from native_store.verified_file_writes import sha256_hex
 from native_store.store_paths import lane_store_root, lane_work_root
 from native_store.unit_ledger import RECEIPT_RECORD_NAME, UnitLedger, locked_input_records
+from native_store.tile_manifest_validation import load_tile_manifest_vocabulary
 from world.minimap_join import (HUNTINGZONE_TABLE_ROLE, SCHEMA_FIELD_MEANING_LABEL, ZONE_NAME_PACKAGE_ROLE, ZONENAME_TABLE_ROLE,
                                 join_tile_route_half)
 from world.minimap_route_step import current_minimap_route, run_minimap_route_step
@@ -39,7 +40,7 @@ def minimap_ledger(project_root):
 
 def minimap_unit_config(raw_fingerprint, chunk_plan_fingerprint, route_fingerprint):
     return {'rawFingerprint': raw_fingerprint, 'chunkPlanFingerprint': chunk_plan_fingerprint, 'converterSha256': implementation_hash(),
-            'routeFingerprint': route_fingerprint}
+            'routeFingerprint': route_fingerprint, 'tileManifestVocabularySha256': load_tile_manifest_vocabulary().sha256}
 
 
 def minimap_input_records(tile_id):

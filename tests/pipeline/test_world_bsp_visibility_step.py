@@ -173,7 +173,7 @@ class VisibilityRecipeAndRegistrationTests(unittest.TestCase):
         self.assertEqual(document['censusSampleGrid']['cellsPerAxis'], [16, 16, 8])
 
     def test_the_kind_is_in_the_vocabulary_and_the_tile_resource_pins_the_typed_payload(self):
-        self.assertIn('bsp-visibility', load_tile_manifest_vocabulary().resource_kinds)
+        self.assertIn('bsp-visibility', load_tile_manifest_vocabulary().resource_path_templates)
         sha256 = '7' * 64
         product = {'resource': {'resource': f'/l2/maps/{sha256}/native-tile-bsp-visibility/asset.json', 'sha256': sha256, 'bytes': 2000}}
         self.assertEqual(tile_resources(None, None, product), [{'kind': 'bsp-visibility', 'manifest': product['resource']['resource'],
