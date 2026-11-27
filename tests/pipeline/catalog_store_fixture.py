@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
+from pathlib import Path
 
+GOLDEN_ROOT = Path(__file__).resolve().parents[2] / 'tests' / 'fixtures' / 'golden'
 PROFILE_MANIFEST_FOLDERS = {'native-npc-profiles': 'npc-profiles', 'native-player-profiles': 'player-profiles'}
 RUNTIME_TILE_SOURCE_SHA256 = 'b' * 64
 RUNTIME_TILE_CHUNK_ID = 'chunk-0-0'
@@ -11,6 +14,22 @@ RUNTIME_TILE_CHUNK_MANIFEST_PATH_TEMPLATE = '/l2/maps/{sha256}/native-tile-chunk
 RUNTIME_TILE_RESOURCE_PATH_TEMPLATES = {'native-tile-collision': '/l2/maps/{sha256}/native-tile-collision/asset.json'}
 COLLISION_TREE_ASSET_PATH_TEMPLATE = '/l2/static-mesh-collision-trees/{sha256}/asset.json'
 TYPED_PAYLOAD_FILE_NAME = 'payload.bin'
+SHA256_A, SHA256_B = 'a' * 64, 'b' * 64
+
+
+def golden_store_json(resource_path):
+    return json.loads((GOLDEN_ROOT / resource_path[len('/'):]).read_bytes())
+
+
+GOLDEN_CATALOG = golden_store_json('/l2/catalog.json')
+GOLDEN_TILE_RECORD = GOLDEN_CATALOG['tiles'][0]
+GOLDEN_TILE_MANIFEST = golden_store_json(GOLDEN_TILE_RECORD['manifest'])
+
+
+def changed(document, **fields):
+    copied = copy.deepcopy(document)
+    copied.update(fields)
+    return copied
 
 
 def write_store_catalog(store_root, catalog):

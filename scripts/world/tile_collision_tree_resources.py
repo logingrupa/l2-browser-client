@@ -22,8 +22,6 @@ def collision_tree_store_path(asset_sha256):
 
 
 def pinned_collision_tree_resources(store_root, tile_id, collision):
-    if collision is None:
-        return []
     resources = []
     for asset_sha256 in referenced_collision_tree_asset_sha256s(collision):
         relative_path = collision_tree_store_path(asset_sha256)

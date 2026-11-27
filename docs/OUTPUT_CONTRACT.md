@@ -178,7 +178,7 @@ rows keyed `tile:<tileId>`, one per step, sorted by step.
 | `frame` | `{terrainInfo, location, terrainScale}`: the TerrainInfo object and its `Location` and `TerrainScale` vectors |
 | `anchor` | `{playerStart, location}`: the first enabled PlayerStart in source order |
 | `chunks` | 1 to 256 `{chunkId, manifest, manifestSha256, manifestBytes}`, manifest `/l2/maps/<manifestSha256>/native-tile-chunk-runtime/manifest.json`, at most 8,000,000 bytes, sorted by (column, row) as integers, no chunk twice. A tile with no chunk is a gap row, not a manifest |
-| `resources` | `{kind, manifest, manifestSha256, manifestBytes}` with `kind` in the vocabulary below, a hash-addressed manifest path (`/l2/[<prefix>/]<manifestSha256>/<file>`), at most 128 MiB (the `.l2asset` archive limit), sorted by `(kind, manifest)`, each manifest path on its kind's one path template. Only `world-audio` may appear more than once; the same `(kind, manifest)` pair twice is refused |
+| `resources` | `{kind, manifest, manifestSha256, manifestBytes}` with `kind` in the vocabulary below, a hash-addressed manifest path (`/l2/[<prefix>/]<manifestSha256>/<file>`), at most 128 MiB (the `.l2asset` archive limit), sorted by `(kind, manifest)`, each manifest path on its kind's one path template. Only kinds the vocabulary marks `repeatable` (`world-audio`, `collision-tree`) may appear more than once; the same `(kind, manifest)` pair twice is refused |
 | `gaps` | Gap rows for the tile |
 
 `native-tile-chunk-runtime` v1, at
@@ -230,30 +230,45 @@ source order.
 
 ### Tile manifest vocabulary
 
-The integration base sets are `TILE_RESOURCE_KINDS_BASE = ()` and
-`MASK_UV_RULES_BASE = ('verified',)`. Every other kind and mask rule comes
-from the world-owned `recipes/world/tile-manifest-vocabulary.json`, which
-`load_tile_manifest_vocabulary` unions with the base sets:
+Every tile resource kind, and every mask UV rule other than `verified`
+(`MASK_UV_RULES_BASE = ('verified',)`), comes from the world-owned
+`recipes/world/tile-manifest-vocabulary.json`. There is no base resource
+kind. Both `load_tile_manifest_vocabulary`
+(`scripts/native_store/tile_manifest_validation.py`) and
+`parseNativeTileResourceKindRules`
+(`src/scene/world/nativeTileManifestVocabulary.ts`) read it:
 
 ```
-{"schemaVersion": 1, "listVersion": <integer of at least 1>,
- "resourceKinds": [<non-empty string>], "maskUvRules": [<non-empty string>]}
+{"schemaVersion": 2, "listVersion": <integer of at least 1>,
+ "resourceKinds": [{"kind": <string matching ^[a-z][a-z0-9-]*$>,
+                    "pathTemplate": "/l2/...<sha256>...", "repeatable": <bool>}],
+ "maskUvRules": [<non-empty string>]}
 ```
 
 - The validator requires the file. A missing file raises `TileManifestError`
   naming its path; there is no fallback. Importing the module reads no file.
-- Exactly these four keys. Either list may be empty. A string repeated inside
-  a list, or equal to a base entry (so `verified` never appears in the
-  file), is refused.
-- Creator: plan 02-16 creates it as `{schemaVersion: 1, listVersion: 1,
-  resourceKinds: [], maskUvRules: []}` before its first validation. No plan
-  creates it conditionally, and 02-04 never writes it.
-- Extenders: 02-30 `native-tile-collision`, 02-31 `movers`, 02-45 `sky` and
-  `world-audio`, 02-50 `minimap`, 02-61 `map-emitters` and `bsp-visibility`,
-  02-62 `lighting`, 02-86 `surface-materials`. A world plan appends its kind or mask rule and bumps
-  `listVersion` by one per added entry, in the commit that adds the step
-  writing it and before that step's first validation. A kind or rule that is
-  not listed is refused, so a missing entry fails loudly.
+- Exactly these four keys, and exactly `kind`, `pathTemplate` and
+  `repeatable` in each `resourceKinds` entry. Either list may be empty. A
+  kind listed twice is refused. A `pathTemplate` starts with `/l2/` and holds
+  `<sha256>` exactly once; a tile manifest resource of that kind must match
+  it. `repeatable` is `true` or `false`, and only a repeatable kind may
+  appear more than once in one tile manifest. A mask rule repeated inside
+  `maskUvRules`, or equal to `verified`, is refused.
+- The loader returns the SHA-256 of the file's canonical JSON. Every step
+  that validates a tile manifest records it in its unit config as
+  `tileManifestVocabularySha256`, so a vocabulary edit invalidates those
+  units.
+- Creator: plan 02-16 created it as schemaVersion 1 with empty lists before
+  its first validation. It now uses schemaVersion 2 object entries.
+- Extenders: 02-30 `native-tile-collision`, 02-31 `movers`, 02-45
+  `world-audio` (repeatable), 02-50 `minimap`, 02-61 `map-emitters` and
+  `bsp-visibility`, 02-62 `lighting`, 02-86 `surface-materials`, 03-24
+  `static-mesh-materials`, 03-36 `terrain-materials`, DB-35 `collision-tree`
+  (repeatable). A world plan appends its kind, with its path template and
+  repeatable flag, or its mask rule, and bumps `listVersion` by one per added
+  entry, in the commit that adds the step writing it and before that step's
+  first validation. A kind or rule that is not listed is refused, so a
+  missing entry fails loudly.
 
 The DEC-OWN-12 tile resource kinds (provisional, owner review):
 
@@ -269,6 +284,11 @@ The DEC-OWN-12 tile resource kinds (provisional, owner review):
   `files` map lists every graph, program and texture image of those materials
   by path relative to `native-materials/` with SHA-256 and size, so the lane
   merge walk copies them as leaves and never parses a graph.
+- `collision-tree`: repeatable, one per static mesh collision tree that the
+  tile `collision` decisions reference (the empty tree excluded), at
+  `/l2/static-mesh-collision-trees/<sha256>/asset.json`, pinned by SHA-256
+  and byte length (`scripts/world/tile_collision_tree_resources.py`,
+  WORLD-08).
 
 The first three are typed payload folders, not `.l2asset` packages:
 `maps/<asset.json sha256>/<folder>/` holds `asset.json` (`units` `source`,
