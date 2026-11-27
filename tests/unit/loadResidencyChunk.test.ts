@@ -50,12 +50,15 @@ function chunkManifest(overrides: Partial<NativeTileChunkManifest> = {}): Native
     collision: { resource: `/l2/maps/${sha256}/native-tile-chunk-collision/asset.json`, sha256 }, gaps: [], ...overrides };
 }
 
+const residencyPinnedCollisionTrees: ReadonlySet<string> = new Set(["ef".repeat(32)]);
+
 function residencyTile(manifest: NativeTileChunkManifest, expectedCell: CollisionCell): ResidencyTile {
   const footprint = collisionCellTerrainFootprint(expectedCell)!;
   const chunk: ResidencyChunk = { tileId, chunkId, cellId, footprint: { minimumX: 0, minimumZ: 0, maximumX: 1, maximumZ: 1 }, ownership: null };
   return { tileId, manifest: parseNativeTileManifest(decodeJsonDocument(readFixtureTileFiles().tile.bytes)), manifestSha256: sha256,
     chunks: [manifest], chunkManifestsById: new Map([[chunkId, manifest]]),
     tileCollision: { kind: "native-tile-collision", manifest: `/l2/maps/${sha256}/native-tile-collision/asset.json`, manifestSha256: sha256, manifestBytes: 1 },
+    pinnedCollisionTrees: residencyPinnedCollisionTrees,
     grid: { locationX: 0, locationY: 0, scaleX: 1, scaleY: 1, heightmapWidth: 4, heightmapHeight: 4, quadsPerSector: 3, chunkEdgeSourceUnits: 3 },
     residencyChunks: [chunk], expectedSourceFootprints: new Map([[chunkId, footprint]]), ownershipGap: null,
     collisionTile: () => Promise.resolve(decodeNativeTileCollision(readCollisionFixturePayload(collisionTileArrays(wallTreeArrays())), tileId)) };
@@ -93,6 +96,7 @@ describe("residency chunk loading", () => {
     vi.mocked(loadChunkTerrain).mockResolvedValue(terrain);
     vi.mocked(loadTileModelTemplate).mockResolvedValue(modelTemplate());
     const loaded = await startLoad(manifest, cell);
+    expect(vi.mocked(loadChunkCollisionCell).mock.calls[0]?.slice(0, 2)).toEqual([manifest, residencyPinnedCollisionTrees]);
     expect(loaded.collisionCell).toBe(cell);
     expect(loaded.terrainMeshes).toEqual(terrain.meshes);
     expect(loaded.instances.map(instance => instance.source.id)).toEqual(["interlude:00_00.StaticMeshActor1"]);

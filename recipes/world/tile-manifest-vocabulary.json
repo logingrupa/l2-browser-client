@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "listVersion": 14,
+  "listVersion": 15,
   "resourceKinds": [
     {"kind": "native-tile-collision", "pathTemplate": "/l2/maps/<sha256>/native-tile-collision/asset.json", "repeatable": false},
     {"kind": "movers", "pathTemplate": "/l2/movers/<sha256>/tile-movers.json", "repeatable": false},
@@ -11,7 +11,8 @@
     {"kind": "minimap", "pathTemplate": "/l2/maps/<sha256>/native-tile-minimap/manifest.json", "repeatable": false},
     {"kind": "surface-materials", "pathTemplate": "/l2/native-materials/surface-materials-<sha256>.json", "repeatable": false},
     {"kind": "static-mesh-materials", "pathTemplate": "/l2/native-materials/static-mesh-materials-<sha256>.json", "repeatable": false},
-    {"kind": "terrain-materials", "pathTemplate": "/l2/native-materials/terrain-materials-<sha256>.json", "repeatable": false}
+    {"kind": "terrain-materials", "pathTemplate": "/l2/native-materials/terrain-materials-<sha256>.json", "repeatable": false},
+    {"kind": "collision-tree", "pathTemplate": "/l2/static-mesh-collision-trees/<sha256>/asset.json", "repeatable": true}
   ],
   "maskUvRules": []
 }

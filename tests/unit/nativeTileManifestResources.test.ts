@@ -75,6 +75,15 @@ describe("native tile manifest resources", () => {
     expect(() => parseNativeTileResourceKindRules(document)).toThrow(message);
   });
 
+  it("accepts one collision-tree resource per pinned tree asset and refuses one outside the tree folder", () => {
+    const trees = ["1", "2"].map(character => ({ kind: "collision-tree", manifest: `/l2/static-mesh-collision-trees/${character.repeat(64)}/asset.json`,
+      manifestSha256: character.repeat(64), manifestBytes: 600 }));
+    expect(parseNativeTileManifest(tileManifest([collision, ...trees])).resources.map(resource => resource.kind))
+      .toEqual(["native-tile-collision", "collision-tree", "collision-tree"]);
+    expect(() => parseNativeTileManifest(tileManifest([{ ...trees[0], manifest: `/l2/maps/${"1".repeat(64)}/native-tile-collision/asset.json` }])))
+      .toThrow(/collision-tree resource must be \/l2\/static-mesh-collision-trees\/<sha256>\/asset\.json with its SHA-256/);
+  });
+
   it("accepts one pinned map-emitters manifest and refuses it at another path", () => {
     expect(parseNativeTileManifest(tileManifest([bspVisibility, collision, mapEmitters])).resources.map(resource => resource.kind))
       .toEqual(["bsp-visibility", "native-tile-collision", "map-emitters"]);

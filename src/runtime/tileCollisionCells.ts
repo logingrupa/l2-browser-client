@@ -1,7 +1,7 @@
 import { readTileChunkManifests } from "../scene/world/nativeTileChunkContents";
 import { readNativeTileManifest } from "../scene/world/nativeTileManifest";
 import type { CollisionWorld } from "../scene/world/movement/core/collisionWorld";
-import { loadChunkCollisionCell, loadCollisionTile } from "../scene/world/movement/loadCollisionCells";
+import { loadChunkCollisionCell, loadCollisionTile, pinnedCollisionTreeSha256s } from "../scene/world/movement/loadCollisionCells";
 import { collisionCellOwnership } from "../scene/world/nativeTileChunkFootprints";
 
 export interface TileCollisionChunkGap {
@@ -31,10 +31,11 @@ export async function loadTileCollisionCells(world: CollisionWorld, tileId: stri
   if (pinned === null) throw new TileCollisionLoadError(tileId, "the served catalog lists no tile record.");
   const tileCollision = pinned.manifest.resources.find(resource => resource.kind === collisionResourceKind);
   if (tileCollision === undefined) throw new TileCollisionLoadError(tileId, `the tile manifest pins no ${collisionResourceKind} resource.`);
-  const chunks = await readTileChunkManifests(pinned.manifest, signal);
+  const chunks = await readTileChunkManifests(pinned.manifest, signal), pinnedCollisionTrees = pinnedCollisionTreeSha256s(pinned.manifest);
   const chunkGaps: TileCollisionChunkGap[] = chunks.filter(chunk => chunk.collision === null).map(chunk => ({ chunkId: chunk.chunkId, reason: chunkCollisionAbsentReason }));
-  const [collisionTile, decodedChunks] = await Promise.all([loadCollisionTile(tileId, tileCollision, signal),
-    Promise.all(chunks.flatMap(chunk => chunk.collision === null ? [] : [loadChunkCollisionCell(chunk, signal).then(cell => ({ chunkId: chunk.chunkId, cell }))]))]);
+  const [collisionTile, decodedChunks] = await Promise.all([loadCollisionTile(tileId, tileCollision, pinnedCollisionTrees, signal),
+    Promise.all(chunks.flatMap(chunk => chunk.collision === null ? [] :
+      [loadChunkCollisionCell(chunk, pinnedCollisionTrees, signal).then(cell => ({ chunkId: chunk.chunkId, cell }))]))]);
   signal.throwIfAborted();
   const ownedCells = decodedChunks.flatMap(({ chunkId, cell }) => {
     const ownership = collisionCellOwnership(cell);

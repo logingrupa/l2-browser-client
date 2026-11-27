@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { loadTileCollisionCells } from "../../src/runtime/tileCollisionCells";
 import { createCollisionWorld } from "../../src/scene/world/movement/core/collisionWorld";
-import { collisionChunkFixtureArrays, collisionTileFixtureArrays, replaceFixtureArray, writeCollisionFixture } from "../support/nativeTileCollisionFixture";
+import {
+  collisionChunkFixtureArrays, collisionTileFixtureArrays, fixtureTreeAssetSha256, replaceFixtureArray, writeCollisionFixture,
+} from "../support/nativeTileCollisionFixture";
 import { decodeJsonDocument, fixtureTileId, jsonBytes, readFixtureTileFiles, sha256Hex } from "../support/nativeTileFixtureStore";
 import type { TypedPayloadFixtureArray } from "../support/typedPayloadFixture";
 
@@ -20,7 +22,10 @@ const terrainArrayNames = ["TERR.location", "TERR.terrainScale", "TERR.heightmap
 const collisionArraysWithoutTerrain = () =>
   terrainArrayNames.reduce((arrays, name) => replaceFixtureArray(arrays, name, []), collisionChunkFixtureArrays());
 
-function servedTileStore(chunkCollisions: readonly ChunkCollision[], { pinsTileCollision = true } = {}) {
+const fixtureTreeResource = { kind: "collision-tree", manifest: `/l2/static-mesh-collision-trees/${fixtureTreeAssetSha256}/asset.json`,
+  manifestSha256: fixtureTreeAssetSha256, manifestBytes: 1 };
+
+function servedTileStore(chunkCollisions: readonly ChunkCollision[], { pinsTileCollision = true, pinsCollisionTree = true } = {}) {
   const responses = new Map<string, Uint8Array<ArrayBuffer>>();
   const storeCollision = (folder: string, arrays: readonly TypedPayloadFixtureArray[]): StoredResource => {
     const fixture = writeCollisionFixture(arrays);
@@ -49,7 +54,8 @@ function servedTileStore(chunkCollisions: readonly ChunkCollision[], { pinsTileC
   const tile = decodeJsonDocument(fixture.tile.bytes);
   tile.chunks = chunkRecords;
   if (pinsTileCollision) {
-    tile.resources = [{ kind: "native-tile-collision", manifest: tileCollision.resource, manifestSha256: tileCollision.sha256, manifestBytes: tileCollision.bytes }];
+    tile.resources = [...pinsCollisionTree ? [fixtureTreeResource] : [],
+      { kind: "native-tile-collision", manifest: tileCollision.resource, manifestSha256: tileCollision.sha256, manifestBytes: tileCollision.bytes }];
     tile.gaps = (tile.gaps as Document[]).filter(gap => gap.step !== "collision");
   }
   const tileBytes = jsonBytes(tile), tileSha256 = sha256Hex(tileBytes), tilePath = `/l2/tiles/${tileSha256}/tile.json`;
@@ -94,5 +100,13 @@ describe("tile collision cell loading", () => {
     servedTileStore(["with-terrain"], { pinsTileCollision: false });
     await expect(loadTileCollisionCells(createCollisionWorld(), fixtureTileId, new AbortController().signal))
       .rejects.toThrow(`Tile ${fixtureTileId} collision: the tile manifest pins no native-tile-collision resource.`);
+  });
+
+  it("refuses a chunk cell whose placement references a collision tree the tile manifest does not pin and adds no cell", async () => {
+    servedTileStore(["with-terrain"], { pinsCollisionTree: false });
+    const world = createCollisionWorld();
+    await expect(loadTileCollisionCells(world, fixtureTileId, new AbortController().signal))
+      .rejects.toThrow(`Native tile ${fixtureTileId} chunk chunk-0-0 collision references collision tree ${fixtureTreeAssetSha256}, which the tile manifest does not pin.`);
+    expect(world.inspection()).toMatchObject({ requiredCellCount: 0, residentCellCount: 0 });
   });
 });

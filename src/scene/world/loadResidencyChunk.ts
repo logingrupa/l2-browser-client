@@ -88,7 +88,7 @@ export async function loadResidencyChunk(scene: Scene, tile: ResidencyTile, temp
   }
   const parts: AssetContainer[] = [];
   try {
-    const [cell, collisionTile] = await Promise.all([loadChunkCollisionCell(chunkManifest, signal), tile.collisionTile()]);
+    const [cell, collisionTile] = await Promise.all([loadChunkCollisionCell(chunkManifest, tile.pinnedCollisionTrees, signal), tile.collisionTile()]);
     signal.throwIfAborted();
     const decodedFootprint = collisionCellTerrainFootprint(cell);
     if (decodedFootprint !== null && !sameCollisionFootprint(decodedFootprint, tile.expectedSourceFootprints.get(chunk.chunkId)!)) {

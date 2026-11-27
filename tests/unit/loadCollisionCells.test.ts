@@ -9,7 +9,10 @@ import {
 import { loadChunkCollisionCell, loadCollisionTile, nativeTileCollisionCellId } from "../../src/scene/world/movement/loadCollisionCells";
 import type { NativeTileChunkManifest } from "../../src/scene/world/nativeTileChunkManifest";
 import type { NativeTileResource } from "../../src/scene/world/nativeTileManifest";
-import { collisionChunkFixtureArrays, collisionTileFixtureArrays, writeCollisionFixture } from "../support/nativeTileCollisionFixture";
+import {
+  collisionBspTreeFixtureArrays, collisionChunkFixtureArrays, collisionTileFixtureArrays, collisionVolumeFixtureArrays, fixtureTreeAssetSha256,
+  writeCollisionFixture,
+} from "../support/nativeTileCollisionFixture";
 import { jsonBytes, sha256Hex } from "../support/nativeTileFixtureStore";
 import type { TypedPayloadFixtureArray } from "../support/typedPayloadFixture";
 
@@ -61,6 +64,11 @@ function requiredWorld(...chunkIds: string[]): CollisionWorld {
 }
 
 const signal = () => new AbortController().signal;
+const pinnedFixtureTree: ReadonlySet<string> = new Set([fixtureTreeAssetSha256]);
+const noPinnedTree: ReadonlySet<string> = new Set();
+
+const crossTileStaticWithTreeArrays = () => [...collisionBspTreeFixtureArrays(), ...collisionVolumeFixtureArrays(),
+  ...collisionChunkFixtureArrays().filter(array => /^(SMSH|PLAC|TREE)\./.test(array.name))];
 
 function flipStoredByte(responses: Map<string, Uint8Array<ArrayBuffer>>, path: string): void {
   const bytes = responses.get(path)!;
@@ -75,26 +83,49 @@ describe("collision cell loading", () => {
     const chunk = chunkManifest("chunk-0-0", store("native-tile-chunk-collision", collisionChunkFixtureArrays()));
     const tileCollision = tileCollisionResource(store("native-tile-collision", collisionTileFixtureArrays()));
     const world = requiredWorld("chunk-0-0");
-    const cell = await loadChunkCollisionCell(chunk, signal());
+    const cell = await loadChunkCollisionCell(chunk, pinnedFixtureTree, signal());
     expect(cell.cellId).toBe("20_21/chunk-0-0");
-    const tile = await loadCollisionTile(tileId, tileCollision, signal());
+    const tile = await loadCollisionTile(tileId, tileCollision, noPinnedTree, signal());
     expect(tile.volumes.map(volume => volume.exportIndex)).toEqual([417]);
     expect(tile.bspTree.nodeCount).toBe(3);
     expect(world.residentCells()).toEqual([]);
     expect(world.collisionReadiness({ x: 100, y: 100 })).toBe("cell-not-resident");
   });
 
+  it("keeps the collision tree a pinned chunk placement references", async () => {
+    const { store } = createFixtureStore();
+    const cell = await loadChunkCollisionCell(chunkManifest("chunk-0-0", store("native-tile-chunk-collision", collisionChunkFixtureArrays())),
+      pinnedFixtureTree, signal());
+    expect(cell.placements.map(placement => placement.collisionTree?.assetSha256)).toEqual([fixtureTreeAssetSha256]);
+  });
+
+  it("refuses a chunk cell whose placement references a collision tree the tile manifest does not pin, naming the tree and the tile", async () => {
+    const { store } = createFixtureStore();
+    const chunk = chunkManifest("chunk-0-0", store("native-tile-chunk-collision", collisionChunkFixtureArrays()));
+    await expect(loadChunkCollisionCell(chunk, new Set(["ef".repeat(32)]), signal())).rejects.toThrow(
+      `Native tile ${tileId} chunk chunk-0-0 collision references collision tree ${fixtureTreeAssetSha256}, which the tile manifest does not pin.`);
+  });
+
+  it("refuses a collision tile whose cross-tile static placement references an unpinned collision tree and keeps a pinned one", async () => {
+    const { store } = createFixtureStore();
+    const tileCollision = tileCollisionResource(store("native-tile-collision", crossTileStaticWithTreeArrays()));
+    await expect(loadCollisionTile(tileId, tileCollision, noPinnedTree, signal())).rejects.toThrow(
+      `Native tile ${tileId} collision references collision tree ${fixtureTreeAssetSha256}, which the tile manifest does not pin.`);
+    const tile = await loadCollisionTile(tileId, tileCollision, pinnedFixtureTree, signal());
+    expect(tile.crossTileStatics.placements.map(placement => placement.collisionTree?.assetSha256)).toEqual([fixtureTreeAssetSha256]);
+  });
+
   it("refuses a chunk collision resource whose bytes differ from its SHA-256 pin", async () => {
     const { store, responses } = createFixtureStore();
     const chunkStored = store("native-tile-chunk-collision", collisionChunkFixtureArrays());
     flipStoredByte(responses, chunkStored.resource);
-    await expect(loadChunkCollisionCell(chunkManifest("chunk-0-0", chunkStored), signal())).rejects.toThrow(/hash\/length mismatch/);
+    await expect(loadChunkCollisionCell(chunkManifest("chunk-0-0", chunkStored), pinnedFixtureTree, signal())).rejects.toThrow(/hash\/length mismatch/);
   });
 
   it("refuses a tile collision resource whose length differs from its record", async () => {
     const { store } = createFixtureStore();
     const tileStored = store("native-tile-collision", collisionTileFixtureArrays());
-    await expect(loadCollisionTile(tileId, { ...tileCollisionResource(tileStored), manifestBytes: tileStored.bytes + 1 }, signal()))
+    await expect(loadCollisionTile(tileId, { ...tileCollisionResource(tileStored), manifestBytes: tileStored.bytes + 1 }, noPinnedTree, signal()))
       .rejects.toThrow(/hash\/length mismatch/);
   });
 
@@ -102,7 +133,7 @@ describe("collision cell loading", () => {
     const { store, responses } = createFixtureStore();
     const tileStored = store("native-tile-collision", collisionTileFixtureArrays());
     flipStoredByte(responses, tileStored.resource.replace("asset.json", "payload.bin"));
-    await expect(loadCollisionTile(tileId, tileCollisionResource(tileStored), signal())).rejects.toThrow(/hash\/length mismatch/);
+    await expect(loadCollisionTile(tileId, tileCollisionResource(tileStored), noPinnedTree, signal())).rejects.toThrow(/hash\/length mismatch/);
   });
 
   it.each([
@@ -114,23 +145,24 @@ describe("collision cell loading", () => {
   ])("refuses an asset.json with %s", async (_case, editAssetRecord, message) => {
     const { store } = createFixtureStore();
     const tileStored = store("native-tile-collision", collisionTileFixtureArrays(), editAssetRecord);
-    await expect(loadCollisionTile(tileId, tileCollisionResource(tileStored), signal())).rejects.toThrow(message);
+    await expect(loadCollisionTile(tileId, tileCollisionResource(tileStored), noPinnedTree, signal())).rejects.toThrow(message);
   });
 
   it("refuses a resource path outside /l2/", async () => {
     createFixtureStore();
     const outsidePath = { resource: "/etc/native-tile-chunk-collision/asset.json", sha256: "a".repeat(64), bytes: 1 };
     const tileCollision: NativeTileResource = { kind: "native-tile-collision", manifest: "/etc/asset.json", manifestSha256: "b".repeat(64), manifestBytes: 1 };
-    await expect(loadChunkCollisionCell(chunkManifest("chunk-0-0", outsidePath), signal()))
+    await expect(loadChunkCollisionCell(chunkManifest("chunk-0-0", outsidePath), pinnedFixtureTree, signal()))
       .rejects.toThrow(/bounded \/l2 path/);
-    await expect(loadCollisionTile(tileId, tileCollision, signal())).rejects.toThrow(/bounded \/l2 path/);
+    await expect(loadCollisionTile(tileId, tileCollision, noPinnedTree, signal())).rejects.toThrow(/bounded \/l2 path/);
   });
 
   it("refuses a tile resource that is not native-tile-collision and a chunk without a collision resource", async () => {
     const { store } = createFixtureStore();
     const tileStored = store("native-tile-collision", collisionTileFixtureArrays());
-    await expect(loadCollisionTile(tileId, { ...tileCollisionResource(tileStored), kind: "movers" }, signal())).rejects.toThrow(/is not a native-tile-collision resource/);
-    await expect(loadChunkCollisionCell(chunkManifest("chunk-0-0", null), signal()))
+    await expect(loadCollisionTile(tileId, { ...tileCollisionResource(tileStored), kind: "movers" }, noPinnedTree, signal()))
+      .rejects.toThrow(/is not a native-tile-collision resource/);
+    await expect(loadChunkCollisionCell(chunkManifest("chunk-0-0", null), pinnedFixtureTree, signal()))
       .rejects.toThrow(/20_21\/chunk-0-0 has no collision resource/);
   });
 
@@ -138,7 +170,7 @@ describe("collision cell loading", () => {
     const { store } = createFixtureStore();
     const chunk = chunkManifest("chunk-0-0", store("native-tile-chunk-collision", collisionChunkFixtureArrays()));
     const lifetime = new AbortController();
-    const load = loadChunkCollisionCell(chunk, lifetime.signal);
+    const load = loadChunkCollisionCell(chunk, pinnedFixtureTree, lifetime.signal);
     lifetime.abort();
     await expect(load).rejects.toThrow();
   });

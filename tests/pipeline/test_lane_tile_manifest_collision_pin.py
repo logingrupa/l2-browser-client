@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from catalog_store_fixture import minimal_runtime_tile_record_and_files
+from catalog_store_fixture import collision_tree_resource_and_files, minimal_runtime_tile_record_and_files
 from native_assets_lib.gltf import json_bytes
 from native_store.merge_lane_store import LaneStoreMergeRefusedError
 from native_store.store_paths import lane_store_root
@@ -61,10 +61,10 @@ class LaneStoreMergeTileCollisionPinTests(unittest.TestCase):
     def setUp(self):
         self.fixture = LaneStoreFixture(self)
 
-    def write_lane_with_tile(self, pins_collision):
-        tile_record, files = minimal_runtime_tile_record_and_files(TILE_ID, pins_collision)
+    def write_lane_with_tile(self, pins_collision, pinned_resources=(), resource_files=None):
+        tile_record, files = minimal_runtime_tile_record_and_files(TILE_ID, pins_collision, pinned_resources)
         self.fixture.lane_records = {'models': [], 'tiles': [tile_record]}
-        self.fixture.lane_files = files
+        self.fixture.lane_files = {**files, **(resource_files or {})}
         self.fixture.write_lane_store()
         return tile_record
 
@@ -79,6 +79,25 @@ class LaneStoreMergeTileCollisionPinTests(unittest.TestCase):
         tile_record = self.write_lane_with_tile(pins_collision=True)
         self.assertEqual(self.fixture.merge()['addedRecordsBySlice'], {'tiles': 1})
         self.assertIn(tile_record, json.loads((self.fixture.target_root / 'catalog.json').read_bytes())['tiles'])
+
+    def test_the_restage_copies_every_pinned_collision_tree_asset_and_its_payload(self):
+        trees = [collision_tree_resource_and_files(label) for label in ('tree one', 'tree two')]
+        tree_files = {path: payload for _, files in trees for path, payload in files.items()}
+        self.write_lane_with_tile(pins_collision=True, pinned_resources=[resource for resource, _ in trees], resource_files=tree_files)
+        copied_files = set(self.fixture.merge()['copiedFiles'])
+        for tree_path, payload in tree_files.items():
+            with self.subTest(tree_path=tree_path):
+                self.assertIn(relative_resource(tree_path), copied_files)
+                self.assertEqual((self.fixture.target_root / relative_resource(tree_path)).read_bytes(), payload)
+
+    def test_the_restage_refuses_a_pinned_collision_tree_whose_payload_is_missing(self):
+        tree, tree_files = collision_tree_resource_and_files('tree without payload')
+        asset_only = {path: payload for path, payload in tree_files.items() if path.endswith('asset.json')}
+        self.write_lane_with_tile(pins_collision=True, pinned_resources=[tree], resource_files=asset_only)
+        snapshot = snapshot_tree(self.fixture.target_root)
+        with self.assertRaisesRegex(LaneStoreMergeRefusedError, 'payload.bin'):
+            self.fixture.merge()
+        self.assertEqual(snapshot_tree(self.fixture.target_root), snapshot)
 
 
 if __name__ == '__main__':

@@ -9,6 +9,8 @@ RUNTIME_TILE_CHUNK_ID = 'chunk-0-0'
 RUNTIME_TILE_MANIFEST_PATH_TEMPLATE = '/l2/tiles/{sha256}/tile.json'
 RUNTIME_TILE_CHUNK_MANIFEST_PATH_TEMPLATE = '/l2/maps/{sha256}/native-tile-chunk-runtime/manifest.json'
 RUNTIME_TILE_RESOURCE_PATH_TEMPLATES = {'native-tile-collision': '/l2/maps/{sha256}/native-tile-collision/asset.json'}
+COLLISION_TREE_ASSET_PATH_TEMPLATE = '/l2/static-mesh-collision-trees/{sha256}/asset.json'
+TYPED_PAYLOAD_FILE_NAME = 'payload.bin'
 
 
 def write_store_catalog(store_root, catalog):
@@ -36,14 +38,23 @@ def pinned_manifest_entry(path_template, payload):
     return {'manifest': path_template.format(sha256=manifest_sha256), 'manifestSha256': manifest_sha256, 'manifestBytes': len(payload)}
 
 
-def runtime_tile_record_and_files(tile_id, chunk_payload, resource_payloads_by_kind):
+def collision_tree_resource_and_files(label):
+    payload = label.encode()
+    asset = json.dumps({'payload': {'file': TYPED_PAYLOAD_FILE_NAME, 'sha256': hashlib.sha256(payload).hexdigest(), 'bytes': len(payload)}},
+                       sort_keys=True).encode()
+    resource = {'kind': 'collision-tree', **pinned_manifest_entry(COLLISION_TREE_ASSET_PATH_TEMPLATE, asset)}
+    return resource, {resource['manifest']: asset, resource['manifest'].replace('asset.json', TYPED_PAYLOAD_FILE_NAME): payload}
+
+
+def runtime_tile_record_and_files(tile_id, chunk_payload, resource_payloads_by_kind, pinned_resources=()):
     chunk_entry = pinned_manifest_entry(RUNTIME_TILE_CHUNK_MANIFEST_PATH_TEMPLATE, chunk_payload)
     files = {chunk_entry['manifest']: chunk_payload}
-    resources = []
-    for kind, payload in sorted(resource_payloads_by_kind.items()):
+    resources = list(pinned_resources)
+    for kind, payload in resource_payloads_by_kind.items():
         resource_entry = pinned_manifest_entry(RUNTIME_TILE_RESOURCE_PATH_TEMPLATES[kind], payload)
         files[resource_entry['manifest']] = payload
         resources.append({'kind': kind, **resource_entry})
+    resources.sort(key=lambda resource: (resource['kind'], resource['manifest']))
     tile_manifest = {'kind': 'native-tile-runtime', 'schemaVersion': 1, 'tileId': tile_id, 'sourceMap': f'maps/{tile_id}.unr',
                      'sourceSha256': RUNTIME_TILE_SOURCE_SHA256,
                      'frame': {'terrainInfo': f'{tile_id}.TerrainInfo0', 'location': [0, 0, 0], 'terrainScale': [128, 128, 76]},
@@ -55,10 +66,10 @@ def runtime_tile_record_and_files(tile_id, chunk_payload, resource_payloads_by_k
     return {'id': tile_id, **tile_entry}, files
 
 
-def minimal_runtime_tile_record_and_files(tile_id, pins_collision):
+def minimal_runtime_tile_record_and_files(tile_id, pins_collision, pinned_resources=()):
     chunk_payload = json.dumps({'chunkId': RUNTIME_TILE_CHUNK_ID}).encode()
     collision_payloads = {'native-tile-collision': json.dumps({'tileId': tile_id}).encode()} if pins_collision else {}
-    return runtime_tile_record_and_files(tile_id, chunk_payload, collision_payloads)
+    return runtime_tile_record_and_files(tile_id, chunk_payload, collision_payloads, pinned_resources)
 
 
 def write_profile_manifest(store_root, kind, profiles):

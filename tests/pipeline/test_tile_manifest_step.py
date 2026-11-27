@@ -12,10 +12,13 @@ sys.path.insert(0, str(ROOT / 'scripts'))
 sys.path.insert(0, str(Path(__file__).parent))
 from native_store.catalog_writer import read_store_catalog
 from native_store.store_paths import lane_store_root
-from native_store.tile_manifest_validation import TileManifestError, validate_tile_chunk_manifest, validate_tile_manifest
+from native_store.tile_manifest_validation import TileManifestError, load_tile_manifest_vocabulary, validate_tile_chunk_manifest, validate_tile_manifest
 from world import tile_manifest_step
+from world.collision_trace_sources import COLLISION_TREE_STORE_FOLDER
+from world.typed_payload import TYPED_PAYLOAD_ASSET_NAME
 from world.terrain_chunk_step import TerrainUnit, build_tile_terrain_chunks, terrain_step_ledger, tile_layer_summaries
 from world.tile_chunk_plan import first_enabled_player_start, plan_tile_chunks
+from world.tile_collision_tree_resources import CollisionTreeResourceError
 from world.tile_manifest_step import (PENDING_TILE_STEPS, TILE_CATALOG_CAPACITY, TILE_MANIFEST_STEP_ALGORITHM_VERSION, TileManifestStepError,
                                       build_tile_chunk_manifest, build_tile_manifest, run_tile_manifest_step, tile_store_files)
 from synthetic_terrain_fixture import synthetic_layer_records, synthetic_terrain, synthetic_topology_words
@@ -28,6 +31,8 @@ REAL_TILE_ID = '20_21'
 REAL_SOURCE_IDENTITY = {'path': 'maps/20_21.unr', 'sha256': 'e123be27672ce30235829fc09a3da0aa381e7be14add0fe30ce15f1dd4379f93'}
 TERRAIN_ID = 'interlude:Fixture.TerrainInfo0'
 EVIDENCE = 'work/tile__20_21/manifest/receipt.json'
+EMPTY_TREE_SHA256 = '0' * 64
+COLLISION_TREE_TEMPLATE = '/l2/static-mesh-collision-trees/<sha256>/asset.json'
 
 
 def fixture_actors(anchor_location):
@@ -72,13 +77,17 @@ def pinned_resource(path_template, label):
     return {'resource': path_template.replace('<sha256>', fingerprint_of(label)), 'sha256': fingerprint_of(label), 'bytes': len(label)}
 
 
-def sealed_upstream_products(chunk_ids):
+def collision_decision(chunk_id, asset_sha256, node_count=1):
+    return {'chunkId': chunk_id, 'traceTree': None if asset_sha256 is None else {'assetSha256': asset_sha256, 'nodeCount': node_count}}
+
+
+def sealed_upstream_products(chunk_ids, collision_decisions=()):
     collision_chunks = {chunk_id: {**pinned_resource('/l2/maps/<sha256>/native-tile-chunk-collision/asset.json', chunk_id), 'gapRows': []}
                         for chunk_id in chunk_ids}
     return {'meshes': {'chunks': {chunk_id: {'models': [], 'gapRows': []} for chunk_id in chunk_ids}, 'gapRows': []},
             'bsp': {'chunks': {chunk_id: {'resource': None, 'gapRows': []} for chunk_id in chunk_ids}, 'materialFiles': [], 'gapRows': []},
             'collision': {'chunks': collision_chunks, 'tile': pinned_resource('/l2/maps/<sha256>/native-tile-collision/asset.json', 'collision'),
-                          'gapRows': []},
+                          'decisions': list(collision_decisions), 'gapRows': []},
             'movers': {'manifest': None, 'gapRows': []},
             'bsp-visibility': {'resource': pinned_resource('/l2/maps/<sha256>/native-tile-bsp-visibility/asset.json', 'visibility'), 'gapRows': []},
             'emitters': {'manifest': None, 'gapRows': []},
@@ -180,7 +189,7 @@ class TileManifestTests(unittest.TestCase):
             tile_store_files(REAL_TILE_ID, REAL_SOURCE_IDENTITY, plan, list(reversed(records)), glbs, EVIDENCE)
 
     def test_the_step_constants(self):
-        self.assertEqual((TILE_MANIFEST_STEP_ALGORITHM_VERSION, TILE_CATALOG_CAPACITY), (16, 163))
+        self.assertEqual((TILE_MANIFEST_STEP_ALGORITHM_VERSION, TILE_CATALOG_CAPACITY), (17, 163))
         self.assertEqual(PENDING_TILE_STEPS, ('meshes', 'bsp', 'collision', 'movers', 'emitters', 'bsp-visibility', 'audio', 'lighting', 'minimap',
                                               'terrain-material', 'static-mesh-materials'))
 
@@ -205,18 +214,30 @@ class RunTileManifestStepTests(unittest.TestCase):
         self.project_root = Path(temporary_directory.name)
         self.store_root = self.project_root / 'artifacts/lane-store/world/l2'
 
-    def sealed_terrain(self, anchor_location=(128.0, 128.0, 200.0), unsealed_steps=()):
+    def sealed_terrain(self, anchor_location=(128.0, 128.0, 200.0), unsealed_steps=(), collision_decisions=()):
         plan, records, glbs = synthetic_tile(REAL_TILE_ID, 8, 8, anchor_location)
         products_directory = self.project_root / 'terrain-products'
         for chunk_id, glb in glbs.items():
             (products_directory / chunk_id).mkdir(parents=True, exist_ok=True)
             (products_directory / chunk_id / 'terrain.glb').write_bytes(glb)
         unit = TerrainUnit(terrain_step_ledger(self.project_root), f'tile:{REAL_TILE_ID}', 'a' * 64, {}, [], 'b' * 64, plan, None, None)
-        products = sealed_upstream_products([chunk['chunkId'] for chunk in plan['chunks']])
+        products = sealed_upstream_products([chunk['chunkId'] for chunk in plan['chunks']], collision_decisions)
         sealed_by_step = {step: MagicMock(return_value=(None, None) if step in unsealed_steps else (fingerprint_of(step), products[step]))
                           for step in UPSTREAM_PRODUCT_FUNCTIONS}
         return patch.multiple(tile_manifest_step, sealed_terrain_chunks=MagicMock(return_value=(unit, records, products_directory)),
                               **{UPSTREAM_PRODUCT_FUNCTIONS[step]: sealed for step, sealed in sealed_by_step.items()})
+
+    def write_collision_tree(self, label):
+        asset_bytes = json.dumps({'collisionTree': label}).encode('utf-8')
+        asset_sha256 = hashlib.sha256(asset_bytes).hexdigest()
+        asset_path = self.store_root / COLLISION_TREE_TEMPLATE.replace('<sha256>', asset_sha256).removeprefix('/l2/')
+        asset_path.parent.mkdir(parents=True)
+        asset_path.write_bytes(asset_bytes)
+        return asset_sha256, len(asset_bytes)
+
+    def published_tile_manifest(self):
+        catalog, _ = read_store_catalog(lane_store_root(self.project_root, 'world'))
+        return json.loads((self.store_root / catalog['tiles'][0]['manifest'].removeprefix('/l2/')).read_text(encoding='utf-8'))
 
     def store_snapshot(self):
         return {path.relative_to(self.project_root).as_posix(): (path.read_bytes(), path.stat().st_mtime_ns)
@@ -233,6 +254,44 @@ class RunTileManifestStepTests(unittest.TestCase):
         tile_manifest = json.loads(tile_path.read_text(encoding='utf-8'))
         self.assertIn('native-tile-collision', {resource['kind'] for resource in tile_manifest['resources']})
         self.assertFalse([gap for gap in tile_manifest['gaps'] if gap['status'] == 'pending'])
+
+    def test_the_manifest_pins_one_collision_tree_per_distinct_nonempty_tree_its_collision_payloads_reference(self):
+        shared_sha256, shared_bytes = self.write_collision_tree('shared')
+        cross_tile_sha256, cross_tile_bytes = self.write_collision_tree('cross-tile')
+        decisions = [collision_decision('chunk-0-0', shared_sha256), collision_decision('chunk-1-1', shared_sha256),
+                     collision_decision('crossTileStatics', cross_tile_sha256), collision_decision('chunk-0-0', EMPTY_TREE_SHA256, 0),
+                     collision_decision('chunk-0-1', None), collision_decision(None, None)]
+        with self.sealed_terrain(collision_decisions=decisions):
+            run_tile_manifest_step(self.project_root, REAL_TILE_ID, self.store_root)
+        trees = [resource for resource in self.published_tile_manifest()['resources'] if resource['kind'] == 'collision-tree']
+        expected = sorted([(COLLISION_TREE_TEMPLATE.replace('<sha256>', sha256), sha256, byte_length)
+                           for sha256, byte_length in ((shared_sha256, shared_bytes), (cross_tile_sha256, cross_tile_bytes))])
+        self.assertEqual([(tree['manifest'], tree['manifestSha256'], tree['manifestBytes']) for tree in trees], expected)
+
+    def test_the_vocabulary_collision_tree_template_is_where_the_collision_step_writes_its_trees(self):
+        self.assertEqual(load_tile_manifest_vocabulary().resource_path_templates['collision-tree'],
+                         f'/l2/{COLLISION_TREE_STORE_FOLDER}/<sha256>/{TYPED_PAYLOAD_ASSET_NAME}')
+        self.assertIn('collision-tree', load_tile_manifest_vocabulary().repeatable_resource_kinds)
+
+    def test_a_tile_whose_collision_holds_only_empty_trees_pins_no_collision_tree(self):
+        with self.sealed_terrain(collision_decisions=[collision_decision('chunk-0-0', EMPTY_TREE_SHA256, 0)]):
+            run_tile_manifest_step(self.project_root, REAL_TILE_ID, self.store_root)
+        self.assertNotIn('collision-tree', {resource['kind'] for resource in self.published_tile_manifest()['resources']})
+
+    def test_a_referenced_tree_missing_from_the_store_publishes_nothing(self):
+        missing_sha256 = 'c' * 64
+        with self.sealed_terrain(collision_decisions=[collision_decision('chunk-0-0', missing_sha256)]), \
+                self.assertRaisesRegex(CollisionTreeResourceError, f'tile {REAL_TILE_ID} collision references tree {missing_sha256}, which the store lacks'):
+            run_tile_manifest_step(self.project_root, REAL_TILE_ID, self.store_root)
+        self.assertFalse(self.store_root.exists())
+
+    def test_a_tree_whose_bytes_differ_from_its_hash_is_refused(self):
+        tree_sha256, _ = self.write_collision_tree('changed')
+        asset_path = self.store_root / COLLISION_TREE_TEMPLATE.replace('<sha256>', tree_sha256).removeprefix('/l2/')
+        asset_path.write_bytes(b'{}')
+        with self.sealed_terrain(collision_decisions=[collision_decision('chunk-0-0', tree_sha256)]), \
+                self.assertRaisesRegex(CollisionTreeResourceError, f'hashes to .* not {tree_sha256}'):
+            run_tile_manifest_step(self.project_root, REAL_TILE_ID, self.store_root)
 
     def test_a_tile_with_any_unsealed_pinned_step_publishes_nothing_and_returns_a_pending_manifest_row_naming_it(self):
         for unsealed_step in UPSTREAM_PRODUCT_FUNCTIONS:

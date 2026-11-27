@@ -3,6 +3,7 @@ import { tileTerrainGridFromProbeCell, type TileTerrainGrid } from "../../src/sc
 import { readTileChunkManifests } from "../../src/scene/world/nativeTileChunkContents";
 import type { NativeTileChunkManifest } from "../../src/scene/world/nativeTileChunkManifest";
 import { readNativeTileManifest } from "../../src/scene/world/nativeTileManifest";
+import { loadChunkCollisionCell } from "../../src/scene/world/movement/loadCollisionCells";
 import { readResidencyTile } from "../../src/scene/world/nativeTileResidencyTiles";
 
 vi.mock("../../src/scene/world/nativeTileManifest", () => ({ readNativeTileManifest: vi.fn() }));
@@ -20,8 +21,9 @@ const gridAt = (locationX: number): TileTerrainGrid =>
 const chunkManifest = (column: number): NativeTileChunkManifest => ({ chunkId: `chunk-${column}-0`, collision: { file: "collision.bin" },
   sectorRange: { firstColumn: column * sectorsPerChunkEdge, lastColumn: (column + 1) * sectorsPerChunkEdge - 1, firstRow: 0, lastRow: sectorsPerChunkEdge - 1 } }) as unknown as NativeTileChunkManifest;
 
-async function residencyTileOnGrid(grid: TileTerrainGrid) {
-  vi.mocked(readNativeTileManifest).mockResolvedValue({ manifest: { tileId, resources: [{ kind: "native-tile-collision" }] }, manifestSha256: "a".repeat(64) } as never);
+async function residencyTileOnGrid(grid: TileTerrainGrid, extraResources: readonly object[] = []) {
+  vi.mocked(readNativeTileManifest).mockResolvedValue({ manifest: { tileId, resources: [{ kind: "native-tile-collision" }, ...extraResources] },
+    manifestSha256: "a".repeat(64) } as never);
   vi.mocked(readTileChunkManifests).mockResolvedValue([chunkManifest(0), chunkManifest(3)]);
   vi.mocked(tileTerrainGridFromProbeCell).mockReturnValue(grid);
   return (await readResidencyTile(tileId, new AbortController().signal))!;
@@ -41,5 +43,12 @@ describe("residency tile chunk ownership (DB-28)", () => {
     const tile = await residencyTileOnGrid(gridAt(16384 + 128));
     expect(tile.residencyChunks.map(chunk => [chunk.chunkId, chunk.ownership === null])).toEqual([["chunk-0-0", false], ["chunk-3-0", true]]);
     expect(tile.ownershipGap).toBe(`chunk-ownership-outside-tile:${tileId}`);
+  });
+
+  it("hands the collision trees the tile manifest pins to the probe chunk collision load", async () => {
+    const treeSha256 = "ef".repeat(32);
+    const tile = await residencyTileOnGrid(gridAt(16384), [{ kind: "collision-tree", manifestSha256: treeSha256 }]);
+    expect([...tile.pinnedCollisionTrees]).toEqual([treeSha256]);
+    expect(vi.mocked(loadChunkCollisionCell).mock.calls[0]?.slice(0, 2)).toEqual([chunkManifest(0), tile.pinnedCollisionTrees]);
   });
 });

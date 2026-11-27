@@ -25,10 +25,11 @@ from world.static_mesh_step import STATIC_MESH_STEP_NAME, sealed_static_meshes, 
 from world.terrain_chunk_step import TERRAIN_CHUNK_RESOURCE_NAME, TERRAIN_STEP_NAME, sealed_terrain_chunks
 from world.terrain_material_step import TERRAIN_MATERIAL_STEP_NAME, sealed_terrain_material, tile_terrain_material_row
 from world.tile_chunk_plan import chunk_plan_ledger
+from world.tile_collision_tree_resources import pinned_collision_tree_resources
 from world.world_lane_names import WORLD_LANE_NAME
 from world.tile_census_validation import GAP_STATUS
 
-TILE_MANIFEST_STEP_ALGORITHM_VERSION = 16
+TILE_MANIFEST_STEP_ALGORITHM_VERSION = 17
 TILE_MANIFEST_STEP_NAME = 'manifest'
 TILE_CATALOG_CAPACITY = 163
 PENDING_TILE_STEPS = ('meshes', 'bsp', 'collision', 'movers', 'emitters', 'bsp-visibility', 'audio', 'lighting', 'minimap',
@@ -195,8 +196,8 @@ def pinned_tile_resource(kind, record):
 
 
 def tile_resources(collision, movers, bsp_visibility=None, map_emitters=None, world_audio=None, lighting=None, minimap=None,
-                   surface_materials=None, static_mesh_materials=None, terrain_material=None):
-    resources = []
+                   surface_materials=None, static_mesh_materials=None, terrain_material=None, collision_trees=()):
+    resources = list(collision_trees)
     if collision is not None:
         tile = collision['tile']
         resources.append({'kind': NATIVE_TILE_COLLISION_KIND, 'manifest': tile['resource'], 'manifestSha256': tile['sha256'], 'manifestBytes': tile['bytes']})
@@ -225,13 +226,13 @@ def tile_resources(collision, movers, bsp_visibility=None, map_emitters=None, wo
 
 def build_tile_manifest(tile_id, source_identity, chunk_plan, chunk_manifest_records, evidence, static_meshes=None, bsp=None, collision=None,
                         movers=None, bsp_visibility=None, map_emitters=None, world_audio=None, lighting=None, minimap=None,
-                        surface_materials=None, static_mesh_materials=None, terrain_material=None):
+                        surface_materials=None, static_mesh_materials=None, terrain_material=None, collision_trees=()):
     manifest = {'kind': TILE_MANIFEST_KIND, 'schemaVersion': TILE_MANIFEST_SCHEMA_VERSION, 'tileId': tile_id,
                 'sourceMap': tile_map_path(tile_id), 'sourceSha256': source_identity['sha256'],
                 'frame': {field: chunk_plan['frame'][field] for field in FRAME_FIELDS}, 'anchor': dict(chunk_plan['anchor']),
                 'chunks': list(chunk_manifest_records),
                 'resources': tile_resources(collision, movers, bsp_visibility, map_emitters, world_audio, lighting, minimap, surface_materials,
-                                            static_mesh_materials, terrain_material),
+                                            static_mesh_materials, terrain_material, collision_trees),
                 'gaps': sorted_by_step(tile_level_gap_rows(tile_id, source_identity, evidence, static_meshes, bsp, collision, movers, bsp_visibility,
                                                            map_emitters, world_audio, lighting, minimap, static_mesh_materials, terrain_material))}
     return validate_tile_manifest(manifest)
@@ -243,7 +244,7 @@ def pinned_manifest_entry(relative_path, payload):
 
 def tile_store_files(tile_id, source_identity, chunk_plan, terrain_records, terrain_glbs_by_chunk, evidence, static_meshes=None, bsp=None,
                      collision=None, movers=None, bsp_visibility=None, map_emitters=None, world_audio=None, lighting=None,
-                     minimap=None, static_mesh_materials=None, terrain_material=None):
+                     minimap=None, static_mesh_materials=None, terrain_material=None, collision_trees=()):
     if chunk_plan['anchor'] is None:
         raise TileManifestStepError(f'chunk plan of tile {tile_id} has no anchor; a tile without an anchor gets no manifest')
     terrain_records_by_chunk = {record['chunkId']: record for record in terrain_records}
@@ -271,7 +272,7 @@ def tile_store_files(tile_id, source_identity, chunk_plan, terrain_records, terr
         surface_materials = {'resource': '/l2/' + listing_path, 'sha256': sha256_hex(listing_payload), 'bytes': len(listing_payload)}
     tile_payload = canonical_json_bytes(build_tile_manifest(tile_id, source_identity, chunk_plan, chunk_manifest_records, evidence, static_meshes,
                                                             bsp, collision, movers, bsp_visibility, map_emitters, world_audio, lighting,
-                                                            minimap, surface_materials, static_mesh_materials, terrain_material))
+                                                            minimap, surface_materials, static_mesh_materials, terrain_material, collision_trees))
     tile_path = tile_manifest_store_path(sha256_hex(tile_payload))
     files[tile_path] = tile_payload
     return files, validate_catalog_record(TILES_CATALOG_SLICE, {'id': tile_id, **pinned_manifest_entry(tile_path, tile_payload)})
@@ -379,7 +380,9 @@ def run_tile_manifest_step(project_root, tile_id, output):
         return manifest_pass_rows
     terrain_glbs_by_chunk = {record['chunkId']: (terrain_products / record['chunkId'] / TERRAIN_CHUNK_RESOURCE_NAME).read_bytes()
                              for record in terrain_records if record['terrain'] is not None}
-    files, record = tile_store_files(tile_id, source_identity, chunk_plan, terrain_records, terrain_glbs_by_chunk, receipt_evidence, *upstream_products)
+    collision_trees = pinned_collision_tree_resources(store_root, tile_id, unit.sealed_upstream[COLLISION_STEP_NAME][1])
+    files, record = tile_store_files(tile_id, source_identity, chunk_plan, terrain_records, terrain_glbs_by_chunk, receipt_evidence, *upstream_products,
+                                     collision_trees=collision_trees)
     catalog, before = read_store_catalog(store_root)
     catalog = catalog_with_tile_record(store_root, catalog, record)
     ledger.begin(unit_key, fingerprint)
