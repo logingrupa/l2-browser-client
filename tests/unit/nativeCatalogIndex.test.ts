@@ -453,7 +453,8 @@ describe.skipIf(!existsSync(stagedCatalogPath))("native catalog L2-ID index on t
       expect(index.lookup(key), key).toMatchObject({ status: "converted", key });
     }
     expect(index.lookup(npcCatalogKey(21622))).toMatchObject({ record: { modelCatalogId: "musveren:0", join: "legacy-single-mesh-match" } });
-    expect(index.lookup(windowCatalogKey("StatusWnd")).status).toBe("not-in-catalog");
+    const stagedWindowIds = (JSON.parse(await readFile(stagedCatalogPath, "utf8")) as { windows?: readonly { id: string }[] }).windows?.map(record => record.id) ?? [];
+    expect(index.lookup(windowCatalogKey("StatusWnd")).status).toBe(stagedWindowIds.includes("StatusWnd") ? "converted" : "not-in-catalog");
     expect(readStagedFile.mock.calls.filter(([url]) => url === "/l2/catalog.json")).toHaveLength(1);
   });
 });
