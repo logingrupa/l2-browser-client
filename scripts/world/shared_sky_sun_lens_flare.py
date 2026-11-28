@@ -8,7 +8,7 @@ SUN_LENS_FLARE_LAYOUT = ('Engine.ZoneInfo declares LensFlare[12] +0x418, LensFla
                          '0x10657c00 reads them from the first zone SkyZone +0x3bc, skylevel.SkyZoneInfo0 in the shared sky scene, walks slots 0 '
                          'to 11 in order and skips a slot with a null texture; unserialized slots inherit the ue-zero ZoneInfo default (DB-33 '
                          'c2b25f94 gates, elements, classDefaults); each texture is bound in one transient FinalBlend, so it is staged as its own '
-                         'program (DB-33 states.material); the restored tile 20_20.SkyZoneInfo0 slots are not staged here')
+                         'program (DB-33 states.material); the restored tile SkyZoneInfo slots are not staged here')
 
 
 def require_db33_lens_flare_roster(slots) -> None:
