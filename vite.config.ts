@@ -3,6 +3,7 @@ import { nativeStoreRootPlugin } from "./vite/nativeStoreRootPlugin";
 
 const editorProjectRunnerReadyMarker = "Ready";
 const unwatchedNativeEvidenceScratchTree = "**/artifacts/**";
+const unwatchedImmutableNativeStore = "**/public/l2/**";
 
 function announceReadyToEditorProjectRunner(): Plugin {
 	return {
@@ -21,7 +22,7 @@ export default defineConfig(({ mode }) => ({
 	server: {
 		port: Number(loadEnv(mode, process.cwd(), "").DEV_PORT || 5173),
 		strictPort: true,
-		watch: { ignored: [unwatchedNativeEvidenceScratchTree] },
+		watch: { ignored: [unwatchedNativeEvidenceScratchTree, unwatchedImmutableNativeStore] },
 	},
 	build: {
 		target: "es2022",
