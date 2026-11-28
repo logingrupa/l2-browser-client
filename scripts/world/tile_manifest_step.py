@@ -18,7 +18,7 @@ from world.map_emitter_step import MAP_EMITTER_STEP_NAME, sealed_map_emitters, t
 from world.minimap_step import MINIMAP_STEP_NAME, sealed_minimap, tile_minimap_row
 from world.mover_step import MOVER_STEP_NAME, sealed_movers, tile_mover_row
 from world.native_material_listings import surface_materials_listing, unique_native_material_files
-from world.world_audio_step import WORLD_AUDIO_STEP_NAME, sealed_world_audio, tile_world_audio_row
+from world.world_audio_step import WORLD_AUDIO_STEP_NAME, sealed_world_audio, tile_world_audio_row, world_audio_ledger, world_audio_product_path
 from world.raw_map_step import read_tile_map_lock_record, require_tile_id, tile_map_path, tile_step_row, tile_unit_key
 from world.static_mesh_materials_step import STATIC_MESH_MATERIALS_STEP_NAME, sealed_static_mesh_materials, tile_static_mesh_materials_row
 from world.static_mesh_step import STATIC_MESH_STEP_NAME, sealed_static_meshes, tile_static_mesh_row
@@ -312,13 +312,25 @@ def sealed_tile_manifest_upstream(project_root, tile_id, lock_record):
             TERRAIN_MATERIAL_STEP_NAME: sealed_terrain_material(project_root, tile_id, lock_record)}
 
 
-def tile_manifest_unit_config(terrain_unit, sealed_upstream):
+def sealed_world_audio_product_sha256(project_root, tile_id):
+    ledger, unit_key = world_audio_ledger(project_root), tile_unit_key(tile_id)
+    receipt = ledger.sealed_receipt(unit_key)
+    if receipt is None:
+        return None
+    product_path = world_audio_product_path(ledger, unit_key).relative_to(ledger.lane_folder).as_posix()
+    product_sha256 = {output['path']: output['sha256'] for output in receipt['outputs']}.get(product_path)
+    if product_sha256 is None:
+        raise TileManifestStepError(f'sealed world audio receipt of {unit_key} lists no {product_path} output')
+    return product_sha256
+
+
+def tile_manifest_unit_config(terrain_unit, sealed_upstream, audio_product_sha256):
     fingerprints = {step: fingerprint for step, (fingerprint, _) in sealed_upstream.items()}
     return {'chunksFingerprint': terrain_unit.chunks_fingerprint, 'terrainFingerprint': terrain_unit.fingerprint,
             'meshesFingerprint': fingerprints[STATIC_MESH_STEP_NAME], 'bspFingerprint': fingerprints[BSP_STEP_NAME],
             'collisionFingerprint': fingerprints[COLLISION_STEP_NAME], 'moversFingerprint': fingerprints[MOVER_STEP_NAME],
             'bspVisibilityFingerprint': fingerprints[BSP_VISIBILITY_STEP_NAME], 'emittersFingerprint': fingerprints[MAP_EMITTER_STEP_NAME],
-            'audioFingerprint': fingerprints[WORLD_AUDIO_STEP_NAME],
+            'audioFingerprint': fingerprints[WORLD_AUDIO_STEP_NAME], 'audioProductSha256': audio_product_sha256,
             'lightingFingerprint': fingerprints[LIGHTING_STEP_NAME], 'minimapFingerprint': fingerprints[MINIMAP_STEP_NAME],
             'staticMeshMaterialsFingerprint': fingerprints[STATIC_MESH_MATERIALS_STEP_NAME],
             'terrainMaterialFingerprint': fingerprints[TERRAIN_MATERIAL_STEP_NAME]}
@@ -327,7 +339,7 @@ def tile_manifest_unit_config(terrain_unit, sealed_upstream):
 def tile_manifest_unit(project_root, tile_id, lock_record, terrain_unit):
     sealed_upstream = sealed_tile_manifest_upstream(project_root, tile_id, lock_record)
     ledger = tile_manifest_ledger(project_root)
-    config = tile_manifest_unit_config(terrain_unit, sealed_upstream)
+    config = tile_manifest_unit_config(terrain_unit, sealed_upstream, sealed_world_audio_product_sha256(project_root, tile_id))
     return TileManifestUnit(ledger, tile_unit_key(tile_id), ledger.unit_fingerprint([lock_record['eSha256']], config), config, sealed_upstream)
 
 

@@ -370,6 +370,42 @@ class ConvertTileCommandTests(SyntheticTileTestCase):
         self.assertEqual((collision_row['step'], collision_row['status'], collision_row['reason']),
                          ('collision', 'failed', f'decode-failed:ValueError:{failure}'))
 
+    def test_rederive_runs_a_current_unit_again_and_seals_it_while_a_plain_run_keeps_its_seal(self):
+        self.write_client(two_actors_sharing_one_mesh())
+        arguments = ['--client', str(self.client), '--map', TILE_ID, '--step', 'raw']
+        _, first_rows = self.run_command(arguments)
+        first_receipt = (self.step_folder / 'receipt.json').read_bytes()
+        with patch('world.raw_map_step.build_map', wraps=build_map) as plain_build:
+            self.assertEqual(self.run_command(arguments), (0, first_rows))
+        plain_build.assert_not_called()
+        self.assertEqual((self.step_folder / 'receipt.json').read_bytes(), first_receipt)
+        with patch('world.raw_map_step.build_map', wraps=build_map) as rederived_build:
+            exit_code, rederived_rows = self.run_command([*arguments, '--rederive'])
+        rederived_build.assert_called_once()
+        self.assertEqual((exit_code, rederived_rows), (0, first_rows))
+        receipt = self.read_receipt()
+        self.assertEqual(receipt['fingerprint'], json.loads(first_receipt)['fingerprint'])
+        self.assertTrue(raw_map_ledger(self.project_root).is_sealed(TILE_KEY, receipt['fingerprint']))
+
+    def test_rederive_needs_an_explicit_step_and_a_tile_id(self):
+        self.write_client(two_actors_sharing_one_mesh())
+        exit_code, errors = self.run_refused_command(['--client', str(self.client), '--map', TILE_ID, '--rederive'])
+        self.assertNotEqual(exit_code, 0)
+        self.assertIn('--step', errors)
+        exit_code, errors = self.run_refused_command(['--client', str(self.client), '--map', NON_TILE_MAP_NAME, '--step', 'raw', '--rederive'])
+        self.assertNotEqual(exit_code, 0)
+        self.assertIn('--rederive', errors)
+        self.assertFalse((self.project_root / 'artifacts/lane-store/world/work').exists())
+
+    def test_rederive_of_a_unit_without_a_seal_fails_without_running_the_step(self):
+        self.write_client(two_actors_sharing_one_mesh())
+        with patch('world.raw_map_step.build_map', wraps=build_map) as build:
+            exit_code, errors = self.run_refused_command(['--client', str(self.client), '--map', TILE_ID, '--step', 'raw', '--rederive'])
+        build.assert_not_called()
+        self.assertEqual(exit_code, 1)
+        self.assertIn('has no seal to remove', errors)
+        self.assertFalse(self.step_folder.exists())
+
     def test_the_command_refuses_a_map_argument_that_is_neither_a_tile_id_nor_a_census_map_naming_it(self):
         self.write_client(two_actors_sharing_one_mesh())
         exit_code, errors = self.run_refused_command(['--client', str(self.client), '--map', '../maps/20_21', '--step', 'raw'])

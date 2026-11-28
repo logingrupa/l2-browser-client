@@ -251,6 +251,17 @@ class RunTileManifestStepTests(unittest.TestCase):
         self.assertEqual(self.store_snapshot(), before)
         self.assertEqual(second_rows, first_rows)
 
+    def test_a_changed_audio_product_hash_derives_the_manifest_again_and_pins_the_new_hash(self):
+        rederived_audio_product_sha256 = fingerprint_of('rederived world audio product')
+        with self.sealed_terrain():
+            run_tile_manifest_step(self.project_root, REAL_TILE_ID, self.store_root)
+            [receipt_path] = self.project_root.rglob('manifest/receipt.json')
+            self.assertIsNone(json.loads(receipt_path.read_bytes())['config']['audioProductSha256'])
+            with patch.object(tile_manifest_step, 'sealed_world_audio_product_sha256', return_value=rederived_audio_product_sha256):
+                rows = run_tile_manifest_step(self.project_root, REAL_TILE_ID, self.store_root)
+        self.assertEqual([(row['step'], row['status']) for row in rows], [('manifest', 'pass')])
+        self.assertEqual(json.loads(receipt_path.read_bytes())['config']['audioProductSha256'], rederived_audio_product_sha256)
+
     def test_a_null_anchor_writes_no_tile_and_returns_only_a_manifest_gap_row(self):
         with self.sealed_terrain(anchor_location=None):
             rows = run_tile_manifest_step(self.project_root, REAL_TILE_ID, self.store_root)

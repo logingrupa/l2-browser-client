@@ -41,6 +41,8 @@ from world.world_audio_step import WORLD_AUDIO_STEP_NAME, world_audio_unit_confi
 CURRENT_WORLD_AUDIO_VERSION = 3
 CURRENT_UPSTREAM_FINGERPRINT = 'e' * 64
 OLDER_UPSTREAM_FINGERPRINT = 'f' * 64
+CURRENT_AUDIO_PRODUCT_SHA256 = 'c' * 64
+OLDER_AUDIO_PRODUCT_SHA256 = 'd' * 64
 OTHER_CONVERTER_SOURCES_SHA256 = 'b' * 64
 DISCOVERED_INPUT_PATH = 'system/Core.dll'
 UNIT_FINGERPRINT_STEP_UNITS = {TERRAIN_STEP_NAME: 'terrain_unit', STATIC_MESH_STEP_NAME: 'static_mesh_unit', COLLISION_STEP_NAME: 'collision_unit',
@@ -282,15 +284,29 @@ class MinimapAndTileManifestCurrentSealTests(CurrentSealTestCase):
         terrain = SimpleNamespace(chunks_fingerprint=CURRENT_UPSTREAM_FINGERPRINT, fingerprint=CURRENT_UPSTREAM_FINGERPRINT)
         current_upstream = {step: (CURRENT_UPSTREAM_FINGERPRINT, None) for step in UPSTREAM_SEALED_TILE_MANIFEST_STEPS}
         with patch.object(tile_step_current_seals, 'sealed_terrain_chunks', lambda *arguments: (terrain, [], None)), \
-                patch.object(tile_manifest_step, 'sealed_tile_manifest_upstream', lambda *arguments: current_upstream):
-            self.seal_step(TILE_MANIFEST_STEP_NAME, tile_manifest_unit_config(terrain, current_upstream))
+                patch.object(tile_manifest_step, 'sealed_tile_manifest_upstream', lambda *arguments: current_upstream), \
+                patch.object(tile_manifest_step, 'sealed_world_audio_product_sha256', lambda *arguments: CURRENT_AUDIO_PRODUCT_SHA256):
+            self.seal_step(TILE_MANIFEST_STEP_NAME, tile_manifest_unit_config(terrain, current_upstream, CURRENT_AUDIO_PRODUCT_SHA256))
             states = [(self.seal_state(TILE_MANIFEST_STEP_NAME).state, CURRENT_SEAL_STATE)]
             for step in UPSTREAM_SEALED_TILE_MANIFEST_STEPS:
-                self.seal_step(TILE_MANIFEST_STEP_NAME, tile_manifest_unit_config(terrain, {**current_upstream, step: (OLDER_UPSTREAM_FINGERPRINT, None)}))
+                self.seal_step(TILE_MANIFEST_STEP_NAME, tile_manifest_unit_config(terrain, {**current_upstream, step: (OLDER_UPSTREAM_FINGERPRINT, None)},
+                                                                                  CURRENT_AUDIO_PRODUCT_SHA256))
                 states.append((self.seal_state(TILE_MANIFEST_STEP_NAME).state, STALE_SEAL_STATE))
         for pending_error in (TerrainChunkStepError('terrain is not sealed'), ChunkPlanStepError('chunk plan is not sealed')):
             with patch.object(tile_step_current_seals, 'sealed_terrain_chunks', raising(pending_error)):
                 states.append((self.seal_state(TILE_MANIFEST_STEP_NAME).state, PENDING_SEAL_STATE))
+        self.assert_seal_states(TILE_MANIFEST_STEP_NAME, states)
+
+    def test_a_tile_manifest_receipt_is_stale_when_a_rederived_audio_unit_changes_its_product_hash_under_the_same_fingerprint(self):
+        terrain = SimpleNamespace(chunks_fingerprint=CURRENT_UPSTREAM_FINGERPRINT, fingerprint=CURRENT_UPSTREAM_FINGERPRINT)
+        current_upstream = {step: (CURRENT_UPSTREAM_FINGERPRINT, None) for step in UPSTREAM_SEALED_TILE_MANIFEST_STEPS}
+        states = []
+        with patch.object(tile_step_current_seals, 'sealed_terrain_chunks', lambda *arguments: (terrain, [], None)), \
+                patch.object(tile_manifest_step, 'sealed_tile_manifest_upstream', lambda *arguments: current_upstream):
+            self.seal_step(TILE_MANIFEST_STEP_NAME, tile_manifest_unit_config(terrain, current_upstream, OLDER_AUDIO_PRODUCT_SHA256))
+            for audio_product_sha256, expected_state in ((OLDER_AUDIO_PRODUCT_SHA256, CURRENT_SEAL_STATE), (CURRENT_AUDIO_PRODUCT_SHA256, STALE_SEAL_STATE)):
+                with patch.object(tile_manifest_step, 'sealed_world_audio_product_sha256', lambda *arguments: audio_product_sha256):
+                    states.append((self.seal_state(TILE_MANIFEST_STEP_NAME).state, expected_state))
         self.assert_seal_states(TILE_MANIFEST_STEP_NAME, states)
 
 

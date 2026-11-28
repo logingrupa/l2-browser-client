@@ -15,8 +15,9 @@ from native_store.store_paths import REPOSITORY_ROOT, lane_work_root, require_co
 from native_store.unit_ledger import BATCH_MINIMUM_FREE_BYTES, require_batch_preflight, run_at_below_normal_priority
 from reference_client_guard import require_reference_client
 from world.eligible_tile_selection import failed_step_row, locked_tile_source_identity, own_step_row, seal_derived_step_row, unit_step_evidence
-from world.raw_map_step import RAW_STEP_NAME, TILE_ID_PATTERN
+from world.raw_map_step import RAW_STEP_NAME, TILE_ID_PATTERN, tile_unit_key
 from world.world_lane_names import WORLD_LANE_NAME
+from world.tile_step_current_seals import TILE_STEP_SEAL_CHECKS
 from world.tile_step_registry import DEFAULT_TILE_STORE_OUTPUT, TILE_STEP_NAMES, run_tile_step
 
 FAILED_ROW_STATUS = 'failed'
@@ -46,17 +47,23 @@ def main(argv=None):
     parser.add_argument('--step', choices=sorted(TILE_STEP_NAMES), required=True)
     parser.add_argument('--output', type=Path, default=DEFAULT_TILE_STORE_OUTPUT,
                         help='world lane store for --step manifest; a relative path is taken from the repository root')
+    parser.add_argument('--rederive', action='store_true',
+                        help='remove the seal of this tile unit for --step before it runs, so a current unit is derived again')
     arguments = parser.parse_args(argv)
     if arguments.step != RAW_STEP_NAME and not TILE_ID_PATTERN.fullmatch(arguments.map):
         parser.error(f'--step {arguments.step} converts tile maps only and needs a tile id XX_YY; '
                      f'a non-tile census map runs --step {RAW_STEP_NAME} alone: {arguments.map!r}')
+    if arguments.rederive and not TILE_ID_PATTERN.fullmatch(arguments.map):
+        parser.error(f'--rederive removes the seal of one tile unit and needs a tile id XX_YY: {arguments.map!r}')
     try:
         require_reference_client(arguments.client)
         require_batch_preflight(REPOSITORY_ROOT, WORLD_LANE_NAME, BATCH_MINIMUM_FREE_BYTES)
         run_at_below_normal_priority()
         with lane_batch_lock(lane_work_root(REPOSITORY_ROOT, WORLD_LANE_NAME)), lane_coverage_refreshed_at_exit(REPOSITORY_ROOT, WORLD_LANE_NAME):
             store_root = require_converter_output(REPOSITORY_ROOT, REPOSITORY_ROOT / arguments.output)
-            row = converted_step_row(REPOSITORY_ROOT, arguments.step, arguments.client, arguments.map, store_root)
+            if arguments.rederive:
+                TILE_STEP_SEAL_CHECKS[arguments.step].step_ledger(REPOSITORY_ROOT).unseal(tile_unit_key(arguments.map))
+            row =converted_step_row(REPOSITORY_ROOT, arguments.step, arguments.client, arguments.map, store_root)
             record_tile_step_gap_row(REPOSITORY_ROOT, row)
     except (OSError, ValueError, LaneInUseError) as error:
         print(f'Tile conversion failed: {error}', file=sys.stderr)

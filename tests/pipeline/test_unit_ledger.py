@@ -288,6 +288,41 @@ class UnitLedgerLifecycleTests(unittest.TestCase):
         self.assertEqual(sorted(path.name for path in step_directory.iterdir()), ['.running.json', 'owner.json'])
         self.assertFalse(ledger.is_sealed('tile:20_21', fingerprint))
 
+    def test_unseal_removes_only_the_seal_so_the_same_fingerprint_begins_and_seals_again(self):
+        ledger = self.ledger()
+        fingerprint, step_directory = self.sealed_unit(ledger)
+        self.assertIsNotNone(ledger.sealed_receipt('tile:20_21'))
+        self.assertEqual(ledger.unseal('tile:20_21'), step_directory / 'complete.json')
+        self.assertEqual(sorted(path.name for path in step_directory.iterdir()), ['owner.json', 'receipt.json'])
+        self.assertIsNone(ledger.sealed_receipt('tile:20_21'))
+        self.assertFalse(ledger.is_sealed('tile:20_21', fingerprint))
+        self.assertEqual(ledger.begin('tile:20_21', fingerprint), step_directory)
+        self.assertEqual(sorted(path.name for path in step_directory.iterdir()), ['.running.json', 'owner.json'])
+        ledger.seal('tile:20_21', fingerprint, self.caller_receipt([self.write_lane_output('l2/tiles/tile.json', b'{"tile":"20_21"}\n')]))
+        self.assertTrue(ledger.is_sealed('tile:20_21', fingerprint))
+
+    def test_unseal_refuses_a_key_outside_the_ledger_and_a_unit_without_a_seal(self):
+        ledger = self.ledger()
+        self.sealed_unit(ledger)
+        before = snapshot_tree(self.lane_folder)
+        for unit_key in ('tile:../x', '../tile__20_21', 'tile:a/b', 'tile:..'):
+            with self.subTest(unit_key=unit_key), self.assertRaises(UnitLedgerError):
+                ledger.unseal(unit_key)
+        with self.assertRaisesRegex(UnitLedgerError, 'has no seal to remove'):
+            ledger.unseal('tile:20_22')
+        with self.assertRaisesRegex(UnitLedgerError, 'has no seal to remove'):
+            self.ledger(step='terrain').unseal('tile:20_21')
+        self.assertEqual(snapshot_tree(self.lane_folder), before)
+
+    def test_a_pipeline_test_run_refuses_to_unseal_a_unit_in_the_real_lane_stores(self):
+        ledger = self.ledger()
+        self.sealed_unit(ledger)
+        with patch.dict(os.environ, {PIPELINE_TEST_RUN_ENVIRONMENT_VARIABLE: '1'}), \
+                patch.object(store_paths, 'REAL_LANE_STORES_FOLDER', self.project / 'artifacts' / 'lane-store'), \
+                self.assertRaisesRegex(RealLaneStoreWriteRefusedError, 'may not write the real lane stores'):
+            ledger.unseal('tile:20_21')
+        self.assertIsNotNone(ledger.sealed_receipt('tile:20_21'))
+
     def test_an_edited_receipt_or_a_changed_output_makes_is_sealed_raise(self):
         ledger = self.ledger()
         fingerprint, step_directory = self.sealed_unit(ledger)

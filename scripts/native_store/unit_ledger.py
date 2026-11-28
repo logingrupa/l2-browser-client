@@ -312,6 +312,13 @@ class UnitLedger:
             receipts.append(self.sealed_receipt(unit_key))
         return receipts
 
+    def unseal(self, unit_key):
+        seal_path = require_lane_write_outside_real_lane_stores(self.unit_step_directory(unit_key)) / SEAL_RECORD_NAME
+        if not seal_path.is_file():
+            raise UnitLedgerError(f'unit {unit_key} step {self.step} has no seal to remove: {seal_path}')
+        seal_path.unlink()
+        return seal_path
+
     def begin(self, unit_key, fingerprint):
         require_sha256(fingerprint, 'unit fingerprint')
         if self.is_sealed(unit_key, fingerprint):

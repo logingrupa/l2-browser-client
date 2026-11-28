@@ -28,7 +28,7 @@ from world.placement_audio_inventory import inventory_placement_audio, placement
 from world.raw_map_step import PRODUCTS_FOLDER_NAME, RAW_MAP_STEP_ALGORITHM_VERSION, RAW_STEP_NAME, raw_map_recipe, read_tile_map_lock_record, tile_unit_key
 from world.world_lane_names import WORLD_LANE_NAME
 import world.tile_music as tile_music
-from world.tile_manifest_step import tile_resources
+from world.tile_manifest_step import sealed_world_audio_product_sha256, tile_resources
 from world.tile_step_gap_rows import TileStepGapRows
 from world.world_audio_step import (CORE_LIBRARY_PATH, PLACEMENT_AUDIO_KIND, WORLD_AUDIO_STEP_ALGORITHM_VERSION, WORLD_AUDIO_STEP_NAME, TileSounds,
                                     core_library_radius, placement_audio_bundle, run_world_audio_step, sealed_world_audio)
@@ -306,6 +306,13 @@ class WorldAudioRerunTests(unittest.TestCase):
         self.assertEqual([manifest['kind'] for manifest in product['manifests']], ['native-map-music'])
         row, product, conversions = self.run_audio_step(PINNED_ENCODER_PATH)
         self.assertEqual((row['status'], conversions), ('pass', 0))
+
+    def test_the_sealed_product_hash_is_the_receipt_sha256_of_the_world_audio_product(self):
+        self.assertIsNone(sealed_world_audio_product_sha256(self.project_root, RERUN_TILE_ID))
+        self.run_audio_step(PINNED_ENCODER_PATH)
+        ledger, unit_key = world_audio_step.world_audio_ledger(self.project_root), tile_unit_key(RERUN_TILE_ID)
+        product_bytes = world_audio_step.world_audio_product_path(ledger, unit_key).read_bytes()
+        self.assertEqual(sealed_world_audio_product_sha256(self.project_root, RERUN_TILE_ID), hashlib.sha256(product_bytes).hexdigest())
 
     def test_a_sound_converter_that_refuses_to_start_fails_the_step_instead_of_sealing_a_gap(self):
         gaps = TileStepGapRows(TILE_ID, WORLD_AUDIO_STEP_NAME, SOURCE_IDENTITY, EVIDENCE)
