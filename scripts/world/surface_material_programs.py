@@ -1,6 +1,5 @@
 from pathlib import Path
 import subprocess
-import tempfile
 from typing import NamedTuple
 
 from native_assets import UMODEL, Converter
@@ -15,8 +14,8 @@ from native_store.store_paths import StorePathError, lane_store_root, lane_work_
 from world.class_default_reads import kept_material_class_defaults
 from world.map_sources import MapSources
 from world.raw_map_step import tile_step_row
-from world.material_texture_images import (material_texture_image_pins, material_texture_png_with_native_levels, reviewed_texture_nodes,
-                                           stored_material_texture_images, write_material_texture_images)
+from world.material_texture_images import (converted_material_texture_png, material_texture_image_pins, material_texture_png_with_native_levels,
+                                           reviewed_texture_nodes, write_material_texture_images)
 from world.error_detail import conversion_failure_reason
 from world.static_mesh_converter_folder import STATIC_MESH_CONVERTER_FOLDER
 from world.world_lane_names import WORLD_LANE_NAME
@@ -76,19 +75,14 @@ def program_root_is_ported(program):
     return root_program_node(program)['status'] != UNPORTED_NODE_STATUS
 
 
-def material_texture_pngs(package, graph, converter, store_root):
-    stored_images = stored_material_texture_images(store_root)
+def material_texture_pngs(package, graph, converter):
     pngs_by_node, gap_reasons = {}, []
     for node in reviewed_texture_nodes(graph):
-        png = stored_images.stored_png(node['object'])
-        if png is None:
-            try:
-                with tempfile.TemporaryDirectory(dir=converter.output) as work:
-                    png, _, _ = converter.texture(Path(work), node['object'])
-            except MATERIAL_CONVERSION_ERRORS as error:
-                gap_reasons.append(conversion_failure_reason(error))
-                continue
-            stored_images.remember(node['object'], png)
+        try:
+            png = converted_material_texture_png(converter, node['object'])
+        except MATERIAL_CONVERSION_ERRORS as error:
+            gap_reasons.append(conversion_failure_reason(error))
+            continue
         texture_export = package.exports[node['exportIndex'] - 1]
         pngs_by_node[node['object']], level_gap_reason = material_texture_png_with_native_levels(
             png, lambda: texture_source_or_unsupported(package, texture_export))
@@ -101,7 +95,7 @@ def material_program_outcome(identity, map_sources, converter, class_work_root, 
     try:
         package, item = resolve_material_export(map_sources, identity)
         graph = read_material_graph(package, item)
-        pngs_by_node, texture_gap_reasons = material_texture_pngs(package, graph, converter, store_root)
+        pngs_by_node, texture_gap_reasons = material_texture_pngs(package, graph, converter)
         program = derive_material_program(graph, kept_material_class_defaults(graph, class_work_root, class_scripts),
                                           texture_images=material_texture_image_pins(pngs_by_node))
         program_record, program_files = write_material_program_record(store_root, graph, program)

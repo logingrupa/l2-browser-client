@@ -33,7 +33,7 @@ from world.tile_census_validation import GAP_STATUS
 from world.tile_step_gap_rows import FAILED_STATUS
 from world.tile_chunk_plan import read_locked_map_package, sealed_chunk_plan
 
-BSP_STEP_ALGORITHM_VERSION = 10
+BSP_STEP_ALGORITHM_VERSION = 11
 BSP_STEP_NAME = 'bsp'
 BSP_CHUNKS_PRODUCT_NAME = 'bsp-chunks.json'
 CHUNK_BSP_FOLDER = 'native-tile-chunk-bsp'

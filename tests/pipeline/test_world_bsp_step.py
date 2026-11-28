@@ -238,7 +238,7 @@ class BspManifestTests(unittest.TestCase):
         self.assertEqual((manifest['bsp'], row['status'], row['reason']), (None, 'gap', 'bsp-chunk-without-nodes'))
 
     def test_the_step_version_is_pinned(self):
-        self.assertEqual(BSP_STEP_ALGORITHM_VERSION, 10)
+        self.assertEqual(BSP_STEP_ALGORITHM_VERSION, 11)
 
 
 def material_file(relative, payload):

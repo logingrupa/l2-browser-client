@@ -21,7 +21,7 @@ from world.surface_material_programs import WorldMaterialSources, material_packa
 
 ACTORS_LANE_NAME = 'actors'
 MATERIAL_PROGRAMS_STEP = 'material-programs'
-MATERIAL_PROGRAMS_ALGORITHM_VERSION = 1
+MATERIAL_PROGRAMS_ALGORITHM_VERSION = 2
 MATERIAL_PROGRAMS_BATCH_NAME = 'material-programs'
 MATERIAL_PROGRAMS_SLICE = 'materialPrograms'
 MAXIMUM_MATERIAL_PROGRAM_RECORDS = 16_384

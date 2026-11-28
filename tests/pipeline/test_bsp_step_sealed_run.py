@@ -11,6 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from material_graph_fixture import build_synthetic_material_package
 from native_store.native_material_program_pins import NATIVE_MATERIAL_PROGRAM_EXTRAS_FIELD
 from native_store.store_paths import lane_store_root
+from support.converted_texture_pngs import start_without_converted_texture_pngs
 from support.mapping_size_class_defaults import use_synthetic_mapping_class_defaults
 from support.synthetic_bsp_step_run import CHUNK_ID, SOURCE_IDENTITY, TILE_ID, TILE_UNIT_KEY, read_one_synthetic_bsp_node_instead_of_a_map, start_patch
 from support.synthetic_map_sources import SyntheticMapSources
@@ -38,6 +39,7 @@ class SizedMaterialBspStepTests(unittest.TestCase):
                                     material_texture=lambda work, identity: (synthetic_png_bytes(), {}, identity, []))
         start_patch(self, surface_material_programs, 'kept_material_class_defaults', mock.Mock(return_value=SYNTHETIC_CLASS_DEFAULTS))
         use_synthetic_mapping_class_defaults(self)
+        start_without_converted_texture_pngs(self)
         read_one_synthetic_bsp_node_instead_of_a_map(self, self.project_root, SIZED_SHADER, map_sources, converter)
         self.row = run_bsp_step(self.project_root, self.project_root / 'client', TILE_ID)
         self.ledger = bsp_ledger(self.project_root)

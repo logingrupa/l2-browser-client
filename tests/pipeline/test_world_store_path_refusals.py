@@ -9,6 +9,7 @@ sys.path.insert(0, str(ROOT / 'scripts'))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from material_graph_fixture import build_synthetic_material_package
 from native_store.store_paths import ConverterOutputRefusedError, StorePathError
+from support.converted_texture_pngs import start_without_converted_texture_pngs
 from support.mapping_size_class_defaults import use_synthetic_mapping_class_defaults
 from support.synthetic_bsp_step_run import SOURCE_IDENTITY, TILE_ID, TILE_UNIT_KEY, read_one_synthetic_bsp_node_instead_of_a_map, start_patch
 from support.synthetic_map_sources import SyntheticMapSources
@@ -42,6 +43,7 @@ class SurfaceMaterialStorePathRefusalTests(unittest.TestCase):
         start_patch(self, surface_material_programs, 'kept_material_class_defaults', mock.Mock(return_value=SYNTHETIC_CLASS_DEFAULTS))
         use_synthetic_mapping_class_defaults(self)
         use_synthetic_textures_without_a_native_body(self)
+        start_without_converted_texture_pngs(self)
 
     def read_one_synthetic_bsp_node_instead_of_a_map(self, project_root):
         read_one_synthetic_bsp_node_instead_of_a_map(self, project_root, TEXTURED_MATERIAL, self.map_sources, self.converter)

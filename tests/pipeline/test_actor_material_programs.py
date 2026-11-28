@@ -21,12 +21,13 @@ from native_store.catalog_writer import merge_catalog_slice, pinned_file_referen
 from native_store.verified_file_writes import CatalogWriteError
 from native_store.store_paths import lane_store_root, lane_work_root
 from native_store.unit_ledger import UnitLedger
+from support.converted_texture_pngs import start_without_converted_texture_pngs
 from support.synthetic_texture_sources import use_synthetic_textures_without_a_native_body
 from synthetic_class_scripts import scratch_work_root
 from test_material_graph import SYNTHETIC_CLASS_DEFAULTS
 from test_material_program_images import synthetic_png_bytes
 from test_static_mesh_materials_step import MISSING_MATERIAL, TEXTURED_MATERIAL, TEXTURED_MATERIAL_TEXTURE, UNPORTED_MATERIAL, synthetic_map_sources
-from world import material_texture_images, surface_material_programs
+from world import surface_material_programs
 from world.surface_material_programs import MaterialProgramOutcome, WorldMaterialSources
 
 CONVERTER_SHA256 = 'c' * 64
@@ -60,8 +61,7 @@ class ActorMaterialProgramTests(unittest.TestCase):
 
         self.converter = SimpleNamespace(output=scratch_work_root(self, 'actor-material-programs-converter-'), texture=texture)
         self.sources = WorldMaterialSources(synthetic_map_sources(), self.converter, lane_work_root(self.project_root, 'actors'), None, self.store_root)
-        material_texture_images.stored_texture_images_by_store_root.clear()
-        self.addCleanup(material_texture_images.stored_texture_images_by_store_root.clear)
+        start_without_converted_texture_pngs(self)
         self.preflights = []
         for active in (patch.object(actor_material_programs, 'actor_material_sources', return_value=self.sources),
                        patch.object(actor_material_programs, 'implementation_hash', return_value=CONVERTER_SHA256),

@@ -17,7 +17,7 @@ from world.surface_material_programs import (material_outcome_gap_rows, material
 from world.world_lane_names import WORLD_LANE_NAME
 from world.tile_census_validation import GAP_STATUS
 
-STATIC_MESH_MATERIALS_STEP_ALGORITHM_VERSION = 1
+STATIC_MESH_MATERIALS_STEP_ALGORITHM_VERSION = 2
 STATIC_MESH_MATERIALS_STEP_NAME = 'static-mesh-materials'
 STATIC_MESH_MATERIALS_PRODUCT_NAME = 'static-mesh-materials.json'
 SOURCE_REFERENCE_EXTRAS_FIELD = 'nativeSourceReference'

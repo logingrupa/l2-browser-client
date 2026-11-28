@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 sys.path.insert(0, str(Path(__file__).parent))
 from material_graph_fixture import build_synthetic_material_package
+from support.converted_texture_pngs import start_without_converted_texture_pngs
 from support.mapping_size_class_defaults import use_synthetic_mapping_class_defaults
 from support.synthetic_map_sources import SyntheticMapSources
 from synthetic_class_scripts import scratch_work_root
@@ -43,6 +44,7 @@ class SurfaceMaterialTests(unittest.TestCase):
         converter = SimpleNamespace(output=scratch_work_root(self, 'bsp-material-'), texture=texture, material_texture=bake_material_texture)
         store_root = scratch_work_root(self, 'bsp-store-') / 'l2'
         use_synthetic_mapping_class_defaults(self)
+        start_without_converted_texture_pngs(self)
         with patch.object(surface_material_programs, 'kept_material_class_defaults', return_value=SYNTHETIC_CLASS_DEFAULTS):
             outcome = convert_surface_material(TEXTURED_MATERIAL, map_sources, converter, store_root, None, store_root)
         program_path = store_root / outcome.material.program['directory'] / 'program.json'

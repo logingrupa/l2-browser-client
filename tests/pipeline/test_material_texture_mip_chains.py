@@ -20,9 +20,10 @@ from native_store.store_paths import lane_store_root
 from synthetic_class_scripts import scratch_work_root
 from test_material_graph import SYNTHETIC_CLASS_DEFAULTS
 from test_material_program_images import TEXTURE_NODE, synthetic_png_bytes, textured_graph
-from world import material_texture_images, surface_material_programs
+from world import surface_material_programs
 from world.material_texture_images import MaterialTexturePng, material_texture_image_pins, write_material_texture_images
 from world.surface_material_programs import material_texture_pngs
+from support.converted_texture_pngs import start_without_converted_texture_pngs
 
 NATIVE_MIP_CHAIN_FIXTURES_PATH = ROOT / 'tests' / 'fixtures' / 'material-textures' / 'native-mip-chains.json'
 STAGED_WHITE_CHIP_MIP0_SHA256 = '1eee1acaf47c'
@@ -125,33 +126,29 @@ class MaterialTextureMipChainPinTests(unittest.TestCase):
 
 class LibraryMaterialTexturePngTests(unittest.TestCase):
     def test_a_library_texture_carries_the_original_levels_of_its_own_export(self):
-        material_texture_images.stored_texture_images_by_store_root.clear()
-        self.addCleanup(material_texture_images.stored_texture_images_by_store_root.clear)
+        start_without_converted_texture_pngs(self)
         texture = native_mip_chain_fixtures()['l2_skies.FlareSet.Sun01']
         graph = {'nodes': [{'object': texture['object'], 'classObject': 'Engine.Texture', 'status': 'reviewed', 'exportIndex': 2}]}
         package = SimpleNamespace(exports=[{'object': 'l2_skies.FlareSet.Flare01'}, {'object': texture['object']}])
         converter = SimpleNamespace(output=scratch_work_root(self, 'library-texture-converter-'),
                                     texture=lambda work, reference: (synthetic_png_bytes(), {}, reference))
-        store_root = scratch_work_root(self, 'library-texture-store-') / 'l2'
         sources_by_export = {texture['object']: texture_source_of_fixture(texture)}
         with patch.object(surface_material_programs, 'texture_source_or_unsupported', side_effect=lambda _, item: sources_by_export[item['object']]):
-            pngs_by_node, gap_reasons = material_texture_pngs(package, graph, converter, store_root)
+            pngs_by_node, gap_reasons = material_texture_pngs(package, graph, converter)
         chain = pngs_by_node[texture['object']].native_mip_chain
         self.assertEqual(gap_reasons, [])
         self.assertEqual(chain.format_name, 'DXT3')
         self.assertEqual([level.payload for level in chain.levels], [fixture_level_payload(level) for level in texture['mips']])
 
     def library_texture_pngs_with_source(self, read_source):
-        material_texture_images.stored_texture_images_by_store_root.clear()
-        self.addCleanup(material_texture_images.stored_texture_images_by_store_root.clear)
+        start_without_converted_texture_pngs(self)
         texture_object = 'Synthetic_T.Wall'
         graph = {'nodes': [{'object': texture_object, 'classObject': 'Engine.Texture', 'status': 'reviewed', 'exportIndex': 1}]}
         package = SimpleNamespace(exports=[{'object': texture_object}])
         converter = SimpleNamespace(output=scratch_work_root(self, 'library-texture-converter-'),
                                     texture=lambda work, reference: (synthetic_png_bytes(), {}, reference))
-        store_root = scratch_work_root(self, 'library-texture-store-') / 'l2'
         with patch.object(surface_material_programs, 'texture_source_or_unsupported', side_effect=read_source):
-            pngs_by_node, gap_reasons = material_texture_pngs(package, graph, converter, store_root)
+            pngs_by_node, gap_reasons = material_texture_pngs(package, graph, converter)
         return pngs_by_node[texture_object], gap_reasons
 
     def test_a_refused_level_retention_keeps_the_png_without_levels_and_names_the_texture_gap(self):
