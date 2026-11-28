@@ -1,16 +1,15 @@
 import json
 from pathlib import Path
-import re
 import tempfile
 
 from native_assets import UMODEL_SHA256, implementation_hash
+from native_assets_lib.sha256_identity import SHA256_HEX_PATTERN
 from native_store.canonical_json import canonical_json_bytes
 from native_store.verified_file_writes import CatalogWriteError, immutable_write, sha256_hex
 
 MATERIAL_TEXTURE_PNG_CACHE_FOLDER = 'material-texture-png-cache'
 CACHE_RECORDS_FOLDER = 'records'
 CACHED_PNGS_FOLDER = 'pngs'
-SHA256_HEX_PATTERN = re.compile('[0-9a-f]{64}')
 
 
 class MaterialTexturePngCacheError(Exception):
