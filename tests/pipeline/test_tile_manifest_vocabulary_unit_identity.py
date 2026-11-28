@@ -34,7 +34,7 @@ def write_vocabulary_root(test_case, list_version_offset):
 
 def manifest_unit_config():
     terrain_unit = TerrainUnit(None, 'tile:20_21', 'a' * 64, {}, [], 'b' * 64, {}, None, None)
-    return tile_manifest_unit_config(terrain_unit, {step: (f'{step}-fingerprint', None) for step in MANIFEST_UPSTREAM_STEPS})
+    return tile_manifest_unit_config(terrain_unit, {step: (f'{step}-fingerprint', None) for step in MANIFEST_UPSTREAM_STEPS}, 'c' * 64)
 
 
 def mover_config():

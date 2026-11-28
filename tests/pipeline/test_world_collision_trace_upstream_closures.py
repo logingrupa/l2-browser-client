@@ -14,9 +14,9 @@ from world.world_lane_names import WORLD_LANE_NAME
 COLLISION_TRACE_ONLY_MODULES = ('world/static_mesh_collision_tree.py', 'world/collision_trace_sources.py', 'world/collision_trace_payload_groups.py')
 PINNED_UPSTREAM_CONVERTER_SOURCES_SHA256 = {
     'meshes': '07155eb8a2999f23266178d986628c8c7e8ead893f0d62decf6abfff3499c9e8',
-    'static-mesh-materials': '6ed08feb642060c4a0dccf5f8dc79694b54c8e0faaeb3497d5b8748ee10c0103',
+    'static-mesh-materials': 'e821619f13ede18e5e12ef3475aaba40f5c49644dd979d8e9e6ce483158b35f4',
     'movers': '331a5d31a1e3f372df51002ae709855920da3dd1d3c25bd213505b16ab94af29',
-    'bsp-visibility': '471ea1716c2e24ff868715118d38ac2a8685b517a43950b3b26dc2902e9bc0ae',
+    'bsp-visibility': '5b59f65897631b7193950515326291a99cf4e6bf5952f6dced9caece2da455dd',
 }
 MOVER_COLLISION_RULES_SHA256_AT_B2C9C968 = 'a8f2ef5d1ad6d1f59e72fbf98f9b1267f961359555f5862bb99181d37219c334'
 REFERENCE_TILE_ID = '20_20'
