@@ -15,7 +15,6 @@ from native_catalog.ue2 import FormatError
 from native_store.catalog_writer import pinned_file_references
 from native_store.gap_rows import load_gap_reason_patterns, validate_gap_row
 from native_store.store_paths import lane_store_root, lane_work_root
-from support.converted_texture_pngs import start_without_converted_texture_pngs
 from support.synthetic_texture_sources import use_synthetic_textures_without_a_native_body
 from synthetic_class_scripts import scratch_work_root
 from test_material_graph import SYNTHETIC_CLASS_DEFAULTS
@@ -84,7 +83,6 @@ class TerrainLayerProgramTests(unittest.TestCase):
 
         converter = SimpleNamespace(output=scratch_work_root(self, 'terrain-material-converter-'), texture=texture)
         self.sources = WorldMaterialSources(synthetic_map_sources(), converter, lane_work_root(self.project_root, 'world'), None, self.store_root)
-        start_without_converted_texture_pngs(self)
 
     def run_step(self, chunk_layers, groups):
         chunks = [{'chunkId': f'chunk-0-{index}', 'layers': layers} for index, layers in enumerate(chunk_layers)]
@@ -137,7 +135,7 @@ class TerrainLayerProgramTests(unittest.TestCase):
         self.assertEqual((product['layerCount'], product['convertedLayerCount']), (2, 2))
         self.assertEqual((row['step'], row['status']), (TERRAIN_MATERIAL_STEP_NAME, 'pass'))
         self.assertEqual(sorted(self.converted_textures), sorted([TEXTURE, ALPHA_MAP]))
-        self.assertEqual(TERRAIN_MATERIAL_STEP_ALGORITHM_VERSION, 3)
+        self.assertEqual(TERRAIN_MATERIAL_STEP_ALGORITHM_VERSION, 2)
 
     def test_the_quad_layer_bits_resources_hold_one_little_endian_uint16_per_quad_with_bit_i_for_authored_layer_i(self):
         layers = [layer_summary(0, TEXTURE, ALPHA_MAP), layer_summary(2, ALPHA_MAP, TEXTURE)]

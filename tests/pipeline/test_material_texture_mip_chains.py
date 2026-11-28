@@ -23,9 +23,9 @@ from test_material_program_images import TEXTURE_NODE, synthetic_png_bytes, text
 from world import surface_material_programs
 from world.material_texture_images import MaterialTexturePng, material_texture_image_pins, write_material_texture_images
 from world.surface_material_programs import material_texture_pngs
-from support.converted_texture_pngs import start_without_converted_texture_pngs
 
 NATIVE_MIP_CHAIN_FIXTURES_PATH = ROOT / 'tests' / 'fixtures' / 'material-textures' / 'native-mip-chains.json'
+LIBRARY_PACKAGE_SHA256 = 'f' * 64
 STAGED_WHITE_CHIP_MIP0_SHA256 = '1eee1acaf47c'
 
 
@@ -126,10 +126,9 @@ class MaterialTextureMipChainPinTests(unittest.TestCase):
 
 class LibraryMaterialTexturePngTests(unittest.TestCase):
     def test_a_library_texture_carries_the_original_levels_of_its_own_export(self):
-        start_without_converted_texture_pngs(self)
         texture = native_mip_chain_fixtures()['l2_skies.FlareSet.Sun01']
         graph = {'nodes': [{'object': texture['object'], 'classObject': 'Engine.Texture', 'status': 'reviewed', 'exportIndex': 2}]}
-        package = SimpleNamespace(exports=[{'object': 'l2_skies.FlareSet.Flare01'}, {'object': texture['object']}])
+        package = SimpleNamespace(exports=[{'object': 'l2_skies.FlareSet.Flare01'}, {'object': texture['object']}], source_hash=LIBRARY_PACKAGE_SHA256)
         converter = SimpleNamespace(output=scratch_work_root(self, 'library-texture-converter-'),
                                     texture=lambda work, reference: (synthetic_png_bytes(), {}, reference))
         sources_by_export = {texture['object']: texture_source_of_fixture(texture)}
@@ -141,10 +140,9 @@ class LibraryMaterialTexturePngTests(unittest.TestCase):
         self.assertEqual([level.payload for level in chain.levels], [fixture_level_payload(level) for level in texture['mips']])
 
     def library_texture_pngs_with_source(self, read_source):
-        start_without_converted_texture_pngs(self)
         texture_object = 'Synthetic_T.Wall'
         graph = {'nodes': [{'object': texture_object, 'classObject': 'Engine.Texture', 'status': 'reviewed', 'exportIndex': 1}]}
-        package = SimpleNamespace(exports=[{'object': texture_object}])
+        package = SimpleNamespace(exports=[{'object': texture_object}], source_hash=LIBRARY_PACKAGE_SHA256)
         converter = SimpleNamespace(output=scratch_work_root(self, 'library-texture-converter-'),
                                     texture=lambda work, reference: (synthetic_png_bytes(), {}, reference))
         with patch.object(surface_material_programs, 'texture_source_or_unsupported', side_effect=read_source):

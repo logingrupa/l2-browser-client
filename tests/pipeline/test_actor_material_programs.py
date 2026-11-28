@@ -21,7 +21,6 @@ from native_store.catalog_writer import merge_catalog_slice, pinned_file_referen
 from native_store.verified_file_writes import CatalogWriteError
 from native_store.store_paths import lane_store_root, lane_work_root
 from native_store.unit_ledger import UnitLedger
-from support.converted_texture_pngs import start_without_converted_texture_pngs
 from support.synthetic_texture_sources import use_synthetic_textures_without_a_native_body
 from synthetic_class_scripts import scratch_work_root
 from test_material_graph import SYNTHETIC_CLASS_DEFAULTS
@@ -61,7 +60,6 @@ class ActorMaterialProgramTests(unittest.TestCase):
 
         self.converter = SimpleNamespace(output=scratch_work_root(self, 'actor-material-programs-converter-'), texture=texture)
         self.sources = WorldMaterialSources(synthetic_map_sources(), self.converter, lane_work_root(self.project_root, 'actors'), None, self.store_root)
-        start_without_converted_texture_pngs(self)
         self.preflights = []
         for active in (patch.object(actor_material_programs, 'actor_material_sources', return_value=self.sources),
                        patch.object(actor_material_programs, 'implementation_hash', return_value=CONVERTER_SHA256),
@@ -187,7 +185,7 @@ class ActorMaterialProgramTests(unittest.TestCase):
 
     def test_a_listing_with_an_unported_root_and_no_reason_is_refused(self):
         with self.assertRaisesRegex(ActorMaterialProgramError, 'unported root and no gap reason'):
-            material_program_listing(UNPORTED_MATERIAL, MaterialProgramOutcome(None, None, [], []))
+            material_program_listing(UNPORTED_MATERIAL, MaterialProgramOutcome(None, None, [], [], {}))
 
     def test_the_catalog_slice_refuses_a_record_that_is_no_pinned_material_program_listing(self):
         valid = {'id': f'material-program:{TEXTURED_MATERIAL}', 'manifest': f'/l2/native-materials/material-program-{"e" * 64}.json',

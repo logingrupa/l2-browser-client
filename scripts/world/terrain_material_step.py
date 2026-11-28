@@ -19,7 +19,7 @@ from world.terrain_tile_layer_selection import quads_with_layer_bit, select_tile
 from world.world_lane_names import WORLD_LANE_NAME
 from world.tile_census_validation import GAP_STATUS
 
-TERRAIN_MATERIAL_STEP_ALGORITHM_VERSION = 3
+TERRAIN_MATERIAL_STEP_ALGORITHM_VERSION = 2
 TERRAIN_MATERIAL_STEP_NAME = 'terrain-material'
 TERRAIN_MATERIAL_PRODUCT_NAME = 'terrain-materials.json'
 

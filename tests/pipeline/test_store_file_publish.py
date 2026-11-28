@@ -43,6 +43,7 @@ MINIMAP_TEXTURE_ARCHIVE = b'synthetic minimap texture archive'
 MINIMAP_TEXTURE = {'object': 'l2zonename.20_20', 'rule': 'zone-sampler-tile'}
 WORLD_MODULES_THAT_PUBLISH_STORE_FILES = {'bsp_step', 'material_texture_images', 'minimap_textures', 'native_material_listings', 'static_mesh_step', 'tile_json_resource'}
 WORLD_MODULE_THAT_WRITES_A_PRIVATE_ASSET_FOLDER = 'typed_payload'
+WORLD_MODULE_THAT_WRITES_A_CONVERTER_WORK_CACHE = 'material_texture_png_cache'
 STORE_FILE_WRITE = 'immutable_write_expecting_sha256'
 
 
@@ -286,7 +287,8 @@ class WorldStepStorePublishTests(StoreLockRecordingTestCase):
 
     def test_no_world_step_module_writes_a_shared_store_file_without_the_owner(self):
         self.assertEqual(world_modules_naming('publish_store_files'), WORLD_MODULES_THAT_PUBLISH_STORE_FILES)
-        self.assertEqual(world_modules_naming('immutable_write'), {WORLD_MODULE_THAT_WRITES_A_PRIVATE_ASSET_FOLDER})
+        self.assertEqual(world_modules_naming('immutable_write'),
+                         {WORLD_MODULE_THAT_WRITES_A_PRIVATE_ASSET_FOLDER, WORLD_MODULE_THAT_WRITES_A_CONVERTER_WORK_CACHE})
         self.assertEqual(world_modules_naming('verify_store_destinations'), set())
 
 

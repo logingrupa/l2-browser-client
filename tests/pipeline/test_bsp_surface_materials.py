@@ -10,7 +10,6 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 sys.path.insert(0, str(Path(__file__).parent))
 from material_graph_fixture import build_synthetic_material_package
-from support.converted_texture_pngs import start_without_converted_texture_pngs
 from support.mapping_size_class_defaults import use_synthetic_mapping_class_defaults
 from support.synthetic_map_sources import SyntheticMapSources
 from synthetic_class_scripts import scratch_work_root
@@ -33,7 +32,8 @@ def blend_root_program(class_name, field_name, members, ordinal):
 
 
 class SurfaceMaterialTests(unittest.TestCase):
-    def textured_surface_outcome(self, convert_texture, bake_material_texture=lambda work, identity: (synthetic_png_bytes(), {}, identity, [])):
+    def textured_surface_outcome(self, convert_texture, bake_material_texture=lambda work, identity: (synthetic_png_bytes(), {}, identity, []),
+                                 identity=TEXTURED_MATERIAL):
         map_sources = SyntheticMapSources(build_synthetic_material_package(TEXTURED_MATERIAL_FIXTURE))
         converted_references = []
 
@@ -44,9 +44,8 @@ class SurfaceMaterialTests(unittest.TestCase):
         converter = SimpleNamespace(output=scratch_work_root(self, 'bsp-material-'), texture=texture, material_texture=bake_material_texture)
         store_root = scratch_work_root(self, 'bsp-store-') / 'l2'
         use_synthetic_mapping_class_defaults(self)
-        start_without_converted_texture_pngs(self)
         with patch.object(surface_material_programs, 'kept_material_class_defaults', return_value=SYNTHETIC_CLASS_DEFAULTS):
-            outcome = convert_surface_material(TEXTURED_MATERIAL, map_sources, converter, store_root, None, store_root)
+            outcome = convert_surface_material(identity, map_sources, converter, store_root, None, store_root)
         program_path = store_root / outcome.material.program['directory'] / 'program.json'
         return outcome, json.loads(program_path.read_bytes()), store_root, converted_references
 
@@ -77,6 +76,16 @@ class SurfaceMaterialTests(unittest.TestCase):
             outcome, _, _, _ = self.textured_surface_outcome(lambda reference: synthetic_png_bytes(), refuse_bake)
         self.assertEqual((outcome.material.png, outcome.material.mapping_size), (None, mapping_size))
         self.assertIn(conversion_failure_reason(failure), outcome.gap_reasons)
+
+    def test_a_texture_material_takes_its_surface_png_from_its_one_program_conversion(self):
+        png = synthetic_png_bytes()
+        mapping_size = MaterialMappingSize(256, 256)
+        with patch.object(bsp_surface_materials, 'mapping_size_outcome', return_value=(mapping_size, [])):
+            outcome, _, _, converted_references = self.textured_surface_outcome(
+                lambda reference: png, lambda work, identity: self.fail('a texture material must not reach UModel a second time'),
+                identity=TEXTURED_MATERIAL_TEXTURE)
+        self.assertEqual(converted_references, [TEXTURED_MATERIAL_TEXTURE])
+        self.assertEqual((outcome.material.png, outcome.material.mapping_size), (png, mapping_size))
 
     def test_a_texture_that_fails_conversion_keeps_a_null_image_and_its_conversion_gap_reason(self):
         failure = ValueError('UModel failed or reported an error; inspect export.log')

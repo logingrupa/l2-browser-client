@@ -49,6 +49,15 @@ def unbound_surface_material(identity, mapping_size, program_record, gap_reasons
     return SurfaceMaterialOutcome(BspSurfaceMaterial(identity, None, mapping_size, False, program_record), sorted(set(gap_reasons)), store_outputs)
 
 
+def surface_fallback_png(identity, outcome, converter):
+    root_texture_png = outcome.texture_pngs_by_object.get(outcome.program['root'])
+    if root_texture_png is not None:
+        return root_texture_png.png
+    with tempfile.TemporaryDirectory(dir=converter.output) as work:
+        png, _, _, _ = converter.material_texture(Path(work), identity)
+    return png
+
+
 def convert_surface_material(identity, map_sources, converter, class_work_root, class_scripts, store_root):
     outcome = material_program_outcome(identity, map_sources, converter, class_work_root, class_scripts, store_root)
     if outcome.program is None:
@@ -59,8 +68,7 @@ def convert_surface_material(identity, map_sources, converter, class_work_root, 
     if mapping_size is None or not program_root_is_ported(outcome.program):
         return unbound_surface_material(identity, mapping_size, outcome.program_record, gap_reasons, outcome.store_outputs)
     try:
-        with tempfile.TemporaryDirectory(dir=converter.output) as work:
-            png, _, _, _ = converter.material_texture(Path(work), identity)
+        png = surface_fallback_png(identity, outcome, converter)
     except MATERIAL_CONVERSION_ERRORS as error:
         return unbound_surface_material(identity, mapping_size, outcome.program_record, [*gap_reasons, conversion_failure_reason(error)],
                                         outcome.store_outputs)

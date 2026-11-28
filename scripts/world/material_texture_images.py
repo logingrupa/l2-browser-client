@@ -1,6 +1,5 @@
 import hashlib
 from pathlib import Path
-import tempfile
 from typing import NamedTuple
 
 from native_assets_lib.material_texture_mip_chain import (NATIVE_RESOURCE_PREFIX, NativeMipChain, material_texture_mip_chain_pin, material_texture_mip_level_file,
@@ -82,15 +81,3 @@ def write_material_texture_images(output_root, pngs_by_node):
     publish_store_files(store_root, store_files)
     return [records_by_path[path] for path in sorted(records_by_path)]
 
-
-converted_texture_pngs_by_object = {}
-
-
-def converted_material_texture_png(converter, texture_object):
-    texture_key = texture_object.casefold()
-    png = converted_texture_pngs_by_object.get(texture_key)
-    if png is None:
-        with tempfile.TemporaryDirectory(dir=converter.output) as work:
-            png, _, _ = converter.texture(Path(work), texture_object)
-        converted_texture_pngs_by_object[texture_key] = png
-    return png

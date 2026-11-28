@@ -18,11 +18,10 @@ from native_store.gap_rows import load_gap_reason_patterns, validate_gap_row
 from native_store.store_paths import lane_store_root, lane_work_root
 from synthetic_class_scripts import scratch_work_root
 from test_material_graph import SYNTHETIC_CLASS_DEFAULTS
-from support.converted_texture_pngs import forget_converted_texture_pngs, start_without_converted_texture_pngs
 from support.mapping_size_class_defaults import use_synthetic_mapping_class_defaults
 from support.synthetic_texture_sources import use_synthetic_textures_without_a_native_body
 from test_material_program_images import PNG_SIGNATURE, STORED_DEFLATE_LEVEL, SYNTHETIC_PNG_RGBA, SYNTHETIC_PNG_SIDE, png_chunk, synthetic_png_bytes
-from world import locked_input_receipt, static_mesh_materials_step, surface_material_programs
+from world import locked_input_receipt, material_texture_png_cache, static_mesh_materials_step, surface_material_programs
 from world.bsp_surface_materials import convert_surface_material
 from world.static_mesh_materials_step import (STATIC_MESH_MATERIALS_STEP_NAME, run_static_mesh_materials_step, sealed_static_mesh_materials,
                                               static_mesh_materials_ledger)
@@ -41,6 +40,7 @@ MISSING_MATERIAL = 'Missing.Material'
 TEXTURED_PROGRAM_SHA256_BEFORE_THE_SHARED_MODULE = '41d9dfc981ca17f3d6d8608a7b8e353a35a383dcf2133c7cdfa17b9dc851ed0b'
 MESHES_FINGERPRINT = 'd' * 64
 CONVERTER_SHA256 = 'c' * 64
+NEWER_CONVERTER_SHA256 = 'e' * 64
 
 
 def older_converter_rgb_png_bytes():
@@ -79,7 +79,6 @@ class StaticMeshMaterialsStepTests(unittest.TestCase):
 
         self.converter = SimpleNamespace(output=scratch_work_root(self, 'static-mesh-materials-converter-'), texture=texture)
         self.sources = WorldMaterialSources(synthetic_map_sources(), self.converter, lane_work_root(self.project_root, 'world'), None, self.store_root)
-        start_without_converted_texture_pngs(self)
 
     def static_meshes_product(self, models_references):
         models = []
@@ -145,12 +144,12 @@ class StaticMeshMaterialsStepTests(unittest.TestCase):
     def stored_texture_image_directories(self):
         return sorted(path.name for path in (self.store_root / 'native-materials' / 'textures').iterdir())
 
-    def test_a_texture_is_converted_once_per_process_and_identical_conversions_share_one_file(self):
+    def test_a_texture_is_converted_once_per_converter_code_and_package_source_across_runs_and_shares_one_file(self):
         self.run_step(TILE_ID, self.static_meshes_product([[TEXTURED_MATERIAL]]))
         self.run_step(OTHER_TILE_ID, self.static_meshes_product([[TEXTURED_MATERIAL]]))
         self.assertEqual(self.converted_textures, [TEXTURED_MATERIAL_TEXTURE])
-        forget_converted_texture_pngs()
-        _, sealed = self.run_step(THIRD_TILE_ID, self.static_meshes_product([[TEXTURED_MATERIAL]]))
+        with patch.object(material_texture_png_cache, 'implementation_hash', return_value=NEWER_CONVERTER_SHA256):
+            _, sealed = self.run_step(THIRD_TILE_ID, self.static_meshes_product([[TEXTURED_MATERIAL]]))
         self.assertEqual(self.converted_textures, [TEXTURED_MATERIAL_TEXTURE, TEXTURED_MATERIAL_TEXTURE])
         png_sha256 = hashlib.sha256(synthetic_png_bytes()).hexdigest()
         self.assertIn(f'textures/{png_sha256}/texture.png', self.listing_of(sealed)['files'])
@@ -162,13 +161,14 @@ class StaticMeshMaterialsStepTests(unittest.TestCase):
             return png, {}, reference
         self.converter.texture = texture
 
-    def test_a_stored_image_of_an_older_converter_never_replaces_the_current_conversion(self):
+    def test_an_image_of_an_older_converter_never_replaces_the_current_conversion(self):
         older_png, current_png = older_converter_rgb_png_bytes(), synthetic_png_bytes()
         self.convert_textures_to(older_png)
-        self.run_step(TILE_ID, self.static_meshes_product([[TEXTURED_MATERIAL]]))
-        forget_converted_texture_pngs()
+        with patch.object(material_texture_png_cache, 'implementation_hash', return_value=CONVERTER_SHA256):
+            self.run_step(TILE_ID, self.static_meshes_product([[TEXTURED_MATERIAL]]))
         self.convert_textures_to(current_png)
-        _, sealed = self.run_step(OTHER_TILE_ID, self.static_meshes_product([[TEXTURED_MATERIAL]]))
+        with patch.object(material_texture_png_cache, 'implementation_hash', return_value=NEWER_CONVERTER_SHA256):
+            _, sealed = self.run_step(OTHER_TILE_ID, self.static_meshes_product([[TEXTURED_MATERIAL]]))
         self.assertEqual(self.converted_textures, [TEXTURED_MATERIAL_TEXTURE, TEXTURED_MATERIAL_TEXTURE])
         older_sha256, current_sha256 = hashlib.sha256(older_png).hexdigest(), hashlib.sha256(current_png).hexdigest()
         listing = self.listing_of(sealed)
@@ -214,7 +214,6 @@ class StaticMeshMaterialsStepTests(unittest.TestCase):
 
 class SharedProgramPathTests(unittest.TestCase):
     def test_bsp_surface_programs_keep_the_bytes_they_had_before_the_shared_module(self):
-        start_without_converted_texture_pngs(self)
         map_sources = synthetic_map_sources()
         converter = SimpleNamespace(output=scratch_work_root(self, 'bsp-bytes-'), texture=lambda work, reference: (synthetic_png_bytes(), {}, reference),
                                     material_texture=lambda work, identity: (synthetic_png_bytes(), {}, identity, []))

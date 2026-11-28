@@ -14,8 +14,9 @@ from native_store.store_paths import StorePathError, lane_store_root, lane_work_
 from world.class_default_reads import kept_material_class_defaults
 from world.map_sources import MapSources
 from world.raw_map_step import tile_step_row
-from world.material_texture_images import (converted_material_texture_png, material_texture_image_pins, material_texture_png_with_native_levels,
-                                           reviewed_texture_nodes, write_material_texture_images)
+from world.material_texture_images import (material_texture_image_pins, material_texture_png_with_native_levels, reviewed_texture_nodes,
+                                           write_material_texture_images)
+from world.material_texture_png_cache import cached_material_texture_png
 from world.error_detail import conversion_failure_reason
 from world.static_mesh_converter_folder import STATIC_MESH_CONVERTER_FOLDER
 from world.world_lane_names import WORLD_LANE_NAME
@@ -40,6 +41,7 @@ class MaterialProgramOutcome(NamedTuple):
     program_record: dict | None
     gap_reasons: list
     store_outputs: list
+    texture_pngs_by_object: dict
 
 
 def world_material_sources(client, project_root):
@@ -78,12 +80,12 @@ def program_root_is_ported(program):
 def material_texture_pngs(package, graph, converter):
     pngs_by_node, gap_reasons = {}, []
     for node in reviewed_texture_nodes(graph):
+        texture_export = package.exports[node['exportIndex'] - 1]
         try:
-            png = converted_material_texture_png(converter, node['object'])
+            png = cached_material_texture_png(converter, node['object'], package.source_hash)
         except MATERIAL_CONVERSION_ERRORS as error:
             gap_reasons.append(conversion_failure_reason(error))
             continue
-        texture_export = package.exports[node['exportIndex'] - 1]
         pngs_by_node[node['object']], level_gap_reason = material_texture_png_with_native_levels(
             png, lambda: texture_source_or_unsupported(package, texture_export))
         if level_gap_reason is not None:
@@ -103,8 +105,8 @@ def material_program_outcome(identity, map_sources, converter, class_work_root, 
     except StorePathError:
         raise
     except MATERIAL_CONVERSION_ERRORS as error:
-        return MaterialProgramOutcome(None, None, [conversion_failure_reason(error)], [])
-    return MaterialProgramOutcome(program, program_record, sorted({*program['gapReasons'], *texture_gap_reasons}), store_outputs)
+        return MaterialProgramOutcome(None, None, [conversion_failure_reason(error)], [], {})
+    return MaterialProgramOutcome(program, program_record, sorted({*program['gapReasons'], *texture_gap_reasons}), store_outputs, pngs_by_node)
 
 
 def material_outcome_gap_rows(tile_id, step_name, source_identity, evidence, outcomes):
