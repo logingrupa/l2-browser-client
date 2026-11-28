@@ -14,8 +14,9 @@ const read = (page: Page) => page.evaluate(() => {
   return window.__nativeSlice.snapshot();
 });
 const entity = async (page: Page, id = "local-player") => (await read(page)).entities.find(item => item.id === id)!;
-const starterMaterial = "MFighter.UpBody.MFighter_m001_t02_u";
-const leatherMaterial = "MFighter.UpBody.MFighter_m001_t04_u";
+const libraryMaterialName = (sourceObject: string) => `UE2 material: ${sourceObject}`;
+const starterMaterial = libraryMaterialName("MFighter.UpBody.MFighter_m001_t02_u");
+const leatherMaterial = libraryMaterialName("MFighter.UpBody.MFighter_m001_t04_u");
 const hash = (bytes: string | Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 function object(value: unknown): Record<string, unknown> {
   if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error("Expected a source object.");
