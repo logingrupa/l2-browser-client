@@ -1,10 +1,15 @@
 import { describe, expect, it } from "vitest";
 import type { GameWorldAdapter } from "../../src/world/GameWorldAdapter";
 import { NativeSliceAdapter } from "../../src/world/NativeSliceAdapter";
+import type { SkillHitTimeOfCast, SkillHitTimeRead } from "../../src/world/sandboxSkillHitTime";
 import type { WorldEntity, WorldEvent } from "../../src/world/worldTypes";
 import type { WorldPosition } from "../../src/world/sourceFrame";
 
 const createAdapter = (): GameWorldAdapter => new NativeSliceAdapter({ x: 0, y: 0, z: 0 });
+const servedHitTimes: SkillHitTimeOfCast = (skillId, level) => Promise.resolve(skillId === 3 && level === 1
+  ? { status: "resolved", milliseconds: 1080 } : { status: "unresolved", reason: `skill-hit-time-unresolved:${skillId}:${level}` });
+const createCastingAdapter = (): GameWorldAdapter => new NativeSliceAdapter({ x: 0, y: 0, z: 0 }, null, undefined, { walkSupported: false, skillHitTime: servedHitTimes });
+const settleCasts = () => new Promise<void>(resolve => setTimeout(resolve, 0));
 
 const planStartNpcPositions: readonly WorldPosition[] = [{ x: 1.4, y: 0, z: 0 }, { x: 2.8, y: 0, z: 0 }, { x: 1.4 * 3, y: 0, z: 0 }];
 
@@ -102,22 +107,24 @@ describe("sandbox by-ID commands on NativeSliceAdapter", () => {
     adapter.dispose();
   });
 
-  it("emits a skill-cast record with the L2 skill ID and level and changes no health", () => {
-    const adapter = createAdapter();
+  it("emits a skill-cast record with the L2 skill ID, level and served hit time and changes no health", async () => {
+    const adapter = createCastingAdapter();
     const receivedEvents = recordEvents(adapter);
     adapter.dispatch({ type: "spawn-npc", npcId: 12345 });
     const target = spawnedEntities(receivedEvents)[0]!;
     const healthBefore = adapter.getInitialState().map(entity => [entity.id, entity.health]);
     adapter.dispatch({ type: "cast-skill", skillId: 3, level: 1, targetId: target.id });
-    expect(receivedEvents.slice(1)).toEqual([{ type: "skill-cast", casterId: "local-player", skillId: 3, level: 1, targetId: target.id }]);
+    await settleCasts();
+    expect(receivedEvents.slice(1)).toEqual([{ type: "skill-cast", casterId: "local-player", skillId: 3, level: 1, hitTimeMilliseconds: 1080, targetId: target.id }]);
     adapter.dispatch({ type: "cast-skill", skillId: 3, level: 1 });
-    expect(receivedEvents.at(-1)).toEqual({ type: "skill-cast", casterId: "local-player", skillId: 3, level: 1 });
+    await settleCasts();
+    expect(receivedEvents.at(-1)).toEqual({ type: "skill-cast", casterId: "local-player", skillId: 3, level: 1, hitTimeMilliseconds: 1080 });
     expect(adapter.getInitialState().map(entity => [entity.id, entity.health])).toEqual(healthBefore);
     adapter.dispose();
   });
 
-  it("ignores casts with invalid IDs, a missing or dead target, or a dead caster", () => {
-    const adapter = createAdapter();
+  it("ignores casts with invalid IDs, a missing or dead target, or a dead caster", async () => {
+    const adapter = createCastingAdapter();
     const receivedEvents = recordEvents(adapter);
     adapter.dispatch({ type: "spawn-npc", npcId: 12345 });
     const target = spawnedEntities(receivedEvents)[0]!;
@@ -125,13 +132,45 @@ describe("sandbox by-ID commands on NativeSliceAdapter", () => {
     adapter.dispatch({ type: "cast-skill", skillId: 3, level: 0, targetId: target.id });
     adapter.dispatch({ type: "cast-skill", skillId: 3.5, level: 1 });
     adapter.dispatch({ type: "cast-skill", skillId: 3, level: 1, targetId: "no-such-entity" });
+    await settleCasts();
     expect(receivedEvents).toHaveLength(1);
     adapter.dispatch({ type: "set-health", entityId: target.id, health: 0 });
     adapter.dispatch({ type: "cast-skill", skillId: 3, level: 1, targetId: target.id });
     adapter.dispatch({ type: "set-health", entityId: "local-player", health: 0 });
     adapter.dispatch({ type: "cast-skill", skillId: 3, level: 1 });
+    await settleCasts();
     expect(receivedEvents.filter(event => event.type === "skill-cast")).toEqual([]);
     adapter.dispose();
+  });
+
+  it("rejects a cast whose hit time the source does not resolve, a cast with no source, and a cast whose source fails, by name", async () => {
+    const castingAdapter = createCastingAdapter();
+    const castingEvents = recordEvents(castingAdapter);
+    castingAdapter.dispatch({ type: "cast-skill", skillId: 999999, level: 1 });
+    const sourcelessAdapter = createAdapter();
+    const sourcelessEvents = recordEvents(sourcelessAdapter);
+    sourcelessAdapter.dispatch({ type: "cast-skill", skillId: 3, level: 1 });
+    const failingAdapter = new NativeSliceAdapter({ x: 0, y: 0, z: 0 }, null, undefined,
+      { walkSupported: false, skillHitTime: () => Promise.reject(new Error("unreadable table")) });
+    const failingEvents = recordEvents(failingAdapter);
+    failingAdapter.dispatch({ type: "cast-skill", skillId: 3, level: 1 });
+    await settleCasts();
+    expect(castingEvents).toEqual([{ type: "command-rejected", commandType: "cast-skill", reason: "skill-hit-time-unresolved:999999:1" }]);
+    expect(sourcelessEvents).toEqual([{ type: "command-rejected", commandType: "cast-skill", reason: "skill-hit-time-source-absent" }]);
+    expect(failingEvents).toEqual([{ type: "command-rejected", commandType: "cast-skill", reason: "skill-hit-time-read-failed" }]);
+    for (const adapter of [castingAdapter, sourcelessAdapter, failingAdapter]) adapter.dispose();
+  });
+
+  it("emits nothing for a cast whose hit time arrives after the adapter is disposed", async () => {
+    let resolveHitTime: (read: SkillHitTimeRead) => void = () => undefined;
+    const adapter = new NativeSliceAdapter({ x: 0, y: 0, z: 0 }, null, undefined,
+      { walkSupported: false, skillHitTime: () => new Promise(resolve => { resolveHitTime = resolve; }) });
+    const receivedEvents = recordEvents(adapter);
+    adapter.dispatch({ type: "cast-skill", skillId: 3, level: 1 });
+    adapter.dispose();
+    resolveHitTime({ status: "resolved", milliseconds: 1080 });
+    await settleCasts();
+    expect(receivedEvents).toEqual([]);
   });
 });
 

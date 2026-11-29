@@ -41,6 +41,9 @@ import type { NativeSliceCameraPose } from "./nativeSliceCameraPose";
 import type { DiagnosticMaterialRecord, FogState } from "../materials/ue2/babylon/material";
 import { visibleDiagnosticMaterials } from "../materials/ue2/babylon/visibleDiagnosticMaterials";
 import type { FrameVariant, FrameVariantCapture } from "./frameVariantProbe";
+import { recordSkillCasts, type SkillCastRecordInspection } from "./skillCastRecord";
+
+export const sandboxSkillHitTimeSource = "sandbox-skillgrp-stand-in";
 
 export interface NativeSliceDiagnosticInputs {
   scene: Scene;
@@ -120,7 +123,9 @@ export function attachNativeSliceDiagnostics(inputs: NativeSliceDiagnosticInputs
   let onDemandPerformanceProbe: ReturnType<typeof createWorldPerformanceProbe> | undefined;
   const attackRecords: AttackRecord[] = [];
   const stopRecordingAttacks = adapter.subscribe(event => { if (event.type === "attack") attackRecords.push(event); });
-  const diagnostics = { snapshot: () => ({ ...nativeSliceSnapshot(inputs), attackRecords: [...attackRecords] }),
+  const skillCasts = recordSkillCasts(adapter);
+  const diagnostics = { snapshot: () => ({ ...nativeSliceSnapshot(inputs), attackRecords: [...attackRecords],
+    skillCast: { ...skillCasts.inspection(), hitTimeSource: sandboxSkillHitTimeSource } }),
     dispatch: adapter.dispatch.bind(adapter),
     async performance() {
       if (inputs.isDisposed()) throw new Error("The native world is disposed.");
@@ -167,6 +172,7 @@ export function attachNativeSliceDiagnostics(inputs: NativeSliceDiagnosticInputs
   return () => {
     stopRecordingAttacks();
     if (window.__nativeSlice === diagnostics) delete window.__nativeSlice;
+    skillCasts.release();
     onDemandPerformanceProbe?.dispose();
   };
 }
@@ -194,6 +200,7 @@ declare global { interface Window { __nativeSlice?: { snapshot(): { entities: Re
       decoGrass: { manifest: string | null; failure: string | null } };
     worldAudio?: { failure: string | null; loading?: boolean; ambience: ReturnType<WorldAmbience["inspection"]> | null; music: ReturnType<WorldMusic["inspection"]> | null };
     combat?: NativeCombatInspection | null; combatFailure?: string | null };
+  skillCast?: SkillCastRecordInspection & { hitTimeSource: string };
   powerStrike?: { reason: string | null; action: ReturnType<NativePowerStrikePreview["snapshot"]> | null; shot: ReturnType<NativeEffectShotPreview["snapshot"]> | null };
   devSheet?: ReturnType<WorldInterface["sheet"]["inspect"]>;
   flameReplay?: (ReturnType<NativeFlameReplayClock["inspect"]> & { billboardTarget: string }) | null;

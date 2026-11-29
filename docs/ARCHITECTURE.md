@@ -20,7 +20,7 @@ How the browser runtime builds scenes, reads converted assets and takes gameplay
 
 | Invariant | Test in `tests/unit/` |
 | --- | --- |
-| ARCH-01: no client-computed damage, stats, quest or progression; tooltips never read `weapongrp`, `armorgrp` or `skillgrp` display copies. `src/ui` and `src/runtime` import none of them and nothing from `scripts/`. `skill-cast` carries only `casterId`, `skillId`, `level`, `targetId`. | `architectureInvariants.test.ts` |
+| ARCH-01: no client-computed damage, stats, quest or progression; tooltips never read `weapongrp`, `armorgrp` or `skillgrp` display copies. `src/ui` and `src/runtime` import none of them and nothing from `scripts/`, except one stand-in: `createNativeSliceRuntime.ts` injects `skillgrpHitTimes` into the offline sandbox adapter (DEC-ARCH-HITTIME-1). `skill-cast` carries only `casterId`, `skillId`, `level`, `targetId` and the server's MagicSkillUse `hitTimeMilliseconds`; the sandbox takes it from served skillgrp `hit_time` in whole ms and labels it `sandbox-skillgrp-stand-in` in `snapshot().skillCast`. | `architectureInvariants.test.ts` |
 | ARCH-02: `GameWorldAdapter` is the only entry for gameplay state. | `gameWorldAdapterContract.test.ts` |
 | ARCH-02: `src/world` imports no `@babylonjs` and nothing outside itself; only `src/runtime` imports the concrete adapters. | `importBoundaries.test.ts` |
 | ARCH-04: animation, camera, UI, sound choice, effect timing, particle emitter simulation, pawn movement between server updates and time-of-day lighting stay in presentation; `src/world` imports no presentation or runtime folder. | `importBoundaries.test.ts` |

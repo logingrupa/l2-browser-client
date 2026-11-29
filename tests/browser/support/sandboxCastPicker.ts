@@ -1,0 +1,29 @@
+import { expect, test, type Page } from "@playwright/test";
+
+export const sandboxWorldReadyTimeout = 240_000;
+export const sandboxCastNoteTimeout = 120_000;
+
+export interface SandboxSkillChoice { readonly skillId: number; readonly level: number; readonly key: string }
+
+export async function openSandboxTab(page: Page): Promise<string[]> {
+  const pageErrors: string[] = [];
+  page.on("pageerror", error => pageErrors.push(error.message));
+  await page.goto("/");
+  await expect(page.locator('body[data-world-state="ready"]')).toHaveCount(1, { timeout: sandboxWorldReadyTimeout });
+  await page.getByTestId("dev-sheet-toggle").click();
+  await page.getByTestId("dev-tab-sandbox").click();
+  return pageErrors;
+}
+
+export async function castFromPicker(page: Page, choice: SandboxSkillChoice): Promise<string> {
+  await page.getByTestId("sandbox-cast-skill-skillId").fill(String(choice.skillId));
+  await page.getByTestId("sandbox-cast-skill-level").fill(String(choice.level));
+  await page.getByTestId("sandbox-cast-skill-submit").click();
+  const castNote = page.getByTestId("sandbox-skill-cast-note");
+  await expect(castNote).toHaveText(new RegExp(`^${choice.key} `), { timeout: sandboxCastNoteTimeout });
+  await castNote.scrollIntoViewIfNeeded();
+  const noteText = (await castNote.textContent()) ?? "";
+  test.info().annotations.push({ type: "sandbox-skill-cast-note", description: noteText });
+  console.log(`sandbox-skill-cast-note: ${noteText}`);
+  return noteText;
+}

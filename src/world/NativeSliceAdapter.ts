@@ -1,11 +1,13 @@
 import type { GameWorldAdapter } from "./GameWorldAdapter";
 import type { LocomotionMode, SourceCollisionCylinder, WorldCommand, WorldEntity, WorldEvent } from "./worldTypes";
 import { commandRejectedEvent, createSpawnedCharacterEntity, createSpawnedNpcEntity, entityWithClampedHealth, entityWithEquippedItem, entityWithRequestedClip,
-  isLineageIdentifier, reportedPositionRejectionReason, resolveAttackTarget, skillCastEvent, unknownWorldCommandError } from "./sandboxCommands";
+  isCastableSkillCommand, isLineageIdentifier, reportedPositionRejectionReason, resolveAttackTarget, skillCastEvent, unknownWorldCommandError } from "./sandboxCommands";
+import { skillHitTimeReadFailedReason, skillHitTimeSourceAbsent, type SkillHitTimeOfCast } from "./sandboxSkillHitTime";
 import { requireServerGameMinutes } from "./serverGameMinutes";
 import { sourceHeadingToWorldYaw, sourcePositionToWorld, worldPositionToSource, worldYawToSourceHeading, type WorldPosition } from "./sourceFrame";
 
 type PreviewActionCommand = Extract<WorldCommand, { readonly type: "preview-action" }>;
+type CastSkillCommand = Extract<WorldCommand, { readonly type: "cast-skill" }>;
 type ReportPositionCommand = Extract<WorldCommand, { readonly type: "report-position" }>;
 type CannotMoveCommand = Extract<WorldCommand, { readonly type: "cannot-move" }>;
 type TeleportLocalCommand = Extract<WorldCommand, { readonly type: "teleport-local" }>;
@@ -21,6 +23,7 @@ interface NativeSliceLocomotion {
   readonly collision?: SourceCollisionCylinder;
   readonly moveTypes?: NativeSliceMoveTypes;
   readonly spawnCollision?: SpawnCollisionOfEntity;
+  readonly skillHitTime?: SkillHitTimeOfCast;
 }
 
 export interface NativeSliceMoveTypes {
@@ -96,6 +99,7 @@ export class NativeSliceAdapter implements GameWorldAdapter {
   private readonly localCollision: SourceCollisionCylinder | null;
   private readonly moveTypes: NativeSliceMoveTypes | null;
   private readonly spawnCollision: SpawnCollisionOfEntity;
+  private readonly skillHitTime: SkillHitTimeOfCast;
   constructor(origin: WorldPosition, upperItem: number | null = null,
     presentation: { displayName: string; appearanceId: string } = { displayName: "Human male fighter", appearanceId: "native-human-fighter" },
     locomotion: NativeSliceLocomotion = { walkSupported: false }) {
@@ -107,6 +111,7 @@ export class NativeSliceAdapter implements GameWorldAdapter {
     this.localCollision = collision;
     this.moveTypes = locomotion.moveTypes ?? null;
     this.spawnCollision = locomotion.spawnCollision ?? spawnCollisionUnresolved;
+    this.skillHitTime = locomotion.skillHitTime ?? skillHitTimeSourceAbsent;
     const speed = locomotion.speed ?? speedProfileAbsent;
     if (speed.isSourced && (![speed.walkMetresPerSecond, speed.runMetresPerSecond, speed.walkSourceUnitsPerSecond, speed.runSourceUnitsPerSecond,
       speed.swimSourceUnitsPerSecond].every(value => Number.isFinite(value) && value > 0) ||
@@ -161,11 +166,9 @@ export class NativeSliceAdapter implements GameWorldAdapter {
         if (equippedEntity) this.update(equippedEntity);
         break;
       }
-      case "cast-skill": {
-        const castEvent = skillCastEvent(this.entities, command);
-        if (castEvent) this.emit(castEvent);
+      case "cast-skill":
+        this.castSkill(command);
         break;
-      }
       case "play-clip": {
         const clipRequestedEntity = entityWithRequestedClip(this.entities, command);
         if (clipRequestedEntity) this.update(clipRequestedEntity);
@@ -216,6 +219,15 @@ export class NativeSliceAdapter implements GameWorldAdapter {
   private setLocomotion(player: WorldEntity, mode: LocomotionMode): void {
     if ((mode !== "walk" && mode !== "run") || (mode === "walk" && !this.walkSupported) || mode === this.locomotionMode) return;
     this.update({ ...player, locomotion: mode });
+  }
+  private castSkill(command: CastSkillCommand): void {
+    if (!isCastableSkillCommand(command)) return;
+    void this.skillHitTime(command.skillId, command.level).then(hitTime => {
+      if (this.disposed) return;
+      if (hitTime.status === "unresolved") { this.emit(commandRejectedEvent(command.type, hitTime.reason)); return; }
+      const castEvent = skillCastEvent(this.entities, command, hitTime.milliseconds);
+      if (castEvent) this.emit(castEvent);
+    }, () => { if (!this.disposed) this.emit(commandRejectedEvent(command.type, skillHitTimeReadFailedReason)); });
   }
   private previewAction(player: WorldEntity, command: PreviewActionCommand): void {
     if (command.action !== "special-attack" || !this.specialAttackPreviewSupported || player.health <= 0) return;

@@ -49,6 +49,7 @@ export type WorldEvent =
       readonly casterId: string;
       readonly skillId: number;
       readonly level: number;
+      readonly hitTimeMilliseconds: number;
       readonly targetId?: string;
     }
   | { readonly type: "attack"; readonly attackerId: string; readonly targetId: string; readonly flags: number; readonly soulshot: boolean }
