@@ -21,3 +21,11 @@ export function localPawnLocationProvider(sources: LocalPawnLocationSources): Lo
     },
   };
 }
+
+export function localPawnListenerLocation(localPawn: Pick<LocalPawnLocation, "location">,
+  listenerFollowsLocalPawn: () => boolean): () => [number, number, number] | null {
+  return () => {
+    const pawn = listenerFollowsLocalPawn() ? localPawn.location() : null;
+    return pawn ? [pawn.x, pawn.y, pawn.z] : null;
+  };
+}

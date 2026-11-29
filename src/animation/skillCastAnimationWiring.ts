@@ -35,8 +35,14 @@ export interface SkillCastAnimationInspection {
   readonly schedule: SkillCastScheduleInspection | null;
 }
 
+export interface SkillCastStageNotice {
+  readonly event: SkillCastEvent;
+  readonly transition: SkillCastStageTransition;
+}
+
 export interface SkillCastAnimationWiring {
   inspection(): SkillCastAnimationInspection;
+  subscribeStages(listener: (notice: SkillCastStageNotice) => void): () => void;
   update(): void;
   release(): void;
 }
@@ -51,7 +57,11 @@ function playRequestOf(schedule: SkillCastSliceSchedule, selection: Extract<Skil
 }
 
 export function wireSkillCastAnimation(context: SkillCastAnimationContext): SkillCastAnimationWiring {
-  let casts = 0, played = 0, released = false, activeRunner: SkillCastStageRunner | null = null;
+  let casts = 0, played = 0, released = false, activeRunner: SkillCastStageRunner | null = null, activeEvent: SkillCastEvent | null = null;
+  const stageListeners = new Set<(notice: SkillCastStageNotice) => void>();
+  const announceStages = (event: SkillCastEvent, transitions: readonly SkillCastStageTransition[]) => {
+    for (const transition of transitions) for (const listener of [...stageListeners]) listener({ event, transition });
+  };
   let latest: Omit<SkillCastAnimationInspection, "casts" | "played" | "schedule"> = { skill: null, token: null, selection: null };
   let latestSchedule: SkillCastScheduleInspection | null = null;
   let families: NativeAnimationFamilyClips | string | null = null;
@@ -82,12 +92,15 @@ export function wireSkillCastAnimation(context: SkillCastAnimationContext): Skil
     if (refusal !== null) return `skill-anim-play-refused:${refusal}`;
     played += 1;
     activeRunner = startSkillCastStages(read.schedule, event.targetId !== undefined);
+    activeEvent = event;
     latestSchedule = { ...read.schedule, status: "scheduled", transitions: activeRunner.transitions, gaps: skillCastScheduleGaps };
+    announceStages(event, activeRunner.transitions);
     return null;
   };
   const present = (event: SkillCastEvent) => {
     const cast = ++casts, skill = `${event.skillId}:${event.level}`;
     activeRunner = null;
+    activeEvent = null;
     latest = { skill, token: null, selection: null };
     latestSchedule = null;
     void selectionOf(event).catch((failure: unknown) => ({ token: null, selection: { status: "gap" as const, reason: `skill-anim-read-failed:${failureText(failure)}` } }))
@@ -102,9 +115,11 @@ export function wireSkillCastAnimation(context: SkillCastAnimationContext): Skil
   });
   return {
     inspection: () => ({ casts, played, ...latest, schedule: latestSchedule }),
+    subscribeStages(listener) { stageListeners.add(listener); return () => { stageListeners.delete(listener); }; },
     update() {
-      if (!released && activeRunner !== null && !activeRunner.ended) activeRunner.observe(context.clips.previewClock(context.casterId));
+      if (released || activeRunner === null || activeEvent === null || activeRunner.ended) return;
+      announceStages(activeEvent, activeRunner.observe(context.clips.previewClock(context.casterId)));
     },
-    release() { if (released) return; released = true; unsubscribe(); },
+    release() { if (released) return; released = true; unsubscribe(); stageListeners.clear(); },
   };
 }

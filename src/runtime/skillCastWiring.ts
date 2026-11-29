@@ -1,5 +1,8 @@
 import { wireSkillCastAnimation, type SkillCastAnimationContext, type SkillCastAnimationWiring } from "../animation/skillCastAnimationWiring";
-import { skillCatalogKey } from "../assets/native/nativeCatalogIndex";
+import { skillCatalogKey, type NativeCatalogIndex } from "../assets/native/nativeCatalogIndex";
+import { readSkillSoundRowCatalog } from "../audio/skillSoundRowSelection";
+import { wireSkillSoundStages, type SkillSoundStages, type SkillSoundStagesContext } from "../audio/skillSoundStages";
+import { loadSpawnedActorSounds } from "../audio/spawnedActorSoundCues";
 import type { SkillCastInspection, SkillCastPresentation } from "../effects/skillCastPresentation";
 import type { GameWorldAdapter } from "../world/GameWorldAdapter";
 
@@ -13,15 +16,25 @@ export interface SkillCastPresentations {
   release(): void;
 }
 
+export type SkillCastSoundSources = Pick<SkillSoundStagesContext, "rows" | "loadRowBundle" | "mixer" | "casterLocation" | "listener" | "nowSeconds">;
+
 export interface SkillCastWiringContext extends SkillCastAnimationContext {
   readonly presentation: Pick<SkillCastPresentation, "present"> | null;
   readonly presentationFailure: string | null;
+  readonly sound: SkillCastSoundSources;
 }
 
 export interface SkillCastWiring {
   readonly presentations: SkillCastPresentations;
   readonly animation: SkillCastAnimationWiring;
+  readonly sound: SkillSoundStages;
+  update(): void;
   release(): void;
+}
+
+export function servedSkillSoundRows(catalogIndex: Pick<NativeCatalogIndex, "keys" | "lookup">,
+  signal: AbortSignal): Pick<SkillCastSoundSources, "rows" | "loadRowBundle"> {
+  return { rows: readSkillSoundRowCatalog(catalogIndex), loadRowBundle: entityCatalogKey => loadSpawnedActorSounds(entityCatalogKey, catalogIndex, signal) };
 }
 
 export function presentSkillCasts(adapter: Pick<GameWorldAdapter, "subscribe">, presentation: SkillCastWiringContext["presentation"],
@@ -48,9 +61,12 @@ export function presentSkillCasts(adapter: Pick<GameWorldAdapter, "subscribe">, 
 export function wireSkillCast(context: SkillCastWiringContext): SkillCastWiring {
   const presentations = presentSkillCasts(context.adapter, context.presentation, context.presentationFailure);
   const animation = wireSkillCastAnimation(context);
+  const sound = wireSkillSoundStages({ ...context.sound, adapter: context.adapter, casterId: context.casterId, stageTransitions: animation });
   return {
     presentations,
     animation,
-    release() { animation.release(); presentations.release(); },
+    sound,
+    update() { animation.update(); sound.update(); },
+    release() { sound.release(); animation.release(); presentations.release(); },
   };
 }

@@ -85,6 +85,30 @@ describe("native catalog L2-ID index", () => {
     expect(() => actorSoundsCatalogKey("actor-sounds:npc:20001")).toThrow(RangeError);
   });
 
+  it("indexes the skill:3:1 effect and the actor-sounds skill sound row of 3:1 side by side, reading the row's skillId, level and stageByRole", async () => {
+    serveFiles(new Map());
+    const pin = { manifest: `/l2/combat-audio/${"a".repeat(64)}/manifest.json`, manifestSha256: "a".repeat(64), manifestBytes: 1 };
+    const index = await buildNativeCatalogIndex(catalogWith({ effectComponents: [{ id: "interlude:skill:3:level:1:raw-source-dispatch" }],
+      combatAudio: [{ id: "actor-sounds:skill-sound-row:2", ...pin, skillId: 3, level: 1, stageByRole: { cast: 1, shot: 2 } },
+        { id: "actor-sounds:skill-sound-row:20", ...pin }] }), new AbortController().signal);
+    expect(index.lookup(skillCatalogKey(3, 1))).toMatchObject({ status: "converted", record: { skillId: 3, level: 1 } });
+    expect(index.lookup(actorSoundsCatalogKey("skill-sound-row:2"))).toEqual({ status: "converted", key: "actor-sounds:skill-sound-row:2", namedGaps: [],
+      record: { entityCatalogKey: "skill-sound-row:2", skillSoundRow: { skillId: 3, level: 1, stageByRole: { cast: 1, shot: 2 } } } });
+    expect(index.lookup(actorSoundsCatalogKey("skill-sound-row:20"))).toEqual({ status: "converted", key: "actor-sounds:skill-sound-row:20", namedGaps: [],
+      record: { entityCatalogKey: "skill-sound-row:20" } });
+  });
+
+  it.each([
+    [{ skillId: 3, level: 1 }], [{ skillId: 3, level: 0, stageByRole: { cast: 1 } }], [{ skillId: -1, level: 1, stageByRole: { cast: 1 } }],
+    [{ skillId: 3, level: 1, stageByRole: {} }], [{ skillId: 3, level: 1, stageByRole: { cast: 0 } }], [{ skillId: 3, level: 1, stageByRole: [1] }],
+  ])("refuses a partial or malformed skill sound row join %j", async join => {
+    serveFiles(new Map());
+    const record = { id: "actor-sounds:skill-sound-row:2", manifest: `/l2/combat-audio/${"a".repeat(64)}/manifest.json`, manifestSha256: "a".repeat(64),
+      manifestBytes: 1, ...join };
+    await expect(buildNativeCatalogIndex(catalogWith({ combatAudio: [record] }), new AbortController().signal))
+      .rejects.toThrow("Native catalog combat audio actor-sounds:skill-sound-row:2 has an invalid skillId, level and stageByRole join.");
+  });
+
   it("refuses item model records of one item that disagree on body part or unit kind", async () => {
     serveFiles(new Map());
     const catalog = catalogWith({ models: [model("interlude:item:26:body-part:6:armor:0", "Fighter.A"), model("interlude:item:26:body-part:7:armor:1", "Fighter.B")] });

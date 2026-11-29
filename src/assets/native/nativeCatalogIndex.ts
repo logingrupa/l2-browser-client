@@ -25,7 +25,8 @@ export interface NativeItemModelRecordIdentity {
 export interface NativeSkillCatalogRecord { readonly skillId: number; readonly level: number; readonly effectComponentId: string }
 export interface NativeTileCatalogRecord { readonly tile: string; readonly sectionId: string }
 export interface NativeCharacterCatalogRecord { readonly chargrpIndex: number; readonly playerProfileId: string; readonly catalogId: string }
-export interface NativeActorSoundsCatalogRecord { readonly entityCatalogKey: string }
+export interface NativeSkillSoundRowJoin { readonly skillId: number; readonly level: number; readonly stageByRole: Readonly<Record<string, number>> }
+export interface NativeActorSoundsCatalogRecord { readonly entityCatalogKey: string; readonly skillSoundRow?: NativeSkillSoundRowJoin }
 export type NativeCatalogRecord =
   | NativeNpcCatalogRecord | NativeItemCatalogRecord | NativeSkillCatalogRecord | NativeTileCatalogRecord | NativeTileManifestCatalogRecord
   | NativeTableCatalogRecord | NativeWindowCatalogRecord | NativeCharacterCatalogRecord | NativeActorSoundsCatalogRecord;
@@ -190,9 +191,27 @@ function skillLookups(effectComponents: readonly unknown[]): NativeCatalogLookup
   return lookups;
 }
 
+const skillSoundRowJoinFields = ["skillId", "level", "stageByRole"] as const;
+
+function isCatalogIntegerOfAtLeast(value: unknown, minimum: number): value is number {
+  return Number.isSafeInteger(value) && (value as number) >= minimum;
+}
+
+function readSkillSoundRowJoin(record: Record<string, unknown> & { id: string }): { readonly skillSoundRow?: NativeSkillSoundRowJoin } {
+  const presentFields = skillSoundRowJoinFields.filter(field => record[field] !== undefined);
+  if (presentFields.length === 0) return {};
+  const { skillId, level, stageByRole } = record;
+  const stages = typeof stageByRole === "object" && stageByRole !== null && !Array.isArray(stageByRole) ? Object.entries(stageByRole) : [];
+  if (presentFields.length !== skillSoundRowJoinFields.length || !isCatalogIntegerOfAtLeast(skillId, 0) || !isCatalogIntegerOfAtLeast(level, 1) ||
+    stages.length === 0 || stages.some(([role, stage]) => role.length === 0 || !isCatalogIntegerOfAtLeast(stage, 1))) {
+    throw new Error(`Native catalog combat audio ${record.id} has an invalid skillId, level and stageByRole join.`);
+  }
+  return { skillSoundRow: { skillId, level, stageByRole: Object.fromEntries(stages) as Record<string, number> } };
+}
+
 function actorSoundsLookups(combatAudio: readonly unknown[]): NativeCatalogLookup[] {
   return combatAudio.map(value => catalogRecordIdentity(value, "combat audio")).filter(record => record.id.startsWith(generatedActorSoundBundlePrefix))
-    .map(record => convertedLookup(record.id, { entityCatalogKey: record.id.slice(generatedActorSoundBundlePrefix.length) }));
+    .map(record => convertedLookup(record.id, { entityCatalogKey: record.id.slice(generatedActorSoundBundlePrefix.length), ...readSkillSoundRowJoin(record) }));
 }
 
 function legacySectionTileLookups(sections: readonly unknown[]): NativeCatalogLookup[] {

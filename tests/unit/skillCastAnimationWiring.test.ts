@@ -78,6 +78,23 @@ describe("skill cast animation wiring", () => {
     expect(wiring.inspection().schedule).toMatchObject({ transitions: [{ kind: "init" }, { kind: "shot" }, { kind: "ended", reason: "slice-end" }] });
   });
 
+  it("announces each stage transition once with the cast event to stage subscribers until release", async () => {
+    const { wiring, emit, showClip } = wireWith({ "body-part:7": 7826 });
+    const notices: string[] = [];
+    wiring.subscribeStages(notice => { notices.push(`${notice.event.skillId}:${notice.event.level}:${notice.transition.kind}`); });
+    emit(powerStrikeCast);
+    await settle();
+    showClip(servedAttackShot167Record.timeSeconds);
+    showClip(servedAttackShot167Record.timeSeconds + .1);
+    showClip(47 / 30, true);
+    showClip(47 / 30, true);
+    expect(notices).toEqual(["3:1:init", "3:1:shot", "3:1:ended"]);
+    wiring.release();
+    emit(powerStrikeCast);
+    await settle();
+    expect(notices).toHaveLength(3);
+  });
+
   it("drops the running cast on a new cast so only the latest cast fires its shot once", async () => {
     const { wiring, emit, stages, showClip } = wireWith({ "body-part:7": 7826 });
     emit(powerStrikeCast);
