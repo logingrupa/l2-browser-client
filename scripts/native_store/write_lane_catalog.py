@@ -14,9 +14,9 @@ sys.path.insert(0, str(SCRIPTS_ROOT))
 
 from native_assets_lib.gltf import json_bytes
 from native_store.catalog_index_keys import catalog_record_unit, require_npc_profiles_join_models_of_their_mesh
-from native_store.catalog_writer import (KNOWN_CATALOG_SLICES, empty_store_catalog, merge_catalog_slice_records, read_store_catalog,
-                                         store_file_key, validate_catalog_record, write_store)
-from native_store.verified_file_writes import sha256_hex, sha256_of_file
+from native_store.catalog_writer import (KNOWN_CATALOG_SLICES, decode_store_catalog, empty_store_catalog, merge_catalog_slice_records,
+                                         read_store_catalog, store_file_key, validate_catalog_record, write_store)
+from native_store.verified_file_writes import sha256_hex
 from native_store.gap_rows import read_gap_rows
 from native_store.interprocess_lock import InterprocessLockError, lane_batch_lock
 from native_store.lane_coverage_refresh import refresh_lane_coverage
@@ -49,11 +49,11 @@ def shared_store_root(project_root):
     return Path(project_root) / 'public' / 'l2'
 
 
-def base_catalog_sha256(project_root):
+def read_base_catalog_bytes(project_root):
     base_catalog_path = shared_store_root(project_root) / 'catalog.json'
     if not base_catalog_path.is_file():
         raise LaneCatalogError(f'base catalog is missing: {base_catalog_path}')
-    return sha256_of_file(base_catalog_path)
+    return base_catalog_path.read_bytes()
 
 
 def records_by_slice(catalog):
@@ -281,12 +281,13 @@ def write_checked_lane_catalog(project_root, lane_name, union_lane_names, plan_o
     store_root = lane_store_root(project_root, lane_name)
     if not plan_only:
         require_lane_write_outside_real_lane_stores(store_root)
-    base_sha256 = base_catalog_sha256(project_root)
+    base_catalog_bytes = read_base_catalog_bytes(project_root)
+    base_sha256 = sha256_hex(base_catalog_bytes)
     catalog, before = read_store_catalog(store_root)
     if plan_only and before is None:
         raise LaneCatalogError(f'lane {lane_name} has no catalog: {store_root / "catalog.json"}')
     store_file_sources = {}
-    base_digest_by_key = catalog_record_digests(read_store_catalog(shared_store_root(project_root))[0])
+    base_digest_by_key = catalog_record_digests(decode_store_catalog(base_catalog_bytes))
     if union_lane_names:
         catalog, change_report = union_catalog_of_lanes(project_root, lane_name, union_lane_names, base_sha256, catalog, store_file_sources,
                                                         full_verify)

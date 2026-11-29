@@ -12,7 +12,7 @@ sys.path.insert(0, str(ROOT / 'tests' / 'pipeline'))
 from native_assets_lib.gltf import json_bytes
 from native_store.catalog_writer import add_store_file, merge_catalog_slice, read_store_catalog, write_store
 from native_store.store_paths import lane_store_root
-from native_store.verified_file_writes import CatalogWriteError
+from native_store.verified_file_writes import CatalogWriteError, sha256_hex
 from native_store.verified_lane_records import (VerifiedLaneRecordsError, catalog_record_digest, read_verified_lane_records,
                                                 verified_lane_records_path)
 from native_store import write_lane_catalog as lane_catalog_module
@@ -128,6 +128,23 @@ class LaneRebaseChangedRecordsTests(unittest.TestCase):
         self.assertEqual((summary['addedRecordsBySlice'], summary['skippedRecordsBySlice']), ({'models': 1}, {'models': 1}))
         recorded_base = read_verified_lane_records(self.project, 'actors')[('models', MODEL_VERSION_ONE_RECORD['id'])].base_record_digest
         self.assertEqual(recorded_base, catalog_record_digest(MODEL_VERSION_ONE_RECORD))
+
+    def test_the_pin_and_the_recorded_bases_come_from_one_read_of_the_public_l2_catalog(self):
+        self.write_shared_models([MODEL_VERSION_ONE_RECORD, MODEL_VERSION_TWO_RECORD])
+        shared_catalog_path = self.project / 'public' / 'l2' / 'catalog.json'
+        read_catalog_bytes = shared_catalog_path.read_bytes()
+        read_base_catalog_bytes = lane_catalog_module.read_base_catalog_bytes
+
+        def read_then_restage_a_newer_catalog(project_root):
+            base_catalog_bytes = read_base_catalog_bytes(project_root)
+            self.write_shared_models([RESEALED_MODEL_VERSION_ONE_RECORD, MODEL_VERSION_TWO_RECORD])
+            return base_catalog_bytes
+
+        with patch.object(lane_catalog_module, 'read_base_catalog_bytes', read_then_restage_a_newer_catalog):
+            summary = write_lane_catalog(self.project, 'actors')
+        recorded_base = read_verified_lane_records(self.project, 'actors')[('models', MODEL_VERSION_ONE_RECORD['id'])].base_record_digest
+        self.assertEqual((summary['sourceCatalogSha256'], recorded_base), (sha256_hex(read_catalog_bytes), catalog_record_digest(MODEL_VERSION_ONE_RECORD)))
+        self.assertNotEqual(shared_catalog_path.read_bytes(), read_catalog_bytes)
 
     def test_a_malformed_verified_records_file_is_refused(self):
         write_lane_catalog(self.project, 'actors')

@@ -152,6 +152,21 @@ class SharedStoreCopyRelinkingTests(unittest.TestCase):
         self.assertEqual((report['relinkedNames'], report['filesSkippedByRule'], link_count(lane_file), link_count(shared_file)),
                          (0, {'at-the-name-limit': 1}, 2, 1))
 
+    def test_a_plan_counts_a_lane_file_removed_after_the_survey_as_changed_during_the_run(self):
+        lane_file = self.write_lane_store_file('actors', ARCHIVE_RELATIVE, ARCHIVE)
+        shared_file = self.write_shared_store_file(ARCHIVE_RELATIVE, ARCHIVE)
+        copy_hasher = relinking_command.CopyHasher
+
+        def hash_then_remove_the_lane_file(*arguments):
+            hasher = copy_hasher(*arguments)
+            lane_file.unlink()
+            return hasher
+
+        with patch.object(relinking_command, 'CopyHasher', hash_then_remove_the_lane_file):
+            report = self.relink(plan_only=True)
+        self.assertEqual((report['relinkedNames'], report['filesSkippedByRule'], shared_file.read_bytes()),
+                         (0, {'changed-during-the-run': 1}, ARCHIVE))
+
     def test_a_shared_copy_open_in_another_process_is_skipped_and_kept(self):
         self.write_lane_store_file('actors', ARCHIVE_RELATIVE, ARCHIVE)
         shared_file = self.write_shared_store_file(ARCHIVE_RELATIVE, ARCHIVE)

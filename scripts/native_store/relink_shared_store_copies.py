@@ -20,7 +20,7 @@ from native_store.identical_file_sharing import (DEVICE_POSITION, MAXIMUM_NAMES_
 from native_store.interprocess_lock import (LANE_STORE_FOLDER_NAME, LANE_WORK_FOLDER_NAME, InterprocessLockError, lane_sharing_lock,
                                             shared_store_publish_lock)
 from native_store.merge_lane_store import require_main_checkout, require_main_checkout_store_target
-from native_store.lane_sharing_candidates import LaneSurveyor, SharingCandidate, lane_relative_file_paths
+from native_store.lane_sharing_candidates import CHANGED_DURING_THE_RUN_RULE, LaneSurveyor, SharingCandidate, lane_relative_file_paths
 from native_store.share_identical_lane_files import (file_type_of, first_names_of_files_without_a_name_left, require_lane_stores_root,
                                                      shared_bytes_by, temporary_links_folder)
 from native_store.store_paths import REPARSE_POINT_ATTRIBUTE, refuse_reparse_points
@@ -119,6 +119,13 @@ def paired_shared_store_copies(shared_root, lane_stores_root, lane_names):
     return PairedCopies(copies, len(paired_store_relatives), names_already_one_file, skipped_file_count_by_rule)
 
 
+def current_name_count(path):
+    try:
+        return os.stat(path).st_nlink
+    except FileNotFoundError:
+        return None
+
+
 def lane_folder_of(lane_stores_root, candidate):
     return Path(lane_stores_root) / candidate.relative.split('/', 1)[0]
 
@@ -166,8 +173,10 @@ def link_shared_copies_among_themselves(copies_at_the_name_limit, hasher, lane_s
     linked_names, names_left_apart, names_planned_by_kept_file = [], len(copy_by_shared_identity), Counter()
     for planned_link in planned_links([shared_store_copy.shared_name for shared_store_copy in copy_by_shared_identity.values()], sha256_by_identity):
         lane_name = copy_by_shared_identity[planned_link.duplicate.identity].lane_name
-        names_of_kept_file = os.stat(planned_link.kept.path).st_nlink + names_planned_by_kept_file[planned_link.kept.identity]
-        if names_of_kept_file >= MAXIMUM_NAMES_PER_SHARED_FILE:
+        names_of_kept_file = current_name_count(planned_link.kept.path)
+        if names_of_kept_file is None:
+            rule = CHANGED_DURING_THE_RUN_RULE
+        elif names_of_kept_file + names_planned_by_kept_file[planned_link.kept.identity] >= MAXIMUM_NAMES_PER_SHARED_FILE:
             rule = AT_THE_NAME_LIMIT_RULE
         elif plan_only:
             rule = None
@@ -198,7 +207,11 @@ def relink_shared_store_copies(shared_store_root, lane_stores_root, lane_names, 
     for shared_store_copy in paired.copies:
         lane_name = shared_store_copy.lane_name
         names_planned_for_lane_file = names_added_by_lane_identity[lane_name.identity] if plan_only else 0
-        if os.stat(lane_name.path).st_nlink + names_planned_for_lane_file >= MAXIMUM_NAMES_PER_SHARED_FILE:
+        names_of_lane_file = current_name_count(lane_name.path)
+        if names_of_lane_file is None:
+            skipped_file_count_by_rule[CHANGED_DURING_THE_RUN_RULE] += 1
+            continue
+        if names_of_lane_file + names_planned_for_lane_file >= MAXIMUM_NAMES_PER_SHARED_FILE:
             copies_at_the_name_limit.append(shared_store_copy)
             continue
         rule = hasher.identical_or_rule(shared_store_copy)
