@@ -25,6 +25,8 @@ from native_store.store_paths import (REPOSITORY_ROOT, confined_child_path, lane
                                       require_lane_write_outside_real_lane_stores)
 from native_store.tile_manifest_collision_pin import TileCollisionPinError, require_tile_manifests_pin_collision
 from native_store.unit_ledger import run_at_below_normal_priority
+from native_store.verified_lane_records import (catalog_record_digest, catalog_record_digests, read_verified_lane_record_digests,
+                                                write_verified_lane_record_digests)
 
 LANE_CATALOG_DESCRIPTION = ('Pin a lane store catalog to the SHA-256 of the shared public/l2 catalog it was built on, '
                             'union other lane stores into it, or print the exact restage command with --plan.')
@@ -229,6 +231,23 @@ def union_catalog_of_lanes(project_root, lane_name, union_lane_names, base_sha25
     return union_catalog, {'retiredRecords': retired_records, 'fullVerify': full_verify, **record_counts}
 
 
+def rebase_records_to_verify(catalog, verified_digest_by_record_key, full_verify):
+    record_counts_by_change = {change: Counter() for change in RECORD_CHANGES}
+    records_to_verify = {}
+    for slice_name in KNOWN_CATALOG_SLICES:
+        for record in catalog.get(slice_name, []):
+            verified_digest = verified_digest_by_record_key.get((slice_name, record['id']))
+            if verified_digest is None:
+                change = 'added'
+            else:
+                change = 'skipped' if verified_digest == catalog_record_digest(record) else 'replaced'
+            record_counts_by_change[change][slice_name] += 1
+            if full_verify or change != 'skipped':
+                records_to_verify.setdefault(slice_name, []).append(record)
+    record_counts = {change + 'RecordsBySlice': dict(sorted(counts.items())) for change, counts in record_counts_by_change.items()}
+    return records_to_verify, {'fullVerify': full_verify, **record_counts}
+
+
 def require_distinct_union_lanes(lane_name, union_lane_names):
     if lane_name in union_lane_names:
         raise LaneCatalogError(f'target lane {lane_name} cannot also be a union lane')
@@ -257,18 +276,19 @@ def write_lane_catalog(project_root, lane_name, union_lane_names=(), plan_only=F
     if plan_only and before is None:
         raise LaneCatalogError(f'lane {lane_name} has no catalog: {store_root / "catalog.json"}')
     store_file_sources = {}
-    union_report = {}
     if union_lane_names:
-        catalog, union_report = union_catalog_of_lanes(project_root, lane_name, union_lane_names, base_sha256, catalog, store_file_sources,
-                                                       full_verify)
+        catalog, change_report = union_catalog_of_lanes(project_root, lane_name, union_lane_names, base_sha256, catalog, store_file_sources,
+                                                        full_verify)
     else:
-        verify_pinned_store_files(store_root, catalog, PINNED_STORE_VERIFICATION_WORKER_COUNT)
+        records_to_verify, change_report = rebase_records_to_verify(catalog, read_verified_lane_record_digests(project_root, lane_name),
+                                                                    full_verify)
+        verify_pinned_store_files(store_root, records_to_verify, PINNED_STORE_VERIFICATION_WORKER_COUNT)
         require_lane_tile_manifests_pin_collision(f'lane {lane_name}', store_root, catalog)
         require_npc_profiles_join_models_of_their_mesh(store_root, catalog, shared_store_root(project_root))
     catalog['sourceCatalogSha256'] = base_sha256
     after = json_bytes(catalog)
     summary = {'lane': lane_name, 'laneStoreRoot': store_root.as_posix(), 'catalogSha256': sha256_hex(after),
-               'sourceCatalogSha256': base_sha256, 'recordsBySlice': records_by_slice(catalog), **union_report}
+               'sourceCatalogSha256': base_sha256, 'recordsBySlice': records_by_slice(catalog), **change_report}
     if plan_only:
         if missing_store_file_sources(store_root, store_file_sources) or after != before:
             raise LaneCatalogError(f'lane {lane_name} is not written yet; run write_lane_catalog.py without --plan first')
@@ -276,9 +296,10 @@ def write_lane_catalog(project_root, lane_name, union_lane_names=(), plan_only=F
                 'restageCommand': restage_command(project_root, lane_name, base_sha256)}
     if union_lane_names:
         files_written = copy_store_files(store_root, store_file_sources, before, after)['filesWritten']
-        remove_retired_store_files(store_root, union_report['retiredRecords'])
+        remove_retired_store_files(store_root, change_report['retiredRecords'])
     else:
         files_written = write_store(store_root, {}, before, after)['filesWritten']
+        write_verified_lane_record_digests(project_root, lane_name, catalog_record_digests(catalog))
     refresh_lane_coverage(project_root, lane_name)
     return {**summary, 'filesWritten': files_written}
 
