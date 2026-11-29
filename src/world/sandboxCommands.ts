@@ -16,6 +16,9 @@ const canonicalBodyPartEquipmentSlotPattern = /^body-part:(0|[1-9][0-9]*)$/;
 
 export const maximumSandboxClipNameLength = 128;
 export const attackTargetUnknownReason = "attack-target-unknown";
+export const attackTargetIsAttackerReason = "attack-target-is-attacker";
+export const attackAttackerDeadReason = "attack-attacker-dead";
+export const attackTargetDeadReason = "attack-target-dead";
 export const attackFlagsNotByteReason = "attack-flags-not-byte";
 export const attackSoulshotNotBooleanReason = "attack-soulshot-not-boolean";
 export const largestAttackFlagsByte = 255;
@@ -133,9 +136,12 @@ export function skillCastEvent(entities: ReadonlyMap<string, WorldEntity>, comma
 
 export type AttackTargetResolution = { readonly target: WorldEntity } | { readonly rejectionReason: string };
 
-export function resolveAttackTarget(entities: ReadonlyMap<string, WorldEntity>, attackerId: string, command: AttackCommand): AttackTargetResolution {
-  const target = typeof command.targetId === "string" && command.targetId !== attackerId ? entities.get(command.targetId) : undefined;
+export function resolveAttackTarget(entities: ReadonlyMap<string, WorldEntity>, attacker: WorldEntity, command: AttackCommand): AttackTargetResolution {
+  if (command.targetId === attacker.id) return { rejectionReason: attackTargetIsAttackerReason };
+  const target = typeof command.targetId === "string" ? entities.get(command.targetId) : undefined;
   if (!target) return { rejectionReason: attackTargetUnknownReason };
+  if (attacker.health <= 0) return { rejectionReason: attackAttackerDeadReason };
+  if (target.health <= 0) return { rejectionReason: attackTargetDeadReason };
   if (!Number.isInteger(command.flags) || command.flags < 0 || command.flags > largestAttackFlagsByte) return { rejectionReason: attackFlagsNotByteReason };
   if (typeof command.soulshot !== "boolean") return { rejectionReason: attackSoulshotNotBooleanReason };
   return { target };

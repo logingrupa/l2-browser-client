@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
-import { nativeNpcStateClips } from "../../src/runtime/sandboxNpcAppearances";
+import { nativeNpcStateClips } from "../../src/runtime/nativeNpcStateClips";
 import { nativeWindowBoundMaximumAttribute, nativeWindowBoundValueAttribute } from "../../src/ui/nativeWindows/nativeWindowBoundValueAttributes";
 import { desktopViewport, expectNoHorizontalScrollOnPortraitPhone, landscapePhone } from "./browserViewports";
 import { nativeSandboxStaged, nativeSandboxStagingRequirement } from "./nativeSandboxRoute";

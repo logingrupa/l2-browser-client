@@ -9,7 +9,7 @@ import type { CharacterVisual, CharacterVisualFactory } from "../../src/assets/C
 import type { NativeCatalogIndex, NativeCatalogLookup } from "../../src/assets/native/nativeCatalogIndex";
 import { nativeCharacterFactory } from "../../src/assets/native/NativeCharacterVisual";
 import { EntityRegistry } from "../../src/entities/EntityRegistry";
-import { nativeNpcStateClips } from "../../src/runtime/sandboxNpcAppearances";
+import { nativeNpcStateClips } from "../../src/runtime/nativeNpcStateClips";
 import { createMissingAssetMarkerVisual, sandboxNpcVisualFactory, type SandboxAppearanceOfNpc } from "../../src/runtime/sandboxNpcVisual";
 import { createSpawnedNpcEntity } from "../../src/world/sandboxCommands";
 import type { GameWorldAdapter } from "../../src/world/GameWorldAdapter";

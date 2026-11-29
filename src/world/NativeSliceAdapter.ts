@@ -229,7 +229,7 @@ export class NativeSliceAdapter implements GameWorldAdapter {
       ...(target ? { actionTargetId: target.id } : {}), animationSequence: (player.animationSequence ?? 0) + 1 });
   }
   private attack(attacker: WorldEntity, command: AttackCommand): void {
-    const resolution = resolveAttackTarget(this.entities, attacker.id, command);
+    const resolution = resolveAttackTarget(this.entities, attacker, command);
     if ("rejectionReason" in resolution) { this.emit(commandRejectedEvent(command.type, resolution.rejectionReason)); return; }
     const { target } = resolution;
     const facing = yawFacingTarget(attacker, target);

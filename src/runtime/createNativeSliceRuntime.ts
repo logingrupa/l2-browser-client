@@ -38,6 +38,7 @@ import { sandboxCharacterVisualFactory } from "./sandboxCharacterVisual";
 import { sandboxCharacterAppearances, servedPlayerAppearanceId, servedPlayerCharacterProfile } from "./sandboxCharacterAppearances";
 import { collisionCylinderOf, sandboxSpawnCollision } from "./sandboxSpawnCollision";
 import { attachSandboxCommandSheet } from "./attachSandboxCommandSheet";
+import { recordSuppliedAttacks } from "../world/suppliedAttackRecords";
 import { actorClipListingEvents, wireSpawnedActorSounds } from "./spawnedActorSoundWiring";
 import { createSandboxRuntimeActions } from "./sandboxRuntimeActions";
 import { mountSandboxWindowLayer } from "./mountSandboxWindowLayer";
@@ -228,9 +229,12 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
       const pawn = listenerFollowsLocalPawn() ? localPawn.location() : null;
       return pawn ? [pawn.x, pawn.y, pawn.z] : null;
     };
+    const suppliedAttackRecords = recordSuppliedAttacks(adapter);
+    boundaryReleases.push(() => suppliedAttackRecords.dispose());
     const { combatAudio, combatFailure } = createNativeSliceCombatAudio(nativeAudio, {
       entity: id => registry.entity(id), sourceClock: id => registry.sourceClock(id),
-      selectedEntityId: () => registry.selectedEntityId, paused: () => adapter.isPaused || isSceneSuspended(scene),
+      selectedEntityId: () => registry.selectedEntityId, suppliedAttack: attackerId => suppliedAttackRecords.latestForAttacker(attackerId),
+      paused: () => adapter.isPaused || isSceneSuspended(scene),
       listener: localPawnListenerLocation,
     }, [
       { entityId: "local-player", catalogId: playerProfile.catalogId, asset: fighter,

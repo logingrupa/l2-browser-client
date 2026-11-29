@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { NativeSliceAdapter } from "../../src/world/NativeSliceAdapter";
-import { attackFlagsNotByteReason, attackSoulshotNotBooleanReason, attackTargetUnknownReason } from "../../src/world/sandboxCommands";
+import { attackAttackerDeadReason, attackFlagsNotByteReason, attackSoulshotNotBooleanReason, attackTargetDeadReason, attackTargetIsAttackerReason,
+  attackTargetUnknownReason } from "../../src/world/sandboxCommands";
 import type { WorldCommand, WorldEntity, WorldEvent } from "../../src/world/worldTypes";
 
 function createAdapterWithSpawnedGremlin() {
@@ -64,9 +65,25 @@ describe("attack on NativeSliceAdapter", () => {
       { type: "attack", targetId: gremlin.id, flags: 1.5, soulshot: false },
       { type: "attack", targetId: gremlin.id, flags: 0, soulshot: 1 } as unknown as WorldCommand];
     for (const command of rejectedCommands) adapter.dispatch(command);
-    expect(events).toEqual([attackTargetUnknownReason, attackTargetUnknownReason, attackFlagsNotByteReason, attackFlagsNotByteReason,
+    expect(events).toEqual([attackTargetUnknownReason, attackTargetIsAttackerReason, attackFlagsNotByteReason, attackFlagsNotByteReason,
       attackFlagsNotByteReason, attackSoulshotNotBooleanReason].map(reason => ({ type: "command-rejected", commandType: "attack", reason })));
     expect(entityById(adapter, "local-player")).toMatchObject({ animation: "idle" });
+    adapter.dispose();
+  });
+
+  it("rejects an attack on a dead target and an attack by a dead attacker without replaying the attack animation", () => {
+    const { adapter, events, gremlin } = createAdapterWithSpawnedGremlin();
+    const attackOnGremlin: WorldCommand = { type: "attack", targetId: gremlin.id, flags: 0, soulshot: false };
+    const rejectionReasons = () => events.flatMap(event => event.type === "command-rejected" ? [event.reason] : []);
+    adapter.dispatch({ type: "set-health", entityId: gremlin.id, health: 0 });
+    adapter.dispatch(attackOnGremlin);
+    adapter.dispatch({ type: "set-health", entityId: gremlin.id, health: 37 });
+    adapter.dispatch({ type: "set-health", entityId: "local-player", health: 0 });
+    adapter.dispatch(attackOnGremlin);
+    expect(rejectionReasons()).toEqual([attackTargetDeadReason, attackAttackerDeadReason]);
+    expect(events.some(event => event.type === "attack")).toBe(false);
+    expect(entityById(adapter, "local-player")).toMatchObject({ animation: "idle" });
+    expect(entityById(adapter, "local-player")?.animationSequence).toBeUndefined();
     adapter.dispose();
   });
 });

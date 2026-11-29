@@ -3,7 +3,8 @@ import type { NativeCharacterProfile } from "../../src/assets/native/NativeChara
 import type { NativeNpcProfile } from "../../src/assets/native/loadNativeNpcProfiles";
 import type { NativeCatalogIndex } from "../../src/assets/native/nativeCatalogIndex";
 import { sha256 } from "../../src/assets/package/readAssetPackage";
-import { nativeNpcStateClips, sandboxNpcAppearances, type SandboxNpcAppearanceSources } from "../../src/runtime/sandboxNpcAppearances";
+import { nativeNpcStateClips } from "../../src/runtime/nativeNpcStateClips";
+import { sandboxNpcAppearances, type SandboxNpcAppearanceSources } from "../../src/runtime/sandboxNpcAppearances";
 import { resolveSandboxNpcPresentation } from "../../src/runtime/sandboxNpcVisual";
 import { assetFixture } from "../fixtures/assetPackageFixture";
 import { catalogWith, musverenProfile, serveFiles } from "../support/nativeCatalogIndexFixtures";

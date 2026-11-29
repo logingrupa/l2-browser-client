@@ -5,8 +5,7 @@ import type { NativeNpcProfile } from "../assets/native/loadNativeNpcProfiles";
 import type { NativeNpcCatalogRecord } from "../assets/native/nativeCatalogIndex";
 import type { NativeCatalog } from "../assets/native/readNativeCatalog";
 import type { SandboxAppearanceOfNpc } from "./sandboxNpcVisual";
-
-export const nativeNpcStateClips: NativeCharacterProfile["clips"] = { idle: "Wait", run: "run", attack: "atk01", death: "death" };
+import { nativeNpcStateClips } from "./nativeNpcStateClips";
 
 export interface SandboxNpcAppearanceSources {
   readonly catalog: NativeCatalog;

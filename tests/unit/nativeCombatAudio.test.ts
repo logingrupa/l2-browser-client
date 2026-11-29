@@ -5,6 +5,7 @@ import { readAssetPackage, sha256, type AssetPackage } from "../../src/assets/pa
 import { copyAssetPackage } from "./support/copyAssetPackage";
 import type { WorldAudioPlaybackReceipt, WorldAudioVoice, WorldAudioVoiceOptions } from "../../src/audio/WorldAudioMixer";
 import type { WorldEntity } from "../../src/world/worldTypes";
+import type { SuppliedAttackRecord } from "../../src/world/suppliedAttackRecords";
 import { createNativeCombatAudio, nativeAttackEvents, nativeAttackShotRoute, nativeCombatGain, nativePercentChance, summarizeNativeCombatDispatch,
   APP_RAND_RANGE, FALLBACK_SHOT_FRACTION, OFFLINE_OUTCOME, PRESENTATION_STATUS, type NativeCombatActor, type NativeCombatAudioOptions } from "../../src/audio/nativeCombatAudio";
 import { loadNativeCombatAudio, parseNativeCombatManifest, type NativeCombatAudioBundle, type NativeCombatRole,
@@ -96,7 +97,7 @@ function fakeMixer() {
 function fixture(options: NativeCombatAudioOptions = {}, randoms: number[] = [], listener: [number, number, number] | null = null) {
   const entities = new Map<string, WorldEntity>([["local-player", entity("local-player", "local-player", 0)], ["native-musveren", entity("native-musveren", "monster", 1.4)]]);
   const clocks = new Map<string, NativeActorClock | null>([["local-player", clock("Wait", 0, { mode: "loop" })], ["native-musveren", clock("Wait", 0, { mode: "loop" })]]);
-  let selected: string | null = null, paused = false;
+  let selected: string | null = null, paused = false, suppliedAttackRecord: SuppliedAttackRecord | null = null;
   const fake = fakeMixer();
   const actors: NativeCombatActor[] = [
     { entityId: "local-player", catalogId: "human-male-fighter:0", asset: fighterAsset, collisionRadiusMetres: .09, collisionHeightMetres: .235 },
@@ -104,10 +105,12 @@ function fixture(options: NativeCombatAudioOptions = {}, randoms: number[] = [],
   const queue = [...randoms];
   const combat = createNativeCombatAudio(bundle, fake.mixer, {
     entity: id => entities.get(id) ?? null, sourceClock: id => clocks.get(id) ?? null,
-    selectedEntityId: () => selected, paused: () => paused, listener: () => listener,
+    selectedEntityId: () => selected, suppliedAttack: attackerId => suppliedAttackRecord?.attack.attackerId === attackerId ? suppliedAttackRecord : null,
+    paused: () => paused, listener: () => listener,
   }, actors, { random: () => queue.length ? queue.shift()! : 0, ...options });
   const step = (id: string, value: NativeActorClock | null) => { clocks.set(id, value); combat.update(); };
-  return { combat, ...fake, entities, clocks, step, queue, select(id: string | null) { selected = id; }, pause(value: boolean) { paused = value; } };
+  return { combat, ...fake, entities, clocks, step, queue, select(id: string | null) { selected = id; }, pause(value: boolean) { paused = value; },
+    supplyAttack(record: SuppliedAttackRecord | null) { suppliedAttackRecord = record; } };
 }
 type Fixture = ReturnType<typeof fixture>;
 const keys = (fake: Fixture) => fake.voices.map(voice => voice.key);
@@ -176,6 +179,26 @@ describe("browser combat hit sounds (native Q4 routes)", () => {
     expect(shots.map(row => [row.notify.split(".").at(-1), row.shot, row.flags, row.outcome])).toEqual([
       ["AnimNotify_AttackShot145", { index: 1, count: 2 }, 0, "played"], ["AnimNotify_AttackShot146", { index: 2, count: 2 }, 0, "played"]]);
     expect(fake.combat.inspection().offlineOutcome).toBe(OFFLINE_OUTCOME);
+  });
+
+  it("route C takes the target, flags and soulshot from the supplied attack record of the attacker's current attack animation", () => {
+    const fake = fixture({ reachMetres: .5, targetRule: "selected" });
+    const attackingPlayer = entity("local-player", "local-player", 0, { animation: "attack", animationSequence: 1 });
+    fake.entities.set("local-player", attackingPlayer);
+    const supply = (flags: number, soulshot: boolean, attackerAnimationSequence: number) => fake.supplyAttack({ attackerAnimationSequence,
+      attack: { type: "attack", attackerId: "local-player", targetId: "native-musveren", flags, soulshot } });
+    const attackShotDispatch = () => {
+      fake.endAll(); fake.step("local-player", clock("Atk01_Hand", .016)); fake.step("local-player", clock("Atk01_Hand", .43));
+      return fake.combat.inspection().recent.filter(row => row.route === "C").at(-1)!;
+    };
+    supply(0x80, false, 1);
+    expect(attackShotDispatch()).toMatchObject({ targetId: "native-musveren", flags: 0x80, shotRoute: "miss", outcome: "miss", sounds: [] });
+    supply(0, true, 1);
+    const soulshotDispatch = attackShotDispatch();
+    expect(soulshotDispatch).toMatchObject({ targetId: "native-musveren", flags: 0, shotRoute: "soulshot", outcome: "played", reachGated: false });
+    expect(soulshotDispatch.sounds.map(sound => sound.reference)).toContain("SkillSound.Soul_Shot_Shot");
+    supply(0x80, false, 0);
+    expect(attackShotDispatch()).toMatchObject({ outcome: "no-target", flags: null, shotRoute: null });
   });
 
   it("route A plays on a miss (no target or out of reach); only route C needs a target in reach", () => {
@@ -317,7 +340,7 @@ describe("browser combat hit sounds (native Q4 routes)", () => {
   it("reports no routing diagnostic for a generated actor-sounds bundle", () => {
     const { mixer } = fakeMixer();
     const generated = createNativeCombatAudio({ ...bundle, id: "actor-sounds:npc:21622" }, mixer,
-      { entity: () => null, sourceClock: () => null, selectedEntityId: () => null, paused: () => false }, []);
+      { entity: () => null, sourceClock: () => null, selectedEntityId: () => null, suppliedAttack: () => null, paused: () => false }, []);
     expect(generated.inspection().diagnostics.filter(line => line.startsWith("Combat role routing unresolved"))).toEqual([]);
   });
 
@@ -346,15 +369,15 @@ describe("browser combat hit sounds (native Q4 routes)", () => {
 
   it("registers staged sounds and reports source-mismatched actors or a missing config row without guessing", () => {
     const { mixer } = fakeMixer();
-    const combat = createNativeCombatAudio(bundle, mixer, { entity: () => null, sourceClock: () => null, selectedEntityId: () => null, paused: () => false },
+    const combat = createNativeCombatAudio(bundle, mixer, { entity: () => null, sourceClock: () => null, selectedEntityId: () => null, suppliedAttack: () => null, paused: () => false },
       [{ entityId: "local-player", catalogId: "human-male-fighter:0", asset: monsterAsset, collisionRadiusMetres: .09 }]);
     expect(mixer.register).toHaveBeenCalledWith("key:ItemSound.fist_1", new Uint8Array([1]));
     expect(combat.inspection().actors[0]!.selection).toBeNull();
     expect(combat.inspection().diagnostics[0]).toContain("source differs");
-    const missing = createNativeCombatAudio(null, mixer, { entity: () => null, sourceClock: () => null, selectedEntityId: () => null, paused: () => false }, []);
+    const missing = createNativeCombatAudio(null, mixer, { entity: () => null, sourceClock: () => null, selectedEntityId: () => null, suppliedAttack: () => null, paused: () => false }, []);
     expect(missing.inspection().diagnostics).toContain("Combat sound bundle is not staged (catalog.combatAudio).");
     const noConfig = createNativeCombatAudio({ ...bundle, selections: bundle.selections.filter(row => row.kind !== "config") }, mixer,
-      { entity: () => null, sourceClock: () => null, selectedEntityId: () => null, paused: () => false }, []);
+      { entity: () => null, sourceClock: () => null, selectedEntityId: () => null, suppliedAttack: () => null, paused: () => false }, []);
     expect(noConfig.inspection().diagnostics[0]).toContain("no ALAudio.int config row");
     expect(noConfig.inspection().rules.config).toBe("missing");
   });
@@ -546,7 +569,7 @@ describe.skipIf(!stagedCatalog?.combatAudio)("staged combat bundle with the real
     const clocks = new Map<string, NativeActorClock>();
     const fake = fakeMixer();
     const combat = createNativeCombatAudio(staged, fake.mixer, { entity: id => entities.get(id) ?? null, sourceClock: id => clocks.get(id) ?? null,
-      selectedEntityId: () => "native-musveren", paused: () => false }, [
+      selectedEntityId: () => "native-musveren", suppliedAttack: () => null, paused: () => false }, [
       { entityId: "local-player", catalogId: "human-male-fighter:0", asset: fighter, collisionRadiusMetres: .09 },
       { entityId: "native-musveren", catalogId: "musveren:0", asset: monster, collisionRadiusMetres: .18 }], { random: () => 0 });
     expect(combat.inspection().diagnostics).toEqual(combatAudioRoleRoutingDiagnostics(staged));
@@ -582,7 +605,7 @@ describe.skipIf(!stagedCatalog?.combatAudio)("staged combat bundle with the real
     const clocks = new Map<string, NativeActorClock>();
     const fake = fakeMixer();
     const combat = createNativeCombatAudio(staged, fake.mixer, { entity: id => entities.get(id) ?? null, sourceClock: id => clocks.get(id) ?? null,
-      selectedEntityId: () => "native-musveren", paused: () => false }, [
+      selectedEntityId: () => "native-musveren", suppliedAttack: () => null, paused: () => false }, [
       { entityId: "local-player", catalogId, asset: player, collisionRadiusMetres: .09 },
       { entityId: "native-musveren", catalogId: "musveren:0", asset: monster, collisionRadiusMetres: .18 }], { random: appRandZeroAlwaysPlayingAttackVoice });
     expect(combat.inspection().diagnostics).toEqual(combatAudioRoleRoutingDiagnostics(staged));
@@ -614,7 +637,7 @@ describe.skipIf(!stagedCatalog?.combatAudio)("staged combat bundle with the real
     const entities = new Map([["local-player", entity("local-player", "local-player", 0, { animation: "attack", actionPreview: "special-attack" })]]);
     const clocks = new Map<string, NativeActorClock>();
     const combat = createNativeCombatAudio(staged, fake.mixer, { entity: id => entities.get(id) ?? null, sourceClock: id => clocks.get(id) ?? null,
-      selectedEntityId: () => null, paused: () => false }, [
+      selectedEntityId: () => null, suppliedAttack: () => null, paused: () => false }, [
       { entityId: "local-player", catalogId: "human-female-fighter:0", asset: female, collisionRadiusMetres: .08 }],
       { random: () => randoms.length ? randoms.shift()! : 0 });
     player.start(special(0)); clocks.set("local-player", special(0)); combat.update();

@@ -1,6 +1,7 @@
 import type { AssetPackage } from "../assets/package/readAssetPackage";
 import type { NativeActorClock } from "../assets/native/NativeActor";
 import type { WorldEntity } from "../world/worldTypes";
+import type { SuppliedAttack, SuppliedAttackRecord } from "../world/suppliedAttackRecords";
 import type { WorldAudioMixer, WorldAudioPlaybackReceipt, WorldAudioVector } from "./WorldAudioMixer";
 import type { NativeCombatAudioBundle, NativeCombatRole, NativeCombatSelection, NativeCombatSlot, NativeCombatSoundSet } from "./loadNativeCombatAudio";
 import { combatAudioRoleRoutingDiagnostics } from "./combatAudioRoleRouting";
@@ -61,6 +62,7 @@ export interface NativeCombatWorld {
   entity(entityId: string): WorldEntity | null;
   sourceClock(entityId: string): NativeActorClock | null;
   selectedEntityId(): string | null;
+  suppliedAttack(attackerId: string): SuppliedAttackRecord | null;
   paused(): boolean;
   listener?(): WorldAudioVector | null;
 }
@@ -300,11 +302,12 @@ export function createNativeCombatAudio(bundle: NativeCombatAudioBundle | null, 
     }
     return { set: attacker.selection?.roles.attackItem, cue: { volume: configValue("CharSound.Vol"), radius: configValue("CharSound.Radius"), source: "ALAudio.int [CharSound]" } };
   };
-  const impact = (dispatch: NativeCombatDispatch, target: Bound, targetEntity: WorldEntity, flags: number, audition: boolean) => {
-    const route = nativeAttackShotRoute(flags);
+  const impact = (dispatch: NativeCombatDispatch, targetSelection: NativeCombatSelection | null, targetEntity: WorldEntity, flags: number,
+    attackerSoulshot: boolean, audition: boolean) => {
+    const route = nativeAttackShotRoute(flags, attackerSoulshot);
     dispatch.flags = flags; dispatch.shotRoute = route;
     if (route === "miss") { dispatch.outcome = "miss"; dispatch.skipped.push({ role: "defense", reason: "miss", detail: "flags 0x80: no sound" }); return; }
-    const npcTarget = !playerKind(targetEntity), npc = npcNumbers(target.selection);
+    const npcTarget = !playerKind(targetEntity), npc = npcNumbers(targetSelection);
     const npcCue: Cue = { volume: npc.volume ?? 250, radius: npc.radius ?? 50, source: "npcgrp +0xd0/+0xcc" };
     const charCue: Cue = { volume: configValue("CharSound.Vol"), radius: configValue("CharSound.Radius"), source: "ALAudio.int [CharSound]" };
     if (dispatch.special) play(dispatch, "shot", skill?.roles.shot, targetEntity,
@@ -314,18 +317,18 @@ export function createNativeCombatAudio(bundle: NativeCombatAudioBundle | null, 
       play(dispatch, route, config?.roles[route], targetEntity,
         { volume: configValue(`EtcSound.${key}_Vol`), radius: configValue(`EtcSound.${key}_Radius`), source: `ALAudio.int [EtcSound] ${key}` }, { audition });
     } else if (npcTarget) {
-      play(dispatch, "defense", target.selection?.roles.defense, targetEntity, npcCue, { audition });
+      play(dispatch, "defense", targetSelection?.roles.defense, targetEntity, npcCue, { audition });
     } else {
       const upper = targetEntity.equipment?.upper;
       const armor = upper === undefined ? undefined : selections.find(row => row.kind === "armor" && row.itemId === upper)?.roles.defense;
       if (armor?.slots.length) play(dispatch, "defense", armor, targetEntity,
         { volume: configValue("ItemSound.Vol"), radius: configValue("ItemSound.Radius"), source: "ALAudio.int [ItemSound]" }, { audition });
-      else play(dispatch, "defense", target.selection?.roles.defense, targetEntity, charCue, { audition });
+      else play(dispatch, "defense", targetSelection?.roles.defense, targetEntity, charCue, { audition });
     }
     const threshold = npcTarget ? npc.random ?? 70 : configValue("CharSound.Random");
     if (!audition && !roll(threshold)) {
       dispatch.skipped.push({ role: "damage", reason: "chance", detail: `appRand()%100 > ${threshold} (p ${nativePercentChance(threshold).toFixed(3)})` });
-    } else play(dispatch, "damage", target.selection?.roles.damage, targetEntity, npcTarget ? npcCue : charCue, { audition });
+    } else play(dispatch, "damage", targetSelection?.roles.damage, targetEntity, npcTarget ? npcCue : charCue, { audition });
   };
   const fire = (attacker: Bound, entity: WorldEntity, tracker: Tracker, event: AttackEvent, observed: number) => {
     const route: NativeCombatRoute = event.type === "AnimNotify_AttackVoice" ? "B" : event.type === "AnimNotify_AttackItem" ? "A" : "C";
@@ -352,12 +355,28 @@ export function createNativeCombatAudio(bundle: NativeCombatAudioBundle | null, 
       const item = attackItem(attacker, entity);
       play(dispatch, "attackItem", item.set, entity, item.cue, { isPlayingSkip: true });
     }
+    const suppliedAttack = suppliedAttackOfCurrentAnimation(entity);
+    if (suppliedAttack) return remember(impactOfSuppliedAttack(dispatch, attacker, entity, suppliedAttack));
     const resolved = resolveTarget(attacker, entity, tracker);
     dispatch.distanceMetres = resolved.distance;
     if ("reason" in resolved) { if (!dispatch.sounds.length) dispatch.outcome = resolved.reason; return remember(dispatch); }
     dispatch.targetId = resolved.entity.id; dispatch.reachGated = resolved.gated;
-    impact(dispatch, resolved.target, resolved.entity, OFFLINE_ATTACK_FLAGS, false);
+    impact(dispatch, resolved.target.selection, resolved.entity, OFFLINE_ATTACK_FLAGS, false, false);
     settle(dispatch); return remember(dispatch);
+  };
+  const suppliedAttackOfCurrentAnimation = (attackerEntity: WorldEntity): SuppliedAttack | null => {
+    const suppliedRecord = world.suppliedAttack(attackerEntity.id);
+    return suppliedRecord && suppliedRecord.attackerAnimationSequence === (attackerEntity.animationSequence ?? 0) ? suppliedRecord.attack : null;
+  };
+  const impactOfSuppliedAttack = (dispatch: NativeCombatDispatch, attacker: Bound, attackerEntity: WorldEntity, suppliedAttack: SuppliedAttack) => {
+    const targetEntity = world.entity(suppliedAttack.targetId);
+    if (!targetEntity) { if (!dispatch.sounds.length) dispatch.outcome = "no-target"; return dispatch; }
+    const targetRow = boundOf(targetEntity.id);
+    dispatch.targetId = targetEntity.id;
+    dispatch.distanceMetres = targetRow ? gap(attacker, attackerEntity, targetRow, targetEntity) : null;
+    impact(dispatch, targetRow?.selection ?? null, targetEntity, suppliedAttack.flags, suppliedAttack.soulshot, false);
+    settle(dispatch);
+    return dispatch;
   };
   const release = (entityId: string) => { mixer.stopOwner(owner(entityId)); pawnSounds.release(owner(entityId)); };
   const reset = (entityId: string) => { if (trackers.delete(entityId)) release(entityId); };
@@ -435,7 +454,7 @@ export function createNativeCombatAudio(bundle: NativeCombatAudioBundle | null, 
       dispatch.distanceMetres = gap(attacker, attackerEntity, target, targetEntity);
       const item = attackItem(attacker, attackerEntity);
       play(dispatch, "attackItem", item.set, attackerEntity, item.cue, { audition: true });
-      impact(dispatch, target, targetEntity, flags, true);
+      impact(dispatch, target.selection, targetEntity, flags, false, true);
       settle(dispatch);
       return remember(dispatch);
     },
@@ -515,7 +534,7 @@ export function describeNativeCombatAudio(audio: Pick<NativeCombatAudio, "inspec
     { name: "combat.attackOutcome", label: "AttackShot outcome",
       value: () => { const hit = audio.readout().lastHit; return `flags ${hit?.flags ?? OFFLINE_ATTACK_FLAGS} → ${hit?.shotRoute ?? "defense"}`; },
       values: "0x80 miss | 0x40 shield | 0x20 critical | 0x10 soulshot | else normal hit",
-      source: `${OFFLINE_OUTCOME}. APawn::Action_Attack 0x10626bb0 branch order; [EtcSound] ${config ? `${setSummary(config.roles.critical)} | ${setSummary(config.roles.soulshot)}` : "not staged"}.`,
+      source: `The supplied attack record's flags and soulshot for the attacker's current attack animation; without one, ${OFFLINE_OUTCOME}. APawn::Action_Attack 0x10626bb0 branch order; [EtcSound] ${config ? `${setSummary(config.roles.critical)} | ${setSummary(config.roles.soulshot)}` : "not staged"}.`,
       status: "presentation", detail: `${OFFLINE_OUTCOME} — presentation choice; the flags branches themselves are native.` },
     { name: "combat.defenseSound", label: "Route C · defense", value: last("defense"),
       values: `${sets(npcs, "defense")} | ${sets(armor, "defense")} (chest armor) | ${sets(fighters, "defense")}`,
