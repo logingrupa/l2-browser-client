@@ -37,12 +37,9 @@ import { sandboxNpcVisualFactory } from "./sandboxNpcVisual";
 import { sandboxCharacterVisualFactory } from "./sandboxCharacterVisual";
 import { sandboxCharacterAppearances, servedPlayerAppearanceId, servedPlayerCharacterProfile } from "./sandboxCharacterAppearances";
 import { collisionCylinderOf, sandboxSpawnCollision } from "./sandboxSpawnCollision";
-import { attachSandboxCommandSheet } from "./attachSandboxCommandSheet";
+import { attachNativeSliceSandbox } from "./attachNativeSliceSandbox";
 import { recordSuppliedAttacks } from "../world/suppliedAttackRecords";
 import { actorClipListingEvents, wireSpawnedActorSounds } from "./spawnedActorSoundWiring";
-import { createSandboxRuntimeActions } from "./sandboxRuntimeActions";
-import { mountSandboxWindowLayer } from "./mountSandboxWindowLayer";
-import { readNativeTableNameIndex } from "../ui/nativeTables/readNativeTableNameIndex";
 import { fetchServedNativeTable } from "../assets/native/fetchServedNativeTable";
 import { createServedSkillCastTables } from "../assets/native/servedSkillCastTables";
 import { wireSkillCastAnimation } from "../animation/skillCastAnimationWiring";
@@ -346,17 +343,9 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
       locomotionClips, specialAttackPreview, world, audio: nativeAudio, footsteps, footstepGround, localSurfaceContact, combatAudio, combatFailure, effects,
       cameraControls: { follow, frameWorld, frameFlame, flamePlacementIds, isFollowingFighter: () => followFighter },
       focusEffectCamera: () => effectCamera?.focus(), isDisposed: () => disposed, addRelease });
-    const sandboxLifetime = new AbortController();
-    boundaryReleases.push(() => sandboxLifetime.abort());
-    const sandboxWindows = mountSandboxWindowLayer(ui.root, adapter, registry);
-    boundaryReleases.push(sandboxWindows.release);
-    boundaryReleases.push(attachSandboxCommandSheet({ section: ui.sheet.section("sandbox", { title: "Sandbox", order: 5 }), adapter,
-      indexFailure: catalogIndexFailure, skillCast, skillCastFailure: effects.skillCastFailure, actorSounds: spawnedActorSounds, pickerContext: {
-        host: createSandboxRuntimeActions({ adapter, windowLayer: sandboxWindows.layer, location: window.location, signal: sandboxLifetime.signal,
-          clipListings: clipPreview }),
-        catalogIndex, readNameIndex: readNativeTableNameIndex, selectedEntityId: () => registry.selectedEntityId,
-        currentTileId: () => selectedNativeTileIdentity(window.location), signal: sandboxLifetime.signal,
-      } }));
+    boundaryReleases.push(attachNativeSliceSandbox({ interfaceRoot: ui.root, section: ui.sheet.section("sandbox", { title: "Sandbox", order: 5 }),
+      adapter, registry, catalogIndex, indexFailure: catalogIndexFailure, skillCast, skillCastFailure: effects.skillCastFailure,
+      actorSounds: spawnedActorSounds, clipListings: clipPreview }));
     const failFlames = (error: unknown) => nativeSliceSheet.failFlames(error);
     const observer = scene.onBeforeRenderObservable.add(() => {
       if (isSceneSuspended(scene)) { audio.setPaused(true); return; }
