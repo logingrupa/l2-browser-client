@@ -16,13 +16,13 @@ from native_store.coverage_denominators import (COVERAGE_PART_ORDER, SANDBOX_DEN
 from native_store.data_ui_table_manifest import DATA_UI_LANE_NAME, DataUiTableManifestError, data_ui_table_manifest
 from native_store.gap_census_derived_parts import (NPC_SOUNDS_KEY_KIND, SKILL_SOUND_ROW_STEP, STEP_PENDING_REASON_PREFIX,
                                                   derived_tile_denominator)
-from native_store.gap_census import ETCITEM_TABLE_NAME, ITEMNAME_TABLE_NAME, ITEMS_PART, GapCensusIncompleteError, item_census_rows
+from native_store.decoded_item_ids import DECODED_ITEM_ID_FIELDS, ETCITEM_TABLE_NAME, ITEMNAME_TABLE_NAME, ITEMS_PART, DecodedItemIdsError, decoded_item_ids
+from native_store.gap_census import GapCensusIncompleteError, item_census_rows
 from native_store.store_paths import REPOSITORY_ROOT, read_lane_parts_by_name
 from reference_client_guard import REFERENCE_CLIENT_LOCK_PATH
 
 ACTOR_UNIT_CENSUS_PATH = REPOSITORY_ROOT / 'docs' / 'parts' / 'npcs' / 'actor-unit-census.json'
 INTERFACE_WINDOW_CENSUS_PATH = REPOSITORY_ROOT / 'docs' / 'parts' / 'ui' / 'interface-window-census.json'
-DECODED_ITEM_ID_FIELDS = {ITEMNAME_TABLE_NAME: ('item_name', 'id'), ETCITEM_TABLE_NAME: ('item', 'object_id')}
 WINDOW_CENSUS_SCHEMA_VERSION = 1
 NPCGRP_TABLE_NAME = 'npcgrp'
 NPCGRP_ROWS_FIELD = 'npc'
@@ -158,16 +158,11 @@ def census_item_table_manifest(project_root, table_name):
     return manifest
 
 
-def decoded_item_ids(manifest, table_name):
-    list_field, id_field = DECODED_ITEM_ID_FIELDS[table_name]
-    records = manifest['records'].get(list_field)
-    if not (isinstance(records, list) and all(isinstance(record, dict) and id_field in record for record in records)):
-        raise GapCensusIncompleteError(f'part {ITEMS_PART}: decoded {table_name} records.{list_field} must list objects with {id_field}')
-    return [record[id_field] for record in records]
-
-
 def census_item_join_rows(project_root, weapon_and_armor_rows):
     manifests = {table_name: census_item_table_manifest(project_root, table_name) for table_name in DECODED_ITEM_ID_FIELDS}
     sources = {table_name: {'path': manifest['sourcePath'], 'sha256': manifest['sourceSha256']} for table_name, manifest in manifests.items()}
-    return item_census_rows(decoded_item_ids(manifests[ITEMNAME_TABLE_NAME], ITEMNAME_TABLE_NAME), weapon_and_armor_rows,
-                            decoded_item_ids(manifests[ETCITEM_TABLE_NAME], ETCITEM_TABLE_NAME), sources)
+    try:
+        item_ids, etc_item_ids = (decoded_item_ids(manifests[table_name], table_name) for table_name in (ITEMNAME_TABLE_NAME, ETCITEM_TABLE_NAME))
+    except DecodedItemIdsError as error:
+        raise GapCensusIncompleteError(str(error)) from error
+    return item_census_rows(item_ids, weapon_and_armor_rows, etc_item_ids, sources)

@@ -4,7 +4,7 @@ from actors.actor_unit_inventory import (ARMOR_MESH_UNIT_KIND, ARMORGRP_TABLE_NA
                                          WEAPON_MESH_UNIT_KIND, WEAPONGRP_TABLE_NAME, conversion_unit_key)
 from actors.item_unit_inventory import ITEM_PART_NAME, armor_column_selection, weapon_selection
 from actors.npc_requests import ACTOR_DEFAULT_UNRESOLVED_REASON_PREFIX
-from native_store.gap_census import ETCITEM_PRESENTATION_UNPLANNED_REASON, ITEM_GROUP_ROW_ABSENT_REASON
+from native_store.decoded_item_ids import ETCITEM_PRESENTATION_UNPLANNED_REASON, ITEM_GROUP_ROW_ABSENT_REASON
 
 ITEM_ROW_COLLECTION = 'item'
 ITEM_STEP = 'items'

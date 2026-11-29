@@ -18,7 +18,7 @@ from native_assets import UMODEL_SHA256, implementation_hash
 from native_assets_lib.gltf import json_bytes
 from native_store.catalog_writer import read_store_catalog, write_store
 from native_store.data_ui_table_manifest import data_ui_table_manifest
-from native_store.gap_census_denominators import decoded_item_ids
+from native_store.decoded_item_ids import decoded_item_ids
 from native_store.linked_file_copy import link_or_copy_file
 from native_store.unit_ledger import RECEIPT_RECORD_NAME, UnitLedger, locked_input_records
 from reference_client_guard import ReferenceClientLockError

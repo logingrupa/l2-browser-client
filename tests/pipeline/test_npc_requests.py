@@ -13,7 +13,7 @@ from unittest.mock import Mock, patch
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPOSITORY_ROOT / 'scripts'))
 
-from actors import convert_actors
+from actors import convert_actors, npc_conversion
 from actors.actor_unit_inventory import ACTOR_UNIT_CENSUS_RELATIVE_PATH, NPC_MODEL_UNIT_KIND, conversion_unit_key
 from actors.npc_requests import (animation_reference_gap_reason, label_npc_sound_identities, npc_effect_binding_record, npc_model_request,
                                  npc_profile_recipe)
@@ -170,9 +170,9 @@ class UnresolvedActorDefaultTests(unittest.TestCase):
 
 class ConvertActorsGapReasonListTests(unittest.TestCase):
     def test_every_reason_the_actors_converter_writes_is_a_listed_gap_reason(self):
-        reasons = [convert_actors.NPC_NAME_ROW_MISSING_REASON, convert_actors.NPC_NAME_EMPTY_REASON,
+        reasons = [npc_conversion.NPC_NAME_ROW_MISSING_REASON, npc_conversion.NPC_NAME_EMPTY_REASON,
                    animation_reference_gap_reason(None, 'SyntheticMonsters'), animation_reference_gap_reason('Other.synthetic_anim', 'SyntheticMonsters'),
-                   convert_actors.ACTOR_DEFAULT_UNRESOLVED_REASON_PREFIX + 'DrawScale', convert_actors.CONVERTER_REFUSED_REASON_PREFIX + 'Object missing: x',
+                   npc_conversion.ACTOR_DEFAULT_UNRESOLVED_REASON_PREFIX + 'DrawScale', npc_conversion.CONVERTER_REFUSED_REASON_PREFIX + 'Object missing: x',
                    'sound-identity-unresolved', 'no-mesh-in-row', 'class-closure-over-limit:96', 'profile-bundle-capacity-exceeded']
         for reason in reasons:
             with self.subTest(reason=reason):
@@ -205,16 +205,16 @@ class ConvertNpcGapTests(unittest.TestCase):
         census_path.parent.mkdir(parents=True)
         census_path.write_text(json.dumps(census), encoding='utf-8')
         tables = {'npcgrp': self.npcgrp, 'npcname': self.npcname}
-        patcher = patch.object(convert_actors, 'decode_table', side_effect=lambda root, name, **options: tables[name])
+        patcher = patch.object(npc_conversion, 'decode_table', side_effect=lambda root, name, **options: tables[name])
         patcher.start()
         self.addCleanup(patcher.stop)
 
     def run_npc(self, npc_id):
-        return convert_actors.convert_npc(self.project_root, self.client_access, self.converter, npc_id,
+        return npc_conversion.convert_npc(self.project_root, self.client_access, self.converter, npc_id,
                                           lane_work_root(self.project_root, 'actors'), lane_store_root(self.project_root, 'actors'))
 
     def conversion_run(self, profile_tool_pins=FIRST_PROFILE_TOOL_PINS):
-        return convert_actors.NpcConversionRun(self.project_root, self.client_access, self.converter, lane_work_root(self.project_root, 'actors'),
+        return npc_conversion.NpcConversionRun(self.project_root, self.client_access, self.converter, lane_work_root(self.project_root, 'actors'),
                                                lane_store_root(self.project_root, 'actors'), lambda: profile_tool_pins)
 
     def lane_reasons(self):
@@ -238,7 +238,7 @@ class ConvertNpcGapTests(unittest.TestCase):
             (bundle_root / 'manifest.json').write_text(json.dumps({'profiles': [], 'excludedProfiles': [
                 {'npcId': recipe['profiles'][0]['npcId'], 'field': 'DrawScale'}]}), encoding='utf-8')
 
-        with patch.object(convert_actors, 'migrate_npc_profiles', side_effect=migrate_excluding_the_only_profile):
+        with patch.object(npc_conversion, 'migrate_npc_profiles', side_effect=migrate_excluding_the_only_profile):
             unresolved = run.convert_profile(1, 'npc:1', synthetic_npcgrp_row(1, *self.convertible_selection.values()), model_unit_key,
                                              'animations/LineageMonsters.ukx')
         self.assertEqual([outcome['reason'] for outcome in (missing, empty, unresolved)],
@@ -264,7 +264,7 @@ class ConvertNpcGapTests(unittest.TestCase):
         self.converter.package.return_value = (None, SimpleNamespace(package_name='LineageMonsters'))
         self.converter.convert.return_value = {'file': converted_archive, 'cacheHit': False}
         run, unit_key = self.conversion_run(), model_catalog_id_of(self.convertible_selection)
-        with patch.object(convert_actors, 'serialized_animation_reference', return_value='LineageMonsters.synthetic_anim'):
+        with patch.object(npc_conversion, 'serialized_animation_reference', return_value='LineageMonsters.synthetic_anim'):
             outcome = run.convert_model('npc:1', self.npcgrp['data']['npc'][0])
         archive_copy = run.model_ledger.unit_step_directory(unit_key) / 'asset.l2asset'
         converted_bytes = converted_archive.read_bytes()
@@ -298,8 +298,8 @@ class ConvertNpcGapTests(unittest.TestCase):
                                                   'manifestSha256': manifest_sha256, 'manifestBytes': len(manifest_sha256)}
             add_store_file(profile_files, f'npc-profiles/{manifest_sha256}/manifest.json', manifest_sha256.encode())
             with (patch.object(run, 'sealed_outcome', return_value={'outputs': [{'path': 'work/model/asset.l2asset'}]}),
-                  patch.object(convert_actors, 'converted_model_store_files_and_record', return_value=(model_files, model_record)),
-                  patch.object(convert_actors, 'profile_bundle_store_files_and_record', return_value=(profile_files, profile_record))):
+                  patch.object(npc_conversion, 'converted_model_store_files_and_record', return_value=(model_files, model_record)),
+                  patch.object(npc_conversion, 'profile_bundle_store_files_and_record', return_value=(profile_files, profile_record))):
                 run.write_store_records(model_unit_key, 'npc:1')
             written_records.append((model_record, profile_record))
         catalog, _ = read_store_catalog(lane_store_root(self.project_root, 'actors'))
