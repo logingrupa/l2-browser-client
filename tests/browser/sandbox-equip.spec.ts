@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { formatRigaTimestamp } from "../../scripts/check-machine-schedule.mjs";
@@ -14,6 +14,10 @@ interface EquippableItem {
   readonly bodyPart: number;
 }
 
+interface ServedCoverageRow { readonly key: string; readonly status: string; readonly reason: string | null }
+interface ServedPlayerProfileManifest { readonly profiles: readonly { readonly chargrpIndex?: number }[] }
+interface ServedCharacterGap { readonly characterTemplateIndex: number; readonly missingAssetDiagnostic: string }
+
 const laneName = "actors";
 const laneCatalogPath = resolve("artifacts/lane-store", laneName, "l2/catalog.json");
 const evidenceDirectory = resolve("artifacts/item-evidence");
@@ -21,6 +25,7 @@ const worldReadyTimeout = 240_000;
 const itemLoadTimeout = 90_000;
 const weaponItemId = 1;
 const itemModelRecordIdPattern = /^interlude:item:(\d+):body-part:(\d+):(weapon|armor:\d+)$/;
+const characterCatalogKeyPattern = /^character:(0|[1-9]\d*)$/;
 const portraitPhone = { viewport: { width: 430, height: 932 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 };
 const profileUpperItemIds = new Set(defaultNativePlayerProfile.upperItems.map(item => item.itemId));
 
@@ -47,6 +52,30 @@ function firstBodyPartArmorItem(): EquippableItem {
   const armor = laneItemModels("armor").filter(item => !profileUpperItemIds.has(item.itemId)).sort((left, right) => left.itemId - right.itemId)[0];
   if (!armor) throw new Error("the actors lane catalog holds no converted armor record outside the player profile upper items; run the items batch slice");
   return armor;
+}
+
+async function servedJson(request: APIRequestContext, path: string): Promise<unknown> {
+  const response = await request.get(path);
+  if (!response.ok()) throw new Error(`the dev server answered ${response.status()} for ${path}`);
+  return response.json();
+}
+
+async function servedProfiledCharacterTemplateIndexes(request: APIRequestContext): Promise<ReadonlySet<number>> {
+  const catalog = await servedJson(request, "/l2/catalog.json") as { readonly playerProfiles?: readonly { readonly manifest: string }[] };
+  const manifests = await Promise.all((catalog.playerProfiles ?? []).map(record => servedJson(request, record.manifest)));
+  return new Set((manifests as ServedPlayerProfileManifest[]).flatMap(manifest => manifest.profiles)
+    .flatMap(profile => profile.chargrpIndex === undefined ? [] : [profile.chargrpIndex]));
+}
+
+async function firstServedCharacterGap(request: APIRequestContext): Promise<ServedCharacterGap | null> {
+  const profiledIndexes = await servedProfiledCharacterTemplateIndexes(request);
+  const coverage = await servedJson(request, "/l2/coverage.json") as { readonly rows: readonly ServedCoverageRow[] };
+  const gaps = coverage.rows.flatMap((row): ServedCharacterGap[] => {
+    const match = characterCatalogKeyPattern.exec(row.key);
+    if (!match || row.status === "pass" || profiledIndexes.has(Number(match[1]))) return [];
+    return [{ characterTemplateIndex: Number(match[1]), missingAssetDiagnostic: `${row.key} gap: ${row.reason}` }];
+  });
+  return gaps.sort((left, right) => left.characterTemplateIndex - right.characterTemplateIndex)[0] ?? null;
 }
 
 const entities = (page: Page) => page.evaluate(() => {
@@ -106,14 +135,18 @@ test.describe("equip by item id on the native route at 1440 x 900", () => {
     writeLoadCheckRecord(laneName, await servedLaneCatalogSha256(baseURL), { key: `item:${weaponItemId}`, ...outcome, atRiga: formatRigaTimestamp(new Date()) });
   });
 
-  test("shows converted armor as its equipment slot meaning gap and keeps a generated character marker at its character gap", async ({ page }) => {
+  test("shows converted armor as its equipment slot meaning gap and keeps a generated character marker at its character gap", async ({ page, request }) => {
     test.setTimeout(worldReadyTimeout + itemLoadTimeout * 4);
+    const characterGap = await firstServedCharacterGap(request);
+    test.skip(characterGap === null, "no character key is a gap in the served catalog and coverage, so no generated character marker can be checked");
+    const { characterTemplateIndex, missingAssetDiagnostic } = characterGap!;
+    const characterEntityIdPrefix = `character-${characterTemplateIndex}-`;
+    const spawnedCharacter = async () => (await entities(page)).find(candidate => candidate.id.startsWith(characterEntityIdPrefix));
     const pageErrors = await openNativeRoute(page);
     const armor = await equipWeaponAndArmorOnTheLocalPlayer(page);
-    await page.evaluate(() => window.__nativeSlice!.dispatch({ type: "spawn-character", characterTemplateIndex: 0 }));
-    await expect.poll(async () => (await entities(page)).find(candidate => candidate.id.startsWith("character-0-"))?.missingAssetDiagnostic ?? null,
-      { timeout: itemLoadTimeout }).toMatch(/^character:0 gap: /);
-    const character = (await entities(page)).find(candidate => candidate.id.startsWith("character-0-"))!;
+    await page.evaluate(index => window.__nativeSlice!.dispatch({ type: "spawn-character", characterTemplateIndex: index }), characterTemplateIndex);
+    await expect.poll(async () => (await spawnedCharacter())?.missingAssetDiagnostic ?? null, { timeout: itemLoadTimeout }).toBe(missingAssetDiagnostic);
+    const character = (await spawnedCharacter())!;
     await equip(page, armor, character.id);
     expect((await entity(page, character.id)).missingAssetDiagnostic).toBe(character.missingAssetDiagnostic);
     mkdirSync(evidenceDirectory, { recursive: true });
