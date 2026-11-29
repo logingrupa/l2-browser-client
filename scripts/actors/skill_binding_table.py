@@ -166,7 +166,7 @@ def emitter_class_root_outcome(emitter_classes, simulated_emitter_classes):
     return 'pass', None
 
 
-def skill_binding_gap_row(binding_row, root_outcomes, source_identity, census_evidence):
+def skill_binding_gap_row(binding_row, root_outcomes, source_dispatch_outcomes, source_identity, census_evidence):
     if binding_row['status'] == BINDING_GAP_STATUS:
         status, reason, evidence = 'gap', binding_row['reason'], census_evidence
     elif binding_row['status'] in DISPATCH_CANDIDATE_STATUSES:
@@ -174,14 +174,18 @@ def skill_binding_gap_row(binding_row, root_outcomes, source_identity, census_ev
     elif binding_row['status'] == VISUAL_ROOT_STATUS and binding_row['visualRoot'] in root_outcomes:
         outcome = root_outcomes[binding_row['visualRoot']]
         status, reason, evidence = outcome['status'], outcome['reason'], outcome['evidence']
+    elif binding_row['status'] == REVIEWED_SOURCE_DISPATCH_STATUS and binding_row['key'] in source_dispatch_outcomes:
+        outcome = source_dispatch_outcomes[binding_row['key']]
+        status, reason, evidence = outcome['status'], outcome['reason'], outcome['evidence']
     else:
         status, reason, evidence = 'pending', CONVERSION_PENDING_REASON, census_evidence
     return {'key': binding_row['key'], 'part': SKILL_PART_NAME, 'step': SKILLS_GAP_ROW_STEP, 'status': status, 'reason': reason,
             'sourceIdentity': source_identity, 'evidence': evidence}
 
 
-def skill_binding_gap_rows(binding_rows, root_outcomes, source_identity):
-    return [skill_binding_gap_row(row, root_outcomes, source_identity, SKILL_BINDING_CENSUS_RELATIVE_PATH) for row in binding_rows]
+def skill_binding_gap_rows(binding_rows, root_outcomes, source_dispatch_outcomes, source_identity):
+    return [skill_binding_gap_row(row, root_outcomes, source_dispatch_outcomes, source_identity, SKILL_BINDING_CENSUS_RELATIVE_PATH)
+            for row in binding_rows]
 
 
 def skill_rows_covered_by_binding(binding_row):
@@ -221,14 +225,18 @@ def require_census_totals(census):
         raise SkillBindingTableError(f'skill binding census covers {total} rows, but skillgrp decodes {census["rowCount"]}')
 
 
-def reviewed_source_dispatch_keys(project_root):
-    keys = set()
+def reviewed_source_dispatch_recipe_paths_by_key(project_root):
+    recipe_paths_by_key = {}
     for relative_path in REVIEWED_SOURCE_DISPATCH_RECIPE_PATHS:
         recipe = json.loads((Path(project_root) / relative_path).read_text(encoding='utf-8-sig'))
         if 'sourceDispatch' not in recipe:
             raise SkillBindingTableError(f'{relative_path} is listed as a reviewed source dispatch recipe but has no sourceDispatch')
-        keys.add(skill_binding_key(recipe['skillId'], recipe['level']))
-    return frozenset(keys)
+        recipe_paths_by_key[skill_binding_key(recipe['skillId'], recipe['level'])] = relative_path
+    return recipe_paths_by_key
+
+
+def reviewed_source_dispatch_keys(project_root):
+    return frozenset(reviewed_source_dispatch_recipe_paths_by_key(project_root))
 
 
 class DecodedSkillTables:

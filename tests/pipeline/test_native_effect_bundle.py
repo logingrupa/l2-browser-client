@@ -189,7 +189,7 @@ class SourceDispatchTests(unittest.TestCase):
         with self.assertRaisesRegex(FormatError, 'not uniquely file-backed'):
             read(0x10001600, 1)
 
-    def test_power_strike_recipe_retains_both_exact_dispatch_classes(self):
+    def test_power_strike_recipe_retains_both_exact_dispatch_classes_and_both_placement_blocks(self):
         request = bundle._recipe(json.loads((ROOT / 'recipes/native-power-strike.json').read_text()))
         self.assertEqual([item['object'] for item in request['effectClasses']],
             ['LineageEffect.s_u002_a', 'LineageEffect.p_u004_a'])
@@ -201,6 +201,27 @@ class SourceDispatchTests(unittest.TestCase):
         self.assertEqual(observations['shot']['conditions'],
             ['PendingNotify == 2', 'target exists, or nonempty associated-actor branch'])
         self.assertNotIn('runtimeSkillHitTime', observations)
+        self.assertEqual([stage for stage, observation in observations.items() if 'placement' in observation], ['init', 'shot'])
+        self.assertIn('skill_dispatch_placement.py', request['sourceDispatch']['limitations'][0])
+
+    def test_a_dispatch_without_placement_keeps_the_unexecuted_scope_and_gap_text(self):
+        validated = bundle.validate_source_dispatch(self.client, bundle._recipe(self.recipe))
+        self.assertEqual(validated['validationScope'], bundle.UNPLACED_DISPATCH_VALIDATION_SCOPE)
+        self.assertIn('not executed behavior', validated['validationScope'])
+        self.assertEqual(bundle.native_attachment_and_dispatch_gap_reason(validated), bundle.UNPLACED_DISPATCH_GAP_REASON)
+        self.assertEqual(bundle.native_attachment_and_dispatch_gap_reason(None), bundle.UNDISPATCHED_GAP_REASON)
+
+    def test_a_dispatch_with_a_validated_placement_names_the_placement_in_its_scope_and_gap_text(self):
+        observations = json.loads((ROOT / 'recipes/native-power-strike.json').read_text())['sourceDispatch']['reviewedObservations']
+        placements = {stage: observations[stage]['placement'] for stage in ('init', 'shot')}
+        self.recipe['sourceDispatch']['reviewedObservations'] = {stage: {'placement': placement} for stage, placement in placements.items()}
+        validated = bundle.validate_source_dispatch(self.client, bundle._recipe(self.recipe))
+        self.assertEqual(validated['validationScope'], bundle.PLACED_DISPATCH_VALIDATION_SCOPE)
+        self.assertEqual(bundle.native_attachment_and_dispatch_gap_reason(validated), bundle.PLACED_DISPATCH_GAP_REASON)
+        self.assertEqual(validated['reviewedObservations']['init']['placement'], placements['init'])
+        self.recipe['sourceDispatch']['reviewedObservations']['init']['placement']['fadeOutStartRule'] = 'shot-time-plus-0.7'
+        with self.assertRaisesRegex(FormatError, 'Dispatch placement refused: .*fadeOutStartRule must stay null'):
+            bundle.validate_source_dispatch(self.client, bundle._recipe(self.recipe))
 
 
 class ReceiptTests(unittest.TestCase):

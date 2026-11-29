@@ -170,6 +170,23 @@ describe("dedicated retained native effect staging", () => {
     f.manifest.assets.pop(); f.graph.effects[0].properties.Emitters[0].symbol = "Missing"; await f.save();
     await expect(planNativeEffectStage(f.options)).rejects.toThrow(/emitter symbol/);
   });
+  it("keeps the unexecuted stage order policy and the attachment transform gap for a dispatch without a placement block", () => {
+    const m = shared.plan.manifest;
+    expect(m.stageOrderPolicy).toBe("Source actor/emitter order retained; dispatch labels are evidence, not a playback sequence.");
+    expect(m.unresolved.behavior).toContain("attachment and spawn transforms");
+    expect(m.unresolved.behavior).toContain("lifetime overrides and cleanup");
+  });
+  it("names the reviewed placement in the stage order policy and drops only the attachment transform gap for a placed dispatch", async () => {
+    const f = await fixture(), initPlacement = { spawnLocationSource: "caster.Location", fadeOutStartRule: null };
+    f.graph.sourceDispatch.reviewedObservations = { init: { placement: initPlacement },
+      shot: { placement: { locationRule: "target-minus-rotator-forward-times-half-radius" } } };
+    await f.save();
+    const m = (await planNativeEffectStage(f.options)).manifest;
+    expect(m.stageOrderPolicy).toBe("Source actor/emitter order retained; init and shot stages carry reviewed placement blocks, and sequencing beyond them is not a verified playback sequence.");
+    expect(m.unresolved.behavior).not.toContain("attachment and spawn transforms");
+    expect(m.unresolved.behavior).toContain("lifetime overrides and cleanup");
+    expect(m.sourceDispatch.reviewedObservations.init.placement).toEqual(initPlacement);
+  });
   it("rejects input/output overlap and output junction ancestors", async () => {
     const f = await fixture();
     await expect(planNativeEffectStage({ ...f.options, outputDir: join(f.bundleDir, "runtime") })).rejects.toThrow(/overlap/);

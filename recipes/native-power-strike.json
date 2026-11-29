@@ -80,7 +80,92 @@
           "AttachToBone(effect, GetRHandBoneName(), 0); if name None then AttachToBone(effect,2,0)"
         ],
         "attachmentVA": "0x104f3290",
-        "tracking": "final spawn flag 1 adds to caster MagicInfo.EffectActor array"
+        "tracking": "final spawn flag 1 adds to caster MagicInfo.EffectActor array",
+        "placement": {
+          "spawnLocationSource": "caster.Location",
+          "authoredLocationApplied": false,
+          "attachBone": "caster.RightHandBone",
+          "attachMode": 0,
+          "attachNoneNameFallbackBoneIndex": 2,
+          "attachLookupFailureFallback": null,
+          "attachFixture": {
+            "mesh": "MFighter_m000_f",
+            "boneName": "Weapon_R_Bone",
+            "boneIndex": 33,
+            "noneFallbackBoneName": "bip01_spine"
+          },
+          "attachTransformRule": "bone-origin-plus-bone-rotation-times-relative",
+          "relativeLocation": [
+            0,
+            0,
+            0
+          ],
+          "relativeRotation": [
+            0,
+            0,
+            0
+          ],
+          "childDrawScaleApplied": false,
+          "rotationSource": "bone-ortho-rotation-per-frame",
+          "rotEmitter": false,
+          "rotPerSecond": [
+            0,
+            0,
+            0
+          ],
+          "lifeSpanSource": "shot-time",
+          "lifeSpanCountdownRule": "f32-subtract-unscaled-dt",
+          "lifeSpanDestroyThreshold": 9.999999747378752e-05,
+          "particleLifetimeOffsetSeconds": 1.0,
+          "particleLifetimeRule": "f32-shot-time-plus-offset",
+          "adjustLifeGate": null,
+          "fadeOutStartRule": null,
+          "cleanupOnFinalize": "destroy-bone-attached",
+          "normalCastEndCleanup": null,
+          "sizeScaleArg4": null,
+          "drawScaleAppliedToParticles": false,
+          "sizeScaleGateRule": "arg4-nonzero-and-radius-over-11",
+          "sizeScaleDivisor": 9,
+          "sizeScaleExtraFactor": null,
+          "particleDtScaledBySpeedRate": true,
+          "actorDtScaledBySpeedRate": false,
+          "autoReplayAtRuntime": false,
+          "claimKeys": {
+            "spawnLocationSource": "pc1/Q4/spawn-location",
+            "authoredLocationApplied": "pc1/Q4/spawn-location",
+            "attachBone": "pc1/Q4/attach-call-and-index2",
+            "attachMode": "pc1/Q4/attach-call-and-index2",
+            "attachNoneNameFallbackBoneIndex": "pc1/Q4/attach-call-and-index2",
+            "attachLookupFailureFallback": "pc1/Q4/attach-call-and-index2",
+            "attachFixture": "pc1/Q4/attach-call-and-index2",
+            "attachTransformRule": "pc1/Q4/per-frame-transform",
+            "relativeLocation": "pc1/Q4/per-frame-transform",
+            "relativeRotation": "pc1/Q4/per-frame-transform",
+            "childDrawScaleApplied": "pc1/Q4/per-frame-transform",
+            "rotationSource": "pc1b/Q2/attachment-rotation-branch",
+            "rotEmitter": "pc1b/Q2/defaults-zero",
+            "rotPerSecond": "pc1b/Q2/defaults-zero",
+            "lifeSpanSource": "pc1b/Q3/pc1b-3-lifespan",
+            "lifeSpanCountdownRule": "pc1b/Q3/pc1b-3-lifespan",
+            "lifeSpanDestroyThreshold": "pc1b/Q3/pc1b-3-lifespan",
+            "particleLifetimeOffsetSeconds": "pc1/Q3/b adjust setters",
+            "particleLifetimeRule": "pc1/Q3/b adjust setters",
+            "cleanupOnFinalize": "pc1/Q4/finalize-clear-cancel",
+            "drawScaleAppliedToParticles": "pc1/Q5/drawscale-not-applied",
+            "sizeScaleGateRule": "pc1/Q5/setsizescale-gate",
+            "sizeScaleDivisor": "pc1/Q5/setsizescale-gate",
+            "particleDtScaledBySpeedRate": "pc1b/Q3/emitter-time-scale",
+            "actorDtScaledBySpeedRate": "pc1/Q3/a SpeedRate",
+            "autoReplayAtRuntime": "pc1/Q3/d AutoDestroy gate"
+          },
+          "gaps": {
+            "adjustLifeGate": "The onCasterMagicAniStatusZero gate in timingAdjustments is an REA observation; pc1 and pc1b do not verify it.",
+            "fadeOutStartRule": "pc1 Q3 verifies FadeOutStartTime 1.78 only as the ShotTime 1.08 fixture value; the fade, LifetimeRange and IPPS inputs come only from the REA package decode.",
+            "normalCastEndCleanup": "pc1b Q6 has no VA showing whether a normal cast end calls Clear or MagicCancel.",
+            "sizeScaleArg4": "pc1 Q5 did not trace the arg4 value of the s_u002_a spawn on the data-driven path.",
+            "sizeScaleExtraFactor": "pc1 Q5 names an optional +0x181C factor on CollisionRadius / 9 without resolving it."
+          }
+        }
       },
       "preshot": {
         "skill3Result": "default return",
@@ -98,7 +183,7 @@
           "target",
           "LineageEffect.p_u004_a",
           0,
-          "target.Location - (unitDirection(caster->target) * target.CollisionRadius) / 2",
+          "target.Location - (rotate((1,0,0), Rotation(target.Location-caster.Location)) * target.CollisionRadius) / 2",
           "Rotation(target.Location-caster.Location)",
           1,
           0,
@@ -107,7 +192,46 @@
           0
         ],
         "spawnVA": "0x1050ba79",
-        "associatedActorSpawnVA": "0x10508e27"
+        "associatedActorSpawnVA": "0x10508e27",
+        "placement": {
+          "requiresPendingNotify": 2,
+          "branches": [
+            "primary-target",
+            "associated-targets"
+          ],
+          "locationRule": "target-minus-rotator-forward-times-half-radius",
+          "rotationRule": "rotation-of-target-minus-caster",
+          "forwardFromIntegerRotator": true,
+          "targetLocationIsCylinderCentre": true,
+          "attach": null,
+          "sizeScaleApplied": false,
+          "drawScaleAppliedToParticles": false,
+          "sizeScaleGateRule": "arg4-nonzero-and-radius-over-11",
+          "sizeScaleDivisor": 9,
+          "sizeScaleExtraFactor": null,
+          "particleDtScaledBySpeedRate": true,
+          "actorDtScaledBySpeedRate": false,
+          "autoReplayAtRuntime": false,
+          "claimKeys": {
+            "requiresPendingNotify": "pc1b/Q7/shot-branch-select",
+            "branches": "pc1b/Q7/shot-branch-select",
+            "locationRule": "pc1b/Q7/formula",
+            "rotationRule": "pc1b/Q7/associated-aim",
+            "forwardFromIntegerRotator": "pc1b/Q7/formula",
+            "targetLocationIsCylinderCentre": "pc1b/Q5/cylinder-checks",
+            "sizeScaleApplied": "pc1/Q5/setsizescale-gate",
+            "drawScaleAppliedToParticles": "pc1/Q5/drawscale-not-applied",
+            "sizeScaleGateRule": "pc1/Q5/setsizescale-gate",
+            "sizeScaleDivisor": "pc1/Q5/setsizescale-gate",
+            "particleDtScaledBySpeedRate": "pc1b/Q3/emitter-time-scale",
+            "actorDtScaledBySpeedRate": "pc1/Q3/a SpeedRate",
+            "autoReplayAtRuntime": "pc1/Q3/d AutoDestroy gate"
+          },
+          "gaps": {
+            "attach": "No attachment call is reviewed for the p_u004_a shot spawn; its empty postSpawn is a reading only.",
+            "sizeScaleExtraFactor": "pc1 Q5 names an optional +0x181C factor on CollisionRadius / 9 without resolving it."
+          }
+        }
       },
       "timingAdjustments": {
         "spawnHelper": "0x104eeec0",
@@ -126,19 +250,21 @@
     },
     "evidence": [
       "artifacts/native-parity/research/fighter-action-reference/findings.json SHA-256 64cf1371491845faf0b436c3a5dfa742045fd6f2d0cb50be0eb8f9718f44a20b",
-      "artifacts/native-parity/research/fighter-action-reference/README.md"
+      "artifacts/native-parity/research/fighter-action-reference/README.md",
+      "pc1 claims: l2b-orchestration rea-in/20261129-power-strike-cast-pc1-verify/report.md SHA-256 8a4b613058b82fb0767f400664fd102be23dc5b5e3035931b6a179ff19c21986",
+      "pc1b claims: l2b-orchestration rea-in/20261129-power-strike-cast-pc1b-verify/report.md SHA-256 610143eeb83b947d141ac6bfd4e1a179cae5ffd96cb61e7dea1c47de150d9cce"
     ],
     "limitations": [
-      "Automated validation checks the pinned Engine.dll, switch selectors/targets, class literals, direct superclass and complete authored actor/emitter defaults. Reviewed observation text is retained metadata, not executed behavior.",
+      "Automated validation checks the pinned Engine.dll, switch selectors/targets, class literals, direct superclass and complete authored actor/emitter defaults. The init and shot placement blocks are validated by scripts/actors/skill_dispatch_placement.py against the verified pc1 and pc1b claims; the other reviewed observation text is retained metadata, not executed behavior.",
       "The target-position divide formula also relies on separately reviewed Core.dll evidence; this adapter does not validate that binary or execute placement.",
-      "Live runtime SkillHitTime, effective tween/playback timing, adjusted emitter lifetimes, target reaction and cleanup remain unverified.",
+      "Live runtime SkillHitTime and its packet mapping, the adjust-life gate, the fade and LifetimeRange inputs, target reaction and cleanup at a normal cast end remain unverified.",
       "Init and shot identify source handlers; their metadata is not a browser effect timeline or proof of native-to-browser visual parity."
     ]
   },
   "notes": [
     "Skill 3 retains animation S and its empty visual description. The pinned native switch dispatch selects LineageEffect.s_u002_a at init and conditionally LineageEffect.p_u004_a at shot; both directly extend Engine.Emitter.",
     "The init class has authored DrawScale 0.05 and the shot class 0.02. Init emitter payloads equal the old at_power_strike_cs candidate, but actor identity and authored defaults differ and must remain exact.",
-    "All authored and inherited defaults, raw exports, mesh/material/texture dependencies and skill sound rows are preserved. No live timing, lifetime, attachment transform or effect sequencing is inferred.",
+    "All authored and inherited defaults, raw exports, mesh/material/texture dependencies and skill sound rows are preserved. The init attachment transform and LifeSpan are ported from the verified pc1 and pc1b claims; fade, the adjust-life gate and effect sequencing beyond stages 1 and 2 are not inferred.",
     "Full native fighter motion and synchronized effect playback remain unverified. No browser particle runtime is implemented."
   ]
 }
