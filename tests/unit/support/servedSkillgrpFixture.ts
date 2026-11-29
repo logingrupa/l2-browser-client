@@ -1,5 +1,5 @@
 import type { ServedNativeTableRead } from "../../../src/assets/native/fetchServedNativeTable";
-import { skillgrpTableId } from "../../../src/assets/native/skillgrpSkillColumns";
+import { skillgrpTableId } from "../../../src/assets/native/skillgrpCastColumns";
 
 export const servedSkillgrpManifest = "/l2/tables/c4cce5bd0d960eaaf9f62d62ded27e1ee42a83d5089ffec70c4f04532d4de1ec/skillgrp.json";
 export const servedPowerStrikeRow = { skill_id: 3, skill_level: 1, hit_time: 1.0800000429153442, animation: "S", cast_style: 3, is_magic: 0 };

@@ -44,9 +44,8 @@ import { createSandboxRuntimeActions } from "./sandboxRuntimeActions";
 import { mountSandboxWindowLayer } from "./mountSandboxWindowLayer";
 import { readNativeTableNameIndex } from "../ui/nativeTables/readNativeTableNameIndex";
 import { fetchServedNativeTable } from "../assets/native/fetchServedNativeTable";
-import { createSkillgrpHitTimeOfCast } from "../assets/native/skillgrpHitTimes";
-import { readNativeAnimationFamilyClips } from "../assets/native/nativeAnimationFamilyClips";
-import { servedSkillCastAnimationSources, wireSkillCastAnimation } from "../animation/skillCastAnimationWiring";
+import { createServedSkillCastTables } from "../assets/native/servedSkillCastTables";
+import { wireSkillCastAnimation } from "../animation/skillCastAnimationWiring";
 import { selectedNativeTileIdentity } from "../scene/world/selectedNativeTile";
 import { buildNativeCatalogIndexOrUnavailable } from "./buildNativeCatalogIndexOrUnavailable";
 import { nativeWorldLocationTitles } from "./nativeWorldLocationTitles";
@@ -170,6 +169,7 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
     validateLifetime();
     const profileStagesLeatherShirt = playerProfile.upperItems.some(item => item.itemId === 22);
     const startingUpperItemId = settings.leatherShirt && profileStagesLeatherShirt ? 22 : null;
+    const skillCastTables = createServedSkillCastTables(fetchServedNativeTable, signal);
     const adapter = new NativeSliceAdapter(origin, startingUpperItemId,
       { displayName: playerProfile.name, appearanceId }, { walkSupported: locomotionClips.walkClip !== null,
         specialAttackPreviewSupported: specialAttackPreview.clip !== null,
@@ -178,7 +178,7 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
         moveTypes: { walk: committedMovementRules.pawn.walkMoveType, run: committedMovementRules.pawn.runMoveType },
         spawnCollision: sandboxSpawnCollision({ catalogIndex, npcProfiles: catalog.npcProfiles, playerProfiles: playerChoices,
           cylinderByAppearanceId: new Map([["native-musveren", collisionCylinderOf(musveren)]]) }),
-        skillHitTime: createSkillgrpHitTimeOfCast(fetchServedNativeTable, signal) });
+        skillHitTime: skillCastTables.hitTimeOfCast });
     boundaryReleases.push(() => adapter.dispose());
     const movementLifetime = new AbortController();
     boundaryReleases.push(() => movementLifetime.abort());
@@ -225,9 +225,8 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
       movementPose: entityId => movement.pose(entityId),
     });
     boundaryReleases.push(() => registry.dispose());
-    const skillCastAnimation = wireSkillCastAnimation({ adapter, casterId: localPlayerId, readCasterFamilies: () => readNativeAnimationFamilyClips(fighter),
-      casterEquipment: () => registry.entity(localPlayerId)?.equipment, playClip: (entityId, clip) => clipPreview.play(entityId, clip),
-      ...servedSkillCastAnimationSources(fetchServedNativeTable, signal) });
+    const skillCastAnimation = wireSkillCastAnimation({ adapter, casterId: localPlayerId, casterPackage: fighter, tables: skillCastTables,
+      casterEquipment: () => registry.entity(localPlayerId)?.equipment, clips: clipPreview });
     boundaryReleases.push(() => skillCastAnimation.release());
     const spawnedActorSounds = wireSpawnedActorSounds({ adapter, catalogIndex, mixer: audio, signal,
       clipEvents: entityId => actorClipListingEvents(clipPreview.actorClipListing(entityId)), clipClock: entityId => registry.sourceClock(entityId) });

@@ -12,9 +12,9 @@ const families = readNativeAnimationFamilyClips(packageWithAnimationFamilies(ani
 const weaponType = (name: keyof typeof servedMFighterWeaponTypes) => ({ status: "resolved" as const, weaponType: servedMFighterWeaponTypes[name] });
 
 describe("skill animation selection", () => {
-  it("selects SpAtk01AnimName[CurWeaponType] for the S token, so WT_1HS plays SpAtk01_1HS_MFighter in one slice", () => {
+  it("selects SpAtk01AnimName[CurWeaponType] for the S token, so WT_1HS plays SpAtk01_1HS_MFighter, and names the unported MagicSpeed rate", () => {
     expect(selectSkillAnimation(servedPowerStrikeToken, weaponType("WT_1HS"), families)).toEqual({
-      status: "selected", clip: "SpAtk01_1HS_MFighter", key: "SpAtk01AnimName[1]", weaponType: "WT_1HS", sliceCount: 1 });
+      status: "selected", clip: "SpAtk01_1HS_MFighter", key: "SpAtk01AnimName[1]", weaponTypeName: "WT_1HS", playbackRateGap: "skill-anim-rate-unported:MagicSpeed" });
   });
 
   it("names the absent WT_HAND family value instead of playing a clip", () => {

@@ -28,7 +28,7 @@ interface LoadedActorClip {
   readonly durationSeconds: number;
 }
 
-type PlayRefusalReasonOrNullWhenPlaying = string | null;
+export type PlayRefusalReasonOrNullWhenPlaying = string | null;
 
 function compareEventsBySourceTime(first: ActorClipEvent, second: ActorClipEvent): number {
   return first.normalizedTime - second.normalizedTime || first.ordinal - second.ordinal;

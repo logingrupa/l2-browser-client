@@ -1,5 +1,6 @@
 import type { ServedNativeTableReader } from "./fetchServedNativeTable";
-import { decodeServedNativeTableRows, isLineageIdentifierValue, isServedNativeTableObject, servedNativeTableRowProblem } from "./servedNativeTableRows";
+import { isPlainRecord } from "../../scene/world/nativeManifestRecordGuards";
+import { decodeServedNativeTableRows, isLineageIdentifierValue, servedNativeTableRowProblem } from "./servedNativeTableRows";
 
 export const weapongrpTableId = "weapongrp";
 const weapongrpRecordList = "item";
@@ -20,7 +21,7 @@ function weaponHandnessOfRows(rows: readonly unknown[], manifest: string): Reado
   const records = new Map<number, WeaponHandnessRecord>();
   rows.forEach((row: unknown, sourceOrder) => {
     const rowProblem = servedNativeTableRowProblem(manifest, sourceOrder);
-    if (!isServedNativeTableObject(row) || !isLineageIdentifierValue(row.object_id)) throw rowProblem("has no object_id");
+    if (!isPlainRecord(row) || !isLineageIdentifierValue(row.object_id)) throw rowProblem("has no object_id");
     if (!isLineageIdentifierValue(row.tag) || !isLineageIdentifierValue(row.handness)) throw rowProblem("has no tag and handness");
     if (records.has(row.object_id)) throw rowProblem(`repeats item ${row.object_id}`);
     records.set(row.object_id, { tag: row.tag, handness: row.handness });

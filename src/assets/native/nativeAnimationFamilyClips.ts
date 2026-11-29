@@ -1,3 +1,4 @@
+import { decodeUtf8Json, isPlainRecord } from "../../scene/world/nativeManifestRecordGuards";
 import type { AssetPackage } from "../package/readAssetPackage";
 import { boundAliasStatuses } from "./nativeAnimationAliases";
 
@@ -22,24 +23,18 @@ function invalidFamilies(asset: AssetPackage, problem: string): Error {
   return new Error(`Native package ${asset.manifest.id} ${animationFamiliesFile} is invalid: ${problem}.`);
 }
 
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 function decodeFamilies(asset: AssetPackage): Record<string, unknown> {
   const bytes = asset.files.get(animationFamiliesFile);
   if (bytes === undefined) throw new Error(`Native package ${asset.manifest.id} has no ${animationFamiliesFile}.`);
-  let document: unknown;
-  try { document = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes)); }
-  catch { throw invalidFamilies(asset, "not UTF-8 JSON"); }
-  if (!isObject(document) || document.schemaVersion !== 1 || typeof document.section !== "string" || !document.section) {
+  const document = decodeUtf8Json(bytes, () => invalidFamilies(asset, "not UTF-8 JSON"));
+  if (!isPlainRecord(document) || document.schemaVersion !== 1 || typeof document.section !== "string" || !document.section) {
     throw invalidFamilies(asset, "schemaVersion must be 1 with a section");
   }
   return document;
 }
 
 function readWeaponTypeNames(asset: AssetPackage, value: unknown): ReadonlyMap<number, string> {
-  if (!isObject(value)) throw invalidFamilies(asset, "weaponTypes must map names to indices");
+  if (!isPlainRecord(value)) throw invalidFamilies(asset, "weaponTypes must map names to indices");
   const names = new Map<number, string>();
   for (const [name, index] of Object.entries(value)) {
     if (!weaponTypeNamePattern.test(name) || typeof index !== "number" || !Number.isSafeInteger(index) || index < 0 || names.has(index)) {
@@ -51,11 +46,11 @@ function readWeaponTypeNames(asset: AssetPackage, value: unknown): ReadonlyMap<n
 }
 
 function readClipOfReference(asset: AssetPackage, value: unknown): { readonly key: string; readonly read: NativeFamilyClipRead } {
-  if (!isObject(value) || typeof value.key !== "string" || !familyKeyPattern.test(value.key) || typeof value.status !== "string" ||
+  if (!isPlainRecord(value) || typeof value.key !== "string" || !familyKeyPattern.test(value.key) || typeof value.status !== "string" ||
     !familyReferenceStatuses.has(value.status) || !Array.isArray(value.matchingExportedClips)) throw invalidFamilies(asset, "a clipResolution reference is malformed");
   if (!boundReferenceStatuses.has(value.status)) return { key: value.key, read: { status: "unbound", referenceStatus: value.status } };
   const [match] = value.matchingExportedClips;
-  if (value.matchingExportedClips.length !== 1 || !isObject(match) || typeof match.name !== "string" || !match.name) {
+  if (value.matchingExportedClips.length !== 1 || !isPlainRecord(match) || typeof match.name !== "string" || !match.name) {
     throw invalidFamilies(asset, `${value.key} is ${value.status} without exactly one exported clip`);
   }
   return { key: value.key, read: { status: "bound", clip: match.name } };
@@ -66,7 +61,7 @@ function sameClipRead(first: NativeFamilyClipRead, second: NativeFamilyClipRead)
 }
 
 function readClipsOfKeys(asset: AssetPackage, value: unknown): ReadonlyMap<string, NativeFamilyClipRead> {
-  if (!isObject(value) || value.schemaVersion !== 1 || !Array.isArray(value.references) || value.references.length > mostFamilyReferences) {
+  if (!isPlainRecord(value) || value.schemaVersion !== 1 || !Array.isArray(value.references) || value.references.length > mostFamilyReferences) {
     throw invalidFamilies(asset, "clipResolution must be schemaVersion 1 with a bounded reference list");
   }
   const clips = new Map<string, NativeFamilyClipRead>();

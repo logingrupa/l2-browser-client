@@ -9,3 +9,8 @@ export function hasExactKeys(value: unknown, fields: readonly string[]): value i
   const keys = Object.keys(value);
   return keys.length === fields.length && fields.every(field => Object.hasOwn(value, field));
 }
+
+export function decodeUtf8Json(bytes: Uint8Array, invalidJson: () => Error): unknown {
+  try { return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes)); }
+  catch { throw invalidJson(); }
+}

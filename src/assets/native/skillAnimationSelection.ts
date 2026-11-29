@@ -1,12 +1,15 @@
 import type { NativeAnimationFamilyClips } from "./nativeAnimationFamilyClips";
-import type { WeaponAnimTypeRead } from "./nativeWeaponAnimType";
 
 const specialAttackSkillAnimationToken = "S";
 const specialAttackAnimationField = "SpAtk01AnimName";
-const specialAttackSliceCount = 1;
+const skillAnimationRateUnportedGap = "skill-anim-rate-unported:MagicSpeed";
+
+export type WeaponAnimTypeRead =
+  | { readonly status: "resolved"; readonly weaponType: number }
+  | { readonly status: "unresolved"; readonly reason: string };
 
 export type SkillAnimationSelection =
-  | { readonly status: "selected"; readonly clip: string; readonly key: string; readonly weaponType: string; readonly sliceCount: number }
+  | { readonly status: "selected"; readonly clip: string; readonly key: string; readonly weaponTypeName: string; readonly playbackRateGap: string }
   | { readonly status: "gap"; readonly reason: string };
 
 function gap(reason: string): SkillAnimationSelection {
@@ -22,5 +25,5 @@ export function selectSkillAnimation(token: string, weaponType: WeaponAnimTypeRe
   const family = families.clipOfKey(key);
   if (family.status === "none") return gap(`skill-anim-family-value-none:${key}`);
   if (family.status === "unbound") return gap(`skill-anim-clip-unresolved:${key}:${family.referenceStatus}`);
-  return { status: "selected", clip: family.clip, key, weaponType: weaponTypeName, sliceCount: specialAttackSliceCount };
+  return { status: "selected", clip: family.clip, key, weaponTypeName, playbackRateGap: skillAnimationRateUnportedGap };
 }

@@ -8,6 +8,9 @@ const servedShortSwordRow = { object_id: 1, tag: 0, body_part: 7, handness: 1, w
 const servedItem7826Row = { object_id: 7826, tag: 0, body_part: 7, handness: 1, weapon_type: 1 };
 const servedClubRow = { object_id: 4, tag: 0, body_part: 7, handness: 1, weapon_type: 2 };
 const servedWillowStaffRow = { object_id: 8, tag: 0, body_part: 14, handness: 4, weapon_type: 2 };
+const servedItem1299DualRow = { object_id: 1299, tag: 0, body_part: 14, handness: 3, weapon_type: 8 };
+const servedItem253DualFistRow = { object_id: 253, tag: 0, body_part: 14, handness: 7, weapon_type: 5 };
+const shortSwordRowWithNonWeaponTag = { ...servedShortSwordRow, tag: 1 };
 
 function servedWeapongrp(rows: readonly unknown[], recordCount = rows.length): ServedNativeTableRead {
   return { status: "converted", key: `table:${weapongrpTableId}`,
@@ -28,7 +31,7 @@ describe("equipped weapon animation type", () => {
     expect(readTable).not.toHaveBeenCalled();
   });
 
-  it("gives family 1 for a sole handness 1 weapon in either hand, reading the served table once", async () => {
+  it("gives family 1 for a sole handness 1 weapon, which every hand slot the selector can fill turns into 1, reading the served table once", async () => {
     const { readTable, handnessOfItem } = handnessOver([servedShortSwordRow, servedItem7826Row]);
     expect(await resolveEquippedWeaponAnimType({ "body-part:7": 7826 }, handnessOfItem)).toEqual({ status: "resolved", weaponType: 1 });
     expect(await resolveEquippedWeaponAnimType({ "body-part:7": 1 }, handnessOfItem)).toEqual({ status: "resolved", weaponType: 1 });
@@ -41,9 +44,15 @@ describe("equipped weapon animation type", () => {
     expect(await resolveEquippedWeaponAnimType({ "body-part:7": 4 }, handnessOfItem)).toEqual({ status: "resolved", weaponType: 1 });
   });
 
-  it("names the undecoded hand slot when the right-hand and left-hand rules disagree", async () => {
-    const { handnessOfItem } = handnessOver([servedWillowStaffRow]);
-    expect(await resolveEquippedWeaponAnimType({ "body-part:14": 8 }, handnessOfItem)).toEqual({ status: "unresolved", reason: "skill-anim-hand-slot-undecoded:8" });
+  it.each([
+    ["the willow staff, handness 4", servedWillowStaffRow],
+    ["dual sword item 1299, handness 3, which gives 1 from the right hand alone but 3 from the both-hands field", servedItem1299DualRow],
+    ["dual fist item 253, handness 7, which gives 1 from the right hand alone but 7 from the both-hands field", servedItem253DualFistRow],
+    ["a row whose tag is not the weapon tag 0", shortSwordRowWithNonWeaponTag],
+  ])("names the undecoded hand slot for %s", async (_label, row) => {
+    const { handnessOfItem } = handnessOver([row]);
+    expect(await resolveEquippedWeaponAnimType({ [`body-part:${row.body_part}`]: row.object_id }, handnessOfItem))
+      .toEqual({ status: "unresolved", reason: `skill-anim-hand-slot-undecoded:${row.object_id}` });
   });
 
   it("names the undecoded hand slots for two items and for an item without a weapon row", async () => {
@@ -53,10 +62,11 @@ describe("equipped weapon animation type", () => {
     expect(await resolveEquippedWeaponAnimType({ "body-part:14": 8 }, handnessOfItem)).toEqual({ status: "unresolved", reason: "skill-anim-hand-slot-undecoded:8" });
   });
 
-  it("names a weapon table the served catalog does not list", async () => {
+  it("passes a weapon table the served catalog does not list through as unresolved", async () => {
     const handnessOfItem = createWeapongrpHandnessOfItem(() => Promise.resolve<ServedNativeTableRead>({ status: "not-in-catalog", key: "table:weapongrp",
       reason: "weapongrp has no tables record in the served catalog" }), new AbortController().signal);
     expect(await handnessOfItem(1)).toEqual<WeaponHandnessRead>({ status: "unresolved", reason: "weapongrp-not-in-catalog" });
+    expect(await resolveEquippedWeaponAnimType({ "body-part:7": 1 }, handnessOfItem)).toEqual({ status: "unresolved", reason: "weapongrp-not-in-catalog" });
   });
 
   it.each([

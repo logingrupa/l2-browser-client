@@ -1,27 +1,20 @@
-import type { ServedNativeTableReader } from "../assets/native/fetchServedNativeTable";
-import type { NativeAnimationFamilyClips } from "../assets/native/nativeAnimationFamilyClips";
+import type { NativeClipPreviewHub } from "../assets/native/nativeClipPreview";
+import { readNativeAnimationFamilyClips, type NativeAnimationFamilyClips } from "../assets/native/nativeAnimationFamilyClips";
 import { resolveEquippedWeaponAnimType } from "../assets/native/nativeWeaponAnimType";
+import type { ServedSkillCastTables } from "../assets/native/servedSkillCastTables";
 import { selectSkillAnimation, type SkillAnimationSelection } from "../assets/native/skillAnimationSelection";
-import { createSkillgrpAnimationTokenOfSkill } from "../assets/native/skillgrpAnimationTokens";
-import type { SkillgrpColumnOfSkill } from "../assets/native/skillgrpSkillColumns";
-import { createWeapongrpHandnessOfItem, type WeaponHandnessOfItem } from "../assets/native/weapongrpHandness";
+import type { AssetPackage } from "../assets/package/readAssetPackage";
+import type { SkillCastEvent } from "../effects/skillCastPresentation";
 import type { GameWorldAdapter } from "../world/GameWorldAdapter";
-import type { WorldEntity, WorldEvent } from "../world/worldTypes";
+import type { WorldEntity } from "../world/worldTypes";
 
-type SkillCastEvent = Extract<WorldEvent, { readonly type: "skill-cast" }>;
-type PlayRefusalReasonOrNullWhenPlaying = string | null;
-
-export interface SkillCastAnimationSources {
-  readonly animationTokenOfSkill: SkillgrpColumnOfSkill<string>;
-  readonly handnessOfItem: WeaponHandnessOfItem;
-}
-
-export interface SkillCastAnimationContext extends SkillCastAnimationSources {
+export interface SkillCastAnimationContext {
   readonly adapter: Pick<GameWorldAdapter, "subscribe">;
   readonly casterId: string;
-  readonly readCasterFamilies: () => NativeAnimationFamilyClips;
+  readonly casterPackage: AssetPackage;
   readonly casterEquipment: () => WorldEntity["equipment"];
-  readonly playClip: (entityId: string, clip: string) => PlayRefusalReasonOrNullWhenPlaying;
+  readonly tables: Pick<ServedSkillCastTables, "animationTokenOfSkill" | "handnessOfItem">;
+  readonly clips: Pick<NativeClipPreviewHub, "play">;
 }
 
 export interface SkillCastAnimationInspection {
@@ -41,27 +34,23 @@ function failureText(failure: unknown): string {
   return failure instanceof Error ? failure.message : String(failure);
 }
 
-export function servedSkillCastAnimationSources(readTable: ServedNativeTableReader, signal: AbortSignal): SkillCastAnimationSources {
-  return { animationTokenOfSkill: createSkillgrpAnimationTokenOfSkill(readTable, signal), handnessOfItem: createWeapongrpHandnessOfItem(readTable, signal) };
-}
-
 export function wireSkillCastAnimation(context: SkillCastAnimationContext): SkillCastAnimationWiring {
   let casts = 0, played = 0, released = false;
   let latest: Omit<SkillCastAnimationInspection, "casts" | "played"> = { skill: null, token: null, selection: null };
   let families: NativeAnimationFamilyClips | string | null = null;
   const casterFamilies = (): NativeAnimationFamilyClips | string => {
     if (families === null) {
-      try { families = context.readCasterFamilies(); } catch (failure) { families = `skill-anim-families-unavailable:${failureText(failure)}`; }
+      try { families = readNativeAnimationFamilyClips(context.casterPackage); } catch (failure) { families = `skill-anim-families-unavailable:${failureText(failure)}`; }
     }
     return families;
   };
   const selectionOf = async (event: SkillCastEvent): Promise<{ token: string | null; selection: SkillAnimationSelection }> => {
-    const [token, weaponType] = await Promise.all([context.animationTokenOfSkill(event.skillId, event.level),
-      resolveEquippedWeaponAnimType(context.casterEquipment(), context.handnessOfItem)]);
+    const [token, weaponType] = await Promise.all([context.tables.animationTokenOfSkill(event.skillId, event.level),
+      resolveEquippedWeaponAnimType(context.casterEquipment(), context.tables.handnessOfItem)]);
     if (token.status === "unresolved") return { token: null, selection: { status: "gap", reason: token.reason } };
     const loadedFamilies = casterFamilies();
-    if (typeof loadedFamilies === "string") return { token: token.value, selection: { status: "gap", reason: loadedFamilies } };
-    return { token: token.value, selection: selectSkillAnimation(token.value, weaponType, loadedFamilies) };
+    if (typeof loadedFamilies === "string") return { token: token.token, selection: { status: "gap", reason: loadedFamilies } };
+    return { token: token.token, selection: selectSkillAnimation(token.token, weaponType, loadedFamilies) };
   };
   const present = (event: SkillCastEvent) => {
     const cast = ++casts, skill = `${event.skillId}:${event.level}`;
@@ -70,7 +59,7 @@ export function wireSkillCastAnimation(context: SkillCastAnimationContext): Skil
       .then(({ token, selection }) => {
         if (released || cast !== casts) return;
         if (selection.status === "selected") {
-          const refusal = context.playClip(event.casterId, selection.clip);
+          const refusal = context.clips.play(event.casterId, selection.clip);
           if (refusal !== null) { latest = { skill, token, selection: { status: "gap", reason: `skill-anim-play-refused:${refusal}` } }; return; }
           played += 1;
         }
