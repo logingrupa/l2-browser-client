@@ -10,7 +10,7 @@ import struct
 import sys
 import zipfile
 
-from actors.skill_dispatch_placement import SkillDispatchPlacementError, has_stage_placement, validate_skill_dispatch_placement
+from actors.skill_dispatch_placement_summary import dispatch_validation_scope, native_attachment_and_dispatch_gap_reason, validate_placement_when_present
 from native_assets import Converter, UMODEL, UMODEL_SHA256, implementation_hash, verify_archive
 from native_assets_lib.class_default_inheritance import (DefaultReader, class_default_tool_paths,
                                                         merge_typed_defaults_replacing_raw_values_whole)
@@ -32,16 +32,6 @@ MATERIAL_CLASSES = {'Texture', 'Shader', 'FinalBlend', 'TexPanner', 'TexRotator'
     'ConstantColor', 'FadeColor', 'MaterialSwitch', 'MaterialSequence', 'TexCoordSource'}
 ASSET_KINDS = {'StaticMesh': 'model', 'SkeletalMesh': 'model', 'Texture': 'texture', 'Sound': 'audio'}
 UNCONVERTED_EMITTER_REASON = 'Emitter record retained; its class has no converter route, so its references are not converted.'
-UNPLACED_DISPATCH_VALIDATION_SCOPE = ('Pinned binary, reviewed switch selectors/targets, class literals and authored defaults only; observations are '
-    'retained review metadata, not executed behavior.')
-PLACED_DISPATCH_VALIDATION_SCOPE = ('Pinned binary, reviewed switch selectors/targets, class literals and authored defaults; the init and shot '
-    'placement blocks hold verified claims and named gaps, checked by scripts/actors/skill_dispatch_placement.py; other observations are retained review '
-    'metadata, not executed behavior.')
-UNPLACED_DISPATCH_GAP_REASON = ('Reviewed source dispatch and attachment observations are retained; live attachment, conditional placement and '
-    'lifecycle behavior remain unverified.')
-PLACED_DISPATCH_GAP_REASON = ('Reviewed init and shot placement (spawn location, bone attachment, LifeSpan, shot location and rotation) is ported '
-    'from verified claims; the adjust-life gate, fade start, normal cast end cleanup and sequencing beyond the init and shot stages remain unverified.')
-UNDISPATCHED_GAP_REASON = 'Native C++ skill dispatch, attachment and trail formulas are not recovered.'
 NATIVE_EFFECT_BUNDLE_DESCRIPTION = ('Repeatable raw native effects with table or reviewed binary dispatch evidence. Pinned switch and '
     'class-literal checks establish bounded source associations; they do not execute native dispatch or certify timing, attachment or playback.')
 
@@ -197,22 +187,7 @@ def validate_source_dispatch(client, recipe):
                 raise FormatError('Reviewed native dispatch check failed: ' + binding['stage'] + '/' + label)
             checks.append({'stage': binding['stage'], 'check': label, 'va': hex(address), 'hex': actual.hex()})
     return {**copy.deepcopy(dispatch), 'checks': checks,
-        'validationScope': PLACED_DISPATCH_VALIDATION_SCOPE if has_stage_placement(dispatch) else UNPLACED_DISPATCH_VALIDATION_SCOPE}
-
-
-def validate_placement_when_present(dispatch):
-    if not has_stage_placement(dispatch):
-        return
-    try:
-        validate_skill_dispatch_placement(dispatch)
-    except SkillDispatchPlacementError as error:
-        raise FormatError('Dispatch placement refused: ' + str(error)) from error
-
-
-def native_attachment_and_dispatch_gap_reason(dispatch):
-    if dispatch is None:
-        return UNDISPATCHED_GAP_REASON
-    return PLACED_DISPATCH_GAP_REASON if has_stage_placement(dispatch) else UNPLACED_DISPATCH_GAP_REASON
+        'validationScope': dispatch_validation_scope(dispatch)}
 
 
 def validate_dispatch_defaults(dispatch, effects):

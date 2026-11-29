@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 sys.path.insert(0, str(ROOT / 'tests' / 'pipeline'))
 
-from actors.skill_bundle_step_names import SKILL_DISPATCH_CLASS_STEP, SKILL_EFFECT_ROOT_STEP, SOURCE_BUNDLE_FOLDER
+from actors.skill_bundle_step_names import SKILL_DISPATCH_CLASS_STEP, SKILL_EFFECT_ROOT_STEP, SKILL_SOURCE_DISPATCH_STEP, SOURCE_BUNDLE_FOLDER
 from actors.skill_effect_conversion import convert_skill_batch_slice
 from native_store import converter_scratch_removal, unit_ledger
 from native_store.interprocess_lock import lane_batch_lock
@@ -29,7 +29,9 @@ SCRATCH = payload_of('scratch', SCRATCH_FILE_BYTES)
 EVIDENCE = payload_of('evidence', SCRATCH_FILE_BYTES)
 STAGED_MANIFEST_RELATIVE_PATH = f'effects/{"e" * 64}/manifest.json'
 OUTCOME_RECORD_RELATIVE_PATH = 'outcome.json'
-UNIT_KEY_BY_SKILL_STEP = {SKILL_EFFECT_ROOT_STEP: 'skill-root:skill.wh.1011', SKILL_DISPATCH_CLASS_STEP: 'skill-dispatch-class:LineageEffect.s_u010_a'}
+UNIT_KEY_BY_SKILL_STEP = {SKILL_EFFECT_ROOT_STEP: 'skill-root:skill.wh.1011', SKILL_DISPATCH_CLASS_STEP: 'skill-dispatch-class:LineageEffect.s_u010_a',
+                          SKILL_SOURCE_DISPATCH_STEP: 'skill-source-dispatch:3:1'}
+SKILL_STEP_COUNT = len(UNIT_KEY_BY_SKILL_STEP)
 NPC_PROFILE_PACK_STEP = 'npc-profile-pack'
 BUNDLE_SCRATCH_FOLDER = SOURCE_BUNDLE_FOLDER + '/.work'
 REMOVING_BUNDLE_SCRATCH_FOLDER = BUNDLE_SCRATCH_FOLDER + '.removing'
@@ -77,10 +79,10 @@ class SealedSkillBundleScratchRemovalTests(SharedLaneTestCase):
         kept_file_bytes = [{relative: payload for relative, payload in file_bytes_by_relative_path(step_directory).items()
                             if relative not in BUNDLE_SCRATCH_FILES} for step_directory in step_directories]
         report = self.share(lanes_free_of_conversions=['actors'])
-        self.assertEqual(scratch_report(report), (2, 0, 2 * BUNDLE_SCRATCH_BYTES, {'actors': 0}))
+        self.assertEqual(scratch_report(report), (SKILL_STEP_COUNT, 0, SKILL_STEP_COUNT * BUNDLE_SCRATCH_BYTES, {'actors': 0}))
         self.assertEqual([file_bytes_by_relative_path(step_directory) for step_directory in step_directories], kept_file_bytes)
         self.assertEqual([sorted(path.name for path in (step_directory / SOURCE_BUNDLE_FOLDER).iterdir()) for step_directory in step_directories],
-                         [['assets', 'manifest.json', 'receipt.json', 'source']] * 2)
+                         [['assets', 'manifest.json', 'receipt.json', 'source']] * SKILL_STEP_COUNT)
         self.assertEqual([self.sealed_receipt_read_from_the_files(step) for step in UNIT_KEY_BY_SKILL_STEP], receipts)
         self.assertNotIn(None, receipts)
 
@@ -118,8 +120,8 @@ class SealedSkillBundleScratchRemovalTests(SharedLaneTestCase):
         run_exit_code, run_output, run_error, _ = run_sharing_command(self.lanes.lane_stores_root)
         self.assertEqual((run_exit_code, run_error), (0, ''))
         self.assertEqual(scratch_report(json.loads(plan_output)), scratch_report(json.loads(run_output)))
-        self.assertEqual(scratch_report(json.loads(run_output)), (2, 0, 2 * BUNDLE_SCRATCH_BYTES, {'actors': 0}))
-        self.assertEqual([(step_directory / BUNDLE_SCRATCH_FOLDER).exists() for step_directory in step_directories], [False, False])
+        self.assertEqual(scratch_report(json.loads(run_output)), (SKILL_STEP_COUNT, 0, SKILL_STEP_COUNT * BUNDLE_SCRATCH_BYTES, {'actors': 0}))
+        self.assertEqual([(step_directory / BUNDLE_SCRATCH_FOLDER).exists() for step_directory in step_directories], [False] * SKILL_STEP_COUNT)
 
     def test_the_rest_of_a_stopped_bundle_scratch_removal_goes_in_the_next_run(self):
         step_directory = self.seal_unit_with_bundle_scratch(SKILL_EFFECT_ROOT_STEP)
@@ -145,7 +147,7 @@ class SealedSkillBundleScratchRemovalTests(SharedLaneTestCase):
                          ['assets', 'manifest.json', 'receipt.json', 'source'])
 
     def test_a_bundle_scratch_folder_with_a_file_open_elsewhere_stays_whole_and_the_other_goes(self):
-        held_step_directory, other_step_directory = (self.seal_unit_with_bundle_scratch(step) for step in UNIT_KEY_BY_SKILL_STEP)
+        held_step_directory, other_step_directory = (self.seal_unit_with_bundle_scratch(step) for step in (SKILL_EFFECT_ROOT_STEP, SKILL_SOURCE_DISPATCH_STEP))
         hold_file_open_without_sharing(self, held_step_directory / BUNDLE_SCRATCH_FILES[1])
         report = self.share(lanes_free_of_conversions=['actors'])
         self.assertEqual(scratch_report(report), (1, 1, BUNDLE_SCRATCH_BYTES, {'actors': BUNDLE_SCRATCH_BYTES}))
@@ -158,7 +160,7 @@ class SealedSkillBundleScratchRemovalTests(SharedLaneTestCase):
         outside_step_folder = self.lanes.project / 'sealed-step-outside-the-lane'
         outside_files = [write_file(outside_folder / relative, SCRATCH) for relative in ('.work/classes/engine.u', 'classes/engine.u')]
         outside_files += [write_file(outside_step_folder / SEAL_RECORD_NAME, EVIDENCE), *write_bundle_files(outside_step_folder)]
-        step_with_a_scratch_junction, step_with_a_bundle_junction = (self.seal_unit_with_bundle_scratch(step) for step in UNIT_KEY_BY_SKILL_STEP)
+        step_with_a_scratch_junction, step_with_a_bundle_junction = (self.seal_unit_with_bundle_scratch(step) for step in (SKILL_EFFECT_ROOT_STEP, SKILL_DISPATCH_CLASS_STEP))
         step_that_is_a_junction = self.seal_unit_with_bundle_scratch(SKILL_EFFECT_ROOT_STEP, unit_key='skill-root:skill.wh.1016')
         for junction, target in ((step_with_a_scratch_junction / BUNDLE_SCRATCH_FOLDER, outside_folder),
                                  (step_with_a_bundle_junction / SOURCE_BUNDLE_FOLDER, outside_folder),

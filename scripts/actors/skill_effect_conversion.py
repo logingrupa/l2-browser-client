@@ -28,7 +28,7 @@ from native_effect_bundle import migrate_effect_bundle
 from native_assets_lib.class_default_inheritance import MAX_CLASSES
 from native_assets_lib.emitter_classes import read_simulated_emitter_classes
 from native_store.canonical_json import canonical_json_bytes
-from native_store.catalog_record_replacement import catalog_with_records_replaced
+from native_store.catalog_record_replacement import catalog_with_records_replaced, catalog_without_records
 from native_store.catalog_writer import add_store_file, read_store_catalog, write_store
 from native_store.gap_rows import write_gap_rows
 from native_store.unit_ledger import RECEIPT_RECORD_NAME, UnitLedger, locked_input_records
@@ -259,6 +259,8 @@ class SkillEffectConversionRun:
         catalog['effectComponents'] = [record for record in catalog.get('effectComponents', [])
                                        if not str(record.get('bundleId', '')).startswith((SKILL_ROOT_BUNDLE_ID_PREFIX,
                                                                                          SKILL_DISPATCH_CLASS_BUNDLE_ID_PREFIX))]
+        catalog = catalog_without_records(catalog, 'effectComponents',
+                                          {outcome['recordId'] for outcome in source_dispatch_outcomes.values() if not outcome['converted']})
         files, records = {}, []
         for visual_root, outcome in sorted(root_outcomes.items()):
             if not outcome['converted']:

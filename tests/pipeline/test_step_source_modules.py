@@ -105,8 +105,9 @@ class StepSourceModulesTests(unittest.TestCase):
 
     def test_the_source_dispatch_placement_edits_stale_only_the_three_skill_steps(self):
         index = ScriptsSourceIndex(SCRIPTS_ROOT)
-        placement_edits = {'actors/skill_dispatch_placement.py', 'actors/skill_source_dispatch_unit.py', 'actors/skill_effect_conversion.py',
-                           'actors/skill_binding_table.py', 'actors/skill_bundle_step_names.py', 'native_effect_bundle.py', 'stage-native-effect.mjs'}
+        placement_edits = {'actors/skill_dispatch_placement.py', 'actors/skill_dispatch_placement_summary.py', 'actors/skill_source_dispatch_unit.py',
+                           'actors/skill_effect_conversion.py', 'actors/skill_binding_table.py', 'actors/skill_bundle_step_names.py',
+                           'native_effect_bundle.py', 'stage-native-effect.mjs'}
         staled = sorted((lane, step) for lane, steps in STEP_SOURCE_MODULES_BY_LANE.items() for step, modules in steps.items()
                         if placement_edits & set(index.closure_relative_paths(modules)))
         self.assertEqual(staled, [('actors', 'skill-dispatch-class'), ('actors', 'skill-effect-root'), ('actors', 'skill-source-dispatch')])

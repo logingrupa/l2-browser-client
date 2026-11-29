@@ -11,6 +11,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 import native_effect_bundle as bundle
+from actors import skill_dispatch_placement_summary as placement_summary
 from native_catalog.ue2 import FormatError
 from reference_client_lock_fixture import lock_client_as_reference_root
 
@@ -206,18 +207,21 @@ class SourceDispatchTests(unittest.TestCase):
 
     def test_a_dispatch_without_placement_keeps_the_unexecuted_scope_and_gap_text(self):
         validated = bundle.validate_source_dispatch(self.client, bundle._recipe(self.recipe))
-        self.assertEqual(validated['validationScope'], bundle.UNPLACED_DISPATCH_VALIDATION_SCOPE)
+        self.assertEqual(validated['validationScope'], placement_summary.UNPLACED_DISPATCH_VALIDATION_SCOPE)
         self.assertIn('not executed behavior', validated['validationScope'])
-        self.assertEqual(bundle.native_attachment_and_dispatch_gap_reason(validated), bundle.UNPLACED_DISPATCH_GAP_REASON)
-        self.assertEqual(bundle.native_attachment_and_dispatch_gap_reason(None), bundle.UNDISPATCHED_GAP_REASON)
+        self.assertEqual(placement_summary.native_attachment_and_dispatch_gap_reason(validated), placement_summary.UNPLACED_DISPATCH_GAP_REASON)
+        self.assertEqual(placement_summary.native_attachment_and_dispatch_gap_reason(None), placement_summary.UNDISPATCHED_GAP_REASON)
 
     def test_a_dispatch_with_a_validated_placement_names_the_placement_in_its_scope_and_gap_text(self):
         observations = json.loads((ROOT / 'recipes/native-power-strike.json').read_text())['sourceDispatch']['reviewedObservations']
         placements = {stage: observations[stage]['placement'] for stage in ('init', 'shot')}
         self.recipe['sourceDispatch']['reviewedObservations'] = {stage: {'placement': placement} for stage, placement in placements.items()}
         validated = bundle.validate_source_dispatch(self.client, bundle._recipe(self.recipe))
-        self.assertEqual(validated['validationScope'], bundle.PLACED_DISPATCH_VALIDATION_SCOPE)
-        self.assertEqual(bundle.native_attachment_and_dispatch_gap_reason(validated), bundle.PLACED_DISPATCH_GAP_REASON)
+        self.assertEqual(validated['validationScope'], placement_summary.PLACED_DISPATCH_VALIDATION_SCOPE)
+        gap_reason = placement_summary.native_attachment_and_dispatch_gap_reason(validated)
+        for named_gap in ('init.adjustLifeGate', 'init.fadeOutStartRule', 'init.normalCastEndCleanup', 'init.sizeScaleArg4',
+                          'init.sizeScaleExtraFactor', 'shot.attach', 'shot.sizeScaleExtraFactor'):
+            self.assertIn(named_gap, gap_reason)
         self.assertEqual(validated['reviewedObservations']['init']['placement'], placements['init'])
         self.recipe['sourceDispatch']['reviewedObservations']['init']['placement']['fadeOutStartRule'] = 'shot-time-plus-0.7'
         with self.assertRaisesRegex(FormatError, 'Dispatch placement refused: .*fadeOutStartRule must stay null'):

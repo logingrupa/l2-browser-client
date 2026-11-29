@@ -117,7 +117,9 @@ export async function planNativeEffectStage(options = {}) {
   const graphBytes = await readPinned(bundleDir, graphSpec);
   const sourceManifestPin = describe(sourceBundleFile(sourceBytes), sourceBytes), sourceGraphPin = describe(sourceBundleFile(graphBytes), graphBytes);
   payloads.set(sourceManifestPin.file, sourceBytes); payloads.set(sourceGraphPin.file, graphBytes);
-  const dispatchPlaced = Object.values(report.sourceDispatch?.reviewedObservations || {}).some(observation => object(observation) && "placement" in observation);
+  const placedObservations = Object.entries(report.sourceDispatch?.reviewedObservations || {}).filter(([, observation]) => object(observation) && "placement" in observation);
+  const dispatchPlaced = placedObservations.length > 0;
+  const namedPlacementGaps = placedObservations.flatMap(([stage, observation]) => Object.keys(observation.placement?.gaps || {}).map(field => `placement gap ${stage}.${field}`));
   const stageBindings = actor => (report.sourceDispatch?.bindings || []).flatMap((binding, index) => binding.effectObject.toLowerCase() === actor.object.toLowerCase() ?
     [{ ...binding, sourcePointer: `/sourceDispatch/bindings/${index}`, identityJoin: { actorObject: actor.object, bindingEffectObject: binding.effectObject,
       comparison: actor.object === binding.effectObject ? "exact-full-object" : "case-insensitive-full-object" } }] : []);
@@ -137,7 +139,7 @@ export async function planNativeEffectStage(options = {}) {
     stageOrderPolicy: dispatchPlaced ? "Source actor/emitter order retained; init and shot stages carry reviewed placement blocks, and sequencing beyond them is not a verified playback sequence." :
       "Source actor/emitter order retained; dispatch labels are evidence, not a playback sequence.",
     unresolved: { dependencies: [...report.unresolvedDependencies, ...unresolved], bundleGaps: report.bundleGaps,
-      behavior: ["particle simulation", "stage/animation timing", ...(dispatchPlaced ? [] : ["attachment and spawn transforms"]), "random distributions",
+      behavior: ["particle simulation", "stage/animation timing", ...(dispatchPlaced ? namedPlacementGaps : ["attachment and spawn transforms"]), "random distributions",
         "blend/depth equations", "native texture animation/atlas selection", "lifetime overrides and cleanup", "audio lookup and playback"],
       excludedAudioAssets: report.assets.filter(asset => asset.kind === "audio").map(asset => ({ assetId: asset.id, object: asset.object, reason: "No runtime audio policy selected; payload not staged." })) },
     limits: report.limits };
