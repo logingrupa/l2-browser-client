@@ -21,7 +21,8 @@ from native_store.interprocess_lock import InterprocessLockError, lane_batch_loc
 from native_store.lane_catalog_error import LaneCatalogError
 from native_store.lane_coverage_refresh import refresh_lane_coverage
 from native_store.merge_lane_store import main_checkout_root
-from native_store.retired_records import (RETIRED_RECORDS_FIELD, merged_union_retired_records, require_retired_records_are_not_catalog_records,
+from native_store.retired_records import (RETIRED_RECORDS_FIELD, dropped_retired_records, merged_union_retired_records,
+                                          require_retired_records_are_not_catalog_records, require_retired_records_match_the_base,
                                           retired_record_entries, validated_retired_records)
 from native_store.union_record_retirement import remove_retired_store_files, retired_earlier_records, unowned_earlier_records
 from native_store.pinned_store_verification import PINNED_STORE_VERIFICATION_WORKER_COUNT, verify_pinned_store_files
@@ -189,9 +190,11 @@ def union_catalog_with_retired_records(union_catalog, union_check):
     return {**union_catalog, RETIRED_RECORDS_FIELD: retired_record_entries(retired)} if retired else union_catalog
 
 
-def union_record_counts(union_check):
+def union_record_counts(union_check, earlier_catalog):
+    carried = merged_union_retired_records(union_check.retired_by_union_lane_name)
+    dropped = dropped_retired_records(validated_retired_records('union target', earlier_catalog), carried)
     return {**{change + 'RecordsBySlice': dict(sorted(counts.items())) for change, counts in union_check.record_counts_by_change.items()},
-            'unionRetiredRecords': len(merged_union_retired_records(union_check.retired_by_union_lane_name))}
+            'unionRetiredRecords': len(carried), 'droppedRetiredRecords': retired_record_entries(dropped)}
 
 
 def union_catalog_of_lanes(project_root, lane_name, union_lane_names, base_sha256, earlier_catalog, store_file_sources, full_verify):
@@ -204,7 +207,8 @@ def union_catalog_of_lanes(project_root, lane_name, union_lane_names, base_sha25
     union_catalog = union_catalog_with_retired_records(union_catalog, union_check)
     retired_records = retired_earlier_records(project_root, lane_name, union_lane_names, earlier_catalog, union_catalog, union_check)
     return union_catalog, {'retiredRecords': retired_records, 'fullVerify': full_verify,
-                           'fullyVerifiedUnionLanes': union_check.fully_verified_union_lanes, **union_record_counts(union_check)}
+                           'fullyVerifiedUnionLanes': union_check.fully_verified_union_lanes,
+                           **union_record_counts(union_check, earlier_catalog)}
 
 
 def union_record_changes(project_root, lane_name, union_lane_names, lanes_rebased_first):
@@ -226,11 +230,13 @@ def union_record_changes(project_root, lane_name, union_lane_names, lanes_rebase
         union_catalog = merge_agreeing_union_records(union_lane_name, union_lane_catalog, union_catalog, owner_and_record_by_record_key,
                                                      union_check)
     union_catalog = union_catalog_with_retired_records(union_catalog, union_check)
-    return {**union_record_counts(union_check), 'unownedEarlierRecords': len(unowned_earlier_records(earlier_catalog, union_catalog)),
+    return {**union_record_counts(union_check, earlier_catalog), 'unownedEarlierRecords': len(unowned_earlier_records(earlier_catalog, union_catalog)),
             'unionLanesTheRebaseRepins': lanes_the_rebase_repins}
 
 
 def rebase_record_changes(project_root, lane_name, catalog, base_catalog_bytes, full_verify):
+    require_retired_records_match_the_base(lane_name, validated_retired_records(f'lane {lane_name}', catalog),
+                                           catalog_record_digests(decode_store_catalog(base_catalog_bytes)))
     verified_record_by_key = read_verified_lane_records(project_root, lane_name)
     require_lane_records_built_on_the_current_base(lane_name, catalog, verified_record_by_key,
                                                    catalog_record_digests(decode_store_catalog(base_catalog_bytes)),

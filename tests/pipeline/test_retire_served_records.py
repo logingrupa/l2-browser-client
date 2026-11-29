@@ -2,6 +2,7 @@ import json
 from pathlib import Path
 import sys
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
@@ -12,7 +13,8 @@ from native_store.catalog_writer import read_store_catalog, write_store
 from native_store.merge_lane_store import LaneStoreMergeRefusedError, lane_record_changes
 from native_store.print_lane_union_catalog import lane_union_catalog_document
 from native_store.publish_changed_units import publish_changed_units
-from native_store.retire_served_records import retire_served_records
+from native_store import retire_served_records as retire_command
+from native_store.retire_served_records import retire_served_records, withdraw_retired_records
 from native_store.retired_records import RetiredRecordsError
 from native_store.store_paths import lane_store_root
 from native_store.verified_lane_records import catalog_record_digest
@@ -100,6 +102,49 @@ class RetireServedRecordsTests(unittest.TestCase):
         with self.assertRaisesRegex(RetiredRecordsError, f'^union both holds and retires sections record {SECTION_RECORD["id"]}; preserved$'):
             write_lane_catalog(self.project, 'integration', UNION_LANE_NAMES)
         self.assertEqual((lane_store_root(self.project, 'integration') / 'catalog.json').read_bytes(), integration_catalog_bytes)
+
+    def test_the_union_target_takes_no_retirement_and_a_union_reports_the_entries_it_no_longer_carries(self):
+        snapshot = snapshot_tree(self.project)
+        with self.assertRaisesRegex(RetiredRecordsError, '^lane integration is the union target and keeps only the retirements its union lanes '):
+            self.retire_the_section_in('integration')
+        self.assertEqual(snapshot_tree(self.project), snapshot)
+        self.retire_the_section_in()
+        write_lane_catalog(self.project, 'world')
+        self.assertEqual(write_lane_catalog(self.project, 'integration', UNION_LANE_NAMES)['droppedRetiredRecords'], [])
+        withdraw_retired_records(self.project, 'world', [SECTION_KEY])
+        write_lane_catalog(self.project, 'world')
+        union = write_lane_catalog(self.project, 'integration', UNION_LANE_NAMES)
+        self.assertEqual((union['droppedRetiredRecords'], union['unionRetiredRecords']), ([SECTION_ENTRY], 0))
+        self.assertNotIn('retiredRecords', self.lane_catalog('integration'))
+
+    def test_a_withdrawal_removes_only_the_named_entries_and_refuses_one_the_lane_does_not_retire(self):
+        self.retire_the_section_in()
+        with self.assertRaisesRegex(RetiredRecordsError, '^lane world retires no tables:syntheticfixture; preserved$'):
+            withdraw_retired_records(self.project, 'world', [('tables', 'syntheticfixture')])
+        report = withdraw_retired_records(self.project, 'world', [SECTION_KEY])
+        self.assertEqual((report['withdrawn'], report['retiredRecords']), ([SECTION_ENTRY], 0))
+        self.assertNotIn('retiredRecords', self.lane_catalog('world'))
+
+    def test_a_retirement_staled_by_a_changed_served_record_is_refused_by_the_rebase_with_the_withdraw_command(self):
+        self.retire_the_section_in()
+        changed_shared = json.loads(self.shared_catalog_path.read_bytes())
+        changed_shared['sections'] = [dict(SECTION_RECORD, limitations=['changed after the retirement'])]
+        self.shared_catalog_path.write_bytes(json_bytes(changed_shared))
+        world_catalog = (self.world_store / 'catalog.json').read_bytes()
+        with self.assertRaisesRegex(RetiredRecordsError, f'but public/l2 now holds [0-9a-f]{{64}}; withdraw it with python -B '
+                                                         f'scripts/native_store/retire_served_records.py --lane world --withdraw sections:'
+                                                         f'{SECTION_RECORD["id"]} and retire it again'):
+            write_lane_catalog(self.project, 'world')
+        self.assertEqual((self.world_store / 'catalog.json').read_bytes(), world_catalog)
+        withdraw_retired_records(self.project, 'world', [SECTION_KEY])
+        self.retire_the_section_in()
+        self.assertEqual(write_lane_catalog(self.project, 'world')['lane'], 'world')
+
+    def test_a_retirement_that_writes_the_lane_catalog_refreshes_its_coverage_and_a_repeat_does_not(self):
+        with patch.object(retire_command, 'refresh_lane_coverage') as refresh_lane_coverage:
+            self.retire_the_section_in()
+            self.retire_the_section_in()
+        self.assertEqual([call.args for call in refresh_lane_coverage.call_args_list], [(self.project, 'world')])
 
     def test_a_malformed_retirement_list_is_refused_by_the_rebase(self):
         catalog, before = read_store_catalog(self.world_store)

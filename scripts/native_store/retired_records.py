@@ -9,6 +9,8 @@ from native_store.verified_lane_records import catalog_record_digest
 
 RETIRED_RECORDS_FIELD = 'retiredRecords'
 RETIRED_RECORD_FIELDS = frozenset({'slice', 'id', 'recordSha256'})
+UNION_TARGET_LANE_NAME = 'integration'
+RETIRE_SERVED_RECORDS_SCRIPT = 'scripts/native_store/retire_served_records.py'
 
 
 class RetiredRecordsError(ValueError):
@@ -43,6 +45,20 @@ def require_retired_records_are_not_catalog_records(catalog_label, retired, reco
     for record in retired:
         if any(catalog_record.get('id') == record.record_id for catalog_record in records_by_slice.get(record.slice_name, [])):
             raise RetiredRecordsError(f'{catalog_label} both holds and retires {record.slice_name} record {record.record_id}; preserved')
+
+
+def require_retired_records_match_the_base(lane_name, retired, base_digest_by_key):
+    for record in retired:
+        base_digest = base_digest_by_key.get((record.slice_name, record.record_id))
+        if base_digest is not None and base_digest != record.record_sha256:
+            raise RetiredRecordsError(f'lane {lane_name} retires {record.slice_name} record {record.record_id} at {record.record_sha256}, but '
+                                      f'public/l2 now holds {base_digest}; withdraw it with python -B {RETIRE_SERVED_RECORDS_SCRIPT} --lane '
+                                      f'{lane_name} --withdraw {record.slice_name}:{record.record_id} and retire it again if it should still go')
+
+
+def dropped_retired_records(earlier_retired, carried_retired):
+    carried_keys = {(record.slice_name, record.record_id) for record in carried_retired}
+    return [record for record in earlier_retired if (record.slice_name, record.record_id) not in carried_keys]
 
 
 def retired_record_entries(retired):

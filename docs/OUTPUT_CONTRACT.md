@@ -341,7 +341,9 @@ root at or under the realpath of `public/l2` stops Vite with the reason.
   `public/l2` only while the served record still has that digest and refuses
   otherwise; a record already gone counts as already retired. The union
   carries the entries of its lanes and refuses two digests for one record or a
-  record one lane serves and another retires. Files stay on disk.
+  record one lane serves and another retires. Only union lanes (world, actors,
+  data-ui) list retirements; the union target integration is rebuilt from
+  them. Files stay on disk.
   A lane catalog whose `sourceCatalogSha256` differs from the
   served `public/l2` catalog stops Vite at startup and answers 409 with the
   reason on request. `fixture` serves its own catalog alone.
