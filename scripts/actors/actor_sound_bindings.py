@@ -3,7 +3,7 @@ import re
 
 from actors.actor_unit_inventory import decoded_string_values
 from actors.npc_requests import GAP_STATUS, SOUND_IDENTITY_UNRESOLVED_REASON
-from actors.skill_sound_row_join import skill_sound_member_native_numeric_fields
+from actors.skill_sound_row_join import SKILL_SOUND_SELECTION_KIND, skill_sound_member_native_numeric_fields
 from actors.skill_unit_inventory import SKILL_SOUND_ROW_UNIT_KIND
 from native_assets_lib.combat_audio_bundle import ADMITTED, POLICY, RECIPE_KIND
 from native_store.gap_rows import QUALIFIED_OBJECT_NAME_PATTERN
@@ -87,7 +87,7 @@ def skill_sound_row_key(row_ordinal):
 
 def skill_sound_row_actor_row(row_ordinal, sound_row):
     skill_id, level = sound_row['skill_id'], sound_row['skill_level']
-    return {'table': SKILL_SOUND_TABLE_NAME, 'kind': 'skill', 'label': f'{SKILL_SOUND_TABLE_NAME} row {row_ordinal} (skill {skill_id} level {level})',
+    return {'table': SKILL_SOUND_TABLE_NAME, 'kind': SKILL_SOUND_SELECTION_KIND, 'label': f'{SKILL_SOUND_TABLE_NAME} row {row_ordinal} (skill {skill_id} level {level})',
             'skillId': skill_id, 'level': level,
             'match': [{'pointer': '/skill_id', 'value': skill_id}, {'pointer': '/skill_level', 'value': level}]}
 

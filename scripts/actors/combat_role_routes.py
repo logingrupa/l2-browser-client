@@ -5,7 +5,7 @@ import re
 
 from actors.actor_unit_inventory import decoded_string_values
 from actors.dat_field_ordinals import DESCRIPTOR_FIELD_ELEMENTS, descriptor_field_ordinal_terms, descriptor_record_collection
-from actors.skill_sound_row_join import SKILL_SOUND_MEMBER_NUMERIC_NAMES, SKILL_SOUND_STAGE_FIELD
+from actors.skill_sound_row_join import SKILL_SOUND_MEMBER_NUMERIC_NAMES, SKILL_SOUND_SELECTION_KIND, SKILL_SOUND_STAGE_FIELD
 from native_assets_lib.combat_audio_bundle import CONFIG_TABLE, SELECTION_KINDS
 from native_store.store_paths import REPOSITORY_ROOT
 
@@ -15,7 +15,7 @@ COMBAT_ROLE_ROUTE_PROOF = {
     'sha256': '03c3a03627d8c71527ef93c23f79cc574b34d27450b76a3b7a7d44810a4ab785',
 }
 COMBAT_ROLE_ROUTE_UNRESOLVED_REASON_PREFIX = 'combat-role-route-unresolved:'
-TABLE_SELECTION_KINDS = {'chargrp': 'actor', 'npcgrp': 'actor', 'armorgrp': 'armor', 'weapongrp': 'weapon', 'skillsoundgrp': 'skill',
+TABLE_SELECTION_KINDS = {'chargrp': 'actor', 'npcgrp': 'actor', 'armorgrp': 'armor', 'weapongrp': 'weapon', 'skillsoundgrp': SKILL_SOUND_SELECTION_KIND,
                          CONFIG_TABLE: 'config'}
 ROLE_GETTER_ANCHOR_NAMES = {'attackItem': 'GetAttackItemSound', 'attackVoice': 'GetAttackVoiceSound', 'defense': 'GetDefenseItemSound',
                             'damage': 'GetDamageSound'}

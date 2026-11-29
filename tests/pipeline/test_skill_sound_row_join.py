@@ -333,6 +333,18 @@ class StagedRouteRecipeRefusalTests(unittest.TestCase):
         with self.assertRaisesRegex(CombatSoundRouteRecipeError, 'shot member 1 volume needs an ordinalConstant'):
             validate_combat_sound_route_document(document)
 
+    def test_a_staged_route_with_one_member_or_outside_a_skill_sound_table_is_refused(self):
+        document = copy.deepcopy(read_combat_sound_route_recipe(ROOT)['document'])
+        del self.staged_entry(document)['members'][1:]
+        with self.assertRaisesRegex(CombatSoundRouteRecipeError, 'shot stages members outside a skill sound table or fewer than two members'):
+            validate_combat_sound_route_document(document)
+        document = copy.deepcopy(read_combat_sound_route_recipe(ROOT)['document'])
+        weapon = next(entry for entry in document['routes'] if entry['table'] == 'weapongrp')
+        weapon['stage'] = 1
+        weapon['members'] = copy.deepcopy(self.staged_entry(document)['members'])
+        with self.assertRaisesRegex(CombatSoundRouteRecipeError, 'weapongrp/attackItem stages members outside a skill sound table'):
+            validate_combat_sound_route_document(document)
+
 
 @unittest.skipUnless(CONVERSION_CLIENT_ROOT.is_dir() and REFERENCE_CLIENT_LOCK_PATH.is_file(),
                      'needs the conversion client E:/Lineage2-client and the committed recipes/reference-client-tree.lock.json')

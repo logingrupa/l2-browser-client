@@ -4,7 +4,7 @@ from pathlib import Path
 import re
 
 from actors.combat_role_routes import TABLE_SELECTION_KINDS, descriptor_record_field_names
-from actors.skill_sound_row_join import SKILL_SOUND_MEMBER_NUMERIC_NAMES, SKILL_SOUND_STAGE_FIELD
+from actors.skill_sound_row_join import SKILL_SOUND_MEMBER_NUMERIC_NAMES, SKILL_SOUND_SELECTION_KIND, SKILL_SOUND_STAGE_FIELD
 from native_assets_lib.combat_audio_bundle import CONFIG_TABLE, SELECTION_KINDS
 from native_catalog.tables import interlude_table_layout
 from reference_client_guard import REFERENCE_CLIENT_LOCK_PATH, read_reference_client_lock
@@ -96,6 +96,8 @@ def require_route_entry(entry, table_kinds):
     member_fields = MEMBER_FIELDS | (set(SKILL_SOUND_MEMBER_NUMERIC_NAMES) if staged else set())
     members = entry['members']
     require(isinstance(members, list) and members, f'{label} needs members')
+    require(not staged or (table_kinds[entry['table']] == SKILL_SOUND_SELECTION_KIND and len(members) > 1),
+            f'{label} stages members outside a skill sound table or fewer than two members')
     for position, member in enumerate(members):
         require(isinstance(member, dict) and set(member) == member_fields, f'{label} member {position} must hold {sorted(member_fields)}')
         require(member['member'] == position, f'{label} member {position} needs its number')
