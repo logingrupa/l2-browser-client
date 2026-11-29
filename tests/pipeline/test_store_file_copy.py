@@ -88,6 +88,15 @@ class StoreFileCopyTests(StoreFileSourcesTestCase):
                          {'filesWritten': 0, 'catalogSha256': sha256_hex(EMPTY_CATALOG_BYTES)})
         self.assertEqual(snapshot_tree(self.target_root), snapshot)
 
+    def test_an_existing_identical_destination_on_another_volume_is_hashed_once_per_copy(self):
+        for relative, payload in STORE_FILES:
+            write_file(self.target_root / relative, payload)
+        store_file_sources = self.store_file_sources()
+        destinations = {self.target_root / relative for relative, _ in STORE_FILES}
+        with patch.object(store_file_copy, 'sha256_of_file', wraps=store_file_copy.sha256_of_file) as hashed:
+            copy_store_files(self.target_root, store_file_sources, None, EMPTY_CATALOG_BYTES, disk_usage=disk_usage_reader(AMPLE_FREE_BYTES))
+        self.assertEqual(sorted(str(call.args[0]) for call in hashed.call_args_list), sorted(str(path) for path in destinations))
+
     def test_a_source_takes_the_verified_sha256_of_its_key_and_is_hashed_once_only_when_no_catalog_pins_it(self):
         relative, payload = STORE_FILES[0]
         source_path = self.source_root / relative
@@ -365,6 +374,14 @@ class StoreFileLinkTests(StoreFileSourcesTestCase):
         snapshot = snapshot_tree(self.target_root)
         self.assertEqual(self.copy_with_free_bytes(0, EMPTY_CATALOG_BYTES, EMPTY_CATALOG_BYTES)['filesWritten'], 0)
         self.assertEqual(snapshot_tree(self.target_root), snapshot)
+
+    def test_destinations_that_are_names_of_their_sources_are_checked_without_reading_a_byte(self):
+        self.copy_with_free_bytes(AMPLE_FREE_BYTES, None, EMPTY_CATALOG_BYTES)
+        store_file_sources = self.store_file_sources()
+        with patch.object(store_file_copy, 'sha256_of_file', wraps=store_file_copy.sha256_of_file) as hashed:
+            self.assertEqual(copy_store_files(self.target_root, store_file_sources, EMPTY_CATALOG_BYTES, PINNED_CATALOG_BYTES,
+                                              disk_usage=disk_usage_reader(0))['filesWritten'], 1)
+        self.assertEqual(hashed.call_count, 0)
 
     def test_the_shared_store_root_and_a_lane_store_root_on_the_source_volume_both_link(self):
         for store_root in (self.temporary_root / 'public' / 'l2', self.temporary_root / 'artifacts' / 'lane-store' / 'integration' / 'l2'):
