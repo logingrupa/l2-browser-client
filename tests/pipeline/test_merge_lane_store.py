@@ -296,6 +296,11 @@ class LaneStoreMergeCommandLineTests(unittest.TestCase):
     def setUp(self):
         self.fixture = LaneStoreFixture(self)
         self.addCleanup(os.chdir, os.getcwd())
+        self.integration_checkout = self.fixture.temporary_root / 'integration-checkout'
+        subprocess.run(['git', 'init', '--quiet', str(self.integration_checkout)], check=True, capture_output=True)
+        script_checkout = patch.object(merge_lane_store_module, 'SCRIPT_CHECKOUT_ROOT', self.integration_checkout)
+        script_checkout.start()
+        self.addCleanup(script_checkout.stop)
 
     def run_main_in(self, current_directory, arguments):
         os.chdir(current_directory)
@@ -347,6 +352,21 @@ class LaneStoreMergeCommandLineTests(unittest.TestCase):
         exit_code, output, errors = self.run_main_in(main_checkout, self.merge_arguments('public/l2', 'A' * 64))
         self.assertEqual((exit_code, output), (1, ''))
         self.assertIn('--expected-base-catalog-sha256 must be 64 lowercase hex characters', errors)
+
+    def test_a_merge_script_of_a_lane_checkout_or_a_lane_branch_is_refused_before_any_store_is_opened(self):
+        main_checkout = self.build_main_checkout()
+        lane_checkout = self.fixture.temporary_root / 'l2b-world'
+        subprocess.run(['git', 'init', '--quiet', str(lane_checkout)], check=True, capture_output=True)
+        subprocess.run(['git', '-C', str(self.integration_checkout), 'checkout', '--quiet', '-b', 'world/terrain-layouts'], check=True,
+                       capture_output=True)
+        snapshot = snapshot_tree(main_checkout / 'public' / 'l2')
+        for script_checkout, message in ((lane_checkout, 'a lane checkout never writes the served public/l2'),
+                                         (self.integration_checkout, 'branch world/terrain-layouts is lane work of part world')):
+            with self.subTest(script_checkout=script_checkout.name), patch.object(merge_lane_store_module, 'SCRIPT_CHECKOUT_ROOT', script_checkout):
+                exit_code, output, errors = self.run_main_in(main_checkout, self.merge_arguments('public/l2'))
+                self.assertEqual((exit_code, output), (1, ''))
+                self.assertIn(message, errors)
+        self.assertEqual(snapshot_tree(main_checkout / 'public' / 'l2'), snapshot)
 
     def test_the_main_checkout_merges_into_public_l2_and_prints_the_result_as_json(self):
         main_checkout = self.build_main_checkout()

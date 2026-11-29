@@ -10,9 +10,10 @@ import time
 SCRIPTS_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS_ROOT))
 
-from native_store.changed_units_plan import ACTORS_LANE_NAME, LEDGER_STEPS_BY_ACTORS_BATCH, changed_units_plan
+from native_store.changed_units_plan import ACTORS_LANE_NAME, LEDGER_STEPS_BY_ACTORS_BATCH, changed_units_plan, restage_record_changes
 from native_store.interprocess_lock import InterprocessLockError
-from native_store.merge_lane_store import MAIN_CHECKOUT_STORE_PARTS, main_checkout_root
+from native_store.merge_lane_store import (MAIN_CHECKOUT_STORE_PARTS, LaneStoreMergeRefusedError, main_checkout_root,
+                                          require_integration_checkout)
 from native_store.store_paths import REPOSITORY_ROOT, lane_store_root, read_lane_parts_by_name
 from native_store.unit_ledger import run_at_below_normal_priority
 from native_store.write_lane_catalog import read_base_catalog_bytes, write_lane_catalog
@@ -75,6 +76,8 @@ def publish_steps(project_root, client, batch_limits, rebase_lane_names, target_
 
     def check_the_restage_plan():
         restage_plan.update(run_in_process_step('restage plan', lambda: write_lane_catalog(project_root, target_lane_name, plan_only=True)))
+        restage_plan.update(run_in_process_step('restage plan', lambda: restage_record_changes(
+            project_root, target_lane_name, read_base_catalog_bytes(project_root))))
         return restage_plan
 
     yield 'restage plan', check_the_restage_plan
@@ -91,6 +94,11 @@ def publish_steps(project_root, client, batch_limits, rebase_lane_names, target_
 
 def publish_changed_units(project_root, client, batch_limits, rebase_lane_names, target_lane_name, union_lane_names, restage,
                           run_command=subprocess.run, report_step=print):
+    if restage:
+        try:
+            require_integration_checkout(project_root)
+        except LaneStoreMergeRefusedError as error:
+            raise PublishStepRefusedError('restage', str(error)) from error
     reports = []
     for step, run_step in publish_steps(project_root, client, batch_limits, rebase_lane_names, target_lane_name, union_lane_names, restage,
                                         run_command):

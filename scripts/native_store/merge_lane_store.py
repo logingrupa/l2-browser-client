@@ -22,7 +22,7 @@ from native_store.catalog_writer import (KNOWN_CATALOG_SLICES, decode_store_cata
 from native_store.verified_file_writes import sha256_hex
 from native_store.pinned_store_verification import PINNED_STORE_VERIFICATION_WORKER_COUNT, verify_pinned_store_files
 from native_store.store_file_copy import add_store_file_source, copy_store_files, missing_store_file_sources
-from native_store.store_paths import SHA256_PATTERN, confined_child_path, refuse_reparse_points
+from native_store.store_paths import SHA256_PATTERN, confined_child_path, read_lane_parts_by_name, refuse_reparse_points
 from native_store.tile_manifest_collision_pin import require_tile_manifests_pin_collision
 from native_store.unit_ledger import run_at_below_normal_priority
 
@@ -34,6 +34,9 @@ LANE_ARCHIVE_SCHEMA_VERSION = 2
 ASSET_MANIFEST_NAME = 'asset.json'
 MAIN_CHECKOUT_STORE_PARTS = ('public', 'l2')
 MAIN_CHECKOUT_ONLY_MESSAGE = 'merge_lane_store runs only in the main checkout (integration thread); this is a linked worktree'
+SCRIPT_CHECKOUT_ROOT = SCRIPTS_ROOT.parent
+LANE_CHECKOUT_NAME_PREFIX = 'l2b-'
+INTEGRATION_LANE_NAME = 'integration'
 
 
 class LaneStoreMergeRefusedError(ValueError):
@@ -57,6 +60,29 @@ def read_git_checkout_paths(directory):
 
 def main_checkout_root(directory):
     return read_git_checkout_paths(directory).common_directory.parent
+
+
+def checkout_branch(checkout_root):
+    completed = subprocess.run(['git', 'branch', '--show-current'], cwd=checkout_root, capture_output=True, text=True, check=False)
+    if completed.returncode != 0:
+        raise LaneStoreMergeRefusedError(f'not a git checkout: {checkout_root}')
+    return completed.stdout.strip()
+
+
+def lane_branch_prefixes():
+    return {prefix for lane_name, parts in read_lane_parts_by_name().items() if lane_name != INTEGRATION_LANE_NAME
+            for prefix in (lane_name, *parts)}
+
+
+def require_integration_checkout(directory):
+    checkout_root = read_git_checkout_paths(directory).top_level
+    if checkout_root.name.startswith(LANE_CHECKOUT_NAME_PREFIX):
+        raise LaneStoreMergeRefusedError(f'a lane checkout never writes the served public/l2; only the integration thread restages: {checkout_root}')
+    branch = checkout_branch(checkout_root)
+    branch_part, separator, _ = branch.partition('/')
+    if separator and branch_part in lane_branch_prefixes():
+        raise LaneStoreMergeRefusedError(f'branch {branch} is lane work of part {branch_part}; only the integration thread restages: {checkout_root}')
+    return checkout_root
 
 
 def require_main_checkout(current_directory):
@@ -228,6 +254,7 @@ def main(argv=None):
     try:
         run_at_below_normal_priority()
         require_sha256(arguments.expected_base_catalog_sha256, '--expected-base-catalog-sha256')
+        require_integration_checkout(SCRIPT_CHECKOUT_ROOT)
         main_checkout = require_main_checkout(Path.cwd())
         target = require_main_checkout_store_target(main_checkout, arguments.target)
         result = merge_lane_store(arguments.lane_store, target, arguments.expected_base_catalog_sha256)
