@@ -1,9 +1,12 @@
 from __future__ import annotations
 
 import argparse
+from collections import Counter
 import json
+import os
 from pathlib import Path
 import sys
+from typing import NamedTuple
 
 SCRIPTS_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS_ROOT))
@@ -11,7 +14,7 @@ sys.path.insert(0, str(SCRIPTS_ROOT))
 from native_assets_lib.gltf import json_bytes
 from native_store.catalog_index_keys import catalog_record_unit, require_npc_profiles_join_models_of_their_mesh
 from native_store.catalog_writer import (KNOWN_CATALOG_SLICES, empty_store_catalog, merge_catalog_slice_records, read_store_catalog,
-                                         validate_catalog_record, write_store)
+                                         store_file_key, validate_catalog_record, write_store)
 from native_store.verified_file_writes import sha256_hex, sha256_of_file
 from native_store.gap_rows import read_gap_rows
 from native_store.lane_coverage_refresh import refresh_lane_coverage
@@ -30,6 +33,7 @@ MERGE_LANE_STORE_SCRIPT = Path(__file__).resolve().parent / 'merge_lane_store.py
 MAIN_CHECKOUT_STORE_TARGET = 'public/l2'
 UNION_CATALOG_FIELDS = frozenset({'schemaVersion', 'sourceCatalogSha256', *KNOWN_CATALOG_SLICES})
 RETIRING_GAP_ROW_STATUS = 'gap'
+RECORD_CHANGES = ('added', 'replaced', 'skipped')
 
 
 class LaneCatalogError(ValueError):
@@ -83,7 +87,38 @@ def require_lane_tile_manifests_pin_collision(lane_label, store_root, catalog):
         raise LaneCatalogError(f'{lane_label} {error}; preserved') from error
 
 
-def merge_union_lane(project_root, union_lane_name, base_sha256, catalog, store_file_sources, owner_and_record_by_record_key):
+class UnionCheck(NamedTuple):
+    target_store_root: Path
+    earlier_record_by_key: dict
+    full_verify: bool
+    record_counts_by_change: dict
+    union_lane_file_keys: set
+
+
+def record_change(earlier_record_by_key, slice_name, record):
+    earlier_record = earlier_record_by_key.get((slice_name, record.get('id')))
+    if earlier_record is None:
+        return 'added'
+    return 'skipped' if earlier_record == record else 'replaced'
+
+
+def union_records_to_verify(union_catalog, union_check):
+    records_to_verify = {}
+    for slice_name in KNOWN_CATALOG_SLICES:
+        for record in union_catalog.get(slice_name, []):
+            change = record_change(union_check.earlier_record_by_key, slice_name, record)
+            union_check.record_counts_by_change[change][slice_name] += 1
+            if union_check.full_verify or change != 'skipped':
+                records_to_verify.setdefault(slice_name, []).append(record)
+    return records_to_verify
+
+
+def union_lane_file_is_a_source(relative, verified_store_file_by_key, union_check):
+    return (union_check.full_verify or store_file_key(relative) in verified_store_file_by_key
+            or not os.path.lexists(union_check.target_store_root / relative))
+
+
+def merge_union_lane(project_root, union_lane_name, base_sha256, catalog, store_file_sources, owner_and_record_by_record_key, union_check):
     union_store_root = lane_store_root(project_root, union_lane_name)
     union_catalog, union_catalog_bytes = read_store_catalog(union_store_root)
     if union_catalog_bytes is None:
@@ -93,11 +128,14 @@ def merge_union_lane(project_root, union_lane_name, base_sha256, catalog, store_
     if union_base_sha256 != base_sha256:
         raise LaneCatalogError(f'union lane {union_lane_name} was built on base catalog sha256 {union_base_sha256}; '
                                f'the current base catalog sha256 is {base_sha256}')
-    verified_store_file_by_key = verify_pinned_store_files(union_store_root, union_catalog, PINNED_STORE_VERIFICATION_WORKER_COUNT)
+    verified_store_file_by_key = verify_pinned_store_files(union_store_root, union_records_to_verify(union_catalog, union_check),
+                                                           PINNED_STORE_VERIFICATION_WORKER_COUNT)
     require_lane_tile_manifests_pin_collision(f'union lane {union_lane_name}', union_store_root, union_catalog)
     require_npc_profiles_join_models_of_their_mesh(union_store_root, union_catalog, shared_store_root(project_root))
     for relative in union_lane_store_relative_paths(union_store_root):
-        add_store_file_source(store_file_sources, relative, confined_child_path(union_store_root, relative), verified_store_file_by_key)
+        union_check.union_lane_file_keys.add(store_file_key(relative))
+        if union_lane_file_is_a_source(relative, verified_store_file_by_key, union_check):
+            add_store_file_source(store_file_sources, relative, confined_child_path(union_store_root, relative), verified_store_file_by_key)
     for slice_name in KNOWN_CATALOG_SLICES:
         incoming_records = union_catalog.get(slice_name, [])
         if incoming_records:
@@ -147,7 +185,7 @@ def store_files_pinned_by_record(store_root, slice_name, record):
     return verify_pinned_store_files(store_root, {slice_name: [record]}, PINNED_STORE_VERIFICATION_WORKER_COUNT)
 
 
-def retired_earlier_records(project_root, lane_name, union_lane_names, earlier_catalog, union_catalog, store_file_sources):
+def retired_earlier_records(project_root, lane_name, union_lane_names, earlier_catalog, union_catalog, union_lane_file_keys):
     unowned = unowned_earlier_records(earlier_catalog, union_catalog)
     if not unowned:
         return []
@@ -157,7 +195,7 @@ def retired_earlier_records(project_root, lane_name, union_lane_names, earlier_c
     for slice_name, record in unowned:
         unit, (owning_lane_name, row) = owning_step_gap_row(lane_name, slice_name, record['id'], owned_rows_by_unit_key_and_step)
         pinned_store_file_by_key = store_files_pinned_by_record(store_root, slice_name, record)
-        removed_store_files = sorted(store_file.relative for key, store_file in pinned_store_file_by_key.items() if key not in store_file_sources)
+        removed_store_files = sorted(store_file.relative for key, store_file in pinned_store_file_by_key.items() if key not in union_lane_file_keys)
         retired.append({'slice': slice_name, 'id': record['id'], 'unitKey': unit.key, 'lane': owning_lane_name, 'step': row['step'],
                         'status': row['status'], 'reason': row['reason'], 'removedStoreFiles': removed_store_files})
     return retired
@@ -174,15 +212,21 @@ def remove_retired_store_files(store_root, retired_records):
             folder = folder.parent
 
 
-def union_catalog_of_lanes(project_root, lane_name, union_lane_names, base_sha256, earlier_catalog, store_file_sources):
+def union_catalog_of_lanes(project_root, lane_name, union_lane_names, base_sha256, earlier_catalog, store_file_sources, full_verify):
     require_known_catalog_fields(f'lane {lane_name}', earlier_catalog)
     union_catalog = empty_store_catalog()
     owner_and_record_by_record_key = {}
+    earlier_record_by_key = {(slice_name, record.get('id')): record for slice_name in KNOWN_CATALOG_SLICES
+                             for record in earlier_catalog.get(slice_name, []) if isinstance(record, dict)}
+    union_check = UnionCheck(lane_store_root(project_root, lane_name), earlier_record_by_key, full_verify,
+                             {change: Counter() for change in RECORD_CHANGES}, set())
     for union_lane_name in union_lane_names:
         union_catalog = merge_union_lane(project_root, union_lane_name, base_sha256, union_catalog, store_file_sources,
-                                         owner_and_record_by_record_key)
-    retired_records = retired_earlier_records(project_root, lane_name, union_lane_names, earlier_catalog, union_catalog, store_file_sources)
-    return union_catalog, retired_records
+                                         owner_and_record_by_record_key, union_check)
+    retired_records = retired_earlier_records(project_root, lane_name, union_lane_names, earlier_catalog, union_catalog,
+                                              union_check.union_lane_file_keys)
+    record_counts = {change + 'RecordsBySlice': dict(sorted(counts.items())) for change, counts in union_check.record_counts_by_change.items()}
+    return union_catalog, {'retiredRecords': retired_records, 'fullVerify': full_verify, **record_counts}
 
 
 def require_distinct_union_lanes(lane_name, union_lane_names):
@@ -202,7 +246,7 @@ def restage_command(project_root, lane_name, base_sha256):
             f'--expected-base-catalog-sha256 {base_sha256}')
 
 
-def write_lane_catalog(project_root, lane_name, union_lane_names=(), plan_only=False):
+def write_lane_catalog(project_root, lane_name, union_lane_names=(), plan_only=False, full_verify=False):
     union_lane_names = list(union_lane_names)
     require_distinct_union_lanes(lane_name, union_lane_names)
     store_root = lane_store_root(project_root, lane_name)
@@ -215,8 +259,8 @@ def write_lane_catalog(project_root, lane_name, union_lane_names=(), plan_only=F
     store_file_sources = {}
     union_report = {}
     if union_lane_names:
-        catalog, retired_records = union_catalog_of_lanes(project_root, lane_name, union_lane_names, base_sha256, catalog, store_file_sources)
-        union_report = {'retiredRecords': retired_records}
+        catalog, union_report = union_catalog_of_lanes(project_root, lane_name, union_lane_names, base_sha256, catalog, store_file_sources,
+                                                       full_verify)
     else:
         verify_pinned_store_files(store_root, catalog, PINNED_STORE_VERIFICATION_WORKER_COUNT)
         require_lane_tile_manifests_pin_collision(f'lane {lane_name}', store_root, catalog)
@@ -245,10 +289,12 @@ def main(argv=None):
     parser.add_argument('--lane', required=True, choices=lane_names)
     parser.add_argument('--union', action='append', default=[], choices=lane_names)
     parser.add_argument('--plan', action='store_true')
+    parser.add_argument('--full-verify', action='store_true')
     arguments = parser.parse_args(argv)
     try:
         run_at_below_normal_priority()
-        summary = write_lane_catalog(REPOSITORY_ROOT, arguments.lane, arguments.union, plan_only=arguments.plan)
+        summary = write_lane_catalog(REPOSITORY_ROOT, arguments.lane, arguments.union, plan_only=arguments.plan,
+                                     full_verify=arguments.full_verify)
     except (ValueError, OSError) as error:
         print(str(error), file=sys.stderr)
         return 1

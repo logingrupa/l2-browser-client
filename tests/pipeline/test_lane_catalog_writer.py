@@ -442,9 +442,12 @@ class LaneCatalogWriterTests(unittest.TestCase):
         exit_code, output, errors = self.run_main(['--lane', 'integration', '--union', 'world', '--union', 'actors'])
         self.assertEqual((exit_code, errors), (0, ''))
         summary = json.loads(output)
-        self.assertEqual(sorted(summary), ['catalogSha256', 'filesWritten', 'lane', 'laneStoreRoot', 'recordsBySlice', 'retiredRecords',
+        self.assertEqual(sorted(summary), ['addedRecordsBySlice', 'catalogSha256', 'filesWritten', 'fullVerify', 'lane', 'laneStoreRoot',
+                                           'recordsBySlice', 'replacedRecordsBySlice', 'retiredRecords', 'skippedRecordsBySlice',
                                            'sourceCatalogSha256'])
-        self.assertEqual((summary['lane'], summary['filesWritten'], summary['retiredRecords']), ('integration', 4, []))
+        self.assertEqual((summary['lane'], summary['filesWritten'], summary['retiredRecords'], summary['fullVerify']), ('integration', 4, [], False))
+        exit_code, output, errors = self.run_main(['--lane', 'integration', '--union', 'world', '--union', 'actors', '--full-verify'])
+        self.assertEqual((exit_code, errors, json.loads(output)['fullVerify'], json.loads(output)['filesWritten']), (0, '', True, 0))
 
     def test_main_sets_below_normal_priority_before_it_writes_the_lane_catalog(self):
         main_calls = Mock()

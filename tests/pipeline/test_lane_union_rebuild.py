@@ -4,6 +4,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
@@ -15,6 +16,7 @@ from native_store.catalog_writer import add_store_file, merge_catalog_slice, rea
 from native_store.verified_file_writes import CatalogWriteError, sha256_hex
 from native_store.gap_rows import write_gap_rows
 from native_store.store_paths import lane_store_root
+from native_store import write_lane_catalog as lane_catalog_module
 from native_store.write_lane_catalog import LaneCatalogError, write_lane_catalog
 from test_lane_catalog_writer import (GOLDEN_CATALOG_BYTES, MODEL_VERSION_ONE_ARCHIVE, MODEL_VERSION_ONE_BYTES, MODEL_VERSION_ONE_RECORD,
                                       MODEL_VERSION_TWO_ARCHIVE, MODEL_VERSION_TWO_BYTES, MODEL_VERSION_TWO_RECORD, snapshot_tree)
@@ -207,19 +209,54 @@ class LaneUnionRebuildTests(unittest.TestCase):
                 del catalog[unknown_field]
                 write_store(self.integration_store, {}, before, json_bytes(catalog))
 
-    def test_an_input_lane_missing_a_pinned_file_is_refused_before_any_write(self):
+    def test_an_input_lane_missing_a_pinned_file_of_an_unchanged_record_is_refused_by_a_full_verify_and_skipped_otherwise(self):
         (self.actors_store / MODEL_VERSION_ONE_ARCHIVE).unlink()
         snapshot = snapshot_tree(self.project)
         with self.assertRaisesRegex(CatalogWriteError, f'^pinned store file is missing from .*: {MODEL_VERSION_ONE_ARCHIVE}$'):
-            write_lane_catalog(self.project, 'integration', UNION_LANE_NAMES)
+            write_lane_catalog(self.project, 'integration', UNION_LANE_NAMES, full_verify=True)
+        self.assertEqual(snapshot_tree(self.project), snapshot)
+        summary = write_lane_catalog(self.project, 'integration', UNION_LANE_NAMES)
+        self.assertEqual((summary['filesWritten'], summary['skippedRecordsBySlice'], summary['fullVerify']), (0, {'models': 2}, False))
         self.assertEqual(snapshot_tree(self.project), snapshot)
 
-    def test_an_unchanged_union_rebuild_is_byte_identical_and_writes_nothing(self):
+    def union_verifying_records(self, **arguments):
+        verified_record_ids = []
+        verify_pinned_store_files = lane_catalog_module.verify_pinned_store_files
+
+        def record_the_verified_records(store_root, catalog, worker_count):
+            verified_record_ids.extend(record['id'] for records in catalog.values() for record in records)
+            return verify_pinned_store_files(store_root, catalog, worker_count)
+
+        with patch.object(lane_catalog_module, 'verify_pinned_store_files', record_the_verified_records):
+            summary = write_lane_catalog(self.project, 'integration', UNION_LANE_NAMES, **arguments)
+        return summary, sorted(verified_record_ids)
+
+    def test_an_unchanged_union_rebuild_is_byte_identical_writes_nothing_and_verifies_no_record_unless_asked_to(self):
         catalog_bytes = (self.integration_store / 'catalog.json').read_bytes()
         snapshot = snapshot_tree(self.project)
-        self.assertEqual(write_lane_catalog(self.project, 'integration', UNION_LANE_NAMES)['filesWritten'], 0)
+        summary, verified_record_ids = self.union_verifying_records()
+        self.assertEqual((summary['filesWritten'], verified_record_ids), (0, []))
+        self.assertEqual((summary['addedRecordsBySlice'], summary['replacedRecordsBySlice'], summary['skippedRecordsBySlice']),
+                         ({}, {}, {'models': 2}))
         self.assertEqual((self.integration_store / 'catalog.json').read_bytes(), catalog_bytes)
         self.assertEqual(snapshot_tree(self.project), snapshot)
+        full_summary, fully_verified_record_ids = self.union_verifying_records(full_verify=True)
+        self.assertEqual((full_summary['filesWritten'], full_summary['fullVerify'], fully_verified_record_ids),
+                         (0, True, sorted([MODEL_VERSION_ONE_RECORD['id'], MODEL_VERSION_TWO_RECORD['id']])))
+        self.assertEqual(snapshot_tree(self.project), snapshot)
+
+    def test_a_union_verifies_only_the_records_it_adds_or_replaces(self):
+        self.replace_lane_catalog(self.actors_store, models=[RESEALED_MODEL_VERSION_ONE_RECORD, GAPPED_CHARACTER_RECORD])
+        gapped_archive_path = self.actors_store / GAPPED_CHARACTER_ARCHIVE
+        gapped_archive_path.parent.mkdir(parents=True)
+        gapped_archive_path.write_bytes(GAPPED_CHARACTER_ARCHIVE_BYTES)
+        write_lane_catalog(self.project, 'actors')
+        summary, verified_record_ids = self.union_verifying_records()
+        self.assertEqual(verified_record_ids, sorted([RESEALED_MODEL_VERSION_ONE_RECORD['id'], GAPPED_CHARACTER_RECORD['id']]))
+        self.assertEqual((summary['addedRecordsBySlice'], summary['replacedRecordsBySlice'], summary['skippedRecordsBySlice']),
+                         ({'models': 1}, {'models': 1}, {'models': 1}))
+        self.assertEqual((self.integration_store / GAPPED_CHARACTER_ARCHIVE).read_bytes(), GAPPED_CHARACTER_ARCHIVE_BYTES)
+        self.assertIn(RESEALED_MODEL_VERSION_ONE_RECORD, self.integration_models())
 
 
 if __name__ == '__main__':
