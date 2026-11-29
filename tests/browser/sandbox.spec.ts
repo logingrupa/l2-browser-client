@@ -3,19 +3,9 @@ import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { pickComboboxRow } from "./support/devSheetComboboxDriver";
+import { absentWindowName, absentWindowOpenNoteText, servedWindowIds } from "./support/servedWindowCatalog";
 
 const staged = existsSync(resolve("public/l2/catalog.json"));
-const absentWindowName = "SandboxAbsentWnd";
-
-async function servedWindowIds(): Promise<string[]> {
-  const catalog = JSON.parse(await readFile(resolve("public/l2/catalog.json"), "utf8")) as { windows?: unknown };
-  if (!Array.isArray(catalog.windows)) throw new Error("The served catalog has no windows array.");
-  return catalog.windows.map(record => {
-    const id = (record as { id?: unknown }).id;
-    if (typeof id !== "string") throw new Error("A served catalog windows record has no id.");
-    return id;
-  });
-}
 
 const entities = (page: Page) => page.evaluate(() => {
   if (!window.__nativeSlice) throw new Error("Native slice is not ready.");
@@ -73,9 +63,9 @@ test("sandbox pickers spawn and equip by ID, open a typed window and mark missin
   await expect(page.getByTestId("sandbox-equip-note")).toHaveAttribute("data-tone", "info");
   await submitIdEntry(page, "sandbox-equip-item", { itemId: "999999" });
   await expect(page.getByTestId("sandbox-equip-note")).toHaveText("item:999999 not in catalog");
-  expect(await servedWindowIds()).not.toContain(absentWindowName);
+  expect(servedWindowIds(JSON.parse(await readFile(resolve("public/l2/catalog.json"), "utf8")))).not.toContain(absentWindowName);
   await pickComboboxRow(page, "sandbox-window-keys", absentWindowName, `window:${absentWindowName}`);
-  await expect(page.getByTestId("sandbox-window-note")).toHaveText(`window:${absentWindowName} not in catalog: window:${absentWindowName} has no windows record in the served catalog`);
+  await expect(page.getByTestId("sandbox-window-note")).toHaveText(absentWindowOpenNoteText);
   await expect(page.locator(`[data-native-window="${absentWindowName}"]`)).toHaveCount(0);
 
   const countBeforeRejectedInput = (await entities(page)).length;

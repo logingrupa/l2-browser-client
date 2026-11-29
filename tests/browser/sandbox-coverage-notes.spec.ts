@@ -3,12 +3,15 @@ import { existsSync, mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { desktopViewport, expectNoHorizontalScrollOnPortraitPhone, landscapePhone } from "./browserViewports";
 import { pickComboboxRow } from "./support/devSheetComboboxDriver";
+import { absentWindowName, absentWindowOpenNoteText, servedWindowIds } from "./support/servedWindowCatalog";
 
 const laneName = "actors";
 const laneStorePath = resolve("artifacts/lane-store", laneName, "l2");
 const screenshotDirectory = resolve("test-results/sandbox-coverage-notes");
 const worldReadyTimeout = 240_000;
 const missingNpcId = 999999;
+const statusWindowName = "StatusWnd";
+const catalogListedWindowOpenNotePattern = new RegExp(`^window:${statusWindowName} opened(?: with [1-9][0-9]* control gaps?)?$`);
 
 test.skip(process.env.NATIVE_STORE_ROOT !== laneName, "run with NATIVE_STORE_ROOT=actors");
 test.skip(!existsSync(resolve(laneStorePath, "catalog.json")), "the actors lane store has no catalog; run scripts/actors/convert_actors.py --batch npcs first");
@@ -16,7 +19,7 @@ test.skip(!existsSync(resolve(laneStorePath, "coverage.json")), "the actors lane
 
 interface ServedCoverageRow { readonly key: string; readonly status: string; readonly reason: string | null }
 interface ExpectedNote { readonly text: string; readonly tone: "info" | "warning" }
-interface ServedStore { readonly coverageRows: ReadonlyMap<string, ServedCoverageRow>; readonly catalogHoldsWindows: boolean }
+interface ServedStore { readonly coverageRows: ReadonlyMap<string, ServedCoverageRow>; readonly windowIds: readonly string[] }
 
 async function readServedStore(request: APIRequestContext): Promise<ServedStore> {
   const coverageResponse = await request.get("/l2/coverage.json");
@@ -24,8 +27,7 @@ async function readServedStore(request: APIRequestContext): Promise<ServedStore>
   const coverage = await coverageResponse.json() as { readonly rows: readonly ServedCoverageRow[] };
   const catalogResponse = await request.get("/l2/catalog.json");
   expect(catalogResponse.ok()).toBe(true);
-  const catalog = await catalogResponse.json() as { readonly windows?: readonly unknown[] };
-  return { coverageRows: new Map(coverage.rows.map(row => [row.key, row])), catalogHoldsWindows: (catalog.windows?.length ?? 0) > 0 };
+  return { coverageRows: new Map(coverage.rows.map(row => [row.key, row])), windowIds: servedWindowIds(await catalogResponse.json()) };
 }
 
 function expectedNoteFromServedStore(store: ServedStore, key: string): ExpectedNote {
@@ -33,11 +35,6 @@ function expectedNoteFromServedStore(store: ServedStore, key: string): ExpectedN
   if (row && row.status !== "pass") return { text: `${key} gap: ${row.reason}`, tone: "warning" };
   if (row) return { text: `${key} converted`, tone: "info" };
   return { text: `${key} not in catalog`, tone: "warning" };
-}
-
-function expectedWindowOpenNoteWithoutWindowRecords(windowId: string): ExpectedNote {
-  const key = `window:${windowId}`;
-  return { text: `${key} not in catalog: ${key} has no windows record in the served catalog`, tone: "warning" };
 }
 
 async function openSandboxSheet(page: Page): Promise<void> {
@@ -66,14 +63,25 @@ async function spawnLaneNpcs(page: Page, store: ServedStore): Promise<void> {
   await expectNote(page, "sandbox-spawn-note", { text: `npc:${missingNpcId} not in catalog`, tone: "warning" });
 }
 
+async function openCatalogListedStatusWindow(page: Page): Promise<void> {
+  await pickComboboxRow(page, "sandbox-window-keys", statusWindowName, `window:${statusWindowName}`);
+  const note = page.getByTestId("sandbox-window-note");
+  await expect(note).toHaveText(catalogListedWindowOpenNotePattern);
+  const opensWithControlGaps = (await note.textContent())!.includes(" with ");
+  await expect(note).toHaveAttribute("data-tone", opensWithControlGaps ? "warning" : "info");
+  await expect(page.locator(`[data-native-window="${statusWindowName}"]`)).toHaveCount(1);
+}
+
 async function equipCastAndOpenWindow(page: Page, store: ServedStore): Promise<void> {
   await submitIdEntry(page, "sandbox-equip-item", { itemId: "999999" });
   await expectNote(page, "sandbox-equip-note", expectedNoteFromServedStore(store, "item:999999"));
   await submitIdEntry(page, "sandbox-cast-skill", { skillId: "7", level: "1" });
   await expectNote(page, "sandbox-cast-note", expectedNoteFromServedStore(store, "skill:7:1"));
-  expect(store.catalogHoldsWindows).toBe(false);
-  await pickComboboxRow(page, "sandbox-window-keys", "StatusWnd", "window:StatusWnd");
-  await expectNote(page, "sandbox-window-note", expectedWindowOpenNoteWithoutWindowRecords("StatusWnd"));
+  if (store.windowIds.includes(statusWindowName)) await openCatalogListedStatusWindow(page);
+  expect(store.windowIds).not.toContain(absentWindowName);
+  await pickComboboxRow(page, "sandbox-window-keys", absentWindowName, `window:${absentWindowName}`);
+  await expectNote(page, "sandbox-window-note", { text: absentWindowOpenNoteText, tone: "warning" });
+  await expect(page.locator(`[data-native-window="${absentWindowName}"]`)).toHaveCount(0);
 }
 
 test.use({ viewport: desktopViewport });
