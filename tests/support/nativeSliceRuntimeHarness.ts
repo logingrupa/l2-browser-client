@@ -59,6 +59,7 @@ vi.mock("../../src/ui/WorldInterface", () => ({ WorldInterface: class {
       return { element: plainDomNode(), header: plainDomNode(), collapsed: false, button: plainDomNode, note: plainDomNode, idEntry: () => ({ element: plainDomNode(), setMessage() {} }),
         readout: () => ({ element: plainDomNode(), output: plainDomNode(), refresh() {} }),
         choice: () => ({ element: plainDomNode(), value: "", set() {}, setOptions() {}, setDisabled() {} }),
+        toggle: () => ({ element: plainDomNode(), control: plainDomNode(), checked: false, set() {}, setDisabled() {} }),
         combobox: () => ({ element: plainDomNode(), input: plainDomNode(), selected: () => null, query: () => "" }) };
     };
     const inertHoverCardDescribe = () => () => {};

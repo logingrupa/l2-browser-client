@@ -156,6 +156,46 @@ describe("cast picker", () => {
   });
 });
 
+describe("attack picker", () => {
+  it("attacks the selected entity with flags 0 and soulshot off by default, then with the entered byte and the soulshot switch", async () => {
+    const picker = mountPicker("attack", { selectedEntityId: "native-npc-20001-1" });
+    expect(picker.byTestId("sandbox-attack-flags")!.value).toBe("0");
+    await picker.submit("sandbox-attack", {});
+    fire(picker.byTestId("sandbox-attack-soulshot")!.querySelector('[role="switch"]')!, "click");
+    await picker.submit("sandbox-attack", { flags: "255" });
+    expect(picker.fakeHost.dispatched).toEqual([
+      { type: "attack", targetId: "native-npc-20001-1", flags: 0, soulshot: false },
+      { type: "attack", targetId: "native-npc-20001-1", flags: 255, soulshot: true }]);
+    expect(picker.note("sandbox-attack-note")).toBe("attack sent to native-npc-20001-1 with flags 255, soulshot on");
+    expect(picker.variables("sandbox-attack").map(variable => [variable.name, variable.value()])).toEqual([
+      ["sandbox.attack.target", "native-npc-20001-1"], ["sandbox.attack.flags", "255"], ["sandbox.attack.soulshot", "true"]]);
+  });
+
+  it("refuses flags outside one byte in the entry and dispatches nothing", async () => {
+    const picker = mountPicker("attack", { selectedEntityId: "native-npc-20001-1" });
+    await picker.submit("sandbox-attack", { flags: "256" });
+    expect(picker.message("sandbox-attack").textContent).toBe("Flags byte must be at most 255.");
+    expect(picker.fakeHost.dispatched).toEqual([]);
+  });
+
+  it("supplies the entered HP for the selected entity through set-health, including HP 0", async () => {
+    const picker = mountPicker("attack", { selectedEntityId: "native-npc-20001-1" });
+    await picker.submit("sandbox-target-health", { health: "37" });
+    await picker.submit("sandbox-target-health", { health: "0" });
+    expect(picker.fakeHost.dispatched).toEqual([
+      { type: "set-health", entityId: "native-npc-20001-1", health: 37 }, { type: "set-health", entityId: "native-npc-20001-1", health: 0 }]);
+    expect(picker.note("sandbox-attack-note")).toBe("HP 0 supplied for native-npc-20001-1");
+  });
+
+  it("warns and dispatches nothing without a selected target", async () => {
+    const picker = mountPicker("attack");
+    await picker.submit("sandbox-attack", {});
+    await picker.submit("sandbox-target-health", { health: "37" });
+    expect(picker.fakeHost.dispatched).toEqual([]);
+    expect(picker.note("sandbox-attack-note")).toBe("No selected target: tap or click an entity first.");
+  });
+});
+
 const windowCatalog: CatalogEntries = {
   "window:StatusWnd": converted("window:StatusWnd"),
   "window:ShortcutWnd#2": converted("window:ShortcutWnd#2"),

@@ -18,7 +18,7 @@ export const maximumSandboxClipNameLength = 128;
 export const attackTargetUnknownReason = "attack-target-unknown";
 export const attackFlagsNotByteReason = "attack-flags-not-byte";
 export const attackSoulshotNotBooleanReason = "attack-soulshot-not-boolean";
-const largestAttackFlagsByte = 255;
+export const largestAttackFlagsByte = 255;
 
 export function isLineageIdentifier(value: number): boolean {
   return Number.isSafeInteger(value) && value >= 0;

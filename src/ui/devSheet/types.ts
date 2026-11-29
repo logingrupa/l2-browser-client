@@ -75,6 +75,8 @@ export interface DevIdEntryField {
   label: string;
   kind: "integer" | "clock";
   minimum?: number;
+  maximum?: number;
+  initialValue?: number;
 }
 
 export interface DevIdEntryOptions extends DevControlInfo {

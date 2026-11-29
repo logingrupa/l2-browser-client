@@ -25,10 +25,10 @@ beforeEach(() => { dom = installMiniDom(); });
 afterEach(() => { for (const sheet of openSheets.splice(0)) sheet.dispose(); dom.restore(); });
 
 describe("sandbox section picker groups", () => {
-  it("holds the six picker groups, the skill cast and actor sounds groups and none of the superseded by-ID groups", () => {
+  it("holds the seven picker groups, the skill cast and actor sounds groups and none of the superseded by-ID groups", () => {
     const { panel } = attachWithFakes();
     const groupIds = panel.querySelectorAll(".dev-group").map(group => group.dataset.group);
-    expect(groupIds).toEqual(["tile", "spawn", "equip", "cast", "window", "clips", "skill-cast", "actor-sounds"]);
+    expect(groupIds).toEqual(["tile", "spawn", "equip", "cast", "attack", "window", "clips", "skill-cast", "actor-sounds"]);
     for (const supersededGroupId of ["spawn-npc", "equip-item", "cast-skill", "open-window"]) expect(groupIds).not.toContain(supersededGroupId);
   });
 

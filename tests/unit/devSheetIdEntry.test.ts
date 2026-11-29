@@ -52,6 +52,16 @@ describe("developer sheet ID entry", () => {
     expect(message.textContent).toBe("Level must be at least 1.");
   });
 
+  it("starts a field at its initial value and enforces the field maximum", () => {
+    const { onSubmit, message, submit, form } = mountIdEntry({ fields: [{ name: "flags", label: "Flags", kind: "integer", minimum: 0, maximum: 255, initialValue: 0 }] });
+    expect(form.querySelector('[data-testid="cast-flags"]')!.value).toBe("0");
+    submit({ flags: "256" });
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(message.textContent).toBe("Flags must be at most 255.");
+    submit({ flags: "255" });
+    expect(onSubmit).toHaveBeenCalledWith({ flags: 255 });
+  });
+
   it.each([["00:00", 0], ["06:00", 360], [" 18:30 ", 1110], ["23:59", 1439]])("submits clock %j as %i whole minutes", (accepted, minutes) => {
     const { onSubmit, submit } = mountIdEntry({ fields: [{ name: "clock", label: "Game time", kind: "clock" }] });
     submit({ clock: accepted });

@@ -24,6 +24,7 @@ function readIdEntryField(field: DevIdEntryField, rawText: string): FieldReading
   const value = Number(text);
   if (!Number.isSafeInteger(value)) return { rejection: `${field.label} must be a safe whole number.` };
   if (field.minimum !== undefined && value < field.minimum) return { rejection: `${field.label} must be at least ${field.minimum}.` };
+  if (field.maximum !== undefined && value > field.maximum) return { rejection: `${field.label} must be at most ${field.maximum}.` };
   return { value };
 }
 
@@ -41,6 +42,7 @@ export function createDevIdEntry(options: DevIdEntryOptions, infoButton: HTMLEle
     input.type = "text"; input.name = field.name; input.id = `dev-id-entry-${sequence}-${field.name}`;
     input.autocomplete = "off"; input.spellcheck = false;
     if (field.kind === "integer") input.inputMode = "numeric";
+    if (field.initialValue !== undefined) input.value = String(field.initialValue);
     if (options.testId) input.dataset.testid = `${options.testId}-${field.name}`;
     const label = document.createElement("label"); label.className = "dev-row-label"; label.htmlFor = input.id; label.textContent = field.label;
     const cell = document.createElement("div"); cell.className = "dev-row-control"; cell.append(input);
