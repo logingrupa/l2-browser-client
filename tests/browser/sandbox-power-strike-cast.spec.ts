@@ -16,6 +16,9 @@ const oneHandedSkillAnimationSelection = { status: "selected", clip: servedOneHa
   postWait: { status: "selected", clip: servedOneHandedWaitClip, key: "WaitAnimName[1]", gaps: ["skill-anim-post-wait-combat-flag-unstaged",
     "skill-anim-post-wait-rate-unresolved:pawn+0x6b4", "skill-anim-post-wait-start-untraced:UpdateMovementAnimation"] } };
 const liveCapturePlayAnimRate = 1.0492424965;
+const verifiedMagicSpeed = 1.0492425;
+const servedAttackShot167ClipSeconds = 0.5893617 * 47 / 30;
+const powerStrikeTargetId = "native-musveren";
 
 async function castPowerStrike(page: Page) {
   const pageErrors = await openSandboxTab(page);
@@ -35,6 +38,18 @@ async function settledSkillAnimationOfCast(page: Page, castCount: number) {
     };
     readWhenSettled();
   }), castCount);
+}
+
+async function stageTwoOfLatestCast(page: Page) {
+  return page.evaluate(() => new Promise<{ transitions: unknown[]; magicSpeed: number; activeClip: string | null }>(resolve => {
+    const readEachFrame = () => {
+      const snapshot = window.__nativeSlice!.snapshot(), schedule = snapshot.skillCast?.animation.schedule;
+      if (schedule?.status !== "scheduled" || !schedule.transitions.some(transition => transition.kind === "shot")) { requestAnimationFrame(readEachFrame); return; }
+      resolve({ transitions: [...schedule.transitions], magicSpeed: schedule.magicSpeed,
+        activeClip: snapshot.entities.find(entity => entity.id === "local-player")?.playback?.activeClip ?? null });
+    };
+    readEachFrame();
+  }));
 }
 
 async function withContext(browser: import("@playwright/test").Browser, contextOptions: BrowserContextOptions, check: (page: Page) => Promise<void>) {
@@ -61,7 +76,7 @@ test.describe("Power Strike cast in the sandbox from the shared native store", (
       });
     });
 
-    test(`plays the SpAtk01 clip of the caster's weapon type for 3:1 and names the bare-handed gap at ${label}`, async ({ browser }) => {
+    test(`plays the SpAtk01 clip of the caster's weapon type for 3:1 at MagicSpeed, runs stage 1 then stage 2 at the AttackShot, returns to the wait clip and names the bare-handed gap at ${label}`, async ({ browser }) => {
       test.setTimeout(sandboxWorldReadyTimeout + sandboxCastNoteTimeout * 3);
       await withContext(browser, contextOptions, async page => {
         const { pageErrors } = await castPowerStrike(page);
@@ -69,13 +84,20 @@ test.describe("Power Strike cast in the sandbox from the shared native store", (
         expect(bareHanded.selection).toEqual(bareHandedSkillAnimationGap);
         expect(bareHanded.activeClip).not.toBe(servedOneHandedSkillClip);
         await page.evaluate(weapon => window.__nativeSlice!.dispatch({ type: "equip-item", ...weapon }), servedHandnessOneWeapon);
-        await castFromPicker(page, powerStrike);
+        expect(await page.evaluate(id => window.__nativeSlice!.snapshot().entities.some(entity => entity.id === id), powerStrikeTargetId)).toBe(true);
+        await page.evaluate(targetId => window.__nativeSlice!.dispatch({ type: "cast-skill", skillId: 3, level: 1, targetId }), powerStrikeTargetId);
         expect(await settledSkillAnimationOfCast(page, 2)).toEqual({ selection: oneHandedSkillAnimationSelection, activeClip: servedOneHandedSkillClip });
         await page.screenshot({ path: resolve(evidenceDirectory, `sandbox-cast-3-1-clip-${viewportName}.png`) });
+        const stageTwo = await stageTwoOfLatestCast(page);
+        await page.screenshot({ path: resolve(evidenceDirectory, `sandbox-cast-3-1-stages-${viewportName}.png`) });
+        expect(stageTwo.magicSpeed).toBeCloseTo(verifiedMagicSpeed, 7);
+        expect(Math.fround(stageTwo.magicSpeed)).toBe(Math.fround(liveCapturePlayAnimRate));
+        expect(stageTwo.transitions).toMatchObject([{ kind: "init", atSeconds: 0 }, { kind: "shot", trigger: "attack-shot-notify", pending: 2 }]);
+        const shotClipSeconds = (stageTwo.transitions[1] as { clipSeconds: number }).clipSeconds;
+        expect(shotClipSeconds).toBeGreaterThanOrEqual(servedAttackShot167ClipSeconds - 1e-6);
+        expect(shotClipSeconds).toBeLessThan(servedAttackShot167ClipSeconds + .1 * verifiedMagicSpeed);
         await expect.poll(() => page.evaluate(() => window.__nativeSlice!.snapshot().skillCast?.animation.schedule), { timeout: sandboxCastNoteTimeout })
           .toMatchObject({ status: "scheduled", transitions: [{ kind: "init" }, { kind: "shot", trigger: "attack-shot-notify" }, { kind: "ended", reason: "slice-end" }] });
-        const schedule = await page.evaluate(() => window.__nativeSlice!.snapshot().skillCast!.animation.schedule);
-        expect(schedule?.status === "scheduled" && Math.fround(schedule.magicSpeed)).toBe(Math.fround(liveCapturePlayAnimRate));
         expect(await page.evaluate(() => window.__nativeSlice!.snapshot().entities.find(entity => entity.id === "local-player")?.playback?.activeClip))
           .toBe(servedOneHandedWaitClip);
         expect(pageErrors).toEqual([]);

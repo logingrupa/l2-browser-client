@@ -195,7 +195,6 @@ export class NativeActor {
   seek(timeSeconds: number): void { for (const model of this.models()) model.playback?.seek(timeSeconds); }
   update(deltaSeconds: number): void {
     if (this.disposed) return;
-    if (!Number.isFinite(deltaSeconds) || deltaSeconds < 0) throw new Error("Native playback time must be finite and non-negative.");
     const tweenSpentSeconds = this.base.playback?.playing ? Math.min(this.tweenRemainingSeconds, deltaSeconds) : 0;
     this.tweenRemainingSeconds -= tweenSpentSeconds;
     const clipSeconds = (deltaSeconds - tweenSpentSeconds) * this.currentPacing.rate;

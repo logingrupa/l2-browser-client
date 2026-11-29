@@ -34,6 +34,7 @@ describe("paced native clip with a looped follower", () => {
     visual.animation.update(.75);
     expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.idle, looping: true, frame: 0 });
     expect(hub.previewing(initial.id)).toBeNull();
+    expect(hub.previewClock(initial.id)).toMatchObject({ clip: nativeVisualClips.attack, elapsedSeconds: 2, completed: true });
     visual.animation.update(.25);
     expect(visual.sourceClock()?.elapsedSeconds).toBe(0);
   });
@@ -44,6 +45,7 @@ describe("paced native clip with a looped follower", () => {
     expect(hub.play(initial.id, nativeVisualClips.attack, pacedAttackFollowedByLoopedWait)).toBeNull();
     visual.animation.setState("run");
     expect(visual.animation.playback?.activeClip).toBe(nativeVisualClips.run);
+    expect(hub.previewClock(initial.id)).toBeNull();
     expect(hub.play(initial.id, nativeVisualClips.attack, pacedAttackFollowedByLoopedWait)).toBeNull();
     visual.animation.update(1.5);
     expect(visual.animation.playback?.activeClip).toBe(nativeVisualClips.run);

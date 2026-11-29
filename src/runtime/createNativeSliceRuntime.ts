@@ -269,7 +269,7 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
       specialAttackPreview, signal, validateLifetime, addRelease });
     const { effectComponents, initEffect, shotEffect, skillCast } = effects;
     const skillCasts = wireSkillCast({ adapter, casterId: localPlayerId, casterPackage: fighter, tables: skillCastTables, clips: clipPreview,
-      casterEquipment: () => registry.entity(localPlayerId)?.equipment, casterClock: () => registry.sourceClock(localPlayerId),
+      casterEquipment: () => registry.entity(localPlayerId)?.equipment,
       presentation: skillCast, presentationFailure: effects.skillCastFailure });
     boundaryReleases.push(() => skillCasts.release());
     const materialOverrides = createNativeMaterialOverrides(scene, settings.materialOverrideEnabled ? {

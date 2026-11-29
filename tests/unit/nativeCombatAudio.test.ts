@@ -385,6 +385,14 @@ describe("browser combat hit sounds (native Q4 routes)", () => {
     expect(noConfig.inspection().rules.config).toBe("missing");
   });
 
+  it("refuses a served actor whose animationEvents record is malformed with the named event error", () => {
+    const { mixer } = fakeMixer();
+    const malformed = asset("Fighter.MFighter_m001_u", [{ ...fighterEvents[0] as Record<string, unknown>, timeSeconds: "late" }]);
+    expect(() => createNativeCombatAudio(bundle, mixer, { entity: () => null, sourceClock: () => null, selectedEntityId: () => null, suppliedAttack: () => null,
+      paused: () => false }, [{ entityId: "local-player", catalogId: "human-male-fighter:0", asset: malformed, collisionRadiusMetres: .09 }]))
+      .toThrow(expect.objectContaining({ name: "ActorClipEventsError", message: "asset.json animationEvents[0].timeSeconds is missing or invalid." }));
+  });
+
   it("describes live developer-sheet variables with dotted names and explicit status", () => {
     const fake = fixture();
     const rows = fake.combat.describe();

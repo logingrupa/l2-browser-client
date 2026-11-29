@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
+import type { ActorClipClock } from "../../src/animation/actorClipPlayback";
 import {
-  scheduleSkillCastSlice, skillClipTweenSeconds, startSkillCastStages, type SkillCastClipClock, type SkillCastSliceSchedule, type SkillCastStageTransition,
+  scheduleSkillCastSlice, skillCastScheduleGaps, skillClipTweenSeconds, startSkillCastStages, type SkillCastSliceSchedule, type SkillCastStageTransition,
 } from "../../src/animation/skillCastSchedule";
 import { servedAttackShot167Record, servedPowerStrikeHitTimeMilliseconds, servedSpecialAttackClip } from "./support/servedSpecialAttackClipFixture";
 
@@ -16,16 +17,16 @@ function scheduledPowerStrike(hitTimeSeconds = servedHitTimeSeconds, clip = serv
   return read.schedule;
 }
 
-function pacedClockAt(schedule: SkillCastSliceSchedule, castSeconds: number): SkillCastClipClock {
+function pacedClockAt(schedule: SkillCastSliceSchedule, castSeconds: number): ActorClipClock {
   const elapsedSeconds = Math.min(schedule.durationSeconds, Math.max(0, castSeconds - schedule.tweenSeconds) * schedule.magicSpeed);
   return { clip: schedule.clip, elapsedSeconds, completed: elapsedSeconds >= schedule.durationSeconds };
 }
 
-function runFrames(schedule: SkillCastSliceSchedule, hasTarget: boolean, magicTimerNonZero: boolean) {
-  const runner = startSkillCastStages(schedule, hasTarget), frames: { clock: SkillCastClipClock; fresh: readonly SkillCastStageTransition[] }[] = [];
+function runFrames(schedule: SkillCastSliceSchedule, hasTarget: boolean, stepSeconds = frameSeconds) {
+  const runner = startSkillCastStages(schedule, hasTarget), frames: { clock: ActorClipClock; fresh: readonly SkillCastStageTransition[] }[] = [];
   for (let frame = 1; !runner.ended && frame < 600; frame += 1) {
-    const clock = pacedClockAt(schedule, frame * frameSeconds);
-    frames.push({ clock, fresh: runner.observe(clock, magicTimerNonZero) });
+    const clock = pacedClockAt(schedule, frame * stepSeconds);
+    frames.push({ clock, fresh: runner.observe(clock) });
   }
   return { runner, frames };
 }
@@ -46,12 +47,24 @@ describe("skill cast slice schedule", () => {
     expect(scheduleSkillCastSlice(withoutShot, servedHitTimeSeconds)).toEqual({ status: "gap", reason: "skill-anim-attack-shot-missing:SpAtk01_1HS_MFighter" });
     expect(scheduleSkillCastSlice(servedSpecialAttackClip(), .2)).toEqual({ status: "gap", reason: "skill-anim-hit-time-within-tween:0.2" });
   });
+
+  it("names an AttackShot without a notify object and an AttackShot at clip start instead of scheduling", () => {
+    const unnamed = servedSpecialAttackClip([{ ...servedAttackShot167Record, object: null }]);
+    expect(scheduleSkillCastSlice(unnamed, servedHitTimeSeconds)).toEqual({ status: "gap", reason: "skill-anim-attack-shot-unnamed:SpAtk01_1HS_MFighter" });
+    const atClipStart = servedSpecialAttackClip([{ ...servedAttackShot167Record, timeSeconds: 0, normalizedTime: 0 }]);
+    expect(scheduleSkillCastSlice(atClipStart, servedHitTimeSeconds)).toEqual({ status: "gap", reason: "skill-anim-attack-shot-at-clip-start:SpAtk01_1HS_MFighter" });
+  });
+
+  it("names the MagicTimer, MagicType 13 rate and AttackShot skip flag reads it does not port", () => {
+    expect(skillCastScheduleGaps).toEqual(expect.arrayContaining(["skill-cast-magic-timer-assumed-nonzero:Q8-live-capture",
+      "skill-anim-rate-magic-type-13-unread:cast_style", "skill-anim-attack-shot-skip-flag-unread:+0x2e4&0x8000"]));
+  });
 });
 
 describe("skill cast stage runner", () => {
   it("runs init at cast start and Finalize in the same frame as the AttackShot notify, then ends at AniDues", () => {
     const schedule = scheduledPowerStrike(), notifySeconds = servedAttackShot167Record.timeSeconds;
-    const { runner, frames } = runFrames(schedule, true, true);
+    const { runner, frames } = runFrames(schedule, true);
     let previousClipSeconds = Number.NEGATIVE_INFINITY;
     for (const { clock, fresh } of frames) {
       const notifyCrossed = previousClipSeconds < notifySeconds && notifySeconds <= clock.elapsedSeconds;
@@ -61,38 +74,43 @@ describe("skill cast stage runner", () => {
     const [init, shot, ended] = runner.transitions;
     expect(init).toEqual({ kind: "init", atSeconds: 0 });
     expect(shot).toMatchObject({ kind: "shot", trigger: "attack-shot-notify", pending: 2 });
+    const shotClipSeconds = shot!.kind === "shot" ? shot!.clipSeconds : Number.NaN;
+    expect(shotClipSeconds).toBeGreaterThanOrEqual(notifySeconds);
+    expect(shotClipSeconds).toBeLessThan(notifySeconds + frameSeconds * schedule.magicSpeed);
     expect(shot!.atSeconds).toBeGreaterThanOrEqual(schedule.shotTimeSeconds - 1e-9);
     expect(shot!.atSeconds).toBeLessThan(schedule.shotTimeSeconds + frameSeconds);
     expect(ended).toEqual({ kind: "ended", atSeconds: schedule.aniDuesSeconds[0], reason: "slice-end" });
     expect(runner.transitions).toHaveLength(3);
   });
 
-  it("clears the pending shot without Finalize when MagicTimer is zero and finalizes through the slice end fallback", () => {
-    const schedule = scheduledPowerStrike(), { runner } = runFrames(schedule, true, false);
-    expect(runner.transitions.map(transition => transition.kind)).toEqual(["init", "pending-cleared", "shot", "ended"]);
-    expect(runner.transitions[2]).toEqual({ kind: "shot", atSeconds: schedule.aniDuesSeconds[0], trigger: "slice-end-fallback", pending: null });
-  });
-
-  it("sets no pending shot without a target, so only the slice end fallback finalizes", () => {
-    const { runner } = runFrames(scheduledPowerStrike(), false, true);
+  it("sets no pending shot without a target, so only the slice end fallback finalizes at AniDues", () => {
+    const schedule = scheduledPowerStrike(), { runner } = runFrames(schedule, false);
     expect(runner.transitions.map(transition => transition.kind === "shot" ? transition.trigger : transition.kind))
       .toEqual(["init", "slice-end-fallback", "ended"]);
+    expect(runner.transitions[1]).toEqual({ kind: "shot", atSeconds: schedule.aniDuesSeconds[0], clipSeconds: schedule.durationSeconds,
+      trigger: "slice-end-fallback", pending: null });
   });
 
   it("finalizes every crossed AttackShot, with pending 1 for an earlier shot and 2 for the last shot name", () => {
     const earlierShot = { ...servedAttackShot167Record, object: "Fixture.AnimNotify_AttackShotEarlier", timeSeconds: .5, normalizedTime: .5 / (47 / 30) };
-    const { runner } = runFrames(scheduledPowerStrike(servedHitTimeSeconds, servedSpecialAttackClip([earlierShot, servedAttackShot167Record])), true, true);
+    const { runner } = runFrames(scheduledPowerStrike(servedHitTimeSeconds, servedSpecialAttackClip([earlierShot, servedAttackShot167Record])), true);
     expect(runner.transitions.filter(transition => transition.kind === "shot").map(transition => transition.kind === "shot" && transition.pending)).toEqual([1, 2]);
   });
 
-  it("ends a superseded or replaced cast once and fires nothing after it", () => {
-    const schedule = scheduledPowerStrike(), superseded = startSkillCastStages(schedule, true);
-    expect(superseded.supersede()).toEqual([{ kind: "ended", atSeconds: null, reason: "superseded" }]);
-    expect(superseded.supersede()).toEqual([]);
-    expect(superseded.observe(pacedClockAt(schedule, 1.5), true)).toEqual([]);
-    const replaced = startSkillCastStages(schedule, true);
-    expect(replaced.observe({ clip: "Wait_1HS_MFighter", elapsedSeconds: 0, completed: false }, true))
+  it("keeps only the first AttackShot crossed in one frame", () => {
+    const nearShot = { ...servedAttackShot167Record, object: "Fixture.AnimNotify_AttackShotNear", timeSeconds: .9, normalizedTime: .9 / (47 / 30) };
+    const schedule = scheduledPowerStrike(servedHitTimeSeconds, servedSpecialAttackClip([nearShot, servedAttackShot167Record]));
+    const { runner } = runFrames(schedule, true, .1);
+    expect(runner.transitions.filter(transition => transition.kind === "shot").map(transition => transition.kind === "shot" && transition.pending)).toEqual([1]);
+  });
+
+  it("ends a cast whose clip was replaced or cut short once and fires nothing after it", () => {
+    const schedule = scheduledPowerStrike(), replaced = startSkillCastStages(schedule, true);
+    expect(replaced.observe({ clip: "Wait_1HS_MFighter", elapsedSeconds: 0, completed: false }))
       .toEqual([{ kind: "ended", atSeconds: null, reason: "clip-replaced" }]);
-    expect(replaced.observe(pacedClockAt(schedule, 1.5), true)).toEqual([]);
+    expect(replaced.observe(pacedClockAt(schedule, 1.5))).toEqual([]);
+    const cutShort = startSkillCastStages(schedule, true);
+    expect(cutShort.observe(null)).toEqual([{ kind: "ended", atSeconds: null, reason: "clip-replaced" }]);
+    expect(cutShort.ended).toBe(true);
   });
 });

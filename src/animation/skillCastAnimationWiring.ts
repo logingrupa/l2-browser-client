@@ -10,19 +10,16 @@ import type { WorldEntity } from "../world/worldTypes";
 import type { ActorClipPlayRequest } from "./actorClipPlayback";
 import {
   scheduleSkillCastSlice, skillCastScheduleGaps, skillClipTweenSeconds, startSkillCastStages,
-  type SkillCastClipClock, type SkillCastSliceSchedule, type SkillCastStageRunner, type SkillCastStageTransition,
+  type SkillCastSliceSchedule, type SkillCastStageRunner, type SkillCastStageTransition,
 } from "./skillCastSchedule";
-
-const castSlicesMagicTimerNonZero = true;
 
 export interface SkillCastAnimationContext {
   readonly adapter: Pick<GameWorldAdapter, "subscribe">;
   readonly casterId: string;
   readonly casterPackage: AssetPackage;
   readonly casterEquipment: () => WorldEntity["equipment"];
-  readonly casterClock: () => SkillCastClipClock | null;
   readonly tables: Pick<ServedSkillCastTables, "animationTokenOfSkill" | "handnessOfItem">;
-  readonly clips: Pick<NativeClipPreviewHub, "play" | "actorClipListing">;
+  readonly clips: Pick<NativeClipPreviewHub, "play" | "actorClipListing" | "previewClock">;
 }
 
 export type SkillCastScheduleInspection =
@@ -38,23 +35,10 @@ export interface SkillCastAnimationInspection {
   readonly schedule: SkillCastScheduleInspection | null;
 }
 
-export interface SkillCastStageEvent {
-  readonly cast: number;
-  readonly event: SkillCastEvent;
-  readonly transition: SkillCastStageTransition;
-}
-
 export interface SkillCastAnimationWiring {
   inspection(): SkillCastAnimationInspection;
-  subscribeStages(listener: (stage: SkillCastStageEvent) => void): () => void;
   update(): void;
   release(): void;
-}
-
-interface ActiveSkillCast {
-  readonly cast: number;
-  readonly event: SkillCastEvent;
-  readonly runner: SkillCastStageRunner;
 }
 
 function failureText(failure: unknown): string {
@@ -67,14 +51,10 @@ function playRequestOf(schedule: SkillCastSliceSchedule, selection: Extract<Skil
 }
 
 export function wireSkillCastAnimation(context: SkillCastAnimationContext): SkillCastAnimationWiring {
-  let casts = 0, played = 0, released = false, active: ActiveSkillCast | null = null;
+  let casts = 0, played = 0, released = false, activeRunner: SkillCastStageRunner | null = null;
   let latest: Omit<SkillCastAnimationInspection, "casts" | "played" | "schedule"> = { skill: null, token: null, selection: null };
   let latestSchedule: SkillCastScheduleInspection | null = null;
   let families: NativeAnimationFamilyClips | string | null = null;
-  const stageListeners = new Set<(stage: SkillCastStageEvent) => void>();
-  const publish = (cast: ActiveSkillCast, transitions: readonly SkillCastStageTransition[]) => {
-    for (const transition of transitions) for (const listener of [...stageListeners]) listener({ cast: cast.cast, event: cast.event, transition });
-  };
   const casterFamilies = (): NativeAnimationFamilyClips | string => {
     if (families === null) {
       try { families = readNativeAnimationFamilyClips(context.casterPackage); } catch (failure) { families = `skill-anim-families-unavailable:${failureText(failure)}`; }
@@ -95,27 +75,25 @@ export function wireSkillCastAnimation(context: SkillCastAnimationContext): Skil
     const clip = listing.clips.find(listed => listed.name === clipName);
     return clip ? scheduleSkillCastSlice(clip, event.hitTimeMilliseconds / 1000) : { status: "gap" as const, reason: `skill-anim-clip-unlisted:${clipName}` };
   };
-  const play = (cast: number, event: SkillCastEvent, selection: Extract<SkillAnimationSelection, { status: "selected" }>): string | null => {
+  const play = (event: SkillCastEvent, selection: Extract<SkillAnimationSelection, { status: "selected" }>): string | null => {
     const read = scheduleOf(event, selection.clip);
     if (read.status === "gap") { latestSchedule = read; return null; }
     const refusal = context.clips.play(event.casterId, selection.clip, playRequestOf(read.schedule, selection));
     if (refusal !== null) return `skill-anim-play-refused:${refusal}`;
     played += 1;
-    active = { cast, event, runner: startSkillCastStages(read.schedule, event.targetId !== undefined) };
-    latestSchedule = { ...read.schedule, status: "scheduled", transitions: active.runner.transitions, gaps: skillCastScheduleGaps };
-    publish(active, active.runner.transitions);
+    activeRunner = startSkillCastStages(read.schedule, event.targetId !== undefined);
+    latestSchedule = { ...read.schedule, status: "scheduled", transitions: activeRunner.transitions, gaps: skillCastScheduleGaps };
     return null;
   };
   const present = (event: SkillCastEvent) => {
     const cast = ++casts, skill = `${event.skillId}:${event.level}`;
-    if (active !== null) publish(active, active.runner.supersede());
-    active = null;
+    activeRunner = null;
     latest = { skill, token: null, selection: null };
     latestSchedule = null;
     void selectionOf(event).catch((failure: unknown) => ({ token: null, selection: { status: "gap" as const, reason: `skill-anim-read-failed:${failureText(failure)}` } }))
       .then(({ token, selection }) => {
         if (released || cast !== casts) return;
-        const refusal = selection.status === "selected" ? play(cast, event, selection) : null;
+        const refusal = selection.status === "selected" ? play(event, selection) : null;
         latest = { skill, token, selection: refusal === null ? selection : { status: "gap", reason: refusal } };
       });
   };
@@ -124,11 +102,9 @@ export function wireSkillCastAnimation(context: SkillCastAnimationContext): Skil
   });
   return {
     inspection: () => ({ casts, played, ...latest, schedule: latestSchedule }),
-    subscribeStages(listener) { stageListeners.add(listener); return () => { stageListeners.delete(listener); }; },
     update() {
-      if (released || active === null || active.runner.ended) return;
-      publish(active, active.runner.observe(context.casterClock(), castSlicesMagicTimerNonZero));
+      if (!released && activeRunner !== null && !activeRunner.ended) activeRunner.observe(context.clips.previewClock(context.casterId));
     },
-    release() { if (released) return; released = true; unsubscribe(); stageListeners.clear(); },
+    release() { if (released) return; released = true; unsubscribe(); },
   };
 }
