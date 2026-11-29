@@ -22,7 +22,7 @@ from native_store.catalog_writer import (KNOWN_CATALOG_SLICES, decode_store_cata
 from native_store.verified_file_writes import sha256_hex
 from native_store.pinned_store_verification import PINNED_STORE_VERIFICATION_WORKER_COUNT, verify_pinned_store_files
 from native_store.store_file_copy import add_store_file_source, copy_store_files, missing_store_file_sources
-from native_store.store_paths import SHA256_PATTERN, confined_child_path, refuse_reparse_points
+from native_store.store_paths import SHA256_PATTERN, confined_child_path, read_integration_branch_prefixes, refuse_reparse_points
 from native_store.tile_manifest_collision_pin import require_tile_manifests_pin_collision
 from native_store.unit_ledger import run_at_below_normal_priority
 
@@ -34,6 +34,7 @@ LANE_ARCHIVE_SCHEMA_VERSION = 2
 ASSET_MANIFEST_NAME = 'asset.json'
 MAIN_CHECKOUT_STORE_PARTS = ('public', 'l2')
 MAIN_CHECKOUT_ONLY_MESSAGE = 'merge_lane_store runs only in the main checkout (integration thread); this is a linked worktree'
+SCRIPT_CHECKOUT_ROOT = SCRIPTS_ROOT.parent
 
 
 class LaneStoreMergeRefusedError(ValueError):
@@ -57,6 +58,26 @@ def read_git_checkout_paths(directory):
 
 def main_checkout_root(directory):
     return read_git_checkout_paths(directory).common_directory.parent
+
+
+def checkout_branch(checkout_root):
+    completed = subprocess.run(['git', 'branch', '--show-current'], cwd=checkout_root, capture_output=True, text=True, check=False)
+    if completed.returncode != 0:
+        raise LaneStoreMergeRefusedError(f'not a git checkout: {checkout_root}')
+    return completed.stdout.strip()
+
+
+def require_integration_checkout(directory):
+    checkout_paths = read_git_checkout_paths(directory)
+    if checkout_paths.git_directory == checkout_paths.common_directory:
+        return checkout_paths.top_level
+    branch = checkout_branch(checkout_paths.top_level)
+    branch_prefix, separator, _ = branch.partition('/')
+    if separator and branch_prefix in read_integration_branch_prefixes():
+        return checkout_paths.top_level
+    allowed_prefixes = ', '.join(f'{prefix}/' for prefix in sorted(read_integration_branch_prefixes()))
+    raise LaneStoreMergeRefusedError(f'only the main checkout or an integration branch ({allowed_prefixes}) writes the served public/l2; '
+                                     f'{checkout_paths.top_level} is on {branch or "a detached head"}')
 
 
 def require_main_checkout(current_directory):
@@ -179,14 +200,17 @@ def verified_lane_store_file_sources(lane_store_root, verified_store_file_by_key
     return store_file_sources
 
 
-def lane_union_catalog(lane_catalog_bytes, target_catalog_bytes, expected_base_catalog_sha256):
+def lane_record_changes(lane_catalog_bytes, target_catalog_bytes):
     lane_catalog = decode_store_catalog(lane_catalog_bytes)
-    target_catalog = decode_store_catalog(target_catalog_bytes)
-    require_one_base_catalog(sha256_hex(target_catalog_bytes), lane_catalog, expected_base_catalog_sha256)
     merged, written_records_by_slice, added_counts, replaced_counts, skipped_counts = target_catalog_with_lane_records(
-        target_catalog, lane_records_by_slice(lane_catalog))
-    catalog_bytes = json_bytes(merged) if written_records_by_slice else target_catalog_bytes
-    return LaneRecordMerge(written_records_by_slice, added_counts, replaced_counts, skipped_counts, catalog_bytes)
+        decode_store_catalog(target_catalog_bytes), lane_records_by_slice(lane_catalog))
+    return LaneRecordMerge(written_records_by_slice, added_counts, replaced_counts, skipped_counts,
+                           json_bytes(merged) if written_records_by_slice else target_catalog_bytes)
+
+
+def lane_union_catalog(lane_catalog_bytes, target_catalog_bytes, expected_base_catalog_sha256):
+    require_one_base_catalog(sha256_hex(target_catalog_bytes), decode_store_catalog(lane_catalog_bytes), expected_base_catalog_sha256)
+    return lane_record_changes(lane_catalog_bytes, target_catalog_bytes)
 
 
 def merge_verified_lane_store(lane_store_root, target_root, expected_base_catalog_sha256):
@@ -228,6 +252,7 @@ def main(argv=None):
     try:
         run_at_below_normal_priority()
         require_sha256(arguments.expected_base_catalog_sha256, '--expected-base-catalog-sha256')
+        require_integration_checkout(SCRIPT_CHECKOUT_ROOT)
         main_checkout = require_main_checkout(Path.cwd())
         target = require_main_checkout_store_target(main_checkout, arguments.target)
         result = merge_lane_store(arguments.lane_store, target, arguments.expected_base_catalog_sha256)
