@@ -42,6 +42,7 @@ import type { DiagnosticMaterialRecord, FogState } from "../materials/ue2/babylo
 import { visibleDiagnosticMaterials } from "../materials/ue2/babylon/visibleDiagnosticMaterials";
 import type { FrameVariant, FrameVariantCapture } from "./frameVariantProbe";
 import { recordSkillCasts, type SkillCastRecordInspection } from "./skillCastRecord";
+import type { SkillCastAnimationInspection, SkillCastAnimationWiring } from "../animation/skillCastAnimationWiring";
 
 export const sandboxSkillHitTimeSource = "sandbox-skillgrp-stand-in";
 
@@ -64,6 +65,7 @@ export interface NativeSliceDiagnosticInputs {
   combatAudio: NativeCombatAudio | null;
   combatFailure: string | null;
   effects: NativeSliceEffects;
+  skillCastAnimation: Pick<SkillCastAnimationWiring, "inspection">;
   doors: ReturnType<typeof createNativeDoorInteractions> | undefined;
   movement: WorldMovement;
   environment: WorldEnvironment;
@@ -125,7 +127,7 @@ export function attachNativeSliceDiagnostics(inputs: NativeSliceDiagnosticInputs
   const stopRecordingAttacks = adapter.subscribe(event => { if (event.type === "attack") attackRecords.push(event); });
   const skillCasts = recordSkillCasts(adapter);
   const diagnostics = { snapshot: () => ({ ...nativeSliceSnapshot(inputs), attackRecords: [...attackRecords],
-    skillCast: { ...skillCasts.inspection(), hitTimeSource: sandboxSkillHitTimeSource } }),
+    skillCast: { ...skillCasts.inspection(), hitTimeSource: sandboxSkillHitTimeSource, animation: inputs.skillCastAnimation.inspection() } }),
     dispatch: adapter.dispatch.bind(adapter),
     async performance() {
       if (inputs.isDisposed()) throw new Error("The native world is disposed.");
@@ -200,7 +202,7 @@ declare global { interface Window { __nativeSlice?: { snapshot(): { entities: Re
       decoGrass: { manifest: string | null; failure: string | null } };
     worldAudio?: { failure: string | null; loading?: boolean; ambience: ReturnType<WorldAmbience["inspection"]> | null; music: ReturnType<WorldMusic["inspection"]> | null };
     combat?: NativeCombatInspection | null; combatFailure?: string | null };
-  skillCast?: SkillCastRecordInspection & { hitTimeSource: string };
+  skillCast?: SkillCastRecordInspection & { hitTimeSource: string; animation: SkillCastAnimationInspection };
   powerStrike?: { reason: string | null; action: ReturnType<NativePowerStrikePreview["snapshot"]> | null; shot: ReturnType<NativeEffectShotPreview["snapshot"]> | null };
   devSheet?: ReturnType<WorldInterface["sheet"]["inspect"]>;
   flameReplay?: (ReturnType<NativeFlameReplayClock["inspect"]> & { billboardTarget: string }) | null;

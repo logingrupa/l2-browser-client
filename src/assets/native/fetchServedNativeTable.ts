@@ -7,6 +7,8 @@ export type ServedNativeTableRead =
   | { readonly status: "converted"; readonly key: string; readonly record: NativeTableCatalogRecord; readonly bytes: Uint8Array }
   | { readonly status: "not-in-catalog"; readonly key: string; readonly reason: string };
 
+export type ServedNativeTableReader = (recordId: string, signal: AbortSignal) => Promise<ServedNativeTableRead>;
+
 export async function fetchServedNativeTable(recordId: string, signal: AbortSignal): Promise<ServedNativeTableRead> {
   const key = tableCatalogKey(recordId);
   const catalog = await readNativeCatalog(signal);

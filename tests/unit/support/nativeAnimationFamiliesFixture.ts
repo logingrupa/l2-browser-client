@@ -1,0 +1,24 @@
+import { animationFamiliesFile } from "../../../src/assets/native/nativeAnimationFamilyClips";
+import type { AssetPackage } from "../../../src/assets/package/readAssetPackage";
+
+export const servedMFighterPackageId = "interlude:assembly:MFighter-native-body-face0-hair0";
+export const servedMFighterWeaponTypes = { WT_HAND: 0, WT_1HS: 1, WT_2HS: 2, WT_DUAL: 3, WT_POLE: 4, WT_BOW: 5, WT_THROW: 6, WT_DUALFIST: 7 };
+
+export const servedMFighterSpecialAttackReferences = [
+  { key: "SpAtk01AnimName[1]", line: 70, reference: "SpAtk01_1HS_MFighter", selectionPath: "base-class-direct-getter", status: "exact",
+    matchingExportedClips: [{ index: 24, name: "SpAtk01_1HS_MFighter" }] },
+  { key: "SpAtk01AnimName[2]", line: 121, reference: "spatk01_2HS_MFighter", selectionPath: "base-class-direct-getter", status: "case-only",
+    matchingExportedClips: [{ index: 84, name: "SpAtk01_2HS_MFighter" }] },
+  { key: "FishStartAnimName", line: 413, reference: "Fishing_Fly_MFighter", selectionPath: "unverified", status: "case-only",
+    matchingExportedClips: [{ index: 100, name: "Fishing_fly_MFighter" }] },
+];
+
+export function animationFamiliesDocument(references: readonly unknown[] = servedMFighterSpecialAttackReferences) {
+  return { schemaVersion: 1, section: "MFighter", weaponTypes: servedMFighterWeaponTypes,
+    clipResolution: { schemaVersion: 1, clipCount: 114, referenceCount: references.length, references } };
+}
+
+export function packageWithAnimationFamilies(document: unknown): AssetPackage {
+  const files = new Map<string, Uint8Array>([[animationFamiliesFile, new TextEncoder().encode(JSON.stringify(document))]]);
+  return { manifest: { id: servedMFighterPackageId } as AssetPackage["manifest"], files };
+}

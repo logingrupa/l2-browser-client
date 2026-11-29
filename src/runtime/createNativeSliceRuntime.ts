@@ -45,6 +45,8 @@ import { mountSandboxWindowLayer } from "./mountSandboxWindowLayer";
 import { readNativeTableNameIndex } from "../ui/nativeTables/readNativeTableNameIndex";
 import { fetchServedNativeTable } from "../assets/native/fetchServedNativeTable";
 import { createSkillgrpHitTimeOfCast } from "../assets/native/skillgrpHitTimes";
+import { readNativeAnimationFamilyClips } from "../assets/native/nativeAnimationFamilyClips";
+import { servedSkillCastAnimationSources, wireSkillCastAnimation } from "../animation/skillCastAnimationWiring";
 import { selectedNativeTileIdentity } from "../scene/world/selectedNativeTile";
 import { buildNativeCatalogIndexOrUnavailable } from "./buildNativeCatalogIndexOrUnavailable";
 import { nativeWorldLocationTitles } from "./nativeWorldLocationTitles";
@@ -223,6 +225,10 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
       movementPose: entityId => movement.pose(entityId),
     });
     boundaryReleases.push(() => registry.dispose());
+    const skillCastAnimation = wireSkillCastAnimation({ adapter, casterId: localPlayerId, readCasterFamilies: () => readNativeAnimationFamilyClips(fighter),
+      casterEquipment: () => registry.entity(localPlayerId)?.equipment, playClip: (entityId, clip) => clipPreview.play(entityId, clip),
+      ...servedSkillCastAnimationSources(fetchServedNativeTable, signal) });
+    boundaryReleases.push(() => skillCastAnimation.release());
     const spawnedActorSounds = wireSpawnedActorSounds({ adapter, catalogIndex, mixer: audio, signal,
       clipEvents: entityId => actorClipListingEvents(clipPreview.actorClipListing(entityId)), clipClock: entityId => registry.sourceClock(entityId) });
     boundaryReleases.push(() => spawnedActorSounds.dispose());
@@ -390,7 +396,7 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
     boundaryReleases.push(() => { scene.onBeforeRenderObservable.remove(observer); });
     boundaryReleases.push(attachNativeSliceDiagnostics({ scene, camera, registry, adapter, ui, playerProfile, musveren, handAnchor,
       specialAttackPreview, locomotionClips, world, audio: nativeAudio, footsteps, footstepGround, localSurfaceContact, combatAudio, combatFailure, effects,
-      doors, movement, environment, materialOverrides, frameFlame, setCameraPose, failFlames, isDisposed: () => disposed, addRelease }));
+      skillCastAnimation, doors, movement, environment, materialOverrides, frameFlame, setCameraPose, failFlames, isDisposed: () => disposed, addRelease }));
     return stop;
   } catch (error) { stop(); throw error; }
 }
