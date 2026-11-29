@@ -3,11 +3,12 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { NativeWindowFieldBinding } from "../../src/ui/nativeWindows/nativeWindowFieldBindings";
 import { parseNativeWindowManifest, type NativeWindowManifest } from "../../src/ui/nativeWindows/nativeWindowLayoutTree";
 import type { NativeWindowTextureResolution } from "../../src/ui/nativeWindows/nativeWindowManifestLoader";
-import { nativeWindowRenderedControlTypes, renderNativeWindow } from "../../src/ui/nativeWindows/nativeWindowRenderer";
+import { nativeWindowBoundMaximumAttribute, nativeWindowBoundValueAttribute, nativeWindowRenderedControlTypes, renderNativeWindow } from "../../src/ui/nativeWindows/nativeWindowRenderer";
 import type { WorldEntity } from "../../src/world/worldTypes";
 import { listTypeScriptModules, readSourceModuleText } from "../support/sourceImportSpecifiers";
 import { moduleStringLiterals } from "../support/sourceStringLiterals";
 import { installMiniDom, type FakeElement, type MiniDom } from "./support/miniDom";
+import { boundLocalPlayerOnly } from "./support/nativeWindowBoundEntities";
 import { emptyMinimapSource } from "./support/tileMinimapFixtures";
 
 function decodedWindowAndControlNames(): ReadonlySet<string> {
@@ -40,12 +41,12 @@ function localPlayerWithHealth(health: number): WorldEntity {
 }
 
 function healthBinding(controlName: string, fillTextureRef: string | null): NativeWindowFieldBinding {
-  return { windowId: "SyntheticStatusWnd", controlName, worldField: "health", maximumField: "maximumHealth", fillTextureRef,
+  return { windowId: "SyntheticStatusWnd", controlName, boundEntity: "localPlayer", worldField: "health", maximumField: "maximumHealth", fillTextureRef,
     gapReason: null, status: "unverified", source: bindingSource };
 }
 
 function absentBinding(controlName: string, field: string): NativeWindowFieldBinding {
-  return { windowId: "SyntheticStatusWnd", controlName, worldField: null, maximumField: null, fillTextureRef: null,
+  return { windowId: "SyntheticStatusWnd", controlName, boundEntity: "localPlayer", worldField: null, maximumField: null, fillTextureRef: null,
     gapReason: `adapter-field-absent:${field}`, status: "unverified", source: bindingSource };
 }
 
@@ -80,7 +81,7 @@ describe("renderNativeWindow", () => {
 
   function render(bindings: readonly NativeWindowFieldBinding[], localPlayer: WorldEntity | null = localPlayerWithHealth(100),
     textures: ReadonlyMap<string, NativeWindowTextureResolution> = resolvedTextures) {
-    return renderNativeWindow(container as unknown as HTMLElement, syntheticStatusManifest(), { localPlayer, textures, fonts: new Map(), fieldBindings: bindings, screen,
+    return renderNativeWindow(container as unknown as HTMLElement, syntheticStatusManifest(), { boundEntities: boundLocalPlayerOnly(localPlayer), textures, fonts: new Map(), fieldBindings: bindings, screen,
       minimapSource: emptyMinimapSource });
   }
 
@@ -103,20 +104,42 @@ describe("renderNativeWindow", () => {
     const gaugeWidth = 90;
     const fill = () => control(container, "SyntheticGaugeBar").querySelector("[data-native-gauge-fill]");
     expect(fill()?.style.width).toBe(`${Math.trunc(gaugeWidth * 100 / 100)}px`);
-    rendered.refresh(localPlayerWithHealth(37));
+    rendered.refresh(boundLocalPlayerOnly(localPlayerWithHealth(37)));
     expect(fill()?.style.width).toBe(`${Math.trunc(gaugeWidth * 37 / 100)}px`);
     expect(fill()?.querySelector("img")?.getAttribute("src")).toBe("blob:synthetic/gauge-fill");
+    expect(childElements(control(container, "SyntheticGaugeBar"))).toEqual([fill()]);
   });
 
-  it("shows adapter-field-absent gaps and draws no fill for absent fields or no local player", () => {
+  it("shows adapter-field-absent gaps and draws no fill for absent fields, no local player or a binding without a fill texture", () => {
     const rendered = render([absentBinding("SyntheticBackTex", "cp"), healthBinding("SyntheticGaugeBar", null)], null);
+    const gauge = control(container, "SyntheticGaugeBar");
     expect(control(container, "SyntheticBackTex").getAttribute("data-native-gap")).toBe("adapter-field-absent:cp");
     expect(control(container, "SyntheticBackTex").querySelector("[data-native-gauge-fill]")).toBeNull();
-    expect(control(container, "SyntheticGaugeBar").querySelector("[data-native-gauge-fill]")).toBeNull();
+    expect(gauge.querySelector("[data-native-gauge-fill]")).toBeNull();
+    expect(gauge.getAttribute(nativeWindowBoundValueAttribute)).toBeNull();
     expect(rendered.gaps).toContainEqual({ controlName: "SyntheticGaugeBar", reason: "adapter-field-absent:health" });
-    rendered.refresh(localPlayerWithHealth(50));
+    rendered.refresh(boundLocalPlayerOnly(localPlayerWithHealth(50)));
     expect(rendered.gaps).not.toContainEqual({ controlName: "SyntheticGaugeBar", reason: "adapter-field-absent:health" });
-    expect(control(container, "SyntheticGaugeBar").querySelector("[data-native-gauge-fill]")?.style.width).toBe("45px");
+    expect(gauge.querySelector("[data-native-gauge-fill]")).toBeNull();
+    expect([gauge.getAttribute(nativeWindowBoundValueAttribute), gauge.getAttribute(nativeWindowBoundMaximumAttribute)]).toEqual(["50", "100"]);
+  });
+
+  it("binds a selected-target row to the selected entity, keeps an undrawn control a named gap without its static texture, and clears on deselect", () => {
+    const targetBinding: NativeWindowFieldBinding = { ...healthBinding("SyntheticGaugeBar", null), boundEntity: "selectedTarget" };
+    const gremlin: WorldEntity = { ...localPlayerWithHealth(37), id: "native-npc-20001-1", kind: "monster", displayName: "Gremlin", maximumHealth: 62 };
+    const rendered = render([targetBinding], localPlayerWithHealth(100));
+    const gauge = control(container, "SyntheticGaugeBar");
+    expect(gauge.querySelector("img")).toBeNull();
+    expect(gauge.getAttribute("data-native-gap")).toBe("control-type-unsupported:BarCtrl adapter-field-absent:health");
+    rendered.refresh({ localPlayer: localPlayerWithHealth(100), selectedTarget: gremlin });
+    expect([gauge.getAttribute(nativeWindowBoundValueAttribute), gauge.getAttribute(nativeWindowBoundMaximumAttribute)]).toEqual(["37", "62"]);
+    expect(gauge.getAttribute("data-native-gap")).toBe("control-type-unsupported:BarCtrl");
+    expect(childElements(gauge)).toEqual([]);
+    rendered.refresh({ localPlayer: localPlayerWithHealth(100), selectedTarget: { ...gremlin, health: 0 } });
+    expect(gauge.getAttribute(nativeWindowBoundValueAttribute)).toBe("0");
+    rendered.refresh(boundLocalPlayerOnly(localPlayerWithHealth(100)));
+    expect(gauge.getAttribute(nativeWindowBoundValueAttribute)).toBeNull();
+    expect(gauge.getAttribute(nativeWindowBoundMaximumAttribute)).toBeNull();
   });
 
   it("marks a text box in a GDI face font, an unsupported type and a missing texture, and writes no manifest text", () => {
@@ -149,7 +172,7 @@ describe("renderNativeWindow", () => {
   });
 
   it("marks the window root with a gap for a field binding whose control is missing or ambiguous and draws no gauge for it", () => {
-    const rendered = renderNativeWindow(container as unknown as HTMLElement, syntheticStatusManifest(2), { localPlayer: localPlayerWithHealth(100),
+    const rendered = renderNativeWindow(container as unknown as HTMLElement, syntheticStatusManifest(2), { boundEntities: boundLocalPlayerOnly(localPlayerWithHealth(100)),
       textures: resolvedTextures, fonts: new Map(), fieldBindings: [healthBinding("SyntheticRenamedBar", null), healthBinding("SyntheticLevelText", null)], screen,
       minimapSource: emptyMinimapSource });
     expect(rendered.element.getAttribute("data-native-gap"))
@@ -163,7 +186,7 @@ describe("renderNativeWindow", () => {
 
   it("renders an empty positioned box for a control without textures and the root box only for an empty window", () => {
     const plain = parseNativeWindowManifest(syntheticManifests.find(manifest => manifest.windowId === "SyntheticPlainWnd"));
-    const rendered = renderNativeWindow(container as unknown as HTMLElement, plain, { localPlayer: null, textures: new Map(), fonts: new Map(), fieldBindings: [], screen,
+    const rendered = renderNativeWindow(container as unknown as HTMLElement, plain, { boundEntities: boundLocalPlayerOnly(null), textures: new Map(), fonts: new Map(), fieldBindings: [], screen,
       minimapSource: emptyMinimapSource });
     expect(childElements(rendered.element as unknown as FakeElement)).toEqual([]);
     expect([rendered.element.style.left, rendered.element.style.top]).toEqual(["1380px", "870px"]);

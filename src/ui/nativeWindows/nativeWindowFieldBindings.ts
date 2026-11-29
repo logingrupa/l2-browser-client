@@ -3,12 +3,14 @@ import { windowIdPattern } from "../../assets/native/nativeCatalogRecords";
 
 export type NativeWindowWorldField = "health";
 export type NativeWindowMaximumField = "maximumHealth";
+export type NativeWindowBoundEntity = "localPlayer" | "selectedTarget";
 
 export interface NativeWindowFieldBindingSource { readonly document: string; readonly sha256: string; readonly excerpt: string }
 
 export interface NativeWindowFieldBinding {
   readonly windowId: string;
   readonly controlName: string;
+  readonly boundEntity: NativeWindowBoundEntity;
   readonly worldField: NativeWindowWorldField | null;
   readonly maximumField: NativeWindowMaximumField | null;
   readonly fillTextureRef: string | null;
@@ -18,8 +20,9 @@ export interface NativeWindowFieldBinding {
 }
 
 const bindingRecipeFields = ["schemaVersion", "bindings"];
-const bindingFields = ["windowId", "controlName", "worldField", "maximumField", "fillTextureRef", "gapReason", "status", "source"];
+const bindingFields = ["windowId", "controlName", "boundEntity", "worldField", "maximumField", "fillTextureRef", "gapReason", "status", "source"];
 const sourceFields = ["document", "sha256", "excerpt"];
+const boundEntities: readonly NativeWindowBoundEntity[] = ["localPlayer", "selectedTarget"];
 const worldFieldPairs: Readonly<Record<NativeWindowWorldField, NativeWindowMaximumField>> = { health: "maximumHealth" };
 const absentFieldReasonPattern = /^adapter-field-absent:[a-z][A-Za-z0-9]*$/;
 const controlNamePattern = /^[\x21-\x7e]{1,254}$/;
@@ -58,6 +61,12 @@ function readWorldField(value: unknown, label: string): NativeWindowWorldField |
   return value as NativeWindowWorldField;
 }
 
+function readBoundEntity(value: unknown, label: string): NativeWindowBoundEntity {
+  const boundEntity = boundEntities.find(candidate => candidate === value);
+  if (boundEntity === undefined) refuse(label, `must be one of ${boundEntities.join(", ")}`);
+  return boundEntity;
+}
+
 function readBinding(value: unknown, label: string): NativeWindowFieldBinding {
   const binding = readExactObject(value, label, bindingFields);
   const worldField = readWorldField(binding.worldField, `${label}.worldField`);
@@ -69,6 +78,7 @@ function readBinding(value: unknown, label: string): NativeWindowFieldBinding {
   return {
     windowId: readPatternText(binding.windowId, `${label}.windowId`, windowIdPattern),
     controlName: readPatternText(binding.controlName, `${label}.controlName`, controlNamePattern),
+    boundEntity: readBoundEntity(binding.boundEntity, `${label}.boundEntity`),
     worldField,
     maximumField: expectedMaximumField,
     fillTextureRef: binding.fillTextureRef === null ? null : readPatternText(binding.fillTextureRef, `${label}.fillTextureRef`, textureReferencePattern),

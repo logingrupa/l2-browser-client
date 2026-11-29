@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { NativeCatalog } from "../../src/assets/native/readNativeCatalog";
 import { createNativeWindowLayer } from "../../src/ui/nativeWindows/nativeWindowLayer";
 import { installMiniDom, type FakeElement, type MiniDom } from "./support/miniDom";
+import { boundLocalPlayerOnly } from "./support/nativeWindowBoundEntities";
 
 const nativeStoreDoubles = vi.hoisted(() => ({ readNativeCatalog: vi.fn(), fetchVerifiedNativeResource: vi.fn() }));
 
@@ -94,7 +95,7 @@ describe("createNativeWindowLayer", () => {
   });
 
   function createLayer() {
-    return createNativeWindowLayer(container as unknown as HTMLElement, () => null);
+    return createNativeWindowLayer(container as unknown as HTMLElement, () => boundLocalPlayerOnly(null));
   }
 
   function renderedWindowRoot(): FakeElement | null {

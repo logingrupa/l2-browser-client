@@ -55,6 +55,7 @@ export class EntityRegistry {
   private readonly selectionRing: Mesh;
   private readonly selectionMaterial: StandardMaterial;
   private readonly unsubscribe: () => void;
+  private readonly selectionListeners = new Set<(selectedEntityId: string | null) => void>();
   private isDisposed = false;
   selectedEntityId: string | null = null;
 
@@ -117,9 +118,16 @@ export class EntityRegistry {
   }
 
   select(entityId: string | null): void {
+    const previousSelectedEntityId = this.selectedEntityId;
     this.selectedEntityId = entityId && this.entities.has(entityId) ? entityId : null;
     this.entities.forEach((presentation, identifier) => presentation.label.select(identifier === this.selectedEntityId));
     this.selectionRing.setEnabled(this.selectedEntityId !== null);
+    if (this.selectedEntityId !== previousSelectedEntityId) [...this.selectionListeners].forEach(listener => listener(this.selectedEntityId));
+  }
+
+  onSelectionChange(listener: (selectedEntityId: string | null) => void): () => void {
+    this.selectionListeners.add(listener);
+    return () => { this.selectionListeners.delete(listener); };
   }
 
   private spawn(entity: WorldEntity): void {
@@ -231,6 +239,7 @@ export class EntityRegistry {
     this.isDisposed = true;
     this.unsubscribe();
     [...this.entities.keys()].forEach((identifier) => this.remove(identifier));
+    this.selectionListeners.clear();
     this.selectionRing.dispose();
     this.selectionMaterial.dispose();
   }

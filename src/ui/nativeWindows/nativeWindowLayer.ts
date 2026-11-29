@@ -1,9 +1,8 @@
-import type { WorldEntity } from "../../world/worldTypes";
 import type { NativeWindowScreen } from "./nativeWindowAnchors";
 import { readNativeWindowFieldBindings, type NativeWindowFieldBinding } from "./nativeWindowFieldBindings";
 import { loadNativeWindowFonts, type NativeWindowFont } from "./nativeWindowFonts";
 import { loadNativeWindowManifest, nativeWindowMinimapSource, resolveNativeWindowTextures, revokeNativeWindowTextures, type NativeWindowTextureResolution } from "./nativeWindowManifestLoader";
-import { renderNativeWindow, type RenderedNativeWindow } from "./nativeWindowRenderer";
+import { renderNativeWindow, type NativeWindowBoundEntities, type RenderedNativeWindow } from "./nativeWindowRenderer";
 
 export type NativeWindowOpenResult =
   | { readonly status: "opened"; readonly windowId: string; readonly key: string; readonly window: RenderedNativeWindow }
@@ -35,7 +34,7 @@ function windowTextureReferences(textureRefs: readonly string[], bindings: reado
   return [...new Set([...textureRefs, ...bindings.flatMap(binding => binding.fillTextureRef === null ? [] : [binding.fillTextureRef])])];
 }
 
-export function createNativeWindowLayer(container: HTMLElement, readLocalPlayer: () => WorldEntity | null): NativeWindowLayer {
+export function createNativeWindowLayer(container: HTMLElement, readBoundEntities: () => NativeWindowBoundEntities): NativeWindowLayer {
   const lifetime = new AbortController();
   container.style.overflow = nativeWindowLayerPresentation.overflow;
   const fieldBindings = readNativeWindowFieldBindings();
@@ -64,7 +63,7 @@ export function createNativeWindowLayer(container: HTMLElement, readLocalPlayer:
       lifetime.signal.throwIfAborted();
     }
     const rendered = renderNativeWindow(container, load.manifest, {
-      localPlayer: readLocalPlayer(), textures, fonts, fieldBindings: windowBindings, screen: containerScreen(),
+      boundEntities: readBoundEntities(), textures, fonts, fieldBindings: windowBindings, screen: containerScreen(),
       minimapSource: nativeWindowMinimapSource(load.catalog, lifetime.signal),
     });
     const result = { status: "opened", windowId, key: load.key, window: rendered } as const;
@@ -90,8 +89,8 @@ export function createNativeWindowLayer(container: HTMLElement, readLocalPlayer:
     presentation: nativeWindowLayerPresentation,
     open,
     refresh: () => {
-      const localPlayer = readLocalPlayer();
-      for (const openWindow of openWindows.values()) openWindow.result.window.refresh(localPlayer);
+      const boundEntities = readBoundEntities();
+      for (const openWindow of openWindows.values()) openWindow.result.window.refresh(boundEntities);
     },
     dispose: () => {
       lifetime.abort();

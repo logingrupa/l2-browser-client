@@ -336,7 +336,7 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
       focusEffectCamera: () => effectCamera?.focus(), isDisposed: () => disposed, addRelease });
     const sandboxLifetime = new AbortController();
     boundaryReleases.push(() => sandboxLifetime.abort());
-    const sandboxWindows = mountSandboxWindowLayer(ui.root, adapter, () => registry.localPlayer);
+    const sandboxWindows = mountSandboxWindowLayer(ui.root, adapter, registry);
     boundaryReleases.push(sandboxWindows.release);
     boundaryReleases.push(attachSandboxCommandSheet({ section: ui.sheet.section("sandbox", { title: "Sandbox", order: 5 }), adapter,
       indexFailure: catalogIndexFailure, skillCast, skillCastFailure: effects.skillCastFailure, actorSounds: spawnedActorSounds, pickerContext: {

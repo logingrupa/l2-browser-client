@@ -4,12 +4,11 @@ import { readWindowCatalogRecord } from "../../src/assets/native/nativeCatalogRe
 import { readNativeWindowFieldBindings } from "../../src/ui/nativeWindows/nativeWindowFieldBindings";
 import { parseNativeWindowManifest, type NativeWindowNode } from "../../src/ui/nativeWindows/nativeWindowLayoutTree";
 
-const laneStoreRoot = "artifacts/lane-store/data-ui";
-const laneCatalogPath = `${laneStoreRoot}/l2/catalog.json`;
+const storeRoots = ["artifacts/lane-store/data-ui", "public"];
 const committedRecipeText = readFileSync("recipes/data/window-field-bindings.json", "utf8");
 
-function nodeNames(node: NativeWindowNode): string[] {
-  return [node.name, ...node.children.flatMap(nodeNames)];
+function descendantNodes(node: NativeWindowNode): NativeWindowNode[] {
+  return [node, ...node.children.flatMap(descendantNodes)];
 }
 
 function recipeWithFirstBinding(changes: Record<string, unknown>): string {
@@ -18,10 +17,12 @@ function recipeWithFirstBinding(changes: Record<string, unknown>): string {
 }
 
 describe("readNativeWindowFieldBindings", () => {
-  it("reads the committed recipe: one bound gauge and adapter-field-absent rows, each citing a pinned source", () => {
+  it("reads the committed recipe: the local player and selected target health gauges and adapter-field-absent rows, each citing a pinned source", () => {
     const bindings = readNativeWindowFieldBindings();
-    expect(bindings.filter(binding => binding.worldField === "health")).toHaveLength(1);
+    expect(bindings.filter(binding => binding.worldField === "health").map(binding => [binding.windowId, binding.controlName, binding.boundEntity]))
+      .toEqual([["StatusWnd", "HPBarTex", "localPlayer"], ["TargetStatusWnd", "barHP", "selectedTarget"]]);
     expect(bindings.map(binding => binding.gapReason).filter(reason => reason !== null)).toEqual(["adapter-field-absent:cp", "adapter-field-absent:mp"]);
+    expect(bindings.find(binding => binding.controlName === "barHP")?.fillTextureRef).toBeNull();
     bindings.forEach(binding => {
       expect(binding.status).toBe("unverified");
       expect(binding.source.sha256).toMatch(/^[a-f0-9]{64}$/);
@@ -29,22 +30,26 @@ describe("readNativeWindowFieldBindings", () => {
     });
   });
 
-  it("refuses a row with both a world field and a gap reason, an unknown field and a repeated control", () => {
+  it("refuses a row with both a world field and a gap reason, an unknown field or bound entity, and a repeated control", () => {
     expect(() => readNativeWindowFieldBindings(recipeWithFirstBinding({ gapReason: "adapter-field-absent:cp" }))).toThrow(/either a world field/);
     expect(() => readNativeWindowFieldBindings(recipeWithFirstBinding({ worldField: "mana" }))).toThrow(/worldField/);
+    expect(() => readNativeWindowFieldBindings(recipeWithFirstBinding({ boundEntity: "party-member" }))).toThrow(/boundEntity/);
     expect(() => readNativeWindowFieldBindings(recipeWithFirstBinding({ extra: 1 }))).toThrow(/exactly/);
     const recipe = JSON.parse(committedRecipeText) as { bindings: unknown[] };
     expect(() => readNativeWindowFieldBindings(JSON.stringify({ ...recipe, bindings: [recipe.bindings[0], recipe.bindings[0]] }))).toThrow(/twice/);
   });
 
-  it.skipIf(!existsSync(laneCatalogPath))("binds each row to exactly one decoded control and a fill texture of its window", () => {
-    const catalog = JSON.parse(readFileSync(laneCatalogPath, "utf8")) as { windows: unknown[] };
-    for (const binding of readNativeWindowFieldBindings()) {
-      const record = catalog.windows.map(readWindowCatalogRecord).find(windowRecord => windowRecord.window === binding.windowId);
-      expect(record, binding.windowId).toBeDefined();
-      const manifest = parseNativeWindowManifest(JSON.parse(readFileSync(`${laneStoreRoot}${record!.manifest}`, "utf8")));
-      expect(nodeNames(manifest.root).filter(name => name === binding.controlName)).toHaveLength(1);
-      if (binding.fillTextureRef !== null) expect(manifest.textureRefs).toContain(binding.fillTextureRef);
-    }
+  describe.each(storeRoots)("against the store at %s", storeRoot => {
+    const catalogPath = `${storeRoot}/l2/catalog.json`;
+    it.skipIf(!existsSync(catalogPath))("binds each row to exactly one decoded control and a fill texture of its window", () => {
+      const catalog = JSON.parse(readFileSync(catalogPath, "utf8")) as { windows: unknown[] };
+      for (const binding of readNativeWindowFieldBindings()) {
+        const record = catalog.windows.map(readWindowCatalogRecord).find(windowRecord => windowRecord.window === binding.windowId);
+        expect(record, binding.windowId).toBeDefined();
+        const manifest = parseNativeWindowManifest(JSON.parse(readFileSync(`${storeRoot}${record!.manifest}`, "utf8")));
+        expect(descendantNodes(manifest.root).filter(node => node.name === binding.controlName)).toHaveLength(1);
+        if (binding.fillTextureRef !== null) expect(manifest.textureRefs).toContain(binding.fillTextureRef);
+      }
+    });
   });
 });

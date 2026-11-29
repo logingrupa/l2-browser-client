@@ -35,7 +35,7 @@ const [playerSceneX, playerSceneY, playerSceneZ] = playerScenePositionValid ? pl
 
 const adapter = new NativeSliceAdapter({ x: playerSceneX!, y: playerSceneY!, z: playerSceneZ! });
 let localPlayer: WorldEntity | null = adapter.getInitialState().find(entity => entity.kind === "local-player") ?? null;
-const layer = createNativeWindowLayer(container, () => localPlayer);
+const layer = createNativeWindowLayer(container, () => ({ localPlayer, selectedTarget: null }));
 adapter.subscribe(event => {
   if (event.type === "update" && event.entity.kind === "local-player") localPlayer = event.entity;
   layer.refresh();

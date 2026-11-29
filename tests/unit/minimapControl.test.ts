@@ -7,6 +7,7 @@ import { parseNativeWindowFontManifest, type NativeWindowFont } from "../../src/
 import { zoneNameTextBoxBinding } from "../../src/ui/nativeWindows/zoneNameTextBoxRecipe";
 import { syntheticArchiveSha256 } from "../fixtures/minimapRouteManifestFixture";
 import { installMiniDom, type FakeElement, type MiniDom } from "./support/miniDom";
+import { boundLocalPlayerOnly } from "./support/nativeWindowBoundEntities";
 import { syntheticZoneKeyMip, syntheticZoneKeyRows } from "./support/radarZoneFixtures";
 import {
   syntheticLocalPlayerAtSource, syntheticMinimapSource, syntheticMinimapWindowManifest, syntheticTextureImageUrl, syntheticTileMinimap,
@@ -50,7 +51,7 @@ describe("renderMinimapControl", () => {
 
   function render(localPlayer: WorldEntity | null, minimapSource: NativeWindowMinimapSource) {
     return renderNativeWindow(container as unknown as HTMLElement, syntheticMinimapWindowManifest(controlWidth, controlHeight),
-      { localPlayer, textures: new Map(), fonts: new Map(), fieldBindings: [], screen, minimapSource });
+      { boundEntities: boundLocalPlayerOnly(localPlayer), textures: new Map(), fonts: new Map(), fieldBindings: [], screen, minimapSource });
   }
 
   async function readyMinimap(): Promise<FakeElement> {
@@ -92,7 +93,7 @@ describe("renderMinimapControl", () => {
     const control = await readyMinimap();
     await vi.waitFor(() => expect(control.querySelectorAll("[data-native-world-map-piece] img")).toHaveLength(6));
     const firstImage = control.querySelector("[data-native-world-map-piece] img");
-    rendered.refresh(syntheticLocalPlayerAtSource(8192, -8192));
+    rendered.refresh(boundLocalPlayerOnly(syntheticLocalPlayerAtSource(8192, -8192)));
     const firstPiece = control.querySelector("[data-native-world-map-piece]");
     expect([firstPiece?.style.left, firstPiece?.style.top]).toEqual([`${128 - 697}px`, `${128 - 1271}px`]);
     expect(control.querySelector("[data-native-world-map-piece] img")).toBe(firstImage);
@@ -156,7 +157,7 @@ describe("renderMinimapControl", () => {
 
     function renderRadarWindow(localPlayer: WorldEntity) {
       return renderNativeWindow(container as unknown as HTMLElement, syntheticMinimapWindowManifest(controlWidth, controlHeight,
-        radarTextureMapBinding.windowId, [radarTextureMapBinding.controlName]), { localPlayer, textures: new Map(), fonts: new Map(), fieldBindings: [], screen,
+        radarTextureMapBinding.windowId, [radarTextureMapBinding.controlName]), { boundEntities: boundLocalPlayerOnly(localPlayer), textures: new Map(), fonts: new Map(), fieldBindings: [], screen,
         minimapSource: zoneSource() });
     }
 
@@ -175,7 +176,7 @@ describe("renderMinimapControl", () => {
 
     it("draws the sampled zone name in the GetLocInfo text boxes with the converted font and clears it on a zone gap", async () => {
       const rendered = renderNativeWindow(container as unknown as HTMLElement, syntheticMinimapWindowManifest(controlWidth, controlHeight,
-        zoneNameTextBoxBinding.windowId, [], zoneNameTextBoxBinding.controlNames), { localPlayer: syntheticLocalPlayerAtSource(giranPosition.x, giranPosition.y),
+        zoneNameTextBoxBinding.windowId, [], zoneNameTextBoxBinding.controlNames), { boundEntities: boundLocalPlayerOnly(syntheticLocalPlayerAtSource(giranPosition.x, giranPosition.y)),
         textures: new Map(), fonts: new Map([[0, syntheticBitmapFont]]), fieldBindings: [], screen, minimapSource: zoneSource() });
       const zoneNameGlyphs = (controlName: string) => container.querySelectorAll(`[data-native-control="${controlName}"] [data-native-glyph]`);
       const textBoxReasons = () => rendered.gaps.filter(gap => zoneNameTextBoxBinding.controlNames.includes(gap.controlName)).map(gap => gap.reason);
@@ -185,7 +186,7 @@ describe("renderMinimapControl", () => {
       }
       expect(zoneNameGlyphs(zoneNameTextBoxBinding.controlNames[0]!).map(glyph => glyph.style.left).slice(0, 3)).toEqual(["0px", "4px", "8px"]);
       expect(new Set(textBoxReasons())).toEqual(new Set(["font-bitmap-branch-unconfirmed"]));
-      rendered.refresh(syntheticLocalPlayerAtSource(keyRunPosition.x, keyRunPosition.y, 1000));
+      rendered.refresh(boundLocalPlayerOnly(syntheticLocalPlayerAtSource(keyRunPosition.x, keyRunPosition.y, 1000)));
       await vi.waitFor(() => expect(zoneNameGlyphs(zoneNameTextBoxBinding.controlNames[0]!)).toHaveLength(0));
       expect(new Set(textBoxReasons())).toEqual(new Set(["textbox-text-set-at-runtime"]));
     });
@@ -198,7 +199,7 @@ describe("renderMinimapControl", () => {
       expect(radarTextureMap()?.getAttribute("data-native-radar-texture")).toBe("L2_RadarMap.RadarMaps.giran_castle_town");
       expect(radarTextureMap()?.getAttribute("data-native-radar-zone-name")).toBe("Giran Castle Town");
       expect(radarTextureMap()?.getAttribute("data-native-gap")).toBe("minimap-join-unresolved:zone-title-source minimap-join-unresolved:radar-anchor");
-      rendered.refresh(syntheticLocalPlayerAtSource(plainsPosition.x, plainsPosition.y));
+      rendered.refresh(boundLocalPlayerOnly(syntheticLocalPlayerAtSource(plainsPosition.x, plainsPosition.y)));
       await vi.waitFor(() => expect(radarTextureMap()?.getAttribute("data-native-radar-texture")).toBe("L2_RadarMap.RadarMaps.Global"));
       expect(radarTextureMap()?.getAttribute("data-native-radar-is-global")).toBe("true");
       await vi.waitFor(() => expect(radarTextureMap()?.querySelectorAll("img").map(image => image.getAttribute("src")))
@@ -211,7 +212,7 @@ describe("renderMinimapControl", () => {
       const rendered = render(syntheticLocalPlayerAtSource(giranPosition.x, giranPosition.y), source);
       await readyMinimap();
       await vi.waitFor(() => expect(minimapPart(container, "zone-name")?.getAttribute("data-native-zone-name")).toBe("Giran Castle Town"));
-      rendered.refresh(syntheticLocalPlayerAtSource(32768 + 8192, giranPosition.y));
+      rendered.refresh(boundLocalPlayerOnly(syntheticLocalPlayerAtSource(32768 + 8192, giranPosition.y)));
       await Promise.resolve();
       expect(minimapPart(container, "zone-name")?.getAttribute("data-native-zone-name")).toBe("Giran Castle Town");
     });

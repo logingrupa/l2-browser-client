@@ -5,6 +5,7 @@ import { parseNativeWindowManifest, type NativeWindowManifest, type NativeWindow
 import { renderNativeWindow } from "../../src/ui/nativeWindows/nativeWindowRenderer";
 import { nativeWindowFontRoutes, planTextBoxText, tintedGlyphPixels } from "../../src/ui/nativeWindows/nativeWindowTextBox";
 import { installMiniDom, type FakeCanvasContext, type FakeElement, type MiniDom } from "./support/miniDom";
+import { boundLocalPlayerOnly } from "./support/nativeWindowBoundEntities";
 import { emptyMinimapSource } from "./support/tileMinimapFixtures";
 
 const syntheticManifests = JSON.parse(readFileSync("tests/fixtures/xdat/synthetic-window-layout.json", "utf8")) as Record<string, unknown>[];
@@ -128,7 +129,7 @@ describe("TextBox drawing in a rendered window", () => {
   }
 
   function render(textBox: Record<string, unknown>) {
-    return renderNativeWindow(container as unknown as HTMLElement, statusManifest(textBox), { localPlayer: null, textures: new Map(), fonts,
+    return renderNativeWindow(container as unknown as HTMLElement, statusManifest(textBox), { boundEntities: boundLocalPlayerOnly(null), textures: new Map(), fonts,
       fieldBindings: [], screen: { width: 1440, height: 900 }, minimapSource: emptyMinimapSource });
   }
 

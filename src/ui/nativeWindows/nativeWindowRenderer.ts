@@ -1,6 +1,6 @@
 import type { WorldEntity } from "../../world/worldTypes";
 import { resolveNativeWindowRectangles, type NativeWindowRectangle, type NativeWindowScreen } from "./nativeWindowAnchors";
-import type { NativeWindowFieldBinding } from "./nativeWindowFieldBindings";
+import type { NativeWindowBoundEntity, NativeWindowFieldBinding } from "./nativeWindowFieldBindings";
 import type { NativeWindowFont } from "./nativeWindowFonts";
 import type { NativeWindowManifest, NativeWindowNode } from "./nativeWindowLayoutTree";
 import type { NativeWindowMinimapSource, NativeWindowTextureResolution } from "./nativeWindowManifestLoader";
@@ -12,8 +12,10 @@ import { zoneNameTextBoxBinding } from "./zoneNameTextBoxRecipe";
 
 export const nativeWindowRenderedControlTypes: readonly string[] = ["Window", "Texture", "Button", "TextBox", minimapControlType];
 
+export type NativeWindowBoundEntities = Readonly<Record<NativeWindowBoundEntity, WorldEntity | null>>;
+
 export interface NativeWindowRenderInputs {
-  readonly localPlayer: WorldEntity | null;
+  readonly boundEntities: NativeWindowBoundEntities;
   readonly textures: ReadonlyMap<string, NativeWindowTextureResolution>;
   readonly fonts: ReadonlyMap<number, NativeWindowFont>;
   readonly fieldBindings: readonly NativeWindowFieldBinding[];
@@ -26,7 +28,7 @@ export interface NativeWindowControlGap { readonly controlName: string; readonly
 export interface RenderedNativeWindow {
   readonly element: HTMLElement;
   readonly gaps: readonly NativeWindowControlGap[];
-  refresh(localPlayer: WorldEntity | null): void;
+  refresh(boundEntities: NativeWindowBoundEntities): void;
   layout(screen: NativeWindowScreen): void;
   dispose(): void;
 }
@@ -37,6 +39,9 @@ const controlTypeUnsupportedPrefix = "control-type-unsupported:";
 const adapterFieldAbsentPrefix = "adapter-field-absent:";
 const bindingControlMissingPrefix = "binding-control-missing:";
 const bindingControlAmbiguousPrefix = "binding-control-ambiguous:";
+export const nativeWindowBoundValueAttribute = "data-native-bound-value";
+export const nativeWindowBoundMaximumAttribute = "data-native-bound-maximum";
+const noStaticTexture = { image: null, gap: null } as const;
 
 interface RenderedControl {
   readonly node: NativeWindowNode;
@@ -50,10 +55,14 @@ interface RenderedControl {
   readonly textBox: RenderedTextBox | null;
 }
 
+interface RenderedGaugeFill {
+  readonly element: HTMLElement;
+  readonly image: HTMLImageElement | null;
+}
+
 interface RenderedGauge {
   readonly binding: NativeWindowFieldBinding;
-  readonly fillElement: HTMLElement;
-  readonly fillImage: HTMLImageElement | null;
+  readonly fill: RenderedGaugeFill | null;
   liveGap: string | null;
 }
 
@@ -95,13 +104,20 @@ function uniqueBindingNodes(root: NativeWindowNode, bindings: readonly NativeWin
 function gaugeFor(binding: NativeWindowFieldBinding,
   textures: ReadonlyMap<string, NativeWindowTextureResolution>): { readonly gauge: RenderedGauge | null; readonly gaps: readonly string[] } {
   if (binding.gapReason !== null) return { gauge: null, gaps: [binding.gapReason] };
+  if (binding.fillTextureRef === null) return { gauge: { binding, fill: null, liveGap: null }, gaps: [] };
   const fillElement = document.createElement("div");
   fillElement.setAttribute("data-native-gauge-fill", binding.worldField ?? "");
-  const fillTexture = binding.fillTextureRef === null ? undefined : textures.get(binding.fillTextureRef);
+  const fillTexture = textures.get(binding.fillTextureRef);
   const fillImage = fillTexture?.status === "resolved" ? textureImage(fillTexture.url) : null;
   if (fillImage !== null) fillElement.append(fillImage);
-  const fillGap = binding.fillTextureRef !== null && fillTexture?.status !== "resolved" ? [fillTexture?.status === "gap" ? fillTexture.reason : textureNotInCatalogReason] : [];
-  return { gauge: { binding, fillElement, fillImage, liveGap: null }, gaps: fillGap };
+  const fillGap = fillTexture?.status === "resolved" ? [] : [fillTexture?.status === "gap" ? fillTexture.reason : textureNotInCatalogReason];
+  return { gauge: { binding, fill: { element: fillElement, image: fillImage }, liveGap: null }, gaps: fillGap };
+}
+
+function staticTextureGapOrImage(node: NativeWindowNode, binding: NativeWindowFieldBinding | undefined,
+  textures: ReadonlyMap<string, NativeWindowTextureResolution>): { readonly image: HTMLImageElement | null; readonly gap: string | null } {
+  const isLiveValueOnUndrawnControl = binding?.worldField != null && !nativeWindowRenderedControlTypes.includes(node.type);
+  return isLiveValueOnUndrawnControl ? noStaticTexture : firstTextureGapOrImage(node, textures);
 }
 
 function staticControlGaps(node: NativeWindowNode, anchorGaps: readonly string[]): string[] {
@@ -115,27 +131,35 @@ function placeControl(control: RenderedControl, rectangle: NativeWindowRectangle
   placeNativeWindowElement(control.element, rectangle.left - (parentRectangle?.left ?? 0), rectangle.top - (parentRectangle?.top ?? 0),
     rectangle.width, rectangle.height);
   if (control.textureImage !== null) placeNativeWindowElement(control.textureImage, 0, 0, rectangle.width, rectangle.height);
-  if (control.gauge !== null) {
-    placeNativeWindowElement(control.gauge.fillElement, 0, 0, 0, rectangle.height);
-    if (control.gauge.fillImage !== null) placeNativeWindowElement(control.gauge.fillImage, 0, 0, 0, rectangle.height);
+  const gaugeFill = control.gauge?.fill ?? null;
+  if (gaugeFill !== null) {
+    placeNativeWindowElement(gaugeFill.element, 0, 0, 0, rectangle.height);
+    if (gaugeFill.image !== null) placeNativeWindowElement(gaugeFill.image, 0, 0, 0, rectangle.height);
   }
   control.minimap?.resize(rectangle);
   control.textBox?.place(rectangle);
 }
 
-function refreshGauge(control: RenderedControl, gauge: RenderedGauge, localPlayer: WorldEntity | null): void {
+function refreshGauge(control: RenderedControl, gauge: RenderedGauge, boundEntities: NativeWindowBoundEntities): void {
   const worldField = gauge.binding.worldField!;
-  if (localPlayer === null) {
+  const boundEntity = boundEntities[gauge.binding.boundEntity];
+  if (boundEntity === null) {
     gauge.liveGap = adapterFieldAbsentPrefix + worldField;
-    gauge.fillElement.remove();
+    control.element.removeAttribute(nativeWindowBoundValueAttribute);
+    control.element.removeAttribute(nativeWindowBoundMaximumAttribute);
+    gauge.fill?.element.remove();
     return;
   }
   gauge.liveGap = null;
-  const maximum = localPlayer[gauge.binding.maximumField!];
-  const fillWidth = maximum > 0 ? Math.trunc(control.rectangle.width * localPlayer[worldField] / maximum) : 0;
-  gauge.fillElement.style.width = `${fillWidth}px`;
-  if (gauge.fillImage !== null) gauge.fillImage.style.width = `${fillWidth}px`;
-  if (gauge.fillElement.parentNode !== control.element) control.element.append(gauge.fillElement);
+  const value = boundEntity[worldField];
+  const maximum = boundEntity[gauge.binding.maximumField!];
+  control.element.setAttribute(nativeWindowBoundValueAttribute, String(value));
+  control.element.setAttribute(nativeWindowBoundMaximumAttribute, String(maximum));
+  if (gauge.fill === null) return;
+  const fillWidth = maximum > 0 ? Math.trunc(control.rectangle.width * value / maximum) : 0;
+  gauge.fill.element.style.width = `${fillWidth}px`;
+  if (gauge.fill.image !== null) gauge.fill.image.style.width = `${fillWidth}px`;
+  if (gauge.fill.element.parentNode !== control.element) control.element.append(gauge.fill.element);
 }
 
 function controlGapReasons(control: RenderedControl): readonly string[] {
@@ -159,9 +183,9 @@ export function renderNativeWindow(container: HTMLElement, windowManifest: Nativ
     const element = document.createElement("div");
     element.setAttribute("data-native-control", node.name);
     element.setAttribute("data-native-type", node.type);
-    const texture = firstTextureGapOrImage(node, renderInputs.textures);
-    if (texture.image !== null) element.append(texture.image);
     const binding = bindingByNode.get(node);
+    const texture = staticTextureGapOrImage(node, binding, renderInputs.textures);
+    if (texture.image !== null) element.append(texture.image);
     const bound = binding === undefined ? { gauge: null, gaps: [] } : gaugeFor(binding, renderInputs.textures);
     const nodeAnchorGaps = anchorGaps.filter(gap => gap.node === node).map(gap => gap.reason);
     const staticGaps = [...staticControlGaps(node, nodeAnchorGaps), ...(texture.gap === null ? [] : [texture.gap]), ...bound.gaps,
@@ -184,15 +208,15 @@ export function renderNativeWindow(container: HTMLElement, windowManifest: Nativ
     }
   };
   for (const control of controls.filter(candidate => candidate.node.type === minimapControlType)) {
-    control.minimap = renderMinimapControl(control.element, control.rectangle, { localPlayer: renderInputs.localPlayer,
+    control.minimap = renderMinimapControl(control.element, control.rectangle, { localPlayer: renderInputs.boundEntities.localPlayer,
       minimapSource: renderInputs.minimapSource, radarTextureMap, onGapsChanged: () => markControlGaps(control), onZoneNameChanged: showZoneName });
   }
-  let currentLocalPlayer = renderInputs.localPlayer;
-  const refresh = (localPlayer: WorldEntity | null): void => {
-    currentLocalPlayer = localPlayer;
+  let currentBoundEntities = renderInputs.boundEntities;
+  const refresh = (boundEntities: NativeWindowBoundEntities): void => {
+    currentBoundEntities = boundEntities;
     for (const control of controls) {
-      if (control.gauge !== null) refreshGauge(control, control.gauge, localPlayer);
-      control.minimap?.refresh(localPlayer);
+      if (control.gauge !== null) refreshGauge(control, control.gauge, boundEntities);
+      control.minimap?.refresh(boundEntities.localPlayer);
       markControlGaps(control);
     }
   };
@@ -200,7 +224,7 @@ export function renderNativeWindow(container: HTMLElement, windowManifest: Nativ
     for (const control of controls) placeControl(control, rectangles.get(control.node)!, control.parent === null ? null : rectangles.get(control.parent)!);
   };
   placeControls(initialRectangles);
-  refresh(renderInputs.localPlayer);
+  refresh(renderInputs.boundEntities);
   container.append(element);
   return {
     element,
@@ -208,7 +232,7 @@ export function renderNativeWindow(container: HTMLElement, windowManifest: Nativ
     refresh,
     layout: screen => {
       placeControls(resolveNativeWindowRectangles(windowManifest.root, screen).rectangles);
-      refresh(currentLocalPlayer);
+      refresh(currentBoundEntities);
     },
     dispose: () => {
       controls.forEach(control => control.minimap?.dispose());

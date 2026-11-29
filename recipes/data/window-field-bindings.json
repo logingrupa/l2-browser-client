@@ -4,6 +4,7 @@
     {
       "windowId": "StatusWnd",
       "controlName": "HPBarTex",
+      "boundEntity": "localPlayer",
       "worldField": "health",
       "maximumField": "maximumHealth",
       "fillTextureRef": "L2UI_CH3.StatusWnd.StatusHPCenter_Gauge",
@@ -18,6 +19,7 @@
     {
       "windowId": "StatusWnd",
       "controlName": "CPBarTex",
+      "boundEntity": "localPlayer",
       "worldField": null,
       "maximumField": null,
       "fillTextureRef": "L2UI_CH3.StatusWnd.StatusCPCenter_Gauge",
@@ -32,6 +34,7 @@
     {
       "windowId": "StatusWnd",
       "controlName": "MPBarTex",
+      "boundEntity": "localPlayer",
       "worldField": null,
       "maximumField": null,
       "fillTextureRef": "L2UI_CH3.StatusWnd.StatusMPCenter_Gauge",
@@ -41,6 +44,21 @@
         "document": "Lineage2Elbera 12c9656 docs/ui-port-handoff.md line 96",
         "sha256": "ec0b3682a2e8cd43cb3c29993ef5fd85345a070df5798fe1bfb8d33cbb8a553e",
         "excerpt": "gauges from the real `ps_*bar` art, HP readout, low-HP `ps_hpbarwarn` swap,"
+      }
+    },
+    {
+      "windowId": "TargetStatusWnd",
+      "controlName": "barHP",
+      "boundEntity": "selectedTarget",
+      "worldField": "health",
+      "maximumField": "maximumHealth",
+      "fillTextureRef": null,
+      "gapReason": null,
+      "status": "unverified",
+      "source": {
+        "document": "Lineage2Elbera 12c9656 editor/world/js/ui/targetstatuswnd.js line 211",
+        "sha256": "d0422728eed7df40baf957a4de23ebfc4cdc1af0073284e16e55868a35d7d8b4",
+        "excerpt": "const hpFrac = t.maxHp ? Math.max(0, Math.min(1, t.hp / t.maxHp)) : 1;"
       }
     }
   ]
