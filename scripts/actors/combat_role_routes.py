@@ -5,6 +5,7 @@ import re
 
 from actors.actor_unit_inventory import decoded_string_values
 from actors.dat_field_ordinals import DESCRIPTOR_FIELD_ELEMENTS, descriptor_field_ordinal_terms, descriptor_record_collection
+from actors.skill_sound_row_join import SKILL_SOUND_MEMBER_NUMERIC_NAMES, SKILL_SOUND_STAGE_FIELD
 from native_assets_lib.combat_audio_bundle import CONFIG_TABLE, SELECTION_KINDS
 from native_store.store_paths import REPOSITORY_ROOT
 
@@ -203,10 +204,22 @@ def recipe_member_field_name(table_manifest, member):
     return names[0]
 
 
+def recipe_member_numeric_field(table_manifest, member, numeric_name):
+    field_name = recipe_member_field_name(table_manifest, {**member[numeric_name], 'member': member['member']})
+    return {'fieldOrdinal': [field['name'] for field in table_manifest['fields']].index(field_name), 'fieldName': field_name}
+
+
+def recipe_member_stage_fields(table_manifest, entry, member):
+    if SKILL_SOUND_STAGE_FIELD not in entry:
+        return {}
+    return {SKILL_SOUND_STAGE_FIELD: entry[SKILL_SOUND_STAGE_FIELD],
+            **{numeric_name: recipe_member_numeric_field(table_manifest, member, numeric_name) for numeric_name in SKILL_SOUND_MEMBER_NUMERIC_NAMES}}
+
+
 def recipe_role_route(table_manifest, entry, route_recipe):
     proof = recipe_route_proof(route_recipe)
     records = [{**route_record(table_manifest, recipe_member_field_name(table_manifest, member), proof, list(entry['anchors'])),
-                'member': member['member']} for member in entry['members']]
+                'member': member['member'], **recipe_member_stage_fields(table_manifest, entry, member)} for member in entry['members']]
     if len(records) == 1:
         return {key: value for key, value in records[0].items() if key != 'member'}
     return records

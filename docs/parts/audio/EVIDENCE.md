@@ -67,8 +67,8 @@ Generated routes come from `scripts/actors/combat_role_routes.py` over the decod
 
 | Table | Role | Result | Source | Field |
 |---|---|---|---|---|
-| skillsoundgrp | cast | bound, 3 members | recipe | DAT 2, 11, 20 (row +0x08, +0x0c, +0x10), PlaySkillSound stage 1 from SkillEffectInit 0x104fa6ad, on the effect actor |
-| skillsoundgrp | shot | bound, 3 members | recipe | DAT 3, 12, 21 (row +0x14, +0x18, +0x1c), stage 2 from SkillEffectShot 0x1050ceb2 |
+| skillsoundgrp | cast | bound, 3 members | recipe | DAT 2, 11, 20 (row +0x08, +0x0c, +0x10), volume DAT 5, 14, 23 (+0x2c, +0x30, +0x34), radius DAT 6, 15, 24 (+0x38, +0x3c, +0x40), PlaySkillSound stage 1 from SkillEffectInit 0x104fa6ad, on the effect actor |
+| skillsoundgrp | shot | bound, 3 members | recipe | DAT 3, 12, 21 (row +0x14, +0x18, +0x1c), volume DAT 7, 16, 25 (+0x44, +0x48, +0x4c), radius DAT 8, 17, 26 (+0x50, +0x54, +0x58), stage 2 from SkillEffectShot 0x1050ceb2 |
 | chargrp | attackItem | bound | recipe | `18 + S + j` (descriptor ordinal of `attack_sound`) |
 | chargrp | defense | bound | recipe | `18 + S + A + j` |
 | chargrp | damage | bound | recipe | `18 + S + A + D + j` |
@@ -79,6 +79,8 @@ Generated routes come from `scripts/actors/combat_role_routes.py` over the decod
 | npcgrp | attackItem, defense, damage | bound | Q4 proof | `attack_sound1`, `defense_sound1`, `damage_sound` (ordinals 8, 9, 10) |
 | alaudio | critical | bound | Q4 proof | `EtcSound.CriticalSound` |
 | npcgrp | attackVoice | unresolved | recipe negative | no FL2NpcData::Serialize 0x104654f0 member reaches an attack-voice consumer; the only attack-voice path reads chargrp and skips pawn+0x694 bit 0x04 (vtable-slot sweep inside Engine.dll only). The census keeps the Q4 detail |
+
+Column proof (`tests/pipeline/test_skill_sound_row_join.py`, bytes of the lock-equal Engine.dll): Serialize 0x1044ec30 reads the descriptor fields in order with members interleaved per index, the SkillSoundgrp.txt loader 0x10473370 names the offsets and PlaySkillSound 0x104ee5a0 plays stage 1 from +0x08/+0x2c/+0x38 and stage 2 from +0x14/+0x44/+0x50, volume divided by 255.0. So served `spelleffect_sound_2` is native `shoteffect_sound_1` (stage 2). Each skill member selection carries `numeric.soundVolume`/`soundRadius` (Power Strike 3:1: cast and shot 250, 40), and each skill bundle `combatAudio` record carries `skillId`, `level` and `stageByRole` (cast 1, shot 2) for the GetSkillSoundData lookup. Needs a restage of the 1,365 skill sound bundles.
 
 The Q4 proof branches the recipe replaced (the chargrp and weapongrp serialization anchors, the soulshot branch token) are deleted. `tests/pipeline/test_combat_sound_route_recipe.py` re-derives every recipe ordinal from the real rows of the lock-equal client (its client-gated cases ran on DATABASE-PC): 1,398 skillsoundgrp rows of 61 fields `U,U,(S,S,S,F*6)x3,S*30,F,F`, members non-empty in 1,335, 20, 1, 1,105, 93 and 4 rows, all `Package.Name`; armorgrp 816 single-entry rows holding an empty placeholder; weapongrp 1,313 rows with 54 empty and 4 malformed entries; chargrp group 5 count 1 with an empty name in every one of its 14 class rows; the ALAudio.int soulshot values. Hand-recipe cross-check (test only): every bound route agrees with the former column on member 0; only npcgrp attackVoice is not bound.
 

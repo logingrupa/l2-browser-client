@@ -15,6 +15,7 @@ from actors.combat_sound_route_recipe import read_combat_sound_route_recipe
 from actors.npc_requests import CONVERTER_REFUSED_REASON_PREFIX, npc_sound_references
 from actors.npc_store_records import file_output_record
 from actors.path_free_messages import path_free_reason
+from actors.skill_sound_row_join import skill_sound_catalog_fields
 from native_assets import UMODEL_SHA256, implementation_hash
 from native_assets_lib import combat_audio_bundle
 from native_assets_lib.footstep_config import sound_payload
@@ -85,8 +86,8 @@ def bundle_store_state(bundle_key, receipt):
     manifests = combat_audio_manifest_outputs(receipt)
     if not manifests:
         return BundleStoreState(None, receipt['gapRows'])
-    record = {'id': actor_sound_bundle_id(bundle_key), 'manifest': '/' + manifests[0]['path'],
-              'manifestBytes': manifests[0]['bytes'], 'manifestSha256': manifests[0]['path'].split('/')[2]}
+    record = {'id': actor_sound_bundle_id(bundle_key), 'manifest': '/' + manifests[0]['path'], 'manifestBytes': manifests[0]['bytes'],
+              'manifestSha256': manifests[0]['path'].split('/')[2], **skill_sound_catalog_fields(receipt['config'])}
     return BundleStoreState(record, receipt['gapRows'])
 
 

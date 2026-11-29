@@ -205,12 +205,15 @@ class ActorSoundSourceRuleTests(unittest.TestCase):
 
 SKILL_SOUND_ROW = {'skill_id': 4, 'skill_level': 1, 'cast_first': 'SkillSound.dash_cast', 'cast_second': '', 'cast_third': 'SkillSound.dash_echo',
                    'shot_first': 'SkillSound.dash_shot', 'shot_second': '', 'shot_third': '', 'unread_third': 'SkillSound.dash_echo',
-                   'caster_first': 'chrsound.m_hfighter_white', 'caster_second': '', 'caster_reserved': ''}
+                   'caster_first': 'chrsound.m_hfighter_white', 'caster_second': '', 'caster_reserved': '',
+                   'cast_first_volume': 1.0, 'cast_first_radius': 2.0, 'cast_third_volume': 3.0, 'cast_third_radius': 4.0,
+                   'shot_first_volume': 5.0, 'shot_first_radius': 6.0}
 
 
-def skill_member_route(field_name, ordinal, member):
+def skill_member_route(field_name, ordinal, member, stage, volume_ordinal):
     return {'table': 'skillsoundgrp', 'descriptorSha256': 'c' * 64, 'fieldOrdinal': ordinal, 'fieldName': field_name, 'routeProof': BOUND_PROOF,
-            'member': member}
+            'member': member, 'stage': stage, 'volume': {'fieldOrdinal': volume_ordinal, 'fieldName': f'{field_name}_volume'},
+            'radius': {'fieldOrdinal': volume_ordinal + 1, 'fieldName': f'{field_name}_radius'}}
 
 
 def caster_route(field_name, ordinal, mesh_type, mesh_class):
@@ -219,8 +222,8 @@ def caster_route(field_name, ordinal, mesh_type, mesh_class):
 
 
 SKILL_ROUTES = {'skillsoundgrp': {'table': 'skillsoundgrp', 'unresolved': {}, 'routes': {
-    'cast': [skill_member_route('cast_first', 2, 0), skill_member_route('cast_second', 11, 1), skill_member_route('cast_third', 20, 2)],
-    'shot': [skill_member_route('shot_first', 3, 0), skill_member_route('shot_second', 12, 1), skill_member_route('shot_third', 21, 2)]}}}
+    'cast': [skill_member_route('cast_first', 2, 0, 1, 5), skill_member_route('cast_second', 11, 1, 1, 14), skill_member_route('cast_third', 20, 2, 1, 23)],
+    'shot': [skill_member_route('shot_first', 3, 0, 2, 7), skill_member_route('shot_second', 12, 1, 2, 16), skill_member_route('shot_third', 21, 2, 2, 25)]}}}
 CASTER_SKILL_ROUTES = {'skillsoundgrp': {**SKILL_ROUTES['skillsoundgrp'], 'casterIndexedRoutes': {
     'cast': [caster_route('caster_first', 29, 0, 'LineageWarrior.MFighter'), caster_route('caster_second', 30, 1, 'LineageWarrior.FFighter')]},
     'unroutedFields': [{'reason': 'skill-sound-caster-index-unresolved:cast',
@@ -244,6 +247,10 @@ class ActorSoundSkillAndCharacterTests(ActorSoundCorpusFixture):
             ('skill-sound-row-3-skillsoundgrp-shot-member-0', {'shot': 'shot_first'})])
         self.assertEqual({(selection['kind'], selection['skillId'], selection['level']) for selection in selections}, {('skill', 4, 1)})
         self.assertEqual(selections[1]['label'], 'skillsoundgrp row 3 (skill 4 level 1) cast member 2')
+        self.assertEqual([selection['nativeNumeric'] for selection in selections], [
+            {'soundVolume': 'cast_first_volume', 'soundRadius': 'cast_first_radius'},
+            {'soundVolume': 'cast_third_volume', 'soundRadius': 'cast_third_radius'},
+            {'soundVolume': 'shot_first_volume', 'soundRadius': 'shot_first_radius'}])
 
     def test_a_caster_indexed_entry_that_names_a_sound_gets_a_selection_labelled_with_its_mesh_class(self):
         actor_row = skill_sound_row_actor_row(3, SKILL_SOUND_ROW)
@@ -277,6 +284,8 @@ class ActorSoundSkillAndCharacterTests(ActorSoundCorpusFixture):
         self.assertEqual([(selection['id'], list(selection['roles']), selection['rowOrdinal']) for selection in manifest['selections']], [
             ('skill-sound-row-0-skillsoundgrp-cast-member-0', ['cast'], 0), ('skill-sound-row-0-skillsoundgrp-cast-member-2', ['cast'], 0),
             ('skill-sound-row-0-skillsoundgrp-shot-member-0', ['shot'], 0)])
+        self.assertEqual([selection['numeric'] for selection in manifest['selections']], [
+            {'soundVolume': 1.0, 'soundRadius': 2.0}, {'soundVolume': 3.0, 'soundRadius': 4.0}, {'soundVolume': 5.0, 'soundRadius': 6.0}])
         self.assertEqual(recipe['routes'], {'skillsoundgrp': SKILL_ROUTES['skillsoundgrp']['routes']})
 
     def test_the_skill_sound_row_no_sound_reasons_are_listed_gap_reasons(self):
@@ -350,8 +359,8 @@ class ActorSoundCatalogRecordTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary_directory:
             store_root = Path(temporary_directory).resolve() / 'artifacts' / 'lane-store' / 'actors' / 'l2'
             for manifest_sha256 in ('a' * 64, 'b' * 64):
-                receipt = {'outputs': [{'path': f'l2/combat-audio/{manifest_sha256}/manifest.json', 'bytes': 10, 'sha256': manifest_sha256}],
-                           'gapRows': []}
+                receipt = {'config': {'actorRows': [GREMLIN_ACTOR_ROW]}, 'gapRows': [],
+                           'outputs': [{'path': f'l2/combat-audio/{manifest_sha256}/manifest.json', 'bytes': 10, 'sha256': manifest_sha256}]}
                 write_bundle_catalog_records(store_root, {'npc:20001': bundle_store_state('npc:20001', receipt)}, {}, 4)
             catalog = json.loads((store_root / 'catalog.json').read_bytes())
         self.assertEqual(catalog['combatAudio'], [{'id': 'actor-sounds:npc:20001', 'manifest': f'/l2/combat-audio/{"b" * 64}/manifest.json',

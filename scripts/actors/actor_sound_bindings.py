@@ -3,6 +3,7 @@ import re
 
 from actors.actor_unit_inventory import decoded_string_values
 from actors.npc_requests import GAP_STATUS, SOUND_IDENTITY_UNRESOLVED_REASON
+from actors.skill_sound_row_join import skill_sound_member_native_numeric_fields
 from actors.skill_unit_inventory import SKILL_SOUND_ROW_UNIT_KIND
 from native_assets_lib.combat_audio_bundle import ADMITTED, POLICY, RECIPE_KIND
 from native_store.gap_rows import QUALIFIED_OBJECT_NAME_PATTERN
@@ -52,6 +53,7 @@ def member_selection(bundle_key, actor_row, role, record):
     selection_id = f'{actor_sound_selection_id(bundle_key, actor_row["table"])}-{selection_role_token(role)}-member-{record["member"]}'
     selection = base_actor_sound_selection(selection_id, actor_row, {role: record['fieldName']})
     selection['label'] = f'{actor_row["label"]} {role} member {record["member"]}'
+    selection.update(skill_sound_member_native_numeric_fields(record))
     return selection
 
 
