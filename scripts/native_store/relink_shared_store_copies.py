@@ -1,0 +1,191 @@
+from __future__ import annotations
+
+import argparse
+from collections import Counter
+import contextlib
+import json
+import os
+from pathlib import Path
+import sys
+from typing import NamedTuple
+
+SCRIPTS_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(SCRIPTS_ROOT))
+
+from native_store.examined_file_record import read_examined_file_record
+from native_store.identical_file_sharing import (DEVICE_POSITION, MAXIMUM_NAMES_PER_SHARED_FILE, SIZE_POSITION, FileHashOutcome,
+                                                 IdenticalFileSharingError, PlannedLink, replace_name_by_hard_link,
+                                                 sha256_of_file_with_identity)
+from native_store.interprocess_lock import LANE_STORE_FOLDER_NAME, LANE_WORK_FOLDER_NAME, InterprocessLockError, lane_sharing_lock
+from native_store.lane_sharing_candidates import LaneSurveyor, SharingCandidate, lane_relative_file_paths
+from native_store.share_identical_lane_files import (file_type_of, first_names_of_files_without_a_name_left, require_lane_stores_root,
+                                                     shared_bytes_by, temporary_links_folder)
+from native_store.store_paths import refuse_reparse_points
+from native_store.unit_ledger import run_at_below_normal_priority
+
+SHARED_STORE_COPY_RELINKING_DESCRIPTION = ('Replace each file of the shared store public/l2 that holds the same bytes as the lane store file at '
+                                           'the same store path by a hard link of that lane file, without changing a path or a byte, under the '
+                                           'lock of every lane; --plan takes no lock, hashes the same files and reports what a run would do.')
+SHARED_STORE_PARTS = ('public', 'l2')
+ON_ANOTHER_VOLUME_RULE = 'on-another-volume'
+DIFFERS_IN_SIZE_RULE = 'differs-in-size'
+DIFFERS_IN_BYTES_RULE = 'differs-in-bytes'
+AT_THE_NAME_LIMIT_RULE = 'at-the-name-limit'
+
+
+class SharedStoreCopy(NamedTuple):
+    shared_name: SharingCandidate
+    lane_name: SharingCandidate
+
+
+class PairedCopies(NamedTuple):
+    copies: list
+    paired_names: int
+    names_already_one_file: int
+    skipped_file_count_by_rule: Counter
+
+
+def require_shared_store_root(shared_store_root):
+    root = Path(shared_store_root).absolute()
+    if root.parts[-len(SHARED_STORE_PARTS):] != SHARED_STORE_PARTS:
+        raise IdenticalFileSharingError(f'shared store root must be <project>/{"/".join(SHARED_STORE_PARTS)}: {root}')
+    return refuse_reparse_points(root)
+
+
+def shared_store_name(shared_root, store_relative):
+    path = shared_root / store_relative
+    try:
+        status = os.stat(path)
+    except FileNotFoundError:
+        return None
+    return SharingCandidate(path, '/'.join((*SHARED_STORE_PARTS, store_relative)),
+                            (status.st_dev, status.st_ino, status.st_size, status.st_mtime_ns), status.st_nlink)
+
+
+def pairing_rule(shared_name, lane_name):
+    if shared_name.identity[DEVICE_POSITION] != lane_name.identity[DEVICE_POSITION]:
+        return ON_ANOTHER_VOLUME_RULE
+    if shared_name.identity[SIZE_POSITION] != lane_name.identity[SIZE_POSITION]:
+        return DIFFERS_IN_SIZE_RULE
+    return None
+
+
+def lane_store_file_names(lane_stores_root, lane_folder_name):
+    surveyor = LaneSurveyor(lane_stores_root, lane_folder_name, False)
+    for lane_relative_parts in lane_relative_file_paths(surveyor.lane_folder / LANE_STORE_FOLDER_NAME, (LANE_STORE_FOLDER_NAME,)):
+        candidate_or_rule = surveyor.candidate_or_rule(lane_relative_parts)
+        if isinstance(candidate_or_rule, SharingCandidate):
+            yield candidate_or_rule
+
+
+def paired_shared_store_copies(shared_root, lane_stores_root, lane_names):
+    copies, names_already_one_file, skipped_file_count_by_rule = [], 0, Counter()
+    paired_store_relatives = set()
+    for lane_folder_name in lane_names:
+        for lane_name in lane_store_file_names(lane_stores_root, lane_folder_name):
+            store_relative = lane_name.relative.split('/', 2)[2]
+            if store_relative in paired_store_relatives:
+                continue
+            shared_name = shared_store_name(shared_root, store_relative)
+            if shared_name is None:
+                continue
+            paired_store_relatives.add(store_relative)
+            if shared_name.identity == lane_name.identity:
+                names_already_one_file += 1
+                continue
+            rule = pairing_rule(shared_name, lane_name)
+            if rule is None:
+                copies.append(SharedStoreCopy(shared_name, lane_name))
+            else:
+                skipped_file_count_by_rule[rule] += 1
+    return PairedCopies(copies, len(paired_store_relatives), names_already_one_file, skipped_file_count_by_rule)
+
+
+def lane_folder_of(lane_stores_root, candidate):
+    return Path(lane_stores_root) / candidate.relative.split('/', 1)[0]
+
+
+class CopyHasher:
+    def __init__(self, lane_stores_root, lane_names):
+        self.sha256_by_identity = {identity: sha256 for lane_folder_name in lane_names
+                                   for identity, sha256 in read_examined_file_record(Path(lane_stores_root) / lane_folder_name).items()}
+        self.files_hashed = 0
+
+    def sha256_or_rule(self, candidate):
+        if candidate.identity in self.sha256_by_identity:
+            return FileHashOutcome(self.sha256_by_identity[candidate.identity], None)
+        outcome = sha256_of_file_with_identity(candidate.path, candidate.identity)
+        if outcome.skip_rule is None:
+            self.files_hashed += 1
+            self.sha256_by_identity[candidate.identity] = outcome.sha256
+        return outcome
+
+    def identical_or_rule(self, shared_store_copy):
+        lane_sha256, lane_rule = self.sha256_or_rule(shared_store_copy.lane_name)
+        if lane_rule is not None:
+            return lane_rule
+        shared_sha256, shared_rule = self.sha256_or_rule(shared_store_copy.shared_name)
+        if shared_rule is not None:
+            return shared_rule
+        return None if shared_sha256 == lane_sha256 else DIFFERS_IN_BYTES_RULE
+
+
+def relink_shared_store_copies(shared_store_root, lane_stores_root, lane_names, plan_only):
+    shared_root = require_shared_store_root(shared_store_root)
+    lane_stores_root = require_lane_stores_root(lane_stores_root)
+    lane_names = sorted(lane_names)
+    for lane_folder_name in lane_names:
+        refuse_reparse_points(lane_stores_root / lane_folder_name)
+    paired = paired_shared_store_copies(shared_root, lane_stores_root, lane_names)
+    skipped_file_count_by_rule = Counter(paired.skipped_file_count_by_rule)
+    hasher = CopyHasher(lane_stores_root, lane_names)
+    names_added_by_lane_identity = Counter()
+    relinked_names, relinked_bytes_by_lane = [], Counter()
+    for shared_store_copy in paired.copies:
+        lane_name = shared_store_copy.lane_name
+        if lane_name.link_count + names_added_by_lane_identity[lane_name.identity] >= MAXIMUM_NAMES_PER_SHARED_FILE:
+            skipped_file_count_by_rule[AT_THE_NAME_LIMIT_RULE] += 1
+            continue
+        rule = hasher.identical_or_rule(shared_store_copy)
+        if rule is None and not plan_only:
+            rule = replace_name_by_hard_link(PlannedLink(shared_store_copy.shared_name, lane_name),
+                                             temporary_links_folder(lane_folder_of(lane_stores_root, lane_name)))
+        if rule is not None:
+            skipped_file_count_by_rule[rule] += 1
+            continue
+        names_added_by_lane_identity[lane_name.identity] += 1
+        relinked_names.append(shared_store_copy.shared_name)
+        relinked_bytes_by_lane[lane_name.relative.split('/', 1)[0]] += lane_name.identity[SIZE_POSITION]
+    freed_file_names = first_names_of_files_without_a_name_left(relinked_names)
+    return {'planOnly': plan_only, 'lanes': lane_names, 'pairedNames': paired.paired_names,
+            'namesAlreadyOneFile': paired.names_already_one_file, 'filesHashed': hasher.files_hashed,
+            'filesSkippedByRule': dict(sorted(skipped_file_count_by_rule.items())), 'relinkedNames': len(relinked_names),
+            'relinkedBytesByLane': dict(sorted(relinked_bytes_by_lane.items())),
+            'freedBytes': sum(candidate.identity[SIZE_POSITION] for candidate in freed_file_names),
+            'freedBytesByFileType': shared_bytes_by(file_type_of, freed_file_names)}
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=SHARED_STORE_COPY_RELINKING_DESCRIPTION)
+    parser.add_argument('shared_store_root', type=Path)
+    parser.add_argument('lane_stores_root', type=Path)
+    parser.add_argument('--plan', action='store_true')
+    arguments = parser.parse_args(argv)
+    try:
+        run_at_below_normal_priority()
+        lane_stores_root = require_lane_stores_root(arguments.lane_stores_root)
+        lane_names = sorted(entry.name for entry in os.scandir(lane_stores_root) if entry.is_dir())
+        with contextlib.ExitStack() as lane_locks:
+            if not arguments.plan:
+                for lane_folder_name in lane_names:
+                    lane_locks.enter_context(lane_sharing_lock(refuse_reparse_points(lane_stores_root / lane_folder_name) / LANE_WORK_FOLDER_NAME))
+            report = relink_shared_store_copies(arguments.shared_store_root, lane_stores_root, lane_names, arguments.plan)
+    except (ValueError, OSError, InterprocessLockError) as error:
+        print(str(error), file=sys.stderr)
+        return 1
+    print(json.dumps(report, sort_keys=True))
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

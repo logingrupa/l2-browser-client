@@ -9,7 +9,6 @@ from typing import NamedTuple
 
 from native_store.catalog_writer import STORE_CATALOG_NAME, require_catalog_unchanged, require_catalog_within_byte_limit, store_file_key
 from native_store.verified_file_writes import CatalogWriteError, replace_file, sha256_hex, sha256_of_file
-from native_store.interprocess_lock import is_lane_store_root
 from native_store.linked_file_copy import source_can_be_linked
 from native_store.store_paths import confined_child_path, refuse_reparse_points
 from native_store.unit_ledger import BATCH_MINIMUM_FREE_BYTES, nearest_existing_ancestor
@@ -44,7 +43,7 @@ def missing_store_file_sources(target_root, store_file_sources):
 
 
 def store_file_is_linked(target_root, store_file_source):
-    return is_lane_store_root(target_root) and source_can_be_linked(store_file_source.source_path, target_root)
+    return source_can_be_linked(store_file_source.source_path, target_root)
 
 
 def require_free_bytes_for_missing_store_files(target_root, missing_sources, disk_usage):
