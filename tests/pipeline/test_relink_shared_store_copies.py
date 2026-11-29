@@ -92,6 +92,21 @@ class SharedStoreCopyRelinkingTests(unittest.TestCase):
             report = self.relink()
         self.assertEqual((report['filesSkippedByRule'], link_count(lane_file), link_count(shared_file)), ({'at-the-name-limit': 1}, 1, 1))
 
+    def test_shared_copies_whose_lane_file_holds_the_most_names_become_names_of_one_shared_file(self):
+        relatives = [f'combat-audio/{index}{"b" * 63}/audio/hit.wav' for index in range(3)]
+        lane_files = [self.write_lane_store_file('actors', relative, ARCHIVE) for relative in relatives]
+        shared_files = [self.write_shared_store_file(relative, ARCHIVE) for relative in relatives]
+        with patch.object(relinking_command, 'MAXIMUM_NAMES_PER_SHARED_FILE', 1):
+            plan = self.relink(plan_only=True)
+            self.assertEqual([link_count(path) for path in shared_files], [1, 1, 1])
+            report = self.relink()
+        self.assertEqual({key: value for key, value in plan.items() if key != 'planOnly'}, {key: value for key, value in report.items() if key != 'planOnly'})
+        self.assertEqual((report['namesLinkedWithinTheSharedStore'], report['relinkedNames'], report['freedBytes'], report['filesSkippedByRule']),
+                         (2, 2, 2 * SHARED_FILE_BYTES, {'at-the-name-limit': 1}))
+        self.assertEqual(({file_number(path) for path in shared_files} & {file_number(path) for path in lane_files}, len({file_number(path) for path in shared_files})),
+                         (set(), 1))
+        self.assertEqual({path.read_bytes() for path in shared_files}, {ARCHIVE})
+
     def test_a_shared_copy_open_in_another_process_is_skipped_and_kept(self):
         self.write_lane_store_file('actors', ARCHIVE_RELATIVE, ARCHIVE)
         shared_file = self.write_shared_store_file(ARCHIVE_RELATIVE, ARCHIVE)

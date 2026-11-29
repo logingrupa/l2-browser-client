@@ -15,7 +15,7 @@ sys.path.insert(0, str(SCRIPTS_ROOT))
 
 from native_store.examined_file_record import read_examined_file_record
 from native_store.identical_file_sharing import (DEVICE_POSITION, MAXIMUM_NAMES_PER_SHARED_FILE, SIZE_POSITION, FileHashOutcome,
-                                                 IdenticalFileSharingError, PlannedLink, replace_name_by_hard_link,
+                                                 IdenticalFileSharingError, PlannedLink, planned_links, replace_name_by_hard_link,
                                                  sha256_of_file_with_identity)
 from native_store.interprocess_lock import LANE_STORE_FOLDER_NAME, LANE_WORK_FOLDER_NAME, InterprocessLockError, lane_sharing_lock
 from native_store.lane_sharing_candidates import LaneSurveyor, SharingCandidate, lane_relative_file_paths
@@ -130,6 +130,29 @@ class CopyHasher:
         return None if shared_sha256 == lane_sha256 else DIFFERS_IN_BYTES_RULE
 
 
+def link_shared_copies_among_themselves(copies_at_the_name_limit, hasher, lane_stores_root, plan_only, skipped_file_count_by_rule):
+    sha256_by_identity, copy_by_shared_identity = {}, {}
+    for shared_store_copy in copies_at_the_name_limit:
+        shared_sha256, shared_rule = hasher.outcome_by_identity[shared_store_copy.shared_name.identity]
+        if shared_rule is None:
+            sha256_by_identity[shared_store_copy.shared_name.identity] = shared_sha256
+            copy_by_shared_identity[shared_store_copy.shared_name.identity] = shared_store_copy
+        else:
+            skipped_file_count_by_rule[shared_rule] += 1
+    linked_names, names_left_apart = [], len(copy_by_shared_identity)
+    for planned_link in planned_links([shared_store_copy.shared_name for shared_store_copy in copy_by_shared_identity.values()], sha256_by_identity):
+        lane_name = copy_by_shared_identity[planned_link.duplicate.identity].lane_name
+        rule = None if plan_only else replace_name_by_hard_link(planned_link, temporary_links_folder(lane_folder_of(lane_stores_root, lane_name)))
+        names_left_apart -= 1
+        if rule is None:
+            linked_names.append(planned_link.duplicate)
+        else:
+            skipped_file_count_by_rule[rule] += 1
+    if names_left_apart:
+        skipped_file_count_by_rule[AT_THE_NAME_LIMIT_RULE] += names_left_apart
+    return linked_names
+
+
 def relink_shared_store_copies(shared_store_root, lane_stores_root, lane_names, plan_only):
     shared_root = require_shared_store_root(shared_store_root)
     lane_stores_root = require_lane_stores_root(lane_stores_root)
@@ -140,11 +163,11 @@ def relink_shared_store_copies(shared_store_root, lane_stores_root, lane_names, 
     skipped_file_count_by_rule = Counter(paired.skipped_file_count_by_rule)
     hasher = CopyHasher(lane_stores_root, lane_names, paired.copies)
     names_added_by_lane_identity = Counter()
-    relinked_names, relinked_bytes_by_lane = [], Counter()
+    relinked_names, relinked_bytes_by_lane, copies_at_the_name_limit = [], Counter(), []
     for shared_store_copy in paired.copies:
         lane_name = shared_store_copy.lane_name
         if lane_name.link_count + names_added_by_lane_identity[lane_name.identity] >= MAXIMUM_NAMES_PER_SHARED_FILE:
-            skipped_file_count_by_rule[AT_THE_NAME_LIMIT_RULE] += 1
+            copies_at_the_name_limit.append(shared_store_copy)
             continue
         rule = hasher.identical_or_rule(shared_store_copy)
         if rule is None and not plan_only:
@@ -156,11 +179,15 @@ def relink_shared_store_copies(shared_store_root, lane_stores_root, lane_names, 
         names_added_by_lane_identity[lane_name.identity] += 1
         relinked_names.append(shared_store_copy.shared_name)
         relinked_bytes_by_lane[lane_name.relative.split('/', 1)[0]] += lane_name.identity[SIZE_POSITION]
+    names_linked_within_the_shared_store = link_shared_copies_among_themselves(copies_at_the_name_limit, hasher, lane_stores_root, plan_only,
+                                                                               skipped_file_count_by_rule)
+    relinked_names.extend(names_linked_within_the_shared_store)
     freed_file_names = first_names_of_files_without_a_name_left(relinked_names)
     return {'planOnly': plan_only, 'lanes': lane_names, 'pairedNames': paired.paired_names,
             'namesAlreadyOneFile': paired.names_already_one_file, 'filesHashed': hasher.files_hashed,
             'filesSkippedByRule': dict(sorted(skipped_file_count_by_rule.items())), 'relinkedNames': len(relinked_names),
             'relinkedBytesByLane': dict(sorted(relinked_bytes_by_lane.items())),
+            'namesLinkedWithinTheSharedStore': len(names_linked_within_the_shared_store),
             'freedBytes': sum(candidate.identity[SIZE_POSITION] for candidate in freed_file_names),
             'freedBytesByFileType': shared_bytes_by(file_type_of, freed_file_names)}
 
