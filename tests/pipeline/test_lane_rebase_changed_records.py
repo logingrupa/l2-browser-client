@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 import sys
 import tempfile
@@ -76,6 +77,35 @@ class LaneRebaseChangedRecordsTests(unittest.TestCase):
             write_lane_catalog(self.project, 'actors', full_verify=True)
         self.assertEqual(snapshot_tree(self.project), snapshot)
         self.assertEqual(write_lane_catalog(self.project, 'actors')['skippedRecordsBySlice'], {'models': 2})
+
+    def write_shared_models(self, models):
+        shared_catalog_path = self.project / 'public' / 'l2' / 'catalog.json'
+        shared_catalog_path.write_bytes(json_bytes(dict(json.loads(shared_catalog_path.read_bytes()), models=models)))
+
+    def write_lane_models(self, models):
+        catalog, before = read_store_catalog(self.actors_store)
+        write_store(self.actors_store, {}, before, json_bytes(dict(catalog, models=models)))
+
+    def test_a_lane_copy_of_a_record_public_l2_has_since_replaced_is_refused_before_the_rebase_writes(self):
+        self.write_shared_models([MODEL_VERSION_ONE_RECORD, MODEL_VERSION_TWO_RECORD])
+        write_lane_catalog(self.project, 'actors')
+        self.write_shared_models([RESEALED_MODEL_VERSION_ONE_RECORD, MODEL_VERSION_TWO_RECORD])
+        snapshot = snapshot_tree(self.project)
+        with self.assertRaisesRegex(VerifiedLaneRecordsError, f'^lane actors catalog models record {MODEL_VERSION_ONE_RECORD["id"]} was written on '
+                                                              'the public/l2 record [0-9a-f]{64}, but public/l2 now holds [0-9a-f]{64}; '):
+            write_lane_catalog(self.project, 'actors')
+        self.assertEqual(snapshot_tree(self.project), snapshot)
+
+    def test_a_lane_change_on_an_unchanged_base_rebases_and_a_restaged_one_rebases_again(self):
+        self.write_shared_models([MODEL_VERSION_ONE_RECORD, MODEL_VERSION_TWO_RECORD])
+        write_lane_catalog(self.project, 'actors')
+        self.write_lane_models([RESEALED_MODEL_VERSION_ONE_RECORD, MODEL_VERSION_TWO_RECORD])
+        self.assertEqual(write_lane_catalog(self.project, 'actors')['replacedRecordsBySlice'], {'models': 1})
+        self.write_shared_models([RESEALED_MODEL_VERSION_ONE_RECORD, MODEL_VERSION_TWO_RECORD])
+        self.assertEqual(write_lane_catalog(self.project, 'actors')['skippedRecordsBySlice'], {'models': 2})
+        self.write_shared_models([MODEL_VERSION_ONE_RECORD, MODEL_VERSION_TWO_RECORD])
+        with self.assertRaisesRegex(VerifiedLaneRecordsError, 'a restage would carry the older lane record back over it'):
+            write_lane_catalog(self.project, 'actors')
 
     def test_a_malformed_verified_records_file_is_refused(self):
         write_lane_catalog(self.project, 'actors')

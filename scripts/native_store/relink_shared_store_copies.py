@@ -163,10 +163,17 @@ def link_shared_copies_among_themselves(copies_at_the_name_limit, hasher, lane_s
             copy_by_shared_identity[shared_store_copy.shared_name.identity] = shared_store_copy
         else:
             skipped_file_count_by_rule[shared_rule] += 1
-    linked_names, names_left_apart = [], len(copy_by_shared_identity)
+    linked_names, names_left_apart, names_planned_by_kept_file = [], len(copy_by_shared_identity), Counter()
     for planned_link in planned_links([shared_store_copy.shared_name for shared_store_copy in copy_by_shared_identity.values()], sha256_by_identity):
         lane_name = copy_by_shared_identity[planned_link.duplicate.identity].lane_name
-        rule = None if plan_only else replace_shared_name(planned_link, temporary_links_folder(lane_folder_of(lane_stores_root, lane_name)))
+        names_of_kept_file = os.stat(planned_link.kept.path).st_nlink + names_planned_by_kept_file[planned_link.kept.identity]
+        if names_of_kept_file >= MAXIMUM_NAMES_PER_SHARED_FILE:
+            rule = AT_THE_NAME_LIMIT_RULE
+        elif plan_only:
+            rule = None
+            names_planned_by_kept_file[planned_link.kept.identity] += 1
+        else:
+            rule = replace_shared_name(planned_link, temporary_links_folder(lane_folder_of(lane_stores_root, lane_name)))
         names_left_apart -= 1
         if rule is None:
             linked_names.append(planned_link.duplicate)

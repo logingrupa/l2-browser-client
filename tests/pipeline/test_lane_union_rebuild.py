@@ -160,7 +160,12 @@ class LaneUnionRebuildTests(unittest.TestCase):
         self.assertEqual(len(self.integration_models()), 3)
         self.assertTrue((self.integration_store / GAPPED_CHARACTER_ARCHIVE).is_file())
         input_lane_snapshots = [snapshot_tree(self.world_store), snapshot_tree(self.actors_store)]
-        rebuilt = write_lane_catalog(self.project, 'integration', UNION_LANE_NAMES)
+        snapshot = snapshot_tree(self.project)
+        with self.assertRaisesRegex(LaneCatalogError, f'retires store files {GAPPED_CHARACTER_ARCHIVE}; a retirement that removes store files '
+                                                      'runs only under --full-verify'):
+            write_lane_catalog(self.project, 'integration', UNION_LANE_NAMES)
+        self.assertEqual(snapshot_tree(self.project), snapshot)
+        rebuilt = write_lane_catalog(self.project, 'integration', UNION_LANE_NAMES, full_verify=True)
         self.assertEqual(self.integration_models(), [MODEL_VERSION_TWO_RECORD, MODEL_VERSION_ONE_RECORD])
         self.assertEqual(rebuilt['retiredRecords'], [{'slice': 'models', 'id': GAPPED_CHARACTER_RECORD['id'], 'unitKey': GAPPED_CHARACTER_KEY,
                                                       'lane': 'actors', 'step': CHARACTER_MODEL_STEP, 'status': 'gap',
@@ -224,7 +229,7 @@ class LaneUnionRebuildTests(unittest.TestCase):
         verify_pinned_store_files = lane_catalog_module.verify_pinned_store_files
 
         def record_the_verified_records(store_root, catalog, worker_count):
-            verified_record_ids.extend(record['id'] for records in catalog.values() for record in records)
+            verified_record_ids.extend(record['id'] for records in catalog.values() if isinstance(records, list) for record in records)
             return verify_pinned_store_files(store_root, catalog, worker_count)
 
         with patch.object(lane_catalog_module, 'verify_pinned_store_files', record_the_verified_records):
@@ -244,6 +249,33 @@ class LaneUnionRebuildTests(unittest.TestCase):
         self.assertEqual((full_summary['filesWritten'], full_summary['fullVerify'], fully_verified_record_ids),
                          (0, True, sorted([MODEL_VERSION_ONE_RECORD['id'], MODEL_VERSION_TWO_RECORD['id']])))
         self.assertEqual(snapshot_tree(self.project), snapshot)
+
+    def test_a_shared_archive_retirement_whose_input_lane_lost_a_pinned_file_is_refused_and_keeps_the_target_file(self):
+        self.union_a_character_sharing_an_archive_then_drop_it_from_the_actors_lane(
+            character_gap_row(CHARACTER_MODEL_STEP, 'gap', CHARACTER_REFUSAL_REASON))
+        (self.actors_store / MODEL_VERSION_ONE_ARCHIVE).unlink()
+        snapshot = snapshot_tree(self.project)
+        with self.assertRaisesRegex(LaneCatalogError, f'retires store files {MODEL_VERSION_ONE_ARCHIVE}; '):
+            write_lane_catalog(self.project, 'integration', UNION_LANE_NAMES)
+        with self.assertRaisesRegex(CatalogWriteError, f'^pinned store file is missing from .*: {MODEL_VERSION_ONE_ARCHIVE}$'):
+            write_lane_catalog(self.project, 'integration', UNION_LANE_NAMES, full_verify=True)
+        self.assertEqual(snapshot_tree(self.project), snapshot)
+        self.assertEqual((self.integration_store / MODEL_VERSION_ONE_ARCHIVE).read_bytes(), MODEL_VERSION_ONE_BYTES)
+
+    def test_a_corrupt_input_lane_file_the_target_lacks_is_verified_against_its_pin_and_refused(self):
+        (self.integration_store / MODEL_VERSION_ONE_ARCHIVE).unlink()
+        (self.actors_store / MODEL_VERSION_ONE_ARCHIVE).write_bytes(MODEL_VERSION_ONE_BYTES[:-1] + bytes([MODEL_VERSION_ONE_BYTES[-1] ^ 1]))
+        snapshot = snapshot_tree(self.project)
+        with self.assertRaisesRegex(CatalogWriteError, f'pinned store file SHA-256 differs from its pin .*: {MODEL_VERSION_ONE_ARCHIVE}$'):
+            write_lane_catalog(self.project, 'integration', UNION_LANE_NAMES)
+        self.assertEqual(snapshot_tree(self.project), snapshot)
+
+    def test_an_input_lane_file_the_target_lacks_verifies_that_whole_lane_before_it_is_copied(self):
+        (self.integration_store / MODEL_VERSION_ONE_ARCHIVE).unlink()
+        summary, verified_record_ids = self.union_verifying_records()
+        self.assertEqual((summary['fullyVerifiedUnionLanes'], verified_record_ids, summary['filesWritten']),
+                         (['actors'], [MODEL_VERSION_ONE_RECORD['id']], 1))
+        self.assertEqual((self.integration_store / MODEL_VERSION_ONE_ARCHIVE).read_bytes(), MODEL_VERSION_ONE_BYTES)
 
     def test_a_union_verifies_only_the_records_it_adds_or_replaces(self):
         self.replace_lane_catalog(self.actors_store, models=[RESEALED_MODEL_VERSION_ONE_RECORD, GAPPED_CHARACTER_RECORD])

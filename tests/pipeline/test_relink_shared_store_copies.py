@@ -96,8 +96,11 @@ class SharedStoreCopyRelinkingTests(unittest.TestCase):
     def test_shared_copies_whose_lane_file_holds_the_most_names_become_names_of_one_shared_file(self):
         relatives = [f'combat-audio/{index}{"b" * 63}/audio/hit.wav' for index in range(3)]
         lane_files = [self.write_lane_store_file('actors', relative, ARCHIVE) for relative in relatives]
+        for lane_file in lane_files:
+            for extra_name_index in range(2):
+                os.link(lane_file, lane_file.with_name(f'extra-{extra_name_index}.wav'))
         shared_files = [self.write_shared_store_file(relative, ARCHIVE) for relative in relatives]
-        with patch.object(relinking_command, 'MAXIMUM_NAMES_PER_SHARED_FILE', 1):
+        with patch.object(relinking_command, 'MAXIMUM_NAMES_PER_SHARED_FILE', 3):
             plan = self.relink(plan_only=True)
             self.assertEqual([link_count(path) for path in shared_files], [1, 1, 1])
             report = self.relink()
@@ -107,6 +110,31 @@ class SharedStoreCopyRelinkingTests(unittest.TestCase):
         self.assertEqual(({file_number(path) for path in shared_files} & {file_number(path) for path in lane_files}, len({file_number(path) for path in shared_files})),
                          (set(), 1))
         self.assertEqual({path.read_bytes() for path in shared_files}, {ARCHIVE})
+
+    def test_the_second_pass_counts_the_names_the_kept_file_holds_now_and_never_passes_the_limit(self):
+        relatives = [f'combat-audio/{index}{"c" * 63}/audio/hit.wav' for index in range(3)]
+        for relative in relatives:
+            lane_file = self.write_lane_store_file('actors', relative, ARCHIVE)
+            for extra_name_index in range(2):
+                os.link(lane_file, lane_file.with_name(f'extra-{extra_name_index}.wav'))
+        shared_files = [self.write_shared_store_file(relative, ARCHIVE) for relative in relatives]
+        replace_name_by_hard_link = relinking_command.replace_name_by_hard_link
+        later_names = []
+
+        def link_after_a_later_name_joins_the_kept_file(planned_link, temporary_links_folder):
+            if not later_names:
+                later_names.append(write_file(self.project / 'later' / 'name.wav', b''))
+                later_names[0].unlink()
+                os.link(planned_link.kept.path, later_names[0])
+            return replace_name_by_hard_link(planned_link, temporary_links_folder)
+
+        with (patch.object(relinking_command, 'MAXIMUM_NAMES_PER_SHARED_FILE', 3),
+              patch.object(relinking_command, 'replace_name_by_hard_link', link_after_a_later_name_joins_the_kept_file)):
+            plan = self.relink(plan_only=True)
+            report = self.relink()
+        self.assertEqual((plan['namesLinkedWithinTheSharedStore'], report['namesLinkedWithinTheSharedStore']), (2, 1))
+        self.assertEqual(report['filesSkippedByRule'], {'at-the-name-limit': 2})
+        self.assertLessEqual(max(link_count(path) for path in shared_files), 3)
 
     def test_a_shared_copy_open_in_another_process_is_skipped_and_kept(self):
         self.write_lane_store_file('actors', ARCHIVE_RELATIVE, ARCHIVE)

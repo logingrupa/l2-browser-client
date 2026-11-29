@@ -442,7 +442,8 @@ class LaneCatalogWriterTests(unittest.TestCase):
         exit_code, output, errors = self.run_main(['--lane', 'integration', '--union', 'world', '--union', 'actors'])
         self.assertEqual((exit_code, errors), (0, ''))
         summary = json.loads(output)
-        self.assertEqual(sorted(summary), ['addedRecordsBySlice', 'catalogSha256', 'filesWritten', 'fullVerify', 'lane', 'laneStoreRoot',
+        self.assertEqual(sorted(summary), ['addedRecordsBySlice', 'catalogSha256', 'filesWritten', 'fullVerify', 'fullyVerifiedUnionLanes', 'lane',
+                                           'laneStoreRoot',
                                            'recordsBySlice', 'replacedRecordsBySlice', 'retiredRecords', 'skippedRecordsBySlice',
                                            'sourceCatalogSha256'])
         self.assertEqual((summary['lane'], summary['filesWritten'], summary['retiredRecords'], summary['fullVerify']), ('integration', 4, [], False))
