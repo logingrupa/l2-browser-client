@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 import contextlib
 import json
 import os
@@ -31,6 +32,7 @@ ON_ANOTHER_VOLUME_RULE = 'on-another-volume'
 DIFFERS_IN_SIZE_RULE = 'differs-in-size'
 DIFFERS_IN_BYTES_RULE = 'differs-in-bytes'
 AT_THE_NAME_LIMIT_RULE = 'at-the-name-limit'
+FILE_HASHING_THREAD_COUNT = 12
 
 
 class SharedStoreCopy(NamedTuple):
@@ -106,25 +108,23 @@ def lane_folder_of(lane_stores_root, candidate):
 
 
 class CopyHasher:
-    def __init__(self, lane_stores_root, lane_names):
-        self.sha256_by_identity = {identity: sha256 for lane_folder_name in lane_names
-                                   for identity, sha256 in read_examined_file_record(Path(lane_stores_root) / lane_folder_name).items()}
-        self.files_hashed = 0
-
-    def sha256_or_rule(self, candidate):
-        if candidate.identity in self.sha256_by_identity:
-            return FileHashOutcome(self.sha256_by_identity[candidate.identity], None)
-        outcome = sha256_of_file_with_identity(candidate.path, candidate.identity)
-        if outcome.skip_rule is None:
-            self.files_hashed += 1
-            self.sha256_by_identity[candidate.identity] = outcome.sha256
-        return outcome
+    def __init__(self, lane_stores_root, lane_names, shared_store_copies):
+        recorded_sha256_by_identity = {identity: sha256 for lane_folder_name in lane_names
+                                       for identity, sha256 in read_examined_file_record(Path(lane_stores_root) / lane_folder_name).items()}
+        unrecorded_name_by_identity = {name.identity: name for shared_store_copy in shared_store_copies for name in shared_store_copy
+                                       if name.identity not in recorded_sha256_by_identity}
+        with ThreadPoolExecutor(max_workers=FILE_HASHING_THREAD_COUNT) as hashing_threads:
+            hashed_outcomes = list(hashing_threads.map(lambda name: sha256_of_file_with_identity(name.path, name.identity),
+                                                       unrecorded_name_by_identity.values()))
+        self.files_hashed = sum(1 for outcome in hashed_outcomes if outcome.skip_rule is None)
+        self.outcome_by_identity = {identity: FileHashOutcome(sha256, None) for identity, sha256 in recorded_sha256_by_identity.items()}
+        self.outcome_by_identity.update(zip(unrecorded_name_by_identity, hashed_outcomes))
 
     def identical_or_rule(self, shared_store_copy):
-        lane_sha256, lane_rule = self.sha256_or_rule(shared_store_copy.lane_name)
+        lane_sha256, lane_rule = self.outcome_by_identity[shared_store_copy.lane_name.identity]
         if lane_rule is not None:
             return lane_rule
-        shared_sha256, shared_rule = self.sha256_or_rule(shared_store_copy.shared_name)
+        shared_sha256, shared_rule = self.outcome_by_identity[shared_store_copy.shared_name.identity]
         if shared_rule is not None:
             return shared_rule
         return None if shared_sha256 == lane_sha256 else DIFFERS_IN_BYTES_RULE
@@ -138,7 +138,7 @@ def relink_shared_store_copies(shared_store_root, lane_stores_root, lane_names, 
         refuse_reparse_points(lane_stores_root / lane_folder_name)
     paired = paired_shared_store_copies(shared_root, lane_stores_root, lane_names)
     skipped_file_count_by_rule = Counter(paired.skipped_file_count_by_rule)
-    hasher = CopyHasher(lane_stores_root, lane_names)
+    hasher = CopyHasher(lane_stores_root, lane_names, paired.copies)
     names_added_by_lane_identity = Counter()
     relinked_names, relinked_bytes_by_lane = [], Counter()
     for shared_store_copy in paired.copies:
