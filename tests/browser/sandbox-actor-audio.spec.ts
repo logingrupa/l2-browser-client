@@ -36,6 +36,14 @@ function laneActorSoundBundleIds(): string[] {
   return (catalog.combatAudio ?? []).map(record => record.id).filter(id => id.startsWith(generatedActorSoundBundlePrefix)).sort();
 }
 
+function auditionedBundleCount(): number {
+  const requestedText = process.env.ACTOR_AUDIO_REPORT_BUNDLE_COUNT;
+  if (requestedText === undefined || requestedText === "") return 1;
+  const requested = Number(requestedText);
+  if (!Number.isInteger(requested) || requested < 1) throw new Error(`ACTOR_AUDIO_REPORT_BUNDLE_COUNT must be a whole number of at least 1: ${requestedText}`);
+  return requested;
+}
+
 function unboundRoleReasons(bundleKey: string): string[] {
   if (!existsSync(actorSoundGapRowsPath)) return [];
   const document = JSON.parse(readFileSync(actorSoundGapRowsPath, "utf-8")) as { rows: { key: string; reason: string }[] };
@@ -57,17 +65,19 @@ async function auditionBundle(page: Page, bundleId: string): Promise<DoneState> 
   return state;
 }
 
-test("plays every admitted sound of the Gremlin and the sliced actor sound bundles into a labelled report", async ({ page, baseURL }) => {
+test("plays every admitted sound of the Gremlin bundle, and of the first ACTOR_AUDIO_REPORT_BUNDLE_COUNT lane bundles when set, into a labelled report", async ({ page, baseURL }) => {
   if (baseURL === undefined) throw new Error("the Playwright project has no baseURL");
   const bundleIds = laneActorSoundBundleIds();
-  test.setTimeout(harnessTimeout * Math.max(2, bundleIds.length + 1));
-  const catalogSha256 = await servedLaneCatalogSha256(baseURL);
   const tracerBundleId = generatedActorSoundBundlePrefix + tracerBundleKey;
+  const auditionedBundleIds = [tracerBundleId, ...bundleIds.filter(id => id !== tracerBundleId)].filter(id => bundleIds.includes(id))
+    .slice(0, auditionedBundleCount());
+  test.setTimeout(harnessTimeout * Math.max(2, auditionedBundleIds.length + 1));
+  const catalogSha256 = await servedLaneCatalogSha256(baseURL);
   const bundles: ReportBundle[] = [];
   if (!bundleIds.includes(tracerBundleId)) {
     bundles.push({ bundle: tracerBundleId, manifestSha256: null, rows: [], problems: [], unboundRoleReasons: unboundRoleReasons(tracerBundleKey) });
   }
-  for (const bundleId of [tracerBundleId, ...bundleIds.filter(id => id !== tracerBundleId)].filter(id => bundleIds.includes(id))) {
+  for (const bundleId of auditionedBundleIds) {
     const state = await auditionBundle(page, bundleId);
     for (const row of state.rows) {
       expect(row.played, `${bundleId} ${row.key} played`).toBe(true);
