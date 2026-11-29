@@ -43,6 +43,8 @@ import { actorClipListingEvents, wireSpawnedActorSounds } from "./spawnedActorSo
 import { createSandboxRuntimeActions } from "./sandboxRuntimeActions";
 import { mountSandboxWindowLayer } from "./mountSandboxWindowLayer";
 import { readNativeTableNameIndex } from "../ui/nativeTables/readNativeTableNameIndex";
+import { fetchServedNativeTable } from "../assets/native/fetchServedNativeTable";
+import { createSkillgrpHitTimeOfCast } from "../assets/native/skillgrpHitTimes";
 import { selectedNativeTileIdentity } from "../scene/world/selectedNativeTile";
 import { buildNativeCatalogIndexOrUnavailable } from "./buildNativeCatalogIndexOrUnavailable";
 import { nativeWorldLocationTitles } from "./nativeWorldLocationTitles";
@@ -173,7 +175,8 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
         collision: collisionCylinderOf(playerProfile),
         moveTypes: { walk: committedMovementRules.pawn.walkMoveType, run: committedMovementRules.pawn.runMoveType },
         spawnCollision: sandboxSpawnCollision({ catalogIndex, npcProfiles: catalog.npcProfiles, playerProfiles: playerChoices,
-          cylinderByAppearanceId: new Map([["native-musveren", collisionCylinderOf(musveren)]]) }) });
+          cylinderByAppearanceId: new Map([["native-musveren", collisionCylinderOf(musveren)]]) }),
+        skillHitTime: createSkillgrpHitTimeOfCast(fetchServedNativeTable, signal) });
     boundaryReleases.push(() => adapter.dispose());
     const movementLifetime = new AbortController();
     boundaryReleases.push(() => movementLifetime.abort());

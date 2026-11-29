@@ -95,7 +95,7 @@ describe("skill cast presentation", () => {
       anchors: entityId => anchors.get(entityId) ?? null, signal: new AbortController().signal,
     });
     releases.push(() => presentation.dispose());
-    const inspection = await presentation.present({ type: "skill-cast", casterId: "local-player", skillId: 7, level: 2, targetId: "npc-1" });
+    const inspection = await presentation.present({ type: "skill-cast", casterId: "local-player", skillId: 7, level: 2, hitTimeMilliseconds: 1080, targetId: "npc-1" });
     expect(inspection).toMatchObject({ key: "skill:7:2", catalogStatus: "converted", reason: null, emitterActors: 1, notDrawn: [],
       placements: [{ actorObject, side: "caster", sourceStage: "CastingActions", unappliedFields: ["AttachOn", "bRelativeToCylinder"] }] });
     const playbackRoot = anchors.get("local-player")!.getChildren()[0];
@@ -115,9 +115,9 @@ describe("skill cast presentation", () => {
     }));
     for (const presentation of presentations) releases.push(() => presentation.dispose());
     resourceCachesPassedToBundleLoads.length = 0;
-    await presentations[0]!.present({ type: "skill-cast", casterId: "local-player", skillId: 7, level: 2 });
-    await presentations[0]!.present({ type: "skill-cast", casterId: "npc-1", skillId: 7, level: 2 });
-    await presentations[1]!.present({ type: "skill-cast", casterId: "local-player", skillId: 7, level: 2 });
+    await presentations[0]!.present({ type: "skill-cast", casterId: "local-player", skillId: 7, level: 2, hitTimeMilliseconds: 1080 });
+    await presentations[0]!.present({ type: "skill-cast", casterId: "npc-1", skillId: 7, level: 2, hitTimeMilliseconds: 1080 });
+    await presentations[1]!.present({ type: "skill-cast", casterId: "local-player", skillId: 7, level: 2, hitTimeMilliseconds: 1080 });
     const [first, second, other] = resourceCachesPassedToBundleLoads;
     expect(first).toBeDefined();
     expect(second).toBe(first);
@@ -131,7 +131,7 @@ describe("skill cast presentation", () => {
       anchors: entityId => anchors.get(entityId) ?? null, signal: new AbortController().signal,
     });
     releases.push(() => presentation.dispose());
-    const inspection = await presentation.present({ type: "skill-cast", casterId: "local-player", skillId: 8, level: 1 });
+    const inspection = await presentation.present({ type: "skill-cast", casterId: "local-player", skillId: 8, level: 1, hitTimeMilliseconds: 1080 });
     expect(inspection).toMatchObject({ key: "skill:8:1", catalogStatus: "not-in-catalog", reason: "not in catalog", emitterActors: 0, placements: [], notDrawn: [] });
     expect(anchors.get("local-player")!.getChildren()).toEqual([]);
   });
@@ -145,7 +145,7 @@ describe("skill cast presentation", () => {
       anchors: entityId => anchors.get(entityId) ?? null, signal: new AbortController().signal,
     });
     releases.push(() => presentation.dispose());
-    const inspection = await presentation.present({ type: "skill-cast", casterId: "local-player", skillId: 9, level: 1 });
+    const inspection = await presentation.present({ type: "skill-cast", casterId: "local-player", skillId: 9, level: 1, hitTimeMilliseconds: 1080 });
     expect(inspection).toMatchObject({ emitterActors: 0, placements: [],
       notDrawn: [{ object: spriteFixture.components[0]!.object, reason: "skill-effect-placement-unresolved" }] });
     expect(anchors.get("local-player")!.getChildren()).toEqual([]);
@@ -162,7 +162,7 @@ describe("skill cast presentation", () => {
       anchors: entityId => anchors.get(entityId) ?? null, signal: new AbortController().signal,
     });
     releases.push(() => presentation.dispose());
-    const inspection = await presentation.present({ type: "skill-cast", casterId: "local-player", skillId: 10, level: 1 });
+    const inspection = await presentation.present({ type: "skill-cast", casterId: "local-player", skillId: 10, level: 1, hitTimeMilliseconds: 1080 });
     expect(inspection).toMatchObject({ emitterActors: 0, placements: [{ actorObject, side: "target", sourceStage: "ShotActions" }],
       notDrawn: [{ object: actorObject, reason: "skill-effect-anchor-unavailable:target" }] });
   });
@@ -177,12 +177,12 @@ describe("skill cast presentation", () => {
       anchors: entityId => anchors.get(entityId) ?? null, signal: new AbortController().signal,
     });
     releases.push(() => presentation.dispose());
-    const inspection = await presentation.present({ type: "skill-cast", casterId: "local-player", skillId: 12, level: 1 });
+    const inspection = await presentation.present({ type: "skill-cast", casterId: "local-player", skillId: 12, level: 1, hitTimeMilliseconds: 1080 });
     expect(inspection).toMatchObject({ emitterActors: 1, namedGaps: [beamGapReason], featureGaps: [
       `${spriteFixture.components[0]!.object} emitter-feature-unported:BlendBetweenSubdivisions`,
       `${spriteFixture.components[0]!.object} emitter-feature-unported:UseDirectionAs`,
     ] });
-    const absent = await presentation.present({ type: "skill-cast", casterId: "local-player", skillId: 13, level: 1 });
+    const absent = await presentation.present({ type: "skill-cast", casterId: "local-player", skillId: 13, level: 1, hitTimeMilliseconds: 1080 });
     expect(absent).toMatchObject({ catalogStatus: "not-in-catalog", namedGaps: [] });
   });
 
@@ -195,7 +195,7 @@ describe("skill cast presentation", () => {
       anchors: entityId => anchors.get(entityId) ?? null, signal: new AbortController().signal,
     });
     releases.push(() => presentation.dispose());
-    const cast = { type: "skill-cast", casterId: "local-player", skillId: 11, level: 1 } as const;
+    const cast = { type: "skill-cast", casterId: "local-player", skillId: 11, level: 1, hitTimeMilliseconds: 1080 } as const;
     await presentation.present(cast);
     const first = anchors.get("local-player")!.getChildren()[0];
     await presentation.present(cast);

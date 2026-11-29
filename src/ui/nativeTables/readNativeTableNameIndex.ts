@@ -1,7 +1,5 @@
-import { readTableCatalogRecord, tableIdPattern, type NativeTableCatalogRecord } from "../../assets/native/nativeCatalogRecords";
-import { tableCatalogKey } from "../../assets/native/nativeCatalogIndex";
-import { readNativeCatalog } from "../../assets/native/readNativeCatalog";
-import { fetchVerifiedNativeResource } from "../../assets/native/fetchVerifiedNativeResource";
+import { tableIdPattern, type NativeTableCatalogRecord } from "../../assets/native/nativeCatalogRecords";
+import { fetchServedNativeTable } from "../../assets/native/fetchServedNativeTable";
 
 export interface NativeTableNameEntry {
   readonly identifiers: readonly number[];
@@ -80,13 +78,10 @@ function parseNameIndexManifest(input: unknown, tableId: string, record: NativeT
 }
 
 async function fetchNativeTableNameIndex(tableId: string, signal: AbortSignal): Promise<NativeTableNameIndexRead> {
-  const recordId = nameIndexRecordId(tableId), key = tableCatalogKey(recordId);
-  const catalog = await readNativeCatalog(signal);
-  const record = catalog.tables.map(readTableCatalogRecord).find(tableRecord => tableRecord.table === recordId);
-  if (record === undefined) return { status: "not-in-catalog", key, reason: `${recordId} has no tables record in the served catalog` };
-  const bytes = await fetchVerifiedNativeResource(record.manifest, record.manifestSha256, signal, record.manifestBytes);
+  const table = await fetchServedNativeTable(nameIndexRecordId(tableId), signal);
+  if (table.status === "not-in-catalog") return table;
+  const { record, bytes, key } = table;
   const { identifierFields, entries } = parseNameIndexManifest(decodeNameIndexJson(bytes, record.manifest), tableId, record);
-  signal.throwIfAborted();
   return { status: "converted", key, manifest: record.manifest, identifierFields, entries };
 }
 

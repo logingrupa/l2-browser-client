@@ -213,7 +213,7 @@ describe("world movement wiring", () => {
     expect(() => emit({ type: "stop", entityId: "nobody", position: { x: 0, y: 0, z: 0 }, heading: 0 })).not.toThrow();
     expect(() => emit({ type: "move", entityId: "remote", origin: { x: Number.NaN, y: 0, z: 0 }, destination: { x: 0, y: 0, z: 0 }, moveType: 1,
       speeds: { walk: 80, run: 115 }, collision: { radius: 9, height: 23 } })).not.toThrow();
-    emit({ type: "skill-cast", casterId: "remote", skillId: 3, level: 1 });
+    emit({ type: "skill-cast", casterId: "remote", skillId: 3, level: 1, hitTimeMilliseconds: 1080 });
     expect(movement.inspection()).toMatchObject({ rejectedRecordCount: 2, lastRejectedRecord: expect.stringContaining("remote move origin") });
     expect(movement.inspection().presenter.pawns).toEqual([]);
   });

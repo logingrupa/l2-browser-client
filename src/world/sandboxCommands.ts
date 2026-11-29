@@ -117,8 +117,12 @@ export function entityWithRequestedClip(entities: ReadonlyMap<string, WorldEntit
   return { ...entity, requestedClip };
 }
 
-export function skillCastEvent(entities: ReadonlyMap<string, WorldEntity>, command: CastSkillCommand): WorldEvent | null {
-  if (!isLineageIdentifier(command.skillId) || !Number.isSafeInteger(command.level) || command.level < 1) return null;
+export function isCastableSkillCommand(command: CastSkillCommand): boolean {
+  return isLineageIdentifier(command.skillId) && Number.isSafeInteger(command.level) && command.level >= 1;
+}
+
+export function skillCastEvent(entities: ReadonlyMap<string, WorldEntity>, command: CastSkillCommand, hitTimeMilliseconds: number): WorldEvent | null {
+  if (!isCastableSkillCommand(command)) return null;
   const caster = entities.get("local-player");
   if (!caster || caster.health <= 0) return null;
   if (command.targetId !== undefined) {
@@ -130,6 +134,7 @@ export function skillCastEvent(entities: ReadonlyMap<string, WorldEntity>, comma
     casterId: caster.id,
     skillId: command.skillId,
     level: command.level,
+    hitTimeMilliseconds,
     ...(command.targetId === undefined ? {} : { targetId: command.targetId }),
   };
 }
