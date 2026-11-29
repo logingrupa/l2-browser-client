@@ -25,6 +25,7 @@ from native_store import merge_lane_store as merge_lane_store_module
 from native_store.merge_lane_store import LaneStoreMergeRefusedError, merge_lane_store
 from native_store.pinned_store_verification import PINNED_STORE_VERIFICATION_WORKER_COUNT, verify_pinned_store_files
 from native_store.store_file_copy import copy_store_files
+from native_store.interprocess_lock import LOCK_FILE_SUFFIX
 from native_store.unit_ledger import BATCH_MINIMUM_FREE_BYTES
 from support.second_volume_simulation import simulate_a_second_volume
 
@@ -56,7 +57,7 @@ LANE_SCRATCH_FILES = ('.work/x.tmp', 'index/key.json', f'{MODEL_VERSION_TWO_SHA2
 
 def snapshot_tree(root):
     return {path.relative_to(root).as_posix(): (path.read_bytes(), path.stat().st_mtime_ns)
-            for path in sorted(root.rglob('*')) if path.is_file()}
+            for path in sorted(root.rglob('*')) if path.is_file() and path.suffix != LOCK_FILE_SUFFIX}
 
 
 def write_file(path, payload):

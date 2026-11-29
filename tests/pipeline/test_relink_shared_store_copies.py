@@ -136,6 +136,22 @@ class SharedStoreCopyRelinkingTests(unittest.TestCase):
         self.assertEqual(report['filesSkippedByRule'], {'at-the-name-limit': 2})
         self.assertLessEqual(max(link_count(path) for path in shared_files), 3)
 
+    def test_the_first_pass_counts_a_name_the_lane_file_gained_after_the_survey(self):
+        lane_file = self.write_lane_store_file('actors', ARCHIVE_RELATIVE, ARCHIVE)
+        shared_file = self.write_shared_store_file(ARCHIVE_RELATIVE, ARCHIVE)
+        copy_hasher = relinking_command.CopyHasher
+
+        def hash_then_link_another_name_to_the_lane_file(*arguments):
+            hasher = copy_hasher(*arguments)
+            os.link(lane_file, lane_file.with_name('linked-by-a-union.glb'))
+            return hasher
+
+        with (patch.object(relinking_command, 'MAXIMUM_NAMES_PER_SHARED_FILE', 2),
+              patch.object(relinking_command, 'CopyHasher', hash_then_link_another_name_to_the_lane_file)):
+            report = self.relink()
+        self.assertEqual((report['relinkedNames'], report['filesSkippedByRule'], link_count(lane_file), link_count(shared_file)),
+                         (0, {'at-the-name-limit': 1}, 2, 1))
+
     def test_a_shared_copy_open_in_another_process_is_skipped_and_kept(self):
         self.write_lane_store_file('actors', ARCHIVE_RELATIVE, ARCHIVE)
         shared_file = self.write_shared_store_file(ARCHIVE_RELATIVE, ARCHIVE)

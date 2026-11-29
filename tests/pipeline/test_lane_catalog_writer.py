@@ -364,6 +364,8 @@ class LaneCatalogWriterTests(unittest.TestCase):
         models = json.loads((self.integration_store / 'catalog.json').read_bytes())['models']
         self.assertEqual(models, [MODEL_VERSION_TWO_RECORD, MODEL_VERSION_ONE_RECORD])
         data_ui_store = lane_store_root(self.project, 'data-ui')
+        write_store(data_ui_store, {}, None, json_bytes({'schemaVersion': 1, 'models': [],
+                                                         'sourceCatalogSha256': sha256_hex(GOLDEN_CATALOG_BYTES)}))
         differing = dict(MODEL_VERSION_TWO_RECORD, source={'object': 'SyntheticFixture.DifferentSource'})
         self.stage_model(data_ui_store, differing, MODEL_VERSION_TWO_ARCHIVE, MODEL_VERSION_TWO_BYTES,
                          extra_files=(('notes/data-ui-only.bin', b'data-ui lane file'),))

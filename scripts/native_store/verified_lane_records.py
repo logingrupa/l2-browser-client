@@ -39,8 +39,8 @@ def catalog_record_digests(catalog):
 
 def refused_verified_lane_records(record_path):
     return VerifiedLaneRecordsError(f'verified lane records are not a list of [slice, record id, lane record SHA-256, base record SHA-256 or '
-                                    f'{ABSENT_BASE_RECORD}] rows: {record_path}; delete it and the next lane catalog write verifies every '
-                                    'record again')
+                                    f'{ABSENT_BASE_RECORD}] rows: {record_path}; restore it from the lane\'s last catalog write, because '
+                                    'without it no lane record has a known public/l2 base')
 
 
 def is_verified_lane_record_row(row):
@@ -71,12 +71,19 @@ def write_verified_lane_records(project_root, lane_name, verified_record_by_key)
     replace_file(record_path, payload)
 
 
-def require_lane_records_built_on_the_current_base(lane_name, catalog, verified_record_by_key, base_digest_by_key):
+def require_lane_records_built_on_the_current_base(lane_name, catalog, verified_record_by_key, base_digest_by_key, lane_is_on_the_current_base):
     for record_key, lane_digest in catalog_record_digests(catalog).items():
-        verified_record = verified_record_by_key.get(record_key)
         base_digest = base_digest_by_key.get(record_key, ABSENT_BASE_RECORD)
-        if verified_record is not None and verified_record.base_record_digest != base_digest and lane_digest != base_digest:
-            slice_name, record_id = record_key
+        if lane_digest == base_digest:
+            continue
+        slice_name, record_id = record_key
+        verified_record = verified_record_by_key.get(record_key)
+        if verified_record is None:
+            if not lane_is_on_the_current_base and base_digest != ABSENT_BASE_RECORD:
+                raise VerifiedLaneRecordsError(f'lane {lane_name} catalog {slice_name} record {record_id} has no recorded public/l2 base and the '
+                                               f'lane was built on an earlier public/l2 catalog, while public/l2 now holds {base_digest} for it; '
+                                               'reconvert it on the current base or drop it; preserved')
+        elif verified_record.base_record_digest != base_digest:
             raise VerifiedLaneRecordsError(f'lane {lane_name} catalog {slice_name} record {record_id} was written on the public/l2 record '
                                            f'{verified_record.base_record_digest}, but public/l2 now holds {base_digest}; a restage would carry '
                                            'the older lane record back over it, so reconvert or drop it before the rebase; preserved')

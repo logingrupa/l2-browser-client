@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter
+import contextlib
 import json
 import os
 from pathlib import Path
@@ -17,11 +18,13 @@ from native_store.catalog_writer import (KNOWN_CATALOG_SLICES, empty_store_catal
                                          store_file_key, validate_catalog_record, write_store)
 from native_store.verified_file_writes import sha256_hex, sha256_of_file
 from native_store.gap_rows import read_gap_rows
+from native_store.interprocess_lock import InterprocessLockError, lane_batch_lock
 from native_store.lane_coverage_refresh import refresh_lane_coverage
 from native_store.merge_lane_store import main_checkout_root
 from native_store.pinned_store_verification import PINNED_STORE_VERIFICATION_WORKER_COUNT, verify_pinned_store_files
 from native_store.store_file_copy import add_store_file_source, copy_store_files, missing_store_file_sources
-from native_store.store_paths import (REPOSITORY_ROOT, confined_child_path, lane_store_root, read_lane_parts_by_name, refuse_reparse_points,
+from native_store.store_paths import (REPOSITORY_ROOT, confined_child_path, lane_store_root, lane_work_root, read_lane_parts_by_name,
+                                      refuse_reparse_points,
                                       require_lane_write_outside_real_lane_stores)
 from native_store.tile_manifest_collision_pin import TileCollisionPinError, require_tile_manifests_pin_collision
 from native_store.unit_ledger import run_at_below_normal_priority
@@ -267,6 +270,14 @@ def restage_command(project_root, lane_name, base_sha256):
 def write_lane_catalog(project_root, lane_name, union_lane_names=(), plan_only=False, full_verify=False):
     union_lane_names = list(union_lane_names)
     require_distinct_union_lanes(lane_name, union_lane_names)
+    with contextlib.ExitStack() as held_lane_locks:
+        if union_lane_names and not plan_only:
+            for locked_lane_name in (lane_name, *union_lane_names):
+                held_lane_locks.enter_context(lane_batch_lock(lane_work_root(project_root, locked_lane_name)))
+        return write_checked_lane_catalog(project_root, lane_name, union_lane_names, plan_only, full_verify)
+
+
+def write_checked_lane_catalog(project_root, lane_name, union_lane_names, plan_only, full_verify):
     store_root = lane_store_root(project_root, lane_name)
     if not plan_only:
         require_lane_write_outside_real_lane_stores(store_root)
@@ -275,13 +286,14 @@ def write_lane_catalog(project_root, lane_name, union_lane_names=(), plan_only=F
     if plan_only and before is None:
         raise LaneCatalogError(f'lane {lane_name} has no catalog: {store_root / "catalog.json"}')
     store_file_sources = {}
+    base_digest_by_key = catalog_record_digests(read_store_catalog(shared_store_root(project_root))[0])
     if union_lane_names:
         catalog, change_report = union_catalog_of_lanes(project_root, lane_name, union_lane_names, base_sha256, catalog, store_file_sources,
                                                         full_verify)
     else:
         verified_record_by_key = read_verified_lane_records(project_root, lane_name)
-        base_digest_by_key = catalog_record_digests(read_store_catalog(shared_store_root(project_root))[0])
-        require_lane_records_built_on_the_current_base(lane_name, catalog, verified_record_by_key, base_digest_by_key)
+        require_lane_records_built_on_the_current_base(lane_name, catalog, verified_record_by_key, base_digest_by_key,
+                                                       catalog.get('sourceCatalogSha256') == base_sha256)
         records_to_verify, change_report = rebase_records_to_verify(catalog, verified_record_by_key, full_verify)
         verify_pinned_store_files(store_root, records_to_verify, PINNED_STORE_VERIFICATION_WORKER_COUNT)
         require_lane_tile_manifests_pin_collision(f'lane {lane_name}', store_root, catalog)
@@ -300,7 +312,7 @@ def write_lane_catalog(project_root, lane_name, union_lane_names=(), plan_only=F
         remove_retired_store_files(store_root, change_report['retiredRecords'])
     else:
         files_written = write_store(store_root, {}, before, after)['filesWritten']
-        write_verified_lane_records(project_root, lane_name, rebased_lane_records(catalog, base_digest_by_key))
+    write_verified_lane_records(project_root, lane_name, rebased_lane_records(catalog, base_digest_by_key))
     refresh_lane_coverage(project_root, lane_name)
     return {**summary, 'filesWritten': files_written}
 
@@ -317,7 +329,7 @@ def main(argv=None):
         run_at_below_normal_priority()
         summary = write_lane_catalog(REPOSITORY_ROOT, arguments.lane, arguments.union, plan_only=arguments.plan,
                                      full_verify=arguments.full_verify)
-    except (ValueError, OSError) as error:
+    except (ValueError, OSError, InterprocessLockError) as error:
         print(str(error), file=sys.stderr)
         return 1
     print(summary['restageCommand'] if arguments.plan else json.dumps(summary, sort_keys=True))

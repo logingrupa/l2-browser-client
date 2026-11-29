@@ -15,7 +15,9 @@ from native_store.catalog_index_keys import character_model_record_id
 from native_store.catalog_writer import add_store_file, merge_catalog_slice, read_store_catalog, write_store
 from native_store.verified_file_writes import CatalogWriteError, sha256_hex
 from native_store.gap_rows import write_gap_rows
-from native_store.store_paths import lane_store_root
+from native_store.interprocess_lock import LaneInUseError, lane_sharing_lock
+from native_store.store_paths import lane_store_root, lane_work_root
+from native_store.verified_lane_records import ABSENT_BASE_RECORD, catalog_record_digest, read_verified_lane_records
 from native_store import write_lane_catalog as lane_catalog_module
 from native_store.write_lane_catalog import LaneCatalogError, write_lane_catalog
 from test_lane_catalog_writer import (GOLDEN_CATALOG_BYTES, MODEL_VERSION_ONE_ARCHIVE, MODEL_VERSION_ONE_BYTES, MODEL_VERSION_ONE_RECORD,
@@ -276,6 +278,22 @@ class LaneUnionRebuildTests(unittest.TestCase):
         self.assertEqual((summary['fullyVerifiedUnionLanes'], verified_record_ids, summary['filesWritten']),
                          (['actors'], [MODEL_VERSION_ONE_RECORD['id']], 1))
         self.assertEqual((self.integration_store / MODEL_VERSION_ONE_ARCHIVE).read_bytes(), MODEL_VERSION_ONE_BYTES)
+
+    def test_a_union_records_every_union_record_of_its_target_lane_with_its_public_l2_base(self):
+        shared_catalog = json.loads((self.project / 'public' / 'l2' / 'catalog.json').read_bytes())
+        shared_digest_by_id = {record['id']: catalog_record_digest(record) for record in shared_catalog['models']}
+        rows = read_verified_lane_records(self.project, 'integration')
+        self.assertEqual(sorted(rows), sorted(('models', record['id']) for record in self.integration_models()))
+        for (slice_name, record_id), verified_record in rows.items():
+            self.assertEqual(verified_record.base_record_digest, shared_digest_by_id.get(record_id, ABSENT_BASE_RECORD), record_id)
+
+    def test_a_union_is_refused_before_any_write_while_a_relink_holds_a_lane(self):
+        snapshot = snapshot_tree(self.project)
+        with lane_sharing_lock(lane_work_root(self.project, 'actors')):
+            with self.assertRaisesRegex(LaneInUseError, '^lane actors is in use by '):
+                write_lane_catalog(self.project, 'integration', UNION_LANE_NAMES)
+        self.assertEqual(snapshot_tree(self.project), snapshot)
+        self.assertEqual(write_lane_catalog(self.project, 'integration', UNION_LANE_NAMES)['filesWritten'], 0)
 
     def test_a_union_verifies_only_the_records_it_adds_or_replaces(self):
         self.replace_lane_catalog(self.actors_store, models=[RESEALED_MODEL_VERSION_ONE_RECORD, GAPPED_CHARACTER_RECORD])

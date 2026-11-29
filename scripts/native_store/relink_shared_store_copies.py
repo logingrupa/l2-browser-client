@@ -197,7 +197,8 @@ def relink_shared_store_copies(shared_store_root, lane_stores_root, lane_names, 
     relinked_names, relinked_bytes_by_lane, copies_at_the_name_limit = [], Counter(), []
     for shared_store_copy in paired.copies:
         lane_name = shared_store_copy.lane_name
-        if lane_name.link_count + names_added_by_lane_identity[lane_name.identity] >= MAXIMUM_NAMES_PER_SHARED_FILE:
+        names_planned_for_lane_file = names_added_by_lane_identity[lane_name.identity] if plan_only else 0
+        if os.stat(lane_name.path).st_nlink + names_planned_for_lane_file >= MAXIMUM_NAMES_PER_SHARED_FILE:
             copies_at_the_name_limit.append(shared_store_copy)
             continue
         rule = hasher.identical_or_rule(shared_store_copy)

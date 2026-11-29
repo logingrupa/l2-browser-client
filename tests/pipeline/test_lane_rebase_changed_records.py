@@ -13,7 +13,8 @@ from native_assets_lib.gltf import json_bytes
 from native_store.catalog_writer import add_store_file, merge_catalog_slice, read_store_catalog, write_store
 from native_store.store_paths import lane_store_root
 from native_store.verified_file_writes import CatalogWriteError
-from native_store.verified_lane_records import VerifiedLaneRecordsError, verified_lane_records_path
+from native_store.verified_lane_records import (VerifiedLaneRecordsError, catalog_record_digest, read_verified_lane_records,
+                                                verified_lane_records_path)
 from native_store import write_lane_catalog as lane_catalog_module
 from native_store.write_lane_catalog import write_lane_catalog
 from test_lane_catalog_writer import (GOLDEN_CATALOG_BYTES, MODEL_VERSION_ONE_ARCHIVE, MODEL_VERSION_ONE_BYTES, MODEL_VERSION_ONE_RECORD,
@@ -107,10 +108,31 @@ class LaneRebaseChangedRecordsTests(unittest.TestCase):
         with self.assertRaisesRegex(VerifiedLaneRecordsError, 'a restage would carry the older lane record back over it'):
             write_lane_catalog(self.project, 'actors')
 
+    def test_a_differing_record_without_a_recorded_base_on_a_moved_base_is_refused(self):
+        self.write_shared_models([MODEL_VERSION_ONE_RECORD, MODEL_VERSION_TWO_RECORD])
+        write_lane_catalog(self.project, 'actors')
+        self.write_shared_models([RESEALED_MODEL_VERSION_ONE_RECORD, MODEL_VERSION_TWO_RECORD])
+        verified_lane_records_path(self.project, 'actors').unlink()
+        snapshot = snapshot_tree(self.project)
+        with self.assertRaisesRegex(VerifiedLaneRecordsError, f'^lane actors catalog models record {MODEL_VERSION_ONE_RECORD["id"]} has no recorded '
+                                                              'public/l2 base and the lane was built on an earlier public/l2 catalog'):
+            write_lane_catalog(self.project, 'actors')
+        self.assertEqual(snapshot_tree(self.project), snapshot)
+
+    def test_a_record_a_converter_writes_after_a_rebase_on_the_current_base_rebases_with_that_base_recorded(self):
+        self.write_shared_models([MODEL_VERSION_ONE_RECORD, MODEL_VERSION_TWO_RECORD])
+        self.write_lane_models([MODEL_VERSION_TWO_RECORD])
+        write_lane_catalog(self.project, 'actors')
+        self.write_lane_models([RESEALED_MODEL_VERSION_ONE_RECORD, MODEL_VERSION_TWO_RECORD])
+        summary = write_lane_catalog(self.project, 'actors')
+        self.assertEqual((summary['addedRecordsBySlice'], summary['skippedRecordsBySlice']), ({'models': 1}, {'models': 1}))
+        recorded_base = read_verified_lane_records(self.project, 'actors')[('models', MODEL_VERSION_ONE_RECORD['id'])].base_record_digest
+        self.assertEqual(recorded_base, catalog_record_digest(MODEL_VERSION_ONE_RECORD))
+
     def test_a_malformed_verified_records_file_is_refused(self):
         write_lane_catalog(self.project, 'actors')
         verified_lane_records_path(self.project, 'actors').write_bytes(b'{"not": "rows"}')
-        with self.assertRaisesRegex(VerifiedLaneRecordsError, 'delete it and the next lane catalog write verifies every record again$'):
+        with self.assertRaisesRegex(VerifiedLaneRecordsError, "restore it from the lane's last catalog write, because without it no lane record has a known public/l2 base$"):
             write_lane_catalog(self.project, 'actors')
 
 
