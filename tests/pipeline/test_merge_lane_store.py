@@ -127,13 +127,14 @@ class LaneStoreMergeTests(unittest.TestCase):
         self.assertEqual(result, {'beforeCatalogSha256': base_sha256, 'afterCatalogSha256': sha256_hex(merged_catalog_bytes),
                                   'copiedFiles': sorted(relative_resource(path) for path in self.fixture.lane_files),
                                   'unchangedFiles': [], 'addedRecordsBySlice': {'models': 1}, 'replacedRecordsBySlice': {},
-                                  'skippedRecordsBySlice': {}})
+                                  'skippedRecordsBySlice': {}, 'retiredRecordsBySlice': {}, 'alreadyRetiredRecordsBySlice': {}})
         self.fixture.write_lane_store()
         snapshot = snapshot_tree(target_root)
         merged_sha256 = sha256_hex(merged_catalog_bytes)
         self.assertEqual(self.fixture.merge(), {'beforeCatalogSha256': merged_sha256, 'afterCatalogSha256': merged_sha256, 'copiedFiles': [],
                                                 'unchangedFiles': [], 'addedRecordsBySlice': {}, 'replacedRecordsBySlice': {},
-                                                'skippedRecordsBySlice': {'models': 1}})
+                                                'skippedRecordsBySlice': {'models': 1}, 'retiredRecordsBySlice': {},
+                                                'alreadyRetiredRecordsBySlice': {}})
         self.assertEqual(snapshot_tree(target_root), snapshot)
 
     def test_a_merge_on_one_volume_makes_every_merged_target_file_a_second_name_of_its_lane_file(self):
@@ -181,7 +182,7 @@ class LaneStoreMergeTests(unittest.TestCase):
         self.assertEqual(result, {'beforeCatalogSha256': base_sha256, 'afterCatalogSha256': self.fixture.target_catalog_sha256(),
                                   'copiedFiles': sorted(relative_resource(path) for path in self.fixture.lane_files),
                                   'unchangedFiles': [], 'addedRecordsBySlice': {'models': 1}, 'replacedRecordsBySlice': {},
-                                  'skippedRecordsBySlice': {}})
+                                  'skippedRecordsBySlice': {}, 'retiredRecordsBySlice': {}, 'alreadyRetiredRecordsBySlice': {}})
 
     def test_a_lane_record_of_a_target_id_with_other_bytes_replaces_it_in_place_and_leaves_the_superseded_files_on_disk(self):
         replacing_record = dict(LANE_MODEL_RECORD, id=MODEL_VERSION_ONE_RECORD['id'])

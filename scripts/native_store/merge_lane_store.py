@@ -20,6 +20,8 @@ from native_store.catalog_index_keys import require_npc_profiles_join_models_of_
 from native_store.catalog_writer import (KNOWN_CATALOG_SLICES, decode_store_catalog, merge_catalog_slice_records,
                                          read_current_catalog_bytes, validate_catalog_record)
 from native_store.verified_file_writes import sha256_hex
+from native_store.retired_records import (RETIRED_RECORDS_FIELD, RetiredRecordsError, catalog_without_retired_records,
+                                          require_retired_records_are_not_catalog_records, validated_retired_records)
 from native_store.pinned_store_verification import PINNED_STORE_VERIFICATION_WORKER_COUNT, verify_pinned_store_files
 from native_store.store_file_copy import add_store_file_source, copy_store_files, missing_store_file_sources
 from native_store.store_paths import SHA256_PATTERN, confined_child_path, read_integration_branch_prefixes, refuse_reparse_points
@@ -28,7 +30,7 @@ from native_store.unit_ledger import run_at_below_normal_priority
 
 LANE_STORE_MERGE_DESCRIPTION = ('Merge one verified lane store into the main checkout public/l2 store: every check runs before the first '
                                 'write and catalog.json is written last. Run only by the integration thread in the main checkout.')
-LANE_CATALOG_TOP_LEVEL_FIELDS = ('schemaVersion', 'sourceCatalogSha256')
+LANE_CATALOG_TOP_LEVEL_FIELDS = ('schemaVersion', 'sourceCatalogSha256', RETIRED_RECORDS_FIELD)
 LANE_ARCHIVE_SUFFIX = '.l2asset'
 LANE_ARCHIVE_SCHEMA_VERSION = 2
 ASSET_MANIFEST_NAME = 'asset.json'
@@ -120,7 +122,7 @@ def require_one_base_catalog(target_catalog_sha256, lane_catalog, expected_base_
                                          f'sha256 {target_catalog_sha256}')
 
 
-def lane_records_by_slice(lane_catalog):
+def lane_records_by_slice(lane_catalog, lane_retires_records=False):
     unknown_fields = sorted(set(lane_catalog) - set(KNOWN_CATALOG_SLICES) - set(LANE_CATALOG_TOP_LEVEL_FIELDS))
     if unknown_fields:
         raise LaneStoreMergeRefusedError(f'lane catalog holds fields the merge does not know: {", ".join(unknown_fields)}')
@@ -134,7 +136,7 @@ def lane_records_by_slice(lane_catalog):
             raise LaneStoreMergeRefusedError(f'lane catalog {slice_name} lists one record id twice')
         if records:
             records_by_slice[slice_name] = records
-    if not records_by_slice:
+    if not records_by_slice and not lane_retires_records:
         raise LaneStoreMergeRefusedError('lane catalog has no records to merge')
     return records_by_slice
 
@@ -144,6 +146,8 @@ class LaneRecordMerge(NamedTuple):
     added_record_counts: dict
     replaced_record_counts: dict
     skipped_record_counts: dict
+    retired_record_counts: dict
+    already_retired_record_counts: dict
     catalog_bytes: bytes
 
 
@@ -202,10 +206,18 @@ def verified_lane_store_file_sources(lane_store_root, verified_store_file_by_key
 
 def lane_record_changes(lane_catalog_bytes, target_catalog_bytes):
     lane_catalog = decode_store_catalog(lane_catalog_bytes)
-    merged, written_records_by_slice, added_counts, replaced_counts, skipped_counts = target_catalog_with_lane_records(
-        decode_store_catalog(target_catalog_bytes), lane_records_by_slice(lane_catalog))
-    return LaneRecordMerge(written_records_by_slice, added_counts, replaced_counts, skipped_counts,
-                           json_bytes(merged) if written_records_by_slice else target_catalog_bytes)
+    try:
+        retired = validated_retired_records('lane catalog', lane_catalog)
+        records_by_slice = lane_records_by_slice(lane_catalog, bool(retired))
+        require_retired_records_are_not_catalog_records('lane catalog', retired, records_by_slice)
+        merged, written_records_by_slice, added_counts, replaced_counts, skipped_counts = target_catalog_with_lane_records(
+            decode_store_catalog(target_catalog_bytes), records_by_slice)
+        merged, retired_counts, already_retired_counts = catalog_without_retired_records(merged, retired)
+    except RetiredRecordsError as error:
+        raise LaneStoreMergeRefusedError(str(error)) from error
+    catalog_changed = bool(written_records_by_slice or retired_counts)
+    return LaneRecordMerge(written_records_by_slice, added_counts, replaced_counts, skipped_counts, retired_counts, already_retired_counts,
+                           json_bytes(merged) if catalog_changed else target_catalog_bytes)
 
 
 def lane_union_catalog(lane_catalog_bytes, target_catalog_bytes, expected_base_catalog_sha256):
@@ -231,7 +243,9 @@ def merge_verified_lane_store(lane_store_root, target_root, expected_base_catalo
     copy_store_files(target, store_file_sources, before, after)
     return {'beforeCatalogSha256': sha256_hex(before), 'afterCatalogSha256': sha256_hex(after), 'copiedFiles': copied_files,
             'unchangedFiles': unchanged_files, 'addedRecordsBySlice': lane_record_merge.added_record_counts,
-            'replacedRecordsBySlice': lane_record_merge.replaced_record_counts, 'skippedRecordsBySlice': lane_record_merge.skipped_record_counts}
+            'replacedRecordsBySlice': lane_record_merge.replaced_record_counts, 'skippedRecordsBySlice': lane_record_merge.skipped_record_counts,
+            'retiredRecordsBySlice': lane_record_merge.retired_record_counts,
+            'alreadyRetiredRecordsBySlice': lane_record_merge.already_retired_record_counts}
 
 
 def merge_lane_store(lane_store_root, target_root, expected_base_catalog_sha256):

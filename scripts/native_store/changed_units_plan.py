@@ -68,7 +68,8 @@ def rebase_plan(project_root, lane_name, shared_catalog_bytes):
 
 def merge_counts(merge):
     return {'addedRecordsBySlice': merge.added_record_counts, 'replacedRecordsBySlice': merge.replaced_record_counts,
-            'skippedRecordsBySlice': merge.skipped_record_counts}
+            'skippedRecordsBySlice': merge.skipped_record_counts, 'retiredRecordsBySlice': merge.retired_record_counts,
+            'alreadyRetiredRecordsBySlice': merge.already_retired_record_counts}
 
 
 def restage_record_changes(project_root, target_lane_name, shared_catalog_bytes):
