@@ -4,6 +4,8 @@ import re
 
 from native_store.coverage_denominators import UNKNOWN_DENOMINATOR
 from native_store.gap_census_derived_parts import DERIVED_KEY_KIND_PARTS
+from native_store.decoded_item_ids import (ETCITEM_PRESENTATION_UNPLANNED_REASON, ETCITEM_TABLE_NAME, ITEM_GROUP_ROW_ABSENT_REASON, ITEMNAME_TABLE_NAME,
+                                           ITEMS_PART)
 from native_store.gap_rows import GapRowError, compile_gap_reason_pattern, load_gap_reason_patterns, validate_gap_row
 
 GAP_CENSUS_STATUS_PRECEDENCE = ('failed', 'gap', 'converted', 'pending')
@@ -22,13 +24,8 @@ NAMED_EMITTER_GAP_REASONS = ('emitter-class-unported:<class>', 'emitter-feature-
 NAMED_EMITTER_GAP_REASON_PATTERNS = tuple(compile_gap_reason_pattern(reason) for reason in NAMED_EMITTER_GAP_REASONS)
 SKILL_ROW_AMBIGUOUS_REASON_PATTERN = re.compile(r'^skill-row-ambiguous:(?P<count>[1-9]\d{0,8})$')
 NAMED_MISSING_KEY_LIMIT = 5
-ITEMS_PART = 'items'
 ITEM_CENSUS_STEP = 'census'
 ITEM_CENSUS_EVIDENCE = 'docs/coverage.md'
-ITEMNAME_TABLE_NAME = 'itemname-e'
-ETCITEM_TABLE_NAME = 'etcitemgrp'
-ETCITEM_PRESENTATION_UNPLANNED_REASON = 'etcitem-presentation-unplanned'
-ITEM_GROUP_ROW_ABSENT_REASON = 'item-group-row-absent'
 ITEM_KEY_PATTERN = re.compile(r'^item:(?P<id>\d{1,9})$')
 MAXIMUM_ITEM_ID = 999_999_999
 

@@ -7,7 +7,8 @@ import shutil
 import time
 
 from native_store import interprocess_lock
-from native_store.interprocess_lock import LaneInUseError, convert_under_request_lock, lane_batch_lock, lane_store_publish_lock
+from native_store.converter_request_lock import convert_under_request_lock
+from native_store.interprocess_lock import LaneInUseError, lane_batch_lock, lane_store_publish_lock
 from native_store.store_paths import lane_store_root, lane_work_root
 from native_store.unit_ledger import SEAL_RECORD_NAME, FreeDiskFloorRefusedError, current_riga_timestamp
 from test_convert_tile_batch import (SYNTHETIC_EXPECTED_COST, SYNTHETIC_STEP_NAMES, LedgerBackedSteps, synthetic_seal_checks,

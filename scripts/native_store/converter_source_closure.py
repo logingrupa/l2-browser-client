@@ -16,6 +16,15 @@ PYTHON_IMPORT_TEXT_PATTERN = re.compile(r'(?<![A-Za-z0-9_.])(?:from|import)\s+([
 LOADED_CODE_ARGUMENT_POSITION_BY_LOADER_NAME = {'import_module': 0, '__import__': 0, 'run_module': 0, 'run_path': 0, 'exec': 0, 'eval': 0,
                                                 'spec_from_file_location': 1, 'SourceFileLoader': 1, 'load_source': 1}
 PINNED_EXTERNAL_SOURCE_LOADERS = frozenset({'data/pinned_elbera_module.py'})
+FINGERPRINT_BOUNDARY_SOURCE_ROLES = {
+    'native_store/converter_source_closure.py': 'computes step fingerprints; a change to what it includes changes them anyway',
+    'native_store/step_source_modules.py': 'names the entry modules of each step; a changed entry changes that step closure',
+    'native_store/gap_reasons.json': 'the reason list; every sealed gap row is checked against it when sealed and when read',
+    'check-machine-schedule.mjs': 'the batch schedule guard; it decides when a batch may run, not what it writes',
+    'native_store/lane_coverage_refresh.py': 'rebuilds the lane coverage report after every batch from the sealed rows',
+    'native_store/interprocess_lock.py': 'lane and batch locks',
+    'native_store/share_identical_lane_files.py': 'links byte-identical lane files after a batch; it never changes bytes',
+}
 
 
 class ConverterSourceClosureError(ValueError):
@@ -169,7 +178,7 @@ class ScriptsSourceIndex:
         closure = set()
         while pending:
             source_path = pending.pop()
-            if source_path in closure:
+            if source_path in closure or self.relative_path(source_path) in FINGERPRINT_BOUNDARY_SOURCE_ROLES:
                 continue
             closure.add(source_path)
             pending.extend(path for path in self.referenced_paths(source_path) if path not in closure)

@@ -10,16 +10,22 @@ WORLD_STEP_SOURCE_MODULES = {
     'minimap': ('world.minimap_step',), 'manifest': ('world.tile_manifest_step',), 'environment': ('world.environment_step',),
     'class-defaults': ('world.mover_class_defaults',), 'minimap-route': ('world.minimap_route_step',),
 }
-ACTORS_BATCH_SOURCE_MODULES = ('actors.convert_actors',)
-ACTORS_STEP_NAMES = ('material-programs', 'actor-sound', 'actor-sounds', 'characters', 'npc-model', 'npc-profile', 'npc-profile-pack',
-                     'items', 'skill-effect-root', 'skill-dispatch-class')
+NPC_STEP_SOURCE_MODULES = ('actors.npc_conversion', 'actors.npc_batch')
+SKILL_STEP_SOURCE_MODULES = ('actors.skill_effect_conversion',)
+ACTOR_SOUND_STEP_SOURCE_MODULES = ('actors.actor_sound_batch',)
+ACTORS_STEP_SOURCE_MODULES = {
+    'material-programs': ('actors.actor_material_programs',), 'actor-sound': ACTOR_SOUND_STEP_SOURCE_MODULES,
+    'actor-sounds': ACTOR_SOUND_STEP_SOURCE_MODULES, 'characters': ('actors.character_census',), 'npc-model': NPC_STEP_SOURCE_MODULES,
+    'npc-profile': NPC_STEP_SOURCE_MODULES, 'npc-profile-pack': NPC_STEP_SOURCE_MODULES, 'items': ('actors.item_census',),
+    'skill-effect-root': SKILL_STEP_SOURCE_MODULES, 'skill-dispatch-class': SKILL_STEP_SOURCE_MODULES,
+}
 DATA_UI_STEP_SOURCE_MODULES = {
     'decode': ('data.convert_tables',), 'name-index': ('data.table_name_indexes',), 'textures': ('data.convert_ui',),
     'fonts': ('data.convert_ui',), 'controls': ('data.convert_ui',), 'layout': ('data.convert_ui',),
 }
 STEP_SOURCE_MODULES_BY_LANE = {
     'world': WORLD_STEP_SOURCE_MODULES,
-    'actors': {step: ACTORS_BATCH_SOURCE_MODULES for step in ACTORS_STEP_NAMES},
+    'actors': ACTORS_STEP_SOURCE_MODULES,
     'data-ui': DATA_UI_STEP_SOURCE_MODULES,
 }
 

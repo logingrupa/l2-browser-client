@@ -11,7 +11,7 @@ from unittest.mock import patch
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPOSITORY_ROOT / 'scripts'))
 
-from actors import convert_actors, npc_batch
+from actors import convert_actors, npc_conversion, npc_batch
 from actors.actor_unit_inventory import ACTOR_UNIT_CENSUS_RELATIVE_PATH, NPC_MODEL_UNIT_KIND, conversion_unit_key
 from native_store.catalog_writer import add_store_file
 from native_store.gap_rows import read_gap_rows
@@ -137,8 +137,8 @@ class NpcBatchFixture(unittest.TestCase):
                        'units': [synthetic_unit(selection) for selection in self.selections]}
         self.write_census()
         tables = {'npcgrp': self.npcgrp, 'npcname': self.npcname}
-        for target, name, replacement in ((convert_actors, 'decode_table', lambda root, name, **options: tables[name]),
-                                          (convert_actors, 'serialized_animation_reference', lambda package, mesh_export: 'LineageMonsters.synthetic_anim'),
+        for target, name, replacement in ((npc_conversion, 'decode_table', lambda root, name, **options: tables[name]),
+                                          (npc_conversion, 'serialized_animation_reference', lambda package, mesh_export: 'LineageMonsters.synthetic_anim'),
                                           (npc_batch, 'migrate_npc_profiles', fake_migrate_npc_profiles),
                                           (npc_batch, 'profile_bundle_store_files_and_record', fake_profile_bundle_store_files_and_record),
                                           (npc_batch, 'converted_model_store_files_and_record', fake_converted_model_store_files_and_record)):
@@ -161,7 +161,7 @@ class NpcBatchFixture(unittest.TestCase):
             raise BatchPreflightRefusedError('free disk 1 bytes is below the batch floor 2 bytes')
 
     def conversion_run(self):
-        return convert_actors.NpcConversionRun(self.project_root, self.client_access, self.converter, lane_work_root(self.project_root, 'actors'),
+        return npc_conversion.NpcConversionRun(self.project_root, self.client_access, self.converter, lane_work_root(self.project_root, 'actors'),
                                                lane_store_root(self.project_root, 'actors'))
 
     def source_identities(self, export_objects=None, closure_of=synthetic_closure):

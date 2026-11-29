@@ -331,7 +331,12 @@ root at or under the realpath of `public/l2` stops Vite with the reason.
   `public/l2` catalog with the lane records merged by the `merge_lane_store.py`
   rule (`lane_union_catalog`). The plugin reads it from
   `scripts/native_store/print_lane_union_catalog.py`, so the merge rule has one
-  owner in Python. A lane catalog whose `sourceCatalogSha256` differs from the
+  owner in Python. A lane record byte-identical to the `public/l2` record of
+  its id is skipped, one with other bytes replaces it in place, and one with a
+  new id is added; superseded files stay on disk until a separate cleanup.
+  The restage reports added, replaced and skipped counts per slice and
+  verifies and copies only the pins of added and replaced records.
+  A lane catalog whose `sourceCatalogSha256` differs from the
   served `public/l2` catalog stops Vite at startup and answers 409 with the
   reason on request. `fixture` serves its own catalog alone.
 - The catalog answer names the lane catalog it came from in

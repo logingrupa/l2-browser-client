@@ -10,8 +10,8 @@ SCRIPTS_ROOT = ROOT / 'scripts'
 sys.path.insert(0, str(SCRIPTS_ROOT))
 
 from native_store.canonical_json import canonical_json_bytes
-from native_store.converter_source_closure import ScriptsSourceIndex
-from native_store.step_source_modules import (ACTORS_BATCH_SOURCE_MODULES, STEP_SOURCE_MODULES_BY_LANE, StepSourceModulesError, step_converter_sources_sha256,
+from native_store.converter_source_closure import FINGERPRINT_BOUNDARY_SOURCE_ROLES, ScriptsSourceIndex
+from native_store.step_source_modules import (STEP_SOURCE_MODULES_BY_LANE, StepSourceModulesError, step_converter_sources_sha256,
                                               step_source_modules)
 from native_store.unit_ledger import UnitLedger, UnitLedgerError, sha256_of_bytes
 
@@ -43,6 +43,18 @@ def distinct_entry_modules():
     return sorted({module for steps in STEP_SOURCE_MODULES_BY_LANE.values() for modules in steps.values() for module in modules})
 
 
+def unbounded_closure(index, module_name):
+    from native_store.converter_source_closure import module_source_path
+    pending, reached = [module_source_path(SCRIPTS_ROOT, module_name)], set()
+    while pending:
+        source_path = pending.pop()
+        if source_path in reached:
+            continue
+        reached.add(source_path)
+        pending.extend(index.referenced_paths(source_path))
+    return {index.relative_path(path) for path in reached}
+
+
 def scripts_modules_loaded_by_importing(entry_modules):
     completed = subprocess.run([sys.executable, '-B', '-c', LOADED_SCRIPTS_MODULES_PROGRAM, str(SCRIPTS_ROOT), *entry_modules],
                                capture_output=True, text=True, check=True, cwd=ROOT)
@@ -50,20 +62,48 @@ def scripts_modules_loaded_by_importing(entry_modules):
 
 
 class StepSourceModulesTests(unittest.TestCase):
-    def test_every_loaded_scripts_module_of_every_step_entry_is_in_its_static_closure(self):
+    def test_every_loaded_scripts_module_of_every_step_entry_is_in_its_static_closure_or_behind_the_fingerprint_boundary(self):
         index = ScriptsSourceIndex(SCRIPTS_ROOT)
+        boundary_reach = {path for source in FINGERPRINT_BOUNDARY_SOURCE_ROLES if source.endswith('.py')
+                          for path in unbounded_closure(index, source.removesuffix('.py').replace('/', '.'))}
         for entry, loaded in scripts_modules_loaded_by_importing(distinct_entry_modules()).items():
             with self.subTest(entry=entry):
-                self.assertEqual(sorted(set(loaded) - set(index.closure_relative_paths((entry,)))), [])
+                self.assertEqual(sorted(set(loaded) - set(index.closure_relative_paths((entry,))) - boundary_reach), [])
+
+    def test_no_step_closure_holds_a_boundary_source_and_each_boundary_source_exists(self):
+        index = ScriptsSourceIndex(SCRIPTS_ROOT)
+        for source in FINGERPRINT_BOUNDARY_SOURCE_ROLES:
+            self.assertTrue((SCRIPTS_ROOT / source).is_file(), source)
+        for lane, steps in STEP_SOURCE_MODULES_BY_LANE.items():
+            for step, modules in steps.items():
+                with self.subTest(lane=lane, step=step):
+                    self.assertEqual(sorted(set(index.closure_relative_paths(modules)) & set(FINGERPRINT_BOUNDARY_SOURCE_ROLES)), [])
+
+    def test_the_db28_world_step_edits_stale_no_actors_step_but_the_material_programs_that_read_surface_programs(self):
+        index = ScriptsSourceIndex(SCRIPTS_ROOT)
+        db28_world_edits = {'world/static_mesh_step.py', 'world/collision_step.py', 'world/minimap_step.py', 'world/static_placement_plan.py',
+                            'world/seamless_map_index.py', 'world/level_actors.py', 'world/minimap_join_census.py'}
+        staled = sorted(step for step, modules in STEP_SOURCE_MODULES_BY_LANE['actors'].items()
+                        if db28_world_edits & set(index.closure_relative_paths(modules)))
+        self.assertEqual(staled, [])
+
+    def test_each_actors_step_closure_holds_only_its_own_step_modules(self):
+        index = ScriptsSourceIndex(SCRIPTS_ROOT)
+        items = set(index.closure_relative_paths(step_source_modules('actors', 'items')))
+        skills = set(index.closure_relative_paths(step_source_modules('actors', 'skill-effect-root')))
+        self.assertIn('actors/item_conversion.py', items)
+        self.assertNotIn('actors/skill_effect_conversion.py', items)
+        self.assertNotIn('actors/item_conversion.py', skills)
+        self.assertNotIn('actors/convert_actors.py', items | skills)
+        self.assertNotIn('world/tile_census_validation.py', items | skills)
 
     def test_every_world_tile_step_names_its_own_module(self):
         from world.tile_step_registry import TILE_STEP_NAMES
         self.assertEqual(sorted(set(TILE_STEP_NAMES) - set(STEP_SOURCE_MODULES_BY_LANE['world'])), [])
         self.assertEqual(step_source_modules('world', 'meshes'), ('world.static_mesh_step',))
 
-    def test_the_actors_closure_reaches_the_surface_material_programs_without_any_world_placement_source(self):
-        closure = ScriptsSourceIndex(SCRIPTS_ROOT).closure_relative_paths(ACTORS_BATCH_SOURCE_MODULES)
-        self.assertEqual(ACTORS_BATCH_SOURCE_MODULES, ('actors.convert_actors',))
+    def test_the_actor_material_programs_closure_reaches_the_surface_material_programs_without_any_world_placement_source(self):
+        closure = ScriptsSourceIndex(SCRIPTS_ROOT).closure_relative_paths(step_source_modules('actors', 'material-programs'))
         self.assertIn('world/surface_material_programs.py', closure)
         self.assertEqual([path for path in WORLD_PLACEMENT_SOURCES if path in closure], [])
 

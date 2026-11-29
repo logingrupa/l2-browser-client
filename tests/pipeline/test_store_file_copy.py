@@ -16,9 +16,10 @@ from native_store import catalog_writer
 from native_store.catalog_writer import add_store_file, write_store
 from native_store.verified_file_writes import CatalogWriteError, sha256_of_file
 from native_store.pinned_store_verification import VerifiedStoreFile
-from native_store import store_file_copy, verified_file_writes
+from native_store import linked_file_copy, store_file_copy, verified_file_writes
 from native_store.store_file_copy import STORE_FILE_COPY_CHUNK_BYTES, StoreFileSource, add_store_file_source, copy_store_files
 from native_store.store_paths import StorePathError
+from native_store.interprocess_lock import InterprocessLockError, shared_store_publish_lock
 from native_store.unit_ledger import BATCH_MINIMUM_FREE_BYTES
 from support.second_volume_simulation import simulate_a_second_volume
 from test_bundle_member_pins import TemporaryStoreTestCase, sha256_hex, snapshot_tree, write_file
@@ -72,6 +73,10 @@ class StoreFileSourcesTestCase(TemporaryStoreTestCase):
 
 
 class StoreFileCopyTests(StoreFileSourcesTestCase):
+    def setUp(self):
+        super().setUp()
+        simulate_a_second_volume(self)
+
     def test_the_copy_returns_and_leaves_what_write_store_does_and_a_second_copy_writes_nothing(self):
         twin_root = self.temporary_root / 'twin' / 'l2'
         written = write_store(twin_root, self.store_file_payloads(), None, EMPTY_CATALOG_BYTES)
@@ -83,6 +88,15 @@ class StoreFileCopyTests(StoreFileSourcesTestCase):
         self.assertEqual(self.copy_with_free_bytes(AMPLE_FREE_BYTES, catalog_on_disk, catalog_on_disk),
                          {'filesWritten': 0, 'catalogSha256': sha256_hex(EMPTY_CATALOG_BYTES)})
         self.assertEqual(snapshot_tree(self.target_root), snapshot)
+
+    def test_an_existing_identical_destination_on_another_volume_is_hashed_once_per_copy(self):
+        for relative, payload in STORE_FILES:
+            write_file(self.target_root / relative, payload)
+        store_file_sources = self.store_file_sources()
+        destinations = {self.target_root / relative for relative, _ in STORE_FILES}
+        with patch.object(store_file_copy, 'sha256_of_file', wraps=store_file_copy.sha256_of_file) as hashed:
+            copy_store_files(self.target_root, store_file_sources, None, EMPTY_CATALOG_BYTES, disk_usage=disk_usage_reader(AMPLE_FREE_BYTES))
+        self.assertEqual(sorted(str(call.args[0]) for call in hashed.call_args_list), sorted(str(path) for path in destinations))
 
     def test_a_source_takes_the_verified_sha256_of_its_key_and_is_hashed_once_only_when_no_catalog_pins_it(self):
         relative, payload = STORE_FILES[0]
@@ -348,15 +362,13 @@ class StoreFileCopyTests(StoreFileSourcesTestCase):
 
 
 class StoreFileLinkTests(StoreFileSourcesTestCase):
-    target_relative_folder = 'artifacts/lane-store/integration/l2'
-
     def name_counts(self, root):
         return [os.stat(root / relative).st_nlink for relative, _ in STORE_FILES]
 
     def file_numbers(self, root):
         return [os.stat(root / relative).st_ino for relative, _ in STORE_FILES]
 
-    def test_the_files_of_a_lane_store_root_are_second_names_of_their_sources_and_need_only_the_floor_free(self):
+    def test_the_files_of_a_target_on_the_source_volume_are_second_names_of_their_sources_and_need_only_the_floor_free(self):
         self.assertEqual(self.copy_with_free_bytes(BATCH_MINIMUM_FREE_BYTES, None, EMPTY_CATALOG_BYTES)['filesWritten'], 3)
         self.assertEqual((self.file_numbers(self.target_root), self.name_counts(self.source_root)), (self.file_numbers(self.source_root), [2, 2]))
         self.assertEqual(bytes_by_relative_path(self.target_root), {**dict(STORE_FILES), 'catalog.json': EMPTY_CATALOG_BYTES})
@@ -364,13 +376,54 @@ class StoreFileLinkTests(StoreFileSourcesTestCase):
         self.assertEqual(self.copy_with_free_bytes(0, EMPTY_CATALOG_BYTES, EMPTY_CATALOG_BYTES)['filesWritten'], 0)
         self.assertEqual(snapshot_tree(self.target_root), snapshot)
 
-    def test_a_target_that_is_no_lane_store_root_is_copied(self):
-        shared_store_root = self.temporary_root / 'public' / 'l2'
-        copy_store_files(shared_store_root, self.store_file_sources(), None, EMPTY_CATALOG_BYTES, disk_usage=disk_usage_reader(AMPLE_FREE_BYTES))
-        self.assertEqual(bytes_by_relative_path(shared_store_root), {**dict(STORE_FILES), 'catalog.json': EMPTY_CATALOG_BYTES})
-        self.assertEqual((self.name_counts(shared_store_root), self.name_counts(self.source_root)), ([1, 1], [1, 1]))
+    def test_destinations_that_are_names_of_their_sources_are_checked_without_reading_a_byte(self):
+        self.copy_with_free_bytes(AMPLE_FREE_BYTES, None, EMPTY_CATALOG_BYTES)
+        store_file_sources = self.store_file_sources()
+        with patch.object(store_file_copy, 'sha256_of_file', wraps=store_file_copy.sha256_of_file) as hashed:
+            self.assertEqual(copy_store_files(self.target_root, store_file_sources, EMPTY_CATALOG_BYTES, PINNED_CATALOG_BYTES,
+                                              disk_usage=disk_usage_reader(0))['filesWritten'], 1)
+        self.assertEqual(hashed.call_count, 0)
 
-    def test_a_lane_store_root_on_a_second_volume_is_copied_and_needs_the_missing_bytes_free(self):
+    def test_a_destination_relinked_to_a_name_of_the_same_bytes_between_its_check_and_the_write_is_kept(self):
+        self.copy_with_free_bytes(AMPLE_FREE_BYTES, None, EMPTY_CATALOG_BYTES)
+        first_relative, first_payload = STORE_FILES[0]
+        destination = self.target_root / first_relative
+        twin = self.temporary_root / 'twin' / 'twin.bin'
+        write_file(twin, first_payload)
+        require_free_bytes_for_missing_store_files = store_file_copy.require_free_bytes_for_missing_store_files
+
+        def guard_then_relink_the_first_destination(target_root, missing_sources, disk_usage):
+            require_free_bytes_for_missing_store_files(target_root, missing_sources, disk_usage)
+            temporary_link = destination.with_name(destination.name + '.relink')
+            os.link(twin, temporary_link)
+            os.replace(temporary_link, destination)
+
+        with patch.object(store_file_copy, 'require_free_bytes_for_missing_store_files', guard_then_relink_the_first_destination):
+            self.assertEqual(self.copy_with_free_bytes(AMPLE_FREE_BYTES, EMPTY_CATALOG_BYTES, PINNED_CATALOG_BYTES)['filesWritten'], 1)
+        self.assertEqual((os.stat(destination).st_ino, destination.read_bytes()), (os.stat(twin).st_ino, first_payload))
+
+    def test_a_copy_into_a_shared_store_root_holds_its_store_lock(self):
+        shared_store_root = self.temporary_root / 'public' / 'l2'
+        with shared_store_publish_lock(shared_store_root):
+            with self.assertRaisesRegex(InterprocessLockError, 'may not take a second lock'):
+                copy_store_files(shared_store_root, self.store_file_sources(), None, EMPTY_CATALOG_BYTES,
+                                 disk_usage=disk_usage_reader(AMPLE_FREE_BYTES))
+        self.assertFalse(shared_store_root.exists())
+
+    def test_the_shared_store_root_and_a_lane_store_root_on_the_source_volume_both_link(self):
+        for store_root in (self.temporary_root / 'public' / 'l2', self.temporary_root / 'artifacts' / 'lane-store' / 'integration' / 'l2'):
+            copy_store_files(store_root, self.store_file_sources(), None, EMPTY_CATALOG_BYTES, disk_usage=disk_usage_reader(AMPLE_FREE_BYTES))
+            self.assertEqual(self.file_numbers(store_root), self.file_numbers(self.source_root), store_root)
+        self.assertEqual(self.name_counts(self.source_root), [3, 3])
+
+    def test_a_source_that_holds_the_most_names_a_shared_file_may_hold_is_copied_and_needs_its_bytes_free(self):
+        with patch.object(linked_file_copy, 'MAXIMUM_NAMES_PER_SHARED_FILE', 1):
+            with self.assertRaisesRegex(CatalogWriteError, '; nothing was written$'):
+                self.copy_with_free_bytes(BATCH_MINIMUM_FREE_BYTES, None, EMPTY_CATALOG_BYTES)
+            self.assertEqual(self.copy_with_free_bytes(AMPLE_FREE_BYTES, None, EMPTY_CATALOG_BYTES)['filesWritten'], 3)
+        self.assertEqual((self.name_counts(self.target_root), self.name_counts(self.source_root)), ([1, 1], [1, 1]))
+
+    def test_a_target_on_a_second_volume_is_copied_and_needs_the_missing_bytes_free(self):
         simulate_a_second_volume(self)
         with self.assertRaisesRegex(CatalogWriteError, '; nothing was written$'):
             self.copy_with_free_bytes(BATCH_MINIMUM_FREE_BYTES, None, EMPTY_CATALOG_BYTES)

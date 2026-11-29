@@ -103,7 +103,7 @@ class LaneUnionStoreCopyTests(ProfileBundleProjectTestCase):
         disk_usage.assert_not_called()
         self.assertEqual(snapshot_tree(self.project), snapshot)
 
-    def test_a_differing_file_in_the_target_lane_is_refused_by_the_plan_check_and_by_the_union(self):
+    def test_a_differing_file_in_the_target_lane_is_refused_by_the_full_verify_plan_check_and_union_and_left_unread_otherwise(self):
         simulate_a_second_volume(self)
         write_lane_catalog(self.project, 'integration', ('actors',))
         write_file(self.integration_store / self.receipt_relative, b'receipt bytes of another writer')
@@ -111,8 +111,10 @@ class LaneUnionStoreCopyTests(ProfileBundleProjectTestCase):
         for plan_only in (True, False):
             with self.subTest(plan_only=plan_only):
                 with self.assertRaisesRegex(CatalogWriteError, 'Existing immutable store file differs; preserved'):
-                    write_lane_catalog(self.project, 'integration', ('actors',), plan_only=plan_only)
+                    write_lane_catalog(self.project, 'integration', ('actors',), plan_only=plan_only, full_verify=True)
                 self.assertEqual(snapshot_tree(self.project), snapshot)
+        self.assertEqual(write_lane_catalog(self.project, 'integration', ('actors',))['filesWritten'], 0)
+        self.assertEqual(snapshot_tree(self.project), snapshot)
 
     def test_a_lane_without_union_lanes_publishes_through_write_store_with_no_files(self):
         with (patch.object(lane_catalog_module, 'copy_store_files', side_effect=AssertionError('a lane without union lanes must not use the copy')),

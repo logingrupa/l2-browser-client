@@ -43,12 +43,17 @@ class LaneUnionCatalogTests(unittest.TestCase):
         document = lane_union_catalog_document(self.fixture.lane_root, self.fixture.target_root)
         self.assertEqual(document['unionCatalogText'].encode('utf-8'), (self.fixture.target_root / 'catalog.json').read_bytes())
 
-    def test_a_lane_record_that_differs_from_the_shared_record_of_its_id_is_refused(self):
+    def test_a_lane_record_that_differs_from_the_shared_record_of_its_id_replaces_it_byte_for_byte_as_the_restage_merge_writes(self):
         self.rebase_the_lane_on_the_merged_shared_store()
-        self.fixture.lane_records['models'][0]['limitations'] = ['a lane conversion the shared store does not hold']
+        changed_record = dict(self.fixture.lane_records['models'][0], limitations=['a lane conversion the shared store does not hold'])
+        self.fixture.lane_records['models'] = [changed_record]
         self.fixture.write_lane_store()
-        with self.assertRaisesRegex(LaneStoreMergeRefusedError, 'is already in the target models slice'):
-            lane_union_catalog_document(self.fixture.lane_root, self.fixture.target_root)
+        document = lane_union_catalog_document(self.fixture.lane_root, self.fixture.target_root)
+        result = self.fixture.merge()
+        union_catalog_bytes = (self.fixture.target_root / 'catalog.json').read_bytes()
+        self.assertEqual(document['unionCatalogText'].encode('utf-8'), union_catalog_bytes)
+        self.assertEqual(json.loads(union_catalog_bytes)['models'][-1], changed_record)
+        self.assertEqual((result['replacedRecordsBySlice'], result['addedRecordsBySlice'], result['skippedRecordsBySlice']), ({'models': 1}, {}, {}))
 
     def test_a_lane_built_on_another_shared_catalog_is_refused(self):
         self.fixture.write_lane_store(source_catalog_sha256='0' * 64)

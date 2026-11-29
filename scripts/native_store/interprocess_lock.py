@@ -3,9 +3,9 @@ import ctypes
 from ctypes import wintypes
 import hashlib
 import msvcrt
+import os
 from pathlib import Path
 
-from native_store.canonical_json import canonical_json_bytes
 from native_store.store_paths import require_lane_write_outside_real_lane_stores
 
 INTERPROCESS_LOCK_FOLDER_NAME = 'interprocess-locks'
@@ -28,6 +28,7 @@ ARTIFACTS_FOLDER_NAME = 'artifacts'
 LANE_STORES_FOLDER_NAME = 'lane-store'
 LANE_STORE_FOLDER_NAME = 'l2'
 LANE_WORK_FOLDER_NAME = 'work'
+SHARED_STORE_PARTS = ('public', 'l2')
 held_lock_file_path = None
 held_unit_lock_file_path = None
 lane_lock_files_held_until_process_end = []
@@ -188,16 +189,17 @@ def hold_lane_in_use_part_until_process_end(lane_work_root):
     lane_lock_files_held_until_process_end.append(lock_file)
 
 
-def convert_under_request_lock(converter, request):
-    converter_folder = Path(converter.output)
-    key = '\n'.join([CONVERTER_LOCK_KEY_PREFIX + converter_folder.as_posix(), canonical_json_bytes(request).decode('ascii')])
-    with interprocess_lock(lane_lock_folder(converter_folder.parent), key):
-        return converter.convert(request)
-
-
 def is_lane_store_root(store_root):
     return (len(store_root.parts) > 4 and store_root.name == LANE_STORE_FOLDER_NAME and store_root.parents[1].name == LANE_STORES_FOLDER_NAME
             and store_root.parents[2].name == ARTIFACTS_FOLDER_NAME)
+
+
+def shared_store_publish_lock(store_root):
+    real_store_root = Path(os.path.realpath(store_root))
+    if real_store_root.parts[-len(SHARED_STORE_PARTS):] != SHARED_STORE_PARTS:
+        return nullcontext()
+    return interprocess_lock(real_store_root.parents[1] / ARTIFACTS_FOLDER_NAME / INTERPROCESS_LOCK_FOLDER_NAME,
+                             STORE_LOCK_KEY_PREFIX + real_store_root.as_posix())
 
 
 def lane_store_publish_lock(store_root):

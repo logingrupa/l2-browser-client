@@ -25,7 +25,9 @@ from native_store import merge_lane_store as merge_lane_store_module
 from native_store.merge_lane_store import LaneStoreMergeRefusedError, merge_lane_store
 from native_store.pinned_store_verification import PINNED_STORE_VERIFICATION_WORKER_COUNT, verify_pinned_store_files
 from native_store.store_file_copy import copy_store_files
+from native_store.interprocess_lock import LOCK_FILE_SUFFIX
 from native_store.unit_ledger import BATCH_MINIMUM_FREE_BYTES
+from support.second_volume_simulation import simulate_a_second_volume
 
 GOLDEN_ROOT = ROOT / 'tests' / 'fixtures' / 'golden'
 GOLDEN_CATALOG = json.loads((GOLDEN_ROOT / 'l2' / 'catalog.json').read_bytes())
@@ -55,7 +57,7 @@ LANE_SCRATCH_FILES = ('.work/x.tmp', 'index/key.json', f'{MODEL_VERSION_TWO_SHA2
 
 def snapshot_tree(root):
     return {path.relative_to(root).as_posix(): (path.read_bytes(), path.stat().st_mtime_ns)
-            for path in sorted(root.rglob('*')) if path.is_file()}
+            for path in sorted(root.rglob('*')) if path.is_file() and path.suffix != LOCK_FILE_SUFFIX}
 
 
 def write_file(path, payload):
@@ -110,7 +112,7 @@ class LaneStoreMergeTests(unittest.TestCase):
     def setUp(self):
         self.fixture = LaneStoreFixture(self)
 
-    def test_one_lane_model_record_and_its_pinned_files_merge_catalog_last_and_a_repeat_is_refused(self):
+    def test_one_lane_model_record_and_its_pinned_files_merge_catalog_last_and_a_repeat_merges_nothing_and_reports_every_record_skipped(self):
         base_sha256 = self.fixture.target_catalog_sha256()
         result = self.fixture.merge()
         target_root = self.fixture.target_root
@@ -124,17 +126,26 @@ class LaneStoreMergeTests(unittest.TestCase):
             self.assertFalse((target_root / scratch).exists(), scratch)
         self.assertEqual(result, {'beforeCatalogSha256': base_sha256, 'afterCatalogSha256': sha256_hex(merged_catalog_bytes),
                                   'copiedFiles': sorted(relative_resource(path) for path in self.fixture.lane_files),
-                                  'unchangedFiles': [], 'addedRecordsBySlice': {'models': 1}})
+                                  'unchangedFiles': [], 'addedRecordsBySlice': {'models': 1}, 'replacedRecordsBySlice': {},
+                                  'skippedRecordsBySlice': {}})
+        self.fixture.write_lane_store()
         snapshot = snapshot_tree(target_root)
-        with self.assertRaisesRegex(LaneStoreMergeRefusedError, f'expected base catalog sha256 {base_sha256} differs'):
-            merge_lane_store(self.fixture.lane_root, target_root, base_sha256)
+        merged_sha256 = sha256_hex(merged_catalog_bytes)
+        self.assertEqual(self.fixture.merge(), {'beforeCatalogSha256': merged_sha256, 'afterCatalogSha256': merged_sha256, 'copiedFiles': [],
+                                                'unchangedFiles': [], 'addedRecordsBySlice': {}, 'replacedRecordsBySlice': {},
+                                                'skippedRecordsBySlice': {'models': 1}})
         self.assertEqual(snapshot_tree(target_root), snapshot)
 
-    def test_a_merge_on_one_volume_copies_and_no_target_file_shares_a_lane_file(self):
+    def test_a_merge_on_one_volume_makes_every_merged_target_file_a_second_name_of_its_lane_file(self):
         self.fixture.merge()
         for resource_path in self.fixture.lane_files:
             lane_file, target_file = (root / relative_resource(resource_path) for root in (self.fixture.lane_root, self.fixture.target_root))
-            self.assertNotEqual(os.stat(target_file).st_ino, os.stat(lane_file).st_ino, resource_path)
+            self.assertEqual(os.stat(target_file).st_ino, os.stat(lane_file).st_ino, resource_path)
+            self.assertEqual(os.stat(lane_file).st_nlink, 2, resource_path)
+
+    def test_a_merge_onto_a_second_volume_copies_and_no_target_file_shares_a_lane_file(self):
+        simulate_a_second_volume(self)
+        self.fixture.merge()
         for store_root in (self.fixture.lane_root, self.fixture.target_root):
             self.assertEqual({os.stat(path).st_nlink for path in store_root.rglob('*') if path.is_file()}, {1})
 
@@ -169,7 +180,18 @@ class LaneStoreMergeTests(unittest.TestCase):
         verification_walk.assert_called_once_with(self.fixture.lane_root, self.fixture.lane_records, PINNED_STORE_VERIFICATION_WORKER_COUNT)
         self.assertEqual(result, {'beforeCatalogSha256': base_sha256, 'afterCatalogSha256': self.fixture.target_catalog_sha256(),
                                   'copiedFiles': sorted(relative_resource(path) for path in self.fixture.lane_files),
-                                  'unchangedFiles': [], 'addedRecordsBySlice': {'models': 1}})
+                                  'unchangedFiles': [], 'addedRecordsBySlice': {'models': 1}, 'replacedRecordsBySlice': {},
+                                  'skippedRecordsBySlice': {}})
+
+    def test_a_lane_record_of_a_target_id_with_other_bytes_replaces_it_in_place_and_leaves_the_superseded_files_on_disk(self):
+        replacing_record = dict(LANE_MODEL_RECORD, id=MODEL_VERSION_ONE_RECORD['id'])
+        self.fixture.lane_records['models'] = [replacing_record]
+        self.fixture.write_lane_store()
+        result = self.fixture.merge()
+        target_root = self.fixture.target_root
+        self.assertEqual(json.loads((target_root / 'catalog.json').read_bytes())['models'], [replacing_record])
+        self.assertEqual((result['addedRecordsBySlice'], result['replacedRecordsBySlice'], result['skippedRecordsBySlice']), ({}, {'models': 1}, {}))
+        self.assertEqual((target_root / relative_resource(MODEL_VERSION_ONE_RECORD['archive'])).read_bytes(), MODEL_VERSION_ONE_BYTES)
 
 
 class LaneStoreMergeRefusalTests(unittest.TestCase):
@@ -193,10 +215,6 @@ class LaneStoreMergeRefusalTests(unittest.TestCase):
     def test_a_lane_catalog_built_on_another_base_is_refused(self):
         self.fixture.write_lane_store(source_catalog_sha256='1' * 64)
         self.assert_refused_without_touching_the_target('lane catalog sourceCatalogSha256 1{64} differs')
-
-    def test_a_lane_record_id_already_in_the_target_slice_is_refused(self):
-        self.replace_lane_model_record(dict(LANE_MODEL_RECORD, id=MODEL_VERSION_ONE_RECORD['id']), self.fixture.lane_files)
-        self.assert_refused_without_touching_the_target(f'lane record id {MODEL_VERSION_ONE_RECORD["id"]} is already in the target models slice')
 
     def test_a_target_file_with_different_bytes_at_a_lane_path_is_refused(self):
         write_file(self.fixture.target_root / relative_resource(LANE_MODEL_RECORD['model']), b'different target bytes')
@@ -264,7 +282,9 @@ class LaneStoreMergeRefusalTests(unittest.TestCase):
         with patch.object(merge_lane_store_module, 'require_version_two_lane_archives', check_then_change_the_lane_archive):
             self.assert_refused_without_touching_the_target('Store file source no longer has its expected SHA-256')
 
-    def test_a_target_volume_with_only_the_floor_free_is_refused_before_the_first_write(self):
+    def test_a_second_target_volume_with_only_the_floor_free_is_refused_before_the_first_write(self):
+        simulate_a_second_volume(self)
+
         def floor_only_disk_usage(volume_path):
             return SimpleNamespace(free=BATCH_MINIMUM_FREE_BYTES)
 

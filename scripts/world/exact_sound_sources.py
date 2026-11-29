@@ -8,7 +8,7 @@ from native_assets import Converter, UMODEL, verify_archive
 from native_assets_lib.footstep_config import REFERENCE, sound_payload
 from native_assets_lib.world_ambience import wav_facts
 from native_catalog.ue2 import FormatError, Package
-from native_store.interprocess_lock import convert_under_request_lock
+from native_store.converter_request_lock import convert_under_request_lock
 from native_store.store_paths import lane_work_root
 from world.world_lane_names import WORLD_LANE_NAME
 
