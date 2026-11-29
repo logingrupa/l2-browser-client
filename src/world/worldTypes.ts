@@ -51,6 +51,7 @@ export type WorldEvent =
       readonly level: number;
       readonly targetId?: string;
     }
+  | { readonly type: "attack"; readonly attackerId: string; readonly targetId: string; readonly flags: number; readonly soulshot: boolean }
   | { readonly type: "command-rejected"; readonly commandType: WorldCommand["type"]; readonly reason: string }
   | { readonly type: "server-time"; readonly gameMinutes: number }
   | { readonly type: "environment-ssq-info"; readonly first: number; readonly second: number }
@@ -83,6 +84,7 @@ export type WorldCommand =
   | { readonly type: "equip-item"; readonly slot: EquipmentSlot; readonly itemId: number | null; readonly entityId?: string }
   | { readonly type: "cast-skill"; readonly skillId: number; readonly level: number; readonly targetId?: string }
   | { readonly type: "set-health"; readonly entityId: string; readonly health: number }
+  | { readonly type: "attack"; readonly targetId: string; readonly flags: number; readonly soulshot: boolean }
   | { readonly type: "report-position"; readonly position: SourcePosition; readonly heading: number }
   | { readonly type: "cannot-move"; readonly position: SourcePosition; readonly heading: number }
   | { readonly type: "teleport-local"; readonly position: SourcePosition; readonly heading: number }

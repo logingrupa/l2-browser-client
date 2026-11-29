@@ -4,6 +4,7 @@ import type { WorldPosition } from "./sourceFrame";
 type EquipItemCommand = Extract<WorldCommand, { readonly type: "equip-item" }>;
 type CastSkillCommand = Extract<WorldCommand, { readonly type: "cast-skill" }>;
 type PlayClipCommand = Extract<WorldCommand, { readonly type: "play-clip" }>;
+type AttackCommand = Extract<WorldCommand, { readonly type: "attack" }>;
 type PositionedCommand = Extract<WorldCommand, { readonly type: "report-position" | "cannot-move" | "teleport-local" }>;
 
 export const reportedPositionNotFiniteReason = "reported-position-not-finite";
@@ -14,6 +15,10 @@ const bodyPartEquipmentSlotPrefix = "body-part:";
 const canonicalBodyPartEquipmentSlotPattern = /^body-part:(0|[1-9][0-9]*)$/;
 
 export const maximumSandboxClipNameLength = 128;
+export const attackTargetUnknownReason = "attack-target-unknown";
+export const attackFlagsNotByteReason = "attack-flags-not-byte";
+export const attackSoulshotNotBooleanReason = "attack-soulshot-not-boolean";
+const largestAttackFlagsByte = 255;
 
 export function isLineageIdentifier(value: number): boolean {
   return Number.isSafeInteger(value) && value >= 0;
@@ -124,4 +129,14 @@ export function skillCastEvent(entities: ReadonlyMap<string, WorldEntity>, comma
     level: command.level,
     ...(command.targetId === undefined ? {} : { targetId: command.targetId }),
   };
+}
+
+export type AttackTargetResolution = { readonly target: WorldEntity } | { readonly rejectionReason: string };
+
+export function resolveAttackTarget(entities: ReadonlyMap<string, WorldEntity>, attackerId: string, command: AttackCommand): AttackTargetResolution {
+  const target = typeof command.targetId === "string" && command.targetId !== attackerId ? entities.get(command.targetId) : undefined;
+  if (!target) return { rejectionReason: attackTargetUnknownReason };
+  if (!Number.isInteger(command.flags) || command.flags < 0 || command.flags > largestAttackFlagsByte) return { rejectionReason: attackFlagsNotByteReason };
+  if (typeof command.soulshot !== "boolean") return { rejectionReason: attackSoulshotNotBooleanReason };
+  return { target };
 }

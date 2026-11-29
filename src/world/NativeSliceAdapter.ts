@@ -1,7 +1,7 @@
 import type { GameWorldAdapter } from "./GameWorldAdapter";
 import type { LocomotionMode, SourceCollisionCylinder, WorldCommand, WorldEntity, WorldEvent } from "./worldTypes";
 import { commandRejectedEvent, createSpawnedCharacterEntity, createSpawnedNpcEntity, entityWithClampedHealth, entityWithEquippedItem, entityWithRequestedClip,
-  isLineageIdentifier, reportedPositionRejectionReason, skillCastEvent, unknownWorldCommandError } from "./sandboxCommands";
+  isLineageIdentifier, reportedPositionRejectionReason, resolveAttackTarget, skillCastEvent, unknownWorldCommandError } from "./sandboxCommands";
 import { requireServerGameMinutes } from "./serverGameMinutes";
 import { sourceHeadingToWorldYaw, sourcePositionToWorld, worldPositionToSource, worldYawToSourceHeading, type WorldPosition } from "./sourceFrame";
 
@@ -10,6 +10,7 @@ type ReportPositionCommand = Extract<WorldCommand, { readonly type: "report-posi
 type CannotMoveCommand = Extract<WorldCommand, { readonly type: "cannot-move" }>;
 type TeleportLocalCommand = Extract<WorldCommand, { readonly type: "teleport-local" }>;
 type MoveLocalCommand = Extract<WorldCommand, { readonly type: "move-local" }>;
+type AttackCommand = Extract<WorldCommand, { readonly type: "attack" }>;
 type SpawnEvent = Extract<WorldEvent, { readonly type: "spawn" }>;
 export type SpawnCollisionOfEntity = (entity: WorldEntity) => SourceCollisionCylinder | null;
 
@@ -59,6 +60,9 @@ const sourcedServerSpeedByPlayerProfileId: ReadonlyMap<string, typeof ACIS_HUMAN
   ["human-male-fighter", ACIS_HUMAN_FIGHTER_SPEED], ["human-female-fighter", ACIS_HUMAN_FIGHTER_SPEED]]);
 const speedProfileAbsent: UnresolvedNativeSliceSpeedProfile = Object.freeze({ isSourced: false, playerProfileId: "no-speed-profile",
   source: "speed unresolved: the adapter was given no player speed profile" });
+function yawFacingTarget(actor: WorldEntity, target: WorldEntity): number {
+  return Math.atan2(target.position.x - actor.position.x, target.position.z - actor.position.z);
+}
 function speedUnresolvedReason(speed: UnresolvedNativeSliceSpeedProfile): string { return `speed-unresolved:${speed.playerProfileId}`; }
 export function nativeSliceSpeedProfile(playerProfileId: string, sourceUnitsPerMetre: number): NativeSliceSpeedProfile {
   if (!Number.isFinite(sourceUnitsPerMetre) || sourceUnitsPerMetre <= 0) throw new Error("Invalid source units per metre.");
@@ -170,6 +174,9 @@ export class NativeSliceAdapter implements GameWorldAdapter {
       case "preview-action":
         if (player) this.previewAction(player, command);
         break;
+      case "attack":
+        if (player) this.attack(player, command);
+        break;
       case "set-animation": {
         const entity = this.entities.get(command.entityId ?? "local-player");
         if (entity) {
@@ -215,11 +222,22 @@ export class NativeSliceAdapter implements GameWorldAdapter {
     const target = command.targetId === undefined ? null : this.entities.get(command.targetId);
     if (command.targetId !== undefined && (!target || target.id === player.id || target.health <= 0 ||
       ![target.position.x, target.position.y, target.position.z].every(Number.isFinite))) return;
-    const facing = target ? Math.atan2(target.position.x - player.position.x, target.position.z - player.position.z) : player.orientationRadians;
+    const facing = target ? yawFacingTarget(player, target) : player.orientationRadians;
     this.stopLocalPawnFacing(player, facing);
     const { actionTargetId: _previousTarget, ...unbound } = player;
     this.update({ ...unbound, animation: "attack", actionPreview: command.action, orientationRadians: facing,
       ...(target ? { actionTargetId: target.id } : {}), animationSequence: (player.animationSequence ?? 0) + 1 });
+  }
+  private attack(attacker: WorldEntity, command: AttackCommand): void {
+    const resolution = resolveAttackTarget(this.entities, attacker.id, command);
+    if ("rejectionReason" in resolution) { this.emit(commandRejectedEvent(command.type, resolution.rejectionReason)); return; }
+    const { target } = resolution;
+    const facing = yawFacingTarget(attacker, target);
+    this.stopLocalPawnFacing(attacker, facing);
+    const { actionPreview: _preview, ...ordinary } = attacker;
+    this.update({ ...ordinary, animation: "attack", orientationRadians: facing, actionTargetId: target.id,
+      animationSequence: (attacker.animationSequence ?? 0) + 1 });
+    this.emit({ type: "attack", attackerId: attacker.id, targetId: target.id, flags: command.flags, soulshot: command.soulshot });
   }
   private stopLocalPawnFacing(player: WorldEntity, facing: number): void {
     this.localMoveIssued = false;

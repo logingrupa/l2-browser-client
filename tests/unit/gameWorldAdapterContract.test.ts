@@ -18,7 +18,7 @@ describe("GameWorldAdapter contract", () => {
   it("enumerates the full sandbox command set and the spawn-character and play-clip shapes", () => {
     expectTypeOf<WorldCommand["type"]>().toEqualTypeOf<
       | "set-animation" | "preview-action" | "set-locomotion" | "move-local" | "spawn-npc"
-      | "despawn" | "set-paused" | "equip-item" | "cast-skill" | "set-health" | "spawn-character" | "play-clip"
+      | "despawn" | "set-paused" | "equip-item" | "cast-skill" | "set-health" | "attack" | "spawn-character" | "play-clip"
       | "report-position" | "cannot-move" | "teleport-local" | "set-server-time" | "set-environment-ssq-info" | "set-environment-red-sky"
     >();
     expectTypeOf<Extract<WorldCommand, { readonly type: "teleport-local" }>>()
@@ -31,15 +31,22 @@ describe("GameWorldAdapter contract", () => {
       .toEqualTypeOf<{ readonly type: "set-environment-red-sky"; readonly timeoutSeconds: number }>();
     expectTypeOf<Extract<WorldCommand, { readonly type: "spawn-character" }>>()
       .toEqualTypeOf<{ readonly type: "spawn-character"; readonly characterTemplateIndex: number }>();
+    expectTypeOf<Extract<WorldCommand, { readonly type: "attack" }>>()
+      .toEqualTypeOf<{ readonly type: "attack"; readonly targetId: string; readonly flags: number; readonly soulshot: boolean }>();
     expectTypeOf<Extract<WorldCommand, { readonly type: "play-clip" }>>()
       .toEqualTypeOf<{ readonly type: "play-clip"; readonly entityId: string; readonly clipName: string }>();
   });
 
   it("enumerates the full event set", () => {
     expectTypeOf<WorldEvent["type"]>().toEqualTypeOf<
-      | "spawn" | "update" | "despawn" | "skill-cast"
+      | "spawn" | "update" | "despawn" | "skill-cast" | "attack"
       | "command-rejected" | "server-time" | "environment-ssq-info" | "environment-red-sky" | "move" | "stop" | "correct" | "teleport"
     >();
+  });
+
+  it("carries the attack record with attacker, target, flags byte and soulshot only", () => {
+    expectTypeOf<Extract<WorldEvent, { readonly type: "attack" }>>()
+      .toEqualTypeOf<{ readonly type: "attack"; readonly attackerId: string; readonly targetId: string; readonly flags: number; readonly soulshot: boolean }>();
   });
 
   it("carries the source collision cylinder, or null when unresolved, on every spawn", () => {
