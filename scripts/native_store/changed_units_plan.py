@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from collections import Counter
-
 from actors.actor_material_programs import MATERIAL_PROGRAMS_ALGORITHM_VERSION, MATERIAL_PROGRAMS_BATCH_NAME, MATERIAL_PROGRAMS_STEP
 from actors.actor_sound_bindings import ACTOR_SOUND_STEP
 from actors.actor_sound_conversion import ACTOR_SOUND_ALGORITHM_VERSION, ACTOR_SOUND_UNIT_STEP
@@ -19,9 +17,9 @@ from actors.skill_bundle_step_names import SKILL_DISPATCH_CLASS_STEP, SKILL_EFFE
 from actors.skill_dispatch_class_conversion import SKILL_DISPATCH_CLASS_ALGORITHM_VERSION
 from actors.skill_effect_conversion import SKILL_EFFECT_ROOT_ALGORITHM_VERSION
 from native_store.catalog_writer import read_store_catalog
-from native_store.merge_lane_store import lane_union_catalog, read_required_catalog_bytes
+from native_store.merge_lane_store import lane_record_changes, lane_union_catalog, read_required_catalog_bytes
 from native_store.store_paths import lane_store_root, lane_work_root
-from native_store.unit_ledger import SEAL_RECORD_NAME, UnitLedger, UnitLedgerError
+from native_store.unit_ledger import SEAL_RECORD_NAME, UnitLedger
 from native_store.verified_file_writes import sha256_hex
 from native_store.write_lane_catalog import rebase_record_changes, union_record_changes
 
@@ -68,11 +66,19 @@ def rebase_plan(project_root, lane_name, shared_catalog_bytes):
     return {'lane': lane_name, **refusal_now_or(classify_the_lane_records)}
 
 
-def restage_record_changes(project_root, target_lane_name, shared_catalog_bytes):
-    lane_catalog_bytes = read_required_catalog_bytes(lane_store_root(project_root, target_lane_name), f'lane {target_lane_name}')
-    merge = lane_union_catalog(lane_catalog_bytes, shared_catalog_bytes, sha256_hex(shared_catalog_bytes))
+def merge_counts(merge):
     return {'addedRecordsBySlice': merge.added_record_counts, 'replacedRecordsBySlice': merge.replaced_record_counts,
             'skippedRecordsBySlice': merge.skipped_record_counts}
+
+
+def restage_record_changes(project_root, target_lane_name, shared_catalog_bytes):
+    lane_catalog_bytes = read_required_catalog_bytes(lane_store_root(project_root, target_lane_name), f'lane {target_lane_name}')
+    return merge_counts(lane_union_catalog(lane_catalog_bytes, shared_catalog_bytes, sha256_hex(shared_catalog_bytes)))
+
+
+def restage_record_changes_before_the_union(project_root, target_lane_name, shared_catalog_bytes):
+    lane_catalog_bytes = read_required_catalog_bytes(lane_store_root(project_root, target_lane_name), f'lane {target_lane_name}')
+    return merge_counts(lane_record_changes(lane_catalog_bytes, shared_catalog_bytes))
 
 
 def changed_units_plan(project_root, batch_names, rebase_lane_names, target_lane_name, union_lane_names, shared_catalog_bytes):
@@ -80,6 +86,6 @@ def changed_units_plan(project_root, batch_names, rebase_lane_names, target_lane
             'batches': [batch_plan(project_root, batch_name) for batch_name in batch_names],
             'rebases': [rebase_plan(project_root, lane_name, shared_catalog_bytes) for lane_name in rebase_lane_names],
             'union': {'lane': target_lane_name, 'unionLanes': list(union_lane_names),
-                      **refusal_now_or(lambda: union_record_changes(project_root, target_lane_name, union_lane_names))},
+                      **refusal_now_or(lambda: union_record_changes(project_root, target_lane_name, union_lane_names, rebase_lane_names))},
             'restage': {'lane': target_lane_name,
-                        **refusal_now_or(lambda: restage_record_changes(project_root, target_lane_name, shared_catalog_bytes))}}
+                        **refusal_now_or(lambda: restage_record_changes_before_the_union(project_root, target_lane_name, shared_catalog_bytes))}}

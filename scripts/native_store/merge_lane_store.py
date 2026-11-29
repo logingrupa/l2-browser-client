@@ -22,7 +22,7 @@ from native_store.catalog_writer import (KNOWN_CATALOG_SLICES, decode_store_cata
 from native_store.verified_file_writes import sha256_hex
 from native_store.pinned_store_verification import PINNED_STORE_VERIFICATION_WORKER_COUNT, verify_pinned_store_files
 from native_store.store_file_copy import add_store_file_source, copy_store_files, missing_store_file_sources
-from native_store.store_paths import SHA256_PATTERN, confined_child_path, read_lane_parts_by_name, refuse_reparse_points
+from native_store.store_paths import SHA256_PATTERN, confined_child_path, read_integration_branch_prefixes, refuse_reparse_points
 from native_store.tile_manifest_collision_pin import require_tile_manifests_pin_collision
 from native_store.unit_ledger import run_at_below_normal_priority
 
@@ -35,8 +35,6 @@ ASSET_MANIFEST_NAME = 'asset.json'
 MAIN_CHECKOUT_STORE_PARTS = ('public', 'l2')
 MAIN_CHECKOUT_ONLY_MESSAGE = 'merge_lane_store runs only in the main checkout (integration thread); this is a linked worktree'
 SCRIPT_CHECKOUT_ROOT = SCRIPTS_ROOT.parent
-LANE_CHECKOUT_NAME_PREFIX = 'l2b-'
-INTEGRATION_LANE_NAME = 'integration'
 
 
 class LaneStoreMergeRefusedError(ValueError):
@@ -69,20 +67,17 @@ def checkout_branch(checkout_root):
     return completed.stdout.strip()
 
 
-def lane_branch_prefixes():
-    return {prefix for lane_name, parts in read_lane_parts_by_name().items() if lane_name != INTEGRATION_LANE_NAME
-            for prefix in (lane_name, *parts)}
-
-
 def require_integration_checkout(directory):
-    checkout_root = read_git_checkout_paths(directory).top_level
-    if checkout_root.name.startswith(LANE_CHECKOUT_NAME_PREFIX):
-        raise LaneStoreMergeRefusedError(f'a lane checkout never writes the served public/l2; only the integration thread restages: {checkout_root}')
-    branch = checkout_branch(checkout_root)
-    branch_part, separator, _ = branch.partition('/')
-    if separator and branch_part in lane_branch_prefixes():
-        raise LaneStoreMergeRefusedError(f'branch {branch} is lane work of part {branch_part}; only the integration thread restages: {checkout_root}')
-    return checkout_root
+    checkout_paths = read_git_checkout_paths(directory)
+    if checkout_paths.git_directory == checkout_paths.common_directory:
+        return checkout_paths.top_level
+    branch = checkout_branch(checkout_paths.top_level)
+    branch_prefix, separator, _ = branch.partition('/')
+    if separator and branch_prefix in read_integration_branch_prefixes():
+        return checkout_paths.top_level
+    allowed_prefixes = ', '.join(f'{prefix}/' for prefix in sorted(read_integration_branch_prefixes()))
+    raise LaneStoreMergeRefusedError(f'only the main checkout or an integration branch ({allowed_prefixes}) writes the served public/l2; '
+                                     f'{checkout_paths.top_level} is on {branch or "a detached head"}')
 
 
 def require_main_checkout(current_directory):
@@ -205,14 +200,17 @@ def verified_lane_store_file_sources(lane_store_root, verified_store_file_by_key
     return store_file_sources
 
 
-def lane_union_catalog(lane_catalog_bytes, target_catalog_bytes, expected_base_catalog_sha256):
+def lane_record_changes(lane_catalog_bytes, target_catalog_bytes):
     lane_catalog = decode_store_catalog(lane_catalog_bytes)
-    target_catalog = decode_store_catalog(target_catalog_bytes)
-    require_one_base_catalog(sha256_hex(target_catalog_bytes), lane_catalog, expected_base_catalog_sha256)
     merged, written_records_by_slice, added_counts, replaced_counts, skipped_counts = target_catalog_with_lane_records(
-        target_catalog, lane_records_by_slice(lane_catalog))
-    catalog_bytes = json_bytes(merged) if written_records_by_slice else target_catalog_bytes
-    return LaneRecordMerge(written_records_by_slice, added_counts, replaced_counts, skipped_counts, catalog_bytes)
+        decode_store_catalog(target_catalog_bytes), lane_records_by_slice(lane_catalog))
+    return LaneRecordMerge(written_records_by_slice, added_counts, replaced_counts, skipped_counts,
+                           json_bytes(merged) if written_records_by_slice else target_catalog_bytes)
+
+
+def lane_union_catalog(lane_catalog_bytes, target_catalog_bytes, expected_base_catalog_sha256):
+    require_one_base_catalog(sha256_hex(target_catalog_bytes), decode_store_catalog(lane_catalog_bytes), expected_base_catalog_sha256)
+    return lane_record_changes(lane_catalog_bytes, target_catalog_bytes)
 
 
 def merge_verified_lane_store(lane_store_root, target_root, expected_base_catalog_sha256):

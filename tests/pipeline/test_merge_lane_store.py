@@ -353,19 +353,40 @@ class LaneStoreMergeCommandLineTests(unittest.TestCase):
         self.assertEqual((exit_code, output), (1, ''))
         self.assertIn('--expected-base-catalog-sha256 must be 64 lowercase hex characters', errors)
 
-    def test_a_merge_script_of_a_lane_checkout_or_a_lane_branch_is_refused_before_any_store_is_opened(self):
+    def linked_worktrees_of_a_committed_checkout(self):
+        repository = self.fixture.temporary_root / 'gate-repository'
+        git_command = ['git', '-c', 'user.name=gate-fixture', '-c', 'user.email=gate-fixture@example.invalid', '-C', str(repository)]
+        subprocess.run(['git', 'init', '--quiet', str(repository)], check=True, capture_output=True)
+        subprocess.run([*git_command, 'commit', '--quiet', '--allow-empty', '-m', 'fixture'], check=True, capture_output=True)
+        worktrees = {}
+        for folder_name, branch_arguments in (('speed-checkout', ['-b', 'speed/restage-hard-links']), ('agent-checkout', ['-b', 'worktree-agent-a7ec']),
+                                              ('detached-checkout', ['--detach']), ('roadmap-checkout', ['-b', 'plan/autonomous-roadmap'])):
+            worktree = self.fixture.temporary_root / folder_name
+            subprocess.run([*git_command, 'worktree', 'add', '--quiet', *branch_arguments, str(worktree)], check=True, capture_output=True)
+            self.addCleanup(subprocess.run, [*git_command, 'worktree', 'remove', '--force', str(worktree)], capture_output=True)
+            worktrees[folder_name] = worktree
+        return repository, worktrees
+
+    def test_only_the_main_checkout_and_an_integration_branch_pass_the_restage_gate(self):
+        repository, worktrees = self.linked_worktrees_of_a_committed_checkout()
+        for folder_name, described_head in (('speed-checkout', 'speed/restage-hard-links'), ('agent-checkout', 'worktree-agent-a7ec'),
+                                            ('detached-checkout', 'a detached head')):
+            with self.subTest(checkout=folder_name):
+                with self.assertRaisesRegex(LaneStoreMergeRefusedError, f'^only the main checkout or an integration branch \\(plan/\\) writes '
+                                                                        f'the served public/l2; .* is on {described_head}$'):
+                    merge_lane_store_module.require_integration_checkout(worktrees[folder_name])
+        self.assertEqual(merge_lane_store_module.require_integration_checkout(worktrees['roadmap-checkout']),
+                         Path(os.path.realpath(worktrees['roadmap-checkout'])))
+        self.assertEqual(merge_lane_store_module.require_integration_checkout(repository), Path(os.path.realpath(repository)))
+
+    def test_a_merge_script_outside_an_integration_checkout_is_refused_before_any_store_is_opened(self):
         main_checkout = self.build_main_checkout()
-        lane_checkout = self.fixture.temporary_root / 'l2b-world'
-        subprocess.run(['git', 'init', '--quiet', str(lane_checkout)], check=True, capture_output=True)
-        subprocess.run(['git', '-C', str(self.integration_checkout), 'checkout', '--quiet', '-b', 'world/terrain-layouts'], check=True,
-                       capture_output=True)
+        _, worktrees = self.linked_worktrees_of_a_committed_checkout()
         snapshot = snapshot_tree(main_checkout / 'public' / 'l2')
-        for script_checkout, message in ((lane_checkout, 'a lane checkout never writes the served public/l2'),
-                                         (self.integration_checkout, 'branch world/terrain-layouts is lane work of part world')):
-            with self.subTest(script_checkout=script_checkout.name), patch.object(merge_lane_store_module, 'SCRIPT_CHECKOUT_ROOT', script_checkout):
-                exit_code, output, errors = self.run_main_in(main_checkout, self.merge_arguments('public/l2'))
-                self.assertEqual((exit_code, output), (1, ''))
-                self.assertIn(message, errors)
+        with patch.object(merge_lane_store_module, 'SCRIPT_CHECKOUT_ROOT', worktrees['speed-checkout']):
+            exit_code, output, errors = self.run_main_in(main_checkout, self.merge_arguments('public/l2'))
+        self.assertEqual((exit_code, output), (1, ''))
+        self.assertIn('is on speed/restage-hard-links', errors)
         self.assertEqual(snapshot_tree(main_checkout / 'public' / 'l2'), snapshot)
 
     def test_the_main_checkout_merges_into_public_l2_and_prints_the_result_as_json(self):

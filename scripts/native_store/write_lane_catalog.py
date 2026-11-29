@@ -130,12 +130,17 @@ def union_lane_holds_an_unverified_file_the_target_lacks(union_lane_relative_pat
                                                for relative in union_lane_relative_paths)
 
 
-def checked_union_lane_catalog(project_root, union_lane_name, base_sha256):
+def read_union_lane_catalog(project_root, union_lane_name):
     union_store_root = lane_store_root(project_root, union_lane_name)
     union_catalog, union_catalog_bytes = read_store_catalog(union_store_root)
     if union_catalog_bytes is None:
         raise LaneCatalogError(f'union lane {union_lane_name} has no catalog: {union_store_root / "catalog.json"}')
     require_known_catalog_fields(f'union lane {union_lane_name}', union_catalog)
+    return union_store_root, union_catalog
+
+
+def checked_union_lane_catalog(project_root, union_lane_name, base_sha256):
+    union_store_root, union_catalog = read_union_lane_catalog(project_root, union_lane_name)
     union_base_sha256 = union_catalog.get('sourceCatalogSha256')
     if union_base_sha256 != base_sha256:
         raise LaneCatalogError(f'union lane {union_lane_name} was built on base catalog sha256 {union_base_sha256}; '
@@ -266,19 +271,25 @@ def union_catalog_of_lanes(project_root, lane_name, union_lane_names, base_sha25
                            'fullyVerifiedUnionLanes': union_check.fully_verified_union_lanes, **union_record_counts(union_check)}
 
 
-def union_record_changes(project_root, lane_name, union_lane_names):
+def union_record_changes(project_root, lane_name, union_lane_names, lanes_rebased_first):
     union_lane_names = list(union_lane_names)
     require_distinct_union_lanes(lane_name, union_lane_names)
     base_sha256 = sha256_hex(read_base_catalog_bytes(project_root))
     earlier_catalog, _ = read_store_catalog(lane_store_root(project_root, lane_name))
     union_check = new_union_check(project_root, lane_name, earlier_catalog, False)
     union_catalog = empty_store_catalog()
-    owner_and_record_by_record_key = {}
+    owner_and_record_by_record_key, lanes_the_rebase_repins = {}, []
     for union_lane_name in union_lane_names:
-        _, union_lane_catalog = checked_union_lane_catalog(project_root, union_lane_name, base_sha256)
+        if union_lane_name in lanes_rebased_first:
+            _, union_lane_catalog = read_union_lane_catalog(project_root, union_lane_name)
+            if union_lane_catalog.get('sourceCatalogSha256') != base_sha256:
+                lanes_the_rebase_repins.append(union_lane_name)
+        else:
+            _, union_lane_catalog = checked_union_lane_catalog(project_root, union_lane_name, base_sha256)
         union_records_to_verify(union_lane_catalog, union_check)
         union_catalog = merge_agreeing_union_records(union_lane_name, union_lane_catalog, union_catalog, owner_and_record_by_record_key)
-    return {**union_record_counts(union_check), 'unownedEarlierRecords': len(unowned_earlier_records(earlier_catalog, union_catalog))}
+    return {**union_record_counts(union_check), 'unownedEarlierRecords': len(unowned_earlier_records(earlier_catalog, union_catalog)),
+            'unionLanesTheRebaseRepins': lanes_the_rebase_repins}
 
 
 def rebase_record_changes(project_root, lane_name, catalog, base_catalog_bytes, full_verify):

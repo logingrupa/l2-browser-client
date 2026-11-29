@@ -4,6 +4,7 @@
     "maximumParallelLanes": 3,
     "branchPattern": "<part>/<slug>",
     "unclaimedPathOwner": "integration",
+    "integrationBranchPrefixes": ["plan"],
     "sharedByAllLanes": [
       "tests/browser/**",
       "tests/fixtures/**",

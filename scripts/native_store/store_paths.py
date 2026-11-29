@@ -94,6 +94,15 @@ def confined_child_path(root, relative):
 
 
 @cache
+def read_integration_branch_prefixes():
+    ownership = json.loads(LANE_OWNERSHIP_PATH.read_text(encoding='utf-8'))
+    prefixes = ownership.get('rules', {}).get('integrationBranchPrefixes') if isinstance(ownership, dict) else None
+    if not (isinstance(prefixes, list) and prefixes and all(isinstance(prefix, str) and prefix and '/' not in prefix for prefix in prefixes)):
+        raise StorePathError(f'lane ownership rules name no integrationBranchPrefixes: {LANE_OWNERSHIP_PATH}')
+    return frozenset(prefixes)
+
+
+@cache
 def read_lane_parts_by_name():
     ownership = json.loads(LANE_OWNERSHIP_PATH.read_text(encoding='utf-8'))
     lanes = ownership.get('lanes') if isinstance(ownership, dict) else None

@@ -183,22 +183,32 @@ class PublishChangedUnitsTests(unittest.TestCase):
         plan = changed_units_plan(self.project, [], ['world'], 'integration', ['world', 'world'], catalog_path.read_bytes())
         self.assertRegex(plan['rebases'][0]['refusedNow'], '^lane world catalog models record ')
         self.assertEqual(plan['union']['refusedNow'], 'union lane world is listed twice')
-        self.assertRegex(plan['restage']['refusedNow'], 'differs from the target catalog sha256')
+        not_rebased = changed_units_plan(self.project, [], [], 'integration', list(UNION_LANE_NAMES), catalog_path.read_bytes())
+        self.assertRegex(not_rebased['union']['refusedNow'], '^union lane world was built on base catalog sha256 ')
 
-    def linked_worktree(self, folder_name, branch):
+    def test_a_plan_counts_union_lanes_the_run_rebases_first_and_the_restage_before_the_union_on_a_moved_base(self):
+        catalog_path = self.project / 'public' / 'l2' / 'catalog.json'
+        catalog_path.write_bytes(json_bytes(dict(json.loads(catalog_path.read_bytes()), schemaVersion=1, tables=[])))
+        plan = changed_units_plan(self.project, [], list(UNION_LANE_NAMES), 'integration', list(UNION_LANE_NAMES), catalog_path.read_bytes())
+        self.assertEqual((plan['union']['skippedRecordsBySlice'], plan['union']['unionLanesTheRebaseRepins']), ({'models': 2}, ['world', 'actors']))
+        self.assertEqual(plan['restage']['skippedRecordsBySlice'], {'models': 2})
+        self.assertNotIn('refusedNow', plan['restage'])
+
+    def linked_worktree(self, folder_name, branch_arguments):
         git('-C', str(self.project), 'add', '--all')
         git('-C', str(self.project), 'commit', '--quiet', '--allow-empty', '-m', 'fixture')
         worktree = self.project.parent / folder_name
-        git('-C', str(self.project), 'worktree', 'add', '--quiet', '-b', branch, str(worktree))
+        git('-C', str(self.project), 'worktree', 'add', '--quiet', *branch_arguments, str(worktree))
         self.addCleanup(git, '-C', str(self.project), 'worktree', 'remove', '--force', str(worktree))
         return worktree
 
-    def test_a_restage_from_a_lane_checkout_or_a_lane_branch_is_refused_before_any_step(self):
-        for folder_name, branch, message in (('feature-checkout', 'actors/power-strike-cast', 'branch actors/power-strike-cast is lane work of part actors'),
-                                             ('l2b-skills', 'plan/skills-restage', 'a lane checkout never writes the served public/l2')):
-            with self.subTest(branch=branch):
-                worktree = self.linked_worktree(folder_name, branch)
-                with self.assertRaisesRegex(PublishStepRefusedError, f'^restage refused: {message}'):
+    def test_a_restage_outside_an_integration_checkout_is_refused_before_any_step(self):
+        for folder_name, branch_arguments, described_head in (('speed-checkout', ['-b', 'speed/restage-hard-links'], 'speed/restage-hard-links'),
+                                                              ('detached-checkout', ['--detach'], 'a detached head')):
+            with self.subTest(checkout=folder_name):
+                worktree = self.linked_worktree(folder_name, branch_arguments)
+                with self.assertRaisesRegex(PublishStepRefusedError, f'^restage refused: only the main checkout or an integration branch .* is on '
+                                                                     f'{described_head}$'):
                     publish_changed_units(worktree, None, [], ['world'], 'integration', list(UNION_LANE_NAMES), True,
                                           run_command=RecordingConverter(self.project), report_step=lambda line, flush: self.printed.append(line))
                 self.assertEqual(self.printed, [])
