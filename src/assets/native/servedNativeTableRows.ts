@@ -1,4 +1,5 @@
-import { decodeUtf8Json, isPlainRecord } from "../../scene/world/nativeManifestRecordGuards";
+import { isPlainRecord } from "../../scene/world/nativeManifestRecordGuards";
+import { decodeUtf8Json } from "./decodeUtf8Json";
 import type { ServedNativeTableRead } from "./fetchServedNativeTable";
 
 const nativeTableKind = "native-table";

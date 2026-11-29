@@ -1,4 +1,5 @@
-import { decodeUtf8Json, isPlainRecord } from "../../scene/world/nativeManifestRecordGuards";
+import { isPlainRecord } from "../../scene/world/nativeManifestRecordGuards";
+import { decodeUtf8Json } from "./decodeUtf8Json";
 import type { AssetPackage } from "../package/readAssetPackage";
 import { boundAliasStatuses } from "./nativeAnimationAliases";
 
