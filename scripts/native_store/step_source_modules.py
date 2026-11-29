@@ -18,6 +18,7 @@ ACTORS_STEP_SOURCE_MODULES = {
     'actor-sounds': ACTOR_SOUND_STEP_SOURCE_MODULES, 'characters': ('actors.character_census',), 'npc-model': NPC_STEP_SOURCE_MODULES,
     'npc-profile': NPC_STEP_SOURCE_MODULES, 'npc-profile-pack': NPC_STEP_SOURCE_MODULES, 'items': ('actors.item_census',),
     'skill-effect-root': SKILL_STEP_SOURCE_MODULES, 'skill-dispatch-class': SKILL_STEP_SOURCE_MODULES,
+    'skill-source-dispatch': SKILL_STEP_SOURCE_MODULES,
 }
 DATA_UI_STEP_SOURCE_MODULES = {
     'decode': ('data.convert_tables',), 'name-index': ('data.table_name_indexes',), 'textures': ('data.convert_ui',),

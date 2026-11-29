@@ -12,12 +12,13 @@ from actors.npc_requests import CONVERTER_REFUSED_REASON_PREFIX, FAILED_STATUS, 
 from actors.npc_store_records import file_output_record
 from actors.path_free_messages import path_free_reason
 from actors.skill_binding_table import (DISPATCH_CANDIDATE_STATUSES, EFFECT_BUNDLE_CLASS_LIMIT_REASON_PREFIX, NO_EXACT_SKILLSOUND_ROW_REASON,
-                                        SKILLS_GAP_ROW_STEP, VISUAL_ROOT_STATUS, DecodedSkillTables, emitter_class_root_outcome,
-                                        representative_skill_binding, skill_binding_gap_rows, skill_bindings_by_visual_root,
-                                        visual_roots_in_first_key_order)
+                                        REVIEWED_SOURCE_DISPATCH_STATUS, SKILLS_GAP_ROW_STEP, VISUAL_ROOT_STATUS, DecodedSkillTables,
+                                        emitter_class_root_outcome, representative_skill_binding, skill_binding_gap_rows,
+                                        skill_bindings_by_visual_root, visual_roots_in_first_key_order)
 from actors.skill_bundle_step_names import SKILL_EFFECT_ROOT_STEP, SOURCE_BUNDLE_FOLDER
 from actors.skill_dispatch_class_conversion import (SKILL_DISPATCH_CLASS_BUNDLE_ID_PREFIX, SkillDispatchClassUnits,
                                                     skill_dispatch_class_bundle_id)
+from actors.skill_source_dispatch_unit import SkillSourceDispatchUnits
 from actors.skill_unit_inventory import skill_root_key
 from native_assets import UMODEL_SHA256, implementation_hash
 from native_assets_lib.gltf import json_bytes
@@ -27,7 +28,8 @@ from native_effect_bundle import migrate_effect_bundle
 from native_assets_lib.class_default_inheritance import MAX_CLASSES
 from native_assets_lib.emitter_classes import read_simulated_emitter_classes
 from native_store.canonical_json import canonical_json_bytes
-from native_store.catalog_writer import add_store_file, merge_catalog_slice_records, read_store_catalog, write_store
+from native_store.catalog_record_replacement import catalog_with_records_replaced, catalog_without_records
+from native_store.catalog_writer import add_store_file, read_store_catalog, write_store
 from native_store.gap_rows import write_gap_rows
 from native_store.unit_ledger import RECEIPT_RECORD_NAME, UnitLedger, locked_input_records
 from reference_client_guard import ReferenceClientLockError
@@ -101,6 +103,10 @@ def skill_effect_component_record(skill_id, level, visual_root, manifest_sha256)
             'manifest': f'/l2/{EFFECT_STORE_FOLDER}/{manifest_sha256}/{STAGED_MANIFEST_NAME}', 'manifestSha256': manifest_sha256}
 
 
+def skill_source_dispatch_component_record(record_id, manifest_sha256):
+    return {'id': record_id, 'manifest': f'/l2/{EFFECT_STORE_FOLDER}/{manifest_sha256}/{STAGED_MANIFEST_NAME}', 'manifestSha256': manifest_sha256}
+
+
 def skill_dispatch_class_component_record(effect_object, manifest_sha256):
     bundle_id = skill_dispatch_class_bundle_id(effect_object)
     return {'id': bundle_id, 'bundleId': bundle_id, 'manifest': f'/l2/{EFFECT_STORE_FOLDER}/{manifest_sha256}/{STAGED_MANIFEST_NAME}',
@@ -150,6 +156,7 @@ class SkillEffectConversionRun:
                               **{path: hashlib.sha256((self.project_root / path).read_bytes()).hexdigest() for path in TOOL_IDENTITY_FILES}}
         self.input_records = locked_input_records(sorted({self.tables.skill_table['source'], self.tables.sound_table['source']}))
         self.dispatch_classes = SkillDispatchClassUnits(self, self.tables.dispatch_candidates['document'], self.tables.binding_rows)
+        self.source_dispatches = SkillSourceDispatchUnits(self, self.tables.binding_rows)
 
     def root_work(self, visual_root):
         representative = representative_skill_binding(self.bindings_by_root[visual_root])
@@ -242,16 +249,18 @@ class SkillEffectConversionRun:
                 outcomes[visual_root] = self.published_bundle_outcome(self.ledger.unit_step_directory(skill_root_key(visual_root)), sealed)
         return outcomes
 
-    def write_gap_rows(self, root_outcomes):
-        rows = skill_binding_gap_rows(self.tables.binding_rows, root_outcomes, self.tables.skill_table_identity)
+    def write_gap_rows(self, root_outcomes, source_dispatch_outcomes):
+        rows = skill_binding_gap_rows(self.tables.binding_rows, root_outcomes, source_dispatch_outcomes, self.tables.skill_table_identity)
         write_gap_rows(self.project_root, self.ledger.lane_name, SKILLS_GAP_ROW_STEP, rows)
         return rows
 
-    def write_store_records(self, root_outcomes, class_outcomes):
+    def write_store_records(self, root_outcomes, class_outcomes, source_dispatch_outcomes):
         catalog, before = read_store_catalog(self.store_root)
         catalog['effectComponents'] = [record for record in catalog.get('effectComponents', [])
                                        if not str(record.get('bundleId', '')).startswith((SKILL_ROOT_BUNDLE_ID_PREFIX,
                                                                                          SKILL_DISPATCH_CLASS_BUNDLE_ID_PREFIX))]
+        catalog = catalog_without_records(catalog, 'effectComponents',
+                                          {outcome['recordId'] for outcome in source_dispatch_outcomes.values() if not outcome['converted']})
         files, records = {}, []
         for visual_root, outcome in sorted(root_outcomes.items()):
             if not outcome['converted']:
@@ -267,9 +276,15 @@ class SkillEffectConversionRun:
             staged_root = self.dispatch_classes.ledger.unit_step_directory(unit_key) / STAGED_EFFECTS_FOLDER / outcome['manifestSha256']
             add_staged_effect_store_files(files, staged_root, outcome['manifestSha256'])
             records.append(skill_dispatch_class_component_record(effect_object, outcome['manifestSha256']))
+        for outcome in source_dispatch_outcomes.values():
+            if not outcome['converted']:
+                continue
+            staged_root = self.source_dispatches.ledger.unit_step_directory(outcome['unitKey']) / STAGED_EFFECTS_FOLDER / outcome['manifestSha256']
+            add_staged_effect_store_files(files, staged_root, outcome['manifestSha256'])
+            records.append(skill_source_dispatch_component_record(outcome['recordId'], outcome['manifestSha256']))
         if records:
-            catalog = merge_catalog_slice_records(catalog, 'effectComponents', records,
-                                                  len(self.tables.binding_rows) + len(self.dispatch_classes.classes))
+            catalog = catalog_with_records_replaced(catalog, 'effectComponents', records, len(self.tables.binding_rows)
+                                                    + len(self.dispatch_classes.classes) + len(self.source_dispatches.bindings))
         catalog['effectComponents'] = sorted(catalog.get('effectComponents', []), key=lambda record: record['id'])
         after = json_bytes(catalog)
         return write_store(self.store_root, files, before, after)
@@ -277,8 +292,9 @@ class SkillEffectConversionRun:
     def finish(self):
         root_outcomes = self.root_outcomes()
         class_outcomes = self.dispatch_classes.class_outcomes()
-        gap_rows = self.write_gap_rows(root_outcomes)
-        store = self.write_store_records(root_outcomes, class_outcomes)
+        source_dispatch_outcomes = self.source_dispatches.source_dispatch_outcomes()
+        gap_rows = self.write_gap_rows(root_outcomes, source_dispatch_outcomes)
+        store = self.write_store_records(root_outcomes, class_outcomes, source_dispatch_outcomes)
         return {'store': store, 'gapRowStatuses': {status: sum(1 for row in gap_rows if row['status'] == status)
                                                    for status in sorted({row['status'] for row in gap_rows})},
                 'emitterFeatureGapRoots': emitter_feature_gap_roots_by_reason(root_outcomes)}
@@ -301,6 +317,8 @@ def convert_skill(run, skill_id, level):
         outcomes = [run.convert_root(binding['visualRoot'])]
     elif binding['status'] in DISPATCH_CANDIDATE_STATUSES:
         outcomes = [run.dispatch_classes.convert_class(effect_object) for effect_object in candidate_classes_of_binding(binding)]
+    elif binding['status'] == REVIEWED_SOURCE_DISPATCH_STATUS:
+        outcomes = [run.source_dispatches.convert_source_dispatch(binding['key'])]
     else:
         outcomes = [{'key': binding['key'], 'status': binding['status'], 'reason': binding['reason'], 'cacheHit': False}]
     return outcomes, run.finish()
@@ -313,6 +331,9 @@ def pending_skill_units(run):
     for effect_object in run.dispatch_classes.classes_in_first_row_order():
         yield ('dispatchClass', run.dispatch_classes.is_sealed(effect_object),
                lambda effect_object=effect_object: run.dispatch_classes.convert_class(effect_object))
+    for binding_key in run.source_dispatches.keys_in_skill_order():
+        yield ('sourceDispatch', run.source_dispatches.is_sealed(binding_key),
+               lambda binding_key=binding_key: run.source_dispatches.convert_source_dispatch(binding_key))
 
 
 def convert_skill_batch_slice(run, limit, preflight):
@@ -327,7 +348,8 @@ def convert_skill_batch_slice(run, limit, preflight):
         outcomes.append(convert())
         converted[unit_kind] += 1
     return outcomes, {**run.finish(), 'convertedRoots': converted['root'], 'alreadySealedRoots': already_sealed['root'],
-                      'convertedDispatchClasses': converted['dispatchClass'], 'alreadySealedDispatchClasses': already_sealed['dispatchClass']}
+                      'convertedDispatchClasses': converted['dispatchClass'], 'alreadySealedDispatchClasses': already_sealed['dispatchClass'],
+                      'convertedSourceDispatches': converted['sourceDispatch'], 'alreadySealedSourceDispatches': already_sealed['sourceDispatch']}
 
 
 def printed_skill_outcome(outcome):

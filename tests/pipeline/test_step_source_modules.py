@@ -97,6 +97,21 @@ class StepSourceModulesTests(unittest.TestCase):
         self.assertNotIn('actors/convert_actors.py', items | skills)
         self.assertNotIn('world/tile_census_validation.py', items | skills)
 
+    def test_the_skill_source_dispatch_step_shares_the_skill_closure_that_holds_its_unit_and_its_placement_validator(self):
+        from native_store.step_source_modules import SKILL_STEP_SOURCE_MODULES
+        self.assertIs(step_source_modules('actors', 'skill-source-dispatch'), SKILL_STEP_SOURCE_MODULES)
+        closure = set(ScriptsSourceIndex(SCRIPTS_ROOT).closure_relative_paths(SKILL_STEP_SOURCE_MODULES))
+        self.assertTrue({'actors/skill_source_dispatch_unit.py', 'actors/skill_dispatch_placement.py'} <= closure)
+
+    def test_the_source_dispatch_placement_edits_stale_only_the_three_skill_steps(self):
+        index = ScriptsSourceIndex(SCRIPTS_ROOT)
+        placement_edits = {'actors/skill_dispatch_placement.py', 'actors/skill_dispatch_placement_summary.py', 'actors/skill_source_dispatch_unit.py',
+                           'actors/skill_effect_conversion.py', 'actors/skill_binding_table.py', 'actors/skill_bundle_step_names.py',
+                           'native_effect_bundle.py', 'stage-native-effect.mjs'}
+        staled = sorted((lane, step) for lane, steps in STEP_SOURCE_MODULES_BY_LANE.items() for step, modules in steps.items()
+                        if placement_edits & set(index.closure_relative_paths(modules)))
+        self.assertEqual(staled, [('actors', 'skill-dispatch-class'), ('actors', 'skill-effect-root'), ('actors', 'skill-source-dispatch')])
+
     def test_every_world_tile_step_names_its_own_module(self):
         from world.tile_step_registry import TILE_STEP_NAMES
         self.assertEqual(sorted(set(TILE_STEP_NAMES) - set(STEP_SOURCE_MODULES_BY_LANE['world'])), [])

@@ -10,6 +10,7 @@ import struct
 import sys
 import zipfile
 
+from actors.skill_dispatch_placement_summary import dispatch_validation_scope, native_attachment_and_dispatch_gap_reason, validate_placement_when_present
 from native_assets import Converter, UMODEL, UMODEL_SHA256, implementation_hash, verify_archive
 from native_assets_lib.class_default_inheritance import (DefaultReader, class_default_tool_paths,
                                                         merge_typed_defaults_replacing_raw_values_whole)
@@ -163,6 +164,7 @@ def validate_source_dispatch(client, recipe):
     if dispatch is None:
         return None
     _dispatch_recipe(dispatch, {item['object'].casefold() for item in recipe['effectClasses']})
+    validate_placement_when_present(dispatch)
     _check_sources(client, [dispatch['binary']])
     data = require_reference_client(client).require_equal_file(safe_name(dispatch['binary']['path'])).read_bytes()
     if hashlib.sha256(data).hexdigest() != dispatch['binary']['sha256']:
@@ -185,7 +187,7 @@ def validate_source_dispatch(client, recipe):
                 raise FormatError('Reviewed native dispatch check failed: ' + binding['stage'] + '/' + label)
             checks.append({'stage': binding['stage'], 'check': label, 'va': hex(address), 'hex': actual.hex()})
     return {**copy.deepcopy(dispatch), 'checks': checks,
-        'validationScope': 'Pinned binary, reviewed switch selectors/targets, class literals and authored defaults only; observations are retained review metadata, not executed behavior.'}
+        'validationScope': dispatch_validation_scope(dispatch)}
 
 
 def validate_dispatch_defaults(dispatch, effects):
@@ -277,9 +279,7 @@ def _extract_bundle(client, recipe, output, save, converter_output):
     gaps = [
         {'feature': 'native-particle-runtime', 'reason': 'Raw authored emitter data is migrated; Babylon particle integration is not implemented.'},
         {'feature': 'native-blend-equations', 'reason': 'DrawStyle/material values and enums are retained; native render equations are not inferred from names.'},
-        {'feature': 'native-attachment-and-dispatch', 'reason':
-            'Reviewed source dispatch and attachment observations are retained; live attachment, conditional placement and lifecycle behavior remain unverified.' if dispatch else
-            'Native C++ skill dispatch, attachment and trail formulas are not recovered.'},
+        {'feature': 'native-attachment-and-dispatch', 'reason': native_attachment_and_dispatch_gap_reason(dispatch)},
         {'feature': 'full-character-attack-motion', 'reason': 'Full native attack and coordinated skill motion remain visually unverified; no clip is guessed.'},
         {'feature': 'implicit-native-constructor-values', 'reason': 'Only recovered authored/inherited defaults are represented; absent constructor/zero values are not synthesized.'},
     ]

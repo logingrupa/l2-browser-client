@@ -14,6 +14,7 @@ from actors.skill_effect_conversion import (ROOT_OUTCOME_RECORD_NAME, SKILL_EFFE
                                             STAGED_MANIFEST_NAME, SkillEffectConversionRun, emitter_feature_gap_roots_by_reason)
 from actors.npc_store_records import file_output_record
 from actors.skill_dispatch_class_conversion import SkillDispatchClassUnits
+from actors.skill_source_dispatch_unit import SkillSourceDispatchUnits
 from native_assets_lib.gltf import json_bytes
 from native_store.canonical_json import canonical_json_bytes
 from native_store.catalog_writer import STORE_CATALOG_NAME, read_store_catalog
@@ -58,6 +59,7 @@ class SyntheticSkillEffectRun(SkillEffectConversionRun):
         self.tool_identity = {'converterSha256': 'b' * 64}
         self.input_records = INPUT_RECORDS
         self.dispatch_classes = SkillDispatchClassUnits(self, candidate_document, list(candidate_binding_rows))
+        self.source_dispatches = SkillSourceDispatchUnits(self, list(candidate_binding_rows))
 
     def seal_converted_root(self, components):
         unit_key, _, config, fingerprint = self.root_work(VISUAL_ROOT)
@@ -95,11 +97,11 @@ class SealedSkillRootOutcomeTests(unittest.TestCase):
 
     def test_a_rewrite_with_unchanged_outcomes_keeps_the_compact_lane_catalog_bytes_the_other_actor_writers_wrote(self):
         run = SyntheticSkillEffectRun(self.project_root, SIMULATED_BEFORE_RIBBON)
-        run.write_store_records(run.root_outcomes(), {})
+        run.write_store_records(run.root_outcomes(), {}, {})
         catalog, _ = read_store_catalog(run.store_root)
         compact_catalog_bytes = json_bytes(catalog)
         (run.store_root / STORE_CATALOG_NAME).write_bytes(compact_catalog_bytes)
-        run.write_store_records(run.root_outcomes(), {})
+        run.write_store_records(run.root_outcomes(), {}, {})
         self.assertEqual((run.store_root / STORE_CATALOG_NAME).read_bytes(), compact_catalog_bytes)
 
 

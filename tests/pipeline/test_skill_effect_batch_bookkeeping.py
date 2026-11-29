@@ -1,6 +1,7 @@
 import hashlib
 import json
 from pathlib import Path
+import shutil
 import sys
 import tempfile
 from types import SimpleNamespace
@@ -14,6 +15,7 @@ sys.path.insert(0, str(ROOT / 'tests' / 'pipeline'))
 from actors import skill_effect_conversion
 from actors.npc_store_records import file_output_record
 from actors.skill_binding_table import skill_bindings_by_visual_root
+from actors.skill_source_dispatch_unit import SkillSourceDispatchUnits
 from actors.skill_effect_conversion import (ROOT_OUTCOME_RECORD_NAME, STAGED_EFFECTS_FOLDER, STAGED_MANIFEST_NAME, convert_skill,
                                             convert_skill_batch_slice)
 from native_assets_lib.gltf import json_bytes
@@ -100,9 +102,9 @@ class SkillEffectBatchBookkeepingTests(unittest.TestCase):
         (self.project_root / 'artifacts').mkdir(parents=True)
         self.run = BatchSkillEffectRun(self.project_root)
         self.catalog_path = self.run.store_root / 'catalog.json'
-        patcher = mock.patch.object(skill_effect_conversion, 'merge_catalog_slice_records',
-                                    wraps=skill_effect_conversion.merge_catalog_slice_records)
-        self.merge_catalog_slice_records = patcher.start()
+        patcher = mock.patch.object(skill_effect_conversion, 'catalog_with_records_replaced',
+                                    wraps=skill_effect_conversion.catalog_with_records_replaced)
+        self.catalog_with_records_replaced = patcher.start()
         self.addCleanup(patcher.stop)
 
     def seal_both_converted_roots(self):
@@ -119,15 +121,15 @@ class SkillEffectBatchBookkeepingTests(unittest.TestCase):
         for visual_root, manifest_sha256 in ((TWO_LEVEL_ROOT, TWO_LEVEL_ROOT_MANIFEST_SHA256), (ONE_LEVEL_ROOT, ONE_LEVEL_ROOT_MANIFEST_SHA256)):
             self.assertEqual((self.run.store_root / 'effects' / manifest_sha256 / 'manifest.json').read_bytes(), staged_manifest_bytes(visual_root))
 
-    def test_the_records_of_every_converted_root_reach_the_catalog_through_one_merge(self):
+    def test_the_records_of_every_converted_root_reach_the_catalog_through_one_replacement(self):
         self.seal_both_converted_roots()
         self.run.finish()
-        [merge_call] = self.merge_catalog_slice_records.call_args_list
-        self.assertEqual(merge_call.args[1:], ('effectComponents', EXPECTED_EFFECT_COMPONENT_RECORDS, len(BINDING_ROWS)))
+        [replacement_call] = self.catalog_with_records_replaced.call_args_list
+        self.assertEqual(replacement_call.args[1:], ('effectComponents', EXPECTED_EFFECT_COMPONENT_RECORDS, len(BINDING_ROWS)))
 
-    def test_a_run_without_a_converted_root_makes_no_merge(self):
+    def test_a_run_without_a_converted_root_makes_no_replacement(self):
         self.run.finish()
-        self.assertEqual(self.merge_catalog_slice_records.call_count, 0)
+        self.assertEqual(self.catalog_with_records_replaced.call_count, 0)
         self.assertEqual(self.catalog_path.read_bytes(), json_bytes({'schemaVersion': 1, 'models': [], 'effectComponents': []}))
 
 
@@ -239,6 +241,126 @@ class SkillDispatchClassUnitTests(unittest.TestCase):
 
     def catalog_bytes(self):
         return (self.run.store_root / 'catalog.json').read_bytes()
+
+
+POWER_STRIKE_RECIPE_RELATIVE_PATH = 'recipes/native-power-strike.json'
+POWER_STRIKE_RECORD_ID = 'interlude:skill:3:level:1:raw-source-dispatch'
+POWER_STRIKE_UNIT_KEY = 'skill-source-dispatch:3:1'
+POWER_STRIKE_RECEIPT_EVIDENCE = 'work/skill-source-dispatch__3__1/skill-source-dispatch/receipt.json'
+POWER_STRIKE_BINDING_ROW = {'key': 'skill:3:1', 'skillId': 3, 'level': 1, 'status': 'reviewed-source-dispatch', 'visualRoot': None,
+                            'dispatchCandidates': None, 'soundRowOrdinal': 2, 'soundReason': None, 'reason': None}
+SERVED_MANIFEST_SHA256 = '8' * 64
+SERVED_POWER_STRIKE_RECORD = {'id': POWER_STRIKE_RECORD_ID, 'manifest': f'/l2/effects/{SERVED_MANIFEST_SHA256}/manifest.json',
+                              'manifestSha256': SERVED_MANIFEST_SHA256}
+
+
+def staged_source_dispatch_manifest_bytes(closure_item, source_dispatch):
+    return canonical_json_bytes({'components': [staged_component(f'{closure_item}.SpriteEmitter0', 'Engine.SpriteEmitter', {'assetId': 't'})],
+                                 'sourceDispatch': source_dispatch})
+
+
+def rewrite_recipe(recipe_path, change_recipe):
+    recipe = json.loads(recipe_path.read_bytes())
+    change_recipe(recipe)
+    recipe_path.write_text(json.dumps(recipe, indent=2) + '\n', encoding='utf-8')
+
+
+class SourceDispatchSkillEffectRun(CandidateClassSkillEffectRun):
+    def __init__(self, project_root):
+        super().__init__(project_root)
+        self.tables.binding_rows = [POWER_STRIKE_BINDING_ROW, *self.tables.binding_rows]
+        self.source_dispatches = SkillSourceDispatchUnits(self, self.tables.binding_rows)
+
+    def migrated_bundle_outcome(self, recipe, closure_item, closure_of, step_directory):
+        if 'sourceDispatch' not in recipe:
+            return super().migrated_bundle_outcome(recipe, closure_item, closure_of, step_directory)
+        self.migrated_recipes.append(recipe)
+        manifest_bytes = staged_source_dispatch_manifest_bytes(closure_item, recipe['sourceDispatch'])
+        manifest_sha256 = hashlib.sha256(manifest_bytes).hexdigest()
+        manifest_path = step_directory / STAGED_EFFECTS_FOLDER / manifest_sha256 / STAGED_MANIFEST_NAME
+        manifest_path.parent.mkdir(parents=True)
+        manifest_path.write_bytes(manifest_bytes)
+        return {'status': 'converted', 'reason': None, 'emitterClasses': ['Engine.SpriteEmitter'], 'manifestSha256': manifest_sha256}
+
+
+class SkillSourceDispatchUnitTests(unittest.TestCase):
+    def setUp(self):
+        temporary_directory = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary_directory.cleanup)
+        self.project_root = Path(temporary_directory.name).resolve() / 'project'
+        (self.project_root / 'artifacts').mkdir(parents=True)
+        self.recipe_path = self.project_root / POWER_STRIKE_RECIPE_RELATIVE_PATH
+        self.recipe_path.parent.mkdir(parents=True)
+        shutil.copyfile(ROOT / POWER_STRIKE_RECIPE_RELATIVE_PATH, self.recipe_path)
+        self.run = SourceDispatchSkillEffectRun(self.project_root)
+
+    def power_strike_records(self):
+        catalog = json.loads((self.run.store_root / 'catalog.json').read_bytes())
+        return [record for record in catalog['effectComponents'] if record['id'] == POWER_STRIKE_RECORD_ID]
+
+    def power_strike_gap_row(self):
+        rows = json.loads(lane_gap_rows_path(self.project_root, 'actors', 'skills').read_bytes())['rows']
+        [row] = [(row['key'], row['status'], row['reason'], row['evidence']) for row in rows if row['key'] == 'skill:3:1']
+        return row
+
+    def test_skill_3_level_1_seals_as_one_source_dispatch_unit_whose_published_manifest_holds_both_placement_blocks(self):
+        outcomes, report = convert_skill(self.run, 3, 1)
+        self.assertEqual([(outcome['key'], outcome['status'], outcome['cacheHit']) for outcome in outcomes],
+                         [(POWER_STRIKE_UNIT_KEY, 'converted', False)])
+        self.assertEqual(self.run.source_dispatches.ledger.step, 'skill-source-dispatch')
+        self.assertTrue(self.run.source_dispatches.is_sealed('skill:3:1'))
+        self.assertEqual([recipe['id'] for recipe in self.run.migrated_recipes], [POWER_STRIKE_RECORD_ID])
+        [record] = self.power_strike_records()
+        self.assertEqual(set(record), {'id', 'manifest', 'manifestSha256'})
+        self.assertEqual(record['manifest'], f'/l2/effects/{record["manifestSha256"]}/manifest.json')
+        published = json.loads((self.run.store_root / 'effects' / record['manifestSha256'] / 'manifest.json').read_bytes())
+        recipe_observations = json.loads(self.recipe_path.read_bytes())['sourceDispatch']['reviewedObservations']
+        for stage in ('init', 'shot'):
+            self.assertEqual(published['sourceDispatch']['reviewedObservations'][stage]['placement'], recipe_observations[stage]['placement'])
+        self.assertIsNone(published['sourceDispatch']['reviewedObservations']['init']['placement']['fadeOutStartRule'])
+        self.assertEqual(report['gapRowStatuses']['pass'], 1)
+
+    def test_a_second_cast_skips_and_a_recipe_change_converts_again(self):
+        convert_skill(self.run, 3, 1)
+        outcomes, _ = convert_skill(self.run, 3, 1)
+        self.assertEqual([(outcome['status'], outcome['cacheHit']) for outcome in outcomes], [('skipped', True)])
+        rewrite_recipe(self.recipe_path, lambda recipe: recipe['notes'].append('A reviewed note added after the first seal.'))
+        self.assertFalse(self.run.source_dispatches.is_sealed('skill:3:1'))
+        outcomes, _ = convert_skill(self.run, 3, 1)
+        self.assertEqual([(outcome['status'], outcome['cacheHit']) for outcome in outcomes], [('converted', False)])
+        self.assertEqual(len(self.run.migrated_recipes), 2)
+        self.assertEqual(len(self.power_strike_records()), 1)
+
+    def test_the_converted_record_replaces_the_served_record_of_the_same_id_and_adds_no_bundle_id(self):
+        self.run.store_root.mkdir(parents=True)
+        (self.run.store_root / 'catalog.json').write_bytes(json_bytes({'schemaVersion': 1, 'models': [],
+                                                                       'effectComponents': [SERVED_POWER_STRIKE_RECORD]}))
+        self.run.finish()
+        self.assertEqual(self.power_strike_records(), [SERVED_POWER_STRIKE_RECORD])
+        convert_skill(self.run, 3, 1)
+        [record] = self.power_strike_records()
+        self.assertNotEqual(record['manifestSha256'], SERVED_MANIFEST_SHA256)
+        self.assertNotIn('bundleId', record)
+
+    def test_the_source_dispatch_gap_row_is_pending_until_the_unit_seals_and_then_takes_its_outcome(self):
+        self.run.finish()
+        self.assertEqual(self.power_strike_gap_row()[1:3], ('pending', 'conversion-pending'))
+        convert_skill(self.run, 3, 1)
+        self.assertEqual(self.power_strike_gap_row(), ('skill:3:1', 'pass', None, POWER_STRIKE_RECEIPT_EVIDENCE))
+
+    def test_the_batch_yields_the_source_dispatch_unit_after_the_roots_and_classes_and_counts_it(self):
+        outcomes, summary = convert_skill_batch_slice(self.run, 10, lambda: None)
+        self.assertEqual(outcomes[-1]['key'], POWER_STRIKE_UNIT_KEY)
+        self.assertEqual((summary['convertedSourceDispatches'], summary['alreadySealedSourceDispatches']), (1, 0))
+        outcomes, summary = convert_skill_batch_slice(self.run, 10, lambda: None)
+        self.assertEqual((outcomes, summary['convertedSourceDispatches'], summary['alreadySealedSourceDispatches']), ([], 0, 1))
+
+    def test_a_refused_placement_stops_the_unit_before_it_converts(self):
+        rewrite_recipe(self.recipe_path, lambda recipe: recipe['sourceDispatch']['reviewedObservations']['init']['placement'].update(
+            adjustLifeGate='onCasterMagicAniStatusZero'))
+        with self.assertRaisesRegex(ValueError, 'adjustLifeGate must stay null'):
+            convert_skill(self.run, 3, 1)
+        self.assertEqual(self.run.migrated_recipes, [])
 
 
 if __name__ == '__main__':

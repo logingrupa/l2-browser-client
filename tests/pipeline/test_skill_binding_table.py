@@ -8,8 +8,9 @@ sys.path.insert(0, str(REPOSITORY_ROOT / 'scripts'))
 from actors.skill_binding_table import (SKILL_BINDING_ANOMALY_FIELDS, SKILL_BINDING_CENSUS_FIELDS, SKILL_BINDING_ROW_FIELDS,
                                         SKILL_BINDING_STATUSES, SkillBindingTableError, SkillDispatchCandidateRows, build_skill_binding_rows,
                                         emitter_class_root_outcome, representative_skill_binding, require_census_totals,
-                                        reviewed_source_dispatch_keys, skill_binding_anomalies, skill_binding_census, skill_binding_gap_rows,
-                                        skill_bindings_by_visual_root, visual_roots_in_first_key_order)
+                                        reviewed_source_dispatch_keys, reviewed_source_dispatch_recipe_paths_by_key, skill_binding_anomalies,
+                                        skill_binding_census, skill_binding_gap_rows, skill_bindings_by_visual_root,
+                                        visual_roots_in_first_key_order)
 from actors.skill_effect_conversion import (MAXIMUM_SKILL_ROOT_CLASS_CLOSURE, TOOL_IDENTITY_FILES, class_limit_reason, skill_effect_component_id,
                                             skill_root_bundle_id, unbound_simulated_component_reason)
 import native_effect_bundle
@@ -67,6 +68,7 @@ class VisualRootBindingTests(unittest.TestCase):
 
     def test_power_strike_is_the_reviewed_source_dispatch_key_read_from_its_recipe(self):
         self.assertEqual(reviewed_source_dispatch_keys(REPOSITORY_ROOT), frozenset({'skill:3:1'}))
+        self.assertEqual(reviewed_source_dispatch_recipe_paths_by_key(REPOSITORY_ROOT), {'skill:3:1': 'recipes/native-power-strike.json'})
 
     def test_an_empty_description_needs_native_dispatch_unless_a_reviewed_recipe_names_the_key(self):
         self.assertEqual(binding_of([skill_row(4, 1, '')], [])['reason'], 'native-skill-dispatch-required')
@@ -217,7 +219,7 @@ class SkillsGapRowTests(unittest.TestCase):
         bindings = build_skill_binding_rows(skill_rows, [sound_row(1011, 1), sound_row(1012, 1)], frozenset({'skill:3:1'}), CANDIDATE_ROWS)
         root_outcomes = {'skill.wh.1011': {'status': 'gap', 'reason': 'emitter-class-unported:Engine.BeamEmitter', 'evidence': 'work/r/receipt.json'},
                          'skill.wh.1012': {'status': 'pass', 'reason': None, 'evidence': 'work/s/receipt.json'}}
-        rows = skill_binding_gap_rows(bindings, root_outcomes, SKILL_TABLE_IDENTITY)
+        rows = skill_binding_gap_rows(bindings, root_outcomes, {}, SKILL_TABLE_IDENTITY)
         self.assertEqual([(row['key'], row['status'], row['reason'], row['evidence']) for row in rows], [
             ('skill:3:1', 'pending', 'conversion-pending', CENSUS_EVIDENCE),
             ('skill:3:2', 'gap', 'skill-dispatch-candidate-runtime-unresolved', CANDIDATE_RECIPE_EVIDENCE),
@@ -229,6 +231,18 @@ class SkillsGapRowTests(unittest.TestCase):
         patterns = load_gap_reason_patterns()
         for row in rows:
             validate_gap_row(row, patterns)
+
+    def test_the_reviewed_source_dispatch_row_takes_its_sealed_unit_outcome_and_not_pending(self):
+        bindings = build_skill_binding_rows([skill_row(3, 1, '')], [sound_row(3, 1)], frozenset({'skill:3:1'}), NO_CANDIDATE_ROWS)
+        source_dispatch_outcomes = {'skill:3:1': {'status': 'pass', 'reason': None,
+                                                  'evidence': 'work/skill-source-dispatch__3__1/skill-source-dispatch/receipt.json'}}
+        [row] = skill_binding_gap_rows(bindings, {}, source_dispatch_outcomes, SKILL_TABLE_IDENTITY)
+        self.assertEqual((row['key'], row['status'], row['reason'], row['evidence']),
+                         ('skill:3:1', 'pass', None, 'work/skill-source-dispatch__3__1/skill-source-dispatch/receipt.json'))
+        validate_gap_row(row, load_gap_reason_patterns())
+        refused = {'skill:3:1': {'status': 'gap', 'reason': 'no-exact-skillsound-row', 'evidence': 'work/x/receipt.json'}}
+        [row] = skill_binding_gap_rows(bindings, {}, refused, SKILL_TABLE_IDENTITY)
+        self.assertEqual((row['status'], row['reason']), ('gap', 'no-exact-skillsound-row'))
 
     def test_roots_are_converted_in_the_order_of_their_first_key(self):
         bindings = build_skill_binding_rows([skill_row(1011, 1, 'skill.wh.1011'), skill_row(4, 1, 'skill.mo.4'), skill_row(4, 2, 'skill.wh.1011')],
