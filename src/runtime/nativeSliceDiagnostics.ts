@@ -9,6 +9,9 @@ import type { NativeSection } from "../scene/world/loadNativeSection";
 import { inspectNativeGroundContact } from "../scene/world/nativeGroundContact";
 import type { WorldGroundContact } from "../world/WorldNavigation";
 import { worldPositionToSource, type SourcePosition } from "../world/sourceFrame";
+import type { WorldEvent } from "../world/worldTypes";
+import { readWorldCanvasSize } from "../scene/projectPosition";
+import { entityBodyScreenPoint, type CanvasPoint } from "./entityBodyScreenPoint";
 import type { createNativeDoorInteractions } from "../scene/world/nativeDoorInteractions";
 import type { createNativeMaterialOverrides } from "../assets/native/nativeMaterialOverrides";
 import type { NativeFlamePresentation } from "../scene/world/nativeFlamePresentation";
@@ -69,7 +72,9 @@ export interface NativeSliceDiagnosticInputs {
   addRelease: (release: () => void) => void;
 }
 
-const sourcePositionComponents = (position: SourcePosition) => [position.x, position.y, position.z];
+type AttackRecord = Extract<WorldEvent, { readonly type: "attack" }>;
+
+const sourcePositionComponents =(position: SourcePosition) => [position.x, position.y, position.z];
 
 function nativeSliceSnapshot(inputs: NativeSliceDiagnosticInputs) {
   const { scene, camera, registry, adapter, playerProfile, world, audio, effects, doors } = inputs;
@@ -113,7 +118,9 @@ export function attachNativeSliceDiagnostics(inputs: NativeSliceDiagnosticInputs
   const { scene, adapter, audio, world, doors } = inputs;
   const { flames } = world;
   let onDemandPerformanceProbe: ReturnType<typeof createWorldPerformanceProbe> | undefined;
-  const diagnostics = { snapshot: () => nativeSliceSnapshot(inputs),
+  const attackRecords: AttackRecord[] = [];
+  const stopRecordingAttacks = adapter.subscribe(event => { if (event.type === "attack") attackRecords.push(event); });
+  const diagnostics = { snapshot: () => ({ ...nativeSliceSnapshot(inputs), attackRecords: [...attackRecords] }),
     dispatch: adapter.dispatch.bind(adapter),
     async performance() {
       if (inputs.isDisposed()) throw new Error("The native world is disposed.");
@@ -140,6 +147,11 @@ export function attachNativeSliceDiagnostics(inputs: NativeSliceDiagnosticInputs
     frameFlame: inputs.frameFlame,
     setCameraPose: inputs.setCameraPose,
     collisionSurfaceHeightsAt: (x: number, z: number) => inputs.movement.collisionSurfaceHeightsAt(x, z),
+    entityBodyScreenPoint(entityId: string) {
+      const entity = inputs.registry.snapshot().find(presented => presented.id === entityId);
+      const canvasSize = readWorldCanvasSize(scene);
+      return entity === undefined || canvasSize === null ? null : entityBodyScreenPoint(scene, entity, canvasSize);
+    },
     interactDoor(id: string) {
       if (!doors) throw new Error("Native doors are unavailable.");
       doors.activate(id);
@@ -153,12 +165,14 @@ export function attachNativeSliceDiagnostics(inputs: NativeSliceDiagnosticInputs
     } };
   window.__nativeSlice = diagnostics;
   return () => {
+    stopRecordingAttacks();
     if (window.__nativeSlice === diagnostics) delete window.__nativeSlice;
     onDemandPerformanceProbe?.dispose();
   };
 }
 
 declare global { interface Window { __nativeSlice?: { snapshot(): { entities: ReturnType<EntityRegistry["snapshot"]>; skinMeshes: unknown[];
+  attackRecords?: AttackRecord[];
   playerProfile?: NativePlayerProfile;
   handAnchor?: ReturnType<typeof resolveNativeHumanHandAnchor> & { policy: "converted-source-rig"; nativeCompositionVerified: false };
   specialAttackPreview?: { clip: string | null; reason: string | null; policy: "source-animation-preview"; nativeSkillVerified: false };
@@ -187,4 +201,4 @@ declare global { interface Window { __nativeSlice?: { snapshot(): { entities: Re
   world?: (ReturnType<NativeSection["inspection"]> & { manifestSha256: string; sourceSpawn: number[]; nativeLocationMatch: string; collision: string;
     walkTrace: MovementWalkTrace | null }) | null;
   fps?: number; camera?: { target: number[]; alpha: number; beta: number; radius: number;
-    lowerRadiusLimit: number | null; upperRadiusLimit: number | null; lowerBetaLimit: number | null; upperBetaLimit: number | null } }; dispatch: NativeSliceAdapter["dispatch"]; performance(): Promise<ReturnType<typeof createWorldPerformanceProbe>>; captureAudio?(): MediaStream | null; captureFrameVariants?(variants: readonly FrameVariant[]): Promise<FrameVariantCapture[]>; setTileCulling?(enabled: boolean): void; setWorldAudioEnabled?(enabled: boolean): void; setFlameReplay?(time: NativeFlameReplayTime): void; frameFlame?(placementId: string): void; setCameraPose?(pose: NativeSliceCameraPose): void; collisionSurfaceHeightsAt?(x: number, z: number): number[]; interactDoor?(id: string): void } } }
+    lowerRadiusLimit: number | null; upperRadiusLimit: number | null; lowerBetaLimit: number | null; upperBetaLimit: number | null } }; dispatch: NativeSliceAdapter["dispatch"]; performance(): Promise<ReturnType<typeof createWorldPerformanceProbe>>; captureAudio?(): MediaStream | null; captureFrameVariants?(variants: readonly FrameVariant[]): Promise<FrameVariantCapture[]>; setTileCulling?(enabled: boolean): void; setWorldAudioEnabled?(enabled: boolean): void; setFlameReplay?(time: NativeFlameReplayTime): void; frameFlame?(placementId: string): void; setCameraPose?(pose: NativeSliceCameraPose): void; collisionSurfaceHeightsAt?(x: number, z: number): number[]; entityBodyScreenPoint?(entityId: string): CanvasPoint | null; interactDoor?(id: string): void } } }

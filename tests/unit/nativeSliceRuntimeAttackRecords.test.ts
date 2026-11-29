@@ -1,0 +1,20 @@
+import { baseRuntimeSettings, runtimeBoundaryMocks, useNativeSliceRuntimeHarness } from "../support/nativeSliceRuntimeHarness";
+import { describe, expect, it } from "vitest";
+
+describe("native slice runtime attack records", () => {
+  const { stops, startRuntime } = useNativeSliceRuntimeHarness();
+
+  it("lists each adapter attack record on the diagnostics snapshot and none for a rejected attack", async () => {
+    stops.push(await startRuntime(baseRuntimeSettings, new AbortController().signal));
+    const diagnostics = window.__nativeSlice!;
+    diagnostics.dispatch({ type: "spawn-npc", npcId: 20001 });
+    const gremlin = runtimeBoundaryMocks.uis.at(-1)!.adapter.getInitialState().find(entity => entity.kind !== "local-player")!;
+    expect(diagnostics.snapshot().attackRecords).toEqual([]);
+    diagnostics.dispatch({ type: "attack", targetId: gremlin.id, flags: 0, soulshot: false });
+    diagnostics.dispatch({ type: "attack", targetId: "no-such-entity", flags: 0, soulshot: false });
+    diagnostics.dispatch({ type: "attack", targetId: gremlin.id, flags: 255, soulshot: true });
+    expect(diagnostics.snapshot().attackRecords).toEqual([
+      { type: "attack", attackerId: "local-player", targetId: gremlin.id, flags: 0, soulshot: false },
+      { type: "attack", attackerId: "local-player", targetId: gremlin.id, flags: 255, soulshot: true }]);
+  });
+});

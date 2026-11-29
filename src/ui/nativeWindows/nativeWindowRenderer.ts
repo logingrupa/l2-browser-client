@@ -1,5 +1,6 @@
 import type { WorldEntity } from "../../world/worldTypes";
 import { resolveNativeWindowRectangles, type NativeWindowRectangle, type NativeWindowScreen } from "./nativeWindowAnchors";
+import { nativeWindowBoundMaximumAttribute, nativeWindowBoundValueAttribute } from "./nativeWindowBoundValueAttributes";
 import type { NativeWindowBoundEntity, NativeWindowFieldBinding } from "./nativeWindowFieldBindings";
 import type { NativeWindowFont } from "./nativeWindowFonts";
 import type { NativeWindowManifest, NativeWindowNode } from "./nativeWindowLayoutTree";
@@ -39,8 +40,6 @@ const controlTypeUnsupportedPrefix = "control-type-unsupported:";
 const adapterFieldAbsentPrefix = "adapter-field-absent:";
 const bindingControlMissingPrefix = "binding-control-missing:";
 const bindingControlAmbiguousPrefix = "binding-control-ambiguous:";
-export const nativeWindowBoundValueAttribute = "data-native-bound-value";
-export const nativeWindowBoundMaximumAttribute = "data-native-bound-maximum";
 const noStaticTexture = { image: null, gap: null } as const;
 
 interface RenderedControl {
