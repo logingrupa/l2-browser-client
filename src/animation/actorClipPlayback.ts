@@ -11,8 +11,23 @@ export interface ActorClipListing {
   readonly eventsWithoutClip: readonly ActorClipEvent[];
 }
 
+export interface ActorClipPacing {
+  readonly rate: number;
+  readonly tweenSeconds: number;
+}
+
+export interface ActorClipLoop extends ActorClipPacing {
+  readonly clip: string;
+}
+
+export interface ActorClipPlayRequest extends ActorClipPacing {
+  readonly followedBy: ActorClipLoop | null;
+}
+
+export const sourcePacedClipPlay: ActorClipPlayRequest = { rate: 1, tweenSeconds: 0, followedBy: null };
+
 export interface ActorClipPlayer {
-  play(clipName: string): void;
+  play(clipName: string, request: ActorClipPlayRequest): void;
   readonly previewing: string | null;
   readonly listing: ActorClipListing;
 }
@@ -53,8 +68,10 @@ export function listActorClips(loadedClips: readonly LoadedActorClip[], events: 
   };
 }
 
-export function playActorClip(player: ActorClipPlayer | undefined, clipName: string): PlayRefusalReasonOrNullWhenPlaying {
+export function playActorClip(player: ActorClipPlayer | undefined, clipName: string,
+  request: ActorClipPlayRequest = sourcePacedClipPlay): PlayRefusalReasonOrNullWhenPlaying {
   if (!player) return "The native model has not loaded yet.";
-  if (!player.listing.clips.some(clip => clip.name === clipName)) return `${clipName} is not a clip of this package.`;
-  try { player.play(clipName); return null; } catch (error) { return error instanceof Error ? error.message : "The clip could not be played."; }
+  const unlistedClip = [clipName, request.followedBy?.clip].find(name => name !== undefined && !player.listing.clips.some(clip => clip.name === name));
+  if (unlistedClip !== undefined) return `${unlistedClip} is not a clip of this package.`;
+  try { player.play(clipName, request); return null; } catch (error) { return error instanceof Error ? error.message : "The clip could not be played."; }
 }

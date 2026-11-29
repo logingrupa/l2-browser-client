@@ -14,8 +14,7 @@ export interface NativeSliceSandboxContext {
   readonly registry: SandboxWindowEntitySource & { readonly selectedEntityId: string | null };
   readonly catalogIndex: NativeCatalogIndex;
   readonly indexFailure: string | null;
-  readonly skillCast: SandboxCommandSheetContext["skillCast"];
-  readonly skillCastFailure: string | null;
+  readonly skillCastPresentations: SandboxCommandSheetContext["skillCastPresentations"];
   readonly actorSounds: SandboxCommandSheetContext["actorSounds"];
   readonly clipListings: SandboxRuntimeActionsOptions["clipListings"];
 }
@@ -24,8 +23,8 @@ export function attachNativeSliceSandbox(context: NativeSliceSandboxContext): ()
   const { adapter, registry } = context;
   const sandboxLifetime = new AbortController();
   const sandboxWindows = mountSandboxWindowLayer(context.interfaceRoot, adapter, registry);
-  const detachCommandSheet = attachSandboxCommandSheet({ section: context.section, adapter, indexFailure: context.indexFailure,
-    skillCast: context.skillCast, skillCastFailure: context.skillCastFailure, actorSounds: context.actorSounds, pickerContext: {
+  const detachCommandSheet = attachSandboxCommandSheet({ section: context.section, indexFailure: context.indexFailure,
+    skillCastPresentations: context.skillCastPresentations, actorSounds: context.actorSounds, pickerContext: {
       host: createSandboxRuntimeActions({ adapter, windowLayer: sandboxWindows.layer, location: window.location, signal: sandboxLifetime.signal,
         clipListings: context.clipListings }),
       catalogIndex: context.catalogIndex, readNameIndex: readNativeTableNameIndex, selectedEntityId: () => registry.selectedEntityId,

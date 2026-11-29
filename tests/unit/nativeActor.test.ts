@@ -178,6 +178,13 @@ describe("native actor part assembly", () => {
     actor.update(.75); expect(boneX("base:Lower")).toBe(3); expect(boneX("leather:Upper")).toBe(3);
   });
 
+  it("holds the first frame through the tween, then advances the clip at the requested rate, and refuses a non-positive rate", async () => {
+    const actor = await create(); actor.play(attack, "once", true, { rate: 2, tweenSeconds: .25 });
+    actor.update(.25); expect(actor.clock()).toMatchObject({ elapsedSeconds: 0, playing: true }); expect(boneX("base:Lower")).toBe(0);
+    actor.update(.25); expect(actor.clock().elapsedSeconds).toBeCloseTo(.5); expect(boneX("base:Lower")).toBeCloseTo(2);
+    expect(() => actor.play(attack, "once", true, { rate: 0, tweenSeconds: 0 })).toThrow("rate must be finite and positive");
+  });
+
   it("rejects an aborted create and malformed custom skin without leaving presentation resources", async () => {
     const aborted = new AbortController(); aborted.abort();
     await expect(NativeActor.create(scene, await nativeFixture(), unlistedActorMaterialPrograms, aborted.signal)).rejects.toHaveProperty("name", "AbortError");

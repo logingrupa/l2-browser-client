@@ -12,9 +12,16 @@ const families = readNativeAnimationFamilyClips(packageWithAnimationFamilies(ani
 const weaponType = (name: keyof typeof servedMFighterWeaponTypes) => ({ status: "resolved" as const, weaponType: servedMFighterWeaponTypes[name] });
 
 describe("skill animation selection", () => {
-  it("selects SpAtk01AnimName[CurWeaponType] for the S token, so WT_1HS plays SpAtk01_1HS_MFighter, and names the unported MagicSpeed rate", () => {
+  it("selects SpAtk01AnimName[CurWeaponType] for the S token, so WT_1HS plays SpAtk01_1HS_MFighter followed by the served wait_1HS_MFighter", () => {
     expect(selectSkillAnimation(servedPowerStrikeToken, weaponType("WT_1HS"), families)).toEqual({
-      status: "selected", clip: "SpAtk01_1HS_MFighter", key: "SpAtk01AnimName[1]", weaponTypeName: "WT_1HS", playbackRateGap: "skill-anim-rate-unported:MagicSpeed" });
+      status: "selected", clip: "SpAtk01_1HS_MFighter", key: "SpAtk01AnimName[1]", weaponTypeName: "WT_1HS",
+      postWait: { status: "selected", clip: "Wait_1HS_MFighter", key: "WaitAnimName[1]", gaps: [
+        "skill-anim-post-wait-combat-flag-unstaged", "skill-anim-post-wait-rate-unresolved:pawn+0x6b4", "skill-anim-post-wait-start-untraced:UpdateMovementAnimation"] } });
+  });
+
+  it("names an absent wait family value as a post-wait gap and still selects the skill clip", () => {
+    expect(selectSkillAnimation(servedPowerStrikeToken, weaponType("WT_2HS"), families)).toMatchObject({ status: "selected",
+      postWait: { status: "gap", reason: "skill-anim-family-value-none:WaitAnimName[2]" } });
   });
 
   it("names the absent WT_HAND family value instead of playing a clip", () => {

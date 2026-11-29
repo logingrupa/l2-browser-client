@@ -1,5 +1,6 @@
 import { describeNativeCatalogLookup, type NativeCatalogIndex } from "../assets/native/nativeCatalogIndex";
 import type { SkillCastInspection } from "../effects/skillCastPresentation";
+import type { SkillCastPresentationOutcome } from "./skillCastWiring";
 
 export interface SandboxSkillCastNote {
   readonly text: string;
@@ -21,7 +22,7 @@ function hasGaps(inspection: SkillCastInspection): boolean {
     inspection.namedGaps.length > 0 || inspection.placements.some(placement => placement.unappliedFields.length > 0);
 }
 
-export function sandboxSkillCastInspectionNote(inspection: SkillCastInspection, catalogIndex: Pick<NativeCatalogIndex, "lookup">): SandboxSkillCastNote {
+function sandboxSkillCastInspectionNote(inspection: SkillCastInspection, catalogIndex: Pick<NativeCatalogIndex, "lookup">): SandboxSkillCastNote {
   if (inspection.catalogStatus !== "converted") return { text: describeNativeCatalogLookup(catalogIndex.lookup(inspection.key)), tone: "warning" };
   const castAt = inspection.targetId === null ? inspection.casterId : `${inspection.casterId} at ${inspection.targetId}`;
   const parts = [
@@ -35,10 +36,10 @@ export function sandboxSkillCastInspectionNote(inspection: SkillCastInspection, 
   return { text: parts.join(" | "), tone: hasGaps(inspection) ? "warning" : "info" };
 }
 
-export function sandboxSkillCastFailureNote(key: string, failure: unknown): SandboxSkillCastNote {
-  return { text: `${key} presentation failed: ${failure instanceof Error ? failure.message : String(failure)}`, tone: "warning" };
-}
-
-export function sandboxSkillCastUnavailableNote(key: string, reason: string): SandboxSkillCastNote {
-  return { text: `${key} not presented: ${reason}`, tone: "warning" };
+export function sandboxSkillCastOutcomeNote(outcome: SkillCastPresentationOutcome, catalogIndex: Pick<NativeCatalogIndex, "lookup">): SandboxSkillCastNote {
+  if (outcome.status === "presented") return sandboxSkillCastInspectionNote(outcome.inspection, catalogIndex);
+  if (outcome.status === "failed") {
+    return { text: `${outcome.key} presentation failed: ${outcome.failure instanceof Error ? outcome.failure.message : String(outcome.failure)}`, tone: "warning" };
+  }
+  return { text: `${outcome.key} not presented: ${outcome.reason}`, tone: "warning" };
 }

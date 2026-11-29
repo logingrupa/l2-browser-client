@@ -11,8 +11,11 @@ const portraitPhone = { viewport: { width: 430, height: 932 }, isMobile: true, h
 const servedHandnessOneWeapon = { slot: "body-part:7", itemId: 7826 } as const;
 const servedOneHandedSkillClip = "SpAtk01_1HS_MFighter";
 const bareHandedSkillAnimationGap = { status: "gap", reason: "skill-anim-family-value-none:SpAtk01AnimName[0]" };
+const servedOneHandedWaitClip = "Wait_1HS_MFighter";
 const oneHandedSkillAnimationSelection = { status: "selected", clip: servedOneHandedSkillClip, key: "SpAtk01AnimName[1]", weaponTypeName: "WT_1HS",
-  playbackRateGap: "skill-anim-rate-unported:MagicSpeed" };
+  postWait: { status: "selected", clip: servedOneHandedWaitClip, key: "WaitAnimName[1]", gaps: ["skill-anim-post-wait-combat-flag-unstaged",
+    "skill-anim-post-wait-rate-unresolved:pawn+0x6b4", "skill-anim-post-wait-start-untraced:UpdateMovementAnimation"] } };
+const liveCapturePlayAnimRate = 1.0492424965;
 
 async function castPowerStrike(page: Page) {
   const pageErrors = await openSandboxTab(page);
@@ -69,6 +72,12 @@ test.describe("Power Strike cast in the sandbox from the shared native store", (
         await castFromPicker(page, powerStrike);
         expect(await settledSkillAnimationOfCast(page, 2)).toEqual({ selection: oneHandedSkillAnimationSelection, activeClip: servedOneHandedSkillClip });
         await page.screenshot({ path: resolve(evidenceDirectory, `sandbox-cast-3-1-clip-${viewportName}.png`) });
+        await expect.poll(() => page.evaluate(() => window.__nativeSlice!.snapshot().skillCast?.animation.schedule), { timeout: sandboxCastNoteTimeout })
+          .toMatchObject({ status: "scheduled", transitions: [{ kind: "init" }, { kind: "shot", trigger: "attack-shot-notify" }, { kind: "ended", reason: "slice-end" }] });
+        const schedule = await page.evaluate(() => window.__nativeSlice!.snapshot().skillCast!.animation.schedule);
+        expect(schedule?.status === "scheduled" && Math.fround(schedule.magicSpeed)).toBe(Math.fround(liveCapturePlayAnimRate));
+        expect(await page.evaluate(() => window.__nativeSlice!.snapshot().entities.find(entity => entity.id === "local-player")?.playback?.activeClip))
+          .toBe(servedOneHandedWaitClip);
         expect(pageErrors).toEqual([]);
       });
     });

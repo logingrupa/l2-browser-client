@@ -16,6 +16,7 @@ import { createSkinnedActorLightingDrive, type SkinnedActorLightingDrive } from 
 import { resolveSkinnedActorLightingProfile } from "../../scene/world/lighting/skinnedActorLightingProfile";
 import type { SkinnedActorPose } from "../../scene/world/lighting/skinnedActorLightSlots";
 import { worldPositionToSource } from "../../world/sourceFrame";
+import { sourcePacedClipPlay, type ActorClipPacing } from "../../animation/actorClipPlayback";
 
 interface NativeModel {
   readonly nodes: NativeModelNodes;
@@ -118,6 +119,8 @@ export class NativeActor {
   private readonly boneAnchors = new Set<NativeBoneAnchor>();
   private currentClip: string | undefined;
   private currentMode: "loop" | "once" = "loop";
+  private currentPacing: ActorClipPacing = sourcePacedClipPlay;
+  private tweenRemainingSeconds = 0;
   private disposed = false;
   private fog: FogState = FOG_DISABLED;
   private releaseViewFog: () => void = withoutViewFog;
@@ -171,11 +174,14 @@ export class NativeActor {
     if (playing) model.playback.play();
   }
 
-  play(name: string, mode: "loop" | "once", restart = true): void {
+  play(name: string, mode: "loop" | "once", restart = true, pacing: ActorClipPacing = sourcePacedClipPlay): void {
     if (this.disposed) return;
+    if (!(Number.isFinite(pacing.rate) && pacing.rate > 0 && Number.isFinite(pacing.tweenSeconds) && pacing.tweenSeconds >= 0)) {
+      throw new Error("Native clip rate must be finite and positive and its tween finite and non-negative.");
+    }
     for (const model of this.models()) if (!model.clips.has(name)) throw new Error(`Native part has no exact clip ${name}.`);
     if (restart || this.currentClip !== name || this.currentMode !== mode) {
-      this.currentClip = name; this.currentMode = mode;
+      this.currentClip = name; this.currentMode = mode; this.currentPacing = pacing; this.tweenRemainingSeconds = pacing.tweenSeconds;
       for (const model of this.models()) this.start(model, name, mode);
     } else for (const model of this.models()) model.playback?.play();
   }
@@ -187,7 +193,14 @@ export class NativeActor {
 
   pause(): void { for (const model of this.models()) model.playback?.pause(); }
   seek(timeSeconds: number): void { for (const model of this.models()) model.playback?.seek(timeSeconds); }
-  update(deltaSeconds: number): void { if (!this.disposed) for (const model of this.models()) model.playback?.advance(deltaSeconds); }
+  update(deltaSeconds: number): void {
+    if (this.disposed) return;
+    if (!Number.isFinite(deltaSeconds) || deltaSeconds < 0) throw new Error("Native playback time must be finite and non-negative.");
+    const tweenSpentSeconds = this.base.playback?.playing ? Math.min(this.tweenRemainingSeconds, deltaSeconds) : 0;
+    this.tweenRemainingSeconds -= tweenSpentSeconds;
+    const clipSeconds = (deltaSeconds - tweenSpentSeconds) * this.currentPacing.rate;
+    for (const model of this.models()) model.playback?.advance(clipSeconds);
+  }
 
   clock(): NativeActorClock {
     const playback = this.base.playback;
