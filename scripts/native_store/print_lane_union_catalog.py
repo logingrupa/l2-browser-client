@@ -10,15 +10,13 @@ sys.path.insert(0, str(SCRIPTS_ROOT))
 from native_assets_lib.gltf import json_bytes
 from native_store.catalog_writer import MAXIMUM_CATALOG_BYTES, STORE_CATALOG_NAME
 from native_store.verified_file_writes import sha256_hex
-from native_store.catalog_writer import decode_store_catalog
-from native_store.merge_lane_store import (lane_records_by_slice, merged_target_catalog, read_required_catalog_bytes,
-                                           require_one_base_catalog)
+from native_store.merge_lane_store import lane_union_catalog, read_required_catalog_bytes
 from native_store.store_paths import refuse_reparse_points
 
 LANE_UNION_CATALOG_DESCRIPTION = ('Print {laneCatalogSha256, unionCatalogText}: the catalog a restage of one lane store would write, '
                                   'the shared store catalog with the lane records merged by the merge_lane_store rule. Refused when the '
                                   'lane catalog was built on another shared catalog. A lane record byte-identical to the shared record of its id is '
-                                  'already served and is left out; a lane record that differs from it is refused. The NATIVE_STORE_ROOT '
+                                  'already served and is left out; a lane record that differs from it replaces it. The NATIVE_STORE_ROOT '
                                   'dev switch serves its text.')
 
 
@@ -37,25 +35,10 @@ def read_shared_catalog_bytes(shared_store_root):
     return payload
 
 
-def lane_records_the_shared_catalog_does_not_already_serve(records_by_slice, shared_catalog):
-    unserved_records_by_slice = {}
-    for slice_name, records in records_by_slice.items():
-        shared_record_by_id = {record.get('id'): record for record in shared_catalog.get(slice_name, []) if isinstance(record, dict)}
-        unserved_records = [record for record in records if shared_record_by_id.get(record['id']) != record]
-        if unserved_records:
-            unserved_records_by_slice[slice_name] = unserved_records
-    return unserved_records_by_slice
-
-
 def lane_union_catalog_document(lane_store_root, shared_store_root):
     lane_catalog_bytes = read_required_catalog_bytes(refuse_reparse_points(lane_store_root), 'lane store')
     shared_catalog_bytes = read_shared_catalog_bytes(shared_store_root)
-    lane_catalog, shared_catalog = decode_store_catalog(lane_catalog_bytes), decode_store_catalog(shared_catalog_bytes)
-    shared_catalog_sha256 = sha256_hex(shared_catalog_bytes)
-    require_one_base_catalog(shared_catalog_sha256, lane_catalog, shared_catalog_sha256)
-    unserved_records_by_slice = lane_records_the_shared_catalog_does_not_already_serve(lane_records_by_slice(lane_catalog), shared_catalog)
-    union_catalog_bytes = (json_bytes(merged_target_catalog(shared_catalog, unserved_records_by_slice)) if unserved_records_by_slice
-                           else shared_catalog_bytes)
+    union_catalog_bytes = lane_union_catalog(lane_catalog_bytes, shared_catalog_bytes, sha256_hex(shared_catalog_bytes)).catalog_bytes
     return {'laneCatalogSha256': sha256_hex(lane_catalog_bytes), 'unionCatalogText': union_catalog_bytes.decode('utf-8')}
 
 

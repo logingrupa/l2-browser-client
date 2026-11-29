@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import copy
 import json
 import os
 from pathlib import Path
@@ -117,16 +118,43 @@ def lane_records_by_slice(lane_catalog):
     return records_by_slice
 
 
-def merged_target_catalog(target_catalog, records_by_slice):
-    merged = target_catalog
+class LaneRecordMerge(NamedTuple):
+    written_records_by_slice: dict
+    added_record_counts: dict
+    replaced_record_counts: dict
+    skipped_record_counts: dict
+    catalog_bytes: bytes
+
+
+def target_catalog_with_lane_records(target_catalog, records_by_slice):
+    merged = copy.deepcopy(target_catalog)
+    written_records_by_slice, added_record_counts, replaced_record_counts, skipped_record_counts = {}, {}, {}, {}
     for slice_name, records in records_by_slice.items():
-        target_records = target_catalog.get(slice_name, [])
-        target_ids = {record.get('id') for record in target_records if isinstance(record, dict)}
+        target_records = merged.get(slice_name, [])
+        position_by_id = {}
+        for position, target_record in enumerate(target_records):
+            if isinstance(target_record, dict):
+                position_by_id.setdefault(target_record.get('id'), position)
+        added_records, replaced_records, skipped_count = [], [], 0
         for record in records:
-            if record['id'] in target_ids:
-                raise LaneStoreMergeRefusedError(f'lane record id {record["id"]} is already in the target {slice_name} slice')
-        merged = merge_catalog_slice_records(merged, slice_name, records, len(target_records) + len(records))
-    return merged
+            position = position_by_id.get(record['id'])
+            if position is None:
+                added_records.append(record)
+            elif target_records[position] == record:
+                skipped_count += 1
+            else:
+                target_records[position] = copy.deepcopy(record)
+                replaced_records.append(record)
+        if added_records:
+            merged = merge_catalog_slice_records(merged, slice_name, added_records, len(target_records) + len(added_records))
+            added_record_counts[slice_name] = len(added_records)
+        if replaced_records:
+            replaced_record_counts[slice_name] = len(replaced_records)
+        if skipped_count:
+            skipped_record_counts[slice_name] = skipped_count
+        if added_records or replaced_records:
+            written_records_by_slice[slice_name] = [*replaced_records, *added_records]
+    return merged, written_records_by_slice, added_record_counts, replaced_record_counts, skipped_record_counts
 
 
 def require_version_two_lane_archives(lane_store_root, verified_store_file_by_key):
@@ -151,23 +179,22 @@ def verified_lane_store_file_sources(lane_store_root, verified_store_file_by_key
     return store_file_sources
 
 
-def added_record_counts(records_by_slice):
-    return {slice_name: len(records) for slice_name, records in records_by_slice.items()}
-
-
 def lane_union_catalog(lane_catalog_bytes, target_catalog_bytes, expected_base_catalog_sha256):
     lane_catalog = decode_store_catalog(lane_catalog_bytes)
     target_catalog = decode_store_catalog(target_catalog_bytes)
     require_one_base_catalog(sha256_hex(target_catalog_bytes), lane_catalog, expected_base_catalog_sha256)
-    records_by_slice = lane_records_by_slice(lane_catalog)
-    return records_by_slice, json_bytes(merged_target_catalog(target_catalog, records_by_slice))
+    merged, written_records_by_slice, added_counts, replaced_counts, skipped_counts = target_catalog_with_lane_records(
+        target_catalog, lane_records_by_slice(lane_catalog))
+    catalog_bytes = json_bytes(merged) if written_records_by_slice else target_catalog_bytes
+    return LaneRecordMerge(written_records_by_slice, added_counts, replaced_counts, skipped_counts, catalog_bytes)
 
 
 def merge_verified_lane_store(lane_store_root, target_root, expected_base_catalog_sha256):
     require_sha256(expected_base_catalog_sha256, 'expected base catalog sha256')
     lane_root, target = refuse_reparse_points(lane_store_root), refuse_reparse_points(target_root)
     before = read_required_catalog_bytes(target, 'target store')
-    records_by_slice, after = lane_union_catalog(read_required_catalog_bytes(lane_root, 'lane store'), before, expected_base_catalog_sha256)
+    lane_record_merge = lane_union_catalog(read_required_catalog_bytes(lane_root, 'lane store'), before, expected_base_catalog_sha256)
+    records_by_slice, after = lane_record_merge.written_records_by_slice, lane_record_merge.catalog_bytes
     verified_store_file_by_key = verify_pinned_store_files(lane_root, records_by_slice, PINNED_STORE_VERIFICATION_WORKER_COUNT)
     require_tile_manifests_pin_collision(lane_root, records_by_slice)
     require_npc_profiles_join_models_of_their_mesh(lane_root, records_by_slice, target)
@@ -179,7 +206,8 @@ def merge_verified_lane_store(lane_store_root, target_root, expected_base_catalo
                              if store_file_source.relative not in copied_relative_paths)
     copy_store_files(target, store_file_sources, before, after)
     return {'beforeCatalogSha256': sha256_hex(before), 'afterCatalogSha256': sha256_hex(after), 'copiedFiles': copied_files,
-            'unchangedFiles': unchanged_files, 'addedRecordsBySlice': added_record_counts(records_by_slice)}
+            'unchangedFiles': unchanged_files, 'addedRecordsBySlice': lane_record_merge.added_record_counts,
+            'replacedRecordsBySlice': lane_record_merge.replaced_record_counts, 'skippedRecordsBySlice': lane_record_merge.skipped_record_counts}
 
 
 def merge_lane_store(lane_store_root, target_root, expected_base_catalog_sha256):
