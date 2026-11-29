@@ -1,5 +1,6 @@
 import type { NativeAmbience, NativeAmbientEmitter, NativeVector } from "../assets/native/loadNativeWorldAudio";
 import { nativeFlameBrowserToNative } from "../scene/world/nativeFlameBillboards";
+import { nativePlaySoundGain } from "./nativePlaySoundGain";
 import type { WorldAudioMixer, WorldAudioVoice } from "./WorldAudioMixer";
 
 export const ambientSoundObjectDefaults = {
@@ -7,8 +8,8 @@ export const ambientSoundObjectDefaults = {
 } as const;
 
 export const nativeAmbientRules = {
-  soundVolume: 1, rolloff: .5, slots: 16, dayStartHour: 6,
-  evidence: "native-sound-answers-20261107/REPORT.md Q3: ALAudio.dll 1a589f91 UALAudioSubsystem::Update 0x1000d5a1..0x1000d966; IsSoundDay/IsSoundNight 0x10514310/0x10514350; ALAudio.int [AmbientSound] AmbientSoundSlot=16; pinned l2.ini SoundVolume 1.0, RollOff 0.5",
+  slots: 16, dayStartHour: 6,
+  evidence: "native-sound-answers-20261107/REPORT.md Q3: ALAudio.dll 1a589f91 UALAudioSubsystem::Update 0x1000d5a1..0x1000d966; IsSoundDay/IsSoundNight 0x10514310/0x10514350; ALAudio.int [AmbientSound] AmbientSoundSlot=16; gain and SoundVolume from the native PlaySound gain owner",
 } as const;
 
 export type AmbienceTimeOfDay = "auto" | "day" | "night";
@@ -50,7 +51,7 @@ export interface WorldAmbienceInspection {
 interface Candidate { emitter: NativeAmbientEmitter; distanceUnits: number; gain: number; loop: boolean }
 interface ActiveLoop { voice: WorldAudioVoice; emitter: NativeAmbientEmitter; gain: number; distanceUnits: number }
 
-const POLICY = "Native (REPORT.md Q3): class defaults for omitted fields, candidate within SoundRadius × 50, Day/Night gate, AmbientRandom 100 loops and 1–99 rolls once per WAV length from StartTime, gain (Vol/255) × (50R − d)/(50R) × R/(R + 0.5(d − R)), pitch/64 clamped 0.5–2, 16 slots, no object twice. Presentation choice: listener = local pawn, game hour from the chips (Auto = local clock), ≤ 8 loops loudest-first, pan-only panner, 50 ms anti-click ramp, no browser water volumes.";
+const POLICY = "Native (REPORT.md Q3): class defaults for omitted fields, candidate within SoundRadius × 50, Day/Night gate, AmbientRandom 100 loops and 1-99 rolls once per WAV length from StartTime, gain clamp(Vol/255 × SoundVolume 0.2) × (50R − d)/(50R) × R/(R + 0.5(d − R)), pitch/64 clamped 0.5-2, 16 slots, no object twice. Presentation choice: listener = local pawn, game hour from the chips (Auto = local clock), ≤ 8 loops loudest-first, pan-only panner, 50 ms anti-click ramp, no browser water volumes.";
 const LISTENER_POLICY = "Presentation choice — native listener source (camera or pawn) unproved: the local pawn Location is used.";
 const RAMP = .05;
 
@@ -63,14 +64,10 @@ export function ambientRangeUnits(emitter: NativeAmbientEmitter, multiplier: num
   return ambientValue(emitter, "soundRadius") * multiplier;
 }
 
-export function ambientGain(emitter: NativeAmbientEmitter, distanceUnits: number, multiplier: number,
-  soundVolume: number = nativeAmbientRules.soundVolume, rolloff: number = nativeAmbientRules.rolloff): number {
-  const radius = ambientValue(emitter, "soundRadius"), outer = radius * multiplier;
-  if (!(distanceUnits <= outer) || outer <= 0) return 0;
-  const linear = Math.min(1, Math.max(0, ambientValue(emitter, "soundVolume") / 255 * soundVolume * (outer - distanceUnits) / outer));
-  const reference = Math.max(radius, 1);
-  const inverse = distanceUnits > reference ? reference / (reference + rolloff * (distanceUnits - reference)) : 1;
-  return linear * inverse;
+export function ambientGain(emitter: NativeAmbientEmitter, distanceUnits: number, multiplier: number): number {
+  const radius = ambientValue(emitter, "soundRadius");
+  if (!(radius > 0) || !(multiplier > 0)) return 0;
+  return nativePlaySoundGain(ambientValue(emitter, "soundVolume"), radius, distanceUnits, multiplier).gain;
 }
 
 const ambientSoundTypeAlways = 0;

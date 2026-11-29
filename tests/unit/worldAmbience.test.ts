@@ -49,9 +49,10 @@ describe("native ambient field rules", () => {
   it("computes gain = clamp((Vol/255)·(50R − d)/(50R)) × R/(R + 0.5(d − R)) in source units", () => {
     const row = emitter("e", [0, 0, 0], { soundRadius: 120, soundVolume: 250 });
     expect(ambientRangeUnits(row, 50)).toBe(6000);
-    expect(ambientGain(row, 0, 50)).toBeCloseTo(250 / 255);
-    expect(ambientGain(row, 120, 50)).toBeCloseTo(250 / 255 * (5880 / 6000));
-    expect(ambientGain(row, 1250, 50)).toBeCloseTo(250 / 255 * (4750 / 6000) * (120 / (120 + .5 * 1130)));
+    const optionIniBase = 250 / 255 * Math.fround(0.2);
+    expect(ambientGain(row, 0, 50)).toBeCloseTo(optionIniBase);
+    expect(ambientGain(row, 120, 50)).toBeCloseTo(optionIniBase * (5880 / 6000));
+    expect(ambientGain(row, 1250, 50)).toBeCloseTo(optionIniBase * (4750 / 6000) * (120 / (120 + .5 * 1130)));
     expect(ambientGain(row, 6000, 50)).toBe(0);
     expect(ambientGain(row, 6001, 50)).toBe(0);
   });

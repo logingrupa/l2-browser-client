@@ -21,7 +21,7 @@ const localPlayerId = "local-player";
 const powerStrikeCast: SkillCastEvent = { type: "skill-cast", casterId: localPlayerId, skillId: 3, level: 1, hitTimeMilliseconds: 1080, targetId: "native-musveren" };
 const powerStrikeGain = 250 / 255 * Math.fround(0.2);
 const initTransition: SkillCastStageTransition = { kind: "init", atSeconds: 0 };
-const shotTransition: SkillCastStageTransition = { kind: "shot", atSeconds: 1.08, clipSeconds: servedAttackShot167Record.timeSeconds,
+const shotTransition: Extract<SkillCastStageTransition, { kind: "shot" }> = { kind: "shot", atSeconds: 1.08, clipSeconds: servedAttackShot167Record.timeSeconds,
   trigger: "attack-shot-notify", pending: 2 };
 
 interface FakeVoice extends WorldAudioVoice {
@@ -104,7 +104,7 @@ describe("skill sound stages", () => {
           members: [["shot", 0, "SkillSound.power_strike_shot", 250, 40, [4, 2, 3]]] },
       ]);
     expect(sounds.inspection()).toMatchObject({ casts: 1, played: 2, dropped: 0, soundVolume: { value: Math.fround(0.2) },
-      gaps: ["skill-sound-stage-member-use-unverified", "skill-sound-stage-1-actor-unwired"] });
+      gaps: ["skill-sound-stage-member-use-unverified", "skill-sound-stage-1-actor-unwired", "play-sound-openal-reference-scale-unverified:Q7-0.04-AL-units-per-UU"] });
     expect(skillSoundStageGaps).toContain("skill-sound-stage-1-actor-unwired");
   });
 
@@ -115,7 +115,7 @@ describe("skill sound stages", () => {
     stage(initTransition);
     stage(initTransition);
     stage(shotTransition);
-    stage({ ...shotTransition, trigger: "slice-end-fallback", pending: null } as SkillCastStageTransition);
+    stage(shotTransition);
     stage({ kind: "ended", atSeconds: 1.69, reason: "slice-end" });
     expect(voices.map(voice => voice.key)).toEqual([servedPowerStrikeCastSoundKey, servedPowerStrikeShotSoundKey]);
     cast();
@@ -123,6 +123,32 @@ describe("skill sound stages", () => {
     stage(initTransition);
     expect(voices.map(voice => voice.id)).toEqual([1, 2, 3]);
     expect(sounds.inspection()).toMatchObject({ casts: 2, played: 3, lastCast: { cast: 2, firedStages: [1] } });
+  });
+
+  it.each([
+    ["a slice-end fallback Finalize", { ...shotTransition, trigger: "slice-end-fallback", pending: null }, "skill-sound-stage-2-pending-unverified:slice-end-fallback:none"],
+    ["an AttackShot that is not LastShotName", { ...shotTransition, pending: 1 }, "skill-sound-stage-2-pending-unverified:attack-shot-notify:1"],
+  ] as const)("plays no stage 2 sound on %s and names the unverified gate", async (_label, transition, gap) => {
+    const { sounds, voices, cast, stage } = wireSounds();
+    cast();
+    await settle();
+    stage(initTransition);
+    stage(transition);
+    expect(voices.map(voice => voice.key)).toEqual([servedPowerStrikeCastSoundKey]);
+    expect(sounds.inspection().lastCast).toMatchObject({ status: "ready", firedStages: [1], gaps: [gap] });
+  });
+
+  it("names the animation gap and plays nothing when the cast stages are announced as unavailable", async () => {
+    const { sounds, voices, cast, stageListeners } = wireSounds();
+    cast();
+    await settle();
+    for (const listener of [...stageListeners]) listener({ event: powerStrikeCast, stagesUnavailable: "skill-anim-family-value-none:SpAtk01AnimName[0]" });
+    for (const listener of [...stageListeners]) listener({ event: powerStrikeCast, transition: initTransition });
+    expect(voices).toEqual([]);
+    expect(sounds.inspection().lastCast).toMatchObject({ status: "gap", firedStages: [],
+      gaps: ["skill-sound-stages-unannounced:skill-anim-family-value-none:SpAtk01AnimName[0]"] });
+    cast();
+    expect(sounds.inspection()).toMatchObject({ casts: 2, superseded: 0 });
   });
 
   it("starts a stage that fired while the row bundle loaded once it is ready, offset by the elapsed time", async () => {
@@ -196,7 +222,7 @@ describe("skill sound stages", () => {
     expect(sounds.inspection()).toMatchObject({ casts: 2, superseded: 1, lastCast: { cast: 2, skill: "3:2", status: "ready", firedStages: [1] } });
   });
 
-  it("follows the caster with each voice and keeps the last position once the caster is gone", async () => {
+  it("follows the caster with each voice, then keeps the last position and the last linear term once the caster is gone", async () => {
     const { sounds, voices, state, cast, stage } = wireSounds();
     cast();
     await settle();
@@ -207,13 +233,16 @@ describe("skill sound stages", () => {
     state.listener = [1, 2, 13];
     sounds.update();
     const [shotVoice] = voices;
-    const distanceUnits = Math.hypot(100, 1000), openAlDistance = distanceUnits * .04;
+    const detachedDistanceUnits = Math.hypot(100, 1000), lastLinear = (2000 - 100) / 2000;
     expect(shotVoice!.positions).toEqual([[2, 2, 3], [2, 2, 3]]);
-    expect(shotVoice!.gains[0]).toBeCloseTo((2000 - 100) * (250 / 255) / 2000 * Math.fround(0.2), 12);
-    expect(shotVoice!.gains[1]).toBeCloseTo((2000 - distanceUnits) * (250 / 255) / 2000 * (40 / (40 + .5 * (openAlDistance - 40))) * Math.fround(0.2), 12);
+    expect(shotVoice!.gains[0]).toBeCloseTo(powerStrikeGain * lastLinear * (40 / (40 + .5 * 60)), 12);
+    expect(shotVoice!.gains[1]).toBeCloseTo(powerStrikeGain * lastLinear * (40 / (40 + .5 * (detachedDistanceUnits - 40))), 12);
+    state.caster = { x: 9, y: 2, z: 3 };
+    sounds.update();
+    expect(shotVoice!.positions.at(-1)).toEqual([2, 2, 3]);
     shotVoice!.live = false;
     sounds.update();
-    expect(shotVoice!.positions).toHaveLength(2);
+    expect(shotVoice!.positions).toHaveLength(3);
   });
 
   it("stops its voices and plays nothing after release, also for a bundle still loading", async () => {

@@ -35,10 +35,14 @@ export interface SkillCastAnimationInspection {
   readonly schedule: SkillCastScheduleInspection | null;
 }
 
-export interface SkillCastStageNotice {
-  readonly event: SkillCastEvent;
-  readonly transition: SkillCastStageTransition;
-}
+export type SkillCastStageNotice =
+  | { readonly event: SkillCastEvent; readonly transition: SkillCastStageTransition }
+  | { readonly event: SkillCastEvent; readonly stagesUnavailable: string };
+
+type SkillCastPlayOutcome =
+  | { readonly status: "started" }
+  | { readonly status: "unscheduled"; readonly reason: string }
+  | { readonly status: "refused"; readonly reason: string };
 
 export interface SkillCastAnimationWiring {
   inspection(): SkillCastAnimationInspection;
@@ -59,8 +63,9 @@ function playRequestOf(schedule: SkillCastSliceSchedule, selection: Extract<Skil
 export function wireSkillCastAnimation(context: SkillCastAnimationContext): SkillCastAnimationWiring {
   let casts = 0, played = 0, released = false, activeRunner: SkillCastStageRunner | null = null, activeEvent: SkillCastEvent | null = null;
   const stageListeners = new Set<(notice: SkillCastStageNotice) => void>();
+  const announce = (notice: SkillCastStageNotice) => { for (const listener of [...stageListeners]) listener(notice); };
   const announceStages = (event: SkillCastEvent, transitions: readonly SkillCastStageTransition[]) => {
-    for (const transition of transitions) for (const listener of [...stageListeners]) listener({ event, transition });
+    for (const transition of transitions) announce({ event, transition });
   };
   let latest: Omit<SkillCastAnimationInspection, "casts" | "played" | "schedule"> = { skill: null, token: null, selection: null };
   let latestSchedule: SkillCastScheduleInspection | null = null;
@@ -85,17 +90,17 @@ export function wireSkillCastAnimation(context: SkillCastAnimationContext): Skil
     const clip = listing.clips.find(listed => listed.name === clipName);
     return clip ? scheduleSkillCastSlice(clip, event.hitTimeMilliseconds / 1000) : { status: "gap" as const, reason: `skill-anim-clip-unlisted:${clipName}` };
   };
-  const play = (event: SkillCastEvent, selection: Extract<SkillAnimationSelection, { status: "selected" }>): string | null => {
+  const play = (event: SkillCastEvent, selection: Extract<SkillAnimationSelection, { status: "selected" }>): SkillCastPlayOutcome => {
     const read = scheduleOf(event, selection.clip);
-    if (read.status === "gap") { latestSchedule = read; return null; }
+    if (read.status === "gap") { latestSchedule = read; return { status: "unscheduled", reason: read.reason }; }
     const refusal = context.clips.play(event.casterId, selection.clip, playRequestOf(read.schedule, selection));
-    if (refusal !== null) return `skill-anim-play-refused:${refusal}`;
+    if (refusal !== null) return { status: "refused", reason: `skill-anim-play-refused:${refusal}` };
     played += 1;
     activeRunner = startSkillCastStages(read.schedule, event.targetId !== undefined);
     activeEvent = event;
     latestSchedule = { ...read.schedule, status: "scheduled", transitions: activeRunner.transitions, gaps: skillCastScheduleGaps };
     announceStages(event, activeRunner.transitions);
-    return null;
+    return { status: "started" };
   };
   const present = (event: SkillCastEvent) => {
     const cast = ++casts, skill = `${event.skillId}:${event.level}`;
@@ -106,8 +111,9 @@ export function wireSkillCastAnimation(context: SkillCastAnimationContext): Skil
     void selectionOf(event).catch((failure: unknown) => ({ token: null, selection: { status: "gap" as const, reason: `skill-anim-read-failed:${failureText(failure)}` } }))
       .then(({ token, selection }) => {
         if (released || cast !== casts) return;
-        const refusal = selection.status === "selected" ? play(event, selection) : null;
-        latest = { skill, token, selection: refusal === null ? selection : { status: "gap", reason: refusal } };
+        const outcome: SkillCastPlayOutcome = selection.status === "selected" ? play(event, selection) : { status: "unscheduled", reason: selection.reason };
+        latest = { skill, token, selection: outcome.status === "refused" ? { status: "gap", reason: outcome.reason } : selection };
+        if (outcome.status !== "started") announce({ event, stagesUnavailable: outcome.reason });
       });
   };
   const unsubscribe = context.adapter.subscribe(event => {

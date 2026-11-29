@@ -1,11 +1,14 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { buildNativeCatalogIndex } from "../../src/assets/native/nativeCatalogIndex";
 import { readSkillSoundRowCatalog } from "../../src/audio/skillSoundRowSelection";
-import { wireSkillCast } from "../../src/runtime/skillCastWiring";
+import { servedSkillSoundRows, wireSkillCast } from "../../src/runtime/skillCastWiring";
 import type { SkillCastInspection } from "../../src/effects/skillCastPresentation";
 import type { WorldEvent } from "../../src/world/worldTypes";
 import { animationFamiliesDocument, packageWithAnimationFamilies } from "./support/nativeAnimationFamiliesFixture";
-import { powerStrikeRowJoin, servedPowerStrikeRowEntityKey, skillSoundRowCatalogIndex } from "./support/servedPowerStrikeSkillSoundRowFixture";
+import { catalogWith, serveFiles } from "../support/nativeCatalogIndexFixtures";
+import { powerStrikeRowJoin, servedPowerStrikeRowBundleKey, servedPowerStrikeRowEntityKey, skillSoundRowCatalogIndex } from "./support/servedPowerStrikeSkillSoundRowFixture";
 
+const combatAudioManifestPin = { manifest: `/l2/combat-audio/${"a".repeat(64)}/manifest.json`, manifestSha256: "a".repeat(64), manifestBytes: 1 };
 const powerStrikeCast: WorldEvent = { type: "skill-cast", casterId: "local-player", skillId: 3, level: 1, hitTimeMilliseconds: 1080 };
 
 function wireWithAdapter() {
@@ -52,5 +55,20 @@ describe("skill cast wiring", () => {
     expect(outcomes).not.toHaveBeenCalled();
     expect(stopOwner).toHaveBeenCalledWith("skill-sound-stages:local-player");
     expect(wiring.animation.inspection().casts).toBe(0);
+  });
+
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it.each([
+    ["names the unstaged join for the served catalog whose skill sound rows lack skillId, level and stageByRole",
+      [{ id: servedPowerStrikeRowBundleKey, ...combatAudioManifestPin }, { id: "actor-sounds:skill-sound-row:20", ...combatAudioManifestPin }],
+      { status: "gap", reason: "skill-sound-row-join-unstaged" }],
+    ["selects row 2 for 3:1 once the served skill sound rows carry the join",
+      [{ id: servedPowerStrikeRowBundleKey, ...combatAudioManifestPin, ...powerStrikeRowJoin }],
+      { status: "selected", levelFallback: false, row: { bundleKey: servedPowerStrikeRowBundleKey, entityCatalogKey: servedPowerStrikeRowEntityKey } }],
+  ] as const)("%s through servedSkillSoundRows on the catalog index", async (_label, combatAudio, expected) => {
+    serveFiles(new Map());
+    const index = await buildNativeCatalogIndex(catalogWith({ combatAudio: [...combatAudio] }), new AbortController().signal);
+    expect(servedSkillSoundRows(index, new AbortController().signal).rows.select(3, 1)).toMatchObject(expected);
   });
 });

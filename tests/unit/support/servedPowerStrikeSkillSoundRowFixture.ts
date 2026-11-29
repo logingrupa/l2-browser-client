@@ -3,7 +3,7 @@ import type { NativeCombatAudioBundle, NativeCombatSelection } from "../../../sr
 
 export const servedPowerStrikeRowEntityKey = "skill-sound-row:2";
 export const servedPowerStrikeRowBundleKey = "actor-sounds:skill-sound-row:2";
-export const servedPowerStrikeManifestSha256 = "eacb1eb95170915917da3660dc1c6632846c784699ff49ac99040beb3c04c8b6";
+const servedPowerStrikeManifestSha256 = "eacb1eb95170915917da3660dc1c6632846c784699ff49ac99040beb3c04c8b6";
 export const servedPowerStrikeCastSoundKey = "native-combat:cf7d6fe320d0824e839407fa2f4fab020a522f28c9d313e0afc57ff68dc3d826";
 export const servedPowerStrikeShotSoundKey = "native-combat:34f2c685189c4103448f363396e10a245ca002c9dcb7a2ebfb14b055de214466";
 export const servedPowerStrikeVolumeByte = 250;

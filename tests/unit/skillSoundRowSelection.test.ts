@@ -9,7 +9,7 @@ describe("skill sound row selection", () => {
     const rows = readSkillSoundRowCatalog(skillSoundRowCatalogIndex([powerStrikeRow,
       { entityCatalogKey: "skill-sound-row:3", join: { skillId: 3, level: 2, stageByRole: { cast: 1, shot: 2 } } }]));
     expect(rows.select(3, 1)).toEqual({ status: "selected", levelFallback: false,
-      row: { bundleKey: servedPowerStrikeRowBundleKey, entityCatalogKey: servedPowerStrikeRowEntityKey, join: powerStrikeRowJoin } });
+      row: { bundleKey: servedPowerStrikeRowBundleKey, entityCatalogKey: servedPowerStrikeRowEntityKey, rowIndex: 2, join: powerStrikeRowJoin } });
     expect(rows.select(3, 2)).toMatchObject({ status: "selected", levelFallback: false, row: { entityCatalogKey: "skill-sound-row:3" } });
   });
 
@@ -25,10 +25,19 @@ describe("skill sound row selection", () => {
     expect(rows.select(4, 1)).toEqual({ status: "gap", reason: "skill-sound-row-unresolved:4:1" });
   });
 
-  it("names two served records of one skill id and level as ambiguous rather than picking one", () => {
-    const rows = readSkillSoundRowCatalog(skillSoundRowCatalogIndex([powerStrikeRow, { entityCatalogKey: "skill-sound-row:900", join: powerStrikeRowJoin }]));
-    expect(rows.select(3, 1)).toEqual({ status: "gap", reason: "skill-sound-row-ambiguous:3" });
-    expect(rows.select(3, 2)).toEqual({ status: "gap", reason: "skill-sound-row-ambiguous:3" });
+  it("walks the rows newest first like GetSkillSoundData: the last file row of an exact level, else the earliest level 1 row", () => {
+    const battleRoarCast = { skillId: 4180, level: 1, stageByRole: { cast: 1 } };
+    const rows = readSkillSoundRowCatalog(skillSoundRowCatalogIndex([{ entityCatalogKey: "skill-sound-row:905", join: battleRoarCast },
+      { entityCatalogKey: "skill-sound-row:904", join: battleRoarCast }, { entityCatalogKey: "skill-sound-row:1000", join: { ...battleRoarCast, level: 2 } },
+      { entityCatalogKey: "skill-sound-row:1001", join: { ...battleRoarCast, level: 2 } }]));
+    expect(rows.select(4180, 1)).toMatchObject({ status: "selected", levelFallback: false, row: { rowIndex: 905 } });
+    expect(rows.select(4180, 999)).toMatchObject({ status: "selected", levelFallback: true, row: { rowIndex: 904 } });
+    expect(rows.select(4180, 2)).toMatchObject({ status: "selected", levelFallback: false, row: { rowIndex: 1001 } });
+  });
+
+  it("names a served skill sound row key without a row index instead of ordering it", () => {
+    const rows = readSkillSoundRowCatalog(skillSoundRowCatalogIndex([powerStrikeRow, { entityCatalogKey: "skill-sound-row:second", join: powerStrikeRowJoin }]));
+    expect(rows.select(3, 1)).toEqual({ status: "gap", reason: "skill-sound-row-index-unreadable:actor-sounds:skill-sound-row:second" });
   });
 
   it("reports the unstaged join and selects nothing while any served skill sound row record lacks skillId, level and stageByRole", () => {

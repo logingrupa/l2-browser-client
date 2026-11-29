@@ -141,11 +141,12 @@ describe("native combat rules", () => {
   });
 
   it("applies volume/255 and, as a labelled presentation choice, the proved ambient falloff", () => {
-    expect(nativeCombatGain(250, 30, 0, "ambient-curve")).toBeCloseTo(250 / 255, 12);
-    expect(nativeCombatGain(250, 50, 140, "flat")).toBeCloseTo(250 / 255, 12);
-    expect(nativeCombatGain(250, 50, 140, "ambient-curve")).toBeCloseTo(250 / 255 * (2360 / 2500) * (50 / 95), 12);
+    const optionIniBase = 250 / 255 * Math.fround(0.2);
+    expect(nativeCombatGain(250, 30, 0, "ambient-curve")).toBeCloseTo(optionIniBase, 12);
+    expect(nativeCombatGain(250, 50, 140, "flat")).toBeCloseTo(optionIniBase, 12);
+    expect(nativeCombatGain(250, 50, 140, "ambient-curve")).toBeCloseTo(optionIniBase * (2360 / 2500) * (50 / 95), 12);
     expect(nativeCombatGain(250, 50, 2500, "ambient-curve")).toBe(0);
-    expect(nativeCombatGain(250, 50, null, "ambient-curve")).toBeCloseTo(250 / 255, 12);
+    expect(nativeCombatGain(250, 50, null, "ambient-curve")).toBeCloseTo(optionIniBase, 12);
   });
 });
 
@@ -159,7 +160,7 @@ describe("browser combat hit sounds (native Q4 routes)", () => {
     step("local-player", clock("Atk01_Hand", .32));
     expect(fake.voices.map(voice => [voice.key, voice.owner, voice.bus])).toEqual([["key:ChrSound.MHFighter_1H_Atk_1", "native-combat:local-player", "effects"]]);
     expect(fake.voices[0]!.offsetSeconds).toBeCloseTo(.01, 9);
-    const voiceWithoutListener = fake.voices[0]!, flatVolumeGain = 250 / 255;
+    const voiceWithoutListener = fake.voices[0]!, flatVolumeGain = 250 / 255 * Math.fround(0.2);
     expect(voiceWithoutListener.position).toBeUndefined(); expect(voiceWithoutListener.gain).toBeCloseTo(flatVolumeGain, 12);
     step("local-player", clock("Atk01_Hand", .43));
     expect(keys(fake).slice(1)).toEqual(["key:ItemSound.fist_1", "key:MonSound.Hit_Bone_6", "key:MonSound.field_stalker_dmg_1"]);
@@ -350,12 +351,12 @@ describe("browser combat hit sounds (native Q4 routes)", () => {
   it("positions voices at the pawn Location and applies the distance gain chip", () => {
     const fake = fixture({}, [], [0, .235, 0]);
     fake.combat.test("player-hit");
-    expect(fake.voices[0]!.position).toEqual([0, .235, 0]); expect(fake.voices[0]!.gain).toBeCloseTo(250 / 255, 12);
+    expect(fake.voices[0]!.position).toEqual([0, .235, 0]); expect(fake.voices[0]!.gain).toBeCloseTo(250 / 255 * Math.fround(0.2), 12);
     expect(fake.voices[1]!.position).toEqual([1.4, .3, 0]);
     const distance = Math.hypot(1.4, .065) * 100;
     expect(fake.voices[1]!.gain).toBeCloseTo(nativeCombatGain(250, 50, distance, "ambient-curve"), 12);
     fake.combat.setDistanceGain("flat"); fake.combat.test("player-hit");
-    expect(fake.voices[4]!.gain).toBeCloseTo(250 / 255, 12);
+    expect(fake.voices[4]!.gain).toBeCloseTo(250 / 255 * Math.fround(0.2), 12);
     expect(() => fake.combat.setDistanceGain("loud" as never)).toThrow();
   });
 
@@ -408,7 +409,7 @@ describe("browser combat hit sounds (native Q4 routes)", () => {
     expect(row("combat.attackVoice").values).toContain("p 51.0%");
     expect(row("combat.attackItem").value()).toBe("none yet");
     fake.combat.test("player-hit");
-    expect(row("combat.attackItem").value()).toBe("sword_small_1 · slot 1/2 · gain 0.98");
+    expect(row("combat.attackItem").value()).toBe("sword_small_1 · slot 1/2 · gain 0.20");
     expect(row("combat.lastHit").value()).toContain("local-player → native-musveren");
   });
 });

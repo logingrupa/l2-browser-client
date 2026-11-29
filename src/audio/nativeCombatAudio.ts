@@ -8,7 +8,7 @@ import type { WorldAudioMixer, WorldAudioPlaybackReceipt, WorldAudioVector } fro
 import type { NativeCombatAudioBundle, NativeCombatRole, NativeCombatSelection, NativeCombatSlot, NativeCombatSoundSet } from "./loadNativeCombatAudio";
 import { combatAudioRoleRoutingDiagnostics } from "./combatAudioRoleRouting";
 import { nativePawnSoundLedger } from "./nativePawnSounds";
-import { nativeAmbientRules } from "./worldAmbience";
+import { nativePlaySoundBase, nativePlaySoundGain } from "./nativePlaySoundGain";
 
 export const FALLBACK_SHOT_FRACTION = .5;
 export const DEFAULT_REACH_METRES = 1.5;
@@ -38,13 +38,8 @@ export function nativeAttackShotRoute(flags: number, attackerSoulshot = false): 
 
 export type NativeCombatDistanceGain = "ambient-curve" | "flat";
 export function nativeCombatGain(volume: number, radiusUnits: number, distanceUnits: number | null, mode: NativeCombatDistanceGain): number {
-  const base = Math.min(1, Math.max(0, volume / 255 * nativeAmbientRules.soundVolume));
-  if (mode === "flat" || distanceUnits === null || !(radiusUnits > 0)) return base;
-  const outer = radiusUnits * 50;
-  if (!(distanceUnits < outer)) return 0;
-  const linear = (outer - distanceUnits) / outer;
-  const inverse = distanceUnits > radiusUnits ? radiusUnits / (radiusUnits + nativeAmbientRules.rolloff * (distanceUnits - radiusUnits)) : 1;
-  return Math.min(1, Math.max(0, base * linear * inverse));
+  if (mode === "flat" || distanceUnits === null || !(radiusUnits > 0)) return nativePlaySoundBase(volume);
+  return nativePlaySoundGain(volume, radiusUnits, distanceUnits).gain;
 }
 
 export type NativeCombatTargetRule = "selected" | "selected-or-nearest";
@@ -525,7 +520,7 @@ export function describeNativeCombatAudio(audio: Pick<NativeCombatAudio, "inspec
       source: "Native pick appRand()%n (empty original slots stay silent). The CRT sequence cannot be reproduced: Math.random stands in (presentation choice).",
       status: "native", detail: "Native modulo rule; the random sequence itself is a presentation choice." },
     { name: "combat.distanceGain", label: "Distance gain", value: () => state().distanceGain === "flat" ? "flat (volume/255 only)" : "ambient curve", values: "ambient curve | flat",
-      source: "Native gain argument volume/255 (PlaySoundW). The ambient falloff (50R linear × OpenAL inverse-clamped, rolloff 0.5) is proved only for ambient sources; reusing it for actor sounds, and the listener (fighter + 1.5 m), are presentation choices.",
+      source: "Native PlaySound gain clamp(volume/255 x SoundVolume 0.2) x 50R linear x OpenAL inverse-clamped, rolloff 0.5 (nativePlaySoundGain, pc1 Q7). The listener (fighter + 1.5 m) is a presentation choice.",
       status: "presentation", detail: PRESENTATION_STATUS },
     { name: "combat.targetRule", label: "Target rule", value: () => state().targetRule === "selected" ? "selected only" : "selected, else nearest", values: "selected, else nearest | selected only",
       source: "Selected entity, else the nearest living hostile in reach; Greater Musveren targets the nearest player. Native targets come from the server.",
