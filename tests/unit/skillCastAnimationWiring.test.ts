@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ActorClipClock, ActorClipListing, ActorClipPlayRequest } from "../../src/animation/actorClipPlayback";
-import { wireSkillCastAnimation, type SkillCastAnimationContext } from "../../src/animation/skillCastAnimationWiring";
+import { wireSkillCastAnimation, type SkillCastAnimationContext, type SkillCastStageNotice } from "../../src/animation/skillCastAnimationWiring";
 import type { SkillAnimationTokenRead } from "../../src/assets/native/skillgrpCastColumns";
 import type { WeaponHandnessRead } from "../../src/assets/native/weapongrpHandness";
 import type { AssetPackage } from "../../src/assets/package/readAssetPackage";
@@ -76,6 +76,41 @@ describe("skill cast animation wiring", () => {
     showClip(47 / 30, true);
     expect(stages().map(transition => transition.kind)).toEqual(["init", "shot", "ended"]);
     expect(wiring.inspection().schedule).toMatchObject({ transitions: [{ kind: "init" }, { kind: "shot" }, { kind: "ended", reason: "slice-end" }] });
+  });
+
+  it("announces each stage transition once with the cast event to stage subscribers until release", async () => {
+    const { wiring, emit, showClip } = wireWith({ "body-part:7": 7826 });
+    const notices: string[] = [];
+    wiring.subscribeStages(notice => {
+      notices.push(`${notice.event.skillId}:${notice.event.level}:${"transition" in notice ? notice.transition.kind : notice.stagesUnavailable}`);
+    });
+    emit(powerStrikeCast);
+    await settle();
+    showClip(servedAttackShot167Record.timeSeconds);
+    showClip(servedAttackShot167Record.timeSeconds + .1);
+    showClip(47 / 30, true);
+    showClip(47 / 30, true);
+    expect(notices).toEqual(["3:1:init", "3:1:shot", "3:1:ended"]);
+    wiring.release();
+    emit(powerStrikeCast);
+    await settle();
+    expect(notices).toHaveLength(3);
+  });
+
+  const unannouncedCases: readonly (readonly [string, WorldEntity["equipment"], Partial<SkillCastAnimationContext>, string])[] = [
+    ["the bare-handed selection gap", undefined, {}, "skill-anim-family-value-none:SpAtk01AnimName[0]"],
+    ["an unlisted caster clip set", { "body-part:7": 7826 }, { clips: { play: () => null, actorClipListing: () => null, previewClock: () => null } },
+      "skill-anim-caster-clips-unlisted"],
+    ["a refused clip play", { "body-part:7": 7826 }, { clips: { play: () => "caster not spawned", actorClipListing: () => casterListing, previewClock: () => null } },
+      "skill-anim-play-refused:caster not spawned"],
+  ];
+  it.each(unannouncedCases)("announces the stages of a cast as unavailable with %s instead of announcing nothing", async (_label, equipment, patch, reason) => {
+    const { wiring, emit } = wireWith(equipment, "S", patch);
+    const notices: SkillCastStageNotice[] = [];
+    wiring.subscribeStages(notice => { notices.push(notice); });
+    emit(powerStrikeCast);
+    await settle();
+    expect(notices).toEqual([{ event: powerStrikeCast, stagesUnavailable: reason }]);
   });
 
   it("drops the running cast on a new cast so only the latest cast fires its shot once", async () => {

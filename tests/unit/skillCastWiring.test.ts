@@ -1,36 +1,48 @@
-import { describe, expect, it, vi } from "vitest";
-import { wireSkillCast } from "../../src/runtime/skillCastWiring";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { buildNativeCatalogIndex } from "../../src/assets/native/nativeCatalogIndex";
+import { readSkillSoundRowCatalog } from "../../src/audio/skillSoundRowSelection";
+import { servedSkillSoundRows, wireSkillCast } from "../../src/runtime/skillCastWiring";
 import type { SkillCastInspection } from "../../src/effects/skillCastPresentation";
 import type { WorldEvent } from "../../src/world/worldTypes";
 import { animationFamiliesDocument, packageWithAnimationFamilies } from "./support/nativeAnimationFamiliesFixture";
+import { catalogWith, serveFiles } from "../support/nativeCatalogIndexFixtures";
+import { powerStrikeRowJoin, servedPowerStrikeRowBundleKey, servedPowerStrikeRowEntityKey, skillSoundRowCatalogIndex } from "./support/servedPowerStrikeSkillSoundRowFixture";
 
+const combatAudioManifestPin = { manifest: `/l2/combat-audio/${"a".repeat(64)}/manifest.json`, manifestSha256: "a".repeat(64), manifestBytes: 1 };
 const powerStrikeCast: WorldEvent = { type: "skill-cast", casterId: "local-player", skillId: 3, level: 1, hitTimeMilliseconds: 1080 };
 
 function wireWithAdapter() {
   const listeners: ((event: WorldEvent) => void)[] = [];
   const present = vi.fn(() => Promise.resolve({} as SkillCastInspection));
   const animationTokenOfSkill = vi.fn(() => Promise.resolve({ status: "resolved" as const, token: "S" }));
+  const loadRowBundle = vi.fn(() => new Promise<never>(() => undefined));
+  const stopOwner = vi.fn();
   const wiring = wireSkillCast({
     adapter: { subscribe: listener => { listeners.push(listener); return () => { listeners.splice(listeners.indexOf(listener), 1); }; } },
     casterId: "local-player", casterPackage: packageWithAnimationFamilies(animationFamiliesDocument()), casterEquipment: () => undefined,
     tables: { animationTokenOfSkill, handnessOfItem: () => Promise.resolve({ status: "listed", record: { tag: 0, handness: 1 } }) },
     clips: { play: () => null, actorClipListing: () => null, previewClock: () => null },
     presentation: { present }, presentationFailure: null,
+    sound: { rows: readSkillSoundRowCatalog(skillSoundRowCatalogIndex([{ entityCatalogKey: servedPowerStrikeRowEntityKey, join: powerStrikeRowJoin }])),
+      loadRowBundle, mixer: { register: () => undefined, prepare: () => Promise.resolve(true), startVoice: () => null, stopOwner },
+      casterLocation: () => null, listener: () => null, nowSeconds: () => 0 },
   });
-  return { wiring, listeners, present, animationTokenOfSkill, emit: (event: WorldEvent) => { for (const listener of [...listeners]) listener(event); } };
+  return { wiring, listeners, present, animationTokenOfSkill, loadRowBundle, stopOwner,
+    emit: (event: WorldEvent) => { for (const listener of [...listeners]) listener(event); } };
 }
 
 describe("skill cast wiring", () => {
-  it("presents a cast and selects its clip through one adapter subscription each", () => {
-    const { listeners, present, animationTokenOfSkill, emit } = wireWithAdapter();
-    expect(listeners).toHaveLength(2);
+  it("presents a cast, selects its clip and looks up its sound row through one adapter subscription each", () => {
+    const { listeners, present, animationTokenOfSkill, loadRowBundle, emit } = wireWithAdapter();
+    expect(listeners).toHaveLength(3);
     emit(powerStrikeCast);
     expect(present).toHaveBeenCalledWith(powerStrikeCast);
     expect(animationTokenOfSkill).toHaveBeenCalledWith(3, 1);
+    expect(loadRowBundle).toHaveBeenCalledWith(servedPowerStrikeRowEntityKey);
   });
 
-  it("releases both the presentation and the animation subscriptions", async () => {
-    const { wiring, listeners, present, animationTokenOfSkill, emit } = wireWithAdapter();
+  it("releases the presentation, animation and sound subscriptions", async () => {
+    const { wiring, listeners, present, animationTokenOfSkill, loadRowBundle, stopOwner, emit } = wireWithAdapter();
     const outcomes = vi.fn();
     wiring.presentations.subscribe(outcomes);
     wiring.release();
@@ -39,7 +51,24 @@ describe("skill cast wiring", () => {
     await Promise.resolve();
     expect(present).not.toHaveBeenCalled();
     expect(animationTokenOfSkill).not.toHaveBeenCalled();
+    expect(loadRowBundle).not.toHaveBeenCalled();
     expect(outcomes).not.toHaveBeenCalled();
+    expect(stopOwner).toHaveBeenCalledWith("skill-sound-stages:local-player");
     expect(wiring.animation.inspection().casts).toBe(0);
+  });
+
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it.each([
+    ["names the unstaged join for the served catalog whose skill sound rows lack skillId, level and stageByRole",
+      [{ id: servedPowerStrikeRowBundleKey, ...combatAudioManifestPin }, { id: "actor-sounds:skill-sound-row:20", ...combatAudioManifestPin }],
+      { status: "gap", reason: "skill-sound-row-join-unstaged" }],
+    ["selects row 2 for 3:1 once the served skill sound rows carry the join",
+      [{ id: servedPowerStrikeRowBundleKey, ...combatAudioManifestPin, ...powerStrikeRowJoin }],
+      { status: "selected", levelFallback: false, row: { bundleKey: servedPowerStrikeRowBundleKey, entityCatalogKey: servedPowerStrikeRowEntityKey } }],
+  ] as const)("%s through servedSkillSoundRows on the catalog index", async (_label, combatAudio, expected) => {
+    serveFiles(new Map());
+    const index = await buildNativeCatalogIndex(catalogWith({ combatAudio: [...combatAudio] }), new AbortController().signal);
+    expect(servedSkillSoundRows(index, new AbortController().signal).rows.select(3, 1)).toMatchObject(expected);
   });
 });
