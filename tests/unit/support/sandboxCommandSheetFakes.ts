@@ -4,6 +4,7 @@ import type { NativeCatalogIndex, NativeCatalogLookup } from "../../../src/asset
 import { createNativeClipPreviewHub } from "../../../src/assets/native/nativeClipPreview";
 import type { SkillCastPresentation } from "../../../src/effects/skillCastPresentation";
 import { attachSandboxCommandSheet } from "../../../src/runtime/attachSandboxCommandSheet";
+import { presentSkillCasts } from "../../../src/runtime/skillCastWiring";
 import { createSandboxRuntimeActions, type SandboxTileLocation } from "../../../src/runtime/sandboxRuntimeActions";
 import type { SpawnedActorSounds } from "../../../src/runtime/spawnedActorSoundWiring";
 import type { NativeWindowLayer, NativeWindowOpenResult } from "../../../src/ui/nativeWindows/nativeWindowLayer";
@@ -73,11 +74,13 @@ export function attachSandboxSheetWithFakes(dom: MiniDom, options: SandboxSheetF
   const { sheet, section } = createSandboxSection(dom);
   const host = createSandboxRuntimeActions({ adapter, windowLayer: fakeWindowLayerOver(index, openedWindowIds), location, signal: lifetime.signal,
     clipListings: createNativeClipPreviewHub() });
-  const release = attachSandboxCommandSheet({ section, adapter, indexFailure, skillCast, skillCastFailure, actorSounds, pickerContext: {
+  const skillCastPresentations = presentSkillCasts(adapter, skillCast, skillCastFailure);
+  const detachSheet = attachSandboxCommandSheet({ section, indexFailure, skillCastPresentations, actorSounds, pickerContext: {
     host, catalogIndex: index,
     readNameIndex: async tableId => ({ status: "not-in-catalog", key: `table:${tableId.replace(/-/g, "_")}_names`, reason: "no tables record in the served catalog" }),
     selectedEntityId: () => selectedEntityId, currentTileId: () => null, signal: lifetime.signal,
   } });
+  const release = () => { detachSheet(); skillCastPresentations.release(); };
   const panel = section.element as unknown as FakeElement;
   const submit = async (testId: string, values: Record<string, string>) => {
     const form = panel.querySelector(`[data-testid="${testId}"]`)!;

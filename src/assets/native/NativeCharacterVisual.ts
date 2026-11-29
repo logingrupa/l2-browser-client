@@ -5,11 +5,11 @@ import type { WorldEntity, AnimationState, LocomotionMode, SourceActionPreview }
 import { CharacterAnimator, type CharacterAnimationDriver, type CharacterPlayback } from "../../animation/CharacterAnimator";
 import type { CharacterBounds, CharacterVisual, CharacterVisualFactory } from "../CharacterVisual";
 import type { AssetPackage } from "../package/readAssetPackage";
-import { NativeActor, type NativeBoneAnchor } from "./NativeActor";
+import { NativeActor, type NativeActorClock, type NativeBoneAnchor } from "./NativeActor";
 import type { NativeActionCuePlayer, NativeActionCuePreview } from "../../audio/nativeActionCuePreview";
 import type { NativeClipPreviewHub } from "./nativeClipPreview";
 import { parseActorClipEvents } from "./actorClipEvents";
-import { listActorClips } from "../../animation/actorClipPlayback";
+import { listActorClips, type ActorClipLoop, type ActorClipPlayRequest } from "../../animation/actorClipPlayback";
 import { presentEquippedItem, type GeneratedCharacterProfile } from "./nativeEquippedItemPresentation";
 import { NativeEquippedBodyPartItems, type EquippedItemPresenter } from "./nativeEquippedBodyPartItems";
 import type { NativeEquippedItemSource } from "./nativeEquippedItemSource";
@@ -48,6 +48,8 @@ class NativeActorDriver implements CharacterAnimationDriver {
   private dead = false;
   private showing: AnimationState | "walk" | "death" | "specialAttack" | "clipPreview" = "idle";
   private previewClip: string | null = null;
+  private previewFollower: ActorClipLoop | null = null;
+  private completedPreviewClock: NativeActorClock | null = null;
   constructor(private readonly actor: NativeActor, private readonly clips: NativeCharacterProfile["clips"],
     private readonly cuePlayers: readonly NativeActionCuePlayer[] = []) { this.show("idle"); }
   private show(state: AnimationState | "death") {
@@ -56,16 +58,28 @@ class NativeActorDriver implements CharacterAnimationDriver {
     const clip = this.clips[displayed];
     if (!clip) throw new Error(displayed === "walk" ? "Native walking requires an explicit verified source clip." :
       "Native special attack preview requires an explicit verified source clip.");
-    this.previewClip = null;
+    this.previewClip = null; this.previewFollower = null; this.completedPreviewClock = null;
     this.showing = displayed; this.actor.play(clip, state === "attack" || state === "death" ? "once" : "loop");
-    for (const cues of this.cuePlayers) cues.start(this.actor.clock());
+    this.startCuesOnCurrentClip();
   }
+  private startCuesOnCurrentClip(): void { for (const cues of this.cuePlayers) cues.start(this.actor.clock()); }
   get previewing(): string | null { return this.previewClip; }
-  playClipOnceKeepingRequestedState(clip: string): void {
+  get previewClock(): NativeActorClock | null { return this.previewClip !== null ? this.actor.clock() : this.completedPreviewClock; }
+  playClipOnceKeepingRequestedState(clip: string, request: ActorClipPlayRequest): void {
     if (this.dead) throw new Error("Revive the character to preview its clips.");
-    this.actor.play(clip, "once");
-    this.previewClip = clip; this.showing = "clipPreview";
-    for (const cues of this.cuePlayers) cues.start(this.actor.clock());
+    this.actor.play(clip, "once", true, request);
+    this.previewClip = clip; this.previewFollower = request.followedBy; this.completedPreviewClock = null; this.showing = "clipPreview";
+    this.startCuesOnCurrentClip();
+  }
+  private finishClipPreview(completed: NativeActorClock): void {
+    const follower = this.previewFollower, resumed = stateToResumeWithoutReplayingAttack(this.requested);
+    if (follower === null || resumed !== "idle") this.show(resumed);
+    else {
+      this.previewClip = null; this.previewFollower = null; this.showing = "idle";
+      this.actor.play(follower.clip, "loop", true, follower);
+      this.startCuesOnCurrentClip();
+    }
+    this.completedPreviewClock = completed;
   }
   selectActionPreviewWithoutRestartingClip(action: SourceActionPreview | undefined): void {
     if (action !== undefined && (action !== "special-attack" || !this.clips.specialAttack)) {
@@ -95,7 +109,7 @@ class NativeActorDriver implements CharacterAnimationDriver {
     const current = this.actor.clock();
     for (const cues of this.cuePlayers) cues.advance(previous, current);
     if ((this.showing === "attack" || this.showing === "specialAttack") && current.completed) this.show("idle");
-    else if (this.showing === "clipPreview" && current.completed) this.show(stateToResumeWithoutReplayingAttack(this.requested));
+    else if (this.showing === "clipPreview" && current.completed) this.finishClipPreview(current);
   }
   get playback(): CharacterPlayback {
     const state = this.actor.snapshot();
@@ -230,8 +244,12 @@ export function nativeCharacterFactory(profiles: ReadonlyMap<string, NativeChara
         const previewDriver = candidateDriver;
         const listing = listActorClips(loaded.clips, parseActorClipEvents(asset.manifest.animationEvents));
         unregisterPreview = clipPreview.register(initial.id, {
-          play: clip => { if (disposed || driver !== previewDriver) throw new Error("The native model was replaced."); previewDriver.playClipOnceKeepingRequestedState(clip); },
+          play: (clip, request) => {
+            if (disposed || driver !== previewDriver) throw new Error("The native model was replaced.");
+            previewDriver.playClipOnceKeepingRequestedState(clip, request);
+          },
           get previewing() { return driver === previewDriver ? previewDriver.previewing : null; },
+          get previewClock() { return driver === previewDriver ? previewDriver.previewClock : null; },
           listing,
         });
       }

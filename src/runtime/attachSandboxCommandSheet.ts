@@ -1,21 +1,15 @@
-import { skillCatalogKey } from "../assets/native/nativeCatalogIndex";
-import type { SkillCastEvent, SkillCastPresentation } from "../effects/skillCastPresentation";
 import type { DevGroup, DevSection } from "../ui/devSheet/DevSheet";
 import type { SandboxPickerContext } from "../ui/devSheet/sandboxPickerHost";
 import { sandboxPickerSections } from "../ui/devSheet/sandboxPickerRegistry";
-import type { GameWorldAdapter } from "../world/GameWorldAdapter";
-import {
-  sandboxSkillCastFailureNote, sandboxSkillCastInspectionNote, sandboxSkillCastUnavailableNote, type SandboxSkillCastNote,
-} from "./sandboxSkillCastNote";
+import { sandboxSkillCastOutcomeNote } from "./sandboxSkillCastNote";
+import type { SkillCastPresentations } from "./skillCastWiring";
 import type { SpawnedActorSounds } from "./spawnedActorSoundWiring";
 
 export interface SandboxCommandSheetContext {
   readonly section: DevSection;
-  readonly adapter: Pick<GameWorldAdapter, "subscribe">;
   readonly pickerContext: SandboxPickerContext;
   readonly indexFailure: string | null;
-  readonly skillCast: Pick<SkillCastPresentation, "present"> | null;
-  readonly skillCastFailure: string | null;
+  readonly skillCastPresentations: Pick<SkillCastPresentations, "subscribe">;
   readonly actorSounds: Pick<SpawnedActorSounds, "entries" | "subscribe">;
 }
 
@@ -35,23 +29,14 @@ function showActorSoundsNotes(group: DevGroup, actorSounds: SandboxCommandSheetC
   return () => { unsubscribe(); removeNotes(); };
 }
 
-function presentSkillCastsIntoNote(group: DevGroup, context: SandboxCommandSheetContext, isAttached: () => boolean) {
-  let note: HTMLParagraphElement | null = null, latestCast = 0;
-  const show = (cast: number, shown: SandboxSkillCastNote) => {
-    if (!isAttached() || cast !== latestCast) return;
+function showSkillCastNotes(group: DevGroup, context: SandboxCommandSheetContext): () => void {
+  let note: HTMLParagraphElement | null = null;
+  const unsubscribe = context.skillCastPresentations.subscribe(outcome => {
+    const shown = sandboxSkillCastOutcomeNote(outcome, context.pickerContext.catalogIndex);
     note?.remove();
     note = group.note(shown.text, { tone: shown.tone, testId: skillCastNoteTestId });
-  };
-  return {
-    present(event: SkillCastEvent) {
-      const cast = ++latestCast, key = skillCatalogKey(event.skillId, event.level);
-      if (!context.skillCast) { show(cast, sandboxSkillCastUnavailableNote(key, context.skillCastFailure ?? "no skill cast presentation")); return; }
-      void context.skillCast.present(event).then(
-        inspection => show(cast, sandboxSkillCastInspectionNote(inspection, context.pickerContext.catalogIndex)),
-        failure => show(cast, sandboxSkillCastFailureNote(key, failure)));
-    },
-    release() { note?.remove(); note = null; },
-  };
+  });
+  return () => { unsubscribe(); note?.remove(); note = null; };
 }
 
 export function attachSandboxCommandSheet(context: SandboxCommandSheetContext): () => void {
@@ -64,12 +49,8 @@ export function attachSandboxCommandSheet(context: SandboxCommandSheetContext): 
   }
   let released = false;
   const releases = sandboxPickerSections.map(picker => picker.attach(section.group(picker.id, picker.title), pickerContext));
-  const skillCasts = presentSkillCastsIntoNote(section.group("skill-cast", "Skill cast presentation"), context, () => !released);
-  releases.push(() => skillCasts.release());
+  releases.push(showSkillCastNotes(section.group("skill-cast", "Skill cast presentation"), context));
   releases.push(showActorSoundsNotes(section.group("actor-sounds", "Actor sounds"), context.actorSounds));
-  releases.push(context.adapter.subscribe(event => {
-    if (event.type === "skill-cast") skillCasts.present(event);
-  }));
   return () => {
     if (released) return;
     released = true;

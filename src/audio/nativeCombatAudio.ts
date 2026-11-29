@@ -1,5 +1,7 @@
 import type { AssetPackage } from "../assets/package/readAssetPackage";
 import type { NativeActorClock } from "../assets/native/NativeActor";
+import { parseActorClipEvents } from "../assets/native/actorClipEvents";
+import { attackNotifiesByClip, attackShotNotifyType, type AttackNotify, type AttackNotifyType } from "../assets/native/nativeClipNotifies";
 import type { WorldEntity } from "../world/worldTypes";
 import type { SuppliedAttack, SuppliedAttackRecord } from "../world/suppliedAttackRecords";
 import type { WorldAudioMixer, WorldAudioPlaybackReceipt, WorldAudioVector } from "./WorldAudioMixer";
@@ -48,7 +50,7 @@ export function nativeCombatGain(volume: number, radiusUnits: number, distanceUn
 export type NativeCombatTargetRule = "selected" | "selected-or-nearest";
 export type NativeCombatWeaponChoice = "fist" | `weapon:${number}`;
 export type NativeCombatTestScenario = "player-hit" | "musveren-hit" | "power-strike";
-type EventType = "AnimNotify_AttackVoice" | "AnimNotify_AttackItem" | "AnimNotify_AttackShot" | "fraction-fallback";
+type EventType = AttackNotifyType | "fraction-fallback";
 type Mixer = Pick<WorldAudioMixer, "register" | "startVoice" | "stopOwner"> & Partial<Pick<WorldAudioMixer, "contextTime">>;
 
 export interface NativeCombatActor {
@@ -127,46 +129,15 @@ export interface NativeCombatAudio {
   dispose(): void;
 }
 
-interface AttackEvent {
-  readonly type: EventType; readonly notify: string; readonly time: number;
-  readonly random: number | null; readonly volume: number | null; readonly radius: number | null;
-  readonly shot: { index: number; count: number } | null;
-}
+type AttackEvent = Omit<AttackNotify, "type"> & { readonly type: EventType };
 interface Bound { readonly actor: NativeCombatActor; readonly selection: NativeCombatSelection | null; readonly clips: ReadonlyMap<string, readonly AttackEvent[]> }
 interface Tracker { clip: string | null; duration: number; cursor: number; events: readonly AttackEvent[]; special: boolean; explicitTarget: string | null }
 interface Cue { volume: number; radius: number; source: string }
-const attackTypes = new Set(["AnimNotify_AttackVoice", "AnimNotify_AttackItem", "AnimNotify_AttackShot"]);
 const owner = (entityId: string) => `native-combat:${entityId}`;
 const playerKind = (entity: WorldEntity) => entity.kind !== "monster";
-const finite = (value: unknown): number | null => typeof value === "number" && Number.isFinite(value) ? value : null;
 const MISSING_CONFIG_ROW_REPORT_VALUES: Readonly<Record<string, number>> = { "CharSound.Random": 50, "CharSound.Vol": 250, "CharSound.Radius": 30,
   "ItemSound.Vol": 250, "ItemSound.Radius": 40, "EtcSound.CriticalSound_Vol": 250, "EtcSound.CriticalSound_Radius": 50,
   "EtcSound.SoulShotSound_Vol": 250, "EtcSound.SoulShotSound_Radius": 50 };
-
-function record(value: unknown): Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value) ? value as Record<string, unknown> : {};
-}
-export function nativeAttackEvents(asset: AssetPackage): ReadonlyMap<string, readonly AttackEvent[]> {
-  const clips = new Map<string, Omit<AttackEvent, "shot">[]>();
-  for (const raw of asset.manifest.animationEvents ?? []) {
-    const event = record(raw), type = event.type, clip = event.clip, time = event.timeSeconds;
-    if (typeof type !== "string" || !attackTypes.has(type) || typeof clip !== "string" || !clip ||
-      typeof time !== "number" || !Number.isFinite(time) || time < 0) continue;
-    const properties = record(event.properties);
-    const rows = clips.get(clip) ?? [];
-    rows.push({ type: type as EventType, notify: typeof event.object === "string" ? event.object : type, time,
-      random: finite(properties.Random), volume: finite(properties.Volume), radius: finite(properties.Radius) });
-    clips.set(clip, rows);
-  }
-  const result = new Map<string, readonly AttackEvent[]>();
-  for (const [clip, rows] of clips) {
-    rows.sort((a, b) => a.time - b.time);
-    const count = rows.filter(row => row.type === "AnimNotify_AttackShot").length;
-    let index = 0;
-    result.set(clip, rows.map(row => ({ ...row, shot: row.type === "AnimNotify_AttackShot" ? { index: ++index, count } : null })));
-  }
-  return result;
-}
 
 export function createNativeCombatAudio(bundle: NativeCombatAudioBundle | null, mixer: Mixer, world: NativeCombatWorld,
   actors: readonly NativeCombatActor[], options: NativeCombatAudioOptions = {}): NativeCombatAudio {
@@ -177,12 +148,13 @@ export function createNativeCombatAudio(bundle: NativeCombatAudioBundle | null, 
   for (const sound of bundle?.sounds ?? []) mixer.register(sound.key, sound.bytes);
   const bound: Bound[] = actors.map(actor => {
     const selection = selections.find(row => row.kind === "actor" && row.catalogId === actor.catalogId) ?? null;
+    const clips = attackNotifiesByClip(parseActorClipEvents(actor.asset.manifest.animationEvents));
     if (!selection) diagnostics.push(`${actor.entityId}: no combat sound selection for ${actor.catalogId}`);
     else if (selection.sourceObject !== actor.asset.manifest.source.object) {
       diagnostics.push(`${actor.entityId}: combat selection ${selection.id} source differs from the loaded actor`);
-      return { actor, selection: null, clips: nativeAttackEvents(actor.asset) };
+      return { actor, selection: null, clips };
     }
-    return { actor, selection, clips: nativeAttackEvents(actor.asset) };
+    return { actor, selection, clips };
   });
   const weaponSelections = selections.filter(row => row.kind === "weapon" && row.itemId !== undefined && row.roles.attackItem?.slots.length);
   const weapons: NativeCombatInspection["weapons"] = [{ value: "fist", label: "Empty hand (fist)" },
@@ -382,7 +354,7 @@ export function createNativeCombatAudio(bundle: NativeCombatAudioBundle | null, 
   const reset = (entityId: string) => { if (trackers.delete(entityId)) release(entityId); };
   const generation = (row: Bound, entity: WorldEntity, clock: NativeActorClock): Tracker => {
     const source = row.clips.get(clock.clip!) ?? [];
-    const shot = source.some(event => event.type === "AnimNotify_AttackShot");
+    const shot = source.some(event => event.type === attackShotNotifyType);
     const events: readonly AttackEvent[] = !shot && entity.animation === "attack" ? [...source, { type: "fraction-fallback" as const,
       notify: `fallback:${FALLBACK_SHOT_FRACTION}`, time: clock.durationSeconds * FALLBACK_SHOT_FRACTION, random: null, volume: null, radius: null,
       shot: { index: 1, count: 1 } }].sort((a, b) => a.time - b.time) : source;
@@ -465,7 +437,7 @@ export function createNativeCombatAudio(bundle: NativeCombatAudioBundle | null, 
         evidence: EVIDENCE, offlineOutcome: OFFLINE_OUTCOME,
         bundle: bundle?.manifestSha256 ?? null, enabled, reachMetres: reach, targetRule, weapon, distanceGain, weapons: weapons.map(row => ({ ...row })),
         actors: bound.map(row => ({ entityId: row.actor.entityId, catalogId: row.actor.catalogId, selection: row.selection?.id ?? null,
-          attackClips: [...row.clips.values()].filter(events => events.some(event => event.type === "AnimNotify_AttackShot")).length })),
+          attackClips: [...row.clips.values()].filter(events => events.some(event => event.type === attackShotNotifyType)).length })),
         rules: { attackVoiceChance: nativePercentChance(50), npcDamageChance: npcRandom === null ? null : nativePercentChance(npcRandom),
           playerDamageChance: nativePercentChance(configValue("CharSound.Random")), config: config ? "staged" : "missing" },
         played, dropped, lastHit: lastHit ? structuredClone(lastHit) : null, lastAttack: lastAttack ? structuredClone(lastAttack) : null,

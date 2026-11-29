@@ -13,7 +13,12 @@ export const servedMFighterSpecialAttackReferences = [
     matchingExportedClips: [{ index: 100, name: "Fishing_fly_MFighter" }] },
 ];
 
-export function animationFamiliesDocument(references: readonly unknown[] = servedMFighterSpecialAttackReferences) {
+export const servedMFighterWaitReferences = [
+  { key: "WaitAnimName[1]", line: 50, reference: "wait_1HS_MFighter", selectionPath: "base-class-direct-getter", status: "case-only",
+    matchingExportedClips: [{ index: 104, name: "Wait_1HS_MFighter" }] },
+];
+
+export function animationFamiliesDocument(references: readonly unknown[] = [...servedMFighterSpecialAttackReferences, ...servedMFighterWaitReferences]) {
   return { schemaVersion: 1, section: "MFighter", weaponTypes: servedMFighterWeaponTypes,
     clipResolution: { schemaVersion: 1, clipCount: 114, referenceCount: references.length, references } };
 }

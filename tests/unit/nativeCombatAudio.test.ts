@@ -1,12 +1,14 @@
 import { existsSync, readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { NativeActorClock } from "../../src/assets/native/NativeActor";
+import { parseActorClipEvents } from "../../src/assets/native/actorClipEvents";
+import { attackNotifiesByClip } from "../../src/assets/native/nativeClipNotifies";
 import { readAssetPackage, sha256, type AssetPackage } from "../../src/assets/package/readAssetPackage";
 import { copyAssetPackage } from "./support/copyAssetPackage";
 import type { WorldAudioPlaybackReceipt, WorldAudioVoice, WorldAudioVoiceOptions } from "../../src/audio/WorldAudioMixer";
 import type { WorldEntity } from "../../src/world/worldTypes";
 import type { SuppliedAttackRecord } from "../../src/world/suppliedAttackRecords";
-import { createNativeCombatAudio, nativeAttackEvents, nativeAttackShotRoute, nativeCombatGain, nativePercentChance, summarizeNativeCombatDispatch,
+import { createNativeCombatAudio, nativeAttackShotRoute, nativeCombatGain, nativePercentChance, summarizeNativeCombatDispatch,
   APP_RAND_RANGE, FALLBACK_SHOT_FRACTION, OFFLINE_OUTCOME, PRESENTATION_STATUS, type NativeCombatActor, type NativeCombatAudioOptions } from "../../src/audio/nativeCombatAudio";
 import { loadNativeCombatAudio, parseNativeCombatManifest, type NativeCombatAudioBundle, type NativeCombatRole,
   type NativeCombatSelection, type NativeCombatSoundSet } from "../../src/audio/loadNativeCombatAudio";
@@ -16,7 +18,8 @@ import { nativePawnSoundLedger } from "../../src/audio/nativePawnSounds";
 import { createNativeActionCuePreview } from "../../src/audio/nativeActionCuePreview";
 
 const event = (clip: string, type: string, object: string, timeSeconds: number, properties: Record<string, unknown> = {}) =>
-  ({ clip, type, object, timeSeconds, properties });
+  ({ animationSet: "Fixture", clip, normalizedTime: 0, type, object, function: "None", sound: null, timeSeconds, properties,
+    sourceFrames: 1, sourceRate: 30, timingBasis: "fixture" });
 const voiceProps = { Random: 50, Volume: 250, Radius: 30 };
 const fighterEvents = [
   event("Wait", "AnimNotify_Sound", "Fixture.Sound1", .1),
@@ -119,7 +122,7 @@ afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe("native combat rules", () => {
   it("keeps exact notify times per clip with the AttackVoice Random/Volume/Radius and AttackShot ordinals", () => {
-    const clips = nativeAttackEvents(fighterAsset);
+    const clips = attackNotifiesByClip(parseActorClipEvents(fighterAsset.manifest.animationEvents));
     expect([...clips.keys()]).toEqual(["Atk01_Hand", "SpAtk01_1HS"]);
     expect(clips.get("Atk01_Hand")!.map(row => [row.type.replace("AnimNotify_", ""), row.time, row.random, row.shot?.index ?? null])).toEqual([
       ["AttackVoice", .31, 50, null], ["AttackItem", .3666, null, null], ["AttackShot", .42, null, 1],
@@ -380,6 +383,14 @@ describe("browser combat hit sounds (native Q4 routes)", () => {
       { entity: () => null, sourceClock: () => null, selectedEntityId: () => null, suppliedAttack: () => null, paused: () => false }, []);
     expect(noConfig.inspection().diagnostics[0]).toContain("no ALAudio.int config row");
     expect(noConfig.inspection().rules.config).toBe("missing");
+  });
+
+  it("refuses a served actor whose animationEvents record is malformed with the named event error", () => {
+    const { mixer } = fakeMixer();
+    const malformed = asset("Fighter.MFighter_m001_u", [{ ...fighterEvents[0] as Record<string, unknown>, timeSeconds: "late" }]);
+    expect(() => createNativeCombatAudio(bundle, mixer, { entity: () => null, sourceClock: () => null, selectedEntityId: () => null, suppliedAttack: () => null,
+      paused: () => false }, [{ entityId: "local-player", catalogId: "human-male-fighter:0", asset: malformed, collisionRadiusMetres: .09 }]))
+      .toThrow(expect.objectContaining({ name: "ActorClipEventsError", message: "asset.json animationEvents[0].timeSeconds is missing or invalid." }));
   });
 
   it("describes live developer-sheet variables with dotted names and explicit status", () => {

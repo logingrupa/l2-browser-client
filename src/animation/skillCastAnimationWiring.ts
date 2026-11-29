@@ -7,6 +7,11 @@ import type { AssetPackage } from "../assets/package/readAssetPackage";
 import type { SkillCastEvent } from "../effects/skillCastPresentation";
 import type { GameWorldAdapter } from "../world/GameWorldAdapter";
 import type { WorldEntity } from "../world/worldTypes";
+import type { ActorClipPlayRequest } from "./actorClipPlayback";
+import {
+  scheduleSkillCastSlice, skillCastScheduleGaps, skillClipTweenSeconds, startSkillCastStages,
+  type SkillCastSliceSchedule, type SkillCastStageRunner, type SkillCastStageTransition,
+} from "./skillCastSchedule";
 
 export interface SkillCastAnimationContext {
   readonly adapter: Pick<GameWorldAdapter, "subscribe">;
@@ -14,8 +19,12 @@ export interface SkillCastAnimationContext {
   readonly casterPackage: AssetPackage;
   readonly casterEquipment: () => WorldEntity["equipment"];
   readonly tables: Pick<ServedSkillCastTables, "animationTokenOfSkill" | "handnessOfItem">;
-  readonly clips: Pick<NativeClipPreviewHub, "play">;
+  readonly clips: Pick<NativeClipPreviewHub, "play" | "actorClipListing" | "previewClock">;
 }
+
+export type SkillCastScheduleInspection =
+  | (SkillCastSliceSchedule & { readonly status: "scheduled"; readonly transitions: readonly SkillCastStageTransition[]; readonly gaps: readonly string[] })
+  | { readonly status: "gap"; readonly reason: string };
 
 export interface SkillCastAnimationInspection {
   readonly casts: number;
@@ -23,10 +32,12 @@ export interface SkillCastAnimationInspection {
   readonly skill: string | null;
   readonly token: string | null;
   readonly selection: SkillAnimationSelection | null;
+  readonly schedule: SkillCastScheduleInspection | null;
 }
 
 export interface SkillCastAnimationWiring {
   inspection(): SkillCastAnimationInspection;
+  update(): void;
   release(): void;
 }
 
@@ -34,9 +45,15 @@ function failureText(failure: unknown): string {
   return failure instanceof Error ? failure.message : String(failure);
 }
 
+function playRequestOf(schedule: SkillCastSliceSchedule, selection: Extract<SkillAnimationSelection, { status: "selected" }>): ActorClipPlayRequest {
+  const followedBy = selection.postWait.status === "selected" ? { clip: selection.postWait.clip, rate: 1, tweenSeconds: skillClipTweenSeconds } : null;
+  return { rate: schedule.magicSpeed, tweenSeconds: schedule.tweenSeconds, followedBy };
+}
+
 export function wireSkillCastAnimation(context: SkillCastAnimationContext): SkillCastAnimationWiring {
-  let casts = 0, played = 0, released = false;
-  let latest: Omit<SkillCastAnimationInspection, "casts" | "played"> = { skill: null, token: null, selection: null };
+  let casts = 0, played = 0, released = false, activeRunner: SkillCastStageRunner | null = null;
+  let latest: Omit<SkillCastAnimationInspection, "casts" | "played" | "schedule"> = { skill: null, token: null, selection: null };
+  let latestSchedule: SkillCastScheduleInspection | null = null;
   let families: NativeAnimationFamilyClips | string | null = null;
   const casterFamilies = (): NativeAnimationFamilyClips | string => {
     if (families === null) {
@@ -52,25 +69,42 @@ export function wireSkillCastAnimation(context: SkillCastAnimationContext): Skil
     if (typeof loadedFamilies === "string") return { token: token.token, selection: { status: "gap", reason: loadedFamilies } };
     return { token: token.token, selection: selectSkillAnimation(token.token, weaponType, loadedFamilies) };
   };
+  const scheduleOf = (event: SkillCastEvent, clipName: string) => {
+    const listing = context.clips.actorClipListing(event.casterId);
+    if (listing === null) return { status: "gap" as const, reason: "skill-anim-caster-clips-unlisted" };
+    const clip = listing.clips.find(listed => listed.name === clipName);
+    return clip ? scheduleSkillCastSlice(clip, event.hitTimeMilliseconds / 1000) : { status: "gap" as const, reason: `skill-anim-clip-unlisted:${clipName}` };
+  };
+  const play = (event: SkillCastEvent, selection: Extract<SkillAnimationSelection, { status: "selected" }>): string | null => {
+    const read = scheduleOf(event, selection.clip);
+    if (read.status === "gap") { latestSchedule = read; return null; }
+    const refusal = context.clips.play(event.casterId, selection.clip, playRequestOf(read.schedule, selection));
+    if (refusal !== null) return `skill-anim-play-refused:${refusal}`;
+    played += 1;
+    activeRunner = startSkillCastStages(read.schedule, event.targetId !== undefined);
+    latestSchedule = { ...read.schedule, status: "scheduled", transitions: activeRunner.transitions, gaps: skillCastScheduleGaps };
+    return null;
+  };
   const present = (event: SkillCastEvent) => {
     const cast = ++casts, skill = `${event.skillId}:${event.level}`;
+    activeRunner = null;
     latest = { skill, token: null, selection: null };
+    latestSchedule = null;
     void selectionOf(event).catch((failure: unknown) => ({ token: null, selection: { status: "gap" as const, reason: `skill-anim-read-failed:${failureText(failure)}` } }))
       .then(({ token, selection }) => {
         if (released || cast !== casts) return;
-        if (selection.status === "selected") {
-          const refusal = context.clips.play(event.casterId, selection.clip);
-          if (refusal !== null) { latest = { skill, token, selection: { status: "gap", reason: `skill-anim-play-refused:${refusal}` } }; return; }
-          played += 1;
-        }
-        latest = { skill, token, selection };
+        const refusal = selection.status === "selected" ? play(event, selection) : null;
+        latest = { skill, token, selection: refusal === null ? selection : { status: "gap", reason: refusal } };
       });
   };
   const unsubscribe = context.adapter.subscribe(event => {
     if (!released && event.type === "skill-cast" && event.casterId === context.casterId) present(event);
   });
   return {
-    inspection: () => ({ casts, played, ...latest }),
+    inspection: () => ({ casts, played, ...latest, schedule: latestSchedule }),
+    update() {
+      if (!released && activeRunner !== null && !activeRunner.ended) activeRunner.observe(context.clips.previewClock(context.casterId));
+    },
     release() { if (released) return; released = true; unsubscribe(); },
   };
 }
