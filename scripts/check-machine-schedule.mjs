@@ -12,6 +12,7 @@ const exitCodeInsideWindow = 2;
 
 export const MACHINE_WINDOWS = Object.freeze([
   Object.freeze({ host: "PROMINENCE-PC", days: rigaWeekdays, start: "23:15", end: "03:45", reason: "nightly backup" }),
+  Object.freeze({ host: "DATABASE-PC", days: Object.freeze(["Sun"]), start: "10:30", end: "14:30", reason: "church livestream relay" }),
 ]);
 
 const rigaWallClockFormat = new Intl.DateTimeFormat("en-GB", {

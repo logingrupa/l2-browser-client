@@ -53,7 +53,7 @@ Use the smallest command that fits the work.
 - Before a done claim, check that nothing you started still runs: no listener on your dev port, and no browser or node process with your worktree path in its command line.
 
 ### Machine schedule
-- DATABASE-PC is free all the time: builds, dev servers, tests, installs, hashing and conversions may run whenever the work needs them.
+- DATABASE-PC is free except Sunday 10:30-14:30 Riga, when it relays the church livestream (OMR-VPS guest): start no builds, tests, conversions or batches then. `scripts/check-machine-schedule.mjs` holds the windows; converter batches, Playwright and the integration run wrapper refuse inside them.
 - PROMINENCE-PC runs its nightly backup 23:15-03:45 Riga time. Start no heavy run there in that window.
 - Run heavy commands at BelowNormal priority.
 

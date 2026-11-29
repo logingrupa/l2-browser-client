@@ -15,10 +15,20 @@ function activeWindowAt(hostName: string, isoInstant: string) {
 }
 
 describe("machine windows", () => {
-  it("holds only the PROMINENCE-PC nightly backup window", () => {
+  it("holds the PROMINENCE-PC nightly backup and the DATABASE-PC Sunday church livestream relay windows", () => {
     expect(MACHINE_WINDOWS).toEqual([
       { host: "PROMINENCE-PC", days: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"], start: "23:15", end: "03:45", reason: "nightly backup" },
+      { host: "DATABASE-PC", days: ["Sun"], start: "10:30", end: "14:30", reason: "church livestream relay" },
     ]);
+  });
+
+  it("refuses DATABASE-PC from 10:30 to 14:30 Riga on Sundays only", () => {
+    expect(activeWindowAt("DATABASE-PC", "2026-11-29T08:30:00Z")?.reason).toBe("church livestream relay");
+    expect(activeWindowAt("DATABASE-PC", "2026-11-29T08:29:00Z")).toBeNull();
+    expect(activeWindowAt("DATABASE-PC", "2026-11-29T12:29:00Z")?.reason).toBe("church livestream relay");
+    expect(activeWindowAt("DATABASE-PC", "2026-11-29T12:30:00Z")).toBeNull();
+    expect(activeWindowAt("DATABASE-PC", "2026-11-30T09:00:00Z")).toBeNull();
+    expect(activeWindowAt("DATABASE-PC", "2026-07-05T07:30:00Z")?.reason).toBe("church livestream relay");
   });
 
   it("starts inclusive and ends exclusive across midnight", () => {
@@ -35,7 +45,7 @@ describe("machine windows", () => {
     expect(activeWindowAt("PROMINENCE-PC", "2026-07-01T20:14:00Z")).toBeNull();
   });
 
-  it("gives DATABASE-PC and unknown hosts no window and matches host names without case", () => {
+  it("gives DATABASE-PC outside Sunday mornings and unknown hosts no window and matches host names without case", () => {
     expect(activeWindowAt("DATABASE-PC", "2026-11-08T08:00:00Z")).toBeNull();
     expect(activeWindowAt("DATABASE-PC", "2026-11-12T17:00:00Z")).toBeNull();
     expect(activeWindowAt("IMPORTA-PC", "2026-11-10T21:15:00Z")).toBeNull();
