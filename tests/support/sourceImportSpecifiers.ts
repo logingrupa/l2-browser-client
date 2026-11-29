@@ -5,10 +5,11 @@ import path from "node:path";
 export interface SourceImport {
   readonly specifier: string;
   readonly resolvedModulePath: string | null;
+  readonly typeOnly: boolean;
 }
 
 const projectDirectory = fileURLToPath(new URL("../../", import.meta.url));
-const staticSpecifierPattern = /\b(?:import|export)\s+(?:type\s+)?(?:[^"'`;]*?\s+from\s+)?["']([^"']+)["']/g;
+const staticSpecifierPattern = /\b(?:import|export)\s+(type\s+)?(?:[^"'`;]*?\s+from\s+)?["']([^"']+)["']/g;
 const dynamicSpecifierPattern = /\bimport\(\s*["']([^"']+)["']\s*\)/g;
 
 export function listTypeScriptModules(projectFolder: string): string[] {
@@ -27,9 +28,10 @@ export function readSourceImports(modulePath: string): SourceImport[] {
 }
 
 export function readSourceTextImports(modulePath: string, sourceText: string): SourceImport[] {
-  const specifiers = [...sourceText.matchAll(staticSpecifierPattern), ...sourceText.matchAll(dynamicSpecifierPattern)]
-    .map(match => match[1]!);
-  return specifiers.map(specifier => ({ specifier, resolvedModulePath: resolveRelativeSpecifier(modulePath, specifier) }));
+  const staticImports = [...sourceText.matchAll(staticSpecifierPattern)].map(match => ({ specifier: match[2]!, typeOnly: match[1] !== undefined }));
+  const dynamicImports = [...sourceText.matchAll(dynamicSpecifierPattern)].map(match => ({ specifier: match[1]!, typeOnly: false }));
+  return [...staticImports, ...dynamicImports]
+    .map(({ specifier, typeOnly }) => ({ specifier, resolvedModulePath: resolveRelativeSpecifier(modulePath, specifier), typeOnly }));
 }
 
 function resolveRelativeSpecifier(modulePath: string, specifier: string): string | null {

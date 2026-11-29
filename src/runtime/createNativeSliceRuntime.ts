@@ -37,14 +37,12 @@ import { sandboxNpcVisualFactory } from "./sandboxNpcVisual";
 import { sandboxCharacterVisualFactory } from "./sandboxCharacterVisual";
 import { sandboxCharacterAppearances, servedPlayerAppearanceId, servedPlayerCharacterProfile } from "./sandboxCharacterAppearances";
 import { collisionCylinderOf, sandboxSpawnCollision } from "./sandboxSpawnCollision";
-import { attachSandboxCommandSheet } from "./attachSandboxCommandSheet";
+import { attachNativeSliceSandbox } from "./attachNativeSliceSandbox";
 import { recordSuppliedAttacks } from "../world/suppliedAttackRecords";
 import { actorClipListingEvents, wireSpawnedActorSounds } from "./spawnedActorSoundWiring";
-import { createSandboxRuntimeActions } from "./sandboxRuntimeActions";
-import { mountSandboxWindowLayer } from "./mountSandboxWindowLayer";
-import { readNativeTableNameIndex } from "../ui/nativeTables/readNativeTableNameIndex";
 import { fetchServedNativeTable } from "../assets/native/fetchServedNativeTable";
-import { createSkillgrpHitTimeOfCast } from "../assets/native/skillgrpHitTimes";
+import { createServedSkillCastTables } from "../assets/native/servedSkillCastTables";
+import { wireSkillCastAnimation } from "../animation/skillCastAnimationWiring";
 import { selectedNativeTileIdentity } from "../scene/world/selectedNativeTile";
 import { buildNativeCatalogIndexOrUnavailable } from "./buildNativeCatalogIndexOrUnavailable";
 import { nativeWorldLocationTitles } from "./nativeWorldLocationTitles";
@@ -168,6 +166,7 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
     validateLifetime();
     const profileStagesLeatherShirt = playerProfile.upperItems.some(item => item.itemId === 22);
     const startingUpperItemId = settings.leatherShirt && profileStagesLeatherShirt ? 22 : null;
+    const skillCastTables = createServedSkillCastTables(fetchServedNativeTable, signal);
     const adapter = new NativeSliceAdapter(origin, startingUpperItemId,
       { displayName: playerProfile.name, appearanceId }, { walkSupported: locomotionClips.walkClip !== null,
         specialAttackPreviewSupported: specialAttackPreview.clip !== null,
@@ -176,7 +175,7 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
         moveTypes: { walk: committedMovementRules.pawn.walkMoveType, run: committedMovementRules.pawn.runMoveType },
         spawnCollision: sandboxSpawnCollision({ catalogIndex, npcProfiles: catalog.npcProfiles, playerProfiles: playerChoices,
           cylinderByAppearanceId: new Map([["native-musveren", collisionCylinderOf(musveren)]]) }),
-        skillHitTime: createSkillgrpHitTimeOfCast(fetchServedNativeTable, signal) });
+        skillHitTime: skillCastTables.hitTimeOfCast });
     boundaryReleases.push(() => adapter.dispose());
     const movementLifetime = new AbortController();
     boundaryReleases.push(() => movementLifetime.abort());
@@ -223,6 +222,9 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
       movementPose: entityId => movement.pose(entityId),
     });
     boundaryReleases.push(() => registry.dispose());
+    const skillCastAnimation = wireSkillCastAnimation({ adapter, casterId: localPlayerId, casterPackage: fighter, tables: skillCastTables,
+      casterEquipment: () => registry.entity(localPlayerId)?.equipment, clips: clipPreview });
+    boundaryReleases.push(() => skillCastAnimation.release());
     const spawnedActorSounds = wireSpawnedActorSounds({ adapter, catalogIndex, mixer: audio, signal,
       clipEvents: entityId => actorClipListingEvents(clipPreview.actorClipListing(entityId)), clipClock: entityId => registry.sourceClock(entityId) });
     boundaryReleases.push(() => spawnedActorSounds.dispose());
@@ -341,17 +343,9 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
       locomotionClips, specialAttackPreview, world, audio: nativeAudio, footsteps, footstepGround, localSurfaceContact, combatAudio, combatFailure, effects,
       cameraControls: { follow, frameWorld, frameFlame, flamePlacementIds, isFollowingFighter: () => followFighter },
       focusEffectCamera: () => effectCamera?.focus(), isDisposed: () => disposed, addRelease });
-    const sandboxLifetime = new AbortController();
-    boundaryReleases.push(() => sandboxLifetime.abort());
-    const sandboxWindows = mountSandboxWindowLayer(ui.root, adapter, registry);
-    boundaryReleases.push(sandboxWindows.release);
-    boundaryReleases.push(attachSandboxCommandSheet({ section: ui.sheet.section("sandbox", { title: "Sandbox", order: 5 }), adapter,
-      indexFailure: catalogIndexFailure, skillCast, skillCastFailure: effects.skillCastFailure, actorSounds: spawnedActorSounds, pickerContext: {
-        host: createSandboxRuntimeActions({ adapter, windowLayer: sandboxWindows.layer, location: window.location, signal: sandboxLifetime.signal,
-          clipListings: clipPreview }),
-        catalogIndex, readNameIndex: readNativeTableNameIndex, selectedEntityId: () => registry.selectedEntityId,
-        currentTileId: () => selectedNativeTileIdentity(window.location), signal: sandboxLifetime.signal,
-      } }));
+    boundaryReleases.push(attachNativeSliceSandbox({ interfaceRoot: ui.root, section: ui.sheet.section("sandbox", { title: "Sandbox", order: 5 }),
+      adapter, registry, catalogIndex, indexFailure: catalogIndexFailure, skillCast, skillCastFailure: effects.skillCastFailure,
+      actorSounds: spawnedActorSounds, clipListings: clipPreview }));
     const failFlames = (error: unknown) => nativeSliceSheet.failFlames(error);
     const observer = scene.onBeforeRenderObservable.add(() => {
       if (isSceneSuspended(scene)) { audio.setPaused(true); return; }
@@ -390,7 +384,7 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
     boundaryReleases.push(() => { scene.onBeforeRenderObservable.remove(observer); });
     boundaryReleases.push(attachNativeSliceDiagnostics({ scene, camera, registry, adapter, ui, playerProfile, musveren, handAnchor,
       specialAttackPreview, locomotionClips, world, audio: nativeAudio, footsteps, footstepGround, localSurfaceContact, combatAudio, combatFailure, effects,
-      doors, movement, environment, materialOverrides, frameFlame, setCameraPose, failFlames, isDisposed: () => disposed, addRelease }));
+      skillCastAnimation, doors, movement, environment, materialOverrides, frameFlame, setCameraPose, failFlames, isDisposed: () => disposed, addRelease }));
     return stop;
   } catch (error) { stop(); throw error; }
 }

@@ -1,5 +1,6 @@
 import { tableIdPattern, type NativeTableCatalogRecord } from "../../assets/native/nativeCatalogRecords";
 import { fetchServedNativeTable } from "../../assets/native/fetchServedNativeTable";
+import { decodeUtf8Json } from "../../assets/native/decodeUtf8Json";
 
 export interface NativeTableNameEntry {
   readonly identifiers: readonly number[];
@@ -33,11 +34,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function isLineageIdentifierValue(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
-}
-
-function decodeNameIndexJson(bytes: Uint8Array, manifest: string): unknown {
-  try { return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes)); }
-  catch { throw invalidNameIndex(manifest, "not UTF-8 JSON"); }
 }
 
 function readIdentifierFields(value: unknown, manifest: string): readonly string[] {
@@ -81,7 +77,7 @@ async function fetchNativeTableNameIndex(tableId: string, signal: AbortSignal): 
   const table = await fetchServedNativeTable(nameIndexRecordId(tableId), signal);
   if (table.status === "not-in-catalog") return table;
   const { record, bytes, key } = table;
-  const { identifierFields, entries } = parseNameIndexManifest(decodeNameIndexJson(bytes, record.manifest), tableId, record);
+  const { identifierFields, entries } = parseNameIndexManifest(decodeUtf8Json(bytes, () => invalidNameIndex(record.manifest, "not UTF-8 JSON")), tableId, record);
   return { status: "converted", key, manifest: record.manifest, identifierFields, entries };
 }
 

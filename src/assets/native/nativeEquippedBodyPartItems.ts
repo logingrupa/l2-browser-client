@@ -22,7 +22,7 @@ function isBodyPartSlot(slot: string): slot is BodyPartEquipmentSlot {
   return slot !== "upper" && isEquipmentSlot(slot);
 }
 
-function equippedBodyPartItemIds(equipment: WorldEntity["equipment"]): ReadonlyMap<BodyPartEquipmentSlot, number> {
+export function equippedBodyPartItemIds(equipment: WorldEntity["equipment"]): ReadonlyMap<BodyPartEquipmentSlot, number> {
   const itemIds = new Map<BodyPartEquipmentSlot, number>();
   for (const [slot, itemId] of Object.entries(equipment ?? {})) if (isBodyPartSlot(slot) && itemId !== undefined) itemIds.set(slot, itemId);
   return itemIds;

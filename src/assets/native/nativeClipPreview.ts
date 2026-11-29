@@ -1,6 +1,5 @@
-import { playActorClip, type ActorClipListingSource, type ActorClipPlayer } from "../../animation/actorClipPlayback";
+import { playActorClip, type ActorClipListingSource, type ActorClipPlayer, type PlayRefusalReasonOrNullWhenPlaying } from "../../animation/actorClipPlayback";
 
-type PlayRefusalReasonOrNullWhenPlaying = string | null;
 type UnregisterPreviewPlayer = () => void;
 
 export interface NativeClipPreviewHub extends ActorClipListingSource {

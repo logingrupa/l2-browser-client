@@ -11,6 +11,7 @@ Source migration of the skill 3 level 1 effect classes that reviewed Engine.dll 
 - Dev > Effects: Power Strike components (one at a time on the right hand) and Init effects. Dev > Combat > Actions > Special attack preview plays `SpAtk01_1HS` with four direct Sound cues per gender.
 - Dev > Combat > Power Strike at target: special attack at Greater Musveren, both candidate sounds, impact components at AttackShot half the source collision radius short of the target pivot. Presentation choice, no damage. Evidence: research `native-power-strike-shot-20261107`.
 - The hand anchor finds the source `Weapon_R_Bone` per skin, not by global bone name. It is not native `AttachToBone`.
+- Skill clip on cast (`src/animation/skillCastAnimationWiring.ts`): served skillgrp `animation` `S` selects `SpAtk01AnimName[CurWeaponType]` from the body package `animation-families.json` clip resolution (research `fighter-action-reference/README.md`, SHA-256 `e69fcc15...`, `APawn::SetSkillAnim`). `CurWeaponType` follows `User::GetAnimType` (`weapon-attachment/native-code/README.md`, SHA-256 `b44676be...`) and the `GetItemClassID` slot selector (REA `C:/laragon/l2b-orchestration/rea-in/20261113-roadmap/weapon-attach-bones.json`, SHA-256 `5b6911bb...`, `objectIDMode`): no hand item gives 0, a sole handness 1 weapon gives 1 in every slot. Every other equipment stays `skill-anim-hand-slot-undecoded` until the equipment-to-R/L/B field mapping is decoded; playback rate stays `skill-anim-rate-unported:MagicSpeed`.
 
 ## Open
 

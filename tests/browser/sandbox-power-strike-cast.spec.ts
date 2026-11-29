@@ -8,6 +8,11 @@ const evidenceDirectory = resolve("artifacts/skill-evidence");
 const powerStrike = { skillId: 3, level: 1, key: "skill:3:1" };
 const servedPowerStrikeHitTimeMilliseconds = 1080;
 const portraitPhone = { viewport: { width: 430, height: 932 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 };
+const servedHandnessOneWeapon = { slot: "body-part:7", itemId: 7826 } as const;
+const servedOneHandedSkillClip = "SpAtk01_1HS_MFighter";
+const bareHandedSkillAnimationGap = { status: "gap", reason: "skill-anim-family-value-none:SpAtk01AnimName[0]" };
+const oneHandedSkillAnimationSelection = { status: "selected", clip: servedOneHandedSkillClip, key: "SpAtk01AnimName[1]", weaponTypeName: "WT_1HS",
+  playbackRateGap: "skill-anim-rate-unported:MagicSpeed" };
 
 async function castPowerStrike(page: Page) {
   const pageErrors = await openSandboxTab(page);
@@ -17,6 +22,18 @@ async function castPowerStrike(page: Page) {
   return { pageErrors, skillCast };
 }
 
+async function settledSkillAnimationOfCast(page: Page, castCount: number) {
+  return page.evaluate(expectedCasts => new Promise<{ selection: unknown; activeClip: string | null }>(resolve => {
+    const readWhenSettled = () => {
+      const snapshot = window.__nativeSlice!.snapshot();
+      const animation = snapshot.skillCast?.animation;
+      if (animation?.casts !== expectedCasts || animation.selection === null) { setTimeout(readWhenSettled, 25); return; }
+      resolve({ selection: animation.selection, activeClip: snapshot.entities.find(entity => entity.id === "local-player")?.playback?.activeClip ?? null });
+    };
+    readWhenSettled();
+  }), castCount);
+}
+
 async function withContext(browser: import("@playwright/test").Browser, contextOptions: BrowserContextOptions, check: (page: Page) => Promise<void>) {
   const context = await browser.newContext(contextOptions);
   try { await check(await context.newPage()); } finally { await context.close(); }
@@ -24,6 +41,7 @@ async function withContext(browser: import("@playwright/test").Browser, contextO
 
 test.describe("Power Strike cast in the sandbox from the shared native store", () => {
   test.skip(process.env.NATIVE_STORE_ROOT !== undefined, "run without NATIVE_STORE_ROOT so /l2 serves the shared store that holds skill 3 level 1");
+  test.beforeAll(() => { mkdirSync(evidenceDirectory, { recursive: true }); });
 
   for (const [label, contextOptions, viewportName] of [
     ["1440 x 900", { viewport: desktopViewport }, "1440x900"],
@@ -35,8 +53,22 @@ test.describe("Power Strike cast in the sandbox from the shared native store", (
         const { pageErrors, skillCast } = await castPowerStrike(page);
         expect(skillCast).toMatchObject({ lastCast: { type: "skill-cast", casterId: "local-player", skillId: 3, level: 1,
           hitTimeMilliseconds: servedPowerStrikeHitTimeMilliseconds }, lastRejection: null, hitTimeSource: "sandbox-skillgrp-stand-in" });
-        mkdirSync(evidenceDirectory, { recursive: true });
         await page.screenshot({ path: resolve(evidenceDirectory, `sandbox-cast-3-1-hit-time-${viewportName}.png`) });
+        expect(pageErrors).toEqual([]);
+      });
+    });
+
+    test(`plays the SpAtk01 clip of the caster's weapon type for 3:1 and names the bare-handed gap at ${label}`, async ({ browser }) => {
+      test.setTimeout(sandboxWorldReadyTimeout + sandboxCastNoteTimeout * 3);
+      await withContext(browser, contextOptions, async page => {
+        const { pageErrors } = await castPowerStrike(page);
+        const bareHanded = await settledSkillAnimationOfCast(page, 1);
+        expect(bareHanded.selection).toEqual(bareHandedSkillAnimationGap);
+        expect(bareHanded.activeClip).not.toBe(servedOneHandedSkillClip);
+        await page.evaluate(weapon => window.__nativeSlice!.dispatch({ type: "equip-item", ...weapon }), servedHandnessOneWeapon);
+        await castFromPicker(page, powerStrike);
+        expect(await settledSkillAnimationOfCast(page, 2)).toEqual({ selection: oneHandedSkillAnimationSelection, activeClip: servedOneHandedSkillClip });
+        await page.screenshot({ path: resolve(evidenceDirectory, `sandbox-cast-3-1-clip-${viewportName}.png`) });
         expect(pageErrors).toEqual([]);
       });
     });
