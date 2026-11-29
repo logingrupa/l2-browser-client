@@ -19,6 +19,7 @@ from native_store.pinned_store_verification import VerifiedStoreFile
 from native_store import linked_file_copy, store_file_copy, verified_file_writes
 from native_store.store_file_copy import STORE_FILE_COPY_CHUNK_BYTES, StoreFileSource, add_store_file_source, copy_store_files
 from native_store.store_paths import StorePathError
+from native_store.interprocess_lock import InterprocessLockError, shared_store_publish_lock
 from native_store.unit_ledger import BATCH_MINIMUM_FREE_BYTES
 from support.second_volume_simulation import simulate_a_second_volume
 from test_bundle_member_pins import TemporaryStoreTestCase, sha256_hex, snapshot_tree, write_file
@@ -382,6 +383,32 @@ class StoreFileLinkTests(StoreFileSourcesTestCase):
             self.assertEqual(copy_store_files(self.target_root, store_file_sources, EMPTY_CATALOG_BYTES, PINNED_CATALOG_BYTES,
                                               disk_usage=disk_usage_reader(0))['filesWritten'], 1)
         self.assertEqual(hashed.call_count, 0)
+
+    def test_a_destination_relinked_to_a_name_of_the_same_bytes_between_its_check_and_the_write_is_kept(self):
+        self.copy_with_free_bytes(AMPLE_FREE_BYTES, None, EMPTY_CATALOG_BYTES)
+        first_relative, first_payload = STORE_FILES[0]
+        destination = self.target_root / first_relative
+        twin = self.temporary_root / 'twin' / 'twin.bin'
+        write_file(twin, first_payload)
+        require_free_bytes_for_missing_store_files = store_file_copy.require_free_bytes_for_missing_store_files
+
+        def guard_then_relink_the_first_destination(target_root, missing_sources, disk_usage):
+            require_free_bytes_for_missing_store_files(target_root, missing_sources, disk_usage)
+            temporary_link = destination.with_name(destination.name + '.relink')
+            os.link(twin, temporary_link)
+            os.replace(temporary_link, destination)
+
+        with patch.object(store_file_copy, 'require_free_bytes_for_missing_store_files', guard_then_relink_the_first_destination):
+            self.assertEqual(self.copy_with_free_bytes(AMPLE_FREE_BYTES, EMPTY_CATALOG_BYTES, PINNED_CATALOG_BYTES)['filesWritten'], 1)
+        self.assertEqual((os.stat(destination).st_ino, destination.read_bytes()), (os.stat(twin).st_ino, first_payload))
+
+    def test_a_copy_into_a_shared_store_root_holds_its_store_lock(self):
+        shared_store_root = self.temporary_root / 'public' / 'l2'
+        with shared_store_publish_lock(shared_store_root):
+            with self.assertRaisesRegex(InterprocessLockError, 'may not take a second lock'):
+                copy_store_files(shared_store_root, self.store_file_sources(), None, EMPTY_CATALOG_BYTES,
+                                 disk_usage=disk_usage_reader(AMPLE_FREE_BYTES))
+        self.assertFalse(shared_store_root.exists())
 
     def test_the_shared_store_root_and_a_lane_store_root_on_the_source_volume_both_link(self):
         for store_root in (self.temporary_root / 'public' / 'l2', self.temporary_root / 'artifacts' / 'lane-store' / 'integration' / 'l2'):

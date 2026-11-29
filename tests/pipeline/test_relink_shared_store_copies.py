@@ -3,6 +3,7 @@ import hashlib
 import io
 import json
 import os
+import re
 from pathlib import Path
 import sys
 import tempfile
@@ -114,6 +115,28 @@ class SharedStoreCopyRelinkingTests(unittest.TestCase):
         report = self.relink()
         self.assertEqual((report['filesSkippedByRule'], report['relinkedNames'], link_count(shared_file)),
                          ({'in-use-by-another-process': 1}, 0, 1))
+
+    def test_a_junction_below_the_shared_store_root_is_refused_and_its_target_keeps_its_bytes(self):
+        try:
+            import _winapi
+        except ImportError as error:
+            self.skipTest(f'NTFS junctions unavailable: {error}')
+        self.write_lane_store_file('actors', ARCHIVE_RELATIVE, ARCHIVE)
+        outside_folder = self.project / 'outside'
+        outside_file = write_file(outside_folder / 'model.glb', ARCHIVE)
+        _winapi.CreateJunction(str(outside_folder), str(self.shared_root / ARCHIVE_RELATIVE.split('/')[0]))
+        self.addCleanup(os.rmdir, self.shared_root / ARCHIVE_RELATIVE.split('/')[0])
+        with self.assertRaisesRegex(IdenticalFileSharingError, '^a junction or symlink below the shared store root is refused: '):
+            self.relink()
+        self.assertEqual((link_count(outside_file), outside_file.read_bytes()), (1, ARCHIVE))
+
+    def test_a_link_that_fails_with_an_unexpected_error_names_the_shared_file(self):
+        self.write_lane_store_file('actors', ARCHIVE_RELATIVE, ARCHIVE)
+        shared_file = self.write_shared_store_file(ARCHIVE_RELATIVE, ARCHIVE)
+        with patch.object(relinking_command, 'replace_name_by_hard_link', side_effect=OSError(28, 'No space left on device')):
+            with self.assertRaisesRegex(IdenticalFileSharingError, f'^{re.escape(str(shared_file))} was not replaced by a hard link of '):
+                self.relink()
+        self.assertEqual((link_count(shared_file), shared_file.read_bytes()), (1, ARCHIVE))
 
     def test_a_shared_store_root_that_is_not_public_l2_is_refused(self):
         with self.assertRaisesRegex(IdenticalFileSharingError, '^shared store root must be <project>/public/l2: '):

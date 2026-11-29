@@ -34,6 +34,15 @@ class LinkOrCopyFileTests(unittest.TestCase):
         self.assertEqual((file_number(self.destination), link_count(self.source), self.destination.read_bytes()),
                          (file_number(self.source), 2, ARCHIVE))
 
+    def test_names_planned_for_one_source_file_past_its_name_limit_count_as_bytes_to_copy(self):
+        second_name = self.temporary_root / 'converter' / 'second-name.l2asset'
+        os.link(self.source, second_name)
+        with patch.object(linked_file_copy, 'MAXIMUM_NAMES_PER_SHARED_FILE', 4):
+            self.assertEqual(linked_file_copy.bytes_to_copy_beside_links([self.source, second_name, self.source], self.destination.parent),
+                             len(ARCHIVE))
+        simulate_a_second_volume(self)
+        self.assertEqual(linked_file_copy.bytes_to_copy_beside_links([self.source], self.destination.parent), len(ARCHIVE))
+
     def test_on_two_volumes_the_destination_is_a_copy_with_its_own_file(self):
         simulate_a_second_volume(self)
         link_or_copy_file(self.source, self.destination)

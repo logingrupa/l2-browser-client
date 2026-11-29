@@ -10,8 +10,9 @@ from typing import NamedTuple
 
 from native_store.catalog_writer import STORE_CATALOG_NAME, require_catalog_unchanged, require_catalog_within_byte_limit, store_file_key
 from native_store.file_identity import file_identity
+from native_store.interprocess_lock import shared_store_publish_lock
 from native_store.verified_file_writes import CatalogWriteError, replace_file, sha256_hex, sha256_of_file
-from native_store.linked_file_copy import source_can_be_linked
+from native_store.linked_file_copy import bytes_to_copy_beside_links, source_can_be_linked
 from native_store.store_paths import confined_child_path, refuse_reparse_points
 from native_store.unit_ledger import BATCH_MINIMUM_FREE_BYTES, nearest_existing_ancestor
 
@@ -81,8 +82,7 @@ def store_file_is_linked(target_root, store_file_source):
 def require_free_bytes_for_missing_store_files(target_root, missing_sources, disk_usage):
     if not missing_sources:
         return
-    missing_bytes = sum(store_file_source.source_path.stat().st_size for store_file_source in missing_sources
-                        if not store_file_is_linked(target_root, store_file_source))
+    missing_bytes = bytes_to_copy_beside_links([store_file_source.source_path for store_file_source in missing_sources], target_root)
     free_bytes = disk_usage(nearest_existing_ancestor(target_root)).free
     if missing_bytes + BATCH_MINIMUM_FREE_BYTES > free_bytes:
         raise CatalogWriteError(f'Missing store files of {missing_bytes} bytes plus the floor of {BATCH_MINIMUM_FREE_BYTES} bytes exceed the '
@@ -101,7 +101,7 @@ def require_existing_destination_holds_expected_sha256(destination, sha256):
 def require_destination_unchanged_since_its_check(target_root, store_file_source, checked_identity):
     destination = confined_child_path(target_root, store_file_source.relative)
     if file_identity(destination) != checked_identity:
-        raise corrupt_destination_refusal(destination)
+        require_existing_destination_holds_expected_sha256(destination, store_file_source.sha256)
 
 
 def write_hashed_source_chunks(source_path, temporary_file):
@@ -167,6 +167,11 @@ def copy_immutable_store_file(target_root, store_file_source):
 
 def copy_store_files(target_root, store_file_sources, before, after, *, disk_usage=shutil.disk_usage):
     root = refuse_reparse_points(target_root)
+    with shared_store_publish_lock(root):
+        return copy_checked_store_files(root, store_file_sources, before, after, disk_usage)
+
+
+def copy_checked_store_files(root, store_file_sources, before, after, disk_usage):
     checked_destinations = checked_store_file_destinations(root, store_file_sources)
     require_catalog_unchanged(root, before)
     catalog_path = confined_child_path(root, STORE_CATALOG_NAME)

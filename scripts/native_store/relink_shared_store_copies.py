@@ -17,11 +17,13 @@ from native_store.examined_file_record import read_examined_file_record
 from native_store.identical_file_sharing import (DEVICE_POSITION, MAXIMUM_NAMES_PER_SHARED_FILE, SIZE_POSITION, FileHashOutcome,
                                                  IdenticalFileSharingError, PlannedLink, planned_links, replace_name_by_hard_link,
                                                  sha256_of_file_with_identity)
-from native_store.interprocess_lock import LANE_STORE_FOLDER_NAME, LANE_WORK_FOLDER_NAME, InterprocessLockError, lane_sharing_lock
+from native_store.interprocess_lock import (LANE_STORE_FOLDER_NAME, LANE_WORK_FOLDER_NAME, InterprocessLockError, lane_sharing_lock,
+                                            shared_store_publish_lock)
+from native_store.merge_lane_store import require_main_checkout, require_main_checkout_store_target
 from native_store.lane_sharing_candidates import LaneSurveyor, SharingCandidate, lane_relative_file_paths
 from native_store.share_identical_lane_files import (file_type_of, first_names_of_files_without_a_name_left, require_lane_stores_root,
                                                      shared_bytes_by, temporary_links_folder)
-from native_store.store_paths import refuse_reparse_points
+from native_store.store_paths import REPARSE_POINT_ATTRIBUTE, refuse_reparse_points
 from native_store.unit_ledger import run_at_below_normal_priority
 
 SHARED_STORE_COPY_RELINKING_DESCRIPTION = ('Replace each file of the shared store public/l2 that holds the same bytes as the lane store file at '
@@ -54,12 +56,26 @@ def require_shared_store_root(shared_store_root):
     return refuse_reparse_points(root)
 
 
-def shared_store_name(shared_root, store_relative):
+def require_no_reparse_point_below(shared_root, path, checked_folders):
+    for folder in path.parents:
+        if folder == shared_root:
+            return
+        if folder in checked_folders:
+            continue
+        if os.lstat(folder).st_file_attributes & REPARSE_POINT_ATTRIBUTE:
+            raise IdenticalFileSharingError(f'a junction or symlink below the shared store root is refused: {folder}')
+        checked_folders.add(folder)
+
+
+def shared_store_name(shared_root, store_relative, checked_folders):
     path = shared_root / store_relative
     try:
-        status = os.stat(path)
+        status = os.lstat(path)
     except FileNotFoundError:
         return None
+    require_no_reparse_point_below(shared_root, path, checked_folders)
+    if status.st_file_attributes & REPARSE_POINT_ATTRIBUTE:
+        raise IdenticalFileSharingError(f'a junction or symlink below the shared store root is refused: {path}')
     return SharingCandidate(path, '/'.join((*SHARED_STORE_PARTS, store_relative)),
                             (status.st_dev, status.st_ino, status.st_size, status.st_mtime_ns), status.st_nlink)
 
@@ -82,13 +98,13 @@ def lane_store_file_names(lane_stores_root, lane_folder_name):
 
 def paired_shared_store_copies(shared_root, lane_stores_root, lane_names):
     copies, names_already_one_file, skipped_file_count_by_rule = [], 0, Counter()
-    paired_store_relatives = set()
+    paired_store_relatives, checked_folders = set(), set()
     for lane_folder_name in lane_names:
         for lane_name in lane_store_file_names(lane_stores_root, lane_folder_name):
             store_relative = lane_name.relative.split('/', 2)[2]
             if store_relative in paired_store_relatives:
                 continue
-            shared_name = shared_store_name(shared_root, store_relative)
+            shared_name = shared_store_name(shared_root, store_relative, checked_folders)
             if shared_name is None:
                 continue
             paired_store_relatives.add(store_relative)
@@ -130,6 +146,14 @@ class CopyHasher:
         return None if shared_sha256 == lane_sha256 else DIFFERS_IN_BYTES_RULE
 
 
+def replace_shared_name(planned_link, temporary_links_folder_path):
+    try:
+        return replace_name_by_hard_link(planned_link, temporary_links_folder_path)
+    except OSError as error:
+        raise IdenticalFileSharingError(f'{planned_link.duplicate.path} was not replaced by a hard link of {planned_link.kept.path}; '
+                                        f'every earlier name holds its own bytes or a link of identical bytes: {error}') from error
+
+
 def link_shared_copies_among_themselves(copies_at_the_name_limit, hasher, lane_stores_root, plan_only, skipped_file_count_by_rule):
     sha256_by_identity, copy_by_shared_identity = {}, {}
     for shared_store_copy in copies_at_the_name_limit:
@@ -142,7 +166,7 @@ def link_shared_copies_among_themselves(copies_at_the_name_limit, hasher, lane_s
     linked_names, names_left_apart = [], len(copy_by_shared_identity)
     for planned_link in planned_links([shared_store_copy.shared_name for shared_store_copy in copy_by_shared_identity.values()], sha256_by_identity):
         lane_name = copy_by_shared_identity[planned_link.duplicate.identity].lane_name
-        rule = None if plan_only else replace_name_by_hard_link(planned_link, temporary_links_folder(lane_folder_of(lane_stores_root, lane_name)))
+        rule = None if plan_only else replace_shared_name(planned_link, temporary_links_folder(lane_folder_of(lane_stores_root, lane_name)))
         names_left_apart -= 1
         if rule is None:
             linked_names.append(planned_link.duplicate)
@@ -171,8 +195,8 @@ def relink_shared_store_copies(shared_store_root, lane_stores_root, lane_names, 
             continue
         rule = hasher.identical_or_rule(shared_store_copy)
         if rule is None and not plan_only:
-            rule = replace_name_by_hard_link(PlannedLink(shared_store_copy.shared_name, lane_name),
-                                             temporary_links_folder(lane_folder_of(lane_stores_root, lane_name)))
+            rule = replace_shared_name(PlannedLink(shared_store_copy.shared_name, lane_name),
+                                       temporary_links_folder(lane_folder_of(lane_stores_root, lane_name)))
         if rule is not None:
             skipped_file_count_by_rule[rule] += 1
             continue
@@ -200,12 +224,15 @@ def main(argv=None):
     arguments = parser.parse_args(argv)
     try:
         run_at_below_normal_priority()
+        if not arguments.plan:
+            require_main_checkout_store_target(require_main_checkout(Path.cwd()), arguments.shared_store_root)
         lane_stores_root = require_lane_stores_root(arguments.lane_stores_root)
         lane_names = sorted(entry.name for entry in os.scandir(lane_stores_root) if entry.is_dir())
-        with contextlib.ExitStack() as lane_locks:
+        with contextlib.ExitStack() as held_locks:
             if not arguments.plan:
                 for lane_folder_name in lane_names:
-                    lane_locks.enter_context(lane_sharing_lock(refuse_reparse_points(lane_stores_root / lane_folder_name) / LANE_WORK_FOLDER_NAME))
+                    held_locks.enter_context(lane_sharing_lock(refuse_reparse_points(lane_stores_root / lane_folder_name) / LANE_WORK_FOLDER_NAME))
+                held_locks.enter_context(shared_store_publish_lock(arguments.shared_store_root))
             report = relink_shared_store_copies(arguments.shared_store_root, lane_stores_root, lane_names, arguments.plan)
     except (ValueError, OSError, InterprocessLockError) as error:
         print(str(error), file=sys.stderr)
