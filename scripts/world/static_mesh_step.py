@@ -9,7 +9,7 @@ from native_assets_lib.static_materials import REVIEWED_VERSIONS, static_materia
 from native_catalog.ue2 import FormatError, Package
 from native_store.catalog_writer import StoreFileEntry, add_store_file_entry
 from native_store.verified_file_writes import sha256_hex
-from native_store.interprocess_lock import convert_under_request_lock
+from native_store.converter_request_lock import convert_under_request_lock
 from native_store.store_file_publish import publish_store_files
 from native_store.store_paths import REPOSITORY_ROOT, lane_store_root, lane_work_root
 from native_store.unit_ledger import RECEIPT_RECORD_NAME, UnitLedger, locked_input_records

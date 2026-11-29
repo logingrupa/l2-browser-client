@@ -10,8 +10,9 @@ sys.path.insert(0, str(ROOT / 'scripts'))
 sys.path.insert(0, str(ROOT / 'tests' / 'pipeline'))
 
 from native_store import interprocess_lock as interprocess_lock_module
-from native_store.interprocess_lock import (INTERPROCESS_LOCK_FOLDER_NAME, LOCK_FILE_SUFFIX, InterprocessLockError, convert_under_request_lock,
-                                            interprocess_lock, lane_lock_folder, lock_file_path, unit_lock)
+from native_store.converter_request_lock import convert_under_request_lock
+from native_store.interprocess_lock import (INTERPROCESS_LOCK_FOLDER_NAME, LOCK_FILE_SUFFIX, InterprocessLockError, interprocess_lock,
+                                            lane_lock_folder, lock_file_path, unit_lock)
 from support.interprocess_lock_programs import event_marker_path, recorded_events
 from support.item_unit_worker_runs import wait_until_path_exists
 

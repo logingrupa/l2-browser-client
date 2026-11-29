@@ -7,7 +7,7 @@ from native_assets_lib.texture_package_118 import read_unreal_package
 from native_assets_lib.umodel_import_closure import UMODEL_PACKAGE_SUFFIXES
 from native_catalog.ue2 import FormatError
 from native_store.catalog_writer import StoreFileEntry, add_store_file_entry
-from native_store.interprocess_lock import convert_under_request_lock
+from native_store.converter_request_lock import convert_under_request_lock
 from native_store.store_file_publish import publish_store_files
 from native_store.store_paths import lane_work_root
 from native_store.unit_ledger import process_reference_client_lock
