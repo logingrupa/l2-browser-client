@@ -332,17 +332,20 @@ class WorldAudioRerunTests(unittest.TestCase):
                      'the conversion client E:/Lineage2-client or the staged 20_20 ambience in public/l2 is absent')
 class RealClientAudioTests(unittest.TestCase):
     def test_the_20_20_ambient_counts_equal_the_staged_ambience(self):
-        from native_store.store_paths import REPOSITORY_ROOT
-        from world.raw_map_step import read_tile_map_lock_record
-        from world.tile_chunk_plan import raw_unit_fingerprint
+        from world.raw_map_extraction import build_map
         from world.world_audio_step import AMBIENCE_KIND, convert_tile_audio
         staged_bytes = STAGED_AMBIENCE_MANIFEST.read_bytes()
         self.assertEqual(hashlib.sha256(staged_bytes).hexdigest(), STAGED_AMBIENCE_MANIFEST_SHA256)
         staged = json.loads(staged_bytes)
         lock_record = read_tile_map_lock_record('20_20')
+        raw_payloads_by_product_path = {}
+        raw_manifest, _ = build_map(REFERENCE_CLIENT.resolve(), raw_map_recipe('20_20', lock_record), raw_payloads_by_product_path.__setitem__)
+        raw_products = scratch_work_root(self, 'audio-raw-products-')
+        actors_product_path = raw_manifest['files']['actors']
+        (raw_products / actors_product_path).write_bytes(raw_payloads_by_product_path[actors_product_path])
         gaps = TileStepGapRows('20_20', WORLD_AUDIO_STEP_NAME, {'path': 'maps/20_20.unr', 'sha256': lock_record['eSha256']}, EVIDENCE)
         bundles, coverage, _ = convert_tile_audio(scratch_work_root(self, 'audio-project-'), REFERENCE_CLIENT.resolve(), '20_20', lock_record,
-                                                  raw_unit_fingerprint(REPOSITORY_ROOT, '20_20', lock_record)[1], tile_music.pinned_music_encoder(), gaps)
+                                                  raw_products, tile_music.pinned_music_encoder(), gaps)
         self.assertEqual(gaps.rows(), [])
         self.assertEqual({key: coverage['ambience'][key] for key in staged['coverage']}, staged['coverage'])
         ambience = json.loads(dict(bundles)[AMBIENCE_KIND]['manifest.json'])
