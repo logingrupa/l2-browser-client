@@ -34,7 +34,11 @@ INIT_VERIFIED_VALUES = {
     'lifeSpanDestroyThreshold': (9.999999747378752e-05, 'pc1b/Q3/pc1b-3-lifespan'),
     'particleLifetimeOffsetSeconds': (1.0, 'pc1/Q3/b adjust setters'),
     'particleLifetimeRule': ('f32-shot-time-plus-offset', 'pc1/Q3/b adjust setters'),
+    'adjustLifeGate': ({'emitterNonNull': True, 'actorIsPawn': True, 'spawnSecondActorArgumentNonNull': True, 'casterMagicAniStatus': 0,
+                        'lifetimeFixture': {'shotTimeSeconds': 1.0800000429153442, 'particleLifetimeSeconds': 2.0799999237060547}},
+                       'pc2/Q2/adjust-gate'),
     'cleanupOnFinalize': ('destroy-bone-attached', 'pc1/Q4/finalize-clear-cancel'),
+    'normalCastEndCleanup': ('clear-references-without-destroy-emitters-end-by-lifespan-or-auto-destroy', 'pc2/Q3/normal-end'),
     **BOTH_STAGES_VERIFIED_VALUES,
 }
 SHOT_VERIFIED_VALUES = {
@@ -47,7 +51,7 @@ SHOT_VERIFIED_VALUES = {
     'sizeScaleApplied': (False, 'pc1/Q5/setsizescale-gate'),
     **BOTH_STAGES_VERIFIED_VALUES,
 }
-INIT_NAMED_GAP_FIELDS = ('adjustLifeGate', 'fadeOutStartRule', 'normalCastEndCleanup', 'sizeScaleArg4', 'sizeScaleExtraFactor')
+INIT_NAMED_GAP_FIELDS = ('fadeOutStartRule', 'sizeScaleArg4', 'sizeScaleExtraFactor')
 SHOT_NAMED_GAP_FIELDS = ('attach', 'sizeScaleExtraFactor')
 VERIFIED_VALUES_BY_STAGE = {'init': INIT_VERIFIED_VALUES, 'shot': SHOT_VERIFIED_VALUES}
 NAMED_GAP_FIELDS_BY_STAGE = {'init': INIT_NAMED_GAP_FIELDS, 'shot': SHOT_NAMED_GAP_FIELDS}

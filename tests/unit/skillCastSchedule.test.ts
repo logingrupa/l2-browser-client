@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { ActorClipClock } from "../../src/animation/actorClipPlayback";
 import {
-  scheduleSkillCastSlice, skillCastScheduleGaps, skillClipTweenSeconds, startSkillCastStages, type SkillCastSliceSchedule, type SkillCastStageTransition,
+  scheduleSkillCastSlice, skillCastInitRefusal, skillCastScheduleGaps, skillClipTweenSeconds, startSkillCastStages, type SkillCastSliceSchedule,
+  type SkillCastStageTransition,
 } from "../../src/animation/skillCastSchedule";
 import { servedAttackShot167Record, servedPowerStrikeHitTimeMilliseconds, servedSpecialAttackClip } from "./support/servedSpecialAttackClipFixture";
 
@@ -55,9 +56,28 @@ describe("skill cast slice schedule", () => {
     expect(scheduleSkillCastSlice(atClipStart, servedHitTimeSeconds)).toEqual({ status: "gap", reason: "skill-anim-attack-shot-at-clip-start:SpAtk01_1HS_MFighter" });
   });
 
-  it("names the MagicTimer, MagicType 13 rate and AttackShot skip flag reads it does not port", () => {
-    expect(skillCastScheduleGaps).toEqual(expect.arrayContaining(["skill-cast-magic-timer-assumed-nonzero:Q8-live-capture",
-      "skill-anim-rate-magic-type-13-unread:cast_style", "skill-anim-attack-shot-skip-flag-unread:+0x2e4&0x8000"]));
+  it("names the MagicTimer, MagicType 13 rate, AttackShot skip flag, +0x6b8 init gate, zeroed slice and replaced clip end it does not port", () => {
+    expect(skillCastScheduleGaps).toEqual(["skill-anim-tween-pose-blend-unported", "skill-cast-init-gate-unstaged:+0x6b8",
+      "skill-cast-zeroed-slice-unported:FindSeq-miss-or-rate-not-positive", "skill-cast-clip-replaced-stop-or-cancel-unmapped",
+      "skill-cast-magic-timer-assumed-nonzero:Q8-live-capture", "skill-anim-rate-magic-type-13-unread:cast_style", "skill-anim-attack-shot-skip-flag-unread:+0x2e4&0x8000"]);
+  });
+
+  it("takes LastShotName from the last AttackShot in time, the first one the reverse notify scan finds", () => {
+    const earlierShot = { ...servedAttackShot167Record, object: "Fixture.AnimNotify_AttackShotEarlier", timeSeconds: .5, normalizedTime: .5 / (47 / 30) };
+    expect(scheduledPowerStrike(servedHitTimeSeconds, servedSpecialAttackClip([servedAttackShot167Record, earlierShot])).lastShotName)
+      .toBe("AnimNotify_AttackShot Fighter.AnimNotify_AttackShot167");
+  });
+});
+
+describe("skill cast InitSkillProcess gate", () => {
+  it.each([
+    ["an untargeted Power Strike", 3, false, "skill-cast-init-refused:target-null"],
+    ["an untargeted cast", 0, false, "skill-cast-init-refused:target-null"],
+    ["a targeted cast", 0, true, "skill-cast-init-refused:magic-type-0"],
+    ["an untargeted cast", 11, false, null],
+    ["a targeted Power Strike", 3, true, null],
+  ] as const)("gives %s of MagicType %s with target %s the refusal %s", (_label, magicType, hasTarget, refusal) => {
+    expect(skillCastInitRefusal(magicType, hasTarget)).toBe(refusal);
   });
 });
 
@@ -73,22 +93,20 @@ describe("skill cast stage runner", () => {
     }
     const [init, shot, ended] = runner.transitions;
     expect(init).toEqual({ kind: "init", atSeconds: 0 });
-    expect(shot).toMatchObject({ kind: "shot", trigger: "attack-shot-notify", pending: 2 });
+    expect(shot).toMatchObject({ kind: "shot", pending: 2 });
     const shotClipSeconds = shot!.kind === "shot" ? shot!.clipSeconds : Number.NaN;
     expect(shotClipSeconds).toBeGreaterThanOrEqual(notifySeconds);
     expect(shotClipSeconds).toBeLessThan(notifySeconds + frameSeconds * schedule.magicSpeed);
     expect(shot!.atSeconds).toBeGreaterThanOrEqual(schedule.shotTimeSeconds - 1e-9);
     expect(shot!.atSeconds).toBeLessThan(schedule.shotTimeSeconds + frameSeconds);
-    expect(ended).toEqual({ kind: "ended", atSeconds: schedule.aniDuesSeconds[0], reason: "slice-end" });
+    expect(ended).toEqual({ kind: "ended", atSeconds: schedule.aniDuesSeconds[0], reason: "slice-end", effectEntries: "released-to-lifespan-or-auto-destroy" });
     expect(runner.transitions).toHaveLength(3);
   });
 
-  it("sets no pending shot without a target, so only the slice end fallback finalizes at AniDues", () => {
+  it("sets no pending shot without a target and runs no slice end fallback Finalize, since the AttackShot set LastShotName", () => {
     const schedule = scheduledPowerStrike(), { runner } = runFrames(schedule, false);
-    expect(runner.transitions.map(transition => transition.kind === "shot" ? transition.trigger : transition.kind))
-      .toEqual(["init", "slice-end-fallback", "ended"]);
-    expect(runner.transitions[1]).toEqual({ kind: "shot", atSeconds: schedule.aniDuesSeconds[0], clipSeconds: schedule.durationSeconds,
-      trigger: "slice-end-fallback", pending: null });
+    expect(runner.transitions).toEqual([{ kind: "init", atSeconds: 0 },
+      { kind: "ended", atSeconds: schedule.aniDuesSeconds[0], reason: "slice-end", effectEntries: "released-to-lifespan-or-auto-destroy" }]);
   });
 
   it("finalizes every crossed AttackShot, with pending 1 for an earlier shot and 2 for the last shot name", () => {
@@ -107,10 +125,10 @@ describe("skill cast stage runner", () => {
   it("ends a cast whose clip was replaced or cut short once and fires nothing after it", () => {
     const schedule = scheduledPowerStrike(), replaced = startSkillCastStages(schedule, true);
     expect(replaced.observe({ clip: "Wait_1HS_MFighter", elapsedSeconds: 0, completed: false }))
-      .toEqual([{ kind: "ended", atSeconds: null, reason: "clip-replaced" }]);
+      .toEqual([{ kind: "ended", atSeconds: null, reason: "clip-replaced", effectEntries: "stop-or-cancel-unmapped" }]);
     expect(replaced.observe(pacedClockAt(schedule, 1.5))).toEqual([]);
     const cutShort = startSkillCastStages(schedule, true);
-    expect(cutShort.observe(null)).toEqual([{ kind: "ended", atSeconds: null, reason: "clip-replaced" }]);
+    expect(cutShort.observe(null)).toEqual([{ kind: "ended", atSeconds: null, reason: "clip-replaced", effectEntries: "stop-or-cancel-unmapped" }]);
     expect(cutShort.ended).toBe(true);
   });
 });

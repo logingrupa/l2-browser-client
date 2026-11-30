@@ -3,14 +3,15 @@ import { nativeAudioSubsystemSoundVolume } from "./nativeAudioSubsystemSoundVolu
 export const nativePlaySoundAttenuation = {
   volumeByteDivisor: 255,
   outerRadiusMultiplier: 50,
+  zeroRadiusLinearUnits: 10,
   minimumReferenceDistance: 1,
+  openAlUnitsPerUnrealUnitAtReference: 0.03999999910593033,
+  openAlUnitsPerUnrealUnit: 0.04,
   rolloff: 0.5,
-  source: "PlaySkillSound 0x104ee5a0 volume / 255.0 (0x10853b38); ALAudio PlaySound gain clamp(volume x SoundVolume, 0, 1) x max(0, 1 - d / 50r) "
-    + "x OpenAL inverse clamped with reference max(r, 1) and l2.ini RollOff 0.5, distance in UU as the Q7 gainCurve fixture computes it "
-    + "(rea-in/20261129-power-strike-cast-pc1 q7.json, pc1-verify Q7; native-sound-answers-20261107 REPORT.md Q3)",
+  source: "PlaySkillSound 0x104ee5a0 volume / 255.0 (0x10853b38); ALAudio PlaySound manual gain clamp((50 rUU - dUU) x vol / 50 rUU, 0, 1) with rUU 10 when r is 0, "
+    + "x OpenAL inverse clamped ref / (ref + 0.5 (max(dAL, ref) - ref)) with ref f32(max(r, 1) x 0.03999999910593033), dAL dUU x 0.04, l2.ini RollOff 0.5 "
+    + "and AL_MAX_DISTANCE never set (default 1000000) (rea-in/20261130-skill-cast-pc3-verify Q3 al-distance; pc1-verify Q7)",
 } as const;
-
-export const nativePlaySoundReferenceScaleGap = "play-sound-openal-reference-scale-unverified:Q7-0.04-AL-units-per-UU";
 
 export interface NativePlaySoundGain {
   readonly volumeByte: number;
@@ -20,7 +21,7 @@ export interface NativePlaySoundGain {
   readonly soundVolume: number;
   readonly base: number;
   readonly linear: number;
-  readonly referenceDistance: number;
+  readonly referenceDistanceOpenAlUnits: number;
   readonly inverse: number;
   readonly gain: number;
 }
@@ -29,9 +30,14 @@ function clampToUnit(value: number): number {
   return Math.min(1, Math.max(0, value));
 }
 
-function inverseClampedTerm(referenceDistance: number, distanceUnits: number | null): number {
-  if (distanceUnits === null || distanceUnits <= referenceDistance) return 1;
-  return referenceDistance / (referenceDistance + nativePlaySoundAttenuation.rolloff * (distanceUnits - referenceDistance));
+function openAlReferenceDistance(radiusUnits: number): number {
+  return Math.fround(Math.max(radiusUnits, nativePlaySoundAttenuation.minimumReferenceDistance) * nativePlaySoundAttenuation.openAlUnitsPerUnrealUnitAtReference);
+}
+
+function inverseClampedTerm(referenceDistanceOpenAlUnits: number, distanceUnits: number | null): number {
+  if (distanceUnits === null) return 1;
+  const clampedDistanceOpenAlUnits = Math.max(distanceUnits * nativePlaySoundAttenuation.openAlUnitsPerUnrealUnit, referenceDistanceOpenAlUnits);
+  return referenceDistanceOpenAlUnits / (referenceDistanceOpenAlUnits + nativePlaySoundAttenuation.rolloff * (clampedDistanceOpenAlUnits - referenceDistanceOpenAlUnits));
 }
 
 function assertDistanceUnits(distanceUnits: number | null) {
@@ -44,18 +50,19 @@ export function nativePlaySoundBase(volumeByte: number): number {
 
 export function nativePlaySoundGain(volumeByte: number, radiusUnits: number, distanceUnits: number | null,
   outerRadiusMultiplier: number = nativePlaySoundAttenuation.outerRadiusMultiplier): NativePlaySoundGain {
-  if (!(radiusUnits > 0) || !(outerRadiusMultiplier > 0)) throw new RangeError("Native PlaySound gain needs a positive radius and radius multiplier.");
+  if (!(radiusUnits >= 0) || !(outerRadiusMultiplier > 0)) throw new RangeError("Native PlaySound gain needs a radius of at least 0 and a positive radius multiplier.");
   assertDistanceUnits(distanceUnits);
-  const outerRadiusUnits = radiusUnits * outerRadiusMultiplier, base = nativePlaySoundBase(volumeByte);
-  const referenceDistance = Math.max(radiusUnits, nativePlaySoundAttenuation.minimumReferenceDistance);
+  const linearRadiusUnits = radiusUnits === 0 ? nativePlaySoundAttenuation.zeroRadiusLinearUnits : radiusUnits;
+  const outerRadiusUnits = linearRadiusUnits * outerRadiusMultiplier, base = nativePlaySoundBase(volumeByte);
+  const referenceDistanceOpenAlUnits = openAlReferenceDistance(radiusUnits);
   const linear = distanceUnits === null ? 1 : clampToUnit((outerRadiusUnits - distanceUnits) / outerRadiusUnits);
-  const inverse = inverseClampedTerm(referenceDistance, distanceUnits);
-  return { volumeByte, radiusUnits, outerRadiusUnits, distanceUnits, soundVolume: nativeAudioSubsystemSoundVolume.value, base, linear, referenceDistance, inverse,
-    gain: base * linear * inverse };
+  const inverse = inverseClampedTerm(referenceDistanceOpenAlUnits, distanceUnits);
+  return { volumeByte, radiusUnits, outerRadiusUnits, distanceUnits, soundVolume: nativeAudioSubsystemSoundVolume.value, base, linear, referenceDistanceOpenAlUnits,
+    inverse, gain: base * linear * inverse };
 }
 
 export function detachedNativePlaySoundGain(attached: NativePlaySoundGain, distanceUnits: number | null): NativePlaySoundGain {
   assertDistanceUnits(distanceUnits);
-  const inverse = inverseClampedTerm(attached.referenceDistance, distanceUnits);
+  const inverse = inverseClampedTerm(attached.referenceDistanceOpenAlUnits, distanceUnits);
   return { ...attached, distanceUnits, inverse, gain: attached.base * attached.linear * inverse };
 }

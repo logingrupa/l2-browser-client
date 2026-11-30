@@ -25,13 +25,14 @@ const fixtureFamilyReferences = [
   { key: "WaitAnimName[1]", reference: nativeVisualClips.idle, status: "exact", matchingExportedClips: [{ name: nativeVisualClips.idle }] },
 ];
 const frameSeconds = 1 / 30;
+const servedPowerStrikeMagicType = 3;
 
 async function settle() {
   for (let turn = 0; turn < 8; turn += 1) await Promise.resolve();
 }
 
 describe("skill cast stages driven by a native character", () => {
-  let engine: NullEngine, scene: Scene, visual: CharacterVisual, wiring: SkillCastAnimationWiring;
+  let engine: NullEngine, scene: Scene, visual: CharacterVisual, wiring: SkillCastAnimationWiring, magicType = servedPowerStrikeMagicType;
   const listeners: ((event: WorldEvent) => void)[] = [];
   beforeEach(async () => {
     engine = new NullEngine(); scene = new Scene(engine); GetEnvironmentBRDFTexture(scene);
@@ -42,10 +43,10 @@ describe("skill cast stages driven by a native character", () => {
     await visual.ready;
     wiring = wireSkillCastAnimation({ adapter: { subscribe: listener => { listeners.push(listener); return () => undefined; } }, casterId: initial.id,
       casterPackage: packageWithAnimationFamilies(animationFamiliesDocument(fixtureFamilyReferences)), casterEquipment: () => initial.equipment,
-      tables: { animationTokenOfSkill: () => Promise.resolve({ status: "resolved", token: "S" }),
+      tables: { animationTokenOfSkill: () => Promise.resolve({ status: "resolved", token: "S" }), magicTypeOfSkill: () => Promise.resolve({ status: "resolved", magicType }),
         handnessOfItem: () => Promise.resolve({ status: "listed", record: { tag: 0, handness: 1 } }) }, clips: hub });
   });
-  afterEach(() => { wiring.release(); listeners.length = 0; visual.dispose(); scene.dispose(); engine.dispose(); });
+  afterEach(() => { wiring.release(); listeners.length = 0; magicType = servedPowerStrikeMagicType; visual.dispose(); scene.dispose(); engine.dispose(); });
 
   async function castAndRunFrames(cast: WorldEvent) {
     for (const listener of listeners) listener(cast);
@@ -59,14 +60,14 @@ describe("skill cast stages driven by a native character", () => {
   it("records init, the AttackShot Finalize and the slice end before the follower wait clip replaces the skill clip", async () => {
     const transitions = await castAndRunFrames(fixtureCast);
     expect(transitions.map(transition => transition.kind === "ended" ? transition.reason : transition.kind)).toEqual(["init", "shot", "slice-end"]);
-    expect(transitions[1]).toMatchObject({ trigger: "attack-shot-notify", pending: 2 });
+    expect(transitions[1]).toMatchObject({ kind: "shot", pending: 2 });
     expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.idle, looping: true });
   });
 
-  it("finalizes a cast without a target through the slice end fallback", async () => {
+  it("runs init and the slice end without a shot for an untargeted MagicType 11 cast, whose AttackShot set LastShotName", async () => {
+    magicType = 11;
     const transitions = await castAndRunFrames(untargetedFixtureCast);
-    expect(transitions.map(transition => transition.kind === "shot" ? transition.trigger : transition.kind)).toEqual(["init", "slice-end-fallback", "ended"]);
-    expect(transitions[2]).toMatchObject({ reason: "slice-end" });
+    expect(transitions.map(transition => transition.kind === "ended" ? transition.reason : transition.kind)).toEqual(["init", "slice-end"]);
   });
 
   it("ends the cast as clip-replaced when another state cuts the skill clip short", async () => {

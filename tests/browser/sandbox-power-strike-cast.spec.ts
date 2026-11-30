@@ -20,7 +20,7 @@ const verifiedMagicSpeed = 1.0492425;
 const servedAttackShot167ClipSeconds = 0.5893617 * 47 / 30;
 const powerStrikeTargetId = "native-musveren";
 const servedPowerStrikeSoundRowKey = "actor-sounds:skill-sound-row:2";
-const bareHandedStagesUnannouncedGap = `skill-sound-stages-unannounced:${bareHandedSkillAnimationGap.reason}`;
+const untargetedPickerCastNotStartedGap = "skill-sound-cast-not-started:skill-cast-init-refused:target-null";
 const servedPowerStrikeSoundRow = { key: servedPowerStrikeSoundRowKey, rowLevel: 1, levelFallback: false };
 
 function servedSkillSoundRowsCarryJoin(): boolean {
@@ -98,7 +98,7 @@ test.describe("Power Strike cast in the sandbox from the shared native store", (
       await withContext(browser, contextOptions, async page => {
         const { pageErrors } = await castPowerStrike(page);
         const bareHandedSound = skillSoundRowsJoined
-          ? await soundOfLatestCast(page, { cast: 1, skill: "3:1", status: "gap", row: servedPowerStrikeSoundRow, gaps: [bareHandedStagesUnannouncedGap] })
+          ? await soundOfLatestCast(page, { cast: 1, skill: "3:1", status: "gap", row: servedPowerStrikeSoundRow, gaps: [untargetedPickerCastNotStartedGap] })
           : await soundOfLatestCast(page, { cast: 1, skill: "3:1", status: "gap", row: null, firedStages: [] });
         if (!skillSoundRowsJoined) expect(bareHandedSound.gaps).toEqual(["skill-sound-row-join-unstaged"]);
         await page.evaluate(weapon => window.__nativeSlice!.dispatch({ type: "equip-item", ...weapon }), servedHandnessOneWeapon);
@@ -131,7 +131,7 @@ test.describe("Power Strike cast in the sandbox from the shared native store", (
         await page.screenshot({ path: resolve(evidenceDirectory, `sandbox-cast-3-1-stages-${viewportName}.png`) });
         expect(stageTwo.magicSpeed).toBeCloseTo(verifiedMagicSpeed, 7);
         expect(Math.fround(stageTwo.magicSpeed)).toBe(Math.fround(liveCapturePlayAnimRate));
-        expect(stageTwo.transitions).toMatchObject([{ kind: "init", atSeconds: 0 }, { kind: "shot", trigger: "attack-shot-notify", pending: 2 }]);
+        expect(stageTwo.transitions).toMatchObject([{ kind: "init", atSeconds: 0 }, { kind: "shot", pending: 2 }]);
         const shotClipSeconds = (stageTwo.transitions[1] as { clipSeconds: number }).clipSeconds;
         expect(shotClipSeconds).toBeGreaterThanOrEqual(servedAttackShot167ClipSeconds - 1e-6);
         expect(shotClipSeconds).toBeLessThan(servedAttackShot167ClipSeconds + .1 * verifiedMagicSpeed);

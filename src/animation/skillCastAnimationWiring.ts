@@ -9,7 +9,7 @@ import type { GameWorldAdapter } from "../world/GameWorldAdapter";
 import type { WorldEntity } from "../world/worldTypes";
 import type { ActorClipPlayRequest } from "./actorClipPlayback";
 import {
-  scheduleSkillCastSlice, skillCastScheduleGaps, skillClipTweenSeconds, startSkillCastStages,
+  scheduleSkillCastSlice, skillCastInitRefusal, skillCastScheduleGaps, skillClipTweenSeconds, startSkillCastStages,
   type SkillCastSliceSchedule, type SkillCastStageRunner, type SkillCastStageTransition,
 } from "./skillCastSchedule";
 
@@ -18,7 +18,7 @@ export interface SkillCastAnimationContext {
   readonly casterId: string;
   readonly casterPackage: AssetPackage;
   readonly casterEquipment: () => WorldEntity["equipment"];
-  readonly tables: Pick<ServedSkillCastTables, "animationTokenOfSkill" | "handnessOfItem">;
+  readonly tables: Pick<ServedSkillCastTables, "animationTokenOfSkill" | "magicTypeOfSkill" | "handnessOfItem">;
   readonly clips: Pick<NativeClipPreviewHub, "play" | "actorClipListing" | "previewClock">;
 }
 
@@ -41,6 +41,7 @@ export type SkillCastStageNotice =
 
 type SkillCastPlayOutcome =
   | { readonly status: "started" }
+  | { readonly status: "init-refused"; readonly reason: string }
   | { readonly status: "unscheduled"; readonly reason: string }
   | { readonly status: "refused"; readonly reason: string };
 
@@ -76,13 +77,14 @@ export function wireSkillCastAnimation(context: SkillCastAnimationContext): Skil
     }
     return families;
   };
-  const selectionOf = async (event: SkillCastEvent): Promise<{ token: string | null; selection: SkillAnimationSelection }> => {
-    const [token, weaponType] = await Promise.all([context.tables.animationTokenOfSkill(event.skillId, event.level),
-      resolveEquippedWeaponAnimType(context.casterEquipment(), context.tables.handnessOfItem)]);
-    if (token.status === "unresolved") return { token: null, selection: { status: "gap", reason: token.reason } };
+  const selectionOf = async (event: SkillCastEvent): Promise<{ token: string | null; selection: SkillAnimationSelection; initRefusal: string | null }> => {
+    const [magicType, token, weaponType] = await Promise.all([context.tables.magicTypeOfSkill(event.skillId, event.level),
+      context.tables.animationTokenOfSkill(event.skillId, event.level), resolveEquippedWeaponAnimType(context.casterEquipment(), context.tables.handnessOfItem)]);
+    const initRefusal = magicType.status === "unresolved" ? magicType.reason : skillCastInitRefusal(magicType.magicType, event.targetId !== undefined);
+    if (token.status === "unresolved") return { token: null, selection: { status: "gap", reason: token.reason }, initRefusal };
     const loadedFamilies = casterFamilies();
-    if (typeof loadedFamilies === "string") return { token: token.token, selection: { status: "gap", reason: loadedFamilies } };
-    return { token: token.token, selection: selectSkillAnimation(token.token, weaponType, loadedFamilies) };
+    if (typeof loadedFamilies === "string") return { token: token.token, selection: { status: "gap", reason: loadedFamilies }, initRefusal };
+    return { token: token.token, selection: selectSkillAnimation(token.token, weaponType, loadedFamilies), initRefusal };
   };
   const scheduleOf = (event: SkillCastEvent, clipName: string) => {
     const listing = context.clips.actorClipListing(event.casterId);
@@ -102,16 +104,22 @@ export function wireSkillCastAnimation(context: SkillCastAnimationContext): Skil
     announceStages(event, activeRunner.transitions);
     return { status: "started" };
   };
+  const refuseInit = (reason: string): SkillCastPlayOutcome => {
+    latestSchedule = { status: "gap", reason };
+    return { status: "init-refused", reason };
+  };
   const present = (event: SkillCastEvent) => {
     const cast = ++casts, skill = `${event.skillId}:${event.level}`;
     activeRunner = null;
     activeEvent = null;
     latest = { skill, token: null, selection: null };
     latestSchedule = null;
-    void selectionOf(event).catch((failure: unknown) => ({ token: null, selection: { status: "gap" as const, reason: `skill-anim-read-failed:${failureText(failure)}` } }))
-      .then(({ token, selection }) => {
+    void selectionOf(event).catch((failure: unknown) => ({ token: null, initRefusal: null,
+      selection: { status: "gap" as const, reason: `skill-anim-read-failed:${failureText(failure)}` } }))
+      .then(({ token, selection, initRefusal }) => {
         if (released || cast !== casts) return;
-        const outcome: SkillCastPlayOutcome = selection.status === "selected" ? play(event, selection) : { status: "unscheduled", reason: selection.reason };
+        const outcome: SkillCastPlayOutcome = initRefusal !== null ? refuseInit(initRefusal)
+          : selection.status === "selected" ? play(event, selection) : { status: "unscheduled", reason: selection.reason };
         latest = { skill, token, selection: outcome.status === "refused" ? { status: "gap", reason: outcome.reason } : selection };
         if (outcome.status !== "started") announce({ event, stagesUnavailable: outcome.reason });
       });
