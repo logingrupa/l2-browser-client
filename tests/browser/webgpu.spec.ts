@@ -2,9 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { createHash } from "node:crypto";
 import { localPlayerAndServedTargetEntityCount, nativeSandboxStaged, sandboxStartRoute } from "./nativeSandboxRoute";
 import { readServedBytes, readServedStartTile } from "./support/servedSandboxRecords";
-import {
-  framedSourceFlamePlacementId, sourceFlameMesh, sourceSectionFlameBindingCount, sourceSectionFlamePlacementCount, tileFlamePlacementsUnwiredReason,
-} from "./support/sourceSectionFlameScope";
+import { framedSourceFlamePlacementId, servedTileFlameCounts, sourceFlameMesh } from "./support/sourceSectionFlameScope";
 import { waitForFullStartTileResidency } from "./support/startTileFullResidency";
 
 interface WebGPUProbe {
@@ -151,20 +149,21 @@ test("renders native terrain and actors on WebGPU in the source world", async ({
 });
 
 test("renders native flame shaders on WebGPU in the source world", async ({ page }) => {
-  test.skip(true, tileFlamePlacementsUnwiredReason);
   test.skip(!nativeSandboxStaged, "Requires the locally staged native catalog.");
   test.setTimeout(240_000);
   const startTile = readServedStartTile();
+  const expectedFlames = servedTileFlameCounts(startTile);
+  expect(expectedFlames.placementCount).toBeGreaterThan(0);
   expect(startTile.placements.find(placement => placement.id === framedSourceFlamePlacementId)?.sourceMesh).toBe(sourceFlameMesh);
   const errors = await openWebGPUSourceWorld(page);
   await waitForFullStartTileResidency(page, startTile);
   const initial = await page.evaluate(() => window.__nativeSlice!.snapshot());
   expect(initial.flameFailure).toBeNull();
   expect(initial.nativeFlames).toMatchObject({ status: "ready", failure: null, disposed: false,
-    placementCounts: { declared: sourceSectionFlamePlacementCount, eligible: sourceSectionFlamePlacementCount, active: sourceSectionFlamePlacementCount,
+    placementCounts: { declared: expectedFlames.placementCount, eligible: expectedFlames.placementCount, active: expectedFlames.placementCount,
       skipped: 0, released: 0 },
-    materials: { disposed: false, errors: [], bindingCounts: { requested: sourceSectionFlameBindingCount,
-      active: sourceSectionFlameBindingCount, skipped: 0, released: 0 } } });
+    materials: { disposed: false, errors: [], bindingCounts: { requested: expectedFlames.bindingCount,
+      active: expectedFlames.bindingCount, skipped: 0, released: 0 } } });
   assertWebGPU(await graphicsSnapshot(page));
 
   const submissions = await page.evaluate(placementId => {

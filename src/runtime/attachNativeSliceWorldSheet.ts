@@ -12,6 +12,7 @@ export interface NativeSliceCameraControls {
   frameWorld: () => void;
   frameFlame: (placementId: string) => void;
   flamePlacementIds: readonly string[];
+  visibleFlamePlacementIds?: () => readonly string[];
   isFollowingFighter: () => boolean;
 }
 
@@ -51,7 +52,7 @@ function attachSkyGroup(section: DevSection, context: NativeSliceSheetContext): 
 }
 
 function attachFlameGroup(section: DevSection, context: NativeSliceSheetContext, tools: NativeSliceSheetTools): NativeSliceWorldSheet {
-  const { world: { flames }, cameraControls: { flamePlacementIds, frameFlame } } = context;
+  const { world: { flames }, cameraControls: { flamePlacementIds, visibleFlamePlacementIds, frameFlame } } = context;
   const flameGroup = section.group("flames", "Flames");
   const flameFailureNote = document.createElement("p");
   flameFailureNote.id = "native-flame-status"; flameFailureNote.role = "status";
@@ -63,10 +64,14 @@ function attachFlameGroup(section: DevSection, context: NativeSliceSheetContext,
   flameGroup.element.append(flameFailureNote);
   if (flamePlacementIds.length) {
     let nextPlacement = 0;
-    tools.button(flameGroup, "Inspect flame", () => { frameFlame(flamePlacementIds[nextPlacement % flamePlacementIds.length]!); nextPlacement++; },
-      { hint: "Frames the next Default_Flame01 placement in turn. Flame replay timing and lighting remain unverified.",
-        variables: () => [{ name: "flames.placements", value: () => String(flamePlacementIds.length), values: "FX_E_S.Flameset.Default_Flame01 placements", source: "section manifest", status: "native" },
-          { name: "flames.status", value: () => flames.presentation?.inspect().status ?? (flames.failure ? "failed" : "not present"), values: "status", source: "nativeFlamePresentation", status: "unverified" }] });
+    tools.button(flameGroup, "Inspect flame", () => {
+      const candidates = visibleFlamePlacementIds?.() ?? flamePlacementIds;
+      frameFlame(candidates[nextPlacement % candidates.length]!);
+      nextPlacement++;
+    },
+    { hint: "Frames the next Default_Flame01 placement in turn. Flame replay timing and lighting remain unverified.",
+      variables: () => [{ name: "flames.placements", value: () => String(flamePlacementIds.length), values: "FX_E_S.Flameset.Default_Flame01 placements", source: "tile chunk manifests", status: "native" },
+        { name: "flames.status", value: () => flames.presentation?.inspect().status ?? (flames.failure ? "failed" : "not present"), values: "status", source: "nativeFlamePresentation", status: "unverified" }] });
   }
   if (!flamePlacementIds.length && !flames.failure) flameGroup.note("No flame placements in this section.");
   return { showFlameFailure };

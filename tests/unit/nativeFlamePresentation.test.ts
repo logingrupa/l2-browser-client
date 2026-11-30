@@ -43,15 +43,32 @@ const updates: NativeFlameReplayTime[] = [];
 function materialOwner(scene: Scene, _plan: NativeFlamePlan, bindings: readonly NativeFlameMaterialBinding[], _signal: AbortSignal): NativeFlameMaterials {
   const replacements = [new StandardMaterial("temporary slot0", scene), new StandardMaterial("temporary slot1", scene)];
   const errors: NativeFlameMaterialInspection["errors"] = []; let disposed = false;
-  const accepted = bindings.filter(binding => {
-    if (binding.mesh.material !== binding.expectedMaterial) { errors.push({ meshId: binding.mesh.id, slot: binding.slot, reason: "expected-material-mismatch" }); return false; }
-    binding.mesh.material = replacements[binding.slot]!; return true;
-  });
+  const requested = [...bindings];
+  const accepted: NativeFlameMaterialBinding[] = [];
+  const acceptBatch = (incoming: readonly NativeFlameMaterialBinding[]) => {
+    for (const binding of incoming) {
+      if (binding.mesh.material !== binding.expectedMaterial) { errors.push({ meshId: binding.mesh.id, slot: binding.slot, reason: "expected-material-mismatch" }); continue; }
+      binding.mesh.material = replacements[binding.slot]!;
+      accepted.push(binding);
+    }
+  };
+  acceptBatch(bindings);
   return {
+    addBindings(incoming) { requested.push(...incoming); acceptBatch(incoming); return null; },
+    removeBindings(meshes) {
+      const removed = new Set(meshes);
+      for (let index = accepted.length - 1; index >= 0; index -= 1) {
+        const binding = accepted[index]!;
+        if (!removed.has(binding.mesh)) continue;
+        if (!binding.mesh.isDisposed() && binding.mesh.material === replacements[binding.slot]) binding.mesh.material = binding.expectedMaterial;
+        accepted.splice(index, 1);
+      }
+      for (let index = requested.length - 1; index >= 0; index -= 1) if (removed.has(requested[index]!.mesh)) requested.splice(index, 1);
+    },
     update(time) { updates.push({ ...time }); },
     dispose() { if (disposed) return; disposed = true; for (const binding of accepted) if (!binding.mesh.isDisposed() && binding.mesh.material === replacements[binding.slot]) binding.mesh.material = binding.expectedMaterial; for (const material of replacements) material.dispose(); },
     inspect() { return { status: "source-formulas-native-parity-unverified", disposed, graphSha256: plan.graph.sha256,
-      bindingCounts: { requested: bindings.length, active: disposed ? 0 : accepted.filter(binding => binding.mesh.material === replacements[binding.slot]).length, skipped: errors.length, released: disposed ? accepted.length : 0 },
+      bindingCounts: { requested: requested.length, active: disposed ? 0 : accepted.filter(binding => binding.mesh.material === replacements[binding.slot]).length, skipped: errors.length, released: disposed ? accepted.length : 0 },
       textureCount: 0, materialCount: disposed ? 0 : 2, current: { textureSeconds: 0, fadeSeconds: 0, frameIndex: 0, frameObject: "fixture", fadeRgbaBytes: [0, 0, 0, 0] }, errors,
       numericalModel: "fixture", clocks: { texture: "explicit", fade: "explicit", synchronization: "unverified" }, lighting: "unlit-encoded-color", nativeParity: "unverified", limitations: [], }; },
   };

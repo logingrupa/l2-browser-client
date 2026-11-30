@@ -12,6 +12,9 @@ import {
 } from "./nativeTileChunkResidency";
 import { describeNativeTileGapRow } from "./nativeTileChunkManifest";
 import { readResidencyTile, type ResidencyTile } from "./nativeTileResidencyTiles";
+import {
+  chunkFlameModelArchive, isNativeFlamePlacement, tileFlameDeclarations, type NativeTileFlameChunk, type NativeTileFlameSource,
+} from "./nativeTileFlamePlan";
 import { inspectNativeTileSection } from "./nativeTileSectionInspection";
 import type { SeamlessHorizontalPosition } from "./seamlessLevelAnchor";
 import { createSeamlessLevelSet, type SeamlessLevelSet, type SeamlessLevelSetInspection } from "./seamlessLevelSet";
@@ -182,11 +185,29 @@ export async function streamNativeTileChunks(scene: Scene, signal: AbortSignal, 
         residency: residencyNow, streamedTiles: streamedTiles(),
       };
     };
+    const { flameModelArchive, declaredPlacementIds } = tileFlameDeclarations(selected.chunks);
+    const flameChunkOf = ({ chunk, loaded }: ResidentChunk<LoadedTileResidencyChunk>): NativeTileFlameChunk => {
+      const residentTile = tiles.get(chunk.tileId)!;
+      return {
+        cellId: chunk.cellId, tileId: chunk.tileId, chunkId: chunk.chunkId,
+        tileManifest: residentTile.manifest, tileManifestSha256: residentTile.manifestSha256,
+        modelArchive: chunkFlameModelArchive(loaded.chunkManifest),
+        instances: loaded.instances.filter(instance => isNativeFlamePlacement(instance.source)),
+      };
+    };
+    const tileFlames: NativeTileFlameSource = {
+      tileId, manifestSha256: selected.manifestSha256, declaredPlacementIds, tileManifest: selected.manifest, flameModelArchive,
+      residentChunks: () => activeResidency.residentChunks().map(flameChunkOf),
+      subscribeChunkEvents: listener => activeResidency.subscribeChunkEvents({
+        chunkLoaded: residentChunk => listener.chunkLoaded(flameChunkOf(residentChunk)),
+        chunkDisposed: ({ chunk }) => listener.chunkDisposed(chunk.cellId),
+      }),
+    };
     lifetime.signal.throwIfAborted();
     return { manifest: view, manifestSha256: selected.manifestSha256, terrainMeshes: [], supportMeshes: [], spawnCandidate,
       get minimum() { return residentTerrainExtent().minimum; }, get maximum() { return residentTerrainExtent().maximum; },
       tileMovers: attached.movers, tileVisibility: selectedVisibility === null ? null : { ...selectedVisibility, setCulling: activeTileSystems.setCulling },
-      skyMaterialUniforms: attached.lighting.skyMaterialUniforms,
+      tileFlames, skyMaterialUniforms: attached.lighting.skyMaterialUniforms,
       inspection, setTerrainPreview() {}, dispose };
   } catch (error) { dispose(); throw error; }
 }

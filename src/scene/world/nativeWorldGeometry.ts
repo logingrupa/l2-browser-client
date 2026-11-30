@@ -15,6 +15,7 @@ import type { TileVisibilityRuntimeInspection } from "./bspVisibility/attachTile
 import type { TileVisibilityBinding } from "./bspVisibility/bindTileVisibility";
 import type { TileLightingGapInspection, TileLightingRuntimeInspection } from "./lighting/attachTileLighting";
 import type { MapEmitterPlacementInspection } from "./tileMapEmitterPlacements";
+import type { NativeTileFlameSource } from "./nativeTileFlamePlan";
 import type { NativeMaterialUniforms } from "../../materials/ue2/babylon/material";
 
 export interface NativeSection {
@@ -27,6 +28,7 @@ export interface NativeSection {
   readonly spawnCandidate: Vector3 | null;
   readonly tileMovers?: NativeMovers | null;
   readonly tileVisibility?: TileVisibilityBinding | null;
+  readonly tileFlames?: NativeTileFlameSource | null;
   readonly skyMaterialUniforms?: (() => NativeMaterialUniforms) | null;
   inspection(): NativeWorldSceneInspection;
   setTerrainPreview(enabled: boolean): void;

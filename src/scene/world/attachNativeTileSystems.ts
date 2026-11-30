@@ -6,6 +6,7 @@ import type { StaticMeshPlacementSurfaces } from "./lighting/bindStaticMeshLibra
 import type { NativeTileBspChunk } from "./loadNativeTileChunks";
 import { loadNativeTileMovers, type NativeTileMovers } from "./loadNativeTileMovers";
 import type { NativeModelInstance } from "./nativeModelPlacements";
+import { isNativeFlamePlacement } from "./nativeTileFlamePlan";
 import type { NativeTileChunkPlacement } from "./nativeTileChunkManifest";
 import type { NativeTileManifest } from "./nativeTileManifest";
 import type { ViewFogTileRole } from "./viewFogScene";
@@ -41,7 +42,8 @@ const disposedDuringLoading = () => new Error("Native tile was disposed during l
 const moverResourceInvalidReasonPrefix = "movers-invalid:";
 
 function staticMeshPlacementsOf(instances: readonly NativeModelInstance<NativeTileChunkPlacement>[]): StaticMeshPlacementSurfaces[] {
-  return instances.map(instance => ({ placement: instance.source, meshes: instance.root.getChildMeshes().filter(mesh => mesh.getTotalVertices() > 0) }));
+  return instances.filter(instance => !isNativeFlamePlacement(instance.source))
+    .map(instance => ({ placement: instance.source, meshes: instance.root.getChildMeshes().filter(mesh => mesh.getTotalVertices() > 0) }));
 }
 
 export async function attachNativeTileSystems(scene: Scene, manifest: NativeTileManifest, contents: NativeTileSystemsContents, signal: AbortSignal,

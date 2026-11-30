@@ -12,6 +12,10 @@ import {
   type LoadedChunkTerrain, type TileSpawnAnchorRule,
 } from "./nativeTileChunkContents";
 import { inspectNativeTileSection } from "./nativeTileSectionInspection";
+import { nativeTileCollisionCellId } from "./movement/nativeTileCollisionCellId";
+import {
+  chunkFlameModelArchive, isNativeFlamePlacement, tileFlameDeclarations, type NativeTileFlameChunk, type NativeTileFlameSource,
+} from "./nativeTileFlamePlan";
 import { disposeNativeModelInstances, instantiateNativeModelPlacements, type NativeModelInstance } from "./nativeModelPlacements";
 import {
   describeNativeTileGapRow, type NativeTileChunkManifest, type NativeTileChunkModel, type NativeTileChunkPlacement, type NativeTileChunkTerrain,
@@ -136,11 +140,25 @@ export async function loadNativeTileChunks(scene: Scene, signal: AbortSignal, ti
       bspChunks.push(bspChunk);
     }
     const terrainMeshes = loaded.flatMap(entry => entry.meshes);
+    const initialChunks = chunkSystemContentsOfTile(chunks, terrainMeshesByChunkId, bspChunks, instances);
     const attached = await attachNativeTileSystems(scene, manifest,
-      { viewFogRole: "view-tile", initialChunks: chunkSystemContentsOfTile(chunks, terrainMeshesByChunkId, bspChunks, instances), drawLimitRules: [] }, lifetime.signal,
+      { viewFogRole: "view-tile", initialChunks, drawLimitRules: [] }, lifetime.signal,
       () => disposed || scene.isDisposed);
     systems = attached;
     for (const container of containers) container.addAllToScene();
+    const { flameModelArchive, declaredPlacementIds } = tileFlameDeclarations(chunks);
+    const chunkManifestById = new Map(chunks.map(chunk => [chunk.chunkId, chunk]));
+    const staticFlameChunks: readonly NativeTileFlameChunk[] = initialChunks.map(contents => ({
+      cellId: nativeTileCollisionCellId(tileId, contents.chunkId), tileId, chunkId: contents.chunkId,
+      tileManifest: manifest, tileManifestSha256: tile.manifestSha256,
+      modelArchive: chunkFlameModelArchive(chunkManifestById.get(contents.chunkId)),
+      instances: contents.instances.filter(instance => isNativeFlamePlacement(instance.source)),
+    }));
+    const tileFlames: NativeTileFlameSource = {
+      tileId, manifestSha256: tile.manifestSha256, declaredPlacementIds, tileManifest: manifest, flameModelArchive,
+      residentChunks: () => staticFlameChunks,
+      subscribeChunkEvents: () => () => {},
+    };
     const view: NativeTileSectionView = { kind: "native-tile-runtime", tileId, terrainChunks: describeTerrainChunks(chunks), bspChunks, anchor, models: [], placements: [],
       terrain: { file: "terrain.glb", sha256: anchorTerrain.terrain.sha256, bytes: anchorTerrain.bytes, materialStatus: "neutral-inspection" },
       gaps: manifest.gaps.filter(row => row.status !== "pass").map(describeNativeTileGapRow) };
@@ -148,7 +166,7 @@ export async function loadNativeTileChunks(scene: Scene, signal: AbortSignal, ti
     const countedMeshes = () => [...terrainMeshes, ...bspChunks.flatMap(chunk => chunk.meshes), ...instances.flatMap(instance => instance.root.getChildMeshes())];
     lifetime.signal.throwIfAborted();
     return { manifest: view, manifestSha256: tile.manifestSha256, terrainMeshes, supportMeshes: [], ...extent, spawnCandidate,
-      tileMovers: attached.movers, tileVisibility: attached.visibility.binding, skyMaterialUniforms: attached.lighting.skyMaterialUniforms,
+      tileMovers: attached.movers, tileVisibility: attached.visibility.binding, tileFlames, skyMaterialUniforms: attached.lighting.skyMaterialUniforms,
       inspection: () => inspectNativeTileSection({ tileId, chunks, terrainMeshes, instances, bspChunks, modelCount: templates.size, disposed, anchor,
         systems: attached, loadedChunkCount: chunks.length, countedMeshes: countedMeshes() }),
       setTerrainPreview() {}, dispose };

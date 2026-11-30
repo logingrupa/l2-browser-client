@@ -8,9 +8,7 @@ import { Matrix, Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { createNativeFlameBillboards, evaluateNativeFlameBillboard, nativeFlameBrowserToNative, nativeFlameNativeToBrowser,
   type NativeFlameBillboardBinding, type NativeFlameBillboards, type NativeFlamePosition } from "../../src/scene/world/nativeFlameBillboards";
 
-// Independent offline Python probe outputs retained in flame-runtime/billboard-probes.json.
-// These certify the declared numeric model, never a measured native rendering.
-const probes: [NativeFlamePosition, number, number, number, number, number][] = [
+const offlinePythonBillboardProbes: [NativeFlamePosition, number, number, number, number, number][] = [
   [[1, 0, 0], 0, 16384, 4096, 1, 1.2246468525851679e-16],
   [[0, 1, 0], 16383, 32767, 8191, .0003834951785393059, -.9999999403953552],
   [[-1, 0, 0], 32767, 49151, 12287, -.9999999403953552, -.0003834951785393059],
@@ -24,7 +22,7 @@ const probes: [NativeFlamePosition, number, number, number, number, number][] = 
 ];
 
 describe("recovered billboard arithmetic", () => {
-  it.each(probes)("matches independent direction %j", (direction, yaw, billboardYaw, index, sine, cosine) => {
+  it.each(offlinePythonBillboardProbes)("matches independent direction %j", (direction, yaw, billboardYaw, index, sine, cosine) => {
     const value = evaluateNativeFlameBillboard([0, 0, 0], direction)!;
     expect([value.yawInteger, value.billboardYaw, value.sineIndex, value.sinFloat32, value.cosFloat32]).toEqual([yaw, billboardYaw, index, sine, cosine]);
     const matrix = Matrix.FromArray(value.browserMatrix);
@@ -48,7 +46,6 @@ describe.each([false, true])("scene-owned native flame billboard wrappers (high 
   let previousPrecision: boolean;
   beforeEach(() => {
     previousPrecision = PerformanceConfigurator.MatrixUse64Bits;
-    // EngineHost's useLargeWorldRendering enables this same matrix precision.
     engine = new NullEngine({ renderWidth: 512, renderHeight: 256, textureSize: 512,
       deterministicLockstep: false, lockstepMaxSteps: 4, useHighPrecisionMatrix });
     scene = new Scene(engine); scene.useRightHandedSystem = true; owners = [];
@@ -104,8 +101,6 @@ describe.each([false, true])("scene-owned native flame billboard wrappers (high 
   });
 
   it("preserves the exact saved authored root with a float32 local matrix and full precision source metadata", () => {
-    // Transform fields copied from public/scene/native-world.babylon's 1922 root.
-    // The editor saved a float32 localMatrix while retaining source JSON doubles.
     const saved = {
       name: "interlude:20_20.StaticMeshActor1922", id: "native-cdf1cac210bf5d855d2f63aa",
       position: [0, 0, 0], rotation: [0, 0, 0], scaling: [1, 1, 1],
@@ -228,7 +223,7 @@ describe.each([false, true])("scene-owned native flame billboard wrappers (high 
   it.each(["id", "mesh", "scale", "rotation", "pivot", "frozen-child", "post-pivot"])("rejects unsupported %s without hierarchy mutations", kind => {
     const first = fixture(), second = fixture(1923), source = [...second.binding.sourceMatrix];
     let binding = second.binding;
-    if (kind === "id") binding = { ...binding, placementId: "interlude:20_20.StaticMeshActor432" };
+    if (kind === "id") binding = { ...binding, placementId: "" };
     if (kind === "mesh") binding = { ...binding, sourceMesh: "Other.Mesh" };
     if (kind === "scale") { source[0] = -.4; binding = { ...binding, sourceMatrix: source }; }
     if (kind === "rotation") { source[1] = .1; binding = { ...binding, sourceMatrix: source }; }
@@ -239,6 +234,39 @@ describe.each([false, true])("scene-owned native flame billboard wrappers (high 
     expect(() => createNativeFlameBillboards(scene, [first.binding, binding], new AbortController().signal)).toThrow("Native flame billboards");
     expect(scene.transformNodes.length).toBe(count); expect(first.child.parent).toBe(first.root); expect(second.child.parent).toBe(second.root);
     expect(first.mesh.isDisposed()).toBe(false); expect(second.mesh.isDisposed()).toBe(false);
+  });
+
+  it("replaces authored actor yaw on a yaw-rotated tile flame placement while preserving the root pivot", () => {
+    const zeroYaw = fixture(1922);
+    const scale = Math.fround(0.4);
+    const actorYawRadians = 2.16;
+    const cosActor = Math.cos(actorYawRadians), sinActor = Math.sin(actorYawRadians);
+    const [tx, ty, tz] = nativeFlameNativeToBrowser([12118, 94874, -3343]);
+    const rotatedMatrix = [
+      scale * cosActor, 0, scale * sinActor, 0,
+      0, scale, 0, 0,
+      -scale * sinActor, 0, scale * cosActor, 0,
+      tx, ty, tz, 1,
+    ];
+    const rotatedRoot = new TransformNode("source:1495", scene);
+    rotatedRoot.setPreTransformMatrix(Matrix.FromArray(rotatedMatrix));
+    const rotatedChild = new TransformNode("model:1495", scene);
+    rotatedChild.parent = rotatedRoot;
+    rotatedChild.position.set(1, 0, 0);
+    zeroYaw.child.position.set(1, 0, 0);
+    const owner = own([
+      zeroYaw.binding,
+      { placementId: "interlude:20_20.StaticMeshActor1495", root: rotatedRoot, sourceMesh: "FX_E_S.Flameset.Default_Flame01", sourceMatrix: rotatedMatrix },
+    ]);
+    owner.update(targetX(zeroYaw.root));
+    const zeroPoint = zeroYaw.child.computeWorldMatrix(true).getTranslation();
+    const rotatedPoint = rotatedChild.computeWorldMatrix(true).getTranslation();
+    expect(rotatedPoint.x).toBeCloseTo(zeroPoint.x, 4);
+    expect(rotatedPoint.y).toBeCloseTo(zeroPoint.y, 4);
+    expect(rotatedPoint.z).toBeCloseTo(zeroPoint.z, 4);
+    expect([...rotatedRoot.getPivotMatrix().asArray()]).toEqual(useHighPrecisionMatrix ? rotatedMatrix : rotatedMatrix.map(Math.fround));
+    owner.dispose();
+    expect(rotatedChild.parent).toBe(rotatedRoot);
   });
 
   it("rejects an already aborted lifetime before creating nodes", () => {

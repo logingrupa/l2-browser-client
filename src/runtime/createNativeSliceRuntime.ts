@@ -63,6 +63,7 @@ import { attachDisplayGammaPostProcess, displayGammaAttachedByQuery } from "../m
 import { sampleFootstepSurfaceContact } from "./footstepSurfaceContact";
 import { frameSecondsCap } from "./frameSecondsCap";
 import { sandboxWorldSourceGaps } from "./sandboxWorldSourceGaps";
+import { nativeFlameSourceMesh } from "../scene/world/nativeTileFlamePlan";
 
 const localPlayerId = "local-player";
 const footstepDefinitionsWithoutTileSource: readonly NativeFootstepDefinition[] = [];
@@ -280,9 +281,20 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
       camera.setTarget(section.minimum.add(section.maximum).scale(.5), false, false, true);
       camera.radius = Math.max(12, section.maximum.subtract(section.minimum).length() * .85);
     };
-    const flamePlacementIds = section?.manifest.placements?.filter(placement => placement.sourceMesh === "FX_E_S.Flameset.Default_Flame01").map(placement => placement.id) ?? [];
+    const flamePlacementIds = section?.tileFlames?.declaredPlacementIds
+      ?? section?.manifest.placements?.filter(placement => placement.sourceMesh === nativeFlameSourceMesh).map(placement => placement.id)
+      ?? [];
+    const visibleFlamePlacementIds = (): readonly string[] => {
+      const visible = scene.transformNodes
+        .map(node => node.metadata?.nativePlacement)
+        .filter((placement): placement is { readonly id: string; readonly sourceMesh: string } =>
+          typeof placement === "object" && placement !== null && placement.sourceMesh === nativeFlameSourceMesh && typeof placement.id === "string")
+        .map(placement => placement.id);
+      return visible.length > 0 ? visible : flamePlacementIds;
+    };
     const frameFlame = (placementId: string) => {
-      if (!flamePlacementIds.includes(placementId)) throw new Error("Unknown flame placement.");
+      const activeIds = flames.presentation?.inspect().placements?.map(entry => entry.placementId) ?? [];
+      if (!flamePlacementIds.includes(placementId) && !activeIds.includes(placementId)) throw new Error("Unknown flame placement.");
       const root = scene.transformNodes.find(node => node.metadata?.nativePlacement?.id === placementId);
       if (!root) throw new Error("Flame placement is unavailable.");
       const bounds = root.getHierarchyBoundingVectors(true);
@@ -323,7 +335,7 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
     const nativeSliceSheet = attachNativeSliceSheet({ scene, camera, canvas, ui, adapter, registry, settings, playerProfile, playerChoices,
       archiveHashes: catalog.archiveHashes, clipPreview, displayGamma,
       locomotionClips, specialAttackPreview, world, audio: nativeAudio, footsteps, footstepGround, localSurfaceContact, combatSounds: spawnedActorSounds, effects,
-      cameraControls: { follow, frameWorld, frameFlame, flamePlacementIds, isFollowingFighter: () => followFighter },
+      cameraControls: { follow, frameWorld, frameFlame, flamePlacementIds, visibleFlamePlacementIds, isFollowingFighter: () => followFighter },
       focusEffectCamera: () => effectCamera?.focus(), isDisposed: () => disposed, addRelease });
     boundaryReleases.push(attachNativeSliceSandbox({ interfaceRoot: ui.root, section: ui.sheet.section("sandbox", { title: "Sandbox", order: 5 }),
       adapter, registry, catalogIndex, indexFailure: catalogIndexFailure, skillCastPresentations: skillCasts.presentations,
