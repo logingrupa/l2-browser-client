@@ -5,12 +5,11 @@ import zipfile
 from pathlib import Path, PurePosixPath
 
 from actors.actor_census import SOUND_PACKAGE_SUFFIXES, ActorPackageCensus, package_name_of
-from actors.actor_sound_bindings import (ACTOR_SOUND_STEP, actor_sound_bundle_id, actor_sound_gap_row,
-                                         actor_sound_gap_rows, actor_sound_reference_counts, build_actor_sound_recipe,
+from actors.actor_sound_bindings import (ACTOR_SOUND_STEP, actor_row_selected_route_records, actor_sound_bundle_id, actor_sound_gap_row,
+                                         actor_sound_gap_rows, actor_sound_reference_counts, build_actor_sound_recipe, selected_route_config_settings,
                                          unresolved_reference_entries, unrouted_field_gap_rows)
 from actors.actor_unit_inventory import decoded_string_values
-from actors.combat_role_routes import (bind_combat_role_routes, bound_route_records, combat_route_table_manifest,
-                                       read_combat_role_route_proof)
+from actors.combat_role_routes import bind_combat_role_routes, combat_route_table_manifest, read_combat_role_route_proof
 from actors.combat_sound_route_recipe import read_combat_sound_route_recipe
 from actors.npc_requests import CONVERTER_REFUSED_REASON_PREFIX, npc_sound_references
 from actors.npc_store_records import file_output_record
@@ -107,7 +106,7 @@ class ActorSoundConversionRun:
         self.route_recipe = read_combat_sound_route_recipe(REPOSITORY_ROOT)
         self.converter_implementation_sha256 = implementation_hash()
         self.combat_audio_builder_sha256 = sha256_hex_digest(Path(combat_audio_bundle.__file__).read_bytes())
-        self.tables, self.routes_by_table, self.packages = {}, {}, {}
+        self.tables, self.routes_by_table, self.packages, self.config_pins = {}, {}, {}, {}
 
     def repository_relative(self, path):
         return Path(path).relative_to(self.project_root).as_posix()
@@ -134,6 +133,21 @@ class ActorSoundConversionRun:
             table['pins'] = {'original': self.immutable_input(folder / f'{name}.dat', table['original']),
                              'decoded': self.immutable_input(folder / f'{name}.json', json_bytes(table['decoded']))}
         return table['pins']
+
+    def config_pin(self, config_settings):
+        pinned_files = {(settings['file'], settings['sha256']) for settings in config_settings}
+        if len(pinned_files) != 1:
+            raise ActorSoundConversionError(f'the bound config settings name {len(pinned_files)} config files; a bundle pins one')
+        pinned_file = pinned_files.pop()
+        if pinned_file not in self.config_pins:
+            relative_path, sha256 = pinned_file
+            path, guarded_sha256 = self.client_access.require_equal_file_with_sha256(relative_path)
+            original = path.read_bytes()
+            if sha256_hex_digest(original) != sha256 or guarded_sha256 != sha256:
+                raise ActorSoundConversionError(f'{relative_path} differs from the route recipe pin {sha256}')
+            self.config_pins[pinned_file] = self.immutable_input(self.lane_folder / ACTOR_SOUND_TABLES_FOLDER / sha256 / PurePosixPath(relative_path).name,
+                                                                 original)
+        return self.config_pins[pinned_file]
 
     def immutable_input(self, path, payload):
         if path.exists():
@@ -183,16 +197,13 @@ class ActorSoundConversionRun:
         references = []
         for actor_row in actor_rows:
             row = self.actor_table_row(actor_row)
-            for route in bound_route_records(self.routes(actor_row['table'])):
+            for route in actor_row_selected_route_records(actor_row, self.routes(actor_row['table'])):
                 references += [reference for reference in decoded_string_values(row.get(route['fieldName'])) if reference]
         return references
 
     def actor_table_row(self, actor_row):
         rows = self.table(actor_row['table'])['rows']
-        found = [row for row in rows if all(row.get(item['pointer'].lstrip('/')) == item['value'] for item in actor_row['match'])]
-        if len(found) != 1:
-            raise ActorSoundConversionError(f'{actor_row["table"]} holds {len(found)} rows for {actor_row["match"]}')
-        return found[0]
+        return rows[combat_audio_bundle.select_row(rows, actor_row['match'], actor_row['table'])]
 
     def sound_unit_work(self, package_record, export, inventory_row):
         request = {'kind': 'audio', 'package': package_record['path'], 'object': export['object']}
@@ -288,11 +299,15 @@ class ActorSoundConversionRun:
         if corpus is None:
             return None
         inventory, coverage_rows, converter_reasons, package_paths = corpus
-        inputs = locked_input_records(sorted({self.table(table)['identity']['path'] for table in tables} | set(package_paths)))
+        config_paths = {settings['file'] for settings in selected_route_config_settings(actor_rows, routes_by_table)}
+        inputs = locked_input_records(sorted({self.table(table)['identity']['path'] for table in tables} | set(package_paths) | config_paths))
         config = {'bundleKey': bundle_key, 'actorRows': actor_rows, 'routes': routes_by_table, 'inventorySha256': sha256_hex_digest(json_bytes(inventory)),
                   'coverage': coverage_rows, 'converterReasons': converter_reasons, 'builderSha256': self.combat_audio_builder_sha256}
         fingerprint = self.bundle_ledger.unit_fingerprint([record['sha256'] for record in inputs], config)
         return BundleWork(tables, routes_by_table, inventory, coverage_rows, converter_reasons, inputs, config, fingerprint)
+
+    def bundle_receipt_evidence(self, bundle_key):
+        return lane_relative(self.lane_folder, self.bundle_ledger.unit_step_directory(bundle_key) / RECEIPT_RECORD_NAME)
 
     def receipt_sealed_with(self, bundle_key, fingerprint):
         receipt = self.bundle_ledger.sealed_receipt(bundle_key)
@@ -308,7 +323,7 @@ class ActorSoundConversionRun:
         if sealed_receipt is not None:
             return self.bundle_outcome(bundle_key, sealed_receipt, True), bundle_store_state(bundle_key, sealed_receipt)
         step_directory = self.bundle_ledger.begin(bundle_key, work.fingerprint)
-        evidence = lane_relative(self.lane_folder, step_directory / RECEIPT_RECORD_NAME)
+        evidence = self.bundle_receipt_evidence(bundle_key)
         manifest, outputs, refusal = self.built_bundle(bundle_key, actor_rows, work.routes_by_table, work.inventory, work.coverage_rows, step_directory)
         identities = {table: self.table(table)['identity'] for table in work.tables}
         gap_rows = actor_sound_gap_rows(bundle_key, actor_rows, work.routes_by_table, manifest, identities, evidence, work.converter_reasons)
@@ -340,8 +355,8 @@ class ActorSoundConversionRun:
         sealed_receipt = self.receipt_sealed_with(gap_only_bundle.key, fingerprint)
         if sealed_receipt is not None:
             return self.bundle_outcome(gap_only_bundle.key, sealed_receipt, True), bundle_store_state(gap_only_bundle.key, sealed_receipt)
-        step_directory = self.bundle_ledger.begin(gap_only_bundle.key, fingerprint)
-        evidence = lane_relative(self.lane_folder, step_directory / RECEIPT_RECORD_NAME)
+        self.bundle_ledger.begin(gap_only_bundle.key, fingerprint)
+        evidence = self.bundle_receipt_evidence(gap_only_bundle.key)
         gap_row = actor_sound_gap_row(gap_only_bundle.key, gap_only_bundle.reason, dict(gap_only_bundle.source_table_identity), evidence)
         receipt = self.bundle_ledger.seal(gap_only_bundle.key, fingerprint, {'config': config, 'inputs': inputs, 'outputs': [], 'gapRows': [gap_row]})
         return self.bundle_outcome(gap_only_bundle.key, receipt, False), bundle_store_state(gap_only_bundle.key, receipt)
@@ -355,6 +370,9 @@ class ActorSoundConversionRun:
         recipe_inputs = {'corpus': {'root': self.repository_relative(self.lane_folder),
                                     **{name.removesuffix('.json'): self.input_pin(step_directory / name) for name in documents}},
                          'tables': {table: self.table_pins(table) for table in routes_by_table}}
+        config_settings = selected_route_config_settings(actor_rows, routes_by_table)
+        if config_settings:
+            recipe_inputs['config'] = self.config_pin(config_settings)
         recipe = build_actor_sound_recipe(bundle_key, actor_rows, [self.actor_table_row(actor_row) for actor_row in actor_rows], routes_by_table,
                                           recipe_inputs)
         outputs = [file_output_record(self.lane_folder, step_directory / name) for name in documents]

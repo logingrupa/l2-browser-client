@@ -1,3 +1,4 @@
+import copy
 import hashlib
 import json
 from pathlib import Path
@@ -20,14 +21,15 @@ TABLE_SELECTION_KINDS = {'chargrp': 'actor', 'npcgrp': 'actor', 'armorgrp': 'arm
 ROLE_GETTER_ANCHOR_NAMES = {'attackItem': 'GetAttackItemSound', 'attackVoice': 'GetAttackVoiceSound', 'defense': 'GetDefenseItemSound',
                             'damage': 'GetDamageSound'}
 TABLE_SERIALIZATION_ANCHOR_NAMES = {'npcgrp': 'FL2NpcData::Serialize'}
-CONFIG_ROUTE_ANCHOR_NAME = 'Action_Attack'
-CONFIG_ROLE_BRANCH_TOKENS = {'critical': 'crit'}
+CONFIG_ROLE_WITHOUT_RECIPE_DETAIL = 'the route recipe names no config route for this role'
+CONFIG_SETTINGS_FIELD = 'configSettings'
+BOUND_CONFIG_SETTINGS_FIELDS = ('file', 'sha256', 'section', 'values', 'nativeDefaults', 'anchors')
+SHARES_ROLE_FIELD = 'sharesRole'
+OPEN_GAPS_FIELD = 'openGaps'
 ANCHOR_ADDRESS_SUFFIX = re.compile(r' 0x[0-9a-f]+$')
 OFFSET_PAIR = re.compile(r'\+0x[0-9a-f]+/\+0x[0-9a-f]+')
 SERIALIZED_SOUND_MEMBER = re.compile(r'(\+0x[0-9a-f]+/\+0x[0-9a-f]+) snd([1-9][0-9]*)')
 DAT_ORDER_PHRASE = 'in DAT order'
-BRANCH_CLAUSE_TOKEN = re.compile(r'^a[0-9]+ (?P<token>[a-z]+)\b')
-BRANCH_CONFIG_KEY = re.compile(r'-> \[(?P<section>[A-Za-z]+)\] (?P<key>[A-Za-z_]+)')
 
 
 class CombatRouteUnresolved(Exception):
@@ -128,22 +130,6 @@ def table_role_route(table_manifest, role, native, proof, serialization):
     return route_record(table_manifest, sound_fields[read_numbers[0] - 1], proof, [getter_key, serialization_key])
 
 
-def config_role_route(table_manifest, role, native, proof):
-    anchor_key, text = anchor_named(native, CONFIG_ROUTE_ANCHOR_NAME)
-    token = CONFIG_ROLE_BRANCH_TOKENS.get(role)
-    clauses = [clause for clause in text.split('. ') if (match := BRANCH_CLAUSE_TOKEN.match(clause)) and match['token'] == token]
-    if len(clauses) != 1:
-        raise CombatRouteUnresolved(f'{anchor_key} holds {len(clauses)} branches for role {role}')
-    keys = BRANCH_CONFIG_KEY.findall(clauses[0])
-    if len(keys) != 1:
-        raise CombatRouteUnresolved(f'{anchor_key} branch {token} names no [Section] key')
-    field_name = f'{keys[0][0]}.{keys[0][1]}'
-    matching = [field for field in table_manifest['fields'] if field['name'] == field_name]
-    if len(matching) != 1:
-        raise CombatRouteUnresolved(f'decoded ALAudio.int config holds {len(matching)} {field_name} keys')
-    return route_record(table_manifest, field_name, proof, [anchor_key])
-
-
 def proof_problem(proof):
     if proof is None:
         return 'route proof is missing'
@@ -157,21 +143,20 @@ def proof_role_routes(table_manifest, roles, route_proof):
     routes, unresolved = {}, {}
     if not roles:
         return routes, unresolved
+    if table == CONFIG_TABLE:
+        return routes, {role: unresolved_route(table, role, CONFIG_ROLE_WITHOUT_RECIPE_DETAIL) for role in roles}
     problem = proof_problem(route_proof)
     if problem is not None:
         return routes, {role: unresolved_route(table, role, problem) for role in roles}
     native = route_proof['native']
-    serialization = None
-    if table != CONFIG_TABLE:
-        try:
-            sound_field_count = sum(1 for field in table_manifest['fields'] if field['soundReference'])
-            serialization = serialized_sound_members(native, table, sound_field_count)
-        except CombatRouteUnresolved as error:
-            return routes, {role: unresolved_route(table, role, str(error)) for role in roles}
+    try:
+        sound_field_count = sum(1 for field in table_manifest['fields'] if field['soundReference'])
+        serialization = serialized_sound_members(native, table, sound_field_count)
+    except CombatRouteUnresolved as error:
+        return routes, {role: unresolved_route(table, role, str(error)) for role in roles}
     for role in roles:
         try:
-            routes[role] = (config_role_route(table_manifest, role, native, route_proof) if table == CONFIG_TABLE
-                            else table_role_route(table_manifest, role, native, route_proof, serialization))
+            routes[role] = table_role_route(table_manifest, role, native, route_proof, serialization)
         except CombatRouteUnresolved as error:
             unresolved[role] = unresolved_route(table, role, str(error))
     return routes, unresolved
@@ -186,8 +171,7 @@ def recipe_route_proof(route_recipe):
 
 
 def refuse_roles_claimed_by_both_sources(table, recipe_roles):
-    proof_claims = table in TABLE_SERIALIZATION_ANCHOR_NAMES or (table == CONFIG_TABLE and bool(set(recipe_roles) & set(CONFIG_ROLE_BRANCH_TOKENS)))
-    if recipe_roles and proof_claims:
+    if recipe_roles and table in TABLE_SERIALIZATION_ANCHOR_NAMES:
         raise CombatRouteSourceConflict(f'{table} roles {sorted(recipe_roles)} are claimed by both the route recipe and the route proof')
 
 
@@ -216,10 +200,22 @@ def recipe_member_stage_fields(table_manifest, entry, member):
             **{numeric_name: recipe_member_numeric_field(table_manifest, member, numeric_name) for numeric_name in SKILL_SOUND_MEMBER_NUMERIC_NAMES}}
 
 
+def bound_config_settings(entry):
+    if CONFIG_SETTINGS_FIELD not in entry:
+        return {}
+    return {CONFIG_SETTINGS_FIELD: {field: copy.deepcopy(entry[CONFIG_SETTINGS_FIELD][field]) for field in BOUND_CONFIG_SETTINGS_FIELDS}}
+
+
+def bound_open_gaps(entry):
+    return {OPEN_GAPS_FIELD: copy.deepcopy(entry[OPEN_GAPS_FIELD])} if OPEN_GAPS_FIELD in entry else {}
+
+
 def recipe_role_route(table_manifest, entry, route_recipe):
     proof = recipe_route_proof(route_recipe)
     records = [{**route_record(table_manifest, recipe_member_field_name(table_manifest, member), proof, list(entry['anchors'])),
-                'member': member['member'], **recipe_member_stage_fields(table_manifest, entry, member)} for member in entry['members']]
+                'member': member['member'], **recipe_member_stage_fields(table_manifest, entry, member), **bound_config_settings(entry),
+                **bound_open_gaps(entry)}
+               for member in entry['members']]
     if len(records) == 1:
         return {key: value for key, value in records[0].items() if key != 'member'}
     return records
@@ -232,7 +228,7 @@ def recipe_config_route(table_manifest, entry, route_recipe):
     matching = [field for field in table_manifest['fields'] if field['name'] == field_name]
     if len(matching) != 1:
         raise CombatRouteUnresolved(f'decoded {entry["file"]} config holds {len(matching)} {field_name} keys')
-    return route_record(table_manifest, field_name, recipe_route_proof(route_recipe), list(entry['anchors']))
+    return {**route_record(table_manifest, field_name, recipe_route_proof(route_recipe), list(entry['anchors'])), **bound_open_gaps(entry)}
 
 
 def recipe_field_name(table_manifest, ordinal_constant, ordinal_count_terms, label):
@@ -260,6 +256,19 @@ def unrouted_fields(table_manifest, route_recipe):
         names = [recipe_field_name(table_manifest, constant, entry['ordinalCountTerms'], entry['reason']) for constant in entry['ordinalConstants']]
         result.append({'reason': entry['reason'], 'fields': [{'fieldOrdinal': ordinals_by_name[name], 'fieldName': name} for name in names]})
     return result
+
+
+def shared_field_routes(table_manifest, routes, route_recipe):
+    table = table_manifest['table']
+    shared, unresolved = {}, {}
+    for role, entry in recipe_entries_of_table(route_recipe, 'sharedFieldRoutes', table).items():
+        shared_route = routes.get(entry[SHARES_ROLE_FIELD])
+        if not isinstance(shared_route, dict):
+            unresolved[role] = unresolved_route(table, role, f'the shared {entry[SHARES_ROLE_FIELD]} route is not bound to one field')
+            continue
+        shared[role] = {**route_record(table_manifest, shared_route['fieldName'], recipe_route_proof(route_recipe), list(entry['anchors'])),
+                        SHARES_ROLE_FIELD: entry[SHARES_ROLE_FIELD], **bound_config_settings(entry), **bound_open_gaps(entry)}
+    return shared, unresolved
 
 
 def confirmed_unresolved_details(route_recipe, table):
@@ -290,6 +299,10 @@ def bind_combat_role_routes(table_manifest, route_proof, route_recipe):
             unresolved[role] = unresolved_route(table, role, str(error))
     binding = {'table': table, 'routes': routes, 'unresolved': unresolved}
     if table != CONFIG_TABLE:
+        shared, shared_unresolved = shared_field_routes(table_manifest, routes, route_recipe)
+        unresolved.update(shared_unresolved)
+        if shared:
+            binding['sharedFieldRoutes'] = shared
         caster_indexed = caster_indexed_routes(table_manifest, route_recipe)
         if caster_indexed:
             binding['casterIndexedRoutes'] = caster_indexed

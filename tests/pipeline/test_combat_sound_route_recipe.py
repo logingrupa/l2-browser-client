@@ -2,17 +2,18 @@ import copy
 import json
 from pathlib import Path
 import re
+import struct
 import sys
 import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
-from actors.combat_role_routes import descriptor_record_field_names
+from actors.combat_role_routes import COMBAT_ROLE_ROUTE_PROOF, descriptor_record_field_names
 from actors.combat_sound_route_recipe import (COMBAT_SOUND_ROUTE_RECIPE_RELATIVE_PATH, CombatSoundRouteRecipeError, read_combat_sound_route_recipe,
                                               recipe_strings, validate_combat_sound_route_document)
 from actors.dat_field_ordinals import descriptor_field_ordinal_terms, descriptor_record_collection
-from native_assets_lib.combat_audio_bundle import TABLES, config_sections
+from native_assets_lib.combat_audio_bundle import SELECTION_KINDS, TABLES, config_sections
 from native_assets_lib.footstep_config import decode_config
 from native_catalog.tables import decode_table, interlude_table_layout
 from reference_client_guard import REFERENCE_CLIENT_LOCK_PATH, require_reference_client
@@ -60,10 +61,12 @@ class CombatSoundRouteRecipeStructureTests(unittest.TestCase):
 
     def test_no_recipe_key_or_string_equals_a_descriptor_field_name_of_its_tables(self):
         document = committed_document()
-        tables = {entry['table'] for section in ('routes', 'confirmedUnresolved', 'casterIndexedRoutes', 'unroutedFields') for entry in document[section]}
+        tables = {entry['table'] for section in ('routes', 'sharedFieldRoutes', 'confirmedUnresolved', 'casterIndexedRoutes', 'unroutedFields')
+                  for entry in document[section]}
         self.assertEqual(tables, {'skillsoundgrp', 'chargrp', 'armorgrp', 'weapongrp', 'npcgrp'})
         field_names = {name for table in tables for name in descriptor_record_field_names(interlude_table_layout(table)[1])}
-        self.assertEqual(field_names.intersection(recipe_strings(document)), set())
+        self.assertEqual(field_names.intersection(recipe_strings(document)), {'critical'})
+        self.assertIn('critical', SELECTION_KINDS['config'])
 
 
 class CombatSoundRouteRecipeRefusalTests(unittest.TestCase):
@@ -112,6 +115,105 @@ class CombatSoundRouteRecipeRefusalTests(unittest.TestCase):
         document = committed_document()
         document['routes'].append(copy.deepcopy(document['routes'][0]))
         self.assert_refused(document, 'more than once')
+
+    def test_malformed_config_settings_are_refused(self):
+        changes = {'nativeDefaults': ({'Random': 100, 'Vol': 255.0}, 'one numeric native default per value'),
+                   'values': ({'Random': '50', 'Vol': 250.0, 'Radius': 30.0}, 'numeric values by config key'),
+                   'sha256': ('0' * 64, 'pin differs from the system/ALAudio.int entry'),
+                   'section': ('Char Sound', 'needs a config section name'),
+                   'anchors': ([], 'needs a non-empty anchors list')}
+        for field, (value, message) in changes.items():
+            with self.subTest(field):
+                document = committed_document()
+                route_entry(document, 'chargrp', 'damage')['configSettings'][field] = value
+                self.assert_refused(document, message)
+        document = committed_document()
+        del route_entry(document, 'chargrp', 'damage')['configSettings']['trigger']
+        self.assert_refused(document, 'config settings must hold')
+
+    def test_malformed_shared_field_routes_are_refused(self):
+        changes = (({'role': 'attackItem'}, 'names a builder role'), ({'sharesRole': 'defense'}, 'shares no route entry of its table'),
+                   ({'table': 'alaudio'}, 'names no supported table'))
+        for change, message in changes:
+            with self.subTest(change):
+                document = committed_document()
+                document['sharedFieldRoutes'][0].update(change)
+                self.assert_refused(document, message)
+        document = committed_document()
+        document['sharedFieldRoutes'].append(copy.deepcopy(document['sharedFieldRoutes'][0]))
+        self.assert_refused(document, 'shared field table and role more than once')
+        document = committed_document()
+        del document['sharedFieldRoutes'][0]['configSettings']
+        self.assert_refused(document, 'shared field route fields must be')
+
+    def test_open_gaps_need_a_kebab_case_name_and_a_detail(self):
+        for gaps in ([], [{'name': 'Radius Attenuation', 'detail': 'text'}], [{'name': 'radius-attenuation', 'detail': ''}],
+                     [{'name': 'radius-attenuation'}]):
+            with self.subTest(gaps):
+                document = committed_document()
+                route_entry(document, 'chargrp', 'damage')['openGaps'] = gaps
+                self.assert_refused(document, 'open gaps need')
+        document = committed_document()
+        document['configRoutes'][0]['openGaps'] = [{'name': 'soulshot-gap', 'detail': 'text', 'extra': 1}]
+        self.assert_refused(document, 'open gaps need')
+        document = committed_document()
+        document['sharedFieldRoutes'][0]['openGaps'] = [{'name': 'Shield Fallback', 'detail': 'text'}]
+        self.assert_refused(document, 'shared field route weapongrp/shield open gaps need')
+
+    def test_the_critical_config_route_pin_must_match_the_lock_and_a_builder_role_named_like_a_column_is_accepted(self):
+        document = committed_document()
+        critical = next(entry for entry in document['configRoutes'] if entry['role'] == 'critical')
+        self.assertIn('critical', descriptor_record_field_names(interlude_table_layout('weapongrp')[1]))
+        validate_combat_sound_route_document(document)
+        critical['sha256'] = '0' * 64
+        self.assert_refused(document, 'config route alaudio/critical pin differs')
+
+
+class CombatSoundRouteRecipeCombatAudioFactTests(unittest.TestCase):
+    def test_the_recipe_carries_the_ca1_values_and_names_each_open_gap(self):
+        document = committed_document()
+        damage = route_entry(document, 'chargrp', 'damage')['configSettings']
+        self.assertEqual((damage['section'], damage['values'], damage['nativeDefaults']),
+                         ('CharSound', {'Random': 50, 'Vol': 250.0, 'Radius': 30.0}, {'Random': 100, 'Vol': 255.0, 'Radius': 50.0}))
+        self.assertEqual(struct.unpack('<f', struct.pack('<f', damage['values']['Vol'] / 255.0))[0], 0.9803921580314636)
+        self.assertEqual(sum(1 for roll in range(100) if roll <= damage['values']['Random']), 51)
+        critical = next(entry for entry in document['configRoutes'] if entry['role'] == 'critical')
+        self.assertEqual((critical['section'], critical['key'], critical['values']),
+                         ('EtcSound', 'CriticalSound', {'CriticalSound': 'SkillSound.Critical_Hit_02', 'CriticalSound_Vol': 250.0,
+                                                        'CriticalSound_Radius': 50.0}))
+        shield = document['sharedFieldRoutes'][0]
+        self.assertEqual((shield['table'], shield['role'], shield['sharesRole'], shield['configSettings']['section'], shield['configSettings']['values']),
+                         ('weapongrp', 'shield', 'attackItem', 'ItemSound', {'Vol': 250.0, 'Radius': 40.0}))
+        open_gaps = {gap['name'] for section in ('routes', 'configRoutes', 'sharedFieldRoutes') for entry in document[section]
+                     for gap in entry.get('openGaps', [])}
+        self.assertEqual(open_gaps, {'radius-attenuation', 'riding-weapon-type', 'cursed-weapon-level-source', 'soulshot-wire-argument-hop',
+                                     'shield-defense-fallback'})
+        self.assertEqual(document['verification']['combatAudioCa1FactsSha256'], 'aca5d6bc5677aaba3ad5d6a280b92c9adb13333732658e4afd5dfdaf8c340637')
+        self.assertNotIn('not a verified fact', route_entry(document, 'chargrp', 'attackVoice')['memberCountDerivation'])
+
+    def test_the_shield_falls_back_to_the_chargrp_defense_member_and_the_defense_trigger_names_both_branches(self):
+        document = committed_document()
+        shield = document['sharedFieldRoutes'][0]
+        fallback = next(gap['detail'] for gap in shield['openGaps'] if gap['name'] == 'shield-defense-fallback')
+        defense_member = route_entry(document, 'chargrp', 'defense')['members'][0]['rowMember']
+        self.assertEqual(defense_member, '+0x1b4, count +0x180')
+        for fact in ('count +0x180 and list +0x1b4 of the pawn+0x698 chargrp row', '[CharSound] Vol and Radius', 'no Random roll',
+                     'radius +0xcc and vol +0xd0', 'returns null only when that list is empty'):
+            self.assertIn(fact, fallback)
+        self.assertNotIn('returns null with both outputs already set', shield['configSettings']['selector'])
+        defense_trigger = route_entry(document, 'chargrp', 'defense')['trigger']
+        self.assertNotIn('only in the last branch', defense_trigger)
+        self.assertIn('also in the shield branch', defense_trigger)
+
+    def test_the_critical_route_cites_the_pinned_hit_sound_route_proof_for_its_wire_and_branch_facts(self):
+        verification = committed_document()['verification']
+        self.assertEqual((verification['hitSoundRouteProof'], verification['hitSoundRouteProofSha256']),
+                         (COMBAT_ROLE_ROUTE_PROOF['path'], COMBAT_ROLE_ROUTE_PROOF['sha256']))
+        critical = next(entry for entry in committed_document()['configRoutes'] if entry['role'] == 'critical')
+        self.assertIn('OnAttack 0x10497900', critical['anchors'])
+        self.assertIn('hit sound route proof', critical['selector'])
+        self.assertIn('pawn+0x634 >> 1) & 1 as Action_Attack argument 5 (hit sound route proof)', critical['trigger'])
+        self.assertIn('after the hit sound (hit sound route proof', route_entry(committed_document(), 'chargrp', 'damage')['trigger'])
 
 
 @unittest.skipUnless(CONVERSION_CLIENT_ROOT.is_dir() and REFERENCE_CLIENT_LOCK_PATH.is_file(),
@@ -184,15 +286,31 @@ class CombatSoundRouteRederivationTests(unittest.TestCase):
         names = [name for row in entries for name in row]
         self.assertEqual((len(rows), names.count(''), sum(1 for name in names if name and not PACKAGE_NAME_FORM.fullmatch(name))), (1313, 54, 4))
 
-    def test_the_alaudio_config_holds_the_recipe_soulshot_values(self):
-        entry = self.document['configRoutes'][0]
+    def decoded_config_values(self, entry, keys):
         path, sha256 = require_reference_client(CONVERSION_CLIENT_ROOT).require_equal_file_with_sha256(entry['file'])
         self.assertEqual(sha256, entry['sha256'])
         decoded, _ = decode_config(path.read_bytes())
-        keys = [name for name in entry['values'] if name.startswith(entry['key'])]
         values = config_sections(decoded, {entry['section']: keys})
-        self.assertEqual({name: values[f'{entry["section"]}.{name}'].get('number', values[f'{entry["section"]}.{name}']['value']) for name in keys},
-                         {name: entry['values'][name] for name in keys})
+        return {name: values[f'{entry["section"]}.{name}'].get('number', values[f'{entry["section"]}.{name}']['value']) for name in keys}
+
+    def test_the_alaudio_config_holds_the_recipe_soulshot_and_critical_values(self):
+        for entry in self.document['configRoutes']:
+            with self.subTest(entry['role']):
+                keys = [name for name in entry['values'] if name.startswith(entry['key'])]
+                self.assertEqual(self.decoded_config_values(entry, keys), {name: entry['values'][name] for name in keys})
+
+    def test_the_alaudio_config_holds_the_char_sound_gate_and_the_item_sound_shield_values(self):
+        settings = [route_entry(self.document, 'chargrp', 'damage')['configSettings'], self.document['sharedFieldRoutes'][0]['configSettings']]
+        self.assertEqual([(entry['section'], self.decoded_config_values(entry, list(entry['values']))) for entry in settings],
+                         [(entry['section'], entry['values']) for entry in settings])
+
+    def test_the_shield_shares_the_weapongrp_attack_item_list_and_item_18_holds_four_shield_sounds(self):
+        shield = self.document['sharedFieldRoutes'][0]
+        shared_member = route_entry(self.document, shield['table'], shield['sharesRole'])['members'][0]
+        rows, _, entries = self.bound_list_entries('weapongrp', shared_member)
+        shield_rows = [(ordinal, row) for ordinal, row in enumerate(rows) if row['object_id'] == 18]
+        self.assertEqual([(ordinal, row['tag']) for ordinal, row in shield_rows], [(16, 0)])
+        self.assertEqual(entries[16], ['ItemSound.shield_wood_1', 'ItemSound.shield_wood_2', 'ItemSound.shield_bone_3', 'ItemSound.shield_leather_4'])
 
     def test_the_caster_indexed_entries_hold_names_for_mesh_types_0_to_13_and_slot_14_stays_empty(self):
         layout = interlude_table_layout('skillsoundgrp')[1]

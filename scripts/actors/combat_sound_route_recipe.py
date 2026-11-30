@@ -1,9 +1,10 @@
 import hashlib
 import json
+import math
 from pathlib import Path
 import re
 
-from actors.combat_role_routes import TABLE_SELECTION_KINDS, descriptor_record_field_names
+from actors.combat_role_routes import CONFIG_SETTINGS_FIELD, OPEN_GAPS_FIELD, SHARES_ROLE_FIELD, TABLE_SELECTION_KINDS, descriptor_record_field_names
 from actors.skill_sound_row_join import SKILL_SOUND_MEMBER_NUMERIC_NAMES, SKILL_SOUND_SELECTION_KIND, SKILL_SOUND_STAGE_FIELD
 from native_assets_lib.combat_audio_bundle import CONFIG_TABLE, SELECTION_KINDS
 from native_catalog.tables import interlude_table_layout
@@ -14,21 +15,27 @@ COMBAT_SOUND_ROUTE_RECIPE_KIND = 'combat-sound-routes'
 ENGINE_RELATIVE_PATH = 'system/Engine.dll'
 SHA256_HEX = re.compile(r'[0-9a-f]{64}')
 HEX_ADDRESS = re.compile(r'0x[0-9a-f]+')
+CONFIG_IDENTIFIER = re.compile(r'[A-Za-z_][A-Za-z_0-9]*')
+OPEN_GAP_NAME = re.compile(r'[a-z][a-z0-9]*(?:-[a-z0-9]+)*')
 ROUTE_TEXT_FIELDS = ('selector', 'trigger')
 MEMBER_ORDINAL_FIELDS = {'rowMember', 'datFieldOrdinal', 'ordinalConstant', 'ordinalCountTerms'}
 MEMBER_FIELDS = {'member'} | MEMBER_ORDINAL_FIELDS
+OPEN_GAP_FIELDS = {'name', 'detail'}
 ROUTE_FIELDS = {'table', 'role', 'anchors', 'selector', 'trigger', 'members'}
 OPTIONAL_ROUTE_TEXT_FIELDS = {'memberCountDerivation'}
-OPTIONAL_ROUTE_FIELDS = OPTIONAL_ROUTE_TEXT_FIELDS | {SKILL_SOUND_STAGE_FIELD}
+OPTIONAL_ROUTE_FIELDS = OPTIONAL_ROUTE_TEXT_FIELDS | {SKILL_SOUND_STAGE_FIELD, CONFIG_SETTINGS_FIELD, OPEN_GAPS_FIELD}
 CONFIG_ROUTE_FIELDS = {'table', 'role', 'file', 'sha256', 'section', 'key', 'values', 'anchors', 'selector', 'trigger'}
+CONFIG_SETTINGS_FIELDS = {'file', 'sha256', 'section', 'values', 'nativeDefaults', 'anchors', 'selector', 'trigger'}
+SHARED_FIELD_ROUTE_FIELDS = {'table', 'role', SHARES_ROLE_FIELD, 'anchors', 'selector', 'trigger', CONFIG_SETTINGS_FIELD}
 CONFIRMED_UNRESOLVED_FIELDS = {'table', 'role', 'detail'}
 CASTER_INDEXED_ROUTE_FIELDS = {'table', 'role', 'tableMember', 'address', 'anchors', 'selector', 'trigger', 'meshTypes'}
 MESH_TYPE_FIELDS = {'meshType', 'meshClass', 'ordinalConstant', 'ordinalCountTerms'}
 UNROUTED_FIELD_FIELDS = {'table', 'reason', 'ordinalConstants', 'ordinalCountTerms', 'detail'}
 UNROUTED_FIELD_REASON = re.compile(r'[a-z][a-z-]*:[a-z0-9]+')
 DOCUMENT_FIELDS = {'schemaVersion', 'kind', 'engine', 'verification', 'ordinalNotation', 'routes'}
-OPTIONAL_DOCUMENT_FIELDS = {'ordinalTermDefinitions', 'configRoutes', 'confirmedUnresolved', 'casterIndexedRoutes', 'unroutedFields'}
-TABLE_SECTIONS = ('routes', 'confirmedUnresolved', 'casterIndexedRoutes', 'unroutedFields')
+OPTIONAL_DOCUMENT_FIELDS = {'ordinalTermDefinitions', 'configRoutes', 'sharedFieldRoutes', 'confirmedUnresolved', 'casterIndexedRoutes',
+                            'unroutedFields'}
+TABLE_SECTIONS = ('routes', 'sharedFieldRoutes', 'confirmedUnresolved', 'casterIndexedRoutes', 'unroutedFields')
 
 
 class CombatSoundRouteRecipeError(ValueError):
@@ -58,9 +65,17 @@ def is_text(value):
     return isinstance(value, str) and value != ''
 
 
+def is_config_number(value):
+    return type(value) in (int, float) and math.isfinite(value)
+
+
 def require_anchors(entry, label):
     require(isinstance(entry.get('anchors'), list) and entry['anchors'] and all(is_text(anchor) for anchor in entry['anchors']),
             f'{label} needs a non-empty anchors list')
+
+
+def require_selector_and_trigger(entry, label):
+    require(all(is_text(entry[field]) for field in ROUTE_TEXT_FIELDS), f'{label} needs a selector and a trigger')
 
 
 def require_locked_engine(engine, lock_path):
@@ -71,11 +86,41 @@ def require_locked_engine(engine, lock_path):
             f'engine pin {engine["sha256"]} differs from the {engine["path"].casefold()} entry of the reference client lock')
 
 
+def require_locked_config_file(entry, label, lock_path):
+    require(is_text(entry['file']) and SHA256_HEX.fullmatch(str(entry['sha256'])), f'{label} needs a config file and its SHA-256')
+    record = read_reference_client_lock(lock_path).record(entry['file'])
+    require(record is not None and record['class'] == 'equal' and record['eSha256'] == entry['sha256'],
+            f'{label} pin differs from the {entry["file"]} entry of the reference client lock')
+
+
 def require_table_role(entry, table_kinds, label):
     require(entry['table'] in table_kinds and entry['table'] != CONFIG_TABLE, f'{label} names no supported table')
     require(entry['role'] in SELECTION_KINDS[table_kinds[entry['table']]], f'{label} names no role of its selection kind')
     require_anchors(entry, label)
-    require(all(is_text(entry[field]) for field in ROUTE_TEXT_FIELDS), f'{label} needs a selector and a trigger')
+    require_selector_and_trigger(entry, label)
+
+
+def require_config_settings(settings, owner_label, lock_path):
+    label = f'{owner_label} config settings'
+    require(isinstance(settings, dict) and set(settings) == CONFIG_SETTINGS_FIELDS, f'{label} must hold {sorted(CONFIG_SETTINGS_FIELDS)}')
+    require_locked_config_file(settings, label, lock_path)
+    require(CONFIG_IDENTIFIER.fullmatch(str(settings['section'])), f'{label} needs a config section name')
+    values, defaults = settings['values'], settings['nativeDefaults']
+    require(isinstance(values, dict) and values and all(CONFIG_IDENTIFIER.fullmatch(key) and is_config_number(value) for key, value in values.items()),
+            f'{label} needs numeric values by config key')
+    require(isinstance(defaults, dict) and set(defaults) == set(values) and all(is_config_number(value) for value in defaults.values()),
+            f'{label} needs one numeric native default per value')
+    require_anchors(settings, label)
+    require_selector_and_trigger(settings, label)
+
+
+def require_open_gaps(entry, label):
+    if OPEN_GAPS_FIELD not in entry:
+        return
+    gaps = entry[OPEN_GAPS_FIELD]
+    require(isinstance(gaps, list) and gaps and all(isinstance(gap, dict) and set(gap) == OPEN_GAP_FIELDS and OPEN_GAP_NAME.fullmatch(str(gap['name']))
+                                                    and is_text(gap['detail']) for gap in gaps),
+            f'{label} open gaps need a kebab-case name and a detail each')
 
 
 def require_member_ordinal(ordinal_record, label):
@@ -84,12 +129,15 @@ def require_member_ordinal(ordinal_record, label):
             f'{label} needs an ordinalConstant and an ordinalCountTerms number')
 
 
-def require_route_entry(entry, table_kinds):
+def require_route_entry(entry, table_kinds, lock_path):
     require(isinstance(entry, dict) and ROUTE_FIELDS <= set(entry) <= ROUTE_FIELDS | OPTIONAL_ROUTE_FIELDS,
             f'route entry fields must be {sorted(ROUTE_FIELDS)} with optional {sorted(OPTIONAL_ROUTE_FIELDS)}')
     label = f'route {entry["table"]}/{entry["role"]}'
     require_table_role(entry, table_kinds, label)
     require(all(is_text(entry[field]) for field in OPTIONAL_ROUTE_TEXT_FIELDS if field in entry), f'{label} has an empty member count derivation')
+    require_open_gaps(entry, label)
+    if CONFIG_SETTINGS_FIELD in entry:
+        require_config_settings(entry[CONFIG_SETTINGS_FIELD], label, lock_path)
     staged = SKILL_SOUND_STAGE_FIELD in entry
     require(not staged or (is_count(entry[SKILL_SOUND_STAGE_FIELD]) and entry[SKILL_SOUND_STAGE_FIELD] >= 1),
             f'{label} needs a stage number of at least 1')
@@ -110,15 +158,29 @@ def require_route_entry(entry, table_kinds):
 
 
 def require_config_route_entry(entry, lock_path):
-    require(isinstance(entry, dict) and set(entry) == CONFIG_ROUTE_FIELDS, f'config route fields must be {sorted(CONFIG_ROUTE_FIELDS)}')
+    require(isinstance(entry, dict) and CONFIG_ROUTE_FIELDS <= set(entry) <= CONFIG_ROUTE_FIELDS | {OPEN_GAPS_FIELD},
+            f'config route fields must be {sorted(CONFIG_ROUTE_FIELDS)} with optional {OPEN_GAPS_FIELD}')
     label = f'config route {entry["table"]}/{entry["role"]}'
     require(entry['table'] == CONFIG_TABLE and entry['role'] in SELECTION_KINDS['config'], f'{label} names no config role')
     require(all(is_text(entry[field]) for field in ('file', 'section', 'key', 'selector', 'trigger')), f'{label} needs text fields')
     require(isinstance(entry['values'], dict) and entry['values'], f'{label} needs its values')
     require_anchors(entry, label)
-    record = read_reference_client_lock(lock_path).record(entry['file'])
-    require(record is not None and record['class'] == 'equal' and record['eSha256'] == entry['sha256'],
-            f'{label} pin differs from the {entry["file"]} entry of the reference client lock')
+    require_open_gaps(entry, label)
+    require_locked_config_file(entry, label, lock_path)
+
+
+def require_shared_field_route_entry(entry, route_table_roles, lock_path):
+    require(isinstance(entry, dict) and SHARED_FIELD_ROUTE_FIELDS <= set(entry) <= SHARED_FIELD_ROUTE_FIELDS | {OPEN_GAPS_FIELD},
+            f'shared field route fields must be {sorted(SHARED_FIELD_ROUTE_FIELDS)} with optional {OPEN_GAPS_FIELD}')
+    label = f'shared field route {entry["table"]}/{entry["role"]}'
+    require(entry['table'] in TABLE_SELECTION_KINDS and entry['table'] != CONFIG_TABLE, f'{label} names no supported table')
+    require(is_text(entry['role']) and entry['role'] not in SELECTION_KINDS[TABLE_SELECTION_KINDS[entry['table']]],
+            f'{label} names a builder role, which belongs in a route entry')
+    require((entry['table'], entry[SHARES_ROLE_FIELD]) in route_table_roles, f'{label} shares no route entry of its table')
+    require_anchors(entry, label)
+    require_selector_and_trigger(entry, label)
+    require_open_gaps(entry, label)
+    require_config_settings(entry[CONFIG_SETTINGS_FIELD], label, lock_path)
 
 
 def require_caster_indexed_route_entry(entry, table_kinds):
@@ -157,7 +219,8 @@ def recipe_strings(value):
 def require_no_descriptor_field_name(document):
     tables = sorted({entry['table'] for section in TABLE_SECTIONS for entry in document.get(section, [])})
     field_names = {name for table in tables for name in descriptor_record_field_names(interlude_table_layout(table)[1])}
-    named = sorted(field_names.intersection(recipe_strings(document)))
+    builder_role_names = {role for roles in SELECTION_KINDS.values() for role in roles}
+    named = sorted((field_names - builder_role_names).intersection(recipe_strings(document)))
     require(not named, f'names the descriptor fields {named}; routes are DAT ordinals only')
 
 
@@ -171,8 +234,13 @@ def validate_combat_sound_route_document(document, lock_path=REFERENCE_CLIENT_LO
             'verification needs the SHA-256 of the verified facts')
     claimed = []
     for entry in document['routes']:
-        require_route_entry(entry, TABLE_SELECTION_KINDS)
+        require_route_entry(entry, TABLE_SELECTION_KINDS, lock_path)
         claimed.append((entry['table'], entry['role']))
+    shared = []
+    for entry in document.get('sharedFieldRoutes', []):
+        require_shared_field_route_entry(entry, set(claimed), lock_path)
+        shared.append((entry['table'], entry['role']))
+    require(len(shared) == len(set(shared)), 'lists a shared field table and role more than once')
     for entry in document.get('configRoutes', []):
         require_config_route_entry(entry, lock_path)
         claimed.append((entry['table'], entry['role']))

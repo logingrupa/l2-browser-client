@@ -45,6 +45,7 @@ class SyntheticActorSoundRun(ActorSoundConversionRun):
         self.lane_folder = self.bundle_ledger.lane_folder
         self.combat_audio_builder_sha256 = builder_sha256
         self.route_recipe = read_combat_sound_route_recipe(ROOT)
+        self.config_pins = {}
         self.tables = {'npcgrp': {'identity': NPCGRP_IDENTITY, 'original': b'synthetic npcgrp', 'decoded': {'synthetic': 'npcgrp'},
                                   'rows': SYNTHETIC_NPCGRP_ROWS},
                        'skillsoundgrp': {'identity': SKILLSOUNDGRP_IDENTITY, 'original': b'synthetic skillsoundgrp',
@@ -75,7 +76,7 @@ class ActorSoundBundleResealTests(unittest.TestCase):
     def run_batch(self, builder_sha256, skill_sound_rows=()):
         run = SyntheticActorSoundRun(self.project_root, builder_sha256)
         run.tables['skillsoundgrp']['rows'] = list(skill_sound_rows)
-        outcomes, _ = run_actor_sound_slice(run, ActorSoundBundles(self.project_root, run.store_root, list(skill_sound_rows)), 5,
+        outcomes, _ = run_actor_sound_slice(run, ActorSoundBundles(run, list(skill_sound_rows)), 5,
                                          lambda: self.preflights.append(builder_sha256))
         return run, outcomes
 
@@ -148,7 +149,7 @@ class ActorSoundBundleResealTests(unittest.TestCase):
         write_store_catalog(run.store_root, {**catalog, 'combatAudio': [STALE_SKILL_COMBAT_AUDIO_RECORD]})
         outcome, store_state = run.convert_gap_only_bundle(GapOnlyBundle('skill-sound-row:0', SKILL_SOUND_ROW_NAMES_NO_SOUND_REASON,
                                                                          SKILLSOUNDGRP_IDENTITY, {}))
-        ActorSoundBundles(self.project_root, run.store_root, SILENT_SKILL_SOUND_ROWS).synchronize_store(run, {'skill-sound-row:0': store_state}, {})
+        ActorSoundBundles(run, SILENT_SKILL_SOUND_ROWS).synchronize_store(run, {'skill-sound-row:0': store_state}, {})
         self.assertEqual((outcome['status'], outcome['bundleId']), ('gap', None))
         self.assertEqual(read_store_catalog(run.store_root)[0]['combatAudio'], [])
 

@@ -8,9 +8,9 @@ import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
-from actors.combat_role_routes import (COMBAT_ROLE_ROUTE_PROOF, CombatRouteSourceConflict, bind_combat_role_routes, bound_route_records,
-                                       combat_route_config_manifest, combat_route_table_manifest, descriptor_record_field_names,
-                                       read_combat_role_route_proof)
+from actors.combat_role_routes import (COMBAT_ROLE_ROUTE_PROOF, CONFIG_ROLE_WITHOUT_RECIPE_DETAIL, CombatRouteSourceConflict, bind_combat_role_routes,
+                                       bound_route_records, combat_route_config_manifest, combat_route_table_manifest,
+                                       descriptor_record_field_names, read_combat_role_route_proof)
 from actors.combat_sound_route_recipe import read_combat_sound_route_recipe
 
 DESCRIPTOR_SHA256 = 'd' * 64
@@ -231,15 +231,12 @@ class CombatRoleRouteBindingTests(unittest.TestCase):
         self.assertEqual(armor['unresolved'], {'defense': {'reason': 'combat-role-route-unresolved:armorgrp/defense',
                                                            'detail': 'route proof names no serialization anchor for armorgrp'}})
 
-    def test_a_config_role_binds_only_to_a_decoded_key_the_branch_anchor_names_with_its_section(self):
+    def test_without_a_recipe_config_route_no_config_role_binds_even_when_the_proof_names_its_branch(self):
         config = combat_route_config_manifest('f' * 64, ['CharSound.Random', 'EtcSound.CriticalSound', 'EtcSound.SoulShotSound'])
         result = bind_combat_role_routes(config, synthetic_proof(), NO_RECIPE_ROUTES)
-        self.assertEqual(result['routes']['critical'], {
-            'table': 'alaudio', 'descriptorSha256': 'f' * 64, 'fieldOrdinal': 1, 'fieldName': 'EtcSound.CriticalSound',
-            'routeProof': {'proofPath': COMBAT_ROLE_ROUTE_PROOF['path'], 'proofSha256': COMBAT_ROLE_ROUTE_PROOF['sha256'],
-                           'anchors': ['Action_Attack 0x6']}})
-        undecoded = bind_combat_role_routes(combat_route_config_manifest('f' * 64, ['CharSound.Random']), synthetic_proof(), NO_RECIPE_ROUTES)
-        self.assertEqual(undecoded['unresolved']['critical']['detail'], 'decoded ALAudio.int config holds 0 EtcSound.CriticalSound keys')
+        self.assertEqual(result, {'table': 'alaudio', 'routes': {}, 'unresolved': {
+            role: {'reason': f'combat-role-route-unresolved:alaudio/{role}', 'detail': CONFIG_ROLE_WITHOUT_RECIPE_DETAIL}
+            for role in ('critical', 'soulshot')}})
 
     def test_the_binder_types_no_column_label_and_never_reads_the_hand_recipe(self):
         for name in ('combat_role_routes.py', 'combat_sound_route_recipe.py', 'dat_field_ordinals.py'):
@@ -298,20 +295,68 @@ class RecipeRouteBindingTests(unittest.TestCase):
         self.assertEqual(chargrp['unresolved']['attackItem']['detail'], 'route proof names no serialization anchor for chargrp')
         config = combat_route_config_manifest('f' * 64, ['EtcSound.CriticalSound', 'EtcSound.SoulShotSound'])
         self.assertEqual(bind_combat_role_routes(config, synthetic_proof(), NO_RECIPE_ROUTES)['unresolved']['soulshot']['detail'],
-                         'Action_Attack 0x6 holds 0 branches for role soulshot')
+                         CONFIG_ROLE_WITHOUT_RECIPE_DETAIL)
 
-    def test_soulshot_binds_only_to_the_single_decoded_key_of_the_pinned_alaudio_config(self):
+    def test_soulshot_and_critical_bind_only_to_the_single_decoded_key_of_the_pinned_alaudio_config(self):
         keys = ['EtcSound.CriticalSound', 'EtcSound.SoulShotSound', 'EtcSound.SoulShotSound_Vol']
         recipe = committed_recipe()
         pinned = bind_combat_role_routes(combat_route_config_manifest(ALAUDIO_SHA256, keys), synthetic_proof(), recipe)
         self.assertEqual((pinned['routes']['soulshot']['fieldName'], pinned['routes']['soulshot']['routeProof']['proofSha256']),
                          ('EtcSound.SoulShotSound', recipe['sha256']))
-        self.assertEqual(pinned['routes']['critical']['routeProof']['proofSha256'], COMBAT_ROLE_ROUTE_PROOF['sha256'])
+        self.assertEqual(pinned['routes']['critical'], {
+            'table': 'alaudio', 'descriptorSha256': ALAUDIO_SHA256, 'fieldOrdinal': 0, 'fieldName': 'EtcSound.CriticalSound',
+            'routeProof': {'proofPath': 'recipes/actors/combat-sound-routes.json', 'proofSha256': recipe['sha256'],
+                           'anchors': ['Action_Attack 0x10626bb0', 'AttackShot.Notify 0x106bd0c0', 'OnAttack 0x10497900', 'parser 0x10424e80']}})
+        self.assertEqual([gap['name'] for gap in pinned['routes']['soulshot']['openGaps']], ['cursed-weapon-level-source', 'soulshot-wire-argument-hop'])
+        self.assertEqual(pinned['unresolved'], {})
         other = bind_combat_role_routes(combat_route_config_manifest('f' * 64, keys), synthetic_proof(), recipe)
         self.assertEqual(other['unresolved']['soulshot'], {'reason': 'combat-role-route-unresolved:alaudio/soulshot',
                                                            'detail': f'decoded system/ALAudio.int SHA-256 {"f" * 64} differs from the recipe pin'})
-        missing = bind_combat_role_routes(combat_route_config_manifest(ALAUDIO_SHA256, keys[:1]), synthetic_proof(), recipe)
-        self.assertEqual(missing['unresolved']['soulshot']['detail'], 'decoded system/ALAudio.int config holds 0 EtcSound.SoulShotSound keys')
+        self.assertEqual(other['unresolved']['critical']['reason'], 'combat-role-route-unresolved:alaudio/critical')
+        missing = bind_combat_role_routes(combat_route_config_manifest(ALAUDIO_SHA256, keys[1:]), synthetic_proof(), recipe)
+        self.assertEqual(missing['unresolved']['critical']['detail'], 'decoded system/ALAudio.int config holds 0 EtcSound.CriticalSound keys')
+
+    def test_the_chargrp_damage_route_binds_with_its_char_sound_gate_and_the_other_chargrp_roles_carry_none(self):
+        rows = [character_row([1] * 15)]
+        result = bind_combat_role_routes(shaped_manifest('chargrp', CHARACTER_LAYOUT, rows), None, committed_recipe())
+        self.assertEqual(result['routes']['damage']['configSettings'], {
+            'file': 'system/ALAudio.int', 'sha256': ALAUDIO_SHA256, 'section': 'CharSound', 'values': {'Random': 50, 'Vol': 250.0, 'Radius': 30.0},
+            'nativeDefaults': {'Random': 100, 'Vol': 255.0, 'Radius': 50.0},
+            'anchors': ['APawn::GetDamageSound 0x1061f9a0', 'jg 0x1061fad9', 'l2.bin FConfigCacheIni vtable 0x1095bb64',
+                        'Action_Attack PlaySound 0x10626f53']})
+        self.assertEqual(result['routes']['damage']['routeProof']['anchors'],
+                         ['FL2CharData::Serialize 0x1044c2c0', 'APawn::GetDamageSound 0x1061f9a0', 'Action_Attack 0x10626bb0'])
+        self.assertEqual([role for role in ('attackItem', 'defense') if 'configSettings' in result['routes'][role]], [])
+        self.assertFalse(any('configSettings' in record for record in result['routes']['attackVoice']))
+        self.assertEqual([gap['name'] for gap in result['routes']['damage']['openGaps']], ['radius-attenuation'])
+        self.assertEqual({gap['name'] for record in result['routes']['attackVoice'] for gap in record['openGaps']}, {'riding-weapon-type'})
+        self.assertEqual([role for role in ('attackItem', 'defense') if 'openGaps' in result['routes'][role]], [])
+
+    def test_the_weapongrp_shield_role_shares_the_attack_item_field_with_its_item_sound_settings(self):
+        weapon_rows = [weapon_row(1, 1, 4), weapon_row(2, 3, 1)]
+        recipe = committed_recipe()
+        result = bind_combat_role_routes(shaped_manifest('weapongrp', WEAPON_LAYOUT, weapon_rows), None, recipe)
+        shield = result['sharedFieldRoutes']['shield']
+        self.assertEqual((shield['fieldName'], shield['fieldOrdinal'], shield['sharesRole']),
+                         (result['routes']['attackItem']['fieldName'], result['routes']['attackItem']['fieldOrdinal'], 'attackItem'))
+        self.assertEqual(shield['routeProof'], {'proofPath': 'recipes/actors/combat-sound-routes.json', 'proofSha256': recipe['sha256'],
+                                                'anchors': ['APawn::GetShieldItemSound 0x1061f520', 'User::GetItemClassID', 'Action_Attack 0x10626bb0']})
+        self.assertEqual((shield['configSettings']['section'], shield['configSettings']['values'], shield['configSettings']['nativeDefaults']),
+                         ('ItemSound', {'Vol': 250.0, 'Radius': 40.0}, {'Vol': 255.0, 'Radius': 50.0}))
+        self.assertNotIn('shield', result['routes'])
+        self.assertEqual(result['unresolved'], {})
+        self.assertNotIn('Random', shield['configSettings']['values'])
+        self.assertEqual([gap['name'] for gap in shield['openGaps']], ['shield-defense-fallback'])
+        self.assertNotIn('openGaps', result['routes']['attackItem'])
+
+    def test_a_shield_whose_shared_attack_item_route_is_unbound_stays_unresolved(self):
+        recipe = copy.deepcopy(committed_recipe())
+        attack_item = next(entry for entry in recipe['document']['routes'] if (entry['table'], entry['role']) == ('weapongrp', 'attackItem'))
+        attack_item['members'][0] = {**attack_item['members'][0], 'ordinalConstant': 99}
+        result = bind_combat_role_routes(shaped_manifest('weapongrp', WEAPON_LAYOUT, [weapon_row(1, 1, 4)]), None, recipe)
+        self.assertNotIn('sharedFieldRoutes', result)
+        self.assertEqual(result['unresolved']['shield'], {'reason': 'combat-role-route-unresolved:weapongrp/shield',
+                                                          'detail': 'the shared attackItem route is not bound to one field'})
 
     def test_a_confirmed_unresolved_role_never_binds_even_when_the_proof_would_bind_it(self):
         native = {**SYNTHETIC_NATIVE, 'GetAttackVoiceSound 0x4': 'NPC voice +0x20/+0x24'}

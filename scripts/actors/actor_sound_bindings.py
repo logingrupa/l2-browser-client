@@ -2,10 +2,11 @@ import copy
 import re
 
 from actors.actor_unit_inventory import decoded_string_values
+from actors.combat_role_routes import CONFIG_SETTINGS_FIELD, bound_route_records
 from actors.npc_requests import GAP_STATUS, SOUND_IDENTITY_UNRESOLVED_REASON
 from actors.skill_sound_row_join import ROW_ORDINAL_FIELD, SKILL_SOUND_SELECTION_KIND, skill_sound_member_native_numeric_fields, skill_sound_row_match
 from actors.skill_unit_inventory import SKILL_SOUND_ROW_UNIT_KIND
-from native_assets_lib.combat_audio_bundle import ADMITTED, POLICY, RECIPE_KIND
+from native_assets_lib.combat_audio_bundle import ADMITTED, CONFIG_TABLE, POLICY, RECIPE_KIND
 from native_assets_lib.skill_audio_bundle import NUMERIC_FIELDS as SKILL_SOUND_NUMERIC_FIELDS
 from native_store.gap_rows import QUALIFIED_OBJECT_NAME_PATTERN
 
@@ -24,10 +25,38 @@ NPC_NAMES_NO_SOUND_REASON = 'npc-names-no-sound'
 SKILL_SOUND_TABLE_NAME = 'skillsoundgrp'
 SKILL_SOUND_ROW_NAMES_NO_SOUND_REASON = 'skill-sound-row-names-no-sound'
 ROLE_WORD_BOUNDARY = re.compile(r'(?<=[a-z])(?=[A-Z])')
+CHARACTER_SOUND_KEY_KIND = 'character'
+ATTACK_VOICE_ROLE = 'attackVoice'
+ATTACK_VOICE_KEY_TOKEN = 'attack-voice'
+ATTACK_VOICE_GROUP_FIELD = 'attackVoiceGroup'
 
 
 def actor_sound_bundle_id(bundle_key):
     return ACTOR_SOUND_BUNDLE_ID_PREFIX + bundle_key
+
+
+def character_sound_bundle_key(chargrp_index):
+    return f'{CHARACTER_SOUND_KEY_KIND}:{chargrp_index}'
+
+
+def attack_voice_group_bundle_key(character_bundle_key, group):
+    return f'{character_bundle_key}:{ATTACK_VOICE_KEY_TOKEN}:{group}'
+
+
+def actor_sound_catalog_key(bundle_key):
+    return bundle_key.split(f':{ATTACK_VOICE_KEY_TOKEN}:', 1)[0]
+
+
+def is_attack_voice_group_row(actor_row):
+    return ATTACK_VOICE_GROUP_FIELD in actor_row
+
+
+def actor_row_selected_route_records(actor_row, binding):
+    routes = binding['routes']
+    if is_attack_voice_group_row(actor_row):
+        return [record for record in routes[ATTACK_VOICE_ROLE] if record['member'] == actor_row[ATTACK_VOICE_GROUP_FIELD]]
+    routes_without_attack_voice_groups = {role: route for role, route in routes.items() if not (role == ATTACK_VOICE_ROLE and isinstance(route, list))}
+    return bound_route_records({**binding, 'routes': routes_without_attack_voice_groups})
 
 
 def actor_sound_selection_id(bundle_key, table):
@@ -59,6 +88,13 @@ def member_selection(bundle_key, actor_row, role, record):
     return selection
 
 
+def attack_voice_group_selection(bundle_key, actor_row, record):
+    selection_id = f'{actor_sound_selection_id(actor_sound_catalog_key(bundle_key), actor_row["table"])}-{ATTACK_VOICE_KEY_TOKEN}-group-{record["member"]}'
+    selection = base_actor_sound_selection(selection_id, actor_row, {ATTACK_VOICE_ROLE: record['fieldName']})
+    selection['label'] = f'{actor_row["label"]} {ATTACK_VOICE_ROLE} group {record["member"]}'
+    return selection
+
+
 def caster_indexed_selection(bundle_key, actor_row, role, record):
     selection_id = f'{actor_sound_selection_id(bundle_key, actor_row["table"])}-{selection_role_token(role)}-caster-mesh-type-{record["meshType"]}'
     selection = base_actor_sound_selection(selection_id, actor_row, {role: record['fieldName']})
@@ -70,6 +106,9 @@ def caster_indexed_selection(bundle_key, actor_row, role, record):
 
 def actor_sound_selections(bundle_key, actor_row, binding, decoded_row):
     routes = binding['routes']
+    if is_attack_voice_group_row(actor_row):
+        return [attack_voice_group_selection(bundle_key, actor_row, record) for record in routes[ATTACK_VOICE_ROLE]
+                if record['member'] == actor_row[ATTACK_VOICE_GROUP_FIELD] and field_names_a_sound(decoded_row, record['fieldName'])]
     single_roles = {role: route['fieldName'] for role, route in routes.items() if not isinstance(route, list)}
     selections = []
     if single_roles:
@@ -77,8 +116,8 @@ def actor_sound_selections(bundle_key, actor_row, binding, decoded_row):
         if actor_row['table'] == 'npcgrp':
             selection['nativeNumeric'] = dict(NPC_NATIVE_NUMERIC_FIELDS)
         selections.append(selection)
-    selections += [member_selection(bundle_key, actor_row, role, record) for role, route in routes.items() if isinstance(route, list)
-                   for record in route if field_names_a_sound(decoded_row, record['fieldName'])]
+    selections += [member_selection(bundle_key, actor_row, role, record) for role, route in routes.items()
+                   if isinstance(route, list) and role != ATTACK_VOICE_ROLE for record in route if field_names_a_sound(decoded_row, record['fieldName'])]
     selections += [caster_indexed_selection(bundle_key, actor_row, role, record) for role, records in binding.get('casterIndexedRoutes', {}).items()
                    for record in records if field_names_a_sound(decoded_row, record['fieldName'])]
     return selections
@@ -94,26 +133,51 @@ def skill_sound_row_actor_row(row_ordinal, sound_row, same_identity_rows):
             'skillId': skill_id, 'level': level, ROW_ORDINAL_FIELD: row_ordinal, 'match': skill_sound_row_match(sound_row, same_identity_rows)}
 
 
+def route_records_of_role(route):
+    return route if isinstance(route, list) else [route]
+
+
+def selected_route_config_settings(actor_rows, routes_by_table):
+    return [record[CONFIG_SETTINGS_FIELD] for actor_row in actor_rows
+            for record in actor_row_selected_route_records(actor_row, routes_by_table[actor_row['table']]) if CONFIG_SETTINGS_FIELD in record]
+
+
+def selected_config_sections(selections, routes_by_table):
+    sections = {}
+    for selection in selections:
+        routes = routes_by_table[selection['table']]['routes']
+        for role, field_name in selection['roles'].items():
+            for record in route_records_of_role(routes[role]):
+                if record['fieldName'] == field_name and CONFIG_SETTINGS_FIELD in record:
+                    keys = sections.setdefault(record[CONFIG_SETTINGS_FIELD]['section'], [])
+                    keys += [key for key in record[CONFIG_SETTINGS_FIELD]['values'] if key not in keys]
+    return sections
+
+
 def build_actor_sound_recipe(bundle_key, actor_rows, decoded_rows, routes_by_table, recipe_inputs):
     selections = [selection for actor_row, decoded_row in zip(actor_rows, decoded_rows, strict=True)
                   for selection in actor_sound_selections(bundle_key, actor_row, routes_by_table[actor_row['table']], decoded_row)]
     if not selections:
         return None
     tables = sorted({selection['table'] for selection in selections})
-    return {'schemaVersion': 1, 'kind': RECIPE_KIND, 'description': ACTOR_SOUND_RECIPE_DESCRIPTION, 'bundleKey': bundle_key,
-            'referencePolicy': copy.deepcopy(POLICY), 'corpus': copy.deepcopy(recipe_inputs['corpus']),
-            'tables': {table: copy.deepcopy(recipe_inputs['tables'][table]) for table in tables}, 'selections': selections,
-            'routes': {table: copy.deepcopy(routes_by_table[table]['routes']) for table in tables}}
+    recipe = {'schemaVersion': 1, 'kind': RECIPE_KIND, 'description': ACTOR_SOUND_RECIPE_DESCRIPTION, 'bundleKey': bundle_key,
+              'referencePolicy': copy.deepcopy(POLICY), 'corpus': copy.deepcopy(recipe_inputs['corpus']),
+              'tables': {table: copy.deepcopy(recipe_inputs['tables'][table]) for table in tables}, 'selections': selections,
+              'routes': {table: copy.deepcopy(routes_by_table[table]['routes']) for table in tables}}
+    config_sections = selected_config_sections(selections, routes_by_table)
+    if config_sections:
+        recipe['config'] = {CONFIG_TABLE: {'original': copy.deepcopy(recipe_inputs['config']), 'sections': config_sections}}
+    return recipe
 
 
 def actor_sound_gap_row(bundle_key, reason, source_identity, evidence):
-    return {'key': bundle_key, 'part': AUDIO_PART_NAME, 'step': ACTOR_SOUND_STEP, 'status': GAP_STATUS, 'reason': reason,
+    return {'key': actor_sound_catalog_key(bundle_key), 'part': AUDIO_PART_NAME, 'step': ACTOR_SOUND_STEP, 'status': GAP_STATUS, 'reason': reason,
             'sourceIdentity': source_identity, 'evidence': evidence}
 
 
 def unrouted_field_gap_rows(bundle_key, actor_rows, decoded_rows, routes_by_table, table_identities, evidence):
     return [actor_sound_gap_row(bundle_key, entry['reason'], dict(table_identities[actor_row['table']]), evidence)
-            for actor_row, decoded_row in zip(actor_rows, decoded_rows, strict=True)
+            for actor_row, decoded_row in zip(actor_rows, decoded_rows, strict=True) if not is_attack_voice_group_row(actor_row)
             for entry in routes_by_table[actor_row['table']].get('unroutedFields', [])
             if any(field_names_a_sound(decoded_row, field['fieldName']) for field in entry['fields'])]
 
@@ -145,7 +209,8 @@ def unresolved_reference_entries(manifest, converter_reasons):
 
 def actor_sound_gap_rows(bundle_key, actor_rows, routes_by_table, manifest, table_identities, evidence, converter_reasons):
     rows = [actor_sound_gap_row(bundle_key, entry['reason'], dict(table_identities[actor_row['table']]), evidence)
-            for actor_row in actor_rows for entry in routes_by_table[actor_row['table']]['unresolved'].values()]
+            for actor_row in actor_rows if not is_attack_voice_group_row(actor_row)
+            for entry in routes_by_table[actor_row['table']]['unresolved'].values()]
     rows += [actor_sound_gap_row(bundle_key, entry['reason'], reference_source_identity(table_identities[entry['table']], entry['reference']), evidence)
              for entry in unresolved_reference_entries(manifest, converter_reasons)]
     return rows
