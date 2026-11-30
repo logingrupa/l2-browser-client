@@ -19,6 +19,7 @@ export async function servedGreaterMusverenEntityId(page: Page): Promise<string>
   const sandboxTarget = await page.evaluate(() => window.__nativeSlice!.snapshot().sandboxTarget ?? null);
   if (sandboxTarget?.status !== "spawned") throw new Error(`The sandbox spawned no served Greater Musveren target: ${JSON.stringify(sandboxTarget)}`);
   expect(sandboxTarget.npcId).toBe(sandboxGreaterMusverenNpcId);
+  expect(await page.evaluate(id => window.__nativeSlice!.snapshot().entities.some(entity => entity.id === id), sandboxTarget.entityId)).toBe(true);
   return sandboxTarget.entityId;
 }
 

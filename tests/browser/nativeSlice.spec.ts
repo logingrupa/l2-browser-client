@@ -1,14 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
 import { createHash } from "node:crypto";
-import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { nativeSandboxConfiguration } from "../../src/runtime/nativeSandboxConfiguration";
 import { nativeSandboxPresentation } from "../../src/scene/presentationConfiguration";
-import { localPlayerAndServedTargetEntityCount, sandboxStartRoute } from "./nativeSandboxRoute";
+import { localPlayerAndServedTargetEntityCount, nativeSandboxStaged, sandboxStartRoute } from "./nativeSandboxRoute";
 import { readServedSandboxTargetModel } from "./support/servedSandboxRecords";
 
-const staged = existsSync(resolve("public/l2/catalog.json"));
 const evidence = resolve(process.env.NATIVE_SLICE_EVIDENCE ?? "artifacts/native-parity/browser");
 const read = (page: Page) => page.evaluate(() => {
   if (!window.__nativeSlice) throw new Error("Native slice is not ready.");
@@ -137,7 +135,7 @@ async function ready(page: Page, sandbox: SandboxState) {
 }
 
 test("native packages retain rigs, hold death, move and clean up", async ({ page }) => {
-  test.skip(!staged, "Run pnpm assets:migrate --stage-runtime first.");
+  test.skip(!nativeSandboxStaged, "Run pnpm assets:migrate --stage-runtime first.");
   test.setTimeout(240_000);
   const errors = errorsFor(page);
   const sandbox = await sandboxState();
@@ -250,7 +248,7 @@ test("native packages retain rigs, hold death, move and clean up", async ({ page
 });
 
 test("native actors remain usable on a landscape phone", async ({ browser }) => {
-  test.skip(!staged, "Run pnpm assets:migrate --stage-runtime first.");
+  test.skip(!nativeSandboxStaged, "Run pnpm assets:migrate --stage-runtime first.");
   test.setTimeout(180_000);
   const context = await browser.newContext({ viewport: { width: 932, height: 430 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
   const page = await context.newPage(), errors = errorsFor(page);
@@ -298,7 +296,7 @@ test("missing native catalog entries keep the world concealed and offer a retry"
   await expect(page.getByTestId("entity-count")).toHaveCount(0);
   expect(await page.evaluate(() => window.__nativeSlice === undefined)).toBe(true);
   expect(intercepted).toBeGreaterThan(0);
-  if (staged) {
+  if (nativeSandboxStaged) {
     missing = false;
     await page.getByRole("button", { name: "Reload and retry" }).click();
     await expect(page.locator("#loading")).toHaveCount(0, { timeout: 120_000 });

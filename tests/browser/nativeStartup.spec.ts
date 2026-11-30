@@ -1,21 +1,17 @@
 import { expect, test } from "@playwright/test";
-import { existsSync } from "node:fs";
-import { resolve } from "node:path";
-import { sandboxStartRoute } from "./nativeSandboxRoute";
+import { nativeSandboxStaged, sandboxStartRoute } from "./nativeSandboxRoute";
 import { readServedStartTile } from "./support/servedSandboxRecords";
 
-const staged = existsSync(resolve("public/l2/catalog.json"));
-
-test("a failed hash-addressed start tile terrain resource reports a retryable error instead of waiting forever", async ({ page }) => {
-  test.skip(!staged, "Requires the staged native asset store.");
+test("a failed hash-addressed start tile manifest reports a retryable error instead of waiting forever", async ({ page }) => {
+  test.skip(!nativeSandboxStaged, "Requires the staged native asset store.");
   test.setTimeout(120_000);
-  const failedPath = readServedStartTile().terrainPath;
+  const failedPath = readServedStartTile().manifest;
   let failures = 0;
   const pageErrors: string[] = [];
   page.on("pageerror", error => pageErrors.push(error.message));
   await page.route(url => url.pathname === failedPath, async route => {
     failures++;
-    await route.fulfill({ status: 502, contentType: "text/plain", body: "Intentional startup terrain failure" });
+    await route.fulfill({ status: 502, contentType: "text/plain", body: "Intentional start tile manifest failure" });
   });
   await page.goto(sandboxStartRoute);
   await expect(page.getByRole("alert")).toContainText("Native resource returned HTTP 502", { timeout: 90_000 });

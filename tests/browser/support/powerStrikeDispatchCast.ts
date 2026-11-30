@@ -14,18 +14,15 @@ export async function equipServedHandnessOneWeapon(page: Page): Promise<void> {
 export async function openNativeWorldWithServedWeapon(page: Page): Promise<NativeWorldWithServedWeapon> {
   const pageErrors = await openNativeWorld(page);
   await equipServedHandnessOneWeapon(page);
-  const greaterMusverenEntityId = await servedGreaterMusverenEntityId(page);
-  expect(await page.evaluate(id => window.__nativeSlice!.snapshot().entities.some(entity => entity.id === id), greaterMusverenEntityId)).toBe(true);
-  return { pageErrors, greaterMusverenEntityId };
+  return { pageErrors, greaterMusverenEntityId: await servedGreaterMusverenEntityId(page) };
 }
 
 export function powerStrikeAt(targetId: string) {
   return { type: "cast-skill", skillId: 3, level: 1, targetId } as const;
 }
 
-export async function castPowerStrikeAtGreaterMusveren(page: Page): Promise<void> {
-  const castCommand = powerStrikeAt(await servedGreaterMusverenEntityId(page));
-  await page.evaluate(command => window.__nativeSlice!.dispatch(command), castCommand);
+export async function castPowerStrikeAt(page: Page, targetId: string): Promise<void> {
+  await page.evaluate(command => window.__nativeSlice!.dispatch(command), powerStrikeAt(targetId));
 }
 
 export async function waitForServedWeaponUnderHandAnchor(page: Page, timeout: number): Promise<void> {

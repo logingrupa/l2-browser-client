@@ -6,9 +6,11 @@ import { worldYawToSourceHeading } from "../../src/world/sourceFrame";
 import { desktopViewport, landscapePhone } from "./browserViewports";
 import { comboboxRowByIdentifier } from "./support/devSheetComboboxDriver";
 import {
-  castPowerStrikeAtGreaterMusveren, equipServedHandnessOneWeapon, initActorObject, openNativeWorldWithServedWeapon, shotActorObject,
+  castPowerStrikeAt, equipServedHandnessOneWeapon, initActorObject, openNativeWorldWithServedWeapon, shotActorObject,
 } from "./support/powerStrikeDispatchCast";
-import { openSandboxTab, sandboxCastNoteTimeout, sandboxWorldReadyTimeout, withContext } from "./support/sandboxCastPicker";
+import {
+  openSandboxTab, sandboxCastNoteTimeout, sandboxWorldReadyTimeout, servedGreaterMusverenEntityId, withContext,
+} from "./support/sandboxCastPicker";
 
 const evidenceDirectory = resolve("artifacts/skill-evidence");
 const verifiedShotTimeSeconds = 1.08;
@@ -143,7 +145,7 @@ test.describe("Power Strike dispatch effects in the sandbox from the shared nati
         const { pageErrors, greaterMusverenEntityId } = await openNativeWorldWithServedWeapon(page);
         const orientationBeforeCastRadians = await casterOrientationRadians(page);
         await recordCasterLocationOnInitSpawnFrame(page, initActorObject);
-        await castPowerStrikeAtGreaterMusveren(page);
+        await castPowerStrikeAt(page, greaterMusverenEntityId);
         const casterLocationAtInitSpawn = await casterLocationOnInitSpawnFrame(page);
         const moment = await shotMomentOfLatestCast(page, shotActorObject, greaterMusverenEntityId);
         await page.screenshot({ path: resolve(evidenceDirectory, `sandbox-cast-3-1-facing-${viewportName}.png`) });
@@ -176,7 +178,7 @@ test.describe("Power Strike dispatch effects in the sandbox from the shared nati
           preparedActorPlaybacks: [shotActorObject, initActorObject].sort(), bundlePreloadFailures: [], playbackPreparationFailures: [],
           preloadTriggerGaps: [sandboxPickerPreloadTriggerGap] });
         await page.screenshot({ path: resolve(evidenceDirectory, "sandbox-cast-3-1-preloaded-1440x900.png") });
-        await castPowerStrikeAtGreaterMusveren(page);
+        await castPowerStrikeAt(page, await servedGreaterMusverenEntityId(page));
         await expect.poll(() => playbackLoadsOfLatestCast(page), { timeout: sandboxCastNoteTimeout })
           .toEqual([[initActorObject, "prepared"], [shotActorObject, "prepared"]]);
         expect(pageErrors).toEqual([]);

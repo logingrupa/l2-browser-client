@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { mkdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { desktopViewport, landscapePhone } from "./browserViewports";
-import { castPowerStrikeAtGreaterMusveren, equipServedHandnessOneWeapon } from "./support/powerStrikeDispatchCast";
+import { castPowerStrikeAt, equipServedHandnessOneWeapon } from "./support/powerStrikeDispatchCast";
 import {
   castFromPicker, openSandboxTab, sandboxCastNoteTimeout, sandboxWorldReadyTimeout, servedGreaterMusverenEntityId, withContext,
 } from "./support/sandboxCastPicker";
@@ -100,7 +100,7 @@ test.describe("Power Strike cast in the sandbox from the shared native store", (
           : await soundOfLatestCast(page, { cast: 1, skill: "3:1", status: "gap", row: null, firedStages: [] });
         if (!skillSoundRowsJoined) expect(bareHandedSound.gaps).toEqual(["skill-sound-row-join-unstaged"]);
         await equipServedHandnessOneWeapon(page);
-        await castPowerStrikeAtGreaterMusveren(page);
+        await castPowerStrikeAt(page, await servedGreaterMusverenEntityId(page));
         const weaponSound = skillSoundRowsJoined
           ? await soundOfLatestCast(page, { cast: 2, status: "ready", row: servedPowerStrikeSoundRow, firedStages: [1, 2] })
           : await soundOfLatestCast(page, { cast: 2, status: "gap", row: null, firedStages: [] });
@@ -121,9 +121,7 @@ test.describe("Power Strike cast in the sandbox from the shared native store", (
         expect(bareHanded.selection).toEqual(bareHandedSkillAnimationGap);
         expect(bareHanded.activeClip).not.toBe(servedOneHandedSkillClip);
         await equipServedHandnessOneWeapon(page);
-        const greaterMusverenEntityId = await servedGreaterMusverenEntityId(page);
-        expect(await page.evaluate(id => window.__nativeSlice!.snapshot().entities.some(entity => entity.id === id), greaterMusverenEntityId)).toBe(true);
-        await castPowerStrikeAtGreaterMusveren(page);
+        await castPowerStrikeAt(page, await servedGreaterMusverenEntityId(page));
         expect(await settledSkillAnimationOfCast(page, 2)).toEqual({ selection: oneHandedSkillAnimationSelection, activeClip: servedOneHandedSkillClip });
         await page.screenshot({ path: resolve(evidenceDirectory, `sandbox-cast-3-1-clip-${viewportName}.png`) });
         const stageTwo = await stageTwoOfLatestCast(page);

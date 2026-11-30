@@ -1,11 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
 import { createHash } from "node:crypto";
-import { existsSync } from "node:fs";
-import { resolve } from "node:path";
-import { localPlayerAndServedTargetEntityCount, sandboxStartRoute } from "./nativeSandboxRoute";
+import { localPlayerAndServedTargetEntityCount, nativeSandboxStaged, sandboxStartRoute } from "./nativeSandboxRoute";
 import { readServedBytes, readServedStartTile } from "./support/servedSandboxRecords";
-
-const stagedNativeCatalogPath = resolve("public/l2/catalog.json");
+import {
+  framedSourceFlamePlacementId, sourceFlameMesh, sourceSectionFlameBindingCount, sourceSectionFlamePlacementCount,
+} from "./support/sourceSectionFlameScope";
 
 interface WebGPUProbe {
   contexts: string[]; deviceRequests: number; devices: number; submissions: number; errors: string[];
@@ -92,7 +91,7 @@ test.afterEach(async ({ page }, testInfo) => {
 });
 
 test("WebGPU device loss after entry reports failure without reviving a disposed world", async ({ page }) => {
-  test.skip(!existsSync(stagedNativeCatalogPath), "Requires the locally staged native catalog.");
+  test.skip(!nativeSandboxStaged, "Requires the locally staged native catalog.");
   test.setTimeout(240_000);
   const errors: string[] = [];
   page.on("pageerror", error => errors.push(error.message));
@@ -111,12 +110,11 @@ test("WebGPU device loss after entry reports failure without reviving a disposed
 });
 
 test("renders native terrain, actors and flame shaders on WebGPU in the source world", async ({ page }) => {
-  test.skip(!existsSync(stagedNativeCatalogPath), "Requires the locally staged native catalog.");
+  test.skip(!nativeSandboxStaged, "Requires the locally staged native catalog.");
   test.setTimeout(240_000);
   const startTile = readServedStartTile();
   expect(createHash("sha256").update(readServedBytes(startTile.manifest)).digest("hex")).toBe(startTile.manifestSha256);
-  const flamePlacements = startTile.placements.filter(placement => placement.sourceMesh === "FX_E_S.Flameset.Default_Flame01");
-  expect(flamePlacements.length).toBeGreaterThan(0);
+  expect(startTile.placements.find(placement => placement.id === framedSourceFlamePlacementId)?.sourceMesh).toBe(sourceFlameMesh);
   const errors: string[] = [];
   page.on("pageerror", error => errors.push(error.message));
   page.on("console", message => { if (message.type() === "error") errors.push(message.text()); });
@@ -144,9 +142,10 @@ test("renders native terrain, actors and flame shaders on WebGPU in the source w
   expect(initial.materialOverride?.failure).toBeNull();
   expect(initial.flameFailure).toBeNull();
   expect(initial.nativeFlames).toMatchObject({ status: "ready", failure: null, disposed: false,
-    placementCounts: { declared: flamePlacements.length, eligible: flamePlacements.length, active: flamePlacements.length, skipped: 0, released: 0 },
-    materials: { disposed: false, errors: [], bindingCounts: { requested: flamePlacements.length * 2,
-      active: flamePlacements.length * 2, skipped: 0, released: 0 } } });
+    placementCounts: { declared: sourceSectionFlamePlacementCount, eligible: sourceSectionFlamePlacementCount, active: sourceSectionFlamePlacementCount,
+      skipped: 0, released: 0 },
+    materials: { disposed: false, errors: [], bindingCounts: { requested: sourceSectionFlameBindingCount,
+      active: sourceSectionFlameBindingCount, skipped: 0, released: 0 } } });
   assertWebGPU(await graphicsSnapshot(page));
 
   const submissions = await page.evaluate(placementId => {
@@ -156,7 +155,7 @@ test("renders native terrain, actors and flame shaders on WebGPU in the source w
     runtime.setFlameReplay({ textureSeconds: .21, fadeSeconds: .8 });
     runtime.frameFlame(placementId);
     return window.__webgpuProbe!.submissions;
-  }, flamePlacements[0]!.id);
+  }, framedSourceFlamePlacementId);
   await expect.poll(() => page.evaluate(() => window.__webgpuProbe!.submissions), { timeout: 30_000 }).toBeGreaterThan(submissions + 2);
   const final = await page.evaluate(() => window.__nativeSlice!.snapshot());
   expect(final.flameFailure).toBeNull();
