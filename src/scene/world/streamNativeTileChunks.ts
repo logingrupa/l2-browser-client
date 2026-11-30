@@ -2,7 +2,7 @@ import type { Observer } from "@babylonjs/core/Misc/observable";
 import type { Scene } from "@babylonjs/core/scene";
 import { seamlessTileIdOf } from "../../shared/seamlessMapIndex";
 import { sourceDistanceToWorld, writeWorldPositionAsSource, type MutableSourcePosition } from "../../world/sourceFrame";
-import { nativeMeshBounds, type NativeSection, type NativeWorldSceneInspection } from "./loadNativeSection";
+import { nativeMeshBounds, type NativeSection, type NativeWorldSceneInspection } from "./nativeWorldGeometry";
 import type { NativeTileSectionView } from "./loadNativeTileChunks";
 import { createTileModelTemplates, loadResidencyChunk, type LoadedTileResidencyChunk, type TileModelTemplates } from "./loadResidencyChunk";
 import type { CollisionCellContext } from "./movement/collisionCellContext";

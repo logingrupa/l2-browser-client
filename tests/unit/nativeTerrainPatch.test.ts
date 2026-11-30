@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Scene } from "@babylonjs/core/scene";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
-import { parseNativeTerrainPatches, terrainMaterialBindingKey, validateAuthoredTerrainPatches, validateSourceTerrainPatch, type NativeTerrainPatch } from "../../src/scene/world/nativeTerrainPatch";
+import { parseNativeTerrainPatches, validateAuthoredTerrainPatches, type NativeTerrainPatch } from "../../src/scene/world/nativeTerrainPatch";
 
 const scenes: Scene[] = [];
 afterEach(() => { for (const scene of scenes.splice(0)) { const engine = scene.getEngine(); scene.dispose(); engine.dispose(); } });
@@ -34,14 +34,6 @@ function fixture() {
 }
 
 describe("bounded adjacent terrain relationships", () => {
-  it("shares only identical consumed layer bindings without rewriting separate provenance", () => {
-    const original = [{ index: 0, texture: "source.diffuse", alphaMap: "source.mask", worldToTextureRowMajor: [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]], provenance: "original section" }];
-    const adjacent = structuredClone(original); adjacent[0]!.provenance = "additional qualified coordinates";
-    expect(terrainMaterialBindingKey(adjacent)).toBe(terrainMaterialBindingKey(original));
-    expect(adjacent[0]!.provenance).toBe("additional qualified coordinates");
-    adjacent[0]!.worldToTextureRowMajor[3]![0] = 1;
-    expect(terrainMaterialBindingKey(adjacent)).not.toBe(terrainMaterialBindingKey(original));
-  });
   it("keeps historical manifests valid and rejects wider, duplicate or escaping patch resources", () => {
     expect(parseNativeTerrainPatches(undefined)).toEqual([]);
     const patch = descriptor(); expect(parseNativeTerrainPatches([patch])).toEqual([patch]);
@@ -49,28 +41,6 @@ describe("bounded adjacent terrain relationships", () => {
     expect(() => parseNativeTerrainPatches([{ ...patch, gridBounds: [112, 240, 129, 255] }])).toThrow(/identity/);
     expect(() => parseNativeTerrainPatches([{ ...patch, model: { ...patch.model, file: "../terrain247.glb" } }])).toThrow(/resource/);
     expect(() => parseNativeTerrainPatches([{ ...patch, sourceMapSha256: "c".repeat(64) }])).toThrow(/source/);
-  });
-  it("accepts supplied mask values without changing either UV channel", () => {
-    const { mesh, patch } = fixture();
-    const uv = [...mesh.getVerticesData("uv")!], uv2 = [...mesh.getVerticesData("uv2")!];
-    expect(validateSourceTerrainPatch([mesh], patch)).toBe(mesh);
-    expect([...mesh.getVerticesData("uv")!]).toEqual(uv); expect([...mesh.getVerticesData("uv2")!]).toEqual(uv2);
-    expect(uv[37]).toBe(0.943115234375); expect(uv[543]).toBe(0.994384765625);
-  });
-  it("rejects ordinary or twice-corrected values rather than repairing at runtime", () => {
-    const { mesh, patch } = fixture(), uv = [...mesh.getVerticesData("uv")!];
-    uv[37] = 0.943359375; mesh.setVerticesData("uv", uv);
-    expect(() => validateSourceTerrainPatch([mesh], patch)).toThrow(/mask coordinates/);
-    uv[37] = 0.94287109375; mesh.setVerticesData("uv", uv);
-    expect(() => validateSourceTerrainPatch([mesh], patch)).toThrow(/mask coordinates/);
-  });
-  it("refuses unqualified candidates, absent UV2 and rebased source geometry", () => {
-    const { mesh, patch } = fixture(); mesh.metadata.gltf.extras.offlineTerrainComparison = {};
-    expect(() => validateSourceTerrainPatch([mesh], patch)).toThrow(/evidence/);
-    delete mesh.metadata.gltf.extras.offlineTerrainComparison;
-    mesh.position.x = 1; expect(() => validateSourceTerrainPatch([mesh], patch)).toThrow(/absolute/);
-    mesh.position.x = 0; mesh.removeVerticesData("uv2");
-    expect(() => validateSourceTerrainPatch([mesh], patch)).toThrow(/channels/);
   });
   it("checks saved patch membership while preserving author geometry, transform and material edits", () => {
     const { mesh, patch } = fixture();

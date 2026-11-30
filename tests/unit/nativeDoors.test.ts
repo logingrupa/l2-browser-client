@@ -7,7 +7,7 @@ import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { NativeMover } from "../../src/scene/world/nativeMovers";
-import { parseNativeMoverManifest, nativeMoverMapSha256, type NativeMoverRecord } from "../../src/scene/world/nativeMoverManifest";
+import type { NativeMoverRecord } from "../../src/scene/world/nativeMoverManifest";
 import { createNativeDoorInteractions } from "../../src/scene/world/nativeDoorInteractions";
 import { NativeSliceAdapter } from "../../src/world/NativeSliceAdapter";
 import type { WorldNavigation } from "../../src/world/WorldNavigation";
@@ -24,13 +24,6 @@ const matrix = (x = 0, y = 0, angle = 0) => Array.from(Matrix.Compose(Vector3.On
 function record(id = 194, x = 0): NativeMoverRecord {
   return { id: `interlude:20_20.Mover${id}`, modelId: "interlude:l2fortress_02_s.Fort02_indoor", serverObject: { id, realId: 20200000 + id, type: 1 },
     closedMatrix: matrix(x), openMatrix: matrix(x, 0, Math.PI / 2), moveTimeSeconds: 1, initialKey: 0, initiallyClosed: true };
-}
-function manifest() {
-  const archive = "a".repeat(64);
-  return { schemaVersion: 1, kind: "native-map-movers", sourceMap: { packageSha256: nativeMoverMapSha256 },
-    models: [{ id: "interlude:l2fortress_02_s.Fort02_indoor", sourceObject: "l2fortress_02_s.Fort02_indoor",
-      model: { file: `models/${archive}/model.glb`, sha256: "b".repeat(64), bytes: 100 },
-      archive: { file: `models/${archive}/asset.l2asset`, sha256: archive, bytes: 200 } }], movers: [record(), record(195, 4)] };
 }
 function fixture(origin: WorldPosition = { x: .75, y: 0, z: -1.5 }) {
   const engine = new NullEngine(), scene = new Scene(engine); scene.useRightHandedSystem = true;
@@ -61,24 +54,6 @@ function fixture(origin: WorldPosition = { x: .75, y: 0, z: -1.5 }) {
   return { scene, material, targets, adapter, dispatch, doors, status, block: () => { blocked = true; },
     frame(seconds = .1) { if (!adapter.isPaused) presenter.advance(seconds); doors.update(seconds); } };
 }
-
-describe("native mover source contract", () => {
-  it("keeps independent source IDs and rigid endpoint transforms", () => {
-    const input = manifest(), parsed = parseNativeMoverManifest(input);
-    expect(parsed).toBe(input); expect(parsed.movers.map(m => m.id)).toEqual([record().id, record(195).id]);
-  });
-  it.each(["source", "duplicate", "path", "server", "reflection", "scale", "timing"])("rejects invalid %s data", reason => {
-    const input = manifest();
-    if (reason === "source") input.sourceMap.packageSha256 = "0".repeat(64);
-    if (reason === "duplicate") input.movers[1]!.id = input.movers[0]!.id;
-    if (reason === "path") input.models[0]!.model.file = "../model.glb";
-    if (reason === "server") input.movers[1]!.serverObject.realId = input.movers[0]!.serverObject.realId;
-    if (reason === "reflection") input.movers[0]!.openMatrix[0] = -1;
-    if (reason === "scale") input.movers[0]!.closedMatrix[0] = 2;
-    if (reason === "timing") input.movers[0]!.moveTimeSeconds = 0;
-    expect(() => parseNativeMoverManifest(input)).toThrow(/mover/i);
-  });
-});
 
 describe("independent doors and proximity interaction", () => {
   it("highlights only the hovered leaf without changing shared materials and restores prior overlays", () => {

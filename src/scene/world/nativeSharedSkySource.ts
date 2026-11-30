@@ -1,7 +1,7 @@
 import { fetchVerifiedNativeResource } from "../../assets/native/fetchVerifiedNativeResource";
 import { readSkyCatalogRecord } from "../../assets/native/nativeCatalogRecords";
 import { readNativeCatalogUnlessNotStaged } from "../../assets/native/readNativeCatalog";
-import { decodeNativeJsonResource } from "./loadNativeSection";
+import { decodeNativeJsonResource } from "./nativeWorldGeometry";
 import { isPlainRecord, nativeTileSha256Pattern } from "./nativeManifestRecordGuards";
 
 export interface NativeSkyBundleFile {

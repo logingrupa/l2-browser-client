@@ -1,5 +1,5 @@
 import { fetchVerifiedNativeResource } from "../../assets/native/fetchVerifiedNativeResource";
-import { decodeNativeJsonResource } from "./loadNativeSection";
+import { decodeNativeJsonResource } from "./nativeWorldGeometry";
 
 export interface NativeTypedPayloadFiles {
   readonly assetJson: unknown;

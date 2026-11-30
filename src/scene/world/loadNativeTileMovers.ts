@@ -2,11 +2,17 @@ import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import type { AssetContainer } from "@babylonjs/core/assetContainer";
 import type { Scene } from "@babylonjs/core/scene";
 import { fetchVerifiedNativeResource } from "../../assets/native/fetchVerifiedNativeResource";
-import { decodeNativeJsonResource, loadNativeGlbContainer } from "./loadNativeSection";
-import type { NativeMovers } from "./loadNativeMovers";
+import { decodeNativeJsonResource, loadNativeGlbContainer } from "./nativeWorldGeometry";
 import { parseNativeTileMoverManifest, type NativeTileMoverManifest } from "./nativeMoverManifest";
 import { createNativeMoverTargets, type NativeMoverTargets } from "./nativeMoverTargets";
+import type { NativeMover } from "./nativeMovers";
 import type { NativeTileResource } from "./nativeTileManifest";
+
+export interface NativeMovers {
+  readonly targets: readonly NativeMover[];
+  readonly manifestSha256: string;
+  dispose(): void;
+}
 
 export interface NativeTileMovers extends NativeMovers {
   readonly manifest: NativeTileMoverManifest;

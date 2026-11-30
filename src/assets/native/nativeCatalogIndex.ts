@@ -23,12 +23,11 @@ export interface NativeItemModelRecordIdentity {
   readonly itemId: number; readonly bodyPart: number; readonly unitKind: NativeItemModelUnitKind; readonly raceColumnOrdinal: number | null;
 }
 export interface NativeSkillCatalogRecord { readonly skillId: number; readonly level: number; readonly effectComponentId: string }
-export interface NativeTileCatalogRecord { readonly tile: string; readonly sectionId: string }
 export interface NativeCharacterCatalogRecord { readonly chargrpIndex: number; readonly playerProfileId: string; readonly catalogId: string }
 export interface NativeSkillSoundRowJoin { readonly skillId: number; readonly level: number; readonly stageByRole: Readonly<Record<string, number>> }
 export interface NativeActorSoundsCatalogRecord { readonly entityCatalogKey: string; readonly skillSoundRow?: NativeSkillSoundRowJoin }
 export type NativeCatalogRecord =
-  | NativeNpcCatalogRecord | NativeItemCatalogRecord | NativeSkillCatalogRecord | NativeTileCatalogRecord | NativeTileManifestCatalogRecord
+  | NativeNpcCatalogRecord | NativeItemCatalogRecord | NativeSkillCatalogRecord | NativeTileManifestCatalogRecord
   | NativeTableCatalogRecord | NativeWindowCatalogRecord | NativeCharacterCatalogRecord | NativeActorSoundsCatalogRecord;
 
 export type NativeCatalogLookup =
@@ -41,7 +40,6 @@ export interface NativeCatalogIndex {
   keys(prefix: string): readonly string[];
 }
 
-const sectionTilePattern = /^map-(\d{2})-(\d{2})-section$/;
 const itemModelRecordIdPattern = /^interlude:item:(0|[1-9]\d{0,8}):body-part:(0|[1-9]\d{0,8}):(weapon|armor)(?::(0|[1-9]\d{0,8}))?$/;
 const windowsNotConvertedReason = "interface windows are not converted yet (UI-01)";
 export const notInCatalogReason = "not in catalog";
@@ -214,21 +212,6 @@ function actorSoundsLookups(combatAudio: readonly unknown[]): NativeCatalogLooku
     .map(record => convertedLookup(record.id, { entityCatalogKey: record.id.slice(generatedActorSoundBundlePrefix.length), ...readSkillSoundRowJoin(record) }));
 }
 
-function legacySectionTileLookups(sections: readonly unknown[]): NativeCatalogLookup[] {
-  const sectionIds = new Set<string>();
-  const lookups: NativeCatalogLookup[] = [];
-  for (const value of sections) {
-    const section = catalogRecordIdentity(value, "section");
-    if (sectionIds.has(section.id)) throw duplicateEntries(section.id);
-    sectionIds.add(section.id);
-    const match = sectionTilePattern.exec(section.id);
-    if (!match) continue;
-    const tile = `${match[1]}_${match[2]}`;
-    lookups.push(convertedLookup(tileCatalogKey(tile), { tile, sectionId: section.id }));
-  }
-  return lookups;
-}
-
 export function unavailableNativeCatalogIndex(failure: string): NativeCatalogIndex {
   const reason = `catalog index unavailable: ${failure}`;
   return { lookup: key => ({ status: "not-in-catalog", key, reason }), keys: () => [] };
@@ -263,7 +246,6 @@ export async function buildNativeCatalogIndex(catalog: NativeCatalog, signal: Ab
     const record = readTileCatalogRecord(value);
     addEntry(convertedLookup(tileCatalogKey(record.tile), record));
   }
-  for (const lookup of legacySectionTileLookups(catalog.sections)) if (!entries.has(lookup.key)) addEntry(lookup);
 
   for (const row of (await readNativeCoverageUnlessAbsent(signal, catalog.servedCatalogSha256, catalog.laneCatalogSha256))?.rows ?? []) {
     if (row.status === "pass") continue;

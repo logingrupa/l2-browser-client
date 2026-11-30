@@ -1,0 +1,16 @@
+import { describe, expect, it } from "vitest";
+import {
+  decoGrassSourceGap, describeSandboxWorldSourceGap, footstepNotifiesSourceGap, footstepSourceGaps, sandboxWorldSourceGaps, sectionFlamesSourceGap, stepSoundsSourceGap,
+} from "../../src/runtime/sandboxWorldSourceGaps";
+
+describe("sandbox world source gaps", () => {
+  it("names footsteps, stepsounds and deco grass always and section flames only when the loaded section lists no flame placements", () => {
+    expect(footstepSourceGaps).toEqual([footstepNotifiesSourceGap, stepSoundsSourceGap, decoGrassSourceGap]);
+    expect(sandboxWorldSourceGaps(true)).toEqual([...footstepSourceGaps, sectionFlamesSourceGap]);
+    expect(sandboxWorldSourceGaps(false)).toEqual(footstepSourceGaps);
+  });
+
+  it("describes a gap as its name followed by its reason", () => {
+    expect(describeSandboxWorldSourceGap(decoGrassSourceGap)).toBe(`deco-grass-no-tile-scoped-source: ${decoGrassSourceGap.reason}`);
+  });
+});

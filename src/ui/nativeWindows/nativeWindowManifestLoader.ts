@@ -2,7 +2,7 @@ import { readTileCatalogRecord, readWindowCatalogRecord } from "../../assets/nat
 import { windowCatalogKey } from "../../assets/native/nativeCatalogIndex";
 import { readNativeCatalog, type NativeCatalog } from "../../assets/native/readNativeCatalog";
 import { readAssetPackage } from "../../assets/package/readAssetPackage";
-import { decodeNativeJsonResource } from "../../scene/world/loadNativeSection";
+import { decodeNativeJsonResource } from "../../scene/world/nativeWorldGeometry";
 import { loadNativeTileMinimap, type NativeTileMinimap, type NativeTileMinimapRoutePin, type NativeTileMinimapZoneKeyTexture } from "../../scene/world/minimapJoin";
 import { readNativeTileManifest } from "../../scene/world/nativeTileManifest";
 import { fetchVerifiedNativeResource } from "../../assets/native/fetchVerifiedNativeResource";

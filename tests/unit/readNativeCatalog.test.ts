@@ -16,16 +16,23 @@ function catalogAttestingLaneCatalog(laneCatalogSha256: string) {
 
 describe("native catalog reader", () => {
   it("issues one fetch for two reads on the same signal and fills absent slices with empty arrays", async () => {
-    const fetchResource = catalogFetch(() => Response.json({ schemaVersion: 1, models: [{ id: "musveren:0" }], sections: [{ id: "map-20-20-section" }] }));
+    const fetchResource = catalogFetch(() => Response.json({ schemaVersion: 1, models: [{ id: "musveren:0" }], tiles: [{ tile: "20_20" }] }));
     const signal = new AbortController().signal;
     const [first, second] = await Promise.all([readNativeCatalog(signal, fetchResource), readNativeCatalog(signal, fetchResource)]);
     expect(first).toBe(second);
     expect(fetchResource).toHaveBeenCalledTimes(1);
     expect(fetchResource.mock.calls[0]![0]).toBe("/l2/catalog.json");
-    expect(first.sections).toEqual([{ id: "map-20-20-section" }]);
+    expect(first.tiles).toEqual([{ tile: "20_20" }]);
     expect(first.effectComponents).toEqual([]);
     await readNativeCatalog(new AbortController().signal, fetchResource);
     expect(fetchResource).toHaveBeenCalledTimes(2);
+  });
+
+  it("reads no retired section, mover or animation-audio slice from a catalog that still carries one", async () => {
+    const fetchResource = catalogFetch(() => Response.json({ schemaVersion: 1, models: [],
+      sections: [{ id: "map-20-20-section" }], movers: [{ id: "map-20-20-movers" }], animationAudio: [{ id: "native-footsteps" }] }));
+    const catalog = await readNativeCatalog(new AbortController().signal, fetchResource);
+    for (const retiredSlice of ["sections", "movers", "animationAudio"]) expect(catalog).not.toHaveProperty(retiredSlice);
   });
 
   it.each([
@@ -46,7 +53,7 @@ describe("native catalog reader", () => {
   it.each([
     ["schemaVersion 2", { schemaVersion: 2, models: [] }],
     ["missing models", { schemaVersion: 1 }],
-    ["a non-array sections slice", { schemaVersion: 1, models: [], sections: {} }],
+    ["a non-array npcProfiles slice", { schemaVersion: 1, models: [], npcProfiles: {} }],
     ["an array body", [{ schemaVersion: 1, models: [] }]],
     ["a non-array tiles slice", { schemaVersion: 1, models: [], tiles: {} }],
     ["a non-array tables slice", { schemaVersion: 1, models: [], tables: "npcgrp" }],

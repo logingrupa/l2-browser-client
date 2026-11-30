@@ -1,6 +1,6 @@
 import type { Scene } from "@babylonjs/core/scene";
 import type { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
-import type { NativeSection } from "../scene/world/loadNativeSection";
+import type { NativeSection } from "../scene/world/nativeWorldGeometry";
 import { loadNativeTileChunks } from "../scene/world/loadNativeTileChunks";
 import { selectedNativeTileIdentity } from "../scene/world/selectedNativeTile";
 import type { WorldMovementOptions } from "./worldMovementWiring";

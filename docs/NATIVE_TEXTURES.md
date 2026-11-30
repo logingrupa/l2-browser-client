@@ -23,5 +23,5 @@ What a texture archive keeps and what the runtime uses. Native mips, palettes an
 
 ## Pointers
 
-- `src/scene/world/nativeTerrainPreview.ts`, `src/scene/world/nativeFlameMaterials.ts`.
+- `src/scene/world/lighting/bindTerrainLayerMaterials.ts`, `src/scene/world/nativeFlameMaterials.ts`.
 - [NATIVE_MIGRATION.md](NATIVE_MIGRATION.md), [RENDERING.md](RENDERING.md), [NATIVE_FLAMES.md](NATIVE_FLAMES.md).

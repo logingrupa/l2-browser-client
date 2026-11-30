@@ -20,5 +20,5 @@ Original Interlude audio: conversion, per-bundle binding and browser playback. S
 
 ## Pointers
 
-- Code `src/audio/`. Census `pnpm exec node scripts/audit-native-audio-coverage.mjs`. Gate [native-audio.acceptance.json](../recipes/native-audio.acceptance.json).
+- Code `src/audio/`. The 2026-11-06 census script read the retired catalog section and is gone (git history). Gate [native-audio.acceptance.json](../recipes/native-audio.acceptance.json).
 - Related: [NATIVE_POWER_STRIKE.md](NATIVE_POWER_STRIKE.md), [research index](research/INDEX.md).

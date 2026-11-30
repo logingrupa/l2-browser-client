@@ -2,13 +2,11 @@ import {
   FOOTSTEP_RANDOM_SEED, FOOTSTEP_SURFACES, FOOTSTEP_SURFACE_LABELS, surfaceVariationCount,
   type FootstepEvidenceStatus, type FootstepSurfaceId, type FootstepVariation,
 } from "./footstepSurfaces";
-import { DECO_GRASS_APPROXIMATION_LABEL } from "../assets/native/loadNativeStepDecoGrass";
+import { DECO_GRASS_APPROXIMATION_LABEL } from "./footstepDecoGrassField";
 import {
   NATIVE_FOOTSTEP_MODE_LABELS, NATIVE_FOOTSTEP_NOTIFY, type NativeFootstepDispatch, type NativeFootstepMode, type NativeFootstepPreview,
 } from "./nativeFootstepPreview";
 
-/** Structurally identical to the dev sheet's VariableInfo (hover-card rows).
- * `status`, `values` and `source` are getters, so cached rows stay live. */
 export interface NativeFootstepControlRow {
   readonly name: string;
   readonly value: () => string;
@@ -19,19 +17,12 @@ export interface NativeFootstepControlRow {
 export interface NativeFootstepControls {
   readonly element: HTMLElement;
   describe(): NativeFootstepControlRow[];
-  /** Re-reads selection and the latest dispatch; also runs on an interval while visible. */
   refresh(): void;
   dispose(): void;
 }
 export interface NativeFootstepControlOptions {
-  /** Load failure of the package-keyed stepsound bundle, shown in status. */
-  readonly stepSoundFailure?: string | null;
-  /** Load failure of the deco-grass bundle (the GRASS gate then stays LAND). */
-  readonly decoGrassFailure?: string | null;
   readonly refreshMs?: number;
-  /** Interval refreshes only run while this is true (e.g. the sheet is open). */
   readonly isVisible?: () => boolean;
-  /** How long the Auto → Manual hint stays visible. */
   readonly hintMs?: number;
 }
 
@@ -42,15 +33,12 @@ const contactLabels: Readonly<Record<string, string>> = { terrain: "terrain", "t
 const leaf = (reference: string | null) => reference?.split(".").at(-1) ?? "none";
 const NATIVE_ORDER = "Native order (REPORT.md Q1): boots (additive) → support StepSound → water/step volume → non-terrain ACTOR → terrain GRASS/LAND.";
 
-/** Plain DOM controls the dev sheet hosts. Every control carries a
- * `data-footstep-variable` naming its describe() row for hover-cards. */
-export function attachNativeFootstepControls(host: HTMLElement, preview: NativeFootstepPreview, failure: string | null,
+export function attachNativeFootstepControls(host: HTMLElement, preview: NativeFootstepPreview, describedSourceGaps: readonly string[],
   options: NativeFootstepControlOptions = {}): NativeFootstepControls {
   const lifetime = new AbortController(), signal = lifetime.signal;
   const library = preview.stepSounds(), auto = preview.autoSurface(), available = preview.inspection().available > 0;
   let bootsLayer = preview.inspection().bootsLayer, lastWaterEvent = "none", latest: NativeFootstepDispatch | null = null;
   let hintTimer: ReturnType<typeof setTimeout> | undefined;
-  // A div[data-testid] gets the sheet's grid/gap rule for hosted module DOM.
   const root = document.createElement("div");
   root.className = "nfs"; root.dataset.testid = "native-footstep-controls"; root.setAttribute("role", "group"); root.setAttribute("aria-label", "Footsteps");
 
@@ -85,7 +73,6 @@ export function attachNativeFootstepControls(host: HTMLElement, preview: NativeF
     if (typeof next.variation === "number" && next.variation >= count) next = { ...next, variation: Math.max(0, count - 1) };
     preview.setSurfaceSelection(next); render();
   };
-  /** A manual choice made while Auto is active switches to Manual, with a short hint. */
   const manualChoice = (patch: Partial<{ surface: FootstepSurfaceId; variation: FootstepVariation }>) => {
     const wasAuto = preview.surfaceSelection().mode !== "manual";
     if (!library) return;
@@ -143,11 +130,7 @@ export function attachNativeFootstepControls(host: HTMLElement, preview: NativeF
   const status = document.createElement("p");
   status.className = "dev-note"; status.dataset.tone = "warning"; status.dataset.testid = "native-footstep-status"; root.append(status);
 
-  const statusText = () => failure ? `Footstep notify timing unavailable: ${failure}` :
-    !available ? "Footstep notify timing has not been staged." :
-    options.stepSoundFailure ? `Stepsound package unavailable (${options.stepSoundFailure}); Manual and support StepSounds are off.` :
-    !library ? "Stepsound package not staged; Manual and support StepSounds are off." :
-    options.decoGrassFailure ? `Deco-grass data unavailable (${options.decoGrassFailure}); terrain plays LAND.` : "";
+  const sourceGapsText = describedSourceGaps.join(" ");
   const resolvedLabel = (row: NativeFootstepDispatch | null) => row?.surface ? FOOTSTEP_SURFACE_LABELS[row.surface] : row?.reason === "native-silent" ? "silent" : "—";
   const render = () => {
     if (signal.aborted) return;
@@ -174,8 +157,7 @@ export function attachNativeFootstepControls(host: HTMLElement, preview: NativeF
       latest.mode === "manual" ? `${resolvedLabel(latest)} · manual` : "off" : "—";
     readClip.textContent = latest ? `${latest.gait} · ${leaf(latest.reference)}${latest.variationIndex !== null ? ` #${latest.variationIndex + 1}` : ""} · ${latest.reason}` +
       latest.layers.map(layer => ` + ${layer.kind}${layer.accepted ? "" : " (dropped)"}`).join("") : "—";
-    const text = statusText();
-    status.hidden = !text; status.textContent = text;
+    status.hidden = !sourceGapsText; status.textContent = sourceGapsText;
   };
   const declared = () => library ? [...library.placements.values()] : [];
   const live = (rows: { name: string; value: () => string; values: string | (() => string); source: string | (() => string); status: FootstepEvidenceStatus | (() => FootstepEvidenceStatus) }[]) =>

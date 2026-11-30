@@ -11,7 +11,7 @@ https://l2.kingdom.lv serves the `dist` build from DATABASE-PC behind an invitat
 - The invitation and key are bearer secrets in ignored `.assets/private-preview/`. Never put them in chat, screenshots, tracked files, traces or HAR; sanitize logs.
 - `scripts/private-preview-cloudflare.ps1` provisions the tunnel and DNS route on IMPORTA-PC, where the Cloudflare credentials stay. It is a dry run without `-Apply`.
 - Deploy: tunnel `Stop`, `pnpm preview:private stop`, `pnpm build`, tunnel `Start`, halting on any non-zero exit, then a receipt under `artifacts/private-preview/`. Live build: 2026-11-06 00:11 Riga time (`artifacts/private-preview/startup-loader-change/deployment.json`).
-- Checks: `node scripts/check-private-preview-external.mjs --output <new dir>` and `node scripts/check-private-preview-burst.mjs --output-dir artifacts/private-preview/<new dir>` (HEAD only). `node scripts/check-private-preview.mjs` restarts the origin; run it only in a maintenance window.
+- Checks: `node scripts/check-private-preview-external.mjs --output <new dir>` and `node scripts/check-private-preview-burst.mjs --output-dir artifacts/private-preview/<new dir>` (HEAD only; the catalog plus the 20_20 tile, chunk and resource manifests). `node scripts/check-private-preview.mjs` restarts the origin; run it only in a maintenance window.
 
 ## Open
 

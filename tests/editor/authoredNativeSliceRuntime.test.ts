@@ -6,7 +6,7 @@ import { Matrix, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
-import type { NativeSectionManifest } from "../../src/scene/world/loadNativeSection";
+import type { NativeSectionManifest } from "../../src/scene/world/nativeSectionManifest";
 import { authoredNativeWorldSource } from "../../src/editor/authoredNativeWorldSource";
 
 describe("native slice runtime on the saved authored world", () => {

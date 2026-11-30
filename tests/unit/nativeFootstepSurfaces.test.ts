@@ -7,7 +7,7 @@ import {
   createFootstepAutoSurface, pickStepSoundSlot, resolveFootstepSurface, FOOTSTEP_GROUP_ARRAYS, type FootstepGroundContext,
 } from "../../src/audio/footstepSurfaceAuto";
 import { footstepAttenuation, footstepGain } from "../../src/audio/nativeFootstepPreview";
-import type { FootstepDecoGrassReading } from "../../src/assets/native/loadNativeStepDecoGrass";
+import type { FootstepDecoGrassReading } from "../../src/audio/footstepDecoGrassField";
 
 const clip = (object: string): StepSoundClip => ({ key: `k:${object}`, object, dependencyId: `id:${object}`, sha256: "0".repeat(64), durationSeconds: .5 });
 function woodPlacement(id = "interlude:20_20.StaticMeshActor930",
@@ -82,7 +82,6 @@ describe("native footstep decision order (REPORT.md Q1)", () => {
 
   it("returns StepSound_1 with weight 2/3 and StepSound_3 with 1/3, never StepSound_2, for any gait", () => {
     const wood = woodPlacement();
-    // First draw rand%3 == 2 → StepSound_1; else an odd second draw with StepSound_2 set → StepSound_1; else StepSound_3.
     expect(pickStepSoundSlot(wood, sequence(.9))!.property).toBe("StepSound_1");
     expect(pickStepSoundSlot(wood, sequence(.1, .9))!.property).toBe("StepSound_1");
     expect(pickStepSoundSlot(wood, sequence(.1, .1))!.property).toBe("StepSound_3");
@@ -90,7 +89,6 @@ describe("native footstep decision order (REPORT.md Q1)", () => {
     for (let i = 0; i < 6000; i++) { const property = pickStepSoundSlot(wood, random)!.property; counts[property] = (counts[property] ?? 0) + 1; }
     expect(counts.StepSound_2).toBeUndefined();
     expect(counts.StepSound_1! / 6000).toBeCloseTo(2 / 3, 1); expect(counts.StepSound_3! / 6000).toBeCloseTo(1 / 3, 1);
-    // Without StepSound_2 the odd branch falls to StepSound_3 (1/3 vs 2/3); a missing chosen slot returns no Sound.
     expect(pickStepSoundSlot(woodPlacement("p", ["StepSound_1", "StepSound_3"]), sequence(.1, .9))!.property).toBe("StepSound_3");
     expect(pickStepSoundSlot(woodPlacement("p", ["StepSound_1"]), sequence(.1, .1))).toBeNull();
   });
@@ -132,7 +130,6 @@ describe("native footstep decision order (REPORT.md Q1)", () => {
     const step = clip("stepsound.Gravel.gravel_walk_01");
     expect(resolveFootstepSurface(context({ footVolume: { water: false, pawnInWater: false, stepSound: step } }), library))
       .toMatchObject({ rule: "step-volume", stepSound: step });
-    // The support's own StepSound wins before any volume.
     expect(resolveFootstepSurface(context({ kind: "placement", sourceId: "interlude:20_20.StaticMeshActor930", footVolume: water }), library).rule)
       .toBe("support-step-sound");
   });

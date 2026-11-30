@@ -6,7 +6,7 @@ import { assetPackageLimits, readAssetPackage } from "../../assets/package/readA
 import { committedMovementRules } from "../../runtime/committedMovementRules";
 import { sourcePositionToWorld, worldPositionToSource } from "../../world/sourceFrame";
 import { fetchVerifiedNativeResource } from "../../assets/native/fetchVerifiedNativeResource";
-import { decodeNativeJsonResource, loadNativeGlbContainer, validateSectionGlb } from "./loadNativeSection";
+import { decodeNativeJsonResource, loadNativeGlbContainer, validateSectionGlb } from "./nativeWorldGeometry";
 import type { CollisionPrimitive } from "./movement/core/collisionTrace";
 import type { CollisionWorld } from "./movement/core/collisionWorld";
 import { singleLineCheck } from "./movement/core/lineCheck";

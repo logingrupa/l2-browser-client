@@ -9,10 +9,10 @@ import "@babylonjs/core/Meshes/groundMesh";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import "@babylonjs/core/Materials/colorCurves";
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
-import { Matrix, Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { Matrix, Quaternion } from "@babylonjs/core/Maths/math.vector";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { attachAuthoredNativeSection, type AuthoredNativeSection } from "../../src/scene/world/loadAuthoredNativeSection";
-import type { NativeSectionManifest } from "../../src/scene/world/loadNativeSection";
+import type { NativeSectionManifest } from "../../src/scene/world/nativeSectionManifest";
 
 function manifest(): NativeSectionManifest {
   const hash = "a".repeat(64);
@@ -69,8 +69,6 @@ describe("saved Editor native world attachment", () => {
     value.placements[0]!.node.position.y = .75;
     const section = attach();
     expect(section.supportMeshes).toContain(value.slab); expect(section.supportMeshes).toContain(value.placements[0]!.mesh);
-    // Static support is independent of the slab association. Both placements
-    // have explicit source EnableCollision=true, using their live saved data.
     expect(section.supportMeshes).toContain(value.placements[1]!.mesh);
     expect(section.inspection()).toMatchObject({ bspMeshes: 1, bspTriangles: 12 });
     expect(value.slab.sideOrientation).toBe(1); expect(value.placements[0]!.node.position.y).toBe(.75);
@@ -137,7 +135,6 @@ describe("saved Editor native world attachment", () => {
   it("inverts current authored mesh faces with the reflection while preserving culling, material and source geometry", () => {
     const { terrain, placements, terrainMaterial, objectMaterial } = fixture(), tree = placements[0]!.mesh;
     terrain.sideOrientation = 0; tree.sideOrientation = 1;
-    // The user's current face choice wins over retained conversion provenance.
     tree.metadata = { sourceSideOrientation: 1, authoredSideOrientation: 0 };
     const unrelated = MeshBuilder.CreateBox("Unrelated scene mesh", {}, scene); unrelated.sideOrientation = 0;
     const before = { indices: [...tree.getIndices()!], positions: [...tree.getVerticesData("position")!], normals: [...tree.getVerticesData("normal")!],

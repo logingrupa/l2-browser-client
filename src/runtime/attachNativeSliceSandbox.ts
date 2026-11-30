@@ -7,6 +7,7 @@ import { attachSandboxCommandSheet, type SandboxCommandSheetContext } from "./at
 import { mountSandboxWindowLayer, type SandboxWindowEntitySource } from "./mountSandboxWindowLayer";
 import { createSandboxRuntimeActions, type SandboxRuntimeActionsOptions } from "./sandboxRuntimeActions";
 import type { SandboxTargetSpawn } from "./sandboxTargetNpc";
+import { describeSandboxWorldSourceGap, type SandboxWorldSourceGap } from "./sandboxWorldSourceGaps";
 
 export interface NativeSliceSandboxContext {
   readonly interfaceRoot: HTMLElement;
@@ -20,6 +21,7 @@ export interface NativeSliceSandboxContext {
   readonly clipListings: SandboxRuntimeActionsOptions["clipListings"];
   readonly prepareSkillEffects: SandboxCommandSheetContext["pickerContext"]["prepareSkillEffects"];
   readonly sandboxTarget: SandboxTargetSpawn;
+  readonly worldSourceGaps: readonly SandboxWorldSourceGap[];
 }
 
 export function attachNativeSliceSandbox(context: NativeSliceSandboxContext): () => void {
@@ -28,6 +30,12 @@ export function attachNativeSliceSandbox(context: NativeSliceSandboxContext): ()
   if (context.sandboxTarget.status === "gap") {
     context.section.group("sandbox-target", "Sandbox target").note(`${context.sandboxTarget.gap}: ${context.sandboxTarget.reason}`,
       { tone: "warning", testId: "sandbox-target-gap" });
+  }
+  if (context.worldSourceGaps.length > 0) {
+    const worldSourceGapGroup = context.section.group("sandbox-world-source-gaps", "World source gaps");
+    for (const sourceGap of context.worldSourceGaps) {
+      worldSourceGapGroup.note(describeSandboxWorldSourceGap(sourceGap), { tone: "warning", testId: `sandbox-world-source-gap-${sourceGap.gap}` });
+    }
   }
   const sandboxWindows = mountSandboxWindowLayer(context.interfaceRoot, adapter, registry);
   const detachCommandSheet = attachSandboxCommandSheet({ section: context.section, indexFailure: context.indexFailure,

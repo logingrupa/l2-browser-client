@@ -30,6 +30,7 @@ import type { NativeSliceEffects } from "./createNativeSliceEffects";
 import type { NativeSliceSettings } from "./createNativeSliceRuntime";
 import { nativeWorldLocationTitles } from "./nativeWorldLocationTitles";
 import type { DisplayGammaControl } from "../materials/ue2/babylon/displayGammaPostProcess";
+import { decoGrassSourceGap, describeSandboxWorldSourceGap, footstepNotifiesSourceGap, footstepSourceGaps } from "./sandboxWorldSourceGaps";
 
 export interface NativeSliceSheetContext {
   scene: Scene;
@@ -150,12 +151,12 @@ function attachMovementSection(section: DevSection, context: NativeSliceSheetCon
       { name: "ground.source", value: () => groundContext().sourceId ?? groundContext().meshName ?? "-", values: "placement / BSP / terrain id", source: "mesh metadata markers", status: "native" },
       { name: "ground.material", value: () => groundContext().material ?? "-", values: "support triangle material", source: "Not read by the native footstep notify (no material footstep field exists)", status: "unverified" },
       { name: "ground.decoGrass", value: () => { const reading = groundContext().decoGrass; return reading ? `${reading.expected.toFixed(2)} expected (${reading.grass ? "≥" : "<"} ${reading.threshold}) · sector ${reading.sector ?? "-"}` : "-"; },
-        values: "expected deco instances within 64 units XY", source: `${audio.decoGrass.field?.label ?? "deco-grass bundle not staged"}${audio.decoGrassFailure ? ` (${audio.decoGrassFailure})` : ""}`, status: "presentation" },
+        values: "expected deco instances within 64 units XY", source: describeSandboxWorldSourceGap(decoGrassSourceGap), status: "presentation" },
       { name: "ground.autoSurface", value: () => `${resolvedSurface().rule} · ${resolvedSurface().summary}`, values: "native order: support StepSound → volumes → ACTOR → GRASS/LAND",
         source: resolvedSurface().reason, status: resolvedSurface().status },
     ] });
-  const footstepControls = attachNativeFootstepControls(footstepGroup.element, footsteps, audio.footstepFailure,
-    { stepSoundFailure: audio.stepSoundFailure, decoGrassFailure: audio.decoGrassFailure, isVisible: () => ui.sheet.isOpen });
+  const footstepControls = attachNativeFootstepControls(footstepGroup.element, footsteps, footstepSourceGaps.map(describeSandboxWorldSourceGap),
+    { isVisible: () => ui.sheet.isOpen });
   context.addRelease(() => footstepControls.dispose());
   const footstepCards: [string, string, string[], string?][] = [
     ["footsteps.mode", "Footstep mode", ["footsteps.mode"], "Auto follows the native order: boots, the support's own StepSound, water/step volumes, ACTOR (Stone_Hard walk set) on other support, then GRASS or LAND on terrain. Steps always fire at the original notify times."],
@@ -273,7 +274,7 @@ export function attachNativeSliceSheet(context: NativeSliceSheetContext): Native
   const gaitVariables = (): VariableInfo[] => [
     { name: "movement.gait", value: () => adapter.locomotionMode, values: locomotionClips.walkClip ? "walk | run" : "run", source: "set-locomotion command → source walk/run clip", status: "native" },
     { name: "movement.walkClip", value: () => locomotionClips.walkClip ?? "unavailable", values: "original clip name",
-      source: locomotionClips.walkSource === "profile-alias" ? "profile WalkAnimName[0] alias (no staged footstep pair: walking is silent)" : "actor animation archive + staged footstep notify pair (catalog.animationAudio)", status: "native" },
+      source: locomotionClips.walkSource === "profile-alias" ? `profile WalkAnimName[0] alias (${footstepNotifiesSourceGap.gap}: walking is silent)` : "actor animation archive + footstep notify pair", status: "native" },
     { name: "movement.runClip", value: () => locomotionClips.runClip, values: "original clip name", source: "player profile run clip (RunAnimName[0])", status: "native" },
     movementSpeedVariable(adapter, playerProfile.sourceUnitsPerMetre),
     { name: "movement.clipRate", value: () => "1.0", values: "1.0 × NonAttackSpeedRate (1.0)", source: "UpdateMovementAnimation 0x10624cc0: walk/run clips are not stretched to the travel speed", status: "native" },

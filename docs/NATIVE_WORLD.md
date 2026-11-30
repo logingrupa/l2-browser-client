@@ -4,7 +4,7 @@ Terrain, static meshes, section loader. One hand-built `20_20` section loads tod
 
 ## Now
 
-- `/` loads catalog section `map-20-20-section` via `src/scene/world/loadNativeSection.ts`: hash and identity checks, visible failure, no stand-in. Limits: 128 models, 4,096 placements. `?map=XX_YY` loads a converted tile from its chunk manifests instead. No streaming or LOD.
+- `/` loads tile `20_20` and `?map=XX_YY` any converted tile, both through `catalogNativeSliceWorldSource` and `loadNativeTileChunks` from the tile's chunk manifests: hash and identity checks, visible failure, no stand-in. `nativeWorldGeometry.ts` owns the shared GLB, JSON and inspection helpers; `nativeSectionManifest.ts` parses only the `?authored=1` section manifest. The catalog has no section route.
 - The live section (62 models, 157 placements, BSP, sky) is frozen in `recipes/world/oracle/20_20/expected.json`; plan 02-71 retired its raw map, section and terrain chain, so no commit rebuilds it. Its remaining BSP, mover, sky and audio converters leave in 02-30, 02-31 and 02-45.
 - `scripts/world/raw_map_extraction.py` (`convert_tile.py --step raw`) reads a whole tile through the reviewed reader layouts in `scripts/world/reader_licensee_layouts.py`.
 - `scripts/world/static_placement_plan.py` puts every StaticMeshActor of a tile in the 4x4-sector chunk whose half-open native rectangle holds its serialized origin, with no Z window; `scripts/world/static_mesh_step.py` (`convert_tile.py --step meshes`) converts each placeable mesh once and keeps every other placement as a gap row. Meshes are never clipped or moved.

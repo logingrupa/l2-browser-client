@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import type { NativeSectionManifest } from "../../src/scene/world/loadNativeSection";
+import type { NativeSectionManifest } from "../../src/scene/world/nativeSectionManifest";
 
 const stagedNativeCatalogPath = resolve("public/l2/catalog.json");
 

@@ -11,12 +11,10 @@ const tileKeys = "sandbox-tile-keys";
 const harnessCombobox = "harness-combobox";
 const harnessPath = "/tests/browser/harness/dev-sheet-combobox.html";
 const tileKeyPattern = /^tile:\d{2}_\d{2}$/;
-const sectionTilePattern = /^map-(\d{2})-(\d{2})-section$/;
 const minimumTouchRowHeight = 44;
 
 interface ServedTileSources {
   readonly tiles?: readonly { readonly tile?: unknown }[];
-  readonly sections?: readonly { readonly id?: unknown }[];
 }
 
 function collectPageErrors(page: Page): string[] {
@@ -31,10 +29,6 @@ async function servedTileIds(request: APIRequestContext): Promise<ReadonlySet<st
   const catalog = await catalogResponse.json() as ServedTileSources;
   const tileIds = new Set<string>();
   for (const record of catalog.tiles ?? []) if (typeof record.tile === "string") tileIds.add(record.tile);
-  for (const section of catalog.sections ?? []) {
-    const match = typeof section.id === "string" ? sectionTilePattern.exec(section.id) : null;
-    if (match) tileIds.add(`${match[1]}_${match[2]}`);
-  }
   const coverageResponse = await request.get("/l2/coverage.json");
   if (coverageResponse.ok() && (coverageResponse.headers()["content-type"] ?? "").includes("application/json")) {
     const coverage = await coverageResponse.json() as { readonly rows?: readonly { readonly key?: unknown }[] };

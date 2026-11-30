@@ -1,6 +1,6 @@
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import type { AttachedNativeTileSystems } from "./attachNativeTileSystems";
-import { inspectNativeWorldScene, terrainInfoChunkPlanWindow, type NativeWorldSceneInspection } from "./loadNativeSection";
+import { inspectNativeTileScene, type NativeWorldSceneInspection } from "./nativeWorldGeometry";
 import type { NativeTileBspChunk, NativeTileSpawnAnchor } from "./loadNativeTileChunks";
 import { chunkMeshGapCount, describeTerrainChunks, tileMeshCounts } from "./nativeTileChunkContents";
 import type { NativeModelInstance } from "./nativeModelPlacements";
@@ -25,8 +25,8 @@ export function inspectNativeTileSection(input: NativeTileSectionInspectionInput
   const visibilityBinding = systems.visibility.binding;
   const moverTargets = systems.movers?.targets ?? [];
   return {
-    ...inspectNativeWorldScene({ terrainMeshes: input.terrainMeshes, instances, modelCount: input.modelCount, disposed: input.disposed, preview: null,
-      previewEnabled: false, materialFailure: null, unsupportedRuntimeMaterials: [], bspMeshes: bspChunks.flatMap(chunk => chunk.meshes), sectionWindow: terrainInfoChunkPlanWindow }),
+    ...inspectNativeTileScene({ terrainMeshes: input.terrainMeshes, instances, modelCount: input.modelCount, disposed: input.disposed,
+      bspMeshes: bspChunks.flatMap(chunk => chunk.meshes) }),
     tileId: input.tileId, chunkCount: input.chunks.length, loadedChunkCount: input.loadedChunkCount, ...tileMeshCounts(input.countedMeshes),
     terrainChunks: describeTerrainChunks(input.chunks), tileAnchor: input.anchor, meshGapCount: chunkMeshGapCount(input.chunks),
     bspSections: bspChunks.reduce((sum, chunk) => sum + chunk.sections.length, 0), bspResources: bspChunks.map(chunk => chunk.resource),

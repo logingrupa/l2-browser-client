@@ -8,9 +8,8 @@ import { LoadAssetContainerAsync } from "@babylonjs/core/Loading/sceneLoader";
 import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { loadNativeSliceWorld } from "../../src/runtime/loadNativeSliceWorld";
-import { loadNativeMovers } from "../../src/scene/world/loadNativeMovers";
 import { createNativeSkyPresentation } from "../../src/scene/world/nativeSkyPresentation";
-import type { NativeSection } from "../../src/scene/world/loadNativeSection";
+import type { NativeSection } from "../../src/scene/world/nativeWorldGeometry";
 import { loadNativeTileChunks, type NativeTileSectionView } from "../../src/scene/world/loadNativeTileChunks";
 import { decodeJsonDocument, fixtureTileId, jsonBytes, readFixtureTileFiles, sha256Hex } from "../support/nativeTileFixtureStore";
 import { assetFixture } from "../fixtures/assetPackageFixture";
@@ -19,7 +18,6 @@ import { replaceFixtureArray, writeCollisionFixture } from "../support/nativeTil
 import type { TypedPayloadFixtureArray } from "../support/typedPayloadFixture";
 
 vi.mock("@babylonjs/core/Loading/sceneLoader", () => ({ LoadAssetContainerAsync: vi.fn() }));
-vi.mock("../../src/scene/world/loadNativeMovers", () => ({ loadNativeMovers: vi.fn(async () => null) }));
 vi.mock("../../src/scene/world/nativeSkyPresentation", () => ({ createNativeSkyPresentation: vi.fn(async () => null) }));
 
 type Document = Record<string, unknown>;
@@ -227,7 +225,7 @@ describe("native tile chunk loading", () => {
     expect(scene.transformNodes.filter(node => node.name.includes(".Mover"))).toEqual([]);
   });
 
-  it("hands the tile movers to the slice world as its door targets instead of looking up catalog movers by terrain", async () => {
+  it("hands the tile movers to the slice world as its door targets", async () => {
     const store = tileStore({ tileMovers: true }); serve(store);
     const camera = new ArcRotateCamera("slice camera", 0, 0, 10, Vector3.Zero(), scene);
     const world = await loadNativeSliceWorld(scene, camera, { playerProfileId: "character-0", origin: Vector3.Zero(), flamePreviewEnabled: false },
@@ -235,7 +233,6 @@ describe("native tile chunk loading", () => {
         loadCollisionCells: () => Promise.resolve(null) }),
       new AbortController().signal, { requireWorld: false, worldEntry: { serverGameMinutes: null }, validateLifetime: () => {} });
     expect(world.worldFailure).toBeUndefined();
-    expect(loadNativeMovers).not.toHaveBeenCalled();
     expect(world.movers).toBe(world.section!.tileMovers);
     expect(world.movers!.targets.map(target => target.source.id)).toEqual([`interlude:${fixtureTileId}.Mover3`, `interlude:${fixtureTileId}.Mover7`]);
     const tile = decodeJsonDocument(store.responses.get(store.tilePath)!);

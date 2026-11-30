@@ -1,7 +1,7 @@
 import type { Scene } from "@babylonjs/core/scene";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import type { Node } from "@babylonjs/core/node";
-import type { FootstepDecoGrassField } from "../assets/native/loadNativeStepDecoGrass";
+import type { FootstepDecoGrassField } from "./footstepDecoGrassField";
 import type { WorldGroundContact } from "../world/WorldNavigation";
 import type { FootstepContactKind, FootstepGroundContext } from "./footstepSurfaceAuto";
 

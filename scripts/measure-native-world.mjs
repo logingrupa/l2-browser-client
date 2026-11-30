@@ -123,7 +123,7 @@ try {
       if(selectedMap===null)checkSupportedSectionReady(native);else checkSelectedTileReady(native);
       const minimumRegisteredSoundsWithoutOptionalBundles=9;
       check(native.nativeAudio.state==='locked'&&native.nativeAudio.locked!==false&&native.nativeAudio.registered>=minimumRegisteredSoundsWithoutOptionalBundles,'Audio preview changed');
-      check(native.nativeAudio.stepSounds&&'failure'in native.nativeAudio.stepSounds&&'combatFailure'in native.nativeAudio&&native.nativeAudio.worldAudio,'Optional audio diagnostics missing');
+      check(Array.isArray(native.worldSourceGaps)&&'combatFailure'in native.nativeAudio&&native.nativeAudio.worldAudio,'Optional audio diagnostics or world source gaps missing');
       const silenceWorldAudioBeforeTrustedClicksUnlockIt=()=>window.__nativeSlice.setWorldAudioEnabled?.(false);
       await page.evaluate(silenceWorldAudioBeforeTrustedClicksUnlockIt);
       check(!receipt.requests.some(r=>r.url.includes('/worldPerformanceProbe-')),'Performance module loaded before explicit request');
