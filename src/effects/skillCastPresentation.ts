@@ -7,7 +7,7 @@ import type { WorldEvent } from "../world/worldTypes";
 import { lookupCastSkill, type CastSkillIndex } from "./castSkillIndex";
 import { createEffectResourceCache, loadCastSkillEffectBundle, simulatedEffectEmitterClasses, type EffectBundle, type EffectComponent } from "./nativeEffectComponents";
 import { loadEmitterActorPlayback, type EmitterActorPlayback } from "./particles/render/emitterActorPlayback";
-import { createPreparedSkillEffectPlaybacks } from "./preparedSkillEffectPlaybacks";
+import { createPreparedSkillEffectPlaybacks, type SkillEffectPlaybackPreparationFailure } from "./preparedSkillEffectPlaybacks";
 import { unspawnedSkillEffectActorLocation, type SkillDispatchEffectActor, type SkillEffectActorLocation } from "./skillDispatchEffectActor";
 import {
   startSkillDispatchEffectCast, type SkillDispatchEffectCast, type SkillDispatchEffectCastInspection, type SkillDispatchEffectCastRelease,
@@ -46,6 +46,7 @@ export interface SkillCastEffectsInspection {
   readonly casts: number;
   readonly liveActors: number;
   readonly preparedActorPlaybacks: readonly string[];
+  readonly playbackPreparationFailures: readonly SkillEffectPlaybackPreparationFailure[];
   readonly lastCast: SkillDispatchEffectCastInspection | null;
 }
 
@@ -215,7 +216,7 @@ export function createSkillCastPresentation(context: SkillCastPresentationContex
       return () => dispatch.initEffectActorLocation();
     },
     effectsInspection: () => ({ casts: dispatchCasts, liveActors: [...liveActors].filter(actor => actor.alive).length,
-      preparedActorPlaybacks: preparedPlaybacks.preparedActorObjects(), lastCast: latestDispatch?.inspection() ?? null }),
+      preparedActorPlaybacks: preparedPlaybacks.preparedActorObjects(), playbackPreparationFailures: preparedPlaybacks.preparationFailures(), lastCast: latestDispatch?.inspection() ?? null }),
     advance(elapsedSeconds) {
       if (disposed) return;
       for (const presentation of presentationsByCaster.values()) {

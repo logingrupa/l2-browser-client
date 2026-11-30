@@ -77,6 +77,8 @@ async function captureFramesInPage(request: CastFrameCaptureRequest): Promise<Ca
     const skillCast = nativeSlice.snapshot().skillCast, schedule = skillCast?.animation.schedule, effects = skillCast?.effects;
     if (schedule?.status === "gap") throw new Error(`The warm-up cast has no schedule: ${schedule.reason}`);
     if (effects !== undefined && "unavailable" in effects) throw new Error(`The warm-up cast has no skill effects: ${effects.unavailable}`);
+    const failedPreparation = effects?.playbackPreparationFailures.find(failed => drawnActorObjects.includes(failed.actorObject));
+    if (failedPreparation !== undefined) throw new Error(`The warm-up cast could not prepare ${failedPreparation.actorObject}: ${failedPreparation.failure}`);
     return skillCast?.animation.played === warmUpCast && schedule?.status === "scheduled" && schedule.transitions.some(transition => transition.kind === "ended")
       && effects?.liveActors === 0 && drawnActorObjects.every(actorObject => effects.preparedActorPlaybacks.includes(actorObject));
   };

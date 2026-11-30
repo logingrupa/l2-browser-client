@@ -5,7 +5,7 @@ import type { SkillCastAnimationWiring, SkillCastScheduleInspection } from "../a
 import type { SkillCastClockStop } from "../animation/skillCastClockStop";
 import { refreshedParticleMeshBox } from "../effects/particles/render/particleInstances";
 import {
-  skillEffectColdLoadLatencyGap, visibleMeshesOfSkillEffectActor, type SkillDispatchEffectActorInspection,
+  skillEffectColdLoadLatencyGap, skillEffectLateAttachGap, visibleMeshesOfSkillEffectActor, type SkillDispatchEffectActorInspection,
 } from "../effects/skillDispatchEffectActor";
 import type { SkillDispatchEffectCastInspection } from "../effects/skillDispatchEffectCast";
 import type { SkillCastEffectsOutcome } from "./skillCastWiring";
@@ -21,13 +21,19 @@ export interface HeldParticleMesh {
   readonly worldExtent: readonly [number, number, number];
 }
 
+export interface SkillEffectActorFirstDraw {
+  readonly castSeconds: number;
+  readonly castClockStepSeconds: number;
+}
+
 export interface HeldSkillEffectActor {
   readonly actorObject: string;
   readonly stage: SkillDispatchEffectActorInspection["stage"];
   readonly stageCastSeconds: number | null;
-  readonly firstDrawnCastSeconds: number | null;
+  readonly firstDraw: SkillEffectActorFirstDraw | null;
   readonly playbackLoad: SkillDispatchEffectActorInspection["playbackLoad"];
-  readonly playbackLoadGap: string | null;
+  readonly playbackAttachedAfterSeconds: number | null;
+  readonly playbackGaps: readonly string[];
   readonly status: SkillDispatchEffectActorInspection["status"];
   readonly lifeSpanRemainingSeconds: number | null;
   readonly liveParticles: number;
@@ -67,10 +73,13 @@ function stageCastSecondsOf(schedule: ScheduledCast, stage: SkillDispatchEffectA
   return schedule.transitions.find(transition => transition.kind === stage)?.atSeconds ?? null;
 }
 
-function heldEffectActor(scene: Scene, schedule: ScheduledCast, actor: SkillDispatchEffectActorInspection, firstDrawnCastSeconds: number | null): HeldSkillEffectActor {
+const playbackTimingGaps: readonly string[] = [skillEffectColdLoadLatencyGap, skillEffectLateAttachGap];
+
+function heldEffectActor(scene: Scene, schedule: ScheduledCast, actor: SkillDispatchEffectActorInspection, firstDraw: SkillEffectActorFirstDraw | null): HeldSkillEffectActor {
   const particleMeshes = actor.status === "playing" ? visibleMeshesOfSkillEffectActor(scene, actor.actorObject).map(heldParticleMesh) : [];
-  return { actorObject: actor.actorObject, stage: actor.stage, stageCastSeconds: stageCastSecondsOf(schedule, actor.stage), firstDrawnCastSeconds,
-    playbackLoad: actor.playbackLoad, playbackLoadGap: actor.gaps.includes(skillEffectColdLoadLatencyGap) ? skillEffectColdLoadLatencyGap : null,
+  return { actorObject: actor.actorObject, stage: actor.stage, stageCastSeconds: stageCastSecondsOf(schedule, actor.stage), firstDraw,
+    playbackLoad: actor.playbackLoad, playbackAttachedAfterSeconds: actor.playbackAttachedAfterSeconds,
+    playbackGaps: actor.gaps.filter(gap => playbackTimingGaps.includes(gap)),
     status: actor.status, lifeSpanRemainingSeconds: actor.lifeSpan?.remainingSeconds ?? null,
     liveParticles: particleMeshes.reduce((sum, mesh) => sum + mesh.instances, 0), particleMeshes };
 }
@@ -101,18 +110,23 @@ function firstDrawKey(dispatchCast: SkillDispatchEffectCastInspection, actorInde
 
 export function createCastClockHolds<FrameCopy>(scene: Scene, sources: CastClockHoldSources, copyFrame: () => FrameCopy): CastClockHolds<FrameCopy> {
   const engine = scene.getEngine();
-  const firstDrawnCastSeconds = new Map<string, number>();
+  const firstDraws = new Map<string, SkillEffectActorFirstDraw>();
   let abandonPending: ((failure: Error) => void) | null = null, firstDrawRecorder: Observer<Scene> | null = null;
+  let previousFrameCastClock: { readonly played: number; readonly castSeconds: number } | null = null;
   const recordFirstDraws = () => {
-    const schedule = sources.animation.inspection().schedule, dispatchCast = lastDispatchCastOf(sources.effects());
-    if (schedule?.status !== "scheduled" || dispatchCast === null) return;
+    const animation = sources.animation.inspection(), schedule = animation.schedule, dispatchCast = lastDispatchCastOf(sources.effects());
+    if (schedule?.status !== "scheduled") return;
+    const castSeconds = schedule.castSeconds;
+    const castClockStepSeconds = castSeconds - (previousFrameCastClock?.played === animation.played ? previousFrameCastClock.castSeconds : 0);
+    previousFrameCastClock = { played: animation.played, castSeconds };
+    if (dispatchCast === null) return;
     dispatchCast.actors.forEach((actor, actorIndex) => {
       const key = firstDrawKey(dispatchCast, actorIndex);
-      if (!firstDrawnCastSeconds.has(key) && actor.status === "playing" && skillEffectActorIsDrawn(scene, actor.actorObject)) firstDrawnCastSeconds.set(key, schedule.castSeconds);
+      if (!firstDraws.has(key) && actor.status === "playing" && skillEffectActorIsDrawn(scene, actor.actorObject)) firstDraws.set(key, { castSeconds, castClockStepSeconds });
     });
   };
   const heldEffectActorsOf = (schedule: ScheduledCast, dispatchCast: SkillDispatchEffectCastInspection | null) => dispatchCast === null ? []
-    : dispatchCast.actors.map((actor, actorIndex) => heldEffectActor(scene, schedule, actor, firstDrawnCastSeconds.get(firstDrawKey(dispatchCast, actorIndex)) ?? null));
+    : dispatchCast.actors.map((actor, actorIndex) => heldEffectActor(scene, schedule, actor, firstDraws.get(firstDrawKey(dispatchCast, actorIndex)) ?? null));
   const hold = (request: CastClockHoldRequest) => new Promise<HeldCastFrame<FrameCopy>>((resolve, reject) => {
     abandonPending?.(new Error("A new cast clock hold superseded this hold."));
     sources.animation.holdClock(request.stop);
@@ -150,7 +164,8 @@ export function createCastClockHolds<FrameCopy>(scene: Scene, sources: CastClock
       sources.animation.releaseClock();
       scene.onBeforeRenderObservable.remove(firstDrawRecorder);
       firstDrawRecorder = null;
-      firstDrawnCastSeconds.clear();
+      previousFrameCastClock = null;
+      firstDraws.clear();
     },
   };
 }

@@ -10,7 +10,7 @@ import { buildCastSkillIndex } from "../../src/effects/castSkillIndex";
 import type { LoadedEffectComponent } from "../../src/effects/loadEffectComponent";
 import { parseEffectManifest, type EffectBundle, type EffectComponent, type EffectManifest } from "../../src/effects/nativeEffectComponents";
 import { createSkillCastPresentation, type SkillCastEvent } from "../../src/effects/skillCastPresentation";
-import { skillEffectColdLoadLatencyGap } from "../../src/effects/skillDispatchEffectActor";
+import { skillEffectColdLoadLatencyGap, skillEffectLateAttachGap } from "../../src/effects/skillDispatchEffectActor";
 import type { MovementSourceCylinder } from "../../src/runtime/worldMovementWiring";
 import { sourcePositionToWorld, type SourcePosition } from "../../src/world/sourceFrame";
 import { initTransition, powerStrikeCast, shotTransition, untargetedPowerStrikeCast, wireSounds } from "./support/skillSoundStagesHarness";
@@ -341,7 +341,7 @@ describe("skill cast dispatch effects", () => {
     expect([actorOf(initActorObject).status, actorOf(shotActorObject).status]).toEqual(["loading", "loading"]);
     await flushLoads();
     for (const actorObject of [initActorObject, shotActorObject]) {
-      expect(actorOf(actorObject)).toMatchObject({ status: "playing", playbackLoad: "cold", playbackAttach: { load: "cold" } });
+      expect(actorOf(actorObject)).toMatchObject({ status: "playing", playbackLoad: "cold", playbackAttachedAfterSeconds: 0 });
       expect(actorOf(actorObject).gaps).toContain(skillEffectColdLoadLatencyGap);
     }
   });
@@ -357,16 +357,32 @@ describe("skill cast dispatch effects", () => {
     const warmCast = { ...powerStrikeCast };
     await presentation.present(warmCast);
     stage(initTransition, warmCast);
-    expect(actorOf(initActorObject)).toMatchObject({ status: "playing", playbackLoad: "prepared", playbackAttach: { load: "prepared", attachedAfterSeconds: 0 } });
+    expect(actorOf(initActorObject)).toMatchObject({ status: "playing", playbackLoad: "prepared", playbackAttachedAfterSeconds: 0 });
     advanceFrames(1);
     expect(actorOf(initActorObject).particles.peakLiveParticles).toBeGreaterThan(0);
     expect(actorRoot(initActorObject)!.isEnabled()).toBe(true);
     stage(shotTransition, warmCast);
-    expect(actorOf(shotActorObject)).toMatchObject({ status: "playing", playbackLoad: "prepared", playbackAttach: { load: "prepared", attachedAfterSeconds: 0 } });
+    expect(actorOf(shotActorObject)).toMatchObject({ status: "playing", playbackLoad: "prepared", playbackAttachedAfterSeconds: 0 });
     advanceFrames(1);
     expect(actorOf(shotActorObject).particles.peakLiveParticles).toBeGreaterThan(0);
     expect(actorRoot(shotActorObject)!.isEnabled()).toBe(true);
-    expect(presentation.effectsInspection().lastCast!.actors.flatMap(actor => actor.gaps)).not.toContain(skillEffectColdLoadLatencyGap);
+    const warmGaps = presentation.effectsInspection().lastCast!.actors.flatMap(actor => actor.gaps);
+    expect(warmGaps).not.toContain(skillEffectColdLoadLatencyGap);
+    expect(warmGaps).not.toContain(skillEffectLateAttachGap);
+  });
+
+  it("names the late attach of a prepared playback whose cast placements arrive after its stage fired and the cast clock stepped", async () => {
+    const { presentation, stage, advanceFrames, actorOf } = presentedPowerStrike();
+    await presentation.present(powerStrikeCast);
+    await flushLoads();
+    const laterCast = { ...powerStrikeCast };
+    const presented = presentation.present(laterCast);
+    stage(initTransition, laterCast);
+    advanceFrames(1);
+    await presented;
+    expect(actorOf(initActorObject)).toMatchObject({ status: "playing", playbackLoad: "prepared", playbackAttachedAfterSeconds: sixtyHertzFrameSeconds });
+    expect(actorOf(initActorObject).gaps).toContain(skillEffectLateAttachGap);
+    expect(actorOf(initActorObject).gaps).not.toContain(skillEffectColdLoadLatencyGap);
   });
 
   it("releases the prepared playbacks of every bundle when the runtime releases the presentation", async () => {

@@ -1,3 +1,4 @@
+import { failureText } from "../runtime/settledTasks";
 import type { EffectBundle } from "./nativeEffectComponents";
 import type { EmitterActorPlayback } from "./particles/render/emitterActorPlayback";
 
@@ -7,10 +8,16 @@ export type SkillEffectPlaybackLoad =
 
 export type SkillEffectPlaybackLoader = (bundle: EffectBundle, actorObject: string, signal: AbortSignal) => Promise<EmitterActorPlayback>;
 
+export interface SkillEffectPlaybackPreparationFailure {
+  readonly actorObject: string;
+  readonly failure: string;
+}
+
 export interface PreparedSkillEffectPlaybacks {
   prepare(bundle: EffectBundle, actorObjects: readonly string[]): void;
   take(bundle: EffectBundle, actorObject: string, signal: AbortSignal): SkillEffectPlaybackLoad;
   preparedActorObjects(): readonly string[];
+  preparationFailures(): readonly SkillEffectPlaybackPreparationFailure[];
   dispose(): void;
 }
 
@@ -43,12 +50,16 @@ function forwardAbort(from: AbortSignal, to: AbortController): void {
 }
 
 export function createPreparedSkillEffectPlaybacks(load: SkillEffectPlaybackLoader): PreparedSkillEffectPlaybacks {
-  const preparing = new Map<string, PreparingPlayback>();
+  const preparing = new Map<string, PreparingPlayback>(), failures = new Map<string, SkillEffectPlaybackPreparationFailure>();
   let disposed = false;
   const startPreparing = (bundle: EffectBundle, actorObject: string) => {
     const key = preparedPlaybackKey(bundle, actorObject), controller = new AbortController();
     const entry: PreparingPlayback = { actorObject, controller, playback: null, ready: loadCompiledPlayback(load, bundle, actorObject, controller.signal) };
-    entry.ready.then(playback => { entry.playback = playback; }, () => { if (preparing.get(key) === entry) preparing.delete(key); });
+    entry.ready.then(playback => { entry.playback = playback; failures.delete(key); }, (failure: unknown) => {
+      if (preparing.get(key) !== entry) return;
+      preparing.delete(key);
+      failures.set(key, { actorObject, failure: failureText(failure, "the skill effect playback could not be prepared") });
+    });
     preparing.set(key, entry);
   };
   return {
@@ -67,6 +78,7 @@ export function createPreparedSkillEffectPlaybacks(load: SkillEffectPlaybackLoad
       return { status: "cold", playback: entry.ready };
     },
     preparedActorObjects: () => [...preparing.values()].flatMap(entry => entry.playback === null ? [] : [entry.actorObject]).sort(),
+    preparationFailures: () => [...failures.values()],
     dispose() {
       if (disposed) return;
       disposed = true;
@@ -76,6 +88,7 @@ export function createPreparedSkillEffectPlaybacks(load: SkillEffectPlaybackLoad
         else entry.ready.then(playback => playback.dispose(), () => undefined);
       }
       preparing.clear();
+      failures.clear();
     },
   };
 }

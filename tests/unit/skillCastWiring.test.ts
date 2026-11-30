@@ -26,7 +26,7 @@ function wireWithAdapter(presentationAvailable = true) {
     tables: { animationTokenOfSkill, magicTypeOfSkill: () => Promise.resolve({ status: "resolved", magicType: 3 }), handnessOfItem: () => Promise.resolve({ status: "listed", record: { tag: 0, handness: 1 } }) },
     clips: { play: () => null, actorClipListing: () => null, previewClock: () => null }, ...sandboxCasterContext(),
     presentation: presentationAvailable ? { present, observeStage, initEffectActorFollower: () => () => unspawnedSkillEffectActorLocation,
-      effectsInspection: () => ({ casts: 0, liveActors: 0, preparedActorPlaybacks: [], lastCast: null }), advance } : null,
+      effectsInspection: () => ({ casts: 0, liveActors: 0, preparedActorPlaybacks: [], playbackPreparationFailures: [], lastCast: null }), advance } : null,
     presentationFailure: presentationAvailable ? null : "the effect components could not be prepared",
     sound: { rows: readSkillSoundRowCatalog(skillSoundRowCatalogIndex([{ entityCatalogKey: servedPowerStrikeRowEntityKey, join: powerStrikeRowJoin }])),
       loadRowBundle, mixer: { register: () => undefined, prepare: () => Promise.resolve(true), startVoice: () => null, stopOwner },

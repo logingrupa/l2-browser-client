@@ -73,15 +73,17 @@ function expectSameCameraPose(noCastFrame: CapturedCastFrame, frame: CapturedCas
 
 function effectActorFirstDrawsOf(records: readonly FrameRecord[]) {
   return (records.at(-1)?.heldEffectActors ?? []).map(actor => ({ actorObject: actor.actorObject, stage: actor.stage, playbackLoad: actor.playbackLoad,
-    latencyGap: actor.playbackLoadGap, stageCastSeconds: actor.stageCastSeconds, firstDrawnCastSeconds: actor.firstDrawnCastSeconds,
-    firstDrawLatencySeconds: actor.firstDrawnCastSeconds === null || actor.stageCastSeconds === null ? null : actor.firstDrawnCastSeconds - actor.stageCastSeconds }));
+    playbackAttachedAfterSeconds: actor.playbackAttachedAfterSeconds, playbackGaps: actor.playbackGaps, stageCastSeconds: actor.stageCastSeconds,
+    firstDrawnCastSeconds: actor.firstDraw?.castSeconds ?? null, firstDrawCastClockStepSeconds: actor.firstDraw?.castClockStepSeconds ?? null,
+    firstDrawLatencySeconds: actor.firstDraw === null || actor.stageCastSeconds === null ? null : actor.firstDraw.castSeconds - actor.stageCastSeconds }));
 }
 
 function sideBySideReport(viewportName: string, nativeTimes: NativePowerStrikeCaptureTimes, frames: readonly FrameRecord[], records: readonly FrameRecord[]) {
   return {
     viewport: viewportName,
     warmUpCast: "one Power Strike cast at the Greater Musveren runs to its end before the captured cast, so the skill effect bundle and every placed dispatch actor playback are prepared with their particle materials compiled; the captured cast is the second and spawns each actor's prepared playback on its stage frame",
-    effectActorFirstDraws: { meaning: "per skill effect actor of the captured cast: how its playback was loaded (prepared, or cold with the skill-effect-cold-load-latency gap), the cast seconds of its stage, the cast seconds of the first frame on which it had visible particle meshes that were all material-ready, and their difference",
+    effectActorFirstDraws: { meaning: "per skill effect actor of the captured cast: how its playback was loaded (prepared, or cold with the skill-effect-cold-load-latency gap), the cast seconds it waited between its stage and the attach of its playback (above 0 adds the skill-effect-playback-late-attach gap), the cast seconds of its stage, the cast seconds of the first frame on which it had visible particle meshes that were all material-ready, the cast clock step of that frame, and the stage to first draw difference",
+      castClockStep: "a playback simulates its first particles on the first frame whose cast clock step is above 0, and a moment held at the stage time steps 0, so a firstDrawLatencySeconds no larger than firstDrawCastClockStepSeconds is a draw on the first stepped frame after the stage; the first frame after a held moment steps by its own wall frame time, capped at the next stop and the frame step cap, so that step is frame time and not effect lag",
       actors: effectActorFirstDrawsOf(records) },
     castClock: "the stage runner castSeconds of the rendered frame; __nativeSlice.holdCastClock steps the cast clock exactly onto each moment's target and holds the caster, the Musveren and every cast stage, effect actor and particle there until the frame is copied, measured and released; ambient clocks (time of day, fog, sky, flames) and skill stage sound voices, which start when their stage fires, keep wall time",
     captureLag: { meaning: "castSeconds minus the target cast seconds of the moment: the cast start, the 0.5 or 1.2 s mark, or for the shot the cast time at which the caster clip reaches the AttackShot notify, so the shot lag is (shot transition clipSeconds - notifyClipSeconds) / playRate", expectedSeconds: 0,
@@ -96,7 +98,7 @@ function sideBySideReport(viewportName: string, nativeTimes: NativePowerStrikeCa
       granularity: "the native video is variable frame rate on a 1 / nominalFps grid with dropped frames, so a paired time can fall between frames; previousFrameSeconds and nextFrameSeconds name the native frames that exist around it",
       source: nativeTimes.source, pairing: "nativeVideo.mp4Seconds = castStartMp4Seconds + castSeconds of the captured frame" },
     pixelMethod: "with the cast clock still held after each copy, captureFrameVariants renders the frame into render targets as drawn and once per playing skill effect actor with that actor's meshes hidden; pixelsDrawnByActor counts the pixels whose RGBA bytes differ, so the pose, animation and particles are those of the copied frame in both renders and only that actor's particles differ",
-    assertion: `captureLagSeconds 0; each named actor of the captured cast plays its prepared playback; ${initActorObject} at cast-0.5s is playing with live particles and pixelsDrawnByActor > 0; ${shotActorObject} at shot is playing, with pixelsDrawnByActor > 0 when heldEffectActors shows it with live particles`,
+    assertion: `captureLagSeconds 0; each named actor of the captured cast plays its prepared playback, attached 0 cast seconds after its stage; ${initActorObject} at cast-0.5s is playing with live particles and pixelsDrawnByActor > 0; ${shotActorObject} at shot is playing, with pixelsDrawnByActor > 0 when heldEffectActors shows it with live particles`,
     frames,
   };
 }
@@ -134,6 +136,7 @@ test.describe("Power Strike frames on the hardware adapter paired with the nativ
           const heldActor = record.heldEffectActors.find(candidate => candidate.actorObject === moment.drawnActorObject && candidate.status === "playing");
           expect(heldActor, `${name} holds ${moment.drawnActorObject} playing`).toBeDefined();
           expect(heldActor!.playbackLoad, `${name} spawns ${moment.drawnActorObject} with the playback the warm-up cast prepared`).toBe("prepared");
+          expect(heldActor!.playbackAttachedAfterSeconds, `${name} attaches the prepared ${moment.drawnActorObject} playback on its stage frame`).toBe(0);
           if (!liveParticlesRequired && heldActor!.liveParticles === 0) {
             test.info().annotations.push({ type: "no-live-particles", description: `${moment.drawnActorObject} simulates no live particle at ${name} (${viewportName})` });
             return;

@@ -53,11 +53,6 @@ interface SkillEffectActorParticles {
 
 type SkillEffectPlaybackLoadKind = "prepared" | "cold";
 
-interface SkillEffectPlaybackAttach {
-  readonly load: SkillEffectPlaybackLoadKind;
-  readonly attachedAfterSeconds: number;
-}
-
 interface SkillLifeSpanCountdown {
   readonly initialSeconds: number;
   readonly remainingSeconds: number;
@@ -91,7 +86,7 @@ export interface SkillDispatchEffectActorInspection {
   readonly adjustLife: SkillAdjustLifeOutcome;
   readonly particles: SkillEffectActorParticles;
   readonly playbackLoad: SkillEffectPlaybackLoadKind | null;
-  readonly playbackAttach: SkillEffectPlaybackAttach | null;
+  readonly playbackAttachedAfterSeconds: number | null;
   readonly drawScaleAppliedToParticles: false;
   readonly particleDtScaledBySpeedRate: true;
   readonly failure: string | null;
@@ -113,6 +108,7 @@ export interface SkillDispatchEffectActor {
 
 const skillAdjustLifeGateUnpublishedGap = "skill-effect-adjust-life-gate-unpublished";
 export const skillEffectColdLoadLatencyGap = "skill-effect-cold-load-latency";
+export const skillEffectLateAttachGap = "skill-effect-playback-late-attach";
 
 export function evaluateSkillAdjustLifeGate(gate: SkillAdjustLifeGate | null, inputs: SkillAdjustLifeInputs):
   "adjust" | Extract<SkillAdjustLifeOutcome, { status: "skipped" | "unresolved" | "gate-unpublished" }> {
@@ -164,7 +160,7 @@ export function spawnSkillDispatchEffectActor(spawn: SkillDispatchEffectActorSpa
   let alive = true, end: SkillEffectActorEnd | null = null, failure: string | null = null, playback: EmitterActorPlayback | null = null;
   let pose = spawn.placedPose, attachmentLost = false, elapsedSeconds = spawn.elapsedSeconds, ticks = spawn.lifeSpan?.ticks ?? 0;
   let lifeSpanRemainingSeconds = spawn.lifeSpan?.remainingSeconds ?? null, peakLiveParticles = 0, drawnFrames = 0;
-  let playbackLoad: SkillEffectPlaybackLoadKind | null = null, playbackAttach: SkillEffectPlaybackAttach | null = null;
+  let playbackLoad: SkillEffectPlaybackLoadKind | null = null, playbackAttachedAfterSeconds: number | null = null;
   const sampleLiveParticles = () => { if (playback !== null) peakLiveParticles = Math.max(peakLiveParticles, playback.liveParticles()); };
   let adjustLife: SkillAdjustLifeOutcome = spawn.adjustLife === null ? { status: "not-applicable" } : { status: "pending-emitter" };
   const destroy = (reason: SkillEffectActorEnd) => {
@@ -193,7 +189,7 @@ export function spawnSkillDispatchEffectActor(spawn: SkillDispatchEffectActorSpa
       if (!alive) { loaded.dispose(); return; }
       playback = loaded;
       playbackLoad ??= "prepared";
-      playbackAttach = { load: playbackLoad, attachedAfterSeconds: elapsedSeconds };
+      playbackAttachedAfterSeconds = elapsedSeconds;
       loaded.root.metadata = { skillEffectActorObject: spawn.actorObject };
       countDrawnFrames(loaded, () => { drawnFrames += 1; });
       placeActorRoot(loaded.root, pose);
@@ -232,8 +228,9 @@ export function spawnSkillDispatchEffectActor(spawn: SkillDispatchEffectActorSpa
         fixtureBoneIndex: spawn.attachment.fixture.boneIndex, lost: attachmentLost },
       location: pointOf(pose.position),
       lifeSpan: spawn.lifeSpan === null ? null : { ...spawn.lifeSpan, remainingSeconds: lifeSpanRemainingSeconds!, ticks },
-      adjustLife, particles: { peakLiveParticles, drawnFrames }, playbackLoad, playbackAttach, drawScaleAppliedToParticles: false, particleDtScaledBySpeedRate: true, failure,
-      gaps: playbackLoad === "cold" ? [...spawn.gaps, skillEffectColdLoadLatencyGap] : spawn.gaps,
+      adjustLife, particles: { peakLiveParticles, drawnFrames }, playbackLoad, playbackAttachedAfterSeconds, drawScaleAppliedToParticles: false, particleDtScaledBySpeedRate: true, failure,
+      gaps: [...spawn.gaps, ...playbackLoad === "cold" ? [skillEffectColdLoadLatencyGap] : [],
+        ...playbackAttachedAfterSeconds !== null && playbackAttachedAfterSeconds > 0 ? [skillEffectLateAttachGap] : []],
     }),
   };
   return actor;

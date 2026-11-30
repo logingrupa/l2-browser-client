@@ -20,7 +20,8 @@ const scheduledAtHalfSecond = { status: "scheduled", castSeconds: .5, transition
 
 function initActor(status: SkillDispatchEffectActorInspection["status"], end: SkillDispatchEffectActorInspection["end"] = null,
   playbackLoad: SkillDispatchEffectActorInspection["playbackLoad"] = "prepared"): SkillDispatchEffectActorInspection {
-  return { actorObject: initActorObject, stage: "init", status, end, failure: null, playbackLoad, gaps: playbackLoad === "cold" ? [skillEffectColdLoadLatencyGap] : [],
+  return { actorObject: initActorObject, stage: "init", status, end, failure: null, playbackLoad, playbackAttachedAfterSeconds: 0,
+    gaps: playbackLoad === "cold" ? ["skill-effect-bone-frame-glb-joint-assumed", skillEffectColdLoadLatencyGap] : [],
     lifeSpan: { initialSeconds: 1.08, remainingSeconds: .58, destroyThresholdSeconds: 1e-4, ticks: 30 } } as unknown as SkillDispatchEffectActorInspection;
 }
 
@@ -41,7 +42,7 @@ describe("cast clock hold", () => {
     sources = {
       animation: { holdClock: vi.fn(), releaseClock: vi.fn(), clockStopReached: () => stopReached,
         inspection: () => ({ casts: 1, played: 1, skill: "3:1", token: "S", selection: null, schedule }) },
-      effects: () => ({ casts: 1, liveActors: actors.length, preparedActorPlaybacks: [],
+      effects: () => ({ casts: 1, liveActors: actors.length, preparedActorPlaybacks: [], playbackPreparationFailures: [],
         lastCast: { cast: 1, skill: "3:1", status: dispatchStatus, actors, unplaced: [], effectActorReferences: [], gaps: dispatchGaps } }),
     };
   });
@@ -83,12 +84,32 @@ describe("cast clock hold", () => {
     ready.mockReturnValue(true);
     castSeconds = .25; renderFrame();
     castSeconds = .5; stopReached = true; renderFrame();
-    await expect(held).resolves.toMatchObject({ castSeconds: .5, effectActors: [{ actorObject: initActorObject, stage: "init", stageCastSeconds: 0,
-      firstDrawnCastSeconds: .25, playbackLoad: "cold", playbackLoadGap: skillEffectColdLoadLatencyGap }] });
+    const frame = await held;
+    expect(frame).toMatchObject({ castSeconds: .5, effectActors: [{ actorObject: initActorObject, stage: "init", stageCastSeconds: 0,
+      playbackLoad: "cold", playbackAttachedAfterSeconds: 0, playbackGaps: [skillEffectColdLoadLatencyGap] }] });
+    expect(frame.effectActors[0]!.firstDraw!.castSeconds).toBe(.25);
+    expect(frame.effectActors[0]!.firstDraw!.castClockStepSeconds).toBeCloseTo(.05, 9);
     holds.release();
     const afterRelease = holds.hold({ stop: halfSecondStop, drawnActorObject: null });
     castSeconds = .5; stopReached = true; renderFrame();
-    await expect(afterRelease).resolves.toMatchObject({ effectActors: [{ firstDrawnCastSeconds: .5 }] });
+    await expect(afterRelease).resolves.toMatchObject({ effectActors: [{ firstDraw: { castSeconds: .5, castClockStepSeconds: .5 } }] });
+  });
+
+  it("records an actor spawned on a moment held at its stage as first drawn on the next stepped frame, with that frame's whole cast clock step", async () => {
+    let castSeconds = 0;
+    schedule = { status: "scheduled", get castSeconds() { return castSeconds; }, transitions: [{ kind: "init", atSeconds: 0, shotTimeSeconds: 1.08 }] } as unknown as SkillCastScheduleInspection;
+    const holds = createCastClockHolds(scene, sources, () => "frame copy");
+    vi.spyOn(particles, "isReady").mockReturnValue(true);
+    particles.isVisible = false; actors = [initActor("playing")]; stopReached = true;
+    const castStart = holds.hold({ stop: { cast: 1, kind: "cast-seconds", castSeconds: 0 }, drawnActorObject: null });
+    renderFrame();
+    await castStart;
+    stopReached = false;
+    const held = holds.hold({ stop: halfSecondStop, drawnActorObject: initActorObject });
+    particles.isVisible = true; castSeconds = .3; renderFrame();
+    castSeconds = .5; stopReached = true; renderFrame();
+    await expect(held).resolves.toMatchObject({ effectActors: [{ stageCastSeconds: 0, playbackLoad: "prepared", playbackGaps: [],
+      firstDraw: { castSeconds: .3, castClockStepSeconds: .3 } }] });
   });
 
   it("copies the frame that reaches a stop with no named actor without waiting for effects", async () => {
