@@ -25,3 +25,4 @@ tests/fixtures/db26/** -text
 tests/fixtures/world/** -text
 tests/fixtures/db27/** -text
 tests/fixtures/db28/** -text
+recipes/actors/combat-role-route-proof.json -text

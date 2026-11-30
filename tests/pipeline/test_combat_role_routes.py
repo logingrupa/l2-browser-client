@@ -3,12 +3,14 @@ import hashlib
 import json
 from pathlib import Path
 import sys
+import tempfile
 import unittest
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
-from actors.combat_role_routes import (COMBAT_ROLE_ROUTE_PROOF, CONFIG_ROLE_WITHOUT_RECIPE_DETAIL, CombatRouteSourceConflict, bind_combat_role_routes,
+from actors.combat_role_routes import (COMBAT_ROLE_ROUTE_PROOF, CONFIG_ROLE_WITHOUT_RECIPE_DETAIL, CombatRoleRouteProofError,
+                                       CombatRouteSourceConflict, bind_combat_role_routes,
                                        bound_route_records, combat_route_config_manifest, combat_route_table_manifest,
                                        descriptor_record_field_names, read_combat_role_route_proof)
 from actors.combat_sound_route_recipe import read_combat_sound_route_recipe
@@ -200,15 +202,6 @@ class CombatRoleRouteBindingTests(unittest.TestCase):
         self.assertEqual(result['unresolved']['defense'], {'reason': 'combat-role-route-unresolved:npcgrp/defense',
                                                            'detail': 'route proof has 0 GetDefenseItemSound anchors'})
 
-    def test_a_proof_whose_hash_differs_from_the_pin_or_a_missing_proof_leaves_every_proof_role_unresolved(self):
-        for label, proof, detail in (('hash differs', {**synthetic_proof(), 'sha256': 'e' * 64}, 'route proof hash differs from the pin'),
-                                     ('missing', None, 'route proof is missing')):
-            with self.subTest(label):
-                result = bind_combat_role_routes(synthetic_manifest(), proof, NO_RECIPE_ROUTES)
-                self.assertEqual(result['routes'], {})
-                self.assertEqual(list(result['unresolved']), ['attackItem', 'attackVoice', 'defense', 'damage'])
-                self.assertEqual({entry['detail'] for entry in result['unresolved'].values()}, {detail})
-
     def test_a_getter_offset_that_maps_to_zero_or_several_members_stays_unresolved(self):
         native = dict(SYNTHETIC_NATIVE)
         native['GetDamageSound 0x3'] = 'NPC: +0x20/+0x24 or +0x30/+0x34'
@@ -385,22 +378,44 @@ class RecipeRouteBindingTests(unittest.TestCase):
 
 
 class CombatRoleRouteProofTests(unittest.TestCase):
-    def test_the_pin_names_the_route_proof_path_its_main_checkout_default_and_hash(self):
-        self.assertEqual(COMBAT_ROLE_ROUTE_PROOF['path'],
-                         'artifacts/native-parity/research/native-sound-answers-20261107/evidence/q4-hit-sounds-verify/verify_anchors.json')
-        self.assertEqual(COMBAT_ROLE_ROUTE_PROOF['sha256'], '03c3a03627d8c71527ef93c23f79cc574b34d27450b76a3b7a7d44810a4ab785')
+    def test_the_pin_names_the_tracked_route_proof_recipe_and_its_hash(self):
+        self.assertEqual(COMBAT_ROLE_ROUTE_PROOF, {'path': 'recipes/actors/combat-role-route-proof.json',
+                                                   'sha256': '03c3a03627d8c71527ef93c23f79cc574b34d27450b76a3b7a7d44810a4ab785'})
 
-    def test_reading_a_proof_reports_its_measured_hash_and_parses_only_a_pinned_document(self):
-        import tempfile
+    def test_the_tracked_route_proof_hashes_to_the_pin(self):
+        payload = (ROOT / COMBAT_ROLE_ROUTE_PROOF['path']).read_bytes()
+        self.assertEqual(hashlib.sha256(payload).hexdigest(), COMBAT_ROLE_ROUTE_PROOF['sha256'])
+        self.assertEqual(read_combat_role_route_proof(ROOT), {'path': COMBAT_ROLE_ROUTE_PROOF['path'], 'sha256': COMBAT_ROLE_ROUTE_PROOF['sha256'],
+                                                              'native': json.loads(payload)['native']})
+
+    def test_a_missing_route_proof_refuses_the_conversion(self):
         with tempfile.TemporaryDirectory(prefix='route-proof-') as temporary:
-            root = Path(temporary)
-            self.assertIsNone(read_combat_role_route_proof([root]))
-            proof_path = root / COMBAT_ROLE_ROUTE_PROOF['path']
+            with self.assertRaisesRegex(CombatRoleRouteProofError,
+                                        '^recipes/actors/combat-role-route-proof.json is missing; the combat role route proof is a tracked recipe'):
+                read_combat_role_route_proof(Path(temporary))
+
+    def test_a_route_proof_whose_hash_differs_from_the_pin_refuses_the_conversion(self):
+        with tempfile.TemporaryDirectory(prefix='route-proof-') as temporary:
+            proof_path = Path(temporary) / COMBAT_ROLE_ROUTE_PROOF['path']
             proof_path.parent.mkdir(parents=True)
             payload = json.dumps({'native': SYNTHETIC_NATIVE}).encode()
             proof_path.write_bytes(payload)
-            self.assertEqual(read_combat_role_route_proof([root]),
-                             {'path': COMBAT_ROLE_ROUTE_PROOF['path'], 'sha256': hashlib.sha256(payload).hexdigest(), 'native': None})
+            with self.assertRaisesRegex(CombatRoleRouteProofError,
+                                        f'^recipes/actors/combat-role-route-proof.json SHA-256 {hashlib.sha256(payload).hexdigest()} differs from '
+                                        f'the pin {COMBAT_ROLE_ROUTE_PROOF["sha256"]};'):
+                read_combat_role_route_proof(Path(temporary))
+
+    def test_the_tracked_route_proof_binds_npcgrp_attack_item_defense_and_damage_and_leaves_attack_voice_unresolved(self):
+        result = bind_combat_role_routes(synthetic_manifest(), read_combat_role_route_proof(ROOT), committed_recipe())
+        serialization = 'FL2NpcData::Serialize 0x104654f0'
+        self.assertEqual({role: (route['fieldName'], route['routeProof']) for role, route in result['routes'].items()}, {
+            role: (field_name, {'proofPath': 'recipes/actors/combat-role-route-proof.json', 'proofSha256': COMBAT_ROLE_ROUTE_PROOF['sha256'],
+                                'anchors': [getter, serialization]})
+            for role, field_name, getter in (('attackItem', 'first_field', 'GetAttackItemSound 0x1061ec50'),
+                                             ('defense', 'second_field', 'GetDefenseItemSound 0x1061f0a0'),
+                                             ('damage', 'third_field', 'GetDamageSound 0x1061f9a0'))})
+        self.assertEqual(result['unresolved'], {'attackVoice': {'reason': 'combat-role-route-unresolved:npcgrp/attackVoice',
+                                                                'detail': f'GetAttackVoiceSound 0x10615810 reads no sound member of {serialization}'}})
 
 
 if __name__ == '__main__':

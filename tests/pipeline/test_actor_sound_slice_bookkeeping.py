@@ -16,7 +16,7 @@ from actors import actor_sound_batch, actor_sound_conversion
 from actors.actor_sound_batch import (ActorSoundBundles, CombatAudioCapacityExceededError, actor_sound_run_summary, run_actor_sound_slice,
                                       write_actor_sound_census)
 from actors.actor_sound_conversion import ACTOR_SOUND_GAP_ROWS_RELATIVE_PATH, ActorSoundConversionRun
-from actors.combat_role_routes import COMBAT_ROLE_ROUTE_PROOF
+from actors.combat_role_routes import COMBAT_ROLE_ROUTE_PROOF, read_combat_role_route_proof
 from actors.combat_sound_route_recipe import read_combat_sound_route_recipe
 from actors.npc_store_records import file_output_record
 from catalog_store_fixture import write_profile_manifest, write_store_catalog
@@ -67,9 +67,9 @@ def unresolved_route_entry(table, role, detail):
 
 
 def expected_census():
-    synthetic_table_routes = {role: unresolved_route_entry('npcgrp', role, 'route proof is missing') for role in NPCGRP_ROLES}
+    synthetic_table_routes = {role: unresolved_route_entry('npcgrp', role, 'FL2NpcData::Serialize 0x104654f0 names no sound member in DAT order') for role in NPCGRP_ROLES}
     route_recipe = read_combat_sound_route_recipe(ROOT)
-    return {'schemaVersion': 1, 'routeProof': {'path': COMBAT_ROLE_ROUTE_PROOF['path'], 'sha256': None},
+    return {'schemaVersion': 1, 'routeProof': {'path': COMBAT_ROLE_ROUTE_PROOF['path'], 'sha256': COMBAT_ROLE_ROUTE_PROOF['sha256']},
             'routeRecipe': {'path': 'recipes/actors/combat-sound-routes.json', 'sha256': route_recipe['sha256']},
             'routes': {'chargrp': synthetic_table_routes, 'npcgrp': synthetic_table_routes, 'armorgrp': synthetic_table_routes,
                        'weapongrp': synthetic_table_routes, 'skillsoundgrp': synthetic_table_routes,
@@ -90,7 +90,7 @@ CLIENT_ACCESS_WITHOUT_ALAUDIO = SimpleNamespace(require_equal_file=refuse_the_al
 class ManifestActorSoundRun(SyntheticActorSoundRun):
     def __init__(self, project_root):
         super().__init__(project_root, FIRST_BUILDER_SHA256)
-        self.client_access, self.route_proof = CLIENT_ACCESS_WITHOUT_ALAUDIO, None
+        self.client_access, self.route_proof = CLIENT_ACCESS_WITHOUT_ALAUDIO, read_combat_role_route_proof()
 
     def built_bundle(self, bundle_key, actor_rows, routes_by_table, inventory, coverage_rows, step_directory):
         manifest_path = self.store_root / 'combat-audio' / GREMLIN_MANIFEST_SHA256 / 'manifest.json'
@@ -226,7 +226,6 @@ class ActorSoundHashReuseTests(ActorSoundSliceFixture, unittest.TestCase):
             return read_bytes(path)
 
         with mock.patch.object(actor_sound_conversion, 'ActorPackageCensus'), \
-                mock.patch.object(actor_sound_conversion, 'read_combat_role_route_proof', return_value=None), \
                 mock.patch.object(actor_sound_conversion, 'locked_input_records', return_value=[LOCKED_SOUND_PACKAGE_RECORD]), \
                 mock.patch.object(Path, 'read_bytes', recorded_read_bytes):
             run = ConstructedActorSoundRun(self.project_root)
