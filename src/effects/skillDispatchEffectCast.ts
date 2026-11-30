@@ -2,7 +2,7 @@ import type { SkillCastStageTransition } from "../animation/skillCastStageRunner
 import type { NativeBoneAnchorView } from "../assets/native/NativeActor";
 import type { NativePawnSkeletalOwner } from "../assets/native/nativePawnSkeletalOwner";
 import type { MovementSourceCylinder } from "../runtime/worldMovementWiring";
-import { locateEffectActorSpawn, locateEffectCastingLifeSeconds, skillEffectShotAssociatedTargetsUnportedGap, type LocateEffectPawn } from "./locateEffectSpawns";
+import { locateEffectActorSpawn, locateEffectCastingLifeSeconds, type LocateEffectPawn } from "./locateEffectSpawns";
 import { nativeSkillShotPlacement } from "./nativeEffectShotPlacement";
 import type { SkillEffectPlaybackLoad } from "./preparedSkillEffectPlaybacks";
 import {
@@ -15,6 +15,7 @@ import {
 } from "./skillDispatchPlacements";
 import { sourcePlacementPose } from "./skillEffectActorPoses";
 import type { LocateEffectPlacement } from "./skillEffectPlacements";
+import { skillEffectShotAssociatedTargetsUnportedGap } from "./locateEffectGapNames";
 
 interface SkillCastRightHandBone {
   readonly boneName: string;

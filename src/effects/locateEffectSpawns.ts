@@ -5,6 +5,7 @@ import type { RotatorUnits } from "../shared/math/rotator";
 import type { SkillDispatchEffectActorSpawn } from "./skillDispatchEffectActor";
 import { locateEffectSpawnRotation, locateEffectWorldOffset, sourcePlacementPose } from "./skillEffectActorPoses";
 import type { LocateEffectAttachMethod, LocateEffectPlacement } from "./skillEffectPlacements";
+import { locateEffectCastingEffectScaleUnresolvedGap, locateEffectPawnPitchRollUnheldGap, locateEffectShotPendingGateUnverifiedGap, locateEffectSizeScaleRadiusUnresolvedGap, locateEffectTargetPositionUnreadGap, locateEffectTrailFollowUnportedGap, skillEffectShotAssociatedTargetsUnportedGap } from "./locateEffectGapNames";
 
 export interface LocateEffectPawn extends MovementSourceCylinder {
   readonly entityId: string;
@@ -30,14 +31,6 @@ export const locateEffectCastingLifeRule = {
   source: "rea-in/20261129-power-strike-cast-pc1-verify report.md:47 casting-life: castingLife = ShotTime + 0.2, or ShotTime - 0.46666667 when pawn+0x52c == 13, "
     + "only when ShotTime > 0; rea-in/20261130-skill-cast-pc4-verify report.md:16 pawn+0x52c holds cast_style",
 } as const;
-
-export const locateEffectCastingEffectScaleUnresolvedGap = "locate-effect-casting-effect-scale-unresolved";
-export const locateEffectSizeScaleRadiusUnresolvedGap = "locate-effect-size-scale-radius-unresolved";
-export const locateEffectTrailFollowUnportedGap = "locate-effect-trail-follow-unported";
-export const locateEffectShotPendingGateUnverifiedGap = "locate-effect-shot-pending-gate-unverified";
-export const locateEffectPawnPitchRollUnheldGap = "locate-effect-pawn-pitch-roll-unheld";
-export const skillEffectShotAssociatedTargetsUnportedGap = "skill-effect-shot-associated-targets-unported";
-export const locateEffectTargetPositionUnreadGap = "locate-effect-target-position-unread";
 
 const spawnPlacedAttachMethods: ReadonlySet<LocateEffectAttachMethod> = new Set(["none", "trail"]);
 

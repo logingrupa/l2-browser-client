@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
-import {
-  locateEffectOriginZUnresolvedGap, locateEffectOwnerDrawScaleUnresolvedGap, locateEffectSpawnRotation, locateEffectWorldOffset, verifiedLocateEffectMeshOriginZ,
-  type LocateEffectOffsetInput,
-} from "../../src/effects/skillEffectActorPoses";
+import { locateEffectSpawnRotation, locateEffectWorldOffset, verifiedLocateEffectMeshOriginZ, type LocateEffectOffsetInput } from "../../src/effects/skillEffectActorPoses";
+import { locateEffectOriginZUnresolvedGap, locateEffectOwnerDrawScaleUnresolvedGap } from "../../src/effects/locateEffectGapNames";
 
 const verifiedMagicOriginZMesh = verifiedLocateEffectMeshOriginZ[0]!.meshIdentity;
 const verifiedIceBoltFixtureDzUnits = -25.299999237060547;

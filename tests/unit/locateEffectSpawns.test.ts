@@ -1,11 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { vectorRotation } from "../../src/environment/model/lightmapRebuild/rotatorVector";
-import {
-  locateEffectActorSpawn, locateEffectAttachUnportedReason, locateEffectPawnPitchRollUnheldGap, locateEffectTargetPositionUnreadGap, locateEffectTrailFollowUnportedGap,
-  type LocateEffectPawn, type LocateEffectStageMoment,
-} from "../../src/effects/locateEffectSpawns";
-import { locateEffectProjectileBranchUnportedGap, locateEffectAttachMethods, type LocateEffectPlacement } from "../../src/effects/skillEffectPlacements";
+import { locateEffectActorSpawn, locateEffectAttachUnportedReason, type LocateEffectPawn, type LocateEffectStageMoment } from "../../src/effects/locateEffectSpawns";
+import { locateEffectAttachMethods, type LocateEffectPlacement } from "../../src/effects/skillEffectPlacements";
 import { rotatorAxes } from "../../src/shared/math/rotator";
+import { locateEffectPawnPitchRollUnheldGap, locateEffectProjectileBranchUnportedGap, locateEffectTargetPositionUnreadGap, locateEffectTrailFollowUnportedGap } from "../../src/effects/locateEffectGapNames";
 
 const reaFacingAwayCasterYawUnits = 49152;
 const reaFacingAwaySpawnRotation = { pitch: 0, yaw: 16383, roll: 0 };

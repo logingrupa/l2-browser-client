@@ -5,6 +5,7 @@ import type { NativePawnSkeletalOwner } from "../assets/native/nativePawnSkeleta
 import { rotatorAxes, type RotatorUnits } from "../shared/math/rotator";
 import type { Vector3 as SourceVector3 } from "../shared/math/vector3";
 import { sourcePositionToWorld, type SourcePosition } from "../world/sourceFrame";
+import { locateEffectOriginZUnresolvedGap, locateEffectOwnerDrawScaleUnresolvedGap } from "./locateEffectGapNames";
 
 export interface SkillEffectActorPose {
   readonly position: Vector3;
@@ -40,12 +41,7 @@ export const verifiedLocateEffectMeshOriginZ: readonly VerifiedLocateEffectMeshO
     + "Ice Bolt fixture dz -25.3; rea-in/20261129-power-strike-cast-pc1 q10.json fixture casterMesh Magic.MMagic_m000_f at casterDrawScale 1",
 }];
 
-export const locateEffectOwnerDrawScaleUnresolvedGap = "locate-effect-owner-draw-scale-unresolved";
 const zeroOffset: SourceVector3 = { x: 0, y: 0, z: 0 };
-
-export function locateEffectOriginZUnresolvedGap(meshIdentity: string | null): string {
-  return `locate-effect-origin-z-unresolved:${meshIdentity ?? "pawn-mesh-unbound"}`;
-}
 
 function sourceAxisInWorld(axis: SourceVector3): Vector3 {
   return new Vector3(axis.x, axis.z, axis.y);

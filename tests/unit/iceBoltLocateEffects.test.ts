@@ -7,18 +7,15 @@ import type { SkillCastStageTransition } from "../../src/animation/skillCastStag
 import type { NativeCatalogIndex } from "../../src/assets/native/nativeCatalogIndex";
 import type { NativePawnSkeletalOwner } from "../../src/assets/native/nativePawnSkeletalOwner";
 import { buildCastSkillIndex } from "../../src/effects/castSkillIndex";
-import {
-  locateEffectCastingEffectScaleUnresolvedGap, locateEffectCastingLifeRule, locateEffectCastingLifeSeconds, locateEffectPawnPitchRollUnheldGap,
-  locateEffectShotPendingGateUnverifiedGap, locateEffectSizeScaleRadiusUnresolvedGap, locateEffectTargetPositionUnreadGap, locateEffectTrailFollowUnportedGap,
-  skillEffectShotAssociatedTargetsUnportedGap,
-} from "../../src/effects/locateEffectSpawns";
+import { locateEffectCastingLifeRule, locateEffectCastingLifeSeconds } from "../../src/effects/locateEffectSpawns";
 import type { LoadedEffectComponent } from "../../src/effects/loadEffectComponent";
 import { parseEffectManifest, type EffectBundle, type EffectComponent, type EffectManifest } from "../../src/effects/nativeEffectComponents";
 import { createSkillCastPresentation, type SkillCastEvent } from "../../src/effects/skillCastPresentation";
-import { locateEffectOriginZUnresolvedGap, locateEffectOwnerDrawScaleUnresolvedGap, verifiedLocateEffectMeshOriginZ } from "../../src/effects/skillEffectActorPoses";
-import { locateEffectProjectileBranchUnportedGap } from "../../src/effects/skillEffectPlacements";
+import { verifiedLocateEffectMeshOriginZ } from "../../src/effects/skillEffectActorPoses";
+
 import type { MovementSourceCylinder } from "../../src/runtime/worldMovementWiring";
 import { servedIceBoltMagicType } from "./support/servedIceBoltClipsFixture";
+import { locateEffectCastingEffectScaleUnresolvedGap, locateEffectOriginZUnresolvedGap, locateEffectOwnerDrawScaleUnresolvedGap, locateEffectPawnPitchRollUnheldGap, locateEffectProjectileBranchUnportedGap, locateEffectShotPendingGateUnverifiedGap, locateEffectSizeScaleRadiusUnresolvedGap, locateEffectTargetPositionUnreadGap, locateEffectTrailFollowUnportedGap, skillEffectShotAssociatedTargetsUnportedGap } from "../../src/effects/locateEffectGapNames";
 
 const servedIceBoltManifestSha256 = "e6ccf433fb6234b13ba3f365ed6425da8f8bfd5bc812aea7a3ceba4ee98a78cc";
 const servedIceBoltManifest = parseEffectManifest(JSON.parse(readFileSync(`public/l2/effects/${servedIceBoltManifestSha256}/manifest.json`, "utf8")));

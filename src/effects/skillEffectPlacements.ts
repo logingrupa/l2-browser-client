@@ -1,5 +1,6 @@
 import type { Vector3 as SourceVector3 } from "../shared/math/vector3";
 import { effectObject, type EffectClassRecord, type EffectManifest, type EffectStageRecord } from "./nativeEffectComponents";
+import { locateEffectProjectileBranchUnportedGap, locateEffectShotProjectileUnportedGap } from "./locateEffectGapNames";
 
 export type SkillEffectAnchorSide = "caster" | "target";
 
@@ -40,8 +41,6 @@ export const locateEffectRelativeToCylinderDefault = {
   value: true,
   source: "rea-in/20261129-power-strike-cast-pc1-verify report.md:47 default-relative-to-cylinder: bRelativeToCylinder defaults to true",
 } as const;
-export const locateEffectProjectileBranchUnportedGap = "locate-effect-projectile-branch-unported";
-export const locateEffectShotProjectileUnportedGap = "locate-effect-shot-projectile-unported";
 const skillProjectileClassObject = "engine.nskillprojectile";
 const triggerShotSourceStage = "ShotActions";
 const locateEffectStageOfSourceStage: Readonly<Record<string, LocateEffectStage>> = { CastingActions: "init", ShotActions: "shot" };

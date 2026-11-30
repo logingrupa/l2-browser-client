@@ -1,16 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import {
-  locateEffectCastingEffectScaleUnresolvedGap, locateEffectPawnPitchRollUnheldGap, locateEffectShotPendingGateUnverifiedGap, locateEffectSizeScaleRadiusUnresolvedGap,
-  locateEffectTrailFollowUnportedGap, skillEffectShotAssociatedTargetsUnportedGap,
-} from "../../src/effects/locateEffectSpawns";
-import { locateEffectOriginZUnresolvedGap } from "../../src/effects/skillEffectActorPoses";
-import { locateEffectProjectileBranchUnportedGap } from "../../src/effects/skillEffectPlacements";
 import { frameSecondsCap } from "../../src/runtime/frameSecondsCap";
 import { desktopViewport, landscapePhone } from "./browserViewports";
 import { castAndCaptureHeldFrames, pngBytesOf, type CapturedCastFrame } from "./support/castFrameCapture";
 import { openSandboxTab, sandboxCastNoteTimeout, sandboxWorldReadyTimeout, servedGreaterMusverenEntityId, withContext } from "./support/sandboxCastPicker";
+import { locateEffectCastingEffectScaleUnresolvedGap, locateEffectOriginZUnresolvedGap, locateEffectPawnPitchRollUnheldGap, locateEffectProjectileBranchUnportedGap, locateEffectShotPendingGateUnverifiedGap, locateEffectSizeScaleRadiusUnresolvedGap, locateEffectTrailFollowUnportedGap, skillEffectShotAssociatedTargetsUnportedGap } from "../../src/effects/locateEffectGapNames";
 
 const evidenceDirectory = resolve("artifacts/skill-evidence");
 const castingActorObject = "lineageeffect.el_ice_bolt_ca";

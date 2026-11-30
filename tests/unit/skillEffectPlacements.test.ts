@@ -1,9 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parseEffectManifest, type EffectClassRecord, type EffectManifest, type EffectStageRecord } from "../../src/effects/nativeEffectComponents";
-import {
-  locateEffectPlacementInspection, locateEffectProjectileBranchUnportedGap, locateEffectShotProjectileUnportedGap, recordedLocateEffectPlacements,
-} from "../../src/effects/skillEffectPlacements";
+import { locateEffectPlacementInspection, recordedLocateEffectPlacements } from "../../src/effects/skillEffectPlacements";
+import { locateEffectProjectileBranchUnportedGap, locateEffectShotProjectileUnportedGap } from "../../src/effects/locateEffectGapNames";
 
 const servedIceBoltManifestSha256 = "e6ccf433fb6234b13ba3f365ed6425da8f8bfd5bc812aea7a3ceba4ee98a78cc";
 const servedIceBoltManifest = parseEffectManifest(JSON.parse(readFileSync(`public/l2/effects/${servedIceBoltManifestSha256}/manifest.json`, "utf8")));

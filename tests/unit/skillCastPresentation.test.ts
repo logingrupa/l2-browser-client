@@ -7,10 +7,11 @@ import type { NativeCatalogIndex, NativeCatalogLookup } from "../../src/assets/n
 import { buildCastSkillIndex } from "../../src/effects/castSkillIndex";
 import type { LoadedEffectComponent } from "../../src/effects/loadEffectComponent";
 import type { EffectBundle, EffectClassRecord, EffectComponent, EffectStageRecord } from "../../src/effects/nativeEffectComponents";
-import { locateEffectCastingEffectScaleUnresolvedGap, locateEffectPawnPitchRollUnheldGap } from "../../src/effects/locateEffectSpawns";
+
 import { createSkillCastPresentation, type SkillCastEvent } from "../../src/effects/skillCastPresentation";
 import type { MovementSourceCylinder } from "../../src/runtime/worldMovementWiring";
 import { readSyntheticParticleFixture } from "./support/particleFixtures";
+import { locateEffectCastingEffectScaleUnresolvedGap, locateEffectPawnPitchRollUnheldGap } from "../../src/effects/locateEffectGapNames";
 
 const bundlesByManifestSha256 = vi.hoisted(() => new Map<string, EffectBundle>());
 const resourceCachesPassedToBundleLoads = vi.hoisted(() => [] as unknown[]);
