@@ -357,8 +357,8 @@ class SkillSourceDispatchUnitTests(unittest.TestCase):
 
     def test_a_refused_placement_stops_the_unit_before_it_converts(self):
         rewrite_recipe(self.recipe_path, lambda recipe: recipe['sourceDispatch']['reviewedObservations']['init']['placement'].update(
-            adjustLifeGate='onCasterMagicAniStatusZero'))
-        with self.assertRaisesRegex(ValueError, 'adjustLifeGate must stay null'):
+            fadeOutStartRule='shot-time-plus-0.7'))
+        with self.assertRaisesRegex(ValueError, 'fadeOutStartRule must stay null'):
             convert_skill(self.run, 3, 1)
         self.assertEqual(self.run.migrated_recipes, [])
 
