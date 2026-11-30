@@ -26,6 +26,29 @@ async function casterOrientationRadians(page: Page): Promise<number> {
   return page.evaluate(() => window.__nativeSlice!.snapshot().entities.find(entity => entity.id === "local-player")!.orientationRadians);
 }
 
+const casterLocationAtInitSpawnKey = "casterLocationAtInitSpawn";
+
+async function recordCasterLocationOnInitSpawnFrame(page: Page, initActor: string): Promise<void> {
+  await page.evaluate(({ initActor, key }) => {
+    const store = window as unknown as Record<string, unknown>;
+    delete store[key];
+    const readEachFrame = () => {
+      const snapshot = window.__nativeSlice!.snapshot(), effects = snapshot.skillCast?.effects;
+      const spawned = effects && "lastCast" in effects ? effects.lastCast?.actors.some(actor => actor.actorObject === initActor) : false;
+      const caster = (snapshot.movement?.presenter.pawns ?? []).find(pawn => pawn.entityId === "local-player");
+      if (!spawned || caster === undefined) { requestAnimationFrame(readEachFrame); return; }
+      store[key] = [caster.location.x, caster.location.y, caster.location.z];
+    };
+    requestAnimationFrame(readEachFrame);
+  }, { initActor, key: casterLocationAtInitSpawnKey });
+}
+
+async function casterLocationOnInitSpawnFrame(page: Page): Promise<Point> {
+  await expect.poll(() => page.evaluate(key => (window as unknown as Record<string, unknown>)[key] !== undefined, casterLocationAtInitSpawnKey),
+    { timeout: sandboxCastNoteTimeout }).toBe(true);
+  return page.evaluate(key => (window as unknown as Record<string, Point>)[key]!, casterLocationAtInitSpawnKey);
+}
+
 async function shotMomentOfLatestCast(page: Page, shotActor: string, targetId: string): Promise<ShotMoment> {
   return page.evaluate(({ shotActor, targetId }) => new Promise<ShotMoment>(resolve => {
     const readEachFrame = () => {
@@ -98,7 +121,9 @@ test.describe("Power Strike dispatch effects in the sandbox from the shared nati
       await withContext(browser, contextOptions, async page => {
         const pageErrors = await openNativeWorldWithServedWeapon(page);
         const orientationBeforeCastRadians = await casterOrientationRadians(page);
+        await recordCasterLocationOnInitSpawnFrame(page, initActorObject);
         await castPowerStrikeAtGreaterMusveren(page);
+        const casterLocationAtInitSpawn = await casterLocationOnInitSpawnFrame(page);
         const moment = await shotMomentOfLatestCast(page, shotActorObject, greaterMusverenId);
         await page.screenshot({ path: resolve(evidenceDirectory, `sandbox-cast-3-1-facing-${viewportName}.png`) });
         expectCasterFacingTarget(orientationBeforeCastRadians, moment);
@@ -110,7 +135,7 @@ test.describe("Power Strike dispatch effects in the sandbox from the shared nati
         expect(init).toMatchObject({ stage: "init", spawnRotation: null, failure: null, drawScaleAppliedToParticles: false,
           attachBone: { boneName: "Weapon_R_Bone", fixtureBoneName: "Weapon_R_Bone", fixtureBoneIndex: 33, lost: false } });
         expect(init.lifeSpan!.initialSeconds).toBeCloseTo(verifiedShotTimeSeconds, 5);
-        init.spawnLocation.forEach((component, axis) => expect(Math.abs(component - moment.casterLocation[axis]!)).toBeLessThan(sourceUnitTolerance));
+        init.spawnLocation.forEach((component, axis) => expect(Math.abs(component - casterLocationAtInitSpawn[axis]!)).toBeLessThan(sourceUnitTolerance));
         expect(shot).toMatchObject({ stage: "shot", attachBone: null, lifeSpan: null, failure: null });
         expectShotAtTargetMinusHalfRadius(shot.spawnLocation, shot.spawnRotation!, moment);
         expect(pageErrors).toEqual([]);
