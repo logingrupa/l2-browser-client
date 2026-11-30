@@ -8,7 +8,7 @@ import {
   createEffectResourceCache, effectPrimitiveTextureUnresolvedReason, loadCastSkillEffectBundle, simulatedEffectEmitterClasses, type EffectBundle, type EffectComponent,
 } from "./nativeEffectComponents";
 import { loadEmitterActorPlayback } from "./particles/render/emitterActorPlayback";
-import { parseEmitterRecord } from "./particles/sim/emitterRecords";
+import { EmitterRecordError, parseEmitterRecord } from "./particles/sim/emitterRecords";
 import { listUnportedEmitterFeatures } from "./particles/sim/particleEmitter";
 import { createPreparedSkillEffectPlaybacks, type SkillEffectPlaybackPreparationFailure } from "./preparedSkillEffectPlaybacks";
 import { unspawnedSkillEffectActorLocation, type SkillDispatchEffectActor, type SkillEffectActorLocation } from "./skillDispatchEffectActor";
@@ -81,7 +81,12 @@ interface StagePlacements {
   readonly dispatch: readonly SkillDispatchActorPlacement[];
   readonly locateReads: readonly LocateEffectPlacementRead[];
   readonly locate: readonly LocateEffectPlacement[];
+  readonly featureGaps: readonly string[];
 }
+
+type ActorEmitterFeatureRead =
+  | { readonly status: "parsed"; readonly featureGaps: readonly string[] }
+  | { readonly status: "unparsed"; readonly reason: string };
 
 const skillEffectPlacementUnresolvedReason = "skill-effect-placement-unresolved";
 const skillCastSupersededReason = "skill-cast-superseded";
@@ -108,9 +113,38 @@ function locateReadActorObject(read: LocateEffectPlacementRead): string {
   return read.status === "placed" ? read.placement.actorObject : read.actorObject;
 }
 
+function readActorEmitterFeatures(bundle: EffectBundle, actorObject: string): ActorEmitterFeatureRead {
+  try {
+    return { status: "parsed", featureGaps: simulatedComponentsOf(bundle, actorObject).flatMap(component => listUnportedEmitterFeatures(parseEmitterRecord(component))
+      .map(feature => `${component.object} ${feature.reason}`)) };
+  } catch (failure) {
+    if (!(failure instanceof EmitterRecordError)) throw failure;
+    return { status: "unparsed", reason: failure.message };
+  }
+}
+
 function stagePlacementsOf(bundle: EffectBundle): StagePlacements {
-  const locateReads = recordedLocateEffectPlacements(bundle.manifest);
-  return { dispatch: drawableDispatchPlacements(bundle), locateReads,
+  const featureReadsByActor = new Map<string, ActorEmitterFeatureRead>();
+  const featureReadOf = (actorObject: string): ActorEmitterFeatureRead => {
+    const known = featureReadsByActor.get(actorObject);
+    if (known) return known;
+    const read = readActorEmitterFeatures(bundle, actorObject);
+    featureReadsByActor.set(actorObject, read);
+    return read;
+  };
+  const dispatch = drawableDispatchPlacements(bundle).map((placed): SkillDispatchActorPlacement => {
+    if (placed.status !== "placed") return placed;
+    const featureRead = featureReadOf(placed.actorObject);
+    return featureRead.status === "parsed" ? placed : { status: "unplaced", actorObject: placed.actorObject, stage: placed.placement.stage, reason: featureRead.reason };
+  });
+  const locateReads = recordedLocateEffectPlacements(bundle.manifest).map((read): LocateEffectPlacementRead => {
+    if (read.status !== "placed") return read;
+    const featureRead = featureReadOf(read.placement.actorObject);
+    return featureRead.status === "parsed" ? read
+      : { status: "unplaced", actorObject: read.placement.actorObject, sourceStage: read.placement.sourceStage, reason: featureRead.reason };
+  });
+  const featureGaps = [...new Set([...featureReadsByActor.values()].flatMap(read => read.status === "parsed" ? read.featureGaps : []))].sort();
+  return { dispatch, locateReads, featureGaps,
     locate: locateReads.flatMap(read => read.status === "placed" && simulatedComponentsOf(bundle, read.placement.actorObject).length > 0 ? [read.placement] : []) };
 }
 
@@ -137,12 +171,6 @@ function notDrawnOf(bundle: EffectBundle, placements: StagePlacements): SkillCas
     }
   }
   return notDrawn;
-}
-
-function featureGapsOf(bundle: EffectBundle, actorObjects: readonly string[]): string[] {
-  const components = actorObjects.flatMap(actorObject => simulatedComponentsOf(bundle, actorObject));
-  return [...new Set(components.flatMap(component => listUnportedEmitterFeatures(parseEmitterRecord(component))
-    .map(feature => `${component.object} ${feature.reason}`)))].sort();
 }
 
 export function createSkillCastPresentation(context: SkillCastPresentationContext): SkillCastPresentation {
@@ -251,7 +279,7 @@ export function createSkillCastPresentation(context: SkillCastPresentationContex
         ...stagePlacements.locateReads.flatMap(read => read.status === "placed" ? [locateEffectPlacementInspection(read.placement)] : []),
         ...placedDispatch.map(skillDispatchPlacementInspection)];
       return { ...answered, reason: null, emitterActors: placedDispatch.length + stagePlacements.locate.length, placements,
-        notDrawn: notDrawnOf(bundle, stagePlacements), featureGaps: featureGapsOf(bundle, drawnActorObjectsOf(stagePlacements)), namedGaps: lookup.namedGaps };
+        notDrawn: notDrawnOf(bundle, stagePlacements), featureGaps: stagePlacements.featureGaps, namedGaps: lookup.namedGaps };
     },
     observeStage(notice) {
       if (disposed || "stagesUnavailable" in notice) return;

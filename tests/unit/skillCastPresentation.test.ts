@@ -178,6 +178,26 @@ describe("skill cast presentation", () => {
     expect(await presentation.present(castOf(13, 1))).toMatchObject({ catalogStatus: "not-in-catalog", namedGaps: [] });
   });
 
+  it("lists an actor whose emitter record does not parse as not drawn and still presents and spawns the other actor", async () => {
+    const malformedActorObject = `${actorObject}Malformed`, malformedComponentObject = `${malformedActorObject}.SpriteEmitter0`;
+    const { presentation, lastCast } = presentedSkill(15, 1, [casterStage(actorObject), casterStage(malformedActorObject)]);
+    const manifestSha256 = "5".repeat(64), healthyBundle = bundlesByManifestSha256.get(manifestSha256)!;
+    bundlesByManifestSha256.set(manifestSha256, { ...healthyBundle, manifest: { ...healthyBundle.manifest,
+      actors: [...healthyBundle.manifest.actors, { ...healthyBundle.manifest.actors[0]!, object: malformedActorObject }],
+      components: [...healthyBundle.manifest.components, { ...healthyBundle.manifest.components[0]!, object: malformedComponentObject, actor: malformedActorObject,
+        properties: {}, effectiveProperties: {} }] } });
+    const cast = castOf(15, 1);
+    const inspection = await presentation.present(cast);
+    expect(inspection).toMatchObject({ reason: null, emitterActors: 1, placements: [{ actorObject, source: "locate-effect", side: "caster" }] });
+    expect(inspection.notDrawn).toEqual([{ object: malformedActorObject, reason: expect.stringMatching(/^Emitter record .*SpriteEmitter0: field .* has no Interlude class default/) }]);
+    expect(inspection.featureGaps.every(gap => gap.startsWith(spriteFixture.components[0]!.object))).toBe(true);
+    await flushLoads();
+    expect(presentation.effectsInspection()).toMatchObject({ preparedActorPlaybacks: [actorObject], playbackPreparationFailures: [] });
+    presentation.observeStage({ event: cast, transition: initTransition });
+    await flushLoads();
+    expect(lastCast().actors).toMatchObject([{ actorObject, stage: "init", status: "playing" }]);
+  });
+
   it("ignores the stages of a superseded cast and destroys every spawned actor when the presentation is disposed", async () => {
     const { presentation, lastCast, playbackRootsInScene } = presentedSkill(11, 1, [casterStage(actorObject)]);
     const first = castOf(11, 1), second = castOf(11, 1);
