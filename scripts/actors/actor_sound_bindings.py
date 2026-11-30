@@ -3,6 +3,7 @@ import re
 
 from actors.actor_unit_inventory import decoded_string_values
 from actors.npc_requests import GAP_STATUS, SOUND_IDENTITY_UNRESOLVED_REASON
+from actors.skill_sound_row_join import ROW_ORDINAL_FIELD, SKILL_SOUND_SELECTION_KIND, skill_sound_member_native_numeric_fields, skill_sound_row_match
 from actors.skill_unit_inventory import SKILL_SOUND_ROW_UNIT_KIND
 from native_assets_lib.combat_audio_bundle import ADMITTED, POLICY, RECIPE_KIND
 from native_store.gap_rows import QUALIFIED_OBJECT_NAME_PATTERN
@@ -19,7 +20,6 @@ REFERENCE_COUNT_NAMES = {'exact-identity': 'exactIdentity', 'unique-package-leaf
 NPC_NAMES_NO_SOUND_REASON = 'npc-names-no-sound'
 SKILL_SOUND_TABLE_NAME = 'skillsoundgrp'
 SKILL_SOUND_ROW_NAMES_NO_SOUND_REASON = 'skill-sound-row-names-no-sound'
-SKILL_SOUND_ROW_MATCH_AMBIGUOUS_REASON_PREFIX = 'skillsound-row-match-ambiguous:'
 ROLE_WORD_BOUNDARY = re.compile(r'(?<=[a-z])(?=[A-Z])')
 
 
@@ -52,6 +52,7 @@ def member_selection(bundle_key, actor_row, role, record):
     selection_id = f'{actor_sound_selection_id(bundle_key, actor_row["table"])}-{selection_role_token(role)}-member-{record["member"]}'
     selection = base_actor_sound_selection(selection_id, actor_row, {role: record['fieldName']})
     selection['label'] = f'{actor_row["label"]} {role} member {record["member"]}'
+    selection.update(skill_sound_member_native_numeric_fields(record))
     return selection
 
 
@@ -83,11 +84,10 @@ def skill_sound_row_key(row_ordinal):
     return f'{SKILL_SOUND_ROW_UNIT_KIND}:{row_ordinal}'
 
 
-def skill_sound_row_actor_row(row_ordinal, sound_row):
+def skill_sound_row_actor_row(row_ordinal, sound_row, same_identity_rows):
     skill_id, level = sound_row['skill_id'], sound_row['skill_level']
-    return {'table': SKILL_SOUND_TABLE_NAME, 'kind': 'skill', 'label': f'{SKILL_SOUND_TABLE_NAME} row {row_ordinal} (skill {skill_id} level {level})',
-            'skillId': skill_id, 'level': level,
-            'match': [{'pointer': '/skill_id', 'value': skill_id}, {'pointer': '/skill_level', 'value': level}]}
+    return {'table': SKILL_SOUND_TABLE_NAME, 'kind': SKILL_SOUND_SELECTION_KIND, 'label': f'{SKILL_SOUND_TABLE_NAME} row {row_ordinal} (skill {skill_id} level {level})',
+            'skillId': skill_id, 'level': level, ROW_ORDINAL_FIELD: row_ordinal, 'match': skill_sound_row_match(sound_row, same_identity_rows)}
 
 
 def build_actor_sound_recipe(bundle_key, actor_rows, decoded_rows, routes_by_table, recipe_inputs):

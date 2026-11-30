@@ -14,7 +14,9 @@
     "verifiedFactsSha256": "005bb99792867cb6a9782c51c556af7fa92f13096cc1395eb78b95c84472fc45",
     "meshTypeFactsSha256": "c64255952883708dd3c0bf46a172514e970df878a5087132cb7141b43b1d6453",
     "meshTypeMethod": "Byte replay of the mesh type claims on the lock-equal Engine.dll and DAT rows: 127 of 127 instructions and 46 of 46 data rows, decision row P1153.",
-    "meshTypeWorkflow": "wf_1821e7d7-8fe"
+    "meshTypeWorkflow": "wf_1821e7d7-8fe",
+    "skillSoundRowWalkMethod": "REA answer pc2-q4-sound-row-order (rea-in/20261130-skill-cast-pc2/q4.json, sha256 6867af8eaafbe30030d743aa28cbbc388bfe955989ed96eb162672e7816caedb) rechecked on the lock-equal Engine.dll bytes: the loader 0x104734bb inserts rows in file order, the insert 0x1045a530 and rehash 0x1045a450 prepend to the skill id bucket, MultiFind 0x10458ba0 appends matches in chain order and GetSkillSoundData 0x104782e0 returns the first exact level, else the last level 1 row walked (tests/pipeline/test_skill_sound_row_selection.py).",
+    "stageMemberNumericMethod": "Byte replay on the lock-equal Engine.dll of FL2SkillSoundData::Serialize 0x1044ec30, the SkillSoundgrp.txt loader 0x10473370 and the APawn::PlaySkillSound 0x104ee5a0 stage switch: each stage plays its three members with the volume divided by 255.0 and the radius of the same member (tests/pipeline/test_skill_sound_row_join.py)."
   },
   "ordinalNotation": "Zero-based logical DAT field ordinals: a length-prefixed string is one field, a count is one field, and a counted list expands by its count. ordinalConstant is the ordinal with every count term at zero, and ordinalCountTerms is the number of counted lists the ordinal sums.",
   "routes": [
@@ -27,29 +29,66 @@
         "APawn::PlaySkillSound 0x104ee5a0",
         "APawn::SkillEffectInit 0x104fa6ad"
       ],
-      "selector": "GetSkillSoundData 0x10478280 takes the row of the skill id and level, else the level 1 row of the skill id.",
+      "selector": "GetSkillSoundData 0x10478280 walks the rows the skill id lookup 0x10311ab8 returns newest first (skillsoundgrp file order reversed): an exact level match returns that row, so the last file row of the requested level; otherwise the last level 1 row walked wins, so the earliest level 1 file row; with no match it returns none.",
       "trigger": "APawn::SkillEffectInit 0x104fa6ad calls APawn::PlaySkillSound 0x104ee5a0 stage 1 with a non-null effect actor; the sound plays on the effect actor.",
+      "stage": 1,
       "members": [
         {
           "member": 0,
           "rowMember": "+0x08",
           "datFieldOrdinal": "2",
           "ordinalConstant": 2,
-          "ordinalCountTerms": 0
+          "ordinalCountTerms": 0,
+          "volume": {
+            "rowMember": "+0x2c",
+            "datFieldOrdinal": "5",
+            "ordinalConstant": 5,
+            "ordinalCountTerms": 0
+          },
+          "radius": {
+            "rowMember": "+0x38",
+            "datFieldOrdinal": "6",
+            "ordinalConstant": 6,
+            "ordinalCountTerms": 0
+          }
         },
         {
           "member": 1,
           "rowMember": "+0x0c",
           "datFieldOrdinal": "11",
           "ordinalConstant": 11,
-          "ordinalCountTerms": 0
+          "ordinalCountTerms": 0,
+          "volume": {
+            "rowMember": "+0x30",
+            "datFieldOrdinal": "14",
+            "ordinalConstant": 14,
+            "ordinalCountTerms": 0
+          },
+          "radius": {
+            "rowMember": "+0x3c",
+            "datFieldOrdinal": "15",
+            "ordinalConstant": 15,
+            "ordinalCountTerms": 0
+          }
         },
         {
           "member": 2,
           "rowMember": "+0x10",
           "datFieldOrdinal": "20",
           "ordinalConstant": 20,
-          "ordinalCountTerms": 0
+          "ordinalCountTerms": 0,
+          "volume": {
+            "rowMember": "+0x34",
+            "datFieldOrdinal": "23",
+            "ordinalConstant": 23,
+            "ordinalCountTerms": 0
+          },
+          "radius": {
+            "rowMember": "+0x40",
+            "datFieldOrdinal": "24",
+            "ordinalConstant": 24,
+            "ordinalCountTerms": 0
+          }
         }
       ]
     },
@@ -62,29 +101,66 @@
         "APawn::PlaySkillSound 0x104ee5a0",
         "APawn::SkillEffectShot 0x1050ceb2"
       ],
-      "selector": "GetSkillSoundData 0x10478280 takes the row of the skill id and level, else the level 1 row of the skill id.",
+      "selector": "GetSkillSoundData 0x10478280 walks the rows the skill id lookup 0x10311ab8 returns newest first (skillsoundgrp file order reversed): an exact level match returns that row, so the last file row of the requested level; otherwise the last level 1 row walked wins, so the earliest level 1 file row; with no match it returns none.",
       "trigger": "APawn::SkillEffectShot 0x1050ceb2 calls APawn::PlaySkillSound 0x104ee5a0 stage 2.",
+      "stage": 2,
       "members": [
         {
           "member": 0,
           "rowMember": "+0x14",
           "datFieldOrdinal": "3",
           "ordinalConstant": 3,
-          "ordinalCountTerms": 0
+          "ordinalCountTerms": 0,
+          "volume": {
+            "rowMember": "+0x44",
+            "datFieldOrdinal": "7",
+            "ordinalConstant": 7,
+            "ordinalCountTerms": 0
+          },
+          "radius": {
+            "rowMember": "+0x50",
+            "datFieldOrdinal": "8",
+            "ordinalConstant": 8,
+            "ordinalCountTerms": 0
+          }
         },
         {
           "member": 1,
           "rowMember": "+0x18",
           "datFieldOrdinal": "12",
           "ordinalConstant": 12,
-          "ordinalCountTerms": 0
+          "ordinalCountTerms": 0,
+          "volume": {
+            "rowMember": "+0x48",
+            "datFieldOrdinal": "16",
+            "ordinalConstant": 16,
+            "ordinalCountTerms": 0
+          },
+          "radius": {
+            "rowMember": "+0x54",
+            "datFieldOrdinal": "17",
+            "ordinalConstant": 17,
+            "ordinalCountTerms": 0
+          }
         },
         {
           "member": 2,
           "rowMember": "+0x1c",
           "datFieldOrdinal": "21",
           "ordinalConstant": 21,
-          "ordinalCountTerms": 0
+          "ordinalCountTerms": 0,
+          "volume": {
+            "rowMember": "+0x4c",
+            "datFieldOrdinal": "25",
+            "ordinalConstant": 25,
+            "ordinalCountTerms": 0
+          },
+          "radius": {
+            "rowMember": "+0x58",
+            "datFieldOrdinal": "26",
+            "ordinalConstant": 26,
+            "ordinalCountTerms": 0
+          }
         }
       ]
     },

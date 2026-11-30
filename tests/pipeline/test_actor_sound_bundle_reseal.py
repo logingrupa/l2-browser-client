@@ -12,7 +12,7 @@ from actors.actor_sound_batch import ActorSoundBundles, run_actor_sound_slice
 from actors.actor_sound_bindings import (ACTOR_SOUND_STEP, NPC_NAMES_NO_SOUND_REASON, SKILL_SOUND_ROW_NAMES_NO_SOUND_REASON,
                                          actor_sound_bundle_id)
 from actors.actor_sound_conversion import (ACTOR_SOUND_ALGORITHM_VERSION, ACTOR_SOUND_GAP_ROWS_RELATIVE_PATH, ACTOR_SOUND_UNIT_STEP,
-                                           ActorSoundConversionRun, NoSoundBundle)
+                                           ActorSoundConversionRun, GapOnlyBundle)
 from actors.combat_sound_route_recipe import read_combat_sound_route_recipe
 from catalog_store_fixture import write_profile_manifest, write_store_catalog
 from native_store.catalog_writer import read_store_catalog
@@ -74,6 +74,7 @@ class ActorSoundBundleResealTests(unittest.TestCase):
 
     def run_batch(self, builder_sha256, skill_sound_rows=()):
         run = SyntheticActorSoundRun(self.project_root, builder_sha256)
+        run.tables['skillsoundgrp']['rows'] = list(skill_sound_rows)
         outcomes = run_actor_sound_slice(run, ActorSoundBundles(self.project_root, run.store_root, list(skill_sound_rows)), 5,
                                          lambda: self.preflights.append(builder_sha256))
         return run, outcomes
@@ -121,17 +122,31 @@ class ActorSoundBundleResealTests(unittest.TestCase):
         _, second_outcomes = self.run_batch(FIRST_BUILDER_SHA256, SILENT_SKILL_SOUND_ROWS)
         self.assertEqual(second_outcomes, [])
 
-    def test_a_skill_sound_row_whose_skill_and_level_match_two_rows_seals_as_ambiguous(self):
+    def test_each_row_of_a_duplicate_skill_and_level_pair_seals_its_own_row_ordinal_and_resolves_to_its_own_row(self):
         rows = [{**SILENT_SKILL_SOUND_ROWS[0], 'cast_first': 'SkillSound.a'}, {**SILENT_SKILL_SOUND_ROWS[0], 'cast_first': 'SkillSound.b'}]
-        _, outcomes = self.run_batch(FIRST_BUILDER_SHA256, rows)
-        self.assertEqual([(outcome['key'], outcome['reason']) for outcome in outcomes[1:]],
-                         [('skill-sound-row:0', 'skillsound-row-match-ambiguous:2'), ('skill-sound-row:1', 'skillsound-row-match-ambiguous:2')])
+        run, outcomes = self.run_batch(FIRST_BUILDER_SHA256, rows)
+        self.assertEqual([outcome['key'] for outcome in outcomes[1:]], ['skill-sound-row:0', 'skill-sound-row:1'])
+        receipts = {receipt['unitKey']: receipt for receipt in run.bundle_ledger.sealed_receipts()}
+        self.assertEqual([receipts[f'skill-sound-row:{ordinal}']['config']['actorRows'][0]['rowOrdinal'] for ordinal in (0, 1)], [0, 1])
+        self.assertEqual([receipts[f'skill-sound-row:{ordinal}']['config']['actorRows'][0]['match'][2:] for ordinal in (0, 1)],
+                         [[{'pointer': '/cast_first', 'value': 'SkillSound.a'}], [{'pointer': '/cast_first', 'value': 'SkillSound.b'}]])
+        self.assertEqual([run.actor_table_row(receipts[f'skill-sound-row:{ordinal}']['config']['actorRows'][0]) for ordinal in (0, 1)], rows)
+
+    def test_both_rows_of_a_byte_identical_skill_and_level_pair_seal_as_the_named_identical_pair_gap(self):
+        rows = [{**SILENT_SKILL_SOUND_ROWS[0], 'cast_first': 'SkillSound.a'}] * 2
+        run, outcomes = self.run_batch(FIRST_BUILDER_SHA256, rows)
+        self.assertEqual([(outcome['key'], outcome['status'], outcome['reason']) for outcome in outcomes[1:]],
+                         [('skill-sound-row:0', 'gap', 'skillsound-row-identical-pair-ordinal-unrecorded:2'),
+                          ('skill-sound-row:1', 'gap', 'skillsound-row-identical-pair-ordinal-unrecorded:2')])
+        receipts = {receipt['unitKey']: receipt for receipt in run.bundle_ledger.sealed_receipts()}
+        self.assertEqual([receipts[f'skill-sound-row:{ordinal}']['config']['skillSoundRow']['rowOrdinal'] for ordinal in (0, 1)], [0, 1])
+        self.assertEqual(read_store_catalog(run.store_root)[0].get('combatAudio', []), [])
 
     def test_a_bundle_that_loses_its_sound_row_loses_its_combat_audio_record(self):
         run = SyntheticActorSoundRun(self.project_root, FIRST_BUILDER_SHA256)
         catalog, _ = read_store_catalog(run.store_root)
         write_store_catalog(run.store_root, {**catalog, 'combatAudio': [STALE_SKILL_COMBAT_AUDIO_RECORD]})
-        outcome, store_state = run.convert_no_sound_bundle(NoSoundBundle('skill-sound-row:0', SKILL_SOUND_ROW_NAMES_NO_SOUND_REASON,
+        outcome, store_state = run.convert_gap_only_bundle(GapOnlyBundle('skill-sound-row:0', SKILL_SOUND_ROW_NAMES_NO_SOUND_REASON,
                                                                          SKILLSOUNDGRP_IDENTITY, {}))
         ActorSoundBundles(self.project_root, run.store_root, SILENT_SKILL_SOUND_ROWS).synchronize_store(run, {'skill-sound-row:0': store_state}, {})
         self.assertEqual((outcome['status'], outcome['bundleId']), ('gap', None))

@@ -4,6 +4,7 @@ from pathlib import Path
 import re
 
 from actors.combat_role_routes import TABLE_SELECTION_KINDS, descriptor_record_field_names
+from actors.skill_sound_row_join import SKILL_SOUND_MEMBER_NUMERIC_NAMES, SKILL_SOUND_SELECTION_KIND, SKILL_SOUND_STAGE_FIELD
 from native_assets_lib.combat_audio_bundle import CONFIG_TABLE, SELECTION_KINDS
 from native_catalog.tables import interlude_table_layout
 from reference_client_guard import REFERENCE_CLIENT_LOCK_PATH, read_reference_client_lock
@@ -14,9 +15,11 @@ ENGINE_RELATIVE_PATH = 'system/Engine.dll'
 SHA256_HEX = re.compile(r'[0-9a-f]{64}')
 HEX_ADDRESS = re.compile(r'0x[0-9a-f]+')
 ROUTE_TEXT_FIELDS = ('selector', 'trigger')
-MEMBER_FIELDS = {'member', 'rowMember', 'datFieldOrdinal', 'ordinalConstant', 'ordinalCountTerms'}
+MEMBER_ORDINAL_FIELDS = {'rowMember', 'datFieldOrdinal', 'ordinalConstant', 'ordinalCountTerms'}
+MEMBER_FIELDS = {'member'} | MEMBER_ORDINAL_FIELDS
 ROUTE_FIELDS = {'table', 'role', 'anchors', 'selector', 'trigger', 'members'}
-OPTIONAL_ROUTE_FIELDS = {'memberCountDerivation'}
+OPTIONAL_ROUTE_TEXT_FIELDS = {'memberCountDerivation'}
+OPTIONAL_ROUTE_FIELDS = OPTIONAL_ROUTE_TEXT_FIELDS | {SKILL_SOUND_STAGE_FIELD}
 CONFIG_ROUTE_FIELDS = {'table', 'role', 'file', 'sha256', 'section', 'key', 'values', 'anchors', 'selector', 'trigger'}
 CONFIRMED_UNRESOLVED_FIELDS = {'table', 'role', 'detail'}
 CASTER_INDEXED_ROUTE_FIELDS = {'table', 'role', 'tableMember', 'address', 'anchors', 'selector', 'trigger', 'meshTypes'}
@@ -75,20 +78,35 @@ def require_table_role(entry, table_kinds, label):
     require(all(is_text(entry[field]) for field in ROUTE_TEXT_FIELDS), f'{label} needs a selector and a trigger')
 
 
+def require_member_ordinal(ordinal_record, label):
+    require(is_text(ordinal_record['rowMember']) and is_text(ordinal_record['datFieldOrdinal']), f'{label} needs its row member and verbatim DAT ordinal')
+    require(is_count(ordinal_record['ordinalConstant']) and is_count(ordinal_record['ordinalCountTerms']),
+            f'{label} needs an ordinalConstant and an ordinalCountTerms number')
+
+
 def require_route_entry(entry, table_kinds):
     require(isinstance(entry, dict) and ROUTE_FIELDS <= set(entry) <= ROUTE_FIELDS | OPTIONAL_ROUTE_FIELDS,
             f'route entry fields must be {sorted(ROUTE_FIELDS)} with optional {sorted(OPTIONAL_ROUTE_FIELDS)}')
     label = f'route {entry["table"]}/{entry["role"]}'
     require_table_role(entry, table_kinds, label)
-    require(all(is_text(entry[field]) for field in OPTIONAL_ROUTE_FIELDS if field in entry), f'{label} has an empty member count derivation')
+    require(all(is_text(entry[field]) for field in OPTIONAL_ROUTE_TEXT_FIELDS if field in entry), f'{label} has an empty member count derivation')
+    staged = SKILL_SOUND_STAGE_FIELD in entry
+    require(not staged or (is_count(entry[SKILL_SOUND_STAGE_FIELD]) and entry[SKILL_SOUND_STAGE_FIELD] >= 1),
+            f'{label} needs a stage number of at least 1')
+    member_fields = MEMBER_FIELDS | (set(SKILL_SOUND_MEMBER_NUMERIC_NAMES) if staged else set())
     members = entry['members']
     require(isinstance(members, list) and members, f'{label} needs members')
+    require(not staged or (table_kinds[entry['table']] == SKILL_SOUND_SELECTION_KIND and len(members) > 1),
+            f'{label} stages members outside a skill sound table or fewer than two members')
     for position, member in enumerate(members):
-        require(isinstance(member, dict) and set(member) == MEMBER_FIELDS, f'{label} member {position} must hold {sorted(MEMBER_FIELDS)}')
-        require(member['member'] == position and is_text(member['rowMember']) and is_text(member['datFieldOrdinal']),
-                f'{label} member {position} needs its number, row member and verbatim DAT ordinal')
-        require(is_count(member['ordinalConstant']) and is_count(member['ordinalCountTerms']),
-                f'{label} member {position} needs an ordinalConstant and an ordinalCountTerms number')
+        require(isinstance(member, dict) and set(member) == member_fields, f'{label} member {position} must hold {sorted(member_fields)}')
+        require(member['member'] == position, f'{label} member {position} needs its number')
+        require_member_ordinal(member, f'{label} member {position}')
+        for numeric_name in SKILL_SOUND_MEMBER_NUMERIC_NAMES if staged else ():
+            numeric_label = f'{label} member {position} {numeric_name}'
+            require(isinstance(member[numeric_name], dict) and set(member[numeric_name]) == MEMBER_ORDINAL_FIELDS,
+                    f'{numeric_label} must hold {sorted(MEMBER_ORDINAL_FIELDS)}')
+            require_member_ordinal(member[numeric_name], numeric_label)
 
 
 def require_config_route_entry(entry, lock_path):

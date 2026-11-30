@@ -15,6 +15,7 @@ from actors.combat_sound_route_recipe import read_combat_sound_route_recipe
 from actors.npc_requests import CONVERTER_REFUSED_REASON_PREFIX, npc_sound_references
 from actors.npc_store_records import file_output_record
 from actors.path_free_messages import path_free_reason
+from actors.skill_sound_row_join import skill_sound_catalog_fields
 from native_assets import UMODEL_SHA256, implementation_hash
 from native_assets_lib import combat_audio_bundle
 from native_assets_lib.footstep_config import sound_payload
@@ -54,7 +55,7 @@ class SoundUnitWork(NamedTuple):
     config: dict
 
 
-class NoSoundBundle(NamedTuple):
+class GapOnlyBundle(NamedTuple):
     key: str
     reason: str
     source_table_identity: dict
@@ -85,8 +86,8 @@ def bundle_store_state(bundle_key, receipt):
     manifests = combat_audio_manifest_outputs(receipt)
     if not manifests:
         return BundleStoreState(None, receipt['gapRows'])
-    record = {'id': actor_sound_bundle_id(bundle_key), 'manifest': '/' + manifests[0]['path'],
-              'manifestBytes': manifests[0]['bytes'], 'manifestSha256': manifests[0]['path'].split('/')[2]}
+    record = {'id': actor_sound_bundle_id(bundle_key), 'manifest': '/' + manifests[0]['path'], 'manifestBytes': manifests[0]['bytes'],
+              'manifestSha256': manifests[0]['path'].split('/')[2], **skill_sound_catalog_fields(receipt['config'])}
     return BundleStoreState(record, receipt['gapRows'])
 
 
@@ -324,26 +325,26 @@ class ActorSoundConversionRun:
     def names_no_sound(self, actor_row):
         return not any(reference for _, _, reference in npc_sound_references(self.actor_table_row(actor_row)))
 
-    def no_sound_bundle_work(self, no_sound_bundle):
-        inputs = locked_input_records([no_sound_bundle.source_table_identity['path']])
-        config = {'bundleKey': no_sound_bundle.key, 'actorRows': [], 'reason': no_sound_bundle.reason,
-                  'sourceTableIdentity': no_sound_bundle.source_table_identity, **no_sound_bundle.detail}
+    def gap_only_bundle_work(self, gap_only_bundle):
+        inputs = locked_input_records([gap_only_bundle.source_table_identity['path']])
+        config = {'bundleKey': gap_only_bundle.key, 'actorRows': [], 'reason': gap_only_bundle.reason,
+                  'sourceTableIdentity': gap_only_bundle.source_table_identity, **gap_only_bundle.detail}
         return inputs, config, self.bundle_ledger.unit_fingerprint([record['sha256'] for record in inputs], config)
 
-    def sealed_no_sound_bundle_receipt(self, no_sound_bundle):
-        _, _, fingerprint = self.no_sound_bundle_work(no_sound_bundle)
-        return self.receipt_sealed_with(no_sound_bundle.key, fingerprint)
+    def sealed_gap_only_bundle_receipt(self, gap_only_bundle):
+        _, _, fingerprint = self.gap_only_bundle_work(gap_only_bundle)
+        return self.receipt_sealed_with(gap_only_bundle.key, fingerprint)
 
-    def convert_no_sound_bundle(self, no_sound_bundle):
-        inputs, config, fingerprint = self.no_sound_bundle_work(no_sound_bundle)
-        sealed_receipt = self.receipt_sealed_with(no_sound_bundle.key, fingerprint)
+    def convert_gap_only_bundle(self, gap_only_bundle):
+        inputs, config, fingerprint = self.gap_only_bundle_work(gap_only_bundle)
+        sealed_receipt = self.receipt_sealed_with(gap_only_bundle.key, fingerprint)
         if sealed_receipt is not None:
-            return self.bundle_outcome(no_sound_bundle.key, sealed_receipt, True), bundle_store_state(no_sound_bundle.key, sealed_receipt)
-        step_directory = self.bundle_ledger.begin(no_sound_bundle.key, fingerprint)
+            return self.bundle_outcome(gap_only_bundle.key, sealed_receipt, True), bundle_store_state(gap_only_bundle.key, sealed_receipt)
+        step_directory = self.bundle_ledger.begin(gap_only_bundle.key, fingerprint)
         evidence = lane_relative(self.lane_folder, step_directory / RECEIPT_RECORD_NAME)
-        gap_row = actor_sound_gap_row(no_sound_bundle.key, no_sound_bundle.reason, dict(no_sound_bundle.source_table_identity), evidence)
-        receipt = self.bundle_ledger.seal(no_sound_bundle.key, fingerprint, {'config': config, 'inputs': inputs, 'outputs': [], 'gapRows': [gap_row]})
-        return self.bundle_outcome(no_sound_bundle.key, receipt, False), bundle_store_state(no_sound_bundle.key, receipt)
+        gap_row = actor_sound_gap_row(gap_only_bundle.key, gap_only_bundle.reason, dict(gap_only_bundle.source_table_identity), evidence)
+        receipt = self.bundle_ledger.seal(gap_only_bundle.key, fingerprint, {'config': config, 'inputs': inputs, 'outputs': [], 'gapRows': [gap_row]})
+        return self.bundle_outcome(gap_only_bundle.key, receipt, False), bundle_store_state(gap_only_bundle.key, receipt)
 
     def built_bundle(self, bundle_key, actor_rows, routes_by_table, inventory, coverage_rows, step_directory):
         inventory_bytes = canonical_json_bytes(inventory)
