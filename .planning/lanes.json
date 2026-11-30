@@ -137,7 +137,6 @@
         "scripts/stage-native-environment.mjs",
         "scripts/stage-webgpu-compilers.mjs",
         "scripts/stage_native_animation_audio.py",
-        "scripts/stage_native_combat_audio.py",
         "scripts/stage_native_players.py",
         "scripts/stage_native_runtime.py",
         "scripts/stage_native_stepsound_package.py",

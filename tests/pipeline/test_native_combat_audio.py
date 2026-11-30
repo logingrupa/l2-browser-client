@@ -20,7 +20,6 @@ from native_store.catalog_writer import read_store_catalog, write_store
 from native_store.pinned_store_verification import PINNED_STORE_VERIFICATION_WORKER_COUNT, verify_pinned_store_files
 from native_store.store_paths import lane_store_root
 from native_store.write_lane_catalog import write_lane_catalog
-import stage_native_combat_audio as stager
 
 
 def snapshot(root):
@@ -244,85 +243,6 @@ class CombatAudioBundleTests(CombatAudioFixture):
         self.recipe['referencePolicy'] = copy.deepcopy(subject.POLICY); self.recipe['selections'][0]['roles'] = {'cast': 'attack_sound'}
         self.write('recipes/combat.json', json_bytes(self.recipe))
         self.fails_read_only('Invalid role mapping')
-
-
-class CombatAudioStageTests(CombatAudioFixture):
-    def setUp(self):
-        super().setUp()
-        self.result = self.run_bundle()
-        self.catalog = {'schemaVersion': 1, 'models': [
-            {'id': 'human-male-fighter:0', 'source': {'object': 'Fighter.MFighter_m001_u'}},
-            {'id': 'musveren:0', 'source': {'object': 'LineageMonsters.field_stalker_m00'}}], 'animationAudio': [{'id': 'kept'}]}
-        self.catalog_record = self.write('public/l2/catalog.json', json_bytes(self.catalog))
-
-    def stage(self, catalog_sha=None, **kwargs):
-        return stager.stage(self.output, self.result['manifestSha256'], catalog_sha or self.catalog_record['sha256'], root=self.root, **kwargs)
-
-    def test_additive_stage_then_zero_write_repeat_and_verify(self):
-        planned = self.stage(plan=True); self.assertEqual(planned['filesWritten'], 0)
-        self.assertFalse((self.root / 'public/l2/combat-audio').exists())
-        staged = self.stage(); self.assertEqual(staged['filesWritten'], 7)
-        catalog = json.loads((self.root / 'public/l2/catalog.json').read_bytes())
-        self.assertEqual(catalog['animationAudio'], [{'id': 'kept'}]); self.assertEqual(catalog['combatAudio'], [staged['entry']])
-        prefix = self.root / 'public/l2/combat-audio' / self.result['manifestSha256']
-        self.assertEqual((prefix / 'manifest.json').read_bytes(), (self.output / 'manifest.json').read_bytes())
-        before = snapshot(self.root)
-        repeat = self.stage(staged['resultingCatalogSha256']); self.assertEqual(repeat['filesWritten'], 0)
-        self.stage(staged['resultingCatalogSha256'], verify_only=True)
-        self.assertEqual(snapshot(self.root), before)
-
-    def test_stale_catalog_guard_refuses_without_writes(self):
-        before = snapshot(self.root)
-        with self.assertRaisesRegex(ValueError, 'Catalog changed'): self.stage('0' * 64)
-        with self.assertRaisesRegex(ValueError, 'not completely staged'): self.stage(verify_only=True)
-        self.assertEqual(snapshot(self.root), before)
-
-    def test_actor_source_must_match_catalog(self):
-        self.catalog['models'][1]['source']['object'] = 'LineageMonsters.other_m00'
-        record = self.write('public/l2/catalog.json', json_bytes(self.catalog)); before = snapshot(self.root)
-        with self.assertRaisesRegex(ValueError, 'source differs'): self.stage(record['sha256'])
-        self.assertEqual(snapshot(self.root), before)
-
-    def second_bundle(self):
-        self.recipe['selections'][0]['label'] = 'Changed label'; self.save()
-        self.output = self.root / 'artifacts/bundle-2'
-        return self.run_bundle()
-
-    def test_replacement_needs_the_exact_superseded_manifest_and_prunes_only_verified_files(self):
-        first = self.stage(); old = self.result['manifestSha256']
-        second = self.second_bundle(); new = second['manifestSha256']
-        stage = lambda **kwargs: stager.stage(self.output, new, first['resultingCatalogSha256'], root=self.root, **kwargs)
-        before = snapshot(self.root)
-        with self.assertRaisesRegex(ValueError, 'identity differs; preserved'): stage()
-        with self.assertRaisesRegex(ValueError, 'identity differs; preserved'): stage(replace_manifest_sha256='1' * 64)
-        self.assertEqual(snapshot(self.root), before)
-        planned = stage(replace_manifest_sha256=old, plan=True)
-        self.assertEqual((planned['filesWritten'], planned['filesRemoved'], len(planned['retiredResources'])), (0, 0, 6))
-        self.assertEqual(snapshot(self.root), before)
-        staged = stage(replace_manifest_sha256=old)
-        catalog = json.loads((self.root / 'public/l2/catalog.json').read_bytes())
-        self.assertEqual(catalog['combatAudio'], [staged['entry']]); self.assertEqual(catalog['animationAudio'], [{'id': 'kept'}])
-        self.assertEqual((staged['replacedManifestSha256'], staged['filesRemoved']), (old, 6))
-        self.assertFalse((self.root / 'public/l2/combat-audio' / old).exists())
-        self.assertTrue((self.root / 'public/l2/combat-audio' / new / 'manifest.json').exists())
-        after = snapshot(self.root)
-        repeat = stager.stage(self.output, new, staged['resultingCatalogSha256'], root=self.root, verify_only=True)
-        self.assertEqual(repeat['filesWritten'], 0); self.assertEqual(snapshot(self.root), after)
-
-    def test_replacement_preserves_a_superseded_folder_with_unlisted_files(self):
-        first = self.stage(); old = self.result['manifestSha256']
-        (self.root / 'public/l2/combat-audio' / old / 'extra.wav').write_bytes(b'not listed')
-        second = self.second_bundle(); before = snapshot(self.root)
-        with self.assertRaisesRegex(ValueError, 'unlisted/changed files; preserved'):
-            stager.stage(self.output, second['manifestSha256'], first['resultingCatalogSha256'], root=self.root, replace_manifest_sha256=old)
-        self.assertEqual(snapshot(self.root), before)
-
-    def test_existing_corrupt_resource_is_preserved(self):
-        manifest = json.loads((self.output / 'manifest.json').read_bytes())
-        target = self.root / 'public/l2/combat-audio' / self.result['manifestSha256'] / manifest['sounds'][0]['file']
-        target.parent.mkdir(parents=True); target.write_bytes(b'corrupt'); before = snapshot(self.root)
-        with self.assertRaisesRegex(ValueError, 'differs; preserved'): self.stage()
-        self.assertEqual(snapshot(self.root), before)
 
 
 class LaneStoreCombatAudioPinTests(CombatAudioFixture):

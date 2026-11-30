@@ -58,7 +58,7 @@ One sealed `actor-sounds` unit per skillsoundgrp row, key `skill-sound-row:<n>` 
 
 ### Combat sound routes (Decision H item 3, plan 02-95)
 
-The hand-typed role map of `recipes/native-combat-audio.json` is recorded unresolved: every selection has `roles: null` and `unresolved.roles` with `combat-role-route-unresolved:<table>/<role>` and the former column as `previousValue` (audit only). `scripts/bundle-native-combat-audio.py` refuses that recipe. The runtime loads no hand combat bundle: only `actor-sounds:<key>` bundles play, through the notify cue binder and `src/audio/spawnedActorCombatSounds.ts`.
+The hand-typed role map of `recipes/native-combat-audio.json` is recorded unresolved: every selection has `roles: null` and `unresolved.roles` with `combat-role-route-unresolved:<table>/<role>` and the former column as `previousValue` (audit only). `scripts/bundle-native-combat-audio.py` refuses that recipe. The runtime loads no hand combat bundle and its stager `scripts/stage_native_combat_audio.py` is deleted, so no catalog record `native-combat-audio` is staged (the served catalog holds none on 2026-11-30): only `actor-sounds:<key>` bundles play, through the notify cue binder and `src/audio/spawnedActorCombatSounds.ts`.
 
 Generated routes come from `scripts/actors/combat_role_routes.py` over the decoded data-ui table manifest (SHA-checked against its `tables` record). Two sources, never both for one table and role (the binder refuses a double claim):
 
