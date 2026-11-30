@@ -7,9 +7,13 @@ import type { NativeActorClock } from "../../src/assets/native/NativeActor";
 import { createNativeEffectInitPreview, type NativeInitEffectFrame } from "../../src/effects/nativeEffectInitPreview";
 import { parseEffectManifest, type EffectBundle } from "../../src/effects/nativeEffectComponents";
 import type { EmitterActorPlayback, loadEmitterActorPlayback } from "../../src/effects/particles/render/emitterActorPlayback";
+import { buildCastSkillIndex, lookupCastSkill, reviewedPowerStrikeSkill } from "../../src/effects/castSkillIndex";
 
-const HASH = "82e36ae7305abade2520dba335839c7422d878e6c07caa95323b47f7626f0afd";
-const manifest = parseEffectManifest(JSON.parse(readFileSync(`public/l2/effects/${HASH}/manifest.json`, "utf8")));
+const servedCatalog = JSON.parse(readFileSync("public/l2/catalog.json", "utf8")) as { effectComponents: unknown[] };
+const servedPowerStrikeRecord = lookupCastSkill(buildCastSkillIndex(servedCatalog.effectComponents),
+  reviewedPowerStrikeSkill.skillId, reviewedPowerStrikeSkill.level)!;
+const servedPowerStrikeManifestSha256 = servedPowerStrikeRecord.entry.manifestSha256 as string;
+const manifest = parseEffectManifest(JSON.parse(readFileSync(`public${servedPowerStrikeRecord.entry.manifest as string}`, "utf8")));
 const CLIP = "SpAtk01_1HS";
 const DURATION = 47 / 30;
 type FakePlayback = Omit<EmitterActorPlayback, "dispose" | "setPins" | "start" | "advance"> & { dispose: Mock<EmitterActorPlayback["dispose"]>; setPins: Mock<EmitterActorPlayback["setPins"]>;
@@ -26,7 +30,7 @@ function fixture() {
   const state: NativeInitEffectFrame = { anchor: { root: hand, isValid: () => valid }, sequence: 0, action: null,
     animation: "idle", alive: true, clock: { clip: "Wait", mode: "loop", elapsedSeconds: 0,
       durationSeconds: 1, playing: true, completed: false } };
-  const bundle: EffectBundle = { manifest: structuredClone(manifest), manifestSha256: HASH,
+  const bundle: EffectBundle = { manifest: structuredClone(manifest), manifestSha256: servedPowerStrikeManifestSha256,
     readResource: vi.fn(async () => { throw new Error("manager must not read resources directly"); }) };
   function prepared(): FakePlayback {
     const root = new TransformNode("owned-init-playback", scene); root.setEnabled(false);
