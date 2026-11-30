@@ -1,0 +1,180 @@
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'scripts'))
+sys.path.insert(0, str(ROOT / 'tests' / 'pipeline'))
+
+from native_store import cold_file_moves
+from native_store.interprocess_lock import LaneInUseError, lane_sharing_lock
+from native_store.cold_file_moves import ColdArtifactsError, restore_cold_folder
+from native_store.move_cold_artifacts import move_cold_folder, plan_report, require_movable_folder, surveyed_files
+from support.second_volume_simulation import simulate_a_second_volume
+from support.shared_lane_fixture import file_number, link_count, payload_of, write_file
+
+FIRST_PAYLOAD = payload_of('first cold file')
+SECOND_PAYLOAD = payload_of('second cold file', 6000)
+SHARED_PAYLOAD = payload_of('file with a name outside the folder', 5000)
+PAST_MODIFICATION_TIME_NS = 1_700_000_000 * 10 ** 9
+
+
+def git(*arguments):
+    subprocess.run(['git', '-c', 'user.name=cold-fixture', '-c', 'user.email=cold-fixture@example.invalid', *arguments],
+                   check=True, capture_output=True)
+
+
+def tree_bytes_and_times(folder):
+    return {path.relative_to(folder).as_posix(): (path.read_bytes(), path.stat().st_mtime_ns)
+            for path in sorted(folder.rglob('*')) if path.is_file()}
+
+
+class ColdArtifactsTests(unittest.TestCase):
+    def setUp(self):
+        temporary_directory = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary_directory.cleanup)
+        self.temporary_root = Path(temporary_directory.name).resolve()
+        self.main_checkout = self.temporary_root / 'main-checkout'
+        self.lane_checkout = self.temporary_root / 'l2b-cold-fixture'
+        git('init', '--quiet', str(self.main_checkout))
+        git('-C', str(self.main_checkout), 'commit', '--quiet', '--allow-empty', '-m', 'fixture')
+        git('-C', str(self.main_checkout), 'worktree', 'add', '--quiet', str(self.lane_checkout))
+        self.addCleanup(git, '-C', str(self.main_checkout), 'worktree', 'remove', '--force', str(self.lane_checkout))
+        self.cold_root = self.temporary_root / 'cold'
+        self.folder = self.lane_checkout / 'artifacts' / 'scratch-02-31'
+        self.first = write_file(self.folder / 'first.bin', FIRST_PAYLOAD)
+        write_file(self.folder / 'nested' / 'second.bin', SECOND_PAYLOAD)
+        os.link(self.first, self.folder / 'nested' / 'first-again.bin')
+        shared = write_file(self.folder / 'shared.bin', SHARED_PAYLOAD)
+        os.link(shared, self.temporary_root / 'outside-name.bin')
+        for path in self.folder.rglob('*'):
+            if path.is_file():
+                os.utime(path, ns=(PAST_MODIFICATION_TIME_NS, PAST_MODIFICATION_TIME_NS))
+
+    def simulate_an_hdd_cold_root(self):
+        simulate_a_second_volume(self)
+        hot_drives = patch.object(cold_file_moves, 'HOT_DRIVES', ())
+        hot_drives.start()
+        self.addCleanup(hot_drives.stop)
+
+    def test_a_plan_counts_files_bytes_and_only_the_bytes_whose_every_name_is_inside_the_folder(self):
+        before = tree_bytes_and_times(self.folder)
+        report = plan_report(self.folder, surveyed_files(self.folder))
+        self.assertEqual((report['files'], report['distinctFiles'], report['bytes'], report['bytesFreed'], report['newestModification']),
+                         (4, 3, len(FIRST_PAYLOAD) + len(SECOND_PAYLOAD) + len(SHARED_PAYLOAD), len(FIRST_PAYLOAD) + len(SECOND_PAYLOAD),
+                          PAST_MODIFICATION_TIME_NS))
+        self.assertEqual(tree_bytes_and_times(self.folder), before)
+
+    def test_a_move_then_a_restore_gives_byte_identical_files_with_their_modification_times_and_hard_links(self):
+        self.simulate_an_hdd_cold_root()
+        before = tree_bytes_and_times(self.folder)
+        moved = move_cold_folder(self.folder, self.cold_root)
+        self.assertFalse(self.folder.exists())
+        cold_tree = tree_bytes_and_times(Path(moved['coldFolder']))
+        self.assertEqual({relative: cold_tree[relative] for relative in ('first.bin', 'nested/second.bin', 'shared.bin')},
+                         {relative: before[relative] for relative in ('first.bin', 'nested/second.bin', 'shared.bin')})
+        cold_files = sorted(path.relative_to(moved['coldFolder']).as_posix() for path in Path(moved['coldFolder']).rglob('*') if path.is_file())
+        self.assertEqual(cold_files, ['cold-manifest.json', 'first.bin', 'nested/second.bin', 'shared.bin'])
+        restored = restore_cold_folder(moved['pointer'])
+        self.assertEqual(restored['restoredNames'], 4)
+        self.assertEqual(tree_bytes_and_times(self.folder), before)
+        self.assertEqual((file_number(self.folder / 'nested' / 'first-again.bin'), link_count(self.first)), (file_number(self.first), 2))
+        self.assertFalse(Path(moved['pointer']).exists())
+        self.assertTrue((Path(moved['coldFolder']) / 'first.bin').is_file())
+
+    def test_folders_that_never_move_are_refused(self):
+        self.simulate_an_hdd_cold_root()
+        private_preview = self.lane_checkout / 'artifacts' / 'private-preview'
+        private_preview.mkdir(parents=True)
+        main_checkout_folder = self.main_checkout / 'artifacts' / 'native-parity'
+        main_checkout_folder.mkdir(parents=True)
+        cases = ((private_preview, 'holds secrets that never leave their checkout'),
+                 (main_checkout_folder, 'the main checkout artifacts move only with the owner'),
+                 (self.folder / 'nested', 'only a folder directly under a checkout artifacts folder moves'))
+        for folder, message in cases:
+            with self.subTest(folder=folder.name):
+                with self.assertRaisesRegex(ColdArtifactsError, message):
+                    move_cold_folder(folder, self.cold_root)
+        self.assertFalse(self.cold_root.exists())
+
+    def test_a_cold_root_on_a_hot_drive_or_on_the_source_volume_is_refused(self):
+        with self.assertRaisesRegex(ColdArtifactsError, 'the cold root must be on an HDD, not on the hot drive'):
+            move_cold_folder(self.folder, self.cold_root)
+        with patch.object(cold_file_moves, 'HOT_DRIVES', ()):
+            with self.assertRaisesRegex(ColdArtifactsError, 'the cold root is on the volume of the moved folder'):
+                move_cold_folder(self.folder, self.cold_root)
+        self.assertTrue(self.first.is_file())
+
+    def test_a_junction_inside_the_folder_is_refused_before_any_copy(self):
+        try:
+            import _winapi
+        except ImportError as error:
+            self.skipTest(f'NTFS junctions unavailable: {error}')
+        self.simulate_an_hdd_cold_root()
+        junction_target = self.temporary_root / 'junction-target'
+        junction_target.mkdir()
+        _winapi.CreateJunction(str(junction_target), str(self.folder / 'junction'))
+        self.addCleanup(os.rmdir, self.folder / 'junction')
+        with self.assertRaisesRegex(ColdArtifactsError, 'a junction or symlink inside a cold artifacts folder is refused'):
+            move_cold_folder(self.folder, self.cold_root)
+        self.assertFalse(self.cold_root.exists())
+
+    def test_a_folder_that_is_itself_a_junction_is_refused_and_its_target_stays(self):
+        try:
+            import _winapi
+        except ImportError as error:
+            self.skipTest(f'NTFS junctions unavailable: {error}')
+        self.simulate_an_hdd_cold_root()
+        junction_target = self.temporary_root / 'junction-target'
+        target_file = junction_target / 'kept.bin'
+        junction_target.mkdir()
+        target_file.write_bytes(FIRST_PAYLOAD)
+        junction = self.lane_checkout / 'artifacts' / 'scratch-junction'
+        _winapi.CreateJunction(str(junction_target), str(junction))
+        self.addCleanup(os.rmdir, junction)
+        for run in (lambda: move_cold_folder(junction, self.cold_root), lambda: require_movable_folder(junction)):
+            with self.assertRaisesRegex(ValueError, '^Symlink/junction/reparse boundary refused'):
+                run()
+        self.assertEqual((target_file.read_bytes(), self.cold_root.exists()), (FIRST_PAYLOAD, False))
+
+    def test_a_lane_store_folder_with_a_lane_in_use_is_refused_and_stays(self):
+        self.simulate_an_hdd_cold_root()
+        lane_stores = self.lane_checkout / 'artifacts' / 'lane-store'
+        write_file(lane_stores / 'world' / 'l2' / 'tile.bin', FIRST_PAYLOAD)
+        with lane_sharing_lock(lane_stores / 'world' / 'work'):
+            with self.assertRaisesRegex(LaneInUseError, 'lane world is in use'):
+                move_cold_folder(lane_stores, self.cold_root)
+        self.assertEqual((lane_stores / 'world' / 'l2' / 'tile.bin').read_bytes(), FIRST_PAYLOAD)
+        moved = move_cold_folder(lane_stores, self.cold_root)
+        self.assertEqual((moved['files'], lane_stores.exists()), (1, False))
+
+    def test_a_source_changed_after_its_cold_copy_stops_the_removal_and_keeps_it(self):
+        self.simulate_an_hdd_cold_root()
+        copy_with_verified_sha256 = cold_file_moves.copy_with_verified_sha256
+
+        def copy_then_change_the_first_source(source_path, destination, modification_time_ns):
+            copied_sha256 = copy_with_verified_sha256(source_path, destination, modification_time_ns)
+            if source_path == self.first:
+                self.first.write_bytes(b'bytes written after the cold copy')
+            return copied_sha256
+
+        with patch.object(cold_file_moves, 'copy_with_verified_sha256', copy_then_change_the_first_source):
+            with self.assertRaisesRegex(ColdArtifactsError, 'changed after its cold copy'):
+                move_cold_folder(self.folder, self.cold_root)
+        self.assertEqual(self.first.read_bytes(), b'bytes written after the cold copy')
+
+    def test_a_restore_onto_a_destination_with_other_bytes_is_refused_and_keeps_it(self):
+        self.simulate_an_hdd_cold_root()
+        moved = move_cold_folder(self.folder, self.cold_root)
+        write_file(self.first, b'bytes of another writer')
+        with self.assertRaisesRegex(ColdArtifactsError, 'a restore destination holds other bytes; preserved'):
+            restore_cold_folder(moved['pointer'])
+        self.assertEqual(self.first.read_bytes(), b'bytes of another writer')
+
+
+if __name__ == '__main__':
+    unittest.main()
