@@ -117,7 +117,7 @@ class SkillAudioTests(unittest.TestCase):
         self.assertEqual(sound['provenance']['kind'], 'retained-uax-candidate-export-identity')
 
     def test_all_thirty_voice_fields_are_retained_without_policy(self):
-        voices = subject.SUB_VOICE_BANK_FIELDS + subject.THROW_VOICE_BANK_FIELDS
+        voices = subject.CAST_VOICES + subject.THROW_VOICES
         for row in self.sound_rows:
             for i, field in enumerate(voices): row[field] = f'Voices.Original_{i}'
         self.save(); manifest = self.manifest()

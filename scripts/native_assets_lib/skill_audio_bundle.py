@@ -14,17 +14,14 @@ from native_store.store_paths import confined_child_path, refuse_reparse_points,
 
 KIND = 'native-skill-audio-dependencies'
 GROUPS = ('spelleffect', 'shoteffect', 'expeffect')
-SUB_VOICE_BANK_FIELDS = ('mfighter_cast', 'ffighter_cast', 'mdarkelf_cast', 'fdarkelf_cast', 'mdwarf_cast', 'fdwarf_cast',
-                         'melf_cast', 'felf_cast', 'mmagic_cast', 'fmagic_cast', 'morc_cast', 'forc_cast',
-                         'mshaman_sub', 'fshaman_sub', 'RESERVED_sub_')
-THROW_VOICE_BANK_FIELDS = ('mfighter_magic', 'ffighter_magic', 'mdarkelf_magic', 'fdarkelf_magic', 'mdwarf_magic', 'fdwarf_magic',
-                           'melf_magic', 'felf_magic', 'mmagic_throw', 'fmagic_throw', 'morc_magic', 'forc_magic',
-                           'mshaman_magic', 'fshaman_magic', 'RESERVED_throw_?')
-VOICE_BANK_SOUND_VOLUME_FIELD = 'cast_volume'
-VOICE_BANK_SOUND_RADIUS_FIELD = 'cast_rad'
-REFERENCE_FIELDS = tuple(f'{group}_sound_{slot}' for group in GROUPS for slot in range(1, 4)) + SUB_VOICE_BANK_FIELDS + THROW_VOICE_BANK_FIELDS
-NUMERIC_FIELDS = (tuple(f'{group}_sound_{kind}_{slot}' for group in GROUPS for slot in range(1, 4) for kind in ('vol', 'rad')) +
-                  (VOICE_BANK_SOUND_VOLUME_FIELD, VOICE_BANK_SOUND_RADIUS_FIELD))
+CAST_VOICES = ('mfighter_cast', 'ffighter_cast', 'mdarkelf_cast', 'fdarkelf_cast', 'mdwarf_cast', 'fdwarf_cast',
+               'melf_cast', 'felf_cast', 'mmagic_cast', 'fmagic_cast', 'morc_cast', 'forc_cast',
+               'mshaman_sub', 'fshaman_sub', 'RESERVED_sub_')
+THROW_VOICES = ('mfighter_magic', 'ffighter_magic', 'mdarkelf_magic', 'fdarkelf_magic', 'mdwarf_magic', 'fdwarf_magic',
+                'melf_magic', 'felf_magic', 'mmagic_throw', 'fmagic_throw', 'morc_magic', 'forc_magic',
+                'mshaman_magic', 'fshaman_magic', 'RESERVED_throw_?')
+REFERENCE_FIELDS = tuple(f'{group}_sound_{slot}' for group in GROUPS for slot in range(1, 4)) + CAST_VOICES + THROW_VOICES
+NUMERIC_FIELDS = tuple(f'{group}_sound_{kind}_{slot}' for group in GROUPS for slot in range(1, 4) for kind in ('vol', 'rad')) + ('cast_volume', 'cast_rad')
 REFERENCE = re.compile(r'[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)+')
 POLICY = {'exactIdentity': 'full-object-casefold', 'groupLessCandidates': 'package-leaf-candidate-only',
           'nativeLookupVerified': False, 'automaticCandidateSelection': False,
