@@ -82,6 +82,15 @@ describe("skill cast stage runner of one slice", () => {
     expect(runner.transitions).toHaveLength(3);
   });
 
+  it("keeps counting the cast clock after the slice end without recording another transition", () => {
+    const { runner, frames } = runFrames(scheduledPowerStrike(), true);
+    const endedTransitions = runner.transitions.length;
+    expect(runner.castSeconds).toBeCloseTo(frames.length * frameSeconds, 9);
+    expect(runner.observe(null, .25)).toEqual([]);
+    expect(runner.castSeconds).toBeCloseTo(frames.length * frameSeconds + .25, 9);
+    expect(runner.transitions).toHaveLength(endedTransitions);
+  });
+
   it("sets no pending shot without a target and runs no slice end fallback Finalize, since the AttackShot set LastShotName", () => {
     expect(kindsOf(runFrames(scheduledPowerStrike(), false).runner.transitions)).toEqual(["init", "ended"]);
   });

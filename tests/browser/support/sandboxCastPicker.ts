@@ -1,7 +1,8 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Browser, type BrowserContextOptions, type Page } from "@playwright/test";
 
 export const sandboxWorldReadyTimeout = 240_000;
 export const sandboxCastNoteTimeout = 120_000;
+export const greaterMusverenId = "native-musveren";
 
 export interface SandboxSkillChoice { readonly skillId: number; readonly level: number; readonly key: string }
 
@@ -31,4 +32,9 @@ export async function castFromPicker(page: Page, choice: SandboxSkillChoice): Pr
   test.info().annotations.push({ type: "sandbox-skill-cast-note", description: noteText });
   console.log(`sandbox-skill-cast-note: ${noteText}`);
   return noteText;
+}
+
+export async function withContext(browser: Browser, contextOptions: BrowserContextOptions, check: (page: Page) => Promise<void>): Promise<void> {
+  const context = await browser.newContext(contextOptions);
+  try { await check(await context.newPage()); } finally { await context.close(); }
 }

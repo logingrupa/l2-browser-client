@@ -25,7 +25,8 @@ export interface SkillCastAnimationContext {
 }
 
 export type SkillCastScheduleInspection =
-  | (SkillCastSchedule & { readonly status: "scheduled"; readonly transitions: readonly SkillCastStageTransition[]; readonly gaps: readonly string[] })
+  | (SkillCastSchedule & { readonly status: "scheduled"; readonly transitions: readonly SkillCastStageTransition[]; readonly castSeconds: number;
+    readonly gaps: readonly string[] })
   | { readonly status: "gap"; readonly reason: string };
 
 export interface SkillCastAnimationInspection {
@@ -138,9 +139,11 @@ export function wireSkillCastAnimation(context: SkillCastAnimationContext): Skil
     const refusal = playSlice(event, read.schedule, 0, selection.postWait);
     if (refusal !== null) return { status: "refused", reason: refusal };
     played += 1;
-    active = { event, schedule: read.schedule, postWait: selection.postWait, runner: startSkillCastStages(read.schedule, event.targetId !== undefined) };
-    latestSchedule = { ...read.schedule, status: "scheduled", transitions: active.runner.transitions, gaps: skillCastScheduleGaps };
-    announceStages(event, active.runner.transitions);
+    const runner = startSkillCastStages(read.schedule, event.targetId !== undefined);
+    active = { event, schedule: read.schedule, postWait: selection.postWait, runner };
+    latestSchedule = { ...read.schedule, status: "scheduled", transitions: runner.transitions, get castSeconds() { return runner.castSeconds; },
+      gaps: skillCastScheduleGaps };
+    announceStages(event, runner.transitions);
     return { status: "started" };
   };
   const finishLoopedSliceStillPlaying = ({ event, schedule, postWait }: ActiveSkillCast) => {
@@ -181,14 +184,15 @@ export function wireSkillCastAnimation(context: SkillCastAnimationContext): Skil
     inspection: () => ({ casts, played, ...latest, schedule: latestSchedule }),
     subscribeStages(listener) { stageListeners.add(listener); return () => { stageListeners.delete(listener); }; },
     update(elapsedSeconds) {
-      if (released || active === null || active.runner.ended) return;
-      const cast = active, { event, schedule, postWait, runner } = cast, fresh = runner.observe(context.clips.previewClock(context.casterId), elapsedSeconds);
+      if (released || active === null) return;
+      const cast = active, { event, schedule, postWait, runner } = cast, endedBeforeFrame = runner.ended;
+      const fresh = runner.observe(endedBeforeFrame ? null : context.clips.previewClock(context.casterId), elapsedSeconds);
       for (const transition of fresh) {
         const refusal = transition.kind === "slice" ? playSlice(event, schedule, transition.slice, postWait) : null;
         if (refusal !== null) latest = { ...latest, selection: { status: "gap", reason: refusal } };
       }
       announceStages(event, fresh);
-      if (runner.ended) finishLoopedSliceStillPlaying(cast);
+      if (!endedBeforeFrame && runner.ended) finishLoopedSliceStillPlaying(cast);
     },
     release() { if (released) return; released = true; unsubscribe(); stageListeners.clear(); },
   };

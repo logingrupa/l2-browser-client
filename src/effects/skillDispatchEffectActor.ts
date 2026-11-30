@@ -1,3 +1,4 @@
+import type { Node } from "@babylonjs/core/node";
 import type { NativeBoneAnchorView } from "../assets/native/NativeActor";
 import type { RotatorUnits } from "../shared/math/rotator";
 import type { SourcePosition, WorldPosition } from "../world/sourceFrame";
@@ -129,6 +130,14 @@ function countDrawnFrames(playback: EmitterActorPlayback, onDrawnFrame: () => vo
   }
 }
 
+export function skillEffectActorObjectOf(node: Node): string | null {
+  for (let ancestor: Node | null = node; ancestor !== null; ancestor = ancestor.parent) {
+    const actorObject: unknown = ancestor.metadata?.skillEffectActorObject;
+    if (typeof actorObject === "string") return actorObject;
+  }
+  return null;
+}
+
 function pointOf(position: { readonly x: number; readonly y: number; readonly z: number }): readonly [number, number, number] {
   return [position.x, position.y, position.z];
 }
@@ -165,6 +174,7 @@ export function spawnSkillDispatchEffectActor(spawn: SkillDispatchEffectActorSpa
     attachPlayback(loaded) {
       if (!alive) { loaded.dispose(); return; }
       playback = loaded;
+      loaded.root.metadata = { skillEffectActorObject: spawn.actorObject };
       countDrawnFrames(loaded, () => { drawnFrames += 1; });
       placeActorRoot(loaded.root, pose);
       loaded.start();

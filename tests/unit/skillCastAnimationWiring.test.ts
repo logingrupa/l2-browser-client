@@ -94,6 +94,20 @@ describe("skill cast animation wiring", () => {
       { kind: "ended", reason: "slice-end", effectEntries: "released-to-lifespan-or-auto-destroy" }] });
   });
 
+  it("reports the running cast clock in the schedule, past the slice end, and finishes the cast only once", async () => {
+    const { wiring, play, emit, showClip, passLastAniDues } = wireWith({ "body-part:7": 7826 });
+    emit(powerStrikeCast);
+    await settle();
+    showClip(servedAttackShot167Record.timeSeconds);
+    wiring.update(.5);
+    expect(wiring.inspection().schedule).toMatchObject({ castSeconds: .5 });
+    passLastAniDues();
+    const endedCastSeconds = (wiring.inspection().schedule as { castSeconds: number }).castSeconds, playsAtEnd = play.mock.calls.length;
+    wiring.update(.25);
+    expect((wiring.inspection().schedule as { castSeconds: number }).castSeconds).toBeCloseTo(endedCastSeconds + .25, 9);
+    expect(play.mock.calls.length).toBe(playsAtEnd);
+  });
+
   const initRefusalCases: readonly (readonly [string, WorldEvent, SkillMagicTypeRead, string])[] = [
     ["an untargeted Power Strike", untargetedPowerStrikeCast, { status: "resolved", magicType: servedPowerStrikeMagicType }, "skill-cast-init-refused:target-null"],
     ["a targeted cast_style 0 cast, whose row+0x44 receive route is not ported", powerStrikeCast, { status: "resolved", magicType: 0 },

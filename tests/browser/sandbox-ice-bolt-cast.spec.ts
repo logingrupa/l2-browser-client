@@ -1,11 +1,10 @@
-import { expect, test, type BrowserContextOptions, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { desktopViewport, expectNoHorizontalScrollOnPortraitPhone, landscapePhone } from "./browserViewports";
-import { openSandboxTab, sandboxCastNoteTimeout, sandboxWorldReadyTimeout } from "./support/sandboxCastPicker";
+import { greaterMusverenId, openSandboxTab, sandboxCastNoteTimeout, sandboxWorldReadyTimeout, withContext } from "./support/sandboxCastPicker";
 
 const evidenceDirectory = resolve("artifacts/skill-evidence");
-const greaterMusverenTargetId = "native-musveren";
 const servedBareHandedSliceClips = ["CastMid_MFighter", "CastEnd_MFighter", "MagicThrow_MFighter"];
 const servedBareHandedWaitClip = "Wait_Hand_MFighter";
 const verifiedIceBoltAniDuesSeconds = [1.92994344, 2.34660983, 3.87994313];
@@ -34,11 +33,6 @@ async function transitionsOnceEnded(page: Page) {
   });
 }
 
-async function withContext(browser: import("@playwright/test").Browser, contextOptions: BrowserContextOptions, check: (page: Page) => Promise<void>) {
-  const context = await browser.newContext(contextOptions);
-  try { await check(await context.newPage()); } finally { await context.close(); }
-}
-
 test.describe("Ice Bolt cast animation in the sandbox from the shared native store", () => {
   test.skip(process.env.NATIVE_STORE_ROOT !== undefined, "run without NATIVE_STORE_ROOT so /l2 serves the shared store that holds skill 1184 level 1");
   test.beforeAll(() => { mkdirSync(evidenceDirectory, { recursive: true }); });
@@ -51,7 +45,7 @@ test.describe("Ice Bolt cast animation in the sandbox from the shared native sto
       test.setTimeout(sandboxWorldReadyTimeout + sandboxCastNoteTimeout * 3);
       await withContext(browser, contextOptions, async page => {
         const pageErrors = await openSandboxTab(page);
-        await page.evaluate(targetId => window.__nativeSlice!.dispatch({ type: "cast-skill", skillId: 1184, level: 1, targetId }), greaterMusverenTargetId);
+        await page.evaluate(targetId => window.__nativeSlice!.dispatch({ type: "cast-skill", skillId: 1184, level: 1, targetId }), greaterMusverenId);
         const animation = await iceBoltScheduleOfFirstCast(page);
         await page.screenshot({ path: resolve(evidenceDirectory, `sandbox-cast-1184-1-${viewportName}.png`) });
         expect(animation).toMatchObject({ skill: "1184:1", token: "f", played: 1, selection: { status: "selected", weaponTypeName: "WT_HAND", flexibleSlice: 1 } });
