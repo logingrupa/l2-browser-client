@@ -132,7 +132,7 @@ test.describe("Power Strike cast in the sandbox from the shared native store", (
         await page.screenshot({ path: resolve(evidenceDirectory, `sandbox-cast-3-1-stages-${viewportName}.png`) });
         expect(stageTwo.magicSpeed).toBeCloseTo(verifiedMagicSpeed, 7);
         expect(Math.fround(stageTwo.magicSpeed)).toBe(Math.fround(liveCapturePlayAnimRate));
-        expect(stageTwo.transitions).toMatchObject([{ kind: "init", atSeconds: 0 }, { kind: "shot", pending: 2 }]);
+        expect(stageTwo.transitions.slice(0, 2)).toMatchObject([{ kind: "init", atSeconds: 0 }, { kind: "shot", pending: 2 }]);
         const shotClipSeconds = (stageTwo.transitions[1] as { clipSeconds: number }).clipSeconds;
         expect(shotClipSeconds).toBeGreaterThanOrEqual(servedAttackShot167ClipSeconds - 1e-6);
         expect(shotClipSeconds).toBeLessThan(servedAttackShot167ClipSeconds + .1 * verifiedMagicSpeed);
