@@ -2,7 +2,8 @@ import math
 import re
 
 from actors.actor_unit_inventory import CHARACTER_PART_NAME, NO_MESH_IN_ROW_REASON
-from actors.npc_requests import ACTOR_DEFAULT_UNRESOLVED_REASON_PREFIX
+from actors.character_census_identity import GAP_STATUS
+from actors.npc_requests import ACTOR_DEFAULT_UNRESOLVED_REASON_PREFIX, CONVERTER_REFUSED_REASON_PREFIX
 from native_store.gap_rows import QUALIFIED_OBJECT_NAME_PATTERN, validate_gap_row
 
 CHARGRP_TABLE_NAME = 'chargrp'
@@ -28,7 +29,10 @@ VECTOR_AXES = ('X', 'Y', 'Z')
 CHARACTER_PIVOT_UNAPPLIED_REASON = 'character-pivot-unapplied'
 PROFILE_REQUIRED_FAMILY_FIELDS = ('WaitAnimName', 'RunAnimName', 'Atk01AnimName', 'DeathAnimName')
 PROFILE_WEAPON_TYPE = 'WT_HAND'
-REQUESTED_STATUS, UNBOUND_TEXTURE_STATUS, BOUND_STATUS, GAP_STATUS, RESOLVED_STATUS = 'requested', 'requested-unbound', 'bound', 'gap', 'resolved'
+ANIMATION_FAMILY_BINDING_FIELD = 'animationFamilyBinding'
+CLASS_LOCALIZATION_FILE_TEMPLATE = 'system/{}.int'
+ANIMATION_FAMILIES_UNRESOLVED_REASON = ACTOR_DEFAULT_UNRESOLVED_REASON_PREFIX + 'animationFamilies'
+REQUESTED_STATUS, UNBOUND_TEXTURE_STATUS, BOUND_STATUS, RESOLVED_STATUS = 'requested', 'requested-unbound', 'bound', 'resolved'
 DECODED_STATUS = 'decoded'
 FACE_FIELD_NAME, HAIR_FIELD_NAME = 'face', 'hair'
 HAIR_SELECTION_FIELD = 'hairSelection'
@@ -306,15 +310,45 @@ def profile_weapon_type_slot(families_of_class):
     return slots[0] if slots else {'values': {}, 'lines': {}}
 
 
+def animation_family_binding(actor_class, sources):
+    if actor_class is None:
+        return None, CLASS_TEMPLATE_MAPPING_UNDECODED_REASON
+    animation_families = sources.animation_families
+    family = animation_families['byClass'].get(actor_class['class'])
+    if family is None:
+        return None, ANIMATION_FAMILIES_UNRESOLVED_REASON
+    localization_file = CLASS_LOCALIZATION_FILE_TEMPLATE.format(actor_class['class'].split('.', 1)[0])
+    source = animation_families['source']
+    if localization_file.casefold() != source['path'].casefold():
+        raise CharacterRequestError(f'{animation_families["path"]} reads {source["path"]}, not the {actor_class["class"]} localization '
+                                    f'{localization_file}')
+    section_refusal = sources.localization_section_refusal(family['section'])
+    if section_refusal:
+        return None, CONVERTER_REFUSED_REASON_PREFIX + section_refusal
+    getter_class, origin = animation_families['weaponTypeSelectorClass'], sources.reference_client_origin
+    return {'file': localization_file, 'sha256': source['sha256'], 'sourceHost': origin['host'],
+            'sourcePath': f'{origin["root"]}/{localization_file}', 'section': family['section'], 'class': getter_class,
+            'classPackageSha256': sources.read_class_definition(getter_class)['source']['packageSha256']}, None
+
+
+def bone_name_value(properties, source_field):
+    value = properties.get(source_field)
+    return value if isinstance(value, str) and value else None
+
+
+def bone_from_class_chain(class_reference, source_field, read_class_definition):
+    return class_supplying_field(class_reference, source_field, read_class_definition, bone_name_value).get('value')
+
+
 def character_profile_fields(actor_class, read_class_definition, animation_families):
     if actor_class is None:
         return {'status': GAP_STATUS, 'reason': CLASS_TEMPLATE_MAPPING_UNDECODED_REASON, 'collision': None, 'presentation': None,
                 'actorClassDefaults': None, 'animationFamilies': None}
     collision = collision_from_class_chain(actor_class['class'], read_class_definition)
     presentation = presentation_from_class_chain(actor_class['class'], read_class_definition)
-    properties = actor_class['properties']
     class_defaults = {'class': actor_class['class'], 'classPackageSha256': actor_class['packageSha256'],
-                      HEAD_BONE_FIELD: properties.get(HEAD_BONE_FIELD), RIGHT_HAND_BONE_FIELD: properties.get(RIGHT_HAND_BONE_FIELD)}
+                      **{field: bone_from_class_chain(actor_class['class'], field, read_class_definition)
+                         for field in (HEAD_BONE_FIELD, RIGHT_HAND_BONE_FIELD)}}
     families_of_class = animation_families_of_class(animation_families, actor_class['class'])
     profile_values = profile_weapon_type_slot(families_of_class)['values']
     unsourced_reasons = [ACTOR_DEFAULT_UNRESOLVED_REASON_PREFIX + field for field in PROFILE_REQUIRED_FAMILY_FIELDS if profile_values.get(field) is None]
@@ -349,7 +383,8 @@ def build_character_request(chargrp_row, row_index, actor_class, sources):
     helmet = {'status': DECODED_STATUS, 'reason': None, 'appliedBy': HELMET_APPLIED_BY}
     parts += ([face] if face else []) + hair_parts
     gaps = [{'field': status['field'], 'reason': status['reason']} for status in statuses + [face_status] if status['status'] == GAP_STATUS]
-    gaps += hair_gaps
+    family_binding, family_binding_reason = animation_family_binding(actor_class, sources)
+    gaps += hair_gaps + ([{'field': ANIMATION_FAMILY_BINDING_FIELD, 'reason': family_binding_reason}] if family_binding_reason else [])
     request, root_mesh = None, root_mesh_animation_source(actor_class)
     if len(parts) > CONVERTER_ASSEMBLY_PART_LIMIT:
         gaps.insert(0, {'field': 'parts', 'reason': ASSEMBLY_PART_LIMIT_EXCEEDED_REASON_PREFIX + str(len(parts))})
@@ -358,7 +393,7 @@ def build_character_request(chargrp_row, row_index, actor_class, sources):
                        + ([unbound_face_limitation(chargrp_row, row_index, actor_class, face_index)] if face and 'sourceBinding' not in face else [])
                        + ([root_mesh_animation_limitation(root_mesh, sources.animation_families)] if root_mesh['reason'] is None else []))
         request = {'kind': 'model', 'name': character_key(row_index).replace(':', '-'), 'animation': None, 'withEventAudio': True,
-                   'parts': parts, 'limitations': limitations}
+                   ANIMATION_FAMILY_BINDING_FIELD: family_binding, 'parts': parts, 'limitations': limitations}
     return {'request': request, 'rootMesh': root_mesh,
             'profileFields': character_profile_fields(actor_class, sources.read_class_definition, sources.animation_families),
             'parts': statuses + [face_status], 'hair': hair, 'helmet': helmet, 'gaps': gaps}

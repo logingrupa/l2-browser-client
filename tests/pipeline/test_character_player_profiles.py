@@ -9,12 +9,13 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 sys.path.insert(0, str(ROOT / 'tests' / 'pipeline'))
 
-from actors.character_player_profiles import (CLIP_NAME_CASE_RULE, actor_scale, bound_family_clip, character_player_profile, clip_binding_reason,
-                                              family_clip_binding)
+from actors.character_player_profiles import (CLIP_NAME_CASE_RULE, CharacterPlayerProfileError, actor_scale, bound_family_clip,
+                                              character_player_profile, clip_binding_reason, family_clip_binding)
 from actors.character_requests import character_profile_fields
 from actors.character_store_records import (CHARACTER_PLAYER_PROFILES_RECORD_ID, PLAYER_ALIAS_FIELDS, profile_shape, stored_player_profiles,
                                             write_player_profile_pack)
-from test_character_requests import JOINED_CLASS, SYNTHETIC_HAND_VALUES, class_definitions, joined_actor_class, synthetic_animation_families
+from test_character_requests import (CLASS_PACKAGE_SHA256, JOINED_CLASS, SYNTHETIC_HAND_VALUES, class_definitions, joined_actor_class,
+                                     synthetic_animation_families)
 
 SOURCE_SHA256 = '8' * 64
 CLIP_NAMES = ['Wait_Hand_SyntheticFighter', 'run_Hand_SyntheticFighter', 'Atk01_Hand_SyntheticFighter', 'Death_SyntheticFighter']
@@ -33,8 +34,8 @@ def model_record(row_index):
             'source': {'object': 'Fighter.MFighter_m001_u', 'sha256': SOURCE_SHA256}}
 
 
-def generated_profile(row_index, clip_names=CLIP_NAMES):
-    fields = profile_fields()
+def generated_profile(row_index, clip_names=CLIP_NAMES, fields=None):
+    fields = fields or profile_fields()
     binding = family_clip_binding(fields['animationFamilies'], clip_names, f'character-model:{row_index}')
     receipt = {'unitKey': f'character:{row_index}', 'config': {'generated': {'profileFields': fields}}}
     return character_player_profile(receipt, {'path': f'work/character__{row_index}/characters/receipt.json', 'sha256': '1' * 64}, binding,
@@ -119,6 +120,24 @@ class CharacterPlayerProfileTests(unittest.TestCase):
         self.assertTrue(any('HairStyle 0, HairColor 0 and Face 0' in line and 'Phase 4' in line for line in limitations))
         self.assertTrue(any('helmetgrp and hairaccessarygrp' in line and '03-30' in line for line in limitations))
         self.assertFalse([line for line in limitations if 'undecoded' in line or 'unbound' in line])
+
+    def test_the_source_evidence_carries_the_class_defaults_with_the_bones_the_hand_anchor_reads(self):
+        bones = {'HeadBone': 'Synthetic_Head', 'RightHandBone': 'Synthetic_R_Hand'}
+        boned = {**ACTOR_CHAIN, JOINED_CLASS: {**ACTOR_CHAIN[JOINED_CLASS], 'properties': {**ACTOR_CHAIN[JOINED_CLASS]['properties'], **bones}}}
+        profile = generated_profile(0, fields=profile_fields(boned))
+        profile_shape(profile)
+        self.assertEqual(profile['sourceEvidence']['actorClassDefaults'], {'class': JOINED_CLASS, 'classPackageSha256': CLASS_PACKAGE_SHA256, **bones})
+        self.assertEqual(generated_profile(0)['sourceEvidence']['actorClassDefaults'],
+                         {'class': JOINED_CLASS, 'classPackageSha256': CLASS_PACKAGE_SHA256, 'HeadBone': None, 'RightHandBone': None})
+
+    def test_class_defaults_with_another_shape_a_bad_identity_or_an_empty_bone_are_refused(self):
+        fields = profile_fields()
+        defaults = fields['actorClassDefaults']
+        for changed in ({key: value for key, value in defaults.items() if key != 'RightHandBone'}, {**defaults, 'Mesh': None},
+                        {**defaults, 'class': 'SyntheticFighter'}, {**defaults, 'classPackageSha256': 'E' * 64}, {**defaults, 'RightHandBone': ''},
+                        {**defaults, 'HeadBone': 7}, None):
+            with self.subTest(changed=changed), self.assertRaisesRegex(CharacterPlayerProfileError, 'character:0 actorClassDefaults'):
+                generated_profile(0, fields={**fields, 'actorClassDefaults': changed})
 
     def test_the_shape_check_refuses_a_negative_chargrp_index(self):
         with self.assertRaisesRegex(ValueError, 'chargrpIndex'):

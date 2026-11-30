@@ -11,13 +11,14 @@ import wave
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
-from actors.actor_sound_batch import (CHARACTER_CENSUS_RELATIVE_PATH, actor_sound_key_argument, bundle_sort_key, decoded_config_keys,
+from actors.actor_sound_batch import (actor_sound_key_argument, bundle_sort_key, decoded_config_keys,
                                       run_actor_sound_slice, skipped_character_bundles, write_bundle_catalog_records)
 from actors.actor_sound_bindings import (ACTOR_SOUND_BUNDLE_ID_PREFIX, NPC_NATIVE_NUMERIC_FIELDS, SKILL_SOUND_ROW_NAMES_NO_SOUND_REASON,
                                          actor_sound_bundle_id, actor_sound_gap_row, actor_sound_gap_rows,
                                          actor_sound_reference_counts, actor_sound_selections, build_actor_sound_recipe, skill_sound_row_actor_row,
                                          unrouted_field_gap_rows)
 from actors.actor_sound_conversion import BundleStoreState, bundle_store_state
+from actors.character_census_identity import CHARACTER_CENSUS_RELATIVE_PATH
 from actors.skill_sound_row_join import SKILL_SOUND_ROW_IDENTICAL_PAIR_REASON_PREFIX
 from native_assets import archive_bytes
 from native_assets_lib import combat_audio_bundle

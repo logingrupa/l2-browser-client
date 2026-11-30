@@ -6,10 +6,11 @@ import string
 import struct
 import zipfile
 
-from actors.character_requests import CHARGRP_ROW_COLLECTION, PROFILE_WEAPON_TYPE, profile_weapon_type_slot
-from actors.character_store_records import (CHARACTER_PLAYER_PROFILES_RECORD_ID, PLAYER_ALIAS_FIELDS, REQUIRED_ALIASES, SOCIAL_ANIMATION_FIELD,
-                                            write_player_profile_pack)
-from native_assets_lib.sha256_identity import sha256_hex_digest
+from actors.character_requests import (CHARGRP_ROW_COLLECTION, HEAD_BONE_FIELD, PROFILE_WEAPON_TYPE, RIGHT_HAND_BONE_FIELD,
+                                       profile_weapon_type_slot)
+from actors.character_store_records import (CHARACTER_PLAYER_PROFILES_RECORD_ID, PLAYER_ALIAS_FIELDS, QUALIFIED_OBJECT_PATTERN, REQUIRED_ALIASES,
+                                            SOCIAL_ANIMATION_FIELD, write_player_profile_pack)
+from native_assets_lib.sha256_identity import SHA256_HEX_PATTERN, sha256_hex_digest
 from native_store.catalog_index_keys import character_model_record_id
 from native_store.catalog_writer import read_store_catalog
 from native_store.unit_ledger import RECEIPT_RECORD_NAME
@@ -24,6 +25,8 @@ IDENTIFIER_PATTERN = re.compile(r'[A-Za-z_][A-Za-z_0-9]*')
 ASCII_UPPERCASE_TO_LOWERCASE = str.maketrans(string.ascii_uppercase, string.ascii_lowercase)
 GLB_MAGIC, GLB_JSON_CHUNK_KIND = 0x46546c67, 0x4e4f534a
 ALIAS_FIELD_BY_ALIAS = dict(PLAYER_ALIAS_FIELDS)
+ACTOR_CLASS_DEFAULT_BONE_FIELDS = (HEAD_BONE_FIELD, RIGHT_HAND_BONE_FIELD)
+ACTOR_CLASS_DEFAULT_FIELDS = frozenset(('class', 'classPackageSha256') + ACTOR_CLASS_DEFAULT_BONE_FIELDS)
 SOCIAL_ALIAS_PREFIX = 'social'
 CLIP_NAME_CASE_RULE = ('Clip names match their native sequence ASCII case-insensitively: Engine GetAnimNamed 0x106b3b70 compares FName indices, '
                        'and Core FName hash 0x1014fa60 uppercases a-z (RM-9, verified-animation-name-resolution.md); a case-only binding follows that rule.')
@@ -133,12 +136,24 @@ def case_only_limitations(rows):
     return [CLIP_NAME_CASE_RULE] if any(row['status'] == 'case-only' for row in rows) else []
 
 
+def validated_actor_class_defaults(unit_key, class_defaults):
+    require(isinstance(class_defaults, dict) and set(class_defaults) == ACTOR_CLASS_DEFAULT_FIELDS,
+            f'{unit_key} actorClassDefaults must hold exactly {", ".join(sorted(ACTOR_CLASS_DEFAULT_FIELDS))}')
+    require(isinstance(class_defaults['class'], str) and QUALIFIED_OBJECT_PATTERN.fullmatch(class_defaults['class'])
+            and isinstance(class_defaults['classPackageSha256'], str) and SHA256_HEX_PATTERN.fullmatch(class_defaults['classPackageSha256']),
+            f'{unit_key} actorClassDefaults names no qualified class with a package sha256')
+    require(all(class_defaults[field] is None or (isinstance(class_defaults[field], str) and class_defaults[field])
+                for field in ACTOR_CLASS_DEFAULT_BONE_FIELDS), f'{unit_key} actorClassDefaults bones must be bone names or null')
+    return dict(class_defaults)
+
+
 def character_player_profile(receipt, receipt_identity, binding, model_record):
     row_index = int(receipt['unitKey'].split(':', 1)[1])
     fields = receipt['config']['generated']['profileFields']
     families = fields['animationFamilies']
     require(model_record['id'] == character_model_record_id(row_index) == binding['catalogId'], f'{receipt["unitKey"]} binding names another model')
-    class_reference = fields['actorClassDefaults']['class']
+    class_defaults = validated_actor_class_defaults(receipt['unitKey'], fields['actorClassDefaults'])
+    class_reference = class_defaults['class']
     return {'id': f'{CHARACTER_PROFILE_ID_PREFIX}{row_index}', 'chargrpIndex': row_index, 'name': class_reference,
             'catalogId': model_record['id'], 'assetId': model_record['assetId'], 'sourceObject': model_record['source']['object'],
             'sourceSha256': model_record['source']['sha256'], 'clips': binding['clips'],
@@ -150,8 +165,8 @@ def character_player_profile(receipt, receipt_identity, binding, model_record):
             'sourceUnitsPerMetre': CHARACTER_SOURCE_UNITS_PER_METRE,
             'sourceEvidence': {'animationFamilies': {'path': families['recipe'], 'sha256': families['recipeSha256'], 'meshType': families['meshType']},
                                'unitReceipt': receipt_identity, 'chargrp': {'collection': CHARGRP_ROW_COLLECTION, 'row': row_index},
-                               'classChain': {'class': class_reference, 'classPackageSha256': fields['actorClassDefaults']['classPackageSha256'],
-                                              'collision': fields['collision'], 'presentation': fields['presentation']}},
+                               'classChain': {'collision': fields['collision'], 'presentation': fields['presentation']},
+                               'actorClassDefaults': class_defaults},
             'limitations': case_only_limitations(binding['rows']) + list(CHARACTER_PROFILE_LIMITATIONS)
             + [pivot_limitation(fields['presentation']['prePivot'])]}
 

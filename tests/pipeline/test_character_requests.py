@@ -89,13 +89,22 @@ def synthetic_animation_families(class_reference=None, hand_values=None):
          'lines': {family: line for line, (family, value) in enumerate(values.items(), 3) if value is not None}},
         {'weaponType': 'WT_THROW', 'index': 1, 'values': {family: None for family in values}, 'lines': {}}]}}
     return {'path': ANIMATION_FAMILIES_RECIPE_PATH, 'sha256': ANIMATION_FAMILIES_RECIPE_SHA256, 'source': SYNTHETIC_FAMILY_SOURCE,
-            'getters': SYNTHETIC_GETTERS, 'byClass': by_class if class_reference else {}}
+            'weaponTypeSelectorClass': 'Engine.Pawn', 'getters': SYNTHETIC_GETTERS, 'byClass': by_class if class_reference else {}}
+
+
+SYNTHETIC_REFERENCE_CLIENT_ORIGIN = {'host': 'SYNTHETIC-REFERENCE', 'root': 'C:/synthetic-client'}
+
+
+def accepting_localization_sections(section):
+    return None
 
 
 def character_sources(rows, classinfo=None, hair_parts=None, read_class_definition=refusing_class_reader, class_sources=None,
-                      animation_families=None):
+                      animation_families=None, reference_client_origin=SYNTHETIC_REFERENCE_CLIENT_ORIGIN,
+                      localization_section_refusal=accepting_localization_sections):
     return CharacterSources(synthetic_chargrp_table(rows), classinfo or decoded_shape_classinfo(), hair_parts or synthetic_hair_parts(),
-                            read_class_definition, class_sources or not_decided_class_sources(), animation_families or synthetic_animation_families())
+                            read_class_definition, class_sources or not_decided_class_sources(), animation_families or synthetic_animation_families(),
+                            reference_client_origin, localization_section_refusal)
 
 
 class CharacterRequestTracerTests(unittest.TestCase):
@@ -471,7 +480,8 @@ class ReferenceClientRowZeroCrossCheckTests(unittest.TestCase):
         from native_catalog.tables import decode_table
         chargrp = decode_table(REFERENCE_CLIENT, 'chargrp')
         sources = CharacterSources(chargrp, decoded_shape_classinfo(), synthetic_hair_parts(rows=range(15)), refusing_class_reader,
-                                   not_decided_class_sources(), synthetic_animation_families())
+                                   not_decided_class_sources(), synthetic_animation_families(), SYNTHETIC_REFERENCE_CLIENT_ORIGIN,
+                                   accepting_localization_sections)
         generated = build_character_request(chargrp_row_at(chargrp, 0), 0, None, sources)
         recipe_parts = json.loads((ROOT / 'recipes' / 'native-mfighter.json').read_bytes())[0]['parts']
         recipe_body_parts = [{key: part[key] for key in ('package', 'object', 'materials', 'sourceBinding')}

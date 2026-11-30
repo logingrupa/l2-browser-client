@@ -10,8 +10,7 @@ from actors.actor_sound_bindings import (ACTOR_SOUND_STEP, NPC_NAMES_NO_SOUND_RE
 from actors.actor_sound_conversion import (ACTOR_SOUND_GAP_ROWS_RELATIVE_PATH, ActorSoundConversionRun, GapOnlyBundle, bundle_store_state,
                                            combat_audio_manifest_outputs)
 from actors.actor_unit_inventory import decoded_string_values
-from actors.character_census import CHARACTER_CENSUS_RELATIVE_PATH, CHARACTER_CENSUS_SCHEMA_VERSION, PENDING_STATUS
-from actors.character_requests import GAP_STATUS
+from actors.character_census_identity import CHARACTER_CENSUS_RELATIVE_PATH, CHARACTER_CENSUS_SCHEMA_VERSION, GAP_STATUS, PENDING_STATUS
 from actors.combat_role_routes import (COMBAT_ROLE_ROUTE_PROOF, bind_combat_role_routes, combat_route_config_manifest)
 from native_store.catalog_record_replacement import catalog_with_records_replaced, catalog_without_records
 from actors.skill_sound_row_join import (ROW_ORDINAL_FIELD, same_identity_skill_sound_rows, skill_sound_row_identical_pair_reason,

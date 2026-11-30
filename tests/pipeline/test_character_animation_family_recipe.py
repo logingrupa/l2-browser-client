@@ -183,6 +183,7 @@ class CharacterAnimationFamilyRecipeTests(unittest.TestCase):
         self.assertEqual(sorted(families['byClass']), ['LineageWarrior.FFighter', 'LineageWarrior.MFighter'])
         self.assertEqual(families['getters']['RunAnimName']['address'], '0x10341640')
         self.assertEqual(families['source'], {'path': 'system/lineagewarrior.int', 'sha256': self.localization_sha256})
+        self.assertEqual(families['weaponTypeSelectorClass'], 'Engine.Pawn')
 
 
 class CommittedCharacterAnimationFamilyRecipeTests(unittest.TestCase):

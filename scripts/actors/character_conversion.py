@@ -9,6 +9,7 @@ from actors.character_head_part_routes import decoded_skeleton_summary, generate
 from actors.character_player_profiles import CLIP_BINDING_FILE_NAME, archive_animation_clip_names, clip_binding_reason, family_clip_binding
 from actors.character_animation_family_recipe import read_character_animation_families
 from actors.character_hair_recipe import read_character_hair_parts
+from actors.character_localization_sections import LocalizationSectionRefusals
 from actors.character_requests import (CHARACTER_STEP, CLASSINFO_TABLE_NAME, CLASS_SOURCES_ROUTE, GAP_STATUS, CharacterRequestError,
                                        build_character_request, character_gap_rows, character_key, chargrp_row_at, is_padding_row,
                                        resolve_character_actor_class)
@@ -32,7 +33,8 @@ from reference_client_guard import ReferenceClientLockError
 CHARACTER_ALGORITHM_VERSION = 1
 CHARACTER_LANE_NAME = 'actors'
 PADDING_STATUS = 'padding'
-CharacterSources = namedtuple('CharacterSources', 'chargrp classinfo hair_parts read_class_definition class_sources animation_families')
+CharacterSources = namedtuple('CharacterSources', 'chargrp classinfo hair_parts read_class_definition class_sources animation_families '
+                                                   'reference_client_origin localization_section_refusal')
 
 
 class LazyClassDefinitionReader:
@@ -53,10 +55,16 @@ class LazyClassDefinitionReader:
         return self.reader.get(reference)
 
 
-def read_character_sources(project_root, client_root, decode_table, class_work_root):
-    return CharacterSources(decode_table(Path(client_root), 'chargrp'), data_ui_table_manifest(project_root, CLASSINFO_TABLE_NAME),
-                            read_character_hair_parts(project_root), LazyClassDefinitionReader(client_root, class_work_root), read_character_class_sources(project_root),
-                            read_character_animation_families(project_root))
+def reference_client_origin(client_access):
+    return {'host': client_access.lock.document['referenceHost'], 'root': client_access.lock.document['referenceRoot']}
+
+
+def read_character_sources(project_root, client_access, decode_table, class_work_root):
+    animation_families = read_character_animation_families(project_root)
+    return CharacterSources(decode_table(client_access.root, 'chargrp'), data_ui_table_manifest(project_root, CLASSINFO_TABLE_NAME),
+                            read_character_hair_parts(project_root), LazyClassDefinitionReader(client_access.root, class_work_root),
+                            read_character_class_sources(project_root), animation_families, reference_client_origin(client_access),
+                            LocalizationSectionRefusals(client_access, animation_families['source']))
 
 
 def model_gap_reason(census_reason, generated):

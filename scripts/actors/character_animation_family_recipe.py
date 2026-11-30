@@ -252,6 +252,7 @@ def read_character_animation_families(project_root):
     require(document.get('schemaVersion') == CHARACTER_ANIMATION_FAMILIES_SCHEMA_VERSION and document.get('kind') == CHARACTER_ANIMATION_FAMILIES_KIND,
             'is not a character-animation-families v1 recipe')
     return {'path': CHARACTER_ANIMATION_FAMILIES_RELATIVE_PATH, 'sha256': sha256_hex(payload), 'source': document['source'],
+            'weaponTypeSelectorClass': document['weaponTypeSelector'].rsplit('.', 1)[0],
             'getters': {row['family']: row for row in document['families']},
             'byClass': {mesh_type['class']: mesh_type for mesh_type in document['meshTypes']}}
 
