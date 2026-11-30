@@ -5,10 +5,10 @@ import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import type { Material } from "@babylonjs/core/Materials/material";
 import type { Scene } from "@babylonjs/core/scene";
 import { nativeResourceUrl } from "../../assets/native/nativeResourceUrl";
-import { readAssetPackage, sha256 } from "../../assets/package/readAssetPackage";
+import { assetPackageLimits, readAssetPackage, sha256 } from "../../assets/package/readAssetPackage";
 import type { NativeSection } from "./nativeWorldGeometry";
 import {
-  nativeFlameModelId, nativeFlameSlotRoots, nativeFlameSourceMesh,
+  isNativeFlameIdentity, nativeFlameModelId, nativeFlameSlotRoots, nativeFlameSourceMesh,
 } from "./nativeFlameGraphContract";
 import { prepareNativeFlameGraph } from "./nativeMaterialGraph";
 import {
@@ -303,13 +303,13 @@ export async function createNativeFlamePresentation(scene: Scene, section: Nativ
       return result;
     }
 
-    const models = section.manifest.models.filter(model => model.id === nativeFlameModelId || model.sourceObject === nativeFlameSourceMesh);
+    const models = section.manifest.models.filter(model => isNativeFlameIdentity(model.id, model.sourceObject));
     if (!models.length) return result;
     requireValue(models.length === 1 && models[0]!.id === nativeFlameModelId && models[0]!.sourceObject === nativeFlameSourceMesh, "model identity is missing or duplicated.");
     requireValue(scene.useRightHandedSystem, "requires an attached right-handed native section.");
     const model = models[0]!, archive = model.archive;
     requireValue(/^[a-f0-9]{64}$/.test(section.manifestSha256) && /^[a-f0-9]{64}$/.test(archive.sha256) && archive.file === `${archive.sha256}/asset.l2asset`
-      && Number.isSafeInteger(archive.bytes) && archive.bytes > 0 && archive.bytes <= 128 * 1024 * 1024 && model.model.file === `${archive.sha256}/model.glb`, "archive identity/path is invalid.");
+      && Number.isSafeInteger(archive.bytes) && archive.bytes > 0 && archive.bytes <= assetPackageLimits.archiveBytes && model.model.file === `${archive.sha256}/model.glb`, "archive identity/path is invalid.");
     archiveSha256 = archive.sha256;
     const sources = section.manifest.placements.filter(source => source.modelId === nativeFlameModelId);
     requireValue(sources.length === 12 && new Set(sources.map(source => source.id)).size === 12 && sources.every(source => authoredSectionFlamePlacementIds.includes(source.id) && source.sourceMesh === nativeFlameSourceMesh && source.materialOverrides.length === 0), "expected the twelve declared flame placements.");
@@ -319,9 +319,8 @@ export async function createNativeFlamePresentation(scene: Scene, section: Nativ
     requireValue(bytes.length === archive.bytes && await wait(() => sha256(bytes)) === archive.sha256, "archive hash/length differs.");
     const asset = await wait(() => readAssetPackage(bytes));
     const geometry = asset.manifest.files.find(file => file.path === "model.glb");
-    requireValue(asset.manifest.id === nativeFlameModelId && asset.manifest.source.object === nativeFlameSourceMesh && geometry?.sha256 === model.model.sha256 && geometry.bytes === model.model.bytes, "archive model differs from the loaded section.");
+    requireValue(geometry?.sha256 === model.model.sha256 && geometry.bytes === model.model.bytes, "archive model differs from the loaded section.");
     const plan = await wait(() => prepareNativeFlameGraph(asset));
-    requireValue(plan.billboard, "prepared billboard contract differs.");
     graphSha256 = plan.graph.sha256; slotGraphSha256s = plan.slotGraphSha256s;
     validateTime = time => { selectNativeFlameFrame(time.textureSeconds, plan.animation); evaluateNativeFlameFade(time.fadeSeconds, plan.fade); };
     const expected = diagnosticSurface(scene), candidates = scene.getNodes().filter(node => {

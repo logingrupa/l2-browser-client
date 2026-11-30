@@ -58,7 +58,8 @@ describe("native tile flame plan trust boundaries", () => {
     expect(result.plan.resources.size).toBe(17);
   });
 
-  it("delegates preserved graph.json archives, converts contract and billboard refusals to gaps, and rethrows integrity errors", async () => {
+  it("delegates preserved graph.json archives, converts contract and non-object JSON refusals to gaps, and rethrows integrity errors", async () => {
+    const pinnedSourceSha256 = "259ed78d45a1ac4780cd3f8eb34c2907cac0e702518dc39c78d81825d6e00a98";
     const store = await servedFlameTileStore({
       extraArchiveFiles: [{ name: "native-materials/graph.json", bytes: new TextEncoder().encode("{}"), mime: "application/json" }],
     });
@@ -70,7 +71,7 @@ describe("native tile flame plan trust boundaries", () => {
     expect(graphSpy).toHaveBeenCalledOnce();
     expect(readyResult).toEqual({ kind: "plan", plan: preservedPlan, slotProgramIds: null });
 
-    graphSpy.mockResolvedValueOnce({ ...preservedPlan, billboard: false });
+    graphSpy.mockRejectedValueOnce(new NativeFlameContractError("Native flame graph: bUseBillBoard is false for flame model."));
     const falseBillboardResult = await prepareNativeTileFlamePlan(store.tileManifest, store.flameModelArchive, new AbortController().signal);
     expect(falseBillboardResult).toEqual({ kind: "gap", reason: expect.stringContaining("bUseBillBoard is false") });
 
@@ -85,6 +86,22 @@ describe("native tile flame plan trust boundaries", () => {
     graphSpy.mockRestore();
     await expect(prepareNativeTileFlamePlan(store.tileManifest, store.flameModelArchive, new AbortController().signal))
       .rejects.toThrow("model source identity differs");
+
+    const nonObjectGraphStore = await servedFlameTileStore({
+      archiveSourceSha256: pinnedSourceSha256,
+      extraArchiveFiles: [{ name: "native-materials/graph.json", bytes: new TextEncoder().encode("[]"), mime: "application/json" }],
+    });
+    stubResponses(nonObjectGraphStore.responses);
+    const nonObjectGraphResult = await prepareNativeTileFlamePlan(nonObjectGraphStore.tileManifest, nonObjectGraphStore.flameModelArchive, new AbortController().signal);
+    expect(nonObjectGraphResult).toEqual({ kind: "gap", reason: expect.stringContaining("must be an object") });
+
+    const invalidGraphJsonStore = await servedFlameTileStore({
+      archiveSourceSha256: pinnedSourceSha256,
+      extraArchiveFiles: [{ name: "native-materials/graph.json", bytes: new TextEncoder().encode("{not-json"), mime: "application/json" }],
+    });
+    stubResponses(invalidGraphJsonStore.responses);
+    const invalidGraphJsonResult = await prepareNativeTileFlamePlan(invalidGraphJsonStore.tileManifest, invalidGraphJsonStore.flameModelArchive, new AbortController().signal);
+    expect(invalidGraphJsonResult).toEqual({ kind: "gap", reason: expect.stringContaining("invalid JSON") });
   });
 
   it("returns a named gap when a tile declares Default_Flame01 with two different archives", () => {
@@ -130,11 +147,14 @@ describe("native tile flame plan trust boundaries", () => {
       .rejects.toThrow(/hash|SHA-256|length/i);
   });
 
-  it("returns named gaps for missing or malformed static-mesh-materials, missing provenance, and missing/duplicate/false bUseBillBoard", async () => {
+  it("returns named gaps for missing or malformed static-mesh-materials, provenance, program JSON, and missing/duplicate/false bUseBillBoard", async () => {
+    const malformedJsonBytes = new Uint8Array(new TextEncoder().encode("{not-json"));
     const cases = [
       { label: "static-mesh-materials", options: { includeStaticMeshMaterials: false }, pattern: staticMeshMaterialsResourceAbsentReason },
       { label: "malformed static-mesh-materials", options: { mutateStaticMeshMaterialsListing: (listing: Record<string, unknown>) => { listing.kind = "wrong-kind"; } }, pattern: "static-mesh-materials-invalid:" },
       { label: "missing provenance", options: { includeProvenance: false }, pattern: nativeFlameBillboardTagMissingReason },
+      { label: "malformed provenance JSON", options: { provenanceBytes: malformedJsonBytes }, pattern: nativeFlameBillboardTagMissingReason },
+      { label: "malformed program JSON", options: { slotZeroProgramBytes: malformedJsonBytes }, pattern: "not UTF-8 JSON" },
       { label: "missing tag", options: { includeBillboardTag: false }, pattern: nativeFlameBillboardTagMissingReason },
       { label: "duplicate tag", options: { billboardTags: [
         { name: "bUseBillBoard", type: 3, status: "decoded", value: true },

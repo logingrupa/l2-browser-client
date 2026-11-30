@@ -8,11 +8,12 @@ import { LoadAssetContainerAsync } from "@babylonjs/core/Loading/sceneLoader";
 import { nativeFlameModelId, nativeFlameSourceMesh } from "../../src/scene/world/nativeFlameGraphContract";
 import { loadNativeTileChunks } from "../../src/scene/world/loadNativeTileChunks";
 import type { NativeSection } from "../../src/scene/world/nativeWorldGeometry";
-import { decodeJsonDocument, fixtureTileId, jsonBytes, readFixtureTileFiles, sha256Hex } from "../support/nativeTileFixtureStore";
-import { collisionTileArrays, emptyChunkArrays, wallTreeArrays } from "../fixtures/movement/movementCollisionFixtures";
-import { replaceFixtureArray, writeCollisionFixture } from "../support/nativeTileCollisionFixture";
+import {
+  decodeJsonDocument, fixtureAnchorX, fixtureAnchorY, fixtureTileId, flatCollisionTerrainArrays, jsonBytes,
+  readFixtureTileFiles, sha256Hex, storedCollisionResource,
+} from "../support/nativeTileFixtureStore";
+import { collisionTileArrays, wallTreeArrays } from "../fixtures/movement/movementCollisionFixtures";
 import { createTileFlameMaterialsPair, servedFlameTileStore, yawPlacementMatrix } from "../support/nativeTileFlameFixture";
-import type { TypedPayloadFixtureArray } from "../support/typedPayloadFixture";
 import { provideDayNightTimeOfDay } from "../support/worldTimeOfDayFixture";
 
 vi.mock("@babylonjs/core/Loading/sceneLoader", () => ({ LoadAssetContainerAsync: vi.fn() }));
@@ -22,30 +23,6 @@ vi.mock("../../src/scene/world/lighting/loadTileLighting", async () => {
 });
 
 type Document = Record<string, unknown>;
-
-const flatCollisionTerrainHeight = 32767;
-const tileZeroZeroSourceX = -655360, tileZeroZeroSourceY = -589824;
-const fixtureAnchorX = tileZeroZeroSourceX + 128, fixtureAnchorY = tileZeroZeroSourceY + 128;
-
-function flatCollisionTerrainArrays(): TypedPayloadFixtureArray[] {
-  const terrainArrays: readonly [string, readonly number[]][] = [
-    ["TERR.location", [fixtureAnchorX, fixtureAnchorY, 0]], ["TERR.terrainScale", [128, 128, 256]], ["TERR.heightmapSize", [4, 4]], ["TERR.vertexRectangle", [0, 0, 4, 4]],
-    ["TERR.heights", Array.from({ length: 16 }, () => flatCollisionTerrainHeight)], ["TERR.quadVisibility", Array.from({ length: 9 }, () => 1)],
-    ["TERR.edgeTurn", Array.from({ length: 9 }, () => 0)],
-  ];
-  return terrainArrays.reduce((arrays, [name, values]) => replaceFixtureArray(arrays, name, values), emptyChunkArrays());
-}
-
-function storedCollisionResource(folder: string, arrays: readonly TypedPayloadFixtureArray[]) {
-  const fixture = writeCollisionFixture(arrays);
-  const payloadBytes = new Uint8Array(fixture.payloadBytes);
-  const assetBytes = jsonBytes({ ...fixture.assetRecord, payload: { file: "payload.bin", sha256: sha256Hex(payloadBytes), bytes: payloadBytes.byteLength } });
-  const assetSha256 = sha256Hex(assetBytes), directory = `/l2/maps/${assetSha256}/${folder}`;
-  return {
-    resource: `${directory}/asset.json`, sha256: assetSha256, bytes: assetBytes.byteLength,
-    responses: [[`${directory}/asset.json`, assetBytes], [`${directory}/payload.bin`, payloadBytes]] as [string, Uint8Array<ArrayBuffer>][],
-  };
-}
 
 describe("single-tile deferred flame fallback inspection", () => {
   let engine: NullEngine, scene: Scene;

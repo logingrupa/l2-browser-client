@@ -1,10 +1,10 @@
 import { sha256, type AssetPackage, type AssetPackageFile } from "../../assets/package/readAssetPackage";
 import { isPlainRecord } from "./nativeManifestRecordGuards";
 import {
-  assembleValidatedNativeFlamePlan, buildValidatedNativeFlameGraph, bytesToHex, NativeFlameContractError,
-  nativeFlameExpectedDefaultMaterial, nativeFlameGlowTextureObject, nativeFlameInactiveShaderFlags,
-  nativeFlameInactiveShaderReferences, nativeFlameModelId, nativeFlameSlotRoots, nativeFlameSourceMesh,
-  nativeFlameTextureFormats, readNativeFlameBillboardPropertyTag, validateNativeFlamePngHeader,
+  assembleValidatedNativeFlamePlan, assertNativeFlameModelArchiveIdentity, buildValidatedNativeFlameGraph, bytesToHex,
+  NativeFlameContractError, nativeFlameExpectedDefaultMaterial, nativeFlameGlowTextureObject, nativeFlameInactiveShaderFlags,
+  nativeFlameInactiveShaderReferences, nativeFlameSlotRoots, nativeFlameSourceMesh, nativeFlameTextureFormats,
+  readNativeFlameBillboardPropertyTag, validateNativeFlamePngHeader,
   type NativeFlameColor, type NativeFlameNodeReader, type NativeFlamePlan, type NativeFlameTexture,
 } from "./nativeFlameGraphContract";
 
@@ -67,8 +67,8 @@ function decodeCompactIndex(bytes: Uint8Array): number {
 }
 
 export async function prepareNativeFlameGraph(asset: AssetPackage): Promise<PreservedNativeFlamePlan> {
-  if (asset.manifest.id !== nativeFlameModelId || asset.manifest.kind !== "model" || asset.manifest.source.object !== nativeFlameSourceMesh ||
-      asset.manifest.source.sha256 !== "259ed78d45a1ac4780cd3f8eb34c2907cac0e702518dc39c78d81825d6e00a98") failFlameGraphIntegrity("model source identity differs.");
+  assertNativeFlameModelArchiveIdentity(asset, "Native flame graph");
+  if (asset.manifest.source.sha256 !== "259ed78d45a1ac4780cd3f8eb34c2907cac0e702518dc39c78d81825d6e00a98") failFlameGraphIntegrity("model source identity differs.");
   if (asset.manifest.files.length > 255 || asset.files.size !== asset.manifest.files.length) failFlameGraphIntegrity("resource inventory differs.");
   const inventory = new Map<string, AssetPackageFile>(), resources = new Map<string, Uint8Array>();
   for (const file of asset.manifest.files) {
@@ -85,8 +85,10 @@ export async function prepareNativeFlameGraph(asset: AssetPackage): Promise<Pres
   function descriptor(value: unknown): AssetPackageFile { const data = requireRecord(value, "resource descriptor"); return resource(data.file, data); }
   function json(path: string): RecordValue {
     const file = resource(path); if (file.bytes > 1024 * 1024) failFlameGraphIntegrity(`JSON is oversized: ${path}.`);
-    try { return requireRecord(JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(resources.get(path)!)), path); }
-    catch (error) { return failFlameGraphIntegrity(`invalid JSON ${path}: ${error instanceof Error ? error.message : String(error)}`); }
+    let parsed: unknown;
+    try { parsed = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(resources.get(path)!)); }
+    catch (error) { return failFlameGraph(`invalid JSON ${path}: ${error instanceof Error ? error.message : String(error)}`); }
+    return requireRecord(parsed, path);
   }
   const graphFile = resource("native-materials/graph.json"), graph = json(graphFile.path);
   if (graph.schemaVersion !== 1 || graph.kind !== "native-material-graph" || graph.sourceMesh !== nativeFlameSourceMesh || graph.policy !== "preserve-native-graph") failFlameGraph("graph identity/schema differs.");
@@ -98,8 +100,14 @@ export async function prepareNativeFlameGraph(asset: AssetPackage): Promise<Pres
   for (const name of classNames as string[]) {
     const declaration = json(`native-materials/source/classes/${name}.json`), evidence = reviewedClassDeclarations[name]!;
     const source = requireRecord(declaration.source, `${name} source`);
-    if (declaration.schemaVersion !== 1 || declaration.object !== name || declaration.nativeSuperClass !== evidence[0] || source.object !== name || source.class !== "Class" || source.classObject !== "Core.Class" || source.packageSha256 !== (name === "Core.Object" ? pinnedCorePackageSha256 : pinnedEnginePackageSha256) ||
-        declaration.sourceScript !== `native-materials/source/classes/${name}.uc` || declaration.sourceScriptSha256 !== evidence[1]) failFlameGraphIntegrity(`class source differs: ${name}.`);
+    if (source.packageSha256 !== (name === "Core.Object" ? pinnedCorePackageSha256 : pinnedEnginePackageSha256)
+      || declaration.sourceScript !== `native-materials/source/classes/${name}.uc` || declaration.sourceScriptSha256 !== evidence[1]) {
+      failFlameGraphIntegrity(`class source differs: ${name}.`);
+    }
+    if (declaration.schemaVersion !== 1 || declaration.object !== name || declaration.nativeSuperClass !== evidence[0]
+      || source.object !== name || source.class !== "Class" || source.classObject !== "Core.Class") {
+      failFlameGraph(`class source differs: ${name}.`);
+    }
     resource(declaration.sourceScript, { sha256: evidence[1] });
     const raw = resource(declaration.rawExport);
     if (raw.path !== `native-materials/source/classes/${name}.bin` || raw.bytes !== source.sourceBytes || requireList(declaration.unparsed, 0, "class unparsed defaults").length) failFlameGraphIntegrity(`class export/defaults differ: ${name}.`);
@@ -228,7 +236,8 @@ export async function prepareNativeFlameGraph(asset: AssetPackage): Promise<Pres
       const mips: (AssetPackageFile & { level: number; width: number; height: number })[] = [];
       if (native.status === "preserved") {
         const nativePath = requireNonEmptyString(native.manifest, "native texture manifest"), metadata = json(nativePath), source = requireRecord(metadata.source, "native texture source identity");
-        if (metadata.kind !== "native-texture-source" || metadata.schemaVersion !== 1 || source.object !== objectName || source.packageSha256 !== pinnedTexturesPackageSha256 || source.sourceExportSha256 !== rawExport.sha256 || requireRecord(metadata.format, "native format").id !== format) failFlameGraphIntegrity("native texture source differs.");
+        if (source.packageSha256 !== pinnedTexturesPackageSha256 || source.sourceExportSha256 !== rawExport.sha256) failFlameGraphIntegrity("native texture source differs.");
+        if (metadata.kind !== "native-texture-source" || metadata.schemaVersion !== 1 || source.object !== objectName || requireRecord(metadata.format, "native format").id !== format) failFlameGraph("native texture source differs.");
         const directory = nativePath.slice(0, nativePath.lastIndexOf("/") + 1);
         for (const value of requireList(metadata.mips, 16, "native mips")) {
           const mip = requireRecord(value, "native mip"), level = mips.length, file = resource(`${directory}${requireNonEmptyString(mip.file, "mip file")}`, { sha256: mip.sha256, bytes: mip.sourceBytes });

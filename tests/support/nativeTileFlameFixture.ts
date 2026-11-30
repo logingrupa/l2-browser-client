@@ -81,14 +81,17 @@ function textureNodeFields(formatOrdinal: number, extra: readonly ReturnType<typ
 interface ServedFlameTileStoreOptions {
   readonly tileId?: string;
   readonly includeProvenance?: boolean;
+  readonly provenanceBytes?: Uint8Array<ArrayBuffer>;
   readonly includeBillboardTag?: boolean;
   readonly billboardTags?: readonly unknown[];
   readonly includeStaticMeshMaterials?: boolean;
   readonly archiveModelId?: string;
   readonly archiveSourceObject?: string;
+  readonly archiveSourceSha256?: string;
   readonly extraArchiveFiles?: readonly { readonly name: string; readonly bytes: Uint8Array; readonly mime: string }[];
   readonly glowPngWidth?: number;
   readonly mutateSlotZeroProgram?: (program: Record<string, unknown>) => void;
+  readonly slotZeroProgramBytes?: Uint8Array<ArrayBuffer>;
   readonly mutateSlotOneProgram?: (program: Record<string, unknown>) => void;
   readonly mutateStaticMeshMaterialsListing?: (listing: Record<string, unknown>) => void;
 }
@@ -99,13 +102,14 @@ export async function servedFlameTileStore(options: ServedFlameTileStoreOptions 
   const includeBillboardTag = options.includeBillboardTag ?? true;
   const includeStaticMeshMaterials = options.includeStaticMeshMaterials ?? true;
   const responses = new Map<string, Uint8Array<ArrayBuffer>>();
-  const putJson = async (pathOf: (digest: string) => string, document: unknown) => {
-    const bytes = new TextEncoder().encode(JSON.stringify(document));
+  const putBytes = async (pathOf: (digest: string) => string, bytes: Uint8Array<ArrayBuffer>) => {
     const digest = await sha256(bytes);
     const path = pathOf(digest);
     responses.set(path, new Uint8Array(bytes));
     return { path, digest, bytes: bytes.byteLength };
   };
+  const putJson = (pathOf: (digest: string) => string, document: unknown) =>
+    putBytes(pathOf, new Uint8Array(new TextEncoder().encode(JSON.stringify(document))));
   const provenanceDocument = {
     schemaVersion: 1,
     metadata: {
@@ -117,7 +121,7 @@ export async function servedFlameTileStore(options: ServedFlameTileStoreOptions 
     },
   };
   const glbBytes = fixtureGlb();
-  const provenanceBytes = new TextEncoder().encode(JSON.stringify(provenanceDocument));
+  const provenanceBytes = options.provenanceBytes ?? new TextEncoder().encode(JSON.stringify(provenanceDocument));
   const extraFiles = options.extraArchiveFiles ?? [];
   const manifestFiles = [
     { path: "model.glb", bytes: glbBytes.byteLength, sha256: await sha256(glbBytes), mime: "model/gltf-binary" },
@@ -126,7 +130,7 @@ export async function servedFlameTileStore(options: ServedFlameTileStoreOptions 
   ];
   const archiveManifest = {
     schemaVersion: 1, id: options.archiveModelId ?? nativeFlameModelId, name: options.archiveSourceObject ?? nativeFlameSourceMesh, kind: "model",
-    source: { edition: "interlude", package: "FX_E_S", object: options.archiveSourceObject ?? nativeFlameSourceMesh, sha256: "2".repeat(64) },
+    source: { edition: "interlude", package: "FX_E_S", object: options.archiveSourceObject ?? nativeFlameSourceMesh, sha256: options.archiveSourceSha256 ?? "2".repeat(64) },
     model: { file: "model.glb", unit: "metre", sourceUnitsPerMetre: 100, sourceToGltf: [0.01, 0, 0, 0, 0, 0, 0.01, 0, 0, 0.01, 0, 0, 0, 0, 0, 1] },
     files: manifestFiles,
     limitations: ["Synthetic flame fixture."],
@@ -174,7 +178,9 @@ export async function servedFlameTileStore(options: ServedFlameTileStoreOptions 
     ],
   };
   options.mutateSlotZeroProgram?.(slotZeroDocument);
-  const slotZeroProgram = await putJson(digest => `/l2/native-materials/${digest}/program.json`, slotZeroDocument);
+  const slotZeroProgram = options.slotZeroProgramBytes !== undefined
+    ? await putBytes(digest => `/l2/native-materials/${digest}/program.json`, options.slotZeroProgramBytes)
+    : await putJson(digest => `/l2/native-materials/${digest}/program.json`, slotZeroDocument);
 
   const glowPng = minimalRgbaPng([191, 23, 54, 0], options.glowPngWidth ?? 1);
   const glowDigest = await sha256(glowPng);
