@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "listVersion": 17,
+  "listVersion": 18,
   "reasons": [
     "conversion-pending",
     "mesh-package-not-in-client:<package>",
@@ -23,6 +23,7 @@
     "npc-names-no-sound",
     "skill-sound-row-names-no-sound",
     "skillsound-row-match-ambiguous:<count>",
+    "skillsound-row-identical-pair-ordinal-unrecorded:<count>",
     "skill-sound-caster-index-unresolved:<stage>",
     "skill-sound-member-unrouted:<ordinal>",
     "skill-dispatch-candidate-runtime-unresolved",

@@ -26,7 +26,6 @@ POLICY = {'exactIdentity': 'full-object-casefold', 'groupLessCandidates': 'uniqu
           'scope': 'Pinned corpus inventory only; admitted candidates are labelled presentation dependencies, not native lookup proof.'}
 TABLE_LIMIT = 64 * 1024 * 1024
 CONFIG_TABLE = 'alaudio'
-ROW_ORDINAL_FIELD = 'rowOrdinal'
 CONFIG_IDENT = re.compile(r'[A-Za-z_][A-Za-z_0-9]*')
 CONFIG_NUMBER = re.compile(r'[+-]?[0-9]+(?:\.[0-9]+)?')
 
@@ -129,24 +128,11 @@ def conditions(value, label):
     return value
 
 
-def row_matches(row, match):
-    return all(lookup(row, item['pointer']) == (item['value'], True) for item in match)
-
-
 def select_row(rows, match, name):
-    found = [ordinal for ordinal, row in enumerate(rows) if row_matches(row, match)]
+    found = [ordinal for ordinal, row in enumerate(rows)
+             if all(lookup(row, item['pointer']) == (item['value'], True) for item in match)]
     require_condition(len(found) == 1, f'Selected {name} row is missing or ambiguous ({len(found)} matches)')
     return found[0]
-
-
-def selected_row_ordinal(rows, spec, name):
-    match = conditions(spec.get('match'), 'match')
-    if ROW_ORDINAL_FIELD not in spec:
-        return select_row(rows, match, name)
-    ordinal = spec[ROW_ORDINAL_FIELD]
-    require_condition(type(ordinal) is int and 0 <= ordinal < len(rows) and row_matches(rows[ordinal], match),
-                      f'Selected {name} row {ordinal!r} is missing or does not match its declared conditions')
-    return ordinal
 
 
 def slots(row, field, pointer_prefix):
@@ -219,17 +205,17 @@ def selection_record(spec, rows, table_name, resolver):
     kind = spec.get('kind')
     require_condition(kind in SELECTION_KINDS and isinstance(spec.get('id'), str) and ID.fullmatch(spec['id']), 'Invalid combat selection')
     allowed = {'id', 'kind', 'table', 'match', 'join', 'roles', 'numericFields', 'nativeNumeric', 'catalogId', 'sourceObject',
-               'itemId', 'skillId', 'level', 'label', ROW_ORDINAL_FIELD}
+               'itemId', 'skillId', 'level', 'label'}
     require_condition(set(spec) <= allowed and spec.get('table') == table_name, 'Unsupported combat selection fields: ' + spec['id'])
     require_condition((kind == 'config') == (table_name == CONFIG_TABLE), 'Config selections must name the pinned ALAudio.int config')
-    ordinal = selected_row_ordinal(rows, spec, table_name)
+    ordinal = select_row(rows, conditions(spec.get('match'), 'match'), table_name)
     row = rows[ordinal]
     for item in conditions(spec['join'], 'join') if 'join' in spec else []:
         require_condition(lookup(row, item['pointer']) == (item['value'], True), 'Selected row does not join to its declared source: ' + spec['id'])
     roles = spec.get('roles')
     require_condition(isinstance(roles, dict) and set(roles) <= set(SELECTION_KINDS[kind]) and roles, 'Invalid role mapping: ' + spec['id'])
     pointer = f'/data/{TABLES[table_name]}/{ordinal}' if table_name in TABLES else '/config/' + table_name
-    record = {'id': spec['id'], 'kind': kind, 'table': table_name, ROW_ORDINAL_FIELD: ordinal,
+    record = {'id': spec['id'], 'kind': kind, 'table': table_name, 'rowOrdinal': ordinal,
               'sourcePointer': pointer, 'rawFieldOrder': list(row), 'raw': copy.deepcopy(row),
               'match': copy.deepcopy(spec['match']), 'roles': {}}
     if 'join' in spec: record['join'] = copy.deepcopy(spec['join'])

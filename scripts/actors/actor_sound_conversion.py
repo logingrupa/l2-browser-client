@@ -189,7 +189,10 @@ class ActorSoundConversionRun:
 
     def actor_table_row(self, actor_row):
         rows = self.table(actor_row['table'])['rows']
-        return rows[combat_audio_bundle.selected_row_ordinal(rows, actor_row, actor_row['table'])]
+        found = [row for row in rows if all(row.get(item['pointer'].lstrip('/')) == item['value'] for item in actor_row['match'])]
+        if len(found) != 1:
+            raise ActorSoundConversionError(f'{actor_row["table"]} holds {len(found)} rows for {actor_row["match"]}')
+        return found[0]
 
     def sound_unit_work(self, package_record, export, inventory_row):
         request = {'kind': 'audio', 'package': package_record['path'], 'object': export['object']}

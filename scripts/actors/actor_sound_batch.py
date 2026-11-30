@@ -14,8 +14,9 @@ from actors.character_census import CHARACTER_CENSUS_RELATIVE_PATH, CHARACTER_CE
 from actors.character_requests import GAP_STATUS
 from actors.combat_role_routes import (COMBAT_ROLE_ROUTE_PROOF, bind_combat_role_routes, combat_route_config_manifest)
 from native_store.catalog_record_replacement import catalog_with_records_replaced, catalog_without_records
+from actors.skill_sound_row_join import (ROW_ORDINAL_FIELD, skill_sound_row_identical_pair_reason, skill_sound_row_identity,
+                                         skill_sound_row_identity_match, skill_sound_row_ordinals_by_identity)
 from actors.skill_unit_inventory import SKILL_SOUND_ROW_UNIT_KIND
-from native_assets_lib.combat_audio_bundle import ROW_ORDINAL_FIELD
 from native_assets_lib.footstep_config import decode_config
 from native_assets_lib.gltf import json_bytes
 from native_assets_lib.sha256_identity import sha256_hex_digest
@@ -114,10 +115,10 @@ def write_bundle_gap_rows(lane_folder, lane_name, converted_states, skipped_seal
     replace_file(path, canonical_json_bytes(document))
 
 
-def skill_sound_row_no_sound_reason(sound_row):
+def skill_sound_row_no_sound_reason(sound_row, same_identity_rows):
     if not any(string for value in sound_row.values() for string in decoded_string_values(value)):
         return SKILL_SOUND_ROW_NAMES_NO_SOUND_REASON
-    return None
+    return skill_sound_row_identical_pair_reason(sound_row, same_identity_rows)
 
 
 class ActorSoundBundles:
@@ -126,6 +127,7 @@ class ActorSoundBundles:
         self.npc_profiles = npc_profile_rows(store_root, catalog)
         self.skill_sound_rows = skill_sound_rows
         self.skill_sound_row_ordinals = {skill_sound_row_key(row_ordinal): row_ordinal for row_ordinal in range(len(skill_sound_rows))}
+        self.skill_sound_row_ordinals_by_identity = skill_sound_row_ordinals_by_identity(skill_sound_rows)
         self.skipped_characters = skipped_character_bundles(project_root)
         self.keys = sorted([*self.npc_profiles, *self.skill_sound_row_ordinals], key=bundle_sort_key)
 
@@ -137,11 +139,15 @@ class ActorSoundBundles:
             raise ValueError(f'{bundle_key} is neither an NPC of the actors lane catalog nor a decoded {SKILL_SOUND_TABLE_NAME} row')
         return self.skill_sound_row_ordinals[bundle_key]
 
+    def same_identity_skill_sound_rows(self, row_ordinal):
+        identity = skill_sound_row_identity(self.skill_sound_rows[row_ordinal])
+        return [self.skill_sound_rows[ordinal] for ordinal in self.skill_sound_row_ordinals_by_identity[identity] if ordinal != row_ordinal]
+
     def actor_rows(self, run, bundle_key):
         if bundle_key in self.npc_profiles:
             return [npc_actor_row(self.npc_profiles[bundle_key])]
         row_ordinal = self.skill_sound_row_ordinal(bundle_key)
-        return [skill_sound_row_actor_row(row_ordinal, self.skill_sound_rows[row_ordinal])]
+        return [skill_sound_row_actor_row(row_ordinal, self.skill_sound_rows[row_ordinal], self.same_identity_skill_sound_rows(row_ordinal))]
 
     def no_sound_bundle(self, run, bundle_key):
         if bundle_key in self.npc_profiles:
@@ -151,12 +157,12 @@ class ActorSoundBundles:
             return NoSoundBundle(bundle_key, NPC_NAMES_NO_SOUND_REASON, run.table(actor_row['table'])['identity'],
                                  {'npcMatch': actor_row['match']})
         row_ordinal = self.skill_sound_row_ordinal(bundle_key)
-        reason = skill_sound_row_no_sound_reason(self.skill_sound_rows[row_ordinal])
+        sound_row = self.skill_sound_rows[row_ordinal]
+        reason = skill_sound_row_no_sound_reason(sound_row, self.same_identity_skill_sound_rows(row_ordinal))
         if reason is None:
             return None
-        actor_row = skill_sound_row_actor_row(row_ordinal, self.skill_sound_rows[row_ordinal])
         return NoSoundBundle(bundle_key, reason, run.table(SKILL_SOUND_TABLE_NAME)['identity'],
-                             {'skillSoundRow': {ROW_ORDINAL_FIELD: row_ordinal, 'match': actor_row['match']}})
+                             {'skillSoundRow': {ROW_ORDINAL_FIELD: row_ordinal, 'match': skill_sound_row_identity_match(sound_row)}})
 
     def sealed_store_state(self, run, bundle_key):
         no_sound_bundle = self.no_sound_bundle(run, bundle_key)

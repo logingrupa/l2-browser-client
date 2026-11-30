@@ -18,6 +18,7 @@ from actors.actor_sound_bindings import (ACTOR_SOUND_BUNDLE_ID_PREFIX, NPC_NATIV
                                          actor_sound_reference_counts, actor_sound_selections, build_actor_sound_recipe, skill_sound_row_actor_row,
                                          unrouted_field_gap_rows)
 from actors.actor_sound_conversion import BundleStoreState, bundle_store_state
+from actors.skill_sound_row_join import SKILL_SOUND_ROW_IDENTICAL_PAIR_REASON_PREFIX
 from native_assets import archive_bytes
 from native_assets_lib import combat_audio_bundle
 from native_assets_lib.gltf import json_bytes
@@ -234,12 +235,12 @@ CASTER_SKILL_ROUTES = {'skillsoundgrp': {**SKILL_ROUTES['skillsoundgrp'], 'caste
 
 class ActorSoundSkillAndCharacterTests(ActorSoundCorpusFixture):
     def test_a_skill_sound_row_actor_row_names_its_row_ordinal_and_matches_its_skill_id_and_level(self):
-        self.assertEqual(skill_sound_row_actor_row(3, SKILL_SOUND_ROW), {
+        self.assertEqual(skill_sound_row_actor_row(3, SKILL_SOUND_ROW, []), {
             'table': 'skillsoundgrp', 'kind': 'skill', 'label': 'skillsoundgrp row 3 (skill 4 level 1)', 'skillId': 4, 'level': 1, 'rowOrdinal': 3,
             'match': [{'pointer': '/skill_id', 'value': 4}, {'pointer': '/skill_level', 'value': 1}]})
 
     def test_a_skill_sound_row_yields_one_selection_per_member_that_names_a_sound(self):
-        actor_row = skill_sound_row_actor_row(3, SKILL_SOUND_ROW)
+        actor_row = skill_sound_row_actor_row(3, SKILL_SOUND_ROW, [])
         selections = actor_sound_selections('skill-sound-row:3', actor_row, SKILL_ROUTES['skillsoundgrp'], SKILL_SOUND_ROW)
         self.assertEqual([(selection['id'], selection['roles']) for selection in selections], [
             ('skill-sound-row-3-skillsoundgrp-cast-member-0', {'cast': 'cast_first'}),
@@ -253,7 +254,7 @@ class ActorSoundSkillAndCharacterTests(ActorSoundCorpusFixture):
             {'soundVolume': 'shot_first_volume', 'soundRadius': 'shot_first_radius'}])
 
     def test_a_caster_indexed_entry_that_names_a_sound_gets_a_selection_labelled_with_its_mesh_class(self):
-        actor_row = skill_sound_row_actor_row(3, SKILL_SOUND_ROW)
+        actor_row = skill_sound_row_actor_row(3, SKILL_SOUND_ROW, [])
         selections = actor_sound_selections('skill-sound-row:3', actor_row, CASTER_SKILL_ROUTES['skillsoundgrp'], SKILL_SOUND_ROW)
         caster = [selection for selection in selections if 'caster' in selection['id']]
         self.assertEqual([(selection['id'], selection['roles'], selection['sourceObject'], selection['label']) for selection in caster], [
@@ -261,7 +262,7 @@ class ActorSoundSkillAndCharacterTests(ActorSoundCorpusFixture):
              'skillsoundgrp row 3 (skill 4 level 1) cast caster mesh type 0 (LineageWarrior.MFighter)')])
 
     def test_unrouted_fields_become_gap_rows_only_when_the_row_names_a_sound_there(self):
-        actor_row = skill_sound_row_actor_row(3, SKILL_SOUND_ROW)
+        actor_row = skill_sound_row_actor_row(3, SKILL_SOUND_ROW, [])
         rows = unrouted_field_gap_rows('skill-sound-row:3', [actor_row], [SKILL_SOUND_ROW], CASTER_SKILL_ROUTES, {'skillsoundgrp': NPCGRP_IDENTITY},
                                        EVIDENCE)
         self.assertEqual([row['reason'] for row in rows], ['skill-sound-caster-index-unresolved:cast', 'skill-sound-member-unrouted:4'])
@@ -277,7 +278,7 @@ class ActorSoundSkillAndCharacterTests(ActorSoundCorpusFixture):
                          [('npc-20001-npcgrp', ['attackItem', 'damage', 'defense'])])
 
     def test_the_builder_accepts_the_member_selections_of_a_skill_sound_row(self):
-        recipe = build_actor_sound_recipe('skill-sound-row:0', [skill_sound_row_actor_row(0, SKILL_SOUND_ROW)], [SKILL_SOUND_ROW], SKILL_ROUTES,
+        recipe = build_actor_sound_recipe('skill-sound-row:0', [skill_sound_row_actor_row(0, SKILL_SOUND_ROW, [])], [SKILL_SOUND_ROW], SKILL_ROUTES,
                                           self.recipe_inputs('skillsoundgrp', 'skillsound', [SKILL_SOUND_ROW]))
         self.write('lane/recipe.json', json_bytes(recipe))
         manifest, _, _ = combat_audio_bundle.prepare(self.root, self.root / 'lane/recipe.json')
@@ -288,9 +289,11 @@ class ActorSoundSkillAndCharacterTests(ActorSoundCorpusFixture):
             {'soundVolume': 1.0, 'soundRadius': 2.0}, {'soundVolume': 3.0, 'soundRadius': 4.0}, {'soundVolume': 5.0, 'soundRadius': 6.0}])
         self.assertEqual(recipe['routes'], {'skillsoundgrp': SKILL_ROUTES['skillsoundgrp']['routes']})
 
-    def test_the_skill_sound_row_no_sound_reason_is_a_listed_gap_reason(self):
-        validate_gap_row(actor_sound_gap_row('skill-sound-row:0', SKILL_SOUND_ROW_NAMES_NO_SOUND_REASON, NPCGRP_IDENTITY, EVIDENCE),
-                         load_gap_reason_patterns())
+    def test_the_skill_sound_row_no_sound_reasons_are_listed_gap_reasons(self):
+        reason_patterns = load_gap_reason_patterns()
+        for reason in (SKILL_SOUND_ROW_NAMES_NO_SOUND_REASON, f'{SKILL_SOUND_ROW_IDENTICAL_PAIR_REASON_PREFIX}2'):
+            with self.subTest(reason):
+                validate_gap_row(actor_sound_gap_row('skill-sound-row:0', reason, NPCGRP_IDENTITY, EVIDENCE), reason_patterns)
 
     def test_characters_are_skipped_with_their_census_reasons_and_an_absent_census_is_named(self):
         with tempfile.TemporaryDirectory(prefix='character-census-') as temporary:
