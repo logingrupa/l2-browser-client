@@ -1,6 +1,6 @@
 import { attackVoiceGroupRuleSource } from "../audio/attackVoiceGroup";
 import { nativePlaySoundAttenuation } from "../audio/nativePlaySoundGain";
-import { attackNotifyVolumeRouteGap, defenseItemSoundSettingsGap } from "../audio/spawnedActorCombatRoutes";
+import { npcgrpSoundRadiusColumnBindingGap } from "../audio/spawnedActorCombatRoutes";
 import type { SpawnedActorCombatSoundRecord } from "../audio/spawnedActorCombatSounds";
 import type { VariableInfo } from "../ui/devSheet/types";
 import type { SpawnedActorSounds } from "./spawnedActorSoundWiring";
@@ -13,23 +13,28 @@ function recordText(record: SpawnedActorCombatSoundRecord | undefined): string {
 }
 
 const playSoundOutputSource = `the PlaySound vt+0x80 output gain of ${nativePlaySoundAttenuation.source}`;
+const npcRowNumbersSource = `npcgrp +0xd0 vol and +0xcc radius for an NPC pawn (capture-only, ${npcgrpSoundRadiusColumnBindingGap})`;
 
 export function describeCombatSounds(combatSounds: Pick<SpawnedActorSounds, "combatInspection">): VariableInfo[] {
   const inspection = () => combatSounds.combatInspection();
   const lastOf = (roles: readonly SpawnedActorCombatSoundRecord["role"][]) => () =>
     recordText(inspection().recent.filter(record => roles.includes(record.role)).at(-1));
   return [
-    { name: "combat.attackItem", value: lastOf(["attackItem"]), values: "chargrp attack_sound pick at AnimNotify_AttackItem",
-      source: `APawn::GetAttackItemSound chargrp fallback, appRand() % count, same-sound skip on the attacker, at the attacker [CharSound] Vol and Radius (${attackNotifyVolumeRouteGap})`,
-      status: "unverified" },
-    { name: "combat.attackVoice", value: lastOf(["attackVoice"]), values: "chargrp attack voice group g at AnimNotify_AttackVoice",
-      source: `APawn::GetAttackVoiceSound with the notify Random threshold, at the notify Volume and Radius (${attackNotifyVolumeRouteGap}); ${attackVoiceGroupRuleSource}`,
-      status: "unverified" },
+    { name: "combat.attackItem", value: lastOf(["attackItem"]), values: "npcgrp or chargrp attack_sound pick at AnimNotify_AttackItem; weapongrp listed",
+      source: `AnimNotify_AttackItem 0x106bce40 and GetAttackItemSound 0x1061ec50 (verified-ca2): no chance gate, appRand() % count, IsPlaying gate on the attacker, `
+        + `at the attacker, float32(Vol / 255) with [CharSound] Vol and Radius or ${npcRowNumbersSource}`,
+      status: "native" },
+    { name: "combat.attackVoice", value: lastOf(["attackVoice"]), values: "chargrp attack voice group g at AnimNotify_AttackVoice; NPC attackers rejected",
+      source: `AnimNotify_AttackVoice 0x106bd860 (verified-ca2): notify Volume +0x38, Radius +0x3c, plays when appRand() % 100 <= Random +0x40, IsPlaying gate, `
+        + `at the attacker; ${attackVoiceGroupRuleSource}`,
+      status: "native" },
     { name: "combat.hitSound", value: lastOf(["miss", "shield", "critical", "soulshot", "defense"]), values: "shield | critical | soulshot | defense",
-      source: `Action_Attack hit sound order (verified-ca1 :20) at each AnimNotify_AttackShot of a supplied attack; the defense pick plays at the target damage numbers (${defenseItemSoundSettingsGap})`,
-      status: "unverified" },
+      source: `Action_Attack hit sound order (verified-ca1 :20, verified-ca2) at each AnimNotify_AttackShot of a supplied attack; GetDefenseItemSound 0x1061f0a0: `
+        + `no chance gate, appRand() % count, at the target, [CharSound] Vol and Radius or ${npcRowNumbersSource}; armorgrp listed`,
+      status: "native" },
     { name: "combat.damage", value: lastOf(["damage"]), values: "played when appRand() % 100 <= Random",
-      source: `APawn::GetDamageSound gate and float32(Vol / 255) PlaySound volume (verified-ca1 :10-15, Corrected :28-30), at ${playSoundOutputSource}`, status: "native" },
+      source: `APawn::GetDamageSound gate and float32(Vol / 255) PlaySound volume (verified-ca1 :10-15, Corrected :28-30; ${npcRowNumbersSource}), at ${playSoundOutputSource}`,
+      status: "native" },
     { name: "combat.namedGaps", value: () => inspection().namedGaps.map(gap => gap.name).join(", "), values: "open gaps",
       source: inspection().randomSource, status: "unverified" },
   ];
