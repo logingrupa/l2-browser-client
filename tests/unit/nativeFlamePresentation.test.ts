@@ -8,13 +8,15 @@ import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import type { NativeSection } from "../../src/scene/world/nativeWorldGeometry";
-import { prepareNativeFlameGraph, type NativeFlamePlan } from "../../src/scene/world/nativeMaterialGraph";
+import { prepareNativeFlameGraph, type NativeFlamePlan, type PreservedNativeFlamePlan } from "../../src/scene/world/nativeMaterialGraph";
 import { createNativeFlameMaterials, type NativeFlameMaterialBinding, type NativeFlameMaterials, type NativeFlameMaterialInspection, type NativeFlameReplayTime } from "../../src/scene/world/nativeFlameMaterials";
 import { createNativeFlamePresentation, type NativeFlamePresentation } from "../../src/scene/world/nativeFlamePresentation";
 import { sha256 } from "../../src/assets/package/readAssetPackage";
 import { assetFixture } from "../fixtures/assetPackageFixture";
 
-vi.mock("../../src/scene/world/nativeMaterialGraph", () => ({ prepareNativeFlameGraph: vi.fn() }));
+vi.mock("../../src/scene/world/nativeMaterialGraph", async importOriginal => ({
+  ...await importOriginal<typeof import("../../src/scene/world/nativeMaterialGraph")>(), prepareNativeFlameGraph: vi.fn(),
+}));
 vi.mock("../../src/scene/world/nativeFlameMaterials", async importOriginal => ({
   ...await importOriginal<typeof import("../../src/scene/world/nativeFlameMaterials")>(), createNativeFlameMaterials: vi.fn(),
 }));
@@ -27,7 +29,8 @@ const coordinates = [
   [1932, 11796, 94873, -3257, .6], [1934, 11290, 94874, -3257, .6], [1936, 11796, 94649, -3257, .6], [1938, 11290, 94650, -3257, .6],
 ] as const;
 const fixtureFile = { path: "fixture", bytes: 1, sha256: "b".repeat(64), mime: "application/octet-stream" };
-const plan: NativeFlamePlan = { modelId: MODEL, sourceMesh: SOURCE, billboard: true, graph: { ...fixtureFile, path: "native-materials/graph.json", mime: "application/json" },
+const plan: PreservedNativeFlamePlan = { modelId: MODEL, sourceMesh: SOURCE, billboard: true,
+  graph: { ...fixtureFile, path: "native-materials/graph.json", mime: "application/json" }, slotGraphSha256s: [fixtureFile.sha256, fixtureFile.sha256],
   animation: { frames: [], minFrameRate: 25, maxFrameRate: 30, totalFrameNum: 16 },
   fade: { object: "FX_E_T.Flameset.FadeColor0", color1: { bgraHex: "151b3100", rgbaBytes: [49, 27, 21, 0] }, color2: { bgraHex: "2e437c00", rgbaBytes: [124, 67, 46, 0] }, colorFadeType: 1, fadePeriod: Math.fround(.4), fadePhase: 1 },
   shaders: [
@@ -67,7 +70,7 @@ function materialOwner(scene: Scene, _plan: NativeFlamePlan, bindings: readonly 
     },
     update(time) { updates.push({ ...time }); },
     dispose() { if (disposed) return; disposed = true; for (const binding of accepted) if (!binding.mesh.isDisposed() && binding.mesh.material === replacements[binding.slot]) binding.mesh.material = binding.expectedMaterial; for (const material of replacements) material.dispose(); },
-    inspect() { return { status: "source-formulas-native-parity-unverified", disposed, graphSha256: plan.graph.sha256,
+    inspect() { return { status: "source-formulas-native-parity-unverified", disposed, graphSha256: plan.graph?.sha256 ?? null, slotGraphSha256s: plan.slotGraphSha256s,
       bindingCounts: { requested: requested.length, active: disposed ? 0 : accepted.filter(binding => binding.mesh.material === replacements[binding.slot]).length, skipped: errors.length, released: disposed ? accepted.length : 0 },
       textureCount: 0, materialCount: disposed ? 0 : 2, current: { textureSeconds: 0, fadeSeconds: 0, frameIndex: 0, frameObject: "fixture", fadeRgbaBytes: [0, 0, 0, 0] }, errors,
       numericalModel: "fixture", clocks: { texture: "explicit", fade: "explicit", synchronization: "unverified" }, lighting: "unlit-encoded-color", nativeParity: "unverified", limitations: [], }; },

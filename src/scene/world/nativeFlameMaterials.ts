@@ -7,7 +7,9 @@ import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import type { Scene } from "@babylonjs/core/scene";
 import { sha256 } from "../../assets/package/readAssetPackage";
-import type { NativeFlamePlan } from "./nativeMaterialGraph";
+import {
+  nativeFlameMaximumAnimationFrames, validateNativeFlameFadeContract, validateNativeFlamePlanContract, type NativeFlamePlan,
+} from "./nativeMaterialGraph";
 import { decodeNativeStorePng } from "../../assets/native/decodeNativeStorePng";
 
 type RGBA = [number, number, number, number];
@@ -20,7 +22,8 @@ export interface NativeFlameMaterialBinding {
 export interface NativeFlameMaterialInspection {
   status: "source-formulas-native-parity-unverified";
   disposed: boolean;
-  graphSha256: string;
+  graphSha256: string | null;
+  slotGraphSha256s: readonly [string, string];
   bindingCounts: { requested: number; active: number; skipped: number; released: number };
   textureCount: number;
   materialCount: number;
@@ -40,7 +43,6 @@ export interface NativeFlameMaterials {
   dispose(): void;
 }
 
-const SOURCE = "FX_E_S.Flameset.Default_Flame01";
 const maximumFlameMaterialBindings = 8192;
 const NUMERICAL_MODEL = "Texture: JavaScript binary64 repeated subtraction, precision53 probe model. Fade: binary32 stores and byte floor, JavaScript Math.cos. Native x87/Core arithmetic is unverified.";
 const LIMITATIONS = [
@@ -61,18 +63,16 @@ void main(){gl_FragColor=texture2D(sourceTexture,nativeUV);}`,
 void main(){vec3 rgb=clamp(2.0*texture2D(sourceTexture,nativeUV).rgb*quantizedFade,0.0,1.0);gl_FragColor=vec4(rgb,0.0);}`,
 ] as const;
 
+function failFlameMaterials(message: string): never {
+  throw new Error(`Native flame materials: ${message}`);
+}
 function requireValue(condition: unknown, message: string): asserts condition {
-  if (!condition) throw new Error(`Native flame materials: ${message}`);
+  if (!condition) failFlameMaterials(message);
 }
 function finite(value: number, label: string): void { requireValue(Number.isFinite(value), `${label} must be finite.`); }
-function validateFade(fade: Fade): void {
-  requireValue(fade.colorFadeType === 1, "unsupported FadeColor operation.");
-  requireValue(Number.isFinite(Math.fround(fade.fadePeriod)) && Math.fround(fade.fadePeriod) > 0 && Number.isFinite(Math.fround(fade.fadePhase)), "unsupported FadeColor period/phase.");
-  for (const color of [fade.color1, fade.color2]) requireValue(color.rgbaBytes.length === 4 && color.rgbaBytes.every(value => Number.isInteger(value) && value >= 0 && value <= 255), "invalid source color bytes.");
-}
 
 export function evaluateNativeFlameFade(fadeSeconds: number, fade: Fade) {
-  finite(fadeSeconds, "fadeSeconds"); validateFade(fade);
+  finite(fadeSeconds, "fadeSeconds"); validateNativeFlameFadeContract(fade, failFlameMaterials);
   const timeFloat32 = Math.fround(fadeSeconds);
   const qFloat32 = Math.fround((timeFloat32 + Math.fround(fade.fadePhase)) / Math.fround(fade.fadePeriod));
   requireValue(Number.isFinite(qFloat32), "fade input exceeds the finite binary32 model.");
@@ -89,7 +89,8 @@ export function evaluateNativeFlameFade(fadeSeconds: number, fade: Fade) {
 
 export function selectNativeFlameFrame(textureSeconds: number, animation: Animation) {
   requireValue(Number.isFinite(textureSeconds) && textureSeconds >= 0, "textureSeconds must be finite and nonnegative.");
-  requireValue(Number.isFinite(animation.maxFrameRate) && animation.maxFrameRate > 0 && Number.isInteger(animation.totalFrameNum) && animation.totalFrameNum >= 1 && animation.totalFrameNum <= 64, "unsupported texture animation parameters.");
+  requireValue(Number.isFinite(animation.maxFrameRate) && animation.maxFrameRate > 0 && Number.isInteger(animation.totalFrameNum)
+    && animation.totalFrameNum >= 1 && animation.totalFrameNum <= nativeFlameMaximumAnimationFrames, "unsupported texture animation parameters.");
   const stepSeconds = 1 / Math.min(100, Math.max(0.1, animation.maxFrameRate));
   const cycleSeconds = animation.totalFrameNum * stepSeconds;
   const quotient = textureSeconds / cycleSeconds;
@@ -104,19 +105,6 @@ export function selectNativeFlameFrame(textureSeconds: number, animation: Animat
   return { index, initialPhase, remainingPhase, stepSeconds, cycleSeconds };
 }
 
-function validatePlan(plan: NativeFlamePlan): void {
-  requireValue(plan.modelId === `interlude:${SOURCE}` && plan.sourceMesh === SOURCE, "unsupported source mesh.");
-  requireValue(plan.shaders.length === 2 && plan.shaders.every((shader, slot) => shader.slot === slot && shader.outputBlending === (slot === 0 ? 5 : 3) && typeof shader.twoSided === "boolean" && shader.zWrite === false && shader.alphaTest === false && shader.alphaRef === 0), "unsupported shader blend/depth/alpha operation.");
-  const combine = plan.combiner;
-  requireValue(combine.combineOperation === 2 && combine.alphaOperation === 0 && combine.modulate2X === true && combine.modulate4X === false && combine.mask === null && combine.invertMask === false, "unsupported combiner operation.");
-  requireValue(plan.animation.frames.length === plan.animation.totalFrameNum && plan.shaders[0].diffuse === plan.animation.frames[0]?.object && plan.shaders[1].diffuse === combine.object && combine.material1 === plan.glow.object && combine.material2 === plan.fade.object, "shader dependency differs from the validated plan.");
-  validateFade(plan.fade); selectNativeFlameFrame(0, plan.animation);
-  requireValue(plan.fade.color1.rgbaBytes[3] === 0 && plan.fade.color2.rgbaBytes[3] === 0, "unsupported nonzero combiner constant alpha.");
-  for (const texture of [...plan.animation.frames, plan.glow]) requireValue(
-    Number.isInteger(texture.width) && Number.isInteger(texture.height) && texture.width > 0 && texture.height > 0 && texture.width <= 1024 && texture.height <= 1024 &&
-    (texture.uClampMode === 0 || texture.uClampMode === 1) && (texture.vClampMode === 0 || texture.vClampMode === 1) && texture.format === (texture === plan.glow ? 8 : 3), "unsupported texture dimensions, format or addressing.");
-}
-
 interface FlameMaterialBindingRecord extends NativeFlameMaterialBinding {
   state: "pending" | "active" | "skipped" | "released";
   replacement: ShaderMaterial | undefined;
@@ -125,7 +113,9 @@ interface FlameMaterialBindingRecord extends NativeFlameMaterialBinding {
 }
 
 export async function createNativeFlameMaterials(scene: Scene, plan: NativeFlamePlan, bindings: readonly NativeFlameMaterialBinding[], signal: AbortSignal): Promise<NativeFlameMaterials> {
-  signal.throwIfAborted(); requireValue(!scene.isDisposed, "scene is disposed."); validatePlan(plan);
+  signal.throwIfAborted(); requireValue(!scene.isDisposed, "scene is disposed.");
+  validateNativeFlamePlanContract(plan, failFlameMaterials);
+  selectNativeFlameFrame(0, plan.animation);
   const validateBindings = (incoming: readonly NativeFlameMaterialBinding[], existingMeshes: ReadonlySet<AbstractMesh>) => {
     requireValue(existingMeshes.size + incoming.length <= maximumFlameMaterialBindings, "duplicate or excessive mesh bindings.");
     const seen = new Set<AbstractMesh>();
@@ -142,7 +132,8 @@ export async function createNativeFlameMaterials(scene: Scene, plan: NativeFlame
   const glow = { ...plan.glow, image: { ...plan.glow.image } };
   const fade: Fade = { ...plan.fade, color1: { ...plan.fade.color1, rgbaBytes: [...plan.fade.color1.rgbaBytes] }, color2: { ...plan.fade.color2, rgbaBytes: [...plan.fade.color2.rgbaBytes] } };
   const shaders = plan.shaders.map(shader => ({ ...shader }));
-  const graphSha256 = plan.graph.sha256;
+  const graphSha256 = plan.graph?.sha256 ?? null;
+  const slotGraphSha256s: readonly [string, string] = [plan.slotGraphSha256s[0], plan.slotGraphSha256s[1]];
   const sources = [...animation.frames, glow], copiedImages = new Map<string, Uint8Array<ArrayBuffer>>();
   const textures: RawTexture[] = [], materials: ShaderMaterial[] = [], errors: NativeFlameMaterialInspection["errors"] = [];
   const gpu = new Map<string, RawTexture>(), candidates = new Map<string, ShaderMaterial>();
@@ -204,14 +195,14 @@ export async function createNativeFlameMaterials(scene: Scene, plan: NativeFlame
     try { const result = await Promise.race([operation(), aborted]); alive(); return result; }
     finally { lifetime.signal.removeEventListener("abort", cancel); }
   };
-  const compile = (material: ShaderMaterial, mesh: AbstractMesh) => new Promise<void>((resolve, reject) => {
+  const compile = (material: ShaderMaterial, entry: FlameMaterialBindingRecord) => new Promise<void>((resolve, reject) => {
     let timer: ReturnType<typeof setTimeout> | undefined, attempts = 0;
     const finish = (error?: unknown) => { if (timer !== undefined) clearTimeout(timer); lifetime.signal.removeEventListener("abort", cancel); error === undefined ? resolve() : reject(error); };
     const cancel = () => finish(new DOMException("Native flame compilation aborted.", "AbortError"));
     const poll = () => {
       try {
-        alive(); if (mesh.isDisposed()) { finish(); return; }
-        if (material.isReady(mesh)) { finish(); return; }
+        alive(); if (entry.removed || entry.mesh.isDisposed()) { finish(); return; }
+        if (material.isReady(entry.mesh)) { finish(); return; }
         const effect = material.getEffect(), error = effect?.getCompilationError();
         if (error && effect?.allFallbacksProcessed()) throw new Error(error);
         requireValue(attempts++ < 1800, "shader readiness timed out."); timer = setTimeout(poll, 16);
@@ -223,26 +214,39 @@ export async function createNativeFlameMaterials(scene: Scene, plan: NativeFlame
     if (texturesUploaded) return Promise.resolve();
     if (texturesUpload === null) {
       texturesUpload = (async () => {
-        for (const source of sources) {
-          const bytes = plan.resources.get(source.image.path);
-          requireValue(bytes && bytes.length === source.image.bytes, `missing image bytes: ${source.object}.`);
-          copiedImages.set(source.image.path, new Uint8Array(bytes));
+        const uploaded: RawTexture[] = [];
+        try {
+          for (const source of sources) {
+            const bytes = plan.resources.get(source.image.path);
+            requireValue(bytes && bytes.length === source.image.bytes, `missing image bytes: ${source.object}.`);
+            copiedImages.set(source.image.path, new Uint8Array(bytes));
+          }
+          for (const source of sources) {
+            const bytes = copiedImages.get(source.image.path)!;
+            requireValue(await abortable(() => sha256(bytes)) === source.image.sha256, `image hash differs: ${source.object}.`);
+            const pixels = await abortable(() => decodeNativeStorePng(bytes, lifetime.signal));
+            requireValue(pixels.width === source.width && pixels.height === source.height, `decoded dimensions differ: ${source.object}.`);
+            const texture = RawTexture.CreateRGBATexture(pixels.rgba, pixels.width, pixels.height, scene, false, false, Texture.BILINEAR_SAMPLINGMODE);
+            uploaded.push(texture);
+            textures.push(texture); texture.name = source.object;
+            texture.gammaSpace = false; texture.hasAlpha = true; texture.anisotropicFilteringLevel = 1;
+            texture.wrapU = source.uClampMode === 0 ? Texture.WRAP_ADDRESSMODE : Texture.CLAMP_ADDRESSMODE;
+            texture.wrapV = source.vClampMode === 0 ? Texture.WRAP_ADDRESSMODE : Texture.CLAMP_ADDRESSMODE;
+            gpu.set(source.object, texture); alive();
+          }
+          texturesUploaded = true;
+        } catch (error) {
+          for (const texture of uploaded) {
+            texture.dispose();
+            const index = textures.indexOf(texture);
+            if (index !== -1) textures.splice(index, 1);
+          }
+          gpu.clear();
+          copiedImages.clear();
+          throw error;
         }
-        for (const source of sources) {
-          const bytes = copiedImages.get(source.image.path)!;
-          requireValue(await abortable(() => sha256(bytes)) === source.image.sha256, `image hash differs: ${source.object}.`);
-          const pixels = await abortable(() => decodeNativeStorePng(bytes, lifetime.signal));
-          requireValue(pixels.width === source.width && pixels.height === source.height, `decoded dimensions differ: ${source.object}.`);
-          const texture = RawTexture.CreateRGBATexture(pixels.rgba, pixels.width, pixels.height, scene, false, false, Texture.BILINEAR_SAMPLINGMODE);
-          textures.push(texture); texture.name = source.object;
-          texture.gammaSpace = false; texture.hasAlpha = true; texture.anisotropicFilteringLevel = 1;
-          texture.wrapU = source.uClampMode === 0 ? Texture.WRAP_ADDRESSMODE : Texture.CLAMP_ADDRESSMODE;
-          texture.wrapV = source.vClampMode === 0 ? Texture.WRAP_ADDRESSMODE : Texture.CLAMP_ADDRESSMODE;
-          gpu.set(source.object, texture); alive();
-        }
-        texturesUploaded = true;
       })();
-      texturesUpload.catch(() => { texturesUpload = null; });
+      texturesUpload.catch(() => {});
     }
     return texturesUpload;
   };
@@ -283,7 +287,7 @@ export async function createNativeFlameMaterials(scene: Scene, plan: NativeFlame
       if (entry.removed || entry.state !== "pending") continue;
       const material = candidateFor(entry);
       entry.replacement = material;
-      await compile(material, entry.mesh); alive();
+      await compile(material, entry); alive();
     }
     commitEntries(entries);
     alive();
@@ -331,7 +335,7 @@ export async function createNativeFlameMaterials(scene: Scene, plan: NativeFlame
       current = { ...time, frameIndex: selected.index, frameObject: animation.frames[selected.index]!.object, fadeRgbaBytes: evaluated.rgbaBytes };
     };
     return { addBindings: bindBatch, removeBindings, update, dispose, inspect: () => ({
-      status: "source-formulas-native-parity-unverified", disposed, graphSha256,
+      status: "source-formulas-native-parity-unverified", disposed, graphSha256, slotGraphSha256s,
       bindingCounts: { requested: records.length, active: records.filter(entry => entry.state === "active").length, skipped: records.filter(entry => entry.state === "skipped").length, released: records.filter(entry => entry.state === "released").length },
       textureCount: disposed ? 0 : textures.length, materialCount: disposed ? 0 : materials.length,
       current: { ...current, fadeRgbaBytes: [...current.fadeRgbaBytes] }, errors: errors.map(error => ({ ...error })), numericalModel: NUMERICAL_MODEL,

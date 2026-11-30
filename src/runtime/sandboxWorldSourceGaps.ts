@@ -29,6 +29,13 @@ export function describeSandboxWorldSourceGap(sourceGap: SandboxWorldSourceGap):
 
 export const footstepSourceGaps: readonly SandboxWorldSourceGap[] = [footstepNotifiesSourceGap, stepSoundsSourceGap, decoGrassSourceGap];
 
-export function sandboxWorldSourceGaps(loadedSectionListsNoFlamePlacements: boolean): readonly SandboxWorldSourceGap[] {
-  return [...footstepSourceGaps, ...(loadedSectionListsNoFlamePlacements ? [sectionFlamesSourceGap] : [])];
+export function sandboxWorldSourceGaps(
+  loadedSectionListsNoFlamePlacements: boolean,
+  tileFlamePlanGap: string | null = null,
+): readonly SandboxWorldSourceGap[] {
+  return [
+    ...footstepSourceGaps,
+    ...(loadedSectionListsNoFlamePlacements ? [sectionFlamesSourceGap] : []),
+    ...(tileFlamePlanGap !== null ? [{ gap: "tile-flames-plan-gap", reason: tileFlamePlanGap }] : []),
+  ];
 }

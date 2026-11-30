@@ -13,7 +13,7 @@ import {
 import { describeNativeTileGapRow } from "./nativeTileChunkManifest";
 import { readResidencyTile, type ResidencyTile } from "./nativeTileResidencyTiles";
 import {
-  chunkFlameModelArchive, isNativeFlamePlacement, tileFlameDeclarations, type NativeTileFlameChunk, type NativeTileFlameSource,
+  isNativeFlamePlacement, tileFlameDeclarations, type NativeTileFlameChunk, type NativeTileFlameSource,
 } from "./nativeTileFlamePlan";
 import { inspectNativeTileSection } from "./nativeTileSectionInspection";
 import type { SeamlessHorizontalPosition } from "./seamlessLevelAnchor";
@@ -125,7 +125,7 @@ export async function streamNativeTileChunks(scene: Scene, signal: AbortSignal, 
     const authoredAnchor = authoredAnchorPosition(selected.manifest);
     const residencySettings = worldResidencySettingsForChunkEdge(sourceDistanceToWorld(selected.grid.chunkEdgeSourceUnits));
     const activeTileSystems = createStreamedTileSystems({ scene, selectedTileId: tileId, signal: lifetime.signal, drawLimitRules: residencyDrawLimitRules(residencySettings),
-      manifestOf: systemsTileId => tiles.get(systemsTileId)!.manifest, isDisposed: () => disposed || scene.isDisposed });
+      deferFlameMaterials: true, manifestOf: systemsTileId => tiles.get(systemsTileId)!.manifest, isDisposed: () => disposed || scene.isDisposed });
     tileSystems = activeTileSystems;
     publishLevelScope();
     publishedAdmittedKey = admittedReadKey();
@@ -185,23 +185,35 @@ export async function streamNativeTileChunks(scene: Scene, signal: AbortSignal, 
         residency: residencyNow, streamedTiles: streamedTiles(),
       };
     };
-    const { flameModelArchive, declaredPlacementIds } = tileFlameDeclarations(selected.chunks);
-    const flameChunkOf = ({ chunk, loaded }: ResidentChunk<LoadedTileResidencyChunk>): NativeTileFlameChunk => {
-      const residentTile = tiles.get(chunk.tileId)!;
-      return {
-        cellId: chunk.cellId, tileId: chunk.tileId, chunkId: chunk.chunkId,
-        tileManifest: residentTile.manifest, tileManifestSha256: residentTile.manifestSha256,
-        modelArchive: chunkFlameModelArchive(loaded.chunkManifest),
-        instances: loaded.instances.filter(instance => isNativeFlamePlacement(instance.source)),
-      };
+    const flameDeclarationsByTile = new Map<string, ReturnType<typeof tileFlameDeclarations>>();
+    const flameDeclarationsFor = (queriedTileId: string) => {
+      let cached = flameDeclarationsByTile.get(queriedTileId);
+      if (cached === undefined) {
+        const tile = tiles.get(queriedTileId);
+        if (tile === undefined) return null;
+        cached = tileFlameDeclarations(tile.chunks);
+        flameDeclarationsByTile.set(queriedTileId, cached);
+      }
+      return cached;
     };
+    const flameChunkOf = ({ chunk, loaded }: ResidentChunk<LoadedTileResidencyChunk>): NativeTileFlameChunk => ({
+      cellId: chunk.cellId, tileId: chunk.tileId,
+      instances: loaded.instances.filter(instance => isNativeFlamePlacement(instance.source)),
+    });
     const tileFlames: NativeTileFlameSource = {
-      tileId, manifestSha256: selected.manifestSha256, declaredPlacementIds, tileManifest: selected.manifest, flameModelArchive,
+      declaredPlacementIds: () => [...levelSet.admittedTileIds()].sort().flatMap(admittedTileId => flameDeclarationsFor(admittedTileId)?.declaredPlacementIds ?? []),
+      tileSource: queriedTileId => {
+        const tile = tiles.get(queriedTileId);
+        const declarations = flameDeclarationsFor(queriedTileId);
+        if (tile === undefined || declarations === null || declarations.flameModelArchive === null) return null;
+        return { tileId: queriedTileId, tileManifest: tile.manifest, flameModelArchive: declarations.flameModelArchive };
+      },
       residentChunks: () => activeResidency.residentChunks().map(flameChunkOf),
       subscribeChunkEvents: listener => activeResidency.subscribeChunkEvents({
         chunkLoaded: residentChunk => listener.chunkLoaded(flameChunkOf(residentChunk)),
         chunkDisposed: ({ chunk }) => listener.chunkDisposed(chunk.cellId),
       }),
+      releaseToStaticMeshMaterials: queriedTileId => activeTileSystems.releaseDeferredFlameMaterials(queriedTileId),
     };
     lifetime.signal.throwIfAborted();
     return { manifest: view, manifestSha256: selected.manifestSha256, terrainMeshes: [], supportMeshes: [], spawnCandidate,

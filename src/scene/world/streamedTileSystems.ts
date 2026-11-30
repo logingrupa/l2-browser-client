@@ -11,6 +11,7 @@ export interface StreamedTileSystemsOptions {
   readonly selectedTileId: string;
   readonly signal: AbortSignal;
   readonly drawLimitRules: readonly ResidencyDrawLimitRule[];
+  readonly deferFlameMaterials?: boolean;
   manifestOf(tileId: string): NativeTileManifest;
   isDisposed(): boolean;
 }
@@ -50,6 +51,7 @@ export interface StreamedTileSystemsInspection {
 export interface StreamedTileSystems extends ResidencyChunkEventListener<LoadedTileResidencyChunk> {
   attachSelectedTile(): Promise<AttachedNativeTileSystems>;
   setCulling(enabled: boolean): void;
+  releaseDeferredFlameMaterials(tileId?: string): void;
   inspection(tileId: string): StreamedTileSystemsInspection | null;
   dispose(): void;
 }
@@ -89,7 +91,10 @@ export function createStreamedTileSystems(options: StreamedTileSystemsOptions): 
   const { scene, selectedTileId, signal, drawLimitRules } = options;
   const records = new Map<string, TileSystemsRecord>();
   let disposed = false, cullingEnabled = false;
+  let allFlamesReleased = options.deferFlameMaterials !== true;
+  const releasedFlameTileIds = new Set<string>();
   const isDisposed = () => disposed || options.isDisposed();
+  const shouldDeferFlameMaterials = (tileId: string) => !allFlamesReleased && !releasedFlameTileIds.has(tileId);
   const stillResident = (record: TileSystemsRecord, chunkId: string, loaded: LoadedTileResidencyChunk) =>
     !isDisposed() && !record.released && record.residentChunks.get(chunkId) === loaded;
   const newRecord = (tileId: string): TileSystemsRecord => {
@@ -104,14 +109,16 @@ export function createStreamedTileSystems(options: StreamedTileSystemsOptions): 
     });
   const adoptSystems = (record: TileSystemsRecord, systems: AttachedNativeTileSystems) => {
     record.systems = systems;
+    if (!shouldDeferFlameMaterials(record.tileId)) systems.releaseDeferredFlameMaterials();
     systems.visibility.binding?.setCulling(cullingEnabled);
     for (const chunkId of systems.boundChunkIds()) if (!record.residentChunks.has(chunkId)) systems.removeChunk(chunkId);
     const boundChunkIds = new Set(systems.boundChunkIds());
     return [...record.residentChunks].filter(([chunkId]) => !boundChunkIds.has(chunkId));
   };
   const attachStreamedTile = (record: TileSystemsRecord) => {
-    attachNativeTileSystems(scene, options.manifestOf(record.tileId), { viewFogRole: "resident-tile", initialChunks: [], drawLimitRules }, signal,
-      () => isDisposed() || record.released).then(systems => {
+    attachNativeTileSystems(scene, options.manifestOf(record.tileId),
+      { viewFogRole: "resident-tile", initialChunks: [], drawLimitRules, deferFlameMaterials: shouldDeferFlameMaterials(record.tileId) },
+      signal, () => isDisposed() || record.released).then(systems => {
       if (isDisposed() || record.released) { systems.dispose(); return; }
       for (const [chunkId, loaded] of adoptSystems(record, systems)) void bindChunk(record, systems, chunkId, loaded);
     }, (error: unknown) => {
@@ -126,7 +133,8 @@ export function createStreamedTileSystems(options: StreamedTileSystemsOptions): 
   return {
     async attachSelectedTile() {
       const startupChunks = [...selected.residentChunks].map(([chunkId, loaded]) => chunkSystemContents(chunkId, loaded));
-      const systems = await attachNativeTileSystems(scene, options.manifestOf(selectedTileId), { viewFogRole: "view-tile", initialChunks: startupChunks, drawLimitRules },
+      const systems = await attachNativeTileSystems(scene, options.manifestOf(selectedTileId),
+        { viewFogRole: "view-tile", initialChunks: startupChunks, drawLimitRules, deferFlameMaterials: shouldDeferFlameMaterials(selectedTileId) },
         signal, isDisposed);
       if (isDisposed()) { systems.dispose(); throw disposedDuringLoading(); }
       for (const [chunkId, loaded] of adoptSystems(selected, systems)) {
@@ -153,6 +161,15 @@ export function createStreamedTileSystems(options: StreamedTileSystemsOptions): 
     setCulling(enabled) {
       cullingEnabled = enabled;
       for (const record of records.values()) record.systems?.visibility.binding?.setCulling(enabled);
+    },
+    releaseDeferredFlameMaterials(tileId) {
+      if (tileId === undefined) {
+        allFlamesReleased = true;
+        for (const record of records.values()) record.systems?.releaseDeferredFlameMaterials();
+        return;
+      }
+      releasedFlameTileIds.add(tileId);
+      records.get(tileId)?.systems?.releaseDeferredFlameMaterials();
     },
     inspection(tileId) {
       const record = records.get(tileId);

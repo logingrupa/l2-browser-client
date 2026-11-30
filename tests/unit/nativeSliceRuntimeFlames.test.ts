@@ -1,3 +1,7 @@
+import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
+import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
+import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { nativeFlameModelId, nativeFlameSourceMesh } from "../../src/scene/world/nativeMaterialGraph";
 import { baseRuntimeSettings, runtimeBoundaryMocks, useNativeSliceRuntimeHarness } from "../support/nativeSliceRuntimeHarness";
 import { registerFlamePresentationWorldCases, sourceSectionTestWorld } from "../support/nativeSliceRuntimeWorldCases";
 import { describe, expect, it, vi } from "vitest";
@@ -51,5 +55,42 @@ describe("native slice runtime flame presentation", () => {
     expect(runtimeBoundaryMocks.flames).not.toHaveBeenCalled();
     expect(window.__nativeSlice!.snapshot()).toMatchObject({ nativeTerrain: "source-section-loaded", worldFailure: null, nativeFlames: null, flameReplay: null });
     expect(window.__nativeSlice!.snapshot().flameFailure).toContain("fadeRate must be finite and nonnegative");
+  });
+
+  it("frames resident tile flames, rejects non-resident or unknown placements, and reads declared IDs from tileFlames", async () => {
+    const ground = MeshBuilder.CreateGround("Tile terrain", { width: 20, height: 20 }, harness.scene);
+    const residentId = "interlude:20_20.StaticMeshActor1495";
+    const unloadedId = "interlude:20_20.StaticMeshActor1922";
+    const flameRoot = new TransformNode(residentId, harness.scene);
+    flameRoot.position.set(190, -43, 798);
+    flameRoot.metadata = { nativePlacement: { id: residentId, modelId: nativeFlameModelId, sourceMesh: nativeFlameSourceMesh } };
+    const flameMesh = MeshBuilder.CreateBox("flame-box", { size: 1 }, harness.scene);
+    flameMesh.parent = flameRoot;
+    runtimeBoundaryMocks.section.mockResolvedValueOnce({
+      manifest: { kind: "native-tile-runtime", tileId: "20_20", terrain: { sha256: "a".repeat(64) }, unsupportedRuntimeMaterials: [], models: [], placements: [] },
+      terrainMeshes: [ground], spawnCandidate: new Vector3(190, -43, 798),
+      minimum: new Vector3(180, -45, 790), maximum: new Vector3(200, -40, 810),
+      manifestSha256: "a".repeat(64),
+      tileFlames: {
+        declaredPlacementIds: () => [residentId, unloadedId],
+        tileSource: () => null, residentChunks: () => [], subscribeChunkEvents: () => () => {},
+        releaseToStaticMeshMaterials: vi.fn(),
+      },
+      setTerrainPreview: vi.fn(), dispose: () => { flameMesh.dispose(); flameRoot.dispose(); ground.dispose(); },
+      inspection: () => ({ modelCount: 1, placementCount: 1, terrainTriangles: 2, collisionVerified: false }),
+    });
+    presentationFixture();
+    stops.push(await startRuntime(baseRuntimeSettings, new AbortController().signal));
+    expect(() => window.__nativeSlice!.frameFlame!("interlude:20_20.Unknown")).toThrow("Unknown flame placement.");
+    expect(() => window.__nativeSlice!.frameFlame!(unloadedId)).toThrow("Flame placement is unavailable.");
+    expect(() => window.__nativeSlice!.frameFlame!(residentId)).not.toThrow();
+    expect(harness.camera.target.x).toBeCloseTo(190, 4);
+    expect(harness.camera.target.y).toBeCloseTo(-43, 4);
+    expect(harness.camera.target.z).toBeCloseTo(798, 4);
+    const inspectButton = runtimeBoundaryMocks.sheetButtons.get("Inspect flame")!;
+    expect(inspectButton).toBeDefined();
+    flameMesh.dispose();
+    flameRoot.dispose();
+    expect(() => inspectButton()).not.toThrow();
   });
 });

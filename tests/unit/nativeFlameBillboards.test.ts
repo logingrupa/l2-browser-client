@@ -5,7 +5,7 @@ import { Scene } from "@babylonjs/core/scene";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import { Matrix, Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
-import { createNativeFlameBillboards, evaluateNativeFlameBillboard, nativeFlameBrowserToNative, nativeFlameNativeToBrowser,
+import { createNativeFlameBillboards, evaluateNativeFlameBillboard, nativeFlameBrowserToNative, nativeFlameNativeToBrowser, nativeFlameSineTableFloat32,
   type NativeFlameBillboardBinding, type NativeFlameBillboards, type NativeFlamePosition } from "../../src/scene/world/nativeFlameBillboards";
 
 const offlinePythonBillboardProbes: [NativeFlamePosition, number, number, number, number, number][] = [
@@ -236,27 +236,30 @@ describe.each([false, true])("scene-owned native flame billboard wrappers (high 
     expect(first.mesh.isDisposed()).toBe(false); expect(second.mesh.isDisposed()).toBe(false);
   });
 
-  it("replaces authored actor yaw on a yaw-rotated tile flame placement while preserving the root pivot", () => {
+  it("replaces authored actor yaw on converter yaw-rotated tile flame placements including 14-bit table edge yaws", () => {
     const zeroYaw = fixture(1922);
-    const scale = Math.fround(0.4);
-    const actorYawRadians = 2.16;
-    const cosActor = Math.cos(actorYawRadians), sinActor = Math.sin(actorYawRadians);
-    const [tx, ty, tz] = nativeFlameNativeToBrowser([12118, 94874, -3343]);
-    const rotatedMatrix = [
-      scale * cosActor, 0, scale * sinActor, 0,
-      0, scale, 0, 0,
-      -scale * sinActor, 0, scale * cosActor, 0,
-      tx, ty, tz, 1,
-    ];
+    const converterYawMatrix = (scale: number, yawUnits: number, nativeLocation: NativeFlamePosition): number[] => {
+      const index = (yawUnits >> 2) & 16383;
+      const cosActor = nativeFlameSineTableFloat32(index + 4096), sinActor = nativeFlameSineTableFloat32(index);
+      const [tx, ty, tz] = nativeFlameNativeToBrowser(nativeLocation);
+      return [scale * cosActor, 0, scale * sinActor, 0, 0, scale, 0, 0, -scale * sinActor, 0, scale * cosActor, 0, tx, ty, tz, 1];
+    };
+    const rotatedMatrix = converterYawMatrix(Math.fround(0.4), 5640, [12118, 94874, -3343]);
+    const unitEdgeMatrix = converterYawMatrix(1, 3032, [12119, 94650, -3343]);
     const rotatedRoot = new TransformNode("source:1495", scene);
     rotatedRoot.setPreTransformMatrix(Matrix.FromArray(rotatedMatrix));
     const rotatedChild = new TransformNode("model:1495", scene);
     rotatedChild.parent = rotatedRoot;
     rotatedChild.position.set(1, 0, 0);
+    const unitEdgeRoot = new TransformNode("source:3032", scene);
+    unitEdgeRoot.setPreTransformMatrix(Matrix.FromArray(unitEdgeMatrix));
+    const unitEdgeChild = new TransformNode("model:3032", scene);
+    unitEdgeChild.parent = unitEdgeRoot;
     zeroYaw.child.position.set(1, 0, 0);
     const owner = own([
       zeroYaw.binding,
       { placementId: "interlude:20_20.StaticMeshActor1495", root: rotatedRoot, sourceMesh: "FX_E_S.Flameset.Default_Flame01", sourceMatrix: rotatedMatrix },
+      { placementId: "interlude:20_20.StaticMeshActor3032", root: unitEdgeRoot, sourceMesh: "FX_E_S.Flameset.Default_Flame01", sourceMatrix: unitEdgeMatrix },
     ]);
     owner.update(targetX(zeroYaw.root));
     const zeroPoint = zeroYaw.child.computeWorldMatrix(true).getTranslation();
@@ -265,8 +268,21 @@ describe.each([false, true])("scene-owned native flame billboard wrappers (high 
     expect(rotatedPoint.y).toBeCloseTo(zeroPoint.y, 4);
     expect(rotatedPoint.z).toBeCloseTo(zeroPoint.z, 4);
     expect([...rotatedRoot.getPivotMatrix().asArray()]).toEqual(useHighPrecisionMatrix ? rotatedMatrix : rotatedMatrix.map(Math.fround));
+    expect(owner.inspect()).toMatchObject({
+      bindingCounts: { active: 3, released: 0 },
+      prePivot: "unverified-baked-in-placement-matrix",
+      actorYawPolicy: "replace-actor-yaw-native-unverified",
+    });
     owner.dispose();
     expect(rotatedChild.parent).toBe(rotatedRoot);
+  });
+
+  it("verifies zero PrePivot when expectedSourceLocation is provided and rejects shifted translations", () => {
+    const f = fixture(1922);
+    const verified = own([{ ...f.binding, expectedSourceLocation: [12118, 94874, -3343] }]);
+    expect(verified.inspect()).toMatchObject({ prePivot: "verified-zero", actorYawPolicy: "authored-zero-yaw" });
+    verified.dispose();
+    expect(() => own([{ ...f.binding, expectedSourceLocation: [12118, 94874, -3300] }])).toThrow("nonzero PrePivot");
   });
 
   it("rejects an already aborted lifetime before creating nodes", () => {

@@ -14,7 +14,7 @@ import {
 import { inspectNativeTileSection } from "./nativeTileSectionInspection";
 import { nativeTileCollisionCellId } from "./movement/nativeTileCollisionCellId";
 import {
-  chunkFlameModelArchive, isNativeFlamePlacement, tileFlameDeclarations, type NativeTileFlameChunk, type NativeTileFlameSource,
+  isNativeFlamePlacement, tileFlameDeclarations, type NativeTileFlameChunk, type NativeTileFlameSource,
 } from "./nativeTileFlamePlan";
 import { disposeNativeModelInstances, instantiateNativeModelPlacements, type NativeModelInstance } from "./nativeModelPlacements";
 import {
@@ -142,22 +142,24 @@ export async function loadNativeTileChunks(scene: Scene, signal: AbortSignal, ti
     const terrainMeshes = loaded.flatMap(entry => entry.meshes);
     const initialChunks = chunkSystemContentsOfTile(chunks, terrainMeshesByChunkId, bspChunks, instances);
     const attached = await attachNativeTileSystems(scene, manifest,
-      { viewFogRole: "view-tile", initialChunks, drawLimitRules: [] }, lifetime.signal,
+      { viewFogRole: "view-tile", initialChunks, drawLimitRules: [], deferFlameMaterials: true }, lifetime.signal,
       () => disposed || scene.isDisposed);
     systems = attached;
     for (const container of containers) container.addAllToScene();
     const { flameModelArchive, declaredPlacementIds } = tileFlameDeclarations(chunks);
-    const chunkManifestById = new Map(chunks.map(chunk => [chunk.chunkId, chunk]));
     const staticFlameChunks: readonly NativeTileFlameChunk[] = initialChunks.map(contents => ({
-      cellId: nativeTileCollisionCellId(tileId, contents.chunkId), tileId, chunkId: contents.chunkId,
-      tileManifest: manifest, tileManifestSha256: tile.manifestSha256,
-      modelArchive: chunkFlameModelArchive(chunkManifestById.get(contents.chunkId)),
+      cellId: nativeTileCollisionCellId(tileId, contents.chunkId), tileId,
       instances: contents.instances.filter(instance => isNativeFlamePlacement(instance.source)),
     }));
     const tileFlames: NativeTileFlameSource = {
-      tileId, manifestSha256: tile.manifestSha256, declaredPlacementIds, tileManifest: manifest, flameModelArchive,
+      declaredPlacementIds: () => declaredPlacementIds,
+      tileSource: queriedTileId => queriedTileId === tileId && flameModelArchive !== null
+        ? { tileId, tileManifest: manifest, flameModelArchive } : null,
       residentChunks: () => staticFlameChunks,
       subscribeChunkEvents: () => () => {},
+      releaseToStaticMeshMaterials: queriedTileId => {
+        if (queriedTileId === undefined || queriedTileId === tileId) attached.releaseDeferredFlameMaterials();
+      },
     };
     const view: NativeTileSectionView = { kind: "native-tile-runtime", tileId, terrainChunks: describeTerrainChunks(chunks), bspChunks, anchor, models: [], placements: [],
       terrain: { file: "terrain.glb", sha256: anchorTerrain.terrain.sha256, bytes: anchorTerrain.bytes, materialStatus: "neutral-inspection" },

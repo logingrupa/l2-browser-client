@@ -6,18 +6,25 @@ import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Scene } from "@babylonjs/core/scene";
 import { crc32, sha256 } from "../../src/assets/package/readAssetPackage";
+import { nativeFlameSineTableFloat32 } from "../../src/scene/world/nativeFlameBillboards";
+import {
+  nativeFlameExpectedDefaultMaterial, nativeFlameModelId, nativeFlameSlotRoots, nativeFlameSourceMesh, nativeFlameTexturePrefix,
+} from "../../src/scene/world/nativeMaterialGraph";
 import type { NativeModelInstance } from "../../src/scene/world/nativeModelPlacements";
 import type { NativeTileChunkPlacement } from "../../src/scene/world/nativeTileChunkManifest";
-import { nativeFlameModelId, nativeFlameSlotRoots, nativeFlameSourceMesh } from "../../src/scene/world/nativeTileFlamePlan";
 import { parseNativeTileManifest, type NativeTileManifest } from "../../src/scene/world/nativeTileManifest";
 import { fixtureGlb, storedPackage } from "../fixtures/assetPackageFixture";
 
-const flameTexturePrefix = "FX_E_T.Flameset.";
-
-function minimalRgbaPng(pixel: readonly [number, number, number, number]): Uint8Array<ArrayBuffer> {
+export function minimalRgbaPng(pixel: readonly [number, number, number, number], width = 1, height = 1): Uint8Array<ArrayBuffer> {
   const header = new Uint8Array(13), headerView = new DataView(header.buffer);
-  headerView.setUint32(0, 1); headerView.setUint32(4, 1); header[8] = 8; header[9] = 6;
-  const chunks = [["IHDR", header], ["IDAT", new Uint8Array(deflateSync(Uint8Array.from([0, ...pixel])))], ["IEND", new Uint8Array()]] as const;
+  headerView.setUint32(0, width); headerView.setUint32(4, height); header[8] = 8; header[9] = 6;
+  const scanlines = new Uint8Array(height * (1 + width * 4));
+  for (let row = 0; row < height; row += 1) {
+    const rowStart = row * (1 + width * 4);
+    scanlines[rowStart] = 0;
+    for (let col = 0; col < width; col += 1) scanlines.set(pixel, rowStart + 1 + col * 4);
+  }
+  const chunks = [["IHDR", header], ["IDAT", new Uint8Array(deflateSync(scanlines))], ["IEND", new Uint8Array()]] as const;
   const bytes = new Uint8Array(8 + chunks.reduce((sum, [, payload]) => sum + payload.length + 12, 0));
   bytes.set([137, 80, 78, 71, 13, 10, 26, 10]);
   const view = new DataView(bytes.buffer);
@@ -32,12 +39,15 @@ function minimalRgbaPng(pixel: readonly [number, number, number, number]): Uint8
   return bytes;
 }
 
-function programFieldEntry(field: string, value: unknown, provenance: "authored" | "class-default" | "ue-zero" = "authored") {
+export function programFieldEntry(field: string, value: unknown, provenance: "authored" | "class-default" | "ue-zero" = "authored") {
   return { field, declaredType: null, declaringClass: null, provenance, status: "typed", value };
 }
 
+const defaultMaterialField = () => programFieldEntry("DefaultMaterial", { class: "Texture", object: nativeFlameExpectedDefaultMaterial }, "class-default");
+
 function inactiveShaderFields() {
   return [
+    defaultMaterialField(),
     ...["FallbackMaterial", "Opacity", "Specular", "SpecularityMask", "SelfIllumination", "SelfIlluminationMask", "Detail", "NormalMap"]
       .map(name => programFieldEntry(name, null, "ue-zero")),
     ...["Wireframe", "ModulateStaticLighting2X", "PerformLightingOnSpecularPass", "TreatAsTwoSided", "ZWrite", "AlphaTest"]
@@ -48,13 +58,18 @@ function inactiveShaderFields() {
 
 function textureNodeFields(formatOrdinal: number, extra: readonly ReturnType<typeof programFieldEntry>[] = []) {
   return [
+    defaultMaterialField(),
     programFieldEntry("FallbackMaterial", null, "ue-zero"),
     programFieldEntry("Detail", null, "ue-zero"),
     programFieldEntry("bMasked", null, "ue-zero"),
     programFieldEntry("bAlphaTexture", null, "ue-zero"),
     programFieldEntry("bTwoSided", null, "ue-zero"),
+    programFieldEntry("UBits", 0),
+    programFieldEntry("VBits", 0),
     programFieldEntry("USize", 1),
     programFieldEntry("VSize", 1),
+    programFieldEntry("UClamp", 1),
+    programFieldEntry("VClamp", 1),
     programFieldEntry("Format", { ordinal: formatOrdinal, name: formatOrdinal === 8 ? "TEXF_DXT5" : "TEXF_DXT1" }),
     programFieldEntry("UClampMode", { ordinal: 0, name: "TC_Wrap" }, "ue-zero"),
     programFieldEntry("VClampMode", { ordinal: 0, name: "TC_Wrap" }, "ue-zero"),
@@ -62,7 +77,23 @@ function textureNodeFields(formatOrdinal: number, extra: readonly ReturnType<typ
   ];
 }
 
-export async function servedFlameTileStore(options: { readonly includeBillboardTag?: boolean; readonly includeStaticMeshMaterials?: boolean } = {}) {
+export interface ServedFlameTileStoreOptions {
+  readonly tileId?: string;
+  readonly includeProvenance?: boolean;
+  readonly includeBillboardTag?: boolean;
+  readonly billboardTags?: readonly unknown[];
+  readonly includeStaticMeshMaterials?: boolean;
+  readonly archiveModelId?: string;
+  readonly archiveSourceObject?: string;
+  readonly extraArchiveFiles?: readonly { readonly name: string; readonly bytes: Uint8Array; readonly mime: string }[];
+  readonly glowPngWidth?: number;
+  readonly mutateSlotZeroProgram?: (program: Record<string, unknown>) => void;
+  readonly mutateSlotOneProgram?: (program: Record<string, unknown>) => void;
+}
+
+export async function servedFlameTileStore(options: ServedFlameTileStoreOptions = {}) {
+  const tileId = options.tileId ?? "20_20";
+  const includeProvenance = options.includeProvenance ?? true;
   const includeBillboardTag = options.includeBillboardTag ?? true;
   const includeStaticMeshMaterials = options.includeStaticMeshMaterials ?? true;
   const responses = new Map<string, Uint8Array<ArrayBuffer>>();
@@ -77,28 +108,32 @@ export async function servedFlameTileStore(options: { readonly includeBillboardT
     schemaVersion: 1,
     metadata: {
       nativeStaticMaterials: {
-        meshPropertyTags: includeBillboardTag
+        meshPropertyTags: options.billboardTags ?? (includeBillboardTag
           ? [{ name: "bUseBillBoard", type: 3, status: "decoded", value: true }]
-          : [],
+          : []),
       },
     },
   };
   const glbBytes = fixtureGlb();
   const provenanceBytes = new TextEncoder().encode(JSON.stringify(provenanceDocument));
+  const extraFiles = options.extraArchiveFiles ?? [];
+  const manifestFiles = [
+    { path: "model.glb", bytes: glbBytes.byteLength, sha256: await sha256(glbBytes), mime: "model/gltf-binary" },
+    ...(includeProvenance ? [{ path: "provenance.json", bytes: provenanceBytes.byteLength, sha256: await sha256(provenanceBytes), mime: "application/json" }] : []),
+    ...await Promise.all(extraFiles.map(async file => ({ path: file.name, bytes: file.bytes.byteLength, sha256: await sha256(file.bytes), mime: file.mime }))),
+  ];
   const archiveManifest = {
-    schemaVersion: 1, id: nativeFlameModelId, name: nativeFlameSourceMesh, kind: "model",
-    source: { edition: "interlude", package: "FX_E_S", object: nativeFlameSourceMesh, sha256: "2".repeat(64) },
+    schemaVersion: 1, id: options.archiveModelId ?? nativeFlameModelId, name: options.archiveSourceObject ?? nativeFlameSourceMesh, kind: "model",
+    source: { edition: "interlude", package: "FX_E_S", object: options.archiveSourceObject ?? nativeFlameSourceMesh, sha256: "2".repeat(64) },
     model: { file: "model.glb", unit: "metre", sourceUnitsPerMetre: 100, sourceToGltf: [0.01, 0, 0, 0, 0, 0, 0.01, 0, 0, 0.01, 0, 0, 0, 0, 0, 1] },
-    files: [
-      { path: "model.glb", bytes: glbBytes.byteLength, sha256: await sha256(glbBytes), mime: "model/gltf-binary" },
-      { path: "provenance.json", bytes: provenanceBytes.byteLength, sha256: await sha256(provenanceBytes), mime: "application/json" },
-    ],
+    files: manifestFiles,
     limitations: ["Synthetic flame fixture."],
   };
   const archiveBytes = storedPackage([
     { name: "asset.json", bytes: new TextEncoder().encode(JSON.stringify(archiveManifest)) },
     { name: "model.glb", bytes: glbBytes },
-    { name: "provenance.json", bytes: provenanceBytes },
+    ...(includeProvenance ? [{ name: "provenance.json", bytes: provenanceBytes }] : []),
+    ...extraFiles.map(file => ({ name: file.name, bytes: file.bytes })),
   ]);
   const archiveSha256 = await sha256(archiveBytes);
   const archivePath = `/l2/${archiveSha256}/asset.l2asset`;
@@ -110,8 +145,8 @@ export async function servedFlameTileStore(options: { readonly includeBillboardT
     const digest = await sha256(pngBytes);
     const imagePath = `/l2/native-materials/textures/${digest}/texture.png`;
     responses.set(imagePath, pngBytes);
-    const frameObject = `${flameTexturePrefix}de_fire_${String(index).padStart(4, "0")}`;
-    const nextObject = index < 15 ? `${flameTexturePrefix}de_fire_${String(index + 1).padStart(4, "0")}` : null;
+    const frameObject = `${nativeFlameTexturePrefix}de_fire_${String(index).padStart(4, "0")}`;
+    const nextObject = index < 15 ? `${nativeFlameTexturePrefix}de_fire_${String(index + 1).padStart(4, "0")}` : null;
     frameNodes.push({
       id: frameObject, class: "Engine.Texture", status: "reviewed", gapReasons: [],
       image: { path: imagePath, sha256: digest, bytes: pngBytes.byteLength },
@@ -121,7 +156,7 @@ export async function servedFlameTileStore(options: { readonly includeBillboardT
       ]),
     });
   }
-  const slotZeroProgram = await putJson(digest => `/l2/native-materials/${digest}/program.json`, {
+  const slotZeroDocument: Record<string, unknown> = {
     schemaVersion: 1, kind: "ue2-material-program", graphSha256: "a".repeat(64), root: nativeFlameSlotRoots[0], gapReasons: [],
     nodes: [
       ...frameNodes,
@@ -129,29 +164,33 @@ export async function servedFlameTileStore(options: { readonly includeBillboardT
         id: nativeFlameSlotRoots[0], class: "Engine.Shader", status: "reviewed", gapReasons: [], image: null,
         fields: [
           ...inactiveShaderFields(),
-          programFieldEntry("Diffuse", { node: `${flameTexturePrefix}de_fire_0000` }),
+          programFieldEntry("Diffuse", { node: `${nativeFlameTexturePrefix}de_fire_0000` }),
           programFieldEntry("OutputBlending", { ordinal: 5, name: "OB_Brighten" }),
           programFieldEntry("TwoSided", true),
         ],
       },
     ],
-  });
+  };
+  options.mutateSlotZeroProgram?.(slotZeroDocument);
+  const slotZeroProgram = await putJson(digest => `/l2/native-materials/${digest}/program.json`, slotZeroDocument);
 
-  const glowPng = minimalRgbaPng([191, 23, 54, 0]);
+  const glowPng = minimalRgbaPng([191, 23, 54, 0], options.glowPngWidth ?? 1, 1);
   const glowDigest = await sha256(glowPng);
   const glowImagePath = `/l2/native-materials/textures/${glowDigest}/texture.png`;
   responses.set(glowImagePath, glowPng);
-  const slotOneProgram = await putJson(digest => `/l2/native-materials/${digest}/program.json`, {
+  const slotOneDocument: Record<string, unknown> = {
     schemaVersion: 1, kind: "ue2-material-program", graphSha256: "b".repeat(64), root: nativeFlameSlotRoots[1], gapReasons: [],
     nodes: [
       {
-        id: `${flameTexturePrefix}de_fire_glow`, class: "Engine.Texture", status: "reviewed", gapReasons: [],
+        id: `${nativeFlameTexturePrefix}de_fire_glow`, class: "Engine.Texture", status: "reviewed", gapReasons: [],
         image: { path: glowImagePath, sha256: glowDigest, bytes: glowPng.byteLength },
         fields: textureNodeFields(8, [programFieldEntry("AnimNext", null, "ue-zero")]),
       },
       {
-        id: `${flameTexturePrefix}FadeColor0`, class: "Engine.FadeColor", status: "reviewed", gapReasons: [], image: null,
+        id: `${nativeFlameTexturePrefix}FadeColor0`, class: "Engine.FadeColor", status: "reviewed", gapReasons: [], image: null,
         fields: [
+          defaultMaterialField(),
+          programFieldEntry("FallbackMaterial", { node: `${nativeFlameTexturePrefix}de_fire_glow` }),
           programFieldEntry("Color1", { propertyType: 10, rawHex: "151b3100", structName: "Color" }),
           programFieldEntry("Color2", { propertyType: 10, rawHex: "2e437c00", structName: "Color" }),
           programFieldEntry("ColorFadeType", { ordinal: 1, name: "FC_Sinusoidal" }),
@@ -160,12 +199,13 @@ export async function servedFlameTileStore(options: { readonly includeBillboardT
         ],
       },
       {
-        id: `${flameTexturePrefix}de_fire_glow_s`, class: "Engine.Combiner", status: "reviewed", gapReasons: [], image: null,
+        id: `${nativeFlameTexturePrefix}de_fire_glow_s`, class: "Engine.Combiner", status: "reviewed", gapReasons: [], image: null,
         fields: [
+          defaultMaterialField(),
           programFieldEntry("FallbackMaterial", null, "ue-zero"),
           programFieldEntry("Mask", null, "ue-zero"),
-          programFieldEntry("Material1", { node: `${flameTexturePrefix}de_fire_glow` }),
-          programFieldEntry("Material2", { node: `${flameTexturePrefix}FadeColor0` }),
+          programFieldEntry("Material1", { node: `${nativeFlameTexturePrefix}de_fire_glow` }),
+          programFieldEntry("Material2", { node: `${nativeFlameTexturePrefix}FadeColor0` }),
           programFieldEntry("CombineOperation", { ordinal: 2, name: "CO_Multiply" }),
           programFieldEntry("AlphaOperation", { ordinal: 0, name: "AO_Use_Mask" }, "ue-zero"),
           programFieldEntry("Modulate2X", true),
@@ -177,16 +217,18 @@ export async function servedFlameTileStore(options: { readonly includeBillboardT
         id: nativeFlameSlotRoots[1], class: "Engine.Shader", status: "reviewed", gapReasons: [], image: null,
         fields: [
           ...inactiveShaderFields(),
-          programFieldEntry("Diffuse", { node: `${flameTexturePrefix}de_fire_glow_s` }),
+          programFieldEntry("Diffuse", { node: `${nativeFlameTexturePrefix}de_fire_glow_s` }),
           programFieldEntry("OutputBlending", { ordinal: 3, name: "OB_Translucent" }),
           programFieldEntry("TwoSided", false, "ue-zero"),
         ],
       },
     ],
-  });
+  };
+  options.mutateSlotOneProgram?.(slotOneDocument);
+  const slotOneProgram = await putJson(digest => `/l2/native-materials/${digest}/program.json`, slotOneDocument);
 
   const staticMeshMaterials = await putJson(digest => `/l2/native-materials/static-mesh-materials-${digest}.json`, {
-    kind: "native-tile-static-mesh-materials", schemaVersion: 1, tileId: "20_20", files: {},
+    kind: "native-tile-static-mesh-materials", schemaVersion: 1, tileId, files: {},
     materials: [
       { sourceObject: nativeFlameSlotRoots[0], rootPorted: true, gapReasons: [], program: { directory: `native-materials/${slotZeroProgram.digest}`, programSha256: slotZeroProgram.digest } },
       { sourceObject: nativeFlameSlotRoots[1], rootPorted: true, gapReasons: [], program: { directory: `native-materials/${slotOneProgram.digest}`, programSha256: slotOneProgram.digest } },
@@ -194,9 +236,9 @@ export async function servedFlameTileStore(options: { readonly includeBillboardT
   });
 
   const tileManifest: NativeTileManifest = parseNativeTileManifest({
-    kind: "native-tile-runtime", schemaVersion: 1, tileId: "20_20", sourceMap: "maps/20_20.unr", sourceSha256: "e".repeat(64),
-    frame: { terrainInfo: "20_20.TerrainInfo0", location: [16384, 81920, 0], terrainScale: [128, 128, 76] },
-    anchor: { playerStart: "20_20.PlayerStart0", location: [19172, 79583, -4295] },
+    kind: "native-tile-runtime", schemaVersion: 1, tileId, sourceMap: `maps/${tileId}.unr`, sourceSha256: "e".repeat(64),
+    frame: { terrainInfo: `${tileId}.TerrainInfo0`, location: [16384, 81920, 0], terrainScale: [128, 128, 76] },
+    anchor: { playerStart: `${tileId}.PlayerStart0`, location: [19172, 79583, -4295] },
     chunks: ["chunk-1-1", "chunk-1-3", "chunk-2-1"].map((chunkId, index) => ({
       chunkId, manifest: `/l2/maps/${String(index + 1).repeat(64)}/native-tile-chunk-runtime/manifest.json`,
       manifestSha256: String(index + 1).repeat(64), manifestBytes: 128,
@@ -206,12 +248,17 @@ export async function servedFlameTileStore(options: { readonly includeBillboardT
       : [],
     gaps: [],
   });
-  return { responses, tileManifest, flameModelArchive: { archive: archivePath, archiveSha256 }, tileManifestSha256: "f".repeat(64) };
+  return {
+    responses, tileManifest, flameModelArchive: { archive: archivePath, archiveSha256 },
+    tileManifestSha256: "f".repeat(64), slotProgramIds: [slotZeroProgram.digest, slotOneProgram.digest] as const,
+  };
 }
 
-export function yawPlacementMatrix(xMetres: number, yMetres: number, zMetres: number, scale: number, yawRadians: number): number[] {
+export function yawPlacementMatrix(xMetres: number, yMetres: number, zMetres: number, scale: number, yawUnits = 0): number[] {
   const s = Math.fround(scale);
-  const cos = Math.cos(yawRadians), sin = Math.sin(yawRadians);
+  const index = (yawUnits >> 2) & 16383;
+  const cos = nativeFlameSineTableFloat32(index + 4096);
+  const sin = nativeFlameSineTableFloat32(index);
   return [s * cos, 0, s * sin, 0, 0, s, 0, 0, -s * sin, 0, s * cos, 0, xMetres, yMetres, zMetres, 1];
 }
 
@@ -225,10 +272,10 @@ export function createTileFlameMaterialsPair(scene: Scene): [PBRMaterial, PBRMat
 }
 
 export function createTileFlameInstance(
-  scene: Scene, slotMaterials: readonly [PBRMaterial, PBRMaterial], actorNumber: number, matrix: readonly number[],
+  scene: Scene, slotMaterials: readonly [PBRMaterial, PBRMaterial], actorNumber: number, matrix: readonly number[], tileId = "20_20",
 ): NativeModelInstance<NativeTileChunkPlacement> {
   const source: NativeTileChunkPlacement = {
-    id: `interlude:20_20.StaticMeshActor${actorNumber}`, modelId: nativeFlameModelId, sourceActor: `20_20.StaticMeshActor${actorNumber}`,
+    id: `interlude:${tileId}.StaticMeshActor${actorNumber}`, modelId: nativeFlameModelId, sourceActor: `${tileId}.StaticMeshActor${actorNumber}`,
     exportIndex: actorNumber, sourceMesh: nativeFlameSourceMesh, matrix, materialOverrides: [], collision: {},
     vertexStreams: { status: "gap", reason: "static-mesh-vertex-streams-unstaged" },
   };
@@ -240,7 +287,7 @@ export function createTileFlameInstance(
   const inner = new TransformNode("flame-glb-root", scene);
   inner.parent = root;
   const meshes = slotMaterials.map((material, slot) => {
-    const mesh = MeshBuilder.CreatePlane(`flame-slot-${actorNumber}-${slot}`, {}, scene);
+    const mesh = MeshBuilder.CreatePlane(`flame-slot-${tileId}-${actorNumber}-${slot}`, {}, scene);
     mesh.parent = inner;
     mesh.material = material;
     return mesh;

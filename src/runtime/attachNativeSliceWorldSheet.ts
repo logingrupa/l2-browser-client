@@ -12,7 +12,7 @@ export interface NativeSliceCameraControls {
   frameWorld: () => void;
   frameFlame: (placementId: string) => void;
   flamePlacementIds: readonly string[];
-  visibleFlamePlacementIds?: () => readonly string[];
+  visibleFlamePlacementIds: () => readonly string[];
   isFollowingFighter: () => boolean;
 }
 
@@ -65,7 +65,8 @@ function attachFlameGroup(section: DevSection, context: NativeSliceSheetContext,
   if (flamePlacementIds.length) {
     let nextPlacement = 0;
     tools.button(flameGroup, "Inspect flame", () => {
-      const candidates = visibleFlamePlacementIds?.() ?? flamePlacementIds;
+      const candidates = visibleFlamePlacementIds();
+      if (candidates.length === 0) return;
       frameFlame(candidates[nextPlacement % candidates.length]!);
       nextPlacement++;
     },

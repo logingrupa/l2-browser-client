@@ -24,6 +24,7 @@ export interface NativeTileSystemsContents {
   readonly viewFogRole: ViewFogTileRole;
   readonly initialChunks: readonly NativeTileChunkSystemContents[];
   readonly drawLimitRules: readonly ResidencyDrawLimitRule[];
+  readonly deferFlameMaterials?: boolean;
 }
 
 export interface AttachedNativeTileSystems {
@@ -34,23 +35,33 @@ export interface AttachedNativeTileSystems {
   readonly moverGap: string | null;
   addChunk(contents: NativeTileChunkSystemContents): Promise<void>;
   removeChunk(chunkId: string): void;
+  releaseDeferredFlameMaterials(): void;
   boundChunkIds(): readonly string[];
   dispose(): void;
 }
 
 const disposedDuringLoading = () => new Error("Native tile was disposed during loading.");
 const moverResourceInvalidReasonPrefix = "movers-invalid:";
+const fallbackFlameChunkIdOf = (chunkId: string) => `${chunkId}#flames`;
 
-function staticMeshPlacementsOf(instances: readonly NativeModelInstance<NativeTileChunkPlacement>[]): StaticMeshPlacementSurfaces[] {
-  return instances.filter(instance => !isNativeFlamePlacement(instance.source))
-    .map(instance => ({ placement: instance.source, meshes: instance.root.getChildMeshes().filter(mesh => mesh.getTotalVertices() > 0) }));
+function staticMeshSurfacesOf(instances: readonly NativeModelInstance<NativeTileChunkPlacement>[]): StaticMeshPlacementSurfaces[] {
+  return instances.map(instance => ({ placement: instance.source, meshes: instance.root.getChildMeshes().filter(mesh => mesh.getTotalVertices() > 0) }));
 }
 
 export async function attachNativeTileSystems(scene: Scene, manifest: NativeTileManifest, contents: NativeTileSystemsContents, signal: AbortSignal,
   isDisposed: () => boolean): Promise<AttachedNativeTileSystems> {
   const { viewFogRole, initialChunks, drawLimitRules } = contents;
   let visibility: AttachedTileVisibility | null = null, lighting: AttachedTileLighting | null = null, movers: NativeTileMovers | null = null;
-  const dispose = () => { movers?.dispose(); visibility?.dispose(); lighting?.dispose(); };
+  let flamesDeferred = contents.deferFlameMaterials === true;
+  const deferredFlameChunks = new Map<string, StaticMeshPlacementSurfaces[]>();
+  const releasedFlameChunkIds = new Set<string>();
+  const dispose = () => {
+    deferredFlameChunks.clear();
+    releasedFlameChunkIds.clear();
+    movers?.dispose();
+    visibility?.dispose();
+    lighting?.dispose();
+  };
   try {
     const attachedVisibility = await attachTileVisibility(scene, manifest, drawLimitRules, signal);
     visibility = attachedVisibility;
@@ -75,29 +86,62 @@ export async function attachNativeTileSystems(scene: Scene, manifest: NativeTile
       if (isDisposed()) throw disposedDuringLoading();
     }
     const bindingsByChunkId = new Map<string, object>();
-    const lightingSurfacesOf = (contents: NativeTileChunkSystemContents): TileLightingChunkSurfaces => ({ chunkId: contents.chunkId,
-      bspChunk: contents.bspChunk === null ? null : { ...contents.bspChunk, chunkOrdinal: chunkOrdinalById.get(contents.chunkId)! },
-      staticMeshPlacements: staticMeshPlacementsOf(contents.instances), terrainMeshes: contents.terrainMeshes });
-    const addChunk = async (contents: NativeTileChunkSystemContents) => {
-      if (bindingsByChunkId.has(contents.chunkId)) return;
+    const lightingSurfacesOf = (chunk: NativeTileChunkSystemContents): TileLightingChunkSurfaces => {
+      const boundInstances = flamesDeferred ? chunk.instances.filter(instance => !isNativeFlamePlacement(instance.source)) : chunk.instances;
+      return {
+        chunkId: chunk.chunkId,
+        bspChunk: chunk.bspChunk === null ? null : { ...chunk.bspChunk, chunkOrdinal: chunkOrdinalById.get(chunk.chunkId)! },
+        staticMeshPlacements: staticMeshSurfacesOf(boundInstances),
+        staticMeshVisibilityPlacements: chunk.instances.map(instance => instance.source),
+        terrainMeshes: chunk.terrainMeshes,
+      };
+    };
+    const addChunk = async (chunk: NativeTileChunkSystemContents) => {
+      if (bindingsByChunkId.has(chunk.chunkId)) return;
       const chunkBinding = {};
-      bindingsByChunkId.set(contents.chunkId, chunkBinding);
+      bindingsByChunkId.set(chunk.chunkId, chunkBinding);
+      if (flamesDeferred) {
+        const flameInstances = chunk.instances.filter(instance => isNativeFlamePlacement(instance.source));
+        if (flameInstances.length > 0) deferredFlameChunks.set(chunk.chunkId, staticMeshSurfacesOf(flameInstances));
+      }
       try {
-        attachedVisibility.addChunk({ chunkId: contents.chunkId, bspChunk: contents.bspChunk, placements: contents.instances, terrainMeshes: contents.terrainMeshes });
-        await attachedLighting.addChunk(lightingSurfacesOf(contents));
+        attachedVisibility.addChunk({ chunkId: chunk.chunkId, bspChunk: chunk.bspChunk, placements: chunk.instances, terrainMeshes: chunk.terrainMeshes });
+        await attachedLighting.addChunk(lightingSurfacesOf(chunk));
       } catch (error) {
-        if (bindingsByChunkId.get(contents.chunkId) === chunkBinding) { bindingsByChunkId.delete(contents.chunkId); attachedVisibility.removeChunk(contents.chunkId); }
+        if (bindingsByChunkId.get(chunk.chunkId) === chunkBinding) {
+          bindingsByChunkId.delete(chunk.chunkId);
+          deferredFlameChunks.delete(chunk.chunkId);
+          attachedVisibility.removeChunk(chunk.chunkId);
+        }
         throw error;
       }
     };
-    for (const contents of initialChunks) await addChunk(contents);
+    const releaseDeferredFlameMaterials = () => {
+      if (!flamesDeferred || isDisposed()) return;
+      flamesDeferred = false;
+      const pending = [...deferredFlameChunks.entries()];
+      deferredFlameChunks.clear();
+      for (const [chunkId, flameSurfaces] of pending) {
+        if (!bindingsByChunkId.has(chunkId)) continue;
+        const fallbackChunkId = fallbackFlameChunkIdOf(chunkId);
+        releasedFlameChunkIds.add(fallbackChunkId);
+        void attachedLighting.addChunk({
+          chunkId: fallbackChunkId, bspChunk: null, staticMeshPlacements: flameSurfaces, staticMeshVisibilityPlacements: [], terrainMeshes: [],
+        }).catch(() => {});
+      }
+    };
+    for (const chunk of initialChunks) await addChunk(chunk);
     if (isDisposed()) throw disposedDuringLoading();
     return { visibility: attachedVisibility, lighting: attachedLighting, mapEmitterPlacements, movers, moverGap, addChunk,
       removeChunk(chunkId) {
         if (!bindingsByChunkId.delete(chunkId)) return;
+        deferredFlameChunks.delete(chunkId);
         attachedVisibility.removeChunk(chunkId);
         attachedLighting.removeChunk(chunkId);
+        const fallbackChunkId = fallbackFlameChunkIdOf(chunkId);
+        if (releasedFlameChunkIds.delete(fallbackChunkId)) attachedLighting.removeChunk(fallbackChunkId);
       },
+      releaseDeferredFlameMaterials,
       boundChunkIds: () => [...bindingsByChunkId.keys()].sort(),
       dispose };
   } catch (error) {

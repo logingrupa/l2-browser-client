@@ -28,6 +28,7 @@ const noWorldSectionCollisionCells = () => Promise.reject(new Error("No native w
 export class NativeSliceFlames {
   presentation: NativeFlamePresentation | undefined;
   failure: string | undefined;
+  gap: string | null = null;
   clock: NativeFlameReplayClock | undefined;
   loadedSectionListsNoFlamePlacements = false;
 
@@ -87,9 +88,21 @@ async function prepareFlames(scene: Scene, section: NativeSection, settings: Nat
     options.validateLifetime();
     const prepared = flames.presentation.inspect();
     if (prepared.status === "failed" || prepared.status === "aborted") throw new Error(prepared.failure ?? "Native flame preview failed to prepare.");
-    if (prepared.status === "not-present") { flames.loadedSectionListsNoFlamePlacements = true; flames.dispose(); flames.clock = undefined; }
-    else flames.update(flames.clock.advance(0, false));
+    if (prepared.status === "not-present") {
+      flames.loadedSectionListsNoFlamePlacements = true;
+      section.tileFlames?.releaseToStaticMeshMaterials();
+      flames.dispose();
+      flames.clock = undefined;
+    } else if (prepared.status === "gap") {
+      flames.gap = prepared.gap;
+      section.tileFlames?.releaseToStaticMeshMaterials();
+      flames.dispose();
+      flames.clock = undefined;
+    } else {
+      flames.update(flames.clock.advance(0, false));
+    }
   } catch (error) {
+    section.tileFlames?.releaseToStaticMeshMaterials();
     flames.dispose();
     options.validateLifetime();
     if (options.requireWorld) throw error;
@@ -144,6 +157,8 @@ export async function loadNativeSliceWorld(scene: Scene, camera: ArcRotateCamera
         if (settings.flamePreviewEnabled !== false) {
           releases.push(() => flames.dispose());
           await prepareFlames(scene, section, settings, flames, flameLifetime.signal, options);
+        } else {
+          section.tileFlames?.releaseToStaticMeshMaterials();
         }
       }
     } catch (error) {

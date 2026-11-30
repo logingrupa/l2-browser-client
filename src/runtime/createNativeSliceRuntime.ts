@@ -63,7 +63,7 @@ import { attachDisplayGammaPostProcess, displayGammaAttachedByQuery } from "../m
 import { sampleFootstepSurfaceContact } from "./footstepSurfaceContact";
 import { frameSecondsCap } from "./frameSecondsCap";
 import { sandboxWorldSourceGaps } from "./sandboxWorldSourceGaps";
-import { nativeFlameSourceMesh } from "../scene/world/nativeTileFlamePlan";
+import { isNativeFlamePlacement } from "../scene/world/nativeTileFlamePlan";
 
 const localPlayerId = "local-player";
 const footstepDefinitionsWithoutTileSource: readonly NativeFootstepDefinition[] = [];
@@ -281,20 +281,20 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
       camera.setTarget(section.minimum.add(section.maximum).scale(.5), false, false, true);
       camera.radius = Math.max(12, section.maximum.subtract(section.minimum).length() * .85);
     };
-    const flamePlacementIds = section?.tileFlames?.declaredPlacementIds
-      ?? section?.manifest.placements?.filter(placement => placement.sourceMesh === nativeFlameSourceMesh).map(placement => placement.id)
+    const declaredFlamePlacementIds = (): readonly string[] => section?.tileFlames?.declaredPlacementIds()
+      ?? section?.manifest.placements?.filter(isNativeFlamePlacement).map(placement => placement.id)
       ?? [];
-    const visibleFlamePlacementIds = (): readonly string[] => {
-      const visible = scene.transformNodes
-        .map(node => node.metadata?.nativePlacement)
-        .filter((placement): placement is { readonly id: string; readonly sourceMesh: string } =>
-          typeof placement === "object" && placement !== null && placement.sourceMesh === nativeFlameSourceMesh && typeof placement.id === "string")
-        .map(placement => placement.id);
-      return visible.length > 0 ? visible : flamePlacementIds;
-    };
+    const flamePlacementIds = declaredFlamePlacementIds();
+    const visibleFlamePlacementIds = (): readonly string[] => scene.transformNodes
+      .map(node => node.metadata?.nativePlacement)
+      .filter((placement): placement is { readonly id: string; readonly modelId: string; readonly sourceMesh: string } =>
+        typeof placement === "object" && placement !== null && typeof placement.id === "string"
+        && (typeof placement.modelId === "string" || typeof placement.sourceMesh === "string")
+        && isNativeFlamePlacement({ modelId: typeof placement.modelId === "string" ? placement.modelId : "", sourceMesh: typeof placement.sourceMesh === "string" ? placement.sourceMesh : "" }))
+      .map(placement => placement.id);
     const frameFlame = (placementId: string) => {
       const activeIds = flames.presentation?.inspect().placements?.map(entry => entry.placementId) ?? [];
-      if (!flamePlacementIds.includes(placementId) && !activeIds.includes(placementId)) throw new Error("Unknown flame placement.");
+      if (!declaredFlamePlacementIds().includes(placementId) && !activeIds.includes(placementId)) throw new Error("Unknown flame placement.");
       const root = scene.transformNodes.find(node => node.metadata?.nativePlacement?.id === placementId);
       if (!root) throw new Error("Flame placement is unavailable.");
       const bounds = root.getHierarchyBoundingVectors(true);
@@ -331,7 +331,7 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
     boundaryReleases.push(() => displayGamma.dispose());
     const sandboxTarget = spawnSandboxTargetFromCatalog(catalogIndex, adapter);
     const sandboxTargetProfile = sandboxTarget.status === "spawned" ? catalog.npcProfiles.get(sandboxTarget.profileId) ?? null : null;
-    const worldSourceGaps = sandboxWorldSourceGaps(flames.loadedSectionListsNoFlamePlacements);
+    const worldSourceGaps = sandboxWorldSourceGaps(flames.loadedSectionListsNoFlamePlacements, flames.gap);
     const nativeSliceSheet = attachNativeSliceSheet({ scene, camera, canvas, ui, adapter, registry, settings, playerProfile, playerChoices,
       archiveHashes: catalog.archiveHashes, clipPreview, displayGamma,
       locomotionClips, specialAttackPreview, world, audio: nativeAudio, footsteps, footstepGround, localSurfaceContact, combatSounds: spawnedActorSounds, effects,

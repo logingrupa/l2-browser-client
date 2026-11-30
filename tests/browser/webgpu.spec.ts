@@ -1,8 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import { createHash } from "node:crypto";
 import { localPlayerAndServedTargetEntityCount, nativeSandboxStaged, sandboxStartRoute } from "./nativeSandboxRoute";
+import { sandboxStartTileId } from "../../src/scene/world/selectedNativeTile";
 import { readServedBytes, readServedStartTile } from "./support/servedSandboxRecords";
-import { framedSourceFlamePlacementId, servedTileFlameCounts, sourceFlameMesh } from "./support/sourceSectionFlameScope";
+import { framedTileFlamePlacementId, servedFlameCountsForResidency, servedTileFlameCounts, servedTileFlameMesh } from "./support/servedTileFlameScope";
 import { waitForFullStartTileResidency } from "./support/startTileFullResidency";
 
 interface WebGPUProbe {
@@ -154,16 +155,26 @@ test("renders native flame shaders on WebGPU in the source world", async ({ page
   const startTile = readServedStartTile();
   const expectedFlames = servedTileFlameCounts(startTile);
   expect(expectedFlames.placementCount).toBeGreaterThan(0);
-  expect(startTile.placements.find(placement => placement.id === framedSourceFlamePlacementId)?.sourceMesh).toBe(sourceFlameMesh);
+  expect(startTile.placements.find(placement => placement.id === framedTileFlamePlacementId)?.sourceMesh).toBe(servedTileFlameMesh);
   const errors = await openWebGPUSourceWorld(page);
   await waitForFullStartTileResidency(page, startTile);
+  await expect.poll(async () => {
+    const snapshot = await page.evaluate(() => window.__nativeSlice!.snapshot());
+    const flames = snapshot.nativeFlames;
+    if (flames?.status !== "ready") return "not-ready";
+    if (flames.placements.some(entry => entry.status === "pending")) return "pending";
+    const activeIds = new Set(flames.placements.filter(entry => entry.status === "active").map(entry => entry.placementId));
+    return expectedFlames.placementIds.every(id => activeIds.has(id)) ? "settled" : "missing";
+  }, { timeout: 60_000 }).toBe("settled");
   const initial = await page.evaluate(() => window.__nativeSlice!.snapshot());
+  const admittedTileIds = [sandboxStartTileId, ...(initial.world?.residency?.levelSet.attachedTileIds ?? [])];
+  const residencyFlames = servedFlameCountsForResidency(admittedTileIds, initial.world?.residency?.loadedCellIds ?? []);
   expect(initial.flameFailure).toBeNull();
   expect(initial.nativeFlames).toMatchObject({ status: "ready", failure: null, disposed: false,
-    placementCounts: { declared: expectedFlames.placementCount, eligible: expectedFlames.placementCount, active: expectedFlames.placementCount,
+    placementCounts: { declared: residencyFlames.declaredCount, eligible: residencyFlames.residentCount, active: residencyFlames.residentCount,
       skipped: 0, released: 0 },
-    materials: { disposed: false, errors: [], bindingCounts: { requested: expectedFlames.bindingCount,
-      active: expectedFlames.bindingCount, skipped: 0, released: 0 } } });
+    materials: { disposed: false, errors: [], bindingCounts: { requested: residencyFlames.residentBindingCount,
+      active: residencyFlames.residentBindingCount, skipped: 0, released: 0 } } });
   assertWebGPU(await graphicsSnapshot(page));
 
   const submissions = await page.evaluate(placementId => {
@@ -173,7 +184,7 @@ test("renders native flame shaders on WebGPU in the source world", async ({ page
     runtime.setFlameReplay({ textureSeconds: .21, fadeSeconds: .8 });
     runtime.frameFlame(placementId);
     return window.__webgpuProbe!.submissions;
-  }, framedSourceFlamePlacementId);
+  }, framedTileFlamePlacementId);
   await expect.poll(() => page.evaluate(() => window.__webgpuProbe!.submissions), { timeout: 30_000 }).toBeGreaterThan(submissions + 2);
   const final = await page.evaluate(() => window.__nativeSlice!.snapshot());
   expect(final.flameFailure).toBeNull();

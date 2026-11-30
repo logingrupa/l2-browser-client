@@ -3,8 +3,9 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { nativeSandboxConfiguration } from "../../src/runtime/nativeSandboxConfiguration";
 import { localPlayerAndServedTargetEntityCount, nativeSandboxStaged, sandboxStartRoute } from "./nativeSandboxRoute";
+import { sandboxStartTileId } from "../../src/scene/world/selectedNativeTile";
 import { readServedStartTile } from "./support/servedSandboxRecords";
-import { framedSourceFlamePlacementId, servedTileFlameCounts } from "./support/sourceSectionFlameScope";
+import { framedTileFlamePlacementId, servedFlameCountsForResidency, servedTileFlameCounts } from "./support/servedTileFlameScope";
 import { waitForFullStartTileResidency } from "./support/startTileFullResidency";
 
 const evidence = resolve(process.env.NATIVE_FLAME_EVIDENCE ?? "artifacts/native-parity/research/flame-runtime/browser");
@@ -28,14 +29,25 @@ async function ready(page: Page) {
   await expect(page.getByTestId("entity-count")).toHaveText(localPlayerAndServedTargetEntityCount, { timeout: 120_000 });
   await expect.poll(async () => (await read(page)).entities.filter(actor => actor.hasNativeModel).length, { timeout: 90_000 }).toBe(2);
   await waitForFullStartTileResidency(page, startTile);
+  await expect.poll(async () => {
+    const snapshot = await read(page);
+    const flames = snapshot.nativeFlames;
+    if (flames?.status !== "ready") return "not-ready";
+    if (flames.placements.some(entry => entry.status === "pending")) return "pending";
+    const activeIds = new Set(flames.placements.filter(entry => entry.status === "active").map(entry => entry.placementId));
+    const missing = expectedFlames.placementIds.filter(id => !activeIds.has(id));
+    return missing.length === 0 ? "settled" : `missing:${missing.length}`;
+  }, { timeout: 60_000 }).toBe("settled");
   const initial = await read(page);
+  const admittedTileIds = [sandboxStartTileId, ...(initial.world?.residency?.levelSet.attachedTileIds ?? [])];
+  const residencyFlames = servedFlameCountsForResidency(admittedTileIds, initial.world?.residency?.loadedCellIds ?? []);
   expect(initial.worldFailure).toBeNull(); expect(initial.flameFailure).toBeNull();
   expect(initial.nativeFlames).toMatchObject({ status: "ready", nativeParity: "unverified",
-    placementCounts: { declared: expectedFlames.placementCount, eligible: expectedFlames.placementCount, active: expectedFlames.placementCount,
+    placementCounts: { declared: residencyFlames.declaredCount, eligible: residencyFlames.residentCount, active: residencyFlames.residentCount,
       skipped: 0, released: 0 } });
-  expect(initial.nativeFlames?.materials).toMatchObject({ bindingCounts: { requested: expectedFlames.bindingCount, active: expectedFlames.bindingCount, skipped: 0, released: 0 },
+  expect(initial.nativeFlames?.materials).toMatchObject({ bindingCounts: { requested: residencyFlames.residentBindingCount, active: residencyFlames.residentBindingCount, skipped: 0, released: 0 },
     textureCount: 17, lighting: "unlit-encoded-color", nativeParity: "unverified" });
-  expect(initial.nativeFlames?.billboards.reduce((sum, owner) => sum + owner.bindingCounts.active, 0)).toBe(expectedFlames.placementCount);
+  expect(initial.nativeFlames?.billboards.reduce((sum, owner) => sum + owner.bindingCounts.active, 0)).toBe(residencyFlames.residentCount);
   expect(initial.world).toMatchObject({ modelCount: startTile.modelCount, placementCount: startTile.placements.length });
   expect(initial.flameReplay?.nativeSynchronization).toBe("unverified");
   const { flameTextureRate: textureRate, flameFadeRate: fadeRate, flameTextureSeconds: textureStart, flameFadeSeconds: fadeStart } = nativeSandboxConfiguration;
@@ -45,7 +57,7 @@ async function ready(page: Page) {
   if (textureRate > 0 && fadeRate > 0) expect((initial.flameReplay!.textureSeconds - textureStart) / textureRate)
     .toBeCloseTo((initial.flameReplay!.fadeSeconds - fadeStart) / fadeRate, 8);
   await expect(page.getByTestId("fps")).toBeVisible();
-  return { initial, expectedFlames };
+  return { initial, expectedFlames: residencyFlames };
 }
 
 test("native flames render and seek independently in the source desktop world", async ({ page }) => {
@@ -60,7 +72,7 @@ test("native flames render and seek independently in the source desktop world", 
     window.__nativeSlice!.dispatch({ type: "set-paused", isPaused: true });
     window.__nativeSlice!.setFlameReplay!({ textureSeconds: 0, fadeSeconds: 0 });
     window.__nativeSlice!.frameFlame!(placementId);
-  }, framedSourceFlamePlacementId);
+  }, framedTileFlamePlacementId);
   await expect.poll(async () => (await read(page)).nativeFlames?.materials?.current.frameIndex).toBe(0);
   await mkdir(evidence, { recursive: true });
   await page.screenshot({ path: resolve(evidence, "source-flame-frame0.png") });
@@ -72,7 +84,7 @@ test("native flames render and seek independently in the source desktop world", 
   });
   expect(invalidSeek).toContain("texture time exceeds");
   const afterRejected = await read(page);
-  expect(afterRejected.nativeFlames?.placementCounts.active).toBe(expectedFlames.placementCount);
+  expect(afterRejected.nativeFlames?.placementCounts.active).toBe(expectedFlames.residentCount);
   expect(afterRejected.nativeFlames?.materials?.current).toEqual(zero.nativeFlames?.materials?.current);
   expect(afterRejected.flameFailure).toBeNull();
   await page.evaluate(() => window.__nativeSlice!.setFlameReplay!({ textureSeconds: .21, fadeSeconds: 0 }));

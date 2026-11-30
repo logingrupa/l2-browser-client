@@ -132,6 +132,7 @@ describe("streamed native tile chunks", () => {
         movers: null, moverGap: null, mapEmitterPlacements: { gap: null, inspection: () => [] },
         addChunk: async (contents: NativeTileChunkSystemContents) => { recorded.added.push(contents.chunkId); recorded.bound.add(contents.chunkId); },
         removeChunk: (chunkId: string) => { recorded.removed.push(chunkId); recorded.bound.delete(chunkId); },
+        releaseDeferredFlameMaterials: vi.fn(),
         boundChunkIds: () => [...recorded.bound].sort(),
         dispose: recorded.dispose,
       } as unknown as AttachedNativeTileSystems;

@@ -7,7 +7,9 @@ import type { Scene } from "@babylonjs/core/scene";
 import { nativeResourceUrl } from "../../assets/native/nativeResourceUrl";
 import { readAssetPackage, sha256 } from "../../assets/package/readAssetPackage";
 import type { NativeSection } from "./nativeWorldGeometry";
-import { prepareNativeFlameGraph } from "./nativeMaterialGraph";
+import {
+  nativeFlameModelId, nativeFlameSlotRoots, nativeFlameSourceMesh, prepareNativeFlameGraph,
+} from "./nativeMaterialGraph";
 import {
   createNativeFlameMaterials, evaluateNativeFlameFade, selectNativeFlameFrame, type NativeFlameMaterialBinding, type NativeFlameMaterialInspection,
   type NativeFlameMaterials, type NativeFlameReplayTime,
@@ -16,7 +18,7 @@ import {
   createNativeFlameBillboards, type NativeFlameBillboardInspection, type NativeFlameBillboards, type NativeFlamePosition,
 } from "./nativeFlameBillboards";
 import {
-  nativeFlameModelId, nativeFlameSlotRoots, nativeFlameSourceMesh, prepareNativeTileFlamePlan, type NativeTileFlameChunk,
+  prepareNativeTileFlamePlan, resolveTileFlameSlotProgramIds, type NativeTileFlameChunk,
 } from "./nativeTileFlamePlan";
 
 interface FlamePlacementIdentity {
@@ -30,8 +32,15 @@ interface FlamePlacementIdentity {
 type PlacementStatus = "pending" | "active" | "skipped" | "released";
 
 export interface NativeFlamePresentationInspection {
-  status: "not-present" | "ready" | "failed" | "aborted";
-  disposed: boolean; modelId: string; manifestSha256: string; archiveSha256: string | null; graphSha256: string | null; failure: string | null;
+  status: "not-present" | "gap" | "ready" | "failed" | "aborted";
+  disposed: boolean;
+  modelId: string;
+  manifestSha256: string;
+  archiveSha256: string | null;
+  graphSha256: string | null;
+  slotGraphSha256s: readonly [string, string] | null;
+  gap: string | null;
+  failure: string | null;
   placementCounts: { declared: number; eligible: number; active: number; skipped: number; released: number };
   placements: { placementId: string; status: PlacementStatus; reason: string | null; meshIds: string[] }[];
   materials: NativeFlameMaterialInspection | null;
@@ -127,9 +136,11 @@ function buildPlacementRecord(
 
 export async function createNativeFlamePresentation(scene: Scene, section: NativeSection, signal: AbortSignal): Promise<NativeFlamePresentation> {
   const lifetime = new AbortController(), records: PlacementRecord[] = [], removers: (() => void)[] = [];
-  const chunkEntries = new Map<string, PlacementRecord[]>(), chunkTokens = new Map<string, object>();
+  const chunkEntries = new Map<string, PlacementRecord[]>(), chunkTokens = new Map<string, object>(), pendingTileChecks = new Map<string, object>();
+  const rejectedTileIds = new Set<string>();
   let materials: NativeFlameMaterials | null = null, disposed = false, status: NativeFlamePresentationInspection["status"] = "not-present";
-  let archiveSha256: string | null = null, graphSha256: string | null = null, failure: string | null = null;
+  let archiveSha256: string | null = null, graphSha256: string | null = null, slotGraphSha256s: readonly [string, string] | null = null;
+  let gap: string | null = null, failure: string | null = null;
   let lastBillboardTarget: NativeFlamePosition | null = null;
   let validateTime: ((time: NativeFlameReplayTime) => void) | undefined;
   const detachEntryObservers = (entry: PlacementRecord) => {
@@ -145,8 +156,7 @@ export async function createNativeFlamePresentation(scene: Scene, section: Nativ
     }
   };
   const releaseOwners = () => {
-    chunkTokens.clear();
-    chunkEntries.clear();
+    chunkTokens.clear(); pendingTileChecks.clear(); chunkEntries.clear();
     for (const entry of [...records].reverse()) { detachEntryObservers(entry); entry.billboard?.dispose(); }
     materials?.dispose();
     for (const entry of records) if (entry.status === "active" || entry.status === "pending") { entry.status = "released"; entry.reason ??= "presentation-disposed"; }
@@ -170,9 +180,9 @@ export async function createNativeFlamePresentation(scene: Scene, section: Nativ
     finally { lifetime.signal.removeEventListener("abort", cancel); }
   };
   const inspect = (): NativeFlamePresentationInspection => ({
-    status, disposed, modelId: nativeFlameModelId, manifestSha256: section.manifestSha256, archiveSha256, graphSha256, failure,
+    status, disposed, modelId: nativeFlameModelId, manifestSha256: section.manifestSha256, archiveSha256, graphSha256, slotGraphSha256s, gap, failure,
     placementCounts: {
-      declared: records.length,
+      declared: section.tileFlames ? section.tileFlames.declaredPlacementIds().length : records.length,
       eligible: records.filter(entry => entry.status !== "skipped").length,
       active: records.filter(entry => entry.status === "active").length,
       skipped: records.filter(entry => entry.status === "skipped").length,
@@ -182,7 +192,13 @@ export async function createNativeFlamePresentation(scene: Scene, section: Nativ
     materials: materials?.inspect() ?? null, billboards: records.flatMap(entry => entry.billboard ? [entry.billboard.inspect()] : []),
     nativeBillboard: "unverified", nativeLighting: "unverified", nativeClocks: "unverified", nativeParity: "unverified",
   });
-  const fail = (error: unknown) => { failure = error instanceof Error ? error.message : String(error); status = signal.aborted ? "aborted" : "failed"; dispose(); };
+  const fail = (error: unknown) => {
+    if (status === "failed" || status === "aborted") return;
+    failure = error instanceof Error ? error.message : String(error);
+    status = signal.aborted ? "aborted" : "failed";
+    dispose();
+    section.tileFlames?.releaseToStaticMeshMaterials();
+  };
   const activateEntries = (entries: readonly PlacementRecord[], expectedDiagnosticSurface: string | null, containBillboardGap: boolean) => {
     for (const entry of entries) {
       entry.owned = entry.bindings.map(binding => binding.mesh.material);
@@ -235,15 +251,50 @@ export async function createNativeFlamePresentation(scene: Scene, section: Nativ
     alive();
     if (section.tileFlames) {
       const tileFlames = section.tileFlames;
-      if (tileFlames.flameModelArchive === null) return result;
+      const candidateTileIds = new Set<string>();
+      if (section.manifest.kind === "native-tile-runtime") candidateTileIds.add(section.manifest.tileId);
+      for (const chunk of tileFlames.residentChunks()) candidateTileIds.add(chunk.tileId);
+      const initialTileSource = [...candidateTileIds].map(tid => tileFlames.tileSource(tid)).find(source => source !== null) ?? null;
+      if (initialTileSource === null) { tileFlames.releaseToStaticMeshMaterials(); return result; }
       requireValue(scene.useRightHandedSystem, "requires an attached right-handed native section.");
-      archiveSha256 = tileFlames.flameModelArchive.archiveSha256;
-      const plan = await wait(() => prepareNativeTileFlamePlan(tileFlames.tileManifest, tileFlames.flameModelArchive!, lifetime.signal));
+      archiveSha256 = initialTileSource.flameModelArchive.archiveSha256;
+      const planResult = await wait(() => prepareNativeTileFlamePlan(initialTileSource.tileManifest, initialTileSource.flameModelArchive, lifetime.signal));
+      if (planResult.kind === "gap") {
+        gap = planResult.reason;
+        status = "gap";
+        tileFlames.releaseToStaticMeshMaterials();
+        return result;
+      }
+      const { plan, slotProgramIds } = planResult;
       requireValue(plan.modelId === nativeFlameModelId && plan.sourceMesh === nativeFlameSourceMesh && plan.billboard, "prepared source identity or billboard contract differs.");
-      graphSha256 = plan.graph.sha256;
+      graphSha256 = plan.graph?.sha256 ?? null;
+      slotGraphSha256s = plan.slotGraphSha256s;
       validateTime = time => {
         selectNativeFlameFrame(time.textureSeconds, plan.animation);
         evaluateNativeFlameFade(time.fadeSeconds, plan.fade);
+      };
+      materials = await createNativeFlameMaterials(scene, plan, [], lifetime.signal);
+      alive();
+      const tileCompatibility = new Map<string, Promise<boolean>>([[initialTileSource.tileId, Promise.resolve(true)]]);
+      const verifyTileCompatible = (tileId: string): Promise<boolean> => {
+        let pendingCheck = tileCompatibility.get(tileId);
+        if (pendingCheck === undefined) {
+          pendingCheck = (async () => {
+            const tileSource = tileFlames.tileSource(tileId);
+            if (tileSource === null || tileSource.flameModelArchive.archiveSha256 !== archiveSha256) return false;
+            if (slotProgramIds === null) return true;
+            const resolved = await resolveTileFlameSlotProgramIds(tileSource.tileManifest, lifetime.signal);
+            return resolved.kind === "programs" && resolved.slotProgramIds[0] === slotProgramIds[0] && resolved.slotProgramIds[1] === slotProgramIds[1];
+          })().catch(() => false).then(compatible => {
+            if (!compatible && !disposed) {
+              rejectedTileIds.add(tileId);
+              tileFlames.releaseToStaticMeshMaterials(tileId);
+            }
+            return compatible;
+          });
+          tileCompatibility.set(tileId, pendingCheck);
+        }
+        return pendingCheck;
       };
       const collectChunkRecords = (chunk: NativeTileFlameChunk): PlacementRecord[] => chunk.instances.map(instance => {
         requireValue(instance.root instanceof TransformNode && instance.root.getClassName() === "TransformNode"
@@ -251,20 +302,19 @@ export async function createNativeFlamePresentation(scene: Scene, section: Nativ
         return buildPlacementRecord(instance.source, instance.root, null);
       });
       const removeTileChunk = (cellId: string) => {
+        pendingTileChecks.delete(cellId);
         chunkTokens.delete(cellId);
         const entries = chunkEntries.get(cellId);
         if (!entries) return;
         chunkEntries.delete(cellId);
         const entrySet = new Set(entries);
-        for (const entry of [...entries].reverse()) {
-          detachEntryObservers(entry);
-          entry.billboard?.dispose();
-        }
+        for (const entry of [...entries].reverse()) { detachEntryObservers(entry); entry.billboard?.dispose(); }
         materials?.removeBindings(entries.flatMap(entry => entry.bindings.map(binding => binding.mesh)));
         for (let index = records.length - 1; index >= 0; index -= 1) if (entrySet.has(records[index]!)) records.splice(index, 1);
       };
-      const addTileChunk = (chunk: NativeTileFlameChunk): Promise<void> | null => {
-        if (disposed || chunk.instances.length === 0 || chunkEntries.has(chunk.cellId)) return null;
+      const bindVerifiedChunk = (chunk: NativeTileFlameChunk): Promise<void> | null => {
+        if (disposed || chunk.instances.length === 0 || chunkEntries.has(chunk.cellId)
+          || chunk.instances.some(instance => instance.root.isDisposed())) return null;
         const entries = collectChunkRecords(chunk);
         records.push(...entries);
         chunkEntries.set(chunk.cellId, entries);
@@ -279,24 +329,22 @@ export async function createNativeFlamePresentation(scene: Scene, section: Nativ
           activateEntries(accepted, null, true);
         };
         if (pending === null) { commitChunk(); return null; }
-        return pending.then(() => { commitChunk(); }, error => { if (!disposed && chunkTokens.get(chunk.cellId) === chunkToken) fail(error); });
+        return pending.then(() => { commitChunk(); }, error => { if (!disposed) fail(error); });
       };
-      const startupChunks = tileFlames.residentChunks();
-      const startupAccepted: PlacementRecord[] = [];
-      for (const chunk of startupChunks) {
-        if (chunk.instances.length === 0) continue;
-        const entries = collectChunkRecords(chunk);
-        records.push(...entries);
-        chunkEntries.set(chunk.cellId, entries);
-        startupAccepted.push(...entries.filter(entry => entry.status === "pending"));
-      }
-      materials = await createNativeFlameMaterials(scene, plan, startupAccepted.flatMap(entry => entry.bindings), lifetime.signal);
-      alive();
-      requireValue(materials.inspect().errors.length === 0, "material ownership changed during preparation; original assignments retained.");
-      const residentNowCellIds = new Set(tileFlames.residentChunks().map(chunk => chunk.cellId));
-      for (const cellId of [...chunkEntries.keys()]) if (!residentNowCellIds.has(cellId)) removeTileChunk(cellId);
-      const stillResidentAccepted = startupAccepted.filter(entry => records.includes(entry));
-      activateEntries(stillResidentAccepted, null, true);
+      const addTileChunk = (chunk: NativeTileFlameChunk): Promise<void> | null => {
+        if (disposed || chunk.instances.length === 0 || chunkEntries.has(chunk.cellId)
+          || pendingTileChecks.has(chunk.cellId) || rejectedTileIds.has(chunk.tileId)
+          || chunk.instances.some(instance => instance.root.isDisposed())) return null;
+        if (chunk.tileId === initialTileSource.tileId) return bindVerifiedChunk(chunk);
+        const checkToken = {};
+        pendingTileChecks.set(chunk.cellId, checkToken);
+        return verifyTileCompatible(chunk.tileId).then(compatible => {
+          if (disposed || pendingTileChecks.get(chunk.cellId) !== checkToken) return;
+          pendingTileChecks.delete(chunk.cellId);
+          if (!compatible) return;
+          return bindVerifiedChunk(chunk) ?? undefined;
+        });
+      };
       const stopChunkSubscription = tileFlames.subscribeChunkEvents({
         chunkLoaded: chunk => {
           try { void addTileChunk(chunk); }
@@ -305,12 +353,17 @@ export async function createNativeFlamePresentation(scene: Scene, section: Nativ
         chunkDisposed: removeTileChunk,
       });
       removers.push(stopChunkSubscription);
-      for (const chunk of tileFlames.residentChunks()) {
-        if (chunkEntries.has(chunk.cellId)) continue;
-        const pending = addTileChunk(chunk);
+      while (!disposed) {
+        const nextChunk = tileFlames.residentChunks().find(chunk =>
+          chunk.instances.length > 0 && !chunkEntries.has(chunk.cellId) && !pendingTileChecks.has(chunk.cellId) && !rejectedTileIds.has(chunk.tileId));
+        if (nextChunk === undefined) break;
+        const pending = addTileChunk(nextChunk);
         if (pending !== null) await wait(() => pending);
+        alive();
       }
-      alive(); status = "ready";
+      alive();
+      requireValue(materials.inspect().errors.length === 0, "material ownership changed during preparation; original assignments retained.");
+      status = "ready";
       return result;
     }
 
@@ -332,7 +385,8 @@ export async function createNativeFlamePresentation(scene: Scene, section: Nativ
     const geometry = asset.manifest.files.find(file => file.path === "model.glb");
     requireValue(asset.manifest.id === nativeFlameModelId && asset.manifest.source.object === nativeFlameSourceMesh && geometry?.sha256 === model.model.sha256 && geometry.bytes === model.model.bytes, "archive model differs from the loaded section.");
     const plan = await wait(() => prepareNativeFlameGraph(asset));
-    requireValue(plan.modelId === nativeFlameModelId && plan.sourceMesh === nativeFlameSourceMesh && plan.billboard, "prepared source identity or billboard contract differs."); graphSha256 = plan.graph.sha256;
+    requireValue(plan.modelId === nativeFlameModelId && plan.sourceMesh === nativeFlameSourceMesh && plan.billboard, "prepared source identity or billboard contract differs.");
+    graphSha256 = plan.graph.sha256; slotGraphSha256s = plan.slotGraphSha256s;
     validateTime = time => {
       selectNativeFlameFrame(time.textureSeconds, plan.animation);
       evaluateNativeFlameFade(time.fadeSeconds, plan.fade);

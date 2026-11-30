@@ -8,6 +8,10 @@ describe("sandbox world source gaps", () => {
     expect(footstepSourceGaps).toEqual([footstepNotifiesSourceGap, stepSoundsSourceGap, decoGrassSourceGap]);
     expect(sandboxWorldSourceGaps(true)).toEqual([...footstepSourceGaps, sectionFlamesSourceGap]);
     expect(sandboxWorldSourceGaps(false)).toEqual(footstepSourceGaps);
+    expect(sandboxWorldSourceGaps(false, "static-mesh-materials-resource-absent")).toEqual([
+      ...footstepSourceGaps,
+      { gap: "tile-flames-plan-gap", reason: "static-mesh-materials-resource-absent" },
+    ]);
   });
 
   it("describes a gap as its name followed by its reason", () => {
