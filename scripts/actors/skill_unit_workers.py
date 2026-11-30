@@ -5,7 +5,7 @@ from actors.skill_effect_conversion import SkillEffectConversionRun, convert_ski
 from native_store.interprocess_lock import hold_lane_in_use_part_until_process_end
 from reference_client_guard import require_reference_client
 
-DEFAULT_SKILL_WORKER_COUNT = 6
+DEFAULT_SKILL_WORKER_COUNT = 4
 MAXIMUM_SKILL_WORKER_COUNT = 8
 SkillUnitWorker = namedtuple('SkillUnitWorker', 'run preflight coordinator_identity')
 skill_unit_worker = None

@@ -70,8 +70,8 @@ class SkillUnitWorkerTests(unittest.TestCase):
             candidate_class_run(self.parallel_project), 10, preflight_that_passes, WORKER_COUNT, candidate_class_run, (self.parallel_project,))
         self.assertEqual((repeat_outcomes, repeat_summary['convertedRoots'], repeat_summary['alreadySealedRoots']), ([], 0, 3))
 
-    def test_a_skills_batch_without_workers_runs_six_and_one_worker_runs_serially(self):
-        self.assertEqual((skill_worker_count(SimpleNamespace(workers=None)), skill_worker_count(SimpleNamespace(workers=1))), (6, 1))
+    def test_a_skills_batch_without_workers_runs_four_and_one_worker_runs_serially(self):
+        self.assertEqual((skill_worker_count(SimpleNamespace(workers=None)), skill_worker_count(SimpleNamespace(workers=1))), (4, 1))
 
     def test_a_worker_inside_a_machine_window_stops_the_batch_before_the_catalog_is_written(self):
         with self.assertRaisesRegex(BatchPreflightRefusedError, 'inside the Sunday relay window'):
