@@ -5,7 +5,7 @@ How client files become `.l2asset` packages and catalog entries ([OUTPUT_CONTRAC
 ## Now
 
 - One small script per game system, sharing readers in `scripts/native_assets_lib/`. One character, skill or world section converts without running all extraction (CONV-01). Recipes select objects; readers are not copied per race or tile.
-- `scripts/native_assets.py`: `pnpm assets:convert`, `assets:batch <recipe>`, `assets:verify <archive>`. Recipes are JSON request arrays: `materials: ["0=Package.Group.Material"]` binds slots, an assembly takes up to 16 `parts`, `sourceBinding` pins a DAT hash and fields.
+- `scripts/native_assets.py`: `pnpm assets:convert`, `assets:verify <archive>`. `scripts/native_asset_recipe_batch.py <recipe>` converts a recipe and decodes each table it binds once; `pnpm assets:batch` still names the removed `native_assets.py batch` until the integration thread repoints it. Recipes are JSON request arrays: `materials: ["0=Package.Group.Material"]` binds slots, an assembly takes up to 16 `parts`, `sourceBinding` pins a DAT hash and fields.
 - `pnpm assets:pipeline` is optional. Exit 0 complete, 2 partial, 1 failure; none means native acceptance.
 - `assets:convert` and `assets:effects` default to `E:/lineage2-client`, where `scripts/reference_client_guard.py` reads only files the tree lock (`recipes/reference-client-tree.lock.json`) classes `equal`.
 - The pinned tools live in the main checkout's ignored `.assets/native-tools/` (`umodel`, `ue-explorer`, `dat-schema`, `open-l2encdec`), and lanes use them through absolute defaults. UModel build1590 is SHA-256 pinned (`13502e5a...364a0`). `--umodel` and `L2_UMODEL`, `L2_UELIB`, `L2_POWERSHELL`, `L2_SCHEMA_ROOT`, `L2_CRYPTO_SOURCE` move tools; pinned hashes still apply.

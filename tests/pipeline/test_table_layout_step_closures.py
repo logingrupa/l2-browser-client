@@ -40,7 +40,8 @@ EXPECTED_STALED_STEPS_BY_TABLE_LAYOUT = {
     'musicinfo': MUSIC_STEPS,
 }
 TABLE_DECODING_STEPS = {step for steps in EXPECTED_STALED_STEPS_BY_TABLE_LAYOUT.values() for step in steps} | {DATA_UI_DECODE_STEP}
-ROUTES_THAT_DECODE_BOUND_TABLES_BY_RUNTIME_NAME = ('native_assets_lib/recipe_bound_tables.py', 'native_migration.py', 'native_batch_adapters.py')
+ROUTES_THAT_DECODE_BOUND_TABLES_BY_RUNTIME_NAME = ('native_assets_lib/recipe_bound_tables.py', 'native_asset_recipe_batch.py', 'native_migration.py',
+                                                   'native_batch_adapters.py')
 
 
 def expected_staled_steps(table_name):

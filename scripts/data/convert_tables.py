@@ -29,7 +29,7 @@ from native_store.unit_ledger import (BATCH_MINIMUM_FREE_BYTES, UnitLedger, lock
                                       run_at_below_normal_priority)
 import reference_client_guard
 from reference_client_guard import require_reference_client
-from table_decode_step_names import DECODE_STEP, LANE_NAME, TABLES_CATALOG_CAPACITY, TABLES_CATALOG_SLICE
+from table_decode_step_identity import DECODE_STEP, LANE_NAME, TABLES_CATALOG_CAPACITY, TABLES_CATALOG_SLICE
 
 DECODE_TABLE_ALGORITHM_VERSION = 3
 PART_NAME = 'data'

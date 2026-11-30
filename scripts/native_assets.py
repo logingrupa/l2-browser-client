@@ -181,6 +181,11 @@ def bound_table_layouts(request, bound_tables_by_name):
             for name in names}
 
 
+def require_convertible_request(request):
+    if request.get('media') and request['kind'] != 'audio' or not request.get('media') and not request.get('parts') and not (request.get('package') and request.get('object')):
+        raise ValueError('Use --package and --object, or --kind audio --media')
+
+
 def converter_cache_key(request, bound_tables_by_name):
     request = request_without_unset_fields(request)
     return sha(json_bytes({'request': request, 'implementation': implementation_hash(), 'umodel': UMODEL_SHA256,
@@ -839,21 +844,17 @@ def apply_native_mesh_transform(document, dump):
 def main():
     parser = argparse.ArgumentParser(description=CONVERTER_DESCRIPTION)
     commands = parser.add_subparsers(dest='command', required=True)
-    for name in ('convert', 'batch'):
-        command = commands.add_parser(name)
-        command.add_argument('--client', default='E:/lineage2-client')
-        command.add_argument('--output', default='artifacts/native-assets')
-        command.add_argument('--umodel', default=str(UMODEL))
-        if name == 'convert':
-            command.add_argument('--kind', choices=('model', 'audio', 'texture'), required=True)
-            command.add_argument('--package')
-            command.add_argument('--object')
-            command.add_argument('--animation')
-            command.add_argument('--media', help='Relative native music/media path; audio only')
-            command.add_argument('--material', action='append', dest='materials', default=[], help='Explicit slot=Package.Group.Texture override, recorded in provenance')
-            command.add_argument('--with-event-audio', action='store_true', dest='withEventAudio', help='Export exact direct Sound references from native animation notifications')
-        else:
-            command.add_argument('recipe', type=Path, help='JSON array of conversion requests')
+    command = commands.add_parser('convert')
+    command.add_argument('--client', default='E:/lineage2-client')
+    command.add_argument('--output', default='artifacts/native-assets')
+    command.add_argument('--umodel', default=str(UMODEL))
+    command.add_argument('--kind', choices=('model', 'audio', 'texture'), required=True)
+    command.add_argument('--package')
+    command.add_argument('--object')
+    command.add_argument('--animation')
+    command.add_argument('--media', help='Relative native music/media path; audio only')
+    command.add_argument('--material', action='append', dest='materials', default=[], help='Explicit slot=Package.Group.Texture override, recorded in provenance')
+    command.add_argument('--with-event-audio', action='store_true', dest='withEventAudio', help='Export exact direct Sound references from native animation notifications')
     verify = commands.add_parser('verify')
     verify.add_argument('archive', type=Path)
     args = parser.parse_args()
@@ -863,11 +864,9 @@ def main():
             return
         require_reference_client(args.client)
         converter = Converter(args.client, args.output, args.umodel)
-        requests = json.loads(args.recipe.read_text(encoding='utf-8')) if args.command == 'batch' else [{key: getattr(args, key) for key in ('kind', 'package', 'object', 'animation', 'media', 'materials', 'withEventAudio')}]
-        for request in requests:
-            if request.get('media') and request['kind'] != 'audio' or not request.get('media') and not request.get('parts') and not (request.get('package') and request.get('object')):
-                raise ValueError('Use --package and --object, or --kind audio --media')
-            print(json.dumps(converter.convert(request), indent=2), flush=True)
+        request = {key: getattr(args, key) for key in ('kind', 'package', 'object', 'animation', 'media', 'materials', 'withEventAudio')}
+        require_convertible_request(request)
+        print(json.dumps(converter.convert(request), indent=2), flush=True)
     except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
         print(f'Conversion failed: {error}', file=sys.stderr)
         raise SystemExit(1)

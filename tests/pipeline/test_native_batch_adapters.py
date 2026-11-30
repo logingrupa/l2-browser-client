@@ -14,6 +14,8 @@ import native_batch_adapters as adapters
 import native_assets
 from native_environment import HEADER, build_products
 from native_assets_lib.gltf import json_bytes
+from native_catalog.table_layouts.all_table_layouts import ALL_TABLE_LAYOUTS
+from native_store.converter_source_closure import ScriptsSourceIndex
 from support.environment_source_files import FOG_SECTION_TEXT, WATER_VOLUME_SECTION_TEXT
 
 
@@ -203,7 +205,7 @@ class AdapterTests(unittest.TestCase):
             with self.subTest(path=name), self.assertRaises(ValueError): adapters.relative_name(name)
 
     def test_command_argv_for_all_adapters_is_fixed_and_offline(self):
-        scripts = {'assets': 'native_assets.py', 'migration': 'native_migration.py', 'environment': 'export-native-environment.py',
+        scripts = {'assets': 'native_asset_recipe_batch.py', 'migration': 'native_migration.py', 'environment': 'export-native-environment.py',
                    'sounds': 'export-native-sounds.py'}
         for filename in scripts.values(): write(self.root, 'scripts/' + filename, b'# fixture')
         write(self.root, 'recipes/request.json', [])
@@ -214,6 +216,8 @@ class AdapterTests(unittest.TestCase):
             self.assertEqual(argv[:3], [sys.executable, '-B', str(self.root / 'scripts' / scripts[adapter])])
             self.assertNotIn('--stage-runtime', argv); self.assertNotIn('--fleet-stage', argv)
             self.assertIn(str(self.output), argv)
+        self.assertEqual(adapters.command(self.job(), self.source, self.lock, self.output, self.root)[3:],
+                         [str(self.root / 'recipes/request.json'), '--client', str(self.source.absolute()), '--output', str(self.output.absolute())])
         migration = {'schemaVersion': 1, 'sourceManifest': 'recipes/lock.json', 'acceptance': 'recipes/acceptance.json',
                      'jobs': [{'id': 'one', 'adapter': 'assets', 'recipe': 'recipes/child.json'}]}
         write(self.root, 'recipes/request.json', migration)
@@ -327,6 +331,31 @@ class AdapterTests(unittest.TestCase):
                 pinned_files = [name for name in adapters.adapter_pins(adapter) if name.startswith('scripts/')]
                 self.assertTrue(pinned_files)
                 self.assertEqual([name for name in pinned_files if not (ROOT / name).is_file()], [])
+
+    def test_the_adapters_that_decode_recipe_bound_tables_pin_the_closure_of_every_table_layout(self):
+        index = ScriptsSourceIndex(ROOT / 'scripts')
+        route = (adapters.RECIPE_BOUND_TABLES_MODULE,)
+        closure = set(index.closure_relative_paths(route))
+        self.assertLessEqual({'native_catalog/tables.py', 'native_catalog/table_format_pins.py'}, closure)
+        for adapter in sorted(adapters.ADAPTERS):
+            with self.subTest(adapter=adapter):
+                pins = adapters.adapter_pins(adapter)
+                if adapter in adapters.ADAPTERS_THAT_DECODE_RECIPE_BOUND_TABLES:
+                    self.assertEqual(pins['fingerprint:recipe-bound-tables'], index.sources_sha256(route))
+                else:
+                    self.assertNotIn('fingerprint:recipe-bound-tables', pins)
+        self.assertIn('scripts/native_asset_recipe_batch.py', adapters.adapter_pins('assets'))
+        fingerprint_before = index.sources_sha256(route)
+        for table_name in ALL_TABLE_LAYOUTS:
+            with self.subTest(table=table_name):
+                pin_path = ROOT / 'scripts/native_catalog/table_layouts' / (table_name.replace('-', '_') + '_table_layout.py')
+                self.assertIn(index.relative_path(pin_path), closure)
+                original_sha256 = index.content_sha256(pin_path)
+                index.content_sha256_by_source_path[pin_path] = sha(b'an edited ' + table_name.encode() + b' layout pin')
+                try:
+                    self.assertNotEqual(index.sources_sha256(route), fingerprint_before)
+                finally:
+                    index.content_sha256_by_source_path[pin_path] = original_sha256
 
     def test_environment_pins_are_current_concrete_files(self):
         pins = adapters.adapter_pins('environment')

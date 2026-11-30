@@ -18,6 +18,7 @@ KNOWN_CLIENT_ENTRY_POINTS = {
     'scripts/audit_musveren_weights.py',
     'scripts/export-native-sounds.py',
     'scripts/native_actor_profiles.py',
+    'scripts/native_asset_recipe_batch.py',
     'scripts/native_assets.py',
     'scripts/native_catalog/cli.py',
     'scripts/native_effect_bundle.py',

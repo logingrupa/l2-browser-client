@@ -19,7 +19,7 @@ from native_store.lane_coverage_refresh import lane_coverage_refreshed_at_exit
 from native_store.interprocess_lock import LaneInUseError, lane_batch_lock
 from native_store.store_paths import REPOSITORY_ROOT, lane_store_root, lane_work_root
 from native_store.unit_ledger import UnitLedger
-from table_decode_step_names import DECODE_STEP, LANE_NAME, TABLES_CATALOG_CAPACITY, TABLES_CATALOG_SLICE
+from table_decode_step_identity import DECODE_STEP, LANE_NAME, TABLES_CATALOG_CAPACITY, TABLES_CATALOG_SLICE
 from table_name_index_sources import NAME_INDEX_SOURCES
 
 NAME_INDEX_ALGORITHM_VERSION = 1
