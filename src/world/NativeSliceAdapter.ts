@@ -15,6 +15,7 @@ type MoveLocalCommand = Extract<WorldCommand, { readonly type: "move-local" }>;
 type AttackCommand = Extract<WorldCommand, { readonly type: "attack" }>;
 type SpawnEvent = Extract<WorldEvent, { readonly type: "spawn" }>;
 export type SpawnCollisionOfEntity = (entity: WorldEntity) => SourceCollisionCylinder | null;
+export type ServedNpcNameOfId = (npcId: number) => string | null;
 
 interface NativeSliceLocomotion {
   readonly walkSupported: boolean;
@@ -23,6 +24,7 @@ interface NativeSliceLocomotion {
   readonly collision?: SourceCollisionCylinder;
   readonly moveTypes?: NativeSliceMoveTypes;
   readonly spawnCollision?: SpawnCollisionOfEntity;
+  readonly servedNpcName?: ServedNpcNameOfId;
   readonly skillHitTime?: SkillHitTimeOfCast;
 }
 
@@ -39,6 +41,7 @@ export interface NativeSliceMoveTypes {
 
 const sandboxActorSpacingMetres = 1.4;
 const spawnCollisionUnresolved: SpawnCollisionOfEntity = () => null;
+const servedNpcNameUnresolved: ServedNpcNameOfId = () => null;
 const localCollisionAbsentReason = "local-collision-cylinder-absent";
 const localMoveTypesAbsentReason = "local-move-types-absent";
 const velocityWithoutAccelerationRampRoutine = "APawn::calcVelocity 0x10639950";
@@ -105,6 +108,7 @@ export class NativeSliceAdapter implements GameWorldAdapter {
   private readonly localCollision: SourceCollisionCylinder | null;
   private readonly moveTypes: NativeSliceMoveTypes | null;
   private readonly spawnCollision: SpawnCollisionOfEntity;
+  private readonly servedNpcName: ServedNpcNameOfId;
   private readonly skillHitTime: SkillHitTimeOfCast;
   constructor(origin: WorldPosition, presentation: NativeSliceLocalPlayerPresentation, locomotion: NativeSliceLocomotion = { walkSupported: false }) {
     this.walkSupported = locomotion.walkSupported === true;
@@ -115,6 +119,7 @@ export class NativeSliceAdapter implements GameWorldAdapter {
     this.localCollision = collision;
     this.moveTypes = locomotion.moveTypes ?? null;
     this.spawnCollision = locomotion.spawnCollision ?? spawnCollisionUnresolved;
+    this.servedNpcName = locomotion.servedNpcName ?? servedNpcNameUnresolved;
     this.skillHitTime = locomotion.skillHitTime ?? skillHitTimeSourceAbsent;
     const speed = locomotion.speed ?? speedProfileAbsent;
     if (speed.isSourced && (![speed.walkMetresPerSecond, speed.runMetresPerSecond, speed.walkSourceUnitsPerSecond, speed.runSourceUnitsPerSecond,
@@ -309,7 +314,7 @@ export class NativeSliceAdapter implements GameWorldAdapter {
     if (!isLineageIdentifier(npcId)) return;
     const position = this.nextSandboxSpawnPosition(player);
     this.spawnedNpcCount += 1;
-    this.addSpawnedEntity(createSpawnedNpcEntity(npcId, this.spawnedNpcCount, position));
+    this.addSpawnedEntity(createSpawnedNpcEntity(npcId, this.spawnedNpcCount, position, this.servedNpcName(npcId)));
   }
   private spawnCharacter(player: WorldEntity, characterTemplateIndex: number): void {
     if (!isLineageIdentifier(characterTemplateIndex)) return;

@@ -62,14 +62,14 @@ describe("sandbox NPC presentation through the catalog index", () => {
     dom.document.body.append(labels);
     const registry = new EntityRegistry(scene, adapter, labels as unknown as HTMLElement, () => {}, {
       createVisual: sandboxNpcVisualFactory(fakeCatalogIndex, nativeFactory, appearanceOfNpc) });
-    const spawnNpc = (npcId: number, sequence: number) => emit({ type: "spawn", entity: createSpawnedNpcEntity(npcId, sequence, { x: sequence, y: 0, z: 0 }), collision: null });
+    const spawnNpc = (npcId: number, sequence: number) => emit({ type: "spawn", entity: createSpawnedNpcEntity(npcId, sequence, { x: sequence, y: 0, z: 0 }, null), collision: null });
     const labelOf = (entityId: string) => labels.querySelector(`[data-entity-id="${entityId}"]`) as FakeElement;
     return { registry, spawnNpc, labelOf };
   }
 
   it("gives an ID absent from the index a marker with no meshes and a diagnostic", () => {
     const nativeFactory = nativeFactoryDouble();
-    const visual = sandboxNpcVisualFactory(fakeCatalogIndex, nativeFactory, appearanceOfNpc)(scene, createSpawnedNpcEntity(12345, 1, { x: 0, y: 0, z: 0 }));
+    const visual = sandboxNpcVisualFactory(fakeCatalogIndex, nativeFactory, appearanceOfNpc)(scene, createSpawnedNpcEntity(12345, 1, { x: 0, y: 0, z: 0 }, null));
     expect(nativeFactory).not.toHaveBeenCalled();
     expect(visual.root.getChildMeshes()).toHaveLength(0);
     expect(visual.missingAssetDiagnostic).toBe("npc:12345 not in catalog");
@@ -81,7 +81,7 @@ describe("sandbox NPC presentation through the catalog index", () => {
 
   it("gives an ID the coverage report marks as a gap a marker with the gap reason", () => {
     const nativeFactory = nativeFactoryDouble();
-    const visual = sandboxNpcVisualFactory(fakeCatalogIndex, nativeFactory, appearanceOfNpc)(scene, createSpawnedNpcEntity(20001, 1, { x: 0, y: 0, z: 0 }));
+    const visual = sandboxNpcVisualFactory(fakeCatalogIndex, nativeFactory, appearanceOfNpc)(scene, createSpawnedNpcEntity(20001, 1, { x: 0, y: 0, z: 0 }, null));
     expect(nativeFactory).not.toHaveBeenCalled();
     expect(visual.root.getChildMeshes()).toHaveLength(0);
     expect(visual.missingAssetDiagnostic).toBe("npc:20001 gap: skeletal-licensee-unsupported:123/30");
@@ -144,14 +144,14 @@ describe("sandbox NPC presentation through the catalog index", () => {
   });
 
   it("marks a converted NPC whose model is not loaded in this sandbox instead of substituting a body", () => {
-    const visual = sandboxNpcVisualFactory(fakeCatalogIndex, nativeFactoryDouble(), appearanceOfNpc)(scene, createSpawnedNpcEntity(30001, 1, { x: 0, y: 0, z: 0 }));
+    const visual = sandboxNpcVisualFactory(fakeCatalogIndex, nativeFactoryDouble(), appearanceOfNpc)(scene, createSpawnedNpcEntity(30001, 1, { x: 0, y: 0, z: 0 }, null));
     expect(visual.missingAssetDiagnostic).toBe("npc:30001 converted but model unstaged:0 is not loaded in this sandbox");
     expect(visual.root.getChildMeshes()).toHaveLength(0);
     visual.dispose();
   });
 
   it("builds a marker whose ready promise is already settled, so a later spawn never re-blocks the startup barrier", async () => {
-    const marker = createMissingAssetMarkerVisual(scene, createSpawnedNpcEntity(7, 1, { x: 0, y: 0, z: 0 }), "npc:7 not in catalog");
+    const marker = createMissingAssetMarkerVisual(scene, createSpawnedNpcEntity(7, 1, { x: 0, y: 0, z: 0 }, null), "npc:7 not in catalog");
     const settlement = await Promise.race([marker.ready.then(() => "settled"), Promise.resolve().then(() => "pending")]);
     expect(settlement).toBe("settled");
     const { registry, spawnNpc } = registryWithSandboxFactory(nativeFactoryDouble());

@@ -35,6 +35,16 @@ describe("sandbox by-ID commands on NativeSliceAdapter", () => {
     adapter.dispose();
   });
 
+  it("names a spawned NPC by its served profile name and keeps the npc id label when the profile is unserved", () => {
+    const servedNpcName = (npcId: number) => npcId === 21622 ? "Greater Musveren" : null;
+    const adapter = new NativeSliceAdapter({ x: 0, y: 0, z: 0 }, servedCharacterZeroPresentation, { walkSupported: false, servedNpcName });
+    const receivedEvents = recordEvents(adapter);
+    adapter.dispatch({ type: "spawn-npc", npcId: 21622 });
+    adapter.dispatch({ type: "spawn-npc", npcId: 777 });
+    expect(spawnedEntities(receivedEvents).map(entity => entity.displayName)).toEqual(["Greater Musveren", "npc:777"]);
+    adapter.dispose();
+  });
+
   it("carries each spawned and initial pawn's collision cylinder from the local cylinder and the spawn collision resolver", () => {
     const localCylinder = { radius: 9, height: 23 }, npcCylinder = { radius: 8, height: 21 };
     const spawnCollision = (entity: WorldEntity) => entity.npcId === 12345 ? npcCylinder : null;

@@ -38,11 +38,11 @@ export function equipmentSlotForBodyPart(bodyPart: number): BodyPartEquipmentSlo
   return `${bodyPartEquipmentSlotPrefix}${bodyPart}`;
 }
 
-export function createSpawnedNpcEntity(npcId: number, spawnSequence: number, position: WorldPosition): WorldEntity {
+export function createSpawnedNpcEntity(npcId: number, spawnSequence: number, position: WorldPosition, servedName: string | null): WorldEntity {
   return Object.freeze({
     id: `npc-${npcId}-${spawnSequence}`,
     kind: "monster",
-    displayName: `npc:${npcId}`,
+    displayName: servedName ?? `npc:${npcId}`,
     npcId,
     position: Object.freeze({ x: position.x, y: position.y, z: position.z }),
     orientationRadians: 0,

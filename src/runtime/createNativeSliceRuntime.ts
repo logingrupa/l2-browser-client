@@ -169,6 +169,7 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
         collision: collisionCylinderOf(playerProfile),
         moveTypes: { walk: committedMovementRules.pawn.walkMoveType, run: committedMovementRules.pawn.runMoveType },
         spawnCollision: sandboxSpawnCollision({ catalogIndex, npcProfiles: catalog.npcProfiles, playerProfiles: playerChoices }),
+        servedNpcName: npcId => catalog.npcProfiles.get(`npc:${npcId}`)?.name ?? null,
         skillHitTime: skillCastTables.hitTimeOfCast });
     boundaryReleases.push(() => adapter.dispose());
     const movementLifetime = new AbortController();
