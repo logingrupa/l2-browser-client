@@ -43,7 +43,7 @@ function tileAudioStore(manifests: readonly Record<string, unknown>[]) {
     return { kind: "world-audio", manifest: `${folder}/manifest.json`, manifestSha256, manifestBytes: bytes.byteLength };
   });
   const tileBytes = jsonBytes(tile), tileSha256 = sha256Hex(tileBytes), tilePath = `/l2/tiles/${tileSha256}/tile.json`;
-  responses.set(tilePath, tileBytes).set("/l2/catalog.json", jsonBytes({ schemaVersion: 1, models: [], worldAudio: [{ id: "catalog-ambience" }],
+  responses.set(tilePath, tileBytes).set("/l2/catalog.json", jsonBytes({ schemaVersion: 1, models: [],
     tiles: [{ id: fixtureTileId, manifest: tilePath, manifestSha256: tileSha256, manifestBytes: tileBytes.byteLength }] }));
   vi.stubGlobal("fetch", vi.fn(async (url: string) => {
     const value = responses.get(url);
@@ -55,11 +55,11 @@ function tileAudioStore(manifests: readonly Record<string, unknown>[]) {
 afterEach(() => { vi.unstubAllGlobals(); });
 
 describe("selected tile world-audio records", () => {
-  it("returns null without a selected tile so the catalog slice stays the source", async () => {
+  it("reads the sandbox start tile 20_20 when the URL names no map, never the catalog world-audio slice", async () => {
     tileAudioStore([ambienceManifest()]);
-    expect(await readSelectedTileWorldAudioRecords({ search: "" }, signal())).toBeNull();
+    expect(await readSelectedTileWorldAudioRecords({ search: "" }, signal())).toEqual({ tileId: "20_20", records: [] });
     vi.stubGlobal("location", { search: "", protocol: "http:" });
-    expect(await readNativeWorldAudioRecords(signal())).toEqual({ tileId: null, records: [{ id: "catalog-ambience" }] });
+    expect(await readNativeWorldAudioRecords(signal())).toEqual({ tileId: "20_20", records: [] });
   });
 
   it("lists the tile manifest's world-audio resources as loader records", async () => {

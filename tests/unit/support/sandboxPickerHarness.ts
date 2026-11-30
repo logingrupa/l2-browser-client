@@ -5,6 +5,7 @@ import { DevSheet } from "../../../src/ui/devSheet/DevSheet";
 import type { DevGroup } from "../../../src/ui/devSheet/devSheetParts";
 import type { SandboxActionOutcome, SandboxPickerContext } from "../../../src/ui/devSheet/sandboxPickerHost";
 import { sandboxPickerSections, type SandboxPickerFactory } from "../../../src/ui/devSheet/sandboxPickerRegistry";
+import { sandboxStartTileId } from "../../../src/scene/world/selectedNativeTile";
 import type { NativeTableNameEntry, NativeTableNameIndexRead } from "../../../src/ui/nativeTables/readNativeTableNameIndex";
 import type { WorldCommand } from "../../../src/world/worldTypes";
 import { comboboxRowTexts, openCombobox, pickComboboxRow, selectComboboxRow, settleMicrotasks, typeIntoCombobox } from "./comboboxDriver";
@@ -39,7 +40,7 @@ export interface MountOptions {
   readonly nameIndexes?: Readonly<Record<string, NativeTableNameIndexRead>>;
   readonly readNameIndex?: (tableId: string) => Promise<NativeTableNameIndexRead>;
   readonly selectedEntityId?: string | null;
-  readonly currentTileId?: string | null;
+  readonly currentTileId?: string;
   readonly reloadOutcome?: SandboxActionOutcome;
   readonly windowOutcome?: Promise<SandboxActionOutcome>;
   readonly signal?: AbortSignal;
@@ -68,7 +69,7 @@ function fakePickerContext(options: MountOptions, fakeHost: FakeHost, nameIndexR
         ?? { status: "not-in-catalog", key: `table:${tableId.replace(/-/g, "_")}_names`, reason: "no tables record in the served catalog" };
     },
     selectedEntityId: () => options.selectedEntityId ?? null,
-    currentTileId: () => options.currentTileId ?? null,
+    currentTileId: () => options.currentTileId ?? sandboxStartTileId,
     prepareSkillEffects: (skillId, level) => { fakeHost.preparedSkills.push(`${skillId}:${level}`); },
     signal: options.signal ?? new AbortController().signal,
   };

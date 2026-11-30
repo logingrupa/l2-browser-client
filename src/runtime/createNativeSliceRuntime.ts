@@ -43,11 +43,9 @@ import { fetchServedNativeTable } from "../assets/native/fetchServedNativeTable"
 import { createServedSkillCastTables } from "../assets/native/servedSkillCastTables";
 import { servedSkillSoundRows, wireSkillCast } from "./skillCastWiring";
 import { localPlayerLastSliceOverrideFlagClear } from "../assets/native/skillAnimationSelection";
-import { selectedNativeTileIdentity } from "../scene/world/selectedNativeTile";
 import { buildNativeCatalogIndexOrUnavailable } from "./buildNativeCatalogIndexOrUnavailable";
 import { nativeWorldLocationTitles } from "./nativeWorldLocationTitles";
 import { wireWorldMovement } from "./worldMovementWiring";
-import { loadTileCollisionCells } from "./tileCollisionCells";
 import { provideFogReferencePawn } from "../scene/world/fogReferencePawn";
 import { provideCollisionCellContext } from "../scene/world/movement/collisionCellContext";
 import { createCollisionWorld } from "../scene/world/movement/core/collisionWorld";
@@ -64,7 +62,6 @@ import { sampleFootstepSurfaceContact } from "./footstepSurfaceContact";
 import { frameSecondsCap } from "./frameSecondsCap";
 
 const loadedSandboxNpcAppearanceByModel: ReadonlyMap<string, string> = new Map([["musveren:0", "native-musveren"]]);
-const defaultRouteCollisionTileId = "20_20";
 const localPlayerId = "local-player";
 
 export interface NativeSliceSettings {
@@ -179,10 +176,8 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
     boundaryReleases.push(() => adapter.dispose());
     const movementLifetime = new AbortController();
     boundaryReleases.push(() => movementLifetime.abort());
-    const sectionStreamsTileCollision = selectedNativeTileIdentity(window.location) !== null;
     const movement = wireWorldMovement({ adapter, initialSpawns: adapter.initialSpawnEvents(), camera, rules: committedMovementRules, localPlayerId, collisionWorld,
-      loadCollisionCells: !section ? () => Promise.reject(new Error("No native world section is loaded, so no tile collision is resident."))
-        : sectionStreamsTileCollision ? () => Promise.resolve(null) : (world, lifetime) => loadTileCollisionCells(world, defaultRouteCollisionTileId, lifetime),
+      loadCollisionCells: world.loadCollisionCells,
       loadedBounds: section ? { get minimum() { return section.minimum; }, get maximum() { return section.maximum; } } : null,
       localWalkAnimationFramesInMove: adapter.speedProfile.isSourced
         ? Math.round(adapter.speedProfile.runStartSeconds * committedMovementRules.pawn.runStartFramesPerSecond) : null,

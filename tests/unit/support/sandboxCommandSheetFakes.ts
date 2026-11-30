@@ -7,6 +7,7 @@ import { attachSandboxCommandSheet } from "../../../src/runtime/attachSandboxCom
 import { presentSkillCasts } from "../../../src/runtime/skillCastWiring";
 import { createSandboxRuntimeActions, type SandboxTileLocation } from "../../../src/runtime/sandboxRuntimeActions";
 import type { SpawnedActorSounds } from "../../../src/runtime/spawnedActorSoundWiring";
+import { sandboxStartTileId } from "../../../src/scene/world/selectedNativeTile";
 import type { NativeWindowLayer, NativeWindowOpenResult } from "../../../src/ui/nativeWindows/nativeWindowLayer";
 import type { WorldCommand, WorldEvent } from "../../../src/world/worldTypes";
 import { pickTypedComboboxRow, settleMicrotasks } from "./comboboxDriver";
@@ -78,7 +79,7 @@ export function attachSandboxSheetWithFakes(dom: MiniDom, options: SandboxSheetF
   const detachSheet = attachSandboxCommandSheet({ section, indexFailure, skillCastPresentations, actorSounds, pickerContext: {
     host, catalogIndex: index,
     readNameIndex: async tableId => ({ status: "not-in-catalog", key: `table:${tableId.replace(/-/g, "_")}_names`, reason: "no tables record in the served catalog" }),
-    selectedEntityId: () => selectedEntityId, currentTileId: () => null, prepareSkillEffects: () => undefined, signal: lifetime.signal,
+    selectedEntityId: () => selectedEntityId, currentTileId: () => sandboxStartTileId, prepareSkillEffects: () => undefined, signal: lifetime.signal,
   } });
   const release = () => { detachSheet(); skillCastPresentations.release(); };
   const panel = section.element as unknown as FakeElement;

@@ -10,10 +10,10 @@ import { FakeMediaElement, fakeMixerContext, flush } from "./fakeWebAudio";
 
 const root = resolve(__dirname, "../..");
 const catalogPath = resolve(root, "public/l2/catalog.json");
-const staged = existsSync(catalogPath) && Array.isArray(JSON.parse(readFileSync(catalogPath, "utf8")).worldAudio);
-/** Research oracle (native-sound-answers-20261107): PlayerStart10 music + ambience recomputation. */
-const oraclePath = resolve(root, "artifacts/native-parity/research/native-sound-answers-20261107/evidence/lead-ps10/ps10_music_ambient.json");
-const hasOracle = staged && existsSync(oraclePath);
+const sandboxStartTileStaged = existsSync(catalogPath)
+  && (JSON.parse(readFileSync(catalogPath, "utf8")) as { tiles?: { id: string }[] }).tiles?.some(tile => tile.id === "20_20") === true;
+const playerStart10MusicAmbienceOraclePath = resolve(root, "artifacts/native-parity/research/native-sound-answers-20261107/evidence/lead-ps10/ps10_music_ambient.json");
+const hasOracle = sandboxStartTileStaged && existsSync(playerStart10MusicAmbienceOraclePath);
 
 interface OracleObject {
   object: string; origin: NativeVector; inNativeRangeOfPlayerStart10: boolean; insideMV1: boolean;
@@ -24,12 +24,13 @@ afterEach(() => { vi.unstubAllGlobals(); });
 
 async function loadStaged() {
   vi.stubGlobal("fetch", vi.fn(async (url: string) => new Response(readFileSync(resolve(root, "public", url.slice(1))))));
+  vi.stubGlobal("location", { search: "" });
   const signal = new AbortController().signal;
   return loadNativeWorldAudio(await readNativeWorldAudioRecords(signal), signal);
 }
 
 describe.runIf(hasOracle)("20_20 world audio against the PlayerStart10 research oracle", () => {
-  const oracle = hasOracle ? JSON.parse(readFileSync(oraclePath, "utf8")) as {
+  const oracle = hasOracle ? JSON.parse(readFileSync(playerStart10MusicAmbienceOraclePath, "utf8")) as {
     music: { PlayerStart10: { location: NativeVector }; PlayerStart34: { location: NativeVector }; mv1WorldAABB: [NativeVector, NativeVector]; mv1Footprint: [number, number][] };
     ambientSummary: { inNativeRange: number; distinctSoundsInRange: number; inRangeByType: Record<string, number>; radiusMultiplier: number };
     ambientObjects: OracleObject[];
@@ -51,14 +52,13 @@ describe.runIf(hasOracle)("20_20 world audio against the PlayerStart10 research 
     const [x, y] = [music.PlayerStart10.location[0], music.PlayerStart10.location[1]];
     expect(musicVolumeContains(mv1, [x, y, -4674])).toBe(true);
     expect(musicVolumeContains(mv1, [x, y, -2676])).toBe(true);
-    expect(musicVolumeContains(mv1, [x, y, -2600])).toBe(false); // above Z max (not the Polys32 top -435)
+    expect(musicVolumeContains(mv1, [x, y, -2600]), "above the volume Z maximum, below the Polys32 top -435").toBe(false);
     expect(musicVolumeContains(mv1, [x, y, -4700])).toBe(false);
-    // Octagon footprint vertices lie on the boundary; 2 units outward is outside.
-    const centre = [(8898 + 14066) / 2, (93481 + 96601) / 2];
+    const footprintCentre = [(8898 + 14066) / 2, (93481 + 96601) / 2], outwardStepUnits = 2;
     for (const [vx, vy] of music.mv1Footprint) {
-      expect(musicVolumeContains(mv1, [vx, vy, -3675])).toBe(true);
-      const dx = vx - centre[0]!, dy = vy - centre[1]!, length = Math.hypot(dx, dy);
-      expect(musicVolumeContains(mv1, [vx + 2 * dx / length, vy + 2 * dy / length, -3675])).toBe(false);
+      expect(musicVolumeContains(mv1, [vx, vy, -3675]), "an octagon footprint vertex lies on the boundary").toBe(true);
+      const dx = vx - footprintCentre[0]!, dy = vy - footprintCentre[1]!, length = Math.hypot(dx, dy);
+      expect(musicVolumeContains(mv1, [vx + outwardStepUnits * dx / length, vy + outwardStepUnits * dy / length, -3675])).toBe(false);
     }
     for (const object of oracle!.ambientObjects) expect([object.object, musicVolumeContains(mv1, object.origin)]).toEqual([object.object, object.insideMV1]);
   });
@@ -116,7 +116,7 @@ describe.runIf(hasOracle)("20_20 world audio against the PlayerStart10 research 
     expect(ambience.inspection()).toMatchObject({ candidates: 98, gated: 39, inRange: 59, isDay: true });
     gestures.get("touchend")!({ type: "touchend", isTrusted: true } as Event);
     expect(context.resumes).toBe(1);
-    expect(elements.some(element => element.plays.some(src => src.startsWith("blob:audio/ogg")))).toBe(true); // started inside the gesture
+    expect(elements.some(element => element.plays.some(src => src.startsWith("blob:audio/ogg"))), "music started inside the gesture").toBe(true);
     for (let i = 0; i < 8; i++) await frame();
     const state = mixer.inspection();
     expect(state).toMatchObject({ state: "running", locked: false, nowPlaying: { owner: "music:slot-0" } });
@@ -127,8 +127,8 @@ describe.runIf(hasOracle)("20_20 world audio against the PlayerStart10 research 
     expect(nearby.voices.active).toBeLessThanOrEqual(16);
     expect(nearby.loops.some(loop => /wind/.test(loop.sound))).toBe(true);
     expect(state.buses.ambience.active).toBeLessThanOrEqual(16);
-    expect(nearby.sounds.loaded).toBeLessThan(world.ambience!.sounds.size); // lazy by proximity, never all 106
-    for (let i = 0; i < 16; i++) expect(mixer.play("cue", `actor-${i}`)).not.toBeNull(); // effects keep their full budget
+    expect(nearby.sounds.loaded, "ambient sounds load lazily by proximity, never all 106").toBeLessThan(world.ambience!.sounds.size);
+    for (let i = 0; i < 16; i++) expect(mixer.play("cue", `actor-${i}`), "effects keep their full voice budget").not.toBeNull();
     ambience.dispose(); music.dispose(); mixer.dispose();
   });
 });

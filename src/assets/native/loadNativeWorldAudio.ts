@@ -1,6 +1,5 @@
 import { fetchVerifiedNativeResource } from "./fetchVerifiedNativeResource";
 import { nativeFlameNativeToBrowser } from "../../scene/world/nativeFlameBillboards";
-import { readNativeCatalog } from "./readNativeCatalog";
 import { readSelectedTileWorldAudioRecords, tileWorldAudioRecordKind } from "./readSelectedTileWorldAudio";
 
 const hash = /^[a-f0-9]{64}$/;
@@ -143,12 +142,8 @@ function waveSoundFetcher(sounds: ReadonlyMap<string, NativeWorldAudioSound>, pr
   };
 }
 
-async function readCatalogWorldAudioRecords(signal: AbortSignal): Promise<NativeWorldAudioRecordSource> {
-  return { tileId: null, records: (await readNativeCatalog(signal)).worldAudio };
-}
-
-export async function readNativeWorldAudioRecords(signal: AbortSignal): Promise<NativeWorldAudioRecordSource> {
-  return await readSelectedTileWorldAudioRecords(globalThis.location, signal) ?? readCatalogWorldAudioRecords(signal);
+export function readNativeWorldAudioRecords(signal: AbortSignal): Promise<NativeWorldAudioRecordSource> {
+  return readSelectedTileWorldAudioRecords(globalThis.location, signal);
 }
 
 function parseAmbience(manifest: Record<string, unknown>, manifestSha256: string, prefix: string): NativeAmbience {
