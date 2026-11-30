@@ -1,113 +1,10 @@
 import { describe, expect, it } from "vitest";
-import type { NativeActorClock } from "../../src/assets/native/NativeActor";
-import { parseActorClipEvents, type ActorClipEvent } from "../../src/assets/native/actorClipEvents";
 import { attackVoiceGroupOfEntity } from "../../src/audio/attackVoiceGroup";
-import type { NativeCombatAudioBundle, NativeCombatRole, NativeCombatSoundSet } from "../../src/audio/loadNativeCombatAudio";
-import { nativeCombatConfigNumberName } from "../../src/audio/nativeCombatConfigNumbers";
-import { nativePawnSoundLedger } from "../../src/audio/nativePawnSounds";
 import { nativePlaySoundGain } from "../../src/audio/nativePlaySoundGain";
 import { attackHitBranch, sessionSeededAppRand } from "../../src/audio/spawnedActorCombatRoutes";
-import { createSpawnedActorCombatSounds, type SpawnedActorCombatActor } from "../../src/audio/spawnedActorCombatSounds";
-import type { WorldAudioVector, WorldAudioVoice, WorldAudioVoiceOptions } from "../../src/audio/WorldAudioMixer";
-import type { WorldEntity } from "../../src/world/worldTypes";
-
-const servedCharacterSoundConfig = new Map([[nativeCombatConfigNumberName("CharSound", "Random"), 50],
-  [nativeCombatConfigNumberName("CharSound", "Vol"), 250], [nativeCombatConfigNumberName("CharSound", "Radius"), 30]]);
-
-function soundSet(selection: string, table: string, field: string, objects: readonly string[], unadmittedCount = 0): NativeCombatSoundSet {
-  return { selection, table, field,
-    slots: objects.map((object, index) => ({ index, reference: object, object, status: "exact-identity" as const, sourcePointer: `/data/${field}/${index}`, key: `key:${object}` })),
-    unadmitted: Array.from({ length: unadmittedCount }, (_, offset) => ({ index: objects.length + offset, reference: "", status: "empty" })) };
-}
-
-function actorBundle(id: string, table: string, roles: Partial<Record<NativeCombatRole, NativeCombatSoundSet>>,
-  configNumbers: ReadonlyMap<string, number> = new Map(), numeric: Readonly<Record<string, number>> = {}): NativeCombatAudioBundle {
-  return { id, manifestSha256: "f".repeat(64), configNumbers, sounds: [],
-    selections: [{ id: `${id}-selection`, kind: "actor", label: id, table, rowOrdinal: 0, numeric, roles }] };
-}
-
-const fighterBundle = actorBundle("actor-sounds:character:0", "chargrp", {
-  attackItem: soundSet("fighter", "chargrp", "attack_sound", ["ItemSound.fist_1", "ItemSound.fist_2", "ItemSound.fist_3"]),
-  defense: soundSet("fighter", "chargrp", "defense_sound", ["ItemSound.armor_underwear_1"]),
-  damage: soundSet("fighter", "chargrp", "damage_sound", ["ChrSound.MHFighter_Dmg_1"]),
-}, servedCharacterSoundConfig);
-const fighterVoiceBundle = actorBundle("actor-sounds:character:0:attack-voice:0", "chargrp", {
-  attackVoice: soundSet("fighter-voice", "chargrp", "voice_snd_hand", ["ChrSound.MHFighter_Atk_1", "ChrSound.MHFighter_Atk_2"]),
-});
-const gremlinBundleId = "actor-sounds:npc:20001";
-const gremlinRoles = {
-  attackItem: soundSet("gremlin", "npcgrp", "attack_sound1", ["MonSound.gremlin_atk_1"]),
-  defense: soundSet("gremlin", "npcgrp", "defense_sound1", ["MonSound.Hit_Normal_3"]),
-  damage: soundSet("gremlin", "npcgrp", "damage_sound", ["MonSound.gremlin_dmg_1"]),
-};
-const gremlinRowNumbers = { soundRadius: 50, soundVolume: 250, soundRandom: 70 };
-const gremlinBundle = actorBundle(gremlinBundleId, "npcgrp", gremlinRoles, new Map(), gremlinRowNumbers);
-
-const baseEntity = (id: string, patch: Partial<WorldEntity>): WorldEntity => ({ id, kind: "remote-player", displayName: id, position: { x: 0, y: 0, z: 0 },
-  orientationRadians: 0, health: 100, maximumHealth: 100, animation: "idle", ...patch });
-
-const attackClip = "Atk01_Hand_MFighter";
-const notifyEvent = (type: string, object: string, timeSeconds: number, properties: Record<string, unknown> = {}) =>
-  ({ animationSet: "Fighter.MFighter_anim", clip: attackClip, normalizedTime: timeSeconds, timeSeconds, type, object, function: "None", sound: null,
-    properties, sourceFrames: 43, sourceRate: 30, timingBasis: "source-frames" });
-const fighterAttackEventsWithVoice = (voiceProperties: Record<string, unknown>) => parseActorClipEvents([
-  notifyEvent("AnimNotify_AttackShot", "Fighter.AnimNotify_AttackShot145", .42),
-  notifyEvent("AnimNotify_AttackVoice", "Fighter.AnimNotify_AttackVoice64", .31, voiceProperties),
-  notifyEvent("AnimNotify_AttackItem", "Fighter.AnimNotify_AttackItem118", .3666),
-]);
-const fighterAttackEvents = fighterAttackEventsWithVoice({ Random: 50, Volume: 250, Radius: 30 });
-
-interface CombatSceneOptions {
-  readonly draws?: number[];
-  readonly fighter?: Partial<WorldEntity>;
-  readonly target?: WorldEntity;
-  readonly npcAttacker?: boolean;
-  readonly targetBundle?: NativeCombatAudioBundle;
-  readonly clipEvents?: readonly ActorClipEvent[];
-  readonly locations?: ReadonlyMap<string, WorldAudioVector>;
-  readonly listener?: WorldAudioVector;
-}
-
-function combatScene(options: CombatSceneOptions = {}) {
-  const draws = [...options.draws ?? []];
-  const voices: { key: string; options: WorldAudioVoiceOptions }[] = [], stoppedOwners: string[] = [];
-  const mixer = {
-    contextTime: () => 0,
-    startVoice(key: string, voiceOptions: WorldAudioVoiceOptions): WorldAudioVoice {
-      voices.push({ key, options: voiceOptions });
-      return { id: voices.length, key, owner: voiceOptions.owner, bus: voiceOptions.bus, loop: false, durationSeconds: 2, startedAt: 0, active: () => true,
-        setGain() {}, setPosition() {}, stop() {} };
-    },
-    stopOwner(owner: string) { stoppedOwners.push(owner); },
-  };
-  const pawnSounds = nativePawnSoundLedger(mixer);
-  const pawnIdentity: Partial<WorldEntity> = options.npcAttacker ? { kind: "monster", npcId: 20001 } : { kind: "local-player", characterTemplateIndex: 0 };
-  const fighter = baseEntity("local-player", { ...pawnIdentity, animation: "attack", animationSequence: 1, ...options.fighter });
-  const target = options.target ?? baseEntity("npc-20001-1", { kind: "monster", npcId: 20001 });
-  const attackerBundle = options.npcAttacker ? gremlinBundle : fighterBundle;
-  const targetBundle = options.targetBundle ?? (target.npcId === undefined ? fighterBundle : gremlinBundle);
-  const bundles = new Map<string, Omit<SpawnedActorCombatActor, "entity">>([
-    [fighter.id, { sounds: { bundleId: attackerBundle.id, bundle: attackerBundle, reason: null },
-      attackVoice: { bundleId: fighterVoiceBundle.id, bundle: fighterVoiceBundle, reason: null } }],
-    [target.id, { sounds: { bundleId: targetBundle.id, bundle: targetBundle, reason: null }, attackVoice: null }],
-  ]);
-  const entities = new Map([[fighter.id, fighter], [target.id, target]]);
-  let clock: NativeActorClock | null = null;
-  const combat = createSpawnedActorCombatSounds({ mixer, pawnSounds, appRand: () => { const draw = draws.shift(); if (draw === undefined) throw new Error("appRand drawn more often than expected"); return draw; },
-    actor: entityId => { const entity = entities.get(entityId); return entity ? { entity, ...bundles.get(entityId)! } : null; },
-    clipEvents: () => options.clipEvents ?? fighterAttackEvents, clipClock: entityId => entityId === fighter.id ? clock : null,
-    location: entityId => options.locations?.get(entityId) ?? null, listener: () => options.listener ?? null });
-  const advanceTo = (elapsedSeconds: number) => {
-    clock = { clip: attackClip, mode: "once", elapsedSeconds, durationSeconds: 43 / 30, playing: true, completed: false };
-    combat.update();
-  };
-  const attack = (flags: number, soulshot = false) => {
-    combat.recordAttack({ type: "attack", attackerId: fighter.id, targetId: target.id, flags, soulshot });
-    advanceTo(0);
-  };
-  const records = () => combat.inspection().recent.map(record => [record.role, record.outcome, record.detail]);
-  return { combat, voices, stoppedOwners, pawnSounds, entities, fighter, target, advanceTo, attack, records, draws };
-}
+import { createSpawnedActorCombatSounds } from "../../src/audio/spawnedActorCombatSounds";
+import { actorBundle, attackClip, baseEntity, combatScene, fighterAttackEvents, fighterAttackEventsWithVoice, fighterBundle, gremlinBundleId, gremlinRoles, gremlinRowNumbers,
+  soundSet } from "./support/spawnedActorCombatScene";
 
 describe("player combat sounds on a supplied attack", () => {
   it("plays chargrp attackItem at AttackItem, attackVoice at AttackVoice and the npcgrp defense and gated damage at AttackShot, in notify time order", () => {
@@ -187,15 +84,15 @@ describe("player combat sounds on a supplied attack", () => {
     expect(rejected.voices.map(voice => voice.key)).toEqual(["key:ChrSound.MHFighter_Atk_1", "key:ItemSound.fist_1", "key:ItemSound.armor_underwear_1"]);
   });
 
-  it("names the verified getter and its numbers in each record and the npcgrp column binding gap on NPC numbers", () => {
+  it("names the verified getter and its numbers in each record and the verified npcgrp column binding on NPC numbers", () => {
     const scene = combatScene({ draws: [0, 0, 0, 0, 0, 0] });
     scene.attack(0);
     scene.advanceTo(.5);
     const details = Object.fromEntries(scene.combat.inspection().recent.map(record => [record.role, record.detail]));
     expect(details.attackVoice).toContain("AnimNotify_AttackVoice 0x106bd860 Fighter.AnimNotify_AttackVoice64 Volume +0x38, Radius +0x3c and Random +0x40 (verified-ca2)");
     expect(details.attackItem).toContain("GetAttackItemSound 0x1061ec50 (verified-ca2 :13, verified-ca1 Corrected :29) chargrp list at ALAudio.int [CharSound] Vol and Radius");
-    expect(details.defense).toContain("GetDefenseItemSound 0x1061f0a0 (verified-ca2) npcgrp list at +0xd0 vol and +0xcc radius in actor-sounds:npc:20001 "
-      + "(npcgrp-sound-radius-column-binding)");
+    expect(details.defense).toContain("GetDefenseItemSound 0x1061f0a0 (verified-ca2) npcgrp list at +0xd0 vol and +0xcc radius "
+      + "(column binding verified-ca3 :9-10) in actor-sounds:npc:20001");
     expect(Object.values(details).join(" ")).not.toContain("unverified");
   });
 
@@ -320,15 +217,6 @@ describe("player combat sounds on a supplied attack", () => {
       ["defense", "listed", "defense-armor-slot-undecoded:2369"], ["damage", "played", ""]]);
   });
 
-  it("lists an NPC attacker's AttackItem under its unverified getter branch and rejects its AttackVoice, with no draw and no voice", () => {
-    const scene = combatScene({ npcAttacker: true });
-    scene.attack(0x80);
-    scene.advanceTo(.45);
-    expect(scene.records()).toEqual([["attackVoice", "skipped", "attack-voice-npc-attacker-rejected"],
-      ["attackItem", "listed", "combat-role-route-unresolved:npcgrp/attackItem (npc-attack-item-branch-unverified)"],
-      ["miss", "listed", "attack-miss-sound-route-unverified"]]);
-    expect(scene.voices).toEqual([]);
-  });
 
   it("drops an attack record once the attacker starts another animation, so its notifies play nothing", () => {
     const scene = combatScene();
@@ -351,9 +239,9 @@ describe("player combat sounds on a supplied attack", () => {
     const scene = combatScene({ draws: [50, 1, 4, 0, 70, 0] });
     const gapNames = scene.combat.inspection().namedGaps.map(gap => gap.name);
     expect(gapNames).toEqual(["cursed-weapon-level-source", "riding-weapon-type", "soulshot-wire-argument-hop", "shield-defense-fallback",
-      "equipped-item-bundles-not-built", "npcgrp-sound-radius-column-binding", "npc-attack-item-branch-unverified", "skill-effect-shot-upstream-gates-unaudited",
-      "process-hit-wall-defense-not-ported", "attack-miss-sound-route-unverified"]);
-    for (const retiredGap of ["attack-notify-volume-route-unverified", "defense-item-sound-settings-unverified", "attack-voice-threshold-comparison-unverified"]) {
+      "equipped-item-bundles-not-built", "skill-effect-shot-upstream-gates-unaudited", "process-hit-wall-defense-not-ported", "attack-miss-sound-route-unverified"]);
+    for (const retiredGap of ["attack-notify-volume-route-unverified", "defense-item-sound-settings-unverified", "attack-voice-threshold-comparison-unverified",
+      "npc-attack-item-branch-unverified", "npcgrp-sound-radius-column-binding"]) {
       expect(gapNames).not.toContain(retiredGap);
     }
     scene.attack(0);

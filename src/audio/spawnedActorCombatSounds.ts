@@ -9,7 +9,7 @@ import type { NativePawnSoundLedger } from "./nativePawnSounds";
 import { distanceUnitsBetween, nativePlaySoundGain } from "./nativePlaySoundGain";
 import {
   appRandPercentRange, attackHitBranch, attackItemSoundSettings, attackVoiceSoundSettings, combatRandomSource, damageSoundSettings, defenseSoundSettings,
-  isNpcPawn, npcAttackItemBranchGap, percentGatePasses, playSoundVolumeArgument, roleSoundSet, spawnedActorCombatNamedGaps,
+  isNoneSoundName, isNpcPawn, npcAttackItemNoneNameReason, percentGatePasses, playSoundVolumeArgument, roleSoundSet, spawnedActorCombatNamedGaps,
   type CombatNamedGap, type CombatPlaySoundSettings, type CombatSettingsRead,
 } from "./spawnedActorCombatRoutes";
 import type { WorldAudioMixer, WorldAudioVector } from "./WorldAudioMixer";
@@ -122,12 +122,18 @@ export function createSpawnedActorCombatSounds(options: SpawnedActorCombatSounds
   };
 
   const playSlot = (attempt: CombatSoundAttempt, role: CombatSoundRole, pawnId: string, soundSet: NativeCombatSoundSet,
-    settings: CombatPlaySoundSettings, skipWhilePlaying: boolean) => {
+    settings: CombatPlaySoundSettings, skipWhilePlaying: boolean, noneNameReason: string | null = null) => {
     const count = soundSet.slots.length + soundSet.unadmitted.length;
     if (count === 0) { remember(attempt, { role, pawnId, outcome: "listed", detail: `${soundSet.table}.${soundSet.field} is empty` }); return; }
     const index = appRand() % count, slot = soundSet.slots.find(candidate => candidate.index === index);
     const where = `${soundSet.table}.${soundSet.field}[${index + 1}/${count}]`;
-    if (!slot) { remember(attempt, { role, pawnId, outcome: "listed", detail: `${where} is an unadmitted original slot` }); return; }
+    if (!slot) {
+      const unadmitted = soundSet.unadmitted.find(entry => entry.index === index);
+      if (noneNameReason !== null && unadmitted && isNoneSoundName(unadmitted.reference)) {
+        remember(attempt, { role, pawnId, outcome: "skipped", detail: `${noneNameReason}: ${where} names no sound, so the getter returns null` }); return;
+      }
+      remember(attempt, { role, pawnId, outcome: "listed", detail: `${where} is an unadmitted original slot` }); return;
+    }
     if (skipWhilePlaying && pawnSounds.playing(pawnId, slot.object)) {
       remember(attempt, { role, pawnId, outcome: "skipped", detail: `${where} IsPlaying: ${slot.object} still playing on ${pawnId}`, object: slot.object }); return;
     }
@@ -152,8 +158,6 @@ export function createSpawnedActorCombatSounds(options: SpawnedActorCombatSounds
 
   const attackItemSound = (attempt: CombatSoundAttempt, attacker: SpawnedActorCombatActor) => {
     const pawnId = attacker.entity.id;
-    if (isNpcPawn(attacker.entity)) { remember(attempt, { role: "attackItem", pawnId, outcome: "listed",
-      detail: `combat-role-route-unresolved:npcgrp/attackItem (${npcAttackItemBranchGap})` }); return; }
     const handSlotItemIds = undecodedHandSlotItemIds(attacker.entity);
     if (handSlotItemIds.length > 0) {
       remember(attempt, { role: "attackItem", pawnId, outcome: "listed", detail: `attack-item-hand-slot-undecoded:${handSlotItemIds.join(",")}` }); return;
@@ -162,8 +166,8 @@ export function createSpawnedActorCombatSounds(options: SpawnedActorCombatSounds
     if ("reason" in bundle) { remember(attempt, { role: "attackItem", pawnId, outcome: "listed", detail: bundle.reason }); return; }
     const soundSet = roleSoundSet(bundle, "attackItem");
     if ("reason" in soundSet) { remember(attempt, { role: "attackItem", pawnId, outcome: "listed", detail: soundSet.reason }); return; }
-    const settings = settingsOrList(attempt, "attackItem", pawnId, attackItemSoundSettings(bundle));
-    if (settings) playSlot(attempt, "attackItem", pawnId, soundSet, settings, true);
+    const settings = settingsOrList(attempt, "attackItem", pawnId, attackItemSoundSettings(attacker.entity, bundle));
+    if (settings) playSlot(attempt, "attackItem", pawnId, soundSet, settings, true, isNpcPawn(attacker.entity) ? npcAttackItemNoneNameReason(soundSet) : null);
   };
 
   const attackVoiceSound = (attempt: CombatSoundAttempt, attacker: SpawnedActorCombatActor, notify: AttackNotify) => {
