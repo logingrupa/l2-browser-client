@@ -193,7 +193,7 @@ def _extract_bundle(client, recipe, output, save):
     tables = {'npcname': decode_table(client, 'npcname', source_filename=recipe['nameTable']),
         'npcgrp': decode_table(client, 'npcgrp')}
     packages = SourcePackages(client)
-    defaults = DefaultReader(client, packages, output / '.work', save)
+    defaults = DefaultReader(client, packages, output / '.work', save, None)
     profiles, selections, mesh_sources, excluded_profiles = [], [], [], []
     for selection in recipe['profiles']:
         rows = select_exact_npc_rows_without_mesh_substitution(tables['npcname'], tables['npcgrp'], selection)

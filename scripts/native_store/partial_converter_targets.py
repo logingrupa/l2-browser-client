@@ -5,10 +5,10 @@ import shutil
 import time
 from typing import NamedTuple
 
+from native_assets import CORRUPT_CONVERTER_TARGET_MESSAGE_PREFIX
 from native_store.lane_sharing_candidates import CONVERTER_INDEX_FOLDER_NAME, lane_converter_folders
 from native_store.store_paths import SHA256_PATTERN, require_lane_write_outside_real_lane_stores
 
-PARTIAL_CONVERTER_TARGET_MESSAGE_PREFIX = 'Existing content-addressed output is corrupt: '
 INDEX_RECORD_SUFFIX = '.json'
 
 
@@ -17,7 +17,7 @@ class PartialConverterTargetError(OSError):
 
 
 def raise_when_the_converter_target_is_partial(conversion_error):
-    if str(conversion_error).startswith(PARTIAL_CONVERTER_TARGET_MESSAGE_PREFIX):
+    if str(conversion_error).startswith(CORRUPT_CONVERTER_TARGET_MESSAGE_PREFIX):
         raise PartialConverterTargetError(f'{conversion_error}; a stopped conversion left it partial, so this unit stays unsealed; list and '
                                           'remove partial targets with python -B scripts/native_store/find_partial_converter_targets.py '
                                           '--lane <lane> --remove') from conversion_error
