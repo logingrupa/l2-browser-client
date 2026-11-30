@@ -242,6 +242,7 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
     const effects = await createNativeSliceEffects({ scene, registry, catalogIndex, effectComponentRecords: servedCatalog.effectComponents,
       casterRightHandBone: handAnchor.binding ? { entityId: localPlayerId, boneName: handAnchor.binding.boneName } : null,
       pawnCylinder: entityId => movement.sourceCylinder(entityId),
+      pawnMeshIdentity: entityId => entityId === localPlayerId ? handAnchor.sourceClass : null,
       specialAttackClip: specialAttackPreview.clip, signal, validateLifetime, addRelease });
     const { effectComponents, initEffect, skillCast } = effects;
     const skillCasts = wireSkillCast({ adapter, casterId: localPlayerId, casterPackage: fighter, tables: skillCastTables, clips: clipPreview,

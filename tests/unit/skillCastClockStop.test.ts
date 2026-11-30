@@ -3,9 +3,10 @@ import {
   skillCastClockStep, skillCastClockStopReached, skillCastClockStopRefusal, type PlayedSkillCast, type SkillCastClockStop,
 } from "../../src/animation/skillCastClockStop";
 import type { SkillCastStageTransition } from "../../src/animation/skillCastStageRunner";
+import { servedPowerStrikeMagicType } from "./support/servedSpecialAttackClipFixture";
 
 const frameStepSeconds = .1;
-const initTransition: SkillCastStageTransition = { kind: "init", atSeconds: 0, shotTimeSeconds: 1.08 };
+const initTransition: SkillCastStageTransition = { kind: "init", atSeconds: 0, shotTimeSeconds: 1.08, magicType: servedPowerStrikeMagicType };
 const shotTransition: SkillCastStageTransition = { kind: "shot", atSeconds: 1.08, clipSeconds: .9, notifyClipSeconds: .9, pending: 2 };
 
 function playedCast(cast: number, castSeconds: number, transitions: readonly SkillCastStageTransition[] = [initTransition],

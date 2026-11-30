@@ -25,6 +25,7 @@ export interface NativeSliceEffectInputs {
   effectComponentRecords: readonly unknown[];
   casterRightHandBone: CasterRightHandBoneBinding | null;
   pawnCylinder: (entityId: string) => MovementSourceCylinder | null;
+  pawnMeshIdentity: (entityId: string) => string | null;
   specialAttackClip: string | null;
   signal: AbortSignal;
   validateLifetime: () => void;
@@ -48,11 +49,10 @@ export function registryRightHandBone(registry: Pick<EntityRegistry, "attachment
 const localPlayerAlive = (registry: EntityRegistry) => () => (registry.localPlayer?.health ?? 0) > 0;
 
 function createRegistrySkillCastPresentation(inputs: NativeSliceEffectInputs): Pick<NativeSliceEffects, "skillCast" | "skillCastFailure"> {
-  const { scene, registry, catalogIndex, signal, casterRightHandBone, pawnCylinder } = inputs;
+  const { scene, registry, catalogIndex, signal, casterRightHandBone, pawnCylinder, pawnMeshIdentity } = inputs;
   try {
     const skillCast = createSkillCastPresentation({ scene, catalogIndex, castSkillIndex: buildCastSkillIndex(inputs.effectComponentRecords), signal,
-      anchors: entityId => { const pivot = registry.actorPivot(entityId); return pivot?.isValid() ? pivot.root : null; },
-      dispatch: { pawnCylinder, rightHandBone: registryRightHandBone(registry, casterRightHandBone) } });
+      dispatch: { pawnCylinder, pawnMeshIdentity, rightHandBone: registryRightHandBone(registry, casterRightHandBone) } });
     inputs.addRelease(() => skillCast.dispose());
     return { skillCast, skillCastFailure: null };
   } catch (error) {

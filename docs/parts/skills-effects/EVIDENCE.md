@@ -132,20 +132,23 @@ Effect playback runs on the simulator and the UE2 material library; the closed-f
 
 POL-04 behaviour changes, each pinned in `tests/unit/ribbonEmitter.test.ts`: float32 sample timer, FDist and curve arithmetic (golden trace regenerated in wave 12: same 334 rows, 192 values moved 1 ulp); a respawn empties the points; a reset keeps them and the lowered NumPoints; an active head particle moves to the owner location every update (wave 13); a start offset from a P past the float range stays finite while the end offset becomes infinity (wave 13; trace unchanged); a synced kill with one point never decays ((MaxLifetime - Time) / 0); CntrPoints 0 removes point 2; NumPoints below 0 throws `RibbonEmitterError` where the client asserts; no ScaleRatio guard. Point 0 gets the sample Width as a stand-in (the client never writes it). The second sampling rewrite adds `bDecaying` (addresses in the rows). Nothing else moved: the golden trace passes unchanged and an uncommitted old-against-new harness matched 122,523 steps of 800 random records.
 
-## Skill cast presentation (plan 02-84, 2026-11-11)
+## Skill cast presentation (plan 02-84; stage-bound LocateEffect 2026-11-30)
 
-- `src/effects/skillCastPresentation.ts` `createSkillCastPresentation({ scene, catalogIndex, castSkillIndex, anchors, signal })`: `present(skill-cast event)` answers a key that is not converted with its catalog reason; for a converted key it loads the bundle (`loadCastSkillEffectBundle`), starts one emitter actor playback per recorded placement and returns emitter actor count, placements, not-drawn components with reasons, feature gaps and the index named gaps. One presentation per caster; a new cast disposes the previous one; `advance` runs on the caller's frame clock.
-- Placements come only from `SkillAction_LocateEffect` stage rows (`skillEffectPlacements.ts`): `bSpawnOnTarget` true is the target anchor, otherwise the caster anchor; AttachOn, offset and the other stage fields are listed as `unappliedFields`. The served manifests hold 78 such rows for 78 of 80 actors (43 caster, 35 target); 3:1 records none, so its components read `skill-effect-placement-unresolved` here and its reviewed init and shot previews stay its route. Other not-drawn reasons: `emitter-class-unported:<class>`, `skill-effect-anchor-unavailable:<side>`.
-- `nativeCatalogIndex.ts` converted lookups carry `namedGaps` from coverage rows with converted true and a non-pass status (the 522 `emitter-class-unported:Engine.BeamEmitter` keys); `describeNativeCatalogLookup` names them.
-- Natives: the playback hook `applyNative` delegates to `applyEmitterNative`. No served manifest records an emitter native call (stage rows keep flags such as `bSizeScale` without an argument), so the presentation applies none.
-- Checks: `tests/unit/skillCastPresentation.test.ts`, `emitterActorPlayback.test.ts`, `nativeCatalogIndex.test.ts`.
+- `present` loads the bundle, prepares one playback per drawn actor and hands the placements to `startSkillDispatchEffectCast`, which spawns each actor at its stage (init or shot); nothing spawns at `present`. It returns placements, not-drawn components, static feature gaps and the index named gaps.
+- `skillEffectPlacements.ts` decodes `SkillAction_LocateEffect` rows with guard clauses: CastingActions is init, ShotActions is shot, other stages read `skill-effect-locate-stage-unported:<stage>`; AttachOn 0-7, offset, bRelativeToCylinder (default true), bSizeScale, bSpawnOnTarget, bOnMultiTarget. Fields not applied stay in `unappliedFields`.
+- `locateEffectSpawns.ts` (pc1 report.md:47, pc1b :38-39, pc2 :27): owner is the target when bSpawnOnTarget, else the caster; pitch zeroed; casting life ShotTime + 0.2 (- 0.46666667 for cast style 13) from the event schedule; both stages join the effect actor references.
+- `locateEffectWorldOffset` (pc1 q10): (radius x X, Y, Z x (skeletal ? Origin.Z x DrawScale : CollisionHeight)) rotated by (0, yaw, roll), skipped for a zero offset. Origin.Z is verified only for `Magic.MMagic_m000_f` (dz -25.3).
+- A null primitive texture key loads as not drawn, `effect-primitive-texture-unresolved:<status>` (exact status plus null still throws). Atlas frames use the simulator cell range, so SubdivisionStart above End no longer throws.
+- Ice Bolt 1184:1 (served manifest e6ccf433): ca on the caster at init, life f32(2.84660983 + 0.2); ta on the event target at the shot; ta MeshEmitter3/6 are not drawn (IceTexture unresolved).
+- Named gaps: `locate-effect-` `casting-effect-scale-unresolved`, `size-scale-radius-unresolved`, `trail-follow-unverified`, `shot-pending-gate-unverified`, `origin-z-unresolved:<mesh>`, `attach-unported:<method>`; `skill-effect-shot-associated-targets-unported`.
+- Checks: unit `skillCastPresentation`, `iceBoltLocateEffects`, `skillEffectPlacements`, `skillEffectActorPoses`, `loadEffectComponent`; browser `sandbox-ice-bolt-effects.spec.ts` (not yet run).
 
 ## Open
 
 - Loads: 25 actors lane keys pass on the simulator loader (02-79); the others wait for the union sweeps (03-03).
 - Ribbons draw once staging binds a RibbonEmitter texture; Beam and VertMesh wait for Phase 5, and VertMesh meshes need a Converter adapter.
 - Emitter natives need a converted source of native calls with their arguments; the weapon trail needs its caller; the Power Strike previews do not call AdjustparticleLife yet.
-- The presentation places at the anchor pivot: AttachOn bones, offsets and stage timing (casting against shot) stay unapplied, and the skill sound (skillsoundgrp route) stays open.
+- LocateEffect: trail follow, CastingEffectScale and the size-scale radius wait for REA answers; bone attach modes, multi-target shots, and Origin.Z for any mesh but MMagic_m000_f (converter step 5) stay open.
 - Tile map emitters need the 02-64 world binding to merge class defaults into the tile-emitters.json records and call `playTileMapEmitters`.
 - Skeletal slot programs need the actor converter to write `nativeMaterialProgram`.
 - OT_Jitter cannot settle: native rolls come from the process CRT rand that every caller shares, and rand 0x7fff gives appFrand 1.0, so a roll lies in [0, Amplitude], not [0, Amplitude).
@@ -155,7 +158,6 @@ POL-04 behaviour changes, each pinned in `tests/unit/ribbonEmitter.test.ts`: flo
 - 6,361 rows keep `native-skill-dispatch-required` (skill 7035 level 1 among them); a further native trace unblocks them.
 - 40 class units are not published: 17 converter refusals (14 default-property syntax, 3 missing retained Emitters order), 20 unbound simulated components, 3 `no-exact-skillsound-row`; the reasons are in `class-outcome.json` of each unit.
 - The next-cell cross-fade, spin of oriented sprite axes and the owner-turned PTDU_Normal normal stay open under FX-01 (POL-04); the gap row counts above predate the sprite orientation port until the integration thread restages the actors lane.
-- The sandbox wiring of the presentation to the `skill-cast` event and its sheet note is integration work (plan 02-87).
 - The cast check still runs on the harness page; the dev store switch serves the actors lane as its restage union.
 - Restage: the lane catalog is restaged from the main checkout (docs/parts/npcs/EVIDENCE.md).
 

@@ -44,6 +44,8 @@ export interface MovementPose {
 export interface MovementSourceCylinder {
   readonly location: SourcePosition;
   readonly collisionRadiusUnits: number;
+  readonly collisionHeightUnits: number;
+  readonly yawUnits: number;
 }
 
 export type CollisionLoadStatus = "loading" | "resident" | "failed";
@@ -158,7 +160,8 @@ export function wireWorldMovement(options: WorldMovementOptions): WorldMovement 
     sourceCylinder(entityId) {
       const pawn = pawnOf(entityId);
       if (pawn === null) return null;
-      return { location: { x: pawn.location.x, y: pawn.location.y, z: pawn.location.z }, collisionRadiusUnits: pawn.collisionRadius };
+      return { location: { x: pawn.location.x, y: pawn.location.y, z: pawn.location.z }, collisionRadiusUnits: pawn.collisionRadius,
+        collisionHeightUnits: pawn.collisionHeight, yawUnits: pawn.heading };
     },
     skillCastTurn: entityId => ({ start: targetEntityId => presenter.startSkillCastTurn(entityId, targetEntityId), end: () => presenter.endSkillCastTurn(entityId) }),
     destinationAlongRay(origin, direction) {

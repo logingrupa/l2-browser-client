@@ -43,11 +43,6 @@ function labelDiagnosticOf(presentation: EntityPresentation): string | null {
   return diagnostics.length === 0 ? null : diagnostics.join("; ");
 }
 
-export interface EntityPivotView {
-  readonly root: TransformNode;
-  isValid(): boolean;
-}
-
 export class EntityRegistry {
   private readonly entities = new Map<string, EntityPresentation>();
   private readonly selectionRing: Mesh;
@@ -100,15 +95,6 @@ export class EntityRegistry {
 
   entity(entityId: string): WorldEntity | null {
     return this.isDisposed ? null : this.entities.get(entityId)?.entity ?? null;
-  }
-
-  actorPivot(entityId: string): EntityPivotView | null {
-    const owner = this.entities.get(entityId);
-    if (this.isDisposed || !owner || owner.visual.root.isDisposed()) return null;
-    const root = owner.visual.root;
-    const isValid = () => !this.isDisposed && this.entities.get(entityId) === owner &&
-      owner.visual.root === root && !root.isDisposed() && root.isEnabled();
-    return { root, isValid };
   }
 
   select(entityId: string | null): void {

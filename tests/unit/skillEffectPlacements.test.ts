@@ -1,0 +1,51 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { parseEffectManifest, type EffectManifest, type EffectStageRecord } from "../../src/effects/nativeEffectComponents";
+import { locateEffectPlacementInspection, recordedLocateEffectPlacements } from "../../src/effects/skillEffectPlacements";
+
+const servedIceBoltManifestSha256 = "e6ccf433fb6234b13ba3f365ed6425da8f8bfd5bc812aea7a3ceba4ee98a78cc";
+const servedIceBoltManifest = parseEffectManifest(JSON.parse(readFileSync(`public/l2/effects/${servedIceBoltManifestSha256}/manifest.json`, "utf8")));
+const castingActorObject = "lineageeffect.el_ice_bolt_ca", shotActorObject = "lineageeffect.el_ice_bolt_ta";
+
+function withCastingStage(edit: (stage: EffectStageRecord) => void): EffectManifest {
+  const manifest = structuredClone(servedIceBoltManifest);
+  edit(manifest.stages!.find(stage => stage.effectObject === castingActorObject)!);
+  return manifest;
+}
+
+describe("LocateEffect placement decode", () => {
+  it("decodes the served Ice Bolt CastingActions to an init Trail on the caster and ShotActions to a shot Trail on the target", () => {
+    const reads = recordedLocateEffectPlacements(servedIceBoltManifest);
+    expect(reads).toEqual([
+      { status: "placed", placement: { actorObject: castingActorObject, stage: "init", sourceStage: "CastingActions", side: "caster", attachMethod: "trail",
+        offset: { x: 0, y: 0, z: -1 }, relativeToCylinder: true, sizeScale: true, onMultiTarget: false, unappliedFields: ["AttachOn", "bSizeScale"] } },
+      { status: "placed", placement: { actorObject: shotActorObject, stage: "shot", sourceStage: "ShotActions", side: "target", attachMethod: "trail",
+        offset: { x: 0, y: 0, z: 0 }, relativeToCylinder: true, sizeScale: false, onMultiTarget: true, unappliedFields: ["AttachOn", "bOnMultiTarget"] } },
+    ]);
+    const [casting] = reads;
+    expect(casting?.status === "placed" && locateEffectPlacementInspection(casting.placement)).toEqual({ actorObject: castingActorObject, source: "locate-effect",
+      side: "caster", sourceStage: "CastingActions", unappliedFields: ["AttachOn", "bSizeScale"] });
+  });
+
+  it("keeps fields it does not apply listed and drops AttachOn None from the list", () => {
+    const manifest = withCastingStage(stage => { stage.effectiveProperties = { ...stage.effectiveProperties, AttachOn: 0, bUseCharacterRotation: true, SpawnDelay: .5 }; });
+    const [casting] = recordedLocateEffectPlacements(manifest);
+    expect(casting).toMatchObject({ status: "placed", placement: { attachMethod: "none", unappliedFields: ["SpawnDelay", "bSizeScale", "bUseCharacterRotation"] } });
+  });
+
+  it("names a LocateEffect stage other than CastingActions and ShotActions instead of placing it", () => {
+    const manifest = withCastingStage(stage => { stage.stage = "ChannelingActions"; });
+    expect(recordedLocateEffectPlacements(manifest)[0]).toEqual({ status: "unplaced", actorObject: castingActorObject, sourceStage: "ChannelingActions",
+      reason: "skill-effect-locate-stage-unported:ChannelingActions" });
+  });
+
+  it.each([
+    ["AttachOn 8", { AttachOn: 8 }, /AttachOn is malformed/],
+    ["a fractional AttachOn", { AttachOn: 1.5 }, /AttachOn is malformed/],
+    ["an offset without Z", { offset: { X: 0, Y: 0 } }, /offset is malformed/],
+    ["a string bSizeScale", { bSizeScale: "true" }, /bSizeScale is malformed/],
+  ])("refuses %s", (_label, patch, message) => {
+    const manifest = withCastingStage(stage => { stage.effectiveProperties = { ...stage.effectiveProperties, ...patch }; });
+    expect(() => recordedLocateEffectPlacements(manifest)).toThrow(message);
+  });
+});

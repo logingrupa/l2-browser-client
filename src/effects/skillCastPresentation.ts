@@ -1,12 +1,15 @@
-import type { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Scene } from "@babylonjs/core/scene";
 import type { SkillCastStageNotice } from "../animation/skillCastAnimationWiring";
 import { skillCatalogKey, type NativeCatalogIndex, type NativeCatalogLookup } from "../assets/native/nativeCatalogIndex";
 import { drawNativeSessionSeed } from "../assets/native/nativeSessionSeed";
 import type { WorldEvent } from "../world/worldTypes";
 import { lookupCastSkill, type CastSkillIndex } from "./castSkillIndex";
-import { createEffectResourceCache, loadCastSkillEffectBundle, simulatedEffectEmitterClasses, type EffectBundle, type EffectComponent } from "./nativeEffectComponents";
-import { loadEmitterActorPlayback, type EmitterActorPlayback } from "./particles/render/emitterActorPlayback";
+import {
+  createEffectResourceCache, effectPrimitiveTextureUnresolvedReason, loadCastSkillEffectBundle, simulatedEffectEmitterClasses, type EffectBundle, type EffectComponent,
+} from "./nativeEffectComponents";
+import { loadEmitterActorPlayback } from "./particles/render/emitterActorPlayback";
+import { parseEmitterRecord } from "./particles/sim/emitterRecords";
+import { listUnportedEmitterFeatures } from "./particles/sim/particleEmitter";
 import { createPreparedSkillEffectPlaybacks, type SkillEffectPlaybackPreparationFailure } from "./preparedSkillEffectPlaybacks";
 import { unspawnedSkillEffectActorLocation, type SkillDispatchEffectActor, type SkillEffectActorLocation } from "./skillDispatchEffectActor";
 import {
@@ -14,7 +17,9 @@ import {
   type SkillDispatchEffectSources,
 } from "./skillDispatchEffectCast";
 import { skillDispatchActorPlacements, skillDispatchPlacementInspection, type SkillDispatchActorPlacement } from "./skillDispatchPlacements";
-import { recordedSkillEffectPlacements, type SkillEffectPlacement } from "./skillEffectPlacements";
+import {
+  locateEffectPlacementInspection, recordedLocateEffectPlacements, type LocateEffectPlacement, type LocateEffectPlacementRead, type SkillEffectPlacement,
+} from "./skillEffectPlacements";
 
 export type SkillCastEvent = Extract<WorldEvent, { readonly type: "skill-cast" }>;
 
@@ -22,7 +27,6 @@ export interface SkillCastPresentationContext {
   readonly scene: Scene;
   readonly catalogIndex: NativeCatalogIndex;
   readonly castSkillIndex: CastSkillIndex;
-  readonly anchors: (entityId: string) => TransformNode | null;
   readonly dispatch: Omit<SkillDispatchEffectSources, "adopt">;
   readonly signal: AbortSignal;
 }
@@ -69,21 +73,22 @@ export interface SkillCastPresentation {
 interface CasterPresentation {
   readonly event: SkillCastEvent;
   readonly controller: AbortController;
-  readonly playbacks: EmitterActorPlayback[];
   readonly dispatch: SkillDispatchEffectCast;
   bundleManifestSha256: string | null;
 }
 
-export const skillEffectPlacementUnresolvedReason = "skill-effect-placement-unresolved";
-export const skillCastSupersededReason = "skill-cast-superseded";
+interface StagePlacements {
+  readonly dispatch: readonly SkillDispatchActorPlacement[];
+  readonly locateReads: readonly LocateEffectPlacementRead[];
+  readonly locate: readonly LocateEffectPlacement[];
+}
+
+const skillEffectPlacementUnresolvedReason = "skill-effect-placement-unresolved";
+const skillCastSupersededReason = "skill-cast-superseded";
 const dispatchActorEmittersUnportedReason = "skill-effect-dispatch-actor-emitters-unported";
 
 function unportedEmitterClassReason(emitterClass: string): string {
   return `emitter-class-unported:${emitterClass}`;
-}
-
-function anchorUnavailableReason(placement: SkillEffectPlacement): string {
-  return `skill-effect-anchor-unavailable:${placement.side}`;
 }
 
 function failureMessage(failure: unknown): string {
@@ -99,8 +104,49 @@ function drawableDispatchPlacements(bundle: EffectBundle): readonly SkillDispatc
     ? { status: "unplaced", actorObject: placed.actorObject, stage: placed.placement.stage, reason: dispatchActorEmittersUnportedReason } : placed);
 }
 
+function locateReadActorObject(read: LocateEffectPlacementRead): string {
+  return read.status === "placed" ? read.placement.actorObject : read.actorObject;
+}
+
+function stagePlacementsOf(bundle: EffectBundle): StagePlacements {
+  const locateReads = recordedLocateEffectPlacements(bundle.manifest);
+  return { dispatch: drawableDispatchPlacements(bundle), locateReads,
+    locate: locateReads.flatMap(read => read.status === "placed" && simulatedComponentsOf(bundle, read.placement.actorObject).length > 0 ? [read.placement] : []) };
+}
+
+function drawnActorObjectsOf(placements: StagePlacements): string[] {
+  return [...new Set([...placements.dispatch.flatMap(placed => placed.status === "placed" ? [placed.actorObject] : []),
+    ...placements.locate.map(placement => placement.actorObject)])];
+}
+
+function notDrawnOf(bundle: EffectBundle, placements: StagePlacements): SkillCastNotDrawn[] {
+  const notDrawn: SkillCastNotDrawn[] = [];
+  for (const actor of bundle.manifest.actors) {
+    const components = bundle.manifest.components.filter(component => component.actor === actor.object);
+    const locateReads = placements.locateReads.filter(read => locateReadActorObject(read) === actor.object);
+    const dispatchPlacements = placements.dispatch.filter(placed => placed.actorObject === actor.object);
+    if (locateReads.length === 0 && dispatchPlacements.length === 0) {
+      for (const component of components) notDrawn.push({ object: component.object, reason: skillEffectPlacementUnresolvedReason });
+      continue;
+    }
+    for (const read of locateReads) if (read.status === "unplaced") notDrawn.push({ object: actor.object, reason: read.reason });
+    for (const placed of dispatchPlacements) if (placed.status === "unplaced") notDrawn.push({ object: actor.object, reason: placed.reason });
+    for (const component of components) {
+      const reason = simulatedEffectEmitterClasses.has(component.class) ? effectPrimitiveTextureUnresolvedReason(component) : unportedEmitterClassReason(component.class);
+      if (reason !== null) notDrawn.push({ object: component.object, reason });
+    }
+  }
+  return notDrawn;
+}
+
+function featureGapsOf(bundle: EffectBundle, actorObjects: readonly string[]): string[] {
+  const components = actorObjects.flatMap(actorObject => simulatedComponentsOf(bundle, actorObject));
+  return [...new Set(components.flatMap(component => listUnportedEmitterFeatures(parseEmitterRecord(component))
+    .map(feature => `${component.object} ${feature.reason}`)))].sort();
+}
+
 export function createSkillCastPresentation(context: SkillCastPresentationContext): SkillCastPresentation {
-  const { scene, catalogIndex, castSkillIndex, anchors, signal } = context;
+  const { scene, catalogIndex, castSkillIndex, signal } = context;
   const presentationsByCaster = new Map<string, CasterPresentation>();
   const liveActors = new Set<SkillDispatchEffectActor>();
   const dispatchSources: SkillDispatchEffectSources = { ...context.dispatch, adopt: actor => { if (actor.alive) liveActors.add(actor); } };
@@ -118,7 +164,6 @@ export function createSkillCastPresentation(context: SkillCastPresentationContex
     presentationsByCaster.delete(casterId);
     presentation.dispatch.release(release);
     presentation.controller.abort();
-    for (const playback of presentation.playbacks.splice(0)) playback.dispose();
   };
 
   const dispose = () => {
@@ -135,47 +180,11 @@ export function createSkillCastPresentation(context: SkillCastPresentationContex
   signal.addEventListener("abort", dispose, { once: true });
   if (signal.aborted) dispose();
 
-  async function startPlacements(bundle: EffectBundle, event: SkillCastEvent, presentation: CasterPresentation,
-    placements: readonly SkillEffectPlacement[], dispatchPlacements: readonly SkillDispatchActorPlacement[], notDrawn: SkillCastNotDrawn[]) {
-    for (const actor of bundle.manifest.actors) {
-      const components = bundle.manifest.components.filter(component => component.actor === actor.object);
-      const actorPlacements = placements.filter(placement => placement.actorObject === actor.object);
-      const actorDispatch = dispatchPlacements.filter(placement => placement.actorObject === actor.object);
-      if (actorPlacements.length === 0 && actorDispatch.length === 0) {
-        for (const component of components) notDrawn.push({ object: component.object, reason: skillEffectPlacementUnresolvedReason });
-        continue;
-      }
-      for (const unplaced of actorDispatch) if (unplaced.status === "unplaced") notDrawn.push({ object: actor.object, reason: unplaced.reason });
-      const simulated = simulatedComponentsOf(bundle, actor.object);
-      for (const component of components) if (!simulated.includes(component)) notDrawn.push({ object: component.object, reason: unportedEmitterClassReason(component.class) });
-      if (simulated.length === 0) continue;
-      for (const placement of actorPlacements) {
-        const anchorEntityId = placement.side === "caster" ? event.casterId : event.targetId ?? null;
-        const anchor = anchorEntityId === null ? null : anchors(anchorEntityId);
-        if (!anchor) { notDrawn.push({ object: actor.object, reason: anchorUnavailableReason(placement) }); continue; }
-        let playback: EmitterActorPlayback;
-        try {
-          playback = await loadEmitterActorPlayback(scene, bundle,
-            { actorObject: actor.object, emitterObjects: simulated.map(component => component.object), sessionSeed: drawNativeSessionSeed() },
-            presentation.controller.signal);
-        } catch (failure) {
-          presentation.controller.signal.throwIfAborted();
-          notDrawn.push({ object: actor.object, reason: failureMessage(failure) });
-          continue;
-        }
-        if (presentation.controller.signal.aborted) { playback.dispose(); presentation.controller.signal.throwIfAborted(); }
-        presentation.playbacks.push(playback);
-        playback.root.parent = anchor;
-        playback.start();
-      }
-    }
-  }
-
-  const prepareDispatchPlaybacks = (key: string, bundle: EffectBundle): readonly SkillDispatchActorPlacement[] => {
+  const prepareStagePlaybacks = (key: string, bundle: EffectBundle): StagePlacements => {
     bundlePreloadFailures.delete(key);
-    const dispatchPlacements = drawableDispatchPlacements(bundle);
-    preparedPlaybacks.prepare(bundle, dispatchPlacements.flatMap(placed => placed.status === "placed" ? [placed.actorObject] : []));
-    return dispatchPlacements;
+    const placements = stagePlacementsOf(bundle);
+    preparedPlaybacks.prepare(bundle, drawnActorObjectsOf(placements));
+    return placements;
   };
 
   const replacePreloadedBundle = (bundle: EffectBundle) => {
@@ -186,11 +195,11 @@ export function createSkillCastPresentation(context: SkillCastPresentationContex
     preparedPlaybacks.releaseBundlePlaybacks(previous);
   };
 
-  const readyDispatch = (key: string, bundle: EffectBundle, presentation: CasterPresentation): readonly SkillDispatchActorPlacement[] => {
+  const readyStagePlacements = (key: string, bundle: EffectBundle, presentation: CasterPresentation): StagePlacements => {
     presentation.bundleManifestSha256 = bundle.manifestSha256;
-    const dispatchPlacements = prepareDispatchPlaybacks(key, bundle);
-    presentation.dispatch.placementsReady(dispatchPlacements, (actorObject, actorSignal) => preparedPlaybacks.take(bundle, actorObject, actorSignal));
-    return dispatchPlacements;
+    const placements = prepareStagePlaybacks(key, bundle);
+    presentation.dispatch.placementsReady(placements.dispatch, placements.locate, (actorObject, actorSignal) => preparedPlaybacks.take(bundle, actorObject, actorSignal));
+    return placements;
   };
 
   return {
@@ -206,7 +215,7 @@ export function createSkillCastPresentation(context: SkillCastPresentationContex
       void loadCastSkillEffectBundle(record, effectResources, preloadLifetime.signal).then(bundle => {
         if (disposed || latestPreloadKey !== key) return;
         replacePreloadedBundle(bundle);
-        prepareDispatchPlaybacks(key, bundle);
+        prepareStagePlaybacks(key, bundle);
       }, (failure: unknown) => { if (!disposed) bundlePreloadFailures.set(key, { key, failure: failureMessage(failure) }); });
     },
     async present(event) {
@@ -223,28 +232,26 @@ export function createSkillCastPresentation(context: SkillCastPresentationContex
       const dispatch = startSkillDispatchEffectCast({ cast: ++dispatchCasts, casterId: event.casterId, targetId: event.targetId ?? null,
         skill: `${event.skillId}:${event.level}` }, dispatchSources);
       latestDispatch = dispatch;
-      const presentation: CasterPresentation = { event, controller: new AbortController(), playbacks: [], dispatch, bundleManifestSha256: null };
+      const presentation: CasterPresentation = { event, controller: new AbortController(), dispatch, bundleManifestSha256: null };
       presentationsByCaster.set(event.casterId, presentation);
-      const notDrawn: SkillCastNotDrawn[] = [];
-      let placements: readonly SkillEffectPlacement[] = [], placedDispatchActors = 0;
+      let bundle: EffectBundle, stagePlacements: StagePlacements;
       try {
-        const bundle = await loadCastSkillEffectBundle(record, effectResources, presentation.controller.signal);
+        bundle = await loadCastSkillEffectBundle(record, effectResources, presentation.controller.signal);
         presentation.controller.signal.throwIfAborted();
-        const locatePlacements = recordedSkillEffectPlacements(bundle.manifest), dispatchPlacements = readyDispatch(key, bundle, presentation);
-        const placedDispatch = dispatchPlacements.flatMap(placed => placed.status === "placed" ? [placed] : []);
-        placedDispatchActors = placedDispatch.length;
-        placements = [...locatePlacements, ...placedDispatch.map(skillDispatchPlacementInspection)];
-        await startPlacements(bundle, event, presentation, locatePlacements, dispatchPlacements, notDrawn);
+        stagePlacements = readyStagePlacements(key, bundle, presentation);
       } catch (failure) {
         if (!presentation.controller.signal.aborted) {
           if (presentationsByCaster.get(event.casterId) === presentation) releaseCaster(event.casterId, "released");
           throw failure;
         }
-        return { ...answered, reason: skillCastSupersededReason, emitterActors: 0, placements, notDrawn, featureGaps: [], namedGaps: lookup.namedGaps };
+        return { ...answered, reason: skillCastSupersededReason, emitterActors: 0, placements: [], notDrawn: [], featureGaps: [], namedGaps: lookup.namedGaps };
       }
-      const featureGaps = [...new Set(presentation.playbacks.flatMap(playback => playback.inspect().featureGaps))].sort();
-      return { ...answered, reason: null, emitterActors: presentation.playbacks.length + placedDispatchActors, placements, notDrawn, featureGaps,
-        namedGaps: lookup.namedGaps };
+      const placedDispatch = stagePlacements.dispatch.flatMap(placed => placed.status === "placed" ? [placed] : []);
+      const placements: SkillEffectPlacement[] = [
+        ...stagePlacements.locateReads.flatMap(read => read.status === "placed" ? [locateEffectPlacementInspection(read.placement)] : []),
+        ...placedDispatch.map(skillDispatchPlacementInspection)];
+      return { ...answered, reason: null, emitterActors: placedDispatch.length + stagePlacements.locate.length, placements,
+        notDrawn: notDrawnOf(bundle, stagePlacements), featureGaps: featureGapsOf(bundle, drawnActorObjectsOf(stagePlacements)), namedGaps: lookup.namedGaps };
     },
     observeStage(notice) {
       if (disposed || "stagesUnavailable" in notice) return;
@@ -262,10 +269,7 @@ export function createSkillCastPresentation(context: SkillCastPresentationContex
       bundlePreloadFailures: [...bundlePreloadFailures.values()], lastCast: latestDispatch?.inspection() ?? null }),
     advance(elapsedSeconds) {
       if (disposed) return;
-      for (const presentation of presentationsByCaster.values()) {
-        for (const playback of presentation.playbacks) playback.advance(elapsedSeconds);
-        presentation.dispatch.update(elapsedSeconds);
-      }
+      for (const presentation of presentationsByCaster.values()) presentation.dispatch.update(elapsedSeconds);
       for (const actor of [...liveActors]) {
         actor.update(elapsedSeconds);
         if (!actor.alive) liveActors.delete(actor);

@@ -10,12 +10,12 @@ import type { WorldAudioVector, WorldAudioVoice, WorldAudioVoiceOptions } from "
 import type { WorldPosition } from "../../../src/world/sourceFrame";
 import type { WorldEvent } from "../../../src/world/worldTypes";
 import { powerStrikeRowJoin, servedPowerStrikeRowBundle, servedPowerStrikeRowEntityKey, skillSoundRowCatalogIndex } from "./servedPowerStrikeSkillSoundRowFixture";
-import { servedAttackShot167Record } from "./servedSpecialAttackClipFixture";
+import { servedAttackShot167Record, servedPowerStrikeMagicType } from "./servedSpecialAttackClipFixture";
 
 export const localPlayerId = "local-player";
 export const untargetedPowerStrikeCast: SkillCastEvent = { type: "skill-cast", casterId: localPlayerId, skillId: 3, level: 1, hitTimeMilliseconds: 1080 };
 export const powerStrikeCast: SkillCastEvent = { ...untargetedPowerStrikeCast, targetId: "native-musveren" };
-export const initTransition: SkillCastStageTransition = { kind: "init", atSeconds: 0, shotTimeSeconds: Math.fround(1.08) };
+export const initTransition: SkillCastStageTransition = { kind: "init", atSeconds: 0, shotTimeSeconds: Math.fround(1.08), magicType: servedPowerStrikeMagicType };
 export const shotTransition: Extract<SkillCastStageTransition, { kind: "shot" }> = { kind: "shot", atSeconds: 1.08,
   clipSeconds: servedAttackShot167Record.timeSeconds, notifyClipSeconds: servedAttackShot167Record.timeSeconds, pending: 2 };
 export const reviewedFighterMeshClass = "LineageWarrior.MFighter";

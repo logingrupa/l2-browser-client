@@ -40,11 +40,10 @@ type SkillAdjustLifeOutcome =
   | { readonly status: "not-applicable" }
   | { readonly status: "pending-emitter" };
 
-interface SkillAdjustLifeRequest {
-  readonly gate: SkillAdjustLifeGate | null;
-  readonly inputs: Omit<SkillAdjustLifeInputs, "emitterNonNull">;
-  readonly lifeSeconds: number;
-}
+type SkillAdjustLifeRequest =
+  | { readonly rule: "dispatch-adjust-life-gate"; readonly gate: SkillAdjustLifeGate | null; readonly inputs: Omit<SkillAdjustLifeInputs, "emitterNonNull">;
+    readonly lifeSeconds: number }
+  | { readonly rule: "locate-effect-casting-life"; readonly lifeSeconds: number };
 
 interface SkillEffectActorParticles {
   readonly peakLiveParticles: number;
@@ -121,8 +120,10 @@ export function evaluateSkillAdjustLifeGate(gate: SkillAdjustLifeGate | null, in
 }
 
 function adjustedLife(request: SkillAdjustLifeRequest, playback: EmitterActorPlayback): SkillAdjustLifeOutcome {
-  const decision = evaluateSkillAdjustLifeGate(request.gate, { ...request.inputs, emitterNonNull: true });
-  if (decision !== "adjust") return decision;
+  if (request.rule === "dispatch-adjust-life-gate") {
+    const decision = evaluateSkillAdjustLifeGate(request.gate, { ...request.inputs, emitterNonNull: true });
+    if (decision !== "adjust") return decision;
+  }
   const outcome = playback.applyNative({ name: "AdjustparticleLife", lifeSeconds: request.lifeSeconds });
   return { status: "adjusted", lifeSeconds: request.lifeSeconds, changedEmitters: outcome.changedEmitters };
 }

@@ -62,13 +62,13 @@ function preloadablePowerStrike() {
   releases.push(() => { scene.dispose(); engine.dispose(); });
   const hand = new TransformNode("Weapon_R_Bone anchor", scene);
   const cylinders = new Map<string, MovementSourceCylinder>([
-    ["local-player", { location: { x: 0, y: 0, z: 0 }, collisionRadiusUnits: 9 }],
-    ["native-musveren", { location: { x: 0, y: 100, z: 0 }, collisionRadiusUnits: servedMusverenCollisionRadius }],
+    ["local-player", { location: { x: 0, y: 0, z: 0 }, collisionRadiusUnits: 9, collisionHeightUnits: 23, yawUnits: 0 }],
+    ["native-musveren", { location: { x: 0, y: 100, z: 0 }, collisionRadiusUnits: servedMusverenCollisionRadius, collisionHeightUnits: 23, yawUnits: 0 }],
   ]);
   const runtimeRelease = new AbortController();
-  const presentation = createSkillCastPresentation({ scene, catalogIndex, signal: runtimeRelease.signal, anchors: () => null,
+  const presentation = createSkillCastPresentation({ scene, catalogIndex, signal: runtimeRelease.signal,
     castSkillIndex: buildCastSkillIndex([effectComponentRecord(1, servedManifestSha256), effectComponentRecord(3, secondBundleManifestSha256)]),
-    dispatch: { pawnCylinder: entityId => cylinders.get(entityId) ?? null,
+    dispatch: { pawnCylinder: entityId => cylinders.get(entityId) ?? null, pawnMeshIdentity: () => null,
       rightHandBone: entityId => entityId === "local-player" ? { boneName: "Weapon_R_Bone", anchor: { root: hand, isValid: () => !hand.isDisposed() } } : null } });
   releases.push(() => presentation.dispose());
   const stage = (transition: SkillCastStageTransition) => presentation.observeStage({ event: powerStrikeCast, transition });
