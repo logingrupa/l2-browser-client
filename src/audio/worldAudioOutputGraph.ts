@@ -1,5 +1,5 @@
 import { decibelsToGain, disconnectAudioNodes, setAudioParameterSmoothly } from "./audioGraphOperations";
-import type { WorldAudioInspection } from "./WorldAudioMixer";
+import type { WorldAudioBusInspection, WorldAudioInspection } from "./WorldAudioMixer";
 import { worldAudioBuses, worldAudioLimiterDefaults, type WorldAudioBus } from "./worldAudioOutputSettings";
 import type { WorldAudioStatus } from "./worldAudioStatus";
 
@@ -163,7 +163,7 @@ export class WorldAudioOutputGraph {
     return { volume: this.volume, muted: this.muted, rms: output.rms, peak: output.peak };
   }
 
-  busInspection(name: WorldAudioBus, levels: boolean): WorldAudioInspection["buses"]["master"] & { created: boolean } {
+  busInspection(name: WorldAudioBus, levels: boolean): Pick<WorldAudioBusInspection, "volume" | "muted" | "rms" | "peak" | "created"> {
     const node = this.buses.get(name), level = levels && node?.analyser ? this.measureLevel(node.analyser) : null;
     return { ...this.busSettings[name], created: Boolean(node), rms: level?.rms ?? null, peak: level?.peak ?? null };
   }

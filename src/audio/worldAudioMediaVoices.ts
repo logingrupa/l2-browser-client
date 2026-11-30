@@ -1,13 +1,11 @@
 import { disconnectAudioNodes, rampAudioParameter, setAudioParameterSmoothly } from "./audioGraphOperations";
-import type { WorldAudioMediaVoice } from "./WorldAudioMixer";
+import type { WorldAudioBusInspection, WorldAudioInspection, WorldAudioMediaVoice } from "./WorldAudioMixer";
 import { isNonEmptyIdentifier } from "./worldAudioCallValidation";
 import type { WorldAudioOutputGraph } from "./worldAudioOutputGraph";
 import { worldAudioBuses, type WorldAudioBus } from "./worldAudioOutputSettings";
 import type { WorldAudioStatus } from "./worldAudioStatus";
 
 interface MediaVoice { owner: string; bus: WorldAudioBus; key: string | null; source: AudioNode; fade: GainNode; gain: GainNode; startedAt: number }
-
-interface KeyedMediaSummary { owner: string; key: string; loop: boolean }
 
 export class WorldAudioMediaVoices {
   private readonly media = new Set<MediaVoice>();
@@ -59,11 +57,11 @@ export class WorldAudioMediaVoices {
     };
   }
 
-  keyedMediaOnBus(bus: WorldAudioBus): KeyedMediaSummary[] {
+  keyedMediaOnBus(bus: WorldAudioBus): WorldAudioBusInspection["voices"] {
     return [...this.media].flatMap(entry => entry.bus === bus && entry.key ? [{ owner: entry.owner, key: entry.key, loop: false }] : []);
   }
 
-  playingMusicMedia(): { key: string; owner: string; startedAt: number } | null {
+  playingMusicMedia(): WorldAudioInspection["nowPlaying"] {
     const playing = [...this.media].find(entry => entry.bus === "music" && entry.key);
     return playing ? { key: playing.key!, owner: playing.owner, startedAt: playing.startedAt } : null;
   }

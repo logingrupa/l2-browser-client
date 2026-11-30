@@ -1,5 +1,7 @@
 import { disconnectAudioNodes, rampAudioParameter, setAudioParameterSmoothly, setAudioPosition } from "./audioGraphOperations";
-import type { WorldAudioPlaybackReceipt, WorldAudioVector, WorldAudioVoice, WorldAudioVoiceOptions } from "./WorldAudioMixer";
+import type {
+  WorldAudioBusInspection, WorldAudioInspection, WorldAudioPlaybackReceipt, WorldAudioVector, WorldAudioVoice, WorldAudioVoiceOptions,
+} from "./WorldAudioMixer";
 import { isFiniteWorldAudioVector, isNonEmptyIdentifier } from "./worldAudioCallValidation";
 import type { WorldAudioOutputGraph } from "./worldAudioOutputGraph";
 import { worldAudioBuses, type WorldAudioBus } from "./worldAudioOutputSettings";
@@ -14,14 +16,10 @@ interface Voice {
 
 interface PlaybackTarget { context: AudioContext; master: GainNode; buffer: AudioBuffer }
 
-interface VoiceSummary { owner: string; key: string; loop: boolean }
-
-interface PlayingVoice { key: string; owner: string; startedAt: number }
-
 export class WorldAudioBufferVoices {
   private readonly voices = new Map<number, Voice>();
   private nextId = 1;
-  private nowPlaying: (PlayingVoice & { id: number }) | null = null;
+  private nowPlaying: (NonNullable<WorldAudioInspection["nowPlaying"]> & { id: number }) | null = null;
 
   constructor(
     private readonly registry: WorldAudioSoundRegistry,
@@ -143,13 +141,11 @@ export class WorldAudioBufferVoices {
 
   get activeCount(): number { return this.voices.size; }
 
-  busLimit(bus: WorldAudioBus): number { return this.busLimits[bus]; }
-
-  voicesOnBus(bus: WorldAudioBus): VoiceSummary[] {
+  voicesOnBus(bus: WorldAudioBus): WorldAudioBusInspection["voices"] {
     return [...this.voices.values()].filter(voice => voice.bus === bus).map(voice => ({ owner: voice.owner, key: voice.key, loop: voice.loop }));
   }
 
-  playingMusicVoice(): PlayingVoice | null {
+  playingMusicVoice(): WorldAudioInspection["nowPlaying"] {
     if (!this.nowPlaying || !this.voices.has(this.nowPlaying.id)) return null;
     return { key: this.nowPlaying.key, owner: this.nowPlaying.owner, startedAt: this.nowPlaying.startedAt };
   }

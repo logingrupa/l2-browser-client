@@ -1,4 +1,4 @@
-import { describeAudioFailure } from "./worldAudioCallValidation";
+export const describeAudioFailure = (reason: unknown): string => reason instanceof Error ? reason.message : String(reason);
 
 export class WorldAudioStatus {
   private playedCount = 0;

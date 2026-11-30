@@ -1,4 +1,5 @@
-import { describeAudioFailure, isNonEmptyIdentifier } from "./worldAudioCallValidation";
+import { isNonEmptyIdentifier } from "./worldAudioCallValidation";
+import { describeAudioFailure } from "./worldAudioStatus";
 
 export class SoundKeyNotHeldError extends Error {
   constructor(key: string) {
@@ -27,7 +28,7 @@ export class WorldAudioSoundRegistry {
     private readonly keyHasActiveVoice: (key: string) => boolean,
   ) {}
 
-  register(key: string, bytes: Uint8Array, openContext: AudioContext | undefined): void {
+  register(key: string, bytes: Uint8Array, context: AudioContext | undefined): void {
     if (!isNonEmptyIdentifier(key) || !(bytes instanceof Uint8Array) || bytes.byteLength === 0) {
       throw new TypeError("Audio registration requires a nonempty key and bytes.");
     }
@@ -41,7 +42,7 @@ export class WorldAudioSoundRegistry {
     }
     const sound: RegisteredSound = { bytes: new Uint8Array(bytes), references: 1 };
     this.sounds.set(key, sound);
-    if (openContext) void this.decode(sound, openContext);
+    if (context && context.state !== "closed") void this.decode(sound, context);
   }
 
   release(key: string): void {

@@ -1,7 +1,7 @@
 import type { WorldAudioInspection } from "./WorldAudioMixer";
 import type { WorldAudioStatus } from "./worldAudioStatus";
 
-type GestureUnlockTarget = Pick<EventTarget, "addEventListener" | "removeEventListener">;
+export type GestureUnlockTarget = Pick<EventTarget, "addEventListener" | "removeEventListener">;
 
 const gestureEvents = ["pointerdown", "touchend", "click", "keydown"] as const;
 

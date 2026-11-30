@@ -1,7 +1,7 @@
 import { isFiniteWorldAudioVector } from "./worldAudioCallValidation";
 import { WorldAudioBufferVoices } from "./worldAudioBufferVoices";
 import { WorldAudioListenerPose } from "./worldAudioListenerPose";
-import { WorldAudioLockState } from "./worldAudioLockState";
+import { WorldAudioLockState, type GestureUnlockTarget } from "./worldAudioLockState";
 import { WorldAudioMediaVoices } from "./worldAudioMediaVoices";
 import { WorldAudioOutputGraph } from "./worldAudioOutputGraph";
 import { WORLD_AUDIO_MAX_BUS_VOLUME, worldAudioBuses, type WorldAudioBus, type WorldAudioLimiterSettings } from "./worldAudioOutputSettings";
@@ -151,8 +151,7 @@ export class WorldAudioMixer {
 
   register(key: string, bytes: Uint8Array): void {
     if (this.disposed) return;
-    const context = this.graph.context;
-    this.registry.register(key, bytes, context && context.state !== "closed" ? context : undefined);
+    this.registry.register(key, bytes, this.graph.context);
   }
 
   release(key: string): void {
@@ -195,7 +194,7 @@ export class WorldAudioMixer {
     }).finally(() => { this.lockState.endUnlock(); this.lockState.emitLockChange(); });
   }
 
-  attachGestureUnlock(target: Pick<EventTarget, "addEventListener" | "removeEventListener"> = globalThis as unknown as EventTarget): () => void {
+  attachGestureUnlock(target: GestureUnlockTarget = globalThis as unknown as EventTarget): () => void {
     if (this.disposed) return () => undefined;
     return this.lockState.attachGestureUnlock(target);
   }
@@ -291,7 +290,7 @@ export class WorldAudioMixer {
       const level = this.graph.busInspection(name, levels);
       const voices = this.bufferVoices.voicesOnBus(name), media = this.mediaVoices.keyedMediaOnBus(name);
       return { volume: level.volume, muted: level.muted, created: level.created, active: voices.length + media.length,
-        limit: this.bufferVoices.busLimit(name), rms: level.rms, peak: level.peak, voices: [...voices, ...media] };
+        limit: this.limits.busLimits[name], rms: level.rms, peak: level.peak, voices: [...voices, ...media] };
     };
     return { state, locked: this.locked, error, muted: this.graph.isMuted, volume: this.graph.masterVolume, paused: this.graph.isPaused,
       registered: this.registry.registeredCount, decoded: this.registry.decodedCount,
