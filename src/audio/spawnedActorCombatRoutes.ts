@@ -27,11 +27,14 @@ export interface CombatNamedGap {
 const attackHitFlags = { miss: 0x80, shield: 0x40, critical: 0x20, soulshot: 0x10 } as const;
 export const appRandPercentRange = 100;
 const characterSoundSection = "CharSound";
-export const npcgrpSoundRadiusColumnBindingGap = "npcgrp-sound-radius-column-binding";
-export const npcAttackItemBranchGap = "npc-attack-item-branch-unverified";
+export const npcAttackItemListEmptyReason = "npc-attack-item-list-empty";
+export const npcAttackItemNameNoneReason = "npc-attack-item-name-none";
 const damageSoundGetter = "GetDamageSound 0x1061f9a0 (verified-ca1)";
 const defenseSoundGetter = "GetDefenseItemSound 0x1061f0a0 (verified-ca2)";
 const attackItemSoundGetter = "GetAttackItemSound 0x1061ec50 (verified-ca2 :13, verified-ca1 Corrected :29)";
+const npcAttackItemSoundGetter = "GetAttackItemSound 0x1061ec50 NPC step (verified-ca3 :7-8)";
+const npcgrpSoundColumnBindingSource = "column binding verified-ca3 :9-10";
+const noneSoundNamePattern = /^(?:none)?$/i;
 
 export const spawnedActorCombatNamedGaps: readonly CombatNamedGap[] = [
   { name: "cursed-weapon-level-source", detail: "The attacker bIsCursedWeapon (pawn+0x1820 mask 4) also selects SoulShotSound; the adapter supplies no cursed weapon level, so that branch is never taken." },
@@ -40,10 +43,6 @@ export const spawnedActorCombatNamedGaps: readonly CombatNamedGap[] = [
   { name: "shield-defense-fallback", detail: "The 0x40 shield branch needs the target shield item (paperdoll slot 13, undecoded); it is listed and plays nothing, not the chargrp defense fallback." },
   { name: "equipped-item-bundles-not-built", detail: "The weapongrp attackItem and shield lists, the armorgrp defense list, their [ItemSound] Vol and Radius and the [EtcSound] CriticalSound and SoulShotSound sounds "
     + "are in no served bundle; their branches are listed." },
-  { name: npcgrpSoundRadiusColumnBindingGap, detail: "An NPC pawn plays its npcgrp row with the first sound float as radius (+0xcc) and the second as volume (+0xd0), as the captures show; "
-    + "the static column binding is unverifiable (verified-ca2 Corrected and Refuted), so the NPC defense and damage numbers are capture-only." },
-  { name: npcAttackItemBranchGap, detail: "verified-ca2 :13 confirms only the GetAttackItemSound 0x1061ec50 weapon step (pawn+0x6a0, [ItemSound]); its NPC branch (pawn+0x694&4) "
-    + "is on no Confirmed or Corrected line, and the adapter supplies no NPC weapon for that step, so an NPC attacker's AttackItem is listed and plays nothing." },
   { name: "skill-effect-shot-upstream-gates-unaudited", detail: "SkillEffectShot 0x104fe660 reaches the hit sound at 9 sites (3 with crit=1); the upstream gates of its [ebx+0x550] loop are not audited "
     + "(verified-ca2 Refuted), so skill effect shots play no hit sound here." },
   { name: "process-hit-wall-defense-not-ported", detail: "processHitWall 0x104e2e30 also calls GetDefenseItemSound (0x104e31a4), routing on instigator+0x634 with no random (verified-ca2 Corrected); "
@@ -99,7 +98,7 @@ function npcPlaySoundSettings(bundle: NativeCombatAudioBundle, getter: string): 
   const numeric = actorSelectionOf(bundle)?.numeric;
   const volume = numeric?.soundVolume, radiusUnits = numeric?.soundRadius;
   if (volume === undefined || radiusUnits === undefined) return { reason: `npcgrp-sound-numbers-absent:${bundle.id}` };
-  return { volume, radiusUnits, source: `${getter} npcgrp list at +0xd0 vol and +0xcc radius in ${bundle.id} (${npcgrpSoundRadiusColumnBindingGap})` };
+  return { volume, radiusUnits, source: `${getter} npcgrp list at +0xd0 vol and +0xcc radius in ${bundle.id} (${npcgrpSoundColumnBindingSource})` };
 }
 
 function pawnPlaySoundSettings(pawn: WorldEntity, bundle: NativeCombatAudioBundle, getter: string): CombatSettingsRead<CombatPlaySoundSettings> {
@@ -121,8 +120,17 @@ export function defenseSoundSettings(target: WorldEntity, bundle: NativeCombatAu
   return pawnPlaySoundSettings(target, bundle, defenseSoundGetter);
 }
 
-export function attackItemSoundSettings(bundle: NativeCombatAudioBundle): CombatSettingsRead<CombatPlaySoundSettings> {
-  return characterPlaySoundSettings(bundle, attackItemSoundGetter);
+export function attackItemSoundSettings(attacker: WorldEntity, bundle: NativeCombatAudioBundle): CombatSettingsRead<CombatPlaySoundSettings> {
+  return isNpcPawn(attacker) ? npcPlaySoundSettings(bundle, npcAttackItemSoundGetter) : characterPlaySoundSettings(bundle, attackItemSoundGetter);
+}
+
+export function isNoneSoundName(reference: string | null): boolean {
+  return reference === null || noneSoundNamePattern.test(reference);
+}
+
+export function npcAttackItemNoneNameReason(soundSet: NativeCombatSoundSet): string {
+  const listHoldsOnlyNoneNames = soundSet.slots.length === 0 && soundSet.unadmitted.every(entry => isNoneSoundName(entry.reference));
+  return listHoldsOnlyNoneNames ? npcAttackItemListEmptyReason : npcAttackItemNameNoneReason;
 }
 
 export function attackVoiceSoundSettings(notify: AttackNotify): CombatSettingsRead<CombatGatedSoundSettings> {
