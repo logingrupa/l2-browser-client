@@ -8,7 +8,7 @@ from native_assets_lib.gltf import json_bytes, safe_name
 from native_assets_lib.object_property_values import object_values
 from native_assets_lib.texture_mips import build_texture_source, UnsupportedTextureSource
 from native_assets_lib.texture_dds import build_texture_dds, UnsupportedTextureDDS
-from native_catalog.effects import SourcePackages, references
+from native_catalog.effects import CLASS_DECOMPILE_CACHE_FOLDER_NAME, SourcePackages, references
 from native_catalog.ue2 import FormatError
 
 POLICY = 'preserve-native-graph'
@@ -61,7 +61,8 @@ def preserve_material_graph(converter, work, document, source_item, native_mater
         return {'file': save(name, data), 'bytes': len(data), 'sha256': _sha(data)}
 
     packages = SourcePackages(converter.client)
-    defaults = DefaultReader(converter.client, packages, Path(work)/'material-classes', save)
+    defaults = DefaultReader(converter.client, packages, Path(work)/'material-classes', save,
+                             Path(converter.output) / CLASS_DECOMPILE_CACHE_FOLDER_NAME)
     pending = [slot['sourceReference'] for slot in native_slots]
     nodes, edges, gaps = {}, [], []
     while pending:

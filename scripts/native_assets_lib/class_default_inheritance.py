@@ -28,8 +28,8 @@ def merge_typed_defaults_replacing_raw_values_whole(base, override):
 
 
 class DefaultReader:
-    def __init__(self, client, packages, work, save):
-        self.client, self.packages, self.work, self.save = client, packages, work, save
+    def __init__(self, client, packages, work, save, decompile_cache):
+        self.client, self.packages, self.work, self.save, self.decompile_cache = client, packages, work, save, decompile_cache
         self.definitions = {}
         self.library, self.powershell = class_default_tool_paths()
 
@@ -43,7 +43,7 @@ class DefaultReader:
         if len(self.definitions) + len(trail) >= MAX_CLASSES:
             raise FormatError('Native class inheritance/dependency limit exceeded')
         class_work = self.work / 'classes' / hashlib.sha256(key.encode()).hexdigest()[:20]
-        definition = read_class_defaults(self.client, record['object'], class_work,
+        definition = read_class_defaults(self.client, record['object'], class_work, self.decompile_cache,
             library=self.library, powershell=self.powershell)
         parent = package.object_name(item['superIndex'])
         declared = definition['superClass']

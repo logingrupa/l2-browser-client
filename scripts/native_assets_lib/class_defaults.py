@@ -76,7 +76,7 @@ class ReferenceClientClassScripts:
                 'packageSha256': source['packageSha256'], 'uelibSha256': UELIB_SHA256}
 
     def decompile_class_script(self, class_object, work_directory):
-        result = read_class_defaults(self.client_root, class_object, work_directory)
+        result = read_class_defaults(self.client_root, class_object, work_directory, None)
         return (Path(work_directory) / result['sourceScript']).read_text(encoding='utf-8-sig')
 
 

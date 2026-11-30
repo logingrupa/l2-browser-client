@@ -1,5 +1,7 @@
 import copy
+import functools
 import hashlib
+import os
 import json
 from pathlib import Path
 import re
@@ -7,12 +9,15 @@ import subprocess
 
 from .cli import file_hash, json_bytes, safe_output, within, write_output
 from .tables import decode_table
-from .ue2 import FormatError, Package, Reader, unwrap
+from .ue2 import FormatError, Package, Reader
+from native_store.interprocess_lock import INTERPROCESS_LOCK_FOLDER_NAME, exclusive_lock_file
 from reference_client_guard import require_reference_client
 
 UELIB = Path('C:/laragon/www/l2-browser-client/.assets/native-tools/ue-explorer/Eliot.UELib.dll')
 UELIB_SHA256 = '64ebfa8b290429b9d5b5e81f5018734c03ded27bb814c69b904cc269268f7bbc'
 POWERSHELL = Path('C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe')
+CLASS_DECOMPILE_HELPER = Path(__file__).with_name('extract_ue_defaults.ps1')
+CLASS_DECOMPILE_CACHE_FOLDER_NAME = 'class-decompiles'
 ENGINE_CLASSES = ['Object', 'Actor', 'SkillAction', 'SkillVisualEffect', 'SkillAction_LocateEffect',
     'ParticleEmitter', 'SpriteEmitter', 'MeshEmitter', 'BeamEmitter', 'Emitter']
 ACTION_ARRAYS = {'CastingActions', 'ChannelingActions', 'PreshotActions', 'ShotActions', 'ExplosionActions'}
@@ -210,6 +215,63 @@ class SourcePackages:
             'exportIndex': item['exportIndex'], 'sourceOffset': item['offset'], 'sourceBytes': item['size']}, package, item
 
 
+@functools.cache
+def shared_source_packages(client):
+    return SourcePackages(Path(client).resolve(strict=True))
+
+
+def class_decompile_identity(source_path, item, source, package, helper, powershell):
+    return {'label': source_path.stem, 'className': item['name'], 'package': source['package'], 'packageSha256': source['packageSha256'],
+            'packageDataSha256': hashlib.sha256(package.data).hexdigest(), 'uelibSha256': UELIB_SHA256, 'helperSha256': file_hash(helper),
+            'powershellSha256': file_hash(powershell)}
+
+
+def matching_cached_class_script(script_path, record_path, identity):
+    if not (script_path.is_file() and record_path.is_file()):
+        return None
+    try:
+        record = json.loads(record_path.read_text(encoding='utf-8'))
+    except ValueError:
+        return None
+    script = script_path.read_bytes()
+    if not (isinstance(record, dict) and record.get('identity') == identity and record.get('scriptSha256') == hashlib.sha256(script).hexdigest()):
+        return None
+    return script
+
+
+def write_cache_file(path, payload):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(f'{path.name}.{os.getpid()}.tmp')
+    temporary.write_bytes(payload)
+    os.replace(temporary, path)
+
+
+def cached_or_decompiled_class_script(decompile_cache, identity, decompile):
+    key = hashlib.sha256(json_bytes(identity)).hexdigest()
+    script_path, record_path = Path(decompile_cache) / (key + '.uc'), Path(decompile_cache) / (key + '.json')
+    with exclusive_lock_file(Path(decompile_cache) / INTERPROCESS_LOCK_FOLDER_NAME / (key + '.lock')):
+        cached_script = matching_cached_class_script(script_path, record_path, identity)
+        if cached_script is not None:
+            return cached_script, True
+        script = decompile()
+        write_cache_file(script_path, script)
+        write_cache_file(record_path, json_bytes({'identity': identity, 'scriptSha256': hashlib.sha256(script).hexdigest()}))
+        return script, False
+
+
+def decompile_class_script(client, package, source_path, item, work, script_dir, library, powershell, helper):
+    decoded = work / 'decoded' / source_path.name
+    write_output(client, decoded, package.data)
+    request_path = work / 'request.json'
+    write_output(client, request_path, json_bytes({'library': str(library.resolve()), 'output': str(script_dir),
+        'packages': [{'path': str(decoded), 'label': source_path.stem, 'classes': [item['name']]}]}))
+    run = subprocess.run([str(powershell), '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', str(helper), '-Request', str(request_path)],
+        cwd=work, capture_output=True, timeout=120, stdin=subprocess.DEVNULL, check=False)
+    write_output(client, work / 'decompile.log', run.stdout + run.stderr)
+    if run.returncode:
+        raise FormatError('Native class decompilation failed; see ' + str(work / 'decompile.log'))
+
+
 def tagged_values(package, properties):
     values = {}
     for prop in properties:
@@ -258,30 +320,31 @@ def skill_actions(package, item):
     return stages, other
 
 
-def read_class_defaults(client, reference, work_directory, library=UELIB, powershell=POWERSHELL):
+def read_class_defaults(client, reference, work_directory, decompile_cache, library=UELIB, powershell=POWERSHELL):
     client, work = Path(client).resolve(strict=True), Path(work_directory).resolve()
     if work.is_relative_to(client):
         raise FormatError('Class-default output must be outside the native client')
     if file_hash(library) != UELIB_SHA256:
         raise FormatError('UELib binary does not match its pinned parser hash')
-    packages = SourcePackages(client)
-    source, package, item = packages.resolve(reference, 'Class')
+    source, package, item = shared_source_packages(client).resolve(reference, 'Class')
     if not re.fullmatch(r'\w+', item['name']):
         raise FormatError('Unsupported native class export name')
     source_path = within(client, source['package'])
-    decoded = work / 'decoded' / source_path.name
     script_dir = safe_output(client, work / 'scripts' / 'placeholder').parent
-    write_output(client, decoded, package.data)
-    request_path = work / 'request.json'
-    write_output(client, request_path, json_bytes({'library': str(library.resolve()), 'output': str(script_dir),
-        'packages': [{'path': str(decoded), 'label': source_path.stem, 'classes': [item['name']]}]}))
-    helper = Path(__file__).with_name('extract_ue_defaults.ps1')
-    run = subprocess.run([str(powershell), '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', str(helper), '-Request', str(request_path)],
-        cwd=work, capture_output=True, timeout=120, stdin=subprocess.DEVNULL, check=False)
-    write_output(client, work / 'decompile.log', run.stdout + run.stderr)
-    if run.returncode:
-        raise FormatError('Native class decompilation failed; see ' + str(work / 'decompile.log'))
     script = script_dir / (source_path.stem + '.' + item['name'] + '.uc')
+    helper = CLASS_DECOMPILE_HELPER
+
+    def decompiled_script():
+        decompile_class_script(client, package, source_path, item, work, script_dir, library, powershell, helper)
+        return script.read_bytes()
+
+    if decompile_cache is None:
+        decompiled_script()
+    else:
+        script_bytes, was_cached = cached_or_decompiled_class_script(decompile_cache, class_decompile_identity(source_path, item, source, package,
+                                                                                                            helper, powershell), decompiled_script)
+        if was_cached:
+            write_output(client, script, script_bytes)
     text = script.read_text(encoding='utf-8-sig')
     if re.search(r'(failed to decompile|exception occurred|deserialization error)', text, re.IGNORECASE):
         raise FormatError('UELib reported incomplete class decompilation: ' + reference)

@@ -161,7 +161,7 @@ class NativeSkillEvidenceTests(unittest.TestCase):
     @unittest.skipUnless(UELIB.is_file(), 'Pinned UELib parser absent')
     def test_actor_defaults_keep_exact_head_bone_face_and_hair_mesh_bindings(self):
         with tempfile.TemporaryDirectory() as directory:
-            result = read_class_defaults(CLIENT, 'LineageWarrior.MFighter', Path(directory))
+            result = read_class_defaults(CLIENT, 'LineageWarrior.MFighter', Path(directory), None)
         self.assertEqual(result['source']['packageSha256'], '747b1e7c3045c748c08b03b54893dc2d29cf7103379f19804ccbeb7764224558')
         self.assertEqual(result['source']['sourceOffset'], 21839)
         self.assertEqual(result['source']['sourceBytes'], 222)

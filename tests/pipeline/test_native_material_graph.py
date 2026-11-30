@@ -25,7 +25,7 @@ class MaterialGraphPolicyTests(unittest.TestCase):
                 Converter.convert(SimpleNamespace(),request)
 
     def test_missing_slots_and_unreviewed_node_classes_still_fail(self):
-        converter=SimpleNamespace(client=Path('fixture'))
+        converter=SimpleNamespace(client=Path('fixture'),output=Path('converter-output'))
         item={'classObject':'Engine.StaticMesh','object':'Native.Mesh'}
         document=SimpleNamespace(data={'materials':[{}]})
         with self.assertRaisesRegex(FormatError,'count'):

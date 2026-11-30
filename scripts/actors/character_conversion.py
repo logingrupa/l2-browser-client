@@ -49,7 +49,7 @@ class LazyClassDefinitionReader:
         if self.reader is None:
             from native_catalog.effects import SourcePackages
             from native_assets_lib.class_default_inheritance import DefaultReader
-            self.reader = DefaultReader(self.client_root, SourcePackages(self.client_root), self.work_root, self.save)
+            self.reader = DefaultReader(self.client_root, SourcePackages(self.client_root), self.work_root, self.save, None)
         return self.reader.get(reference)
 
 

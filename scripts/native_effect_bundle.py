@@ -20,7 +20,7 @@ from native_assets_lib.emitter_classes import CONVERTED_EMITTER_CLASSES
 from native_assets_lib.gltf import safe_name
 from native_assets_lib.object_property_values import object_values
 from native_catalog.cli import file_hash, json_bytes, safe_output, within, write_output
-from native_catalog.effects import SourcePackages, UELIB_SHA256, references, skill_actions
+from native_catalog.effects import CLASS_DECOMPILE_CACHE_FOLDER_NAME, SourcePackages, UELIB_SHA256, references, skill_actions
 from native_catalog.tables import (decode_table, SCHEMA_ROOT, SCHEMA_HASHES,
     CRYPTO_SOURCE, CRYPTO_HASH, checked_bytes)
 from native_catalog.ue2 import FormatError
@@ -275,7 +275,7 @@ def _extract_bundle(client, recipe, output, save, converter_output):
     save('source/skill-rows.json', json_bytes({'skillRow': skill, 'soundRow': sounds, 'tables': tables}))
     packages = SourcePackages(client)
     root, stages, other, records, associations = select_effect_roots(packages, recipe, skill, dispatch)
-    defaults = DefaultReader(client, packages, output / '.work', save)
+    defaults = DefaultReader(client, packages, output / '.work', save, Path(converter_output) / CLASS_DECOMPILE_CACHE_FOLDER_NAME)
     effects = []
     pending, edges, objects, unresolved, converted, extra_sources = [], [], {}, [], [], {}
     gaps = [

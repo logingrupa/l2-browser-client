@@ -40,7 +40,7 @@ class ClassDefaultInheritanceTests(unittest.TestCase):
             class Packages:
                 def resolve(self, reference, expected):
                     return {'object': reference}, Package(), {'superIndex': int(reference != 'Custom.Parent'), 'offset': 0, 'size': 6}
-            def read_defaults(client, reference, work, **kwargs):
+            def read_defaults(client, reference, work, decompile_cache, **kwargs):
                 work.mkdir(parents=True)
                 (work / 'class.uc').write_text('native decompiler source', encoding='utf-8')
                 parent = reference == 'Custom.Parent'
@@ -48,7 +48,7 @@ class ClassDefaultInheritanceTests(unittest.TestCase):
                     'properties': {'Vector': {'X': 1, 'Y': 2}, 'DrawStyle': 6} if parent else {'Vector': {'X': 9}},
                     'sourceScript': 'class.uc'}
             with patch.object(class_default_inheritance, 'read_class_defaults', side_effect=read_defaults):
-                reader = class_default_inheritance.DefaultReader(root, Packages(), root / 'work', lambda name, data: name)
+                reader = class_default_inheritance.DefaultReader(root, Packages(), root / 'work', lambda name, data: name, None)
                 result = reader.get('Custom.Child')
             self.assertEqual(result['nativeSuperClass'], 'Custom.Parent')
             self.assertEqual(result['effectiveProperties'], {'Vector': {'X': 9, 'Y': 2}, 'DrawStyle': 6})
@@ -67,7 +67,7 @@ class ClassDefaultInheritanceTests(unittest.TestCase):
             definition = {'object': 'Custom.A', 'superClass': 'A', 'properties': {}, 'sourceScript': 'unused.uc'}
             with patch.object(class_default_inheritance, 'read_class_defaults', return_value=definition):
                 with self.assertRaisesRegex(FormatError, 'Cyclic'):
-                    class_default_inheritance.DefaultReader(root, Packages(), root / 'work', lambda name, data: name).get('Custom.A')
+                    class_default_inheritance.DefaultReader(root, Packages(), root / 'work', lambda name, data: name, None).get('Custom.A')
 
 
 if __name__ == '__main__':

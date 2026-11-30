@@ -195,7 +195,8 @@ class ToolPinTests(unittest.TestCase):
 
 
 class SyntheticDefaultReader:
-    def __init__(self, client, packages, work, save):
+    def __init__(self, client, packages, work, save, decompile_cache):
+        assert decompile_cache is None
         self.definitions = {}
         for qualified_name, parent, properties in (
                 ('Core.Object', None, {}), ('Engine.Actor', 'Core.Object', {}),

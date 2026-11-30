@@ -1,4 +1,6 @@
+import json
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 from types import SimpleNamespace
@@ -13,8 +15,7 @@ from actors.skill_dispatch_class_conversion import CLASS_OUTCOME_RECORD_NAME
 from actors import skill_effect_conversion, skill_unit_workers
 from actors.skill_effect_conversion import ROOT_OUTCOME_RECORD_NAME, STAGED_MANIFEST_NAME, convert_skill_batch_slice
 from actors.convert_actors import skill_worker_count
-from actors.skill_unit_workers import (SkillUnitWorkerError, convert_skill_batch_slice_with_workers, converted_skill_unit_outcome,
-                                       initialize_skill_unit_worker, skill_run_identity)
+from actors.skill_unit_workers import SkillUnitWorkerError, converted_skill_unit_outcome, initialize_skill_unit_worker, skill_run_identity
 from native_store.partial_converter_targets import PartialConverterTargetError
 from native_store.step_source_modules import StepSourceModulesError
 from native_store.store_paths import lane_gap_rows_path, lane_work_root
@@ -23,6 +24,20 @@ from test_skill_effect_batch_bookkeeping import CandidateClassSkillEffectRun
 
 WORKER_COUNT = 3
 UNIT_PRODUCT_NAMES = (ROOT_OUTCOME_RECORD_NAME, CLASS_OUTCOME_RECORD_NAME, STAGED_MANIFEST_NAME)
+POOLED_SKILL_SLICE_TIMEOUT_SECONDS = 180
+POOLED_SKILL_SLICE_PROGRAM = '''
+import json
+from pathlib import Path
+import sys
+sys.path.insert(0, sys.argv[1])
+sys.path.insert(0, sys.argv[2])
+from actors.skill_unit_workers import convert_skill_batch_slice_with_workers
+import test_skill_unit_workers as fixture
+project_root = Path(sys.argv[3])
+outcomes, summary = convert_skill_batch_slice_with_workers(fixture.candidate_class_run(project_root), 10, getattr(fixture, sys.argv[4]),
+                                                           fixture.WORKER_COUNT, fixture.candidate_class_run, (project_root,))
+print(json.dumps({'outcomes': outcomes, 'summary': summary}, sort_keys=True))
+'''
 
 
 def candidate_class_run(project_root):
@@ -43,6 +58,19 @@ def unit_product_bytes(project_root):
             if path.is_file() and path.name in UNIT_PRODUCT_NAMES}
 
 
+def pooled_skill_slice(project_root, preflight_name):
+    return subprocess.run([sys.executable, '-B', '-c', POOLED_SKILL_SLICE_PROGRAM, str(ROOT / 'scripts'), str(ROOT / 'tests' / 'pipeline'),
+                           str(project_root), preflight_name], capture_output=True, text=True, check=False, timeout=POOLED_SKILL_SLICE_TIMEOUT_SECONDS)
+
+
+def pooled_skill_slice_report(project_root):
+    completed = pooled_skill_slice(project_root, 'preflight_that_passes')
+    if completed.returncode != 0:
+        raise AssertionError(completed.stderr)
+    report = json.loads(completed.stdout)
+    return report['outcomes'], report['summary']
+
+
 class SkillUnitWorkerTests(unittest.TestCase):
     def setUp(self):
         temporary_directory = tempfile.TemporaryDirectory()
@@ -57,8 +85,7 @@ class SkillUnitWorkerTests(unittest.TestCase):
 
     def test_workers_seal_the_units_the_serial_slice_seals_with_identical_products_catalog_and_gap_rows(self):
         serial_outcomes, serial_summary = convert_skill_batch_slice(candidate_class_run(self.serial_project), 10, preflight_that_passes)
-        parallel_outcomes, parallel_summary = convert_skill_batch_slice_with_workers(
-            candidate_class_run(self.parallel_project), 10, preflight_that_passes, WORKER_COUNT, candidate_class_run, (self.parallel_project,))
+        parallel_outcomes, parallel_summary = pooled_skill_slice_report(self.parallel_project)
         self.assertEqual([(outcome['key'], outcome['status']) for outcome in parallel_outcomes],
                          [(outcome['key'], outcome['status']) for outcome in serial_outcomes])
         self.assertEqual({key: value for key, value in parallel_summary.items() if key != 'store'},
@@ -66,17 +93,16 @@ class SkillUnitWorkerTests(unittest.TestCase):
         self.assertEqual(self.store_and_gap_row_bytes(self.parallel_project), self.store_and_gap_row_bytes(self.serial_project))
         self.assertEqual(unit_product_bytes(self.parallel_project), unit_product_bytes(self.serial_project))
         self.assertTrue(unit_product_bytes(self.parallel_project))
-        repeat_outcomes, repeat_summary = convert_skill_batch_slice_with_workers(
-            candidate_class_run(self.parallel_project), 10, preflight_that_passes, WORKER_COUNT, candidate_class_run, (self.parallel_project,))
+        repeat_outcomes, repeat_summary = pooled_skill_slice_report(self.parallel_project)
         self.assertEqual((repeat_outcomes, repeat_summary['convertedRoots'], repeat_summary['alreadySealedRoots']), ([], 0, 3))
 
     def test_a_skills_batch_without_workers_runs_four_and_one_worker_runs_serially(self):
         self.assertEqual((skill_worker_count(SimpleNamespace(workers=None)), skill_worker_count(SimpleNamespace(workers=1))), (4, 1))
 
     def test_a_worker_inside_a_machine_window_stops_the_batch_before_the_catalog_is_written(self):
-        with self.assertRaisesRegex(BatchPreflightRefusedError, 'inside the Sunday relay window'):
-            convert_skill_batch_slice_with_workers(candidate_class_run(self.parallel_project), 10, preflight_inside_a_machine_window, WORKER_COUNT,
-                                                   candidate_class_run, (self.parallel_project,))
+        completed = pooled_skill_slice(self.parallel_project, 'preflight_inside_a_machine_window')
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertIn('BatchPreflightRefusedError: batch refused on DATABASE-PC: inside the Sunday relay window', completed.stderr)
         self.assertFalse((self.parallel_project / 'artifacts' / 'lane-store' / 'actors' / 'l2' / 'catalog.json').exists())
         self.assertEqual(unit_product_bytes(self.parallel_project), {})
 

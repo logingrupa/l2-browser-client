@@ -4,12 +4,15 @@ import hashlib
 import io
 import json
 import math
+import os
 from pathlib import Path
 import re
+import shutil
 import socket
 import subprocess
 import sys
 import tempfile
+import uuid
 import zipfile
 
 from native_audio import decode_native_audio
@@ -35,6 +38,7 @@ REPOSITORY_ROOT = Path(__file__).resolve().parent.parent
 CONVERTER_DESCRIPTION = 'Convert native Interlude client objects into reproducible .l2asset packages with the pinned UModel; see docs/ASSET_PIPELINE.md.'
 
 UMODEL = Path('C:/laragon/www/l2-browser-client/.assets/native-tools/umodel/umodel.exe')
+CORRUPT_CONVERTER_TARGET_MESSAGE_PREFIX = 'Existing content-addressed output is corrupt: '
 UMODEL_SHA256 = '13502e5a4d8f6b5f32252afebd6360f7302ccfaccf6b8dda65beff0be2d364a0'
 CONVERTER_SOURCE_MODULES = ('native_assets',)
 SOURCE_TO_GLTF = [.01, 0, 0, 0, 0, 0, .01, 0, 0, .01, 0, 0, 0, 0, 0, 1]
@@ -458,7 +462,7 @@ class Converter:
         return document, metadata, limitations, animation_report, events, weight_source
 
     def verify_actor_attachment(self, work, request):
-        from native_catalog.effects import read_class_defaults
+        from native_catalog.effects import CLASS_DECOMPILE_CACHE_FOLDER_NAME, read_class_defaults
         attachment = request['rigidAttachment']
         evidence = attachment['source']
         reference = evidence['class']
@@ -466,7 +470,8 @@ class Converter:
         if self.recorded_source_sha256(source_path) != evidence['packageSha256']:
             raise ValueError('Rigid attachment class package differs from the cited native source')
         if reference not in self.class_cache:
-            self.class_cache[reference] = read_class_defaults(self.client, reference, work / 'actor-defaults')
+            self.class_cache[reference] = read_class_defaults(self.client, reference, work / 'actor-defaults',
+                                                              self.output / CLASS_DECOMPILE_CACHE_FOLDER_NAME)
         definition = self.class_cache[reference]
         def value(path):
             result = definition['properties']
@@ -486,7 +491,7 @@ class Converter:
 
     def animation_family_source(self, work, binding, files, mime, clip_names):
         from native_animation_families import build_animation_families, decode_localization111, resolve_animation_references
-        from native_catalog.effects import read_class_defaults
+        from native_catalog.effects import CLASS_DECOMPILE_CACHE_FOLDER_NAME, read_class_defaults
         source_path = self.source(self.client / binding['file'])
         if self.recorded_source_sha256(source_path) != binding['sha256']:
             raise ValueError('Animation-family localization differs from its source pin')
@@ -494,7 +499,7 @@ class Converter:
         if self.recorded_source_sha256(class_path) != binding['classPackageSha256']:
             raise ValueError('Animation-family class differs from its source pin')
         evidence = work / 'animation-families'
-        definition = read_class_defaults(self.client, binding['class'], evidence)
+        definition = read_class_defaults(self.client, binding['class'], evidence, self.output / CLASS_DECOMPILE_CACHE_FOLDER_NAME)
         script = (evidence / safe_name(definition['sourceScript'])).read_bytes()
         encoded = source_path.read_bytes()
         family = build_animation_families(encoded, source={
@@ -726,22 +731,38 @@ class Converter:
             content_key = sha(payload)
             target = self.output / content_key
             products = {**files, 'asset.json': json_bytes(manifest), 'asset.l2asset': payload}
-            if target.exists():
-                if any(not (target / name).exists() or hash_file(target / name) != sha(value) for name, value in products.items()):
-                    raise ValueError(f'Existing content-addressed output is corrupt: {target}')
-            else:
-                target.mkdir()
-                for name, value in products.items():
-                    (target / name).parent.mkdir(parents=True, exist_ok=True)
-                    (target / name).write_bytes(value)
-                write_conversion_evidence(work, target / 'evidence', UMODEL_SHA256)
+            if not target.exists():
+                publish_content_folder(work, target, products)
+            if any(not (target / name).exists() or hash_file(target / name) != sha(value) for name, value in products.items()):
+                raise ValueError(f'{CORRUPT_CONVERTER_TARGET_MESSAGE_PREFIX}{target}')
             record = {'directory': content_key, 'dependencies': self.dependencies, 'outputs': {name: sha(value) for name, value in products.items()}}
             index.parent.mkdir(exist_ok=True)
-            index.write_bytes(json_bytes(record))
+            publish_index_record(index, json_bytes(record))
             return {**verify_archive(target / 'asset.l2asset'), 'cacheHit': False, 'limitations': limitations, 'metadata': metadata}
         except Exception as error:
             (work / 'failure.txt').write_text(str(error), encoding='utf-8')
             raise
+
+
+def publish_content_folder(work, target, products):
+    staged = target.parent / '.work' / f'{target.name[:12]}-publish-{os.getpid()}-{uuid.uuid4().hex}'
+    staged.mkdir()
+    for name, value in products.items():
+        (staged / name).parent.mkdir(parents=True, exist_ok=True)
+        (staged / name).write_bytes(value)
+    write_conversion_evidence(work, staged / 'evidence', UMODEL_SHA256)
+    try:
+        os.replace(staged, target)
+    except OSError:
+        if not target.exists():
+            raise
+        shutil.rmtree(staged)
+
+
+def publish_index_record(index, payload):
+    temporary = index.with_name(f'{index.name}.{os.getpid()}.tmp')
+    temporary.write_bytes(payload)
+    os.replace(temporary, index)
 
 
 def assembly_part_request(request, part, part_index):
