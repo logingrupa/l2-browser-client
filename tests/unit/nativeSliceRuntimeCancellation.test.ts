@@ -110,7 +110,7 @@ describe("native slice runtime cancellation and rollback", () => {
 
   it("does not erase another runtime's diagnostics when the older owner stops", async () => {
     const stop = await startRuntime(baseRuntimeSettings, new AbortController().signal); stops.push(stop);
-    const replacement = { snapshot: () => ({ entities: [], skinMeshes: [], nativeAttackReference: "unverified", nativeNpcProfile: null, nativeTerrain: "other scene", phase2Networking: false, worldFailure: null }), dispatch: vi.fn(), performance: vi.fn() };
+    const replacement = { snapshot: () => ({ entities: [], skinMeshes: [], nativeAttackReference: "unverified", nativeTerrain: "other scene", phase2Networking: false, worldFailure: null }), dispatch: vi.fn(), performance: vi.fn() };
     window.__nativeSlice = replacement;
     stop(); expect(window.__nativeSlice).toBe(replacement);
   });

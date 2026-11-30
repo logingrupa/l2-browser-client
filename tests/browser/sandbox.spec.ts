@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { pickComboboxRow } from "./support/devSheetComboboxDriver";
+import { newestSpawnedNpcEntityId } from "./support/newestSpawnedNpcEntityId";
 import { absentWindowName, absentWindowOpenNoteText, servedWindowIds } from "./support/servedWindowCatalog";
 
 const staged = existsSync(resolve("public/l2/catalog.json"));
@@ -41,22 +42,24 @@ test("sandbox pickers spawn and equip by ID, open a typed window and mark missin
   await expect(page.getByTestId("sandbox-spawn-note")).toHaveText("npc:12345 not in catalog");
   await expect(page.getByTestId("sandbox-spawn-note")).toHaveAttribute("data-tone", "warning");
   await zoomCameraOut(page);
-  const marker = page.locator('.entity-label[data-entity-id="npc-12345-1"]');
+  const missingEntityId = await newestSpawnedNpcEntityId(page, 12345);
+  const marker = page.locator(`.entity-label[data-entity-id="${missingEntityId}"]`);
   await expect(marker).toBeVisible();
   await expect(marker.locator(".entity-diagnostic")).toHaveText("npc:12345 not in catalog");
   const afterMissing = await entities(page);
   expect(afterMissing).toHaveLength(startingCount + 1);
-  expect(afterMissing.find(entity => entity.id === "npc-12345-1")).toMatchObject({
+  expect(afterMissing.find(entity => entity.id === missingEntityId)).toMatchObject({
     missingAssetDiagnostic: "npc:12345 not in catalog", meshCount: 0, skeletons: [], modelId: null, hasNativeModel: false });
   await page.screenshot({ path: resolve("test-results/sandbox-missing-asset.png") });
 
   await submitIdEntry(page, "sandbox-spawn-npc", { npcId: "21622" });
   await expect(page.getByTestId("sandbox-spawn-note")).toHaveText("npc:21622 converted");
-  await expect.poll(async () => (await entities(page)).find(entity => entity.id === "npc-21622-2")?.modelId ?? null, { timeout: 60_000 }).not.toBeNull();
-  const converted = (await entities(page)).find(entity => entity.id === "npc-21622-2");
+  const convertedEntityId = await newestSpawnedNpcEntityId(page, 21622);
+  await expect.poll(async () => (await entities(page)).find(entity => entity.id === convertedEntityId)?.modelId ?? null, { timeout: 60_000 }).not.toBeNull();
+  const converted = (await entities(page)).find(entity => entity.id === convertedEntityId);
   expect(converted?.missingAssetDiagnostic).toBeNull();
   expect(converted?.skeletons.length).toBeGreaterThan(0);
-  await expect(page.locator('.entity-label[data-entity-id="npc-21622-2"] .entity-diagnostic')).toBeHidden();
+  await expect(page.locator(`.entity-label[data-entity-id="${convertedEntityId}"] .entity-diagnostic`)).toBeHidden();
 
   await submitIdEntry(page, "sandbox-equip-item", { itemId: "22" });
   await expect(page.getByTestId("sandbox-equip-note")).toHaveText("item:22 converted");

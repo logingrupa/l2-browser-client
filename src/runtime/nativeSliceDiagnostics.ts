@@ -24,8 +24,6 @@ import type { createFootstepGroundSampler } from "../audio/footstepSurfaceGround
 import type { WorldAmbience } from "../audio/worldAmbience";
 import type { WorldMusic } from "../audio/worldMusic";
 import type { NativeCombatAudio, NativeCombatInspection } from "../audio/nativeCombatAudio";
-import type { NativeEffectShotPreview } from "../effects/nativeEffectShotPreview";
-import type { NativePowerStrikePreview } from "../effects/nativePowerStrikePreview";
 import type { NativeEffectComponentPreview } from "../effects/nativeEffectComponentPreview";
 import type { NativeEffectInitPreview } from "../effects/nativeEffectInitPreview";
 import type { resolveNativeHumanHandAnchor } from "../assets/native/nativeHumanHandAnchor";
@@ -34,6 +32,7 @@ import type { createWorldPerformanceProbe } from "../engine/worldPerformanceProb
 import type { NativeFlameReplayClock, NativeSliceWorld } from "./loadNativeSliceWorld";
 import type { NativeSliceAudio } from "./loadNativeSliceAudio";
 import type { NativeSliceEffects } from "./createNativeSliceEffects";
+import type { SandboxTargetSpawn } from "./sandboxTargetNpc";
 import type { WorldMovement, WorldMovementCollisionCells, WorldMovementInspection } from "./worldMovementWiring";
 import type { MovementWalkTrace } from "../scene/world/movement/movementPresenter";
 import type { WorldEnvironment, WorldEnvironmentInspection } from "./worldEnvironmentWiring";
@@ -57,7 +56,8 @@ export interface NativeSliceDiagnosticInputs {
   adapter: NativeSliceAdapter;
   ui: WorldInterface;
   playerProfile: NativePlayerProfile;
-  musveren: NativeNpcProfile;
+  sandboxTarget: SandboxTargetSpawn;
+  sandboxTargetProfile: NativeNpcProfile | null;
   handAnchor: ReturnType<typeof resolveNativeHumanHandAnchor>;
   specialAttackPreview: { clip: string | null; reason: string | null };
   locomotionClips: ReturnType<typeof resolveNativeLocomotionClips>;
@@ -100,7 +100,7 @@ function nativeSliceSnapshot(inputs: NativeSliceDiagnosticInputs) {
     groundContact: inspectNativeGroundContact(scene, inputs.localSurfaceContact(), section),
     doors: doors ? { manifestSha256: world.movers!.manifestSha256, ...doors.inspection() } : null,
     skinMeshes: scene.meshes.filter(mesh => mesh.metadata?.l2NativeSkinWeights).map(mesh => ({ name: mesh.name, ...mesh.metadata.l2NativeSkinWeights })),
-    nativeAttackReference: "unverified", nativeNpcProfile: inputs.musveren ?? null,
+    nativeAttackReference: "unverified", sandboxTarget: inputs.sandboxTarget, nativeNpcProfile: inputs.sandboxTargetProfile,
     materialOverride: inputs.materialOverrides.snapshot(), diagnosticMaterials: visibleDiagnosticMaterials(scene),
     nativeFlames: flames.presentation?.inspect() ?? null, flameFailure: flames.failure ?? null,
     nativeSky: world.sky?.inspection() ?? null, skyFailure: world.skyFailure,
@@ -111,7 +111,6 @@ function nativeSliceSnapshot(inputs: NativeSliceDiagnosticInputs) {
         decoGrass: { manifest: audio.decoGrass.manifest, failure: audio.decoGrassFailure } },
       worldAudio: { failure: worldAudio.failure, loading: worldAudio.loading, ambience: worldAudio.ambience?.inspection() ?? null, music: worldAudio.music?.inspection() ?? null },
       combat: inputs.combatAudio?.inspection() ?? null, combatFailure: inputs.combatFailure },
-    powerStrike: { reason: effects.powerStrikeReason, action: effects.powerStrike?.snapshot() ?? null, shot: effects.shotEffect?.snapshot() ?? null },
     devSheet: inputs.ui.sheet.inspect(),
     flameReplay: flames.clock ? { ...flames.clock.inspect(), billboardTarget: "browser camera position proxy; native viewport actor equality unverified" } : null,
     nativeTerrain: section ? "source-section-loaded" : "not-loaded-in-actor-scene", phase2Networking: false,
@@ -206,7 +205,7 @@ declare global { interface Window { __nativeSlice?: { snapshot(): { entities: Re
   collisionCells?: WorldMovementCollisionCells; movement?: WorldMovementInspection; environment?: WorldEnvironmentInspection;
   groundContact?: ReturnType<typeof inspectNativeGroundContact>;
   doors?: (ReturnType<ReturnType<typeof createNativeDoorInteractions>["inspection"]> & { manifestSha256: string }) | null;
-  nativeAttackReference: string; nativeNpcProfile: NativeNpcProfile | null; nativeTerrain: string; phase2Networking: boolean; worldFailure: string | null;
+  nativeAttackReference: string; sandboxTarget?: SandboxTargetSpawn; nativeNpcProfile?: NativeNpcProfile | null; nativeTerrain: string; phase2Networking: boolean; worldFailure: string | null;
   materialOverride?: ReturnType<ReturnType<typeof createNativeMaterialOverrides>["snapshot"]>; diagnosticMaterials?: DiagnosticMaterialRecord[];
   nativeFlames?: ReturnType<NativeFlamePresentation["inspect"]> | null; flameFailure?: string | null;
   nativeSky?: ReturnType<NativeSkyPresentation["inspection"]> | null; skyFailure?: string | null;
@@ -219,7 +218,6 @@ declare global { interface Window { __nativeSlice?: { snapshot(): { entities: Re
     combat?: NativeCombatInspection | null; combatFailure?: string | null };
   skillCast?: SkillCastRecordInspection & { hitTimeSource: string; animation: SkillCastAnimationInspection; sound: SkillSoundStagesInspection;
     effects: SkillCastEffectsOutcome };
-  powerStrike?: { reason: string | null; action: ReturnType<NativePowerStrikePreview["snapshot"]> | null; shot: ReturnType<NativeEffectShotPreview["snapshot"]> | null };
   devSheet?: ReturnType<WorldInterface["sheet"]["inspect"]>;
   flameReplay?: (ReturnType<NativeFlameReplayClock["inspect"]> & { billboardTarget: string }) | null;
   viewFog?: FogState | null;

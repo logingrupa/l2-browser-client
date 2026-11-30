@@ -15,13 +15,12 @@ import type { NativeCombatAudio } from "../audio/nativeCombatAudio";
 import { attachWorldAudioControls } from "../audio/worldAudioControls";
 import { attachNativeFootstepControls } from "../audio/nativeFootstepControls";
 import { attachNativeCombatAudioControls } from "../audio/nativeCombatAudioControls";
-import { attachNativePowerStrikeControls } from "../ui/nativePowerStrikeControls";
 import { attachNativeLocomotionControls } from "../ui/nativeLocomotionControls";
 import { attachNativeEffectComponentControls } from "../ui/nativeEffectComponentControls";
 import { attachNativeEffectInitControls } from "../ui/nativeEffectInitControls";
 import { attachAssetImport } from "../ui/AssetImportPanel";
 import { isSceneSuspended, setSceneSuspended } from "../engine/renderSuspension";
-import { PRESENTATION_CHOICE, createNativeSliceSheetTools, pickRows, worldAudioVariables, type NativeSliceSheetTools } from "./nativeSliceSheet";
+import { createNativeSliceSheetTools, pickRows, worldAudioVariables, type NativeSliceSheetTools } from "./nativeSliceSheet";
 import { attachNativeSliceDebugSection } from "./nativeSliceDebug";
 import { attachNativeSliceCharacterSheet } from "./attachNativeSliceCharacterSheet";
 import { attachNativeSliceWorldSheet, type NativeSliceCameraControls } from "./attachNativeSliceWorldSheet";
@@ -174,10 +173,10 @@ function attachMovementSection(section: DevSection, context: NativeSliceSheetCon
 }
 
 function attachCombatSection(section: DevSection, context: NativeSliceSheetContext, tools: NativeSliceSheetTools) {
-  const { adapter, registry, specialAttackPreview, combatAudio, effects } = context;
+  const { adapter, specialAttackPreview, combatAudio } = context;
   const { button, describe, actorVariables } = tools;
   const actionGroup = section.group("actions", "Actions"), hitGroup = section.group("hit-sounds", "Hit sounds");
-  const powerStrikeGroup = section.group("power-strike", "Power Strike at target"), lifeGroup = section.group("life", "Life");
+  const lifeGroup = section.group("life", "Life");
   const specialAttackText = specialAttackPreview.reason ??
     "Original special-attack animation with its direct sound cues, the optional timed init effects (Effects tab) and hit sounds at its AttackShot. Full native skill playback remains unverified.";
   button(actionGroup, "Fighter attack", () => adapter.dispatch({ type: "set-animation", entityId: "local-player", animation: "attack" }),
@@ -185,12 +184,6 @@ function attachCombatSection(section: DevSection, context: NativeSliceSheetConte
   button(actionGroup, "Special attack preview", () => adapter.dispatch({ type: "preview-action", action: "special-attack" }),
     { testId: "native-special-attack-preview", disabled: specialAttackPreview.clip === null, hint: specialAttackText,
       variables: () => [{ name: "specialAttack.clip", value: () => specialAttackPreview.clip ?? "unavailable", values: "original clip", source: "fighter animation archive", status: "native" }, ...actorVariables("local-player", "fighter")] });
-  button(actionGroup, "Musveren attack", () => adapter.dispatch({ type: "set-animation", entityId: "native-musveren", animation: "attack" }),
-    { hint: "Greater Musveren plays its original atk01 clip (its own direct cues). Its AttackShot plays the fighter's defense and damage sounds - conditional: native route C, but no server record proves the hit.", variables: () => actorVariables("native-musveren", "musveren") });
-  button(actionGroup, "Musveren death", () => adapter.dispatch({ type: "set-health", entityId: "native-musveren", health: 0 }),
-    { hint: "Sets Musveren's synthetic health to 0: original death clip and its death cue.", variables: () => actorVariables("native-musveren", "musveren") });
-  button(actionGroup, "Revive Musveren", () => adapter.dispatch({ type: "set-health", entityId: "native-musveren", health: 100 }),
-    { hint: "Restores Musveren's synthetic health.", variables: () => actorVariables("native-musveren", "musveren") });
   if (specialAttackPreview.reason) actionGroup.note(specialAttackPreview.reason, { tone: "warning", testId: "native-special-attack-status" });
   const combatControls = attachNativeCombatAudioControls(hitGroup.element, combatAudio, context.combatFailure, () => context.audio.mixer.unlock());
   context.addRelease(() => combatControls.dispose());
@@ -199,17 +192,6 @@ function attachCombatSection(section: DevSection, context: NativeSliceSheetConte
     const description = card.description ?? combatRows.find(row => row.name === card.names[0])?.detail;
     describe.element(card.element, { title: card.title, ...(description ? { description } : {}), variables: () => pickRows(combatRows, card.names) });
   }
-  const { powerStrike, shotEffect } = effects;
-  const powerStrikeControls = attachNativePowerStrikeControls(powerStrikeGroup.element, powerStrike, shotEffect, effects.powerStrikeReason, context.focusEffectCamera);
-  context.addRelease(() => powerStrikeControls.dispose());
-  describe.testId(powerStrikeGroup.element, "native-power-strike-controls", { title: "Power Strike at target",
-    description: `Charges the original init effects, then plays the special-attack clip at Greater Musveren (selected, or the only NPC when nothing is selected) and shows the original impact components at its AttackShot. Its hit sounds play at any distance (no reach check for this explicit target). Cast/shot sounds are skillsoundgrp name-match candidates; targeting and particle policy are a ${PRESENTATION_CHOICE}. No damage is applied. The no-target viewer (dev) reproduces the PawnViewer fallback for side-by-side checks only: the fighter is its own target, so the impact plays with rotation 0, half its collision radius back along source +X.`,
-    variables: () => [
-      { name: "powerStrike.pending", value: () => String(powerStrike?.snapshot().pending ?? false), values: "true | false", source: "nativePowerStrikePreview", status: "presentation" },
-      { name: "powerStrike.target", value: () => powerStrike?.snapshot().targetName ?? registry.selectedEntity?.displayName ?? "Greater Musveren (default)", values: "Greater Musveren", source: "selection, else the slice's only NPC", status: "presentation" },
-      { name: "powerStrike.impact", value: () => shotEffect?.snapshot().status ?? "unavailable", values: "off | loading | armed | waiting | playing | completed | failed", source: "AttackShot event of the original SpAtk01_1HS clip", status: "native" },
-      ...(combatAudio ? pickRows(combatAudio.describe(), ["combat.powerStrikeSounds"]) : []),
-    ] });
   button(lifeGroup, "Fighter death", () => adapter.dispatch({ type: "set-health", entityId: "local-player", health: 0 }),
     { hint: "Sets the fighter's synthetic health to 0: original death clip and death cue.", variables: () => actorVariables("local-player", "fighter") });
   button(lifeGroup, "Revive fighter", () => adapter.dispatch({ type: "set-health", entityId: "local-player", health: 100 }),

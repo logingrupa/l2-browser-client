@@ -34,7 +34,6 @@ vi.mock("../../src/runtime/mountSandboxWindowLayer", () => ({ mountSandboxWindow
 vi.mock("../../src/audio/worldAudioControls", () => ({ attachWorldAudioControls: runtimeBoundaryMocks.audioControls }));
 vi.mock("../../src/audio/nativeFootstepControls", () => ({ attachNativeFootstepControls: () => ({ dispose() {}, refresh() {}, describe: () => [] }) }));
 vi.mock("../../src/audio/nativeCombatAudioControls", () => ({ attachNativeCombatAudioControls: () => ({ update() {}, dispose() {}, describe: () => [], cards: () => [] }) }));
-vi.mock("../../src/ui/nativePowerStrikeControls", () => ({ attachNativePowerStrikeControls: () => ({ dispose() {} }) }));
 vi.mock("../../src/ui/nativeLocomotionControls", () => ({ attachNativeLocomotionControls: () => ({ dispose() {} }) }));
 vi.mock("../../src/ui/nativeAnimationAliasTable", () => ({ attachNativeAnimationAliasTable: () => ({ refresh() {}, dispose() {} }) }));
 vi.mock("../../src/ui/AssetImportPanel", () => ({ attachAssetImport: runtimeBoundaryMocks.assetImport }));
@@ -126,8 +125,7 @@ function resetRuntimeBoundaryMocks() {
   mocks.releaseSandboxWindowLayer.mockReset();
   mocks.sandboxWindowLayer.mockReset().mockReturnValue({ layer: { open: vi.fn(), refresh() {}, dispose() {} },
     release: mocks.releaseSandboxWindowLayer });
-  mocks.load.mockResolvedValue({ models: new Map([[servedCharacterZeroPlayerProfile.catalogId, {}], ["musveren:0", { manifest: { source: { object: "Native.Musveren" } } }]]),
-    ...servedCharacterZeroCatalogSelection, npcProfiles: new Map([["npc:21622", { id: "npc:21622", npcId: 21622, mesh: "Native.Musveren", collisionHeight: 36, sourceUnitsPerMetre: 100, drawScale: 1.2, drawScale3D: [1, 1, 1] }]]) });
+  mocks.load.mockResolvedValue({ models: new Map([[servedCharacterZeroPlayerProfile.catalogId, {}]]), ...servedCharacterZeroCatalogSelection, npcProfiles: new Map() });
   mocks.section.mockResolvedValue(null);
   mocks.flames.mockImplementation(async () => ({ validateReplayTime: vi.fn(), update: vi.fn(), inspect: () => ({ status: "not-present", failure: null }), dispose: vi.fn() }));
   mocks.camera.mockReturnValue(mocks.detachCamera); mocks.targeting.mockReturnValue(mocks.detachTargeting);

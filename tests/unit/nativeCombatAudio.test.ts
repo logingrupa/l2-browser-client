@@ -8,7 +8,7 @@ import { copyAssetPackage } from "./support/copyAssetPackage";
 import type { WorldAudioPlaybackReceipt, WorldAudioVoice, WorldAudioVoiceOptions } from "../../src/audio/WorldAudioMixer";
 import type { WorldEntity } from "../../src/world/worldTypes";
 import type { SuppliedAttackRecord } from "../../src/world/suppliedAttackRecords";
-import { createNativeCombatAudio, nativeAttackShotRoute, nativeCombatGain, nativePercentChance, summarizeNativeCombatDispatch,
+import { combatAudioTargetUnboundGap, createNativeCombatAudio, nativeAttackShotRoute, nativeCombatGain, nativePercentChance, summarizeNativeCombatDispatch,
   APP_RAND_RANGE, FALLBACK_SHOT_FRACTION, OFFLINE_OUTCOME, PRESENTATION_STATUS, type NativeCombatActor, type NativeCombatAudioOptions } from "../../src/audio/nativeCombatAudio";
 import { loadNativeCombatAudio, parseNativeCombatManifest, type NativeCombatAudioBundle, type NativeCombatRole,
   type NativeCombatSelection, type NativeCombatSoundSet } from "../../src/audio/loadNativeCombatAudio";
@@ -98,13 +98,13 @@ function fakeMixer() {
 }
 
 function fixture(options: NativeCombatAudioOptions = {}, randoms: number[] = [], listener: [number, number, number] | null = null) {
-  const entities = new Map<string, WorldEntity>([["local-player", entity("local-player", "local-player", 0)], ["native-musveren", entity("native-musveren", "monster", 1.4)]]);
-  const clocks = new Map<string, NativeActorClock | null>([["local-player", clock("Wait", 0, { mode: "loop" })], ["native-musveren", clock("Wait", 0, { mode: "loop" })]]);
+  const entities = new Map<string, WorldEntity>([["local-player", entity("local-player", "local-player", 0)], ["npc-21622-1", entity("npc-21622-1", "monster", 1.4)]]);
+  const clocks = new Map<string, NativeActorClock | null>([["local-player", clock("Wait", 0, { mode: "loop" })], ["npc-21622-1", clock("Wait", 0, { mode: "loop" })]]);
   let selected: string | null = null, paused = false, suppliedAttackRecord: SuppliedAttackRecord | null = null;
   const fake = fakeMixer();
   const actors: NativeCombatActor[] = [
     { entityId: "local-player", catalogId: "human-male-fighter:0", asset: fighterAsset, collisionRadiusMetres: .09, collisionHeightMetres: .235 },
-    { entityId: "native-musveren", catalogId: "musveren:0", asset: monsterAsset, collisionRadiusMetres: .18, collisionHeightMetres: .3 }];
+    { entityId: "npc-21622-1", catalogId: "musveren:0", asset: monsterAsset, collisionRadiusMetres: .18, collisionHeightMetres: .3 }];
   const queue = [...randoms];
   const combat = createNativeCombatAudio(bundle, fake.mixer, {
     entity: id => entities.get(id) ?? null, sourceClock: id => clocks.get(id) ?? null,
@@ -116,6 +116,14 @@ function fixture(options: NativeCombatAudioOptions = {}, randoms: number[] = [],
     supplyAttack(record: SuppliedAttackRecord | null) { suppliedAttackRecord = record; } };
 }
 type Fixture = ReturnType<typeof fixture>;
+function localPlayerOnlyCombat() {
+  const fake = fakeMixer(), localPlayer = entity("local-player", "local-player", 0);
+  const combat = createNativeCombatAudio(bundle, fake.mixer, {
+    entity: id => id === localPlayer.id ? localPlayer : null, sourceClock: () => null, selectedEntityId: () => null,
+    suppliedAttack: () => null, paused: () => false,
+  }, [{ entityId: localPlayer.id, catalogId: "human-male-fighter:0", asset: fighterAsset, collisionRadiusMetres: .09, collisionHeightMetres: .235 }]);
+  return { combat, ...fake };
+}
 const keys = (fake: Fixture) => fake.voices.map(voice => voice.key);
 
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
@@ -166,9 +174,9 @@ describe("browser combat hit sounds (native Q4 routes)", () => {
     expect(voiceWithoutListener.position).toBeUndefined(); expect(voiceWithoutListener.gain).toBeCloseTo(flatVolumeGain, 12);
     step("local-player", clock("Atk01_Hand", .43));
     expect(keys(fake).slice(1)).toEqual(["key:ItemSound.fist_1", "key:MonSound.Hit_Bone_6", "key:MonSound.field_stalker_dmg_1"]);
-    expect(fake.voices.slice(1).map(voice => voice.owner)).toEqual(["native-combat:local-player", "native-combat:native-musveren", "native-combat:native-musveren"]);
+    expect(fake.voices.slice(1).map(voice => voice.owner)).toEqual(["native-combat:local-player", "native-combat:npc-21622-1", "native-combat:npc-21622-1"]);
     const hit = combat.inspection().lastHit!;
-    expect(hit).toMatchObject({ attackerId: "local-player", targetId: "native-musveren", notify: "Fighter.AnimNotify_AttackShot145", route: "C",
+    expect(hit).toMatchObject({ attackerId: "local-player", targetId: "npc-21622-1", notify: "Fighter.AnimNotify_AttackShot145", route: "C",
       sourceTimeSeconds: .42, outcome: "played", flags: 0, shotRoute: "defense", shot: { index: 1, count: 2 }, reachGated: true });
     expect(hit.sounds.map(sound => [sound.role, sound.volume, sound.radiusUnits])).toEqual([["defense", 250, 50], ["damage", 250, 50]]);
     expect(hit.distanceMetres).toBeCloseTo(1.13, 9);
@@ -192,16 +200,16 @@ describe("browser combat hit sounds (native Q4 routes)", () => {
     const attackingPlayer = entity("local-player", "local-player", 0, { animation: "attack", animationSequence: 1 });
     fake.entities.set("local-player", attackingPlayer);
     const supply = (flags: number, soulshot: boolean, attackerAnimationSequence: number) => fake.supplyAttack({ attackerAnimationSequence,
-      attack: { type: "attack", attackerId: "local-player", targetId: "native-musveren", flags, soulshot } });
+      attack: { type: "attack", attackerId: "local-player", targetId: "npc-21622-1", flags, soulshot } });
     const attackShotDispatch = () => {
       fake.endAll(); fake.step("local-player", clock("Atk01_Hand", .016)); fake.step("local-player", clock("Atk01_Hand", .43));
       return fake.combat.inspection().recent.filter(row => row.route === "C").at(-1)!;
     };
     supply(0x80, false, 1);
-    expect(attackShotDispatch()).toMatchObject({ targetId: "native-musveren", flags: 0x80, shotRoute: "miss", outcome: "miss", sounds: [] });
+    expect(attackShotDispatch()).toMatchObject({ targetId: "npc-21622-1", flags: 0x80, shotRoute: "miss", outcome: "miss", sounds: [] });
     supply(0, true, 1);
     const soulshotDispatch = attackShotDispatch();
-    expect(soulshotDispatch).toMatchObject({ targetId: "native-musveren", flags: 0, shotRoute: "soulshot", outcome: "played", reachGated: false });
+    expect(soulshotDispatch).toMatchObject({ targetId: "npc-21622-1", flags: 0, shotRoute: "soulshot", outcome: "played", reachGated: false });
     expect(soulshotDispatch.sounds.map(sound => sound.reference)).toContain("SkillSound.Soul_Shot_Shot");
     supply(0x80, false, 0);
     expect(attackShotDispatch()).toMatchObject({ outcome: "no-target", flags: null, shotRoute: null });
@@ -214,7 +222,7 @@ describe("browser combat hit sounds (native Q4 routes)", () => {
     fake.combat.setReach(2); fake.combat.setTargetRule("selected");
     fake.step("local-player", clock("Atk01_Hand", .016)); fake.step("local-player", clock("Atk01_Hand", .43));
     expect(fake.combat.inspection().recent.slice(-1)[0]!.outcome).toBe("no-target");
-    fake.select("native-musveren"); fake.entities.set("native-musveren", entity("native-musveren", "monster", 1.4, { health: 0 }));
+    fake.select("npc-21622-1"); fake.entities.set("npc-21622-1", entity("npc-21622-1", "monster", 1.4, { health: 0 }));
     fake.step("local-player", clock("Atk01_Hand", .016)); fake.step("local-player", clock("Atk01_Hand", .43));
     expect(fake.combat.inspection().recent.slice(-1)[0]!.outcome).toBe("target-dead");
     fake.entities.set("local-player", entity("local-player", "local-player", 0, { health: 0 }));
@@ -261,13 +269,13 @@ describe("browser combat hit sounds (native Q4 routes)", () => {
   it("Musveren: empty attack_sound1 stays silent, no AttackVoice for NPCs, fighter defense/damage via chargrp or chest armor (conditional)", () => {
     const emptyAttackSoundPick = 0, defensePick = 0, skippedPlayerDamageRollAboveCharSoundRandom = randomForAppRand(51);
     const fake = fixture({}, [emptyAttackSoundPick, defensePick, skippedPlayerDamageRollAboveCharSoundRandom]);
-    fake.step("native-musveren", clock("atk01", .02, { durationSeconds: 1.8333 })); fake.step("native-musveren", clock("atk01", .75, { durationSeconds: 1.8333 }));
+    fake.step("npc-21622-1", clock("atk01", .02, { durationSeconds: 1.8333 })); fake.step("npc-21622-1", clock("atk01", .75, { durationSeconds: 1.8333 }));
     const [item, shot] = fake.combat.inspection().recent;
     expect(item).toMatchObject({ route: "A", outcome: "no-sound", skipped: [{ role: "attackItem", reason: "empty-slot" }] });
     expect(shot!.sounds.map(sound => [sound.reference, sound.entityId, sound.volume, sound.radiusUnits])).toEqual([["ItemSound.armor_underwear_1", "local-player", 250, 30]]);
     expect(shot!.skipped).toEqual([{ role: "damage", reason: "chance", detail: "appRand()%100 > 50 (p 0.510)" }]);
     fake.entities.set("local-player", entity("local-player", "local-player", 0, { equipment: { upper: 22 } }));
-    fake.step("native-musveren", clock("atk01", .02, { durationSeconds: 1.8333 })); fake.step("native-musveren", clock("atk01", .75, { durationSeconds: 1.8333 }));
+    fake.step("npc-21622-1", clock("atk01", .02, { durationSeconds: 1.8333 })); fake.step("npc-21622-1", clock("atk01", .75, { durationSeconds: 1.8333 }));
     expect(fake.combat.inspection().lastHit!.sounds.map(sound => [sound.reference, sound.radiusUnits])).toEqual([["ItemSound.armor_leather_3", 40], ["ChrSound.MHFighter_Dmg_1", 30]]);
   });
 
@@ -297,13 +305,13 @@ describe("browser combat hit sounds (native Q4 routes)", () => {
 
   it("Power Strike at target: cast at clip start, no reach gate for the explicit target, shot + defense + damage at AttackShot", () => {
     const fake = fixture();
-    fake.entities.set("native-musveren", entity("native-musveren", "monster", 30));
-    fake.entities.set("local-player", entity("local-player", "local-player", 0, { animation: "attack", actionPreview: "special-attack", actionTargetId: "native-musveren" }));
+    fake.entities.set("npc-21622-1", entity("npc-21622-1", "monster", 30));
+    fake.entities.set("local-player", entity("local-player", "local-player", 0, { animation: "attack", actionPreview: "special-attack", actionTargetId: "npc-21622-1" }));
     fake.step("local-player", clock("SpAtk01_1HS", .016, { durationSeconds: 1.5667 }));
     expect(keys(fake)).toEqual(["key:SkillSound.power_strike_cast"]);
     fake.step("local-player", clock("SpAtk01_1HS", .93, { durationSeconds: 1.5667 }));
     expect(keys(fake).slice(1)).toEqual(["key:ItemSound.fist_1", "key:SkillSound.power_strike_shot", "key:MonSound.Hit_Bone_6", "key:MonSound.field_stalker_dmg_1"]);
-    expect(fake.combat.inspection().lastHit).toMatchObject({ special: true, notify: "Fighter.AnimNotify_AttackShot167", reachGated: false, targetId: "native-musveren" });
+    expect(fake.combat.inspection().lastHit).toMatchObject({ special: true, notify: "Fighter.AnimNotify_AttackShot167", reachGated: false, targetId: "npc-21622-1" });
     expect(fake.combat.inspection().lastHit!.distanceMetres).toBeGreaterThan(29);
   });
 
@@ -319,8 +327,8 @@ describe("browser combat hit sounds (native Q4 routes)", () => {
 
   it("test auditions: full impact ignoring reach and probabilities; later server flags take their native branch", () => {
     const fake = fixture({ enabled: false }, [randomForAppRand(99), randomForAppRand(99), randomForAppRand(99), randomForAppRand(99)]);
-    fake.entities.set("native-musveren", entity("native-musveren", "monster", 40));
-    expect(fake.combat.test("musveren-hit")).toMatchObject({ attackerId: "native-musveren", targetId: "local-player", outcome: "played" });
+    fake.entities.set("npc-21622-1", entity("npc-21622-1", "monster", 40));
+    expect(fake.combat.test("monster-hit")).toMatchObject({ attackerId: "npc-21622-1", targetId: "local-player", outcome: "played" });
     expect(keys(fake)).toEqual(["key:ItemSound.armor_underwear_1", "key:ChrSound.MHFighter_Dmg_1"]);
     fake.combat.test("player-hit", 0x20);
     expect(keys(fake).slice(2)).toEqual(["key:ItemSound.fist_1", "key:SkillSound.Critical_Hit_02", "key:MonSound.field_stalker_dmg_1"]);
@@ -331,6 +339,14 @@ describe("browser combat hit sounds (native Q4 routes)", () => {
     expect(fake.combat.test("player-hit", 0x40)!.sounds.map(sound => sound.role)).toEqual(["attackItem", "defense", "damage"]);
     fake.combat.test("power-strike");
     expect(keys(fake).slice(-4)).toEqual(["key:ItemSound.fist_1", "key:SkillSound.power_strike_shot", "key:MonSound.Hit_Bone_6", "key:MonSound.field_stalker_dmg_1"]);
+    expect(fake.combat.inspection().testGap).toBeNull();
+  });
+
+  it("names the unbound combat target gap and plays no test impact when only the local player is bound", () => {
+    const playerOnly = localPlayerOnlyCombat();
+    expect(playerOnly.combat.inspection().testGap).toBe(combatAudioTargetUnboundGap);
+    for (const scenario of ["player-hit", "monster-hit", "power-strike"] as const) expect(playerOnly.combat.test(scenario)).toBeNull();
+    expect(playerOnly.mixer.startVoice).not.toHaveBeenCalled();
   });
 
   it("labels the hand-typed native-combat-audio routing unresolved in the diagnostics and still plays its admitted sounds", () => {
@@ -364,8 +380,8 @@ describe("browser combat hit sounds (native Q4 routes)", () => {
 
   it("stops an entity's voices on despawn and every owner on dispose; disposal is final", () => {
     const fake = fixture();
-    fake.step("native-musveren", clock("atk01", .02)); fake.entities.delete("native-musveren"); fake.combat.update();
-    expect(fake.mixer.stopOwner).toHaveBeenCalledWith("native-combat:native-musveren");
+    fake.step("npc-21622-1", clock("atk01", .02)); fake.entities.delete("npc-21622-1"); fake.combat.update();
+    expect(fake.mixer.stopOwner).toHaveBeenCalledWith("native-combat:npc-21622-1");
     fake.combat.dispose(); fake.combat.dispose();
     expect(fake.mixer.stopOwner).toHaveBeenCalledWith("native-combat:local-player");
     fake.step("local-player", clock("Atk01_Hand", .016)); fake.step("local-player", clock("Atk01_Hand", .43));
@@ -412,7 +428,7 @@ describe("browser combat hit sounds (native Q4 routes)", () => {
     expect(row("combat.attackItem").value()).toBe("none yet");
     fake.combat.test("player-hit");
     expect(row("combat.attackItem").value()).toBe("sword_small_1 · slot 1/2 · gain 0.20");
-    expect(row("combat.lastHit").value()).toContain("local-player → native-musveren");
+    expect(row("combat.lastHit").value()).toContain("local-player → npc-21622-1");
   });
 });
 
@@ -526,6 +542,9 @@ describe("combat audio controls", () => {
     expect(reachValue.textContent).toBe("3.2 m");
     expect(root.find("native-combat-last-hit")!.textContent).toBe("none yet");
     expect(root.find("native-combat-status")!.hidden).toBe(true);
+    expect(root.find("native-combat-test-gap")!.hidden).toBe(true);
+    expect(["native-combat-test-player", "native-combat-test-monster", "native-combat-test-power-strike"].map(testid => root.find(testid)!.disabled))
+      .toEqual([false, false, false]);
     expect([...root.children].every(child => !child.attributes.has("title"))).toBe(true);
     root.find("native-combat-test-player")!.dispatchEvent(new Event("click"));
     expect(unlock).toHaveBeenCalledTimes(1);
@@ -540,6 +559,21 @@ describe("combat audio controls", () => {
     root.find("native-combat-test-player")!.dispatchEvent(new Event("click")); expect(unlock).toHaveBeenCalledTimes(1);
   });
 
+  it("disables the test impacts and shows the named gap when no NPC is bound to combat audio", () => {
+    vi.stubGlobal("document", { createElement: (tag: string) => new FakeElement(tag) });
+    const host = new FakeElement("div");
+    attachNativeCombatAudioControls(host as unknown as HTMLElement, localPlayerOnlyCombat().combat, null);
+    const root = host.children[0]!;
+    expect(["native-combat-test-player", "native-combat-test-monster", "native-combat-test-power-strike"].map(testid => root.find(testid)!.disabled))
+      .toEqual([true, true, true]);
+    expect(root.find("native-combat-enabled")!.children.every(chip => !chip.disabled)).toBe(true);
+    expect(root.find("native-combat-reach")!.disabled).toBe(false);
+    const testGap = root.find("native-combat-test-gap")!;
+    expect(testGap.hidden).toBe(false);
+    expect(testGap.textContent).toBe(`${combatAudioTargetUnboundGap}: no NPC is bound to combat audio, so the test impacts have no target; sandbox spawns have no combat-audio binding`);
+    expect(root.find("native-combat-status")!.hidden).toBe(true);
+  });
+
   it("disables everything and keeps the failure visible when the bundle is missing", () => {
     vi.stubGlobal("document", { createElement: (tag: string) => new FakeElement(tag) });
     const host = new FakeElement("div");
@@ -547,6 +581,7 @@ describe("combat audio controls", () => {
     const root = host.children[0]!;
     expect(root.find("native-combat-enabled")!.children.every(chip => chip.disabled)).toBe(true);
     expect(root.find("native-combat-reach")!.disabled).toBe(true);
+    expect(root.find("native-combat-test-gap")!.hidden).toBe(true);
     const status = root.find("native-combat-status")!;
     expect([status.textContent, status.hidden]).toEqual(["Hit sounds unavailable: network down", false]);
   });
@@ -579,13 +614,13 @@ describe.skipIf(!stagedCatalog?.combatAudio)("staged combat bundle with the real
     expect([config.roles.critical!.slots[0]!.object, config.roles.soulshot!.slots[0]!.object])
       .toEqual(["skillsound.critical_hit.critical_hit_02", "skillsound.soul_shot.soul_shot_shot"]);
     const [fighter, monster] = await Promise.all([archive("human-male-fighter:0"), archive("musveren:0")]);
-    const entities = new Map([["local-player", entity("local-player", "local-player", 0)], ["native-musveren", entity("native-musveren", "monster", 1.4)]]);
+    const entities = new Map([["local-player", entity("local-player", "local-player", 0)], ["npc-21622-1", entity("npc-21622-1", "monster", 1.4)]]);
     const clocks = new Map<string, NativeActorClock>();
     const fake = fakeMixer();
     const combat = createNativeCombatAudio(staged, fake.mixer, { entity: id => entities.get(id) ?? null, sourceClock: id => clocks.get(id) ?? null,
-      selectedEntityId: () => "native-musveren", suppliedAttack: () => null, paused: () => false }, [
+      selectedEntityId: () => "npc-21622-1", suppliedAttack: () => null, paused: () => false }, [
       { entityId: "local-player", catalogId: "human-male-fighter:0", asset: fighter, collisionRadiusMetres: .09 },
-      { entityId: "native-musveren", catalogId: "musveren:0", asset: monster, collisionRadiusMetres: .18 }], { random: () => 0 });
+      { entityId: "npc-21622-1", catalogId: "musveren:0", asset: monster, collisionRadiusMetres: .18 }], { random: () => 0 });
     expect(combat.inspection().diagnostics).toEqual(combatAudioRoleRoutingDiagnostics(staged));
     expect(fake.mixer.register).toHaveBeenCalledTimes(59);
     const step = (id: string, value: NativeActorClock) => { clocks.set(id, value); combat.update(); };
@@ -599,8 +634,8 @@ describe.skipIf(!stagedCatalog?.combatAudio)("staged combat bundle with the real
       ["defense", "monsound.Public_Hit_Bone.Hit_Bone_6", 250, 50], ["damage", "monsound.field_stalker.field_stalker_dmg_1", 250, 50]]);
     expect(combat.inspection().recent.slice(0, 2).map(row => row.sounds.map(sound => sound.object))).toEqual([
       ["chrsound.MHFighter_Normal_Attack.MHFighter_1H_Atk_1"], ["itemsound.Weapon_Fist.fist_1"]]);
-    step("native-musveren", clock("atk01", .01, { durationSeconds: 55 / 30 }));
-    step("native-musveren", clock("atk01", .75, { durationSeconds: 55 / 30 }));
+    step("npc-21622-1", clock("atk01", .01, { durationSeconds: 55 / 30 }));
+    step("npc-21622-1", clock("atk01", .75, { durationSeconds: 55 / 30 }));
     expect(combat.inspection().lastHit!.sounds.map(sound => [sound.reference, sound.radiusUnits])).toEqual([["ItemSound.armor_underwear_1", 30], ["ChrSound.MHFighter_Dmg_1", 30]]);
   });
 
@@ -615,13 +650,13 @@ describe.skipIf(!stagedCatalog?.combatAudio)("staged combat bundle with the real
     const attack = `Atk01_Hand_${cls}`, first = (player.manifest.animationEvents ?? [])
       .find(row => (row as { clip?: string }).clip === attack) as { sourceFrames: number; sourceRate: number };
     const durationSeconds = first.sourceFrames / first.sourceRate;
-    const entities = new Map([["local-player", entity("local-player", "local-player", 0)], ["native-musveren", entity("native-musveren", "monster", 1.4)]]);
+    const entities = new Map([["local-player", entity("local-player", "local-player", 0)], ["npc-21622-1", entity("npc-21622-1", "monster", 1.4)]]);
     const clocks = new Map<string, NativeActorClock>();
     const fake = fakeMixer();
     const combat = createNativeCombatAudio(staged, fake.mixer, { entity: id => entities.get(id) ?? null, sourceClock: id => clocks.get(id) ?? null,
-      selectedEntityId: () => "native-musveren", suppliedAttack: () => null, paused: () => false }, [
+      selectedEntityId: () => "npc-21622-1", suppliedAttack: () => null, paused: () => false }, [
       { entityId: "local-player", catalogId, asset: player, collisionRadiusMetres: .09 },
-      { entityId: "native-musveren", catalogId: "musveren:0", asset: monster, collisionRadiusMetres: .18 }], { random: appRandZeroAlwaysPlayingAttackVoice });
+      { entityId: "npc-21622-1", catalogId: "musveren:0", asset: monster, collisionRadiusMetres: .18 }], { random: appRandZeroAlwaysPlayingAttackVoice });
     expect(combat.inspection().diagnostics).toEqual(combatAudioRoleRoutingDiagnostics(staged));
     const step = (id: string, value: NativeActorClock) => { clocks.set(id, value); combat.update(); };
     step("local-player", clock(attack, .01, { durationSeconds })); fake.endAll();
@@ -631,8 +666,8 @@ describe.skipIf(!stagedCatalog?.combatAudio)("staged combat bundle with the real
       ["B", pkg, [voice]], ["A", pkg, ["itemsound.Weapon_Fist.fist_1"]],
       ["C", pkg, ["monsound.Public_Hit_Bone.Hit_Bone_6", "monsound.field_stalker.field_stalker_dmg_1"]]]);
     expect(recent.filter(row => row.route === "C").map(row => row.shot)).toEqual([{ index: 1, count: 2 }, { index: 2, count: 2 }]);
-    step("native-musveren", clock("atk01", .01, { durationSeconds: 55 / 30 }));
-    step("native-musveren", clock("atk01", .75, { durationSeconds: 55 / 30 }));
+    step("npc-21622-1", clock("atk01", .01, { durationSeconds: 55 / 30 }));
+    step("npc-21622-1", clock("atk01", .75, { durationSeconds: 55 / 30 }));
     expect(combat.inspection().lastHit!.sounds.map(sound => sound.reference)).toEqual(["ItemSound.armor_underwear_1", hurt]);
     combat.dispose();
   });

@@ -44,10 +44,8 @@ function labelDiagnosticOf(presentation: EntityPresentation): string | null {
 }
 
 export interface EntityPivotView {
-  readonly entityId: string;
   readonly root: TransformNode;
   isValid(): boolean;
-  getWorldPositionToRef(out: Vector3): boolean;
 }
 
 export class EntityRegistry {
@@ -110,11 +108,7 @@ export class EntityRegistry {
     const root = owner.visual.root;
     const isValid = () => !this.isDisposed && this.entities.get(entityId) === owner &&
       owner.visual.root === root && !root.isDisposed() && root.isEnabled();
-    return { entityId, root, isValid,
-      getWorldPositionToRef(out) {
-        if (!isValid()) return false;
-        root.computeWorldMatrix(true); out.copyFrom(root.getAbsolutePosition()); return true;
-      } };
+    return { root, isValid };
   }
 
   select(entityId: string | null): void {

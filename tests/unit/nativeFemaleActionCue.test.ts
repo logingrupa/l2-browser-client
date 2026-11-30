@@ -6,12 +6,11 @@ import { createNativeActionCuePreview, type NativeActionCuePreview } from "../..
 import type { NativeActorClock } from "../../src/assets/native/NativeActor";
 import type { WorldAudioPlaybackReceipt } from "../../src/audio/WorldAudioMixer";
 
-const femaleId = "human-female-fighter:0", maleId = "human-male-fighter:0", monsterId = "musveren:0";
+const femaleId = "human-female-fighter:0", maleId = "human-male-fighter:0";
 const femaleHash = "ce3984dded01419ce9fc1ec1644ffe06346803f889d5925684d583a154015990";
 const femalePath = `artifacts/native-parity/research/native-ffighter-expansion-20261107/build-corrected/jobs/human-female-fighter/${femaleHash}/asset.l2asset`;
 const maleHash = "678067311414990c82307a045f01b3da0cb083d2075ed927c83372ca647bd2d5";
-const monsterHash = "6b6f7d72b2f81bdcca2991bcc84b0eb908a689eadcda8bc7f9b94c78c290fd03";
-const malePath = `public/l2/${maleHash}/asset.l2asset`, monsterPath = `public/l2/${monsterHash}/asset.l2asset`;
+const malePath = `public/l2/${maleHash}/asset.l2asset`;
 const deathTimes = [0.21250000735744834, 0.4250000147148967, 1.1000000201165676, 2.1812500581145287];
 const deathSounds = ["MonSound2.heltor_silenos.h_silenos_wait_alt_1", "ChrSound.FHFighter_Basic_Action.FHFighter_Death",
   "ChrSound.Character_Public.Death_Fall_Knee", "ChrSound.Character_Public.Death_Fall_Light"];
@@ -157,37 +156,27 @@ describe.skipIf(!existsSync(femalePath))("female source action cue selection and
     expect(preview.inspection().available).toBe(0);
   });
 
-  describe.skipIf(!existsSync(malePath) || !existsSync(monsterPath))("route selection with existing actors", () => {
-    let male: AssetPackage, monster: AssetPackage;
+  describe.skipIf(!existsSync(malePath))("route selection with existing actors", () => {
+    let male: AssetPackage;
     beforeAll(async () => {
-      const bytes = [new Uint8Array(readFileSync(malePath)), new Uint8Array(readFileSync(monsterPath))];
-      expect(await sha256(bytes[0]!)).toBe(maleHash); expect(await sha256(bytes[1]!)).toBe(monsterHash);
-      [male, monster] = await Promise.all(bytes.map(readAssetPackage)) as [AssetPackage, AssetPackage];
+      const bytes = new Uint8Array(readFileSync(malePath));
+      expect(await sha256(bytes)).toBe(maleHash);
+      male = await readAssetPackage(bytes);
     });
 
-    it("keeps legacy nine-cue behavior with female absent or present when selection is omitted", async () => {
-      for (const includeFemale of [false, true]) {
-        const assets = new Map([[maleId, male], [monsterId, monster]]);
-        if (includeFemale) assets.set(femaleId, female);
-        const preview = await createNativeActionCuePreview(assets, mixer()); previews.push(preview);
-        expect(preview.inspection()).toMatchObject({ available: 9, diagnostics: [] });
-        expect(preview.inspection().coverage).toHaveLength(4);
-      }
-    });
-
-    it("selects female plus Musveren without requiring male", async () => {
-      const output = mixer(), preview = await createNativeActionCuePreview(new Map([[femaleId, female], [monsterId, monster]]), output,
-        { activeCatalogIds: [femaleId, monsterId] }); previews.push(preview);
-      expect(preview.inspection()).toMatchObject({ available: 9, diagnostics: [] });
-      expect(preview.inspection().coverage).toHaveLength(4); expect(output.register).toHaveBeenCalledTimes(9);
+    it("selects female without requiring or admitting male", async () => {
+      const output = mixer(), preview = await createNativeActionCuePreview(new Map([[femaleId, female], [maleId, male]]), output,
+        { activeCatalogIds: [femaleId] }); previews.push(preview);
+      expect(preview.inspection()).toMatchObject({ available: 4, diagnostics: [] });
+      expect(preview.inspection().coverage).toHaveLength(2); expect(output.register).toHaveBeenCalledTimes(4);
       expect(preview.inspection().coverage.some(entry => entry.assetId === male.manifest.id)).toBe(false);
     });
 
     it("deduplicates three shared payloads when both fighters are explicitly selected", async () => {
-      const output = mixer(), preview = await createNativeActionCuePreview(new Map([[femaleId, female], [maleId, male], [monsterId, monster]]), output,
-        { activeCatalogIds: [femaleId, maleId, monsterId, femaleId] }); previews.push(preview);
-      expect(preview.inspection()).toMatchObject({ available: 13, diagnostics: [] });
-      expect(output.register).toHaveBeenCalledTimes(10);
+      const output = mixer(), preview = await createNativeActionCuePreview(new Map([[femaleId, female], [maleId, male]]), output,
+        { activeCatalogIds: [femaleId, maleId, femaleId] }); previews.push(preview);
+      expect(preview.inspection()).toMatchObject({ available: 8, diagnostics: [] });
+      expect(output.register).toHaveBeenCalledTimes(5);
     });
   });
 });

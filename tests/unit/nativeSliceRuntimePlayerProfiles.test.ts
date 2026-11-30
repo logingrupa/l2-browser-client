@@ -10,7 +10,7 @@ async function selectServedProfile(profile: typeof servedCharacterZeroPlayerProf
   const body = {};
   runtimeBoundaryMocks.load.mockResolvedValueOnce({ ...catalog, playerProfile: profile,
     playerProfiles: new Map([[servedCharacterZeroPlayerProfile.id, servedCharacterZeroPlayerProfile], [profile.id, profile]]),
-    models: new Map([[profile.catalogId, body], ["musveren:0", catalog.models.get("musveren:0")]]) });
+    models: new Map([[profile.catalogId, body]]) });
   return body;
 }
 
@@ -23,7 +23,7 @@ describe("native slice runtime player profiles", () => {
     stops.push(await startRuntime(baseRuntimeSettings, new AbortController().signal));
     expect(runtimeBoundaryMocks.load.mock.calls[0]![1]).toBe("character-0");
     const profiles = runtimeBoundaryMocks.factory.mock.calls[0]![0];
-    expect([...profiles.keys()]).toEqual(["native-player:character-0", "native-musveren"]);
+    expect([...profiles.keys()]).toEqual(["native-player:character-0"]);
     const actor = profiles.get("native-player:character-0");
     expect(actor.clips).toMatchObject(servedCharacterZeroPlayerProfile.clips);
     expect(actor.clips.idle).toBe("Wait_Hand_MFighter");

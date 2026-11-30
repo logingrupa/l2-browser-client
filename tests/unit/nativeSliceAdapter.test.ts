@@ -12,8 +12,20 @@ const moveTypes = committedMoveTypes;
 function player(adapter: NativeSliceAdapter) { return adapter.getInitialState().find(entity => entity.id === "local-player")!; }
 function movingAdapter() { return new NativeSliceAdapter(origin, servedCharacterZeroPresentation, { walkSupported: true, speed, collision, moveTypes }); }
 function recorded(adapter: NativeSliceAdapter) { const events: WorldEvent[] = []; adapter.subscribe(event => events.push(event)); return events; }
+function spawnedTarget(adapter: NativeSliceAdapter) {
+  adapter.dispatch({ type: "spawn-npc", npcId: 21622 });
+  return adapter.getInitialState().find(entity => entity.npcId === 21622)!;
+}
 
 describe("native slice adapter boundary", () => {
+  it("starts with only the local player and places a spawned target one actor spacing along world +x", () => {
+    const adapter = movingAdapter();
+    expect(adapter.getInitialState().map(entity => entity.id)).toEqual(["local-player"]);
+    expect(adapter.initialSpawnEvents().map(event => event.entity.id)).toEqual(["local-player"]);
+    expect(spawnedTarget(adapter)).toMatchObject({ id: "npc-21622-1", kind: "monster", position: { x: origin.x + 1.4, y: origin.y, z: origin.z } });
+    adapter.dispose();
+  });
+
   it("answers move-local with one move record in source units and moves no entity itself", () => {
     const vector = new Vector3(2, 3, 4), adapter = new NativeSliceAdapter(vector, servedCharacterZeroPresentation, { walkSupported: false, speed, collision, moveTypes });
     expect(player(adapter)).toMatchObject({ position: origin, ...servedCharacterZeroPresentation });
@@ -41,7 +53,7 @@ describe("native slice adapter boundary", () => {
 
   it("targets repeated monster attacks without interrupting local movement and ignores unknown targets", () => {
     const adapter = movingAdapter();
-    const monster = adapter.getInitialState().find(entity => entity.id === "native-musveren")!;
+    const monster = spawnedTarget(adapter);
     adapter.dispatch({ type: "move-local", position: { x: 5, y: 3, z: 4 } });
     const movingPlayer = player(adapter), events = recorded(adapter);
     adapter.dispatch({ type: "set-animation", entityId: monster.id, animation: "attack" });
@@ -113,8 +125,9 @@ describe("native slice adapter boundary", () => {
 
   it("stops after a special-attack preview toward the monster on world +x with the source heading along source +X", () => {
     const adapter = new NativeSliceAdapter(origin, servedCharacterZeroPresentation, { walkSupported: true, specialAttackPreviewSupported: true, speed, collision, moveTypes });
+    const target = spawnedTarget(adapter);
     adapter.dispatch({ type: "move-local", position: { x: 9, y: 3, z: 4 } });
-    adapter.dispatch({ type: "preview-action", action: "special-attack", targetId: "native-musveren" });
+    adapter.dispatch({ type: "preview-action", action: "special-attack", targetId: target.id });
     adapter.dispatch({ type: "move-local", position: { x: 9, y: 3, z: 4 } });
     const events = recorded(adapter);
     adapter.dispatch({ type: "set-animation", animation: "idle" });
@@ -124,8 +137,8 @@ describe("native slice adapter boundary", () => {
 
   it("turns a standing pawn toward the special-attack target with a stop record at the target heading", () => {
     const adapter = new NativeSliceAdapter(origin, servedCharacterZeroPresentation, { walkSupported: true, specialAttackPreviewSupported: true, speed, collision, moveTypes });
-    const events = recorded(adapter);
-    adapter.dispatch({ type: "preview-action", action: "special-attack", targetId: "native-musveren" });
+    const target = spawnedTarget(adapter), events = recorded(adapter);
+    adapter.dispatch({ type: "preview-action", action: "special-attack", targetId: target.id });
     expect(events.filter(event => event.type === "stop")).toEqual([{ type: "stop", entityId: "local-player", position: { x: 200, y: 400, z: 300 }, heading: 0 }]);
     adapter.dispatch({ type: "set-animation", animation: "idle" });
     expect(events.filter(event => event.type === "stop")).toHaveLength(1);
@@ -188,11 +201,11 @@ describe("native slice adapter boundary", () => {
 
   it("emits removal once, preserves the local player and stops notifications after unsubscribe/dispose", () => {
     const adapter = new NativeSliceAdapter(origin, servedCharacterZeroPresentation), events: WorldEvent[] = [], listener = vi.fn((event: WorldEvent) => events.push(event));
-    const unsubscribe = adapter.subscribe(listener);
+    const target = spawnedTarget(adapter), unsubscribe = adapter.subscribe(listener);
     adapter.dispatch({ type: "despawn", entityId: "local-player" });
-    adapter.dispatch({ type: "despawn", entityId: "native-musveren" });
-    adapter.dispatch({ type: "despawn", entityId: "native-musveren" });
-    expect(events).toEqual([{ type: "despawn", entityId: "native-musveren" }]);
+    adapter.dispatch({ type: "despawn", entityId: target.id });
+    adapter.dispatch({ type: "despawn", entityId: target.id });
+    expect(events).toEqual([{ type: "despawn", entityId: target.id }]);
     expect(adapter.getInitialState().map(entity => entity.id)).toEqual(["local-player"]);
     unsubscribe(); adapter.dispatch({ type: "set-animation", animation: "run" });
     adapter.dispose(); adapter.dispose(); adapter.dispatch({ type: "set-animation", animation: "attack" });

@@ -1,4 +1,5 @@
 import { baseRuntimeSettings, runtimeBoundaryMocks, servedCharacterZeroCatalogSelection, useNativeSliceRuntimeHarness } from "../support/nativeSliceRuntimeHarness";
+import { sandboxTargetNpcUnservedGap } from "../../src/runtime/sandboxTargetNpc";
 import { describe, expect, it, vi } from "vitest";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
@@ -88,7 +89,7 @@ describe("native slice runtime startup", () => {
 
   it("rejects an incomplete native catalog before allocating runtime actors", async () => {
     runtimeBoundaryMocks.load.mockResolvedValueOnce({ ...servedCharacterZeroCatalogSelection, models: new Map(), npcProfiles: new Map() });
-    await expect(startRuntime(baseRuntimeSettings, new AbortController().signal)).rejects.toThrow("selected native character, Musveren or equipment");
+    await expect(startRuntime(baseRuntimeSettings, new AbortController().signal)).rejects.toThrow("The selected native character or equipment package is unavailable.");
     expect(runtimeBoundaryMocks.uis).toEqual([]); expect(runtimeBoundaryMocks.registries).toEqual([]); expect(runtimeBoundaryMocks.section).not.toHaveBeenCalled();
   });
 
@@ -137,7 +138,7 @@ describe("native slice runtime startup", () => {
     const stop = await startRuntime(baseRuntimeSettings, new AbortController().signal); stops.push(stop);
     expect(codeBuiltMesh.isEnabled()).toBe(true);
     expect(runtimeBoundaryMocks.uis[0]!.adapter.getInitialState()[0]!.position).toEqual({ x: 212, y: -27, z: 794 });
-    expect(runtimeBoundaryMocks.uis[0]!.adapter.getInitialState()[1]!.position).toEqual({ x: 213.4, y: -27, z: 794 });
+    expect(runtimeBoundaryMocks.uis[0]!.adapter.getInitialState()).toHaveLength(1);
     expect(window.__nativeSlice?.snapshot()).toMatchObject({ nativeTerrain: "source-section-loaded", world: {
       sourceSpawn: [21200, 79400, -2700], nativeLocationMatch: "unverified", collisionVerified: false,
     } });
@@ -150,6 +151,14 @@ describe("native slice runtime startup", () => {
     stop(); expect(dispose).toHaveBeenCalledTimes(1);
     expect(codeBuiltMesh.isEnabled()).toBe(true);
     expect(harness.camera.target).toEqual(originalTarget); expect(harness.camera.radius).toBe(originalRadius);
+  });
+
+  it("starts with only the local player and names the sandbox target gap when the catalog does not serve npc 21622", async () => {
+    stops.push(await startRuntime(baseRuntimeSettings, new AbortController().signal));
+    expect(runtimeBoundaryMocks.uis[0]!.adapter.getInitialState().map(entity => entity.id)).toEqual(["local-player"]);
+    expect(window.__nativeSlice!.snapshot().sandboxTarget).toEqual({ status: "gap", npcId: 21622, gap: sandboxTargetNpcUnservedGap,
+      reason: expect.stringMatching(/^npc:21622 not in catalog/) });
+    expect(runtimeBoundaryMocks.sheetGroups.has("sandbox-target")).toBe(true);
   });
 
   it("retains the authored inspection area when the staged world is rejected", async () => {

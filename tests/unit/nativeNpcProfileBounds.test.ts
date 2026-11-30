@@ -1,6 +1,5 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { nativeSliceNpcIds } from "../../src/assets/native/loadNativeCatalog";
 import { maximumNpcProfileBundles, maximumProfilesPerBundle, sharedStoreNpcProfileRecordId } from "../../src/assets/native/loadNativeNpcProfiles";
 
 const sharedStoreNpcProfileRecipePath = "recipes/native-npc-profiles.json";
@@ -15,7 +14,7 @@ function pythonIntegerConstant(source: string, name: string): number {
   return Number(match[1]);
 }
 
-describe("NPC profile bounds and slice ids agree across TypeScript, Python and the committed data", () => {
+describe("NPC profile bounds and the shared-store record id agree across TypeScript, Python and the committed data", () => {
   it("uses the Python profile bounds, whose product covers every decoded npcgrp row", () => {
     const pythonSource = readFileSync("scripts/native_actor_profiles.py", "utf-8");
     expect(maximumProfilesPerBundle).toBe(pythonIntegerConstant(pythonSource, "MAXIMUM_PROFILES_PER_BUNDLE"));
@@ -24,11 +23,6 @@ describe("NPC profile bounds and slice ids agree across TypeScript, Python and t
     const npcgrpTables = census.tables.filter(table => table.table === "npcgrp");
     expect(npcgrpTables).toHaveLength(1);
     expect(maximumProfilesPerBundle * maximumNpcProfileBundles).toBeGreaterThanOrEqual(npcgrpTables[0]!.rowCount);
-  });
-
-  it("pins the slice NPC ids to the npcIds of the shared-store profile recipe", () => {
-    const recipe = readJson<{ profiles: { npcId: number }[] }>(sharedStoreNpcProfileRecipePath);
-    expect(nativeSliceNpcIds).toEqual(recipe.profiles.map(profile => profile.npcId));
   });
 
   it("pins the shared-store record id to the migration job that builds the shared-store profile recipe", () => {

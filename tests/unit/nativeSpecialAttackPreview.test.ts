@@ -40,8 +40,9 @@ describe("explicit special attack preview intent", () => {
   it("cancels travel and retriggers only the selected preview without changing gear, heading or another actor", () => {
     const adapter = createAdapter();
     adapter.dispatch({ type: "equip-item", slot: "upper", itemId: 22 });
+    adapter.dispatch({ type: "spawn-npc", npcId: 20001 });
     adapter.dispatch({ type: "move-local", position: { x: 3, y: 3, z: 6 } });
-    const before = player(adapter), monster = adapter.getInitialState()[1], events: WorldEvent[] = [];
+    const before = player(adapter), monster = adapter.getInitialState()[1]!, events: WorldEvent[] = [];
     adapter.subscribe(event => events.push(event));
     adapter.dispatch(preview);
     expect(events.filter(event => event.type === "stop")).toHaveLength(1);

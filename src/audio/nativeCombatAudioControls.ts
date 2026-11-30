@@ -1,12 +1,10 @@
-import { summarizeNativeCombatDispatch, type NativeCombatAudio, type NativeCombatDescription, type NativeCombatDistanceGain,
+import { combatAudioTargetUnboundGap, summarizeNativeCombatDispatch, type NativeCombatAudio, type NativeCombatDescription, type NativeCombatDistanceGain,
   type NativeCombatTargetRule, type NativeCombatTestScenario, type NativeCombatWeaponChoice } from "./nativeCombatAudio";
 
-/** One hover-card the host (developer sheet) attaches to a control row. */
 export interface NativeCombatControlCard { readonly element: HTMLElement; readonly title: string; readonly description?: string; readonly names: readonly string[] }
 
 interface ChipGroup<T extends string> { readonly element: HTMLElement; set(value: T): void; setDisabled(value: boolean): void }
 
-/** Small choice (≤4 options) as a radio chip group; the sheet styles `.dev-chips`. */
 function chipGroup<T extends string>(label: string, testId: string, options: readonly { value: T; label: string }[], current: T,
   onChange: (value: T) => void, signal: AbortSignal): ChipGroup<T> {
   const group = document.createElement("div");
@@ -46,7 +44,6 @@ function row(label: string, ...controls: HTMLElement[]): HTMLElement {
   return element;
 }
 
-/** Compact combat hit-sound controls. Explanations live in hover-cards (cards()/describe()), not inline. */
 export function attachNativeCombatAudioControls(host: HTMLElement, combat: NativeCombatAudio | null, failure: string | null,
   unlock?: () => Promise<void>) {
   const lifetime = new AbortController(), signal = lifetime.signal, root = document.createElement("div");
@@ -73,17 +70,18 @@ export function attachNativeCombatAudioControls(host: HTMLElement, combat: Nativ
     const button = document.createElement("button"); button.type = "button"; button.textContent = text; button.dataset.testid = testid;
     button.setAttribute("data-dev-search", "Plays one complete impact now; ignores reach, selection and probabilities");
     button.addEventListener("click", () => {
-      // unlock() resumes the context synchronously inside this trusted gesture.
       const ready = unlock?.() ?? Promise.resolve();
       void ready.catch(() => undefined).then(() => { combat?.test(scenario); update(); });
     }, { signal });
     tests.append(button); return button;
   };
   const testButtons = [testButton("Test fighter hit", "player-hit", "native-combat-test-player"),
-    testButton("Test Musveren hit", "musveren-hit", "native-combat-test-musveren"),
+    testButton("Test monster hit", "monster-hit", "native-combat-test-monster"),
     testButton("Test Power Strike impact", "power-strike", "native-combat-test-power-strike")];
   const lastAttack = document.createElement("output"); lastAttack.className = "dev-readout"; lastAttack.dataset.testid = "native-combat-last-attack";
   const last = document.createElement("output"); last.className = "dev-readout"; last.dataset.testid = "native-combat-last-hit"; last.setAttribute("role", "status");
+  const testGap = document.createElement("p"); testGap.dataset.testid = "native-combat-test-gap";
+  testGap.textContent = `${combatAudioTargetUnboundGap}: no NPC is bound to combat audio, so the test impacts have no target; sandbox spawns have no combat-audio binding`;
   const status = document.createElement("p"); status.dataset.testid = "native-combat-status";
   status.textContent = failure ? `Hit sounds unavailable: ${failure}` : !combat || !state?.bundle ? "Combat hit sounds have not been staged." :
     "Native Q4 routes: AttackItem and AttackVoice at the attacker (hit or miss), AttackShot defense then damage at the target. Offline, a shot at a target is treated as a normal hit (flags 0). Target rule, reach and distance gain are presentation choices.";
@@ -93,13 +91,14 @@ export function attachNativeCombatAudioControls(host: HTMLElement, combat: Nativ
     lastAttack: row("Last event", lastAttack), lastHit: row("Last hit", last),
   };
   for (const group of [enabled, rule, weapon, distance]) group.setDisabled(!available);
-  for (const control of [reach, ...testButtons]) control.disabled = !available;
-  // The explanation moves into the Hit sounds hover-card; only a failure stays visible.
+  reach.disabled = !available;
+  const testsHaveTarget = available && state?.testGap === null;
+  for (const button of testButtons) button.disabled = !testsHaveTarget;
+  testGap.hidden = !available || testsHaveTarget;
   status.hidden = available;
-  root.append(line.enabled, line.rule, line.reach, line.weapon, line.distance, tests, line.lastAttack, line.lastHit, status);
+  root.append(line.enabled, line.rule, line.reach, line.weapon, line.distance, tests, testGap, line.lastAttack, line.lastHit, status);
   host.append(root);
   let disposed = false, shownHit = -1, shownAttack = -1, shownReach = -1;
-  // Called every frame: read the allocation-free readout and touch the DOM only on change.
   function update() {
     if (disposed || !combat) return;
     const current = combat.readout();
