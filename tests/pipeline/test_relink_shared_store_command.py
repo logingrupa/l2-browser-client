@@ -59,7 +59,7 @@ class SharedStoreRelinkingCommandTests(unittest.TestCase):
         linked_worktree = self.run_main_in(ROOT, self.shared_root, self.lane_stores_root)
         self.assertEqual((outside[0], linked_worktree[0]), (1, 1))
         self.assertIn('not a git checkout', outside[2])
-        self.assertIn('runs only in the main checkout', linked_worktree[2])
+        self.assertIn('is written only from the main checkout', linked_worktree[2])
         self.assertTrue(self.shared_names_are_separate_files())
 
     def test_a_real_run_on_a_store_other_than_public_l2_of_the_main_checkout_is_refused(self):

@@ -35,7 +35,7 @@ LANE_ARCHIVE_SUFFIX = '.l2asset'
 LANE_ARCHIVE_SCHEMA_VERSION = 2
 ASSET_MANIFEST_NAME = 'asset.json'
 MAIN_CHECKOUT_STORE_PARTS = ('public', 'l2')
-MAIN_CHECKOUT_ONLY_MESSAGE = 'merge_lane_store runs only in the main checkout (integration thread); this is a linked worktree'
+MAIN_CHECKOUT_ONLY_MESSAGE = 'the served public/l2 is written only from the main checkout (integration thread); this is a linked worktree'
 SCRIPT_CHECKOUT_ROOT = SCRIPTS_ROOT.parent
 
 
@@ -87,7 +87,7 @@ def require_main_checkout(current_directory):
     if checkout_paths.git_directory != checkout_paths.common_directory:
         raise LaneStoreMergeRefusedError(MAIN_CHECKOUT_ONLY_MESSAGE)
     if checkout_paths.top_level != Path(os.path.realpath(current_directory)):
-        raise LaneStoreMergeRefusedError(f'run merge_lane_store from the main checkout root {checkout_paths.top_level}, not {current_directory}')
+        raise LaneStoreMergeRefusedError(f'run from the main checkout root {checkout_paths.top_level}, not {current_directory}')
     return checkout_paths.top_level
 
 
