@@ -137,9 +137,9 @@ def route_records_of_role(route):
     return route if isinstance(route, list) else [route]
 
 
-def bound_route_config_settings(routes_by_table):
-    return [record[CONFIG_SETTINGS_FIELD] for binding in routes_by_table.values() for route in binding['routes'].values()
-            for record in route_records_of_role(route) if CONFIG_SETTINGS_FIELD in record]
+def selected_route_config_settings(actor_rows, routes_by_table):
+    return [record[CONFIG_SETTINGS_FIELD] for actor_row in actor_rows
+            for record in actor_row_selected_route_records(actor_row, routes_by_table[actor_row['table']]) if CONFIG_SETTINGS_FIELD in record]
 
 
 def selected_config_sections(selections, routes_by_table):

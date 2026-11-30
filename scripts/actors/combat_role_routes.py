@@ -25,6 +25,7 @@ CONFIG_ROLE_WITHOUT_RECIPE_DETAIL = 'the route recipe names no config route for 
 CONFIG_SETTINGS_FIELD = 'configSettings'
 BOUND_CONFIG_SETTINGS_FIELDS = ('file', 'sha256', 'section', 'values', 'nativeDefaults', 'anchors')
 SHARES_ROLE_FIELD = 'sharesRole'
+OPEN_GAPS_FIELD = 'openGaps'
 ANCHOR_ADDRESS_SUFFIX = re.compile(r' 0x[0-9a-f]+$')
 OFFSET_PAIR = re.compile(r'\+0x[0-9a-f]+/\+0x[0-9a-f]+')
 SERIALIZED_SOUND_MEMBER = re.compile(r'(\+0x[0-9a-f]+/\+0x[0-9a-f]+) snd([1-9][0-9]*)')
@@ -205,10 +206,15 @@ def bound_config_settings(entry):
     return {CONFIG_SETTINGS_FIELD: {field: copy.deepcopy(entry[CONFIG_SETTINGS_FIELD][field]) for field in BOUND_CONFIG_SETTINGS_FIELDS}}
 
 
+def bound_open_gaps(entry):
+    return {OPEN_GAPS_FIELD: copy.deepcopy(entry[OPEN_GAPS_FIELD])} if OPEN_GAPS_FIELD in entry else {}
+
+
 def recipe_role_route(table_manifest, entry, route_recipe):
     proof = recipe_route_proof(route_recipe)
     records = [{**route_record(table_manifest, recipe_member_field_name(table_manifest, member), proof, list(entry['anchors'])),
-                'member': member['member'], **recipe_member_stage_fields(table_manifest, entry, member), **bound_config_settings(entry)}
+                'member': member['member'], **recipe_member_stage_fields(table_manifest, entry, member), **bound_config_settings(entry),
+                **bound_open_gaps(entry)}
                for member in entry['members']]
     if len(records) == 1:
         return {key: value for key, value in records[0].items() if key != 'member'}
@@ -222,7 +228,7 @@ def recipe_config_route(table_manifest, entry, route_recipe):
     matching = [field for field in table_manifest['fields'] if field['name'] == field_name]
     if len(matching) != 1:
         raise CombatRouteUnresolved(f'decoded {entry["file"]} config holds {len(matching)} {field_name} keys')
-    return route_record(table_manifest, field_name, recipe_route_proof(route_recipe), list(entry['anchors']))
+    return {**route_record(table_manifest, field_name, recipe_route_proof(route_recipe), list(entry['anchors'])), **bound_open_gaps(entry)}
 
 
 def recipe_field_name(table_manifest, ordinal_constant, ordinal_count_terms, label):
@@ -261,7 +267,7 @@ def shared_field_routes(table_manifest, routes, route_recipe):
             unresolved[role] = unresolved_route(table, role, f'the shared {entry[SHARES_ROLE_FIELD]} route is not bound to one field')
             continue
         shared[role] = {**route_record(table_manifest, shared_route['fieldName'], recipe_route_proof(route_recipe), list(entry['anchors'])),
-                        SHARES_ROLE_FIELD: entry[SHARES_ROLE_FIELD], **bound_config_settings(entry)}
+                        SHARES_ROLE_FIELD: entry[SHARES_ROLE_FIELD], **bound_config_settings(entry), **bound_open_gaps(entry)}
     return shared, unresolved
 
 

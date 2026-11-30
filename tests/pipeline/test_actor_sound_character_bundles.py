@@ -263,6 +263,31 @@ class CharacterSoundConfigPinTests(CharacterPlanFixture):
         with self.assertRaisesRegex(ActorSoundConversionError, 'name 2 config files'):
             run.config_pin([settings, {**settings, 'file': 'system/Other.int'}])
 
+    def test_the_config_pin_reads_the_client_file_once_per_run(self):
+        run = CharacterSoundRun(self.project_root)
+        payload = ver111(ALAUDIO)
+        client_file = self.project_root / 'client' / 'ALAudio.int'
+        client_file.parent.mkdir()
+        client_file.write_bytes(payload)
+        guarded_reads = []
+
+        def require_equal_file_with_sha256(relative_path):
+            guarded_reads.append(relative_path)
+            return client_file, sha256_hex_digest(payload)
+        run.client_access = SimpleNamespace(require_equal_file_with_sha256=require_equal_file_with_sha256)
+        settings = {**CHAR_SOUND_GATE, 'sha256': sha256_hex_digest(payload)}
+        self.assertEqual(run.config_pin([settings]), run.config_pin([settings]))
+        self.assertEqual(guarded_reads, ['system/ALAudio.int'])
+
+    def test_only_a_bundle_that_selects_the_gated_damage_route_lists_alaudio_as_an_input(self):
+        run = CharacterSoundRun(self.project_root)
+        run.routes = lambda name: GATED_CHARGRP_BINDING
+        actor_row = character_actor_row(served_profile(8), CHARGRP_ROWS)
+        character_work = run.bundle_work('character:8', [actor_row], None)
+        group_work = run.bundle_work('character:8:attack-voice:7', [{**actor_row, 'attackVoiceGroup': 7}], None)
+        self.assertIn('system/alaudio.int', [record['path'].casefold() for record in character_work.inputs])
+        self.assertEqual([record['path'].casefold() for record in group_work.inputs], ['system/chargrp.dat'])
+
 
 class FrozenCombatAudioBuilderTests(unittest.TestCase):
     def test_the_combat_audio_builder_keeps_its_frozen_content(self):

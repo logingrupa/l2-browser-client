@@ -45,6 +45,7 @@ class SyntheticActorSoundRun(ActorSoundConversionRun):
         self.lane_folder = self.bundle_ledger.lane_folder
         self.combat_audio_builder_sha256 = builder_sha256
         self.route_recipe = read_combat_sound_route_recipe(ROOT)
+        self.config_pins = {}
         self.tables = {'npcgrp': {'identity': NPCGRP_IDENTITY, 'original': b'synthetic npcgrp', 'decoded': {'synthetic': 'npcgrp'},
                                   'rows': SYNTHETIC_NPCGRP_ROWS},
                        'skillsoundgrp': {'identity': SKILLSOUNDGRP_IDENTITY, 'original': b'synthetic skillsoundgrp',

@@ -366,6 +366,16 @@ class ActorSoundBatchSliceTests(unittest.TestCase):
         self.assertEqual((entries['shield']['fieldName'], entries['shield']['sharesRole']), ('swing', 'attackItem'))
         self.assertNotIn('configSettings', route_census_entries(BOUND_ROUTES['npcgrp'])['damage'])
 
+    def test_the_census_names_the_open_gaps_of_single_list_and_shared_routes(self):
+        riding = [{'name': 'riding-weapon-type', 'detail': 'text'}]
+        fallback = [{'name': 'shield-defense-fallback', 'detail': 'text'}]
+        binding = {'table': 'weapongrp', 'unresolved': {}, 'routes': {
+            'attackItem': bound_route('swing', 4), 'attackVoice': [{**bound_route('voice', 5), 'member': 0, 'openGaps': riding}]},
+            'sharedFieldRoutes': {'shield': {**bound_route('swing', 4), 'sharesRole': 'attackItem', 'openGaps': fallback}}}
+        entries = route_census_entries(binding)
+        self.assertEqual((entries['attackVoice']['openGaps'], entries['shield']['openGaps']), (riding, fallback))
+        self.assertNotIn('openGaps', entries['attackItem'])
+
     def test_the_alaudio_config_keys_are_read_per_section_in_file_order_without_comments(self):
         decoded = b'[Public]\r\nObject=(Name=X)\r\n; Commented=1\r\n[EtcSound]\r\nCriticalSound=SkillSound.Critical_Hit_02\r\nCriticalSound_Vol=250.0\r\n'
         self.assertEqual(decoded_config_keys(decoded), ['Public.Object', 'EtcSound.CriticalSound', 'EtcSound.CriticalSound_Vol'])

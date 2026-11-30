@@ -306,7 +306,8 @@ class RecipeRouteBindingTests(unittest.TestCase):
         self.assertEqual(pinned['routes']['critical'], {
             'table': 'alaudio', 'descriptorSha256': ALAUDIO_SHA256, 'fieldOrdinal': 0, 'fieldName': 'EtcSound.CriticalSound',
             'routeProof': {'proofPath': 'recipes/actors/combat-sound-routes.json', 'proofSha256': recipe['sha256'],
-                           'anchors': ['Action_Attack 0x10626bb0', 'AttackShot.Notify 0x106bd0c0', 'parser 0x10424e80']}})
+                           'anchors': ['Action_Attack 0x10626bb0', 'AttackShot.Notify 0x106bd0c0', 'OnAttack 0x10497900', 'parser 0x10424e80']}})
+        self.assertEqual([gap['name'] for gap in pinned['routes']['soulshot']['openGaps']], ['cursed-weapon-level-source', 'soulshot-wire-argument-hop'])
         self.assertEqual(pinned['unresolved'], {})
         other = bind_combat_role_routes(combat_route_config_manifest('f' * 64, keys), synthetic_proof(), recipe)
         self.assertEqual(other['unresolved']['soulshot'], {'reason': 'combat-role-route-unresolved:alaudio/soulshot',
@@ -327,6 +328,9 @@ class RecipeRouteBindingTests(unittest.TestCase):
                          ['FL2CharData::Serialize 0x1044c2c0', 'APawn::GetDamageSound 0x1061f9a0', 'Action_Attack 0x10626bb0'])
         self.assertEqual([role for role in ('attackItem', 'defense') if 'configSettings' in result['routes'][role]], [])
         self.assertFalse(any('configSettings' in record for record in result['routes']['attackVoice']))
+        self.assertEqual([gap['name'] for gap in result['routes']['damage']['openGaps']], ['radius-attenuation'])
+        self.assertEqual({gap['name'] for record in result['routes']['attackVoice'] for gap in record['openGaps']}, {'riding-weapon-type'})
+        self.assertEqual([role for role in ('attackItem', 'defense') if 'openGaps' in result['routes'][role]], [])
 
     def test_the_weapongrp_shield_role_shares_the_attack_item_field_with_its_item_sound_settings(self):
         weapon_rows = [weapon_row(1, 1, 4), weapon_row(2, 3, 1)]
@@ -342,6 +346,8 @@ class RecipeRouteBindingTests(unittest.TestCase):
         self.assertNotIn('shield', result['routes'])
         self.assertEqual(result['unresolved'], {})
         self.assertNotIn('Random', shield['configSettings']['values'])
+        self.assertEqual([gap['name'] for gap in shield['openGaps']], ['shield-defense-fallback'])
+        self.assertNotIn('openGaps', result['routes']['attackItem'])
 
     def test_a_shield_whose_shared_attack_item_route_is_unbound_stays_unresolved(self):
         recipe = copy.deepcopy(committed_recipe())

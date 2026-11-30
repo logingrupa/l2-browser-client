@@ -4,7 +4,7 @@ import math
 from pathlib import Path
 import re
 
-from actors.combat_role_routes import CONFIG_SETTINGS_FIELD, SHARES_ROLE_FIELD, TABLE_SELECTION_KINDS, descriptor_record_field_names
+from actors.combat_role_routes import CONFIG_SETTINGS_FIELD, OPEN_GAPS_FIELD, SHARES_ROLE_FIELD, TABLE_SELECTION_KINDS, descriptor_record_field_names
 from actors.skill_sound_row_join import SKILL_SOUND_MEMBER_NUMERIC_NAMES, SKILL_SOUND_SELECTION_KIND, SKILL_SOUND_STAGE_FIELD
 from native_assets_lib.combat_audio_bundle import CONFIG_TABLE, SELECTION_KINDS
 from native_catalog.tables import interlude_table_layout
@@ -20,7 +20,6 @@ OPEN_GAP_NAME = re.compile(r'[a-z][a-z0-9]*(?:-[a-z0-9]+)*')
 ROUTE_TEXT_FIELDS = ('selector', 'trigger')
 MEMBER_ORDINAL_FIELDS = {'rowMember', 'datFieldOrdinal', 'ordinalConstant', 'ordinalCountTerms'}
 MEMBER_FIELDS = {'member'} | MEMBER_ORDINAL_FIELDS
-OPEN_GAPS_FIELD = 'openGaps'
 OPEN_GAP_FIELDS = {'name', 'detail'}
 ROUTE_FIELDS = {'table', 'role', 'anchors', 'selector', 'trigger', 'members'}
 OPTIONAL_ROUTE_TEXT_FIELDS = {'memberCountDerivation'}
@@ -171,7 +170,8 @@ def require_config_route_entry(entry, lock_path):
 
 
 def require_shared_field_route_entry(entry, route_table_roles, lock_path):
-    require(isinstance(entry, dict) and set(entry) == SHARED_FIELD_ROUTE_FIELDS, f'shared field route fields must be {sorted(SHARED_FIELD_ROUTE_FIELDS)}')
+    require(isinstance(entry, dict) and SHARED_FIELD_ROUTE_FIELDS <= set(entry) <= SHARED_FIELD_ROUTE_FIELDS | {OPEN_GAPS_FIELD},
+            f'shared field route fields must be {sorted(SHARED_FIELD_ROUTE_FIELDS)} with optional {OPEN_GAPS_FIELD}')
     label = f'shared field route {entry["table"]}/{entry["role"]}'
     require(entry['table'] in TABLE_SELECTION_KINDS and entry['table'] != CONFIG_TABLE, f'{label} names no supported table')
     require(is_text(entry['role']) and entry['role'] not in SELECTION_KINDS[TABLE_SELECTION_KINDS[entry['table']]],
@@ -179,6 +179,7 @@ def require_shared_field_route_entry(entry, route_table_roles, lock_path):
     require((entry['table'], entry[SHARES_ROLE_FIELD]) in route_table_roles, f'{label} shares no route entry of its table')
     require_anchors(entry, label)
     require_selector_and_trigger(entry, label)
+    require_open_gaps(entry, label)
     require_config_settings(entry[CONFIG_SETTINGS_FIELD], label, lock_path)
 
 

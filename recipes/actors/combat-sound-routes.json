@@ -19,7 +19,10 @@
     "stageMemberNumericMethod": "Byte replay on the lock-equal Engine.dll of FL2SkillSoundData::Serialize 0x1044ec30, the SkillSoundgrp.txt loader 0x10473370 and the APawn::PlaySkillSound 0x104ee5a0 stage switch: each stage plays its three members with the volume divided by 255.0 and the radius of the same member (tests/pipeline/test_skill_sound_row_join.py).",
     "combatAudioCa1Facts": "rea-in/20261130-combat-audio-ca1-verify/verified-ca1.md",
     "combatAudioCa1FactsSha256": "aca5d6bc5677aaba3ad5d6a280b92c9adb13333732658e4afd5dfdaf8c340637",
-    "combatAudioCa1Method": "REA CA-1 combat audio answers, confirmed by a native lens and a data lens on the lock-equal Engine.dll, l2.bin, ALAudio.int, weapongrp.dat and Engine.u and rechecked in the consolidate folder of the verify note: the chargrp damage gate, the shield getter with its [ItemSound] settings, the [EtcSound] critical route, the hit sound order and the eight attack voice groups. Only its confirmed and corrected facts are carried; its refuted, unverifiable and capture-only facts are not."
+    "combatAudioCa1Method": "REA CA-1 combat audio answers, confirmed by a native lens and a data lens on the lock-equal Engine.dll, l2.bin, ALAudio.int, weapongrp.dat and Engine.u and rechecked in the consolidate folder of the verify note: the chargrp damage gate, the shield getter with its [ItemSound] settings, the [EtcSound] critical route, the hit sound order and the eight attack voice groups. Only its confirmed and corrected facts are carried; its refuted, unverifiable and capture-only facts are not.",
+    "hitSoundRouteProof": "artifacts/native-parity/research/native-sound-answers-20261107/evidence/q4-hit-sounds-verify/verify_anchors.json",
+    "hitSoundRouteProofSha256": "03c3a03627d8c71527ef93c23f79cc574b34d27450b76a3b7a7d44810a4ab785",
+    "hitSoundRouteProofMethod": "The pinned Q4 hit sound route proof of the npcgrp routes: its parser 0x10424e80, OnAttack 0x10497900, AttackShot.Notify 0x106bd0c0 and Action_Attack 0x10626bb0 anchors carry the wire critical flag, pawn+0x634 bit 1, Action_Attack argument 5, the critical branch 0x10626cd8 and the damage sound after the hit sound; 0x10626cce to 0x10626cd8 is rechecked in q1-data/site1_func.txt of the CA-1 verify folder."
   },
   "ordinalNotation": "Zero-based logical DAT field ordinals: a length-prefixed string is one field, a count is one field, and a counted list expands by its count. ordinalConstant is the ordinal with every count term at zero, and ordinalCountTerms is the number of counted lists the ordinal sums.",
   "routes": [
@@ -196,7 +199,7 @@
         "Action_Attack 0x10626bb0"
       ],
       "selector": "APawn::GetDefenseItemSound 0x1061f0a0 reads pawn+0x6a4 and the item with item+4 == 1 and picks appRand() % count; the chargrp list is its fallback.",
-      "trigger": "The eight-argument Action_Attack overload 0x10626bb0 plays the defense sound through target vtable +0x200 only in the last branch of the verified hit sound order: shield through +0x204, then critical ([EtcSound] CriticalSound), then soulshot or the attacker cursed weapon flag ([EtcSound] SoulShotSound), else +0x200 (CA-1 verified facts); from the AttackShot notify.",
+      "trigger": "The eight-argument Action_Attack overload 0x10626bb0, from the AttackShot notify, follows the verified hit sound order: shield through target vtable +0x204, then critical ([EtcSound] CriticalSound), then soulshot or the attacker cursed weapon flag ([EtcSound] SoulShotSound), else target vtable +0x200 (CA-1 verified facts). This member plays in the last branch through +0x200 and also in the shield branch, when APawn::GetShieldItemSound 0x1061f520 falls back at 0x1061f753 to the count +0x180 and list +0x1b4 of the pawn+0x698 chargrp row with [CharSound] Vol and Radius on the player path (weapongrp shield open gap shield-defense-fallback; CA-1 corrected fallback lines, consolidate/shield.txt 0x1061f67f).",
       "members": [
         {
           "member": 0,
@@ -216,7 +219,7 @@
         "Action_Attack 0x10626bb0"
       ],
       "selector": "APawn::GetDamageSound 0x1061f9a0 (APawn vtable 0x10866bec +0x208) returns null when GIsEditor is set and takes the player branch when byte pawn+0x694 & 0x04 is clear: it rolls the configSettings gate, then indexes the chargrp list of the pawn+0x698 row, filled by the Chargrp.dat loader, by appRand() % count. With the bit set it reads the Npcgrp.dat row instead.",
-      "trigger": "Action_Attack 0x10626bb0 calls target vtable +0x208 after the hit sound and plays the result at 0x10626f53 through USound::Audio vt+0x80.",
+      "trigger": "Action_Attack 0x10626bb0 always calls target vtable +0x208 after the hit sound (hit sound route proof, Action_Attack anchor, 0x10626ee4 to 0x10626f53) and plays the result at 0x10626f53 through USound::Audio vt+0x80 (CA-1 verified facts).",
       "members": [
         {
           "member": 0,
@@ -430,10 +433,11 @@
       "anchors": [
         "Action_Attack 0x10626bb0",
         "AttackShot.Notify 0x106bd0c0",
+        "OnAttack 0x10497900",
         "parser 0x10424e80"
       ],
-      "selector": "The critical branch at 0x10626cd8 reads [EtcSound] CriticalSound with CriticalSound_Vol and CriticalSound_Radius from ALAudio.int; the section, keys and file name are literal pushed arguments of its GConfig calls.",
-      "trigger": "The wire hit byte flag 0x20 marks a critical (parser 0x10424e80, rechecked at 0x10424ee6 and 0x1042516d); OnAttack keeps it as pawn+0x634 bit 1 and the AttackShot notify passes (pawn+0x634 >> 1) & 1 as Action_Attack argument 5. The branch is second in the hit sound order: shield through target vtable +0x204, then critical, then soulshot or the attacker cursed weapon flag, else +0x200 (CA-1 verified facts)."
+      "selector": "The critical branch at 0x10626cd8, taken when Action_Attack argument 5 [ebp+0x18] is non-zero at 0x10626cce (hit sound route proof, rechecked in q1-data/site1_func.txt), reads [EtcSound] CriticalSound with CriticalSound_Vol and CriticalSound_Radius from ALAudio.int; the section, keys and file name are literal pushed arguments of its GConfig calls. The values are the CA-1 verified [EtcSound] line.",
+      "trigger": "The wire hit byte flag 0x20 marks a critical (parser 0x10424e80 in the hit sound route proof; rechecked at 0x10424ee6 and 0x1042516d in the CA-1 corrected facts). OnAttack 0x10497900 keeps it as pawn+0x634 bit 1 and AttackShot.Notify 0x106bd0c0 passes (pawn+0x634 >> 1) & 1 as Action_Attack argument 5 (hit sound route proof). The branch is second in the hit sound order: shield through target vtable +0x204, then critical, then soulshot or the attacker cursed weapon flag, else +0x200 (CA-1 verified facts)."
     }
   ],
   "sharedFieldRoutes": [
@@ -446,7 +450,7 @@
         "User::GetItemClassID",
         "Action_Attack 0x10626bb0"
       ],
-      "selector": "APawn::GetShieldItemSound 0x1061f520 (APawn vtable +0x204) reads the shield item id at pawn+0x6a8 = User::GetItemClassID(13), finds its row in the item map [0x10b3e0a4], requires row+4 == 0 and count row+0x104 > 0, and picks the name at row+0x108 + 4 * (appRand() % count). That is the list +0x108 and count +0x104 of the weapongrp attackItem route, so the shield reuses its field; the getter never reads Random. weapongrp id 18 (row 16) holds four shield sounds.",
+      "selector": "APawn::GetShieldItemSound 0x1061f520 (APawn vtable +0x204) reads the shield item id at pawn+0x6a8 = User::GetItemClassID(13), finds its row in the item map [0x10b3e0a4], requires row+4 == 0 and count row+0x104 > 0, and picks the name at row+0x108 + 4 * (appRand() % count); a zero id, a missing row, another tag or an empty list enters the pawn defense fallback at 0x1061f74b (open gap shield-defense-fallback). That is the list +0x108 and count +0x104 of the weapongrp attackItem route, so the shield reuses its field; the getter never reads Random. weapongrp id 18 (row 16) holds four shield sounds.",
       "trigger": "Action_Attack 0x10626bb0 takes the shield branch through target vtable +0x204 first in the hit sound order: shield, then critical, then soulshot or the attacker cursed weapon flag, else +0x200 (CA-1 verified facts).",
       "configSettings": {
         "file": "system/ALAudio.int",
@@ -463,9 +467,15 @@
         "anchors": [
           "APawn::GetShieldItemSound 0x1061f520"
         ],
-        "selector": "For a non-None name the getter writes GetFloat(ItemSound, Vol), default 255.0, and GetFloat(ItemSound, Radius), default 50.0, before StaticFindObject or StaticLoadObject, so a failed load returns null with both outputs already set.",
+        "selector": "For a non-None name the getter writes GetFloat(ItemSound, Vol), default 255.0, and GetFloat(ItemSound, Radius), default 50.0, before StaticFindObject or StaticLoadObject. A None name or a failed load does not return null directly: it enters the pawn defense fallback at 0x1061f67f, which overwrites both outputs when it picks a named sound (open gap shield-defense-fallback).",
         "trigger": "The caller plays the returned sound with these outputs; the division of the volume by 255.0 belongs to Action_Attack, not to the getter."
-      }
+      },
+      "openGaps": [
+        {
+          "name": "shield-defense-fallback",
+          "detail": "A zero shield id, a missing row, another tag or an empty list (0x1061f577, 0x1061f58d, 0x1061f597, 0x1061f5a4 to 0x1061f74b), a None name (0x1061f5dc) or a failed load (0x1061f679) falls through to 0x1061f682. With byte pawn+0x694 & 0x04 clear it picks appRand() % count from the count +0x180 and list +0x1b4 of the pawn+0x698 chargrp row (0x1061f753, the chargrp defense route member) and writes [CharSound] Vol and Radius, defaults 255.0 and 50.0 (0x1061f7c2 to 0x1061f809), with no Random roll; with the bit set it picks from the count +0x74 and list +0x78 of the Npcgrp.dat row of pawn+0x69c and writes radius +0xcc and vol +0xd0, with no chance roll. It returns null only when that list is empty, its picked name is None or its load fails (CA-1 corrected fallback lines, consolidate/shield.txt). The shield binding is per table, so this chargrp or npcgrp fallback is not routed."
+        }
+      ]
     }
   ],
   "confirmedUnresolved": [

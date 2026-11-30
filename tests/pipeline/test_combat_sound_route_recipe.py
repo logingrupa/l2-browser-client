@@ -9,7 +9,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
-from actors.combat_role_routes import descriptor_record_field_names
+from actors.combat_role_routes import COMBAT_ROLE_ROUTE_PROOF, descriptor_record_field_names
 from actors.combat_sound_route_recipe import (COMBAT_SOUND_ROUTE_RECIPE_RELATIVE_PATH, CombatSoundRouteRecipeError, read_combat_sound_route_recipe,
                                               recipe_strings, validate_combat_sound_route_document)
 from actors.dat_field_ordinals import descriptor_field_ordinal_terms, descriptor_record_collection
@@ -156,6 +156,9 @@ class CombatSoundRouteRecipeRefusalTests(unittest.TestCase):
         document = committed_document()
         document['configRoutes'][0]['openGaps'] = [{'name': 'soulshot-gap', 'detail': 'text', 'extra': 1}]
         self.assert_refused(document, 'open gaps need')
+        document = committed_document()
+        document['sharedFieldRoutes'][0]['openGaps'] = [{'name': 'Shield Fallback', 'detail': 'text'}]
+        self.assert_refused(document, 'shared field route weapongrp/shield open gaps need')
 
     def test_the_critical_config_route_pin_must_match_the_lock_and_a_builder_role_named_like_a_column_is_accepted(self):
         document = committed_document()
@@ -181,10 +184,36 @@ class CombatSoundRouteRecipeCombatAudioFactTests(unittest.TestCase):
         shield = document['sharedFieldRoutes'][0]
         self.assertEqual((shield['table'], shield['role'], shield['sharesRole'], shield['configSettings']['section'], shield['configSettings']['values']),
                          ('weapongrp', 'shield', 'attackItem', 'ItemSound', {'Vol': 250.0, 'Radius': 40.0}))
-        open_gaps = {gap['name'] for section in ('routes', 'configRoutes') for entry in document[section] for gap in entry.get('openGaps', [])}
-        self.assertEqual(open_gaps, {'radius-attenuation', 'riding-weapon-type', 'cursed-weapon-level-source', 'soulshot-wire-argument-hop'})
+        open_gaps = {gap['name'] for section in ('routes', 'configRoutes', 'sharedFieldRoutes') for entry in document[section]
+                     for gap in entry.get('openGaps', [])}
+        self.assertEqual(open_gaps, {'radius-attenuation', 'riding-weapon-type', 'cursed-weapon-level-source', 'soulshot-wire-argument-hop',
+                                     'shield-defense-fallback'})
         self.assertEqual(document['verification']['combatAudioCa1FactsSha256'], 'aca5d6bc5677aaba3ad5d6a280b92c9adb13333732658e4afd5dfdaf8c340637')
         self.assertNotIn('not a verified fact', route_entry(document, 'chargrp', 'attackVoice')['memberCountDerivation'])
+
+    def test_the_shield_falls_back_to_the_chargrp_defense_member_and_the_defense_trigger_names_both_branches(self):
+        document = committed_document()
+        shield = document['sharedFieldRoutes'][0]
+        fallback = next(gap['detail'] for gap in shield['openGaps'] if gap['name'] == 'shield-defense-fallback')
+        defense_member = route_entry(document, 'chargrp', 'defense')['members'][0]['rowMember']
+        self.assertEqual(defense_member, '+0x1b4, count +0x180')
+        for fact in ('count +0x180 and list +0x1b4 of the pawn+0x698 chargrp row', '[CharSound] Vol and Radius', 'no Random roll',
+                     'radius +0xcc and vol +0xd0', 'returns null only when that list is empty'):
+            self.assertIn(fact, fallback)
+        self.assertNotIn('returns null with both outputs already set', shield['configSettings']['selector'])
+        defense_trigger = route_entry(document, 'chargrp', 'defense')['trigger']
+        self.assertNotIn('only in the last branch', defense_trigger)
+        self.assertIn('also in the shield branch', defense_trigger)
+
+    def test_the_critical_route_cites_the_pinned_hit_sound_route_proof_for_its_wire_and_branch_facts(self):
+        verification = committed_document()['verification']
+        self.assertEqual((verification['hitSoundRouteProof'], verification['hitSoundRouteProofSha256']),
+                         (COMBAT_ROLE_ROUTE_PROOF['path'], COMBAT_ROLE_ROUTE_PROOF['sha256']))
+        critical = next(entry for entry in committed_document()['configRoutes'] if entry['role'] == 'critical')
+        self.assertIn('OnAttack 0x10497900', critical['anchors'])
+        self.assertIn('hit sound route proof', critical['selector'])
+        self.assertIn('pawn+0x634 >> 1) & 1 as Action_Attack argument 5 (hit sound route proof)', critical['trigger'])
+        self.assertIn('after the hit sound (hit sound route proof', route_entry(committed_document(), 'chargrp', 'damage')['trigger'])
 
 
 @unittest.skipUnless(CONVERSION_CLIENT_ROOT.is_dir() and REFERENCE_CLIENT_LOCK_PATH.is_file(),
