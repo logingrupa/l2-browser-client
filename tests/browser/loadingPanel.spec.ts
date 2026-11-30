@@ -2,7 +2,8 @@ import { expect, test } from "@playwright/test";
 import { existsSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
-import { stagedNativeTerrainPath } from "./stagedNativeTerrainPath";
+import { sandboxStartRoute } from "./nativeSandboxRoute";
+import { readServedStartTile } from "./support/servedSandboxRecords";
 
 const staged = existsSync(resolve("public/l2/catalog.json"));
 const evidence = resolve("artifacts/private-preview/loading-panel");
@@ -20,7 +21,7 @@ for (const { name, options } of loadingPanelViewports) {
       test.skip(!staged, "Requires the staged native asset store.");
       test.setTimeout(120_000);
       await page.emulateMedia({ reducedMotion: "reduce" });
-      const heldPath = stagedNativeTerrainPath();
+      const heldPath = readServedStartTile().terrainPath;
       let release!: () => void;
       const held = new Promise<void>(resolve => { release = resolve; });
       await page.route(url => url.pathname === heldPath, async route => {
@@ -29,7 +30,7 @@ for (const { name, options } of loadingPanelViewports) {
         await route.fulfill({ response });
       });
       try {
-        await page.goto("/", { waitUntil: "domcontentloaded" });
+        await page.goto(sandboxStartRoute, { waitUntil: "domcontentloaded" });
         await expect(page.locator("#loading-detail")).toHaveText("Preparing native terrain and scenery…", { timeout: 90_000 });
         await expect(page.locator("#loading")).toHaveAttribute("data-stage", "assets");
         await expect(page.locator("[data-loading-step='assets']")).toHaveAttribute("aria-current", "step");
@@ -64,7 +65,7 @@ test.describe("module download failure on a landscape phone", () => {
       if (blockClient) await route.fulfill({ status: 503, contentType: "text/javascript", body: "" });
       else await route.continue();
     });
-    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await page.goto(sandboxStartRoute, { waitUntil: "domcontentloaded" });
     await expect(page.getByRole("alert")).toContainText("game client could not be downloaded");
     await expect(page.getByRole("progressbar")).toHaveCount(0);
     await expect(page.locator("#loading-pun")).toBeHidden();

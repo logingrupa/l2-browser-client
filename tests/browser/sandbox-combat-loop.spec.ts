@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { nativeNpcStateClips } from "../../src/runtime/nativeNpcStateClips";
 import { nativeWindowBoundMaximumAttribute, nativeWindowBoundValueAttribute } from "../../src/ui/nativeWindows/nativeWindowBoundValueAttributes";
 import { desktopViewport, expectNoHorizontalScrollOnPortraitPhone, landscapePhone } from "./browserViewports";
-import { nativeSandboxStaged, nativeSandboxStagingRequirement } from "./nativeSandboxRoute";
+import { nativeSandboxStaged, nativeSandboxStagingRequirement, sandboxStartRoute } from "./nativeSandboxRoute";
 import { pickComboboxRow } from "./support/devSheetComboboxDriver";
 import { newestSpawnedNpcEntityId } from "./support/newestSpawnedNpcEntityId";
 
@@ -42,7 +42,7 @@ async function openSandboxTab(page: Page): Promise<void> {
 }
 
 async function spawnGremlinAndOpenTargetWindow(page: Page): Promise<string> {
-  await page.goto("/");
+  await page.goto(sandboxStartRoute);
   await expect(page.locator('body[data-world-state="ready"]')).toHaveCount(1, { timeout: worldReadyTimeout });
   await openSandboxTab(page);
   await page.getByTestId("sandbox-spawn-npc-npcId").fill(String(gremlinNpcId));

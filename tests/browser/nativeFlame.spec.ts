@@ -3,6 +3,8 @@ import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { nativeSandboxConfiguration } from "../../src/runtime/nativeSandboxConfiguration";
+import { localPlayerAndServedTargetEntityCount, sandboxStartRoute } from "./nativeSandboxRoute";
+import { readServedStartTile } from "./support/servedSandboxRecords";
 
 const staged = existsSync(resolve("public/l2/catalog.json"));
 const evidence = resolve(process.env.NATIVE_FLAME_EVIDENCE ?? "artifacts/native-parity/research/flame-runtime/browser");
@@ -17,10 +19,11 @@ const observe = (page: Page) => {
   return { errors };
 };
 async function ready(page: Page) {
-  await page.goto("/");
+  const startTile = readServedStartTile();
+  await page.goto(sandboxStartRoute);
   await expect(page.locator("#loading")).toHaveCount(0, { timeout: 120_000 });
   await expect(page.locator("#canvas")).toBeVisible();
-  await expect(page.getByTestId("entity-count")).toHaveText("2", { timeout: 120_000 });
+  await expect(page.getByTestId("entity-count")).toHaveText(localPlayerAndServedTargetEntityCount, { timeout: 120_000 });
   await expect.poll(async () => (await read(page)).entities.filter(actor => actor.hasNativeModel).length, { timeout: 90_000 }).toBe(2);
   const initial = await read(page);
   expect(initial.worldFailure).toBeNull(); expect(initial.flameFailure).toBeNull();
@@ -29,7 +32,7 @@ async function ready(page: Page) {
   expect(initial.nativeFlames?.materials).toMatchObject({ bindingCounts: { requested: 24, active: 24, skipped: 0, released: 0 },
     textureCount: 17, lighting: "unlit-encoded-color", nativeParity: "unverified" });
   expect(initial.nativeFlames?.billboards.reduce((sum, owner) => sum + owner.bindingCounts.active, 0)).toBe(12);
-  expect(initial.world).toMatchObject({ modelCount: 62, placementCount: 157 });
+  expect(initial.world).toMatchObject({ modelCount: startTile.modelCount, placementCount: startTile.placements.length });
   expect(initial.flameReplay?.nativeSynchronization).toBe("unverified");
   const { flameTextureRate: textureRate, flameFadeRate: fadeRate, flameTextureSeconds: textureStart, flameFadeSeconds: fadeStart } = nativeSandboxConfiguration;
   expect(initial.flameReplay?.textureRate).toBe(textureRate); expect(initial.flameReplay?.fadeRate).toBe(fadeRate);

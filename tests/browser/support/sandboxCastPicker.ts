@@ -1,17 +1,25 @@
 import { expect, test, type Browser, type BrowserContextOptions, type Page } from "@playwright/test";
+import { sandboxGreaterMusverenNpcId } from "../../../src/runtime/sandboxTargetNpc";
+import { sandboxStartRoute } from "../nativeSandboxRoute";
 
 export const sandboxWorldReadyTimeout = 240_000;
 export const sandboxCastNoteTimeout = 120_000;
-export const greaterMusverenId = "npc-21622-1";
 
 export interface SandboxSkillChoice { readonly skillId: number; readonly level: number; readonly key: string }
 
 export async function openNativeWorld(page: Page): Promise<string[]> {
   const pageErrors: string[] = [];
   page.on("pageerror", error => pageErrors.push(error.message));
-  await page.goto("/");
+  await page.goto(sandboxStartRoute);
   await expect(page.locator('body[data-world-state="ready"]')).toHaveCount(1, { timeout: sandboxWorldReadyTimeout });
   return pageErrors;
+}
+
+export async function servedGreaterMusverenEntityId(page: Page): Promise<string> {
+  const sandboxTarget = await page.evaluate(() => window.__nativeSlice!.snapshot().sandboxTarget ?? null);
+  if (sandboxTarget?.status !== "spawned") throw new Error(`The sandbox spawned no served Greater Musveren target: ${JSON.stringify(sandboxTarget)}`);
+  expect(sandboxTarget.npcId).toBe(sandboxGreaterMusverenNpcId);
+  return sandboxTarget.entityId;
 }
 
 export async function openSandboxTab(page: Page): Promise<string[]> {

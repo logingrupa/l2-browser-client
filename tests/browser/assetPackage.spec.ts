@@ -4,6 +4,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { readAssetPackage, sha256, validatePackageModel } from "../../src/assets/package/readAssetPackage";
+import { localPlayerAndServedTargetEntityCount, sandboxStartRoute } from "./nativeSandboxRoute";
 
 function validatedNativePackage(id: string): string | undefined {
   const receipt = resolve("artifacts/native-assets/conversion-validation.json");
@@ -51,11 +52,9 @@ async function expectNoHorizontalScrollInPortrait(page: Page): Promise<void> {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(430);
 }
 
-const nativeRouteEntityCount = "2";
-
 async function openNativeRouteAndWaitForEntities(page: Page): Promise<void> {
-  await page.goto("/");
-  await expect(page.getByTestId("entity-count")).toHaveText(nativeRouteEntityCount, { timeout: 180_000 });
+  await page.goto(sandboxStartRoute);
+  await expect(page.getByTestId("entity-count")).toHaveText(localPlayerAndServedTargetEntityCount, { timeout: 180_000 });
 }
 
 async function dropNativeWallOnNativeRoute(page: Page, archive: string): Promise<void> {
@@ -156,7 +155,7 @@ test("drops an actual native Interlude conversion into the client without changi
   await mkdir(nativeIntegrationEvidence, { recursive: true });
   await page.screenshot({ path: resolve(nativeIntegrationEvidence, "asset-package-desktop.png") });
   await page.getByRole("button", { name: "Close", exact: true }).click();
-  await expect(page.getByTestId("entity-count")).toHaveText(nativeRouteEntityCount);
+  await expect(page.getByTestId("entity-count")).toHaveText(localPlayerAndServedTargetEntityCount);
   expect((await page.evaluate(() => window.__nativeSlice!.snapshot())).world?.disposed).toBe(false);
   expect(errors).toEqual([]);
   const phone = await openLandscapePhonePage(browser);
@@ -271,7 +270,7 @@ test("plays an assembled native character with source-duration loops and linked 
   await player.press("Space");
   await expect.poll(() => player.evaluate(element => (element as HTMLAudioElement).currentTime)).toBeGreaterThan(0);
   await page.getByRole("button", { name: "Close", exact: true }).click();
-  await expect(page.getByTestId("entity-count")).toHaveText(nativeRouteEntityCount);
+  await expect(page.getByTestId("entity-count")).toHaveText(localPlayerAndServedTargetEntityCount);
   expect(await page.evaluate(() => window.__assetPackageInspection!.snapshot().preview)).toBeNull();
   await writeFile(resolve(nativeIntegrationEvidence, "assembled-browser-report.json"), JSON.stringify({ modelPath, audioPath, initial, moving, running, idle, errors }, null, 2));
   expect(errors).toEqual([]);

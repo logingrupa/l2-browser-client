@@ -7,7 +7,7 @@ import {
   nativeVideoFramesAround, readNativePowerStrikeCaptureTimes, type NativePowerStrikeCaptureTimes, type NativeVideoFramesAround,
 } from "./support/nativePowerStrikeCaptureTimes";
 import {
-  initActorObject, openNativeWorldWithServedWeapon, powerStrikeAtGreaterMusveren, shotActorObject, waitForServedWeaponUnderHandAnchor,
+  initActorObject, openNativeWorldWithServedWeapon, powerStrikeAt, shotActorObject, waitForServedWeaponUnderHandAnchor,
 } from "./support/powerStrikeDispatchCast";
 import { sandboxCastNoteTimeout, sandboxWorldReadyTimeout, withContext } from "./support/sandboxCastPicker";
 
@@ -116,10 +116,10 @@ test.describe("Power Strike frames on the hardware adapter paired with the nativ
       test.setTimeout(sandboxWorldReadyTimeout + sandboxCastNoteTimeout * 4);
       const nativeTimes = readNativePowerStrikeCaptureTimes();
       await withContext(browser, contextOptions, async page => {
-        const pageErrors = await openNativeWorldWithServedWeapon(page);
+        const { pageErrors, greaterMusverenEntityId } = await openNativeWorldWithServedWeapon(page);
         await waitForServedWeaponUnderHandAnchor(page, sandboxCastNoteTimeout);
         const noCastFrame = await captureNoCastFrame(page);
-        const castFrames = await castAndCaptureHeldFrames(page, powerStrikeAtGreaterMusveren, castMoments.map(({ moment }) => moment));
+        const castFrames = await castAndCaptureHeldFrames(page, powerStrikeAt(greaterMusverenEntityId), castMoments.map(({ moment }) => moment));
         const records = castFrames.map((frame, index) => castFrameRecord(castMoments[index]!.name, castMoments[index]!.moment, frame, viewportName, nativeTimes));
         const frames: FrameRecord[] = [{ moment: "no-cast", path: writeFramePng(noCastFrame, "no-cast", viewportName), castSeconds: null, targetCastSeconds: null,
           captureLagSeconds: null, nativeVideo: null, shotTransitionCastSeconds: null, shotPastNotifyCastSeconds: null, framesHeldBeforeDrawn: null, camera: noCastFrame.camera,

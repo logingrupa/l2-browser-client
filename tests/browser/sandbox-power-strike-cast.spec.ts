@@ -3,7 +3,9 @@ import { mkdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { desktopViewport, landscapePhone } from "./browserViewports";
 import { castPowerStrikeAtGreaterMusveren, equipServedHandnessOneWeapon } from "./support/powerStrikeDispatchCast";
-import { castFromPicker, greaterMusverenId, openSandboxTab, sandboxCastNoteTimeout, sandboxWorldReadyTimeout, withContext } from "./support/sandboxCastPicker";
+import {
+  castFromPicker, openSandboxTab, sandboxCastNoteTimeout, sandboxWorldReadyTimeout, servedGreaterMusverenEntityId, withContext,
+} from "./support/sandboxCastPicker";
 
 const evidenceDirectory = resolve("artifacts/skill-evidence");
 const powerStrike = { skillId: 3, level: 1, key: "skill:3:1" };
@@ -119,7 +121,8 @@ test.describe("Power Strike cast in the sandbox from the shared native store", (
         expect(bareHanded.selection).toEqual(bareHandedSkillAnimationGap);
         expect(bareHanded.activeClip).not.toBe(servedOneHandedSkillClip);
         await equipServedHandnessOneWeapon(page);
-        expect(await page.evaluate(id => window.__nativeSlice!.snapshot().entities.some(entity => entity.id === id), greaterMusverenId)).toBe(true);
+        const greaterMusverenEntityId = await servedGreaterMusverenEntityId(page);
+        expect(await page.evaluate(id => window.__nativeSlice!.snapshot().entities.some(entity => entity.id === id), greaterMusverenEntityId)).toBe(true);
         await castPowerStrikeAtGreaterMusveren(page);
         expect(await settledSkillAnimationOfCast(page, 2)).toEqual({ selection: oneHandedSkillAnimationSelection, activeClip: servedOneHandedSkillClip });
         await page.screenshot({ path: resolve(evidenceDirectory, `sandbox-cast-3-1-clip-${viewportName}.png`) });
