@@ -9,7 +9,7 @@ import zipfile
 from actors.character_requests import (CHARGRP_ROW_COLLECTION, HEAD_BONE_FIELD, PROFILE_WEAPON_TYPE, RIGHT_HAND_BONE_FIELD,
                                        profile_weapon_type_slot)
 from actors.character_store_records import (CHARACTER_PLAYER_PROFILES_RECORD_ID, PLAYER_ALIAS_FIELDS, QUALIFIED_OBJECT_PATTERN, REQUIRED_ALIASES,
-                                            SOCIAL_ANIMATION_FIELD, write_player_profile_pack)
+                                            SOCIAL_ANIMATION_FIELD, stored_player_profiles, write_player_profile_pack)
 from native_assets_lib.sha256_identity import SHA256_HEX_PATTERN, sha256_hex_digest
 from native_store.catalog_index_keys import character_model_record_id
 from native_store.catalog_writer import read_store_catalog
@@ -198,7 +198,13 @@ def passing_character_player_profiles(ledger, store_root, receipts):
     return profiles
 
 
-def write_character_player_profile_pack(ledger, store_root, receipts):
-    profiles = passing_character_player_profiles(ledger, store_root, receipts)
+def unsealed_row_stored_profiles(store_root, receipts_by_chargrp_index):
+    return [profile for profile in stored_player_profiles(store_root, CHARACTER_PLAYER_PROFILES_RECORD_ID)
+            if profile['chargrpIndex'] in receipts_by_chargrp_index and receipts_by_chargrp_index[profile['chargrpIndex']] is None]
+
+
+def write_character_player_profile_pack(ledger, store_root, receipts_by_chargrp_index):
+    profiles = passing_character_player_profiles(ledger, store_root, receipts_by_chargrp_index.values())
+    profiles += unsealed_row_stored_profiles(store_root, receipts_by_chargrp_index)
     record = write_player_profile_pack(store_root, CHARACTER_PLAYER_PROFILES_RECORD_ID, profiles)
-    return {'record': record, 'chargrpIndexes': [profile['chargrpIndex'] for profile in profiles]}
+    return {'record': record, 'chargrpIndexes': sorted(profile['chargrpIndex'] for profile in profiles)}

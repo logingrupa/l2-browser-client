@@ -343,6 +343,7 @@ class FakeSoundBundles:
 
     def synchronize_store(self, run, converted_states, skipped_sealed_states):
         self.synchronized.append((list(converted_states), list(skipped_sealed_states)))
+        return set()
 
 
 class ActorSoundBatchSliceTests(unittest.TestCase):
@@ -353,12 +354,12 @@ class ActorSoundBatchSliceTests(unittest.TestCase):
     def test_a_slice_skips_sealed_bundles_converts_up_to_the_limit_and_runs_the_preflight_before_each(self):
         sealed_keys = ('npc:1', 'npc:3')
         bundles, preflights = FakeSoundBundles(['npc:1', 'npc:2', 'npc:3', 'npc:4'], sealed_keys), []
-        outcomes = run_actor_sound_slice(None, bundles, 1, lambda: preflights.append(len(bundles.converted)))
+        outcomes, _ = run_actor_sound_slice(None, bundles, 1, lambda: preflights.append(len(bundles.converted)))
         self.assertEqual([outcome['key'] for outcome in outcomes], ['npc:2'])
         self.assertEqual(bundles.synchronized, [(['npc:2'], ['npc:1'])])
         self.assertEqual(bundles.capacity_checks, [(['npc:2'], ['npc:1'])])
         unlimited_bundles = FakeSoundBundles(bundles.keys, sealed_keys)
-        outcomes = run_actor_sound_slice(None, unlimited_bundles, 5, lambda: None)
+        outcomes, _ = run_actor_sound_slice(None, unlimited_bundles, 5, lambda: None)
         self.assertEqual([outcome['key'] for outcome in outcomes], ['npc:2', 'npc:4'])
         self.assertEqual(unlimited_bundles.synchronized, [(['npc:2', 'npc:4'], ['npc:1', 'npc:3'])])
         self.assertEqual(preflights, [0])

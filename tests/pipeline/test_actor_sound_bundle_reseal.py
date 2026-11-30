@@ -75,7 +75,7 @@ class ActorSoundBundleResealTests(unittest.TestCase):
     def run_batch(self, builder_sha256, skill_sound_rows=()):
         run = SyntheticActorSoundRun(self.project_root, builder_sha256)
         run.tables['skillsoundgrp']['rows'] = list(skill_sound_rows)
-        outcomes = run_actor_sound_slice(run, ActorSoundBundles(self.project_root, run.store_root, list(skill_sound_rows)), 5,
+        outcomes, _ = run_actor_sound_slice(run, ActorSoundBundles(self.project_root, run.store_root, list(skill_sound_rows)), 5,
                                          lambda: self.preflights.append(builder_sha256))
         return run, outcomes
 
