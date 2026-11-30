@@ -40,7 +40,7 @@ async function composeSunWhenTileLightingAttaches(worldEntry: WorldEntry): Promi
     if (timeOfDay.status !== "running") throw new Error(`The world time of day is a gap: ${timeOfDay.reason}.`);
     const environment = rebuildLightEnvironment(timeOfDay, 0);
     composed = { environment, composite: composeRebuiltLightmapRequest(movableSunRebuildRequest(environment), lightingTables) };
-    return { section: null, release: () => {} };
+    return { section: null, release: () => {}, loadCollisionCells: () => Promise.resolve(null) };
   }, new AbortController().signal, { requireWorld: false, worldEntry, validateLifetime: () => {} });
   world.release();
   if (composed === null) throw new Error("The world source never attached tile lighting.");

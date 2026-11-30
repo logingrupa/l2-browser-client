@@ -19,7 +19,7 @@ export interface SandboxPickerContext {
   readonly catalogIndex: NativeCatalogIndex;
   readNameIndex(tableId: string, signal: AbortSignal): Promise<NativeTableNameIndexRead>;
   selectedEntityId(): string | null;
-  currentTileId(): string | null;
+  currentTileId(): string;
   prepareSkillEffects(skillId: number, level: number): void;
   readonly signal: AbortSignal;
 }

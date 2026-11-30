@@ -5,8 +5,8 @@ import { selectedNativeTileIdentity } from "../../src/scene/world/selectedNative
 import { createNativeSkyPresentation } from "../../src/scene/world/nativeSkyPresentation";
 
 describe("selected native tile identity", () => {
-  it.each<[Pick<Location, "search"> | undefined, string | null]>([
-    [undefined, null], [{ search: "" }, null], [{ search: "?character=native-human-fighter" }, null], [{ search: "?map=20_21" }, "20_21"],
+  it.each<[Pick<Location, "search">, string]>([
+    [{ search: "" }, "20_20"], [{ search: "?character=character-1" }, "20_20"], [{ search: "?map=20_21" }, "20_21"],
   ])("reads %j as %j", (location, tileId) => {
     expect(selectedNativeTileIdentity(location)).toBe(tileId);
   });

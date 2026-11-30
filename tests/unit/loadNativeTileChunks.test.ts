@@ -10,7 +10,7 @@ import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { loadNativeSliceWorld } from "../../src/runtime/loadNativeSliceWorld";
 import { loadNativeMovers } from "../../src/scene/world/loadNativeMovers";
 import { createNativeSkyPresentation } from "../../src/scene/world/nativeSkyPresentation";
-import { loadNativeSection, type NativeSection } from "../../src/scene/world/loadNativeSection";
+import type { NativeSection } from "../../src/scene/world/loadNativeSection";
 import { loadNativeTileChunks, type NativeTileSectionView } from "../../src/scene/world/loadNativeTileChunks";
 import { decodeJsonDocument, fixtureTileId, jsonBytes, readFixtureTileFiles, sha256Hex } from "../support/nativeTileFixtureStore";
 import { assetFixture } from "../fixtures/assetPackageFixture";
@@ -231,7 +231,8 @@ describe("native tile chunk loading", () => {
     const store = tileStore({ tileMovers: true }); serve(store);
     const camera = new ArcRotateCamera("slice camera", 0, 0, 10, Vector3.Zero(), scene);
     const world = await loadNativeSliceWorld(scene, camera, { playerProfileId: "character-0", origin: Vector3.Zero(), flamePreviewEnabled: false },
-      async (_scene, _camera, signal) => ({ section: await loadNativeTileChunks(_scene, signal, fixtureTileId), release: () => {} }),
+      async (_scene, _camera, signal) => ({ section: await loadNativeTileChunks(_scene, signal, fixtureTileId), release: () => {},
+        loadCollisionCells: () => Promise.resolve(null) }),
       new AbortController().signal, { requireWorld: false, worldEntry: { serverGameMinutes: null }, validateLifetime: () => {} });
     expect(world.worldFailure).toBeUndefined();
     expect(loadNativeMovers).not.toHaveBeenCalled();
@@ -249,7 +250,7 @@ describe("native tile chunk loading", () => {
     const section = { tileMovers: null, spawnCandidate: Vector3.Zero(), inspection: () => ({ materialFailure: null }), dispose: () => {}, tileVisibility };
     const camera = new ArcRotateCamera("slice camera", 0, 0, 10, Vector3.Zero(), scene);
     const world = await loadNativeSliceWorld(scene, camera, { playerProfileId: "character-0", origin: Vector3.Zero(), flamePreviewEnabled: false },
-      async () => ({ section: section as unknown as NativeSection, release: () => {} }), new AbortController().signal,
+      async () => ({ section: section as unknown as NativeSection, release: () => {}, loadCollisionCells: () => Promise.resolve(null) }), new AbortController().signal,
       { requireWorld: false, worldEntry: { serverGameMinutes: null }, validateLifetime: () => {} });
     expect(world.worldFailure).toBeUndefined();
     expect(vi.mocked(createNativeSkyPresentation).mock.calls.at(-1)![4]).toBe(tileVisibility);
@@ -366,15 +367,5 @@ describe("native tile chunk loading", () => {
     expect(disposals).toHaveLength(2);
     for (const disposal of disposals) expect(disposal).toHaveBeenCalled();
     expect(scene.meshes).toHaveLength(0);
-  });
-
-  it("routes loadNativeSection to the tile selected by ?map and keeps the default section without it", async () => {
-    const store = tileStore(); serve(store);
-    vi.stubGlobal("location", { search: `?map=${fixtureTileId}`, protocol: "http:" });
-    const routed = await loadNativeSection(scene, new AbortController().signal);
-    if (routed) loaded.push(routed);
-    expect(routed?.manifest.kind).toBe("native-tile-runtime");
-    vi.stubGlobal("location", { search: "", protocol: "http:" });
-    expect(await loadNativeSection(scene, new AbortController().signal)).toBeNull();
   });
 });

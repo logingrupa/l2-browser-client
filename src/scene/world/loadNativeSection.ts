@@ -11,7 +11,6 @@ import { applyNativeTerrainPreview, type NativeTerrainPreview } from "./nativeTe
 import { attachNativeBspSupport } from "./nativeBspSupport";
 import { nativeBspResources } from "./nativeBspResources";
 import { parseNativeTerrainPatches, validateSourceTerrainPatch, type NativeTerrainPatch } from "./nativeTerrainPatch";
-import { selectedNativeTileIdentity } from "./selectedNativeTile";
 import type { NativeTileSectionView } from "./loadNativeTileChunks";
 import type { StreamedResidencyInspection, StreamedTileInspection } from "./streamNativeTileChunks";
 import { disposeNativeModelInstances, instantiateNativeModelPlacements, type NativeModelInstance } from "./nativeModelPlacements";
@@ -284,11 +283,6 @@ function bindMeshExtrasByGltfPrimitivePointer(container: AssetContainer, documen
 export async function loadNativeSection(scene: Scene, signal: AbortSignal): Promise<NativeSection | null> {
   signal.throwIfAborted();
   if (scene.isDisposed || !scene.useRightHandedSystem) throw new Error("Native section requires a live right-handed scene.");
-  const selectedTileId = selectedNativeTileIdentity(globalThis.location);
-  if (selectedTileId !== null) {
-    const { loadNativeTileChunks } = await import("./loadNativeTileChunks");
-    return loadNativeTileChunks(scene, signal, selectedTileId);
-  }
   const lifetime = new AbortController(), containers: AssetContainer[] = [], instances: NativeModelInstance<Placement>[] = [];
   let preview: NativeTerrainPreview | null = null, previewEnabled = true, materialFailure: string | null = null;
   let disposed = false;

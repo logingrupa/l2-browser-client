@@ -45,6 +45,12 @@ describe("createSandboxRuntimeActions reloadTile", () => {
     expect(adapter.dispatch).not.toHaveBeenCalled();
   });
 
+  it("does not navigate for the sandbox start tile when the URL names no map", () => {
+    const { actions, assigned } = createActions("http://127.0.0.1:5173/?character=character-1");
+    expect(actions.reloadTile("20_20")).toEqual({ tone: "info", text: "tile 20_20 already loaded" });
+    expect(assigned).toEqual([]);
+  });
+
   it("sets only map and keeps every other parameter in its original order, origin, path and hash", () => {
     const { actions, assigned, adapter } = createActions("http://127.0.0.1:5173/sandbox?character=human-male-fighter&map=20_21&debug=1#sheet");
     expect(actions.reloadTile("20_20")).toEqual({ tone: "info", text: "tile 20_20 reloading" });

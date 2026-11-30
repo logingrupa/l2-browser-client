@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { DevSheet } from "../../src/ui/devSheet/DevSheet";
 import type { NativeCatalogLookup } from "../../src/assets/native/nativeCatalogIndex";
 import { attachSandboxCommandSheet } from "../../src/runtime/attachSandboxCommandSheet";
+import { sandboxStartTileId } from "../../src/scene/world/selectedNativeTile";
 import { installMiniDom, type MiniDom } from "./support/miniDom";
 import { attachSandboxSheetWithFakes, fakeCatalogIndexOver } from "./support/sandboxCommandSheetFakes";
 
@@ -37,7 +38,7 @@ describe("sandbox section picker groups", () => {
     const pickerContext = { host: { dispatch() {}, reloadTile: () => ({ tone: "info" as const, text: "" }), openWindow: async () => ({ tone: "info" as const, text: "" }),
       actorClipEntityIds: () => [], actorClipListing: () => null, previewing: () => null },
       catalogIndex: fakeCatalogIndex, readNameIndex: async () => ({ status: "not-in-catalog" as const, key: "table:none", reason: "none" }),
-      selectedEntityId: () => null, currentTileId: () => null, prepareSkillEffects: () => undefined, signal: new AbortController().signal };
+      selectedEntityId: () => null, currentTileId: () => sandboxStartTileId, prepareSkillEffects: () => undefined, signal: new AbortController().signal };
     expect(() => attachSandboxCommandSheet({ section, pickerContext, indexFailure: null, skillCastPresentations: { subscribe: () => () => {} },
       actorSounds: { entries: () => [], subscribe: () => () => {} } }))
       .toThrow("The sandbox pickers are already attached to this section.");

@@ -3,6 +3,14 @@ import type { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
 import { attachAuthoredNativeSection } from "../scene/world/loadAuthoredNativeSection";
 import { restoreEditorAuthoredMaterials } from "./restoreEditorAuthoredMaterials";
 import { catalogNativeSliceWorldSource, type NativeSliceWorldSource } from "../runtime/nativeSliceWorldSource";
+import { loadTileCollisionCells } from "../runtime/tileCollisionCells";
+import type { CollisionWorld } from "../scene/world/movement/core/collisionWorld";
+
+const authoredSectionCollisionTileId = "20_20";
+
+function loadAuthoredSectionCollisionCells(world: CollisionWorld, signal: AbortSignal) {
+  return loadTileCollisionCells(world, authoredSectionCollisionTileId, signal);
+}
 
 function mirrorLeftHandedAuthoredCamera(camera: ArcRotateCamera): () => void {
   const authoredLeftHandedAlpha = camera.alpha, authoredLeftHandedTarget = camera.target.clone();
@@ -28,10 +36,10 @@ export const authoredNativeWorldSource: NativeSliceWorldSource = async (scene, c
     const authoredSection = attachAuthoredNativeSection(scene, signal);
     if (!authoredSection) {
       const catalogWorld = await catalogNativeSliceWorldSource(scene, camera, signal);
-      return { section: catalogWorld.section, release: () => { catalogWorld.release(); release(); } };
+      return { ...catalogWorld, release: () => { catalogWorld.release(); release(); } };
     }
     if (authoredSection.removedZReflection) restoreAuthoredCamera = mirrorLeftHandedAuthoredCamera(camera);
-    return { section: authoredSection, release };
+    return { section: authoredSection, release, loadCollisionCells: loadAuthoredSectionCollisionCells };
   } catch (error) {
     release();
     throw error;

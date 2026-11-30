@@ -38,8 +38,8 @@ vi.mock("../../src/ui/nativePowerStrikeControls", () => ({ attachNativePowerStri
 vi.mock("../../src/ui/nativeLocomotionControls", () => ({ attachNativeLocomotionControls: () => ({ dispose() {} }) }));
 vi.mock("../../src/ui/nativeAnimationAliasTable", () => ({ attachNativeAnimationAliasTable: () => ({ refresh() {}, dispose() {} }) }));
 vi.mock("../../src/ui/AssetImportPanel", () => ({ attachAssetImport: runtimeBoundaryMocks.assetImport }));
-vi.mock("../../src/scene/world/loadNativeSection", async importOriginal => ({
-  ...await importOriginal<typeof import("../../src/scene/world/loadNativeSection")>(), loadNativeSection: runtimeBoundaryMocks.section,
+vi.mock("../../src/scene/world/loadNativeTileChunks", async importOriginal => ({
+  ...await importOriginal<typeof import("../../src/scene/world/loadNativeTileChunks")>(), loadNativeTileChunks: runtimeBoundaryMocks.section,
 }));
 vi.mock("../../src/assets/native/readNativeCatalog", async importOriginal => ({
   ...await importOriginal<typeof import("../../src/assets/native/readNativeCatalog")>(),
@@ -77,7 +77,7 @@ vi.mock("../../src/entities/EntityRegistry", () => ({ EntityRegistry: class {
 export { runtimeBoundaryMocks };
 
 export const emptyNativeCatalog = { schemaVersion: 1, models: [], textures: [], sections: [], movers: [], npcProfiles: [], playerProfiles: [],
-  animationAudio: [], combatAudio: [], worldAudio: [], effectComponents: [], tables: [], windows: [], tiles: [], materialPrograms: [], fonts: [], environments: [], skies: [], servedCatalogSha256: "c".repeat(64),
+  animationAudio: [], combatAudio: [], effectComponents: [], tables: [], windows: [], tiles: [], materialPrograms: [], fonts: [], environments: [], skies: [], servedCatalogSha256: "c".repeat(64),
   laneCatalogSha256: null };
 
 export const servedCharacterZeroCatalogSelection = { playerProfile: servedCharacterZeroPlayerProfile,
@@ -144,7 +144,7 @@ export function useNativeSliceRuntimeHarness(): NativeSliceRuntimeHarness {
     worldSource = catalogNativeSliceWorldSource;
     vi.spyOn(engine, "getRenderingCanvas").mockReturnValue(new EventTarget() as HTMLCanvasElement);
     vi.spyOn(engine, "getDeltaTime").mockReturnValue(1000);
-    vi.stubGlobal("window", new EventTarget());
+    vi.stubGlobal("window", Object.assign(new EventTarget(), { location: { search: "" } }));
     vi.stubGlobal("document", Object.assign(new EventTarget(), { createElement: () => Object.assign(new EventTarget(), { dataset: {}, remove() {} }) }));
     vi.stubGlobal("fetch", vi.fn(async (url: string) => {
       if (url === "/l2/coverage.json") return new Response("missing", { status: 404 });

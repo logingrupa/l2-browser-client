@@ -15,7 +15,7 @@ import { provideSceneLevelClock, sceneLevelClockFor } from "../scene/world/scene
 import { createSceneSkinnedActorLighting, provideSceneSkinnedActorLighting } from "../scene/world/lighting/sceneSkinnedActorLighting";
 import { fogReferencePawnFor } from "../scene/world/fogReferencePawn";
 import type { WorldEntry } from "../world/worldTypes";
-import type { NativeSliceWorldSource } from "./nativeSliceWorldSource";
+import type { NativeSliceWorldSource, NativeSliceWorldSourceResult } from "./nativeSliceWorldSource";
 import type { NativeSliceSettings } from "./createNativeSliceRuntime";
 import { failureText } from "./settledTasks";
 
@@ -23,6 +23,7 @@ export type NativeFlameReplayClock = ReturnType<typeof createNativeFlameReplayCl
 
 const millisecondsPerSecond = 1000;
 const readPerformanceSeconds = () => performance.now() / millisecondsPerSecond;
+const noWorldSectionCollisionCells = () => Promise.reject(new Error("No native world section is loaded, so no tile collision is resident."));
 
 export class NativeSliceFlames {
   presentation: NativeFlamePresentation | undefined;
@@ -65,6 +66,7 @@ export interface NativeSliceWorld {
   viewFog: SceneViewFog | null;
   sky: NativeSkyPresentation | null;
   skyFailure: string | null;
+  loadCollisionCells: NativeSliceWorldSourceResult["loadCollisionCells"];
   release: () => void;
 }
 
@@ -109,6 +111,7 @@ export async function loadNativeSliceWorld(scene: Scene, camera: ArcRotateCamera
   let section: NativeSection | null = null, movers: NativeMovers | null = null;
   let origin = settings.origin, worldFailure: string | undefined;
   let releaseWorldSource: (() => void) | undefined;
+  let loadCollisionCells: NativeSliceWorldSourceResult["loadCollisionCells"] = noWorldSectionCollisionCells;
   try {
     const timeOfDay = await loadWorldTimeOfDay(scene, worldLifetime.signal, readPerformanceSeconds);
     if (timeOfDay.status === "running") releases.push(() => timeOfDay.dispose());
@@ -131,6 +134,7 @@ export async function loadNativeSliceWorld(scene: Scene, camera: ArcRotateCamera
       if (!section && options.requireWorld) throw new Error("The native world section is unavailable. Reload to try again.");
       if (section) {
         releases.push(() => section?.dispose());
+        loadCollisionCells = sourced.loadCollisionCells;
         options.validateLifetime();
         if (section.tileMovers !== undefined) movers = section.tileMovers;
         else {
@@ -150,7 +154,7 @@ export async function loadNativeSliceWorld(scene: Scene, camera: ArcRotateCamera
       flameLifetime.abort();
       flames.dispose();
       movers?.dispose(); movers = null;
-      section?.dispose(); section = null; origin = settings.origin;
+      section?.dispose(); section = null; origin = settings.origin; loadCollisionCells = noWorldSectionCollisionCells;
       releaseWorldSource?.(); releaseWorldSource = undefined;
       options.validateLifetime();
       if (options.requireWorld) throw error;
@@ -172,7 +176,7 @@ export async function loadNativeSliceWorld(scene: Scene, camera: ArcRotateCamera
         skyFailure = failureText(error, "Original sky preview failed.");
       }
     }
-    return { section, movers, origin, worldFailure, flames, timeOfDay, viewFog, sky, skyFailure, release };
+    return { section, movers, origin, worldFailure, flames, timeOfDay, viewFog, sky, skyFailure, loadCollisionCells, release };
   } catch (error) {
     release();
     throw error;

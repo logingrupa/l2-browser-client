@@ -16,10 +16,9 @@ export interface SelectedTileWorldAudioRecords {
   readonly records: readonly TileWorldAudioRecord[];
 }
 
-export async function readSelectedTileWorldAudioRecords(location: Pick<Location, "search"> | undefined, signal: AbortSignal):
-  Promise<SelectedTileWorldAudioRecords | null> {
+export async function readSelectedTileWorldAudioRecords(location: Pick<Location, "search">, signal: AbortSignal):
+  Promise<SelectedTileWorldAudioRecords> {
   const tileId = selectedNativeTileIdentity(location);
-  if (tileId === null) return null;
   const pinnedManifest = await readNativeTileManifest(tileId, signal);
   const resources = pinnedManifest?.manifest.resources.filter(resource => resource.kind === tileWorldAudioRecordKind) ?? [];
   return { tileId, records: resources.map(resource => ({ id: `tile:${tileId}:${resource.manifestSha256}`, kind: tileWorldAudioRecordKind,
