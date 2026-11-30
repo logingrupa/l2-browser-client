@@ -3,19 +3,19 @@ import type { ActorClipClock } from "../../src/animation/actorClipPlayback";
 import type { SkillCastSchedule } from "../../src/animation/skillCastSchedule";
 import { startSkillCastStages, type SkillCastStageTransition } from "../../src/animation/skillCastStageRunner";
 import { scheduledSkillCastOrThrow } from "./support/scheduledSkillCast";
+import { fixedRateMagicType } from "./support/skillCastMagicTypes";
 import { servedIceBoltHitTimeMilliseconds, servedIceBoltMagicType, servedMMagicIceBoltSlices } from "./support/servedIceBoltClipsFixture";
 import {
   servedAttackShot167Record, servedPowerStrikeHitTimeMilliseconds, servedPowerStrikeMagicType, servedSpecialAttackClip,
 } from "./support/servedSpecialAttackClipFixture";
 
 const frameSeconds = 1 / 60;
-const fixedRateMagicType = 13;
 
 interface PlayingSliceClip { readonly clip: string; readonly loop: boolean; readonly durationSeconds: number; tweenSeconds: number; elapsedSeconds: number }
 
-function scheduledPowerStrike(clip = servedSpecialAttackClip(), magicType = servedPowerStrikeMagicType): SkillCastSchedule {
-  return scheduledSkillCastOrThrow({ slices: [{ key: "SpAtk01AnimName[1]", status: "bound", clip }], flexibleSlice: null },
-    servedPowerStrikeHitTimeMilliseconds / 1000, magicType);
+function scheduledPowerStrike(clip = servedSpecialAttackClip(), magicType = servedPowerStrikeMagicType,
+  hitTimeSeconds = servedPowerStrikeHitTimeMilliseconds / 1000): SkillCastSchedule {
+  return scheduledSkillCastOrThrow({ slices: [{ key: "SpAtk01AnimName[1]", status: "bound", clip }], flexibleSlice: null }, hitTimeSeconds, magicType);
 }
 
 function scheduledIceBolt(zeroedSlice: number | null = null): SkillCastSchedule {
@@ -104,6 +104,25 @@ describe("skill cast stage runner of one slice", () => {
     expect(kindsOf(runner.transitions)).toEqual(["init", "shot", "ended"]);
     expect(atSecondsOf(runner.transitions, "shot")).toBeGreaterThanOrEqual(clipShotSeconds - 1e-6);
     expect(atSecondsOf(runner.transitions, "shot")).toBeLessThan(clipShotSeconds + frameSeconds);
+    expect(atSecondsOf(runner.transitions, "ended")).toBeGreaterThan(schedule.aniDuesSeconds[0]!);
+    expect(atSecondsOf(runner.transitions, "ended")).toBeLessThanOrEqual(schedule.aniDuesSeconds[0]! + frameSeconds);
+  });
+
+  it("keeps a MagicType 13 cast whose MagicSpeed is below 1 open after its rate 1.0 clip completes, until AniDues passes", () => {
+    const schedule = scheduledPowerStrike(servedSpecialAttackClip(), fixedRateMagicType, 2), { runner, frames } = runFrames(schedule, true);
+    const clipCompletedSeconds = schedule.tweenSeconds + servedSpecialAttackClip().durationSeconds / schedule.playRate;
+    expect(schedule.magicSpeed).toBeLessThan(1);
+    expect(clipCompletedSeconds).toBeLessThan(schedule.aniDuesSeconds[0]!);
+    expect(frames.some(({ clock }) => clock!.completed)).toBe(true);
+    expect(kindsOf(runner.transitions)).toEqual(["init", "shot", "ended"]);
+    expect(atSecondsOf(runner.transitions, "ended")).toBeGreaterThan(schedule.aniDuesSeconds[0]!);
+    expect(atSecondsOf(runner.transitions, "ended")).toBeLessThanOrEqual(schedule.aniDuesSeconds[0]! + frameSeconds);
+  });
+
+  it("ends a MagicType 13 cast at AniDues with no shot when its rate 1.0 clip reaches the AttackShot only after AniDues", () => {
+    const schedule = scheduledPowerStrike(servedSpecialAttackClip(), fixedRateMagicType, .4), { runner } = runFrames(schedule, true);
+    expect(schedule.tweenSeconds + servedAttackShot167Record.timeSeconds / schedule.playRate).toBeGreaterThan(schedule.aniDuesSeconds[0]! + frameSeconds);
+    expect(kindsOf(runner.transitions)).toEqual(["init", "ended"]);
     expect(atSecondsOf(runner.transitions, "ended")).toBeGreaterThan(schedule.aniDuesSeconds[0]!);
     expect(atSecondsOf(runner.transitions, "ended")).toBeLessThanOrEqual(schedule.aniDuesSeconds[0]! + frameSeconds);
   });

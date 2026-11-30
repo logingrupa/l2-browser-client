@@ -5,6 +5,7 @@ import {
   type SkillCastSlicesInput,
 } from "../../src/animation/skillCastSchedule";
 import { scheduledSkillCastOrThrow } from "./support/scheduledSkillCast";
+import { fixedRateMagicType } from "./support/skillCastMagicTypes";
 import {
   servedIceBoltHitTimeMilliseconds, servedIceBoltMagicType, servedMMagicCastClips, servedMMagicIceBoltSlices,
   servedMMagicIceBoltSlicesWithEverySliceMissing,
@@ -17,7 +18,6 @@ const liveCapturePlayAnimRate = 1.0492424965;
 const verifiedAniDuesSeconds = 1.6931407;
 const verifiedShotTimeSeconds = 1.08;
 const servedHitTimeSeconds = servedPowerStrikeHitTimeMilliseconds / 1000;
-const fixedRateMagicType = 13;
 const servedIceBoltHitTimeSeconds = servedIceBoltHitTimeMilliseconds / 1000;
 const verifiedIceBoltAniDuesSeconds = [1.92994344, 2.34660983, 3.87994313];
 const verifiedIceBoltShotTimeSeconds = 2.84660983;
@@ -128,7 +128,7 @@ describe("skill cast schedule of the f token slices", () => {
   it("names MagicType 3 and 12, whose f slice hitOffset is unverified, and the MagicType 13 flexible slice instead of scheduling", () => {
     expect(scheduleSkillCast(servedMMagicIceBoltSlices(), servedIceBoltHitTimeSeconds, 3)).toEqual({ status: "gap", reason: "skill-cast-hit-offset-unverified:magic-type-3" });
     expect(scheduleSkillCast(servedMMagicIceBoltSlices(), servedIceBoltHitTimeSeconds, 12)).toEqual({ status: "gap", reason: "skill-cast-hit-offset-unverified:magic-type-12" });
-    expect(scheduleSkillCast(servedMMagicIceBoltSlices(), servedIceBoltHitTimeSeconds, 13)).toEqual({ status: "gap", reason: "skill-cast-flexible-slice-unported:magic-type-13" });
+    expect(scheduleSkillCast(servedMMagicIceBoltSlices(), servedIceBoltHitTimeSeconds, fixedRateMagicType)).toEqual({ status: "gap", reason: "skill-cast-flexible-slice-unported:magic-type-13" });
   });
 
   it("names the negative residual, whose accelerated rate is unverifiable, instead of scheduling", () => {

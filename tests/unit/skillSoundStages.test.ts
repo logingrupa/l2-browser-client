@@ -19,6 +19,7 @@ import {
 
 const powerStrikeGain = 250 / 255 * Math.fround(0.2);
 const servedPowerStrikeMagicType = servedPowerStrikeRow.cast_style;
+const frameSeconds = 1 / 60;
 
 function deferredOutcome() {
   let resolve: (outcome: SpawnedActorSoundsOutcome) => void = () => undefined;
@@ -269,7 +270,12 @@ describe("skill sound stages", () => {
     });
     const emit = (event: WorldEvent) => { for (const listener of [...listeners]) listener(event); };
     const showClip = (elapsedSeconds: number, completed = false) => { clockState.clock = { clip: "SpAtk01_1HS_MFighter", elapsedSeconds, completed }; wiring.update(0); };
-    return { wiring, voices, listeners, play, emit, showClip };
+    const passLastAniDues = () => {
+      const schedule = wiring.animation.inspection().schedule;
+      if (schedule?.status !== "scheduled") throw new Error("no scheduled cast");
+      wiring.update(schedule.aniDuesSeconds.at(-1)! + frameSeconds);
+    };
+    return { wiring, voices, listeners, play, emit, showClip, passLastAniDues };
   }
 
   it("plays the cast sound at cast start and the shot sound when the caster clip crosses AttackShot167 through the skill cast wiring", async () => {
@@ -301,11 +307,12 @@ describe("skill sound stages", () => {
   });
 
   it("plays only the stage 1 sound for an untargeted MagicType 11 cast: its AttackShot keeps LastShotName, so no shot follows", async () => {
-    const { wiring, voices, play, emit, showClip } = wireCastWithSounds(11);
+    const { wiring, voices, play, emit, showClip, passLastAniDues } = wireCastWithSounds(11);
     emit(untargetedPowerStrikeCast);
     await settle();
     showClip(servedAttackShot167Record.timeSeconds);
     showClip(47 / 30, true);
+    passLastAniDues();
     expect(play).toHaveBeenCalledOnce();
     expect(voices.map(voice => voice.key)).toEqual([servedPowerStrikeCastSoundKey]);
     const schedule = wiring.animation.inspection().schedule;

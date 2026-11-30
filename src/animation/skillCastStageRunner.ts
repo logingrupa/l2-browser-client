@@ -26,17 +26,16 @@ export function startSkillCastStages(schedule: SkillCastSchedule, hasTarget: boo
     if (firstCrossedShot === undefined) return 0;
     return firstCrossedShot.notify === schedule.lastShotName ? 2 : 1;
   };
-  const observeActiveSliceClip = (fresh: SkillCastStageTransition[], clock: ActorClipClock | null): boolean => {
+  const observeActiveSliceClip = (fresh: SkillCastStageTransition[], clock: ActorClipClock | null) => {
     const slice = schedule.slices[activeSlice]!;
-    if (slice.clip === null) return false;
+    if (slice.clip === null) return;
     if (clock === null || clock.clip !== slice.clip || clock.elapsedSeconds < clipCursorSeconds) {
       record(fresh, { kind: "ended", atSeconds: null, reason: "clip-replaced", effectEntries: "stop-or-cancel-unmapped" });
-      return false;
+      return;
     }
     const clipSeconds = clock.elapsedSeconds, pending = pendingOfFirstCrossedShot(slice.attackShots, clipSeconds);
     clipCursorSeconds = clipSeconds;
     if (pending !== 0) record(fresh, { kind: "shot", atSeconds: castSeconds, clipSeconds, pending });
-    return clock.completed;
   };
   return {
     transitions,
@@ -45,9 +44,8 @@ export function startSkillCastStages(schedule: SkillCastSchedule, hasTarget: boo
       if (ended) return [];
       const fresh: SkillCastStageTransition[] = [];
       castSeconds += elapsedSeconds;
-      let activeSliceClipCompleted = observeActiveSliceClip(fresh, clock);
-      while (!ended && (activeSliceClipCompleted || castSeconds > schedule.aniDuesSeconds[activeSlice]!)) {
-        activeSliceClipCompleted = false;
+      observeActiveSliceClip(fresh, clock);
+      while (!ended && castSeconds > schedule.aniDuesSeconds[activeSlice]!) {
         if (activeSlice === lastSlice) {
           record(fresh, { kind: "ended", atSeconds: castSeconds, reason: "slice-end", effectEntries: "released-to-lifespan-or-auto-destroy" });
           break;
