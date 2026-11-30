@@ -64,13 +64,10 @@ function failureText(failure: unknown): string {
   return failure instanceof Error ? failure.message : String(failure);
 }
 
-const unstagedCasterPawnFlag = null;
-const selectedSkillAnimationSliceCount = 1;
-
 function castInitOf(event: SkillCastEvent, castStyle: SkillMagicTypeRead): SkillCastInit {
   if (event.hitTimeMilliseconds < 0) return { status: "refused", reason: skillHitTimeNegativeRefusal };
   if (castStyle.status === "unresolved") return { status: "refused", reason: castStyle.reason };
-  const magicType = skillMagicTypeOfCastStyle(castStyle.magicType, unstagedCasterPawnFlag, selectedSkillAnimationSliceCount);
+  const magicType = skillMagicTypeOfCastStyle(castStyle.magicType);
   if (magicType.status === "refused") return magicType;
   const targetRefusal = skillCastInitRefusal(magicType.magicType, event.targetId !== undefined);
   return targetRefusal === null ? { status: "ready", magicType: magicType.magicType } : { status: "refused", reason: targetRefusal };

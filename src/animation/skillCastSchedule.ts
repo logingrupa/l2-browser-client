@@ -2,10 +2,12 @@ import { attackShotNotifiesInSourceOrder, attackShotNotifiesInTimeOrder } from "
 import type { ActorClip, ActorClipClock } from "./actorClipPlayback";
 
 export const skillClipTweenSeconds = Math.fround(0.2);
-export const skillCasterPawnFlagUnstagedGap = "skill-cast-caster-pawn-flag-unstaged:+0x694&4";
+export const skillCastStyleZeroRouteUnportedGap = "skill-cast-cast-style-0-route-unported:row+0x44";
+export const skillMagicType13ShotTimeAndAniDuesDivisorGap = "skill-cast-magic-type-13-shot-time-and-ani-dues-divisor-unverified:+0x52c";
 export const skillHitTimeNegativeRefusal = "skill-cast-packet-refused:MagicSkillUse-hit-time-negative";
 export const skillCastScheduleGaps = [
-  skillCasterPawnFlagUnstagedGap,
+  skillCastStyleZeroRouteUnportedGap,
+  skillMagicType13ShotTimeAndAniDuesDivisorGap,
   "skill-anim-tween-pose-blend-unported",
   "skill-cast-init-gate-unstaged:+0x6b8",
   "skill-cast-zeroed-slice-unported:FindSeq-miss-or-rate-not-positive",
@@ -18,8 +20,6 @@ const untargetedCastMagicType = 11;
 const fixedRateMagicType = 13;
 const fixedPlayRate = 1;
 const castStyleWithoutMagicInfo = 0;
-const flaggedSingleSliceMagicType = 5;
-const flaggedSingleSliceCount = 1;
 
 export interface SkillCastAttackShot {
   readonly notify: string;
@@ -65,11 +65,9 @@ function scheduleGap(reason: string): SkillCastSliceScheduleRead {
   return { status: "gap", reason };
 }
 
-export function skillMagicTypeOfCastStyle(castStyle: number, casterPawnFlagged: boolean | null, sliceCount: number): SkillMagicTypeOutcome {
-  if (castStyle !== castStyleWithoutMagicInfo) return { status: "resolved", magicType: castStyle };
-  if (casterPawnFlagged === null) return { status: "refused", reason: `skill-cast-init-refused:cast-style-0:${skillCasterPawnFlagUnstagedGap}` };
-  if (casterPawnFlagged && sliceCount === flaggedSingleSliceCount) return { status: "resolved", magicType: flaggedSingleSliceMagicType };
-  return { status: "refused", reason: "skill-cast-init-refused:cast-style-0:set-skill-type-failed" };
+export function skillMagicTypeOfCastStyle(castStyle: number): SkillMagicTypeOutcome {
+  return castStyle === castStyleWithoutMagicInfo ? { status: "refused", reason: `skill-cast-init-refused:cast-style-0:${skillCastStyleZeroRouteUnportedGap}` }
+    : { status: "resolved", magicType: castStyle };
 }
 
 export function skillCastInitRefusal(magicType: number, hasTarget: boolean): string | null {
@@ -88,7 +86,7 @@ export function scheduleSkillCastSlice(clip: ActorClip, hitTimeSeconds: number, 
   return { status: "scheduled", schedule: { clip: clip.name, channel: 0, loop: false, durationSeconds: clip.durationSeconds, hitTimeSeconds, tweenSeconds,
     magicSpeed, playRate, lastShotName: `${lastShot.type} ${lastShot.notifyObject}`,
     attackShots: shots.map(shot => ({ notify: `${shot.type} ${shot.notifyObject}`, clipSeconds: shot.timeSeconds })),
-    shotTimeSeconds: tweenSeconds + lastShot.timeSeconds / playRate, aniDuesSeconds: [tweenSeconds + clip.durationSeconds / playRate] } };
+    shotTimeSeconds: tweenSeconds + lastShot.timeSeconds / magicSpeed, aniDuesSeconds: [tweenSeconds + clip.durationSeconds / magicSpeed] } };
 }
 
 export function startSkillCastStages(schedule: SkillCastSliceSchedule, hasTarget: boolean): SkillCastStageRunner {

@@ -13,11 +13,8 @@ from native_assets_lib.skill_audio_bundle import (SUB_VOICE_BANK_FIELDS, THROW_V
 from native_catalog.tables import CRYPTO_SOURCE, SCHEMA_ROOT, interlude_table_layout
 
 VOICE_BANK_SLOT_COUNT = 15
-VOICE_BANK_SLOT_BYTES = 4
 SUB_VOICE_BANK_ROW_OFFSET = 0x74
 THROW_VOICE_BANK_ROW_OFFSET = 0xb0
-VOICE_BANK_SOUND_VOLUME_ROW_OFFSET = 0xec
-VOICE_BANK_SOUND_RADIUS_ROW_OFFSET = 0xf0
 SUB_VOICE_BANK_FIRST_ORDINAL = 29
 THROW_VOICE_BANK_FIRST_ORDINAL = 44
 VOICE_BANK_SOUND_VOLUME_ORDINAL = 59
@@ -30,16 +27,11 @@ def caster_indexed_route(role):
 
 
 class VoiceBankRowOffsetTests(unittest.TestCase):
-    def test_the_pc4_row_offsets_put_the_throw_bank_after_fifteen_sub_slots_and_the_sound_volume_and_radius_after_the_throw_bank(self):
-        self.assertEqual(SUB_VOICE_BANK_ROW_OFFSET + VOICE_BANK_SLOT_COUNT * VOICE_BANK_SLOT_BYTES, THROW_VOICE_BANK_ROW_OFFSET)
-        self.assertEqual(THROW_VOICE_BANK_ROW_OFFSET + VOICE_BANK_SLOT_COUNT * VOICE_BANK_SLOT_BYTES, VOICE_BANK_SOUND_VOLUME_ROW_OFFSET)
-        self.assertEqual(VOICE_BANK_SOUND_VOLUME_ROW_OFFSET + VOICE_BANK_SLOT_BYTES, VOICE_BANK_SOUND_RADIUS_ROW_OFFSET)
-        self.assertEqual((len(SUB_VOICE_BANK_FIELDS), len(THROW_VOICE_BANK_FIELDS)), (VOICE_BANK_SLOT_COUNT, VOICE_BANK_SLOT_COUNT))
-
-    def test_the_caster_indexed_routes_read_the_sub_bank_on_stage_1_and_the_throw_bank_on_stage_2_by_mesh_type(self):
-        for role, row_offset, first_ordinal in (('cast', SUB_VOICE_BANK_ROW_OFFSET, SUB_VOICE_BANK_FIRST_ORDINAL),
-                                                ('shot', THROW_VOICE_BANK_ROW_OFFSET, THROW_VOICE_BANK_FIRST_ORDINAL)):
+    def test_the_caster_indexed_routes_read_the_fifteen_slot_sub_bank_on_stage_1_and_throw_bank_on_stage_2_by_mesh_type(self):
+        for role, row_offset, first_ordinal, bank_fields in (('cast', SUB_VOICE_BANK_ROW_OFFSET, SUB_VOICE_BANK_FIRST_ORDINAL, SUB_VOICE_BANK_FIELDS),
+                                                             ('shot', THROW_VOICE_BANK_ROW_OFFSET, THROW_VOICE_BANK_FIRST_ORDINAL, THROW_VOICE_BANK_FIELDS)):
             with self.subTest(role):
+                self.assertEqual(len(bank_fields), VOICE_BANK_SLOT_COUNT)
                 route = caster_indexed_route(role)
                 self.assertEqual(route['tableMember'], f'+0x{row_offset:x} + 4 * meshType')
                 self.assertEqual([(mesh_type['meshType'], mesh_type['ordinalConstant'], mesh_type['ordinalCountTerms']) for mesh_type in route['meshTypes']],

@@ -7,6 +7,7 @@ import type { GameWorldAdapter } from "../world/GameWorldAdapter";
 import { worldDistanceToSource, type WorldPosition } from "../world/sourceFrame";
 import type { NativeCombatAudioBundle, NativeCombatSelection, NativeCombatSoundSet } from "./loadNativeCombatAudio";
 import { nativeAudioSubsystemSoundVolume } from "./nativeAudioSubsystemSoundVolume";
+import { skillSoundCasterMeshTypeOfClass } from "./skillSoundCasterMeshTypes";
 import { detachedNativePlaySoundGain, nativePlaySoundAttenuation, nativePlaySoundGain, type NativePlaySoundGain } from "./nativePlaySoundGain";
 import type { SkillSoundRowCandidate, SkillSoundRowCatalog } from "./skillSoundRowSelection";
 import type { SpawnedActorSoundsOutcome } from "./spawnedActorSoundCues";
@@ -17,6 +18,7 @@ export const skillSoundStageGaps = ["skill-sound-stage-member-use-unverified", "
   "skill-sound-race-voice-flagged-caster-default-untraced:+0x698"] as const;
 const skillSoundListenerUnavailableGap = "skill-sound-listener-unavailable";
 const skillSoundRaceVoiceCasterMeshClassUnresolvedGap = "skill-sound-race-voice-caster-mesh-class-unresolved";
+const skillSoundRaceVoiceMeshTypeFallbackUnportedGap = "skill-sound-race-voice-mesh-type-fallback-unported:GetMeshType-5";
 
 export type SkillSoundStage = 1 | 2;
 type SkillSoundNativeActor = "init-effect-actor" | "caster";
@@ -57,7 +59,7 @@ export interface SkillSoundMemberInspection {
 export type SkillSoundRaceVoiceInspection =
   | { readonly status: "played"; readonly meshType: number; readonly meshClass: string; readonly selection: string; readonly reference: string;
     readonly object: string; readonly gain: NativePlaySoundGain; readonly voiceId: number | null }
-  | { readonly status: "no-voice"; readonly meshClass: string }
+  | { readonly status: "no-voice"; readonly meshType: number; readonly meshClass: string }
   | { readonly status: "unresolved"; readonly reason: string };
 
 export interface SkillSoundStageInspection {
@@ -108,7 +110,8 @@ interface StageMember {
   readonly radiusUnits: number;
 }
 
-type StageRaceVoice = { readonly stage: SkillSoundStage; readonly meshType: number; readonly meshClass: string; readonly selection: string } & (
+type StageRaceVoice = { readonly stage: SkillSoundStage; readonly meshType: number; readonly meshClass: string; readonly selection: string;
+  readonly gaps: readonly string[] } & (
   | { readonly status: "playable"; readonly reference: string; readonly object: string; readonly key: string; readonly volumeByte: number;
     readonly radiusUnits: number }
   | { readonly status: "unplayable"; readonly reason: string });
@@ -177,12 +180,13 @@ function selectionNumericOf(selection: NativeCombatSelection): SelectionNumeric 
 function raceVoiceOf(stage: SkillSoundStage, owner: Extract<SelectionSlotOwner, { kind: "race-voice" }>, selection: NativeCombatSelection,
   soundSet: NativeCombatSoundSet, numeric: SelectionNumeric): StageRaceVoice {
   const identity = { stage, meshType: owner.meshType, meshClass: owner.meshClass, selection: selection.id };
-  if (numeric.status === "unusable") return { ...identity, status: "unplayable", reason: numeric.reason };
+  if (numeric.status === "unusable") return { ...identity, gaps: [numeric.reason], status: "unplayable", reason: numeric.reason };
+  const gaps = soundSet.unadmitted.map(unadmitted => `skill-sound-member-unadmitted:${selection.id}:${unadmitted.index}`);
   const [slot, ...extraSlots] = soundSet.slots;
   if (slot === undefined || extraSlots.length > 0) {
-    return { ...identity, status: "unplayable", reason: `skill-sound-race-voice-slot-count-unplayable:${selection.id}:${soundSet.slots.length}` };
+    return { ...identity, gaps, status: "unplayable", reason: `skill-sound-race-voice-slot-count-unplayable:${selection.id}:${soundSet.slots.length}` };
   }
-  return { ...identity, status: "playable", reference: slot.reference, object: slot.object, key: slot.key, volumeByte: numeric.volumeByte,
+  return { ...identity, gaps, status: "playable", reference: slot.reference, object: slot.object, key: slot.key, volumeByte: numeric.volumeByte,
     radiusUnits: numeric.radiusUnits };
 }
 
@@ -195,10 +199,9 @@ function stageSoundsOf(bundle: NativeCombatAudioBundle, join: NativeSkillSoundRo
       if (stage !== 1 && stage !== 2) { gaps.push(`skill-sound-role-stage-unplayed:${role}:${stage ?? "unstaged"}`); continue; }
       if (owner === null) { gaps.push(`skill-sound-selection-unrecognized:${selection.id}`); continue; }
       const numeric = selectionNumericOf(selection);
-      if (numeric.status === "unusable") gaps.push(numeric.reason);
-      else for (const unadmitted of soundSet.unadmitted) gaps.push(`skill-sound-member-unadmitted:${selection.id}:${unadmitted.index}`);
       if (owner.kind === "race-voice") { raceVoices.push(raceVoiceOf(stage, owner, selection, soundSet, numeric)); continue; }
-      if (numeric.status === "unusable") continue;
+      if (numeric.status === "unusable") { gaps.push(numeric.reason); continue; }
+      for (const unadmitted of soundSet.unadmitted) gaps.push(`skill-sound-member-unadmitted:${selection.id}:${unadmitted.index}`);
       for (const slot of soundSet.slots) {
         members.push({ stage, role, member: owner.member, selection: selection.id, reference: slot.reference, object: slot.object,
           key: slot.key, volumeByte: numeric.volumeByte, radiusUnits: numeric.radiusUnits });
@@ -252,11 +255,17 @@ export function wireSkillSoundStages(context: SkillSoundStagesContext): SkillSou
   const playRaceVoice = (cast: CastSound, fired: FiredStage, listener: WorldAudioVector | null, offsetSeconds: number): SkillSoundRaceVoiceInspection => {
     const meshClass = context.casterMeshClass;
     if (meshClass === null) return { status: "unresolved", reason: skillSoundRaceVoiceCasterMeshClassUnresolvedGap };
-    const raceVoice = cast.sounds.raceVoices.find(candidate => candidate.stage === fired.stage && candidate.meshClass === meshClass);
-    if (raceVoice === undefined) return { status: "no-voice", meshClass };
+    const meshType = skillSoundCasterMeshTypeOfClass.get(meshClass);
+    if (meshType === undefined) return { status: "unresolved", reason: `${skillSoundRaceVoiceMeshTypeFallbackUnportedGap}:${meshClass}` };
+    const raceVoice = cast.sounds.raceVoices.find(candidate => candidate.stage === fired.stage && candidate.meshType === meshType);
+    if (raceVoice === undefined) return { status: "no-voice", meshType, meshClass };
+    for (const gap of raceVoice.gaps) if (!cast.gaps.includes(gap)) cast.gaps.push(gap);
+    if (raceVoice.meshClass !== meshClass) {
+      return { status: "unresolved", reason: `skill-sound-race-voice-served-mesh-class-differs:${raceVoice.selection}:${raceVoice.meshClass}` };
+    }
     if (raceVoice.status === "unplayable") return { status: "unresolved", reason: raceVoice.reason };
     const { gain, voiceId } = startFollowedVoice(raceVoice.key, raceVoice.volumeByte, raceVoice.radiusUnits, fired, listener, offsetSeconds);
-    return { status: "played", meshType: raceVoice.meshType, meshClass, selection: raceVoice.selection, reference: raceVoice.reference,
+    return { status: "played", meshType, meshClass, selection: raceVoice.selection, reference: raceVoice.reference,
       object: raceVoice.object, gain, voiceId };
   };
 

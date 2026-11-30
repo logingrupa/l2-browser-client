@@ -60,20 +60,21 @@ describe("skill cast slice schedule", () => {
     expect(scheduleSkillCastSlice(atClipStart, servedHitTimeSeconds, servedPowerStrikeMagicType)).toEqual({ status: "gap", reason: "skill-anim-attack-shot-at-clip-start:SpAtk01_1HS_MFighter" });
   });
 
-  it("names the caster pawn flag, MagicTimer, AttackShot skip flag, +0x6b8 init gate, zeroed slice and replaced clip end it does not port", () => {
-    expect(skillCastScheduleGaps).toEqual(["skill-cast-caster-pawn-flag-unstaged:+0x694&4", "skill-anim-tween-pose-blend-unported", "skill-cast-init-gate-unstaged:+0x6b8",
+  it("names the cast_style 0 route, MagicType 13 divisor, MagicTimer, AttackShot skip flag, +0x6b8 init gate, zeroed slice and replaced clip end it does not port", () => {
+    expect(skillCastScheduleGaps).toEqual(["skill-cast-cast-style-0-route-unported:row+0x44",
+      "skill-cast-magic-type-13-shot-time-and-ani-dues-divisor-unverified:+0x52c", "skill-anim-tween-pose-blend-unported", "skill-cast-init-gate-unstaged:+0x6b8",
       "skill-cast-zeroed-slice-unported:FindSeq-miss-or-rate-not-positive", "skill-cast-clip-replaced-stop-or-cancel-unmapped",
       "skill-cast-magic-timer-assumed-nonzero:Q8-live-capture", "skill-anim-attack-shot-skip-flag-unread:+0x2e4&0x8000"]);
   });
 
-  it("plays a MagicType 13 clip at rate 1.0 and times its shot and AniDues on that rate, keeping MagicSpeed as computed", () => {
+  it("plays a MagicType 13 clip at PlayAnim rate 1.0 but keeps ShotTime and AniDues on the verified MagicSpeed divisor", () => {
     const powerStrike = scheduledPowerStrike(), fixedRate = scheduledPowerStrike(servedHitTimeSeconds, servedSpecialAttackClip(), fixedRateMagicType);
     expect(fixedRate.magicSpeed).toBe(powerStrike.magicSpeed);
     expect(fixedRate.playRate).toBe(1);
-    expect(fixedRate.shotTimeSeconds).toBe(skillClipTweenSeconds + servedAttackShot167Record.timeSeconds);
-    expect(fixedRate.aniDuesSeconds).toEqual([skillClipTweenSeconds + fixedRate.durationSeconds]);
+    expect(fixedRate.shotTimeSeconds).toBe(powerStrike.shotTimeSeconds);
+    expect(fixedRate.aniDuesSeconds).toEqual(powerStrike.aniDuesSeconds);
     const { runner } = runFrames(fixedRate, true);
-    expect(runner.transitions.at(-1)).toEqual({ kind: "ended", atSeconds: fixedRate.aniDuesSeconds[0], reason: "slice-end",
+    expect(runner.transitions.at(-1)).toEqual({ kind: "ended", atSeconds: skillClipTweenSeconds + fixedRate.durationSeconds, reason: "slice-end",
       effectEntries: "released-to-lifespan-or-auto-destroy" });
   });
 
@@ -103,16 +104,13 @@ describe("skill cast InitSkillProcess gate", () => {
 
 describe("skill cast MagicType from the skillgrp cast_style", () => {
   it.each([
-    ["Power Strike cast_style 3", 3, null, 1, { status: "resolved", magicType: 3 }],
-    ["Summon Friend cast_style 11", 11, null, 1, { status: "resolved", magicType: 11 }],
-    ["Spell Force cast_style 13", 13, false, 2, { status: "resolved", magicType: 13 }],
-    ["cast_style 0 with the caster pawn flag unstaged", 0, null, 1,
-      { status: "refused", reason: "skill-cast-init-refused:cast-style-0:skill-cast-caster-pawn-flag-unstaged:+0x694&4" }],
-    ["cast_style 0 on a flagged single slice caster", 0, true, 1, { status: "resolved", magicType: 5 }],
-    ["cast_style 0 on a flagged two slice caster", 0, true, 2, { status: "refused", reason: "skill-cast-init-refused:cast-style-0:set-skill-type-failed" }],
-    ["cast_style 0 on an unflagged caster", 0, false, 1, { status: "refused", reason: "skill-cast-init-refused:cast-style-0:set-skill-type-failed" }],
-  ] as const)("gives %s the SetMagicInfo or SetSkillType outcome", (_label, castStyle, casterPawnFlagged, sliceCount, outcome) => {
-    expect(skillMagicTypeOfCastStyle(castStyle, casterPawnFlagged, sliceCount)).toEqual(outcome);
+    ["Power Strike cast_style 3", 3, { status: "resolved", magicType: 3 }],
+    ["Summon Friend cast_style 11", 11, { status: "resolved", magicType: 11 }],
+    ["Spell Force cast_style 13", 13, { status: "resolved", magicType: 13 }],
+    ["cast_style 0, whose row+0x44 receive route is not ported", 0,
+      { status: "refused", reason: "skill-cast-init-refused:cast-style-0:skill-cast-cast-style-0-route-unported:row+0x44" }],
+  ] as const)("gives %s the SetMagicInfo outcome", (_label, castStyle, outcome) => {
+    expect(skillMagicTypeOfCastStyle(castStyle)).toEqual(outcome);
   });
 });
 
