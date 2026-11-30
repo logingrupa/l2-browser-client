@@ -16,9 +16,10 @@ interface ServedCatalog {
   readonly tiles: readonly unknown[];
 }
 
-interface ServedStartTile {
+export interface ServedStartTile {
   readonly manifest: string;
   readonly manifestSha256: string;
+  readonly chunkIds: readonly string[];
   readonly modelCount: number;
   readonly placements: readonly NativeTileChunkPlacement[];
 }
@@ -42,9 +43,9 @@ export function readServedCatalog(): ServedCatalog {
 export function readServedStartTile(catalog: ServedCatalog = readServedCatalog()): ServedStartTile {
   const record = catalog.tiles.map(readTileCatalogRecord).find(tile => tile.tile === sandboxStartTileId);
   if (record === undefined) throw new Error(`The served catalog lists no tile ${sandboxStartTileId}.`);
-  const tile = readServedJson<{ readonly chunks: readonly { readonly manifest: string }[] }>(record.manifest);
+  const tile = readServedJson<{ readonly chunks: readonly { readonly chunkId: string; readonly manifest: string }[] }>(record.manifest);
   const models = tile.chunks.flatMap(chunk => parseNativeTileChunkManifest(readServedJson<unknown>(chunk.manifest)).models);
-  return { manifest: record.manifest, manifestSha256: record.manifestSha256, modelCount: new Set(models.map(model => model.id)).size,
+  return { manifest: record.manifest, manifestSha256: record.manifestSha256, chunkIds: tile.chunks.map(chunk => chunk.chunkId), modelCount: new Set(models.map(model => model.id)).size,
     placements: models.flatMap(model => model.placements) };
 }
 

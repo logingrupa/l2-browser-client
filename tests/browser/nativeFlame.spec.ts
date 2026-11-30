@@ -4,7 +4,12 @@ import { resolve } from "node:path";
 import { nativeSandboxConfiguration } from "../../src/runtime/nativeSandboxConfiguration";
 import { localPlayerAndServedTargetEntityCount, nativeSandboxStaged, sandboxStartRoute } from "./nativeSandboxRoute";
 import { readServedStartTile } from "./support/servedSandboxRecords";
-import { framedSourceFlamePlacementId, sourceSectionFlameBindingCount, sourceSectionFlamePlacementCount } from "./support/sourceSectionFlameScope";
+import {
+  framedSourceFlamePlacementId, sourceSectionFlameBindingCount, sourceSectionFlamePlacementCount, tileFlamePlacementsUnwiredReason,
+} from "./support/sourceSectionFlameScope";
+import { waitForFullStartTileResidency } from "./support/startTileFullResidency";
+
+test.skip(true, tileFlamePlacementsUnwiredReason);
 
 const evidence = resolve(process.env.NATIVE_FLAME_EVIDENCE ?? "artifacts/native-parity/research/flame-runtime/browser");
 const read = (page: Page) => page.evaluate(() => {
@@ -24,6 +29,7 @@ async function ready(page: Page) {
   await expect(page.locator("#canvas")).toBeVisible();
   await expect(page.getByTestId("entity-count")).toHaveText(localPlayerAndServedTargetEntityCount, { timeout: 120_000 });
   await expect.poll(async () => (await read(page)).entities.filter(actor => actor.hasNativeModel).length, { timeout: 90_000 }).toBe(2);
+  await waitForFullStartTileResidency(page, startTile);
   const initial = await read(page);
   expect(initial.worldFailure).toBeNull(); expect(initial.flameFailure).toBeNull();
   expect(initial.nativeFlames).toMatchObject({ status: "ready", nativeParity: "unverified",

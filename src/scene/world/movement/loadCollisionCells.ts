@@ -4,12 +4,9 @@ import type { NativeTileChunkManifest } from "../nativeTileChunkManifest";
 import type { NativeTileResource } from "../nativeTileManifest";
 import type { CollisionCell, CollisionTile } from "./core/collisionCell";
 import { decodeNativeTileCollision, decodeNativeTileCollisionCell } from "./core/decodeNativeTileCollision";
+import { nativeTileCollisionCellId } from "./nativeTileCollisionCellId";
 
 const collisionResourceLabel = "Collision resource";
-
-export function nativeTileCollisionCellId(tileId: string, chunkId: string): string {
-  return `${tileId}/${chunkId}`;
-}
 
 async function fetchCollisionPayload(resource: string, sha256: string, signal: AbortSignal, bytes?: number) {
   const { assetJson, payloadBytes } = await fetchNativeTypedPayloadFiles(resource, sha256, signal, collisionResourceLabel, bytes);

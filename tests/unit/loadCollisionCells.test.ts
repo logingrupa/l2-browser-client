@@ -6,7 +6,8 @@ import { createCollisionWorld, type CollisionWorld } from "../../src/scene/world
 import {
   collisionCellContextFor, provideCollisionCellContext,
 } from "../../src/scene/world/movement/collisionCellContext";
-import { loadChunkCollisionCell, loadCollisionTile, nativeTileCollisionCellId } from "../../src/scene/world/movement/loadCollisionCells";
+import { loadChunkCollisionCell, loadCollisionTile } from "../../src/scene/world/movement/loadCollisionCells";
+import { nativeTileCollisionCellId } from "../../src/scene/world/movement/nativeTileCollisionCellId";
 import type { NativeTileChunkManifest } from "../../src/scene/world/nativeTileChunkManifest";
 import type { NativeTileResource } from "../../src/scene/world/nativeTileManifest";
 import { collisionChunkFixtureArrays, collisionTileFixtureArrays, writeCollisionFixture } from "../support/nativeTileCollisionFixture";

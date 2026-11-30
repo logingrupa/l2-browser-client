@@ -1,6 +1,7 @@
 import { createCollisionWorld, type CollisionCellFootprint, type CollisionWorld } from "./movement/core/collisionWorld";
 import type { CollisionTile } from "./movement/core/collisionCell";
-import { loadChunkCollisionCell, loadCollisionTile, nativeTileCollisionCellId } from "./movement/loadCollisionCells";
+import { loadChunkCollisionCell, loadCollisionTile } from "./movement/loadCollisionCells";
+import { nativeTileCollisionCellId } from "./movement/nativeTileCollisionCellId";
 import { readTileChunkManifests } from "./nativeTileChunkContents";
 import {
   chunkOwnershipRectangle, chunkSourceFootprint, ownershipLiesInTile, residencyFootprintFromSource, tileTerrainGridFromProbeCell, type TileTerrainGrid,
