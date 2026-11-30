@@ -4,20 +4,31 @@ import hashlib
 from actors.effect_bundle_packing import ClassClosurePack, ClassClosurePacking
 from actors.npc_requests import NpcBatchError
 
+NPC_PROFILE_PACK_MESH_PACKAGE_HASH_DOMAIN = b'interlude:npc-profile-pack-mesh-package:'
 NPC_PROFILE_PACK_CLASS_HASH_DOMAIN = b'interlude:npc-profile-pack-class:'
-CLASS_HASH_BYTE_COUNT = 4
+POSITION_HASH_BYTE_COUNT = 4
 NPC_ID_BIT_COUNT = 32
 NPC_ID_LIMIT = 1 << NPC_ID_BIT_COUNT
-PACK_POSITION_SPACE_END = 1 << 64
+CLASS_HASH_SHIFT = NPC_ID_BIT_COUNT
+MESH_PACKAGE_HASH_SHIFT = CLASS_HASH_SHIFT + 8 * POSITION_HASH_BYTE_COUNT
+PACK_POSITION_SPACE_END = 1 << (MESH_PACKAGE_HASH_SHIFT + 8 * POSITION_HASH_BYTE_COUNT)
+
+
+def domain_name_hash(domain, name):
+    return int.from_bytes(hashlib.sha256(domain + name.casefold().encode('utf-8')).digest()[:POSITION_HASH_BYTE_COUNT], 'big')
 
 
 def npc_profile_pack_class_hash(class_name):
-    class_digest = hashlib.sha256(NPC_PROFILE_PACK_CLASS_HASH_DOMAIN + class_name.casefold().encode('utf-8')).digest()
-    return int.from_bytes(class_digest[:CLASS_HASH_BYTE_COUNT], 'big')
+    return domain_name_hash(NPC_PROFILE_PACK_CLASS_HASH_DOMAIN, class_name)
 
 
-def npc_profile_pack_position(npc_id, class_name):
-    return (npc_profile_pack_class_hash(class_name) << NPC_ID_BIT_COUNT) | npc_id
+def npc_profile_pack_mesh_package_hash(mesh_name):
+    return domain_name_hash(NPC_PROFILE_PACK_MESH_PACKAGE_HASH_DOMAIN, mesh_name.split('.', 1)[0])
+
+
+def npc_profile_pack_position(npc_id, mesh_name, class_name):
+    return ((npc_profile_pack_mesh_package_hash(mesh_name) << MESH_PACKAGE_HASH_SHIFT) | (npc_profile_pack_class_hash(class_name) << CLASS_HASH_SHIFT)
+            | npc_id)
 
 
 def require_positionable_rows(rows):
@@ -25,9 +36,10 @@ def require_positionable_rows(rows):
     for row in rows:
         if type(row.npc_id) is not int or not 0 <= row.npc_id < NPC_ID_LIMIT:
             raise NpcBatchError(f'npc id {row.npc_id!r} must be an integer from 0 to 2**32 - 1 to take an NPC profile pack position')
-        class_name = row.npcgrp_row['class_name']
-        if type(class_name) is not str or not class_name:
-            raise NpcBatchError(f'npc {row.npc_id} needs a non-empty npcgrp class_name to take an NPC profile pack position: {class_name!r}')
+        for field in ('mesh_name', 'class_name'):
+            value = row.npcgrp_row[field]
+            if type(value) is not str or not value.split('.', 1)[0]:
+                raise NpcBatchError(f'npc {row.npc_id} needs a non-empty npcgrp {field} to take an NPC profile pack position: {value!r}')
         if row.npc_id in seen_npc_ids:
             raise NpcBatchError(f'npc {row.npc_id} is planned twice for NPC profile packs')
         seen_npc_ids.add(row.npc_id)
@@ -40,7 +52,8 @@ def npc_profile_pack_membership(rows, closure_of, maximum_closure_size, maximum_
     over_limit_rows = sorted((row for row, closure in closures_by_row if len(closure) >= maximum_closure_size), key=lambda row: row.npc_id)
     packable = [(row, closure) for row, closure in closures_by_row if len(closure) < maximum_closure_size]
     require_positionable_rows([row for row, _ in packable])
-    positioned = sorted(((npc_profile_pack_position(row.npc_id, row.npcgrp_row['class_name']), row, closure) for row, closure in packable),
+    positioned = sorted(((npc_profile_pack_position(row.npc_id, row.npcgrp_row['mesh_name'], row.npcgrp_row['class_name']), row, closure)
+                         for row, closure in packable),
                         key=lambda positioned_row: positioned_row[0])
     positions = [position for position, _, _ in positioned]
     packs = []

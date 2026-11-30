@@ -19,7 +19,7 @@ MAXIMUM_TEST_CLASS_CLOSURE = 6
 SHARED_CLASS_CLOSURE = ('Core.Object', 'Engine.Actor')
 NAME_TABLE = 'npcname-e.dat'
 CLASS_HASH_PREFIXES = {'first_half_low': '00', 'first_half_high': '01', 'third_quarter_low': '100', 'third_quarter_high': '101',
-                       'last_quarter': '11'}
+                       'last_quarter': '11', 'first_eighth': '000', 'second_eighth': '001', 'second_half': '1'}
 
 
 def class_name_with_hash_prefix(prefix_bits):
@@ -32,8 +32,8 @@ def class_name_with_hash_prefix(prefix_bits):
 CLASS_NAMES = {label: class_name_with_hash_prefix(prefix_bits) for label, prefix_bits in CLASS_HASH_PREFIXES.items()}
 
 
-def pack_row(npc_id, class_name):
-    return NpcPackRow(npc_id, f'npc-model:{npc_id:064x}', {'npc_id': npc_id, 'class_name': class_name, 'mesh_name': f'LineageMonsters.m{npc_id}'},
+def pack_row(npc_id, class_name, mesh_package='LineageMonsters'):
+    return NpcPackRow(npc_id, f'npc-model:{npc_id:064x}', {'npc_id': npc_id, 'class_name': class_name, 'mesh_name': f'{mesh_package}.m{npc_id}'},
                       {'id': npc_id, 'name': f'Synthetic {npc_id}'})
 
 
@@ -47,6 +47,9 @@ BASE_ROWS = (pack_row(1, CLASS_NAMES['first_half_low']), pack_row(2, CLASS_NAMES
              *(pack_row(npc_id, CLASS_NAMES['third_quarter_low']) for npc_id in (5, 6, 7, 8)), pack_row(9, CLASS_NAMES['third_quarter_high']))
 BASE_PACK_NPC_IDS = [[1, 2, 3], [5, 6, 7, 8], [9]]
 CLOSURE_CROSSING_EXTRA_CLASSES = {12: ('Synthetic.extra_first', 'Synthetic.extra_second')}
+TWO_LEVEL_CLOSURE_ROWS = (pack_row(1, CLASS_NAMES['first_eighth']), pack_row(2, CLASS_NAMES['second_eighth']),
+                          pack_row(3, CLASS_NAMES['first_half_high']), pack_row(4, CLASS_NAMES['second_half']))
+TWO_LEVEL_CLOSURE_EXTRA_CLASSES = {4: ('Synthetic.second_half_extra',), 9: ('Synthetic.extra_first', 'Synthetic.extra_second')}
 
 
 def membership_npc_ids(rows, closure_of=closure_with_extra_classes({}), maximum_closure_size=MAXIMUM_TEST_CLASS_CLOSURE):
@@ -97,10 +100,18 @@ class NpcProfilePackMembershipTests(unittest.TestCase):
     def test_rows_without_a_pack_position_are_refused(self):
         refused_rows = {'npc id below zero': [pack_row(-1, 'Synthetic.a')], 'npc id of 2**32': [pack_row(2 ** 32, 'Synthetic.a')],
                         'npc id that is not an int': [pack_row(True, 'Synthetic.a')], 'empty class name': [pack_row(1, '')],
-                        'class name that is not a str': [pack_row(1, None)], 'duplicate npc id': [pack_row(1, 'Synthetic.a'), pack_row(1, 'Synthetic.b')]}
+                        'class name that is not a str': [pack_row(1, None)], 'duplicate npc id': [pack_row(1, 'Synthetic.a'), pack_row(1, 'Synthetic.b')],
+                        'mesh name without a package': [pack_row(1, 'Synthetic.a', '')],
+                        'mesh name that is not a str': [NpcPackRow(1, 'npc-model:1', {'npc_id': 1, 'class_name': 'Synthetic.a', 'mesh_name': None}, {})]}
         for description, rows in refused_rows.items():
             with self.subTest(description), self.assertRaises(NpcBatchError):
                 npc_profile_pack_membership(rows, lambda row: SHARED_CLASS_CLOSURE, MAXIMUM_TEST_CLASS_CLOSURE, MAXIMUM_PROFILES_PER_TEST_PACK)
+
+    def test_npcs_of_one_mesh_package_fill_their_own_packs_before_any_other_package_joins_them(self):
+        rows = [pack_row(npc_id, CLASS_NAMES[label], mesh_package) for mesh_package, npc_ids in (('LineageMonsters', (1, 2, 3)), ('LineageNpcs', (4, 5, 6)))
+                for npc_id, label in zip(npc_ids, ('first_half_low', 'third_quarter_low', 'last_quarter'))]
+        packs = membership_npc_ids(rows, closure_with_extra_classes({}), 7)
+        self.assertEqual(sorted(packs), [[1, 2, 3], [4, 5, 6]])
 
     def test_a_row_whose_own_closure_reaches_the_limit_is_over_limit_and_takes_no_position(self):
         closure_of = closure_with_extra_classes({npc_id: tuple(f'Synthetic.wide_{index}' for index in range(3)) for npc_id in (2 ** 32, 1)})
@@ -135,6 +146,28 @@ class NpcProfilePackStabilityTests(unittest.TestCase):
 
     def test_an_insert_into_an_empty_cell_adds_one_pack_and_replaces_none(self):
         self.assert_insert_and_mirrored_removal(pack_row(13, CLASS_NAMES['last_quarter']), 0, 1)
+
+    def test_an_insert_that_crosses_the_closure_limit_at_two_levels_replaces_its_pack_with_one_pack_per_level(self):
+        closure_of = closure_with_extra_classes(TWO_LEVEL_CLOSURE_EXTRA_CLASSES)
+        inserted_row = pack_row(9, CLASS_NAMES['first_eighth'])
+        self.assertEqual(membership_npc_ids(TWO_LEVEL_CLOSURE_ROWS, closure_of), [[1, 2, 3], [4]])
+        self.assertEqual(membership_npc_ids((*TWO_LEVEL_CLOSURE_ROWS, inserted_row), closure_of), [[1, 9], [2], [3], [4]])
+        self.assert_one_change_touches_only(TWO_LEVEL_CLOSURE_ROWS, (*TWO_LEVEL_CLOSURE_ROWS, inserted_row), closure_of, 1, 3)
+        self.assert_one_change_touches_only((*TWO_LEVEL_CLOSURE_ROWS, inserted_row), TWO_LEVEL_CLOSURE_ROWS, closure_of, 3, 1)
+
+    def test_one_seeded_random_insert_replaces_at_most_one_pack_by_packs_holding_exactly_its_npcs_and_the_inserted_one(self):
+        for seed in range(200):
+            generator = random.Random(seed)
+            rows = [pack_row(npc_id, f'Synthetic.class_{generator.randrange(6)}', generator.choice(('LineageMonsters', 'LineageNpcs')))
+                    for npc_id in generator.sample(range(1, 10 ** 4), 24)]
+            closure_of = closure_with_extra_classes({row.npc_id: tuple(f'Synthetic.extra_{generator.randrange(8)}' for _ in range(generator.randrange(3)))
+                                                     for row in rows})
+            inserted_row, base_rows = rows[0], rows[1:]
+            before = {frozenset(npc_ids) for npc_ids in membership_npc_ids(base_rows, closure_of, 7)}
+            after = {frozenset(npc_ids) for npc_ids in membership_npc_ids(rows, closure_of, 7)}
+            with self.subTest(seed=seed):
+                self.assertLessEqual(len(before - after), 1)
+                self.assertEqual(frozenset().union(*(after - before)), frozenset().union(*(before - after)) | {inserted_row.npc_id})
 
 
 if __name__ == '__main__':

@@ -114,6 +114,14 @@ def npc_profile_packs(pack_rows, closure_of, name_table):
     return tuple(packs), tuple(gaps)
 
 
+def units_in_pack_conversion_order(units, packs):
+    unit_index_by_key = {scheduled.unit['key']: unit_index for unit_index, scheduled in enumerate(units)}
+    pack_unit_indexes = [sorted({unit_index_by_key[row.unit_key] for row in pack.rows}) for pack in packs]
+    ordered_unit_indexes = dict.fromkeys(unit_index for unit_indexes in sorted(pack_unit_indexes) for unit_index in unit_indexes)
+    ordered_unit_indexes.update(dict.fromkeys(range(len(units))))
+    return tuple(units[unit_index] for unit_index in ordered_unit_indexes)
+
+
 class NpcSourceIdentities:
     def __init__(self, packages):
         self.packages, self.closures_by_reference = packages, {}
@@ -164,7 +172,7 @@ def npc_batch_plan(census, npcgrp, npcname, name_table, source_identities):
             closures_by_npc_id[scheduled_row.npc_id] = source_identities.class_closure(npcgrp_row['class_name'])
             pack_rows.append(NpcPackRow(scheduled_row.npc_id, scheduled.unit['key'], npcgrp_row, name_rows[0]))
     packs, packing_gaps = npc_profile_packs(pack_rows, lambda row: closures_by_npc_id[row.npc_id], name_table)
-    return NpcBatchPlan(units, packs, tuple(planning_gaps) + packing_gaps)
+    return NpcBatchPlan(units_in_pack_conversion_order(units, packs), packs, tuple(planning_gaps) + packing_gaps)
 
 
 def printed_batch_plan(plan):
