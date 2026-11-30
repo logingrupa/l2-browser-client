@@ -1,5 +1,6 @@
 import { sha256, validatePackageModel, type AssetPackage } from "../assets/package/readAssetPackage";
 import type { NativeActorClock } from "../assets/native/NativeActor";
+import { readActorModelProvenanceMetadata } from "../assets/native/actorModelProvenanceMetadata";
 import type { WorldAudioMixer, WorldAudioPlaybackReceipt } from "./WorldAudioMixer";
 import { nativePawnSoundLedger } from "./nativePawnSounds";
 import type { NativePlayerProfile } from "../assets/native/loadNativePlayerProfiles";
@@ -180,8 +181,8 @@ export async function createNativeActionCuePreview(assets: ReadonlyMap<string, A
       let verified = verifiedAssets.get(asset);
       if (!verified) {
         const glb = await verifiedFile(asset, asset.manifest.model?.file ?? "");
-        const provenance = record(JSON.parse(new TextDecoder().decode(await verifiedFile(asset, "provenance.json"))));
-        verified = { animations: validatePackageModel(glb).animations, eventAudio: record(record(provenance.metadata).eventAudio) };
+        await verifiedFile(asset, "provenance.json");
+        verified = { animations: validatePackageModel(glb).animations, eventAudio: record(readActorModelProvenanceMetadata(asset)?.eventAudio) };
         verifiedAssets.set(asset, verified);
       }
       const clips = verified.animations.filter(clip => clip.name === source.clip);

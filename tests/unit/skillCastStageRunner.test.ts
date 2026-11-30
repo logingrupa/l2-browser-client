@@ -36,8 +36,8 @@ function advancePlayingClip(playing: PlayingSliceClip, schedule: SkillCastSchedu
   return { clip: playing.clip, elapsedSeconds: playing.elapsedSeconds, completed: playing.elapsedSeconds >= clipDurationSeconds };
 }
 
-function runFrames(schedule: SkillCastSchedule, hasTarget: boolean, stepSeconds = frameSeconds) {
-  const runner = startSkillCastStages(schedule, hasTarget), frames: { clock: ActorClipClock | null; fresh: readonly SkillCastStageTransition[] }[] = [];
+function runFrames(schedule: SkillCastSchedule, hasTarget: boolean, stepSeconds = frameSeconds, magicType = servedPowerStrikeMagicType) {
+  const runner = startSkillCastStages(schedule, hasTarget, magicType), frames: { clock: ActorClipClock | null; fresh: readonly SkillCastStageTransition[] }[] = [];
   let playing = playingSliceClip(schedule, 0), clock: ActorClipClock | null = null;
   for (let frame = 1; !runner.ended && frame < 600; frame += 1) {
     if (playing !== null) clock = advancePlayingClip(playing, schedule, stepSeconds);
@@ -69,7 +69,7 @@ describe("skill cast stage runner of one slice", () => {
       previousClipSeconds = clock!.elapsedSeconds;
     }
     const [init, shot, ended] = runner.transitions;
-    expect(init).toEqual({ kind: "init", atSeconds: 0, shotTimeSeconds: schedule.shotTimeSeconds });
+    expect(init).toEqual({ kind: "init", atSeconds: 0, shotTimeSeconds: schedule.shotTimeSeconds, magicType: servedPowerStrikeMagicType });
     expect(shot).toMatchObject({ kind: "shot", pending: 2 });
     const shotClipSeconds = shot!.kind === "shot" ? shot!.clipSeconds : Number.NaN;
     expect(shotClipSeconds).toBeGreaterThanOrEqual(notifySeconds);
@@ -84,7 +84,7 @@ describe("skill cast stage runner of one slice", () => {
 
   it("counts the cast seconds until the next AttackShot notify, so steps capped by it cross the notify on the clip exactly once", () => {
     const schedule = scheduledPowerStrike(), notifySeconds = servedAttackShot167Record.timeSeconds, playing = playingSliceClip(schedule, 0)!;
-    const runner = startSkillCastStages(schedule, true), cappedStepSeconds = .1;
+    const runner = startSkillCastStages(schedule, true, servedPowerStrikeMagicType), cappedStepSeconds = .1;
     expect(runner.castSecondsUntilNextShot).toBeCloseTo(notifySeconds / schedule.playRate, 12);
     for (let frame = 0; frame < 40 && !runner.transitions.some(transition => transition.kind === "shot"); frame += 1) {
       const stepSeconds = Math.min(cappedStepSeconds, runner.castSecondsUntilNextShot);
@@ -95,7 +95,7 @@ describe("skill cast stage runner of one slice", () => {
     expect(shot!.kind === "shot" ? shot!.clipSeconds : Number.NaN).toBeCloseTo(notifySeconds, 12);
     expect(shot!.atSeconds).toBeCloseTo(schedule.tweenSeconds + notifySeconds / schedule.playRate, 12);
     expect(runner.castSecondsUntilNextShot).toBe(Number.POSITIVE_INFINITY);
-    expect(startSkillCastStages(schedule, false).castSecondsUntilNextShot).toBe(Number.POSITIVE_INFINITY);
+    expect(startSkillCastStages(schedule, false, servedPowerStrikeMagicType).castSecondsUntilNextShot).toBe(Number.POSITIVE_INFINITY);
   });
 
   it("keeps counting the cast clock after the slice end without recording another transition", () => {
@@ -153,11 +153,11 @@ describe("skill cast stage runner of one slice", () => {
   });
 
   it("ends a cast whose clip was replaced or cut short once and fires nothing after it", () => {
-    const schedule = scheduledPowerStrike(), replaced = startSkillCastStages(schedule, true);
+    const schedule = scheduledPowerStrike(), replaced = startSkillCastStages(schedule, true, servedPowerStrikeMagicType);
     expect(replaced.observe({ clip: "Wait_1HS_MFighter", elapsedSeconds: 0, completed: false }, frameSeconds))
       .toEqual([{ kind: "ended", atSeconds: null, reason: "clip-replaced", effectEntries: "stop-or-cancel-unmapped" }]);
     expect(replaced.observe({ clip: "SpAtk01_1HS_MFighter", elapsedSeconds: 1, completed: false }, frameSeconds)).toEqual([]);
-    const cutShort = startSkillCastStages(schedule, true);
+    const cutShort = startSkillCastStages(schedule, true, servedPowerStrikeMagicType);
     expect(cutShort.observe(null, frameSeconds)).toEqual([{ kind: "ended", atSeconds: null, reason: "clip-replaced", effectEntries: "stop-or-cancel-unmapped" }]);
     expect(cutShort.ended).toBe(true);
   });
@@ -165,7 +165,7 @@ describe("skill cast stage runner of one slice", () => {
 
 describe("skill cast stage runner of the f token slices", () => {
   it("starts CastEnd after AniDues[0] and MagicThrow after AniDues[1], fires stage 2 at the AttackShot96 notify and ends after AniDues[2]", () => {
-    const schedule = scheduledIceBolt(), { runner } = runFrames(schedule, true), transitions = runner.transitions;
+    const schedule = scheduledIceBolt(), { runner } = runFrames(schedule, true, frameSeconds, servedIceBoltMagicType), transitions = runner.transitions;
     expect(kindsOf(transitions)).toEqual(["init", "slice:CastEnd_MMagic", "slice:MagicThrow_MMagic", "shot", "ended"]);
     const [firstDue, secondDue, lastDue] = schedule.aniDuesSeconds as [number, number, number];
     expect(atSecondsOf(transitions, "slice:CastEnd_MMagic")).toBeGreaterThan(firstDue);
@@ -180,14 +180,14 @@ describe("skill cast stage runner of the f token slices", () => {
   });
 
   it("plays nothing during a zeroed first slice and starts CastEnd once its AniDues passes", () => {
-    const schedule = scheduledIceBolt(0), { runner } = runFrames(schedule, true);
+    const schedule = scheduledIceBolt(0), { runner } = runFrames(schedule, true, frameSeconds, servedIceBoltMagicType);
     expect(kindsOf(runner.transitions)).toEqual(["init", "slice:CastEnd_MMagic", "slice:MagicThrow_MMagic", "shot", "ended"]);
     expect(atSecondsOf(runner.transitions, "slice:CastEnd_MMagic")).toBeGreaterThan(schedule.aniDuesSeconds[0]!);
     expect(atSecondsOf(runner.transitions, "slice:CastEnd_MMagic")).toBeLessThanOrEqual(schedule.aniDuesSeconds[0]! + frameSeconds);
   });
 
   it("ends the cast as clip-replaced when the looped CastEnd slice is replaced", () => {
-    const schedule = scheduledIceBolt(), runner = startSkillCastStages(schedule, true);
+    const schedule = scheduledIceBolt(), runner = startSkillCastStages(schedule, true, servedIceBoltMagicType);
     runner.observe({ clip: "CastMid_MMagic", elapsedSeconds: 1.8, completed: false }, schedule.aniDuesSeconds[0]! + frameSeconds);
     expect(runner.observe({ clip: "Wait_Hand_MMagic", elapsedSeconds: 0, completed: false }, frameSeconds))
       .toEqual([{ kind: "ended", atSeconds: null, reason: "clip-replaced", effectEntries: "stop-or-cancel-unmapped" }]);

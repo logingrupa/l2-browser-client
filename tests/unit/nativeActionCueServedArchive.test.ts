@@ -199,6 +199,15 @@ describe.skipIf(servedArchivePath(servedCharacterZeroPlayerProfile.catalogId) ==
     expect(preview.inspection()).toMatchObject({ available: 3, diagnostics: [expect.objectContaining({ reason: "Source audio provenance mismatch" })] });
   });
 
+  it("rejects a provenance file that is not UTF-8 JSON through the shared actor model provenance reader", async () => {
+    const tampered = copyAssetPackage(fighter), path = "provenance.json", bytes = Uint8Array.of(0xff, 0xfe, 0x7b, 0x7d);
+    (tampered.files as Map<string, Uint8Array>).set(path, bytes);
+    Object.assign(tampered.manifest.files.find(file => file.path === path)!, { bytes: bytes.length, sha256: await sha256(bytes) });
+    const { preview } = await setup(tampered);
+    expect(preview.inspection().diagnostics.map(item => item.reason))
+      .toContain(`Native actor model ${tampered.manifest.id} provenance.json is not UTF-8 JSON.`);
+  });
+
   it("does not bind a different asset instance by copied id, and reports an absent catalog archive", async () => {
     const { preview, output } = await setup(), player = preview.bindActor("unsupported", copyAssetPackage(fighter));
     player.start(maleDeathClock(0)); player.advance(maleDeathClock(0), maleDeathClock(.1)); expect(output.play).not.toHaveBeenCalled();

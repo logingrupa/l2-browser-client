@@ -16,7 +16,10 @@ import type { EmitterFeatureGapReason } from "./particles/sim/particleEmitter";
 import { attachParticleInstanceBuffers, createParticleInstanceBuffers, uploadParticleInstances, writeParticleInstances, type ParticleInstanceBuffers } from "./particles/render/particleInstances";
 import { bindParticleMaterial, type ParticleMaterialBinding } from "./particles/render/particleMaterialBinding";
 import { spriteFacesCamera } from "./particles/sim/spriteOrientation";
-import { effectFrames, effectObject, type EffectBundle, type EffectComponent, type EffectFrame, type EffectPrimitive, type EffectResource } from "./nativeEffectComponents";
+import {
+  effectFrames, effectObject, effectPrimitiveTextureUnresolvedReason, type EffectBundle, type EffectComponent, type EffectFrame, type EffectPrimitive,
+  type EffectPrimitiveTextureUnresolvedReason, type EffectResource,
+} from "./nativeEffectComponents";
 import { createNativeEffectTexture } from "./nativeEffectTexture";
 import { worldPositionToSource, type SourcePosition } from "../world/sourceFrame";
 
@@ -40,7 +43,9 @@ export interface LoadedEffectComponent {
   dispose(): void;
 }
 
-type SourcePrimitive = EffectPrimitive & { sourceAccessorCounts: Record<string, number>; sourceIndices: number | null };
+type SourcePrimitive = EffectPrimitive & { textureResourceKey: string; sourceAccessorCounts: Record<string, number>; sourceIndices: number | null };
+
+type EffectComponentNotDrawnReason = EmitterFeatureGapReason | EffectPrimitiveTextureUnresolvedReason;
 
 interface PrimitiveDraw {
   readonly mesh: Mesh;
@@ -127,10 +132,11 @@ async function modelSource(bytes: Uint8Array<ArrayBuffer>, component: EffectComp
       "only static triangle primitives are supported.");
       const binding = component.bindings.primitiveMaterials.filter(row => row.meshIndex === meshIndex && row.primitiveIndex === primitiveIndex);
       requireValue(binding.length === 1 && binding[0]!.materialIndex === primitive.material, "source primitive material binding differs.");
-      const selected = binding[0]!, material: unknown = materials[selected.materialIndex];
+      const selected = binding[0]!, material: unknown = materials[selected.materialIndex], textureResourceKey = selected.textureResourceKey;
+      requireValue(textureResourceKey !== null, "an unresolved primitive texture reached the source model load.");
       requireValue(effectObject(material) && effectObject(material.extras) && material.extras.nativeSourceReference === selected.nativeSourceReference,
         "source primitive texture identity differs.");
-      const texture = bundle.manifest.resources[selected.textureResourceKey];
+      const texture = bundle.manifest.resources[textureResourceKey];
       requireValue(texture && texture.object === selected.nativeSourceReference && texture.file.endsWith(".png"), "base texture resource is missing.");
       await requireEmbeddedTexture(bytes, doc, jsonSize, material, texture);
       const counts: Record<string, number> = {};
@@ -146,7 +152,7 @@ async function modelSource(bytes: Uint8Array<ArrayBuffer>, component: EffectComp
         requireValue(Number.isInteger(primitive.indices) && effectObject(accessor) && Number.isSafeInteger(accessor.count), "invalid source index accessor.");
         indexCount = Number(accessor.count);
       }
-      primitives.push({ ...selected, sourceAccessorCounts: counts, sourceIndices: indexCount }); matched.add(`${meshIndex}:${primitiveIndex}`);
+      primitives.push({ ...selected, textureResourceKey, sourceAccessorCounts: counts, sourceIndices: indexCount }); matched.add(`${meshIndex}:${primitiveIndex}`);
     }
   }
   requireValue(primitives.length > 0 && matched.size === component.bindings.primitiveMaterials.length, "unmatched or duplicate primitive bindings.");
@@ -192,7 +198,8 @@ export async function loadEffectComponent(scene: Scene, bundle: EffectBundle, in
   const root = new TransformNode(`Effect component: ${component.object}`, scene);
   root.id = `native-effect-component:${root.uniqueId}`; root.doNotSerialize = true; root.setEnabled(false);
   const draws: PrimitiveDraw[] = [], textures = new Map<string, RawTexture>(), ownedMeshes: Mesh[] = [];
-  let buffers: ParticleInstanceBuffers | null = null, liveInstances = 0, disposed = false, notDrawnReason: EmitterFeatureGapReason | null = null;
+  let buffers: ParticleInstanceBuffers | null = null, liveInstances = 0, disposed = false;
+  let notDrawnReason: EffectComponentNotDrawnReason | null = effectPrimitiveTextureUnresolvedReason(component);
   const detachForeignChildren = () => {
     const owned = new Set<TransformNode>([root, ...ownedMeshes]);
     for (const node of owned) if (!node.isDisposed()) for (const child of node.getChildren(undefined, true)) if (!(child instanceof TransformNode && owned.has(child))) child.parent = null;
@@ -223,12 +230,12 @@ export async function loadEffectComponent(scene: Scene, bundle: EffectBundle, in
   };
   try {
     const sources: { mesh: Mesh; primitive: SourcePrimitive | null; texture: EffectResource }[] = [];
-    if (sprite) {
+    if (notDrawnReason === null && sprite) {
       requireValue(component.bindings.texture, "sprite texture binding is missing.");
       const quad = new Mesh(`${root.id}:sprite`, scene);
       ownedMeshes.push(quad);
       sources.push({ mesh: quad, primitive: null, texture: component.bindings.texture });
-    } else {
+    } else if (notDrawnReason === null) {
       requireValue(component.bindings.mesh, "source mesh binding is missing.");
       const model = canonicalResource(bundle, component.bindings.mesh, ".glb");
       const bytes = (await bundle.readResource(model, signal)).slice();
@@ -262,7 +269,7 @@ export async function loadEffectComponent(scene: Scene, bundle: EffectBundle, in
     if (notDrawnReason !== null) releaseUndrawnResources();
     signal.throwIfAborted(); requireValue(!scene.isDisposed, "scene was disposed before the component was ready.");
     for (const draw of draws) if (!scene.meshes.includes(draw.mesh)) scene.addMesh(draw.mesh);
-    const frames = effectFrames(bundle.manifest, component, canonicalResource(bundle, sources[0]!.texture, ".png"));
+    const frames = sources.length === 0 ? [] : effectFrames(bundle.manifest, component, canonicalResource(bundle, sources[0]!.texture, ".png"));
     const ensureBuffers = (capacity: number): ParticleInstanceBuffers => {
       if (buffers && buffers.capacity >= capacity) return buffers;
       const next = createParticleInstanceBuffers(Math.max(1, capacity));

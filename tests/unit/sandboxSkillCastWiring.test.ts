@@ -50,7 +50,7 @@ describe("sandbox skill-cast wiring", () => {
       namedGaps: [beamGap], featureGaps: ["mesh-emitter-lighting"],
       notDrawn: [{ object: "lineageeffect.beam_a", reason: beamGap }],
       placements: [{ actorObject: "lineageeffect.s_a", source: "locate-effect", side: "caster", sourceStage: "CastingActions",
-        unappliedFields: ["AttachOn", "bRelativeToCylinder"] }],
+        unappliedFields: ["AttachOn", "bSizeScale"] }],
     }));
     const { emit, note } = attachWithSkillCast({ present });
     emit({ type: "skill-cast", casterId: "local-player", skillId: 7, level: 2, hitTimeMilliseconds: 1080, targetId: "native-musveren" });
@@ -60,7 +60,7 @@ describe("sandbox skill-cast wiring", () => {
     expect(note("sandbox-skill-cast-note")).toHaveLength(1);
     expect(note("sandbox-skill-cast-note")[0]!.textContent).toBe(
       "skill:7:2 converted, local-player at native-musveren | emitter actors 1 | feature gaps: mesh-emitter-lighting | " +
-      `named gaps: ${beamGap} | not drawn: lineageeffect.beam_a (${beamGap}) | placement gaps: lineageeffect.s_a caster AttachOn, bRelativeToCylinder`);
+      `named gaps: ${beamGap} | not drawn: lineageeffect.beam_a (${beamGap}) | placement gaps: lineageeffect.s_a caster AttachOn, bSizeScale`);
     expect(note("sandbox-skill-cast-note")[0]!.dataset.tone).toBe("warning");
   });
 
@@ -87,8 +87,7 @@ describe("sandbox skill-cast wiring", () => {
     releases.push(() => { scene.dispose(); engine.dispose(); });
     const nodesBefore = scene.transformNodes.length;
     const presentation = createSkillCastPresentation({ scene, catalogIndex: skillIndex, castSkillIndex: buildCastSkillIndex([]),
-      anchors: () => { throw new Error("a key that is not converted asks for no anchor"); },
-      dispatch: { rightHandBone: () => null, pawnCylinder: () => null }, signal: new AbortController().signal });
+      dispatch: { rightHandBone: () => null, pawnCylinder: () => null, pawnSkeletalOwner: () => ({ meshIdentity: null, drawScale: null }) }, signal: new AbortController().signal });
     releases.push(() => presentation.dispose());
     const { emit, note } = attachWithSkillCast(presentation);
     emit({ type: "skill-cast", casterId: "local-player", skillId: 999999, level: 1, hitTimeMilliseconds: 1080, targetId: "native-musveren" });

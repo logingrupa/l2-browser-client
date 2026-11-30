@@ -1,4 +1,4 @@
-import { rotatorVector, vectorRotation } from "../environment/model/lightmapRebuild/rotatorVector";
+import { bearingRotation, rotatorVector } from "../environment/model/lightmapRebuild/rotatorVector";
 import type { RotatorUnits } from "../shared/math/rotator";
 import type { SourcePosition } from "../world/sourceFrame";
 
@@ -13,8 +13,7 @@ export function nativeSkillShotPlacement(casterLocation: SourcePosition, targetL
   if (!points.every(Number.isFinite) || !Number.isFinite(targetCollisionRadius) || targetCollisionRadius < 0) {
     throw new Error("Skill shot placement requires finite Locations and a finite, non-negative target CollisionRadius.");
   }
-  const rotation = vectorRotation([Math.fround(targetLocation.x - casterLocation.x), Math.fround(targetLocation.y - casterLocation.y),
-    Math.fround(targetLocation.z - casterLocation.z)]);
+  const rotation = bearingRotation(casterLocation, targetLocation);
   const forward = rotatorVector(rotation);
   const halfRadiusAlong = (component: number) => Math.fround(Math.fround(component * targetCollisionRadius) / 2);
   return { rotation, location: { x: Math.fround(targetLocation.x - halfRadiusAlong(forward[0])),

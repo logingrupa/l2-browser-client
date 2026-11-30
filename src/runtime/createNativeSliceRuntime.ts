@@ -30,6 +30,7 @@ import { createFootstepGroundSampler } from "../audio/footstepSurfaceGround";
 import { resolveNativeLocomotionClips } from "../assets/native/nativeLocomotion";
 import { resolveNativeSpecialAttackPreview } from "../assets/native/nativeSpecialAttackPreview";
 import { resolveNativeCharacterHandAnchor } from "../assets/native/nativeCharacterHandAnchor";
+import { readNativePlayerSkeletalOwner, unboundNativePawnSkeletalOwner } from "../assets/native/nativePawnSkeletalOwner";
 import { createEffectInspectionCamera } from "../effects/nativeEffectInspectionCamera";
 import { isSceneSuspended } from "../engine/renderSuspension";
 import { sandboxNpcVisualFactory } from "./sandboxNpcVisual";
@@ -240,9 +241,11 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
     await registry.whenReady();
     validateLifetime();
     registry.update(0);
+    const localPlayerSkeletalOwner = readNativePlayerSkeletalOwner(playerProfile, fighter);
     const effects = await createNativeSliceEffects({ scene, registry, catalogIndex, effectComponentRecords: servedCatalog.effectComponents,
       casterRightHandBone: handAnchor.binding ? { entityId: localPlayerId, boneName: handAnchor.binding.boneName } : null,
       pawnCylinder: entityId => movement.sourceCylinder(entityId),
+      pawnSkeletalOwner: entityId => entityId === localPlayerId ? localPlayerSkeletalOwner : unboundNativePawnSkeletalOwner,
       specialAttackClip: specialAttackPreview.clip, signal, validateLifetime, addRelease });
     const { effectComponents, initEffect, skillCast } = effects;
     const skillCasts = wireSkillCast({ adapter, casterId: localPlayerId, casterPackage: fighter, tables: skillCastTables, clips: clipPreview,
