@@ -37,7 +37,7 @@ describe("sandbox section picker groups", () => {
     const pickerContext = { host: { dispatch() {}, reloadTile: () => ({ tone: "info" as const, text: "" }), openWindow: async () => ({ tone: "info" as const, text: "" }),
       actorClipEntityIds: () => [], actorClipListing: () => null, previewing: () => null },
       catalogIndex: fakeCatalogIndex, readNameIndex: async () => ({ status: "not-in-catalog" as const, key: "table:none", reason: "none" }),
-      selectedEntityId: () => null, currentTileId: () => null, signal: new AbortController().signal };
+      selectedEntityId: () => null, currentTileId: () => null, prepareSkillEffects: () => undefined, signal: new AbortController().signal };
     expect(() => attachSandboxCommandSheet({ section, pickerContext, indexFailure: null, skillCastPresentations: { subscribe: () => () => {} },
       actorSounds: { entries: () => [], subscribe: () => () => {} } }))
       .toThrow("The sandbox pickers are already attached to this section.");

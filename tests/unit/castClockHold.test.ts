@@ -42,7 +42,7 @@ describe("cast clock hold", () => {
     sources = {
       animation: { holdClock: vi.fn(), releaseClock: vi.fn(), clockStopReached: () => stopReached,
         inspection: () => ({ casts: 1, played: 1, skill: "3:1", token: "S", selection: null, schedule }) },
-      effects: () => ({ casts: 1, liveActors: actors.length, preparedActorPlaybacks: [], playbackPreparationFailures: [],
+      effects: () => ({ casts: 1, liveActors: actors.length, preparedActorPlaybacks: [], playbackPreparationFailures: [], bundlePreloadFailures: [], preloadTriggerGaps: [],
         lastCast: { cast: 1, skill: "3:1", status: dispatchStatus, actors, unplaced: [], effectActorReferences: [], gaps: dispatchGaps } }),
     };
   });

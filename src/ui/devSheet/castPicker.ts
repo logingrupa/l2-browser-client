@@ -33,6 +33,7 @@ export const castPicker: SandboxPickerFactory = {
       group, context, lifetime, tableId: skillNameTable, variablePrefix: "sandbox.cast", label: "Skill", testId: "sandbox-cast-search",
       hint, pickText: "Cast selected skill", catalogKeyValues: "skill:<id>:<level> | none",
       catalogKeyOf: entry => { const skill = skillOfEntry(entry); return skill === null ? null : skillCatalogKey(skill.skillId, skill.level); },
+      onSelect: entry => { const skill = skillOfEntry(entry); if (skill !== null) context.prepareSkillEffects(skill.skillId, skill.level); },
       onPick: entry => { const skill = skillOfEntry(entry); if (skill !== null) castSkill(skill); },
       extraVariables: () => [
         { name: "sandbox.cast.target", value: () => context.selectedEntityId() ?? "none", values: "selected entity id | none",

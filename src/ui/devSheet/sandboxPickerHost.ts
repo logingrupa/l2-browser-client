@@ -20,5 +20,6 @@ export interface SandboxPickerContext {
   readNameIndex(tableId: string, signal: AbortSignal): Promise<NativeTableNameIndexRead>;
   selectedEntityId(): string | null;
   currentTileId(): string | null;
+  prepareSkillEffects(skillId: number, level: number): void;
   readonly signal: AbortSignal;
 }

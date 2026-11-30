@@ -42,15 +42,22 @@ export interface SkillCastInspection {
   readonly namedGaps: readonly string[];
 }
 
+export interface SkillEffectBundlePreloadFailure {
+  readonly key: string;
+  readonly failure: string;
+}
+
 export interface SkillCastEffectsInspection {
   readonly casts: number;
   readonly liveActors: number;
   readonly preparedActorPlaybacks: readonly string[];
   readonly playbackPreparationFailures: readonly SkillEffectPlaybackPreparationFailure[];
+  readonly bundlePreloadFailures: readonly SkillEffectBundlePreloadFailure[];
   readonly lastCast: SkillDispatchEffectCastInspection | null;
 }
 
 export interface SkillCastPresentation {
+  prepare(skillId: number, level: number): void;
   present(event: SkillCastEvent): Promise<SkillCastInspection>;
   observeStage(notice: SkillCastStageNotice): void;
   initEffectActorFollower(event: SkillCastEvent): () => SkillEffectActorLocation;
@@ -100,6 +107,7 @@ export function createSkillCastPresentation(context: SkillCastPresentationContex
   const preparedPlaybacks = createPreparedSkillEffectPlaybacks((bundle, actorObject, actorSignal) => loadEmitterActorPlayback(scene, bundle,
     { actorObject, emitterObjects: simulatedComponentsOf(bundle, actorObject).map(component => component.object), sessionSeed: drawNativeSessionSeed() },
     actorSignal));
+  const preloadLifetime = new AbortController(), bundlePreloadFailures = new Map<string, SkillEffectBundlePreloadFailure>();
   let disposed = false, dispatchCasts = 0, latestDispatch: SkillDispatchEffectCast | null = null;
 
   const releaseCaster = (casterId: string, release: SkillDispatchEffectCastRelease) => {
@@ -118,6 +126,8 @@ export function createSkillCastPresentation(context: SkillCastPresentationContex
     for (const casterId of [...presentationsByCaster.keys()]) releaseCaster(casterId, "released");
     for (const actor of [...liveActors].reverse()) actor.destroy("presentation-released");
     liveActors.clear();
+    preloadLifetime.abort();
+    bundlePreloadFailures.clear();
     preparedPlaybacks.dispose();
   };
   signal.addEventListener("abort", dispose, { once: true });
@@ -159,14 +169,33 @@ export function createSkillCastPresentation(context: SkillCastPresentationContex
     }
   }
 
-  const readyDispatch = (bundle: EffectBundle, presentation: CasterPresentation): readonly SkillDispatchActorPlacement[] => {
+  const prepareDispatchPlaybacks = (bundle: EffectBundle): readonly SkillDispatchActorPlacement[] => {
     const dispatchPlacements = drawableDispatchPlacements(bundle);
     preparedPlaybacks.prepare(bundle, dispatchPlacements.flatMap(placed => placed.status === "placed" ? [placed.actorObject] : []));
+    return dispatchPlacements;
+  };
+
+  const readyDispatch = (bundle: EffectBundle, presentation: CasterPresentation): readonly SkillDispatchActorPlacement[] => {
+    const dispatchPlacements = prepareDispatchPlaybacks(bundle);
     presentation.dispatch.placementsReady(dispatchPlacements, (actorObject, actorSignal) => preparedPlaybacks.take(bundle, actorObject, actorSignal));
     return dispatchPlacements;
   };
 
   return {
+    prepare(skillId, level) {
+      const key = skillCatalogKey(skillId, level);
+      if (disposed || catalogIndex.lookup(key).status !== "converted") return;
+      const record = lookupCastSkill(castSkillIndex, skillId, level);
+      if (!record) {
+        bundlePreloadFailures.set(key, { key, failure: `${key} is converted in the catalog index but has no effect component record` });
+        return;
+      }
+      void loadCastSkillEffectBundle(record, effectResources, preloadLifetime.signal).then(bundle => {
+        if (disposed) return;
+        bundlePreloadFailures.delete(key);
+        prepareDispatchPlaybacks(bundle);
+      }, (failure: unknown) => { if (!disposed) bundlePreloadFailures.set(key, { key, failure: failureMessage(failure) }); });
+    },
     async present(event) {
       if (disposed) throw new Error("Skill cast presentation: the presentation is disposed.");
       const key = skillCatalogKey(event.skillId, event.level);
@@ -216,7 +245,8 @@ export function createSkillCastPresentation(context: SkillCastPresentationContex
       return () => dispatch.initEffectActorLocation();
     },
     effectsInspection: () => ({ casts: dispatchCasts, liveActors: [...liveActors].filter(actor => actor.alive).length,
-      preparedActorPlaybacks: preparedPlaybacks.preparedActorObjects(), playbackPreparationFailures: preparedPlaybacks.preparationFailures(), lastCast: latestDispatch?.inspection() ?? null }),
+      preparedActorPlaybacks: preparedPlaybacks.preparedActorObjects(), playbackPreparationFailures: preparedPlaybacks.preparationFailures(),
+      bundlePreloadFailures: [...bundlePreloadFailures.values()], lastCast: latestDispatch?.inspection() ?? null }),
     advance(elapsedSeconds) {
       if (disposed) return;
       for (const presentation of presentationsByCaster.values()) {

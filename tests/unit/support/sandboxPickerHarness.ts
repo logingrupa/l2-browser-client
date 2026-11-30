@@ -7,7 +7,7 @@ import type { SandboxActionOutcome, SandboxPickerContext } from "../../../src/ui
 import { sandboxPickerSections, type SandboxPickerFactory } from "../../../src/ui/devSheet/sandboxPickerRegistry";
 import type { NativeTableNameEntry, NativeTableNameIndexRead } from "../../../src/ui/nativeTables/readNativeTableNameIndex";
 import type { WorldCommand } from "../../../src/world/worldTypes";
-import { comboboxRowTexts, openCombobox, pickComboboxRow, settleMicrotasks, typeIntoCombobox } from "./comboboxDriver";
+import { comboboxRowTexts, openCombobox, pickComboboxRow, selectComboboxRow, settleMicrotasks, typeIntoCombobox } from "./comboboxDriver";
 import { fakeMedia, fire, installMiniDom, type FakeElement, type MiniDom } from "./miniDom";
 
 export type CatalogEntries = Readonly<Record<string, NativeCatalogLookup>>;
@@ -31,6 +31,7 @@ interface FakeHost {
   readonly dispatched: WorldCommand[];
   readonly reloadedTiles: string[];
   readonly openedWindows: string[];
+  readonly preparedSkills: string[];
 }
 
 export interface MountOptions {
@@ -68,6 +69,7 @@ function fakePickerContext(options: MountOptions, fakeHost: FakeHost, nameIndexR
     },
     selectedEntityId: () => options.selectedEntityId ?? null,
     currentTileId: () => options.currentTileId ?? null,
+    prepareSkillEffects: (skillId, level) => { fakeHost.preparedSkills.push(`${skillId}:${level}`); },
     signal: options.signal ?? new AbortController().signal,
   };
 }
@@ -89,7 +91,7 @@ export function createPickerHarness() {
     sheets.push(sheet);
     const factory = sandboxPickerSections.find(picker => picker.id === pickerId) as SandboxPickerFactory;
     const group: DevGroup = sheet.section("sandbox", { title: "Sandbox" }).group(factory.id, factory.title);
-    const fakeHost: FakeHost = { dispatched: [], reloadedTiles: [], openedWindows: [] };
+    const fakeHost: FakeHost = { dispatched: [], reloadedTiles: [], openedWindows: [], preparedSkills: [] };
     const nameIndexReads: string[] = [];
     const groupElement = group.element as unknown as FakeElement;
     const childCountBefore = groupElement.children.length;
@@ -102,13 +104,14 @@ export function createPickerHarness() {
     };
     const open = (testId: string) => openCombobox(groupElement, testId);
     const type = (testId: string, text: string) => typeIntoCombobox(groupElement, testId, text);
+    const select = (testId: string, position: number) => selectComboboxRow(groupElement, testId, position);
     const pick = (testId: string, position: number) => pickComboboxRow(groupElement, testId, position);
     const rowTexts = (testId: string) => comboboxRowTexts(groupElement, testId);
     const optionTexts = (testId: string) => byTestId(testId)!.querySelectorAll("option").map(option => option.textContent);
     const message = (testId: string) => byTestId(`${testId}-message`)!;
     const note = (testId: string) => byTestId(testId)?.textContent ?? null;
     const variables = (testId: string) => sheet.cards.info(byTestId(testId) as unknown as Element)?.variables?.() ?? [];
-    return { groupElement, childCountBefore, release, fakeHost, nameIndexReads, byTestId, submit, open, type, pick, rowTexts, optionTexts, message, note, variables };
+    return { groupElement, childCountBefore, release, fakeHost, nameIndexReads, byTestId, submit, open, type, select, pick, rowTexts, optionTexts, message, note, variables };
   }
 
   return { mountPicker, document: () => dom.document };
