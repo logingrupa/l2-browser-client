@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { vi } from "vitest";
 import type { NativePlayerProfile } from "../../src/assets/native/loadNativePlayerProfiles";
-import { sha256 } from "../../src/assets/package/readAssetPackage";
+import { sha256, type AssetPackage, type AssetPackageManifest } from "../../src/assets/package/readAssetPackage";
 import { convertedActorForwardAxis } from "../../src/assets/native/convertedActorForwardAxis";
 import { assetFixture } from "../fixtures/assetPackageFixture";
 
@@ -25,6 +25,22 @@ export const servedCharacterZeroProfileRow: Readonly<Record<string, unknown>> = 
 export const servedCharacterZeroPlayerProfile = servedPlayerProfileWithoutForwardAxis(servedCharacterZeroFixtureRow);
 export const servedCharacterOnePlayerProfile = servedPlayerProfileWithoutForwardAxis(readServedPlayerProfileRow("character-1"));
 export const servedCharacterEightPlayerProfile = servedPlayerProfileWithoutForwardAxis(readServedPlayerProfileRow("character-8"));
+
+export const servedFighterClassMeshEvidence = { class: "LineageWarrior.MFighter", bonePath: ["HeadBone"], bone: "Bip01_head", meshPath: ["Mesh"],
+  mesh: { class: "SkeletalMesh", object: "Fighter.MFighter_m000_f" } };
+
+export function nativePawnModelWithProvenance(assetId: string, provenance: unknown): AssetPackage {
+  return { manifest: { id: assetId } as AssetPackageManifest, files: new Map([["provenance.json", new TextEncoder().encode(JSON.stringify(provenance))]]) };
+}
+
+function servedPlayerModelWithParts(profile: NativePlayerProfile, parts: readonly unknown[]): AssetPackage {
+  return nativePawnModelWithProvenance(profile.assetId, { schemaVersion: 1, metadata: { parts } });
+}
+
+export const servedCharacterZeroModel = servedPlayerModelWithParts(servedCharacterZeroPlayerProfile,
+  [{ sourceObject: "Fighter.MFighter_m000_f", rigidAttachment: { sourceEvidence: servedFighterClassMeshEvidence } }]);
+export const servedCharacterOneModel = servedPlayerModelWithParts(servedCharacterOnePlayerProfile, [{ sourceObject: "Fighter.FFighter_m000_f" }]);
+export const servedCharacterEightModel = servedPlayerModelWithParts(servedCharacterEightPlayerProfile, [{ sourceObject: "Magic.MMagic_m000_f" }]);
 
 export const fixturePlayerProfile: NativePlayerProfile = {
   id: "human-female-fighter", name: "Human female fighter", catalogId: "human-female-fighter:0",

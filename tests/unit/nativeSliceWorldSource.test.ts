@@ -8,7 +8,7 @@ import { createNativeSliceRuntime, type NativeSliceSettings } from "../../src/ru
 import { catalogNativeSliceWorldSource, type NativeSliceWorldSource } from "../../src/runtime/nativeSliceWorldSource";
 import { createCollisionWorld } from "../../src/scene/world/movement/core/collisionWorld";
 import { sandboxStartTileId } from "../../src/scene/world/selectedNativeTile";
-import { servedCharacterZeroPlayerProfile } from "../support/nativeActorCatalogFixtures";
+import { servedCharacterZeroModel, servedCharacterZeroPlayerProfile } from "../support/nativeActorCatalogFixtures";
 
 const boundaries = vi.hoisted(() => ({ tile: vi.fn(), catalog: vi.fn() }));
 vi.mock("../../src/scene/world/loadNativeTileChunks", () => ({ loadNativeTileChunks: boundaries.tile }));
@@ -31,7 +31,7 @@ describe("native slice world source", () => {
   beforeEach(() => {
     boundaries.tile.mockReset();
     boundaries.catalog.mockReset().mockResolvedValue({
-      models: new Map([[servedCharacterZeroPlayerProfile.catalogId, {}]]),
+      models: new Map([[servedCharacterZeroPlayerProfile.catalogId, servedCharacterZeroModel]]),
       playerProfile: servedCharacterZeroPlayerProfile, playerProfiles: new Map([[servedCharacterZeroPlayerProfile.id, servedCharacterZeroPlayerProfile]]),
       npcProfiles: new Map(),
     });
