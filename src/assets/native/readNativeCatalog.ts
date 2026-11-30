@@ -21,7 +21,6 @@ export interface NativeCatalog {
   readonly playerProfiles: readonly unknown[];
   readonly animationAudio: readonly unknown[];
   readonly combatAudio: readonly unknown[];
-  readonly worldAudio: readonly unknown[];
   readonly effectComponents: readonly unknown[];
   readonly tables: readonly unknown[];
   readonly windows: readonly unknown[];
@@ -86,7 +85,7 @@ function validateNativeCatalog(input: unknown, servedCatalogSha256: string, lane
     textures: optionalCatalogSlice(catalog, "textures"), sections: optionalCatalogSlice(catalog, "sections"),
     movers: optionalCatalogSlice(catalog, "movers"), npcProfiles: optionalCatalogSlice(catalog, "npcProfiles"),
     playerProfiles: optionalCatalogSlice(catalog, "playerProfiles"), animationAudio: optionalCatalogSlice(catalog, "animationAudio"),
-    combatAudio: optionalCatalogSlice(catalog, "combatAudio"), worldAudio: optionalCatalogSlice(catalog, "worldAudio"),
+    combatAudio: optionalCatalogSlice(catalog, "combatAudio"),
     effectComponents: optionalCatalogSlice(catalog, "effectComponents"), tables: optionalCatalogSlice(catalog, "tables"),
     windows: optionalCatalogSlice(catalog, "windows"), tiles: optionalCatalogSlice(catalog, "tiles"),
     materialPrograms: optionalCatalogSlice(catalog, "materialPrograms"), fonts: optionalCatalogSlice(catalog, "fonts"),

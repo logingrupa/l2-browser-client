@@ -83,7 +83,7 @@ export interface NativeWorldAudio {
   silentReason: string | null;
 }
 
-export interface NativeWorldAudioRecordSource { readonly tileId: string | null; readonly records: readonly unknown[] }
+export interface NativeWorldAudioRecordSource { readonly tileId: string; readonly records: readonly unknown[] }
 
 function requireMatch(value: unknown, text: string): asserts value { if (!value) throw new Error(`World audio: ${text}`); }
 function object(value: unknown, label = "record"): Record<string, unknown> {
@@ -233,11 +233,7 @@ function parsePlacementAudio(manifest: Record<string, unknown>, manifestSha256: 
     fetchSound: waveSoundFetcher(sounds, prefix, "placement sound") };
 }
 
-function readManifestKind(entry: Record<string, unknown>, manifest: Record<string, unknown>, tileId: string | null): unknown {
-  if (tileId === null) {
-    requireMatch(manifest.kind === entry.kind, "manifest kind differs from its catalog entry");
-    return manifest.kind;
-  }
+function readManifestKind(entry: Record<string, unknown>, manifest: Record<string, unknown>, tileId: string): unknown {
   requireMatch(entry.kind === tileWorldAudioRecordKind && manifest.tileId === tileId, `tile ${tileId} record or manifest tile differs`);
   return manifest.kind;
 }
@@ -266,7 +262,7 @@ export async function loadNativeWorldAudio(source: NativeWorldAudioRecordSource,
     } else throw new Error("World audio: unsupported bundle kind");
     result.manifests.push(manifestSha256);
   }
-  if (source.tileId !== null && !result.manifests.length) result.silentReason = noTileAudioResourcesReason;
+  if (!result.manifests.length) result.silentReason = noTileAudioResourcesReason;
   signal.throwIfAborted();
   return result;
 }

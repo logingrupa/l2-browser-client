@@ -3,7 +3,8 @@ import { loadNativeWorldAudio, nativeAmbientEmitterFields, noTileAudioResourcesR
 import { readSelectedTileWorldAudioRecords } from "../../src/assets/native/readSelectedTileWorldAudio";
 import { WorldAudioMixer } from "../../src/audio/WorldAudioMixer";
 import { attachWorldAudioControls } from "../../src/audio/worldAudioControls";
-import { decodeJsonDocument, fixtureTileId, jsonBytes, readFixtureTileFiles, sha256Hex } from "../support/nativeTileFixtureStore";
+import { sandboxStartTileId } from "../../src/scene/world/selectedNativeTile";
+import { fixtureTileId, jsonBytes, readFixtureTileFiles, sha256Hex } from "../support/nativeTileFixtureStore";
 import { fakeMixerContext } from "./fakeWebAudio";
 import { MinimalFakeDomElement, minimalFakeDocument } from "./minimalFakeDomElement";
 
@@ -33,9 +34,13 @@ const placementManifest = (placementSounds: (string | null)[] = ["stepsound.wood
   placements: [{ placementId: "interlude:00_00.StaticMeshActor930", sounds: placementSounds }],
   limits: ["StepSound references are bound per placement as authored; automatic surface footstep playback is not established."], gaps: [] });
 
-function tileAudioStore(manifests: readonly Record<string, unknown>[]) {
+function fixtureTileManifestRekeyedTo(tileId: string): Record<string, unknown> {
+  return JSON.parse(new TextDecoder().decode(readFixtureTileFiles().tile.bytes).replaceAll(fixtureTileId, tileId)) as Record<string, unknown>;
+}
+
+function tileAudioStore(manifests: readonly Record<string, unknown>[], tileId = fixtureTileId) {
   const responses = new Map<string, Uint8Array>();
-  const tile = decodeJsonDocument(readFixtureTileFiles().tile.bytes);
+  const tile = fixtureTileManifestRekeyedTo(tileId);
   tile.resources = manifests.map(manifest => {
     const bytes = jsonBytes(manifest), manifestSha256 = sha256Hex(bytes), folder = `/l2/world-audio/${manifestSha256}`;
     responses.set(`${folder}/manifest.json`, bytes).set(`${folder}/audio/${waveSha256}.wav`, wave).set(`${folder}/audio/${oggSha256}.ogg`, ogg)
@@ -43,23 +48,28 @@ function tileAudioStore(manifests: readonly Record<string, unknown>[]) {
     return { kind: "world-audio", manifest: `${folder}/manifest.json`, manifestSha256, manifestBytes: bytes.byteLength };
   });
   const tileBytes = jsonBytes(tile), tileSha256 = sha256Hex(tileBytes), tilePath = `/l2/tiles/${tileSha256}/tile.json`;
-  responses.set(tilePath, tileBytes).set("/l2/catalog.json", jsonBytes({ schemaVersion: 1, models: [],
-    tiles: [{ id: fixtureTileId, manifest: tilePath, manifestSha256: tileSha256, manifestBytes: tileBytes.byteLength }] }));
+  responses.set(tilePath, tileBytes).set("/l2/catalog.json", jsonBytes({ schemaVersion: 1, models: [], worldAudio: [{ id: "catalog-ambience" }],
+    tiles: [{ id: tileId, manifest: tilePath, manifestSha256: tileSha256, manifestBytes: tileBytes.byteLength }] }));
   vi.stubGlobal("fetch", vi.fn(async (url: string) => {
     const value = responses.get(url);
     return new Response(value?.slice().buffer ?? "missing", { status: value ? 200 : 404 });
   }));
-  vi.stubGlobal("location", { search: `?map=${fixtureTileId}`, protocol: "http:" });
+  vi.stubGlobal("location", { search: `?map=${tileId}`, protocol: "http:" });
+  return (tile.resources as { manifestSha256: string }[]).map(resource => resource.manifestSha256);
 }
 
 afterEach(() => { vi.unstubAllGlobals(); });
 
 describe("selected tile world-audio records", () => {
   it("reads the sandbox start tile 20_20 when the URL names no map, never the catalog world-audio slice", async () => {
-    tileAudioStore([ambienceManifest()]);
-    expect(await readSelectedTileWorldAudioRecords({ search: "" }, signal())).toEqual({ tileId: "20_20", records: [] });
+    const [ambienceSha256] = tileAudioStore([ambienceManifest(sandboxStartTileId)], sandboxStartTileId);
+    const startTileRecords = { tileId: "20_20", records: [{ id: `tile:20_20:${ambienceSha256}`, kind: "world-audio",
+      manifest: `/l2/world-audio/${ambienceSha256}/manifest.json`, manifestSha256: ambienceSha256, manifestBytes: expect.any(Number) }] };
+    expect(await readSelectedTileWorldAudioRecords({ search: "" }, signal())).toEqual(startTileRecords);
     vi.stubGlobal("location", { search: "", protocol: "http:" });
-    expect(await readNativeWorldAudioRecords(signal())).toEqual({ tileId: "20_20", records: [] });
+    const records = await readNativeWorldAudioRecords(signal());
+    expect(records).toEqual(startTileRecords);
+    expect((await loadNativeWorldAudio(records, signal())).ambience).toMatchObject({ emitters: [{ id: "00_00.AmbientSoundObject1" }] });
   });
 
   it("lists the tile manifest's world-audio resources as loader records", async () => {

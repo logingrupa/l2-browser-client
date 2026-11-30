@@ -32,7 +32,7 @@ describe("pinned native resource loaders", () => {
     ["step sounds", () => loadNativeStepSounds([pinnedRecord("step-sounds", { kind: NATIVE_STEPSOUND_PACKAGE_KIND })], new AbortController().signal)],
     ["step deco grass", () => loadNativeStepDecoGrass([pinnedRecord("step-sounds", { kind: NATIVE_STEPSOUND_DECO_GRASS_KIND })],
       new AbortController().signal)],
-    ["world audio", () => loadNativeWorldAudio({ tileId: null, records: [pinnedRecord("world-audio")] }, new AbortController().signal)],
+    ["world audio", () => loadNativeWorldAudio({ tileId: "20_20", records: [pinnedRecord("world-audio")] }, new AbortController().signal)],
     ["animation audio", () => loadNativeAnimationAudio([pinnedRecord("animation-audio")], new Map(), new Map(), new AbortController().signal)],
     ["combat audio", () => loadNativeCombatAudio(new AbortController().signal)],
   ])("fetch %s through the one pinned-fetch owner", async (_loader, load) => {
