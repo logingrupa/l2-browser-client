@@ -5,6 +5,7 @@ import type { Scene } from "@babylonjs/core/scene";
 import type { NativeSection } from "../../src/scene/world/nativeWorldGeometry";
 import type { AssetImportOptions } from "../../src/ui/AssetImportPanel";
 import { WorldAudioMixer } from "../../src/audio/WorldAudioMixer";
+import { WorldAudioBufferVoices } from "../../src/audio/worldAudioBufferVoices";
 import { isSceneSuspended } from "../../src/engine/renderSuspension";
 import { baseRuntimeSettings, runtimeBoundaryMocks, type NativeSliceRuntimeHarness } from "./nativeSliceRuntimeHarness";
 
@@ -178,7 +179,7 @@ export function registerPackageInspectionWorldCase(harness: NativeSliceRuntimeHa
   it(`opens package inspection from ${world.name} world controls without advancing or changing the world`, async () => {
     world.prepare();
     const { owner } = harness.presentationFixture();
-    const stopVoices = vi.spyOn(WorldAudioMixer.prototype, "stopAll");
+    const stopVoices = vi.spyOn(WorldAudioBufferVoices.prototype, "stopAll");
     const scene = harness.scene;
     harness.stops.push(await harness.startRuntime(baseRuntimeSettings, new AbortController().signal));
     expect(runtimeBoundaryMocks.assetImport).toHaveBeenCalledWith(scene, harness.engine.getRenderingCanvas(), expect.objectContaining({

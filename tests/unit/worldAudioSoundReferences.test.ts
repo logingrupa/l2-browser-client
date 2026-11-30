@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { SoundKeyNotHeldError, WorldAudioMixer } from "../../src/audio/WorldAudioMixer";
+import { WorldAudioMixer } from "../../src/audio/WorldAudioMixer";
+import { SoundKeyNotHeldError } from "../../src/audio/worldAudioSoundRegistry";
 import { fakeMixerContext, flush } from "./fakeWebAudio";
 
 const sharedKey = "native-combat:shared-sound", sharedBytes = new Uint8Array([7, 8, 9]);

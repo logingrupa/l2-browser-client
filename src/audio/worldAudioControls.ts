@@ -1,5 +1,6 @@
 import type { NativePlacementAudio } from "../assets/native/loadNativeWorldAudio";
-import { WORLD_AUDIO_MAX_BUS_VOLUME, worldAudioLimiterDefaults, type WorldAudioBus, type WorldAudioMixer } from "./WorldAudioMixer";
+import type { WorldAudioMixer } from "./WorldAudioMixer";
+import { WORLD_AUDIO_MAX_BUS_VOLUME, worldAudioLimiterDefaults, type WorldAudioBus } from "./worldAudioOutputSettings";
 import { ambienceTimeChoices, nativeAmbientRules, type AmbienceTimeOfDay, type WorldAmbience } from "./worldAmbience";
 import { nativeMusicRules, type WorldMusic } from "./worldMusic";
 import { musicUnresolvedOutsideVolumesText, musicVolumeSourceText, placementAudioSummaryText, placementAudioSourceText, worldAudioConverterStep } from "./worldAudioSourceTexts";
