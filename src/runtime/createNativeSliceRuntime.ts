@@ -213,13 +213,14 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
       movementPose: entityId => movement.pose(entityId),
     });
     boundaryReleases.push(() => registry.dispose());
+    const localPawnListener = localPawnListenerLocation(localPawn, listenerFollowsLocalPawn);
     const spawnedActorSounds = wireSpawnedActorSounds({ adapter, initialSpawns: adapter.initialSpawnEvents(), catalogIndex, mixer: audio, signal,
-      bindsNotifyCues: entity => entity.kind !== "local-player", appRand: sessionSeededAppRand(drawNativeSessionSeed()),
-      clipEvents: entityId => actorClipListingEvents(clipPreview.actorClipListing(entityId)), clipClock: entityId => registry.sourceClock(entityId) });
+      actionCueClips: entityId => actionCues.admittedClipsOf(entityId), appRand: sessionSeededAppRand(drawNativeSessionSeed()),
+      clipEvents: entityId => actorClipListingEvents(clipPreview.actorClipListing(entityId)), clipClock: entityId => registry.sourceClock(entityId),
+      location: entityId => { const pawn = movement.pose(entityId)?.location; return pawn ? [pawn.x, pawn.y, pawn.z] : null; }, listener: localPawnListener });
     boundaryReleases.push(() => spawnedActorSounds.dispose());
     localPlayerFocus = () => registry.localPlayerPosition;
     localPawnLocation = localPawn.location;
-    const localPawnListener = localPawnListenerLocation(localPawn, listenerFollowsLocalPawn);
     const presentedLocalPlayer = (): WorldEntity | null => {
       const entity = registry.localPlayer, pose = entity ? movement.pose(entity.id) : null;
       return entity && pose ? { ...entity, position: pose.feetPosition, animation: pose.isMoving ? "run" : entity.animation } : entity;

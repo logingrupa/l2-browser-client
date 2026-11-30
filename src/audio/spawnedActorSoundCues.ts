@@ -2,7 +2,7 @@ import type { NativeActorClock } from "../assets/native/NativeActor";
 import type { ActorClipEvent } from "../assets/native/actorClipEvents";
 import { actorSoundsCatalogKey, describeNativeCatalogLookup, type NativeCatalogIndex } from "../assets/native/nativeCatalogIndex";
 import { createClipCueCursor } from "./clipCueCursor";
-import { generatedActorSoundBundlePrefix } from "./combatAudioRoleRouting";
+import { generatedActorSoundBundlePrefix } from "./generatedActorSoundBundlePrefix";
 import { groupLessReferenceAgreesWithAdmittedExport, loadNativeCombatAudio, type NativeCombatAudioBundle } from "./loadNativeCombatAudio";
 import type { NativePawnSoundLedger } from "./nativePawnSounds";
 import type { WorldAudioMixer } from "./WorldAudioMixer";

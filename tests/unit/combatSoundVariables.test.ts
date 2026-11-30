@@ -4,22 +4,31 @@ import type { SpawnedActorCombatSoundRecord, SpawnedActorCombatSoundsInspection 
 import { describeCombatSounds } from "../../src/runtime/combatSoundVariables";
 
 const record = (role: SpawnedActorCombatSoundRecord["role"], outcome: SpawnedActorCombatSoundRecord["outcome"], detail: string,
-  gain: number | null = null): SpawnedActorCombatSoundRecord => ({ sequence: 1, attackerId: "local-player", targetId: "npc-20001-1", notify: "Fighter.AnimNotify_AttackShot145",
-  role, pawnId: role === "attackItem" ? "local-player" : "npc-20001-1", outcome, detail, object: null, gain, radiusUnits: gain === null ? null : 30 });
+  gain: number | null = null, distanceUnits: number | null = null): SpawnedActorCombatSoundRecord => ({ sequence: 1, attackerId: "local-player",
+  targetId: "npc-20001-1", notify: "Fighter.AnimNotify_AttackShot145", role, pawnId: role === "attackItem" ? "local-player" : "npc-20001-1", outcome, detail,
+  object: null, playSoundVolume: gain === null ? null : 0.9803921580314636, gain, radiusUnits: gain === null ? null : 30, distanceUnits });
 
 describe("combat sound developer sheet variables", () => {
-  it("shows the latest record per role and every named gap of the combat sound inspection", () => {
+  it("shows the latest record per role with its PlaySound volume, radius, listener distance and output gain, and every named gap", () => {
     let recent: SpawnedActorCombatSoundRecord[] = [];
     const inspection = (): SpawnedActorCombatSoundsInspection => ({ policy: "spawned-actor-combat-sounds", played: 0, dropped: 0, pendingAttackers: [],
       recent, namedGaps: spawnedActorCombatNamedGaps, randomSource: "session stream" });
     const rows = describeCombatSounds({ combatInspection: inspection });
     const value = (name: string) => rows.find(row => row.name === name)!.value();
     expect(value("combat.attackItem")).toBe("none yet");
-    recent = [record("attackItem", "played", "chargrp.attack_sound[2/3] ItemSound.fist_2", 0.9803921580314636),
-      record("shield", "listed", "shield-defense-fallback"), record("damage", "skipped", "appRand() % 100 = 51 > Random 50")];
-    expect(value("combat.attackItem")).toBe("attackItem played on local-player: chargrp.attack_sound[2/3] ItemSound.fist_2 · gain 0.9804, radius 30");
+    recent = [record("attackItem", "played", "chargrp.attack_sound[2/3] ItemSound.fist_2", 0.19607843458652496),
+      record("shield", "listed", "shield-defense-fallback"), record("damage", "played", "npcgrp.damage_sound[1/1]", 0.1, 120)];
+    expect(value("combat.attackItem")).toBe("attackItem played on local-player: chargrp.attack_sound[2/3] ItemSound.fist_2 · "
+      + "PlaySound volume 0.9804, radius 30, no listener, gain 0.1961");
     expect(value("combat.hitSound")).toBe("shield listed on npc-20001-1: shield-defense-fallback");
-    expect(value("combat.damage")).toBe("damage skipped on npc-20001-1: appRand() % 100 = 51 > Random 50");
+    expect(value("combat.damage")).toBe("damage played on npc-20001-1: npcgrp.damage_sound[1/1] · PlaySound volume 0.9804, radius 30, distance 120, gain 0.1000");
     expect(value("combat.namedGaps").split(", ")).toEqual(spawnedActorCombatNamedGaps.map(gap => gap.name));
+  });
+
+  it("labels the attack notify and defense rows unverified and only the damage row native", () => {
+    const rows = describeCombatSounds({ combatInspection: () => ({ policy: "spawned-actor-combat-sounds", played: 0, dropped: 0, pendingAttackers: [],
+      recent: [], namedGaps: spawnedActorCombatNamedGaps, randomSource: "session stream" }) });
+    expect(Object.fromEntries(rows.filter(row => row.name !== "combat.namedGaps").map(row => [row.name, row.status]))).toEqual({
+      "combat.attackItem": "unverified", "combat.attackVoice": "unverified", "combat.hitSound": "unverified", "combat.damage": "native" });
   });
 });

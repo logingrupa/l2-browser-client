@@ -5,11 +5,11 @@ import type { SkillCastEvent } from "../effects/skillCastPresentation";
 import type { SkillEffectActorLocation } from "../effects/skillDispatchEffectActor";
 import { failureText } from "../runtime/settledTasks";
 import type { GameWorldAdapter } from "../world/GameWorldAdapter";
-import { worldDistanceToSource, type WorldPosition } from "../world/sourceFrame";
+import type { WorldPosition } from "../world/sourceFrame";
 import type { NativeCombatAudioBundle, NativeCombatSelection, NativeCombatSoundSet } from "./loadNativeCombatAudio";
 import { nativeAudioSubsystemSoundVolume } from "./nativeAudioSubsystemSoundVolume";
 import { skillSoundCasterMeshTypeOfClass } from "./skillSoundCasterMeshTypes";
-import { detachedNativePlaySoundGain, nativePlaySoundAttenuation, nativePlaySoundGain, type NativePlaySoundGain } from "./nativePlaySoundGain";
+import { detachedNativePlaySoundGain, distanceUnitsBetween, nativePlaySoundAttenuation, nativePlaySoundGain, type NativePlaySoundGain } from "./nativePlaySoundGain";
 import type { SkillSoundRowCandidate, SkillSoundRowCatalog } from "./skillSoundRowSelection";
 import type { SpawnedActorSoundsOutcome } from "./spawnedActorSoundCues";
 import type { WorldAudioMixer, WorldAudioVector, WorldAudioVoice } from "./WorldAudioMixer";
@@ -152,11 +152,6 @@ interface FollowedVoice {
 
 function vectorOf(position: WorldPosition | null): WorldAudioVector | null {
   return position === null ? null : [position.x, position.y, position.z];
-}
-
-function distanceUnitsBetween(source: WorldAudioVector | null, listener: WorldAudioVector | null): number | null {
-  if (source === null || listener === null) return null;
-  return worldDistanceToSource(Math.hypot(source[0] - listener[0], source[1] - listener[1], source[2] - listener[2]));
 }
 
 type SelectionSlotOwner =

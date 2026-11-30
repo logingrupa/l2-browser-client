@@ -10,7 +10,7 @@ import { parseSkillEffectComponentId } from "../../effects/castSkillIndex";
 import { readNativeCoverageUnlessAbsent, type NativeCoverageStatus } from "./readNativeCoverage";
 import { equipmentSlotForBodyPart } from "../../world/sandboxCommands";
 import type { EquipmentSlot } from "../../world/worldTypes";
-import { generatedActorSoundBundlePrefix } from "../../audio/combatAudioRoleRouting";
+import { generatedActorSoundBundlePrefix } from "../../audio/generatedActorSoundBundlePrefix";
 
 export interface NativeNpcCatalogRecord {
   readonly npcId: number; readonly profileId: string; readonly modelCatalogId: string; readonly join: NativeNpcModelJoinKind;

@@ -11,7 +11,7 @@ import {
   createSpawnedActorCombatSounds, type CombatActorBundle, type SpawnedActorCombatActor, type SpawnedActorCombatSoundsInspection,
 } from "../audio/spawnedActorCombatSounds";
 import { bindSpawnedActorSoundCues, loadSpawnedActorSounds, type SpawnedActorSoundCueBinding } from "../audio/spawnedActorSoundCues";
-import type { WorldAudioMixer } from "../audio/WorldAudioMixer";
+import type { WorldAudioMixer, WorldAudioVector } from "../audio/WorldAudioMixer";
 import type { GameWorldAdapter } from "../world/GameWorldAdapter";
 import type { WorldEntity, WorldEvent } from "../world/worldTypes";
 import { failureText } from "./settledTasks";
@@ -37,10 +37,12 @@ export interface SpawnedActorSoundsOptions {
   readonly initialSpawns: readonly SpawnEvent[];
   readonly catalogIndex: Pick<NativeCatalogIndex, "lookup">;
   readonly mixer: Pick<WorldAudioMixer, "register" | "play" | "startVoice" | "stopOwner">;
-  readonly bindsNotifyCues: (entity: WorldEntity) => boolean;
+  readonly actionCueClips: (entityId: string) => ReadonlySet<string>;
   readonly appRand: () => number;
   readonly clipEvents: (entityId: string) => readonly ActorClipEvent[] | null;
   readonly clipClock: (entityId: string) => NativeActorClock | null;
+  readonly location: (entityId: string) => WorldAudioVector | null;
+  readonly listener: () => WorldAudioVector | null;
   readonly signal: AbortSignal;
 }
 
@@ -56,7 +58,7 @@ interface LoadedActorBundle extends CombatActorBundle {
 interface EntityActorSounds {
   readonly entityId: string;
   readonly sounds: LoadedActorBundle;
-  readonly bindsNotifyCues: boolean;
+  actionCueClips: readonly string[];
   attackVoiceGroup: AttackVoiceGroup | null;
   attackVoice: LoadedActorBundle | null;
   binding: SpawnedActorSoundCueBinding | null;
@@ -81,7 +83,7 @@ function sameAttackVoiceGroup(first: AttackVoiceGroup | null, second: AttackVoic
     : second.status === "unresolved" && first.reason === second.reason;
 }
 
-function loadedBundle(catalogKey: string): LoadedActorBundle {
+function pendingActorBundleLoad(catalogKey: string): LoadedActorBundle {
   return { catalogKey, bundleId: actorSoundsCatalogKey(catalogKey), controller: new AbortController(), bundle: null, reason: null };
 }
 
@@ -97,22 +99,25 @@ function attackVoiceText(sounds: EntityActorSounds): string {
   return `; attack voice group ${group.group}: ${sounds.attackVoice ? bundleStateText(sounds.attackVoice) : "not loaded"}`;
 }
 
+function actionCueClipsText(sounds: EntityActorSounds): string {
+  return sounds.actionCueClips.length ? `; action cue preview owns the notify cues in ${[...sounds.actionCueClips].sort().join(", ")}` : "";
+}
+
 function notifyCueText(sounds: EntityActorSounds): string {
-  if (!sounds.bindsNotifyCues) return `${sounds.sounds.bundleId} ${sounds.sounds.bundle ? "loaded" : "loading"}, notify cues owned by the action cue preview`;
   const binding = sounds.binding;
   if (!sounds.sounds.bundle) return `${sounds.sounds.bundleId} loading`;
   if (!binding) return `${sounds.sounds.bundleId} loaded, waiting for the native model clip list`;
   const clips = [...new Set(binding.coverage.bound.map(cue => cue.clip))].sort();
   const last = sounds.lastPlayed ? `, last ${sounds.lastPlayed.object} in ${sounds.lastPlayed.clip}` : "";
   return `${sounds.sounds.bundleId} bound ${binding.coverage.bound.length} notify cues${clips.length ? ` in ${clips.join(", ")}` : ""}, ` +
-    `${binding.coverage.unbound.length} unbound; played ${sounds.played}, dropped ${sounds.dropped}${last}`;
+    `${binding.coverage.unbound.length} unbound; played ${sounds.played}, dropped ${sounds.dropped}${last}${actionCueClipsText(sounds)}`;
 }
 
 function entryOf(sounds: EntityActorSounds): SpawnedActorSoundsEntry {
   const prefix = `${sounds.entityId}: `;
   if (sounds.sounds.reason !== null) return { entityId: sounds.entityId, text: prefix + sounds.sounds.reason + attackVoiceText(sounds), tone: "warning" };
   const bound = sounds.binding?.coverage.bound.length ?? 0;
-  const tone = sounds.bindsNotifyCues && sounds.binding && bound === 0 ? "warning" : "info";
+  const tone = sounds.binding && bound === 0 && sounds.actionCueClips.length === 0 ? "warning" : "info";
   return { entityId: sounds.entityId, text: prefix + notifyCueText(sounds) + attackVoiceText(sounds), tone };
 }
 
@@ -131,7 +136,7 @@ export function wireSpawnedActorSounds(options: SpawnedActorSoundsOptions): Spaw
     return { entity, sounds: sounds?.sounds ?? null, attackVoice: sounds?.attackVoice ?? unresolvedVoice };
   };
   const combat = createSpawnedActorCombatSounds({ mixer, pawnSounds, appRand: options.appRand, actor: combatActor,
-    clipEvents: options.clipEvents, clipClock: options.clipClock });
+    clipEvents: options.clipEvents, clipClock: options.clipClock, location: options.location, listener: options.listener });
 
   const load = async (loaded: LoadedActorBundle, isCurrent: () => boolean) => {
     try {
@@ -165,7 +170,7 @@ export function wireSpawnedActorSounds(options: SpawnedActorSoundsOptions): Spaw
     if (sameAttackVoiceGroup(sounds.attackVoiceGroup, group)) return;
     sounds.attackVoice?.controller.abort();
     sounds.attackVoiceGroup = group;
-    sounds.attackVoice = group.status === "resolved" ? loadedBundle(characterAttackVoiceCatalogKey(entity.characterTemplateIndex, group.group)) : null;
+    sounds.attackVoice = group.status === "resolved" ? pendingActorBundleLoad(characterAttackVoiceCatalogKey(entity.characterTemplateIndex, group.group)) : null;
     const attackVoice = sounds.attackVoice;
     if (attackVoice) void load(attackVoice, () => soundsByEntity.get(sounds.entityId) === sounds && sounds.attackVoice === attackVoice);
     notify();
@@ -176,7 +181,7 @@ export function wireSpawnedActorSounds(options: SpawnedActorSoundsOptions): Spaw
     entities.set(entity.id, entity);
     const catalogKey = entityCatalogKey(entity);
     if (catalogKey === null) return;
-    const sounds: EntityActorSounds = { entityId: entity.id, sounds: loadedBundle(catalogKey), bindsNotifyCues: options.bindsNotifyCues(entity),
+    const sounds: EntityActorSounds = { entityId: entity.id, sounds: pendingActorBundleLoad(catalogKey), actionCueClips: [],
       attackVoiceGroup: null, attackVoice: null, binding: null, played: 0, dropped: 0, lastPlayed: null };
     soundsByEntity.set(entity.id, sounds);
     void load(sounds.sounds, () => soundsByEntity.get(sounds.entityId) === sounds);
@@ -206,11 +211,14 @@ export function wireSpawnedActorSounds(options: SpawnedActorSoundsOptions): Spaw
 
   const bindNotifyCues = (sounds: EntityActorSounds) => {
     const bundle = sounds.sounds.bundle;
-    if (!sounds.bindsNotifyCues || sounds.binding || !bundle || sounds.sounds.reason !== null) return;
+    if (sounds.binding || !bundle || sounds.sounds.reason !== null) return;
     const clipEvents = options.clipEvents(sounds.entityId);
     if (clipEvents === null) return;
+    const actionCueClips = options.actionCueClips(sounds.entityId);
+    sounds.actionCueClips = [...actionCueClips];
+    const binderClipEvents = clipEvents.filter(event => !actionCueClips.has(event.clip));
     try {
-      sounds.binding = bindSpawnedActorSoundCues({ entityId: sounds.entityId, clipEvents, bundle, mixer: countingMixer(sounds), pawnSounds,
+      sounds.binding = bindSpawnedActorSoundCues({ entityId: sounds.entityId, clipEvents: binderClipEvents, bundle, mixer: countingMixer(sounds), pawnSounds,
         clipClock: () => options.clipClock(sounds.entityId) });
     } catch (error) {
       sounds.sounds.reason = `${sounds.sounds.bundleId} could not bind: ${failureText(error, "the clip cues could not be bound")}`;

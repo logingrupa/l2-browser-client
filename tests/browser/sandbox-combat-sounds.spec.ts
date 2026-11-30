@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { nativePlaySoundGain } from "../../src/audio/nativePlaySoundGain";
 import { desktopViewport } from "./browserViewports";
 import { nativeSandboxStaged, nativeSandboxStagingRequirement, sandboxStartRoute } from "./nativeSandboxRoute";
 import { newestSpawnedNpcEntityId } from "./support/newestSpawnedNpcEntityId";
@@ -9,8 +10,10 @@ const gremlinNpcId = 20001;
 const worldReadyTimeout = 240_000;
 const modelLoadTimeout = 90_000;
 const combatSoundTimeout = 30_000;
-const standingGapNames = ["cursed-weapon-level-source", "riding-weapon-type", "soulshot-wire-argument-hop", "radius-attenuation",
-  "shield-defense-fallback", "equipped-item-bundles-not-built"];
+const standingGapNames = ["cursed-weapon-level-source", "riding-weapon-type", "soulshot-wire-argument-hop", "shield-defense-fallback",
+  "equipped-item-bundles-not-built", "attack-notify-volume-route-unverified", "defense-item-sound-settings-unverified"];
+const characterSoundPlaySoundVolume = 0.9803921580314636;
+const characterSoundBaseGain = nativePlaySoundGain(250, 30, null).gain;
 
 test.skip(process.env.NATIVE_STORE_ROOT !== undefined, "runs on the served store; unset NATIVE_STORE_ROOT");
 test.skip(!nativeSandboxStaged, nativeSandboxStagingRequirement);
@@ -32,7 +35,7 @@ const actorSoundNotes = (page: Page) => page.getByTestId("sandbox-actor-sounds-n
 test.describe("sandbox combat sounds at 1440 x 900", () => {
   test.use({ viewport: desktopViewport });
 
-  test("a supplied attack plays the local player's chargrp attack sound and the Gremlin's defense, with the damage gate and the named gaps listed", async ({ page }) => {
+  test("a supplied attack plays the local player's chargrp attack sound and the Gremlin's defense at the PlaySound output gain, with the damage gate and the named gaps listed", async ({ page }) => {
     test.setTimeout(worldReadyTimeout + 4 * modelLoadTimeout);
     const servedIds = servedCombatAudioIds();
     test.skip(!servedIds.some(id => id.startsWith("actor-sounds:character:")), "the served catalog holds no actor-sounds:character bundle yet");
@@ -43,7 +46,7 @@ test.describe("sandbox combat sounds at 1440 x 900", () => {
     await page.getByTestId("dev-sheet-toggle").click();
     await page.getByTestId("dev-tab-sandbox").click();
     await expect.poll(async () => (await actorSoundNotes(page)).find(text => text.startsWith("local-player: ")) ?? "", { timeout: modelLoadTimeout })
-      .toMatch(/^local-player: actor-sounds:character:\d+ loaded, notify cues owned by the action cue preview; attack voice group 0: actor-sounds:character:\d+:attack-voice:0 (loaded|not in catalog)$/);
+      .toMatch(/^local-player: actor-sounds:character:\d+ bound \d+ notify cues.*; action cue preview owns the notify cues in [^;]+; attack voice group 0: actor-sounds:character:\d+:attack-voice:0 (loaded|not in catalog)$/);
     await page.getByTestId("sandbox-spawn-npc-npcId").fill(String(gremlinNpcId));
     await page.getByTestId("sandbox-spawn-npc-submit").click();
     const gremlinEntityId = await newestSpawnedNpcEntityId(page, gremlinNpcId);
@@ -55,10 +58,12 @@ test.describe("sandbox combat sounds at 1440 x 900", () => {
     const combat = await combatInspection(page);
     const roleRecord = (role: string) => combat.recent.find(record => record.role === role)!;
     expect(roleRecord("attackItem")).toMatchObject({ attackerId: "local-player", targetId: gremlinEntityId, pawnId: "local-player", outcome: "played",
-      gain: 0.9803921580314636, radiusUnits: 30 });
-    expect(roleRecord("attackItem").detail).toMatch(/^chargrp\.attack_sound\[\d\/\d\] /);
+      playSoundVolume: characterSoundPlaySoundVolume, radiusUnits: 30 });
+    expect(roleRecord("attackItem").gain).toBeGreaterThan(0);
+    expect(roleRecord("attackItem").gain).toBeLessThanOrEqual(characterSoundBaseGain);
+    expect(roleRecord("attackItem").detail).toMatch(/^chargrp\.attack_sound\[\d\/\d\] .*attack-notify-volume-route-unverified/);
     expect(roleRecord("defense")).toMatchObject({ pawnId: gremlinEntityId, outcome: "played" });
-    expect(roleRecord("defense").detail).toMatch(/^npcgrp\.defense_sound/);
+    expect(roleRecord("defense").detail).toMatch(/^npcgrp\.defense_sound.*defense-item-sound-settings-unverified/);
     expect(["played", "skipped"]).toContain(roleRecord("damage").outcome);
     expect(roleRecord("damage").detail).toMatch(/npcgrp|Random/);
     expect(combat.namedGaps.map(gap => gap.name)).toEqual(expect.arrayContaining(standingGapNames));

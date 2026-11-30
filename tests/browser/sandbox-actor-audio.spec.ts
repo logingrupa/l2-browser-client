@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { formatRigaTimestamp } from "../../scripts/check-machine-schedule.mjs";
 import { parseActorClipEvents } from "../../src/assets/native/actorClipEvents";
 import { readAssetPackage } from "../../src/assets/package/readAssetPackage";
-import { generatedActorSoundBundlePrefix } from "../../src/audio/combatAudioRoleRouting";
+import { generatedActorSoundBundlePrefix } from "../../src/audio/generatedActorSoundBundlePrefix";
 import { groupLessReferenceAgreesWithAdmittedExport } from "../../src/audio/loadNativeCombatAudio";
 import type { ActorAudioHarnessState, ActorAudioReportRow } from "./harness/actorAudioHarness";
 import { servedLaneCatalogSha256 } from "./support/loadCheckRecordFile";

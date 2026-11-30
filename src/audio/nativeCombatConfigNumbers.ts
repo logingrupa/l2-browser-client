@@ -19,7 +19,7 @@ function configIdentifierOf(value: unknown, label: string): string {
 }
 
 export function nativeCombatConfigNumberName(section: string, key: string): string {
-  return `${section}.${key}`;
+  return `${section}.${key}`.toLowerCase();
 }
 
 export function parseNativeCombatConfigNumbers(rawConfig: unknown): NativeCombatConfigNumbers {
@@ -33,13 +33,13 @@ export function parseNativeCombatConfigNumbers(rawConfig: unknown): NativeCombat
     for (const rawRecord of records) {
       const record = plainRecord(rawRecord, `config.${table} record`);
       const section = configIdentifierOf(record.section, "section"), key = configIdentifierOf(record.key, "key");
-      const name = nativeCombatConfigNumberName(section, key), foldedName = name.toLowerCase();
+      const name = `${section}.${key}`, foldedName = nativeCombatConfigNumberName(section, key);
       if (seenNames.has(foldedName)) refuseConfig(`duplicated key ${name}`);
       seenNames.add(foldedName);
       if (typeof record.value !== "string") refuseConfig(`${name} has no source value`);
       if (record.number === undefined) continue;
       if (typeof record.number !== "number" || !Number.isFinite(record.number)) refuseConfig(`${name} has no finite number`);
-      numbers.set(name, record.number);
+      numbers.set(foldedName, record.number);
     }
   }
   return numbers;

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 import { sha256 } from "../../src/assets/package/readAssetPackage";
 import { loadNativeCombatAudio, parseNativeCombatManifest } from "../../src/audio/loadNativeCombatAudio";
+import { nativeCombatConfigNumberName } from "../../src/audio/nativeCombatConfigNumbers";
 import { beginNativeSliceAudioLoads } from "../../src/runtime/loadNativeSliceAudio";
 
 const packageSha = "a".repeat(64);
@@ -47,8 +48,15 @@ describe("combat bundle loader", () => {
 
   it("reads the pinned [CharSound] Random, Vol and Radius numbers from the manifest config and none without a config", () => {
     const parsed = parseNativeCombatManifest(manifest("b".repeat(64), characterSoundConfig(servedCharacterSoundRecords)), "c".repeat(64), "actor-sounds:character:0");
-    expect([...parsed.configNumbers]).toEqual([["CharSound.Random", 50], ["CharSound.Vol", 250], ["CharSound.Radius", 30]]);
+    expect([...parsed.configNumbers]).toEqual([["charsound.random", 50], ["charsound.vol", 250], ["charsound.radius", 30]]);
     expect(parseNativeCombatManifest(manifest("b".repeat(64)), "c".repeat(64), "actor-sounds:npc:20001").configNumbers.size).toBe(0);
+  });
+
+  it("finds a config number whatever the case of its section and key, as the case-insensitive ini lookup does", () => {
+    const records = [characterSoundRecord("RANDOM", "50", 50), characterSoundRecord("vol", "250.0", 250), characterSoundRecord("Radius", "30.0", 30)];
+    const parsed = parseNativeCombatManifest(manifest("b".repeat(64), characterSoundConfig(records)), "c".repeat(64), "actor-sounds:character:0");
+    expect(parsed.configNumbers.get(nativeCombatConfigNumberName("CharSound", "Random"))).toBe(50);
+    expect(parsed.configNumbers.get(nativeCombatConfigNumberName("charsound", "VOL"))).toBe(250);
   });
 
   it.each([

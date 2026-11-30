@@ -115,6 +115,7 @@ export interface NativeActionCuePlayer {
 }
 export interface NativeActionCuePreview {
   bindActor(owner: string, asset: AssetPackage): NativeActionCuePlayer;
+  admittedClipsOf(entityId: string): ReadonlySet<string>;
   inspection(): { policy: "source-cue-preview"; nativeBackendVerified: false; available: number; played: number; dropped: number;
     activeOwners: number; diagnostics: readonly NativeActionCueDiagnostic[]; recent: readonly NativeActionCueDispatch[];
     coverage: readonly NativeActionCueCoverage[]; disposed: boolean };
@@ -160,6 +161,7 @@ export async function createNativeActionCuePreview(assets: ReadonlyMap<string, A
   const verifiedAssets = new Map<AssetPackage, { animations: ReturnType<typeof validatePackageModel>["animations"]; eventAudio: Record<string, unknown> }>();
   const diagnostics: NativeActionCueDiagnostic[] = [], recent: NativeActionCueDispatch[] = [], coverage: NativeActionCueCoverage[] = [];
   const owners = new Set<NativeActionCuePlayer>();
+  const admittedClipsByPlayer = new Map<NativeActionCuePlayer, { readonly entityId: string; readonly clips: readonly string[] }>();
   let disposed = false, nextOwner = 0, played = 0, dropped = 0;
   const includeHumanSpecialAttackCues = options.includeHumanSpecialAttackCues === true;
   const activeProfiles = new Map(options.activeProfiles.map(profile => [profile.catalogId, profile]));
@@ -263,12 +265,17 @@ export async function createNativeActionCuePreview(assets: ReadonlyMap<string, A
         },
         dispose() {
           if (released) return;
-          released = true; active = false; stop(); owners.delete(player);
+          released = true; active = false; stop(); owners.delete(player); admittedClipsByPlayer.delete(player);
         },
       };
-      if (!released) owners.add(player);
+      if (!released) {
+        owners.add(player);
+        const clipsWithCues = [...clips?.values() ?? []].filter(clip => clip.cues.length > 0).map(clip => clip.clip);
+        if (clipsWithCues.length > 0) admittedClipsByPlayer.set(player, { entityId, clips: clipsWithCues });
+      }
       return player;
     },
+    admittedClipsOf: entityId => new Set([...admittedClipsByPlayer.values()].filter(bound => bound.entityId === entityId).flatMap(bound => bound.clips)),
     inspection: () => ({ policy: "source-cue-preview", nativeBackendVerified: false, available, played, dropped,
       activeOwners: owners.size, diagnostics: diagnostics.map(item => ({ ...item })), recent: recent.map(item => ({ ...item })),
       coverage: coverage.map(item => ({ ...item, uncovered: item.uncovered.map(event => ({ ...event })) })), disposed }),

@@ -1,4 +1,6 @@
+import { worldDistanceToSource } from "../world/sourceFrame";
 import { nativeAudioSubsystemSoundVolume } from "./nativeAudioSubsystemSoundVolume";
+import type { WorldAudioVector } from "./WorldAudioMixer";
 
 export const nativePlaySoundAttenuation = {
   volumeByteDivisor: 255,
@@ -65,4 +67,9 @@ export function detachedNativePlaySoundGain(attached: NativePlaySoundGain, dista
   assertDistanceUnits(distanceUnits);
   const inverse = inverseClampedTerm(attached.referenceDistanceOpenAlUnits, distanceUnits);
   return { ...attached, distanceUnits, inverse, gain: attached.base * attached.linear * inverse };
+}
+
+export function distanceUnitsBetween(source: WorldAudioVector | null, listener: WorldAudioVector | null): number | null {
+  if (source === null || listener === null) return null;
+  return worldDistanceToSource(Math.hypot(source[0] - listener[0], source[1] - listener[1], source[2] - listener[2]));
 }

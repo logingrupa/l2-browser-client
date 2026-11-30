@@ -2,17 +2,20 @@ import type { NativeActorClock } from "../assets/native/NativeActor";
 import type { ActorClipEvent } from "../assets/native/actorClipEvents";
 import { attackNotifiesByClip, attackShotNotifyType, type AttackNotify } from "../assets/native/nativeClipNotifies";
 import type { WorldEntity, WorldEvent } from "../world/worldTypes";
+import { undecodedHandSlotItemIds } from "./attackVoiceGroup";
 import { createClipCueCursor, type ClipCueCursor } from "./clipCueCursor";
 import type { NativeCombatAudioBundle, NativeCombatSoundSet } from "./loadNativeCombatAudio";
 import type { NativePawnSoundLedger } from "./nativePawnSounds";
+import { distanceUnitsBetween, nativePlaySoundGain } from "./nativePlaySoundGain";
 import {
-  attackHitBranch, characterSoundSettings, combatRandomSource, isNpcPawn, nativeCombatGain, percentGatePasses, roleSoundSet,
-  spawnedActorCombatNamedGaps, targetSoundSettings, appRandPercentRange, type CombatNamedGap, type CombatSoundSettings, type CombatSoundSettingsRead,
+  appRandPercentRange, attackHitBranch, attackItemSoundSettings, attackVoiceSoundSettings, combatRandomSource, defenseSoundSettings, isNpcPawn,
+  percentGatePasses, playSoundVolumeArgument, roleSoundSet, spawnedActorCombatNamedGaps, targetSoundSettings,
+  type CombatNamedGap, type CombatSoundSettings, type CombatSoundSettingsRead,
 } from "./spawnedActorCombatRoutes";
-import type { WorldAudioMixer } from "./WorldAudioMixer";
+import type { WorldAudioMixer, WorldAudioVector } from "./WorldAudioMixer";
 
 export type AttackEvent = Extract<WorldEvent, { readonly type: "attack" }>;
-export type CombatSoundRole = "attackItem" | "attackVoice" | "miss" | "shield" | "critical" | "soulshot" | "defense" | "damage";
+export type CombatSoundRole = "attack" | "attackItem" | "attackVoice" | "miss" | "shield" | "critical" | "soulshot" | "defense" | "damage";
 export type CombatSoundOutcome = "played" | "dropped" | "skipped" | "listed";
 
 export interface CombatActorBundle {
@@ -37,8 +40,10 @@ export interface SpawnedActorCombatSoundRecord {
   readonly outcome: CombatSoundOutcome;
   readonly detail: string;
   readonly object: string | null;
+  readonly playSoundVolume: number | null;
   readonly gain: number | null;
   readonly radiusUnits: number | null;
+  readonly distanceUnits: number | null;
 }
 
 export interface SpawnedActorCombatSoundsInspection {
@@ -66,6 +71,8 @@ export interface SpawnedActorCombatSoundsOptions {
   readonly actor: (entityId: string) => SpawnedActorCombatActor | null;
   readonly clipEvents: (entityId: string) => readonly ActorClipEvent[] | null;
   readonly clipClock: (entityId: string) => NativeActorClock | null;
+  readonly location: (entityId: string) => WorldAudioVector | null;
+  readonly listener: () => WorldAudioVector | null;
 }
 
 interface TimedAttackNotify { readonly timeSeconds: number; readonly notify: AttackNotify }
@@ -83,7 +90,8 @@ interface CombatSoundAttempt {
   readonly offsetSeconds: number;
 }
 
-type RecordFields = Pick<SpawnedActorCombatSoundRecord, "role" | "pawnId" | "outcome" | "detail"> & Partial<Pick<SpawnedActorCombatSoundRecord, "object" | "gain" | "radiusUnits">>;
+type RecordFields = Pick<SpawnedActorCombatSoundRecord, "role" | "pawnId" | "outcome" | "detail">
+  & Partial<Pick<SpawnedActorCombatSoundRecord, "object" | "playSoundVolume" | "gain" | "radiusUnits" | "distanceUnits">>;
 
 const recentRecordLimit = 32;
 const combatOwnerPrefix = "spawned-actor-combat:";
@@ -92,7 +100,7 @@ function timedNotifiesByClip(clipEvents: readonly ActorClipEvent[]): ReadonlyMap
   return new Map([...attackNotifiesByClip(clipEvents)].map(([clip, notifies]) => [clip, notifies.map(notify => ({ timeSeconds: notify.time, notify }))]));
 }
 
-function loadedBundle(sounds: CombatActorBundle | null, missingReason: string): NativeCombatAudioBundle | { readonly reason: string } {
+function loadedBundleOrReason(sounds: CombatActorBundle | null, missingReason: string): NativeCombatAudioBundle | { readonly reason: string } {
   if (!sounds) return { reason: missingReason };
   if (sounds.bundle) return sounds.bundle;
   return { reason: sounds.reason ?? `${sounds.bundleId} loading` };
@@ -109,7 +117,7 @@ export function createSpawnedActorCombatSounds(options: SpawnedActorCombatSounds
 
   const remember = (attempt: CombatSoundAttempt, fields: RecordFields) => {
     recent.push({ sequence: ++sequence, attackerId: attempt.attack.attackerId, targetId: attempt.attack.targetId, notify: attempt.notify,
-      object: null, gain: null, radiusUnits: null, ...fields });
+      object: null, playSoundVolume: null, gain: null, radiusUnits: null, distanceUnits: null, ...fields });
     if (recent.length > recentRecordLimit) recent.shift();
   };
 
@@ -123,15 +131,17 @@ export function createSpawnedActorCombatSounds(options: SpawnedActorCombatSounds
     if (skipWhilePlaying && pawnSounds.playing(pawnId, slot.object)) {
       remember(attempt, { role, pawnId, outcome: "skipped", detail: `${where} ${slot.object} still playing on ${pawnId}`, object: slot.object }); return;
     }
-    const gain = nativeCombatGain(settings.volume), owner = combatOwnerPrefix + pawnId;
-    const voice = mixer.startVoice(slot.key, { bus: "effects", owner, gain, offsetSeconds: attempt.offsetSeconds });
+    const position = options.location(pawnId), distanceUnits = distanceUnitsBetween(position, options.listener());
+    const gain = nativePlaySoundGain(settings.volume, settings.radiusUnits, distanceUnits).gain, owner = combatOwnerPrefix + pawnId;
+    const voice = mixer.startVoice(slot.key, { bus: "effects", owner, gain, offsetSeconds: attempt.offsetSeconds,
+      ...(distanceUnits === null || position === null ? {} : { position }) });
     if (voice) {
       played += 1;
       soundingPawnIds.add(pawnId);
       pawnSounds.started(pawnId, slot.object, owner, voice.startedAt + voice.durationSeconds - attempt.offsetSeconds, () => voice.active());
     } else dropped += 1;
     remember(attempt, { role, pawnId, outcome: voice ? "played" : "dropped", detail: `${where} ${slot.reference}; ${settingsDetail(settings)}`,
-      object: slot.object, gain, radiusUnits: settings.radiusUnits });
+      object: slot.object, playSoundVolume: playSoundVolumeArgument(settings.volume), gain, radiusUnits: settings.radiusUnits, distanceUnits });
   };
 
   const settingsOrList = (attempt: CombatSoundAttempt, role: CombatSoundRole, pawnId: string, read: CombatSoundSettingsRead): CombatSoundSettings | null => {
@@ -142,32 +152,31 @@ export function createSpawnedActorCombatSounds(options: SpawnedActorCombatSounds
   const attackItemSound = (attempt: CombatSoundAttempt, attacker: SpawnedActorCombatActor) => {
     const pawnId = attacker.entity.id;
     if (isNpcPawn(attacker.entity)) { remember(attempt, { role: "attackItem", pawnId, outcome: "listed", detail: "combat-role-route-unresolved:npcgrp/attackItem" }); return; }
-    if (Object.keys(attacker.entity.equipment ?? {}).length > 0) {
-      remember(attempt, { role: "attackItem", pawnId, outcome: "listed", detail: "equipped-item-bundles-not-built:weapongrp/attackItem" }); return;
+    const handSlotItemIds = undecodedHandSlotItemIds(attacker.entity);
+    if (handSlotItemIds.length > 0) {
+      remember(attempt, { role: "attackItem", pawnId, outcome: "listed", detail: `attack-item-hand-slot-undecoded:${handSlotItemIds.join(",")}` }); return;
     }
-    const bundle = loadedBundle(attacker.sounds, `actor-sounds-key-absent:${pawnId}`);
+    const bundle = loadedBundleOrReason(attacker.sounds, `actor-sounds-key-absent:${pawnId}`);
     if ("reason" in bundle) { remember(attempt, { role: "attackItem", pawnId, outcome: "listed", detail: bundle.reason }); return; }
     const soundSet = roleSoundSet(bundle, "attackItem");
     if ("reason" in soundSet) { remember(attempt, { role: "attackItem", pawnId, outcome: "listed", detail: soundSet.reason }); return; }
-    const settings = settingsOrList(attempt, "attackItem", pawnId, characterSoundSettings(bundle));
+    const settings = settingsOrList(attempt, "attackItem", pawnId, attackItemSoundSettings(bundle));
     if (settings) playSlot(attempt, "attackItem", pawnId, soundSet, settings, true);
   };
 
-  const attackVoiceSound = (attempt: CombatSoundAttempt, attacker: SpawnedActorCombatActor, threshold: number | null) => {
+  const attackVoiceSound = (attempt: CombatSoundAttempt, attacker: SpawnedActorCombatActor, notify: AttackNotify) => {
     const pawnId = attacker.entity.id;
     if (isNpcPawn(attacker.entity)) { remember(attempt, { role: "attackVoice", pawnId, outcome: "listed", detail: "combat-role-route-unresolved:npcgrp/attackVoice" }); return; }
-    if (threshold === null) { remember(attempt, { role: "attackVoice", pawnId, outcome: "listed", detail: `attack-voice-notify-threshold-absent:${attempt.notify}` }); return; }
-    const characterBundle = loadedBundle(attacker.sounds, `actor-sounds-key-absent:${pawnId}`);
-    if ("reason" in characterBundle) { remember(attempt, { role: "attackVoice", pawnId, outcome: "listed", detail: characterBundle.reason }); return; }
-    const voiceBundle = loadedBundle(attacker.attackVoice, `attack-voice-group-absent:${pawnId}`);
+    const settings = settingsOrList(attempt, "attackVoice", pawnId, attackVoiceSoundSettings(notify));
+    if (!settings) return;
+    const voiceBundle = loadedBundleOrReason(attacker.attackVoice, `attack-voice-group-absent:${pawnId}`);
     if ("reason" in voiceBundle) { remember(attempt, { role: "attackVoice", pawnId, outcome: "listed", detail: voiceBundle.reason }); return; }
     const soundSet = roleSoundSet(voiceBundle, "attackVoice");
     if ("reason" in soundSet) { remember(attempt, { role: "attackVoice", pawnId, outcome: "listed", detail: soundSet.reason }); return; }
-    const settings = settingsOrList(attempt, "attackVoice", pawnId, characterSoundSettings(characterBundle));
-    if (!settings) return;
     const draw = appRand();
-    if (!percentGatePasses(draw, threshold)) {
-      remember(attempt, { role: "attackVoice", pawnId, outcome: "skipped", detail: `appRand() % ${appRandPercentRange} = ${draw % appRandPercentRange} > notify threshold ${threshold}` });
+    if (!percentGatePasses(draw, settings.chancePercent)) {
+      remember(attempt, { role: "attackVoice", pawnId, outcome: "skipped",
+        detail: `appRand() % ${appRandPercentRange} = ${draw % appRandPercentRange} > notify threshold ${settings.chancePercent}` });
       return;
     }
     playSlot(attempt, "attackVoice", pawnId, soundSet, settings, true);
@@ -188,12 +197,16 @@ export function createSpawnedActorCombatSounds(options: SpawnedActorCombatSounds
   };
 
   const defenseSound = (attempt: CombatSoundAttempt, target: WorldEntity, targetBundle: NativeCombatAudioBundle) => {
-    if (Object.keys(target.equipment ?? {}).length > 0) {
+    if (target.equipment?.upper !== undefined) {
       remember(attempt, { role: "defense", pawnId: target.id, outcome: "listed", detail: "equipped-item-bundles-not-built:armorgrp/defense" }); return;
+    }
+    const handSlotItemIds = undecodedHandSlotItemIds(target);
+    if (handSlotItemIds.length > 0) {
+      remember(attempt, { role: "defense", pawnId: target.id, outcome: "listed", detail: `defense-armor-slot-undecoded:${handSlotItemIds.join(",")}` }); return;
     }
     const soundSet = roleSoundSet(targetBundle, "defense");
     if ("reason" in soundSet) { remember(attempt, { role: "defense", pawnId: target.id, outcome: "listed", detail: soundSet.reason }); return; }
-    const settings = settingsOrList(attempt, "defense", target.id, targetSoundSettings(target, targetBundle));
+    const settings = settingsOrList(attempt, "defense", target.id, defenseSoundSettings(target, targetBundle));
     if (settings) playSlot(attempt, "defense", target.id, soundSet, settings, false);
   };
 
@@ -202,7 +215,7 @@ export function createSpawnedActorCombatSounds(options: SpawnedActorCombatSounds
     if (!targetActor) { remember(attempt, { role: "defense", pawnId: attack.targetId, outcome: "listed", detail: `attack-target-absent:${attack.targetId}` }); return; }
     const target = targetActor.entity, branch = attackHitBranch(attack.flags, attack.soulshot);
     if (branch === "miss") { remember(attempt, { role: "miss", pawnId: target.id, outcome: "listed", detail: "attack-miss-sound-route-unverified" }); return; }
-    const targetBundle = loadedBundle(targetActor.sounds, `actor-sounds-key-absent:${target.id}`);
+    const targetBundle = loadedBundleOrReason(targetActor.sounds, `actor-sounds-key-absent:${target.id}`);
     if (branch === "shield") remember(attempt, { role: "shield", pawnId: target.id, outcome: "listed", detail: "shield-defense-fallback" });
     else if (branch === "critical") remember(attempt, { role: "critical", pawnId: target.id, outcome: "listed", detail: "equipped-item-bundles-not-built:[EtcSound] CriticalSound" });
     else if (branch === "soulshot") remember(attempt, { role: "soulshot", pawnId: target.id, outcome: "listed", detail: "equipped-item-bundles-not-built:[EtcSound] SoulShotSound" });
@@ -214,7 +227,7 @@ export function createSpawnedActorCombatSounds(options: SpawnedActorCombatSounds
   const fire = (pending: PendingAttack, attacker: SpawnedActorCombatActor, notify: AttackNotify, offsetSeconds: number) => {
     const attempt: CombatSoundAttempt = { attack: pending.attack, notify: notify.notify, offsetSeconds };
     if (notify.type === "AnimNotify_AttackItem") attackItemSound(attempt, attacker);
-    else if (notify.type === "AnimNotify_AttackVoice") attackVoiceSound(attempt, attacker, notify.random);
+    else if (notify.type === "AnimNotify_AttackVoice") attackVoiceSound(attempt, attacker, notify);
     else if (notify.type === attackShotNotifyType) hitSounds(attempt);
   };
 
@@ -237,7 +250,13 @@ export function createSpawnedActorCombatSounds(options: SpawnedActorCombatSounds
       if (disposed) return;
       for (const [attackerId, pending] of [...pendingByAttacker]) {
         const attacker = options.actor(attackerId);
-        if (!attacker || (attacker.entity.animationSequence ?? 0) !== pending.animationSequence) { pendingByAttacker.delete(attackerId); continue; }
+        if (!attacker) {
+          pendingByAttacker.delete(attackerId);
+          remember({ attack: pending.attack, notify: "no notify", offsetSeconds: 0 },
+            { role: "attack", pawnId: attackerId, outcome: "listed", detail: `attack-attacker-absent:${attackerId}` });
+          continue;
+        }
+        if ((attacker.entity.animationSequence ?? 0) !== pending.animationSequence) { pendingByAttacker.delete(attackerId); continue; }
         if (pending.notifiesByClip === null) {
           const clipEvents = options.clipEvents(attackerId);
           if (clipEvents === null) continue;
