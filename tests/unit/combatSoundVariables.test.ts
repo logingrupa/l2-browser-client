@@ -31,7 +31,7 @@ describe("combat sound developer sheet variables", () => {
     expect(Object.fromEntries(rows.map(row => [row.name, row.status]))).toEqual({ "combat.attackItem": "native", "combat.attackVoice": "native",
       "combat.hitSound": "native", "combat.damage": "native", "combat.namedGaps": "unverified" });
     for (const name of ["combat.attackItem", "combat.hitSound", "combat.damage"]) {
-      expect(rows.find(row => row.name === name)!.source).toContain("npcgrp +0xd0 vol and +0xcc radius for an NPC pawn (column binding verified-ca3 :9-10)");
+      expect(rows.find(row => row.name === name)!.source).toContain("npcgrp +0xd0 vol and +0xcc radius (column binding verified-ca3 :9-10) for an NPC pawn");
     }
     expect(rows.find(row => row.name === "combat.attackItem")!.source).toContain("verified-ca3 :7-8): the weapon step first");
     expect(rows.find(row => row.name === "combat.attackItem")!.source).toContain("npc-attack-item-list-empty, npc-attack-item-name-none");

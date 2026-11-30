@@ -1,6 +1,6 @@
 import { attackVoiceGroupRuleSource } from "../audio/attackVoiceGroup";
 import { nativePlaySoundAttenuation } from "../audio/nativePlaySoundGain";
-import { npcAttackItemListEmptyReason, npcAttackItemNameNoneReason } from "../audio/spawnedActorCombatRoutes";
+import { npcAttackItemListEmptyReason, npcAttackItemNameNoneReason, npcgrpRowNumbersSource } from "../audio/spawnedActorCombatRoutes";
 import type { SpawnedActorCombatSoundRecord } from "../audio/spawnedActorCombatSounds";
 import type { VariableInfo } from "../ui/devSheet/types";
 import type { SpawnedActorSounds } from "./spawnedActorSoundWiring";
@@ -13,7 +13,7 @@ function recordText(record: SpawnedActorCombatSoundRecord | undefined): string {
 }
 
 const playSoundOutputSource = `the PlaySound vt+0x80 output gain of ${nativePlaySoundAttenuation.source}`;
-const npcRowNumbersSource = "npcgrp +0xd0 vol and +0xcc radius for an NPC pawn (column binding verified-ca3 :9-10)";
+const npcRowNumbersSource = `npcgrp ${npcgrpRowNumbersSource} for an NPC pawn`;
 
 export function describeCombatSounds(combatSounds: Pick<SpawnedActorSounds, "combatInspection">): VariableInfo[] {
   const inspection = () => combatSounds.combatInspection();

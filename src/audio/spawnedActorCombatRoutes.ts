@@ -33,7 +33,7 @@ const damageSoundGetter = "GetDamageSound 0x1061f9a0 (verified-ca1)";
 const defenseSoundGetter = "GetDefenseItemSound 0x1061f0a0 (verified-ca2)";
 const attackItemSoundGetter = "GetAttackItemSound 0x1061ec50 (verified-ca2 :13, verified-ca1 Corrected :29)";
 const npcAttackItemSoundGetter = "GetAttackItemSound 0x1061ec50 NPC step (verified-ca3 :7-8)";
-const npcgrpSoundColumnBindingSource = "column binding verified-ca3 :9-10";
+export const npcgrpRowNumbersSource = "+0xd0 vol and +0xcc radius (column binding verified-ca3 :9-10)";
 const noneSoundNamePattern = /^(?:none)?$/i;
 
 export const spawnedActorCombatNamedGaps: readonly CombatNamedGap[] = [
@@ -98,7 +98,7 @@ function npcPlaySoundSettings(bundle: NativeCombatAudioBundle, getter: string): 
   const numeric = actorSelectionOf(bundle)?.numeric;
   const volume = numeric?.soundVolume, radiusUnits = numeric?.soundRadius;
   if (volume === undefined || radiusUnits === undefined) return { reason: `npcgrp-sound-numbers-absent:${bundle.id}` };
-  return { volume, radiusUnits, source: `${getter} npcgrp list at +0xd0 vol and +0xcc radius in ${bundle.id} (${npcgrpSoundColumnBindingSource})` };
+  return { volume, radiusUnits, source: `${getter} npcgrp list at ${npcgrpRowNumbersSource} in ${bundle.id}` };
 }
 
 function pawnPlaySoundSettings(pawn: WorldEntity, bundle: NativeCombatAudioBundle, getter: string): CombatSettingsRead<CombatPlaySoundSettings> {
