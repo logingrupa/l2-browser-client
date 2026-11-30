@@ -35,6 +35,7 @@ export function fakeMixer() {
   const voices: FakeVoice[] = [];
   const mixer = {
     register: vi.fn(),
+    release: vi.fn(),
     prepare: vi.fn(() => Promise.resolve(true)),
     stopOwner: vi.fn((owner: string) => { for (const voice of voices) if (voice.owner === owner) voice.live = false; }),
     startVoice: vi.fn((key: string, options: WorldAudioVoiceOptions): WorldAudioVoice | null => {

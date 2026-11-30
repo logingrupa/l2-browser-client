@@ -36,7 +36,7 @@ const recordingMixerContextTimeSeconds = 10;
 
 function recordingMixer() {
   let accepting = true, serial = 0;
-  return { register: vi.fn<(key: string, bytes: Uint8Array) => void>(), stopOwner: vi.fn<(owner: string) => void>(),
+  return { register: vi.fn<(key: string, bytes: Uint8Array) => void>(), release: vi.fn<(key: string) => void>(), stopOwner: vi.fn<(owner: string) => void>(),
     contextTime: () => recordingMixerContextTimeSeconds,
     play: vi.fn((key: string, owner: string, offsetSeconds = 0): WorldAudioPlaybackReceipt | null => accepting ?
       { id: ++serial, key, owner, offsetSeconds, contextTime: recordingMixerContextTimeSeconds, durationSeconds: 4 } : null),
@@ -151,7 +151,9 @@ describe.skipIf(servedArchivePath(servedCharacterZeroPlayerProfile.catalogId) ==
   it("stops all owned voices on disposal and never accepts work afterward", async () => {
     const { preview, output } = await setup(), player = preview.bindActor("fighter", fighter);
     player.start(maleDeathClock(0)); player.advance(maleDeathClock(0), maleDeathClock(.05)); output.stopOwner.mockClear();
+    expect(output.release).not.toHaveBeenCalled();
     preview.dispose(); preview.dispose(); expect(output.stopOwner).toHaveBeenCalledTimes(1);
+    expect(output.release.mock.calls.map(call => call[0]).sort()).toEqual(output.register.mock.calls.map(call => call[0]).sort());
     player.start(maleDeathClock(0)); player.advance(maleDeathClock(0), maleDeathClock(.05));
     const late = preview.bindActor("late", fighter); late.start(maleDeathClock(0)); late.advance(maleDeathClock(0), maleDeathClock(.05));
     expect(output.play).toHaveBeenCalledTimes(1); expect(preview.inspection()).toMatchObject({ activeOwners: 0, disposed: true });

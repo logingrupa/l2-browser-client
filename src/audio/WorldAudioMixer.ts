@@ -1,41 +1,22 @@
-/** One world-owned output graph for exact, externally selected source cues.
- * This is a preview graph, not a native trigger, loop, random, surface, listener,
- * attenuation or spatial policy. Registration never fetches or unlocks audio.
- *
- * Buses (presentation): master ← {music, ambience, effects}. Bus nodes are
- * created on first use or first adjustment, so the default effects path keeps
- * the original source → master cue graph. Each bus has its own voice limit so
- * ambience/music never starve cues.
- *
- * Output stage (presentation choice — native rule unverified): master → −3 dB
- * headroom → DynamicsCompressorNode limiter (−6 dBFS, ratio 20, knee 0) →
- * analyser → destination, so overlapping combat cues cannot clip. Contexts
- * without createDynamicsCompressor keep master → analyser → destination. */
 export type WorldAudioBus = "music" | "ambience" | "effects";
 export const worldAudioBuses: readonly WorldAudioBus[] = ["music", "ambience", "effects"];
-/** Highest bus level (1000 %): the music level multiplies the native l2.ini MusicVolume 0.1. */
 export const WORLD_AUDIO_MAX_BUS_VOLUME = 10;
 
 export interface WorldAudioLimiterSettings {
   headroomDb: number; thresholdDb: number; kneeDb: number; ratio: number; attackSeconds: number; releaseSeconds: number;
 }
 
-/** Presentation choice — native rule unverified (no native limiter is known). */
 export const worldAudioLimiterDefaults: Readonly<WorldAudioLimiterSettings> = {
   headroomDb: -3, thresholdDb: -6, kneeDb: 0, ratio: 20, attackSeconds: .002, releaseSeconds: .15,
 };
 
 export interface WorldAudioMixerOptions {
   makeContext?: () => AudioContext;
-  /** Effects-bus voice limit (the original cue preview limit). */
   maxActiveSources?: number;
   maxCatchupOffsetSeconds?: number;
-  /** Default 16 = ALAudio.int [AmbientSound] AmbientSoundSlot (native). */
   maxAmbienceVoices?: number;
   maxMusicVoices?: number;
-  /** Parallel decodeAudioData calls; the rest queue (avoids a first-tap CPU/memory spike). */
   maxConcurrentDecodes?: number;
-  /** false disables the master limiter stage. */
   limiter?: boolean;
 }
 
@@ -54,15 +35,10 @@ export interface WorldAudioVoiceOptions {
   bus: WorldAudioBus;
   owner: string;
   loop?: boolean;
-  /** Linear voice gain in [0, 4]. */
   gain?: number;
-  /** Clamped to [0.25, 4]. */
   playbackRate?: number;
-  /** Start position inside the buffer; wrapped for loops. */
   offsetSeconds?: number;
-  /** Linear fade from 0 on a separate fade node; setGain never cancels it. */
   fadeInSeconds?: number;
-  /** Browser world metres. Enables a pan-only PannerNode (distance gain stays with the caller). */
   position?: WorldAudioVector;
   onEnded?: (reason: "natural" | "stopped") => void;
 }
@@ -81,18 +57,12 @@ export interface WorldAudioVoice {
   stop(fadeSeconds?: number): void;
 }
 
-/** An HTMLMediaElement routed through MediaElementAudioSourceNode into a bus
- * (streamed music; no full decodeAudioData). */
 export interface WorldAudioMediaVoice {
   readonly owner: string;
   readonly bus: WorldAudioBus;
-  /** Linear level in [0, 4] (e.g. native MusicVolume 0.1). */
   setGain(value: number, rampSeconds?: number): void;
-  /** Linear ramp of the fade node to 0 over `seconds`. */
   fadeOut(seconds: number): void;
-  /** Resets the fade node to full immediately (new track, no fade-in). */
   resetFade(): void;
-  /** Track label for inspection; null while idle. */
   setKey(key: string | null): void;
   disconnect(): void;
 }
@@ -107,7 +77,6 @@ export interface WorldAudioBusInspection extends BusLevel {
 
 export interface WorldAudioInspection {
   state: AudioContextState | "locked" | "unlocking" | "error" | "disposed";
-  /** True until the context runs (HUD "Tap anywhere for sound"). */
   locked: boolean;
   error: string | null;
   muted: boolean;
@@ -131,8 +100,16 @@ export interface WorldAudioInspection {
   gestureUnlock: { attached: boolean; attempts: number; lastEvent: string | null };
 }
 
+export class SoundKeyNotHeldError extends Error {
+  constructor(key: string) {
+    super(`Audio key ${key} has no registration left to release.`);
+    this.name = "SoundKeyNotHeldError";
+  }
+}
+
 interface RegisteredSound {
   bytes: Uint8Array;
+  references: number;
   buffer?: AudioBuffer;
   pending?: Promise<void>;
   error?: string;
@@ -160,7 +137,7 @@ const LIMITER_POLICY = "Presentation choice — native rule unverified: −3 dB 
 function setParam(param: AudioParam, value: number, context: AudioContext | undefined, ramp = .04): void {
   if (context && ramp > 0 && typeof param.setTargetAtTime === "function") {
     try { param.cancelScheduledValues?.(context.currentTime); param.setTargetAtTime(value, context.currentTime, ramp / 3); return; }
-    catch { /* Fall back to an immediate value. */ }
+    catch {}
   }
   param.value = value;
 }
@@ -250,56 +227,46 @@ export class WorldAudioMixer {
       if (bytes.length !== existing.bytes.length || bytes.some((value, index) => value !== existing.bytes[index])) {
         throw new Error(`Audio key already identifies different bytes: ${key}`);
       }
+      existing.references += 1;
       return;
     }
-    const sound: RegisteredSound = { bytes: new Uint8Array(bytes) };
+    const sound: RegisteredSound = { bytes: new Uint8Array(bytes), references: 1 };
     this.sounds.set(key, sound);
-    // Late source registration may decode into an already user-opened context;
-    // it never creates or resumes a context and never starts playback itself.
     if (this.context && this.context.state !== "closed") void this.decode(sound, this.context);
   }
 
-  /** Release a registered sound and its decoded buffer when no voice uses it. */
-  unregister(key: string): boolean {
-    if ([...this.voices.values()].some(voice => voice.key === key)) return false;
+  release(key: string): void {
+    if (this.disposed) return;
     const sound = this.sounds.get(key);
-    if (sound) sound.released = true;
-    return this.sounds.delete(key);
+    if (!sound || sound.references === 0) throw new SoundKeyNotHeldError(key);
+    sound.references -= 1;
+    this.freeSoundWhenUnheld(key);
   }
 
-  isRegistered(key: string): boolean { return this.sounds.has(key); }
+  isRegistered(key: string): boolean { return (this.sounds.get(key)?.references ?? 0) > 0; }
   isDecoded(key: string): boolean { return Boolean(this.sounds.get(key)?.buffer); }
   decodeError(key: string): string | null { return this.sounds.get(key)?.error ?? null; }
 
-  /** Resolves true once decoded, false after a decode failure or while locked.
-   * A prepare request jumps the decode queue. */
   prepare(key: string): Promise<boolean> {
-    const sound = this.sounds.get(key);
+    const sound = this.heldSound(key);
     if (!sound || this.disposed) return Promise.resolve(false);
     if (sound.buffer) return Promise.resolve(true);
     if (!this.context || this.context.state === "closed") return Promise.resolve(false);
     return this.decode(sound, this.context, true).then(() => Boolean(sound.buffer));
   }
 
-  /** True until the AudioContext is running (locked, suspended, interrupted). */
   get locked(): boolean { return !this.disposed && this.context?.state !== "running"; }
 
-  /** Notified whenever `locked` changes; returns an unsubscribe function. */
   onLockChange(listener: (locked: boolean) => void): () => void {
     this.lockListeners.add(listener);
     return () => { this.lockListeners.delete(listener); };
   }
 
-  /** Runs synchronously inside unlock(), i.e. inside the trusted gesture
-   * (iOS: create/play media elements there). Returns an unsubscribe function. */
   addUnlockHook(hook: (context: AudioContext) => void): () => void {
     this.unlockHooks.add(hook);
     return () => { this.unlockHooks.delete(hook); };
   }
 
-  /** Call directly from a trusted user action, before the caller awaits work.
-   * Creation AND resume are synchronous in this method. Failures are inspectable
-   * and retryable; failed decodes are not permanently cached as successes. */
   unlock(): Promise<void> {
     if (this.disposed) return Promise.resolve();
     let context: AudioContext;
@@ -314,26 +281,20 @@ export class WorldAudioMixer {
       return Promise.resolve();
     }
     try {
-      // iOS: route Web Audio through the playback session so the ringer switch
-      // does not silence it. Presentation choice; absent elsewhere.
       const session = (globalThis.navigator as { audioSession?: { type?: string } } | undefined)?.audioSession;
       if (session && session.type !== "playback") session.type = "playback";
-    } catch { /* Unsupported audio-session API. */ }
+    } catch {}
     for (const hook of [...this.unlockHooks]) {
       try { hook(context); } catch (reason) { this.error ??= message(reason); }
     }
     this.unlocking++;
     const decodes = [...this.sounds.values()].map(sound => this.decode(sound, context));
-    // Lock state follows the resume, not the (queued) decodes.
     void resume.then(() => this.emitLock(), () => this.emitLock());
     return Promise.all([resume, ...decodes]).then(() => { this.applyListener(); }, reason => {
       if (!this.disposed) this.error = message(reason);
     }).finally(() => { this.unlocking--; this.emitLock(); });
   }
 
-  /** The first trusted pointerdown/touchend/click/keydown anywhere unlocks audio
-   * (resume inside the gesture; iOS requires touchend/click). Listeners stay
-   * attached so a later gesture can resume an interrupted/suspended context. */
   attachGestureUnlock(target: Pick<EventTarget, "addEventListener" | "removeEventListener"> = globalThis as unknown as EventTarget): () => void {
     if (this.disposed) return () => undefined;
     this.detachGesture?.();
@@ -350,7 +311,6 @@ export class WorldAudioMixer {
     return detach;
   }
 
-  /** Removes the gesture listeners (e.g. measurement runs that must stay silent). */
   detachGestureUnlock(): void { this.detachGesture?.(); }
 
   contextState(): AudioContextState | "locked" | "disposed" {
@@ -373,7 +333,6 @@ export class WorldAudioMixer {
     this.updateGain();
   }
 
-  /** Bus level in [0, 10] (0–1000 %). */
   setBusVolume(bus: WorldAudioBus, value: number): void {
     if (!worldAudioBuses.includes(bus)) throw new TypeError("Unknown audio bus.");
     if (!Number.isFinite(value) || value < 0 || value > WORLD_AUDIO_MAX_BUS_VOLUME) throw new RangeError("Bus volume must be in [0, 10].");
@@ -397,15 +356,12 @@ export class WorldAudioMixer {
     if (this.disposed) return;
     const changed = this.paused !== value;
     this.paused = value;
-    // Cues stop; long-lived music/ambience voices are silenced and continue.
     if (value) this.stopAll("effects");
     if (changed) { this.updateBus("music"); this.updateBus("ambience"); }
-    // Resume does not replay missed cues or restart stopped sources.
   }
 
   get isPaused(): boolean { return this.paused; }
 
-  /** Listener in browser world metres (forward/up optional). */
   setListener(position: WorldAudioVector, forward?: WorldAudioVector, up: WorldAudioVector = [0, 1, 0]): void {
     if (!finiteVector(position) || (forward !== undefined && !finiteVector(forward)) || !finiteVector(up)) {
       throw new TypeError("Audio listener vectors must be finite.");
@@ -424,7 +380,7 @@ export class WorldAudioMixer {
     if (this.muted) return this.drop("muted");
     const context = this.context, master = this.master;
     if (!context || !master || context.state !== "running") return this.drop("context-not-running");
-    const sound = this.sounds.get(key);
+    const sound = this.heldSound(key);
     if (!sound) return this.drop("unregistered");
     const buffer = sound.buffer;
     if (!buffer) return this.drop(sound.error ? "decode-failed" : "not-decoded");
@@ -440,21 +396,19 @@ export class WorldAudioMixer {
       const contextTime = context.currentTime;
       const voice: Voice = { owner, key, bus: "effects", loop: false, source, startedAt: contextTime, stopping: false };
       this.voices.set(id, voice);
-      source.onended = () => this.release(id, voice, false);
+      source.onended = () => this.endVoice(id, voice, false);
       source.start(contextTime, offsetSeconds);
       this.played++;
       return { id, key, owner, contextTime, offsetSeconds, durationSeconds: buffer.duration };
     } catch (reason) {
       this.error = message(reason);
       const voice = this.voices.get(id);
-      if (voice) this.release(id, voice, true);
-      else if (source) { try { source.disconnect(); } catch { /* Already disconnected. */ } }
+      if (voice) this.endVoice(id, voice, true);
+      else if (source) { try { source.disconnect(); } catch {} }
       return this.drop("start-failed");
     }
   }
 
-  /** Long-lived or spatial voice on a named bus (ambient loops/one-shots).
-   * Graph: source → fade gain → level gain → [pan-only panner] → bus. */
   startVoice(key: string, options: WorldAudioVoiceOptions): WorldAudioVoice | null {
     if (this.disposed) return this.drop("disposed");
     const { bus, owner } = options;
@@ -465,7 +419,7 @@ export class WorldAudioMixer {
     if (this.paused) return this.drop("paused");
     const context = this.context;
     if (!context || !this.master || context.state !== "running") return this.drop("context-not-running");
-    const sound = this.sounds.get(key);
+    const sound = this.heldSound(key);
     if (!sound) return this.drop("unregistered");
     const buffer = sound.buffer;
     if (!buffer) return this.drop(sound.error ? "decode-failed" : "not-decoded");
@@ -497,7 +451,7 @@ export class WorldAudioMixer {
       } else levelGain.connect(destination);
       const voice: Voice = { owner, key, bus, loop, source, fade: fadeGain, gain: levelGain, panner, startedAt: now, stopping: false, onEnded: options.onEnded };
       this.voices.set(id, voice);
-      source.onended = () => this.release(id, voice, false);
+      source.onended = () => this.endVoice(id, voice, false);
       source.start(now, offset);
       this.played++;
       if (bus === "music") this.nowPlaying = { key, owner, startedAt: now, id };
@@ -507,7 +461,6 @@ export class WorldAudioMixer {
         active: () => this.voices.get(id) === voice,
         setGain(value: number, rampSeconds = .05) {
           if (mixer.voices.get(id) !== voice || voice.stopping || !Number.isFinite(value) || value < 0 || value > 4) return;
-          // Level node only: an in-progress fade-in on the fade node is untouched.
           setParam(voice.gain!.gain, value, mixer.context, rampSeconds);
         },
         setPosition(position: WorldAudioVector) {
@@ -518,15 +471,12 @@ export class WorldAudioMixer {
     } catch (reason) {
       this.error = message(reason);
       const voice = this.voices.get(id);
-      if (voice) this.release(id, voice, true);
-      else for (const node of [source, fadeGain, levelGain, panner]) { try { node?.disconnect(); } catch { /* Partial graph. */ } }
+      if (voice) this.endVoice(id, voice, true);
+      else for (const node of [source, fadeGain, levelGain, panner]) { try { node?.disconnect(); } catch {} }
       return this.drop("start-failed");
     }
   }
 
-  /** Routes a media element through the graph (MediaElementAudioSourceNode →
-   * fade gain → level gain → bus). One source node per element, ever; call
-   * after the context exists (e.g. from an unlock hook). */
   connectMedia(element: HTMLMediaElement, options: { bus: WorldAudioBus; owner: string; gain?: number }): WorldAudioMediaVoice | null {
     if (this.disposed) return this.drop("disposed");
     const context = this.context, gain = options.gain ?? 1;
@@ -540,7 +490,7 @@ export class WorldAudioMixer {
       source.connect(fade); fade.connect(level); level.connect(this.ensureBus(options.bus).gain);
     } catch (reason) {
       this.error = message(reason);
-      for (const node of [source, fade, level]) { try { node?.disconnect(); } catch { /* Partial graph. */ } }
+      for (const node of [source, fade, level]) { try { node?.disconnect(); } catch {} }
       return this.drop("start-failed");
     }
     const entry: MediaVoice = { owner: options.owner, bus: options.bus, key: null, source, fade, gain: level, startedAt: context.currentTime };
@@ -567,17 +517,15 @@ export class WorldAudioMixer {
       },
       disconnect() {
         if (!mixer.media.delete(entry)) return;
-        for (const node of [entry.source, entry.fade, entry.gain]) { try { node.disconnect(); } catch { /* Already disconnected. */ } }
+        for (const node of [entry.source, entry.fade, entry.gain]) { try { node.disconnect(); } catch {} }
       },
     };
   }
 
   stopOwner(owner: string): void {
-    for (const [id, voice] of this.voices) if (voice.owner === owner) this.release(id, voice, true);
+    for (const [id, voice] of this.voices) if (voice.owner === owner) this.endVoice(id, voice, true);
   }
 
-  /** Optional recording branch from the same post-mute/volume graph. Calling
-   * this before unlock does not create a context or request any device access. */
   captureStream(): MediaStream | null {
     if (this.disposed || !this.context || !this.master || this.context.state === "closed") return null;
     if (this.capture) return this.capture.stream;
@@ -594,7 +542,6 @@ export class WorldAudioMixer {
     }
   }
 
-  /** `levels: false` skips analyser reads (cheap UI refresh). */
   inspection(options: { levels?: boolean } = {}): WorldAudioInspection {
     const levels = options.levels !== false;
     const sounds = [...this.sounds.entries()];
@@ -638,19 +585,19 @@ export class WorldAudioMixer {
     this.stopAll();
     for (const entry of [...this.media]) {
       this.media.delete(entry);
-      for (const node of [entry.source, entry.fade, entry.gain]) { try { node.disconnect(); } catch { /* Best-effort cleanup. */ } }
+      for (const node of [entry.source, entry.fade, entry.gain]) { try { node.disconnect(); } catch {} }
     }
     this.sounds.clear();
     this.decodeQueue.length = 0;
     this.unlockHooks.clear();
     this.releaseCapture();
     for (const bus of this.buses.values()) {
-      try { bus.gain.disconnect(); } catch { /* Best-effort cleanup after closure. */ }
-      try { bus.analyser?.disconnect(); } catch { /* Best-effort cleanup after closure. */ }
+      try { bus.gain.disconnect(); } catch {}
+      try { bus.analyser?.disconnect(); } catch {}
     }
     this.buses.clear();
     for (const node of [this.master, this.headroom, this.limiter, this.analyser]) {
-      try { node?.disconnect(); } catch { /* Best-effort cleanup after closure. */ }
+      try { node?.disconnect(); } catch {}
     }
     if (this.context) this.closeOnce(this.context);
     this.master = undefined;
@@ -677,8 +624,8 @@ export class WorldAudioMixer {
           limiter.attack.value = settings.attackSeconds; limiter.release.value = settings.releaseSeconds;
           gain.connect(headroom); headroom.connect(limiter);
         } catch {
-          for (const node of [headroom, limiter]) { try { node?.disconnect(); } catch { /* Partial limiter. */ } }
-          try { gain.disconnect(); } catch { /* Partial limiter. */ }
+          for (const node of [headroom, limiter]) { try { node?.disconnect(); } catch {} }
+          try { gain.disconnect(); } catch {}
           headroom = undefined; limiter = undefined;
         }
       }
@@ -694,12 +641,11 @@ export class WorldAudioMixer {
       this.headroom = headroom;
       this.limiter = limiter;
       this.analyser = analyser;
-      try { context.addEventListener?.("statechange", () => this.emitLock()); } catch { /* Optional event. */ }
-      // Buses adjusted before unlock are realised now; untouched effects stays direct.
+      try { context.addEventListener?.("statechange", () => this.emitLock()); } catch {}
       for (const bus of worldAudioBuses) if (this.busSettings[bus].volume !== 1 || this.busSettings[bus].muted) this.ensureBus(bus);
       return context;
     } catch (reason) {
-      for (const node of [gain, headroom, limiter, analyser]) { try { node?.disconnect(); } catch { /* Partially connected graph. */ } }
+      for (const node of [gain, headroom, limiter, analyser]) { try { node?.disconnect(); } catch {} }
       this.buses.clear();
       this.closeOnce(context);
       throw reason;
@@ -712,7 +658,7 @@ export class WorldAudioMixer {
     const locked = this.locked;
     if (locked === this.lastLocked) return;
     this.lastLocked = locked;
-    for (const listener of [...this.lockListeners]) { try { listener(locked); } catch { /* Listener failures stay local. */ } }
+    for (const listener of [...this.lockListeners]) { try { listener(locked); } catch {} }
   }
 
   private ensureBus(name: WorldAudioBus): Bus {
@@ -758,10 +704,9 @@ export class WorldAudioMixer {
         listener.forwardX.value = forward[0]; listener.forwardY.value = forward[1]; listener.forwardZ.value = forward[2];
         listener.upX.value = up[0]; listener.upY.value = up[1]; listener.upZ.value = up[2];
       } else listener.setOrientation?.(forward[0], forward[1], forward[2], up[0], up[1], up[2]);
-    } catch { /* Listener positioning is best-effort presentation. */ }
+    } catch {}
   }
 
-  /** Concurrency-limited decode slot; `priority` requests run before queued ones. */
   private acquireDecodeSlot(priority: boolean): Promise<void> {
     if (this.activeDecodes < this.maxConcurrentDecodes) { this.activeDecodes++; return Promise.resolve(); }
     return new Promise<void>(resolve => {
@@ -780,8 +725,6 @@ export class WorldAudioMixer {
     if (this.disposed || sound.buffer) return Promise.resolve();
     if (sound.pending) return sound.pending;
     delete sound.error;
-    // decodeAudioData may detach its argument; retain an independent copy for
-    // immutable identity comparisons and later retry after decode failure.
     let holding = false;
     const pending = this.acquireDecodeSlot(priority).then(() => {
       holding = true;
@@ -815,45 +758,59 @@ export class WorldAudioMixer {
     if (this.voices.get(id) !== voice || voice.stopping) return;
     const context = this.context, fade = voice.fade ?? voice.gain;
     if (!context || !fade || !(fadeSeconds > 0) || typeof fade.gain.linearRampToValueAtTime !== "function") {
-      this.release(id, voice, true);
+      this.endVoice(id, voice, true);
       return;
     }
     voice.stopping = true;
     try {
       rampFade(fade.gain, context, fade.gain.value, 0, fadeSeconds);
       voice.source.stop(context.currentTime + fadeSeconds);
-    } catch { this.release(id, voice, true); }
+    } catch { this.endVoice(id, voice, true); }
   }
 
-  private release(id: number, voice: Voice, stop: boolean): void {
+  private heldSound(key: string): RegisteredSound | undefined {
+    const sound = this.sounds.get(key);
+    return sound && sound.references > 0 ? sound : undefined;
+  }
+
+  private freeSoundWhenUnheld(key: string): void {
+    const sound = this.sounds.get(key);
+    if (!sound || sound.references > 0) return;
+    for (const voice of this.voices.values()) if (voice.key === key) return;
+    sound.released = true;
+    this.sounds.delete(key);
+  }
+
+  private endVoice(id: number, voice: Voice, stop: boolean): void {
     if (this.voices.get(id) !== voice) return;
     this.voices.delete(id);
+    this.freeSoundWhenUnheld(voice.key);
     voice.source.onended = null;
-    if (stop) { try { voice.source.stop(); } catch { /* May already have ended. */ } }
+    if (stop) { try { voice.source.stop(); } catch {} }
     for (const node of [voice.source, voice.fade, voice.gain, voice.panner]) {
-      try { node?.disconnect(); } catch { /* Safe against native ended/close races. */ }
+      try { node?.disconnect(); } catch {}
     }
     if (voice.onEnded) {
-      try { voice.onEnded(stop || voice.stopping ? "stopped" : "natural"); } catch { /* Listener failures stay local. */ }
+      try { voice.onEnded(stop || voice.stopping ? "stopped" : "natural"); } catch {}
     }
   }
 
   private stopAll(bus?: WorldAudioBus): void {
-    for (const [id, voice] of this.voices) if (!bus || voice.bus === bus) this.release(id, voice, true);
+    for (const [id, voice] of this.voices) if (!bus || voice.bus === bus) this.endVoice(id, voice, true);
   }
 
   private releaseCapture(): void {
     if (!this.capture) return;
-    try { this.outputNode()?.disconnect(this.capture); } catch { /* Graph may already be disconnected. */ }
-    for (const track of this.capture.stream.getTracks()) { try { track.stop(); } catch { /* Track may have ended. */ } }
-    try { this.capture.disconnect(); } catch { /* Graph may already be disconnected. */ }
+    try { this.outputNode()?.disconnect(this.capture); } catch {}
+    for (const track of this.capture.stream.getTracks()) { try { track.stop(); } catch {} }
+    try { this.capture.disconnect(); } catch {}
     this.capture = undefined;
   }
 
   private closeOnce(context: AudioContext): void {
     if (this.closed.has(context)) return;
     this.closed.add(context);
-    try { if (context.state !== "closed") void context.close().catch(() => {}); } catch { /* Already closed. */ }
+    try { if (context.state !== "closed") void context.close().catch(() => {}); } catch {}
   }
 
   private measure(analyser: AnalyserNode): { rms: number; peak: number } | null {
@@ -875,7 +832,6 @@ export class WorldAudioMixer {
   private measureOutput(): WorldAudioInspection["output"] {
     if (!this.disposed && this.context && this.analyser) {
       const level = this.measure(this.analyser);
-      // No synthesized amplitude when the analyser is unavailable.
       if (level) return { available: true, ...level, sampledAtContextTime: this.context.currentTime };
     }
     return { available: false, rms: null, peak: null, sampledAtContextTime: null };

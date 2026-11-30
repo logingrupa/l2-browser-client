@@ -40,7 +40,7 @@ export interface SpawnedActorSoundCueOptions {
   readonly entityId: string;
   readonly clipEvents: readonly ActorClipEvent[];
   readonly bundle: NativeCombatAudioBundle;
-  readonly mixer: Pick<WorldAudioMixer, "register" | "play" | "stopOwner">;
+  readonly mixer: Pick<WorldAudioMixer, "register" | "release" | "play" | "stopOwner">;
   readonly pawnSounds: NativePawnSoundLedger;
   readonly clipClock: () => NativeActorClock | null;
 }
@@ -86,13 +86,14 @@ export function bindSpawnedActorSoundCues(options: SpawnedActorSoundCueOptions):
   const coverage = soundCoverage(bundle, options.clipEvents);
   const owner = `spawned-actor-sounds:${++nextBindingNumber}:${entityId}`;
   const bytesByKey = new Map(bundle.sounds.map(sound => [sound.key, sound.bytes]));
-  const cuesByClip = new Map<string, SpawnedActorBoundNotify[]>();
+  const cuesByClip = new Map<string, SpawnedActorBoundNotify[]>(), boundBytesByKey = new Map<string, Uint8Array>();
   for (const cue of coverage.bound) {
     const bytes = bytesByKey.get(cue.key);
     if (!bytes) throw new Error(`Bundle ${bundle.id} has no loaded bytes for ${cue.object}.`);
-    mixer.register(cue.key, bytes);
+    boundBytesByKey.set(cue.key, bytes);
     cuesByClip.set(cue.clip, [...cuesByClip.get(cue.clip) ?? [], cue]);
   }
+  for (const [key, bytes] of boundBytesByKey) mixer.register(key, bytes);
   const cursor = createClipCueCursor(clip => cuesByClip.get(clip) ?? []);
   let released = false;
   const play = (cue: SpawnedActorBoundNotify, offsetSeconds: number) => {
@@ -111,6 +112,7 @@ export function bindSpawnedActorSoundCues(options: SpawnedActorSoundCueOptions):
       cursor.reset();
       mixer.stopOwner(owner);
       pawnSounds.release(owner);
+      for (const key of boundBytesByKey.keys()) mixer.release(key);
     },
   };
 }

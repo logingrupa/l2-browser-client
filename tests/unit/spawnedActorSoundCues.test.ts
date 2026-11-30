@@ -29,11 +29,13 @@ function clockAt(clip: string | null, elapsedSeconds: number, patch: Partial<Nat
 }
 
 function fakeMixer() {
-  const registered = new Map<string, Uint8Array>(), played: WorldAudioPlaybackReceipt[] = [], stoppedOwners: string[] = [];
+  const registered = new Map<string, Uint8Array>(), registrations: string[] = [], releases: string[] = [];
+  const played: WorldAudioPlaybackReceipt[] = [], stoppedOwners: string[] = [];
   let nextId = 0;
   return {
-    registered, played, stoppedOwners,
-    register(key: string, bytes: Uint8Array) { registered.set(key, bytes); },
+    registered, registrations, releases, played, stoppedOwners,
+    register(key: string, bytes: Uint8Array) { registered.set(key, bytes); registrations.push(key); },
+    release(key: string) { releases.push(key); },
     play(key: string, owner: string, offsetSeconds = 0): WorldAudioPlaybackReceipt {
       const receipt = { id: ++nextId, key, owner, contextTime: 0, offsetSeconds, durationSeconds: 1 };
       played.push(receipt);
@@ -148,6 +150,16 @@ describe("spawned actor sound cues", () => {
     binding.dispose();
     expect(mixer.played).toHaveLength(1);
     expect(mixer.stoppedOwners).toHaveLength(1);
+  });
+
+  it("registers each bound sound key once and releases it once when disposed", () => {
+    const { binding, mixer } = drivenBinding(syntheticBundle("actor-sounds:npc:20001", [cueOne, cueTwo]),
+      [soundEvent("atk01", cueOne.object, .2), soundEvent("atk02", cueOne.object, .4), soundEvent("atk01", cueTwo.object, .6)]);
+    expect(mixer.registrations).toEqual([cueOne.key, cueTwo.key]);
+    expect(mixer.releases).toEqual([]);
+    binding.dispose();
+    binding.dispose();
+    expect(mixer.releases).toEqual([cueOne.key, cueTwo.key]);
   });
 
   it("refuses to bind a bundle that is not an actor-sounds bundle", () => {

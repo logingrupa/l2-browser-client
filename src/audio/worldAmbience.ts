@@ -210,7 +210,8 @@ export function createWorldAmbience(ambience: NativeAmbience, mixer: WorldAudioM
     for (const id of [...periods.keys()]) if (!visible.has(id)) periods.delete(id);
     for (const key of [...loaded]) {
       if (time - (lastNeeded.get(key) ?? -Infinity) < releaseAfter) continue;
-      if (mixer.unregister(mixerKey(key))) { loaded.delete(key); lastNeeded.delete(key); released++; }
+      mixer.release(mixerKey(key));
+      loaded.delete(key); lastNeeded.delete(key); released++;
     }
   };
 
@@ -243,7 +244,7 @@ export function createWorldAmbience(ambience: NativeAmbience, mixer: WorldAudioM
       for (const id of [...loops.keys()]) stopLoop(id, 0);
       for (const voice of oneShots.values()) voice.stop(0);
       oneShots.clear();
-      for (const key of loaded) mixer.unregister(mixerKey(key));
+      for (const key of loaded) mixer.release(mixerKey(key));
       loaded.clear();
     },
   };
