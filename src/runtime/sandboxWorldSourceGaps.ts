@@ -31,7 +31,7 @@ export const footstepSourceGaps: readonly SandboxWorldSourceGap[] = [footstepNot
 
 export function sandboxWorldSourceGaps(
   loadedSectionListsNoFlamePlacements: boolean,
-  tileFlamePlanGap: string | null = null,
+  tileFlamePlanGap: string | null,
 ): readonly SandboxWorldSourceGap[] {
   return [
     ...footstepSourceGaps,

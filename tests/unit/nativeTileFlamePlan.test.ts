@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import * as nativeMaterialGraph from "../../src/scene/world/nativeMaterialGraph";
 import {
   nativeFlameModelId, nativeFlameSlotRoots, nativeFlameSourceMesh, nativeFlameTexturePrefix,
-} from "../../src/scene/world/nativeMaterialGraph";
+} from "../../src/scene/world/nativeFlameGraphContract";
 import {
   nativeFlameBillboardTagMissingReason, prepareNativeTileFlamePlan, tileFlameDeclarations,
 } from "../../src/scene/world/nativeTileFlamePlan";
@@ -92,6 +92,25 @@ describe("native tile flame plan trust boundaries", () => {
     stubResponses(wrongPngHeader.responses);
     await expect(prepareNativeTileFlamePlan(wrongPngHeader.tileManifest, wrongPngHeader.flameModelArchive, new AbortController().signal))
       .rejects.toThrow("PNG dimensions/header differ");
+
+    const httpFailedStore = await servedFlameTileStore();
+    const listingPath = httpFailedStore.tileManifest.resources.find(resource => resource.kind === "static-mesh-materials")!.manifest;
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (url === listingPath) return new Response("server error", { status: 500 });
+      const body = httpFailedStore.responses.get(url);
+      return new Response(body?.slice().buffer ?? "missing", { status: body ? 200 : 404 });
+    }));
+    await expect(prepareNativeTileFlamePlan(httpFailedStore.tileManifest, httpFailedStore.flameModelArchive, new AbortController().signal))
+      .rejects.toThrow(/HTTP 500/);
+
+    const hashFailedStore = await servedFlameTileStore();
+    const corruptedListing = new Uint8Array(hashFailedStore.responses.get(listingPath)!.slice());
+    corruptedListing[0] = corruptedListing[0]! ^ 1;
+    const corruptedResponses = new Map(hashFailedStore.responses);
+    corruptedResponses.set(listingPath, corruptedListing);
+    stubResponses(corruptedResponses);
+    await expect(prepareNativeTileFlamePlan(hashFailedStore.tileManifest, hashFailedStore.flameModelArchive, new AbortController().signal))
+      .rejects.toThrow(/hash|SHA-256|length/i);
   });
 
   it("returns named gaps for missing static-mesh-materials, missing provenance, and missing/duplicate/false bUseBillBoard", async () => {
@@ -118,12 +137,12 @@ describe("native tile flame plan trust boundaries", () => {
   it.each([
     ["program-gap-reasons", (slot0: Record<string, unknown>) => { slot0.gapReasons = ["unsupported-node"]; }, "gap reasons"],
     ["program-root-mismatch", (slot0: Record<string, unknown>) => { slot0.root = `${nativeFlameTexturePrefix}de_fire_0000`; }, "does not match"],
-    ["wrong-output-blending", (slot0: Record<string, unknown>) => { setField(findNode(slot0, nativeFlameSlotRoots[0]), "OutputBlending", { ordinal: 1, name: "OB_Masked" }); }, "OutputBlending"],
-    ["active-inactive-flag", (slot0: Record<string, unknown>) => { setField(findNode(slot0, nativeFlameSlotRoots[0]), "ZWrite", true); }, "ZWrite is active"],
-    ["active-inactive-ref", (slot0: Record<string, unknown>) => { setField(findNode(slot0, nativeFlameSlotRoots[0]), "Opacity", { node: `${nativeFlameTexturePrefix}de_fire_0000` }); }, "Opacity is active"],
+    ["wrong-output-blending", (slot0: Record<string, unknown>) => { setField(findNode(slot0, nativeFlameSlotRoots[0]), "OutputBlending", { ordinal: 1, name: "OB_Masked" }); }, "unsupported shader blending operation"],
+    ["active-inactive-flag", (slot0: Record<string, unknown>) => { setField(findNode(slot0, nativeFlameSlotRoots[0]), "ZWrite", true); }, "unsupported active ZWrite"],
+    ["active-inactive-ref", (slot0: Record<string, unknown>) => { setField(findNode(slot0, nativeFlameSlotRoots[0]), "Opacity", { node: `${nativeFlameTexturePrefix}de_fire_0000` }); }, "unsupported Opacity dependency"],
     ["external-ref", (slot0: Record<string, unknown>) => { setField(findNode(slot0, nativeFlameSlotRoots[0]), "Diffuse", { externalObject: "Other.External" }); }, "unresolved external reference"],
-    ["cyclic-anim-next", (slot0: Record<string, unknown>) => { setField(findNode(slot0, `${nativeFlameTexturePrefix}de_fire_0001`), "AnimNext", { node: `${nativeFlameTexturePrefix}de_fire_0000` }); }, "AnimNext chain differs"],
-    ["total-frame-num-mismatch", (slot0: Record<string, unknown>) => { setField(findNode(slot0, `${nativeFlameTexturePrefix}de_fire_0000`), "TotalFrameNum", 15); }, "differs from TotalFrameNum"],
+    ["cyclic-anim-next", (slot0: Record<string, unknown>) => { setField(findNode(slot0, `${nativeFlameTexturePrefix}de_fire_0001`), "AnimNext", { node: `${nativeFlameTexturePrefix}de_fire_0000` }); }, "AnimNext chain is cyclic or differs"],
+    ["total-frame-num-mismatch", (slot0: Record<string, unknown>) => { setField(findNode(slot0, `${nativeFlameTexturePrefix}de_fire_0000`), "TotalFrameNum", 15); }, "AnimNext count differs from TotalFrameNum"],
   ] as const)("returns a named gap for slot 0 refusal %s", async (_name, mutateSlotZeroProgram, expectedPattern) => {
     const store = await servedFlameTileStore({ mutateSlotZeroProgram });
     stubResponses(store.responses);
@@ -132,10 +151,10 @@ describe("native tile flame plan trust boundaries", () => {
   });
 
   it.each([
-    ["wrong-combiner-dependency", (slot1: Record<string, unknown>) => { setField(findNode(slot1, `${nativeFlameTexturePrefix}de_fire_glow_s`), "Mask", { node: `${nativeFlameTexturePrefix}de_fire_glow` }); }, "dependencies differ"],
+    ["wrong-combiner-dependency", (slot1: Record<string, unknown>) => { setField(findNode(slot1, `${nativeFlameTexturePrefix}de_fire_glow_s`), "Mask", { node: `${nativeFlameTexturePrefix}de_fire_glow` }); }, "unsupported combiner dependencies"],
     ["wrong-fade-class", (slot1: Record<string, unknown>) => { findNode(slot1, `${nativeFlameTexturePrefix}FadeColor0`).class = "Engine.ConstantColor"; }, "not a reviewed Engine.FadeColor"],
-    ["wrong-fade-fallback", (slot1: Record<string, unknown>) => { setField(findNode(slot1, `${nativeFlameTexturePrefix}FadeColor0`), "FallbackMaterial", null); }, "FallbackMaterial differs"],
-    ["animated-glow", (slot1: Record<string, unknown>) => { setField(findNode(slot1, `${nativeFlameTexturePrefix}de_fire_glow`), "AnimNext", { node: `${nativeFlameTexturePrefix}de_fire_glow` }); }, "Glow texture must not animate"],
+    ["wrong-fade-fallback", (slot1: Record<string, unknown>) => { setField(findNode(slot1, `${nativeFlameTexturePrefix}FadeColor0`), "FallbackMaterial", null); }, "unsupported FadeColor dependencies"],
+    ["animated-glow", (slot1: Record<string, unknown>) => { setField(findNode(slot1, `${nativeFlameTexturePrefix}de_fire_glow`), "AnimNext", { node: `${nativeFlameTexturePrefix}de_fire_glow` }); }, "unsupported animated glow dependency"],
   ] as const)("returns a named gap for slot 1 refusal %s", async (_name, mutateSlotOneProgram, expectedPattern) => {
     const store = await servedFlameTileStore({ mutateSlotOneProgram });
     stubResponses(store.responses);

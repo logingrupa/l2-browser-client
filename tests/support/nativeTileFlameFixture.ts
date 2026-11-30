@@ -9,21 +9,18 @@ import { crc32, sha256 } from "../../src/assets/package/readAssetPackage";
 import { nativeFlameSineTableFloat32 } from "../../src/scene/world/nativeFlameBillboards";
 import {
   nativeFlameExpectedDefaultMaterial, nativeFlameModelId, nativeFlameSlotRoots, nativeFlameSourceMesh, nativeFlameTexturePrefix,
-} from "../../src/scene/world/nativeMaterialGraph";
+} from "../../src/scene/world/nativeFlameGraphContract";
 import type { NativeModelInstance } from "../../src/scene/world/nativeModelPlacements";
 import type { NativeTileChunkPlacement } from "../../src/scene/world/nativeTileChunkManifest";
 import { parseNativeTileManifest, type NativeTileManifest } from "../../src/scene/world/nativeTileManifest";
 import { fixtureGlb, storedPackage } from "../fixtures/assetPackageFixture";
 
-export function minimalRgbaPng(pixel: readonly [number, number, number, number], width = 1, height = 1): Uint8Array<ArrayBuffer> {
+function minimalRgbaPng(pixel: readonly [number, number, number, number], width = 1): Uint8Array<ArrayBuffer> {
   const header = new Uint8Array(13), headerView = new DataView(header.buffer);
-  headerView.setUint32(0, width); headerView.setUint32(4, height); header[8] = 8; header[9] = 6;
-  const scanlines = new Uint8Array(height * (1 + width * 4));
-  for (let row = 0; row < height; row += 1) {
-    const rowStart = row * (1 + width * 4);
-    scanlines[rowStart] = 0;
-    for (let col = 0; col < width; col += 1) scanlines.set(pixel, rowStart + 1 + col * 4);
-  }
+  headerView.setUint32(0, width); headerView.setUint32(4, 1); header[8] = 8; header[9] = 6;
+  const scanlines = new Uint8Array(1 + width * 4);
+  scanlines[0] = 0;
+  for (let col = 0; col < width; col += 1) scanlines.set(pixel, 1 + col * 4);
   const chunks = [["IHDR", header], ["IDAT", new Uint8Array(deflateSync(scanlines))], ["IEND", new Uint8Array()]] as const;
   const bytes = new Uint8Array(8 + chunks.reduce((sum, [, payload]) => sum + payload.length + 12, 0));
   bytes.set([137, 80, 78, 71, 13, 10, 26, 10]);
@@ -57,6 +54,7 @@ function inactiveShaderFields() {
 }
 
 function textureNodeFields(formatOrdinal: number, extra: readonly ReturnType<typeof programFieldEntry>[] = []) {
+  const extraNames = new Set(extra.map(entry => entry.field));
   return [
     defaultMaterialField(),
     programFieldEntry("FallbackMaterial", null, "ue-zero"),
@@ -73,11 +71,14 @@ function textureNodeFields(formatOrdinal: number, extra: readonly ReturnType<typ
     programFieldEntry("Format", { ordinal: formatOrdinal, name: formatOrdinal === 8 ? "TEXF_DXT5" : "TEXF_DXT1" }),
     programFieldEntry("UClampMode", { ordinal: 0, name: "TC_Wrap" }, "ue-zero"),
     programFieldEntry("VClampMode", { ordinal: 0, name: "TC_Wrap" }, "ue-zero"),
+    ...(!extraNames.has("MinFrameRate") ? [programFieldEntry("MinFrameRate", null, "ue-zero")] : []),
+    ...(!extraNames.has("MaxFrameRate") ? [programFieldEntry("MaxFrameRate", null, "ue-zero")] : []),
+    ...(!extraNames.has("TotalFrameNum") ? [programFieldEntry("TotalFrameNum", null, "ue-zero")] : []),
     ...extra,
   ];
 }
 
-export interface ServedFlameTileStoreOptions {
+interface ServedFlameTileStoreOptions {
   readonly tileId?: string;
   readonly includeProvenance?: boolean;
   readonly includeBillboardTag?: boolean;
@@ -174,7 +175,7 @@ export async function servedFlameTileStore(options: ServedFlameTileStoreOptions 
   options.mutateSlotZeroProgram?.(slotZeroDocument);
   const slotZeroProgram = await putJson(digest => `/l2/native-materials/${digest}/program.json`, slotZeroDocument);
 
-  const glowPng = minimalRgbaPng([191, 23, 54, 0], options.glowPngWidth ?? 1, 1);
+  const glowPng = minimalRgbaPng([191, 23, 54, 0], options.glowPngWidth ?? 1);
   const glowDigest = await sha256(glowPng);
   const glowImagePath = `/l2/native-materials/textures/${glowDigest}/texture.png`;
   responses.set(glowImagePath, glowPng);
@@ -254,7 +255,7 @@ export async function servedFlameTileStore(options: ServedFlameTileStoreOptions 
   };
 }
 
-export function yawPlacementMatrix(xMetres: number, yMetres: number, zMetres: number, scale: number, yawUnits = 0): number[] {
+export function yawPlacementMatrix(xMetres: number, yMetres: number, zMetres: number, scale: number, yawUnits: number): number[] {
   const s = Math.fround(scale);
   const index = (yawUnits >> 2) & 16383;
   const cos = nativeFlameSineTableFloat32(index + 4096);

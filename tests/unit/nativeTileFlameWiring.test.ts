@@ -6,7 +6,6 @@ import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Scene } from "@babylonjs/core/scene";
 import { loadNativeSliceWorld } from "../../src/runtime/loadNativeSliceWorld";
 import { readSandboxWorldEntry } from "../../src/world/sandboxWorldEntry";
-import { attachNativeTileSystems } from "../../src/scene/world/attachNativeTileSystems";
 import { createNativeFlamePresentation, type NativeFlamePresentation } from "../../src/scene/world/nativeFlamePresentation";
 import type { NativeTileFlameChunk, NativeTileFlameChunkListener, NativeTileFlameSource } from "../../src/scene/world/nativeTileFlamePlan";
 import type { NativeSection } from "../../src/scene/world/nativeWorldGeometry";
@@ -14,7 +13,6 @@ import { staticMeshMaterialsResourceAbsentReason } from "../../src/scene/world/s
 import {
   createTileFlameInstance, createTileFlameMaterialsPair, servedFlameTileStore, yawPlacementMatrix,
 } from "../support/nativeTileFlameFixture";
-import { provideDayNightTimeOfDay } from "../support/worldTimeOfDayFixture";
 
 describe("native tile flame wiring", () => {
   let engine: NullEngine, scene: Scene;
@@ -36,8 +34,10 @@ describe("native tile flame wiring", () => {
     vi.restoreAllMocks();
   });
 
-  function stubResponses(responses: ReadonlyMap<string, Uint8Array<ArrayBuffer>>) {
+  function stubResponses(responses: ReadonlyMap<string, Uint8Array<ArrayBuffer>>, override?: (url: string) => Response | null | Promise<Response | null>) {
     vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      const custom = override ? await override(url) : null;
+      if (custom !== null) return custom;
       const body = responses.get(url);
       return new Response(body?.slice().buffer ?? "missing", { status: body ? 200 : 404 });
     }));
@@ -71,7 +71,7 @@ describe("native tile flame wiring", () => {
     const listeners = new Set<NativeTileFlameChunkListener>();
     const tileFlames: NativeTileFlameSource = {
       declaredPlacementIds: () => allDeclaredIds,
-      tileSource: tileId => tileId === "20_20" ? { tileId, tileManifest: store.tileManifest, flameModelArchive: store.flameModelArchive } : null,
+      tileSource: tileId => tileId === "20_20" ? { kind: "source", tileId, tileManifest: store.tileManifest, flameModelArchive: store.flameModelArchive } : { kind: "absent" },
       residentChunks: () => [...resident.values()],
       subscribeChunkEvents: listener => { listeners.add(listener); return () => { listeners.delete(listener); }; },
       releaseToStaticMeshMaterials: vi.fn(),
@@ -128,7 +128,7 @@ describe("native tile flame wiring", () => {
     const listeners = new Set<NativeTileFlameChunkListener>();
     const tileFlames: NativeTileFlameSource = {
       declaredPlacementIds: () => [chunkA.instances[0]!.source.id, chunkB.instances[0]!.source.id],
-      tileSource: tileId => tileId === "20_20" ? { tileId, tileManifest: store.tileManifest, flameModelArchive: store.flameModelArchive } : null,
+      tileSource: tileId => tileId === "20_20" ? { kind: "source", tileId, tileManifest: store.tileManifest, flameModelArchive: store.flameModelArchive } : { kind: "absent" },
       residentChunks: () => [...resident.values()],
       subscribeChunkEvents: listener => { listeners.add(listener); return () => { listeners.delete(listener); }; },
       releaseToStaticMeshMaterials: vi.fn(),
@@ -136,16 +136,13 @@ describe("native tile flame wiring", () => {
     let notifyWait!: () => void;
     const waiting = new Promise<void>(resolve => { notifyWait = resolve; });
     vi.mocked(ShaderMaterial.prototype.isReady).mockImplementationOnce(() => {
-      vi.useFakeTimers();
-      notifyWait();
-      return false;
+      vi.useFakeTimers(); notifyWait(); return false;
     });
     const pending = createNativeFlamePresentation(scene, makeTileSection(tileFlames, store.tileManifestSha256), new AbortController().signal);
     await waiting;
     resident.delete(chunkA.cellId);
     for (const listener of listeners) listener.chunkDisposed(chunkA.cellId);
-    chunkA.instances[0]!.copy.dispose();
-    chunkA.instances[0]!.root.dispose();
+    chunkA.instances[0]!.copy.dispose(); chunkA.instances[0]!.root.dispose();
     resident.delete(chunkB.cellId);
     for (const listener of listeners) listener.chunkDisposed(chunkB.cellId);
     await vi.advanceTimersByTimeAsync(16);
@@ -159,16 +156,52 @@ describe("native tile flame wiring", () => {
     expect(owner.inspect().placementCounts).toEqual({ declared: 2, eligible: 1, active: 1, skipped: 0, released: 0 });
   });
 
-  it("binds compatible streamed neighbour tiles and releases incompatible neighbours to static-mesh materials", async () => {
+  it("terminates startup and names placement-root-disposed when a resident startup chunk already has a disposed root", async () => {
+    const store = await servedFlameTileStore();
+    stubResponses(store.responses);
+    const slotMaterials = createTileFlameMaterialsPair(scene);
+    const disposedFlame = createTileFlameInstance(scene, slotMaterials, 1922, yawPlacementMatrix(120, -33, 940, 0.4, 0));
+    disposedFlame.copy.dispose();
+    disposedFlame.root.dispose();
+    const tileFlames: NativeTileFlameSource = {
+      declaredPlacementIds: () => [disposedFlame.source.id],
+      tileSource: tileId => tileId === "20_20" ? { kind: "source", tileId, tileManifest: store.tileManifest, flameModelArchive: store.flameModelArchive } : { kind: "absent" },
+      residentChunks: () => [{ cellId: "20_20/chunk-1-3", tileId: "20_20", instances: [disposedFlame] }],
+      subscribeChunkEvents: () => () => {},
+      releaseToStaticMeshMaterials: vi.fn(),
+    };
+    const owner = await createNativeFlamePresentation(scene, makeTileSection(tileFlames, store.tileManifestSha256), new AbortController().signal);
+    presentations.push(owner);
+    expect(owner.inspect().status).toBe("ready");
+    expect(owner.inspect().placementCounts).toEqual({ declared: 1, eligible: 0, active: 0, skipped: 1, released: 0 });
+    expect(owner.inspect().placements[0]).toMatchObject({ placementId: disposedFlame.source.id, status: "skipped", reason: "placement-root-disposed" });
+  });
+
+  it("handles neighbour compatibility gaps, chunk unloads during pending checks, and routes neighbour HTTP failures to fail", async () => {
     const startStore = await servedFlameTileStore({ tileId: "20_20" });
     const compatibleNeighbour = await servedFlameTileStore({ tileId: "19_20" });
     const incompatibleNeighbour = await servedFlameTileStore({ tileId: "21_21", includeStaticMeshMaterials: false });
-    const combinedResponses = new Map([...startStore.responses, ...compatibleNeighbour.responses, ...incompatibleNeighbour.responses]);
-    stubResponses(combinedResponses);
+    const failingNeighbour = await servedFlameTileStore({ tileId: "19_21" });
+    const combinedResponses = new Map([
+      ...startStore.responses, ...compatibleNeighbour.responses, ...incompatibleNeighbour.responses, ...failingNeighbour.responses,
+    ]);
+    let release19Check!: () => void;
+    const hold19Check = new Promise<void>(resolve => { release19Check = resolve; });
+    const listing19 = compatibleNeighbour.tileManifest.resources.find(resource => resource.kind === "static-mesh-materials")!.manifest;
+    const listing1921 = failingNeighbour.tileManifest.resources.find(resource => resource.kind === "static-mesh-materials")!.manifest;
+    stubResponses(combinedResponses, async url => {
+      if (url === listing19) await hold19Check;
+      if (url === listing1921) return new Response("server error", { status: 500 });
+      return null;
+    });
     const slotMaterials = createTileFlameMaterialsPair(scene);
     const chunk20: NativeTileFlameChunk = {
       cellId: "20_20/chunk-2-1", tileId: "20_20",
       instances: [createTileFlameInstance(scene, slotMaterials, 1495, yawPlacementMatrix(190, -43, 798, 0.7, 32768), "20_20")],
+    };
+    const chunk19Transient: NativeTileFlameChunk = {
+      cellId: "19_20/chunk-3-0", tileId: "19_20",
+      instances: [createTileFlameInstance(scene, slotMaterials, 500, yawPlacementMatrix(-20, -43, 798, 0.7, 5640), "19_20")],
     };
     const chunk19: NativeTileFlameChunk = {
       cellId: "19_20/chunk-3-1", tileId: "19_20",
@@ -178,18 +211,24 @@ describe("native tile flame wiring", () => {
       cellId: "21_21/chunk-0-0", tileId: "21_21",
       instances: [createTileFlameInstance(scene, slotMaterials, 601, yawPlacementMatrix(400, -43, 1100, 0.7, 3032), "21_21")],
     };
+    const chunk1921: NativeTileFlameChunk = {
+      cellId: "19_21/chunk-0-0", tileId: "19_21",
+      instances: [createTileFlameInstance(scene, slotMaterials, 701, yawPlacementMatrix(-10, -43, 1100, 0.7, 0), "19_21")],
+    };
     const resident = new Map<string, NativeTileFlameChunk>([[chunk20.cellId, chunk20]]);
     const listeners = new Set<NativeTileFlameChunkListener>();
     const releaseSpy = vi.fn();
     const tileFlames: NativeTileFlameSource = {
-      declaredPlacementIds: () => [chunk20.instances[0]!.source.id, chunk19.instances[0]!.source.id, chunk21.instances[0]!.source.id],
+      declaredPlacementIds: () => [chunk20, chunk19Transient, chunk19, chunk21, chunk1921].map(entry => entry.instances[0]!.source.id),
       tileSource: tileId => tileId === "20_20"
-        ? { tileId, tileManifest: startStore.tileManifest, flameModelArchive: startStore.flameModelArchive }
+        ? { kind: "source", tileId, tileManifest: startStore.tileManifest, flameModelArchive: startStore.flameModelArchive }
         : tileId === "19_20"
-          ? { tileId, tileManifest: compatibleNeighbour.tileManifest, flameModelArchive: compatibleNeighbour.flameModelArchive }
+          ? { kind: "source", tileId, tileManifest: compatibleNeighbour.tileManifest, flameModelArchive: compatibleNeighbour.flameModelArchive }
           : tileId === "21_21"
-            ? { tileId, tileManifest: incompatibleNeighbour.tileManifest, flameModelArchive: incompatibleNeighbour.flameModelArchive }
-            : null,
+            ? { kind: "source", tileId, tileManifest: incompatibleNeighbour.tileManifest, flameModelArchive: incompatibleNeighbour.flameModelArchive }
+            : tileId === "19_21"
+              ? { kind: "source", tileId, tileManifest: failingNeighbour.tileManifest, flameModelArchive: failingNeighbour.flameModelArchive }
+              : { kind: "absent" },
       residentChunks: () => [...resident.values()],
       subscribeChunkEvents: listener => { listeners.add(listener); return () => { listeners.delete(listener); }; },
       releaseToStaticMeshMaterials: releaseSpy,
@@ -197,7 +236,15 @@ describe("native tile flame wiring", () => {
 
     const owner = await createNativeFlamePresentation(scene, makeTileSection(tileFlames, startStore.tileManifestSha256), new AbortController().signal);
     presentations.push(owner);
-    expect(owner.inspect().placementCounts).toEqual({ declared: 3, eligible: 1, active: 1, skipped: 0, released: 0 });
+    resident.set(chunk19Transient.cellId, chunk19Transient);
+    for (const listener of listeners) listener.chunkLoaded(chunk19Transient);
+    expect(owner.inspect().pendingTileCheckCount).toBe(1);
+    resident.delete(chunk19Transient.cellId);
+    for (const listener of listeners) listener.chunkDisposed(chunk19Transient.cellId);
+    expect(owner.inspect().pendingTileCheckCount).toBe(0);
+    release19Check();
+    await Promise.resolve();
+    expect(owner.inspect().placementCounts.active).toBe(1);
 
     resident.set(chunk19.cellId, chunk19);
     for (const listener of listeners) listener.chunkLoaded(chunk19);
@@ -207,35 +254,25 @@ describe("native tile flame wiring", () => {
     resident.set(chunk21.cellId, chunk21);
     for (const listener of listeners) listener.chunkLoaded(chunk21);
     await vi.waitFor(() => expect(releaseSpy).toHaveBeenCalledWith("21_21"));
-    expect(owner.inspect().placementCounts.active).toBe(2);
+    expect(owner.inspect().tileGaps).toEqual([{ tileId: "21_21", reason: staticMeshMaterialsResourceAbsentReason }]);
     expect(owner.inspect().status).toBe("ready");
+
+    resident.set(chunk1921.cellId, chunk1921);
+    for (const listener of listeners) listener.chunkLoaded(chunk1921);
+    await vi.waitFor(() => expect(owner.inspect().status).toBe("failed"));
+    expect(owner.inspect().failure).toContain("HTTP 500");
+    expect(releaseSpy).toHaveBeenCalledWith();
   });
 
-  it("defers flames in attachNativeTileSystems when requested and falls back to staticMeshBinding on release", async () => {
-    provideDayNightTimeOfDay(scene);
-    const store = await servedFlameTileStore();
-    stubResponses(store.responses);
-    const slotMaterials = createTileFlameMaterialsPair(scene);
-    const flame = createTileFlameInstance(scene, slotMaterials, 1495, yawPlacementMatrix(190, -43, 798, 0.7, 32768));
-    const systems = await attachNativeTileSystems(scene, store.tileManifest, {
-      viewFogRole: "view-tile", initialChunks: [{ chunkId: "chunk-2-1", bspChunk: null, instances: [flame], terrainMeshes: [] }],
-      drawLimitRules: [], deferFlameMaterials: true,
-    }, new AbortController().signal, () => false);
-    expect(flame.root.getChildMeshes().map(mesh => mesh.material)).toEqual(slotMaterials);
-    systems.releaseDeferredFlameMaterials();
-    systems.dispose();
-  });
-
-  it("keeps a required world playable on a tile flame plan gap and releases deferred flames when preview is disabled", async () => {
+  it("keeps a required world playable on a tile flame plan gap and releases deferred flames on preview-off and runtime flames.fail", async () => {
     const gapStore = await servedFlameTileStore({ includeStaticMeshMaterials: false });
     stubResponses(gapStore.responses);
     const camera = new ArcRotateCamera("Test camera", 0, 1, 10, Vector3.Zero(), scene);
     const releaseOnGap = vi.fn();
     const gapTileFlames: NativeTileFlameSource = {
       declaredPlacementIds: () => ["interlude:20_20.StaticMeshActor1495"],
-      tileSource: tileId => tileId === "20_20" ? { tileId, tileManifest: gapStore.tileManifest, flameModelArchive: gapStore.flameModelArchive } : null,
-      residentChunks: () => [],
-      subscribeChunkEvents: () => () => {},
+      tileSource: tileId => tileId === "20_20" ? { kind: "source", tileId, tileManifest: gapStore.tileManifest, flameModelArchive: gapStore.flameModelArchive } : { kind: "absent" },
+      residentChunks: () => [], subscribeChunkEvents: () => () => {},
       releaseToStaticMeshMaterials: releaseOnGap,
     };
     const gapWorld = await loadNativeSliceWorld(scene, camera, { playerProfileId: "fighter", origin: Vector3.Zero() },
@@ -250,7 +287,7 @@ describe("native tile flame wiring", () => {
     const releaseOnDisabled = vi.fn();
     const disabledTileFlames: NativeTileFlameSource = {
       declaredPlacementIds: () => ["interlude:20_20.StaticMeshActor1495"],
-      tileSource: () => null, residentChunks: () => [], subscribeChunkEvents: () => () => {},
+      tileSource: () => ({ kind: "absent" }), residentChunks: () => [], subscribeChunkEvents: () => () => {},
       releaseToStaticMeshMaterials: releaseOnDisabled,
     };
     const disabledWorld = await loadNativeSliceWorld(scene, camera, { playerProfileId: "fighter", origin: Vector3.Zero(), flamePreviewEnabled: false },
@@ -258,5 +295,22 @@ describe("native tile flame wiring", () => {
       new AbortController().signal, { requireWorld: true, worldEntry: readSandboxWorldEntry(""), validateLifetime: () => {} });
     expect(releaseOnDisabled).toHaveBeenCalledOnce();
     disabledWorld.release();
+
+    const validStore = await servedFlameTileStore();
+    stubResponses(validStore.responses);
+    const releaseOnRuntimeFail = vi.fn();
+    const runtimeTileFlames: NativeTileFlameSource = {
+      declaredPlacementIds: () => ["interlude:20_20.StaticMeshActor1495"],
+      tileSource: tileId => tileId === "20_20" ? { kind: "source", tileId, tileManifest: validStore.tileManifest, flameModelArchive: validStore.flameModelArchive } : { kind: "absent" },
+      residentChunks: () => [], subscribeChunkEvents: () => () => {},
+      releaseToStaticMeshMaterials: releaseOnRuntimeFail,
+    };
+    const runtimeWorld = await loadNativeSliceWorld(scene, camera, { playerProfileId: "fighter", origin: Vector3.Zero() },
+      async () => ({ section: makeTileSection(runtimeTileFlames, validStore.tileManifestSha256), loadCollisionCells: async () => null, release: () => {} }),
+      new AbortController().signal, { requireWorld: true, worldEntry: readSandboxWorldEntry(""), validateLifetime: () => {} });
+    expect(releaseOnRuntimeFail).not.toHaveBeenCalled();
+    runtimeWorld.flames.fail(new Error("Clock failure"));
+    expect(releaseOnRuntimeFail).toHaveBeenCalledOnce();
+    runtimeWorld.release();
   });
 });

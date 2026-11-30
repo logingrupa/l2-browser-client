@@ -154,11 +154,11 @@ export async function loadNativeTileChunks(scene: Scene, signal: AbortSignal, ti
     const tileFlames: NativeTileFlameSource = {
       declaredPlacementIds: () => declaredPlacementIds,
       tileSource: queriedTileId => queriedTileId === tileId && flameModelArchive !== null
-        ? { tileId, tileManifest: manifest, flameModelArchive } : null,
+        ? { kind: "source", tileId, tileManifest: manifest, flameModelArchive } : { kind: "absent" },
       residentChunks: () => staticFlameChunks,
       subscribeChunkEvents: () => () => {},
       releaseToStaticMeshMaterials: queriedTileId => {
-        if (queriedTileId === undefined || queriedTileId === tileId) attached.releaseDeferredFlameMaterials();
+        if (queriedTileId === undefined || queriedTileId === tileId) void attached.releaseDeferredFlameMaterials();
       },
     };
     const view: NativeTileSectionView = { kind: "native-tile-runtime", tileId, terrainChunks: describeTerrainChunks(chunks), bspChunks, anchor, models: [], placements: [],

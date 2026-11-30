@@ -4,6 +4,7 @@ import { deflateSync } from "node:zlib";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Constants } from "@babylonjs/core/Engines/constants";
 import { Scene } from "@babylonjs/core/scene";
+import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { ShaderMaterial } from "@babylonjs/core/Materials/shaderMaterial";
@@ -305,15 +306,20 @@ describe("scene-owned native flame materials", () => {
     const value = await fixture();
     const owner = await createNativeFlameMaterials(value.scene, value.plan, [value.bindings[0]!], signal());
     expect(owner.inspect().bindingCounts).toEqual({ requested: 1, active: 1, skipped: 0, released: 0 });
-    expect(() => owner.addBindings([value.bindings[0]!])).toThrow("duplicate or excessive");
+    expect(() => owner.addBindings([value.bindings[0]!])).toThrow("duplicate mesh bindings");
     const added = owner.addBindings([value.bindings[1]!, value.bindings[2]!]);
     expect(added).toBeNull();
     expect(owner.inspect().bindingCounts).toEqual({ requested: 3, active: 3, skipped: 0, released: 0 });
     expect(owner.inspect().textureCount).toBe(17);
     expect(owner.inspect().materialCount).toBe(2);
 
-    const overflow = Array.from({ length: 8190 }, () => value.bindings[0]!);
-    expect(() => owner.addBindings(overflow)).toThrow("duplicate or excessive");
+    const overflow = Array.from({ length: 8190 }, (_, index) => ({
+      mesh: new Mesh(`overflow-${index}`, value.scene),
+      slot: 0 as const,
+      expectedMaterial: value.original,
+    }));
+    expect(() => owner.addBindings(overflow)).toThrow("excessive mesh bindings");
+    for (const entry of overflow) entry.mesh.dispose();
 
     owner.removeBindings([value.meshes[1]!]);
     expect(value.meshes[1]!.material).toBe(value.original);

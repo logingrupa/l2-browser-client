@@ -9,22 +9,22 @@ import {
 } from "../../materials/ue2/model/materialProgram";
 import { isPlainRecord } from "./nativeManifestRecordGuards";
 import {
-  nativeFlameExpectedDefaultMaterial, nativeFlameExpectedShaderBlending, nativeFlameExpectedTextureFormat, nativeFlameFirstFrameObject,
-  nativeFlameGlowCombinerObject, nativeFlameGlowFadeObject, nativeFlameGlowTextureObject, nativeFlameInactiveShaderFlags,
-  nativeFlameInactiveShaderReferences, nativeFlameMaximumAnimationFrames, nativeFlameModelId, nativeFlameSlotRoots, nativeFlameSourceMesh,
-  nativeFlameTexturePrefix, prepareNativeFlameGraph, validateNativeFlamePlanContract, validateNativeFlamePngHeader,
-  type NativeFlameColor, type NativeFlamePlan, type NativeFlameShader, type NativeFlameTexture,
-} from "./nativeMaterialGraph";
+  buildValidatedNativeFlameGraph, nativeFlameGlowTextureObject, nativeFlameInactiveShaderFlags, nativeFlameInactiveShaderReferences,
+  nativeFlameModelId, nativeFlameSlotRoots, nativeFlameSourceMesh, readNativeFlameBillboardPropertyTag,
+  validateNativeFlamePngHeader, type NativeFlameColor, type NativeFlameNodeReader, type NativeFlamePlan, type NativeFlameTexture,
+} from "./nativeFlameGraphContract";
+import { prepareNativeFlameGraph } from "./nativeMaterialGraph";
 import type { NativeModelInstance, NativeModelPlacement } from "./nativeModelPlacements";
 import type { NativeTileChunkManifest, NativeTileChunkPlacement } from "./nativeTileChunkManifest";
 import type { NativeTileManifest } from "./nativeTileManifest";
 import { decodeNativeJsonResource } from "./nativeWorldGeometry";
-import { joinStaticMeshSlot, loadStaticMeshMaterialsListing } from "./staticMeshLibraryMaterials";
+import {
+  fetchStaticMeshMaterialsListing, joinStaticMeshSlot, staticMeshMaterialsResourceAbsentReason,
+} from "./staticMeshLibraryMaterials";
 
 export const nativeFlameBillboardTagMissingReason = "native-flame-billboard-tag-missing";
 
 const maximumProgramBytes = 4 * 1024 * 1024;
-const booleanPropertyTagType = 3;
 
 export interface NativeTileFlameModelArchive {
   readonly archive: string;
@@ -37,11 +37,10 @@ export interface NativeTileFlameChunk {
   readonly instances: readonly NativeModelInstance<NativeTileChunkPlacement>[];
 }
 
-export interface NativeTileFlameTileSource {
-  readonly tileId: string;
-  readonly tileManifest: NativeTileManifest;
-  readonly flameModelArchive: NativeTileFlameModelArchive;
-}
+export type NativeTileFlameTileSourceResult =
+  | { readonly kind: "source"; readonly tileId: string; readonly tileManifest: NativeTileManifest; readonly flameModelArchive: NativeTileFlameModelArchive }
+  | { readonly kind: "gap"; readonly reason: string }
+  | { readonly kind: "absent" };
 
 export interface NativeTileFlameChunkListener {
   chunkLoaded(chunk: NativeTileFlameChunk): void;
@@ -50,17 +49,17 @@ export interface NativeTileFlameChunkListener {
 
 export interface NativeTileFlameSource {
   declaredPlacementIds(): readonly string[];
-  tileSource(tileId: string): NativeTileFlameTileSource | null;
+  tileSource(tileId: string): NativeTileFlameTileSourceResult;
   residentChunks(): readonly NativeTileFlameChunk[];
   subscribeChunkEvents(listener: NativeTileFlameChunkListener): () => void;
   releaseToStaticMeshMaterials(tileId?: string): void;
 }
 
-export type NativeTileFlamePlanResult =
+type TileFlamePlanResult =
   | { readonly kind: "plan"; readonly plan: NativeFlamePlan; readonly slotProgramIds: readonly [string, string] | null }
   | { readonly kind: "gap"; readonly reason: string };
 
-export type NativeTileFlameSlotProgramIdsResult =
+type TileFlameSlotProgramIdsResult =
   | { readonly kind: "programs"; readonly slotProgramIds: readonly [string, string] }
   | { readonly kind: "gap"; readonly reason: string };
 
@@ -113,13 +112,7 @@ function readArchiveBillboardFlag(asset: AssetPackage): boolean {
   const staticMaterials = metadata !== null && isPlainRecord(metadata.nativeStaticMaterials) ? metadata.nativeStaticMaterials : null;
   const propertyTags = staticMaterials !== null && Array.isArray(staticMaterials.meshPropertyTags) ? staticMaterials.meshPropertyTags : null;
   requireTileFlameGap(propertyTags !== null, `${nativeFlameBillboardTagMissingReason}: provenance holds no nativeStaticMaterials.meshPropertyTags.`);
-  const billboardTags = propertyTags.filter(tag => isPlainRecord(tag) && tag.name === "bUseBillBoard");
-  requireTileFlameGap(
-    billboardTags.length === 1 && isPlainRecord(billboardTags[0]) && billboardTags[0].type === booleanPropertyTagType
-      && billboardTags[0].status === "decoded" && typeof billboardTags[0].value === "boolean",
-    `${nativeFlameBillboardTagMissingReason}: bUseBillBoard tag is missing or ambiguous in provenance.json.`,
-  );
-  return billboardTags[0].value;
+  return readNativeFlameBillboardPropertyTag(propertyTags, failTileFlameGap, `${nativeFlameBillboardTagMissingReason}: `);
 }
 
 function readNodeReference(node: MaterialProgramNode, fieldName: string): string | null {
@@ -129,65 +122,12 @@ function readNodeReference(node: MaterialProgramNode, fieldName: string): string
   return reference.nodeId;
 }
 
-function requireExpectedDefaultMaterial(node: MaterialProgramNode): void {
+function readDefaultMaterialObject(node: MaterialProgramNode): string | null {
   const value = programField(node, "DefaultMaterial")?.value;
-  const isExpectedObject = isPlainRecord(value)
-    && (value.object === nativeFlameExpectedDefaultMaterial || value.externalObject === nativeFlameExpectedDefaultMaterial);
-  requireTileFlameGap(isExpectedObject, `${node.id}.DefaultMaterial differs from ${nativeFlameExpectedDefaultMaterial}.`);
-}
-
-function requireInactiveShaderFields(node: MaterialProgramNode): void {
-  for (const fieldName of nativeFlameInactiveShaderReferences) {
-    requireTileFlameGap(readNodeReference(node, fieldName) === null, `${node.id}.${fieldName} is active and unsupported.`);
-  }
-  for (const fieldName of nativeFlameInactiveShaderFlags) {
-    requireTileFlameGap(!readBooleanField(node, fieldName), `${node.id}.${fieldName} is active and unsupported.`);
-  }
-}
-
-function readFlameShaderNode(program: MaterialProgram, slot: 0 | 1, expectedDiffuse: string): NativeFlameShader {
-  const rootName = nativeFlameSlotRoots[slot];
-  requireTileFlameGap(program.root === rootName, `program root ${program.root} does not match ${rootName}.`);
-  requireTileFlameGap(program.gapReasons.length === 0, `program ${rootName} has gap reasons: ${program.gapReasons.join(", ")}.`);
-  const node = programNode(program, rootName);
-  requireTileFlameGap(node.class === "Engine.Shader" && node.status === "reviewed", `${rootName} is not a reviewed Engine.Shader.`);
-  requireExpectedDefaultMaterial(node);
-  requireInactiveShaderFields(node);
-  const diffuse = readNodeReference(node, "Diffuse");
-  requireTileFlameGap(diffuse === expectedDiffuse, `${rootName}.Diffuse is ${String(diffuse)}, expected ${expectedDiffuse}.`);
-  const outputBlending = readEnumOrdinal(node, "OutputBlending");
-  const expectedBlending = nativeFlameExpectedShaderBlending[slot];
-  requireTileFlameGap(outputBlending === expectedBlending, `${rootName}.OutputBlending is ${outputBlending}, expected ${expectedBlending}.`);
-  const alphaRef = readNumberField(node, "AlphaRef");
-  requireTileFlameGap(Number.isInteger(alphaRef) && alphaRef >= 0 && alphaRef <= 255, `${rootName}.AlphaRef is out of range.`);
-  return {
-    slot, object: rootName, diffuse, outputBlending, twoSided: readBooleanField(node, "TwoSided"),
-    zWrite: readBooleanField(node, "ZWrite"), alphaTest: readBooleanField(node, "AlphaTest"), alphaRef,
-  };
-}
-
-function readFlameTextureNode(program: MaterialProgram, nodeId: string, expectedFormat: number): { readonly texture: NativeFlameTexture; readonly node: MaterialProgramNode } {
-  const node = programNode(program, nodeId);
-  requireTileFlameGap(node.class === "Engine.Texture" && node.status === "reviewed", `${nodeId} is not a reviewed Engine.Texture.`);
-  requireTileFlameGap(node.image !== null, `${nodeId} pins no PNG texture image.`);
-  requireExpectedDefaultMaterial(node);
-  requireTileFlameGap(readNodeReference(node, "FallbackMaterial") === null && readNodeReference(node, "Detail") === null, `${nodeId} has an unsupported fallback or detail reference.`);
-  requireTileFlameGap(!readBooleanField(node, "bMasked") && !readBooleanField(node, "bAlphaTexture") && !readBooleanField(node, "bTwoSided"), `${nodeId} has an unsupported texture flag.`);
-  const width = readNumberField(node, "USize"), height = readNumberField(node, "VSize");
-  const uBits = readNumberField(node, "UBits"), vBits = readNumberField(node, "VBits");
-  const uClamp = readNumberField(node, "UClamp"), vClamp = readNumberField(node, "VClamp");
-  const format = readEnumOrdinal(node, "Format");
-  const uClampMode = readEnumOrdinal(node, "UClampMode"), vClampMode = readEnumOrdinal(node, "VClampMode");
-  requireTileFlameGap(
-    Number.isInteger(width) && width > 0 && Number.isInteger(height) && height > 0
-      && Number.isInteger(uBits) && uBits >= 0 && uBits <= 13 && 2 ** uBits === width
-      && Number.isInteger(vBits) && vBits >= 0 && vBits <= 13 && 2 ** vBits === height
-      && uClamp === width && vClamp === height && format === expectedFormat
-      && (uClampMode === 0 || uClampMode === 1) && (vClampMode === 0 || vClampMode === 1),
-    `${nodeId} texture dimensions, format or clamp mode is unsupported.`,
-  );
-  const image: AssetPackageFile = { path: node.image.path, sha256: node.image.sha256, bytes: node.image.bytes, mime: "image/png" };
-  return { texture: { object: nodeId, width, height, format, uClampMode, vClampMode, image }, node };
+  if (!isPlainRecord(value)) return null;
+  if (typeof value.object === "string") return value.object;
+  if (typeof value.externalObject === "string") return value.externalObject;
+  return null;
 }
 
 function readFadeColor(node: MaterialProgramNode, fieldName: string): NativeFlameColor {
@@ -202,6 +142,12 @@ function readFadeColor(node: MaterialProgramNode, fieldName: string): NativeFlam
   return { bgraHex, rgbaBytes };
 }
 
+function reviewedProgramNode(program: MaterialProgram, nodeId: string, expectedClass: string): MaterialProgramNode {
+  const node = programNode(program, nodeId);
+  requireTileFlameGap(node.class === expectedClass && node.status === "reviewed", `${nodeId} is not a reviewed ${expectedClass}.`);
+  return node;
+}
+
 async function fetchTileMaterialProgram(programMaterialId: string, signal: AbortSignal): Promise<MaterialProgram> {
   const resourcePath = nativeMaterialProgramPath(programMaterialId);
   const bytes = await fetchVerifiedNativeResource(resourcePath, programMaterialId, signal);
@@ -211,25 +157,19 @@ async function fetchTileMaterialProgram(programMaterialId: string, signal: Abort
 
 export async function resolveTileFlameSlotProgramIds(
   tileManifest: NativeTileManifest, signal: AbortSignal,
-): Promise<NativeTileFlameSlotProgramIdsResult> {
-  const staticMeshMaterials = await loadStaticMeshMaterialsListing(tileManifest, signal);
-  if (staticMeshMaterials.listing === null) {
-    return { kind: "gap", reason: staticMeshMaterials.gap ?? "static-mesh-materials-resource-absent" };
-  }
-  const slotZeroJoin = joinStaticMeshSlot(staticMeshMaterials.listing, nativeFlameSlotRoots[0]);
-  if (slotZeroJoin.kind === "gap") {
-    return { kind: "gap", reason: `${nativeFlameSlotRoots[0]}: ${slotZeroJoin.reasons.join(", ")}` };
-  }
-  const slotOneJoin = joinStaticMeshSlot(staticMeshMaterials.listing, nativeFlameSlotRoots[1]);
-  if (slotOneJoin.kind === "gap") {
-    return { kind: "gap", reason: `${nativeFlameSlotRoots[1]}: ${slotOneJoin.reasons.join(", ")}` };
-  }
+): Promise<TileFlameSlotProgramIdsResult> {
+  const listing = await fetchStaticMeshMaterialsListing(tileManifest, signal);
+  if (listing === null) return { kind: "gap", reason: staticMeshMaterialsResourceAbsentReason };
+  const slotZeroJoin = joinStaticMeshSlot(listing, nativeFlameSlotRoots[0]);
+  if (slotZeroJoin.kind === "gap") return { kind: "gap", reason: `${nativeFlameSlotRoots[0]}: ${slotZeroJoin.reasons.join(", ")}` };
+  const slotOneJoin = joinStaticMeshSlot(listing, nativeFlameSlotRoots[1]);
+  if (slotOneJoin.kind === "gap") return { kind: "gap", reason: `${nativeFlameSlotRoots[1]}: ${slotOneJoin.reasons.join(", ")}` };
   return { kind: "programs", slotProgramIds: [slotZeroJoin.programMaterialId, slotOneJoin.programMaterialId] };
 }
 
 export async function prepareNativeTileFlamePlan(
   tileManifest: NativeTileManifest, flameModelArchive: NativeTileFlameModelArchive, signal: AbortSignal,
-): Promise<NativeTileFlamePlanResult> {
+): Promise<TileFlamePlanResult> {
   const archiveBytes = await fetchVerifiedNativeResource(flameModelArchive.archive, flameModelArchive.archiveSha256, signal);
   requireTileFlameIntegrity(archiveBytes.byteLength <= assetPackageLimits.archiveBytes, `Flame model archive exceeds ${assetPackageLimits.archiveBytes} bytes.`);
   const asset = await readAssetPackage(archiveBytes);
@@ -248,58 +188,84 @@ export async function prepareNativeTileFlamePlan(
       fetchTileMaterialProgram(slotZeroProgramId, signal),
       fetchTileMaterialProgram(slotOneProgramId, signal),
     ]);
-    const slotZeroShader = readFlameShaderNode(slotZeroProgram, 0, nativeFlameFirstFrameObject);
-    const slotOneShader = readFlameShaderNode(slotOneProgram, 1, nativeFlameGlowCombinerObject);
-    const frames: NativeFlameTexture[] = [];
-    const visitedFrames = new Set<string>();
-    let nextFrame: string | null = nativeFlameFirstFrameObject;
-    let firstFrameNode: MaterialProgramNode | null = null;
-    while (nextFrame !== null) {
-      const expectedFrame = `${nativeFlameTexturePrefix}de_fire_${String(frames.length).padStart(4, "0")}`;
-      requireTileFlameGap(frames.length < nativeFlameMaximumAnimationFrames && !visitedFrames.has(nextFrame) && nextFrame === expectedFrame, `AnimNext chain differs at ${nextFrame}.`);
-      visitedFrames.add(nextFrame);
-      const frame = readFlameTextureNode(slotZeroProgram, nextFrame, nativeFlameExpectedTextureFormat.animation);
-      firstFrameNode ??= frame.node;
-      if (frames.length > 0) requireTileFlameGap(frame.texture.width === frames[0]!.width && frame.texture.height === frames[0]!.height, "Animation frame dimensions differ.");
-      frames.push(frame.texture);
-      nextFrame = readNodeReference(frame.node, "AnimNext");
+    for (const [slot, program] of [[0, slotZeroProgram], [1, slotOneProgram]] as const) {
+      const rootName = nativeFlameSlotRoots[slot];
+      requireTileFlameGap(program.root === rootName, `program root ${program.root} does not match ${rootName}.`);
+      requireTileFlameGap(program.gapReasons.length === 0, `program ${rootName} has gap reasons: ${program.gapReasons.join(", ")}.`);
     }
-    requireTileFlameGap(firstFrameNode !== null, "Flame animation chain holds no frames.");
-    const totalFrameNum = readNumberField(firstFrameNode, "TotalFrameNum");
-    requireTileFlameGap(
-      Number.isInteger(totalFrameNum) && totalFrameNum >= 1 && totalFrameNum <= nativeFlameMaximumAnimationFrames && frames.length === totalFrameNum,
-      `AnimNext count ${frames.length} differs from TotalFrameNum ${totalFrameNum}.`,
-    );
-    const animation = { frames, minFrameRate: readNumberField(firstFrameNode, "MinFrameRate"), maxFrameRate: readNumberField(firstFrameNode, "MaxFrameRate"), totalFrameNum };
-    const combinerNode = programNode(slotOneProgram, nativeFlameGlowCombinerObject);
-    requireTileFlameGap(combinerNode.class === "Engine.Combiner" && combinerNode.status === "reviewed", `${nativeFlameGlowCombinerObject} is not a reviewed Engine.Combiner.`);
-    requireExpectedDefaultMaterial(combinerNode);
-    requireTileFlameGap(
-      readNodeReference(combinerNode, "Material1") === nativeFlameGlowTextureObject
-        && readNodeReference(combinerNode, "Material2") === nativeFlameGlowFadeObject
-        && readNodeReference(combinerNode, "Mask") === null
-        && readNodeReference(combinerNode, "FallbackMaterial") === null,
-      `${nativeFlameGlowCombinerObject} dependencies differ from the flame combiner graph.`,
-    );
-    const combiner = {
-      object: nativeFlameGlowCombinerObject, material1: nativeFlameGlowTextureObject, material2: nativeFlameGlowFadeObject, mask: null,
-      combineOperation: readEnumOrdinal(combinerNode, "CombineOperation"), alphaOperation: readEnumOrdinal(combinerNode, "AlphaOperation"),
-      modulate2X: readBooleanField(combinerNode, "Modulate2X"), modulate4X: readBooleanField(combinerNode, "Modulate4X"),
-      invertMask: readBooleanField(combinerNode, "InvertMask"),
+    const reader: NativeFlameNodeReader<NativeFlameTexture> = {
+      readShaderNode(slot, rootName) {
+        const node = reviewedProgramNode(slot === 0 ? slotZeroProgram : slotOneProgram, rootName, "Engine.Shader");
+        return {
+          defaultMaterial: readDefaultMaterialObject(node),
+          diffuse: readNodeReference(node, "Diffuse"),
+          inactiveReferences: Object.fromEntries(nativeFlameInactiveShaderReferences.map(fieldName => [fieldName, readNodeReference(node, fieldName)])),
+          inactiveFlags: Object.fromEntries(nativeFlameInactiveShaderFlags.map(fieldName => [fieldName, readBooleanField(node, fieldName)])),
+          outputBlending: readEnumOrdinal(node, "OutputBlending"),
+          twoSided: readBooleanField(node, "TwoSided"),
+          zWrite: readBooleanField(node, "ZWrite"),
+          alphaTest: readBooleanField(node, "AlphaTest"),
+          alphaRef: readNumberField(node, "AlphaRef"),
+        };
+      },
+      readCombinerNode(objectName) {
+        const node = reviewedProgramNode(slotOneProgram, objectName, "Engine.Combiner");
+        return {
+          defaultMaterial: readDefaultMaterialObject(node),
+          material1: readNodeReference(node, "Material1"),
+          material2: readNodeReference(node, "Material2"),
+          mask: readNodeReference(node, "Mask"),
+          fallbackMaterial: readNodeReference(node, "FallbackMaterial"),
+          combineOperation: readEnumOrdinal(node, "CombineOperation"),
+          alphaOperation: readEnumOrdinal(node, "AlphaOperation"),
+          modulate2X: readBooleanField(node, "Modulate2X"),
+          modulate4X: readBooleanField(node, "Modulate4X"),
+          invertMask: readBooleanField(node, "InvertMask"),
+        };
+      },
+      readFadeNode(objectName) {
+        const node = reviewedProgramNode(slotOneProgram, objectName, "Engine.FadeColor");
+        return {
+          defaultMaterial: readDefaultMaterialObject(node),
+          fallbackMaterial: readNodeReference(node, "FallbackMaterial"),
+          color1: readFadeColor(node, "Color1"),
+          color2: readFadeColor(node, "Color2"),
+          colorFadeType: readEnumOrdinal(node, "ColorFadeType"),
+          fadePeriod: readNumberField(node, "FadePeriod"),
+          fadePhase: readNumberField(node, "FadePhase"),
+        };
+      },
+      readTextureNode(objectName) {
+        const program = objectName === nativeFlameGlowTextureObject ? slotOneProgram : slotZeroProgram;
+        const node = reviewedProgramNode(program, objectName, "Engine.Texture");
+        requireTileFlameGap(node.image !== null, `${objectName} pins no PNG texture image.`);
+        const image: AssetPackageFile = { path: node.image.path, sha256: node.image.sha256, bytes: node.image.bytes, mime: "image/png" };
+        return {
+          defaultMaterial: readDefaultMaterialObject(node),
+          fallbackMaterial: readNodeReference(node, "FallbackMaterial"),
+          detail: readNodeReference(node, "Detail"),
+          masked: readBooleanField(node, "bMasked"),
+          alphaTexture: readBooleanField(node, "bAlphaTexture"),
+          twoSided: readBooleanField(node, "bTwoSided"),
+          uBits: readNumberField(node, "UBits"),
+          vBits: readNumberField(node, "VBits"),
+          uClamp: readNumberField(node, "UClamp"),
+          vClamp: readNumberField(node, "VClamp"),
+          animNext: readNodeReference(node, "AnimNext"),
+          minFrameRate: programField(node, "MinFrameRate") !== null ? readNumberField(node, "MinFrameRate") : 0,
+          maxFrameRate: programField(node, "MaxFrameRate") !== null ? readNumberField(node, "MaxFrameRate") : 0,
+          totalFrameNum: programField(node, "TotalFrameNum") !== null ? readNumberField(node, "TotalFrameNum") : 0,
+          texture: {
+            object: objectName, width: readNumberField(node, "USize"), height: readNumberField(node, "VSize"),
+            format: readEnumOrdinal(node, "Format"), uClampMode: readEnumOrdinal(node, "UClampMode"),
+            vClampMode: readEnumOrdinal(node, "VClampMode"), image,
+          },
+        };
+      },
     };
-    const fadeNode = programNode(slotOneProgram, nativeFlameGlowFadeObject);
-    requireTileFlameGap(fadeNode.class === "Engine.FadeColor" && fadeNode.status === "reviewed", `${nativeFlameGlowFadeObject} is not a reviewed Engine.FadeColor.`);
-    requireExpectedDefaultMaterial(fadeNode);
-    requireTileFlameGap(readNodeReference(fadeNode, "FallbackMaterial") === nativeFlameGlowTextureObject, `${nativeFlameGlowFadeObject}.FallbackMaterial differs from ${nativeFlameGlowTextureObject}.`);
-    const fade = {
-      object: nativeFlameGlowFadeObject, color1: readFadeColor(fadeNode, "Color1"), color2: readFadeColor(fadeNode, "Color2"),
-      colorFadeType: readEnumOrdinal(fadeNode, "ColorFadeType"), fadePeriod: readNumberField(fadeNode, "FadePeriod"),
-      fadePhase: readNumberField(fadeNode, "FadePhase"),
-    };
-    const glow = readFlameTextureNode(slotOneProgram, nativeFlameGlowTextureObject, nativeFlameExpectedTextureFormat.glow);
-    requireTileFlameGap(readNodeReference(glow.node, "AnimNext") === null, "Glow texture must not animate.");
+    const built = buildValidatedNativeFlameGraph(reader, failTileFlameGap);
     const uniqueTextures = new Map<string, NativeFlameTexture>();
-    for (const texture of [...frames, glow.texture]) {
+    for (const texture of [...built.animation.frames, built.glow]) {
       if (!uniqueTextures.has(texture.image.path)) uniqueTextures.set(texture.image.path, texture);
     }
     const fetchedEntries = await Promise.all([...uniqueTextures.values()].map(async texture => {
@@ -313,7 +279,7 @@ export async function prepareNativeTileFlamePlan(
     const plan: NativeFlamePlan = {
       modelId: nativeFlameModelId, sourceMesh: nativeFlameSourceMesh, graph: null,
       slotGraphSha256s: [slotZeroProgram.graphSha256, slotOneProgram.graphSha256], billboard,
-      shaders: [slotZeroShader, slotOneShader], animation, glow: glow.texture, fade, combiner, resources,
+      ...built, resources,
       provenance: {
         graph: {
           slotZeroProgram: slotZeroProgramId, slotOneProgram: slotOneProgramId,
@@ -322,7 +288,6 @@ export async function prepareNativeTileFlamePlan(
         classes: new Map(), nodes: new Map(),
       },
     };
-    validateNativeFlamePlanContract(plan, failTileFlameGap);
     return { kind: "plan", plan, slotProgramIds: [slotZeroProgramId, slotOneProgramId] };
   } catch (error) {
     if (error instanceof TileFlamePlanGapError) return { kind: "gap", reason: error.gapReason };

@@ -185,13 +185,21 @@ export async function streamNativeTileChunks(scene: Scene, signal: AbortSignal, 
         residency: residencyNow, streamedTiles: streamedTiles(),
       };
     };
-    const flameDeclarationsByTile = new Map<string, ReturnType<typeof tileFlameDeclarations>>();
-    const flameDeclarationsFor = (queriedTileId: string) => {
+    type CachedTileFlameDeclarations =
+      | { readonly kind: "ok"; readonly flameModelArchive: ReturnType<typeof tileFlameDeclarations>["flameModelArchive"]; readonly declaredPlacementIds: readonly string[] }
+      | { readonly kind: "gap"; readonly reason: string };
+    const flameDeclarationsByTile = new Map<string, CachedTileFlameDeclarations>();
+    const flameDeclarationsFor = (queriedTileId: string): CachedTileFlameDeclarations | null => {
       let cached = flameDeclarationsByTile.get(queriedTileId);
       if (cached === undefined) {
         const tile = tiles.get(queriedTileId);
         if (tile === undefined) return null;
-        cached = tileFlameDeclarations(tile.chunks);
+        try {
+          cached = { kind: "ok", ...tileFlameDeclarations(tile.chunks) };
+        } catch (error) {
+          cached = { kind: "gap", reason: failureText(error) };
+          if (!tileGaps.has(queriedTileId)) tileGaps.set(queriedTileId, cached.reason);
+        }
         flameDeclarationsByTile.set(queriedTileId, cached);
       }
       return cached;
@@ -201,12 +209,17 @@ export async function streamNativeTileChunks(scene: Scene, signal: AbortSignal, 
       instances: loaded.instances.filter(instance => isNativeFlamePlacement(instance.source)),
     });
     const tileFlames: NativeTileFlameSource = {
-      declaredPlacementIds: () => [...levelSet.admittedTileIds()].sort().flatMap(admittedTileId => flameDeclarationsFor(admittedTileId)?.declaredPlacementIds ?? []),
+      declaredPlacementIds: () => [...levelSet.admittedTileIds()].sort().flatMap(admittedTileId => {
+        const declarations = flameDeclarationsFor(admittedTileId);
+        return declarations?.kind === "ok" ? declarations.declaredPlacementIds : [];
+      }),
       tileSource: queriedTileId => {
         const tile = tiles.get(queriedTileId);
         const declarations = flameDeclarationsFor(queriedTileId);
-        if (tile === undefined || declarations === null || declarations.flameModelArchive === null) return null;
-        return { tileId: queriedTileId, tileManifest: tile.manifest, flameModelArchive: declarations.flameModelArchive };
+        if (tile === undefined || declarations === null) return { kind: "absent" };
+        if (declarations.kind === "gap") return declarations;
+        if (declarations.flameModelArchive === null) return { kind: "absent" };
+        return { kind: "source", tileId: queriedTileId, tileManifest: tile.manifest, flameModelArchive: declarations.flameModelArchive };
       },
       residentChunks: () => activeResidency.residentChunks().map(flameChunkOf),
       subscribeChunkEvents: listener => activeResidency.subscribeChunkEvents({

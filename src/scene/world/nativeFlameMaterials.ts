@@ -8,8 +8,8 @@ import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import type { Scene } from "@babylonjs/core/scene";
 import { sha256 } from "../../assets/package/readAssetPackage";
 import {
-  nativeFlameMaximumAnimationFrames, validateNativeFlameFadeContract, validateNativeFlamePlanContract, type NativeFlamePlan,
-} from "./nativeMaterialGraph";
+  validateNativeFlameAnimationTiming, validateNativeFlameFadeContract, validateNativeFlamePlanContract, type NativeFlamePlan,
+} from "./nativeFlameGraphContract";
 import { decodeNativeStorePng } from "../../assets/native/decodeNativeStorePng";
 
 type RGBA = [number, number, number, number];
@@ -89,8 +89,7 @@ export function evaluateNativeFlameFade(fadeSeconds: number, fade: Fade) {
 
 export function selectNativeFlameFrame(textureSeconds: number, animation: Animation) {
   requireValue(Number.isFinite(textureSeconds) && textureSeconds >= 0, "textureSeconds must be finite and nonnegative.");
-  requireValue(Number.isFinite(animation.maxFrameRate) && animation.maxFrameRate > 0 && Number.isInteger(animation.totalFrameNum)
-    && animation.totalFrameNum >= 1 && animation.totalFrameNum <= nativeFlameMaximumAnimationFrames, "unsupported texture animation parameters.");
+  validateNativeFlameAnimationTiming(animation, failFlameMaterials);
   const stepSeconds = 1 / Math.min(100, Math.max(0.1, animation.maxFrameRate));
   const cycleSeconds = animation.totalFrameNum * stepSeconds;
   const quotient = textureSeconds / cycleSeconds;
@@ -117,10 +116,10 @@ export async function createNativeFlameMaterials(scene: Scene, plan: NativeFlame
   validateNativeFlamePlanContract(plan, failFlameMaterials);
   selectNativeFlameFrame(0, plan.animation);
   const validateBindings = (incoming: readonly NativeFlameMaterialBinding[], existingMeshes: ReadonlySet<AbstractMesh>) => {
-    requireValue(existingMeshes.size + incoming.length <= maximumFlameMaterialBindings, "duplicate or excessive mesh bindings.");
+    requireValue(existingMeshes.size + incoming.length <= maximumFlameMaterialBindings, "excessive mesh bindings.");
     const seen = new Set<AbstractMesh>();
     for (const { mesh, slot, expectedMaterial } of incoming) {
-      requireValue(!seen.has(mesh) && !existingMeshes.has(mesh), "duplicate or excessive mesh bindings.");
+      requireValue(!seen.has(mesh) && !existingMeshes.has(mesh), "duplicate mesh bindings.");
       seen.add(mesh);
       requireValue((slot === 0 || slot === 1) && mesh.getScene() === scene && (!expectedMaterial || expectedMaterial.getScene() === scene) &&
         !mesh.skeleton && !mesh.morphTargetManager && !mesh.isAnInstance && !mesh.hasInstances && !mesh.hasThinInstances && mesh.isVerticesDataPresent("position") && mesh.isVerticesDataPresent("uv"), "binding requires a same-scene static mesh with source UVs.");

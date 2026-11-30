@@ -31,8 +31,13 @@ export class NativeSliceFlames {
   gap: string | null = null;
   clock: NativeFlameReplayClock | undefined;
   loadedSectionListsNoFlamePlacements = false;
+  private releaseToStaticMesh: (() => void) | undefined;
 
   constructor(private readonly camera: ArcRotateCamera) {}
+
+  setReleaseToStaticMesh(release: (() => void) | undefined): void {
+    this.releaseToStaticMesh = release;
+  }
 
   dispose(): void {
     this.presentation?.dispose();
@@ -48,6 +53,7 @@ export class NativeSliceFlames {
 
   fail(error: unknown): void {
     this.dispose();
+    this.releaseToStaticMesh?.();
     this.failure = error instanceof Error ? error.message : "Native flame preview update failed.";
   }
 
@@ -155,6 +161,7 @@ export async function loadNativeSliceWorld(scene: Scene, camera: ArcRotateCamera
         if (!section.spawnCandidate) throw new Error("The staged native section has no source-derived surface candidate.");
         origin = section.spawnCandidate.add(settings.origin);
         if (settings.flamePreviewEnabled !== false) {
+          flames.setReleaseToStaticMesh(() => section?.tileFlames?.releaseToStaticMeshMaterials());
           releases.push(() => flames.dispose());
           await prepareFlames(scene, section, settings, flames, flameLifetime.signal, options);
         } else {

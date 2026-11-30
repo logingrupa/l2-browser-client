@@ -3,7 +3,7 @@ import type { Node } from "@babylonjs/core/node";
 import { Matrix } from "@babylonjs/core/Maths/math.vector";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { sourcePositionToWorld, worldPositionToSource } from "../../world/sourceFrame";
-import { nativeFlameSourceMesh } from "./nativeMaterialGraph";
+import { nativeFlameSourceMesh } from "./nativeFlameGraphContract";
 
 export type NativeFlamePosition = readonly [number, number, number];
 export interface NativeFlameBillboardBinding {
@@ -11,7 +11,6 @@ export interface NativeFlameBillboardBinding {
   readonly root: TransformNode;
   readonly sourceMesh: string;
   readonly sourceMatrix: readonly number[];
-  readonly expectedSourceLocation?: NativeFlamePosition;
 }
 export interface NativeFlameBillboardEvaluation {
   readonly directionNative: NativeFlamePosition;
@@ -29,7 +28,7 @@ export interface NativeFlameBillboardInspection {
   placements: { placementId: string; active: boolean; childCount: number; held: boolean; reason: string | null; billboardYaw: number | null }[];
   numericalModel: string;
   targetPolicy: "explicit-caller-supplied-native-location";
-  prePivot: "verified-zero" | "unverified-baked-in-placement-matrix";
+  prePivot: "unverified-baked-in-placement-matrix";
   actorYawPolicy: "authored-zero-yaw" | "replace-actor-yaw-native-unverified";
   nativeCamera: "unverified";
   nativeLighting: "unverified";
@@ -87,11 +86,11 @@ function sameMatrix(matrix: Matrix, source: readonly number[]): boolean {
   return matrix.asArray().every((value, index) => value === source[index]);
 }
 
-function matchConverterYawMatrix(matrix: readonly number[]): { readonly actorCos: number; readonly actorSin: number } | null {
+export function matchConverterYawMatrix(matrix: readonly number[]): { readonly actorCos: number; readonly actorSin: number } | null {
   const scale = matrix[5]!;
   if (!(scale > 0 && matrix[1] === 0 && matrix[3] === 0 && matrix[4] === 0 && matrix[6] === 0 && matrix[7] === 0
     && matrix[9] === 0 && matrix[11] === 0 && matrix[15] === 1)) return null;
-  if (Math.fround(matrix[0]!) !== Math.fround(matrix[10]!) || Math.fround(matrix[2]!) !== Math.fround(-matrix[8]!)) return null;
+  if (matrix[0] !== matrix[10] || matrix[2] !== -matrix[8]!) return null;
   let angle = Math.atan2(matrix[2]! / scale, matrix[0]! / scale);
   if (angle < 0) angle += 2 * Math.PI;
   const baseIndex = Math.round((angle * 16384) / (2 * Math.PI)) & 16383;
@@ -99,33 +98,24 @@ function matchConverterYawMatrix(matrix: readonly number[]): { readonly actorCos
     const index = (baseIndex + delta) & 16383;
     const cosFloat32 = nativeFlameSineTableFloat32(index + 4096);
     const sinFloat32 = nativeFlameSineTableFloat32(index);
-    const matchesFloat64 = matrix[0] === cosFloat32 * scale && matrix[2] === sinFloat32 * scale
-      && matrix[8] === -sinFloat32 * scale && matrix[10] === cosFloat32 * scale;
-    const matchesFloat32 = Math.fround(matrix[0]!) === Math.fround(cosFloat32 * scale) && Math.fround(matrix[2]!) === Math.fround(sinFloat32 * scale)
-      && Math.fround(matrix[8]!) === Math.fround(-sinFloat32 * scale) && Math.fround(matrix[10]!) === Math.fround(cosFloat32 * scale);
-    if (matchesFloat64 || matchesFloat32) return { actorCos: cosFloat32, actorSin: sinFloat32 };
+    if (matrix[0] === cosFloat32 * scale && matrix[2] === sinFloat32 * scale
+      && matrix[8] === -sinFloat32 * scale && matrix[10] === cosFloat32 * scale) {
+      return { actorCos: cosFloat32, actorSin: sinFloat32 };
+    }
   }
   return null;
 }
 
-function validateSource(binding: NativeFlameBillboardBinding): { readonly actorCos: number; readonly actorSin: number; readonly prePivotVerified: boolean } {
+function validateSource(binding: NativeFlameBillboardBinding): { readonly actorCos: number; readonly actorSin: number } {
   requireValue(binding.placementId.length > 0 && binding.sourceMesh === nativeFlameSourceMesh, "placement identity or source mesh is unsupported.");
   const matrix = binding.sourceMatrix;
   requireValue(matrix.length === 16 && matrix.every(Number.isFinite), "source matrix must contain sixteen finite components.");
   const matchedYaw = matchConverterYawMatrix(matrix);
   requireValue(matchedYaw !== null, "source matrix differs from positive uniform scale, converter yaw-only rotation and affine translation.");
-  let prePivotVerified = false;
-  if (binding.expectedSourceLocation !== undefined) {
-    const expectedTranslation = nativeFlameNativeToBrowser(binding.expectedSourceLocation);
-    const matchesTranslation = expectedTranslation.every((value, axis) => matrix[12 + axis] === value)
-      || expectedTranslation.every((value, axis) => Math.fround(matrix[12 + axis]!) === Math.fround(value));
-    requireValue(matchesTranslation, "source matrix translation differs from expected actor location (nonzero PrePivot is unsupported).");
-    prePivotVerified = true;
-  }
   const pivot = binding.root.getPivotMatrix();
   requireValue(!binding.root.isUsingPostMultiplyPivotMatrix() &&
     (sameMatrix(pivot, matrix) || sameMatrix(pivot, matrix.map(Math.fround))), "placement pretransform differs from its original source matrix.");
-  return { ...matchedYaw, prePivotVerified };
+  return matchedYaw;
 }
 
 function billboardWrapperMatrix(evaluation: NativeFlameBillboardEvaluation, actorCos: number, actorSin: number): readonly number[] {
@@ -141,7 +131,6 @@ interface FlameBillboardRecord {
   originalPivotMatrix: number[];
   actorCos: number;
   actorSin: number;
-  prePivotVerified: boolean;
   children: { node: TransformNode; originalParent: Node | null; released: boolean }[];
   wrapper: TransformNode | null;
   active: boolean;
@@ -158,12 +147,12 @@ export function createNativeFlameBillboards(scene: Scene, bindings: readonly Nat
   const records: FlameBillboardRecord[] = bindings.map(binding => {
     const { root } = binding;
     requireValue(root.getScene() === scene && !root.isDisposed() && root.getClassName() === "TransformNode" && !attachedPlacementRoots.has(root), "placement root is unavailable or already owned.");
-    const { actorCos, actorSin, prePivotVerified } = validateSource(binding);
+    const { actorCos, actorSin } = validateSource(binding);
     const children = root.getChildren(undefined, true);
     requireValue(children.length > 0 && children.every(child => child instanceof TransformNode), "placement requires original transform children.");
     requireValue(root.getDescendants().every(node => !(node instanceof TransformNode) || !node.isWorldMatrixFrozen), "frozen descendants cannot follow a reversible billboard wrapper.");
     requireValue([...root.computeWorldMatrix(true).asArray()].every(Number.isFinite), "placement world matrix must be finite.");
-    return { placementId: binding.placementId, root, originalPivotMatrix: [...root.getPivotMatrix().asArray()], actorCos, actorSin, prePivotVerified,
+    return { placementId: binding.placementId, root, originalPivotMatrix: [...root.getPivotMatrix().asArray()], actorCos, actorSin,
       children: (children as TransformNode[]).map(node => ({ node, originalParent: node.parent, released: false })),
       wrapper: null, active: true, held: false, reason: null, billboardYaw: null };
   });
@@ -204,8 +193,6 @@ export function createNativeFlameBillboards(scene: Scene, bindings: readonly Nat
   const observer = scene.onDisposeObservable.addOnce(dispose);
   signal.addEventListener("abort", dispose, { once: true });
   if (signal.aborted) dispose();
-  const prePivot: NativeFlameBillboardInspection["prePivot"] = records.length > 0 && records.every(entry => entry.prePivotVerified)
-    ? "verified-zero" : "unverified-baked-in-placement-matrix";
   const actorYawPolicy: NativeFlameBillboardInspection["actorYawPolicy"] = records.some(entry => entry.actorCos !== 1 || entry.actorSin !== 0)
     ? "replace-actor-yaw-native-unverified" : "authored-zero-yaw";
   return {
@@ -242,7 +229,7 @@ export function createNativeFlameBillboards(scene: Scene, bindings: readonly Nat
           childCount: entry.children.filter(child => !child.released && !child.node.isDisposed() && child.node.parent === entry.wrapper).length,
           held: entry.held, reason: entry.reason, billboardYaw: entry.billboardYaw })),
         numericalModel: numericalModelDescription, targetPolicy: "explicit-caller-supplied-native-location",
-        prePivot, actorYawPolicy, nativeCamera: "unverified", nativeLighting: "unverified", nativeParity: "unverified" };
+        prePivot: "unverified-baked-in-placement-matrix", actorYawPolicy, nativeCamera: "unverified", nativeLighting: "unverified", nativeParity: "unverified" };
     },
     dispose,
   };

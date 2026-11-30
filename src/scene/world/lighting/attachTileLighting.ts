@@ -64,7 +64,7 @@ export interface TileLightingChunkSurfaces {
   readonly chunkId: string;
   readonly bspChunk: TileLightingBspChunk | null;
   readonly staticMeshPlacements: readonly StaticMeshPlacementSurfaces[];
-  readonly staticMeshVisibilityPlacements?: readonly NativeTileChunkPlacement[];
+  readonly staticMeshVisibilityPlacements: readonly NativeTileChunkPlacement[];
   readonly terrainMeshes: readonly AbstractMesh[];
 }
 
@@ -186,9 +186,8 @@ export async function attachTileLighting(scene: Scene, manifest: NativeTileManif
       await staticMeshBinding.addChunk(surfaces.chunkId, surfaces.staticMeshPlacements);
       terrainVertexLighting.addChunk(surfaces.chunkId, surfaces.terrainMeshes, hourlyEnvironment);
       await terrainLayerBinding.addChunk(surfaces.chunkId, surfaces.terrainMeshes);
-      const visibilityPlacements = surfaces.staticMeshVisibilityPlacements ?? surfaces.staticMeshPlacements.map(({ placement }) => placement);
-      if (visibilityPlacements.length > 0) {
-        staticMeshVisibility.addChunk(surfaces.chunkId, visibilityPlacements.map(({ sourceActor, exportIndex }) => ({ sourceActor, exportIndex })));
+      if (surfaces.staticMeshVisibilityPlacements.length > 0) {
+        staticMeshVisibility.addChunk(surfaces.chunkId, surfaces.staticMeshVisibilityPlacements.map(({ sourceActor, exportIndex }) => ({ sourceActor, exportIndex })));
       }
     },
     removeChunk(chunkId) {

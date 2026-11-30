@@ -158,17 +158,30 @@ test("renders native flame shaders on WebGPU in the source world", async ({ page
   expect(startTile.placements.find(placement => placement.id === framedTileFlamePlacementId)?.sourceMesh).toBe(servedTileFlameMesh);
   const errors = await openWebGPUSourceWorld(page);
   await waitForFullStartTileResidency(page, startTile);
+  let settled: { readonly initial: ReturnType<NonNullable<Window["__nativeSlice"]>["snapshot"]>; readonly residencyFlames: ReturnType<typeof servedFlameCountsForResidency> } | null = null;
   await expect.poll(async () => {
     const snapshot = await page.evaluate(() => window.__nativeSlice!.snapshot());
+    const residency = snapshot.world?.residency;
+    if (residency === undefined) return "residency-absent";
     const flames = snapshot.nativeFlames;
-    if (flames?.status !== "ready") return "not-ready";
-    if (flames.placements.some(entry => entry.status === "pending")) return "pending";
+    if (flames?.status !== "ready") return `status:${flames?.status ?? "absent"}`;
+    if (flames.pendingTileCheckCount !== 0) return `pending-tile-checks:${flames.pendingTileCheckCount}`;
+    if (flames.placements.some(entry => entry.status === "pending")) return "pending-placements";
     const activeIds = new Set(flames.placements.filter(entry => entry.status === "active").map(entry => entry.placementId));
-    return expectedFlames.placementIds.every(id => activeIds.has(id)) ? "settled" : "missing";
+    if (!expectedFlames.placementIds.every(id => activeIds.has(id))) return "missing-start-tile-flames";
+    const admittedTileIds = [sandboxStartTileId, ...residency.levelSet.attachedTileIds];
+    const residencyFlames = servedFlameCountsForResidency(admittedTileIds, residency.loadedCellIds);
+    const countsMatch = flames.placementCounts.declared === residencyFlames.declaredCount
+      && flames.placementCounts.eligible === residencyFlames.residentCount
+      && flames.placementCounts.active === residencyFlames.residentCount
+      && flames.placementCounts.skipped === 0 && flames.placementCounts.released === 0
+      && flames.materials?.bindingCounts.requested === residencyFlames.residentBindingCount
+      && flames.materials?.bindingCounts.active === residencyFlames.residentBindingCount;
+    if (!countsMatch) return `counts:${flames.placementCounts.active}/${residencyFlames.residentCount}`;
+    settled = { initial: snapshot, residencyFlames };
+    return "settled";
   }, { timeout: 60_000 }).toBe("settled");
-  const initial = await page.evaluate(() => window.__nativeSlice!.snapshot());
-  const admittedTileIds = [sandboxStartTileId, ...(initial.world?.residency?.levelSet.attachedTileIds ?? [])];
-  const residencyFlames = servedFlameCountsForResidency(admittedTileIds, initial.world?.residency?.loadedCellIds ?? []);
+  const { initial, residencyFlames } = settled!;
   expect(initial.flameFailure).toBeNull();
   expect(initial.nativeFlames).toMatchObject({ status: "ready", failure: null, disposed: false,
     placementCounts: { declared: residencyFlames.declaredCount, eligible: residencyFlames.residentCount, active: residencyFlames.residentCount,

@@ -168,7 +168,7 @@ describe("native slice runtime startup", () => {
     const snapshot = window.__nativeSlice!.snapshot();
     expect(snapshot.worldSourceGaps?.map(sourceGap => sourceGap.gap)).toEqual(["footsteps-no-tile-scoped-source", "stepsounds-no-tile-scoped-source",
       "deco-grass-no-tile-scoped-source", "section-flames-no-tile-scoped-source"]);
-    expect(snapshot.worldSourceGaps).toEqual(sandboxWorldSourceGaps(true));
+    expect(snapshot.worldSourceGaps).toEqual(sandboxWorldSourceGaps(true, null));
     expect(runtimeBoundaryMocks.sheetGroups.has("sandbox-world-source-gaps")).toBe(true);
   });
 
@@ -178,7 +178,7 @@ describe("native slice runtime startup", () => {
     if (flameCase === "failed") runtimeBoundaryMocks.flames.mockRejectedValueOnce(new Error("Flame preparation failed"));
     stops.push(await startRuntime({ ...baseRuntimeSettings, flamePreviewEnabled: flameCase !== "preview-off" }, new AbortController().signal));
     const snapshot = window.__nativeSlice!.snapshot();
-    expect(snapshot.worldSourceGaps).toEqual(sandboxWorldSourceGaps(false));
+    expect(snapshot.worldSourceGaps).toEqual(sandboxWorldSourceGaps(false, null));
     expect(snapshot.flameFailure).toBe(flameCase === "failed" ? "Flame preparation failed" : null);
   });
 

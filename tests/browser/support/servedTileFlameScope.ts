@@ -28,7 +28,7 @@ export function servedFlameCountsForResidency(admittedTileIds: readonly string[]
   let residentCount = 0;
   for (const tileId of new Set(admittedTileIds)) {
     const record = catalog.tiles.map(readTileCatalogRecord).find(tile => tile.tile === tileId);
-    if (record === undefined) continue;
+    if (record === undefined) throw new Error(`Admitted tile ${tileId} is absent from the served catalog.`);
     const tile = JSON.parse(readFileSync(resolve("public", record.manifest.slice(1)), "utf8")) as {
       readonly chunks: readonly { readonly chunkId: string; readonly manifest: string }[];
     };

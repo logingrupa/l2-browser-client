@@ -1,7 +1,7 @@
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
-import { nativeFlameModelId, nativeFlameSourceMesh } from "../../src/scene/world/nativeMaterialGraph";
+import { nativeFlameModelId, nativeFlameSourceMesh } from "../../src/scene/world/nativeFlameGraphContract";
 import { baseRuntimeSettings, runtimeBoundaryMocks, useNativeSliceRuntimeHarness } from "../support/nativeSliceRuntimeHarness";
 import { registerFlamePresentationWorldCases, sourceSectionTestWorld } from "../support/nativeSliceRuntimeWorldCases";
 import { describe, expect, it, vi } from "vitest";
@@ -73,7 +73,7 @@ describe("native slice runtime flame presentation", () => {
       manifestSha256: "a".repeat(64),
       tileFlames: {
         declaredPlacementIds: () => [residentId, unloadedId],
-        tileSource: () => null, residentChunks: () => [], subscribeChunkEvents: () => () => {},
+        tileSource: () => ({ kind: "absent" }), residentChunks: () => [], subscribeChunkEvents: () => () => {},
         releaseToStaticMeshMaterials: vi.fn(),
       },
       setTerrainPreview: vi.fn(), dispose: () => { flameMesh.dispose(); flameRoot.dispose(); ground.dispose(); },

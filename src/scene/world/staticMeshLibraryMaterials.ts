@@ -92,13 +92,19 @@ export function joinStaticMeshSlot(listing: StaticMeshMaterialsListing, sourceOb
   return { kind: "program", sourceObject: entry.sourceObject, programMaterialId: entry.programMaterialId };
 }
 
-export async function loadStaticMeshMaterialsListing(manifest: NativeTileManifest, signal: AbortSignal): Promise<StaticMeshMaterialsLoad> {
+export async function fetchStaticMeshMaterialsListing(manifest: NativeTileManifest, signal: AbortSignal): Promise<StaticMeshMaterialsListing | null> {
   const resource = manifest.resources.find(entry => entry.kind === staticMeshMaterialsResourceKind);
-  if (resource === undefined) return { listing: null, gap: staticMeshMaterialsResourceAbsentReason };
+  if (resource === undefined) return null;
+  const bytes = await fetchVerifiedNativeResource(resource.manifest, resource.manifestSha256, signal, resource.manifestBytes);
+  const label = `Native tile ${manifest.tileId} static mesh materials`;
+  return parseStaticMeshMaterialsListing(decodeNativeJsonResource(bytes, label), manifest.tileId);
+}
+
+export async function loadStaticMeshMaterialsListing(manifest: NativeTileManifest, signal: AbortSignal): Promise<StaticMeshMaterialsLoad> {
   try {
-    const bytes = await fetchVerifiedNativeResource(resource.manifest, resource.manifestSha256, signal, resource.manifestBytes);
-    const label = `Native tile ${manifest.tileId} static mesh materials`;
-    return { listing: parseStaticMeshMaterialsListing(decodeNativeJsonResource(bytes, label), manifest.tileId), gap: null };
+    const listing = await fetchStaticMeshMaterialsListing(manifest, signal);
+    if (listing === null) return { listing: null, gap: staticMeshMaterialsResourceAbsentReason };
+    return { listing, gap: null };
   } catch (error) {
     signal.throwIfAborted();
     return { listing: null, gap: `${listingInvalidReasonPrefix}${error instanceof Error ? error.message : String(error)}` };

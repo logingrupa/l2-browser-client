@@ -1,52 +1,19 @@
 import { sha256, type AssetPackage, type AssetPackageFile } from "../../assets/package/readAssetPackage";
+import {
+  buildValidatedNativeFlameGraph, nativeFlameExpectedDefaultMaterial, nativeFlameInactiveShaderFlags,
+  nativeFlameInactiveShaderReferences, nativeFlameModelId, nativeFlameSlotRoots, nativeFlameSourceMesh,
+  nativeFlameGlowTextureObject, readNativeFlameBillboardPropertyTag, validateNativeFlamePngHeader,
+  type NativeFlameColor, type NativeFlameNodeReader, type NativeFlamePlan, type NativeFlameTexture,
+} from "./nativeFlameGraphContract";
+
+export type { NativeFlamePlan, NativeFlameTexture };
 
 type RecordValue = Record<string, unknown>;
 
-export interface NativeFlameColor {
-  readonly bgraHex: string;
-  readonly rgbaBytes: readonly [number, number, number, number];
-}
-
-export interface NativeFlameTexture {
-  readonly object: string;
-  readonly width: number;
-  readonly height: number;
-  readonly format: number;
-  readonly uClampMode: number;
-  readonly vClampMode: number;
-  readonly image: AssetPackageFile;
-}
-
-export interface PreservedNativeFlameTexture extends NativeFlameTexture {
+interface PreservedNativeFlameTexture extends NativeFlameTexture {
   readonly rawExport: AssetPackageFile;
   readonly dds: AssetPackageFile | null;
   readonly mips: readonly (AssetPackageFile & { level: number; width: number; height: number })[];
-}
-
-export interface NativeFlameShader {
-  readonly slot: 0 | 1;
-  readonly object: string;
-  readonly diffuse: string;
-  readonly outputBlending: number;
-  readonly twoSided: boolean;
-  readonly zWrite: boolean;
-  readonly alphaTest: boolean;
-  readonly alphaRef: number;
-}
-
-export interface NativeFlamePlan {
-  readonly modelId: string;
-  readonly sourceMesh: string;
-  readonly graph: AssetPackageFile | null;
-  readonly slotGraphSha256s: readonly [string, string];
-  readonly billboard: boolean;
-  readonly shaders: readonly [NativeFlameShader, NativeFlameShader];
-  readonly animation: { readonly frames: readonly NativeFlameTexture[]; readonly minFrameRate: number; readonly maxFrameRate: number; readonly totalFrameNum: number };
-  readonly glow: NativeFlameTexture;
-  readonly fade: { readonly object: string; readonly color1: NativeFlameColor; readonly color2: NativeFlameColor; readonly colorFadeType: number; readonly fadePeriod: number; readonly fadePhase: number };
-  readonly combiner: { readonly object: string; readonly material1: string; readonly material2: string; readonly mask: null; readonly combineOperation: number; readonly alphaOperation: number; readonly modulate2X: boolean; readonly modulate4X: boolean; readonly invertMask: boolean };
-  readonly resources: ReadonlyMap<string, Uint8Array>;
-  readonly provenance: { readonly graph: RecordValue; readonly classes: ReadonlyMap<string, RecordValue>; readonly nodes: ReadonlyMap<string, RecordValue> };
 }
 
 export interface PreservedNativeFlamePlan extends NativeFlamePlan {
@@ -54,26 +21,6 @@ export interface PreservedNativeFlamePlan extends NativeFlamePlan {
   readonly animation: { readonly frames: readonly PreservedNativeFlameTexture[]; readonly minFrameRate: number; readonly maxFrameRate: number; readonly totalFrameNum: number };
   readonly glow: PreservedNativeFlameTexture;
 }
-
-export const nativeFlameSourceMesh = "FX_E_S.Flameset.Default_Flame01";
-export const nativeFlameModelId = `interlude:${nativeFlameSourceMesh}`;
-export const nativeFlameTexturePrefix = "FX_E_T.Flameset.";
-export const nativeFlameSlotRoots = [`${nativeFlameTexturePrefix}Default_Flame_Final`, `${nativeFlameTexturePrefix}de_fire_glow_shader`] as const;
-export const nativeFlameFirstFrameObject = `${nativeFlameTexturePrefix}de_fire_0000`;
-export const nativeFlameGlowCombinerObject = `${nativeFlameTexturePrefix}de_fire_glow_s`;
-export const nativeFlameGlowTextureObject = `${nativeFlameTexturePrefix}de_fire_glow`;
-export const nativeFlameGlowFadeObject = `${nativeFlameTexturePrefix}FadeColor0`;
-export const nativeFlameExpectedDefaultMaterial = "Engine.DefaultTexture";
-export const nativeFlameExpectedShaderBlending = [5, 3] as const;
-export const nativeFlameExpectedTextureFormat = { animation: 3, glow: 8 } as const;
-export const nativeFlameMaximumAnimationFrames = 64;
-export const nativeFlameMaximumTextureEdge = 1024;
-export const nativeFlameInactiveShaderReferences = [
-  "FallbackMaterial", "Opacity", "Specular", "SpecularityMask", "SelfIllumination", "SelfIlluminationMask", "Detail", "NormalMap",
-] as const;
-export const nativeFlameInactiveShaderFlags = [
-  "Wireframe", "ModulateStaticLighting2X", "PerformLightingOnSpecularPass", "TreatAsTwoSided", "ZWrite", "AlphaTest",
-] as const;
 
 const pinnedEnginePackageSha256 = "9b04ff5cb4258e84dfa8efbdd85d9121f3bdcb5822a9a21ca69d200d05a69761";
 const pinnedCorePackageSha256 = "de5f0ee0a773327bce13c96622fd3c654cff7db88b9be065d1232590c140fda0";
@@ -118,70 +65,6 @@ function decodeCompactIndex(bytes: Uint8Array): number {
   }
   if (more) failFlameGraph("object index is truncated.");
   return bytes[0]! & 128 ? -value : value;
-}
-
-export function validateNativeFlamePngHeader(
-  bytes: Uint8Array, expectedWidth: number, expectedHeight: number, fail: (message: string) => never,
-): void {
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  if (bytes.length < 33 || bytesToHex(bytes.subarray(0, 8)) !== "89504e470d0a1a0a" || view.getUint32(8) !== 13
-    || bytesToHex(bytes.subarray(12, 16)) !== "49484452" || view.getUint32(16) !== expectedWidth || view.getUint32(20) !== expectedHeight) {
-    fail("PNG dimensions/header differ.");
-  }
-}
-
-export function validateNativeFlameFadeContract(fade: NativeFlamePlan["fade"], fail: (message: string) => never): void {
-  if (fade.colorFadeType !== 1) fail("unsupported FadeColor operation.");
-  if (!Number.isFinite(Math.fround(fade.fadePeriod)) || Math.fround(fade.fadePeriod) <= 0 || !Number.isFinite(Math.fround(fade.fadePhase))) {
-    fail("unsupported FadeColor period/phase.");
-  }
-  for (const color of [fade.color1, fade.color2]) {
-    if (color.rgbaBytes.length !== 4 || !color.rgbaBytes.every(value => Number.isInteger(value) && value >= 0 && value <= 255)) {
-      fail("invalid source color bytes.");
-    }
-  }
-}
-
-export function validateNativeFlamePlanContract(plan: NativeFlamePlan, fail: (message: string) => never): void {
-  if (plan.modelId !== nativeFlameModelId || plan.sourceMesh !== nativeFlameSourceMesh) fail("unsupported source mesh.");
-  if (plan.shaders.length !== 2 || !plan.shaders.every((shader, slot) =>
-    shader.slot === slot && shader.object === nativeFlameSlotRoots[slot] && shader.outputBlending === nativeFlameExpectedShaderBlending[slot]
-    && typeof shader.twoSided === "boolean" && shader.zWrite === false && shader.alphaTest === false && shader.alphaRef === 0)) {
-    fail("unsupported shader blend/depth/alpha operation.");
-  }
-  const combine = plan.combiner;
-  if (combine.object !== nativeFlameGlowCombinerObject || combine.combineOperation !== 2 || combine.alphaOperation !== 0
-    || combine.modulate2X !== true || combine.modulate4X !== false || combine.mask !== null || combine.invertMask !== false) {
-    fail("unsupported combiner operation.");
-  }
-  if (plan.animation.frames.length !== plan.animation.totalFrameNum
-    || !Number.isInteger(plan.animation.totalFrameNum) || plan.animation.totalFrameNum < 1 || plan.animation.totalFrameNum > nativeFlameMaximumAnimationFrames
-    || !Number.isFinite(plan.animation.maxFrameRate) || plan.animation.maxFrameRate <= 0) {
-    fail("unsupported texture animation parameters.");
-  }
-  if (plan.shaders[0].diffuse !== plan.animation.frames[0]?.object || plan.shaders[1].diffuse !== combine.object
-    || combine.material1 !== plan.glow.object || combine.material2 !== plan.fade.object
-    || plan.glow.object !== nativeFlameGlowTextureObject || plan.fade.object !== nativeFlameGlowFadeObject) {
-    fail("shader dependency differs from the validated plan.");
-  }
-  validateNativeFlameFadeContract(plan.fade, fail);
-  if (plan.fade.color1.rgbaBytes[3] !== 0 || plan.fade.color2.rgbaBytes[3] !== 0) fail("unsupported nonzero combiner constant alpha.");
-  const firstFrame = plan.animation.frames[0]!;
-  for (const [index, frame] of plan.animation.frames.entries()) {
-    if (frame.object !== `${nativeFlameTexturePrefix}de_fire_${String(index).padStart(4, "0")}`
-      || frame.width !== firstFrame.width || frame.height !== firstFrame.height) {
-      fail("animation frame sequence or dimensions differ.");
-    }
-  }
-  for (const texture of [...plan.animation.frames, plan.glow]) {
-    const expectedFormat = texture === plan.glow ? nativeFlameExpectedTextureFormat.glow : nativeFlameExpectedTextureFormat.animation;
-    if (!Number.isInteger(texture.width) || !Number.isInteger(texture.height)
-      || texture.width <= 0 || texture.height <= 0 || texture.width > nativeFlameMaximumTextureEdge || texture.height > nativeFlameMaximumTextureEdge
-      || (texture.uClampMode !== 0 && texture.uClampMode !== 1) || (texture.vClampMode !== 0 && texture.vClampMode !== 1)
-      || texture.format !== expectedFormat) {
-      fail("unsupported texture dimensions, format or addressing.");
-    }
-  }
 }
 
 export async function prepareNativeFlameGraph(asset: AssetPackage): Promise<PreservedNativeFlamePlan> {
@@ -298,81 +181,77 @@ export async function prepareNativeFlameGraph(asset: AssetPackage): Promise<Pres
   const scalar = (nodeValues: RecordValue, key: string) => requireFiniteNumber(nodeValues[key] === undefined ? 0 : nodeValues[key], key);
   const flag = (nodeValues: RecordValue, key: string) => nodeValues[key] === undefined ? false : typeof nodeValues[key] === "boolean" ? nodeValues[key] as boolean : failFlameGraph(`${key} must be boolean.`);
   const ref = (nodeValues: RecordValue, key: string) => readQualifiedReference(nodeValues[key], key);
-  function expectedRef(nodeValues: RecordValue, key: string, expected: string | null): void { if (ref(nodeValues, key) !== expected) failFlameGraph(`unsupported ${key} dependency.`); }
-  function requireInactiveFields(nodeValues: RecordValue, refs: readonly string[], flags: readonly string[]): void {
-    for (const key of refs) expectedRef(nodeValues, key, null);
-    for (const key of flags) if (flag(nodeValues, key)) failFlameGraph(`unsupported active ${key}.`);
-  }
-  const shader = (slot: 0 | 1): NativeFlameShader => {
-    const name = nativeFlameSlotRoots[slot];
-    const data = values(name, "Engine.Shader", [
-      ...baseFields, "DetailScale", "Diffuse", "OutputBlending", "TwoSided", "AlphaRef",
-      ...nativeFlameInactiveShaderReferences, ...nativeFlameInactiveShaderFlags,
-    ]);
-    const diffuse = slot === 0 ? nativeFlameFirstFrameObject : nativeFlameGlowCombinerObject;
-    expectedRef(data, "Diffuse", diffuse);
-    expectedRef(data, "DefaultMaterial", nativeFlameExpectedDefaultMaterial);
-    requireInactiveFields(data, nativeFlameInactiveShaderReferences, nativeFlameInactiveShaderFlags);
-    const outputBlending = scalar(data, "OutputBlending");
-    if (outputBlending !== nativeFlameExpectedShaderBlending[slot]) failFlameGraph("unsupported shader blending operation.");
-    return { slot, object: name, diffuse, outputBlending, twoSided: flag(data, "TwoSided"), zWrite: flag(data, "ZWrite"), alphaTest: flag(data, "AlphaTest"), alphaRef: requireIntegerInRange(data.AlphaRef ?? 0, 0, 255, "AlphaRef") };
-  };
-  const shaders = [shader(0), shader(1)] as const;
-  const combine = values(nativeFlameGlowCombinerObject, "Engine.Combiner", [...baseFields, "CombineOperation", "AlphaOperation", "Material1", "Material2", "Mask", "Modulate2X", "Modulate4X", "InvertMask"]);
-  expectedRef(combine, "Material1", nativeFlameGlowTextureObject); expectedRef(combine, "Material2", nativeFlameGlowFadeObject); expectedRef(combine, "DefaultMaterial", nativeFlameExpectedDefaultMaterial);
-  requireInactiveFields(combine, ["Mask", "FallbackMaterial"], ["Modulate4X", "InvertMask"]);
-  if (scalar(combine, "CombineOperation") !== 2 || scalar(combine, "AlphaOperation") !== 0) failFlameGraph("unsupported combiner operation.");
-  const combiner = { object: nativeFlameGlowCombinerObject, material1: nativeFlameGlowTextureObject, material2: nativeFlameGlowFadeObject, mask: null, combineOperation: scalar(combine, "CombineOperation"), alphaOperation: scalar(combine, "AlphaOperation"), modulate2X: flag(combine, "Modulate2X"), modulate4X: flag(combine, "Modulate4X"), invertMask: flag(combine, "InvertMask") };
-  const fadeData = values(nativeFlameGlowFadeObject, "Engine.FadeColor", [...baseFields, "Color1", "Color2", "ColorFadeType", "FadePeriod", "FadePhase"]);
-  expectedRef(fadeData, "DefaultMaterial", nativeFlameExpectedDefaultMaterial); expectedRef(fadeData, "FallbackMaterial", nativeFlameGlowTextureObject);
   function decodeSerializedBgraColor(value: unknown): NativeFlameColor {
     const data = requireRecord(value, "Color"), hex = data.unparsedHex;
     if (data.struct !== "Color" || data.type !== 10 || typeof hex !== "string" || !/^[a-f0-9]{8}$/.test(hex)) failFlameGraph("unsupported source Color layout.");
     const bytes = [0, 2, 4, 6].map(index => Number.parseInt(hex.slice(index, index + 2), 16));
     return { bgraHex: hex, rgbaBytes: [bytes[2]!, bytes[1]!, bytes[0]!, bytes[3]!] };
   }
-  const fade = { object: nativeFlameGlowFadeObject, color1: decodeSerializedBgraColor(fadeData.Color1), color2: decodeSerializedBgraColor(fadeData.Color2), colorFadeType: scalar(fadeData, "ColorFadeType"), fadePeriod: scalar(fadeData, "FadePeriod"), fadePhase: scalar(fadeData, "FadePhase") };
-  if (fade.colorFadeType !== 1 || fade.fadePeriod <= 0) failFlameGraph("unsupported fade operation/period.");
-  function texture(name: string): { texture: PreservedNativeFlameTexture; data: RecordValue } {
-    const current = node(name, "Engine.Texture"), data = values(name, "Engine.Texture", [...baseFields, "DetailScale", "LODSet", "MaxColor", "MipZero", "InternalTime", "Format", "UBits", "VBits", "USize", "VSize", "UClamp", "VClamp", "UClampMode", "VClampMode", "AnimNext", "MinFrameRate", "MaxFrameRate", "TotalFrameNum", "Detail", "bMasked", "bAlphaTexture", "bTwoSided"]);
-    expectedRef(data, "DefaultMaterial", nativeFlameExpectedDefaultMaterial); requireInactiveFields(data, ["FallbackMaterial", "Detail"], ["bMasked", "bAlphaTexture", "bTwoSided"]);
-    const width = requireIntegerInRange(data.USize, 1, 8192, "USize"), height = requireIntegerInRange(data.VSize, 1, 8192, "VSize"), format = requireIntegerInRange(data.Format, 0, 11, "Format");
-    const expectedFormat = name === nativeFlameGlowTextureObject ? nativeFlameExpectedTextureFormat.glow : nativeFlameExpectedTextureFormat.animation;
-    if (2 ** requireIntegerInRange(data.UBits, 0, 13, "UBits") !== width || 2 ** requireIntegerInRange(data.VBits, 0, 13, "VBits") !== height || data.UClamp !== width || data.VClamp !== height || format !== expectedFormat) failFlameGraph("texture dimensions/format differ.");
-    const image = descriptor(current.image), rawExport = descriptor(current.rawExport), bytes = resources.get(image.path)!;
-    validateNativeFlamePngHeader(bytes, width, height, failFlameGraph);
-    const ddsInfo = requireRecord(current.dds, "DDS status"), native = requireRecord(current.nativeTextureSource, "native texture source");
-    const dds = ddsInfo.status === "available" ? resource(ddsInfo.file, ddsInfo) : null;
-    const mips: (AssetPackageFile & { level: number; width: number; height: number })[] = [];
-    if (native.status === "preserved") {
-      const nativePath = requireNonEmptyString(native.manifest, "native texture manifest"), metadata = json(nativePath), source = requireRecord(metadata.source, "native texture source identity");
-      if (metadata.kind !== "native-texture-source" || metadata.schemaVersion !== 1 || source.object !== name || source.packageSha256 !== pinnedTexturesPackageSha256 || source.sourceExportSha256 !== rawExport.sha256 || requireRecord(metadata.format, "native format").id !== format) failFlameGraph("native texture source differs.");
-      const directory = nativePath.slice(0, nativePath.lastIndexOf("/") + 1);
-      for (const value of requireList(metadata.mips, 16, "native mips")) {
-        const mip = requireRecord(value, "native mip"), level = mips.length, file = resource(`${directory}${requireNonEmptyString(mip.file, "mip file")}`, { sha256: mip.sha256, bytes: mip.sourceBytes });
-        if (mip.level !== level || mip.width !== Math.max(1, width >> level) || mip.height !== Math.max(1, height >> level)) failFlameGraph("native mip dimensions/order differ.");
-        const original = resources.get(rawExport.path)!, origin = requireIntegerInRange(source.sourceOffset, 0, Number.MAX_SAFE_INTEGER, "texture source offset");
-        const start = requireIntegerInRange(mip.sourceOffset, origin, origin + original.length, "mip source offset") - origin;
-        const blockBytes = Math.max(1, Math.ceil((mip.width as number) / 4)) * Math.max(1, Math.ceil((mip.height as number) / 4)) * (format === 8 ? 16 : 8);
-        if (file.bytes !== blockBytes || bytesToHex(original.subarray(start, start + file.bytes)) !== bytesToHex(resources.get(file.path)!)) failFlameGraph("native mip bytes differ from the original export.");
-        mips.push({ ...file, level, width: mip.width as number, height: mip.height as number });
-      }
-      if (!mips.length || mips.length !== metadata.mipCount || mips.length !== native.mips || mips.reduce((sum, mip) => sum + mip.bytes, 0) !== native.nativeMipBytes) failFlameGraph("native mip inventory differs.");
-    } else if (name !== nativeFlameGlowTextureObject || native.status !== "unsupported-layout" || native.originalExportRetained !== true) failFlameGraph("unsupported native texture preservation state.");
-    return { texture: { object: name, width, height, format, uClampMode: requireIntegerInRange(data.UClampMode ?? 0, 0, 1, "UClampMode"), vClampMode: requireIntegerInRange(data.VClampMode ?? 0, 0, 1, "VClampMode"), image, rawExport, dds, mips }, data };
-  }
-  const frames: PreservedNativeFlameTexture[] = [], visited = new Set<string>();
-  let next: string | null = nativeFlameFirstFrameObject, first: RecordValue | undefined;
-  while (next !== null) {
-    if (frames.length >= nativeFlameMaximumAnimationFrames || visited.has(next) || next !== `${nativeFlameTexturePrefix}de_fire_${String(frames.length).padStart(4, "0")}`) failFlameGraph("AnimNext chain is cyclic or differs.");
-    visited.add(next); const result = texture(next); first ??= result.data;
-    if (frames.length && (result.texture.width !== frames[0]!.width || result.texture.height !== frames[0]!.height)) failFlameGraph("animation frame dimensions differ.");
-    frames.push(result.texture); next = ref(result.data, "AnimNext");
-  }
-  const totalFrameNum = requireIntegerInRange(first!.TotalFrameNum ?? 0, 1, nativeFlameMaximumAnimationFrames, "TotalFrameNum");
-  if (frames.length !== totalFrameNum) failFlameGraph("AnimNext count differs from TotalFrameNum.");
-  const animation = { frames, minFrameRate: scalar(first!, "MinFrameRate"), maxFrameRate: scalar(first!, "MaxFrameRate"), totalFrameNum };
-  const glowResult = texture(nativeFlameGlowTextureObject); if (ref(glowResult.data, "AnimNext") !== null) failFlameGraph("unsupported animated glow dependency.");
+  const reader: NativeFlameNodeReader<PreservedNativeFlameTexture> = {
+    readShaderNode(_slot, rootName) {
+      const data = values(rootName, "Engine.Shader", [
+        ...baseFields, "DetailScale", "Diffuse", "OutputBlending", "TwoSided", "AlphaRef",
+        ...nativeFlameInactiveShaderReferences, ...nativeFlameInactiveShaderFlags,
+      ]);
+      return {
+        defaultMaterial: ref(data, "DefaultMaterial"), diffuse: ref(data, "Diffuse"),
+        inactiveReferences: Object.fromEntries(nativeFlameInactiveShaderReferences.map(key => [key, ref(data, key)])),
+        inactiveFlags: Object.fromEntries(nativeFlameInactiveShaderFlags.map(key => [key, flag(data, key)])),
+        outputBlending: scalar(data, "OutputBlending"), twoSided: flag(data, "TwoSided"),
+        zWrite: flag(data, "ZWrite"), alphaTest: flag(data, "AlphaTest"), alphaRef: scalar(data, "AlphaRef"),
+      };
+    },
+    readCombinerNode(objectName) {
+      const data = values(objectName, "Engine.Combiner", [...baseFields, "CombineOperation", "AlphaOperation", "Material1", "Material2", "Mask", "Modulate2X", "Modulate4X", "InvertMask"]);
+      return {
+        defaultMaterial: ref(data, "DefaultMaterial"), material1: ref(data, "Material1"), material2: ref(data, "Material2"),
+        mask: ref(data, "Mask"), fallbackMaterial: ref(data, "FallbackMaterial"),
+        combineOperation: scalar(data, "CombineOperation"), alphaOperation: scalar(data, "AlphaOperation"),
+        modulate2X: flag(data, "Modulate2X"), modulate4X: flag(data, "Modulate4X"), invertMask: flag(data, "InvertMask"),
+      };
+    },
+    readFadeNode(objectName) {
+      const data = values(objectName, "Engine.FadeColor", [...baseFields, "Color1", "Color2", "ColorFadeType", "FadePeriod", "FadePhase"]);
+      return {
+        defaultMaterial: ref(data, "DefaultMaterial"), fallbackMaterial: ref(data, "FallbackMaterial"),
+        color1: decodeSerializedBgraColor(data.Color1), color2: decodeSerializedBgraColor(data.Color2),
+        colorFadeType: scalar(data, "ColorFadeType"), fadePeriod: scalar(data, "FadePeriod"), fadePhase: scalar(data, "FadePhase"),
+      };
+    },
+    readTextureNode(objectName) {
+      const current = node(objectName, "Engine.Texture");
+      const data = values(objectName, "Engine.Texture", [...baseFields, "DetailScale", "LODSet", "MaxColor", "MipZero", "InternalTime", "Format", "UBits", "VBits", "USize", "VSize", "UClamp", "VClamp", "UClampMode", "VClampMode", "AnimNext", "MinFrameRate", "MaxFrameRate", "TotalFrameNum", "Detail", "bMasked", "bAlphaTexture", "bTwoSided"]);
+      const width = scalar(data, "USize"), height = scalar(data, "VSize"), format = scalar(data, "Format");
+      const image = descriptor(current.image), rawExport = descriptor(current.rawExport);
+      validateNativeFlamePngHeader(resources.get(image.path)!, width, height, failFlameGraph);
+      const ddsInfo = requireRecord(current.dds, "DDS status"), native = requireRecord(current.nativeTextureSource, "native texture source");
+      const dds = ddsInfo.status === "available" ? resource(ddsInfo.file, ddsInfo) : null;
+      const mips: (AssetPackageFile & { level: number; width: number; height: number })[] = [];
+      if (native.status === "preserved") {
+        const nativePath = requireNonEmptyString(native.manifest, "native texture manifest"), metadata = json(nativePath), source = requireRecord(metadata.source, "native texture source identity");
+        if (metadata.kind !== "native-texture-source" || metadata.schemaVersion !== 1 || source.object !== objectName || source.packageSha256 !== pinnedTexturesPackageSha256 || source.sourceExportSha256 !== rawExport.sha256 || requireRecord(metadata.format, "native format").id !== format) failFlameGraph("native texture source differs.");
+        const directory = nativePath.slice(0, nativePath.lastIndexOf("/") + 1);
+        for (const value of requireList(metadata.mips, 16, "native mips")) {
+          const mip = requireRecord(value, "native mip"), level = mips.length, file = resource(`${directory}${requireNonEmptyString(mip.file, "mip file")}`, { sha256: mip.sha256, bytes: mip.sourceBytes });
+          if (mip.level !== level || mip.width !== Math.max(1, width >> level) || mip.height !== Math.max(1, height >> level)) failFlameGraph("native mip dimensions/order differ.");
+          const original = resources.get(rawExport.path)!, origin = requireIntegerInRange(source.sourceOffset, 0, Number.MAX_SAFE_INTEGER, "texture source offset");
+          const start = requireIntegerInRange(mip.sourceOffset, origin, origin + original.length, "mip source offset") - origin;
+          const blockBytes = Math.max(1, Math.ceil((mip.width as number) / 4)) * Math.max(1, Math.ceil((mip.height as number) / 4)) * (format === 8 ? 16 : 8);
+          if (file.bytes !== blockBytes || bytesToHex(original.subarray(start, start + file.bytes)) !== bytesToHex(resources.get(file.path)!)) failFlameGraph("native mip bytes differ from the original export.");
+          mips.push({ ...file, level, width: mip.width as number, height: mip.height as number });
+        }
+        if (!mips.length || mips.length !== metadata.mipCount || mips.length !== native.mips || mips.reduce((sum, mip) => sum + mip.bytes, 0) !== native.nativeMipBytes) failFlameGraph("native mip inventory differs.");
+      } else if (objectName !== nativeFlameGlowTextureObject || native.status !== "unsupported-layout" || native.originalExportRetained !== true) failFlameGraph("unsupported native texture preservation state.");
+      return {
+        defaultMaterial: ref(data, "DefaultMaterial"), fallbackMaterial: ref(data, "FallbackMaterial"), detail: ref(data, "Detail"),
+        masked: flag(data, "bMasked"), alphaTexture: flag(data, "bAlphaTexture"), twoSided: flag(data, "bTwoSided"),
+        uBits: scalar(data, "UBits"), vBits: scalar(data, "VBits"), uClamp: scalar(data, "UClamp"), vClamp: scalar(data, "VClamp"),
+        animNext: ref(data, "AnimNext"), minFrameRate: scalar(data, "MinFrameRate"), maxFrameRate: scalar(data, "MaxFrameRate"), totalFrameNum: scalar(data, "TotalFrameNum"),
+        texture: { object: objectName, width, height, format, uClampMode: scalar(data, "UClampMode"), vClampMode: scalar(data, "VClampMode"), image, rawExport, dds, mips },
+      };
+    },
+  };
+  const built = buildValidatedNativeFlameGraph(reader, failFlameGraph);
   const edges = requireList(graph.edges, 256, "edges"), actualEdges = new Set<string>(), expectedEdges = new Set<string>();
   for (const [name, current] of nodes) {
     for (const [field, value] of Object.entries(requireRecord(current.properties, "node properties"))) if (isPlainObject(value) && typeof value.object === "string") expectedEdges.add(`${name}|${field}|${value.object}`);
@@ -383,12 +262,9 @@ export async function prepareNativeFlameGraph(asset: AssetPackage): Promise<Pres
     if (!nodes.has(from) || !nodes.has(to) || actualEdges.has(key)) failFlameGraph("edge dependency is missing or duplicated."); actualEdges.add(key);
   }
   if (actualEdges.size !== expectedEdges.size || [...expectedEdges].some(edge => !actualEdges.has(edge))) failFlameGraph("graph edges differ from source dependencies.");
-  const billboardTags = requireList(graph.nativeMeshPropertyTags, 16, "mesh tags").map(value => requireRecord(value, "mesh tag")).filter(tag => tag.name === "bUseBillBoard");
-  if (billboardTags.length !== 1 || billboardTags[0]!.type !== 3 || billboardTags[0]!.status !== "decoded" || typeof billboardTags[0]!.value !== "boolean") failFlameGraph("mesh billboard source tag is missing or ambiguous.");
-  const plan: PreservedNativeFlamePlan = {
+  const billboard = readNativeFlameBillboardPropertyTag(requireList(graph.nativeMeshPropertyTags, 16, "mesh tags"), failFlameGraph);
+  return {
     modelId: asset.manifest.id, sourceMesh: nativeFlameSourceMesh, graph: graphFile, slotGraphSha256s: [graphFile.sha256, graphFile.sha256],
-    billboard: billboardTags[0]!.value as boolean, shaders, animation, glow: glowResult.texture, fade, combiner, resources, provenance: { graph, classes, nodes },
+    billboard, ...built, resources, provenance: { graph, classes, nodes },
   };
-  validateNativeFlamePlanContract(plan, failFlameGraph);
-  return plan;
 }

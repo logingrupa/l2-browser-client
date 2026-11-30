@@ -107,9 +107,14 @@ export function createStreamedTileSystems(options: StreamedTileSystemsOptions): 
     systems.addChunk(chunkSystemContents(chunkId, loaded)).catch((error: unknown) => {
       if (stillResident(record, chunkId, loaded)) record.chunkFailures.set(chunkId, failureText(error));
     });
+  const releaseSystemsDeferredFlames = (record: TileSystemsRecord, systems: AttachedNativeTileSystems) => {
+    void systems.releaseDeferredFlameMaterials((fallbackChunkId, error) => {
+      if (!isDisposed() && !record.released) record.chunkFailures.set(fallbackChunkId, failureText(error));
+    });
+  };
   const adoptSystems = (record: TileSystemsRecord, systems: AttachedNativeTileSystems) => {
     record.systems = systems;
-    if (!shouldDeferFlameMaterials(record.tileId)) systems.releaseDeferredFlameMaterials();
+    if (!shouldDeferFlameMaterials(record.tileId)) releaseSystemsDeferredFlames(record, systems);
     systems.visibility.binding?.setCulling(cullingEnabled);
     for (const chunkId of systems.boundChunkIds()) if (!record.residentChunks.has(chunkId)) systems.removeChunk(chunkId);
     const boundChunkIds = new Set(systems.boundChunkIds());
@@ -155,6 +160,7 @@ export function createStreamedTileSystems(options: StreamedTileSystemsOptions): 
       if (record === undefined || record.residentChunks.get(chunk.chunkId) !== loaded) return;
       record.residentChunks.delete(chunk.chunkId);
       record.chunkFailures.delete(chunk.chunkId);
+      record.chunkFailures.delete(`${chunk.chunkId}#flames`);
       record.systems?.removeChunk(chunk.chunkId);
       if (record !== selected && record.residentChunks.size === 0) release(record);
     },
@@ -165,11 +171,12 @@ export function createStreamedTileSystems(options: StreamedTileSystemsOptions): 
     releaseDeferredFlameMaterials(tileId) {
       if (tileId === undefined) {
         allFlamesReleased = true;
-        for (const record of records.values()) record.systems?.releaseDeferredFlameMaterials();
+        for (const record of records.values()) if (record.systems !== null) releaseSystemsDeferredFlames(record, record.systems);
         return;
       }
       releasedFlameTileIds.add(tileId);
-      records.get(tileId)?.systems?.releaseDeferredFlameMaterials();
+      const record = records.get(tileId);
+      if (record?.systems) releaseSystemsDeferredFlames(record, record.systems);
     },
     inspection(tileId) {
       const record = records.get(tileId);
