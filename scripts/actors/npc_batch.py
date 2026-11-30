@@ -9,9 +9,10 @@ from actors.effect_bundle_packing import native_class_closure, pack_items_by_cla
 from actors.npc_requests import (ACTOR_DEFAULT_UNRESOLVED_REASON_PREFIX, CONVERTER_REFUSED_REASON_PREFIX, FAILED_STATUS, GAP_STATUS,
                                  NPC_NAME_EMPTY_REASON, NPC_NAME_ROW_MISSING_REASON, NPC_PROFILE_RECIPE_ID_PREFIX, NPC_PROFILE_STEP, PASS_STATUS,
                                  TRANSIENT_FAILURES, npc_profile_selection, npc_profiles_recipe)
+from actors.npc_pack_record_keeping import pack_npc_ids, resealed_npc_ids, stored_pack_npc_ids
 from actors.npc_store_records import (PROFILE_MANIFEST_FILE_NAME, bundle_output_records, profile_bundle_store_files_and_record,
                                       profile_slice_with_pack_record)
-from native_store.catalog_record_replacement import catalog_with_records_replaced
+from native_store.catalog_record_replacement import catalog_with_records_replaced, catalog_without_records
 from native_store.converted_model_store_files import converted_model_store_files_and_record
 from data.lane_unit_outcomes import replace_step_gap_rows
 from native_actor_profiles import (ACTOR_CLASS_INHERITANCE_MESSAGE, MAXIMUM_NPC_PROFILE_BUNDLES, MAXIMUM_PROFILES_PER_BUNDLE,
@@ -327,17 +328,19 @@ class NpcBatchSlice:
 
     def write_store_records(self, sealed_packs):
         catalog, before = read_store_catalog(self.run.store_root)
-        current_pack_ids = {pack.pack_id for pack, receipt in sealed_packs if receipt['outputs']}
-        if 'npcProfiles' in catalog:
-            catalog['npcProfiles'] = [record for record in catalog['npcProfiles']
-                                      if not record['id'].startswith(NPC_PROFILE_PACK_ID_PREFIX) or record['id'] in current_pack_ids]
+        npc_ids_by_stored_pack_id = stored_pack_npc_ids(self.run.store_root, self.plan.packs, [
+            record for record in catalog.get('npcProfiles', []) if record['id'].startswith(NPC_PROFILE_PACK_ID_PREFIX)])
+        resealed = resealed_npc_ids(self.plan.packs, {pack.pack_id for pack, _ in sealed_packs}, npc_ids_by_stored_pack_id)
+        written_packs = [(pack, receipt) for pack, receipt in sealed_packs if receipt['outputs'] and pack_npc_ids(pack) <= resealed]
+        written_pack_ids = {pack.pack_id for pack, _ in written_packs}
+        superseded_pack_record_ids = {record_id for record_id, npc_ids in npc_ids_by_stored_pack_id.items()
+                                      if npc_ids <= resealed and record_id not in written_pack_ids}
         catalog_models_by_id, catalog_profiles_by_id = ({record['id']: record for record in catalog.get(slice_name, [])}
                                                         for slice_name in ('models', 'npcProfiles'))
+        catalog = catalog_without_records(catalog, 'npcProfiles', superseded_pack_record_ids)
         profile_slice = {'npcProfiles': catalog['npcProfiles']} if 'npcProfiles' in catalog else {}
         files, model_records_by_unit_key = {}, {}
-        for pack, receipt in sealed_packs:
-            if not receipt['outputs']:
-                continue
+        for pack, receipt in written_packs:
             bundle_root = self.pack_ledger.unit_step_directory(pack_unit_key(pack.pack_id)) / PROFILE_BUNDLE_FOLDER
             manifest_output = next(output for output in receipt['outputs'] if output['path'].endswith(PROFILE_BUNDLE_MANIFEST_OUTPUT_SUFFIX))
             profile_record = current_or_rebuilt_record(
