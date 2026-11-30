@@ -1,4 +1,6 @@
+from collections import Counter
 import copy
+import hashlib
 import inspect
 import json
 from pathlib import Path
@@ -154,8 +156,22 @@ class ReceiptTests(unittest.TestCase):
     def test_changed_source_fails_verify_only(self):
         profiles.migrate_npc_profiles(self.client, recipe(), self.output)
         self.source.write_bytes(b'changed source')
-        with self.assertRaisesRegex(FormatError, 'source hash'):
+        with self.assertRaisesRegex(profiles.DecodedSourceHashMismatchError, 'Actor.u'):
             profiles.verify_npc_profiles(self.client, self.output)
+
+    def test_a_source_that_reads_differently_after_extraction_is_a_transient_os_error_not_a_format_refusal(self):
+        extract_with_reference_read = self.extract
+
+        def extract_then_read_other_bytes(client, request, output, save):
+            extracted = extract_with_reference_read(client, request, output, save)
+            self.source.write_bytes(b'bytes read after extraction')
+            return extracted
+
+        with patch.object(profiles, '_extract_bundle', side_effect=extract_then_read_other_bytes),                 self.assertRaises(profiles.DecodedSourceHashMismatchError) as raised:
+            profiles.migrate_npc_profiles(self.client, recipe(), self.output)
+        self.assertIsInstance(raised.exception, OSError)
+        self.assertNotIsInstance(raised.exception, ValueError)
+        self.assertFalse((self.output / 'receipt.json').exists())
 
     def test_corrupt_payload_is_not_silently_overwritten_on_cache_or_rebuild(self):
         profiles.migrate_npc_profiles(self.client, recipe(), self.output)
@@ -187,11 +203,12 @@ RESOLVED_ACTOR_PROPERTIES = {'DrawScale': 1.0, 'DrawScale3D': {'X': 1.0, 'Y': 1.
 
 
 class ToolPinTests(unittest.TestCase):
-    def test_the_implementation_pins_cover_the_source_of_the_class_default_reader(self):
+    def test_the_implementation_pins_cover_the_class_default_reader_and_the_table_row_audit_sources(self):
         with patch.object(profiles, 'file_hash', return_value=profiles.UELIB_SHA256):
             implementation = profiles.npc_profile_tool_pins()['implementation']
-        reader_source = Path(inspect.getsourcefile(profiles.DefaultReader)).resolve().relative_to(ROOT / 'scripts').as_posix()
-        self.assertIn(reader_source, implementation)
+        for pinned_function in (profiles.DefaultReader, profiles.audited_npc_table_row):
+            pinned_source = Path(inspect.getsourcefile(pinned_function)).resolve().relative_to(ROOT / 'scripts').as_posix()
+            self.assertIn(pinned_source, implementation)
 
 
 class SyntheticDefaultReader:
@@ -231,11 +248,15 @@ def synthetic_source_packages(export_objects):
 
 
 class SyntheticSourceFile:
-    def __init__(self, relative_path, sha256):
-        self.relative_path, self.sha256 = relative_path, sha256
+    def __init__(self, relative_path, read_paths=None):
+        self.relative_path, self.read_paths = relative_path, read_paths
 
     def stat(self):
         return SimpleNamespace(st_size=1)
+
+    def read_bytes(self):
+        self.read_paths.append(self.relative_path)
+        return self.relative_path.encode('utf-8')
 
 
 RESOLVED_PROFILE = {'npcId': 41, 'expectedName': 'Resolved', 'expectedMesh': 'LineageMonsters.resolved_m00',
@@ -245,13 +266,25 @@ NO_HEIGHT_PROFILE = {'npcId': 42, 'expectedName': 'No height', 'expectedMesh': '
 SYNTHETIC_EXPORT_OBJECTS = ('LineageMonster.resolved', 'LineageMonster.no_height', 'LineageMonsters.resolved_m00', 'LineageMonsters.no_height_m00')
 
 
+REFERENCE_SOURCE_SHA256S = {'system/npcgrp.dat': 'a' * 64, 'system/npcname-e.dat': 'b' * 64, SYNTHETIC_MESH_PACKAGE_PATH: 'd' * 64,
+                            'system/LineageMonster.u': 'e' * 64}
+DECODED_TABLE_PAYLOADS = {'system/npcgrp.dat': b'decoded npcgrp', 'system/npcname-e.dat': b'decoded npcname'}
+
+
 class ExtractBundleTests(unittest.TestCase):
-    def extract_bundle(self, recipe_profiles, export_objects=SYNTHETIC_EXPORT_OBJECTS):
-        source_sha256s = {'system/npcgrp.dat': 'a' * 64, 'system/npcname-e.dat': 'b' * 64, SYNTHETIC_MESH_PACKAGE_PATH: 'd' * 64,
-                          'system/LineageMonster.u': 'e' * 64}
-        tables = {'npcgrp': {'source': 'system/npcgrp.dat', 'sourceSha256': 'a' * 64, 'data': {'npc': []}},
-                  'npcname': {'source': 'system/npcname-e.dat', 'sourceSha256': 'b' * 64, 'data': {'npc': []}}}
-        guard = SimpleNamespace(require_equal_file=lambda relative_path: SyntheticSourceFile(relative_path, source_sha256s[relative_path]))
+    def extract_bundle(self, recipe_profiles, export_objects=SYNTHETIC_EXPORT_OBJECTS, reference_source_sha256s=REFERENCE_SOURCE_SHA256S,
+                       decoded_table_payloads=DECODED_TABLE_PAYLOADS):
+        tables = {name: {'source': source, 'sourceSha256': reference_source_sha256s[source], 'data': {'npc': []},
+                         'decodedSha256': hashlib.sha256(DECODED_TABLE_PAYLOADS[source]).hexdigest()}
+                  for name, source in (('npcgrp', 'system/npcgrp.dat'), ('npcname', 'system/npcname-e.dat'))}
+        self.reference_hash_requests, self.table_reads = [], []
+
+        def require_equal_file_with_sha256(relative_path):
+            self.reference_hash_requests.append(relative_path)
+            return SyntheticSourceFile(relative_path), reference_source_sha256s[relative_path]
+
+        guard = SimpleNamespace(require_equal_file_with_sha256=require_equal_file_with_sha256,
+                                require_equal_file=lambda relative_path: SyntheticSourceFile(relative_path, self.table_reads))
         recipe = {'schemaVersion': 1, 'id': 'interlude:npc-profiles:pack-0123456789abcdef', 'nameTable': 'npcname-e.dat',
                   'sourceUnitsPerMetre': 100, 'profiles': list(recipe_profiles)}
         saved = {}
@@ -264,9 +297,9 @@ class ExtractBundleTests(unittest.TestCase):
                 patch.object(profiles, 'SourcePackages', synthetic_source_packages(export_objects)), \
                 patch.object(profiles, 'DefaultReader', SyntheticDefaultReader), \
                 patch.object(profiles, 'select_exact_npc_rows_without_mesh_substitution', return_value=[(0, {}), (0, {})]), \
-                patch.object(profiles, 'audit_selected_row_offsets_and_typed_values', return_value={}), \
+                patch.object(profiles, 'decode413', side_effect=lambda raw: (None, decoded_table_payloads[raw.decode('utf-8')])),                 patch.object(profiles, 'npc_table_row_spans', side_effect=lambda table, decoded: table['source']),                 patch.object(profiles, 'audited_npc_table_row', return_value={}), \
                 patch.object(profiles, 'require_reference_client', return_value=guard), \
-                patch.object(profiles, 'file_hash', side_effect=lambda source_file: source_file.sha256):
+                patch.object(profiles, 'file_hash', side_effect=AssertionError('extraction streams no source file again')):
             bundle = profiles._extract_bundle(Path('client'), recipe, Path('output'), save)
         return bundle, json.loads(saved['source/npc-selections.json'])['selections']
 
@@ -306,6 +339,35 @@ class ExtractBundleTests(unittest.TestCase):
     def test_a_mesh_matching_no_export_refuses_the_bundle(self):
         with self.assertRaisesRegex(FormatError, profiles.UNMATCHED_NPC_MESH_MESSAGE):
             self.extract_bundle([RESOLVED_PROFILE], ('LineageMonster.resolved',))
+
+    def test_profiles_sharing_one_package_take_its_reference_hash_once_and_stream_no_source(self):
+        bundle, _ = self.extract_bundle([dict(RESOLVED_PROFILE, npcId=npc_id) for npc_id in (41, 43, 44)])
+        self.assertEqual(len(bundle['profiles']), 3)
+        self.assertEqual(sorted(self.reference_hash_requests), sorted(REFERENCE_SOURCE_SHA256S))
+        self.assertEqual({record['path']: record['sha256'] for record in bundle['sourceFiles']}, REFERENCE_SOURCE_SHA256S)
+
+    def test_a_package_decoded_from_bytes_that_differ_from_the_reference_hash_is_a_transient_os_error(self):
+        reference_source_sha256s = {**REFERENCE_SOURCE_SHA256S, SYNTHETIC_MESH_PACKAGE_PATH: 'f' * 64}
+        with self.assertRaises(profiles.DecodedSourceHashMismatchError) as raised:
+            self.extract_bundle([RESOLVED_PROFILE], reference_source_sha256s=reference_source_sha256s)
+        self.assertIsInstance(raised.exception, OSError)
+        self.assertNotIsInstance(raised.exception, ValueError)
+        for named in (SYNTHETIC_MESH_PACKAGE_PATH, 'd' * 64, 'f' * 64):
+            self.assertIn(named, str(raised.exception))
+        self.assertNotIn('pack', str(raised.exception))
+
+    def test_each_npc_table_is_read_and_decoded_once_per_bundle_however_many_profiles_it_audits(self):
+        bundle, _ = self.extract_bundle([dict(RESOLVED_PROFILE, npcId=npc_id) for npc_id in (41, 43, 44)])
+        self.assertEqual(len(bundle['profiles']), 3)
+        self.assertEqual(Counter(self.table_reads), Counter(list(DECODED_TABLE_PAYLOADS)))
+
+    def test_a_table_that_decodes_to_other_bytes_on_its_audit_read_is_a_transient_os_error(self):
+        decoded_table_payloads = {**DECODED_TABLE_PAYLOADS, 'system/npcgrp.dat': b'decoded npcgrp with a flipped bit'}
+        with self.assertRaises(profiles.DecodedSourceHashMismatchError) as raised:
+            self.extract_bundle([RESOLVED_PROFILE], decoded_table_payloads=decoded_table_payloads)
+        self.assertIsInstance(raised.exception, OSError)
+        self.assertNotIsInstance(raised.exception, ValueError)
+        self.assertIn('system/npcgrp.dat', str(raised.exception))
 
 
 if __name__ == '__main__':

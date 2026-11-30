@@ -6,16 +6,15 @@ import math
 from pathlib import Path
 import re
 import sys
-import xml.etree.ElementTree as ET
 
 from native_assets_lib.class_default_inheritance import DefaultReader, class_default_tool_paths
 from native_assets_lib.gltf import safe_name
+from native_assets_lib.npc_table_row_audit import audited_npc_table_row, npc_table_row_spans
 from native_assets_lib.qualified_export_names import is_actor_class_chain, package_export_objects, unique_qualified_export_match
 from native_catalog.cli import file_hash, json_bytes, safe_output, within, write_output
-from native_catalog.effects import SourcePackages, UELIB_SHA256
-from native_catalog.tables import (SCHEMA_ROOT, SCHEMA_HASHES, checked_bytes,
-    decode413, decode_table, read_nodes, read_value, table_definition_pins)
-from native_catalog.ue2 import FormatError, Reader
+from native_catalog.effects import DecodedSourceHashMismatchError, SourcePackages, UELIB_SHA256
+from native_catalog.tables import decode413, decode_table, table_definition_pins
+from native_catalog.ue2 import FormatError
 from reference_client_guard import require_reference_client
 
 OWNER_FILE = '.native-npc-profiles-owner.json'
@@ -82,7 +81,8 @@ def npc_profile_tool_pins():
     implementation = {name: file_hash(here / name) for name in (
         'native_actor_profiles.py', 'native_assets_lib/class_default_inheritance.py', 'native_catalog/effects.py',
         'native_catalog/extract_ue_defaults.ps1', 'native_catalog/tables.py',
-        'native_catalog/ue2.py', 'native_catalog/cli.py', 'native_assets_lib/gltf.py', 'native_assets_lib/qualified_export_names.py')}
+        'native_catalog/ue2.py', 'native_catalog/cli.py', 'native_assets_lib/gltf.py', 'native_assets_lib/qualified_export_names.py',
+        'native_assets_lib/npc_table_row_audit.py')}
     return {'implementation': implementation, 'uelibSha256': UELIB_SHA256,
         'powershellSha256': file_hash(powershell), 'pythonVersion': '.'.join(map(str, sys.version_info[:3])),
         'formatDefinitions': {name: table_definition_pins(name) for name in ('npcname', 'npcgrp')}}
@@ -107,59 +107,12 @@ def select_exact_npc_rows_without_mesh_substitution(names, groups, selection):
     return selected
 
 
-def audit_selected_row_offsets_and_typed_values(client, table, index):
+def trusted_decoded_table(client, table):
     _, decoded = decode413(require_reference_client(client).require_equal_file(table['source']).read_bytes())
-    if hashlib.sha256(decoded).hexdigest() != table['decodedSha256']:
-        raise FormatError('NPC table changed during row audit')
-    schema = table['schema']
-    document = ET.fromstring(checked_bytes(SCHEMA_ROOT / schema['file'], SCHEMA_HASHES[schema['file']]))
-    layouts = [node for node in document if node.get('pattern') == schema['layout']]
-    if len(layouts) != 1:
-        raise FormatError('NPC table layout is not unique')
-    layout = list(layouts[0])
-    if (len(layout) != 2 or layout[0].attrib != {'name': 'data', 'reader': 'UINT'}
-            or layout[1].tag != 'for' or layout[1].get('name') != 'npc' or layout[1].get('size') != '#data'):
-        raise FormatError('Unsupported NPC row audit layout')
-    reader = Reader(decoded)
-    count = read_value(reader, 'UINT')
-    if count != len(table['data']['npc']) or not 0 <= index < count:
-        raise FormatError('NPC row audit count/index mismatch')
-    for row_index in range(index + 1):
-        start = reader.position
-        row = read_nodes(reader, layout[1])
-        if row != table['data']['npc'][row_index]:
-            raise FormatError('NPC audited row differs from the decoded table')
-    end = reader.position
-    fields = []
-    audit = Reader(decoded, start, end)
-
-    def walk(nodes, prefix=''):
-        values = {}
-        for node in nodes:
-            name, offset = node.get('name'), audit.position
-            field = prefix + name
-            if node.tag == 'node':
-                value = read_value(audit, node.get('reader'))
-                values[name] = value
-                fields.append({'field': field, 'reader': node.get('reader'), 'offset': offset,
-                    'bytes': audit.position - offset, 'rawHex': decoded[offset:audit.position].hex(), 'value': value})
-            elif node.tag == 'for':
-                size = node.get('size')
-                count = values.get(size[1:]) if size.startswith('#') else int(size)
-                if type(count) is not int or not 0 <= count <= 100_000:
-                    raise FormatError('Unsupported NPC field count')
-                if size == '#' + name:
-                    values.setdefault('_counts', {})[name] = count
-                values[name] = [walk(node, field + '[' + str(i) + '].') for i in range(count)]
-            else:
-                raise FormatError('Unsupported NPC field audit node')
-        return values
-
-    if walk(layout[1]) != row or audit.position != end:
-        raise FormatError('NPC audited field spans differ from the complete decoded row')
-    return {'rowIndex': index, 'offsetSpace': 'decoded-Ver413-payload', 'offset': start,
-        'bytes': end - start, 'sha256': hashlib.sha256(decoded[start:end]).hexdigest(),
-        'rawHex': decoded[start:end].hex(), 'fields': fields, 'row': row}
+    decoded_sha256 = hashlib.sha256(decoded).hexdigest()
+    if decoded_sha256 != table['decodedSha256']:
+        raise DecodedSourceHashMismatchError(table['source'] + ' decoded payload', table['decodedSha256'], decoded_sha256)
+    return decoded
 
 
 def resolved_profile(selection, definition, units, mesh_export):
@@ -192,6 +145,7 @@ def resolved_profile(selection, definition, units, mesh_export):
 def _extract_bundle(client, recipe, output, save):
     tables = {'npcname': decode_table(client, 'npcname', source_filename=recipe['nameTable']),
         'npcgrp': decode_table(client, 'npcgrp')}
+    row_spans = {name: npc_table_row_spans(table, trusted_decoded_table(client, table)) for name, table in tables.items()}
     packages = SourcePackages(client)
     defaults = DefaultReader(client, packages, output / '.work', save, None)
     profiles, selections, mesh_sources, excluded_profiles = [], [], [], []
@@ -219,15 +173,16 @@ def _extract_bundle(client, recipe, output, save):
         profiles.append(profile)
         selections.append({'id': profiles[-1]['id'], 'classChain': chain, 'meshSource': mesh,
             'qualifiedNameMatches': {'actorClass': class_match._asdict(), 'mesh': mesh_match._asdict()},
-            'nameRow': audit_selected_row_offsets_and_typed_values(client, tables['npcname'], rows[0][0]),
-            'groupRow': audit_selected_row_offsets_and_typed_values(client, tables['npcgrp'], rows[1][0])})
+            'nameRow': audited_npc_table_row(row_spans['npcname'], rows[0][0]),
+            'groupRow': audited_npc_table_row(row_spans['npcgrp'], rows[1][0])})
     source_files = {}
 
-    def source(name, expected):
-        path = require_reference_client(client).require_equal_file(name)
-        if file_hash(path) != expected:
-            raise FormatError('NPC profile source changed during extraction: ' + name)
-        source_files[name] = {'path': name, 'bytes': path.stat().st_size, 'sha256': expected}
+    def source(name, decoded_sha256):
+        if name not in source_files:
+            path, reference_sha256 = require_reference_client(client).require_equal_file_with_sha256(name)
+            source_files[name] = {'path': name, 'bytes': path.stat().st_size, 'sha256': reference_sha256}
+        if source_files[name]['sha256'] != decoded_sha256:
+            raise DecodedSourceHashMismatchError(name, source_files[name]['sha256'], decoded_sha256)
 
     for table in tables.values():
         source(table['source'], table['sourceSha256'])
@@ -257,9 +212,9 @@ def _check_sources(client, records):
         if name.casefold() in seen:
             raise FormatError('Duplicate source file in NPC profile receipt')
         seen.add(name.casefold())
-        path = require_reference_client(client).require_equal_file(name)
-        if not path.is_file() or path.stat().st_size != record['bytes'] or file_hash(path) != record['sha256']:
-            raise FormatError('NPC profile source hash/size mismatch: ' + name)
+        path, reference_sha256 = require_reference_client(client).require_equal_file_with_sha256(name)
+        if path.stat().st_size != record['bytes'] or reference_sha256 != record['sha256']:
+            raise DecodedSourceHashMismatchError(name, record['sha256'], reference_sha256)
 
 
 def _verify(client, output, pins):
@@ -326,7 +281,7 @@ def migrate_npc_profiles(client, recipe, output):
         if receipt.get('tools') == pins and receipt.get('recipeSha256') == digest(recipe):
             try:
                 _check_sources(client, receipt['sourceFiles'])
-            except FormatError:
+            except (FormatError, DecodedSourceHashMismatchError):
                 pass
             else:
                 return _summary(_verify(client, output, pins), output, True)

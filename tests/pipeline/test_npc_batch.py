@@ -10,7 +10,7 @@ from unittest.mock import patch
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPOSITORY_ROOT / 'scripts'))
 
-from actors import convert_actors, npc_conversion, npc_batch
+from actors import convert_actors, npc_conversion, npc_batch, npc_batch_planning
 from actors.actor_unit_inventory import ACTOR_UNIT_CENSUS_RELATIVE_PATH, NPC_MODEL_UNIT_KIND, conversion_unit_key
 from native_store.catalog_writer import add_store_file
 from native_store.gap_rows import read_gap_rows
@@ -60,7 +60,7 @@ class SyntheticSourcePackages:
         return {'reference': reference, 'object': export['object']}, package, export
 
 
-class SyntheticSourceIdentities(npc_batch.NpcSourceIdentities):
+class SyntheticSourceIdentities(npc_batch_planning.NpcSourceIdentities):
     def __init__(self, export_objects, closure_of=synthetic_closure):
         super().__init__(SyntheticSourcePackages(export_objects))
         self.closure_of = closure_of
@@ -167,7 +167,7 @@ class NpcBatchFixture(unittest.TestCase):
 
     def batch_plan(self, source_identities=None):
         run = self.conversion_run()
-        return npc_batch.npc_batch_plan(run.census, run.npcgrp, run.npcname, run.name_table, source_identities or self.source_identities())
+        return npc_batch_planning.npc_batch_plan(run.census, run.npcgrp, run.npcname, run.name_table, source_identities or self.source_identities())
 
     def export_objects_with(self, replaced_spellings):
         return [spelling for export_object in synthetic_export_objects(self.npcgrp['data']['npc'])
@@ -175,7 +175,7 @@ class NpcBatchFixture(unittest.TestCase):
 
     def run_slice(self, limit=20):
         run = self.conversion_run()
-        plan = npc_batch.npc_batch_plan(run.census, run.npcgrp, run.npcname, run.name_table, self.source_identities())
+        plan = npc_batch_planning.npc_batch_plan(run.census, run.npcgrp, run.npcname, run.name_table, self.source_identities())
         return npc_batch.run_npc_batch_slice(run, plan, limit, self.preflight, lambda: SYNTHETIC_TOOL_PINS)
 
     def model_step_directory(self, selection):
@@ -193,7 +193,7 @@ class NpcBatchResumeTests(NpcBatchFixture):
         store_root = lane_store_root(self.project_root, 'actors')
         catalog = json.loads((store_root / 'catalog.json').read_bytes())
         self.assertEqual(len(catalog['models']), 3)
-        self.assertEqual([record['id'] for record in catalog['npcProfiles']], [npc_batch.npc_profile_pack_id([11, 12, 20, 30])])
+        self.assertEqual([record['id'] for record in catalog['npcProfiles']], [npc_batch_planning.npc_profile_pack_id([11, 12, 20, 30])])
         before = directory_snapshot(store_root)
         second = self.run_slice()
         self.assertEqual((second['convertedUnits'], second['unitOutcomes'], second['stopReason']), (0, [], None))
@@ -215,7 +215,7 @@ class NpcBatchResumeTests(NpcBatchFixture):
         self.census['units'][2] = synthetic_unit(self.selections[2], OTHER_MESH_PACKAGE_PATH)
         self.write_census()
         run = self.conversion_run()
-        units = npc_batch.npc_batch_order(run.census, run.npcgrp['data']['npc'])
+        units = npc_batch_planning.npc_batch_order(run.census, run.npcgrp['data']['npc'])
         expected_first_package_keys = sorted(conversion_unit_key(NPC_MODEL_UNIT_KIND, selection) for selection in self.selections[:2])
         self.assertEqual([scheduled.unit['key'] for scheduled in units],
                          expected_first_package_keys + [conversion_unit_key(NPC_MODEL_UNIT_KIND, self.selections[2])])
@@ -244,7 +244,7 @@ class NpcBatchRefusalTests(NpcBatchFixture):
         self.assertEqual(result['convertedUnits'], 2)
         self.assertEqual(result['packOutcomes'], [])
         run = self.conversion_run()
-        units = npc_batch.npc_batch_order(run.census, run.npcgrp['data']['npc'])
+        units = npc_batch_planning.npc_batch_order(run.census, run.npcgrp['data']['npc'])
         self.assertEqual([run.is_convertible_model_unit_sealed(scheduled.unit) for scheduled in units], [True, True, False])
         third_row_keys = {f'npc:{row.npc_id}' for row in units[2].rows}
         self.assertFalse(third_row_keys & set(self.lane_gap_reasons('npc-model')))
@@ -259,7 +259,7 @@ class NpcBatchRefusalTests(NpcBatchFixture):
         failed = self.run_slice(limit=1)['unitOutcomes'][0]
         self.assertEqual((failed['status'], failed['reason']), ('failed', 'disk went away'))
         run = self.conversion_run()
-        units = npc_batch.npc_batch_order(run.census, run.npcgrp['data']['npc'])
+        units = npc_batch_planning.npc_batch_order(run.census, run.npcgrp['data']['npc'])
         self.assertFalse((self.model_step_directory(units[1].unit['selection']) / 'complete.json').exists())
 
     def test_rows_of_a_gap_unit_each_keep_one_model_gap_row_and_are_left_out_of_the_bundle(self):
@@ -270,7 +270,7 @@ class NpcBatchRefusalTests(NpcBatchFixture):
         self.assertEqual([outcome['status'] for outcome in result['packOutcomes']], ['pass'])
         model_gaps = self.lane_gap_reasons('npc-model')
         run = self.conversion_run()
-        first_unit = npc_batch.npc_batch_order(run.census, run.npcgrp['data']['npc'])[0]
+        first_unit = npc_batch_planning.npc_batch_order(run.census, run.npcgrp['data']['npc'])[0]
         self.assertEqual({key: reason for key, reason in model_gaps.items()},
                          {f'npc:{row.npc_id}': 'converter-refused:Synthetic refusal' for row in first_unit.rows})
         catalog = json.loads((lane_store_root(self.project_root, 'actors') / 'catalog.json').read_bytes())
@@ -351,7 +351,7 @@ class NpcProfilePackRecipeTests(NpcBatchFixture):
         self.assertEqual(len(plan.packs), 1)
         recipe = plan.packs[0].recipe
         self.assertEqual(recipe['nameTable'], 'npcname-e.dat')
-        self.assertEqual(recipe['id'], npc_batch.npc_profile_pack_id([11, 12, 20, 30]))
+        self.assertEqual(recipe['id'], npc_batch_planning.npc_profile_pack_id([11, 12, 20, 30]))
         names = {row['id']: row['name'] for row in self.npcname['data']['npc']}
         rows = {row['npc_id']: row for row in self.npcgrp['data']['npc']}
         for profile in recipe['profiles']:
@@ -359,27 +359,27 @@ class NpcProfilePackRecipeTests(NpcBatchFixture):
                 row = rows[profile['npcId']]
                 self.assertEqual((profile['expectedName'], profile['expectedMesh'], profile['expectedActorClass']),
                                  (names[profile['npcId']], row['mesh_name'], row['class_name']))
-                self.assertEqual(profile['modelCatalogId'], conversion_unit_key(NPC_MODEL_UNIT_KIND, npc_batch.npc_row_selection(row)))
+                self.assertEqual(profile['modelCatalogId'], conversion_unit_key(NPC_MODEL_UNIT_KIND, npc_batch_planning.npc_row_selection(row)))
 
     def test_a_pack_record_of_an_earlier_plan_leaves_the_lane_catalog_when_the_packs_are_cut_again(self):
         self.run_slice()
-        first_pack_id = npc_batch.npc_profile_pack_id([11, 12, 20, 30])
+        first_pack_id = npc_batch_planning.npc_profile_pack_id([11, 12, 20, 30])
         self.npcname['data']['npc'] = [row for row in self.npcname['data']['npc'] if row['id'] != 12]
         self.run_slice()
         catalog = json.loads((lane_store_root(self.project_root, 'actors') / 'catalog.json').read_bytes())
-        self.assertEqual([record['id'] for record in catalog['npcProfiles']], [npc_batch.npc_profile_pack_id([11, 20, 30])])
+        self.assertEqual([record['id'] for record in catalog['npcProfiles']], [npc_batch_planning.npc_profile_pack_id([11, 20, 30])])
         self.assertNotEqual(first_pack_id, catalog['npcProfiles'][0]['id'])
         self.assertEqual(self.lane_gap_reasons('npc-profile'), {'npc:12': 'npc-name-row-missing'})
 
     def test_a_row_without_a_name_is_a_planning_gap_and_a_closure_at_the_class_limit_is_over_limit(self):
         self.npcname['data']['npc'] = [row for row in self.npcname['data']['npc'] if row['id'] != 12]
         wide_class = self.npcgrp['data']['npc'][0]['class_name']
-        wide_closure = (*synthetic_closure(wide_class), *(f'Synthetic.class_{index:03d}' for index in range(npc_batch.MAX_CLASSES - 3)))
+        wide_closure = (*synthetic_closure(wide_class), *(f'Synthetic.class_{index:03d}' for index in range(npc_batch_planning.MAX_CLASSES - 3)))
         plan = self.batch_plan(self.source_identities(
             closure_of=lambda class_name: wide_closure if class_name == wide_class else synthetic_closure(class_name)))
         self.assertEqual({(gap.npc_id, gap.reason) for gap in plan.planning_gaps},
-                         {(12, 'npc-name-row-missing'), (30, f'class-closure-over-limit:{npc_batch.MAX_CLASSES}')})
-        self.assertTrue(all(len(pack.class_closure) < npc_batch.MAX_CLASSES for pack in plan.packs))
+                         {(12, 'npc-name-row-missing'), (30, f'class-closure-over-limit:{npc_batch_planning.MAX_CLASSES}')})
+        self.assertTrue(all(len(pack.class_closure) < npc_batch_planning.MAX_CLASSES for pack in plan.packs))
 
 
 if __name__ == '__main__':

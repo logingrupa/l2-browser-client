@@ -15,10 +15,11 @@ sys.path.insert(0, str(ROOT / 'tests' / 'pipeline'))
 from actors import character_conversion
 from actors.actor_unit_inventory import ACTOR_UNIT_CENSUS_RELATIVE_PATH, CHARGRP_ROW_UNIT_KIND, CONVERTIBLE_UNIT_STATUS
 from actors.character_census import (CONVERTED_STATUS, PENDING_STATUS, CharacterCensusError, character_census, check_character_census,
-                                     run_character_batch, write_character_census)
+                                     converted_character_rows, run_character_batch, write_character_census)
 from actors.character_conversion import PADDING_STATUS, CharacterConversionRun
 from actors.character_requests import GAP_STATUS
-from actors.npc_requests import CONVERTER_REFUSED_REASON_PREFIX
+from actors.character_store_records import CHARACTER_PLAYER_PROFILES_RECORD_ID, stored_player_profiles, write_player_profile_pack
+from actors.npc_requests import CONVERTER_REFUSED_REASON_PREFIX, FAILED_STATUS
 from catalog_store_fixture import model_record
 from native_store.catalog_index_keys import character_model_record_id
 from native_store.catalog_writer import read_store_catalog
@@ -26,6 +27,7 @@ from native_store.gap_rows import read_gap_rows
 from native_store.store_paths import lane_store_root, lane_work_root
 from test_character_requests import (ANIMATION_FAMILIES_RECIPE_PATH, ANIMATION_FAMILIES_RECIPE_SHA256, HAIR_PARTS_RECIPE_PATH, HAIR_PARTS_RECIPE_SHA256,
                                      character_sources, synthetic_chargrp_row)
+from test_character_player_profiles import generated_profile
 
 FIRST_CONVERTER_SHA256 = 'e' * 64
 CHANGED_CONVERTER_SHA256 = 'f' * 64
@@ -184,6 +186,46 @@ class CharacterConversionRunTests(unittest.TestCase):
         self.assertEqual([row['model'] for row in census['rows']], [None, CONVERTED_STATUS, GAP_STATUS, PENDING_STATUS])
         self.assertEqual(census['counts'], {'rows': 4, 'padding': 1, 'characters': 3, 'modelsConverted': 1, 'profilesWritten': 0,
                                             'gapKeys': 2, 'pendingKeys': 1})
+
+    def write_stored_player_profiles(self, row_indexes):
+        write_player_profile_pack(lane_store_root(self.project_root, 'actors'), CHARACTER_PLAYER_PROFILES_RECORD_ID,
+                                  [generated_profile(row_index) for row_index in row_indexes])
+
+    def stored_profile_indexes(self):
+        return [profile['chargrpIndex'] for profile in stored_player_profiles(lane_store_root(self.project_root, 'actors'),
+                                                                              CHARACTER_PLAYER_PROFILES_RECORD_ID)]
+
+    def converted_rows_run(self, converter_sha256, arguments):
+        run = SyntheticCharacterRun(self.project_root, self.client_root)
+        with mock.patch.object(character_conversion, 'implementation_hash', return_value=converter_sha256):
+            outcomes = converted_character_rows(run, arguments, lambda: None)
+        return run, outcomes
+
+    def single_row_run(self, converter_sha256, row_index):
+        return self.converted_rows_run(converter_sha256, SimpleNamespace(batch=None, character=row_index, limit=None))
+
+    def test_a_single_row_run_keeps_the_stored_profiles_of_stale_rows_and_drops_those_its_current_gap_receipts_and_padding_no_longer_pass(self):
+        self.converted_outcomes(FIRST_CONVERTER_SHA256, [1, 2, 3])
+        self.write_stored_player_profiles([0, 1, 2, 3])
+        run, [outcome] = self.single_row_run(CHANGED_CONVERTER_SHA256, 1)
+        self.assertEqual((run.converted_rows, outcome['key'], outcome['status'], outcome['cacheHit']), ([1], 'character:1', GAP_STATUS, False))
+        self.assertEqual(self.stored_profile_indexes(), [2, 3])
+
+    def test_a_limited_batch_keeps_the_stored_profiles_of_stale_rows_past_its_limit(self):
+        self.converted_outcomes(FIRST_CONVERTER_SHA256, [1, 2, 3])
+        self.write_stored_player_profiles([1, 2, 3])
+        run, outcomes = self.converted_rows_run(CHANGED_CONVERTER_SHA256, SimpleNamespace(batch='characters', character=None, limit=1))
+        self.assertEqual((run.converted_rows, [outcome['key'] for outcome in outcomes]), ([1], [None, 'character:1']))
+        self.assertEqual(self.stored_profile_indexes(), [2, 3])
+
+    def test_a_transient_failure_keeps_the_stored_profile_of_its_unsealed_row(self):
+        self.converted_outcomes(FIRST_CONVERTER_SHA256, [1])
+        self.write_stored_player_profiles([1])
+        with mock.patch.object(SyntheticCharacterRun, 'converted_model_reason', side_effect=OSError('synthetic transient failure')):
+            _, [outcome] = self.single_row_run(CHANGED_CONVERTER_SHA256, 1)
+        self.assertEqual((outcome['status'], SyntheticCharacterRun(self.project_root, self.client_root).ledger.sealed_receipt('character:1')),
+                         (FAILED_STATUS, None))
+        self.assertEqual(self.stored_profile_indexes(), [1])
 
 
 if __name__ == '__main__':

@@ -4,6 +4,7 @@ from pathlib import Path
 import shutil
 import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -283,6 +284,10 @@ class CentralReadHelperBindingTests(GuardedConversionRootTestCase):
             table_source_path(self.trees.conversion_root, r'l2\.ini', 'l2.ini')
 
 
+def package_of_read_bytes(data, name):
+    return SimpleNamespace(data=data, source_hash=hashlib.sha256(data).hexdigest())
+
+
 class PerFileReaderBindingTests(GuardedConversionRootTestCase):
     def setUp(self):
         super().setUp()
@@ -296,11 +301,22 @@ class PerFileReaderBindingTests(GuardedConversionRootTestCase):
 
     def test_effect_source_packages_read_only_lock_equal_packages(self):
         from native_catalog import effects
-        with patch.object(effects, 'Package', lambda data, name: data):
+        with patch.object(effects, 'Package', package_of_read_bytes):
             packages = effects.SourcePackages(self.trees.conversion_root)
-            self.assertEqual(packages.get('Fighter')[1], b'equal package')
+            self.assertEqual(packages.get('Fighter')[1].data, b'equal package')
             with self.assertRaisesRegex(ReferenceClientLockError, 'animations/Mage.ukx is differing, not equal'):
                 packages.get('Mage')
+
+    def test_effect_source_package_bytes_that_differ_from_the_locked_hash_are_a_transient_os_error_and_stay_unloaded(self):
+        from native_catalog import effects
+        with patch.object(effects, 'Package', lambda data, name: package_of_read_bytes(data + b' with a flipped bit', name)):
+            packages = effects.SourcePackages(self.trees.conversion_root)
+            with self.assertRaises(effects.DecodedSourceHashMismatchError) as raised:
+                packages.get('Fighter')
+        self.assertIsInstance(raised.exception, OSError)
+        self.assertNotIsInstance(raised.exception, ValueError)
+        self.assertIn('animations/Fighter.ukx', str(raised.exception))
+        self.assertNotIn('fighter', packages.loaded)
 
     def test_map_audio_sources_read_only_lock_equal_files(self):
         lock = {'schemaVersion': 1, 'sourceHost': 'TEST-HOST', 'sourceRoot': 'C:/test-client',

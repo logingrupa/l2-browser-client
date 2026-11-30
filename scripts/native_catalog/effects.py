@@ -24,6 +24,12 @@ ACTION_ARRAYS = {'CastingActions', 'ChannelingActions', 'PreshotActions', 'ShotA
 REFERENCE_IDENTITY_KEYS_SKIPPED_WHILE_DESCENDING_INTO_EMITTER_PROPERTIES = ('class', 'object')
 
 
+class DecodedSourceHashMismatchError(OSError):
+    def __init__(self, relative_path, trusted_sha256, read_sha256):
+        super().__init__(f'source {relative_path} gave bytes with SHA-256 {read_sha256} where the trusted reference client read gives '
+                         f'{trusted_sha256}; the read is not trusted')
+
+
 def split_fields(text):
     fields, start, depth, quote, escaped = [], 0, 0, None, False
     for index, char in enumerate(text):
@@ -193,8 +199,12 @@ class SourcePackages:
             if len(paths) != 1:
                 raise FormatError('Native package missing/ambiguous: ' + name)
             path = paths[0]
-            self.client_access.require_equal_file(path.relative_to(self.client).as_posix())
-            self.loaded[key] = (path, Package(path.read_bytes(), path.name))
+            relative_path = path.relative_to(self.client).as_posix()
+            _, reference_sha256 = self.client_access.require_equal_file_with_sha256(relative_path)
+            package = Package(path.read_bytes(), path.name)
+            if package.source_hash != reference_sha256:
+                raise DecodedSourceHashMismatchError(relative_path, reference_sha256, package.source_hash)
+            self.loaded[key] = (path, package)
         return self.loaded[key]
 
     def resolve(self, reference, expected=None):
@@ -351,8 +361,6 @@ def read_class_defaults(client, reference, work_directory, decompile_cache, libr
     result = parse_uc(text, source['object'])
     if result['unparsed']:
         raise FormatError('Native class contains unsupported default-property syntax: ' + reference)
-    if file_hash(source_path) != source['packageSha256']:
-        raise FormatError('Native class source changed during extraction')
     result.update({'schemaVersion': 1, 'source': source,
         'sourceScript': script.relative_to(work).as_posix(), 'sourceScriptSha256': file_hash(script),
         'uelibSha256': UELIB_SHA256, 'helperSha256': file_hash(helper),

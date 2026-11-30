@@ -4,9 +4,9 @@ import json
 import re
 from pathlib import Path
 
-from actors.actor_sound_bindings import (ACTOR_SOUND_STEP, NPC_NAMES_NO_SOUND_REASON, SKILL_SOUND_ROW_NAMES_NO_SOUND_REASON,
-                                         SKILL_SOUND_TABLE_NAME, actor_sound_bundle_id, actor_sound_reference_counts,
-                                         skill_sound_row_actor_row, skill_sound_row_key)
+from actors.actor_sound_bindings import (ACTOR_SOUND_BUNDLE_ID_PREFIX, ACTOR_SOUND_STEP, NPC_NAMES_NO_SOUND_REASON,
+                                         SKILL_SOUND_ROW_NAMES_NO_SOUND_REASON, SKILL_SOUND_TABLE_NAME, actor_sound_bundle_id,
+                                         actor_sound_reference_counts, skill_sound_row_actor_row, skill_sound_row_key)
 from actors.actor_sound_conversion import (ACTOR_SOUND_GAP_ROWS_RELATIVE_PATH, ActorSoundConversionRun, GapOnlyBundle, bundle_store_state,
                                            combat_audio_manifest_outputs)
 from actors.actor_unit_inventory import decoded_string_values
@@ -35,6 +35,10 @@ CONFIG_SECTION_HEADER = re.compile(r'^\[(?P<section>[A-Za-z_][A-Za-z_0-9]*)\]$')
 CONFIG_ASSIGNMENT = re.compile(r'^\s*(?P<key>[A-Za-z_][A-Za-z_0-9]*)\s*=')
 BUNDLE_KIND_ORDER = ('npc', SKILL_SOUND_ROW_UNIT_KIND)
 ACTOR_SOUND_KEY = re.compile(rf'^(?:npc:[0-9]{{1,9}}|{SKILL_SOUND_ROW_UNIT_KIND}:[0-9]{{1,5}})$')
+
+
+class CombatAudioCapacityExceededError(ValueError):
+    pass
 
 
 def npc_profile_rows(store_root, catalog):
@@ -76,7 +80,29 @@ def bundle_sort_key(bundle_key):
     return BUNDLE_KIND_ORDER.index(kind), [int(part) for part in rest.split(':')]
 
 
-def write_bundle_catalog_records(store_root, converted_states, skipped_sealed_states, catalog_capacity):
+def combat_audio_capacity(bundle_keys):
+    return max(1, len(bundle_keys))
+
+
+def gone_combat_audio_record_ids(catalog, bundle_keys):
+    produced_ids = {actor_sound_bundle_id(bundle_key) for bundle_key in bundle_keys}
+    return {record['id'] for record in catalog.get('combatAudio', [])
+            if record['id'].startswith(ACTOR_SOUND_BUNDLE_ID_PREFIX) and record['id'] not in produced_ids}
+
+
+def require_combat_audio_capacity(store_root, bundle_keys, written_ids, silent_ids):
+    catalog, _ = read_store_catalog(store_root)
+    removed_ids = gone_combat_audio_record_ids(catalog, bundle_keys) | silent_ids
+    kept_ids = {record['id'] for record in catalog.get('combatAudio', [])} - removed_ids
+    planned_record_count, capacity = len(kept_ids | written_ids), combat_audio_capacity(bundle_keys)
+    if planned_record_count > capacity:
+        raise CombatAudioCapacityExceededError(
+            f'the actor-sounds run would leave {planned_record_count} combatAudio records ({len(kept_ids)} kept, {len(written_ids - kept_ids)} '
+            f'written, {len(removed_ids)} removed because their keys are gone or silent) over the capacity {capacity} of the current bundle keys; '
+            f'nothing was converted')
+
+
+def write_bundle_catalog_records(store_root, converted_states, skipped_sealed_states, bundle_keys):
     catalog, before = read_store_catalog(store_root)
     catalog_records_by_id = {record.get('id'): record for record in catalog.get('combatAudio', [])}
     replaced_records = [state.combat_audio_record for state in converted_states.values() if state.combat_audio_record is not None]
@@ -85,12 +111,15 @@ def write_bundle_catalog_records(store_root, converted_states, skipped_sealed_st
     removed_ids = {actor_sound_bundle_id(bundle_key) for bundle_key, state in converted_states.items() if state.combat_audio_record is None}
     removed_ids |= {actor_sound_bundle_id(bundle_key) for bundle_key, state in skipped_sealed_states.items()
                     if state.combat_audio_record is None and actor_sound_bundle_id(bundle_key) in catalog_records_by_id}
+    gone_ids = gone_combat_audio_record_ids(catalog, bundle_keys)
+    removed_ids |= gone_ids
     synchronized_catalog = catalog_with_records_replaced(catalog_without_records(catalog, 'combatAudio', removed_ids), 'combatAudio',
-                                                         replaced_records, catalog_capacity)
+                                                         replaced_records, combat_audio_capacity(bundle_keys))
     if replaced_records:
         synchronized_catalog['combatAudio'] = sorted(synchronized_catalog['combatAudio'], key=lambda record: record['id'])
     if replaced_records or synchronized_catalog != catalog:
         write_store(store_root, {}, before, json_bytes(synchronized_catalog))
+    return gone_ids
 
 
 def write_bundle_gap_rows(lane_folder, lane_name, converted_states, skipped_sealed_states):
@@ -129,9 +158,6 @@ class ActorSoundBundles:
         self.skill_sound_row_ordinals_by_identity = skill_sound_row_ordinals_by_identity(skill_sound_rows)
         self.skipped_characters = skipped_character_bundles(project_root)
         self.keys = sorted([*self.npc_profiles, *self.skill_sound_row_ordinals], key=bundle_sort_key)
-
-    def capacity(self):
-        return max(1, len(self.keys))
 
     def skill_sound_row_ordinal(self, bundle_key):
         if bundle_key not in self.skill_sound_row_ordinals:
@@ -176,27 +202,44 @@ class ActorSoundBundles:
             return run.convert_gap_only_bundle(gap_only_bundle)
         return run.convert_bundle(bundle_key, self.actor_rows(run, bundle_key))
 
+    def require_capacity(self, run, planned_keys, skipped_sealed_states):
+        silent_keys = {bundle_key for bundle_key in planned_keys if self.gap_only_bundle(run, bundle_key) is not None}
+        written_ids = {actor_sound_bundle_id(bundle_key) for bundle_key in planned_keys if bundle_key not in silent_keys}
+        written_ids |= {state.combat_audio_record['id'] for state in skipped_sealed_states.values() if state.combat_audio_record is not None}
+        silent_keys |= {bundle_key for bundle_key, state in skipped_sealed_states.items() if state.combat_audio_record is None}
+        require_combat_audio_capacity(run.store_root, self.keys, written_ids, {actor_sound_bundle_id(bundle_key) for bundle_key in silent_keys})
+
     def synchronize_store(self, run, converted_states, skipped_sealed_states):
-        write_bundle_catalog_records(run.store_root, converted_states, skipped_sealed_states, self.capacity())
+        gone_record_ids = write_bundle_catalog_records(run.store_root, converted_states, skipped_sealed_states, self.keys)
         write_bundle_gap_rows(run.lane_folder, run.bundle_ledger.lane_name, converted_states, skipped_sealed_states)
+        return gone_record_ids
+
+
+def planned_actor_sound_slice(run, bundles, limit):
+    planned_keys, skipped_sealed_states = [], {}
+    for bundle_key in bundles.keys:
+        if len(planned_keys) == limit:
+            break
+        sealed_state = bundles.sealed_store_state(run, bundle_key)
+        if sealed_state is None:
+            planned_keys.append(bundle_key)
+        else:
+            skipped_sealed_states[bundle_key] = sealed_state
+    return planned_keys, skipped_sealed_states
 
 
 def run_actor_sound_slice(run, bundles, limit, preflight):
-    outcomes, converted_states, skipped_sealed_states = [], {}, {}
+    planned_keys, skipped_sealed_states = planned_actor_sound_slice(run, bundles, limit)
+    bundles.require_capacity(run, planned_keys, skipped_sealed_states)
+    outcomes, converted_states = [], {}
     try:
-        for bundle_key in bundles.keys:
-            if len(outcomes) == limit:
-                break
-            sealed_state = bundles.sealed_store_state(run, bundle_key)
-            if sealed_state is not None:
-                skipped_sealed_states[bundle_key] = sealed_state
-                continue
+        for bundle_key in planned_keys:
             preflight()
             outcome, converted_states[bundle_key] = bundles.convert(run, bundle_key)
             outcomes.append(outcome)
     finally:
-        bundles.synchronize_store(run, converted_states, skipped_sealed_states)
-    return outcomes
+        gone_record_ids = bundles.synchronize_store(run, converted_states, skipped_sealed_states)
+    return outcomes, gone_record_ids
 
 
 def decoded_config_keys(decoded):
@@ -296,18 +339,23 @@ def printed_actor_sound_outcome(outcome):
     return {key: outcome[key] for key in ('key', 'step', 'status', 'reason', 'cacheHit', 'bundleId', 'references')}
 
 
+def actor_sound_run_summary(census, gone_record_ids):
+    return {'sealedBundles': len(census['sealedBundles']), 'references': census['references'], 'census': ACTOR_SOUND_CENSUS_RELATIVE_PATH,
+            'removedGoneCombatAudioRecords': sorted(gone_record_ids)}
+
+
 def run_actor_sound_conversion(project_root, client_access, converter, store_root, work_root, decode_table, bundle_key, limit, preflight):
     run = ActorSoundConversionRun(project_root, client_access, converter, store_root, work_root, decode_table)
     bundles = ActorSoundBundles(project_root, store_root, run.table(SKILL_SOUND_TABLE_NAME)['rows'])
     if bundle_key is None:
-        outcomes = run_actor_sound_slice(run, bundles, limit, preflight)
+        outcomes, gone_record_ids = run_actor_sound_slice(run, bundles, limit, preflight)
     else:
+        bundles.require_capacity(run, [bundle_key], {})
         outcome, store_state = bundles.convert(run, bundle_key)
-        bundles.synchronize_store(run, {bundle_key: store_state}, {})
+        gone_record_ids = bundles.synchronize_store(run, {bundle_key: store_state}, {})
         outcomes = [outcome]
     for outcome in outcomes:
         print(json.dumps(printed_actor_sound_outcome(outcome), sort_keys=True), flush=True)
     census = write_actor_sound_census(run, bundles)
-    print(json.dumps({'sealedBundles': len(census['sealedBundles']), 'references': census['references'],
-                      'census': ACTOR_SOUND_CENSUS_RELATIVE_PATH}, sort_keys=True), flush=True)
+    print(json.dumps(actor_sound_run_summary(census, gone_record_ids), sort_keys=True), flush=True)
     return outcomes

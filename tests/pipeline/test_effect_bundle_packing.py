@@ -5,7 +5,7 @@ import unittest
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPOSITORY_ROOT / 'scripts'))
 
-from actors import npc_batch
+from actors import npc_batch_planning
 from actors.effect_bundle_packing import native_class_closure, pack_items_by_class_closure
 from native_assets_lib import class_default_inheritance
 from native_catalog.ue2 import FormatError
@@ -73,7 +73,7 @@ class PackItemsByClassClosureTests(unittest.TestCase):
                 pack_items_by_class_closure(['first'], synthetic_closure_of, *limits)
 
     def test_the_npc_batch_class_limit_is_the_imported_class_default_limit(self):
-        self.assertIs(npc_batch.MAX_CLASSES, class_default_inheritance.MAX_CLASSES)
+        self.assertIs(npc_batch_planning.MAX_CLASSES, class_default_inheritance.MAX_CLASSES)
 
 
 class NativeClassClosureTests(unittest.TestCase):

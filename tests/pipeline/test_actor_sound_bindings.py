@@ -329,7 +329,7 @@ class ActorSoundSkillAndCharacterTests(ActorSoundCorpusFixture):
 
 class FakeSoundBundles:
     def __init__(self, keys, sealed_keys):
-        self.keys, self.sealed_keys, self.converted, self.synchronized = keys, sealed_keys, [], []
+        self.keys, self.sealed_keys, self.converted, self.synchronized, self.capacity_checks = keys, sealed_keys, [], [], []
 
     def sealed_store_state(self, run, bundle_key):
         return BundleStoreState(None, []) if bundle_key in self.sealed_keys else None
@@ -338,8 +338,12 @@ class FakeSoundBundles:
         self.converted.append(bundle_key)
         return {'key': bundle_key}, BundleStoreState(None, [])
 
+    def require_capacity(self, run, planned_keys, skipped_sealed_states):
+        self.capacity_checks.append((list(planned_keys), list(skipped_sealed_states)))
+
     def synchronize_store(self, run, converted_states, skipped_sealed_states):
         self.synchronized.append((list(converted_states), list(skipped_sealed_states)))
+        return set()
 
 
 class ActorSoundBatchSliceTests(unittest.TestCase):
@@ -350,11 +354,12 @@ class ActorSoundBatchSliceTests(unittest.TestCase):
     def test_a_slice_skips_sealed_bundles_converts_up_to_the_limit_and_runs_the_preflight_before_each(self):
         sealed_keys = ('npc:1', 'npc:3')
         bundles, preflights = FakeSoundBundles(['npc:1', 'npc:2', 'npc:3', 'npc:4'], sealed_keys), []
-        outcomes = run_actor_sound_slice(None, bundles, 1, lambda: preflights.append(len(bundles.converted)))
+        outcomes, _ = run_actor_sound_slice(None, bundles, 1, lambda: preflights.append(len(bundles.converted)))
         self.assertEqual([outcome['key'] for outcome in outcomes], ['npc:2'])
         self.assertEqual(bundles.synchronized, [(['npc:2'], ['npc:1'])])
+        self.assertEqual(bundles.capacity_checks, [(['npc:2'], ['npc:1'])])
         unlimited_bundles = FakeSoundBundles(bundles.keys, sealed_keys)
-        outcomes = run_actor_sound_slice(None, unlimited_bundles, 5, lambda: None)
+        outcomes, _ = run_actor_sound_slice(None, unlimited_bundles, 5, lambda: None)
         self.assertEqual([outcome['key'] for outcome in outcomes], ['npc:2', 'npc:4'])
         self.assertEqual(unlimited_bundles.synchronized, [(['npc:2', 'npc:4'], ['npc:1', 'npc:3'])])
         self.assertEqual(preflights, [0])
@@ -371,7 +376,7 @@ class ActorSoundCatalogRecordTests(unittest.TestCase):
             for manifest_sha256 in ('a' * 64, 'b' * 64):
                 receipt = {'config': {'actorRows': [GREMLIN_ACTOR_ROW]}, 'gapRows': [],
                            'outputs': [{'path': f'l2/combat-audio/{manifest_sha256}/manifest.json', 'bytes': 10, 'sha256': manifest_sha256}]}
-                write_bundle_catalog_records(store_root, {'npc:20001': bundle_store_state('npc:20001', receipt)}, {}, 4)
+                write_bundle_catalog_records(store_root, {'npc:20001': bundle_store_state('npc:20001', receipt)}, {}, ['npc:20001'])
             catalog = json.loads((store_root / 'catalog.json').read_bytes())
         self.assertEqual(catalog['combatAudio'], [{'id': 'actor-sounds:npc:20001', 'manifest': f'/l2/combat-audio/{"b" * 64}/manifest.json',
                                                    'manifestBytes': 10, 'manifestSha256': 'b' * 64}])
