@@ -25,7 +25,7 @@ export function resolveSandboxCharacterPresentation(index: NativeCatalogIndex, t
 export function sandboxCharacterVisualFactory(index: NativeCatalogIndex, nextFactory: CharacterVisualFactory,
   appearanceOfCharacterRecord: SandboxAppearanceOfCharacterRecord): CharacterVisualFactory {
   return (scene, entity, onAssetStatus) => {
-    if (entity.characterTemplateIndex === undefined) return nextFactory(scene, entity, onAssetStatus);
+    if (entity.kind === "local-player" || entity.characterTemplateIndex === undefined) return nextFactory(scene, entity, onAssetStatus);
     const presentation = resolveSandboxCharacterPresentation(index, entity.characterTemplateIndex, appearanceOfCharacterRecord);
     if ("missingAssetDiagnostic" in presentation) return createMissingAssetMarkerVisual(scene, entity, presentation.missingAssetDiagnostic);
     return nextFactory(scene, { ...entity, appearanceId: presentation.appearanceId }, onAssetStatus);

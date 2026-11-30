@@ -56,6 +56,15 @@ describe("GameWorldAdapter contract", () => {
     expectTypeOf<Extract<WorldEvent, { readonly type: "move" }>["collision"]>().toEqualTypeOf<SourceCollisionCylinder>();
   });
 
+  it("NativeSliceAdapter carries the presented chargrp index on the local player of the initial state and its initial spawn", () => {
+    const adapter = new NativeSliceAdapter({ x: 0, y: 0, z: 0 }, { ...servedCharacterZeroPresentation, characterTemplateIndex: 0 });
+    expect(adapter.getInitialState().find(entity => entity.id === "local-player")?.characterTemplateIndex).toBe(0);
+    expect(adapter.initialSpawnEvents().map(event => [event.entity.id, event.entity.characterTemplateIndex])).toEqual([["local-player", 0]]);
+    const withoutIndex = new NativeSliceAdapter({ x: 0, y: 0, z: 0 }, servedCharacterZeroPresentation);
+    expect(withoutIndex.getInitialState()[0]).not.toHaveProperty("characterTemplateIndex");
+    adapter.dispose(); withoutIndex.dispose();
+  });
+
   it("NativeSliceAdapter refuses a command type it does not know with a RangeError naming the type", () => {
     const adapter = createNativeSliceAdapter();
     const unknownCommand = { type: "no-such-command" } as unknown as WorldCommand;

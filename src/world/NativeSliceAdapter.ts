@@ -29,6 +29,7 @@ interface NativeSliceLocomotion {
 export interface NativeSliceLocalPlayerPresentation {
   readonly displayName: string;
   readonly appearanceId: string;
+  readonly characterTemplateIndex?: number;
 }
 
 export interface NativeSliceMoveTypes {
@@ -123,7 +124,8 @@ export class NativeSliceAdapter implements GameWorldAdapter {
     this.specialAttackPreviewSupported = locomotion.specialAttackPreviewSupported === true;
     const player: WorldEntity = { id: "local-player", kind: "local-player", displayName: presentation.displayName,
       appearanceId: presentation.appearanceId, health: 100, maximumHealth: 100, animation: "idle", orientationRadians: 0,
-      position: { x: origin.x, y: origin.y, z: origin.z } };
+      position: { x: origin.x, y: origin.y, z: origin.z },
+      ...(presentation.characterTemplateIndex === undefined ? {} : { characterTemplateIndex: presentation.characterTemplateIndex }) };
     this.entities.set(player.id, player);
   }
   getInitialState(): readonly WorldEntity[] { return [...this.entities.values()].map(entity => structuredClone(entity)); }
