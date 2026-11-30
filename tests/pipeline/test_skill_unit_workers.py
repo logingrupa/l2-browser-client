@@ -3,15 +3,20 @@ import sys
 import tempfile
 from types import SimpleNamespace
 import unittest
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 sys.path.insert(0, str(ROOT / 'tests' / 'pipeline'))
 
 from actors.skill_dispatch_class_conversion import CLASS_OUTCOME_RECORD_NAME
+from actors import skill_effect_conversion, skill_unit_workers
 from actors.skill_effect_conversion import ROOT_OUTCOME_RECORD_NAME, STAGED_MANIFEST_NAME, convert_skill_batch_slice
 from actors.convert_actors import skill_worker_count
-from actors.skill_unit_workers import convert_skill_batch_slice_with_workers
+from actors.skill_unit_workers import (SkillUnitWorkerError, convert_skill_batch_slice_with_workers, converted_skill_unit_outcome,
+                                       initialize_skill_unit_worker, skill_run_identity)
+from native_store.partial_converter_targets import PartialConverterTargetError
+from native_store.step_source_modules import StepSourceModulesError
 from native_store.store_paths import lane_gap_rows_path, lane_work_root
 from native_store.unit_ledger import BatchPreflightRefusedError
 from test_skill_effect_batch_bookkeeping import CandidateClassSkillEffectRun
@@ -74,6 +79,35 @@ class SkillUnitWorkerTests(unittest.TestCase):
                                                    candidate_class_run, (self.parallel_project,))
         self.assertFalse((self.parallel_project / 'artifacts' / 'lane-store' / 'actors' / 'l2' / 'catalog.json').exists())
         self.assertEqual(unit_product_bytes(self.parallel_project), {})
+
+    def test_a_worker_whose_converter_sources_or_tools_differ_from_the_coordinator_refuses_every_unit(self):
+        coordinator_run = candidate_class_run(self.parallel_project)
+        mismatched_identity = {**skill_run_identity(coordinator_run), 'skillEffectRootSourcesSha256': '0' * 64}
+        with mock.patch.object(skill_unit_workers, 'hold_lane_in_use_part_until_process_end'):
+            initialize_skill_unit_worker(candidate_class_run, (self.parallel_project,), preflight_that_passes, mismatched_identity)
+        self.addCleanup(setattr, skill_unit_workers, 'skill_unit_worker', None)
+        with self.assertRaisesRegex(SkillUnitWorkerError, 'other converter sources or tools than the coordinator'):
+            converted_skill_unit_outcome('root', 'skill.wh.1011')
+        self.assertEqual(unit_product_bytes(self.parallel_project), {})
+
+    def test_converter_sources_changed_before_the_finish_stop_the_batch_before_the_catalog_is_written(self):
+        refusal = StepSourceModulesError('step skill-dispatch-class of lane actors: converter sources changed while the process ran')
+        with mock.patch.object(skill_effect_conversion, 'require_step_converter_sources_unchanged', side_effect=refusal):
+            with self.assertRaisesRegex(StepSourceModulesError, 'converter sources changed while the process ran'):
+                convert_skill_batch_slice(candidate_class_run(self.serial_project), 10, preflight_that_passes)
+        self.assertFalse((self.serial_project / 'artifacts' / 'lane-store' / 'actors' / 'l2' / 'catalog.json').exists())
+
+    def test_a_partial_converter_target_leaves_its_unit_failed_and_unsealed(self):
+        run = candidate_class_run(self.serial_project)
+
+        def refuse_the_partial_target(recipe, closure_item, closure_of, step_directory):
+            raise PartialConverterTargetError('Existing content-addressed output is corrupt: <converter>; a stopped conversion left it partial')
+
+        run.migrated_bundle_outcome = refuse_the_partial_target
+        run.client_access = SimpleNamespace(root=self.serial_project / 'client')
+        outcome = skill_effect_conversion.convert_skill_unit(run, 'root', 'skill.wh.1011')
+        self.assertEqual(outcome['status'], 'failed')
+        self.assertFalse(run.ledger.is_sealed(*run.root_work('skill.wh.1011')[::3]))
 
 
 if __name__ == '__main__':

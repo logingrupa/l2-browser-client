@@ -15,7 +15,8 @@ from actors.skill_binding_table import (DISPATCH_CANDIDATE_STATUSES, EFFECT_BUND
                                         SKILLS_GAP_ROW_STEP, VISUAL_ROOT_STATUS, DecodedSkillTables, emitter_class_root_outcome,
                                         representative_skill_binding, skill_binding_gap_rows, skill_bindings_by_visual_root,
                                         visual_roots_in_first_key_order)
-from actors.skill_bundle_step_names import SKILL_EFFECT_ROOT_STEP, SOURCE_BUNDLE_FOLDER
+from actors.skill_bundle_step_names import SKILL_DISPATCH_CLASS_STEP, SKILL_EFFECT_ROOT_STEP, SOURCE_BUNDLE_FOLDER
+from native_store.step_source_modules import require_step_converter_sources_unchanged
 from actors.skill_dispatch_class_conversion import (SKILL_DISPATCH_CLASS_BUNDLE_ID_PREFIX, SkillDispatchClassUnits,
                                                     skill_dispatch_class_bundle_id)
 from actors.skill_unit_inventory import skill_root_key
@@ -337,6 +338,8 @@ def selected_skill_units(run, limit):
 
 
 def skill_batch_summary(run, selected, already_sealed):
+    for step in (SKILL_EFFECT_ROOT_STEP, SKILL_DISPATCH_CLASS_STEP):
+        require_step_converter_sources_unchanged(run.ledger.lane_name, step)
     converted = Counter(unit_kind for unit_kind, _ in selected)
     return {**run.finish(), 'convertedRoots': converted[ROOT_UNIT_KIND], 'alreadySealedRoots': already_sealed[ROOT_UNIT_KIND],
             'convertedDispatchClasses': converted[DISPATCH_CLASS_UNIT_KIND],

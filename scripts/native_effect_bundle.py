@@ -12,6 +12,7 @@ import zipfile
 
 from native_assets import Converter, UMODEL, UMODEL_SHA256, implementation_hash, verify_archive
 from native_store.converter_request_lock import convert_under_request_lock
+from native_store.partial_converter_targets import raise_when_the_converter_target_is_partial
 from native_assets_lib.class_default_inheritance import (DefaultReader, class_default_tool_paths,
                                                         merge_typed_defaults_replacing_raw_values_whole)
 from native_assets_lib.emitter_classes import CONVERTED_EMITTER_CLASSES
@@ -365,6 +366,7 @@ def _extract_bundle(client, recipe, output, save, converter_output):
             result = convert_under_request_lock(converter, request)
             verify_archive(Path(result['file']))
         except (ValueError, FormatError) as error:
+            raise_when_the_converter_target_is_partial(error)
             node['status'] = 'conversion-unsupported'
             node['conversionGap'] = _path_free_gap_reason(error, client, output, converter_output)
             gaps.append({'feature': 'asset-conversion', 'object': record['object'], 'reason': node['conversionGap']})
