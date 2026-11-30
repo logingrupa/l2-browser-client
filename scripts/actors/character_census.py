@@ -13,7 +13,8 @@ from actors.character_conversion import PADDING_STATUS, CharacterConversionRun, 
 from actors.character_player_profiles import write_character_player_profile_pack
 from actors.character_hair_recipe import character_lane_converter
 from actors.character_requests import (BODY_MESH_GROUP, CHARGRP_ROW_COLLECTION, CLASSINFO_ACTOR_CLASS_FIELD, CLASSINFO_CHARGRP_INDEX_FIELD,
-                                       CLASSINFO_TABLE_NAME, GAP_STATUS, character_key, classinfo_class_resolution, is_padding_row)
+                                       CLASSINFO_TABLE_NAME, RESOLVED_STATUS, character_key, classinfo_class_resolution, is_padding_row)
+from actors.character_census_identity import CHARACTER_CENSUS_RELATIVE_PATH, CHARACTER_CENSUS_SCHEMA_VERSION, GAP_STATUS, PENDING_STATUS
 from actors.character_store_records import CHARACTER_PLAYER_PROFILES_RECORD_ID, stored_player_profiles
 from native_catalog.tables import decode_table
 from native_store.store_paths import REPOSITORY_ROOT, lane_store_root, lane_work_root
@@ -27,10 +28,8 @@ CHARACTER_CENSUS_DESCRIPTION = ('Write docs/parts/player-characters/character-ce
 class CharacterCensusError(ValueError):
     pass
 
-CHARACTER_CENSUS_RELATIVE_PATH = 'docs/parts/player-characters/character-census.json'
-CHARACTER_CENSUS_SCHEMA_VERSION = 1
 CHARACTER_BATCH_NAME = 'characters'
-RESOLVED_STATUS, PENDING_STATUS, CONVERTED_STATUS, WRITTEN_STATUS = 'resolved', 'pending', 'converted', 'written'
+CONVERTED_STATUS, WRITTEN_STATUS = 'converted', 'written'
 
 
 def census_collision(profile_fields):
