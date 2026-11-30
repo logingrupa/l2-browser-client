@@ -129,7 +129,7 @@
             }
           },
           "fadeOutStartRule": null,
-          "cleanupOnFinalize": "destroy-bone-attached",
+          "cleanupOnFinalize": "drop-reference-init-ends-by-own-lifespan",
           "normalCastEndCleanup": "clear-references-without-destroy-emitters-end-by-lifespan-or-auto-destroy",
           "sizeScaleArg4": null,
           "drawScaleAppliedToParticles": false,
@@ -160,7 +160,10 @@
             "particleLifetimeOffsetSeconds": "pc1/Q3/b adjust setters",
             "particleLifetimeRule": "pc1/Q3/b adjust setters",
             "adjustLifeGate": "pc2/Q2/adjust-gate",
-            "cleanupOnFinalize": "pc1/Q4/finalize-clear-cancel",
+            "cleanupOnFinalize": [
+              "pc4/Q1/init-ended-by-lifespan-not-finalize",
+              "pc4/Q1/finalize-loops-walk-0x370"
+            ],
             "normalCastEndCleanup": "pc2/Q3/normal-end",
             "drawScaleAppliedToParticles": "pc1/Q5/drawscale-not-applied",
             "sizeScaleGateRule": "pc1/Q5/setsizescale-gate",

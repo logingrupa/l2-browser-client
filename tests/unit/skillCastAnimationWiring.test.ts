@@ -88,8 +88,8 @@ describe("skill cast animation wiring", () => {
 
   const initRefusalCases: readonly (readonly [string, WorldEvent, SkillMagicTypeRead, string])[] = [
     ["an untargeted Power Strike", untargetedPowerStrikeCast, { status: "resolved", magicType: servedPowerStrikeMagicType }, "skill-cast-init-refused:target-null"],
-    ["a targeted MagicType 0 cast", powerStrikeCast, { status: "resolved", magicType: 0 },
-      "skill-cast-init-refused:magic-type-0:skill-magic-type-cast-style-mapping-unverified:row+0x30"],
+    ["a targeted cast_style 0 cast, whose SetSkillType needs the unstaged caster pawn flag", powerStrikeCast, { status: "resolved", magicType: 0 },
+      "skill-cast-init-refused:cast-style-0:skill-cast-caster-pawn-flag-unstaged:+0x694&4"],
     ["a cast whose MagicSkillUse hit time is negative", { ...powerStrikeCast, hitTimeMilliseconds: -1 } as WorldEvent,
       { status: "resolved", magicType: servedPowerStrikeMagicType }, "skill-cast-packet-refused:MagicSkillUse-hit-time-negative"],
     ["a skill whose MagicType is unresolved", powerStrikeCast, { status: "unresolved", reason: "skill-magic-type-unresolved:3:1" }, "skill-magic-type-unresolved:3:1"],
@@ -104,6 +104,16 @@ describe("skill cast animation wiring", () => {
     expect(play).not.toHaveBeenCalled();
     expect(notices).toEqual([{ event: cast, stagesUnavailable: reason }]);
     expect(wiring.inspection()).toMatchObject({ casts: 1, played: 0, schedule: { status: "gap", reason } });
+  });
+
+  it("plays a MagicType 13 cast at PlayAnim rate 1.0 and keeps MagicSpeed in the schedule", async () => {
+    const { wiring, play, emit } = wireWith({ "body-part:7": 7826 }, "S", { tables: servedTables({ status: "resolved", magicType: 13 }) });
+    emit(powerStrikeCast);
+    await settle();
+    expect(play.mock.calls[0]![2]).toMatchObject({ rate: 1 });
+    expect(wiring.inspection().schedule).toMatchObject({ status: "scheduled", playRate: 1 });
+    const schedule = wiring.inspection().schedule;
+    expect(schedule?.status === "scheduled" && Math.fround(schedule.magicSpeed)).toBe(Math.fround(liveCapturePlayAnimRate));
   });
 
   it("starts an untargeted MagicType 11 cast, which InitSkillProcess admits without a target", async () => {

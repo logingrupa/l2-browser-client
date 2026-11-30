@@ -5,6 +5,7 @@ CLAIM_KEYS_FIELD = 'claimKeys'
 NAMED_GAPS_FIELD = 'gaps'
 PLACED_STAGES = ('init', 'shot')
 SHOT_AIM_CLAIM_KEYS = ['pc1b/Q7/associated-aim', 'pc1b/Q7/single-branch-correction']
+INIT_LIFESPAN_END_CLAIM_KEYS = ['pc4/Q1/init-ended-by-lifespan-not-finalize', 'pc4/Q1/finalize-loops-walk-0x370']
 BOTH_STAGES_VERIFIED_VALUES = {
     'drawScaleAppliedToParticles': (False, 'pc1/Q5/drawscale-not-applied'),
     'sizeScaleGateRule': ('arg4-nonzero-and-radius-over-11', 'pc1/Q5/setsizescale-gate'),
@@ -37,7 +38,7 @@ INIT_VERIFIED_VALUES = {
     'adjustLifeGate': ({'emitterNonNull': True, 'actorIsPawn': True, 'spawnSecondActorArgumentNonNull': True, 'casterMagicAniStatus': 0,
                         'lifetimeFixture': {'shotTimeSeconds': 1.0800000429153442, 'particleLifetimeSeconds': 2.0799999237060547}},
                        'pc2/Q2/adjust-gate'),
-    'cleanupOnFinalize': ('destroy-bone-attached', 'pc1/Q4/finalize-clear-cancel'),
+    'cleanupOnFinalize': ('drop-reference-init-ends-by-own-lifespan', INIT_LIFESPAN_END_CLAIM_KEYS),
     'normalCastEndCleanup': ('clear-references-without-destroy-emitters-end-by-lifespan-or-auto-destroy', 'pc2/Q3/normal-end'),
     **BOTH_STAGES_VERIFIED_VALUES,
 }

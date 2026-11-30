@@ -1,6 +1,7 @@
 import copy
 import json
 from pathlib import Path
+import re
 import sys
 import unittest
 
@@ -46,6 +47,12 @@ class PowerStrikePlacementTests(unittest.TestCase):
                                                                                                 'particleLifetimeSeconds': 2.0799999237060547}})
         self.assertEqual(init['normalCastEndCleanup'], 'clear-references-without-destroy-emitters-end-by-lifespan-or-auto-destroy')
         self.assertEqual((init['claimKeys']['adjustLifeGate'], init['claimKeys']['normalCastEndCleanup']), ('pc2/Q2/adjust-gate', 'pc2/Q3/normal-end'))
+
+    def test_the_init_placement_ends_the_init_emitter_by_its_own_lifespan_and_finalize_only_drops_the_reference(self):
+        init = POWER_STRIKE_DISPATCH['reviewedObservations']['init']['placement']
+        self.assertEqual(init['cleanupOnFinalize'], 'drop-reference-init-ends-by-own-lifespan')
+        self.assertEqual(init['claimKeys']['cleanupOnFinalize'],
+                         ['pc4/Q1/init-ended-by-lifespan-not-finalize', 'pc4/Q1/finalize-loops-walk-0x370'])
 
     def test_the_shot_placement_aims_from_the_caster_on_both_branches(self):
         shot = POWER_STRIKE_DISPATCH['reviewedObservations']['shot']['placement']
@@ -135,6 +142,17 @@ class RefusedPlacementTests(unittest.TestCase):
                 renamed_gap = power_strike_placement('init')
                 renamed_gap['gaps'][field] = 'unverified'
                 self.assert_stage_refused('init', renamed_gap, 'gaps must name exactly the null gap fields')
+
+    def test_an_init_cleanup_that_destroys_the_init_emitter_at_finalize_is_refused(self):
+        lifespan_end_claims = ['pc4/Q1/init-ended-by-lifespan-not-finalize', 'pc4/Q1/finalize-loops-walk-0x370']
+        for value in ('destroy-bone-attached', None):
+            with self.subTest(value=value):
+                placement = power_strike_placement('init')
+                placement['cleanupOnFinalize'] = value
+                self.assert_stage_refused('init', placement, re.escape(f'field cleanupOnFinalize contradicts its verified claim {lifespan_end_claims!r}'))
+        miscited = power_strike_placement('init')
+        miscited['claimKeys']['cleanupOnFinalize'] = 'pc1/Q4/finalize-clear-cancel'
+        self.assert_stage_refused('init', miscited, "field cleanupOnFinalize cites 'pc1/Q4/finalize-clear-cancel', not its verified claim")
 
     def test_a_named_gap_given_a_value_is_refused(self):
         for stage, field, value in (('init', 'fadeOutStartRule', 'shot-time-plus-0.7'),

@@ -16,7 +16,8 @@ export interface SkillCastPresentations {
   release(): void;
 }
 
-export type SkillCastSoundSources = Pick<SkillSoundStagesContext, "rows" | "loadRowBundle" | "mixer" | "casterLocation" | "listener" | "nowSeconds">;
+export type SkillCastSoundSources = Pick<SkillSoundStagesContext, "rows" | "loadRowBundle" | "mixer" | "casterLocation" | "casterMeshClass" | "listener"
+  | "nowSeconds">;
 
 export interface SkillCastWiringContext extends SkillCastAnimationContext {
   readonly presentation: Pick<SkillCastPresentation, "present"> | null;

@@ -2,21 +2,24 @@ import { attackShotNotifiesInSourceOrder, attackShotNotifiesInTimeOrder } from "
 import type { ActorClip, ActorClipClock } from "./actorClipPlayback";
 
 export const skillClipTweenSeconds = Math.fround(0.2);
-export const skillMagicTypeCastStyleMappingGap = "skill-magic-type-cast-style-mapping-unverified:row+0x30";
+export const skillCasterPawnFlagUnstagedGap = "skill-cast-caster-pawn-flag-unstaged:+0x694&4";
 export const skillHitTimeNegativeRefusal = "skill-cast-packet-refused:MagicSkillUse-hit-time-negative";
 export const skillCastScheduleGaps = [
-  skillMagicTypeCastStyleMappingGap,
+  skillCasterPawnFlagUnstagedGap,
   "skill-anim-tween-pose-blend-unported",
   "skill-cast-init-gate-unstaged:+0x6b8",
   "skill-cast-zeroed-slice-unported:FindSeq-miss-or-rate-not-positive",
   "skill-cast-clip-replaced-stop-or-cancel-unmapped",
   "skill-cast-magic-timer-assumed-nonzero:Q8-live-capture",
-  "skill-anim-rate-magic-type-13-unread:cast_style",
   "skill-anim-attack-shot-skip-flag-unread:+0x2e4&0x8000",
 ] as const;
 
 const untargetedCastMagicType = 11;
-const initRefusingMagicType = 0;
+const fixedRateMagicType = 13;
+const fixedPlayRate = 1;
+const castStyleWithoutMagicInfo = 0;
+const flaggedSingleSliceMagicType = 5;
+const flaggedSingleSliceCount = 1;
 
 export interface SkillCastAttackShot {
   readonly notify: string;
@@ -31,6 +34,7 @@ export interface SkillCastSliceSchedule {
   readonly hitTimeSeconds: number;
   readonly tweenSeconds: number;
   readonly magicSpeed: number;
+  readonly playRate: number;
   readonly lastShotName: string;
   readonly attackShots: readonly SkillCastAttackShot[];
   readonly shotTimeSeconds: number;
@@ -47,6 +51,10 @@ export type SkillCastStageTransition =
   | { readonly kind: "ended"; readonly atSeconds: number; readonly reason: "slice-end"; readonly effectEntries: "released-to-lifespan-or-auto-destroy" }
   | { readonly kind: "ended"; readonly atSeconds: null; readonly reason: "clip-replaced"; readonly effectEntries: "stop-or-cancel-unmapped" };
 
+export type SkillMagicTypeOutcome =
+  | { readonly status: "resolved"; readonly magicType: number }
+  | { readonly status: "refused"; readonly reason: string };
+
 export interface SkillCastStageRunner {
   readonly transitions: readonly SkillCastStageTransition[];
   readonly ended: boolean;
@@ -57,13 +65,18 @@ function scheduleGap(reason: string): SkillCastSliceScheduleRead {
   return { status: "gap", reason };
 }
 
-export function skillCastInitRefusal(magicType: number, hasTarget: boolean): string | null {
-  if (magicType !== untargetedCastMagicType && !hasTarget) return "skill-cast-init-refused:target-null";
-  if (magicType === initRefusingMagicType) return `skill-cast-init-refused:magic-type-0:${skillMagicTypeCastStyleMappingGap}`;
-  return null;
+export function skillMagicTypeOfCastStyle(castStyle: number, casterPawnFlagged: boolean | null, sliceCount: number): SkillMagicTypeOutcome {
+  if (castStyle !== castStyleWithoutMagicInfo) return { status: "resolved", magicType: castStyle };
+  if (casterPawnFlagged === null) return { status: "refused", reason: `skill-cast-init-refused:cast-style-0:${skillCasterPawnFlagUnstagedGap}` };
+  if (casterPawnFlagged && sliceCount === flaggedSingleSliceCount) return { status: "resolved", magicType: flaggedSingleSliceMagicType };
+  return { status: "refused", reason: "skill-cast-init-refused:cast-style-0:set-skill-type-failed" };
 }
 
-export function scheduleSkillCastSlice(clip: ActorClip, hitTimeSeconds: number): SkillCastSliceScheduleRead {
+export function skillCastInitRefusal(magicType: number, hasTarget: boolean): string | null {
+  return magicType !== untargetedCastMagicType && !hasTarget ? "skill-cast-init-refused:target-null" : null;
+}
+
+export function scheduleSkillCastSlice(clip: ActorClip, hitTimeSeconds: number, magicType: number): SkillCastSliceScheduleRead {
   const shots = attackShotNotifiesInTimeOrder(clip.events), lastShot = attackShotNotifiesInSourceOrder(clip.events).at(-1);
   if (lastShot === undefined) return scheduleGap(`skill-anim-attack-shot-missing:${clip.name}`);
   if (shots.at(-1) !== lastShot) return scheduleGap(`skill-anim-attack-shot-source-order-differs-from-time:${clip.name}`);
@@ -71,17 +84,17 @@ export function scheduleSkillCastSlice(clip: ActorClip, hitTimeSeconds: number):
   if (!(lastShot.timeSeconds > 0)) return scheduleGap(`skill-anim-attack-shot-at-clip-start:${clip.name}`);
   const tweenSeconds = skillClipTweenSeconds;
   if (!(hitTimeSeconds > tweenSeconds)) return scheduleGap(`skill-anim-hit-time-within-tween:${hitTimeSeconds}`);
-  const magicSpeed = lastShot.timeSeconds / (hitTimeSeconds - tweenSeconds);
+  const magicSpeed = lastShot.timeSeconds / (hitTimeSeconds - tweenSeconds), playRate = magicType === fixedRateMagicType ? fixedPlayRate : magicSpeed;
   return { status: "scheduled", schedule: { clip: clip.name, channel: 0, loop: false, durationSeconds: clip.durationSeconds, hitTimeSeconds, tweenSeconds,
-    magicSpeed, lastShotName: `${lastShot.type} ${lastShot.notifyObject}`,
+    magicSpeed, playRate, lastShotName: `${lastShot.type} ${lastShot.notifyObject}`,
     attackShots: shots.map(shot => ({ notify: `${shot.type} ${shot.notifyObject}`, clipSeconds: shot.timeSeconds })),
-    shotTimeSeconds: tweenSeconds + lastShot.timeSeconds / magicSpeed, aniDuesSeconds: [tweenSeconds + clip.durationSeconds / magicSpeed] } };
+    shotTimeSeconds: tweenSeconds + lastShot.timeSeconds / playRate, aniDuesSeconds: [tweenSeconds + clip.durationSeconds / playRate] } };
 }
 
 export function startSkillCastStages(schedule: SkillCastSliceSchedule, hasTarget: boolean): SkillCastStageRunner {
   const transitions: SkillCastStageTransition[] = [{ kind: "init", atSeconds: 0 }];
   let clipCursorSeconds = Number.NEGATIVE_INFINITY, ended = false;
-  const castSecondsAtClipTime = (clipSeconds: number) => schedule.tweenSeconds + clipSeconds / schedule.magicSpeed;
+  const castSecondsAtClipTime = (clipSeconds: number) => schedule.tweenSeconds + clipSeconds / schedule.playRate;
   const record = (fresh: SkillCastStageTransition[], transition: SkillCastStageTransition) => {
     fresh.push(transition); transitions.push(transition);
     if (transition.kind === "ended") ended = true;

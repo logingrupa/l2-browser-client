@@ -267,8 +267,8 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
     const { effectComponents, initEffect, shotEffect, skillCast } = effects;
     const skillCasts = wireSkillCast({ adapter, casterId: localPlayerId, casterPackage: fighter, tables: skillCastTables, clips: clipPreview,
       casterEquipment: () => registry.entity(localPlayerId)?.equipment, presentation: skillCast, presentationFailure: effects.skillCastFailure,
-      sound: { ...servedSkillSoundRows(catalogIndex, signal), mixer: audio, casterLocation: localPawn.location, listener: localPawnListener,
-        nowSeconds: () => performance.now() / 1000 } });
+      sound: { ...servedSkillSoundRows(catalogIndex, signal), mixer: audio, casterLocation: localPawn.location, casterMeshClass: handAnchor.sourceClass,
+        listener: localPawnListener, nowSeconds: () => performance.now() / 1000 } });
     boundaryReleases.push(() => skillCasts.release());
     const materialOverrides = createNativeMaterialOverrides(scene, settings.materialOverrideEnabled ? {
       entityId: settings.materialEntityId ?? "local-player",

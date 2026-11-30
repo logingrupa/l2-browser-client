@@ -25,7 +25,7 @@ function wireWithAdapter() {
     presentation: { present }, presentationFailure: null,
     sound: { rows: readSkillSoundRowCatalog(skillSoundRowCatalogIndex([{ entityCatalogKey: servedPowerStrikeRowEntityKey, join: powerStrikeRowJoin }])),
       loadRowBundle, mixer: { register: () => undefined, prepare: () => Promise.resolve(true), startVoice: () => null, stopOwner },
-      casterLocation: () => null, listener: () => null, nowSeconds: () => 0 },
+      casterLocation: () => null, casterMeshClass: null, listener: () => null, nowSeconds: () => 0 },
   });
   return { wiring, listeners, present, animationTokenOfSkill, loadRowBundle, stopOwner,
     emit: (event: WorldEvent) => { for (const listener of [...listeners]) listener(event); } };
