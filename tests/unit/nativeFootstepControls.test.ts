@@ -8,7 +8,6 @@ import type { FootstepGroundContext } from "../../src/audio/footstepSurfaceAuto"
 import { attachNativeFootstepControls } from "../../src/audio/nativeFootstepControls";
 import { createNativeFootstepPreview, NATIVE_FOOTSTEP_WORLD_DEFAULT } from "../../src/audio/nativeFootstepPreview";
 
-/** Minimal DOM: enough for createElement/append/dataset/attributes/events. */
 class FakeElement extends EventTarget {
   children: FakeElement[] = []; parent: FakeElement | null = null; dataset: Record<string, string> = {};
   attributes = new Map<string, string>(); textContent = ""; className = ""; type = ""; disabled = false; hidden = false;
@@ -53,7 +52,7 @@ function setup(withLibrary = true, options: Parameters<typeof attachNativeFootst
   const play = vi.fn((key: string, owner: string, offsetSeconds = 0): WorldAudioPlaybackReceipt => ({ id: 1, key, owner, offsetSeconds, contextTime: 0, durationSeconds: 1 }));
   const preview = createNativeFootstepPreview(definitions, { play, stopOwner: vi.fn() },
     { stepSounds: withLibrary ? library() : null, initialSelection: NATIVE_FOOTSTEP_WORLD_DEFAULT, random: () => 0, surfaceContext: () => grass });
-  const controls = attachNativeFootstepControls(host as unknown as HTMLElement, preview, null, { refreshMs: 60_000, ...options });
+  const controls = attachNativeFootstepControls(host as unknown as HTMLElement, preview, [], { refreshMs: 60_000, ...options });
   return { preview, controls, play, root: controls.element as unknown as FakeElement };
 }
 const checked = (element: FakeElement) => element.getAttribute("aria-checked") === "true";
@@ -127,18 +126,17 @@ describe("footstep dev controls", () => {
     expect(root.all().every(element => (element.textContent ?? "").length < 120)).toBe(true);
   });
 
-  it("disables Manual and package actions when unstaged and refreshes on its interval only while visible", () => {
+  it("disables Manual and package actions when unstaged, shows each named source gap once and refreshes on its interval only while visible", () => {
     vi.useFakeTimers();
     let visible = false;
     const play = vi.fn(() => null);
     const preview = createNativeFootstepPreview(definitions, { play, stopOwner: vi.fn() });
-    const controls = attachNativeFootstepControls(host as unknown as HTMLElement, preview, null,
-      { stepSoundFailure: "HTTP 404", refreshMs: 100, isVisible: () => visible });
+    const describedSourceGaps = ["stepsounds-no-tile-scoped-source: No tile lists a stepsound package.", "deco-grass-no-tile-scoped-source: No tile lists a deco-grass grid."];
+    const controls = attachNativeFootstepControls(host as unknown as HTMLElement, preview, describedSourceGaps, { refreshMs: 100, isVisible: () => visible });
     const root = controls.element as unknown as FakeElement;
     expect(root.find("native-footstep-mode-manual").disabled).toBe(true);
     expect(root.find("native-footstep-boots-on").disabled).toBe(true); expect(root.find("native-footstep-water-out").disabled).toBe(true);
-    expect(root.find("native-footstep-status")).toMatchObject({ hidden: false });
-    expect(root.find("native-footstep-status").textContent).toContain("HTTP 404");
+    expect(root.find("native-footstep-status")).toMatchObject({ hidden: false, textContent: describedSourceGaps.join(" ") });
     preview.setSurfaceSelection(NATIVE_FOOTSTEP_WORLD_DEFAULT); vi.advanceTimersByTime(250);
     expect(checked(root.find("native-footstep-mode-auto"))).toBe(false);
     visible = true; vi.advanceTimersByTime(150);

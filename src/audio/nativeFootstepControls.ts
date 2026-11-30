@@ -21,8 +21,6 @@ export interface NativeFootstepControls {
   dispose(): void;
 }
 export interface NativeFootstepControlOptions {
-  readonly stepSoundFailure?: string | null;
-  readonly decoGrassFailure?: string | null;
   readonly refreshMs?: number;
   readonly isVisible?: () => boolean;
   readonly hintMs?: number;
@@ -35,7 +33,7 @@ const contactLabels: Readonly<Record<string, string>> = { terrain: "terrain", "t
 const leaf = (reference: string | null) => reference?.split(".").at(-1) ?? "none";
 const NATIVE_ORDER = "Native order (REPORT.md Q1): boots (additive) → support StepSound → water/step volume → non-terrain ACTOR → terrain GRASS/LAND.";
 
-export function attachNativeFootstepControls(host: HTMLElement, preview: NativeFootstepPreview, failure: string | null,
+export function attachNativeFootstepControls(host: HTMLElement, preview: NativeFootstepPreview, describedSourceGaps: readonly string[],
   options: NativeFootstepControlOptions = {}): NativeFootstepControls {
   const lifetime = new AbortController(), signal = lifetime.signal;
   const library = preview.stepSounds(), auto = preview.autoSurface(), available = preview.inspection().available > 0;
@@ -132,11 +130,7 @@ export function attachNativeFootstepControls(host: HTMLElement, preview: NativeF
   const status = document.createElement("p");
   status.className = "dev-note"; status.dataset.tone = "warning"; status.dataset.testid = "native-footstep-status"; root.append(status);
 
-  const statusText = () => failure ? `Footstep notify timing unavailable: ${failure}` :
-    !available ? "Footstep notify timing has not been staged." :
-    options.stepSoundFailure ? `Stepsound package unavailable (${options.stepSoundFailure}); Manual and support StepSounds are off.` :
-    !library ? "Stepsound package not staged; Manual and support StepSounds are off." :
-    options.decoGrassFailure ? `Deco-grass data unavailable (${options.decoGrassFailure}); terrain plays LAND.` : "";
+  const sourceGapsText = describedSourceGaps.join(" ");
   const resolvedLabel = (row: NativeFootstepDispatch | null) => row?.surface ? FOOTSTEP_SURFACE_LABELS[row.surface] : row?.reason === "native-silent" ? "silent" : "—";
   const render = () => {
     if (signal.aborted) return;
@@ -163,8 +157,7 @@ export function attachNativeFootstepControls(host: HTMLElement, preview: NativeF
       latest.mode === "manual" ? `${resolvedLabel(latest)} · manual` : "off" : "—";
     readClip.textContent = latest ? `${latest.gait} · ${leaf(latest.reference)}${latest.variationIndex !== null ? ` #${latest.variationIndex + 1}` : ""} · ${latest.reason}` +
       latest.layers.map(layer => ` + ${layer.kind}${layer.accepted ? "" : " (dropped)"}`).join("") : "—";
-    const text = statusText();
-    status.hidden = !text; status.textContent = text;
+    status.hidden = !sourceGapsText; status.textContent = sourceGapsText;
   };
   const declared = () => library ? [...library.placements.values()] : [];
   const live = (rows: { name: string; value: () => string; values: string | (() => string); source: string | (() => string); status: FootstepEvidenceStatus | (() => FootstepEvidenceStatus) }[]) =>

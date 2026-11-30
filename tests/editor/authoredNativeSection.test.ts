@@ -9,7 +9,7 @@ import "@babylonjs/core/Meshes/groundMesh";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import "@babylonjs/core/Materials/colorCurves";
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
-import { Matrix, Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { Matrix, Quaternion } from "@babylonjs/core/Maths/math.vector";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { attachAuthoredNativeSection, type AuthoredNativeSection } from "../../src/scene/world/loadAuthoredNativeSection";
 import type { NativeSectionManifest } from "../../src/scene/world/nativeSectionManifest";

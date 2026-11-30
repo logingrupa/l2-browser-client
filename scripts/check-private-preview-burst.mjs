@@ -4,7 +4,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
-import { nativeSectionManifestPath, nativeSectionResourcePaths, privatePreviewCatalogPath } from './private-preview-targets.mjs';
+import { nativeTileManifestPath, nativeTileResourcePaths, privatePreviewCatalogPath, privatePreviewStartTileId } from './private-preview-targets.mjs';
 
 const directory = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(directory, '..');
@@ -30,10 +30,9 @@ const distFilePath = urlPath => {
 const readDistFile = urlPath => fs.readFile(distFilePath(urlPath));
 const catalogBytes = await readDistFile(privatePreviewCatalogPath);
 const catalog = JSON.parse(catalogBytes);
-if (!Array.isArray(catalog.sections) || catalog.sections.length === 0) throw Error('The built native catalog lists no sections.');
-const sectionResourcePaths = await Promise.all(catalog.sections.map(async sectionRecord =>
-  nativeSectionResourcePaths(sectionRecord, JSON.parse(await readDistFile(nativeSectionManifestPath(sectionRecord))))));
-const paths = [...new Set([privatePreviewCatalogPath, ...sectionResourcePaths.flat()])];
+const tileManifestPath = nativeTileManifestPath(catalog, privatePreviewStartTileId);
+const tileResourcePaths = nativeTileResourcePaths(privatePreviewStartTileId, tileManifestPath, JSON.parse(await readDistFile(tileManifestPath)));
+const paths = [...new Set([privatePreviewCatalogPath, ...tileResourcePaths])];
 const concurrencyIndex = process.argv.indexOf('--concurrency');
 const requestedConcurrency = concurrencyIndex >= 0 ? Number(process.argv[concurrencyIndex + 1]) : null;
 if (concurrencyIndex >= 0 && (!Number.isSafeInteger(requestedConcurrency) || requestedConcurrency < 1 || requestedConcurrency > paths.length)) throw Error('--concurrency must be an integer within the resource count.');
@@ -48,7 +47,7 @@ const report = {
   sourceHost: os.hostname(), utcStarted: new Date().toISOString(), method: 'HEAD', origin: 'http://127.0.0.1:8189',
   scope: 'Bounded waves of authenticated localhost HEAD requests. No retries or asset bodies. This measures listener/capacity behavior, not production GET transfer or GPU performance.',
   catalogSha256: createHash('sha256').update(catalogBytes).digest('hex'),
-  inventory: { sections: catalog.sections.length, uniquePaths: paths.length },
+  inventory: { tile: privatePreviewStartTileId, uniquePaths: paths.length },
   originBefore: JSON.parse(await fs.readFile(path.join(privateDirectory, 'origin-state.json'), 'utf8')),
   trials: [],
 };

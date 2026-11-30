@@ -30,7 +30,7 @@ import type { NativeSliceEffects } from "./createNativeSliceEffects";
 import type { NativeSliceSettings } from "./createNativeSliceRuntime";
 import { nativeWorldLocationTitles } from "./nativeWorldLocationTitles";
 import type { DisplayGammaControl } from "../materials/ue2/babylon/displayGammaPostProcess";
-import { decoGrassSourceGap, describeSandboxWorldSourceGap, footstepNotifiesSourceGap, stepSoundsSourceGap } from "./sandboxWorldSourceGaps";
+import { decoGrassSourceGap, describeSandboxWorldSourceGap, footstepNotifiesSourceGap, footstepSourceGaps } from "./sandboxWorldSourceGaps";
 
 export interface NativeSliceSheetContext {
   scene: Scene;
@@ -155,8 +155,8 @@ function attachMovementSection(section: DevSection, context: NativeSliceSheetCon
       { name: "ground.autoSurface", value: () => `${resolvedSurface().rule} · ${resolvedSurface().summary}`, values: "native order: support StepSound → volumes → ACTOR → GRASS/LAND",
         source: resolvedSurface().reason, status: resolvedSurface().status },
     ] });
-  const footstepControls = attachNativeFootstepControls(footstepGroup.element, footsteps, describeSandboxWorldSourceGap(footstepNotifiesSourceGap),
-    { stepSoundFailure: describeSandboxWorldSourceGap(stepSoundsSourceGap), decoGrassFailure: describeSandboxWorldSourceGap(decoGrassSourceGap), isVisible: () => ui.sheet.isOpen });
+  const footstepControls = attachNativeFootstepControls(footstepGroup.element, footsteps, footstepSourceGaps.map(describeSandboxWorldSourceGap),
+    { isVisible: () => ui.sheet.isOpen });
   context.addRelease(() => footstepControls.dispose());
   const footstepCards: [string, string, string[], string?][] = [
     ["footsteps.mode", "Footstep mode", ["footsteps.mode"], "Auto follows the native order: boots, the support's own StepSound, water/step volumes, ACTOR (Stone_Hard walk set) on other support, then GRASS or LAND on terrain. Steps always fire at the original notify times."],

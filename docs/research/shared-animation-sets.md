@@ -45,7 +45,7 @@ Scheduled as one quick task each on the speed lane (PERF-02, WORLD-04), each wit
 - labels and picking;
 - one package and container promise per scene and archive hash;
 - effect bundle and material caching, particle uploads without temporary arrays;
-- checking whether the glb PNGs loaded at `loadNativeSection.ts:268` are dead;
+- checking whether the glb PNGs that `loadNativeGlbContainer` (`nativeWorldGeometry.ts`) decodes are dead;
 - material allocations, freezing, sharing and `blockMaterialDirtyMechanism`, after the day/night terrain branch merges.
 
 The iPhone texture path (ASTC/ETC2 or RGBA8) is an owner decision.

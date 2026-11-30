@@ -162,13 +162,24 @@ describe("native slice runtime startup", () => {
     expect(runtimeBoundaryMocks.sheetGroups.has("sandbox-target")).toBe(true);
   });
 
-  it("names the footstep, stepsound, deco-grass and flame source gaps in the sandbox and diagnostics when no world source serves them", async () => {
+  it("names the footstep, stepsound, deco-grass and flame source gaps in the sandbox and diagnostics when the loaded section lists no flame placements", async () => {
+    mockSourceSectionWithRealTerrain();
     stops.push(await startRuntime(baseRuntimeSettings, new AbortController().signal));
     const snapshot = window.__nativeSlice!.snapshot();
     expect(snapshot.worldSourceGaps?.map(sourceGap => sourceGap.gap)).toEqual(["footsteps-no-tile-scoped-source", "stepsounds-no-tile-scoped-source",
       "deco-grass-no-tile-scoped-source", "section-flames-no-tile-scoped-source"]);
-    expect(snapshot.worldSourceGaps).toEqual(sandboxWorldSourceGaps(false));
+    expect(snapshot.worldSourceGaps).toEqual(sandboxWorldSourceGaps(true));
     expect(runtimeBoundaryMocks.sheetGroups.has("sandbox-world-source-gaps")).toBe(true);
+  });
+
+  it.each(["no-world", "preview-off", "presented", "failed"] as const)("keeps the section-flames gap out when the flame cause is %s", async flameCase => {
+    if (flameCase !== "no-world") mockSourceSectionWithRealTerrain();
+    if (flameCase === "presented") presentationFixture();
+    if (flameCase === "failed") runtimeBoundaryMocks.flames.mockRejectedValueOnce(new Error("Flame preparation failed"));
+    stops.push(await startRuntime({ ...baseRuntimeSettings, flamePreviewEnabled: flameCase !== "preview-off" }, new AbortController().signal));
+    const snapshot = window.__nativeSlice!.snapshot();
+    expect(snapshot.worldSourceGaps).toEqual(sandboxWorldSourceGaps(false));
+    expect(snapshot.flameFailure).toBe(flameCase === "failed" ? "Flame preparation failed" : null);
   });
 
   it("retains the authored inspection area when the staged world is rejected", async () => {

@@ -27,6 +27,8 @@ export function describeSandboxWorldSourceGap(sourceGap: SandboxWorldSourceGap):
   return `${sourceGap.gap}: ${sourceGap.reason}`;
 }
 
-export function sandboxWorldSourceGaps(flamesPresented: boolean): readonly SandboxWorldSourceGap[] {
-  return [footstepNotifiesSourceGap, stepSoundsSourceGap, decoGrassSourceGap, ...(flamesPresented ? [] : [sectionFlamesSourceGap])];
+export const footstepSourceGaps: readonly SandboxWorldSourceGap[] = [footstepNotifiesSourceGap, stepSoundsSourceGap, decoGrassSourceGap];
+
+export function sandboxWorldSourceGaps(loadedSectionListsNoFlamePlacements: boolean): readonly SandboxWorldSourceGap[] {
+  return [...footstepSourceGaps, ...(loadedSectionListsNoFlamePlacements ? [sectionFlamesSourceGap] : [])];
 }

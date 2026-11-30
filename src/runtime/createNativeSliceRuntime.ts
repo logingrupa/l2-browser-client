@@ -327,7 +327,7 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
     boundaryReleases.push(() => displayGamma.dispose());
     const sandboxTarget = spawnSandboxTargetFromCatalog(catalogIndex, adapter);
     const sandboxTargetProfile = sandboxTarget.status === "spawned" ? catalog.npcProfiles.get(sandboxTarget.profileId) ?? null : null;
-    const worldSourceGaps = sandboxWorldSourceGaps(flames.presentation !== undefined);
+    const worldSourceGaps = sandboxWorldSourceGaps(flames.loadedSectionListsNoFlamePlacements);
     const nativeSliceSheet = attachNativeSliceSheet({ scene, camera, canvas, ui, adapter, registry, settings, playerProfile, playerChoices,
       archiveHashes: catalog.archiveHashes, clipPreview, displayGamma,
       locomotionClips, specialAttackPreview, world, audio: nativeAudio, footsteps, footstepGround, localSurfaceContact, combatAudio, combatFailure, effects,
