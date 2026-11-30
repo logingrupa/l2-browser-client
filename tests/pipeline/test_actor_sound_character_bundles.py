@@ -13,6 +13,7 @@ from actors.actor_sound_batch import ActorSoundBundles, combat_audio_capacity
 from actors.actor_sound_bindings import actor_sound_gap_row, actor_sound_selections, build_actor_sound_recipe
 from actors.actor_sound_character_bundles import (CharacterSoundBundlePlanError, character_actor_row, planned_character_sound_bundles,
                                                   skipped_character_bundles)
+from actors.actor_sound_conversion import ActorSoundConversionRun
 from actors.character_census_identity import CHARACTER_CENSUS_RELATIVE_PATH
 from catalog_store_fixture import write_profile_manifest, write_store_catalog
 from native_assets_lib import combat_audio_bundle
@@ -171,6 +172,13 @@ class CharacterSoundBundleBatchTests(CharacterPlanFixture):
         self.assertEqual(combat_audio_capacity(bundles.keys), 9)
         self.assertEqual(bundles.actor_rows(run, 'character:1:attack-voice:0'), [{**bundles.character_actor_rows['character:1'], 'attackVoiceGroup': 0}])
         self.assertIsNone(bundles.gap_only_bundle(run, 'character:0'))
+
+    def test_each_bundle_pins_only_the_sounds_of_the_fields_it_selects(self):
+        run = CharacterSoundRun(self.project_root)
+        actor_row = character_actor_row(served_profile(8), CHARGRP_ROWS)
+        self.assertEqual(ActorSoundConversionRun.bound_references(run, [actor_row]),
+                         ['ItemSound.fist_1', 'ItemSound.armor_underwear_1', 'ChrSound.MHFighter_Dmg_1'])
+        self.assertEqual(ActorSoundConversionRun.bound_references(run, [{**actor_row, 'attackVoiceGroup': 7}]), ['ChrSound.MHFighter_1H_Atk_1'])
 
     def test_the_conversion_selects_the_chargrp_row_through_its_nested_body_mesh_pointer(self):
         run = CharacterSoundRun(self.project_root)

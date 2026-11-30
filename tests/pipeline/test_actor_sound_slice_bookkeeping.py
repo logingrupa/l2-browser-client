@@ -345,6 +345,19 @@ class ActorSoundCharacterSliceTests(ActorSoundSliceFixture, unittest.TestCase):
         self.assertEqual(self.run_character_slice(), [])
         self.assertEqual(self.gap_rows_path.read_bytes(), expected_gap_row_bytes([*CHARACTER_GAP_ROWS, *GREMLIN_GAP_ROWS, *SILENT_GAP_ROWS]))
 
+    def test_an_unserved_character_loses_its_record_its_gap_rows_and_its_census_entry_without_converting(self):
+        self.run_character_slice()
+        self.write_catalog_with_combat_audio(json.loads(self.catalog_path.read_bytes())['combatAudio'])
+        self.preflights.clear()
+        run = CharacterManifestActorSoundRun(self.project_root)
+        bundles = ActorSoundBundles(run, [])
+        outcomes, gone_record_ids = run_actor_sound_slice(run, bundles, 5, lambda: self.preflights.append(True))
+        self.assertEqual((outcomes, self.preflights, gone_record_ids), ([], [], {'actor-sounds:character:1'}))
+        self.assertEqual(self.catalog_path.read_bytes(), self.expected_catalog_bytes())
+        self.assertEqual(self.gap_rows_path.read_bytes(), expected_gap_row_bytes([*GREMLIN_GAP_ROWS, *SILENT_GAP_ROWS]))
+        self.assertEqual(write_actor_sound_census(run, bundles)['sealedBundles'], [GREMLIN_KEY, SILENT_KEY])
+        self.assert_the_next_slice_writes_no_file()
+
 
 if __name__ == '__main__':
     unittest.main()

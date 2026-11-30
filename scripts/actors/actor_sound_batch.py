@@ -95,19 +95,21 @@ def write_bundle_catalog_records(store_root, converted_states, skipped_sealed_st
     return gone_ids
 
 
-def write_bundle_gap_rows(run, converted_states, skipped_sealed_states):
+def write_bundle_gap_rows(run, bundle_keys, converted_states, skipped_sealed_states):
     path = run.lane_folder / ACTOR_SOUND_GAP_ROWS_RELATIVE_PATH
     file_rows = json.loads(path.read_bytes())['rows'] if path.is_file() else []
+    current_evidence = {run.bundle_receipt_evidence(bundle_key) for bundle_key in bundle_keys}
+    current_file_rows = [row for row in file_rows if row['evidence'] in current_evidence]
     file_rows_by_evidence = {}
-    for row in file_rows:
+    for row in current_file_rows:
         file_rows_by_evidence.setdefault(row['evidence'], []).append(row)
     restored_states = {bundle_key: state for bundle_key, state in skipped_sealed_states.items()
                        if file_rows_by_evidence.get(run.bundle_receipt_evidence(bundle_key), []) != state.gap_rows}
     written_states = {**converted_states, **restored_states}
-    if not written_states:
+    if not written_states and len(current_file_rows) == len(file_rows):
         return
     written_evidence = {run.bundle_receipt_evidence(bundle_key) for bundle_key in written_states}
-    merged_rows = [row for row in file_rows if row['evidence'] not in written_evidence]
+    merged_rows = [row for row in current_file_rows if row['evidence'] not in written_evidence]
     merged_rows += [row for state in written_states.values() for row in state.gap_rows]
     reason_patterns = load_gap_reason_patterns()
     for row in merged_rows:
@@ -189,7 +191,7 @@ class ActorSoundBundles:
 
     def synchronize_store(self, run, converted_states, skipped_sealed_states):
         gone_record_ids = write_bundle_catalog_records(run.store_root, converted_states, skipped_sealed_states, self.keys)
-        write_bundle_gap_rows(run, converted_states, skipped_sealed_states)
+        write_bundle_gap_rows(run, self.keys, converted_states, skipped_sealed_states)
         return gone_record_ids
 
 
@@ -277,8 +279,10 @@ def actor_sound_census(run, bundles):
     bindings = {table: run.routes(table) for table in ROUTE_CENSUS_TABLES}
     routes = {table: route_census_entries(binding) for table, binding in bindings.items()}
     routes['alaudio'] = route_census_entries(config_routes(run))
-    per_table, sealed = {}, []
+    per_table, sealed, current_keys = {}, [], set(bundles.keys)
     for receipt in run.bundle_ledger.sealed_receipts():
+        if receipt['unitKey'] not in current_keys:
+            continue
         sealed.append(receipt['unitKey'])
         manifests = combat_audio_manifest_outputs(receipt)
         manifest = json.loads(run.bundle_ledger.lane_output_path(manifests[0]['path']).read_bytes()) if manifests else None

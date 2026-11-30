@@ -2,6 +2,7 @@ import copy
 import re
 
 from actors.actor_unit_inventory import decoded_string_values
+from actors.combat_role_routes import bound_route_records
 from actors.npc_requests import GAP_STATUS, SOUND_IDENTITY_UNRESOLVED_REASON
 from actors.skill_sound_row_join import ROW_ORDINAL_FIELD, SKILL_SOUND_SELECTION_KIND, skill_sound_member_native_numeric_fields, skill_sound_row_match
 from actors.skill_unit_inventory import SKILL_SOUND_ROW_UNIT_KIND
@@ -48,6 +49,14 @@ def actor_sound_catalog_key(bundle_key):
 
 def is_attack_voice_group_row(actor_row):
     return ATTACK_VOICE_GROUP_FIELD in actor_row
+
+
+def actor_row_selected_route_records(actor_row, binding):
+    routes = binding['routes']
+    if is_attack_voice_group_row(actor_row):
+        return [record for record in routes[ATTACK_VOICE_ROLE] if record['member'] == actor_row[ATTACK_VOICE_GROUP_FIELD]]
+    routes_without_attack_voice_groups = {role: route for role, route in routes.items() if not (role == ATTACK_VOICE_ROLE and isinstance(route, list))}
+    return bound_route_records({**binding, 'routes': routes_without_attack_voice_groups})
 
 
 def actor_sound_selection_id(bundle_key, table):
