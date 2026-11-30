@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { WorldAudioMixer, worldAudioLimiterDefaults } from "../../src/audio/WorldAudioMixer";
+import { WorldAudioMixer } from "../../src/audio/WorldAudioMixer";
+import { worldAudioLimiterDefaults } from "../../src/audio/worldAudioOutputSettings";
 import { applyWorldAudioDefaults, worldAudioDefaults } from "../../src/audio/worldAudioControls";
 import { FakeMediaElement, fakeMixerContext, flush, type FakeGainNode } from "./fakeWebAudio";
 
