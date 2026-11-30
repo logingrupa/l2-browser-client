@@ -1,4 +1,5 @@
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -31,6 +32,11 @@ class ConverterAtomicPublishTests(unittest.TestCase):
         self.assertEqual({name: (self.target / name).read_bytes() for name in PRODUCTS}, PRODUCTS)
         self.assertTrue((self.target / 'evidence' / 'umodel.log').is_file())
         self.assertEqual(sorted(path.name for path in (self.output / '.work').iterdir()), ['job'])
+
+    def test_a_published_folder_inherits_the_access_rules_of_its_parent(self):
+        publish_content_folder(self.work, self.target, PRODUCTS)
+        rules = subprocess.run(['icacls', str(self.target)], capture_output=True, text=True, check=True).stdout
+        self.assertIn('(I)', rules)
 
     def test_a_folder_published_by_another_writer_first_is_kept_and_the_staged_copy_is_removed(self):
         real_replace = native_assets.os.replace

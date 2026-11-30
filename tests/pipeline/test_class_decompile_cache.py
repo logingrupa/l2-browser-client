@@ -11,7 +11,6 @@ sys.path.insert(0, str(ROOT / 'tests' / 'pipeline'))
 
 from native_catalog import effects
 from native_catalog.effects import UELIB, read_class_defaults
-from native_catalog.ue2 import FormatError
 
 PACKAGE_BYTES = b'synthetic package bytes'
 SCRIPT_BYTES = b'\xef\xbb\xbfclass Example extends Object;\r\nvar int Count;\r\ndefaultproperties\r\n{\r\n Count=3\r\n}\r\n'
@@ -59,19 +58,37 @@ class ClassDecompileCacheTests(unittest.TestCase):
         self.assertEqual((len(self.decompiles), first, second['properties']), (1, second, {'Count': 3}))
         self.assertEqual((second_work / second['sourceScript']).read_bytes(), (first_work / first['sourceScript']).read_bytes())
         self.assertEqual((second_work / second['sourceScript']).read_bytes(), SCRIPT_BYTES)
-        self.assertEqual(sorted(path.suffix for path in self.cache.iterdir()), ['.json', '.uc'])
+        self.assertEqual(sorted(path.suffix for path in self.cache.iterdir() if path.is_file()), ['.json', '.uc'])
 
     def test_without_a_cache_folder_every_read_decompiles_and_nothing_is_cached(self):
         self.read('first', None)
         self.read('second', None)
         self.assertEqual((len(self.decompiles), self.cache.exists()), (2, False))
 
-    def test_a_cached_script_whose_bytes_differ_from_its_record_is_refused(self):
+    def test_a_cached_script_that_differs_from_its_record_or_lost_its_record_is_decompiled_again_and_replaced(self):
         self.read('first', self.cache)
         (cached_script,) = self.cache.glob('*.uc')
         cached_script.write_bytes(SCRIPT_BYTES + b'changed')
-        with self.assertRaisesRegex(FormatError, '^Class decompile cache entry differs from its record; remove it to decompile again: '):
+        second, second_work = self.read('second', self.cache)
+        self.assertEqual((len(self.decompiles), cached_script.read_bytes(), (second_work / second['sourceScript']).read_bytes()),
+                         (2, SCRIPT_BYTES, SCRIPT_BYTES))
+        (cached_record,) = self.cache.glob('*.json')
+        cached_record.unlink()
+        self.read('third', self.cache)
+        self.assertEqual((len(self.decompiles), cached_record.is_file()), (3, True))
+
+    def test_a_matching_entry_held_open_by_another_reader_is_used_without_writing_it_again(self):
+        self.read('first', self.cache)
+        (cached_script,) = self.cache.glob('*.uc')
+        with open(cached_script, 'rb'):
+            second, second_work = self.read('second', self.cache)
+        self.assertEqual((len(self.decompiles), (second_work / second['sourceScript']).read_bytes()), (1, SCRIPT_BYTES))
+
+    def test_the_decoded_bytes_uelib_reads_are_part_of_the_key(self):
+        self.read('first', self.cache)
+        with patch.object(SyntheticPackage, 'data', PACKAGE_BYTES + b' decoded by another unwrap'):
             self.read('second', self.cache)
+        self.assertEqual((len(self.decompiles), len(list(self.cache.glob('*.uc')))), (2, 2))
 
     def test_another_package_digest_is_another_cache_entry(self):
         self.read('first', self.cache)

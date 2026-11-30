@@ -12,6 +12,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+import uuid
 import zipfile
 
 from native_audio import decode_native_audio
@@ -744,7 +745,8 @@ class Converter:
 
 
 def publish_content_folder(work, target, products):
-    staged = Path(tempfile.mkdtemp(prefix=target.name[:12] + '-publish-', dir=target.parent / '.work'))
+    staged = target.parent / '.work' / f'{target.name[:12]}-publish-{os.getpid()}-{uuid.uuid4().hex}'
+    staged.mkdir()
     for name, value in products.items():
         (staged / name).parent.mkdir(parents=True, exist_ok=True)
         (staged / name).write_bytes(value)

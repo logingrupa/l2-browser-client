@@ -183,7 +183,7 @@ def mover_class_evidence(project_root, client):
 
 
 def load_mover_class_defaults(client, output, save):
-    reader = DefaultReader(client, SourcePackages(client), output / '.work', save)
+    reader = DefaultReader(client, SourcePackages(client), output / '.work', save, None)
     reader.get(MOVER_CLASS)
     definitions = reader.definitions
     scripts = qualified_classes(definitions, lambda name: safe_path(output, name).read_bytes())

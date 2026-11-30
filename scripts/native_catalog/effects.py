@@ -10,6 +10,7 @@ import subprocess
 from .cli import file_hash, json_bytes, safe_output, within, write_output
 from .tables import decode_table
 from .ue2 import FormatError, Package, Reader
+from native_store.interprocess_lock import INTERPROCESS_LOCK_FOLDER_NAME, exclusive_lock_file
 from reference_client_guard import require_reference_client
 
 UELIB = Path('C:/laragon/www/l2-browser-client/.assets/native-tools/ue-explorer/Eliot.UELib.dll')
@@ -219,38 +220,42 @@ def shared_source_packages(client):
     return SourcePackages(Path(client).resolve(strict=True))
 
 
-def class_decompile_identity(source_path, item, source, helper):
+def class_decompile_identity(source_path, item, source, package, helper):
     return {'label': source_path.stem, 'className': item['name'], 'package': source['package'], 'packageSha256': source['packageSha256'],
-            'uelibSha256': UELIB_SHA256, 'helperSha256': file_hash(helper)}
+            'packageDataSha256': hashlib.sha256(package.data).hexdigest(), 'uelibSha256': UELIB_SHA256, 'helperSha256': file_hash(helper)}
 
 
-def class_decompile_cache_paths(decompile_cache, identity):
-    key = hashlib.sha256(json_bytes(identity)).hexdigest()
-    return Path(decompile_cache) / (key + '.uc'), Path(decompile_cache) / (key + '.json')
-
-
-def cached_class_script(decompile_cache, identity):
-    script_path, record_path = class_decompile_cache_paths(decompile_cache, identity)
-    if not record_path.is_file():
+def matching_cached_class_script(script_path, record_path, identity):
+    if not (script_path.is_file() and record_path.is_file()):
         return None
-    record = json.loads(record_path.read_text(encoding='utf-8'))
-    script = script_path.read_bytes() if script_path.is_file() else b''
-    if record.get('identity') != identity or record.get('scriptSha256') != hashlib.sha256(script).hexdigest():
-        raise FormatError(f'Class decompile cache entry differs from its record; remove it to decompile again: {record_path}')
+    try:
+        record = json.loads(record_path.read_text(encoding='utf-8'))
+    except ValueError:
+        return None
+    script = script_path.read_bytes()
+    if not (isinstance(record, dict) and record.get('identity') == identity and record.get('scriptSha256') == hashlib.sha256(script).hexdigest()):
+        return None
     return script
 
 
-def replace_cache_file(path, payload):
+def write_cache_file(path, payload):
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_name(f'{path.name}.{os.getpid()}.tmp')
     temporary.write_bytes(payload)
     os.replace(temporary, path)
 
 
-def store_class_script(decompile_cache, identity, script):
-    script_path, record_path = class_decompile_cache_paths(decompile_cache, identity)
-    replace_cache_file(script_path, script)
-    replace_cache_file(record_path, json_bytes({'identity': identity, 'scriptSha256': hashlib.sha256(script).hexdigest()}))
+def cached_or_decompiled_class_script(decompile_cache, identity, decompile):
+    key = hashlib.sha256(json_bytes(identity)).hexdigest()
+    script_path, record_path = Path(decompile_cache) / (key + '.uc'), Path(decompile_cache) / (key + '.json')
+    with exclusive_lock_file(Path(decompile_cache) / INTERPROCESS_LOCK_FOLDER_NAME / (key + '.lock')):
+        cached_script = matching_cached_class_script(script_path, record_path, identity)
+        if cached_script is not None:
+            return cached_script, True
+        script = decompile()
+        write_cache_file(script_path, script)
+        write_cache_file(record_path, json_bytes({'identity': identity, 'scriptSha256': hashlib.sha256(script).hexdigest()}))
+        return script, False
 
 
 def decompile_class_script(client, package, source_path, item, work, script_dir, library, powershell, helper):
@@ -327,14 +332,18 @@ def read_class_defaults(client, reference, work_directory, decompile_cache, libr
     script_dir = safe_output(client, work / 'scripts' / 'placeholder').parent
     script = script_dir / (source_path.stem + '.' + item['name'] + '.uc')
     helper = CLASS_DECOMPILE_HELPER
-    identity = class_decompile_identity(source_path, item, source, helper)
-    cached_script = None if decompile_cache is None else cached_class_script(decompile_cache, identity)
-    if cached_script is None:
+
+    def decompiled_script():
         decompile_class_script(client, package, source_path, item, work, script_dir, library, powershell, helper)
-        if decompile_cache is not None:
-            store_class_script(decompile_cache, identity, script.read_bytes())
+        return script.read_bytes()
+
+    if decompile_cache is None:
+        decompiled_script()
     else:
-        write_output(client, script, cached_script)
+        script_bytes, was_cached = cached_or_decompiled_class_script(decompile_cache, class_decompile_identity(source_path, item, source, package,
+                                                                                                            helper), decompiled_script)
+        if was_cached:
+            write_output(client, script, script_bytes)
     text = script.read_text(encoding='utf-8-sig')
     if re.search(r'(failed to decompile|exception occurred|deserialization error)', text, re.IGNORECASE):
         raise FormatError('UELib reported incomplete class decompilation: ' + reference)
