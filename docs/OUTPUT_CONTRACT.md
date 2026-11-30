@@ -336,6 +336,14 @@ root at or under the realpath of `public/l2` stops Vite with the reason.
   new id is added; superseded files stay on disk until a separate cleanup.
   The restage reports added, replaced and skipped counts per slice and
   verifies and copies only the pins of added and replaced records.
+  A lane catalog may list `retiredRecords` `[{slice, id, recordSha256}]`, the
+  canonical JSON SHA-256 of the served record. The restage removes each from
+  `public/l2` only while the served record still has that digest and refuses
+  otherwise; a record already gone counts as already retired. The union
+  carries the entries of its lanes and refuses two digests for one record or a
+  record one lane serves and another retires. Only union lanes (world, actors,
+  data-ui) list retirements; the union target integration is rebuilt from
+  them. Files stay on disk.
   A lane catalog whose `sourceCatalogSha256` differs from the
   served `public/l2` catalog stops Vite at startup and answers 409 with the
   reason on request. `fixture` serves its own catalog alone.

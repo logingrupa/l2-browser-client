@@ -75,21 +75,26 @@ class RecordingConverter:
         return subprocess.CompletedProcess(command, self.exit_code, standard_output, self.stderr)
 
 
+def build_unioned_main_checkout(test_case):
+    temporary_directory = tempfile.TemporaryDirectory()
+    test_case.addCleanup(temporary_directory.cleanup)
+    project = Path(temporary_directory.name).resolve() / 'project'
+    (project / 'artifacts').mkdir(parents=True)
+    (project / 'public' / 'l2').mkdir(parents=True)
+    (project / 'public' / 'l2' / 'catalog.json').write_bytes(GOLDEN_CATALOG_BYTES)
+    subprocess.run(['git', 'init', '--quiet', str(project)], check=True, capture_output=True)
+    stage_model(lane_store_root(project, 'world'), MODEL_VERSION_TWO_RECORD, MODEL_VERSION_TWO_ARCHIVE, MODEL_VERSION_TWO_BYTES)
+    stage_model(lane_store_root(project, 'actors'), MODEL_VERSION_ONE_RECORD, MODEL_VERSION_ONE_ARCHIVE, MODEL_VERSION_ONE_BYTES)
+    for lane_name in UNION_LANE_NAMES:
+        write_lane_catalog(project, lane_name)
+    write_lane_catalog(project, 'integration', UNION_LANE_NAMES)
+    return project
+
+
 class PublishChangedUnitsTests(unittest.TestCase):
     def setUp(self):
-        temporary_directory = tempfile.TemporaryDirectory()
-        self.addCleanup(temporary_directory.cleanup)
-        self.project = Path(temporary_directory.name).resolve() / 'project'
-        (self.project / 'artifacts').mkdir(parents=True)
-        (self.project / 'public' / 'l2').mkdir(parents=True)
-        (self.project / 'public' / 'l2' / 'catalog.json').write_bytes(GOLDEN_CATALOG_BYTES)
-        subprocess.run(['git', 'init', '--quiet', str(self.project)], check=True, capture_output=True)
+        self.project = build_unioned_main_checkout(self)
         self.world_store = lane_store_root(self.project, 'world')
-        stage_model(self.world_store, MODEL_VERSION_TWO_RECORD, MODEL_VERSION_TWO_ARCHIVE, MODEL_VERSION_TWO_BYTES)
-        stage_model(lane_store_root(self.project, 'actors'), MODEL_VERSION_ONE_RECORD, MODEL_VERSION_ONE_ARCHIVE, MODEL_VERSION_ONE_BYTES)
-        for lane_name in UNION_LANE_NAMES:
-            write_lane_catalog(self.project, lane_name)
-        write_lane_catalog(self.project, 'integration', UNION_LANE_NAMES)
         self.printed = []
 
     def publish(self, batch_limits=(), rebase_lane_names=('world',), restage=True, run_command=None):

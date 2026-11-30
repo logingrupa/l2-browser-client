@@ -1,0 +1,2 @@
+class LaneCatalogError(ValueError):
+    pass

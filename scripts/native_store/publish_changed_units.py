@@ -26,7 +26,8 @@ PUBLISH_CHANGED_UNITS_DESCRIPTION = ('Publish changed units in one run: convert 
 CONVERT_ACTORS_SCRIPT = SCRIPTS_ROOT / 'actors' / 'convert_actors.py'
 MERGE_LANE_STORE_SCRIPT = SCRIPTS_ROOT / 'native_store' / 'merge_lane_store.py'
 STEP_COUNT_KEYS = ('addedRecordsBySlice', 'replacedRecordsBySlice', 'skippedRecordsBySlice', 'filesWritten', 'catalogSha256',
-                   'afterCatalogSha256', 'fullyVerifiedUnionLanes', 'batchSummary', 'copiedFileCount')
+                   'afterCatalogSha256', 'fullyVerifiedUnionLanes', 'batchSummary', 'copiedFileCount', 'retiredRecordsBySlice',
+                   'alreadyRetiredRecordsBySlice', 'unionRetiredRecords')
 
 
 class PublishStepRefusedError(RuntimeError):
