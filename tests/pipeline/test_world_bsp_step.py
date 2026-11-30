@@ -24,6 +24,7 @@ from world.bsp_step import BSP_STEP_ALGORITHM_VERSION, BspGapRows, chunk_grid_pi
 from world.level_model import LevelModelLayoutError, LevelModelRangeError, read_level_model, require_level_model_ranges
 from world.raw_map_step import read_tile_map_lock_record
 from world.static_placement_plan import ChunkRectangle
+from world.tile_chunk_plan import ChunkPlanStepError
 from world.native_material_listings import NativeMaterialListingError
 from world.tile_manifest_step import build_tile_chunk_manifest, tile_store_files
 
@@ -304,7 +305,10 @@ class OracleBrushSubsetTests(unittest.TestCase):
 
     def test_the_generic_20_20_step_draws_the_oracle_brush397_and_brush610_nodes_at_native_positions_exactly_when_the_poly_flag_rule_does(self):
         lock_record = read_tile_map_lock_record('20_20')
-        _, product = sealed_bsp_chunks(ROOT, '20_20', lock_record)
+        try:
+            _, product = sealed_bsp_chunks(ROOT, '20_20', lock_record)
+        except ChunkPlanStepError as error:
+            self.skipTest(f'the raw and chunk plan units of 20_20 are not sealed under the current world closures; a world batch reseals them: {error}')
         if product is None:
             self.skipTest('tile 20_20 has no sealed bsp unit; run convert_tile.py --map 20_20 --step bsp')
         from world.tile_chunk_plan import read_locked_map_package
