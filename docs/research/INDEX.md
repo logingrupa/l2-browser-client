@@ -14,7 +14,7 @@ An entry moved to the archive when it was not current and no tracked code, test,
 
 ## Totals
 
-- Entries: 82. Current 63, superseded 11, moot 5, orphan 3.
+- Entries: 82. Current 61, superseded 13, moot 5, orphan 3.
 - Sound 66, partly-sound 11, unsupported 4, contradicted 1.
 - Archived 17, in place 62, tracked 2, deleted 1.
 
@@ -82,7 +82,7 @@ An entry moved to the archive when it was not current and no tracked code, test,
 | npcname-decoder | superseded (docs/NATIVE_CLIENT_AUDIT.md, docs/NATIVE_NPC_PROFILES.md, recipes/native-npc-profiles.json) | sound | no | archived | README.md pins encrypted and decoded SHA-256s, 6,519 rows, 20/20 tests. The decoder now runs against the locked IMPORTA-PC inputs with the same hashes (docs/NATIVE_MIGRATION.md). |
 | performance-preflight | superseded (webgpu-performance-20261107, scripts/measure-native-world.mjs) | sound | no | archived | README.md: a 2026-11-05 headless WebGL run on the GTX 1060 with two actors (16.7 ms median), raw frames kept; says itself it is not a benchmark. Nothing references it. |
 | powerstrike-dispatch-migration | current | partly-sound | no | in place | dispatch-validation-summary.json, manifest.json and receipt.json pin 17 converted assets (sourceDispatchVerified true, runtimeImplemented false, live behavior unverified). docs/NATIVE_POWER_STRIKE.md cites it (ACT-06, POL-01). |
-| presentation-tables | current | partly-sound | no | in place | npcgrp.json, armorgrp.json and weapongrp.json are decoded tables with source and descriptor (06_interlude.xml) hashes and a consumed-byte check. No README or verdict; musveren-notifications.json is an unexplained excerpt. The FOUND-04/DATA-01 inventory will likely replace it. |
+| presentation-tables | superseded (scripts/actors/combat_role_routes.py and recipes/actors/combat-sound-routes.json bind the npcgrp, armorgrp and weapongrp sound routes from the pipeline's own descriptor-pinned decodes) | partly-sound | no | in place | npcgrp.json, armorgrp.json and weapongrp.json are decoded tables with source and descriptor (06_interlude.xml) hashes and a consumed-byte check. No README or verdict; musveren-notifications.json is an unexplained excerpt. Its only reader, the combined hand combat audio recipe, was deleted on 2026-11-30. |
 | provenance-audit-20261108 | moot (DEC-OWN-8) | unsupported | no | archived | Only static-meshes/scan_scene.py, which scans a saved Editor scene for nativeWorldRoot and nativePlacement. No output and no conclusion. |
 | REVERSE_ENGINEERING_HANDOFF.md | superseded (fighter-action-reference, native-human-hand-anchor-20261107, terrain-uv-migration-20261106, terrain-mask-native-rea-followup) | partly-sound | no | archived | A 2026-11-05 task brief: its established facts point to evidence elsewhere and its three questions were answered by the later folders. Only the removed ingest classification referenced it. |
 | root-validator-test.json | orphan | unsupported | no | archived | A single glTF Validator output from 2026-11-05 for an unnamed umodel-generated skinned model.glb (0 errors, 9 animations). Names no subject, draws no conclusion, nothing tracked cites it. |
