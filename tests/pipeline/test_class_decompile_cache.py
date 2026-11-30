@@ -84,6 +84,13 @@ class ClassDecompileCacheTests(unittest.TestCase):
             second, second_work = self.read('second', self.cache)
         self.assertEqual((len(self.decompiles), (second_work / second['sourceScript']).read_bytes()), (1, SCRIPT_BYTES))
 
+    def test_another_powershell_host_is_another_cache_entry(self):
+        self.read('first', self.cache)
+        other_host = self.root / 'other-powershell.exe'
+        other_host.write_bytes(b'another powershell host build')
+        read_class_defaults(self.client, 'Synthetic.Example', self.root / 'second', self.cache, powershell=other_host)
+        self.assertEqual((len(self.decompiles), len(list(self.cache.glob('*.uc')))), (2, 2))
+
     def test_the_decoded_bytes_uelib_reads_are_part_of_the_key(self):
         self.read('first', self.cache)
         with patch.object(SyntheticPackage, 'data', PACKAGE_BYTES + b' decoded by another unwrap'):

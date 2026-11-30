@@ -220,9 +220,10 @@ def shared_source_packages(client):
     return SourcePackages(Path(client).resolve(strict=True))
 
 
-def class_decompile_identity(source_path, item, source, package, helper):
+def class_decompile_identity(source_path, item, source, package, helper, powershell):
     return {'label': source_path.stem, 'className': item['name'], 'package': source['package'], 'packageSha256': source['packageSha256'],
-            'packageDataSha256': hashlib.sha256(package.data).hexdigest(), 'uelibSha256': UELIB_SHA256, 'helperSha256': file_hash(helper)}
+            'packageDataSha256': hashlib.sha256(package.data).hexdigest(), 'uelibSha256': UELIB_SHA256, 'helperSha256': file_hash(helper),
+            'powershellSha256': file_hash(powershell)}
 
 
 def matching_cached_class_script(script_path, record_path, identity):
@@ -341,7 +342,7 @@ def read_class_defaults(client, reference, work_directory, decompile_cache, libr
         decompiled_script()
     else:
         script_bytes, was_cached = cached_or_decompiled_class_script(decompile_cache, class_decompile_identity(source_path, item, source, package,
-                                                                                                            helper), decompiled_script)
+                                                                                                            helper, powershell), decompiled_script)
         if was_cached:
             write_output(client, script, script_bytes)
     text = script.read_text(encoding='utf-8-sig')
