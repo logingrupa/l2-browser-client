@@ -204,6 +204,16 @@ describe.skipIf(servedArchivePath(servedCharacterZeroPlayerProfile.catalogId) ==
     const empty = await setup(null);
     expect(empty.preview.inspection().available).toBe(0); expect(empty.preview.inspection().diagnostics).toHaveLength(2);
   });
+
+  it("names the clips with admitted cues of each live bound pawn, by pawn and not by asset kind, and forgets them on disposal", async () => {
+    const { preview } = await setup(), player = preview.bindActor("fighter", fighter), second = preview.bindActor("character-0-1", fighter);
+    preview.bindActor("unsupported", copyAssetPackage(fighter));
+    expect([...preview.admittedClipsOf("fighter")]).toEqual([maleDeathClip]);
+    expect([...preview.admittedClipsOf("character-0-1")]).toEqual([maleDeathClip]);
+    expect([...preview.admittedClipsOf("unsupported")]).toEqual([]);
+    player.dispose(); second.dispose();
+    expect([...preview.admittedClipsOf("fighter")]).toEqual([]);
+  });
 });
 
 describe.skipIf(servedArchivePath(servedCharacterOnePlayerProfile.catalogId) === null)("special attack cue ledger on the served character-model:1 archive", () => {

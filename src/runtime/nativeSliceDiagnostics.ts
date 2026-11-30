@@ -23,7 +23,7 @@ import type { createNativeFootstepPreview } from "../audio/nativeFootstepPreview
 import type { createFootstepGroundSampler } from "../audio/footstepSurfaceGround";
 import type { WorldAmbience } from "../audio/worldAmbience";
 import type { WorldMusic } from "../audio/worldMusic";
-import type { NativeCombatAudio, NativeCombatInspection } from "../audio/nativeCombatAudio";
+import type { SpawnedActorCombatSoundsInspection } from "../audio/spawnedActorCombatSounds";
 import type { NativeEffectComponentPreview } from "../effects/nativeEffectComponentPreview";
 import type { NativeEffectInitPreview } from "../effects/nativeEffectInitPreview";
 import type { NativeHandAnchorSelection } from "../assets/native/nativeCharacterHandAnchor";
@@ -34,6 +34,7 @@ import type { NativeSliceAudio } from "./loadNativeSliceAudio";
 import type { NativeSliceEffects } from "./createNativeSliceEffects";
 import type { SandboxTargetSpawn } from "./sandboxTargetNpc";
 import type { SandboxWorldSourceGap } from "./sandboxWorldSourceGaps";
+import type { SpawnedActorSounds } from "./spawnedActorSoundWiring";
 import type { WorldMovement, WorldMovementCollisionCells, WorldMovementInspection } from "./worldMovementWiring";
 import type { MovementWalkTrace } from "../scene/world/movement/movementPresenter";
 import type { WorldEnvironment, WorldEnvironmentInspection } from "./worldEnvironmentWiring";
@@ -68,8 +69,7 @@ export interface NativeSliceDiagnosticInputs {
   footsteps: ReturnType<typeof createNativeFootstepPreview>;
   footstepGround: ReturnType<typeof createFootstepGroundSampler>;
   localSurfaceContact: () => WorldGroundContact | null;
-  combatAudio: NativeCombatAudio | null;
-  combatFailure: string | null;
+  combatSounds: Pick<SpawnedActorSounds, "combatInspection">;
   effects: NativeSliceEffects;
   skillCast: { readonly animation: Pick<SkillCastAnimationWiring, "inspection" | "holdClock" | "releaseClock" | "clockStopReached">; readonly sound: Pick<SkillSoundStages, "inspection">;
     readonly effects: SkillCastWiring["effects"] };
@@ -109,7 +109,7 @@ function nativeSliceSnapshot(inputs: NativeSliceDiagnosticInputs) {
     nativeAudio: { ...audio.mixer.inspection(), cues: audio.actionCues.inspection(), footsteps: inputs.footsteps.inspection(),
       nativeParity: "unverified", footstepGround: inputs.footstepGround.inspection(),
       worldAudio: { failure: worldAudio.failure, loading: worldAudio.loading, ambience: worldAudio.ambience?.inspection() ?? null, music: worldAudio.music?.inspection() ?? null },
-      combat: inputs.combatAudio?.inspection() ?? null, combatFailure: inputs.combatFailure },
+      combat: inputs.combatSounds.combatInspection() },
     devSheet: inputs.ui.sheet.inspect(),
     flameReplay: flames.clock ? { ...flames.clock.inspect(), billboardTarget: "browser camera position proxy; native viewport actor equality unverified" } : null,
     nativeTerrain: section ? "source-section-loaded" : "not-loaded-in-actor-scene", phase2Networking: false,
@@ -212,7 +212,7 @@ declare global { interface Window { __nativeSlice?: { snapshot(): { entities: Re
     footsteps: ReturnType<ReturnType<typeof createNativeFootstepPreview>["inspection"]>;
     nativeParity: string; footstepGround?: ReturnType<ReturnType<typeof createFootstepGroundSampler>["inspection"]>;
     worldAudio?: { failure: string | null; loading?: boolean; ambience: ReturnType<WorldAmbience["inspection"]> | null; music: ReturnType<WorldMusic["inspection"]> | null };
-    combat?: NativeCombatInspection | null; combatFailure?: string | null };
+    combat?: SpawnedActorCombatSoundsInspection };
   skillCast?: SkillCastRecordInspection & { hitTimeSource: string; animation: SkillCastAnimationInspection; sound: SkillSoundStagesInspection;
     effects: SkillCastEffectsOutcome };
   devSheet?: ReturnType<WorldInterface["sheet"]["inspect"]>;

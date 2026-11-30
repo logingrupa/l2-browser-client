@@ -20,7 +20,7 @@ import { createNativeMaterialOverrides } from "../assets/native/nativeMaterialOv
 import type { SceneStartupProgress } from "../scene/guardSceneStartup";
 import { catalogNativeSliceWorldSource, type NativeSliceWorldSource } from "./nativeSliceWorldSource";
 import { loadNativeSliceWorld } from "./loadNativeSliceWorld";
-import { beginNativeSliceAudioLoads, createNativeSliceCombatAudio, loadNativeSliceAudio } from "./loadNativeSliceAudio";
+import { beginNativeSliceAudioLoads, loadNativeSliceAudio } from "./loadNativeSliceAudio";
 import { createNativeSliceEffects } from "./createNativeSliceEffects";
 import { attachNativeSliceDiagnostics } from "./nativeSliceDiagnostics";
 import { applyNativeSliceCameraPose, assertNativeSliceCameraPoseWithinLimits, type NativeSliceCameraPose } from "./nativeSliceCameraPose";
@@ -37,8 +37,9 @@ import { sandboxCharacterVisualFactory } from "./sandboxCharacterVisual";
 import { sandboxCharacterAppearances, servedPlayerAppearanceId, servedPlayerCharacterProfile } from "./sandboxCharacterAppearances";
 import { collisionCylinderOf, sandboxSpawnCollision } from "./sandboxSpawnCollision";
 import { attachNativeSliceSandbox } from "./attachNativeSliceSandbox";
-import { recordSuppliedAttacks } from "../world/suppliedAttackRecords";
 import { actorClipListingEvents, wireSpawnedActorSounds } from "./spawnedActorSoundWiring";
+import { sessionSeededAppRand } from "../audio/spawnedActorCombatRoutes";
+import { drawNativeSessionSeed } from "../assets/native/nativeSessionSeed";
 import { fetchServedNativeTable } from "../assets/native/fetchServedNativeTable";
 import { createServedSkillCastTables } from "../assets/native/servedSkillCastTables";
 import { servedSkillSoundRows, wireSkillCast } from "./skillCastWiring";
@@ -161,7 +162,8 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
     }, boneAnchors: handAnchor.binding ? [handAnchor.binding] : [] });
     validateLifetime();
     const skillCastTables = createServedSkillCastTables(fetchServedNativeTable, signal);
-    const adapter = new NativeSliceAdapter(origin, { displayName: playerProfile.name, appearanceId }, { walkSupported: locomotionClips.walkClip !== null,
+    const adapter = new NativeSliceAdapter(origin, { displayName: playerProfile.name, appearanceId,
+      ...(playerProfile.chargrpIndex === undefined ? {} : { characterTemplateIndex: playerProfile.chargrpIndex }) }, { walkSupported: locomotionClips.walkClip !== null,
         specialAttackPreviewSupported: specialAttackPreview.clip !== null,
         speed: nativeSliceSpeedProfile(playerProfile.name, playerProfile.sourceUnitsPerMetre),
         collision: collisionCylinderOf(playerProfile),
@@ -211,24 +213,14 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
       movementPose: entityId => movement.pose(entityId),
     });
     boundaryReleases.push(() => registry.dispose());
-    const spawnedActorSounds = wireSpawnedActorSounds({ adapter, catalogIndex, mixer: audio, signal,
-      clipEvents: entityId => actorClipListingEvents(clipPreview.actorClipListing(entityId)), clipClock: entityId => registry.sourceClock(entityId) });
+    const localPawnListener = localPawnListenerLocation(localPawn, listenerFollowsLocalPawn);
+    const spawnedActorSounds = wireSpawnedActorSounds({ adapter, initialSpawns: adapter.initialSpawnEvents(), catalogIndex, mixer: audio, signal,
+      actionCueClips: entityId => actionCues.admittedClipsOf(entityId), appRand: sessionSeededAppRand(drawNativeSessionSeed()),
+      clipEvents: entityId => actorClipListingEvents(clipPreview.actorClipListing(entityId)), clipClock: entityId => registry.sourceClock(entityId),
+      location: entityId => { const pawn = movement.pose(entityId)?.location; return pawn ? [pawn.x, pawn.y, pawn.z] : null; }, listener: localPawnListener });
     boundaryReleases.push(() => spawnedActorSounds.dispose());
     localPlayerFocus = () => registry.localPlayerPosition;
     localPawnLocation = localPawn.location;
-    const localPawnListener = localPawnListenerLocation(localPawn, listenerFollowsLocalPawn);
-    const suppliedAttackRecords = recordSuppliedAttacks(adapter);
-    boundaryReleases.push(() => suppliedAttackRecords.dispose());
-    const { combatAudio, combatFailure } = createNativeSliceCombatAudio(nativeAudio, {
-      entity: id => registry.entity(id), sourceClock: id => registry.sourceClock(id),
-      selectedEntityId: () => registry.selectedEntityId, suppliedAttack: attackerId => suppliedAttackRecords.latestForAttacker(attackerId),
-      paused: () => adapter.isPaused || isSceneSuspended(scene),
-      listener: localPawnListener,
-    }, [
-      { entityId: "local-player", catalogId: playerProfile.catalogId, asset: fighter,
-        collisionRadiusMetres: playerProfile.collisionRadius / playerProfile.sourceUnitsPerMetre,
-        collisionHeightMetres: playerProfile.collisionHeight / playerProfile.sourceUnitsPerMetre },
-    ], addRelease);
     const presentedLocalPlayer = (): WorldEntity | null => {
       const entity = registry.localPlayer, pose = entity ? movement.pose(entity.id) : null;
       return entity && pose ? { ...entity, position: pose.feetPosition, animation: pose.isMoving ? "run" : entity.animation } : entity;
@@ -330,7 +322,7 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
     const worldSourceGaps = sandboxWorldSourceGaps(flames.loadedSectionListsNoFlamePlacements);
     const nativeSliceSheet = attachNativeSliceSheet({ scene, camera, canvas, ui, adapter, registry, settings, playerProfile, playerChoices,
       archiveHashes: catalog.archiveHashes, clipPreview, displayGamma,
-      locomotionClips, specialAttackPreview, world, audio: nativeAudio, footsteps, footstepGround, localSurfaceContact, combatAudio, combatFailure, effects,
+      locomotionClips, specialAttackPreview, world, audio: nativeAudio, footsteps, footstepGround, localSurfaceContact, combatSounds: spawnedActorSounds, effects,
       cameraControls: { follow, frameWorld, frameFlame, flamePlacementIds, isFollowingFighter: () => followFighter },
       focusEffectCamera: () => effectCamera?.focus(), isDisposed: () => disposed, addRelease });
     boundaryReleases.push(attachNativeSliceSandbox({ interfaceRoot: ui.root, section: ui.sheet.section("sandbox", { title: "Sandbox", order: 5 }),
@@ -348,7 +340,6 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
       registry.update(animationClockSeconds);
       skillCasts.update(animationClockSeconds);
       spawnedActorSounds.update();
-      combatAudio?.update();
       effectComponents?.update();
       initEffect?.update();
       effectCamera?.update();
@@ -372,7 +363,7 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
     });
     boundaryReleases.push(() => { scene.onBeforeRenderObservable.remove(observer); });
     boundaryReleases.push(attachNativeSliceDiagnostics({ scene, camera, registry, adapter, ui, playerProfile, sandboxTarget, sandboxTargetProfile, worldSourceGaps, handAnchor,
-      specialAttackPreview, locomotionClips, world, audio: nativeAudio, footsteps, footstepGround, localSurfaceContact, combatAudio, combatFailure, effects,
+      specialAttackPreview, locomotionClips, world, audio: nativeAudio, footsteps, footstepGround, localSurfaceContact, combatSounds: spawnedActorSounds, effects,
       skillCast: skillCasts, doors, movement, environment, materialOverrides, frameFlame, setCameraPose, failFlames, isDisposed: () => disposed, addRelease }));
     return stop;
   } catch (error) { stop(); throw error; }

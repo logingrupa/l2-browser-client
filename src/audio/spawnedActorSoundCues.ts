@@ -1,11 +1,10 @@
 import type { NativeActorClock } from "../assets/native/NativeActor";
 import type { ActorClipEvent } from "../assets/native/actorClipEvents";
 import { actorSoundsCatalogKey, describeNativeCatalogLookup, type NativeCatalogIndex } from "../assets/native/nativeCatalogIndex";
-import { generatedActorSoundBundlePrefix } from "./combatAudioRoleRouting";
-import {
-  groupLessReferenceAgreesWithAdmittedExport, loadNativeCombatAudio, type NativeCombatAudioBundle, type NativeCombatRole,
-} from "./loadNativeCombatAudio";
-import { nativePawnSoundLedger } from "./nativePawnSounds";
+import { createClipCueCursor } from "./clipCueCursor";
+import { generatedActorSoundBundlePrefix } from "./generatedActorSoundBundlePrefix";
+import { groupLessReferenceAgreesWithAdmittedExport, loadNativeCombatAudio, type NativeCombatAudioBundle } from "./loadNativeCombatAudio";
+import type { NativePawnSoundLedger } from "./nativePawnSounds";
 import type { WorldAudioMixer } from "./WorldAudioMixer";
 
 export type SpawnedActorSoundsOutcome =
@@ -27,18 +26,10 @@ export interface SpawnedActorUnboundNotify {
   readonly timeSeconds: number;
   readonly reason: "notify-sound-has-no-bundle-slot" | "notify-sound-matches-several-bundle-sounds";
 }
-export interface SpawnedActorUnresolvedRole {
-  readonly selection: string;
-  readonly role: NativeCombatRole;
-  readonly field: string;
-  readonly slotKeys: readonly string[];
-  readonly reason: string;
-}
 export interface SpawnedActorSoundCoverage {
   readonly bundleId: string;
   readonly bound: readonly SpawnedActorBoundNotify[];
   readonly unbound: readonly SpawnedActorUnboundNotify[];
-  readonly unresolvedRoles: readonly SpawnedActorUnresolvedRole[];
 }
 export interface SpawnedActorSoundCueBinding {
   readonly coverage: SpawnedActorSoundCoverage;
@@ -50,14 +41,8 @@ export interface SpawnedActorSoundCueOptions {
   readonly clipEvents: readonly ActorClipEvent[];
   readonly bundle: NativeCombatAudioBundle;
   readonly mixer: Pick<WorldAudioMixer, "register" | "play" | "stopOwner">;
+  readonly pawnSounds: NativePawnSoundLedger;
   readonly clipClock: () => NativeActorClock | null;
-}
-
-interface ClipGeneration {
-  readonly clip: string;
-  readonly mode: NativeActorClock["mode"];
-  readonly durationSeconds: number;
-  cursorSeconds: number;
 }
 
 let nextBindingNumber = 0;
@@ -79,13 +64,6 @@ function bundleSoundObjects(bundle: NativeCombatAudioBundle): ReadonlyMap<string
   return objectsByKey;
 }
 
-function unresolvedRoles(bundle: NativeCombatAudioBundle): SpawnedActorUnresolvedRole[] {
-  return bundle.selections.flatMap(selection => Object.entries(selection.roles).map(([role, soundSet]) => ({
-    selection: selection.id, role: role as NativeCombatRole, field: soundSet.field, slotKeys: soundSet.slots.map(slot => slot.key),
-    reason: `combat-role-route-unresolved:${selection.table}/${role}`,
-  })));
-}
-
 function soundCoverage(bundle: NativeCombatAudioBundle, clipEvents: readonly ActorClipEvent[]): SpawnedActorSoundCoverage {
   const objectsByKey = bundleSoundObjects(bundle), bound: SpawnedActorBoundNotify[] = [], unbound: SpawnedActorUnboundNotify[] = [];
   for (const event of clipEvents) {
@@ -96,28 +74,17 @@ function soundCoverage(bundle: NativeCombatAudioBundle, clipEvents: readonly Act
     if (matches.length === 1) bound.push({ ...notify, object: matches[0]![1], key: matches[0]![0] });
     else unbound.push({ ...notify, reason: matches.length ? "notify-sound-matches-several-bundle-sounds" : "notify-sound-has-no-bundle-slot" });
   }
-  return { bundleId: bundle.id, bound, unbound, unresolvedRoles: unresolvedRoles(bundle) };
-}
-
-function latestOccurrenceSeconds(cueSeconds: number, clock: NativeActorClock, endSeconds: number): number | null {
-  if (cueSeconds > endSeconds) return null;
-  if (clock.mode === "once") return cueSeconds;
-  return cueSeconds + Math.floor((endSeconds - cueSeconds) / clock.durationSeconds) * clock.durationSeconds;
-}
-
-function continuesGeneration(generation: ClipGeneration | null, clip: string, clock: NativeActorClock): generation is ClipGeneration {
-  return !!generation && generation.clip === clip && generation.mode === clock.mode &&
-    generation.durationSeconds === clock.durationSeconds && clock.elapsedSeconds >= generation.cursorSeconds;
+  return { bundleId: bundle.id, bound, unbound };
 }
 
 export function bindSpawnedActorSoundCues(options: SpawnedActorSoundCueOptions): SpawnedActorSoundCueBinding {
-  const { entityId, bundle, mixer, clipClock } = options;
+  const { entityId, bundle, mixer, pawnSounds, clipClock } = options;
   if (!entityId) throw new TypeError("Spawned actor sound cues need an entity id.");
   if (!bundle.id.startsWith(generatedActorSoundBundlePrefix)) {
     throw new Error(`Spawned actor sound cues bind only ${generatedActorSoundBundlePrefix} bundles, not ${bundle.id}.`);
   }
   const coverage = soundCoverage(bundle, options.clipEvents);
-  const owner = `spawned-actor-sounds:${++nextBindingNumber}:${entityId}`, pawnSounds = nativePawnSoundLedger(mixer);
+  const owner = `spawned-actor-sounds:${++nextBindingNumber}:${entityId}`;
   const bytesByKey = new Map(bundle.sounds.map(sound => [sound.key, sound.bytes]));
   const cuesByClip = new Map<string, SpawnedActorBoundNotify[]>();
   for (const cue of coverage.bound) {
@@ -126,7 +93,8 @@ export function bindSpawnedActorSoundCues(options: SpawnedActorSoundCueOptions):
     mixer.register(cue.key, bytes);
     cuesByClip.set(cue.clip, [...cuesByClip.get(cue.clip) ?? [], cue]);
   }
-  let generation: ClipGeneration | null = null, released = false;
+  const cursor = createClipCueCursor(clip => cuesByClip.get(clip) ?? []);
+  let released = false;
   const play = (cue: SpawnedActorBoundNotify, offsetSeconds: number) => {
     const playback = mixer.play(cue.key, owner, offsetSeconds);
     if (playback) pawnSounds.started(entityId, cue.object, owner, playback.contextTime + playback.durationSeconds - playback.offsetSeconds);
@@ -135,23 +103,12 @@ export function bindSpawnedActorSoundCues(options: SpawnedActorSoundCueOptions):
     coverage,
     update() {
       if (released) return;
-      const clock = clipClock(), clip = clock?.clip ?? null;
-      if (!clock || clip === null || !Number.isFinite(clock.elapsedSeconds) || !(clock.durationSeconds > 0)) { generation = null; return; }
-      const current: ClipGeneration = continuesGeneration(generation, clip, clock) ? generation
-        : { clip, mode: clock.mode, durationSeconds: clock.durationSeconds, cursorSeconds: Number.NEGATIVE_INFINITY };
-      generation = current;
-      const endSeconds = clock.mode === "once" ? Math.min(clock.elapsedSeconds, clock.durationSeconds) : clock.elapsedSeconds;
-      for (const cue of cuesByClip.get(clip) ?? []) {
-        const occurrenceSeconds = latestOccurrenceSeconds(cue.timeSeconds, clock, endSeconds);
-        if (occurrenceSeconds === null || occurrenceSeconds <= current.cursorSeconds) continue;
-        if (clock.playing) play(cue, endSeconds - occurrenceSeconds);
-      }
-      current.cursorSeconds = endSeconds;
+      for (const passed of cursor.passedCues(clipClock())) play(passed.cue, passed.offsetSeconds);
     },
     dispose() {
       if (released) return;
       released = true;
-      generation = null;
+      cursor.reset();
       mixer.stopOwner(owner);
       pawnSounds.release(owner);
     },

@@ -10,7 +10,7 @@ import { parseSkillEffectComponentId } from "../../effects/castSkillIndex";
 import { readNativeCoverageUnlessAbsent, type NativeCoverageStatus } from "./readNativeCoverage";
 import { equipmentSlotForBodyPart } from "../../world/sandboxCommands";
 import type { EquipmentSlot } from "../../world/worldTypes";
-import { generatedActorSoundBundlePrefix } from "../../audio/combatAudioRoleRouting";
+import { generatedActorSoundBundlePrefix } from "../../audio/generatedActorSoundBundlePrefix";
 
 export interface NativeNpcCatalogRecord {
   readonly npcId: number; readonly profileId: string; readonly modelCatalogId: string; readonly join: NativeNpcModelJoinKind;
@@ -63,6 +63,10 @@ export function skillCatalogKey(skillId: number, level: number): string {
 
 export function characterCatalogKey(chargrpIndex: number): string {
   return `character:${requireCatalogInteger(chargrpIndex, 0, "Chargrp index")}`;
+}
+
+export function characterAttackVoiceCatalogKey(chargrpIndex: number, attackVoiceGroup: number): string {
+  return `${characterCatalogKey(chargrpIndex)}:attack-voice:${requireCatalogInteger(attackVoiceGroup, 0, "Attack voice group")}`;
 }
 
 export function actorSoundsCatalogKey(entityCatalogKey: string): string {

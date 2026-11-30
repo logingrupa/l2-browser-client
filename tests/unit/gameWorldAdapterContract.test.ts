@@ -56,6 +56,33 @@ describe("GameWorldAdapter contract", () => {
     expectTypeOf<Extract<WorldEvent, { readonly type: "move" }>["collision"]>().toEqualTypeOf<SourceCollisionCylinder>();
   });
 
+  it("NativeSliceAdapter carries the presented chargrp index on the local player of the initial state and its initial spawn", () => {
+    const adapter = new NativeSliceAdapter({ x: 0, y: 0, z: 0 }, { ...servedCharacterZeroPresentation, characterTemplateIndex: 0 });
+    expect(adapter.getInitialState().find(entity => entity.id === "local-player")?.characterTemplateIndex).toBe(0);
+    expect(adapter.initialSpawnEvents().map(event => [event.entity.id, event.entity.characterTemplateIndex])).toEqual([["local-player", 0]]);
+    const withoutIndex = new NativeSliceAdapter({ x: 0, y: 0, z: 0 }, servedCharacterZeroPresentation);
+    expect(withoutIndex.getInitialState()[0]).not.toHaveProperty("characterTemplateIndex");
+    adapter.dispose(); withoutIndex.dispose();
+  });
+
+  it("NativeSliceAdapter emits the attacker update with its next animation sequence before the attack record, which combat sounds link to that sequence", () => {
+    const adapter = createNativeSliceAdapter(), receivedEvents: WorldEvent[] = [];
+    adapter.subscribe(event => receivedEvents.push(event));
+    adapter.dispatch({ type: "spawn-npc", npcId: 20001 });
+    const spawned = receivedEvents.find(event => event.type === "spawn");
+    if (spawned?.type !== "spawn") throw new Error("The spawn-npc command emitted no spawn.");
+    receivedEvents.length = 0;
+    adapter.dispatch({ type: "attack", targetId: spawned.entity.id, flags: 0, soulshot: false });
+    const attackIndex = receivedEvents.findIndex(event => event.type === "attack");
+    const attackerUpdateIndex = receivedEvents.findIndex(event => event.type === "update" && event.entity.id === "local-player");
+    expect(attackIndex).toBeGreaterThan(-1);
+    expect(attackerUpdateIndex).toBeGreaterThan(-1);
+    expect(attackerUpdateIndex).toBeLessThan(attackIndex);
+    const attackerUpdate = receivedEvents[attackerUpdateIndex];
+    expect(attackerUpdate?.type === "update" ? attackerUpdate.entity.animationSequence : null).toBe(1);
+    adapter.dispose();
+  });
+
   it("NativeSliceAdapter refuses a command type it does not know with a RangeError naming the type", () => {
     const adapter = createNativeSliceAdapter();
     const unknownCommand = { type: "no-such-command" } as unknown as WorldCommand;

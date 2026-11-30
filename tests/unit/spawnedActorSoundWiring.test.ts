@@ -3,7 +3,9 @@ import type { NativeActorClock } from "../../src/assets/native/NativeActor";
 import { parseActorClipEvents, type ActorClipEvent } from "../../src/assets/native/actorClipEvents";
 import type { NativeCatalogIndex, NativeCatalogLookup } from "../../src/assets/native/nativeCatalogIndex";
 import type { NativeCombatAudioBundle } from "../../src/audio/loadNativeCombatAudio";
-import type { WorldAudioPlaybackReceipt } from "../../src/audio/WorldAudioMixer";
+import { nativeCombatConfigNumberName } from "../../src/audio/nativeCombatConfigNumbers";
+import { nativePlaySoundGain } from "../../src/audio/nativePlaySoundGain";
+import type { WorldAudioPlaybackReceipt, WorldAudioVoice, WorldAudioVoiceOptions } from "../../src/audio/WorldAudioMixer";
 import { actorClipListingEvents, wireSpawnedActorSounds } from "../../src/runtime/spawnedActorSoundWiring";
 import type { WorldEntity, WorldEvent } from "../../src/world/worldTypes";
 import { installMiniDom } from "./support/miniDom";
@@ -27,7 +29,7 @@ vi.mock("../../src/audio/spawnedActorSoundCues", async importOriginal => {
 const cueObject = "SyntheticSound.Group.CueOne", cueKey = "native-combat:cue-one";
 
 function syntheticBundle(id: string): NativeCombatAudioBundle {
-  return { id, manifestSha256: "f".repeat(64), sounds: [{ key: cueKey, bytes: new Uint8Array([1]) }],
+  return { id, manifestSha256: "f".repeat(64), configNumbers: new Map(), sounds: [{ key: cueKey, bytes: new Uint8Array([1]) }],
     selections: [{ id: "synthetic-actor", kind: "actor", label: "Synthetic actor", table: "npcgrp", rowOrdinal: 0, numeric: {},
       roles: { damage: { selection: "synthetic-actor", table: "npcgrp", field: "damage_sound", unadmitted: [],
         slots: [{ index: 0, reference: cueObject, object: cueObject, status: "exact-identity", sourcePointer: "/synthetic/0", key: cueKey }] } } }] };
@@ -48,11 +50,16 @@ function entity(id: string, patch: Partial<WorldEntity>): WorldEntity {
 }
 
 function fakeMixer() {
-  const played: WorldAudioPlaybackReceipt[] = [], stoppedOwners: string[] = [];
+  const played: WorldAudioPlaybackReceipt[] = [], stoppedOwners: string[] = [], voices: { key: string; options: WorldAudioVoiceOptions }[] = [];
   let nextId = 0;
   return {
-    played, stoppedOwners,
+    played, stoppedOwners, voices,
     register: vi.fn(),
+    startVoice(key: string, options: WorldAudioVoiceOptions): WorldAudioVoice {
+      voices.push({ key, options });
+      return { id: ++nextId, key, owner: options.owner, bus: options.bus, loop: false, durationSeconds: 1, startedAt: 0, active: () => true,
+        setGain() {}, setPosition() {}, stop() {} };
+    },
     play(key: string, owner: string, offsetSeconds = 0): WorldAudioPlaybackReceipt {
       const receipt = { id: ++nextId, key, owner, contextTime: 0, offsetSeconds, durationSeconds: 1 };
       played.push(receipt);
@@ -62,7 +69,8 @@ function fakeMixer() {
   };
 }
 
-function wiredWithFakes() {
+function wiredWithFakes(initialEntities: readonly WorldEntity[] = [], appRandDraws: number[] = [],
+  actionCueClipsByEntity: ReadonlyMap<string, ReadonlySet<string>> = new Map()) {
   const listeners = new Set<(event: WorldEvent) => void>();
   const adapter = { subscribe(listener: (event: WorldEvent) => void) { listeners.add(listener); return () => { listeners.delete(listener); }; } };
   const emit = (event: WorldEvent) => { for (const listener of [...listeners]) listener(event); };
@@ -70,7 +78,10 @@ function wiredWithFakes() {
   const mixer = fakeMixer(), lifetime = new AbortController();
   const changes = vi.fn();
   const sounds = wireSpawnedActorSounds({ adapter, catalogIndex, mixer, signal: lifetime.signal,
-    clipEvents: entityId => listedClipEvents.get(entityId) ?? null, clipClock: entityId => clocks.get(entityId) ?? null });
+    initialSpawns: initialEntities.map(initial => ({ type: "spawn", entity: initial, collision: null })),
+    actionCueClips: entityId => actionCueClipsByEntity.get(entityId) ?? new Set(), appRand: () => appRandDraws.shift() ?? 0,
+    clipEvents: entityId => listedClipEvents.get(entityId) ?? null, clipClock: entityId => clocks.get(entityId) ?? null,
+    location: () => null, listener: () => null });
   const unsubscribeChanges = sounds.subscribe(changes);
   const clockAt = (entityId: string, elapsedSeconds: number) => {
     clocks.set(entityId, { clip: "atk01", mode: "once", elapsedSeconds, durationSeconds: 1, playing: true, completed: false });
@@ -104,7 +115,7 @@ describe("spawned actor sound wiring", () => {
     expect(mixer.played.map(receipt => receipt.key)).toEqual([cueKey]);
     expect(loadedCatalogKeys).toEqual(["npc:20001"]);
     expect(sounds.entries()).toEqual([{ entityId: "npc-20001-1", tone: "info",
-      text: `npc-20001-1: actor-sounds:npc:20001 bound 1 notify cues in atk01, 0 unbound, 1 roles unresolved; played 1, dropped 0, last ${cueObject} in atk01` }]);
+      text: `npc-20001-1: actor-sounds:npc:20001 bound 1 notify cues in atk01, 0 unbound; played 1, dropped 0, last ${cueObject} in atk01` }]);
     expect(changes).toHaveBeenCalled();
   });
 
@@ -140,8 +151,9 @@ describe("spawned actor sound wiring", () => {
     emit({ type: "spawn", entity: entity("character-3-1", { kind: "remote-player", characterTemplateIndex: 3 }), collision: null });
     emit({ type: "spawn", entity: entity("remote-1", { kind: "remote-player" }), collision: null });
     await settle();
-    expect(loadedCatalogKeys).toEqual(["character:3"]);
-    expect(texts(sounds)).toEqual(["character-3-1: actor-sounds:character:3 loaded, waiting for the native model clip list"]);
+    expect(loadedCatalogKeys).toEqual(["character:3", "character:3:attack-voice:0"]);
+    expect(texts(sounds)).toEqual(["character-3-1: actor-sounds:character:3 loaded, waiting for the native model clip list; " +
+      "attack voice group 0: actor-sounds:character:3:attack-voice:0 not in catalog"]);
   });
 
   it("releases the earlier binding when the same entity id spawns again", async () => {
@@ -221,5 +233,98 @@ describe("spawned actor sound wiring", () => {
     sounds.update();
     expect(sounds.entries()).toEqual([]);
     expect(mixer.register).not.toHaveBeenCalled();
+  });
+});
+
+describe("local player and combat sounds through the spawned actor sound wiring", () => {
+  const fistObject = "ItemSound.Weapon_Fist.fist_1", fistKey = "native-combat:fist-1";
+  const voiceObject = "ChrSound.MHFighter_Normal_Attack.MHFighter_Atk_1", voiceKey = "native-combat:voice-1";
+  const npcDefenseObject = "MonSound.Public_Hit_Normal.Hit_Normal_3", npcDefenseKey = "native-combat:npc-defense";
+  const npcDamageObject = "MonSound.gremlin.gremlin_dmg_1", npcDamageKey = "native-combat:npc-damage";
+  const slotOf = (object: string, key: string) => ({ index: 0, reference: object, object, status: "exact-identity" as const, sourcePointer: "/synthetic/0", key });
+  const soundSetOf = (selection: string, table: string, field: string, object: string, key: string) =>
+    ({ selection, table, field, unadmitted: [], slots: [slotOf(object, key)] });
+  const characterBundle: NativeCombatAudioBundle = { id: "actor-sounds:character:0", manifestSha256: "e".repeat(64),
+    configNumbers: new Map([[nativeCombatConfigNumberName("CharSound", "Random"), 50], [nativeCombatConfigNumberName("CharSound", "Vol"), 250],
+      [nativeCombatConfigNumberName("CharSound", "Radius"), 30]]),
+    sounds: [{ key: fistKey, bytes: new Uint8Array([2]) }, { key: cueKey, bytes: new Uint8Array([1]) }],
+    selections: [{ id: "character-0-chargrp", kind: "actor", label: "Fighter (chargrp row 0)", table: "chargrp", rowOrdinal: 0, numeric: {},
+      roles: { attackItem: soundSetOf("character-0-chargrp", "chargrp", "attack_sound", fistObject, fistKey),
+        defense: soundSetOf("character-0-chargrp", "chargrp", "defense_sound", cueObject, cueKey) } }] };
+  const voiceBundle: NativeCombatAudioBundle = { id: "actor-sounds:character:0:attack-voice:0", manifestSha256: "d".repeat(64), configNumbers: new Map(),
+    sounds: [{ key: voiceKey, bytes: new Uint8Array([3]) }],
+    selections: [{ id: "character-0-chargrp-attack-voice-group-0", kind: "actor", label: "Fighter attackVoice group 0", table: "chargrp", rowOrdinal: 0, numeric: {},
+      roles: { attackVoice: soundSetOf("character-0-chargrp-attack-voice-group-0", "chargrp", "voice_snd_hand", voiceObject, voiceKey) } }] };
+  const gremlinBundle: NativeCombatAudioBundle = { id: "actor-sounds:npc:20001", manifestSha256: "c".repeat(64), configNumbers: new Map(),
+    sounds: [{ key: npcDefenseKey, bytes: new Uint8Array([4]) }, { key: npcDamageKey, bytes: new Uint8Array([5]) }],
+    selections: [{ id: "npc-20001-npcgrp", kind: "actor", label: "Gremlin", table: "npcgrp", rowOrdinal: 0, numeric: { soundRadius: 50, soundVolume: 250, soundRandom: 70 },
+      roles: { defense: soundSetOf("npc-20001-npcgrp", "npcgrp", "defense_sound", npcDefenseObject, npcDefenseKey),
+        damage: soundSetOf("npc-20001-npcgrp", "npcgrp", "damage_sound", npcDamageObject, npcDamageKey) } }] };
+  const localPlayer = entity("local-player", { kind: "local-player", characterTemplateIndex: 0 });
+  const gremlin = entity("npc-20001-1", { kind: "monster", npcId: 20001 });
+  const clipEvent = (type: string, object: string, timeSeconds: number, sound: string | null = null, properties: Record<string, unknown> = {}) =>
+    ({ animationSet: "Fighter.MFighter_anim", clip: "atk01", normalizedTime: timeSeconds, timeSeconds, type, object, function: "None", sound,
+      properties, sourceFrames: 30, sourceRate: 30, timingBasis: "source-frames" });
+  const attackClipEvents = parseActorClipEvents([clipEvent("AnimNotify_AttackItem", "Fighter.AnimNotify_AttackItem1", .2),
+    clipEvent("AnimNotify_AttackVoice", "Fighter.AnimNotify_AttackVoice1", .25, null, { Random: 50, Volume: 250, Radius: 30 }),
+    clipEvent("AnimNotify_AttackShot", "Fighter.AnimNotify_AttackShot1", .4), clipEvent("AnimNotify_Sound", "Fighter.AnimNotify_Sound1", .3, cueObject, { Sound: cueObject })]);
+
+  beforeEach(() => {
+    servedBundles.set(characterBundle.id, characterBundle);
+    servedBundles.set(voiceBundle.id, voiceBundle);
+    servedBundles.set(gremlinBundle.id, gremlinBundle);
+  });
+
+  it("loads the local player's character bundle and its attack voice group bundle from the initial spawns", async () => {
+    const { sounds } = wiredWithFakes([localPlayer]);
+    await settle();
+    expect(loadedCatalogKeys).toEqual(["character:0", "character:0:attack-voice:0"]);
+    expect(texts(sounds)).toEqual(["local-player: actor-sounds:character:0 loaded, waiting for the native model clip list; " +
+      "attack voice group 0: actor-sounds:character:0:attack-voice:0 loaded"]);
+  });
+
+  it("leaves the AnimNotify_Sound cues of every clip the action cue preview admitted for a pawn to the preview, whatever its kind", async () => {
+    servedBundles.set("actor-sounds:character:3", { ...characterBundle, id: "actor-sounds:character:3" });
+    const previewClips = new Map([["local-player", new Set(["atk01"])], ["character-3-1", new Set(["atk01"])]]);
+    const { emit, mixer, listedClipEvents, clockAt, sounds } = wiredWithFakes([localPlayer], [], previewClips);
+    emit({ type: "spawn", entity: entity("character-3-1", { kind: "remote-player", characterTemplateIndex: 3 }), collision: null });
+    emit({ type: "spawn", entity: entity("character-3-2", { kind: "remote-player", characterTemplateIndex: 3 }), collision: null });
+    await settle();
+    for (const id of ["local-player", "character-3-1", "character-3-2"]) listedClipEvents.set(id, attackClipEvents);
+    for (const elapsedSeconds of [.1, .35, .9]) for (const id of ["local-player", "character-3-1", "character-3-2"]) clockAt(id, elapsedSeconds);
+    expect(mixer.played.map(receipt => [receipt.key, receipt.owner.split(":").at(-1)])).toEqual([[cueKey, "character-3-2"]]);
+    expect(texts(sounds)[1]).toBe("character-3-1: actor-sounds:character:3 bound 0 notify cues, 0 unbound; played 0, dropped 0; " +
+      "action cue preview owns the notify cues in atk01; attack voice group 0: actor-sounds:character:3:attack-voice:0 not in catalog");
+    expect(sounds.entries()[1]?.tone).toBe("info");
+  });
+
+  it("follows an attack record: the attacker's attackItem and attackVoice, then the target's defense and gated damage, on the real mixer", async () => {
+    const { emit, mixer, listedClipEvents, clockAt, sounds } = wiredWithFakes([localPlayer], [0, 50, 0, 0, 70, 0]);
+    emit({ type: "spawn", entity: gremlin, collision: null });
+    await settle();
+    listedClipEvents.set("local-player", attackClipEvents);
+    clockAt("local-player", .9);
+    emit({ type: "update", entity: { ...localPlayer, animation: "attack", animationSequence: 1 } });
+    emit({ type: "attack", attackerId: "local-player", targetId: gremlin.id, flags: 0, soulshot: false });
+    clockAt("local-player", .1);
+    clockAt("local-player", .5);
+    const baseGain = nativePlaySoundGain(250, 30, null).gain;
+    expect(mixer.voices.map(voice => [voice.key, voice.options.owner, voice.options.gain])).toEqual([
+      [fistKey, "spawned-actor-combat:local-player", baseGain],
+      [voiceKey, "spawned-actor-combat:local-player", baseGain],
+      [npcDefenseKey, `spawned-actor-combat:${gremlin.id}`, baseGain],
+      [npcDamageKey, `spawned-actor-combat:${gremlin.id}`, baseGain]]);
+    expect(sounds.combatInspection().recent.map(record => [record.role, record.outcome])).toEqual([
+      ["attackItem", "played"], ["attackVoice", "played"], ["defense", "played"], ["damage", "played"]]);
+    clockAt("local-player", .9);
+    expect(mixer.voices).toHaveLength(4);
+  });
+
+  it("lists the attack voice of a pawn whose hand slots are undecoded and drops the group bundle", async () => {
+    const { emit, sounds } = wiredWithFakes([localPlayer]);
+    await settle();
+    emit({ type: "update", entity: { ...localPlayer, equipment: { "body-part:7": 2369 } } });
+    expect(texts(sounds)).toEqual(["local-player: actor-sounds:character:0 loaded, waiting for the native model clip list; " +
+      "attack voice attack-voice-hand-slot-undecoded:2369"]);
   });
 });

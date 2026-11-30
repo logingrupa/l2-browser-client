@@ -193,7 +193,7 @@ class ActorSoundIdentityBoundaryTests(ActorSoundCorpusFixture):
 
 class ActorSoundSourceRuleTests(unittest.TestCase):
     def test_the_python_and_typescript_generated_bundle_prefixes_are_equal(self):
-        source = (ROOT / 'src' / 'audio' / 'combatAudioRoleRouting.ts').read_text(encoding='utf-8')
+        source = (ROOT / 'src' / 'audio' / 'generatedActorSoundBundlePrefix.ts').read_text(encoding='utf-8')
         match = re.search(r'generatedActorSoundBundlePrefix = "([^"]+)"', source)
         self.assertEqual(match.group(1), ACTOR_SOUND_BUNDLE_ID_PREFIX)
 

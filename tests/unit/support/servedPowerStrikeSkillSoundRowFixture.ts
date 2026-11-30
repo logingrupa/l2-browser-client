@@ -20,7 +20,7 @@ function memberSelection(role: "cast" | "shot", field: string, reference: string
 
 export function servedPowerStrikeRowBundle(numeric: Readonly<Record<string, number>> = { soundVolume: servedPowerStrikeVolumeByte,
   soundRadius: servedPowerStrikeRadiusUnits }): NativeCombatAudioBundle {
-  return { id: servedPowerStrikeRowBundleKey, manifestSha256: servedPowerStrikeManifestSha256,
+  return { id: servedPowerStrikeRowBundleKey, manifestSha256: servedPowerStrikeManifestSha256, configNumbers: new Map(),
     selections: [
       memberSelection("cast", "spelleffect_sound_1", "SkillSound.power_strike_cast", "skillsound.power_strike.power_strike_cast", servedPowerStrikeCastSoundKey, numeric),
       memberSelection("shot", "spelleffect_sound_2", "SkillSound.power_strike_shot", "skillsound.power_strike.power_strike_shot", servedPowerStrikeShotSoundKey, numeric),

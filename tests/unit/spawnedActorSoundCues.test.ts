@@ -3,8 +3,8 @@ import type { NativeActorClock } from "../../src/assets/native/NativeActor";
 import { parseActorClipEvents } from "../../src/assets/native/actorClipEvents";
 import { buildNativeCatalogIndex } from "../../src/assets/native/nativeCatalogIndex";
 import { sha256 } from "../../src/assets/package/readAssetPackage";
-import { combatAudioRoleRoutingDiagnostics } from "../../src/audio/combatAudioRoleRouting";
 import type { NativeCombatAudioBundle, NativeCombatSlot } from "../../src/audio/loadNativeCombatAudio";
+import { nativePawnSoundLedger } from "../../src/audio/nativePawnSounds";
 import { bindSpawnedActorSoundCues, loadSpawnedActorSounds } from "../../src/audio/spawnedActorSoundCues";
 import type { WorldAudioPlaybackReceipt } from "../../src/audio/WorldAudioMixer";
 import { catalogWith } from "../support/nativeCatalogIndexFixtures";
@@ -13,7 +13,7 @@ const slot = (index: number, object: string, key: string): NativeCombatSlot => (
   status: "exact-identity", sourcePointer: `/synthetic/${index}`, key });
 
 function syntheticBundle(id: string, sounds: readonly { object: string; key: string }[]): NativeCombatAudioBundle {
-  return { id, manifestSha256: "f".repeat(64), sounds: sounds.map((sound, index) => ({ key: sound.key, bytes: new Uint8Array([index + 1]) })),
+  return { id, manifestSha256: "f".repeat(64), configNumbers: new Map(), sounds: sounds.map((sound, index) => ({ key: sound.key, bytes: new Uint8Array([index + 1]) })),
     selections: [{ id: "synthetic-actor", kind: "actor", label: "Synthetic actor", table: "npcgrp", rowOrdinal: 0, numeric: {},
       roles: { damage: { selection: "synthetic-actor", table: "npcgrp", field: "damage_sound",
         slots: sounds.map((sound, index) => slot(index, sound.object, sound.key)), unadmitted: [] } } }] };
@@ -45,9 +45,10 @@ function fakeMixer() {
 
 function drivenBinding(bundle: NativeCombatAudioBundle, sourceClipEvents: unknown[], entityId = "npc-entity-1", mixer = fakeMixer()) {
   let clock: NativeActorClock | null = null;
-  const binding = bindSpawnedActorSoundCues({ entityId, clipEvents: parseActorClipEvents(sourceClipEvents), bundle, mixer, clipClock: () => clock });
+  const pawnSounds = nativePawnSoundLedger(mixer);
+  const binding = bindSpawnedActorSoundCues({ entityId, clipEvents: parseActorClipEvents(sourceClipEvents), bundle, mixer, pawnSounds, clipClock: () => clock });
   const advanceTo = (next: NativeActorClock | null) => { clock = next; binding.update(); };
-  return { binding, mixer, advanceTo };
+  return { binding, mixer, pawnSounds, advanceTo };
 }
 
 const cueOne = { object: "SyntheticSound.Group.CueOne", key: "native-combat:cue-one" };
@@ -120,12 +121,21 @@ describe("spawned actor sound cues", () => {
     expect(binding.coverage.unbound.map(notify => notify.reason)).toEqual(["notify-sound-matches-several-bundle-sounds"]);
   });
 
-  it("lists every role slot as role-routing-unresolved with its slot keys and never plays a role slot by itself", () => {
+  it("keeps only notify cues and never plays a role slot by itself", () => {
     const { binding, mixer, advanceTo } = drivenBinding(syntheticBundle("actor-sounds:npc:20001", [cueOne, cueTwo]), []);
-    expect(binding.coverage).toEqual({ bundleId: "actor-sounds:npc:20001", bound: [], unbound: [], unresolvedRoles: [{ selection: "synthetic-actor",
-      role: "damage", field: "damage_sound", slotKeys: [cueOne.key, cueTwo.key], reason: "combat-role-route-unresolved:npcgrp/damage" }] });
+    expect(binding.coverage).toEqual({ bundleId: "actor-sounds:npc:20001", bound: [], unbound: [] });
     advanceTo(clockAt("atk01", .9));
     expect(mixer.played).toEqual([]);
+  });
+
+  it("records each played cue on the shared pawn sound ledger until its owner is released", () => {
+    const mixerWithClock = Object.assign(fakeMixer(), { contextTime: () => 0 });
+    const { binding, pawnSounds, advanceTo } = drivenBinding(syntheticBundle("actor-sounds:npc:20001", [cueOne]),
+      [soundEvent("atk01", cueOne.object, .4)], "npc-entity-1", mixerWithClock);
+    advanceTo(clockAt("atk01", .5));
+    expect(pawnSounds.playing("npc-entity-1", cueOne.object.toUpperCase())).toBe(true);
+    binding.dispose();
+    expect(pawnSounds.playing("npc-entity-1", cueOne.object)).toBe(false);
   });
 
   it("stops the playing cue and plays nothing more once disposed", () => {
@@ -166,12 +176,11 @@ describe("loading a spawned actor's sound bundle", () => {
     return buildNativeCatalogIndex(catalogWith({ combatAudio }), new AbortController().signal);
   }
 
-  it("loads the actor-sounds bundle of any catalog key the index lists and keeps it out of the default role routing", async () => {
+  it("loads the actor-sounds bundle of any catalog key the index lists", async () => {
     const index = await servedCombatAudio(["actor-sounds:npc:20001", "actor-sounds:character:3"]);
     const outcome = await loadSpawnedActorSounds("npc:20001", index, new AbortController().signal);
     expect(outcome.reason).toBeNull();
     expect(outcome.bundle?.id).toBe("actor-sounds:npc:20001");
-    expect(combatAudioRoleRoutingDiagnostics(outcome.bundle)).toEqual([]);
     expect((await loadSpawnedActorSounds("character:3", index, new AbortController().signal)).bundle?.id).toBe("actor-sounds:character:3");
   });
 

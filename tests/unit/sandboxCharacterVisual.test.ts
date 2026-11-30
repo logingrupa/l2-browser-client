@@ -152,6 +152,16 @@ describe("spawn-character presentation through the catalog index", () => {
     visual.dispose();
   });
 
+  it("keeps the local player's own appearance when it carries its chargrp index, even without a character record", () => {
+    const nextFactory = nextFactoryDouble();
+    const player: WorldEntity = { id: "local-player", kind: "local-player", displayName: "Fighter", appearanceId: "native-player:character-0",
+      characterTemplateIndex: 0, health: 100, maximumHealth: 100, position: origin, orientationRadians: 0, animation: "idle" };
+    const visual = sandboxCharacterVisualFactory(catalogIndexOver([]), nextFactory, appearanceOfCharacterRecord)(scene, player);
+    expect(nextFactory.mock.calls[0]![1]).toBe(player);
+    expect(visual.missingAssetDiagnostic).toBeNull();
+    visual.dispose();
+  });
+
   it("refuses a converted character key that holds another record kind", () => {
     const index = catalogIndexOver([{ status: "converted", key: "character:2", namedGaps: [], record: { itemId: 2, slot: "upper", catalogIds: [], playerProfileIds: [] } }]);
     expect(() => resolveSandboxCharacterPresentation(index, 2, appearanceOfCharacterRecord)).toThrow("character:2 does not hold a character catalog record.");
