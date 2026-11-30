@@ -6,6 +6,7 @@ import type { NativeCatalogIndex } from "../assets/native/nativeCatalogIndex";
 import type { NativeSliceAdapter } from "../world/NativeSliceAdapter";
 import { buildCastSkillIndex } from "../effects/castSkillIndex";
 import { createSkillCastPresentation, type SkillCastPresentation } from "../effects/skillCastPresentation";
+import type { SkillCastPawnCylinder } from "../effects/skillDispatchEffectCast";
 import { loadNativeEffectComponents } from "../effects/nativeEffectComponents";
 import { createNativeEffectComponentPreview, type NativeEffectComponentPreview } from "../effects/nativeEffectComponentPreview";
 import { createNativeEffectInitPreview, type NativeEffectInitPreview } from "../effects/nativeEffectInitPreview";
@@ -34,6 +35,8 @@ export interface NativeSliceEffectInputs {
   fighter: AssetPackage;
   musveren: NativeNpcProfile;
   casterCollisionRadiusMetres: number;
+  rightHandBoneName: string | null;
+  pawnCylinder: (entityId: string) => SkillCastPawnCylinder | null;
   specialAttackPreview: { clip: string | null; reason: string | null };
   signal: AbortSignal;
   validateLifetime: () => void;
@@ -43,10 +46,14 @@ export interface NativeSliceEffectInputs {
 const localPlayerAlive = (registry: EntityRegistry) => () => (registry.localPlayer?.health ?? 0) > 0;
 
 function createRegistrySkillCastPresentation(inputs: NativeSliceEffectInputs): Pick<NativeSliceEffects, "skillCast" | "skillCastFailure"> {
-  const { scene, registry, catalogIndex, signal } = inputs;
+  const { scene, registry, catalogIndex, signal, rightHandBoneName, pawnCylinder } = inputs;
   try {
     const skillCast = createSkillCastPresentation({ scene, catalogIndex, castSkillIndex: buildCastSkillIndex(inputs.effectComponentRecords), signal,
-      anchors: entityId => { const pivot = registry.actorPivot(entityId); return pivot?.isValid() ? pivot.root : null; } });
+      anchors: entityId => { const pivot = registry.actorPivot(entityId); return pivot?.isValid() ? pivot.root : null; },
+      dispatch: { pawnCylinder, rightHandBone: entityId => {
+        const anchor = registry.attachmentAnchor(entityId, "right-hand");
+        return anchor === null || rightHandBoneName === null ? null : { boneName: rightHandBoneName, anchor };
+      } } });
     inputs.addRelease(() => skillCast.dispose());
     return { skillCast, skillCastFailure: null };
   } catch (error) {

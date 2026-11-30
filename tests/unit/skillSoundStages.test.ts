@@ -54,10 +54,10 @@ describe("skill sound stages", () => {
     expect(lastCast.stages.map(fired => fired.raceVoice)).toEqual([{ status: "no-voice", meshType: 0, meshClass: reviewedFighterMeshClass },
       { status: "no-voice", meshType: 0, meshClass: reviewedFighterMeshClass }]);
     expect(sounds.inspection()).toMatchObject({ casts: 1, played: 2, dropped: 0, soundVolume: { value: Math.fround(0.2) },
-      gaps: ["skill-sound-stage-member-use-unverified", "skill-sound-stage-1-actor-unwired",
+      gaps: ["skill-sound-stage-member-use-unverified", "skill-sound-stage-1-init-emitter-gate-unported",
         "skill-sound-race-voice-mesh-index-assumes-unflagged-caster:+0x694&4", "skill-sound-race-voice-owner-pawn-unstaged:+0x718",
         "skill-sound-race-voice-flagged-caster-default-untraced:+0x698"] });
-    expect(skillSoundStageGaps).toContain("skill-sound-stage-1-actor-unwired");
+    expect(skillSoundStageGaps).not.toContain("skill-sound-stage-1-actor-unwired");
   });
 
 

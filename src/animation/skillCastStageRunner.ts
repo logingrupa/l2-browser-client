@@ -2,7 +2,7 @@ import type { ActorClipClock } from "./actorClipPlayback";
 import type { SkillCastAttackShot, SkillCastSchedule } from "./skillCastSchedule";
 
 export type SkillCastStageTransition =
-  | { readonly kind: "init"; readonly atSeconds: number }
+  | { readonly kind: "init"; readonly atSeconds: number; readonly shotTimeSeconds: number }
   | { readonly kind: "slice"; readonly atSeconds: number; readonly slice: number; readonly clip: string }
   | { readonly kind: "shot"; readonly atSeconds: number; readonly clipSeconds: number; readonly pending: 1 | 2 }
   | { readonly kind: "ended"; readonly atSeconds: number; readonly reason: "slice-end"; readonly effectEntries: "released-to-lifespan-or-auto-destroy" }
@@ -15,7 +15,7 @@ export interface SkillCastStageRunner {
 }
 
 export function startSkillCastStages(schedule: SkillCastSchedule, hasTarget: boolean): SkillCastStageRunner {
-  const transitions: SkillCastStageTransition[] = [{ kind: "init", atSeconds: 0 }], lastSlice = schedule.slices.length - 1;
+  const transitions: SkillCastStageTransition[] = [{ kind: "init", atSeconds: 0, shotTimeSeconds: schedule.shotTimeSeconds }], lastSlice = schedule.slices.length - 1;
   let castSeconds = 0, activeSlice = 0, clipCursorSeconds = Number.NEGATIVE_INFINITY, ended = false;
   const record = (fresh: SkillCastStageTransition[], transition: SkillCastStageTransition) => {
     fresh.push(transition); transitions.push(transition);

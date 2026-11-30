@@ -3,6 +3,7 @@ import { buildNativeCatalogIndex } from "../../src/assets/native/nativeCatalogIn
 import { readSkillSoundRowCatalog } from "../../src/audio/skillSoundRowSelection";
 import { servedSkillSoundRows, wireSkillCast } from "../../src/runtime/skillCastWiring";
 import type { SkillCastInspection } from "../../src/effects/skillCastPresentation";
+import { unspawnedSkillEffectActorLocation } from "../../src/effects/skillDispatchEffectActor";
 import type { WorldEvent } from "../../src/world/worldTypes";
 import { animationFamiliesDocument, packageWithAnimationFamilies } from "./support/nativeAnimationFamiliesFixture";
 import { catalogWith, serveFiles } from "../support/nativeCatalogIndexFixtures";
@@ -22,7 +23,8 @@ function wireWithAdapter() {
     casterId: "local-player", casterPackage: packageWithAnimationFamilies(animationFamiliesDocument()), casterEquipment: () => undefined,
     tables: { animationTokenOfSkill, magicTypeOfSkill: () => Promise.resolve({ status: "resolved", magicType: 3 }), handnessOfItem: () => Promise.resolve({ status: "listed", record: { tag: 0, handness: 1 } }) },
     clips: { play: () => null, actorClipListing: () => null, previewClock: () => null },
-    presentation: { present }, presentationFailure: null,
+    presentation: { present, observeStage: vi.fn(), initEffectActorFollower: () => () => unspawnedSkillEffectActorLocation,
+      effectsInspection: () => ({ casts: 0, liveActors: 0, lastCast: null }), advance: vi.fn() }, presentationFailure: null,
     sound: { rows: readSkillSoundRowCatalog(skillSoundRowCatalogIndex([{ entityCatalogKey: servedPowerStrikeRowEntityKey, join: powerStrikeRowJoin }])),
       loadRowBundle, mixer: { register: () => undefined, prepare: () => Promise.resolve(true), startVoice: () => null, stopOwner },
       casterLocation: () => null, casterMeshClass: null, listener: () => null, nowSeconds: () => 0 },

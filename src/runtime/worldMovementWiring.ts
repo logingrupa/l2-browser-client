@@ -35,6 +35,7 @@ export interface WorldMovementOptions {
 export interface MovementPose {
   readonly location: WorldPosition;
   readonly feetPosition: WorldPosition;
+  readonly collisionRadius: number;
   readonly orientationRadians: number;
   readonly isMoving: boolean;
 }
@@ -144,7 +145,8 @@ export function wireWorldMovement(options: WorldMovementOptions): WorldMovement 
     pose(entityId) {
       const pawn = pawnOf(entityId);
       if (pawn === null) return null;
-      return { location: sourcePositionToWorld(pawn.location), feetPosition: sourcePositionToWorld(pawn.feetPosition), orientationRadians: sourceHeadingToWorldYaw(pawn.heading), isMoving: pawn.isMoving };
+      return { location: sourcePositionToWorld(pawn.location), feetPosition: sourcePositionToWorld(pawn.feetPosition), collisionRadius: pawn.collisionRadius,
+        orientationRadians: sourceHeadingToWorldYaw(pawn.heading), isMoving: pawn.isMoving };
     },
     destinationAlongRay(origin, direction) {
       if (status !== "resident" || options.loadedBounds === null) return null;

@@ -4,7 +4,7 @@ import { moonAngles, sunAngles } from "../nativeSunMoonDirection";
 import { truncateToInt32 } from "../../../shared/math/x87IntegerConversion";
 import { DYNAMIC_LIGHT_CONSTANTS } from "./dynamicLightEngineConstants";
 import type { NativeVector3 } from "./lightmapRebuildTypes";
-import { sineTableCosine, sineTableSine } from "./rotatorVector";
+import { sineTableCosine, sineTableSine, vectorRotation } from "./rotatorVector";
 
 export interface MovableSunTickInput {
   readonly hour: number;
@@ -14,9 +14,7 @@ export interface MovableSunTickInput {
   readonly frozen: boolean;
 }
 
-const {
-  vectorRotationUnitsPerTurn, vectorRotationRadiansPerTurn, movableSunNegation, movableSunSlopeShift, movableSunSlopeDivisor, movableSunAngleMask,
-} = DYNAMIC_LIGHT_CONSTANTS;
+const { movableSunNegation, movableSunSlopeShift, movableSunSlopeDivisor, movableSunAngleMask } = DYNAMIC_LIGHT_CONSTANTS;
 const nightDayPart: DayPart = 3;
 const slopeRotationAxis: NativeVector3 = [1, 0, 0];
 
@@ -33,15 +31,6 @@ function rotateAngleAxis(vector: NativeVector3, angle: number, axis: NativeVecto
     Math.fround(((squareY * oneMinusCosine + cosine) * y + (oneMinusCosine * productXY + sineZ) * x) + (oneMinusCosine * productYZ - sineX) * z),
     Math.fround(((oneMinusCosine * productYZ + sineX) * y + (oneMinusCosine * productXZ - sineY) * x) + (squareZ * oneMinusCosine + cosine) * z),
   ];
-}
-
-function radiansToRotationUnits(radians: number): number {
-  return truncateToInt32((radians * vectorRotationUnitsPerTurn.value) / vectorRotationRadiansPerTurn.value) | 0;
-}
-
-function vectorRotation([x, y, z]: NativeVector3): RotatorUnits {
-  const horizontalLength = Math.sqrt(x * x + y * y);
-  return { pitch: radiansToRotationUnits(Math.atan2(z, horizontalLength)), yaw: radiansToRotationUnits(Math.atan2(y, x)), roll: 0 };
 }
 
 function celestialDirection({ hour, dayPart, celestialPhiDegrees }: MovableSunTickInput): NativeVector3 {
