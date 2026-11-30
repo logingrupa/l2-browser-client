@@ -70,4 +70,42 @@ describe("shared sound key references", () => {
     expect(() => mixer.release(sharedKey)).toThrow(SoundKeyNotHeldError);
     expect(() => mixer.release("native-combat:never-registered")).toThrow(expect.objectContaining({ name: "SoundKeyNotHeldError" }));
   });
+
+  it("ends voices on dispose after the mixer reports disposed and ignores registrations from their callbacks", async () => {
+    const { mixer } = await runningMixer();
+    await registerForOwners(mixer, 1);
+    const seenInsideCallback: { reason: string; state: string; registered: boolean }[] = [];
+    mixer.startVoice(sharedKey, { bus: "ambience", owner: "world-ambience:zone", loop: true, onEnded: reason => {
+      mixer.register("native-combat:late-sound", sharedBytes);
+      seenInsideCallback.push({ reason, state: mixer.contextState(), registered: mixer.isRegistered("native-combat:late-sound") });
+    } });
+    mixer.dispose();
+    expect(seenInsideCallback).toEqual([{ reason: "stopped", state: "disposed", registered: false }]);
+  });
+
+  it("frees a released key before the stopped callback of its last voice runs", async () => {
+    const { mixer } = await runningMixer();
+    await registerForOwners(mixer, 1);
+    const seenInsideCallback: { reason: string; decoded: boolean }[] = [];
+    mixer.startVoice(sharedKey, { bus: "effects", owner: "spawned-actor-sounds:1:npc",
+      onEnded: reason => { seenInsideCallback.push({ reason, decoded: mixer.isDecoded(sharedKey) }); } });
+    mixer.release(sharedKey);
+    expect(mixer.isDecoded(sharedKey)).toBe(true);
+    mixer.stopOwner("spawned-actor-sounds:1:npc");
+    expect(seenInsideCallback).toEqual([{ reason: "stopped", decoded: false }]);
+  });
+
+  it("stops a voice that a stopped callback starts for the same owner during stopOwner", async () => {
+    const { mixer } = await runningMixer();
+    await registerForOwners(mixer, 1);
+    const owner = "spawned-actor-sounds:1:npc";
+    const endReasons: string[] = [];
+    mixer.startVoice(sharedKey, { bus: "effects", owner, onEnded: reason => {
+      endReasons.push(reason);
+      mixer.startVoice(sharedKey, { bus: "effects", owner, onEnded: restartReason => { endReasons.push(restartReason); } });
+    } });
+    mixer.stopOwner(owner);
+    expect(endReasons).toEqual(["stopped", "stopped"]);
+    expect(mixer.inspection().active).toBe(0);
+  });
 });
