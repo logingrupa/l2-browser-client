@@ -3,6 +3,7 @@ import io
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import unittest
@@ -12,8 +13,11 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from native_assets_lib.gltf import json_bytes
 from native_store import restore_served_store as restore_command
-from native_store.restore_served_store import RestoreServedStoreRefusedError, restore_served_store, served_catalog_bytes
+from native_store.catalog_writer import empty_store_catalog
+from native_store.merge_lane_store import lane_record_changes
+from native_store.restore_served_store import RestoreServedStoreRefusedError, restore_served_store
 from native_store.verified_file_writes import CatalogWriteError, sha256_hex
 from test_merge_lane_store import LANE_MODEL_RECORD, LaneStoreFixture, relative_resource, snapshot_tree, write_file
 
@@ -22,21 +26,28 @@ def file_bytes(root):
     return {relative: payload for relative, (payload, _) in snapshot_tree(root).items()}
 
 
+def integration_lane_store(fixture):
+    lane_root = fixture.temporary_root / 'project' / 'artifacts' / 'lane-store' / 'integration' / 'l2'
+    shutil.copytree(fixture.lane_root, lane_root)
+    return lane_root
+
+
 class RestoreServedStoreTests(unittest.TestCase):
     def setUp(self):
         self.fixture = LaneStoreFixture(self)
+        self.lane_root = integration_lane_store(self.fixture)
         self.target_root = self.fixture.temporary_root / 'served' / 'public' / 'l2'
         self.target_root.mkdir(parents=True)
-        self.lane_catalog = json.loads((self.fixture.lane_root / 'catalog.json').read_bytes())
 
-    def restore(self, plan_only=False):
-        return restore_served_store(self.fixture.lane_root, self.target_root, plan_only)
+    def restore(self, plan_only=False, lane_root=None):
+        return restore_served_store(lane_root or self.lane_root, self.target_root, plan_only)
 
-    def test_an_emptied_served_store_restores_to_the_same_catalog_and_files(self):
+    def test_an_emptied_served_store_restores_to_the_merge_catalog_and_the_same_files(self):
         first = self.restore()
         restored = file_bytes(self.target_root)
-        self.assertEqual(restored['catalog.json'], served_catalog_bytes({'models': self.lane_catalog['models']}))
-        self.assertEqual((first['recordsBySlice'], first['catalogSha256']), ({'models': 1}, sha256_hex(restored['catalog.json'])))
+        merge_catalog = lane_record_changes((self.lane_root / 'catalog.json').read_bytes(), json_bytes(empty_store_catalog())).catalog_bytes
+        self.assertEqual(restored['catalog.json'], merge_catalog)
+        self.assertEqual((first['recordsBySlice'], first['catalogSha256']), ({'models': 1}, sha256_hex(merge_catalog)))
         self.assertNotIn('sourceCatalogSha256', json.loads(restored['catalog.json']))
         self.assertEqual({relative for relative in restored if relative != 'catalog.json'},
                          {relative_resource(path) for path in self.fixture.lane_files})
@@ -52,8 +63,22 @@ class RestoreServedStoreTests(unittest.TestCase):
         self.assertNotIn('filesWritten', report)
         self.assertEqual(file_bytes(self.target_root), {})
 
+    def test_a_lane_store_other_than_the_integration_lane_is_refused(self):
+        for lane_root in (self.fixture.lane_root, self.fixture.temporary_root / 'project' / 'artifacts' / 'lane-store' / 'day-night' / 'l2'):
+            with self.subTest(lane_root=lane_root):
+                with self.assertRaisesRegex(RestoreServedStoreRefusedError, '^the served store restores only from the integration lane store'):
+                    self.restore(lane_root=lane_root)
+        self.assertEqual(file_bytes(self.target_root), {})
+
+    def test_an_invalid_integration_lane_catalog_is_refused_in_restore_wording(self):
+        write_file(self.lane_root / 'catalog.json', json_bytes({'schemaVersion': 1, 'models': []}))
+        with self.assertRaisesRegex(RestoreServedStoreRefusedError,
+                                    '^the integration lane catalog cannot be restored: lane catalog has no records to merge'):
+            self.restore()
+        self.assertEqual(file_bytes(self.target_root), {})
+
     def test_a_corrupt_lane_file_is_refused_before_any_write(self):
-        write_file(self.fixture.lane_root / relative_resource(LANE_MODEL_RECORD['model']), b'a flipped lane file')
+        write_file(self.lane_root / relative_resource(LANE_MODEL_RECORD['model']), b'a flipped lane file')
         with self.assertRaisesRegex(CatalogWriteError, 'pinned store file SHA-256 differs from its pin'):
             self.restore()
         self.assertEqual(file_bytes(self.target_root), {})
@@ -76,6 +101,7 @@ class RestoreServedStoreTests(unittest.TestCase):
 class RestoreServedStoreCommandLineTests(unittest.TestCase):
     def setUp(self):
         self.fixture = LaneStoreFixture(self)
+        self.lane_root = integration_lane_store(self.fixture)
         self.addCleanup(os.chdir, os.getcwd())
         self.main_checkout = self.fixture.temporary_root / 'main-checkout'
         self.main_checkout.mkdir()
@@ -90,11 +116,17 @@ class RestoreServedStoreCommandLineTests(unittest.TestCase):
             exit_code = restore_command.main(arguments)
         return exit_code, output.getvalue(), errors.getvalue()
 
-    def test_the_main_checkout_restores_public_l2_and_a_linked_worktree_is_refused(self):
-        arguments = ['--lane-store', str(self.fixture.lane_root), '--target', 'public/l2']
-        exit_code, output, errors = self.run_main_in(ROOT, arguments, self.main_checkout)
+    def test_this_worktree_is_refused_before_any_store_is_opened(self):
+        missing_lane_store, missing_target = self.fixture.temporary_root / 'missing-lane', self.fixture.temporary_root / 'missing-target'
+        with patch.object(restore_command, 'restore_served_store', side_effect=AssertionError('restore must not run')):
+            exit_code, output, errors = self.run_main_in(ROOT, ['--lane-store', str(missing_lane_store), '--target', str(missing_target)],
+                                                         self.main_checkout)
         self.assertEqual((exit_code, output), (1, ''))
-        self.assertIn('runs only in the main checkout', errors)
+        self.assertIn('Served store restore refused: the served public/l2 is written only from the main checkout', errors)
+        self.assertFalse(missing_lane_store.exists() or missing_target.exists())
+
+    def test_the_main_checkout_restores_its_public_l2(self):
+        arguments = ['--lane-store', str(self.lane_root), '--target', 'public/l2']
         exit_code, output, errors = self.run_main_in(self.main_checkout, arguments, self.main_checkout)
         self.assertEqual((exit_code, errors, json.loads(output)['recordsBySlice']), (0, '', {'models': 1}))
         self.assertTrue((self.main_checkout / 'public' / 'l2' / 'catalog.json').is_file())

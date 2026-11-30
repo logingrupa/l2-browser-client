@@ -329,7 +329,7 @@ class LaneStoreMergeCommandLineTests(unittest.TestCase):
             exit_code, output, errors = self.run_main_in(ROOT, ['--lane-store', str(missing_lane_store), '--target', str(missing_target),
                                                                 '--expected-base-catalog-sha256', '3' * 64])
         self.assertEqual((exit_code, output), (1, ''))
-        self.assertIn('merge_lane_store runs only in the main checkout', errors)
+        self.assertIn('the served public/l2 is written only from the main checkout', errors)
         self.assertFalse(missing_lane_store.exists() or missing_target.exists())
 
     def test_a_folder_that_is_not_a_git_checkout_is_refused(self):
