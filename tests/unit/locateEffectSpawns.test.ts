@@ -26,14 +26,14 @@ function spawnRotationOf(placement: LocateEffectPlacement, moment: LocateEffectS
 }
 
 describe("LocateEffect spawn rotation and attach", () => {
-  it("takes the yaw the caster cast turn ends at, not the caster yaw before the turn, and names the aim-or-caster rotation as unresolved", () => {
+  it("draws the yaw the caster cast turn ends at as a stand-in for the unresolved aimOrCasterRotation and names that gap", () => {
     const spawn = spawnRotationOf(placementOf(), momentOf()), casterTurnEndYawUnits = headingTowards(caster.location, target.location);
     expect(casterTurnEndYawUnits).not.toBe(caster.yawUnits);
     expect(spawn.spawnRotation).toEqual({ pitch: 0, yaw: casterTurnEndYawUnits, roll: 0 });
     expect(spawn.gaps).toEqual(expect.arrayContaining(["locate-effect-aim-or-caster-rotation-unresolved", "locate-effect-projectile-branch-unported"]));
   });
 
-  it("keeps the caster yaw when the cast turns toward no target", () => {
+  it("draws the caster yaw as the same stand-in when the cast turns toward no target", () => {
     expect(spawnRotationOf(placementOf(), momentOf({ casterTurnsToTarget: false })).spawnRotation).toEqual({ pitch: 0, yaw: halfTurnYawUnits, roll: 0 });
     expect(spawnRotationOf(placementOf(), momentOf({ target: null })).spawnRotation).toEqual({ pitch: 0, yaw: halfTurnYawUnits, roll: 0 });
   });

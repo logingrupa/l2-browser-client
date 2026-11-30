@@ -115,4 +115,9 @@ describe("the slot source objects of an actor model package", () => {
     expect(readActorModelSlotSourceObjects(assetWithProvenance({ metadata: {} }))).toEqual({ kind: "absent" });
     expect(() => readActorModelSlotSourceObjects(assetWithProvenance({ metadata: { materialSlots: [{ texture: "not an object" }] } }))).toThrow("no qualified object name");
   });
+
+  it("refuses a provenance file that is not UTF-8 JSON with the model named", () => {
+    const asset: AssetPackage = { manifest: { id: "interlude:actor:fixture" } as AssetPackage["manifest"], files: new Map([["provenance.json", new TextEncoder().encode("{")]]) };
+    expect(() => readActorModelSlotSourceObjects(asset)).toThrow("Native actor model interlude:actor:fixture provenance.json is not UTF-8 JSON.");
+  });
 });

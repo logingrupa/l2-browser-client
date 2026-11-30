@@ -1,4 +1,5 @@
 import type { AssetPackage } from "../package/readAssetPackage";
+import { readActorModelProvenanceMetadata } from "./actorModelProvenanceMetadata";
 import { hasExactKeys, isPlainRecord, nativeTileSha256Pattern } from "../../scene/world/nativeManifestRecordGuards";
 import { fetchVerifiedNativeResource } from "./fetchVerifiedNativeResource";
 import { readMaterialProgramCatalogRecord, ue2ObjectPathPattern, type NativeMaterialProgramCatalogRecord } from "./nativeCatalogRecords";
@@ -29,7 +30,6 @@ const listingKind = "native-actor-material-program";
 const listingSchemaVersion = 1;
 const listingFields = ["kind", "schemaVersion", "sourceObject", "program", "rootPorted", "gapReasons", "files"];
 const programPinFields = ["directory", "programSha256"];
-const provenanceFileName = "provenance.json";
 
 const sourceObjectKey = (sourceObject: string) => sourceObject.toLowerCase();
 
@@ -116,10 +116,7 @@ function resolvedSlotMaterialObject(slot: unknown): unknown {
 }
 
 export function readActorModelSlotSourceObjects(asset: AssetPackage): ActorModelSlotSourceObjects {
-  const bytes = asset.files.get(provenanceFileName);
-  if (bytes === undefined) return { kind: "absent" };
-  const provenance: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
-  const metadata = isPlainRecord(provenance) && isPlainRecord(provenance.metadata) ? provenance.metadata : null;
+  const metadata = readActorModelProvenanceMetadata(asset);
   const slots = metadata === null ? null : slotListOfProvenance(metadata);
   if (slots === null || slots.length === 0) return { kind: "absent" };
   return {

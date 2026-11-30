@@ -38,6 +38,11 @@ describe("native pawn skeletal owner", () => {
       .toThrow("cites more than one class Mesh default");
   });
 
+  it("refuses a provenance file that is not UTF-8 JSON with the model named", () => {
+    const asset: AssetPackage = { manifest: { id: "interlude:assembly:character-0" } as AssetPackageManifest, files: new Map([["provenance.json", new Uint8Array([0xff])]]) };
+    expect(() => readNativePawnClassMeshIdentity(asset)).toThrow("Native actor model interlude:assembly:character-0 provenance.json is not UTF-8 JSON.");
+  });
+
   it("reads the owner DrawScale from the served class chain and answers null when it is not a positive number", () => {
     const profileWithDrawScale = (drawScale: unknown) => ({ sourceEvidence: { classChain: { presentation: { drawScale } } } });
     expect(readNativePlayerDrawScale(profileWithDrawScale({ value: 1, class: "Engine.Actor" }))).toBe(1);

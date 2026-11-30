@@ -1,6 +1,6 @@
 import { isPlainRecord } from "../../scene/world/nativeManifestRecordGuards";
 import type { AssetPackage } from "../package/readAssetPackage";
-import { decodeUtf8Json } from "./decodeUtf8Json";
+import { readActorModelProvenanceMetadata } from "./actorModelProvenanceMetadata";
 import type { NativePlayerProfile } from "./loadNativePlayerProfiles";
 import { ue2ObjectPathPattern } from "./nativeCatalogRecords";
 
@@ -11,7 +11,6 @@ export interface NativePawnSkeletalOwner {
 
 export const unboundNativePawnSkeletalOwner: NativePawnSkeletalOwner = { meshIdentity: null, drawScale: null };
 
-const provenanceFileName = "provenance.json";
 const classMeshProperty = "Mesh";
 const skeletalMeshClass = "SkeletalMesh";
 
@@ -27,10 +26,7 @@ function classMeshObjectOfPart(asset: AssetPackage, part: unknown): string | nul
 }
 
 export function readNativePawnClassMeshIdentity(asset: AssetPackage): string | null {
-  const bytes = asset.files.get(provenanceFileName);
-  if (bytes === undefined) return null;
-  const provenance = decodeUtf8Json(bytes, () => new Error(`Native pawn model ${asset.manifest.id} ${provenanceFileName} is not UTF-8 JSON.`));
-  const metadata = isPlainRecord(provenance) && isPlainRecord(provenance.metadata) ? provenance.metadata : null;
+  const metadata = readActorModelProvenanceMetadata(asset);
   if (metadata === null || !Array.isArray(metadata.parts)) return null;
   const meshIdentities = [...new Set(metadata.parts.flatMap(part => classMeshObjectOfPart(asset, part) ?? []))];
   if (meshIdentities.length > 1) {
