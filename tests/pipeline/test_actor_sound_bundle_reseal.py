@@ -74,6 +74,7 @@ class ActorSoundBundleResealTests(unittest.TestCase):
 
     def run_batch(self, builder_sha256, skill_sound_rows=()):
         run = SyntheticActorSoundRun(self.project_root, builder_sha256)
+        run.tables['skillsoundgrp']['rows'] = list(skill_sound_rows)
         outcomes = run_actor_sound_slice(run, ActorSoundBundles(self.project_root, run.store_root, list(skill_sound_rows)), 5,
                                          lambda: self.preflights.append(builder_sha256))
         return run, outcomes
@@ -121,11 +122,15 @@ class ActorSoundBundleResealTests(unittest.TestCase):
         _, second_outcomes = self.run_batch(FIRST_BUILDER_SHA256, SILENT_SKILL_SOUND_ROWS)
         self.assertEqual(second_outcomes, [])
 
-    def test_a_skill_sound_row_whose_skill_and_level_match_two_rows_seals_as_ambiguous(self):
+    def test_each_skill_sound_row_whose_skill_and_level_match_two_rows_builds_a_bundle_of_its_own_row(self):
         rows = [{**SILENT_SKILL_SOUND_ROWS[0], 'cast_first': 'SkillSound.a'}, {**SILENT_SKILL_SOUND_ROWS[0], 'cast_first': 'SkillSound.b'}]
-        _, outcomes = self.run_batch(FIRST_BUILDER_SHA256, rows)
+        run, outcomes = self.run_batch(FIRST_BUILDER_SHA256, rows)
         self.assertEqual([(outcome['key'], outcome['reason']) for outcome in outcomes[1:]],
-                         [('skill-sound-row:0', 'skillsound-row-match-ambiguous:2'), ('skill-sound-row:1', 'skillsound-row-match-ambiguous:2')])
+                         [('skill-sound-row:0', 'combat-role-route-unresolved:npcgrp/attackItem'),
+                          ('skill-sound-row:1', 'combat-role-route-unresolved:npcgrp/attackItem')])
+        receipts = {receipt['unitKey']: receipt for receipt in run.bundle_ledger.sealed_receipts()}
+        self.assertEqual([receipts[f'skill-sound-row:{ordinal}']['config']['actorRows'][0]['rowOrdinal'] for ordinal in (0, 1)], [0, 1])
+        self.assertEqual([run.actor_table_row(receipts[f'skill-sound-row:{ordinal}']['config']['actorRows'][0]) for ordinal in (0, 1)], rows)
 
     def test_a_bundle_that_loses_its_sound_row_loses_its_combat_audio_record(self):
         run = SyntheticActorSoundRun(self.project_root, FIRST_BUILDER_SHA256)

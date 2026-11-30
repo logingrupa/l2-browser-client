@@ -28,7 +28,7 @@
         "APawn::PlaySkillSound 0x104ee5a0",
         "APawn::SkillEffectInit 0x104fa6ad"
       ],
-      "selector": "GetSkillSoundData 0x10478280 walks the rows the skill id lookup 0x10311ab8 returns and takes the first row of the requested level, else the last level 1 row it walked, else none.",
+      "selector": "GetSkillSoundData 0x10478280 walks the rows the skill id lookup 0x10311ab8 returns newest first (skillsoundgrp file order reversed): an exact level match returns that row, so the last file row of the requested level; otherwise the last level 1 row walked wins, so the earliest level 1 file row; with no match it returns none.",
       "trigger": "APawn::SkillEffectInit 0x104fa6ad calls APawn::PlaySkillSound 0x104ee5a0 stage 1 with a non-null effect actor; the sound plays on the effect actor.",
       "stage": 1,
       "members": [
@@ -100,7 +100,7 @@
         "APawn::PlaySkillSound 0x104ee5a0",
         "APawn::SkillEffectShot 0x1050ceb2"
       ],
-      "selector": "GetSkillSoundData 0x10478280 walks the rows the skill id lookup 0x10311ab8 returns and takes the first row of the requested level, else the last level 1 row it walked, else none.",
+      "selector": "GetSkillSoundData 0x10478280 walks the rows the skill id lookup 0x10311ab8 returns newest first (skillsoundgrp file order reversed): an exact level match returns that row, so the last file row of the requested level; otherwise the last level 1 row walked wins, so the earliest level 1 file row; with no match it returns none.",
       "trigger": "APawn::SkillEffectShot 0x1050ceb2 calls APawn::PlaySkillSound 0x104ee5a0 stage 2.",
       "stage": 2,
       "members": [

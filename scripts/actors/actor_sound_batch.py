@@ -4,9 +4,9 @@ import json
 import re
 from pathlib import Path
 
-from actors.actor_sound_bindings import (ACTOR_SOUND_STEP, NPC_NAMES_NO_SOUND_REASON, SKILL_SOUND_ROW_MATCH_AMBIGUOUS_REASON_PREFIX,
-                                         SKILL_SOUND_ROW_NAMES_NO_SOUND_REASON, SKILL_SOUND_TABLE_NAME, actor_sound_bundle_id,
-                                         actor_sound_reference_counts, skill_sound_row_actor_row, skill_sound_row_key)
+from actors.actor_sound_bindings import (ACTOR_SOUND_STEP, NPC_NAMES_NO_SOUND_REASON, SKILL_SOUND_ROW_NAMES_NO_SOUND_REASON,
+                                         SKILL_SOUND_TABLE_NAME, actor_sound_bundle_id, actor_sound_reference_counts,
+                                         skill_sound_row_actor_row, skill_sound_row_key)
 from actors.actor_sound_conversion import (ACTOR_SOUND_GAP_ROWS_RELATIVE_PATH, ActorSoundConversionRun, NoSoundBundle, bundle_store_state,
                                            combat_audio_manifest_outputs)
 from actors.actor_unit_inventory import decoded_string_values
@@ -113,14 +113,7 @@ def write_bundle_gap_rows(lane_folder, lane_name, converted_states, skipped_seal
     replace_file(path, canonical_json_bytes(document))
 
 
-def skill_sound_row_match_identity(sound_row):
-    return sound_row['skill_id'], sound_row['skill_level']
-
-
-def skill_sound_row_no_sound_reason(sound_row, match_counts):
-    match_count = match_counts[skill_sound_row_match_identity(sound_row)]
-    if match_count > 1:
-        return f'{SKILL_SOUND_ROW_MATCH_AMBIGUOUS_REASON_PREFIX}{match_count}'
+def skill_sound_row_no_sound_reason(sound_row):
     if not any(string for value in sound_row.values() for string in decoded_string_values(value)):
         return SKILL_SOUND_ROW_NAMES_NO_SOUND_REASON
     return None
@@ -131,7 +124,6 @@ class ActorSoundBundles:
         catalog, _ = read_store_catalog(store_root)
         self.npc_profiles = npc_profile_rows(store_root, catalog)
         self.skill_sound_rows = skill_sound_rows
-        self.skill_sound_row_match_counts = Counter(skill_sound_row_match_identity(row) for row in skill_sound_rows)
         self.skill_sound_row_ordinals = {skill_sound_row_key(row_ordinal): row_ordinal for row_ordinal in range(len(skill_sound_rows))}
         self.skipped_characters = skipped_character_bundles(project_root)
         self.keys = sorted([*self.npc_profiles, *self.skill_sound_row_ordinals], key=bundle_sort_key)
@@ -158,7 +150,7 @@ class ActorSoundBundles:
             return NoSoundBundle(bundle_key, NPC_NAMES_NO_SOUND_REASON, run.table(actor_row['table'])['identity'],
                                  {'npcMatch': actor_row['match']})
         row_ordinal = self.skill_sound_row_ordinal(bundle_key)
-        reason = skill_sound_row_no_sound_reason(self.skill_sound_rows[row_ordinal], self.skill_sound_row_match_counts)
+        reason = skill_sound_row_no_sound_reason(self.skill_sound_rows[row_ordinal])
         if reason is None:
             return None
         actor_row = skill_sound_row_actor_row(row_ordinal, self.skill_sound_rows[row_ordinal])

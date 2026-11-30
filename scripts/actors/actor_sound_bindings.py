@@ -3,7 +3,7 @@ import re
 
 from actors.actor_unit_inventory import decoded_string_values
 from actors.npc_requests import GAP_STATUS, SOUND_IDENTITY_UNRESOLVED_REASON
-from actors.skill_sound_row_join import SKILL_SOUND_SELECTION_KIND, skill_sound_member_native_numeric_fields
+from actors.skill_sound_row_join import SKILL_SOUND_ROW_ORDINAL_FIELD, SKILL_SOUND_SELECTION_KIND, skill_sound_member_native_numeric_fields
 from actors.skill_unit_inventory import SKILL_SOUND_ROW_UNIT_KIND
 from native_assets_lib.combat_audio_bundle import ADMITTED, POLICY, RECIPE_KIND
 from native_store.gap_rows import QUALIFIED_OBJECT_NAME_PATTERN
@@ -15,12 +15,11 @@ EMPTY_REFERENCE_STATUS = 'empty'
 NPC_NATIVE_NUMERIC_FIELDS = {'soundRadius': 'sound_vol', 'soundVolume': 'sound_radius', 'soundRandom': 'sound_random'}
 ACTOR_SOUND_RECIPE_DESCRIPTION = ('Generated actor sound bundle: every role routes to a decoded column only through a route bound from the '
                                   'decoded table descriptor and the pinned static route proof; unbound roles stay out and are gap rows.')
-SELECTION_IDENTITY_FIELDS = ('label', 'catalogId', 'sourceObject', 'itemId', 'skillId', 'level')
+SELECTION_IDENTITY_FIELDS = ('label', 'catalogId', 'sourceObject', 'itemId', 'skillId', 'level', SKILL_SOUND_ROW_ORDINAL_FIELD)
 REFERENCE_COUNT_NAMES = {'exact-identity': 'exactIdentity', 'unique-package-leaf-candidate': 'uniquePackageLeafCandidate'}
 NPC_NAMES_NO_SOUND_REASON = 'npc-names-no-sound'
 SKILL_SOUND_TABLE_NAME = 'skillsoundgrp'
 SKILL_SOUND_ROW_NAMES_NO_SOUND_REASON = 'skill-sound-row-names-no-sound'
-SKILL_SOUND_ROW_MATCH_AMBIGUOUS_REASON_PREFIX = 'skillsound-row-match-ambiguous:'
 ROLE_WORD_BOUNDARY = re.compile(r'(?<=[a-z])(?=[A-Z])')
 
 
@@ -88,7 +87,7 @@ def skill_sound_row_key(row_ordinal):
 def skill_sound_row_actor_row(row_ordinal, sound_row):
     skill_id, level = sound_row['skill_id'], sound_row['skill_level']
     return {'table': SKILL_SOUND_TABLE_NAME, 'kind': SKILL_SOUND_SELECTION_KIND, 'label': f'{SKILL_SOUND_TABLE_NAME} row {row_ordinal} (skill {skill_id} level {level})',
-            'skillId': skill_id, 'level': level,
+            'skillId': skill_id, 'level': level, SKILL_SOUND_ROW_ORDINAL_FIELD: row_ordinal,
             'match': [{'pointer': '/skill_id', 'value': skill_id}, {'pointer': '/skill_level', 'value': level}]}
 
 

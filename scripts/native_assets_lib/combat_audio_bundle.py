@@ -128,11 +128,24 @@ def conditions(value, label):
     return value
 
 
+def row_matches(row, match):
+    return all(lookup(row, item['pointer']) == (item['value'], True) for item in match)
+
+
 def select_row(rows, match, name):
-    found = [ordinal for ordinal, row in enumerate(rows)
-             if all(lookup(row, item['pointer']) == (item['value'], True) for item in match)]
+    found = [ordinal for ordinal, row in enumerate(rows) if row_matches(row, match)]
     require_condition(len(found) == 1, f'Selected {name} row is missing or ambiguous ({len(found)} matches)')
     return found[0]
+
+
+def selected_row_ordinal(rows, spec, name):
+    match = conditions(spec.get('match'), 'match')
+    if 'rowOrdinal' not in spec:
+        return select_row(rows, match, name)
+    ordinal = spec['rowOrdinal']
+    require_condition(type(ordinal) is int and 0 <= ordinal < len(rows) and row_matches(rows[ordinal], match),
+                      f'Selected {name} row {ordinal!r} is missing or does not match its declared conditions')
+    return ordinal
 
 
 def slots(row, field, pointer_prefix):
@@ -205,10 +218,10 @@ def selection_record(spec, rows, table_name, resolver):
     kind = spec.get('kind')
     require_condition(kind in SELECTION_KINDS and isinstance(spec.get('id'), str) and ID.fullmatch(spec['id']), 'Invalid combat selection')
     allowed = {'id', 'kind', 'table', 'match', 'join', 'roles', 'numericFields', 'nativeNumeric', 'catalogId', 'sourceObject',
-               'itemId', 'skillId', 'level', 'label'}
+               'itemId', 'skillId', 'level', 'label', 'rowOrdinal'}
     require_condition(set(spec) <= allowed and spec.get('table') == table_name, 'Unsupported combat selection fields: ' + spec['id'])
     require_condition((kind == 'config') == (table_name == CONFIG_TABLE), 'Config selections must name the pinned ALAudio.int config')
-    ordinal = select_row(rows, conditions(spec.get('match'), 'match'), table_name)
+    ordinal = selected_row_ordinal(rows, spec, table_name)
     row = rows[ordinal]
     for item in conditions(spec['join'], 'join') if 'join' in spec else []:
         require_condition(lookup(row, item['pointer']) == (item['value'], True), 'Selected row does not join to its declared source: ' + spec['id'])
