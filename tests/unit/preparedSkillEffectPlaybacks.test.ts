@@ -5,8 +5,10 @@ import { createPreparedSkillEffectPlaybacks, type SkillEffectPlaybackLoader } fr
 
 const initActorObject = "lineageeffect.s_u002_a", shotActorObject = "lineageeffect.p_u004_a";
 const bundle = { manifestSha256: "b".repeat(64) } as EffectBundle;
+const otherBundle = { manifestSha256: "c".repeat(64) } as EffectBundle;
 
 interface StubPlayback {
+  readonly manifestSha256: string;
   readonly actorObject: string;
   compiled: boolean;
   disposed: boolean;
@@ -23,9 +25,9 @@ interface StubLoaderOptions {
 
 function stubLoader(options: StubLoaderOptions) {
   const playbacks: StubPlayback[] = [];
-  const load: SkillEffectPlaybackLoader = async (_bundle, actorObject) => {
+  const load: SkillEffectPlaybackLoader = async (loadedBundle, actorObject) => {
     if (actorObject === options.failingActor) throw new Error(`the stub playback ${actorObject} failed to load`);
-    const stub: StubPlayback = { actorObject, compiled: false, disposed: false };
+    const stub: StubPlayback = { manifestSha256: loadedBundle.manifestSha256, actorObject, compiled: false, disposed: false };
     playbacks.push(stub);
     return { compileMaterials: async () => { await options.compileGate; stub.compiled = true; }, dispose: () => { stub.disposed = true; } } as unknown as EmitterActorPlayback;
   };
@@ -68,6 +70,34 @@ describe("prepared skill effect playbacks", () => {
     await flushLoads();
     expect(prepared.preparedActorObjects()).toEqual([shotActorObject, initActorObject].sort());
     expect(prepared.preparationFailures()).toEqual([]);
+    prepared.dispose();
+  });
+
+  it("releases the prepared and failed playbacks of one bundle and keeps those of another bundle", async () => {
+    const { load, playbacks } = stubLoader({ failingActor: shotActorObject, compileGate: null });
+    const prepared = createPreparedSkillEffectPlaybacks(load);
+    prepared.prepare(otherBundle, [initActorObject]);
+    prepared.prepare(bundle, [initActorObject, shotActorObject]);
+    await flushLoads();
+    expect(prepared.preparationFailures()).toHaveLength(1);
+    prepared.releaseBundlePlaybacks(bundle.manifestSha256);
+    expect(playbacks.map(stub => [stub.manifestSha256, stub.disposed])).toEqual([[otherBundle.manifestSha256, false], [bundle.manifestSha256, true]]);
+    expect(prepared.preparedActorObjects()).toEqual([initActorObject]);
+    expect(prepared.preparationFailures()).toEqual([]);
+    expect(prepared.take(bundle, initActorObject, new AbortController().signal).status).toBe("cold");
+    prepared.dispose();
+  });
+
+  it("disposes a playback of a released bundle when it finishes compiling", async () => {
+    const compile = deferred(), { load, playbacks } = stubLoader({ failingActor: null, compileGate: compile.promise });
+    const prepared = createPreparedSkillEffectPlaybacks(load);
+    prepared.prepare(bundle, [initActorObject]);
+    await flushLoads();
+    prepared.releaseBundlePlaybacks(bundle.manifestSha256);
+    compile.resolve();
+    await flushLoads();
+    expect(playbacks.map(stub => stub.disposed)).toEqual([true]);
+    expect(prepared.preparedActorObjects()).toEqual([]);
     prepared.dispose();
   });
 

@@ -4,8 +4,11 @@ import { resolve } from "node:path";
 import { headingTowards } from "../../src/scene/world/movement/pawnHeadingTowards";
 import { worldYawToSourceHeading } from "../../src/world/sourceFrame";
 import { desktopViewport, landscapePhone } from "./browserViewports";
-import { castPowerStrikeAtGreaterMusveren, initActorObject, openNativeWorldWithServedWeapon, shotActorObject } from "./support/powerStrikeDispatchCast";
-import { greaterMusverenId, sandboxCastNoteTimeout, sandboxWorldReadyTimeout, withContext } from "./support/sandboxCastPicker";
+import { comboboxRowByIdentifier } from "./support/devSheetComboboxDriver";
+import {
+  castPowerStrikeAtGreaterMusveren, equipServedHandnessOneWeapon, initActorObject, openNativeWorldWithServedWeapon, shotActorObject,
+} from "./support/powerStrikeDispatchCast";
+import { greaterMusverenId, openSandboxTab, sandboxCastNoteTimeout, sandboxWorldReadyTimeout, withContext } from "./support/sandboxCastPicker";
 
 const evidenceDirectory = resolve("artifacts/skill-evidence");
 const verifiedShotTimeSeconds = 1.08;
@@ -27,6 +30,24 @@ async function casterOrientationRadians(page: Page): Promise<number> {
 }
 
 const casterLocationAtInitSpawnKey = "casterLocationAtInitSpawn";
+const sandboxPickerPreloadTriggerGap = "skill-effect-preload-trigger-sandbox-picker:no-skill-list-event";
+
+async function effectsPreloadState(page: Page) {
+  return page.evaluate(() => {
+    const effects = window.__nativeSlice!.snapshot().skillCast?.effects;
+    if (effects === undefined || !("lastCast" in effects)) return null;
+    return { casts: effects.casts, preparedActorPlaybacks: effects.preparedActorPlaybacks, bundlePreloadFailures: effects.bundlePreloadFailures,
+      playbackPreparationFailures: effects.playbackPreparationFailures, preloadTriggerGaps: effects.preloadTriggerGaps };
+  });
+}
+
+async function playbackLoadsOfLatestCast(page: Page) {
+  return page.evaluate(() => {
+    const effects = window.__nativeSlice!.snapshot().skillCast?.effects;
+    const actors = effects && "lastCast" in effects ? effects.lastCast?.actors ?? [] : [];
+    return actors.map(actor => [actor.actorObject, actor.playbackLoad]);
+  });
+}
 
 async function recordCasterLocationOnInitSpawnFrame(page: Page, initActor: string): Promise<void> {
   await page.evaluate(({ initActor, key }) => {
@@ -142,4 +163,23 @@ test.describe("Power Strike dispatch effects in the sandbox from the shared nati
       });
     });
   }
+
+  test("prepares s_u002_a and p_u004_a when the sandbox cast picker selects Power Strike before any cast, and the cast spawns both from them at 1440 x 900",
+    async ({ browser }) => {
+      test.setTimeout(sandboxWorldReadyTimeout + sandboxCastNoteTimeout * 3);
+      await withContext(browser, { viewport: desktopViewport }, async page => {
+        const pageErrors = await openSandboxTab(page);
+        await equipServedHandnessOneWeapon(page);
+        await page.getByTestId("sandbox-cast-search-input").fill("Power Strike");
+        await comboboxRowByIdentifier(page, "sandbox-cast-search", "skill:3:1").click();
+        await expect.poll(() => effectsPreloadState(page), { timeout: sandboxCastNoteTimeout }).toEqual({ casts: 0,
+          preparedActorPlaybacks: [shotActorObject, initActorObject].sort(), bundlePreloadFailures: [], playbackPreparationFailures: [],
+          preloadTriggerGaps: [sandboxPickerPreloadTriggerGap] });
+        await page.screenshot({ path: resolve(evidenceDirectory, "sandbox-cast-3-1-preloaded-1440x900.png") });
+        await castPowerStrikeAtGreaterMusveren(page);
+        await expect.poll(() => playbackLoadsOfLatestCast(page), { timeout: sandboxCastNoteTimeout })
+          .toEqual([[initActorObject, "prepared"], [shotActorObject, "prepared"]]);
+        expect(pageErrors).toEqual([]);
+      });
+    });
 });

@@ -16,19 +16,21 @@ export interface SkillEffectPlaybackPreparationFailure {
 export interface PreparedSkillEffectPlaybacks {
   prepare(bundle: EffectBundle, actorObjects: readonly string[]): void;
   take(bundle: EffectBundle, actorObject: string, signal: AbortSignal): SkillEffectPlaybackLoad;
+  releaseBundlePlaybacks(manifestSha256: string): void;
   preparedActorObjects(): readonly string[];
   preparationFailures(): readonly SkillEffectPlaybackPreparationFailure[];
   dispose(): void;
 }
 
 interface PreparingPlayback {
+  readonly manifestSha256: string;
   readonly actorObject: string;
   readonly controller: AbortController;
   readonly ready: Promise<EmitterActorPlayback>;
   playback: EmitterActorPlayback | null;
 }
 
-function preparedPlaybackKey(bundle: EffectBundle, actorObject: string): string {
+function preparedPlaybackKey(bundle: Pick<EffectBundle, "manifestSha256">, actorObject: string): string {
   return `${bundle.manifestSha256}:${actorObject}`;
 }
 
@@ -44,6 +46,12 @@ async function loadCompiledPlayback(load: SkillEffectPlaybackLoader, bundle: Eff
   return playback;
 }
 
+function discardPreparingPlayback(entry: PreparingPlayback): void {
+  entry.controller.abort();
+  if (entry.playback !== null) entry.playback.dispose();
+  else entry.ready.then(playback => playback.dispose(), () => undefined);
+}
+
 function forwardAbort(from: AbortSignal, to: AbortController): void {
   if (from.aborted) { to.abort(from.reason); return; }
   from.addEventListener("abort", () => to.abort(from.reason), { once: true });
@@ -54,7 +62,7 @@ export function createPreparedSkillEffectPlaybacks(load: SkillEffectPlaybackLoad
   let disposed = false;
   const startPreparing = (bundle: EffectBundle, actorObject: string) => {
     const key = preparedPlaybackKey(bundle, actorObject), controller = new AbortController();
-    const entry: PreparingPlayback = { actorObject, controller, playback: null, ready: loadCompiledPlayback(load, bundle, actorObject, controller.signal) };
+    const entry: PreparingPlayback = { manifestSha256: bundle.manifestSha256, actorObject, controller, playback: null, ready: loadCompiledPlayback(load, bundle, actorObject, controller.signal) };
     entry.ready.then(playback => { entry.playback = playback; failures.delete(key); }, (failure: unknown) => {
       if (preparing.get(key) !== entry) return;
       preparing.delete(key);
@@ -77,16 +85,20 @@ export function createPreparedSkillEffectPlaybacks(load: SkillEffectPlaybackLoad
       forwardAbort(signal, entry.controller);
       return { status: "cold", playback: entry.ready };
     },
+    releaseBundlePlaybacks(manifestSha256) {
+      for (const [key, entry] of [...preparing]) {
+        if (entry.manifestSha256 !== manifestSha256) continue;
+        preparing.delete(key);
+        discardPreparingPlayback(entry);
+      }
+      for (const [key, failure] of [...failures]) if (key === preparedPlaybackKey({ manifestSha256 }, failure.actorObject)) failures.delete(key);
+    },
     preparedActorObjects: () => [...preparing.values()].flatMap(entry => entry.playback === null ? [] : [entry.actorObject]).sort(),
     preparationFailures: () => [...failures.values()],
     dispose() {
       if (disposed) return;
       disposed = true;
-      for (const entry of preparing.values()) {
-        entry.controller.abort();
-        if (entry.playback !== null) entry.playback.dispose();
-        else entry.ready.then(playback => playback.dispose(), () => undefined);
-      }
+      for (const entry of preparing.values()) discardPreparingPlayback(entry);
       preparing.clear();
       failures.clear();
     },
