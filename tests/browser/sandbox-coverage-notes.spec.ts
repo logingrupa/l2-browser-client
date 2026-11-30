@@ -3,6 +3,7 @@ import { existsSync, mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { desktopViewport, expectNoHorizontalScrollOnPortraitPhone, landscapePhone } from "./browserViewports";
 import { pickComboboxRow } from "./support/devSheetComboboxDriver";
+import { newestSpawnedNpcEntityId } from "./support/newestSpawnedNpcEntityId";
 import { absentWindowName, absentWindowOpenNoteText, servedWindowIds } from "./support/servedWindowCatalog";
 
 const laneName = "actors";
@@ -98,10 +99,11 @@ test("every by-ID action notes its key as converted, gap or not in catalog with 
   await openSandboxSheet(page);
 
   await spawnLaneNpcs(page, store);
-  await expect(page.locator('.entity-label[data-entity-id="npc-20002-2"] .entity-diagnostic')).toHaveText(`npc:20002 gap: ${rabbitRow!.reason}`);
+  const rabbitEntityId = await newestSpawnedNpcEntityId(page, 20002), missingEntityId = await newestSpawnedNpcEntityId(page, missingNpcId);
+  await expect(page.locator(`.entity-label[data-entity-id="${rabbitEntityId}"] .entity-diagnostic`)).toHaveText(`npc:20002 gap: ${rabbitRow!.reason}`);
   const entities = await page.evaluate(() => window.__nativeSlice!.snapshot().entities);
-  expect(entities.find(entity => entity.id === "npc-20002-2")).toMatchObject({ hasNativeModel: false, meshCount: 0, modelId: null });
-  expect(entities.find(entity => entity.id === `npc-${missingNpcId}-3`)).toMatchObject({ hasNativeModel: false, meshCount: 0, modelId: null });
+  expect(entities.find(entity => entity.id === rabbitEntityId)).toMatchObject({ hasNativeModel: false, meshCount: 0, modelId: null });
+  expect(entities.find(entity => entity.id === missingEntityId)).toMatchObject({ hasNativeModel: false, meshCount: 0, modelId: null });
 
   await equipCastAndOpenWindow(page, store);
   mkdirSync(screenshotDirectory, { recursive: true });

@@ -19,6 +19,7 @@ export const CONDITIONAL_FIGHTER_TARGET = "conditional: native route C with the 
 export const APP_RAND_RANGE = 32768;
 const UNITS_PER_METRE = 100;
 const EVIDENCE = "native-sound-answers-20261107 REPORT.md Q4";
+export const combatAudioTargetUnboundGap = "combat-audio-target-unbound";
 
 export function nativePercentChance(threshold: number): number {
   if (!Number.isFinite(threshold) || threshold < 0) return 0;
@@ -44,7 +45,7 @@ export function nativeCombatGain(volume: number, radiusUnits: number, distanceUn
 
 export type NativeCombatTargetRule = "selected" | "selected-or-nearest";
 export type NativeCombatWeaponChoice = "fist" | `weapon:${number}`;
-export type NativeCombatTestScenario = "player-hit" | "musveren-hit" | "power-strike";
+export type NativeCombatTestScenario = "player-hit" | "monster-hit" | "power-strike";
 type EventType = AttackNotifyType | "fraction-fallback";
 type Mixer = Pick<WorldAudioMixer, "register" | "startVoice" | "stopOwner"> & Partial<Pick<WorldAudioMixer, "contextTime">>;
 
@@ -108,6 +109,7 @@ export interface NativeCombatInspection {
   actors: { entityId: string; catalogId: string; selection: string | null; attackClips: number }[];
   rules: { attackVoiceChance: number; npcDamageChance: number | null; playerDamageChance: number; config: "staged" | "missing" };
   played: number; dropped: number; lastHit: NativeCombatDispatch | null; lastAttack: NativeCombatDispatch | null; recent: NativeCombatDispatch[];
+  testGap: typeof combatAudioTargetUnboundGap | null;
   diagnostics: string[]; disposed: boolean;
 }
 export interface NativeCombatAudio {
@@ -165,6 +167,8 @@ export function createNativeCombatAudio(bundle: NativeCombatAudioBundle | null, 
   for (const row of bound) if (row.selection?.table === "npcgrp" && npcNumbers(row.selection).radius === null) {
     diagnostics.push(`${row.actor.entityId}: npcgrp soundRadius/soundVolume/soundRandom (native meaning) are not staged.`);
   }
+  const boundPlayer = () => bound.find(row => { const entity = world.entity(row.actor.entityId); return entity !== null && playerKind(entity); });
+  const boundMonster = () => bound.find(row => world.entity(row.actor.entityId)?.kind === "monster");
   const trackers = new Map<string, Tracker>();
   let enabled = options.enabled ?? true, reach = options.reachMetres ?? DEFAULT_REACH_METRES;
   let targetRule: NativeCombatTargetRule = options.targetRule ?? "selected-or-nearest";
@@ -411,9 +415,8 @@ export function createNativeCombatAudio(bundle: NativeCombatAudioBundle | null, 
     test(scenario, flags = OFFLINE_ATTACK_FLAGS) {
       if (disposed) return null;
       nativeAttackShotRoute(flags);
-      const player = bound.find(row => { const entity = world.entity(row.actor.entityId); return entity && playerKind(entity); });
-      const monster = bound.find(row => world.entity(row.actor.entityId)?.kind === "monster");
-      const [attacker, target] = scenario === "musveren-hit" ? [monster, player] : [player, monster];
+      const player = boundPlayer(), monster = boundMonster();
+      const [attacker, target] = scenario === "monster-hit" ? [monster, player] : [player, monster];
       const attackerEntity = attacker && world.entity(attacker.actor.entityId), targetEntity = target && world.entity(target.actor.entityId);
       if (!attacker || !target || !attackerEntity || !targetEntity) return null;
       const dispatch = dispatchFor(attackerEntity, null, { type: "test", notify: `test:${scenario}`, time: 0 }, "test", 0);
@@ -436,7 +439,8 @@ export function createNativeCombatAudio(bundle: NativeCombatAudioBundle | null, 
         rules: { attackVoiceChance: nativePercentChance(50), npcDamageChance: npcRandom === null ? null : nativePercentChance(npcRandom),
           playerDamageChance: nativePercentChance(configValue("CharSound.Random")), config: config ? "staged" : "missing" },
         played, dropped, lastHit: lastHit ? structuredClone(lastHit) : null, lastAttack: lastAttack ? structuredClone(lastAttack) : null,
-        recent: recent.map(row => structuredClone(row)), diagnostics: [...diagnostics], disposed };
+        recent: recent.map(row => structuredClone(row)), testGap: boundPlayer() && boundMonster() ? null : combatAudioTargetUnboundGap,
+        diagnostics: [...diagnostics], disposed };
     },
     describe: () => describeNativeCombatAudio(api, bundle),
     dispose() {
@@ -505,8 +509,8 @@ export function describeNativeCombatAudio(audio: Pick<NativeCombatAudio, "inspec
       status: "presentation", detail: `${OFFLINE_OUTCOME} — presentation choice; the flags branches themselves are native.` },
     { name: "combat.defenseSound", label: "Route C · defense", value: last("defense"),
       values: `${sets(npcs, "defense")} | ${sets(armor, "defense")} (chest armor) | ${sets(fighters, "defense")}`,
-      source: `GetDefenseItemSound 0x1061f0a0 at the target, appRand()%n. Greater Musveren: ${npcText || "not staged"} (npcgrp floats by native offset; decoded labels sound_vol/sound_radius are swapped).`,
-      status: "native", detail: `Native route (${EVIDENCE}); the fighter as Musveren's target is ${CONDITIONAL_FIGHTER_TARGET}.` },
+      source: `GetDefenseItemSound 0x1061f0a0 at the target, appRand()%n. Bound NPC: ${npcText || "not staged"} (npcgrp floats by native offset; decoded labels sound_vol/sound_radius are swapped).`,
+      status: "native", detail: `Native route (${EVIDENCE}); the fighter as an NPC's target is ${CONDITIONAL_FIGHTER_TARGET}.` },
     { name: "combat.damageSound", label: "Route C · damage", value: last("damage"),
       get values() { return `${sets(npcs, "damage")} p ${percent(state().rules.npcDamageChance)} | ${sets(fighters, "damage")} p ${percent(state().rules.playerDamageChance)}`; },
       source: "GetDamageSound 0x1061f9a0 after any non-miss: NPC appRand()%100 <= npc random (70); player appRand()%100 <= [CharSound] Random (50).",
@@ -523,7 +527,7 @@ export function describeNativeCombatAudio(audio: Pick<NativeCombatAudio, "inspec
       source: "Native PlaySound gain clamp(volume/255 x SoundVolume 0.2) x 50R linear x OpenAL inverse-clamped, rolloff 0.5 (nativePlaySoundGain, pc1 Q7). The listener (fighter + 1.5 m) is a presentation choice.",
       status: "presentation", detail: PRESENTATION_STATUS },
     { name: "combat.targetRule", label: "Target rule", value: () => state().targetRule === "selected" ? "selected only" : "selected, else nearest", values: "selected, else nearest | selected only",
-      source: "Selected entity, else the nearest living hostile in reach; Greater Musveren targets the nearest player. Native targets come from the server.",
+      source: "Selected entity, else the nearest living hostile in reach; a bound NPC targets the nearest player. Native targets come from the server.",
       status: "presentation", detail: PRESENTATION_STATUS },
     { name: "combat.reachMetres", label: "Reach (m, edge to edge)", value: () => state().reachMetres.toFixed(1), values: "0.2–5",
       source: `Default ${DEFAULT_REACH_METRES} m beyond the native collision radii (100 units/m). Not applied to Power Strike at target, which shows its impact at any distance.`,

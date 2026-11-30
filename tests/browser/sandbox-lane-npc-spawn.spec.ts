@@ -2,12 +2,12 @@ import { expect, test, type Page } from "@playwright/test";
 import { existsSync, mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { desktopViewport } from "./browserViewports";
+import { newestSpawnedNpcEntityId } from "./support/newestSpawnedNpcEntityId";
 
 const laneName = "actors";
 const laneCatalogPath = resolve("artifacts/lane-store", laneName, "l2/catalog.json");
 const evidenceDirectory = resolve("artifacts/npc-evidence");
 const gremlinNpcId = 20001;
-const gremlinEntityId = `npc-${gremlinNpcId}-1`;
 const worldReadyTimeout = 240_000;
 const modelLoadTimeout = 90_000;
 
@@ -32,6 +32,7 @@ test("the sandbox spawns the converted lane NPC npc:20001 by id with its convert
   await page.getByTestId("sandbox-spawn-npc-submit").click();
   await expect(page.getByTestId("sandbox-spawn-note")).toHaveText(`npc:${gremlinNpcId} converted`);
   await expect(page.getByTestId("sandbox-spawn-note")).toHaveAttribute("data-tone", "info");
+  const gremlinEntityId = await newestSpawnedNpcEntityId(page, gremlinNpcId);
   await expect.poll(async () => (await entities(page)).find(entity => entity.id === gremlinEntityId)?.modelId ?? null, { timeout: modelLoadTimeout })
     .not.toBeNull();
   const gremlin = (await entities(page)).find(entity => entity.id === gremlinEntityId);

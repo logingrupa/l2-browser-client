@@ -30,7 +30,7 @@ export function attachNativeSliceDebugSection(section: DevSection, options: Nati
     ]);
   readout(frame, "Entities", () => String(registry().count), "native-debug-entities",
     "Entities presented by the registry: the local player and every sandbox spawn that was not despawned.", () => [
-      { name: "debug.entities", value: () => String(registry().count), values: "0-2 in this slice", source: "EntityRegistry.count", status: "presentation" },
+      { name: "debug.entities", value: () => String(registry().count), values: "1 or more: the local player plus sandbox spawns", source: "EntityRegistry.count", status: "presentation" },
     ]);
   readout(frame, "Fighter (m)", () => {
     const current = position();

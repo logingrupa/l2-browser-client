@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import { formatRigaTimestamp } from "../../scripts/check-machine-schedule.mjs";
 import { desktopViewport, landscapePhone } from "./browserViewports";
 import { servedLaneCatalogSha256, writeLoadCheckRecord } from "./support/loadCheckRecordFile";
+import { newestSpawnedNpcEntityId } from "./support/newestSpawnedNpcEntityId";
 import type { NativeNpcHarnessEntry } from "./harness/nativeNpcHarness";
 
 const laneName = "actors";
@@ -13,7 +14,6 @@ const gremlinKey = "npc:20001";
 const rabbitKey = "npc:20002";
 const modelCatalogIdPattern = /^npc-model:[a-f0-9]{64}$/;
 const harnessLoadTimeout = 90_000;
-const sandboxGremlinEntityId = "npc-20001-1";
 const gremlinLibraryMaterialRoot = "lineagemonsterstex.gremlin.gremlin_t00";
 const worldReadyTimeout = 240_000;
 const portraitPhone = { viewport: { width: 430, height: 932 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 };
@@ -103,7 +103,7 @@ const sandboxEntities = (page: Page) => page.evaluate(() => {
   return window.__nativeSlice.snapshot().entities;
 });
 
-async function playFirstGremlinClipFromPicker(page: Page): Promise<string> {
+async function playFirstGremlinClipFromPicker(page: Page): Promise<{ readonly clipName: string; readonly gremlinEntityId: string }> {
   await page.goto("/");
   await expect(page.locator('body[data-world-state="ready"]')).toHaveCount(1, { timeout: worldReadyTimeout });
   await page.getByTestId("dev-sheet-toggle").click();
@@ -111,6 +111,7 @@ async function playFirstGremlinClipFromPicker(page: Page): Promise<string> {
   await page.getByTestId("sandbox-spawn-npc-npcId").fill("20001");
   await page.getByTestId("sandbox-spawn-npc-submit").click();
   await expect(page.getByTestId("sandbox-spawn-note")).toHaveText(`${gremlinKey} converted`);
+  const sandboxGremlinEntityId = await newestSpawnedNpcEntityId(page, 20001);
   await expect.poll(async () => (await sandboxEntities(page)).find(entity => entity.id === sandboxGremlinEntityId)?.modelId ?? null,
     { timeout: harnessLoadTimeout }).not.toBeNull();
   await page.evaluate(() => window.__nativeSlice!.dispatch({ type: "set-paused", isPaused: true }));
@@ -124,7 +125,7 @@ async function playFirstGremlinClipFromPicker(page: Page): Promise<string> {
     const gremlin = (await sandboxEntities(page)).find(entity => entity.id === sandboxGremlinEntityId);
     return { activeClip: gremlin?.playback?.activeClip ?? null, clipDiagnostic: gremlin?.clipDiagnostic ?? null };
   }).toEqual({ activeClip: clipName, clipDiagnostic: null });
-  return clipName;
+  return { clipName, gremlinEntityId: sandboxGremlinEntityId };
 }
 
 function collectPageErrors(page: Page): string[] {
@@ -139,8 +140,8 @@ test.describe("clip picker on the native route at 1440 x 900", () => {
   test("plays the first listed npc:20001 clip from the Clips picker and reads it back as previewing", async ({ page }) => {
     test.setTimeout(worldReadyTimeout + harnessLoadTimeout * 2);
     const pageErrors = collectPageErrors(page);
-    const clipName = await playFirstGremlinClipFromPicker(page);
-    const gremlinParts = (await sandboxEntities(page)).find(entity => entity.id === sandboxGremlinEntityId)?.parts ?? [];
+    const { clipName, gremlinEntityId } = await playFirstGremlinClipFromPicker(page);
+    const gremlinParts = (await sandboxEntities(page)).find(entity => entity.id === gremlinEntityId)?.parts ?? [];
     expect(gremlinParts.length).toBeGreaterThan(0);
     expect(new Set(gremlinParts.map(part => part.material))).toEqual(new Set([`UE2 material: ${gremlinLibraryMaterialRoot}`]));
     await page.mouse.move(0, 0);

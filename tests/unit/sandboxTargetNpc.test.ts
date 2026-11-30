@@ -7,7 +7,8 @@ import type { WorldEvent } from "../../src/world/worldTypes";
 import { servedCharacterZeroPresentation } from "../support/localPlayerPresentationFixture";
 
 const origin = { x: 2, y: 3, z: 4 };
-const greaterMusverenRecord = { npcId: 21622, profileId: "npc:21622", modelCatalogId: `npc-model:${"b".repeat(64)}`, join: "model-catalog-id" } as const;
+const servedFieldStalkerModelCatalogId = "npc-model:b06bb592104f0267b3e496b8659c8ac2e04ca77f3f1ec0f4d17a2a07f4c38966";
+const greaterMusverenRecord = { npcId: 21622, profileId: "npc:21622", modelCatalogId: servedFieldStalkerModelCatalogId, join: "model-catalog-id" } as const;
 
 function catalogIndexAnswering(lookupOfKey: (key: string) => NativeCatalogLookup): NativeCatalogIndex & { readonly lookedUp: string[] } {
   const lookedUp: string[] = [];

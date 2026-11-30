@@ -6,10 +6,11 @@ import { nativeWindowBoundMaximumAttribute, nativeWindowBoundValueAttribute } fr
 import { desktopViewport, expectNoHorizontalScrollOnPortraitPhone, landscapePhone } from "./browserViewports";
 import { nativeSandboxStaged, nativeSandboxStagingRequirement } from "./nativeSandboxRoute";
 import { pickComboboxRow } from "./support/devSheetComboboxDriver";
+import { newestSpawnedNpcEntityId } from "./support/newestSpawnedNpcEntityId";
 
 const evidenceDirectory = resolve("artifacts/combat-evidence");
-const gremlinKey = "npc:20001";
-const gremlinEntityId = "npc-20001-1";
+const gremlinNpcId = 20001;
+const gremlinKey = `npc:${gremlinNpcId}`;
 const targetWindowId = "TargetStatusWnd";
 const targetHealthControlName = "barHP";
 const suppliedTargetHealth = 37;
@@ -40,20 +41,22 @@ async function openSandboxTab(page: Page): Promise<void> {
   await page.getByTestId("dev-tab-sandbox").click();
 }
 
-async function spawnGremlinAndOpenTargetWindow(page: Page): Promise<void> {
+async function spawnGremlinAndOpenTargetWindow(page: Page): Promise<string> {
   await page.goto("/");
   await expect(page.locator('body[data-world-state="ready"]')).toHaveCount(1, { timeout: worldReadyTimeout });
   await openSandboxTab(page);
-  await page.getByTestId("sandbox-spawn-npc-npcId").fill("20001");
+  await page.getByTestId("sandbox-spawn-npc-npcId").fill(String(gremlinNpcId));
   await page.getByTestId("sandbox-spawn-npc-submit").click();
   await expect(page.getByTestId("sandbox-spawn-note")).toHaveText(`${gremlinKey} converted`);
+  const gremlinEntityId = await newestSpawnedNpcEntityId(page, gremlinNpcId);
   await expect.poll(async () => (await presentedEntity(page, gremlinEntityId))?.modelId ?? null, { timeout: modelLoadTimeout }).not.toBeNull();
   await pickComboboxRow(page, "sandbox-window-keys", targetWindowId, `window:${targetWindowId}`);
   await expect(page.getByTestId("sandbox-window-note")).toHaveText(new RegExp(`^window:${targetWindowId} opened`));
   await page.getByTestId("dev-sheet-toggle").click();
+  return gremlinEntityId;
 }
 
-async function pressGremlinMesh(page: Page, pressMesh: MeshPress): Promise<void> {
+async function pressGremlinMesh(page: Page, gremlinEntityId: string, pressMesh: MeshPress): Promise<void> {
   const canvasBox = await page.locator("#canvas").boundingBox();
   if (canvasBox === null) throw new Error("The world canvas has no layout box.");
   await expect.poll(() => page.evaluate(entityId => window.__nativeSlice!.entityBodyScreenPoint!(entityId), gremlinEntityId)).not.toBeNull();
@@ -64,8 +67,8 @@ async function pressGremlinMesh(page: Page, pressMesh: MeshPress): Promise<void>
 
 async function runCombatLoop(page: Page, pressMesh: MeshPress, screenshotName: string): Promise<void> {
   const pageErrors = collectPageErrors(page);
-  await spawnGremlinAndOpenTargetWindow(page);
-  await pressGremlinMesh(page, pressMesh);
+  const gremlinEntityId = await spawnGremlinAndOpenTargetWindow(page);
+  await pressGremlinMesh(page, gremlinEntityId, pressMesh);
   await openSandboxTab(page);
   await expect(page.getByTestId("sandbox-attack-flags")).toHaveValue("0");
   await page.getByTestId("sandbox-attack-submit").click();
