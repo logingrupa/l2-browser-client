@@ -152,29 +152,27 @@ export function scheduleSkillCast(input: SkillCastSlicesInput, hitTimeSeconds: n
   const scan = scanSlicesFromLast(slices, flexibleSlice);
   if (typeof scan === "string") return scheduleGap(scan);
   const { durations } = scan;
-  const hitWindowSeconds = Math.fround(hitTimeSeconds) - (hitOffsetSeconds ?? 0), dividesByMagicSpeed = magicType !== fixedRateMagicType;
-  const baseRateDivisor = dividesByMagicSpeed ? assumedBaseRate : 1;
-  let magicSpeed = assumedBaseRate, tweenSeconds = Math.fround(skillClipTweenSeconds / baseRateDivisor);
+  const hitWindowSeconds = Math.fround(hitTimeSeconds) - (hitOffsetSeconds ?? 0);
+  let magicSpeed = assumedBaseRate;
   if (flexibleSlice === null) {
     if (!(hitWindowSeconds > skillClipTweenSeconds)) return scheduleGap(`skill-anim-hit-time-within-tween:${hitTimeSeconds}`);
     magicSpeed = Math.fround(scan.shotWindowSeconds / (hitWindowSeconds - skillClipTweenSeconds));
-    tweenSeconds = skillClipTweenSeconds;
   } else {
-    const flexibleSeconds = Math.fround(hitWindowSeconds - (scan.shotWindowSeconds + skillClipTweenSeconds) / baseRateDivisor);
+    const flexibleSeconds = Math.fround(hitWindowSeconds - (scan.shotWindowSeconds + skillClipTweenSeconds));
     if (flexibleSeconds < 0) return scheduleGap(`skill-cast-negative-residual-acceleration-unverifiable:${flexibleSeconds}`);
     durations[flexibleSlice] = flexibleSeconds;
   }
+  const tweenSeconds = skillClipTweenSeconds, aniDuesSeconds: number[] = [];
   let cursorSeconds = tweenSeconds, shotTimeSeconds = 0;
-  const aniDuesSeconds: number[] = [], sliceDivisor = dividesByMagicSpeed ? magicSpeed : 1;
   durations.forEach((durationSeconds, index) => {
-    if (index === scan.shot.slice) shotTimeSeconds = Math.fround(cursorSeconds + scan.shot.offsetSeconds / sliceDivisor);
-    cursorSeconds = Math.fround(cursorSeconds + (index === flexibleSlice ? durationSeconds : durationSeconds / sliceDivisor));
+    if (index === scan.shot.slice) shotTimeSeconds = Math.fround(cursorSeconds + scan.shot.offsetSeconds / magicSpeed);
+    cursorSeconds = Math.fround(cursorSeconds + (index === flexibleSlice ? durationSeconds : durationSeconds / magicSpeed));
     if (index === 0 && shortensFirstDue(hitOffsetSeconds)) {
       cursorSeconds = Math.fround(cursorSeconds - cursorSeconds / hitWindowSeconds * firstDueShorteningSeconds);
     }
     aniDuesSeconds.push(cursorSeconds);
   });
-  const playRate = dividesByMagicSpeed ? magicSpeed : fixedPlayRate;
+  const playRate = magicType === fixedRateMagicType ? fixedPlayRate : magicSpeed;
   return { status: "scheduled", schedule: { channel: 0, hitTimeSeconds, hitOffsetSeconds, tweenSeconds, magicSpeed, playRate, flexibleSlice,
     shotSlice: scan.shot.slice, lastShotName: scan.shot.lastShotName, shotTimeSeconds, aniDuesSeconds,
     slices: slices.map((slice, index) => ({ key: slice.key, clip: slice.status === "bound" ? slice.clip.name : null,

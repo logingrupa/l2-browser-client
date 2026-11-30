@@ -50,6 +50,8 @@ describe("skill dispatch placements", () => {
     expect(enrollmentOf(withInitWords({ word13: 0, word14: 0 }))).toEqual([null, false]);
     expect(() => skillDispatchActorPlacements(withInitWords("0,1"))).toThrow("effectActorEnrollmentWords is malformed");
     expect(() => skillDispatchActorPlacements(withInitWords({ word13: 0 }))).toThrow("word14 is malformed");
+    expect(() => skillDispatchActorPlacements(withInitWords({ word13: 1 }))).toThrow("word14 is malformed");
+    expect(() => skillDispatchActorPlacements(withInitWords({ word13: 1, word14: "x" }))).toThrow("word14 is malformed");
   });
 
   it("keeps an actor unplaced with a named reason when its stage block is absent or names a rule the runtime does not implement", () => {

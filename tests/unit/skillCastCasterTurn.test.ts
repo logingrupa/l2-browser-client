@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { skillCastTurnAimOf } from "../../src/animation/skillCastCasterTurn";
-import { headingTowards, skillCastYawRate } from "../../src/scene/world/movement/core/pawnRotation";
+import { skillCastYawRate } from "../../src/scene/world/movement/core/pawnRotation";
+import { headingTowards } from "../../src/scene/world/movement/pawnHeadingTowards";
 import { createMovementPresenter } from "../../src/scene/world/movement/movementPresenter";
 import { sourceHeadingToWorldYaw, sourcePositionToWorld, type SourcePosition } from "../../src/world/sourceFrame";
 import type { WorldEntity, WorldEvent } from "../../src/world/worldTypes";
@@ -52,6 +53,24 @@ describe("skill cast caster turn", () => {
       speeds: { walk: 80, run: 115 }, collision });
     advanceFrames(1);
     expect(headings.at(-1)).toBe(16383 - localYawStepAtSixtyHertz);
+  });
+
+  it("turns a caster that moves during an active cast at the cast yaw rate the pawn holds until the cast end", () => {
+    const { presenter, headings, advanceFrames } = casterFacingPlusXWithTarget();
+    presenter.startSkillCastTurn(casterId, targetId);
+    presenter.applyEvent({ type: "move", entityId: casterId, origin: casterFeet, destination: { x: 0, y: 400, z: 3 }, moveType: 0,
+      speeds: { walk: 80, run: 115 }, collision });
+    advanceFrames(1);
+    expect(headings).toEqual([Math.round(skillCastYawRate * sixtyHertzFrameSeconds)]);
+  });
+
+  it("drops the cast turn of a despawned caster, so a respawned caster does not keep turning", () => {
+    const { presenter, headings, advanceFrames } = casterFacingPlusXWithTarget();
+    presenter.startSkillCastTurn(casterId, targetId);
+    presenter.applyEvent({ type: "despawn", entityId: casterId });
+    presenter.applyEvent(spawnEvent(casterId, "local-player", casterFeet));
+    advanceFrames(3);
+    expect(headings).toEqual([0, 0, 0]);
   });
 
   it("does not turn a caster without a target or toward a target that holds no pawn", () => {

@@ -7,7 +7,7 @@ import type { MovementNativeRules } from "./core/movementRules";
 import { singleLineCheck } from "./core/lineCheck";
 import { pawnExtent, ZERO_VELOCITY, type PawnBody, type PawnPhysicsContext, type PawnPhysicsMode } from "./core/pawnBody";
 import { advancePawnSimulation, type PawnSimulation, type PawnSkillCastTurn, type PawnTraits } from "./core/pawnPhysics";
-import { headingTowards } from "./core/pawnRotation";
+import { headingTowards } from "./pawnHeadingTowards";
 import { placeSpawnedPawn } from "./core/pawnSpawnPlacement";
 import type { PawnSpeeds } from "./core/pawnVelocity";
 import { advancePositionReports, INITIAL_POSITION_REPORT_STATE, type PositionReportState } from "./core/positionReports";

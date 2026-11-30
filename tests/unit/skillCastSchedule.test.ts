@@ -13,7 +13,7 @@ import {
 import {
   servedAttackShot167Record, servedPowerStrikeHitTimeMilliseconds, servedPowerStrikeMagicType, servedSpecialAttackClip,
 } from "./support/servedSpecialAttackClipFixture";
-import { servedSpellForceRow } from "./support/servedSkillgrpFixture";
+import { servedSkillgrpRowOf } from "./support/servedSkillgrpFixture";
 import {
   pc5SpellForceAniDuesSeconds, pc5SpellForceFlexBudgetSeconds, pc5SpellForceFlexibleSlice, pc5SpellForceShotTimeSeconds, pc5SpellForceSlices,
 } from "./support/spellForceScheduleFixture";
@@ -78,13 +78,13 @@ describe("skill cast schedule of one slice", () => {
       "skill-anim-last-slice-override-key-unverified:+0x69c", "skill-anim-last-slice-override-table-unstaged:0x10478380"]);
   });
 
-  it("plays a MagicType 13 slice at PlayAnim rate 1.0 and adds its clip seconds to ShotTime and AniDues without the MagicSpeed divide", () => {
-    const fixedRate = scheduledSkillCastOrThrow(powerStrikeSlices(), servedHitTimeSeconds, fixedRateMagicType), clip = servedSpecialAttackClip();
-    const shotOffsetSeconds = Math.fround(Math.fround(servedAttackShot167Record.normalizedTime) * Math.fround(clip.durationSeconds));
+  it("plays a MagicType 13 slice without a flexible slice at PlayAnim rate 1.0 and keeps ShotTime and AniDues on the MagicSpeed divisor of the untraced flexIndex<0 path", () => {
+    const powerStrike = scheduledPowerStrike(), fixedRate = scheduledSkillCastOrThrow(powerStrikeSlices(), servedHitTimeSeconds, fixedRateMagicType);
+    expect(fixedRate.magicSpeed).toBe(powerStrike.magicSpeed);
     expect(fixedRate.playRate).toBe(1);
-    expect(fixedRate.shotTimeSeconds).toBe(Math.fround(skillClipTweenSeconds + shotOffsetSeconds));
-    expect(fixedRate.aniDuesSeconds).toEqual([Math.fround(skillClipTweenSeconds + Math.fround(clip.durationSeconds))]);
-    expect(fixedRate.shotTimeSeconds).not.toBe(scheduledPowerStrike().shotTimeSeconds);
+    expect(fixedRate.shotTimeSeconds).toBe(powerStrike.shotTimeSeconds);
+    expect(fixedRate.aniDuesSeconds).toEqual(powerStrike.aniDuesSeconds);
+    expect(skillCastScheduleGaps).toContain("skill-cast-magic-type-13-without-flexible-slice-untraced:flexIndex<0");
   });
 
   it("takes LastShotName from the last AttackShot in source order, the first one the reverse notify scan finds", () => {
@@ -165,7 +165,8 @@ describe("skill cast schedule of the f token slices", () => {
 });
 
 describe("skill cast schedule of MagicType 13", () => {
-  it("pins the verified pc5 Spell Force 427:1 replay: ShotTime and AniDues add the clip seconds to the previous due without the divide", () => {
+  it("pins the verified pc5 Spell Force 427:1 replay from the served skillgrp row at the assumed base rate 1, where the type 13 divide skip is not yet observable", () => {
+    const servedSpellForceRow = servedSkillgrpRowOf(427, 1);
     expect(servedSpellForceRow).toMatchObject({ cast_style: fixedRateMagicType, hit_time: 15, animation: "G" });
     const schedule = scheduledSkillCastOrThrow(pc5SpellForceSlices(), servedSpellForceRow.hit_time, servedSpellForceRow.cast_style);
     expect(schedule.shotTimeSeconds).toBe(pc5SpellForceShotTimeSeconds);

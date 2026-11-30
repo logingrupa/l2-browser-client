@@ -120,7 +120,8 @@ function effectActorEnrollmentOf(block: Record<string, unknown>): boolean | null
   const words = block.effectActorEnrollmentWords;
   if (words === undefined) return null;
   requirePlacement(effectObject(words), "effectActorEnrollmentWords");
-  return nonNegativeInteger(words, "word13") === 0 && nonNegativeInteger(words, "word14") !== 0;
+  const word13 = nonNegativeInteger(words, "word13"), word14 = nonNegativeInteger(words, "word14");
+  return word13 === 0 && word14 !== 0;
 }
 
 function initPlacementOf(block: Record<string, unknown>): SkillInitDispatchPlacement | string {

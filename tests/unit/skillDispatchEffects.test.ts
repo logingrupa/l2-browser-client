@@ -162,21 +162,23 @@ describe("skill cast dispatch effects", () => {
     expect(forward.z).toBeCloseTo(1, 6);
   });
 
-  it("enrolls the init actor in the caster EffectActor references by the pc5 words 13 and 14 and names the stages whose words are unpublished", async () => {
+  it("enrolls the init actor in the caster EffectActor references by the pc5 words 13 and 14, names the assumed vfunc+0x2b0 term and the stages whose words are unpublished", async () => {
     const enrolled = presentedPowerStrike();
     await enrolled.presentation.present(powerStrikeCast);
     enrolled.stage(initTransition);
     enrolled.stage(shotTransition);
     await flushLoads();
     expect(enrolled.lastCast().effectActorReferences).toEqual([initActorObject]);
-    expect(enrolled.lastCast().actors.flatMap(actor => actor.gaps).filter(gap => gap.startsWith("skill-effect-effect-actor-enrollment"))).toEqual([
-      "skill-effect-effect-actor-enrollment-words-unpublished:shot"]);
+    const enrollmentGapsOf = (actorObject: string) => enrolled.actorOf(actorObject).gaps.filter(gap => gap.startsWith("skill-effect-effect-actor-enrollment"));
+    expect(enrollmentGapsOf(initActorObject)).toEqual(["skill-effect-effect-actor-enrollment-caster-vfunc-assumed-nonnull:+0x2b0"]);
+    expect(enrollmentGapsOf(shotActorObject)).toEqual(["skill-effect-effect-actor-enrollment-words-unpublished:shot"]);
     const nonZeroWord13 = presentedPowerStrike(withDispatchObservations(observations => {
       observations.init.placement.effectActorEnrollmentWords = { ...pc5InitCallWords, word13: 1 };
     }));
     await nonZeroWord13.presentation.present(powerStrikeCast);
     nonZeroWord13.stage(initTransition);
     expect(nonZeroWord13.lastCast().effectActorReferences).toEqual([]);
+    expect(nonZeroWord13.actorOf(initActorObject).gaps.filter(gap => gap.startsWith("skill-effect-effect-actor-enrollment"))).toEqual([]);
     const unpublished = presentedPowerStrike(servedManifest);
     await unpublished.presentation.present(powerStrikeCast);
     unpublished.stage(initTransition);

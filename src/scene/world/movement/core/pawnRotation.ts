@@ -1,4 +1,3 @@
-import { vectorRotation } from "../../../../environment/model/lightmapRebuild/rotatorVector";
 import type { Vector3 } from "../../../../shared/math/vector3";
 import type { MovementNativeRules } from "./movementRules";
 
@@ -17,10 +16,6 @@ export function normalYawRate(isLocalPlayer: boolean, rules: MovementNativeRules
 
 export function yawStepForTick(tickSeconds: number, isLocalPlayer: boolean, yawRate: number): number {
   return isLocalPlayer ? Math.round(yawRate * tickSeconds) : Math.trunc(yawRate * tickSeconds);
-}
-
-export function headingTowards(from: Vector3, to: Vector3): number {
-  return vectorRotation([Math.fround(to.x - from.x), Math.fround(to.y - from.y), Math.fround(to.z - from.z)]).yaw & headingMask;
 }
 
 export function turnYawTowards(yaw: number, targetHeading: number, maximumStep: number): number {
