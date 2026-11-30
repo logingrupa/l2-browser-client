@@ -12,13 +12,12 @@ import wave
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 from actors.actor_sound_batch import (actor_sound_key_argument, bundle_sort_key, decoded_config_keys,
-                                      run_actor_sound_slice, skipped_character_bundles, write_bundle_catalog_records)
+                                      run_actor_sound_slice, write_bundle_catalog_records)
 from actors.actor_sound_bindings import (ACTOR_SOUND_BUNDLE_ID_PREFIX, NPC_NATIVE_NUMERIC_FIELDS, SKILL_SOUND_ROW_NAMES_NO_SOUND_REASON,
                                          actor_sound_bundle_id, actor_sound_gap_row, actor_sound_gap_rows,
                                          actor_sound_reference_counts, actor_sound_selections, build_actor_sound_recipe, skill_sound_row_actor_row,
                                          unrouted_field_gap_rows)
 from actors.actor_sound_conversion import BundleStoreState, bundle_store_state
-from actors.character_census_identity import CHARACTER_CENSUS_RELATIVE_PATH
 from actors.skill_sound_row_join import SKILL_SOUND_ROW_IDENTICAL_PAIR_REASON_PREFIX
 from native_assets import archive_bytes
 from native_assets_lib import combat_audio_bundle
@@ -304,27 +303,13 @@ class ActorSoundSkillAndCharacterTests(ActorSoundCorpusFixture):
             with self.subTest(reason):
                 validate_gap_row(actor_sound_gap_row('skill-sound-row:0', reason, NPCGRP_IDENTITY, EVIDENCE), reason_patterns)
 
-    def test_characters_are_skipped_with_their_census_reasons_and_an_absent_census_is_named(self):
-        with tempfile.TemporaryDirectory(prefix='character-census-') as temporary:
-            self.assertEqual(skipped_character_bundles(temporary),
-                             {'count': 0, 'skippedReason': 'character-census-absent', 'skippedByReason': {}})
-            census_path = Path(temporary) / CHARACTER_CENSUS_RELATIVE_PATH
-            census_path.parent.mkdir(parents=True)
-            census_path.write_text(json.dumps({'schemaVersion': 1, 'rows': [
-                {'padding': False, 'profile': 'gap', 'gaps': [{'field': 'hair', 'reason': 'hair-layout-undecoded'},
-                                                              {'field': 'profile', 'reason': 'class-template-mapping-undecoded'}]},
-                {'padding': False, 'profile': 'gap', 'gaps': [{'field': 'profile', 'reason': 'class-template-mapping-undecoded'}]},
-                {'padding': False, 'profile': 'pending', 'gaps': []},
-                {'padding': False, 'profile': 'written', 'gaps': []},
-                {'padding': True, 'profile': None, 'gaps': [{'field': 'body_mesh1', 'reason': 'no-mesh-in-row'}]}]}), encoding='utf-8')
-            self.assertEqual(skipped_character_bundles(temporary), {'count': 0, 'skippedReason': None, 'skippedByReason': {
-                'character-profile-pending': 1, 'character-sound-bundle-not-built': 1, 'class-template-mapping-undecoded': 2}})
-
-    def test_a_character_or_per_skill_key_is_refused_as_an_actor_sound_bundle(self):
-        for key in ('character:0', 'skill:4:2'):
+    def test_a_character_and_its_attack_voice_group_keys_are_actor_sound_bundles_and_other_forms_are_refused(self):
+        for key in ('skill-sound-row:3', 'character:0', 'character:13', 'character:13:attack-voice:7'):
+            with self.subTest(key):
+                self.assertEqual(actor_sound_key_argument(key), key)
+        for key in ('skill:4:2', 'character:0:attack-voice', 'character:0:attack-voice:10', 'character:0:defense:1', 'character:-1'):
             with self.subTest(key), self.assertRaises(argparse.ArgumentTypeError):
                 actor_sound_key_argument(key)
-        self.assertEqual(actor_sound_key_argument('skill-sound-row:3'), 'skill-sound-row:3')
 
 
 class FakeSoundBundles:
@@ -350,6 +335,11 @@ class ActorSoundBatchSliceTests(unittest.TestCase):
     def test_bundle_keys_order_npcs_then_skill_sound_rows_by_number(self):
         keys = ['skill-sound-row:2', 'npc:100', 'skill-sound-row:10', 'npc:20001', 'npc:9']
         self.assertEqual(sorted(keys, key=bundle_sort_key), ['npc:9', 'npc:100', 'npc:20001', 'skill-sound-row:2', 'skill-sound-row:10'])
+
+    def test_character_keys_follow_npcs_with_each_character_before_its_attack_voice_groups(self):
+        keys = ['skill-sound-row:0', 'character:10', 'character:2:attack-voice:7', 'character:2', 'npc:5', 'character:2:attack-voice:0']
+        self.assertEqual(sorted(keys, key=bundle_sort_key), ['npc:5', 'character:2', 'character:2:attack-voice:0', 'character:2:attack-voice:7',
+                                                             'character:10', 'skill-sound-row:0'])
 
     def test_a_slice_skips_sealed_bundles_converts_up_to_the_limit_and_runs_the_preflight_before_each(self):
         sealed_keys = ('npc:1', 'npc:3')

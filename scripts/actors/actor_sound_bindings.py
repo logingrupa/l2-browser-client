@@ -24,10 +24,30 @@ NPC_NAMES_NO_SOUND_REASON = 'npc-names-no-sound'
 SKILL_SOUND_TABLE_NAME = 'skillsoundgrp'
 SKILL_SOUND_ROW_NAMES_NO_SOUND_REASON = 'skill-sound-row-names-no-sound'
 ROLE_WORD_BOUNDARY = re.compile(r'(?<=[a-z])(?=[A-Z])')
+CHARACTER_SOUND_KEY_KIND = 'character'
+ATTACK_VOICE_ROLE = 'attackVoice'
+ATTACK_VOICE_KEY_TOKEN = 'attack-voice'
+ATTACK_VOICE_GROUP_FIELD = 'attackVoiceGroup'
 
 
 def actor_sound_bundle_id(bundle_key):
     return ACTOR_SOUND_BUNDLE_ID_PREFIX + bundle_key
+
+
+def character_sound_bundle_key(chargrp_index):
+    return f'{CHARACTER_SOUND_KEY_KIND}:{chargrp_index}'
+
+
+def attack_voice_group_bundle_key(character_bundle_key, group):
+    return f'{character_bundle_key}:{ATTACK_VOICE_KEY_TOKEN}:{group}'
+
+
+def actor_sound_catalog_key(bundle_key):
+    return bundle_key.split(f':{ATTACK_VOICE_KEY_TOKEN}:', 1)[0]
+
+
+def is_attack_voice_group_row(actor_row):
+    return ATTACK_VOICE_GROUP_FIELD in actor_row
 
 
 def actor_sound_selection_id(bundle_key, table):
@@ -59,6 +79,13 @@ def member_selection(bundle_key, actor_row, role, record):
     return selection
 
 
+def attack_voice_group_selection(bundle_key, actor_row, record):
+    selection_id = f'{actor_sound_selection_id(actor_sound_catalog_key(bundle_key), actor_row["table"])}-{ATTACK_VOICE_KEY_TOKEN}-group-{record["member"]}'
+    selection = base_actor_sound_selection(selection_id, actor_row, {ATTACK_VOICE_ROLE: record['fieldName']})
+    selection['label'] = f'{actor_row["label"]} {ATTACK_VOICE_ROLE} group {record["member"]}'
+    return selection
+
+
 def caster_indexed_selection(bundle_key, actor_row, role, record):
     selection_id = f'{actor_sound_selection_id(bundle_key, actor_row["table"])}-{selection_role_token(role)}-caster-mesh-type-{record["meshType"]}'
     selection = base_actor_sound_selection(selection_id, actor_row, {role: record['fieldName']})
@@ -70,6 +97,9 @@ def caster_indexed_selection(bundle_key, actor_row, role, record):
 
 def actor_sound_selections(bundle_key, actor_row, binding, decoded_row):
     routes = binding['routes']
+    if is_attack_voice_group_row(actor_row):
+        return [attack_voice_group_selection(bundle_key, actor_row, record) for record in routes[ATTACK_VOICE_ROLE]
+                if record['member'] == actor_row[ATTACK_VOICE_GROUP_FIELD] and field_names_a_sound(decoded_row, record['fieldName'])]
     single_roles = {role: route['fieldName'] for role, route in routes.items() if not isinstance(route, list)}
     selections = []
     if single_roles:
@@ -77,8 +107,8 @@ def actor_sound_selections(bundle_key, actor_row, binding, decoded_row):
         if actor_row['table'] == 'npcgrp':
             selection['nativeNumeric'] = dict(NPC_NATIVE_NUMERIC_FIELDS)
         selections.append(selection)
-    selections += [member_selection(bundle_key, actor_row, role, record) for role, route in routes.items() if isinstance(route, list)
-                   for record in route if field_names_a_sound(decoded_row, record['fieldName'])]
+    selections += [member_selection(bundle_key, actor_row, role, record) for role, route in routes.items()
+                   if isinstance(route, list) and role != ATTACK_VOICE_ROLE for record in route if field_names_a_sound(decoded_row, record['fieldName'])]
     selections += [caster_indexed_selection(bundle_key, actor_row, role, record) for role, records in binding.get('casterIndexedRoutes', {}).items()
                    for record in records if field_names_a_sound(decoded_row, record['fieldName'])]
     return selections
@@ -107,13 +137,13 @@ def build_actor_sound_recipe(bundle_key, actor_rows, decoded_rows, routes_by_tab
 
 
 def actor_sound_gap_row(bundle_key, reason, source_identity, evidence):
-    return {'key': bundle_key, 'part': AUDIO_PART_NAME, 'step': ACTOR_SOUND_STEP, 'status': GAP_STATUS, 'reason': reason,
+    return {'key': actor_sound_catalog_key(bundle_key), 'part': AUDIO_PART_NAME, 'step': ACTOR_SOUND_STEP, 'status': GAP_STATUS, 'reason': reason,
             'sourceIdentity': source_identity, 'evidence': evidence}
 
 
 def unrouted_field_gap_rows(bundle_key, actor_rows, decoded_rows, routes_by_table, table_identities, evidence):
     return [actor_sound_gap_row(bundle_key, entry['reason'], dict(table_identities[actor_row['table']]), evidence)
-            for actor_row, decoded_row in zip(actor_rows, decoded_rows, strict=True)
+            for actor_row, decoded_row in zip(actor_rows, decoded_rows, strict=True) if not is_attack_voice_group_row(actor_row)
             for entry in routes_by_table[actor_row['table']].get('unroutedFields', [])
             if any(field_names_a_sound(decoded_row, field['fieldName']) for field in entry['fields'])]
 
@@ -145,7 +175,8 @@ def unresolved_reference_entries(manifest, converter_reasons):
 
 def actor_sound_gap_rows(bundle_key, actor_rows, routes_by_table, manifest, table_identities, evidence, converter_reasons):
     rows = [actor_sound_gap_row(bundle_key, entry['reason'], dict(table_identities[actor_row['table']]), evidence)
-            for actor_row in actor_rows for entry in routes_by_table[actor_row['table']]['unresolved'].values()]
+            for actor_row in actor_rows if not is_attack_voice_group_row(actor_row)
+            for entry in routes_by_table[actor_row['table']]['unresolved'].values()]
     rows += [actor_sound_gap_row(bundle_key, entry['reason'], reference_source_identity(table_identities[entry['table']], entry['reference']), evidence)
              for entry in unresolved_reference_entries(manifest, converter_reasons)]
     return rows

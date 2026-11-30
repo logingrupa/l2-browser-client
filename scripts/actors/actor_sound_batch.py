@@ -1,16 +1,15 @@
 import argparse
-from collections import Counter
 import json
 import re
 from pathlib import Path
 
-from actors.actor_sound_bindings import (ACTOR_SOUND_BUNDLE_ID_PREFIX, ACTOR_SOUND_STEP, NPC_NAMES_NO_SOUND_REASON,
-                                         SKILL_SOUND_ROW_NAMES_NO_SOUND_REASON, SKILL_SOUND_TABLE_NAME, actor_sound_bundle_id,
-                                         actor_sound_reference_counts, skill_sound_row_actor_row, skill_sound_row_key)
+from actors.actor_sound_bindings import (ACTOR_SOUND_BUNDLE_ID_PREFIX, ACTOR_SOUND_STEP, ATTACK_VOICE_KEY_TOKEN, CHARACTER_SOUND_KEY_KIND,
+                                         NPC_NAMES_NO_SOUND_REASON, SKILL_SOUND_ROW_NAMES_NO_SOUND_REASON, SKILL_SOUND_TABLE_NAME,
+                                         actor_sound_bundle_id, actor_sound_reference_counts, skill_sound_row_actor_row, skill_sound_row_key)
+from actors.actor_sound_character_bundles import pinned_manifest_profiles, planned_character_sound_bundles
 from actors.actor_sound_conversion import (ACTOR_SOUND_GAP_ROWS_RELATIVE_PATH, ActorSoundConversionRun, GapOnlyBundle, bundle_store_state,
                                            combat_audio_manifest_outputs)
 from actors.actor_unit_inventory import decoded_string_values
-from actors.character_census_identity import CHARACTER_CENSUS_RELATIVE_PATH, CHARACTER_CENSUS_SCHEMA_VERSION, GAP_STATUS, PENDING_STATUS
 from actors.combat_role_routes import (COMBAT_ROLE_ROUTE_PROOF, bind_combat_role_routes, combat_route_config_manifest)
 from native_store.catalog_record_replacement import catalog_with_records_replaced, catalog_without_records
 from actors.skill_sound_row_join import (ROW_ORDINAL_FIELD, same_identity_skill_sound_rows, skill_sound_row_identical_pair_reason,
@@ -20,21 +19,19 @@ from native_assets_lib.footstep_config import decode_config
 from native_assets_lib.gltf import json_bytes
 from native_assets_lib.sha256_identity import sha256_hex_digest
 from native_store.canonical_json import canonical_json_bytes
-from native_store.catalog_writer import read_pinned_file, read_store_catalog, require_file_pin, write_store
+from native_store.catalog_writer import read_store_catalog, write_store
 from native_store.verified_file_writes import replace_file
 from native_store.gap_rows import gap_reason_list_versions, load_gap_reason_patterns, sorted_gap_rows, validate_gap_row
 from reference_client_guard import ReferenceClientLockError
 
 ACTOR_SOUND_CENSUS_RELATIVE_PATH = 'docs/parts/audio/actor-sound-census.json'
-CHARACTER_CENSUS_ABSENT_REASON = 'character-census-absent'
-CHARACTER_PROFILE_PENDING_REASON = 'character-profile-pending'
-CHARACTER_SOUND_BUNDLE_NOT_BUILT_REASON = 'character-sound-bundle-not-built'
 ALAUDIO_CONFIG_RELATIVE_PATH = 'system/ALAudio.int'
 ROUTE_CENSUS_TABLES = ('chargrp', 'npcgrp', 'armorgrp', 'weapongrp', 'skillsoundgrp')
 CONFIG_SECTION_HEADER = re.compile(r'^\[(?P<section>[A-Za-z_][A-Za-z_0-9]*)\]$')
 CONFIG_ASSIGNMENT = re.compile(r'^\s*(?P<key>[A-Za-z_][A-Za-z_0-9]*)\s*=')
-BUNDLE_KIND_ORDER = ('npc', SKILL_SOUND_ROW_UNIT_KIND)
-ACTOR_SOUND_KEY = re.compile(rf'^(?:npc:[0-9]{{1,9}}|{SKILL_SOUND_ROW_UNIT_KIND}:[0-9]{{1,5}})$')
+BUNDLE_KIND_ORDER = ('npc', CHARACTER_SOUND_KEY_KIND, SKILL_SOUND_ROW_UNIT_KIND)
+ACTOR_SOUND_KEY = re.compile(rf'^(?:npc:[0-9]{{1,9}}|{CHARACTER_SOUND_KEY_KIND}:[0-9]{{1,4}}(?::{ATTACK_VOICE_KEY_TOKEN}:[0-9])?'
+                             rf'|{SKILL_SOUND_ROW_UNIT_KIND}:[0-9]{{1,5}})$')
 
 
 class CombatAudioCapacityExceededError(ValueError):
@@ -42,13 +39,8 @@ class CombatAudioCapacityExceededError(ValueError):
 
 
 def npc_profile_rows(store_root, catalog):
-    profiles = {}
-    for record in catalog.get('npcProfiles', []):
-        payload = read_pinned_file(store_root, require_file_pin(record, 'manifest', 'manifestSha256', 'manifestBytes',
-                                                                f'npc profile manifest of {record["id"]}'))
-        for profile in json.loads(payload)['profiles']:
-            profiles[f'npc:{profile["npcId"]}'] = profile
-    return profiles
+    return {f'npc:{profile["npcId"]}': profile for record in catalog.get('npcProfiles', [])
+            for profile in pinned_manifest_profiles(store_root, record, 'npc profile')}
 
 
 def npc_actor_row(profile):
@@ -56,28 +48,9 @@ def npc_actor_row(profile):
             'catalogId': profile['modelCatalogId'], 'sourceObject': profile['mesh'], 'match': [{'pointer': '/npc_id', 'value': profile['npcId']}]}
 
 
-def character_census_skipped_reason(census_row):
-    if census_row['profile'] == GAP_STATUS:
-        return next(gap['reason'] for gap in census_row['gaps'] if gap['field'] == 'profile')
-    if census_row['profile'] == PENDING_STATUS:
-        return CHARACTER_PROFILE_PENDING_REASON
-    return CHARACTER_SOUND_BUNDLE_NOT_BUILT_REASON
-
-
-def skipped_character_bundles(project_root):
-    census_path = Path(project_root) / CHARACTER_CENSUS_RELATIVE_PATH
-    if not census_path.is_file():
-        return {'count': 0, 'skippedReason': CHARACTER_CENSUS_ABSENT_REASON, 'skippedByReason': {}}
-    census = json.loads(census_path.read_bytes())
-    if not (isinstance(census, dict) and census.get('schemaVersion') == CHARACTER_CENSUS_SCHEMA_VERSION and isinstance(census.get('rows'), list)):
-        raise ValueError(f'{CHARACTER_CENSUS_RELATIVE_PATH} is not a character census v{CHARACTER_CENSUS_SCHEMA_VERSION} with rows')
-    skipped = Counter(character_census_skipped_reason(row) for row in census['rows'] if not row['padding'])
-    return {'count': 0, 'skippedReason': None, 'skippedByReason': dict(sorted(skipped.items()))}
-
-
 def bundle_sort_key(bundle_key):
     kind, rest = bundle_key.split(':', 1)
-    return BUNDLE_KIND_ORDER.index(kind), [int(part) for part in rest.split(':')]
+    return BUNDLE_KIND_ORDER.index(kind), [int(part) for part in rest.split(':') if part != ATTACK_VOICE_KEY_TOKEN]
 
 
 def combat_audio_capacity(bundle_keys):
@@ -122,24 +95,25 @@ def write_bundle_catalog_records(store_root, converted_states, skipped_sealed_st
     return gone_ids
 
 
-def write_bundle_gap_rows(lane_folder, lane_name, converted_states, skipped_sealed_states):
-    path = lane_folder / ACTOR_SOUND_GAP_ROWS_RELATIVE_PATH
+def write_bundle_gap_rows(run, converted_states, skipped_sealed_states):
+    path = run.lane_folder / ACTOR_SOUND_GAP_ROWS_RELATIVE_PATH
     file_rows = json.loads(path.read_bytes())['rows'] if path.is_file() else []
-    file_rows_by_key = {}
+    file_rows_by_evidence = {}
     for row in file_rows:
-        file_rows_by_key.setdefault(row['key'], []).append(row)
+        file_rows_by_evidence.setdefault(row['evidence'], []).append(row)
     restored_states = {bundle_key: state for bundle_key, state in skipped_sealed_states.items()
-                       if file_rows_by_key.get(bundle_key, []) != state.gap_rows}
+                       if file_rows_by_evidence.get(run.bundle_receipt_evidence(bundle_key), []) != state.gap_rows}
     written_states = {**converted_states, **restored_states}
     if not written_states:
         return
-    merged_rows = [row for row in file_rows if row['key'] not in written_states]
+    written_evidence = {run.bundle_receipt_evidence(bundle_key) for bundle_key in written_states}
+    merged_rows = [row for row in file_rows if row['evidence'] not in written_evidence]
     merged_rows += [row for state in written_states.values() for row in state.gap_rows]
     reason_patterns = load_gap_reason_patterns()
     for row in merged_rows:
         validate_gap_row(row, reason_patterns)
-    document = {'schemaVersion': 1, 'lane': lane_name, 'step': ACTOR_SOUND_STEP, 'reasonListVersions': gap_reason_list_versions(),
-                'rows': sorted_gap_rows(merged_rows)}
+    document = {'schemaVersion': 1, 'lane': run.bundle_ledger.lane_name, 'step': ACTOR_SOUND_STEP, 'reasonListVersions': gap_reason_list_versions(),
+                'rows': sorted_gap_rows(sorted(merged_rows, key=lambda row: row['evidence']))}
     replace_file(path, canonical_json_bytes(document))
 
 
@@ -150,18 +124,18 @@ def skill_sound_row_gap_only_reason(sound_row, same_identity_rows):
 
 
 class ActorSoundBundles:
-    def __init__(self, project_root, store_root, skill_sound_rows):
-        catalog, _ = read_store_catalog(store_root)
-        self.npc_profiles = npc_profile_rows(store_root, catalog)
+    def __init__(self, run, skill_sound_rows):
+        catalog, _ = read_store_catalog(run.store_root)
+        self.npc_profiles = npc_profile_rows(run.store_root, catalog)
+        self.character_actor_rows, self.character_report = planned_character_sound_bundles(run, catalog)
         self.skill_sound_rows = skill_sound_rows
         self.skill_sound_row_ordinals = {skill_sound_row_key(row_ordinal): row_ordinal for row_ordinal in range(len(skill_sound_rows))}
         self.skill_sound_row_ordinals_by_identity = skill_sound_row_ordinals_by_identity(skill_sound_rows)
-        self.skipped_characters = skipped_character_bundles(project_root)
-        self.keys = sorted([*self.npc_profiles, *self.skill_sound_row_ordinals], key=bundle_sort_key)
+        self.keys = sorted([*self.npc_profiles, *self.character_actor_rows, *self.skill_sound_row_ordinals], key=bundle_sort_key)
 
     def skill_sound_row_ordinal(self, bundle_key):
         if bundle_key not in self.skill_sound_row_ordinals:
-            raise ValueError(f'{bundle_key} is neither an NPC of the actors lane catalog nor a decoded {SKILL_SOUND_TABLE_NAME} row')
+            raise ValueError(f'{bundle_key} is not an NPC of the actors lane catalog, a served character or a decoded {SKILL_SOUND_TABLE_NAME} row')
         return self.skill_sound_row_ordinals[bundle_key]
 
     def same_identity_skill_sound_rows(self, row_ordinal):
@@ -170,6 +144,8 @@ class ActorSoundBundles:
     def actor_rows(self, run, bundle_key):
         if bundle_key in self.npc_profiles:
             return [npc_actor_row(self.npc_profiles[bundle_key])]
+        if bundle_key in self.character_actor_rows:
+            return [self.character_actor_rows[bundle_key]]
         row_ordinal = self.skill_sound_row_ordinal(bundle_key)
         return [skill_sound_row_actor_row(row_ordinal, self.skill_sound_rows[row_ordinal], self.same_identity_skill_sound_rows(row_ordinal))]
 
@@ -180,6 +156,8 @@ class ActorSoundBundles:
                 return None
             return GapOnlyBundle(bundle_key, NPC_NAMES_NO_SOUND_REASON, run.table(actor_row['table'])['identity'],
                                  {'npcMatch': actor_row['match']})
+        if bundle_key in self.character_actor_rows:
+            return None
         row_ordinal = self.skill_sound_row_ordinal(bundle_key)
         sound_row = self.skill_sound_rows[row_ordinal]
         reason = skill_sound_row_gap_only_reason(sound_row, self.same_identity_skill_sound_rows(row_ordinal))
@@ -211,7 +189,7 @@ class ActorSoundBundles:
 
     def synchronize_store(self, run, converted_states, skipped_sealed_states):
         gone_record_ids = write_bundle_catalog_records(run.store_root, converted_states, skipped_sealed_states, self.keys)
-        write_bundle_gap_rows(run.lane_folder, run.bundle_ledger.lane_name, converted_states, skipped_sealed_states)
+        write_bundle_gap_rows(run, converted_states, skipped_sealed_states)
         return gone_record_ids
 
 
@@ -315,7 +293,7 @@ def actor_sound_census(run, bundles):
                                     if 'casterIndexedRoutes' in binding},
             'unroutedFields': {table: binding['unroutedFields'] for table, binding in bindings.items() if 'unroutedFields' in binding},
             'bundles': {'npc': len(bundles.npc_profiles), 'skillSoundRow': len(bundles.skill_sound_row_ordinals),
-                        'character': bundles.skipped_characters},
+                        'character': bundles.character_report},
             'references': summed_counts(count for counts in per_table.values() for count in counts),
             'perTable': {table: summed_counts(counts) for table, counts in sorted(per_table.items())},
             'sealedBundles': sorted(sealed, key=bundle_sort_key)}
@@ -346,7 +324,7 @@ def actor_sound_run_summary(census, gone_record_ids):
 
 def run_actor_sound_conversion(project_root, client_access, converter, store_root, work_root, decode_table, bundle_key, limit, preflight):
     run = ActorSoundConversionRun(project_root, client_access, converter, store_root, work_root, decode_table)
-    bundles = ActorSoundBundles(project_root, store_root, run.table(SKILL_SOUND_TABLE_NAME)['rows'])
+    bundles = ActorSoundBundles(run, run.table(SKILL_SOUND_TABLE_NAME)['rows'])
     if bundle_key is None:
         outcomes, gone_record_ids = run_actor_sound_slice(run, bundles, limit, preflight)
     else:

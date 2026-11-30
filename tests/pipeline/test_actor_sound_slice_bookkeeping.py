@@ -27,8 +27,9 @@ from native_store.gap_rows import gap_reason_list_versions
 from native_store.store_paths import lane_store_root, lane_work_root
 from native_store.unit_ledger import BatchPreflightRefusedError
 from reference_client_guard import ReferenceClientLockError
-from test_actor_sound_bundle_reseal import (FIRST_BUILDER_SHA256, GREMLIN_PROFILE, NPCGRP_IDENTITY, SILENT_PROFILE,
+from test_actor_sound_bundle_reseal import (FIRST_BUILDER_SHA256, GREMLIN_PROFILE, NO_BOUND_NPCGRP_ROUTES, NPCGRP_IDENTITY, SILENT_PROFILE,
                                             STALE_GREMLIN_COMBAT_AUDIO_RECORD, SYNTHETIC_NPCGRP_ROWS, SyntheticActorSoundRun, snapshot_tree)
+from test_actor_sound_character_bundles import CHARGRP_BINDING, CHARGRP_TABLE, served_profile
 
 GREMLIN_KEY, SILENT_KEY = 'npc:20001', 'npc:30001'
 GREMLIN_MANIFEST_BYTES = b'{"bundleKey":"npc:20001","selections":[]}'
@@ -73,7 +74,8 @@ def expected_census():
             'routes': {'chargrp': synthetic_table_routes, 'npcgrp': synthetic_table_routes, 'armorgrp': synthetic_table_routes,
                        'weapongrp': synthetic_table_routes, 'skillsoundgrp': synthetic_table_routes,
                        'alaudio': {role: unresolved_route_entry('alaudio', role, ALAUDIO_LOCK_REFUSAL) for role in ('critical', 'soulshot')}},
-            'bundles': {'npc': 2, 'skillSoundRow': 0, 'character': {'count': 0, 'skippedReason': 'character-census-absent', 'skippedByReason': {}}},
+            'bundles': {'npc': 2, 'skillSoundRow': 0, 'character': {'count': 0, 'attackVoiceGroupCount': 0, 'droppedAttackVoiceGroupsByReason': {},
+                                                                     'skippedReason': 'character-census-absent', 'skippedByReason': {}}},
             'casterIndexedRoutes': {}, 'unroutedFields': {},
             'references': NO_REFERENCES, 'perTable': {'npcgrp': NO_REFERENCES}, 'sealedBundles': [GREMLIN_KEY, SILENT_KEY]}
 
@@ -134,7 +136,7 @@ class ActorSoundSliceFixture:
 
     def run_slice(self):
         run = ManifestActorSoundRun(self.project_root)
-        bundles = ActorSoundBundles(self.project_root, run.store_root, [])
+        bundles = ActorSoundBundles(run, [])
         outcomes, gone_record_ids = run_actor_sound_slice(run, bundles, 5, lambda: self.preflights.append(True))
         return run, bundles, outcomes, gone_record_ids
 
@@ -178,7 +180,7 @@ class ActorSoundSliceWriteCountTests(ActorSoundSliceFixture, unittest.TestCase):
 
         run = ManifestActorSoundRun(self.project_root)
         with self.assertRaises(BatchPreflightRefusedError):
-            run_actor_sound_slice(run, ActorSoundBundles(self.project_root, run.store_root, []), 5, refuse_the_second_bundle)
+            run_actor_sound_slice(run, ActorSoundBundles(run, []), 5, refuse_the_second_bundle)
         self.assertEqual([receipt['unitKey'] for receipt in run.bundle_ledger.sealed_receipts()], [GREMLIN_KEY])
         self.assertEqual(self.catalog_path.read_bytes(), self.expected_catalog_bytes())
         self.assertEqual(self.gap_rows_path.read_bytes(), expected_gap_row_bytes(GREMLIN_GAP_ROWS))
@@ -192,7 +194,7 @@ class ActorSoundCombatAudioCapacityTests(ActorSoundSliceFixture, unittest.TestCa
         with self.assertRaisesRegex(CombatAudioCapacityExceededError,
                                     r'^the actor-sounds run would leave 3 combatAudio records \(2 kept, 1 written, 2 removed because their keys are '
                                     r'gone or silent\) over the capacity 2 of the current bundle keys; nothing was converted$'):
-            run_actor_sound_slice(run, ActorSoundBundles(self.project_root, run.store_root, []), 5, lambda: self.preflights.append(True))
+            run_actor_sound_slice(run, ActorSoundBundles(run, []), 5, lambda: self.preflights.append(True))
         self.assertEqual((self.preflights, list(run.bundle_ledger.sealed_receipts()), self.write_store.call_count), ([], [], 0))
         self.assertEqual(snapshot_tree(self.project_root), before)
 
@@ -230,7 +232,7 @@ class ActorSoundHashReuseTests(ActorSoundSliceFixture, unittest.TestCase):
             run = ConstructedActorSoundRun(self.project_root)
             sound_works = [run.sound_unit_work(SOUND_PACKAGE_RECORD, {'object': f'MonSound.hit_{export_index}', 'exportIndex': export_index},
                                                {'stableId': f'SYNTHETIC:{export_index}'}) for export_index in (1, 2, 3)]
-            outcomes, _ = run_actor_sound_slice(run, ActorSoundBundles(self.project_root, run.store_root, []), 5, lambda: None)
+            outcomes, _ = run_actor_sound_slice(run, ActorSoundBundles(run, []), 5, lambda: None)
         self.assertEqual((len(builder_reads), len(outcomes)), (1, 2))
         self.assertEqual([work.config['converterSha256'] for work in sound_works], [native_assets.implementation_hash()] * 3)
         self.assertEqual([work.fingerprint for work in sound_works],
@@ -281,6 +283,67 @@ class ActorSoundSealedBundleRepairTests(ActorSoundSliceFixture, unittest.TestCas
         self.assertEqual((outcomes, self.preflights), ([], []))
         self.assertEqual(self.gap_rows_path.read_bytes(), expected_gap_row_bytes([*GREMLIN_GAP_ROWS, *SILENT_GAP_ROWS]))
         self.assert_the_next_slice_writes_no_file()
+
+
+CHARGRP_IDENTITY = {'path': 'system/chargrp.dat', 'sha256': 'f' * 64}
+ATTACK_VOICE_REFUSAL = 'converter-refused:synthetic attack voice group refusal'
+CHARGRP_BINDING_WITH_UNRESOLVED_DAMAGE = {**CHARGRP_BINDING, 'routes': {role: route for role, route in CHARGRP_BINDING['routes'].items() if role != 'damage'},
+                                          'unresolved': {'damage': {'reason': 'combat-role-route-unresolved:chargrp/damage', 'detail': 'synthetic'}}}
+
+
+def expected_character_gap_row(evidence_unit, reason):
+    return {'key': 'character:1', 'part': 'audio', 'step': 'actor-sounds', 'status': 'gap', 'reason': reason, 'sourceIdentity': CHARGRP_IDENTITY,
+            'evidence': f'work/{evidence_unit}/actor-sounds/receipt.json'}
+
+
+CHARACTER_GAP_ROWS = [expected_character_gap_row('character__1', 'combat-role-route-unresolved:chargrp/damage'),
+                      expected_character_gap_row('character__1__attack-voice__0', ATTACK_VOICE_REFUSAL)]
+
+
+class CharacterManifestActorSoundRun(ManifestActorSoundRun):
+    def __init__(self, project_root):
+        super().__init__(project_root)
+        self.tables['chargrp'] = dict(CHARGRP_TABLE)
+
+    def routes(self, name):
+        return CHARGRP_BINDING_WITH_UNRESOLVED_DAMAGE if name == 'chargrp' else NO_BOUND_NPCGRP_ROUTES
+
+    def built_bundle(self, bundle_key, actor_rows, routes_by_table, inventory, coverage_rows, step_directory):
+        if 'attackVoiceGroup' in actor_rows[0]:
+            return None, [], ATTACK_VOICE_REFUSAL
+        return super().built_bundle(bundle_key, actor_rows, routes_by_table, inventory, coverage_rows, step_directory)
+
+
+class ActorSoundCharacterSliceTests(ActorSoundSliceFixture, unittest.TestCase):
+    def setUp(self):
+        super().setUp()
+        player_profile_record = write_profile_manifest(self.store_root, 'native-player-profiles', [served_profile(1)])
+        write_store_catalog(self.store_root, {**self.catalog_with_combat_audio(None),
+                                              'playerProfiles': [{**player_profile_record, 'id': 'character-player-profiles'}]})
+
+    def run_character_slice(self):
+        run = CharacterManifestActorSoundRun(self.project_root)
+        return run_actor_sound_slice(run, ActorSoundBundles(run, []), 5, lambda: self.preflights.append(True))[0]
+
+    def test_a_character_and_its_attack_voice_group_seal_apart_and_their_gap_rows_share_the_character_key(self):
+        outcomes = self.run_character_slice()
+        self.assertEqual([(outcome['key'], outcome['reason'], outcome['bundleId']) for outcome in outcomes], [
+            (GREMLIN_KEY, 'combat-role-route-unresolved:npcgrp/attackItem', 'actor-sounds:npc:20001'), (SILENT_KEY, 'npc-names-no-sound', None),
+            ('character:1', 'combat-role-route-unresolved:chargrp/damage', 'actor-sounds:character:1'),
+            ('character:1:attack-voice:0', ATTACK_VOICE_REFUSAL, None)])
+        self.assertEqual([record['id'] for record in json.loads(self.catalog_path.read_bytes())['combatAudio']],
+                         ['actor-sounds:character:1', 'actor-sounds:npc:20001'])
+        self.assertEqual(self.gap_rows_path.read_bytes(), expected_gap_row_bytes([*CHARACTER_GAP_ROWS, *GREMLIN_GAP_ROWS, *SILENT_GAP_ROWS]))
+
+    def test_the_gap_rows_of_each_sealed_bundle_are_kept_and_restored_by_their_receipt_evidence(self):
+        self.run_character_slice()
+        before = snapshot_tree(self.project_root)
+        self.preflights.clear()
+        self.assertEqual((self.run_character_slice(), self.preflights), ([], []))
+        self.assertEqual(snapshot_tree(self.project_root), before)
+        self.gap_rows_path.write_bytes(expected_gap_row_bytes([CHARACTER_GAP_ROWS[1], *GREMLIN_GAP_ROWS, *SILENT_GAP_ROWS]))
+        self.assertEqual(self.run_character_slice(), [])
+        self.assertEqual(self.gap_rows_path.read_bytes(), expected_gap_row_bytes([*CHARACTER_GAP_ROWS, *GREMLIN_GAP_ROWS, *SILENT_GAP_ROWS]))
 
 
 if __name__ == '__main__':

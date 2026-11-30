@@ -189,10 +189,7 @@ class ActorSoundConversionRun:
 
     def actor_table_row(self, actor_row):
         rows = self.table(actor_row['table'])['rows']
-        found = [row for row in rows if all(row.get(item['pointer'].lstrip('/')) == item['value'] for item in actor_row['match'])]
-        if len(found) != 1:
-            raise ActorSoundConversionError(f'{actor_row["table"]} holds {len(found)} rows for {actor_row["match"]}')
-        return found[0]
+        return rows[combat_audio_bundle.select_row(rows, actor_row['match'], actor_row['table'])]
 
     def sound_unit_work(self, package_record, export, inventory_row):
         request = {'kind': 'audio', 'package': package_record['path'], 'object': export['object']}
@@ -294,6 +291,9 @@ class ActorSoundConversionRun:
         fingerprint = self.bundle_ledger.unit_fingerprint([record['sha256'] for record in inputs], config)
         return BundleWork(tables, routes_by_table, inventory, coverage_rows, converter_reasons, inputs, config, fingerprint)
 
+    def bundle_receipt_evidence(self, bundle_key):
+        return lane_relative(self.lane_folder, self.bundle_ledger.unit_step_directory(bundle_key) / RECEIPT_RECORD_NAME)
+
     def receipt_sealed_with(self, bundle_key, fingerprint):
         receipt = self.bundle_ledger.sealed_receipt(bundle_key)
         return receipt if receipt is not None and receipt['fingerprint'] == fingerprint else None
@@ -308,7 +308,7 @@ class ActorSoundConversionRun:
         if sealed_receipt is not None:
             return self.bundle_outcome(bundle_key, sealed_receipt, True), bundle_store_state(bundle_key, sealed_receipt)
         step_directory = self.bundle_ledger.begin(bundle_key, work.fingerprint)
-        evidence = lane_relative(self.lane_folder, step_directory / RECEIPT_RECORD_NAME)
+        evidence = self.bundle_receipt_evidence(bundle_key)
         manifest, outputs, refusal = self.built_bundle(bundle_key, actor_rows, work.routes_by_table, work.inventory, work.coverage_rows, step_directory)
         identities = {table: self.table(table)['identity'] for table in work.tables}
         gap_rows = actor_sound_gap_rows(bundle_key, actor_rows, work.routes_by_table, manifest, identities, evidence, work.converter_reasons)
@@ -340,8 +340,8 @@ class ActorSoundConversionRun:
         sealed_receipt = self.receipt_sealed_with(gap_only_bundle.key, fingerprint)
         if sealed_receipt is not None:
             return self.bundle_outcome(gap_only_bundle.key, sealed_receipt, True), bundle_store_state(gap_only_bundle.key, sealed_receipt)
-        step_directory = self.bundle_ledger.begin(gap_only_bundle.key, fingerprint)
-        evidence = lane_relative(self.lane_folder, step_directory / RECEIPT_RECORD_NAME)
+        self.bundle_ledger.begin(gap_only_bundle.key, fingerprint)
+        evidence = self.bundle_receipt_evidence(gap_only_bundle.key)
         gap_row = actor_sound_gap_row(gap_only_bundle.key, gap_only_bundle.reason, dict(gap_only_bundle.source_table_identity), evidence)
         receipt = self.bundle_ledger.seal(gap_only_bundle.key, fingerprint, {'config': config, 'inputs': inputs, 'outputs': [], 'gapRows': [gap_row]})
         return self.bundle_outcome(gap_only_bundle.key, receipt, False), bundle_store_state(gap_only_bundle.key, receipt)
