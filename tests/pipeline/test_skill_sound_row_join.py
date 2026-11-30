@@ -14,7 +14,6 @@ from actors.actor_sound_conversion import bundle_store_state
 from actors.combat_role_routes import bind_combat_role_routes, combat_route_table_manifest
 from actors.combat_sound_route_recipe import CombatSoundRouteRecipeError, read_combat_sound_route_recipe, validate_combat_sound_route_document
 from actors.dat_field_ordinals import descriptor_record_collection
-from actors.skill_sound_row_join import actor_row_table_rows
 from native_assets_lib import combat_audio_bundle
 from native_assets_lib.gltf import json_bytes
 from native_catalog.tables import interlude_table_layout
@@ -287,15 +286,16 @@ class PowerStrikeSkillSoundJoinTests(ActorSoundCorpusFixture):
         self.assertEqual(manifest['selections'][1]['numericSource']['soundVolume'],
                          {'decodedField': 'spelleffect_sound_vol_2', 'sourcePointer': '/data/skillsound/2/spelleffect_sound_vol_2'})
 
-    def test_the_catalog_record_of_a_skill_sound_row_bundle_is_keyed_by_skill_id_and_level_with_the_stage_of_each_role(self):
+    def test_the_catalog_record_of_a_skill_sound_row_bundle_carries_its_skill_id_level_row_ordinal_and_the_stage_of_each_role(self):
         row, binding = self.power_strike_binding()
         outputs = [{'path': f'l2/combat-audio/{"a" * 64}/manifest.json', 'bytes': 10, 'sha256': 'a' * 64}]
         skill_config = {'actorRows': [skill_sound_row_actor_row(POWER_STRIKE_SERVED_ROW_ORDINAL, row)], 'routes': {SKILL_SOUND_TABLE: binding}}
         skill_state = bundle_store_state('skill-sound-row:2', {'config': skill_config, 'outputs': outputs, 'gapRows': []})
         npc_row = {'table': 'npcgrp', 'kind': 'actor', 'match': [{'pointer': '/npc_id', 'value': 20001}]}
         npc_state = bundle_store_state('npc:20001', {'config': {'actorRows': [npc_row]}, 'outputs': outputs, 'gapRows': []})
-        self.assertEqual({key: skill_state.combat_audio_record[key] for key in ('id', 'skillId', 'level', 'stageByRole')},
-                         {'id': 'actor-sounds:skill-sound-row:2', 'skillId': 3, 'level': 1, 'stageByRole': {'cast': 1, 'shot': 2}})
+        self.assertEqual({key: skill_state.combat_audio_record[key] for key in ('id', 'skillId', 'level', 'rowOrdinal', 'stageByRole')},
+                         {'id': 'actor-sounds:skill-sound-row:2', 'skillId': 3, 'level': 1, 'rowOrdinal': POWER_STRIKE_SERVED_ROW_ORDINAL,
+                          'stageByRole': {'cast': 1, 'shot': 2}})
         self.assertEqual(set(npc_state.combat_audio_record), {'id', 'manifest', 'manifestBytes', 'manifestSha256'})
 
     def duplicate_pair_manifest(self, rows, row_ordinal, actor_row):
@@ -310,7 +310,7 @@ class PowerStrikeSkillSoundJoinTests(ActorSoundCorpusFixture):
         for row_ordinal in (0, 1):
             with self.subTest(row_ordinal=row_ordinal):
                 actor_row = skill_sound_row_actor_row(row_ordinal, rows[row_ordinal])
-                self.assertEqual(actor_row_table_rows(rows, actor_row), [rows[row_ordinal]])
+                self.assertEqual(combat_audio_bundle.selected_row_ordinal(rows, actor_row, SKILL_SOUND_TABLE), row_ordinal)
                 manifest = self.duplicate_pair_manifest(rows, row_ordinal, actor_row)
                 self.assertEqual({(selection['rowOrdinal'], selection['sourcePointer']) for selection in manifest['selections']},
                                  {(row_ordinal, f'/data/skillsound/{row_ordinal}')})
@@ -319,9 +319,16 @@ class PowerStrikeSkillSoundJoinTests(ActorSoundCorpusFixture):
     def test_a_row_ordinal_whose_row_does_not_match_the_skill_and_level_is_refused(self):
         rows = [power_strike_served_row(), {**power_strike_served_row(), 'skill_level': 2}]
         actor_row = {**skill_sound_row_actor_row(0, rows[0]), 'rowOrdinal': 1}
-        self.assertEqual(actor_row_table_rows(rows, actor_row), [])
         with self.assertRaisesRegex(ValueError, 'Selected skillsoundgrp row 1 is missing or does not match its declared conditions'):
             self.duplicate_pair_manifest(rows, 0, actor_row)
+
+    def test_a_row_ordinal_that_is_not_an_integer_index_of_the_table_is_refused(self):
+        rows = [power_strike_served_row(), power_strike_served_row()]
+        for row_ordinal in (True, -1, len(rows), '1'):
+            with self.subTest(row_ordinal=row_ordinal):
+                actor_row = {**skill_sound_row_actor_row(0, rows[0]), 'rowOrdinal': row_ordinal}
+                with self.assertRaisesRegex(ValueError, 'is missing or does not match its declared conditions'):
+                    combat_audio_bundle.selected_row_ordinal(rows, actor_row, SKILL_SOUND_TABLE)
 
     def test_a_staged_member_whose_volume_column_is_missing_leaves_its_role_unresolved(self):
         row, _ = self.power_strike_binding()

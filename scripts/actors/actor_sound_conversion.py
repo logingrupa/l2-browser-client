@@ -15,7 +15,7 @@ from actors.combat_sound_route_recipe import read_combat_sound_route_recipe
 from actors.npc_requests import CONVERTER_REFUSED_REASON_PREFIX, npc_sound_references
 from actors.npc_store_records import file_output_record
 from actors.path_free_messages import path_free_reason
-from actors.skill_sound_row_join import actor_row_table_rows, skill_sound_catalog_fields
+from actors.skill_sound_row_join import skill_sound_catalog_fields
 from native_assets import UMODEL_SHA256, implementation_hash
 from native_assets_lib import combat_audio_bundle
 from native_assets_lib.footstep_config import sound_payload
@@ -188,10 +188,8 @@ class ActorSoundConversionRun:
         return references
 
     def actor_table_row(self, actor_row):
-        found = actor_row_table_rows(self.table(actor_row['table'])['rows'], actor_row)
-        if len(found) != 1:
-            raise ActorSoundConversionError(f'{actor_row["table"]} holds {len(found)} rows for {actor_row["match"]}')
-        return found[0]
+        rows = self.table(actor_row['table'])['rows']
+        return rows[combat_audio_bundle.selected_row_ordinal(rows, actor_row, actor_row['table'])]
 
     def sound_unit_work(self, package_record, export, inventory_row):
         request = {'kind': 'audio', 'package': package_record['path'], 'object': export['object']}

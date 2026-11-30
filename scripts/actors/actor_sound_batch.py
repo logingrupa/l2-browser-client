@@ -15,6 +15,7 @@ from actors.character_requests import GAP_STATUS
 from actors.combat_role_routes import (COMBAT_ROLE_ROUTE_PROOF, bind_combat_role_routes, combat_route_config_manifest)
 from native_store.catalog_record_replacement import catalog_with_records_replaced, catalog_without_records
 from actors.skill_unit_inventory import SKILL_SOUND_ROW_UNIT_KIND
+from native_assets_lib.combat_audio_bundle import ROW_ORDINAL_FIELD
 from native_assets_lib.footstep_config import decode_config
 from native_assets_lib.gltf import json_bytes
 from native_assets_lib.sha256_identity import sha256_hex_digest
@@ -155,7 +156,7 @@ class ActorSoundBundles:
             return None
         actor_row = skill_sound_row_actor_row(row_ordinal, self.skill_sound_rows[row_ordinal])
         return NoSoundBundle(bundle_key, reason, run.table(SKILL_SOUND_TABLE_NAME)['identity'],
-                             {'skillSoundRow': {'rowOrdinal': row_ordinal, 'match': actor_row['match']}})
+                             {'skillSoundRow': {ROW_ORDINAL_FIELD: row_ordinal, 'match': actor_row['match']}})
 
     def sealed_store_state(self, run, bundle_key):
         no_sound_bundle = self.no_sound_bundle(run, bundle_key)

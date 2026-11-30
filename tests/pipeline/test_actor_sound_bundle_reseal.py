@@ -122,12 +122,10 @@ class ActorSoundBundleResealTests(unittest.TestCase):
         _, second_outcomes = self.run_batch(FIRST_BUILDER_SHA256, SILENT_SKILL_SOUND_ROWS)
         self.assertEqual(second_outcomes, [])
 
-    def test_each_skill_sound_row_whose_skill_and_level_match_two_rows_builds_a_bundle_of_its_own_row(self):
+    def test_each_row_of_a_duplicate_skill_and_level_pair_seals_its_own_row_ordinal_and_resolves_to_its_own_row(self):
         rows = [{**SILENT_SKILL_SOUND_ROWS[0], 'cast_first': 'SkillSound.a'}, {**SILENT_SKILL_SOUND_ROWS[0], 'cast_first': 'SkillSound.b'}]
         run, outcomes = self.run_batch(FIRST_BUILDER_SHA256, rows)
-        self.assertEqual([(outcome['key'], outcome['reason']) for outcome in outcomes[1:]],
-                         [('skill-sound-row:0', 'combat-role-route-unresolved:npcgrp/attackItem'),
-                          ('skill-sound-row:1', 'combat-role-route-unresolved:npcgrp/attackItem')])
+        self.assertEqual([outcome['key'] for outcome in outcomes[1:]], ['skill-sound-row:0', 'skill-sound-row:1'])
         receipts = {receipt['unitKey']: receipt for receipt in run.bundle_ledger.sealed_receipts()}
         self.assertEqual([receipts[f'skill-sound-row:{ordinal}']['config']['actorRows'][0]['rowOrdinal'] for ordinal in (0, 1)], [0, 1])
         self.assertEqual([run.actor_table_row(receipts[f'skill-sound-row:{ordinal}']['config']['actorRows'][0]) for ordinal in (0, 1)], rows)

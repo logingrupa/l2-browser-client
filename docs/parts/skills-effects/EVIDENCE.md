@@ -20,7 +20,7 @@ Every decoded skillgrp row has one binding, built by `scripts/actors/skill_bindi
 | anomalies (level below 1) | 0 |
 | Total, equal to the decoded row count | 29,812 |
 
-- 2,694 skill ids. Sounds bind only from the one skillsoundgrp row of the same id and level: 1,371 keys have it, 28,441 keys have `no-exact-skillsound-row`. There is no level 1 or nearest-level fallback.
+- 2,694 skill ids. Sounds bind only from the one skillsoundgrp row of the same id and level: 1,371 keys have it, 28,441 keys have `no-exact-skillsound-row`. This step does not yet apply the GetSkillSoundData rule of the audio EVIDENCE (newest row first, else the earliest level 1 row), so duplicate pairs and fallback levels stay that gap (open).
 - Binding rows and the census hold identity only (key, skill id, level, root, dispatch candidates, sound row ordinal, reasons); no skillgrp gameplay field reaches them (test `GameplayFieldProhibitionTests`).
 
 ### Dispatch candidates (plan 02-99, 2026-11-14)

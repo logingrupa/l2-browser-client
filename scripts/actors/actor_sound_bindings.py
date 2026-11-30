@@ -3,9 +3,9 @@ import re
 
 from actors.actor_unit_inventory import decoded_string_values
 from actors.npc_requests import GAP_STATUS, SOUND_IDENTITY_UNRESOLVED_REASON
-from actors.skill_sound_row_join import SKILL_SOUND_ROW_ORDINAL_FIELD, SKILL_SOUND_SELECTION_KIND, skill_sound_member_native_numeric_fields
+from actors.skill_sound_row_join import SKILL_SOUND_SELECTION_KIND, skill_sound_member_native_numeric_fields
 from actors.skill_unit_inventory import SKILL_SOUND_ROW_UNIT_KIND
-from native_assets_lib.combat_audio_bundle import ADMITTED, POLICY, RECIPE_KIND
+from native_assets_lib.combat_audio_bundle import ADMITTED, POLICY, RECIPE_KIND, ROW_ORDINAL_FIELD
 from native_store.gap_rows import QUALIFIED_OBJECT_NAME_PATTERN
 
 ACTOR_SOUND_BUNDLE_ID_PREFIX = 'actor-sounds:'
@@ -15,7 +15,7 @@ EMPTY_REFERENCE_STATUS = 'empty'
 NPC_NATIVE_NUMERIC_FIELDS = {'soundRadius': 'sound_vol', 'soundVolume': 'sound_radius', 'soundRandom': 'sound_random'}
 ACTOR_SOUND_RECIPE_DESCRIPTION = ('Generated actor sound bundle: every role routes to a decoded column only through a route bound from the '
                                   'decoded table descriptor and the pinned static route proof; unbound roles stay out and are gap rows.')
-SELECTION_IDENTITY_FIELDS = ('label', 'catalogId', 'sourceObject', 'itemId', 'skillId', 'level', SKILL_SOUND_ROW_ORDINAL_FIELD)
+SELECTION_IDENTITY_FIELDS = ('label', 'catalogId', 'sourceObject', 'itemId', 'skillId', 'level', ROW_ORDINAL_FIELD)
 REFERENCE_COUNT_NAMES = {'exact-identity': 'exactIdentity', 'unique-package-leaf-candidate': 'uniquePackageLeafCandidate'}
 NPC_NAMES_NO_SOUND_REASON = 'npc-names-no-sound'
 SKILL_SOUND_TABLE_NAME = 'skillsoundgrp'
@@ -87,7 +87,7 @@ def skill_sound_row_key(row_ordinal):
 def skill_sound_row_actor_row(row_ordinal, sound_row):
     skill_id, level = sound_row['skill_id'], sound_row['skill_level']
     return {'table': SKILL_SOUND_TABLE_NAME, 'kind': SKILL_SOUND_SELECTION_KIND, 'label': f'{SKILL_SOUND_TABLE_NAME} row {row_ordinal} (skill {skill_id} level {level})',
-            'skillId': skill_id, 'level': level, SKILL_SOUND_ROW_ORDINAL_FIELD: row_ordinal,
+            'skillId': skill_id, 'level': level, ROW_ORDINAL_FIELD: row_ordinal,
             'match': [{'pointer': '/skill_id', 'value': skill_id}, {'pointer': '/skill_level', 'value': level}]}
 
 
@@ -135,7 +135,7 @@ def unresolved_reference_entries(manifest, converter_reasons):
                 candidate_reasons = [converter_reasons[candidate['stableId']] for candidate in slot['candidates']
                                      if candidate['stableId'] in converter_reasons]
                 reason = candidate_reasons[0] if slot['status'] in ADMITTED and len(candidate_reasons) == 1 else SOUND_IDENTITY_UNRESOLVED_REASON
-                entries.append({'table': selection['table'], 'rowOrdinal': selection['rowOrdinal'], 'role': role, 'field': role_record['field'],
+                entries.append({'table': selection['table'], ROW_ORDINAL_FIELD: selection[ROW_ORDINAL_FIELD], 'role': role, 'field': role_record['field'],
                                 'slot': slot['index'], 'reference': slot['reference'], 'status': slot['status'], 'reason': reason})
     return entries
 

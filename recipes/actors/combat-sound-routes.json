@@ -15,6 +15,7 @@
     "meshTypeFactsSha256": "c64255952883708dd3c0bf46a172514e970df878a5087132cb7141b43b1d6453",
     "meshTypeMethod": "Byte replay of the mesh type claims on the lock-equal Engine.dll and DAT rows: 127 of 127 instructions and 46 of 46 data rows, decision row P1153.",
     "meshTypeWorkflow": "wf_1821e7d7-8fe",
+    "skillSoundRowWalkMethod": "REA answer pc2-q4-sound-row-order (rea-in/20261130-skill-cast-pc2/q4.json, sha256 6867af8eaafbe30030d743aa28cbbc388bfe955989ed96eb162672e7816caedb) rechecked on the lock-equal Engine.dll bytes: the loader 0x104734bb inserts rows in file order, the insert 0x1045a530 and rehash 0x1045a450 prepend to the skill id bucket, MultiFind 0x10458ba0 appends matches in chain order and GetSkillSoundData 0x104782e0 returns the first exact level, else the last level 1 row walked (tests/pipeline/test_skill_sound_row_selection.py).",
     "stageMemberNumericMethod": "Byte replay on the lock-equal Engine.dll of FL2SkillSoundData::Serialize 0x1044ec30, the SkillSoundgrp.txt loader 0x10473370 and the APawn::PlaySkillSound 0x104ee5a0 stage switch: each stage plays its three members with the volume divided by 255.0 and the radius of the same member (tests/pipeline/test_skill_sound_row_join.py)."
   },
   "ordinalNotation": "Zero-based logical DAT field ordinals: a length-prefixed string is one field, a count is one field, and a counted list expands by its count. ordinalConstant is the ordinal with every count term at zero, and ordinalCountTerms is the number of counted lists the ordinal sums.",

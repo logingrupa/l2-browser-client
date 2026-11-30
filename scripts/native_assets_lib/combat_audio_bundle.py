@@ -26,6 +26,7 @@ POLICY = {'exactIdentity': 'full-object-casefold', 'groupLessCandidates': 'uniqu
           'scope': 'Pinned corpus inventory only; admitted candidates are labelled presentation dependencies, not native lookup proof.'}
 TABLE_LIMIT = 64 * 1024 * 1024
 CONFIG_TABLE = 'alaudio'
+ROW_ORDINAL_FIELD = 'rowOrdinal'
 CONFIG_IDENT = re.compile(r'[A-Za-z_][A-Za-z_0-9]*')
 CONFIG_NUMBER = re.compile(r'[+-]?[0-9]+(?:\.[0-9]+)?')
 
@@ -140,9 +141,9 @@ def select_row(rows, match, name):
 
 def selected_row_ordinal(rows, spec, name):
     match = conditions(spec.get('match'), 'match')
-    if 'rowOrdinal' not in spec:
+    if ROW_ORDINAL_FIELD not in spec:
         return select_row(rows, match, name)
-    ordinal = spec['rowOrdinal']
+    ordinal = spec[ROW_ORDINAL_FIELD]
     require_condition(type(ordinal) is int and 0 <= ordinal < len(rows) and row_matches(rows[ordinal], match),
                       f'Selected {name} row {ordinal!r} is missing or does not match its declared conditions')
     return ordinal
@@ -218,7 +219,7 @@ def selection_record(spec, rows, table_name, resolver):
     kind = spec.get('kind')
     require_condition(kind in SELECTION_KINDS and isinstance(spec.get('id'), str) and ID.fullmatch(spec['id']), 'Invalid combat selection')
     allowed = {'id', 'kind', 'table', 'match', 'join', 'roles', 'numericFields', 'nativeNumeric', 'catalogId', 'sourceObject',
-               'itemId', 'skillId', 'level', 'label', 'rowOrdinal'}
+               'itemId', 'skillId', 'level', 'label', ROW_ORDINAL_FIELD}
     require_condition(set(spec) <= allowed and spec.get('table') == table_name, 'Unsupported combat selection fields: ' + spec['id'])
     require_condition((kind == 'config') == (table_name == CONFIG_TABLE), 'Config selections must name the pinned ALAudio.int config')
     ordinal = selected_row_ordinal(rows, spec, table_name)
@@ -228,7 +229,7 @@ def selection_record(spec, rows, table_name, resolver):
     roles = spec.get('roles')
     require_condition(isinstance(roles, dict) and set(roles) <= set(SELECTION_KINDS[kind]) and roles, 'Invalid role mapping: ' + spec['id'])
     pointer = f'/data/{TABLES[table_name]}/{ordinal}' if table_name in TABLES else '/config/' + table_name
-    record = {'id': spec['id'], 'kind': kind, 'table': table_name, 'rowOrdinal': ordinal,
+    record = {'id': spec['id'], 'kind': kind, 'table': table_name, ROW_ORDINAL_FIELD: ordinal,
               'sourcePointer': pointer, 'rawFieldOrder': list(row), 'raw': copy.deepcopy(row),
               'match': copy.deepcopy(spec['match']), 'roles': {}}
     if 'join' in spec: record['join'] = copy.deepcopy(spec['join'])
