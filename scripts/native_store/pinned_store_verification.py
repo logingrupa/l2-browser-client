@@ -52,20 +52,26 @@ def unverified_level_references(level_references, verified_store_file_by_key):
     return list(first_reference_by_store_file_key.values())
 
 
-def next_level_references(level_references, child_reference_lists, verified_store_file_by_key):
+def next_level_references(level_references, child_reference_lists, verified_store_file_by_key, child_keys_by_key):
     next_level = []
     for reference in level_references:
         key = reference.relative.casefold()
         if key in verified_store_file_by_key:
             require_one_sha256_per_store_file(verified_store_file_by_key[key].sha256, reference)
             continue
-        next_level.extend(next(child_reference_lists))
+        child_references = next(child_reference_lists)
+        next_level.extend(child_references)
+        child_keys_by_key[key] = tuple(child.relative.casefold() for child in child_references)
         verified_store_file_by_key[key] = VerifiedStoreFile(reference.relative, reference.sha256)
     return next_level
 
 
 def verify_pinned_store_files(store_root, catalog, worker_count):
-    verified_store_file_by_key = {}
+    return verified_pinned_store_file_graph(store_root, catalog, worker_count)[0]
+
+
+def verified_pinned_store_file_graph(store_root, catalog, worker_count):
+    verified_store_file_by_key, child_keys_by_key = {}, {}
     level_references = catalog_pinned_file_references(catalog)
     process_pool = None
     try:
@@ -76,8 +82,8 @@ def verify_pinned_store_files(store_root, catalog, worker_count):
                 child_reference_lists = pooled_child_reference_lists(process_pool, store_root, unverified_references)
             else:
                 child_reference_lists = map(verified_file_child_references, repeat(store_root), unverified_references)
-            level_references = next_level_references(level_references, child_reference_lists, verified_store_file_by_key)
+            level_references = next_level_references(level_references, child_reference_lists, verified_store_file_by_key, child_keys_by_key)
     finally:
         if process_pool is not None:
             process_pool.shutdown(cancel_futures=True)
-    return verified_store_file_by_key
+    return verified_store_file_by_key, child_keys_by_key
