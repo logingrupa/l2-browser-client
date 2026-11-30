@@ -12,9 +12,10 @@ import { SceneSerializer } from "@babylonjs/core/Misc/sceneSerializer";
 import type { AssetContainer } from "@babylonjs/core/assetContainer";
 import { crc32, sha256 } from "../../src/assets/package/readAssetPackage";
 import { loadEffectComponent } from "../../src/effects/loadEffectComponent";
-import type { EffectBundle, EffectComponent, EffectResource } from "../../src/effects/nativeEffectComponents";
+import { effectFrames, exactTextureIdentityStatus, parseEffectManifest, type EffectBundle, type EffectComponent, type EffectResource } from "../../src/effects/nativeEffectComponents";
 import { loadEmitterActorPlayback } from "../../src/effects/particles/render/emitterActorPlayback";
 import { createEmitterSimulation } from "../../src/effects/particles/sim/emitterActor";
+import type { SpriteEmitterSimulation } from "../../src/effects/particles/sim/spriteEmitter";
 import { parseEmitterRecord } from "../../src/effects/particles/sim/emitterRecords";
 import { orientedSpriteHalfAxes, realProjectionNormal } from "../../src/effects/particles/sim/spriteOrientation";
 import { readSlotVector } from "../../src/effects/particles/sim/particleState";
@@ -307,5 +308,39 @@ describe("a mesh emitter that keeps its static mesh materials", () => {
     expect(meshComponent!.inspection().notDrawnReason).toBe("emitter-feature-unported:UseMeshBlendMode");
     expect(playback.inspect().featureGaps).toEqual(["Effects.Actor.MeshEmitter1 emitter-feature-unported:UseMeshBlendMode"]);
     playback.dispose();
+  });
+});
+
+describe("unresolved primitive textures and simulator atlas cells", () => {
+  const unresolvedImageRoute = "unproved-or-different-image-route";
+
+  it("parses a null primitive texture key only beside a texture identity status that is not exact", async () => {
+    const value = await fixture(), primitive = value.component.bindings.primitiveMaterials[0]!;
+    Object.assign(primitive, { textureResourceKey: null, textureIdentityStatus: unresolvedImageRoute });
+    expect(parseEffectManifest(structuredClone(value.bundle.manifest)).components[0]!.bindings.primitiveMaterials[0]!.textureResourceKey).toBeNull();
+    primitive.textureIdentityStatus = exactTextureIdentityStatus;
+    expect(() => parseEffectManifest(structuredClone(value.bundle.manifest))).toThrow(/exact primitive texture identity has no texture resource/);
+  });
+
+  it("loads a mesh component with an unresolved primitive texture as not drawn under its status without reading the mesh", async () => {
+    const value = await fixture();
+    Object.assign(value.component.bindings.primitiveMaterials[0]!, { textureResourceKey: null, textureIdentityStatus: unresolvedImageRoute });
+    const owner = await loadEffectComponent(value.scene, value.bundle, value.component, value.signal.signal);
+    expect(owner.meshes).toEqual([]); expect(owner.frames).toEqual([]);
+    expect(owner.inspection()).toMatchObject({ status: "ready", notDrawnReason: `effect-primitive-texture-unresolved:${unresolvedImageRoute}`, instanceCapacity: 0 });
+    expect(owner.render(steppedEmitter(value.component, 1), presentation)).toBe(0);
+    expect(value.readObjects).toEqual([]);
+    owner.dispose();
+  });
+
+  it("lists the atlas tiles the simulator draws, so SubdivisionStart 4 above SubdivisionEnd 3 gives tile 4 alone", async () => {
+    const value = await fixture({ sprite: true, effectiveOverrides: { TextureUSubdivisions: 4, TextureVSubdivisions: 4, SubdivisionStart: 4, SubdivisionEnd: 3 } });
+    const owner = await loadEffectComponent(value.scene, value.bundle, value.component, value.signal.signal);
+    expect(owner.frames.map(frame => frame.sourceTile)).toEqual([4]);
+    const emitter = steppedEmitter(value.component, 1) as SpriteEmitterSimulation;
+    expect(new Set(emitter.liveSlots().map(slot => emitter.atlasCell(slot).cell))).toEqual(new Set([4]));
+    owner.dispose();
+    const ranged = await fixture({ sprite: true, effectiveOverrides: { TextureUSubdivisions: 4, TextureVSubdivisions: 4, SubdivisionStart: 9, SubdivisionEnd: 12 } });
+    expect(effectFrames(ranged.bundle.manifest, ranged.component, ranged.texture).map(frame => frame.sourceTile)).toEqual([9, 10, 11]);
   });
 });

@@ -46,7 +46,7 @@ async function loadServedEffectComponents(options: { protocol?: string; bytes?: 
   return { entry, files, fetcher, bundle, prefix };
 }
 const chargeMeshComponent = (manifest: EffectManifest) => manifest.components.find(component => component.bindings.mesh?.object.endsWith("skill_charge01"))!;
-const primitiveTexture = (manifest: EffectManifest) => manifest.resources[chargeMeshComponent(manifest).bindings.primitiveMaterials[0]!.textureResourceKey]!;
+const primitiveTexture = (manifest: EffectManifest) => manifest.resources[chargeMeshComponent(manifest).bindings.primitiveMaterials[0]!.textureResourceKey!]!;
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe("effect manifest source identity and primitive routing", () => {
@@ -160,11 +160,11 @@ describe("optional effect metadata and lazy resource loading", () => {
 });
 
 describe("manual source frames and explicitly labeled atlas inspection", () => {
-  it("selects only atlas tiles 2 and 3 with explicit row-major UVs", () => {
+  it("selects only atlas tile 2, the one cell the simulator draws for SubdivisionStart 2 and SubdivisionEnd 3, with explicit row-major UVs", () => {
     const manifest = parseEffectManifest(copyRetainedManifest()), component = manifest.components[0]!, before = structuredClone(component.effectiveProperties);
     const frames = effectFrames(manifest, component, component.bindings.texture!);
     expect(frames.map(frame => ({ tile: frame.sourceTile, scale: frame.uvScale, offset: frame.uvOffset }))).toEqual([
-      { tile: 2, scale: [0.5, 0.5], offset: [0, 0.5] }, { tile: 3, scale: [0.5, 0.5], offset: [0.5, 0.5] },
+      { tile: 2, scale: [0.5, 0.5], offset: [0, 0.5] },
     ]);
     expect(component.effectiveProperties).toEqual(before);
   });
@@ -188,7 +188,7 @@ describe("manual source frames and explicitly labeled atlas inspection", () => {
     const manifest = parseEffectManifest(raw);
     expect(() => effectFrames(manifest, chargeMeshComponent(manifest), primitiveTexture(manifest))).toThrow(/ambiguous AnimNext/);
   });
-  it.each([{ TextureUSubdivisions: 0 }, { TextureVSubdivisions: 0.5 }, { TextureUSubdivisions: 65 }, { SubdivisionStart: -1 }, { SubdivisionEnd: 4 }, { SubdivisionEnd: 1 }])("rejects unsupported atlas values %j", patch => {
+  it.each([{ TextureUSubdivisions: 0 }, { TextureVSubdivisions: 0.5 }, { TextureUSubdivisions: 65 }, { SubdivisionStart: -1 }, { SubdivisionEnd: 1.5 }])("rejects unsupported atlas values %j", patch => {
     const manifest = parseEffectManifest(copyRetainedManifest()), component = manifest.components[0]!;
     Object.assign(component.effectiveProperties, patch);
     expect(() => effectFrames(manifest, component, component.bindings.texture!)).toThrow(/atlas/);

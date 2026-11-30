@@ -2,6 +2,7 @@ import { sha256 } from "../assets/package/readAssetPackage";
 import { nativeResourceUrl } from "../assets/native/nativeResourceUrl";
 import { readNativeCatalog } from "../assets/native/readNativeCatalog";
 import { SIMULATED_EMITTER_CLASSES } from "./particles/sim/emitterRecords";
+import { spriteAtlasCellOf, spriteAtlasCellRange } from "./particles/sim/spriteEmitter";
 import { createSharedLoadCache, type SharedLoadCache } from "../shared/sharedLoadCache";
 import { buildCastSkillIndex, lookupCastSkill, reviewedPowerStrikeSkill, selectedCastSkill, type CastSkillRecord, type SkillEffectComponentIdentity } from "./castSkillIndex";
 
@@ -11,7 +12,7 @@ export interface EffectResource {
 }
 export interface EffectPrimitive {
   meshIndex: number; primitiveIndex: number; materialIndex: number;
-  nativeSourceReference: string; textureResourceKey: string;
+  nativeSourceReference: string; textureResourceKey: string | null; textureIdentityStatus?: string;
 }
 export interface EffectComponent {
   object: string; class: string; actor: string; emitterOrdinal: number; sourcePointer: string;
@@ -40,6 +41,15 @@ const digest = (value: unknown): value is string => typeof value === "string" &&
 const named = (value: unknown): value is string => typeof value === "string" && value.length > 0 && value.length < 512;
 const integer = (value: unknown): value is number => Number.isSafeInteger(value) && Number(value) >= 0;
 const maximumCachedEffectResourceBytes = 64 * 1024 * 1024;
+const maximumEffectFrames = 64;
+export const exactTextureIdentityStatus = "exact-converted-image-bytes";
+
+export type EffectPrimitiveTextureUnresolvedReason = `effect-primitive-texture-unresolved:${string}`;
+
+export function effectPrimitiveTextureUnresolvedReason(component: EffectComponent): EffectPrimitiveTextureUnresolvedReason | null {
+  const unresolved = component.bindings.primitiveMaterials.find(primitive => primitive.textureResourceKey === null);
+  return unresolved === undefined ? null : `effect-primitive-texture-unresolved:${unresolved.textureIdentityStatus ?? "absent"}`;
+}
 
 export type EffectResourceCache = SharedLoadCache<Uint8Array<ArrayBuffer>>;
 
@@ -89,9 +99,16 @@ export function parseEffectManifest(input: unknown): EffectManifest {
     const primitives = new Set<string>();
     for (const primitive of component.bindings.primitiveMaterials) {
       requireValue(effectObject(primitive) && integer(primitive.meshIndex) && integer(primitive.primitiveIndex) &&
-        integer(primitive.materialIndex) && named(primitive.textureResourceKey) && named(primitive.nativeSourceReference), "invalid primitive binding");
-      const texture = resources[primitive.textureResourceKey];
-      requireValue(effectObject(texture) && texture.object === primitive.nativeSourceReference && String(texture.file).endsWith(".png"), "primitive texture identity differs");
+        integer(primitive.materialIndex) && named(primitive.nativeSourceReference) &&
+        (primitive.textureIdentityStatus === undefined || named(primitive.textureIdentityStatus)), "invalid primitive binding");
+      if (primitive.textureResourceKey === null) {
+        requireValue(named(primitive.textureIdentityStatus) && primitive.textureIdentityStatus !== exactTextureIdentityStatus,
+          "an exact primitive texture identity has no texture resource");
+      } else {
+        requireValue(named(primitive.textureResourceKey), "invalid primitive binding");
+        const texture = resources[primitive.textureResourceKey];
+        requireValue(effectObject(texture) && texture.object === primitive.nativeSourceReference && String(texture.file).endsWith(".png"), "primitive texture identity differs");
+      }
       const key = `${primitive.meshIndex}:${primitive.primitiveIndex}`;
       requireValue(!primitives.has(key), "duplicate primitive binding"); primitives.add(key);
     }
@@ -173,7 +190,7 @@ export function effectFrames(manifest: EffectManifest, component: EffectComponen
   const frames: EffectFrame[] = [], seen = new Set<string>();
   let current: EffectResource | undefined = texture;
   while (current) {
-    requireValue(!seen.has(current.object) && frames.length < 64, "cyclic or excessive texture frame chain"); seen.add(current.object);
+    requireValue(!seen.has(current.object) && frames.length < maximumEffectFrames, "cyclic or excessive texture frame chain"); seen.add(current.object);
     frames.push({ label: current.object.split(".").at(-1)!, texture: current, uvScale: [1, 1], uvOffset: [0, 0], sourceTile: null });
     const next = manifest.textureGraph.find(row => row.object === current!.object)?.animationProperties.AnimNext;
     if (next === undefined) break;
@@ -186,11 +203,11 @@ export function effectFrames(manifest: EffectManifest, component: EffectComponen
   requireValue(integer(columns) && columns > 0 && columns <= 64 && integer(rows) && rows > 0 && rows <= 64, "invalid atlas subdivisions");
   if (columns * rows === 1) return frames;
   requireValue(frames.length === 1, "combined atlas and texture animation is not supported");
-  const start = properties.SubdivisionStart ?? 0, end = properties.SubdivisionEnd ?? columns * rows - 1;
-  requireValue(integer(start) && integer(end) && end >= start && end < columns * rows && end - start < 64, "invalid atlas tile range");
-  return Array.from({ length: end - start + 1 }, (_, offset) => {
-    const tile = start + offset;
-    return { label: `Tile ${tile}`, texture, uvScale: [1 / columns, 1 / rows],
-      uvOffset: [(tile % columns) / columns, Math.floor(tile / columns) / rows], sourceTile: tile };
-  });
+  const start = properties.SubdivisionStart ?? 0, end = properties.SubdivisionEnd ?? 0;
+  requireValue(integer(start) && integer(end), "invalid atlas tile range");
+  const cellRange = spriteAtlasCellRange({ TextureUSubdivisions: columns, TextureVSubdivisions: rows, SubdivisionStart: start, SubdivisionEnd: end });
+  const tiles = [...new Set(Array.from({ length: cellRange.cellCount }, (_, cellPosition) => spriteAtlasCellOf(cellRange, cellPosition)))];
+  requireValue(tiles.length <= maximumEffectFrames, "excessive atlas tile range");
+  return tiles.map(tile => ({ label: `Tile ${tile}`, texture, uvScale: [1 / columns, 1 / rows],
+    uvOffset: [(tile % columns) / columns, Math.floor(tile / columns) / rows], sourceTile: tile }));
 }
