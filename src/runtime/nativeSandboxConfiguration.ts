@@ -2,11 +2,9 @@ import { formerlyEditorAuthoredStatusLabel, type ColorRgbTuple, type Vector3Tupl
 
 export interface NativeSandboxConfiguration {
   playerProfileId: string;
-  leatherShirt: boolean;
   origin: Vector3Tuple;
   materialOverrideEnabled: boolean;
   materialEntityId: string;
-  materialSource: string;
   materialTint: ColorRgbTuple;
   materialRoughness: number;
   flamePreviewEnabled: boolean;
@@ -15,16 +13,14 @@ export interface NativeSandboxConfiguration {
   flameTextureRate: number;
   flameFadeRate: number;
   statusLabel: typeof formerlyEditorAuthoredStatusLabel;
-  source: { savedScriptValues: string; unsavedCodeDefaults: string };
+  source: { savedScriptValues: string; unsavedCodeDefaults: string; servedPlayerProfile: string };
 }
 
 export const nativeSandboxConfiguration: NativeSandboxConfiguration = {
-  playerProfileId: "human-male-fighter",
-  leatherShirt: true,
+  playerProfileId: "character-0",
   origin: [0, 0, 0],
   materialOverrideEnabled: false,
   materialEntityId: "local-player",
-  materialSource: "MFighter.UpBody.MFighter_m001_t04_u",
   materialTint: [0.45, 1, 0.6],
   materialRoughness: 0.45,
   flamePreviewEnabled: true,
@@ -35,6 +31,7 @@ export const nativeSandboxConfiguration: NativeSandboxConfiguration = {
   statusLabel: formerlyEditorAuthoredStatusLabel,
   source: {
     savedScriptValues: "assets/native-parity.scene/config.json metadata.scripts[0].values",
-    unsavedCodeDefaults: "src/scripts/nativeParity.ts field initializers at commit 89205db (playerProfileId and flame replay fields)",
+    unsavedCodeDefaults: "src/scripts/nativeParity.ts field initializers at commit 89205db (flame replay fields)",
+    servedPlayerProfile: "catalog.playerProfiles character-player-profiles row character-0: chargrp row 0, LineageWarrior.MFighter, character-model:0",
   },
 };

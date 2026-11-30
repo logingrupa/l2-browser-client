@@ -3,7 +3,6 @@ import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
 import { loadNativeActorCatalog } from "../assets/native/loadNativeCatalog";
 import { readNativeCatalog } from "../assets/native/readNativeCatalog";
-import { defaultNativePlayerProfile } from "../assets/native/loadNativePlayerProfiles";
 import type { AssetPackage } from "../assets/package/readAssetPackage";
 import { nativeCharacterFactory, type NativeCharacterProfile } from "../assets/native/NativeCharacterVisual";
 import { actorMaterialProgramsOfCatalog } from "../assets/native/actorMaterialPrograms";
@@ -69,9 +68,8 @@ const defaultRouteCollisionTileId = "20_20";
 const localPlayerId = "local-player";
 
 export interface NativeSliceSettings {
-  playerProfileId?: string;
+  playerProfileId: string;
   origin: Vector3;
-  leatherShirt: boolean;
   materialOverrideEnabled?: boolean;
   materialEntityId?: string;
   materialSource?: string;
@@ -82,6 +80,11 @@ export interface NativeSliceSettings {
   flameFadeSeconds?: number;
   flameTextureRate?: number;
   flameFadeRate?: number;
+}
+
+function requiredMaterialOverrideSource(materialSource: string | undefined): string {
+  if (!materialSource) throw new Error("The native material override is enabled without a source material; name one that the served character model retains.");
+  return materialSource;
 }
 
 export interface NativeSliceRuntimeOptions {
@@ -101,15 +104,13 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
   const canvas = getWorldCanvas(scene.getEngine());
   if (!canvas) throw new Error("The native scene requires a rendering canvas.");
   options.onProgress?.({ stage: "assets", detail: "Loading native character and equipment packages…" });
-  const selectedId = new URLSearchParams(window.location?.search ?? "").get("character") ?? settings.playerProfileId ?? defaultNativePlayerProfile.id;
+  const selectedId = new URLSearchParams(window.location?.search ?? "").get("character") ?? settings.playerProfileId;
   const worldEntry = readSandboxWorldEntry(window.location?.search ?? "");
   const catalog = await loadNativeActorCatalog(signal, selectedId);
   const servedCatalog = await readNativeCatalog(signal);
   const { catalogIndex, catalogIndexFailure } = await buildNativeCatalogIndexOrUnavailable(servedCatalog, signal);
-  const playerProfile = catalog.playerProfile ?? defaultNativePlayerProfile;
-  const playerChoices = catalog.playerProfiles ?? new Map([[playerProfile.id, playerProfile]]);
-  const usesDefaultPlayerProfile = playerProfile.id === defaultNativePlayerProfile.id;
-  const appearanceId = usesDefaultPlayerProfile ? "native-human-fighter" : servedPlayerAppearanceId(playerProfile.id);
+  const { playerProfile, playerProfiles: playerChoices } = catalog;
+  const appearanceId = servedPlayerAppearanceId(playerProfile.id);
   const assets: ReadonlyMap<string, AssetPackage> = catalog.models, musveren = catalog.npcProfiles.get("npc:21622");
   validateLifetime();
   if (![playerProfile.catalogId, "musveren:0", ...playerProfile.upperItems.map(item => item.catalogId)].every(id => assets.has(id))) {
@@ -166,13 +167,10 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
       ...(specialAttackPreview.clip ? { specialAttack: specialAttackPreview.clip } : {}),
     }, boneAnchors: handAnchor.binding ? [handAnchor.binding] : [] });
     validateLifetime();
-    const profileStagesLeatherShirt = playerProfile.upperItems.some(item => item.itemId === 22);
-    const startingUpperItemId = settings.leatherShirt && profileStagesLeatherShirt ? 22 : null;
     const skillCastTables = createServedSkillCastTables(fetchServedNativeTable, signal);
-    const adapter = new NativeSliceAdapter(origin, startingUpperItemId,
-      { displayName: playerProfile.name, appearanceId }, { walkSupported: locomotionClips.walkClip !== null,
+    const adapter = new NativeSliceAdapter(origin, { displayName: playerProfile.name, appearanceId }, { walkSupported: locomotionClips.walkClip !== null,
         specialAttackPreviewSupported: specialAttackPreview.clip !== null,
-        speed: nativeSliceSpeedProfile(playerProfile.id, playerProfile.sourceUnitsPerMetre),
+        speed: nativeSliceSpeedProfile(playerProfile.name, playerProfile.sourceUnitsPerMetre),
         collision: collisionCylinderOf(playerProfile),
         moveTypes: { walk: committedMovementRules.pawn.walkMoveType, run: committedMovementRules.pawn.runMoveType },
         spawnCollision: sandboxSpawnCollision({ catalogIndex, npcProfiles: catalog.npcProfiles, playerProfiles: playerChoices,
@@ -277,7 +275,7 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
     boundaryReleases.push(() => skillCasts.release());
     const materialOverrides = createNativeMaterialOverrides(scene, settings.materialOverrideEnabled ? {
       entityId: settings.materialEntityId ?? "local-player",
-      sourceMaterial: settings.materialSource ?? "MFighter.UpBody.MFighter_m001_t04_u",
+      sourceMaterial: requiredMaterialOverrideSource(settings.materialSource),
       tint: [settings.materialTint?.x ?? 1, settings.materialTint?.y ?? 1, settings.materialTint?.z ?? 1],
       roughness: settings.materialRoughness ?? 1,
     } : undefined);
@@ -343,7 +341,7 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
     const displayGamma = attachDisplayGammaPostProcess(camera, displayGammaAttachedByQuery(window.location?.search ?? ""));
     boundaryReleases.push(() => displayGamma.dispose());
     const nativeSliceSheet = attachNativeSliceSheet({ scene, camera, canvas, ui, adapter, registry, settings, playerProfile, playerChoices,
-      profileStagesLeatherShirt, archiveHashes: catalog.archiveHashes, clipPreview, displayGamma,
+      archiveHashes: catalog.archiveHashes, clipPreview, displayGamma,
       locomotionClips, specialAttackPreview, world, audio: nativeAudio, footsteps, footstepGround, localSurfaceContact, combatAudio, combatFailure, effects,
       cameraControls: { follow, frameWorld, frameFlame, flamePlacementIds, isFollowingFighter: () => followFighter },
       focusEffectCamera: () => effectCamera?.focus(), isDisposed: () => disposed, addRelease });

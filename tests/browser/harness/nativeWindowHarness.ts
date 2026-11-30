@@ -3,6 +3,7 @@ import { createNativeWindowLayer, type NativeWindowOpenResult } from "../../../s
 import type { NativeWindowControlGap } from "../../../src/ui/nativeWindows/nativeWindowRenderer";
 import { NativeSliceAdapter } from "../../../src/world/NativeSliceAdapter";
 import type { WorldEntity } from "../../../src/world/worldTypes";
+import { servedCharacterZeroPresentation } from "../../support/localPlayerPresentationFixture";
 
 export interface NativeWindowHarnessResult {
   readonly status: "loading" | "opened" | "not-in-catalog" | "failed";
@@ -33,7 +34,7 @@ const playerScenePositionValid = playerScenePositionTexts.length === 3 && player
   playerScenePositionComponents.every(Number.isFinite);
 const [playerSceneX, playerSceneY, playerSceneZ] = playerScenePositionValid ? playerScenePositionComponents : [0, 0, 0];
 
-const adapter = new NativeSliceAdapter({ x: playerSceneX!, y: playerSceneY!, z: playerSceneZ! });
+const adapter = new NativeSliceAdapter({ x: playerSceneX!, y: playerSceneY!, z: playerSceneZ! }, servedCharacterZeroPresentation);
 let localPlayer: WorldEntity | null = adapter.getInitialState().find(entity => entity.kind === "local-player") ?? null;
 const layer = createNativeWindowLayer(container, () => ({ localPlayer, selectedTarget: null }));
 adapter.subscribe(event => {

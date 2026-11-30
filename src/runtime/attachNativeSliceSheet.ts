@@ -42,7 +42,6 @@ export interface NativeSliceSheetContext {
   settings: NativeSliceSettings;
   playerProfile: NativePlayerProfile;
   playerChoices: ReadonlyMap<string, NativePlayerProfile>;
-  profileStagesLeatherShirt: boolean;
   archiveHashes: ReadonlyMap<string, string> | undefined;
   clipPreview: NativeClipPreviewHub;
   displayGamma: DisplayGammaControl;

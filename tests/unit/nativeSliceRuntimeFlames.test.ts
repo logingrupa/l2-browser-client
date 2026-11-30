@@ -25,7 +25,7 @@ describe("native slice runtime flame presentation", () => {
   it("reports an actual seek update failure immediately without waiting for another frame", async () => {
     mockSourceSectionWithRealTerrain(); const { owner, inspection } = presentationFixture();
     const elements: (EventTarget & { id?: string; hidden?: boolean; textContent?: string })[] = [];
-    vi.stubGlobal("document", Object.assign(new EventTarget(), { createElement: () => { const element = Object.assign(new EventTarget(), { dataset: {} }); elements.push(element); return element; } }));
+    vi.stubGlobal("document", Object.assign(new EventTarget(), { createElement: () => { const element = Object.assign(new EventTarget(), { dataset: {}, remove() {} }); elements.push(element); return element; } }));
     stops.push(await startRuntime(baseRuntimeSettings, new AbortController().signal));
     owner.update.mockImplementationOnce(() => { inspection.status = "failed"; inspection.failure = "Shader update failed"; });
     expect(() => window.__nativeSlice!.setFlameReplay!({ textureSeconds: 12, fadeSeconds: 30 })).toThrow("Shader update failed");

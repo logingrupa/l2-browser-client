@@ -30,13 +30,14 @@ export function presentationConfigurationVariables(configuration: PresentationCo
   ];
 }
 
-const savedScriptSettingFields = ["leatherShirt", "origin", "materialOverrideEnabled", "materialEntityId", "materialSource", "materialTint", "materialRoughness"] as const;
-const unsavedCodeDefaultSettingFields = ["playerProfileId", "flamePreviewEnabled", "flameTextureSeconds", "flameFadeSeconds",
+const savedScriptSettingFields = ["origin", "materialOverrideEnabled", "materialEntityId", "materialTint", "materialRoughness"] as const;
+const unsavedCodeDefaultSettingFields = ["flamePreviewEnabled", "flameTextureSeconds", "flameFadeSeconds",
   "flameTextureRate", "flameFadeRate"] as const;
 
 export function nativeSandboxSettingVariables(settings: NativeSliceSettings | NativeSandboxConfiguration): VariableInfo[] {
-  const { savedScriptValues, unsavedCodeDefaults } = nativeSandboxConfiguration.source;
+  const { savedScriptValues, unsavedCodeDefaults, servedPlayerProfile } = nativeSandboxConfiguration.source;
   return [
+    { name: "sandbox.playerProfileId", value: () => settings.playerProfileId, source: servedPlayerProfile, status: "native" },
     ...unsavedCodeDefaultSettingFields.map(field => presentationVariable(`sandbox.${field}`, settings[field], unsavedCodeDefaults)),
     ...savedScriptSettingFields.map(field => presentationVariable(`sandbox.${field}`, settings[field], savedScriptValues)),
   ];

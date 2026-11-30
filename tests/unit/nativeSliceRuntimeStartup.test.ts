@@ -1,4 +1,4 @@
-import { baseRuntimeSettings, runtimeBoundaryMocks, useNativeSliceRuntimeHarness } from "../support/nativeSliceRuntimeHarness";
+import { baseRuntimeSettings, runtimeBoundaryMocks, servedCharacterZeroCatalogSelection, useNativeSliceRuntimeHarness } from "../support/nativeSliceRuntimeHarness";
 import { describe, expect, it, vi } from "vitest";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
@@ -30,7 +30,8 @@ describe("native slice runtime startup", () => {
     const before = harness.scene.onBeforeRenderObservable.observers.length;
     const stop = await startRuntime(baseRuntimeSettings, new AbortController().signal); stops.push(stop);
     const ui = runtimeBoundaryMocks.uis[0]!, registry = runtimeBoundaryMocks.registries[0]!;
-    expect(ui.adapter.getInitialState()[0]).toMatchObject({ position: { x: 2, y: 3, z: 4 }, equipment: { upper: 22 } });
+    expect(ui.adapter.getInitialState()[0]).toMatchObject({ position: { x: 2, y: 3, z: 4 } });
+    expect(ui.adapter.getInitialState()[0]).not.toHaveProperty("equipment");
     ui.adapter.dispatch({ type: "move-local", position: { x: 5, y: 3, z: 4 } });
     harness.scene.onBeforeRenderObservable.notifyObservers(harness.scene);
     expect(ui.adapter.getInitialState()[0]!.position.x).toBe(2);
@@ -86,7 +87,7 @@ describe("native slice runtime startup", () => {
   });
 
   it("rejects an incomplete native catalog before allocating runtime actors", async () => {
-    runtimeBoundaryMocks.load.mockResolvedValueOnce({ models: new Map(), npcProfiles: new Map() });
+    runtimeBoundaryMocks.load.mockResolvedValueOnce({ ...servedCharacterZeroCatalogSelection, models: new Map(), npcProfiles: new Map() });
     await expect(startRuntime(baseRuntimeSettings, new AbortController().signal)).rejects.toThrow("selected native character, Musveren or equipment");
     expect(runtimeBoundaryMocks.uis).toEqual([]); expect(runtimeBoundaryMocks.registries).toEqual([]); expect(runtimeBoundaryMocks.section).not.toHaveBeenCalled();
   });

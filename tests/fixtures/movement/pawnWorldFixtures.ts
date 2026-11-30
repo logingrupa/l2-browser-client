@@ -15,7 +15,7 @@ export const syntheticPawnRadius = 9;
 export const syntheticPawnHalfHeight = 23;
 export const pawnRules: MovementNativeRules = committedMovementRules();
 export const committedMoveTypes = { walk: pawnRules.pawn.walkMoveType, run: pawnRules.pawn.runMoveType };
-export const sourcedHumanFighterSpeed = nativeSliceSpeedProfile("human-male-fighter", 100);
+export const sourcedHumanFighterSpeed = nativeSliceSpeedProfile("LineageWarrior.MFighter", 100);
 
 interface BoxPhysicsFields {
   readonly water: boolean | null;

@@ -5,7 +5,6 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { nativeSandboxConfiguration } from "../../src/runtime/nativeSandboxConfiguration";
 import { nativeSandboxPresentation } from "../../src/scene/presentationConfiguration";
-import { defaultNativePlayerProfile } from "../../src/assets/native/loadNativePlayerProfiles";
 
 const staged = existsSync(resolve("public/l2/catalog.json"));
 const evidence = resolve(process.env.NATIVE_SLICE_EVIDENCE ?? "artifacts/native-parity/browser");
@@ -16,7 +15,6 @@ const read = (page: Page) => page.evaluate(() => {
 const entity = async (page: Page, id = "local-player") => (await read(page)).entities.find(item => item.id === id)!;
 const libraryMaterialName = (sourceObject: string) => `UE2 material: ${sourceObject}`;
 const starterMaterial = libraryMaterialName("MFighter.UpBody.MFighter_m001_t02_u");
-const leatherMaterial = libraryMaterialName("MFighter.UpBody.MFighter_m001_t04_u");
 const hash = (bytes: string | Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 function object(value: unknown): Record<string, unknown> {
   if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error("Expected a source object.");
@@ -27,14 +25,25 @@ function objects(value: unknown): Record<string, unknown>[] {
   return value.map(object);
 }
 interface SourceRig { modelSha256: string; skeletonBones: number[]; skinMeshes: number; clips: string[] }
+interface ServedDefaultPlayerProfile { catalogId: string; name: string; collisionHeight: number; clips: { idle: string; run: string; attack: string } }
+async function servedDefaultPlayerProfile(catalog: Record<string, unknown>): Promise<ServedDefaultPlayerProfile> {
+  for (const record of objects(catalog.playerProfiles)) {
+    if (typeof record.manifest !== "string") throw new Error("Unexpected served player profile manifest path.");
+    const manifest = object(JSON.parse(await readFile(resolve("public", record.manifest.slice(1)), "utf8")));
+    const profile = objects(manifest.profiles).find(row => row.id === nativeSandboxConfiguration.playerProfileId);
+    if (profile) return profile as unknown as ServedDefaultPlayerProfile;
+  }
+  throw new Error(`The served player profile ${nativeSandboxConfiguration.playerProfileId} is missing.`);
+}
 async function sandboxState() {
-  const { leatherShirt, materialOverrideEnabled, materialEntityId, materialSource, materialTint, materialRoughness } = nativeSandboxConfiguration;
-  const settings = { leatherShirt, materialOverrideEnabled, materialEntityId, materialSource, materialTint: [...materialTint], materialRoughness };
-  const { idle, run, attack } = defaultNativePlayerProfile.clips;
-  const clips = { idle, run, attack };
+  const { materialOverrideEnabled, materialEntityId, materialTint, materialRoughness } = nativeSandboxConfiguration;
+  const settings = { materialOverrideEnabled, materialEntityId, materialTint: [...materialTint], materialRoughness };
   const { alpha, beta, radius } = nativeSandboxPresentation.camera;
   const camera = { alpha, beta, radius };
   const catalog = object(JSON.parse(await readFile(resolve("public/l2/catalog.json"), "utf8")));
+  const playerProfile = await servedDefaultPlayerProfile(catalog);
+  const { idle, run, attack } = playerProfile.clips;
+  const clips = { idle, run, attack };
   const models = objects(catalog.models);
   const rig = async (id: string): Promise<SourceRig> => {
     const matching = models.filter(model => model.id === id); expect(matching).toHaveLength(1);
@@ -59,51 +68,34 @@ async function sandboxState() {
     const clips = objects(gltf.animations).map(clip => { if (typeof clip.name !== "string") throw new Error("Source clip name is missing."); return clip.name; });
     return { modelSha256, skeletonBones, skinMeshes, clips };
   };
-  const [fighter, armor, musveren] = await Promise.all([rig("human-male-fighter:0"), rig("fighter-equipment:0"), rig("musveren:0")]);
+  const [fighter, musveren] = await Promise.all([rig(playerProfile.catalogId), rig("musveren:0")]);
   expect(fighter.skeletonBones).toEqual([70, 70, 70, 70, 1, 1, 1]); expect(fighter.skinMeshes).toBe(7);
-  expect(armor.skeletonBones).toEqual([70]); expect(armor.skinMeshes).toBe(1);
   expect(musveren.skeletonBones).toEqual([49]); expect(musveren.skinMeshes).toBe(2);
   for (const clip of [clips.idle, clips.run, clips.attack]) expect(fighter.clips).toContain(clip);
-  return { settings, clips, camera, fighter, armor, musveren };
+  return { settings, clips, camera, fighter, musveren, playerProfile };
 }
 type SandboxState = Awaited<ReturnType<typeof sandboxState>>;
-function assertRigs(snapshot: Awaited<ReturnType<typeof read>>, sandbox: SandboxState, equipped: boolean, hasMusveren = true) {
+function assertRigs(snapshot: Awaited<ReturnType<typeof read>>, sandbox: SandboxState, hasMusveren = true) {
   const fighter = snapshot.entities.find(item => item.id === "local-player")!;
-  const expectedBones = [...sandbox.fighter.skeletonBones, ...(equipped ? sandbox.armor.skeletonBones : [])];
-  expect(fighter.skeletons.map(skeleton => skeleton.bones).sort((a, b) => a - b)).toEqual(expectedBones.sort((a, b) => a - b));
-  expect(fighter.parts).toHaveLength(equipped ? 8 : 7);
+  expect(fighter.skeletons.map(skeleton => skeleton.bones).sort((a, b) => a - b)).toEqual([...sandbox.fighter.skeletonBones].sort((a, b) => a - b));
+  expect(fighter.parts).toHaveLength(7);
   expect(fighter.parts.filter(part => part.enabled)).toHaveLength(7);
-  expect(fighter.parts.find(part => part.material === starterMaterial)?.enabled).toBe(!equipped);
-  if (equipped) expect(fighter.parts.find(part => part.material === leatherMaterial)?.enabled).toBe(true);
-  else expect(fighter.parts.some(part => part.material === leatherMaterial)).toBe(false);
+  expect(fighter.parts.find(part => part.material === starterMaterial)?.enabled).toBe(true);
   if (hasMusveren) expect(snapshot.entities.find(item => item.id === "native-musveren")!.skeletons.map(skeleton => skeleton.bones)).toEqual(sandbox.musveren.skeletonBones);
-  expect(snapshot.skinMeshes).toHaveLength(sandbox.fighter.skinMeshes + (equipped ? sandbox.armor.skinMeshes : 0) + (hasMusveren ? sandbox.musveren.skinMeshes : 0));
+  expect(snapshot.skinMeshes).toHaveLength(sandbox.fighter.skinMeshes + (hasMusveren ? sandbox.musveren.skinMeshes : 0));
   expect(snapshot.skinMeshes.every(mesh => typeof mesh === "object" && mesh !== null && "applied" in mesh && mesh.applied === true && "normalized" in mesh && mesh.normalized === false)).toBe(true);
 }
-async function waitForEquipment(page: Page, equipped: boolean) {
+async function waitForStarterParts(page: Page) {
   await expect.poll(async () => {
     const fighter = await entity(page);
     return { parts: fighter.parts.length, enabled: fighter.parts.filter(part => part.enabled).length,
-      starter: fighter.parts.find(part => part.material === starterMaterial)?.enabled,
-      leather: fighter.parts.some(part => part.material === leatherMaterial && part.enabled) };
-  }, { timeout: 90_000 }).toEqual({ parts: equipped ? 8 : 7, enabled: 7, starter: !equipped, leather: equipped });
+      starter: fighter.parts.find(part => part.material === starterMaterial)?.enabled };
+  }, { timeout: 90_000 }).toEqual({ parts: 7, enabled: 7, starter: true });
 }
-async function assertMaterialOverride(page: Page, sandbox: SandboxState) {
-  const { settings } = sandbox;
-  const selected = (await read(page)).entities.find(item => item.id === settings.materialEntityId);
-  const matched = settings.materialOverrideEnabled ? selected?.parts.filter(part => part.enabled && part.material === settings.materialSource).length ?? 0 : 0;
-  await expect.poll(async () => (await read(page)).materialOverride?.matchedMeshes).toBe(matched);
+async function assertMaterialOverrideDisabled(page: Page) {
+  await expect.poll(async () => (await read(page)).materialOverride?.matchedMeshes).toBe(0);
   const override = (await read(page)).materialOverride;
-  expect(override).toBeDefined(); expect(override?.enabled).toBe(settings.materialOverrideEnabled);
-  expect(override?.failure).toBeNull();
-  if (settings.materialOverrideEnabled) {
-    expect(override?.entityId).toBe(settings.materialEntityId); expect(override?.sourceMaterial).toBe(settings.materialSource);
-    expect(override?.tint).toEqual(settings.materialTint); expect(override?.roughness).toBe(settings.materialRoughness);
-    for (const material of override!.materials) {
-      expect(material.roughness).toBe(settings.materialRoughness);
-      material.albedo.forEach((channel, index) => expect(channel).toBeCloseTo(material.sourceAlbedo[index]! * settings.materialTint[index]!, 10));
-    }
-  }
+  expect(override).toMatchObject({ enabled: false, sourceMaterial: null, failure: null });
 }
 async function spawnedRootAboveRayHitBeyondCollisionHeightByFloorKind(): Promise<ReadonlyMap<string, number>> {
   const placement = JSON.parse(await readFile(resolve("tests/fixtures/movement/pawn-floor-placement-rm12.json"), "utf8")) as {
@@ -127,17 +119,17 @@ async function ready(page: Page, sandbox: SandboxState) {
   await expect(page.locator("#canvas")).toBeVisible();
   await expect(page.getByTestId("entity-count")).toHaveText("2", { timeout: 120_000 });
   await expect.poll(async () => (await read(page)).entities.filter(item => item.hasNativeModel).length, { timeout: 90_000 }).toBe(2);
-  await waitForEquipment(page, sandbox.settings.leatherShirt);
+  await waitForStarterParts(page);
   await expect.poll(async () => (await entity(page)).playback?.activeClip).toBe(sandbox.clips.idle);
   const state = await read(page);
   expect(state.camera?.radius).toBeCloseTo(sandbox.camera.radius, 10);
   expect(state.camera?.alpha).toBeCloseTo(sandbox.camera.alpha, 10);
   expect(state.camera?.beta).toBeCloseTo(sandbox.camera.beta, 10);
-  assertRigs(state, sandbox, sandbox.settings.leatherShirt);
-  await assertMaterialOverride(page, sandbox);
+  assertRigs(state, sandbox);
+  await assertMaterialOverrideDisabled(page);
 }
 
-test("native packages retain rigs, change equipment, hold death, move and clean up", async ({ page }) => {
+test("native packages retain rigs, hold death, move and clean up", async ({ page }) => {
   test.skip(!staged, "Run pnpm assets:migrate --stage-runtime first.");
   test.setTimeout(240_000);
   const errors = errorsFor(page);
@@ -160,11 +152,11 @@ test("native packages retain rigs, change equipment, hold death, move and clean 
   expect(initial).not.toHaveProperty("fog");
   expect(initial.viewFog?.source).toEqual(expect.any(String));
   await expect(page.getByTestId("fps")).toBeVisible();
-  assertRigs(initial, sandbox, sandbox.settings.leatherShirt);
+  assertRigs(initial, sandbox);
   await expect.poll(() => page.evaluate(() => window.__nativeSlice!.snapshot().collisionCells!.status), { timeout: 120_000 }).toBe("resident");
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   const rootAboveRayHitBeyondCollisionHeight = await spawnedRootAboveRayHitBeyondCollisionHeightByFloorKind();
-  const collisionHeightByEntityId = new Map([["local-player", defaultNativePlayerProfile.collisionHeight], ["native-musveren", initial.nativeNpcProfile!.collisionHeight]]);
+  const collisionHeightByEntityId = new Map([["local-player", sandbox.playerProfile.collisionHeight], ["native-musveren", initial.nativeNpcProfile!.collisionHeight]]);
   const presentedPawns = await page.evaluate(() => window.__nativeSlice!.snapshot().movement!.presenter.pawns);
   const settledEntities = (await read(page)).entities;
   for (const actor of settledEntities) {
@@ -198,21 +190,11 @@ test("native packages retain rigs, change equipment, hold death, move and clean 
   expect((await read(page)).world?.terrainMaterial).toBe("neutral-inspection");
   await page.getByRole("button", { name: "Source textures", exact: true }).click();
   expect((await read(page)).world?.terrainMaterial).toBe("candidate-source-textures");
-  await page.getByTestId("dev-tab-character").click();
-  await page.getByRole("button", { name: "Leather shirt", exact: true }).click();
-  await waitForEquipment(page, true);
-  const equipped = await entity(page);
-  assertRigs(await read(page), sandbox, true);
-  expect(equipped.playback?.activeClip).toBe(sandbox.clips.run);
-  await page.getByRole("button", { name: "Starter shirt", exact: true }).click();
-  await waitForEquipment(page, false);
-  await assertMaterialOverride(page, sandbox);
-  assertRigs(await read(page), sandbox, false);
+  const running = await entity(page);
+  expect(running.playback?.activeClip).toBe(sandbox.clips.run);
+  await assertMaterialOverrideDisabled(page);
+  assertRigs(await read(page), sandbox);
   expect((await read(page)).skinMeshes).toHaveLength(9);
-  await page.getByRole("button", { name: "Leather shirt", exact: true }).click();
-  await waitForEquipment(page, true);
-  await assertMaterialOverride(page, sandbox);
-  assertRigs(await read(page), sandbox, true);
   await page.getByTestId("dev-tab-combat").click();
   await page.getByRole("button", { name: "Musveren death", exact: true }).click();
   await expect.poll(async () => (await entity(page, "native-musveren")).playback?.playing, { timeout: 35_000 }).toBe(false);
@@ -238,7 +220,7 @@ test("native packages retain rigs, change equipment, hold death, move and clean 
   await page.getByTestId("dev-sheet-toggle").click();
   await mkdir(evidence, { recursive: true });
   await page.screenshot({ path: resolve(evidence, "native-desktop.png") });
-  await writeFile(resolve(evidence, "native-desktop.json"), JSON.stringify({ sandbox, initial, equipped, dead, final: await read(page), errors,
+  await writeFile(resolve(evidence, "native-desktop.json"), JSON.stringify({ sandbox, initial, running, dead, final: await read(page), errors,
     scope: "WebGPU functional check; not native visual parity or a performance benchmark." }, null, 2));
   await page.getByTestId("dev-sheet-toggle").click();
   await page.getByTestId("dev-tab-world").click();
@@ -255,12 +237,12 @@ test("native packages retain rigs, change equipment, hold death, move and clean 
   await expect(page.getByTestId("target-name")).toHaveText("Greater Musveren");
   await page.getByRole("button", { name: "Despawn target", exact: true }).click();
   await expect(page.getByTestId("entity-count")).toHaveText("1");
-  assertRigs(await read(page), sandbox, true, false);
-  expect((await read(page)).skinMeshes).toHaveLength(8);
+  assertRigs(await read(page), sandbox, false);
+  expect((await read(page)).skinMeshes).toHaveLength(7);
   expect(errors).toEqual([]);
 });
 
-test("native actors and equipment remain usable on a landscape phone", async ({ browser }) => {
+test("native actors remain usable on a landscape phone", async ({ browser }) => {
   test.skip(!staged, "Run pnpm assets:migrate --stage-runtime first.");
   test.setTimeout(180_000);
   const context = await browser.newContext({ viewport: { width: 932, height: 430 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
@@ -272,16 +254,13 @@ test("native actors and equipment remain usable on a landscape phone", async ({ 
     await page.getByRole("button", { name: "Run", exact: true }).tap();
     await expect.poll(async () => (await entity(page)).playback?.activeClip).toBe(sandbox.clips.run);
     await page.getByTestId("dev-sheet-toggle").tap();
-    await page.getByTestId("dev-tab-character").tap();
-    await page.getByRole("button", { name: "Leather shirt", exact: true }).tap();
-    await waitForEquipment(page, true);
-    assertRigs(await read(page), sandbox, true);
+    assertRigs(await read(page), sandbox);
     await page.getByRole("button", { name: "Idle", exact: true }).tap();
     await page.getByTestId("dev-tab-general").tap();
     await page.getByRole("button", { name: "Pause", exact: true }).tap();
     await page.getByTestId("dev-sheet-toggle").tap();
-    await page.getByRole("button", { name: "Select Human male fighter", exact: true }).tap();
-    await expect(page.getByTestId("target-name")).toHaveText("Human male fighter");
+    await page.getByRole("button", { name: `Select ${sandbox.playerProfile.name}`, exact: true }).tap();
+    await expect(page.getByTestId("target-name")).toHaveText(sandbox.playerProfile.name);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(932);
     await mkdir(evidence, { recursive: true });
     await page.screenshot({ path: resolve(evidence, "native-mobile.png") });

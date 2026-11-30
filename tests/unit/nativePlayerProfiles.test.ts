@@ -1,12 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { defaultNativePlayerProfile, loadNativePlayerProfiles, validateNativePlayerAssets, type NativePlayerProfile } from "../../src/assets/native/loadNativePlayerProfiles";
+import { loadNativePlayerProfiles, validateNativePlayerAssets, type NativePlayerProfile } from "../../src/assets/native/loadNativePlayerProfiles";
 import { loadNativeActorCatalog } from "../../src/assets/native/loadNativeCatalog";
 import { nativeAliasCoverage, nativeAliasCoverageText, nativeAnimationAliases } from "../../src/assets/native/nativeAnimationAliases";
 import { readAssetPackage, sha256 } from "../../src/assets/package/readAssetPackage";
 import { assetFixture } from "../fixtures/assetPackageFixture";
-import { fixturePlayerProfile, servedPlayerProfileRows } from "../support/nativeActorCatalogFixtures";
+import {
+  fixturePlayerProfile, servedCharacterZeroPlayerProfile, servedCharacterZeroProfileRow, servedPlayerProfileRows,
+} from "../support/nativeActorCatalogFixtures";
 
 const encoder = new TextEncoder();
 const profile = fixturePlayerProfile;
@@ -27,17 +29,23 @@ function serve(files: Map<string, Uint8Array>) {
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe("native player profile loading and source boundaries", () => {
-  it("keeps the original male default without fetching a character manifest", async () => {
+  it("holds no built-in profile and fetches nothing when the catalog lists no player profiles", async () => {
     const fetcher = serve(new Map());
-    expect(await loadNativePlayerProfiles([], new AbortController().signal)).toEqual({
-      profiles: new Map([[defaultNativePlayerProfile.id, defaultNativePlayerProfile]]), unresolved: new Map() });
+    expect(await loadNativePlayerProfiles([], new AbortController().signal)).toEqual({ profiles: new Map(), unresolved: new Map() });
     expect(fetcher).not.toHaveBeenCalled();
   });
-  it("loads an immutable additional profile with its own dimensions and equipment", async () => {
+  it("loads a staged profile with its own dimensions and equipment", async () => {
     const input = await manifest(); serve(new Map([[input.record.manifest, input.bytes]]));
     const { profiles } = await loadNativePlayerProfiles([input.record], new AbortController().signal);
-    expect(profiles.size).toBe(2); expect(profiles.get(profile.id)).toEqual(profile);
-    expect(profiles.get(defaultNativePlayerProfile.id)).toEqual(defaultNativePlayerProfile);
+    expect([...profiles.keys()]).toEqual([profile.id]); expect(profiles.get(profile.id)).toEqual(profile);
+  });
+  it("loads the served character-0 row as chargrp row 0 LineageWarrior.MFighter on character-model:0 with no upper items", async () => {
+    const input = await manifest([servedCharacterZeroProfileRow]); serve(new Map([[input.record.manifest, input.bytes]]));
+    const { profiles, unresolved } = await loadNativePlayerProfiles([input.record], new AbortController().signal);
+    expect([...profiles.keys()]).toEqual(["character-0"]); expect(unresolved.size).toBe(0);
+    expect(profiles.get("character-0")).toEqual(servedCharacterZeroPlayerProfile);
+    expect(profiles.get("character-0")).toMatchObject({ chargrpIndex: 0, name: "LineageWarrior.MFighter", catalogId: "character-model:0",
+      assetId: "interlude:assembly:character-0", collisionRadius: 9, collisionHeight: 23, upperItems: [] });
   });
   it.each(["hash", "length", "path"])("rejects %s tampering before using a profile", async field => {
     const input = await manifest(); const record = { ...input.record };
@@ -56,11 +64,10 @@ describe("native player profile loading and source boundaries", () => {
     const input = await manifest([{ ...profile, ...patch }]); serve(new Map([[input.record.manifest, input.bytes]]));
     await expect(loadNativePlayerProfiles([input.record], new AbortController().signal)).rejects.toThrow();
   });
-  it("keeps a chargrpIndex of a staged profile and gives the built-in default none", async () => {
+  it("keeps a chargrpIndex of a staged profile", async () => {
     const input = await manifest([{ ...profile, chargrpIndex: 3 }]); serve(new Map([[input.record.manifest, input.bytes]]));
     const { profiles } = await loadNativePlayerProfiles([input.record], new AbortController().signal);
     expect(profiles.get(profile.id)!.chargrpIndex).toBe(3);
-    expect(profiles.get(defaultNativePlayerProfile.id)).not.toHaveProperty("chargrpIndex");
   });
   it.each([-1, "3", 1.5])("refuses the chargrpIndex %j", async chargrpIndex => {
     const input = await manifest([{ ...profile, chargrpIndex }]); serve(new Map([[input.record.manifest, input.bytes]]));
@@ -69,22 +76,6 @@ describe("native player profile loading and source boundaries", () => {
   it("refuses duplicate profile identities", async () => {
     const input = await manifest([profile, profile]); serve(new Map([[input.record.manifest, input.bytes]]));
     await expect(loadNativePlayerProfiles([input.record], new AbortController().signal)).rejects.toThrow("duplicated");
-  });
-  it.each([
-    { collisionRadius: 10 }, { catalogId: "other-fighter:0" }, { sourceSha256: "c".repeat(64) }, { actorScale: [2, 2, 2] },
-    { clips: { ...defaultNativePlayerProfile.clips, idle: "Wait_1HS_MFighter" } }, { upperItems: [] },
-  ])("refuses a staged built-in male fighter row with another identity %j", async patch => {
-    const input = await manifest([{ ...defaultNativePlayerProfile, ...patch }]); serve(new Map([[input.record.manifest, input.bytes]]));
-    await expect(loadNativePlayerProfiles([input.record], new AbortController().signal)).rejects.toThrow("built-in male fighter identity");
-  });
-  it("keeps the built-in male fighter first and default when a staged row adds only its aliases", async () => {
-    const aliased = { ...defaultNativePlayerProfile, clips: { ...defaultNativePlayerProfile.clips, walk: "Walk_Hand_MFighter" } };
-    const input = await manifest([profile, aliased]); serve(new Map([[input.record.manifest, input.bytes]]));
-    const { profiles } = await loadNativePlayerProfiles([input.record], new AbortController().signal);
-    expect([...profiles.keys()]).toEqual([defaultNativePlayerProfile.id, profile.id]);
-    expect(profiles.get(defaultNativePlayerProfile.id)!.clips).toEqual(aliased.clips);
-    const twice = await manifest([aliased, aliased]); serve(new Map([[twice.record.manifest, twice.bytes]]));
-    await expect(loadNativePlayerProfiles([twice.record], new AbortController().signal)).rejects.toThrow("duplicated");
   });
   it("rejects mismatched body, missing clips and equipment from another source", async () => {
     const fixture = await assetFixture("model", { source: { edition: "interlude", package: "Fixture", object: profile.sourceObject,
@@ -106,7 +97,7 @@ describe("native player profile loading and source boundaries", () => {
     const catalog = { schemaVersion: 1, playerProfiles: [input.record], npcProfiles: [],
       models: [...selected.map(id => ({ id, archive, archiveSha256 })),
         { id: "musveren:0", archive: otherArchive, archiveSha256: otherHash, source: { object: "LineageMonsters.field_stalker_m00" } },
-        { id: "human-male-fighter:0", archive: otherArchive, archiveSha256: otherHash }],
+        { id: "character-model:0", archive: otherArchive, archiveSha256: otherHash }],
       sections: [{ id: "retained-world" }] };
     const fetcher = serve(new Map([["/l2/catalog.json", encoder.encode(JSON.stringify(catalog))], [input.record.manifest, input.bytes], [archive, fixture.bytes]]));
     const loaded = await loadNativeActorCatalog(new AbortController().signal, profile.id);
@@ -128,14 +119,8 @@ describe("unresolved player profile collision fields (decision H)", () => {
     const otherProfile = { ...profile, id: "human-female-fighter-fixture" };
     const input = await manifest([otherProfile, femaleFighter]); serve(new Map([[input.record.manifest, input.bytes]]));
     const loaded = await loadNativePlayerProfiles([input.record], new AbortController().signal);
-    expect([...loaded.profiles.keys()]).toEqual([defaultNativePlayerProfile.id, otherProfile.id]);
+    expect([...loaded.profiles.keys()]).toEqual([otherProfile.id]);
     expect(loaded.unresolved).toEqual(new Map([["human-female-fighter", femaleFighterUnresolvedFields]]));
-  });
-  it("keeps the built-in male fighter profile unchanged with nothing unresolved", async () => {
-    serve(new Map());
-    const loaded = await loadNativePlayerProfiles([], new AbortController().signal);
-    expect(loaded.profiles.get(defaultNativePlayerProfile.id)).toBe(defaultNativePlayerProfile);
-    expect(loaded.unresolved.size).toBe(0);
   });
   it.each([
     ["a null dimension without an unresolved entry", { ...profile, collisionRadius: null }, "collision dimension is invalid"],
@@ -164,15 +149,11 @@ describe("unresolved player profile collision fields (decision H)", () => {
 
 describe("native animation alias maps", () => {
   const recipe = JSON.parse(readFileSync(resolve("recipes/native-player-aliases-stage.json"), "utf8")) as { profiles: NativePlayerProfile[] };
-  const base = JSON.parse(readFileSync(resolve("recipes/native-player-mfighter-base.json"), "utf8")) as { profile: NativePlayerProfile };
   async function load(rows: unknown[]) {
     const input = await manifest(rows); serve(new Map([[input.record.manifest, input.bytes]]));
     return (await loadNativePlayerProfiles([input.record], new AbortController().signal)).profiles;
   }
 
-  it("keeps the TypeScript built-in male fighter equal to the base recipe the alias stager starts from", () => {
-    expect(base.profile).toEqual(servedPlayerProfileRows([defaultNativePlayerProfile])[0]);
-  });
   it("accepts the staged alias update for all four Human models with 45 of 46 aliases and no damage clip", async () => {
     const profiles = await load(recipe.profiles);
     expect([...profiles.keys()]).toEqual(["human-male-fighter", "human-female-fighter", "human-male-mystic", "human-female-mystic"]);
@@ -191,12 +172,11 @@ describe("native animation alias maps", () => {
       expect(loaded.clips).not.toHaveProperty("damage");
       expect(loaded.actorScale).toEqual([1, 1, 1]); expect(loaded.sourceUnitsPerMetre).toBe(100);
     }
-    expect(profiles.get("human-male-fighter")).toMatchObject({ ...defaultNativePlayerProfile, clips: expect.objectContaining(defaultNativePlayerProfile.clips) });
     expect(profiles.get("human-male-mystic")).toMatchObject({ collisionRadius: 7.5, collisionHeight: 22.8 });
     expect(profiles.get("human-female-mystic")).toMatchObject({ collisionRadius: 6.5, collisionHeight: 22.5 });
   });
   it("reports profiles without evidence without inventing clips", () => {
-    const bare = nativeAliasCoverage(defaultNativePlayerProfile.clips, undefined);
+    const bare = nativeAliasCoverage(profile.clips, undefined);
     expect(nativeAliasCoverageText(bare)).toBe("4 of 46 aliases");
     expect(bare.rows.find(row => row.alias === "damage")).toMatchObject({ status: "no-evidence", summary: "no staged alias evidence" });
   });

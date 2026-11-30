@@ -8,6 +8,7 @@ import { EntityRegistry } from "../../src/entities/EntityRegistry";
 import { NativeSliceAdapter } from "../../src/world/NativeSliceAdapter";
 import type { WorldEvent } from "../../src/world/worldTypes";
 import { installMiniDom, type MiniDom } from "./support/miniDom";
+import { servedCharacterZeroPresentation } from "../support/localPlayerPresentationFixture";
 
 const createInertVisual: CharacterVisualFactory = (scene, entity) => {
   const root = new TransformNode(entity.id, scene);
@@ -26,7 +27,7 @@ describe("EntityRegistry selection listeners", () => {
     miniDom = installMiniDom();
     engine = new NullEngine();
     scene = new Scene(engine);
-    adapter = new NativeSliceAdapter({ x: 0, y: 0, z: 0 });
+    adapter = new NativeSliceAdapter({ x: 0, y: 0, z: 0 }, servedCharacterZeroPresentation);
     registry = new EntityRegistry(scene, adapter, miniDom.document.createElement("div") as unknown as HTMLElement, () => {}, { createVisual: createInertVisual });
     const events: WorldEvent[] = [];
     const unsubscribe = adapter.subscribe(event => events.push(event));

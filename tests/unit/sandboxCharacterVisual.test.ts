@@ -17,8 +17,9 @@ import type { WorldEntity } from "../../src/world/worldTypes";
 import { installMiniDom, type FakeElement, type MiniDom } from "./support/miniDom";
 import { fixturePlayerProfile, modelArchiveFixture, serveStoreFiles } from "../support/nativeActorCatalogFixtures";
 import { catalogWith } from "../support/nativeCatalogIndexFixtures";
+import { servedCharacterZeroPresentation } from "../support/localPlayerPresentationFixture";
 
-const loadedProfileId = "human-male-fighter";
+const loadedProfileId = "character-0";
 const loadedAppearanceId = `native-player:${loadedProfileId}`;
 const generatedProfile = { ...fixturePlayerProfile, id: "character-1", chargrpIndex: 1, catalogId: "character-model:1", upperItems: [],
   actorScale: [1, 2, 3] as const };
@@ -39,7 +40,7 @@ function catalogIndexOver(lookups: readonly NativeCatalogLookup[]): NativeCatalo
 }
 
 const characterLookups: readonly NativeCatalogLookup[] = [
-  { status: "converted", key: "character:0", namedGaps: [], record: { chargrpIndex: 0, playerProfileId: loadedProfileId, catalogId: "human-male-fighter:0" } },
+  { status: "converted", key: "character:0", namedGaps: [], record: { chargrpIndex: 0, playerProfileId: loadedProfileId, catalogId: "character-model:0" } },
   { status: "converted", key: "character:1", namedGaps: [], record: { chargrpIndex: 1, playerProfileId: "character-1", catalogId: "character-model:1" } },
   { status: "converted", key: "character:5", namedGaps: [], record: { chargrpIndex: 5, playerProfileId: "character-5", catalogId: "character-model:5" } },
   { status: "gap", key: "character:4", reason: "converter-refused:chargrp row 4", coverageStatus: "gap" },
@@ -100,6 +101,7 @@ describe("spawn-character presentation through the catalog index", () => {
     expect([...sources.characterProfiles.keys()]).toEqual(["native-player:character-1"]);
     expect(registered.clips).toEqual(generatedProfile.clips);
     expect(registered.actorScale?.asArray()).toEqual([1, 2, 3]);
+    expect(registered.generatedProfile).toBe(generatedProfile);
     expect(typeof registered.asset).toBe("function");
   });
 
@@ -143,7 +145,7 @@ describe("spawn-character presentation through the catalog index", () => {
 
   it("passes an entity without a template index to the next factory unchanged", () => {
     const nextFactory = nextFactoryDouble();
-    const player: WorldEntity = { id: "local-player", kind: "local-player", displayName: "Fighter", appearanceId: "native-human-fighter",
+    const player: WorldEntity = { id: "local-player", kind: "local-player", displayName: "Fighter", appearanceId: "native-player:character-0",
       health: 100, maximumHealth: 100, position: origin, orientationRadians: 0, animation: "idle" };
     const visual = sandboxCharacterVisualFactory(catalogIndexOver(characterLookups), nextFactory, appearanceOfCharacterRecord)(scene, player);
     expect(nextFactory.mock.calls[0]![1]).toBe(player);
@@ -157,7 +159,7 @@ describe("spawn-character presentation through the catalog index", () => {
 
   describe("through the native slice adapter and the entity registry", () => {
     function registryOverAdapter(lookups: readonly NativeCatalogLookup[], actorClipPlayer?: (entityId: string) => ActorClipPlayer | undefined) {
-      const adapter = new NativeSliceAdapter(origin);
+      const adapter = new NativeSliceAdapter(origin, servedCharacterZeroPresentation);
       const labels = dom.document.createElement("div");
       dom.document.body.append(labels);
       const nextFactory = nextFactoryDouble();

@@ -1,14 +1,25 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { vi } from "vitest";
-import { defaultNativePlayerProfile, type NativePlayerProfile } from "../../src/assets/native/loadNativePlayerProfiles";
+import type { NativePlayerProfile } from "../../src/assets/native/loadNativePlayerProfiles";
 import { sha256 } from "../../src/assets/package/readAssetPackage";
 import { convertedActorForwardAxis } from "../../src/assets/native/convertedActorForwardAxis";
 import { assetFixture } from "../fixtures/assetPackageFixture";
 
+interface ServedCharacterZeroFixture {
+  readonly profile: Readonly<Record<string, unknown>> & { readonly forwardAxis: unknown };
+}
+
+const servedCharacterZeroFixture = JSON.parse(readFileSync(resolve("tests/fixtures/players/served-character-0-player-profile.json"), "utf8")) as ServedCharacterZeroFixture;
+export const servedCharacterZeroProfileRow: Readonly<Record<string, unknown>> = servedCharacterZeroFixture.profile;
+const { forwardAxis: _servedForwardAxis, ...servedCharacterZeroProfileFields } = servedCharacterZeroFixture.profile;
+export const servedCharacterZeroPlayerProfile = servedCharacterZeroProfileFields as unknown as NativePlayerProfile;
+
 export const fixturePlayerProfile: NativePlayerProfile = {
-  ...defaultNativePlayerProfile, id: "human-female-fighter", name: "Human female fighter", catalogId: "human-female-fighter:0",
+  id: "human-female-fighter", name: "Human female fighter", catalogId: "human-female-fighter:0",
   assetId: "fixture-model", sourceObject: "Fixture.Female", sourceSha256: "a".repeat(64),
   clips: { idle: "Wait_Native", run: "Wait_Native", attack: "Wait_Native", death: "Wait_Native" },
-  collisionRadius: 8, collisionHeight: 23.5,
+  actorScale: [1, 1, 1], collisionRadius: 8, collisionHeight: 23.5, sourceUnitsPerMetre: 100,
   upperItems: [{ itemId: 22, catalogId: "female-equipment:0", sourceObject: "Fixture.Female", sourceSha256: "a".repeat(64) }],
   sourceEvidence: { fixture: true }, limitations: ["Synthetic fixture, not native acceptance."],
 };

@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { defaultNativePlayerProfile } from "../../src/assets/native/loadNativePlayerProfiles";
+import { fixturePlayerProfile, servedCharacterZeroPlayerProfile } from "../support/nativeActorCatalogFixtures";
 import {
   actorSoundsCatalogKey, buildNativeCatalogIndex, characterCatalogKey, describeNativeCatalogLookup, itemCatalogKey, unavailableNativeCatalogIndex, npcCatalogKey,
   parseItemModelRecordId, skillCatalogKey, tableCatalogKey, tileCatalogKey, windowCatalogKey,
@@ -33,8 +33,7 @@ describe("native catalog L2-ID index", () => {
     expect(index.lookup(npcCatalogKey(1))).toEqual({ status: "not-in-catalog", key: "npc:1", reason: "not in catalog" });
     expect(index.lookup(npcCatalogKey(20001))).toEqual({ status: "not-in-catalog", key: "npc:20001",
       reason: "NPC profile staged but mesh LineageMonsters.unconverted_m00 has no converted model" });
-    expect(index.lookup(itemCatalogKey(22))).toEqual({ status: "converted", key: "item:22", namedGaps: [],
-      record: { itemId: 22, slot: "upper", catalogIds: ["fighter-equipment:0"], playerProfileIds: ["human-male-fighter"] } });
+    expect(index.lookup(itemCatalogKey(22))).toEqual({ status: "not-in-catalog", key: "item:22", reason: "not in catalog" });
     expect(index.lookup(skillCatalogKey(3, 1))).toEqual({ status: "converted", key: "skill:3:1", namedGaps: [],
       record: { skillId: 3, level: 1, effectComponentId: "interlude:skill:3:level:1:raw-source-dispatch" } });
     expect(index.lookup(skillCatalogKey(3, 2)).status).toBe("not-in-catalog");
@@ -45,18 +44,20 @@ describe("native catalog L2-ID index", () => {
     expect(index.keys("npc:")).toEqual(["npc:20001", "npc:21622"]);
   });
 
-  it("answers item keys from item model records with the body-part slot built from the record id", async () => {
-    const catalog = await inlineCatalog();
-    const index = await buildNativeCatalogIndex({ ...catalog, models: [...catalog.models,
+  it("answers item keys from item model records with the body-part slot built from the record id, after a staged profile upper item", async () => {
+    const fighterUpperItemProfile = { ...fixturePlayerProfile, id: "fighter-upper-item-fixture",
+      upperItems: [{ itemId: 22, catalogId: "fighter-equipment:0", sourceObject: "Fighter.MFighter_m001_u", sourceSha256: "a".repeat(64) }] };
+    const catalog = await profileCatalog([musverenProfile], [fighterUpperItemProfile], [model("fighter-equipment:0", "Fighter.MFighter_m001_u"),
       model("interlude:item:1:body-part:7:weapon", "LineageWeapons.small_sword_m00_wp"),
       model("interlude:item:26:body-part:6:armor:2", "Fighter.FFighter_m002_l"), model("interlude:item:26:body-part:6:armor:0", "Fighter.MFighter_m002_l"),
-      model("interlude:item:22:body-part:10:armor:0", "Fighter.MFighter_m001_u")] }, new AbortController().signal);
+      model("interlude:item:22:body-part:10:armor:0", "Fighter.MFighter_m001_u")]);
+    const index = await buildNativeCatalogIndex(catalog, new AbortController().signal);
     expect(index.lookup(itemCatalogKey(1))).toEqual({ status: "converted", key: "item:1", namedGaps: [],
       record: { itemId: 1, slot: "body-part:7", catalogIds: ["interlude:item:1:body-part:7:weapon"], playerProfileIds: [] } });
     expect(index.lookup(itemCatalogKey(26))).toEqual({ status: "converted", key: "item:26", namedGaps: [], record: { itemId: 26, slot: "body-part:6",
       catalogIds: ["interlude:item:26:body-part:6:armor:0", "interlude:item:26:body-part:6:armor:2"], playerProfileIds: [] } });
     expect(index.lookup(itemCatalogKey(22))).toEqual({ status: "converted", key: "item:22", namedGaps: [],
-      record: { itemId: 22, slot: "upper", catalogIds: ["fighter-equipment:0"], playerProfileIds: ["human-male-fighter"] } });
+      record: { itemId: 22, slot: "upper", catalogIds: ["fighter-equipment:0"], playerProfileIds: ["fighter-upper-item-fixture"] } });
     expect(index.keys("item:")).toEqual(["item:1", "item:22", "item:26"]);
   });
 
@@ -286,7 +287,7 @@ describe("native catalog table and window keys", () => {
   });
 });
 
-const femaleFighterProfile = { ...defaultNativePlayerProfile, id: "human-female-fighter", name: "Human female fighter", catalogId: "human-female-fighter:0" };
+const femaleFighterProfile = { ...servedCharacterZeroPlayerProfile, id: "human-female-fighter", name: "Human female fighter", catalogId: "human-female-fighter:0" };
 const femaleMysticProfile = { ...femaleFighterProfile, id: "human-female-mystic", catalogId: "human-female-mystic:0" };
 
 async function profileCatalog(npcProfiles: unknown[], playerProfiles: unknown[], models: unknown[]) {

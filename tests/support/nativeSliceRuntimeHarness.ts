@@ -10,6 +10,7 @@ import { createNativeSliceRuntime, type NativeSliceRuntimeOptions, type NativeSl
 import { catalogNativeSliceWorldSource, type NativeSliceWorldSource } from "../../src/runtime/nativeSliceWorldSource";
 import { evaluateNativeFlameFade, selectNativeFlameFrame, type NativeFlameReplayTime } from "../../src/scene/world/nativeFlameMaterials";
 import type { VariableInfo } from "../../src/ui/devSheet/types";
+import { servedCharacterZeroPlayerProfile } from "./nativeActorCatalogFixtures";
 
 vi.mock("../../src/scene/world/loadNativeMovers", () => ({ loadNativeMovers: vi.fn(async () => null) }));
 
@@ -79,7 +80,10 @@ export const emptyNativeCatalog = { schemaVersion: 1, models: [], textures: [], 
   animationAudio: [], combatAudio: [], worldAudio: [], effectComponents: [], tables: [], windows: [], tiles: [], materialPrograms: [], fonts: [], environments: [], skies: [], servedCatalogSha256: "c".repeat(64),
   laneCatalogSha256: null };
 
-export const baseRuntimeSettings: NativeSliceSettings = { origin: new Vector3(2, 3, 4), leatherShirt: true };
+export const servedCharacterZeroCatalogSelection = { playerProfile: servedCharacterZeroPlayerProfile,
+  playerProfiles: new Map([[servedCharacterZeroPlayerProfile.id, servedCharacterZeroPlayerProfile]]) };
+
+export const baseRuntimeSettings: NativeSliceSettings ={ playerProfileId: servedCharacterZeroPlayerProfile.id, origin: new Vector3(2, 3, 4) };
 
 export interface SourceSectionFixture {
   readonly authored: ReturnType<typeof MeshBuilder.CreateBox>;
@@ -122,8 +126,8 @@ function resetRuntimeBoundaryMocks() {
   mocks.releaseSandboxWindowLayer.mockReset();
   mocks.sandboxWindowLayer.mockReset().mockReturnValue({ layer: { open: vi.fn(), refresh() {}, dispose() {} },
     release: mocks.releaseSandboxWindowLayer });
-  mocks.load.mockResolvedValue({ models: new Map([["human-male-fighter:0", {}], ["musveren:0", { manifest: { source: { object: "Native.Musveren" } } }], ["fighter-equipment:0", {}]]),
-    npcProfiles: new Map([["npc:21622", { id: "npc:21622", npcId: 21622, mesh: "Native.Musveren", collisionHeight: 36, sourceUnitsPerMetre: 100, drawScale: 1.2, drawScale3D: [1, 1, 1] }]]) });
+  mocks.load.mockResolvedValue({ models: new Map([[servedCharacterZeroPlayerProfile.catalogId, {}], ["musveren:0", { manifest: { source: { object: "Native.Musveren" } } }]]),
+    ...servedCharacterZeroCatalogSelection, npcProfiles: new Map([["npc:21622", { id: "npc:21622", npcId: 21622, mesh: "Native.Musveren", collisionHeight: 36, sourceUnitsPerMetre: 100, drawScale: 1.2, drawScale3D: [1, 1, 1] }]]) });
   mocks.section.mockResolvedValue(null);
   mocks.flames.mockImplementation(async () => ({ validateReplayTime: vi.fn(), update: vi.fn(), inspect: () => ({ status: "not-present", failure: null }), dispose: vi.fn() }));
   mocks.camera.mockReturnValue(mocks.detachCamera); mocks.targeting.mockReturnValue(mocks.detachTargeting);
@@ -141,7 +145,7 @@ export function useNativeSliceRuntimeHarness(): NativeSliceRuntimeHarness {
     vi.spyOn(engine, "getRenderingCanvas").mockReturnValue(new EventTarget() as HTMLCanvasElement);
     vi.spyOn(engine, "getDeltaTime").mockReturnValue(1000);
     vi.stubGlobal("window", new EventTarget());
-    vi.stubGlobal("document", Object.assign(new EventTarget(), { createElement: () => Object.assign(new EventTarget(), { dataset: {} }) }));
+    vi.stubGlobal("document", Object.assign(new EventTarget(), { createElement: () => Object.assign(new EventTarget(), { dataset: {}, remove() {} }) }));
     vi.stubGlobal("fetch", vi.fn(async (url: string) => {
       if (url === "/l2/coverage.json") return new Response("missing", { status: 404 });
       throw new Error(`Unexpected request ${url}`);

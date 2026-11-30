@@ -31,11 +31,11 @@ function collectPageErrors(page: Page): string[] {
 
 test.describe("sourced fighter speed", () => {
   test.use({ viewport: desktopViewport });
-  test("human-male-fighter shows the aCis speed readout and sends a move record", async ({ page }) => {
+  test("character-0 (LineageWarrior.MFighter) shows the aCis speed readout and sends a move record", async ({ page }) => {
     test.skip(!staged, "The native store must be staged at public/l2/catalog.json.");
     test.setTimeout(300_000);
     const errors = collectPageErrors(page);
-    await openMovementTab(page, "human-male-fighter");
+    await openMovementTab(page, "character-0");
     await expect(page.getByTestId("native-locomotion-speed")).toHaveText("1.15 m/s (walk speed for the first 0.4 s)");
     await expect(page.getByTestId("native-speed-unresolved")).toHaveCount(0);
     expect(await dispatchLocalMoveAndReadDestination(page)).not.toBeNull();
@@ -46,16 +46,16 @@ test.describe("sourced fighter speed", () => {
 for (const { name, use } of [{ name: "desktop", use: { viewport: desktopViewport } }, { name: "mobile", use: landscapePhone }]) {
   test.describe(`unresolved mystic speed on ${name}`, () => {
     test.use(use);
-    test(`human-male-mystic shows speed-unresolved, no gait card, and move-local sends no move record on ${name}`, async ({ page }) => {
+    test(`character-8 (LineageWarrior.MMagic) shows speed-unresolved, no gait card, and move-local sends no move record on ${name}`, async ({ page }) => {
       test.skip(!staged, "The native store must be staged at public/l2/catalog.json.");
       test.setTimeout(300_000);
       const errors = collectPageErrors(page);
-      await openMovementTab(page, "human-male-mystic");
+      await openMovementTab(page, "character-8");
       const unresolvedNote = page.getByTestId("native-speed-unresolved");
-      await expect(unresolvedNote).toHaveText("speed-unresolved: speed unresolved for human-male-mystic: no sourced server speed is recorded for this class");
+      await expect(unresolvedNote).toHaveText("speed-unresolved: speed unresolved for LineageWarrior.MMagic: no sourced server speed is recorded for this class");
       await expect(page.getByTestId("native-locomotion-controls")).toHaveCount(0);
-      expect(await page.evaluate(() => window.__nativeSlice!.snapshot().locomotion?.speed)).toEqual({ isSourced: false, playerProfileId: "human-male-mystic",
-        source: "speed unresolved for human-male-mystic: no sourced server speed is recorded for this class" });
+      expect(await page.evaluate(() => window.__nativeSlice!.snapshot().locomotion?.speed)).toEqual({ isSourced: false, playerClass: "LineageWarrior.MMagic",
+        source: "speed unresolved for LineageWarrior.MMagic: no sourced server speed is recorded for this class" });
       expect(await dispatchLocalMoveAndReadDestination(page)).toBeNull();
       await unresolvedNote.scrollIntoViewIfNeeded();
       await mkdir(speedEvidence, { recursive: true });

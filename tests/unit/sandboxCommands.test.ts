@@ -4,11 +4,12 @@ import { NativeSliceAdapter } from "../../src/world/NativeSliceAdapter";
 import type { SkillHitTimeOfCast, SkillHitTimeRead } from "../../src/world/sandboxSkillHitTime";
 import type { WorldEntity, WorldEvent } from "../../src/world/worldTypes";
 import type { WorldPosition } from "../../src/world/sourceFrame";
+import { servedCharacterZeroPresentation } from "../support/localPlayerPresentationFixture";
 
-const createAdapter = (): GameWorldAdapter => new NativeSliceAdapter({ x: 0, y: 0, z: 0 });
+const createAdapter = (): GameWorldAdapter => new NativeSliceAdapter({ x: 0, y: 0, z: 0 }, servedCharacterZeroPresentation);
 const servedHitTimes: SkillHitTimeOfCast = (skillId, level) => Promise.resolve(skillId === 3 && level === 1
   ? { status: "resolved", milliseconds: 1080 } : { status: "unresolved", reason: `skill-hit-time-unresolved:${skillId}:${level}` });
-const createCastingAdapter = (): GameWorldAdapter => new NativeSliceAdapter({ x: 0, y: 0, z: 0 }, null, undefined, { walkSupported: false, skillHitTime: servedHitTimes });
+const createCastingAdapter = (): GameWorldAdapter => new NativeSliceAdapter({ x: 0, y: 0, z: 0 }, servedCharacterZeroPresentation, { walkSupported: false, skillHitTime: servedHitTimes });
 const settleCasts = () => new Promise<void>(resolve => setTimeout(resolve, 0));
 
 const planStartNpcPositions: readonly WorldPosition[] = [{ x: 1.4, y: 0, z: 0 }, { x: 2.8, y: 0, z: 0 }, { x: 1.4 * 3, y: 0, z: 0 }];
@@ -37,7 +38,7 @@ describe("sandbox by-ID commands on NativeSliceAdapter", () => {
   it("carries each spawned and initial pawn's collision cylinder from the local cylinder and the spawn collision resolver", () => {
     const localCylinder = { radius: 9, height: 23 }, musverenCylinder = { radius: 30, height: 36 }, npcCylinder = { radius: 8, height: 21 };
     const spawnCollision = (entity: WorldEntity) => entity.id === "native-musveren" ? musverenCylinder : entity.npcId === 12345 ? npcCylinder : null;
-    const adapter = new NativeSliceAdapter({ x: 0, y: 0, z: 0 }, null, undefined, { walkSupported: false, collision: localCylinder, spawnCollision });
+    const adapter = new NativeSliceAdapter({ x: 0, y: 0, z: 0 }, servedCharacterZeroPresentation, { walkSupported: false, collision: localCylinder, spawnCollision });
     expect(adapter.initialSpawnEvents().map(event => [event.entity.id, event.collision])).toEqual([["local-player", localCylinder], ["native-musveren", musverenCylinder]]);
     const receivedEvents = recordEvents(adapter);
     adapter.dispatch({ type: "spawn-npc", npcId: 12345 });
@@ -150,7 +151,7 @@ describe("sandbox by-ID commands on NativeSliceAdapter", () => {
     const sourcelessAdapter = createAdapter();
     const sourcelessEvents = recordEvents(sourcelessAdapter);
     sourcelessAdapter.dispatch({ type: "cast-skill", skillId: 3, level: 1 });
-    const failingAdapter = new NativeSliceAdapter({ x: 0, y: 0, z: 0 }, null, undefined,
+    const failingAdapter = new NativeSliceAdapter({ x: 0, y: 0, z: 0 }, servedCharacterZeroPresentation,
       { walkSupported: false, skillHitTime: () => Promise.reject(new Error("unreadable table")) });
     const failingEvents = recordEvents(failingAdapter);
     failingAdapter.dispatch({ type: "cast-skill", skillId: 3, level: 1 });
@@ -163,7 +164,7 @@ describe("sandbox by-ID commands on NativeSliceAdapter", () => {
 
   it("emits nothing for a cast whose hit time arrives after the adapter is disposed", async () => {
     let resolveHitTime: (read: SkillHitTimeRead) => void = () => undefined;
-    const adapter = new NativeSliceAdapter({ x: 0, y: 0, z: 0 }, null, undefined,
+    const adapter = new NativeSliceAdapter({ x: 0, y: 0, z: 0 }, servedCharacterZeroPresentation,
       { walkSupported: false, skillHitTime: () => new Promise(resolve => { resolveHitTime = resolve; }) });
     const receivedEvents = recordEvents(adapter);
     adapter.dispatch({ type: "cast-skill", skillId: 3, level: 1 });

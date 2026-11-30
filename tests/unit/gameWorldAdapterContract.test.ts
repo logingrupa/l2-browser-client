@@ -3,8 +3,9 @@ import type { GameWorldAdapter } from "../../src/world/GameWorldAdapter";
 import { NativeSliceAdapter } from "../../src/world/NativeSliceAdapter";
 import type { SourceCollisionCylinder, WorldCommand, WorldEntity, WorldEvent } from "../../src/world/worldTypes";
 import type { SourcePosition } from "../../src/world/sourceFrame";
+import { servedCharacterZeroPresentation } from "../support/localPlayerPresentationFixture";
 
-const createNativeSliceAdapter = (): GameWorldAdapter => new NativeSliceAdapter({ x: 0, y: 0, z: 0 });
+const createNativeSliceAdapter = (): GameWorldAdapter => new NativeSliceAdapter({ x: 0, y: 0, z: 0 }, servedCharacterZeroPresentation);
 
 describe("GameWorldAdapter contract", () => {
   it("keeps exactly the four frozen methods with their signatures", () => {

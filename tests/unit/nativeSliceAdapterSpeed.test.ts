@@ -5,12 +5,13 @@ import {
 import type { WorldEvent } from "../../src/world/worldTypes";
 import { createMovementPresenter } from "../../src/scene/world/movement/movementPresenter";
 import { boxVolumeWorld, committedMoveTypes, floorSlab, pawnRules } from "../fixtures/movement/pawnWorldFixtures";
+import { servedCharacterZeroPresentation } from "../support/localPlayerPresentationFixture";
 
 const origin = { x: 0, y: 0, z: 0 };
 const player = (adapter: NativeSliceAdapter) => adapter.getInitialState().find(entity => entity.id === "local-player")!;
-const native = nativeSliceSpeedProfile("human-male-fighter", 100);
+const native = nativeSliceSpeedProfile("LineageWarrior.MFighter", 100);
 function adapter(walkSupported = true, speed: NativeSliceSpeedProfile = native) {
-  return new NativeSliceAdapter(origin, null, undefined, { walkSupported, speed, collision: { radius: 9, height: 23 }, moveTypes: committedMoveTypes });
+  return new NativeSliceAdapter(origin, servedCharacterZeroPresentation, { walkSupported, speed, collision: { radius: 9, height: 23 }, moveTypes: committedMoveTypes });
 }
 
 describe("native slice walk/run speed (aCis server data)", () => {
@@ -20,21 +21,21 @@ describe("native slice walk/run speed (aCis server data)", () => {
     expect(ACIS_HUMAN_FIGHTER_SPEED).toMatchObject({ walkUnitsPerSecond: 80, runUnitsPerSecond: 115, swimUnitsPerSecond: 50 });
     expect(native).toMatchObject({ swimSourceUnitsPerSecond: 50 });
     expect(native.source).toContain("swimSpd 50");
-    expect(nativeSliceSpeedProfile("human-male-fighter", 50)).toMatchObject({ walkMetresPerSecond: 1.6 });
-    expect(() => nativeSliceSpeedProfile("human-male-fighter", 0)).toThrow("units");
-    expect(new NativeSliceAdapter(origin).speedProfile).toEqual({ isSourced: false, playerProfileId: "no-speed-profile",
+    expect(nativeSliceSpeedProfile("LineageWarrior.MFighter", 50)).toMatchObject({ walkMetresPerSecond: 1.6 });
+    expect(() => nativeSliceSpeedProfile("LineageWarrior.MFighter", 0)).toThrow("units");
+    expect(new NativeSliceAdapter(origin, servedCharacterZeroPresentation).speedProfile).toEqual({ isSourced: false, playerClass: "no-speed-profile",
       source: "speed unresolved: the adapter was given no player speed profile" });
     if (!native.isSourced) throw new Error("The human fighter speed must be sourced.");
-    expect(() => new NativeSliceAdapter(origin, null, undefined, { walkSupported: false,
+    expect(() => new NativeSliceAdapter(origin, servedCharacterZeroPresentation, { walkSupported: false,
       speed: { ...native, runMetresPerSecond: Number.NaN } })).toThrow("speed profile");
   });
 
-  it("applies the class 0 server speed to both human fighter sexes and leaves other classes visibly unresolved", () => {
-    expect(nativeSliceSpeedProfile("human-female-fighter", 100)).toEqual(native);
-    for (const profileId of ["human-male-mystic", "human-female-mystic"]) {
-      const unresolved = nativeSliceSpeedProfile(profileId, 100);
-      expect(unresolved).toEqual({ isSourced: false, playerProfileId: profileId,
-        source: `speed unresolved for ${profileId}: no sourced server speed is recorded for this class` });
+  it("applies the class 0 server speed to both served human fighter classes and leaves other served classes visibly unresolved", () => {
+    expect(nativeSliceSpeedProfile("LineageWarrior.FFighter", 100)).toEqual(native);
+    for (const playerClass of ["LineageWarrior.MMagic", "LineageWarrior.FMagic", "character-0", "human-male-fighter"]) {
+      const unresolved = nativeSliceSpeedProfile(playerClass, 100);
+      expect(unresolved).toEqual({ isSourced: false, playerClass,
+        source: `speed unresolved for ${playerClass}: no sourced server speed is recorded for this class` });
       expect(Object.values(unresolved).some(value => typeof value === "number")).toBe(false);
     }
     expect(native.isSourced).toBe(true);
@@ -53,22 +54,22 @@ describe("native slice walk/run speed (aCis server data)", () => {
   });
 
   it("refuses move-local with speed-unresolved for a profile without a sourced server speed and sends no move record", () => {
-    const value = adapter(true, nativeSliceSpeedProfile("human-male-mystic", 100)), events: WorldEvent[] = [];
+    const value = adapter(true, nativeSliceSpeedProfile("LineageWarrior.MMagic", 100)), events: WorldEvent[] = [];
     value.subscribe(event => events.push(event));
     value.dispatch({ type: "move-local", position: { x: 0, y: 0, z: 10 } });
     value.dispatch({ type: "set-locomotion", mode: "walk" });
     value.dispatch({ type: "move-local", position: { x: 0, y: 0, z: 10 } });
     expect(events.filter(event => event.type === "move")).toEqual([]);
     expect(events.filter(event => event.type === "command-rejected")).toEqual([
-      { type: "command-rejected", commandType: "move-local", reason: "speed-unresolved:human-male-mystic" },
-      { type: "command-rejected", commandType: "move-local", reason: "speed-unresolved:human-male-mystic" }]);
+      { type: "command-rejected", commandType: "move-local", reason: "speed-unresolved:LineageWarrior.MMagic" },
+      { type: "command-rejected", commandType: "move-local", reason: "speed-unresolved:LineageWarrior.MMagic" }]);
     expect(value.locomotionMode).toBe("walk");
     expect(isNativeSliceAdapterWithSourcedSpeed(value)).toBe(false);
     expect(isNativeSliceAdapterWithSourcedSpeed(adapter())).toBe(true);
   });
 
   it("refuses move-local from an adapter given no speed profile", () => {
-    const value = new NativeSliceAdapter(origin, null, undefined, { walkSupported: true, collision: { radius: 9, height: 23 }, moveTypes: committedMoveTypes });
+    const value = new NativeSliceAdapter(origin, servedCharacterZeroPresentation, { walkSupported: true, collision: { radius: 9, height: 23 }, moveTypes: committedMoveTypes });
     const events: WorldEvent[] = [];
     value.subscribe(event => events.push(event));
     value.dispatch({ type: "move-local", position: { x: 0, y: 0, z: 10 } });

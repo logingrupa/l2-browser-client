@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NativeSliceAdapter, isNativeSliceAdapterWithSourcedSpeed, type NativeSliceAdapterWithSourcedSpeed } from "../../src/world/NativeSliceAdapter";
 import { attachNativeLocomotionControls } from "../../src/ui/nativeLocomotionControls";
 import { sourcedHumanFighterSpeed } from "../fixtures/movement/pawnWorldFixtures";
+import { servedCharacterZeroPresentation } from "../support/localPlayerPresentationFixture";
 
 class FakeElement extends EventTarget {
   children: FakeElement[] = []; parent: FakeElement | null = null; dataset: Record<string, string> = {};
@@ -19,7 +20,7 @@ let host: FakeElement;
 beforeEach(() => { vi.stubGlobal("document", { createElement: (tag: string) => new FakeElement(tag) }); host = new FakeElement("div"); });
 afterEach(() => vi.unstubAllGlobals());
 function sourcedFighterAdapter(walkSupported: boolean): NativeSliceAdapterWithSourcedSpeed {
-  const adapter = new NativeSliceAdapter({ x: 0, y: 0, z: 0 }, null, undefined, { walkSupported, speed: sourcedHumanFighterSpeed });
+  const adapter = new NativeSliceAdapter({ x: 0, y: 0, z: 0 }, servedCharacterZeroPresentation, { walkSupported, speed: sourcedHumanFighterSpeed });
   if (!isNativeSliceAdapterWithSourcedSpeed(adapter)) throw new Error("The human fighter speed must be sourced.");
   return adapter;
 }

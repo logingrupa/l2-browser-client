@@ -17,6 +17,7 @@ import {
 import {
   boxVolumeWorld, blockingBox, committedMoveTypes, floorSlab, pawnRules, sourcedHumanFighterSpeed, syntheticPawnHalfHeight, waterBox,
 } from "../fixtures/movement/pawnWorldFixtures";
+import { servedCharacterZeroPresentation } from "../support/localPlayerPresentationFixture";
 
 const frameSeconds = 1 / 60;
 const localPlayerId = "local-player";
@@ -116,7 +117,7 @@ const authoredAtOrigin = { anchor: { location: [0, 0, 200] } } as unknown as Nat
 describe("tile walk failure classes at their root cause", () => {
   it("held-speed-unresolved: the sandbox move record carries the aCis swim speed, so a pawn that starts in water swims to its goal", () => {
     const { presenter, advanceFrames } = presenterOn(boxVolumeWorld([floorSlab(-512), waterBox([0, 0, 0], [1024, 1024, 256])]));
-    const adapter = new NativeSliceAdapter(sourcePositionToWorld({ x: 0, y: 0, z: feetZ }), null, undefined,
+    const adapter = new NativeSliceAdapter(sourcePositionToWorld({ x: 0, y: 0, z: feetZ }), servedCharacterZeroPresentation,
       { walkSupported: true, speed: sourcedHumanFighterSpeed, collision: { radius: 9, height: syntheticPawnHalfHeight }, moveTypes: committedMoveTypes });
     adapter.subscribe(event => presenter.applyEvent(event));
     adapter.dispatch({ type: "move-local", position: sourcePositionToWorld({ x: 200, y: 0, z: feetZ }) });

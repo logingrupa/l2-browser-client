@@ -26,6 +26,11 @@ interface NativeSliceLocomotion {
   readonly skillHitTime?: SkillHitTimeOfCast;
 }
 
+export interface NativeSliceLocalPlayerPresentation {
+  readonly displayName: string;
+  readonly appearanceId: string;
+}
+
 export interface NativeSliceMoveTypes {
   readonly walk: number;
   readonly run: number;
@@ -50,7 +55,7 @@ export interface SourcedNativeSliceSpeedProfile {
 }
 export interface UnresolvedNativeSliceSpeedProfile {
   readonly isSourced: false;
-  readonly playerProfileId: string;
+  readonly playerClass: string;
   readonly source: string;
 }
 export type NativeSliceSpeedProfile = SourcedNativeSliceSpeedProfile | UnresolvedNativeSliceSpeedProfile;
@@ -59,20 +64,20 @@ export const ACIS_HUMAN_FIGHTER_SPEED = Object.freeze({ walkUnitsPerSecond: 80, 
   source: "aCis server data, not client data (humanFighter.xml line 6, sha256 6f7ef9f6b5cb8e5e…, class 0, both sexes: walkSpd 80, runSpd 115, swimSpd 50 UU/s, move multiplier 1.0; " +
     "UserInfo.java lines 141-146, sha256 199507324bd130da…, writes swimSpd as both the swim run and the swim walk speed; " +
     `chargrp walkanimframe 12/30 s run start, rows 0..13, ${runStartAtWalkSpeedRoutine}; no acceleration ramp, ${velocityWithoutAccelerationRampRoutine})` });
-const sourcedServerSpeedByPlayerProfileId: ReadonlyMap<string, typeof ACIS_HUMAN_FIGHTER_SPEED> = new Map([
-  ["human-male-fighter", ACIS_HUMAN_FIGHTER_SPEED], ["human-female-fighter", ACIS_HUMAN_FIGHTER_SPEED]]);
-const speedProfileAbsent: UnresolvedNativeSliceSpeedProfile = Object.freeze({ isSourced: false, playerProfileId: "no-speed-profile",
+const sourcedServerSpeedByPlayerClass: ReadonlyMap<string, typeof ACIS_HUMAN_FIGHTER_SPEED> = new Map([
+  ["LineageWarrior.MFighter", ACIS_HUMAN_FIGHTER_SPEED], ["LineageWarrior.FFighter", ACIS_HUMAN_FIGHTER_SPEED]]);
+const speedProfileAbsent: UnresolvedNativeSliceSpeedProfile = Object.freeze({ isSourced: false, playerClass: "no-speed-profile",
   source: "speed unresolved: the adapter was given no player speed profile" });
 function yawFacingTarget(actor: WorldEntity, target: WorldEntity): number {
   return Math.atan2(target.position.x - actor.position.x, target.position.z - actor.position.z);
 }
-function speedUnresolvedReason(speed: UnresolvedNativeSliceSpeedProfile): string { return `speed-unresolved:${speed.playerProfileId}`; }
-export function nativeSliceSpeedProfile(playerProfileId: string, sourceUnitsPerMetre: number): NativeSliceSpeedProfile {
+function speedUnresolvedReason(speed: UnresolvedNativeSliceSpeedProfile): string { return `speed-unresolved:${speed.playerClass}`; }
+export function nativeSliceSpeedProfile(playerClass: string, sourceUnitsPerMetre: number): NativeSliceSpeedProfile {
   if (!Number.isFinite(sourceUnitsPerMetre) || sourceUnitsPerMetre <= 0) throw new Error("Invalid source units per metre.");
-  const sourcedServerSpeed = sourcedServerSpeedByPlayerProfileId.get(playerProfileId);
+  const sourcedServerSpeed = sourcedServerSpeedByPlayerClass.get(playerClass);
   if (!sourcedServerSpeed) {
-    return Object.freeze({ isSourced: false, playerProfileId,
-      source: `speed unresolved for ${playerProfileId}: no sourced server speed is recorded for this class` });
+    return Object.freeze({ isSourced: false, playerClass,
+      source: `speed unresolved for ${playerClass}: no sourced server speed is recorded for this class` });
   }
   return Object.freeze({ isSourced: true, walkMetresPerSecond: sourcedServerSpeed.walkUnitsPerSecond / sourceUnitsPerMetre,
     runMetresPerSecond: sourcedServerSpeed.runUnitsPerSecond / sourceUnitsPerMetre,
@@ -100,9 +105,7 @@ export class NativeSliceAdapter implements GameWorldAdapter {
   private readonly moveTypes: NativeSliceMoveTypes | null;
   private readonly spawnCollision: SpawnCollisionOfEntity;
   private readonly skillHitTime: SkillHitTimeOfCast;
-  constructor(origin: WorldPosition, upperItem: number | null = null,
-    presentation: { displayName: string; appearanceId: string } = { displayName: "Human male fighter", appearanceId: "native-human-fighter" },
-    locomotion: NativeSliceLocomotion = { walkSupported: false }) {
+  constructor(origin: WorldPosition, presentation: NativeSliceLocalPlayerPresentation, locomotion: NativeSliceLocomotion = { walkSupported: false }) {
     this.walkSupported = locomotion.walkSupported === true;
     const collision = locomotion.collision ?? null;
     if (collision !== null && !([collision.radius, collision.height].every(value => Number.isFinite(value) && value > 0))) {
@@ -120,7 +123,7 @@ export class NativeSliceAdapter implements GameWorldAdapter {
     this.specialAttackPreviewSupported = locomotion.specialAttackPreviewSupported === true;
     const player: WorldEntity = { id: "local-player", kind: "local-player", displayName: presentation.displayName,
       appearanceId: presentation.appearanceId, health: 100, maximumHealth: 100, animation: "idle", orientationRadians: 0,
-      position: { x: origin.x, y: origin.y, z: origin.z }, ...(upperItem === null ? {} : { equipment: { upper: upperItem } }) };
+      position: { x: origin.x, y: origin.y, z: origin.z } };
     const monster: WorldEntity = { id: "native-musveren", kind: "monster", displayName: "Greater Musveren",
       appearanceId: "native-musveren", health: 100, maximumHealth: 100, animation: "idle", orientationRadians: 0,
       position: { x: origin.x + sandboxActorSpacingMetres, y: origin.y, z: origin.z } };

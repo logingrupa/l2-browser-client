@@ -5,7 +5,6 @@ import { formatRigaTimestamp } from "../../scripts/check-machine-schedule.mjs";
 import { desktopViewport, landscapePhone } from "./browserViewports";
 import { servedLaneCatalogSha256, writeLoadCheckRecord } from "./support/loadCheckRecordFile";
 import { checkHarnessLoadKey } from "./support/loadCheckRecords";
-import { defaultNativePlayerProfile } from "../../src/assets/native/loadNativePlayerProfiles";
 import type { BodyPartEquipmentSlot } from "../../src/world/worldTypes";
 
 interface EquippableItem {
@@ -27,7 +26,6 @@ const weaponItemId = 1;
 const itemModelRecordIdPattern = /^interlude:item:(\d+):body-part:(\d+):(weapon|armor:\d+)$/;
 const characterCatalogKeyPattern = /^character:(0|[1-9]\d*)$/;
 const portraitPhone = { viewport: { width: 430, height: 932 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 };
-const profileUpperItemIds = new Set(defaultNativePlayerProfile.upperItems.map(item => item.itemId));
 
 test.skip(process.env.NATIVE_STORE_ROOT !== laneName, "run with NATIVE_STORE_ROOT=actors DEV_PORT=5175");
 test.skip(!existsSync(laneCatalogPath), "the actors lane store has no catalog; run scripts/actors/convert_actors.py --item 1 first");
@@ -49,8 +47,8 @@ function weaponItem(itemId: number): EquippableItem {
 }
 
 function firstBodyPartArmorItem(): EquippableItem {
-  const armor = laneItemModels("armor").filter(item => !profileUpperItemIds.has(item.itemId)).sort((left, right) => left.itemId - right.itemId)[0];
-  if (!armor) throw new Error("the actors lane catalog holds no converted armor record outside the player profile upper items; run the items batch slice");
+  const armor = [...laneItemModels("armor")].sort((left, right) => left.itemId - right.itemId)[0];
+  if (!armor) throw new Error("the actors lane catalog holds no converted armor record; run the items batch slice");
   return armor;
 }
 

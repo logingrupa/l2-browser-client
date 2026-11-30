@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
 import type { Scene } from "@babylonjs/core/scene";
 import { attachNativeSliceDebugSection } from "../../src/runtime/nativeSliceDebug";
-import { defaultNativePlayerProfile } from "../../src/assets/native/loadNativePlayerProfiles";
+import { servedCharacterZeroPlayerProfile } from "../support/nativeActorCatalogFixtures";
 import type { EntityRegistry } from "../../src/entities/EntityRegistry";
 import type { DevSection } from "../../src/ui/devSheet/DevSheet";
 
@@ -24,7 +24,7 @@ function debugSectionAt(href: string) {
   const events = new AbortController();
   attachNativeSliceDebugSection(section, {
     scene: {} as Scene, camera: {} as ArcRotateCamera, registry: () => ({}) as EntityRegistry,
-    playerProfile: defaultNativePlayerProfile, playerChoices: new Map([[defaultNativePlayerProfile.id, defaultNativePlayerProfile]]),
+    playerProfile: servedCharacterZeroPlayerProfile, playerChoices: new Map([[servedCharacterZeroPlayerProfile.id, servedCharacterZeroPlayerProfile]]),
     events: events.signal,
   });
   const button = (testId: string) => buttons.find(candidate => candidate.testId === testId)!;

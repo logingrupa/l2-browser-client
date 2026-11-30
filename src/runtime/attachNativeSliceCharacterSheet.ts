@@ -6,27 +6,22 @@ import { PRESENTATION_CHOICE, type NativeSliceSheetTools } from "./nativeSliceSh
 import { nativeSandboxSettingVariables } from "./presentationConfigurationVariables";
 import type { NativeSliceSheetContext } from "./attachNativeSliceSheet";
 
-function attachEquipmentGroup(section: DevSection, context: NativeSliceSheetContext, tools: NativeSliceSheetTools): void {
-  const { adapter, registry, playerProfile, playerChoices, profileStagesLeatherShirt } = context;
+function attachEquipmentGroup(section: DevSection, context: NativeSliceSheetContext): void {
+  const { registry, playerProfile, playerChoices } = context;
   const appearanceGroup = section.group("appearance", "Character & equipment");
   const equipmentVariables = (): VariableInfo[] => [
-    { name: "equipment.upper", value: () => { const upper = registry.localPlayer?.equipment?.upper; return upper === undefined ? "starter shirt (none)" : `item ${upper}`; },
-      values: "22 (Leather Shirt) | none", source: "armorgrp item 22 package; equip-item command, slot upper", status: "native" },
+    { name: "equipment.upper", value: () => { const upper = registry.localPlayer?.equipment?.upper; return upper === undefined ? "none" : `item ${upper}`; },
+      values: "equipped item id | none", source: "equip-item command, slot upper; served profiles bind no upper items", status: "native" },
     { name: "character.profile", value: () => `${playerProfile.id} · ${playerProfile.name}`, values: [...playerChoices.values()].map(choice => choice.name).join(" | "), source: "catalog.playerProfiles (?character=)", status: "native" },
   ];
   if (playerChoices.size > 1) {
     appearanceGroup.choice({ label: "Play as", testId: "native-play-as", display: "chips", value: playerProfile.id,
-      options: [...playerChoices.values()].map(choice => ({ value: choice.id, label: choice.name.replace(/^Human (\w)/, (_, first: string) => first.toUpperCase()),
+      options: [...playerChoices.values()].map(choice => ({ value: choice.id, label: choice.name,
         hint: `Reloads with ?character=${choice.id}. Native scale: collision ${choice.collisionRadius}/${choice.collisionHeight} source units, DrawScale ${choice.actorScale.join("/")}.` })),
       hint: "Each choice reloads the slice with ?character=<id> and its own staged native package and clips (no height fitting).",
       variables: equipmentVariables,
       onChange: id => { const url = new URL(window.location.href); url.searchParams.set("character", id); window.location.assign(url.href); } });
   }
-  tools.button(appearanceGroup, "Leather shirt", () => adapter.dispatch({ type: "equip-item", slot: "upper", itemId: 22 }),
-    { hint: profileStagesLeatherShirt ? "Equips armorgrp item 22. Musveren's hits then use its own defense sounds." : `No item 22 upper part is staged for ${playerProfile.name}.`,
-      variables: equipmentVariables, disabled: !profileStagesLeatherShirt });
-  tools.button(appearanceGroup, "Starter shirt", () => adapter.dispatch({ type: "equip-item", slot: "upper", itemId: null }),
-    { hint: "Removes the upper armor and restores the starter body part.", variables: equipmentVariables, disabled: !profileStagesLeatherShirt });
 }
 
 function attachAnimationAliasGroup(section: DevSection, context: NativeSliceSheetContext, tools: NativeSliceSheetTools): void {
@@ -62,7 +57,7 @@ function attachAnimationAliasGroup(section: DevSection, context: NativeSliceShee
 function attachSandboxSettingsGroup(section: DevSection, context: NativeSliceSheetContext): void {
   const variables = nativeSandboxSettingVariables(context.settings);
   const settingsGroup = section.group("sandbox-settings", "Sandbox settings", {
-    hint: "The player, clip, shirt, material and flame replay settings this runtime started with. They are browser presentation values carried over from the Editor scene script, not Lineage II data.",
+    hint: "The player, clip, material and flame replay settings this runtime started with. They are browser presentation values carried over from the Editor scene script, not Lineage II data.",
     variables: () => variables,
   });
   settingsGroup.readout({ label: "Settings", testId: "native-sandbox-settings", value: () => `${variables.length} values · presentation, not L2`,
@@ -70,7 +65,7 @@ function attachSandboxSettingsGroup(section: DevSection, context: NativeSliceShe
 }
 
 export function attachNativeSliceCharacterSheet(section: DevSection, context: NativeSliceSheetContext, tools: NativeSliceSheetTools): void {
-  attachEquipmentGroup(section, context, tools);
+  attachEquipmentGroup(section, context);
   attachAnimationAliasGroup(section, context, tools);
   attachSandboxSettingsGroup(section, context);
 }

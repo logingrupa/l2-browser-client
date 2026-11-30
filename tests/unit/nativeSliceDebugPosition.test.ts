@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
 import type { Scene } from "@babylonjs/core/scene";
 import { attachNativeSliceDebugSection } from "../../src/runtime/nativeSliceDebug";
-import { defaultNativePlayerProfile } from "../../src/assets/native/loadNativePlayerProfiles";
+import { servedCharacterZeroPlayerProfile } from "../support/nativeActorCatalogFixtures";
 import type { EntityRegistry } from "../../src/entities/EntityRegistry";
 import type { DevSection } from "../../src/ui/devSheet/DevSheet";
 import type { VariableInfo } from "../../src/ui/devSheet/types";
@@ -18,7 +18,7 @@ function debugReadoutsFor(localPlayerPosition: { x: number; y: number; z: number
   };
   attachNativeSliceDebugSection({ group: () => group } as unknown as DevSection, {
     scene: {} as Scene, camera: {} as ArcRotateCamera, registry: () => ({ localPlayerPosition }) as unknown as EntityRegistry,
-    playerProfile: defaultNativePlayerProfile, playerChoices: new Map([[defaultNativePlayerProfile.id, defaultNativePlayerProfile]]),
+    playerProfile: servedCharacterZeroPlayerProfile, playerChoices: new Map([[servedCharacterZeroPlayerProfile.id, servedCharacterZeroPlayerProfile]]),
     events: new AbortController().signal,
   });
   return readouts;

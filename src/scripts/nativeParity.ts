@@ -10,11 +10,10 @@ import { showLoadingError } from "../ui/LoadingScreen";
 
 export default class NativeParityScript implements IScript {
   @visibleAsString("Player profile") playerProfileId = nativeSandboxConfiguration.playerProfileId;
-  @visibleAsBoolean("Start with Leather Shirt (item 22)") leatherShirt = nativeSandboxConfiguration.leatherShirt;
   @visibleAsVector3("Synthetic actor origin") origin = Vector3.FromArray(nativeSandboxConfiguration.origin);
   @visibleAsBoolean("Enable material override", { group: "Native material" }) materialOverrideEnabled = nativeSandboxConfiguration.materialOverrideEnabled;
   @visibleAsString("Actor ID", { group: "Native material" }) materialEntityId = nativeSandboxConfiguration.materialEntityId;
-  @visibleAsString("Source material", { group: "Native material" }) materialSource = nativeSandboxConfiguration.materialSource;
+  @visibleAsString("Source material", { group: "Native material" }) materialSource = "";
   @visibleAsVector3("Tint RGB multiplier", { group: "Native material", min: 0, max: 1, step: .01,
     description: "Linear RGB multipliers on the original material. Converted textures remain unchanged." })
   materialTint = Vector3.FromArray(nativeSandboxConfiguration.materialTint);

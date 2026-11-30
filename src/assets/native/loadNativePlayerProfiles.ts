@@ -25,18 +25,6 @@ export interface NativePlayerProfile {
   readonly chargrpIndex?: number;
 }
 
-export const defaultNativePlayerProfile: NativePlayerProfile = {
-  id: "human-male-fighter", name: "Human male fighter", catalogId: "human-male-fighter:0",
-  assetId: "interlude:assembly:MFighter-native-body-face0-hair0", sourceObject: "Fighter.MFighter_m001_u",
-  sourceSha256: "8a22d41ceaa78d52a10b856b923462eb8eb08d61b203d0d7904e464857ae988c",
-  clips: { idle: "Wait_Hand_MFighter", run: "Run_Hand_MFighter", attack: "Atk01_Hand_MFighter", death: "Death_MFighter" },
-  actorScale: [1, 1, 1], collisionRadius: 9, collisionHeight: 23, sourceUnitsPerMetre: 100,
-  upperItems: [{ itemId: 22, catalogId: "fighter-equipment:0", sourceObject: "Fighter.MFighter_m001_u",
-    sourceSha256: "8a22d41ceaa78d52a10b856b923462eb8eb08d61b203d0d7904e464857ae988c" }],
-  sourceEvidence: { scope: "Existing verified male slice, LineageWarrior.MFighter dimensions and preserved mesh-facing transform" },
-  limitations: ["Synthetic movement, navigation and action selection; native gameplay dispatch remains unverified."],
-};
-
 const hash = /^[a-f0-9]{64}$/;
 const identity = /^[a-z0-9][a-z0-9:-]{0,95}$/;
 const qualified = /^[A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)+$/;
@@ -171,21 +159,10 @@ function parseProfile(value: unknown): ParsedNativePlayerProfile {
   return { kind: "resolved", profile: { ...profileIdentity, collisionRadius, collisionHeight } };
 }
 
-function matchesBuiltInMaleFighterIdentity(profile: NativePlayerProfile): boolean {
-  const builtIn = defaultNativePlayerProfile;
-  return profile.catalogId === builtIn.catalogId && profile.assetId === builtIn.assetId && profile.sourceObject === builtIn.sourceObject &&
-    profile.sourceSha256 === builtIn.sourceSha256 && profile.collisionRadius === builtIn.collisionRadius &&
-    profile.collisionHeight === builtIn.collisionHeight &&
-    profile.actorScale.every((value, index) => value === builtIn.actorScale[index]) &&
-    requiredNativeAliases.every(alias => profile.clips[alias] === builtIn.clips[alias]) &&
-    JSON.stringify(profile.upperItems) === JSON.stringify(builtIn.upperItems);
-}
-
 export async function loadNativePlayerProfiles(records: unknown, signal: AbortSignal): Promise<NativePlayerProfileCatalog> {
   if (!Array.isArray(records) || records.length > 16) throw new Error("Native player profile catalog is invalid.");
-  const profiles = new Map([[defaultNativePlayerProfile.id, defaultNativePlayerProfile]]), bundles = new Set<string>();
+  const profiles = new Map<string, NativePlayerProfile>(), bundles = new Set<string>();
   const unresolved = new Map<string, readonly NativeUnresolvedProfileField[]>();
-  let replacedBuiltIn = false;
   for (const value of records) {
     const entry = object(value), id = string(entry.id, identity), expectedHash = string(entry.manifestSha256, hash);
     if (bundles.has(id) || entry.manifest !== `/l2/player-profiles/${expectedHash}/manifest.json` ||
@@ -198,12 +175,7 @@ export async function loadNativePlayerProfiles(records: unknown, signal: AbortSi
     for (const row of manifest.profiles) {
       const parsed = parseProfile(row);
       const id = parsed.kind === "resolved" ? parsed.profile.id : parsed.id;
-      const builtIn = id === defaultNativePlayerProfile.id && !replacedBuiltIn;
-      if (builtIn && (parsed.kind === "unresolved" || !matchesBuiltInMaleFighterIdentity(parsed.profile))) {
-        throw new Error("Native player profile differs from the built-in male fighter identity.");
-      }
-      if ((profiles.has(id) && !builtIn) || unresolved.has(id)) throw new Error("Native player profile identity is duplicated.");
-      if (builtIn) replacedBuiltIn = true;
+      if (profiles.has(id) || unresolved.has(id)) throw new Error("Native player profile identity is duplicated.");
       if (parsed.kind === "resolved") profiles.set(id, parsed.profile);
       else unresolved.set(id, parsed.fields);
     }
