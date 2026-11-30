@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parseEffectManifest, type EffectManifest, type EffectStageRecord } from "../../src/effects/nativeEffectComponents";
-import { locateEffectPlacementInspection, recordedLocateEffectPlacements } from "../../src/effects/skillEffectPlacements";
+import { locateEffectPlacementInspection, locateEffectProjectileBranchUnportedGap, recordedLocateEffectPlacements } from "../../src/effects/skillEffectPlacements";
 
 const servedIceBoltManifestSha256 = "e6ccf433fb6234b13ba3f365ed6425da8f8bfd5bc812aea7a3ceba4ee98a78cc";
 const servedIceBoltManifest = parseEffectManifest(JSON.parse(readFileSync(`public/l2/effects/${servedIceBoltManifestSha256}/manifest.json`, "utf8")));
@@ -37,6 +37,12 @@ describe("LocateEffect placement decode", () => {
     const manifest = withCastingStage(stage => { stage.stage = "ChannelingActions"; });
     expect(recordedLocateEffectPlacements(manifest)[0]).toEqual({ status: "unplaced", actorObject: castingActorObject, sourceStage: "ChannelingActions",
       reason: "skill-effect-locate-stage-unported:ChannelingActions" });
+  });
+
+  it("names an ExplosionActions LocateEffect, whose notify actor is the skill projectile, by the unported projectile branch", () => {
+    const manifest = withCastingStage(stage => { stage.stage = "ExplosionActions"; });
+    expect(recordedLocateEffectPlacements(manifest)[0]).toEqual({ status: "unplaced", actorObject: castingActorObject, sourceStage: "ExplosionActions",
+      reason: `${locateEffectProjectileBranchUnportedGap}:ExplosionActions` });
   });
 
   it.each([

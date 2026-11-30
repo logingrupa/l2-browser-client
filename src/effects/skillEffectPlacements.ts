@@ -40,7 +40,9 @@ export const locateEffectRelativeToCylinderDefault = {
   value: true,
   source: "rea-in/20261129-power-strike-cast-pc1-verify report.md:47 default-relative-to-cylinder: bRelativeToCylinder defaults to true",
 } as const;
+export const locateEffectProjectileBranchUnportedGap = "locate-effect-projectile-branch-unported";
 const locateEffectStageOfSourceStage: Readonly<Record<string, LocateEffectStage>> = { CastingActions: "init", ShotActions: "shot" };
+const skillProjectileNotifySourceStages: ReadonlySet<string> = new Set(["ExplosionActions"]);
 const zeroOffset: SourceVector3 = { x: 0, y: 0, z: 0 };
 const alwaysAppliedFields: ReadonlySet<string> = new Set(["EffectClass", "bSpawnOnTarget", "offset", "bRelativeToCylinder", "bUseCharacterRotation"]);
 const appliedWhenFalseFields: ReadonlySet<string> = new Set(["bSizeScale", "bOnMultiTarget"]);
@@ -80,9 +82,14 @@ function unappliedFieldsOf(stage: EffectStageRecord): string[] {
   }).map(([field]) => field).sort();
 }
 
+function unportedLocateStageReason(sourceStage: string): string {
+  const unported = skillProjectileNotifySourceStages.has(sourceStage) ? locateEffectProjectileBranchUnportedGap : "skill-effect-locate-stage-unported";
+  return `${unported}:${sourceStage}`;
+}
+
 function locateEffectPlacementOf(actorObject: string, stage: EffectStageRecord): LocateEffectPlacementRead {
   const locateStage = locateEffectStageOfSourceStage[stage.stage];
-  if (locateStage === undefined) return { status: "unplaced", actorObject, sourceStage: stage.stage, reason: `skill-effect-locate-stage-unported:${stage.stage}` };
+  if (locateStage === undefined) return { status: "unplaced", actorObject, sourceStage: stage.stage, reason: unportedLocateStageReason(stage.stage) };
   const spawnOnTarget = booleanFieldOf(stage, "bSpawnOnTarget", false);
   return { status: "placed", placement: {
     actorObject, stage: locateStage, sourceStage: stage.stage, side: spawnOnTarget ? "target" : "caster", attachMethod: attachMethodOf(stage),

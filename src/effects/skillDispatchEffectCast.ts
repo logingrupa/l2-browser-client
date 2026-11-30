@@ -1,4 +1,3 @@
-import { skillCastTurnAimOf } from "../animation/skillCastCasterTurn";
 import type { SkillCastStageTransition } from "../animation/skillCastStageRunner";
 import type { NativeBoneAnchorView } from "../assets/native/NativeActor";
 import type { NativePawnSkeletalOwner } from "../assets/native/nativePawnSkeletalOwner";
@@ -68,10 +67,9 @@ export interface SkillDispatchEffectCast {
 type PawnSnapshot = MovementSourceCylinder | null;
 
 type FiredStage =
-  | { readonly kind: "init"; readonly caster: PawnSnapshot; readonly target: PawnSnapshot; readonly casterTurnsToTarget: boolean; readonly shotTimeSeconds: number;
+  | { readonly kind: "init"; readonly caster: PawnSnapshot; readonly target: PawnSnapshot; readonly shotTimeSeconds: number;
     readonly magicType: number; lifeSpanSeconds: number; lifeSpanTicks: number; elapsedSeconds: number }
-  | { readonly kind: "shot"; readonly pending: number; readonly caster: PawnSnapshot; readonly target: PawnSnapshot; readonly casterTurnsToTarget: boolean;
-    elapsedSeconds: number }
+  | { readonly kind: "shot"; readonly pending: number; readonly caster: PawnSnapshot; readonly target: PawnSnapshot; elapsedSeconds: number }
   | { readonly kind: "normal-end" }
   | { readonly kind: "clip-replaced" };
 
@@ -113,11 +111,10 @@ export function startSkillDispatchEffectCast(identity: SkillDispatchEffectCastId
   let effectActorReferences: SkillDispatchEffectActor[] = [], placements: readonly SkillDispatchActorPlacement[] | null = null;
   let locatePlacements: readonly LocateEffectPlacement[] = [];
   let loadPlayback: SkillDispatchPlaybackLoader | null = null, appliedStages = 0, released: SkillDispatchEffectCastRelease | null = null;
-  let casterTurnsToTarget = false;
   const addGap = (gap: string) => { if (!gaps.includes(gap)) gaps.push(gap); };
   const pawnSnapshot = (entityId: string | null): PawnSnapshot => entityId === null ? null : sources.pawnCylinder(entityId);
   const locatePawnOf = (entityId: string | null, snapshot: PawnSnapshot): LocateEffectPawn | null =>
-    entityId === null || snapshot === null ? null : { ...snapshot, skeletalOwner: sources.pawnSkeletalOwner(entityId) };
+    entityId === null || snapshot === null ? null : { ...snapshot, entityId, skeletalOwner: sources.pawnSkeletalOwner(entityId) };
   const placedInit = () => (placements ?? []).flatMap(placed =>
     placed.status === "placed" && placed.placement.stage === "init" ? [{ actorObject: placed.actorObject, placement: placed.placement }] : []);
   const placedShot = () => (placements ?? []).flatMap(placed =>
@@ -132,11 +129,11 @@ export function startSkillDispatchEffectCast(identity: SkillDispatchEffectCastId
     if (load.status === "prepared") actor.attachPlayback(load.playback);
     else actor.awaitPlayback(load.playback);
   };
-  const spawnLocate = (stage: LocateEffectPlacement["stage"], moment: { caster: PawnSnapshot; target: PawnSnapshot; casterTurnsToTarget: boolean;
-    castingLifeSeconds: number | null; elapsedSeconds: number }) => {
+  const spawnLocate = (stage: LocateEffectPlacement["stage"], moment: { caster: PawnSnapshot; target: PawnSnapshot; castingLifeSeconds: number | null;
+    elapsedSeconds: number }) => {
     for (const placement of locatePlacements.filter(located => located.stage === stage)) {
       const read = locateEffectActorSpawn(placement, { caster: locatePawnOf(identity.casterId, moment.caster), target: locatePawnOf(identity.targetId, moment.target),
-        casterTurnsToTarget: moment.casterTurnsToTarget, castingLifeSeconds: moment.castingLifeSeconds, elapsedSeconds: moment.elapsedSeconds });
+        castingLifeSeconds: moment.castingLifeSeconds, elapsedSeconds: moment.elapsedSeconds });
       if (read.status === "unplaced") unplaced.push({ actorObject: placement.actorObject, stage, reason: read.reason });
       else spawn(read.spawn, true);
     }
@@ -191,14 +188,12 @@ export function startSkillDispatchEffectCast(identity: SkillDispatchEffectCastId
   };
   const firedStageOf = (transition: SkillCastStageTransition): FiredStage | null => {
     if (transition.kind === "init") {
-      casterTurnsToTarget = skillCastTurnAimOf(transition.magicType, identity.targetId ?? undefined).targetEntityId !== null;
-      return { kind: "init", caster: pawnSnapshot(identity.casterId), target: pawnSnapshot(identity.targetId), casterTurnsToTarget,
+      return { kind: "init", caster: pawnSnapshot(identity.casterId), target: pawnSnapshot(identity.targetId),
         shotTimeSeconds: transition.shotTimeSeconds, magicType: transition.magicType, lifeSpanSeconds: Math.fround(transition.shotTimeSeconds), lifeSpanTicks: 0,
         elapsedSeconds: 0 };
     }
     if (transition.kind === "shot") {
-      return { kind: "shot", pending: transition.pending, caster: pawnSnapshot(identity.casterId), target: pawnSnapshot(identity.targetId), casterTurnsToTarget,
-        elapsedSeconds: 0 };
+      return { kind: "shot", pending: transition.pending, caster: pawnSnapshot(identity.casterId), target: pawnSnapshot(identity.targetId), elapsedSeconds: 0 };
     }
     if (transition.kind === "ended") return transition.reason === "slice-end" ? { kind: "normal-end" } : { kind: "clip-replaced" };
     return null;

@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { locateEffectSpawnRotation, locateEffectWorldOffset, type LocateEffectOffsetInput } from "../../src/effects/skillEffectActorPoses";
+import {
+  locateEffectOriginZUnresolvedGap, locateEffectOwnerDrawScaleUnresolvedGap, locateEffectSpawnRotation, locateEffectWorldOffset, verifiedLocateEffectMeshOriginZ,
+  type LocateEffectOffsetInput,
+} from "../../src/effects/skillEffectActorPoses";
 
-const verifiedMagicOriginZMesh = "Magic.MMagic_m000_f";
+const verifiedMagicOriginZMesh = verifiedLocateEffectMeshOriginZ[0]!.meshIdentity;
 const verifiedIceBoltFixtureDzUnits = -25.299999237060547;
 const verifiedFixtureDrawScale = 1;
 const unrotated = { pitch: 0, yaw: 0, roll: 0 };
@@ -41,11 +44,11 @@ describe("LocateEffect cylinder offset", () => {
 
   it("names an Origin.Z that is only verified for MMagic_m000_f and an unresolved owner DrawScale, and leaves the Z term out", () => {
     expect(locateEffectWorldOffset(iceBoltCastingOffset({ owner: { collisionRadiusUnits: 9, skeletalOwner: { meshIdentity: "Fighter.MFighter_m000_f", drawScale: 1 } } })))
-      .toEqual({ offset: { x: 0, y: 0, z: 0 }, gaps: ["locate-effect-origin-z-unresolved:Fighter.MFighter_m000_f"] });
+      .toEqual({ offset: { x: 0, y: 0, z: 0 }, gaps: [locateEffectOriginZUnresolvedGap("Fighter.MFighter_m000_f")] });
     expect(locateEffectWorldOffset(iceBoltCastingOffset({ owner: { collisionRadiusUnits: 9, skeletalOwner: { meshIdentity: verifiedMagicOriginZMesh, drawScale: null } } })))
-      .toEqual({ offset: { x: 0, y: 0, z: 0 }, gaps: ["locate-effect-owner-draw-scale-unresolved"] });
+      .toEqual({ offset: { x: 0, y: 0, z: 0 }, gaps: [locateEffectOwnerDrawScaleUnresolvedGap] });
     expect(locateEffectWorldOffset(iceBoltCastingOffset({ owner: { collisionRadiusUnits: 9, skeletalOwner: { meshIdentity: null, drawScale: null } } })).gaps)
-      .toEqual(["locate-effect-origin-z-unresolved:pawn-mesh-unbound", "locate-effect-owner-draw-scale-unresolved"]);
+      .toEqual([locateEffectOriginZUnresolvedGap(null), locateEffectOwnerDrawScaleUnresolvedGap]);
   });
 
   it("zeroes the spawn pitch and keeps yaw and roll", () => {

@@ -7,10 +7,15 @@ import type { SkillCastStageTransition } from "../../src/animation/skillCastStag
 import type { NativeCatalogIndex } from "../../src/assets/native/nativeCatalogIndex";
 import type { NativePawnSkeletalOwner } from "../../src/assets/native/nativePawnSkeletalOwner";
 import { buildCastSkillIndex } from "../../src/effects/castSkillIndex";
-import { locateEffectCastingLifeRule, locateEffectCastingLifeSeconds } from "../../src/effects/locateEffectSpawns";
+import {
+  locateEffectCastingEffectScaleUnresolvedGap, locateEffectCastingLifeRule, locateEffectCastingLifeSeconds, locateEffectPawnPitchRollUnheldGap,
+  locateEffectShotPendingGateUnverifiedGap, locateEffectSizeScaleRadiusUnresolvedGap, locateEffectTrailFollowUnportedGap, skillEffectShotAssociatedTargetsUnportedGap,
+} from "../../src/effects/locateEffectSpawns";
 import type { LoadedEffectComponent } from "../../src/effects/loadEffectComponent";
 import { parseEffectManifest, type EffectBundle, type EffectComponent, type EffectManifest } from "../../src/effects/nativeEffectComponents";
 import { createSkillCastPresentation, type SkillCastEvent } from "../../src/effects/skillCastPresentation";
+import { locateEffectOriginZUnresolvedGap, locateEffectOwnerDrawScaleUnresolvedGap, verifiedLocateEffectMeshOriginZ } from "../../src/effects/skillEffectActorPoses";
+import { locateEffectProjectileBranchUnportedGap } from "../../src/effects/skillEffectPlacements";
 import type { MovementSourceCylinder } from "../../src/runtime/worldMovementWiring";
 import { servedIceBoltMagicType } from "./support/servedIceBoltClipsFixture";
 
@@ -22,8 +27,10 @@ const unresolvedImageRouteReason = "effect-primitive-texture-unresolved:unproved
 const verifiedFixtureDrawScale = 1;
 const verifiedMagicCaster: NativePawnSkeletalOwner = { meshIdentity: "Magic.MMagic_m000_f", drawScale: verifiedFixtureDrawScale };
 const fighterCaster: NativePawnSkeletalOwner = { meshIdentity: "Fighter.MFighter_m000_f", drawScale: verifiedFixtureDrawScale };
-const casterYawBeforeTurnUnits = 16384;
-const casterTurnEndYawTowardMusverenUnits = 0;
+const reaFacingAwayCasterYawUnits = 49152;
+const casterYawAfterTurnUnits = 16383;
+const reaFacingAwaySpawnRotation = { pitch: 0, yaw: 16383, roll: 0 };
+const reaCasterLocation = { x: 100, y: 200, z: 300 }, reaTargetLocation = { x: 100, y: 240, z: 300 };
 const bundles = vi.hoisted(() => ({ manifest: null as EffectManifest | null }));
 
 vi.mock("../../src/effects/nativeEffectComponents", async importOriginal => {
@@ -44,6 +51,7 @@ const releases: (() => void)[] = [];
 afterEach(() => { releases.splice(0).reverse().forEach(release => release()); bundles.manifest = null; });
 
 const iceBoltCast: SkillCastEvent = { type: "skill-cast", casterId: "local-player", skillId: 1184, level: 1, hitTimeMilliseconds: 3100, targetId: "native-musveren" };
+const selfTargetedIceBoltCast: SkillCastEvent = { ...iceBoltCast, targetId: "local-player" };
 const initTransition: SkillCastStageTransition = { kind: "init", atSeconds: 0, shotTimeSeconds: verifiedIceBoltShotTimeSeconds, magicType: servedIceBoltMagicType };
 
 function shotTransition(pending: 1 | 2): SkillCastStageTransition {
@@ -61,8 +69,8 @@ function presentedIceBolt(casterSkeletalOwner: NativePawnSkeletalOwner) {
   const engine = new NullEngine(), scene = new Scene(engine);
   releases.push(() => { scene.dispose(); engine.dispose(); });
   const cylinders = new Map<string, MovementSourceCylinder>([
-    ["local-player", { location: { x: 100, y: 200, z: 300 }, collisionRadiusUnits: 9, yawUnits: casterYawBeforeTurnUnits }],
-    ["native-musveren", { location: { x: 400, y: 200, z: 310 }, collisionRadiusUnits: 18, yawUnits: 0 }],
+    ["local-player", { location: reaCasterLocation, collisionRadiusUnits: 9, yawUnits: reaFacingAwayCasterYawUnits }],
+    ["native-musveren", { location: reaTargetLocation, collisionRadiusUnits: 18, yawUnits: 0 }],
   ]);
   const presentation = createSkillCastPresentation({ scene, catalogIndex, signal: new AbortController().signal,
     castSkillIndex: buildCastSkillIndex([{ id: "interlude:skill:1184:level:1:skill-root", manifestSha256: servedIceBoltManifestSha256,
@@ -70,10 +78,10 @@ function presentedIceBolt(casterSkeletalOwner: NativePawnSkeletalOwner) {
     dispatch: { pawnCylinder: entityId => cylinders.get(entityId) ?? null, rightHandBone: () => null,
       pawnSkeletalOwner: entityId => entityId === "local-player" ? casterSkeletalOwner : { meshIdentity: null, drawScale: null } } });
   releases.push(() => presentation.dispose());
-  const stage = (transition: SkillCastStageTransition) => presentation.observeStage({ event: iceBoltCast, transition });
+  const stage = (transition: SkillCastStageTransition, event: SkillCastEvent = iceBoltCast) => presentation.observeStage({ event, transition });
   const lastCast = () => presentation.effectsInspection().lastCast!;
   const actorOf = (actorObject: string) => lastCast().actors.find(actor => actor.actorObject === actorObject);
-  return { presentation, stage, lastCast, actorOf };
+  return { presentation, stage, lastCast, actorOf, cylinders };
 }
 
 function flushLoads(): Promise<void> {
@@ -94,19 +102,17 @@ describe("Ice Bolt 1184:1 LocateEffect stages", () => {
     ]);
   });
 
-  it("spawns el_ice_bolt_ca on the caster from the init stage turned to the cast turn end yaw with particle life ShotTime + 0.2 and leaves el_ice_bolt_ta for the shot", async () => {
+  it("spawns el_ice_bolt_ca on the facing-away caster at the init stage on the REA caster-to-target bearing with particle life ShotTime + 0.2, el_ice_bolt_ta waits for the shot", async () => {
     const { presentation, stage, lastCast, actorOf } = presentedIceBolt(fighterCaster);
     await presentation.present(iceBoltCast);
     stage(initTransition);
     await flushLoads();
     const casting = actorOf(castingActorObject)!;
-    expect(casting).toMatchObject({ stage: "init", status: "playing", spawnLocation: [100, 200, 300],
-      spawnRotation: { pitch: 0, yaw: casterTurnEndYawTowardMusverenUnits, roll: 0 },
+    expect(casting).toMatchObject({ stage: "init", status: "playing", spawnLocation: [100, 200, 300], spawnRotation: reaFacingAwaySpawnRotation,
       attachBone: null, lifeSpan: null, failure: null,
       adjustLife: { status: "adjusted", lifeSeconds: Math.fround(verifiedIceBoltShotTimeSeconds + locateEffectCastingLifeRule.shotTimeOffsetSeconds) } });
-    expect(casting.gaps).toEqual(expect.arrayContaining(["locate-effect-trail-follow-unported", "locate-effect-aim-or-caster-rotation-unresolved",
-      "locate-effect-projectile-branch-unported", "locate-effect-casting-effect-scale-unresolved", "locate-effect-size-scale-radius-unresolved",
-      `locate-effect-origin-z-unresolved:${fighterCaster.meshIdentity}`]));
+    expect(casting.gaps).toEqual(expect.arrayContaining([locateEffectTrailFollowUnportedGap, locateEffectCastingEffectScaleUnresolvedGap,
+      locateEffectSizeScaleRadiusUnresolvedGap, locateEffectOriginZUnresolvedGap(fighterCaster.meshIdentity)]));
     expect(actorOf(shotActorObject)).toBeUndefined();
     expect(lastCast().effectActorReferences).toEqual([castingActorObject]);
   });
@@ -118,11 +124,10 @@ describe("Ice Bolt 1184:1 LocateEffect stages", () => {
     pendingOne.stage(shotTransition(1));
     expect(pendingOne.lastCast().effectActorReferences).toEqual([castingActorObject, shotActorObject]);
     const shot = pendingOne.actorOf(shotActorObject)!;
-    expect(shot).toMatchObject({ stage: "shot", spawnLocation: [400, 200, 310], spawnRotation: { pitch: 0, yaw: casterTurnEndYawTowardMusverenUnits, roll: 0 },
-      adjustLife: { status: "not-applicable" } });
-    expect(shot.gaps).toEqual(expect.arrayContaining(["locate-effect-trail-follow-unported", "locate-effect-shot-pending-gate-unverified",
-      "skill-effect-shot-associated-targets-unported"]));
-    expect(shot.gaps).not.toContain("locate-effect-casting-effect-scale-unresolved");
+    expect(shot).toMatchObject({ stage: "shot", spawnLocation: [100, 240, 300], spawnRotation: reaFacingAwaySpawnRotation, adjustLife: { status: "not-applicable" } });
+    expect(shot.gaps).toEqual(expect.arrayContaining([locateEffectTrailFollowUnportedGap, locateEffectShotPendingGateUnverifiedGap,
+      skillEffectShotAssociatedTargetsUnportedGap]));
+    expect(shot.gaps).not.toContain(locateEffectCastingEffectScaleUnresolvedGap);
     const pendingTwo = presentedIceBolt(fighterCaster);
     await pendingTwo.presentation.present(iceBoltCast);
     pendingTwo.stage(initTransition);
@@ -136,8 +141,32 @@ describe("Ice Bolt 1184:1 LocateEffect stages", () => {
     await presentation.present(iceBoltCast);
     stage(initTransition);
     const casting = actorOf(castingActorObject)!;
-    expect(casting.spawnLocation).toEqual([100, 200, Math.fround(300 - 25.299999237060547)]);
-    expect(casting.gaps.some(gap => gap.startsWith("locate-effect-origin-z-unresolved") || gap === "locate-effect-owner-draw-scale-unresolved")).toBe(false);
+    expect(casting.spawnLocation).toEqual([100, 200, Math.fround(300 - verifiedLocateEffectMeshOriginZ[0]!.originZ)]);
+    expect(casting.gaps).not.toContain(locateEffectOriginZUnresolvedGap(verifiedMagicCaster.meshIdentity));
+    expect(casting.gaps).not.toContain(locateEffectOwnerDrawScaleUnresolvedGap);
+  });
+
+  it("lists no projectile branch or pawn pitch and roll gap on either actor of the targeted cast", async () => {
+    const { presentation, stage, lastCast } = presentedIceBolt(fighterCaster);
+    await presentation.present(iceBoltCast);
+    stage(initTransition);
+    stage(shotTransition(1));
+    const gaps = lastCast().actors.flatMap(actor => actor.gaps);
+    expect(lastCast().actors).toHaveLength(2);
+    expect(gaps).not.toContain(locateEffectProjectileBranchUnportedGap);
+    expect(gaps).not.toContain(locateEffectPawnPitchRollUnheldGap);
+  });
+
+  it("turns a self-targeted cast by the caster yaw sampled at the init stage before the cast turn, even when the placements arrive after the turn", async () => {
+    const { presentation, stage, actorOf, cylinders } = presentedIceBolt(fighterCaster);
+    const presenting = presentation.present(selfTargetedIceBoltCast);
+    stage(initTransition, selfTargetedIceBoltCast);
+    cylinders.set("local-player", { ...cylinders.get("local-player")!, yawUnits: casterYawAfterTurnUnits });
+    await presenting;
+    stage(shotTransition(1), selfTargetedIceBoltCast);
+    expect(actorOf(castingActorObject)).toMatchObject({ spawnLocation: [100, 200, 300], spawnRotation: { pitch: 0, yaw: reaFacingAwayCasterYawUnits, roll: 0 } });
+    expect(actorOf(castingActorObject)!.gaps).toContain(locateEffectPawnPitchRollUnheldGap);
+    expect(actorOf(shotActorObject)).toMatchObject({ spawnLocation: [100, 200, 300], spawnRotation: { pitch: 0, yaw: casterYawAfterTurnUnits, roll: 0 } });
   });
 
   it("takes casting life from the event skill ShotTime, shortens it for cast style 13 and applies none without a positive ShotTime", () => {

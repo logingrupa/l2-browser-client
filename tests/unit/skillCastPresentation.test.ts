@@ -7,6 +7,7 @@ import type { NativeCatalogIndex, NativeCatalogLookup } from "../../src/assets/n
 import { buildCastSkillIndex } from "../../src/effects/castSkillIndex";
 import type { LoadedEffectComponent } from "../../src/effects/loadEffectComponent";
 import type { EffectBundle, EffectComponent, EffectStageRecord } from "../../src/effects/nativeEffectComponents";
+import { locateEffectCastingEffectScaleUnresolvedGap, locateEffectPawnPitchRollUnheldGap } from "../../src/effects/locateEffectSpawns";
 import { createSkillCastPresentation, type SkillCastEvent } from "../../src/effects/skillCastPresentation";
 import type { MovementSourceCylinder } from "../../src/runtime/worldMovementWiring";
 import { readSyntheticParticleFixture } from "./support/particleFixtures";
@@ -118,7 +119,7 @@ describe("skill cast presentation", () => {
     presentation.observeStage({ event: cast, transition: initTransition });
     await flushLoads();
     expect(lastCast().actors).toMatchObject([{ actorObject, stage: "init", status: "playing", spawnLocation: [10, 20, 30], attachBone: null }]);
-    expect(lastCast().actors[0]!.gaps).toEqual(expect.arrayContaining(["locate-effect-aim-or-caster-rotation-unresolved", "locate-effect-casting-effect-scale-unresolved"]));
+    expect(lastCast().actors[0]!.gaps).toEqual(expect.arrayContaining([locateEffectPawnPitchRollUnheldGap, locateEffectCastingEffectScaleUnresolvedGap]));
     expect(lastCast().effectActorReferences).toEqual([actorObject]);
   });
 

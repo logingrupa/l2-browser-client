@@ -1,7 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { frameSecondsCap } from "../../src/runtime/frameSecondsCap";
+import {
+  locateEffectCastingEffectScaleUnresolvedGap, locateEffectPawnPitchRollUnheldGap, locateEffectShotPendingGateUnverifiedGap, locateEffectSizeScaleRadiusUnresolvedGap,
+  locateEffectTrailFollowUnportedGap, skillEffectShotAssociatedTargetsUnportedGap,
+} from "../../src/effects/locateEffectSpawns";
+import { locateEffectOriginZUnresolvedGap } from "../../src/effects/skillEffectActorPoses";
+import { locateEffectProjectileBranchUnportedGap } from "../../src/effects/skillEffectPlacements";
 import { desktopViewport, landscapePhone } from "./browserViewports";
 import { castAndCaptureHeldFrames, pngBytesOf, type CapturedCastFrame } from "./support/castFrameCapture";
 import { openSandboxTab, sandboxCastNoteTimeout, sandboxWorldReadyTimeout, servedGreaterMusverenEntityId, withContext } from "./support/sandboxCastPicker";
@@ -13,15 +18,15 @@ const verifiedIceBoltShotTimeSeconds = 2.84660983;
 const verifiedCastingLifeShotTimeOffsetSeconds = 0.2;
 const f32Digits = 6;
 const f32RoundingSeconds = 0.5 * 10 ** -f32Digits;
-const sliceSwitchFrameStepSeconds = frameSecondsCap;
+const harnessLongestFrameStepSeconds = 0.1;
 const castingMomentSeconds = 1.5;
 const shotMomentSeconds = 3;
 const unresolvedIceTextureReason = "effect-primitive-texture-unresolved:unproved-or-different-image-route";
 const servedFighterClassMesh = "Fighter.MFighter_m000_f";
-const castingActorGaps = ["locate-effect-trail-follow-unported", "locate-effect-aim-or-caster-rotation-unresolved", "locate-effect-projectile-branch-unported",
-  "locate-effect-casting-effect-scale-unresolved", "locate-effect-size-scale-radius-unresolved", `locate-effect-origin-z-unresolved:${servedFighterClassMesh}`];
-const shotActorGaps = ["locate-effect-trail-follow-unported", "locate-effect-aim-or-caster-rotation-unresolved", "locate-effect-shot-pending-gate-unverified",
-  "skill-effect-shot-associated-targets-unported"];
+const castingActorGaps = [locateEffectTrailFollowUnportedGap, locateEffectCastingEffectScaleUnresolvedGap, locateEffectSizeScaleRadiusUnresolvedGap,
+  locateEffectOriginZUnresolvedGap(servedFighterClassMesh)];
+const shotActorGaps = [locateEffectTrailFollowUnportedGap, locateEffectShotPendingGateUnverifiedGap, skillEffectShotAssociatedTargetsUnportedGap];
+const targetedCastAbsentGaps = [locateEffectProjectileBranchUnportedGap, locateEffectPawnPitchRollUnheldGap];
 
 function iceBoltAt(targetId: string) {
   return { type: "cast-skill", skillId: 1184, level: 1, targetId } as const;
@@ -64,9 +69,9 @@ test.describe("Ice Bolt LocateEffect stages in the sandbox from the shared nativ
           const shotPastNotifyCastSeconds = shotFrame!.shotPastNotifyCastSeconds!;
           const shotNotifyCastSeconds = shotFrame!.shotTransitionCastSeconds! - shotPastNotifyCastSeconds;
           expect(shotPastNotifyCastSeconds).toBeGreaterThanOrEqual(0);
-          expect(shotPastNotifyCastSeconds).toBeLessThanOrEqual(frameSecondsCap);
+          expect(shotPastNotifyCastSeconds).toBeLessThanOrEqual(harnessLongestFrameStepSeconds);
           expect(shotNotifyCastSeconds).toBeGreaterThanOrEqual(verifiedIceBoltShotTimeSeconds - f32RoundingSeconds);
-          expect(shotNotifyCastSeconds).toBeLessThanOrEqual(verifiedIceBoltShotTimeSeconds + sliceSwitchFrameStepSeconds);
+          expect(shotNotifyCastSeconds).toBeLessThanOrEqual(verifiedIceBoltShotTimeSeconds + harnessLongestFrameStepSeconds);
           expect(drawnActorFrame(shotFrame!, shotActorObject)?.pixelsDrawnByActor).toBeGreaterThan(0);
           const castNote = page.getByTestId("sandbox-skill-cast-note");
           await expect(castNote).toHaveText(/^skill:1184:1 converted, local-player at /, { timeout: sandboxCastNoteTimeout });
@@ -83,6 +88,7 @@ test.describe("Ice Bolt LocateEffect stages in the sandbox from the shared nativ
           expect(casting.gaps).toEqual(expect.arrayContaining(castingActorGaps));
           expect(shot).toMatchObject({ stage: "shot", failure: null, attachBone: null });
           expect(shot.gaps).toEqual(expect.arrayContaining(shotActorGaps));
+          expect([...casting.gaps, ...shot.gaps].filter(gap => targetedCastAbsentGaps.includes(gap))).toEqual([]);
           expect(pageErrors).toEqual([]);
         });
       });
