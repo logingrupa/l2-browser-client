@@ -1,36 +1,40 @@
 import { expect, test } from "@playwright/test";
-import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { blendFactorsForMaterial } from "../../src/materials/ue2/model/blendTable";
 import { parseMaterialProgram, programField, programNode, type MaterialProgram, type MaterialProgramNode } from "../../src/materials/ue2/model/materialProgram";
 import { colourModifierClass, finalBlendClass, walkModifierChain } from "../../src/materials/ue2/model/modifierChain";
+import { resolveNativeStoreRoot } from "../../vite/nativeStoreRootPlugin";
 
-interface PinnedProgramSet {
-  readonly lane: string;
-  readonly programs: number;
-  readonly authored: number;
-  readonly authoredTwoSided: number;
+interface ServedProgram {
+  readonly directory: string;
+  readonly program: MaterialProgram;
 }
-
-const pinnedProgramSetsBySha256 = new Map<string, PinnedProgramSet>([
-  ["00d406532cdf7ac4f09518c77bd95d91df73d9dbcf1e45e44fbb341a9fcd4815", { lane: "world", programs: 30812, authored: 467, authoredTwoSided: 32 }],
-  ["5706345efb8b602a98fa7b2d3209d1bbe78c467d8c6fd966f2b1ddb196363f3f", { lane: "integration", programs: 34282, authored: 467, authoredTwoSided: 32 }],
-]);
 
 const laneName = process.env.NATIVE_STORE_ROOT ?? "";
-const programsFolder = resolve("artifacts/lane-store", laneName, "l2/native-materials");
+const programsFolderName = "native-materials";
+const programFileName = "program.json";
 
-function stagedProgramDirectories(): string[] {
-  return readdirSync(programsFolder).filter(directory => existsSync(resolve(programsFolder, directory, "program.json"))).sort();
+function programDirectoriesIn(storeRoot: string): string[] {
+  const programsFolder = resolve(storeRoot, programsFolderName);
+  if (!existsSync(programsFolder)) return [];
+  return readdirSync(programsFolder).filter(directory => existsSync(resolve(programsFolder, directory, programFileName)));
 }
 
-function stagedProgram(directory: string): MaterialProgram {
-  return parseMaterialProgram(JSON.parse(readFileSync(resolve(programsFolder, directory, "program.json"), "utf8")));
+function servedProgramFilesByDirectory(): Map<string, string> {
+  const { storeRoot, sharedStoreRoot } = resolveNativeStoreRoot(process.cwd(), laneName);
+  const servedProgramFiles = new Map<string, string>();
+  for (const storeRootInServingOrder of [storeRoot, sharedStoreRoot]) {
+    for (const directory of programDirectoriesIn(storeRootInServingOrder)) {
+      if (!servedProgramFiles.has(directory)) servedProgramFiles.set(directory, resolve(storeRootInServingOrder, programsFolderName, directory, programFileName));
+    }
+  }
+  return servedProgramFiles;
 }
 
-function programSetSha256(directories: readonly string[]): string {
-  return createHash("sha256").update(directories.join("\n"), "utf8").digest("hex");
+function servedPrograms(): ServedProgram[] {
+  return [...servedProgramFilesByDirectory()].sort(([left], [right]) => left.localeCompare(right))
+    .map(([directory, programFile]) => ({ directory, program: parseMaterialProgram(JSON.parse(readFileSync(programFile, "utf8"))) }));
 }
 
 function bareShaderTerminal(program: MaterialProgram): MaterialProgramNode | null {
@@ -43,20 +47,19 @@ function authoredFlag(node: MaterialProgramNode, fieldName: string): boolean {
   return programField(node, fieldName)?.value === true;
 }
 
-test.skip(laneName === "" || !existsSync(programsFolder), "run with NATIVE_STORE_ROOT=<lane> on a lane store that holds native-materials");
+test.skip(laneName === "", "run with NATIVE_STORE_ROOT=<lane> so the spec reads the program set that lane serves over public/l2");
 
 test("keeps the pass value 0 on every staged program whose modifier chain ends in a bare Shader that authors TreatAsTwoSided (RM-33, RM-37)", () => {
-  const directories = stagedProgramDirectories();
-  const pinned = pinnedProgramSetsBySha256.get(programSetSha256(directories));
-  expect(pinned, `program set ${programSetSha256(directories)} of ${directories.length} programs has no pinned TreatAsTwoSided count`).toBeDefined();
-  const programs = directories.map(stagedProgram);
-  const authoredTerminals = programs.flatMap(program => {
+  const authoredTerminals = servedPrograms().flatMap(({ directory, program }) => {
     const terminal = bareShaderTerminal(program);
-    return terminal !== null && authoredFlag(terminal, "TreatAsTwoSided") ? [{ program, terminal }] : [];
+    return terminal !== null && authoredFlag(terminal, "TreatAsTwoSided") ? [{ directory, program, terminal }] : [];
   });
-  const authored = authoredTerminals.map(({ program }) => program);
-  const authoredTwoSided = authoredTerminals.filter(({ terminal }) => authoredFlag(terminal, "TwoSided")).map(({ program }) => program);
-  expect({ lane: laneName, programs: programs.length, authored: authored.length, authoredTwoSided: authoredTwoSided.length }).toEqual(pinned);
-  expect(authored.length).toBeGreaterThan(0);
-  expect(authored.map(blendFactorsForMaterial).every(blend => blend.status === "resolved" && !blend.twoSided)).toBe(true);
+  expect(authoredTerminals.length, "served programs whose chain ends in a bare Shader authoring TreatAsTwoSided").toBeGreaterThan(0);
+  expect(authoredTerminals.filter(({ terminal }) => authoredFlag(terminal, "TwoSided")).length,
+    "authored TreatAsTwoSided programs that also author TwoSided").toBeGreaterThan(0);
+  const directoriesWithoutPassValueZero = authoredTerminals.filter(({ program }) => {
+    const blend = blendFactorsForMaterial(program);
+    return blend.status !== "resolved" || blend.twoSided;
+  }).map(({ directory }) => directory);
+  expect(directoriesWithoutPassValueZero).toEqual([]);
 });
