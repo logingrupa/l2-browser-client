@@ -324,13 +324,18 @@ class NpcBatchGapCensusStepTests(NpcBatchFixture):
 
 
 class NpcBatchFormerSharedStoreRowTests(NpcBatchFixture):
-    def test_greater_musveren_is_scheduled_in_its_unit_and_packed_with_a_model_catalog_id_like_every_other_row(self):
+    def test_the_command_line_batch_plan_schedules_greater_musveren_in_its_unit_and_packs_it_with_a_model_catalog_id_like_every_other_row(self):
         first, second = synthetic_selection('delta'), synthetic_selection('epsilon')
         self.npcgrp['data']['npc'] = [synthetic_npcgrp_row(21622, first), synthetic_npcgrp_row(21623, first), synthetic_npcgrp_row(21624, second)]
         self.npcname['data']['npc'] = [{'id': 21622, 'name': 'Greater Musveren'}, {'id': 21623, 'name': 'Lane'}, {'id': 21624, 'name': 'Other'}]
         self.census['units'] = [synthetic_unit(first), synthetic_unit(second)]
         self.write_census()
-        plan = self.batch_plan()
+        run = self.conversion_run()
+        with patch.object(convert_actors, 'SourcePackages') as source_packages, \
+                patch.object(convert_actors, 'NpcSourceIdentities', return_value=self.source_identities()) as source_identities:
+            plan = convert_actors.batch_plan((run.census, run.npcgrp, run.npcname, run.name_table), self.client_access.root)
+        source_packages.assert_called_once_with(self.client_access.root)
+        source_identities.assert_called_once_with(source_packages.return_value)
         self.assertEqual(sorted((scheduled.unit['key'], [row.npc_id for row in scheduled.rows]) for scheduled in plan.units),
                          sorted([(conversion_unit_key(NPC_MODEL_UNIT_KIND, first), [21622, 21623]),
                                  (conversion_unit_key(NPC_MODEL_UNIT_KIND, second), [21624])]))
