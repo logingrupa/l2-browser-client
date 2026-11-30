@@ -13,6 +13,7 @@ export interface LocateEffectPawn extends MovementSourceCylinder {
 
 export interface LocateEffectStageMoment {
   readonly caster: LocateEffectPawn | null;
+  readonly targetId: string | null;
   readonly target: LocateEffectPawn | null;
   readonly castingLifeSeconds: number | null;
   readonly elapsedSeconds: number;
@@ -36,6 +37,7 @@ export const locateEffectTrailFollowUnportedGap = "locate-effect-trail-follow-un
 export const locateEffectShotPendingGateUnverifiedGap = "locate-effect-shot-pending-gate-unverified";
 export const locateEffectPawnPitchRollUnheldGap = "locate-effect-pawn-pitch-roll-unheld";
 export const skillEffectShotAssociatedTargetsUnportedGap = "skill-effect-shot-associated-targets-unported";
+export const locateEffectTargetPositionUnreadGap = "locate-effect-target-position-unread";
 
 const spawnPlacedAttachMethods: ReadonlySet<LocateEffectAttachMethod> = new Set(["none", "trail"]);
 
@@ -70,10 +72,12 @@ function pawnRotationRead(pawn: LocateEffectPawn): LocateEffectRotationRead {
   return { rotation: { pitch: 0, yaw: pawn.yawUnits, roll: 0 }, gaps: [locateEffectPawnPitchRollUnheldGap] };
 }
 
-function locateEffectRotationRead(placement: LocateEffectPlacement, owner: LocateEffectPawn, caster: LocateEffectPawn, target: LocateEffectPawn | null): LocateEffectRotationRead {
+function locateEffectRotationRead(placement: LocateEffectPlacement, owner: LocateEffectPawn, caster: LocateEffectPawn,
+  moment: LocateEffectStageMoment): LocateEffectRotationRead | null {
   if (placement.useCharacterRotation) return pawnRotationRead(owner);
-  if (target === null || target.entityId === caster.entityId) return pawnRotationRead(caster);
-  return { rotation: bearingRotation(caster.location, target.location), gaps: [] };
+  if (moment.targetId === null || moment.targetId === caster.entityId) return pawnRotationRead(caster);
+  if (moment.target === null) return null;
+  return { rotation: bearingRotation(caster.location, moment.target.location), gaps: [] };
 }
 
 export function locateEffectActorSpawn(placement: LocateEffectPlacement, moment: LocateEffectStageMoment): LocateEffectSpawnRead {
@@ -81,7 +85,9 @@ export function locateEffectActorSpawn(placement: LocateEffectPlacement, moment:
   if (caster === null) return { status: "unplaced", reason: skillEffectAnchorUnavailableReason("caster") };
   const owner = placement.side === "target" ? moment.target : caster;
   if (owner === null) return { status: "unplaced", reason: skillEffectAnchorUnavailableReason(placement.side) };
-  const { rotation, gaps: rotationGaps } = locateEffectRotationRead(placement, owner, caster, moment.target);
+  const rotationRead = locateEffectRotationRead(placement, owner, caster, moment);
+  if (rotationRead === null) return { status: "unplaced", reason: locateEffectTargetPositionUnreadGap };
+  const { rotation, gaps: rotationGaps } = rotationRead;
   const worldOffset = locateEffectWorldOffset({ offset: placement.offset, relativeToCylinder: placement.relativeToCylinder, rotation, owner });
   const spawnLocation = { x: Math.fround(owner.location.x + worldOffset.offset.x), y: Math.fround(owner.location.y + worldOffset.offset.y),
     z: Math.fround(owner.location.z + worldOffset.offset.z) };

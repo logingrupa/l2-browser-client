@@ -6,7 +6,7 @@ import type { SkillCastStageTransition } from "../../src/animation/skillCastStag
 import type { NativeCatalogIndex, NativeCatalogLookup } from "../../src/assets/native/nativeCatalogIndex";
 import { buildCastSkillIndex } from "../../src/effects/castSkillIndex";
 import type { LoadedEffectComponent } from "../../src/effects/loadEffectComponent";
-import type { EffectBundle, EffectComponent, EffectStageRecord } from "../../src/effects/nativeEffectComponents";
+import type { EffectBundle, EffectClassRecord, EffectComponent, EffectStageRecord } from "../../src/effects/nativeEffectComponents";
 import { locateEffectCastingEffectScaleUnresolvedGap, locateEffectPawnPitchRollUnheldGap } from "../../src/effects/locateEffectSpawns";
 import { createSkillCastPresentation, type SkillCastEvent } from "../../src/effects/skillCastPresentation";
 import type { MovementSourceCylinder } from "../../src/runtime/worldMovementWiring";
@@ -54,12 +54,17 @@ function casterStage(effectObject: string, attachOn: number = attachOnNone): Eff
     effectiveProperties: { AttachOn: attachOn, EffectClass: { class: "Object", object: effectObject }, bRelativeToCylinder: true } };
 }
 
+function servedEmitterClassChainOf(emitterActorObject: string): EffectClassRecord[] {
+  return [{ object: emitterActorObject, superClass: "Emitter" }, { object: "Engine.Emitter", superClass: "Actor" }, { object: "Engine.Actor", superClass: "Object" },
+    { object: "Core.Object", superClass: null }];
+}
+
 function syntheticBundle(manifestSha256: string, stages: readonly EffectStageRecord[]): EffectBundle {
   return {
     manifestSha256,
     readResource: async () => { throw new Error("the stub components read no resources"); },
     manifest: {
-      schemaVersion: 1, kind: "native-effect-components", resources: {}, textureGraph: [], stages: [...stages],
+      schemaVersion: 1, kind: "native-effect-components", resources: {}, textureGraph: [], stages: [...stages], classEnums: servedEmitterClassChainOf(actorObject),
       actors: [{ object: actorObject, properties: spriteFixture.actor.properties, effectiveProperties: spriteFixture.actor.effectiveProperties }],
       components: spriteFixture.components.map((component, emitterOrdinal) => ({
         object: component.object, class: component.class!, actor: actorObject, emitterOrdinal, sourcePointer: `/effects/0/children/${emitterOrdinal}`,
@@ -111,7 +116,7 @@ function flushLoads(): Promise<void> {
 describe("skill cast presentation", () => {
   it("spawns a CastingActions LocateEffect actor on the caster at the init stage instead of at present", async () => {
     const { presentation, lastCast } = presentedSkill(7, 2, [casterStage(actorObject)]);
-    const cast = castOf(7, 2, "npc-1");
+    const cast = castOf(7, 2);
     const inspection = await presentation.present(cast);
     expect(inspection).toMatchObject({ key: "skill:7:2", catalogStatus: "converted", reason: null, emitterActors: 1, notDrawn: [],
       placements: [{ actorObject, source: "locate-effect", side: "caster", sourceStage: "CastingActions", unappliedFields: [] }] });

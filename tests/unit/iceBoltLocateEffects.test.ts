@@ -9,7 +9,8 @@ import type { NativePawnSkeletalOwner } from "../../src/assets/native/nativePawn
 import { buildCastSkillIndex } from "../../src/effects/castSkillIndex";
 import {
   locateEffectCastingEffectScaleUnresolvedGap, locateEffectCastingLifeRule, locateEffectCastingLifeSeconds, locateEffectPawnPitchRollUnheldGap,
-  locateEffectShotPendingGateUnverifiedGap, locateEffectSizeScaleRadiusUnresolvedGap, locateEffectTrailFollowUnportedGap, skillEffectShotAssociatedTargetsUnportedGap,
+  locateEffectShotPendingGateUnverifiedGap, locateEffectSizeScaleRadiusUnresolvedGap, locateEffectTargetPositionUnreadGap, locateEffectTrailFollowUnportedGap,
+  skillEffectShotAssociatedTargetsUnportedGap,
 } from "../../src/effects/locateEffectSpawns";
 import type { LoadedEffectComponent } from "../../src/effects/loadEffectComponent";
 import { parseEffectManifest, type EffectBundle, type EffectComponent, type EffectManifest } from "../../src/effects/nativeEffectComponents";
@@ -167,6 +168,16 @@ describe("Ice Bolt 1184:1 LocateEffect stages", () => {
     expect(actorOf(castingActorObject)).toMatchObject({ spawnLocation: [100, 200, 300], spawnRotation: { pitch: 0, yaw: reaFacingAwayCasterYawUnits, roll: 0 } });
     expect(actorOf(castingActorObject)!.gaps).toContain(locateEffectPawnPitchRollUnheldGap);
     expect(actorOf(shotActorObject)).toMatchObject({ spawnLocation: [100, 200, 300], spawnRotation: { pitch: 0, yaw: casterYawAfterTurnUnits, roll: 0 } });
+  });
+
+  it("lists el_ice_bolt_ca unplaced as locate-effect-target-position-unread and spawns nothing when the named target has no position at the init stage", async () => {
+    const { presentation, stage, lastCast, actorOf, cylinders } = presentedIceBolt(fighterCaster);
+    await presentation.present(iceBoltCast);
+    cylinders.delete(iceBoltCast.targetId!);
+    stage(initTransition);
+    expect(actorOf(castingActorObject)).toBeUndefined();
+    expect(lastCast().effectActorReferences).toEqual([]);
+    expect(lastCast().unplaced).toEqual([{ actorObject: castingActorObject, stage: "init", reason: locateEffectTargetPositionUnreadGap }]);
   });
 
   it("takes casting life from the event skill ShotTime, shortens it for cast style 13 and applies none without a positive ShotTime", () => {

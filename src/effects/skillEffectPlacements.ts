@@ -1,5 +1,5 @@
 import type { Vector3 as SourceVector3 } from "../shared/math/vector3";
-import { effectObject, type EffectManifest, type EffectStageRecord } from "./nativeEffectComponents";
+import { effectObject, type EffectClassRecord, type EffectManifest, type EffectStageRecord } from "./nativeEffectComponents";
 
 export type SkillEffectAnchorSide = "caster" | "target";
 
@@ -41,6 +41,9 @@ export const locateEffectRelativeToCylinderDefault = {
   source: "rea-in/20261129-power-strike-cast-pc1-verify report.md:47 default-relative-to-cylinder: bRelativeToCylinder defaults to true",
 } as const;
 export const locateEffectProjectileBranchUnportedGap = "locate-effect-projectile-branch-unported";
+export const locateEffectShotProjectileUnportedGap = "locate-effect-shot-projectile-unported";
+const skillProjectileClassObject = "engine.nskillprojectile";
+const triggerShotSourceStage = "ShotActions";
 const locateEffectStageOfSourceStage: Readonly<Record<string, LocateEffectStage>> = { CastingActions: "init", ShotActions: "shot" };
 const skillProjectileNotifySourceStages: ReadonlySet<string> = new Set(["ExplosionActions"]);
 const zeroOffset: SourceVector3 = { x: 0, y: 0, z: 0 };
@@ -82,14 +85,39 @@ function unappliedFieldsOf(stage: EffectStageRecord): string[] {
   }).map(([field]) => field).sort();
 }
 
+function classShortNameOf(classObject: string): string {
+  return classObject.slice(classObject.lastIndexOf(".") + 1);
+}
+
+function classRecordMatching(classRecords: readonly EffectClassRecord[], stage: EffectStageRecord, matches: (classObject: string) => boolean): EffectClassRecord {
+  const matching = classRecords.filter(classRecord => matches(classRecord.object.toLowerCase()));
+  requireLocateEffectField(matching.length === 1, stage, "EffectClass class chain");
+  return matching[0]!;
+}
+
+function effectClassChainOf(classRecords: readonly EffectClassRecord[], stage: EffectStageRecord): string[] {
+  const effectClassObject = stage.effectObject.toLowerCase();
+  const chain = [classRecordMatching(classRecords, stage, classObject => classObject === effectClassObject)];
+  for (let superClass = chain[0]!.superClass; superClass !== null; superClass = chain.at(-1)!.superClass) {
+    const superClassName = superClass.toLowerCase();
+    const parent = classRecordMatching(classRecords, stage, classObject => classShortNameOf(classObject) === superClassName);
+    requireLocateEffectField(!chain.includes(parent), stage, "EffectClass class chain");
+    chain.push(parent);
+  }
+  return chain.map(classRecord => classRecord.object.toLowerCase());
+}
+
 function unportedLocateStageReason(sourceStage: string): string {
   const unported = skillProjectileNotifySourceStages.has(sourceStage) ? locateEffectProjectileBranchUnportedGap : "skill-effect-locate-stage-unported";
   return `${unported}:${sourceStage}`;
 }
 
-function locateEffectPlacementOf(actorObject: string, stage: EffectStageRecord): LocateEffectPlacementRead {
+function locateEffectPlacementOf(actorObject: string, stage: EffectStageRecord, classRecords: readonly EffectClassRecord[]): LocateEffectPlacementRead {
   const locateStage = locateEffectStageOfSourceStage[stage.stage];
   if (locateStage === undefined) return { status: "unplaced", actorObject, sourceStage: stage.stage, reason: unportedLocateStageReason(stage.stage) };
+  if (stage.stage === triggerShotSourceStage && effectClassChainOf(classRecords, stage).includes(skillProjectileClassObject)) {
+    return { status: "unplaced", actorObject, sourceStage: stage.stage, reason: `${locateEffectShotProjectileUnportedGap}:${stage.stage}` };
+  }
   const spawnOnTarget = booleanFieldOf(stage, "bSpawnOnTarget", false);
   return { status: "placed", placement: {
     actorObject, stage: locateStage, sourceStage: stage.stage, side: spawnOnTarget ? "target" : "caster", attachMethod: attachMethodOf(stage),
@@ -102,7 +130,7 @@ function locateEffectPlacementOf(actorObject: string, stage: EffectStageRecord):
 export function recordedLocateEffectPlacements(manifest: EffectManifest): readonly LocateEffectPlacementRead[] {
   return manifest.actors.flatMap(actor => (manifest.stages ?? [])
     .filter(stage => stage.class === locateEffectActionClass && stage.effectObject.toLowerCase() === actor.object.toLowerCase())
-    .map(stage => locateEffectPlacementOf(actor.object, stage)));
+    .map(stage => locateEffectPlacementOf(actor.object, stage, manifest.classEnums ?? [])));
 }
 
 export function locateEffectPlacementInspection(placement: LocateEffectPlacement): SkillEffectPlacement {

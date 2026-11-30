@@ -1,7 +1,9 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { parseEffectManifest, type EffectManifest, type EffectStageRecord } from "../../src/effects/nativeEffectComponents";
-import { locateEffectPlacementInspection, locateEffectProjectileBranchUnportedGap, recordedLocateEffectPlacements } from "../../src/effects/skillEffectPlacements";
+import { parseEffectManifest, type EffectClassRecord, type EffectManifest, type EffectStageRecord } from "../../src/effects/nativeEffectComponents";
+import {
+  locateEffectPlacementInspection, locateEffectProjectileBranchUnportedGap, locateEffectShotProjectileUnportedGap, recordedLocateEffectPlacements,
+} from "../../src/effects/skillEffectPlacements";
 
 const servedIceBoltManifestSha256 = "e6ccf433fb6234b13ba3f365ed6425da8f8bfd5bc812aea7a3ceba4ee98a78cc";
 const servedIceBoltManifest = parseEffectManifest(JSON.parse(readFileSync(`public/l2/effects/${servedIceBoltManifestSha256}/manifest.json`, "utf8")));
@@ -10,6 +12,15 @@ const castingActorObject = "lineageeffect.el_ice_bolt_ca", shotActorObject = "li
 function withCastingStage(edit: (stage: EffectStageRecord) => void): EffectManifest {
   const manifest = structuredClone(servedIceBoltManifest);
   edit(manifest.stages!.find(stage => stage.effectObject === castingActorObject)!);
+  return manifest;
+}
+
+const skillProjectileActorClassRecord = { object: "Engine.NSkillProjectile", superClass: "Actor" };
+
+function withShotEffectClassSuperClass(superClass: string): EffectManifest {
+  const manifest = structuredClone(servedIceBoltManifest);
+  manifest.classEnums = [...manifest.classEnums!.map(classRecord => classRecord.object === shotActorObject ? { ...classRecord, superClass } : classRecord),
+    skillProjectileActorClassRecord];
   return manifest;
 }
 
@@ -43,6 +54,35 @@ describe("LocateEffect placement decode", () => {
     const manifest = withCastingStage(stage => { stage.stage = "ExplosionActions"; });
     expect(recordedLocateEffectPlacements(manifest)[0]).toEqual({ status: "unplaced", actorObject: castingActorObject, sourceStage: "ExplosionActions",
       reason: `${locateEffectProjectileBranchUnportedGap}:ExplosionActions` });
+  });
+
+  it("names a ShotActions LocateEffect whose EffectClass is an NSkillProjectile subclass by the unported TriggerShot projectile and keeps the Emitter el_ice_bolt_ta placed", () => {
+    expect(servedIceBoltManifest.classEnums!.find(classRecord => classRecord.object === shotActorObject)).toEqual({ object: shotActorObject, superClass: "Emitter",
+      enums: expect.anything() });
+    expect(recordedLocateEffectPlacements(servedIceBoltManifest)[1]).toMatchObject({ status: "placed", placement: { actorObject: shotActorObject, stage: "shot" } });
+    const [casting, shot] = recordedLocateEffectPlacements(withShotEffectClassSuperClass("NSkillProjectile"));
+    expect(shot).toEqual({ status: "unplaced", actorObject: shotActorObject, sourceStage: "ShotActions", reason: `${locateEffectShotProjectileUnportedGap}:ShotActions` });
+    expect(casting).toMatchObject({ status: "placed", placement: { actorObject: castingActorObject, stage: "init" } });
+  });
+
+  it.each([
+    ["an empty superclass name", { superClass: "" }],
+    ["a numeric superclass", { superClass: 1 }],
+    ["no class object", { object: undefined }],
+  ])("refuses a class record with %s at the manifest boundary", (_label, patch) => {
+    const manifest = structuredClone(servedIceBoltManifest);
+    manifest.classEnums![0] = { ...manifest.classEnums![0]!, ...patch } as EffectClassRecord;
+    expect(() => parseEffectManifest(manifest)).toThrow(/invalid class record/);
+  });
+
+  it.each([
+    ["a missing EffectClass class record", (manifest: EffectManifest) => { manifest.classEnums = manifest.classEnums!.filter(classRecord => classRecord.object !== shotActorObject); }],
+    ["a superclass with no class record", (manifest: EffectManifest) => { manifest.classEnums = withShotEffectClassSuperClass("UnrecordedClass").classEnums!; }],
+    ["no class records", (manifest: EffectManifest) => { delete manifest.classEnums; }],
+  ])("refuses a ShotActions LocateEffect with %s", (_label, edit) => {
+    const manifest = structuredClone(servedIceBoltManifest);
+    edit(manifest);
+    expect(() => recordedLocateEffectPlacements(manifest)).toThrow(/ShotActions EffectClass class chain is malformed/);
   });
 
   it.each([

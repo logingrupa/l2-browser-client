@@ -25,12 +25,16 @@ export interface EffectComponent {
 export interface EffectStageRecord {
   class: string; stage: string; effectObject: string; effectiveProperties: Record<string, unknown>;
 }
+export interface EffectClassRecord {
+  object: string; superClass: string | null;
+}
 export interface EffectManifest {
   schemaVersion: number; kind: string; id?: string; bundleId?: string;
   components: EffectComponent[]; resources: Record<string, EffectResource>;
   actors: { object: string; properties?: Record<string, unknown>; effectiveProperties: Record<string, unknown>; dispatchStages?: string[] }[];
   textureGraph: { object: string; animationProperties: Record<string, unknown> }[];
   stages?: EffectStageRecord[];
+  classEnums?: EffectClassRecord[];
   sourceDispatch?: unknown;
 }
 export interface EffectBundle {
@@ -130,6 +134,10 @@ export function parseEffectManifest(input: unknown): EffectManifest {
   for (const stage of input.stages ?? []) {
     requireValue(effectObject(stage) && named(stage.class) && named(stage.stage) && named(stage.effectObject) &&
       effectObject(stage.effectiveProperties), "invalid stage record");
+  }
+  requireValue(input.classEnums === undefined || Array.isArray(input.classEnums), "invalid class records");
+  for (const classRecord of input.classEnums ?? []) {
+    requireValue(effectObject(classRecord) && named(classRecord.object) && (classRecord.superClass === null || named(classRecord.superClass)), "invalid class record");
   }
   return input as unknown as EffectManifest;
 }

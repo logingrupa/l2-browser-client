@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { vectorRotation } from "../../src/environment/model/lightmapRebuild/rotatorVector";
 import {
-  locateEffectActorSpawn, locateEffectAttachUnportedReason, locateEffectPawnPitchRollUnheldGap, locateEffectTrailFollowUnportedGap,
+  locateEffectActorSpawn, locateEffectAttachUnportedReason, locateEffectPawnPitchRollUnheldGap, locateEffectTargetPositionUnreadGap, locateEffectTrailFollowUnportedGap,
   type LocateEffectPawn, type LocateEffectStageMoment,
 } from "../../src/effects/locateEffectSpawns";
 import { locateEffectProjectileBranchUnportedGap, locateEffectAttachMethods, type LocateEffectPlacement } from "../../src/effects/skillEffectPlacements";
@@ -20,7 +20,7 @@ function placementOf(patch: Partial<LocateEffectPlacement> = {}): LocateEffectPl
 }
 
 function momentOf(patch: Partial<LocateEffectStageMoment> = {}): LocateEffectStageMoment {
-  return { caster: reaCaster, target: reaTarget, castingLifeSeconds: null, elapsedSeconds: 0, ...patch };
+  return { caster: reaCaster, targetId: reaTarget.entityId, target: reaTarget, castingLifeSeconds: null, elapsedSeconds: 0, ...patch };
 }
 
 function spawnOf(placement: LocateEffectPlacement, moment: LocateEffectStageMoment) {
@@ -42,12 +42,22 @@ describe("LocateEffect spawn rotation and attach", () => {
 
   it("uses the caster rotation for a null target and for a target that is the caster", () => {
     const casterYawRotation = { pitch: 0, yaw: reaFacingAwayCasterYawUnits, roll: 0 };
-    const untargeted = spawnOf(placementOf(), momentOf({ target: null }));
-    const selfTargeted = spawnOf(placementOf({ side: "target", stage: "shot", sourceStage: "ShotActions" }), momentOf({ target: { ...reaCaster } }));
+    const untargeted = spawnOf(placementOf(), momentOf({ targetId: null, target: null }));
+    const selfTargeted = spawnOf(placementOf({ side: "target", stage: "shot", sourceStage: "ShotActions" }),
+      momentOf({ targetId: reaCaster.entityId, target: { ...reaCaster } }));
     expect(untargeted.spawnRotation).toEqual(casterYawRotation);
     expect(selfTargeted.spawnRotation).toEqual(casterYawRotation);
     expect(untargeted.gaps).toContain(locateEffectPawnPitchRollUnheldGap);
     expect(selfTargeted.gaps).toContain(locateEffectPawnPitchRollUnheldGap);
+  });
+
+  it("leaves a caster spawn unplaced as locate-effect-target-position-unread when the event names a target whose position is not read", () => {
+    const unreadTarget = momentOf({ target: null });
+    expect(locateEffectActorSpawn(placementOf(), unreadTarget)).toEqual({ status: "unplaced", reason: locateEffectTargetPositionUnreadGap });
+    expect(locateEffectActorSpawn(placementOf({ stage: "shot", sourceStage: "ShotActions" }), unreadTarget))
+      .toEqual({ status: "unplaced", reason: locateEffectTargetPositionUnreadGap });
+    expect(spawnOf(placementOf({ useCharacterRotation: true }), unreadTarget).spawnRotation).toEqual({ pitch: 0, yaw: reaFacingAwayCasterYawUnits, roll: 0 });
+    expect(spawnOf(placementOf(), momentOf({ targetId: null, target: null })).spawnRotation).toEqual({ pitch: 0, yaw: reaFacingAwayCasterYawUnits, roll: 0 });
   });
 
   it("zeroes the bearing pitch in the spawn rotation while the cylinder offset turns by the full rotator", () => {

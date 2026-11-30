@@ -132,8 +132,8 @@ export function startSkillDispatchEffectCast(identity: SkillDispatchEffectCastId
   const spawnLocate = (stage: LocateEffectPlacement["stage"], moment: { caster: PawnSnapshot; target: PawnSnapshot; castingLifeSeconds: number | null;
     elapsedSeconds: number }) => {
     for (const placement of locatePlacements.filter(located => located.stage === stage)) {
-      const read = locateEffectActorSpawn(placement, { caster: locatePawnOf(identity.casterId, moment.caster), target: locatePawnOf(identity.targetId, moment.target),
-        castingLifeSeconds: moment.castingLifeSeconds, elapsedSeconds: moment.elapsedSeconds });
+      const read = locateEffectActorSpawn(placement, { caster: locatePawnOf(identity.casterId, moment.caster), targetId: identity.targetId,
+        target: locatePawnOf(identity.targetId, moment.target), castingLifeSeconds: moment.castingLifeSeconds, elapsedSeconds: moment.elapsedSeconds });
       if (read.status === "unplaced") unplaced.push({ actorObject: placement.actorObject, stage, reason: read.reason });
       else spawn(read.spawn, true);
     }
