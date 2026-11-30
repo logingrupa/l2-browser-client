@@ -31,9 +31,9 @@ describe("native slice world source", () => {
   beforeEach(() => {
     boundaries.tile.mockReset();
     boundaries.catalog.mockReset().mockResolvedValue({
-      models: new Map([[servedCharacterZeroPlayerProfile.catalogId, {}], ["musveren:0", { manifest: { source: { object: "Native.Musveren" } } }]]),
+      models: new Map([[servedCharacterZeroPlayerProfile.catalogId, {}]]),
       playerProfile: servedCharacterZeroPlayerProfile, playerProfiles: new Map([[servedCharacterZeroPlayerProfile.id, servedCharacterZeroPlayerProfile]]),
-      npcProfiles: new Map([["npc:21622", { id: "npc:21622", npcId: 21622, mesh: "Native.Musveren", collisionHeight: 36, sourceUnitsPerMetre: 100, drawScale: 1.2, drawScale3D: [1, 1, 1] }]]),
+      npcProfiles: new Map(),
     });
     engine = new NullEngine(); scene = new Scene(engine);
     camera = new ArcRotateCamera("World camera", 0, 1, 5, Vector3.Zero(), scene);

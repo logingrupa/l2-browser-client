@@ -75,7 +75,6 @@ describe("world movement wiring", () => {
     const unplaced = movement.pose(localPlayerId)!;
     expect(unplaced).toMatchObject({ feetPosition: { x: 0, y: 0, z: 0 }, location: { x: 0, z: 0 }, isMoving: false });
     expect(unplaced.location.y).toBeCloseTo(.23, 6);
-    expect(movement.pose("native-musveren")).toBeNull();
     await settle();
     advanceFrames(2);
     const settled = movement.pose(localPlayerId)!;
@@ -87,26 +86,28 @@ describe("world movement wiring", () => {
   });
 
   it("reads the pawn cylinder in source units straight from the simulated body", async () => {
-    const { movement, advanceFrames, settle } = await wiredWorld();
+    const { adapter, movement, advanceFrames, settle } = await wiredWorld();
     await settle();
     advanceFrames(2);
     const pawn = movement.inspection().presenter.pawns.find(entry => entry.entityId === localPlayerId)!;
     expect(pawn.collisionRadius).toBeGreaterThan(0);
     expect(movement.sourceCylinder(localPlayerId)).toEqual({ location: { x: pawn.location.x, y: pawn.location.y, z: pawn.location.z },
       collisionRadiusUnits: pawn.collisionRadius });
-    expect(movement.sourceCylinder("native-musveren")).toBeNull();
+    adapter.dispatch({ type: "spawn-npc", npcId: 20001 });
+    expect(movement.sourceCylinder("npc-20001-1")).toBeNull();
   });
 
-  it("faces the local pawn pose toward Musveren after a special-attack preview", async () => {
+  it("faces the local pawn pose toward a spawned target after a special-attack preview", async () => {
     const { adapter, movement, advanceFrames, settle } = await wiredWorld();
     await settle();
     advanceFrames(2);
-    const musveren = adapter.getInitialState().find(entity => entity.id === "native-musveren")!, player = playerOf(adapter);
-    const towardMusveren = Math.atan2(musveren.position.x - player.position.x, musveren.position.z - player.position.z);
-    expect(movement.pose(localPlayerId)!.orientationRadians).not.toBeCloseTo(towardMusveren, 4);
-    adapter.dispatch({ type: "preview-action", action: "special-attack", targetId: "native-musveren" });
+    adapter.dispatch({ type: "spawn-npc", npcId: 20001 });
+    const target = adapter.getInitialState().find(entity => entity.npcId === 20001)!, player = playerOf(adapter);
+    const towardTarget = Math.atan2(target.position.x - player.position.x, target.position.z - player.position.z);
+    expect(movement.pose(localPlayerId)!.orientationRadians).not.toBeCloseTo(towardTarget, 4);
+    adapter.dispatch({ type: "preview-action", action: "special-attack", targetId: target.id });
     advanceFrames(2);
-    expect(movement.pose(localPlayerId)!.orientationRadians).toBeCloseTo(towardMusveren, 4);
+    expect(movement.pose(localPlayerId)!.orientationRadians).toBeCloseTo(towardTarget, 4);
     expect(movement.inspection().rejectedRecordCount).toBe(0);
   });
 

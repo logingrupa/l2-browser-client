@@ -6,10 +6,9 @@ import { createNativeActionCuePreview, type NativeActionCuePreview, type NativeA
 import type { NativeActorClock } from "../../src/assets/native/NativeActor";
 import type { WorldAudioPlaybackReceipt } from "../../src/audio/WorldAudioMixer";
 
-const ids = { male: "human-male-fighter:0", female: "human-female-fighter:0", monster: "musveren:0" };
+const ids = { male: "human-male-fighter:0", female: "human-female-fighter:0" };
 const hashes = { male: "678067311414990c82307a045f01b3da0cb083d2075ed927c83372ca647bd2d5",
-  female: "ce3984dded01419ce9fc1ec1644ffe06346803f889d5925684d583a154015990",
-  monster: "6b6f7d72b2f81bdcca2991bcc84b0eb908a689eadcda8bc7f9b94c78c290fd03" };
+  female: "ce3984dded01419ce9fc1ec1644ffe06346803f889d5925684d583a154015990" };
 const paths = Object.fromEntries(Object.entries(hashes).map(([key, hash]) => [key, `public/l2/${hash}/asset.l2asset`])) as Record<keyof typeof hashes, string>;
 const proofPath = "artifacts/native-parity/research/native-human-skill-audio-20261107/attack-source/DIRECT_SPECIAL_CUES.json";
 const proofHash = "84565484fcb7bb70780996c19a62009ee74141af365cb430e248329737bbd369";
@@ -52,7 +51,7 @@ describe.skipIf(!existsSync(proofPath) || !Object.values(paths).every(existsSync
     proof = JSON.parse(new TextDecoder().decode(proofBytes)).cues;
     expect(proof).toHaveLength(8); expect(new Set(proof.map(row => row.wavSha256)).size).toBe(7);
     assets = new Map();
-    for (const key of ["male", "female", "monster"] as const) {
+    for (const key of ["male", "female"] as const) {
       const bytes = new Uint8Array(readFileSync(paths[key])); expect(await sha256(bytes)).toBe(hashes[key]);
       assets.set(ids[key], await readAssetPackage(bytes));
     }
@@ -69,10 +68,10 @@ describe.skipIf(!existsSync(proofPath) || !Object.values(paths).every(existsSync
     return { output, preview };
   }
 
-  it("requires explicit opt-in while preserving the legacy playable count", async () => {
-    const { output, preview } = await setup({});
-    expect(preview.inspection()).toMatchObject({ available: 9, diagnostics: [], nativeBackendVerified: false, policy: "source-cue-preview" });
-    expect(output.register).toHaveBeenCalledTimes(9);
+  it("requires explicit opt-in before admitting special cues", async () => {
+    const { output, preview } = await setup({ activeCatalogIds: [ids.male] });
+    expect(preview.inspection()).toMatchObject({ available: 4, diagnostics: [], nativeBackendVerified: false, policy: "source-cue-preview" });
+    expect(output.register).toHaveBeenCalledTimes(4);
     expect(preview.inspection().coverage.some(row => row.clip.startsWith("SpAtk"))).toBe(false);
     const player = preview.bindActor("male", actor("male")); player.start(clock("male", 0)); player.advance(clock("male", 0), clock("male", 1.2));
     expect(output.play).not.toHaveBeenCalled();
@@ -95,11 +94,9 @@ describe.skipIf(!existsSync(proofPath) || !Object.values(paths).every(existsSync
     expect(output.register).toHaveBeenCalledTimes(11);
   });
 
-  it("keeps all selected existing monster/death cues and filters inactive humans", async () => {
-    const all = await setup({ activeCatalogIds: [ids.male, ids.female, ids.monster], includeHumanSpecialAttackCues: true });
-    expect(all.preview.inspection()).toMatchObject({ available: 21, diagnostics: [] }); expect(all.output.register).toHaveBeenCalledTimes(16);
-    const female = await setup({ activeCatalogIds: [ids.female, ids.monster, ids.female], includeHumanSpecialAttackCues: true });
-    expect(female.preview.inspection()).toMatchObject({ available: 13, diagnostics: [] }); expect(female.output.register).toHaveBeenCalledTimes(12);
+  it("keeps the selected death cues and filters inactive humans", async () => {
+    const female = await setup({ activeCatalogIds: [ids.female, ids.female], includeHumanSpecialAttackCues: true });
+    expect(female.preview.inspection()).toMatchObject({ available: 8, diagnostics: [] }); expect(female.output.register).toHaveBeenCalledTimes(7);
     expect(female.preview.inspection().coverage.some(row => row.assetId === actor("male").manifest.id)).toBe(false);
   });
 

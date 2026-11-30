@@ -29,7 +29,7 @@ export function attachNativeSliceDebugSection(section: DevSection, options: Nati
       { name: "debug.fps", value: () => formatFinite(scene.getEngine().getFps(), 1), values: "frames per second", source: "AbstractEngine.getFps()", status: "presentation" },
     ]);
   readout(frame, "Entities", () => String(registry().count), "native-debug-entities",
-    "Entities presented by the registry: the local fighter and Greater Musveren unless one was despawned.", () => [
+    "Entities presented by the registry: the local player and every sandbox spawn that was not despawned.", () => [
       { name: "debug.entities", value: () => String(registry().count), values: "0-2 in this slice", source: "EntityRegistry.count", status: "presentation" },
     ]);
   readout(frame, "Fighter (m)", () => {

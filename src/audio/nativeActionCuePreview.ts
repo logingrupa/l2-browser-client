@@ -3,15 +3,6 @@ import type { NativeActorClock } from "../assets/native/NativeActor";
 import type { WorldAudioMixer, WorldAudioPlaybackReceipt } from "./WorldAudioMixer";
 import { nativePawnSoundLedger } from "./nativePawnSounds";
 
-/** Deliberately narrow source-cue preview, not a native sound backend. Evidence:
- * artifacts/native-parity/research/native-world-audio-20261106/death-cue-tuples.json
- * SHA256 fe0ea0a71ce1bbf3d120504920c4acb0f3d68f3cf4afe763aed132175c11a62b.
- * Attack source: backend-closure/retained-backend-inventory.json nextCandidate,
- * SHA256 7d73bc59436bdab0c286df4fc442c6cc36714b0ce747610a1286fbea5d8b3e89.
- * Female source/package byte joins:
- * artifacts/native-parity/research/native-ffighter-world-20261107/audio/SOURCE_CUES.json.
- * Raw native volume/radius/random values are identity checks, NOT browser policy.
- * Archive integrity belongs to loadNativeCatalog/readAssetPackage upstream. */
 const sources = [
   { catalogId: "human-male-fighter:0", assetId: "interlude:assembly:MFighter-native-body-face0-hair0",
     object: "Fighter.MFighter_m001_u", sourceSha256: "8a22d41ceaa78d52a10b856b923462eb8eb08d61b203d0d7904e464857ae988c",
@@ -21,7 +12,6 @@ const sources = [
         sound: "ChrSound.MHFighter_Basic_Action.MHFighter_Death", sourceObject: "chrsound.MHFighter_Basic_Action.MHFighter_Death",
         sourceSha256: "a0afd64d23e7e2c89d2d89b196dc082080da89b17bfd6ac3e15ae0bb2d5b919e",
         sha256: "19ecfffc7fb5ce6c6abb394b30b77a96d60c5daa9551351d58c5c8ac29ed255f", bytes: 105086 },
-      // This surprising silenos identity is authored in the fighter package.
       { notify: "Fighter.AnimNotify_Sound757", time: 0.686666676402092,
         sound: "MonSound2.heltor_silenos.h_silenos_wait_alt_1", sourceObject: "monsound2.heltor_silenos.h_silenos_wait_alt_1",
         sourceSha256: "f2ab082d2a4f2f5541c1194d823364c3eb5c4383c3fbf8b9d5aa060c0ea2cb19",
@@ -35,41 +25,10 @@ const sources = [
         sourceSha256: "a0afd64d23e7e2c89d2d89b196dc082080da89b17bfd6ac3e15ae0bb2d5b919e",
         sha256: "ee160202d59a7109aad53bfbe65314b891defc67ea839d4adfd347e784bef755", bytes: 36036 },
     ] },
-  { catalogId: "musveren:0", assetId: "interlude:LineageMonsters.field_stalker_m00",
-    object: "LineageMonsters.field_stalker_m00", sourceSha256: "157715304bfb1f289ce6bf202e5651f3809f57d5b061239db0c6a2a817c9a9c9",
-    animationSet: "LineageMonsters.field_stalker_anim", clip: "death", frames: 91, rate: 30, radius: 50,
-    cues: [
-      { notify: "LineageMonsters.AnimNotify_Sound2859", time: 0.03333333417152365,
-        sound: "MonSound.field_stalker.field_stalker_death", sourceObject: "monsound.field_stalker.field_stalker_death",
-        sourceSha256: "8386ca2cbf0d45a7bca1a32d2139317c3d0bcaf62b5bd88ba80ac326af372b26",
-        sha256: "125b0af9b6be4bd8e413100f0377f6d6466b8bd317b5cfcc6a006bc663037573", bytes: 132694 },
-      { notify: "LineageMonsters.AnimNotify_Sound2860", time: 0.03333333417152365,
-        sound: "MonSound.field_stalker.field_stalker_fall", sourceObject: "monsound.field_stalker.field_stalker_fall",
-        sourceSha256: "8386ca2cbf0d45a7bca1a32d2139317c3d0bcaf62b5bd88ba80ac326af372b26",
-        sha256: "f9d2063509e8a2cc72167724ecadb365a952fe01d7845793487ebcd40adea64f", bytes: 169720 },
-    ] },
-  { catalogId: "musveren:0", assetId: "interlude:LineageMonsters.field_stalker_m00",
-    object: "LineageMonsters.field_stalker_m00", sourceSha256: "157715304bfb1f289ce6bf202e5651f3809f57d5b061239db0c6a2a817c9a9c9",
-    animationSet: "LineageMonsters.field_stalker_anim", clip: "atk01", frames: 55, rate: 30, radius: 50,
-    cues: [
-      { notify: "LineageMonsters.AnimNotify_Sound2855", time: 0.033333332277834415,
-        sound: "MonSound.field_stalker.field_stalker_walk_loop", sourceObject: "monsound.field_stalker.field_stalker_walk_loop",
-        sourceSha256: "8386ca2cbf0d45a7bca1a32d2139317c3d0bcaf62b5bd88ba80ac326af372b26",
-        sha256: "e3724120f7225cb653a00ac2794934fc07bb9c1beed1e1f149a03afd114243ac", bytes: 86148 },
-      { notify: "LineageMonsters.AnimNotify_Sound2851", time: 0.2666666582226753,
-        sound: "MonSound.field_stalker.field_stalker_atk", sourceObject: "monsound.field_stalker.field_stalker_atk",
-        sourceSha256: "8386ca2cbf0d45a7bca1a32d2139317c3d0bcaf62b5bd88ba80ac326af372b26",
-        sha256: "fb51d744ed9214833704f0ce0fd709a6d6118bcc8689c6168c666656b339f236", bytes: 44518 },
-      { notify: "LineageMonsters.AnimNotify_Sound2852", time: 0.5000000149011612,
-        sound: "MonSound.field_stalker.field_stalker_swish", sourceObject: "monsound.field_stalker.field_stalker_swish",
-        sourceSha256: "8386ca2cbf0d45a7bca1a32d2139317c3d0bcaf62b5bd88ba80ac326af372b26",
-        sha256: "75c365cd28cc9711cfa57b3e7c6d6ff3c366cd8305a781774c337de137a8ab62", bytes: 46764 },
-    ] },
   { catalogId: "human-female-fighter:0", assetId: "interlude:assembly:FFighter-native-body-face0-hair0",
     object: "Fighter.FFighter_m001_u", sourceSha256: "8a22d41ceaa78d52a10b856b923462eb8eb08d61b203d0d7904e464857ae988c",
     animationSet: "Fighter.FFighter_anim", clip: "Death_FFighter", frames: 41, rate: 16, radius: 30,
     cues: [
-      // Source-authored silenos cue, independently matched to original UAX bytes.
       { notify: "Fighter.AnimNotify_Sound234", time: 0.21250000735744834,
         sound: "MonSound2.heltor_silenos.h_silenos_wait_alt_1", sourceObject: "monsound2.heltor_silenos.h_silenos_wait_alt_1",
         sourceSha256: "f2ab082d2a4f2f5541c1194d823364c3eb5c4383c3fbf8b9d5aa060c0ea2cb19",
@@ -90,20 +49,13 @@ const sources = [
   { catalogId: "human-female-fighter:0", assetId: "interlude:assembly:FFighter-native-body-face0-hair0",
     object: "Fighter.FFighter_m001_u", sourceSha256: "8a22d41ceaa78d52a10b856b923462eb8eb08d61b203d0d7904e464857ae988c",
     animationSet: "Fighter.FFighter_anim", clip: "Atk01_Hand_FFighter", frames: 46, rate: 30, radius: 30,
-    // Six specialized notifications have no direct Sound reference. Report
-    // their uncovered coverage without inventing voice, weapon or impact cues.
     cues: [] },
   { catalogId: "human-male-fighter:0", assetId: "interlude:assembly:MFighter-native-body-face0-hair0",
     object: "Fighter.MFighter_m001_u", sourceSha256: "8a22d41ceaa78d52a10b856b923462eb8eb08d61b203d0d7904e464857ae988c",
     animationSet: "Fighter.MFighter_anim", clip: "Atk01_Hand_MFighter", frames: 43, rate: 30, radius: 30,
-    // The male Hand attack has the same six specialized-event coverage gap.
     cues: [] },
 ] as const;
 
-/** Opt-in source clip preview. These cues belong to these exact special clips,
- * not the normal Hand attack or an inferred skill/DAT timeline. Source tuples:
- * native-human-skill-audio-20261107/attack-source/DIRECT_SPECIAL_CUES.json
- * SHA256 84565484fcb7bb70780996c19a62009ee74141af365cb430e248329737bbd369. */
 const humanSpecialSources = [
   { catalogId: "human-male-fighter:0", assetId: "interlude:assembly:MFighter-native-body-face0-hair0",
     object: "Fighter.MFighter_m001_u", sourceSha256: "8a22d41ceaa78d52a10b856b923462eb8eb08d61b203d0d7904e464857ae988c",
@@ -174,11 +126,7 @@ export interface NativeActionCuePreview {
   dispose(): void;
 }
 export interface NativeActionCuePreviewOptions {
-  /** Omitted preserves the original male-fighter/Musveren preview. Explicit
-   * selection limits validation and diagnostics to the active route's actors. */
-  activeCatalogIds?: readonly string[];
-  /** Explicitly include the pinned human SpAtk01_1HS source-cue previews.
-   * Omission preserves historical cue admission and playback behavior. */
+  activeCatalogIds: readonly string[];
   includeHumanSpecialAttackCues?: boolean;
 }
 type Mixer = Pick<WorldAudioMixer, "register" | "play" | "stopOwner">;
@@ -193,11 +141,9 @@ async function verifiedFile(asset: AssetPackage, path: string): Promise<Uint8Arr
   return bytes;
 }
 
-/** Validate before registering. Missing/changed source cues are diagnostics;
- * they never become guessed aliases or block an otherwise valid visual model. */
 export async function createNativeActionCuePreview(assets: ReadonlyMap<string, AssetPackage>, mixer: Mixer,
-  options: NativeActionCuePreviewOptions = {}): Promise<NativeActionCuePreview> {
-  const activeCatalogIds = new Set(options.activeCatalogIds ?? ["human-male-fighter:0", "musveren:0"]);
+  options: NativeActionCuePreviewOptions): Promise<NativeActionCuePreview> {
+  const activeCatalogIds = new Set(options.activeCatalogIds);
   const admitted = new Map<AssetPackage, Map<string, AdmittedClip>>(), registered = new Set<string>();
   const verifiedAssets = new Map<AssetPackage, { animations: ReturnType<typeof validatePackageModel>["animations"]; eventAudio: Record<string, unknown> }>();
   const diagnostics: NativeActionCueDiagnostic[] = [], recent: NativeActionCueDispatch[] = [], coverage: NativeActionCueCoverage[] = [];
@@ -227,8 +173,6 @@ export async function createNativeActionCuePreview(assets: ReadonlyMap<string, A
       requireMatch(clips.length === 1 && clips[0]!.nativeDurationSeconds === source.frames / source.rate, "Source clip duration or identity mismatch");
       const eventAudio = verified.eventAudio;
       const clipEvents = (asset.manifest.animationEvents ?? []).map(record).filter(event => event.clip === source.clip);
-      // Unimplemented event classes are coverage gaps, not malformed packages
-      // and not evidence of silence. Never infer dispatch from their names.
       report.uncovered = clipEvents.filter(event => !source.cues.some(cue => cue.notify === event.object)).map(event => ({
         notify: String(event.object), type: String(event.type), timeSeconds: Number(event.timeSeconds),
         reason: "Source event is not admitted by this cue preview; sound dispatch remains unverified.",
@@ -263,8 +207,6 @@ export async function createNativeActionCuePreview(assets: ReadonlyMap<string, A
     } catch (error) { reject(error); }
   }
   const available = coverage.reduce((sum, clip) => sum + clip.admitted, 0);
-  // Direct cues register in the shared per-pawn ledger, so the combat
-  // AttackItem/AttackVoice routes see them through the native IsPlaying skip.
   const pawnSounds = nativePawnSoundLedger(mixer);
   return {
     bindActor(entityId, asset) {
@@ -290,7 +232,6 @@ export async function createNativeActionCuePreview(assets: ReadonlyMap<string, A
             active = false; stop(); return;
           }
           const start = Math.max(cursor, previous.elapsedSeconds), end = Math.min(current.elapsedSeconds, selected.duration);
-          // Consume even when playback is paused/locked; no queue or late replay.
           cursor = end;
           for (const cue of selected.cues) {
             if (consumed.has(cue.notify) || cue.time <= start || cue.time > end) continue;
@@ -305,9 +246,6 @@ export async function createNativeActionCuePreview(assets: ReadonlyMap<string, A
               sourceTimeSeconds: cue.time, observedTimeSeconds: end, offsetSeconds: offset, accepted: !!playback, playback });
             if (recent.length > 64) recent.shift();
           }
-          // A held completed pose keeps its tail. A subsequent action/idle
-          // start stops it, including the driver's attack -> idle transition.
-          // This remains explicit browser-preview policy, not a native rule.
           if (current.completed) active = false;
         },
         dispose() {

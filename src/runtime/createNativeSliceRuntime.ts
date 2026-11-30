@@ -52,7 +52,8 @@ import { createCollisionWorld } from "../scene/world/movement/core/collisionWorl
 import { committedMovementRules } from "./committedMovementRules";
 import { wireWorldEnvironment } from "./worldEnvironmentWiring";
 import { installTransparentRenderingOrder } from "./transparentRenderingOrder";
-import { hasUnappliedActorPivot, nativeNpcCharacterProfile, sandboxNpcAppearances } from "./sandboxNpcAppearances";
+import { sandboxNpcAppearances } from "./sandboxNpcAppearances";
+import { spawnSandboxTargetFromCatalog } from "./sandboxTargetNpc";
 import type { WorldEntity } from "../world/worldTypes";
 import type { WorldPosition } from "../world/sourceFrame";
 import { localPawnListenerLocation, localPawnLocationProvider } from "./localPawnLocation";
@@ -61,7 +62,6 @@ import { attachDisplayGammaPostProcess, displayGammaAttachedByQuery } from "../m
 import { sampleFootstepSurfaceContact } from "./footstepSurfaceContact";
 import { frameSecondsCap } from "./frameSecondsCap";
 
-const loadedSandboxNpcAppearanceByModel: ReadonlyMap<string, string> = new Map([["musveren:0", "native-musveren"]]);
 const localPlayerId = "local-player";
 
 export interface NativeSliceSettings {
@@ -108,22 +108,17 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
   const { catalogIndex, catalogIndexFailure } = await buildNativeCatalogIndexOrUnavailable(servedCatalog, signal);
   const { playerProfile, playerProfiles: playerChoices } = catalog;
   const appearanceId = servedPlayerAppearanceId(playerProfile.id);
-  const assets: ReadonlyMap<string, AssetPackage> = catalog.models, musveren = catalog.npcProfiles.get("npc:21622");
+  const assets: ReadonlyMap<string, AssetPackage> = catalog.models;
   validateLifetime();
-  if (![playerProfile.catalogId, "musveren:0", ...playerProfile.upperItems.map(item => item.catalogId)].every(id => assets.has(id))) {
-    throw new Error("The selected native character, Musveren or equipment package is unavailable. Stage its verified player assets.");
+  if (![playerProfile.catalogId, ...playerProfile.upperItems.map(item => item.catalogId)].every(id => assets.has(id))) {
+    throw new Error("The selected native character or equipment package is unavailable. Stage its verified player assets.");
   }
-  if (!musveren || musveren.mesh !== assets.get("musveren:0")!.manifest.source.object || hasUnappliedActorPivot(musveren)) {
-    throw new Error("The native slice needs its verified NPC 21622 profile and a supported actor pivot.");
-  }
-  const fighter = assets.get(playerProfile.catalogId)!, monster = assets.get("musveren:0")!;
+  const fighter = assets.get(playerProfile.catalogId)!;
   const profiles = new Map<string, NativeCharacterProfile>([
     [appearanceId, { ...servedPlayerCharacterProfile(playerProfile, fighter),
       upperItems: new Map(playerProfile.upperItems.map(item => [item.itemId, assets.get(item.catalogId)!])) }],
-    ["native-musveren", nativeNpcCharacterProfile(musveren, monster)],
   ]);
-  const sandboxAppearanceOfNpc = sandboxNpcAppearances({ catalog: servedCatalog, npcProfiles: catalog.npcProfiles,
-    loadedAppearanceByModel: loadedSandboxNpcAppearanceByModel, characterProfiles: profiles });
+  const sandboxAppearanceOfNpc = sandboxNpcAppearances({ catalog: servedCatalog, npcProfiles: catalog.npcProfiles, characterProfiles: profiles });
   const sandboxAppearanceOfCharacter = sandboxCharacterAppearances({ catalog: servedCatalog, playerProfiles: playerChoices,
     loadedAppearanceByProfile: new Map([[playerProfile.id, appearanceId]]), characterProfiles: profiles });
   const boundaryReleases: (() => void)[] = [];
@@ -152,7 +147,7 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
     const { section, movers, origin, worldFailure, flames, sky, skyFailure } = world;
     let followFighter = true;
     const nativeAudio = await loadNativeSliceAudio(audioLoads, { assets, animationAudio: catalog.animationAudio,
-      archiveHashes: catalog.archiveHashes ?? new Map(), activeCatalogIds: [playerProfile.catalogId, "musveren:0"],
+      archiveHashes: catalog.archiveHashes ?? new Map(), activeCatalogIds: [playerProfile.catalogId],
       hasWorldSection: Boolean(section), signal, validateLifetime, isRuntimeStopped: () => disposed || signal.aborted || scene.isDisposed, addRelease });
     const { mixer: audio, actionCues, footstepBundle, stepSounds, decoGrass, decoGrassFailure, footstepFailure, stepSoundFailure, listenerFollowsLocalPawn } = nativeAudio;
     const configuredPlayer = profiles.get(appearanceId)!;
@@ -170,8 +165,7 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
         speed: nativeSliceSpeedProfile(playerProfile.name, playerProfile.sourceUnitsPerMetre),
         collision: collisionCylinderOf(playerProfile),
         moveTypes: { walk: committedMovementRules.pawn.walkMoveType, run: committedMovementRules.pawn.runMoveType },
-        spawnCollision: sandboxSpawnCollision({ catalogIndex, npcProfiles: catalog.npcProfiles, playerProfiles: playerChoices,
-          cylinderByAppearanceId: new Map([["native-musveren", collisionCylinderOf(musveren)]]) }),
+        spawnCollision: sandboxSpawnCollision({ catalogIndex, npcProfiles: catalog.npcProfiles, playerProfiles: playerChoices }),
         skillHitTime: skillCastTables.hitTimeOfCast });
     boundaryReleases.push(() => adapter.dispose());
     const movementLifetime = new AbortController();
@@ -234,9 +228,6 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
       { entityId: "local-player", catalogId: playerProfile.catalogId, asset: fighter,
         collisionRadiusMetres: playerProfile.collisionRadius / playerProfile.sourceUnitsPerMetre,
         collisionHeightMetres: playerProfile.collisionHeight / playerProfile.sourceUnitsPerMetre },
-      { entityId: "native-musveren", catalogId: "musveren:0", asset: monster,
-        collisionRadiusMetres: musveren.collisionRadius / musveren.sourceUnitsPerMetre,
-        collisionHeightMetres: musveren.collisionHeight / musveren.sourceUnitsPerMetre },
     ], addRelease);
     const presentedLocalPlayer = (): WorldEntity | null => {
       const entity = registry.localPlayer, pose = entity ? movement.pose(entity.id) : null;
@@ -257,11 +248,10 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
     validateLifetime();
     registry.update(0);
     const effects = await createNativeSliceEffects({ scene, registry, catalogIndex, effectComponentRecords: servedCatalog.effectComponents,
-      adapter, fighter, musveren, casterCollisionRadiusMetres: playerProfile.collisionRadius / playerProfile.sourceUnitsPerMetre,
       casterRightHandBone: handAnchor.binding ? { entityId: localPlayerId, boneName: handAnchor.binding.boneName } : null,
       pawnCylinder: entityId => movement.sourceCylinder(entityId),
-      specialAttackPreview, signal, validateLifetime, addRelease });
-    const { effectComponents, initEffect, shotEffect, skillCast } = effects;
+      specialAttackClip: specialAttackPreview.clip, signal, validateLifetime, addRelease });
+    const { effectComponents, initEffect, skillCast } = effects;
     const skillCasts = wireSkillCast({ adapter, casterId: localPlayerId, casterPackage: fighter, tables: skillCastTables, clips: clipPreview,
       casterEquipment: () => registry.entity(localPlayerId)?.equipment, presentation: skillCast, presentationFailure: effects.skillCastFailure,
       sound: { ...servedSkillSoundRows(catalogIndex, signal), mixer: audio, casterLocation: localPawn.location, casterMeshClass: handAnchor.sourceClass,
@@ -327,7 +317,7 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
     boundaryReleases.push(() => environment.release());
     if (effectComponents) {
       let priorFollow = followFighter;
-      effectCamera = createEffectInspectionCamera(camera, { bounds: () => shotEffect?.bounds() ?? initEffect?.bounds() ?? effectComponents?.bounds() ?? null }, active => {
+      effectCamera = createEffectInspectionCamera(camera, { bounds: () => initEffect?.bounds() ?? effectComponents?.bounds() ?? null }, active => {
         if (active) { priorFollow = followFighter; followFighter = false; }
         else followFighter = priorFollow;
       });
@@ -335,6 +325,8 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
     }
     const displayGamma = attachDisplayGammaPostProcess(camera, displayGammaAttachedByQuery(window.location?.search ?? ""));
     boundaryReleases.push(() => displayGamma.dispose());
+    const sandboxTarget = spawnSandboxTargetFromCatalog(catalogIndex, adapter);
+    const sandboxTargetProfile = sandboxTarget.status === "spawned" ? catalog.npcProfiles.get(sandboxTarget.profileId) ?? null : null;
     const nativeSliceSheet = attachNativeSliceSheet({ scene, camera, canvas, ui, adapter, registry, settings, playerProfile, playerChoices,
       archiveHashes: catalog.archiveHashes, clipPreview, displayGamma,
       locomotionClips, specialAttackPreview, world, audio: nativeAudio, footsteps, footstepGround, localSurfaceContact, combatAudio, combatFailure, effects,
@@ -342,7 +334,7 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
       focusEffectCamera: () => effectCamera?.focus(), isDisposed: () => disposed, addRelease });
     boundaryReleases.push(attachNativeSliceSandbox({ interfaceRoot: ui.root, section: ui.sheet.section("sandbox", { title: "Sandbox", order: 5 }),
       adapter, registry, catalogIndex, indexFailure: catalogIndexFailure, skillCastPresentations: skillCasts.presentations,
-      actorSounds: spawnedActorSounds, clipListings: clipPreview, prepareSkillEffects: (skillId, level) => skillCasts.prepareSkill(skillId, level) }));
+      actorSounds: spawnedActorSounds, clipListings: clipPreview, prepareSkillEffects: (skillId, level) => skillCasts.prepareSkill(skillId, level), sandboxTarget }));
     const failFlames = (error: unknown) => nativeSliceSheet.failFlames(error);
     const observer = scene.onBeforeRenderObservable.add(() => {
       if (isSceneSuspended(scene)) { audio.setPaused(true); return; }
@@ -358,7 +350,6 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
       combatAudio?.update();
       effectComponents?.update();
       initEffect?.update();
-      shotEffect?.update();
       effectCamera?.update();
       const ear = localPawnListener();
       if (ear) {
@@ -379,7 +370,7 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
       nativeSliceSheet.update();
     });
     boundaryReleases.push(() => { scene.onBeforeRenderObservable.remove(observer); });
-    boundaryReleases.push(attachNativeSliceDiagnostics({ scene, camera, registry, adapter, ui, playerProfile, musveren, handAnchor,
+    boundaryReleases.push(attachNativeSliceDiagnostics({ scene, camera, registry, adapter, ui, playerProfile, sandboxTarget, sandboxTargetProfile, handAnchor,
       specialAttackPreview, locomotionClips, world, audio: nativeAudio, footsteps, footstepGround, localSurfaceContact, combatAudio, combatFailure, effects,
       skillCast: skillCasts, doors, movement, environment, materialOverrides, frameFlame, setCameraPose, failFlames, isDisposed: () => disposed, addRelease }));
     return stop;

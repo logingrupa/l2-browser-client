@@ -11,7 +11,6 @@ interface SandboxSpawnCollisionSources {
   readonly catalogIndex: NativeCatalogIndex;
   readonly npcProfiles: ReadonlyMap<string, CollisionClassDefaults>;
   readonly playerProfiles: ReadonlyMap<string, CollisionClassDefaults>;
-  readonly cylinderByAppearanceId: ReadonlyMap<string, SourceCollisionCylinder>;
 }
 
 export const collisionCylinderOf = (defaults: CollisionClassDefaults): SourceCollisionCylinder =>
@@ -33,6 +32,6 @@ export function sandboxSpawnCollision(sources: SandboxSpawnCollisionSources): Sp
       const record = convertedRecord(sources.catalogIndex, characterCatalogKey(entity.characterTemplateIndex));
       return record !== null && "playerProfileId" in record && "chargrpIndex" in record ? cylinderOrNull(sources.playerProfiles.get(record.playerProfileId)) : null;
     }
-    return entity.appearanceId === undefined ? null : sources.cylinderByAppearanceId.get(entity.appearanceId) ?? null;
+    return null;
   };
 }

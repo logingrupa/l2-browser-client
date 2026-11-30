@@ -10,11 +10,10 @@ import { nativeNpcStateClips } from "./nativeNpcStateClips";
 export interface SandboxNpcAppearanceSources {
   readonly catalog: NativeCatalog;
   readonly npcProfiles: ReadonlyMap<string, NativeNpcProfile>;
-  readonly loadedAppearanceByModel: ReadonlyMap<string, string>;
   readonly characterProfiles: Map<string, NativeCharacterProfile>;
 }
 
-export function hasUnappliedActorPivot(npcProfile: NativeNpcProfile): boolean {
+function hasUnappliedActorPivot(npcProfile: NativeNpcProfile): boolean {
   return npcProfile.prePivot?.some(value => value !== 0) ?? false;
 }
 
@@ -29,8 +28,6 @@ export function convertedNpcAppearanceId(record: NativeNpcCatalogRecord): string
 
 export function sandboxNpcAppearances(sources: SandboxNpcAppearanceSources): SandboxAppearanceOfNpc {
   return record => {
-    const loadedAppearanceId = sources.loadedAppearanceByModel.get(record.modelCatalogId);
-    if (loadedAppearanceId !== undefined) return { appearanceId: loadedAppearanceId };
     const npcProfile = sources.npcProfiles.get(record.profileId);
     if (npcProfile === undefined) return { unavailableReason: `profile ${record.profileId} is not in the served NPC profiles` };
     if (hasUnappliedActorPivot(npcProfile)) return { unavailableReason: `profile ${record.profileId} has an actor pivot the sandbox does not apply` };

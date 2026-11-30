@@ -6,6 +6,7 @@ import type { GameWorldAdapter } from "../world/GameWorldAdapter";
 import { attachSandboxCommandSheet, type SandboxCommandSheetContext } from "./attachSandboxCommandSheet";
 import { mountSandboxWindowLayer, type SandboxWindowEntitySource } from "./mountSandboxWindowLayer";
 import { createSandboxRuntimeActions, type SandboxRuntimeActionsOptions } from "./sandboxRuntimeActions";
+import type { SandboxTargetSpawn } from "./sandboxTargetNpc";
 
 export interface NativeSliceSandboxContext {
   readonly interfaceRoot: HTMLElement;
@@ -18,11 +19,16 @@ export interface NativeSliceSandboxContext {
   readonly actorSounds: SandboxCommandSheetContext["actorSounds"];
   readonly clipListings: SandboxRuntimeActionsOptions["clipListings"];
   readonly prepareSkillEffects: SandboxCommandSheetContext["pickerContext"]["prepareSkillEffects"];
+  readonly sandboxTarget: SandboxTargetSpawn;
 }
 
 export function attachNativeSliceSandbox(context: NativeSliceSandboxContext): () => void {
   const { adapter, registry } = context;
   const sandboxLifetime = new AbortController();
+  if (context.sandboxTarget.status === "gap") {
+    context.section.group("sandbox-target", "Sandbox target").note(`${context.sandboxTarget.gap}: ${context.sandboxTarget.reason}`,
+      { tone: "warning", testId: "sandbox-target-gap" });
+  }
   const sandboxWindows = mountSandboxWindowLayer(context.interfaceRoot, adapter, registry);
   const detachCommandSheet = attachSandboxCommandSheet({ section: context.section, indexFailure: context.indexFailure,
     skillCastPresentations: context.skillCastPresentations, actorSounds: context.actorSounds, pickerContext: {

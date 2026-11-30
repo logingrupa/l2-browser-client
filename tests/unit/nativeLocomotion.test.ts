@@ -53,7 +53,9 @@ describe("native slice locomotion intent", () => {
   });
 
   it("switches gait between move records without changing position, action sequence or other actors", () => {
-    const value = adapter(), monster = value.getInitialState().find(entity => entity.kind === "monster"), events = recorded(value);
+    const value = adapter();
+    value.dispatch({ type: "spawn-npc", npcId: 20001 });
+    const monster = value.getInitialState().find(entity => entity.kind === "monster")!, events = recorded(value);
     value.dispatch({ type: "move-local", position: { x: 2, y: 3, z: 6.8 } });
     const moving = player(value);
     value.dispatch({ type: "set-locomotion", mode: "walk" });

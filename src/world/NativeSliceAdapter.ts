@@ -124,10 +124,7 @@ export class NativeSliceAdapter implements GameWorldAdapter {
     const player: WorldEntity = { id: "local-player", kind: "local-player", displayName: presentation.displayName,
       appearanceId: presentation.appearanceId, health: 100, maximumHealth: 100, animation: "idle", orientationRadians: 0,
       position: { x: origin.x, y: origin.y, z: origin.z } };
-    const monster: WorldEntity = { id: "native-musveren", kind: "monster", displayName: "Greater Musveren",
-      appearanceId: "native-musveren", health: 100, maximumHealth: 100, animation: "idle", orientationRadians: 0,
-      position: { x: origin.x + sandboxActorSpacingMetres, y: origin.y, z: origin.z } };
-    this.entities.set(player.id, player); this.entities.set(monster.id, monster);
+    this.entities.set(player.id, player);
   }
   getInitialState(): readonly WorldEntity[] { return [...this.entities.values()].map(entity => structuredClone(entity)); }
   initialSpawnEvents(): readonly SpawnEvent[] { return this.getInitialState().map(entity => this.spawnEventOf(entity)); }

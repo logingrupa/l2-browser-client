@@ -2,7 +2,7 @@ import { expect, test, type Browser, type BrowserContextOptions, type Page } fro
 
 export const sandboxWorldReadyTimeout = 240_000;
 export const sandboxCastNoteTimeout = 120_000;
-export const greaterMusverenId = "native-musveren";
+export const greaterMusverenId = "npc-21622-1";
 
 export interface SandboxSkillChoice { readonly skillId: number; readonly level: number; readonly key: string }
 

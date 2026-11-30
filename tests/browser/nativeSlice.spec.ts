@@ -13,6 +13,11 @@ const read = (page: Page) => page.evaluate(() => {
   return window.__nativeSlice.snapshot();
 });
 const entity = async (page: Page, id = "local-player") => (await read(page)).entities.find(item => item.id === id)!;
+function sandboxTargetEntityId(snapshot: Awaited<ReturnType<typeof read>>): string {
+  const target = snapshot.sandboxTarget;
+  if (target?.status !== "spawned") throw new Error(`The sandbox target is not spawned: ${JSON.stringify(target)}`);
+  return target.entityId;
+}
 const libraryMaterialName = (sourceObject: string) => `UE2 material: ${sourceObject}`;
 const starterMaterial = libraryMaterialName("MFighter.UpBody.MFighter_m001_t02_u");
 const hash = (bytes: string | Uint8Array) => createHash("sha256").update(bytes).digest("hex");
@@ -75,14 +80,14 @@ async function sandboxState() {
   return { settings, clips, camera, fighter, musveren, playerProfile };
 }
 type SandboxState = Awaited<ReturnType<typeof sandboxState>>;
-function assertRigs(snapshot: Awaited<ReturnType<typeof read>>, sandbox: SandboxState, hasMusveren = true) {
+function assertRigs(snapshot: Awaited<ReturnType<typeof read>>, sandbox: SandboxState, hasTarget = true) {
   const fighter = snapshot.entities.find(item => item.id === "local-player")!;
   expect(fighter.skeletons.map(skeleton => skeleton.bones).sort((a, b) => a - b)).toEqual([...sandbox.fighter.skeletonBones].sort((a, b) => a - b));
   expect(fighter.parts).toHaveLength(7);
   expect(fighter.parts.filter(part => part.enabled)).toHaveLength(7);
   expect(fighter.parts.find(part => part.material === starterMaterial)?.enabled).toBe(true);
-  if (hasMusveren) expect(snapshot.entities.find(item => item.id === "native-musveren")!.skeletons.map(skeleton => skeleton.bones)).toEqual(sandbox.musveren.skeletonBones);
-  expect(snapshot.skinMeshes).toHaveLength(sandbox.fighter.skinMeshes + (hasMusveren ? sandbox.musveren.skinMeshes : 0));
+  if (hasTarget) expect(snapshot.entities.find(item => item.id === sandboxTargetEntityId(snapshot))!.skeletons.map(skeleton => skeleton.bones)).toEqual(sandbox.musveren.skeletonBones);
+  expect(snapshot.skinMeshes).toHaveLength(sandbox.fighter.skinMeshes + (hasTarget ? sandbox.musveren.skinMeshes : 0));
   expect(snapshot.skinMeshes.every(mesh => typeof mesh === "object" && mesh !== null && "applied" in mesh && mesh.applied === true && "normalized" in mesh && mesh.normalized === false)).toBe(true);
 }
 async function waitForStarterParts(page: Page) {
@@ -136,7 +141,7 @@ test("native packages retain rigs, hold death, move and clean up", async ({ page
   const sandbox = await sandboxState();
   await page.setViewportSize({ width: 1440, height: 900 });
   await ready(page, sandbox);
-  const initial = await read(page);
+  const initial = await read(page), targetId = sandboxTargetEntityId(initial);
   expect(initial.phase2Networking).toBe(false);
   expect(initial.nativeAttackReference).toBe("unverified");
   expect(initial.nativeNpcProfile).toMatchObject({ id: "npc:21622", npcId: 21622, name: "Greater Musveren",
@@ -156,7 +161,7 @@ test("native packages retain rigs, hold death, move and clean up", async ({ page
   await expect.poll(() => page.evaluate(() => window.__nativeSlice!.snapshot().collisionCells!.status), { timeout: 120_000 }).toBe("resident");
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   const rootAboveRayHitBeyondCollisionHeight = await spawnedRootAboveRayHitBeyondCollisionHeightByFloorKind();
-  const collisionHeightByEntityId = new Map([["local-player", sandbox.playerProfile.collisionHeight], ["native-musveren", initial.nativeNpcProfile!.collisionHeight]]);
+  const collisionHeightByEntityId = new Map([["local-player", sandbox.playerProfile.collisionHeight], [targetId, initial.nativeNpcProfile!.collisionHeight]]);
   const presentedPawns = await page.evaluate(() => window.__nativeSlice!.snapshot().movement!.presenter.pawns);
   const settledEntities = (await read(page)).entities;
   for (const actor of settledEntities) {
@@ -166,7 +171,7 @@ test("native packages retain rigs, hold death, move and clean up", async ({ page
     const rootAboveRayHit = rootAboveRayHitBeyondCollisionHeight.get(pawn.floor!.kind)!;
     expect(rootAboveRayHit).toBeDefined();
     expect(actor.position.y - collisionSurfaceY!).toBeCloseTo((collisionHeightByEntityId.get(actor.id)! + rootAboveRayHit) / 100, 4);
-    if (actor.id === "native-musveren") {
+    if (actor.id === targetId) {
       const musverenDrawScale = 1.2;
       const musverenIdleBoundsAtUnitActorScale = { minimumY: -.11751600205898288, maximumY: .2797630667686462 };
       expect(actor.bounds.minimum[1]).toBeCloseTo(musverenIdleBoundsAtUnitActorScale.minimumY * musverenDrawScale, 5);
@@ -196,11 +201,11 @@ test("native packages retain rigs, hold death, move and clean up", async ({ page
   assertRigs(await read(page), sandbox);
   expect((await read(page)).skinMeshes).toHaveLength(9);
   await page.getByTestId("dev-tab-combat").click();
-  await page.getByRole("button", { name: "Musveren death", exact: true }).click();
-  await expect.poll(async () => (await entity(page, "native-musveren")).playback?.playing, { timeout: 35_000 }).toBe(false);
-  const dead = await entity(page, "native-musveren");
+  await page.evaluate(id => window.__nativeSlice!.dispatch({ type: "set-health", entityId: id, health: 0 }), targetId);
+  await expect.poll(async () => (await entity(page, targetId)).playback?.playing, { timeout: 35_000 }).toBe(false);
+  const dead = await entity(page, targetId);
   expect(dead.playback).toMatchObject({ activeClip: "death", looping: false, playing: false });
-  expect(dead.position).toEqual(settledEntities.find(actor => actor.id === "native-musveren")!.position);
+  expect(dead.position).toEqual(settledEntities.find(actor => actor.id === targetId)!.position);
   await mkdir(evidence, { recursive: true });
   await page.getByTestId("dev-sheet-toggle").click();
   await page.screenshot({ path: resolve(evidence, "native-death.png") });
@@ -208,15 +213,15 @@ test("native packages retain rigs, hold death, move and clean up", async ({ page
   await page.getByRole("button", { name: "Attack", exact: true }).click();
   await expect.poll(async () => (await entity(page)).playback?.activeClip).toBe(sandbox.clips.attack);
   await expect.poll(async () => (await entity(page)).playback?.activeClip, { timeout: 35_000 }).toBe(sandbox.clips.idle);
-  expect((await entity(page, "native-musveren")).pose).toEqual(dead.pose);
+  expect((await entity(page, targetId)).pose).toEqual(dead.pose);
   await page.getByTestId("dev-tab-general").click();
   await page.getByRole("button", { name: "Pause", exact: true }).click();
   await page.getByRole("button", { name: "Attack", exact: true }).click();
   expect((await entity(page)).playback).toMatchObject({ activeClip: sandbox.clips.attack, frame: 0, looping: false });
   await page.getByRole("button", { name: "Idle", exact: true }).click();
   await page.getByTestId("dev-tab-combat").click();
-  await page.getByRole("button", { name: "Revive Musveren", exact: true }).click();
-  expect((await entity(page, "native-musveren")).playback?.activeClip).toBe("Wait");
+  await page.evaluate(id => window.__nativeSlice!.dispatch({ type: "set-health", entityId: id, health: 100 }), targetId);
+  expect((await entity(page, targetId)).playback?.activeClip).toBe("Wait");
   await page.getByTestId("dev-sheet-toggle").click();
   await mkdir(evidence, { recursive: true });
   await page.screenshot({ path: resolve(evidence, "native-desktop.png") });
