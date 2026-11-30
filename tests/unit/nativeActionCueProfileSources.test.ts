@@ -10,7 +10,7 @@ const previews: NativeActionCuePreview[] = [];
 afterEach(() => { for (const preview of previews.splice(0)) preview.dispose(); });
 
 function silentMixer() {
-  return { register: vi.fn<(key: string, bytes: Uint8Array) => void>(), stopOwner: vi.fn<(owner: string) => void>(),
+  return { register: vi.fn<(key: string, bytes: Uint8Array) => void>(), release: vi.fn<(key: string) => void>(), stopOwner: vi.fn<(owner: string) => void>(),
     play: vi.fn<(key: string, owner: string, offsetSeconds?: number) => WorldAudioPlaybackReceipt | null>(() => null) };
 }
 

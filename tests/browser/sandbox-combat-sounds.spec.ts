@@ -11,7 +11,7 @@ const worldReadyTimeout = 240_000;
 const modelLoadTimeout = 90_000;
 const combatSoundTimeout = 30_000;
 const standingGapNames = ["cursed-weapon-level-source", "riding-weapon-type", "soulshot-wire-argument-hop", "shield-defense-fallback",
-  "equipped-item-bundles-not-built", "attack-notify-volume-route-unverified", "defense-item-sound-settings-unverified"];
+  "equipped-item-bundles-not-built", "npcgrp-sound-radius-column-binding", "npc-attack-item-branch-unverified", "skill-effect-shot-upstream-gates-unaudited", "process-hit-wall-defense-not-ported"];
 const characterSoundPlaySoundVolume = 0.9803921580314636;
 const characterSoundBaseGain = nativePlaySoundGain(250, 30, null).gain;
 
@@ -61,9 +61,9 @@ test.describe("sandbox combat sounds at 1440 x 900", () => {
       playSoundVolume: characterSoundPlaySoundVolume, radiusUnits: 30 });
     expect(roleRecord("attackItem").gain).toBeGreaterThan(0);
     expect(roleRecord("attackItem").gain).toBeLessThanOrEqual(characterSoundBaseGain);
-    expect(roleRecord("attackItem").detail).toMatch(/^chargrp\.attack_sound\[\d\/\d\] .*attack-notify-volume-route-unverified/);
+    expect(roleRecord("attackItem").detail).toMatch(/^chargrp\.attack_sound\[\d\/\d\] .*GetAttackItemSound 0x1061ec50 \(verified-ca2 :13, verified-ca1 Corrected :29\) chargrp list at ALAudio\.int \[CharSound\]/);
     expect(roleRecord("defense")).toMatchObject({ pawnId: gremlinEntityId, outcome: "played" });
-    expect(roleRecord("defense").detail).toMatch(/^npcgrp\.defense_sound.*defense-item-sound-settings-unverified/);
+    expect(roleRecord("defense").detail).toMatch(/^npcgrp\.defense_sound.*GetDefenseItemSound 0x1061f0a0 \(verified-ca2\) npcgrp list.*npcgrp-sound-radius-column-binding/);
     expect(["played", "skipped"]).toContain(roleRecord("damage").outcome);
     expect(roleRecord("damage").detail).toMatch(/npcgrp|Random/);
     expect(combat.namedGaps.map(gap => gap.name)).toEqual(expect.arrayContaining(standingGapNames));

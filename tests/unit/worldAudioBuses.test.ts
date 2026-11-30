@@ -60,7 +60,6 @@ describe("world audio buses", () => {
     expect(level.gain.value).toBe(.5);
     context.currentTime = 10.25;
     voice.setGain(.3, .25);
-    // The level change cancels only the level node's schedule; the fade ramp survives.
     expect(fade.gain.pending(10.25)).toEqual([["ramp", 1, 11.2]]);
     expect(level.gain.events.at(-1)).toEqual(["target", .3, 10.25]);
     voice.stop(.5);
@@ -89,14 +88,14 @@ describe("world audio buses", () => {
     expect(() => mixer.setBusVolume("ambience", 10.5)).toThrow(RangeError);
     expect(() => mixer.setBusVolume("voice" as never, .5)).toThrow(TypeError);
     expect(mixer.startVoice("loop", { bus: "ambience", owner: "x", gain: -1 })).toBeNull();
-    expect(new WorldAudioMixer().inspection().buses.ambience.limit).toBe(16); // native AmbientSoundSlot
+    expect(new WorldAudioMixer().inspection().buses.ambience.limit).toBe(16);
   });
 
   it("stops cues on pause but silences and keeps long-lived voices", async () => {
     const { context, mixer } = await running();
     mixer.play("cue", "actor");
     const loop = mixer.startVoice("loop", { bus: "ambience", owner: "ambience:1", loop: true, offsetSeconds: 5 })!;
-    expect(context.sources[1]!.starts[0]![1]).toBe(1); // 5 s wrapped into the 2 s looped buffer
+    expect(context.sources[1]!.starts[0]![1]).toBe(1);
     mixer.setPaused(true);
     expect(mixer.isPaused).toBe(true);
     const ambienceBus = context.gains.find(gain => gain.connections.includes(context.gains[0]!))!;
@@ -129,7 +128,7 @@ describe("world audio buses", () => {
     expect(source.connections).toEqual([]);
   });
 
-  it("realises pre-unlock bus defaults, positions the listener and unregisters only idle sounds", async () => {
+  it("realises pre-unlock bus defaults, positions the listener and frees a released sound once its voice stops", async () => {
     const { context, makeContext } = fakeMixerContext();
     const mixer = new WorldAudioMixer({ makeContext });
     applyWorldAudioDefaults(mixer);
@@ -144,10 +143,11 @@ describe("world audio buses", () => {
     expect(context.gains.some(gain => gain.gain.value === 2)).toBe(true);
     expect([context.listener.positionX.value, context.listener.positionY.value, context.listener.positionZ.value]).toEqual([1, 2, 3]);
     const voice = mixer.startVoice("track", { bus: "music", owner: "m" })!;
-    expect(mixer.unregister("track")).toBe(false);
-    voice.stop();
-    expect(mixer.unregister("track")).toBe(true);
+    mixer.release("track");
     expect(mixer.isRegistered("track")).toBe(false);
+    expect(mixer.isDecoded("track")).toBe(true);
+    voice.stop();
+    expect(mixer.isDecoded("track")).toBe(false);
     expect(() => mixer.setListener([NaN, 0, 0])).toThrow(TypeError);
   });
 
@@ -164,9 +164,10 @@ describe("world audio buses", () => {
     expect(context.decodes).toBe(7);
     expect(mixer.inspection()).toMatchObject({ decoded: 7, queuedDecodes: 0 });
     mixer.register("released", new Uint8Array([3]));
-    mixer.unregister("released");
+    mixer.release("released");
     await flush();
-    expect(context.decodes).toBe(7 + (mixer.isRegistered("released") ? 1 : 0));
+    expect(mixer.isRegistered("released")).toBe(false);
+    expect(context.decodes).toBe(7);
   });
 });
 
@@ -185,16 +186,16 @@ describe("gesture unlock and lock state", () => {
     target.fire("click", false);
     expect(context.resumes).toBe(0);
     target.fire("touchend");
-    expect(context.resumes).toBe(1); // resumed before any await
-    expect(hooks).toEqual(["suspended"]); // hook ran inside the gesture, before the resume settled
+    expect(context.resumes).toBe(1);
+    expect(hooks).toEqual(["suspended"]);
     expect(mixer.locked).toBe(true);
     context.settleResume(); await flush();
     expect(mixer.locked).toBe(false);
     expect(changes).toEqual([false]);
     expect(mixer.inspection()).toMatchObject({ locked: false, gestureUnlock: { attached: true, attempts: 1, lastEvent: "touchend" } });
     target.fire("keydown");
-    expect(context.resumes).toBe(1); // already running
-    context.state = "interrupted" as AudioContextState; context.emitState(); // e.g. iOS interruption
+    expect(context.resumes).toBe(1);
+    context.state = "interrupted" as AudioContextState; context.emitState();
     expect(changes).toEqual([false, true]);
     context.autoResume = true;
     target.fire("pointerdown");

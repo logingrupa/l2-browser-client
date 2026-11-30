@@ -30,7 +30,7 @@ Planned 2026-11-11 (autonomous; the owner is away), revised twice after the plan
 | 15 | 03-27 | actors, player-characters | Gap SC2b: skinned head parts, idle family (Q2), animation packages (Q3); characters batch and chain | ACT-01 |
 | 15 | 03-37 | actors, player-characters | Gap SC2b: generated player profiles from the RM-7 families, spawn any character key, retire the hand-staged human profiles; characters batch and chain (after 03-27 ran) | ACT-01 |
 | 16 | 03-39 | actors, player-characters | Gap SC2b: hair parts recipe from RM-11 (hairgrp mappings, formats, family; helmetgrp and hairaccessarygrp data for 03-30), default-appearance hair halves in every character assembly, characters and material-program batches and chain (after 03-37 ran; 03-38 follows it) | ACT-01 |
-| 17 | 03-28 | actors then integration | Gap SC2e: adapter `attack` event, role slots on verified routes (Q4, Q5), character sound bundles; chain | ACT-05 |
+| 17 | 03-28 | actors then integration | Gap SC2e: adapter `attack` event, role slots on verified routes (Q4; Q5 answered by verified-ca1), character sound bundles; chain | ACT-05 |
 | 17 | 03-29 | integration then actors | Gap SC2e: delete the legacy combat audio route and its sheet controls | ACT-05 |
 | 17 | 03-30 | actors, items | Gap SC2c: equipment slot recipe (Q6) and weapon attach (Q7), item gap rule, equip; sweeps and halves | ACT-03 |
 | 18 | 03-31 | actors then integration | Gap SC3b: GetSkillSoundData join, stage playback (Q8), caster slot, skill sound coverage rule | ACT-05 |
@@ -87,7 +87,7 @@ The orchestrator sends these before the late block. The full text is in each pla
 | Q2 | 03-27 | Source of a player pawn's WaitAnimName per mesh type and weapon type |
 | Q3 | 03-27 | MeshAnimation bound to chargrp rows 1, 2, 9 and 13 |
 | Q4 | 03-28 | Getters of the npcgrp attack, defense and damage sounds |
-| Q5 | 03-28 | Action_Attack branch selection by pawn+0x634 bits, and the attackVoice group selector |
+| Q5 | 03-28 | Action_Attack branch selection by pawn+0x634 bits, and the attackVoice group selector; answered by verified-ca1 (hit order and voice group), `soulshot-wire-argument-hop` open |
 | Q6 | 03-30 | armorgrp body part to pawn mesh slot |
 | Q7 | 03-30 | Weapon attach bone and transform |
 | Q8 | 03-31 | Effect actors and triggers of PlaySkillSound stages 1 and 2 |

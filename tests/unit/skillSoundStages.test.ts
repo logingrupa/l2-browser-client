@@ -236,6 +236,8 @@ describe("skill sound stages", () => {
     await settle();
     stage(shotTransition);
     expect(voices).toEqual([]);
+    expect(mixer.register).not.toHaveBeenCalled();
+    expect(mixer.release).not.toHaveBeenCalled();
     expect(mixer.stopOwner).toHaveBeenCalledWith("skill-sound-stages:local-player");
     expect(castListeners).toHaveLength(0);
     expect(stageListeners).toHaveLength(0);
@@ -250,6 +252,16 @@ describe("skill sound stages", () => {
     expect(loadRowBundle).toHaveBeenCalledOnce();
     expect(mixer.register.mock.calls.map(call => call[0])).toEqual([servedPowerStrikeCastSoundKey, servedPowerStrikeShotSoundKey]);
     expect(mixer.prepare).toHaveBeenCalledTimes(2);
+  });
+
+  it("releases each row sound it registered once when released", async () => {
+    const { sounds, mixer, cast } = wireSounds();
+    cast();
+    await settle();
+    expect(mixer.release).not.toHaveBeenCalled();
+    sounds.release();
+    sounds.release();
+    expect(mixer.release.mock.calls.map(call => call[0])).toEqual([servedPowerStrikeCastSoundKey, servedPowerStrikeShotSoundKey]);
   });
 
   function wireCastWithSounds(magicType: number) {

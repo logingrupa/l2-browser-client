@@ -38,7 +38,7 @@ export interface SkillSoundStagesContext {
   readonly stageTransitions: Pick<SkillCastAnimationWiring, "subscribeStages">;
   readonly rows: Pick<SkillSoundRowCatalog, "select">;
   readonly loadRowBundle: (entityCatalogKey: string) => Promise<SpawnedActorSoundsOutcome>;
-  readonly mixer: Pick<WorldAudioMixer, "register" | "prepare" | "startVoice" | "stopOwner">;
+  readonly mixer: Pick<WorldAudioMixer, "register" | "release" | "prepare" | "startVoice" | "stopOwner">;
   readonly casterLocation: () => WorldPosition | null;
   readonly initEffectActorFollower: (event: SkillCastEvent) => () => SkillEffectActorLocation;
   readonly casterMeshClass: string | null;
@@ -221,7 +221,7 @@ function stageOfTransition(transition: SkillCastStageTransition, skillId: number
 
 export function wireSkillSoundStages(context: SkillSoundStagesContext): SkillSoundStages {
   const owner = `skill-sound-stages:${context.casterId}`, followedVoices = new Set<FollowedVoice>();
-  const preparedBundles = new Map<string, Promise<SpawnedActorSoundsOutcome>>();
+  const preparedBundles = new Map<string, Promise<SpawnedActorSoundsOutcome>>(), registeredKeys: string[] = [];
   let casts = 0, superseded = 0, played = 0, dropped = 0, released = false, current: CastSound | null = null;
   const followCaster = (): SkillEffectActorLocation => {
     const location = context.casterLocation();
@@ -232,8 +232,11 @@ export function wireSkillSoundStages(context: SkillSoundStagesContext): SkillSou
     const cached = preparedBundles.get(entityCatalogKey);
     if (cached) return cached;
     const prepared = context.loadRowBundle(entityCatalogKey).then(async outcome => {
-      if (outcome.bundle === null) return outcome;
-      for (const sound of outcome.bundle.sounds) context.mixer.register(sound.key, sound.bytes);
+      if (outcome.bundle === null || released) return outcome;
+      for (const sound of outcome.bundle.sounds) {
+        context.mixer.register(sound.key, sound.bytes);
+        registeredKeys.push(sound.key);
+      }
       await Promise.all(outcome.bundle.sounds.map(sound => context.mixer.prepare(sound.key)));
       return outcome;
     });
@@ -358,6 +361,8 @@ export function wireSkillSoundStages(context: SkillSoundStagesContext): SkillSou
       unsubscribeStages();
       followedVoices.clear();
       context.mixer.stopOwner(owner);
+      for (const key of registeredKeys) context.mixer.release(key);
+      registeredKeys.length = 0;
     },
   };
 }

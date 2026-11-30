@@ -5,14 +5,17 @@ import type { NativeCombatAudioBundle, NativeCombatRole, NativeCombatSelection, 
 import { nativeCombatConfigNumberName } from "./nativeCombatConfigNumbers";
 import { nativePlaySoundAttenuation } from "./nativePlaySoundGain";
 
-export interface CombatSoundSettings {
-  readonly chancePercent: number;
+export interface CombatPlaySoundSettings {
   readonly volume: number;
   readonly radiusUnits: number;
   readonly source: string;
 }
 
-export type CombatSoundSettingsRead = CombatSoundSettings | { readonly reason: string };
+interface CombatGatedSoundSettings extends CombatPlaySoundSettings {
+  readonly chancePercent: number;
+}
+
+export type CombatSettingsRead<Settings extends CombatPlaySoundSettings> = Settings | { readonly reason: string };
 
 export type AttackHitBranch = "miss" | "shield" | "critical" | "soulshot" | "defense";
 
@@ -24,20 +27,27 @@ export interface CombatNamedGap {
 const attackHitFlags = { miss: 0x80, shield: 0x40, critical: 0x20, soulshot: 0x10 } as const;
 export const appRandPercentRange = 100;
 const characterSoundSection = "CharSound";
-export const attackNotifyVolumeRouteGap = "attack-notify-volume-route-unverified";
-export const defenseItemSoundSettingsGap = "defense-item-sound-settings-unverified";
+export const npcgrpSoundRadiusColumnBindingGap = "npcgrp-sound-radius-column-binding";
+export const npcAttackItemBranchGap = "npc-attack-item-branch-unverified";
+const damageSoundGetter = "GetDamageSound 0x1061f9a0 (verified-ca1)";
+const defenseSoundGetter = "GetDefenseItemSound 0x1061f0a0 (verified-ca2)";
+const attackItemSoundGetter = "GetAttackItemSound 0x1061ec50 (verified-ca2 :13, verified-ca1 Corrected :29)";
 
 export const spawnedActorCombatNamedGaps: readonly CombatNamedGap[] = [
   { name: "cursed-weapon-level-source", detail: "The attacker bIsCursedWeapon (pawn+0x1820 mask 4) also selects SoulShotSound; the adapter supplies no cursed weapon level, so that branch is never taken." },
   { name: "riding-weapon-type", detail: "With RidePawn +0x718 set g is read from RidePawn+0x71d; the adapter supplies no riding state, so g is computed for an unmounted pawn." },
   { name: "soulshot-wire-argument-hop", detail: "The wire 0x10 bit to the Action_Attack soulshot argument hop is untraced (verified-ca1 Refuted :39); the soulshot branch is taken on wire 0x10 or the attack soulshot flag." },
   { name: "shield-defense-fallback", detail: "The 0x40 shield branch needs the target shield item (paperdoll slot 13, undecoded); it is listed and plays nothing, not the chargrp defense fallback." },
-  { name: "equipped-item-bundles-not-built", detail: "weapongrp attackItem and shield, armorgrp defense and the [EtcSound] CriticalSound and SoulShotSound sounds are in no served bundle; their branches are listed." },
-  { name: attackNotifyVolumeRouteGap, detail: "AttackItem plays at the attacker [CharSound] Vol and Radius (GetAttackItemSound has float& volume and radius outputs, Engine.dll export AAM0) and AttackVoice at the notify Volume and Radius "
-    + "(GetAttackVoiceSound(float) has no volume or radius output); the values and location each notify passes to PlaySound are not in verified-ca1 (presentation)." },
-  { name: "attack-voice-threshold-comparison-unverified", detail: "The AttackVoice getter rolls appRand() % 100 against the notify Random threshold; the comparison is taken as the GetDamageSound one (play when r <= threshold, verified-ca1 :10), not verified for this getter." },
-  { name: defenseItemSoundSettingsGap, detail: "GetDefenseItemSound 0x1061f0a0 (recipe routes[3]) volume, radius and chance outputs are not in verified-ca1; the defense pick plays with no chance roll "
-    + "at the target damage numbers ([CharSound] or npcgrp +0xd0 and +0xcc, verified-ca1 Corrected :28-30) (presentation)." },
+  { name: "equipped-item-bundles-not-built", detail: "The weapongrp attackItem and shield lists, the armorgrp defense list, their [ItemSound] Vol and Radius and the [EtcSound] CriticalSound and SoulShotSound sounds "
+    + "are in no served bundle; their branches are listed." },
+  { name: npcgrpSoundRadiusColumnBindingGap, detail: "An NPC pawn plays its npcgrp row with the first sound float as radius (+0xcc) and the second as volume (+0xd0), as the captures show; "
+    + "the static column binding is unverifiable (verified-ca2 Corrected and Refuted), so the NPC defense and damage numbers are capture-only." },
+  { name: npcAttackItemBranchGap, detail: "verified-ca2 :13 confirms only the GetAttackItemSound 0x1061ec50 weapon step (pawn+0x6a0, [ItemSound]); its NPC branch (pawn+0x694&4) "
+    + "is on no Confirmed or Corrected line, and the adapter supplies no NPC weapon for that step, so an NPC attacker's AttackItem is listed and plays nothing." },
+  { name: "skill-effect-shot-upstream-gates-unaudited", detail: "SkillEffectShot 0x104fe660 reaches the hit sound at 9 sites (3 with crit=1); the upstream gates of its [ebx+0x550] loop are not audited "
+    + "(verified-ca2 Refuted), so skill effect shots play no hit sound here." },
+  { name: "process-hit-wall-defense-not-ported", detail: "processHitWall 0x104e2e30 also calls GetDefenseItemSound (0x104e31a4), routing on instigator+0x634 with no random (verified-ca2 Corrected); "
+    + "projectile hits play no defense sound here." },
   { name: "attack-miss-sound-route-unverified", detail: "verified-ca1 only labels the 0x80 miss bit; a missed AttackShot is listed and plays no hit or damage sound." },
 ];
 
@@ -75,39 +85,51 @@ export function roleSoundSet(bundle: NativeCombatAudioBundle, role: NativeCombat
   return selection.roles[role] ?? { reason: `combat-role-absent:${bundle.id}/${role}` };
 }
 
-function characterSoundSettings(bundle: NativeCombatAudioBundle): CombatSoundSettingsRead {
-  const read = (key: string) => bundle.configNumbers.get(nativeCombatConfigNumberName(characterSoundSection, key));
-  const chancePercent = read("Random"), volume = read("Vol"), radiusUnits = read("Radius");
-  if (chancePercent === undefined || volume === undefined || radiusUnits === undefined) return { reason: `character-sound-config-absent:${bundle.id}` };
-  return { chancePercent, volume, radiusUnits, source: `ALAudio.int [CharSound] in ${bundle.id} (verified-ca1 :10-15, :29)` };
+function characterSoundNumber(bundle: NativeCombatAudioBundle, key: string): number | undefined {
+  return bundle.configNumbers.get(nativeCombatConfigNumberName(characterSoundSection, key));
 }
 
-function npcSoundSettings(bundle: NativeCombatAudioBundle): CombatSoundSettingsRead {
+function characterPlaySoundSettings(bundle: NativeCombatAudioBundle, getter: string): CombatSettingsRead<CombatPlaySoundSettings> {
+  const volume = characterSoundNumber(bundle, "Vol"), radiusUnits = characterSoundNumber(bundle, "Radius");
+  if (volume === undefined || radiusUnits === undefined) return { reason: `character-sound-config-absent:${bundle.id}` };
+  return { volume, radiusUnits, source: `${getter} chargrp list at ALAudio.int [CharSound] Vol and Radius in ${bundle.id}` };
+}
+
+function npcPlaySoundSettings(bundle: NativeCombatAudioBundle, getter: string): CombatSettingsRead<CombatPlaySoundSettings> {
   const numeric = actorSelectionOf(bundle)?.numeric;
-  const chancePercent = numeric?.soundRandom, volume = numeric?.soundVolume, radiusUnits = numeric?.soundRadius;
-  if (chancePercent === undefined || volume === undefined || radiusUnits === undefined) return { reason: `npcgrp-sound-numbers-absent:${bundle.id}` };
-  return { chancePercent, volume, radiusUnits, source: `npcgrp +0xd4 chance, +0xd0 vol, +0xcc radius in ${bundle.id} (verified-ca1 Corrected :28, :30)` };
+  const volume = numeric?.soundVolume, radiusUnits = numeric?.soundRadius;
+  if (volume === undefined || radiusUnits === undefined) return { reason: `npcgrp-sound-numbers-absent:${bundle.id}` };
+  return { volume, radiusUnits, source: `${getter} npcgrp list at +0xd0 vol and +0xcc radius in ${bundle.id} (${npcgrpSoundRadiusColumnBindingGap})` };
 }
 
-export function targetSoundSettings(target: WorldEntity, bundle: NativeCombatAudioBundle): CombatSoundSettingsRead {
-  return isNpcPawn(target) ? npcSoundSettings(bundle) : characterSoundSettings(bundle);
+function pawnPlaySoundSettings(pawn: WorldEntity, bundle: NativeCombatAudioBundle, getter: string): CombatSettingsRead<CombatPlaySoundSettings> {
+  return isNpcPawn(pawn) ? npcPlaySoundSettings(bundle, getter) : characterPlaySoundSettings(bundle, getter);
 }
 
-export function defenseSoundSettings(target: WorldEntity, bundle: NativeCombatAudioBundle): CombatSoundSettingsRead {
-  const read = targetSoundSettings(target, bundle);
-  return "reason" in read ? read : { ...read, source: `${defenseItemSoundSettingsGap}: the damage numbers of ${read.source}` };
+export function damageSoundSettings(target: WorldEntity, bundle: NativeCombatAudioBundle): CombatSettingsRead<CombatGatedSoundSettings> {
+  const read = pawnPlaySoundSettings(target, bundle, damageSoundGetter);
+  if ("reason" in read) return read;
+  if (isNpcPawn(target)) {
+    const chancePercent = actorSelectionOf(bundle)?.numeric.soundRandom;
+    return chancePercent === undefined ? { reason: `npcgrp-sound-numbers-absent:${bundle.id}` } : { ...read, chancePercent, source: `${read.source}, +0xd4 chance` };
+  }
+  const chancePercent = characterSoundNumber(bundle, "Random");
+  return chancePercent === undefined ? { reason: `character-sound-config-absent:${bundle.id}` } : { ...read, chancePercent, source: `${read.source}, [CharSound] Random` };
 }
 
-export function attackItemSoundSettings(bundle: NativeCombatAudioBundle): CombatSoundSettingsRead {
-  const read = characterSoundSettings(bundle);
-  return "reason" in read ? read : { ...read, source: `${attackNotifyVolumeRouteGap}: ${read.source}` };
+export function defenseSoundSettings(target: WorldEntity, bundle: NativeCombatAudioBundle): CombatSettingsRead<CombatPlaySoundSettings> {
+  return pawnPlaySoundSettings(target, bundle, defenseSoundGetter);
 }
 
-export function attackVoiceSoundSettings(notify: AttackNotify): CombatSoundSettingsRead {
+export function attackItemSoundSettings(bundle: NativeCombatAudioBundle): CombatSettingsRead<CombatPlaySoundSettings> {
+  return characterPlaySoundSettings(bundle, attackItemSoundGetter);
+}
+
+export function attackVoiceSoundSettings(notify: AttackNotify): CombatSettingsRead<CombatGatedSoundSettings> {
   if (notify.random === null) return { reason: `attack-voice-notify-threshold-absent:${notify.notify}` };
   if (notify.volume === null || notify.radius === null) return { reason: `attack-voice-notify-volume-or-radius-absent:${notify.notify}` };
   return { chancePercent: notify.random, volume: notify.volume, radiusUnits: notify.radius,
-    source: `${attackNotifyVolumeRouteGap}: ${notify.notify} Random, Volume and Radius` };
+    source: `AnimNotify_AttackVoice 0x106bd860 ${notify.notify} Volume +0x38, Radius +0x3c and Random +0x40 (verified-ca2)` };
 }
 
 export function percentGatePasses(draw: number, chancePercent: number): boolean {

@@ -36,7 +36,7 @@ export interface SpawnedActorSoundsOptions {
   readonly adapter: Pick<GameWorldAdapter, "subscribe">;
   readonly initialSpawns: readonly SpawnEvent[];
   readonly catalogIndex: Pick<NativeCatalogIndex, "lookup">;
-  readonly mixer: Pick<WorldAudioMixer, "register" | "play" | "startVoice" | "stopOwner">;
+  readonly mixer: Pick<WorldAudioMixer, "register" | "release" | "play" | "startVoice" | "stopOwner">;
   readonly actionCueClips: (entityId: string) => ReadonlySet<string>;
   readonly appRand: () => number;
   readonly clipEvents: (entityId: string) => readonly ActorClipEvent[] | null;
@@ -142,14 +142,20 @@ export function wireSpawnedActorSounds(options: SpawnedActorSoundsOptions): Spaw
     try {
       const outcome = await loadSpawnedActorSounds(loaded.catalogKey, catalogIndex, loaded.controller.signal);
       if (!isCurrent()) return;
+      for (const sound of outcome.bundle?.sounds ?? []) mixer.register(sound.key, sound.bytes);
       loaded.bundle = outcome.bundle;
       loaded.reason = outcome.reason;
-      for (const sound of outcome.bundle?.sounds ?? []) mixer.register(sound.key, sound.bytes);
     } catch (error) {
       if (!isCurrent()) return;
       loaded.reason = `${loaded.bundleId} failed: ${failureText(error, "the actor sounds could not be loaded")}`;
     }
     notify();
+  };
+
+  const releaseActorBundle = (loaded: LoadedActorBundle) => {
+    loaded.controller.abort();
+    for (const sound of loaded.bundle?.sounds ?? []) mixer.release(sound.key);
+    loaded.bundle = null;
   };
 
   const release = (entityId: string) => {
@@ -158,9 +164,9 @@ export function wireSpawnedActorSounds(options: SpawnedActorSoundsOptions): Spaw
     const sounds = soundsByEntity.get(entityId);
     if (!sounds) return;
     soundsByEntity.delete(entityId);
-    sounds.sounds.controller.abort();
-    sounds.attackVoice?.controller.abort();
     sounds.binding?.dispose();
+    releaseActorBundle(sounds.sounds);
+    if (sounds.attackVoice) releaseActorBundle(sounds.attackVoice);
     notify();
   };
 
@@ -168,7 +174,7 @@ export function wireSpawnedActorSounds(options: SpawnedActorSoundsOptions): Spaw
     if (entity.characterTemplateIndex === undefined) return;
     const group = attackVoiceGroupOfEntity(entity);
     if (sameAttackVoiceGroup(sounds.attackVoiceGroup, group)) return;
-    sounds.attackVoice?.controller.abort();
+    if (sounds.attackVoice) releaseActorBundle(sounds.attackVoice);
     sounds.attackVoiceGroup = group;
     sounds.attackVoice = group.status === "resolved" ? pendingActorBundleLoad(characterAttackVoiceCatalogKey(entity.characterTemplateIndex, group.group)) : null;
     const attackVoice = sounds.attackVoice;
@@ -196,8 +202,9 @@ export function wireSpawnedActorSounds(options: SpawnedActorSoundsOptions): Spaw
     if (sounds) followAttackVoiceGroup(sounds, entity);
   };
 
-  const countingMixer = (sounds: EntityActorSounds): Pick<WorldAudioMixer, "register" | "play" | "stopOwner"> => ({
+  const countingMixer = (sounds: EntityActorSounds): Pick<WorldAudioMixer, "register" | "release" | "play" | "stopOwner"> => ({
     register: (key, bytes) => mixer.register(key, bytes),
+    release: key => mixer.release(key),
     stopOwner: owner => mixer.stopOwner(owner),
     play: (key, owner, offsetSeconds) => {
       const receipt = mixer.play(key, owner, offsetSeconds);

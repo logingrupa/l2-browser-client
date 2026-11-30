@@ -25,10 +25,16 @@ describe("combat sound developer sheet variables", () => {
     expect(value("combat.namedGaps").split(", ")).toEqual(spawnedActorCombatNamedGaps.map(gap => gap.name));
   });
 
-  it("labels the attack notify and defense rows unverified and only the damage row native", () => {
+  it("labels the verified notify, hit and damage rows native, names the npcgrp column binding gap on the NPC rows, lists NPC attackItem and keeps the open gaps row unverified", () => {
     const rows = describeCombatSounds({ combatInspection: () => ({ policy: "spawned-actor-combat-sounds", played: 0, dropped: 0, pendingAttackers: [],
       recent: [], namedGaps: spawnedActorCombatNamedGaps, randomSource: "session stream" }) });
-    expect(Object.fromEntries(rows.filter(row => row.name !== "combat.namedGaps").map(row => [row.name, row.status]))).toEqual({
-      "combat.attackItem": "unverified", "combat.attackVoice": "unverified", "combat.hitSound": "unverified", "combat.damage": "native" });
+    expect(Object.fromEntries(rows.map(row => [row.name, row.status]))).toEqual({ "combat.attackItem": "native", "combat.attackVoice": "native",
+      "combat.hitSound": "native", "combat.damage": "native", "combat.namedGaps": "unverified" });
+    for (const name of ["combat.hitSound", "combat.damage"]) {
+      expect(rows.find(row => row.name === name)!.source).toContain("npcgrp-sound-radius-column-binding");
+    }
+    expect(rows.find(row => row.name === "combat.attackItem")!.source).toContain("NPC attackers listed (npc-attack-item-branch-unverified)");
+    expect(rows.find(row => row.name === "combat.attackItem")!.source).not.toContain("npcgrp-sound-radius-column-binding");
+    expect(rows.map(row => row.source).join(" ")).not.toMatch(/attack-notify-volume-route-unverified|defense-item-sound-settings-unverified/);
   });
 });

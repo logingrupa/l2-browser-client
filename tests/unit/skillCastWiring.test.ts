@@ -30,7 +30,7 @@ function wireWithAdapter(presentationAvailable = true) {
       advance } : null,
     presentationFailure: presentationAvailable ? null : "the effect components could not be prepared",
     sound: { rows: readSkillSoundRowCatalog(skillSoundRowCatalogIndex([{ entityCatalogKey: servedPowerStrikeRowEntityKey, join: powerStrikeRowJoin }])),
-      loadRowBundle, mixer: { register: () => undefined, prepare: () => Promise.resolve(true), startVoice: () => null, stopOwner },
+      loadRowBundle, mixer: { register: () => undefined, release: () => undefined, prepare: () => Promise.resolve(true), startVoice: () => null, stopOwner },
       casterLocation: () => null, casterMeshClass: null, listener, nowSeconds: () => 0 },
   });
   return { wiring, listeners, prepare, present, observeStage, advance, listener, animationTokenOfSkill, loadRowBundle, stopOwner,

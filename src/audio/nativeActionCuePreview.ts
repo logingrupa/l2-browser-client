@@ -143,7 +143,7 @@ function sourcesOfProfile(profile: NativeActionCueProfile, includeHumanSpecialAt
 export function humanSpecialAttackCueClipOfProfile(profile: ActionCueProfileSource): string | null {
   return humanSpecialAttackSourceOfProfile(profile)?.clip ?? null;
 }
-type Mixer = Pick<WorldAudioMixer, "register" | "play" | "stopOwner">;
+type Mixer = Pick<WorldAudioMixer, "register" | "release" | "play" | "stopOwner">;
 function record(value: unknown): Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value) ? value as Record<string, unknown> : {};
 }
@@ -279,6 +279,12 @@ export async function createNativeActionCuePreview(assets: ReadonlyMap<string, A
     inspection: () => ({ policy: "source-cue-preview", nativeBackendVerified: false, available, played, dropped,
       activeOwners: owners.size, diagnostics: diagnostics.map(item => ({ ...item })), recent: recent.map(item => ({ ...item })),
       coverage: coverage.map(item => ({ ...item, uncovered: item.uncovered.map(event => ({ ...event })) })), disposed }),
-    dispose() { if (disposed) return; disposed = true; for (const player of owners) player.dispose(); },
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      for (const player of owners) player.dispose();
+      for (const key of registered) mixer.release(key);
+      registered.clear();
+    },
   };
 }

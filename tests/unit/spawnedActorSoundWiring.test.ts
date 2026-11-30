@@ -55,6 +55,7 @@ function fakeMixer() {
   return {
     played, stoppedOwners, voices,
     register: vi.fn(),
+    release: vi.fn(),
     startVoice(key: string, options: WorldAudioVoiceOptions): WorldAudioVoice {
       voices.push({ key, options });
       return { id: ++nextId, key, owner: options.owner, bus: options.bus, loop: false, durationSeconds: 1, startedAt: 0, active: () => true,
@@ -131,6 +132,22 @@ describe("spawned actor sound wiring", () => {
     expect(sounds.entries()).toEqual([]);
     clockAt("npc-20001-1", .5);
     expect(mixer.played).toEqual([]);
+  });
+
+  it("releases every sound key it registered once the entity despawns or the wiring is disposed", async () => {
+    const { emit, mixer, lifetime, listedClipEvents, clockAt } = wiredWithFakes();
+    const keysOf = (calls: readonly unknown[][]) => calls.map(call => call[0]).sort();
+    emit({ type: "spawn", entity: entity("npc-20001-1", { npcId: 20001 }), collision: null });
+    emit({ type: "spawn", entity: entity("npc-20001-2", { npcId: 20001 }), collision: null });
+    await settle();
+    listedClipEvents.set("npc-20001-1", clipEvents);
+    clockAt("npc-20001-1", .1);
+    expect(mixer.register).toHaveBeenCalledTimes(3);
+    expect(mixer.release).not.toHaveBeenCalled();
+    emit({ type: "despawn", entityId: "npc-20001-1" });
+    expect(keysOf(mixer.release.mock.calls)).toEqual([cueKey, cueKey]);
+    lifetime.abort();
+    expect(keysOf(mixer.release.mock.calls)).toEqual(keysOf(mixer.register.mock.calls));
   });
 
   it("shows the reason of an entity without an actor-sounds record and loads nothing for it", async () => {
@@ -321,10 +338,14 @@ describe("local player and combat sounds through the spawned actor sound wiring"
   });
 
   it("lists the attack voice of a pawn whose hand slots are undecoded and drops the group bundle", async () => {
-    const { emit, sounds } = wiredWithFakes([localPlayer]);
+    const { emit, sounds, mixer, lifetime } = wiredWithFakes([localPlayer]);
+    const keysOf = (calls: readonly unknown[][]) => calls.map(call => call[0]).sort();
     await settle();
     emit({ type: "update", entity: { ...localPlayer, equipment: { "body-part:7": 2369 } } });
     expect(texts(sounds)).toEqual(["local-player: actor-sounds:character:0 loaded, waiting for the native model clip list; " +
       "attack voice attack-voice-hand-slot-undecoded:2369"]);
+    expect(keysOf(mixer.release.mock.calls)).toEqual([voiceKey]);
+    lifetime.abort();
+    expect(keysOf(mixer.release.mock.calls)).toEqual(keysOf(mixer.register.mock.calls));
   });
 });
