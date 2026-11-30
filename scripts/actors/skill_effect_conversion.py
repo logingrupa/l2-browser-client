@@ -35,6 +35,8 @@ from reference_client_guard import ReferenceClientLockError
 SKILL_EFFECT_ROOT_ALGORITHM_VERSION = 1
 SKILL_EFFECT_COMPONENT_SUFFIX = 'native-description-action'
 SKILL_ROOT_BUNDLE_ID_PREFIX = 'interlude:skill-root:'
+ROOT_UNIT_KIND = 'root'
+DISPATCH_CLASS_UNIT_KIND = 'dispatchClass'
 EFFECT_STORE_FOLDER = 'effects'
 STAGED_MANIFEST_NAME = 'manifest.json'
 STAGED_EFFECTS_FOLDER = 'effects'
@@ -309,25 +311,45 @@ def convert_skill(run, skill_id, level):
 def pending_skill_units(run):
     for visual_root in visual_roots_in_first_key_order(run.tables.binding_rows):
         unit_key, _, _, fingerprint = run.root_work(visual_root)
-        yield 'root', run.ledger.is_sealed(unit_key, fingerprint), lambda visual_root=visual_root: run.convert_root(visual_root)
+        yield ROOT_UNIT_KIND, visual_root, run.ledger.is_sealed(unit_key, fingerprint)
     for effect_object in run.dispatch_classes.classes_in_first_row_order():
-        yield ('dispatchClass', run.dispatch_classes.is_sealed(effect_object),
-               lambda effect_object=effect_object: run.dispatch_classes.convert_class(effect_object))
+        yield DISPATCH_CLASS_UNIT_KIND, effect_object, run.dispatch_classes.is_sealed(effect_object)
 
 
-def convert_skill_batch_slice(run, limit, preflight):
-    outcomes, converted, already_sealed = [], Counter(), Counter()
-    for unit_kind, sealed, convert in pending_skill_units(run):
-        if len(outcomes) >= limit:
+def convert_skill_unit(run, unit_kind, unit_name):
+    if unit_kind == ROOT_UNIT_KIND:
+        return run.convert_root(unit_name)
+    if unit_kind == DISPATCH_CLASS_UNIT_KIND:
+        return run.dispatch_classes.convert_class(unit_name)
+    raise SkillEffectConversionError(f'unknown skill unit kind {unit_kind}')
+
+
+def selected_skill_units(run, limit):
+    selected, already_sealed = [], Counter()
+    for unit_kind, unit_name, sealed in pending_skill_units(run):
+        if len(selected) >= limit:
             break
         if sealed:
             already_sealed[unit_kind] += 1
-            continue
+        else:
+            selected.append((unit_kind, unit_name))
+    return selected, already_sealed
+
+
+def skill_batch_summary(run, selected, already_sealed):
+    converted = Counter(unit_kind for unit_kind, _ in selected)
+    return {**run.finish(), 'convertedRoots': converted[ROOT_UNIT_KIND], 'alreadySealedRoots': already_sealed[ROOT_UNIT_KIND],
+            'convertedDispatchClasses': converted[DISPATCH_CLASS_UNIT_KIND],
+            'alreadySealedDispatchClasses': already_sealed[DISPATCH_CLASS_UNIT_KIND]}
+
+
+def convert_skill_batch_slice(run, limit, preflight):
+    selected, already_sealed = selected_skill_units(run, limit)
+    outcomes = []
+    for unit_kind, unit_name in selected:
         preflight()
-        outcomes.append(convert())
-        converted[unit_kind] += 1
-    return outcomes, {**run.finish(), 'convertedRoots': converted['root'], 'alreadySealedRoots': already_sealed['root'],
-                      'convertedDispatchClasses': converted['dispatchClass'], 'alreadySealedDispatchClasses': already_sealed['dispatchClass']}
+        outcomes.append(convert_skill_unit(run, unit_kind, unit_name))
+    return outcomes, skill_batch_summary(run, selected, already_sealed)
 
 
 def printed_skill_outcome(outcome):

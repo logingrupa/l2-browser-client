@@ -13,6 +13,8 @@ from actors.actor_material_programs import MATERIAL_PROGRAMS_BATCH_NAME, run_act
 from actors.character_census import CHARACTER_BATCH_NAME, run_character_conversion
 from actors.item_census import ITEM_BATCH_NAME, run_item_conversion
 from actors.npc_requests import FAILED_STATUS
+from actors.skill_unit_workers import (DEFAULT_SKILL_WORKER_COUNT, MAXIMUM_SKILL_WORKER_COUNT, convert_skill_batch_slice_with_workers,
+                                       skill_worker_run)
 from actors.actor_sound_batch import actor_sound_key_argument, run_actor_sound_conversion
 from actors.npc_conversion import LANE_NAME, ConvertActorsError, NpcConversionRun, convert_npc
 from actors.npc_batch import (NpcSourceIdentities, npc_batch_plan, printed_batch_plan, read_census_and_npc_tables, run_npc_batch_slice,
@@ -82,9 +84,17 @@ def run_batch_slice(client_access, output_root, converter, limit):
     return outcomes
 
 
+def skill_worker_count(arguments):
+    return DEFAULT_SKILL_WORKER_COUNT if arguments.workers is None else arguments.workers
+
+
 def run_skill_conversion(client_access, output_root, arguments):
     run = SkillEffectConversionRun(REPOSITORY_ROOT, client_access, output_root, lane_work_root(REPOSITORY_ROOT, LANE_NAME))
-    if arguments.batch == SKILL_BATCH_NAME:
+    if arguments.batch == SKILL_BATCH_NAME and skill_worker_count(arguments) > 1:
+        outcomes, summary = convert_skill_batch_slice_with_workers(
+            run, arguments.limit, lane_batch_preflight, skill_worker_count(arguments), skill_worker_run,
+            (REPOSITORY_ROOT, client_access.root, output_root, lane_work_root(REPOSITORY_ROOT, LANE_NAME)))
+    elif arguments.batch == SKILL_BATCH_NAME:
         outcomes, summary = convert_skill_batch_slice(run, arguments.limit, lane_batch_preflight)
     else:
         outcomes, summary = convert_skill(run, arguments.skill, arguments.level)
@@ -134,14 +144,18 @@ def main(argv=None):
     mode.add_argument('--print-batch-plan', action='store_true')
     parser.add_argument('--level', type=skill_level_argument)
     parser.add_argument('--limit', type=slice_limit_argument)
-    parser.add_argument('--workers', type=worker_count_argument, help='Worker processes of the items batch; never run two slices of one batch side by side.')
+    parser.add_argument('--workers', type=worker_count_argument,
+                        help=f'Worker processes of the items or skills batch (skills default {DEFAULT_SKILL_WORKER_COUNT}, at most '
+                             f'{MAXIMUM_SKILL_WORKER_COUNT}); never run two slices of one batch side by side.')
     arguments = parser.parse_args(argv)
     if (arguments.batch is None) != (arguments.limit is None):
         parser.error('--limit is required with --batch and only valid with --batch')
     if (arguments.skill is None) != (arguments.level is None):
         parser.error('--level is required with --skill and only valid with --skill')
-    if arguments.workers is not None and arguments.batch != ITEM_BATCH_NAME:
-        parser.error('--workers is only valid with --batch items')
+    if arguments.workers is not None and arguments.batch not in (ITEM_BATCH_NAME, SKILL_BATCH_NAME):
+        parser.error('--workers is only valid with --batch items or --batch skills')
+    if arguments.batch == SKILL_BATCH_NAME and arguments.workers is not None and arguments.workers > MAXIMUM_SKILL_WORKER_COUNT:
+        parser.error(f'--workers of the skills batch is at most {MAXIMUM_SKILL_WORKER_COUNT}')
     try:
         output_root = require_actors_lane_store_output(REPOSITORY_ROOT, arguments.output)
         client_access = require_reference_client(arguments.client)

@@ -24,12 +24,12 @@ from test_item_unit_worker_processes import build_project_tree
 POOLED_WORKER_COUNT = 4
 WORKER_RUN_PATHS = tuple(Path(name) for name in ('project', 'client', 'converter-output', 'umodel.exe', 'lane-work', 'lane-store'))
 CLIENT_ARGUMENTS = ['--client', 'client-no-argument-error-reads']
-BATCH_NAMES_WITHOUT_WORKERS = ('npcs', 'skills', 'actor-sounds', 'characters')
+BATCH_NAMES_WITHOUT_WORKERS = ('npcs', 'actor-sounds', 'characters')
 MODES_THAT_REFUSE_WORKERS = (*(['--batch', batch_name, '--limit', '1', '--workers', '2'] for batch_name in BATCH_NAMES_WITHOUT_WORKERS),
                              ['--batch', 'npcs', '--limit', '1', '--workers', '1'], ['--item', '1', '--workers', '2'],
                              ['--npc', '1', '--workers', '2'], ['--print-batch-plan', '--workers', '2'])
 WORKER_COUNTS_OUTSIDE_THE_RANGE = ('0', '62', '04', '-1', 'x')
-WORKERS_MODE_REFUSAL = '--workers is only valid with --batch items'
+WORKERS_MODE_REFUSAL = '--workers is only valid with --batch items or --batch skills'
 WORKER_COUNT_REFUSAL = '--workers must be an integer from 1 to 61: '
 PRINTED_PASS_OUTCOMES = [{'key': f'synthetic item unit {number}', 'step': 'items', 'status': 'pass', 'reason': None, 'cacheHit': False}
                          for number in (1, 2)]
@@ -111,7 +111,10 @@ class WorkersArgumentTests(unittest.TestCase):
         self.assertEqual(raised.exception.code, 2)
         return standard_error.getvalue()
 
-    def test_workers_with_any_mode_other_than_the_items_batch_is_an_argument_error(self):
+    def test_the_skills_batch_takes_at_most_eight_workers(self):
+        self.assertIn('--workers of the skills batch is at most 8', self.argument_error_text(['--batch', 'skills', '--limit', '1', '--workers', '9']))
+
+    def test_workers_with_any_mode_other_than_the_items_or_skills_batch_is_an_argument_error(self):
         for mode_arguments in MODES_THAT_REFUSE_WORKERS:
             with self.subTest(mode_arguments=mode_arguments):
                 self.assertIn(WORKERS_MODE_REFUSAL, self.argument_error_text(mode_arguments))
