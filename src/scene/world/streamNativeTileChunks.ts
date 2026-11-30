@@ -12,9 +12,13 @@ import {
 } from "./nativeTileChunkResidency";
 import { describeNativeTileGapRow } from "./nativeTileChunkManifest";
 import { readResidencyTile, type ResidencyTile } from "./nativeTileResidencyTiles";
+import {
+  isNativeFlamePlacement, tileFlameDeclarations, type NativeTileFlameChunk, type NativeTileFlameSource,
+} from "./nativeTileFlamePlan";
 import { inspectNativeTileSection } from "./nativeTileSectionInspection";
 import type { SeamlessHorizontalPosition } from "./seamlessLevelAnchor";
 import { createSeamlessLevelSet, type SeamlessLevelSet, type SeamlessLevelSetInspection } from "./seamlessLevelSet";
+import { tileFailureMessage } from "./attachNativeTileSystems";
 import { createStreamedTileSystems, type StreamedTileSystems, type StreamedTileSystemsInspection } from "./streamedTileSystems";
 import { residencyDrawLimitRules, worldResidencySettingsForChunkEdge } from "./worldResidencyRing";
 
@@ -31,7 +35,6 @@ export interface StreamedResidencyInspection extends NativeTileChunkResidencyIns
 }
 
 const disposedDuringLoading = () => new Error("Native tile was disposed during loading.");
-const failureText = (error: unknown) => error instanceof Error ? error.message : String(error);
 const tileAbsentFromCatalogReason = "native-tile-absent-from-catalog";
 
 function residentMeshes(resident: readonly ResidentChunk<LoadedTileResidencyChunk>[]) {
@@ -107,7 +110,7 @@ export async function streamNativeTileChunks(scene: Scene, signal: AbortSignal, 
         else levelSet.tileReady(requestedTileId, terrainLocationOf(tile));
       } catch (error) {
         if (disposed) return;
-        tileGaps.set(requestedTileId, failureText(error));
+        tileGaps.set(requestedTileId, tileFailureMessage(error));
         failedTileIds.add(requestedTileId);
         levelSet.tileFailed(requestedTileId);
       } finally {
@@ -122,7 +125,7 @@ export async function streamNativeTileChunks(scene: Scene, signal: AbortSignal, 
     const authoredAnchor = authoredAnchorPosition(selected.manifest);
     const residencySettings = worldResidencySettingsForChunkEdge(sourceDistanceToWorld(selected.grid.chunkEdgeSourceUnits));
     const activeTileSystems = createStreamedTileSystems({ scene, selectedTileId: tileId, signal: lifetime.signal, drawLimitRules: residencyDrawLimitRules(residencySettings),
-      manifestOf: systemsTileId => tiles.get(systemsTileId)!.manifest, isDisposed: () => disposed || scene.isDisposed });
+      deferFlameMaterials: true, manifestOf: systemsTileId => tiles.get(systemsTileId)!.manifest, isDisposed: () => disposed || scene.isDisposed });
     tileSystems = activeTileSystems;
     publishLevelScope();
     publishedAdmittedKey = admittedReadKey();
@@ -178,15 +181,51 @@ export async function streamNativeTileChunks(scene: Scene, signal: AbortSignal, 
         ...inspectNativeTileSection({ tileId, chunks: selected.chunks, terrainMeshes: selectedNow.flatMap(({ loaded }) => loaded.terrainMeshes),
           instances: selectedNow.flatMap(({ loaded }) => loaded.instances), bspChunks: selectedNow.flatMap(({ loaded }) => loaded.bspChunk === null ? [] : [loaded.bspChunk]),
           modelCount: templatesFor(tileId).loadedCount, disposed, anchor, systems: attached, loadedChunkCount: residencyNow.loadedChunkCount,
-          countedMeshes: residentMeshes(resident) }),
+          countedMeshes: residentMeshes(resident), chunkFailures: activeTileSystems.inspection(tileId)?.chunkFailures ?? [] }),
         residency: residencyNow, streamedTiles: streamedTiles(),
       };
+    };
+    const flameDeclarationsByTile = new Map<string, ReturnType<typeof tileFlameDeclarations>>();
+    const flameDeclarationsFor = (queriedTileId: string): ReturnType<typeof tileFlameDeclarations> | null => {
+      let cached = flameDeclarationsByTile.get(queriedTileId);
+      if (cached === undefined) {
+        const tile = tiles.get(queriedTileId);
+        if (tile === undefined) return null;
+        cached = tileFlameDeclarations(tile.chunks);
+        if (cached.kind === "gap" && !tileGaps.has(queriedTileId)) tileGaps.set(queriedTileId, cached.reason);
+        flameDeclarationsByTile.set(queriedTileId, cached);
+      }
+      return cached;
+    };
+    const flameChunkOf = ({ chunk, loaded }: ResidentChunk<LoadedTileResidencyChunk>): NativeTileFlameChunk => ({
+      cellId: chunk.cellId, tileId: chunk.tileId,
+      instances: loaded.instances.filter(instance => isNativeFlamePlacement(instance.source)),
+    });
+    const tileFlames: NativeTileFlameSource = {
+      declaredPlacementIds: () => [...levelSet.admittedTileIds()].sort().flatMap(admittedTileId => {
+        const declarations = flameDeclarationsFor(admittedTileId);
+        return declarations?.kind === "ok" ? declarations.declaredPlacementIds : [];
+      }),
+      tileSource: queriedTileId => {
+        const tile = tiles.get(queriedTileId);
+        const declarations = flameDeclarationsFor(queriedTileId);
+        if (tile === undefined || declarations === null) return { kind: "absent" };
+        if (declarations.kind === "gap") return declarations;
+        if (declarations.flameModelArchive === null) return { kind: "absent" };
+        return { kind: "source", tileId: queriedTileId, tileManifest: tile.manifest, flameModelArchive: declarations.flameModelArchive };
+      },
+      residentChunks: () => activeResidency.residentChunks().map(flameChunkOf),
+      subscribeChunkEvents: listener => activeResidency.subscribeChunkEvents({
+        chunkLoaded: residentChunk => listener.chunkLoaded(flameChunkOf(residentChunk)),
+        chunkDisposed: ({ chunk }) => listener.chunkDisposed(chunk.cellId),
+      }),
+      releaseToStaticMeshMaterials: queriedTileId => activeTileSystems.releaseDeferredFlameMaterials(queriedTileId),
     };
     lifetime.signal.throwIfAborted();
     return { manifest: view, manifestSha256: selected.manifestSha256, terrainMeshes: [], supportMeshes: [], spawnCandidate,
       get minimum() { return residentTerrainExtent().minimum; }, get maximum() { return residentTerrainExtent().maximum; },
       tileMovers: attached.movers, tileVisibility: selectedVisibility === null ? null : { ...selectedVisibility, setCulling: activeTileSystems.setCulling },
-      skyMaterialUniforms: attached.lighting.skyMaterialUniforms,
+      tileFlames, skyMaterialUniforms: attached.lighting.skyMaterialUniforms,
       inspection, setTerrainPreview() {}, dispose };
   } catch (error) { dispose(); throw error; }
 }

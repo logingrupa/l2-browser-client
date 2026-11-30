@@ -4,6 +4,7 @@ import { deflateSync } from "node:zlib";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Constants } from "@babylonjs/core/Engines/constants";
 import { Scene } from "@babylonjs/core/scene";
+import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { ShaderMaterial } from "@babylonjs/core/Materials/shaderMaterial";
@@ -11,7 +12,8 @@ import { RawTexture } from "@babylonjs/core/Materials/Textures/rawTexture";
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { AlphaState } from "@babylonjs/core/States/alphaCullingState";
 import { crc32, readAssetPackage, sha256, type AssetPackageFile } from "../../src/assets/package/readAssetPackage";
-import { prepareNativeFlameGraph, type NativeFlamePlan, type NativeFlameTexture } from "../../src/scene/world/nativeMaterialGraph";
+import type { NativeFlamePlan, NativeFlameTexture } from "../../src/scene/world/nativeFlameGraphContract";
+import { prepareNativeFlameGraph } from "../../src/scene/world/nativeMaterialGraph";
 import * as pngDecoder from "../../src/assets/native/decodeNativeStorePng";
 import { createNativeFlameMaterials, evaluateNativeFlameFade, selectNativeFlameFrame } from "../../src/scene/world/nativeFlameMaterials";
 
@@ -40,11 +42,12 @@ async function planFixture(): Promise<NativeFlamePlan> {
     const bytes = png([191, 23, isGlow ? 54 : Number(name.slice(-4)) + 1, isGlow ? 0 : 3]);
     const image = { path: `${name}.png`, bytes: bytes.length, sha256: await sha256(bytes), mime: "image/png" };
     resources.set(image.path, bytes);
-    return { object: prefix + name, width: 1, height: 1, format: isGlow ? 8 : 3, uClampMode: 0, vClampMode: 1, image, rawExport: file(`${name}.bin`), dds: null, mips: [] };
+    return { object: prefix + name, width: 1, height: 1, format: isGlow ? 8 : 3, uClampMode: 0, vClampMode: 1, image };
   };
   const frames = await Promise.all(Array.from({ length: 16 }, (_, index) => texture(`de_fire_${String(index).padStart(4, "0")}`)));
+  const graph = file("native-materials/graph.json");
   return {
-    modelId: "interlude:FX_E_S.Flameset.Default_Flame01", sourceMesh: "FX_E_S.Flameset.Default_Flame01", graph: file("native-materials/graph.json"), billboard: true,
+    modelId: "interlude:FX_E_S.Flameset.Default_Flame01", sourceMesh: "FX_E_S.Flameset.Default_Flame01", graph, slotGraphSha256s: [graph.sha256, graph.sha256], billboard: true,
     shaders: [
       { slot: 0, object: `${prefix}Default_Flame_Final`, diffuse: frames[0]!.object, outputBlending: 5, twoSided: true, zWrite: false, alphaTest: false, alphaRef: 0 },
       { slot: 1, object: `${prefix}de_fire_glow_shader`, diffuse: `${prefix}de_fire_glow_s`, outputBlending: 3, twoSided: false, zWrite: false, alphaTest: false, alphaRef: 0 },
@@ -298,6 +301,69 @@ describe("scene-owned native flame materials", () => {
     const controller = new AbortController(); controller.abort();
     await expect(createNativeFlameMaterials(first.scene, first.plan, first.bindings, controller.signal)).rejects.toHaveProperty("name", "AbortError");
     expect(first.scene.textures).toHaveLength(0);
+  });
+
+  it("supports dynamic addBindings and removeBindings, rejects cross-batch duplicates and binding ceiling", async () => {
+    const value = await fixture();
+    const owner = await createNativeFlameMaterials(value.scene, value.plan, [value.bindings[0]!], signal());
+    expect(owner.inspect().bindingCounts).toEqual({ requested: 1, active: 1, skipped: 0, released: 0 });
+    expect(() => owner.addBindings([value.bindings[0]!])).toThrow("duplicate mesh bindings");
+    const added = owner.addBindings([value.bindings[1]!, value.bindings[2]!]);
+    expect(added).toBeNull();
+    expect(owner.inspect().bindingCounts).toEqual({ requested: 3, active: 3, skipped: 0, released: 0 });
+    expect(owner.inspect().textureCount).toBe(17);
+    expect(owner.inspect().materialCount).toBe(2);
+
+    const overflow = Array.from({ length: 8190 }, (_, index) => ({
+      mesh: new Mesh(`overflow-${index}`, value.scene),
+      slot: 0 as const,
+      expectedMaterial: value.original,
+    }));
+    expect(() => owner.addBindings(overflow)).toThrow("excessive mesh bindings");
+    for (const entry of overflow) entry.mesh.dispose();
+
+    owner.removeBindings([value.meshes[1]!]);
+    expect(value.meshes[1]!.material).toBe(value.original);
+    expect(value.meshes[1]!.onMaterialChangedObservable.hasObservers()).toBe(false);
+    expect(owner.inspect().bindingCounts).toEqual({ requested: 2, active: 2, skipped: 0, released: 0 });
+    expect(owner.inspect().errors).toEqual([]);
+    owner.dispose();
+  });
+
+  it("exits cleanly when removeBindings runs during pending async addBindings", async () => {
+    const value = await fixture();
+    const owner = await createNativeFlameMaterials(value.scene, value.plan, [], signal());
+    let start!: () => void;
+    const started = new Promise<void>(resolve => { start = resolve; });
+    vi.mocked(ShaderMaterial.prototype.isReady).mockImplementation(() => { vi.useFakeTimers(); start(); return false; });
+    const pending = owner.addBindings(value.bindings)!;
+    expect(pending).not.toBeNull();
+    await started;
+    owner.removeBindings(value.meshes);
+    await vi.advanceTimersByTimeAsync(16);
+    await pending;
+    expect(value.meshes.every(mesh => mesh.material === value.original)).toBe(true);
+    expect(owner.inspect().bindingCounts).toEqual({ requested: 0, active: 0, skipped: 0, released: 0 });
+    expect(owner.inspect().errors).toEqual([]);
+    owner.dispose();
+  });
+
+  it("rolls back partial GPU textures on mid-upload failure and never retries the failed upload", async () => {
+    const value = await fixture();
+    const fourthFrame = value.plan.animation.frames[3]!;
+    const bytes = value.plan.resources.get(fourthFrame.image.path)!;
+    bytes[0] = bytes[0]! ^ 1;
+    const decodeSpy = vi.spyOn(pngDecoder, "decodeNativeStorePng");
+    const owner = await createNativeFlameMaterials(value.scene, value.plan, [], signal());
+    await expect(owner.addBindings([value.bindings[0]!])).rejects.toThrow("image hash differs");
+    expect(value.scene.textures).toHaveLength(0);
+    expect(owner.inspect().textureCount).toBe(0);
+    const decodeCallsAfterFirstFailure = decodeSpy.mock.calls.length;
+    expect(decodeCallsAfterFirstFailure).toBe(3);
+    await expect(owner.addBindings([value.bindings[1]!])).rejects.toThrow("image hash differs");
+    expect(decodeSpy.mock.calls.length).toBe(decodeCallsAfterFirstFailure);
+    expect(value.scene.textures).toHaveLength(0);
+    owner.dispose();
   });
 });
 

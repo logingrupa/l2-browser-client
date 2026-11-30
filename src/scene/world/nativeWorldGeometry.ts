@@ -8,6 +8,7 @@ import "@babylonjs/loaders/glTF";
 import type { NativeSectionManifest, UnsupportedRuntimeMaterial } from "./nativeSectionManifest";
 import type { NativeTileSectionView } from "./loadNativeTileChunks";
 import type { StreamedResidencyInspection, StreamedTileInspection } from "./streamNativeTileChunks";
+import type { TileChunkFailure } from "./attachNativeTileSystems";
 import type { NativeModelInstance } from "./nativeModelPlacements";
 import type { NativeMover } from "./nativeMovers";
 import type { NativeMovers } from "./loadNativeTileMovers";
@@ -15,6 +16,7 @@ import type { TileVisibilityRuntimeInspection } from "./bspVisibility/attachTile
 import type { TileVisibilityBinding } from "./bspVisibility/bindTileVisibility";
 import type { TileLightingGapInspection, TileLightingRuntimeInspection } from "./lighting/attachTileLighting";
 import type { MapEmitterPlacementInspection } from "./tileMapEmitterPlacements";
+import type { NativeTileFlameSource } from "./nativeTileFlamePlan";
 import type { NativeMaterialUniforms } from "../../materials/ue2/babylon/material";
 
 export interface NativeSection {
@@ -27,6 +29,7 @@ export interface NativeSection {
   readonly spawnCandidate: Vector3 | null;
   readonly tileMovers?: NativeMovers | null;
   readonly tileVisibility?: TileVisibilityBinding | null;
+  readonly tileFlames?: NativeTileFlameSource | null;
   readonly skyMaterialUniforms?: (() => NativeMaterialUniforms) | null;
   inspection(): NativeWorldSceneInspection;
   setTerrainPreview(enabled: boolean): void;
@@ -121,6 +124,7 @@ export type NativeWorldSceneInspection = ReturnType<typeof inspectNativeTileScen
   readonly bspResources?: readonly string[];
   readonly bspVisibility?: TileVisibilityRuntimeInspection;
   readonly lighting?: TileLightingRuntimeInspection | TileLightingGapInspection;
+  readonly chunkFailures?: readonly TileChunkFailure[];
   readonly mapEmitterPlacements?: { readonly gap: string | null; readonly placements: readonly MapEmitterPlacementInspection[] };
 };
 

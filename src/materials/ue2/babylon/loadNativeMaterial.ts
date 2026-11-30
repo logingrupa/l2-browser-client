@@ -66,9 +66,13 @@ async function loadTextureMipChain(chain: TextureMipChainPin, frameNode: string,
   return { format: chain.format, levels };
 }
 
-export async function loadNativeMaterial(materialId: string, signal: AbortSignal): Promise<LoadedNativeMaterial> {
+export async function fetchNativeMaterialProgram(materialId: string, signal: AbortSignal): Promise<MaterialProgram> {
   const programBytes = await fetchPinnedBytes(nativeMaterialProgramPath(materialId), materialId, maximumProgramBytes, signal);
-  const program = parseMaterialProgram(JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(programBytes)));
+  return parseMaterialProgram(JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(programBytes)));
+}
+
+export async function loadNativeMaterial(materialId: string, signal: AbortSignal): Promise<LoadedNativeMaterial> {
+  const program = await fetchNativeMaterialProgram(materialId, signal);
   const plan = compileMaterialStagePlan(program);
   const texturePixels = new Map<string, NativeStorePngPixels>();
   const textureMipChains = new Map<string, LoadedTextureMipChain>();

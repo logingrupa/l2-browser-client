@@ -6,8 +6,12 @@ import {
 describe("sandbox world source gaps", () => {
   it("names footsteps, stepsounds and deco grass always and section flames only when the loaded section lists no flame placements", () => {
     expect(footstepSourceGaps).toEqual([footstepNotifiesSourceGap, stepSoundsSourceGap, decoGrassSourceGap]);
-    expect(sandboxWorldSourceGaps(true)).toEqual([...footstepSourceGaps, sectionFlamesSourceGap]);
-    expect(sandboxWorldSourceGaps(false)).toEqual(footstepSourceGaps);
+    expect(sandboxWorldSourceGaps(true, null)).toEqual([...footstepSourceGaps, sectionFlamesSourceGap]);
+    expect(sandboxWorldSourceGaps(false, null)).toEqual(footstepSourceGaps);
+    expect(sandboxWorldSourceGaps(false, "static-mesh-materials-resource-absent")).toEqual([
+      ...footstepSourceGaps,
+      { gap: "tile-flames-plan-gap", reason: "static-mesh-materials-resource-absent" },
+    ]);
   });
 
   it("describes a gap as its name followed by its reason", () => {

@@ -1,5 +1,5 @@
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
-import type { AttachedNativeTileSystems } from "./attachNativeTileSystems";
+import type { AttachedNativeTileSystems, TileChunkFailure } from "./attachNativeTileSystems";
 import { inspectNativeTileScene, type NativeWorldSceneInspection } from "./nativeWorldGeometry";
 import type { NativeTileBspChunk, NativeTileSpawnAnchor } from "./loadNativeTileChunks";
 import { chunkMeshGapCount, describeTerrainChunks, tileMeshCounts } from "./nativeTileChunkContents";
@@ -18,6 +18,7 @@ export interface NativeTileSectionInspectionInput {
   readonly systems: AttachedNativeTileSystems;
   readonly loadedChunkCount: number;
   readonly countedMeshes: readonly AbstractMesh[];
+  readonly chunkFailures: readonly TileChunkFailure[];
 }
 
 export function inspectNativeTileSection(input: NativeTileSectionInspectionInput): NativeWorldSceneInspection {
@@ -33,6 +34,7 @@ export function inspectNativeTileSection(input: NativeTileSectionInspectionInput
     moverCount: moverTargets.length, moverGap: systems.moverGap,
     moverCollisionMeshCount: moverTargets.flatMap(target => target.meshes).filter(mesh => mesh.metadata?.worldCollision === true).length,
     movers: moverTargets.map(target => target.inspection()), bspVisibility: systems.visibility.inspection(), lighting: systems.lighting.inspection(),
+    chunkFailures: input.chunkFailures,
     mapEmitterPlacements: { gap: systems.mapEmitterPlacements.gap,
       placements: systems.mapEmitterPlacements.inspection(exportIndex => visibilityBinding?.memberVisible(exportIndex) ?? true) },
   };

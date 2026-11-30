@@ -5,12 +5,11 @@ import { Scene } from "@babylonjs/core/scene";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import { Matrix, Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
-import { createNativeFlameBillboards, evaluateNativeFlameBillboard, nativeFlameBrowserToNative, nativeFlameNativeToBrowser,
+import { rotatorSineFromTable } from "../../src/shared/math/rotator";
+import { createNativeFlameBillboards, evaluateNativeFlameBillboard, matchConverterYawMatrix, nativeFlameBrowserToNative, nativeFlameNativeToBrowser,
   type NativeFlameBillboardBinding, type NativeFlameBillboards, type NativeFlamePosition } from "../../src/scene/world/nativeFlameBillboards";
 
-// Independent offline Python probe outputs retained in flame-runtime/billboard-probes.json.
-// These certify the declared numeric model, never a measured native rendering.
-const probes: [NativeFlamePosition, number, number, number, number, number][] = [
+const offlinePythonBillboardProbes: [NativeFlamePosition, number, number, number, number, number][] = [
   [[1, 0, 0], 0, 16384, 4096, 1, 1.2246468525851679e-16],
   [[0, 1, 0], 16383, 32767, 8191, .0003834951785393059, -.9999999403953552],
   [[-1, 0, 0], 32767, 49151, 12287, -.9999999403953552, -.0003834951785393059],
@@ -24,7 +23,7 @@ const probes: [NativeFlamePosition, number, number, number, number, number][] = 
 ];
 
 describe("recovered billboard arithmetic", () => {
-  it.each(probes)("matches independent direction %j", (direction, yaw, billboardYaw, index, sine, cosine) => {
+  it.each(offlinePythonBillboardProbes)("matches independent direction %j", (direction, yaw, billboardYaw, index, sine, cosine) => {
     const value = evaluateNativeFlameBillboard([0, 0, 0], direction)!;
     expect([value.yawInteger, value.billboardYaw, value.sineIndex, value.sinFloat32, value.cosFloat32]).toEqual([yaw, billboardYaw, index, sine, cosine]);
     const matrix = Matrix.FromArray(value.browserMatrix);
@@ -41,6 +40,45 @@ describe("recovered billboard arithmetic", () => {
     expect(nativeFlameNativeToBrowser([100, 200, 300])).toEqual([1, 3, 2]);
     expect(nativeFlameBrowserToNative([1, 3, 2])).toEqual([100, 200, 300]);
   });
+
+  it("matches all 16384 converter yaw-table matrices across uniform scales and rejects pitched, rolled, negative and non-uniform matrices", () => {
+    const converterMatrix = (
+      scaleX: number, scaleY: number, scaleZ: number, uniformScale: number, pitchUnits: number, yawUnits: number, rollUnits: number,
+    ): number[] => {
+      const sp = rotatorSineFromTable(pitchUnits), cp = rotatorSineFromTable(pitchUnits + 16384);
+      const sy = rotatorSineFromTable(yawUnits), cy = rotatorSineFromTable(yawUnits + 16384);
+      const sr = rotatorSineFromTable(rollUnits), cr = rotatorSineFromTable(rollUnits + 16384);
+      const rows: readonly [readonly [number, number, number], readonly [number, number, number], readonly [number, number, number]] = [
+        [cp * cy * scaleX * uniformScale, cp * sy * scaleX * uniformScale, sp * scaleX * uniformScale],
+        [(sr * sp * cy - cr * sy) * scaleY * uniformScale, (sr * sp * sy + cr * cy) * scaleY * uniformScale, -sr * cp * scaleY * uniformScale],
+        [-(cr * sp * cy + sr * sy) * scaleZ * uniformScale, (cy * sr - cr * sp * sy) * scaleZ * uniformScale, cr * cp * scaleZ * uniformScale],
+      ];
+      const axisOrder = [0, 2, 1] as const;
+      return [
+        rows[0][0], rows[0][2], rows[0][1], 0,
+        rows[axisOrder[1]][0], rows[axisOrder[1]][2], rows[axisOrder[1]][1], 0,
+        rows[axisOrder[2]][0], rows[axisOrder[2]][2], rows[axisOrder[2]][1], 0,
+        121.18, -33.43, 948.74, 1,
+      ];
+    };
+    for (const [scale3, uniform] of [[1, 1], [1, Math.fround(0.4)], [1, Math.fround(0.7)], [Math.fround(1.5), Math.fround(0.7)]] as const) {
+      for (let index = 0; index < 16384; index += 1) {
+        const matched = matchConverterYawMatrix(converterMatrix(scale3, scale3, scale3, uniform, 0, index << 2, 0));
+        expect(matched, `scale=${scale3 * uniform} index=${index}`).toEqual({
+          actorCos: rotatorSineFromTable(index * 4 + 16384),
+          actorSin: rotatorSineFromTable(index * 4),
+        });
+      }
+    }
+    expect(matchConverterYawMatrix(converterMatrix(1, 1, 1, -0.4, 0, 0, 0))).toBeNull();
+    expect(matchConverterYawMatrix(converterMatrix(-1, 1, 1, 1, 0, 0, 0))).toBeNull();
+    expect(matchConverterYawMatrix(converterMatrix(Math.fround(1 + 2 ** -23), 1, 1, 1, 0, 5640, 0))).toBeNull();
+    expect(matchConverterYawMatrix(converterMatrix(1, 1.05, 1, 1, 0, 3032, 0))).toBeNull();
+    for (const angleUnits of [4, 1024, 16384]) {
+      expect(matchConverterYawMatrix(converterMatrix(1, 1, 1, 1, angleUnits, 3032, 0))).toBeNull();
+      expect(matchConverterYawMatrix(converterMatrix(1, 1, 1, 1, 0, 3032, angleUnits))).toBeNull();
+    }
+  });
 });
 
 describe.each([false, true])("scene-owned native flame billboard wrappers (high precision=%s)", useHighPrecisionMatrix => {
@@ -48,7 +86,6 @@ describe.each([false, true])("scene-owned native flame billboard wrappers (high 
   let previousPrecision: boolean;
   beforeEach(() => {
     previousPrecision = PerformanceConfigurator.MatrixUse64Bits;
-    // EngineHost's useLargeWorldRendering enables this same matrix precision.
     engine = new NullEngine({ renderWidth: 512, renderHeight: 256, textureSize: 512,
       deterministicLockstep: false, lockstepMaxSteps: 4, useHighPrecisionMatrix });
     scene = new Scene(engine); scene.useRightHandedSystem = true; owners = [];
@@ -96,7 +133,11 @@ describe.each([false, true])("scene-owned native flame billboard wrappers (high 
     expect([f.root, f.child, f.mesh].map(local)).toEqual(snapshot);
     expect(f.mesh.geometry).toBe(geometry); expect(f.mesh.getVerticesData("position")).toEqual(positions); expect(f.mesh.getIndices()).toEqual(indices);
     expect(f.binding.sourceMatrix).toEqual(sourceMatrix); expect(JSON.stringify(f.root.metadata)).toBe(sourceMetadata);
-    expect(owner.inspect()).toMatchObject({ nativeCamera: "unverified", nativeLighting: "unverified", nativeParity: "unverified", bindingCounts: { active: 1, held: 0 } });
+    expect(owner.inspect()).toMatchObject({
+      nativeCamera: "unverified", nativeLighting: "unverified", nativeParity: "unverified",
+      prePivot: "unverified-baked-in-placement-matrix", actorYawPolicy: "authored-zero-yaw",
+      bindingCounts: { active: 1, held: 0 },
+    });
     owner.dispose(); owner.dispose();
     expect(wrapper.isDisposed()).toBe(true); expect(f.child.parent).toBe(f.root); expect(f.mesh.parent).toBe(f.child);
     expect(world(f.mesh)).toEqual(beforeWorld); expect([f.root, f.child, f.mesh].map(local)).toEqual(snapshot);
@@ -104,8 +145,6 @@ describe.each([false, true])("scene-owned native flame billboard wrappers (high 
   });
 
   it("preserves the exact saved authored root with a float32 local matrix and full precision source metadata", () => {
-    // Transform fields copied from public/scene/native-world.babylon's 1922 root.
-    // The editor saved a float32 localMatrix while retaining source JSON doubles.
     const saved = {
       name: "interlude:20_20.StaticMeshActor1922", id: "native-cdf1cac210bf5d855d2f63aa",
       position: [0, 0, 0], rotation: [0, 0, 0], scaling: [1, 1, 1],
@@ -228,7 +267,7 @@ describe.each([false, true])("scene-owned native flame billboard wrappers (high 
   it.each(["id", "mesh", "scale", "rotation", "pivot", "frozen-child", "post-pivot"])("rejects unsupported %s without hierarchy mutations", kind => {
     const first = fixture(), second = fixture(1923), source = [...second.binding.sourceMatrix];
     let binding = second.binding;
-    if (kind === "id") binding = { ...binding, placementId: "interlude:20_20.StaticMeshActor432" };
+    if (kind === "id") binding = { ...binding, placementId: "" };
     if (kind === "mesh") binding = { ...binding, sourceMesh: "Other.Mesh" };
     if (kind === "scale") { source[0] = -.4; binding = { ...binding, sourceMatrix: source }; }
     if (kind === "rotation") { source[1] = .1; binding = { ...binding, sourceMatrix: source }; }
@@ -239,6 +278,46 @@ describe.each([false, true])("scene-owned native flame billboard wrappers (high 
     expect(() => createNativeFlameBillboards(scene, [first.binding, binding], new AbortController().signal)).toThrow("Native flame billboards");
     expect(scene.transformNodes.length).toBe(count); expect(first.child.parent).toBe(first.root); expect(second.child.parent).toBe(second.root);
     expect(first.mesh.isDisposed()).toBe(false); expect(second.mesh.isDisposed()).toBe(false);
+  });
+
+  it("replaces authored actor yaw on converter yaw-rotated tile flame placements including 14-bit table edge yaws", () => {
+    const zeroYaw = fixture(1922);
+    const converterYawMatrix = (scale: number, yawUnits: number, nativeLocation: NativeFlamePosition): number[] => {
+      const cosActor = rotatorSineFromTable(yawUnits + 16384), sinActor = rotatorSineFromTable(yawUnits);
+      const [tx, ty, tz] = nativeFlameNativeToBrowser(nativeLocation);
+      return [scale * cosActor, 0, scale * sinActor, 0, 0, scale, 0, 0, -scale * sinActor, 0, scale * cosActor, 0, tx, ty, tz, 1];
+    };
+    const rotatedMatrix = converterYawMatrix(Math.fround(0.4), 5640, [12118, 94874, -3343]);
+    const unitEdgeMatrix = converterYawMatrix(1, 3032, [12119, 94650, -3343]);
+    const rotatedRoot = new TransformNode("source:1495", scene);
+    rotatedRoot.setPreTransformMatrix(Matrix.FromArray(rotatedMatrix));
+    const rotatedChild = new TransformNode("model:1495", scene);
+    rotatedChild.parent = rotatedRoot;
+    rotatedChild.position.set(1, 0, 0);
+    const unitEdgeRoot = new TransformNode("source:3032", scene);
+    unitEdgeRoot.setPreTransformMatrix(Matrix.FromArray(unitEdgeMatrix));
+    const unitEdgeChild = new TransformNode("model:3032", scene);
+    unitEdgeChild.parent = unitEdgeRoot;
+    zeroYaw.child.position.set(1, 0, 0);
+    const owner = own([
+      zeroYaw.binding,
+      { placementId: "interlude:20_20.StaticMeshActor1495", root: rotatedRoot, sourceMesh: "FX_E_S.Flameset.Default_Flame01", sourceMatrix: rotatedMatrix },
+      { placementId: "interlude:20_20.StaticMeshActor3032", root: unitEdgeRoot, sourceMesh: "FX_E_S.Flameset.Default_Flame01", sourceMatrix: unitEdgeMatrix },
+    ]);
+    owner.update(targetX(zeroYaw.root));
+    const zeroPoint = zeroYaw.child.computeWorldMatrix(true).getTranslation();
+    const rotatedPoint = rotatedChild.computeWorldMatrix(true).getTranslation();
+    expect(rotatedPoint.x).toBeCloseTo(zeroPoint.x, 4);
+    expect(rotatedPoint.y).toBeCloseTo(zeroPoint.y, 4);
+    expect(rotatedPoint.z).toBeCloseTo(zeroPoint.z, 4);
+    expect([...rotatedRoot.getPivotMatrix().asArray()]).toEqual(useHighPrecisionMatrix ? rotatedMatrix : rotatedMatrix.map(Math.fround));
+    expect(owner.inspect()).toMatchObject({
+      bindingCounts: { active: 3, released: 0 },
+      prePivot: "unverified-baked-in-placement-matrix",
+      actorYawPolicy: "replace-actor-yaw-native-unverified",
+    });
+    owner.dispose();
+    expect(rotatedChild.parent).toBe(rotatedRoot);
   });
 
   it("rejects an already aborted lifetime before creating nodes", () => {

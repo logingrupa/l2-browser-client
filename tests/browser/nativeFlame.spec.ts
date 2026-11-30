@@ -3,13 +3,10 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { nativeSandboxConfiguration } from "../../src/runtime/nativeSandboxConfiguration";
 import { localPlayerAndServedTargetEntityCount, nativeSandboxStaged, sandboxStartRoute } from "./nativeSandboxRoute";
+import { sandboxStartTileId } from "../../src/scene/world/selectedNativeTile";
 import { readServedStartTile } from "./support/servedSandboxRecords";
-import {
-  framedSourceFlamePlacementId, sourceSectionFlameBindingCount, sourceSectionFlamePlacementCount, tileFlamePlacementsUnwiredReason,
-} from "./support/sourceSectionFlameScope";
+import { framedTileFlamePlacementId, servedFlameCountsForResidency, servedTileFlameCounts } from "./support/servedTileFlameScope";
 import { waitForFullStartTileResidency } from "./support/startTileFullResidency";
-
-test.skip(true, tileFlamePlacementsUnwiredReason);
 
 const evidence = resolve(process.env.NATIVE_FLAME_EVIDENCE ?? "artifacts/native-parity/research/flame-runtime/browser");
 const read = (page: Page) => page.evaluate(() => {
@@ -24,20 +21,47 @@ const observe = (page: Page) => {
 };
 async function ready(page: Page) {
   const startTile = readServedStartTile();
+  const expectedFlames = servedTileFlameCounts(startTile);
+  expect(expectedFlames.placementCount).toBeGreaterThan(0);
   await page.goto(sandboxStartRoute);
   await expect(page.locator("#loading")).toHaveCount(0, { timeout: 120_000 });
   await expect(page.locator("#canvas")).toBeVisible();
   await expect(page.getByTestId("entity-count")).toHaveText(localPlayerAndServedTargetEntityCount, { timeout: 120_000 });
   await expect.poll(async () => (await read(page)).entities.filter(actor => actor.hasNativeModel).length, { timeout: 90_000 }).toBe(2);
   await waitForFullStartTileResidency(page, startTile);
-  const initial = await read(page);
+  let settled: { readonly initial: Awaited<ReturnType<typeof read>>; readonly residencyFlames: ReturnType<typeof servedFlameCountsForResidency> } | null = null;
+  await expect.poll(async () => {
+    const snapshot = await read(page);
+    const residency = snapshot.world?.residency;
+    if (residency === undefined) return "residency-absent";
+    const flames = snapshot.nativeFlames;
+    if (flames?.status !== "ready") return `status:${flames?.status ?? "absent"}`;
+    if (flames.pendingTileCheckCount !== 0) return `pending-tile-checks:${flames.pendingTileCheckCount}`;
+    if (flames.placements.some(entry => entry.status === "pending")) return "pending-placements";
+    const activeIds = new Set(flames.placements.filter(entry => entry.status === "active").map(entry => entry.placementId));
+    const missing = expectedFlames.placementIds.filter(id => !activeIds.has(id));
+    if (missing.length > 0) return `missing:${missing.length}`;
+    const admittedTileIds = [sandboxStartTileId, ...residency.levelSet.attachedTileIds];
+    const residencyFlames = servedFlameCountsForResidency(admittedTileIds, residency.loadedCellIds);
+    const countsMatch = flames.placementCounts.declared === residencyFlames.declaredCount
+      && flames.placementCounts.eligible === residencyFlames.residentCount
+      && flames.placementCounts.active === residencyFlames.residentCount
+      && flames.placementCounts.skipped === 0 && flames.placementCounts.released === 0
+      && flames.materials?.bindingCounts.requested === residencyFlames.residentBindingCount
+      && flames.materials?.bindingCounts.active === residencyFlames.residentBindingCount
+      && flames.billboards.reduce((sum, owner) => sum + owner.bindingCounts.active, 0) === residencyFlames.residentCount;
+    if (!countsMatch) return `counts:${flames.placementCounts.active}/${residencyFlames.residentCount}`;
+    settled = { initial: snapshot, residencyFlames };
+    return "settled";
+  }, { timeout: 60_000 }).toBe("settled");
+  const { initial, residencyFlames } = settled!;
   expect(initial.worldFailure).toBeNull(); expect(initial.flameFailure).toBeNull();
   expect(initial.nativeFlames).toMatchObject({ status: "ready", nativeParity: "unverified",
-    placementCounts: { declared: sourceSectionFlamePlacementCount, eligible: sourceSectionFlamePlacementCount, active: sourceSectionFlamePlacementCount,
+    placementCounts: { declared: residencyFlames.declaredCount, eligible: residencyFlames.residentCount, active: residencyFlames.residentCount,
       skipped: 0, released: 0 } });
-  expect(initial.nativeFlames?.materials).toMatchObject({ bindingCounts: { requested: sourceSectionFlameBindingCount, active: sourceSectionFlameBindingCount, skipped: 0, released: 0 },
+  expect(initial.nativeFlames?.materials).toMatchObject({ bindingCounts: { requested: residencyFlames.residentBindingCount, active: residencyFlames.residentBindingCount, skipped: 0, released: 0 },
     textureCount: 17, lighting: "unlit-encoded-color", nativeParity: "unverified" });
-  expect(initial.nativeFlames?.billboards.reduce((sum, owner) => sum + owner.bindingCounts.active, 0)).toBe(sourceSectionFlamePlacementCount);
+  expect(initial.nativeFlames?.billboards.reduce((sum, owner) => sum + owner.bindingCounts.active, 0)).toBe(residencyFlames.residentCount);
   expect(initial.world).toMatchObject({ modelCount: startTile.modelCount, placementCount: startTile.placements.length });
   expect(initial.flameReplay?.nativeSynchronization).toBe("unverified");
   const { flameTextureRate: textureRate, flameFadeRate: fadeRate, flameTextureSeconds: textureStart, flameFadeSeconds: fadeStart } = nativeSandboxConfiguration;
@@ -47,7 +71,7 @@ async function ready(page: Page) {
   if (textureRate > 0 && fadeRate > 0) expect((initial.flameReplay!.textureSeconds - textureStart) / textureRate)
     .toBeCloseTo((initial.flameReplay!.fadeSeconds - fadeStart) / fadeRate, 8);
   await expect(page.getByTestId("fps")).toBeVisible();
-  return initial;
+  return { initial };
 }
 
 test("native flames render and seek independently in the source desktop world", async ({ page }) => {
@@ -55,14 +79,14 @@ test("native flames render and seek independently in the source desktop world", 
   test.setTimeout(180_000);
   const observed = observe(page);
   await page.setViewportSize({ width: 1440, height: 900 });
-  const initial = await ready(page);
+  const { initial } = await ready(page);
   const firstTime = initial.nativeFlames!.materials!.current.textureSeconds;
   await expect.poll(async () => (await read(page)).nativeFlames?.materials?.current.textureSeconds).toBeGreaterThan(firstTime);
   await page.evaluate(placementId => {
     window.__nativeSlice!.dispatch({ type: "set-paused", isPaused: true });
     window.__nativeSlice!.setFlameReplay!({ textureSeconds: 0, fadeSeconds: 0 });
     window.__nativeSlice!.frameFlame!(placementId);
-  }, framedSourceFlamePlacementId);
+  }, framedTileFlamePlacementId);
   await expect.poll(async () => (await read(page)).nativeFlames?.materials?.current.frameIndex).toBe(0);
   await mkdir(evidence, { recursive: true });
   await page.screenshot({ path: resolve(evidence, "source-flame-frame0.png") });
@@ -74,7 +98,11 @@ test("native flames render and seek independently in the source desktop world", 
   });
   expect(invalidSeek).toContain("texture time exceeds");
   const afterRejected = await read(page);
-  expect(afterRejected.nativeFlames?.placementCounts.active).toBe(sourceSectionFlamePlacementCount);
+  const afterRejectedResidency = afterRejected.world!.residency!;
+  const expectedAfterRejected = servedFlameCountsForResidency(
+    [sandboxStartTileId, ...afterRejectedResidency.levelSet.attachedTileIds], afterRejectedResidency.loadedCellIds,
+  );
+  expect(afterRejected.nativeFlames?.placementCounts.active).toBe(expectedAfterRejected.residentCount);
   expect(afterRejected.nativeFlames?.materials?.current).toEqual(zero.nativeFlames?.materials?.current);
   expect(afterRejected.flameFailure).toBeNull();
   await page.evaluate(() => window.__nativeSlice!.setFlameReplay!({ textureSeconds: .21, fadeSeconds: 0 }));
@@ -102,7 +130,7 @@ test.describe("Landscape phone flame preview", () => {
   test.use({ viewport: { width: 932, height: 430 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
   test("source native flames and world remain usable with touch controls", async ({ page }) => {
     test.skip(!nativeSandboxStaged, "Run pnpm assets:migrate --stage-runtime first."); test.setTimeout(180_000);
-    const observed = observe(page), initial = await ready(page);
+    const observed = observe(page), { initial } = await ready(page);
     await page.getByRole("button", { name: "Run", exact: true }).tap();
     await expect.poll(async () => (await read(page)).entities.find(actor => actor.id === "local-player")?.animation).toBe("run");
     await page.getByTestId("dev-sheet-toggle").tap();

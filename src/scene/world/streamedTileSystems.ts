@@ -1,5 +1,8 @@
 import type { Scene } from "@babylonjs/core/scene";
-import { attachNativeTileSystems, type AttachedNativeTileSystems, type NativeTileChunkSystemContents } from "./attachNativeTileSystems";
+import {
+  attachNativeTileSystems, createTileChunkFailureLog, fallbackFlameChunkIdOf, tileFailureMessage,
+  type AttachedNativeTileSystems, type NativeTileChunkSystemContents, type TileChunkFailure,
+} from "./attachNativeTileSystems";
 import type { UnmappedVisibilityChunk } from "./bspVisibility/attachTileVisibility";
 import type { LoadedTileResidencyChunk } from "./loadResidencyChunk";
 import type { ResidencyChunkEventListener } from "./nativeTileChunkResidency";
@@ -11,13 +14,9 @@ export interface StreamedTileSystemsOptions {
   readonly selectedTileId: string;
   readonly signal: AbortSignal;
   readonly drawLimitRules: readonly ResidencyDrawLimitRule[];
+  readonly deferFlameMaterials?: boolean;
   manifestOf(tileId: string): NativeTileManifest;
   isDisposed(): boolean;
-}
-
-export interface StreamedTileChunkFailure {
-  readonly chunkId: string;
-  readonly reason: string;
 }
 
 export interface StreamedTileVisibilitySummary {
@@ -39,7 +38,7 @@ export interface StreamedTileSystemsInspection {
   readonly gap: string | null;
   readonly residentChunkIds: readonly string[];
   readonly boundChunkIds: readonly string[];
-  readonly chunkFailures: readonly StreamedTileChunkFailure[];
+  readonly chunkFailures: readonly TileChunkFailure[];
   readonly visibility: StreamedTileVisibilitySummary | null;
   readonly lighting: StreamedTileLightingSummary | null;
   readonly mapEmitterGap: string | null;
@@ -50,6 +49,7 @@ export interface StreamedTileSystemsInspection {
 export interface StreamedTileSystems extends ResidencyChunkEventListener<LoadedTileResidencyChunk> {
   attachSelectedTile(): Promise<AttachedNativeTileSystems>;
   setCulling(enabled: boolean): void;
+  releaseDeferredFlameMaterials(tileId?: string): void;
   inspection(tileId: string): StreamedTileSystemsInspection | null;
   dispose(): void;
 }
@@ -57,14 +57,13 @@ export interface StreamedTileSystems extends ResidencyChunkEventListener<LoadedT
 interface TileSystemsRecord {
   readonly tileId: string;
   readonly residentChunks: Map<string, LoadedTileResidencyChunk>;
-  readonly chunkFailures: Map<string, string>;
+  readonly chunkFailures: ReturnType<typeof createTileChunkFailureLog>;
   systems: AttachedNativeTileSystems | null;
   gap: string | null;
   released: boolean;
 }
 
 const disposedDuringLoading = () => new Error("Native tile was disposed during loading.");
-const failureText = (error: unknown) => error instanceof Error ? error.message : String(error);
 const compareText = (left: string, right: string) => left < right ? -1 : left > right ? 1 : 0;
 
 function chunkSystemContents(chunkId: string, loaded: LoadedTileResidencyChunk): NativeTileChunkSystemContents {
@@ -89,33 +88,43 @@ export function createStreamedTileSystems(options: StreamedTileSystemsOptions): 
   const { scene, selectedTileId, signal, drawLimitRules } = options;
   const records = new Map<string, TileSystemsRecord>();
   let disposed = false, cullingEnabled = false;
+  let allFlamesReleased = options.deferFlameMaterials !== true;
+  const releasedFlameTileIds = new Set<string>();
   const isDisposed = () => disposed || options.isDisposed();
+  const shouldDeferFlameMaterials = (tileId: string) => !allFlamesReleased && !releasedFlameTileIds.has(tileId);
   const stillResident = (record: TileSystemsRecord, chunkId: string, loaded: LoadedTileResidencyChunk) =>
     !isDisposed() && !record.released && record.residentChunks.get(chunkId) === loaded;
   const newRecord = (tileId: string): TileSystemsRecord => {
-    const record: TileSystemsRecord = { tileId, residentChunks: new Map(), chunkFailures: new Map(), systems: null, gap: null, released: false };
+    const record: TileSystemsRecord = { tileId, residentChunks: new Map(), chunkFailures: createTileChunkFailureLog(), systems: null, gap: null, released: false };
     records.set(tileId, record);
     return record;
   };
   const selected = newRecord(selectedTileId);
   const bindChunk = (record: TileSystemsRecord, systems: AttachedNativeTileSystems, chunkId: string, loaded: LoadedTileResidencyChunk) =>
     systems.addChunk(chunkSystemContents(chunkId, loaded)).catch((error: unknown) => {
-      if (stillResident(record, chunkId, loaded)) record.chunkFailures.set(chunkId, failureText(error));
+      if (stillResident(record, chunkId, loaded)) record.chunkFailures.record(chunkId, error);
     });
+  const releaseSystemsDeferredFlames = (record: TileSystemsRecord, systems: AttachedNativeTileSystems) => {
+    void systems.releaseDeferredFlameMaterials((fallbackChunkId, error) => {
+      if (!isDisposed() && !record.released) record.chunkFailures.record(fallbackChunkId, error);
+    });
+  };
   const adoptSystems = (record: TileSystemsRecord, systems: AttachedNativeTileSystems) => {
     record.systems = systems;
+    if (!shouldDeferFlameMaterials(record.tileId)) releaseSystemsDeferredFlames(record, systems);
     systems.visibility.binding?.setCulling(cullingEnabled);
     for (const chunkId of systems.boundChunkIds()) if (!record.residentChunks.has(chunkId)) systems.removeChunk(chunkId);
     const boundChunkIds = new Set(systems.boundChunkIds());
     return [...record.residentChunks].filter(([chunkId]) => !boundChunkIds.has(chunkId));
   };
   const attachStreamedTile = (record: TileSystemsRecord) => {
-    attachNativeTileSystems(scene, options.manifestOf(record.tileId), { viewFogRole: "resident-tile", initialChunks: [], drawLimitRules }, signal,
-      () => isDisposed() || record.released).then(systems => {
+    attachNativeTileSystems(scene, options.manifestOf(record.tileId),
+      { viewFogRole: "resident-tile", initialChunks: [], drawLimitRules, deferFlameMaterials: shouldDeferFlameMaterials(record.tileId) },
+      signal, () => isDisposed() || record.released).then(systems => {
       if (isDisposed() || record.released) { systems.dispose(); return; }
       for (const [chunkId, loaded] of adoptSystems(record, systems)) void bindChunk(record, systems, chunkId, loaded);
     }, (error: unknown) => {
-      if (!isDisposed() && !record.released) record.gap = failureText(error);
+      if (!isDisposed() && !record.released) record.gap = tileFailureMessage(error);
     });
   };
   const release = (record: TileSystemsRecord) => {
@@ -126,7 +135,8 @@ export function createStreamedTileSystems(options: StreamedTileSystemsOptions): 
   return {
     async attachSelectedTile() {
       const startupChunks = [...selected.residentChunks].map(([chunkId, loaded]) => chunkSystemContents(chunkId, loaded));
-      const systems = await attachNativeTileSystems(scene, options.manifestOf(selectedTileId), { viewFogRole: "view-tile", initialChunks: startupChunks, drawLimitRules },
+      const systems = await attachNativeTileSystems(scene, options.manifestOf(selectedTileId),
+        { viewFogRole: "view-tile", initialChunks: startupChunks, drawLimitRules, deferFlameMaterials: shouldDeferFlameMaterials(selectedTileId) },
         signal, isDisposed);
       if (isDisposed()) { systems.dispose(); throw disposedDuringLoading(); }
       for (const [chunkId, loaded] of adoptSystems(selected, systems)) {
@@ -146,7 +156,8 @@ export function createStreamedTileSystems(options: StreamedTileSystemsOptions): 
       const record = records.get(chunk.tileId);
       if (record === undefined || record.residentChunks.get(chunk.chunkId) !== loaded) return;
       record.residentChunks.delete(chunk.chunkId);
-      record.chunkFailures.delete(chunk.chunkId);
+      record.chunkFailures.clear(chunk.chunkId);
+      record.chunkFailures.clear(fallbackFlameChunkIdOf(chunk.chunkId));
       record.systems?.removeChunk(chunk.chunkId);
       if (record !== selected && record.residentChunks.size === 0) release(record);
     },
@@ -154,13 +165,23 @@ export function createStreamedTileSystems(options: StreamedTileSystemsOptions): 
       cullingEnabled = enabled;
       for (const record of records.values()) record.systems?.visibility.binding?.setCulling(enabled);
     },
+    releaseDeferredFlameMaterials(tileId) {
+      if (tileId === undefined) {
+        allFlamesReleased = true;
+        for (const record of records.values()) if (record.systems !== null) releaseSystemsDeferredFlames(record, record.systems);
+        return;
+      }
+      releasedFlameTileIds.add(tileId);
+      const record = records.get(tileId);
+      if (record?.systems) releaseSystemsDeferredFlames(record, record.systems);
+    },
     inspection(tileId) {
       const record = records.get(tileId);
       if (record === undefined) return null;
       const { systems } = record;
       return { attached: systems !== null, gap: record.gap, residentChunkIds: [...record.residentChunks.keys()].sort(compareText),
         boundChunkIds: systems?.boundChunkIds() ?? [],
-        chunkFailures: [...record.chunkFailures].map(([chunkId, reason]) => ({ chunkId, reason })).sort((left, right) => compareText(left.chunkId, right.chunkId)),
+        chunkFailures: record.chunkFailures.entries(),
         visibility: systems === null ? null : visibilitySummary(systems), lighting: systems === null ? null : lightingSummary(systems),
         mapEmitterGap: systems?.mapEmitterPlacements.gap ?? null, moverCount: systems?.movers?.targets.length ?? 0, moverGap: systems?.moverGap ?? null };
     },

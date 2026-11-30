@@ -7,7 +7,9 @@ import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import type { Scene } from "@babylonjs/core/scene";
 import { sha256 } from "../../assets/package/readAssetPackage";
-import type { NativeFlamePlan } from "./nativeMaterialGraph";
+import {
+  validateNativeFlameAnimationTiming, validateNativeFlameFadeContract, validateNativeFlamePlanContract, type NativeFlamePlan,
+} from "./nativeFlameGraphContract";
 import { decodeNativeStorePng } from "../../assets/native/decodeNativeStorePng";
 
 type RGBA = [number, number, number, number];
@@ -20,7 +22,8 @@ export interface NativeFlameMaterialBinding {
 export interface NativeFlameMaterialInspection {
   status: "source-formulas-native-parity-unverified";
   disposed: boolean;
-  graphSha256: string;
+  graphSha256: string | null;
+  slotGraphSha256s: readonly [string, string];
   bindingCounts: { requested: number; active: number; skipped: number; released: number };
   textureCount: number;
   materialCount: number;
@@ -33,12 +36,14 @@ export interface NativeFlameMaterialInspection {
   limitations: readonly string[];
 }
 export interface NativeFlameMaterials {
+  addBindings(bindings: readonly NativeFlameMaterialBinding[]): Promise<void> | null;
+  removeBindings(meshes: readonly AbstractMesh[]): void;
   update(time: NativeFlameReplayTime): void;
   inspect(): NativeFlameMaterialInspection;
   dispose(): void;
 }
 
-const SOURCE = "FX_E_S.Flameset.Default_Flame01";
+const maximumFlameMaterialBindings = 8192;
 const NUMERICAL_MODEL = "Texture: JavaScript binary64 repeated subtraction, precision53 probe model. Fade: binary32 stores and byte floor, JavaScript Math.cos. Native x87/Core arithmetic is unverified.";
 const LIMITATIONS = [
   "Explicit independent replay seconds; native clock origins, pause behavior and synchronization are unverified.",
@@ -58,18 +63,16 @@ void main(){gl_FragColor=texture2D(sourceTexture,nativeUV);}`,
 void main(){vec3 rgb=clamp(2.0*texture2D(sourceTexture,nativeUV).rgb*quantizedFade,0.0,1.0);gl_FragColor=vec4(rgb,0.0);}`,
 ] as const;
 
+function failFlameMaterials(message: string): never {
+  throw new Error(`Native flame materials: ${message}`);
+}
 function requireValue(condition: unknown, message: string): asserts condition {
-  if (!condition) throw new Error(`Native flame materials: ${message}`);
+  if (!condition) failFlameMaterials(message);
 }
 function finite(value: number, label: string): void { requireValue(Number.isFinite(value), `${label} must be finite.`); }
-function validateFade(fade: Fade): void {
-  requireValue(fade.colorFadeType === 1, "unsupported FadeColor operation.");
-  requireValue(Number.isFinite(Math.fround(fade.fadePeriod)) && Math.fround(fade.fadePeriod) > 0 && Number.isFinite(Math.fround(fade.fadePhase)), "unsupported FadeColor period/phase.");
-  for (const color of [fade.color1, fade.color2]) requireValue(color.rgbaBytes.length === 4 && color.rgbaBytes.every(value => Number.isInteger(value) && value >= 0 && value <= 255), "invalid source color bytes.");
-}
 
 export function evaluateNativeFlameFade(fadeSeconds: number, fade: Fade) {
-  finite(fadeSeconds, "fadeSeconds"); validateFade(fade);
+  finite(fadeSeconds, "fadeSeconds"); validateNativeFlameFadeContract(fade, failFlameMaterials);
   const timeFloat32 = Math.fround(fadeSeconds);
   const qFloat32 = Math.fround((timeFloat32 + Math.fround(fade.fadePhase)) / Math.fround(fade.fadePeriod));
   requireValue(Number.isFinite(qFloat32), "fade input exceeds the finite binary32 model.");
@@ -86,7 +89,7 @@ export function evaluateNativeFlameFade(fadeSeconds: number, fade: Fade) {
 
 export function selectNativeFlameFrame(textureSeconds: number, animation: Animation) {
   requireValue(Number.isFinite(textureSeconds) && textureSeconds >= 0, "textureSeconds must be finite and nonnegative.");
-  requireValue(Number.isFinite(animation.maxFrameRate) && animation.maxFrameRate > 0 && Number.isInteger(animation.totalFrameNum) && animation.totalFrameNum >= 1 && animation.totalFrameNum <= 64, "unsupported texture animation parameters.");
+  validateNativeFlameAnimationTiming(animation, failFlameMaterials);
   const stepSeconds = 1 / Math.min(100, Math.max(0.1, animation.maxFrameRate));
   const cycleSeconds = animation.totalFrameNum * stepSeconds;
   const quotient = textureSeconds / cycleSeconds;
@@ -101,47 +104,65 @@ export function selectNativeFlameFrame(textureSeconds: number, animation: Animat
   return { index, initialPhase, remainingPhase, stepSeconds, cycleSeconds };
 }
 
-function validatePlan(plan: NativeFlamePlan): void {
-  requireValue(plan.modelId === `interlude:${SOURCE}` && plan.sourceMesh === SOURCE, "unsupported source mesh.");
-  requireValue(plan.shaders.length === 2 && plan.shaders.every((shader, slot) => shader.slot === slot && shader.outputBlending === (slot === 0 ? 5 : 3) && typeof shader.twoSided === "boolean" && shader.zWrite === false && shader.alphaTest === false && shader.alphaRef === 0), "unsupported shader blend/depth/alpha operation.");
-  const combine = plan.combiner;
-  requireValue(combine.combineOperation === 2 && combine.alphaOperation === 0 && combine.modulate2X === true && combine.modulate4X === false && combine.mask === null && combine.invertMask === false, "unsupported combiner operation.");
-  requireValue(plan.animation.frames.length === plan.animation.totalFrameNum && plan.shaders[0].diffuse === plan.animation.frames[0]?.object && plan.shaders[1].diffuse === combine.object && combine.material1 === plan.glow.object && combine.material2 === plan.fade.object, "shader dependency differs from the validated plan.");
-  validateFade(plan.fade); selectNativeFlameFrame(0, plan.animation);
-  requireValue(plan.fade.color1.rgbaBytes[3] === 0 && plan.fade.color2.rgbaBytes[3] === 0, "unsupported nonzero combiner constant alpha.");
-  for (const texture of [...plan.animation.frames, plan.glow]) requireValue(
-    Number.isInteger(texture.width) && Number.isInteger(texture.height) && texture.width > 0 && texture.height > 0 && texture.width <= 1024 && texture.height <= 1024 &&
-    (texture.uClampMode === 0 || texture.uClampMode === 1) && (texture.vClampMode === 0 || texture.vClampMode === 1) && texture.format === (texture === plan.glow ? 8 : 3), "unsupported texture dimensions, format or addressing.");
+interface FlameMaterialBindingRecord extends NativeFlameMaterialBinding {
+  state: "pending" | "active" | "skipped" | "released";
+  replacement: ShaderMaterial | undefined;
+  removed: boolean;
+  detachObservers: () => void;
 }
 
 export async function createNativeFlameMaterials(scene: Scene, plan: NativeFlamePlan, bindings: readonly NativeFlameMaterialBinding[], signal: AbortSignal): Promise<NativeFlameMaterials> {
-  signal.throwIfAborted(); requireValue(!scene.isDisposed, "scene is disposed."); validatePlan(plan);
-  requireValue(bindings.length <= 256 && new Set(bindings.map(binding => binding.mesh)).size === bindings.length, "duplicate or excessive mesh bindings.");
-  for (const { mesh, slot, expectedMaterial } of bindings) requireValue((slot === 0 || slot === 1) && mesh.getScene() === scene && (!expectedMaterial || expectedMaterial.getScene() === scene) &&
-    !mesh.skeleton && !mesh.morphTargetManager && !mesh.isAnInstance && !mesh.hasInstances && !mesh.hasThinInstances && mesh.isVerticesDataPresent("position") && mesh.isVerticesDataPresent("uv"), "binding requires a same-scene static mesh with source UVs.");
+  signal.throwIfAborted(); requireValue(!scene.isDisposed, "scene is disposed.");
+  validateNativeFlamePlanContract(plan, failFlameMaterials);
+  selectNativeFlameFrame(0, plan.animation);
+  const validateBindings = (incoming: readonly NativeFlameMaterialBinding[], existingMeshes: ReadonlySet<AbstractMesh>) => {
+    requireValue(existingMeshes.size + incoming.length <= maximumFlameMaterialBindings, "excessive mesh bindings.");
+    const seen = new Set<AbstractMesh>();
+    for (const { mesh, slot, expectedMaterial } of incoming) {
+      requireValue(!seen.has(mesh) && !existingMeshes.has(mesh), "duplicate mesh bindings.");
+      seen.add(mesh);
+      requireValue((slot === 0 || slot === 1) && mesh.getScene() === scene && (!expectedMaterial || expectedMaterial.getScene() === scene) &&
+        !mesh.skeleton && !mesh.morphTargetManager && !mesh.isAnInstance && !mesh.hasInstances && !mesh.hasThinInstances && mesh.isVerticesDataPresent("position") && mesh.isVerticesDataPresent("uv"), "binding requires a same-scene static mesh with source UVs.");
+    }
+  };
+  validateBindings(bindings, new Set());
 
   const animation = { ...plan.animation, frames: plan.animation.frames.map(texture => ({ ...texture, image: { ...texture.image } })) };
   const glow = { ...plan.glow, image: { ...plan.glow.image } };
   const fade: Fade = { ...plan.fade, color1: { ...plan.fade.color1, rgbaBytes: [...plan.fade.color1.rgbaBytes] }, color2: { ...plan.fade.color2, rgbaBytes: [...plan.fade.color2.rgbaBytes] } };
   const shaders = plan.shaders.map(shader => ({ ...shader }));
-  const graphSha256 = plan.graph.sha256;
+  const graphSha256 = plan.graph?.sha256 ?? null;
+  const slotGraphSha256s: readonly [string, string] = [plan.slotGraphSha256s[0], plan.slotGraphSha256s[1]];
+  const sources = [...animation.frames, glow], copiedImages = new Map<string, Uint8Array<ArrayBuffer>>();
   const textures: RawTexture[] = [], materials: ShaderMaterial[] = [], errors: NativeFlameMaterialInspection["errors"] = [];
-  const records = bindings.map(binding => ({ ...binding, state: "pending" as "pending" | "active" | "skipped" | "released", replacement: undefined as ShaderMaterial | undefined }));
+  const gpu = new Map<string, RawTexture>(), candidates = new Map<string, ShaderMaterial>();
+  const records: FlameMaterialBindingRecord[] = [];
   const lifetime = new AbortController(), removers: (() => void)[] = [];
-  let disposed = false, writing = false;
+  let disposed = false, writing = false, texturesUpload: Promise<void> | null = null, texturesUploaded = false;
   let current: NativeFlameMaterialInspection["current"] = { textureSeconds: 0, fadeSeconds: 0, frameIndex: 0, frameObject: animation.frames[0]!.object, fadeRgbaBytes: evaluateNativeFlameFade(0, fade).rgbaBytes };
-  const lose = (entry: typeof records[number], reason: string) => {
-    if (entry.state !== "pending" && entry.state !== "active") return;
+  const lose = (entry: FlameMaterialBindingRecord, reason: string) => {
+    if (entry.removed || (entry.state !== "pending" && entry.state !== "active")) return;
     entry.state = entry.state === "pending" ? "skipped" : "released";
     errors.push({ meshId: entry.mesh.id, slot: entry.slot, reason });
+  };
+  const detachRecord = (entry: FlameMaterialBindingRecord) => {
+    entry.removed = true;
+    entry.detachObservers();
+    if (entry.state === "active" && !entry.mesh.isDisposed() && entry.mesh.material === entry.replacement) {
+      try { writing = true; entry.mesh.material = entry.expectedMaterial; }
+      finally { writing = false; }
+    }
   };
   const dispose = () => {
     if (disposed) return;
     disposed = true; lifetime.abort(); signal.removeEventListener("abort", dispose);
     for (const remove of removers) remove();
-    for (const entry of records) if (entry.state === "active") {
-      if (!entry.mesh.isDisposed() && entry.mesh.material === entry.replacement) entry.mesh.material = entry.expectedMaterial;
-      entry.state = "released";
+    for (const entry of records) {
+      entry.detachObservers();
+      if (entry.state === "active") {
+        if (!entry.mesh.isDisposed() && entry.mesh.material === entry.replacement) entry.mesh.material = entry.expectedMaterial;
+        entry.state = "released";
+      }
     }
     const disposeWithoutWalkingSourceMeshes = true;
     for (const material of materials) material.dispose(false, false, disposeWithoutWalkingSourceMeshes);
@@ -151,27 +172,36 @@ export async function createNativeFlameMaterials(scene: Scene, plan: NativeFlame
   removers.push(() => scene.onDisposeObservable.remove(sceneObserver));
   signal.addEventListener("abort", dispose, { once: true });
   const alive = () => { lifetime.signal.throwIfAborted(); signal.throwIfAborted(); requireValue(!scene.isDisposed && !disposed, "scene lifetime ended."); };
-  for (const entry of records) {
+  const registerBinding = (binding: NativeFlameMaterialBinding): FlameMaterialBindingRecord => {
+    const entry: FlameMaterialBindingRecord = { ...binding, state: "pending", replacement: undefined, removed: false, detachObservers: () => {} };
     const changed = entry.mesh.onMaterialChangedObservable.add(() => { if (!writing) lose(entry, "material-assignment-changed"); });
     const removed = entry.mesh.onDisposeObservable.add(() => lose(entry, "mesh-disposed"));
-    removers.push(() => entry.mesh.onMaterialChangedObservable.remove(changed), () => entry.mesh.onDisposeObservable.remove(removed));
+    let observersDetached = false;
+    entry.detachObservers = () => {
+      if (observersDetached) return;
+      observersDetached = true;
+      entry.mesh.onMaterialChangedObservable.remove(changed);
+      entry.mesh.onDisposeObservable.remove(removed);
+    };
+    records.push(entry);
     if (entry.mesh.isDisposed()) lose(entry, "mesh-disposed");
     else if (entry.mesh.material !== entry.expectedMaterial) lose(entry, "expected-material-mismatch");
-  }
+    return entry;
+  };
   const abortable = async <T>(operation: () => Promise<T>): Promise<T> => {
     alive(); let cancel!: () => void;
     const aborted = new Promise<never>((_, reject) => { cancel = () => reject(new DOMException("Native flame preparation aborted.", "AbortError")); lifetime.signal.addEventListener("abort", cancel, { once: true }); });
     try { const result = await Promise.race([operation(), aborted]); alive(); return result; }
     finally { lifetime.signal.removeEventListener("abort", cancel); }
   };
-  const compile = (material: ShaderMaterial, mesh: AbstractMesh) => new Promise<void>((resolve, reject) => {
+  const compile = (material: ShaderMaterial, entry: FlameMaterialBindingRecord) => new Promise<void>((resolve, reject) => {
     let timer: ReturnType<typeof setTimeout> | undefined, attempts = 0;
     const finish = (error?: unknown) => { if (timer !== undefined) clearTimeout(timer); lifetime.signal.removeEventListener("abort", cancel); error === undefined ? resolve() : reject(error); };
     const cancel = () => finish(new DOMException("Native flame compilation aborted.", "AbortError"));
     const poll = () => {
       try {
-        alive(); if (mesh.isDisposed()) { finish(); return; }
-        if (material.isReady(mesh)) { finish(); return; }
+        alive(); if (entry.removed || entry.mesh.isDisposed()) { finish(); return; }
+        if (material.isReady(entry.mesh)) { finish(); return; }
         const effect = material.getEffect(), error = effect?.getCompilationError();
         if (error && effect?.allFallbacksProcessed()) throw new Error(error);
         requireValue(attempts++ < 1800, "shader readiness timed out."); timer = setTimeout(poll, 16);
@@ -179,52 +209,69 @@ export async function createNativeFlameMaterials(scene: Scene, plan: NativeFlame
     };
     lifetime.signal.addEventListener("abort", cancel, { once: true }); poll();
   });
-
-  try {
-    const sources = [...animation.frames, glow], copied = new Map<string, Uint8Array<ArrayBuffer>>();
-    if (records.some(entry => entry.state === "pending")) for (const source of sources) {
-      const bytes = plan.resources.get(source.image.path);
-      requireValue(bytes && bytes.length === source.image.bytes, `missing image bytes: ${source.object}.`);
-      copied.set(source.image.path, new Uint8Array(bytes));
+  const ensureTexturesUploaded = () => {
+    if (texturesUploaded) return Promise.resolve();
+    if (texturesUpload === null) {
+      texturesUpload = (async () => {
+        const uploaded: RawTexture[] = [];
+        try {
+          for (const source of sources) {
+            const bytes = plan.resources.get(source.image.path);
+            requireValue(bytes && bytes.length === source.image.bytes, `missing image bytes: ${source.object}.`);
+            copiedImages.set(source.image.path, new Uint8Array(bytes));
+          }
+          for (const source of sources) {
+            const bytes = copiedImages.get(source.image.path)!;
+            requireValue(await abortable(() => sha256(bytes)) === source.image.sha256, `image hash differs: ${source.object}.`);
+            const pixels = await abortable(() => decodeNativeStorePng(bytes, lifetime.signal));
+            requireValue(pixels.width === source.width && pixels.height === source.height, `decoded dimensions differ: ${source.object}.`);
+            const texture = RawTexture.CreateRGBATexture(pixels.rgba, pixels.width, pixels.height, scene, false, false, Texture.BILINEAR_SAMPLINGMODE);
+            uploaded.push(texture);
+            textures.push(texture); texture.name = source.object;
+            texture.gammaSpace = false; texture.hasAlpha = true; texture.anisotropicFilteringLevel = 1;
+            texture.wrapU = source.uClampMode === 0 ? Texture.WRAP_ADDRESSMODE : Texture.CLAMP_ADDRESSMODE;
+            texture.wrapV = source.vClampMode === 0 ? Texture.WRAP_ADDRESSMODE : Texture.CLAMP_ADDRESSMODE;
+            gpu.set(source.object, texture); alive();
+          }
+          texturesUploaded = true;
+        } catch (error) {
+          for (const texture of uploaded) {
+            texture.dispose();
+            const index = textures.indexOf(texture);
+            if (index !== -1) textures.splice(index, 1);
+          }
+          gpu.clear();
+          copiedImages.clear();
+          throw error;
+        }
+      })();
+      texturesUpload.catch(() => {});
     }
-    const gpu = new Map<string, RawTexture>();
-    if (records.some(entry => entry.state === "pending")) for (const source of sources) {
-      const bytes = copied.get(source.image.path)!;
-      requireValue(await abortable(() => sha256(bytes)) === source.image.sha256, `image hash differs: ${source.object}.`);
-      const pixels = await abortable(() => decodeNativeStorePng(bytes, lifetime.signal));
-      requireValue(pixels.width === source.width && pixels.height === source.height, `decoded dimensions differ: ${source.object}.`);
-      const texture = RawTexture.CreateRGBATexture(pixels.rgba, pixels.width, pixels.height, scene, false, false, Texture.BILINEAR_SAMPLINGMODE);
-      textures.push(texture); texture.name = source.object;
-      texture.gammaSpace = false; texture.hasAlpha = true; texture.anisotropicFilteringLevel = 1;
-      texture.wrapU = source.uClampMode === 0 ? Texture.WRAP_ADDRESSMODE : Texture.CLAMP_ADDRESSMODE;
-      texture.wrapV = source.vClampMode === 0 ? Texture.WRAP_ADDRESSMODE : Texture.CLAMP_ADDRESSMODE;
-      gpu.set(source.object, texture); alive();
+    return texturesUpload;
+  };
+  const candidateFor = (entry: FlameMaterialBindingRecord): ShaderMaterial => {
+    const sideOrientation = entry.expectedMaterial?.sideOrientation ?? null, cullBackFaces = entry.expectedMaterial?.cullBackFaces ?? true;
+    const key = `${entry.slot}:${sideOrientation}:${cullBackFaces}`;
+    let material = candidates.get(key);
+    if (!material) {
+      material = new ShaderMaterial(`Native flame slot ${entry.slot} · unverified`, scene, { vertexSource, fragmentSource: fragmentSources[entry.slot] }, {
+        attributes: ["position", "uv"], uniforms: ["worldViewProjection", "quantizedFade"], samplers: ["sourceTexture"], needAlphaBlending: true, needAlphaTesting: false,
+      }, false);
+      materials.push(material); candidates.set(key, material);
+      material.alphaMode = entry.slot === 0 ? Constants.ALPHA_SCREENMODE : Constants.ALPHA_ONEONE_ONEONE;
+      material.transparencyMode = Material.MATERIAL_ALPHABLEND;
+      material.disableDepthWrite = true; material.forceDepthWrite = false;
+      material.backFaceCulling = !shaders[entry.slot]!.twoSided;
+      material.sideOrientation = sideOrientation; material.cullBackFaces = cullBackFaces;
+      material.doNotSerialize = true;
+      material.setTexture("sourceTexture", gpu.get(entry.slot === 0 ? animation.frames[current.frameIndex]!.object : glow.object)!);
+      material.setColor3("quantizedFade", new Color3(current.fadeRgbaBytes[0] / 255, current.fadeRgbaBytes[1] / 255, current.fadeRgbaBytes[2] / 255));
     }
-    const candidates = new Map<string, ShaderMaterial>();
-    for (const entry of records) {
-      if (entry.state !== "pending") continue;
-      const sideOrientation = entry.expectedMaterial?.sideOrientation ?? null, cullBackFaces = entry.expectedMaterial?.cullBackFaces ?? true;
-      const key = `${entry.slot}:${sideOrientation}:${cullBackFaces}`;
-      let material = candidates.get(key);
-      if (!material) {
-        material = new ShaderMaterial(`Native flame slot ${entry.slot} · unverified`, scene, { vertexSource, fragmentSource: fragmentSources[entry.slot] }, {
-          attributes: ["position", "uv"], uniforms: ["worldViewProjection", "quantizedFade"], samplers: ["sourceTexture"], needAlphaBlending: true, needAlphaTesting: false,
-        }, false);
-        materials.push(material); candidates.set(key, material);
-        material.alphaMode = entry.slot === 0 ? Constants.ALPHA_SCREENMODE : Constants.ALPHA_ONEONE_ONEONE;
-        material.transparencyMode = Material.MATERIAL_ALPHABLEND;
-        material.disableDepthWrite = true; material.forceDepthWrite = false;
-        material.backFaceCulling = !shaders[entry.slot]!.twoSided;
-        material.sideOrientation = sideOrientation; material.cullBackFaces = cullBackFaces;
-        material.doNotSerialize = true;
-        material.setTexture("sourceTexture", gpu.get(entry.slot === 0 ? animation.frames[0]!.object : glow.object)!);
-        material.setColor3("quantizedFade", new Color3(current.fadeRgbaBytes[0] / 255, current.fadeRgbaBytes[1] / 255, current.fadeRgbaBytes[2] / 255));
-      }
-      entry.replacement = material;
-      await compile(material, entry.mesh); alive();
-    }
-    for (const entry of records) {
-      alive(); if (entry.state !== "pending") continue;
+    return material;
+  };
+  const commitEntries = (entries: readonly FlameMaterialBindingRecord[]) => {
+    for (const entry of entries) {
+      alive(); if (entry.removed || entry.state !== "pending") continue;
       if (entry.mesh.isDisposed()) { lose(entry, "mesh-disposed"); continue; }
       if (entry.mesh.material !== entry.expectedMaterial) { lose(entry, "expected-material-mismatch"); continue; }
       entry.state = "active";
@@ -232,6 +279,49 @@ export async function createNativeFlameMaterials(scene: Scene, plan: NativeFlame
       finally { writing = false; }
       if (entry.mesh.material !== entry.replacement) lose(entry, "material-assignment-changed");
     }
+  };
+  const prepareEntriesAsync = async (entries: readonly FlameMaterialBindingRecord[]) => {
+    if (entries.some(entry => !entry.removed && entry.state === "pending")) await ensureTexturesUploaded();
+    for (const entry of entries) {
+      if (entry.removed || entry.state !== "pending") continue;
+      const material = candidateFor(entry);
+      entry.replacement = material;
+      await compile(material, entry); alive();
+    }
+    commitEntries(entries);
+    alive();
+  };
+  const bindBatch = (incoming: readonly NativeFlameMaterialBinding[]): Promise<void> | null => {
+    alive();
+    validateBindings(incoming, new Set(records.map(entry => entry.mesh)));
+    const entries = incoming.map(registerBinding);
+    const pending = entries.filter(entry => entry.state === "pending");
+    if (pending.length === 0) return null;
+    if (texturesUploaded) {
+      let allReadySynchronously = true;
+      for (const entry of pending) {
+        const material = candidateFor(entry);
+        entry.replacement = material;
+        if (!material.isReady(entry.mesh)) { allReadySynchronously = false; break; }
+      }
+      if (allReadySynchronously) { commitEntries(entries); return null; }
+    }
+    return prepareEntriesAsync(entries);
+  };
+  const removeBindings = (meshes: readonly AbstractMesh[]) => {
+    if (disposed || meshes.length === 0) return;
+    const removedSet = new Set(meshes);
+    for (let index = records.length - 1; index >= 0; index -= 1) {
+      const entry = records[index]!;
+      if (!removedSet.has(entry.mesh)) continue;
+      detachRecord(entry);
+      records.splice(index, 1);
+    }
+  };
+
+  try {
+    const initialPending = bindBatch(bindings);
+    if (initialPending !== null) await initialPending;
     alive();
     const update = (time: NativeFlameReplayTime) => {
       if (disposed) return;
@@ -243,8 +333,8 @@ export async function createNativeFlameMaterials(scene: Scene, plan: NativeFlame
       }
       current = { ...time, frameIndex: selected.index, frameObject: animation.frames[selected.index]!.object, fadeRgbaBytes: evaluated.rgbaBytes };
     };
-    return { update, dispose, inspect: () => ({
-      status: "source-formulas-native-parity-unverified", disposed, graphSha256,
+    return { addBindings: bindBatch, removeBindings, update, dispose, inspect: () => ({
+      status: "source-formulas-native-parity-unverified", disposed, graphSha256, slotGraphSha256s,
       bindingCounts: { requested: records.length, active: records.filter(entry => entry.state === "active").length, skipped: records.filter(entry => entry.state === "skipped").length, released: records.filter(entry => entry.state === "released").length },
       textureCount: disposed ? 0 : textures.length, materialCount: disposed ? 0 : materials.length,
       current: { ...current, fadeRgbaBytes: [...current.fadeRgbaBytes] }, errors: errors.map(error => ({ ...error })), numericalModel: NUMERICAL_MODEL,

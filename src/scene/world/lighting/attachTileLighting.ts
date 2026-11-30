@@ -4,6 +4,7 @@ import { loadNativeMaterial, type NativeMaterialUniforms } from "../../../materi
 import { cameraSceneCullAndEye } from "../bspVisibility/babylonTileVisibilityTargets";
 import type { CameraEnvironment } from "../cameraEnvironment";
 import type { CameraFogTransitionInspection } from "../cameraFogTransition";
+import type { NativeTileChunkPlacement } from "../nativeTileChunkManifest";
 import type { NativeTileManifest } from "../nativeTileManifest";
 import { createPerRenderValue } from "../../perRenderValue";
 import { levelInfoTimeSeconds, sceneLevelClockFor } from "../sceneLevelClock";
@@ -63,6 +64,7 @@ export interface TileLightingChunkSurfaces {
   readonly chunkId: string;
   readonly bspChunk: TileLightingBspChunk | null;
   readonly staticMeshPlacements: readonly StaticMeshPlacementSurfaces[];
+  readonly staticMeshVisibilityPlacements: readonly NativeTileChunkPlacement[];
   readonly terrainMeshes: readonly AbstractMesh[];
 }
 
@@ -184,8 +186,9 @@ export async function attachTileLighting(scene: Scene, manifest: NativeTileManif
       await staticMeshBinding.addChunk(surfaces.chunkId, surfaces.staticMeshPlacements);
       terrainVertexLighting.addChunk(surfaces.chunkId, surfaces.terrainMeshes, hourlyEnvironment);
       await terrainLayerBinding.addChunk(surfaces.chunkId, surfaces.terrainMeshes);
-      staticMeshVisibility.addChunk(surfaces.chunkId, surfaces.staticMeshPlacements.map(({ placement }) => ({ sourceActor: placement.sourceActor,
-        exportIndex: placement.exportIndex })));
+      if (surfaces.staticMeshVisibilityPlacements.length > 0) {
+        staticMeshVisibility.addChunk(surfaces.chunkId, surfaces.staticMeshVisibilityPlacements.map(({ sourceActor, exportIndex }) => ({ sourceActor, exportIndex })));
+      }
     },
     removeChunk(chunkId) {
       terrainLayerBinding.removeChunk(chunkId);

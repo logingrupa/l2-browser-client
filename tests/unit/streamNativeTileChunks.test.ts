@@ -3,6 +3,7 @@ import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Scene } from "@babylonjs/core/scene";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
+import { nativeFlameModelId, nativeFlameSourceMesh } from "../../src/scene/world/nativeFlameGraphContract";
 import { streamNativeTileChunks } from "../../src/scene/world/streamNativeTileChunks";
 import { attachNativeTileSystems, type AttachedNativeTileSystems, type NativeTileChunkSystemContents } from "../../src/scene/world/attachNativeTileSystems";
 import { createTileModelTemplates, type LoadedTileResidencyChunk, type TileModelTemplates } from "../../src/scene/world/loadResidencyChunk";
@@ -21,7 +22,10 @@ import { sourcePositionToWorld, type WorldPosition } from "../../src/world/sourc
 vi.mock("../../src/scene/world/nativeTileResidencyTiles", () => ({ readResidencyTile: vi.fn() }));
 vi.mock("../../src/scene/world/nativeTileChunkResidency", () => ({ createNativeTileChunkResidency: vi.fn() }));
 vi.mock("../../src/scene/world/loadResidencyChunk", () => ({ createTileModelTemplates: vi.fn(), loadResidencyChunk: vi.fn(async () => ({})) }));
-vi.mock("../../src/scene/world/attachNativeTileSystems", () => ({ attachNativeTileSystems: vi.fn() }));
+vi.mock("../../src/scene/world/attachNativeTileSystems", async importOriginal => ({
+  ...await importOriginal<typeof import("../../src/scene/world/attachNativeTileSystems")>(),
+  attachNativeTileSystems: vi.fn(),
+}));
 vi.mock("../../src/scene/world/nativeTileSectionInspection", () => ({ inspectNativeTileSection: vi.fn(() => ({})) }));
 vi.mock("../../src/scene/world/nativeTileChunkContents", () => ({
   authoredAnchorPosition: vi.fn(() => new Vector3(0, 2, 0)),
@@ -132,6 +136,7 @@ describe("streamed native tile chunks", () => {
         movers: null, moverGap: null, mapEmitterPlacements: { gap: null, inspection: () => [] },
         addChunk: async (contents: NativeTileChunkSystemContents) => { recorded.added.push(contents.chunkId); recorded.bound.add(contents.chunkId); },
         removeChunk: (chunkId: string) => { recorded.removed.push(chunkId); recorded.bound.delete(chunkId); },
+        releaseDeferredFlameMaterials: vi.fn(async () => {}),
         boundChunkIds: () => [...recorded.bound].sort(),
         dispose: recorded.dispose,
       } as unknown as AttachedNativeTileSystems;
@@ -301,5 +306,34 @@ describe("streamed native tile chunks", () => {
     vi.mocked(readResidencyTile).mockResolvedValue(null);
     expect(await streamNativeTileChunks(scene, new AbortController().signal, selectedTileId, context)).toBeNull();
     expect(createNativeTileChunkResidency).not.toHaveBeenCalled();
+  });
+
+  it("unions flame declaredPlacementIds across admitted tiles and caches a named gap instead of throwing on a two-archive neighbour", async () => {
+    const flameModel = (archiveSha256: string, placementIds: readonly string[]) => ({
+      id: nativeFlameModelId, archive: `/l2/${archiveSha256}/asset.l2asset`, archiveSha256,
+      placements: placementIds.map(id => ({ id, modelId: nativeFlameModelId, sourceMesh: nativeFlameSourceMesh })),
+    });
+    const selectedWithFlames = residencyTile(selectedTileId, ["chunk-0-0", "chunk-3-0"], anchorLocation);
+    Object.assign(selectedWithFlames.chunks[0]!, { models: [flameModel("a".repeat(64), ["interlude:20_20.StaticMeshActor10"])] });
+    const neighbourWithFlames = residencyTile(readableNeighbourTileId, ["chunk-0-0"], anchorLocation);
+    Object.assign(neighbourWithFlames.chunks[0]!, { models: [flameModel("a".repeat(64), ["interlude:21_20.StaticMeshActor20"])] });
+    vi.mocked(readResidencyTile).mockImplementation(async tileId =>
+      tileId === selectedTileId ? selectedWithFlames : tileId === readableNeighbourTileId ? neighbourWithFlames : null);
+    const unionSection = await streamWithStartupChunks([residencyChunk(selectedTileId, "chunk-0-0"), residencyChunk(readableNeighbourTileId, "chunk-0-0")]);
+    expect(unionSection.tileFlames!.declaredPlacementIds()).toEqual([
+      "interlude:20_20.StaticMeshActor10", "interlude:21_20.StaticMeshActor20",
+    ]);
+    unionSection.dispose();
+
+    const badNeighbour = residencyTile(readableNeighbourTileId, ["chunk-0-0", "chunk-1-0"], anchorLocation);
+    Object.assign(badNeighbour.chunks[0]!, { models: [flameModel("a".repeat(64), ["interlude:21_20.StaticMeshActor21"])] });
+    Object.assign(badNeighbour.chunks[1]!, { models: [flameModel("b".repeat(64), ["interlude:21_20.StaticMeshActor22"])] });
+    vi.mocked(readResidencyTile).mockImplementation(async tileId =>
+      tileId === selectedTileId ? selectedWithFlames : tileId === readableNeighbourTileId ? badNeighbour : null);
+    const badSection = await streamWithStartupChunks([residencyChunk(selectedTileId, "chunk-0-0")]);
+    expect(badSection.tileFlames!.declaredPlacementIds()).toEqual(["interlude:20_20.StaticMeshActor10"]);
+    expect(badSection.tileFlames!.declaredPlacementIds()).toEqual(["interlude:20_20.StaticMeshActor10"]);
+    expect(badSection.tileFlames!.tileSource(readableNeighbourTileId)).toEqual({ kind: "gap", reason: expect.stringContaining("two archives") });
+    badSection.dispose();
   });
 });

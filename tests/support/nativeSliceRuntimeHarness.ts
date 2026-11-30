@@ -19,6 +19,7 @@ const runtimeBoundaryMocks = vi.hoisted(() => ({
   uis: [] as { adapter: NativeSliceAdapter; dispose: ReturnType<typeof vi.fn>; update: ReturnType<typeof vi.fn>; showStatus: ReturnType<typeof vi.fn> }[],
   registries: [] as { dispose: ReturnType<typeof vi.fn>; update: ReturnType<typeof vi.fn> }[],
   sheetGroups: new Map<string, { variables?: () => VariableInfo[] }>(),
+  sheetButtons: new Map<string, () => void>(),
 }));
 vi.mock("../../src/assets/native/loadNativeCatalog", () => ({ loadNativeActorCatalog: runtimeBoundaryMocks.load }));
 vi.mock("../../src/effects/nativeEffectComponents", async importOriginal => ({
@@ -53,7 +54,14 @@ vi.mock("../../src/ui/WorldInterface", () => ({ WorldInterface: class {
       append() {}, remove() {}, after() {}, setAttribute() {}, querySelector: () => null, querySelectorAll: () => [] });
     const group = (id: string, _title: string, options: { variables?: () => VariableInfo[] } = {}) => {
       runtimeBoundaryMocks.sheetGroups.set(id, options);
-      return { element: plainDomNode(), header: plainDomNode(), collapsed: false, button: plainDomNode, note: plainDomNode, idEntry: () => ({ element: plainDomNode(), setMessage() {} }),
+      const button = (buttonOptions: { label?: string } = {}) => {
+        const element = plainDomNode();
+        if (typeof buttonOptions.label === "string") {
+          runtimeBoundaryMocks.sheetButtons.set(buttonOptions.label, () => { element.dispatchEvent(new Event("click")); });
+        }
+        return element;
+      };
+      return { element: plainDomNode(), header: plainDomNode(), collapsed: false, button, note: plainDomNode, idEntry: () => ({ element: plainDomNode(), setMessage() {} }),
         readout: () => ({ element: plainDomNode(), output: plainDomNode(), refresh() {} }),
         choice: () => ({ element: plainDomNode(), value: "", set() {}, setOptions() {}, setDisabled() {} }),
         toggle: () => ({ element: plainDomNode(), control: plainDomNode(), checked: false, set() {}, setDisabled() {} }),
@@ -110,7 +118,7 @@ function createFlameOwner(inspection: FlameInspectionFixture, order: string[]) {
 
 function resetRuntimeBoundaryMocks() {
   const mocks = runtimeBoundaryMocks;
-  mocks.uis.length = 0; mocks.registries.length = 0; mocks.sheetGroups.clear();
+  mocks.uis.length = 0; mocks.registries.length = 0; mocks.sheetGroups.clear(); mocks.sheetButtons.clear();
   mocks.load.mockReset(); mocks.section.mockReset(); mocks.flames.mockReset(); mocks.camera.mockReset(); mocks.targeting.mockReset();
   mocks.assembly.mockReset().mockResolvedValue(undefined);
   mocks.effectBundle.mockReset().mockResolvedValue(null);

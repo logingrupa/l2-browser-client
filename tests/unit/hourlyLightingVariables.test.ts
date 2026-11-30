@@ -53,8 +53,9 @@ describe("hourly lighting developer variables", () => {
     const timeOfDay = provideDayNightTimeOfDay(scene);
     const attached = await attachTileLighting(scene, lightingTileManifest(), null, "view-tile", new AbortController().signal);
     const { instance } = readConverterExpectations().staticMesh;
+    const probePlacement = staticMeshPlacementSurfacesFixture(staticMeshVisibilityProbeActor, instance.actorExportIndex);
     await attached.addChunk({ chunkId: "chunk-0-0", bspChunk: null, terrainMeshes: [keyedTerrainMesh(scene)],
-      staticMeshPlacements: [staticMeshPlacementSurfacesFixture(staticMeshVisibilityProbeActor, instance.actorExportIndex)] });
+      staticMeshPlacements: [probePlacement], staticMeshVisibilityPlacements: [probePlacement.placement] });
     const variables = hourlyLightingVariables(() => attached.inspection());
     const byName = (name: string) => {
       const found = variables.find(entry => entry.name === name);
