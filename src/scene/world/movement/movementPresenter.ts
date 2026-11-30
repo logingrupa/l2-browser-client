@@ -6,7 +6,8 @@ import type { CollisionReadiness, CollisionWorld } from "./core/collisionWorld";
 import type { MovementNativeRules } from "./core/movementRules";
 import { singleLineCheck } from "./core/lineCheck";
 import { pawnExtent, ZERO_VELOCITY, type PawnBody, type PawnPhysicsContext, type PawnPhysicsMode } from "./core/pawnBody";
-import { advancePawnSimulation, type PawnSimulation, type PawnTraits } from "./core/pawnPhysics";
+import { advancePawnSimulation, type PawnSimulation, type PawnSkillCastTurn, type PawnTraits } from "./core/pawnPhysics";
+import { headingTowards } from "./pawnHeadingTowards";
 import { placeSpawnedPawn } from "./core/pawnSpawnPlacement";
 import type { PawnSpeeds } from "./core/pawnVelocity";
 import { advancePositionReports, INITIAL_POSITION_REPORT_STATE, type PositionReportState } from "./core/positionReports";
@@ -65,6 +66,8 @@ export interface MovementWalkTrace {
 export interface MovementPresenter {
   applyEvent(event: WorldEvent): void;
   advance(frameSeconds: number): void;
+  startSkillCastTurn(entityId: string, targetEntityId: string | null): void;
+  endSkillCastTurn(entityId: string): void;
   inspection(): MovementPresenterInspection;
   walkTrace(entityId: string): MovementWalkTrace | null;
 }
@@ -169,6 +172,7 @@ export function createMovementPresenter(options: MovementPresenterOptions): Move
   const { collisionWorld, rules, reportIntent, pawnTraits } = options;
   const context: PawnPhysicsContext = { world: collisionWorld, rules, surroundings: {} };
   const pawnsByEntityId = new Map<string, PresentedPawn>();
+  const skillCastTurnTargetByEntityId = new Map<string, string | null>();
   let nowSeconds = 0;
 
   const feetHeight = (collisionHeight: number) => rules.pawn.serverPositionIsFeet ? collisionHeight : 0;
@@ -206,7 +210,8 @@ export function createMovementPresenter(options: MovementPresenterOptions): Move
     if (event.collision === null) { pawnsByEntityId.delete(id); return; }
     const incomingPosition = float32Vector(worldPositionToSource(position));
     const simulation: PawnSimulation = {
-      body: standingBody(centreOf(incomingPosition, event.collision.height), event.collision), yaw: worldYawToSourceHeading(orientationRadians), goal: null, moveTimerSeconds: 0, speedUnresolved: false,
+      body: standingBody(centreOf(incomingPosition, event.collision.height), event.collision), yaw: worldYawToSourceHeading(orientationRadians), skillCastTurn: null,
+      goal: null, moveTimerSeconds: 0, speedUnresolved: false,
     };
     pawnsByEntityId.set(id, presentedPawn(simulation, incomingPosition));
   }
@@ -220,7 +225,8 @@ export function createMovementPresenter(options: MovementPresenterOptions): Move
     const goal = { destination: centreOf(event.destination, collisionHeight), offset: event.offset ?? 0, runs: event.moveType === rules.pawn.runMoveType, speeds };
     const existing = pawnsByEntityId.get(entityId);
     if (existing === undefined) {
-      pawnsByEntityId.set(entityId, presentedPawn({ body: standingBody(origin, event.collision), yaw: 0, goal, moveTimerSeconds: 0, speedUnresolved: false }, null));
+      pawnsByEntityId.set(entityId, presentedPawn({ body: standingBody(origin, event.collision), yaw: 0, skillCastTurn: null, goal, moveTimerSeconds: 0,
+        speedUnresolved: false }, null));
       return;
     }
     const simulation = existing.simulation;
@@ -289,13 +295,21 @@ export function createMovementPresenter(options: MovementPresenterOptions): Move
     return startsFalling ? { ...advanced, fallStartPosition: feetOf(previous.simulation) } : advanced;
   }
 
+  function skillCastTurnOf(entityId: string, simulation: PawnSimulation): PawnSkillCastTurn | null {
+    const targetEntityId = skillCastTurnTargetByEntityId.get(entityId);
+    if (targetEntityId === undefined) return null;
+    const target = targetEntityId === null ? undefined : pawnsByEntityId.get(targetEntityId);
+    return { desiredYaw: target === undefined ? null : headingTowards(simulation.body.location, target.simulation.body.location) };
+  }
+
   function advancePawn(entityId: string, presented: PresentedPawn, frameSeconds: number): PresentedPawn {
     const { location } = presented.simulation.body;
     const readiness = collisionWorld.collisionReadiness({ x: location.x, y: location.y });
     if (readiness !== "ready") return holdPawn(presented, heldReasonByCollisionReadiness[readiness]);
     const pawn = withSpawnPlaced(presented);
     const traits = pawnTraits(entityId);
-    const simulation = advancePawnSimulation(context, pawn.simulation, traits, frameSeconds);
+    const turning = { ...pawn.simulation, skillCastTurn: skillCastTurnOf(entityId, pawn.simulation) };
+    const simulation = advancePawnSimulation(context, turning, traits, frameSeconds);
     if (simulation.speedUnresolved) return holdPawn({ ...pawn, simulation }, "speed-unresolved");
     const advanced = withFallStart(pawn, { ...pawn, simulation, heldReason: null });
     if (!traits.isLocalPlayer) return { ...advanced, lastMoveResult: advancedMoveResult(pawn, advanced) };
@@ -314,7 +328,7 @@ export function createMovementPresenter(options: MovementPresenterOptions): Move
         case "stop": return applyStop(event.entityId, event.position, event.heading);
         case "correct": return applyCorrection(event.entityId, event.position, event.heading);
         case "teleport": return applyTeleport(event.entityId, event.position);
-        case "despawn": pawnsByEntityId.delete(event.entityId); return;
+        case "despawn": pawnsByEntityId.delete(event.entityId); skillCastTurnTargetByEntityId.delete(event.entityId); return;
         default: return;
       }
     },
@@ -322,6 +336,12 @@ export function createMovementPresenter(options: MovementPresenterOptions): Move
       if (!Number.isFinite(frameSeconds) || frameSeconds < 0) throw new MovementPresenterError(`frame seconds ${frameSeconds} must be finite and non-negative.`);
       nowSeconds += frameSeconds;
       for (const [entityId, pawn] of [...pawnsByEntityId]) pawnsByEntityId.set(entityId, advancePawn(entityId, pawn, frameSeconds));
+    },
+    startSkillCastTurn(entityId, targetEntityId) {
+      if (pawnsByEntityId.has(entityId)) skillCastTurnTargetByEntityId.set(entityId, targetEntityId);
+    },
+    endSkillCastTurn(entityId) {
+      skillCastTurnTargetByEntityId.delete(entityId);
     },
     inspection() {
       return {

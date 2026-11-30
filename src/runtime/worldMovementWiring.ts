@@ -1,4 +1,5 @@
 import type { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
+import type { SkillCastCasterTurn } from "../animation/skillCastCasterTurn";
 import type { GameWorldAdapter } from "../world/GameWorldAdapter";
 import type { SourceCollisionCylinder, WorldEvent } from "../world/worldTypes";
 import {
@@ -68,6 +69,7 @@ export interface WorldMovement {
   advance(frameSeconds: number): void;
   pose(entityId: string): MovementPose | null;
   sourceCylinder(entityId: string): MovementSourceCylinder | null;
+  skillCastTurn(entityId: string): SkillCastCasterTurn;
   destinationAlongRay(origin: WorldPosition, direction: WorldPosition): WorldPosition | null;
   constrainFollowCamera(): void;
   collisionSurfaceHeightsAt(x: number, z: number): number[];
@@ -158,6 +160,7 @@ export function wireWorldMovement(options: WorldMovementOptions): WorldMovement 
       if (pawn === null) return null;
       return { location: { x: pawn.location.x, y: pawn.location.y, z: pawn.location.z }, collisionRadiusUnits: pawn.collisionRadius };
     },
+    skillCastTurn: entityId => ({ start: targetEntityId => presenter.startSkillCastTurn(entityId, targetEntityId), end: () => presenter.endSkillCastTurn(entityId) }),
     destinationAlongRay(origin, direction) {
       if (status !== "resident" || options.loadedBounds === null) return null;
       const destination = traceClickDestination(collisionWorld, {

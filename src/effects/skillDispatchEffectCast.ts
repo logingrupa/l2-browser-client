@@ -75,6 +75,7 @@ const supersedingCastReceivePathGap = "skill-effect-superseding-cast-receive-pat
 const finalizeClearPending = 2;
 const finalizeCleanupSupersededGap = `skill-effect-finalize-cleanup-superseded-unapplied:${supersededFinalizeDestroyCleanup}`;
 const normalCastEndCleanupUnpublishedGap = "skill-effect-normal-cast-end-cleanup-unpublished";
+const effectActorEnrollmentCasterVfuncAssumedGap = "skill-effect-effect-actor-enrollment-caster-vfunc-assumed-nonnull:+0x2b0";
 const castersArePawns = true;
 const casterLocationUnavailableReason = "skill-effect-caster-location-unavailable";
 const shotTargetUnavailableReason = "skill-effect-shot-target-unavailable";
@@ -86,8 +87,8 @@ function placementGapNames(placement: SkillInitDispatchPlacement | SkillShotDisp
 }
 
 function effectActorEnrollmentGaps(placement: SkillInitDispatchPlacement | SkillShotDispatchPlacement): string[] {
-  return [placement.effectActorEnrollment === null ? `skill-effect-effect-actor-enrollment-unresolved:${placement.stage}`
-    : `skill-effect-effect-actor-enrollment-flag-mapping-unverified:${placement.stage}`];
+  if (placement.effectActorEnrollment === null) return [`skill-effect-effect-actor-enrollment-words-unpublished:${placement.stage}`];
+  return placement.effectActorEnrollment ? [effectActorEnrollmentCasterVfuncAssumedGap] : [];
 }
 
 function initActorGaps(placement: SkillInitDispatchPlacement): string[] {

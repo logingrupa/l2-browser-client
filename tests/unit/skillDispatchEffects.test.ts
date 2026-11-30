@@ -44,12 +44,19 @@ vi.mock("../../src/effects/loadEffectComponent", () => ({
 const releases: (() => void)[] = [];
 afterEach(() => { releases.splice(0).reverse().forEach(release => release()); bundles.manifest = null; bundles.failingActor = null; });
 
-type DispatchObservations = Record<"init" | "shot", { placement: Record<string, unknown>; spawnArgs?: unknown[] }>;
+type DispatchObservations = Record<"init" | "shot", { placement: Record<string, unknown> }>;
 
-function withDispatchObservations(edit: (observations: DispatchObservations) => void): EffectManifest {
-  const manifest = structuredClone(servedManifest);
+function withObservationsOf(base: EffectManifest, edit: (observations: DispatchObservations) => void): EffectManifest {
+  const manifest = structuredClone(base);
   edit((manifest.sourceDispatch as { reviewedObservations: DispatchObservations }).reviewedObservations);
   return manifest;
+}
+
+const pc5InitCallWords = { word13: 0, word14: 1 };
+const enrolledManifest = withObservationsOf(servedManifest, observations => { observations.init.placement.effectActorEnrollmentWords = pc5InitCallWords; });
+
+function withDispatchObservations(edit: (observations: DispatchObservations) => void): EffectManifest {
+  return withObservationsOf(enrolledManifest, edit);
 }
 
 function withInitPlacement(edit: (placement: Record<string, unknown>) => void): EffectManifest {
@@ -62,7 +69,7 @@ const catalogIndex: NativeCatalogIndex = {
   keys: () => ["skill:3:1"],
 };
 
-function presentedPowerStrike(manifest: EffectManifest = servedManifest) {
+function presentedPowerStrike(manifest: EffectManifest = enrolledManifest) {
   bundles.manifest = structuredClone(manifest);
   const engine = new NullEngine(), scene = new Scene(engine);
   releases.push(() => { scene.dispose(); engine.dispose(); });
@@ -155,24 +162,28 @@ describe("skill cast dispatch effects", () => {
     expect(forward.z).toBeCloseTo(1, 6);
   });
 
-  it("enrolls each spawned actor in the caster EffectActor references by the final spawn flag the manifest publishes for its stage", async () => {
-    const served = presentedPowerStrike();
-    await served.presentation.present(powerStrikeCast);
-    served.stage(initTransition);
-    served.stage(shotTransition);
+  it("enrolls the init actor in the caster EffectActor references by the pc5 words 13 and 14, names the assumed vfunc+0x2b0 term and the stages whose words are unpublished", async () => {
+    const enrolled = presentedPowerStrike();
+    await enrolled.presentation.present(powerStrikeCast);
+    enrolled.stage(initTransition);
+    enrolled.stage(shotTransition);
     await flushLoads();
-    expect(served.lastCast().effectActorReferences).toEqual([initActorObject]);
-    expect(served.lastCast().actors.flatMap(actor => actor.gaps).filter(gap => gap.startsWith("skill-effect-effect-actor-enrollment"))).toEqual([
-      "skill-effect-effect-actor-enrollment-flag-mapping-unverified:init", "skill-effect-effect-actor-enrollment-flag-mapping-unverified:shot"]);
-    const enrollingShot = presentedPowerStrike(withDispatchObservations(observations => { observations.shot.spawnArgs!.splice(-1, 1, 1); }));
-    await enrollingShot.presentation.present(powerStrikeCast);
-    enrollingShot.stage(shotTransition);
-    expect(enrollingShot.lastCast().effectActorReferences).toEqual([shotActorObject]);
-    const unpublished = presentedPowerStrike(withDispatchObservations(observations => { delete observations.init.spawnArgs; }));
+    expect(enrolled.lastCast().effectActorReferences).toEqual([initActorObject]);
+    const enrollmentGapsOf = (actorObject: string) => enrolled.actorOf(actorObject).gaps.filter(gap => gap.startsWith("skill-effect-effect-actor-enrollment"));
+    expect(enrollmentGapsOf(initActorObject)).toEqual(["skill-effect-effect-actor-enrollment-caster-vfunc-assumed-nonnull:+0x2b0"]);
+    expect(enrollmentGapsOf(shotActorObject)).toEqual(["skill-effect-effect-actor-enrollment-words-unpublished:shot"]);
+    const nonZeroWord13 = presentedPowerStrike(withDispatchObservations(observations => {
+      observations.init.placement.effectActorEnrollmentWords = { ...pc5InitCallWords, word13: 1 };
+    }));
+    await nonZeroWord13.presentation.present(powerStrikeCast);
+    nonZeroWord13.stage(initTransition);
+    expect(nonZeroWord13.lastCast().effectActorReferences).toEqual([]);
+    expect(nonZeroWord13.actorOf(initActorObject).gaps.filter(gap => gap.startsWith("skill-effect-effect-actor-enrollment"))).toEqual([]);
+    const unpublished = presentedPowerStrike(servedManifest);
     await unpublished.presentation.present(powerStrikeCast);
     unpublished.stage(initTransition);
     expect(unpublished.lastCast().effectActorReferences).toEqual([]);
-    expect(unpublished.actorOf(initActorObject).gaps).toContain("skill-effect-effect-actor-enrollment-unresolved:init");
+    expect(unpublished.actorOf(initActorObject).gaps).toContain("skill-effect-effect-actor-enrollment-words-unpublished:init");
   });
 
   it("keeps the init reference at Finalize while cleanupOnFinalize is the superseded destroy value and only drops it once the drop value is published", async () => {
@@ -218,7 +229,7 @@ describe("skill cast dispatch effects", () => {
   });
 
   it("releases the references of a superseded cast by Clear without destroying its emitters, which then end by their own LifeSpan", async () => {
-    const twoInitActors = structuredClone(servedManifest);
+    const twoInitActors = structuredClone(enrolledManifest);
     twoInitActors.actors.find(actor => actor.object === shotActorObject)!.dispatchStages = ["init"];
     const { scene, presentation, stage, advanceFrames, lastCast } = presentedPowerStrike(twoInitActors);
     await presentation.present(powerStrikeCast);

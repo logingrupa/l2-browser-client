@@ -40,6 +40,7 @@ INIT_VERIFIED_VALUES = {
                        'pc2/Q2/adjust-gate'),
     'cleanupOnFinalize': ('drop-reference-init-ends-by-own-lifespan', INIT_LIFESPAN_END_CLAIM_KEYS),
     'normalCastEndCleanup': ('clear-references-without-destroy-emitters-end-by-lifespan-or-auto-destroy', 'pc2/Q3/normal-end'),
+    'effectActorEnrollmentWords': ({'word13': 0, 'word14': 1}, 'pc5/Q5/init-call-literals'),
     **BOTH_STAGES_VERIFIED_VALUES,
 }
 SHOT_VERIFIED_VALUES = {

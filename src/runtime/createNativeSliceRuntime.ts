@@ -43,6 +43,7 @@ import { actorClipListingEvents, wireSpawnedActorSounds } from "./spawnedActorSo
 import { fetchServedNativeTable } from "../assets/native/fetchServedNativeTable";
 import { createServedSkillCastTables } from "../assets/native/servedSkillCastTables";
 import { servedSkillSoundRows, wireSkillCast } from "./skillCastWiring";
+import { localPlayerLastSliceOverrideFlagClear } from "../assets/native/skillAnimationSelection";
 import { selectedNativeTileIdentity } from "../scene/world/selectedNativeTile";
 import { buildNativeCatalogIndexOrUnavailable } from "./buildNativeCatalogIndexOrUnavailable";
 import { nativeWorldLocationTitles } from "./nativeWorldLocationTitles";
@@ -271,7 +272,8 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
     const skillCasts = wireSkillCast({ adapter, casterId: localPlayerId, casterPackage: fighter, tables: skillCastTables, clips: clipPreview,
       casterEquipment: () => registry.entity(localPlayerId)?.equipment, presentation: skillCast, presentationFailure: effects.skillCastFailure,
       sound: { ...servedSkillSoundRows(catalogIndex, signal), mixer: audio, casterLocation: localPawn.location, casterMeshClass: handAnchor.sourceClass,
-        listener: localPawnListener, nowSeconds: () => performance.now() / 1000 } });
+        listener: localPawnListener, nowSeconds: () => performance.now() / 1000 },
+      casterTurn: movement.skillCastTurn(localPlayerId), casterLastSliceOverride: localPlayerLastSliceOverrideFlagClear });
     boundaryReleases.push(() => skillCasts.release());
     const materialOverrides = createNativeMaterialOverrides(scene, settings.materialOverrideEnabled ? {
       entityId: settings.materialEntityId ?? "local-player",

@@ -54,6 +54,13 @@ class PowerStrikePlacementTests(unittest.TestCase):
         self.assertEqual(init['claimKeys']['cleanupOnFinalize'],
                          ['pc4/Q1/init-ended-by-lifespan-not-finalize', 'pc4/Q1/finalize-loops-walk-0x370'])
 
+    def test_the_init_placement_records_the_pc5_enrollment_words_of_the_power_strike_init_call(self):
+        init = POWER_STRIKE_DISPATCH['reviewedObservations']['init']['placement']
+        self.assertEqual(init['effectActorEnrollmentWords'], {'word13': 0, 'word14': 1})
+        self.assertEqual(init['claimKeys']['effectActorEnrollmentWords'], 'pc5/Q5/init-call-literals')
+        self.assertEqual(POWER_STRIKE_DISPATCH['reviewedObservations']['init']['caseVA'], '0x104f5e83')
+        self.assertNotIn('effectActorEnrollmentWords', POWER_STRIKE_DISPATCH['reviewedObservations']['shot']['placement'])
+
     def test_the_shot_placement_aims_from_the_caster_on_both_branches(self):
         shot = POWER_STRIKE_DISPATCH['reviewedObservations']['shot']['placement']
         self.assertEqual((shot['requiresPendingNotify'], shot['branches'], shot['locationRule'], shot['rotationRule']),
@@ -142,6 +149,22 @@ class RefusedPlacementTests(unittest.TestCase):
                 renamed_gap = power_strike_placement('init')
                 renamed_gap['gaps'][field] = 'unverified'
                 self.assert_stage_refused('init', renamed_gap, 'gaps must name exactly the null gap fields')
+
+    def test_enrollment_words_that_contradict_the_pc5_init_call_literals_are_refused(self):
+        for value in ({'word13': 1, 'word14': 1}, {'word13': 0, 'word14': 0}, {'word13': 0, 'word14': True}, {'word14': 1}, None):
+            with self.subTest(value=value):
+                placement = power_strike_placement('init')
+                placement['effectActorEnrollmentWords'] = value
+                self.assert_stage_refused('init', placement, "field effectActorEnrollmentWords contradicts its verified claim 'pc5/Q5/init-call-literals'")
+        miscited = power_strike_placement('init')
+        miscited['claimKeys']['effectActorEnrollmentWords'] = 'pc4/Q2/final-spawn-flag'
+        self.assert_stage_refused('init', miscited, "field effectActorEnrollmentWords cites 'pc4/Q2/final-spawn-flag', not its verified claim")
+        absent = power_strike_placement('init')
+        del absent['effectActorEnrollmentWords']
+        self.assert_stage_refused('init', absent, "missing fields \\['effectActorEnrollmentWords'\\]")
+        on_shot = power_strike_placement('shot')
+        on_shot['effectActorEnrollmentWords'] = {'word13': 0, 'word14': 0}
+        self.assert_stage_refused('shot', on_shot, "unknown fields \\['effectActorEnrollmentWords'\\]")
 
     def test_an_init_cleanup_that_destroys_the_init_emitter_at_finalize_is_refused(self):
         lifespan_end_claims = ['pc4/Q1/init-ended-by-lifespan-not-finalize', 'pc4/Q1/finalize-loops-walk-0x370']

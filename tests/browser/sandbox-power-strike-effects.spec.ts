@@ -1,6 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
+import { headingTowards } from "../../src/scene/world/movement/pawnHeadingTowards";
+import { worldYawToSourceHeading } from "../../src/world/sourceFrame";
 import { desktopViewport, landscapePhone } from "./browserViewports";
 import { castPowerStrikeAtGreaterMusveren, initActorObject, openNativeWorldWithServedWeapon, shotActorObject } from "./support/powerStrikeDispatchCast";
 import { greaterMusverenId, sandboxCastNoteTimeout, sandboxWorldReadyTimeout, withContext } from "./support/sandboxCastPicker";
@@ -9,6 +11,7 @@ const evidenceDirectory = resolve("artifacts/skill-evidence");
 const verifiedShotTimeSeconds = 1.08;
 const rotationUnitsPerTurn = 65536;
 const sourceUnitTolerance = 0.5;
+const clampedHeadingToleranceUnits = 1;
 
 type Point = readonly [number, number, number];
 
@@ -16,6 +19,11 @@ interface ShotMoment {
   readonly casterLocation: Point;
   readonly targetLocation: Point;
   readonly targetCollisionRadius: number;
+  readonly casterOrientationRadians: number;
+}
+
+async function casterOrientationRadians(page: Page): Promise<number> {
+  return page.evaluate(() => window.__nativeSlice!.snapshot().entities.find(entity => entity.id === "local-player")!.orientationRadians);
 }
 
 async function shotMomentOfLatestCast(page: Page, shotActor: string, targetId: string): Promise<ShotMoment> {
@@ -25,9 +33,13 @@ async function shotMomentOfLatestCast(page: Page, shotActor: string, targetId: s
       const shot = effects && "lastCast" in effects ? effects.lastCast?.actors.find(actor => actor.actorObject === shotActor) : undefined;
       const pawns = snapshot.movement?.presenter.pawns ?? [];
       const caster = pawns.find(pawn => pawn.entityId === "local-player"), target = pawns.find(pawn => pawn.entityId === targetId);
-      if (shot === undefined || shot.status === "loading" || caster === undefined || target === undefined) { requestAnimationFrame(readEachFrame); return; }
+      const casterEntity = snapshot.entities.find(entity => entity.id === "local-player");
+      if (shot === undefined || shot.status === "loading" || caster === undefined || target === undefined || casterEntity === undefined) {
+        requestAnimationFrame(readEachFrame);
+        return;
+      }
       resolve({ casterLocation: [caster.location.x, caster.location.y, caster.location.z], targetLocation: [target.location.x, target.location.y, target.location.z],
-        targetCollisionRadius: target.collisionRadius });
+        targetCollisionRadius: target.collisionRadius, casterOrientationRadians: casterEntity.orientationRadians });
     };
     readEachFrame();
   }), { shotActor, targetId });
@@ -55,6 +67,13 @@ function wrappedRotationDifference(left: number, right: number): number {
   return Math.min(difference, rotationUnitsPerTurn - difference);
 }
 
+function expectCasterFacingTarget(orientationBeforeCastRadians: number, moment: ShotMoment) {
+  const [casterX, casterY, casterZ] = moment.casterLocation, [targetX, targetY, targetZ] = moment.targetLocation;
+  const headingToTarget = headingTowards({ x: casterX, y: casterY, z: casterZ }, { x: targetX, y: targetY, z: targetZ });
+  expect(wrappedRotationDifference(worldYawToSourceHeading(orientationBeforeCastRadians), headingToTarget)).toBeGreaterThan(clampedHeadingToleranceUnits);
+  expect(wrappedRotationDifference(worldYawToSourceHeading(moment.casterOrientationRadians), headingToTarget)).toBeLessThanOrEqual(clampedHeadingToleranceUnits);
+}
+
 function expectShotAtTargetMinusHalfRadius(spawnLocation: Point, rotation: { pitch: number; yaw: number }, moment: ShotMoment) {
   const toTarget = moment.targetLocation.map((component, axis) => component - moment.casterLocation[axis]!);
   const expectedYaw = Math.atan2(toTarget[1]!, toTarget[0]!) * rotationUnitsPerTurn / (2 * Math.PI);
@@ -74,12 +93,15 @@ test.describe("Power Strike dispatch effects in the sandbox from the shared nati
     ["1440 x 900", { viewport: desktopViewport }, "1440x900"],
     ["932 x 430 on a landscape touch phone", landscapePhone, "932x430"],
   ] as const) {
-    test(`spawns s_u002_a on the caster Weapon_R_Bone at stage 1 and p_u004_a at the stage 2 shot Location, both drawing particles, at ${label}`, async ({ browser }) => {
+    test(`turns the caster to face the Greater Musveren, spawns s_u002_a on its Weapon_R_Bone at stage 1 and p_u004_a at the stage 2 shot Location, both drawing particles, at ${label}`, async ({ browser }) => {
       test.setTimeout(sandboxWorldReadyTimeout + sandboxCastNoteTimeout * 3);
       await withContext(browser, contextOptions, async page => {
         const pageErrors = await openNativeWorldWithServedWeapon(page);
+        const orientationBeforeCastRadians = await casterOrientationRadians(page);
         await castPowerStrikeAtGreaterMusveren(page);
         const moment = await shotMomentOfLatestCast(page, shotActorObject, greaterMusverenId);
+        await page.screenshot({ path: resolve(evidenceDirectory, `sandbox-cast-3-1-facing-${viewportName}.png`) });
+        expectCasterFacingTarget(orientationBeforeCastRadians, moment);
         const lastCast = await drawnDispatchEffectsOfLatestCast(page);
         await page.screenshot({ path: resolve(evidenceDirectory, `sandbox-cast-3-1-effects-${viewportName}.png`) });
         expect(lastCast.skill).toBe("3:1");

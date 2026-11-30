@@ -3,7 +3,7 @@ import type { Vector3 } from "../../src/shared/math/vector3";
 import { singleLineCheck } from "../../src/scene/world/movement/core/lineCheck";
 import type { PawnBody } from "../../src/scene/world/movement/core/pawnBody";
 import { advancePawnSimulation, type PawnSimulation, type PawnTraits } from "../../src/scene/world/movement/core/pawnPhysics";
-import { headingOfDirection, turnYawTowards, yawStepForTick } from "../../src/scene/world/movement/core/pawnRotation";
+import { headingOfDirection, normalYawRate, turnYawTowards, yawStepForTick } from "../../src/scene/world/movement/core/pawnRotation";
 import { calculatePawnVelocity, currentPawnSpeed, hasPawnArrived, type PawnSpeeds } from "../../src/scene/world/movement/core/pawnVelocity";
 import { walkPawn } from "../../src/scene/world/movement/core/pawnWalking";
 import type { GoldenTrace } from "../support/goldenTrace";
@@ -22,7 +22,7 @@ const remotePawn: PawnTraits = { isLocalPlayer: false, walkAnimationFramesInMove
 const localPlayer: PawnTraits = { isLocalPlayer: true, walkAnimationFramesInMove: 12, flies: false };
 
 function simulationTowards(body: PawnBody, destination: Vector3, runs: boolean): PawnSimulation {
-  return { body, yaw: 0, goal: { destination, offset: 0, runs, speeds: groundSpeeds }, moveTimerSeconds: 0, speedUnresolved: false };
+  return { body, yaw: 0, skillCastTurn: null, goal: { destination, offset: 0, runs, speeds: groundSpeeds }, moveTimerSeconds: 0, speedUnresolved: false };
 }
 
 function advanceFrames(simulation: PawnSimulation, traits: PawnTraits, frameCount: number, world = boxVolumeWorld([floorSlab(0)])): PawnSimulation[] {
@@ -90,8 +90,8 @@ describe("fixed-rate yaw", () => {
   });
 
   it("turns the shorter way by at most the rounded local rate or the truncated rate of other pawns", () => {
-    expect(yawStepForTick(frameSeconds, true, pawnRules)).toBe(1500);
-    expect(yawStepForTick(0.015, false, pawnRules)).toBe(Math.trunc(65000 * 0.015));
+    expect(yawStepForTick(frameSeconds, true, normalYawRate(true, pawnRules))).toBe(1500);
+    expect(yawStepForTick(0.015, false, normalYawRate(false, pawnRules))).toBe(Math.trunc(65000 * 0.015));
     expect(turnYawTowards(1000, 64536, 500)).toBe(500);
     expect(turnYawTowards(65000, 200, 1500)).toBe(200);
     expect(turnYawTowards(0, 32768, 1500)).toBe(64036);

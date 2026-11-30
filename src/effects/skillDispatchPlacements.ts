@@ -116,22 +116,15 @@ function attachFixtureOf(value: unknown): SkillDispatchAttachFixture {
     noneFallbackBoneName: text(value, "noneFallbackBoneName") };
 }
 
-interface SkillDispatchObservation {
-  readonly placement: Record<string, unknown>;
-  readonly effectActorEnrollment: boolean | null;
+function effectActorEnrollmentOf(block: Record<string, unknown>): boolean | null {
+  const words = block.effectActorEnrollmentWords;
+  if (words === undefined) return null;
+  requirePlacement(effectObject(words), "effectActorEnrollmentWords");
+  const word13 = nonNegativeInteger(words, "word13"), word14 = nonNegativeInteger(words, "word14");
+  return word13 === 0 && word14 !== 0;
 }
 
-const enrollingSpawnFlag = 1, notEnrollingSpawnFlag = 0;
-
-function effectActorEnrollmentOf(spawnArgs: unknown): SkillDispatchObservation["effectActorEnrollment"] {
-  if (spawnArgs === undefined) return null;
-  requirePlacement(Array.isArray(spawnArgs) && spawnArgs.length > 0, "spawnArgs");
-  const finalSpawnFlag: unknown = spawnArgs[spawnArgs.length - 1];
-  if (finalSpawnFlag === enrollingSpawnFlag) return true;
-  return finalSpawnFlag === notEnrollingSpawnFlag ? false : null;
-}
-
-function initPlacementOf(block: Record<string, unknown>, effectActorEnrollment: boolean | null): SkillInitDispatchPlacement | string {
+function initPlacementOf(block: Record<string, unknown>): SkillInitDispatchPlacement | string {
   const cleanupOnFinalize = text(block, "cleanupOnFinalize");
   if (cleanupOnFinalize !== finalizeDropsReferenceCleanup && cleanupOnFinalize !== supersededFinalizeDestroyCleanup) return "cleanupOnFinalize";
   const normalCastEndCleanup = block.normalCastEndCleanup === null ? null : text(block, "normalCastEndCleanup");
@@ -141,18 +134,18 @@ function initPlacementOf(block: Record<string, unknown>, effectActorEnrollment: 
     lifeSpanDestroyThresholdSeconds: finiteNumber(block, "lifeSpanDestroyThreshold"),
     particleLifetimeOffsetSeconds: finiteNumber(block, "particleLifetimeOffsetSeconds"), adjustLifeGate: adjustLifeGateOf(block.adjustLifeGate),
     cleanupOnFinalize, normalCastEndCleanup, sizeScaleArg4: block.sizeScaleArg4 === null ? null : finiteNumber(block, "sizeScaleArg4"),
-    effectActorEnrollment, gaps: placementGaps(block) };
+    effectActorEnrollment: effectActorEnrollmentOf(block), gaps: placementGaps(block) };
 }
 
-function shotPlacementOf(block: Record<string, unknown>, effectActorEnrollment: boolean | null): SkillShotDispatchPlacement | string {
+function shotPlacementOf(block: Record<string, unknown>): SkillShotDispatchPlacement | string {
   const branches = block.branches;
   requirePlacement(Array.isArray(branches) && branches.every(branch => typeof branch === "string"), "branches");
   if (!branches.includes(primaryTargetBranch)) return "branches";
   return { stage: "shot", requiresPendingNotify: nonNegativeInteger(block, "requiresPendingNotify"), branches: branches as string[],
-    effectActorEnrollment, gaps: placementGaps(block) };
+    effectActorEnrollment: effectActorEnrollmentOf(block), gaps: placementGaps(block) };
 }
 
-function dispatchObservationOf(manifest: EffectManifest, stage: SkillDispatchStage): SkillDispatchObservation | null {
+function dispatchPlacementBlockOf(manifest: EffectManifest, stage: SkillDispatchStage): Record<string, unknown> | null {
   const sourceDispatch = manifest.sourceDispatch;
   if (sourceDispatch === undefined) return null;
   requirePlacement(effectObject(sourceDispatch), "sourceDispatch");
@@ -165,16 +158,15 @@ function dispatchObservationOf(manifest: EffectManifest, stage: SkillDispatchSta
   const placement = observation.placement;
   if (placement === undefined || placement === null) return null;
   requirePlacement(effectObject(placement), `sourceDispatch.reviewedObservations.${stage}.placement`);
-  return { placement, effectActorEnrollment: effectActorEnrollmentOf(observation.spawnArgs) };
+  return placement;
 }
 
 function dispatchPlacementOf(manifest: EffectManifest, stage: SkillDispatchStage): SkillDispatchPlacement | string {
-  const observation = dispatchObservationOf(manifest, stage);
-  if (observation === null) return `skill-effect-dispatch-placement-unpublished:${stage}`;
-  const { placement: block, effectActorEnrollment } = observation;
+  const block = dispatchPlacementBlockOf(manifest, stage);
+  if (block === null) return `skill-effect-dispatch-placement-unpublished:${stage}`;
   const unsupported = Object.entries(implementedRulesOfStage[stage]).find(([field, value]) => JSON.stringify(block[field]) !== JSON.stringify(value));
   if (unsupported !== undefined) return `skill-effect-dispatch-rule-unsupported:${stage}.${unsupported[0]}`;
-  const placement = stage === "init" ? initPlacementOf(block, effectActorEnrollment) : shotPlacementOf(block, effectActorEnrollment);
+  const placement = stage === "init" ? initPlacementOf(block) : shotPlacementOf(block);
   return typeof placement === "string" ? `skill-effect-dispatch-rule-unsupported:${stage}.${placement}` : placement;
 }
 

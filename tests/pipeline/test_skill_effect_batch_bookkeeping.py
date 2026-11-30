@@ -355,10 +355,17 @@ class SkillSourceDispatchUnitTests(unittest.TestCase):
         outcomes, summary = convert_skill_batch_slice(self.run, 10, lambda: None)
         self.assertEqual((outcomes, summary['convertedSourceDispatches'], summary['alreadySealedSourceDispatches']), ([], 0, 1))
 
-    def test_a_refused_placement_stops_the_unit_before_it_converts(self):
+    def test_a_named_gap_placement_value_stops_the_unit_before_it_converts(self):
         rewrite_recipe(self.recipe_path, lambda recipe: recipe['sourceDispatch']['reviewedObservations']['init']['placement'].update(
             fadeOutStartRule='shot-time-plus-0.7'))
         with self.assertRaisesRegex(ValueError, 'fadeOutStartRule must stay null'):
+            convert_skill(self.run, 3, 1)
+        self.assertEqual(self.run.migrated_recipes, [])
+
+    def test_a_contradicted_placement_claim_stops_the_unit_before_it_converts(self):
+        rewrite_recipe(self.recipe_path, lambda recipe: recipe['sourceDispatch']['reviewedObservations']['init']['placement'].update(
+            rotEmitter=True))
+        with self.assertRaisesRegex(ValueError, 'rotEmitter contradicts its verified claim'):
             convert_skill(self.run, 3, 1)
         self.assertEqual(self.run.migrated_recipes, [])
 
