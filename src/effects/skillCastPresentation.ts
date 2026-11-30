@@ -9,7 +9,8 @@ import { createEffectResourceCache, loadCastSkillEffectBundle, simulatedEffectEm
 import { loadEmitterActorPlayback, type EmitterActorPlayback } from "./particles/render/emitterActorPlayback";
 import { unspawnedSkillEffectActorLocation, type SkillDispatchEffectActor, type SkillEffectActorLocation } from "./skillDispatchEffectActor";
 import {
-  startSkillDispatchEffectCast, type SkillDispatchEffectCast, type SkillDispatchEffectCastInspection, type SkillDispatchEffectSources,
+  startSkillDispatchEffectCast, type SkillDispatchEffectCast, type SkillDispatchEffectCastInspection, type SkillDispatchEffectCastRelease,
+  type SkillDispatchEffectSources,
 } from "./skillDispatchEffectCast";
 import { skillDispatchActorPlacements, skillDispatchPlacementInspection, type SkillDispatchActorPlacement } from "./skillDispatchPlacements";
 import { recordedSkillEffectPlacements, type SkillEffectPlacement } from "./skillEffectPlacements";
@@ -95,11 +96,11 @@ export function createSkillCastPresentation(context: SkillCastPresentationContex
   const effectResources = createEffectResourceCache();
   let disposed = false, dispatchCasts = 0, latestDispatch: SkillDispatchEffectCast | null = null;
 
-  const releaseCaster = (casterId: string) => {
+  const releaseCaster = (casterId: string, release: SkillDispatchEffectCastRelease) => {
     const presentation = presentationsByCaster.get(casterId);
     if (!presentation) return;
     presentationsByCaster.delete(casterId);
-    presentation.dispatch.cancel();
+    presentation.dispatch.release(release);
     presentation.controller.abort();
     for (const playback of presentation.playbacks.splice(0)) playback.dispose();
   };
@@ -108,7 +109,7 @@ export function createSkillCastPresentation(context: SkillCastPresentationContex
     if (disposed) return;
     disposed = true;
     signal.removeEventListener("abort", dispose);
-    for (const casterId of [...presentationsByCaster.keys()]) releaseCaster(casterId);
+    for (const casterId of [...presentationsByCaster.keys()]) releaseCaster(casterId, "released");
     for (const actor of [...liveActors].reverse()) actor.destroy("presentation-released");
     liveActors.clear();
   };
@@ -170,7 +171,7 @@ export function createSkillCastPresentation(context: SkillCastPresentationContex
       }
       const record = lookupCastSkill(castSkillIndex, event.skillId, event.level);
       if (!record) throw new Error(`Skill cast presentation: ${key} is converted in the catalog index but has no effect component record.`);
-      releaseCaster(event.casterId);
+      releaseCaster(event.casterId, "superseded");
       const dispatch = startSkillDispatchEffectCast({ cast: ++dispatchCasts, casterId: event.casterId, targetId: event.targetId ?? null,
         skill: `${event.skillId}:${event.level}` }, dispatchSources);
       latestDispatch = dispatch;
@@ -188,7 +189,7 @@ export function createSkillCastPresentation(context: SkillCastPresentationContex
         await startPlacements(bundle, event, presentation, locatePlacements, dispatchPlacements, notDrawn);
       } catch (failure) {
         if (!presentation.controller.signal.aborted) {
-          if (presentationsByCaster.get(event.casterId) === presentation) releaseCaster(event.casterId);
+          if (presentationsByCaster.get(event.casterId) === presentation) releaseCaster(event.casterId, "released");
           throw failure;
         }
         return { ...answered, reason: skillCastSupersededReason, emitterActors: 0, placements, notDrawn, featureGaps: [], namedGaps: lookup.namedGaps };
@@ -208,7 +209,8 @@ export function createSkillCastPresentation(context: SkillCastPresentationContex
       const { dispatch } = presentation;
       return () => dispatch.initEffectActorLocation();
     },
-    effectsInspection: () => ({ casts: dispatchCasts, liveActors: liveActors.size, lastCast: latestDispatch?.inspection() ?? null }),
+    effectsInspection: () => ({ casts: dispatchCasts, liveActors: [...liveActors].filter(actor => actor.alive).length,
+      lastCast: latestDispatch?.inspection() ?? null }),
     advance(elapsedSeconds) {
       if (disposed) return;
       for (const presentation of presentationsByCaster.values()) {

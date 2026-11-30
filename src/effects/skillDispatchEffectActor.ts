@@ -13,7 +13,7 @@ export type SkillEffectActorLocation =
 export const unspawnedSkillEffectActorLocation: SkillEffectActorLocation = { status: "unspawned" };
 const goneSkillEffectActorLocation: SkillEffectActorLocation = { status: "gone" };
 
-type SkillEffectActorEnd = "life-span" | "auto-destroy" | "cancel" | "presentation-released" | "playback-failed";
+type SkillEffectActorEnd = "life-span" | "auto-destroy" | "presentation-released" | "playback-failed";
 
 interface SkillEffectAttachment {
   readonly boneName: string;
@@ -42,10 +42,16 @@ interface SkillAdjustLifeRequest {
   readonly lifeSeconds: number;
 }
 
+interface SkillEffectActorParticles {
+  readonly peakLiveParticles: number;
+  readonly drawnFrames: number;
+}
+
 interface SkillLifeSpanCountdown {
   readonly initialSeconds: number;
   readonly remainingSeconds: number;
   readonly destroyThresholdSeconds: number;
+  readonly ticks: number;
 }
 
 export interface SkillDispatchEffectActorSpawn {
@@ -70,8 +76,9 @@ export interface SkillDispatchEffectActorInspection {
   readonly spawnRotation: RotatorUnits | null;
   readonly attachBone: { readonly boneName: string; readonly fixtureBoneName: string; readonly fixtureBoneIndex: number; readonly lost: boolean } | null;
   readonly location: readonly [number, number, number];
-  readonly lifeSpan: (SkillLifeSpanCountdown & { readonly ticks: number }) | null;
+  readonly lifeSpan: SkillLifeSpanCountdown | null;
   readonly adjustLife: SkillAdjustLifeOutcome;
+  readonly particles: SkillEffectActorParticles;
   readonly drawScaleAppliedToParticles: false;
   readonly particleDtScaledBySpeedRate: true;
   readonly failure: string | null;
@@ -110,6 +117,18 @@ function adjustedLife(request: SkillAdjustLifeRequest, playback: EmitterActorPla
   return { status: "adjusted", lifeSeconds: request.lifeSeconds, changedEmitters: outcome.changedEmitters };
 }
 
+function countDrawnFrames(playback: EmitterActorPlayback, onDrawnFrame: () => void): void {
+  let lastDrawnFrame: number | null = null;
+  for (const mesh of playback.components.flatMap(component => component.meshes)) {
+    mesh.onBeforeRenderObservable.add(() => {
+      const frame = mesh.getScene().getFrameId();
+      if (frame === lastDrawnFrame) return;
+      lastDrawnFrame = frame;
+      onDrawnFrame();
+    });
+  }
+}
+
 function pointOf(position: { readonly x: number; readonly y: number; readonly z: number }): readonly [number, number, number] {
   return [position.x, position.y, position.z];
 }
@@ -117,8 +136,9 @@ function pointOf(position: { readonly x: number; readonly y: number; readonly z:
 export function spawnSkillDispatchEffectActor(spawn: SkillDispatchEffectActorSpawn): SkillDispatchEffectActor {
   const lifetime = new AbortController();
   let alive = true, end: SkillEffectActorEnd | null = null, failure: string | null = null, playback: EmitterActorPlayback | null = null;
-  let pose = spawn.placedPose, attachmentLost = false, elapsedSeconds = spawn.elapsedSeconds, ticks = 0;
-  let lifeSpanRemainingSeconds = spawn.lifeSpan?.remainingSeconds ?? null;
+  let pose = spawn.placedPose, attachmentLost = false, elapsedSeconds = spawn.elapsedSeconds, ticks = spawn.lifeSpan?.ticks ?? 0;
+  let lifeSpanRemainingSeconds = spawn.lifeSpan?.remainingSeconds ?? null, peakLiveParticles = 0, drawnFrames = 0;
+  const sampleLiveParticles = () => { if (playback !== null) peakLiveParticles = Math.max(peakLiveParticles, playback.liveParticles()); };
   let adjustLife: SkillAdjustLifeOutcome = spawn.adjustLife === null ? { status: "not-applicable" } : { status: "pending-emitter" };
   const destroy = (reason: SkillEffectActorEnd) => {
     if (!alive) return;
@@ -145,10 +165,12 @@ export function spawnSkillDispatchEffectActor(spawn: SkillDispatchEffectActorSpa
     attachPlayback(loaded) {
       if (!alive) { loaded.dispose(); return; }
       playback = loaded;
+      countDrawnFrames(loaded, () => { drawnFrames += 1; });
       placeActorRoot(loaded.root, pose);
       loaded.start();
       if (spawn.adjustLife !== null) adjustLife = adjustedLife(spawn.adjustLife, loaded);
       if (elapsedSeconds > 0) loaded.advance(elapsedSeconds);
+      sampleLiveParticles();
     },
     failPlayback(reason) {
       if (!alive) return;
@@ -166,6 +188,7 @@ export function spawnSkillDispatchEffectActor(spawn: SkillDispatchEffectActorSpa
       elapsedSeconds += frameSeconds;
       if (playback === null) return;
       playback.advance(frameSeconds);
+      sampleLiveParticles();
       if (!playback.playing) destroy("auto-destroy");
     },
     destroy,
@@ -176,7 +199,7 @@ export function spawnSkillDispatchEffectActor(spawn: SkillDispatchEffectActorSpa
         fixtureBoneIndex: spawn.attachment.fixture.boneIndex, lost: attachmentLost },
       location: pointOf(pose.position),
       lifeSpan: spawn.lifeSpan === null ? null : { ...spawn.lifeSpan, remainingSeconds: lifeSpanRemainingSeconds!, ticks },
-      adjustLife, drawScaleAppliedToParticles: false, particleDtScaledBySpeedRate: true, failure, gaps: spawn.gaps,
+      adjustLife, particles: { peakLiveParticles, drawnFrames }, drawScaleAppliedToParticles: false, particleDtScaledBySpeedRate: true, failure, gaps: spawn.gaps,
     }),
   };
   return actor;

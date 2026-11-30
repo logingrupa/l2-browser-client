@@ -27,6 +27,7 @@ export interface SkillInitDispatchPlacement {
   readonly cleanupOnFinalize: string;
   readonly normalCastEndCleanup: string | null;
   readonly sizeScaleArg4: number | null;
+  readonly effectActorEnrollment: boolean | null;
   readonly gaps: Readonly<Record<string, string>>;
 }
 
@@ -34,6 +35,7 @@ export interface SkillShotDispatchPlacement {
   readonly stage: "shot";
   readonly requiresPendingNotify: number;
   readonly branches: readonly string[];
+  readonly effectActorEnrollment: boolean | null;
   readonly gaps: Readonly<Record<string, string>>;
 }
 
@@ -43,9 +45,9 @@ export type SkillDispatchActorPlacement =
   | { readonly status: "placed"; readonly actorObject: string; readonly placement: SkillDispatchPlacement }
   | { readonly status: "unplaced"; readonly actorObject: string; readonly stage: string; readonly reason: string };
 
-const finalizeDropsReferenceCleanup = "drop-reference-init-ends-by-own-lifespan";
+export const finalizeDropsReferenceCleanup = "drop-reference-init-ends-by-own-lifespan";
 export const supersededFinalizeDestroyCleanup = "destroy-bone-attached";
-const normalCastEndReleasesReferences = "clear-references-without-destroy-emitters-end-by-lifespan-or-auto-destroy";
+export const normalCastEndReleasesReferences = "clear-references-without-destroy-emitters-end-by-lifespan-or-auto-destroy";
 const primaryTargetBranch = "primary-target";
 const sizeScaleGateRule = "arg4-nonzero-and-radius-over-11";
 
@@ -114,7 +116,22 @@ function attachFixtureOf(value: unknown): SkillDispatchAttachFixture {
     noneFallbackBoneName: text(value, "noneFallbackBoneName") };
 }
 
-function initPlacementOf(block: Record<string, unknown>): SkillInitDispatchPlacement | string {
+interface SkillDispatchObservation {
+  readonly placement: Record<string, unknown>;
+  readonly effectActorEnrollment: boolean | null | "unsupported";
+}
+
+const enrollingSpawnFlag = 1, notEnrollingSpawnFlag = 0;
+
+function effectActorEnrollmentOf(spawnArgs: unknown): SkillDispatchObservation["effectActorEnrollment"] {
+  if (spawnArgs === undefined) return null;
+  requirePlacement(Array.isArray(spawnArgs) && spawnArgs.length > 0, "spawnArgs");
+  const finalSpawnFlag: unknown = spawnArgs[spawnArgs.length - 1];
+  if (finalSpawnFlag === enrollingSpawnFlag) return true;
+  return finalSpawnFlag === notEnrollingSpawnFlag ? false : "unsupported";
+}
+
+function initPlacementOf(block: Record<string, unknown>, effectActorEnrollment: boolean | null): SkillInitDispatchPlacement | string {
   const cleanupOnFinalize = text(block, "cleanupOnFinalize");
   if (cleanupOnFinalize !== finalizeDropsReferenceCleanup && cleanupOnFinalize !== supersededFinalizeDestroyCleanup) return "cleanupOnFinalize";
   const normalCastEndCleanup = block.normalCastEndCleanup === null ? null : text(block, "normalCastEndCleanup");
@@ -124,18 +141,18 @@ function initPlacementOf(block: Record<string, unknown>): SkillInitDispatchPlace
     lifeSpanDestroyThresholdSeconds: finiteNumber(block, "lifeSpanDestroyThreshold"),
     particleLifetimeOffsetSeconds: finiteNumber(block, "particleLifetimeOffsetSeconds"), adjustLifeGate: adjustLifeGateOf(block.adjustLifeGate),
     cleanupOnFinalize, normalCastEndCleanup, sizeScaleArg4: block.sizeScaleArg4 === null ? null : finiteNumber(block, "sizeScaleArg4"),
-    gaps: placementGaps(block) };
+    effectActorEnrollment, gaps: placementGaps(block) };
 }
 
-function shotPlacementOf(block: Record<string, unknown>): SkillShotDispatchPlacement | string {
+function shotPlacementOf(block: Record<string, unknown>, effectActorEnrollment: boolean | null): SkillShotDispatchPlacement | string {
   const branches = block.branches;
   requirePlacement(Array.isArray(branches) && branches.every(branch => typeof branch === "string"), "branches");
   if (!branches.includes(primaryTargetBranch)) return "branches";
   return { stage: "shot", requiresPendingNotify: nonNegativeInteger(block, "requiresPendingNotify"), branches: branches as string[],
-    gaps: placementGaps(block) };
+    effectActorEnrollment, gaps: placementGaps(block) };
 }
 
-function placementBlockOf(manifest: EffectManifest, stage: SkillDispatchStage): Record<string, unknown> | null {
+function dispatchObservationOf(manifest: EffectManifest, stage: SkillDispatchStage): SkillDispatchObservation | null {
   const sourceDispatch = manifest.sourceDispatch;
   if (sourceDispatch === undefined) return null;
   requirePlacement(effectObject(sourceDispatch), "sourceDispatch");
@@ -148,15 +165,17 @@ function placementBlockOf(manifest: EffectManifest, stage: SkillDispatchStage): 
   const placement = observation.placement;
   if (placement === undefined || placement === null) return null;
   requirePlacement(effectObject(placement), `sourceDispatch.reviewedObservations.${stage}.placement`);
-  return placement;
+  return { placement, effectActorEnrollment: effectActorEnrollmentOf(observation.spawnArgs) };
 }
 
 function dispatchPlacementOf(manifest: EffectManifest, stage: SkillDispatchStage): SkillDispatchPlacement | string {
-  const block = placementBlockOf(manifest, stage);
-  if (block === null) return `skill-effect-dispatch-placement-unpublished:${stage}`;
+  const observation = dispatchObservationOf(manifest, stage);
+  if (observation === null) return `skill-effect-dispatch-placement-unpublished:${stage}`;
+  const { placement: block, effectActorEnrollment } = observation;
+  if (effectActorEnrollment === "unsupported") return `skill-effect-dispatch-rule-unsupported:${stage}.spawnArgs`;
   const unsupported = Object.entries(implementedRulesOfStage[stage]).find(([field, value]) => JSON.stringify(block[field]) !== JSON.stringify(value));
   if (unsupported !== undefined) return `skill-effect-dispatch-rule-unsupported:${stage}.${unsupported[0]}`;
-  const placement = stage === "init" ? initPlacementOf(block) : shotPlacementOf(block);
+  const placement = stage === "init" ? initPlacementOf(block, effectActorEnrollment) : shotPlacementOf(block, effectActorEnrollment);
   return typeof placement === "string" ? `skill-effect-dispatch-rule-unsupported:${stage}.${placement}` : placement;
 }
 

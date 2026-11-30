@@ -85,6 +85,17 @@ describe("world movement wiring", () => {
     expect(movement.pose("npc-20001-1")).toBeNull();
   });
 
+  it("reads the pawn cylinder in source units straight from the simulated body", async () => {
+    const { movement, advanceFrames, settle } = await wiredWorld();
+    await settle();
+    advanceFrames(2);
+    const pawn = movement.inspection().presenter.pawns.find(entry => entry.entityId === localPlayerId)!;
+    expect(pawn.collisionRadius).toBeGreaterThan(0);
+    expect(movement.sourceCylinder(localPlayerId)).toEqual({ location: { x: pawn.location.x, y: pawn.location.y, z: pawn.location.z },
+      collisionRadiusUnits: pawn.collisionRadius });
+    expect(movement.sourceCylinder("native-musveren")).toBeNull();
+  });
+
   it("faces the local pawn pose toward Musveren after a special-attack preview", async () => {
     const { adapter, movement, advanceFrames, settle } = await wiredWorld();
     await settle();

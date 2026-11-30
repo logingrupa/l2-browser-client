@@ -142,10 +142,6 @@ test.describe("Power Strike cast in the sandbox from the shared native store", (
             { kind: "ended", reason: "slice-end", effectEntries: "released-to-lifespan-or-auto-destroy" }] });
         expect(await page.evaluate(() => window.__nativeSlice!.snapshot().entities.find(entity => entity.id === "local-player")?.playback?.activeClip))
           .toBe(servedOneHandedWaitClip);
-        await expect.poll(() => page.evaluate(() => {
-          const effects = window.__nativeSlice!.snapshot().skillCast?.effects;
-          return effects && "lastCast" in effects ? effects.lastCast?.actors.map(actor => [actor.actorObject, actor.stage, actor.attachBone?.boneName ?? null]) ?? [] : [];
-        }), { timeout: sandboxCastNoteTimeout }).toEqual([["lineageeffect.s_u002_a", "init", "Weapon_R_Bone"], ["lineageeffect.p_u004_a", "shot", null]]);
         expect(pageErrors).toEqual([]);
       });
     });

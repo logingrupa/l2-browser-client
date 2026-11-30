@@ -263,7 +263,8 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
     registry.update(0);
     const effects = await createNativeSliceEffects({ scene, registry, catalogIndex, effectComponentRecords: servedCatalog.effectComponents,
       adapter, fighter, musveren, casterCollisionRadiusMetres: playerProfile.collisionRadius / playerProfile.sourceUnitsPerMetre,
-      rightHandBoneName: handAnchor.binding?.boneName ?? null, pawnCylinder: entityId => movement.pose(entityId),
+      casterRightHandBone: handAnchor.binding ? { entityId: localPlayerId, boneName: handAnchor.binding.boneName } : null,
+      pawnCylinder: entityId => movement.sourceCylinder(entityId),
       specialAttackPreview, signal, validateLifetime, addRelease });
     const { effectComponents, initEffect, shotEffect, skillCast } = effects;
     const skillCasts = wireSkillCast({ adapter, casterId: localPlayerId, casterPackage: fighter, tables: skillCastTables, clips: clipPreview,

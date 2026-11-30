@@ -10,7 +10,7 @@ import { buildCastSkillIndex } from "../../src/effects/castSkillIndex";
 import type { LoadedEffectComponent } from "../../src/effects/loadEffectComponent";
 import { parseEffectManifest, type EffectBundle, type EffectComponent, type EffectManifest } from "../../src/effects/nativeEffectComponents";
 import { createSkillCastPresentation, type SkillCastEvent } from "../../src/effects/skillCastPresentation";
-import type { SkillCastPawnCylinder } from "../../src/effects/skillDispatchEffectCast";
+import type { MovementSourceCylinder } from "../../src/runtime/worldMovementWiring";
 import { sourcePositionToWorld, type SourcePosition } from "../../src/world/sourceFrame";
 import { initTransition, powerStrikeCast, shotTransition, untargetedPowerStrikeCast, wireSounds } from "./support/skillSoundStagesHarness";
 
@@ -21,7 +21,10 @@ const servedMusverenCollisionRadius = (JSON.parse(readFileSync(servedNpcProfiles
   .profiles.find(profile => profile.id === "npc:21622")!.collisionRadius;
 const initActorObject = "lineageeffect.s_u002_a", shotActorObject = "lineageeffect.p_u004_a";
 const sixtyHertzFrameSeconds = 1 / 60;
-const bundles = vi.hoisted(() => ({ manifest: null as EffectManifest | null }));
+const bundles = vi.hoisted(() => ({ manifest: null as EffectManifest | null, failingActor: null as string | null }));
+const normalCastEndReleasesReferences = "clear-references-without-destroy-emitters-end-by-lifespan-or-auto-destroy";
+const finalizeDropsReferenceCleanup = "drop-reference-init-ends-by-own-lifespan";
+const slicesEnded: SkillCastStageTransition = { kind: "ended", atSeconds: 1.7, reason: "slice-end", effectEntries: "released-to-lifespan-or-auto-destroy" };
 
 vi.mock("../../src/effects/nativeEffectComponents", async importOriginal => {
   const original = await importOriginal<typeof import("../../src/effects/nativeEffectComponents")>();
@@ -31,6 +34,7 @@ vi.mock("../../src/effects/nativeEffectComponents", async importOriginal => {
 
 vi.mock("../../src/effects/loadEffectComponent", () => ({
   loadEffectComponent: async (scene: Scene, _bundle: EffectBundle, component: EffectComponent): Promise<LoadedEffectComponent> => {
+    if (component.actor === bundles.failingActor) throw new Error(`the stub component ${component.object} failed to load`);
     const root = new TransformNode(`stub component ${component.object}`, scene);
     return { root, meshes: [], frames: [], component, record: {} as LoadedEffectComponent["record"], materials: [],
       render: () => 0, inspection: () => ({}), dispose: () => root.dispose() };
@@ -38,7 +42,19 @@ vi.mock("../../src/effects/loadEffectComponent", () => ({
 }));
 
 const releases: (() => void)[] = [];
-afterEach(() => { releases.splice(0).reverse().forEach(release => release()); bundles.manifest = null; });
+afterEach(() => { releases.splice(0).reverse().forEach(release => release()); bundles.manifest = null; bundles.failingActor = null; });
+
+type DispatchObservations = Record<"init" | "shot", { placement: Record<string, unknown>; spawnArgs?: unknown[] }>;
+
+function withDispatchObservations(edit: (observations: DispatchObservations) => void): EffectManifest {
+  const manifest = structuredClone(servedManifest);
+  edit((manifest.sourceDispatch as { reviewedObservations: DispatchObservations }).reviewedObservations);
+  return manifest;
+}
+
+function withInitPlacement(edit: (placement: Record<string, unknown>) => void): EffectManifest {
+  return withDispatchObservations(observations => { edit(observations.init.placement); });
+}
 
 const catalogIndex: NativeCatalogIndex = {
   lookup: key => key === "skill:3:1" ? { status: "converted", key, namedGaps: [], record: { skillId: 3, level: 1,
@@ -54,9 +70,9 @@ function presentedPowerStrike(manifest: EffectManifest = servedManifest) {
   rig.scaling.setAll(2);
   hand.parent = rig;
   hand.position.set(.5, 1, 0);
-  const cylinders = new Map<string, SkillCastPawnCylinder>([
-    ["local-player", { location: sourcePositionToWorld({ x: 0, y: 0, z: 0 }), collisionRadius: 9 }],
-    ["native-musveren", { location: sourcePositionToWorld({ x: 0, y: 100, z: 0 }), collisionRadius: servedMusverenCollisionRadius }],
+  const cylinders = new Map<string, MovementSourceCylinder>([
+    ["local-player", { location: { x: 0, y: 0, z: 0 }, collisionRadiusUnits: 9 }],
+    ["native-musveren", { location: { x: 0, y: 100, z: 0 }, collisionRadiusUnits: servedMusverenCollisionRadius }],
   ]);
   const presentation = createSkillCastPresentation({ scene, catalogIndex, signal: new AbortController().signal, anchors: () => null,
     castSkillIndex: buildCastSkillIndex([{ id: "interlude:skill:3:level:1:raw-source-dispatch", manifestSha256: servedManifestSha256,
@@ -139,27 +155,71 @@ describe("skill cast dispatch effects", () => {
     expect(forward.z).toBeCloseTo(1, 6);
   });
 
-  it("keeps the init actor alive through Finalize, which only drops its reference, and through the normal cast end", async () => {
-    const { presentation, stage, advanceFrames, lastCast, actorOf } = presentedPowerStrike();
-    await presentation.present(powerStrikeCast);
-    stage(initTransition);
+  it("enrolls each spawned actor in the caster EffectActor references by the final spawn flag the manifest publishes for its stage", async () => {
+    const served = presentedPowerStrike();
+    await served.presentation.present(powerStrikeCast);
+    served.stage(initTransition);
+    served.stage(shotTransition);
     await flushLoads();
-    expect(lastCast().effectActorReferences).toEqual([initActorObject]);
-    stage(shotTransition);
-    expect(lastCast().effectActorReferences).toEqual([]);
-    stage({ kind: "ended", atSeconds: 1.7, reason: "slice-end", effectEntries: "released-to-lifespan-or-auto-destroy" });
-    advanceFrames(1);
-    expect(actorOf(initActorObject)).toMatchObject({ status: "playing", end: null });
-    expect(lastCast().gaps).toContain("skill-effect-normal-cast-end-cleanup-unpublished");
-    await presentation.present({ ...powerStrikeCast });
-    expect(presentation.effectsInspection().liveActors).toBe(2);
-    expect(presentation.effectsInspection().lastCast).toMatchObject({ cast: 2, actors: [] });
+    expect(served.lastCast().effectActorReferences).toEqual([initActorObject]);
+    expect(served.lastCast().actors.flatMap(actor => actor.gaps).filter(gap => gap.startsWith("skill-effect-effect-actor-enrollment"))).toEqual([]);
+    const enrollingShot = presentedPowerStrike(withDispatchObservations(observations => { observations.shot.spawnArgs!.splice(-1, 1, 1); }));
+    await enrollingShot.presentation.present(powerStrikeCast);
+    enrollingShot.stage(shotTransition);
+    expect(enrollingShot.lastCast().effectActorReferences).toEqual([shotActorObject]);
+    const unpublished = presentedPowerStrike(withDispatchObservations(observations => { delete observations.init.spawnArgs; }));
+    await unpublished.presentation.present(powerStrikeCast);
+    unpublished.stage(initTransition);
+    expect(unpublished.lastCast().effectActorReferences).toEqual([]);
+    expect(unpublished.actorOf(initActorObject).gaps).toContain("skill-effect-effect-actor-enrollment-unpublished:init");
   });
 
-  it("cancels the referenced init entries of a superseded cast from the last to the first", async () => {
+  it("keeps the init reference at Finalize while cleanupOnFinalize is the superseded destroy value and only drops it once the drop value is published", async () => {
+    const superseded = presentedPowerStrike();
+    await superseded.presentation.present(powerStrikeCast);
+    superseded.stage(initTransition);
+    superseded.stage(shotTransition);
+    await flushLoads();
+    expect(superseded.lastCast().effectActorReferences).toEqual([initActorObject]);
+    expect(superseded.lastCast().gaps).toContain("skill-effect-finalize-cleanup-superseded-unapplied:destroy-bone-attached");
+    expect(superseded.actorOf(initActorObject)).toMatchObject({ status: "playing", end: null });
+    const published = presentedPowerStrike(withInitPlacement(placement => { placement.cleanupOnFinalize = finalizeDropsReferenceCleanup; }));
+    await published.presentation.present(powerStrikeCast);
+    published.stage(initTransition);
+    published.stage(shotTransition);
+    await flushLoads();
+    expect(published.lastCast().effectActorReferences).toEqual([]);
+    expect(published.lastCast().gaps).not.toContain("skill-effect-finalize-cleanup-superseded-unapplied:destroy-bone-attached");
+    published.stage(slicesEnded);
+    published.advanceFrames(1);
+    expect(published.actorOf(initActorObject)).toMatchObject({ status: "playing", end: null });
+    await published.presentation.present({ ...powerStrikeCast });
+    expect(published.presentation.effectsInspection().liveActors).toBe(2);
+    expect(published.presentation.effectsInspection().lastCast).toMatchObject({ cast: 2, actors: [] });
+  });
+
+  it("keeps the init reference at a normal cast end while normalCastEndCleanup is unpublished and drops it once published", async () => {
+    const unpublished = presentedPowerStrike();
+    await unpublished.presentation.present(powerStrikeCast);
+    unpublished.stage(initTransition);
+    unpublished.stage(slicesEnded);
+    await flushLoads();
+    expect(unpublished.lastCast().effectActorReferences).toEqual([initActorObject]);
+    expect(unpublished.lastCast().gaps).toContain("skill-effect-normal-cast-end-cleanup-unpublished");
+    const published = presentedPowerStrike(withInitPlacement(placement => { placement.normalCastEndCleanup = normalCastEndReleasesReferences; }));
+    await published.presentation.present(powerStrikeCast);
+    published.stage(initTransition);
+    published.stage(slicesEnded);
+    await flushLoads();
+    expect(published.lastCast().effectActorReferences).toEqual([]);
+    expect(published.lastCast().gaps).not.toContain("skill-effect-normal-cast-end-cleanup-unpublished");
+    expect(published.actorOf(initActorObject)).toMatchObject({ status: "playing", end: null });
+  });
+
+  it("releases the references of a superseded cast by Clear without destroying its emitters, which then end by their own LifeSpan", async () => {
     const twoInitActors = structuredClone(servedManifest);
     twoInitActors.actors.find(actor => actor.object === shotActorObject)!.dispatchStages = ["init"];
-    const { scene, presentation, stage, lastCast } = presentedPowerStrike(twoInitActors);
+    const { scene, presentation, stage, advanceFrames, lastCast } = presentedPowerStrike(twoInitActors);
     await presentation.present(powerStrikeCast);
     stage(initTransition);
     await flushLoads();
@@ -167,7 +227,79 @@ describe("skill cast dispatch effects", () => {
     const destroyed: string[] = [];
     scene.onTransformNodeRemovedObservable.add(node => { if (node.name.startsWith("Emitter actor playback: ")) destroyed.push(node.name.slice(24)); });
     await presentation.present({ ...powerStrikeCast });
-    expect(destroyed).toEqual([initActorObject, shotActorObject]);
+    expect(destroyed).toEqual([]);
+    expect(presentation.effectsInspection().liveActors).toBe(2);
+    expect(lastCast().gaps).toContain("skill-effect-superseding-cast-receive-path-untraced:MagicStop-or-MagicCancel-before-SetMagicInfo");
+    advanceFrames(64);
+    expect(destroyed).not.toContain(initActorObject);
+    advanceFrames(1);
+    expect([...destroyed].sort()).toEqual([initActorObject, shotActorObject].sort());
+    expect(presentation.effectsInspection().liveActors).toBe(0);
+  });
+
+  it("counts the frames a queued init stage waited for its bundle in the LifeSpan ticks", async () => {
+    const { presentation, stage, advanceFrames, actorOf } = presentedPowerStrike();
+    const presented = presentation.present(powerStrikeCast);
+    stage(initTransition);
+    advanceFrames(3);
+    await presented;
+    await flushLoads();
+    let remainingSeconds = Math.fround(1.08);
+    for (let frame = 0; frame < 3; frame += 1) remainingSeconds = Math.fround(remainingSeconds - Math.fround(sixtyHertzFrameSeconds));
+    expect(actorOf(initActorObject).lifeSpan).toMatchObject({ ticks: 3, remainingSeconds });
+  });
+
+  it("stops counting an actor whose playback failed as live before the next frame", async () => {
+    bundles.failingActor = initActorObject;
+    const { presentation, stage, actorOf } = presentedPowerStrike();
+    await presentation.present(powerStrikeCast);
+    stage(initTransition);
+    await flushLoads();
+    expect(actorOf(initActorObject)).toMatchObject({ status: "destroyed", end: "playback-failed" });
+    expect(presentation.effectsInspection().liveActors).toBe(0);
+  });
+
+  it("releases the shot and the init actor unreferenced by Finalize with their playbacks when the presentation is disposed", async () => {
+    const { scene, presentation, stage, actorRoot, actorOf } = presentedPowerStrike(withInitPlacement(placement => {
+      placement.cleanupOnFinalize = finalizeDropsReferenceCleanup;
+    }));
+    await presentation.present(powerStrikeCast);
+    stage(initTransition);
+    stage(shotTransition);
+    await flushLoads();
+    expect(presentation.effectsInspection().lastCast!.effectActorReferences).toEqual([]);
+    expect([actorRoot(initActorObject), actorRoot(shotActorObject)].every(root => root !== null)).toBe(true);
+    presentation.dispose();
+    expect(scene.transformNodes.filter(node => node.name.startsWith("Emitter actor playback: ") && !node.isDisposed())).toEqual([]);
+    expect([actorOf(initActorObject).end, actorOf(shotActorObject).end]).toEqual(["presentation-released", "presentation-released"]);
+    expect(presentation.effectsInspection()).toMatchObject({ liveActors: 0, lastCast: { status: "released" } });
+  });
+
+  it("releases the actors of a superseded cast that still play by their own LifeSpan when the presentation is disposed", async () => {
+    const { scene, presentation, stage } = presentedPowerStrike();
+    await presentation.present(powerStrikeCast);
+    stage(initTransition);
+    stage(shotTransition);
+    await flushLoads();
+    const destroyed: string[] = [];
+    scene.onTransformNodeRemovedObservable.add(node => { if (node.name.startsWith("Emitter actor playback: ")) destroyed.push(node.name.slice(24)); });
+    await presentation.present({ ...powerStrikeCast });
+    expect(presentation.effectsInspection().liveActors).toBe(2);
+    expect(destroyed).toEqual([]);
+    presentation.dispose();
+    expect([...destroyed].sort()).toEqual([initActorObject, shotActorObject].sort());
+    expect(scene.transformNodes.filter(node => node.name.startsWith("Emitter actor playback: ") && !node.isDisposed())).toEqual([]);
+    expect(presentation.effectsInspection()).toMatchObject({ liveActors: 0, lastCast: { cast: 2, status: "released" } });
+  });
+
+  it("disposes a playback that finishes loading after the presentation was disposed", async () => {
+    const { scene, presentation, stage, actorOf } = presentedPowerStrike();
+    await presentation.present(powerStrikeCast);
+    stage(initTransition);
+    presentation.dispose();
+    await flushLoads();
+    expect(scene.transformNodes.filter(node => node.name.startsWith("Emitter actor playback: ") && !node.isDisposed())).toEqual([]);
+    expect(actorOf(initActorObject)).toMatchObject({ status: "destroyed", end: "presentation-released" });
   });
 
   it("spawns nothing for a superseded cast's late stage or for an untargeted cast whose stages never start", async () => {

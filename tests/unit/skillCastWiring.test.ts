@@ -12,9 +12,10 @@ import { powerStrikeRowJoin, servedPowerStrikeRowBundleKey, servedPowerStrikeRow
 const combatAudioManifestPin = { manifest: `/l2/combat-audio/${"a".repeat(64)}/manifest.json`, manifestSha256: "a".repeat(64), manifestBytes: 1 };
 const powerStrikeCast: WorldEvent = { type: "skill-cast", casterId: "local-player", skillId: 3, level: 1, hitTimeMilliseconds: 1080 };
 
-function wireWithAdapter() {
+function wireWithAdapter(presentationAvailable = true) {
   const listeners: ((event: WorldEvent) => void)[] = [];
   const present = vi.fn(() => Promise.resolve({} as SkillCastInspection));
+  const observeStage = vi.fn(), advance = vi.fn(), listener = vi.fn(() => null);
   const animationTokenOfSkill = vi.fn(() => Promise.resolve({ status: "resolved" as const, token: "S" }));
   const loadRowBundle = vi.fn(() => new Promise<never>(() => undefined));
   const stopOwner = vi.fn();
@@ -23,13 +24,14 @@ function wireWithAdapter() {
     casterId: "local-player", casterPackage: packageWithAnimationFamilies(animationFamiliesDocument()), casterEquipment: () => undefined,
     tables: { animationTokenOfSkill, magicTypeOfSkill: () => Promise.resolve({ status: "resolved", magicType: 3 }), handnessOfItem: () => Promise.resolve({ status: "listed", record: { tag: 0, handness: 1 } }) },
     clips: { play: () => null, actorClipListing: () => null, previewClock: () => null },
-    presentation: { present, observeStage: vi.fn(), initEffectActorFollower: () => () => unspawnedSkillEffectActorLocation,
-      effectsInspection: () => ({ casts: 0, liveActors: 0, lastCast: null }), advance: vi.fn() }, presentationFailure: null,
+    presentation: presentationAvailable ? { present, observeStage, initEffectActorFollower: () => () => unspawnedSkillEffectActorLocation,
+      effectsInspection: () => ({ casts: 0, liveActors: 0, lastCast: null }), advance } : null,
+    presentationFailure: presentationAvailable ? null : "the effect components could not be prepared",
     sound: { rows: readSkillSoundRowCatalog(skillSoundRowCatalogIndex([{ entityCatalogKey: servedPowerStrikeRowEntityKey, join: powerStrikeRowJoin }])),
       loadRowBundle, mixer: { register: () => undefined, prepare: () => Promise.resolve(true), startVoice: () => null, stopOwner },
-      casterLocation: () => null, casterMeshClass: null, listener: () => null, nowSeconds: () => 0 },
+      casterLocation: () => null, casterMeshClass: null, listener, nowSeconds: () => 0 },
   });
-  return { wiring, listeners, present, animationTokenOfSkill, loadRowBundle, stopOwner,
+  return { wiring, listeners, present, observeStage, advance, listener, animationTokenOfSkill, loadRowBundle, stopOwner,
     emit: (event: WorldEvent) => { for (const listener of [...listeners]) listener(event); } };
 }
 
@@ -57,6 +59,30 @@ describe("skill cast wiring", () => {
     expect(outcomes).not.toHaveBeenCalled();
     expect(stopOwner).toHaveBeenCalledWith("skill-sound-stages:local-player");
     expect(wiring.animation.inspection().casts).toBe(0);
+  });
+
+  it("forwards each stage notice of a cast to the effect presentation and stops forwarding after release", async () => {
+    const { wiring, observeStage, emit } = wireWithAdapter();
+    emit(powerStrikeCast);
+    await new Promise(resolve => { setTimeout(resolve, 0); });
+    expect(observeStage).toHaveBeenCalledWith(expect.objectContaining({ event: powerStrikeCast }));
+    const forwarded = observeStage.mock.calls.length;
+    wiring.release();
+    emit({ ...powerStrikeCast });
+    await new Promise(resolve => { setTimeout(resolve, 0); });
+    expect(observeStage).toHaveBeenCalledTimes(forwarded);
+  });
+
+  it("advances the effects by the frame time after the animation and before the sound stages", () => {
+    const { wiring, advance, listener } = wireWithAdapter();
+    wiring.update(1 / 60);
+    expect(advance).toHaveBeenCalledWith(1 / 60);
+    expect(advance.mock.invocationCallOrder[0]!).toBeLessThan(listener.mock.invocationCallOrder[0]!);
+  });
+
+  it("reports the effects as unavailable with the presentation failure when no presentation was prepared", () => {
+    const { wiring } = wireWithAdapter(false);
+    expect(wiring.effects()).toEqual({ unavailable: "the effect components could not be prepared" });
   });
 
   afterEach(() => { vi.unstubAllGlobals(); });

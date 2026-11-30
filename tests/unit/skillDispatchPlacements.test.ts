@@ -8,7 +8,7 @@ const servedPowerStrikeManifestSha256 = "909dd1150cd5caa109723f86f9f7ebe054d5b55
 const servedPowerStrikeManifest = parseEffectManifest(JSON.parse(readFileSync(`public/l2/effects/${servedPowerStrikeManifestSha256}/manifest.json`, "utf8")));
 const pc2AdjustLifeGate: SkillAdjustLifeGate = { emitterNonNull: true, actorIsPawn: true, spawnSecondActorArgumentNonNull: true, casterMagicAniStatus: 0 };
 
-type PlacementBlocks = Record<"init" | "shot", { placement: Record<string, unknown> }>;
+type PlacementBlocks = Record<"init" | "shot", { placement: Record<string, unknown>; spawnArgs?: unknown }>;
 
 function editedPlacements(edit: (blocks: PlacementBlocks) => void): EffectManifest {
   const manifest = structuredClone(servedPowerStrikeManifest);
@@ -39,6 +39,16 @@ describe("skill dispatch placements", () => {
     const [, init] = skillDispatchActorPlacements(published);
     expect(init).toMatchObject({ status: "placed", placement: { adjustLifeGate: pc2AdjustLifeGate,
       normalCastEndCleanup: "clear-references-without-destroy-emitters-end-by-lifespan-or-auto-destroy", cleanupOnFinalize: "drop-reference-init-ends-by-own-lifespan" } });
+  });
+
+  it("reads the caster EffectActor enrollment of each stage from its final spawn flag and keeps an absent spawn argument list as null", () => {
+    const [shot, init] = skillDispatchActorPlacements(servedPowerStrikeManifest);
+    expect([init, shot].map(placed => placed?.status === "placed" ? placed.placement.effectActorEnrollment : "unplaced")).toEqual([true, false]);
+    const withoutSpawnArgs = editedPlacements(blocks => { delete blocks.init.spawnArgs; });
+    expect(skillDispatchActorPlacements(withoutSpawnArgs)[1]).toMatchObject({ status: "placed", placement: { effectActorEnrollment: null } });
+    const unknownFlag = editedPlacements(blocks => { (blocks.shot.spawnArgs as unknown[]).splice(-1, 1, 2); });
+    expect(skillDispatchActorPlacements(unknownFlag)[0]).toMatchObject({ status: "unplaced", reason: "skill-effect-dispatch-rule-unsupported:shot.spawnArgs" });
+    expect(() => skillDispatchActorPlacements(editedPlacements(blocks => { blocks.init.spawnArgs = "1"; }))).toThrow("spawnArgs is malformed");
   });
 
   it("keeps an actor unplaced with a named reason when its stage block is absent or names a rule the runtime does not implement", () => {

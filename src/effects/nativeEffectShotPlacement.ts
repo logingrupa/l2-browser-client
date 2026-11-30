@@ -1,7 +1,7 @@
-import { Matrix, Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { rotatorVector, vectorRotation } from "../environment/model/lightmapRebuild/rotatorVector";
 import type { RotatorUnits } from "../shared/math/rotator";
-import type { SourcePosition } from "../world/sourceFrame";
+import { worldDistanceToSource, worldPositionToSource, type SourcePosition } from "../world/sourceFrame";
+import { sourcePlacementPose } from "./skillEffectActorPoses";
 
 type Point = readonly [number, number, number];
 
@@ -16,7 +16,7 @@ export interface NativeEffectShotPlacement {
   readonly halfRadius: number;
   readonly distance: number;
   readonly nativeRuntimeLocationVerified: false;
-  readonly nativeRotationQuantizationVerified: false;
+  readonly nativeRotationQuantizationVerified: boolean;
 }
 
 const sourceForwardAxis: Point = [1, 0, 0];
@@ -28,23 +28,21 @@ function requireFinitePointsAndPositiveRadius(points: readonly Point[], collisio
   }
 }
 
+function sourcePositionOfWorldPoint([x, y, z]: Point): SourcePosition {
+  return worldPositionToSource({ x, y, z });
+}
+
 export function nativeEffectShotPlacement(caster: Point, target: Point, collisionRadius: number): NativeEffectShotPlacement {
   requireFinitePointsAndPositiveRadius([caster, target], collisionRadius);
-  const forward = new Vector3(target[0] - caster[0], target[1] - caster[1], target[2] - caster[2]);
-  const distance = forward.length();
+  const distance = Math.hypot(target[0] - caster[0], target[1] - caster[1], target[2] - caster[2]);
   if (!Number.isFinite(distance) || distance <= 1e-9) throw new Error("Coincident actor pivots cannot define a shot direction.");
-  forward.scaleInPlace(1 / distance);
-  const horizontal = Math.hypot(forward.x, forward.z);
-  const side = horizontal > 1e-12 ? new Vector3(-forward.z / horizontal, 0, forward.x / horizontal) : new Vector3(0, 0, 1);
-  const up = Vector3.Cross(side, forward).normalize(), matrix = Matrix.Identity();
-  Matrix.FromXYZAxesToRef(forward, up, side, matrix);
-  const rotation = Quaternion.FromRotationMatrix(matrix).normalize();
-  const position = Vector3.FromArray(target).subtract(forward.scale(collisionRadius / 2));
+  const shot = nativeSkillShotPlacement(sourcePositionOfWorldPoint(caster), sourcePositionOfWorldPoint(target), worldDistanceToSource(collisionRadius));
+  const pose = sourcePlacementPose(shot.location, shot.rotation), [forwardX, forwardY, forwardZ] = rotatorVector(shot.rotation);
   return { policy: "presented-pivot-half-source-radius-v1",
     caster: [...caster], target: [...target],
-    position: position.asArray() as [number, number, number], direction: forward.asArray() as [number, number, number],
-    quaternion: rotation.asArray() as [number, number, number, number], collisionRadius, halfRadius: collisionRadius / 2,
-    distance, nativeRuntimeLocationVerified: false, nativeRotationQuantizationVerified: false };
+    position: pose.position.asArray() as [number, number, number], direction: [forwardX, forwardZ, forwardY],
+    quaternion: pose.rotation.asArray() as [number, number, number, number], collisionRadius, halfRadius: collisionRadius / 2,
+    distance, nativeRuntimeLocationVerified: false, nativeRotationQuantizationVerified: true };
 }
 
 export function nativeEffectSelfTargetViewerPlacement(caster: Point, collisionRadius: number): NativeEffectShotPlacement {

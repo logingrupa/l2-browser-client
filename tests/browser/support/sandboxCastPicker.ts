@@ -5,11 +5,16 @@ export const sandboxCastNoteTimeout = 120_000;
 
 export interface SandboxSkillChoice { readonly skillId: number; readonly level: number; readonly key: string }
 
-export async function openSandboxTab(page: Page): Promise<string[]> {
+export async function openNativeWorld(page: Page): Promise<string[]> {
   const pageErrors: string[] = [];
   page.on("pageerror", error => pageErrors.push(error.message));
   await page.goto("/");
   await expect(page.locator('body[data-world-state="ready"]')).toHaveCount(1, { timeout: sandboxWorldReadyTimeout });
+  return pageErrors;
+}
+
+export async function openSandboxTab(page: Page): Promise<string[]> {
+  const pageErrors = await openNativeWorld(page);
   await page.getByTestId("dev-sheet-toggle").click();
   await page.getByTestId("dev-tab-sandbox").click();
   return pageErrors;

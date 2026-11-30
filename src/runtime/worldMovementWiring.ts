@@ -2,7 +2,8 @@ import type { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
 import type { GameWorldAdapter } from "../world/GameWorldAdapter";
 import type { SourceCollisionCylinder, WorldEvent } from "../world/worldTypes";
 import {
-  sourceDistanceToWorld, sourceHeadingToWorldYaw, sourcePositionToWorld, worldDistanceToSource, worldPositionToSource, type WorldPosition,
+  sourceDistanceToWorld, sourceHeadingToWorldYaw, sourcePositionToWorld, worldDistanceToSource, worldPositionToSource, type SourcePosition,
+  type WorldPosition,
 } from "../world/sourceFrame";
 import type { CollisionWorld, CollisionWorldInspection } from "../scene/world/movement/core/collisionWorld";
 import type { MovementNativeRules } from "../scene/world/movement/core/movementRules";
@@ -35,9 +36,13 @@ export interface WorldMovementOptions {
 export interface MovementPose {
   readonly location: WorldPosition;
   readonly feetPosition: WorldPosition;
-  readonly collisionRadius: number;
   readonly orientationRadians: number;
   readonly isMoving: boolean;
+}
+
+export interface MovementSourceCylinder {
+  readonly location: SourcePosition;
+  readonly collisionRadiusUnits: number;
 }
 
 export type CollisionLoadStatus = "loading" | "resident" | "failed";
@@ -62,6 +67,7 @@ export interface WorldMovement {
   readonly collisionWorld: CollisionWorld;
   advance(frameSeconds: number): void;
   pose(entityId: string): MovementPose | null;
+  sourceCylinder(entityId: string): MovementSourceCylinder | null;
   destinationAlongRay(origin: WorldPosition, direction: WorldPosition): WorldPosition | null;
   constrainFollowCamera(): void;
   collisionSurfaceHeightsAt(x: number, z: number): number[];
@@ -145,8 +151,12 @@ export function wireWorldMovement(options: WorldMovementOptions): WorldMovement 
     pose(entityId) {
       const pawn = pawnOf(entityId);
       if (pawn === null) return null;
-      return { location: sourcePositionToWorld(pawn.location), feetPosition: sourcePositionToWorld(pawn.feetPosition), collisionRadius: pawn.collisionRadius,
-        orientationRadians: sourceHeadingToWorldYaw(pawn.heading), isMoving: pawn.isMoving };
+      return { location: sourcePositionToWorld(pawn.location), feetPosition: sourcePositionToWorld(pawn.feetPosition), orientationRadians: sourceHeadingToWorldYaw(pawn.heading), isMoving: pawn.isMoving };
+    },
+    sourceCylinder(entityId) {
+      const pawn = pawnOf(entityId);
+      if (pawn === null) return null;
+      return { location: { x: pawn.location.x, y: pawn.location.y, z: pawn.location.z }, collisionRadiusUnits: pawn.collisionRadius };
     },
     destinationAlongRay(origin, direction) {
       if (status !== "resident" || options.loadedBounds === null) return null;
