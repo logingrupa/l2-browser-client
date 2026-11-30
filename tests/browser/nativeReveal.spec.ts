@@ -50,8 +50,8 @@ function inputs() {
   };
 }
 
-async function observeReveal(page: Page) {
-  await page.addInitScript(({ starterMaterial, expectedEntityCount }) => {
+async function observeReveal(page: Page, startTile: ServedStartTile) {
+  await page.addInitScript(({ starterMaterial, startTileCounts, expectedEntityCount }) => {
     const visible = (element: Element | null): boolean => {
       if (!element || !element.getClientRects().length) return false;
       for (let node: Element | null = element; node; node = node.parentElement) {
@@ -71,7 +71,8 @@ async function observeReveal(page: Page) {
       const entities = snapshot?.entities ?? [];
       const fighter = entities.find(entity => entity.id === "local-player");
       const terrainReady = Boolean(snapshot?.nativeTerrain === "source-section-loaded" && snapshot.world &&
-        snapshot.world.texturesReady && snapshot.world.terrainTriangles > 0 && snapshot.world.finiteBounds && !snapshot.worldFailure && !snapshot.world.materialFailure);
+        snapshot.world.texturesReady && snapshot.world.terrainTriangles > 0 && snapshot.world.modelCount === startTileCounts.models &&
+        snapshot.world.placementCount === startTileCounts.placements && snapshot.world.finiteBounds && !snapshot.worldFailure && !snapshot.world.materialFailure);
       const nativeActorCount = entities.filter(entity => entity.hasNativeModel && entity.meshCount > 0 &&
         entity.skeletons.some(skeleton => skeleton.bones > 0) && Boolean(entity.playback?.activeClip)).length;
       const bodyPartsReady = Boolean(fighter?.parts.some(part => part.enabled && part.material === starterMaterial));
@@ -102,7 +103,8 @@ async function observeReveal(page: Page) {
       stop() { stopped = true; cancelAnimationFrame(frame); observer.disconnect(); } };
     window.__nativeRevealTest = state;
     frame = requestAnimationFrame(tick);
-  }, { starterMaterial, expectedEntityCount: localPlayerAndServedTargetEntityCount });
+  }, { starterMaterial, startTileCounts: { models: startTile.modelCount, placements: startTile.placements.length },
+    expectedEntityCount: localPlayerAndServedTargetEntityCount });
 }
 
 async function frames(page: Page, count = 4) {
@@ -136,14 +138,14 @@ async function assertCompleteReveal(page: Page, startTile: ServedStartTile) {
     result.stop();
     return { samples: result.samples, firstReveal: result.firstReveal, violations: result.violations, frameCount: result.frameCount };
   });
-  expect(observation.firstReveal, "The loader removal must itself be observed.").not.toBeNull();
-  expect(observation.firstReveal!.source).toBe("mutation");
-  expect(observation.firstReveal!.complete, "The first exposed frame requires terrain, native actors, their served body parts and initialized HUD.").toBe(true);
-  expect(observation.firstReveal!.actorsWithoutNativeModelCount).toBe(0);
-  expect(observation.violations, "No frame may expose an unfinished world or procedural fallback.").toEqual([]);
   await waitForFullStartTileResidency(page, startTile);
   expect((await page.evaluate(() => window.__nativeSlice!.snapshot())).world).toMatchObject({ modelCount: startTile.modelCount,
     placementCount: startTile.placements.length });
+  expect(observation.firstReveal, "The loader removal must itself be observed.").not.toBeNull();
+  expect(observation.firstReveal!.source).toBe("mutation");
+  expect(observation.firstReveal!.complete, "The first exposed frame requires the full start tile, native actors, their served body parts and initialized HUD.").toBe(true);
+  expect(observation.firstReveal!.actorsWithoutNativeModelCount).toBe(0);
+  expect(observation.violations, "No frame may expose an unfinished world or procedural fallback.").toEqual([]);
   return observation;
 }
 
@@ -161,7 +163,7 @@ for (const { name, options } of revealViewports) {
       const source = inputs();
       const directory = resolve(evidence, `${testInfo.project.name}-${name}`);
       await mkdir(directory, { recursive: true });
-      await observeReveal(page);
+      await observeReveal(page, source.startTile);
       const errors: string[] = [];
       page.on("pageerror", error => errors.push(error.message));
       page.on("console", message => { if (message.type() === "error") errors.push(message.text()); });
@@ -202,7 +204,7 @@ test.describe("native fighter package failure on a landscape phone", () => {
     const source = inputs(), fighter = source.fighter;
     const directory = resolve(evidence, `${testInfo.project.name}-retry`);
     await mkdir(directory, { recursive: true });
-    await observeReveal(page);
+    await observeReveal(page, source.startTile);
     const errors: string[] = [];
     page.on("pageerror", error => errors.push(error.message));
     let blocked = true, failures = 0;
@@ -233,7 +235,7 @@ test("graphics context loss during native startup reports failure without reveal
   test.skip(!nativeSandboxStaged, "Requires the locally staged native asset store.");
   test.setTimeout(180_000);
   const source = inputs();
-  await observeReveal(page);
+  await observeReveal(page, source.startTile);
   await page.addInitScript(() => {
     const requestDevice = GPUAdapter.prototype.requestDevice;
     GPUAdapter.prototype.requestDevice = async function (descriptor) {
@@ -271,7 +273,7 @@ test("a failed start tile manifest download cannot reveal the native actor inspe
   test.skip(!nativeSandboxStaged, "Requires the locally staged native asset store.");
   test.setTimeout(180_000);
   const source = inputs(), startTileManifest = source.startTile.manifest;
-  await observeReveal(page);
+  await observeReveal(page, source.startTile);
   const errors: string[] = [];
   let failures = 0;
   page.on("pageerror", error => errors.push(error.message));

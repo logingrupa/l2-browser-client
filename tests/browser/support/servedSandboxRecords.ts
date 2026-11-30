@@ -44,6 +44,9 @@ export function readServedStartTile(catalog: ServedCatalog = readServedCatalog()
   const record = catalog.tiles.map(readTileCatalogRecord).find(tile => tile.tile === sandboxStartTileId);
   if (record === undefined) throw new Error(`The served catalog lists no tile ${sandboxStartTileId}.`);
   const tile = readServedJson<{ readonly chunks: readonly { readonly chunkId: string; readonly manifest: string }[] }>(record.manifest);
+  if (tile.chunks.length === 0) throw new Error(`The served ${sandboxStartTileId} manifest lists no chunks.`);
+  const malformedChunk = tile.chunks.find(chunk => typeof chunk.chunkId !== "string" || chunk.chunkId.length === 0);
+  if (malformedChunk !== undefined) throw new Error(`The served ${sandboxStartTileId} manifest lists a chunk without a chunk id: ${JSON.stringify(malformedChunk)}.`);
   const models = tile.chunks.flatMap(chunk => parseNativeTileChunkManifest(readServedJson<unknown>(chunk.manifest)).models);
   return { manifest: record.manifest, manifestSha256: record.manifestSha256, chunkIds: tile.chunks.map(chunk => chunk.chunkId), modelCount: new Set(models.map(model => model.id)).size,
     placements: models.flatMap(model => model.placements) };

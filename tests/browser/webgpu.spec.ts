@@ -152,10 +152,12 @@ test("renders native terrain and actors on WebGPU in the source world", async ({
 
 test("renders native flame shaders on WebGPU in the source world", async ({ page }) => {
   test.skip(true, tileFlamePlacementsUnwiredReason);
+  test.skip(!nativeSandboxStaged, "Requires the locally staged native catalog.");
   test.setTimeout(240_000);
   const startTile = readServedStartTile();
   expect(startTile.placements.find(placement => placement.id === framedSourceFlamePlacementId)?.sourceMesh).toBe(sourceFlameMesh);
   const errors = await openWebGPUSourceWorld(page);
+  await waitForFullStartTileResidency(page, startTile);
   const initial = await page.evaluate(() => window.__nativeSlice!.snapshot());
   expect(initial.flameFailure).toBeNull();
   expect(initial.nativeFlames).toMatchObject({ status: "ready", failure: null, disposed: false,
