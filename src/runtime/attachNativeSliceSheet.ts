@@ -11,10 +11,8 @@ import type { DevGroup, DevSection } from "../ui/devSheet/DevSheet";
 import type { VariableInfo } from "../ui/devSheet/types";
 import type { createNativeFootstepPreview } from "../audio/nativeFootstepPreview";
 import type { createFootstepGroundSampler } from "../audio/footstepSurfaceGround";
-import type { NativeCombatAudio } from "../audio/nativeCombatAudio";
 import { attachWorldAudioControls } from "../audio/worldAudioControls";
 import { attachNativeFootstepControls } from "../audio/nativeFootstepControls";
-import { attachNativeCombatAudioControls } from "../audio/nativeCombatAudioControls";
 import { attachNativeLocomotionControls } from "../ui/nativeLocomotionControls";
 import { attachNativeEffectComponentControls } from "../ui/nativeEffectComponentControls";
 import { attachNativeEffectInitControls } from "../ui/nativeEffectInitControls";
@@ -30,6 +28,8 @@ import type { NativeSliceEffects } from "./createNativeSliceEffects";
 import type { NativeSliceSettings } from "./createNativeSliceRuntime";
 import { nativeWorldLocationTitles } from "./nativeWorldLocationTitles";
 import type { DisplayGammaControl } from "../materials/ue2/babylon/displayGammaPostProcess";
+import type { SpawnedActorSounds } from "./spawnedActorSoundWiring";
+import { describeCombatSounds } from "./combatSoundVariables";
 import { decoGrassSourceGap, describeSandboxWorldSourceGap, footstepNotifiesSourceGap, footstepSourceGaps } from "./sandboxWorldSourceGaps";
 
 export interface NativeSliceSheetContext {
@@ -52,8 +52,7 @@ export interface NativeSliceSheetContext {
   footsteps: ReturnType<typeof createNativeFootstepPreview>;
   footstepGround: ReturnType<typeof createFootstepGroundSampler>;
   localSurfaceContact: () => WorldGroundContact | null;
-  combatAudio: NativeCombatAudio | null;
-  combatFailure: string | null;
+  combatSounds: Pick<SpawnedActorSounds, "combatInspection">;
   effects: NativeSliceEffects;
   cameraControls: NativeSliceCameraControls;
   focusEffectCamera: () => void;
@@ -67,7 +66,7 @@ export interface NativeSliceSheet {
 }
 
 function attachHeadsUpDisplayCards(context: NativeSliceSheetContext, tools: NativeSliceSheetTools, gaitVariables: () => VariableInfo[]): void {
-  const { ui, adapter, scene, locomotionClips, combatAudio, world: { section } } = context;
+  const { ui, adapter, scene, locomotionClips, combatSounds, world: { section } } = context;
   const { describe, events } = tools;
   const hudRunButton = ui.root.querySelector<HTMLElement>('[data-action="run"]');
   hudRunButton?.addEventListener("click", () => adapter.dispatch({ type: "set-locomotion", mode: "run" }), { signal: events });
@@ -88,8 +87,8 @@ function attachHeadsUpDisplayCards(context: NativeSliceSheetContext, tools: Nati
   context.addRelease(ui.bindGait(() => adapter.locomotionMode));
   const locationTitles = nativeWorldLocationTitles(section);
   describe.element(ui.root.querySelector(".world-location"), { title: locationTitles.sheetTitle, description: locationTitles.description }, "none");
-  describe.element(ui.root.querySelector('[data-action="attack"]'), { title: "Attack", description: "Plays the fighter's original attack clip. Fist and voice sounds play at its AttackItem/AttackVoice notifies (hit or miss); each AttackShot plays the target's defense and damage sounds on the selected or nearest target in reach.",
-    variables: () => [...tools.actorVariables("local-player", "fighter"), ...(combatAudio ? pickRows(combatAudio.describe(), ["combat.hitSounds", "combat.lastHit"]) : [])] }, "none");
+  describe.element(ui.root.querySelector('[data-action="attack"]'), { title: "Attack", description: "Plays the fighter's original attack clip only. Combat sounds follow a supplied attack record (Sandbox tab attack row): AttackItem and AttackVoice on the attacker, then the hit sound order and the gated damage sound on the target at each AttackShot.",
+    variables: () => [...tools.actorVariables("local-player", "fighter"), ...describeCombatSounds(combatSounds)] }, "none");
   describe.element(ui.root.querySelector(".diagnostics"), { title: "World diagnostics", description: "Frame rate, entity count and fighter position in browser metres. Debug tab shows camera and native coordinates.",
     variables: () => [{ name: "debug.fps", value: () => String(Math.round(scene.getEngine().getFps())), values: "frames per second", source: "AbstractEngine.getFps()", status: "presentation" }] }, "none");
 }
@@ -174,30 +173,22 @@ function attachMovementSection(section: DevSection, context: NativeSliceSheetCon
 }
 
 function attachCombatSection(section: DevSection, context: NativeSliceSheetContext, tools: NativeSliceSheetTools) {
-  const { adapter, specialAttackPreview, combatAudio } = context;
-  const { button, describe, actorVariables } = tools;
-  const actionGroup = section.group("actions", "Actions"), hitGroup = section.group("hit-sounds", "Hit sounds");
+  const { adapter, specialAttackPreview } = context;
+  const { button, actorVariables } = tools;
+  const actionGroup = section.group("actions", "Actions");
   const lifeGroup = section.group("life", "Life");
   const specialAttackText = specialAttackPreview.reason ??
-    "Original special-attack animation with its direct sound cues, the optional timed init effects (Effects tab) and hit sounds at its AttackShot. Full native skill playback remains unverified.";
+    "Original special-attack animation with its direct sound cues and the optional timed init effects (Effects tab). Full native skill playback remains unverified.";
   button(actionGroup, "Fighter attack", () => adapter.dispatch({ type: "set-animation", entityId: "local-player", animation: "attack" }),
-    { testId: "native-fighter-attack", hint: "Same as the HUD Attack action: the original attack clip, with hit sounds at AttackShot.", variables: () => actorVariables("local-player", "fighter") });
+    { testId: "native-fighter-attack", hint: "Same as the HUD Attack action: the original attack clip, without a supplied attack record.", variables: () => actorVariables("local-player", "fighter") });
   button(actionGroup, "Special attack preview", () => adapter.dispatch({ type: "preview-action", action: "special-attack" }),
     { testId: "native-special-attack-preview", disabled: specialAttackPreview.clip === null, hint: specialAttackText,
       variables: () => [{ name: "specialAttack.clip", value: () => specialAttackPreview.clip ?? "unavailable", values: "original clip", source: "fighter animation archive", status: "native" }, ...actorVariables("local-player", "fighter")] });
   if (specialAttackPreview.reason) actionGroup.note(specialAttackPreview.reason, { tone: "warning", testId: "native-special-attack-status" });
-  const combatControls = attachNativeCombatAudioControls(hitGroup.element, combatAudio, context.combatFailure, () => context.audio.mixer.unlock());
-  context.addRelease(() => combatControls.dispose());
-  const combatRows = combatControls.describe();
-  for (const card of combatControls.cards()) {
-    const description = card.description ?? combatRows.find(row => row.name === card.names[0])?.detail;
-    describe.element(card.element, { title: card.title, ...(description ? { description } : {}), variables: () => pickRows(combatRows, card.names) });
-  }
   button(lifeGroup, "Fighter death", () => adapter.dispatch({ type: "set-health", entityId: "local-player", health: 0 }),
     { hint: "Sets the fighter's synthetic health to 0: original death clip and death cue.", variables: () => actorVariables("local-player", "fighter") });
   button(lifeGroup, "Revive fighter", () => adapter.dispatch({ type: "set-health", entityId: "local-player", health: 100 }),
     { hint: "Restores the fighter's synthetic health.", variables: () => actorVariables("local-player", "fighter") });
-  return combatControls;
 }
 
 function attachEffectsSection(section: DevSection, context: NativeSliceSheetContext, tools: NativeSliceSheetTools): void {
@@ -282,12 +273,12 @@ export function attachNativeSliceSheet(context: NativeSliceSheetContext): Native
   attachHeadsUpDisplayCards(context, tools, gaitVariables);
   const audioControls = attachAudioSection(sections.audio, context, tools);
   attachMovementSection(sections.movement, context, tools, gaitVariables);
-  const combatControls = attachCombatSection(sections.combat, context, tools);
+  attachCombatSection(sections.combat, context, tools);
   attachNativeSliceCharacterSheet(sections.character, context, tools);
   const worldSheet = attachNativeSliceWorldSheet(sections.world, context, tools);
   attachEffectsSection(sections.effects, context, tools);
   return {
-    update() { audioControls.update(); combatControls.update(); },
+    update() { audioControls.update(); },
     failFlames(error) {
       flames.fail(error);
       ui.showStatus(`${flames.failure} World and saved materials retained.`);

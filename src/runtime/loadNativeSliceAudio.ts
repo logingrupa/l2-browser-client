@@ -4,18 +4,14 @@ import { createNativeActionCuePreview, type NativeActionCuePreview, type NativeA
 import { loadNativeWorldAudio, readNativeWorldAudioRecords } from "../assets/native/loadNativeWorldAudio";
 import { createWorldAmbience, type WorldAmbience } from "../audio/worldAmbience";
 import { createWorldMusic, type WorldMusic } from "../audio/worldMusic";
-import { loadNativeCombatAudio, type NativeCombatAudioBundle } from "../audio/loadNativeCombatAudio";
-import { createNativeCombatAudio, type NativeCombatActor, type NativeCombatAudio, type NativeCombatWorld } from "../audio/nativeCombatAudio";
 import { failureText, settle, type Settled } from "./settledTasks";
 
 export interface NativeSliceAudioLoads {
-  combat: Promise<Settled<NativeCombatAudioBundle | null>>;
   worldAudio: Promise<Settled<Awaited<ReturnType<typeof loadNativeWorldAudio>>>>;
 }
 
 export function beginNativeSliceAudioLoads(signal: AbortSignal): NativeSliceAudioLoads {
   return {
-    combat: settle(loadNativeCombatAudio(signal)),
     worldAudio: settle(readNativeWorldAudioRecords(signal).then(records => loadNativeWorldAudio(records, signal))),
   };
 }
@@ -32,8 +28,6 @@ export interface NativeSliceAudio {
   mixer: WorldAudioMixer;
   actionCues: NativeActionCuePreview;
   worldAudio: NativeSliceWorldAudioState;
-  combatBundle: NativeCombatAudioBundle | null;
-  combatBundleFailure: string | null;
   listenerFollowsLocalPawn: () => boolean;
 }
 
@@ -72,21 +66,6 @@ export async function loadNativeSliceAudio(loads: NativeSliceAudioLoads, inputs:
   inputs.addRelease(() => actionCues.dispose());
   const worldAudio: NativeSliceWorldAudioState = { ambience: null, music: null, failure: null, loading: inputs.hasWorldSection, onChange: null };
   if (inputs.hasWorldSection) watchWorldAudio(loads.worldAudio, mixer, worldAudio, inputs);
-  const combatResult = await loads.combat;
   inputs.validateLifetime();
-  return { mixer, actionCues, worldAudio,
-    combatBundle: combatResult.ok ? combatResult.value : null,
-    combatBundleFailure: combatResult.ok ? null : failureText(combatResult.error, "Original combat sounds failed to load."),
-    listenerFollowsLocalPawn: () => worldAudio.ambience !== null || worldAudio.music !== null };
-}
-
-export function createNativeSliceCombatAudio(audio: NativeSliceAudio, world: NativeCombatWorld, actors: readonly NativeCombatActor[],
-  addRelease: (release: () => void) => void): { combatAudio: NativeCombatAudio | null; combatFailure: string | null } {
-  try {
-    const combatAudio = createNativeCombatAudio(audio.combatBundle, audio.mixer, world, actors);
-    addRelease(() => combatAudio.dispose());
-    return { combatAudio, combatFailure: audio.combatBundleFailure };
-  } catch (error) {
-    return { combatAudio: null, combatFailure: audio.combatBundleFailure ?? failureText(error, "Combat hit sounds could not be prepared.") };
-  }
+  return { mixer, actionCues, worldAudio, listenerFollowsLocalPawn: () => worldAudio.ambience !== null || worldAudio.music !== null };
 }

@@ -65,6 +65,10 @@ export function characterCatalogKey(chargrpIndex: number): string {
   return `character:${requireCatalogInteger(chargrpIndex, 0, "Chargrp index")}`;
 }
 
+export function characterAttackVoiceCatalogKey(chargrpIndex: number, attackVoiceGroup: number): string {
+  return `${characterCatalogKey(chargrpIndex)}:attack-voice:${requireCatalogInteger(attackVoiceGroup, 0, "Attack voice group")}`;
+}
+
 export function actorSoundsCatalogKey(entityCatalogKey: string): string {
   if (!entityCatalogKey || entityCatalogKey.startsWith(generatedActorSoundBundlePrefix)) {
     throw new RangeError("Actor sounds are keyed by a nonempty entity catalog key.");

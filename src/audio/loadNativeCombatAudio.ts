@@ -1,5 +1,6 @@
 import { fetchVerifiedNativeResource } from "../assets/native/fetchVerifiedNativeResource";
 import { readNativeCatalog } from "../assets/native/readNativeCatalog";
+import { parseNativeCombatConfigNumbers, type NativeCombatConfigNumbers } from "./nativeCombatConfigNumbers";
 
 export type NativeCombatRole = "attackItem" | "attackVoice" | "defense" | "damage" | "cast" | "shot" | "critical" | "soulshot";
 type OriginalTableString = string;
@@ -39,6 +40,7 @@ export interface NativeCombatAudioBundle {
   readonly id: string;
   readonly manifestSha256: string;
   readonly selections: readonly NativeCombatSelection[];
+  readonly configNumbers: NativeCombatConfigNumbers;
   readonly sounds: readonly { key: string; bytes: Uint8Array }[];
 }
 
@@ -72,7 +74,7 @@ export function groupLessReferenceAgreesWithAdmittedExport(reference: string, ex
   return left.length === 2 && right.length >= 3 && left[0] === right[0] && left[1] === right.at(-1);
 }
 
-export function parseNativeCombatManifest(raw: unknown, manifestSha256: string, id = "native-combat-audio") {
+export function parseNativeCombatManifest(raw: unknown, manifestSha256: string, id: string) {
   const manifest = object(raw);
   requireMatch(manifest.schemaVersion === 1 && manifest.kind === "native-combat-audio-dependencies", "Unsupported combat-audio bundle");
   const sounds = new Map<string, { file: string; bytes: number; sha256: string; object: string; key: string }>();
@@ -118,12 +120,12 @@ export function parseNativeCombatManifest(raw: unknown, manifestSha256: string, 
       ...(integer(row.itemId) ? { itemId: row.itemId } : {}), ...(integer(row.skillId) ? { skillId: row.skillId } : {}),
       ...(integer(row.level) ? { level: row.level } : {}), numeric, roles });
   }
-  return { id, manifestSha256, selections, needed: [...needed].map(dependency => sounds.get(dependency)!) };
+  return { id, manifestSha256, selections, configNumbers: parseNativeCombatConfigNumbers(manifest.config),
+    needed: [...needed].map(dependency => sounds.get(dependency)!) };
 }
 
-export async function loadNativeCombatAudio(signal: AbortSignal,
-  options: { id?: string } = {}): Promise<NativeCombatAudioBundle | null> {
-  const id = options.id ?? "native-combat-audio";
+export async function loadNativeCombatAudio(signal: AbortSignal, options: { readonly id: string }): Promise<NativeCombatAudioBundle | null> {
+  const { id } = options;
   const { combatAudio } = await readNativeCatalog(signal);
   const matches = combatAudio.map(object).filter(entry => entry.id === id);
   requireMatch(matches.length <= 1, "Combat-audio catalog identity is duplicated");
@@ -135,5 +137,5 @@ export async function loadNativeCombatAudio(signal: AbortSignal,
   const sounds = await Promise.all(parsed.needed.map(async sound =>
     ({ key: sound.key, bytes: await resource(prefix + sound.file, sound.sha256, sound.bytes, signal) })));
   signal.throwIfAborted();
-  return { id: parsed.id, manifestSha256: manifestHash, selections: parsed.selections, sounds };
+  return { id: parsed.id, manifestSha256: manifestHash, selections: parsed.selections, configNumbers: parsed.configNumbers, sounds };
 }

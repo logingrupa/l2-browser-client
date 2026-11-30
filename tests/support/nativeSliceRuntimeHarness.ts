@@ -31,7 +31,6 @@ vi.mock("../../src/scene/world/nativeSkyPresentation", () => ({ createNativeSkyP
 vi.mock("../../src/runtime/mountSandboxWindowLayer", () => ({ mountSandboxWindowLayer: runtimeBoundaryMocks.sandboxWindowLayer }));
 vi.mock("../../src/audio/worldAudioControls", () => ({ attachWorldAudioControls: runtimeBoundaryMocks.audioControls }));
 vi.mock("../../src/audio/nativeFootstepControls", () => ({ attachNativeFootstepControls: () => ({ dispose() {}, refresh() {}, describe: () => [] }) }));
-vi.mock("../../src/audio/nativeCombatAudioControls", () => ({ attachNativeCombatAudioControls: () => ({ update() {}, dispose() {}, describe: () => [], cards: () => [] }) }));
 vi.mock("../../src/ui/nativeLocomotionControls", () => ({ attachNativeLocomotionControls: () => ({ dispose() {} }) }));
 vi.mock("../../src/ui/nativeAnimationAliasTable", () => ({ attachNativeAnimationAliasTable: () => ({ refresh() {}, dispose() {} }) }));
 vi.mock("../../src/ui/AssetImportPanel", () => ({ attachAssetImport: runtimeBoundaryMocks.assetImport }));
