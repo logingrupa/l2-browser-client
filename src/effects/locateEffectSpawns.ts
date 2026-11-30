@@ -1,16 +1,19 @@
-import type { RotatorUnits } from "../shared/math/rotator";
+import type { NativePawnSkeletalOwner } from "../assets/native/nativePawnSkeletalOwner";
 import type { MovementSourceCylinder } from "../runtime/worldMovementWiring";
+import { headingTowards } from "../scene/world/movement/pawnHeadingTowards";
+import type { RotatorUnits } from "../shared/math/rotator";
 import type { SkillDispatchEffectActorSpawn } from "./skillDispatchEffectActor";
-import { locateEffectSpawnRotation, locateEffectWorldOffset, sourcePlacementPose, type LocateEffectOwnerMesh } from "./skillEffectActorPoses";
-import type { LocateEffectPlacement } from "./skillEffectPlacements";
+import { locateEffectSpawnRotation, locateEffectWorldOffset, sourcePlacementPose } from "./skillEffectActorPoses";
+import type { LocateEffectAttachMethod, LocateEffectPlacement } from "./skillEffectPlacements";
 
 export interface LocateEffectPawn extends MovementSourceCylinder {
-  readonly mesh: LocateEffectOwnerMesh;
+  readonly skeletalOwner: NativePawnSkeletalOwner;
 }
 
 export interface LocateEffectStageMoment {
   readonly caster: LocateEffectPawn | null;
   readonly target: LocateEffectPawn | null;
+  readonly casterTurnsToTarget: boolean;
   readonly castingLifeSeconds: number | null;
   readonly elapsedSeconds: number;
 }
@@ -29,12 +32,20 @@ export const locateEffectCastingLifeRule = {
 
 export const locateEffectCastingEffectScaleUnresolvedGap = "locate-effect-casting-effect-scale-unresolved";
 export const locateEffectSizeScaleRadiusUnresolvedGap = "locate-effect-size-scale-radius-unresolved";
-export const locateEffectTrailFollowUnverifiedGap = "locate-effect-trail-follow-unverified";
+export const locateEffectTrailFollowUnportedGap = "locate-effect-trail-follow-unported";
 export const locateEffectShotPendingGateUnverifiedGap = "locate-effect-shot-pending-gate-unverified";
+export const locateEffectAimOrCasterRotationUnresolvedGap = "locate-effect-aim-or-caster-rotation-unresolved";
+export const locateEffectProjectileBranchUnportedGap = "locate-effect-projectile-branch-unported";
 export const skillEffectShotAssociatedTargetsUnportedGap = "skill-effect-shot-associated-targets-unported";
+
+const spawnPlacedAttachMethods: ReadonlySet<LocateEffectAttachMethod> = new Set(["none", "trail"]);
 
 export function skillEffectAnchorUnavailableReason(side: string): string {
   return `skill-effect-anchor-unavailable:${side}`;
+}
+
+export function locateEffectAttachUnportedReason(placement: LocateEffectPlacement): string | null {
+  return spawnPlacedAttachMethods.has(placement.attachMethod) ? null : `locate-effect-attach-unported:${placement.attachMethod}`;
 }
 
 export function locateEffectCastingLifeSeconds(shotTimeSeconds: number, magicType: number): number | null {
@@ -43,17 +54,24 @@ export function locateEffectCastingLifeSeconds(shotTimeSeconds: number, magicTyp
   return Math.fround(shotTimeSeconds + (magicType === rule.shortenedMagicType ? rule.shortenedShotTimeOffsetSeconds : rule.shotTimeOffsetSeconds));
 }
 
-function attachMethodGaps(placement: LocateEffectPlacement): string[] {
-  if (placement.attachMethod === "none") return [];
-  return [placement.attachMethod === "trail" ? locateEffectTrailFollowUnverifiedGap : `locate-effect-attach-unported:${placement.attachMethod}`];
-}
-
 export function locateEffectPlacementGaps(placement: LocateEffectPlacement): string[] {
-  return [...attachMethodGaps(placement),
+  return [...placement.attachMethod === "trail" ? [locateEffectTrailFollowUnportedGap] : [],
+    ...placement.useCharacterRotation ? [] : [locateEffectAimOrCasterRotationUnresolvedGap],
+    ...placement.useCharacterRotation && placement.attachMethod !== "none" ? [] : [locateEffectProjectileBranchUnportedGap],
     ...placement.side === "caster" ? [locateEffectCastingEffectScaleUnresolvedGap] : [],
     ...placement.sizeScale ? [locateEffectSizeScaleRadiusUnresolvedGap] : [],
     ...placement.stage === "shot" ? [locateEffectShotPendingGateUnverifiedGap] : [],
     ...placement.onMultiTarget ? [skillEffectShotAssociatedTargetsUnportedGap] : []];
+}
+
+function pawnRotation(yawUnits: number): RotatorUnits {
+  return { pitch: 0, yaw: yawUnits, roll: 0 };
+}
+
+function locateEffectRotation(placement: LocateEffectPlacement, owner: LocateEffectPawn, caster: LocateEffectPawn, moment: LocateEffectStageMoment): RotatorUnits {
+  if (placement.useCharacterRotation) return pawnRotation(owner.yawUnits);
+  const { target } = moment;
+  return pawnRotation(moment.casterTurnsToTarget && target !== null ? headingTowards(caster.location, target.location) : caster.yawUnits);
 }
 
 export function locateEffectActorSpawn(placement: LocateEffectPlacement, moment: LocateEffectStageMoment): LocateEffectSpawnRead {
@@ -61,9 +79,8 @@ export function locateEffectActorSpawn(placement: LocateEffectPlacement, moment:
   if (caster === null) return { status: "unplaced", reason: skillEffectAnchorUnavailableReason("caster") };
   const owner = placement.side === "target" ? moment.target : caster;
   if (owner === null) return { status: "unplaced", reason: skillEffectAnchorUnavailableReason(placement.side) };
-  const rotation: RotatorUnits = { pitch: 0, yaw: caster.yawUnits, roll: 0 };
-  const worldOffset = locateEffectWorldOffset({ offset: placement.offset, relativeToCylinder: placement.relativeToCylinder, rotation,
-    owner: { collisionRadiusUnits: owner.collisionRadiusUnits, collisionHeightUnits: owner.collisionHeightUnits, mesh: owner.mesh } });
+  const rotation = locateEffectRotation(placement, owner, caster, moment);
+  const worldOffset = locateEffectWorldOffset({ offset: placement.offset, relativeToCylinder: placement.relativeToCylinder, rotation, owner });
   const spawnLocation = { x: Math.fround(owner.location.x + worldOffset.offset.x), y: Math.fround(owner.location.y + worldOffset.offset.y),
     z: Math.fround(owner.location.z + worldOffset.offset.z) };
   const spawnRotation = locateEffectSpawnRotation(rotation);

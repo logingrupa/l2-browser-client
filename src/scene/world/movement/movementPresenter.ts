@@ -28,7 +28,6 @@ export interface MovementPawnInspection {
   readonly location: Vector3;
   readonly feetPosition: SourcePosition;
   readonly collisionRadius: number;
-  readonly collisionHeight: number;
   readonly heading: number;
   readonly mode: PawnPhysicsMode;
   readonly floor: CollisionPrimitive | null;
@@ -348,7 +347,7 @@ export function createMovementPresenter(options: MovementPresenterOptions): Move
       return {
         pawns: [...pawnsByEntityId].map(([entityId, pawn]) => ({
           entityId, location: pawn.simulation.body.location, feetPosition: feetOf(pawn.simulation), collisionRadius: pawn.simulation.body.collisionRadius,
-          collisionHeight: pawn.simulation.body.collisionHeight, heading: pawn.simulation.yaw,
+          heading: pawn.simulation.yaw,
           mode: pawn.simulation.body.mode, floor: pawn.simulation.body.floor, isMoving: pawn.simulation.goal !== null, heldReason: pawn.heldReason,
         })),
       };

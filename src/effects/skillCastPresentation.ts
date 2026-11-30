@@ -4,6 +4,7 @@ import { skillCatalogKey, type NativeCatalogIndex, type NativeCatalogLookup } fr
 import { drawNativeSessionSeed } from "../assets/native/nativeSessionSeed";
 import type { WorldEvent } from "../world/worldTypes";
 import { lookupCastSkill, type CastSkillIndex } from "./castSkillIndex";
+import { locateEffectAttachUnportedReason } from "./locateEffectSpawns";
 import {
   createEffectResourceCache, effectPrimitiveTextureUnresolvedReason, loadCastSkillEffectBundle, simulatedEffectEmitterClasses, type EffectBundle, type EffectComponent,
 } from "./nativeEffectComponents";
@@ -139,9 +140,10 @@ function stagePlacementsOf(bundle: EffectBundle): StagePlacements {
   });
   const locateReads = recordedLocateEffectPlacements(bundle.manifest).map((read): LocateEffectPlacementRead => {
     if (read.status !== "placed") return read;
-    const featureRead = featureReadOf(read.placement.actorObject);
-    return featureRead.status === "parsed" ? read
-      : { status: "unplaced", actorObject: read.placement.actorObject, sourceStage: read.placement.sourceStage, reason: featureRead.reason };
+    const { actorObject, sourceStage } = read.placement, attachUnportedReason = locateEffectAttachUnportedReason(read.placement);
+    if (attachUnportedReason !== null) return { status: "unplaced", actorObject, sourceStage, reason: attachUnportedReason };
+    const featureRead = featureReadOf(actorObject);
+    return featureRead.status === "parsed" ? read : { status: "unplaced", actorObject, sourceStage, reason: featureRead.reason };
   });
   const featureGaps = [...new Set([...featureReadsByActor.values()].flatMap(read => read.status === "parsed" ? read.featureGaps : []))].sort();
   return { dispatch, locateReads, featureGaps,
@@ -244,7 +246,7 @@ export function createSkillCastPresentation(context: SkillCastPresentationContex
         if (disposed || latestPreloadKey !== key) return;
         replacePreloadedBundle(bundle);
         prepareStagePlaybacks(key, bundle);
-      }, (failure: unknown) => { if (!disposed) bundlePreloadFailures.set(key, { key, failure: failureMessage(failure) }); });
+      }).catch((failure: unknown) => { if (!disposed) bundlePreloadFailures.set(key, { key, failure: failureMessage(failure) }); });
     },
     async present(event) {
       if (disposed) throw new Error("Skill cast presentation: the presentation is disposed.");

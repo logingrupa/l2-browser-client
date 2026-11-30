@@ -18,19 +18,19 @@ describe("LocateEffect placement decode", () => {
     const reads = recordedLocateEffectPlacements(servedIceBoltManifest);
     expect(reads).toEqual([
       { status: "placed", placement: { actorObject: castingActorObject, stage: "init", sourceStage: "CastingActions", side: "caster", attachMethod: "trail",
-        offset: { x: 0, y: 0, z: -1 }, relativeToCylinder: true, sizeScale: true, onMultiTarget: false, unappliedFields: ["AttachOn", "bSizeScale"] } },
+        offset: { x: 0, y: 0, z: -1 }, relativeToCylinder: true, useCharacterRotation: false, sizeScale: true, onMultiTarget: false, unappliedFields: ["AttachOn", "bSizeScale"] } },
       { status: "placed", placement: { actorObject: shotActorObject, stage: "shot", sourceStage: "ShotActions", side: "target", attachMethod: "trail",
-        offset: { x: 0, y: 0, z: 0 }, relativeToCylinder: true, sizeScale: false, onMultiTarget: true, unappliedFields: ["AttachOn", "bOnMultiTarget"] } },
+        offset: { x: 0, y: 0, z: 0 }, relativeToCylinder: true, useCharacterRotation: false, sizeScale: false, onMultiTarget: true, unappliedFields: ["AttachOn", "bOnMultiTarget"] } },
     ]);
     const [casting] = reads;
     expect(casting?.status === "placed" && locateEffectPlacementInspection(casting.placement)).toEqual({ actorObject: castingActorObject, source: "locate-effect",
       side: "caster", sourceStage: "CastingActions", unappliedFields: ["AttachOn", "bSizeScale"] });
   });
 
-  it("keeps fields it does not apply listed and drops AttachOn None from the list", () => {
+  it("keeps fields it does not apply listed, drops AttachOn None from the list and decodes bUseCharacterRotation", () => {
     const manifest = withCastingStage(stage => { stage.effectiveProperties = { ...stage.effectiveProperties, AttachOn: 0, bUseCharacterRotation: true, SpawnDelay: .5 }; });
     const [casting] = recordedLocateEffectPlacements(manifest);
-    expect(casting).toMatchObject({ status: "placed", placement: { attachMethod: "none", unappliedFields: ["SpawnDelay", "bSizeScale", "bUseCharacterRotation"] } });
+    expect(casting).toMatchObject({ status: "placed", placement: { attachMethod: "none", useCharacterRotation: true, unappliedFields: ["SpawnDelay", "bSizeScale"] } });
   });
 
   it("names a LocateEffect stage other than CastingActions and ShotActions instead of placing it", () => {
@@ -44,6 +44,7 @@ describe("LocateEffect placement decode", () => {
     ["a fractional AttachOn", { AttachOn: 1.5 }, /AttachOn is malformed/],
     ["an offset without Z", { offset: { X: 0, Y: 0 } }, /offset is malformed/],
     ["a string bSizeScale", { bSizeScale: "true" }, /bSizeScale is malformed/],
+    ["a numeric bUseCharacterRotation", { bUseCharacterRotation: 1 }, /bUseCharacterRotation is malformed/],
   ])("refuses %s", (_label, patch, message) => {
     const manifest = withCastingStage(stage => { stage.effectiveProperties = { ...stage.effectiveProperties, ...patch }; });
     expect(() => recordedLocateEffectPlacements(manifest)).toThrow(message);

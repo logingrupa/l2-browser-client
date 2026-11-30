@@ -1,6 +1,7 @@
 import type { Scene } from "@babylonjs/core/scene";
 import type { EntityRegistry } from "../entities/EntityRegistry";
 import type { NativeCatalogIndex } from "../assets/native/nativeCatalogIndex";
+import type { NativePawnSkeletalOwner } from "../assets/native/nativePawnSkeletalOwner";
 import { buildCastSkillIndex } from "../effects/castSkillIndex";
 import { createSkillCastPresentation, type SkillCastPresentation } from "../effects/skillCastPresentation";
 import type { SkillDispatchEffectSources } from "../effects/skillDispatchEffectCast";
@@ -25,7 +26,7 @@ export interface NativeSliceEffectInputs {
   effectComponentRecords: readonly unknown[];
   casterRightHandBone: CasterRightHandBoneBinding | null;
   pawnCylinder: (entityId: string) => MovementSourceCylinder | null;
-  pawnMeshIdentity: (entityId: string) => string | null;
+  pawnSkeletalOwner: (entityId: string) => NativePawnSkeletalOwner;
   specialAttackClip: string | null;
   signal: AbortSignal;
   validateLifetime: () => void;
@@ -49,10 +50,10 @@ export function registryRightHandBone(registry: Pick<EntityRegistry, "attachment
 const localPlayerAlive = (registry: EntityRegistry) => () => (registry.localPlayer?.health ?? 0) > 0;
 
 function createRegistrySkillCastPresentation(inputs: NativeSliceEffectInputs): Pick<NativeSliceEffects, "skillCast" | "skillCastFailure"> {
-  const { scene, registry, catalogIndex, signal, casterRightHandBone, pawnCylinder, pawnMeshIdentity } = inputs;
+  const { scene, registry, catalogIndex, signal, casterRightHandBone, pawnCylinder, pawnSkeletalOwner } = inputs;
   try {
     const skillCast = createSkillCastPresentation({ scene, catalogIndex, castSkillIndex: buildCastSkillIndex(inputs.effectComponentRecords), signal,
-      dispatch: { pawnCylinder, pawnMeshIdentity, rightHandBone: registryRightHandBone(registry, casterRightHandBone) } });
+      dispatch: { pawnCylinder, pawnSkeletalOwner, rightHandBone: registryRightHandBone(registry, casterRightHandBone) } });
     inputs.addRelease(() => skillCast.dispose());
     return { skillCast, skillCastFailure: null };
   } catch (error) {

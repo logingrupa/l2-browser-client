@@ -25,6 +25,7 @@ export interface LocateEffectPlacement {
   readonly attachMethod: LocateEffectAttachMethod;
   readonly offset: SourceVector3;
   readonly relativeToCylinder: boolean;
+  readonly useCharacterRotation: boolean;
   readonly sizeScale: boolean;
   readonly onMultiTarget: boolean;
   readonly unappliedFields: readonly string[];
@@ -41,7 +42,7 @@ export const locateEffectRelativeToCylinderDefault = {
 } as const;
 const locateEffectStageOfSourceStage: Readonly<Record<string, LocateEffectStage>> = { CastingActions: "init", ShotActions: "shot" };
 const zeroOffset: SourceVector3 = { x: 0, y: 0, z: 0 };
-const alwaysAppliedFields: ReadonlySet<string> = new Set(["EffectClass", "bSpawnOnTarget", "offset", "bRelativeToCylinder"]);
+const alwaysAppliedFields: ReadonlySet<string> = new Set(["EffectClass", "bSpawnOnTarget", "offset", "bRelativeToCylinder", "bUseCharacterRotation"]);
 const appliedWhenFalseFields: ReadonlySet<string> = new Set(["bSizeScale", "bOnMultiTarget"]);
 const appliedAttachOnValue = 0;
 
@@ -86,6 +87,7 @@ function locateEffectPlacementOf(actorObject: string, stage: EffectStageRecord):
   return { status: "placed", placement: {
     actorObject, stage: locateStage, sourceStage: stage.stage, side: spawnOnTarget ? "target" : "caster", attachMethod: attachMethodOf(stage),
     offset: offsetOf(stage), relativeToCylinder: booleanFieldOf(stage, "bRelativeToCylinder", locateEffectRelativeToCylinderDefault.value),
+    useCharacterRotation: booleanFieldOf(stage, "bUseCharacterRotation", false),
     sizeScale: booleanFieldOf(stage, "bSizeScale", false), onMultiTarget: booleanFieldOf(stage, "bOnMultiTarget", false), unappliedFields: unappliedFieldsOf(stage),
   } };
 }

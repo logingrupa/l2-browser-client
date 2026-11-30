@@ -1,6 +1,7 @@
 import { Matrix, Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { NativeBoneAnchorView } from "../assets/native/NativeActor";
+import type { NativePawnSkeletalOwner } from "../assets/native/nativePawnSkeletalOwner";
 import { rotatorAxes, type RotatorUnits } from "../shared/math/rotator";
 import type { Vector3 as SourceVector3 } from "../shared/math/vector3";
 import { sourcePositionToWorld, type SourcePosition } from "../world/sourceFrame";
@@ -10,14 +11,9 @@ export interface SkillEffectActorPose {
   readonly rotation: Quaternion;
 }
 
-export type LocateEffectOwnerMesh =
-  | { readonly kind: "skeletal"; readonly meshIdentity: string | null }
-  | { readonly kind: "not-skeletal" };
-
 export interface LocateEffectOwnerCylinder {
   readonly collisionRadiusUnits: number;
-  readonly collisionHeightUnits: number;
-  readonly mesh: LocateEffectOwnerMesh;
+  readonly skeletalOwner: NativePawnSkeletalOwner;
 }
 
 export interface LocateEffectOffsetInput {
@@ -32,19 +28,19 @@ export interface LocateEffectWorldOffset {
   readonly gaps: readonly string[];
 }
 
-interface VerifiedLocateEffectSkeletalOwner {
+interface VerifiedLocateEffectMeshOriginZ {
   readonly meshIdentity: string;
   readonly originZ: number;
-  readonly drawScale: number;
   readonly source: string;
 }
 
-export const verifiedLocateEffectSkeletalOwners: readonly VerifiedLocateEffectSkeletalOwner[] = [{
-  meshIdentity: "Magic.MMagic_m000_f", originZ: Math.fround(25.299999237060547), drawScale: 1,
+export const verifiedLocateEffectMeshOriginZ: readonly VerifiedLocateEffectMeshOriginZ[] = [{
+  meshIdentity: "Magic.MMagic_m000_f", originZ: Math.fround(25.299999237060547),
   source: "rea-in/20261129-power-strike-cast-pc1b-verify report.md:39 pc1b-6-magic-origin: Origin.Z 0x41ca6666 at mesh+0x98, dz = offset.Z x Origin.Z x DrawScale, "
-    + "Ice Bolt fixture dz -25.3; rea-in/20261129-power-strike-cast-pc1 q10.json fixture casterMesh Magic.MMagic_m000_f, casterDrawScale 1",
+    + "Ice Bolt fixture dz -25.3; rea-in/20261129-power-strike-cast-pc1 q10.json fixture casterMesh Magic.MMagic_m000_f at casterDrawScale 1",
 }];
 
+export const locateEffectOwnerDrawScaleUnresolvedGap = "locate-effect-owner-draw-scale-unresolved";
 const zeroOffset: SourceVector3 = { x: 0, y: 0, z: 0 };
 
 export function locateEffectOriginZUnresolvedGap(meshIdentity: string | null): string {
@@ -59,21 +55,23 @@ export function locateEffectSpawnRotation(rotation: RotatorUnits): RotatorUnits 
   return { pitch: 0, yaw: rotation.yaw, roll: rotation.roll };
 }
 
-function cylinderHeightScale(owner: LocateEffectOwnerCylinder): { readonly scale: number } | { readonly gap: string } {
-  if (owner.mesh.kind === "not-skeletal") return { scale: owner.collisionHeightUnits };
-  const meshIdentity = owner.mesh.meshIdentity, verified = verifiedLocateEffectSkeletalOwners.find(row => row.meshIdentity === meshIdentity);
-  return verified === undefined ? { gap: locateEffectOriginZUnresolvedGap(meshIdentity) } : { scale: Math.fround(verified.originZ * verified.drawScale) };
+function skeletalHeightScale(owner: NativePawnSkeletalOwner): { readonly scale: number } | { readonly gaps: readonly string[] } {
+  const { meshIdentity, drawScale } = owner;
+  const verified = meshIdentity === null ? undefined
+    : verifiedLocateEffectMeshOriginZ.find(row => row.meshIdentity.toLowerCase() === meshIdentity.toLowerCase());
+  if (verified !== undefined && drawScale !== null) return { scale: Math.fround(verified.originZ * drawScale) };
+  return { gaps: [...verified === undefined ? [locateEffectOriginZUnresolvedGap(meshIdentity)] : [], ...drawScale === null ? [locateEffectOwnerDrawScaleUnresolvedGap] : []] };
 }
 
 export function locateEffectWorldOffset(input: LocateEffectOffsetInput): LocateEffectWorldOffset {
   const { offset, owner } = input;
   if (!input.relativeToCylinder) return { offset, gaps: [] };
   if (offset.x === 0 && offset.y === 0 && offset.z === 0) return { offset: zeroOffset, gaps: [] };
-  const height = cylinderHeightScale(owner);
+  const height = skeletalHeightScale(owner.skeletalOwner);
   const local = { x: Math.fround(owner.collisionRadiusUnits * offset.x), y: offset.y, z: "scale" in height ? Math.fround(offset.z * height.scale) : 0 };
-  const axes = rotatorAxes(locateEffectSpawnRotation(input.rotation));
+  const axes = rotatorAxes(input.rotation);
   const rotatedAlong = (axis: "x" | "y" | "z") => Math.fround(local.x * axes.forward[axis] + local.y * axes.right[axis] + local.z * axes.up[axis]);
-  return { offset: { x: rotatedAlong("x"), y: rotatedAlong("y"), z: rotatedAlong("z") }, gaps: "gap" in height ? [height.gap] : [] };
+  return { offset: { x: rotatedAlong("x"), y: rotatedAlong("y"), z: rotatedAlong("z") }, gaps: "gaps" in height ? height.gaps : [] };
 }
 
 export function boneOrthoPose(anchor: NativeBoneAnchorView): SkillEffectActorPose | null {

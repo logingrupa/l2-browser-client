@@ -87,7 +87,7 @@ describe("sandbox skill-cast wiring", () => {
     releases.push(() => { scene.dispose(); engine.dispose(); });
     const nodesBefore = scene.transformNodes.length;
     const presentation = createSkillCastPresentation({ scene, catalogIndex: skillIndex, castSkillIndex: buildCastSkillIndex([]),
-      dispatch: { rightHandBone: () => null, pawnCylinder: () => null, pawnMeshIdentity: () => null }, signal: new AbortController().signal });
+      dispatch: { rightHandBone: () => null, pawnCylinder: () => null, pawnSkeletalOwner: () => ({ meshIdentity: null, drawScale: null }) }, signal: new AbortController().signal });
     releases.push(() => presentation.dispose());
     const { emit, note } = attachWithSkillCast(presentation);
     emit({ type: "skill-cast", casterId: "local-player", skillId: 999999, level: 1, hitTimeMilliseconds: 1080, targetId: "native-musveren" });

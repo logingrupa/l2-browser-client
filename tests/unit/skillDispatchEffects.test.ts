@@ -79,14 +79,14 @@ function presentedPowerStrike(manifest: EffectManifest = enrolledManifest) {
   hand.parent = rig;
   hand.position.set(.5, 1, 0);
   const cylinders = new Map<string, MovementSourceCylinder>([
-    ["local-player", { location: { x: 0, y: 0, z: 0 }, collisionRadiusUnits: 9, collisionHeightUnits: 23, yawUnits: 0 }],
-    ["native-musveren", { location: { x: 0, y: 100, z: 0 }, collisionRadiusUnits: servedMusverenCollisionRadius, collisionHeightUnits: 23, yawUnits: 0 }],
+    ["local-player", { location: { x: 0, y: 0, z: 0 }, collisionRadiusUnits: 9, yawUnits: 0 }],
+    ["native-musveren", { location: { x: 0, y: 100, z: 0 }, collisionRadiusUnits: servedMusverenCollisionRadius, yawUnits: 0 }],
   ]);
   const runtimeRelease = new AbortController();
   const presentation = createSkillCastPresentation({ scene, catalogIndex, signal: runtimeRelease.signal,
     castSkillIndex: buildCastSkillIndex([{ id: "interlude:skill:3:level:1:raw-source-dispatch", manifestSha256: servedManifestSha256,
       manifest: `/l2/effects/${servedManifestSha256}/manifest.json` }]),
-    dispatch: { pawnCylinder: entityId => cylinders.get(entityId) ?? null, pawnMeshIdentity: () => null,
+    dispatch: { pawnCylinder: entityId => cylinders.get(entityId) ?? null, pawnSkeletalOwner: () => ({ meshIdentity: null, drawScale: null }),
       rightHandBone: entityId => entityId === "local-player" ? { boneName: "Weapon_R_Bone", anchor: { root: hand, isValid: () => !hand.isDisposed() } } : null } });
   releases.push(() => presentation.dispose());
   const stage = (transition: SkillCastStageTransition, event: SkillCastEvent = powerStrikeCast) => presentation.observeStage({ event, transition });
@@ -118,6 +118,17 @@ describe("skill cast dispatch effects", () => {
     expect(inspection.emitterActors).toBe(2);
     expect(inspection.placements.map(placement => [placement.actorObject, placement.source, placement.side, placement.sourceStage])).toEqual([
       [shotActorObject, "dispatch-stage", "target", "shot"], [initActorObject, "dispatch-stage", "caster", "init"]]);
+  });
+
+  it("lists the unported emitter features of the s_u002_a and p_u004_a dispatch actors as Power Strike feature gaps, none for the served records", async () => {
+    expect((await presentedPowerStrike().presentation.present(powerStrikeCast)).featureGaps).toEqual([]);
+    const withUnportedFeatures = structuredClone(enrolledManifest);
+    const componentOf = (object: string) => withUnportedFeatures.components.find(component => component.object === object)!;
+    const initMesh = componentOf(`${initActorObject}.MeshEmitter2`), shotMesh = componentOf(`${shotActorObject}.MeshEmitter15`);
+    initMesh.properties.UseCollision = initMesh.effectiveProperties.UseCollision = true;
+    shotMesh.properties.WeatherEffect = shotMesh.effectiveProperties.WeatherEffect = true;
+    expect((await presentedPowerStrike(withUnportedFeatures).presentation.present(powerStrikeCast)).featureGaps).toEqual([
+      `${shotActorObject}.MeshEmitter15 emitter-feature-unported:WeatherEffect`, `${initActorObject}.MeshEmitter2 emitter-feature-unported:UseCollision`]);
   });
 
   it("attaches the init actor to the caster Weapon_R_Bone, follows the bone each frame and applies neither the bone scale nor DrawScale", async () => {

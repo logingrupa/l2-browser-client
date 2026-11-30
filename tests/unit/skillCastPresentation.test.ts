@@ -40,16 +40,17 @@ vi.mock("../../src/effects/loadEffectComponent", () => ({
 const spriteFixture = readSyntheticParticleFixture("synthetic-sprite");
 const actorObject = spriteFixture.actor.object;
 const releases: (() => void)[] = [];
-const casterCylinder: MovementSourceCylinder = { location: { x: 10, y: 20, z: 30 }, collisionRadiusUnits: 9, collisionHeightUnits: 23, yawUnits: 0 };
+const casterCylinder: MovementSourceCylinder = { location: { x: 10, y: 20, z: 30 }, collisionRadiusUnits: 9, yawUnits: 0 };
 const castSourcesWithoutTarget = { rightHandBone: () => null, pawnCylinder: (entityId: string) => entityId === "local-player" ? casterCylinder : null,
-  pawnMeshIdentity: () => null };
+  pawnSkeletalOwner: () => ({ meshIdentity: null, drawScale: null }) };
+const attachOnNone = 0, attachOnRightHand = 1, attachOnOutOfRange = 8;
 const initTransition: SkillCastStageTransition = { kind: "init", atSeconds: 0, shotTimeSeconds: 1, magicType: 2 };
 const shotTransition: SkillCastStageTransition = { kind: "shot", atSeconds: 1, clipSeconds: .5, notifyClipSeconds: .5, pending: 2 };
 afterEach(() => { releases.splice(0).reverse().forEach(release => release()); bundlesByManifestSha256.clear(); });
 
-function casterStage(effectObject: string): EffectStageRecord {
+function casterStage(effectObject: string, attachOn: number = attachOnNone): EffectStageRecord {
   return { class: "Engine.SkillAction_LocateEffect", stage: "CastingActions", effectObject: effectObject.toLowerCase(),
-    effectiveProperties: { AttachOn: 1, EffectClass: { class: "Object", object: effectObject }, bRelativeToCylinder: true } };
+    effectiveProperties: { AttachOn: attachOn, EffectClass: { class: "Object", object: effectObject }, bRelativeToCylinder: true } };
 }
 
 function syntheticBundle(manifestSha256: string, stages: readonly EffectStageRecord[]): EffectBundle {
@@ -112,13 +113,34 @@ describe("skill cast presentation", () => {
     const cast = castOf(7, 2, "npc-1");
     const inspection = await presentation.present(cast);
     expect(inspection).toMatchObject({ key: "skill:7:2", catalogStatus: "converted", reason: null, emitterActors: 1, notDrawn: [],
-      placements: [{ actorObject, source: "locate-effect", side: "caster", sourceStage: "CastingActions", unappliedFields: ["AttachOn"] }] });
+      placements: [{ actorObject, source: "locate-effect", side: "caster", sourceStage: "CastingActions", unappliedFields: [] }] });
     expect(lastCast().actors).toEqual([]);
     presentation.observeStage({ event: cast, transition: initTransition });
     await flushLoads();
     expect(lastCast().actors).toMatchObject([{ actorObject, stage: "init", status: "playing", spawnLocation: [10, 20, 30], attachBone: null }]);
-    expect(lastCast().actors[0]!.gaps).toEqual(expect.arrayContaining(["locate-effect-attach-unported:right-hand", "locate-effect-casting-effect-scale-unresolved"]));
+    expect(lastCast().actors[0]!.gaps).toEqual(expect.arrayContaining(["locate-effect-aim-or-caster-rotation-unresolved", "locate-effect-casting-effect-scale-unresolved"]));
     expect(lastCast().effectActorReferences).toEqual([actorObject]);
+  });
+
+  it("lists a bone-attached LocateEffect actor as not drawn under its unported attach method and spawns nothing at the init stage", async () => {
+    const { presentation, lastCast, playbackRootsInScene } = presentedSkill(17, 1, [casterStage(actorObject, attachOnRightHand)]);
+    const cast = castOf(17, 1, "npc-1");
+    expect(await presentation.present(cast)).toMatchObject({ emitterActors: 0, placements: [], featureGaps: [],
+      notDrawn: [{ object: actorObject, reason: "locate-effect-attach-unported:right-hand" }] });
+    presentation.observeStage({ event: cast, transition: initTransition });
+    await flushLoads();
+    expect(lastCast()).toMatchObject({ actors: [], unplaced: [], effectActorReferences: [] });
+    expect(playbackRootsInScene()).toEqual([]);
+  });
+
+  it("records a LocateEffect decode refusal of a preloaded bundle as a preload failure and fails the cast of that bundle", async () => {
+    const { presentation, lastCast } = presentedSkill(16, 1, [casterStage(actorObject, attachOnOutOfRange)]);
+    const malformedAttachOn = /LocateEffect placement: .* CastingActions AttachOn is malformed in the effect manifest\./;
+    presentation.prepare(16, 1);
+    await flushLoads();
+    expect(presentation.effectsInspection().bundlePreloadFailures).toEqual([{ key: "skill:16:1", failure: expect.stringMatching(malformedAttachOn) }]);
+    await expect(presentation.present(castOf(16, 1))).rejects.toThrow(malformedAttachOn);
+    expect(lastCast()).toMatchObject({ status: "released", actors: [] });
   });
 
   it("reads every cast's bundle through the one verified resource cache the presentation owns", async () => {
@@ -190,7 +212,8 @@ describe("skill cast presentation", () => {
     const inspection = await presentation.present(cast);
     expect(inspection).toMatchObject({ reason: null, emitterActors: 1, placements: [{ actorObject, source: "locate-effect", side: "caster" }] });
     expect(inspection.notDrawn).toEqual([{ object: malformedActorObject, reason: expect.stringMatching(/^Emitter record .*SpriteEmitter0: field .* has no Interlude class default/) }]);
-    expect(inspection.featureGaps.every(gap => gap.startsWith(spriteFixture.components[0]!.object))).toBe(true);
+    expect(inspection.featureGaps).toEqual([`${spriteFixture.components[0]!.object} emitter-feature-unported:BlendBetweenSubdivisions`,
+      `${spriteFixture.components[0]!.object} emitter-feature-unported:UseDirectionAs`]);
     await flushLoads();
     expect(presentation.effectsInspection()).toMatchObject({ preparedActorPlaybacks: [actorObject], playbackPreparationFailures: [] });
     presentation.observeStage({ event: cast, transition: initTransition });

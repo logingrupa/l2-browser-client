@@ -10,10 +10,13 @@ export interface EffectResource {
   assetId: string; object: string; file: string; sha256: string; bytes: number;
   source: Record<string, unknown>; kind?: string;
 }
-export interface EffectPrimitive {
-  meshIndex: number; primitiveIndex: number; materialIndex: number;
-  nativeSourceReference: string; textureResourceKey: string | null; textureIdentityStatus?: string;
+interface EffectPrimitiveSource {
+  meshIndex: number; primitiveIndex: number; materialIndex: number; nativeSourceReference: string;
 }
+export type EffectPrimitive = EffectPrimitiveSource & (
+  | { textureResourceKey: string; textureIdentityStatus?: string }
+  | { textureResourceKey: null; textureIdentityStatus: string });
+type UnresolvedTextureEffectPrimitive = Extract<EffectPrimitive, { textureResourceKey: null }>;
 export interface EffectComponent {
   object: string; class: string; actor: string; emitterOrdinal: number; sourcePointer: string;
   properties: Record<string, unknown>; effectiveProperties: Record<string, unknown>;
@@ -47,8 +50,8 @@ export const exactTextureIdentityStatus = "exact-converted-image-bytes";
 export type EffectPrimitiveTextureUnresolvedReason = `effect-primitive-texture-unresolved:${string}`;
 
 export function effectPrimitiveTextureUnresolvedReason(component: EffectComponent): EffectPrimitiveTextureUnresolvedReason | null {
-  const unresolved = component.bindings.primitiveMaterials.find(primitive => primitive.textureResourceKey === null);
-  return unresolved === undefined ? null : `effect-primitive-texture-unresolved:${unresolved.textureIdentityStatus ?? "absent"}`;
+  const unresolved = component.bindings.primitiveMaterials.find((primitive): primitive is UnresolvedTextureEffectPrimitive => primitive.textureResourceKey === null);
+  return unresolved === undefined ? null : `effect-primitive-texture-unresolved:${unresolved.textureIdentityStatus}`;
 }
 
 export type EffectResourceCache = SharedLoadCache<Uint8Array<ArrayBuffer>>;
