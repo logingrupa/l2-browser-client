@@ -7,9 +7,10 @@ from actors.actor_unit_inventory import (ACTOR_UNIT_CENSUS_RELATIVE_PATH, CONVER
                                          conversion_unit_key, model_record_capacity, decoded_table_identity)
 from actors.effect_bundle_packing import native_class_closure, pack_items_by_class_closure
 from actors.npc_requests import (ACTOR_DEFAULT_UNRESOLVED_REASON_PREFIX, CONVERTER_REFUSED_REASON_PREFIX, FAILED_STATUS, GAP_STATUS,
-                                 NPC_NAME_EMPTY_REASON, NPC_NAME_ROW_MISSING_REASON, NPC_PROFILE_RECIPE_ID_PREFIX, NPC_PROFILE_STEP, PASS_STATUS,
-                                 TRANSIENT_FAILURES, npc_profile_selection, npc_profiles_recipe)
-from actors.npc_pack_record_keeping import pack_npc_ids, resealed_npc_ids, stored_pack_npc_ids
+                                 NPC_NAME_EMPTY_REASON, NPC_NAME_ROW_MISSING_REASON, NPC_PROFILE_STEP, PASS_STATUS, TRANSIENT_FAILURES,
+                                 npc_profile_selection, npc_profiles_recipe)
+from actors.npc_pack_record_keeping import (pack_record_changes_within_capacity, resealed_component_record_change, resealed_npc_id_components,
+                                            single_profile_record_ids, stored_pack_npc_ids)
 from actors.npc_store_records import (PROFILE_MANIFEST_FILE_NAME, bundle_output_records, profile_bundle_store_files_and_record,
                                       profile_slice_with_pack_record)
 from native_store.catalog_record_replacement import catalog_with_records_replaced, catalog_without_records
@@ -326,34 +327,43 @@ class NpcBatchSlice:
         scheduled_keys = {f'npc:{row.npc_id}' for scheduled in self.plan.units for row in scheduled.rows}
         replace_step_gap_rows(self.run.project_root, LANE_NAME, NPC_PROFILE_STEP, scheduled_keys, planning_rows + pack_rows, False)
 
+    def pack_bundle_root(self, pack):
+        return self.pack_ledger.unit_step_directory(pack_unit_key(pack.pack_id)) / PROFILE_BUNDLE_FOLDER
+
+    def bundle_npc_ids(self, pack):
+        return [profile['npcId'] for profile in json.loads((self.pack_bundle_root(pack) / PROFILE_MANIFEST_FILE_NAME).read_bytes())['profiles']]
+
+    def pack_record_changes_to_write(self, profile_records, sealed_packs):
+        npc_ids_by_stored_pack_id = stored_pack_npc_ids(self.run.store_root, self.plan.packs, [
+            record for record in profile_records if record['id'].startswith(NPC_PROFILE_PACK_ID_PREFIX)])
+        components = resealed_npc_id_components(self.plan.packs, {pack.pack_id for pack, _ in sealed_packs}, npc_ids_by_stored_pack_id)
+        changes = [resealed_component_record_change(component, sealed_packs, npc_ids_by_stored_pack_id, self.bundle_npc_ids)
+                   for component in components]
+        return pack_record_changes_within_capacity({record['id'] for record in profile_records}, changes, MAXIMUM_NPC_PROFILE_BUNDLES)
+
     def write_store_records(self, sealed_packs):
         catalog, before = read_store_catalog(self.run.store_root)
-        npc_ids_by_stored_pack_id = stored_pack_npc_ids(self.run.store_root, self.plan.packs, [
-            record for record in catalog.get('npcProfiles', []) if record['id'].startswith(NPC_PROFILE_PACK_ID_PREFIX)])
-        resealed = resealed_npc_ids(self.plan.packs, {pack.pack_id for pack, _ in sealed_packs}, npc_ids_by_stored_pack_id)
-        written_packs = [(pack, receipt) for pack, receipt in sealed_packs if receipt['outputs'] and pack_npc_ids(pack) <= resealed]
-        written_pack_ids = {pack.pack_id for pack, _ in written_packs}
-        superseded_pack_record_ids = {record_id for record_id, npc_ids in npc_ids_by_stored_pack_id.items()
-                                      if npc_ids <= resealed and record_id not in written_pack_ids}
+        changes = self.pack_record_changes_to_write(catalog.get('npcProfiles', []), sealed_packs)
+        written_pack_ids = {pack.pack_id for change in changes for pack, _ in change.written_packs}
         catalog_models_by_id, catalog_profiles_by_id = ({record['id']: record for record in catalog.get(slice_name, [])}
                                                         for slice_name in ('models', 'npcProfiles'))
-        catalog = catalog_without_records(catalog, 'npcProfiles', superseded_pack_record_ids)
+        catalog = catalog_without_records(catalog, 'npcProfiles', frozenset().union(*(change.superseded_pack_record_ids for change in changes)))
         profile_slice = {'npcProfiles': catalog['npcProfiles']} if 'npcProfiles' in catalog else {}
         files, model_records_by_unit_key = {}, {}
-        for pack, receipt in written_packs:
-            bundle_root = self.pack_ledger.unit_step_directory(pack_unit_key(pack.pack_id)) / PROFILE_BUNDLE_FOLDER
+        for pack, receipt in [(pack, receipt) for pack, receipt in sealed_packs if pack.pack_id in written_pack_ids]:
+            bundle_root = self.pack_bundle_root(pack)
             manifest_output = next(output for output in receipt['outputs'] if output['path'].endswith(PROFILE_BUNDLE_MANIFEST_OUTPUT_SUFFIX))
             profile_record = current_or_rebuilt_record(
                 catalog_profiles_by_id.get(pack.pack_id), 'manifestSha256', manifest_output['sha256'], files,
                 lambda: profile_bundle_store_files_and_record(self.run.client_access.root, bundle_root))
-            bundle_npc_ids = [profile['npcId'] for profile in json.loads((bundle_root / PROFILE_MANIFEST_FILE_NAME).read_bytes())['profiles']]
+            bundle_npc_ids = self.bundle_npc_ids(pack)
             for unit_key in sorted({row.unit_key for row in pack.rows if row.npc_id in bundle_npc_ids} - set(model_records_by_unit_key)):
                 model_output = sealed_receipt(self.run.model_ledger, unit_key)['outputs'][0]
                 model_records_by_unit_key[unit_key] = current_or_rebuilt_record(
                     catalog_models_by_id.get(unit_key), 'archiveSha256', model_output['sha256'], files,
                     lambda: converted_model_store_files_and_record(unit_key, self.run.model_ledger.lane_output_path(model_output['path'])))
-            superseded_ids = {f'{NPC_PROFILE_RECIPE_ID_PREFIX}{npc_id}' for npc_id in bundle_npc_ids}
-            profile_slice = profile_slice_with_pack_record(profile_slice, superseded_ids, profile_record, MAXIMUM_NPC_PROFILE_BUNDLES)
+            profile_slice = profile_slice_with_pack_record(profile_slice, single_profile_record_ids(bundle_npc_ids), profile_record,
+                                                           MAXIMUM_NPC_PROFILE_BUNDLES)
         if model_records_by_unit_key:
             catalog = catalog_with_records_replaced(catalog, 'models', list(model_records_by_unit_key.values()),
                                                     model_record_capacity(self.run.census))

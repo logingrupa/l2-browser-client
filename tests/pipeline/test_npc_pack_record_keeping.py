@@ -11,13 +11,16 @@ sys.path.insert(0, str(ROOT / 'scripts'))
 sys.path.insert(0, str(ROOT / 'tests' / 'pipeline'))
 
 from actors import npc_batch, npc_conversion
-from actors.npc_pack_record_keeping import resealed_npc_ids
+from actors.npc_pack_record_keeping import PackRecordChange, pack_record_changes_within_capacity, resealed_npc_id_components
 from native_store.store_paths import lane_store_root
-from test_npc_batch import NpcBatchFixture, synthetic_npcgrp_row, synthetic_selection, synthetic_unit
+from test_npc_batch import NpcBatchFixture, fake_migrate_npc_profiles, synthetic_npcgrp_row, synthetic_selection, synthetic_unit
 
 FIRST_PACK_NPC_IDS = [11, 12, 20, 30]
 GAINED_NPC_IDS = [21622, 21623]
 EARLIER_PLAN_NPC_ID = 99
+FIRST_SPLIT_PACK_NPC_IDS = [11, 12]
+SECOND_SPLIT_PACK_NPC_IDS = [20, 30]
+EARLIER_PLAN_SPLIT_RECORD_NPC_IDS = [[11, 911], [12, 912]]
 RENAMED_NPC_ID = 20
 RENAMED_NPC_NAME = 'Beta renamed'
 OTHER_UMODEL_SHA256 = 'f' * 64
@@ -59,6 +62,21 @@ class NpcPackRecordKeepingFixture(NpcBatchFixture):
             self.npcgrp['data']['npc'].append(synthetic_npcgrp_row(npc_id, selection))
             self.npcname['data']['npc'].append({'id': npc_id, 'name': f'Gained {npc_id}'})
         self.write_census()
+
+    def patch_npc_batch(self, name, value):
+        patcher = patch.object(npc_batch, name, value)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def fail_pack_conversion_transiently_for(self, npc_id):
+        def migrate_or_fail(client_root, recipe, bundle_root):
+            if any(profile['npcId'] == npc_id for profile in recipe['profiles']):
+                raise OSError('disk went away')
+            return fake_migrate_npc_profiles(client_root, recipe, bundle_root)
+        self.patch_npc_batch('migrate_npc_profiles', migrate_or_fail)
+
+    def remove_every_profile_record(self):
+        self.catalog_path.write_bytes(npc_batch.json_bytes({**self.catalog(), 'npcProfiles': []}))
 
     def current_pack_ids(self):
         return sorted(pack.pack_id for pack in self.batch_plan().packs)
@@ -113,9 +131,7 @@ class NpcPackRecordKeepingTests(NpcPackRecordKeepingFixture):
         self.assertEqual(len(self.catalog()['models']), 5)
 
     def test_a_split_pack_keeps_the_old_record_and_writes_no_part_until_every_part_seals(self):
-        patcher = patch.object(npc_batch, 'MAXIMUM_PROFILES_PER_BUNDLE', 2)
-        patcher.start()
-        self.addCleanup(patcher.stop)
+        self.patch_npc_batch('MAXIMUM_PROFILES_PER_BUNDLE', 2)
         self.make_every_model_unit_stale()
         split_pack_ids = self.current_pack_ids()
         self.assertEqual(len(split_pack_ids), 2)
@@ -124,6 +140,30 @@ class NpcPackRecordKeepingTests(NpcPackRecordKeepingFixture):
         self.assertEqual(self.catalog_path.read_bytes(), self.first_catalog_bytes)
         self.run_slice()
         self.assertEqual(self.profile_record_ids(), split_pack_ids)
+
+    def test_a_transiently_failed_pack_keeps_its_stored_record(self):
+        self.rename_npc(RENAMED_NPC_ID, RENAMED_NPC_NAME)
+        self.fail_pack_conversion_transiently_for(RENAMED_NPC_ID)
+        failed = self.run_slice()
+        self.assertEqual([outcome['status'] for outcome in failed['packOutcomes']], ['failed'])
+        self.assertEqual(self.catalog_path.read_bytes(), self.first_catalog_bytes)
+
+    def test_a_sealed_pack_that_would_exceed_the_profile_capacity_waits_while_kept_records_hold_it(self):
+        self.patch_npc_batch('MAXIMUM_PROFILES_PER_BUNDLE', 2)
+        self.patch_npc_batch('MAXIMUM_NPC_PROFILE_BUNDLES', 2)
+        self.assertEqual(self.current_pack_ids(), sorted(npc_batch.npc_profile_pack_id(npc_ids)
+                                                         for npc_ids in (FIRST_SPLIT_PACK_NPC_IDS, SECOND_SPLIT_PACK_NPC_IDS)))
+        self.remove_every_profile_record()
+        for npc_ids in EARLIER_PLAN_SPLIT_RECORD_NPC_IDS:
+            self.write_earlier_plan_pack_record(npc_ids)
+        earlier_catalog_bytes = self.catalog_path.read_bytes()
+        self.fail_pack_conversion_transiently_for(FIRST_SPLIT_PACK_NPC_IDS[0])
+        waiting = self.run_slice()
+        self.assertEqual(sorted(outcome['status'] for outcome in waiting['packOutcomes']), ['failed', 'pass'])
+        self.assertEqual(self.catalog_path.read_bytes(), earlier_catalog_bytes)
+        self.patch_npc_batch('migrate_npc_profiles', fake_migrate_npc_profiles)
+        self.run_slice()
+        self.assertEqual(self.profile_record_ids(), self.current_pack_ids())
 
     def test_a_full_batch_ends_with_exactly_the_current_packs(self):
         self.write_earlier_plan_pack_record([EARLIER_PLAN_NPC_ID])
@@ -137,15 +177,36 @@ def synthetic_pack(pack_id, npc_ids):
     return SimpleNamespace(pack_id=pack_id, rows=[SimpleNamespace(npc_id=npc_id) for npc_id in npc_ids])
 
 
-class ResealedNpcIdTests(unittest.TestCase):
+def synthetic_change(written_pack_ids, superseded_pack_record_ids):
+    return PackRecordChange(tuple((synthetic_pack(pack_id, []), {}) for pack_id in written_pack_ids), frozenset(superseded_pack_record_ids),
+                            frozenset())
+
+
+class ResealedNpcIdComponentTests(unittest.TestCase):
     def test_a_stored_record_that_bridges_two_packs_holds_both_until_both_seal(self):
         plan_packs = [synthetic_pack('first', [1, 2]), synthetic_pack('second', [3, 4]), synthetic_pack('unrelated', [5])]
         npc_ids_by_stored_pack_id = {'earlier': frozenset([2, 3])}
-        self.assertEqual(resealed_npc_ids(plan_packs, {'first', 'unrelated'}, npc_ids_by_stored_pack_id), frozenset([5]))
-        self.assertEqual(resealed_npc_ids(plan_packs, {'first', 'second', 'unrelated'}, npc_ids_by_stored_pack_id), frozenset([1, 2, 3, 4, 5]))
+        self.assertEqual(resealed_npc_id_components(plan_packs, {'first', 'unrelated'}, npc_ids_by_stored_pack_id), [frozenset([5])])
+        self.assertCountEqual(resealed_npc_id_components(plan_packs, {'first', 'second', 'unrelated'}, npc_ids_by_stored_pack_id),
+                              [frozenset([1, 2, 3, 4]), frozenset([5])])
 
     def test_a_stored_record_whose_npcs_left_every_pack_is_resealed(self):
-        self.assertEqual(resealed_npc_ids([synthetic_pack('pending', [1])], set(), {'earlier': frozenset([9])}), frozenset([9]))
+        self.assertEqual(resealed_npc_id_components([synthetic_pack('pending', [1])], set(), {'earlier': frozenset([9])}), [frozenset([9])])
+
+
+class PackRecordCapacityTests(unittest.TestCase):
+    def test_a_change_that_frees_records_lets_a_growing_change_listed_before_it_fit(self):
+        growing, shrinking = synthetic_change(['grown', 'added'], ['old']), synthetic_change(['merged'], ['left', 'right'])
+        accepted = pack_record_changes_within_capacity({'old', 'left', 'right', 'kept'}, [growing, shrinking], 4)
+        self.assertEqual(accepted, [shrinking, growing])
+
+    def test_a_growing_change_that_would_exceed_the_capacity_waits(self):
+        growing, shrinking = synthetic_change(['grown', 'added'], ['old']), synthetic_change(['merged'], ['left'])
+        self.assertEqual(pack_record_changes_within_capacity({'old', 'left', 'kept'}, [growing, shrinking], 3), [shrinking])
+
+    def test_a_change_that_adds_no_record_is_kept_over_a_profile_slice_already_past_capacity(self):
+        rewritten = synthetic_change(['same'], [])
+        self.assertEqual(pack_record_changes_within_capacity({'same', 'extra'}, [rewritten], 1), [rewritten])
 
 
 if __name__ == '__main__':
