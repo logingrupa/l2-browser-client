@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import * as decodeUtf8JsonModule from "../../src/assets/native/decodeUtf8Json";
+import { NativeMaterialLoadError, nativeMaterialProgramPath } from "../../src/materials/ue2/babylon/loadNativeMaterial";
 import * as nativeMaterialGraph from "../../src/scene/world/nativeMaterialGraph";
 import {
   NativeFlameContractError, nativeFlameModelId, nativeFlameSlotRoots, nativeFlameSourceMesh, nativeFlameTexturePrefix,
@@ -58,7 +60,8 @@ describe("native tile flame plan trust boundaries", () => {
     expect(result.plan.resources.size).toBe(17);
   });
 
-  it("delegates preserved graph.json archives, converts contract and billboard refusals to gaps, and rethrows integrity errors", async () => {
+  it("delegates preserved graph.json archives, converts contract and non-object JSON refusals to gaps, and rethrows integrity errors", async () => {
+    const pinnedSourceSha256 = "259ed78d45a1ac4780cd3f8eb34c2907cac0e702518dc39c78d81825d6e00a98";
     const store = await servedFlameTileStore({
       extraArchiveFiles: [{ name: "native-materials/graph.json", bytes: new TextEncoder().encode("{}"), mime: "application/json" }],
     });
@@ -70,7 +73,7 @@ describe("native tile flame plan trust boundaries", () => {
     expect(graphSpy).toHaveBeenCalledOnce();
     expect(readyResult).toEqual({ kind: "plan", plan: preservedPlan, slotProgramIds: null });
 
-    graphSpy.mockResolvedValueOnce({ ...preservedPlan, billboard: false });
+    graphSpy.mockRejectedValueOnce(new NativeFlameContractError("Native flame graph: bUseBillBoard is false for flame model."));
     const falseBillboardResult = await prepareNativeTileFlamePlan(store.tileManifest, store.flameModelArchive, new AbortController().signal);
     expect(falseBillboardResult).toEqual({ kind: "gap", reason: expect.stringContaining("bUseBillBoard is false") });
 
@@ -85,6 +88,36 @@ describe("native tile flame plan trust boundaries", () => {
     graphSpy.mockRestore();
     await expect(prepareNativeTileFlamePlan(store.tileManifest, store.flameModelArchive, new AbortController().signal))
       .rejects.toThrow("model source identity differs");
+
+    const nonObjectGraphStore = await servedFlameTileStore({
+      archiveSourceSha256: pinnedSourceSha256,
+      extraArchiveFiles: [{ name: "native-materials/graph.json", bytes: new TextEncoder().encode("[]"), mime: "application/json" }],
+    });
+    stubResponses(nonObjectGraphStore.responses);
+    const nonObjectGraphResult = await prepareNativeTileFlamePlan(nonObjectGraphStore.tileManifest, nonObjectGraphStore.flameModelArchive, new AbortController().signal);
+    expect(nonObjectGraphResult).toEqual({ kind: "gap", reason: expect.stringContaining("must be an object") });
+
+    const invalidGraphJsonStore = await servedFlameTileStore({
+      archiveSourceSha256: pinnedSourceSha256,
+      extraArchiveFiles: [{ name: "native-materials/graph.json", bytes: new TextEncoder().encode("{not-json"), mime: "application/json" }],
+    });
+    stubResponses(invalidGraphJsonStore.responses);
+    const invalidGraphJsonResult = await prepareNativeTileFlamePlan(invalidGraphJsonStore.tileManifest, invalidGraphJsonStore.flameModelArchive, new AbortController().signal);
+    expect(invalidGraphJsonResult).toEqual({ kind: "gap", reason: expect.stringContaining("invalid JSON") });
+
+    const oversizedGraphBytes = new Uint8Array(1024 * 1024 + 2);
+    oversizedGraphBytes.fill(0x20);
+    oversizedGraphBytes[0] = 0x7b;
+    oversizedGraphBytes[oversizedGraphBytes.length - 1] = 0x7d;
+    const oversizedGraphStore = await servedFlameTileStore({
+      archiveSourceSha256: pinnedSourceSha256,
+      extraArchiveFiles: [{ name: "native-materials/graph.json", bytes: oversizedGraphBytes, mime: "application/json" }],
+    });
+    stubResponses(oversizedGraphStore.responses);
+    const oversizedGraphFailure = await prepareNativeTileFlamePlan(oversizedGraphStore.tileManifest, oversizedGraphStore.flameModelArchive, new AbortController().signal).catch(error => error);
+    expect(oversizedGraphFailure).toBeInstanceOf(Error);
+    expect(oversizedGraphFailure).not.toBeInstanceOf(NativeFlameContractError);
+    expect((oversizedGraphFailure as Error).message).toContain("JSON is oversized");
   });
 
   it("returns a named gap when a tile declares Default_Flame01 with two different archives", () => {
@@ -103,7 +136,12 @@ describe("native tile flame plan trust boundaries", () => {
     const wrongModel = await servedFlameTileStore({ archiveModelId: "interlude:Other.Mesh", archiveSourceObject: "Other.Mesh" });
     stubResponses(wrongModel.responses);
     await expect(prepareNativeTileFlamePlan(wrongModel.tileManifest, wrongModel.flameModelArchive, new AbortController().signal))
-      .rejects.toThrow(`is not ${nativeFlameModelId}`);
+      .rejects.toThrow(`id interlude:Other.Mesh is not ${nativeFlameModelId}`);
+
+    const wrongSourceObject = await servedFlameTileStore({ archiveSourceObject: "Other.Mesh" });
+    stubResponses(wrongSourceObject.responses);
+    await expect(prepareNativeTileFlamePlan(wrongSourceObject.tileManifest, wrongSourceObject.flameModelArchive, new AbortController().signal))
+      .rejects.toThrow(`source.object Other.Mesh is not ${nativeFlameSourceMesh}`);
 
     const wrongPngHeader = await servedFlameTileStore({ glowPngWidth: 2 });
     stubResponses(wrongPngHeader.responses);
@@ -130,11 +168,70 @@ describe("native tile flame plan trust boundaries", () => {
       .rejects.toThrow(/hash|SHA-256|length/i);
   });
 
-  it("returns named gaps for missing or malformed static-mesh-materials, missing provenance, and missing/duplicate/false bUseBillBoard", async () => {
+  it("rethrows program.json HTTP, byte-count, and SHA-256 failures even when the other slot fails with a soft program gap first", async () => {
+    const baseStore = await servedFlameTileStore();
+    const slotZeroPath = nativeMaterialProgramPath(baseStore.slotProgramIds[0]);
+
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (url === slotZeroPath) return new Response("server error", { status: 500 });
+      const body = baseStore.responses.get(url);
+      return new Response(body?.slice().buffer ?? "missing", { status: body ? 200 : 404 });
+    }));
+    await expect(prepareNativeTileFlamePlan(baseStore.tileManifest, baseStore.flameModelArchive, new AbortController().signal))
+      .rejects.toThrow(NativeMaterialLoadError);
+
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (url === slotZeroPath) return new Response(new Uint8Array(0), { status: 200 });
+      const body = baseStore.responses.get(url);
+      return new Response(body?.slice().buffer ?? "missing", { status: body ? 200 : 404 });
+    }));
+    await expect(prepareNativeTileFlamePlan(baseStore.tileManifest, baseStore.flameModelArchive, new AbortController().signal))
+      .rejects.toThrow(/holds 0 bytes/);
+
+    const corruptedProgram = new Uint8Array(baseStore.responses.get(slotZeroPath)!.slice());
+    corruptedProgram[0] = corruptedProgram[0]! ^ 1;
+    const corruptedProgramResponses = new Map(baseStore.responses);
+    corruptedProgramResponses.set(slotZeroPath, corruptedProgram);
+    stubResponses(corruptedProgramResponses);
+    await expect(prepareNativeTileFlamePlan(baseStore.tileManifest, baseStore.flameModelArchive, new AbortController().signal))
+      .rejects.toThrow(/differs from its SHA-256/);
+
+    const malformedSlotZeroStore = await servedFlameTileStore({ slotZeroProgramBytes: new Uint8Array(new TextEncoder().encode("{not-json")) });
+    const slotOnePath = nativeMaterialProgramPath(malformedSlotZeroStore.slotProgramIds[1]);
+    let releaseSlotOneFailure!: () => void;
+    const slotOneGate = new Promise<void>(resolve => { releaseSlotOneFailure = resolve; });
+    const realDecodeUtf8Json = decodeUtf8JsonModule.decodeUtf8Json;
+    vi.spyOn(decodeUtf8JsonModule, "decodeUtf8Json").mockImplementation((bytes, invalidJson) => {
+      try {
+        return realDecodeUtf8Json(bytes, invalidJson);
+      } catch (error) {
+        queueMicrotask(() => { releaseSlotOneFailure(); });
+        throw error;
+      }
+    });
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (url === slotOnePath) {
+        await slotOneGate;
+        return new Response("server error", { status: 500 });
+      }
+      const body = malformedSlotZeroStore.responses.get(url);
+      return new Response(body?.slice().buffer ?? "missing", { status: body ? 200 : 404 });
+    }));
+    const concurrentFailure = await prepareNativeTileFlamePlan(
+      malformedSlotZeroStore.tileManifest, malformedSlotZeroStore.flameModelArchive, new AbortController().signal,
+    ).catch(error => error);
+    expect(concurrentFailure).toBeInstanceOf(NativeMaterialLoadError);
+    expect((concurrentFailure as Error).message).toContain("answered 500");
+  });
+
+  it("returns named gaps for missing or malformed static-mesh-materials, provenance, program JSON, and missing/duplicate/false bUseBillBoard", async () => {
+    const malformedJsonBytes = new Uint8Array(new TextEncoder().encode("{not-json"));
     const cases = [
       { label: "static-mesh-materials", options: { includeStaticMeshMaterials: false }, pattern: staticMeshMaterialsResourceAbsentReason },
       { label: "malformed static-mesh-materials", options: { mutateStaticMeshMaterialsListing: (listing: Record<string, unknown>) => { listing.kind = "wrong-kind"; } }, pattern: "static-mesh-materials-invalid:" },
       { label: "missing provenance", options: { includeProvenance: false }, pattern: nativeFlameBillboardTagMissingReason },
+      { label: "malformed provenance JSON", options: { provenanceBytes: malformedJsonBytes }, pattern: nativeFlameBillboardTagMissingReason },
+      { label: "malformed program JSON", options: { slotZeroProgramBytes: malformedJsonBytes }, pattern: "not UTF-8 JSON" },
       { label: "missing tag", options: { includeBillboardTag: false }, pattern: nativeFlameBillboardTagMissingReason },
       { label: "duplicate tag", options: { billboardTags: [
         { name: "bUseBillBoard", type: 3, status: "decoded", value: true },

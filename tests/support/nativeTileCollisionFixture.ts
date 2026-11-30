@@ -1,7 +1,13 @@
 import { readTypedPayload, type TypedPayload } from "../../src/shared/typedPayload";
+import { jsonBytes, sha256Hex } from "./nativeTileFixtureStore";
 import { writeTypedPayloadFixture, type TypedPayloadFixture, type TypedPayloadFixtureArray } from "./typedPayloadFixture";
 
 export const collisionFixtureMetadata = { sourceSha256: "ab".repeat(32), converterVersion: "collision-fixture-1" } as const;
+export const terrainHeightOrigin = 32767;
+const tileZeroZeroSourceX = -655360;
+const tileZeroZeroSourceY = -589824;
+export const fixtureAnchorX = tileZeroZeroSourceX + 128;
+export const fixtureAnchorY = tileZeroZeroSourceY + 128;
 
 export const boxHalfExtent = 64;
 export const boxPlanes = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]] as const;
@@ -128,4 +134,28 @@ export function writeCollisionFixture(arrays: readonly TypedPayloadFixtureArray[
 export function readCollisionFixturePayload(arrays: readonly TypedPayloadFixtureArray[]): TypedPayload {
   const fixture = writeCollisionFixture(arrays);
   return readTypedPayload(JSON.parse(fixture.assetJsonText), fixture.payloadBytes);
+}
+
+export function emptyChunkArrays(): TypedPayloadFixtureArray[] {
+  return collisionChunkFixtureArrays().map(array => ({ ...array, values: [] }));
+}
+
+export function flatCollisionTerrainArrays(): TypedPayloadFixtureArray[] {
+  const terrainArrays: readonly [string, readonly number[]][] = [
+    ["TERR.location", [fixtureAnchorX, fixtureAnchorY, 0]], ["TERR.terrainScale", [128, 128, 256]], ["TERR.heightmapSize", [4, 4]], ["TERR.vertexRectangle", [0, 0, 4, 4]],
+    ["TERR.heights", Array.from({ length: 16 }, () => terrainHeightOrigin)], ["TERR.quadVisibility", Array.from({ length: 9 }, () => 1)],
+    ["TERR.edgeTurn", Array.from({ length: 9 }, () => 0)],
+  ];
+  return terrainArrays.reduce((arrays, [name, values]) => replaceFixtureArray(arrays, name, values), emptyChunkArrays());
+}
+
+export function storedCollisionResource(folder: string, arrays: readonly TypedPayloadFixtureArray[]) {
+  const fixture = writeCollisionFixture(arrays);
+  const payloadBytes = new Uint8Array(fixture.payloadBytes);
+  const assetBytes = jsonBytes({ ...fixture.assetRecord, payload: { file: "payload.bin", sha256: sha256Hex(payloadBytes), bytes: payloadBytes.byteLength } });
+  const assetSha256 = sha256Hex(assetBytes), directory = `/l2/maps/${assetSha256}/${folder}`;
+  return {
+    resource: `${directory}/asset.json`, sha256: assetSha256, bytes: assetBytes.byteLength,
+    responses: [[`${directory}/asset.json`, assetBytes], [`${directory}/payload.bin`, payloadBytes]] as [string, Uint8Array<ArrayBuffer>][],
+  };
 }

@@ -5,6 +5,7 @@ import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import type { AssetContainer } from "@babylonjs/core/assetContainer";
 import type { Scene } from "@babylonjs/core/scene";
 import "@babylonjs/loaders/glTF";
+import { decodeUtf8Json } from "../../assets/native/decodeUtf8Json";
 import type { NativeSectionManifest, UnsupportedRuntimeMaterial } from "./nativeSectionManifest";
 import type { NativeTileSectionView } from "./loadNativeTileChunks";
 import type { StreamedResidencyInspection, StreamedTileInspection } from "./streamNativeTileChunks";
@@ -39,8 +40,7 @@ export interface NativeSection {
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
 export function decodeNativeJsonResource(bytes: Uint8Array, label: string): unknown {
-  try { return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes)); }
-  catch { throw new Error(`${label} is not UTF-8 JSON.`); }
+  return decodeUtf8Json(bytes, () => new Error(`${label} is not UTF-8 JSON.`));
 }
 
 export function validateSectionGlb(bytes: Uint8Array<ArrayBuffer>): Record<string, unknown> {

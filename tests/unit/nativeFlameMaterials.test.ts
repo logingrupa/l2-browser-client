@@ -189,7 +189,7 @@ describe("scene-owned native flame materials", () => {
     owner.dispose();
   });
 
-  it.each(["blend", "depth", "alphaTest", "combiner", "mask", "modulate", "fade", "alpha"])("refuses unsupported %s before allocating or binding", async kind => {
+  it.each(["blend", "depth", "alphaTest", "combiner", "mask", "modulate", "fade", "alpha", "billboard"])("refuses unsupported %s before allocating or binding", async kind => {
     const value = await fixture(), plan = structuredClone(value.plan);
     if (kind === "blend") Object.assign(plan.shaders[0], { outputBlending: 1 });
     if (kind === "depth") Object.assign(plan.shaders[0], { zWrite: true });
@@ -199,7 +199,8 @@ describe("scene-owned native flame materials", () => {
     if (kind === "modulate") Object.assign(plan.combiner, { modulate2X: false });
     if (kind === "fade") Object.assign(plan.fade, { colorFadeType: 0 });
     if (kind === "alpha") Object.assign(plan.fade.color1, { rgbaBytes: [49, 27, 21, 1] });
-    await expect(createNativeFlameMaterials(value.scene, plan, value.bindings, signal())).rejects.toThrow("unsupported");
+    if (kind === "billboard") Object.assign(plan, { billboard: false });
+    await expect(createNativeFlameMaterials(value.scene, plan, value.bindings, signal())).rejects.toThrow(/unsupported|bUseBillBoard is false/);
     expect(value.scene.materials).toEqual([value.original]); expect(value.scene.textures).toHaveLength(0);
     expect(value.meshes.every(mesh => mesh.material === value.original)).toBe(true);
   });

@@ -1,5 +1,6 @@
+import { decodeUtf8Json } from "../../assets/native/decodeUtf8Json";
 import { fetchVerifiedNativeResource } from "../../assets/native/fetchVerifiedNativeResource";
-import { assetPackageLimits, readAssetPackage, type AssetPackage, type AssetPackageFile } from "../../assets/package/readAssetPackage";
+import { readAssetPackage, type AssetPackage, type AssetPackageFile } from "../../assets/package/readAssetPackage";
 import { fetchNativeMaterialProgram } from "../../materials/ue2/babylon/loadNativeMaterial";
 import {
   readBooleanField, readColourField, readEnumOrdinal, readNumberField, readReferenceField,
@@ -9,16 +10,15 @@ import {
 } from "../../materials/ue2/model/materialProgram";
 import { isPlainRecord } from "./nativeManifestRecordGuards";
 import {
-  assembleValidatedNativeFlamePlan, buildValidatedNativeFlameGraph, bytesToHex, NativeFlameContractError,
-  nativeFlameGlowTextureObject, nativeFlameInactiveShaderFlags, nativeFlameInactiveShaderReferences, nativeFlameModelId,
-  nativeFlameSlotRoots, nativeFlameSourceMesh, readNativeFlameBillboardPropertyTag, validateNativeFlamePngHeader,
-  type NativeFlameColor, type NativeFlameNodeReader, type NativeFlamePlan, type NativeFlameTexture,
+  assembleValidatedNativeFlamePlan, assertNativeFlameModelArchiveIdentity, buildValidatedNativeFlameGraph, bytesToHex,
+  isNativeFlameIdentity, NativeFlameContractError, nativeFlameGlowTextureObject, nativeFlameInactiveShaderFlags,
+  nativeFlameInactiveShaderReferences, nativeFlameModelId, nativeFlameSlotRoots, readNativeFlameBillboardPropertyTag,
+  validateNativeFlamePngHeader, type NativeFlameColor, type NativeFlameNodeReader, type NativeFlamePlan, type NativeFlameTexture,
 } from "./nativeFlameGraphContract";
 import { prepareNativeFlameGraph } from "./nativeMaterialGraph";
 import type { NativeModelInstance, NativeModelPlacement } from "./nativeModelPlacements";
 import type { NativeTileChunkManifest, NativeTileChunkPlacement } from "./nativeTileChunkManifest";
 import type { NativeTileManifest } from "./nativeTileManifest";
-import { decodeNativeJsonResource } from "./nativeWorldGeometry";
 import { fetchStaticMeshMaterialsListing, joinStaticMeshSlot } from "./staticMeshLibraryMaterials";
 
 export const nativeFlameBillboardTagMissingReason = "native-flame-billboard-tag-missing";
@@ -72,12 +72,8 @@ function requireTileFlameGap(condition: unknown, reason: string): asserts condit
   if (!condition) failTileFlameGap(reason);
 }
 
-function requireTileFlameIntegrity(condition: unknown, message: string): asserts condition {
-  if (!condition) throw new Error(`Native tile flame plan: ${message}`);
-}
-
 export function isNativeFlamePlacement(placement: Pick<NativeModelPlacement, "modelId" | "sourceMesh">): boolean {
-  return placement.modelId === nativeFlameModelId || placement.sourceMesh === nativeFlameSourceMesh;
+  return isNativeFlameIdentity(placement.modelId, placement.sourceMesh);
 }
 
 export function tileFlameDeclarations(chunks: readonly Partial<Pick<NativeTileChunkManifest, "models">>[]): TileFlameDeclarationsResult {
@@ -96,10 +92,14 @@ export function tileFlameDeclarations(chunks: readonly Partial<Pick<NativeTileCh
   return { kind: "ok", flameModelArchive, declaredPlacementIds };
 }
 
-function readArchiveBillboardFlag(asset: AssetPackage): boolean {
+function isFlameContractGapError(error: unknown): error is NativeFlameContractError | MaterialProgramError {
+  return error instanceof NativeFlameContractError || error instanceof MaterialProgramError;
+}
+
+function readArchiveBillboardFlag(asset: AssetPackage): true {
   const provenanceBytes = asset.files.get("provenance.json");
   requireTileFlameGap(provenanceBytes !== undefined, `${nativeFlameBillboardTagMissingReason}: provenance.json is absent from ${asset.manifest.id}.`);
-  const provenance = decodeNativeJsonResource(provenanceBytes, "Native flame provenance");
+  const provenance = decodeUtf8Json(provenanceBytes, () => new NativeFlameContractError(`${nativeFlameBillboardTagMissingReason}: Native flame provenance is not UTF-8 JSON.`));
   const metadata = isPlainRecord(provenance) && isPlainRecord(provenance.metadata) ? provenance.metadata : null;
   const staticMaterials = metadata !== null && isPlainRecord(metadata.nativeStaticMaterials) ? metadata.nativeStaticMaterials : null;
   const propertyTags = staticMaterials !== null && Array.isArray(staticMaterials.meshPropertyTags) ? staticMaterials.meshPropertyTags : null;
@@ -156,25 +156,27 @@ export async function prepareNativeTileFlamePlan(
   tileManifest: NativeTileManifest, flameModelArchive: NativeTileFlameModelArchive, signal: AbortSignal,
 ): Promise<TileFlamePlanResult> {
   const archiveBytes = await fetchVerifiedNativeResource(flameModelArchive.archive, flameModelArchive.archiveSha256, signal);
-  requireTileFlameIntegrity(archiveBytes.byteLength <= assetPackageLimits.archiveBytes, `Flame model archive exceeds ${assetPackageLimits.archiveBytes} bytes.`);
   const asset = await readAssetPackage(archiveBytes);
   signal.throwIfAborted();
   try {
     if (asset.files.has("native-materials/graph.json")) {
-      const plan = await prepareNativeFlameGraph(asset);
-      requireTileFlameGap(plan.billboard, "bUseBillBoard is false for tile flame model.");
-      return { kind: "plan", plan, slotProgramIds: null };
+      return { kind: "plan", plan: await prepareNativeFlameGraph(asset), slotProgramIds: null };
     }
-    requireTileFlameIntegrity(asset.manifest.id === nativeFlameModelId && asset.manifest.source.object === nativeFlameSourceMesh, `Archive ${flameModelArchive.archive} is not ${nativeFlameModelId}.`);
+    assertNativeFlameModelArchiveIdentity(asset, "Native tile flame plan");
     const billboard = readArchiveBillboardFlag(asset);
-    requireTileFlameGap(billboard, "bUseBillBoard is false for tile flame model.");
     const slotPrograms = await resolveTileFlameSlotProgramIds(tileManifest, signal);
     if (slotPrograms.kind === "gap") return slotPrograms;
     const [slotZeroProgramId, slotOneProgramId] = slotPrograms.slotProgramIds;
-    const [slotZeroProgram, slotOneProgram] = await Promise.all([
+    const [settledSlotZero, settledSlotOne] = await Promise.allSettled([
       fetchNativeMaterialProgram(slotZeroProgramId, signal),
       fetchNativeMaterialProgram(slotOneProgramId, signal),
     ]);
+    if (settledSlotZero.status === "rejected" && !isFlameContractGapError(settledSlotZero.reason)) throw settledSlotZero.reason;
+    if (settledSlotOne.status === "rejected" && !isFlameContractGapError(settledSlotOne.reason)) throw settledSlotOne.reason;
+    if (settledSlotZero.status === "rejected") throw settledSlotZero.reason;
+    if (settledSlotOne.status === "rejected") throw settledSlotOne.reason;
+    const slotZeroProgram = settledSlotZero.value;
+    const slotOneProgram = settledSlotOne.value;
     for (const [slot, program] of [[0, slotZeroProgram], [1, slotOneProgram]] as const) {
       const rootName = nativeFlameSlotRoots[slot];
       requireTileFlameGap(program.root === rootName, `program root ${program.root} does not match ${rootName}.`);
@@ -278,7 +280,7 @@ export async function prepareNativeTileFlamePlan(
     });
     return { kind: "plan", plan, slotProgramIds: [slotZeroProgramId, slotOneProgramId] };
   } catch (error) {
-    if (error instanceof NativeFlameContractError || error instanceof MaterialProgramError) {
+    if (isFlameContractGapError(error)) {
       return { kind: "gap", reason: error.message };
     }
     throw error;

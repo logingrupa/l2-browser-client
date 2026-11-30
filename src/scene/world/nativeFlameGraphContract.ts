@@ -1,4 +1,4 @@
-import type { AssetPackageFile } from "../../assets/package/readAssetPackage";
+import type { AssetPackage, AssetPackageFile } from "../../assets/package/readAssetPackage";
 import { isPlainRecord } from "./nativeManifestRecordGuards";
 
 export interface NativeFlameColor {
@@ -152,14 +152,20 @@ const booleanPropertyTagType = 3;
 const validatedGraphCores = new WeakSet<object>();
 const validatedNativeFlamePlans = new WeakSet<NativeFlamePlan>();
 
+export function isNativeFlameIdentity(id: string, sourceObject: string): boolean {
+  return id === nativeFlameModelId || sourceObject === nativeFlameSourceMesh;
+}
+export function assertNativeFlameModelArchiveIdentity(asset: AssetPackage, label: string): void {
+  if (asset.manifest.id !== nativeFlameModelId) throw new Error(`${label}: model source identity differs (id ${asset.manifest.id} is not ${nativeFlameModelId}).`);
+  if (asset.manifest.kind !== "model") throw new Error(`${label}: model source identity differs (kind ${asset.manifest.kind} is not model).`);
+  if (asset.manifest.source.object !== nativeFlameSourceMesh) throw new Error(`${label}: model source identity differs (source.object ${asset.manifest.source.object} is not ${nativeFlameSourceMesh}).`);
+}
 export function bytesToHex(bytes: Uint8Array): string {
   return Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
 }
-
 function expectedFrameObjectAt(index: number): string {
   return `${nativeFlameTexturePrefix}de_fire_${String(index).padStart(4, "0")}`;
 }
-
 export function validateNativeFlamePngHeader(
   bytes: Uint8Array, expectedWidth: number, expectedHeight: number, fail: (message: string) => never,
 ): void {
@@ -169,7 +175,6 @@ export function validateNativeFlamePngHeader(
     fail("PNG dimensions/header differ.");
   }
 }
-
 export function validateNativeFlameAnimationTiming(
   animation: Pick<NativeFlamePlan["animation"], "maxFrameRate" | "totalFrameNum">,
   fail: (message: string) => never,
@@ -179,7 +184,6 @@ export function validateNativeFlameAnimationTiming(
     fail("unsupported texture animation parameters.");
   }
 }
-
 export function validateNativeFlameFadeContract(fade: NativeFlamePlan["fade"], fail: (message: string) => never): void {
   if (fade.colorFadeType !== 1) fail("unsupported FadeColor operation.");
   if (!Number.isFinite(Math.fround(fade.fadePeriod)) || Math.fround(fade.fadePeriod) <= 0 || !Number.isFinite(Math.fround(fade.fadePhase))) {
@@ -191,16 +195,16 @@ export function validateNativeFlameFadeContract(fade: NativeFlamePlan["fade"], f
     }
   }
 }
-
 export function readNativeFlameBillboardPropertyTag(
   tags: readonly unknown[], fail: (message: string) => never, reasonPrefix = "",
-): boolean {
+): true {
   const billboardTags = tags.filter(tag => isPlainRecord(tag) && tag.name === "bUseBillBoard");
   const singleTag = billboardTags.length === 1 ? billboardTags[0] as Record<string, unknown> : null;
   if (singleTag === null || singleTag.type !== booleanPropertyTagType || singleTag.status !== "decoded" || typeof singleTag.value !== "boolean") {
     fail(`${reasonPrefix}mesh billboard source tag is missing or ambiguous.`);
   }
-  return singleTag.value;
+  if (!singleTag.value) fail("bUseBillBoard is false for flame model.");
+  return true;
 }
 
 interface NativeFlameGraphCoreInput {
@@ -261,6 +265,7 @@ function validateGraphCoreContract(core: NativeFlameGraphCoreInput, fail: (messa
 export function validateNativeFlamePlanContract(plan: NativeFlamePlan, fail: (message: string) => never): void {
   if (validatedNativeFlamePlans.has(plan)) return;
   if (plan.modelId !== nativeFlameModelId || plan.sourceMesh !== nativeFlameSourceMesh) fail("unsupported source mesh.");
+  if (!plan.billboard) fail("bUseBillBoard is false for flame model.");
   validateGraphCoreContract(plan, fail);
 }
 
@@ -365,7 +370,7 @@ export function assembleValidatedNativeFlamePlan<
   metadata: {
     readonly graph: TGraph;
     readonly slotGraphSha256s: readonly [string, string];
-    readonly billboard: boolean;
+    readonly billboard: true;
     readonly resources: ReadonlyMap<string, Uint8Array>;
     readonly provenance: NativeFlamePlan["provenance"];
   },
