@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
+import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { Scene } from "@babylonjs/core/scene";
 import type { LoadedEffectComponent } from "../../src/effects/loadEffectComponent";
@@ -7,6 +8,8 @@ import type { EffectBundle, EffectComponent } from "../../src/effects/nativeEffe
 import type { EffectScheduler } from "../../src/effects/particles/effectScheduler";
 import { loadEmitterActorPlayback } from "../../src/effects/particles/render/emitterActorPlayback";
 import { EmitterNativeError } from "../../src/effects/particles/sim/emitterNatives";
+import { PARTICLE_CONSTANTS } from "../../src/effects/particles/sim/emitterConstants";
+import { skillEffectColdLoadLatencyGap, skillEffectLateAttachGap, spawnSkillDispatchEffectActor } from "../../src/effects/skillDispatchEffectActor";
 import { readSyntheticParticleFixture } from "./support/particleFixtures";
 import type { ParticleMaterialBinding } from "../../src/effects/particles/render/particleMaterialBinding";
 import type { FogState } from "../../src/materials/ue2/model/fog";
@@ -19,6 +22,7 @@ import { dayNightTimeTables } from "../support/worldTimeOfDayFixture";
 
 const createdSchedulers = vi.hoisted(() => [] as EffectScheduler[]);
 const componentFogWrites = vi.hoisted(() => [] as { readonly component: string; readonly fog: FogState }[]);
+const compiledComponents = vi.hoisted(() => [] as string[]);
 
 vi.mock("../../src/effects/particles/effectScheduler", async importOriginal => {
   const original = await importOriginal<typeof import("../../src/effects/particles/effectScheduler")>();
@@ -38,14 +42,14 @@ vi.mock("../../src/effects/loadEffectComponent", () => ({
     return {
       root, meshes: [], frames: [], component, record: {} as LoadedEffectComponent["record"],
       materials: [{ setFog: (fog: FogState) => { componentFogWrites.push({ component: component.object, fog }); } } as unknown as ParticleMaterialBinding],
-      render: () => 0, inspection: () => ({}), dispose: () => root.dispose(),
+      render: () => 0, compileMaterials: async () => { compiledComponents.push(component.object); }, inspection: () => ({}), dispose: () => root.dispose(),
     };
   },
 }));
 
 const spriteFixture = readSyntheticParticleFixture("synthetic-sprite");
 const releases: (() => void)[] = [];
-afterEach(() => { releases.splice(0).reverse().forEach(release => release()); createdSchedulers.splice(0); componentFogWrites.splice(0); });
+afterEach(() => { releases.splice(0).reverse().forEach(release => release()); createdSchedulers.splice(0); componentFogWrites.splice(0); compiledComponents.splice(0); });
 
 function loopingBundle(actorOverrides: Record<string, unknown> = {}): EffectBundle {
   const actor = spriteFixture.actor;
@@ -112,6 +116,32 @@ describe("emitter actor playback native hook", () => {
   it("refuses a native before the playback starts an effect", async () => {
     const { playback } = await loadedPlayback();
     expect(() => playback.applyNative({ name: "Kill" })).toThrow("has no started effect");
+  });
+});
+
+describe("emitter actor playback material compile", () => {
+  it("compiles the particle materials of every emitter component of the actor", async () => {
+    const { playback } = await loadedPlayback();
+    await playback.compileMaterials();
+    expect(compiledComponents).toEqual(spriteFixture.components.map(component => component.object));
+  });
+});
+
+describe("emitter actor playback late attach", () => {
+  it("draws a cold-loaded playback from where it attaches with one capped frame advance and names the cold load latency and the late attach", async () => {
+    const { playback, scheduler } = await loadedPlayback();
+    const actor = spawnSkillDispatchEffectActor({ actorObject: spriteFixture.actor.object, stage: "init", spawnLocation: { x: 0, y: 0, z: 0 }, spawnRotation: null,
+      attachment: null, placedPose: { position: Vector3.Zero(), rotation: Quaternion.Identity() }, lifeSpan: null, adjustLife: null, elapsedSeconds: .25, gaps: [] });
+    actor.awaitPlayback(Promise.resolve(playback));
+    for (let frame = 0; frame < 4; frame += 1) actor.update(.1);
+    await Promise.resolve();
+    expect(playback.inspect().simulatedSeconds).toBeCloseTo(PARTICLE_CONSTANTS.maximumStepsPerFrame.runtimeDefault * scheduler.stepSeconds, 9);
+    expect(playback.playing).toBe(true);
+    const inspection = actor.inspection();
+    expect(inspection).toMatchObject({ status: "playing", playbackLoad: "cold" });
+    expect(inspection.playbackAttachedAfterSeconds).toBeCloseTo(.65, 9);
+    expect(inspection.gaps).toEqual([skillEffectColdLoadLatencyGap, skillEffectLateAttachGap]);
+    actor.destroy("presentation-released");
   });
 });
 

@@ -82,6 +82,22 @@ describe("skill cast stage runner of one slice", () => {
     expect(runner.transitions).toHaveLength(3);
   });
 
+  it("counts the cast seconds until the next AttackShot notify, so steps capped by it cross the notify on the clip exactly once", () => {
+    const schedule = scheduledPowerStrike(), notifySeconds = servedAttackShot167Record.timeSeconds, playing = playingSliceClip(schedule, 0)!;
+    const runner = startSkillCastStages(schedule, true), cappedStepSeconds = .1;
+    expect(runner.castSecondsUntilNextShot).toBeCloseTo(notifySeconds / schedule.playRate, 12);
+    for (let frame = 0; frame < 40 && !runner.transitions.some(transition => transition.kind === "shot"); frame += 1) {
+      const stepSeconds = Math.min(cappedStepSeconds, runner.castSecondsUntilNextShot);
+      runner.observe(advancePlayingClip(playing, schedule, stepSeconds), stepSeconds);
+    }
+    const shot = runner.transitions.find(transition => transition.kind === "shot");
+    expect(shot).toMatchObject({ kind: "shot", pending: 2, notifyClipSeconds: notifySeconds });
+    expect(shot!.kind === "shot" ? shot!.clipSeconds : Number.NaN).toBeCloseTo(notifySeconds, 12);
+    expect(shot!.atSeconds).toBeCloseTo(schedule.tweenSeconds + notifySeconds / schedule.playRate, 12);
+    expect(runner.castSecondsUntilNextShot).toBe(Number.POSITIVE_INFINITY);
+    expect(startSkillCastStages(schedule, false).castSecondsUntilNextShot).toBe(Number.POSITIVE_INFINITY);
+  });
+
   it("keeps counting the cast clock after the slice end without recording another transition", () => {
     const { runner, frames } = runFrames(scheduledPowerStrike(), true);
     const endedTransitions = runner.transitions.length;

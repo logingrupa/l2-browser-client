@@ -349,7 +349,7 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
       focusEffectCamera: () => effectCamera?.focus(), isDisposed: () => disposed, addRelease });
     boundaryReleases.push(attachNativeSliceSandbox({ interfaceRoot: ui.root, section: ui.sheet.section("sandbox", { title: "Sandbox", order: 5 }),
       adapter, registry, catalogIndex, indexFailure: catalogIndexFailure, skillCastPresentations: skillCasts.presentations,
-      actorSounds: spawnedActorSounds, clipListings: clipPreview }));
+      actorSounds: spawnedActorSounds, clipListings: clipPreview, prepareSkillEffects: (skillId, level) => skillCasts.prepareSkill(skillId, level) }));
     const failFlames = (error: unknown) => nativeSliceSheet.failFlames(error);
     const observer = scene.onBeforeRenderObservable.add(() => {
       if (isSceneSuspended(scene)) { audio.setPaused(true); return; }
@@ -358,7 +358,7 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
       audio.setPaused(adapter.isPaused);
       if (!adapter.isPaused) movement.advance(uncappedFrameSeconds);
       doors?.update(cappedFrameSeconds);
-      const animationClockSeconds = adapter.isPaused ? 0 : cappedFrameSeconds;
+      const animationClockSeconds = skillCasts.animation.clockStep(adapter.isPaused ? 0 : cappedFrameSeconds);
       registry.update(animationClockSeconds);
       skillCasts.update(animationClockSeconds);
       spawnedActorSounds.update();

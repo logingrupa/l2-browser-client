@@ -35,6 +35,7 @@ export interface LoadedEffectComponent {
   readonly record: ParticleEmitterRecord;
   readonly materials: readonly ParticleMaterialBinding[];
   render(emitter: EmitterSimulation, presentation: EffectComponentPresentation): number;
+  compileMaterials(): Promise<void>;
   inspection(): Record<string, unknown>;
   dispose(): void;
 }
@@ -292,6 +293,15 @@ export async function loadEffectComponent(scene: Scene, bundle: EffectBundle, in
         }
         if (liveInstances > 0) emitter.markDrawn();
         return liveInstances;
+      },
+      async compileMaterials() {
+        requireValue(!disposed, "the component is disposed.");
+        if (notDrawnReason !== null) return;
+        for (const draw of draws) {
+          uploadParticleInstances(draw.mesh, 1);
+          try { await draw.material.material.forceCompilationAsync(draw.mesh, { useInstances: true }); }
+          finally { if (!disposed) uploadParticleInstances(draw.mesh, liveInstances); }
+        }
       },
       inspection() {
         return {

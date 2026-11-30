@@ -79,12 +79,16 @@ export function catalogKeyOptions(catalogIndex: NativeCatalogIndex, keyPrefix: s
 interface PickableComboboxOptions<Value> extends Omit<DevComboboxOptions<Value>, "onSelect" | "testId"> {
   readonly testId: string;
   readonly pickText: string;
+  readonly onSelectValue?: ((value: Value) => void) | undefined;
   readonly onPick: (value: Value) => void;
 }
 
 function attachPickableCombobox<Value>(group: DevGroup, lifetime: SandboxPickerLifetime, options: PickableComboboxOptions<Value>): DevCombobox<Value> {
-  const { pickText, onPick, ...comboboxOptions } = options;
-  const combobox = group.combobox({ ...comboboxOptions, onSelect: option => { pickButton.disabled = option === null; } });
+  const { pickText, onSelectValue, onPick, ...comboboxOptions } = options;
+  const combobox = group.combobox({ ...comboboxOptions, onSelect: option => {
+    pickButton.disabled = option === null;
+    if (option && lifetime.active()) onSelectValue?.(option.value);
+  } });
   const pickButton = group.button({
     label: pickText, testId: `${options.testId}-pick`, disabled: combobox.selected() === null,
     onClick: () => {
@@ -144,6 +148,7 @@ export interface SandboxNameComboboxOptions {
   readonly pickText: string;
   readonly catalogKeyValues: string;
   readonly catalogKeyOf: (entry: NativeTableNameEntry) => string | null;
+  readonly onSelect?: (entry: NativeTableNameEntry) => void;
   readonly onPick: (entry: NativeTableNameEntry) => void;
   readonly extraVariables: () => VariableInfo[];
 }
@@ -206,7 +211,7 @@ export function attachSandboxNameCombobox(options: SandboxNameComboboxOptions): 
   ];
   const combobox = attachPickableCombobox(options.group, options.lifetime, {
     label: options.label, testId: options.testId, hint: options.hint, variables, placeholder: "Name, ID or status",
-    options: loadNameOptions, pickText: options.pickText, onPick: options.onPick,
+    options: loadNameOptions, pickText: options.pickText, onSelectValue: options.onSelect, onPick: options.onPick,
   });
   return { variables };
 }

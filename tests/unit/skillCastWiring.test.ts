@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildNativeCatalogIndex } from "../../src/assets/native/nativeCatalogIndex";
 import { readSkillSoundRowCatalog } from "../../src/audio/skillSoundRowSelection";
-import { servedSkillSoundRows, wireSkillCast } from "../../src/runtime/skillCastWiring";
+import { servedSkillSoundRows, skillEffectPreloadTriggerSandboxPickerGap, wireSkillCast } from "../../src/runtime/skillCastWiring";
 import type { SkillCastInspection } from "../../src/effects/skillCastPresentation";
 import { unspawnedSkillEffectActorLocation } from "../../src/effects/skillDispatchEffectActor";
 import type { WorldEvent } from "../../src/world/worldTypes";
@@ -16,7 +16,7 @@ const powerStrikeCast: WorldEvent = { type: "skill-cast", casterId: "local-playe
 function wireWithAdapter(presentationAvailable = true) {
   const listeners: ((event: WorldEvent) => void)[] = [];
   const present = vi.fn(() => Promise.resolve({} as SkillCastInspection));
-  const observeStage = vi.fn(), advance = vi.fn(), listener = vi.fn(() => null);
+  const observeStage = vi.fn(), advance = vi.fn(), prepare = vi.fn(), listener = vi.fn(() => null);
   const animationTokenOfSkill = vi.fn(() => Promise.resolve({ status: "resolved" as const, token: "S" }));
   const loadRowBundle = vi.fn(() => new Promise<never>(() => undefined));
   const stopOwner = vi.fn();
@@ -25,14 +25,15 @@ function wireWithAdapter(presentationAvailable = true) {
     casterId: "local-player", casterPackage: packageWithAnimationFamilies(animationFamiliesDocument()), casterEquipment: () => undefined,
     tables: { animationTokenOfSkill, magicTypeOfSkill: () => Promise.resolve({ status: "resolved", magicType: 3 }), handnessOfItem: () => Promise.resolve({ status: "listed", record: { tag: 0, handness: 1 } }) },
     clips: { play: () => null, actorClipListing: () => null, previewClock: () => null }, ...sandboxCasterContext(),
-    presentation: presentationAvailable ? { present, observeStage, initEffectActorFollower: () => () => unspawnedSkillEffectActorLocation,
-      effectsInspection: () => ({ casts: 0, liveActors: 0, lastCast: null }), advance } : null,
+    presentation: presentationAvailable ? { prepare, present, observeStage, initEffectActorFollower: () => () => unspawnedSkillEffectActorLocation,
+      effectsInspection: () => ({ casts: 0, liveActors: 0, preparedActorPlaybacks: [], playbackPreparationFailures: [], bundlePreloadFailures: [], lastCast: null }),
+      advance } : null,
     presentationFailure: presentationAvailable ? null : "the effect components could not be prepared",
     sound: { rows: readSkillSoundRowCatalog(skillSoundRowCatalogIndex([{ entityCatalogKey: servedPowerStrikeRowEntityKey, join: powerStrikeRowJoin }])),
       loadRowBundle, mixer: { register: () => undefined, prepare: () => Promise.resolve(true), startVoice: () => null, stopOwner },
       casterLocation: () => null, casterMeshClass: null, listener, nowSeconds: () => 0 },
   });
-  return { wiring, listeners, present, observeStage, advance, listener, animationTokenOfSkill, loadRowBundle, stopOwner,
+  return { wiring, listeners, prepare, present, observeStage, advance, listener, animationTokenOfSkill, loadRowBundle, stopOwner,
     emit: (event: WorldEvent) => { for (const listener of [...listeners]) listener(event); } };
 }
 
@@ -79,6 +80,14 @@ describe("skill cast wiring", () => {
     wiring.update(1 / 60);
     expect(advance).toHaveBeenCalledWith(1 / 60);
     expect(advance.mock.invocationCallOrder[0]!).toBeLessThan(listener.mock.invocationCallOrder[0]!);
+  });
+
+  it("prepares a skill's effects through the presentation without casting and lists the sandbox picker preload trigger gap", () => {
+    const { wiring, prepare, present } = wireWithAdapter();
+    wiring.prepareSkill(3, 1);
+    expect(prepare).toHaveBeenCalledWith(3, 1);
+    expect(present).not.toHaveBeenCalled();
+    expect(wiring.effects()).toMatchObject({ preloadTriggerGaps: [skillEffectPreloadTriggerSandboxPickerGap] });
   });
 
   it("reports the effects as unavailable with the presentation failure when no presentation was prepared", () => {

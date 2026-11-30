@@ -17,6 +17,7 @@ export interface NativeSliceSandboxContext {
   readonly skillCastPresentations: SandboxCommandSheetContext["skillCastPresentations"];
   readonly actorSounds: SandboxCommandSheetContext["actorSounds"];
   readonly clipListings: SandboxRuntimeActionsOptions["clipListings"];
+  readonly prepareSkillEffects: SandboxCommandSheetContext["pickerContext"]["prepareSkillEffects"];
 }
 
 export function attachNativeSliceSandbox(context: NativeSliceSandboxContext): () => void {
@@ -28,7 +29,7 @@ export function attachNativeSliceSandbox(context: NativeSliceSandboxContext): ()
       host: createSandboxRuntimeActions({ adapter, windowLayer: sandboxWindows.layer, location: window.location, signal: sandboxLifetime.signal,
         clipListings: context.clipListings }),
       catalogIndex: context.catalogIndex, readNameIndex: readNativeTableNameIndex, selectedEntityId: () => registry.selectedEntityId,
-      currentTileId: () => selectedNativeTileIdentity(window.location), signal: sandboxLifetime.signal,
+      currentTileId: () => selectedNativeTileIdentity(window.location), prepareSkillEffects: context.prepareSkillEffects, signal: sandboxLifetime.signal,
     } });
   return () => {
     detachCommandSheet();

@@ -45,6 +45,8 @@ import { recordSkillCasts, type SkillCastRecordInspection } from "./skillCastRec
 import type { SkillCastAnimationInspection, SkillCastAnimationWiring } from "../animation/skillCastAnimationWiring";
 import type { SkillSoundStages, SkillSoundStagesInspection } from "../audio/skillSoundStages";
 import type { SkillCastEffectsOutcome, SkillCastWiring } from "./skillCastWiring";
+import { createCastClockHolds, type CastClockHoldRequest, type HeldCastFrame } from "./castClockHold";
+import { copyNextRenderedFrame, copyRenderingCanvas } from "./renderedFrameCopy";
 
 export const sandboxSkillHitTimeSource = "sandbox-skillgrp-stand-in";
 
@@ -67,7 +69,7 @@ export interface NativeSliceDiagnosticInputs {
   combatAudio: NativeCombatAudio | null;
   combatFailure: string | null;
   effects: NativeSliceEffects;
-  skillCast: { readonly animation: Pick<SkillCastAnimationWiring, "inspection">; readonly sound: Pick<SkillSoundStages, "inspection">;
+  skillCast: { readonly animation: Pick<SkillCastAnimationWiring, "inspection" | "holdClock" | "releaseClock" | "clockStopReached">; readonly sound: Pick<SkillSoundStages, "inspection">;
     readonly effects: SkillCastWiring["effects"] };
   doors: ReturnType<typeof createNativeDoorInteractions> | undefined;
   movement: WorldMovement;
@@ -129,6 +131,7 @@ export function attachNativeSliceDiagnostics(inputs: NativeSliceDiagnosticInputs
   const attackRecords: AttackRecord[] = [];
   const stopRecordingAttacks = adapter.subscribe(event => { if (event.type === "attack") attackRecords.push(event); });
   const skillCasts = recordSkillCasts(adapter);
+  const castClockHolds = createCastClockHolds(scene, inputs.skillCast, () => copyRenderingCanvas(scene));
   const diagnostics = { snapshot: () => ({ ...nativeSliceSnapshot(inputs), attackRecords: [...attackRecords],
     skillCast: { ...skillCasts.inspection(), hitTimeSource: sandboxSkillHitTimeSource, animation: inputs.skillCast.animation.inspection(),
       sound: inputs.skillCast.sound.inspection(), effects: inputs.skillCast.effects() } }),
@@ -140,6 +143,9 @@ export function attachNativeSliceDiagnostics(inputs: NativeSliceDiagnosticInputs
       return onDemandPerformanceProbe ??= module.createWorldPerformanceProbe(scene);
     },
     captureAudio: () => audio.mixer.captureStream(),
+    holdCastClock: (request: CastClockHoldRequest) => castClockHolds.hold(request),
+    releaseCastClock: () => castClockHolds.release(),
+    copyNextRenderedFrame: () => copyNextRenderedFrame(scene),
     setWorldAudioEnabled(enabled: boolean) {
       if (!enabled) audio.mixer.detachGestureUnlock(); else inputs.addRelease(audio.mixer.attachGestureUnlock(window));
       audio.worldAudio.music?.setEnabled(enabled); audio.worldAudio.ambience?.setEnabled(enabled);
@@ -183,6 +189,7 @@ export function attachNativeSliceDiagnostics(inputs: NativeSliceDiagnosticInputs
     stopRecordingAttacks();
     if (window.__nativeSlice === diagnostics) delete window.__nativeSlice;
     skillCasts.release();
+    castClockHolds.release();
     onDemandPerformanceProbe?.dispose();
   };
 }
@@ -219,4 +226,4 @@ declare global { interface Window { __nativeSlice?: { snapshot(): { entities: Re
   world?: (ReturnType<NativeSection["inspection"]> & { manifestSha256: string; sourceSpawn: number[]; nativeLocationMatch: string; collision: string;
     walkTrace: MovementWalkTrace | null }) | null;
   fps?: number; camera?: { target: number[]; alpha: number; beta: number; radius: number;
-    lowerRadiusLimit: number | null; upperRadiusLimit: number | null; lowerBetaLimit: number | null; upperBetaLimit: number | null } }; dispatch: NativeSliceAdapter["dispatch"]; performance(): Promise<ReturnType<typeof createWorldPerformanceProbe>>; captureAudio?(): MediaStream | null; captureFrameVariants?(variants: readonly FrameVariant[]): Promise<FrameVariantCapture[]>; setTileCulling?(enabled: boolean): void; setWorldAudioEnabled?(enabled: boolean): void; setFlameReplay?(time: NativeFlameReplayTime): void; frameFlame?(placementId: string): void; setCameraPose?(pose: NativeSliceCameraPose): void; collisionSurfaceHeightsAt?(x: number, z: number): number[]; entityBodyScreenPoint?(entityId: string): CanvasPoint | null; worldPositionScreenPoint?(x: number, y: number, z: number): CanvasPoint | null; interactDoor?(id: string): void } } }
+    lowerRadiusLimit: number | null; upperRadiusLimit: number | null; lowerBetaLimit: number | null; upperBetaLimit: number | null } }; dispatch: NativeSliceAdapter["dispatch"]; performance(): Promise<ReturnType<typeof createWorldPerformanceProbe>>; captureAudio?(): MediaStream | null; holdCastClock?(request: CastClockHoldRequest): Promise<HeldCastFrame<OffscreenCanvas>>; releaseCastClock?(): void; copyNextRenderedFrame?(): Promise<OffscreenCanvas>; captureFrameVariants?(variants: readonly FrameVariant[]): Promise<FrameVariantCapture[]>; setTileCulling?(enabled: boolean): void; setWorldAudioEnabled?(enabled: boolean): void; setFlameReplay?(time: NativeFlameReplayTime): void; frameFlame?(placementId: string): void; setCameraPose?(pose: NativeSliceCameraPose): void; collisionSurfaceHeightsAt?(x: number, z: number): number[]; entityBodyScreenPoint?(entityId: string): CanvasPoint | null; worldPositionScreenPoint?(x: number, y: number, z: number): CanvasPoint | null; interactDoor?(id: string): void } } }

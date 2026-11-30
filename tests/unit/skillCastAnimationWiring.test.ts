@@ -1,12 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ActorClipClock, ActorClipListing, ActorClipPlayRequest } from "../../src/animation/actorClipPlayback";
-import { wireSkillCastAnimation, type SkillCastAnimationContext, type SkillCastStageNotice } from "../../src/animation/skillCastAnimationWiring";
+import {
+  wireSkillCastAnimation, type SkillCastAnimationContext, type SkillCastScheduleInspection, type SkillCastStageNotice,
+} from "../../src/animation/skillCastAnimationWiring";
 import type { SkillAnimationTokenRead, SkillMagicTypeRead } from "../../src/assets/native/skillgrpCastColumns";
 import type { WeaponHandnessRead } from "../../src/assets/native/weapongrpHandness";
 import type { AssetPackage } from "../../src/assets/package/readAssetPackage";
 import type { WorldEntity, WorldEvent } from "../../src/world/worldTypes";
 import { animationFamiliesDocument, packageWithAnimationFamilies, servedMFighterPackageId } from "./support/nativeAnimationFamiliesFixture";
 import { servedAttackShot167Record, servedPowerStrikeMagicType, servedSpecialAttackClip } from "./support/servedSpecialAttackClipFixture";
+import { frameSecondsCap } from "../../src/runtime/frameSecondsCap";
 import { fixedRateMagicType } from "./support/skillCastMagicTypes";
 import { recordedCasterTurn, sandboxCasterContext } from "./support/skillCastCasterFixture";
 
@@ -52,13 +55,16 @@ function wireWith(equipment: WorldEntity["equipment"], token = "S", patch: Parti
     return schedule?.status === "scheduled" ? schedule.transitions : [];
   };
   const emit = (event: WorldEvent) => { for (const listener of [...listeners]) listener(event); };
+  const playClipFrame = (elapsedSeconds: number, castStepSeconds: number) => {
+    clock = { clip: "SpAtk01_1HS_MFighter", elapsedSeconds, completed: false }; wiring.update(castStepSeconds);
+  };
   const showClip = (elapsedSeconds: number, completed = false) => { clock = { clip: "SpAtk01_1HS_MFighter", elapsedSeconds, completed }; wiring.update(0); };
   const passLastAniDues = () => {
     const schedule = wiring.inspection().schedule;
     if (schedule?.status !== "scheduled") throw new Error("no scheduled cast");
     wiring.update(schedule.aniDuesSeconds.at(-1)! + frameSeconds);
   };
-  return { wiring, play, emit, listeners, stages, showClip, passLastAniDues };
+  return { wiring, play, emit, listeners, stages, showClip, playClipFrame, passLastAniDues };
 }
 
 describe("skill cast animation wiring", () => {
@@ -337,5 +343,78 @@ describe("skill cast animation wiring", () => {
     await settle();
     expect(listeners).toHaveLength(0);
     expect(play).not.toHaveBeenCalled();
+  });
+});
+
+describe("skill cast animation clock hold", () => {
+  const castSecondsOf = (wiring: ReturnType<typeof wireWith>["wiring"]) => (wiring.inspection().schedule as { castSeconds: number }).castSeconds;
+  const runFrames = (wiring: ReturnType<typeof wireWith>["wiring"], frames: number) => {
+    for (let frame = 0; frame < frames; frame += 1) wiring.update(wiring.clockStep(frameSecondsCap));
+  };
+
+  it("passes every frame step through while no stop is armed, so normal play keeps its clock", async () => {
+    const { wiring, emit, showClip } = wireWith({ "body-part:7": 7826 });
+    expect(wiring.clockStep(frameSecondsCap)).toBe(frameSecondsCap);
+    emit(powerStrikeCast);
+    await settle();
+    showClip(.05);
+    runFrames(wiring, 3);
+    expect(castSecondsOf(wiring)).toBeCloseTo(.3, 12);
+    expect(wiring.clockStopReached()).toBe(false);
+  });
+
+  it("holds the next cast at castSeconds 0 when armed before the cast arrives", async () => {
+    const { wiring, emit } = wireWith({ "body-part:7": 7826 });
+    wiring.holdClock({ cast: 1, kind: "cast-seconds", castSeconds: 0 });
+    expect(wiring.clockStep(frameSecondsCap)).toBe(frameSecondsCap);
+    emit(powerStrikeCast);
+    await settle();
+    runFrames(wiring, 4);
+    expect(castSecondsOf(wiring)).toBe(0);
+    expect(wiring.clockStopReached()).toBe(true);
+  });
+
+  it("lands the cast clock on the stop, freezes it there, and resumes the frame step on release", async () => {
+    const { wiring, emit, showClip } = wireWith({ "body-part:7": 7826 });
+    emit(powerStrikeCast);
+    await settle();
+    showClip(.05);
+    wiring.holdClock({ cast: 1, kind: "cast-seconds", castSeconds: .5 });
+    runFrames(wiring, 9);
+    expect(castSecondsOf(wiring)).toBe(.5);
+    expect(wiring.clockStopReached()).toBe(true);
+    expect(wiring.clockStep(frameSecondsCap)).toBe(0);
+    wiring.releaseClock();
+    expect(wiring.clockStopReached()).toBe(false);
+    runFrames(wiring, 1);
+    expect(castSecondsOf(wiring)).toBeCloseTo(.6, 12);
+    expect(() => wiring.holdClock({ cast: 1, kind: "cast-seconds", castSeconds: .5 })).toThrow("Cast 1 is at 0.6 s, past the 0.5 s stop.");
+  });
+
+  it("lands the caster clip on the AttackShot notify, holds at the shot transition, admits the 1.2 s stop after it and stops holding once released", async () => {
+    const { wiring, emit, stages, playClipFrame } = wireWith({ "body-part:7": 7826 });
+    emit(powerStrikeCast);
+    await settle();
+    const schedule = wiring.inspection().schedule as Extract<SkillCastScheduleInspection, { status: "scheduled" }>;
+    const notifySeconds = servedAttackShot167Record.timeSeconds;
+    wiring.holdClock({ cast: 1, kind: "shot" });
+    let tweenRemainingSeconds = schedule.slices[0]!.tweenSeconds, clipSeconds = 0;
+    for (let frame = 0; frame < 40 && !wiring.clockStopReached(); frame += 1) {
+      const castStepSeconds = wiring.clockStep(frameSecondsCap), tweenSpentSeconds = Math.min(tweenRemainingSeconds, castStepSeconds);
+      tweenRemainingSeconds -= tweenSpentSeconds;
+      clipSeconds += (castStepSeconds - tweenSpentSeconds) * schedule.playRate;
+      playClipFrame(clipSeconds, castStepSeconds);
+    }
+    const shot = stages().find(transition => transition.kind === "shot");
+    expect(shot).toMatchObject({ kind: "shot", pending: 2, notifyClipSeconds: notifySeconds });
+    expect(shot!.kind === "shot" ? shot!.clipSeconds : Number.NaN).toBeCloseTo(notifySeconds, 12);
+    expect(shot!.atSeconds).toBeCloseTo(schedule.slices[0]!.tweenSeconds + notifySeconds / schedule.playRate, 12);
+    expect(wiring.clockStep(frameSecondsCap)).toBe(0);
+    expect(castSecondsOf(wiring)).toBe(shot!.atSeconds);
+    wiring.holdClock({ cast: 1, kind: "cast-seconds", castSeconds: 1.2 });
+    runFrames(wiring, 3);
+    expect(castSecondsOf(wiring)).toBe(1.2);
+    wiring.release();
+    expect(wiring.clockStep(frameSecondsCap)).toBe(frameSecondsCap);
   });
 });

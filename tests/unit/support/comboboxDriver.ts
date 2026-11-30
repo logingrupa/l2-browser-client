@@ -35,8 +35,13 @@ export function comboboxRowTexts(root: FakeElement, testId: string): string[] {
   return comboboxRows(root, testId).map(row => row.textContent);
 }
 
-export async function pickComboboxRow(root: FakeElement, testId: string, position: number): Promise<void> {
+export async function selectComboboxRow(root: FakeElement, testId: string, position: number): Promise<void> {
   root.querySelector(`[data-testid="${testId}-option-${position}"]`)!.click();
+  await settleMicrotasks();
+}
+
+export async function pickComboboxRow(root: FakeElement, testId: string, position: number): Promise<void> {
+  await selectComboboxRow(root, testId, position);
   root.querySelector(`[data-testid="${testId}-pick"]`)!.click();
   await settleMicrotasks();
 }

@@ -142,6 +142,22 @@ describe("simulator-driven effect component", () => {
     owner.dispose(); expect(counts(value.scene)).toEqual(baseline);
   });
 
+  it("compiles each particle material for one instanced draw and restores the live instance count afterwards", async () => {
+    const value = await fixture();
+    const owner = await loadEffectComponent(value.scene, value.bundle, value.component, value.signal.signal);
+    owner.render(steppedEmitter(value.component, 2), presentation);
+    const mesh = owner.meshes[0]!, compiles: { mesh: unknown; options: unknown; instancesDuringCompile: number }[] = [];
+    vi.spyOn(owner.materials[0]!.material, "forceCompilationAsync").mockImplementation(async (compiledMesh, options) => {
+      compiles.push({ mesh: compiledMesh, options, instancesDuringCompile: mesh.thinInstanceCount });
+    });
+    await owner.compileMaterials();
+    expect(compiles).toHaveLength(1);
+    expect(compiles[0]!.mesh).toBe(mesh);
+    expect(compiles[0]).toMatchObject({ options: { useInstances: true }, instancesDuringCompile: 1 });
+    expect(mesh.thinInstanceCount).toBe(4); expect(mesh.isVisible).toBe(true);
+    owner.dispose();
+  });
+
   it("gives every primitive its own library material bound to the primitive PNG instead of inherited Engine.S_Emitter", async () => {
     const value = await fixture({ primitives: 2 });
     const owner = await loadEffectComponent(value.scene, value.bundle, value.component, value.signal.signal);

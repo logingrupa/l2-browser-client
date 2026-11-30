@@ -16,8 +16,10 @@ export async function openNativeWorldWithServedWeapon(page: Page): Promise<strin
   return pageErrors;
 }
 
+export const powerStrikeAtGreaterMusveren = { type: "cast-skill", skillId: 3, level: 1, targetId: greaterMusverenId } as const;
+
 export async function castPowerStrikeAtGreaterMusveren(page: Page): Promise<void> {
-  await page.evaluate(targetId => window.__nativeSlice!.dispatch({ type: "cast-skill", skillId: 3, level: 1, targetId }), greaterMusverenId);
+  await page.evaluate(command => window.__nativeSlice!.dispatch(command), powerStrikeAtGreaterMusveren);
 }
 
 export async function waitForServedWeaponUnderHandAnchor(page: Page, timeout: number): Promise<void> {

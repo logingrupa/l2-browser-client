@@ -22,10 +22,12 @@ export type SkillCastSoundSources = Pick<SkillSoundStagesContext, "rows" | "load
 
 const skillCastPresentationMissingReason = "no skill cast presentation";
 
-export type SkillCastEffectsOutcome = SkillCastEffectsInspection | { readonly unavailable: string };
+export const skillEffectPreloadTriggerSandboxPickerGap = "skill-effect-preload-trigger-sandbox-picker:no-skill-list-event";
+
+export type SkillCastEffectsOutcome = SkillCastEffectsInspection & { readonly preloadTriggerGaps: readonly string[] } | { readonly unavailable: string };
 
 export interface SkillCastWiringContext extends SkillCastAnimationContext {
-  readonly presentation: Pick<SkillCastPresentation, "present" | "observeStage" | "initEffectActorFollower" | "effectsInspection" | "advance"> | null;
+  readonly presentation: Pick<SkillCastPresentation, "prepare" | "present" | "observeStage" | "initEffectActorFollower" | "effectsInspection" | "advance"> | null;
   readonly presentationFailure: string | null;
   readonly sound: SkillCastSoundSources;
 }
@@ -35,6 +37,7 @@ export interface SkillCastWiring {
   readonly animation: SkillCastAnimationWiring;
   readonly sound: SkillSoundStages;
   effects(): SkillCastEffectsOutcome;
+  prepareSkill(skillId: number, level: number): void;
   update(elapsedSeconds: number): void;
   release(): void;
 }
@@ -76,7 +79,9 @@ export function wireSkillCast(context: SkillCastWiringContext): SkillCastWiring 
     presentations,
     animation,
     sound,
-    effects: () => presentation === null ? { unavailable: presentationFailure ?? skillCastPresentationMissingReason } : presentation.effectsInspection(),
+    effects: () => presentation === null ? { unavailable: presentationFailure ?? skillCastPresentationMissingReason }
+      : { ...presentation.effectsInspection(), preloadTriggerGaps: [skillEffectPreloadTriggerSandboxPickerGap] },
+    prepareSkill(skillId, level) { presentation?.prepare(skillId, level); },
     update(elapsedSeconds) { animation.update(elapsedSeconds); presentation?.advance(elapsedSeconds); sound.update(); },
     release() { sound.release(); unsubscribeEffectStages(); animation.release(); presentations.release(); },
   };

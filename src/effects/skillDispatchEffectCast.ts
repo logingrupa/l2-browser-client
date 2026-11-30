@@ -1,9 +1,8 @@
 import type { SkillCastStageTransition } from "../animation/skillCastStageRunner";
 import type { NativeBoneAnchorView } from "../assets/native/NativeActor";
-import { failureText } from "../runtime/settledTasks";
 import type { MovementSourceCylinder } from "../runtime/worldMovementWiring";
 import { nativeSkillShotPlacement } from "./nativeEffectShotPlacement";
-import type { EmitterActorPlayback } from "./particles/render/emitterActorPlayback";
+import type { SkillEffectPlaybackLoad } from "./preparedSkillEffectPlaybacks";
 import {
   spawnSkillDispatchEffectActor, unspawnedSkillEffectActorLocation, type SkillDispatchEffectActor, type SkillDispatchEffectActorInspection,
   type SkillDispatchEffectActorSpawn, type SkillEffectActorLocation,
@@ -25,7 +24,7 @@ export interface SkillDispatchEffectSources {
   readonly adopt: (actor: SkillDispatchEffectActor) => void;
 }
 
-type SkillDispatchPlaybackLoader = (actorObject: string, signal: AbortSignal) => Promise<EmitterActorPlayback>;
+type SkillDispatchPlaybackLoader = (actorObject: string, signal: AbortSignal) => SkillEffectPlaybackLoad;
 
 interface SkillDispatchEffectCastIdentity {
   readonly cast: number;
@@ -119,9 +118,9 @@ export function startSkillDispatchEffectCast(identity: SkillDispatchEffectCastId
     sources.adopt(actor);
     if (effectActorEnrollment === true) effectActorReferences.push(actor);
     if (!actor.alive) return;
-    loadPlayback!(actor.actorObject, actor.signal).then(playback => actor.attachPlayback(playback), (failure: unknown) => {
-      if (!actor.signal.aborted) actor.failPlayback(failureText(failure, "the emitter actor playback could not be loaded"));
-    });
+    const load = loadPlayback!(actor.actorObject, actor.signal);
+    if (load.status === "prepared") actor.attachPlayback(load.playback);
+    else actor.awaitPlayback(load.playback);
   };
   const spawnInit = (stage: Extract<FiredStage, { kind: "init" }>) => {
     for (const { actorObject, placement } of placedInit()) {

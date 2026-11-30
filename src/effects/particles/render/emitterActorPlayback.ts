@@ -10,7 +10,7 @@ import { applyEmitterNative, type EmitterNativeOutcome } from "../sim/emitterNat
 import { parseEmitterActorRecord, parseEmitterRecord, type EmitterActorRecord } from "../sim/emitterRecords";
 import { IDENTITY_ROTATOR } from "../sim/particleRotation";
 import type { OwnerPose } from "../sim/particleState";
-import { uploadParticleInstances } from "./particleInstances";
+import { refreshedParticleMeshBox, uploadParticleInstances } from "./particleInstances";
 
 export interface EmitterActorPlaybackSettings {
   readonly actorObject: string;
@@ -46,6 +46,7 @@ export interface EmitterActorPlayback {
   start(): void;
   stop(): void;
   advance(elapsedSeconds: number): void;
+  compileMaterials(): Promise<void>;
   setPins(pins: EmitterActorPlaybackPins): void;
   applyNative(call: unknown): EmitterNativeOutcome;
   liveParticles(): number;
@@ -136,6 +137,10 @@ export async function loadEmitterActorPlayback(scene: Scene, bundle: EffectBundl
       simulationSteps += steps; simulatedSeconds += steps * scheduler.stepSeconds;
       renderEffect();
     },
+    async compileMaterials() {
+      requirePlayback(!disposed, "the playback is disposed.");
+      for (const component of components) await component.compileMaterials();
+    },
     setPins(next) { pins = next; if (effect) renderEffect(); },
     applyNative(call) {
       requirePlayback(!disposed && effect !== null, `${actor.object} has no started effect to apply a native to.`);
@@ -147,9 +152,7 @@ export async function loadEmitterActorPlayback(scene: Scene, bundle: EffectBundl
       let minimum = new Vector3(Infinity, Infinity, Infinity), maximum = new Vector3(-Infinity, -Infinity, -Infinity), found = false;
       for (const mesh of components.flatMap(component => component.meshes)) {
         if (!mesh.isVisible) continue;
-        mesh.computeWorldMatrix(true);
-        mesh.thinInstanceRefreshBoundingInfo(false);
-        const box = mesh.getBoundingInfo().boundingBox;
+        const box = refreshedParticleMeshBox(mesh);
         minimum = Vector3.Minimize(minimum, box.minimumWorld); maximum = Vector3.Maximize(maximum, box.maximumWorld); found = true;
       }
       return found ? { minimum, maximum } : null;

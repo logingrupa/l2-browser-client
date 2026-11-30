@@ -138,6 +138,31 @@ describe("cast picker", () => {
     expect(picker.note("sandbox-cast-note")).toBe("skill:3:2 not in catalog");
   });
 
+  it("prepares the effects of a selected skill row before any cast and casts it on the pick button", async () => {
+    const picker = mountPicker("cast", { catalog: { "skill:3:1": converted("skill:3:1") }, nameIndexes: { "skillname-e": skillNameIndex } });
+    await picker.type("sandbox-cast-search", "power strike");
+    await picker.select("sandbox-cast-search", 0);
+    expect(picker.fakeHost.preparedSkills).toEqual(["3:1"]);
+    expect(picker.fakeHost.dispatched).toEqual([]);
+    picker.byTestId("sandbox-cast-search-pick")!.click();
+    await settleMicrotasks();
+    expect(picker.fakeHost.preparedSkills).toEqual(["3:1"]);
+    expect(picker.fakeHost.dispatched).toEqual([{ type: "cast-skill", skillId: 3, level: 1 }]);
+  });
+
+  it("prepares nothing for a disabled row that gives no catalog key or after the picker is released", async () => {
+    const levelZero: NativeTableNameIndexRead = { ...skillNameIndex, entries: nameEntries([[[9, 0], "Zero Level"], [[3, 1], "Power Strike"]]) };
+    const picker = mountPicker("cast", { nameIndexes: { "skillname-e": levelZero } });
+    await picker.type("sandbox-cast-search", "zero");
+    await picker.select("sandbox-cast-search", 0);
+    await picker.type("sandbox-cast-search", "power strike");
+    const powerStrikeRow = picker.byTestId("sandbox-cast-search-option-0")!;
+    picker.release();
+    powerStrikeRow.click();
+    await settleMicrotasks();
+    expect(picker.fakeHost.preparedSkills).toEqual([]);
+  });
+
   it("casts by typed id and level without a target when nothing is selected", async () => {
     const picker = mountPicker("cast");
     await picker.submit("sandbox-cast-skill", { skillId: "56", level: "1" });

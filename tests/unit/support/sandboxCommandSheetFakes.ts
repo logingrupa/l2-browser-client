@@ -78,7 +78,7 @@ export function attachSandboxSheetWithFakes(dom: MiniDom, options: SandboxSheetF
   const detachSheet = attachSandboxCommandSheet({ section, indexFailure, skillCastPresentations, actorSounds, pickerContext: {
     host, catalogIndex: index,
     readNameIndex: async tableId => ({ status: "not-in-catalog", key: `table:${tableId.replace(/-/g, "_")}_names`, reason: "no tables record in the served catalog" }),
-    selectedEntityId: () => selectedEntityId, currentTileId: () => null, signal: lifetime.signal,
+    selectedEntityId: () => selectedEntityId, currentTileId: () => null, prepareSkillEffects: () => undefined, signal: lifetime.signal,
   } });
   const release = () => { detachSheet(); skillCastPresentations.release(); };
   const panel = section.element as unknown as FakeElement;
