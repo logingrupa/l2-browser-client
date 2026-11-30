@@ -19,7 +19,12 @@ export interface FootstepGroundSampler {
 }
 
 const object = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
-const markers = ["nativePlacement", "nativeBsp", "nativeTerrainPatch"] as const;
+const markers = ["nativePlacement", "nativeBsp", "nativeTileBsp", "nativeTerrainPatch"] as const;
+const markerSourceId = (key: (typeof markers)[number], marker: unknown): string | null => {
+  if (!object(marker)) return null;
+  if (key === "nativeTileBsp") return typeof marker.tileId === "string" && typeof marker.chunkId === "string" ? `${marker.tileId}:${marker.chunkId}` : null;
+  return typeof marker.id === "string" ? marker.id : null;
+};
 const extrasOf = (mesh: AbstractMesh): Record<string, unknown> | null => {
   const metadata: unknown = mesh.metadata;
   return object(metadata) && object(metadata.gltf) && object(metadata.gltf.extras) ? metadata.gltf.extras : null;
@@ -47,14 +52,13 @@ export function createFootstepGroundSampler(scene: Scene, options: FootstepGroun
       seen.add(node);
       const metadata: unknown = node.metadata;
       for (const key of markers) if (object(metadata) && Object.hasOwn(metadata, key)) {
-        const marker = metadata[key];
-        found.push({ key, id: object(marker) && typeof marker.id === "string" ? marker.id : null });
+        found.push({ key, id: markerSourceId(key, metadata[key]) });
       }
     }
     let source: Source;
     if (found.length > 1) source = { kind: "mesh", sourceId: null, detail: "multiple source markers" };
     else if (found[0]?.key === "nativePlacement") source = { kind: "placement", sourceId: found[0].id, detail: null };
-    else if (found[0]?.key === "nativeBsp") source = { kind: "bsp", sourceId: found[0].id, detail: null };
+    else if (found[0]?.key === "nativeBsp" || found[0]?.key === "nativeTileBsp") source = { kind: "bsp", sourceId: found[0].id, detail: null };
     else if (found[0]?.key === "nativeTerrainPatch") source = { kind: "terrain-patch", sourceId: found[0].id, detail: null };
     else if (object(mesh.metadata) && mesh.metadata.worldTerrain === true) {
       const nativeObject = extrasOf(mesh)?.nativeObject;

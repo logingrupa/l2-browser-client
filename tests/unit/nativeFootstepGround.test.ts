@@ -64,6 +64,17 @@ describe("footstep ground context from the accepted support", () => {
     expect(sampler.describe(contact(ambiguous, 1, 1))).toMatchObject({ kind: "mesh", detail: "multiple source markers" });
   });
 
+  it("classifies tile chunk BSP support by its nativeTileBsp marker as BSP with the tile and chunk as its source", () => {
+    const scene = world(), sampler = createFootstepGroundSampler(scene);
+    disposals.push(() => sampler.dispose());
+    const tileFloor = quad(scene, "tile floor", { nativeTileBsp: { tileId: "20_20", chunkId: "chunk-3-2", resource: "/l2/tiles/bsp.glb" } });
+    const context = sampler.describe(contact(tileFloor, 1, 1));
+    expect(context).toMatchObject({ kind: "bsp", sourceId: "20_20:chunk-3-2", decoGrass: null, detail: null });
+    expect(resolveFootstepSurface(context, null).group).toBe(resolveFootstepSurface(sampler.describe(contact(quad(scene, "authored floor", { nativeBsp: { id: "a" } }), 1, 1)), null).group);
+    const placementOnTileFloor = quad(scene, "placement on tile floor", { nativeTileBsp: { tileId: "20_20", chunkId: "chunk-3-2" }, nativePlacement: { id: "p" } });
+    expect(sampler.describe(contact(placementOnTileFloor, 1, 1))).toMatchObject({ kind: "mesh", detail: "multiple source markers" });
+  });
+
   it("leaves terrain without staged deco data to LAND, rejects a bad unit scale and stops after dispose", () => {
     const scene = world(), sampler = createFootstepGroundSampler(scene);
     const terrain = quad(scene, "terrain", { worldTerrain: true });
