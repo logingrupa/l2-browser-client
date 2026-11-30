@@ -14,7 +14,8 @@ from actors.actor_sound_conversion import bundle_store_state
 from actors.combat_role_routes import bind_combat_role_routes, combat_route_table_manifest
 from actors.combat_sound_route_recipe import CombatSoundRouteRecipeError, read_combat_sound_route_recipe, validate_combat_sound_route_document
 from actors.dat_field_ordinals import descriptor_record_collection
-from actors.skill_sound_row_join import SkillSoundRowJoinError, skill_sound_row_identical_pair_reason, skill_sound_row_identity_match
+from actors.skill_sound_row_join import (SkillSoundRowJoinError, same_identity_skill_sound_rows, skill_sound_row_identical_pair_reason,
+                                         skill_sound_row_identity_match, skill_sound_row_ordinals_by_identity)
 from native_assets_lib import combat_audio_bundle
 from native_assets_lib.gltf import json_bytes
 from native_catalog.tables import interlude_table_layout
@@ -326,10 +327,30 @@ class PowerStrikeSkillSoundJoinTests(ActorSoundCorpusFixture):
 
     def test_an_identical_pair_is_named_by_its_reason_and_the_builder_refuses_both_rows(self):
         rows = [power_strike_served_row(), power_strike_served_row()]
-        self.assertEqual(skill_sound_row_identical_pair_reason(rows[0], [rows[1]]), 'skillsound-row-identical-pair-ordinal-unrecorded:2')
-        actor_row = {**skill_sound_row_actor_row(0, rows[0], []), 'match': skill_sound_row_identity_match(rows[0])}
-        with self.assertRaisesRegex(ValueError, r'Selected skillsoundgrp row is missing or ambiguous \(2 matches\)'):
-            self.duplicate_pair_manifest(rows, 0, actor_row)
+        for row_ordinal in (0, 1):
+            with self.subTest(row_ordinal=row_ordinal):
+                self.assertEqual(skill_sound_row_identical_pair_reason(rows[row_ordinal], [rows[1 - row_ordinal]]),
+                                 'skillsound-row-identical-pair-ordinal-unrecorded:2')
+                actor_row = {**skill_sound_row_actor_row(row_ordinal, rows[row_ordinal], []), 'match': skill_sound_row_identity_match(rows[row_ordinal])}
+                with self.assertRaisesRegex(ValueError, r'Selected skillsoundgrp row is missing or ambiguous \(2 matches\)'):
+                    self.duplicate_pair_manifest(rows, row_ordinal, actor_row)
+
+    def same_identity_group(self, distinguishing_fields):
+        return [power_strike_served_row(), *({**power_strike_served_row(), field: f'SkillSound.{field}'} for field in distinguishing_fields)]
+
+    def test_each_row_of_a_three_row_group_selects_only_itself_within_the_builder_condition_limit(self):
+        rows = self.same_identity_group(['spelleffect_sound_3', 'shoteffect_sound_1'])
+        ordinals_by_identity = skill_sound_row_ordinals_by_identity(rows)
+        for row_ordinal in range(len(rows)):
+            with self.subTest(row_ordinal=row_ordinal):
+                actor_row = skill_sound_row_actor_row(row_ordinal, rows[row_ordinal], same_identity_skill_sound_rows(rows, ordinals_by_identity, row_ordinal))
+                self.assertEqual(combat_audio_bundle.select_row(rows, actor_row['match'], SKILL_SOUND_TABLE), row_ordinal)
+
+    def test_a_row_whose_match_needs_more_conditions_than_the_builder_takes_is_refused_by_the_row_match(self):
+        rows = self.same_identity_group(['spelleffect_sound_3', 'shoteffect_sound_1', 'shoteffect_sound_3'])
+        same_identity_rows = same_identity_skill_sound_rows(rows, skill_sound_row_ordinals_by_identity(rows), 0)
+        with self.assertRaisesRegex(SkillSoundRowJoinError, 'skill 3 level 1 needs 5 match conditions that the combat audio builder refuses'):
+            skill_sound_row_actor_row(0, rows[0], same_identity_rows)
 
     def test_a_staged_member_whose_volume_column_is_missing_leaves_its_role_unresolved(self):
         row, _ = self.power_strike_binding()

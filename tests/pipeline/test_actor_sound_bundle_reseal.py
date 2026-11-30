@@ -12,7 +12,7 @@ from actors.actor_sound_batch import ActorSoundBundles, run_actor_sound_slice
 from actors.actor_sound_bindings import (ACTOR_SOUND_STEP, NPC_NAMES_NO_SOUND_REASON, SKILL_SOUND_ROW_NAMES_NO_SOUND_REASON,
                                          actor_sound_bundle_id)
 from actors.actor_sound_conversion import (ACTOR_SOUND_ALGORITHM_VERSION, ACTOR_SOUND_GAP_ROWS_RELATIVE_PATH, ACTOR_SOUND_UNIT_STEP,
-                                           ActorSoundConversionRun, NoSoundBundle)
+                                           ActorSoundConversionRun, GapOnlyBundle)
 from actors.combat_sound_route_recipe import read_combat_sound_route_recipe
 from catalog_store_fixture import write_profile_manifest, write_store_catalog
 from native_store.catalog_writer import read_store_catalog
@@ -146,7 +146,7 @@ class ActorSoundBundleResealTests(unittest.TestCase):
         run = SyntheticActorSoundRun(self.project_root, FIRST_BUILDER_SHA256)
         catalog, _ = read_store_catalog(run.store_root)
         write_store_catalog(run.store_root, {**catalog, 'combatAudio': [STALE_SKILL_COMBAT_AUDIO_RECORD]})
-        outcome, store_state = run.convert_no_sound_bundle(NoSoundBundle('skill-sound-row:0', SKILL_SOUND_ROW_NAMES_NO_SOUND_REASON,
+        outcome, store_state = run.convert_gap_only_bundle(GapOnlyBundle('skill-sound-row:0', SKILL_SOUND_ROW_NAMES_NO_SOUND_REASON,
                                                                          SKILLSOUNDGRP_IDENTITY, {}))
         ActorSoundBundles(self.project_root, run.store_root, SILENT_SKILL_SOUND_ROWS).synchronize_store(run, {'skill-sound-row:0': store_state}, {})
         self.assertEqual((outcome['status'], outcome['bundleId']), ('gap', None))

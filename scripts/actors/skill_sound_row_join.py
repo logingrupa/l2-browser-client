@@ -1,3 +1,5 @@
+from native_assets_lib import combat_audio_bundle
+
 ROW_ORDINAL_FIELD = 'rowOrdinal'
 SKILL_SOUND_STAGE_FIELD = 'stage'
 SKILL_SOUND_MEMBER_NUMERIC_NAMES = {'volume': 'soundVolume', 'radius': 'soundRadius'}
@@ -41,6 +43,11 @@ def skill_sound_row_ordinals_by_identity(skill_sound_rows):
     return ordinals_by_identity
 
 
+def same_identity_skill_sound_rows(skill_sound_rows, ordinals_by_identity, row_ordinal):
+    identity = skill_sound_row_identity(skill_sound_rows[row_ordinal])
+    return [skill_sound_rows[ordinal] for ordinal in ordinals_by_identity[identity] if ordinal != row_ordinal]
+
+
 def skill_sound_row_identity_match(sound_row):
     return [{'pointer': f'/{field}', 'value': sound_row[field]} for field in SKILL_SOUND_IDENTITY_FIELDS]
 
@@ -59,7 +66,10 @@ def skill_sound_row_match(sound_row, same_identity_rows):
         if isinstance(value, str) and len(narrowed) < len(still_matching):
             match.append({'pointer': f'/{field}', 'value': value})
             still_matching = narrowed
+    row_name = f'skillsoundgrp row of skill {sound_row["skill_id"]} level {sound_row["skill_level"]}'
     if still_matching:
-        raise SkillSoundRowJoinError(f'skillsoundgrp row of skill {sound_row["skill_id"]} level {sound_row["skill_level"]} shares every sound '
-                                     f'name column with {len(still_matching)} other rows')
-    return match
+        raise SkillSoundRowJoinError(f'{row_name} shares every sound name column with {len(still_matching)} other rows')
+    try:
+        return combat_audio_bundle.conditions(match, 'match')
+    except ValueError as error:
+        raise SkillSoundRowJoinError(f'{row_name} needs {len(match)} match conditions that the combat audio builder refuses: {error}') from error

@@ -134,7 +134,7 @@ def unresolved_reference_entries(manifest, converter_reasons):
                 candidate_reasons = [converter_reasons[candidate['stableId']] for candidate in slot['candidates']
                                      if candidate['stableId'] in converter_reasons]
                 reason = candidate_reasons[0] if slot['status'] in ADMITTED and len(candidate_reasons) == 1 else SOUND_IDENTITY_UNRESOLVED_REASON
-                entries.append({'table': selection['table'], ROW_ORDINAL_FIELD: selection[ROW_ORDINAL_FIELD], 'role': role, 'field': role_record['field'],
+                entries.append({'table': selection['table'], 'rowOrdinal': selection['rowOrdinal'], 'role': role, 'field': role_record['field'],
                                 'slot': slot['index'], 'reference': slot['reference'], 'status': slot['status'], 'reason': reason})
     return entries
 

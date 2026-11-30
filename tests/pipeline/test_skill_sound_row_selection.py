@@ -8,10 +8,10 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from actors.actor_sound_batch import skill_sound_row_no_sound_reason
+from actors.actor_sound_batch import skill_sound_row_gap_only_reason
 from actors.actor_sound_bindings import skill_sound_row_actor_row, skill_sound_row_key
 from actors.actor_sound_conversion import bundle_store_state
-from actors.skill_sound_row_join import skill_sound_row_identity, skill_sound_row_ordinals_by_identity
+from actors.skill_sound_row_join import same_identity_skill_sound_rows, skill_sound_row_ordinals_by_identity
 from actors.combat_role_routes import bind_combat_role_routes, combat_route_table_manifest
 from actors.combat_sound_route_recipe import read_combat_sound_route_recipe
 from native_assets_lib import combat_audio_bundle
@@ -60,20 +60,28 @@ def call_body(engine_at_va, call_va):
     return thunk_target(engine_at_va, relative_target(engine_at_va, call_va, CALL_SIZE))
 
 
-def skill_id_bucket_chain(rows, skill_id):
+def table_row_identities(rows):
+    return [(ordinal, row['skill_id'], row['skill_level']) for ordinal, row in enumerate(rows)]
+
+
+def catalog_record_identities(records):
+    return sorted((record['rowOrdinal'], record['skillId'], record['level']) for record in records)
+
+
+def skill_id_bucket_chain(row_identities, skill_id):
     chain = []
-    for ordinal, row in enumerate(rows):
-        if row['skill_id'] == skill_id:
-            chain.insert(0, ordinal)
+    for ordinal, row_skill_id, level in row_identities:
+        if row_skill_id == skill_id:
+            chain.insert(0, (ordinal, level))
     return chain
 
 
-def get_skill_sound_data_row_ordinal(rows, skill_id, level):
+def get_skill_sound_data_row_ordinal(row_identities, skill_id, level):
     level_one_ordinal = None
-    for ordinal in skill_id_bucket_chain(rows, skill_id):
-        if rows[ordinal]['skill_level'] == level:
+    for ordinal, row_level in skill_id_bucket_chain(row_identities, skill_id):
+        if row_level == level:
             return ordinal
-        if rows[ordinal]['skill_level'] == 1:
+        if row_level == 1:
             level_one_ordinal = ordinal
     return level_one_ordinal
 
@@ -120,24 +128,24 @@ class ServedSkillSoundRowTests(unittest.TestCase):
         cls.decoded = decode_table(CONVERSION_CLIENT_ROOT, SKILL_SOUND_TABLE)
         cls.rows = cls.decoded['data'][combat_audio_bundle.TABLES[SKILL_SOUND_TABLE]]
         cls.ordinals_by_identity = skill_sound_row_ordinals_by_identity(cls.rows)
+        cls.row_identities = table_row_identities(cls.rows)
 
     def test_the_power_strike_fixture_is_the_served_row_2_of_the_served_table(self):
         self.assertEqual(self.decoded['sourceSha256'], SERVED_SKILLSOUNDGRP_SOURCE_SHA256)
         self.assertEqual({name: self.rows[POWER_STRIKE_SERVED_ROW_ORDINAL][name] for name in power_strike_served_row()}, power_strike_served_row())
 
     def same_identity_rows(self, row_ordinal):
-        identity = skill_sound_row_identity(self.rows[row_ordinal])
-        return [self.rows[ordinal] for ordinal in self.ordinals_by_identity[identity] if ordinal != row_ordinal]
+        return same_identity_skill_sound_rows(self.rows, self.ordinals_by_identity, row_ordinal)
 
     def duplicate_pairs(self):
         return [ordinals for ordinals in self.ordinals_by_identity.values() if len(ordinals) > 1]
 
     def test_the_byte_proved_walk_gives_the_rea_pc2_q4_replay_rows(self):
-        self.assertEqual({lookup: get_skill_sound_data_row_ordinal(self.rows, *lookup) for lookup in REA_PC2_Q4_REPLAY_LOOKUP_ROWS},
+        self.assertEqual({lookup: get_skill_sound_data_row_ordinal(self.row_identities, *lookup) for lookup in REA_PC2_Q4_REPLAY_LOOKUP_ROWS},
                          REA_PC2_Q4_REPLAY_LOOKUP_ROWS)
         self.assertEqual({ordinal: self.rows[ordinal]['spelleffect_sound_1'] for ordinal in REA_PC2_Q4_REPLAY_CAST_NAMES},
                          REA_PC2_Q4_REPLAY_CAST_NAMES)
-        self.assertIsNone(get_skill_sound_data_row_ordinal(self.rows, max(row['skill_id'] for row in self.rows) + 1, 1))
+        self.assertIsNone(get_skill_sound_data_row_ordinal(self.row_identities, max(row['skill_id'] for row in self.rows) + 1, 1))
 
     def test_the_11_duplicate_level_1_pairs_are_6_differing_and_5_identical_pairs(self):
         pairs = self.duplicate_pairs()
@@ -148,30 +156,39 @@ class ServedSkillSoundRowTests(unittest.TestCase):
                          DIFFERING_PAIR_SKILL_IDS)
 
     def test_1377_rows_join_11_name_no_sound_and_the_10_identical_pair_rows_are_the_named_gap(self):
-        reasons = Counter(skill_sound_row_no_sound_reason(row, self.same_identity_rows(ordinal)) for ordinal, row in enumerate(self.rows))
+        reasons = Counter(skill_sound_row_gap_only_reason(row, self.same_identity_rows(ordinal)) for ordinal, row in enumerate(self.rows))
         self.assertEqual(reasons, {None: 1377, 'skill-sound-row-names-no-sound': 11, 'skillsound-row-identical-pair-ordinal-unrecorded:2': 10})
 
-    def test_every_differing_pair_row_is_the_one_builder_match_and_its_catalog_record_names_the_row_the_q4_walk_returns(self):
+    def skill_catalog_records(self, skill_id):
         manifest = combat_route_table_manifest(SKILL_SOUND_TABLE, SERVED_SKILLSOUNDGRP_DESCRIPTOR_SHA256, interlude_table_layout(SKILL_SOUND_TABLE)[1],
                                                self.rows, lambda reference: True)
         binding = bind_combat_role_routes(manifest, None, read_combat_sound_route_recipe(ROOT))
         outputs = [{'path': f'l2/combat-audio/{"a" * 64}/manifest.json', 'bytes': 10, 'sha256': 'a' * 64}]
+        records = {}
+        for ordinal, row in enumerate(self.rows):
+            if row['skill_id'] != skill_id or skill_sound_row_gap_only_reason(row, self.same_identity_rows(ordinal)) is not None:
+                continue
+            actor_row = skill_sound_row_actor_row(ordinal, row, self.same_identity_rows(ordinal))
+            receipt = {'config': {'actorRows': [actor_row], 'routes': {SKILL_SOUND_TABLE: binding}}, 'outputs': outputs, 'gapRows': []}
+            records[ordinal] = bundle_store_state(skill_sound_row_key(ordinal), receipt).combat_audio_record
+        return records
+
+    def test_every_differing_pair_row_is_the_one_builder_match_and_the_q4_walk_over_the_skill_catalog_records_gives_the_table_walk_row(self):
         for earlier_ordinal, later_ordinal in (ordinals for ordinals in self.duplicate_pairs() if self.rows[ordinals[0]] != self.rows[ordinals[1]]):
             skill_id = self.rows[earlier_ordinal]['skill_id']
-            records = {}
-            for ordinal in (earlier_ordinal, later_ordinal):
-                actor_row = skill_sound_row_actor_row(ordinal, self.rows[ordinal], self.same_identity_rows(ordinal))
-                self.assertEqual(combat_audio_bundle.select_row(self.rows, combat_audio_bundle.conditions(actor_row['match'], 'match'), SKILL_SOUND_TABLE),
-                                 ordinal)
-                receipt = {'config': {'actorRows': [actor_row], 'routes': {SKILL_SOUND_TABLE: binding}}, 'outputs': outputs, 'gapRows': []}
-                record = bundle_store_state(skill_sound_row_key(ordinal), receipt).combat_audio_record
-                self.assertEqual({key: record[key] for key in ('id', 'skillId', 'level', 'rowOrdinal', 'stageByRole')},
-                                 {'id': f'actor-sounds:skill-sound-row:{ordinal}', 'skillId': skill_id, 'level': 1, 'rowOrdinal': ordinal,
-                                  'stageByRole': {'cast': 1, 'shot': 2}})
-                records[ordinal] = record
+            records = self.skill_catalog_records(skill_id)
             with self.subTest(skill_id=skill_id):
-                self.assertEqual([records[get_skill_sound_data_row_ordinal(self.rows, skill_id, level)]['rowOrdinal'] for level in (1, 999)],
-                                 [later_ordinal, earlier_ordinal])
+                for ordinal in (earlier_ordinal, later_ordinal):
+                    actor_row = skill_sound_row_actor_row(ordinal, self.rows[ordinal], self.same_identity_rows(ordinal))
+                    self.assertEqual(combat_audio_bundle.select_row(self.rows, combat_audio_bundle.conditions(actor_row['match'], 'match'),
+                                                                    SKILL_SOUND_TABLE), ordinal)
+                    self.assertEqual({key: records[ordinal][key] for key in ('id', 'skillId', 'level', 'rowOrdinal', 'stageByRole')},
+                                     {'id': f'actor-sounds:skill-sound-row:{ordinal}', 'skillId': skill_id, 'level': 1, 'rowOrdinal': ordinal,
+                                      'stageByRole': {'cast': 1, 'shot': 2}})
+                record_identities = catalog_record_identities(records.values())
+                for level, ordinal in ((1, later_ordinal), (999, earlier_ordinal)):
+                    self.assertEqual(get_skill_sound_data_row_ordinal(record_identities, skill_id, level), ordinal)
+                    self.assertEqual(get_skill_sound_data_row_ordinal(self.row_identities, skill_id, level), ordinal)
 
 
 if __name__ == '__main__':

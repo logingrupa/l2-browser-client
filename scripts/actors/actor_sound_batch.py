@@ -7,14 +7,14 @@ from pathlib import Path
 from actors.actor_sound_bindings import (ACTOR_SOUND_STEP, NPC_NAMES_NO_SOUND_REASON, SKILL_SOUND_ROW_NAMES_NO_SOUND_REASON,
                                          SKILL_SOUND_TABLE_NAME, actor_sound_bundle_id, actor_sound_reference_counts,
                                          skill_sound_row_actor_row, skill_sound_row_key)
-from actors.actor_sound_conversion import (ACTOR_SOUND_GAP_ROWS_RELATIVE_PATH, ActorSoundConversionRun, NoSoundBundle, bundle_store_state,
+from actors.actor_sound_conversion import (ACTOR_SOUND_GAP_ROWS_RELATIVE_PATH, ActorSoundConversionRun, GapOnlyBundle, bundle_store_state,
                                            combat_audio_manifest_outputs)
 from actors.actor_unit_inventory import decoded_string_values
 from actors.character_census import CHARACTER_CENSUS_RELATIVE_PATH, CHARACTER_CENSUS_SCHEMA_VERSION, PENDING_STATUS
 from actors.character_requests import GAP_STATUS
 from actors.combat_role_routes import (COMBAT_ROLE_ROUTE_PROOF, bind_combat_role_routes, combat_route_config_manifest)
 from native_store.catalog_record_replacement import catalog_with_records_replaced, catalog_without_records
-from actors.skill_sound_row_join import (ROW_ORDINAL_FIELD, skill_sound_row_identical_pair_reason, skill_sound_row_identity,
+from actors.skill_sound_row_join import (ROW_ORDINAL_FIELD, same_identity_skill_sound_rows, skill_sound_row_identical_pair_reason,
                                          skill_sound_row_identity_match, skill_sound_row_ordinals_by_identity)
 from actors.skill_unit_inventory import SKILL_SOUND_ROW_UNIT_KIND
 from native_assets_lib.footstep_config import decode_config
@@ -115,7 +115,7 @@ def write_bundle_gap_rows(lane_folder, lane_name, converted_states, skipped_seal
     replace_file(path, canonical_json_bytes(document))
 
 
-def skill_sound_row_no_sound_reason(sound_row, same_identity_rows):
+def skill_sound_row_gap_only_reason(sound_row, same_identity_rows):
     if not any(string for value in sound_row.values() for string in decoded_string_values(value)):
         return SKILL_SOUND_ROW_NAMES_NO_SOUND_REASON
     return skill_sound_row_identical_pair_reason(sound_row, same_identity_rows)
@@ -140,8 +140,7 @@ class ActorSoundBundles:
         return self.skill_sound_row_ordinals[bundle_key]
 
     def same_identity_skill_sound_rows(self, row_ordinal):
-        identity = skill_sound_row_identity(self.skill_sound_rows[row_ordinal])
-        return [self.skill_sound_rows[ordinal] for ordinal in self.skill_sound_row_ordinals_by_identity[identity] if ordinal != row_ordinal]
+        return same_identity_skill_sound_rows(self.skill_sound_rows, self.skill_sound_row_ordinals_by_identity, row_ordinal)
 
     def actor_rows(self, run, bundle_key):
         if bundle_key in self.npc_profiles:
@@ -149,33 +148,33 @@ class ActorSoundBundles:
         row_ordinal = self.skill_sound_row_ordinal(bundle_key)
         return [skill_sound_row_actor_row(row_ordinal, self.skill_sound_rows[row_ordinal], self.same_identity_skill_sound_rows(row_ordinal))]
 
-    def no_sound_bundle(self, run, bundle_key):
+    def gap_only_bundle(self, run, bundle_key):
         if bundle_key in self.npc_profiles:
             actor_row = npc_actor_row(self.npc_profiles[bundle_key])
             if not run.names_no_sound(actor_row):
                 return None
-            return NoSoundBundle(bundle_key, NPC_NAMES_NO_SOUND_REASON, run.table(actor_row['table'])['identity'],
+            return GapOnlyBundle(bundle_key, NPC_NAMES_NO_SOUND_REASON, run.table(actor_row['table'])['identity'],
                                  {'npcMatch': actor_row['match']})
         row_ordinal = self.skill_sound_row_ordinal(bundle_key)
         sound_row = self.skill_sound_rows[row_ordinal]
-        reason = skill_sound_row_no_sound_reason(sound_row, self.same_identity_skill_sound_rows(row_ordinal))
+        reason = skill_sound_row_gap_only_reason(sound_row, self.same_identity_skill_sound_rows(row_ordinal))
         if reason is None:
             return None
-        return NoSoundBundle(bundle_key, reason, run.table(SKILL_SOUND_TABLE_NAME)['identity'],
+        return GapOnlyBundle(bundle_key, reason, run.table(SKILL_SOUND_TABLE_NAME)['identity'],
                              {'skillSoundRow': {ROW_ORDINAL_FIELD: row_ordinal, 'match': skill_sound_row_identity_match(sound_row)}})
 
     def sealed_store_state(self, run, bundle_key):
-        no_sound_bundle = self.no_sound_bundle(run, bundle_key)
-        if no_sound_bundle is not None:
-            receipt = run.sealed_no_sound_bundle_receipt(no_sound_bundle)
+        gap_only_bundle = self.gap_only_bundle(run, bundle_key)
+        if gap_only_bundle is not None:
+            receipt = run.sealed_gap_only_bundle_receipt(gap_only_bundle)
         else:
             receipt = run.sealed_bundle_receipt(bundle_key, self.actor_rows(run, bundle_key))
         return None if receipt is None else bundle_store_state(bundle_key, receipt)
 
     def convert(self, run, bundle_key):
-        no_sound_bundle = self.no_sound_bundle(run, bundle_key)
-        if no_sound_bundle is not None:
-            return run.convert_no_sound_bundle(no_sound_bundle)
+        gap_only_bundle = self.gap_only_bundle(run, bundle_key)
+        if gap_only_bundle is not None:
+            return run.convert_gap_only_bundle(gap_only_bundle)
         return run.convert_bundle(bundle_key, self.actor_rows(run, bundle_key))
 
     def synchronize_store(self, run, converted_states, skipped_sealed_states):

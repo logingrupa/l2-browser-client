@@ -289,7 +289,7 @@ class ActorSoundSkillAndCharacterTests(ActorSoundCorpusFixture):
             {'soundVolume': 1.0, 'soundRadius': 2.0}, {'soundVolume': 3.0, 'soundRadius': 4.0}, {'soundVolume': 5.0, 'soundRadius': 6.0}])
         self.assertEqual(recipe['routes'], {'skillsoundgrp': SKILL_ROUTES['skillsoundgrp']['routes']})
 
-    def test_the_skill_sound_row_no_sound_reasons_are_listed_gap_reasons(self):
+    def test_the_skill_sound_row_gap_only_reasons_are_listed_gap_reasons(self):
         reason_patterns = load_gap_reason_patterns()
         for reason in (SKILL_SOUND_ROW_NAMES_NO_SOUND_REASON, f'{SKILL_SOUND_ROW_IDENTICAL_PAIR_REASON_PREFIX}2'):
             with self.subTest(reason):
