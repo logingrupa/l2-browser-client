@@ -28,6 +28,11 @@ CHARACTER_CENSUS_DESCRIPTION = ('Write docs/parts/player-characters/character-ce
 class CharacterCensusError(ValueError):
     pass
 
+
+class CharacterPackRebuildRefusedError(ValueError):
+    pass
+
+
 CHARACTER_BATCH_NAME = 'characters'
 CONVERTED_STATUS, WRITTEN_STATUS = 'converted', 'written'
 
@@ -144,18 +149,37 @@ def run_character_batch(run, limit, preflight):
     return outcomes
 
 
-def run_character_conversion(project_root, client_access, converter, output_root, decode_table, arguments, preflight):
-    work_root = lane_work_root(project_root, CHARACTER_LANE_NAME)
-    sources = read_character_sources(project_root, client_access, decode_table, work_root / 'class-defaults')
-    run = CharacterConversionRun(project_root, client_access, converter, work_root, output_root, sources)
+def stale_stored_profile_indexes(run, converted_row_index):
+    return sorted(index for index in written_profile_indexes(run)
+                  if index != converted_row_index and current_character_receipt(run, index) is None)
+
+
+def require_single_row_run_keeps_stored_profiles(run, row_index):
+    stale_indexes = stale_stored_profile_indexes(run, row_index)
+    if stale_indexes:
+        raise CharacterPackRebuildRefusedError(
+            f'--character {row_index} rebuilds the player profile pack {CHARACTER_PLAYER_PROFILES_RECORD_ID} from current receipts only and '
+            f'would drop {len(stale_indexes)} stored profiles whose chargrp rows are stale or unsealed (first {character_key(stale_indexes[0])}); '
+            f'run --batch {CHARACTER_BATCH_NAME} instead')
+
+
+def converted_character_rows(run, arguments, preflight):
     if arguments.batch == CHARACTER_BATCH_NAME:
         outcomes = run_character_batch(run, arguments.limit, preflight)
     else:
+        require_single_row_run_keeps_stored_profiles(run, arguments.character)
         outcomes = [run.convert(arguments.character)]
     write_character_player_profile_pack(run.ledger, run.store_root, list(current_character_receipts(run).values()))
     if arguments.batch == CHARACTER_BATCH_NAME:
         write_character_census(run)
     return outcomes
+
+
+def run_character_conversion(project_root, client_access, converter, output_root, decode_table, arguments, preflight):
+    work_root = lane_work_root(project_root, CHARACTER_LANE_NAME)
+    sources = read_character_sources(project_root, client_access, decode_table, work_root / 'class-defaults')
+    run = CharacterConversionRun(project_root, client_access, converter, work_root, output_root, sources)
+    return converted_character_rows(run, arguments, preflight)
 
 
 def lane_character_run(project_root, client_access):

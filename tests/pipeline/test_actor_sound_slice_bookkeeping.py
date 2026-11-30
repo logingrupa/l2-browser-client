@@ -13,7 +13,7 @@ sys.path.insert(0, str(ROOT / 'tests' / 'pipeline'))
 
 import native_assets
 from actors import actor_sound_batch, actor_sound_conversion
-from actors.actor_sound_batch import ActorSoundBundles, run_actor_sound_slice, write_actor_sound_census
+from actors.actor_sound_batch import ActorSoundBundles, CombatAudioCapacityExceededError, run_actor_sound_slice, write_actor_sound_census
 from actors.actor_sound_conversion import ACTOR_SOUND_GAP_ROWS_RELATIVE_PATH, ActorSoundConversionRun
 from actors.combat_role_routes import COMBAT_ROLE_ROUTE_PROOF
 from actors.combat_sound_route_recipe import read_combat_sound_route_recipe
@@ -35,6 +35,8 @@ GREMLIN_MANIFEST_SHA256 = hashlib.sha256(GREMLIN_MANIFEST_BYTES).hexdigest()
 GREMLIN_COMBAT_AUDIO_RECORD = {'id': 'actor-sounds:npc:20001', 'manifest': f'/l2/combat-audio/{GREMLIN_MANIFEST_SHA256}/manifest.json',
                                'manifestBytes': len(GREMLIN_MANIFEST_BYTES), 'manifestSha256': GREMLIN_MANIFEST_SHA256}
 STALE_SILENT_COMBAT_AUDIO_RECORD = {**STALE_GREMLIN_COMBAT_AUDIO_RECORD, 'id': 'actor-sounds:npc:30001'}
+GONE_NPC_COMBAT_AUDIO_RECORDS = [{**STALE_GREMLIN_COMBAT_AUDIO_RECORD, 'id': f'actor-sounds:npc:{npc_id}'} for npc_id in (40001, 40002)]
+FOREIGN_COMBAT_AUDIO_RECORD = {**STALE_GREMLIN_COMBAT_AUDIO_RECORD, 'id': 'synthetic-audio:foreign'}
 NPCGRP_ROLES = ('attackItem', 'attackVoice', 'defense', 'damage')
 ALAUDIO_LOCK_REFUSAL = 'synthetic lock holds no system/ALAudio.int'
 ACTOR_SOUND_CENSUS_RELATIVE_PATH = 'docs/parts/audio/actor-sound-census.json'
@@ -180,6 +182,25 @@ class ActorSoundSliceWriteCountTests(ActorSoundSliceFixture, unittest.TestCase):
         self.assertEqual(self.gap_rows_path.read_bytes(), expected_gap_row_bytes(GREMLIN_GAP_ROWS))
 
 
+class ActorSoundCombatAudioCapacityTests(ActorSoundSliceFixture, unittest.TestCase):
+    def test_a_slice_whose_plan_exceeds_the_capacity_refuses_before_any_conversion_and_writes_nothing(self):
+        self.write_catalog_with_combat_audio([FOREIGN_COMBAT_AUDIO_RECORD, GONE_NPC_COMBAT_AUDIO_RECORDS[0]])
+        before = snapshot_tree(self.project_root)
+        run = ManifestActorSoundRun(self.project_root)
+        with self.assertRaisesRegex(CombatAudioCapacityExceededError,
+                                    r'^the actor-sounds run would leave 3 combatAudio records \(1 kept, 2 written, 1 removed because their keys are '
+                                    r'gone\) over the capacity 2 of the current bundle keys; nothing was converted$'):
+            run_actor_sound_slice(run, ActorSoundBundles(self.project_root, run.store_root, []), 5, lambda: self.preflights.append(True))
+        self.assertEqual((self.preflights, list(run.bundle_ledger.sealed_receipts()), self.write_store.call_count), ([], [], 0))
+        self.assertEqual(snapshot_tree(self.project_root), before)
+
+    def test_records_of_gone_keys_are_removed_at_the_write_instead_of_exceeding_the_capacity(self):
+        self.write_catalog_with_combat_audio(GONE_NPC_COMBAT_AUDIO_RECORDS)
+        _, _, outcomes = self.run_slice()
+        self.assertEqual([outcome['key'] for outcome in outcomes], [GREMLIN_KEY, SILENT_KEY])
+        self.assertEqual(self.catalog_path.read_bytes(), self.expected_catalog_bytes())
+
+
 class ActorSoundHashReuseTests(ActorSoundSliceFixture, unittest.TestCase):
     def test_the_builder_is_hashed_once_and_sound_units_hold_the_converter_output_version(self):
         builder_path = Path(combat_audio_bundle.__file__)
@@ -229,6 +250,10 @@ class ActorSoundSealedBundleRepairTests(ActorSoundSliceFixture, unittest.TestCas
 
     def test_the_record_of_a_bundle_sealed_without_a_manifest_is_removed(self):
         self.write_catalog_with_combat_audio([GREMLIN_COMBAT_AUDIO_RECORD, STALE_SILENT_COMBAT_AUDIO_RECORD])
+        self.assert_the_next_slice_converts_nothing_and_leaves_the_expected_catalog()
+
+    def test_the_record_of_a_key_that_is_gone_is_removed_without_converting(self):
+        self.write_catalog_with_combat_audio([GREMLIN_COMBAT_AUDIO_RECORD, GONE_NPC_COMBAT_AUDIO_RECORDS[0]])
         self.assert_the_next_slice_converts_nothing_and_leaves_the_expected_catalog()
 
     def test_a_stale_record_and_a_record_without_a_manifest_are_repaired_in_one_slice(self):
