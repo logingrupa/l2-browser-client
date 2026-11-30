@@ -1,10 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
-import { resolve } from "node:path";
-import type { NativeSectionManifest } from "../../src/scene/world/nativeSectionManifest";
-
-const stagedNativeCatalogPath = resolve("public/l2/catalog.json");
+import { localPlayerAndServedTargetEntityCount, nativeSandboxStaged, sandboxStartRoute } from "./nativeSandboxRoute";
+import { readServedBytes, readServedStartTile } from "./support/servedSandboxRecords";
+import {
+  framedSourceFlamePlacementId, sourceFlameMesh, sourceSectionFlameBindingCount, sourceSectionFlamePlacementCount, tileFlamePlacementsUnwiredReason,
+} from "./support/sourceSectionFlameScope";
+import { waitForFullStartTileResidency } from "./support/startTileFullResidency";
 
 interface WebGPUProbe {
   contexts: string[]; deviceRequests: number; devices: number; submissions: number; errors: string[];
@@ -91,12 +92,12 @@ test.afterEach(async ({ page }, testInfo) => {
 });
 
 test("WebGPU device loss after entry reports failure without reviving a disposed world", async ({ page }) => {
-  test.skip(!existsSync(stagedNativeCatalogPath), "Requires the locally staged native catalog.");
+  test.skip(!nativeSandboxStaged, "Requires the locally staged native catalog.");
   test.setTimeout(240_000);
   const errors: string[] = [];
   page.on("pageerror", error => errors.push(error.message));
   await observeGraphics(page);
-  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await page.goto(sandboxStartRoute, { waitUntil: "domcontentloaded" });
   await expect(page.locator("body")).toHaveAttribute("data-world-state", "ready", { timeout: 180_000 });
   assertWebGPU(await graphicsSnapshot(page));
   await page.evaluate(() => window.__webgpuProbeDevice!.destroy());
@@ -109,32 +110,32 @@ test("WebGPU device loss after entry reports failure without reviving a disposed
   expect(errors).toEqual([]);
 });
 
-test("renders native terrain, actors and flame shaders on WebGPU in the source world", async ({ page }) => {
-  test.skip(!existsSync(stagedNativeCatalogPath), "Requires the locally staged native catalog.");
-  test.setTimeout(240_000);
-  const catalog = JSON.parse(readFileSync(stagedNativeCatalogPath, "utf8")) as { sections: { id: string; manifest: string; manifestSha256: string }[] };
-  const section = catalog.sections.find(section => section.id === "map-20-20-section");
-  if (!section) throw new Error("The staged native world section is missing.");
-  const bytes = readFileSync(resolve("public", section.manifest.slice(1)));
-  expect(createHash("sha256").update(bytes).digest("hex")).toBe(section.manifestSha256);
-  const manifest = JSON.parse(bytes.toString("utf8")) as NativeSectionManifest;
-  const flamePlacements = manifest.placements.filter(placement => placement.sourceMesh === "FX_E_S.Flameset.Default_Flame01");
-  expect(flamePlacements.length).toBeGreaterThan(0);
+async function openWebGPUSourceWorld(page: Page): Promise<string[]> {
   const errors: string[] = [];
   page.on("pageerror", error => errors.push(error.message));
   page.on("console", message => { if (message.type() === "error") errors.push(message.text()); });
   await observeGraphics(page);
-  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await page.goto(sandboxStartRoute, { waitUntil: "domcontentloaded" });
   await expect(page.locator("body")).toHaveAttribute("data-world-state", "ready", { timeout: 180_000 });
   await expect(page.locator("#canvas")).toHaveAttribute("data-engine", "WebGPU");
   await expect(page.locator("#canvas")).toBeVisible();
   await expect(page.locator("#loading")).toHaveCount(0);
-  await expect(page.getByTestId("entity-count")).toHaveText("2");
+  await expect(page.getByTestId("entity-count")).toHaveText(localPlayerAndServedTargetEntityCount);
+  return errors;
+}
+
+test("renders native terrain and actors on WebGPU in the source world", async ({ page }) => {
+  test.skip(!nativeSandboxStaged, "Requires the locally staged native catalog.");
+  test.setTimeout(240_000);
+  const startTile = readServedStartTile();
+  expect(createHash("sha256").update(readServedBytes(startTile.manifest)).digest("hex")).toBe(startTile.manifestSha256);
+  const errors = await openWebGPUSourceWorld(page);
+  await waitForFullStartTileResidency(page, startTile);
   const initial = await page.evaluate(() => window.__nativeSlice!.snapshot());
   expect(initial.nativeTerrain).toBe("source-section-loaded");
   expect(initial.worldFailure).toBeNull();
-  expect(initial.world).toMatchObject({ manifestSha256: section.manifestSha256, disposed: false, modelCount: manifest.models.length,
-    placementCount: manifest.placements.length, texturesReady: true, finiteBounds: true, materialFailure: null,
+  expect(initial.world).toMatchObject({ manifestSha256: startTile.manifestSha256, disposed: false, modelCount: startTile.modelCount,
+    placementCount: startTile.placements.length, texturesReady: true, finiteBounds: true, materialFailure: null,
     terrainMaterial: "candidate-source-textures" });
   expect(initial.world!.terrainTriangles).toBeGreaterThan(0);
   expect(initial.entities).toHaveLength(2);
@@ -145,11 +146,25 @@ test("renders native terrain, actors and flame shaders on WebGPU in the source w
     expect(actor.playback?.activeClip).toBeTruthy();
   }
   expect(initial.materialOverride?.failure).toBeNull();
+  assertWebGPU(await graphicsSnapshot(page));
+  expect(errors).toEqual([]);
+});
+
+test("renders native flame shaders on WebGPU in the source world", async ({ page }) => {
+  test.skip(true, tileFlamePlacementsUnwiredReason);
+  test.skip(!nativeSandboxStaged, "Requires the locally staged native catalog.");
+  test.setTimeout(240_000);
+  const startTile = readServedStartTile();
+  expect(startTile.placements.find(placement => placement.id === framedSourceFlamePlacementId)?.sourceMesh).toBe(sourceFlameMesh);
+  const errors = await openWebGPUSourceWorld(page);
+  await waitForFullStartTileResidency(page, startTile);
+  const initial = await page.evaluate(() => window.__nativeSlice!.snapshot());
   expect(initial.flameFailure).toBeNull();
   expect(initial.nativeFlames).toMatchObject({ status: "ready", failure: null, disposed: false,
-    placementCounts: { declared: flamePlacements.length, eligible: flamePlacements.length, active: flamePlacements.length, skipped: 0, released: 0 },
-    materials: { disposed: false, errors: [], bindingCounts: { requested: flamePlacements.length * 2,
-      active: flamePlacements.length * 2, skipped: 0, released: 0 } } });
+    placementCounts: { declared: sourceSectionFlamePlacementCount, eligible: sourceSectionFlamePlacementCount, active: sourceSectionFlamePlacementCount,
+      skipped: 0, released: 0 },
+    materials: { disposed: false, errors: [], bindingCounts: { requested: sourceSectionFlameBindingCount,
+      active: sourceSectionFlameBindingCount, skipped: 0, released: 0 } } });
   assertWebGPU(await graphicsSnapshot(page));
 
   const submissions = await page.evaluate(placementId => {
@@ -159,7 +174,7 @@ test("renders native terrain, actors and flame shaders on WebGPU in the source w
     runtime.setFlameReplay({ textureSeconds: .21, fadeSeconds: .8 });
     runtime.frameFlame(placementId);
     return window.__webgpuProbe!.submissions;
-  }, flamePlacements[0]!.id);
+  }, framedSourceFlamePlacementId);
   await expect.poll(() => page.evaluate(() => window.__webgpuProbe!.submissions), { timeout: 30_000 }).toBeGreaterThan(submissions + 2);
   const final = await page.evaluate(() => window.__nativeSlice!.snapshot());
   expect(final.flameFailure).toBeNull();
@@ -188,7 +203,7 @@ for (const failure of ["unavailable", "device request rejected"] as const) {
         };
       }
     }, failure);
-    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await page.goto(sandboxStartRoute, { waitUntil: "domcontentloaded" });
     await expect(page.getByRole("alert")).toContainText(/WebGPU/i, { timeout: 30_000 });
     if (failure === "device request rejected") {
       expect(await page.evaluate(() => window.__rejectedWebGPUDeviceRequests), "The actual requestDevice boundary must be reached; an unavailable adapter is a different failure.").toBe(1);

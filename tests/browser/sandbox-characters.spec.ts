@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import { formatRigaTimestamp } from "../../scripts/check-machine-schedule.mjs";
 import { desktopViewport, landscapePhone } from "./browserViewports";
 import { servedLaneCatalogSha256, writeLoadCheckRecord } from "./support/loadCheckRecordFile";
+import { openNativeWorld, sandboxWorldReadyTimeout, servedGreaterMusverenEntityId } from "./support/sandboxCastPicker";
 
 interface CharacterCensusRow {
   readonly chargrpIndex: number;
@@ -50,12 +51,10 @@ const laneName = "integration";
 const storeRoot = resolve("artifacts/lane-store", laneName, "l2");
 const censusPath = resolve("docs/parts/player-characters/character-census.json");
 const evidenceDirectory = resolve("artifacts/ui-evidence");
-const worldReadyTimeout = 240_000;
 const modelLoadTimeout = 120_000;
 const portraitPhone = { viewport: { width: 430, height: 932 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 };
 const hairPartsRecipePath = resolve("recipes/actors/character-hair-parts.json");
 const framingRadiusPerBoundsHeight = 2.5;
-const sliceMonsterEntityId = "npc-21622-1";
 const obliqueViewRadians = Math.PI / 4;
 const sideViewRadians = Math.PI / 2;
 const rigidBackHairKeys = [0, 10];
@@ -102,14 +101,6 @@ const entities = (page: Page) => page.evaluate(() => {
   return window.__nativeSlice.snapshot().entities as unknown as SpawnedCharacter[];
 });
 
-async function openNativeRoute(page: Page): Promise<string[]> {
-  const pageErrors: string[] = [];
-  page.on("pageerror", error => pageErrors.push(error.message));
-  await page.goto("/");
-  await expect(page.locator('body[data-world-state="ready"]')).toHaveCount(1, { timeout: worldReadyTimeout });
-  return pageErrors;
-}
-
 async function spawnedCharacter(page: Page, entityId: string): Promise<SpawnedCharacter> {
   const character = (await entities(page)).find(entity => entity.id === entityId);
   if (!character) throw new Error(`${entityId} is not in the snapshot`);
@@ -137,15 +128,15 @@ async function despawnEntity(page: Page, entityId: string): Promise<void> {
   await expect.poll(async () => (await entities(page)).some(entity => entity.id === entityId)).toBe(false);
 }
 
-async function despawnSliceMonsterAtTheSpawnPoint(page: Page): Promise<void> {
-  await despawnEntity(page, sliceMonsterEntityId);
+async function despawnServedGreaterMusveren(page: Page): Promise<void> {
+  await despawnEntity(page, await servedGreaterMusverenEntityId(page));
 }
 
 async function withPage<T>(browser: Browser, options: BrowserContextOptions, use: (page: Page) => Promise<T>): Promise<T> {
   const context = await browser.newContext(options);
   const page = await context.newPage();
   try {
-    const pageErrors = await openNativeRoute(page);
+    const pageErrors = await openNativeWorld(page);
     const result = await use(page);
     expect(pageErrors).toEqual([]);
     return result;
@@ -173,7 +164,7 @@ async function frameCharacter(page: Page, character: SpawnedCharacter, alphaFrom
 
 test.describe("chargrp characters on the integration store", () => {
   test("every census character key spawns its model and idles when its profile is written, or shows its census gap reason", async ({ browser, baseURL }) => {
-    test.setTimeout(worldReadyTimeout + modelLoadTimeout * characterRows().length + 60_000);
+    test.setTimeout(sandboxWorldReadyTimeout + modelLoadTimeout * characterRows().length + 60_000);
     if (baseURL === undefined) throw new Error("the Playwright project has no baseURL");
     const profiles = servedCharacterProfiles();
     const meshSuffixes = hairHalfMeshSuffixes();
@@ -200,13 +191,13 @@ test.describe("chargrp characters on the integration store", () => {
   });
 
   test("character 0 idles on desktop and the landscape phone, runs through set-animation, and is framed from the front", async ({ browser }) => {
-    test.setTimeout((worldReadyTimeout + modelLoadTimeout * 3) * 2);
+    test.setTimeout((sandboxWorldReadyTimeout + modelLoadTimeout * 3) * 2);
     const [first] = writtenRows();
     if (first === undefined) throw new Error("no census character has a written profile");
     const clips = servedCharacterProfiles().get(first.chargrpIndex)!.clips;
     mkdirSync(evidenceDirectory, { recursive: true });
     await withPage(browser, { viewport: desktopViewport }, async page => {
-      await despawnSliceMonsterAtTheSpawnPoint(page);
+      await despawnServedGreaterMusveren(page);
       const character = await spawnCharacter(page, first.chargrpIndex);
       await expectActiveClip(page, character.id, clips.idle!);
       await frameCharacter(page, await spawnedCharacter(page, character.id), obliqueViewRadians);
@@ -219,7 +210,7 @@ test.describe("chargrp characters on the integration store", () => {
       await page.screenshot({ path: resolve(evidenceDirectory, `03-37-character-${first.chargrpIndex}-run-desktop.png`) });
     });
     await withPage(browser, landscapePhone, async page => {
-      await despawnSliceMonsterAtTheSpawnPoint(page);
+      await despawnServedGreaterMusveren(page);
       const character = await spawnCharacter(page, first.chargrpIndex);
       await expectActiveClip(page, character.id, clips.idle!);
       await frameCharacter(page, await spawnedCharacter(page, character.id), obliqueViewRadians);
@@ -228,7 +219,7 @@ test.describe("chargrp characters on the integration store", () => {
   });
 
   test("character 0 draws its front and back hair halves with library materials, from the front and the side on desktop and the landscape phone", async ({ browser }) => {
-    test.setTimeout((worldReadyTimeout + modelLoadTimeout * 2) * 2);
+    test.setTimeout((sandboxWorldReadyTimeout + modelLoadTimeout * 2) * 2);
     const row = characterRows().find(candidate => candidate.chargrpIndex === 0);
     if (row?.hair?.status !== "bound") throw new Error(`character:0 hair is ${row?.hair?.status ?? "missing"} in the census`);
     const hairMaterials = row.hair.halves.flatMap(half => half.material === undefined ? [] : [half.material]);
@@ -236,7 +227,7 @@ test.describe("chargrp characters on the integration store", () => {
     mkdirSync(evidenceDirectory, { recursive: true });
     for (const [device, options] of [["desktop", { viewport: desktopViewport }], ["phone", landscapePhone]] as const) {
       await withPage(browser, options, async page => {
-        await despawnSliceMonsterAtTheSpawnPoint(page);
+        await despawnServedGreaterMusveren(page);
         const character = await spawnCharacter(page, 0);
         await expectActiveClip(page, character.id, servedCharacterProfiles().get(0)!.clips.idle!);
         expectCensusHairParts(row, await spawnedCharacter(page, character.id), hairHalfMeshSuffixes());
@@ -252,7 +243,7 @@ test.describe("chargrp characters on the integration store", () => {
 
   test("keys 0 and 10 idle with rigid back hair and keys 3 and 7 carry the dynamic back hair gap, on desktop and the landscape phone", async ({ browser }) => {
     const keys = [...rigidBackHairKeys, ...dynamicBackHairKeys].sort((left, right) => left - right);
-    test.setTimeout((worldReadyTimeout + modelLoadTimeout * 2 * keys.length) * 2);
+    test.setTimeout((sandboxWorldReadyTimeout + modelLoadTimeout * 2 * keys.length) * 2);
     const rows = new Map(characterRows().map(row => [row.chargrpIndex, row]));
     for (const key of rigidBackHairKeys) {
       expect(rows.get(key)?.hair?.halves.find(half => half.half === "back"), `character:${key} back hair`).toMatchObject({ status: "resolved", route: "ordinary" });
@@ -265,7 +256,7 @@ test.describe("chargrp characters on the integration store", () => {
     mkdirSync(evidenceDirectory, { recursive: true });
     for (const [device, options] of [["desktop", { viewport: desktopViewport }], ["phone", landscapePhone]] as const) {
       await withPage(browser, options, async page => {
-        await despawnSliceMonsterAtTheSpawnPoint(page);
+        await despawnServedGreaterMusveren(page);
         for (const key of keys) {
           const row = rows.get(key)!;
           const character = await spawnCharacter(page, key);
@@ -280,7 +271,7 @@ test.describe("chargrp characters on the integration store", () => {
   });
 
   test("the portrait phone has no horizontal scroll with a character spawned", async ({ browser }) => {
-    test.setTimeout(worldReadyTimeout + modelLoadTimeout);
+    test.setTimeout(sandboxWorldReadyTimeout + modelLoadTimeout);
     await withPage(browser, portraitPhone, async page => {
       await spawnCharacter(page, characterRows()[0]!.chargrpIndex);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

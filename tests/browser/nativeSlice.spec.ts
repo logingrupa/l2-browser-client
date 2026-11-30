@@ -1,12 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
 import { createHash } from "node:crypto";
-import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { nativeSandboxConfiguration } from "../../src/runtime/nativeSandboxConfiguration";
 import { nativeSandboxPresentation } from "../../src/scene/presentationConfiguration";
+import { localPlayerAndServedTargetEntityCount, nativeSandboxStaged, sandboxStartRoute } from "./nativeSandboxRoute";
+import { readServedSandboxTargetModel } from "./support/servedSandboxRecords";
 
-const staged = existsSync(resolve("public/l2/catalog.json"));
 const evidence = resolve(process.env.NATIVE_SLICE_EVIDENCE ?? "artifacts/native-parity/browser");
 const read = (page: Page) => page.evaluate(() => {
   if (!window.__nativeSlice) throw new Error("Native slice is not ready.");
@@ -73,7 +73,7 @@ async function sandboxState() {
     const clips = objects(gltf.animations).map(clip => { if (typeof clip.name !== "string") throw new Error("Source clip name is missing."); return clip.name; });
     return { modelSha256, skeletonBones, skinMeshes, clips };
   };
-  const [fighter, musveren] = await Promise.all([rig(playerProfile.catalogId), rig("musveren:0")]);
+  const [fighter, musveren] = await Promise.all([rig(playerProfile.catalogId), rig(readServedSandboxTargetModel().id)]);
   expect(fighter.skeletonBones).toEqual([70, 70, 70, 70, 1, 1, 1]); expect(fighter.skinMeshes).toBe(7);
   expect(musveren.skeletonBones).toEqual([49]); expect(musveren.skinMeshes).toBe(2);
   for (const clip of [clips.idle, clips.run, clips.attack]) expect(fighter.clips).toContain(clip);
@@ -119,10 +119,10 @@ function errorsFor(page: Page) {
   return errors;
 }
 async function ready(page: Page, sandbox: SandboxState) {
-  await page.goto("/");
+  await page.goto(sandboxStartRoute);
   await expect(page.locator("#loading")).toHaveCount(0, { timeout: 120_000 });
   await expect(page.locator("#canvas")).toBeVisible();
-  await expect(page.getByTestId("entity-count")).toHaveText("2", { timeout: 120_000 });
+  await expect(page.getByTestId("entity-count")).toHaveText(localPlayerAndServedTargetEntityCount, { timeout: 120_000 });
   await expect.poll(async () => (await read(page)).entities.filter(item => item.hasNativeModel).length, { timeout: 90_000 }).toBe(2);
   await waitForStarterParts(page);
   await expect.poll(async () => (await entity(page)).playback?.activeClip).toBe(sandbox.clips.idle);
@@ -135,7 +135,7 @@ async function ready(page: Page, sandbox: SandboxState) {
 }
 
 test("native packages retain rigs, hold death, move and clean up", async ({ page }) => {
-  test.skip(!staged, "Run pnpm assets:migrate --stage-runtime first.");
+  test.skip(!nativeSandboxStaged, "Run pnpm assets:migrate --stage-runtime first.");
   test.setTimeout(240_000);
   const errors = errorsFor(page);
   const sandbox = await sandboxState();
@@ -248,7 +248,7 @@ test("native packages retain rigs, hold death, move and clean up", async ({ page
 });
 
 test("native actors remain usable on a landscape phone", async ({ browser }) => {
-  test.skip(!staged, "Run pnpm assets:migrate --stage-runtime first.");
+  test.skip(!nativeSandboxStaged, "Run pnpm assets:migrate --stage-runtime first.");
   test.setTimeout(180_000);
   const context = await browser.newContext({ viewport: { width: 932, height: 430 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
   const page = await context.newPage(), errors = errorsFor(page);
@@ -287,7 +287,7 @@ test("missing native catalog entries keep the world concealed and offer a retry"
       await route.fulfill({ contentType: "application/json", body: JSON.stringify({ schemaVersion: 1, models: [] }) });
     } else await route.continue();
   });
-  await page.goto("/");
+  await page.goto(sandboxStartRoute);
   await expect(page.getByRole("alert")).toContainText(/native/i, { timeout: 90_000 });
   await expect(page.locator("#loading")).toHaveAttribute("data-state", "error");
   await expect(page.getByRole("button", { name: "Reload and retry" })).toBeVisible();
@@ -296,11 +296,11 @@ test("missing native catalog entries keep the world concealed and offer a retry"
   await expect(page.getByTestId("entity-count")).toHaveCount(0);
   expect(await page.evaluate(() => window.__nativeSlice === undefined)).toBe(true);
   expect(intercepted).toBeGreaterThan(0);
-  if (staged) {
+  if (nativeSandboxStaged) {
     missing = false;
     await page.getByRole("button", { name: "Reload and retry" }).click();
     await expect(page.locator("#loading")).toHaveCount(0, { timeout: 120_000 });
-    await expect(page.getByTestId("entity-count")).toHaveText("2");
+    await expect(page.getByTestId("entity-count")).toHaveText(localPlayerAndServedTargetEntityCount);
     const recovered = await read(page);
     expect(recovered.entities).toHaveLength(2);
     expect(recovered.entities.every(item => item.hasNativeModel)).toBe(true);

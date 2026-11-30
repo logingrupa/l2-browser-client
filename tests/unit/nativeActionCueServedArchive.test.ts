@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { readAssetPackage, sha256, type AssetPackage } from "../../src/assets/package/readAssetPackage";
 import { createNativeActionCuePreview, type NativeActionCuePreview, type NativeActionCueProfile } from "../../src/audio/nativeActionCuePreview";
+import { nativePawnSoundLedger } from "../../src/audio/nativePawnSounds";
 import type { WorldAudioPlaybackReceipt } from "../../src/audio/WorldAudioMixer";
 import type { NativeActorClock } from "../../src/assets/native/NativeActor";
 import { copyAssetPackage } from "./support/copyAssetPackage";
@@ -31,11 +32,14 @@ const maleDeathClip = "Death_MFighter";
 const maleDeathDurationSeconds = 51 / 15;
 const maleDeathCueTimes = [0.006666667060926557, 0.686666676402092, 1.3866665840148926, 2.4666667222976684];
 
+const recordingMixerContextTimeSeconds = 10;
+
 function recordingMixer() {
   let accepting = true, serial = 0;
   return { register: vi.fn<(key: string, bytes: Uint8Array) => void>(), stopOwner: vi.fn<(owner: string) => void>(),
+    contextTime: () => recordingMixerContextTimeSeconds,
     play: vi.fn((key: string, owner: string, offsetSeconds = 0): WorldAudioPlaybackReceipt | null => accepting ?
-      { id: ++serial, key, owner, offsetSeconds, contextTime: 10, durationSeconds: 4 } : null),
+      { id: ++serial, key, owner, offsetSeconds, contextTime: recordingMixerContextTimeSeconds, durationSeconds: 4 } : null),
     accept(value: boolean) { accepting = value; } };
 }
 
@@ -199,5 +203,27 @@ describe.skipIf(servedArchivePath(servedCharacterZeroPlayerProfile.catalogId) ==
     expect(preview.inspection().diagnostics.at(-1)?.reason).toBe("No verified action-cue source for this asset instance");
     const empty = await setup(null);
     expect(empty.preview.inspection().available).toBe(0); expect(empty.preview.inspection().diagnostics).toHaveLength(2);
+  });
+});
+
+describe.skipIf(servedArchivePath(servedCharacterOnePlayerProfile.catalogId) === null)("special attack cue ledger on the served character-model:1 archive", () => {
+  const femaleSpecialAttackClock = (elapsedSeconds: number): NativeActorClock => ({ clip: "SpAtk01_1HS_FFighter", mode: "once", elapsedSeconds,
+    durationSeconds: 47 / 30, playing: true, completed: false });
+  const afterFistTwoCueSeconds = .6;
+
+  it("records the played fist_2 cue on its pawn under the casefolded source sound and releases it on restart and disposal", async () => {
+    const female = await readServedArchive(servedCharacterOnePlayerProfile.catalogId);
+    const { preview, output } = await createPreview(servedCharacterOnePlayerProfile, female, true);
+    const ledger = nativePawnSoundLedger(output), player = preview.bindActor("local-player", female);
+    player.start(femaleSpecialAttackClock(0)); player.advance(femaleSpecialAttackClock(0), femaleSpecialAttackClock(afterFistTwoCueSeconds));
+    expect(preview.inspection().recent.map(cue => cue.sound)).toContain("ItemSound.Weapon_Fist.fist_2");
+    expect(ledger.playing("local-player", "ItemSound.Weapon_Fist.fist_2")).toBe(true);
+    expect(ledger.playing("other-pawn", "ItemSound.Weapon_Fist.fist_2")).toBe(false);
+    player.start(femaleSpecialAttackClock(0));
+    expect(ledger.playing("local-player", "ItemSound.Weapon_Fist.fist_2")).toBe(false);
+    player.advance(femaleSpecialAttackClock(0), femaleSpecialAttackClock(afterFistTwoCueSeconds));
+    expect(ledger.playing("local-player", "ItemSound.Weapon_Fist.fist_2")).toBe(true);
+    player.dispose();
+    expect(ledger.playing("local-player", "ItemSound.Weapon_Fist.fist_2")).toBe(false);
   });
 });

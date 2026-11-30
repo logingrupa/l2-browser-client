@@ -110,7 +110,7 @@ function catalogRecordIdentity(value: unknown, sliceName: string): Record<string
   return value as Record<string, unknown> & { id: string };
 }
 
-function readModelSourceObjects(models: readonly unknown[]): ReadonlyMap<string, string | null> {
+export function readModelSourceObjects(models: readonly unknown[]): ReadonlyMap<string, string | null> {
   const sourceObjectsByModelId = new Map<string, string | null>();
   for (const value of models) {
     const model = catalogRecordIdentity(value, "model");

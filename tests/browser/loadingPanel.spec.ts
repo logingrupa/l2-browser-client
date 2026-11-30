@@ -1,10 +1,9 @@
 import { expect, test } from "@playwright/test";
-import { existsSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
-import { stagedNativeTerrainPath } from "./stagedNativeTerrainPath";
+import { nativeSandboxStaged, sandboxStartRoute } from "./nativeSandboxRoute";
+import { readServedStartTile } from "./support/servedSandboxRecords";
 
-const staged = existsSync(resolve("public/l2/catalog.json"));
 const evidence = resolve("artifacts/private-preview/loading-panel");
 
 const loadingPanelViewports = [
@@ -16,11 +15,11 @@ const loadingPanelViewports = [
 for (const { name, options } of loadingPanelViewports) {
   test.describe(`loading panel at ${name} size`, () => {
     test.use(options);
-    test(`loading panel shows the current step and pun while native terrain downloads at ${name} size`, async ({ page }) => {
-      test.skip(!staged, "Requires the staged native asset store.");
+    test(`loading panel shows the current step and pun while the start tile downloads at ${name} size`, async ({ page }) => {
+      test.skip(!nativeSandboxStaged, "Requires the staged native asset store.");
       test.setTimeout(120_000);
       await page.emulateMedia({ reducedMotion: "reduce" });
-      const heldPath = stagedNativeTerrainPath();
+      const heldPath = readServedStartTile().manifest;
       let release!: () => void;
       const held = new Promise<void>(resolve => { release = resolve; });
       await page.route(url => url.pathname === heldPath, async route => {
@@ -29,7 +28,7 @@ for (const { name, options } of loadingPanelViewports) {
         await route.fulfill({ response });
       });
       try {
-        await page.goto("/", { waitUntil: "domcontentloaded" });
+        await page.goto(sandboxStartRoute, { waitUntil: "domcontentloaded" });
         await expect(page.locator("#loading-detail")).toHaveText("Preparing native terrain and scenery…", { timeout: 90_000 });
         await expect(page.locator("#loading")).toHaveAttribute("data-stage", "assets");
         await expect(page.locator("[data-loading-step='assets']")).toHaveAttribute("aria-current", "step");
@@ -57,14 +56,14 @@ for (const { name, options } of loadingPanelViewports) {
 test.describe("module download failure on a landscape phone", () => {
   test.use({ viewport: { width: 932, height: 430 }, isMobile: true, hasTouch: true });
   test("module download failure offers a working reload without jokes or a stuck progress bar", async ({ page }) => {
-    test.skip(!staged, "Requires the staged native asset store.");
+    test.skip(!nativeSandboxStaged, "Requires the staged native asset store.");
     test.setTimeout(120_000);
     let blockClient = true;
     await page.route(url => url.pathname === "/src/main.ts" || /^\/assets\/index-[^/]+\.js$/.test(url.pathname), async route => {
       if (blockClient) await route.fulfill({ status: 503, contentType: "text/javascript", body: "" });
       else await route.continue();
     });
-    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await page.goto(sandboxStartRoute, { waitUntil: "domcontentloaded" });
     await expect(page.getByRole("alert")).toContainText("game client could not be downloaded");
     await expect(page.getByRole("progressbar")).toHaveCount(0);
     await expect(page.locator("#loading-pun")).toBeHidden();

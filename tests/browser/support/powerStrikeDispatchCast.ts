@@ -1,25 +1,28 @@
 import { expect, type Page } from "@playwright/test";
-import { greaterMusverenId, openNativeWorld } from "./sandboxCastPicker";
+import { openNativeWorld, servedGreaterMusverenEntityId } from "./sandboxCastPicker";
 
 const servedHandnessOneWeapon = { slot: "body-part:7", itemId: 7826 } as const;
 export const initActorObject = "lineageeffect.s_u002_a";
 export const shotActorObject = "lineageeffect.p_u004_a";
 
+export interface NativeWorldWithServedWeapon { readonly pageErrors: string[]; readonly greaterMusverenEntityId: string }
+
 export async function equipServedHandnessOneWeapon(page: Page): Promise<void> {
   await page.evaluate(weapon => window.__nativeSlice!.dispatch({ type: "equip-item", ...weapon }), servedHandnessOneWeapon);
 }
 
-export async function openNativeWorldWithServedWeapon(page: Page): Promise<string[]> {
+export async function openNativeWorldWithServedWeapon(page: Page): Promise<NativeWorldWithServedWeapon> {
   const pageErrors = await openNativeWorld(page);
   await equipServedHandnessOneWeapon(page);
-  expect(await page.evaluate(id => window.__nativeSlice!.snapshot().entities.some(entity => entity.id === id), greaterMusverenId)).toBe(true);
-  return pageErrors;
+  return { pageErrors, greaterMusverenEntityId: await servedGreaterMusverenEntityId(page) };
 }
 
-export const powerStrikeAtGreaterMusveren = { type: "cast-skill", skillId: 3, level: 1, targetId: greaterMusverenId } as const;
+export function powerStrikeAt(targetId: string) {
+  return { type: "cast-skill", skillId: 3, level: 1, targetId } as const;
+}
 
-export async function castPowerStrikeAtGreaterMusveren(page: Page): Promise<void> {
-  await page.evaluate(command => window.__nativeSlice!.dispatch(command), powerStrikeAtGreaterMusveren);
+export async function castPowerStrikeAt(page: Page, targetId: string): Promise<void> {
+  await page.evaluate(command => window.__nativeSlice!.dispatch(command), powerStrikeAt(targetId));
 }
 
 export async function waitForServedWeaponUnderHandAnchor(page: Page, timeout: number): Promise<void> {

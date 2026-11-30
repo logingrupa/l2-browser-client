@@ -6,9 +6,11 @@ import { worldYawToSourceHeading } from "../../src/world/sourceFrame";
 import { desktopViewport, landscapePhone } from "./browserViewports";
 import { comboboxRowByIdentifier } from "./support/devSheetComboboxDriver";
 import {
-  castPowerStrikeAtGreaterMusveren, equipServedHandnessOneWeapon, initActorObject, openNativeWorldWithServedWeapon, shotActorObject,
+  castPowerStrikeAt, equipServedHandnessOneWeapon, initActorObject, openNativeWorldWithServedWeapon, shotActorObject,
 } from "./support/powerStrikeDispatchCast";
-import { greaterMusverenId, openSandboxTab, sandboxCastNoteTimeout, sandboxWorldReadyTimeout, withContext } from "./support/sandboxCastPicker";
+import {
+  openSandboxTab, sandboxCastNoteTimeout, sandboxWorldReadyTimeout, servedGreaterMusverenEntityId, withContext,
+} from "./support/sandboxCastPicker";
 
 const evidenceDirectory = resolve("artifacts/skill-evidence");
 const verifiedShotTimeSeconds = 1.08;
@@ -140,12 +142,12 @@ test.describe("Power Strike dispatch effects in the sandbox from the shared nati
     test(`turns the caster to face the Greater Musveren, spawns s_u002_a on its Weapon_R_Bone at stage 1 and p_u004_a at the stage 2 shot Location, both drawing particles, at ${label}`, async ({ browser }) => {
       test.setTimeout(sandboxWorldReadyTimeout + sandboxCastNoteTimeout * 3);
       await withContext(browser, contextOptions, async page => {
-        const pageErrors = await openNativeWorldWithServedWeapon(page);
+        const { pageErrors, greaterMusverenEntityId } = await openNativeWorldWithServedWeapon(page);
         const orientationBeforeCastRadians = await casterOrientationRadians(page);
         await recordCasterLocationOnInitSpawnFrame(page, initActorObject);
-        await castPowerStrikeAtGreaterMusveren(page);
+        await castPowerStrikeAt(page, greaterMusverenEntityId);
         const casterLocationAtInitSpawn = await casterLocationOnInitSpawnFrame(page);
-        const moment = await shotMomentOfLatestCast(page, shotActorObject, greaterMusverenId);
+        const moment = await shotMomentOfLatestCast(page, shotActorObject, greaterMusverenEntityId);
         await page.screenshot({ path: resolve(evidenceDirectory, `sandbox-cast-3-1-facing-${viewportName}.png`) });
         expectCasterFacingTarget(orientationBeforeCastRadians, moment);
         const lastCast = await drawnDispatchEffectsOfLatestCast(page);
@@ -176,7 +178,7 @@ test.describe("Power Strike dispatch effects in the sandbox from the shared nati
           preparedActorPlaybacks: [shotActorObject, initActorObject].sort(), bundlePreloadFailures: [], playbackPreparationFailures: [],
           preloadTriggerGaps: [sandboxPickerPreloadTriggerGap] });
         await page.screenshot({ path: resolve(evidenceDirectory, "sandbox-cast-3-1-preloaded-1440x900.png") });
-        await castPowerStrikeAtGreaterMusveren(page);
+        await castPowerStrikeAt(page, await servedGreaterMusverenEntityId(page));
         await expect.poll(() => playbackLoadsOfLatestCast(page), { timeout: sandboxCastNoteTimeout })
           .toEqual([[initActorObject, "prepared"], [shotActorObject, "prepared"]]);
         expect(pageErrors).toEqual([]);

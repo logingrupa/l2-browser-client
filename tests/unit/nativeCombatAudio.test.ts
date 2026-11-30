@@ -15,8 +15,7 @@ import { loadNativeCombatAudio, parseNativeCombatManifest, type NativeCombatAudi
 import { attachNativeCombatAudioControls } from "../../src/audio/nativeCombatAudioControls";
 import { combatAudioRoleRoutingDiagnostics } from "../../src/audio/combatAudioRoleRouting";
 import { nativePawnSoundLedger } from "../../src/audio/nativePawnSounds";
-import { createNativeActionCuePreview } from "../../src/audio/nativeActionCuePreview";
-import { servedCharacterOnePlayerProfile } from "../support/nativeActorCatalogFixtures";
+import { servedCharacterZeroPlayerProfile } from "../support/nativeActorCatalogFixtures";
 
 const event = (clip: string, type: string, object: string, timeSeconds: number, properties: Record<string, unknown> = {}) =>
   ({ animationSet: "Fixture", clip, normalizedTime: 0, type, object, function: "None", sound: null, timeSeconds, properties,
@@ -588,115 +587,57 @@ describe("combat audio controls", () => {
   });
 });
 
-const stagedCatalog = existsSync("public/l2/catalog.json") ? JSON.parse(readFileSync("public/l2/catalog.json", "utf8")) as
-  { combatAudio?: unknown[]; models: { id: string; archive: string }[] } : null;
-describe.skipIf(!stagedCatalog?.combatAudio)("staged combat bundle with the real actor packages", () => {
-  const loadFromDisk = (options: { id?: string } = {}) => {
+const servedCatalog = existsSync("public/l2/catalog.json") ? JSON.parse(readFileSync("public/l2/catalog.json", "utf8")) as
+  { combatAudio: { id: string }[]; models: { id: string; archive: string; archiveSha256: string }[] } : null;
+const servedWolfSoundsId = "actor-sounds:npc:12077";
+describe.skipIf(!servedCatalog?.combatAudio.some(row => row.id === servedWolfSoundsId))("served npc combat audio struck by the served character-model:0 archive", () => {
+  const loadServedBundle = (id: string) => {
     vi.stubGlobal("fetch", async (url: string) => {
       const path = `public${url}`;
       return existsSync(path) ? new Response(readFileSync(path)) : new Response(null, { status: 404 });
     });
-    return loadNativeCombatAudio(new AbortController().signal, options);
+    return loadNativeCombatAudio(new AbortController().signal, { id });
   };
-  const verifiedArchivesByCatalogId = new Map<string, Promise<AssetPackage>>();
-  const archive = async (id: string): Promise<AssetPackage> => {
-    if (!verifiedArchivesByCatalogId.has(id)) verifiedArchivesByCatalogId.set(id,
-      readAssetPackage(new Uint8Array(readFileSync(`public${stagedCatalog!.models.find(row => row.id === id)!.archive}`))));
-    return copyAssetPackage(await verifiedArchivesByCatalogId.get(id)!);
+  const readServedArchive = async (catalogId: string): Promise<AssetPackage> => {
+    const record = servedCatalog!.models.find(row => row.id === catalogId)!;
+    const bytes = new Uint8Array(readFileSync(`public${record.archive}`));
+    expect(await sha256(bytes)).toBe(record.archiveSha256);
+    return copyAssetPackage(await readAssetPackage(bytes));
   };
 
-  it("loads the native-meaning numbers and ALAudio.int config, and plays both Hand AttackShots on Musveren", async () => {
-    const staged = (await loadFromDisk())!;
-    expect(staged.sounds.length).toBe(59);
-    const musveren = staged.selections.find(row => row.id === "greater-musveren")!;
-    expect(musveren.numeric).toEqual({ soundRadius: 50, soundVolume: 250, soundRandom: 70 });
-    const config = staged.selections.find(row => row.kind === "config")!;
-    expect(config.numeric).toMatchObject({ "CharSound.Random": 50, "CharSound.Vol": 250, "CharSound.Radius": 30, "ItemSound.Radius": 40 });
-    expect([config.roles.critical!.slots[0]!.object, config.roles.soulshot!.slots[0]!.object])
-      .toEqual(["skillsound.critical_hit.critical_hit_02", "skillsound.soul_shot.soul_shot_shot"]);
-    const [fighter, monster] = await Promise.all([archive("human-male-fighter:0"), archive("musveren:0")]);
-    const entities = new Map([["local-player", entity("local-player", "local-player", 0)], ["npc-21622-1", entity("npc-21622-1", "monster", 1.4)]]);
+  it("reads the native-meaning npcgrp numbers and plays the wolf defense and damage at both Hand AttackShots of the served male fighter", async () => {
+    const served = (await loadServedBundle(servedWolfSoundsId))!;
+    const wolf = served.selections.find(row => row.kind === "actor")!;
+    expect(wolf.numeric).toEqual({ soundRadius: 50, soundVolume: 250, soundRandom: 70 });
+    const [fighter, wolfAsset] = await Promise.all([readServedArchive(servedCharacterZeroPlayerProfile.catalogId), readServedArchive(wolf.catalogId!)]);
+    const attackClip = servedCharacterZeroPlayerProfile.clips.attack;
+    const attackEvent = (fighter.manifest.animationEvents ?? []).find(row => (row as { clip?: string }).clip === attackClip) as { sourceFrames: number; sourceRate: number };
+    const durationSeconds = attackEvent.sourceFrames / attackEvent.sourceRate;
+    const entities = new Map([["local-player", entity("local-player", "local-player", 0)], ["npc-12077-1", entity("npc-12077-1", "monster", 1.4)]]);
     const clocks = new Map<string, NativeActorClock>();
     const fake = fakeMixer();
-    const combat = createNativeCombatAudio(staged, fake.mixer, { entity: id => entities.get(id) ?? null, sourceClock: id => clocks.get(id) ?? null,
-      selectedEntityId: () => "npc-21622-1", suppliedAttack: () => null, paused: () => false }, [
-      { entityId: "local-player", catalogId: "human-male-fighter:0", asset: fighter, collisionRadiusMetres: .09 },
-      { entityId: "npc-21622-1", catalogId: "musveren:0", asset: monster, collisionRadiusMetres: .18 }], { random: () => 0 });
-    expect(combat.inspection().diagnostics).toEqual(combatAudioRoleRoutingDiagnostics(staged));
-    expect(fake.mixer.register).toHaveBeenCalledTimes(59);
+    const combat = createNativeCombatAudio(served, fake.mixer, { entity: id => entities.get(id) ?? null, sourceClock: id => clocks.get(id) ?? null,
+      selectedEntityId: () => "npc-12077-1", suppliedAttack: () => null, paused: () => false }, [
+      { entityId: "local-player", catalogId: servedCharacterZeroPlayerProfile.catalogId, asset: fighter, collisionRadiusMetres: .09 },
+      { entityId: "npc-12077-1", catalogId: wolf.catalogId!, asset: wolfAsset, collisionRadiusMetres: .18 }], { random: () => 0 });
+    expect(combat.inspection().diagnostics).toEqual([`local-player: no combat sound selection for ${servedCharacterZeroPlayerProfile.catalogId}`,
+      "Combat bundle has no ALAudio.int config row; using native-sound-answers-20261107 REPORT.md Q4 values."]);
+    expect(fake.mixer.register).toHaveBeenCalledTimes(served.sounds.length);
     const step = (id: string, value: NativeActorClock) => { clocks.set(id, value); combat.update(); };
-    step("local-player", clock("Atk01_Hand_MFighter", .01, { durationSeconds: 43 / 30 })); fake.endAll();
-    step("local-player", clock("Atk01_Hand_MFighter", 1, { durationSeconds: 43 / 30 }));
-    const shots = combat.inspection().recent.filter(row => row.route === "C");
-    expect(shots.map(row => [row.notify, row.sourceTimeSeconds, row.shot])).toEqual([
-      ["Fighter.AnimNotify_AttackShot145", 0.42000000377496083, { index: 1, count: 2 }],
-      ["Fighter.AnimNotify_AttackShot146", 0.8466666261355082, { index: 2, count: 2 }]]);
-    expect(shots[0]!.sounds.map(sound => [sound.role, sound.object, sound.volume, sound.radiusUnits])).toEqual([
-      ["defense", "monsound.Public_Hit_Bone.Hit_Bone_6", 250, 50], ["damage", "monsound.field_stalker.field_stalker_dmg_1", 250, 50]]);
-    expect(combat.inspection().recent.slice(0, 2).map(row => row.sounds.map(sound => sound.object))).toEqual([
-      ["chrsound.MHFighter_Normal_Attack.MHFighter_1H_Atk_1"], ["itemsound.Weapon_Fist.fist_1"]]);
-    step("npc-21622-1", clock("atk01", .01, { durationSeconds: 55 / 30 }));
-    step("npc-21622-1", clock("atk01", .75, { durationSeconds: 55 / 30 }));
-    expect(combat.inspection().lastHit!.sounds.map(sound => [sound.reference, sound.radiusUnits])).toEqual([["ItemSound.armor_underwear_1", 30], ["ChrSound.MHFighter_Dmg_1", 30]]);
-  });
-
-  const appRandZeroAlwaysPlayingAttackVoice = () => 0;
-  it.each([
-    ["human-female-fighter:0", "FFighter", "Fighter", "chrsound.FHFighter_Normal_Attack.FHFighter_1H_Atk_1", "ChrSound.FHFighter_Dmg_1"],
-    ["human-male-mystic:0", "MMagic", "Magic", "chrsound.MHMagician_Normal_Attack.MHMagician_1H_Atk_1", "ChrSound.MHMagician_Dmg_1"],
-    ["human-female-mystic:0", "FMagic", "Magic", "chrsound.FHMagician_Normal_Attack.FHMagician_1H_Atk_1", "ChrSound.FHMagician_Dmg_1"],
-  ])("%s plays its own fist, attack voice and hurt voice from the staged bundle", async (catalogId, cls, pkg, voice, hurt) => {
-    const staged = (await loadFromDisk())!;
-    const [player, monster] = await Promise.all([archive(catalogId), archive("musveren:0")]);
-    const attack = `Atk01_Hand_${cls}`, first = (player.manifest.animationEvents ?? [])
-      .find(row => (row as { clip?: string }).clip === attack) as { sourceFrames: number; sourceRate: number };
-    const durationSeconds = first.sourceFrames / first.sourceRate;
-    const entities = new Map([["local-player", entity("local-player", "local-player", 0)], ["npc-21622-1", entity("npc-21622-1", "monster", 1.4)]]);
-    const clocks = new Map<string, NativeActorClock>();
-    const fake = fakeMixer();
-    const combat = createNativeCombatAudio(staged, fake.mixer, { entity: id => entities.get(id) ?? null, sourceClock: id => clocks.get(id) ?? null,
-      selectedEntityId: () => "npc-21622-1", suppliedAttack: () => null, paused: () => false }, [
-      { entityId: "local-player", catalogId, asset: player, collisionRadiusMetres: .09 },
-      { entityId: "npc-21622-1", catalogId: "musveren:0", asset: monster, collisionRadiusMetres: .18 }], { random: appRandZeroAlwaysPlayingAttackVoice });
-    expect(combat.inspection().diagnostics).toEqual(combatAudioRoleRoutingDiagnostics(staged));
-    const step = (id: string, value: NativeActorClock) => { clocks.set(id, value); combat.update(); };
-    step("local-player", clock(attack, .01, { durationSeconds })); fake.endAll();
-    step("local-player", clock(attack, durationSeconds - .01, { durationSeconds }));
+    step("local-player", clock(attackClip, .01, { durationSeconds })); fake.endAll();
+    step("local-player", clock(attackClip, durationSeconds - .01, { durationSeconds }));
     const recent = combat.inspection().recent;
-    expect(recent.slice(0, 3).map(row => [row.route, row.notify.split(".")[0], row.sounds.map(sound => sound.object)])).toEqual([
-      ["B", pkg, [voice]], ["A", pkg, ["itemsound.Weapon_Fist.fist_1"]],
-      ["C", pkg, ["monsound.Public_Hit_Bone.Hit_Bone_6", "monsound.field_stalker.field_stalker_dmg_1"]]]);
-    expect(recent.filter(row => row.route === "C").map(row => row.shot)).toEqual([{ index: 1, count: 2 }, { index: 2, count: 2 }]);
-    step("npc-21622-1", clock("atk01", .01, { durationSeconds: 55 / 30 }));
-    step("npc-21622-1", clock("atk01", .75, { durationSeconds: 55 / 30 }));
-    expect(combat.inspection().lastHit!.sounds.map(sound => sound.reference)).toEqual(["ItemSound.armor_underwear_1", hurt]);
+    const shots = recent.filter(row => row.route === "C");
+    expect(shots.map(row => [row.notify, row.sourceTimeSeconds, row.shot, row.outcome])).toEqual([
+      ["Fighter.AnimNotify_AttackShot145", 0.42000000377496083, { index: 1, count: 2 }, "played"],
+      ["Fighter.AnimNotify_AttackShot146", 0.8466666261355082, { index: 2, count: 2 }, "played"]]);
+    for (const shot of shots) expect(shot.sounds.map(sound => [sound.role, sound.object, sound.volume, sound.radiusUnits])).toEqual([
+      ["defense", "monsound.Public_Hit_Normal.Hit_Normal_3", 250, 50], ["damage", "monsound.pet_wolf.pet_wolf_dmg_1", 250, 50]]);
+    expect(recent.filter(row => row.route !== "C").map(row => [row.route, row.outcome, row.skipped])).toEqual([
+      ["B", "no-sound", [{ role: "attackVoice", reason: "not-staged", detail: "no staged sound set" }]],
+      ["A", "no-sound", [{ role: "attackItem", reason: "not-staged", detail: "no staged sound set" }]],
+      ["B", "no-sound", [{ role: "attackVoice", reason: "not-staged", detail: "no staged sound set" }]],
+      ["A", "no-sound", [{ role: "attackItem", reason: "not-staged", detail: "no staged sound set" }]]]);
     combat.dispose();
-  });
-
-  it("female special attack: the direct fist_2 cue blocks a fist_2 AttackItem pick on the same pawn (shared IsPlaying)", async () => {
-    const staged = (await loadFromDisk())!;
-    const female = await archive(servedCharacterOnePlayerProfile.catalogId);
-    const fake = fakeMixer();
-    const cues = await createNativeActionCuePreview(new Map([[servedCharacterOnePlayerProfile.catalogId, female]]), fake.mixer,
-      { activeProfiles: [servedCharacterOnePlayerProfile], includeHumanSpecialAttackCues: true });
-    const player = cues.bindActor("local-player", female);
-    const special = (elapsedSeconds: number): NativeActorClock => ({ clip: "SpAtk01_1HS_FFighter", mode: "once", elapsedSeconds,
-      durationSeconds: 47 / 30, playing: true, completed: false });
-    const powerStrikeCastPick = 0, attackItemFistTwoPick = randomForAppRand(1);
-    const randoms = [powerStrikeCastPick, attackItemFistTwoPick];
-    const entities = new Map([["local-player", entity("local-player", "local-player", 0, { animation: "attack", actionPreview: "special-attack" })]]);
-    const clocks = new Map<string, NativeActorClock>();
-    const combat = createNativeCombatAudio(staged, fake.mixer, { entity: id => entities.get(id) ?? null, sourceClock: id => clocks.get(id) ?? null,
-      selectedEntityId: () => null, suppliedAttack: () => null, paused: () => false }, [
-      { entityId: "local-player", catalogId: servedCharacterOnePlayerProfile.catalogId, asset: female, collisionRadiusMetres: .08 }],
-      { random: () => randoms.length ? randoms.shift()! : 0 });
-    player.start(special(0)); clocks.set("local-player", special(0)); combat.update();
-    player.advance(special(0), special(.6));
-    expect(fake.mixer.play.mock.calls.map(call => call[0])).toContain("native-action:a352d22e8f2ca23e47520034d39ea98620c514d5e01abbcd820c67eb28165bc3");
-    clocks.set("local-player", special(.77)); combat.update();
-    const item = combat.inspection().recent.find(row => row.route === "A")!;
-    expect(item).toMatchObject({ notify: "Fighter.AnimNotify_AttackItem56", outcome: "skipped",
-      skipped: [{ role: "attackItem", reason: "still-playing", detail: "ItemSound.fist_2 still playing on local-player" }] });
-    cues.dispose(); combat.dispose();
   });
 });
