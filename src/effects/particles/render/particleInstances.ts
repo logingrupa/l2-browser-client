@@ -1,3 +1,4 @@
+import type { BoundingBox } from "@babylonjs/core/Culling/boundingBox";
 import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { rotatorAxes, type RotatorAxes } from "../../../shared/math/rotator";
 import type { Vector3 } from "../../../shared/math/vector3";
@@ -147,6 +148,12 @@ export function attachParticleInstanceBuffers(mesh: Mesh, buffers: ParticleInsta
   mesh.doNotSyncBoundingInfo = true;
   mesh.alwaysSelectAsActiveMesh = true;
   uploadParticleInstances(mesh, 0);
+}
+
+export function refreshedParticleMeshBox(mesh: Mesh): BoundingBox {
+  mesh.computeWorldMatrix(true);
+  mesh.thinInstanceRefreshBoundingInfo(false);
+  return mesh.getBoundingInfo().boundingBox;
 }
 
 export function uploadParticleInstances(mesh: Mesh, instanceCount: number): void {

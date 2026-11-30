@@ -17,6 +17,7 @@ import {
   scheduleSkillCast, skillCastInitRefusal, skillCastScheduleGaps, skillClipTweenSeconds, skillHitTimeNegativeRefusal, skillMagicTypeOfCastStyle,
   type SkillCastSchedule, type SkillCastScheduleRead,
 } from "./skillCastSchedule";
+import { skillCastClockStep, skillCastClockStopReached, skillCastClockStopRefusal, type SkillCastClockStop } from "./skillCastClockStop";
 import { startSkillCastStages, type SkillCastStageRunner, type SkillCastStageTransition } from "./skillCastStageRunner";
 
 export interface SkillCastAnimationContext {
@@ -61,6 +62,7 @@ type SkillCastPlayOutcome =
 type SelectedSkillAnimation = Extract<SkillAnimationSelection, { status: "selected" }>;
 
 interface ActiveSkillCast {
+  readonly cast: number;
   readonly event: SkillCastEvent;
   readonly schedule: SkillCastSchedule;
   readonly postWait: SkillAnimationPostWait;
@@ -71,6 +73,10 @@ export interface SkillCastAnimationWiring {
   inspection(): SkillCastAnimationInspection;
   subscribeStages(listener: (notice: SkillCastStageNotice) => void): () => void;
   update(elapsedSeconds: number): void;
+  holdClock(stop: SkillCastClockStop): void;
+  releaseClock(): void;
+  clockStep(frameSeconds: number): number;
+  clockStopReached(): boolean;
   release(): void;
 }
 
@@ -103,7 +109,7 @@ function listedSlice(slice: SkillAnimationSlice, listing: ActorClipListing): Ski
 }
 
 export function wireSkillCastAnimation(context: SkillCastAnimationContext): SkillCastAnimationWiring {
-  let casts = 0, played = 0, released = false, active: ActiveSkillCast | null = null;
+  let casts = 0, played = 0, released = false, active: ActiveSkillCast | null = null, clockStop: SkillCastClockStop | null = null;
   const stageListeners = new Set<(notice: SkillCastStageNotice) => void>();
   const announce = (notice: SkillCastStageNotice) => { for (const listener of [...stageListeners]) listener(notice); };
   const announceStages = (event: SkillCastEvent, transitions: readonly SkillCastStageTransition[]) => {
@@ -146,7 +152,7 @@ export function wireSkillCastAnimation(context: SkillCastAnimationContext): Skil
     if (refusal !== null) return { status: "refused", reason: refusal };
     played += 1;
     const runner = startSkillCastStages(read.schedule, event.targetId !== undefined);
-    active = { event, schedule: read.schedule, postWait: selection.postWait, runner };
+    active = { cast: played, event, schedule: read.schedule, postWait: selection.postWait, runner };
     const turnAim = skillCastTurnAimOf(magicType, event.targetId);
     context.casterTurn.start(turnAim.targetEntityId);
     const gaps = turnAim.gap === null ? skillCastScheduleGaps : [...skillCastScheduleGaps, turnAim.gap];
@@ -202,9 +208,17 @@ export function wireSkillCastAnimation(context: SkillCastAnimationContext): Skil
       announceStages(event, fresh);
       if (!endedBeforeFrame && runner.ended) { finishLoopedSliceStillPlaying(cast); context.casterTurn.end(); }
     },
+    holdClock(stop) {
+      const refusal = skillCastClockStopRefusal(stop, played, active);
+      if (refusal !== null) throw new RangeError(refusal);
+      clockStop = stop;
+    },
+    releaseClock() { clockStop = null; },
+    clockStep: frameSeconds => skillCastClockStep(clockStop, active, frameSeconds),
+    clockStopReached: () => clockStop !== null && skillCastClockStopReached(clockStop, active),
     release() {
       if (released) return;
-      released = true; unsubscribe(); stageListeners.clear();
+      released = true; clockStop = null; unsubscribe(); stageListeners.clear();
       if (active !== null && !active.runner.ended) context.casterTurn.end();
     },
   };

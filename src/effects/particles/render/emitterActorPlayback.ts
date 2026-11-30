@@ -10,7 +10,7 @@ import { applyEmitterNative, type EmitterNativeOutcome } from "../sim/emitterNat
 import { parseEmitterActorRecord, parseEmitterRecord, type EmitterActorRecord } from "../sim/emitterRecords";
 import { IDENTITY_ROTATOR } from "../sim/particleRotation";
 import type { OwnerPose } from "../sim/particleState";
-import { uploadParticleInstances } from "./particleInstances";
+import { refreshedParticleMeshBox, uploadParticleInstances } from "./particleInstances";
 
 export interface EmitterActorPlaybackSettings {
   readonly actorObject: string;
@@ -46,6 +46,7 @@ export interface EmitterActorPlayback {
   start(): void;
   stop(): void;
   advance(elapsedSeconds: number): void;
+  catchUp(elapsedSeconds: number): void;
   setPins(pins: EmitterActorPlaybackPins): void;
   applyNative(call: unknown): EmitterNativeOutcome;
   liveParticles(): number;
@@ -106,6 +107,11 @@ export async function loadEmitterActorPlayback(scene: Scene, bundle: EffectBundl
     if (effect) scheduler.removeEffect(effect);
     effect = null;
   };
+  const simulateFrame = (elapsedSeconds: number) => {
+    clock.advance(elapsedSeconds);
+    const steps = scheduler.advanceFrame();
+    simulationSteps += steps; simulatedSeconds += steps * scheduler.stepSeconds;
+  };
   const renderEffect = () => {
     const live = effect && !effect.actor.destroyed ? effect : null;
     components.forEach((component, index) => {
@@ -131,9 +137,13 @@ export async function loadEmitterActorPlayback(scene: Scene, bundle: EffectBundl
     stop() { releaseEffect(); renderEffect(); },
     advance(elapsedSeconds) {
       if (disposed || effect === null) return;
-      clock.advance(elapsedSeconds);
-      const steps = scheduler.advanceFrame();
-      simulationSteps += steps; simulatedSeconds += steps * scheduler.stepSeconds;
+      simulateFrame(elapsedSeconds);
+      renderEffect();
+    },
+    catchUp(elapsedSeconds) {
+      if (disposed || effect === null) return;
+      const catchUpFrames = Math.ceil(elapsedSeconds / scheduler.stepSeconds);
+      for (let frame = 0; frame < catchUpFrames; frame += 1) simulateFrame(elapsedSeconds / catchUpFrames);
       renderEffect();
     },
     setPins(next) { pins = next; if (effect) renderEffect(); },
@@ -147,9 +157,7 @@ export async function loadEmitterActorPlayback(scene: Scene, bundle: EffectBundl
       let minimum = new Vector3(Infinity, Infinity, Infinity), maximum = new Vector3(-Infinity, -Infinity, -Infinity), found = false;
       for (const mesh of components.flatMap(component => component.meshes)) {
         if (!mesh.isVisible) continue;
-        mesh.computeWorldMatrix(true);
-        mesh.thinInstanceRefreshBoundingInfo(false);
-        const box = mesh.getBoundingInfo().boundingBox;
+        const box = refreshedParticleMeshBox(mesh);
         minimum = Vector3.Minimize(minimum, box.minimumWorld); maximum = Vector3.Maximize(maximum, box.maximumWorld); found = true;
       }
       return found ? { minimum, maximum } : null;

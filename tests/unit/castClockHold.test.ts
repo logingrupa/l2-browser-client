@@ -1,0 +1,106 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { FreeCamera } from "@babylonjs/core/Cameras/freeCamera";
+import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
+import { Matrix, Vector3 } from "@babylonjs/core/Maths/math.vector";
+import type { Mesh } from "@babylonjs/core/Meshes/mesh";
+import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
+import "@babylonjs/core/Meshes/thinInstanceMesh";
+import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
+import { Scene } from "@babylonjs/core/scene";
+import type { SkillCastScheduleInspection } from "../../src/animation/skillCastAnimationWiring";
+import type { SkillCastClockStop } from "../../src/animation/skillCastClockStop";
+import type { SkillDispatchEffectActorInspection } from "../../src/effects/skillDispatchEffectActor";
+import { createCastClockHolds, type CastClockHoldSources } from "../../src/runtime/castClockHold";
+
+const initActorObject = "lineageeffect.s_u002_a";
+const halfSecondStop: SkillCastClockStop = { cast: 1, kind: "cast-seconds", castSeconds: .5 };
+const scheduledAtHalfSecond = { status: "scheduled", castSeconds: .5, transitions: [] } as unknown as SkillCastScheduleInspection;
+
+function initActor(status: SkillDispatchEffectActorInspection["status"], end: SkillDispatchEffectActorInspection["end"] = null): SkillDispatchEffectActorInspection {
+  return { actorObject: initActorObject, stage: "init", status, end, failure: null,
+    lifeSpan: { initialSeconds: 1.08, remainingSeconds: .58, destroyThresholdSeconds: 1e-4, ticks: 30 } } as unknown as SkillDispatchEffectActorInspection;
+}
+
+describe("cast clock hold", () => {
+  let engine: NullEngine, scene: Scene, particles: Mesh, stopReached: boolean, schedule: SkillCastScheduleInspection | null;
+  let actors: SkillDispatchEffectActorInspection[], copies: number, sources: CastClockHoldSources;
+  const renderFrame = () => { engine.beginFrame(); scene.render(); engine.endFrame(); };
+  beforeEach(() => {
+    engine = new NullEngine(); scene = new Scene(engine);
+    scene.activeCamera = new FreeCamera("hold camera", new Vector3(0, 0, -10), scene);
+    const root = new TransformNode(`${initActorObject} playback root`, scene);
+    root.metadata = { skillEffectActorObject: initActorObject };
+    particles = MeshBuilder.CreatePlane(`${initActorObject} particles`, { size: 1 }, scene);
+    particles.parent = root;
+    particles.thinInstanceSetBuffer("matrix", Float32Array.from([...Matrix.Identity().asArray(), ...Matrix.Translation(2, 0, 0).asArray()]), 16);
+    stopReached = false; schedule = scheduledAtHalfSecond; actors = []; copies = 0;
+    sources = {
+      animation: { holdClock: vi.fn(), releaseClock: vi.fn(), clockStopReached: () => stopReached,
+        inspection: () => ({ casts: 1, played: 1, skill: "3:1", token: "S", selection: null, schedule }) },
+      effects: () => ({ casts: 1, liveActors: actors.length,
+        lastCast: { cast: 1, skill: "3:1", status: "placed", actors, unplaced: [], effectActorReferences: [], gaps: [] } }),
+    };
+  });
+  afterEach(() => { vi.restoreAllMocks(); scene.dispose(); engine.dispose(); });
+
+  it("arms the stop and copies at the end of the first frame where the stop is reached and the named actor's particle meshes are ready", async () => {
+    const holds = createCastClockHolds(scene, sources, () => { copies += 1; return `frame copy ${copies}`; });
+    const ready = vi.spyOn(particles, "isReady").mockReturnValue(false);
+    const held = holds.hold({ stop: halfSecondStop, drawnActorObject: initActorObject });
+    expect(sources.animation.holdClock).toHaveBeenCalledWith(halfSecondStop);
+    renderFrame();
+    stopReached = true; actors = [initActor("loading")];
+    renderFrame();
+    actors = [initActor("playing")];
+    renderFrame();
+    expect(copies).toBe(0);
+    ready.mockReturnValue(true);
+    renderFrame();
+    renderFrame();
+    const frame = await held;
+    expect(copies).toBe(1);
+    expect(frame).toMatchObject({ castSeconds: .5, framesHeldBeforeDrawn: 2, frameCopy: "frame copy 1",
+      effectActors: [{ actorObject: initActorObject, status: "playing", lifeSpanRemainingSeconds: .58, liveParticles: 2 }] });
+    const [extentX, extentY, extentZ] = frame.effectActors[0]!.particleMeshes[0]!.worldExtent;
+    expect([extentX, extentY, extentZ].map(extent => Number(extent.toFixed(6)))).toEqual([3, 1, 0]);
+    expect(sources.animation.releaseClock).not.toHaveBeenCalled();
+  });
+
+  it("copies the frame that reaches a stop with no named actor without waiting for effects", async () => {
+    const holds = createCastClockHolds(scene, sources, () => "frame copy");
+    const held = holds.hold({ stop: halfSecondStop, drawnActorObject: null });
+    stopReached = true;
+    renderFrame();
+    await expect(held).resolves.toMatchObject({ framesHeldBeforeDrawn: 0, effectActors: [], frameCopy: "frame copy" });
+  });
+
+  it("rejects when the named actor ends while the clock is held, and copies a playing actor with no live particle as drawing nothing", async () => {
+    const holds = createCastClockHolds(scene, sources, () => "frame copy");
+    stopReached = true; actors = [initActor("destroyed", "life-span")];
+    const ended = holds.hold({ stop: halfSecondStop, drawnActorObject: initActorObject });
+    renderFrame();
+    await expect(ended).rejects.toThrow(`${initActorObject} ended (life-span) while the cast clock was held`);
+    actors = [initActor("playing")]; particles.isVisible = false;
+    const empty = holds.hold({ stop: halfSecondStop, drawnActorObject: initActorObject });
+    renderFrame();
+    await expect(empty).resolves.toMatchObject({ framesHeldBeforeDrawn: 0,
+      effectActors: [{ actorObject: initActorObject, status: "playing", liveParticles: 0, particleMeshes: [] }] });
+  });
+
+  it("rejects on a schedule gap, when a new hold supersedes it and when released, and releases the clock", async () => {
+    const holds = createCastClockHolds(scene, sources, () => { copies += 1; return "frame copy"; });
+    schedule = { status: "gap", reason: "skill-anim-clip-unlisted:SpAtk01_1HS_MFighter" };
+    const gap = holds.hold({ stop: halfSecondStop, drawnActorObject: null });
+    renderFrame();
+    await expect(gap).rejects.toThrow("The cast has no schedule: skill-anim-clip-unlisted:SpAtk01_1HS_MFighter");
+    const superseded = holds.hold({ stop: halfSecondStop, drawnActorObject: null });
+    const released = holds.hold({ stop: { cast: 1, kind: "shot" }, drawnActorObject: null });
+    holds.release();
+    await expect(superseded).rejects.toThrow("A new cast clock hold superseded this hold.");
+    await expect(released).rejects.toThrow("The cast clock hold was released.");
+    expect(sources.animation.releaseClock).toHaveBeenCalledOnce();
+    schedule = scheduledAtHalfSecond; stopReached = true;
+    renderFrame();
+    expect(copies).toBe(0);
+  });
+});

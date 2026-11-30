@@ -339,3 +339,68 @@ describe("skill cast animation wiring", () => {
     expect(play).not.toHaveBeenCalled();
   });
 });
+
+describe("skill cast animation clock hold", () => {
+  const frameSecondsCap = .1;
+  const castSecondsOf = (wiring: ReturnType<typeof wireWith>["wiring"]) => (wiring.inspection().schedule as { castSeconds: number }).castSeconds;
+  const runFrames = (wiring: ReturnType<typeof wireWith>["wiring"], frames: number) => {
+    for (let frame = 0; frame < frames; frame += 1) wiring.update(wiring.clockStep(frameSecondsCap));
+  };
+
+  it("passes every frame step through while no stop is armed, so normal play keeps its clock", async () => {
+    const { wiring, emit, showClip } = wireWith({ "body-part:7": 7826 });
+    expect(wiring.clockStep(frameSecondsCap)).toBe(frameSecondsCap);
+    emit(powerStrikeCast);
+    await settle();
+    showClip(.05);
+    runFrames(wiring, 3);
+    expect(castSecondsOf(wiring)).toBeCloseTo(.3, 12);
+    expect(wiring.clockStopReached()).toBe(false);
+  });
+
+  it("holds the next cast at castSeconds 0 when armed before the cast arrives", async () => {
+    const { wiring, emit } = wireWith({ "body-part:7": 7826 });
+    wiring.holdClock({ cast: 1, kind: "cast-seconds", castSeconds: 0 });
+    expect(wiring.clockStep(frameSecondsCap)).toBe(frameSecondsCap);
+    emit(powerStrikeCast);
+    await settle();
+    runFrames(wiring, 4);
+    expect(castSecondsOf(wiring)).toBe(0);
+    expect(wiring.clockStopReached()).toBe(true);
+  });
+
+  it("lands the cast clock on the stop, freezes it there, and resumes the frame step on release", async () => {
+    const { wiring, emit, showClip } = wireWith({ "body-part:7": 7826 });
+    emit(powerStrikeCast);
+    await settle();
+    showClip(.05);
+    wiring.holdClock({ cast: 1, kind: "cast-seconds", castSeconds: .5 });
+    runFrames(wiring, 9);
+    expect(castSecondsOf(wiring)).toBe(.5);
+    expect(wiring.clockStopReached()).toBe(true);
+    expect(wiring.clockStep(frameSecondsCap)).toBe(0);
+    wiring.releaseClock();
+    expect(wiring.clockStopReached()).toBe(false);
+    runFrames(wiring, 1);
+    expect(castSecondsOf(wiring)).toBeCloseTo(.6, 12);
+    expect(() => wiring.holdClock({ cast: 1, kind: "cast-seconds", castSeconds: .5 })).toThrow("Cast 1 is at 0.6 s, past the 0.5 s stop.");
+  });
+
+  it("holds at the shot transition and stops holding once released", async () => {
+    const { wiring, emit, showClip, stages } = wireWith({ "body-part:7": 7826 });
+    emit(powerStrikeCast);
+    await settle();
+    wiring.holdClock({ cast: 1, kind: "shot" });
+    showClip(servedAttackShot167Record.timeSeconds - .01);
+    runFrames(wiring, 2);
+    expect(stages().map(transition => transition.kind)).toEqual(["init"]);
+    showClip(servedAttackShot167Record.timeSeconds);
+    const shot = stages().find(transition => transition.kind === "shot")!;
+    expect(shot.atSeconds).toBeCloseTo(.2, 12);
+    expect(wiring.clockStep(frameSecondsCap)).toBe(0);
+    runFrames(wiring, 3);
+    expect(castSecondsOf(wiring)).toBe(shot.atSeconds);
+    wiring.release();
+    expect(wiring.clockStep(frameSecondsCap)).toBe(frameSecondsCap);
+  });
+});

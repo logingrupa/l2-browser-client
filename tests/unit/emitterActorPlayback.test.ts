@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
+import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { Scene } from "@babylonjs/core/scene";
 import type { LoadedEffectComponent } from "../../src/effects/loadEffectComponent";
@@ -7,6 +8,7 @@ import type { EffectBundle, EffectComponent } from "../../src/effects/nativeEffe
 import type { EffectScheduler } from "../../src/effects/particles/effectScheduler";
 import { loadEmitterActorPlayback } from "../../src/effects/particles/render/emitterActorPlayback";
 import { EmitterNativeError } from "../../src/effects/particles/sim/emitterNatives";
+import { spawnSkillDispatchEffectActor } from "../../src/effects/skillDispatchEffectActor";
 import { readSyntheticParticleFixture } from "./support/particleFixtures";
 import type { ParticleMaterialBinding } from "../../src/effects/particles/render/particleMaterialBinding";
 import type { FogState } from "../../src/materials/ue2/model/fog";
@@ -112,6 +114,18 @@ describe("emitter actor playback native hook", () => {
   it("refuses a native before the playback starts an effect", async () => {
     const { playback } = await loadedPlayback();
     expect(() => playback.applyNative({ name: "Kill" })).toThrow("has no started effect");
+  });
+});
+
+describe("emitter actor playback late attach", () => {
+  it("simulates all the time a skill effect actor waited for its playback, not only the eight catch-up steps of one frame", async () => {
+    const { playback, scheduler } = await loadedPlayback();
+    const actor = spawnSkillDispatchEffectActor({ actorObject: spriteFixture.actor.object, stage: "init", spawnLocation: { x: 0, y: 0, z: 0 }, spawnRotation: null,
+      attachment: null, placedPose: { position: Vector3.Zero(), rotation: Quaternion.Identity() }, lifeSpan: null, adjustLife: null, elapsedSeconds: .25, gaps: [] });
+    for (let frame = 0; frame < 4; frame += 1) actor.update(.1);
+    actor.attachPlayback(playback);
+    expect(Math.abs(playback.inspect().simulatedSeconds - .65)).toBeLessThanOrEqual(scheduler.stepSeconds);
+    actor.destroy("presentation-released");
   });
 });
 

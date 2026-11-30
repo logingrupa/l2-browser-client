@@ -179,7 +179,7 @@ export function spawnSkillDispatchEffectActor(spawn: SkillDispatchEffectActorSpa
       placeActorRoot(loaded.root, pose);
       loaded.start();
       if (spawn.adjustLife !== null) adjustLife = adjustedLife(spawn.adjustLife, loaded);
-      if (elapsedSeconds > 0) loaded.advance(elapsedSeconds);
+      if (elapsedSeconds > 0) loaded.catchUp(elapsedSeconds);
       sampleLiveParticles();
     },
     failPlayback(reason) {

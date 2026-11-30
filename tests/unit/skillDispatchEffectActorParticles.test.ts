@@ -13,7 +13,7 @@ function playbackWithOneMesh(scene: Scene, liveParticlesPerAdvance: readonly num
   const mesh = new Mesh("particle mesh", scene), root = new TransformNode("playback root", scene);
   let advances = 0;
   const playback = { root, components: [{ meshes: [mesh] } as unknown as LoadedEffectComponent], playing: true,
-    start: () => undefined, stop: () => undefined, advance: () => { advances += 1; }, setPins: () => undefined,
+    start: () => undefined, stop: () => undefined, advance: () => { advances += 1; }, catchUp: () => undefined, setPins: () => undefined,
     applyNative: () => ({ changedEmitters: [] }), liveParticles: () => liveParticlesPerAdvance[advances] ?? 0, bounds: () => null,
     inspect: () => { throw new Error("the particle counters read no inspection"); }, dispose: () => { mesh.dispose(); root.dispose(); } };
   return { mesh, playback: playback as unknown as EmitterActorPlayback };

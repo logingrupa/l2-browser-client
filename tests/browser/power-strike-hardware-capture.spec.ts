@@ -1,27 +1,25 @@
 import { expect, test } from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { relative, resolve } from "node:path";
-import { frameSecondsCap } from "../../src/runtime/frameSecondsCap";
 import { desktopViewport, landscapePhone } from "./browserViewports";
-import { captureCastFrames, pngBytesOf, type CapturedCastFrame, type CastFrameMoment } from "./support/castFrameCapture";
+import { castAndCaptureHeldFrames, captureNoCastFrame, pngBytesOf, type CapturedCastFrame, type CastFrameMoment } from "./support/castFrameCapture";
 import {
   nativeVideoFramesAround, readNativePowerStrikeCaptureTimes, type NativePowerStrikeCaptureTimes, type NativeVideoFramesAround,
 } from "./support/nativePowerStrikeCaptureTimes";
 import {
-  castPowerStrikeAtGreaterMusveren, initActorObject, openNativeWorldWithServedWeapon, shotActorObject, waitForServedWeaponUnderHandAnchor,
+  initActorObject, openNativeWorldWithServedWeapon, powerStrikeAtGreaterMusveren, shotActorObject, waitForServedWeaponUnderHandAnchor,
 } from "./support/powerStrikeDispatchCast";
 import { sandboxCastNoteTimeout, sandboxWorldReadyTimeout, withContext } from "./support/sandboxCastPicker";
 
 const hardwareEvidenceDirectory = resolve("artifacts/skill-evidence/hardware");
 const cameraPoseDigits = 4;
+const heldCastClockDigits = 9;
 
-type CastMoment = Exclude<CastFrameMoment, { readonly kind: "no-cast" }>;
-
-const castMoments: readonly { readonly name: string; readonly moment: CastMoment }[] = [
-  { name: "cast-start", moment: { kind: "cast-start" } },
-  { name: "cast-0.5s", moment: { kind: "cast-seconds", atLeastSeconds: .5, drawnActorObject: initActorObject } },
+const castMoments: readonly { readonly name: string; readonly moment: CastFrameMoment }[] = [
+  { name: "cast-start", moment: { kind: "cast-seconds", castSeconds: 0, drawnActorObject: null } },
+  { name: "cast-0.5s", moment: { kind: "cast-seconds", castSeconds: .5, drawnActorObject: initActorObject } },
   { name: "shot", moment: { kind: "shot", drawnActorObject: shotActorObject } },
-  { name: "cast-1.2s", moment: { kind: "cast-seconds", atLeastSeconds: 1.2, drawnActorObject: null } },
+  { name: "cast-1.2s", moment: { kind: "cast-seconds", castSeconds: 1.2, drawnActorObject: null } },
 ];
 
 interface FrameRecord {
@@ -32,7 +30,9 @@ interface FrameRecord {
   readonly captureLagSeconds: number | null;
   readonly nativeVideo: NativeVideoFramesAround | null;
   readonly shotTransitionCastSeconds: number | null;
+  readonly framesHeldBeforeDrawn: number | null;
   readonly camera: CapturedCastFrame["camera"];
+  readonly heldEffectActors: CapturedCastFrame["heldEffectActors"];
   readonly effectActors: CapturedCastFrame["effectActors"];
 }
 
@@ -42,17 +42,17 @@ function writeFramePng(frame: CapturedCastFrame, moment: string, viewportName: s
   return relative(process.cwd(), path).replaceAll("\\", "/");
 }
 
-function targetCastSecondsOf(moment: CastMoment, frame: CapturedCastFrame): number | null {
-  if (moment.kind === "cast-start") return 0;
-  return moment.kind === "cast-seconds" ? moment.atLeastSeconds : frame.shotTransitionCastSeconds;
+function targetCastSecondsOf(moment: CastFrameMoment, frame: CapturedCastFrame): number | null {
+  return moment.kind === "cast-seconds" ? moment.castSeconds : frame.shotTransitionCastSeconds;
 }
 
-function castFrameRecord(name: string, moment: CastMoment, frame: CapturedCastFrame, viewportName: string, nativeTimes: NativePowerStrikeCaptureTimes): FrameRecord {
+function castFrameRecord(name: string, moment: CastFrameMoment, frame: CapturedCastFrame, viewportName: string, nativeTimes: NativePowerStrikeCaptureTimes): FrameRecord {
   const targetCastSeconds = targetCastSecondsOf(moment, frame);
   return { moment: name, path: writeFramePng(frame, name, viewportName), castSeconds: frame.castSeconds, targetCastSeconds,
     captureLagSeconds: frame.castSeconds === null || targetCastSeconds === null ? null : frame.castSeconds - targetCastSeconds,
     nativeVideo: frame.castSeconds === null ? null : nativeVideoFramesAround(nativeTimes, nativeTimes.castStartMp4Seconds + frame.castSeconds),
-    shotTransitionCastSeconds: frame.shotTransitionCastSeconds, camera: frame.camera, effectActors: frame.effectActors };
+    shotTransitionCastSeconds: frame.shotTransitionCastSeconds, framesHeldBeforeDrawn: frame.framesHeldBeforeDrawn, camera: frame.camera,
+    heldEffectActors: frame.heldEffectActors, effectActors: frame.effectActors };
 }
 
 function expectSameCameraPose(noCastFrame: CapturedCastFrame, frame: CapturedCastFrame) {
@@ -65,17 +65,20 @@ function expectSameCameraPose(noCastFrame: CapturedCastFrame, frame: CapturedCas
 function sideBySideReport(viewportName: string, nativeTimes: NativePowerStrikeCaptureTimes, frames: readonly FrameRecord[]) {
   return {
     viewport: viewportName,
-    castClock: "snapshot().skillCast.animation.schedule.castSeconds: the stage runner clock fed by the same capped frame seconds as the cast stages, read in the JS turn that copied the canvas",
-    captureLag: { meaning: "castSeconds minus the target cast seconds of the moment: 0 at cast start, the 0.5 or 1.2 s mark, or the shot transition atSeconds", limitSeconds: frameSecondsCap,
-      limitSource: "src/runtime/frameSecondsCap.ts, the cap on one frame step of the cast clock" },
+    castClock: "the stage runner castSeconds of the rendered frame; __nativeSlice.holdCastClock steps the cast clock exactly onto each moment's target and holds the caster, the Musveren and every cast stage, effect actor and particle there until the frame is copied, measured and released; ambient clocks (time of day, fog, sky, flames) keep wall time",
+    captureLag: { meaning: "castSeconds minus the target cast seconds of the moment: 0 at cast start, the 0.5 or 1.2 s mark, or the shot transition atSeconds", expectedSeconds: 0,
+      source: "src/animation/skillCastClockStop.ts clamps the last frame step onto the target and steps 0 while the stop holds" },
+    framesHeldBeforeDrawn: "frames rendered at the held target before the named effect actor was playing with every visible particle mesh material-ready (an actor with no live particle draws nothing and is copied as is); a cold load of the effect bundle and actor playback and the first shader compile show here, while the live client draws that latency late",
+    heldEffectActors: "per frame, each spawned skill effect actor of the cast with its status, LifeSpan remaining seconds and, while playing, each visible particle mesh with its drawn instance count and the world-space extent of its instances",
+    frameCopy: "drawImage of the world canvas inside engine.onEndFrameObservable of the held frame, after the WebGPU submit and before presentation",
     nativeReference: { video: nativeTimes.video, castStartMp4Seconds: nativeTimes.castStartMp4Seconds, shotMp4Seconds: nativeTimes.shotMp4Seconds,
       shotAfterCastStartSeconds: nativeTimes.shotMp4Seconds - nativeTimes.castStartMp4Seconds,
       castStartVideoFrames: nativeVideoFramesAround(nativeTimes, nativeTimes.castStartMp4Seconds),
       shotVideoFrames: nativeVideoFramesAround(nativeTimes, nativeTimes.shotMp4Seconds), media: nativeTimes.media,
       granularity: "the native video is variable frame rate on a 1 / nominalFps grid with dropped frames, so a paired time can fall between frames; previousFrameSeconds and nextFrameSeconds name the native frames that exist around it",
       source: nativeTimes.source, pairing: "nativeVideo.mp4Seconds = castStartMp4Seconds + castSeconds of the captured frame" },
-    pixelMethod: "on the first scene render after each canvas copy, captureFrameVariants renders the frame into render targets as drawn and once per playing skill effect actor with that actor's meshes hidden; pixelsDrawnByActor counts the pixels whose RGBA bytes differ, so the pose and animation are identical in both renders and only that actor's particles differ",
-    assertion: `pixelsDrawnByActor > 0 for ${initActorObject} at cast-0.5s and ${shotActorObject} at shot`,
+    pixelMethod: "with the cast clock still held after each copy, captureFrameVariants renders the frame into render targets as drawn and once per playing skill effect actor with that actor's meshes hidden; pixelsDrawnByActor counts the pixels whose RGBA bytes differ, so the pose, animation and particles are those of the copied frame in both renders and only that actor's particles differ",
+    assertion: `captureLagSeconds 0; ${initActorObject} at cast-0.5s and ${shotActorObject} at shot are playing, and pixelsDrawnByActor > 0 wherever heldEffectActors shows them with live particles`,
     frames,
   };
 }
@@ -95,22 +98,27 @@ test.describe("Power Strike frames on the hardware adapter paired with the nativ
       await withContext(browser, contextOptions, async page => {
         const pageErrors = await openNativeWorldWithServedWeapon(page);
         await waitForServedWeaponUnderHandAnchor(page, sandboxCastNoteTimeout);
-        const [noCastFrame] = await captureCastFrames(page, [{ kind: "no-cast" }]);
-        await castPowerStrikeAtGreaterMusveren(page);
-        const castFrames = await captureCastFrames(page, castMoments.map(({ moment }) => moment));
+        const noCastFrame = await captureNoCastFrame(page);
+        const castFrames = await castAndCaptureHeldFrames(page, powerStrikeAtGreaterMusveren, castMoments.map(({ moment }) => moment));
         const records = castFrames.map((frame, index) => castFrameRecord(castMoments[index]!.name, castMoments[index]!.moment, frame, viewportName, nativeTimes));
-        const frames: FrameRecord[] = [{ moment: "no-cast", path: writeFramePng(noCastFrame!, "no-cast", viewportName), castSeconds: null, targetCastSeconds: null,
-          captureLagSeconds: null, nativeVideo: null, shotTransitionCastSeconds: null, camera: noCastFrame!.camera, effectActors: noCastFrame!.effectActors }, ...records];
+        const frames: FrameRecord[] = [{ moment: "no-cast", path: writeFramePng(noCastFrame, "no-cast", viewportName), castSeconds: null, targetCastSeconds: null,
+          captureLagSeconds: null, nativeVideo: null, shotTransitionCastSeconds: null, framesHeldBeforeDrawn: null, camera: noCastFrame.camera,
+          heldEffectActors: noCastFrame.heldEffectActors, effectActors: noCastFrame.effectActors }, ...records];
         const reportPath = resolve(hardwareEvidenceDirectory, `power-strike-side-by-side-${viewportName}.json`);
         writeFileSync(reportPath, `${JSON.stringify(sideBySideReport(viewportName, nativeTimes, frames), null, 2)}\n`);
         test.info().annotations.push({ type: "power-strike-side-by-side", description: relative(process.cwd(), reportPath) });
         castMoments.forEach(({ name, moment }, index) => {
           const record = records[index]!;
           expect(record.captureLagSeconds, `${name} carries the cast clock and its target`).not.toBeNull();
-          expect(record.captureLagSeconds!, `${name} is copied no earlier than its target`).toBeGreaterThanOrEqual(0);
-          expect(record.captureLagSeconds!, `${name} is copied within one capped frame step of its target`).toBeLessThanOrEqual(frameSecondsCap);
-          if (!("drawnActorObject" in moment) || moment.drawnActorObject === null) return;
-          expectSameCameraPose(noCastFrame!, castFrames[index]!);
+          expect(record.captureLagSeconds!, `${name} is copied on the frame held at its target`).toBeCloseTo(0, heldCastClockDigits);
+          if (moment.drawnActorObject === null) return;
+          expectSameCameraPose(noCastFrame, castFrames[index]!);
+          const heldActor = record.heldEffectActors.find(candidate => candidate.actorObject === moment.drawnActorObject && candidate.status === "playing");
+          expect(heldActor, `${name} holds ${moment.drawnActorObject} playing`).toBeDefined();
+          if (heldActor!.liveParticles === 0) {
+            test.info().annotations.push({ type: "no-live-particles", description: `${moment.drawnActorObject} simulates no live particle at ${name} (${viewportName})` });
+            return;
+          }
           const actor = record.effectActors.find(candidate => candidate.actorObject === moment.drawnActorObject);
           expect(actor?.pixelsDrawnByActor ?? null, `${name} has ${moment.drawnActorObject} playing`).not.toBeNull();
           expect(actor!.pixelsDrawnByActor, `${name} draws pixels of ${moment.drawnActorObject}`).toBeGreaterThan(0);

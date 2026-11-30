@@ -358,7 +358,7 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
       audio.setPaused(adapter.isPaused);
       if (!adapter.isPaused) movement.advance(uncappedFrameSeconds);
       doors?.update(cappedFrameSeconds);
-      const animationClockSeconds = adapter.isPaused ? 0 : cappedFrameSeconds;
+      const animationClockSeconds = skillCasts.animation.clockStep(adapter.isPaused ? 0 : cappedFrameSeconds);
       registry.update(animationClockSeconds);
       skillCasts.update(animationClockSeconds);
       spawnedActorSounds.update();
