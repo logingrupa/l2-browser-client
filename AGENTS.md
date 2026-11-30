@@ -41,6 +41,7 @@ Use the smallest command that fits the work.
 - At most 3 lanes on DATABASE-PC, plus the integration thread in the main checkout. One part per branch, named `<part>/<slug>`.
 - Lanes never run scripts that write the main native store: `assets:*`, `assets:stage`, `stage_*`, `derive-*`, `migrate-*`, `scripts/native_store/merge_lane_store.py`, `scripts/native_store/publish_changed_units.py --restage`, or preview scripts. Only the integration thread runs them, in the main checkout.
 - Lanes start from committed code only. Merge one branch at a time; a contract change merges first.
+- Remove a git worktree only with `python -B scripts/remove_worktree_safely.py <worktree>`. It unlinks every junction and symbolic link inside the worktree on its own, refuses while any remain, and only then runs `git worktree remove`. A recursive delete can follow a `public\l2` junction into the native store (it emptied the served store on 2026-11-30).
 - Only one full `pnpm test:unit` runs on a machine at a time; concurrent lanes run targeted test files instead. The Vitest worker budget (`maxWorkers: "50%"` in `vitest.config.ts`) is sized for one suite per machine.
 
 ### Build
