@@ -375,7 +375,7 @@ export function assembleValidatedNativeFlamePlan<
   readonly glow: TTexture;
 } {
   if (!validatedGraphCores.has(built)) {
-    throw new NativeFlameContractError("Native flame plan core was not produced by buildValidatedNativeFlameGraph.");
+    throw new Error("Native flame plan core was not produced by buildValidatedNativeFlameGraph.");
   }
   const plan = {
     modelId: nativeFlameModelId,

@@ -3,7 +3,8 @@ import { createHash } from "node:crypto";
 import { localPlayerAndServedTargetEntityCount, nativeSandboxStaged, sandboxStartRoute } from "./nativeSandboxRoute";
 import { sandboxStartTileId } from "../../src/scene/world/selectedNativeTile";
 import { readServedBytes, readServedStartTile } from "./support/servedSandboxRecords";
-import { framedTileFlamePlacementId, servedFlameCountsForResidency, servedTileFlameCounts, servedTileFlameMesh } from "./support/servedTileFlameScope";
+import { nativeFlameSourceMesh } from "../../src/scene/world/nativeFlameGraphContract";
+import { framedTileFlamePlacementId, servedFlameCountsForResidency, servedTileFlameCounts } from "./support/servedTileFlameScope";
 import { waitForFullStartTileResidency } from "./support/startTileFullResidency";
 
 interface WebGPUProbe {
@@ -155,7 +156,7 @@ test("renders native flame shaders on WebGPU in the source world", async ({ page
   const startTile = readServedStartTile();
   const expectedFlames = servedTileFlameCounts(startTile);
   expect(expectedFlames.placementCount).toBeGreaterThan(0);
-  expect(startTile.placements.find(placement => placement.id === framedTileFlamePlacementId)?.sourceMesh).toBe(servedTileFlameMesh);
+  expect(startTile.placements.find(placement => placement.id === framedTileFlamePlacementId)?.sourceMesh).toBe(nativeFlameSourceMesh);
   const errors = await openWebGPUSourceWorld(page);
   await waitForFullStartTileResidency(page, startTile);
   let settled: { readonly initial: ReturnType<NonNullable<Window["__nativeSlice"]>["snapshot"]>; readonly residencyFlames: ReturnType<typeof servedFlameCountsForResidency> } | null = null;

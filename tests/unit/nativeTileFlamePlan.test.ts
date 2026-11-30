@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as nativeMaterialGraph from "../../src/scene/world/nativeMaterialGraph";
 import {
-  nativeFlameModelId, nativeFlameSlotRoots, nativeFlameSourceMesh, nativeFlameTexturePrefix,
+  NativeFlameContractError, nativeFlameModelId, nativeFlameSlotRoots, nativeFlameSourceMesh, nativeFlameTexturePrefix,
 } from "../../src/scene/world/nativeFlameGraphContract";
 import {
   nativeFlameBillboardTagMissingReason, prepareNativeTileFlamePlan, tileFlameDeclarations,
@@ -58,16 +58,33 @@ describe("native tile flame plan trust boundaries", () => {
     expect(result.plan.resources.size).toBe(17);
   });
 
-  it("delegates to prepareNativeFlameGraph when the archive preserves native-materials/graph.json", async () => {
-    const preservedPlan = { modelId: nativeFlameModelId, sourceMesh: nativeFlameSourceMesh, billboard: true } as unknown as nativeMaterialGraph.PreservedNativeFlamePlan;
-    const graphSpy = vi.spyOn(nativeMaterialGraph, "prepareNativeFlameGraph").mockResolvedValueOnce(preservedPlan);
+  it("delegates preserved graph.json archives, converts contract and billboard refusals to gaps, and rethrows integrity errors", async () => {
     const store = await servedFlameTileStore({
       extraArchiveFiles: [{ name: "native-materials/graph.json", bytes: new TextEncoder().encode("{}"), mime: "application/json" }],
     });
     stubResponses(store.responses);
-    const result = await prepareNativeTileFlamePlan(store.tileManifest, store.flameModelArchive, new AbortController().signal);
+
+    const preservedPlan = { modelId: nativeFlameModelId, sourceMesh: nativeFlameSourceMesh, billboard: true } as unknown as nativeMaterialGraph.PreservedNativeFlamePlan;
+    const graphSpy = vi.spyOn(nativeMaterialGraph, "prepareNativeFlameGraph").mockResolvedValueOnce(preservedPlan);
+    const readyResult = await prepareNativeTileFlamePlan(store.tileManifest, store.flameModelArchive, new AbortController().signal);
     expect(graphSpy).toHaveBeenCalledOnce();
-    expect(result).toEqual({ kind: "plan", plan: preservedPlan, slotProgramIds: null });
+    expect(readyResult).toEqual({ kind: "plan", plan: preservedPlan, slotProgramIds: null });
+
+    graphSpy.mockResolvedValueOnce({ ...preservedPlan, billboard: false });
+    const falseBillboardResult = await prepareNativeTileFlamePlan(store.tileManifest, store.flameModelArchive, new AbortController().signal);
+    expect(falseBillboardResult).toEqual({ kind: "gap", reason: expect.stringContaining("bUseBillBoard is false") });
+
+    graphSpy.mockRejectedValueOnce(new NativeFlameContractError("Native flame graph: unsupported shader blending operation."));
+    const contractGapResult = await prepareNativeTileFlamePlan(store.tileManifest, store.flameModelArchive, new AbortController().signal);
+    expect(contractGapResult).toEqual({ kind: "gap", reason: expect.stringContaining("unsupported shader blending operation") });
+
+    graphSpy.mockRejectedValueOnce(new Error("Native flame graph: native mip bytes differ from the original export."));
+    await expect(prepareNativeTileFlamePlan(store.tileManifest, store.flameModelArchive, new AbortController().signal))
+      .rejects.toThrow("native mip bytes differ from the original export");
+
+    graphSpy.mockRestore();
+    await expect(prepareNativeTileFlamePlan(store.tileManifest, store.flameModelArchive, new AbortController().signal))
+      .rejects.toThrow("model source identity differs");
   });
 
   it("returns a named gap when a tile declares Default_Flame01 with two different archives", () => {

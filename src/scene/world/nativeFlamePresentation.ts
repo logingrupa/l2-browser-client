@@ -275,7 +275,6 @@ export async function createNativeFlamePresentation(scene: Scene, section: Nativ
         return result;
       }
       const { plan, slotProgramIds } = planResult;
-      requireValue(plan.modelId === nativeFlameModelId && plan.sourceMesh === nativeFlameSourceMesh && plan.billboard, "prepared source identity or billboard contract differs.");
       graphSha256 = plan.graph?.sha256 ?? null; slotGraphSha256s = plan.slotGraphSha256s;
       validateTime = time => { selectNativeFlameFrame(time.textureSeconds, plan.animation); evaluateNativeFlameFade(time.fadeSeconds, plan.fade); };
       materials = await createNativeFlameMaterials(scene, plan, [], lifetime.signal);
@@ -322,7 +321,7 @@ export async function createNativeFlamePresentation(scene: Scene, section: Nativ
     const geometry = asset.manifest.files.find(file => file.path === "model.glb");
     requireValue(asset.manifest.id === nativeFlameModelId && asset.manifest.source.object === nativeFlameSourceMesh && geometry?.sha256 === model.model.sha256 && geometry.bytes === model.model.bytes, "archive model differs from the loaded section.");
     const plan = await wait(() => prepareNativeFlameGraph(asset));
-    requireValue(plan.modelId === nativeFlameModelId && plan.sourceMesh === nativeFlameSourceMesh && plan.billboard, "prepared source identity or billboard contract differs.");
+    requireValue(plan.billboard, "prepared billboard contract differs.");
     graphSha256 = plan.graph.sha256; slotGraphSha256s = plan.slotGraphSha256s;
     validateTime = time => { selectNativeFlameFrame(time.textureSeconds, plan.animation); evaluateNativeFlameFade(time.fadeSeconds, plan.fade); };
     const expected = diagnosticSurface(scene), candidates = scene.getNodes().filter(node => {

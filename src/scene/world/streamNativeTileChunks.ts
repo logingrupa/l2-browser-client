@@ -18,6 +18,7 @@ import {
 import { inspectNativeTileSection } from "./nativeTileSectionInspection";
 import type { SeamlessHorizontalPosition } from "./seamlessLevelAnchor";
 import { createSeamlessLevelSet, type SeamlessLevelSet, type SeamlessLevelSetInspection } from "./seamlessLevelSet";
+import { tileFailureMessage } from "./attachNativeTileSystems";
 import { createStreamedTileSystems, type StreamedTileSystems, type StreamedTileSystemsInspection } from "./streamedTileSystems";
 import { residencyDrawLimitRules, worldResidencySettingsForChunkEdge } from "./worldResidencyRing";
 
@@ -34,7 +35,6 @@ export interface StreamedResidencyInspection extends NativeTileChunkResidencyIns
 }
 
 const disposedDuringLoading = () => new Error("Native tile was disposed during loading.");
-const failureText = (error: unknown) => error instanceof Error ? error.message : String(error);
 const tileAbsentFromCatalogReason = "native-tile-absent-from-catalog";
 
 function residentMeshes(resident: readonly ResidentChunk<LoadedTileResidencyChunk>[]) {
@@ -110,7 +110,7 @@ export async function streamNativeTileChunks(scene: Scene, signal: AbortSignal, 
         else levelSet.tileReady(requestedTileId, terrainLocationOf(tile));
       } catch (error) {
         if (disposed) return;
-        tileGaps.set(requestedTileId, failureText(error));
+        tileGaps.set(requestedTileId, tileFailureMessage(error));
         failedTileIds.add(requestedTileId);
         levelSet.tileFailed(requestedTileId);
       } finally {

@@ -3,7 +3,7 @@ import type { AssetContainer } from "@babylonjs/core/assetContainer";
 import type { Scene } from "@babylonjs/core/scene";
 import { nativeMeshBounds, type NativeSection } from "./nativeWorldGeometry";
 import { type NativeSectionManifest } from "./nativeSectionManifest";
-import { attachNativeTileSystems, type AttachedNativeTileSystems, type NativeTileChunkSystemContents } from "./attachNativeTileSystems";
+import { attachNativeTileSystems, createTileChunkFailureLog, type AttachedNativeTileSystems, type NativeTileChunkSystemContents } from "./attachNativeTileSystems";
 import type { NativeBspNodeRange, NativeBspSection } from "./nativeBspResources";
 import { collisionCellContextFor } from "./movement/collisionCellContext";
 import type { CollisionPrimitive } from "./movement/core/collisionTrace";
@@ -147,7 +147,7 @@ export async function loadNativeTileChunks(scene: Scene, signal: AbortSignal, ti
     systems = attached;
     for (const container of containers) container.addAllToScene();
     const flameDeclarations = tileFlameDeclarations(chunks);
-    const chunkFailures = new Map<string, string>();
+    const chunkFailures = createTileChunkFailureLog();
     const staticFlameChunks: readonly NativeTileFlameChunk[] = initialChunks.map(contents => ({
       cellId: nativeTileCollisionCellId(tileId, contents.chunkId), tileId,
       instances: contents.instances.filter(instance => isNativeFlamePlacement(instance.source)),
@@ -164,9 +164,7 @@ export async function loadNativeTileChunks(scene: Scene, signal: AbortSignal, ti
       subscribeChunkEvents: () => () => {},
       releaseToStaticMeshMaterials: queriedTileId => {
         if (queriedTileId === undefined || queriedTileId === tileId) {
-          void attached.releaseDeferredFlameMaterials((chunkId, error) => {
-            chunkFailures.set(chunkId, error instanceof Error ? error.message : String(error));
-          });
+          void attached.releaseDeferredFlameMaterials(chunkFailures.record);
         }
       },
     };
@@ -175,13 +173,11 @@ export async function loadNativeTileChunks(scene: Scene, signal: AbortSignal, ti
       gaps: manifest.gaps.filter(row => row.status !== "pass").map(describeNativeTileGapRow) };
     const extent = nativeMeshBounds(terrainMeshes);
     const countedMeshes = () => [...terrainMeshes, ...bspChunks.flatMap(chunk => chunk.meshes), ...instances.flatMap(instance => instance.root.getChildMeshes())];
-    const reportedChunkFailures = () => [...chunkFailures].map(([chunkId, reason]) => ({ chunkId, reason }))
-      .sort((left, right) => left.chunkId < right.chunkId ? -1 : left.chunkId > right.chunkId ? 1 : 0);
     lifetime.signal.throwIfAborted();
     return { manifest: view, manifestSha256: tile.manifestSha256, terrainMeshes, supportMeshes: [], ...extent, spawnCandidate,
       tileMovers: attached.movers, tileVisibility: attached.visibility.binding, tileFlames, skyMaterialUniforms: attached.lighting.skyMaterialUniforms,
       inspection: () => inspectNativeTileSection({ tileId, chunks, terrainMeshes, instances, bspChunks, modelCount: templates.size, disposed, anchor,
-        systems: attached, loadedChunkCount: chunks.length, countedMeshes: countedMeshes(), chunkFailures: reportedChunkFailures() }),
+        systems: attached, loadedChunkCount: chunks.length, countedMeshes: countedMeshes(), chunkFailures: chunkFailures.entries() }),
       setTerrainPreview() {}, dispose };
   } catch (error) { dispose(); throw error; }
 }

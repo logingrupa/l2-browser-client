@@ -40,10 +40,32 @@ export interface AttachedNativeTileSystems {
   dispose(): void;
 }
 
+export interface TileChunkFailure {
+  readonly chunkId: string;
+  readonly reason: string;
+}
+
 const disposedDuringLoading = () => new Error("Native tile was disposed during loading.");
 const moverResourceInvalidReasonPrefix = "movers-invalid:";
-const failureText = (error: unknown) => error instanceof Error ? error.message : String(error);
+export const tileFailureMessage = (error: unknown) => error instanceof Error ? error.message : String(error);
 export const fallbackFlameChunkIdOf = (chunkId: string) => `${chunkId}#flames`;
+
+export function createTileChunkFailureLog() {
+  const failures = new Map<string, string>();
+  return {
+    record(chunkId: string, error: unknown) {
+      failures.set(chunkId, tileFailureMessage(error));
+    },
+    clear(chunkId: string) {
+      failures.delete(chunkId);
+    },
+    entries(): TileChunkFailure[] {
+      return [...failures]
+        .map(([chunkId, reason]) => ({ chunkId, reason }))
+        .sort((left, right) => left.chunkId < right.chunkId ? -1 : left.chunkId > right.chunkId ? 1 : 0);
+    },
+  };
+}
 
 function staticMeshSurfacesOf(instances: readonly NativeModelInstance<NativeTileChunkPlacement>[]): StaticMeshPlacementSurfaces[] {
   return instances.map(instance => ({ placement: instance.source, meshes: instance.root.getChildMeshes().filter(mesh => mesh.getTotalVertices() > 0) }));
@@ -82,7 +104,7 @@ export async function attachNativeTileSystems(scene: Scene, manifest: NativeTile
       } catch (error) {
         signal.throwIfAborted();
         movers?.dispose(); movers = null;
-        moverGap = `${moverResourceInvalidReasonPrefix}${failureText(error)}`;
+        moverGap = `${moverResourceInvalidReasonPrefix}${tileFailureMessage(error)}`;
       }
       if (isDisposed()) throw disposedDuringLoading();
     }
