@@ -7,7 +7,7 @@ import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { Scene } from "@babylonjs/core/scene";
 import type { LoadedEffectComponent } from "../../src/effects/loadEffectComponent";
 import type { EmitterActorPlayback } from "../../src/effects/particles/render/emitterActorPlayback";
-import { spawnSkillDispatchEffectActor } from "../../src/effects/skillDispatchEffectActor";
+import { skillEffectActorObjectOf, spawnSkillDispatchEffectActor } from "../../src/effects/skillDispatchEffectActor";
 
 function playbackWithOneMesh(scene: Scene, liveParticlesPerAdvance: readonly number[]) {
   const mesh = new Mesh("particle mesh", scene), root = new TransformNode("playback root", scene);
@@ -27,6 +27,8 @@ describe("skill dispatch effect actor particles", () => {
       spawnRotation: { pitch: 0, yaw: 0, roll: 0 }, attachment: null, placedPose: { position: Vector3.Zero(), rotation: Quaternion.Identity() },
       lifeSpan: null, adjustLife: null, elapsedSeconds: 0, gaps: [] });
     const { mesh, playback } = playbackWithOneMesh(scene, [3, 7, 2]);
+    mesh.parent = playback.root;
+    expect(skillEffectActorObjectOf(mesh)).toBeNull();
     actor.attachPlayback(playback);
     actor.update(1 / 60);
     actor.update(1 / 60);
@@ -35,6 +37,7 @@ describe("skill dispatch effect actor particles", () => {
     scene.render();
     mesh.onBeforeRenderObservable.notifyObservers(mesh);
     expect(actor.inspection().particles).toEqual({ peakLiveParticles: 7, drawnFrames: 2 });
+    expect(skillEffectActorObjectOf(mesh)).toBe("lineageeffect.p_u004_a");
     actor.destroy("presentation-released");
     scene.dispose();
     engine.dispose();

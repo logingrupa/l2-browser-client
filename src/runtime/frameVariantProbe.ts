@@ -5,12 +5,14 @@ import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import type { Node } from "@babylonjs/core/node";
 import type { Scene } from "@babylonjs/core/scene";
 import { bspDrawNativeMaterialOf, type BspDrawInspection, type NativeMaterial } from "../materials/ue2/babylon/material";
+import { skillEffectActorObjectOf } from "../effects/skillDispatchEffectActor";
 import type { DrawCullMode } from "../shared/drawCullMode";
 
 export type FrameVariant =
   | { readonly kind: "as-drawn" }
   | { readonly kind: "sky-draw-cull"; readonly cull: DrawCullMode }
-  | { readonly kind: "bsp-ambient-off" };
+  | { readonly kind: "bsp-ambient-off" }
+  | { readonly kind: "skill-effect-actor-hidden"; readonly actorObject: string };
 
 export interface FrameVariantCapture {
   readonly variant: FrameVariant;
@@ -58,6 +60,17 @@ function applyFrameVariant(materials: readonly DrawnBspMaterial[], variant: Fram
   if (variant.kind === "bsp-ambient-off") for (const { native, drawn, sky } of materials) if (!sky && drawn.colourModifierStage.sunZoneAmbient) native.setBspAmbient(null);
 }
 
+function visibleMeshesOfSkillEffectActor(scene: Scene, variant: FrameVariant): AbstractMesh[] {
+  if (variant.kind !== "skill-effect-actor-hidden") return [];
+  return scene.meshes.filter(mesh => mesh.isVisible && skillEffectActorObjectOf(mesh) === variant.actorObject);
+}
+
+function renderVariantTarget(scene: Scene, target: RenderTargetTexture, variant: FrameVariant): void {
+  const hiddenMeshes = visibleMeshesOfSkillEffectActor(scene, variant);
+  for (const mesh of hiddenMeshes) mesh.isVisible = false;
+  try { target.render(); } finally { for (const mesh of hiddenMeshes) mesh.isVisible = true; }
+}
+
 async function sha256Hex(bytes: Uint8Array): Promise<string> {
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes.slice().buffer));
   return Array.from(digest, byte => byte.toString(16).padStart(2, "0")).join("");
@@ -93,7 +106,7 @@ export async function captureFrameVariants(scene: Scene, variants: readonly Fram
           target.renderList = null;
           target.activeCamera = scene.activeCamera;
           applyFrameVariant(materials, variant);
-          target.render();
+          renderVariantTarget(scene, target, variant);
         });
         resolve();
       } catch (error) { reject(error); } finally { restoreDrawnState(materials); }

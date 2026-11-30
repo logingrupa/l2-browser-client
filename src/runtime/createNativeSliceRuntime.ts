@@ -61,6 +61,7 @@ import { localPawnListenerLocation, localPawnLocationProvider } from "./localPaw
 import { createCollisionWorldNavigation } from "./collisionWorldNavigation";
 import { attachDisplayGammaPostProcess, displayGammaAttachedByQuery } from "../materials/ue2/babylon/displayGammaPostProcess";
 import { sampleFootstepSurfaceContact } from "./footstepSurfaceContact";
+import { frameSecondsCap } from "./frameSecondsCap";
 
 const loadedSandboxNpcAppearanceByModel: ReadonlyMap<string, string> = new Map([["musveren:0", "native-musveren"]]);
 const defaultRouteCollisionTileId = "20_20";
@@ -351,7 +352,7 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
     const observer = scene.onBeforeRenderObservable.add(() => {
       if (isSceneSuspended(scene)) { audio.setPaused(true); return; }
       const uncappedFrameSeconds = scene.getEngine().getDeltaTime() / 1000;
-      const cappedFrameSeconds = Math.min(uncappedFrameSeconds, .1);
+      const cappedFrameSeconds = Math.min(uncappedFrameSeconds, frameSecondsCap);
       audio.setPaused(adapter.isPaused);
       if (!adapter.isPaused) movement.advance(uncappedFrameSeconds);
       doors?.update(cappedFrameSeconds);

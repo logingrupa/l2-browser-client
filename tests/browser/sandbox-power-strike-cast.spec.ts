@@ -2,13 +2,13 @@ import { expect, test, type Page } from "@playwright/test";
 import { mkdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { desktopViewport, landscapePhone } from "./browserViewports";
-import { castFromPicker, openSandboxTab, sandboxCastNoteTimeout, sandboxWorldReadyTimeout, withContext } from "./support/sandboxCastPicker";
+import { castPowerStrikeAtGreaterMusveren, equipServedHandnessOneWeapon } from "./support/powerStrikeDispatchCast";
+import { castFromPicker, greaterMusverenId, openSandboxTab, sandboxCastNoteTimeout, sandboxWorldReadyTimeout, withContext } from "./support/sandboxCastPicker";
 
 const evidenceDirectory = resolve("artifacts/skill-evidence");
 const powerStrike = { skillId: 3, level: 1, key: "skill:3:1" };
 const servedPowerStrikeHitTimeMilliseconds = 1080;
 const portraitPhone = { viewport: { width: 430, height: 932 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 };
-const servedHandnessOneWeapon = { slot: "body-part:7", itemId: 7826 } as const;
 const servedOneHandedSkillClip = "SpAtk01_1HS_MFighter";
 const bareHandedSkillAnimationGap = { status: "gap", reason: "skill-anim-family-value-none:SpAtk01AnimName[0]" };
 const servedOneHandedWaitClip = "Wait_1HS_MFighter";
@@ -19,7 +19,6 @@ const oneHandedSkillAnimationSelection = { status: "selected", slices: [{ key: "
 const liveCapturePlayAnimRate = 1.0492424965;
 const verifiedMagicSpeed = 1.0492425;
 const servedAttackShot167ClipSeconds = 0.5893617 * 47 / 30;
-const powerStrikeTargetId = "native-musveren";
 const servedPowerStrikeSoundRowKey = "actor-sounds:skill-sound-row:2";
 const untargetedInitRefusal = "skill-cast-init-refused:target-null";
 const untargetedPickerCastNotStartedGap = `skill-sound-cast-not-started:${untargetedInitRefusal}`;
@@ -98,8 +97,8 @@ test.describe("Power Strike cast in the sandbox from the shared native store", (
           ? await soundOfLatestCast(page, { cast: 1, skill: "3:1", status: "gap", row: servedPowerStrikeSoundRow, gaps: [untargetedPickerCastNotStartedGap] })
           : await soundOfLatestCast(page, { cast: 1, skill: "3:1", status: "gap", row: null, firedStages: [] });
         if (!skillSoundRowsJoined) expect(bareHandedSound.gaps).toEqual(["skill-sound-row-join-unstaged"]);
-        await page.evaluate(weapon => window.__nativeSlice!.dispatch({ type: "equip-item", ...weapon }), servedHandnessOneWeapon);
-        await page.evaluate(targetId => window.__nativeSlice!.dispatch({ type: "cast-skill", skillId: 3, level: 1, targetId }), powerStrikeTargetId);
+        await equipServedHandnessOneWeapon(page);
+        await castPowerStrikeAtGreaterMusveren(page);
         const weaponSound = skillSoundRowsJoined
           ? await soundOfLatestCast(page, { cast: 2, status: "ready", row: servedPowerStrikeSoundRow, firedStages: [1, 2] })
           : await soundOfLatestCast(page, { cast: 2, status: "gap", row: null, firedStages: [] });
@@ -119,9 +118,9 @@ test.describe("Power Strike cast in the sandbox from the shared native store", (
         const bareHanded = await settledSkillAnimationOfCast(page, 1);
         expect(bareHanded.selection).toEqual(bareHandedSkillAnimationGap);
         expect(bareHanded.activeClip).not.toBe(servedOneHandedSkillClip);
-        await page.evaluate(weapon => window.__nativeSlice!.dispatch({ type: "equip-item", ...weapon }), servedHandnessOneWeapon);
-        expect(await page.evaluate(id => window.__nativeSlice!.snapshot().entities.some(entity => entity.id === id), powerStrikeTargetId)).toBe(true);
-        await page.evaluate(targetId => window.__nativeSlice!.dispatch({ type: "cast-skill", skillId: 3, level: 1, targetId }), powerStrikeTargetId);
+        await equipServedHandnessOneWeapon(page);
+        expect(await page.evaluate(id => window.__nativeSlice!.snapshot().entities.some(entity => entity.id === id), greaterMusverenId)).toBe(true);
+        await castPowerStrikeAtGreaterMusveren(page);
         expect(await settledSkillAnimationOfCast(page, 2)).toEqual({ selection: oneHandedSkillAnimationSelection, activeClip: servedOneHandedSkillClip });
         await page.screenshot({ path: resolve(evidenceDirectory, `sandbox-cast-3-1-clip-${viewportName}.png`) });
         const stageTwo = await stageTwoOfLatestCast(page);
@@ -146,7 +145,7 @@ test.describe("Power Strike cast in the sandbox from the shared native store", (
     test.setTimeout(sandboxWorldReadyTimeout + sandboxCastNoteTimeout * 2);
     await withContext(browser, { viewport: desktopViewport }, async page => {
       const pageErrors = await openSandboxTab(page);
-      await page.evaluate(weapon => window.__nativeSlice!.dispatch({ type: "equip-item", ...weapon }), servedHandnessOneWeapon);
+      await equipServedHandnessOneWeapon(page);
       await page.evaluate(() => window.__nativeSlice!.dispatch({ type: "cast-skill", skillId: 3, level: 1 }));
       await expect.poll(() => page.evaluate(() => window.__nativeSlice!.snapshot().skillCast?.animation.schedule ?? null), { timeout: sandboxCastNoteTimeout })
         .toEqual({ status: "gap", reason: untargetedInitRefusal });
