@@ -18,14 +18,15 @@ export const skillCastScheduleGaps = [
   "skill-cast-clip-replaced-stop-or-cancel-unmapped",
   "skill-cast-magic-timer-assumed-nonzero:Q8-live-capture",
   "skill-anim-attack-shot-skip-flag-unread:+0x2e4&0x8000",
+  "skill-cast-hit-offset-one-slice-unverified",
+  "skill-anim-last-slice-override-unread:+0x694&4",
 ] as const;
 
 const untargetedCastMagicType = 11;
 const fixedRateMagicType = 13;
 const fixedPlayRate = 1;
 const castStyleWithoutMagicInfo = 0;
-const hitOffsetFreeMagicType = 3;
-const hitOffsetUnverifiedMagicType = 12;
+const hitOffsetUnverifiedMagicTypes: ReadonlySet<number> = new Set([3, 12]);
 const longestHitOffsetMagicType = 14;
 const longHitOffsetMagicTypes: ReadonlySet<number> = new Set([2, 5, 8, 10]);
 const defaultHitOffsetSeconds = Math.fround(0.15);
@@ -57,7 +58,7 @@ export interface SkillCastScheduledSlice {
 export interface SkillCastSchedule {
   readonly channel: 0;
   readonly hitTimeSeconds: number;
-  readonly hitOffsetSeconds: number;
+  readonly hitOffsetSeconds: number | null;
   readonly tweenSeconds: number;
   readonly magicSpeed: number;
   readonly playRate: number;
@@ -96,9 +97,8 @@ export function skillCastInitRefusal(magicType: number, hasTarget: boolean): str
   return magicType !== untargetedCastMagicType && !hasTarget ? "skill-cast-init-refused:target-null" : null;
 }
 
-function hitOffsetOfMagicType(magicType: number): number | string {
-  if (magicType === hitOffsetFreeMagicType) return 0;
-  if (magicType === hitOffsetUnverifiedMagicType) return `skill-cast-hit-offset-unverified:magic-type-${magicType}`;
+function flexibleHitOffsetOfMagicType(magicType: number): number | string {
+  if (hitOffsetUnverifiedMagicTypes.has(magicType)) return `skill-cast-hit-offset-unverified:magic-type-${magicType}`;
   if (longHitOffsetMagicTypes.has(magicType)) return longHitOffsetSeconds;
   return magicType === longestHitOffsetMagicType ? longestHitOffsetSeconds : defaultHitOffsetSeconds;
 }
@@ -140,15 +140,16 @@ function scanSlicesFromLast(slices: readonly SkillAnimationSlice<ActorClip>[], f
 }
 
 export function scheduleSkillCast(input: SkillCastSlicesInput, hitTimeSeconds: number, magicType: number): SkillCastScheduleRead {
-  const hitOffsetSeconds = hitOffsetOfMagicType(magicType), flexibleSlice = input.flexibleSlice;
-  if (typeof hitOffsetSeconds === "string") return scheduleGap(hitOffsetSeconds);
+  const flexibleSlice = input.flexibleSlice;
   if (flexibleSlice !== null && magicType === fixedRateMagicType) return scheduleGap(`skill-cast-flexible-slice-unported:magic-type-${magicType}`);
+  const hitOffsetSeconds = flexibleSlice === null ? null : flexibleHitOffsetOfMagicType(magicType);
+  if (typeof hitOffsetSeconds === "string") return scheduleGap(hitOffsetSeconds);
   const slices = input.slices.map(playableSlice), everySliceZeroed = reasonWhenEverySliceIsZeroed(slices);
   if (everySliceZeroed !== null) return scheduleGap(everySliceZeroed);
   const scan = scanSlicesFromLast(slices, flexibleSlice);
   if (typeof scan === "string") return scheduleGap(scan);
   const { durations } = scan;
-  const hitWindowSeconds = Math.fround(hitTimeSeconds) - hitOffsetSeconds;
+  const hitWindowSeconds = Math.fround(hitTimeSeconds) - (hitOffsetSeconds ?? 0);
   let magicSpeed = assumedBaseRate, tweenSeconds = Math.fround(skillClipTweenSeconds / assumedBaseRate);
   if (flexibleSlice === null) {
     if (!(hitWindowSeconds > skillClipTweenSeconds)) return scheduleGap(`skill-anim-hit-time-within-tween:${hitTimeSeconds}`);
@@ -164,7 +165,7 @@ export function scheduleSkillCast(input: SkillCastSlicesInput, hitTimeSeconds: n
   durations.forEach((durationSeconds, index) => {
     if (index === scan.shot.slice) shotTimeSeconds = Math.fround(cursorSeconds + scan.shot.offsetSeconds / magicSpeed);
     cursorSeconds = Math.fround(cursorSeconds + (index === flexibleSlice ? durationSeconds : durationSeconds / magicSpeed));
-    if (index === 0 && hitOffsetSeconds >= defaultHitOffsetSeconds && durations.length > 1) {
+    if (index === 0 && flexibleSlice !== null) {
       cursorSeconds = Math.fround(cursorSeconds - cursorSeconds / hitWindowSeconds * firstDueShorteningSeconds);
     }
     aniDuesSeconds.push(cursorSeconds);

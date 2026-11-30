@@ -11,6 +11,8 @@ import { nativeVisualClips, nativeVisualFixture } from "../fixtures/nativeVisual
 import { itemlessEquippedItemSource } from "../fixtures/nativeEquippedItemSourceFixture";
 import { unlistedActorMaterialPrograms } from "../fixtures/actorMaterialProgramsFixture";
 import { animationFamiliesDocument, packageWithAnimationFamilies } from "./support/nativeAnimationFamiliesFixture";
+import { servedIceBoltMagicType } from "./support/servedIceBoltClipsFixture";
+import { servedPowerStrikeMagicType } from "./support/servedSpecialAttackClipFixture";
 
 const initial: WorldEntity = { id: "fixture-player", kind: "local-player", displayName: "Fixture player", appearanceId: "fixture",
   health: 100, maximumHealth: 100, position: { x: 0, y: 0, z: 0 }, orientationRadians: 0, animation: "idle", equipment: { "body-part:7": 7826 } };
@@ -27,9 +29,7 @@ const fixtureFamilyReferences = [
   fixtureFamilyReference("MagicThrowAnimName[1]", nativeVisualClips.attack),
 ];
 const fixtureSlicedCast = { ...fixtureCast, skillId: 1184, hitTimeMilliseconds: 4000 } as const satisfies WorldEvent;
-const servedIceBoltMagicType = 1;
 const frameSeconds = 1 / 30;
-const servedPowerStrikeMagicType = 3;
 
 async function settle() {
   for (let turn = 0; turn < 8; turn += 1) await Promise.resolve();

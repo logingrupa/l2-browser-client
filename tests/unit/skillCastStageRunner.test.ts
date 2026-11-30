@@ -1,32 +1,25 @@
 import { describe, expect, it } from "vitest";
 import type { ActorClipClock } from "../../src/animation/actorClipPlayback";
-import { scheduleSkillCast, type SkillCastSchedule, type SkillCastSlicesInput } from "../../src/animation/skillCastSchedule";
+import type { SkillCastSchedule } from "../../src/animation/skillCastSchedule";
 import { startSkillCastStages, type SkillCastStageTransition } from "../../src/animation/skillCastStageRunner";
-import { servedIceBoltHitTimeMilliseconds, servedIceBoltMagicType, servedMMagicCastClips } from "./support/servedIceBoltClipsFixture";
-import { servedAttackShot167Record, servedPowerStrikeHitTimeMilliseconds, servedSpecialAttackClip } from "./support/servedSpecialAttackClipFixture";
-import { servedPowerStrikeRow } from "./support/servedSkillgrpFixture";
+import { scheduledSkillCastOrThrow } from "./support/scheduledSkillCast";
+import { servedIceBoltHitTimeMilliseconds, servedIceBoltMagicType, servedMMagicIceBoltSlices } from "./support/servedIceBoltClipsFixture";
+import {
+  servedAttackShot167Record, servedPowerStrikeHitTimeMilliseconds, servedPowerStrikeMagicType, servedSpecialAttackClip,
+} from "./support/servedSpecialAttackClipFixture";
 
 const frameSeconds = 1 / 60;
-const servedPowerStrikeMagicType = servedPowerStrikeRow.cast_style;
 const fixedRateMagicType = 13;
-const iceBoltSliceKeys = ["CastMidAnimName[0]", "CastEndAnimName[0]", "MagicThrowAnimName[0]"];
 
 interface PlayingSliceClip { readonly clip: string; readonly loop: boolean; readonly durationSeconds: number; tweenSeconds: number; elapsedSeconds: number }
 
-function scheduled(input: SkillCastSlicesInput, hitTimeMilliseconds: number, magicType: number): SkillCastSchedule {
-  const read = scheduleSkillCast(input, hitTimeMilliseconds / 1000, magicType);
-  if (read.status !== "scheduled") throw new Error(read.reason);
-  return read.schedule;
-}
-
 function scheduledPowerStrike(clip = servedSpecialAttackClip(), magicType = servedPowerStrikeMagicType): SkillCastSchedule {
-  return scheduled({ slices: [{ key: "SpAtk01AnimName[1]", status: "bound", clip }], flexibleSlice: null }, servedPowerStrikeHitTimeMilliseconds, magicType);
+  return scheduledSkillCastOrThrow({ slices: [{ key: "SpAtk01AnimName[1]", status: "bound", clip }], flexibleSlice: null },
+    servedPowerStrikeHitTimeMilliseconds / 1000, magicType);
 }
 
 function scheduledIceBolt(zeroedSlice: number | null = null): SkillCastSchedule {
-  return scheduled({ flexibleSlice: 1, slices: servedMMagicCastClips().map((clip, index) => index === zeroedSlice
-    ? { key: iceBoltSliceKeys[index]!, status: "zeroed" as const, reason: `skill-anim-clip-unlisted:${clip.name}` }
-    : { key: iceBoltSliceKeys[index]!, status: "bound" as const, clip }) }, servedIceBoltHitTimeMilliseconds, servedIceBoltMagicType);
+  return scheduledSkillCastOrThrow(servedMMagicIceBoltSlices(zeroedSlice), servedIceBoltHitTimeMilliseconds / 1000, servedIceBoltMagicType);
 }
 
 function playingSliceClip(schedule: SkillCastSchedule, slice: number): PlayingSliceClip | null {

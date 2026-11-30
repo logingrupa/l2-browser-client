@@ -5,30 +5,32 @@ import { desktopViewport, expectNoHorizontalScrollOnPortraitPhone, landscapePhon
 import { openSandboxTab, sandboxCastNoteTimeout, sandboxWorldReadyTimeout } from "./support/sandboxCastPicker";
 
 const evidenceDirectory = resolve("artifacts/skill-evidence");
-const iceBoltTargetId = "native-musveren";
+const greaterMusverenTargetId = "native-musveren";
 const servedBareHandedSliceClips = ["CastMid_MFighter", "CastEnd_MFighter", "MagicThrow_MFighter"];
 const servedBareHandedWaitClip = "Wait_Hand_MFighter";
 const verifiedIceBoltAniDuesSeconds = [1.92994344, 2.34660983, 3.87994313];
 const verifiedIceBoltShotTimeSeconds = 2.84660983;
+const verifiedIceBoltRate = 1;
+const f32Digits = 6;
 
-async function firstFrameWhoseTransitionsReach(page: Page, kind: string) {
-  return page.evaluate(expectedKind => new Promise<string | null>(resolve => {
-    const readEachFrame = () => {
-      const snapshot = window.__nativeSlice!.snapshot(), schedule = snapshot.skillCast?.animation.schedule;
-      if (schedule?.status !== "scheduled" || !schedule.transitions.some(transition => transition.kind === expectedKind)) { requestAnimationFrame(readEachFrame); return; }
-      resolve(snapshot.entities.find(entity => entity.id === "local-player")?.playback?.activeClip ?? null);
-    };
-    readEachFrame();
-  }), kind);
+async function iceBoltScheduleOfFirstCast(page: Page) {
+  await expect.poll(() => page.evaluate(() => {
+    const animation = window.__nativeSlice?.snapshot().skillCast?.animation;
+    return animation?.casts === 1 && animation.schedule !== null;
+  }), { timeout: sandboxCastNoteTimeout }).toBe(true);
+  return page.evaluate(() => window.__nativeSlice!.snapshot().skillCast!.animation);
 }
 
-
-async function endedIceBoltSchedule(page: Page) {
+async function transitionsOnceEnded(page: Page) {
+  await expect.poll(() => page.evaluate(() => {
+    const schedule = window.__nativeSlice!.snapshot().skillCast!.animation.schedule;
+    return schedule?.status === "scheduled" && schedule.transitions.some(transition => transition.kind === "ended");
+  }), { timeout: sandboxCastNoteTimeout }).toBe(true);
   return page.evaluate(() => {
-    const animation = window.__nativeSlice!.snapshot().skillCast!.animation, schedule = animation.schedule;
-    if (schedule?.status !== "scheduled") throw new Error("Ice Bolt was not scheduled.");
-    return { selection: animation.selection, clips: schedule.slices.map(slice => slice.clip), magicSpeed: schedule.magicSpeed,
-      aniDuesSeconds: [...schedule.aniDuesSeconds], shotTimeSeconds: schedule.shotTimeSeconds, kinds: schedule.transitions.map(transition => transition.kind) };
+    const schedule = window.__nativeSlice!.snapshot().skillCast!.animation.schedule;
+    if (schedule?.status !== "scheduled") throw new Error("Ice Bolt lost its schedule.");
+    return schedule.transitions.map(transition => transition.kind === "slice" ? `slice:${transition.clip}`
+      : transition.kind === "ended" ? `ended:${transition.reason}` : transition.kind === "shot" ? `shot:${transition.pending}` : transition.kind);
   });
 }
 
@@ -45,23 +47,23 @@ test.describe("Ice Bolt cast animation in the sandbox from the shared native sto
     ["1440 x 900", { viewport: desktopViewport }, "1440x900"],
     ["932 x 430 on a landscape touch phone", landscapePhone, "932x430"],
   ] as const) {
-    test(`plays the bare-handed CastMid, looped CastEnd and MagicThrow slices of 1184:1 on their AniDues and returns to the wait clip at ${label}`, async ({ browser }) => {
-      test.setTimeout(sandboxWorldReadyTimeout + sandboxCastNoteTimeout * 2);
+    test(`schedules the bare-handed CastMid, looped CastEnd and MagicThrow slices of 1184:1 at the Greater Musveren and returns to the wait clip at ${label}`, async ({ browser }) => {
+      test.setTimeout(sandboxWorldReadyTimeout + sandboxCastNoteTimeout * 3);
       await withContext(browser, contextOptions, async page => {
         const pageErrors = await openSandboxTab(page);
-        await page.evaluate(targetId => window.__nativeSlice!.dispatch({ type: "cast-skill", skillId: 1184, level: 1, targetId }), iceBoltTargetId);
-        expect(await firstFrameWhoseTransitionsReach(page, "slice")).toBe(servedBareHandedSliceClips[1]);
-        await page.screenshot({ path: resolve(evidenceDirectory, `sandbox-cast-1184-1-flexible-slice-${viewportName}.png`) });
-        expect(await firstFrameWhoseTransitionsReach(page, "shot")).toBe(servedBareHandedSliceClips[2]);
-        await page.screenshot({ path: resolve(evidenceDirectory, `sandbox-cast-1184-1-shot-${viewportName}.png`) });
-        await firstFrameWhoseTransitionsReach(page, "ended");
-        const ended = await endedIceBoltSchedule(page);
-        expect(ended.selection).toMatchObject({ status: "selected", weaponTypeName: "WT_HAND", flexibleSlice: 1 });
-        expect(ended.clips).toEqual(servedBareHandedSliceClips);
-        expect(ended.magicSpeed).toBe(1);
-        ended.aniDuesSeconds.forEach((dueSeconds, index) => expect(dueSeconds).toBeCloseTo(verifiedIceBoltAniDuesSeconds[index]!, 6));
-        expect(ended.shotTimeSeconds).toBeCloseTo(verifiedIceBoltShotTimeSeconds, 6);
-        expect(ended.kinds).toEqual(["init", "slice", "slice", "shot", "ended"]);
+        await page.evaluate(targetId => window.__nativeSlice!.dispatch({ type: "cast-skill", skillId: 1184, level: 1, targetId }), greaterMusverenTargetId);
+        const animation = await iceBoltScheduleOfFirstCast(page);
+        await page.screenshot({ path: resolve(evidenceDirectory, `sandbox-cast-1184-1-${viewportName}.png`) });
+        expect(animation).toMatchObject({ skill: "1184:1", token: "f", played: 1, selection: { status: "selected", weaponTypeName: "WT_HAND", flexibleSlice: 1 } });
+        const schedule = animation.schedule;
+        if (schedule?.status !== "scheduled") throw new Error(`Ice Bolt was not scheduled: ${schedule?.reason ?? "no schedule"}`);
+        expect(schedule.slices.map(slice => [slice.clip, slice.loop])).toEqual([[servedBareHandedSliceClips[0], false], [servedBareHandedSliceClips[1], true],
+          [servedBareHandedSliceClips[2], false]]);
+        expect(schedule).toMatchObject({ magicSpeed: verifiedIceBoltRate, flexibleSlice: 1, shotSlice: 2 });
+        schedule.aniDuesSeconds.forEach((dueSeconds, index) => expect(dueSeconds).toBeCloseTo(verifiedIceBoltAniDuesSeconds[index]!, f32Digits));
+        expect(schedule.shotTimeSeconds).toBeCloseTo(verifiedIceBoltShotTimeSeconds, f32Digits);
+        expect(await transitionsOnceEnded(page)).toEqual(["init", `slice:${servedBareHandedSliceClips[1]}`, `slice:${servedBareHandedSliceClips[2]}`, "shot:2",
+          "ended:slice-end"]);
         await expect.poll(() => page.evaluate(() => window.__nativeSlice!.snapshot().entities.find(entity => entity.id === "local-player")?.playback?.activeClip),
           { timeout: sandboxCastNoteTimeout }).toBe(servedBareHandedWaitClip);
         if (viewportName === "932x430") await expectNoHorizontalScrollOnPortraitPhone(page);

@@ -8,7 +8,7 @@ import type { AssetPackage } from "../assets/package/readAssetPackage";
 import type { SkillCastEvent } from "../effects/skillCastPresentation";
 import type { GameWorldAdapter } from "../world/GameWorldAdapter";
 import type { WorldEntity } from "../world/worldTypes";
-import type { ActorClip, ActorClipListing, ActorClipPlayRequest } from "./actorClipPlayback";
+import type { ActorClip, ActorClipListing, ActorClipLoop, ActorClipPlayRequest } from "./actorClipPlayback";
 import {
   scheduleSkillCast, skillCastInitRefusal, skillCastScheduleGaps, skillClipTweenSeconds, skillHitTimeNegativeRefusal, skillMagicTypeOfCastStyle,
   type SkillCastSchedule, type SkillCastScheduleRead,
@@ -41,10 +41,7 @@ export type SkillCastStageNotice =
   | { readonly event: SkillCastEvent; readonly transition: SkillCastStageTransition }
   | { readonly event: SkillCastEvent; readonly stagesUnavailable: string };
 
-type SkillCastInit =
-  | { readonly status: "ready"; readonly magicType: number }
-  | { readonly status: "refused"; readonly reason: string }
-  | { readonly status: "unread"; readonly reason: string };
+type SkillCastInit = { readonly status: "ready"; readonly magicType: number } | { readonly status: "refused"; readonly reason: string };
 
 type SkillCastSelectionRead = { readonly token: string | null; readonly selection: SkillAnimationSelection; readonly init: SkillCastInit };
 
@@ -83,10 +80,13 @@ function castInitOf(event: SkillCastEvent, castStyle: SkillMagicTypeRead): Skill
   return targetRefusal === null ? { status: "ready", magicType: magicType.magicType } : { status: "refused", reason: targetRefusal };
 }
 
+function postWaitLoopOf(postWait: SkillAnimationPostWait): ActorClipLoop | null {
+  return postWait.status === "selected" ? { clip: postWait.clip, rate: 1, tweenSeconds: skillClipTweenSeconds } : null;
+}
+
 function playRequestOfSlice(schedule: SkillCastSchedule, sliceIndex: number, postWait: SkillAnimationPostWait): ActorClipPlayRequest {
   const slice = schedule.slices[sliceIndex]!, lastSlice = sliceIndex === schedule.slices.length - 1;
-  const followedBy = lastSlice && postWait.status === "selected" ? { clip: postWait.clip, rate: 1, tweenSeconds: skillClipTweenSeconds } : null;
-  return { rate: schedule.playRate, tweenSeconds: slice.tweenSeconds, loop: slice.loop, followedBy };
+  return { rate: schedule.playRate, tweenSeconds: slice.tweenSeconds, loop: slice.loop, followedBy: lastSlice ? postWaitLoopOf(postWait) : null };
 }
 
 function listedSlice(slice: SkillAnimationSlice, listing: ActorClipListing): SkillAnimationSlice<ActorClip> {
@@ -143,28 +143,35 @@ export function wireSkillCastAnimation(context: SkillCastAnimationContext): Skil
     announceStages(event, active.runner.transitions);
     return { status: "started" };
   };
+  const finishLoopedSliceStillPlaying = ({ event, schedule, postWait }: ActiveSkillCast) => {
+    const playingClip = context.clips.previewClock(event.casterId)?.clip ?? null;
+    if (playingClip === null || !schedule.slices.some(slice => slice.loop && slice.clip === playingClip)) return;
+    context.clips.play(event.casterId, playingClip, { rate: schedule.playRate, tweenSeconds: 0, loop: false, followedBy: postWaitLoopOf(postWait) });
+  };
   const refuseInit = (reason: string): SkillCastPlayOutcome => {
     latestSchedule = { status: "gap", reason };
     return { status: "init-refused", reason };
   };
   const outcomeOf = (event: SkillCastEvent, { selection, init }: SkillCastSelectionRead): SkillCastPlayOutcome => {
     if (init.status === "refused") return refuseInit(init.reason);
-    if (init.status === "unread") return { status: "unscheduled", reason: init.reason };
     return selection.status === "selected" ? play(event, selection, init.magicType) : { status: "unscheduled", reason: selection.reason };
   };
   const present = (event: SkillCastEvent) => {
-    const cast = ++casts, skill = `${event.skillId}:${event.level}`;
+    const cast = ++casts, skill = `${event.skillId}:${event.level}`, castIsStale = () => released || cast !== casts;
+    if (active !== null && !active.runner.ended) finishLoopedSliceStillPlaying(active);
     active = null;
     latest = { skill, token: null, selection: null };
     latestSchedule = null;
-    void selectionOf(event).catch((failure: unknown): SkillCastSelectionRead => {
-      const reason = `skill-anim-read-failed:${failureText(failure)}`;
-      return { token: null, selection: { status: "gap", reason }, init: { status: "unread", reason } };
-    }).then(read => {
-      if (released || cast !== casts) return;
+    void selectionOf(event).then(read => {
+      if (castIsStale()) return;
       const outcome = outcomeOf(event, read);
       latest = { skill, token: read.token, selection: outcome.status === "refused" ? { status: "gap", reason: outcome.reason } : read.selection };
       if (outcome.status !== "started") announce({ event, stagesUnavailable: outcome.reason });
+    }, (failure: unknown) => {
+      if (castIsStale()) return;
+      const reason = `skill-anim-read-failed:${failureText(failure)}`;
+      latest = { skill, token: null, selection: { status: "gap", reason } };
+      announce({ event, stagesUnavailable: reason });
     });
   };
   const unsubscribe = context.adapter.subscribe(event => {
@@ -175,12 +182,13 @@ export function wireSkillCastAnimation(context: SkillCastAnimationContext): Skil
     subscribeStages(listener) { stageListeners.add(listener); return () => { stageListeners.delete(listener); }; },
     update(elapsedSeconds) {
       if (released || active === null || active.runner.ended) return;
-      const { event, schedule, postWait, runner } = active, fresh = runner.observe(context.clips.previewClock(context.casterId), elapsedSeconds);
+      const cast = active, { event, schedule, postWait, runner } = cast, fresh = runner.observe(context.clips.previewClock(context.casterId), elapsedSeconds);
       for (const transition of fresh) {
         const refusal = transition.kind === "slice" ? playSlice(event, schedule, transition.slice, postWait) : null;
         if (refusal !== null) latest = { ...latest, selection: { status: "gap", reason: refusal } };
       }
       announceStages(event, fresh);
+      if (runner.ended) finishLoopedSliceStillPlaying(cast);
     },
     release() { if (released) return; released = true; unsubscribe(); stageListeners.clear(); },
   };
