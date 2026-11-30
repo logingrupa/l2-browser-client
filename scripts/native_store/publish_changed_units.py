@@ -17,6 +17,7 @@ from native_store.merge_lane_store import (MAIN_CHECKOUT_STORE_PARTS, LaneStoreM
 from native_store.store_paths import REPOSITORY_ROOT, lane_store_root, read_lane_parts_by_name
 from native_store.unit_ledger import run_at_below_normal_priority
 from native_store.write_lane_catalog import read_base_catalog_bytes, write_lane_catalog
+from reference_client_guard import require_reference_client
 
 PUBLISH_CHANGED_UNITS_DESCRIPTION = ('Publish changed units in one run: convert the named actors batches, rebase the named lanes changed-only, '
                                      'union the union lanes into the target lane changed-only, check the restage plan, and with --restage merge '
@@ -137,7 +138,8 @@ def main(argv=None):
             print(json.dumps(changed_units_plan(REPOSITORY_ROOT, [batch_name for batch_name, _ in arguments.batch], rebase_lane_names,
                                                 arguments.lane, arguments.union, read_base_catalog_bytes(REPOSITORY_ROOT)), indent=1, sort_keys=True))
             return 0
-        publish_changed_units(REPOSITORY_ROOT, arguments.client, arguments.batch, rebase_lane_names, arguments.lane, arguments.union,
+        client = require_reference_client(arguments.client).root if arguments.batch else arguments.client
+        publish_changed_units(REPOSITORY_ROOT, client, arguments.batch, rebase_lane_names, arguments.lane, arguments.union,
                               arguments.restage)
     except PublishStepRefusedError as refusal:
         print(json.dumps({'step': refusal.step, 'refusal': refusal.reason}, sort_keys=True), file=sys.stderr)

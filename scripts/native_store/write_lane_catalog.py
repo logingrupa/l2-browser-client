@@ -123,8 +123,8 @@ def union_lane_file_is_a_source(relative, verified_store_file_by_key, union_chec
             or not os.path.lexists(union_check.target_store_root / relative))
 
 
-def union_lane_holds_an_unverified_file_the_target_lacks(union_lane_relative_paths, verified_store_file_by_key, union_check):
-    return not union_check.full_verify and any(store_file_key(relative) not in verified_store_file_by_key
+def union_lane_holds_an_unverified_file_the_target_lacks(union_lane_relative_paths, verified_store_file_by_key, union_check, some_record_skipped):
+    return not union_check.full_verify and some_record_skipped and any(store_file_key(relative) not in verified_store_file_by_key
                                                and not os.path.lexists(union_check.target_store_root / relative)
                                                for relative in union_lane_relative_paths)
 
@@ -161,10 +161,12 @@ def merge_agreeing_union_records(union_lane_name, union_catalog, catalog, owner_
 
 def merge_union_lane(project_root, union_lane_name, base_sha256, catalog, store_file_sources, owner_and_record_by_record_key, union_check):
     union_store_root, union_catalog = checked_union_lane_catalog(project_root, union_lane_name, base_sha256)
-    verified_store_file_by_key = verify_pinned_store_files(union_store_root, union_records_to_verify(union_catalog, union_check),
-                                                           PINNED_STORE_VERIFICATION_WORKER_COUNT)
+    records_to_verify = union_records_to_verify(union_catalog, union_check)
+    verified_store_file_by_key = verify_pinned_store_files(union_store_root, records_to_verify, PINNED_STORE_VERIFICATION_WORKER_COUNT)
     union_lane_relative_paths = union_lane_store_relative_paths(union_store_root)
-    if union_lane_holds_an_unverified_file_the_target_lacks(union_lane_relative_paths, verified_store_file_by_key, union_check):
+    some_record_skipped = (sum(len(records) for records in records_to_verify.values())
+                           < sum(len(union_catalog.get(slice_name, [])) for slice_name in KNOWN_CATALOG_SLICES))
+    if union_lane_holds_an_unverified_file_the_target_lacks(union_lane_relative_paths, verified_store_file_by_key, union_check, some_record_skipped):
         verified_store_file_by_key = verify_pinned_store_files(union_store_root, union_catalog, PINNED_STORE_VERIFICATION_WORKER_COUNT)
         union_check.fully_verified_union_lanes.append(union_lane_name)
     require_lane_tile_manifests_pin_collision(f'union lane {union_lane_name}', union_store_root, union_catalog)

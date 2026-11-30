@@ -1,6 +1,7 @@
 import ast
 from pathlib import Path
 import unittest
+from unittest.mock import patch
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS_ROOT = REPOSITORY_ROOT / 'scripts'
@@ -11,6 +12,7 @@ LOCK_RECORD_CHECK_METHOD_NAME = 'require_lock_equal_record'
 REFERENCE_CLIENT_GUARD_MODULE_NAME = 'reference_client_guard'
 SCRIPT_FILE_LOADER_NAME = 'spec_from_file_location'
 ARGUMENT_PARSING_METHOD_NAME = 'parse_args'
+CLIENT_FORWARDING_ENTRY_POINTS = {'native_store.publish_changed_units': 'actors.convert_actors'}
 KNOWN_CLIENT_ENTRY_POINTS = {
     'scripts/audit-native-footstep-config.py',
     'scripts/audit_musveren_weights.py',
@@ -180,6 +182,11 @@ def entry_point_guard_failures(trees_by_module_name):
         unguarded_options = client_option_destinations(module_tree) - guarded_client_destinations(module_tree)
         if unguarded_options:
             failures[module_name] = 'no reference client guard on the parsed ' + ', '.join(sorted(unguarded_options))
+        elif module_name in CLIENT_FORWARDING_ENTRY_POINTS:
+            forwarded_module_name = CLIENT_FORWARDING_ENTRY_POINTS[module_name]
+            if not (forwarded_module_name in trees_by_module_name and registers_client_option(trees_by_module_name[forwarded_module_name])
+                    and reachability.reaches_per_file_guard(forwarded_module_name)):
+                failures[module_name] = f'forwards the client to {forwarded_module_name}, which is no checked client entry point'
         elif not reachability.reaches_per_file_guard(module_name):
             failures[module_name] = 'reads client files without the per-file lock check'
     return failures
@@ -199,6 +206,13 @@ class ClientEntryPointScanTests(unittest.TestCase):
 
     def test_every_client_entry_point_guards_its_parsed_client_option_and_references_the_per_file_lock_check(self):
         self.assertEqual(entry_point_guard_failures(script_trees_by_module_name()), {})
+
+    def test_a_client_forwarder_passes_only_while_it_forwards_to_a_checked_client_entry_point(self):
+        trees_by_module_name = script_trees_by_module_name()
+        self.assertNotIn('native_store.publish_changed_units', entry_point_guard_failures(trees_by_module_name))
+        with patch.dict(CLIENT_FORWARDING_ENTRY_POINTS, {'native_store.publish_changed_units': 'native_store.store_paths'}):
+            self.assertEqual(entry_point_guard_failures(trees_by_module_name).get('native_store.publish_changed_units'),
+                             'forwards the client to native_store.store_paths, which is no checked client entry point')
 
     def test_scan_flags_a_client_option_without_a_guard_call(self):
         trees_by_module_name = synthetic_trees(
