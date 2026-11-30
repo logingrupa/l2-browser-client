@@ -173,15 +173,18 @@ describe("skill cast animation wiring", () => {
     expect(notices).toHaveLength(3);
   });
 
-  it("starts the caster turn toward the target with the first clip, without waiting for facing, and ends it at the normal cast end", async () => {
+  it("starts the caster turn toward the target with the first clip, without waiting for facing, and ends it once at the normal cast end while the cast clock runs on", async () => {
     const { calls, casterTurn } = recordedCasterTurn();
-    const { play, emit, showClip, passLastAniDues } = wireWith({ "body-part:7": 7826 }, "S", { casterTurn });
+    const { wiring, play, emit, showClip, passLastAniDues } = wireWith({ "body-part:7": 7826 }, "S", { casterTurn });
     emit(powerStrikeCast);
     await settle();
     expect(play).toHaveBeenCalledOnce();
     expect(calls).toEqual(["start:native-musveren"]);
     showClip(47 / 30, true);
     passLastAniDues();
+    expect(calls).toEqual(["start:native-musveren", "end"]);
+    wiring.update(.25);
+    wiring.release();
     expect(calls).toEqual(["start:native-musveren", "end"]);
   });
 
