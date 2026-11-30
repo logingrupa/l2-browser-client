@@ -69,7 +69,7 @@ describe("skill cast stage runner of one slice", () => {
       previousClipSeconds = clock!.elapsedSeconds;
     }
     const [init, shot, ended] = runner.transitions;
-    expect(init).toEqual({ kind: "init", atSeconds: 0 });
+    expect(init).toEqual({ kind: "init", atSeconds: 0, shotTimeSeconds: schedule.shotTimeSeconds });
     expect(shot).toMatchObject({ kind: "shot", pending: 2 });
     const shotClipSeconds = shot!.kind === "shot" ? shot!.clipSeconds : Number.NaN;
     expect(shotClipSeconds).toBeGreaterThanOrEqual(notifySeconds);

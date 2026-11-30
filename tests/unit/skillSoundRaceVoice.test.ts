@@ -12,10 +12,10 @@ const unlistedCasterMeshClass = "Fixture.UnlistedCasterClass";
 const voiceBankNumeric = { soundVolume: servedPowerStrikeRowSoundVolumeByte, soundRadius: servedPowerStrikeRowSoundRadiusUnits };
 
 function throwVoiceSelection(meshType: number, meshClass: string, key: string, numeric: Readonly<Record<string, number>> = voiceBankNumeric,
-  unadmittedIndexes: readonly number[] = []): NativeCombatSelection {
-  const id = `skill-sound-row-2-skillsoundgrp-shot-caster-mesh-type-${meshType}`;
-  return { id, kind: "skill", label: `skillsoundgrp row 2 (skill 3 level 1) shot caster mesh type ${meshType} (${meshClass})`, table: "skillsoundgrp",
-    rowOrdinal: 2, skillId: 3, level: 1, sourceObject: meshClass, numeric, roles: { shot: { selection: id, table: "skillsoundgrp", field: `throw_bank_${meshType}`,
+  unadmittedIndexes: readonly number[] = [], role: "cast" | "shot" = "shot"): NativeCombatSelection {
+  const id = `skill-sound-row-2-skillsoundgrp-${role}-caster-mesh-type-${meshType}`;
+  return { id, kind: "skill", label: `skillsoundgrp row 2 (skill 3 level 1) ${role} caster mesh type ${meshType} (${meshClass})`, table: "skillsoundgrp",
+    rowOrdinal: 2, skillId: 3, level: 1, sourceObject: meshClass, numeric, roles: { [role]: { selection: id, table: "skillsoundgrp", field: `throw_bank_${meshType}`,
       unadmitted: unadmittedIndexes.map(index => ({ index, reference: `Fixture.unadmitted_${meshType}_${index}`, status: "unresolved" })), slots: [{ index: 0, reference: `Fixture.throw_${meshType}`, object: `fixture.voice.throw_${meshType}`, status: "exact-identity",
         sourcePointer: `/data/skillsound/2/throw_bank_${meshType}`, key }] } } };
 }
@@ -23,10 +23,21 @@ function throwVoiceSelection(meshType: number, meshClass: string, key: string, n
 function bundleWithThrowVoices(...raceVoices: NativeCombatSelection[]): NativeCombatAudioBundle {
   const served = servedPowerStrikeRowBundle();
   return { ...served, selections: [...served.selections, ...raceVoices],
-    sounds: [...served.sounds, ...raceVoices.map((selection, index) => ({ key: selection.roles.shot!.slots[0]!.key, bytes: new Uint8Array([3 + index]) }))] };
+    sounds: [...served.sounds, ...raceVoices.map((selection, index) => ({ key: Object.values(selection.roles)[0]!.slots[0]!.key, bytes: new Uint8Array([3 + index]) }))] };
 }
 
 describe("skill sound race voice", () => {
+  it("keeps a stage 1 race voice on the caster while the stage 1 members follow the init effect actor", async () => {
+    const { sounds, voices, state, cast, stage } = wireSounds({ loadRowBundle: () => Promise.resolve({ bundle: bundleWithThrowVoices(
+      throwVoiceSelection(0, reviewedFighterMeshClass, fixtureThrowVoiceKey, voiceBankNumeric, [], "cast")), reason: null }) });
+    cast();
+    await settle();
+    stage(initTransition);
+    state.initEffectActor = { status: "following", location: { x: 7, y: 8, z: 9 } };
+    sounds.update();
+    expect(voices.map(voice => [voice.key, voice.positions.at(-1)])).toEqual([[servedPowerStrikeCastSoundKey, [7, 8, 9]], [fixtureThrowVoiceKey, [1, 2, 3]]]);
+  });
+
   it("plays the throw bank voice of the caster mesh class on the caster after the stage 2 members, at the row sound volume and radius", async () => {
     const { sounds, voices, cast, stage } = wireSounds({ loadRowBundle: () => Promise.resolve({ bundle: bundleWithThrowVoices(
       throwVoiceSelection(1, "LineageWarrior.FFighter", fixtureOtherClassThrowVoiceKey), throwVoiceSelection(0, reviewedFighterMeshClass, fixtureThrowVoiceKey)),

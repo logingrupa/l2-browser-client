@@ -27,6 +27,7 @@ export interface EffectManifest {
   actors: { object: string; properties?: Record<string, unknown>; effectiveProperties: Record<string, unknown>; dispatchStages?: string[] }[];
   textureGraph: { object: string; animationProperties: Record<string, unknown> }[];
   stages?: EffectStageRecord[];
+  sourceDispatch?: unknown;
 }
 export interface EffectBundle {
   manifest: EffectManifest; manifestSha256: string;

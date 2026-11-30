@@ -44,6 +44,7 @@ import type { FrameVariant, FrameVariantCapture } from "./frameVariantProbe";
 import { recordSkillCasts, type SkillCastRecordInspection } from "./skillCastRecord";
 import type { SkillCastAnimationInspection, SkillCastAnimationWiring } from "../animation/skillCastAnimationWiring";
 import type { SkillSoundStages, SkillSoundStagesInspection } from "../audio/skillSoundStages";
+import type { SkillCastEffectsOutcome, SkillCastWiring } from "./skillCastWiring";
 
 export const sandboxSkillHitTimeSource = "sandbox-skillgrp-stand-in";
 
@@ -66,7 +67,8 @@ export interface NativeSliceDiagnosticInputs {
   combatAudio: NativeCombatAudio | null;
   combatFailure: string | null;
   effects: NativeSliceEffects;
-  skillCast: { readonly animation: Pick<SkillCastAnimationWiring, "inspection">; readonly sound: Pick<SkillSoundStages, "inspection"> };
+  skillCast: { readonly animation: Pick<SkillCastAnimationWiring, "inspection">; readonly sound: Pick<SkillSoundStages, "inspection">;
+    readonly effects: SkillCastWiring["effects"] };
   doors: ReturnType<typeof createNativeDoorInteractions> | undefined;
   movement: WorldMovement;
   environment: WorldEnvironment;
@@ -129,7 +131,7 @@ export function attachNativeSliceDiagnostics(inputs: NativeSliceDiagnosticInputs
   const skillCasts = recordSkillCasts(adapter);
   const diagnostics = { snapshot: () => ({ ...nativeSliceSnapshot(inputs), attackRecords: [...attackRecords],
     skillCast: { ...skillCasts.inspection(), hitTimeSource: sandboxSkillHitTimeSource, animation: inputs.skillCast.animation.inspection(),
-      sound: inputs.skillCast.sound.inspection() } }),
+      sound: inputs.skillCast.sound.inspection(), effects: inputs.skillCast.effects() } }),
     dispatch: adapter.dispatch.bind(adapter),
     async performance() {
       if (inputs.isDisposed()) throw new Error("The native world is disposed.");
@@ -204,7 +206,8 @@ declare global { interface Window { __nativeSlice?: { snapshot(): { entities: Re
       decoGrass: { manifest: string | null; failure: string | null } };
     worldAudio?: { failure: string | null; loading?: boolean; ambience: ReturnType<WorldAmbience["inspection"]> | null; music: ReturnType<WorldMusic["inspection"]> | null };
     combat?: NativeCombatInspection | null; combatFailure?: string | null };
-  skillCast?: SkillCastRecordInspection & { hitTimeSource: string; animation: SkillCastAnimationInspection; sound: SkillSoundStagesInspection };
+  skillCast?: SkillCastRecordInspection & { hitTimeSource: string; animation: SkillCastAnimationInspection; sound: SkillSoundStagesInspection;
+    effects: SkillCastEffectsOutcome };
   powerStrike?: { reason: string | null; action: ReturnType<NativePowerStrikePreview["snapshot"]> | null; shot: ReturnType<NativeEffectShotPreview["snapshot"]> | null };
   devSheet?: ReturnType<WorldInterface["sheet"]["inspect"]>;
   flameReplay?: (ReturnType<NativeFlameReplayClock["inspect"]> & { billboardTarget: string }) | null;

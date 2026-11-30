@@ -49,7 +49,8 @@ describe("sandbox skill-cast wiring", () => {
     const present = vi.fn(async (event: SkillCastEvent) => inspectionOf(event, {
       namedGaps: [beamGap], featureGaps: ["mesh-emitter-lighting"],
       notDrawn: [{ object: "lineageeffect.beam_a", reason: beamGap }],
-      placements: [{ actorObject: "lineageeffect.s_a", side: "caster", sourceStage: "CastingActions", unappliedFields: ["AttachOn", "bRelativeToCylinder"] }],
+      placements: [{ actorObject: "lineageeffect.s_a", source: "locate-effect", side: "caster", sourceStage: "CastingActions",
+        unappliedFields: ["AttachOn", "bRelativeToCylinder"] }],
     }));
     const { emit, note } = attachWithSkillCast({ present });
     emit({ type: "skill-cast", casterId: "local-player", skillId: 7, level: 2, hitTimeMilliseconds: 1080, targetId: "native-musveren" });
@@ -86,7 +87,8 @@ describe("sandbox skill-cast wiring", () => {
     releases.push(() => { scene.dispose(); engine.dispose(); });
     const nodesBefore = scene.transformNodes.length;
     const presentation = createSkillCastPresentation({ scene, catalogIndex: skillIndex, castSkillIndex: buildCastSkillIndex([]),
-      anchors: () => { throw new Error("a key that is not converted asks for no anchor"); }, signal: new AbortController().signal });
+      anchors: () => { throw new Error("a key that is not converted asks for no anchor"); },
+      dispatch: { rightHandBone: () => null, pawnCylinder: () => null }, signal: new AbortController().signal });
     releases.push(() => presentation.dispose());
     const { emit, note } = attachWithSkillCast(presentation);
     emit({ type: "skill-cast", casterId: "local-player", skillId: 999999, level: 1, hitTimeMilliseconds: 1080, targetId: "native-musveren" });

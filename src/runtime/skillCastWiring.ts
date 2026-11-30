@@ -3,7 +3,8 @@ import { skillCatalogKey, type NativeCatalogIndex } from "../assets/native/nativ
 import { readSkillSoundRowCatalog } from "../audio/skillSoundRowSelection";
 import { wireSkillSoundStages, type SkillSoundStages, type SkillSoundStagesContext } from "../audio/skillSoundStages";
 import { loadSpawnedActorSounds } from "../audio/spawnedActorSoundCues";
-import type { SkillCastInspection, SkillCastPresentation } from "../effects/skillCastPresentation";
+import { unspawnedSkillEffectActorLocation } from "../effects/skillDispatchEffectActor";
+import type { SkillCastEffectsInspection, SkillCastInspection, SkillCastPresentation } from "../effects/skillCastPresentation";
 import type { GameWorldAdapter } from "../world/GameWorldAdapter";
 
 export type SkillCastPresentationOutcome =
@@ -19,8 +20,12 @@ export interface SkillCastPresentations {
 export type SkillCastSoundSources = Pick<SkillSoundStagesContext, "rows" | "loadRowBundle" | "mixer" | "casterLocation" | "casterMeshClass" | "listener"
   | "nowSeconds">;
 
+const skillCastPresentationMissingReason = "no skill cast presentation";
+
+export type SkillCastEffectsOutcome = SkillCastEffectsInspection | { readonly unavailable: string };
+
 export interface SkillCastWiringContext extends SkillCastAnimationContext {
-  readonly presentation: Pick<SkillCastPresentation, "present"> | null;
+  readonly presentation: Pick<SkillCastPresentation, "present" | "observeStage" | "initEffectActorFollower" | "effectsInspection" | "advance"> | null;
   readonly presentationFailure: string | null;
   readonly sound: SkillCastSoundSources;
 }
@@ -29,6 +34,7 @@ export interface SkillCastWiring {
   readonly presentations: SkillCastPresentations;
   readonly animation: SkillCastAnimationWiring;
   readonly sound: SkillSoundStages;
+  effects(): SkillCastEffectsOutcome;
   update(elapsedSeconds: number): void;
   release(): void;
 }
@@ -38,7 +44,7 @@ export function servedSkillSoundRows(catalogIndex: Pick<NativeCatalogIndex, "key
   return { rows: readSkillSoundRowCatalog(catalogIndex), loadRowBundle: entityCatalogKey => loadSpawnedActorSounds(entityCatalogKey, catalogIndex, signal) };
 }
 
-export function presentSkillCasts(adapter: Pick<GameWorldAdapter, "subscribe">, presentation: SkillCastWiringContext["presentation"],
+export function presentSkillCasts(adapter: Pick<GameWorldAdapter, "subscribe">, presentation: Pick<SkillCastPresentation, "present"> | null,
   presentationFailure: string | null): SkillCastPresentations {
   const listeners = new Set<(outcome: SkillCastPresentationOutcome) => void>();
   let latestCast = 0, released = false;
@@ -49,7 +55,7 @@ export function presentSkillCasts(adapter: Pick<GameWorldAdapter, "subscribe">, 
   const unsubscribe = adapter.subscribe(event => {
     if (released || event.type !== "skill-cast") return;
     const cast = ++latestCast, key = skillCatalogKey(event.skillId, event.level);
-    if (!presentation) { publish(cast, { status: "unavailable", key, reason: presentationFailure ?? "no skill cast presentation" }); return; }
+    if (!presentation) { publish(cast, { status: "unavailable", key, reason: presentationFailure ?? skillCastPresentationMissingReason }); return; }
     void presentation.present(event).then(inspection => publish(cast, { status: "presented", key, inspection }),
       (failure: unknown) => publish(cast, { status: "failed", key, failure }));
   });
@@ -60,14 +66,18 @@ export function presentSkillCasts(adapter: Pick<GameWorldAdapter, "subscribe">, 
 }
 
 export function wireSkillCast(context: SkillCastWiringContext): SkillCastWiring {
-  const presentations = presentSkillCasts(context.adapter, context.presentation, context.presentationFailure);
+  const { presentation, presentationFailure } = context;
+  const presentations = presentSkillCasts(context.adapter, presentation, presentationFailure);
   const animation = wireSkillCastAnimation(context);
-  const sound = wireSkillSoundStages({ ...context.sound, adapter: context.adapter, casterId: context.casterId, stageTransitions: animation });
+  const unsubscribeEffectStages = presentation === null ? () => undefined : animation.subscribeStages(notice => presentation.observeStage(notice));
+  const sound = wireSkillSoundStages({ ...context.sound, adapter: context.adapter, casterId: context.casterId, stageTransitions: animation,
+    initEffectActorFollower: event => presentation === null ? () => unspawnedSkillEffectActorLocation : presentation.initEffectActorFollower(event) });
   return {
     presentations,
     animation,
     sound,
-    update(elapsedSeconds) { animation.update(elapsedSeconds); sound.update(); },
-    release() { sound.release(); animation.release(); presentations.release(); },
+    effects: () => presentation === null ? { unavailable: presentationFailure ?? skillCastPresentationMissingReason } : presentation.effectsInspection(),
+    update(elapsedSeconds) { animation.update(elapsedSeconds); presentation?.advance(elapsedSeconds); sound.update(); },
+    release() { sound.release(); unsubscribeEffectStages(); animation.release(); presentations.release(); },
   };
 }

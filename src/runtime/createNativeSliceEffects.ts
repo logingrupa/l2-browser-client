@@ -6,6 +6,7 @@ import type { NativeCatalogIndex } from "../assets/native/nativeCatalogIndex";
 import type { NativeSliceAdapter } from "../world/NativeSliceAdapter";
 import { buildCastSkillIndex } from "../effects/castSkillIndex";
 import { createSkillCastPresentation, type SkillCastPresentation } from "../effects/skillCastPresentation";
+import type { SkillDispatchEffectSources } from "../effects/skillDispatchEffectCast";
 import { loadNativeEffectComponents } from "../effects/nativeEffectComponents";
 import { createNativeEffectComponentPreview, type NativeEffectComponentPreview } from "../effects/nativeEffectComponentPreview";
 import { createNativeEffectInitPreview, type NativeEffectInitPreview } from "../effects/nativeEffectInitPreview";
@@ -13,6 +14,7 @@ import { createNativeEffectShotPreview, type NativeEffectShotPreview } from "../
 import { createNativePowerStrikePreview, type NativePowerStrikePreview } from "../effects/nativePowerStrikePreview";
 import { resolveNativePowerStrikeShotSource, resolveNativePowerStrikeShotTarget } from "../effects/nativePowerStrikeSource";
 import { failureText } from "./settledTasks";
+import type { MovementSourceCylinder } from "./worldMovementWiring";
 
 export interface NativeSliceEffects {
   effectComponents: NativeEffectComponentPreview | null;
@@ -34,19 +36,36 @@ export interface NativeSliceEffectInputs {
   fighter: AssetPackage;
   musveren: NativeNpcProfile;
   casterCollisionRadiusMetres: number;
+  casterRightHandBone: CasterRightHandBoneBinding | null;
+  pawnCylinder: (entityId: string) => MovementSourceCylinder | null;
   specialAttackPreview: { clip: string | null; reason: string | null };
   signal: AbortSignal;
   validateLifetime: () => void;
   addRelease: (release: () => void) => void;
 }
 
+export interface CasterRightHandBoneBinding {
+  readonly entityId: string;
+  readonly boneName: string;
+}
+
+export function registryRightHandBone(registry: Pick<EntityRegistry, "attachmentAnchor">,
+  binding: CasterRightHandBoneBinding | null): SkillDispatchEffectSources["rightHandBone"] {
+  return casterId => {
+    if (binding === null || casterId !== binding.entityId) return null;
+    const anchor = registry.attachmentAnchor(casterId, "right-hand");
+    return anchor === null ? null : { boneName: binding.boneName, anchor };
+  };
+}
+
 const localPlayerAlive = (registry: EntityRegistry) => () => (registry.localPlayer?.health ?? 0) > 0;
 
 function createRegistrySkillCastPresentation(inputs: NativeSliceEffectInputs): Pick<NativeSliceEffects, "skillCast" | "skillCastFailure"> {
-  const { scene, registry, catalogIndex, signal } = inputs;
+  const { scene, registry, catalogIndex, signal, casterRightHandBone, pawnCylinder } = inputs;
   try {
     const skillCast = createSkillCastPresentation({ scene, catalogIndex, castSkillIndex: buildCastSkillIndex(inputs.effectComponentRecords), signal,
-      anchors: entityId => { const pivot = registry.actorPivot(entityId); return pivot?.isValid() ? pivot.root : null; } });
+      anchors: entityId => { const pivot = registry.actorPivot(entityId); return pivot?.isValid() ? pivot.root : null; },
+      dispatch: { pawnCylinder, rightHandBone: registryRightHandBone(registry, casterRightHandBone) } });
     inputs.addRelease(() => skillCast.dispose());
     return { skillCast, skillCastFailure: null };
   } catch (error) {

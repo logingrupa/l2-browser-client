@@ -1,10 +1,13 @@
 import { rotatorSineFromTable, type RotatorUnits } from "../../../shared/math/rotator";
+import { truncateToInt32 } from "../../../shared/math/x87IntegerConversion";
+import { DYNAMIC_LIGHT_CONSTANTS } from "./dynamicLightEngineConstants";
 import type { NativeVector3 } from "./lightmapRebuildTypes";
 
 type CoordinateAxes = readonly [xAxis: NativeVector3, yAxis: NativeVector3, zAxis: NativeVector3];
 
 const quarterTurnUnits = 0x4000;
 const unitCoordinatesXAxis: NativeVector3 = [1, 0, 0];
+const { vectorRotationUnitsPerTurn, vectorRotationRadiansPerTurn } = DYNAMIC_LIGHT_CONSTANTS;
 
 export function sineTableSine(angle: number): number {
   return rotatorSineFromTable(angle | 0);
@@ -38,4 +41,13 @@ export function rotatorVector(rotation: RotatorUnits): NativeVector3 {
   const afterRoll = transformVectorByAxes(unitCoordinatesXAxis, rollAxes(rotation.roll));
   const afterPitch = transformVectorByAxes(afterRoll, pitchAxes(rotation.pitch));
   return transformVectorByAxes(afterPitch, yawAxes(rotation.yaw));
+}
+
+function radiansToRotationUnits(radians: number): number {
+  return truncateToInt32((radians * vectorRotationUnitsPerTurn.value) / vectorRotationRadiansPerTurn.value) | 0;
+}
+
+export function vectorRotation([x, y, z]: NativeVector3): RotatorUnits {
+  const horizontalLength = Math.sqrt(x * x + y * y);
+  return { pitch: radiansToRotationUnits(Math.atan2(z, horizontalLength)), yaw: radiansToRotationUnits(Math.atan2(y, x)), roll: 0 };
 }

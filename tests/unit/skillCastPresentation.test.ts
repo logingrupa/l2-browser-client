@@ -38,6 +38,7 @@ vi.mock("../../src/effects/loadEffectComponent", () => ({
 const spriteFixture = readSyntheticParticleFixture("synthetic-sprite");
 const actorObject = spriteFixture.actor.object;
 const releases: (() => void)[] = [];
+const noDispatchSources = { rightHandBone: () => null, pawnCylinder: () => null };
 afterEach(() => { releases.splice(0).reverse().forEach(release => release()); bundlesByManifestSha256.clear(); });
 
 function casterStage(effectObject: string): EffectStageRecord {
@@ -92,7 +93,7 @@ describe("skill cast presentation", () => {
     const { scene, anchors } = presentationScene(["local-player", "npc-1"]);
     const presentation = createSkillCastPresentation({
       scene, catalogIndex: catalogIndexOf([convertedSkill(7, 2)]), castSkillIndex: buildCastSkillIndex([effectComponentRecord(7, 2, manifestSha256)]),
-      anchors: entityId => anchors.get(entityId) ?? null, signal: new AbortController().signal,
+      anchors: entityId => anchors.get(entityId) ?? null, dispatch: noDispatchSources, signal: new AbortController().signal,
     });
     releases.push(() => presentation.dispose());
     const inspection = await presentation.present({ type: "skill-cast", casterId: "local-player", skillId: 7, level: 2, hitTimeMilliseconds: 1080, targetId: "npc-1" });
@@ -111,7 +112,7 @@ describe("skill cast presentation", () => {
     const { scene, anchors } = presentationScene(["local-player", "npc-1"]);
     const presentations = [0, 1].map(() => createSkillCastPresentation({
       scene, catalogIndex: catalogIndexOf([convertedSkill(7, 2)]), castSkillIndex: buildCastSkillIndex([effectComponentRecord(7, 2, manifestSha256)]),
-      anchors: entityId => anchors.get(entityId) ?? null, signal: new AbortController().signal,
+      anchors: entityId => anchors.get(entityId) ?? null, dispatch: noDispatchSources, signal: new AbortController().signal,
     }));
     for (const presentation of presentations) releases.push(() => presentation.dispose());
     resourceCachesPassedToBundleLoads.length = 0;
@@ -128,7 +129,7 @@ describe("skill cast presentation", () => {
     const { scene, anchors } = presentationScene(["local-player"]);
     const presentation = createSkillCastPresentation({
       scene, catalogIndex: catalogIndexOf([]), castSkillIndex: buildCastSkillIndex([]),
-      anchors: entityId => anchors.get(entityId) ?? null, signal: new AbortController().signal,
+      anchors: entityId => anchors.get(entityId) ?? null, dispatch: noDispatchSources, signal: new AbortController().signal,
     });
     releases.push(() => presentation.dispose());
     const inspection = await presentation.present({ type: "skill-cast", casterId: "local-player", skillId: 8, level: 1, hitTimeMilliseconds: 1080 });
@@ -142,7 +143,7 @@ describe("skill cast presentation", () => {
     const { scene, anchors } = presentationScene(["local-player"]);
     const presentation = createSkillCastPresentation({
       scene, catalogIndex: catalogIndexOf([convertedSkill(9, 1)]), castSkillIndex: buildCastSkillIndex([effectComponentRecord(9, 1, manifestSha256)]),
-      anchors: entityId => anchors.get(entityId) ?? null, signal: new AbortController().signal,
+      anchors: entityId => anchors.get(entityId) ?? null, dispatch: noDispatchSources, signal: new AbortController().signal,
     });
     releases.push(() => presentation.dispose());
     const inspection = await presentation.present({ type: "skill-cast", casterId: "local-player", skillId: 9, level: 1, hitTimeMilliseconds: 1080 });
@@ -159,7 +160,7 @@ describe("skill cast presentation", () => {
     const { scene, anchors } = presentationScene(["local-player"]);
     const presentation = createSkillCastPresentation({
       scene, catalogIndex: catalogIndexOf([convertedSkill(10, 1)]), castSkillIndex: buildCastSkillIndex([effectComponentRecord(10, 1, manifestSha256)]),
-      anchors: entityId => anchors.get(entityId) ?? null, signal: new AbortController().signal,
+      anchors: entityId => anchors.get(entityId) ?? null, dispatch: noDispatchSources, signal: new AbortController().signal,
     });
     releases.push(() => presentation.dispose());
     const inspection = await presentation.present({ type: "skill-cast", casterId: "local-player", skillId: 10, level: 1, hitTimeMilliseconds: 1080 });
@@ -174,7 +175,7 @@ describe("skill cast presentation", () => {
     const presentation = createSkillCastPresentation({
       scene, catalogIndex: catalogIndexOf([convertedSkill(12, 1, [beamGapReason])]),
       castSkillIndex: buildCastSkillIndex([effectComponentRecord(12, 1, manifestSha256)]),
-      anchors: entityId => anchors.get(entityId) ?? null, signal: new AbortController().signal,
+      anchors: entityId => anchors.get(entityId) ?? null, dispatch: noDispatchSources, signal: new AbortController().signal,
     });
     releases.push(() => presentation.dispose());
     const inspection = await presentation.present({ type: "skill-cast", casterId: "local-player", skillId: 12, level: 1, hitTimeMilliseconds: 1080 });
@@ -192,7 +193,7 @@ describe("skill cast presentation", () => {
     const { scene, anchors } = presentationScene(["local-player"]);
     const presentation = createSkillCastPresentation({
       scene, catalogIndex: catalogIndexOf([convertedSkill(11, 1)]), castSkillIndex: buildCastSkillIndex([effectComponentRecord(11, 1, manifestSha256)]),
-      anchors: entityId => anchors.get(entityId) ?? null, signal: new AbortController().signal,
+      anchors: entityId => anchors.get(entityId) ?? null, dispatch: noDispatchSources, signal: new AbortController().signal,
     });
     releases.push(() => presentation.dispose());
     const cast = { type: "skill-cast", casterId: "local-player", skillId: 11, level: 1, hitTimeMilliseconds: 1080 } as const;

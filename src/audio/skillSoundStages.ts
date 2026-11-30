@@ -2,6 +2,7 @@ import type { SkillCastAnimationWiring, SkillCastStageNotice } from "../animatio
 import type { SkillCastStageTransition } from "../animation/skillCastStageRunner";
 import type { NativeSkillSoundRowJoin } from "../assets/native/nativeCatalogIndex";
 import type { SkillCastEvent } from "../effects/skillCastPresentation";
+import type { SkillEffectActorLocation } from "../effects/skillDispatchEffectActor";
 import { failureText } from "../runtime/settledTasks";
 import type { GameWorldAdapter } from "../world/GameWorldAdapter";
 import { worldDistanceToSource, type WorldPosition } from "../world/sourceFrame";
@@ -13,7 +14,7 @@ import type { SkillSoundRowCandidate, SkillSoundRowCatalog } from "./skillSoundR
 import type { SpawnedActorSoundsOutcome } from "./spawnedActorSoundCues";
 import type { WorldAudioMixer, WorldAudioVector, WorldAudioVoice } from "./WorldAudioMixer";
 
-export const skillSoundStageGaps = ["skill-sound-stage-member-use-unverified", "skill-sound-stage-1-actor-unwired",
+export const skillSoundStageGaps = ["skill-sound-stage-member-use-unverified", "skill-sound-stage-1-init-emitter-gate-unported",
   "skill-sound-race-voice-mesh-index-assumes-unflagged-caster:+0x694&4", "skill-sound-race-voice-owner-pawn-unstaged:+0x718",
   "skill-sound-race-voice-flagged-caster-default-untraced:+0x698"] as const;
 const skillSoundListenerUnavailableGap = "skill-sound-listener-unavailable";
@@ -39,6 +40,7 @@ export interface SkillSoundStagesContext {
   readonly loadRowBundle: (entityCatalogKey: string) => Promise<SpawnedActorSoundsOutcome>;
   readonly mixer: Pick<WorldAudioMixer, "register" | "prepare" | "startVoice" | "stopOwner">;
   readonly casterLocation: () => WorldPosition | null;
+  readonly initEffectActorFollower: (event: SkillCastEvent) => () => SkillEffectActorLocation;
   readonly casterMeshClass: string | null;
   readonly listener: () => WorldAudioVector | null;
   readonly nowSeconds: () => number;
@@ -126,6 +128,7 @@ interface FiredStage {
   readonly trigger: string;
   readonly firedAtSeconds: number;
   readonly startLocation: WorldAudioVector | null;
+  readonly follow: () => SkillEffectActorLocation;
 }
 
 interface CastSound {
@@ -141,6 +144,7 @@ interface CastSound {
 
 interface FollowedVoice {
   readonly voice: WorldAudioVoice;
+  readonly follow: () => SkillEffectActorLocation;
   gain: NativePlaySoundGain;
   lastLocation: WorldAudioVector | null;
   detached: boolean;
@@ -224,6 +228,10 @@ export function wireSkillSoundStages(context: SkillSoundStagesContext): SkillSou
   const owner = `skill-sound-stages:${context.casterId}`, followedVoices = new Set<FollowedVoice>();
   const preparedBundles = new Map<string, Promise<SpawnedActorSoundsOutcome>>();
   let casts = 0, superseded = 0, played = 0, dropped = 0, released = false, current: CastSound | null = null;
+  const followCaster = (): SkillEffectActorLocation => {
+    const location = context.casterLocation();
+    return location === null ? { status: "gone" } : { status: "following", location };
+  };
 
   const preparedBundleOf = (entityCatalogKey: string): Promise<SpawnedActorSoundsOutcome> => {
     const cached = preparedBundles.get(entityCatalogKey);
@@ -247,7 +255,7 @@ export function wireSkillSoundStages(context: SkillSoundStagesContext): SkillSou
       ...(distanceUnits === null || fired.startLocation === null ? {} : { position: fired.startLocation }) });
     if (voice) {
       played += 1;
-      followedVoices.add({ voice, gain, lastLocation: fired.startLocation, detached: false });
+      followedVoices.add({ voice, follow: fired.follow, gain, lastLocation: fired.startLocation, detached: false });
     } else dropped += 1;
     return { gain, voiceId: voice?.id ?? null };
   };
@@ -264,7 +272,8 @@ export function wireSkillSoundStages(context: SkillSoundStagesContext): SkillSou
       return { status: "unresolved", reason: `skill-sound-race-voice-served-mesh-class-differs:${raceVoice.selection}:${raceVoice.meshClass}` };
     }
     if (raceVoice.status === "unplayable") return { status: "unresolved", reason: raceVoice.reason };
-    const { gain, voiceId } = startFollowedVoice(raceVoice.key, raceVoice.volumeByte, raceVoice.radiusUnits, fired, listener, offsetSeconds);
+    const { gain, voiceId } = startFollowedVoice(raceVoice.key, raceVoice.volumeByte, raceVoice.radiusUnits, { ...fired, follow: followCaster }, listener,
+      offsetSeconds);
     return { status: "played", meshType, meshClass, selection: raceVoice.selection, reference: raceVoice.reference,
       object: raceVoice.object, gain, voiceId };
   };
@@ -314,7 +323,8 @@ export function wireSkillSoundStages(context: SkillSoundStagesContext): SkillSou
     if (stage === null) return;
     if ("unplayed" in stage) { if (!cast.gaps.includes(stage.unplayed)) cast.gaps.push(stage.unplayed); return; }
     if (cast.firedStages.some(fired => fired.stage === stage.stage)) return;
-    const fired: FiredStage = { ...stage, firedAtSeconds: context.nowSeconds(), startLocation: vectorOf(context.casterLocation()) };
+    const fired: FiredStage = { ...stage, firedAtSeconds: context.nowSeconds(), startLocation: vectorOf(context.casterLocation()),
+      follow: stage.stage === 1 ? context.initEffectActorFollower(cast.event) : followCaster };
     cast.firedStages.push(fired);
     if (cast.status === "ready") play(cast, fired);
   };
@@ -332,11 +342,12 @@ export function wireSkillSoundStages(context: SkillSoundStagesContext): SkillSou
       soundVolume: nativeAudioSubsystemSoundVolume, attenuation: nativePlaySoundAttenuation, gaps: skillSoundStageGaps }),
     update() {
       if (released) return;
-      const casterLocation = vectorOf(context.casterLocation()), listener = context.listener();
+      const listener = context.listener();
       for (const followed of [...followedVoices]) {
         if (!followed.voice.active()) { followedVoices.delete(followed); continue; }
-        if (casterLocation === null) followed.detached = true;
-        if (!followed.detached) followed.lastLocation = casterLocation;
+        const followedActor = followed.follow();
+        if (followedActor.status === "gone") followed.detached = true;
+        if (!followed.detached && followedActor.status === "following") followed.lastLocation = vectorOf(followedActor.location);
         const distanceUnits = distanceUnitsBetween(followed.lastLocation, listener);
         followed.gain = followed.detached ? detachedNativePlaySoundGain(followed.gain, distanceUnits)
           : nativePlaySoundGain(followed.gain.volumeByte, followed.gain.radiusUnits, distanceUnits);

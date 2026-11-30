@@ -2,6 +2,7 @@ import { vi } from "vitest";
 import type { SkillCastStageNotice } from "../../../src/animation/skillCastAnimationWiring";
 import type { SkillCastStageTransition } from "../../../src/animation/skillCastStageRunner";
 import type { SkillCastEvent } from "../../../src/effects/skillCastPresentation";
+import { unspawnedSkillEffectActorLocation, type SkillEffectActorLocation } from "../../../src/effects/skillDispatchEffectActor";
 import type { SpawnedActorSoundsOutcome } from "../../../src/audio/spawnedActorSoundCues";
 import { readSkillSoundRowCatalog } from "../../../src/audio/skillSoundRowSelection";
 import { wireSkillSoundStages, type SkillSoundStagesContext } from "../../../src/audio/skillSoundStages";
@@ -14,7 +15,7 @@ import { servedAttackShot167Record } from "./servedSpecialAttackClipFixture";
 export const localPlayerId = "local-player";
 export const untargetedPowerStrikeCast: SkillCastEvent = { type: "skill-cast", casterId: localPlayerId, skillId: 3, level: 1, hitTimeMilliseconds: 1080 };
 export const powerStrikeCast: SkillCastEvent = { ...untargetedPowerStrikeCast, targetId: "native-musveren" };
-export const initTransition: SkillCastStageTransition = { kind: "init", atSeconds: 0 };
+export const initTransition: SkillCastStageTransition = { kind: "init", atSeconds: 0, shotTimeSeconds: Math.fround(1.08) };
 export const shotTransition: Extract<SkillCastStageTransition, { kind: "shot" }> = { kind: "shot", atSeconds: 1.08,
   clipSeconds: servedAttackShot167Record.timeSeconds, pending: 2 };
 export const reviewedFighterMeshClass = "LineageWarrior.MFighter";
@@ -51,14 +52,16 @@ export function fakeMixer() {
 export function wireSounds(patch: Partial<SkillSoundStagesContext> = {}) {
   const castListeners: ((event: WorldEvent) => void)[] = [], stageListeners: ((notice: SkillCastStageNotice) => void)[] = [];
   const { mixer, voices } = fakeMixer();
-  const state = { caster: { x: 1, y: 2, z: 3 } as WorldPosition | null, listener: [1, 2, 3] as WorldAudioVector | null, now: 10 };
+  const state = { caster: { x: 1, y: 2, z: 3 } as WorldPosition | null, listener: [1, 2, 3] as WorldAudioVector | null, now: 10,
+    initEffectActor: unspawnedSkillEffectActorLocation as SkillEffectActorLocation };
   const loadRowBundle = vi.fn((_entityCatalogKey: string) => Promise.resolve<SpawnedActorSoundsOutcome>({ bundle: servedPowerStrikeRowBundle(), reason: null }));
   const sounds = wireSkillSoundStages({
     adapter: { subscribe: listener => { castListeners.push(listener); return () => { castListeners.splice(castListeners.indexOf(listener), 1); }; } },
     casterId: localPlayerId,
     stageTransitions: { subscribeStages: listener => { stageListeners.push(listener); return () => { stageListeners.splice(stageListeners.indexOf(listener), 1); }; } },
     rows: readSkillSoundRowCatalog(skillSoundRowCatalogIndex([{ entityCatalogKey: servedPowerStrikeRowEntityKey, join: powerStrikeRowJoin }])),
-    loadRowBundle, mixer, casterLocation: () => state.caster, casterMeshClass: reviewedFighterMeshClass, listener: () => state.listener, nowSeconds: () => state.now,
+    loadRowBundle, mixer, casterLocation: () => state.caster, initEffectActorFollower: () => () => state.initEffectActor, casterMeshClass: reviewedFighterMeshClass,
+    listener: () => state.listener, nowSeconds: () => state.now,
     ...patch,
   });
   const cast = (event: SkillCastEvent = powerStrikeCast) => { for (const listener of [...castListeners]) listener(event); };
