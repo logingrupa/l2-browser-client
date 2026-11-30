@@ -45,7 +45,7 @@ GREMLIN_ROW = {'npc_id': 20001, 'mesh_name': 'LineageMonsters.gremlin_m00', 'att
                'defense_sound1': [{'param_defense_sound1': 'MonSound.Hit_Wet_4'}],
                'damage_sound': [{'param_damage_sound': 'MonSound.gremlin_dmg_1'}, {'param_damage_sound': 'MonSound.gremlin_dmg_9'},
                                 {'param_damage_sound': 'MonSound.gremlin_dmg_2'}],
-               'sound_vol': 1234.5, 'sound_radius': 0.25, 'sound_random': 70.125}
+               'sound_radius': 1234.5, 'sound_vol': 0.25, 'sound_random': 70.125}
 GREMLIN_ACTOR_ROW = {'table': 'npcgrp', 'kind': 'actor', 'label': 'Gremlin (npcgrp npc_id 20001)', 'catalogId': 'npc-model:gremlin',
                      'sourceObject': 'LineageMonsters.gremlin_m00', 'match': [{'pointer': '/npc_id', 'value': 20001}]}
 
@@ -137,10 +137,10 @@ class ActorSoundRecipeTests(ActorSoundCorpusFixture):
         self.assertEqual([(slot['status'], slot['dependencyId']) for slot in roles['attackItem']['slots']], [('empty', None)])
         self.assertEqual(actor_sound_reference_counts(manifest), {'exactIdentity': 0, 'uniquePackageLeafCandidate': 3, 'unresolved': 1, 'empty': 1})
 
-    def test_the_swapped_npcgrp_labels_reach_the_manifest_as_native_radius_and_volume_unrounded(self):
+    def test_the_npcgrp_floats_reach_the_manifest_as_native_radius_volume_and_random_unrounded(self):
         _, manifest = self.built_manifest()
         self.assertEqual(manifest['selections'][0]['numeric'], {'soundRadius': 1234.5, 'soundVolume': 0.25, 'soundRandom': 70.125})
-        self.assertEqual(NPC_NATIVE_NUMERIC_FIELDS, {'soundRadius': 'sound_vol', 'soundVolume': 'sound_radius', 'soundRandom': 'sound_random'})
+        self.assertEqual(NPC_NATIVE_NUMERIC_FIELDS, {'soundRadius': 'sound_radius', 'soundVolume': 'sound_vol', 'soundRandom': 'sound_random'})
 
     def test_unbound_roles_and_unadmitted_references_become_gap_rows_and_an_empty_field_records_none(self):
         _, manifest = self.built_manifest()

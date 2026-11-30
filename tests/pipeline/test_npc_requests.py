@@ -144,13 +144,13 @@ class SoundIdentityLabelTests(unittest.TestCase):
 
     def test_a_reference_without_candidate_is_unresolved_and_an_empty_reference_is_recorded_as_empty_without_a_gap(self):
         row = {'attack_sound1': [{'param_attack_sound1': ''}], 'defense_sound1': [{'param_defense_sound1': 'MonSound.Hit_Missing_1'}],
-               'damage_sound': [{'param_damage_sound': 'NoSuchSound.thing'}], 'sound_vol': 50.0, 'sound_radius': 250.0}
+               'damage_sound': [{'param_damage_sound': 'NoSuchSound.thing'}], 'sound_radius': 50.0, 'sound_vol': 250.0}
         labels = self.labels(row, {'monsound': ['MonSound.gremlin.gremlin_dmg_1']})
         self.assertEqual((labels[('attack_sound1', 0)]['status'], labels[('attack_sound1', 0)]['gapReason']), ('empty', None))
         self.assertEqual(labels[('defense_sound1', 0)]['gapReason'], 'sound-identity-unresolved')
         self.assertEqual((labels[('damage_sound', 0)]['status'], labels[('damage_sound', 0)]['gapReason']),
                          ('sound-package-not-in-client', 'sound-identity-unresolved'))
-        self.assertEqual(label_npc_sound_identities(row, {})['numericFields'], {'sound_vol': 50.0, 'sound_radius': 250.0})
+        self.assertEqual(label_npc_sound_identities(row, {})['numericFields'], {'sound_radius': 50.0, 'sound_vol': 250.0})
 
     def test_effect_references_are_binding_records_only(self):
         self.assertEqual(npc_effect_binding_record({'attack_effect': 'LineageEffect.p_u002_a', 'deco_effect': []}),

@@ -10,7 +10,8 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 
 from native_assets_lib import npc_table_row_audit
-from native_assets_lib.npc_table_row_audit import audited_npc_table_row, npc_table_row_spans
+from native_assets_lib.npc_table_row_audit import audited_npc_table_row, npc_table_row_layout, npc_table_row_spans
+from native_catalog.table_layout_pins import CLIENT_DERIVED_LAYOUTS
 from native_catalog.ue2 import FormatError
 
 SYNTHETIC_ROW_LAYOUT = ET.fromstring('<for name="npc" size="#data"><node name="id" reader="UINT"/><node name="flag" reader="UCHAR"/></for>')
@@ -50,6 +51,22 @@ class NpcTableRowAuditTests(unittest.TestCase):
         for index in (-1, 3):
             with self.subTest(index=index), self.assertRaisesRegex(FormatError, 'count/index mismatch'):
                 audited_npc_table_row(row_spans, index)
+
+
+class NpcTableRowLayoutTests(unittest.TestCase):
+    def decoded_npcgrp_schema(self, file, sha256):
+        return {'schema': {'file': file, 'sha256': sha256, 'layout': 'Interlude'}}
+
+    def test_the_row_layout_is_the_pinned_npcgrp_layout_with_radius_then_volume_then_random(self):
+        npcgrp_layout = CLIENT_DERIVED_LAYOUTS['npcgrp']
+        row_layout = npc_table_row_layout(self.decoded_npcgrp_schema(npcgrp_layout['file'], npcgrp_layout['sha256']))
+        float_names = [node.get('name') for node in row_layout if node.get('reader') == 'FLOAT']
+        self.assertEqual(float_names, ['npc_speed', 'sound_radius', 'sound_vol', 'sound_random'])
+
+    def test_a_table_decoded_with_the_third_party_npcgrp_layout_is_refused(self):
+        derived_from = CLIENT_DERIVED_LAYOUTS['npcgrp']['evidence']['derivedFrom']
+        with self.assertRaisesRegex(FormatError, 'not the pinned layout recipes/data/table-layouts/npcgrp.xml'):
+            npc_table_row_layout(self.decoded_npcgrp_schema(derived_from['file'], derived_from['sha256']))
 
 
 if __name__ == '__main__':

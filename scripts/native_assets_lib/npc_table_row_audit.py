@@ -2,8 +2,10 @@ import hashlib
 from typing import NamedTuple
 import xml.etree.ElementTree as ET
 
-from native_catalog.tables import SCHEMA_ROOT, SCHEMA_HASHES, checked_bytes, read_nodes, read_value
+from native_catalog.tables import checked_bytes, read_nodes, read_value, table_layout_schema
 from native_catalog.ue2 import FormatError, Reader
+
+NPC_TABLE_LAYOUT_NAME = 'npcgrp'
 
 
 class NpcTableRowSpans(NamedTuple):
@@ -15,7 +17,10 @@ class NpcTableRowSpans(NamedTuple):
 
 def npc_table_row_layout(table):
     schema = table['schema']
-    document = ET.fromstring(checked_bytes(SCHEMA_ROOT / schema['file'], SCHEMA_HASHES[schema['file']]))
+    layout_schema = table_layout_schema(NPC_TABLE_LAYOUT_NAME)
+    if (schema['file'], schema['sha256']) != (layout_schema.name, layout_schema.sha256):
+        raise FormatError(f'NPC table was decoded with {schema["file"]}, not the pinned layout {layout_schema.name}')
+    document = ET.fromstring(checked_bytes(layout_schema.path, layout_schema.sha256))
     layouts = [node for node in document if node.get('pattern') == schema['layout']]
     if len(layouts) != 1:
         raise FormatError('NPC table layout is not unique')

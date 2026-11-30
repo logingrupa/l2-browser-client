@@ -291,7 +291,7 @@ def prepare(root, recipe_path):
                     'gainRadiusRandomSpatialPolicy': 'native numbers carried (npcgrp floats by native offset, ALAudio.int sections); '
                                                      'output attenuation unproved'},
         'limits': ['Original table names, fields, global ordinals and full raw rows are retained; empty strings stay empty and are never defaulted.',
-                   'Role names follow the statically proved Q4 routes; npcgrp sound_vol/sound_radius decoded labels are swapped and are exposed only through nativeNumeric (soundRadius/soundVolume/soundRandom).',
+                   'Role names follow the statically proved Q4 routes.',
                    'Group-less table strings admit only a unique package-plus-leaf candidate; that is not native name resolution.',
                    'Existing original WAV bytes are copied unchanged. No re-export, resampling, downmixing or decode is performed.',
                    'No onset, slot choice, probability, gain, attenuation or gameplay hit rule is decided by this dependency package.']}

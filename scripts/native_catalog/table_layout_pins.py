@@ -18,7 +18,6 @@ SCHEMA_HASHES = {
     'dats/logongrp.xml': '8a7a243d7901c1e925c1cb0036f899e5bcc370d17343a188c0e33d5d9486aa4b',
     'dats/mobskillanimgrp.xml': 'f94a21d1ead51c6606a95efdffa23257b5aa51ef89adfcb9c62e82267a040079',
     'dats/musicinfo.xml': '8e5fde40e853bd40793b8eae94f85ab2809fc73c450a96e457ce0466a6fdd031',
-    'dats/npcgrp.xml': 'bdb22cce0fb2e9e2abc29714ba425280dba032e51f87ceeccf2c8110e4af9f79',
     'dats/npcname.xml': '18dc3bfb5de2055257e64818d55ca13354694961c08fee50b9b62951eedd681a',
     'dats/obscene.xml': '7a74aa31802d710fc3dc1e5ca1586d143451c3ac8b8b2e4905cd3890e567f39f',
     'dats/optiondata_client.xml': '0f716034f5d0ef83735c91ac03fe69e7cdf1dc72e79178bb48812f6037d61a9a',
@@ -64,6 +63,27 @@ CLIENT_DERIVED_LAYOUTS = {
             'loader': 'FL2GameData::ServerNameLoad at 0x10454410 reads the UINT count, then that many UINT slot ids each followed by an FL2ServerName into slot[id]; the client loads only the first count records',
             'recordSerializer': 'FL2ServerName::Serialize at 0x10446b60 reads the in-use INT and two Core.dll FStrings into a 28-byte slot',
             'slotTable': 'FL2GameData::ServerNameClear at 0x10447b50 walks 0xc8 slots of stride 0x1c; FL2SystemMsg::Serialize at 0x10446a20 reads the SystemMsg in-use INT first',
+        },
+    },
+    'npcgrp': {
+        'file': 'recipes/data/table-layouts/npcgrp.xml',
+        'sha256': '44c8f82226f7b68ba4e018e450da29d58e76b75b244d7cc33e9df9596296609e',
+        'evidence': {
+            **ENGINE_LIBRARY_EVIDENCE,
+            'reader': 'FL2NpcData::Serialize at 0x104654f0 reads the +0xc4 name and +0xc8 INT, then three floats into this+0xcc, +0xd0 and +0xd4 '
+                      '(0x10465755, 0x10465762, 0x1046576f), then INTs +0xd8 and +0xdc; this order walks all 6519 rows to the SafePackage trailer',
+            'loader': 'FL2GameData::NpcDataLoad at 0x1047c230 opens Npcgrp.dat (0x1089a21c, pushed at 0x1047c272) and for every row calls '
+                      '0x1047c37d -> 0x10309e0d (jmp) -> FL2NpcData::Serialize 0x104654f0',
+            'fieldNames': 'the text path stores sound_radius (0x1089c514) to +0xcc at 0x1047c88d, sound_vol (0x1089b62c) to +0xd0 at 0x1047c8a4 '
+                          'and sound_random (0x1089c4f4) to +0xd4 at 0x1047c8bb',
+            'consumers': 'GetAttackItemSound 0x1061ec50 NPC branch 0x1061edaf returns +0xcc as the radius (0x1061ee14) and +0xd0 as the volume '
+                         '(0x1061ee1f); the damage getter 0x1061f9a0 plays when appRand()%100 <= +0xd4 (0x1061fa0f)',
+            'derivedFrom': {
+                'file': 'dats/npcgrp.xml',
+                'sha256': 'bdb22cce0fb2e9e2abc29714ba425280dba032e51f87ceeccf2c8110e4af9f79',
+                'change': 'the Interlude block only, with its first two sound floats named sound_radius then sound_vol where the third-party schema '
+                          'names them sound_vol then sound_radius',
+            },
         },
     },
 }

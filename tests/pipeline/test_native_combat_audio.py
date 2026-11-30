@@ -61,7 +61,7 @@ class CombatAudioFixture(unittest.TestCase):
         self.npc_rows = [{'npc_id': 1, 'mesh_name': 'Other.mesh'},
                          {'npc_id': 21622, 'mesh_name': 'LineageMonsters.field_stalker_m00', 'attack_sound1': [{'param_attack_sound1': ''}],
                           'defense_sound1': [{'param_defense_sound1': 'MonSound.Hit_Wet_2'}],
-                          'damage_sound': [{'param_damage_sound': 'MonSound.field_stalker_dmg_1'}], 'sound_vol': 50.0, 'sound_radius': 250.0,
+                          'damage_sound': [{'param_damage_sound': 'MonSound.field_stalker_dmg_1'}], 'sound_radius': 50.0, 'sound_vol': 250.0,
                           'sound_random': 70.0}]
         self.recipe = {'schemaVersion': 1, 'kind': subject.RECIPE_KIND, 'referencePolicy': copy.deepcopy(subject.POLICY),
             'corpus': {'root': 'inputs/corpus'}, 'tables': {}, 'selections': [
@@ -70,7 +70,7 @@ class CombatAudioFixture(unittest.TestCase):
                  'roles': {'attackItem': 'attack_sound', 'defense': 'defense_sound', 'damage': 'damage_sound'}},
                 {'id': 'musveren', 'kind': 'actor', 'catalogId': 'musveren:0', 'sourceObject': 'LineageMonsters.field_stalker_m00', 'table': 'npcgrp',
                  'match': [{'pointer': '/npc_id', 'value': 21622}], 'join': [{'pointer': '/mesh_name', 'value': 'LineageMonsters.field_stalker_m00'}],
-                 'roles': {'attackItem': 'attack_sound1', 'defense': 'defense_sound1', 'damage': 'damage_sound'}, 'numericFields': ['sound_vol', 'sound_radius']}]}
+                 'roles': {'attackItem': 'attack_sound1', 'defense': 'defense_sound1', 'damage': 'damage_sound'}, 'numericFields': ['sound_radius', 'sound_vol']}]}
         self.save()
 
     def write(self, name, data):
@@ -139,7 +139,7 @@ class CombatAudioBundleTests(CombatAudioFixture):
         self.assertEqual(male['rowOrdinal'], 0); self.assertEqual(male['raw'], self.char_rows[0])
         self.assertEqual([slot['reference'] for slot in male['roles']['attackItem']['slots']], ['ItemSound.fist_2', 'ItemSound.fist_1'])
         self.assertEqual(male['roles']['attackItem']['slots'][0]['sourcePointer'], '/data/Char/0/attack_sound/0/param_attack_sound')
-        self.assertEqual(npc['rowOrdinal'], 1); self.assertEqual(npc['numeric'], {'sound_vol': 50.0, 'sound_radius': 250.0})
+        self.assertEqual(npc['rowOrdinal'], 1); self.assertEqual(npc['numeric'], {'sound_radius': 50.0, 'sound_vol': 250.0})
         empty = npc['roles']['attackItem']['slots'][0]
         self.assertEqual((empty['status'], empty['reference'], empty['dependencyId']), ('empty', '', None))
         self.assertEqual(manifest['coverage']['slotStatuses'], {'empty': 1, 'unique-package-leaf-candidate': 6})
@@ -190,13 +190,13 @@ class CombatAudioBundleTests(CombatAudioFixture):
         self.recipe['expectedCoverage'] = {'selections': 99}; self.write('recipes/combat.json', json_bytes(self.recipe))
         self.fails_read_only('Selected coverage differs')
 
-    def test_native_numeric_renames_the_swapped_npc_labels(self):
+    def test_native_numeric_names_each_npc_float_by_its_native_meaning(self):
         self.recipe['selections'][1].pop('numericFields')
-        self.recipe['selections'][1]['nativeNumeric'] = {'soundRadius': 'sound_vol', 'soundVolume': 'sound_radius', 'soundRandom': 'sound_random'}
+        self.recipe['selections'][1]['nativeNumeric'] = {'soundRadius': 'sound_radius', 'soundVolume': 'sound_vol', 'soundRandom': 'sound_random'}
         self.save(); npc = self.selection(self.manifest(), 'musveren')
         self.assertEqual(npc['numeric'], {'soundRadius': 50.0, 'soundVolume': 250.0, 'soundRandom': 70.0})
-        self.assertEqual(npc['numericSource']['soundRadius'], {'decodedField': 'sound_vol', 'sourcePointer': '/data/npc/1/sound_vol'})
-        self.assertEqual(npc['raw']['sound_vol'], 50.0)
+        self.assertEqual(npc['numericSource']['soundRadius'], {'decodedField': 'sound_radius', 'sourcePointer': '/data/npc/1/sound_radius'})
+        self.assertEqual((npc['raw']['sound_radius'], npc['raw']['sound_vol']), (50.0, 250.0))
         self.recipe['selections'][1]['nativeNumeric'] = {'soundRadius': 'missing_field'}; self.save()
         self.output = self.root / 'artifacts/other'
         self.fails_read_only('Native numeric field is missing')

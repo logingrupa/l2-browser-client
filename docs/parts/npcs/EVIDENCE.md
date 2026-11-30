@@ -26,7 +26,7 @@ npc:20001 converts from its decoded rows into the actors lane store and loads by
 | defense_sound1[2] | `MonSound.Hit_Bone_8` | unique-package-leaf-candidate | `monsound.Public_Hit_Bone.Hit_Bone_8` |
 | damage_sound[0..2] | `MonSound.gremlin_dmg_1` to `_3` | unique-package-leaf-candidate | `monsound.gremlin.gremlin_dmg_1` to `_3` |
 
-`sound_vol` 50.0 and `sound_radius` 250.0 are copied as decoded; their decoded labels are swapped and they are not interpreted. No `sound-identity-unresolved` row for npc:20001.
+`sound_radius` 50.0 and `sound_vol` 250.0 are copied as decoded. No `sound-identity-unresolved` row for npc:20001.
 - Effect binding record: `attack_effect` = `LineageEffect.p_u002_a`, status `binding-record-only` (ACT-06 is 02-43).
 - npc:20002 (Rabbit) shows the marker `npc:20002 not-in-catalog: not in catalog` and no preview, at 1440 x 900 and 932 x 430; no horizontal scroll at 430 x 932 portrait.
 - Screenshots: `artifacts/npc-evidence/npc-20001-20002-1440x900.png`, `artifacts/npc-evidence/npc-20001-20002-932x430.png`. Headless SwiftShader, so no FPS claim.

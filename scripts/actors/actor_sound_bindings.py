@@ -14,7 +14,7 @@ ACTOR_SOUND_BUNDLE_ID_PREFIX = 'actor-sounds:'
 ACTOR_SOUND_STEP = 'actor-sounds'
 AUDIO_PART_NAME = 'audio'
 EMPTY_REFERENCE_STATUS = 'empty'
-NPC_NATIVE_NUMERIC_FIELDS = {'soundRadius': 'sound_vol', 'soundVolume': 'sound_radius', 'soundRandom': 'sound_random'}
+NPC_NATIVE_NUMERIC_FIELDS = {'soundRadius': 'sound_radius', 'soundVolume': 'sound_vol', 'soundRandom': 'sound_random'}
 VOICE_BANK_NATIVE_NUMERIC_FIELDS = {'soundVolume': VOICE_BANK_SOUND_VOLUME_FIELD, 'soundRadius': VOICE_BANK_SOUND_RADIUS_FIELD}
 ACTOR_SOUND_RECIPE_DESCRIPTION = ('Generated actor sound bundle: every role routes to a decoded column only through a route bound from the '
                                   'decoded table descriptor and the pinned static route proof; unbound roles stay out and are gap rows.')

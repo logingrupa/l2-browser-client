@@ -29,9 +29,7 @@ EMPTY_REFERENCE_STATUS = 'empty'
 EFFECT_BINDING_RECORD_STATUS = 'binding-record-only'
 NPC_SOUND_FIELD_PATTERN = re.compile(r'^[a-z0-9_]+_sound\d*$')
 NPC_EFFECT_FIELD_PATTERN = re.compile(r'^[a-z0-9_]+_effect$')
-NPC_SOUND_NUMERIC_FIELDS = ('sound_vol', 'sound_radius')
-NPC_SOUND_NUMERIC_FIELD_NOTE = ('npcgrp sound_vol and sound_radius are copied as decoded; their decoded labels are swapped '
-                                '(native_assets_lib/combat_audio_bundle.py) and they are not interpreted here.')
+NPC_SOUND_NUMERIC_FIELDS = ('sound_radius', 'sound_vol')
 TEXTURE_LIST_INDEX_SLOT_LIMITATION = ('npcgrp texture_name[i] binds material slot i by the UE2 Skins array convention, which is not read '
                                       'from the client; the binding is unverified presentation until a paired screenshot against L2.exe '
                                       'at the same NPC id settles it.')
@@ -147,8 +145,7 @@ def npc_sound_references(npcgrp_row_value):
 def label_npc_sound_identities(npcgrp_row_value, sound_package_exports):
     return {'labels': [sound_identity_label(field, index, reference, sound_package_exports)
                        for field, index, reference in npc_sound_references(npcgrp_row_value)],
-            'numericFields': {field: npcgrp_row_value[field] for field in NPC_SOUND_NUMERIC_FIELDS if field in npcgrp_row_value},
-            'numericFieldNote': NPC_SOUND_NUMERIC_FIELD_NOTE}
+            'numericFields': {field: npcgrp_row_value[field] for field in NPC_SOUND_NUMERIC_FIELDS if field in npcgrp_row_value}}
 
 
 def npc_effect_binding_record(npcgrp_row_value):
