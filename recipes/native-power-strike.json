@@ -270,7 +270,7 @@
     "limitations": [
       "Automated validation checks the pinned Engine.dll, switch selectors/targets, class literals, direct superclass and complete authored actor/emitter defaults. Each init and shot placement value is checked by scripts/actors/skill_dispatch_placement.py against the verified pc1, pc1b or pc2 value and claim key pinned there, and each named gap stays null; the other reviewed observation text is retained metadata, not executed behavior.",
       "The target-position divide formula also relies on separately reviewed Core.dll evidence; this adapter does not validate that binary or execute placement.",
-      "The fade and LifetimeRange inputs, shot attachment, the init spawn size-scale arg4, the +0x181C size factor and target reaction remain unverified.",
+      "Live runtime SkillHitTime and the live adjust-life capture, the fade and LifetimeRange inputs, shot attachment, the init spawn size-scale arg4, the +0x181C size factor and target reaction remain unverified.",
       "Init and shot identify source handlers; their metadata is not a browser effect timeline or proof of native-to-browser visual parity."
     ]
   },

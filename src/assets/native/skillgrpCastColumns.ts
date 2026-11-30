@@ -9,7 +9,6 @@ export const skillgrpTableId = "skillgrp";
 const skillgrpRecordList = "skill";
 const millisecondsPerSecond = 1000;
 const longestSkillAnimationToken = 64;
-export const skillHitTimeNegativeGate = "skill-hit-time-negative-refused:MagicSkillUse-exits-after-position-adjustment";
 
 interface SkillgrpCastColumnsOfSkill {
   readonly hitTimeMilliseconds: number;
@@ -43,9 +42,7 @@ function skillgrpSkillKey(skillId: number, level: number): string {
 
 function readHitTimeMilliseconds(row: Record<string, unknown>, rowProblem: ServedNativeTableRowProblem): number {
   const hitTimeSeconds = row.hit_time;
-  if (typeof hitTimeSeconds !== "number" || !Number.isFinite(hitTimeSeconds) || hitTimeSeconds < 0) {
-    throw rowProblem(`has no finite non-negative hit_time: ${skillHitTimeNegativeGate}`);
-  }
+  if (typeof hitTimeSeconds !== "number" || !Number.isFinite(hitTimeSeconds) || hitTimeSeconds < 0) throw rowProblem("has no finite non-negative hit_time");
   return Math.round(hitTimeSeconds * millisecondsPerSecond);
 }
 

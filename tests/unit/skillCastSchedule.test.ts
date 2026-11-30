@@ -56,16 +56,22 @@ describe("skill cast slice schedule", () => {
     expect(scheduleSkillCastSlice(atClipStart, servedHitTimeSeconds)).toEqual({ status: "gap", reason: "skill-anim-attack-shot-at-clip-start:SpAtk01_1HS_MFighter" });
   });
 
-  it("names the MagicTimer, MagicType 13 rate, AttackShot skip flag, +0x6b8 init gate, zeroed slice and replaced clip end it does not port", () => {
-    expect(skillCastScheduleGaps).toEqual(["skill-anim-tween-pose-blend-unported", "skill-cast-init-gate-unstaged:+0x6b8",
+  it("names the cast_style MagicType mapping, MagicTimer, MagicType 13 rate, AttackShot skip flag, +0x6b8 init gate, zeroed slice and replaced clip end it does not port", () => {
+    expect(skillCastScheduleGaps).toEqual(["skill-magic-type-cast-style-mapping-unverified:row+0x30", "skill-anim-tween-pose-blend-unported", "skill-cast-init-gate-unstaged:+0x6b8",
       "skill-cast-zeroed-slice-unported:FindSeq-miss-or-rate-not-positive", "skill-cast-clip-replaced-stop-or-cancel-unmapped",
       "skill-cast-magic-timer-assumed-nonzero:Q8-live-capture", "skill-anim-rate-magic-type-13-unread:cast_style", "skill-anim-attack-shot-skip-flag-unread:+0x2e4&0x8000"]);
   });
 
-  it("takes LastShotName from the last AttackShot in time, the first one the reverse notify scan finds", () => {
+  it("takes LastShotName from the last AttackShot in source order, the first one the reverse notify scan finds", () => {
     const earlierShot = { ...servedAttackShot167Record, object: "Fixture.AnimNotify_AttackShotEarlier", timeSeconds: .5, normalizedTime: .5 / (47 / 30) };
-    expect(scheduledPowerStrike(servedHitTimeSeconds, servedSpecialAttackClip([servedAttackShot167Record, earlierShot])).lastShotName)
+    expect(scheduledPowerStrike(servedHitTimeSeconds, servedSpecialAttackClip([earlierShot, servedAttackShot167Record])).lastShotName)
       .toBe("AnimNotify_AttackShot Fighter.AnimNotify_AttackShot167");
+  });
+
+  it("names a clip whose AttackShot source order differs from time order instead of picking the MagicSpeed shot", () => {
+    const earlierShot = { ...servedAttackShot167Record, object: "Fixture.AnimNotify_AttackShotEarlier", timeSeconds: .5, normalizedTime: .5 / (47 / 30) };
+    expect(scheduleSkillCastSlice(servedSpecialAttackClip([servedAttackShot167Record, earlierShot]), servedHitTimeSeconds))
+      .toEqual({ status: "gap", reason: "skill-anim-attack-shot-source-order-differs-from-time:SpAtk01_1HS_MFighter" });
   });
 });
 
@@ -73,7 +79,7 @@ describe("skill cast InitSkillProcess gate", () => {
   it.each([
     ["an untargeted Power Strike", 3, false, "skill-cast-init-refused:target-null"],
     ["an untargeted cast", 0, false, "skill-cast-init-refused:target-null"],
-    ["a targeted cast", 0, true, "skill-cast-init-refused:magic-type-0"],
+    ["a targeted cast", 0, true, "skill-cast-init-refused:magic-type-0:skill-magic-type-cast-style-mapping-unverified:row+0x30"],
     ["an untargeted cast", 11, false, null],
     ["a targeted Power Strike", 3, true, null],
   ] as const)("gives %s of MagicType %s with target %s the refusal %s", (_label, magicType, hasTarget, refusal) => {

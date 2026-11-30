@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ServedNativeTableRead } from "../../src/assets/native/fetchServedNativeTable";
-import { createSkillgrpCastColumns, parseSkillgrpCastColumns, skillHitTimeNegativeGate, skillgrpTableId } from "../../src/assets/native/skillgrpCastColumns";
+import { createSkillgrpCastColumns, parseSkillgrpCastColumns, skillgrpTableId } from "../../src/assets/native/skillgrpCastColumns";
 import {
   servedIceBoltRow, servedPowerStrikeRow, servedSkillgrpManifest as manifest, servedSkillgrpTable as servedTable, skillgrpDocument,
 } from "./support/servedSkillgrpFixture";
@@ -22,7 +22,7 @@ describe("skillgrp cast columns", () => {
     ["no skill row list", { kind: "native-table", recordCount: 1, records: { data: 1 } }, 1, "records.skill must be a list"],
     ["a row count other than the catalog recordCount", skillgrpDocument([servedPowerStrikeRow]), 2, "recordCount must equal"],
     ["a row without skill_level", skillgrpDocument([{ skill_id: 3, hit_time: 1.08 }]), 1, "row 0 has no skill_id and skill_level"],
-    ["a negative hit_time", skillgrpDocument([{ ...servedPowerStrikeRow, hit_time: -0.5 }]), 1, `row 0 has no finite non-negative hit_time: ${skillHitTimeNegativeGate}`],
+    ["a negative hit_time", skillgrpDocument([{ ...servedPowerStrikeRow, hit_time: -0.5 }]), 1, "row 0 has no finite non-negative hit_time"],
     ["a row without an animation string", skillgrpDocument([{ ...servedPowerStrikeRow, animation: 3 }]), 1, "row 0 has no animation string"],
     ["a fractional cast_style", skillgrpDocument([{ ...servedPowerStrikeRow, cast_style: 1.5 }]), 1, "row 0 has no non-negative integer cast_style"],
     ["a missing cast_style", skillgrpDocument([{ ...servedPowerStrikeRow, cast_style: undefined }]), 1, "row 0 has no non-negative integer cast_style"],

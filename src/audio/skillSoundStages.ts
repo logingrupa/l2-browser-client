@@ -20,6 +20,7 @@ type SkillSoundNativeActor = "init-effect-actor" | "caster";
 type SkillSoundCastStatus = "loading" | "ready" | "gap" | "released";
 
 const skillSoundStage2Pending = 2;
+const pendingTwoVerifiedShotCaseSkillIds: ReadonlySet<number> = new Set([3, 30, 36, 48, 100, 120, 190, 223, 245, 255, 260]);
 const nativeActorOfStage: Readonly<Record<SkillSoundStage, SkillSoundNativeActor>> = { 1: "init-effect-actor", 2: "caster" };
 const skillSoundStageCount = Object.keys(nativeActorOfStage).length;
 const memberSelectionPattern = /-member-(\d+)$/;
@@ -150,10 +151,13 @@ function stageMembersOf(bundle: NativeCombatAudioBundle, join: NativeSkillSoundR
   return members;
 }
 
-function stageOfTransition(transition: SkillCastStageTransition): { readonly stage: SkillSoundStage; readonly trigger: string } | null {
+type StageOfTransition = { readonly stage: SkillSoundStage; readonly trigger: string } | { readonly unplayed: string } | null;
+
+function stageOfTransition(transition: SkillCastStageTransition, skillId: number): StageOfTransition {
   if (transition.kind === "init") return { stage: 1, trigger: "cast-start" };
-  if (transition.kind === "shot" && transition.pending === skillSoundStage2Pending) return { stage: 2, trigger: "attack-shot-notify" };
-  return null;
+  if (transition.kind !== "shot") return null;
+  if (transition.pending === skillSoundStage2Pending) return { stage: 2, trigger: "attack-shot-notify" };
+  return pendingTwoVerifiedShotCaseSkillIds.has(skillId) ? null : { unplayed: `skill-sound-stage-2-pending-case-unverified:${skillId}` };
 }
 
 export function wireSkillSoundStages(context: SkillSoundStagesContext): SkillSoundStages {
@@ -221,8 +225,9 @@ export function wireSkillSoundStages(context: SkillSoundStagesContext): SkillSou
       cast.gaps.push(`skill-sound-cast-not-started:${notice.stagesUnavailable}`);
       return;
     }
-    const stage = stageOfTransition(notice.transition);
+    const stage = stageOfTransition(notice.transition, cast.event.skillId);
     if (stage === null) return;
+    if ("unplayed" in stage) { if (!cast.gaps.includes(stage.unplayed)) cast.gaps.push(stage.unplayed); return; }
     if (cast.firedStages.some(fired => fired.stage === stage.stage)) return;
     const fired: FiredStage = { ...stage, firedAtSeconds: context.nowSeconds(), startLocation: vectorOf(context.casterLocation()) };
     cast.firedStages.push(fired);

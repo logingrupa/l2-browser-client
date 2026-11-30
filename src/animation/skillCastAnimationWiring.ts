@@ -9,7 +9,7 @@ import type { GameWorldAdapter } from "../world/GameWorldAdapter";
 import type { WorldEntity } from "../world/worldTypes";
 import type { ActorClipPlayRequest } from "./actorClipPlayback";
 import {
-  scheduleSkillCastSlice, skillCastInitRefusal, skillCastScheduleGaps, skillClipTweenSeconds, startSkillCastStages,
+  scheduleSkillCastSlice, skillCastInitRefusal, skillCastScheduleGaps, skillClipTweenSeconds, skillHitTimeNegativeRefusal, startSkillCastStages,
   type SkillCastSliceSchedule, type SkillCastStageRunner, type SkillCastStageTransition,
 } from "./skillCastSchedule";
 
@@ -80,7 +80,8 @@ export function wireSkillCastAnimation(context: SkillCastAnimationContext): Skil
   const selectionOf = async (event: SkillCastEvent): Promise<{ token: string | null; selection: SkillAnimationSelection; initRefusal: string | null }> => {
     const [magicType, token, weaponType] = await Promise.all([context.tables.magicTypeOfSkill(event.skillId, event.level),
       context.tables.animationTokenOfSkill(event.skillId, event.level), resolveEquippedWeaponAnimType(context.casterEquipment(), context.tables.handnessOfItem)]);
-    const initRefusal = magicType.status === "unresolved" ? magicType.reason : skillCastInitRefusal(magicType.magicType, event.targetId !== undefined);
+    const initRefusal = event.hitTimeMilliseconds < 0 ? skillHitTimeNegativeRefusal
+      : magicType.status === "unresolved" ? magicType.reason : skillCastInitRefusal(magicType.magicType, event.targetId !== undefined);
     if (token.status === "unresolved") return { token: null, selection: { status: "gap", reason: token.reason }, initRefusal };
     const loadedFamilies = casterFamilies();
     if (typeof loadedFamilies === "string") return { token: token.token, selection: { status: "gap", reason: loadedFamilies }, initRefusal };

@@ -38,7 +38,7 @@ export function nativeAttackShotRoute(flags: number, attackerSoulshot = false): 
 
 export type NativeCombatDistanceGain = "ambient-curve" | "flat";
 export function nativeCombatGain(volume: number, radiusUnits: number, distanceUnits: number | null, mode: NativeCombatDistanceGain): number {
-  if (mode === "flat" || distanceUnits === null || !(radiusUnits > 0)) return nativePlaySoundBase(volume);
+  if (mode === "flat" || distanceUnits === null || !(radiusUnits >= 0)) return nativePlaySoundBase(volume);
   return nativePlaySoundGain(volume, radiusUnits, distanceUnits).gain;
 }
 

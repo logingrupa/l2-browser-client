@@ -1,8 +1,11 @@
-import { attackShotNotifiesOf } from "../assets/native/nativeClipNotifies";
+import { attackShotNotifiesInSourceOrder, attackShotNotifiesInTimeOrder } from "../assets/native/nativeClipNotifies";
 import type { ActorClip, ActorClipClock } from "./actorClipPlayback";
 
 export const skillClipTweenSeconds = Math.fround(0.2);
+export const skillMagicTypeCastStyleMappingGap = "skill-magic-type-cast-style-mapping-unverified:row+0x30";
+export const skillHitTimeNegativeRefusal = "skill-cast-packet-refused:MagicSkillUse-hit-time-negative";
 export const skillCastScheduleGaps = [
+  skillMagicTypeCastStyleMappingGap,
   "skill-anim-tween-pose-blend-unported",
   "skill-cast-init-gate-unstaged:+0x6b8",
   "skill-cast-zeroed-slice-unported:FindSeq-miss-or-rate-not-positive",
@@ -56,13 +59,14 @@ function scheduleGap(reason: string): SkillCastSliceScheduleRead {
 
 export function skillCastInitRefusal(magicType: number, hasTarget: boolean): string | null {
   if (magicType !== untargetedCastMagicType && !hasTarget) return "skill-cast-init-refused:target-null";
-  if (magicType === initRefusingMagicType) return "skill-cast-init-refused:magic-type-0";
+  if (magicType === initRefusingMagicType) return `skill-cast-init-refused:magic-type-0:${skillMagicTypeCastStyleMappingGap}`;
   return null;
 }
 
 export function scheduleSkillCastSlice(clip: ActorClip, hitTimeSeconds: number): SkillCastSliceScheduleRead {
-  const shots = attackShotNotifiesOf(clip.events), lastShot = shots.at(-1);
+  const shots = attackShotNotifiesInTimeOrder(clip.events), lastShot = attackShotNotifiesInSourceOrder(clip.events).at(-1);
   if (lastShot === undefined) return scheduleGap(`skill-anim-attack-shot-missing:${clip.name}`);
+  if (shots.at(-1) !== lastShot) return scheduleGap(`skill-anim-attack-shot-source-order-differs-from-time:${clip.name}`);
   if (shots.some(shot => shot.notifyObject === null)) return scheduleGap(`skill-anim-attack-shot-unnamed:${clip.name}`);
   if (!(lastShot.timeSeconds > 0)) return scheduleGap(`skill-anim-attack-shot-at-clip-start:${clip.name}`);
   const tweenSeconds = skillClipTweenSeconds;

@@ -20,7 +20,8 @@ const verifiedMagicSpeed = 1.0492425;
 const servedAttackShot167ClipSeconds = 0.5893617 * 47 / 30;
 const powerStrikeTargetId = "native-musveren";
 const servedPowerStrikeSoundRowKey = "actor-sounds:skill-sound-row:2";
-const untargetedPickerCastNotStartedGap = "skill-sound-cast-not-started:skill-cast-init-refused:target-null";
+const untargetedInitRefusal = "skill-cast-init-refused:target-null";
+const untargetedPickerCastNotStartedGap = `skill-sound-cast-not-started:${untargetedInitRefusal}`;
 const servedPowerStrikeSoundRow = { key: servedPowerStrikeSoundRowKey, rowLevel: 1, levelFallback: false };
 
 function servedSkillSoundRowsCarryJoin(): boolean {
@@ -136,13 +137,35 @@ test.describe("Power Strike cast in the sandbox from the shared native store", (
         expect(shotClipSeconds).toBeGreaterThanOrEqual(servedAttackShot167ClipSeconds - 1e-6);
         expect(shotClipSeconds).toBeLessThan(servedAttackShot167ClipSeconds + .1 * verifiedMagicSpeed);
         await expect.poll(() => page.evaluate(() => window.__nativeSlice!.snapshot().skillCast?.animation.schedule), { timeout: sandboxCastNoteTimeout })
-          .toMatchObject({ status: "scheduled", transitions: [{ kind: "init" }, { kind: "shot", trigger: "attack-shot-notify" }, { kind: "ended", reason: "slice-end" }] });
+          .toMatchObject({ status: "scheduled", transitions: [{ kind: "init" }, { kind: "shot", pending: 2 },
+            { kind: "ended", reason: "slice-end", effectEntries: "released-to-lifespan-or-auto-destroy" }] });
         expect(await page.evaluate(() => window.__nativeSlice!.snapshot().entities.find(entity => entity.id === "local-player")?.playback?.activeClip))
           .toBe(servedOneHandedWaitClip);
         expect(pageErrors).toEqual([]);
       });
     });
   }
+
+  test("starts no clip, no stage and no sound for an untargeted Power Strike with a weapon and records the InitSkillProcess refusal at 1440 x 900", async ({ browser }) => {
+    test.setTimeout(sandboxWorldReadyTimeout + sandboxCastNoteTimeout * 2);
+    await withContext(browser, { viewport: desktopViewport }, async page => {
+      const pageErrors = await openSandboxTab(page);
+      await page.evaluate(weapon => window.__nativeSlice!.dispatch({ type: "equip-item", ...weapon }), servedHandnessOneWeapon);
+      await page.evaluate(() => window.__nativeSlice!.dispatch({ type: "cast-skill", skillId: 3, level: 1 }));
+      await expect.poll(() => page.evaluate(() => window.__nativeSlice!.snapshot().skillCast?.animation.schedule ?? null), { timeout: sandboxCastNoteTimeout })
+        .toEqual({ status: "gap", reason: untargetedInitRefusal });
+      const untargeted = await page.evaluate(() => {
+        const snapshot = window.__nativeSlice!.snapshot();
+        return { played: snapshot.skillCast!.animation.played, soundsPlayed: snapshot.skillCast!.sound.played, firedStages: snapshot.skillCast!.sound.lastCast?.firedStages ?? [],
+          activeClip: snapshot.entities.find(entity => entity.id === "local-player")?.playback?.activeClip ?? null };
+      });
+      expect(untargeted).toMatchObject({ played: 0, soundsPlayed: 0, firedStages: [] });
+      expect(untargeted.activeClip).not.toBe(servedOneHandedSkillClip);
+      if (skillSoundRowsJoined) await soundOfLatestCast(page, { cast: 1, status: "gap", gaps: [untargetedPickerCastNotStartedGap] });
+      await page.screenshot({ path: resolve(evidenceDirectory, "sandbox-cast-3-1-untargeted-1440x900.png") });
+      expect(pageErrors).toEqual([]);
+    });
+  });
 
   test("names the unresolved hit time of a skill level skillgrp does not list instead of casting", async ({ browser }) => {
     test.setTimeout(sandboxWorldReadyTimeout + sandboxCastNoteTimeout);

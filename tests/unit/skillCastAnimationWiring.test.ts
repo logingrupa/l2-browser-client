@@ -88,10 +88,13 @@ describe("skill cast animation wiring", () => {
 
   const initRefusalCases: readonly (readonly [string, WorldEvent, SkillMagicTypeRead, string])[] = [
     ["an untargeted Power Strike", untargetedPowerStrikeCast, { status: "resolved", magicType: servedPowerStrikeMagicType }, "skill-cast-init-refused:target-null"],
-    ["a targeted MagicType 0 cast", powerStrikeCast, { status: "resolved", magicType: 0 }, "skill-cast-init-refused:magic-type-0"],
+    ["a targeted MagicType 0 cast", powerStrikeCast, { status: "resolved", magicType: 0 },
+      "skill-cast-init-refused:magic-type-0:skill-magic-type-cast-style-mapping-unverified:row+0x30"],
+    ["a cast whose MagicSkillUse hit time is negative", { ...powerStrikeCast, hitTimeMilliseconds: -1 } as WorldEvent,
+      { status: "resolved", magicType: servedPowerStrikeMagicType }, "skill-cast-packet-refused:MagicSkillUse-hit-time-negative"],
     ["a skill whose MagicType is unresolved", powerStrikeCast, { status: "unresolved", reason: "skill-magic-type-unresolved:3:1" }, "skill-magic-type-unresolved:3:1"],
   ];
-  it.each(initRefusalCases)("starts no clip and no stage for %s and records the InitSkillProcess refusal", async (_label, cast, magicType, reason) => {
+  it.each(initRefusalCases)("starts no clip and no stage for %s and records the refusal", async (_label, cast, magicType, reason) => {
     const { wiring, play, emit, showClip } = wireWith({ "body-part:7": 7826 }, "S", { tables: servedTables(magicType) });
     const notices: SkillCastStageNotice[] = [];
     wiring.subscribeStages(notice => { notices.push(notice); });

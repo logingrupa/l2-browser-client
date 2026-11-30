@@ -138,6 +138,19 @@ describe("skill sound stages", () => {
     expect(sounds.inspection().lastCast).toMatchObject({ status: "ready", firedStages: [1], gaps: [] });
   });
 
+  it("names a pending 1 AttackShot of a skill outside the verified skill 3 switch case instead of dropping it silently", async () => {
+    const outsideCaseCast: SkillCastEvent = { ...powerStrikeCast, skillId: 1184 };
+    const { sounds, voices, cast, stage } = wireSounds({ rows: readSkillSoundRowCatalog(skillSoundRowCatalogIndex([{ entityCatalogKey: servedPowerStrikeRowEntityKey,
+      join: { ...powerStrikeRowJoin, skillId: 1184 } }])) });
+    cast(outsideCaseCast);
+    await settle();
+    stage(initTransition, outsideCaseCast);
+    stage({ ...shotTransition, pending: 1 }, outsideCaseCast);
+    stage({ ...shotTransition, pending: 1 }, outsideCaseCast);
+    expect(voices.map(voice => voice.key)).toEqual([servedPowerStrikeCastSoundKey]);
+    expect(sounds.inspection().lastCast).toMatchObject({ firedStages: [1], gaps: ["skill-sound-stage-2-pending-case-unverified:1184"] });
+  });
+
   it("plays a member with radius 0 on the native 10 UU linear radius and names a negative radius", async () => {
     const zeroRadius = wireSounds({ loadRowBundle: () => Promise.resolve({ bundle: servedPowerStrikeRowBundle({ soundVolume: servedPowerStrikeVolumeByte, soundRadius: 0 }),
       reason: null }) });

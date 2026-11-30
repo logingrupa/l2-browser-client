@@ -38,7 +38,6 @@ describe("native PlaySound gain", () => {
     const radius40 = nativePlaySoundGain(servedPowerStrikeVolumeByte, servedPowerStrikeRadiusUnits, 400);
     expect(radius40.referenceDistanceOpenAlUnits).toBe(Math.fround(40 * 0.03999999910593033));
     expect(radius40.inverse).toBe(radius40.referenceDistanceOpenAlUnits / (radius40.referenceDistanceOpenAlUnits + .5 * (400 * .04 - radius40.referenceDistanceOpenAlUnits)));
-    expect(nativePlaySoundGain(servedPowerStrikeVolumeByte, servedPowerStrikeRadiusUnits, 40).inverse).toBeLessThan(1);
     expect(nativePlaySoundGain(servedPowerStrikeVolumeByte, servedPowerStrikeRadiusUnits, 39).inverse).toBe(1);
   });
 

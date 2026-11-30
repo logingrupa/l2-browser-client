@@ -29,8 +29,12 @@ function attackNotifyWithoutShotOrdinal(event: ActorClipEvent, type: AttackNotif
     volume: finiteProperty(event.properties, "Volume"), radius: finiteProperty(event.properties, "Radius") };
 }
 
-export function attackShotNotifiesOf(clipEvents: readonly ActorClipEvent[]): readonly ActorClipEvent[] {
-  return clipEvents.filter(event => event.type === attackShotNotifyType).sort((first, second) => first.timeSeconds - second.timeSeconds);
+export function attackShotNotifiesInSourceOrder(clipEvents: readonly ActorClipEvent[]): readonly ActorClipEvent[] {
+  return clipEvents.filter(event => event.type === attackShotNotifyType);
+}
+
+export function attackShotNotifiesInTimeOrder(clipEvents: readonly ActorClipEvent[]): readonly ActorClipEvent[] {
+  return [...attackShotNotifiesInSourceOrder(clipEvents)].sort((first, second) => first.timeSeconds - second.timeSeconds);
 }
 
 export function attackNotifiesByClip(events: readonly ActorClipEvent[]): ReadonlyMap<string, readonly AttackNotify[]> {
