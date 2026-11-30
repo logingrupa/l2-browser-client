@@ -147,7 +147,7 @@ def run_character_batch(run, limit, preflight):
 
 def run_character_conversion(project_root, client_access, converter, output_root, decode_table, arguments, preflight):
     work_root = lane_work_root(project_root, CHARACTER_LANE_NAME)
-    sources = read_character_sources(project_root, client_access.root, decode_table, work_root / 'class-defaults')
+    sources = read_character_sources(project_root, client_access, decode_table, work_root / 'class-defaults')
     run = CharacterConversionRun(project_root, client_access, converter, work_root, output_root, sources)
     if arguments.batch == CHARACTER_BATCH_NAME:
         outcomes = run_character_batch(run, arguments.limit, preflight)
@@ -162,7 +162,7 @@ def run_character_conversion(project_root, client_access, converter, output_root
 def lane_character_run(project_root, client_access):
     work_root, store_root = lane_work_root(project_root, CHARACTER_LANE_NAME), lane_store_root(project_root, CHARACTER_LANE_NAME)
     converter = character_lane_converter(project_root, client_access.root)
-    sources = read_character_sources(project_root, client_access.root, decode_table, work_root / 'class-defaults')
+    sources = read_character_sources(project_root, client_access, decode_table, work_root / 'class-defaults')
     return CharacterConversionRun(project_root, client_access, converter, work_root, store_root, sources)
 
 

@@ -165,8 +165,7 @@ def character_player_profile(receipt, receipt_identity, binding, model_record):
             'sourceUnitsPerMetre': CHARACTER_SOURCE_UNITS_PER_METRE,
             'sourceEvidence': {'animationFamilies': {'path': families['recipe'], 'sha256': families['recipeSha256'], 'meshType': families['meshType']},
                                'unitReceipt': receipt_identity, 'chargrp': {'collection': CHARGRP_ROW_COLLECTION, 'row': row_index},
-                               'classChain': {'class': class_reference, 'classPackageSha256': class_defaults['classPackageSha256'],
-                                              'collision': fields['collision'], 'presentation': fields['presentation']},
+                               'classChain': {'collision': fields['collision'], 'presentation': fields['presentation']},
                                'actorClassDefaults': class_defaults},
             'limitations': case_only_limitations(binding['rows']) + list(CHARACTER_PROFILE_LIMITATIONS)
             + [pivot_limitation(fields['presentation']['prePivot'])]}

@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -173,9 +174,12 @@ class DataUiTableManifestTests(unittest.TestCase):
             copied_path = self.project_root / relative_path
             copied_path.parent.mkdir(parents=True, exist_ok=True)
             copied_path.write_bytes((ROOT / relative_path).read_bytes())
-        sources = read_character_sources(self.project_root, self.project_root, lambda client_root, table_name: DECODED_CHARGRP_TABLE,
+        lock = read_reference_client_lock(REFERENCE_CLIENT_LOCK_PATH)
+        client_access = SimpleNamespace(root=self.project_root, lock=lock)
+        sources = read_character_sources(self.project_root, client_access, lambda client_root, table_name: DECODED_CHARGRP_TABLE,
                                          self.project_root / 'class-work')
         self.assertEqual(sources.classinfo['records'], {'class': []})
+        self.assertEqual(sources.reference_client_origin, {'host': lock.document['referenceHost'], 'root': lock.document['referenceRoot']})
         self.assertEqual((sources.hair_parts['path'], sorted(sources.hair_parts['byChargrpRow'])), (CHARACTER_HAIR_PARTS_RELATIVE_PATH, list(range(14))))
 
     def test_a_manifest_not_decoded_from_the_locked_client_file_is_refused_by_the_character_route(self):

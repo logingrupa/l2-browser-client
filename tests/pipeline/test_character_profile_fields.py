@@ -50,6 +50,13 @@ class CharacterCollisionChainTests(unittest.TestCase):
         self.assertEqual(profile['actorClassDefaults'], {'class': JOINED_CLASS, 'classPackageSha256': CLASS_PACKAGE_SHA256,
                                                          'HeadBone': None, 'RightHandBone': None})
 
+    def test_the_class_default_bones_are_inherited_from_the_declaring_ancestor_and_a_leaf_declaration_wins(self):
+        profile = self.profile({JOINED_CLASS: {'properties': {'HeadBone': 'Leaf_Head'}, 'nativeSuperClass': 'LineageWarrior.LineagePawn'},
+                                'LineageWarrior.LineagePawn': {'properties': {'HeadBone': 'Parent_Head', 'RightHandBone': 'Parent_R_Hand'},
+                                                               'nativeSuperClass': None}})
+        self.assertEqual(profile['actorClassDefaults'], {'class': JOINED_CLASS, 'classPackageSha256': CLASS_PACKAGE_SHA256,
+                                                         'HeadBone': 'Leaf_Head', 'RightHandBone': 'Parent_R_Hand'})
+
     def test_a_value_absent_through_the_whole_ancestry_stays_actor_default_unresolved(self):
         profile = self.profile({JOINED_CLASS: {'properties': {'CollisionHeight': 22.5}, 'nativeSuperClass': 'Engine.Pawn'},
                                 'Engine.Pawn': {'properties': {}, 'nativeSuperClass': None}})
