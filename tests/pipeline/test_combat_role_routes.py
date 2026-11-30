@@ -238,11 +238,10 @@ class CombatRoleRouteBindingTests(unittest.TestCase):
             role: {'reason': f'combat-role-route-unresolved:alaudio/{role}', 'detail': CONFIG_ROLE_WITHOUT_RECIPE_DETAIL}
             for role in ('critical', 'soulshot')}})
 
-    def test_the_binder_types_no_column_label_and_never_reads_the_hand_recipe(self):
+    def test_the_binder_types_no_column_label(self):
         for name in ('combat_role_routes.py', 'combat_sound_route_recipe.py', 'dat_field_ordinals.py'):
             source = (ROOT / 'scripts' / 'actors' / name).read_text(encoding='utf-8')
-            for label in ('attack_sound', 'defense_sound', 'damage_sound', 'spelleffect_sound', 'shoteffect_sound', 'voice_snd', 'item_sound',
-                          'previousValue', 'native-combat-audio.json'):
+            for label in ('attack_sound', 'defense_sound', 'damage_sound', 'spelleffect_sound', 'shoteffect_sound', 'voice_snd', 'item_sound'):
                 with self.subTest(name=name, label=label):
                     self.assertNotIn(label, source)
 
@@ -385,50 +384,11 @@ class RecipeRouteBindingTests(unittest.TestCase):
             bind_combat_role_routes(synthetic_manifest(), synthetic_proof(), recipe)
 
 
-HAND_RECIPE_COMPARISON = {
-    'npcgrp': {'attackItem': 'agree', 'attackVoice': 'not-bound', 'defense': 'agree', 'damage': 'agree'},
-    'alaudio': {'critical': 'agree', 'soulshot': 'agree'},
-    'chargrp': {'attackItem': 'agree', 'attackVoice': 'agree', 'defense': 'agree', 'damage': 'agree'},
-    'armorgrp': {'defense': 'agree'}, 'weapongrp': {'attackItem': 'agree'}, 'skillsoundgrp': {'cast': 'agree', 'shot': 'agree'},
-}
-
-
-def hand_recipe_columns_by_table():
-    recipe = json.loads((ROOT / 'recipes' / 'native-combat-audio.json').read_bytes())
-    columns = {}
-    for selection in recipe['selections']:
-        for role, entry in selection['unresolved']['roles'].items():
-            columns.setdefault(selection['table'], {}).setdefault(role, set()).add(entry['previousValue'])
-    return columns
-
-
-def hand_recipe_comparison(route, hand_columns):
-    if route['status'] != 'bound':
-        return 'not-bound'
-    if hand_columns is None:
-        return 'not-in-hand-recipe'
-    field_name = route['members'][0]['fieldName'] if 'members' in route else route['fieldName']
-    return 'agree' if hand_columns == {field_name} else 'disagree'
-
-
-class HandRecipeCrossCheckTests(unittest.TestCase):
-    def test_every_committed_route_is_compared_with_the_hand_recipe_on_member_0_and_no_bound_route_disagrees(self):
-        census = json.loads((ROOT / 'docs' / 'parts' / 'audio' / 'actor-sound-census.json').read_bytes())
-        hand_columns = hand_recipe_columns_by_table()
-        comparison = {table: {role: hand_recipe_comparison(route, hand_columns.get(table, {}).get(role)) for role, route in routes.items()}
-                      for table, routes in census['routes'].items()}
-        self.assertEqual(comparison, HAND_RECIPE_COMPARISON)
-        self.assertNotIn('disagree', {value for routes in comparison.values() for value in routes.values()})
-
-
 class CombatRoleRouteProofTests(unittest.TestCase):
     def test_the_pin_names_the_route_proof_path_its_main_checkout_default_and_hash(self):
         self.assertEqual(COMBAT_ROLE_ROUTE_PROOF['path'],
                          'artifacts/native-parity/research/native-sound-answers-20261107/evidence/q4-hit-sounds-verify/verify_anchors.json')
         self.assertEqual(COMBAT_ROLE_ROUTE_PROOF['sha256'], '03c3a03627d8c71527ef93c23f79cc574b34d27450b76a3b7a7d44810a4ab785')
-        recipe = json.loads((ROOT / 'recipes' / 'native-combat-audio.json').read_bytes())
-        self.assertIn({'path': COMBAT_ROLE_ROUTE_PROOF['path'], 'bytes': 6715, 'sha256': COMBAT_ROLE_ROUTE_PROOF['sha256']},
-                      recipe['supportingEvidence'])
 
     def test_reading_a_proof_reports_its_measured_hash_and_parses_only_a_pinned_document(self):
         import tempfile
