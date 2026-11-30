@@ -165,7 +165,10 @@ def lane_lock_with_in_use_part(lane_work_root, in_use_part_lock_flags, in_use_pa
         held_lane_lock = HeldLaneLock(lane_work_root, lock_file)
         try:
             held_lane_lock.hold_part(LANE_ONE_BATCH_PART_OFFSET, LOCKFILE_EXCLUSIVE_LOCK, ANOTHER_LANE_RUN_HOLDER)
-            held_lane_lock.hold_part(LANE_IN_USE_PART_OFFSET, in_use_part_lock_flags, in_use_part_holder)
+            held_lane_lock.hold_part(LANE_IN_USE_PART_OFFSET, LOCKFILE_EXCLUSIVE_LOCK, LANE_CONVERSION_PROCESS_HOLDER)
+            if in_use_part_lock_flags != LOCKFILE_EXCLUSIVE_LOCK:
+                held_lane_lock.release_part(LANE_IN_USE_PART_OFFSET)
+                held_lane_lock.hold_part(LANE_IN_USE_PART_OFFSET, in_use_part_lock_flags, in_use_part_holder)
             yield held_lane_lock
         finally:
             held_lane_lock.release_held_parts()

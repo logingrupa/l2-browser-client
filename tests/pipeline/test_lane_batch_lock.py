@@ -128,15 +128,12 @@ class LaneBatchLockTests(LaneLockTestCase):
         with lane_sharing_lock(self.world_work_root):
             self.assert_lane_is_refused(lane_batch_lock, ANOTHER_RUN_HOLDER)
 
-    def test_beside_a_leftover_in_use_holder_a_batch_starts_and_its_exclusive_hold_of_the_in_use_part_is_refused(self):
-        self.start_holder('hold-lane-in-use-part', 'worker')
-        with lane_batch_lock(self.world_work_root) as held_lane_lock:
-            with self.assertRaises(LaneInUseError) as refusal:
-                held_lane_lock.hold_the_lane_in_use_part_exclusively()
-            self.assertEqual(str(refusal.exception), lane_refusal_text('world', CONVERSION_PROCESS_HOLDER, self.world_work_root))
-            self.assert_lane_is_refused(lane_batch_lock, ANOTHER_RUN_HOLDER)
+    def test_a_batch_beside_a_leftover_worker_of_another_process_is_refused_and_granted_once_that_worker_ends(self):
+        worker = self.start_holder('hold-lane-in-use-part', 'worker')
+        self.assert_lane_is_refused(lane_batch_lock, CONVERSION_PROCESS_HOLDER)
+        self.release_holder('worker', worker)
         with lane_batch_lock(self.world_work_root):
-            pass
+            self.assert_lane_is_refused(lane_batch_lock, ANOTHER_RUN_HOLDER)
 
     def test_a_batch_that_holds_the_in_use_part_exclusively_refuses_a_worker_and_frees_the_lane_when_it_leaves(self):
         with lane_batch_lock(self.world_work_root) as held_lane_lock:
@@ -155,7 +152,7 @@ class LaneBatchLockTests(LaneLockTestCase):
                 lane_work_root(self.project_root, 'integration')):
             self.assert_lane_is_refused(lane_batch_lock, ANOTHER_RUN_HOLDER)
 
-    def test_the_in_use_part_held_until_process_end_keeps_its_open_lock_file_and_lets_a_batch_in_but_no_sharing_run(self):
+    def test_the_in_use_part_held_until_process_end_keeps_its_open_lock_file_and_refuses_a_batch_and_a_sharing_run(self):
         held_lock_files = []
         self.addCleanup(lambda: [lock_file.close() for lock_file in held_lock_files])
         with mock.patch.object(interprocess_lock_module, 'lane_lock_files_held_until_process_end', held_lock_files):
@@ -163,8 +160,7 @@ class LaneBatchLockTests(LaneLockTestCase):
         [lock_file] = held_lock_files
         self.assertEqual((Path(lock_file.name), lock_file.closed), (lane_lock_file_path(self.world_work_root), False))
         self.assert_lane_is_refused(lane_sharing_lock, CONVERSION_PROCESS_HOLDER)
-        with lane_batch_lock(self.world_work_root):
-            self.assertIsNone(interprocess_lock_module.held_lock_file_path)
+        self.assert_lane_is_refused(lane_batch_lock, CONVERSION_PROCESS_HOLDER)
 
 
 class WorkerInitializerLaneLockTests(LaneLockTestCase):

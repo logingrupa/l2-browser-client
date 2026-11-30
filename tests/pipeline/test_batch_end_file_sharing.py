@@ -166,11 +166,13 @@ class TileBatchEndSharingTests(TileBatchTestCase):
     def test_a_done_tile_batch_whose_pass_reads_a_record_of_another_shape_prints_its_summary_and_exits_with_the_error_code(self):
         self.assert_the_done_batch_prints_its_summary_and_exits_with_the_error_code(record_of_another_shape_refusal(self.world_lane_folder))
 
-    def test_a_done_tile_batch_beside_an_in_use_holder_left_by_a_stopped_batch_prints_its_summary_and_exits_with_the_error_code(self):
+    def test_a_tile_batch_beside_an_in_use_holder_left_by_a_stopped_batch_is_refused_before_it_converts_or_shares(self):
         hold_the_in_use_part_like_a_worker_left_by_a_stopped_batch(self, self.world_work_root)
-        self.assert_the_done_batch_prints_its_summary_and_exits_with_the_error_code(
-            'lane world is in use by a conversion process, which may be a worker left by a stopped batch and this run does not wait for it: '
-            f'{lane_lock_file_path(self.world_work_root)}')
+        exit_code, printed, errors = self.run_main()
+        self.assertEqual((exit_code, printed, errors),
+                         (BATCH_EXIT_ERROR, '', 'Tile batch failed: lane world is in use by a conversion process, which may be a worker left by '
+                                                f'a stopped batch and this run does not wait for it: {lane_lock_file_path(self.world_work_root)}\n'))
+        self.assertEqual(link_counts(self.twin_paths), [1, 1])
         self.assertTrue(self.scratch_job_file.is_file())
 
 
