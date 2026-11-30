@@ -5,6 +5,7 @@ import type { NativeTileBspChunk, NativeTileSpawnAnchor } from "./loadNativeTile
 import { chunkMeshGapCount, describeTerrainChunks, tileMeshCounts } from "./nativeTileChunkContents";
 import type { NativeModelInstance } from "./nativeModelPlacements";
 import type { NativeTileChunkManifest, NativeTileChunkPlacement } from "./nativeTileChunkManifest";
+import type { StreamedTileChunkFailure } from "./streamedTileSystems";
 
 export interface NativeTileSectionInspectionInput {
   readonly tileId: string;
@@ -18,6 +19,7 @@ export interface NativeTileSectionInspectionInput {
   readonly systems: AttachedNativeTileSystems;
   readonly loadedChunkCount: number;
   readonly countedMeshes: readonly AbstractMesh[];
+  readonly chunkFailures: readonly StreamedTileChunkFailure[];
 }
 
 export function inspectNativeTileSection(input: NativeTileSectionInspectionInput): NativeWorldSceneInspection {
@@ -33,6 +35,7 @@ export function inspectNativeTileSection(input: NativeTileSectionInspectionInput
     moverCount: moverTargets.length, moverGap: systems.moverGap,
     moverCollisionMeshCount: moverTargets.flatMap(target => target.meshes).filter(mesh => mesh.metadata?.worldCollision === true).length,
     movers: moverTargets.map(target => target.inspection()), bspVisibility: systems.visibility.inspection(), lighting: systems.lighting.inspection(),
+    chunkFailures: input.chunkFailures,
     mapEmitterPlacements: { gap: systems.mapEmitterPlacements.gap,
       placements: systems.mapEmitterPlacements.inspection(exportIndex => visibilityBinding?.memberVisible(exportIndex) ?? true) },
   };

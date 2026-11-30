@@ -1,12 +1,12 @@
 import { sha256, type AssetPackage, type AssetPackageFile } from "../../assets/package/readAssetPackage";
+import { isPlainRecord } from "./nativeManifestRecordGuards";
 import {
-  buildValidatedNativeFlameGraph, nativeFlameExpectedDefaultMaterial, nativeFlameInactiveShaderFlags,
+  assembleValidatedNativeFlamePlan, buildValidatedNativeFlameGraph, bytesToHex, NativeFlameContractError,
+  nativeFlameExpectedDefaultMaterial, nativeFlameGlowTextureObject, nativeFlameInactiveShaderFlags,
   nativeFlameInactiveShaderReferences, nativeFlameModelId, nativeFlameSlotRoots, nativeFlameSourceMesh,
-  nativeFlameGlowTextureObject, readNativeFlameBillboardPropertyTag, validateNativeFlamePngHeader,
+  nativeFlameTextureFormats, readNativeFlameBillboardPropertyTag, validateNativeFlamePngHeader,
   type NativeFlameColor, type NativeFlameNodeReader, type NativeFlamePlan, type NativeFlameTexture,
 } from "./nativeFlameGraphContract";
-
-export type { NativeFlamePlan, NativeFlameTexture };
 
 type RecordValue = Record<string, unknown>;
 
@@ -36,9 +36,9 @@ const reviewedClassDeclarations: Readonly<Record<string, readonly [string | null
   "Engine.ConstantMaterial": ["Engine.RenderedMaterial", "9c52c3744bd1b4dfb17e0a1214b7e8b5e6fb7cd1ce285254b60fa8b8b21f0a7b"],
   "Engine.FadeColor": ["Engine.ConstantMaterial", "e1dc46abe380030d9586cc0cefa74c406c2af96fbae1fcc6dbe998581296d296"],
 };
-const isPlainObject = (value: unknown): value is RecordValue => typeof value === "object" && value !== null && !Array.isArray(value);
-function failFlameGraph(message: string): never { throw new Error(`Native flame graph: ${message}`); }
-function requireRecord(value: unknown, label: string): RecordValue { return isPlainObject(value) ? value : failFlameGraph(`${label} must be an object.`); }
+function failFlameGraphIntegrity(message: string): never { throw new Error(`Native flame graph: ${message}`); }
+function failFlameGraph(message: string): never { throw new NativeFlameContractError(`Native flame graph: ${message}`); }
+function requireRecord(value: unknown, label: string): RecordValue { return isPlainRecord(value) ? value : failFlameGraph(`${label} must be an object.`); }
 function requireList(value: unknown, limit: number, label: string): unknown[] { return Array.isArray(value) && value.length <= limit ? value : failFlameGraph(`${label} is missing or oversized.`); }
 function requireNonEmptyString(value: unknown, label: string): string { return typeof value === "string" && value.length > 0 && value.length <= 512 ? value : failFlameGraph(`${label} must be a string.`); }
 function requireFiniteNumber(value: unknown, label: string): number { return typeof value === "number" && Number.isFinite(value) ? value : failFlameGraph(`${label} must be finite.`); }
@@ -48,14 +48,13 @@ function requireIntegerInRange(value: unknown, low: number, high: number, label:
 }
 function deepEqual(left: unknown, right: unknown): boolean {
   if (Array.isArray(left) && Array.isArray(right)) return left.length === right.length && left.every((value, index) => deepEqual(value, right[index]));
-  if (isPlainObject(left) && isPlainObject(right)) return Object.keys(left).length === Object.keys(right).length && Object.keys(left).every(key => Object.hasOwn(right, key) && deepEqual(left[key], right[key]));
+  if (isPlainRecord(left) && isPlainRecord(right)) return Object.keys(left).length === Object.keys(right).length && Object.keys(left).every(key => Object.hasOwn(right, key) && deepEqual(left[key], right[key]));
   return left === right;
 }
 function readQualifiedReference(value: unknown, label: string): string | null {
   if (value === null || value === undefined) return null;
   return requireNonEmptyString(requireRecord(value, label).object, `${label}.object`);
 }
-function bytesToHex(bytes: Uint8Array): string { return Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join(""); }
 function decodeCompactIndex(bytes: Uint8Array): number {
   if (!bytes.length || bytes.length > 5) return failFlameGraph("invalid object index payload.");
   let value = bytes[0]! & 63, shift = 6, more = (bytes[0]! & 64) !== 0;
@@ -69,18 +68,18 @@ function decodeCompactIndex(bytes: Uint8Array): number {
 
 export async function prepareNativeFlameGraph(asset: AssetPackage): Promise<PreservedNativeFlamePlan> {
   if (asset.manifest.id !== nativeFlameModelId || asset.manifest.kind !== "model" || asset.manifest.source.object !== nativeFlameSourceMesh ||
-      asset.manifest.source.sha256 !== "259ed78d45a1ac4780cd3f8eb34c2907cac0e702518dc39c78d81825d6e00a98") failFlameGraph("model source identity differs.");
-  if (asset.manifest.files.length > 255 || asset.files.size !== asset.manifest.files.length) failFlameGraph("resource inventory differs.");
+      asset.manifest.source.sha256 !== "259ed78d45a1ac4780cd3f8eb34c2907cac0e702518dc39c78d81825d6e00a98") failFlameGraphIntegrity("model source identity differs.");
+  if (asset.manifest.files.length > 255 || asset.files.size !== asset.manifest.files.length) failFlameGraphIntegrity("resource inventory differs.");
   const inventory = new Map<string, AssetPackageFile>(), resources = new Map<string, Uint8Array>();
   for (const file of asset.manifest.files) {
-    if (inventory.has(file.path) || !/^native-materials\/[A-Za-z0-9._/-]+$|^(?:model\.glb|provenance\.json)$/.test(file.path) || file.path.split("/").some(part => part === "." || part === ".." || !part)) failFlameGraph("resource path is unsupported or duplicated.");
+    if (inventory.has(file.path) || !/^native-materials\/[A-Za-z0-9._/-]+$|^(?:model\.glb|provenance\.json)$/.test(file.path) || file.path.split("/").some(part => part === "." || part === ".." || !part)) failFlameGraphIntegrity("resource path is unsupported or duplicated.");
     const bytes = asset.files.get(file.path);
-    if (!bytes || bytes.length !== file.bytes || await sha256(bytes) !== file.sha256) failFlameGraph(`resource hash/length differs: ${file.path}.`);
+    if (!bytes || bytes.length !== file.bytes || await sha256(bytes) !== file.sha256) failFlameGraphIntegrity(`resource hash/length differs: ${file.path}.`);
     inventory.set(file.path, { ...file }); resources.set(file.path, bytes);
   }
   function resource(path: unknown, expected?: RecordValue): AssetPackageFile {
     const file = inventory.get(requireNonEmptyString(path, "resource path"));
-    if (!file || expected && (expected.sha256 !== file.sha256 || expected.bytes !== undefined && expected.bytes !== file.bytes)) failFlameGraph(`resource dependency differs: ${String(path)}.`);
+    if (!file || expected && (expected.sha256 !== file.sha256 || expected.bytes !== undefined && expected.bytes !== file.bytes)) failFlameGraphIntegrity(`resource dependency differs: ${String(path)}.`);
     return file;
   }
   function descriptor(value: unknown): AssetPackageFile { const data = requireRecord(value, "resource descriptor"); return resource(data.file, data); }
@@ -190,7 +189,7 @@ export async function prepareNativeFlameGraph(asset: AssetPackage): Promise<Pres
   const reader: NativeFlameNodeReader<PreservedNativeFlameTexture> = {
     readShaderNode(_slot, rootName) {
       const data = values(rootName, "Engine.Shader", [
-        ...baseFields, "DetailScale", "Diffuse", "OutputBlending", "TwoSided", "AlphaRef",
+        ...baseFields, "DetailScale", "Diffuse", "OutputBlending", "TwoSided", "ZWrite", "AlphaTest", "AlphaRef",
         ...nativeFlameInactiveShaderReferences, ...nativeFlameInactiveShaderFlags,
       ]);
       return {
@@ -223,7 +222,7 @@ export async function prepareNativeFlameGraph(asset: AssetPackage): Promise<Pres
       const data = values(objectName, "Engine.Texture", [...baseFields, "DetailScale", "LODSet", "MaxColor", "MipZero", "InternalTime", "Format", "UBits", "VBits", "USize", "VSize", "UClamp", "VClamp", "UClampMode", "VClampMode", "AnimNext", "MinFrameRate", "MaxFrameRate", "TotalFrameNum", "Detail", "bMasked", "bAlphaTexture", "bTwoSided"]);
       const width = scalar(data, "USize"), height = scalar(data, "VSize"), format = scalar(data, "Format");
       const image = descriptor(current.image), rawExport = descriptor(current.rawExport);
-      validateNativeFlamePngHeader(resources.get(image.path)!, width, height, failFlameGraph);
+      validateNativeFlamePngHeader(resources.get(image.path)!, width, height, failFlameGraphIntegrity);
       const ddsInfo = requireRecord(current.dds, "DDS status"), native = requireRecord(current.nativeTextureSource, "native texture source");
       const dds = ddsInfo.status === "available" ? resource(ddsInfo.file, ddsInfo) : null;
       const mips: (AssetPackageFile & { level: number; width: number; height: number })[] = [];
@@ -236,7 +235,7 @@ export async function prepareNativeFlameGraph(asset: AssetPackage): Promise<Pres
           if (mip.level !== level || mip.width !== Math.max(1, width >> level) || mip.height !== Math.max(1, height >> level)) failFlameGraph("native mip dimensions/order differ.");
           const original = resources.get(rawExport.path)!, origin = requireIntegerInRange(source.sourceOffset, 0, Number.MAX_SAFE_INTEGER, "texture source offset");
           const start = requireIntegerInRange(mip.sourceOffset, origin, origin + original.length, "mip source offset") - origin;
-          const blockBytes = Math.max(1, Math.ceil((mip.width as number) / 4)) * Math.max(1, Math.ceil((mip.height as number) / 4)) * (format === 8 ? 16 : 8);
+          const blockBytes = Math.max(1, Math.ceil((mip.width as number) / 4)) * Math.max(1, Math.ceil((mip.height as number) / 4)) * (format === nativeFlameTextureFormats.glow ? 16 : 8);
           if (file.bytes !== blockBytes || bytesToHex(original.subarray(start, start + file.bytes)) !== bytesToHex(resources.get(file.path)!)) failFlameGraph("native mip bytes differ from the original export.");
           mips.push({ ...file, level, width: mip.width as number, height: mip.height as number });
         }
@@ -254,8 +253,8 @@ export async function prepareNativeFlameGraph(asset: AssetPackage): Promise<Pres
   const built = buildValidatedNativeFlameGraph(reader, failFlameGraph);
   const edges = requireList(graph.edges, 256, "edges"), actualEdges = new Set<string>(), expectedEdges = new Set<string>();
   for (const [name, current] of nodes) {
-    for (const [field, value] of Object.entries(requireRecord(current.properties, "node properties"))) if (isPlainObject(value) && typeof value.object === "string") expectedEdges.add(`${name}|${field}|${value.object}`);
-    if (typeof current.classDefinition === "string") for (const [field, value] of Object.entries(inherited(current.classDefinition))) if (isPlainObject(value) && typeof value.object === "string") expectedEdges.add(`${name}|inherited.${field}|${value.object}`);
+    for (const [field, value] of Object.entries(requireRecord(current.properties, "node properties"))) if (isPlainRecord(value) && typeof value.object === "string") expectedEdges.add(`${name}|${field}|${value.object}`);
+    if (typeof current.classDefinition === "string") for (const [field, value] of Object.entries(inherited(current.classDefinition))) if (isPlainRecord(value) && typeof value.object === "string") expectedEdges.add(`${name}|inherited.${field}|${value.object}`);
   }
   for (const value of edges) {
     const edge = requireRecord(value, "edge"), from = requireNonEmptyString(edge.from, "edge source"), to = requireNonEmptyString(edge.to, "edge target"), key = `${from}|${requireNonEmptyString(edge.field, "edge field")}|${to}`;
@@ -263,8 +262,8 @@ export async function prepareNativeFlameGraph(asset: AssetPackage): Promise<Pres
   }
   if (actualEdges.size !== expectedEdges.size || [...expectedEdges].some(edge => !actualEdges.has(edge))) failFlameGraph("graph edges differ from source dependencies.");
   const billboard = readNativeFlameBillboardPropertyTag(requireList(graph.nativeMeshPropertyTags, 16, "mesh tags"), failFlameGraph);
-  return {
-    modelId: asset.manifest.id, sourceMesh: nativeFlameSourceMesh, graph: graphFile, slotGraphSha256s: [graphFile.sha256, graphFile.sha256],
-    billboard, ...built, resources, provenance: { graph, classes, nodes },
-  };
+  return assembleValidatedNativeFlamePlan(built, {
+    graph: graphFile, slotGraphSha256s: [graphFile.sha256, graphFile.sha256],
+    billboard, resources, provenance: { graph, classes, nodes },
+  });
 }

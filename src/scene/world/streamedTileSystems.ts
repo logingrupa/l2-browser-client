@@ -1,5 +1,5 @@
 import type { Scene } from "@babylonjs/core/scene";
-import { attachNativeTileSystems, type AttachedNativeTileSystems, type NativeTileChunkSystemContents } from "./attachNativeTileSystems";
+import { attachNativeTileSystems, fallbackFlameChunkIdOf, type AttachedNativeTileSystems, type NativeTileChunkSystemContents } from "./attachNativeTileSystems";
 import type { UnmappedVisibilityChunk } from "./bspVisibility/attachTileVisibility";
 import type { LoadedTileResidencyChunk } from "./loadResidencyChunk";
 import type { ResidencyChunkEventListener } from "./nativeTileChunkResidency";
@@ -160,7 +160,7 @@ export function createStreamedTileSystems(options: StreamedTileSystemsOptions): 
       if (record === undefined || record.residentChunks.get(chunk.chunkId) !== loaded) return;
       record.residentChunks.delete(chunk.chunkId);
       record.chunkFailures.delete(chunk.chunkId);
-      record.chunkFailures.delete(`${chunk.chunkId}#flames`);
+      record.chunkFailures.delete(fallbackFlameChunkIdOf(chunk.chunkId));
       record.systems?.removeChunk(chunk.chunkId);
       if (record !== selected && record.residentChunks.size === 0) release(record);
     },

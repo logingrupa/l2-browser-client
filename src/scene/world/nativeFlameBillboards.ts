@@ -2,6 +2,7 @@ import type { Scene } from "@babylonjs/core/scene";
 import type { Node } from "@babylonjs/core/node";
 import { Matrix } from "@babylonjs/core/Maths/math.vector";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
+import { rotatorSineFromTable } from "../../shared/math/rotator";
 import { sourcePositionToWorld, worldPositionToSource } from "../../world/sourceFrame";
 import { nativeFlameSourceMesh } from "./nativeFlameGraphContract";
 
@@ -63,10 +64,6 @@ export function nativeFlameBrowserToNative(value: NativeFlamePosition): [number,
   return result;
 }
 
-export function nativeFlameSineTableFloat32(index: number): number {
-  return Math.fround(Math.sin(((index & 16383) * 2 * Math.PI) / 16384));
-}
-
 export function evaluateNativeFlameBillboard(actorLocation: NativeFlamePosition, viewportActorLocation: NativeFlamePosition): NativeFlameBillboardEvaluation | null {
   validatePosition(actorLocation); validatePosition(viewportActorLocation);
   const directionNative = actorLocation.map((value, axis) => Math.fround(viewportActorLocation[axis]! - value)) as [number, number, number];
@@ -76,8 +73,8 @@ export function evaluateNativeFlameBillboard(actorLocation: NativeFlamePosition,
   const yawInteger = Math.trunc(Math.atan2(directionY, directionX) * 65535 / (2 * Math.PI));
   const billboardYaw = yawInteger + 16384;
   const sineIndex = (billboardYaw >> 2) & 16383;
-  const sinFloat32 = nativeFlameSineTableFloat32(sineIndex);
-  const cosFloat32 = nativeFlameSineTableFloat32((billboardYaw + 16384) >> 2);
+  const sinFloat32 = rotatorSineFromTable(billboardYaw);
+  const cosFloat32 = rotatorSineFromTable(billboardYaw + 16384);
   return { directionNative, yawInteger, billboardYaw, sineIndex, sinFloat32, cosFloat32,
     browserMatrix: [cosFloat32, 0, sinFloat32, 0, 0, 1, 0, 0, -sinFloat32, 0, cosFloat32, 0, 0, 0, 0, 1] };
 }
@@ -96,8 +93,8 @@ export function matchConverterYawMatrix(matrix: readonly number[]): { readonly a
   const baseIndex = Math.round((angle * 16384) / (2 * Math.PI)) & 16383;
   for (const delta of [0, -1, 1]) {
     const index = (baseIndex + delta) & 16383;
-    const cosFloat32 = nativeFlameSineTableFloat32(index + 4096);
-    const sinFloat32 = nativeFlameSineTableFloat32(index);
+    const cosFloat32 = rotatorSineFromTable(index * 4 + 16384);
+    const sinFloat32 = rotatorSineFromTable(index * 4);
     if (matrix[0] === cosFloat32 * scale && matrix[2] === sinFloat32 * scale
       && matrix[8] === -sinFloat32 * scale && matrix[10] === cosFloat32 * scale) {
       return { actorCos: cosFloat32, actorSin: sinFloat32 };

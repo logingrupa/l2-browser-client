@@ -146,19 +146,28 @@ export async function loadNativeTileChunks(scene: Scene, signal: AbortSignal, ti
       () => disposed || scene.isDisposed);
     systems = attached;
     for (const container of containers) container.addAllToScene();
-    const { flameModelArchive, declaredPlacementIds } = tileFlameDeclarations(chunks);
+    const flameDeclarations = tileFlameDeclarations(chunks);
+    const chunkFailures = new Map<string, string>();
     const staticFlameChunks: readonly NativeTileFlameChunk[] = initialChunks.map(contents => ({
       cellId: nativeTileCollisionCellId(tileId, contents.chunkId), tileId,
       instances: contents.instances.filter(instance => isNativeFlamePlacement(instance.source)),
     }));
     const tileFlames: NativeTileFlameSource = {
-      declaredPlacementIds: () => declaredPlacementIds,
-      tileSource: queriedTileId => queriedTileId === tileId && flameModelArchive !== null
-        ? { kind: "source", tileId, tileManifest: manifest, flameModelArchive } : { kind: "absent" },
+      declaredPlacementIds: () => flameDeclarations.kind === "ok" ? flameDeclarations.declaredPlacementIds : [],
+      tileSource: queriedTileId => {
+        if (queriedTileId !== tileId) return { kind: "absent" };
+        if (flameDeclarations.kind === "gap") return flameDeclarations;
+        if (flameDeclarations.flameModelArchive === null) return { kind: "absent" };
+        return { kind: "source", tileId, tileManifest: manifest, flameModelArchive: flameDeclarations.flameModelArchive };
+      },
       residentChunks: () => staticFlameChunks,
       subscribeChunkEvents: () => () => {},
       releaseToStaticMeshMaterials: queriedTileId => {
-        if (queriedTileId === undefined || queriedTileId === tileId) void attached.releaseDeferredFlameMaterials();
+        if (queriedTileId === undefined || queriedTileId === tileId) {
+          void attached.releaseDeferredFlameMaterials((chunkId, error) => {
+            chunkFailures.set(chunkId, error instanceof Error ? error.message : String(error));
+          });
+        }
       },
     };
     const view: NativeTileSectionView = { kind: "native-tile-runtime", tileId, terrainChunks: describeTerrainChunks(chunks), bspChunks, anchor, models: [], placements: [],
@@ -166,11 +175,13 @@ export async function loadNativeTileChunks(scene: Scene, signal: AbortSignal, ti
       gaps: manifest.gaps.filter(row => row.status !== "pass").map(describeNativeTileGapRow) };
     const extent = nativeMeshBounds(terrainMeshes);
     const countedMeshes = () => [...terrainMeshes, ...bspChunks.flatMap(chunk => chunk.meshes), ...instances.flatMap(instance => instance.root.getChildMeshes())];
+    const reportedChunkFailures = () => [...chunkFailures].map(([chunkId, reason]) => ({ chunkId, reason }))
+      .sort((left, right) => left.chunkId < right.chunkId ? -1 : left.chunkId > right.chunkId ? 1 : 0);
     lifetime.signal.throwIfAborted();
     return { manifest: view, manifestSha256: tile.manifestSha256, terrainMeshes, supportMeshes: [], ...extent, spawnCandidate,
       tileMovers: attached.movers, tileVisibility: attached.visibility.binding, tileFlames, skyMaterialUniforms: attached.lighting.skyMaterialUniforms,
       inspection: () => inspectNativeTileSection({ tileId, chunks, terrainMeshes, instances, bspChunks, modelCount: templates.size, disposed, anchor,
-        systems: attached, loadedChunkCount: chunks.length, countedMeshes: countedMeshes() }),
+        systems: attached, loadedChunkCount: chunks.length, countedMeshes: countedMeshes(), chunkFailures: reportedChunkFailures() }),
       setTerrainPreview() {}, dispose };
   } catch (error) { dispose(); throw error; }
 }

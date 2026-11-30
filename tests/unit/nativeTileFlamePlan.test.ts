@@ -70,16 +70,16 @@ describe("native tile flame plan trust boundaries", () => {
     expect(result).toEqual({ kind: "plan", plan: preservedPlan, slotProgramIds: null });
   });
 
-  it("rejects tiles declaring Default_Flame01 with two different archives", () => {
+  it("returns a named gap when a tile declares Default_Flame01 with two different archives", () => {
     const placement = {
       id: "interlude:20_20.StaticMeshActor10", modelId: nativeFlameModelId, sourceActor: "20_20.StaticMeshActor10", exportIndex: 10,
       sourceMesh: nativeFlameSourceMesh, matrix: yawPlacementMatrix(1, 2, 3, 0.5, 0), materialOverrides: [] as const, collision: {},
       vertexStreams: { status: "gap" as const, reason: "static-mesh-vertex-streams-unstaged" },
     };
-    expect(() => tileFlameDeclarations([
+    expect(tileFlameDeclarations([
       { models: [{ id: nativeFlameModelId, archive: "/l2/a/asset.l2asset", archiveSha256: "a".repeat(64), vertexStreams: placement.vertexStreams, placements: [placement] }] },
       { models: [{ id: nativeFlameModelId, archive: "/l2/b/asset.l2asset", archiveSha256: "b".repeat(64), vertexStreams: placement.vertexStreams, placements: [placement] }] },
-    ])).toThrow("two archives");
+    ])).toEqual({ kind: "gap", reason: expect.stringContaining("two archives") });
   });
 
   it("rejects archive model identity mismatches and PNG IHDR dimension mismatches as integrity errors", async () => {
@@ -113,9 +113,10 @@ describe("native tile flame plan trust boundaries", () => {
       .rejects.toThrow(/hash|SHA-256|length/i);
   });
 
-  it("returns named gaps for missing static-mesh-materials, missing provenance, and missing/duplicate/false bUseBillBoard", async () => {
+  it("returns named gaps for missing or malformed static-mesh-materials, missing provenance, and missing/duplicate/false bUseBillBoard", async () => {
     const cases = [
       { label: "static-mesh-materials", options: { includeStaticMeshMaterials: false }, pattern: staticMeshMaterialsResourceAbsentReason },
+      { label: "malformed static-mesh-materials", options: { mutateStaticMeshMaterialsListing: (listing: Record<string, unknown>) => { listing.kind = "wrong-kind"; } }, pattern: "static-mesh-materials-invalid:" },
       { label: "missing provenance", options: { includeProvenance: false }, pattern: nativeFlameBillboardTagMissingReason },
       { label: "missing tag", options: { includeBillboardTag: false }, pattern: nativeFlameBillboardTagMissingReason },
       { label: "duplicate tag", options: { billboardTags: [
@@ -137,6 +138,8 @@ describe("native tile flame plan trust boundaries", () => {
   it.each([
     ["program-gap-reasons", (slot0: Record<string, unknown>) => { slot0.gapReasons = ["unsupported-node"]; }, "gap reasons"],
     ["program-root-mismatch", (slot0: Record<string, unknown>) => { slot0.root = `${nativeFlameTexturePrefix}de_fire_0000`; }, "does not match"],
+    ["missing-program-node", (slot0: Record<string, unknown>) => { slot0.nodes = (slot0.nodes as MutableNode[]).filter(node => node.id !== `${nativeFlameTexturePrefix}de_fire_0004`); }, "does not hold"],
+    ["missing-program-field", (slot0: Record<string, unknown>) => { const shader = findNode(slot0, nativeFlameSlotRoots[0]); shader.fields = shader.fields.filter(field => field.field !== "OutputBlending"); }, "OutputBlending is not a field"],
     ["wrong-output-blending", (slot0: Record<string, unknown>) => { setField(findNode(slot0, nativeFlameSlotRoots[0]), "OutputBlending", { ordinal: 1, name: "OB_Masked" }); }, "unsupported shader blending operation"],
     ["active-inactive-flag", (slot0: Record<string, unknown>) => { setField(findNode(slot0, nativeFlameSlotRoots[0]), "ZWrite", true); }, "unsupported active ZWrite"],
     ["active-inactive-ref", (slot0: Record<string, unknown>) => { setField(findNode(slot0, nativeFlameSlotRoots[0]), "Opacity", { node: `${nativeFlameTexturePrefix}de_fire_0000` }); }, "unsupported Opacity dependency"],

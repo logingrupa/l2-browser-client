@@ -6,7 +6,7 @@ import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Scene } from "@babylonjs/core/scene";
 import { crc32, sha256 } from "../../src/assets/package/readAssetPackage";
-import { nativeFlameSineTableFloat32 } from "../../src/scene/world/nativeFlameBillboards";
+import { rotatorSineFromTable } from "../../src/shared/math/rotator";
 import {
   nativeFlameExpectedDefaultMaterial, nativeFlameModelId, nativeFlameSlotRoots, nativeFlameSourceMesh, nativeFlameTexturePrefix,
 } from "../../src/scene/world/nativeFlameGraphContract";
@@ -90,6 +90,7 @@ interface ServedFlameTileStoreOptions {
   readonly glowPngWidth?: number;
   readonly mutateSlotZeroProgram?: (program: Record<string, unknown>) => void;
   readonly mutateSlotOneProgram?: (program: Record<string, unknown>) => void;
+  readonly mutateStaticMeshMaterialsListing?: (listing: Record<string, unknown>) => void;
 }
 
 export async function servedFlameTileStore(options: ServedFlameTileStoreOptions = {}) {
@@ -228,13 +229,15 @@ export async function servedFlameTileStore(options: ServedFlameTileStoreOptions 
   options.mutateSlotOneProgram?.(slotOneDocument);
   const slotOneProgram = await putJson(digest => `/l2/native-materials/${digest}/program.json`, slotOneDocument);
 
-  const staticMeshMaterials = await putJson(digest => `/l2/native-materials/static-mesh-materials-${digest}.json`, {
+  const staticMeshMaterialsDocument: Record<string, unknown> = {
     kind: "native-tile-static-mesh-materials", schemaVersion: 1, tileId, files: {},
     materials: [
       { sourceObject: nativeFlameSlotRoots[0], rootPorted: true, gapReasons: [], program: { directory: `native-materials/${slotZeroProgram.digest}`, programSha256: slotZeroProgram.digest } },
       { sourceObject: nativeFlameSlotRoots[1], rootPorted: true, gapReasons: [], program: { directory: `native-materials/${slotOneProgram.digest}`, programSha256: slotOneProgram.digest } },
     ],
-  });
+  };
+  options.mutateStaticMeshMaterialsListing?.(staticMeshMaterialsDocument);
+  const staticMeshMaterials = await putJson(digest => `/l2/native-materials/static-mesh-materials-${digest}.json`, staticMeshMaterialsDocument);
 
   const tileManifest: NativeTileManifest = parseNativeTileManifest({
     kind: "native-tile-runtime", schemaVersion: 1, tileId, sourceMap: `maps/${tileId}.unr`, sourceSha256: "e".repeat(64),
@@ -257,9 +260,8 @@ export async function servedFlameTileStore(options: ServedFlameTileStoreOptions 
 
 export function yawPlacementMatrix(xMetres: number, yMetres: number, zMetres: number, scale: number, yawUnits: number): number[] {
   const s = Math.fround(scale);
-  const index = (yawUnits >> 2) & 16383;
-  const cos = nativeFlameSineTableFloat32(index + 4096);
-  const sin = nativeFlameSineTableFloat32(index);
+  const cos = rotatorSineFromTable(yawUnits + 16384);
+  const sin = rotatorSineFromTable(yawUnits);
   return [s * cos, 0, s * sin, 0, 0, s, 0, 0, -s * sin, 0, s * cos, 0, xMetres, yMetres, zMetres, 1];
 }
 

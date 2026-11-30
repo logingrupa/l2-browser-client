@@ -8,6 +8,7 @@ import "@babylonjs/loaders/glTF";
 import type { NativeSectionManifest, UnsupportedRuntimeMaterial } from "./nativeSectionManifest";
 import type { NativeTileSectionView } from "./loadNativeTileChunks";
 import type { StreamedResidencyInspection, StreamedTileInspection } from "./streamNativeTileChunks";
+import type { StreamedTileChunkFailure } from "./streamedTileSystems";
 import type { NativeModelInstance } from "./nativeModelPlacements";
 import type { NativeMover } from "./nativeMovers";
 import type { NativeMovers } from "./loadNativeTileMovers";
@@ -123,6 +124,7 @@ export type NativeWorldSceneInspection = ReturnType<typeof inspectNativeTileScen
   readonly bspResources?: readonly string[];
   readonly bspVisibility?: TileVisibilityRuntimeInspection;
   readonly lighting?: TileLightingRuntimeInspection | TileLightingGapInspection;
+  readonly chunkFailures?: readonly StreamedTileChunkFailure[];
   readonly mapEmitterPlacements?: { readonly gap: string | null; readonly placements: readonly MapEmitterPlacementInspection[] };
 };
 

@@ -12,7 +12,8 @@ import { RawTexture } from "@babylonjs/core/Materials/Textures/rawTexture";
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { AlphaState } from "@babylonjs/core/States/alphaCullingState";
 import { crc32, readAssetPackage, sha256, type AssetPackageFile } from "../../src/assets/package/readAssetPackage";
-import { prepareNativeFlameGraph, type NativeFlamePlan, type NativeFlameTexture } from "../../src/scene/world/nativeMaterialGraph";
+import type { NativeFlamePlan, NativeFlameTexture } from "../../src/scene/world/nativeFlameGraphContract";
+import { prepareNativeFlameGraph } from "../../src/scene/world/nativeMaterialGraph";
 import * as pngDecoder from "../../src/assets/native/decodeNativeStorePng";
 import { createNativeFlameMaterials, evaluateNativeFlameFade, selectNativeFlameFrame } from "../../src/scene/world/nativeFlameMaterials";
 

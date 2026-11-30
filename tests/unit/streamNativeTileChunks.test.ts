@@ -22,7 +22,10 @@ import { sourcePositionToWorld, type WorldPosition } from "../../src/world/sourc
 vi.mock("../../src/scene/world/nativeTileResidencyTiles", () => ({ readResidencyTile: vi.fn() }));
 vi.mock("../../src/scene/world/nativeTileChunkResidency", () => ({ createNativeTileChunkResidency: vi.fn() }));
 vi.mock("../../src/scene/world/loadResidencyChunk", () => ({ createTileModelTemplates: vi.fn(), loadResidencyChunk: vi.fn(async () => ({})) }));
-vi.mock("../../src/scene/world/attachNativeTileSystems", () => ({ attachNativeTileSystems: vi.fn() }));
+vi.mock("../../src/scene/world/attachNativeTileSystems", async importOriginal => ({
+  ...await importOriginal<typeof import("../../src/scene/world/attachNativeTileSystems")>(),
+  attachNativeTileSystems: vi.fn(),
+}));
 vi.mock("../../src/scene/world/nativeTileSectionInspection", () => ({ inspectNativeTileSection: vi.fn(() => ({})) }));
 vi.mock("../../src/scene/world/nativeTileChunkContents", () => ({
   authoredAnchorPosition: vi.fn(() => new Vector3(0, 2, 0)),
@@ -134,7 +137,6 @@ describe("streamed native tile chunks", () => {
         addChunk: async (contents: NativeTileChunkSystemContents) => { recorded.added.push(contents.chunkId); recorded.bound.add(contents.chunkId); },
         removeChunk: (chunkId: string) => { recorded.removed.push(chunkId); recorded.bound.delete(chunkId); },
         releaseDeferredFlameMaterials: vi.fn(async () => {}),
-        deferredFlameChunkFailures: () => new Map(),
         boundChunkIds: () => [...recorded.bound].sort(),
         dispose: recorded.dispose,
       } as unknown as AttachedNativeTileSystems;

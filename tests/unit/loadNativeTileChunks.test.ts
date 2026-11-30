@@ -10,15 +10,22 @@ import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { loadNativeSliceWorld } from "../../src/runtime/loadNativeSliceWorld";
 import { createNativeSkyPresentation } from "../../src/scene/world/nativeSkyPresentation";
 import type { NativeSection } from "../../src/scene/world/nativeWorldGeometry";
+import { nativeFlameModelId, nativeFlameSourceMesh } from "../../src/scene/world/nativeFlameGraphContract";
 import { loadNativeTileChunks, type NativeTileSectionView } from "../../src/scene/world/loadNativeTileChunks";
 import { decodeJsonDocument, fixtureTileId, jsonBytes, readFixtureTileFiles, sha256Hex } from "../support/nativeTileFixtureStore";
 import { assetFixture } from "../fixtures/assetPackageFixture";
 import { collisionTileArrays, emptyChunkArrays, wallTreeArrays } from "../fixtures/movement/movementCollisionFixtures";
 import { replaceFixtureArray, writeCollisionFixture } from "../support/nativeTileCollisionFixture";
+import { createTileFlameMaterialsPair, servedFlameTileStore, yawPlacementMatrix } from "../support/nativeTileFlameFixture";
 import type { TypedPayloadFixtureArray } from "../support/typedPayloadFixture";
+import { provideDayNightTimeOfDay } from "../support/worldTimeOfDayFixture";
 
 vi.mock("@babylonjs/core/Loading/sceneLoader", () => ({ LoadAssetContainerAsync: vi.fn() }));
 vi.mock("../../src/scene/world/nativeSkyPresentation", () => ({ createNativeSkyPresentation: vi.fn(async () => null) }));
+vi.mock("../../src/scene/world/lighting/loadTileLighting", async () => {
+  const { tileLightingModel } = await import("../support/tileLightingFixture");
+  return { loadTileLighting: async () => tileLightingModel() };
+});
 
 type Document = Record<string, unknown>;
 
@@ -38,6 +45,7 @@ interface TileStoreOptions {
   readonly secondChunkBsp?: { readonly glb: Uint8Array<ArrayBuffer>; readonly served?: Uint8Array<ArrayBuffer> };
   readonly tileMovers?: boolean;
   readonly tileMoverServerRealId?: number;
+  readonly extraResources?: readonly Document[];
 }
 
 function tileMoverResponses(serverRealId: number): { readonly resource: Document; readonly responses: [string, Uint8Array<ArrayBuffer>][] } {
@@ -125,7 +133,7 @@ function tileStore(options: TileStoreOptions = {}) {
   tile.anchor = { ...(tile.anchor as Document), location: options.anchorLocation ?? [fixtureAnchorX, fixtureAnchorY, 200] };
   const movers = options.tileMovers ? tileMoverResponses(options.tileMoverServerRealId ?? 0) : null;
   tile.resources = [{ kind: "native-tile-collision", manifest: tileCollision.resource, manifestSha256: tileCollision.sha256, manifestBytes: tileCollision.bytes },
-    ...(movers ? [movers.resource] : [])];
+    ...(movers ? [movers.resource] : []), ...(options.extraResources ?? [])];
   tile.chunks = [{ chunkId: "chunk-0-0", manifestSha256: firstChunkSha256, manifestBytes: firstChunkBytes.byteLength, manifest: firstChunkPath },
     { chunkId: "chunk-0-1", manifestSha256: secondChunkSha256, manifestBytes: secondChunkBytes.byteLength,
       manifest: `/l2/maps/${secondChunkSha256}/native-tile-chunk-runtime/manifest.json` }];
@@ -364,5 +372,57 @@ describe("native tile chunk loading", () => {
     expect(disposals).toHaveLength(2);
     for (const disposal of disposals) expect(disposal).toHaveBeenCalled();
     expect(scene.meshes).toHaveLength(0);
+  });
+
+  it("reports failed #flames fallback bindings in the single-tile section inspection", async () => {
+    provideDayNightTimeOfDay(scene);
+    const flameStore = await servedFlameTileStore({ tileId: fixtureTileId });
+    const listingResource = flameStore.tileManifest.resources.find(resource => resource.kind === "static-mesh-materials")!;
+    const failingProgramPath = `/l2/native-materials/${flameStore.slotProgramIds[0]}/program.json`;
+    const lightingSha256 = "d".repeat(64);
+    const archiveBytes = flameStore.responses.get(flameStore.flameModelArchive.archive)!;
+    const store = tileStore({
+      archives: new Map([
+        ...flameStore.responses,
+        [flameStore.flameModelArchive.archive, archiveBytes],
+      ]),
+      extraResources: [
+        { kind: "lighting", manifest: `/l2/maps/${lightingSha256}/native-tile-lighting/asset.json`, manifestSha256: lightingSha256, manifestBytes: 100 },
+        { kind: "static-mesh-materials", manifest: listingResource.manifest, manifestSha256: listingResource.manifestSha256, manifestBytes: listingResource.manifestBytes },
+      ],
+      secondChunkModels: [{
+        id: nativeFlameModelId,
+        archive: flameStore.flameModelArchive.archive,
+        archiveSha256: flameStore.flameModelArchive.archiveSha256,
+        placements: [{
+          id: `interlude:${fixtureTileId}.StaticMeshActor1495`, modelId: nativeFlameModelId,
+          sourceActor: `${fixtureTileId}.StaticMeshActor1495`, exportIndex: 1495, sourceMesh: nativeFlameSourceMesh,
+          matrix: yawPlacementMatrix(1, 0, 2, 0.7, 0), materialOverrides: [], collision: {},
+        }],
+      }],
+    });
+    const baseFetch = serve(store);
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (url === failingProgramPath) return new Response("error", { status: 500 });
+      return baseFetch(url);
+    }));
+    const defaultLoader = vi.mocked(LoadAssetContainerAsync).getMockImplementation()!;
+    vi.mocked(LoadAssetContainerAsync).mockImplementation(async (bytes, targetScene, options) => {
+      const container = await defaultLoader(bytes, targetScene, options);
+      if (container.meshes.length === 1 && container.meshes[0]!.name === "static mesh") {
+        const [slotZero] = createTileFlameMaterialsPair(scene);
+        container.meshes[0]!.material = slotZero;
+        container.materials.push(slotZero);
+      }
+      return container;
+    });
+    const section = (await load())!;
+    expect(section.inspection().chunkFailures).toEqual([]);
+    section.tileFlames!.releaseToStaticMeshMaterials();
+    await vi.waitFor(() => {
+      expect(section.inspection().chunkFailures).toEqual([
+        { chunkId: "chunk-0-1#flames", reason: expect.stringContaining("answered 500") },
+      ]);
+    });
   });
 });

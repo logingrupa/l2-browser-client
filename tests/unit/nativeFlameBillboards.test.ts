@@ -5,7 +5,8 @@ import { Scene } from "@babylonjs/core/scene";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import { Matrix, Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
-import { createNativeFlameBillboards, evaluateNativeFlameBillboard, matchConverterYawMatrix, nativeFlameBrowserToNative, nativeFlameNativeToBrowser, nativeFlameSineTableFloat32,
+import { rotatorSineFromTable } from "../../src/shared/math/rotator";
+import { createNativeFlameBillboards, evaluateNativeFlameBillboard, matchConverterYawMatrix, nativeFlameBrowserToNative, nativeFlameNativeToBrowser,
   type NativeFlameBillboardBinding, type NativeFlameBillboards, type NativeFlamePosition } from "../../src/scene/world/nativeFlameBillboards";
 
 const offlinePythonBillboardProbes: [NativeFlamePosition, number, number, number, number, number][] = [
@@ -44,9 +45,9 @@ describe("recovered billboard arithmetic", () => {
     const converterMatrix = (
       scaleX: number, scaleY: number, scaleZ: number, uniformScale: number, pitchUnits: number, yawUnits: number, rollUnits: number,
     ): number[] => {
-      const sp = nativeFlameSineTableFloat32(pitchUnits >> 2), cp = nativeFlameSineTableFloat32((pitchUnits + 16384) >> 2);
-      const sy = nativeFlameSineTableFloat32(yawUnits >> 2), cy = nativeFlameSineTableFloat32((yawUnits + 16384) >> 2);
-      const sr = nativeFlameSineTableFloat32(rollUnits >> 2), cr = nativeFlameSineTableFloat32((rollUnits + 16384) >> 2);
+      const sp = rotatorSineFromTable(pitchUnits), cp = rotatorSineFromTable(pitchUnits + 16384);
+      const sy = rotatorSineFromTable(yawUnits), cy = rotatorSineFromTable(yawUnits + 16384);
+      const sr = rotatorSineFromTable(rollUnits), cr = rotatorSineFromTable(rollUnits + 16384);
       const rows: readonly [readonly [number, number, number], readonly [number, number, number], readonly [number, number, number]] = [
         [cp * cy * scaleX * uniformScale, cp * sy * scaleX * uniformScale, sp * scaleX * uniformScale],
         [(sr * sp * cy - cr * sy) * scaleY * uniformScale, (sr * sp * sy + cr * cy) * scaleY * uniformScale, -sr * cp * scaleY * uniformScale],
@@ -64,8 +65,8 @@ describe("recovered billboard arithmetic", () => {
       for (let index = 0; index < 16384; index += 1) {
         const matched = matchConverterYawMatrix(converterMatrix(scale3, scale3, scale3, uniform, 0, index << 2, 0));
         expect(matched, `scale=${scale3 * uniform} index=${index}`).toEqual({
-          actorCos: nativeFlameSineTableFloat32(index + 4096),
-          actorSin: nativeFlameSineTableFloat32(index),
+          actorCos: rotatorSineFromTable(index * 4 + 16384),
+          actorSin: rotatorSineFromTable(index * 4),
         });
       }
     }
@@ -132,7 +133,11 @@ describe.each([false, true])("scene-owned native flame billboard wrappers (high 
     expect([f.root, f.child, f.mesh].map(local)).toEqual(snapshot);
     expect(f.mesh.geometry).toBe(geometry); expect(f.mesh.getVerticesData("position")).toEqual(positions); expect(f.mesh.getIndices()).toEqual(indices);
     expect(f.binding.sourceMatrix).toEqual(sourceMatrix); expect(JSON.stringify(f.root.metadata)).toBe(sourceMetadata);
-    expect(owner.inspect()).toMatchObject({ nativeCamera: "unverified", nativeLighting: "unverified", nativeParity: "unverified", bindingCounts: { active: 1, held: 0 } });
+    expect(owner.inspect()).toMatchObject({
+      nativeCamera: "unverified", nativeLighting: "unverified", nativeParity: "unverified",
+      prePivot: "unverified-baked-in-placement-matrix", actorYawPolicy: "authored-zero-yaw",
+      bindingCounts: { active: 1, held: 0 },
+    });
     owner.dispose(); owner.dispose();
     expect(wrapper.isDisposed()).toBe(true); expect(f.child.parent).toBe(f.root); expect(f.mesh.parent).toBe(f.child);
     expect(world(f.mesh)).toEqual(beforeWorld); expect([f.root, f.child, f.mesh].map(local)).toEqual(snapshot);
@@ -278,8 +283,7 @@ describe.each([false, true])("scene-owned native flame billboard wrappers (high 
   it("replaces authored actor yaw on converter yaw-rotated tile flame placements including 14-bit table edge yaws", () => {
     const zeroYaw = fixture(1922);
     const converterYawMatrix = (scale: number, yawUnits: number, nativeLocation: NativeFlamePosition): number[] => {
-      const index = (yawUnits >> 2) & 16383;
-      const cosActor = nativeFlameSineTableFloat32(index + 4096), sinActor = nativeFlameSineTableFloat32(index);
+      const cosActor = rotatorSineFromTable(yawUnits + 16384), sinActor = rotatorSineFromTable(yawUnits);
       const [tx, ty, tz] = nativeFlameNativeToBrowser(nativeLocation);
       return [scale * cosActor, 0, scale * sinActor, 0, 0, scale, 0, 0, -scale * sinActor, 0, scale * cosActor, 0, tx, ty, tz, 1];
     };

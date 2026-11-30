@@ -181,25 +181,18 @@ export async function streamNativeTileChunks(scene: Scene, signal: AbortSignal, 
         ...inspectNativeTileSection({ tileId, chunks: selected.chunks, terrainMeshes: selectedNow.flatMap(({ loaded }) => loaded.terrainMeshes),
           instances: selectedNow.flatMap(({ loaded }) => loaded.instances), bspChunks: selectedNow.flatMap(({ loaded }) => loaded.bspChunk === null ? [] : [loaded.bspChunk]),
           modelCount: templatesFor(tileId).loadedCount, disposed, anchor, systems: attached, loadedChunkCount: residencyNow.loadedChunkCount,
-          countedMeshes: residentMeshes(resident) }),
+          countedMeshes: residentMeshes(resident), chunkFailures: activeTileSystems.inspection(tileId)?.chunkFailures ?? [] }),
         residency: residencyNow, streamedTiles: streamedTiles(),
       };
     };
-    type CachedTileFlameDeclarations =
-      | { readonly kind: "ok"; readonly flameModelArchive: ReturnType<typeof tileFlameDeclarations>["flameModelArchive"]; readonly declaredPlacementIds: readonly string[] }
-      | { readonly kind: "gap"; readonly reason: string };
-    const flameDeclarationsByTile = new Map<string, CachedTileFlameDeclarations>();
-    const flameDeclarationsFor = (queriedTileId: string): CachedTileFlameDeclarations | null => {
+    const flameDeclarationsByTile = new Map<string, ReturnType<typeof tileFlameDeclarations>>();
+    const flameDeclarationsFor = (queriedTileId: string): ReturnType<typeof tileFlameDeclarations> | null => {
       let cached = flameDeclarationsByTile.get(queriedTileId);
       if (cached === undefined) {
         const tile = tiles.get(queriedTileId);
         if (tile === undefined) return null;
-        try {
-          cached = { kind: "ok", ...tileFlameDeclarations(tile.chunks) };
-        } catch (error) {
-          cached = { kind: "gap", reason: failureText(error) };
-          if (!tileGaps.has(queriedTileId)) tileGaps.set(queriedTileId, cached.reason);
-        }
+        cached = tileFlameDeclarations(tile.chunks);
+        if (cached.kind === "gap" && !tileGaps.has(queriedTileId)) tileGaps.set(queriedTileId, cached.reason);
         flameDeclarationsByTile.set(queriedTileId, cached);
       }
       return cached;

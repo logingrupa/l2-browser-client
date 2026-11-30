@@ -74,7 +74,7 @@ describe("deferred tile flame fallback ownership", () => {
     expect((systems.lighting.inspection() as TileLightingRuntimeInspection).staticMeshSlots.meshCount).toBe(0);
     expect((systems.lighting.inspection() as TileLightingRuntimeInspection).hourly.staticMeshVisibility.placementCount).toBe(1);
 
-    await systems.releaseDeferredFlameMaterials();
+    await systems.releaseDeferredFlameMaterials(vi.fn());
     const afterReleaseSlots = (systems.lighting.inspection() as TileLightingRuntimeInspection).staticMeshSlots;
     expect(afterReleaseSlots.meshCount).toBe(2);
     expect(afterReleaseSlots.statusCounts["library-compiled"]).toBe(2);
@@ -98,11 +98,34 @@ describe("deferred tile flame fallback ownership", () => {
     }, new AbortController().signal, () => false);
     const recordedFailure = vi.fn();
     await failingSystems.releaseDeferredFlameMaterials(recordedFailure);
-    expect(recordedFailure).toHaveBeenCalledWith("chunk-2-1#flames", expect.any(Error));
-    expect(failingSystems.deferredFlameChunkFailures().get("chunk-2-1#flames")).toContain("answered 500");
-    failingSystems.removeChunk("chunk-2-1");
-    expect(failingSystems.deferredFlameChunkFailures().size).toBe(0);
+    expect(recordedFailure).toHaveBeenCalledWith("chunk-2-1#flames", expect.objectContaining({ message: expect.stringContaining("answered 500") }));
     failingSystems.dispose();
+
+    const racingStore = await servedFlameTileStore({ tileId: "20_20" });
+    stubResponses(racingStore.responses);
+    const racingSystems = await attachNativeTileSystems(scene, withLightingResource(racingStore.tileManifest), {
+      viewFogRole: "view-tile", initialChunks: [], drawLimitRules: [], deferFlameMaterials: true,
+    }, new AbortController().signal, () => false);
+    const racingFlame = createTileFlameInstance(scene, slotMaterials, 1498, yawPlacementMatrix(190, -43, 798, 0.7, 32768));
+    const realAddChunk = racingSystems.lighting.addChunk.bind(racingSystems.lighting);
+    let rejectMainChunk!: (error: Error) => void;
+    let mainChunkStarted!: () => void;
+    const mainStarted = new Promise<void>(resolve => { mainChunkStarted = resolve; });
+    vi.spyOn(racingSystems.lighting, "addChunk").mockImplementation(surfaces => {
+      if (surfaces.chunkId === "chunk-1-3") {
+        mainChunkStarted();
+        return new Promise<void>((_, reject) => { rejectMainChunk = reject; });
+      }
+      return realAddChunk(surfaces);
+    });
+    const pendingMain = racingSystems.addChunk({ chunkId: "chunk-1-3", bspChunk: null, instances: [racingFlame], terrainMeshes: [] });
+    await mainStarted;
+    await racingSystems.releaseDeferredFlameMaterials(vi.fn());
+    expect((racingSystems.lighting.inspection() as TileLightingRuntimeInspection).staticMeshSlots.meshCount).toBe(2);
+    rejectMainChunk(new Error("main lighting failed"));
+    await expect(pendingMain).rejects.toThrow("main lighting failed");
+    expect((racingSystems.lighting.inspection() as TileLightingRuntimeInspection).staticMeshSlots.meshCount).toBe(0);
+    racingSystems.dispose();
   });
 
   it("supports per-tile release, all-tile release, release during tile adoption, and failure recording in createStreamedTileSystems", async () => {

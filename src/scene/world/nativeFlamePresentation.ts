@@ -20,7 +20,7 @@ import {
 } from "./nativeFlameBillboards";
 import { prepareNativeTileFlamePlan, type NativeTileFlameChunk } from "./nativeTileFlamePlan";
 import {
-  createTileFlameStreamingController, isLiveFlameTransformRoot, type TileFlameStreamingController,
+  createTileFlameStreamingController, type TileFlameStreamingController,
 } from "./nativeTileFlameStreaming";
 
 interface FlamePlacementIdentity {
@@ -280,14 +280,17 @@ export async function createNativeFlamePresentation(scene: Scene, section: Nativ
       validateTime = time => { selectNativeFlameFrame(time.textureSeconds, plan.animation); evaluateNativeFlameFade(time.fadeSeconds, plan.fade); };
       materials = await createNativeFlameMaterials(scene, plan, [], lifetime.signal);
       alive();
+      const skippedRecord = (source: FlamePlacementIdentity, root: TransformNode, reason: string): PlacementRecord => ({
+        source, root, parent: root.parent, bindings: [], removers: [], owned: [], status: "skipped", reason, billboard: null,
+      });
       const buildChunkRecords = (chunk: NativeTileFlameChunk): PlacementRecord[] => chunk.instances.map(instance => {
-        if (!isLiveFlameTransformRoot(instance.root)) {
-          return {
-            source: instance.source, root: instance.root, parent: instance.root.parent, bindings: [], removers: [],
-            owned: [], status: "skipped", reason: "placement-root-disposed", billboard: null,
-          };
+        if (instance.root.isDisposed()) return skippedRecord(instance.source, instance.root, "placement-root-disposed");
+        if (!(instance.root instanceof TransformNode) || instance.root.getClassName() !== "TransformNode") {
+          return skippedRecord(instance.source, instance.root, "placement-root-class-unsupported");
         }
-        requireValue(exactPlacement(instance.root.metadata?.nativePlacement, instance.source), `placement source differs: ${instance.source.id}.`);
+        if (!exactPlacement(instance.root.metadata?.nativePlacement, instance.source)) {
+          return skippedRecord(instance.source, instance.root, "placement-source-metadata-differs");
+        }
         return buildPlacementRecord(instance.source, instance.root, null);
       });
       tileStreaming = createTileFlameStreamingController({

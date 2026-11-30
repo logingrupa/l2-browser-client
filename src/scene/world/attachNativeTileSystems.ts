@@ -35,8 +35,7 @@ export interface AttachedNativeTileSystems {
   readonly moverGap: string | null;
   addChunk(contents: NativeTileChunkSystemContents): Promise<void>;
   removeChunk(chunkId: string): void;
-  releaseDeferredFlameMaterials(onChunkFailure?: (chunkId: string, error: unknown) => void): Promise<void>;
-  deferredFlameChunkFailures(): ReadonlyMap<string, string>;
+  releaseDeferredFlameMaterials(onChunkFailure: (chunkId: string, error: unknown) => void): Promise<void>;
   boundChunkIds(): readonly string[];
   dispose(): void;
 }
@@ -44,7 +43,7 @@ export interface AttachedNativeTileSystems {
 const disposedDuringLoading = () => new Error("Native tile was disposed during loading.");
 const moverResourceInvalidReasonPrefix = "movers-invalid:";
 const failureText = (error: unknown) => error instanceof Error ? error.message : String(error);
-const fallbackFlameChunkIdOf = (chunkId: string) => `${chunkId}#flames`;
+export const fallbackFlameChunkIdOf = (chunkId: string) => `${chunkId}#flames`;
 
 function staticMeshSurfacesOf(instances: readonly NativeModelInstance<NativeTileChunkPlacement>[]): StaticMeshPlacementSurfaces[] {
   return instances.map(instance => ({ placement: instance.source, meshes: instance.root.getChildMeshes().filter(mesh => mesh.getTotalVertices() > 0) }));
@@ -57,11 +56,9 @@ export async function attachNativeTileSystems(scene: Scene, manifest: NativeTile
   let flamesDeferred = contents.deferFlameMaterials === true;
   const deferredFlameChunks = new Map<string, StaticMeshPlacementSurfaces[]>();
   const releasedFlameChunkIds = new Set<string>();
-  const fallbackChunkFailures = new Map<string, string>();
   const dispose = () => {
     deferredFlameChunks.clear();
     releasedFlameChunkIds.clear();
-    fallbackChunkFailures.clear();
     movers?.dispose();
     visibility?.dispose();
     lighting?.dispose();
@@ -116,11 +113,13 @@ export async function attachNativeTileSystems(scene: Scene, manifest: NativeTile
           bindingsByChunkId.delete(chunk.chunkId);
           deferredFlameChunks.delete(chunk.chunkId);
           attachedVisibility.removeChunk(chunk.chunkId);
+          const fallbackChunkId = fallbackFlameChunkIdOf(chunk.chunkId);
+          if (releasedFlameChunkIds.delete(fallbackChunkId)) attachedLighting.removeChunk(fallbackChunkId);
         }
         throw error;
       }
     };
-    const releaseDeferredFlameMaterials = async (onChunkFailure?: (chunkId: string, error: unknown) => void): Promise<void> => {
+    const releaseDeferredFlameMaterials = async (onChunkFailure: (chunkId: string, error: unknown) => void): Promise<void> => {
       if (!flamesDeferred || isDisposed()) return;
       flamesDeferred = false;
       const pending = [...deferredFlameChunks.entries()];
@@ -141,10 +140,7 @@ export async function attachNativeTileSystems(scene: Scene, manifest: NativeTile
         } catch (error) {
           if (signal.aborted || isDisposed()) return;
           releasedFlameChunkIds.delete(fallbackChunkId);
-          if (bindingsByChunkId.get(chunkId) === chunkBinding) {
-            fallbackChunkFailures.set(fallbackChunkId, failureText(error));
-            onChunkFailure?.(fallbackChunkId, error);
-          }
+          if (bindingsByChunkId.get(chunkId) === chunkBinding) onChunkFailure(fallbackChunkId, error);
         }
       }));
     };
@@ -157,11 +153,9 @@ export async function attachNativeTileSystems(scene: Scene, manifest: NativeTile
         attachedVisibility.removeChunk(chunkId);
         attachedLighting.removeChunk(chunkId);
         const fallbackChunkId = fallbackFlameChunkIdOf(chunkId);
-        fallbackChunkFailures.delete(fallbackChunkId);
         if (releasedFlameChunkIds.delete(fallbackChunkId)) attachedLighting.removeChunk(fallbackChunkId);
       },
       releaseDeferredFlameMaterials,
-      deferredFlameChunkFailures: () => new Map(fallbackChunkFailures),
       boundChunkIds: () => [...bindingsByChunkId.keys()].sort(),
       dispose };
   } catch (error) {

@@ -1,10 +1,9 @@
-import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { NativeFlameMaterialBinding, NativeFlameMaterials } from "./nativeFlameMaterials";
 import {
   resolveTileFlameSlotProgramIds, type NativeTileFlameChunk, type NativeTileFlameSource,
 } from "./nativeTileFlamePlan";
 
-export interface TileFlameStreamingHost<TRecord extends {
+interface TileFlameStreamingHost<TRecord extends {
   readonly bindings: readonly NativeFlameMaterialBinding[];
   status: "pending" | "active" | "skipped" | "released";
   reason: string | null;
@@ -168,8 +167,4 @@ export function createTileFlameStreamingController<TRecord extends {
       chunkEntries.clear();
     },
   };
-}
-
-export function isLiveFlameTransformRoot(root: TransformNode): boolean {
-  return root instanceof TransformNode && root.getClassName() === "TransformNode" && !root.isDisposed();
 }

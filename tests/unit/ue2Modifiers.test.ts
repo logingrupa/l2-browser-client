@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { evaluateNativeFlameFade, selectNativeFlameFrame } from "../../src/scene/world/nativeFlameMaterials";
-import type { NativeFlamePlan } from "../../src/scene/world/nativeMaterialGraph";
+import type { NativeFlamePlan } from "../../src/scene/world/nativeFlameGraphContract";
 import { createRandomStream, deriveStreamSeed } from "../../src/shared/random";
 import { evaluateMaterialFrame } from "../../src/materials/ue2/model/materialFrame";
 import { parseMaterialProgram, programNode, type MaterialProgram } from "../../src/materials/ue2/model/materialProgram";
