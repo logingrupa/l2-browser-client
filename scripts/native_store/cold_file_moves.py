@@ -100,19 +100,25 @@ def freed_bytes(surveyed):
     return bytes_freed
 
 
-def copy_with_verified_sha256(source_path, destination, modification_time_ns):
+def copy_with_verified_sha256(source_path, destination, modification_time_ns, pinned_sha256):
+    source_sha256 = sha256_of_file(source_path)
+    if pinned_sha256 is not None and source_sha256 != pinned_sha256:
+        raise ColdArtifactsError(f'{source_path} hashes to {source_sha256}, not its pin {pinned_sha256}; nothing of it was copied')
+    expected_sha256 = pinned_sha256 or source_sha256
     destination.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(dir=destination.parent, prefix=destination.name + '.', suffix='.tmp', delete=False) as temporary_file:
         temporary = Path(temporary_file.name)
         copied_sha256 = write_hashed_source_chunks(source_path, temporary_file)
     try:
-        if sha256_of_file(temporary) != copied_sha256:
-            raise ColdArtifactsError(f'cold copy reads back with another SHA-256: {destination}')
+        if copied_sha256 != expected_sha256:
+            raise ColdArtifactsError(f'{source_path} changed while it was copied: {copied_sha256} is not {expected_sha256}')
+        if sha256_of_file(temporary) != expected_sha256:
+            raise ColdArtifactsError(f'cold copy reads back with another SHA-256 than {expected_sha256}: {destination}')
         os.utime(temporary, ns=(modification_time_ns, modification_time_ns))
         temporary.rename(destination)
     finally:
         temporary.unlink(missing_ok=True)
-    return copied_sha256
+    return expected_sha256
 
 
 def require_cold_free_bytes(cold_root, needed_bytes):
@@ -128,7 +134,7 @@ def remove_moved_names(surveyed):
         file.path.unlink()
 
 
-def copy_surveyed_files_to_cold_folder(cold_folder, surveyed):
+def copy_surveyed_files_to_cold_folder(cold_folder, surveyed, pinned_sha256_by_source_file):
     if cold_folder.exists():
         raise ColdArtifactsError(f'a cold copy of this folder already exists: {cold_folder}')
     cold_folder.mkdir(parents=True)
@@ -137,7 +143,8 @@ def copy_surveyed_files_to_cold_folder(cold_folder, surveyed):
     for file in surveyed:
         first_name = first_names[file.source_file]
         if first_name == file.relative:
-            sha256_by_first_name[file.relative] = copy_with_verified_sha256(file.path, cold_folder / file.relative, file.modification_time_ns)
+            sha256_by_first_name[file.relative] = copy_with_verified_sha256(file.path, cold_folder / file.relative, file.modification_time_ns,
+                                                                            pinned_sha256_by_source_file.get(file.source_file))
             rows.append([file.relative, file.byte_count, sha256_by_first_name[file.relative], file.modification_time_ns, None])
         else:
             rows.append([file.relative, file.byte_count, sha256_by_first_name[first_name], file.modification_time_ns, first_name])
@@ -176,9 +183,7 @@ def restore_cold_folder(pointer_path):
                 raise ColdArtifactsError(f'a restore destination holds other bytes; preserved: {destination}')
             continue
         if linked_to is None:
-            if copy_with_verified_sha256(cold_folder / relative, destination, modification_time_ns) != sha256:
-                destination.unlink()
-                raise ColdArtifactsError(f'cold copy no longer matches its manifest SHA-256 {sha256}: {cold_folder / relative}')
+            copy_with_verified_sha256(cold_folder / relative, destination, modification_time_ns, sha256)
         else:
             destination.parent.mkdir(parents=True, exist_ok=True)
             os.link(folder / linked_to, destination)

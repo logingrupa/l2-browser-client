@@ -12,7 +12,8 @@ sys.path.insert(0, str(ROOT / 'tests' / 'pipeline'))
 
 from native_store import cold_file_moves
 from native_store.interprocess_lock import LaneInUseError, lane_sharing_lock
-from native_store.cold_file_moves import ColdArtifactsError, restore_cold_folder
+from native_store.cold_file_moves import ColdArtifactsError, copy_with_verified_sha256, restore_cold_folder
+from native_store.verified_file_writes import sha256_hex
 from native_store.move_cold_artifacts import move_cold_folder, plan_report, require_movable_folder, surveyed_files
 from support.second_volume_simulation import simulate_a_second_volume
 from support.shared_lane_fixture import file_number, link_count, payload_of, write_file
@@ -156,8 +157,8 @@ class ColdArtifactsTests(unittest.TestCase):
         self.simulate_an_hdd_cold_root()
         copy_with_verified_sha256 = cold_file_moves.copy_with_verified_sha256
 
-        def copy_then_change_the_first_source(source_path, destination, modification_time_ns):
-            copied_sha256 = copy_with_verified_sha256(source_path, destination, modification_time_ns)
+        def copy_then_change_the_first_source(source_path, destination, modification_time_ns, pinned_sha256):
+            copied_sha256 = copy_with_verified_sha256(source_path, destination, modification_time_ns, pinned_sha256)
             if source_path == self.first:
                 self.first.write_bytes(b'bytes written after the cold copy')
             return copied_sha256
@@ -166,6 +167,32 @@ class ColdArtifactsTests(unittest.TestCase):
             with self.assertRaisesRegex(ColdArtifactsError, 'changed after its cold copy'):
                 move_cold_folder(self.folder, self.cold_root)
         self.assertEqual(self.first.read_bytes(), b'bytes written after the cold copy')
+
+    def test_a_folder_holding_a_path_its_scripts_pin_is_refused_and_stays(self):
+        self.simulate_an_hdd_cold_root()
+        write_file(self.lane_checkout / 'scripts' / 'combat_proof.py', b"PROOF = {'path': 'artifacts/scratch-02-31/nested/second.bin'}\n")
+        before = tree_bytes_and_times(self.folder)
+        for run in (lambda: move_cold_folder(self.folder, self.cold_root), lambda: require_movable_folder(self.folder)):
+            with self.assertRaisesRegex(ColdArtifactsError, 'pin paths inside .* so it stays: artifacts/scratch-02-31/nested/second.bin$'):
+                run()
+        self.assertEqual((tree_bytes_and_times(self.folder), self.cold_root.exists()), (before, False))
+
+    def test_a_source_that_differs_from_its_pin_or_changes_while_it_is_copied_is_refused_and_leaves_no_copy(self):
+        destination = self.temporary_root / 'copies' / 'first.bin'
+        with self.assertRaisesRegex(ColdArtifactsError, 'not its pin'):
+            copy_with_verified_sha256(self.first, destination, PAST_MODIFICATION_TIME_NS, sha256_hex(b'the pinned bytes'))
+        write_hashed_source_chunks = cold_file_moves.write_hashed_source_chunks
+
+        def copy_a_flipped_bit(source_path, stream):
+            write_hashed_source_chunks(source_path, stream)
+            stream.seek(0)
+            stream.write(b'X')
+            return sha256_hex(b'X' + FIRST_PAYLOAD[1:])
+
+        with patch.object(cold_file_moves, 'write_hashed_source_chunks', copy_a_flipped_bit):
+            with self.assertRaisesRegex(ColdArtifactsError, 'changed while it was copied'):
+                copy_with_verified_sha256(self.first, destination, PAST_MODIFICATION_TIME_NS, sha256_hex(FIRST_PAYLOAD))
+        self.assertEqual(list((self.temporary_root / 'copies').iterdir()), [])
 
     def test_a_restore_onto_a_destination_with_other_bytes_is_refused_and_keeps_it(self):
         self.simulate_an_hdd_cold_root()

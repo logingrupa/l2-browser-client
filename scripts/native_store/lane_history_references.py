@@ -39,6 +39,7 @@ class StorePinGraph(NamedTuple):
 class LaneReferences(NamedTuple):
     paths: frozenset
     index_records_by_content_folder: dict
+    index_outputs_by_content_folder: dict
     catalog_graph: StorePinGraph | None
 
 
@@ -146,18 +147,24 @@ def receipt_paths(receipt_bytes, seal):
     return paths
 
 
-def indexed_content_folder(record_bytes, record_path):
+def indexed_content_folder_and_outputs(record_bytes, record_path):
     record = json.loads(record_bytes)
-    if not (isinstance(record, dict) and isinstance(record.get('directory'), str) and isinstance(record.get('outputs'), dict)):
+    if not (isinstance(record, dict) and isinstance(record.get('directory'), str) and isinstance(record.get('outputs'), dict)
+            and all(isinstance(name, str) and isinstance(sha256, str) for name, sha256 in record['outputs'].items())):
         raise ColdArtifactsError(f'converter index record has no directory and outputs: {record_path}')
-    return (PurePosixPath(record_path).parent.parent / record['directory']).as_posix().casefold()
+    return (PurePosixPath(record_path).parent.parent / record['directory']).as_posix().casefold(), record['outputs']
 
 
-def index_records_by_content_folder(index_record_bytes_by_path):
-    records_by_folder = {}
+def index_records_and_outputs_by_content_folder(index_record_bytes_by_path):
+    records_by_folder, outputs_by_folder = {}, {}
     for record_path, record_bytes in sorted(index_record_bytes_by_path.items()):
-        records_by_folder.setdefault(indexed_content_folder(record_bytes, record_path), []).append(record_path)
-    return records_by_folder
+        folder, outputs = indexed_content_folder_and_outputs(record_bytes, record_path)
+        records_by_folder.setdefault(folder, []).append(record_path)
+        folder_outputs = outputs_by_folder.setdefault(folder, {})
+        for name, sha256 in outputs.items():
+            if folder_outputs.setdefault(name.casefold(), sha256) != sha256:
+                raise ColdArtifactsError(f'index records pin {folder}/{name} with two SHA-256 values')
+    return records_by_folder, outputs_by_folder
 
 
 def lane_references(lane_folder, sources):
@@ -167,4 +174,4 @@ def lane_references(lane_folder, sources):
         paths.update(lane_store_paths_of(graph))
     for seal, receipt_bytes in sources.receipt_bytes_by_seal.items():
         paths.update(receipt_paths(receipt_bytes, seal))
-    return LaneReferences(frozenset(paths), index_records_by_content_folder(sources.index_record_bytes_by_path), graph)
+    return LaneReferences(frozenset(paths), *index_records_and_outputs_by_content_folder(sources.index_record_bytes_by_path), graph)

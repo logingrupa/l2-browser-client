@@ -204,8 +204,8 @@ class UnreferencedLaneHistoryTests(LaneHistoryTestCase):
         before = tree_bytes_and_times(self.lane_stores)
         copy_surveyed_files_to_cold_folder = history_command.copy_surveyed_files_to_cold_folder
 
-        def copy_then_change_the_references(cold_folder, surveyed):
-            rows = copy_surveyed_files_to_cold_folder(cold_folder, surveyed)
+        def copy_then_change_the_references(cold_folder, surveyed, pinned_sha256_by_source_file):
+            rows = copy_surveyed_files_to_cold_folder(cold_folder, surveyed, pinned_sha256_by_source_file)
             change_references()
             return rows
 
@@ -224,6 +224,17 @@ class UnreferencedLaneHistoryTests(LaneHistoryTestCase):
     def test_a_lane_added_during_the_copy_removes_nothing(self):
         self.assert_a_reference_change_during_the_copy_removes_nothing(
             lambda: (self.lane_stores / 'data-ui' / 'work').mkdir(parents=True), '^the lane list changed during the move')
+
+    def test_a_move_its_scripts_pin_is_refused_for_plan_and_move(self):
+        self.simulate_an_hdd_cold_root()
+        write_file(self.lane_checkout / 'scripts' / 'pinned_input.py',
+                   b"PINNED_INPUT = 'artifacts/lane-store/actors/l2/old/old-model.l2asset'\n")
+        before = tree_bytes_and_times(self.lane_stores)
+        for run in (lambda: plan_lane_history(self.lane_checkout), lambda: move_lane_history(self.lane_checkout, self.cold_root, MOVE_DATE)):
+            with self.assertRaisesRegex(ColdArtifactsError, 'pin paths this move would take, so nothing moves: '
+                                                            'artifacts/lane-store/actors/l2/old/old-model.l2asset$'):
+                run()
+        self.assertEqual((tree_bytes_and_times(self.lane_stores), self.cold_root.exists()), (before, False))
 
     def test_a_served_store_without_a_catalog_and_the_main_checkout_are_refused(self):
         with self.assertRaisesRegex(ColdArtifactsError, 'the main checkout lane stores move only with the owner'):
@@ -271,12 +282,13 @@ class ConverterCacheHistoryTests(LaneHistoryTestCase):
     def write_indexed_content_folder(self, label, identity):
         request = {'kind': 'model', 'object': label, 'package': 'fixture'}
         folder_name = sha256_hex(label.encode())
-        write_file(self.converter / folder_name / 'model.glb', payload_of('content of ' + label, CONTENT_FILE_BYTES))
+        model_payload = write_file(self.converter / folder_name / 'model.glb', payload_of('content of ' + label, CONTENT_FILE_BYTES)).read_bytes()
         write_file(self.converter / folder_name / 'provenance.json', json_bytes({
             'request': request, 'converterSha256': identity['converterSha256'], 'tool': {'sha256': identity['umodelSha256']}}))
         key = sha(json_bytes({'request': request, 'implementation': identity['converterSha256'], 'umodel': identity['umodelSha256']}))
         index_name = ('0' * 64 if label == 'unverified' else key) + '.json'
-        write_file(self.converter / 'index' / index_name, json_bytes({'directory': folder_name, 'dependencies': {}, 'outputs': {}}))
+        write_file(self.converter / 'index' / index_name, json_bytes({'directory': folder_name, 'dependencies': {},
+                                                                     'outputs': {'model.glb': sha256_hex(model_payload)}}))
         return folder_name
 
     def index_path_of(self, label):
@@ -307,6 +319,18 @@ class ConverterCacheHistoryTests(LaneHistoryTestCase):
         restore_lane_history(moved['pointer'])
         self.assertEqual(tree_bytes_and_times(self.lane_stores), before)
         self.assertEqual(file_number(self.world / 'l2' / 'old.glb'), file_number(self.converter / self.folders['stale'] / 'model.glb'))
+
+    def test_a_stale_file_whose_bytes_differ_from_its_index_pin_stops_the_move_before_any_removal(self):
+        self.simulate_an_hdd_cold_root()
+        flipped_model = self.converter / self.folders['stale'] / 'model.glb'
+        flipped_bytes = bytearray(flipped_model.read_bytes())
+        flipped_bytes[100] ^= 1
+        flipped_model.write_bytes(bytes(flipped_bytes))
+        before = tree_bytes_and_times(self.lane_stores)
+        with self.assertRaisesRegex(ColdArtifactsError, 'not its pin .*; nothing of it was copied$'):
+            move_lane_history(self.lane_checkout, self.cold_root, MOVE_DATE)
+        self.assertEqual(tree_bytes_and_times(self.lane_stores), before)
+        self.assertFalse((self.lane_checkout / 'artifacts' / 'cold-moves').exists())
 
 
 if __name__ == '__main__':

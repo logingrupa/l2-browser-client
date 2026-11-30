@@ -6,12 +6,14 @@ from pathlib import Path
 from typing import NamedTuple
 
 from native_catalog.effects import CLASS_DECOMPILE_CACHE_FOLDER_NAME
-from native_store.cold_file_moves import folder_file_paths, names_by_source_file, surveyed_file
+from native_store.cold_file_moves import ColdArtifactsError, folder_file_paths, names_by_source_file, surveyed_file
 from native_store.converter_cache_identity import (CURRENT_IDENTITY, STALE_IDENTITY, UNVERIFIED_IDENTITY, content_folder_identities,
                                                    current_converter_identity)
-from native_store.interprocess_lock import INTERPROCESS_LOCK_FOLDER_NAME, LANE_STORE_FOLDER_NAME
+from native_store.interprocess_lock import (ARTIFACTS_FOLDER_NAME, INTERPROCESS_LOCK_FOLDER_NAME, LANE_STORE_FOLDER_NAME,
+                                            LANE_STORES_FOLDER_NAME)
 from native_store.lane_history_references import (CONVERTER_INDEX_FOLDER_NAME, ServedStoreReferences, lane_converter_roots, lane_reference_sources,
                                                   lane_references, plain_directory_entries, served_store_references)
+from native_store.script_pinned_paths import pinned_paths_message, script_pinned_artifact_paths
 from native_store.store_paths import refuse_reparse_points
 from world.material_texture_png_cache import MATERIAL_TEXTURE_PNG_CACHE_FOLDER
 
@@ -40,6 +42,7 @@ class HistorySurvey(NamedTuple):
     movable: list
     kept: list
     unit_outcomes: dict
+    pinned_sha256_by_relative: dict
 
 
 def lane_areas(lane_folder):
@@ -56,7 +59,7 @@ def area_identities(lane_folder, area, references, current_identity):
 def surveyed_area_paths(lane_folder, area, references, identities):
     for entry in plain_directory_entries(lane_folder / area.area):
         if not entry.is_dir(follow_symlinks=False):
-            yield Path(entry.path), None
+            yield Path(entry.path), None, None
             continue
         if entry.name in (KEPT_CONVERTER_FOLDER_NAMES if area.is_converter else KEPT_LANE_STORE_FOLDER_NAMES):
             continue
@@ -65,19 +68,20 @@ def surveyed_area_paths(lane_folder, area, references, identities):
         if identity in (CURRENT_IDENTITY, UNVERIFIED_IDENTITY):
             continue
         unit = f'{area.lane}/{folder}' if area.is_converter and CONTENT_FOLDER_PATTERN.fullmatch(entry.name) else None
+        outputs = references.index_outputs_by_content_folder.get(folder, {})
         for path in folder_file_paths(entry.path):
-            yield path, unit
+            yield path, unit, outputs.get(path.relative_to(entry.path).as_posix().casefold())
         if identity == STALE_IDENTITY:
             for record_path in references.index_records_by_content_folder[folder]:
-                yield lane_folder / record_path, unit
+                yield lane_folder / record_path, unit, None
 
 
 def surveyed_lane_files(lane_stores_root, areas, references_by_lane, identities_by_area, served_paths):
-    unreferenced, unit_by_relative, blocked_units = [], {}, set()
+    unreferenced, unit_by_relative, blocked_units, pinned_sha256_by_relative = [], {}, set(), {}
     for area in areas:
         lane_folder = lane_stores_root / area.lane
         references = references_by_lane[area.lane]
-        for path, unit in surveyed_area_paths(lane_folder, area, references, identities_by_area[area]):
+        for path, unit, pinned_sha256 in surveyed_area_paths(lane_folder, area, references, identities_by_area[area]):
             lane_relative = path.relative_to(lane_folder).as_posix().casefold()
             relative = path.relative_to(lane_stores_root).as_posix()
             if lane_relative in references.paths or lane_relative in served_paths:
@@ -86,7 +90,9 @@ def surveyed_lane_files(lane_stores_root, areas, references_by_lane, identities_
             unreferenced.append(surveyed_file(relative, path))
             if unit is not None:
                 unit_by_relative[relative] = unit
-    return unreferenced, unit_by_relative, blocked_units - {None}
+            if pinned_sha256 is not None:
+                pinned_sha256_by_relative[relative] = pinned_sha256
+    return unreferenced, unit_by_relative, blocked_units - {None}, pinned_sha256_by_relative
 
 
 def movable_and_kept_files(unreferenced, unit_by_relative, blocked_units):
@@ -119,9 +125,31 @@ def survey_lane_history(checkout, lane_stores_root, lane_names):
     current_identity = current_converter_identity()
     identities_by_area = {area: area_identities(lane_stores_root / area.lane, area, references_by_lane[area.lane], current_identity)
                           if area.is_converter else {} for area in areas}
-    unreferenced, unit_by_relative, blocked_units = surveyed_lane_files(lane_stores_root, areas, references_by_lane, identities_by_area, served.paths)
-    return HistorySurvey(lane_names, sources_by_lane, references_by_lane, served, areas, identities_by_area,
-                         *movable_and_kept_files(unreferenced, unit_by_relative, blocked_units))
+    unreferenced, unit_by_relative, blocked_units, pinned_sha256_by_relative = surveyed_lane_files(
+        lane_stores_root, areas, references_by_lane, identities_by_area, served.paths)
+    movable, kept, unit_outcomes = movable_and_kept_files(unreferenced, unit_by_relative, blocked_units)
+    require_no_script_pinned_moves(checkout, areas, movable)
+    return HistorySurvey(lane_names, sources_by_lane, references_by_lane, served, areas, identities_by_area, movable, kept, unit_outcomes,
+                         pinned_sha256_by_relative)
+
+
+def lane_stores_path(relative):
+    return f'{ARTIFACTS_FOLDER_NAME}/{LANE_STORES_FOLDER_NAME}/{relative}'.casefold()
+
+
+def require_no_script_pinned_moves(checkout, areas, movable):
+    area_roots = [lane_stores_path(f'{area.lane}/{area.area}') + '/' for area in areas]
+    pinned_paths = {path for path in script_pinned_artifact_paths(checkout) if any(path.startswith(root) for root in area_roots)}
+    moved_paths_and_folders = set()
+    for file in movable:
+        path = lane_stores_path(file.relative)
+        moved_paths_and_folders.add(path)
+        while '/' in path:
+            path = path.rpartition('/')[0]
+            moved_paths_and_folders.add(path)
+    pinned_moves = pinned_paths & moved_paths_and_folders
+    if pinned_moves:
+        raise ColdArtifactsError(f'scripts of {checkout} pin paths this move would take, so nothing moves: {pinned_paths_message(pinned_moves)}')
 
 
 def area_of_relative(areas, relative):

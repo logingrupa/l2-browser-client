@@ -148,7 +148,9 @@ def move_lane_history(checkout, cold_root, today=None):
         pointer_folder = checkout / ARTIFACTS_FOLDER_NAME / COLD_MOVES_FOLDER_NAME
         history_name = unused_history_name(cold_root / checkout.name, pointer_folder, (today or datetime.now().astimezone().date()).isoformat())
         cold_folder, pointer_path = cold_root / checkout.name / history_name, pointer_folder / (history_name + '.json')
-        rows = copy_surveyed_files_to_cold_folder(cold_folder, survey.movable)
+        rows = copy_surveyed_files_to_cold_folder(cold_folder, survey.movable, {file.source_file: survey.pinned_sha256_by_relative[file.relative]
+                                                                              for file in survey.movable
+                                                                              if file.relative in survey.pinned_sha256_by_relative})
         require_references_unchanged(checkout, lane_stores_root, survey)
         publish_cold_manifest_and_remove_sources(lane_stores_root, cold_folder, rows, survey.movable, pointer_path)
         remove_emptied_folders(lane_stores_root, survey.areas, survey.movable)
