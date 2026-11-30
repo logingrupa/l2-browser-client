@@ -21,6 +21,7 @@ export interface ActorClipLoop extends ActorClipPacing {
 }
 
 export interface ActorClipPlayRequest extends ActorClipPacing {
+  readonly loop: boolean;
   readonly followedBy: ActorClipLoop | null;
 }
 
@@ -30,7 +31,7 @@ export interface ActorClipClock {
   readonly completed: boolean;
 }
 
-export const sourcePacedClipPlay: ActorClipPlayRequest = { rate: 1, tweenSeconds: 0, followedBy: null };
+export const sourcePacedClipPlay: ActorClipPlayRequest = { rate: 1, tweenSeconds: 0, loop: false, followedBy: null };
 
 export interface ActorClipPlayer {
   play(clipName: string, request: ActorClipPlayRequest): void;

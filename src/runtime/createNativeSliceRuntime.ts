@@ -355,7 +355,7 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
       doors?.update(cappedFrameSeconds);
       const animationClockSeconds = adapter.isPaused ? 0 : cappedFrameSeconds;
       registry.update(animationClockSeconds);
-      skillCasts.update();
+      skillCasts.update(animationClockSeconds);
       spawnedActorSounds.update();
       combatAudio?.update();
       effectComponents?.update();

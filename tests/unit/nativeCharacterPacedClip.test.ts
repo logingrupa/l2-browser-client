@@ -12,7 +12,7 @@ import { unlistedActorMaterialPrograms } from "../fixtures/actorMaterialPrograms
 
 const initial: WorldEntity = { id: "fixture-player", kind: "local-player", displayName: "Fixture player", appearanceId: "fixture",
   health: 100, maximumHealth: 100, position: { x: 0, y: 0, z: 0 }, orientationRadians: 0, animation: "idle" };
-const pacedAttackFollowedByLoopedWait = { rate: 2, tweenSeconds: .5, followedBy: { clip: nativeVisualClips.idle, rate: 1, tweenSeconds: .25 } };
+const pacedAttackFollowedByLoopedWait = { rate: 2, tweenSeconds: .5, loop: false, followedBy: { clip: nativeVisualClips.idle, rate: 1, tweenSeconds: .25 } };
 
 describe("paced native clip with a looped follower", () => {
   let engine: NullEngine, scene: Scene, visual: CharacterVisual;
@@ -37,6 +37,14 @@ describe("paced native clip with a looped follower", () => {
     expect(hub.previewClock(initial.id)).toMatchObject({ clip: nativeVisualClips.attack, elapsedSeconds: 2, completed: true });
     visual.animation.update(.25);
     expect(visual.sourceClock()?.elapsedSeconds).toBe(0);
+  });
+
+  it("keeps a looped preview clip playing past its duration as the preview, without starting its follower", () => {
+    expect(hub.play(initial.id, nativeVisualClips.attack, { ...pacedAttackFollowedByLoopedWait, tweenSeconds: 0, loop: true })).toBeNull();
+    visual.animation.update(1.5);
+    expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.attack, looping: true, playing: true });
+    expect(hub.previewing(initial.id)).toBe(nativeVisualClips.attack);
+    expect(hub.previewClock(initial.id)).toMatchObject({ clip: nativeVisualClips.attack, elapsedSeconds: 3, completed: false });
   });
 
   it("resumes a requested non-idle state instead of the follower and refuses an unlisted follower", () => {

@@ -20,10 +20,14 @@ const fixtureAttackShot = { animationSet: "Fixture.Fixture_anim", clip: nativeVi
   timingBasis: "source normalized notification time * (NumFrames / Rate)", type: "AnimNotify_AttackShot" };
 const untargetedFixtureCast = { type: "skill-cast", casterId: initial.id, skillId: 3, level: 1, hitTimeMilliseconds: 1200 } as const satisfies WorldEvent;
 const fixtureCast = { ...untargetedFixtureCast, targetId: "fixture-target" } as const satisfies WorldEvent;
+const fixtureFamilyReference = (key: string, clip: string) => ({ key, reference: clip, status: "exact", matchingExportedClips: [{ name: clip }] });
 const fixtureFamilyReferences = [
-  { key: "SpAtk01AnimName[1]", reference: nativeVisualClips.attack, status: "exact", matchingExportedClips: [{ name: nativeVisualClips.attack }] },
-  { key: "WaitAnimName[1]", reference: nativeVisualClips.idle, status: "exact", matchingExportedClips: [{ name: nativeVisualClips.idle }] },
+  fixtureFamilyReference("SpAtk01AnimName[1]", nativeVisualClips.attack), fixtureFamilyReference("WaitAnimName[1]", nativeVisualClips.idle),
+  fixtureFamilyReference("CastMidAnimName[1]", nativeVisualClips.run), fixtureFamilyReference("CastEndAnimName[1]", nativeVisualClips.death),
+  fixtureFamilyReference("MagicThrowAnimName[1]", nativeVisualClips.attack),
 ];
+const fixtureSlicedCast = { ...fixtureCast, skillId: 1184, hitTimeMilliseconds: 4000 } as const satisfies WorldEvent;
+const servedIceBoltMagicType = 1;
 const frameSeconds = 1 / 30;
 const servedPowerStrikeMagicType = 3;
 
@@ -32,7 +36,7 @@ async function settle() {
 }
 
 describe("skill cast stages driven by a native character", () => {
-  let engine: NullEngine, scene: Scene, visual: CharacterVisual, wiring: SkillCastAnimationWiring, magicType = servedPowerStrikeMagicType;
+  let engine: NullEngine, scene: Scene, visual: CharacterVisual, wiring: SkillCastAnimationWiring, magicType = servedPowerStrikeMagicType, token = "S";
   const listeners: ((event: WorldEvent) => void)[] = [];
   beforeEach(async () => {
     engine = new NullEngine(); scene = new Scene(engine); GetEnvironmentBRDFTexture(scene);
@@ -43,15 +47,21 @@ describe("skill cast stages driven by a native character", () => {
     await visual.ready;
     wiring = wireSkillCastAnimation({ adapter: { subscribe: listener => { listeners.push(listener); return () => undefined; } }, casterId: initial.id,
       casterPackage: packageWithAnimationFamilies(animationFamiliesDocument(fixtureFamilyReferences)), casterEquipment: () => initial.equipment,
-      tables: { animationTokenOfSkill: () => Promise.resolve({ status: "resolved", token: "S" }), magicTypeOfSkill: () => Promise.resolve({ status: "resolved", magicType }),
+      tables: { animationTokenOfSkill: () => Promise.resolve({ status: "resolved", token }), magicTypeOfSkill: () => Promise.resolve({ status: "resolved", magicType }),
         handnessOfItem: () => Promise.resolve({ status: "listed", record: { tag: 0, handness: 1 } }) }, clips: hub });
   });
-  afterEach(() => { wiring.release(); listeners.length = 0; magicType = servedPowerStrikeMagicType; visual.dispose(); scene.dispose(); engine.dispose(); });
+  afterEach(() => {
+    wiring.release(); listeners.length = 0; magicType = servedPowerStrikeMagicType; token = "S"; visual.dispose(); scene.dispose(); engine.dispose();
+  });
 
-  async function castAndRunFrames(cast: WorldEvent) {
+  async function castAndRunFrames(cast: WorldEvent, frames = 120, shownClips: string[] = []) {
     for (const listener of listeners) listener(cast);
     await settle();
-    for (let frame = 0; frame < 120; frame += 1) { visual.animation.update(frameSeconds); wiring.update(); }
+    for (let frame = 0; frame < frames; frame += 1) {
+      visual.animation.update(frameSeconds); wiring.update(frameSeconds);
+      const shownClip = visual.animation.playback?.activeClip ?? "";
+      if (shownClips.at(-1) !== shownClip) shownClips.push(shownClip);
+    }
     const schedule = wiring.inspection().schedule;
     if (schedule?.status !== "scheduled") throw new Error(`Fixture cast was not scheduled: ${JSON.stringify(schedule)}`);
     return schedule.transitions;
@@ -70,12 +80,20 @@ describe("skill cast stages driven by a native character", () => {
     expect(transitions.map(transition => transition.kind === "ended" ? transition.reason : transition.kind)).toEqual(["init", "slice-end"]);
   });
 
+  it("plays the f token slices in order on the native actor, loops the flexible slice and returns to the wait clip after the last slice", async () => {
+    token = "f"; magicType = servedIceBoltMagicType;
+    const shownClips: string[] = [], transitions = await castAndRunFrames(fixtureSlicedCast, 180, shownClips);
+    expect(shownClips).toEqual([nativeVisualClips.run, nativeVisualClips.death, nativeVisualClips.attack, nativeVisualClips.idle]);
+    expect(transitions.map(transition => transition.kind === "ended" ? transition.reason : transition.kind)).toEqual(["init", "slice", "slice", "shot", "slice-end"]);
+    expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.idle, looping: true });
+  });
+
   it("ends the cast as clip-replaced when another state cuts the skill clip short", async () => {
     for (const listener of listeners) listener(fixtureCast);
     await settle();
-    visual.animation.update(frameSeconds); wiring.update();
+    visual.animation.update(frameSeconds); wiring.update(frameSeconds);
     visual.animation.setState("run");
-    visual.animation.update(frameSeconds); wiring.update();
+    visual.animation.update(frameSeconds); wiring.update(frameSeconds);
     const schedule = wiring.inspection().schedule;
     expect(schedule?.status === "scheduled" && schedule.transitions.map(transition => transition.kind === "ended" ? transition.reason : transition.kind))
       .toEqual(["init", "clip-replaced"]);

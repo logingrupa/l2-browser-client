@@ -268,7 +268,7 @@ describe("skill sound stages", () => {
         casterLocation: () => ({ x: 1, y: 2, z: 3 }), casterMeshClass: reviewedFighterMeshClass, listener: () => [1, 2, 3], nowSeconds: () => 0 },
     });
     const emit = (event: WorldEvent) => { for (const listener of [...listeners]) listener(event); };
-    const showClip = (elapsedSeconds: number, completed = false) => { clockState.clock = { clip: "SpAtk01_1HS_MFighter", elapsedSeconds, completed }; wiring.update(); };
+    const showClip = (elapsedSeconds: number, completed = false) => { clockState.clock = { clip: "SpAtk01_1HS_MFighter", elapsedSeconds, completed }; wiring.update(0); };
     return { wiring, voices, listeners, play, emit, showClip };
   }
 

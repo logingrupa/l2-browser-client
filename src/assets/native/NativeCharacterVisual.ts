@@ -65,9 +65,9 @@ class NativeActorDriver implements CharacterAnimationDriver {
   private startCuesOnCurrentClip(): void { for (const cues of this.cuePlayers) cues.start(this.actor.clock()); }
   get previewing(): string | null { return this.previewClip; }
   get previewClock(): NativeActorClock | null { return this.previewClip !== null ? this.actor.clock() : this.completedPreviewClock; }
-  playClipOnceKeepingRequestedState(clip: string, request: ActorClipPlayRequest): void {
+  playClipKeepingRequestedState(clip: string, request: ActorClipPlayRequest): void {
     if (this.dead) throw new Error("Revive the character to preview its clips.");
-    this.actor.play(clip, "once", true, request);
+    this.actor.play(clip, request.loop ? "loop" : "once", true, request);
     this.previewClip = clip; this.previewFollower = request.followedBy; this.completedPreviewClock = null; this.showing = "clipPreview";
     this.startCuesOnCurrentClip();
   }
@@ -246,7 +246,7 @@ export function nativeCharacterFactory(profiles: ReadonlyMap<string, NativeChara
         unregisterPreview = clipPreview.register(initial.id, {
           play: (clip, request) => {
             if (disposed || driver !== previewDriver) throw new Error("The native model was replaced.");
-            previewDriver.playClipOnceKeepingRequestedState(clip, request);
+            previewDriver.playClipKeepingRequestedState(clip, request);
           },
           get previewing() { return driver === previewDriver ? previewDriver.previewing : null; },
           get previewClock() { return driver === previewDriver ? previewDriver.previewClock : null; },

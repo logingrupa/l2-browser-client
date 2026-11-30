@@ -49,7 +49,7 @@ function wireWith(equipment: WorldEntity["equipment"], token = "S", patch: Parti
     return schedule?.status === "scheduled" ? schedule.transitions : [];
   };
   const emit = (event: WorldEvent) => { for (const listener of [...listeners]) listener(event); };
-  const showClip = (elapsedSeconds: number, completed = false) => { clock = { clip: "SpAtk01_1HS_MFighter", elapsedSeconds, completed }; wiring.update(); };
+  const showClip = (elapsedSeconds: number, completed = false) => { clock = { clip: "SpAtk01_1HS_MFighter", elapsedSeconds, completed }; wiring.update(0); };
   return { wiring, play, emit, listeners, stages, showClip };
 }
 
@@ -62,10 +62,10 @@ describe("skill cast animation wiring", () => {
     const [casterId, clip, request] = play.mock.calls[0]!;
     expect([casterId, clip]).toEqual([localPlayerId, "SpAtk01_1HS_MFighter"]);
     expect(Math.fround(request!.rate)).toBe(Math.fround(liveCapturePlayAnimRate));
-    expect(request).toMatchObject({ tweenSeconds: Math.fround(.2), followedBy: { clip: "Wait_1HS_MFighter", rate: 1, tweenSeconds: Math.fround(.2) } });
+    expect(request).toMatchObject({ tweenSeconds: Math.fround(.2), loop: false, followedBy: { clip: "Wait_1HS_MFighter", rate: 1, tweenSeconds: Math.fround(.2) } });
     expect(wiring.inspection()).toMatchObject({ casts: 1, played: 1, skill: "3:1", token: "S",
-      selection: { status: "selected", clip: "SpAtk01_1HS_MFighter", postWait: { status: "selected", clip: "Wait_1HS_MFighter" } },
-      schedule: { status: "scheduled", channel: 0, loop: false, transitions: [{ kind: "init", atSeconds: 0 }] } });
+      selection: { status: "selected", slices: [{ status: "bound", clip: "SpAtk01_1HS_MFighter" }], postWait: { status: "selected", clip: "Wait_1HS_MFighter" } },
+      schedule: { status: "scheduled", channel: 0, slices: [{ clip: "SpAtk01_1HS_MFighter", loop: false }], transitions: [{ kind: "init", atSeconds: 0 }] } });
     expect(wiring.inspection().selection).not.toHaveProperty("playbackRateGap");
     expect(stages().map(transition => transition.kind)).toEqual(["init"]);
     expect(wiring.inspection().schedule).toMatchObject({ gaps: expect.arrayContaining(["skill-cast-magic-timer-assumed-nonzero:Q8-live-capture"]) });
@@ -106,14 +106,20 @@ describe("skill cast animation wiring", () => {
     expect(wiring.inspection()).toMatchObject({ casts: 1, played: 0, schedule: { status: "gap", reason } });
   });
 
-  it("plays a MagicType 13 cast at PlayAnim rate 1.0 and keeps MagicSpeed in the schedule", async () => {
-    const { wiring, play, emit } = wireWith({ "body-part:7": 7826 }, "S", { tables: servedTables({ status: "resolved", magicType: 13 }) });
-    emit(powerStrikeCast);
-    await settle();
-    expect(play.mock.calls[0]![2]).toMatchObject({ rate: 1 });
-    expect(wiring.inspection().schedule).toMatchObject({ status: "scheduled", playRate: 1 });
-    const schedule = wiring.inspection().schedule;
-    expect(schedule?.status === "scheduled" && Math.fround(schedule.magicSpeed)).toBe(Math.fround(liveCapturePlayAnimRate));
+  it("plays a MagicType 13 cast at PlayAnim rate 1.0 and keeps the MagicSpeed of its hitOffset in the schedule", async () => {
+    const playedCastOf = async (magicType: number) => {
+      const { wiring, play, emit } = wireWith({ "body-part:7": 7826 }, "S", { tables: servedTables({ status: "resolved", magicType }) });
+      emit(powerStrikeCast);
+      await settle();
+      const schedule = wiring.inspection().schedule;
+      return { rate: play.mock.calls[0]![2]?.rate, schedule };
+    };
+    const fixedRate = await playedCastOf(13), sameHitOffset = await playedCastOf(1);
+    expect(fixedRate.rate).toBe(1);
+    expect(fixedRate.schedule).toMatchObject({ status: "scheduled", playRate: 1 });
+    expect(fixedRate.schedule?.status === "scheduled" && fixedRate.schedule.magicSpeed)
+      .toBe(sameHitOffset.schedule?.status === "scheduled" && sameHitOffset.schedule.magicSpeed);
+    expect(sameHitOffset.rate).not.toBe(1);
   });
 
   it("starts an untargeted MagicType 11 cast, which InitSkillProcess admits without a target", async () => {
@@ -197,12 +203,12 @@ describe("skill cast animation wiring", () => {
   });
 
   it("plays nothing for an undecoded token and ignores casts by another caster", async () => {
-    const { wiring, play, emit } = wireWith({ "body-part:7": 7826 }, "f");
+    const { wiring, play, emit } = wireWith({ "body-part:7": 7826 }, "D");
     emit({ ...powerStrikeCast, casterId: "native-musveren" } as WorldEvent);
     emit(powerStrikeCast);
     await settle();
     expect(play).not.toHaveBeenCalled();
-    expect(wiring.inspection()).toMatchObject({ casts: 1, played: 0, token: "f", selection: { status: "gap", reason: "skill-anim-token-undecoded:f" } });
+    expect(wiring.inspection()).toMatchObject({ casts: 1, played: 0, token: "D", selection: { status: "gap", reason: "skill-anim-token-undecoded:D" } });
   });
 
   it("names an unloaded caster, a play refusal and a caster package without animation families as gaps", async () => {

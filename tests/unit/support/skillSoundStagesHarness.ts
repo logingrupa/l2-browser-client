@@ -1,6 +1,6 @@
 import { vi } from "vitest";
 import type { SkillCastStageNotice } from "../../../src/animation/skillCastAnimationWiring";
-import type { SkillCastStageTransition } from "../../../src/animation/skillCastSchedule";
+import type { SkillCastStageTransition } from "../../../src/animation/skillCastStageRunner";
 import type { SkillCastEvent } from "../../../src/effects/skillCastPresentation";
 import type { SpawnedActorSoundsOutcome } from "../../../src/audio/spawnedActorSoundCues";
 import { readSkillSoundRowCatalog } from "../../../src/audio/skillSoundRowSelection";

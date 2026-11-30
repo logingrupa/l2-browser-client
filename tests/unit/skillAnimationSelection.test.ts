@@ -5,16 +5,19 @@ import type { AssetPackage } from "../../src/assets/package/readAssetPackage";
 import {
   animationFamiliesDocument, packageWithAnimationFamilies, servedMFighterPackageId, servedMFighterSpecialAttackReferences, servedMFighterWeaponTypes,
 } from "./support/nativeAnimationFamiliesFixture";
+import { servedIceBoltToken, servedMFighterCastReferences, servedMMagicCastReferences, servedMMagicWeaponTypes } from "./support/servedIceBoltClipsFixture";
 
 const servedPowerStrikeToken = "S";
-const servedIceBoltToken = "f";
 const families = readNativeAnimationFamilyClips(packageWithAnimationFamilies(animationFamiliesDocument()));
 const weaponType = (name: keyof typeof servedMFighterWeaponTypes) => ({ status: "resolved" as const, weaponType: servedMFighterWeaponTypes[name] });
+const mmagicFamilies = readNativeAnimationFamilyClips(packageWithAnimationFamilies({ ...animationFamiliesDocument(servedMMagicCastReferences),
+  section: "MMagic", weaponTypes: servedMMagicWeaponTypes }));
+const mfighterCastFamilies = readNativeAnimationFamilyClips(packageWithAnimationFamilies(animationFamiliesDocument(servedMFighterCastReferences)));
 
 describe("skill animation selection", () => {
   it("selects SpAtk01AnimName[CurWeaponType] for the S token, so WT_1HS plays SpAtk01_1HS_MFighter followed by the served wait_1HS_MFighter", () => {
     expect(selectSkillAnimation(servedPowerStrikeToken, weaponType("WT_1HS"), families)).toEqual({
-      status: "selected", clip: "SpAtk01_1HS_MFighter", key: "SpAtk01AnimName[1]", weaponTypeName: "WT_1HS",
+      status: "selected", slices: [{ key: "SpAtk01AnimName[1]", status: "bound", clip: "SpAtk01_1HS_MFighter" }], flexibleSlice: null, weaponTypeName: "WT_1HS",
       postWait: { status: "selected", clip: "Wait_1HS_MFighter", key: "WaitAnimName[1]", gaps: [
         "skill-anim-post-wait-combat-flag-unstaged", "skill-anim-post-wait-rate-unresolved:pawn+0x6b4", "skill-anim-post-wait-start-untraced:UpdateMovementAnimation"] } });
   });
@@ -30,11 +33,30 @@ describe("skill animation selection", () => {
   });
 
   it("resolves the lowercase family value spatk01_2HS_MFighter to its exported clip through the served clip resolution", () => {
-    expect(selectSkillAnimation(servedPowerStrikeToken, weaponType("WT_2HS"), families)).toMatchObject({ status: "selected", clip: "SpAtk01_2HS_MFighter" });
+    expect(selectSkillAnimation(servedPowerStrikeToken, weaponType("WT_2HS"), families)).toMatchObject({ status: "selected",
+      slices: [{ status: "bound", clip: "SpAtk01_2HS_MFighter" }] });
   });
 
-  it("names a token other than S as undecoded", () => {
-    expect(selectSkillAnimation(servedIceBoltToken, weaponType("WT_1HS"), families)).toEqual({ status: "gap", reason: "skill-anim-token-undecoded:f" });
+  it("names a token other than S and f as undecoded", () => {
+    expect(selectSkillAnimation("D", weaponType("WT_1HS"), families)).toEqual({ status: "gap", reason: "skill-anim-token-undecoded:D" });
+  });
+
+  it("selects [CastMid, CastEnd, MagicThrow][CurWeaponType] with flexible slice 1 for the f token from the served MMagic and MFighter families", () => {
+    expect(selectSkillAnimation(servedIceBoltToken, weaponType("WT_HAND"), mmagicFamilies)).toEqual({ status: "selected", weaponTypeName: "WT_HAND",
+      slices: [{ key: "CastMidAnimName[0]", status: "bound", clip: "CastMid_MMagic" }, { key: "CastEndAnimName[0]", status: "bound", clip: "CastEnd_MMagic" },
+        { key: "MagicThrowAnimName[0]", status: "bound", clip: "MagicThrow_MMagic" }], flexibleSlice: 1,
+      postWait: { status: "selected", clip: "Wait_Hand_MMagic", key: "WaitAnimName[0]", gaps: expect.any(Array) as unknown } });
+    expect(selectSkillAnimation(servedIceBoltToken, weaponType("WT_HAND"), mfighterCastFamilies)).toMatchObject({ status: "selected",
+      slices: [{ clip: "CastMid_MFighter" }, { clip: "CastEnd_MFighter" }, { clip: "MagicThrow_MFighter" }], flexibleSlice: 1 });
+  });
+
+  it("zeroes only the f slices whose family value is absent and names the weapon type whose every slice is absent", () => {
+    expect(selectSkillAnimation(servedIceBoltToken, weaponType("WT_1HS"), mfighterCastFamilies)).toMatchObject({ status: "selected", slices: [
+      { key: "CastMidAnimName[1]", status: "zeroed", reason: "skill-anim-family-value-none:CastMidAnimName[1]" },
+      { key: "CastEndAnimName[1]", status: "zeroed", reason: "skill-anim-family-value-none:CastEndAnimName[1]" },
+      { key: "MagicThrowAnimName[1]", status: "bound", clip: "MagicThrow_MFighter" }] });
+    expect(selectSkillAnimation(servedIceBoltToken, weaponType("WT_THROW"), mmagicFamilies)).toEqual({ status: "gap",
+      reason: "skill-anim-family-value-none:CastMidAnimName[6]" });
   });
 
   it("passes an unresolved weapon type through and names a weapon type outside the served enum", () => {
