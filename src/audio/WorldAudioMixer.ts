@@ -566,7 +566,7 @@ export class WorldAudioMixer {
       reductionDb: typeof this.limiter.reduction === "number" && Number.isFinite(this.limiter.reduction) ? this.limiter.reduction : null,
       policy: LIMITER_POLICY } : null;
     return { state, locked: this.locked, error, muted: this.muted, volume: this.volume, paused: this.paused,
-      registered: sounds.length, decoded: sounds.filter(([, sound]) => sound.buffer).length,
+      registered: sounds.filter(([, sound]) => sound.references > 0).length, decoded: sounds.filter(([, sound]) => sound.buffer).length,
       decoding: sounds.filter(([, sound]) => sound.pending).length, queuedDecodes: this.decodeQueue.length, active: this.voices.size,
       played: this.played, dropped: this.dropped, lastDropReason: this.lastDropReason, decodeErrors,
       limits: { maxActiveSources: this.maxActiveSources, maxCatchupOffsetSeconds: this.maxCatchupOffsetSeconds, policy: "source-cue-preview" },

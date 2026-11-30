@@ -145,4 +145,22 @@ describe("world ambience playback", () => {
     world.dispose();
     expect(mixer.isRegistered("ambience:wind")).toBe(false);
   });
+
+  it("releases a far sound while its one-shot still plays and lets the voice finish before the buffer is freed", async () => {
+    const bird = emitter("bird", [0, 0, 0], { sound: "bird", ambientRandom: 99, ambientSoundType: 1 });
+    const { context, mixer, world, at } = await setup([bird], { releaseAfterSeconds: 5 });
+    await mixer.unlock(); await at(0); await flush();
+    await at(.3);
+    await at(2.6);
+    expect(world.inspection().oneShots).toMatchObject({ started: 1, active: 1 });
+    const source = context.sources[0]!;
+    await at(3, [20000, 0, 0]);
+    await at(8, [20000, 0, 0]);
+    expect(world.inspection().sounds).toMatchObject({ loaded: 0, released: 1 });
+    expect(mixer.isRegistered("ambience:bird")).toBe(false);
+    expect(mixer.isDecoded("ambience:bird")).toBe(true);
+    expect(source.stops).toEqual([]);
+    source.end();
+    expect(mixer.isDecoded("ambience:bird")).toBe(false);
+  });
 });

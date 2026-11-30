@@ -166,7 +166,8 @@ describe("world audio buses", () => {
     mixer.register("released", new Uint8Array([3]));
     mixer.release("released");
     await flush();
-    expect(context.decodes).toBe(7 + (mixer.isRegistered("released") ? 1 : 0));
+    expect(mixer.isRegistered("released")).toBe(false);
+    expect(context.decodes).toBe(7);
   });
 });
 

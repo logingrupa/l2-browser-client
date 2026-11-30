@@ -45,6 +45,7 @@ describe("shared sound key references", () => {
     mixer.release(sharedKey);
     expect(mixer.isRegistered(sharedKey)).toBe(false);
     expect(mixer.isDecoded(sharedKey)).toBe(true);
+    expect(mixer.inspection()).toMatchObject({ registered: 0, decoded: 1 });
     expect(mixer.play(sharedKey, "spawned-actor-sounds:2:npc")).toBeNull();
     context.sources[0]!.end();
     expect(mixer.isDecoded(sharedKey)).toBe(false);

@@ -338,10 +338,14 @@ describe("local player and combat sounds through the spawned actor sound wiring"
   });
 
   it("lists the attack voice of a pawn whose hand slots are undecoded and drops the group bundle", async () => {
-    const { emit, sounds } = wiredWithFakes([localPlayer]);
+    const { emit, sounds, mixer, lifetime } = wiredWithFakes([localPlayer]);
+    const keysOf = (calls: readonly unknown[][]) => calls.map(call => call[0]).sort();
     await settle();
     emit({ type: "update", entity: { ...localPlayer, equipment: { "body-part:7": 2369 } } });
     expect(texts(sounds)).toEqual(["local-player: actor-sounds:character:0 loaded, waiting for the native model clip list; " +
       "attack voice attack-voice-hand-slot-undecoded:2369"]);
+    expect(keysOf(mixer.release.mock.calls)).toEqual([voiceKey]);
+    lifetime.abort();
+    expect(keysOf(mixer.release.mock.calls)).toEqual(keysOf(mixer.register.mock.calls));
   });
 });
