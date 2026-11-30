@@ -118,7 +118,7 @@ function attachFixtureOf(value: unknown): SkillDispatchAttachFixture {
 
 interface SkillDispatchObservation {
   readonly placement: Record<string, unknown>;
-  readonly effectActorEnrollment: boolean | null | "unsupported";
+  readonly effectActorEnrollment: boolean | null;
 }
 
 const enrollingSpawnFlag = 1, notEnrollingSpawnFlag = 0;
@@ -128,7 +128,7 @@ function effectActorEnrollmentOf(spawnArgs: unknown): SkillDispatchObservation["
   requirePlacement(Array.isArray(spawnArgs) && spawnArgs.length > 0, "spawnArgs");
   const finalSpawnFlag: unknown = spawnArgs[spawnArgs.length - 1];
   if (finalSpawnFlag === enrollingSpawnFlag) return true;
-  return finalSpawnFlag === notEnrollingSpawnFlag ? false : "unsupported";
+  return finalSpawnFlag === notEnrollingSpawnFlag ? false : null;
 }
 
 function initPlacementOf(block: Record<string, unknown>, effectActorEnrollment: boolean | null): SkillInitDispatchPlacement | string {
@@ -172,7 +172,6 @@ function dispatchPlacementOf(manifest: EffectManifest, stage: SkillDispatchStage
   const observation = dispatchObservationOf(manifest, stage);
   if (observation === null) return `skill-effect-dispatch-placement-unpublished:${stage}`;
   const { placement: block, effectActorEnrollment } = observation;
-  if (effectActorEnrollment === "unsupported") return `skill-effect-dispatch-rule-unsupported:${stage}.spawnArgs`;
   const unsupported = Object.entries(implementedRulesOfStage[stage]).find(([field, value]) => JSON.stringify(block[field]) !== JSON.stringify(value));
   if (unsupported !== undefined) return `skill-effect-dispatch-rule-unsupported:${stage}.${unsupported[0]}`;
   const placement = stage === "init" ? initPlacementOf(block, effectActorEnrollment) : shotPlacementOf(block, effectActorEnrollment);

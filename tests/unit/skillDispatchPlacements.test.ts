@@ -41,13 +41,13 @@ describe("skill dispatch placements", () => {
       normalCastEndCleanup: "clear-references-without-destroy-emitters-end-by-lifespan-or-auto-destroy", cleanupOnFinalize: "drop-reference-init-ends-by-own-lifespan" } });
   });
 
-  it("reads the caster EffectActor enrollment of each stage from its final spawn flag and keeps an absent spawn argument list as null", () => {
+  it("reads the caster EffectActor enrollment of each stage from its final spawn flag and keeps an absent list or an unknown flag as null without unplacing the actor", () => {
     const [shot, init] = skillDispatchActorPlacements(servedPowerStrikeManifest);
     expect([init, shot].map(placed => placed?.status === "placed" ? placed.placement.effectActorEnrollment : "unplaced")).toEqual([true, false]);
     const withoutSpawnArgs = editedPlacements(blocks => { delete blocks.init.spawnArgs; });
     expect(skillDispatchActorPlacements(withoutSpawnArgs)[1]).toMatchObject({ status: "placed", placement: { effectActorEnrollment: null } });
     const unknownFlag = editedPlacements(blocks => { (blocks.shot.spawnArgs as unknown[]).splice(-1, 1, 2); });
-    expect(skillDispatchActorPlacements(unknownFlag)[0]).toMatchObject({ status: "unplaced", reason: "skill-effect-dispatch-rule-unsupported:shot.spawnArgs" });
+    expect(skillDispatchActorPlacements(unknownFlag)[0]).toMatchObject({ status: "placed", placement: { effectActorEnrollment: null } });
     expect(() => skillDispatchActorPlacements(editedPlacements(blocks => { blocks.init.spawnArgs = "1"; }))).toThrow("spawnArgs is malformed");
   });
 

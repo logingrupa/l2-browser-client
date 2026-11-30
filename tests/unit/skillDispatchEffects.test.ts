@@ -162,7 +162,8 @@ describe("skill cast dispatch effects", () => {
     served.stage(shotTransition);
     await flushLoads();
     expect(served.lastCast().effectActorReferences).toEqual([initActorObject]);
-    expect(served.lastCast().actors.flatMap(actor => actor.gaps).filter(gap => gap.startsWith("skill-effect-effect-actor-enrollment"))).toEqual([]);
+    expect(served.lastCast().actors.flatMap(actor => actor.gaps).filter(gap => gap.startsWith("skill-effect-effect-actor-enrollment"))).toEqual([
+      "skill-effect-effect-actor-enrollment-flag-mapping-unverified:init", "skill-effect-effect-actor-enrollment-flag-mapping-unverified:shot"]);
     const enrollingShot = presentedPowerStrike(withDispatchObservations(observations => { observations.shot.spawnArgs!.splice(-1, 1, 1); }));
     await enrollingShot.presentation.present(powerStrikeCast);
     enrollingShot.stage(shotTransition);
@@ -171,7 +172,7 @@ describe("skill cast dispatch effects", () => {
     await unpublished.presentation.present(powerStrikeCast);
     unpublished.stage(initTransition);
     expect(unpublished.lastCast().effectActorReferences).toEqual([]);
-    expect(unpublished.actorOf(initActorObject).gaps).toContain("skill-effect-effect-actor-enrollment-unpublished:init");
+    expect(unpublished.actorOf(initActorObject).gaps).toContain("skill-effect-effect-actor-enrollment-unresolved:init");
   });
 
   it("keeps the init reference at Finalize while cleanupOnFinalize is the superseded destroy value and only drops it once the drop value is published", async () => {

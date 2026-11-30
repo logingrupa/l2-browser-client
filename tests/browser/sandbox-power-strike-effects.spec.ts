@@ -94,8 +94,8 @@ test.describe("Power Strike dispatch effects in the sandbox from the shared nati
       await withContext(browser, contextOptions, async page => {
         const pageErrors = await castPowerStrikeOnGreaterMusveren(page);
         const moment = await shotMomentOfLatestCast(page, shotActorObject, greaterMusverenId);
-        await page.screenshot({ path: resolve(evidenceDirectory, `sandbox-cast-3-1-effects-${viewportName}.png`) });
         const lastCast = await drawnDispatchEffectsOfLatestCast(page);
+        await page.screenshot({ path: resolve(evidenceDirectory, `sandbox-cast-3-1-effects-${viewportName}.png`) });
         expect(lastCast.skill).toBe("3:1");
         const init = lastCast.actors.find(actor => actor.actorObject === initActorObject)!;
         const shot = lastCast.actors.find(actor => actor.actorObject === shotActorObject)!;
