@@ -17,6 +17,7 @@ from native_store.verified_file_writes import sha256_hex
 from native_store.data_ui_table_manifest import DECODED_TABLE_KIND
 from native_store.gap_rows import read_gap_rows
 from native_store.lane_coverage_refresh import lane_coverage_refreshed_at_exit
+from native_store.interprocess_lock import LaneInUseError, lane_batch_lock
 from native_store.store_paths import REPOSITORY_ROOT, lane_store_root, lane_work_root
 from native_store.unit_ledger import UnitLedger
 from table_name_index_sources import NAME_INDEX_SOURCES
@@ -123,10 +124,10 @@ def main(argv=None):
     try:
         output_root = lane_store_root(REPOSITORY_ROOT, LANE_NAME)
         ledger = UnitLedger(lane_work_root(REPOSITORY_ROOT, LANE_NAME), NAME_INDEX_STEP, NAME_INDEX_ALGORITHM_VERSION)
-        with lane_coverage_refreshed_at_exit(REPOSITORY_ROOT, LANE_NAME):
+        with lane_batch_lock(lane_work_root(REPOSITORY_ROOT, LANE_NAME)), lane_coverage_refreshed_at_exit(REPOSITORY_ROOT, LANE_NAME):
             for table in dict.fromkeys(arguments.table or sorted(NAME_INDEX_SOURCES)):
                 print(json.dumps(write_table_name_index(REPOSITORY_ROOT, table, output_root, ledger), sort_keys=True), flush=True)
-    except (OSError, ValueError) as error:
+    except (OSError, ValueError, LaneInUseError) as error:
         print(f'Table name index failed: {error}', file=sys.stderr)
         return 1
     return 0

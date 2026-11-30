@@ -21,6 +21,7 @@ from native_store.catalog_writer import TABLE_MANIFEST_PATH_PATTERN, validate_ca
 from native_store.verified_file_writes import CatalogWriteError
 from native_store.data_ui_table_manifest import native_table_manifest
 from native_store.gap_rows import read_gap_rows
+from native_store.interprocess_lock import INTERPROCESS_LOCK_FOLDER_NAME
 from native_store.store_paths import lane_store_root, lane_work_root
 from native_store.unit_ledger import UnitLedger
 from reference_client_guard import require_reference_client
@@ -82,7 +83,8 @@ class ConvertTableUnitTests(unittest.TestCase):
 
     def lane_file_bytes(self):
         lane_root = self.project_root / 'artifacts/lane-store/data-ui'
-        return {path.relative_to(lane_root).as_posix(): path.read_bytes() for path in sorted(lane_root.rglob('*')) if path.is_file()}
+        return {path.relative_to(lane_root).as_posix(): path.read_bytes() for path in sorted(lane_root.rglob('*'))
+                if path.is_file() and INTERPROCESS_LOCK_FOLDER_NAME not in path.relative_to(lane_root).parts}
 
     def run_main(self, arguments):
         error_output = io.StringIO()
