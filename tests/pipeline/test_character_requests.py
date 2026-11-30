@@ -89,7 +89,7 @@ def synthetic_animation_families(class_reference=None, hand_values=None):
          'lines': {family: line for line, (family, value) in enumerate(values.items(), 3) if value is not None}},
         {'weaponType': 'WT_THROW', 'index': 1, 'values': {family: None for family in values}, 'lines': {}}]}}
     return {'path': ANIMATION_FAMILIES_RECIPE_PATH, 'sha256': ANIMATION_FAMILIES_RECIPE_SHA256, 'source': SYNTHETIC_FAMILY_SOURCE,
-            'getters': SYNTHETIC_GETTERS, 'byClass': by_class if class_reference else {}}
+            'weaponTypeSelectorClass': 'Engine.Pawn', 'getters': SYNTHETIC_GETTERS, 'byClass': by_class if class_reference else {}}
 
 
 def character_sources(rows, classinfo=None, hair_parts=None, read_class_definition=refusing_class_reader, class_sources=None,
@@ -402,6 +402,57 @@ class CharacterHairPartTests(unittest.TestCase):
         patterns = load_gap_reason_patterns()
         self.assertTrue(all(is_listed_reason(reason, patterns) for reason in ('hair-export-unresolved:back', 'hair-submesh-unlisted:front',
                                                                               'dynamic-hair-simulation-unported:back')))
+
+
+def locked_engine_package_sha256():
+    from reference_client_guard import REFERENCE_CLIENT_LOCK_PATH, read_reference_client_lock
+    return read_reference_client_lock(REFERENCE_CLIENT_LOCK_PATH).record('system/Engine.u')['importaSha256']
+
+
+def generated_with_committed_families(class_reference, animation_families=None):
+    from actors.character_animation_family_recipe import read_character_animation_families
+    row = synthetic_chargrp_row()
+    properties = {'HeadBone': 'Bip01_head', 'Mesh': {'class': 'SkeletalMesh', 'object': 'Fighter.Face_m000_f'}}
+    actor_class = {**joined_actor_class(properties), 'class': class_reference}
+    reader = class_definitions({class_reference: {'properties': properties, 'nativeSuperClass': None},
+                                'Engine.Pawn': {'source': {'packageSha256': locked_engine_package_sha256()}}})
+    sources = character_sources([row], read_class_definition=reader, animation_families=animation_families or read_character_animation_families(ROOT))
+    return build_character_request(row, 0, actor_class, sources)
+
+
+class CharacterAnimationFamilyBindingTests(unittest.TestCase):
+    def test_the_male_fighter_request_carries_the_binding_pinned_by_the_hand_written_recipe(self):
+        pinned = json.loads((ROOT / 'recipes' / 'native-mfighter.json').read_bytes())[0]['animationFamilyBinding']
+        generated = generated_with_committed_families('LineageWarrior.MFighter')
+        self.assertEqual(generated['request']['animationFamilyBinding'], pinned)
+        self.assertNotIn('animationFamilyBinding', [gap['field'] for gap in generated['gaps']])
+
+    def test_every_recipe_class_binds_its_own_section_of_its_package_localization(self):
+        from actors.character_animation_family_recipe import read_character_animation_families
+        families = read_character_animation_families(ROOT)
+        self.assertEqual(len(families['byClass']), 14)
+        for class_reference, family in families['byClass'].items():
+            with self.subTest(class_reference=class_reference):
+                binding = generated_with_committed_families(class_reference, families)['request']['animationFamilyBinding']
+                self.assertEqual((binding['file'], binding['section'], binding['class']),
+                                 (f'system/{class_reference.split(".")[0]}.int', family['section'], 'Engine.Pawn'))
+
+    def test_a_class_without_a_family_source_or_without_a_class_names_the_gap_and_binds_nothing(self):
+        from native_store.gap_rows import is_listed_reason, load_gap_reason_patterns
+        row = synthetic_chargrp_row()
+        actor_class = joined_actor_class({'HeadBone': 'Bip01_head', 'Mesh': {'class': 'SkeletalMesh', 'object': 'Fighter.Face_m000_f'}})
+        unsourced = build_character_request(row, 0, actor_class, character_sources([row], read_class_definition=joined_class_reader(actor_class)))
+        classless = build_character_request(row, 0, None, character_sources([row]))
+        for generated, reason in ((unsourced, 'actor-default-unresolved:animationFamilies'), (classless, CLASS_TEMPLATE_MAPPING_UNDECODED_REASON)):
+            with self.subTest(reason=reason):
+                self.assertIsNone(generated['request']['animationFamilyBinding'])
+                self.assertIn({'field': 'animationFamilyBinding', 'reason': reason}, generated['gaps'])
+                self.assertTrue(is_listed_reason(reason, load_gap_reason_patterns()))
+
+    def test_a_class_outside_the_recipe_localization_package_is_refused(self):
+        from actors.character_requests import CharacterRequestError
+        with self.assertRaisesRegex(CharacterRequestError, 'not the OtherPackage.SyntheticFighter localization system/OtherPackage.int'):
+            generated_with_committed_families('OtherPackage.SyntheticFighter', synthetic_animation_families('OtherPackage.SyntheticFighter'))
 
 
 class CharacterEdgeTests(unittest.TestCase):
