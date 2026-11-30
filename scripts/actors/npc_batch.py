@@ -1,10 +1,10 @@
 import json
 
 from actors.actor_unit_inventory import NPC_PART_NAME, decoded_table_identity, model_record_capacity
-from actors.npc_batch_planning import NPC_PROFILE_PACK_ID_PREFIX, NpcBatchError, planning_gap_row
+from actors.npc_batch_planning import NPC_PROFILE_PACK_ID_PREFIX, planning_gap_row
 from actors.npc_requests import (ACTOR_DEFAULT_UNRESOLVED_REASON_PREFIX, CONVERTER_REFUSED_REASON_PREFIX,
                                  EVERY_PROFILE_ACTOR_DEFAULT_UNRESOLVED_REASON, FAILED_STATUS, GAP_STATUS, MEMBER_MODEL_UNITS_ARE_GAPS_REASON,
-                                 NPC_PROFILE_STEP, PASS_STATUS, PENDING_STATUS, TRANSIENT_FAILURES)
+                                 NPC_PROFILE_STEP, PASS_STATUS, PENDING_STATUS, TRANSIENT_FAILURES, NpcBatchError)
 from actors.npc_pack_record_keeping import (pack_record_changes_within_capacity, resealed_component_record_change, resealed_npc_id_components,
                                             single_profile_record_ids, stored_pack_npc_ids)
 from actors.npc_store_records import (PROFILE_MANIFEST_FILE_NAME, bundle_output_records, profile_bundle_store_files_and_record,

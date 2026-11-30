@@ -1,0 +1,64 @@
+from bisect import bisect_left
+import hashlib
+
+from actors.effect_bundle_packing import ClassClosurePack, ClassClosurePacking
+from actors.npc_requests import NpcBatchError
+
+NPC_PROFILE_PACK_CLASS_HASH_DOMAIN = b'interlude:npc-profile-pack-class:'
+CLASS_HASH_BYTE_COUNT = 4
+NPC_ID_BIT_COUNT = 32
+NPC_ID_LIMIT = 1 << NPC_ID_BIT_COUNT
+PACK_POSITION_SPACE_END = 1 << 64
+
+
+def npc_profile_pack_class_hash(class_name):
+    class_digest = hashlib.sha256(NPC_PROFILE_PACK_CLASS_HASH_DOMAIN + class_name.casefold().encode('utf-8')).digest()
+    return int.from_bytes(class_digest[:CLASS_HASH_BYTE_COUNT], 'big')
+
+
+def npc_profile_pack_position(npc_id, class_name):
+    return (npc_profile_pack_class_hash(class_name) << NPC_ID_BIT_COUNT) | npc_id
+
+
+def require_positionable_rows(rows):
+    seen_npc_ids = set()
+    for row in rows:
+        if type(row.npc_id) is not int or not 0 <= row.npc_id < NPC_ID_LIMIT:
+            raise NpcBatchError(f'npc id {row.npc_id!r} must be an integer from 0 to 2**32 - 1 to take an NPC profile pack position')
+        class_name = row.npcgrp_row['class_name']
+        if type(class_name) is not str or not class_name:
+            raise NpcBatchError(f'npc {row.npc_id} needs a non-empty npcgrp class_name to take an NPC profile pack position: {class_name!r}')
+        if row.npc_id in seen_npc_ids:
+            raise NpcBatchError(f'npc {row.npc_id} is planned twice for NPC profile packs')
+        seen_npc_ids.add(row.npc_id)
+
+
+def npc_profile_pack_membership(rows, closure_of, maximum_closure_size, maximum_profiles_per_pack):
+    if not all(type(limit) is int and limit >= 1 for limit in (maximum_closure_size, maximum_profiles_per_pack)):
+        raise ValueError(f'pack limits must be positive integers: {maximum_closure_size!r}, {maximum_profiles_per_pack!r}')
+    closures_by_row = [(row, frozenset(closure_of(row))) for row in rows]
+    over_limit_rows = sorted((row for row, closure in closures_by_row if len(closure) >= maximum_closure_size), key=lambda row: row.npc_id)
+    packable = [(row, closure) for row, closure in closures_by_row if len(closure) < maximum_closure_size]
+    require_positionable_rows([row for row, _ in packable])
+    positioned = sorted(((npc_profile_pack_position(row.npc_id, row.npcgrp_row['class_name']), row, closure) for row, closure in packable),
+                        key=lambda positioned_row: positioned_row[0])
+    positions = [position for position, _, _ in positioned]
+    packs = []
+
+    def emit_fit_interval_or_bisect(interval_start, interval_end, first_index, end_index):
+        if first_index == end_index:
+            return
+        interval_rows = [(row, closure) for _, row, closure in positioned[first_index:end_index]]
+        if len(interval_rows) <= maximum_profiles_per_pack:
+            interval_closure = frozenset().union(*(closure for _, closure in interval_rows))
+            if len(interval_closure) < maximum_closure_size:
+                packs.append(ClassClosurePack(tuple(sorted((row for row, _ in interval_rows), key=lambda row: row.npc_id)),
+                                              tuple(sorted(interval_closure))))
+                return
+        midpoint = (interval_start + interval_end) // 2
+        midpoint_index = bisect_left(positions, midpoint, first_index, end_index)
+        emit_fit_interval_or_bisect(interval_start, midpoint, first_index, midpoint_index)
+        emit_fit_interval_or_bisect(midpoint, interval_end, midpoint_index, end_index)
+
+    emit_fit_interval_or_bisect(0, PACK_POSITION_SPACE_END, 0, len(positioned))
+    return ClassClosurePacking(tuple(packs), tuple(over_limit_rows))

@@ -5,9 +5,10 @@ from typing import NamedTuple
 
 from actors.actor_unit_inventory import (ACTOR_UNIT_CENSUS_RELATIVE_PATH, CONVERTIBLE_UNIT_STATUS, NPC_MODEL_UNIT_KIND, NPC_PART_NAME,
                                          conversion_unit_key, decoded_table_identity)
-from actors.effect_bundle_packing import native_class_closure, pack_items_by_class_closure
+from actors.effect_bundle_packing import native_class_closure
+from actors.npc_profile_pack_membership import npc_profile_pack_membership
 from actors.npc_requests import (CONVERTER_REFUSED_REASON_PREFIX, NPC_NAME_EMPTY_REASON, NPC_NAME_ROW_MISSING_REASON, NPC_PROFILE_STEP,
-                                 npc_profile_selection, npc_profiles_recipe)
+                                 NpcBatchError, npc_profile_selection, npc_profiles_recipe)
 from native_actor_profiles import (ACTOR_CLASS_INHERITANCE_MESSAGE, MAXIMUM_NPC_PROFILE_BUNDLES, MAXIMUM_PROFILES_PER_BUNDLE,
                                    NATIVE_SKELETAL_MESH_EXPORT_KIND, UNMATCHED_ACTOR_CLASS_MESSAGE, UNMATCHED_NPC_MESH_MESSAGE)
 from native_assets_lib.qualified_export_names import is_actor_class_chain, package_export_objects, unique_qualified_export_match
@@ -20,10 +21,6 @@ NPC_PROFILE_PACK_ID_PREFIX = 'interlude:npc-profiles:pack-'
 NPC_PROFILE_PACK_ID_HEX_LENGTH = 16
 CLASS_CLOSURE_OVER_LIMIT_REASON_PREFIX = 'class-closure-over-limit:'
 PROFILE_BUNDLE_CAPACITY_EXCEEDED_REASON = 'profile-bundle-capacity-exceeded'
-
-
-class NpcBatchError(ValueError):
-    pass
 
 
 class ScheduledNpcRow(NamedTuple):
@@ -102,12 +99,12 @@ def npc_profile_pack_id(npc_ids):
     return NPC_PROFILE_PACK_ID_PREFIX + hashlib.sha256(canonical_json_bytes(sorted(npc_ids))).hexdigest()[:NPC_PROFILE_PACK_ID_HEX_LENGTH]
 
 
-def npc_profile_packs(ordered_rows, closure_of, name_table):
-    packing = pack_items_by_class_closure(ordered_rows, closure_of, MAX_CLASSES, MAXIMUM_PROFILES_PER_BUNDLE)
+def npc_profile_packs(pack_rows, closure_of, name_table):
+    membership = npc_profile_pack_membership(pack_rows, closure_of, MAX_CLASSES, MAXIMUM_PROFILES_PER_BUNDLE)
     gaps = [NpcPlanningGap(row.npc_id, f'{CLASS_CLOSURE_OVER_LIMIT_REASON_PREFIX}{len(closure_of(row))}', row.npcgrp_row['class_name'])
-            for row in packing.over_limit_items]
+            for row in membership.over_limit_items]
     packs = []
-    for pack_index, pack in enumerate(packing.packs):
+    for pack_index, pack in enumerate(membership.packs):
         if pack_index >= MAXIMUM_NPC_PROFILE_BUNDLES:
             gaps += [NpcPlanningGap(row.npc_id, PROFILE_BUNDLE_CAPACITY_EXCEEDED_REASON, row.npcgrp_row['class_name']) for row in pack.items]
             continue

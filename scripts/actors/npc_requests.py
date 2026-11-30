@@ -42,6 +42,10 @@ class NpcRequestError(ValueError):
     pass
 
 
+class NpcBatchError(ValueError):
+    pass
+
+
 def serialized_animation_reference(package, mesh_export):
     return SkeletalReader(package, mesh_export).decode()['animation']
 

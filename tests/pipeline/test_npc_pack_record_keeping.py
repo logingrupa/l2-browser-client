@@ -11,18 +11,23 @@ sys.path.insert(0, str(ROOT / 'scripts'))
 sys.path.insert(0, str(ROOT / 'tests' / 'pipeline'))
 
 from actors import npc_batch, npc_batch_planning, npc_conversion
+from actors.actor_unit_inventory import CONVERTIBLE_UNIT_STATUS, GAP_UNIT_STATUS
 from actors.npc_pack_record_keeping import PackRecordChange, pack_record_changes_within_capacity, resealed_npc_id_components
 from actors.npc_store_records import profile_record_npc_ids
 from native_actor_profiles import DecodedSourceHashMismatchError
 from native_store.store_paths import lane_store_root, lane_work_root
 from native_store.unit_ledger import SEAL_RECORD_NAME
 from test_npc_batch import NpcBatchFixture, fake_migrate_npc_profiles, synthetic_npcgrp_row, synthetic_selection, synthetic_unit
+from test_npc_profile_pack_membership import class_name_with_hash_prefix
 
 FIRST_PACK_NPC_IDS = [11, 12, 20, 30]
 GAINED_NPC_IDS = [21622, 21623]
 EARLIER_PLAN_NPC_ID = 99
 FIRST_SPLIT_PACK_NPC_IDS = [11, 12]
 SECOND_SPLIT_PACK_NPC_IDS = [20, 30]
+SPLIT_PACK_CLASS_NAMES = {npc_id: class_name for npc_ids, class_name in ((FIRST_SPLIT_PACK_NPC_IDS, 'LineageMonster.split_first'),
+                                                                        (SECOND_SPLIT_PACK_NPC_IDS, 'LineageMonster.split_second'))
+                          for npc_id in npc_ids}
 EARLIER_PLAN_SPLIT_RECORD_NPC_IDS = [[11, 911], [12, 912]]
 RENAMED_NPC_ID = 20
 RENAMED_NPC_NAME = 'Beta renamed'
@@ -67,6 +72,10 @@ class NpcPackRecordKeepingFixture(NpcBatchFixture):
             self.npcgrp['data']['npc'].append(synthetic_npcgrp_row(npc_id, selection))
             self.npcname['data']['npc'].append({'id': npc_id, 'name': f'Gained {npc_id}'})
         self.write_census()
+
+    def share_one_class_within_each_split_pack(self):
+        for row in self.npcgrp['data']['npc']:
+            row['class_name'] = SPLIT_PACK_CLASS_NAMES[row['npc_id']]
 
     def patch_module_value(self, module, name, value):
         patcher = patch.object(module, name, value)
@@ -144,6 +153,7 @@ class NpcPackRecordKeepingTests(NpcPackRecordKeepingFixture):
 
     def test_a_split_pack_keeps_the_old_record_and_writes_no_part_until_every_part_seals(self):
         self.patch_module_value(npc_batch_planning, 'MAXIMUM_PROFILES_PER_BUNDLE', 2)
+        self.share_one_class_within_each_split_pack()
         self.make_every_model_unit_stale()
         split_pack_ids = self.current_pack_ids()
         self.assertEqual(len(split_pack_ids), 2)
@@ -187,6 +197,7 @@ class NpcPackRecordKeepingTests(NpcPackRecordKeepingFixture):
         self.patch_module_value(npc_batch_planning, 'MAXIMUM_PROFILES_PER_BUNDLE', 2)
         self.patch_module_value(npc_batch_planning, 'MAXIMUM_NPC_PROFILE_BUNDLES', 2)
         self.patch_module_value(npc_batch, 'MAXIMUM_NPC_PROFILE_BUNDLES', 2)
+        self.share_one_class_within_each_split_pack()
         self.assertEqual(self.current_pack_ids(), sorted(npc_batch_planning.npc_profile_pack_id(npc_ids)
                                                          for npc_ids in (FIRST_SPLIT_PACK_NPC_IDS, SECOND_SPLIT_PACK_NPC_IDS)))
         self.remove_every_profile_record()
@@ -207,6 +218,62 @@ class NpcPackRecordKeepingTests(NpcPackRecordKeepingFixture):
         self.run_slice()
         self.assertEqual(self.profile_record_ids(), self.current_pack_ids())
         self.assertEqual(self.profile_record_ids(), [npc_batch_planning.npc_profile_pack_id(FIRST_PACK_NPC_IDS + GAINED_NPC_IDS)])
+
+
+STABLE_PACK_CLASS_NAMES = {11: class_name_with_hash_prefix('00'), 12: class_name_with_hash_prefix('00'), 20: class_name_with_hash_prefix('01'),
+                           30: class_name_with_hash_prefix('1')}
+UNPLANNED_NPC_CLASS_NAMES = {40: STABLE_PACK_CLASS_NAMES[20], 13: STABLE_PACK_CLASS_NAMES[11]}
+STABLE_PACK_NPC_IDS = [[11, 12], [20], [30]]
+
+
+class NpcPackMembershipStabilityTests(NpcBatchFixture):
+    def setUp(self):
+        super().setUp()
+        patcher = patch.object(npc_batch_planning, 'MAXIMUM_PROFILES_PER_BUNDLE', 2)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.store_root = lane_store_root(self.project_root, 'actors')
+        for row in self.npcgrp['data']['npc']:
+            row['class_name'] = STABLE_PACK_CLASS_NAMES[row['npc_id']]
+        for npc_id, class_name in UNPLANNED_NPC_CLASS_NAMES.items():
+            selection = synthetic_selection(f'unplanned_{npc_id}')
+            self.census['units'].append({**synthetic_unit(selection), 'status': GAP_UNIT_STATUS, 'reason': 'synthetic-unplanned-unit'})
+            self.npcgrp['data']['npc'].append(synthetic_npcgrp_row(npc_id, selection, class_name))
+            self.npcname['data']['npc'].append({'id': npc_id, 'name': f'Unplanned {npc_id}'})
+        self.write_census()
+        self.assertEqual([[row.npc_id for row in pack.rows] for pack in self.batch_plan().packs], STABLE_PACK_NPC_IDS)
+        self.run_slice()
+
+    def profile_records_by_id(self):
+        return {record['id']: record for record in json.loads((self.store_root / 'catalog.json').read_bytes())['npcProfiles']}
+
+    def served_npc_ids(self):
+        return frozenset(npc_id for record in self.profile_records_by_id().values() for npc_id in profile_record_npc_ids(self.store_root, record))
+
+    def plan_one_more_npc(self, npc_id):
+        unit = next(unit for unit in self.census['units'] if unit['selection']['mesh'] == f'LineageMonsters.unplanned_{npc_id}_m00')
+        unit['status'], unit['reason'] = CONVERTIBLE_UNIT_STATUS, None
+        self.write_census()
+
+    def assert_one_more_npc_reconverts_only(self, npc_id, reconverted_pack_count):
+        records_before, served_before = self.profile_records_by_id(), self.served_npc_ids()
+        self.plan_one_more_npc(npc_id)
+        rerun = self.run_slice()
+        self.assertEqual(rerun['convertedUnits'], 1)
+        self.assertEqual(sorted(outcome['cacheHit'] for outcome in rerun['packOutcomes']),
+                         [False] * reconverted_pack_count + [True] * (len(rerun['packOutcomes']) - reconverted_pack_count))
+        self.assertTrue(all(outcome['status'] == 'pass' for outcome in rerun['packOutcomes']))
+        records_after = self.profile_records_by_id()
+        self.assertEqual(len(records_after.keys() - records_before.keys()), reconverted_pack_count)
+        for kept_record_id in records_before.keys() & records_after.keys():
+            self.assertEqual(records_after[kept_record_id]['manifestSha256'], records_before[kept_record_id]['manifestSha256'])
+        self.assertEqual(self.served_npc_ids(), served_before | {npc_id})
+
+    def test_one_more_npc_in_a_fit_pack_reconverts_only_that_pack(self):
+        self.assert_one_more_npc_reconverts_only(40, 1)
+
+    def test_one_more_npc_that_splits_a_full_pack_reconverts_only_its_two_parts(self):
+        self.assert_one_more_npc_reconverts_only(13, 2)
 
 
 def synthetic_pack(pack_id, npc_ids):

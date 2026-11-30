@@ -1,0 +1,141 @@
+from itertools import count
+from pathlib import Path
+import random
+import sys
+import unittest
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'scripts'))
+
+from actors import npc_batch_planning
+from actors.npc_batch_planning import NpcPackRow, npc_profile_packs
+from actors.npc_profile_pack_membership import NPC_ID_BIT_COUNT, npc_profile_pack_class_hash, npc_profile_pack_membership
+from actors.npc_requests import NpcBatchError
+from native_store.canonical_json import canonical_json_bytes
+
+MAXIMUM_PROFILES_PER_TEST_PACK = 4
+MAXIMUM_TEST_CLASS_CLOSURE = 6
+SHARED_CLASS_CLOSURE = ('Core.Object', 'Engine.Actor')
+NAME_TABLE = 'npcname-e.dat'
+CLASS_HASH_PREFIXES = {'first_half_low': '00', 'first_half_high': '01', 'third_quarter_low': '100', 'third_quarter_high': '101',
+                       'last_quarter': '11'}
+
+
+def class_name_with_hash_prefix(prefix_bits):
+    for candidate_index in count():
+        class_name = f'Synthetic.prefixed_{prefix_bits}_{candidate_index}'
+        if npc_profile_pack_class_hash(class_name) >> (NPC_ID_BIT_COUNT - len(prefix_bits)) == int(prefix_bits, 2):
+            return class_name
+
+
+CLASS_NAMES = {label: class_name_with_hash_prefix(prefix_bits) for label, prefix_bits in CLASS_HASH_PREFIXES.items()}
+
+
+def pack_row(npc_id, class_name):
+    return NpcPackRow(npc_id, f'npc-model:{npc_id:064x}', {'npc_id': npc_id, 'class_name': class_name, 'mesh_name': f'LineageMonsters.m{npc_id}'},
+                      {'id': npc_id, 'name': f'Synthetic {npc_id}'})
+
+
+def closure_with_extra_classes(extra_classes_by_npc_id):
+    def closure_of(row):
+        return (*SHARED_CLASS_CLOSURE, row.npcgrp_row['class_name'], *extra_classes_by_npc_id.get(row.npc_id, ()))
+    return closure_of
+
+
+BASE_ROWS = (pack_row(1, CLASS_NAMES['first_half_low']), pack_row(2, CLASS_NAMES['first_half_low']), pack_row(3, CLASS_NAMES['first_half_high']),
+             *(pack_row(npc_id, CLASS_NAMES['third_quarter_low']) for npc_id in (5, 6, 7, 8)), pack_row(9, CLASS_NAMES['third_quarter_high']))
+BASE_PACK_NPC_IDS = [[1, 2, 3], [5, 6, 7, 8], [9]]
+CLOSURE_CROSSING_EXTRA_CLASSES = {12: ('Synthetic.extra_first', 'Synthetic.extra_second')}
+
+
+def membership_npc_ids(rows, closure_of=closure_with_extra_classes({}), maximum_closure_size=MAXIMUM_TEST_CLASS_CLOSURE):
+    membership = npc_profile_pack_membership(rows, closure_of, maximum_closure_size, MAXIMUM_PROFILES_PER_TEST_PACK)
+    return [[row.npc_id for row in pack.items] for pack in membership.packs]
+
+
+def recipe_bytes_by_pack_id(rows, closure_of):
+    with patch.object(npc_batch_planning, 'MAX_CLASSES', MAXIMUM_TEST_CLASS_CLOSURE), \
+            patch.object(npc_batch_planning, 'MAXIMUM_PROFILES_PER_BUNDLE', MAXIMUM_PROFILES_PER_TEST_PACK):
+        packs, gaps = npc_profile_packs(rows, closure_of, NAME_TABLE)
+    if gaps:
+        raise AssertionError(f'synthetic rows left planning gaps: {gaps}')
+    return {pack.pack_id: canonical_json_bytes(pack.recipe) for pack in packs}
+
+
+class NpcProfilePackMembershipTests(unittest.TestCase):
+    def test_the_synthetic_rows_cut_into_the_crafted_base_packs(self):
+        self.assertEqual(membership_npc_ids(BASE_ROWS), BASE_PACK_NPC_IDS)
+
+    def test_shuffled_rows_give_the_same_packs(self):
+        shuffled_rows = list(BASE_ROWS)
+        for seed in range(5):
+            random.Random(seed).shuffle(shuffled_rows)
+            with self.subTest(seed=seed):
+                self.assertEqual(membership_npc_ids(shuffled_rows), BASE_PACK_NPC_IDS)
+
+    def test_seeded_random_row_sets_put_every_row_in_one_pack_within_both_limits(self):
+        for seed in range(20):
+            generator = random.Random(seed)
+            extra_classes = {npc_id: tuple(f'Synthetic.extra_{generator.randrange(12)}' for _ in range(generator.randrange(4)))
+                             for npc_id in range(300)}
+            rows = [pack_row(npc_id, f'Synthetic.class_{generator.randrange(25)}') for npc_id in generator.sample(range(10 ** 6), 300)]
+            closure_of = closure_with_extra_classes({row.npc_id: extra_classes[index] for index, row in enumerate(rows)})
+            membership = npc_profile_pack_membership(rows, closure_of, 7, MAXIMUM_PROFILES_PER_TEST_PACK)
+            with self.subTest(seed=seed):
+                packed_npc_ids = [row.npc_id for pack in membership.packs for row in pack.items]
+                over_limit_npc_ids = [row.npc_id for row in membership.over_limit_items]
+                self.assertEqual(sorted(packed_npc_ids + over_limit_npc_ids), sorted(row.npc_id for row in rows))
+                self.assertEqual(over_limit_npc_ids, sorted(over_limit_npc_ids))
+                self.assertTrue(all(len(set(closure_of(row))) >= 7 for row in membership.over_limit_items))
+                for pack in membership.packs:
+                    self.assertLessEqual(len(pack.items), MAXIMUM_PROFILES_PER_TEST_PACK)
+                    self.assertLess(len(pack.class_closure), 7)
+                    self.assertEqual(pack.class_closure, tuple(sorted(set().union(*(closure_of(row) for row in pack.items)))))
+                    self.assertEqual([row.npc_id for row in pack.items], sorted(row.npc_id for row in pack.items))
+
+    def test_rows_without_a_pack_position_are_refused(self):
+        refused_rows = {'npc id below zero': [pack_row(-1, 'Synthetic.a')], 'npc id of 2**32': [pack_row(2 ** 32, 'Synthetic.a')],
+                        'npc id that is not an int': [pack_row(True, 'Synthetic.a')], 'empty class name': [pack_row(1, '')],
+                        'class name that is not a str': [pack_row(1, None)], 'duplicate npc id': [pack_row(1, 'Synthetic.a'), pack_row(1, 'Synthetic.b')]}
+        for description, rows in refused_rows.items():
+            with self.subTest(description), self.assertRaises(NpcBatchError):
+                npc_profile_pack_membership(rows, lambda row: SHARED_CLASS_CLOSURE, MAXIMUM_TEST_CLASS_CLOSURE, MAXIMUM_PROFILES_PER_TEST_PACK)
+
+    def test_a_row_whose_own_closure_reaches_the_limit_is_over_limit_and_takes_no_position(self):
+        closure_of = closure_with_extra_classes({npc_id: tuple(f'Synthetic.wide_{index}' for index in range(3)) for npc_id in (2 ** 32, 1)})
+        membership = npc_profile_pack_membership([pack_row(2 ** 32, 'Synthetic.a'), pack_row(1, 'Synthetic.a'), pack_row(4, 'Synthetic.b')],
+                                                 closure_of, MAXIMUM_TEST_CLASS_CLOSURE, MAXIMUM_PROFILES_PER_TEST_PACK)
+        self.assertEqual([row.npc_id for row in membership.over_limit_items], [1, 2 ** 32])
+        self.assertEqual([[row.npc_id for row in pack.items] for pack in membership.packs], [[4]])
+
+
+class NpcProfilePackStabilityTests(unittest.TestCase):
+    def assert_one_change_touches_only(self, before_rows, after_rows, closure_of, gone_count, new_count):
+        before, after = recipe_bytes_by_pack_id(before_rows, closure_of), recipe_bytes_by_pack_id(after_rows, closure_of)
+        self.assertEqual((len(before.keys() - after.keys()), len(after.keys() - before.keys())), (gone_count, new_count))
+        for kept_pack_id in before.keys() & after.keys():
+            self.assertEqual(before[kept_pack_id], after[kept_pack_id])
+
+    def assert_insert_and_mirrored_removal(self, added_row, gone_count, new_count, closure_of=closure_with_extra_classes({})):
+        with self.subTest(change='insert'):
+            self.assert_one_change_touches_only(BASE_ROWS, (*BASE_ROWS, added_row), closure_of, gone_count, new_count)
+        with self.subTest(change='removal'):
+            self.assert_one_change_touches_only((*BASE_ROWS, added_row), BASE_ROWS, closure_of, new_count, gone_count)
+
+    def test_an_insert_into_a_fit_pack_replaces_one_pack(self):
+        self.assert_insert_and_mirrored_removal(pack_row(10, CLASS_NAMES['third_quarter_high']), 1, 1)
+
+    def test_an_insert_into_a_full_pack_splits_it_into_two(self):
+        self.assert_insert_and_mirrored_removal(pack_row(11, CLASS_NAMES['third_quarter_low']), 1, 2)
+
+    def test_an_insert_that_crosses_the_closure_limit_splits_its_pack_into_two(self):
+        self.assert_insert_and_mirrored_removal(pack_row(12, CLASS_NAMES['first_half_low']), 1, 2,
+                                                closure_with_extra_classes(CLOSURE_CROSSING_EXTRA_CLASSES))
+
+    def test_an_insert_into_an_empty_cell_adds_one_pack_and_replaces_none(self):
+        self.assert_insert_and_mirrored_removal(pack_row(13, CLASS_NAMES['last_quarter']), 0, 1)
+
+
+if __name__ == '__main__':
+    unittest.main()
