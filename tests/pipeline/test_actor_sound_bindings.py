@@ -11,7 +11,7 @@ import wave
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
-from actors.actor_sound_batch import (actor_sound_key_argument, bundle_sort_key, decoded_config_keys,
+from actors.actor_sound_batch import (actor_sound_key_argument, bundle_sort_key, decoded_config_keys, route_census_entries,
                                       run_actor_sound_slice, write_bundle_catalog_records)
 from actors.actor_sound_bindings import (ACTOR_SOUND_BUNDLE_ID_PREFIX, NPC_NATIVE_NUMERIC_FIELDS, SKILL_SOUND_ROW_NAMES_NO_SOUND_REASON,
                                          actor_sound_bundle_id, actor_sound_gap_row, actor_sound_gap_rows,
@@ -125,6 +125,7 @@ class ActorSoundRecipeTests(ActorSoundCorpusFixture):
         self.assertEqual((selection['id'], selection['catalogId'], selection['sourceObject']),
                          ('npc-20001-npcgrp', 'npc-model:gremlin', 'LineageMonsters.gremlin_m00'))
         self.assertEqual(recipe['routes'], {'npcgrp': BOUND_ROUTES['npcgrp']['routes']})
+        self.assertNotIn('config', recipe)
         self.assertEqual(actor_sound_bundle_id('npc:20001'), 'actor-sounds:npc:20001')
 
     def test_the_builder_keeps_source_slot_positions_and_labels_each_reference(self):
@@ -353,6 +354,17 @@ class ActorSoundBatchSliceTests(unittest.TestCase):
         self.assertEqual([outcome['key'] for outcome in outcomes], ['npc:2', 'npc:4'])
         self.assertEqual(unlimited_bundles.synchronized, [(['npc:2', 'npc:4'], ['npc:1', 'npc:3'])])
         self.assertEqual(preflights, [0])
+
+    def test_the_census_names_the_gate_of_a_gated_route_and_lists_a_shared_field_route_with_its_shared_role(self):
+        gate = {'file': 'system/ALAudio.int', 'sha256': 'f' * 64, 'section': 'CharSound', 'values': {'Random': 50}, 'nativeDefaults': {'Random': 100},
+                'anchors': ['Getter 0x1']}
+        binding = {'table': 'weapongrp', 'routes': {'attackItem': {**bound_route('swing', 4), 'configSettings': gate}},
+                   'sharedFieldRoutes': {'shield': {**bound_route('swing', 4), 'sharesRole': 'attackItem'}}, 'unresolved': {}}
+        entries = route_census_entries(binding)
+        self.assertEqual(entries['attackItem'], {'status': 'bound', 'fieldOrdinal': 4, 'fieldName': 'swing', 'reason': None,
+                                                 'anchors': BOUND_PROOF['anchors'], 'configSettings': gate})
+        self.assertEqual((entries['shield']['fieldName'], entries['shield']['sharesRole']), ('swing', 'attackItem'))
+        self.assertNotIn('configSettings', route_census_entries(BOUND_ROUTES['npcgrp'])['damage'])
 
     def test_the_alaudio_config_keys_are_read_per_section_in_file_order_without_comments(self):
         decoded = b'[Public]\r\nObject=(Name=X)\r\n; Commented=1\r\n[EtcSound]\r\nCriticalSound=SkillSound.Critical_Hit_02\r\nCriticalSound_Vol=250.0\r\n'

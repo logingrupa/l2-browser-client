@@ -10,7 +10,8 @@ from actors.actor_sound_character_bundles import pinned_manifest_profiles, plann
 from actors.actor_sound_conversion import (ACTOR_SOUND_GAP_ROWS_RELATIVE_PATH, ActorSoundConversionRun, GapOnlyBundle, bundle_store_state,
                                            combat_audio_manifest_outputs)
 from actors.actor_unit_inventory import decoded_string_values
-from actors.combat_role_routes import (COMBAT_ROLE_ROUTE_PROOF, bind_combat_role_routes, combat_route_config_manifest)
+from actors.combat_role_routes import (COMBAT_ROLE_ROUTE_PROOF, CONFIG_SETTINGS_FIELD, SHARES_ROLE_FIELD, bind_combat_role_routes,
+                                       combat_route_config_manifest)
 from native_store.catalog_record_replacement import catalog_with_records_replaced, catalog_without_records
 from actors.skill_sound_row_join import (ROW_ORDINAL_FIELD, same_identity_skill_sound_rows, skill_sound_row_identical_pair_reason,
                                          skill_sound_row_identity_match, skill_sound_row_ordinals_by_identity)
@@ -29,6 +30,7 @@ ALAUDIO_CONFIG_RELATIVE_PATH = 'system/ALAudio.int'
 ROUTE_CENSUS_TABLES = ('chargrp', 'npcgrp', 'armorgrp', 'weapongrp', 'skillsoundgrp')
 CONFIG_SECTION_HEADER = re.compile(r'^\[(?P<section>[A-Za-z_][A-Za-z_0-9]*)\]$')
 CONFIG_ASSIGNMENT = re.compile(r'^\s*(?P<key>[A-Za-z_][A-Za-z_0-9]*)\s*=')
+ROUTE_CENSUS_BOUND_DETAIL_FIELDS = (CONFIG_SETTINGS_FIELD, SHARES_ROLE_FIELD)
 BUNDLE_KIND_ORDER = ('npc', CHARACTER_SOUND_KEY_KIND, SKILL_SOUND_ROW_UNIT_KIND)
 ACTOR_SOUND_KEY = re.compile(rf'^(?:npc:[0-9]{{1,9}}|{CHARACTER_SOUND_KEY_KIND}:[0-9]{{1,4}}(?::{ATTACK_VOICE_KEY_TOKEN}:[0-9])?'
                              rf'|{SKILL_SOUND_ROW_UNIT_KIND}:[0-9]{{1,5}})$')
@@ -252,11 +254,12 @@ def bound_route_census_entry(route):
         return {'status': 'bound', 'members': [{'member': record['member'], 'fieldOrdinal': record['fieldOrdinal'], 'fieldName': record['fieldName']}
                                                for record in route], 'reason': None, 'anchors': route[0]['routeProof']['anchors']}
     return {'status': 'bound', 'fieldOrdinal': route['fieldOrdinal'], 'fieldName': route['fieldName'], 'reason': None,
-            'anchors': route['routeProof']['anchors']}
+            'anchors': route['routeProof']['anchors'], **{field: route[field] for field in ROUTE_CENSUS_BOUND_DETAIL_FIELDS if field in route}}
 
 
 def route_census_entries(binding):
-    entries = {role: bound_route_census_entry(route) for role, route in binding['routes'].items()}
+    bound_routes = {**binding['routes'], **binding.get('sharedFieldRoutes', {})}
+    entries = {role: bound_route_census_entry(route) for role, route in bound_routes.items()}
     entries.update({role: {'status': 'unresolved', 'fieldOrdinal': None, 'fieldName': None, 'reason': entry['reason'], 'detail': entry['detail']}
                     for role, entry in binding['unresolved'].items()})
     return entries

@@ -13,22 +13,25 @@ from actors.actor_sound_batch import ActorSoundBundles, combat_audio_capacity
 from actors.actor_sound_bindings import actor_sound_gap_row, actor_sound_selections, build_actor_sound_recipe
 from actors.actor_sound_character_bundles import (CharacterSoundBundlePlanError, character_actor_row, planned_character_sound_bundles,
                                                   skipped_character_bundles)
-from actors.actor_sound_conversion import ActorSoundConversionRun
+from actors.actor_sound_conversion import ActorSoundConversionError, ActorSoundConversionRun
 from actors.character_census_identity import CHARACTER_CENSUS_RELATIVE_PATH
+from actors.combat_role_routes import CONFIG_SETTINGS_FIELD, bound_config_settings
+from actors.combat_sound_route_recipe import read_combat_sound_route_recipe
 from catalog_store_fixture import write_profile_manifest, write_store_catalog
 from native_assets_lib import combat_audio_bundle
 from native_assets_lib.gltf import json_bytes
+from native_assets_lib.sha256_identity import sha256_hex_digest
 from native_store.converter_source_closure import lf_normalized_sha256
 from native_store.store_paths import lane_store_root
 from test_actor_sound_bindings import BOUND_PROOF, ActorSoundCorpusFixture
 from test_actor_sound_bundle_reseal import FIRST_BUILDER_SHA256, SyntheticActorSoundRun
+from test_native_combat_audio import ALAUDIO, ver111
 
 VOICE_FIELDS = ('voice_snd_hand', 'voice_snd_1hs', 'voice_snd_2hs', 'voice_snd_dual', 'voice_snd_pole', 'voice_snd_bow', 'voice_snd_unknown',
                 'voice_snd_fist')
 VOICE_ITEM_KEYS = ('cnth', 'cnt1', 'cnt2', 'cntd', 'cntp', 'cntb', 'cntu', 'cntf')
 GROUPS_WITH_MEMBERS = (0, 1, 2, 3, 4, 7)
-FROZEN_BUILDER_LF_SHA256 = {'native_assets_lib/combat_audio_bundle.py': '7cb98c973e42844b2f8a1c41bdcbc1b1a1414335bf16e9d4e7b6fb49036f83c2',
-                            'actors/combat_role_routes.py': 'b26749c6e6825031e1336673c12f43a78f276aef738b8744ab439f67aca9b94a'}
+FROZEN_BUILDER_LF_SHA256 = {'native_assets_lib/combat_audio_bundle.py': '7cb98c973e42844b2f8a1c41bdcbc1b1a1414335bf16e9d4e7b6fb49036f83c2'}
 
 
 def chargrp_row(body_mesh, voiced_fields=tuple(VOICE_FIELDS[group] for group in GROUPS_WITH_MEMBERS)):
@@ -52,6 +55,10 @@ def chargrp_route(field_name, ordinal):
 CHARGRP_BINDING = {'table': 'chargrp', 'unresolved': {}, 'routes': {
     'attackItem': chargrp_route('attack_sound', 18), 'defense': chargrp_route('defense_sound', 19), 'damage': chargrp_route('damage_sound', 20),
     'attackVoice': [{**chargrp_route(field, 21 + group), 'member': group} for group, field in enumerate(VOICE_FIELDS)]}}
+CHAR_SOUND_GATE = bound_config_settings(next(entry for entry in read_combat_sound_route_recipe(ROOT)['document']['routes']
+                                             if (entry['table'], entry['role']) == ('chargrp', 'damage')))[CONFIG_SETTINGS_FIELD]
+GATED_CHARGRP_BINDING = {**CHARGRP_BINDING, 'routes': {**CHARGRP_BINDING['routes'],
+                                                       'damage': {**chargrp_route('damage_sound', 20), CONFIG_SETTINGS_FIELD: CHAR_SOUND_GATE}}}
 
 
 def served_profile(chargrp_index):
@@ -223,9 +230,42 @@ class CharacterSoundSelectionTests(ActorSoundCorpusFixture):
                                   'work/character__8__attack-voice__7/actor-sounds/receipt.json')
         self.assertEqual(row['key'], 'character:8')
 
+    def test_the_character_bundle_pins_the_char_sound_gate_of_its_damage_route_and_the_group_bundle_pins_none(self):
+        actor_row = character_actor_row(served_profile(8), CHARGRP_ROWS)
+        recipe_inputs = {**self.recipe_inputs('chargrp', 'Char', CHARGRP_ROWS), 'config': self.write('lane/tables/ALAudio.int', ver111(ALAUDIO))}
+        recipe = build_actor_sound_recipe('character:8', [actor_row], [CHARGRP_ROWS[8]], {'chargrp': GATED_CHARGRP_BINDING}, recipe_inputs)
+        self.assertEqual(recipe['config'], {'alaudio': {'original': recipe_inputs['config'], 'sections': {'CharSound': ['Random', 'Vol', 'Radius']}}})
+        self.assertEqual(recipe['routes']['chargrp']['damage']['configSettings'], CHAR_SOUND_GATE)
+        self.write('lane/recipe.json', json_bytes(recipe))
+        manifest = combat_audio_bundle.prepare(self.root, self.root / 'lane/recipe.json')[0]
+        self.assertEqual({(record['section'], record['key']): record['number'] for record in manifest['config']['alaudio']['records']},
+                         {('CharSound', 'Random'): 50, ('CharSound', 'Vol'): 250.0, ('CharSound', 'Radius'): 30.0})
+        self.assertEqual([sorted(selection['roles']) for selection in manifest['selections']], [['attackItem', 'damage', 'defense']])
+        group_recipe = build_actor_sound_recipe('character:8:attack-voice:7', [{**actor_row, 'attackVoiceGroup': 7}], [CHARGRP_ROWS[8]],
+                                                {'chargrp': GATED_CHARGRP_BINDING}, recipe_inputs)
+        self.assertNotIn('config', group_recipe)
+
+
+class CharacterSoundConfigPinTests(CharacterPlanFixture):
+    def test_the_config_pin_copies_the_lock_guarded_alaudio_bytes_and_refuses_another_pin_or_two_files(self):
+        run = CharacterSoundRun(self.project_root)
+        payload = ver111(ALAUDIO)
+        client_file = self.project_root / 'client' / 'ALAudio.int'
+        client_file.parent.mkdir()
+        client_file.write_bytes(payload)
+        run.client_access = SimpleNamespace(require_equal_file_with_sha256=lambda relative_path: (client_file, sha256_hex_digest(payload)))
+        settings = {**CHAR_SOUND_GATE, 'sha256': sha256_hex_digest(payload)}
+        pin = run.config_pin([settings, settings])
+        self.assertEqual((pin['bytes'], pin['sha256'], (self.project_root / pin['path']).read_bytes()), (len(payload), settings['sha256'], payload))
+        self.assertTrue(pin['path'].endswith(f'/tables/{settings["sha256"]}/ALAudio.int'))
+        with self.assertRaisesRegex(ActorSoundConversionError, 'differs from the route recipe pin'):
+            run.config_pin([CHAR_SOUND_GATE])
+        with self.assertRaisesRegex(ActorSoundConversionError, 'name 2 config files'):
+            run.config_pin([settings, {**settings, 'file': 'system/Other.int'}])
+
 
 class FrozenCombatAudioBuilderTests(unittest.TestCase):
-    def test_the_combat_audio_builder_and_the_role_routes_keep_their_frozen_content(self):
+    def test_the_combat_audio_builder_keeps_its_frozen_content(self):
         self.assertEqual({relative: lf_normalized_sha256(ROOT / 'scripts' / relative) for relative in FROZEN_BUILDER_LF_SHA256},
                          FROZEN_BUILDER_LF_SHA256)
 

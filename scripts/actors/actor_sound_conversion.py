@@ -6,7 +6,7 @@ from pathlib import Path, PurePosixPath
 
 from actors.actor_census import SOUND_PACKAGE_SUFFIXES, ActorPackageCensus, package_name_of
 from actors.actor_sound_bindings import (ACTOR_SOUND_STEP, actor_row_selected_route_records, actor_sound_bundle_id, actor_sound_gap_row,
-                                         actor_sound_gap_rows, actor_sound_reference_counts, build_actor_sound_recipe,
+                                         actor_sound_gap_rows, actor_sound_reference_counts, bound_route_config_settings, build_actor_sound_recipe,
                                          unresolved_reference_entries, unrouted_field_gap_rows)
 from actors.actor_unit_inventory import decoded_string_values
 from actors.combat_role_routes import bind_combat_role_routes, combat_route_table_manifest, read_combat_role_route_proof
@@ -133,6 +133,17 @@ class ActorSoundConversionRun:
             table['pins'] = {'original': self.immutable_input(folder / f'{name}.dat', table['original']),
                              'decoded': self.immutable_input(folder / f'{name}.json', json_bytes(table['decoded']))}
         return table['pins']
+
+    def config_pin(self, config_settings):
+        pinned_files = {(settings['file'], settings['sha256']) for settings in config_settings}
+        if len(pinned_files) != 1:
+            raise ActorSoundConversionError(f'the bound config settings name {len(pinned_files)} config files; a bundle pins one')
+        relative_path, sha256 = pinned_files.pop()
+        path, guarded_sha256 = self.client_access.require_equal_file_with_sha256(relative_path)
+        original = path.read_bytes()
+        if sha256_hex_digest(original) != sha256 or guarded_sha256 != sha256:
+            raise ActorSoundConversionError(f'{relative_path} differs from the route recipe pin {sha256}')
+        return self.immutable_input(self.lane_folder / ACTOR_SOUND_TABLES_FOLDER / sha256 / PurePosixPath(relative_path).name, original)
 
     def immutable_input(self, path, payload):
         if path.exists():
@@ -284,7 +295,8 @@ class ActorSoundConversionRun:
         if corpus is None:
             return None
         inventory, coverage_rows, converter_reasons, package_paths = corpus
-        inputs = locked_input_records(sorted({self.table(table)['identity']['path'] for table in tables} | set(package_paths)))
+        config_paths = {settings['file'] for settings in bound_route_config_settings(routes_by_table)}
+        inputs = locked_input_records(sorted({self.table(table)['identity']['path'] for table in tables} | set(package_paths) | config_paths))
         config = {'bundleKey': bundle_key, 'actorRows': actor_rows, 'routes': routes_by_table, 'inventorySha256': sha256_hex_digest(json_bytes(inventory)),
                   'coverage': coverage_rows, 'converterReasons': converter_reasons, 'builderSha256': self.combat_audio_builder_sha256}
         fingerprint = self.bundle_ledger.unit_fingerprint([record['sha256'] for record in inputs], config)
@@ -354,6 +366,9 @@ class ActorSoundConversionRun:
         recipe_inputs = {'corpus': {'root': self.repository_relative(self.lane_folder),
                                     **{name.removesuffix('.json'): self.input_pin(step_directory / name) for name in documents}},
                          'tables': {table: self.table_pins(table) for table in routes_by_table}}
+        config_settings = bound_route_config_settings(routes_by_table)
+        if config_settings:
+            recipe_inputs['config'] = self.config_pin(config_settings)
         recipe = build_actor_sound_recipe(bundle_key, actor_rows, [self.actor_table_row(actor_row) for actor_row in actor_rows], routes_by_table,
                                           recipe_inputs)
         outputs = [file_output_record(self.lane_folder, step_directory / name) for name in documents]

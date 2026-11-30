@@ -16,7 +16,10 @@
     "meshTypeMethod": "Byte replay of the mesh type claims on the lock-equal Engine.dll and DAT rows: 127 of 127 instructions and 46 of 46 data rows, decision row P1153.",
     "meshTypeWorkflow": "wf_1821e7d7-8fe",
     "skillSoundRowWalkMethod": "REA answer pc2-q4-sound-row-order (rea-in/20261130-skill-cast-pc2/q4.json, sha256 6867af8eaafbe30030d743aa28cbbc388bfe955989ed96eb162672e7816caedb) rechecked on the lock-equal Engine.dll bytes: the loader 0x104734bb inserts rows in file order, the insert 0x1045a530 and rehash 0x1045a450 prepend to the skill id bucket, MultiFind 0x10458ba0 appends matches in chain order and GetSkillSoundData 0x104782e0 returns the first exact level, else the last level 1 row walked (tests/pipeline/test_skill_sound_row_selection.py).",
-    "stageMemberNumericMethod": "Byte replay on the lock-equal Engine.dll of FL2SkillSoundData::Serialize 0x1044ec30, the SkillSoundgrp.txt loader 0x10473370 and the APawn::PlaySkillSound 0x104ee5a0 stage switch: each stage plays its three members with the volume divided by 255.0 and the radius of the same member (tests/pipeline/test_skill_sound_row_join.py)."
+    "stageMemberNumericMethod": "Byte replay on the lock-equal Engine.dll of FL2SkillSoundData::Serialize 0x1044ec30, the SkillSoundgrp.txt loader 0x10473370 and the APawn::PlaySkillSound 0x104ee5a0 stage switch: each stage plays its three members with the volume divided by 255.0 and the radius of the same member (tests/pipeline/test_skill_sound_row_join.py).",
+    "combatAudioCa1Facts": "rea-in/20261130-combat-audio-ca1-verify/verified-ca1.md",
+    "combatAudioCa1FactsSha256": "aca5d6bc5677aaba3ad5d6a280b92c9adb13333732658e4afd5dfdaf8c340637",
+    "combatAudioCa1Method": "REA CA-1 combat audio answers, confirmed by a native lens and a data lens on the lock-equal Engine.dll, l2.bin, ALAudio.int, weapongrp.dat and Engine.u and rechecked in the consolidate folder of the verify note: the chargrp damage gate, the shield getter with its [ItemSound] settings, the [EtcSound] critical route, the hit sound order and the eight attack voice groups. Only its confirmed and corrected facts are carried; its refuted, unverifiable and capture-only facts are not."
   },
   "ordinalNotation": "Zero-based logical DAT field ordinals: a length-prefixed string is one field, a count is one field, and a counted list expands by its count. ordinalConstant is the ordinal with every count term at zero, and ordinalCountTerms is the number of counted lists the ordinal sums.",
   "routes": [
@@ -193,7 +196,7 @@
         "Action_Attack 0x10626bb0"
       ],
       "selector": "APawn::GetDefenseItemSound 0x1061f0a0 reads pawn+0x6a4 and the item with item+4 == 1 and picks appRand() % count; the chargrp list is its fallback.",
-      "trigger": "The eight-argument Action_Attack overload 0x10626bb0, defense branch through target vtable +0x200 (one of three branches: +0x204 or an ini default on the others), from the AttackShot notify.",
+      "trigger": "The eight-argument Action_Attack overload 0x10626bb0 plays the defense sound through target vtable +0x200 only in the last branch of the verified hit sound order: shield through +0x204, then critical ([EtcSound] CriticalSound), then soulshot or the attacker cursed weapon flag ([EtcSound] SoulShotSound), else +0x200 (CA-1 verified facts); from the AttackShot notify.",
       "members": [
         {
           "member": 0,
@@ -209,11 +212,11 @@
       "role": "damage",
       "anchors": [
         "FL2CharData::Serialize 0x1044c2c0",
-        "damage sound 0x1061f9a0",
+        "APawn::GetDamageSound 0x1061f9a0",
         "Action_Attack 0x10626bb0"
       ],
-      "selector": "0x1061f9a0 picks the damage sound after the first impact sound, gated by the CharSound Random ini threshold.",
-      "trigger": "Action_Attack through target vtable +0x208.",
+      "selector": "APawn::GetDamageSound 0x1061f9a0 (APawn vtable 0x10866bec +0x208) returns null when GIsEditor is set and takes the player branch when byte pawn+0x694 & 0x04 is clear: it rolls the configSettings gate, then indexes the chargrp list of the pawn+0x698 row, filled by the Chargrp.dat loader, by appRand() % count. With the bit set it reads the Npcgrp.dat row instead.",
+      "trigger": "Action_Attack 0x10626bb0 calls target vtable +0x208 after the hit sound and plays the result at 0x10626f53 through USound::Audio vt+0x80.",
       "members": [
         {
           "member": 0,
@@ -221,6 +224,35 @@
           "datFieldOrdinal": "18 + S + A + D + j",
           "ordinalConstant": 18,
           "ordinalCountTerms": 6
+        }
+      ],
+      "configSettings": {
+        "file": "system/ALAudio.int",
+        "sha256": "25f4e583409d798cd10cdca79eb8620395ca383a50cdecedd2ab3d501eba803c",
+        "section": "CharSound",
+        "values": {
+          "Random": 50,
+          "Vol": 250.0,
+          "Radius": 30.0
+        },
+        "nativeDefaults": {
+          "Random": 100,
+          "Vol": 255.0,
+          "Radius": 50.0
+        },
+        "anchors": [
+          "APawn::GetDamageSound 0x1061f9a0",
+          "jg 0x1061fad9",
+          "l2.bin FConfigCacheIni vtable 0x1095bb64",
+          "Action_Attack PlaySound 0x10626f53"
+        ],
+        "selector": "GConfig GetInt (vtable +4, appAtoi) reads [CharSound] Random from ALAudio.int and keeps the default 100 when it returns 0; r = appRand() % 100 and jg 0x1061fad9 rejects r > Random, so the sound plays when r <= Random, 51 of 100 at Random 50. GetFloat (vtable +8, appAtof) reads Vol, default 255.0 at 0x108a0114, and Radius, default 50.0 at 0x1088a4a0; each default applies on its own.",
+        "trigger": "Action_Attack plays the sound at 0x10626f53 through USound::Audio [0x10c41cf0] vt+0x80 with (target, 0, sound, target+0x1bc, float32(Vol / 255.0), Radius, 1.0, 0, 0.0, 0.0): gain 0.9803921580314636 and radius 30.0 at the pinned values."
+      },
+      "openGaps": [
+        {
+          "name": "radius-attenuation",
+          "detail": "How USound::Audio vt+0x80 turns a radius into distance attenuation is not covered by the verified facts; every carried radius stays a native number without an output curve."
         }
       ]
     },
@@ -234,7 +266,7 @@
       ],
       "selector": "APawn::GetAttackVoiceSound 0x10615810 rolls appRand() % 100 against the threshold inside the getter.",
       "trigger": "UAnimNotify_AttackVoice::Notify 0x106bd860 through vtable +0x20c, with notify member +0x40 as the threshold; it skips pawns with pawn+0x694 bit 0x04.",
-      "memberCountDerivation": "The eight groups are derived from the member offsets, not a verified fact: the group counts at +0x188 + 4g end where the attackItem list member +0x1a8 begins. The client-gated re-derivation test checks the eight groups against the real rows.",
+      "memberCountDerivation": "The eight groups are verified: the group index g is Pawn.CurWeaponType, byte pawn+0x71d (Engine.u 34), written from User::GetAnimType 0x10485c10 at 0x104878a0, and Engine.u enum 4082 names eight values, 0 WT_HAND, 1 WT_1HS, 2 WT_2HS, 3 WT_DUAL, 4 WT_POLE, 5 WT_BOW, 6 WT_THROW, 7 WT_DUALFIST (CA-1 verified facts). The group counts at +0x188 + 4g end where the attackItem list member +0x1a8 begins, and the client-gated re-derivation test checks the eight groups against the real rows.",
       "members": [
         {
           "member": 0,
@@ -291,6 +323,12 @@
           "datFieldOrdinal": "19 + S + A + D + H + sum(k<g, 1+V[k]) + j with g = 7",
           "ordinalConstant": 26,
           "ordinalCountTerms": 14
+        }
+      ],
+      "openGaps": [
+        {
+          "name": "riding-weapon-type",
+          "detail": "When RidePawn pawn+0x718 is set, pawn+0x71d is written 0 at 0x1048738f and g is read from RidePawn+0x71d; no riding state is carried, so the group of a riding pawn is not resolved."
         }
       ]
     },
@@ -365,7 +403,69 @@
         "Action_Attack 0x10626210"
       ],
       "selector": "The section, key and file name are literal pushed arguments of the GConfig GetString and GetFloat calls; the native default volume is 255.0.",
-      "trigger": "Both Action_Attack overloads read the sound, 0x10626bb0 (eight arguments) and 0x10626210 (one argument); the branch tests pawn+0x1820 mask 0x04 at all three sites, and the AttackShot notify unpacks pawn+0x634 bits 0, 2, 1 and 3 into arguments 3 to 6."
+      "trigger": "Both Action_Attack overloads read the sound, 0x10626bb0 (eight arguments) and 0x10626210 (one argument); the branch tests pawn+0x1820 mask 0x04 at all three sites, and the AttackShot notify unpacks pawn+0x634 bits 0, 2, 1 and 3 into arguments 3 to 6.",
+      "openGaps": [
+        {
+          "name": "cursed-weapon-level-source",
+          "detail": "The attacker bIsCursedWeapon, pawn+0x1820 mask 0x04 (Engine.u 4464, CursedWeaponLevel at +0x1824, exactly 7 mask writers), also selects SoulShotSound. UserInfo (op 4, 0x104342f0) and CharInfo (op 3, 0x104366f0), dispatched at 0x10421d12, set it when 1 <= the cursed level <= 19 (signed); the adapter supplies no cursed weapon level, so this branch is not reachable."
+        },
+        {
+          "name": "soulshot-wire-argument-hop",
+          "detail": "The wire hit byte carries 0x10 as the soulshot bool (0x10424ee6, 0x1042516d), but inside Action_Attack the soulshot is pawn+0x634 bit 8 or the int argument [ebp+0x1c]; the hop from wire 0x10 to that argument (vt+0x68c chain) and ExAutoSoulShot vt+0x714 are not traced."
+        }
+      ]
+    },
+    {
+      "table": "alaudio",
+      "role": "critical",
+      "file": "system/ALAudio.int",
+      "sha256": "25f4e583409d798cd10cdca79eb8620395ca383a50cdecedd2ab3d501eba803c",
+      "section": "EtcSound",
+      "key": "CriticalSound",
+      "values": {
+        "CriticalSound": "SkillSound.Critical_Hit_02",
+        "CriticalSound_Vol": 250.0,
+        "CriticalSound_Radius": 50.0
+      },
+      "anchors": [
+        "Action_Attack 0x10626bb0",
+        "AttackShot.Notify 0x106bd0c0",
+        "parser 0x10424e80"
+      ],
+      "selector": "The critical branch at 0x10626cd8 reads [EtcSound] CriticalSound with CriticalSound_Vol and CriticalSound_Radius from ALAudio.int; the section, keys and file name are literal pushed arguments of its GConfig calls.",
+      "trigger": "The wire hit byte flag 0x20 marks a critical (parser 0x10424e80, rechecked at 0x10424ee6 and 0x1042516d); OnAttack keeps it as pawn+0x634 bit 1 and the AttackShot notify passes (pawn+0x634 >> 1) & 1 as Action_Attack argument 5. The branch is second in the hit sound order: shield through target vtable +0x204, then critical, then soulshot or the attacker cursed weapon flag, else +0x200 (CA-1 verified facts)."
+    }
+  ],
+  "sharedFieldRoutes": [
+    {
+      "table": "weapongrp",
+      "role": "shield",
+      "sharesRole": "attackItem",
+      "anchors": [
+        "APawn::GetShieldItemSound 0x1061f520",
+        "User::GetItemClassID",
+        "Action_Attack 0x10626bb0"
+      ],
+      "selector": "APawn::GetShieldItemSound 0x1061f520 (APawn vtable +0x204) reads the shield item id at pawn+0x6a8 = User::GetItemClassID(13), finds its row in the item map [0x10b3e0a4], requires row+4 == 0 and count row+0x104 > 0, and picks the name at row+0x108 + 4 * (appRand() % count). That is the list +0x108 and count +0x104 of the weapongrp attackItem route, so the shield reuses its field; the getter never reads Random. weapongrp id 18 (row 16) holds four shield sounds.",
+      "trigger": "Action_Attack 0x10626bb0 takes the shield branch through target vtable +0x204 first in the hit sound order: shield, then critical, then soulshot or the attacker cursed weapon flag, else +0x200 (CA-1 verified facts).",
+      "configSettings": {
+        "file": "system/ALAudio.int",
+        "sha256": "25f4e583409d798cd10cdca79eb8620395ca383a50cdecedd2ab3d501eba803c",
+        "section": "ItemSound",
+        "values": {
+          "Vol": 250.0,
+          "Radius": 40.0
+        },
+        "nativeDefaults": {
+          "Vol": 255.0,
+          "Radius": 50.0
+        },
+        "anchors": [
+          "APawn::GetShieldItemSound 0x1061f520"
+        ],
+        "selector": "For a non-None name the getter writes GetFloat(ItemSound, Vol), default 255.0, and GetFloat(ItemSound, Radius), default 50.0, before StaticFindObject or StaticLoadObject, so a failed load returns null with both outputs already set.",
+        "trigger": "The caller plays the returned sound with these outputs; the division of the volume by 255.0 belongs to Action_Attack, not to the getter."
+      }
     }
   ],
   "confirmedUnresolved": [

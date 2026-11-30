@@ -2,11 +2,11 @@ import copy
 import re
 
 from actors.actor_unit_inventory import decoded_string_values
-from actors.combat_role_routes import bound_route_records
+from actors.combat_role_routes import CONFIG_SETTINGS_FIELD, bound_route_records
 from actors.npc_requests import GAP_STATUS, SOUND_IDENTITY_UNRESOLVED_REASON
 from actors.skill_sound_row_join import ROW_ORDINAL_FIELD, SKILL_SOUND_SELECTION_KIND, skill_sound_member_native_numeric_fields, skill_sound_row_match
 from actors.skill_unit_inventory import SKILL_SOUND_ROW_UNIT_KIND
-from native_assets_lib.combat_audio_bundle import ADMITTED, POLICY, RECIPE_KIND
+from native_assets_lib.combat_audio_bundle import ADMITTED, CONFIG_TABLE, POLICY, RECIPE_KIND
 from native_assets_lib.skill_audio_bundle import NUMERIC_FIELDS as SKILL_SOUND_NUMERIC_FIELDS
 from native_store.gap_rows import QUALIFIED_OBJECT_NAME_PATTERN
 
@@ -133,16 +133,41 @@ def skill_sound_row_actor_row(row_ordinal, sound_row, same_identity_rows):
             'skillId': skill_id, 'level': level, ROW_ORDINAL_FIELD: row_ordinal, 'match': skill_sound_row_match(sound_row, same_identity_rows)}
 
 
+def route_records_of_role(route):
+    return route if isinstance(route, list) else [route]
+
+
+def bound_route_config_settings(routes_by_table):
+    return [record[CONFIG_SETTINGS_FIELD] for binding in routes_by_table.values() for route in binding['routes'].values()
+            for record in route_records_of_role(route) if CONFIG_SETTINGS_FIELD in record]
+
+
+def selected_config_sections(selections, routes_by_table):
+    sections = {}
+    for selection in selections:
+        routes = routes_by_table[selection['table']]['routes']
+        for role, field_name in selection['roles'].items():
+            for record in route_records_of_role(routes[role]):
+                if record['fieldName'] == field_name and CONFIG_SETTINGS_FIELD in record:
+                    keys = sections.setdefault(record[CONFIG_SETTINGS_FIELD]['section'], [])
+                    keys += [key for key in record[CONFIG_SETTINGS_FIELD]['values'] if key not in keys]
+    return sections
+
+
 def build_actor_sound_recipe(bundle_key, actor_rows, decoded_rows, routes_by_table, recipe_inputs):
     selections = [selection for actor_row, decoded_row in zip(actor_rows, decoded_rows, strict=True)
                   for selection in actor_sound_selections(bundle_key, actor_row, routes_by_table[actor_row['table']], decoded_row)]
     if not selections:
         return None
     tables = sorted({selection['table'] for selection in selections})
-    return {'schemaVersion': 1, 'kind': RECIPE_KIND, 'description': ACTOR_SOUND_RECIPE_DESCRIPTION, 'bundleKey': bundle_key,
-            'referencePolicy': copy.deepcopy(POLICY), 'corpus': copy.deepcopy(recipe_inputs['corpus']),
-            'tables': {table: copy.deepcopy(recipe_inputs['tables'][table]) for table in tables}, 'selections': selections,
-            'routes': {table: copy.deepcopy(routes_by_table[table]['routes']) for table in tables}}
+    recipe = {'schemaVersion': 1, 'kind': RECIPE_KIND, 'description': ACTOR_SOUND_RECIPE_DESCRIPTION, 'bundleKey': bundle_key,
+              'referencePolicy': copy.deepcopy(POLICY), 'corpus': copy.deepcopy(recipe_inputs['corpus']),
+              'tables': {table: copy.deepcopy(recipe_inputs['tables'][table]) for table in tables}, 'selections': selections,
+              'routes': {table: copy.deepcopy(routes_by_table[table]['routes']) for table in tables}}
+    config_sections = selected_config_sections(selections, routes_by_table)
+    if config_sections:
+        recipe['config'] = {CONFIG_TABLE: {'original': copy.deepcopy(recipe_inputs['config']), 'sections': config_sections}}
+    return recipe
 
 
 def actor_sound_gap_row(bundle_key, reason, source_identity, evidence):
