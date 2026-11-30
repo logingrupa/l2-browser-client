@@ -1,10 +1,11 @@
 import { parseActorClipEvents } from "../../../src/assets/native/actorClipEvents";
 import type { ActorClip } from "../../../src/animation/actorClipPlayback";
 import type { SkillCastSlicesInput } from "../../../src/animation/skillCastSchedule";
+import { servedIceBoltRow } from "./servedSkillgrpFixture";
 
 export const servedIceBoltHitTimeMilliseconds = 3100;
-export const servedIceBoltMagicType = 1;
-export const servedIceBoltToken = "f";
+export const servedIceBoltMagicType = servedIceBoltRow.cast_style;
+export const servedIceBoltToken = servedIceBoltRow.animation;
 export const servedMMagicWeaponTypes = { WT_HAND: 0, WT_1HS: 1, WT_2HS: 2, WT_DUAL: 3, WT_POLE: 4, WT_BOW: 5, WT_THROW: 6, WT_DUALFIST: 7 };
 
 const servedAttackShot96Record = { animationSet: "Magic.MMagic_anim", clip: "MagicThrow_MMagic", function: "None",
