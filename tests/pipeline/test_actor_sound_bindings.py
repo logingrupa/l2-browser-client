@@ -262,11 +262,12 @@ class ActorSoundSkillAndCharacterTests(ActorSoundCorpusFixture):
              'skillsoundgrp row 3 (skill 4 level 1) cast caster mesh type 0 (LineageWarrior.MFighter)')])
 
     def test_a_caster_indexed_selection_reads_the_row_voice_bank_sound_volume_and_radius_as_its_native_numeric(self):
-        actor_row = skill_sound_row_actor_row(3, SKILL_SOUND_ROW)
+        actor_row = skill_sound_row_actor_row(3, SKILL_SOUND_ROW, [])
         selections = actor_sound_selections('skill-sound-row:3', actor_row, CASTER_SKILL_ROUTES['skillsoundgrp'], SKILL_SOUND_ROW)
         caster = [selection for selection in selections if 'caster' in selection['id']]
         self.assertEqual([selection['nativeNumeric'] for selection in caster], [{'soundVolume': 'cast_volume', 'soundRadius': 'cast_rad'}])
-        self.assertNotIn('nativeNumeric', next(selection for selection in selections if 'caster' not in selection['id']))
+        self.assertEqual(next(selection for selection in selections if 'caster' not in selection['id'])['nativeNumeric'],
+                         {'soundVolume': 'cast_first_volume', 'soundRadius': 'cast_first_radius'})
 
     def test_unrouted_fields_become_gap_rows_only_when_the_row_names_a_sound_there(self):
         actor_row = skill_sound_row_actor_row(3, SKILL_SOUND_ROW, [])
