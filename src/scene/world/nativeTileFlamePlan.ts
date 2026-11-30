@@ -1,3 +1,4 @@
+import { decodeUtf8Json } from "../../assets/native/decodeUtf8Json";
 import { fetchVerifiedNativeResource } from "../../assets/native/fetchVerifiedNativeResource";
 import { readAssetPackage, type AssetPackage, type AssetPackageFile } from "../../assets/package/readAssetPackage";
 import { fetchNativeMaterialProgram } from "../../materials/ue2/babylon/loadNativeMaterial";
@@ -18,7 +19,6 @@ import { prepareNativeFlameGraph } from "./nativeMaterialGraph";
 import type { NativeModelInstance, NativeModelPlacement } from "./nativeModelPlacements";
 import type { NativeTileChunkManifest, NativeTileChunkPlacement } from "./nativeTileChunkManifest";
 import type { NativeTileManifest } from "./nativeTileManifest";
-import { decodeNativeJsonResource } from "./nativeWorldGeometry";
 import { fetchStaticMeshMaterialsListing, joinStaticMeshSlot } from "./staticMeshLibraryMaterials";
 
 export const nativeFlameBillboardTagMissingReason = "native-flame-billboard-tag-missing";
@@ -92,15 +92,14 @@ export function tileFlameDeclarations(chunks: readonly Partial<Pick<NativeTileCh
   return { kind: "ok", flameModelArchive, declaredPlacementIds };
 }
 
+function isFlameContractGapError(error: unknown): error is NativeFlameContractError | MaterialProgramError {
+  return error instanceof NativeFlameContractError || error instanceof MaterialProgramError;
+}
+
 function readArchiveBillboardFlag(asset: AssetPackage): true {
   const provenanceBytes = asset.files.get("provenance.json");
   requireTileFlameGap(provenanceBytes !== undefined, `${nativeFlameBillboardTagMissingReason}: provenance.json is absent from ${asset.manifest.id}.`);
-  let provenance: unknown;
-  try {
-    provenance = decodeNativeJsonResource(provenanceBytes, "Native flame provenance");
-  } catch (error) {
-    failTileFlameGap(`${nativeFlameBillboardTagMissingReason}: ${error instanceof Error ? error.message : String(error)}`);
-  }
+  const provenance = decodeUtf8Json(provenanceBytes, () => new NativeFlameContractError(`${nativeFlameBillboardTagMissingReason}: Native flame provenance is not UTF-8 JSON.`));
   const metadata = isPlainRecord(provenance) && isPlainRecord(provenance.metadata) ? provenance.metadata : null;
   const staticMaterials = metadata !== null && isPlainRecord(metadata.nativeStaticMaterials) ? metadata.nativeStaticMaterials : null;
   const propertyTags = staticMaterials !== null && Array.isArray(staticMaterials.meshPropertyTags) ? staticMaterials.meshPropertyTags : null;
@@ -168,10 +167,16 @@ export async function prepareNativeTileFlamePlan(
     const slotPrograms = await resolveTileFlameSlotProgramIds(tileManifest, signal);
     if (slotPrograms.kind === "gap") return slotPrograms;
     const [slotZeroProgramId, slotOneProgramId] = slotPrograms.slotProgramIds;
-    const [slotZeroProgram, slotOneProgram] = await Promise.all([
+    const [settledSlotZero, settledSlotOne] = await Promise.allSettled([
       fetchNativeMaterialProgram(slotZeroProgramId, signal),
       fetchNativeMaterialProgram(slotOneProgramId, signal),
     ]);
+    if (settledSlotZero.status === "rejected" && !isFlameContractGapError(settledSlotZero.reason)) throw settledSlotZero.reason;
+    if (settledSlotOne.status === "rejected" && !isFlameContractGapError(settledSlotOne.reason)) throw settledSlotOne.reason;
+    if (settledSlotZero.status === "rejected") throw settledSlotZero.reason;
+    if (settledSlotOne.status === "rejected") throw settledSlotOne.reason;
+    const slotZeroProgram = settledSlotZero.value;
+    const slotOneProgram = settledSlotOne.value;
     for (const [slot, program] of [[0, slotZeroProgram], [1, slotOneProgram]] as const) {
       const rootName = nativeFlameSlotRoots[slot];
       requireTileFlameGap(program.root === rootName, `program root ${program.root} does not match ${rootName}.`);
@@ -275,7 +280,7 @@ export async function prepareNativeTileFlamePlan(
     });
     return { kind: "plan", plan, slotProgramIds: [slotZeroProgramId, slotOneProgramId] };
   } catch (error) {
-    if (error instanceof NativeFlameContractError || error instanceof MaterialProgramError) {
+    if (isFlameContractGapError(error)) {
       return { kind: "gap", reason: error.message };
     }
     throw error;

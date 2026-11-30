@@ -12,8 +12,10 @@ import { createNativeSkyPresentation } from "../../src/scene/world/nativeSkyPres
 import type { NativeSection } from "../../src/scene/world/nativeWorldGeometry";
 import { loadNativeTileChunks, type NativeTileSectionView } from "../../src/scene/world/loadNativeTileChunks";
 import {
-  decodeJsonDocument, fixtureAnchorX, fixtureAnchorY, fixtureTileId, flatCollisionTerrainArrays, jsonBytes,
-  readFixtureTileFiles, sha256Hex, storedCollisionResource,
+  fixtureAnchorX, fixtureAnchorY, flatCollisionTerrainArrays, storedCollisionResource,
+} from "../support/nativeTileCollisionFixture";
+import {
+  decodeJsonDocument, fixtureTileId, jsonBytes, readFixtureTileFiles, sha256Hex,
 } from "../support/nativeTileFixtureStore";
 import { assetFixture } from "../fixtures/assetPackageFixture";
 import { collisionTileArrays, wallTreeArrays } from "../fixtures/movement/movementCollisionFixtures";

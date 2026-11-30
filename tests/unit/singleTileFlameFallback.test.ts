@@ -9,8 +9,10 @@ import { nativeFlameModelId, nativeFlameSourceMesh } from "../../src/scene/world
 import { loadNativeTileChunks } from "../../src/scene/world/loadNativeTileChunks";
 import type { NativeSection } from "../../src/scene/world/nativeWorldGeometry";
 import {
-  decodeJsonDocument, fixtureAnchorX, fixtureAnchorY, fixtureTileId, flatCollisionTerrainArrays, jsonBytes,
-  readFixtureTileFiles, sha256Hex, storedCollisionResource,
+  fixtureAnchorX, fixtureAnchorY, flatCollisionTerrainArrays, storedCollisionResource,
+} from "../support/nativeTileCollisionFixture";
+import {
+  decodeJsonDocument, fixtureTileId, jsonBytes, readFixtureTileFiles, sha256Hex,
 } from "../support/nativeTileFixtureStore";
 import { collisionTileArrays, wallTreeArrays } from "../fixtures/movement/movementCollisionFixtures";
 import { createTileFlameMaterialsPair, servedFlameTileStore, yawPlacementMatrix } from "../support/nativeTileFlameFixture";

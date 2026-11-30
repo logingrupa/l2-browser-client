@@ -1,3 +1,4 @@
+import { decodeUtf8Json } from "../../../assets/native/decodeUtf8Json";
 import { nativeResourceUrl } from "../../../assets/native/nativeResourceUrl";
 import { sha256 } from "../../../assets/package/readAssetPackage";
 import { decodeNativeStorePng, type NativeStorePngPixels } from "../../../assets/native/decodeNativeStorePng";
@@ -68,12 +69,7 @@ async function loadTextureMipChain(chain: TextureMipChainPin, frameNode: string,
 
 export async function fetchNativeMaterialProgram(materialId: string, signal: AbortSignal): Promise<MaterialProgram> {
   const programBytes = await fetchPinnedBytes(nativeMaterialProgramPath(materialId), materialId, maximumProgramBytes, signal);
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(programBytes));
-  } catch (error) {
-    throw new MaterialProgramError(`Material program ${materialId} is not UTF-8 JSON: ${error instanceof Error ? error.message : String(error)}`);
-  }
+  const parsed = decodeUtf8Json(programBytes, () => new MaterialProgramError(`Material program ${materialId} is not UTF-8 JSON.`));
   return parseMaterialProgram(parsed);
 }
 

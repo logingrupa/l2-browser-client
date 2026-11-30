@@ -156,9 +156,9 @@ export function isNativeFlameIdentity(id: string, sourceObject: string): boolean
   return id === nativeFlameModelId || sourceObject === nativeFlameSourceMesh;
 }
 export function assertNativeFlameModelArchiveIdentity(asset: AssetPackage, label: string): void {
-  if (asset.manifest.id !== nativeFlameModelId || asset.manifest.kind !== "model" || asset.manifest.source.object !== nativeFlameSourceMesh) {
-    throw new Error(`${label}: model source identity differs (${asset.manifest.id} is not ${nativeFlameModelId}).`);
-  }
+  if (asset.manifest.id !== nativeFlameModelId) throw new Error(`${label}: model source identity differs (id ${asset.manifest.id} is not ${nativeFlameModelId}).`);
+  if (asset.manifest.kind !== "model") throw new Error(`${label}: model source identity differs (kind ${asset.manifest.kind} is not model).`);
+  if (asset.manifest.source.object !== nativeFlameSourceMesh) throw new Error(`${label}: model source identity differs (source.object ${asset.manifest.source.object} is not ${nativeFlameSourceMesh}).`);
 }
 export function bytesToHex(bytes: Uint8Array): string {
   return Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");

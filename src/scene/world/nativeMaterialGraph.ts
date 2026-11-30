@@ -1,3 +1,4 @@
+import { decodeUtf8Json } from "../../assets/native/decodeUtf8Json";
 import { sha256, type AssetPackage, type AssetPackageFile } from "../../assets/package/readAssetPackage";
 import { isPlainRecord } from "./nativeManifestRecordGuards";
 import {
@@ -85,9 +86,7 @@ export async function prepareNativeFlameGraph(asset: AssetPackage): Promise<Pres
   function descriptor(value: unknown): AssetPackageFile { const data = requireRecord(value, "resource descriptor"); return resource(data.file, data); }
   function json(path: string): RecordValue {
     const file = resource(path); if (file.bytes > 1024 * 1024) failFlameGraphIntegrity(`JSON is oversized: ${path}.`);
-    let parsed: unknown;
-    try { parsed = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(resources.get(path)!)); }
-    catch (error) { return failFlameGraph(`invalid JSON ${path}: ${error instanceof Error ? error.message : String(error)}`); }
+    const parsed = decodeUtf8Json(resources.get(path)!, () => new NativeFlameContractError(`Native flame graph: invalid JSON ${path}.`));
     return requireRecord(parsed, path);
   }
   const graphFile = resource("native-materials/graph.json"), graph = json(graphFile.path);
@@ -100,13 +99,11 @@ export async function prepareNativeFlameGraph(asset: AssetPackage): Promise<Pres
   for (const name of classNames as string[]) {
     const declaration = json(`native-materials/source/classes/${name}.json`), evidence = reviewedClassDeclarations[name]!;
     const source = requireRecord(declaration.source, `${name} source`);
-    if (source.packageSha256 !== (name === "Core.Object" ? pinnedCorePackageSha256 : pinnedEnginePackageSha256)
+    if (declaration.schemaVersion !== 1 || declaration.object !== name || declaration.nativeSuperClass !== evidence[0]
+      || source.object !== name || source.class !== "Class" || source.classObject !== "Core.Class"
+      || source.packageSha256 !== (name === "Core.Object" ? pinnedCorePackageSha256 : pinnedEnginePackageSha256)
       || declaration.sourceScript !== `native-materials/source/classes/${name}.uc` || declaration.sourceScriptSha256 !== evidence[1]) {
       failFlameGraphIntegrity(`class source differs: ${name}.`);
-    }
-    if (declaration.schemaVersion !== 1 || declaration.object !== name || declaration.nativeSuperClass !== evidence[0]
-      || source.object !== name || source.class !== "Class" || source.classObject !== "Core.Class") {
-      failFlameGraph(`class source differs: ${name}.`);
     }
     resource(declaration.sourceScript, { sha256: evidence[1] });
     const raw = resource(declaration.rawExport);
@@ -236,8 +233,10 @@ export async function prepareNativeFlameGraph(asset: AssetPackage): Promise<Pres
       const mips: (AssetPackageFile & { level: number; width: number; height: number })[] = [];
       if (native.status === "preserved") {
         const nativePath = requireNonEmptyString(native.manifest, "native texture manifest"), metadata = json(nativePath), source = requireRecord(metadata.source, "native texture source identity");
-        if (source.packageSha256 !== pinnedTexturesPackageSha256 || source.sourceExportSha256 !== rawExport.sha256) failFlameGraphIntegrity("native texture source differs.");
-        if (metadata.kind !== "native-texture-source" || metadata.schemaVersion !== 1 || source.object !== objectName || requireRecord(metadata.format, "native format").id !== format) failFlameGraph("native texture source differs.");
+        if (metadata.kind !== "native-texture-source" || metadata.schemaVersion !== 1 || source.object !== objectName || source.packageSha256 !== pinnedTexturesPackageSha256
+          || source.sourceExportSha256 !== rawExport.sha256 || requireRecord(metadata.format, "native format").id !== format) {
+          failFlameGraphIntegrity("native texture source differs.");
+        }
         const directory = nativePath.slice(0, nativePath.lastIndexOf("/") + 1);
         for (const value of requireList(metadata.mips, 16, "native mips")) {
           const mip = requireRecord(value, "native mip"), level = mips.length, file = resource(`${directory}${requireNonEmptyString(mip.file, "mip file")}`, { sha256: mip.sha256, bytes: mip.sourceBytes });

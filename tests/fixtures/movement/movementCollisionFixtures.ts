@@ -6,8 +6,9 @@ import { decodeNativeTileCollision, decodeNativeTileCollisionCell } from "../../
 import { parseMovementNativeRules, type MovementNativeRules } from "../../../src/scene/world/movement/core/movementRules";
 import { compareFloat32ByUlp, readGoldenTrace, writeGoldenTrace, type GoldenTrace } from "../../support/goldenTrace";
 import {
-  boxFacePolygon, boxHalfExtent, boxPlanes, collisionBspTreeFixtureArrays, collisionChunkFixtureArrays, emptyCrossTileStaticArrays, float32Words, readCollisionFixturePayload,
+  boxFacePolygon, boxHalfExtent, boxPlanes, collisionBspTreeFixtureArrays, emptyChunkArrays, emptyCrossTileStaticArrays, float32Words, readCollisionFixturePayload, terrainHeightOrigin,
 } from "../../support/nativeTileCollisionFixture";
+export { emptyChunkArrays } from "../../support/nativeTileCollisionFixture";
 import type { TypedPayloadFixtureArray } from "../../support/typedPayloadFixture";
 
 export const fixtureTileId = "90_90";
@@ -72,10 +73,6 @@ export function floorTreeArrays(topZ: number): TypedPayloadFixtureArray[] {
   ];
 }
 
-export function emptyChunkArrays(): TypedPayloadFixtureArray[] {
-  return collisionChunkFixtureArrays().map(array => ({ ...array, values: [] }));
-}
-
 function emptyTreeArrays(): TypedPayloadFixtureArray[] {
   return collisionBspTreeFixtureArrays().map(array => ({ ...array, values: array.name === "BSPT.rootOutside" ? [1] : [] }));
 }
@@ -120,7 +117,6 @@ export const flatTerrainZ = -100;
 export const raisedTerrainZ = 412;
 export const hiddenQuadIndex = 3;
 export const turnedQuadIndex = 5;
-const terrainHeightOrigin = 32767;
 const translatedRows = ([x, y, z]: readonly [number, number, number]) => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1];
 
 export function volumeArrays(volumes: readonly BoxVolumeDeclaration[]): TypedPayloadFixtureArray[] {
