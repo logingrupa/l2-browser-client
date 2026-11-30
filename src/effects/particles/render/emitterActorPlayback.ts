@@ -46,7 +46,7 @@ export interface EmitterActorPlayback {
   start(): void;
   stop(): void;
   advance(elapsedSeconds: number): void;
-  catchUp(elapsedSeconds: number): void;
+  compileMaterials(): Promise<void>;
   setPins(pins: EmitterActorPlaybackPins): void;
   applyNative(call: unknown): EmitterNativeOutcome;
   liveParticles(): number;
@@ -107,11 +107,6 @@ export async function loadEmitterActorPlayback(scene: Scene, bundle: EffectBundl
     if (effect) scheduler.removeEffect(effect);
     effect = null;
   };
-  const simulateFrame = (elapsedSeconds: number) => {
-    clock.advance(elapsedSeconds);
-    const steps = scheduler.advanceFrame();
-    simulationSteps += steps; simulatedSeconds += steps * scheduler.stepSeconds;
-  };
   const renderEffect = () => {
     const live = effect && !effect.actor.destroyed ? effect : null;
     components.forEach((component, index) => {
@@ -137,14 +132,14 @@ export async function loadEmitterActorPlayback(scene: Scene, bundle: EffectBundl
     stop() { releaseEffect(); renderEffect(); },
     advance(elapsedSeconds) {
       if (disposed || effect === null) return;
-      simulateFrame(elapsedSeconds);
+      clock.advance(elapsedSeconds);
+      const steps = scheduler.advanceFrame();
+      simulationSteps += steps; simulatedSeconds += steps * scheduler.stepSeconds;
       renderEffect();
     },
-    catchUp(elapsedSeconds) {
-      if (disposed || effect === null) return;
-      const catchUpFrames = Math.ceil(elapsedSeconds / scheduler.stepSeconds);
-      for (let frame = 0; frame < catchUpFrames; frame += 1) simulateFrame(elapsedSeconds / catchUpFrames);
-      renderEffect();
+    async compileMaterials() {
+      requirePlayback(!disposed, "the playback is disposed.");
+      for (const component of components) await component.compileMaterials();
     },
     setPins(next) { pins = next; if (effect) renderEffect(); },
     applyNative(call) {

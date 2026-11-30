@@ -7,6 +7,7 @@ import type { WorldEvent } from "../world/worldTypes";
 import { lookupCastSkill, type CastSkillIndex } from "./castSkillIndex";
 import { createEffectResourceCache, loadCastSkillEffectBundle, simulatedEffectEmitterClasses, type EffectBundle, type EffectComponent } from "./nativeEffectComponents";
 import { loadEmitterActorPlayback, type EmitterActorPlayback } from "./particles/render/emitterActorPlayback";
+import { createPreparedSkillEffectPlaybacks } from "./preparedSkillEffectPlaybacks";
 import { unspawnedSkillEffectActorLocation, type SkillDispatchEffectActor, type SkillEffectActorLocation } from "./skillDispatchEffectActor";
 import {
   startSkillDispatchEffectCast, type SkillDispatchEffectCast, type SkillDispatchEffectCastInspection, type SkillDispatchEffectCastRelease,
@@ -44,6 +45,7 @@ export interface SkillCastInspection {
 export interface SkillCastEffectsInspection {
   readonly casts: number;
   readonly liveActors: number;
+  readonly preparedActorPlaybacks: readonly string[];
   readonly lastCast: SkillDispatchEffectCastInspection | null;
 }
 
@@ -94,6 +96,9 @@ export function createSkillCastPresentation(context: SkillCastPresentationContex
   const liveActors = new Set<SkillDispatchEffectActor>();
   const dispatchSources: SkillDispatchEffectSources = { ...context.dispatch, adopt: actor => { if (actor.alive) liveActors.add(actor); } };
   const effectResources = createEffectResourceCache();
+  const preparedPlaybacks = createPreparedSkillEffectPlaybacks((bundle, actorObject, actorSignal) => loadEmitterActorPlayback(scene, bundle,
+    { actorObject, emitterObjects: simulatedComponentsOf(bundle, actorObject).map(component => component.object), sessionSeed: drawNativeSessionSeed() },
+    actorSignal));
   let disposed = false, dispatchCasts = 0, latestDispatch: SkillDispatchEffectCast | null = null;
 
   const releaseCaster = (casterId: string, release: SkillDispatchEffectCastRelease) => {
@@ -112,6 +117,7 @@ export function createSkillCastPresentation(context: SkillCastPresentationContex
     for (const casterId of [...presentationsByCaster.keys()]) releaseCaster(casterId, "released");
     for (const actor of [...liveActors].reverse()) actor.destroy("presentation-released");
     liveActors.clear();
+    preparedPlaybacks.dispose();
   };
   signal.addEventListener("abort", dispose, { once: true });
   if (signal.aborted) dispose();
@@ -154,9 +160,8 @@ export function createSkillCastPresentation(context: SkillCastPresentationContex
 
   const readyDispatch = (bundle: EffectBundle, presentation: CasterPresentation): readonly SkillDispatchActorPlacement[] => {
     const dispatchPlacements = drawableDispatchPlacements(bundle);
-    presentation.dispatch.placementsReady(dispatchPlacements, (actorObject, actorSignal) => loadEmitterActorPlayback(scene, bundle,
-      { actorObject, emitterObjects: simulatedComponentsOf(bundle, actorObject).map(component => component.object), sessionSeed: drawNativeSessionSeed() },
-      actorSignal));
+    preparedPlaybacks.prepare(bundle, dispatchPlacements.flatMap(placed => placed.status === "placed" ? [placed.actorObject] : []));
+    presentation.dispatch.placementsReady(dispatchPlacements, (actorObject, actorSignal) => preparedPlaybacks.take(bundle, actorObject, actorSignal));
     return dispatchPlacements;
   };
 
@@ -210,7 +215,7 @@ export function createSkillCastPresentation(context: SkillCastPresentationContex
       return () => dispatch.initEffectActorLocation();
     },
     effectsInspection: () => ({ casts: dispatchCasts, liveActors: [...liveActors].filter(actor => actor.alive).length,
-      lastCast: latestDispatch?.inspection() ?? null }),
+      preparedActorPlaybacks: preparedPlaybacks.preparedActorObjects(), lastCast: latestDispatch?.inspection() ?? null }),
     advance(elapsedSeconds) {
       if (disposed) return;
       for (const presentation of presentationsByCaster.values()) {

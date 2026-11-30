@@ -9,7 +9,7 @@ import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { Scene } from "@babylonjs/core/scene";
 import type { SkillCastScheduleInspection } from "../../src/animation/skillCastAnimationWiring";
 import type { SkillCastClockStop } from "../../src/animation/skillCastClockStop";
-import type { SkillDispatchEffectActorInspection } from "../../src/effects/skillDispatchEffectActor";
+import { skillEffectColdLoadLatencyGap, type SkillDispatchEffectActorInspection } from "../../src/effects/skillDispatchEffectActor";
 import type { SkillDispatchEffectCastInspection } from "../../src/effects/skillDispatchEffectCast";
 import { createCastClockHolds, type CastClockHoldSources } from "../../src/runtime/castClockHold";
 
@@ -18,8 +18,9 @@ const shotActorObject = "lineageeffect.p_u004_a";
 const halfSecondStop: SkillCastClockStop = { cast: 1, kind: "cast-seconds", castSeconds: .5 };
 const scheduledAtHalfSecond = { status: "scheduled", castSeconds: .5, transitions: [] } as unknown as SkillCastScheduleInspection;
 
-function initActor(status: SkillDispatchEffectActorInspection["status"], end: SkillDispatchEffectActorInspection["end"] = null): SkillDispatchEffectActorInspection {
-  return { actorObject: initActorObject, stage: "init", status, end, failure: null,
+function initActor(status: SkillDispatchEffectActorInspection["status"], end: SkillDispatchEffectActorInspection["end"] = null,
+  playbackLoad: SkillDispatchEffectActorInspection["playbackLoad"] = "prepared"): SkillDispatchEffectActorInspection {
+  return { actorObject: initActorObject, stage: "init", status, end, failure: null, playbackLoad, gaps: playbackLoad === "cold" ? [skillEffectColdLoadLatencyGap] : [],
     lifeSpan: { initialSeconds: 1.08, remainingSeconds: .58, destroyThresholdSeconds: 1e-4, ticks: 30 } } as unknown as SkillDispatchEffectActorInspection;
 }
 
@@ -40,7 +41,7 @@ describe("cast clock hold", () => {
     sources = {
       animation: { holdClock: vi.fn(), releaseClock: vi.fn(), clockStopReached: () => stopReached,
         inspection: () => ({ casts: 1, played: 1, skill: "3:1", token: "S", selection: null, schedule }) },
-      effects: () => ({ casts: 1, liveActors: actors.length,
+      effects: () => ({ casts: 1, liveActors: actors.length, preparedActorPlaybacks: [],
         lastCast: { cast: 1, skill: "3:1", status: dispatchStatus, actors, unplaced: [], effectActorReferences: [], gaps: dispatchGaps } }),
     };
   });
@@ -67,6 +68,27 @@ describe("cast clock hold", () => {
     const [extentX, extentY, extentZ] = frame.effectActors[0]!.particleMeshes[0]!.worldExtent;
     expect([extentX, extentY, extentZ].map(extent => Number(extent.toFixed(6)))).toEqual([3, 1, 0]);
     expect(sources.animation.releaseClock).not.toHaveBeenCalled();
+  });
+
+  it("records the cast seconds of each actor's first frame with all its visible particle meshes ready beside its stage and cold load gap", async () => {
+    let castSeconds = 0;
+    schedule = { status: "scheduled", get castSeconds() { return castSeconds; }, transitions: [{ kind: "init", atSeconds: 0, shotTimeSeconds: 1.08 }] } as unknown as SkillCastScheduleInspection;
+    const holds = createCastClockHolds(scene, sources, () => "frame copy");
+    const ready = vi.spyOn(particles, "isReady").mockReturnValue(false);
+    const held = holds.hold({ stop: halfSecondStop, drawnActorObject: initActorObject });
+    actors = [initActor("loading", null, "cold")];
+    castSeconds = .1; renderFrame();
+    actors = [initActor("playing", null, "cold")];
+    castSeconds = .2; renderFrame();
+    ready.mockReturnValue(true);
+    castSeconds = .25; renderFrame();
+    castSeconds = .5; stopReached = true; renderFrame();
+    await expect(held).resolves.toMatchObject({ castSeconds: .5, effectActors: [{ actorObject: initActorObject, stage: "init", stageCastSeconds: 0,
+      firstDrawnCastSeconds: .25, playbackLoad: "cold", playbackLoadGap: skillEffectColdLoadLatencyGap }] });
+    holds.release();
+    const afterRelease = holds.hold({ stop: halfSecondStop, drawnActorObject: null });
+    castSeconds = .5; stopReached = true; renderFrame();
+    await expect(afterRelease).resolves.toMatchObject({ effectActors: [{ firstDrawnCastSeconds: .5 }] });
   });
 
   it("copies the frame that reaches a stop with no named actor without waiting for effects", async () => {

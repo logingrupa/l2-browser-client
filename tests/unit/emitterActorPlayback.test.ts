@@ -8,7 +8,8 @@ import type { EffectBundle, EffectComponent } from "../../src/effects/nativeEffe
 import type { EffectScheduler } from "../../src/effects/particles/effectScheduler";
 import { loadEmitterActorPlayback } from "../../src/effects/particles/render/emitterActorPlayback";
 import { EmitterNativeError } from "../../src/effects/particles/sim/emitterNatives";
-import { spawnSkillDispatchEffectActor } from "../../src/effects/skillDispatchEffectActor";
+import { PARTICLE_CONSTANTS } from "../../src/effects/particles/sim/emitterConstants";
+import { skillEffectColdLoadLatencyGap, spawnSkillDispatchEffectActor } from "../../src/effects/skillDispatchEffectActor";
 import { readSyntheticParticleFixture } from "./support/particleFixtures";
 import type { ParticleMaterialBinding } from "../../src/effects/particles/render/particleMaterialBinding";
 import type { FogState } from "../../src/materials/ue2/model/fog";
@@ -40,7 +41,7 @@ vi.mock("../../src/effects/loadEffectComponent", () => ({
     return {
       root, meshes: [], frames: [], component, record: {} as LoadedEffectComponent["record"],
       materials: [{ setFog: (fog: FogState) => { componentFogWrites.push({ component: component.object, fog }); } } as unknown as ParticleMaterialBinding],
-      render: () => 0, inspection: () => ({}), dispose: () => root.dispose(),
+      render: () => 0, compileMaterials: async () => undefined, inspection: () => ({}), dispose: () => root.dispose(),
     };
   },
 }));
@@ -118,13 +119,19 @@ describe("emitter actor playback native hook", () => {
 });
 
 describe("emitter actor playback late attach", () => {
-  it("simulates all the time a skill effect actor waited for its playback, not only the eight catch-up steps of one frame", async () => {
+  it("draws a cold-loaded playback from where it attaches with one capped frame advance and names the cold load latency", async () => {
     const { playback, scheduler } = await loadedPlayback();
     const actor = spawnSkillDispatchEffectActor({ actorObject: spriteFixture.actor.object, stage: "init", spawnLocation: { x: 0, y: 0, z: 0 }, spawnRotation: null,
       attachment: null, placedPose: { position: Vector3.Zero(), rotation: Quaternion.Identity() }, lifeSpan: null, adjustLife: null, elapsedSeconds: .25, gaps: [] });
+    actor.awaitPlayback(Promise.resolve(playback));
     for (let frame = 0; frame < 4; frame += 1) actor.update(.1);
-    actor.attachPlayback(playback);
-    expect(Math.abs(playback.inspect().simulatedSeconds - .65)).toBeLessThanOrEqual(scheduler.stepSeconds);
+    await Promise.resolve();
+    expect(playback.inspect().simulatedSeconds).toBeCloseTo(PARTICLE_CONSTANTS.maximumStepsPerFrame.runtimeDefault * scheduler.stepSeconds, 9);
+    expect(playback.playing).toBe(true);
+    const inspection = actor.inspection();
+    expect(inspection).toMatchObject({ status: "playing", playbackLoad: "cold" });
+    expect(inspection.playbackAttach!.attachedAfterSeconds).toBeCloseTo(.65, 9);
+    expect(inspection.gaps).toEqual([skillEffectColdLoadLatencyGap]);
     actor.destroy("presentation-released");
   });
 });

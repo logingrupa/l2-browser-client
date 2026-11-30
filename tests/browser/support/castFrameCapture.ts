@@ -72,6 +72,24 @@ async function captureFramesInPage(request: CastFrameCaptureRequest): Promise<Ca
   };
   if (request.kind === "no-cast") return [await describeFrame(await copyNextRenderedFrame(), null)];
   const { castCommand, moments } = request;
+  const drawnActorObjects = [...new Set(moments.flatMap(moment => moment.drawnActorObject === null ? [] : [moment.drawnActorObject]))];
+  const warmUpCastHasEnded = (warmUpCast: number) => {
+    const skillCast = nativeSlice.snapshot().skillCast, schedule = skillCast?.animation.schedule, effects = skillCast?.effects;
+    if (schedule?.status === "gap") throw new Error(`The warm-up cast has no schedule: ${schedule.reason}`);
+    if (effects !== undefined && "unavailable" in effects) throw new Error(`The warm-up cast has no skill effects: ${effects.unavailable}`);
+    return skillCast?.animation.played === warmUpCast && schedule?.status === "scheduled" && schedule.transitions.some(transition => transition.kind === "ended")
+      && effects?.liveActors === 0 && drawnActorObjects.every(actorObject => effects.preparedActorPlaybacks.includes(actorObject));
+  };
+  const runWarmUpCastToItsEnd = () => new Promise<void>((resolve, reject) => {
+    const warmUpCast = (nativeSlice.snapshot().skillCast?.animation.played ?? 0) + 1;
+    nativeSlice.dispatch(castCommand);
+    const checkEachFrame = () => {
+      try { if (warmUpCastHasEnded(warmUpCast)) { resolve(); return; } } catch (failure) { reject(failure); return; }
+      requestAnimationFrame(checkEachFrame);
+    };
+    requestAnimationFrame(checkEachFrame);
+  });
+  await runWarmUpCastToItsEnd();
   const cast = (nativeSlice.snapshot().skillCast?.animation.played ?? 0) + 1, frames: CapturedCastFrame[] = [];
   try {
     for (const [index, moment] of moments.entries()) {

@@ -71,9 +71,18 @@ function expectSameCameraPose(noCastFrame: CapturedCastFrame, frame: CapturedCas
   after!.target.forEach((component, axis) => expect(component).toBeCloseTo(before!.target[axis]!, cameraPoseDigits));
 }
 
-function sideBySideReport(viewportName: string, nativeTimes: NativePowerStrikeCaptureTimes, frames: readonly FrameRecord[]) {
+function effectActorFirstDrawsOf(records: readonly FrameRecord[]) {
+  return (records.at(-1)?.heldEffectActors ?? []).map(actor => ({ actorObject: actor.actorObject, stage: actor.stage, playbackLoad: actor.playbackLoad,
+    latencyGap: actor.playbackLoadGap, stageCastSeconds: actor.stageCastSeconds, firstDrawnCastSeconds: actor.firstDrawnCastSeconds,
+    firstDrawLatencySeconds: actor.firstDrawnCastSeconds === null || actor.stageCastSeconds === null ? null : actor.firstDrawnCastSeconds - actor.stageCastSeconds }));
+}
+
+function sideBySideReport(viewportName: string, nativeTimes: NativePowerStrikeCaptureTimes, frames: readonly FrameRecord[], records: readonly FrameRecord[]) {
   return {
     viewport: viewportName,
+    warmUpCast: "one Power Strike cast at the Greater Musveren runs to its end before the captured cast, so the skill effect bundle and every placed dispatch actor playback are prepared with their particle materials compiled; the captured cast is the second and spawns each actor's prepared playback on its stage frame",
+    effectActorFirstDraws: { meaning: "per skill effect actor of the captured cast: how its playback was loaded (prepared, or cold with the skill-effect-cold-load-latency gap), the cast seconds of its stage, the cast seconds of the first frame on which it had visible particle meshes that were all material-ready, and their difference",
+      actors: effectActorFirstDrawsOf(records) },
     castClock: "the stage runner castSeconds of the rendered frame; __nativeSlice.holdCastClock steps the cast clock exactly onto each moment's target and holds the caster, the Musveren and every cast stage, effect actor and particle there until the frame is copied, measured and released; ambient clocks (time of day, fog, sky, flames) and skill stage sound voices, which start when their stage fires, keep wall time",
     captureLag: { meaning: "castSeconds minus the target cast seconds of the moment: the cast start, the 0.5 or 1.2 s mark, or for the shot the cast time at which the caster clip reaches the AttackShot notify, so the shot lag is (shot transition clipSeconds - notifyClipSeconds) / playRate", expectedSeconds: 0,
       source: "src/animation/skillCastClockStop.ts clamps the last frame step onto the target cast seconds, or onto the next AttackShot notify through the stage runner castSecondsUntilNextShot, and steps 0 while the stop holds" },
@@ -87,7 +96,7 @@ function sideBySideReport(viewportName: string, nativeTimes: NativePowerStrikeCa
       granularity: "the native video is variable frame rate on a 1 / nominalFps grid with dropped frames, so a paired time can fall between frames; previousFrameSeconds and nextFrameSeconds name the native frames that exist around it",
       source: nativeTimes.source, pairing: "nativeVideo.mp4Seconds = castStartMp4Seconds + castSeconds of the captured frame" },
     pixelMethod: "with the cast clock still held after each copy, captureFrameVariants renders the frame into render targets as drawn and once per playing skill effect actor with that actor's meshes hidden; pixelsDrawnByActor counts the pixels whose RGBA bytes differ, so the pose, animation and particles are those of the copied frame in both renders and only that actor's particles differ",
-    assertion: `captureLagSeconds 0; ${initActorObject} at cast-0.5s is playing with live particles and pixelsDrawnByActor > 0; ${shotActorObject} at shot is playing, with pixelsDrawnByActor > 0 when heldEffectActors shows it with live particles`,
+    assertion: `captureLagSeconds 0; each named actor of the captured cast plays its prepared playback; ${initActorObject} at cast-0.5s is playing with live particles and pixelsDrawnByActor > 0; ${shotActorObject} at shot is playing, with pixelsDrawnByActor > 0 when heldEffectActors shows it with live particles`,
     frames,
   };
 }
@@ -101,8 +110,8 @@ test.describe("Power Strike frames on the hardware adapter paired with the nativ
     ["1440 x 900", { viewport: desktopViewport }, "1440x900"],
     ["932 x 430 on a landscape touch phone", landscapePhone, "932x430"],
   ] as const) {
-    test(`captures the no-cast, cast start, 0.5 s, shot and 1.2 s frames on the cast clock with drawn particles at ${label}`, async ({ browser }) => {
-      test.setTimeout(sandboxWorldReadyTimeout + sandboxCastNoteTimeout * 3);
+    test(`captures the no-cast frame, then after one warm-up cast the cast start, 0.5 s, shot and 1.2 s frames on the cast clock with drawn particles at ${label}`, async ({ browser }) => {
+      test.setTimeout(sandboxWorldReadyTimeout + sandboxCastNoteTimeout * 4);
       const nativeTimes = readNativePowerStrikeCaptureTimes();
       await withContext(browser, contextOptions, async page => {
         const pageErrors = await openNativeWorldWithServedWeapon(page);
@@ -114,7 +123,7 @@ test.describe("Power Strike frames on the hardware adapter paired with the nativ
           captureLagSeconds: null, nativeVideo: null, shotTransitionCastSeconds: null, shotPastNotifyCastSeconds: null, framesHeldBeforeDrawn: null, camera: noCastFrame.camera,
           heldEffectActors: noCastFrame.heldEffectActors, effectActors: noCastFrame.effectActors }, ...records];
         const reportPath = resolve(hardwareEvidenceDirectory, `power-strike-side-by-side-${viewportName}.json`);
-        writeFileSync(reportPath, `${JSON.stringify(sideBySideReport(viewportName, nativeTimes, frames), null, 2)}\n`);
+        writeFileSync(reportPath, `${JSON.stringify(sideBySideReport(viewportName, nativeTimes, frames, records), null, 2)}\n`);
         test.info().annotations.push({ type: "power-strike-side-by-side", description: relative(process.cwd(), reportPath) });
         castMoments.forEach(({ name, moment, liveParticlesRequired }, index) => {
           const record = records[index]!;
@@ -124,6 +133,7 @@ test.describe("Power Strike frames on the hardware adapter paired with the nativ
           expectSameCameraPose(noCastFrame, castFrames[index]!);
           const heldActor = record.heldEffectActors.find(candidate => candidate.actorObject === moment.drawnActorObject && candidate.status === "playing");
           expect(heldActor, `${name} holds ${moment.drawnActorObject} playing`).toBeDefined();
+          expect(heldActor!.playbackLoad, `${name} spawns ${moment.drawnActorObject} with the playback the warm-up cast prepared`).toBe("prepared");
           if (!liveParticlesRequired && heldActor!.liveParticles === 0) {
             test.info().annotations.push({ type: "no-live-particles", description: `${moment.drawnActorObject} simulates no live particle at ${name} (${viewportName})` });
             return;

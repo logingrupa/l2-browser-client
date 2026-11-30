@@ -29,7 +29,7 @@ function fixture() {
     let playing = false;
     return {
       root, components: [], get playing() { return playing; },
-      start: vi.fn<EmitterActorPlayback["start"]>(() => { playing = true; }), stop: vi.fn(() => { playing = false; }), advance: vi.fn<EmitterActorPlayback["advance"]>(), catchUp: vi.fn<EmitterActorPlayback["catchUp"]>(), setPins: vi.fn<EmitterActorPlayback["setPins"]>(),
+      start: vi.fn<EmitterActorPlayback["start"]>(() => { playing = true; }), stop: vi.fn(() => { playing = false; }), advance: vi.fn<EmitterActorPlayback["advance"]>(), compileMaterials: async () => undefined, setPins: vi.fn<EmitterActorPlayback["setPins"]>(),
       liveParticles: () => playing ? 3 : 0, bounds: () => null,
       applyNative: () => { throw new Error("the component preview applies no emitter native"); },
       inspect: () => ({ actorObject: "Effect" }) as unknown as ReturnType<EmitterActorPlayback["inspect"]>,

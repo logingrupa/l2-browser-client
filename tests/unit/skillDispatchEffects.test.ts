@@ -10,6 +10,7 @@ import { buildCastSkillIndex } from "../../src/effects/castSkillIndex";
 import type { LoadedEffectComponent } from "../../src/effects/loadEffectComponent";
 import { parseEffectManifest, type EffectBundle, type EffectComponent, type EffectManifest } from "../../src/effects/nativeEffectComponents";
 import { createSkillCastPresentation, type SkillCastEvent } from "../../src/effects/skillCastPresentation";
+import { skillEffectColdLoadLatencyGap } from "../../src/effects/skillDispatchEffectActor";
 import type { MovementSourceCylinder } from "../../src/runtime/worldMovementWiring";
 import { sourcePositionToWorld, type SourcePosition } from "../../src/world/sourceFrame";
 import { initTransition, powerStrikeCast, shotTransition, untargetedPowerStrikeCast, wireSounds } from "./support/skillSoundStagesHarness";
@@ -37,7 +38,7 @@ vi.mock("../../src/effects/loadEffectComponent", () => ({
     if (component.actor === bundles.failingActor) throw new Error(`the stub component ${component.object} failed to load`);
     const root = new TransformNode(`stub component ${component.object}`, scene);
     return { root, meshes: [], frames: [], component, record: {} as LoadedEffectComponent["record"], materials: [],
-      render: () => 0, inspection: () => ({}), dispose: () => root.dispose() };
+      render: () => 0, compileMaterials: async () => undefined, inspection: () => ({}), dispose: () => root.dispose() };
   },
 }));
 
@@ -81,7 +82,8 @@ function presentedPowerStrike(manifest: EffectManifest = enrolledManifest) {
     ["local-player", { location: { x: 0, y: 0, z: 0 }, collisionRadiusUnits: 9 }],
     ["native-musveren", { location: { x: 0, y: 100, z: 0 }, collisionRadiusUnits: servedMusverenCollisionRadius }],
   ]);
-  const presentation = createSkillCastPresentation({ scene, catalogIndex, signal: new AbortController().signal, anchors: () => null,
+  const runtimeRelease = new AbortController();
+  const presentation = createSkillCastPresentation({ scene, catalogIndex, signal: runtimeRelease.signal, anchors: () => null,
     castSkillIndex: buildCastSkillIndex([{ id: "interlude:skill:3:level:1:raw-source-dispatch", manifestSha256: servedManifestSha256,
       manifest: `/l2/effects/${servedManifestSha256}/manifest.json` }]),
     dispatch: { pawnCylinder: entityId => cylinders.get(entityId) ?? null,
@@ -89,10 +91,15 @@ function presentedPowerStrike(manifest: EffectManifest = enrolledManifest) {
   releases.push(() => presentation.dispose());
   const stage = (transition: SkillCastStageTransition, event: SkillCastEvent = powerStrikeCast) => presentation.observeStage({ event, transition });
   const advanceFrames = (frames: number) => { for (let frame = 0; frame < frames; frame += 1) presentation.advance(sixtyHertzFrameSeconds); };
-  const actorRoot = (actorObject: string) => scene.transformNodes.find(node => node.name === `Emitter actor playback: ${actorObject}` && !node.isDisposed()) ?? null;
+  const actorRoot = (actorObject: string) => scene.transformNodes.find(node => skillEffectActorRootOf(node) === actorObject && !node.isDisposed()) ?? null;
   const lastCast = () => presentation.effectsInspection().lastCast!;
   const actorOf = (actorObject: string) => lastCast().actors.find(actor => actor.actorObject === actorObject)!;
-  return { scene, rig, hand, presentation, stage, advanceFrames, actorRoot, lastCast, actorOf };
+  return { scene, rig, hand, presentation, runtimeRelease, stage, advanceFrames, actorRoot, lastCast, actorOf };
+}
+
+function skillEffectActorRootOf(node: TransformNode): string | null {
+  const actorObject: unknown = node.metadata?.skillEffectActorObject;
+  return typeof actorObject === "string" ? actorObject : null;
 }
 
 function flushLoads(): Promise<void> {
@@ -237,7 +244,7 @@ describe("skill cast dispatch effects", () => {
     await flushLoads();
     expect(lastCast().effectActorReferences).toEqual([shotActorObject, initActorObject]);
     const destroyed: string[] = [];
-    scene.onTransformNodeRemovedObservable.add(node => { if (node.name.startsWith("Emitter actor playback: ")) destroyed.push(node.name.slice(24)); });
+    scene.onTransformNodeRemovedObservable.add(node => { const actorObject = skillEffectActorRootOf(node); if (actorObject !== null) destroyed.push(actorObject); });
     await presentation.present({ ...powerStrikeCast });
     expect(destroyed).toEqual([]);
     expect(presentation.effectsInspection().liveActors).toBe(2);
@@ -294,7 +301,7 @@ describe("skill cast dispatch effects", () => {
     stage(shotTransition);
     await flushLoads();
     const destroyed: string[] = [];
-    scene.onTransformNodeRemovedObservable.add(node => { if (node.name.startsWith("Emitter actor playback: ")) destroyed.push(node.name.slice(24)); });
+    scene.onTransformNodeRemovedObservable.add(node => { const actorObject = skillEffectActorRootOf(node); if (actorObject !== null) destroyed.push(actorObject); });
     await presentation.present({ ...powerStrikeCast });
     expect(presentation.effectsInspection().liveActors).toBe(2);
     expect(destroyed).toEqual([]);
@@ -324,6 +331,53 @@ describe("skill cast dispatch effects", () => {
     presentation.observeStage({ event: untargetedPowerStrikeCast, stagesUnavailable: "skill-cast-init-refused:untargeted" });
     await flushLoads();
     expect(presentation.effectsInspection()).toMatchObject({ casts: 3, liveActors: 0, lastCast: { cast: 3, actors: [] } });
+  });
+
+  it("names the cold load latency of each actor of a first cast whose stages fire before its prepared playbacks are ready", async () => {
+    const { presentation, stage, actorOf } = presentedPowerStrike();
+    await presentation.present(powerStrikeCast);
+    stage(initTransition);
+    stage(shotTransition);
+    expect([actorOf(initActorObject).status, actorOf(shotActorObject).status]).toEqual(["loading", "loading"]);
+    await flushLoads();
+    for (const actorObject of [initActorObject, shotActorObject]) {
+      expect(actorOf(actorObject)).toMatchObject({ status: "playing", playbackLoad: "cold", playbackAttach: { load: "cold" } });
+      expect(actorOf(actorObject).gaps).toContain(skillEffectColdLoadLatencyGap);
+    }
+  });
+
+  it("spawns s_u002_a and p_u004_a of a warm second cast with prepared playbacks that draw particles on their stage frames", async () => {
+    const { presentation, stage, advanceFrames, actorRoot, actorOf } = presentedPowerStrike();
+    await presentation.present(powerStrikeCast);
+    stage(initTransition);
+    stage(shotTransition);
+    await flushLoads();
+    advanceFrames(120);
+    expect(presentation.effectsInspection()).toMatchObject({ liveActors: 0, preparedActorPlaybacks: [shotActorObject, initActorObject].sort() });
+    const warmCast = { ...powerStrikeCast };
+    await presentation.present(warmCast);
+    stage(initTransition, warmCast);
+    expect(actorOf(initActorObject)).toMatchObject({ status: "playing", playbackLoad: "prepared", playbackAttach: { load: "prepared", attachedAfterSeconds: 0 } });
+    advanceFrames(1);
+    expect(actorOf(initActorObject).particles.peakLiveParticles).toBeGreaterThan(0);
+    expect(actorRoot(initActorObject)!.isEnabled()).toBe(true);
+    stage(shotTransition, warmCast);
+    expect(actorOf(shotActorObject)).toMatchObject({ status: "playing", playbackLoad: "prepared", playbackAttach: { load: "prepared", attachedAfterSeconds: 0 } });
+    advanceFrames(1);
+    expect(actorOf(shotActorObject).particles.peakLiveParticles).toBeGreaterThan(0);
+    expect(actorRoot(shotActorObject)!.isEnabled()).toBe(true);
+    expect(presentation.effectsInspection().lastCast!.actors.flatMap(actor => actor.gaps)).not.toContain(skillEffectColdLoadLatencyGap);
+  });
+
+  it("releases the prepared playbacks of every bundle when the runtime releases the presentation", async () => {
+    const { scene, presentation, runtimeRelease } = presentedPowerStrike();
+    await presentation.present(powerStrikeCast);
+    await flushLoads();
+    const preparedRoots = scene.transformNodes.filter(node => node.name.startsWith("Emitter actor playback: ") && !node.isDisposed());
+    expect(preparedRoots.map(node => node.name).sort()).toEqual([`Emitter actor playback: ${shotActorObject}`, `Emitter actor playback: ${initActorObject}`].sort());
+    runtimeRelease.abort();
+    expect(preparedRoots.every(node => node.isDisposed())).toBe(true);
+    expect(presentation.effectsInspection().preparedActorPlaybacks).toEqual([]);
   });
 
   it("starts the stage 1 sound at the caster Location, follows the init actor and keeps its last position once the actor is gone", async () => {

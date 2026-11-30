@@ -30,7 +30,7 @@ vi.mock("../../src/effects/loadEffectComponent", () => ({
     const root = new TransformNode(`stub component ${component.object}`, scene);
     return {
       root, meshes: [], frames: [], component, record: {} as LoadedEffectComponent["record"], materials: [],
-      render: () => 0, inspection: () => ({}), dispose: () => root.dispose(),
+      render: () => 0, compileMaterials: async () => undefined, inspection: () => ({}), dispose: () => root.dispose(),
     };
   },
 }));
