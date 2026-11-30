@@ -12,7 +12,7 @@ from native_assets_lib.gltf import safe_name
 from native_assets_lib.npc_table_row_audit import audited_npc_table_row, npc_table_row_spans
 from native_assets_lib.qualified_export_names import is_actor_class_chain, package_export_objects, unique_qualified_export_match
 from native_catalog.cli import file_hash, json_bytes, safe_output, within, write_output
-from native_catalog.effects import SourcePackages, UELIB_SHA256
+from native_catalog.effects import DecodedSourceHashMismatchError, SourcePackages, UELIB_SHA256
 from native_catalog.tables import decode413, decode_table, table_definition_pins
 from native_catalog.ue2 import FormatError
 from reference_client_guard import require_reference_client
@@ -37,12 +37,6 @@ class UnresolvedActorDefaultError(FormatError):
     def __init__(self, field, message):
         super().__init__(message)
         self.field = field
-
-
-class DecodedSourceHashMismatchError(OSError):
-    def __init__(self, relative_path, trusted_sha256, read_sha256):
-        super().__init__(f'source {relative_path} gave bytes with SHA-256 {read_sha256} where the trusted reference client read gives '
-                         f'{trusted_sha256}; the read is not trusted')
 
 
 def digest(value):

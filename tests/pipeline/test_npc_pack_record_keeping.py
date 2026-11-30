@@ -14,7 +14,7 @@ from actors import npc_batch, npc_batch_planning, npc_conversion
 from actors.actor_unit_inventory import CONVERTIBLE_UNIT_STATUS, GAP_UNIT_STATUS
 from actors.npc_pack_record_keeping import PackRecordChange, pack_record_changes_within_capacity, resealed_npc_id_components
 from actors.npc_store_records import profile_record_npc_ids
-from native_actor_profiles import DecodedSourceHashMismatchError
+from native_catalog.effects import DecodedSourceHashMismatchError
 from native_store.store_paths import lane_store_root, lane_work_root
 from native_store.unit_ledger import SEAL_RECORD_NAME
 from test_npc_batch import NpcBatchFixture, fake_migrate_npc_profiles, synthetic_npcgrp_row, synthetic_selection, synthetic_unit

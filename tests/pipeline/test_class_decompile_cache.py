@@ -60,6 +60,11 @@ class ClassDecompileCacheTests(unittest.TestCase):
         self.assertEqual((second_work / second['sourceScript']).read_bytes(), SCRIPT_BYTES)
         self.assertEqual(sorted(path.suffix for path in self.cache.iterdir() if path.is_file()), ['.json', '.uc'])
 
+    def test_a_class_read_takes_the_package_bytes_checked_at_load_and_streams_the_client_package_no_more(self):
+        (self.client / 'system' / 'Synthetic.u').write_bytes(PACKAGE_BYTES + b' read differently later')
+        result, _ = self.read('first', None)
+        self.assertEqual((result['properties'], result['source']['packageSha256']), ({'Count': 3}, hashlib.sha256(PACKAGE_BYTES).hexdigest()))
+
     def test_without_a_cache_folder_every_read_decompiles_and_nothing_is_cached(self):
         self.read('first', None)
         self.read('second', None)
