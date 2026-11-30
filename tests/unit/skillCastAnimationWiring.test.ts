@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ActorClipClock, ActorClipListing, ActorClipPlayRequest } from "../../src/animation/actorClipPlayback";
 import { wireSkillCastAnimation, type SkillCastAnimationContext, type SkillCastStageNotice } from "../../src/animation/skillCastAnimationWiring";
-import type { SkillAnimationTokenRead } from "../../src/assets/native/skillgrpCastColumns";
+import type { SkillAnimationTokenRead, SkillMagicTypeRead } from "../../src/assets/native/skillgrpCastColumns";
 import type { WeaponHandnessRead } from "../../src/assets/native/weapongrpHandness";
 import type { AssetPackage } from "../../src/assets/package/readAssetPackage";
 import type { WorldEntity, WorldEvent } from "../../src/world/worldTypes";
@@ -10,7 +10,9 @@ import { servedAttackShot167Record, servedSpecialAttackClip } from "./support/se
 
 const localPlayerId = "local-player";
 const servedItem7826Handness: WeaponHandnessRead = { status: "listed", record: { tag: 0, handness: 1 } };
-const powerStrikeCast: WorldEvent = { type: "skill-cast", casterId: localPlayerId, skillId: 3, level: 1, hitTimeMilliseconds: 1080, targetId: "native-musveren" };
+const untargetedPowerStrikeCast: WorldEvent = { type: "skill-cast", casterId: localPlayerId, skillId: 3, level: 1, hitTimeMilliseconds: 1080 };
+const powerStrikeCast: WorldEvent = { ...untargetedPowerStrikeCast, targetId: "native-musveren" };
+const servedPowerStrikeMagicType = 3;
 const casterListing: ActorClipListing = { clips: [servedSpecialAttackClip(), { name: "Wait_1HS_MFighter", durationSeconds: 1, events: [] }], eventsWithoutClip: [] };
 const liveCapturePlayAnimRate = 1.0492424965;
 
@@ -24,6 +26,11 @@ function deferredToken() {
   return { promise, resolve };
 }
 
+function servedTables(magicType: SkillMagicTypeRead = { status: "resolved", magicType: servedPowerStrikeMagicType }): SkillCastAnimationContext["tables"] {
+  return { animationTokenOfSkill: () => Promise.resolve({ status: "resolved", token: "S" }), magicTypeOfSkill: () => Promise.resolve(magicType),
+    handnessOfItem: () => Promise.resolve(servedItem7826Handness) };
+}
+
 function wireWith(equipment: WorldEntity["equipment"], token = "S", patch: Partial<SkillCastAnimationContext> = {}) {
   const listeners: ((event: WorldEvent) => void)[] = [];
   const play = vi.fn((_entityId: string, _clip: string, _request?: ActorClipPlayRequest): string | null => null);
@@ -33,7 +40,7 @@ function wireWith(equipment: WorldEntity["equipment"], token = "S", patch: Parti
     casterId: localPlayerId,
     casterPackage: packageWithAnimationFamilies(animationFamiliesDocument()),
     casterEquipment: () => equipment,
-    tables: { animationTokenOfSkill: () => Promise.resolve({ status: "resolved", token }), handnessOfItem: () => Promise.resolve(servedItem7826Handness) },
+    tables: { ...servedTables(), animationTokenOfSkill: () => Promise.resolve({ status: "resolved", token }) },
     clips: { play, actorClipListing: () => casterListing, previewClock: () => clock },
     ...patch,
   });
@@ -72,10 +79,52 @@ describe("skill cast animation wiring", () => {
     expect(stages().map(transition => transition.kind)).toEqual(["init"]);
     showClip(servedAttackShot167Record.timeSeconds);
     expect(stages().map(transition => transition.kind)).toEqual(["init", "shot"]);
-    expect(stages()[1]).toMatchObject({ trigger: "attack-shot-notify", pending: 2, clipSeconds: servedAttackShot167Record.timeSeconds });
+    expect(stages()[1]).toMatchObject({ pending: 2, clipSeconds: servedAttackShot167Record.timeSeconds });
     showClip(47 / 30, true);
     expect(stages().map(transition => transition.kind)).toEqual(["init", "shot", "ended"]);
-    expect(wiring.inspection().schedule).toMatchObject({ transitions: [{ kind: "init" }, { kind: "shot" }, { kind: "ended", reason: "slice-end" }] });
+    expect(wiring.inspection().schedule).toMatchObject({ transitions: [{ kind: "init" }, { kind: "shot" },
+      { kind: "ended", reason: "slice-end", effectEntries: "released-to-lifespan-or-auto-destroy" }] });
+  });
+
+  const initRefusalCases: readonly (readonly [string, WorldEvent, SkillMagicTypeRead, string])[] = [
+    ["an untargeted Power Strike", untargetedPowerStrikeCast, { status: "resolved", magicType: servedPowerStrikeMagicType }, "skill-cast-init-refused:target-null"],
+    ["a targeted cast_style 0 cast, whose row+0x44 receive route is not ported", powerStrikeCast, { status: "resolved", magicType: 0 },
+      "skill-cast-init-refused:cast-style-0:skill-cast-cast-style-0-route-unported:row+0x44"],
+    ["a cast whose MagicSkillUse hit time is negative", { ...powerStrikeCast, hitTimeMilliseconds: -1 } as WorldEvent,
+      { status: "resolved", magicType: servedPowerStrikeMagicType }, "skill-cast-packet-refused:MagicSkillUse-hit-time-negative"],
+    ["a skill whose MagicType is unresolved", powerStrikeCast, { status: "unresolved", reason: "skill-magic-type-unresolved:3:1" }, "skill-magic-type-unresolved:3:1"],
+  ];
+  it.each(initRefusalCases)("starts no clip and no stage for %s and records the refusal", async (_label, cast, magicType, reason) => {
+    const { wiring, play, emit, showClip } = wireWith({ "body-part:7": 7826 }, "S", { tables: servedTables(magicType) });
+    const notices: SkillCastStageNotice[] = [];
+    wiring.subscribeStages(notice => { notices.push(notice); });
+    emit(cast);
+    await settle();
+    showClip(servedAttackShot167Record.timeSeconds);
+    expect(play).not.toHaveBeenCalled();
+    expect(notices).toEqual([{ event: cast, stagesUnavailable: reason }]);
+    expect(wiring.inspection()).toMatchObject({ casts: 1, played: 0, schedule: { status: "gap", reason } });
+  });
+
+  it("plays a MagicType 13 cast at PlayAnim rate 1.0 and keeps MagicSpeed in the schedule", async () => {
+    const { wiring, play, emit } = wireWith({ "body-part:7": 7826 }, "S", { tables: servedTables({ status: "resolved", magicType: 13 }) });
+    emit(powerStrikeCast);
+    await settle();
+    expect(play.mock.calls[0]![2]).toMatchObject({ rate: 1 });
+    expect(wiring.inspection().schedule).toMatchObject({ status: "scheduled", playRate: 1 });
+    const schedule = wiring.inspection().schedule;
+    expect(schedule?.status === "scheduled" && Math.fround(schedule.magicSpeed)).toBe(Math.fround(liveCapturePlayAnimRate));
+  });
+
+  it("starts an untargeted MagicType 11 cast, which InitSkillProcess admits without a target", async () => {
+    const { wiring, play, emit, stages, showClip } = wireWith({ "body-part:7": 7826 }, "S", { tables: servedTables({ status: "resolved", magicType: 11 }) });
+    emit(untargetedPowerStrikeCast);
+    await settle();
+    showClip(servedAttackShot167Record.timeSeconds);
+    showClip(47 / 30, true);
+    expect(play).toHaveBeenCalledOnce();
+    expect(stages().map(transition => transition.kind)).toEqual(["init", "ended"]);
+    expect(wiring.inspection()).toMatchObject({ played: 1, schedule: { status: "scheduled", lastShotName: "AnimNotify_AttackShot Fighter.AnimNotify_AttackShot167" } });
   });
 
   it("announces each stage transition once with the cast event to stage subscribers until release", async () => {
@@ -177,7 +226,7 @@ describe("skill cast animation wiring", () => {
 
   it("names a rejected table read as a read failure without playing", async () => {
     const { wiring, play, emit } = wireWith({ "body-part:7": 7826 }, "S", { tables: {
-      animationTokenOfSkill: () => Promise.reject(new Error("skillgrp fetch failed")), handnessOfItem: () => Promise.resolve(servedItem7826Handness) } });
+      ...servedTables(), animationTokenOfSkill: () => Promise.reject(new Error("skillgrp fetch failed")) } });
     emit(powerStrikeCast);
     await settle();
     expect(play).not.toHaveBeenCalled();
@@ -188,7 +237,7 @@ describe("skill cast animation wiring", () => {
     const tokens = [deferredToken(), deferredToken()];
     let tokenReads = 0;
     const { wiring, play, emit } = wireWith({ "body-part:7": 7826 }, "S", { tables: {
-      animationTokenOfSkill: () => tokens[tokenReads++]!.promise, handnessOfItem: () => Promise.resolve(servedItem7826Handness) } });
+      ...servedTables(), animationTokenOfSkill: () => tokens[tokenReads++]!.promise } });
     emit(powerStrikeCast);
     emit({ ...powerStrikeCast, level: 2 } as WorldEvent);
     tokens[1]!.resolve({ status: "resolved", token: "S" });
@@ -201,8 +250,7 @@ describe("skill cast animation wiring", () => {
 
   it("plays nothing when released while a selection is pending", async () => {
     const token = deferredToken();
-    const { play, emit, wiring } = wireWith({ "body-part:7": 7826 }, "S", { tables: {
-      animationTokenOfSkill: () => token.promise, handnessOfItem: () => Promise.resolve(servedItem7826Handness) } });
+    const { play, emit, wiring } = wireWith({ "body-part:7": 7826 }, "S", { tables: { ...servedTables(), animationTokenOfSkill: () => token.promise } });
     emit(powerStrikeCast);
     wiring.release();
     token.resolve({ status: "resolved", token: "S" });

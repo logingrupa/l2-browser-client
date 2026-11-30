@@ -219,9 +219,10 @@ class SourceDispatchTests(unittest.TestCase):
         validated = bundle.validate_source_dispatch(self.client, bundle._recipe(self.recipe))
         self.assertEqual(validated['validationScope'], placement_summary.PLACED_DISPATCH_VALIDATION_SCOPE)
         gap_reason = placement_summary.native_attachment_and_dispatch_gap_reason(validated)
-        for named_gap in ('init.adjustLifeGate', 'init.fadeOutStartRule', 'init.normalCastEndCleanup', 'init.sizeScaleArg4',
-                          'init.sizeScaleExtraFactor', 'shot.attach', 'shot.sizeScaleExtraFactor'):
+        for named_gap in ('init.fadeOutStartRule', 'init.sizeScaleArg4', 'init.sizeScaleExtraFactor', 'shot.attach', 'shot.sizeScaleExtraFactor'):
             self.assertIn(named_gap, gap_reason)
+        for ported_field in ('init.adjustLifeGate', 'init.normalCastEndCleanup', 'init.cleanupOnFinalize'):
+            self.assertNotIn(ported_field, gap_reason)
         self.assertEqual(validated['reviewedObservations']['init']['placement'], placements['init'])
         self.recipe['sourceDispatch']['reviewedObservations']['init']['placement']['fadeOutStartRule'] = 'shot-time-plus-0.7'
         with self.assertRaisesRegex(FormatError, 'Dispatch placement refused: .*fadeOutStartRule must stay null'):

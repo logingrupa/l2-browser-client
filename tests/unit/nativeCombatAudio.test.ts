@@ -147,6 +147,8 @@ describe("native combat rules", () => {
     expect(nativeCombatGain(250, 50, 140, "ambient-curve")).toBeCloseTo(optionIniBase * (2360 / 2500) * (50 / 95), 12);
     expect(nativeCombatGain(250, 50, 2500, "ambient-curve")).toBe(0);
     expect(nativeCombatGain(250, 50, null, "ambient-curve")).toBeCloseTo(optionIniBase, 12);
+    expect(nativeCombatGain(250, 0, 100, "ambient-curve")).toBeCloseTo(optionIniBase * (400 / 500) * (.04 / (.04 + .5 * (4 - .04))), 9);
+    expect(nativeCombatGain(250, 0, 500, "ambient-curve")).toBe(0);
   });
 });
 

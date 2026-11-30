@@ -11,9 +11,10 @@ function castColumnsOver(rows: readonly unknown[]) {
 }
 
 describe("skillgrp cast columns", () => {
-  it("rounds the served f32 hit_time to whole milliseconds and keeps the animation token of Power Strike 3:1 and Ice Bolt 1184:1", () => {
+  it("rounds the served f32 hit_time to whole milliseconds and keeps the animation token and cast_style MagicType of Power Strike 3:1 and Ice Bolt 1184:1", () => {
     const columns = parseSkillgrpCastColumns(skillgrpDocument([servedPowerStrikeRow, servedIceBoltRow]), manifest, 2);
-    expect([...columns]).toEqual([["3:1", { hitTimeMilliseconds: 1080, animationToken: "S" }], ["1184:1", { hitTimeMilliseconds: 3100, animationToken: "f" }]]);
+    expect([...columns]).toEqual([["3:1", { hitTimeMilliseconds: 1080, animationToken: "S", magicType: 3 }],
+      ["1184:1", { hitTimeMilliseconds: 3100, animationToken: "f", magicType: 1 }]]);
   });
 
   it.each([
@@ -23,27 +24,32 @@ describe("skillgrp cast columns", () => {
     ["a row without skill_level", skillgrpDocument([{ skill_id: 3, hit_time: 1.08 }]), 1, "row 0 has no skill_id and skill_level"],
     ["a negative hit_time", skillgrpDocument([{ ...servedPowerStrikeRow, hit_time: -0.5 }]), 1, "row 0 has no finite non-negative hit_time"],
     ["a row without an animation string", skillgrpDocument([{ ...servedPowerStrikeRow, animation: 3 }]), 1, "row 0 has no animation string"],
+    ["a fractional cast_style", skillgrpDocument([{ ...servedPowerStrikeRow, cast_style: 1.5 }]), 1, "row 0 has no non-negative integer cast_style"],
+    ["a missing cast_style", skillgrpDocument([{ ...servedPowerStrikeRow, cast_style: undefined }]), 1, "row 0 has no non-negative integer cast_style"],
     ["a repeated skill and level", skillgrpDocument([servedPowerStrikeRow, servedPowerStrikeRow]), 2, "row 1 repeats skill 3:1"],
   ])("refuses a skillgrp manifest with %s", (_label, document, recordCount, problem) => {
     expect(() => parseSkillgrpCastColumns(document, manifest, recordCount)).toThrow(problem);
   });
 
-  it("serves the hit time and the animation token from one served table read and names an unlisted skill level for each", async () => {
+  it("serves the hit time, the animation token and the MagicType from one served table read and names an unlisted skill level for each", async () => {
     const { readTable, columns } = castColumnsOver([servedPowerStrikeRow, servedIceBoltRow]);
     expect(await columns.hitTimeOfCast(3, 1)).toEqual({ status: "resolved", milliseconds: 1080 });
     expect(await columns.animationTokenOfSkill(3, 1)).toEqual({ status: "resolved", token: "S" });
     expect(await columns.animationTokenOfSkill(1184, 1)).toEqual({ status: "resolved", token: "f" });
     expect(await columns.hitTimeOfCast(3, 2)).toEqual({ status: "unresolved", reason: "skill-hit-time-unresolved:3:2" });
     expect(await columns.animationTokenOfSkill(3, 2)).toEqual({ status: "unresolved", reason: "skill-anim-token-unresolved:3:2" });
+    expect(await columns.magicTypeOfSkill(3, 1)).toEqual({ status: "resolved", magicType: 3 });
+    expect(await columns.magicTypeOfSkill(3, 2)).toEqual({ status: "unresolved", reason: "skill-magic-type-unresolved:3:2" });
     expect(readTable).toHaveBeenCalledOnce();
     expect(readTable).toHaveBeenCalledWith(skillgrpTableId, expect.any(AbortSignal));
   });
 
-  it("names a skillgrp table the served catalog does not list for both columns", async () => {
+  it("names a skillgrp table the served catalog does not list for every column", async () => {
     const readTable = () => Promise.resolve<ServedNativeTableRead>({ status: "not-in-catalog", key: "table:skillgrp", reason: "skillgrp has no tables record in the served catalog" });
     const columns = createSkillgrpCastColumns(readTable, new AbortController().signal);
     expect(await columns.hitTimeOfCast(3, 1)).toEqual({ status: "unresolved", reason: "skillgrp-not-in-catalog" });
     expect(await columns.animationTokenOfSkill(3, 1)).toEqual({ status: "unresolved", reason: "skillgrp-not-in-catalog" });
+    expect(await columns.magicTypeOfSkill(3, 1)).toEqual({ status: "unresolved", reason: "skillgrp-not-in-catalog" });
   });
 
   it("refuses a served table that is not UTF-8 JSON", async () => {

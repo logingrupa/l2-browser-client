@@ -13,6 +13,7 @@ const longestSkillAnimationToken = 64;
 interface SkillgrpCastColumnsOfSkill {
   readonly hitTimeMilliseconds: number;
   readonly animationToken: string;
+  readonly magicType: number;
 }
 
 export type SkillAnimationTokenRead =
@@ -21,9 +22,16 @@ export type SkillAnimationTokenRead =
 
 type SkillAnimationTokenOfSkill = (skillId: number, level: number) => Promise<SkillAnimationTokenRead>;
 
+export type SkillMagicTypeRead =
+  | { readonly status: "resolved"; readonly magicType: number }
+  | { readonly status: "unresolved"; readonly reason: string };
+
+type SkillMagicTypeOfSkill = (skillId: number, level: number) => Promise<SkillMagicTypeRead>;
+
 export interface SkillgrpCastColumns {
   readonly hitTimeOfCast: SkillHitTimeOfCast;
   readonly animationTokenOfSkill: SkillAnimationTokenOfSkill;
+  readonly magicTypeOfSkill: SkillMagicTypeOfSkill;
 }
 
 type SkillgrpCastColumnsLoad = Promise<ReadonlyMap<string, SkillgrpCastColumnsOfSkill> | string>;
@@ -44,12 +52,19 @@ function readAnimationToken(row: Record<string, unknown>, rowProblem: ServedNati
   return token;
 }
 
+function readMagicType(row: Record<string, unknown>, rowProblem: ServedNativeTableRowProblem): number {
+  const castStyle = row.cast_style;
+  if (typeof castStyle !== "number" || !Number.isSafeInteger(castStyle) || castStyle < 0) throw rowProblem("has no non-negative integer cast_style");
+  return castStyle;
+}
+
 function castColumnsOfRows(rows: readonly unknown[], manifest: string): ReadonlyMap<string, SkillgrpCastColumnsOfSkill> {
   const columns = new Map<string, SkillgrpCastColumnsOfSkill>();
   rows.forEach((row: unknown, sourceOrder) => {
     const rowProblem = servedNativeTableRowProblem(manifest, sourceOrder);
     if (!isPlainRecord(row) || !isLineageIdentifierValue(row.skill_id) || !isLineageIdentifierValue(row.skill_level)) throw rowProblem("has no skill_id and skill_level");
-    const castColumns = { hitTimeMilliseconds: readHitTimeMilliseconds(row, rowProblem), animationToken: readAnimationToken(row, rowProblem) };
+    const castColumns = { hitTimeMilliseconds: readHitTimeMilliseconds(row, rowProblem), animationToken: readAnimationToken(row, rowProblem),
+      magicType: readMagicType(row, rowProblem) };
     const key = skillgrpSkillKey(row.skill_id, row.skill_level);
     if (columns.has(key)) throw rowProblem(`repeats skill ${key}`);
     columns.set(key, castColumns);
@@ -84,6 +99,11 @@ export function createSkillgrpCastColumns(readTable: ServedNativeTableReader, si
       const read = await columnsOfSkill(skillId, level);
       if (typeof read === "string") return { status: "unresolved", reason: read };
       return read === null ? { status: "unresolved", reason: `skill-anim-token-unresolved:${skillId}:${level}` } : { status: "resolved", token: read.animationToken };
+    },
+    async magicTypeOfSkill(skillId, level) {
+      const read = await columnsOfSkill(skillId, level);
+      if (typeof read === "string") return { status: "unresolved", reason: read };
+      return read === null ? { status: "unresolved", reason: `skill-magic-type-unresolved:${skillId}:${level}` } : { status: "resolved", magicType: read.magicType };
     },
   };
 }

@@ -1,6 +1,7 @@
 import copy
 import json
 from pathlib import Path
+import re
 import sys
 import unittest
 
@@ -27,7 +28,7 @@ class PowerStrikePlacementTests(unittest.TestCase):
         self.assertIs(validate_skill_dispatch_placement(POWER_STRIKE_DISPATCH), POWER_STRIKE_DISPATCH)
         init, shot = (POWER_STRIKE_DISPATCH['reviewedObservations'][stage]['placement'] for stage in ('init', 'shot'))
         self.assertEqual({field: init[field] for field in init['gaps']},
-                         dict.fromkeys(('adjustLifeGate', 'fadeOutStartRule', 'normalCastEndCleanup', 'sizeScaleArg4', 'sizeScaleExtraFactor')))
+                         dict.fromkeys(('fadeOutStartRule', 'sizeScaleArg4', 'sizeScaleExtraFactor')))
         self.assertEqual({field: shot[field] for field in shot['gaps']}, dict.fromkeys(('attach', 'sizeScaleExtraFactor')))
 
     def test_the_init_placement_ports_the_verified_attachment_lifespan_and_lifetime_values(self):
@@ -38,6 +39,20 @@ class PowerStrikePlacementTests(unittest.TestCase):
                                                  'noneFallbackBoneName': 'bip01_spine'})
         self.assertEqual((init['rotEmitter'], init['rotPerSecond'], init['lifeSpanDestroyThreshold'], init['particleLifetimeOffsetSeconds']),
                          (False, [0, 0, 0], 9.999999747378752e-05, 1.0))
+
+    def test_the_init_placement_ports_the_pc2_adjust_life_gate_and_normal_cast_end(self):
+        init = POWER_STRIKE_DISPATCH['reviewedObservations']['init']['placement']
+        self.assertEqual(init['adjustLifeGate'], {'emitterNonNull': True, 'actorIsPawn': True, 'spawnSecondActorArgumentNonNull': True,
+                                                  'casterMagicAniStatus': 0, 'lifetimeFixture': {'shotTimeSeconds': 1.0800000429153442,
+                                                                                                'particleLifetimeSeconds': 2.0799999237060547}})
+        self.assertEqual(init['normalCastEndCleanup'], 'clear-references-without-destroy-emitters-end-by-lifespan-or-auto-destroy')
+        self.assertEqual((init['claimKeys']['adjustLifeGate'], init['claimKeys']['normalCastEndCleanup']), ('pc2/Q2/adjust-gate', 'pc2/Q3/normal-end'))
+
+    def test_the_init_placement_ends_the_init_emitter_by_its_own_lifespan_and_finalize_only_drops_the_reference(self):
+        init = POWER_STRIKE_DISPATCH['reviewedObservations']['init']['placement']
+        self.assertEqual(init['cleanupOnFinalize'], 'drop-reference-init-ends-by-own-lifespan')
+        self.assertEqual(init['claimKeys']['cleanupOnFinalize'],
+                         ['pc4/Q1/init-ended-by-lifespan-not-finalize', 'pc4/Q1/finalize-loops-walk-0x370'])
 
     def test_the_shot_placement_aims_from_the_caster_on_both_branches(self):
         shot = POWER_STRIKE_DISPATCH['reviewedObservations']['shot']['placement']
@@ -54,8 +69,7 @@ class PowerStrikePlacementTests(unittest.TestCase):
 
     def test_the_named_placement_gaps_are_listed_by_stage(self):
         self.assertEqual(named_placement_gaps(POWER_STRIKE_DISPATCH),
-                         ['init.adjustLifeGate', 'init.fadeOutStartRule', 'init.normalCastEndCleanup', 'init.sizeScaleArg4',
-                          'init.sizeScaleExtraFactor', 'shot.attach', 'shot.sizeScaleExtraFactor'])
+                         ['init.fadeOutStartRule', 'init.sizeScaleArg4', 'init.sizeScaleExtraFactor', 'shot.attach', 'shot.sizeScaleExtraFactor'])
 
     def test_no_placed_value_carries_the_fade_start_fixture_without_a_verified_rule(self):
         placed_values = [{field: value for field, value in POWER_STRIKE_DISPATCH['reviewedObservations'][stage]['placement'].items()
@@ -105,8 +119,43 @@ class RefusedPlacementTests(unittest.TestCase):
                 placement[field] = value
                 self.assert_stage_refused(stage, placement, f"field {field} contradicts its verified claim '{claim_key}'")
 
+    def test_an_adjust_life_gate_or_a_normal_cast_end_that_contradicts_pc2_is_refused(self):
+        adjust_gate = POWER_STRIKE_DISPATCH['reviewedObservations']['init']['placement']['adjustLifeGate']
+        lifetime_fixture = adjust_gate['lifetimeFixture']
+        for field, value, claim_key in (('adjustLifeGate', None, 'pc2/Q2/adjust-gate'),
+                                        ('adjustLifeGate', 'onCasterMagicAniStatusZero', 'pc2/Q2/adjust-gate'),
+                                        ('adjustLifeGate', {**adjust_gate, 'emitterNonNull': False}, 'pc2/Q2/adjust-gate'),
+                                        ('adjustLifeGate', {**adjust_gate, 'casterMagicAniStatus': 5}, 'pc2/Q2/adjust-gate'),
+                                        ('adjustLifeGate', {**adjust_gate, 'lifetimeFixture': {**lifetime_fixture, 'particleLifetimeSeconds': 2.08}},
+                                         'pc2/Q2/adjust-gate'),
+                                        ('normalCastEndCleanup', None, 'pc2/Q3/normal-end'),
+                                        ('normalCastEndCleanup', 'magic-cancel-destroys-last-to-first', 'pc2/Q3/normal-end')):
+            with self.subTest(field=field, value=value):
+                placement = power_strike_placement('init')
+                placement[field] = value
+                self.assert_stage_refused('init', placement, f"field {field} contradicts its verified claim '{claim_key}'")
+        for field in ('adjustLifeGate', 'normalCastEndCleanup'):
+            with self.subTest(claim=field):
+                miscited = power_strike_placement('init')
+                miscited['claimKeys'][field] = 'pc1b/Q6/cleanup'
+                self.assert_stage_refused('init', miscited, f"field {field} cites 'pc1b/Q6/cleanup', not its verified claim")
+                renamed_gap = power_strike_placement('init')
+                renamed_gap['gaps'][field] = 'unverified'
+                self.assert_stage_refused('init', renamed_gap, 'gaps must name exactly the null gap fields')
+
+    def test_an_init_cleanup_that_destroys_the_init_emitter_at_finalize_is_refused(self):
+        lifespan_end_claims = ['pc4/Q1/init-ended-by-lifespan-not-finalize', 'pc4/Q1/finalize-loops-walk-0x370']
+        for value in ('destroy-bone-attached', None):
+            with self.subTest(value=value):
+                placement = power_strike_placement('init')
+                placement['cleanupOnFinalize'] = value
+                self.assert_stage_refused('init', placement, re.escape(f'field cleanupOnFinalize contradicts its verified claim {lifespan_end_claims!r}'))
+        miscited = power_strike_placement('init')
+        miscited['claimKeys']['cleanupOnFinalize'] = 'pc1/Q4/finalize-clear-cancel'
+        self.assert_stage_refused('init', miscited, "field cleanupOnFinalize cites 'pc1/Q4/finalize-clear-cancel', not its verified claim")
+
     def test_a_named_gap_given_a_value_is_refused(self):
-        for stage, field, value in (('init', 'adjustLifeGate', 'onCasterMagicAniStatusZero'), ('init', 'fadeOutStartRule', 'shot-time-plus-0.7'),
+        for stage, field, value in (('init', 'fadeOutStartRule', 'shot-time-plus-0.7'),
                                     ('init', 'sizeScaleExtraFactor', 1.0), ('shot', 'sizeScaleExtraFactor', 1.0), ('shot', 'attach', 'none')):
             with self.subTest(stage=stage, field=field):
                 placement = power_strike_placement(stage)

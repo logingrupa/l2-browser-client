@@ -5,6 +5,7 @@ import { servedPowerStrikeRadiusUnits, servedPowerStrikeVolumeByte } from "./sup
 
 const optionIniSoundVolume = Math.fround(0.2);
 const powerStrikeBase = servedPowerStrikeVolumeByte / 255 * optionIniSoundVolume;
+const pc3OpenAlPinDigits = 7;
 const reaQ7GainCurve = [
   { distance: 0, relative: 1.0 },
   { distance: 40, relative: 0.98 },
@@ -23,22 +24,42 @@ describe("native PlaySound gain", () => {
 
   it.each(reaQ7GainCurve)("matches the REA Q7 gainCurve fixture for volume 250 and radius 40 at $distance UU", ({ distance, relative }) => {
     const gain = nativePlaySoundGain(servedPowerStrikeVolumeByte, servedPowerStrikeRadiusUnits, distance);
-    expect(gain.linear * gain.inverse).toBeCloseTo(relative, 12);
-    expect(gain.gain).toBeCloseTo(relative * powerStrikeBase, 12);
+    expect(gain.linear * gain.inverse).toBeCloseTo(relative, pc3OpenAlPinDigits);
+    expect(gain.gain).toBeCloseTo(relative * powerStrikeBase, pc3OpenAlPinDigits);
+  });
+
+  it("pins the PC-3 OpenAL check values for radius 40: 0.5428571 at 100 UU and 0 at 2000 UU", () => {
+    const at100Units = nativePlaySoundGain(255, servedPowerStrikeRadiusUnits, 100);
+    expect(at100Units.linear * at100Units.inverse).toBeCloseTo(0.5428571, pc3OpenAlPinDigits);
+    expect(nativePlaySoundGain(255, servedPowerStrikeRadiusUnits, 2000).gain).toBe(0);
+  });
+
+  it("takes the OpenAL reference as f32(max(r, 1) x 0.03999999910593033) and the listener distance as dUU x 0.04", () => {
+    const radius40 = nativePlaySoundGain(servedPowerStrikeVolumeByte, servedPowerStrikeRadiusUnits, 400);
+    expect(radius40.referenceDistanceOpenAlUnits).toBe(Math.fround(40 * 0.03999999910593033));
+    expect(radius40.inverse).toBe(radius40.referenceDistanceOpenAlUnits / (radius40.referenceDistanceOpenAlUnits + .5 * (400 * .04 - radius40.referenceDistanceOpenAlUnits)));
+    expect(nativePlaySoundGain(servedPowerStrikeVolumeByte, servedPowerStrikeRadiusUnits, 39).inverse).toBe(1);
   });
 
   it("takes the reference distance as at least 1 and clamps the volume term to 1", () => {
-    expect(nativePlaySoundGain(255 * 10, 0.5, 0)).toMatchObject({ referenceDistance: 1, base: 1, linear: 1, inverse: 1 });
+    expect(nativePlaySoundGain(255 * 10, 0.5, 0)).toMatchObject({ referenceDistanceOpenAlUnits: Math.fround(0.03999999910593033), base: 1, linear: 1, inverse: 1 });
+  });
+
+  it("uses 10 UU for the linear term of a radius 0 sound and the minimum OpenAL reference", () => {
+    const zeroRadius = nativePlaySoundGain(servedPowerStrikeVolumeByte, 0, 100);
+    expect(zeroRadius).toMatchObject({ outerRadiusUnits: 500, linear: 400 / 500, referenceDistanceOpenAlUnits: Math.fround(0.03999999910593033) });
+    expect(nativePlaySoundGain(servedPowerStrikeVolumeByte, 0, 500).gain).toBe(0);
   });
 
   it("follows the ambient radius multiplier and is silent beyond it", () => {
-    expect(nativePlaySoundGain(250, 120, 1250, 50).gain).toBeCloseTo(powerStrikeBase * (4750 / 6000) * (120 / (120 + .5 * 1130)), 12);
+    expect(nativePlaySoundGain(250, 120, 1250, 50).gain).toBeCloseTo(powerStrikeBase * (4750 / 6000) * (120 / (120 + .5 * 1130)), pc3OpenAlPinDigits);
     expect(nativePlaySoundGain(250, 120, 6001, 50).gain).toBe(0);
   });
 
   it("keeps the volume term without a listener and refuses unusable inputs", () => {
     expect(nativePlaySoundGain(servedPowerStrikeVolumeByte, servedPowerStrikeRadiusUnits, null)).toMatchObject({ distanceUnits: null, linear: 1, inverse: 1 });
-    expect(() => nativePlaySoundGain(250, 0, 0)).toThrow(RangeError);
+    expect(() => nativePlaySoundGain(250, -1, 0)).toThrow(RangeError);
+    expect(() => nativePlaySoundGain(250, Number.NaN, 0)).toThrow(RangeError);
     expect(() => nativePlaySoundGain(250, 40, Number.NaN)).toThrow(RangeError);
     expect(() => nativePlaySoundGain(250, 40, 0, 0)).toThrow(RangeError);
   });
@@ -47,7 +68,7 @@ describe("native PlaySound gain", () => {
     const attached = nativePlaySoundGain(servedPowerStrikeVolumeByte, servedPowerStrikeRadiusUnits, 100);
     const detached = detachedNativePlaySoundGain(attached, 400);
     expect(detached).toMatchObject({ linear: attached.linear, distanceUnits: 400 });
-    expect(detached.inverse).toBeCloseTo(40 / (40 + .5 * 360), 12);
+    expect(detached.inverse).toBeCloseTo(40 / (40 + .5 * 360), pc3OpenAlPinDigits);
     expect(detached.gain).toBeCloseTo(powerStrikeBase * attached.linear * detached.inverse, 12);
   });
 });
