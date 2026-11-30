@@ -1,6 +1,6 @@
 import { attackVoiceGroupRuleSource } from "../audio/attackVoiceGroup";
 import { nativePlaySoundAttenuation } from "../audio/nativePlaySoundGain";
-import { npcgrpSoundRadiusColumnBindingGap } from "../audio/spawnedActorCombatRoutes";
+import { npcAttackItemBranchGap, npcgrpSoundRadiusColumnBindingGap } from "../audio/spawnedActorCombatRoutes";
 import type { SpawnedActorCombatSoundRecord } from "../audio/spawnedActorCombatSounds";
 import type { VariableInfo } from "../ui/devSheet/types";
 import type { SpawnedActorSounds } from "./spawnedActorSoundWiring";
@@ -20,9 +20,9 @@ export function describeCombatSounds(combatSounds: Pick<SpawnedActorSounds, "com
   const lastOf = (roles: readonly SpawnedActorCombatSoundRecord["role"][]) => () =>
     recordText(inspection().recent.filter(record => roles.includes(record.role)).at(-1));
   return [
-    { name: "combat.attackItem", value: lastOf(["attackItem"]), values: "npcgrp or chargrp attack_sound pick at AnimNotify_AttackItem; weapongrp listed",
-      source: `AnimNotify_AttackItem 0x106bce40 and GetAttackItemSound 0x1061ec50 (verified-ca2): no chance gate, appRand() % count, IsPlaying gate on the attacker, `
-        + `at the attacker, float32(Vol / 255) with [CharSound] Vol and Radius or ${npcRowNumbersSource}`,
+    { name: "combat.attackItem", value: lastOf(["attackItem"]), values: "chargrp attack_sound pick at AnimNotify_AttackItem; weapongrp and NPC attackers listed",
+      source: `AnimNotify_AttackItem 0x106bce40 and GetAttackItemSound 0x1061ec50 (verified-ca2 :13, verified-ca1 Corrected :29): no chance gate, appRand() % count, `
+        + `IsPlaying gate on the attacker, at the attacker, float32(Vol / 255) with [CharSound] Vol and Radius; NPC attackers listed (${npcAttackItemBranchGap})`,
       status: "native" },
     { name: "combat.attackVoice", value: lastOf(["attackVoice"]), values: "chargrp attack voice group g at AnimNotify_AttackVoice; NPC attackers rejected",
       source: `AnimNotify_AttackVoice 0x106bd860 (verified-ca2): notify Volume +0x38, Radius +0x3c, plays when appRand() % 100 <= Random +0x40, IsPlaying gate, `

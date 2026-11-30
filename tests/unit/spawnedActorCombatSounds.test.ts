@@ -193,7 +193,7 @@ describe("player combat sounds on a supplied attack", () => {
     scene.advanceTo(.5);
     const details = Object.fromEntries(scene.combat.inspection().recent.map(record => [record.role, record.detail]));
     expect(details.attackVoice).toContain("AnimNotify_AttackVoice 0x106bd860 Fighter.AnimNotify_AttackVoice64 Volume +0x38, Radius +0x3c and Random +0x40 (verified-ca2)");
-    expect(details.attackItem).toContain("GetAttackItemSound 0x1061ec50 (verified-ca2) chargrp list at ALAudio.int [CharSound] Vol and Radius");
+    expect(details.attackItem).toContain("GetAttackItemSound 0x1061ec50 (verified-ca2 :13, verified-ca1 Corrected :29) chargrp list at ALAudio.int [CharSound] Vol and Radius");
     expect(details.defense).toContain("GetDefenseItemSound 0x1061f0a0 (verified-ca2) npcgrp list at +0xd0 vol and +0xcc radius in actor-sounds:npc:20001 "
       + "(npcgrp-sound-radius-column-binding)");
     expect(Object.values(details).join(" ")).not.toContain("unverified");
@@ -320,16 +320,14 @@ describe("player combat sounds on a supplied attack", () => {
       ["defense", "listed", "defense-armor-slot-undecoded:2369"], ["damage", "played", ""]]);
   });
 
-  it("plays an NPC attacker's npcgrp AttackItem at its row numbers and rejects its AttackVoice without a draw", () => {
-    const scene = combatScene({ npcAttacker: true, draws: [0] });
+  it("lists an NPC attacker's AttackItem under its unverified getter branch and rejects its AttackVoice, with no draw and no voice", () => {
+    const scene = combatScene({ npcAttacker: true });
     scene.attack(0x80);
     scene.advanceTo(.45);
     expect(scene.records()).toEqual([["attackVoice", "skipped", "attack-voice-npc-attacker-rejected"],
-      ["attackItem", "played", expect.stringContaining("npcgrp.attack_sound1[1/1] MonSound.gremlin_atk_1; GetAttackItemSound 0x1061ec50 (verified-ca2) npcgrp list")],
+      ["attackItem", "listed", "combat-role-route-unresolved:npcgrp/attackItem (npc-attack-item-branch-unverified)"],
       ["miss", "listed", "attack-miss-sound-route-unverified"]]);
-    expect(scene.combat.inspection().recent[1]).toMatchObject({ pawnId: "local-player", playSoundVolume: Math.fround(250 / 255), radiusUnits: 50 });
-    expect(scene.voices.map(voice => voice.key)).toEqual(["key:MonSound.gremlin_atk_1"]);
-    expect(scene.draws).toEqual([]);
+    expect(scene.voices).toEqual([]);
   });
 
   it("drops an attack record once the attacker starts another animation, so its notifies play nothing", () => {
@@ -353,8 +351,8 @@ describe("player combat sounds on a supplied attack", () => {
     const scene = combatScene({ draws: [50, 1, 4, 0, 70, 0] });
     const gapNames = scene.combat.inspection().namedGaps.map(gap => gap.name);
     expect(gapNames).toEqual(["cursed-weapon-level-source", "riding-weapon-type", "soulshot-wire-argument-hop", "shield-defense-fallback",
-      "equipped-item-bundles-not-built", "npcgrp-sound-radius-column-binding", "skill-effect-shot-upstream-gates-unaudited", "process-hit-wall-defense-not-ported",
-      "attack-miss-sound-route-unverified"]);
+      "equipped-item-bundles-not-built", "npcgrp-sound-radius-column-binding", "npc-attack-item-branch-unverified", "skill-effect-shot-upstream-gates-unaudited",
+      "process-hit-wall-defense-not-ported", "attack-miss-sound-route-unverified"]);
     for (const retiredGap of ["attack-notify-volume-route-unverified", "defense-item-sound-settings-unverified", "attack-voice-threshold-comparison-unverified"]) {
       expect(gapNames).not.toContain(retiredGap);
     }

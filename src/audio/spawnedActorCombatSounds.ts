@@ -9,7 +9,7 @@ import type { NativePawnSoundLedger } from "./nativePawnSounds";
 import { distanceUnitsBetween, nativePlaySoundGain } from "./nativePlaySoundGain";
 import {
   appRandPercentRange, attackHitBranch, attackItemSoundSettings, attackVoiceSoundSettings, combatRandomSource, damageSoundSettings, defenseSoundSettings,
-  isNpcPawn, percentGatePasses, playSoundVolumeArgument, roleSoundSet, spawnedActorCombatNamedGaps,
+  isNpcPawn, npcAttackItemBranchGap, percentGatePasses, playSoundVolumeArgument, roleSoundSet, spawnedActorCombatNamedGaps,
   type CombatNamedGap, type CombatPlaySoundSettings, type CombatSettingsRead,
 } from "./spawnedActorCombatRoutes";
 import type { WorldAudioMixer, WorldAudioVector } from "./WorldAudioMixer";
@@ -152,6 +152,8 @@ export function createSpawnedActorCombatSounds(options: SpawnedActorCombatSounds
 
   const attackItemSound = (attempt: CombatSoundAttempt, attacker: SpawnedActorCombatActor) => {
     const pawnId = attacker.entity.id;
+    if (isNpcPawn(attacker.entity)) { remember(attempt, { role: "attackItem", pawnId, outcome: "listed",
+      detail: `combat-role-route-unresolved:npcgrp/attackItem (${npcAttackItemBranchGap})` }); return; }
     const handSlotItemIds = undecodedHandSlotItemIds(attacker.entity);
     if (handSlotItemIds.length > 0) {
       remember(attempt, { role: "attackItem", pawnId, outcome: "listed", detail: `attack-item-hand-slot-undecoded:${handSlotItemIds.join(",")}` }); return;
@@ -160,7 +162,7 @@ export function createSpawnedActorCombatSounds(options: SpawnedActorCombatSounds
     if ("reason" in bundle) { remember(attempt, { role: "attackItem", pawnId, outcome: "listed", detail: bundle.reason }); return; }
     const soundSet = roleSoundSet(bundle, "attackItem");
     if ("reason" in soundSet) { remember(attempt, { role: "attackItem", pawnId, outcome: "listed", detail: soundSet.reason }); return; }
-    const settings = settingsOrList(attempt, "attackItem", pawnId, attackItemSoundSettings(attacker.entity, bundle));
+    const settings = settingsOrList(attempt, "attackItem", pawnId, attackItemSoundSettings(bundle));
     if (settings) playSlot(attempt, "attackItem", pawnId, soundSet, settings, true);
   };
 
