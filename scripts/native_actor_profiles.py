@@ -145,7 +145,7 @@ def resolved_profile(selection, definition, units, mesh_export):
 def _extract_bundle(client, recipe, output, save):
     tables = {'npcname': decode_table(client, 'npcname', source_filename=recipe['nameTable']),
         'npcgrp': decode_table(client, 'npcgrp')}
-    row_spans = {name: npc_table_row_spans(table, trusted_decoded_table(client, table)) for name, table in tables.items()}
+    row_spans = {name: npc_table_row_spans(name, table, trusted_decoded_table(client, table)) for name, table in tables.items()}
     packages = SourcePackages(client)
     defaults = DefaultReader(client, packages, output / '.work', save, None)
     profiles, selections, mesh_sources, excluded_profiles = [], [], [], []

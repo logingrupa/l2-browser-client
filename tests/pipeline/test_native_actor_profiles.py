@@ -277,7 +277,11 @@ class ExtractBundleTests(unittest.TestCase):
         tables = {name: {'source': source, 'sourceSha256': reference_source_sha256s[source], 'data': {'npc': []},
                          'decodedSha256': hashlib.sha256(DECODED_TABLE_PAYLOADS[source]).hexdigest()}
                   for name, source in (('npcgrp', 'system/npcgrp.dat'), ('npcname', 'system/npcname-e.dat'))}
-        self.reference_hash_requests, self.table_reads = [], []
+        self.reference_hash_requests, self.table_reads, self.audited_table_sources = [], [], {}
+
+        def audited_table_spans(table_name, table, decoded):
+            self.audited_table_sources[table_name] = table['source']
+            return table['source']
 
         def require_equal_file_with_sha256(relative_path):
             self.reference_hash_requests.append(relative_path)
@@ -297,7 +301,9 @@ class ExtractBundleTests(unittest.TestCase):
                 patch.object(profiles, 'SourcePackages', synthetic_source_packages(export_objects)), \
                 patch.object(profiles, 'DefaultReader', SyntheticDefaultReader), \
                 patch.object(profiles, 'select_exact_npc_rows_without_mesh_substitution', return_value=[(0, {}), (0, {})]), \
-                patch.object(profiles, 'decode413', side_effect=lambda raw: (None, decoded_table_payloads[raw.decode('utf-8')])),                 patch.object(profiles, 'npc_table_row_spans', side_effect=lambda table, decoded: table['source']),                 patch.object(profiles, 'audited_npc_table_row', return_value={}), \
+                patch.object(profiles, 'decode413', side_effect=lambda raw: (None, decoded_table_payloads[raw.decode('utf-8')])), \
+                patch.object(profiles, 'npc_table_row_spans', side_effect=audited_table_spans), \
+                patch.object(profiles, 'audited_npc_table_row', return_value={}), \
                 patch.object(profiles, 'require_reference_client', return_value=guard), \
                 patch.object(profiles, 'file_hash', side_effect=AssertionError('extraction streams no source file again')):
             bundle = profiles._extract_bundle(Path('client'), recipe, Path('output'), save)
@@ -309,6 +315,10 @@ class ExtractBundleTests(unittest.TestCase):
         self.assertEqual(bundle['excludedProfiles'], [{'npcId': 42, 'field': 'CollisionHeight'}])
         self.assertEqual(bundle['unsupported'], [])
         self.assertEqual((bundle['coverage']['requestedProfiles'], bundle['coverage']['resolvedProfiles']), (2, 1))
+
+    def test_each_npc_table_is_row_audited_under_its_own_table_name(self):
+        self.extract_bundle([RESOLVED_PROFILE])
+        self.assertEqual(self.audited_table_sources, {'npcname': 'system/npcname-e.dat', 'npcgrp': 'system/npcgrp.dat'})
 
     def test_a_class_matching_one_export_ignoring_case_records_the_requested_and_the_export_spelling(self):
         requested = dict(RESOLVED_PROFILE, expectedActorClass='LineageMonster.Resolved')

@@ -11,6 +11,7 @@ sys.path.insert(0, str(ROOT / 'scripts'))
 from native_assets import Converter, sha
 from native_assets_lib.gltf import Document
 from native_assets_lib.source_table_binding import material_overrides_by_slot, source_slot_bindings, verify_source_table_binding
+from native_catalog.table_layout_pins import CLIENT_DERIVED_LAYOUTS
 from native_catalog.tables import CRYPTO_SOURCE, SCHEMA_ROOT, decode_table
 from reference_client_guard import REFERENCE_CLIENT_LOCK_PATH
 from reference_client_lock_fixture import lock_client_as_reference_root
@@ -25,7 +26,7 @@ NPCGRP_SOURCE_BYTES = b'arbitrary npcgrp bytes'
 
 
 def synthetic_npcgrp_table(textures):
-    return {'schema': {'file': 'dats/npcgrp.xml'}, 'decodedSha256': sha(b'synthetic decoded npcgrp'),
+    return {'schema': {'file': CLIENT_DERIVED_LAYOUTS['npcgrp']['file']}, 'decodedSha256': sha(b'synthetic decoded npcgrp'),
             'data': {'npc': [{'npc_id': 1, 'mesh_name': FIXTURE_MESH,
                               'texture_name': [{'param_texture_name': texture} for texture in textures]}]}}
 

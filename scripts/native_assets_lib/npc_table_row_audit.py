@@ -5,9 +5,6 @@ import xml.etree.ElementTree as ET
 from native_catalog.tables import checked_bytes, read_nodes, read_value, table_layout_schema
 from native_catalog.ue2 import FormatError, Reader
 
-NPC_TABLE_LAYOUT_NAME = 'npcgrp'
-
-
 class NpcTableRowSpans(NamedTuple):
     table: dict
     decoded: bytes
@@ -15,11 +12,11 @@ class NpcTableRowSpans(NamedTuple):
     spans: tuple
 
 
-def npc_table_row_layout(table):
+def npc_table_row_layout(table_name, table):
     schema = table['schema']
-    layout_schema = table_layout_schema(NPC_TABLE_LAYOUT_NAME)
+    layout_schema = table_layout_schema(table_name)
     if (schema['file'], schema['sha256']) != (layout_schema.name, layout_schema.sha256):
-        raise FormatError(f'NPC table was decoded with {schema["file"]}, not the pinned layout {layout_schema.name}')
+        raise FormatError(f'NPC table {table_name} was decoded with {schema["file"]}, not the pinned layout {layout_schema.name}')
     document = ET.fromstring(checked_bytes(layout_schema.path, layout_schema.sha256))
     layouts = [node for node in document if node.get('pattern') == schema['layout']]
     if len(layouts) != 1:
@@ -31,8 +28,8 @@ def npc_table_row_layout(table):
     return layout[1]
 
 
-def npc_table_row_spans(table, decoded):
-    row_layout = npc_table_row_layout(table)
+def npc_table_row_spans(table_name, table, decoded):
+    row_layout = npc_table_row_layout(table_name, table)
     reader = Reader(decoded)
     if read_value(reader, 'UINT') != len(table['data']['npc']):
         raise FormatError('NPC row audit count/index mismatch')
