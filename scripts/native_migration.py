@@ -11,6 +11,7 @@ import zipfile
 
 from native_assets import Converter, UMODEL, hash_file, verify_archive
 from native_assets_lib.gltf import json_bytes
+from native_assets_lib.recipe_bound_tables import decode_recipe_bound_tables
 from native_source_stage import inventory, read_manifest, stage, verify_sources
 from native_texture_validation import verify_texture_products
 from reference_client_guard import require_reference_client
@@ -230,12 +231,13 @@ def run_migration(recipe, client, output, manifest, source_inventory=None):
         started = time.monotonic()
         try:
             if job['adapter'] == 'assets':
-                if not isinstance(request, list) or not request:
+                if not isinstance(request, list) or not request or not all(isinstance(entry, dict) for entry in request):
                     raise ValueError('Asset recipe must contain requests')
+                bound_tables_by_name = decode_recipe_bound_tables(client, request)
                 for index, entry in enumerate(request):
                     identity = job['id'] + ':' + str(index)
                     try:
-                        result = converter.convert(entry)
+                        result = converter.convert(entry, bound_tables_by_name=bound_tables_by_name)
                         path = Path(result['file'])
                         asset = read_json(path.parent / 'asset.json')
                         jobs.append({'id': identity, 'recipe': job['recipe'], 'requestIndex': index, 'support': 'converted', 'assetId': result['id'], 'sha256': result['sha256'], 'path': path.relative_to(output).as_posix(), 'limitations': asset['limitations']})

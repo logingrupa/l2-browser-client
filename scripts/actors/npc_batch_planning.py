@@ -10,9 +10,12 @@ from actors.npc_profile_pack_membership import npc_profile_pack_membership
 from actors.npc_requests import (CONVERTER_REFUSED_REASON_PREFIX, NPC_NAME_EMPTY_REASON, NPC_NAME_ROW_MISSING_REASON, NPC_PROFILE_STEP,
                                  NpcBatchError, npc_profile_selection, npc_profiles_recipe)
 from native_actor_profiles import (ACTOR_CLASS_INHERITANCE_MESSAGE, MAXIMUM_NPC_PROFILE_BUNDLES, MAXIMUM_PROFILES_PER_BUNDLE,
-                                   NATIVE_SKELETAL_MESH_EXPORT_KIND, UNMATCHED_ACTOR_CLASS_MESSAGE, UNMATCHED_NPC_MESH_MESSAGE)
-from native_assets_lib.qualified_export_names import is_actor_class_chain, package_export_objects, unique_qualified_export_match
+                                   NATIVE_SKELETAL_MESH_EXPORT_KIND)
+from native_assets_lib.qualified_export_names import (UNMATCHED_ACTOR_CLASS_MESSAGE, UNMATCHED_NPC_MESH_MESSAGE, is_actor_class_chain,
+                                                      package_export_objects, unique_qualified_export_match)
 from native_assets_lib.class_default_inheritance import MAX_CLASSES
+from native_catalog.table_layouts.npcgrp_table_layout import NPCGRP_TABLE_LAYOUT
+from native_catalog.table_layouts.npcname_table_layout import NPCNAME_TABLE_LAYOUT
 from native_store.canonical_json import canonical_json_bytes
 from reference_client_guard import ReferenceClientLockError
 
@@ -64,11 +67,11 @@ def read_census_and_npc_tables(project_root, client_root, decode_table):
     table_paths = {table['table']: table['path'] for table in census['tables']}
     census_sha256s = {table['table']: table['sha256'] for table in census['tables']}
     name_table = PurePosixPath(table_paths['npcname']).name
-    npcgrp = decode_table(client_root, 'npcgrp')
-    npcname = decode_table(client_root, 'npcname', source_filename=name_table)
+    npcgrp = decode_table(client_root, NPCGRP_TABLE_LAYOUT)
+    npcname = decode_table(client_root, NPCNAME_TABLE_LAYOUT, source_filename=name_table)
     for name, table in (('npcgrp', npcgrp), ('npcname', npcname)):
         if table['source'] != table_paths[name] or table['sourceSha256'] != census_sha256s[name]:
-            raise NpcBatchError(f'{ACTOR_UNIT_CENSUS_RELATIVE_PATH} was built from another {name}; rerun actor_census.py')
+            raise NpcBatchError(f'{ACTOR_UNIT_CENSUS_RELATIVE_PATH} was built from another {name}; rerun the actor census')
     return census, npcgrp, npcname, name_table
 
 

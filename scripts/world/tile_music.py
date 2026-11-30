@@ -5,11 +5,12 @@ from typing import NamedTuple
 
 from native_assets_lib.gltf import json_bytes
 from native_assets_lib.world_music import KIND as MUSIC_KIND, encode, encoder_identity, music_volumes, restore_l2_ogg, unpatch
+from native_catalog.table_layouts.musicinfo_table_layout import MUSICINFO_TABLE_LAYOUT
 from native_catalog.tables import decode_table
 from native_store.verified_file_writes import sha256_hex
 from native_store.file_identity import file_identity
 from native_store.store_paths import REPOSITORY_ROOT
-from world.music_volume_join import MUSICINFO_TABLE, join_music_volumes, musicinfo_rows
+from world.music_volume_join import join_music_volumes, musicinfo_rows
 from world.error_detail import conversion_failure_reason
 from world.tile_census_validation import GAP_STATUS
 from world.tile_step_gap_rows import FAILED_STATUS
@@ -126,7 +127,7 @@ def convert_tile_music(client, client_access, tile_id, lock_record, map_data, mu
     volumes, refusal = tile_music_volumes(map_data, f'maps/{tile_id}.unr', gaps)
     if not volumes:
         return TileMusic(None, {'volumes': 0, 'musicVolumeRefusal': refusal}, [])
-    decoded = decode_table(client, MUSICINFO_TABLE)
+    decoded = decode_table(client, MUSICINFO_TABLE_LAYOUT)
     lock_rows = lock_equal_paths(client_access)
     joins, join_gaps = join_music_volumes(volumes, musicinfo_rows(decoded), lock_rows)
     for join_gap in join_gaps:

@@ -13,7 +13,7 @@ sys.path.insert(0, str(ROOT / 'scripts'))
 sys.path.insert(0, str(ROOT / 'tests' / 'pipeline'))
 
 from actors import skill_effect_conversion
-from actors.npc_store_records import file_output_record
+from actors.actor_store_files import file_output_record
 from actors.skill_binding_table import skill_bindings_by_visual_root
 from actors.skill_source_dispatch_unit import SkillSourceDispatchUnits
 from actors.skill_effect_conversion import (ROOT_OUTCOME_RECORD_NAME, STAGED_EFFECTS_FOLDER, STAGED_MANIFEST_NAME, convert_skill,

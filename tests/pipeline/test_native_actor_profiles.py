@@ -279,8 +279,8 @@ class ExtractBundleTests(unittest.TestCase):
                   for name, source in (('npcgrp', 'system/npcgrp.dat'), ('npcname', 'system/npcname-e.dat'))}
         self.reference_hash_requests, self.table_reads, self.audited_table_sources = [], [], {}
 
-        def audited_table_spans(table_name, table, decoded):
-            self.audited_table_sources[table_name] = table['source']
+        def audited_table_spans(pin, table, decoded):
+            self.audited_table_sources[pin.name] = table['source']
             return table['source']
 
         def require_equal_file_with_sha256(relative_path):
@@ -297,7 +297,7 @@ class ExtractBundleTests(unittest.TestCase):
             saved[name] = data
             return name
 
-        with patch.object(profiles, 'decode_table', side_effect=lambda client, name, **options: tables[name]), \
+        with patch.object(profiles, 'decode_table', side_effect=lambda client, pin, **options: tables[pin.name]), \
                 patch.object(profiles, 'SourcePackages', synthetic_source_packages(export_objects)), \
                 patch.object(profiles, 'DefaultReader', SyntheticDefaultReader), \
                 patch.object(profiles, 'select_exact_npc_rows_without_mesh_substitution', return_value=[(0, {}), (0, {})]), \

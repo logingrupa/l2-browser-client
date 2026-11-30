@@ -129,7 +129,7 @@ def require_skill_dispatch_candidates(document, lock_path):
 
 def read_skill_dispatch_candidates(project_root, lock_path=REFERENCE_CLIENT_LOCK_PATH):
     path = Path(project_root) / SKILL_DISPATCH_CANDIDATES_RELATIVE_PATH
-    require(path.is_file(), 'is missing; run scripts/actors/skill_dispatch_candidate_recipe.py')
+    require(path.is_file(), 'is missing; rerun the skill dispatch candidate recipe')
     payload = path.read_bytes()
     document = require_skill_dispatch_candidates(read_strict_json_bytes(payload, SKILL_DISPATCH_CANDIDATES_RELATIVE_PATH), lock_path)
     return {'path': SKILL_DISPATCH_CANDIDATES_RELATIVE_PATH, 'sha256': hashlib.sha256(payload).hexdigest(), 'document': document}

@@ -71,7 +71,7 @@ class BatchLifecycleTests(unittest.TestCase):
         def command(job, source_root, source_lock, output, project_root=ROOT):
             return ['fake-converter', '--id', job['id'], '--output', str(output)]
 
-        def collect(job, output, source_lock, project_root=ROOT):
+        def collect(job, output, source_root, source_lock, project_root=ROOT):
             status = self.behaviors.get(job['id'], {}).get('status', 'converted')
             if self.behaviors.get(job['id'], {}).get('collect_error'):
                 raise ValueError('Fixture product is invalid')

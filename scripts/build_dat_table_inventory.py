@@ -4,52 +4,32 @@ from pathlib import Path
 import re
 import sys
 
+from dat_table_inventory_validation import (DEFAULT_INVENTORY_OUTPUT_PATH, ELBERA_EVIDENCE_COUNT_SOURCE, ELBERA_EVIDENCE_RECORD_COUNTS,
+                                            EXPECTED_DAT_TABLE_COUNT, REPOSITORY_ROOT, UNKNOWN_RECORD_COUNT, DatTableInventoryError,
+                                            validate_dat_table_inventory)
 from data.hair_table_adapter import ELBERA_HAIR_SELECTION_SCRIPT_PATH, HAIR_TABLE_FIELD_PROOF, HAIR_TABLE_PARSERS
 from data.pinned_elbera_module import ELBERA_COMMIT, ELBERA_ROOT
-from native_catalog.table_layout_pins import CLIENT_DERIVED_LAYOUTS
+from native_catalog.table_format_pins import DESCRIPTOR_SHA256
+from native_catalog.table_layouts.all_table_layouts import ALL_TABLE_LAYOUTS
 from native_catalog.table_source_resolver import descriptor_layout_for_file_name
-from native_catalog.tables import DESCRIPTOR_FILE, SCHEMA_HASHES, SCHEMA_ROOT, interlude_descriptor_links
+from native_catalog.tables import SCHEMA_ROOT, interlude_descriptor_links
 from native_store.catalog_writer import STORE_CATALOG_NAME, read_pinned_file, require_file_pin, validate_catalog_record
 from native_store.gap_rows import read_gap_rows
 from reference_client_guard import require_reference_client
 from reference_tree_lock_digest import reference_tree_lock_sha256
 
-REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_INVENTORY_OUTPUT_PATH = REPOSITORY_ROOT / 'docs' / 'parts' / 'data' / 'dat-table-inventory.json'
 DEFAULT_DECODED_TABLES_CATALOG_PATH = REPOSITORY_ROOT / 'artifacts' / 'lane-store' / 'data-ui' / 'l2' / STORE_CATALOG_NAME
 DECODE_STEP = 'decode'
 INVENTORY_SCHEMA_VERSION = 1
-EXPECTED_DAT_TABLE_COUNT = 40
 SYSTEM_DAT_PATH_PATTERN = re.compile(r'system/([^/]+)\.dat', re.IGNORECASE)
-UNKNOWN_RECORD_COUNT = 'unknown'
-ELBERA_EVIDENCE_COUNT_SOURCE = 'docs/PORT_SCOPE.md section 2 (Elbera extract_gamedata.py)'
-ELBERA_EVIDENCE_RECORD_COUNTS = {
-    'npcgrp': 6519,
-    'npcname-e': 6519,
-    'itemname-e': 9238,
-    'etcitemgrp': 6911,
-    'weapongrp': 1313,
-    'armorgrp': 1014,
-    'skillgrp': 29812,
-    'skillname-e': 29812,
-    'sysstring-e': 2083,
-    'systemmsg-e': 2083,
-    'actionname-e': 102,
-}
 ELBERA_PARSER_SOURCES = {table: (ELBERA_HAIR_SELECTION_SCRIPT_PATH, function_name) for table, function_name in HAIR_TABLE_PARSERS.items()}
 ELBERA_PARSER_PRESENT_STATUS = 'Elbera parser present, unverified'
 LAYOUT_NOT_DECODED_STATUS = 'layout pinned, not decoded'
-ROUTES = ('local-decoded', 'local-layout-only', 'elbera', 'none')
-ROW_FIELDS = ('table', 'file', 'descriptorLayout', 'layout', 'route', 'recordCount', 'countSource', 'status')
 NOT_LOCK_EQUAL_STATUS = 'E: copy not equal to IMPORTA-PC'
 DECODED_TABLE_COUNT_SOURCE = 'scripts/data/convert_tables.py decode_table on lock-equal E:/Lineage2-client/'
 ELBERA_ADAPTER_COUNT_SOURCE = (f'scripts/data/hair_table_adapter.py (Elbera {Path(ELBERA_HAIR_SELECTION_SCRIPT_PATH).name} at {ELBERA_COMMIT})'
                                ' on lock-equal E:/Lineage2-client/')
 ELBERA_ADAPTER_DECODED_STATUS = f'decoded by Elbera adapter, {HAIR_TABLE_FIELD_PROOF}'
-
-
-class DatTableInventoryError(ValueError):
-    pass
 
 
 def classify_dat_table(file_name, links, elbera_parser_statuses):
@@ -159,27 +139,6 @@ def count_elbera_route_table(row, elbera_parser_statuses, source_sha256, decoded
     return undecoded_count(row['table'], elbera_parser_statuses[row['table']])
 
 
-def validate_dat_table_inventory(inventory):
-    rows = inventory['rows']
-    if len(rows) != EXPECTED_DAT_TABLE_COUNT:
-        raise DatTableInventoryError(f'inventory has {len(rows)} rows, expected {EXPECTED_DAT_TABLE_COUNT}')
-    tables = [row['table'] for row in rows]
-    if tables != sorted(tables) or len(set(tables)) != len(tables):
-        raise DatTableInventoryError('inventory rows must be unique and sorted by table')
-    for row in rows:
-        if tuple(sorted(row)) != tuple(sorted(ROW_FIELDS)) or row['route'] not in ROUTES:
-            raise DatTableInventoryError(f'inventory row {row.get("table")} has unexpected fields or route')
-        count = row['recordCount']
-        minimum_count = 0 if row['route'] == 'local-decoded' else 1
-        if count == UNKNOWN_RECORD_COUNT:
-            if row['countSource'] is not None:
-                raise DatTableInventoryError(f'unknown count of {row["table"]} names a source')
-        elif not isinstance(count, int) or isinstance(count, bool) or count < minimum_count or not row['countSource']:
-            raise DatTableInventoryError(
-                f'record count of {row["table"]} is not a sourced integer of at least {minimum_count} on route {row["route"]}')
-    return inventory
-
-
 def build_dat_table_inventory(client_access, elbera_root, decoded_tables_catalog_path, schema_root=SCHEMA_ROOT):
     links = interlude_descriptor_links(schema_root)
     elbera_parser_statuses = elbera_parser_presence(elbera_root)
@@ -192,7 +151,7 @@ def build_dat_table_inventory(client_access, elbera_root, decoded_tables_catalog
         if row['layout'] is not None:
             source_sha256 = lock_equal_source_sha256(client_access, file_name)
             row.update(count_descriptor_linked_table(row, source_sha256, decoded_records_by_table, decode_gap_rows_by_key))
-            in_use_slots = CLIENT_DERIVED_LAYOUTS.get(row['layout'], {}).get('inUseSlots')
+            in_use_slots = ALL_TABLE_LAYOUTS[row['layout']].in_use_slots if row['layout'] in ALL_TABLE_LAYOUTS else None
             if row['route'] == 'local-decoded' and in_use_slots is not None:
                 row['status'] = in_use_slot_status(Path(decoded_tables_catalog_path).parent, decoded_records_by_table[row['table']],
                                                    in_use_slots)
@@ -204,7 +163,7 @@ def build_dat_table_inventory(client_access, elbera_root, decoded_tables_catalog
         rows.append(row)
     return validate_dat_table_inventory({
         'schemaVersion': INVENTORY_SCHEMA_VERSION,
-        'descriptorSha256': SCHEMA_HASHES[DESCRIPTOR_FILE],
+        'descriptorSha256': DESCRIPTOR_SHA256,
         'referenceTreeLockSha256': reference_tree_lock_sha256(client_access.lock.document),
         'rows': sorted(rows, key=lambda row: row['table']),
     })

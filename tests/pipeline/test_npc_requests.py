@@ -13,6 +13,7 @@ from unittest.mock import Mock, patch
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPOSITORY_ROOT / 'scripts'))
 
+from native_catalog.table_layouts.all_table_layouts import ALL_TABLE_LAYOUTS
 from actors import convert_actors, npc_conversion
 from actors.actor_unit_inventory import ACTOR_UNIT_CENSUS_RELATIVE_PATH, NPC_MODEL_UNIT_KIND, conversion_unit_key
 from actors.npc_requests import (animation_reference_gap_reason, label_npc_sound_identities, npc_effect_binding_record, npc_model_request,
@@ -205,7 +206,7 @@ class ConvertNpcGapTests(unittest.TestCase):
         census_path.parent.mkdir(parents=True)
         census_path.write_text(json.dumps(census), encoding='utf-8')
         tables = {'npcgrp': self.npcgrp, 'npcname': self.npcname}
-        patcher = patch.object(npc_conversion, 'decode_table', side_effect=lambda root, name, **options: tables[name])
+        patcher = patch.object(npc_conversion, 'decode_table', side_effect=lambda root, pin, **options: tables[pin.name])
         patcher.start()
         self.addCleanup(patcher.stop)
 
@@ -349,8 +350,8 @@ class GremlinProfileRecipeFromDecodedRowsTests(unittest.TestCase):
         census = json.loads((REPOSITORY_ROOT / ACTOR_UNIT_CENSUS_RELATIVE_PATH).read_bytes())
         name_table = PurePosixPath(next(table['path'] for table in census['tables'] if table['table'] == 'npcname')).name
         client_root = require_reference_client(REFERENCE_CLIENT_ROOT).root
-        npcgrp_row = next(row for row in decode_table(client_root, 'npcgrp')['data']['npc'] if row['npc_id'] == 20001)
-        npcname_row = next(row for row in decode_table(client_root, 'npcname', source_filename=name_table)['data']['npc'] if row['id'] == 20001)
+        npcgrp_row = next(row for row in decode_table(client_root, ALL_TABLE_LAYOUTS['npcgrp'])['data']['npc'] if row['npc_id'] == 20001)
+        npcname_row = next(row for row in decode_table(client_root, ALL_TABLE_LAYOUTS['npcname'], source_filename=name_table)['data']['npc'] if row['id'] == 20001)
         selection = {'mesh': npcgrp_row['mesh_name'], 'textures': [slot['param_texture_name'] for slot in npcgrp_row['texture_name']]}
         recipe = npc_profile_recipe(20001, npcname_row, npcgrp_row, model_catalog_id_of(selection), name_table)
         self.assertEqual(recipe['profiles'][0]['expectedMesh'], 'LineageMonsters.gremlin_m00')

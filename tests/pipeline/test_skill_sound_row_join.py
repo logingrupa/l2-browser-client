@@ -9,6 +9,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from native_catalog.table_layouts.all_table_layouts import ALL_TABLE_LAYOUTS
 from actors.actor_sound_bindings import actor_sound_selections, build_actor_sound_recipe, skill_sound_row_actor_row, skill_sound_row_key
 from actors.actor_sound_conversion import bundle_store_state
 from actors.combat_role_routes import bind_combat_role_routes, combat_route_table_manifest
@@ -57,7 +58,7 @@ EXPLOSION_MEMBER_VALUES = {'spelleffect_sound_3': 'SkillSound.explosion_first', 
 
 
 def descriptor_fields():
-    return [(node.get('name'), node.get('reader')) for node in descriptor_record_collection(interlude_table_layout(SKILL_SOUND_TABLE)[1])]
+    return [(node.get('name'), node.get('reader')) for node in descriptor_record_collection(interlude_table_layout(ALL_TABLE_LAYOUTS[SKILL_SOUND_TABLE])[1])]
 
 
 def power_strike_served_row():
@@ -260,7 +261,7 @@ class SkillSoundColumnProofTests(unittest.TestCase):
 class PowerStrikeSkillSoundJoinTests(ActorSoundCorpusFixture):
     def power_strike_binding(self):
         row = power_strike_served_row()
-        manifest = combat_route_table_manifest(SKILL_SOUND_TABLE, SERVED_SKILLSOUNDGRP_DESCRIPTOR_SHA256, interlude_table_layout(SKILL_SOUND_TABLE)[1],
+        manifest = combat_route_table_manifest(SKILL_SOUND_TABLE, SERVED_SKILLSOUNDGRP_DESCRIPTOR_SHA256, interlude_table_layout(ALL_TABLE_LAYOUTS[SKILL_SOUND_TABLE])[1],
                                                [row], lambda reference: True)
         return row, bind_combat_role_routes(manifest, None, read_combat_sound_route_recipe(ROOT))
 
@@ -383,7 +384,7 @@ class PowerStrikeSkillSoundJoinTests(ActorSoundCorpusFixture):
         recipe = copy.deepcopy(read_combat_sound_route_recipe(ROOT))
         cast = next(entry for entry in recipe['document']['routes'] if entry['table'] == SKILL_SOUND_TABLE and entry['role'] == 'cast')
         cast['members'][0]['volume']['ordinalConstant'] = 99
-        manifest = combat_route_table_manifest(SKILL_SOUND_TABLE, SERVED_SKILLSOUNDGRP_DESCRIPTOR_SHA256, interlude_table_layout(SKILL_SOUND_TABLE)[1],
+        manifest = combat_route_table_manifest(SKILL_SOUND_TABLE, SERVED_SKILLSOUNDGRP_DESCRIPTOR_SHA256, interlude_table_layout(ALL_TABLE_LAYOUTS[SKILL_SOUND_TABLE])[1],
                                                [row], lambda reference: True)
         self.assertEqual(bind_combat_role_routes(manifest, None, recipe)['unresolved']['cast']['detail'],
                          'recipe member 0 at DAT field 5 matches 0 decoded skillsoundgrp fields')

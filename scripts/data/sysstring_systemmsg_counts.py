@@ -10,8 +10,10 @@ import hashlib
 import json
 from typing import NamedTuple
 
-from build_dat_table_inventory import ELBERA_EVIDENCE_COUNT_SOURCE, ELBERA_EVIDENCE_RECORD_COUNTS
+from dat_table_inventory_validation import ELBERA_EVIDENCE_COUNT_SOURCE, ELBERA_EVIDENCE_RECORD_COUNTS
 from native_assets_lib.asset_manifest import reference_client_build
+from native_catalog.table_layouts.sysstring_table_layout import SYSSTRING_TABLE_LAYOUT
+from native_catalog.table_layouts.systemmsg_table_layout import SYSTEMMSG_TABLE_LAYOUT
 from native_catalog.table_source_resolver import descriptor_layout_for_file_name
 from native_catalog.tables import (SAFE_PACKAGE_TRAILER, decode413, decode_table, interlude_descriptor_links, interlude_table_layout,
                                    read_value, table_source_path)
@@ -26,6 +28,7 @@ STRICT_COUNT_REPORT_SCHEMA_VERSION = 1
 SYSSTRING_TABLE = 'sysstring-e'
 SYSTEMMSG_TABLE = 'systemmsg-e'
 STRICT_COUNT_TABLES = (SYSSTRING_TABLE, SYSTEMMSG_TABLE)
+STRICT_COUNT_TABLE_LAYOUTS = {pin.name: pin for pin in (SYSSTRING_TABLE_LAYOUT, SYSTEMMSG_TABLE_LAYOUT)}
 COUNT_CONFIRMED_VERDICT = 'count-confirmed'
 COUNT_FIXED_VERDICT = 'count-fixed'
 COUNT_UNRESOLVED_VERDICT = 'count-unresolved'
@@ -50,8 +53,8 @@ class RecordListLayout(NamedTuple):
     identifier_field: str
 
 
-def layout_record_list(layout_name):
-    _, layout, schema_name = interlude_table_layout(layout_name)
+def layout_record_list(pin):
+    _, layout, schema_name = interlude_table_layout(pin)
     record_lists = [node for node in layout if node.tag == 'for']
     if len(record_lists) != 1 or not record_lists[0].get('size', '').startswith('#'):
         raise StrictCountReportError(f'{schema_name} must declare one record list sized by a count field')
@@ -61,11 +64,11 @@ def layout_record_list(layout_name):
     return RecordListLayout(record_lists[0].get('size')[1:], record_lists[0].get('name'), first_field.get('name'))
 
 
-def table_layout_name(table):
+def table_layout_pin(table):
     layout_name = descriptor_layout_for_file_name(f'{table}.dat', interlude_descriptor_links())
-    if layout_name is None:
-        raise StrictCountReportError(f'{table}.dat has no Interlude descriptor layout')
-    return layout_name
+    if layout_name not in STRICT_COUNT_TABLE_LAYOUTS:
+        raise StrictCountReportError(f'{table}.dat has no Interlude descriptor layout among {sorted(STRICT_COUNT_TABLE_LAYOUTS)}')
+    return STRICT_COUNT_TABLE_LAYOUTS[layout_name]
 
 
 def identifier_set_facts(identifiers):
@@ -83,9 +86,9 @@ def strict_table_count_report(client_access, table, identifier_field):
 
 
 def strict_table_count_report_and_identifiers(client_access, table, identifier_field):
-    layout_name = table_layout_name(table)
-    record_list_layout = layout_record_list(layout_name)
-    decoded_table = decode_table(client_access.root, layout_name, source_filename=f'{table}.dat')
+    pin = table_layout_pin(table)
+    record_list_layout = layout_record_list(pin)
+    decoded_table = decode_table(client_access.root, pin, source_filename=f'{table}.dat')
     records = decoded_table['data'][record_list_layout.record_list]
     if any(identifier_field not in record for record in records):
         raise StrictCountReportError(f'decoded {table} rows have no identifier field {identifier_field}')
@@ -96,7 +99,7 @@ def strict_table_count_report_and_identifiers(client_access, table, identifier_f
                  and bytes.fromhex(decoded_table['trailerHex']) == SAFE_PACKAGE_TRAILER)
     if not exact_end:
         raise FormatError(f'decoded {table} does not end exactly at the SafePackage trailer')
-    report = {'table': table, 'sourcePath': decoded_table['source'], 'sourceSha256': decoded_table['sourceSha256'], 'layout': layout_name,
+    report = {'table': table, 'sourcePath': decoded_table['source'], 'sourceSha256': decoded_table['sourceSha256'], 'layout': pin.name,
               'identifierField': identifier_field, 'declaredCount': decoded_table['data'][record_list_layout.declared_count_field],
               'decodeStatus': DECODED_STATUS, 'decodeError': None, 'decodedRecordCount': len(records),
               'decodedBytes': decoded_table['decodedBytes'], 'consumedBytes': decoded_table['consumedBytes'],
@@ -104,10 +107,10 @@ def strict_table_count_report_and_identifiers(client_access, table, identifier_f
     return report, identifiers
 
 
-def header_declared_count(client_access, table, layout_name):
-    link, layout, schema_name = interlude_table_layout(layout_name)
+def header_declared_count(client_access, table, pin):
+    link, layout, schema_name = interlude_table_layout(pin)
     count_node = next(iter(layout), None)
-    if count_node is None or count_node.tag != 'node' or count_node.get('name') != layout_record_list(layout_name).declared_count_field:
+    if count_node is None or count_node.tag != 'node' or count_node.get('name') != layout_record_list(pin).declared_count_field:
         raise StrictCountReportError(f'{schema_name} does not open with the count field of its record list')
     path = table_source_path(client_access.root, link.pattern, f'{table}.dat')
     raw = path.read_bytes()
@@ -116,9 +119,9 @@ def header_declared_count(client_access, table, layout_name):
 
 
 def failed_table_count_report(client_access, table, identifier_field, error):
-    layout_name = table_layout_name(table)
-    source_path, source_sha256, declared_count = header_declared_count(client_access, table, layout_name)
-    return {'table': table, 'sourcePath': source_path, 'sourceSha256': source_sha256, 'layout': layout_name,
+    pin = table_layout_pin(table)
+    source_path, source_sha256, declared_count = header_declared_count(client_access, table, pin)
+    return {'table': table, 'sourcePath': source_path, 'sourceSha256': source_sha256, 'layout': pin.name,
             'identifierField': identifier_field, 'declaredCount': declared_count,
             'decodeStatus': DECODE_FAILED_STATUS_PREFIX + type(error).__name__, 'decodeError': str(error),
             **dict.fromkeys(DECODED_FACT_FIELDS)}
@@ -174,7 +177,7 @@ def validate_strict_count_report(report):
 
 
 def table_count_report_and_identifiers(client_access, table):
-    identifier_field = layout_record_list(table_layout_name(table)).identifier_field
+    identifier_field = layout_record_list(table_layout_pin(table)).identifier_field
     try:
         return strict_table_count_report_and_identifiers(client_access, table, identifier_field)
     except (FormatError, UnicodeDecodeError) as error:

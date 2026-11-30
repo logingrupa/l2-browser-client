@@ -97,6 +97,16 @@ class ItemConversionRunTests(unittest.TestCase):
                           'sha256': hashlib.sha256(converted_bytes).hexdigest(), 'bytes': len(converted_bytes)}
         self.assertEqual((outcome['outputs'], run.ledger.sealed_receipt(run.units[0]['unitKey'])['outputs']), ([archive_record], [archive_record]))
 
+    def test_a_weapon_unit_conversion_supplies_the_item_tables_the_run_decoded(self):
+        run = SyntheticItemRun(self.project_root, self.client_root)
+        converter = mock.Mock(output=run.converter.output)
+        converter.package.return_value = (None, SimpleNamespace(package_name='LineageWeapons'))
+        converter.convert.return_value = {'file': run.converted_archive}
+        run.converter = converter
+        self.assertEqual(ItemConversionRun.converted_model_reason(run, run.units[0]), (None, {'file': run.converted_archive}))
+        self.assertEqual(converter.convert.call_args.kwargs['bound_tables_by_name'],
+                         {'weapongrp': run.sources.weapongrp, 'armorgrp': run.sources.armorgrp})
+
     def test_a_run_asks_for_the_converter_version_and_reads_the_client_lock_once_for_all_of_its_units(self):
         run = SyntheticItemRun(self.project_root, self.client_root)
         outcomes = [run.convert(unit) for unit in run.units]

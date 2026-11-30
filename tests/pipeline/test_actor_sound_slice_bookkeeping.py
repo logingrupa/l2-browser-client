@@ -18,7 +18,7 @@ from actors.actor_sound_batch import (ActorSoundBundles, CombatAudioCapacityExce
 from actors.actor_sound_conversion import ACTOR_SOUND_GAP_ROWS_RELATIVE_PATH, ActorSoundConversionRun
 from actors.combat_role_routes import COMBAT_ROLE_ROUTE_PROOF, read_combat_role_route_proof
 from actors.combat_sound_route_recipe import read_combat_sound_route_recipe
-from actors.npc_store_records import file_output_record
+from actors.actor_store_files import file_output_record
 from catalog_store_fixture import write_profile_manifest, write_store_catalog
 from native_assets_lib import combat_audio_bundle
 from native_assets_lib.gltf import json_bytes

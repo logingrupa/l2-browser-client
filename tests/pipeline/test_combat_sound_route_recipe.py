@@ -9,6 +9,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
+from native_catalog.table_layouts.all_table_layouts import ALL_TABLE_LAYOUTS
 from actors.combat_role_routes import COMBAT_ROLE_ROUTE_PROOF, descriptor_record_field_names
 from actors.combat_sound_route_recipe import (COMBAT_SOUND_ROUTE_RECIPE_RELATIVE_PATH, CombatSoundRouteRecipeError, read_combat_sound_route_recipe,
                                               recipe_strings, validate_combat_sound_route_document)
@@ -98,7 +99,7 @@ class CombatSoundRouteRecipeStructureTests(unittest.TestCase):
         tables = {entry['table'] for section in ('routes', 'sharedFieldRoutes', 'confirmedUnresolved', 'casterIndexedRoutes', 'unroutedFields')
                   for entry in document[section]}
         self.assertEqual(tables, {'skillsoundgrp', 'chargrp', 'armorgrp', 'weapongrp', 'npcgrp'})
-        field_names = {name for table in tables for name in descriptor_record_field_names(interlude_table_layout(table)[1])}
+        field_names = {name for table in tables for name in descriptor_record_field_names(interlude_table_layout(ALL_TABLE_LAYOUTS[table])[1])}
         self.assertEqual(field_names.intersection(recipe_strings(document)), {'critical'})
         self.assertIn('critical', SELECTION_KINDS['config'])
 
@@ -202,7 +203,7 @@ class CombatSoundRouteRecipeRefusalTests(unittest.TestCase):
     def test_the_critical_config_route_pin_must_match_the_lock_and_a_builder_role_named_like_a_column_is_accepted(self):
         document = committed_document()
         critical = next(entry for entry in document['configRoutes'] if entry['role'] == 'critical')
-        self.assertIn('critical', descriptor_record_field_names(interlude_table_layout('weapongrp')[1]))
+        self.assertIn('critical', descriptor_record_field_names(interlude_table_layout(ALL_TABLE_LAYOUTS['weapongrp'])[1]))
         validate_combat_sound_route_document(document)
         critical['sha256'] = '0' * 64
         self.assert_refused(document, 'config route alaudio/critical pin differs')
@@ -266,11 +267,11 @@ class CombatSoundRouteRederivationTests(unittest.TestCase):
     def decoded_rows(self, table):
         if table not in self.decoded:
             require_reference_client(CONVERSION_CLIENT_ROOT).require_equal_file_with_sha256(f'system/{table}.dat')
-            self.decoded[table] = decode_table(CONVERSION_CLIENT_ROOT, table)['data'][TABLES[table]]
+            self.decoded[table] = decode_table(CONVERSION_CLIENT_ROOT, ALL_TABLE_LAYOUTS[table])['data'][TABLES[table]]
         return self.decoded[table]
 
     def test_every_skillsoundgrp_row_walks_to_61_scalar_fields_in_the_verified_reader_sequence(self):
-        layout = interlude_table_layout('skillsoundgrp')[1]
+        layout = interlude_table_layout(ALL_TABLE_LAYOUTS['skillsoundgrp'])[1]
         rows = self.decoded_rows('skillsoundgrp')
         self.assertEqual(len(rows), 1398)
         self.assertEqual([node.get('reader') for node in descriptor_record_collection(layout)], SKILL_SOUND_READERS)
@@ -279,7 +280,7 @@ class CombatSoundRouteRederivationTests(unittest.TestCase):
                          [(ordinal, 0) for ordinal in range(61)])
 
     def test_every_skillsoundgrp_member_sits_at_its_ordinal_with_the_verified_data_counts(self):
-        layout = interlude_table_layout('skillsoundgrp')[1]
+        layout = interlude_table_layout(ALL_TABLE_LAYOUTS['skillsoundgrp'])[1]
         rows = self.decoded_rows('skillsoundgrp')
         terms = descriptor_field_ordinal_terms(layout, rows)
         readers = [node.get('reader') for node in descriptor_record_collection(layout)]
@@ -310,7 +311,7 @@ class CombatSoundRouteRederivationTests(unittest.TestCase):
         self.assertEqual(named, 161)
 
     def bound_list_entries(self, table, member):
-        layout = interlude_table_layout(table)[1]
+        layout = interlude_table_layout(ALL_TABLE_LAYOUTS[table])[1]
         rows = self.decoded_rows(table)
         field_name = field_named_by_terms(descriptor_field_ordinal_terms(layout, rows), member)
         self.assertTrue(all(row['_counts'][field_name] == len(row[field_name]) for row in rows))
@@ -325,7 +326,7 @@ class CombatSoundRouteRederivationTests(unittest.TestCase):
                     names_by_role.setdefault(role, []).append(field_name)
                     self.assertEqual([name for row in entries for name in row if name and not PACKAGE_NAME_FORM.fullmatch(name)], [])
         self.assertEqual(len(set(names_by_role['attackVoice'])), 8)
-        terms = descriptor_field_ordinal_terms(interlude_table_layout('chargrp')[1], self.decoded_rows('chargrp'))
+        terms = descriptor_field_ordinal_terms(interlude_table_layout(ALL_TABLE_LAYOUTS['chargrp'])[1], self.decoded_rows('chargrp'))
         self.assertNotIn({'ordinalConstant': 27, 'ordinalCountTerms': 15}, terms.values())
         _, _, group_five = self.bound_list_entries('chargrp', route_entry(self.document, 'chargrp', 'attackVoice')['members'][5])
         _, _, group_zero = self.bound_list_entries('chargrp', route_entry(self.document, 'chargrp', 'attackVoice')['members'][0])
@@ -369,7 +370,7 @@ class CombatSoundRouteRederivationTests(unittest.TestCase):
         self.assertEqual(entries[16], ['ItemSound.shield_wood_1', 'ItemSound.shield_wood_2', 'ItemSound.shield_bone_3', 'ItemSound.shield_leather_4'])
 
     def test_the_caster_indexed_entries_hold_names_for_mesh_types_0_to_13_and_slot_14_stays_empty(self):
-        layout = interlude_table_layout('skillsoundgrp')[1]
+        layout = interlude_table_layout(ALL_TABLE_LAYOUTS['skillsoundgrp'])[1]
         rows = self.decoded_rows('skillsoundgrp')
         terms = descriptor_field_ordinal_terms(layout, rows)
         for entry, rows_with_names in zip(self.document['casterIndexedRoutes'], (362, 404), strict=True):

@@ -13,6 +13,8 @@ from sysstring_systemmsg_counts import (COUNT_CONFIRMED_VERDICT, COUNT_FIXED_VER
                                         STRICT_COUNT_REPORT_PATH, StrictCountReportError, count_verdict, elbera_count_evidence,
                                         identifier_set_comparison, layout_record_list, strict_table_count_report,
                                         table_count_report_and_identifiers, validate_strict_count_report)
+from native_catalog.table_layouts.sysstring_table_layout import SYSSTRING_TABLE_LAYOUT
+from native_catalog.table_layouts.systemmsg_table_layout import SYSTEMMSG_TABLE_LAYOUT
 from native_catalog.tables import CRYPTO_SOURCE, SAFE_PACKAGE_TRAILER, SCHEMA_ROOT
 from native_catalog.ue2 import FormatError
 from reference_client_guard import require_reference_client
@@ -45,8 +47,8 @@ class StrictTableCountReportTests(unittest.TestCase):
             return strict_table_count_report(self.client_access, 'sysstring-e', identifier_field)
 
     def test_identifier_fields_come_from_the_pinned_layouts(self):
-        self.assertEqual(tuple(layout_record_list('sysstring')), ('data', 'string', 'stringID'))
-        self.assertEqual(tuple(layout_record_list('systemmsg')), ('data', 'msg', 'id'))
+        self.assertEqual(tuple(layout_record_list(SYSSTRING_TABLE_LAYOUT)), ('data', 'string', 'stringID'))
+        self.assertEqual(tuple(layout_record_list(SYSTEMMSG_TABLE_LAYOUT)), ('data', 'msg', 'id'))
 
     def test_duplicate_and_missing_identifiers_are_counted_exactly(self):
         payload = synthetic_sysstring_payload([1, 2, 4, 4])

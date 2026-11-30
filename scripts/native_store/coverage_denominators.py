@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 import re
 
-from build_dat_table_inventory import validate_dat_table_inventory
+from dat_table_inventory_validation import validate_dat_table_inventory
 from native_store.gap_rows import CATALOG_KEY_PATTERNS
 from native_store.store_paths import REPOSITORY_ROOT
 from reference_client_guard import ReferenceClientLockError, read_reference_client_lock

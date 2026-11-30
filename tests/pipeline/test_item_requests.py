@@ -5,6 +5,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
+from native_catalog.table_layouts.all_table_layouts import ALL_TABLE_LAYOUTS
 from actors.actor_unit_inventory import conversion_unit_key
 from actors.item_conversion import ItemSources, conversion_units, grouped_item_entries
 from actors.item_requests import (ItemRequestError, build_armor_unit_requests, build_weapon_unit_request, item_gap_rows, item_model_record_id,
@@ -168,7 +169,7 @@ class ReferenceClientItemCrossCheckTests(unittest.TestCase):
 
     def test_generated_item_one_request_equals_the_reviewed_small_sword_recipe(self):
         from native_catalog.tables import decode_table
-        weapongrp = decode_table(REFERENCE_CLIENT, 'weapongrp')
+        weapongrp = decode_table(REFERENCE_CLIENT, ALL_TABLE_LAYOUTS['weapongrp'])
         row_index = next(index for index, row in enumerate(weapongrp['data']['item']) if row['object_id'] == 1)
         request = build_weapon_unit_request(weapongrp, row_index)['request']
         recipe = self.recipe('Native-Small-Sword-ClassID1')
@@ -178,7 +179,7 @@ class ReferenceClientItemCrossCheckTests(unittest.TestCase):
     def test_generated_item_twenty_two_male_fighter_column_equals_the_reviewed_leather_shirt_recipe(self):
         from actors.item_unit_inventory import armorgrp_mtx_column_names
         from native_catalog.tables import decode_table
-        armorgrp = decode_table(REFERENCE_CLIENT, 'armorgrp')
+        armorgrp = decode_table(REFERENCE_CLIENT, ALL_TABLE_LAYOUTS['armorgrp'])
         row_index = next(index for index, row in enumerate(armorgrp['data']['item']) if row['object_id'] == 22)
         entry = build_armor_unit_requests(armorgrp, row_index, armorgrp_mtx_column_names(armorgrp))[0]
         recipe = self.recipe('MFighter-Leather-Shirt-ClassID22')

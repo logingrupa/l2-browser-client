@@ -7,6 +7,8 @@ EXACT_SPELLING_MATCH = 'exact-spelling'
 CASE_INSENSITIVE_SPELLING_MATCH = 'case-insensitive-spelling'
 ACTOR_BASE_CLASS = 'Engine.Actor'
 ROOT_OBJECT_CLASS = 'Core.Object'
+UNMATCHED_ACTOR_CLASS_MESSAGE = 'Actor class matches no qualified class export, even ignoring case'
+UNMATCHED_NPC_MESH_MESSAGE = 'NPC mesh matches no qualified skeletal mesh export, even ignoring case'
 
 
 class QualifiedNameMatch(NamedTuple):

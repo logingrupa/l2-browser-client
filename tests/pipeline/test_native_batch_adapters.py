@@ -76,7 +76,7 @@ class AdapterTests(unittest.TestCase):
         for name, data in {**files, 'asset.json': json_bytes(manifest), 'asset.l2asset': archive}.items():
             write(target, name, data)
         outputs = {name: sha((target / name).read_bytes()) for name in ('asset.json', 'asset.l2asset', *files)}
-        key = native_assets.sha(json_bytes({'request': request, 'implementation': native_assets.implementation_hash(), 'umodel': native_assets.UMODEL_SHA256}))
+        key = native_assets.converter_cache_key(request, {})
         index = write(self.output, 'index/' + key + '.json', {'directory': content, 'outputs': outputs, 'dependencies': provenance['dependencies']})
         write(self.root, 'recipes/request.json', [request])
         return target, index, manifest
@@ -234,7 +234,7 @@ class AdapterTests(unittest.TestCase):
     def test_asset_collector_uses_exact_request_index_and_preserves_scope(self):
         target, index, manifest = self.asset()
         write(self.output, '.work/ignored/failure.txt', b'historical diagnostics')
-        result = adapters.collect(self.job(), self.output, self.lock, self.root)
+        result = adapters.collect(self.job(), self.output, self.source, self.lock, self.root)
         self.assertEqual(result['status'], 'converted')
         self.assertEqual(result['counts'], {'audioAssets': 1, 'animationEvents': 0, 'requestedAssets': 1})
         self.assertEqual(result['sourceDependencies'], {'sound/Test.uax': sha(b'src')})
@@ -247,31 +247,31 @@ class AdapterTests(unittest.TestCase):
         self.asset()
         write(self.root, 'recipes/request.json', [{'kind': 'audio', 'package': 'Test', 'object': 'other'}])
         with self.assertRaisesRegex(ValueError, 'Missing/escaped regular file'):
-            adapters.collect(self.job(), self.output, self.lock, self.root)
+            adapters.collect(self.job(), self.output, self.source, self.lock, self.root)
 
     def test_loose_archive_or_source_corruption_is_fatal(self):
         target, index, _ = self.asset()
         (target / 'audio.wav').write_bytes(b'corrupt')
         with self.assertRaisesRegex(ValueError, 'hash differs'):
-            adapters.collect(self.job(), self.output, self.lock, self.root)
+            adapters.collect(self.job(), self.output, self.source, self.lock, self.root)
 
     def test_wrong_source_lock_is_fatal_even_when_archive_bytes_are_valid(self):
         self.asset()
         write(self.root, 'recipes/lock.json', {'schemaVersion': 1, 'files': [
             {'relativePath': 'sound/Test.uax', 'bytes': 3, 'sha256': '0' * 64}]})
         with self.assertRaisesRegex(ValueError, 'source dependency'):
-            adapters.collect(self.job(), self.output, self.lock, self.root)
+            adapters.collect(self.job(), self.output, self.source, self.lock, self.root)
 
     def test_content_index_must_list_required_products(self):
         _, index, _ = self.asset()
         value = json.loads(index.read_bytes()); del value['outputs']['asset.l2asset']; index.write_bytes(json_bytes(value))
         with self.assertRaisesRegex(ValueError, 'lacks required products'):
-            adapters.collect(self.job(), self.output, self.lock, self.root)
+            adapters.collect(self.job(), self.output, self.source, self.lock, self.root)
 
     def test_environment_collect_reconstructs_exact_products_without_writes(self):
         job = self.environment()
         before = {p: (p.read_bytes(), p.stat().st_mtime_ns) for p in self.output.rglob('*') if p.is_file()}
-        result = adapters.collect(job, self.output, self.lock, self.root)
+        result = adapters.collect(job, self.output, self.source, self.lock, self.root)
         self.assertEqual(result['status'], 'converted')
         self.assertEqual((result['counts']['environmentTypes'], result['counts']['tables'], result['counts']['rows']), (1, 17, 1))
         self.assertEqual(len(result['products']), 9)
@@ -279,20 +279,20 @@ class AdapterTests(unittest.TestCase):
 
     def test_environment_rows_past_num_are_not_loaded(self):
         job = self.environment(b'[SkyBoxColor]\nNUM=1\nCOLOR1=(T=0,R=1,G=2,B=3)\nCOLOR2=(T=12,R=66,G=124,B=176)\n')
-        result = adapters.collect(job, self.output, self.lock, self.root)
+        result = adapters.collect(job, self.output, self.source, self.lock, self.root)
         self.assertEqual(result['status'], 'converted')
         self.assertEqual(result['counts']['rows'], 1)
 
     def test_environment_unresolved_field_is_partial_not_success(self):
         job = self.environment(b'[SkyBoxColor]\nNUM=1\nCOLOR1=(T=0,R=invalid)\n')
-        result = adapters.collect(job, self.output, self.lock, self.root)
+        result = adapters.collect(job, self.output, self.source, self.lock, self.root)
         self.assertEqual(result['status'], 'partial')
         self.assertEqual(result['unsupported'], [{'status': 'time-tables-unresolved',
                                                   'reasons': ['time-table-field-unparsed:timeenv0.int:SkyBoxColor:COLOR1:R']}])
 
     def test_environment_without_fog_sections_is_partial_with_each_missing_fog_key_that_has_no_native_default(self):
         job = self.environment(setup_payload=ENVIRONMENT_SETUP_SECTION_PAYLOAD)
-        result = adapters.collect(job, self.output, self.lock, self.root)
+        result = adapters.collect(job, self.output, self.source, self.lock, self.root)
         self.assertEqual(result['status'], 'partial')
         fog_keys = [*(f'StartRange{index}' for index in range(1, 6)), *(f'EndRange{index}' for index in range(1, 6)), 'FogSpeed', 'WaterVolumeFogColor']
         self.assertEqual(result['unsupported'], [{'status': 'time-tables-unresolved',
@@ -303,18 +303,18 @@ class AdapterTests(unittest.TestCase):
         path = self.output / 'time-tables.json'
         value = json.loads(path.read_bytes()); value['rowCount'] = 999; path.write_bytes(json_bytes(value))
         with self.assertRaisesRegex(ValueError, 'reconstructed product differs'):
-            adapters.collect(job, self.output, self.lock, self.root)
+            adapters.collect(job, self.output, self.source, self.lock, self.root)
 
     def test_wrong_environment_product_kind_fails(self):
         job = self.environment()
         path = self.output / 'manifest.json'; value = json.loads(path.read_bytes()); value['kind'] = 'other'; path.write_bytes(json_bytes(value))
         with self.assertRaisesRegex(ValueError, 'Wrong environment'):
-            adapters.collect(job, self.output, self.lock, self.root)
+            adapters.collect(job, self.output, self.source, self.lock, self.root)
 
     def test_missing_product_output_is_not_inferred_from_exit_status(self):
         for adapter in ['environment', 'sounds', 'migration']:
             with self.subTest(adapter=adapter), self.assertRaises((ValueError, FileNotFoundError)):
-                adapters.collect(self.job(adapter), self.output, self.lock, self.root)
+                adapters.collect(self.job(adapter), self.output, self.source, self.lock, self.root)
 
     def test_missing_or_unpinned_external_tool_is_rejected_before_command_run(self):
         tool = write(self.root, 'tool.exe', b'wrong-tool')
@@ -340,12 +340,12 @@ class AdapterTests(unittest.TestCase):
         row = {'relativePath': 'sound/Test.uax', 'bytes': 3, 'sha256': sha(b'src')}
         write(self.root, 'recipes/lock.json', {'schemaVersion': 1, 'files': [row, {**row, 'relativePath': 'SOUND/test.uax'}]})
         with self.assertRaisesRegex(ValueError, 'duplicate locked source'):
-            adapters.collect(self.job(), self.output, self.lock, self.root)
+            adapters.collect(self.job(), self.output, self.source, self.lock, self.root)
 
     def test_sound_collector_joins_serialized_native_and_decoded_payloads_without_writes(self):
         job = self.audio()
         before = {p: (p.read_bytes(), p.stat().st_mtime_ns) for p in self.output.rglob('*') if p.is_file()}
-        result = adapters.collect(job, self.output, self.lock, self.root)
+        result = adapters.collect(job, self.output, self.source, self.lock, self.root)
         self.assertEqual(result['status'], 'converted')
         self.assertEqual(result['counts']['exportedSounds'], 1)
         self.assertEqual(result['sourceDependencies'], {'sound/Test.uax': sha(b'src')})
@@ -358,7 +358,7 @@ class AdapterTests(unittest.TestCase):
         del inventory['sounds'][0]['stableId']; del results[0]['stableId']
         self.rewrite_audio(inventory, results)
         with self.assertRaisesRegex(ValueError, 'source/result identity'):
-            adapters.collect(job, self.output, self.lock, self.root)
+            adapters.collect(job, self.output, self.source, self.lock, self.root)
 
     def test_audio_identity_mismatch_is_rejected_even_with_rehashed_outer_receipts(self):
         job = self.audio()
@@ -366,7 +366,7 @@ class AdapterTests(unittest.TestCase):
         results[0]['stableId'] = 'other-source'
         self.rewrite_audio(results=results)
         with self.assertRaisesRegex(ValueError, 'source/result identity'):
-            adapters.collect(job, self.output, self.lock, self.root)
+            adapters.collect(job, self.output, self.source, self.lock, self.root)
 
     def test_audio_wrong_source_object_is_rejected_even_with_rehashed_receipts(self):
         job = self.audio()
@@ -374,7 +374,7 @@ class AdapterTests(unittest.TestCase):
         inventory['sounds'][0]['export']['object'] = 'Test.different'
         self.rewrite_audio(inventory)
         with self.assertRaisesRegex(ValueError, 'archive identity'):
-            adapters.collect(job, self.output, self.lock, self.root)
+            adapters.collect(job, self.output, self.source, self.lock, self.root)
 
     def test_audio_wrong_native_export_index_is_rejected(self):
         job = self.audio()
@@ -382,7 +382,7 @@ class AdapterTests(unittest.TestCase):
         inventory['sounds'][0]['nativeSound']['exportIndex'] = 4
         self.rewrite_audio(inventory)
         with self.assertRaisesRegex(ValueError, 'payload/export-index join'):
-            adapters.collect(job, self.output, self.lock, self.root)
+            adapters.collect(job, self.output, self.source, self.lock, self.root)
 
     def test_audio_serialized_payload_corruption_is_rejected_despite_new_hashes(self):
         job = self.audio()
@@ -392,7 +392,7 @@ class AdapterTests(unittest.TestCase):
         inventory['sounds'][0]['serializedExport']['sha256'] = sha(data)
         self.rewrite_audio(inventory)
         with self.assertRaisesRegex(ValueError, 'retained serialized'):
-            adapters.collect(job, self.output, self.lock, self.root)
+            adapters.collect(job, self.output, self.source, self.lock, self.root)
 
     def test_audio_native_payload_corruption_is_rejected_despite_new_manifest(self):
         job = self.audio()
@@ -401,11 +401,11 @@ class AdapterTests(unittest.TestCase):
         inventory['sounds'][0]['nativePayload']['sha256'] = sha(path.read_bytes())
         self.rewrite_audio(inventory)
         with self.assertRaisesRegex(ValueError, 'payload/export-index join'):
-            adapters.collect(job, self.output, self.lock, self.root)
+            adapters.collect(job, self.output, self.source, self.lock, self.root)
 
     def test_audio_unsupported_rows_are_partial_not_converted(self):
         job = self.audio(unsupported=True)
-        result = adapters.collect(job, self.output, self.lock, self.root)
+        result = adapters.collect(job, self.output, self.source, self.lock, self.root)
         self.assertEqual(result['status'], 'partial')
         self.assertEqual(result['counts']['exportedSounds'], 0)
         self.assertEqual(result['unsupported'][0]['status'], 'unsupported-codec')
@@ -415,37 +415,37 @@ class AdapterTests(unittest.TestCase):
         job = self.migration()
         before = {p: (p.read_bytes(), p.stat().st_mtime_ns) for p in self.output.rglob('*') if p.is_file()}
         with patch.object(native_migration, 'validate_products', side_effect=AssertionError('Writing validator called')):
-            result = adapters.collect(job, self.output, self.lock, self.root)
+            result = adapters.collect(job, self.output, self.source, self.lock, self.root)
         self.assertEqual(result['status'], 'converted'); self.assertEqual(result['counts']['audioAssets'], 1)
         self.assertEqual(before, {p: (p.read_bytes(), p.stat().st_mtime_ns) for p in self.output.rglob('*') if p.is_file()})
 
     def test_migration_bundle_collection_checks_saved_validation_identity(self):
         job = self.migration(bundle=True)
-        result = adapters.collect(job, self.output, self.lock, self.root)
+        result = adapters.collect(job, self.output, self.source, self.lock, self.root)
         self.assertEqual(result['counts']['bundleCount'], 1)
         path = self.output / 'validation.json'; value = json.loads(path.read_bytes()); value['bundles'][0]['kind'] = 'wrong'
         path.write_bytes(json_bytes(value))
         with self.assertRaisesRegex(ValueError, 'bundle validation identity'):
-            adapters.collect(job, self.output, self.lock, self.root)
+            adapters.collect(job, self.output, self.source, self.lock, self.root)
 
     def test_migration_bare_pass_without_per_archive_validation_is_rejected(self):
         job = self.migration()
         write(self.output, 'validation.json', {'passed': True, 'errors': [], 'archives': [], 'bundles': []})
         with self.assertRaisesRegex(ValueError, 'archive validation coverage'):
-            adapters.collect(job, self.output, self.lock, self.root)
+            adapters.collect(job, self.output, self.source, self.lock, self.root)
 
     def test_migration_changed_archive_validation_hash_is_rejected(self):
         job = self.migration()
         path = self.output / 'validation.json'; value = json.loads(path.read_bytes()); value['archives'][0]['sha256'] = '0' * 64
         path.write_bytes(json_bytes(value))
         with self.assertRaisesRegex(ValueError, 'archive validation identity'):
-            adapters.collect(job, self.output, self.lock, self.root)
+            adapters.collect(job, self.output, self.source, self.lock, self.root)
 
     def test_migration_unrelated_unsupported_packages_keep_partial_status(self):
         job = self.migration()
         path = self.output / 'coverage.json'; value = json.loads(path.read_bytes())
         value['unsupportedPackages'] = [{'status': 'unsupported-package', 'source': 'fixture'}]; path.write_bytes(json_bytes(value))
-        result = adapters.collect(job, self.output, self.lock, self.root)
+        result = adapters.collect(job, self.output, self.source, self.lock, self.root)
         self.assertEqual(result['status'], 'partial'); self.assertEqual(len(result['unsupported']), 1)
 
 

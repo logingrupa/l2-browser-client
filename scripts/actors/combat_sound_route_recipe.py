@@ -4,6 +4,7 @@ import math
 from pathlib import Path
 import re
 
+from actors.actor_sound_table_layouts import ACTOR_SOUND_TABLE_LAYOUTS
 from actors.combat_role_routes import CONFIG_SETTINGS_FIELD, OPEN_GAPS_FIELD, SHARES_ROLE_FIELD, TABLE_SELECTION_KINDS, descriptor_record_field_names
 from actors.skill_sound_row_join import SKILL_SOUND_MEMBER_NUMERIC_NAMES, SKILL_SOUND_SELECTION_KIND, SKILL_SOUND_STAGE_FIELD
 from native_assets_lib.combat_audio_bundle import CONFIG_TABLE, SELECTION_KINDS
@@ -218,7 +219,10 @@ def recipe_strings(value):
 
 def require_no_descriptor_field_name(document):
     tables = sorted({entry['table'] for section in TABLE_SECTIONS for entry in document.get(section, [])})
-    field_names = {name for table in tables for name in descriptor_record_field_names(interlude_table_layout(table)[1])}
+    unpinned_tables = sorted(set(tables) - set(ACTOR_SOUND_TABLE_LAYOUTS))
+    require(not unpinned_tables, f'names the tables {unpinned_tables}, which no actor sound layout pins')
+    field_names = {name for table in tables
+                   for name in descriptor_record_field_names(interlude_table_layout(ACTOR_SOUND_TABLE_LAYOUTS[table])[1])}
     builder_role_names = {role for roles in SELECTION_KINDS.values() for role in roles}
     named = sorted((field_names - builder_role_names).intersection(recipe_strings(document)))
     require(not named, f'names the descriptor fields {named}; routes are DAT ordinals only')

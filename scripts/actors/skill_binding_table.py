@@ -15,6 +15,8 @@ from actors.skill_dispatch_candidates import (SKILL_DISPATCH_CANDIDATE_RUNTIME_U
                                               animation_notify_candidates_by_skill_key, dispatch_candidate_census,
                                               dispatch_candidates_by_skill_key, read_skill_dispatch_candidates)
 from actors.skill_unit_inventory import NATIVE_SKILL_DISPATCH_REQUIRED_REASON, SKILL_PART_NAME
+from native_catalog.table_layouts.skillgrp_table_layout import SKILLGRP_TABLE_LAYOUT
+from native_catalog.table_layouts.skillsoundgrp_table_layout import SKILLSOUNDGRP_TABLE_LAYOUT
 from native_catalog.tables import decode_table
 from native_store.canonical_json import canonical_json_bytes
 from native_store.verified_file_writes import replace_file
@@ -241,8 +243,8 @@ def reviewed_source_dispatch_keys(project_root):
 
 class DecodedSkillTables:
     def __init__(self, project_root, client_root, decode=decode_table):
-        self.skill_table = decode(Path(client_root), SKILL_TABLE_NAME)
-        self.sound_table = decode(Path(client_root), SKILL_SOUND_TABLE_NAME)
+        self.skill_table = decode(Path(client_root), SKILLGRP_TABLE_LAYOUT)
+        self.sound_table = decode(Path(client_root), SKILLSOUNDGRP_TABLE_LAYOUT)
         self.skill_rows = decoded_table_rows(self.skill_table)
         self.sound_rows = decoded_table_rows(self.sound_table)
         self.dispatch_candidates = read_skill_dispatch_candidates(project_root)

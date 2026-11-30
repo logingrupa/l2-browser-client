@@ -12,6 +12,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+from types import MappingProxyType
 import uuid
 import zipfile
 
@@ -47,6 +48,7 @@ MAX_PAYLOAD = 96 * 1024 * 1024
 CLASS_NAMES_RESOLVED_BY_FULL_OBJECT_PATH = ('Sound', 'Texture')
 DIAGNOSTIC_MAGENTA_BASE_COLOUR = [1, 0, 1, 1]
 UNSUPPORTED_DIAGNOSTIC_RUNTIME_STATUS = 'unsupported-diagnostic'
+NO_BOUND_TABLES = MappingProxyType({})
 
 
 class UnsupportedMaterialAdapter(ValueError):
@@ -162,6 +164,29 @@ def implementation_hash():
     return process_converter_sources_sha256(CONVERTER_SOURCE_MODULES)
 
 
+def request_without_unset_fields(request):
+    return {key: value for key, value in request.items() if value is not None}
+
+
+def request_bound_table_names(request):
+    return sorted({part['sourceBinding']['table'] for part in request.get('parts', [request]) if part.get('sourceBinding')})
+
+
+def bound_table_layouts(request, bound_tables_by_name):
+    names = request_bound_table_names(request)
+    unsupplied = [name for name in names if name not in bound_tables_by_name]
+    if unsupplied:
+        raise ValueError(f'Request binds the {", ".join(unsupplied)} table, which its caller did not decode with its own layout pin and supply')
+    return {name: {'schema': bound_tables_by_name[name]['schema'], 'formatDefinitionPins': bound_tables_by_name[name]['formatDefinitionPins']}
+            for name in names}
+
+
+def converter_cache_key(request, bound_tables_by_name):
+    request = request_without_unset_fields(request)
+    return sha(json_bytes({'request': request, 'implementation': implementation_hash(), 'umodel': UMODEL_SHA256,
+                           'boundTableLayouts': bound_table_layouts(request, bound_tables_by_name)}))
+
+
 class Converter:
     def __init__(self, client, output, umodel, *, project_root=REPOSITORY_ROOT):
         self.output = require_lane_write_outside_real_lane_stores(require_converter_output(project_root, output))
@@ -178,7 +203,8 @@ class Converter:
         self.lock_equal_import_closures = set()
         self.client_build = None
         self.logs = []
-        self.table_cache, self.package_cache, self.class_cache = {}, {}, {}
+        self.package_cache, self.class_cache = {}, {}
+        self.bound_tables_by_name = NO_BOUND_TABLES
 
     def source(self, path):
         path = Path(path).resolve()
@@ -462,7 +488,7 @@ class Converter:
         return document, metadata, limitations, animation_report, events, weight_source
 
     def verify_actor_attachment(self, work, request):
-        from native_catalog.effects import CLASS_DECOMPILE_CACHE_FOLDER_NAME, read_class_defaults
+        from native_catalog.unreal_class_sources import CLASS_DECOMPILE_CACHE_FOLDER_NAME, read_class_defaults
         attachment = request['rigidAttachment']
         evidence = attachment['source']
         reference = evidence['class']
@@ -491,7 +517,7 @@ class Converter:
 
     def animation_family_source(self, work, binding, files, mime, clip_names):
         from native_animation_families import build_animation_families, decode_localization111, resolve_animation_references
-        from native_catalog.effects import CLASS_DECOMPILE_CACHE_FOLDER_NAME, read_class_defaults
+        from native_catalog.unreal_class_sources import CLASS_DECOMPILE_CACHE_FOLDER_NAME, read_class_defaults
         source_path = self.source(self.client / binding['file'])
         if self.recorded_source_sha256(source_path) != binding['sha256']:
             raise ValueError('Animation-family localization differs from its source pin')
@@ -518,15 +544,15 @@ class Converter:
         return family
 
     def verify_binding(self, request):
-        from native_catalog.tables import decode_table
         binding = request['sourceBinding']
         name = binding['table']
         path = self.source(self.client / 'system' / (name + '.dat'))
         if self.recorded_source_sha256(path) != binding['sourceSha256']:
             raise ValueError('Recipe table hash does not match this native client')
-        if name not in self.table_cache:
-            self.table_cache[name] = decode_table(self.client, name)
-        return verify_source_table_binding(request, self.table_cache[name])
+        bound_table = self.bound_tables_by_name[name]
+        if bound_table['sourceSha256'] != binding['sourceSha256']:
+            raise ValueError(f'The supplied {name} table was decoded from other bytes than the recipe binding names')
+        return verify_source_table_binding(request, bound_table)
 
     def event_audio(self, work, events, files, mime):
         resolved = {}
@@ -542,26 +568,24 @@ class Converter:
                 event['resolvedFile'] = resolved[event['sound']]['file']
         return resolved
 
-    def convert(self, request):
+    def convert(self, request, *, bound_tables_by_name=NO_BOUND_TABLES):
         self.dependencies, self.lock_equal_import_closures, self.logs = {}, set(), []
-        request = {key: value for key, value in request.items() if value is not None}
+        request = request_without_unset_fields(request)
+        base_key = converter_cache_key(request, bound_tables_by_name)
+        self.bound_tables_by_name = bound_tables_by_name
         if 'materialPolicy' in request:
             from native_assets_lib.material_graph import POLICY
             if request['materialPolicy'] != POLICY or request.get('kind') != 'model' or request.get('parts') or request.get('materials'):
                 raise ValueError('Unsupported material policy or material-policy assembly/override')
         format_pins = {}
-        bindings = [part['sourceBinding'] for part in request.get('parts', [request]) if part.get('sourceBinding')]
-        if bindings:
-            from native_catalog.tables import table_definition_pins
-            for name in sorted({binding['table'] for binding in bindings}):
-                format_pins.update(table_definition_pins(name))
+        for name in request_bound_table_names(request):
+            format_pins.update(bound_tables_by_name[name]['formatDefinitionPins'])
         if request.get('materialPolicy') or request.get('animationFamilyBinding') or any(part.get('rigidAttachment', {}).get('source') for part in request.get('parts', [request])):
-            from native_catalog.effects import UELIB, UELIB_SHA256
+            from native_catalog.unreal_class_sources import UELIB, UELIB_SHA256
             if hash_file(UELIB) != UELIB_SHA256:
                 raise ValueError('UELib differs from the pinned native class reader')
             format_pins['native-class-reader'] = UELIB_SHA256
         converter_version = implementation_hash()
-        base_key = sha(json_bytes({'request': request, 'implementation': converter_version, 'umodel': UMODEL_SHA256}))
         index = self.output / 'index' / (base_key + '.json')
         if index.exists():
             record = json.loads(index.read_text(encoding='utf-8'))

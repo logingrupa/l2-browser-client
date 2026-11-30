@@ -393,11 +393,12 @@ def pinned_answer_payloads(verification_folder, answer_folder):
 
 
 def character_hair_parts_payload(project_root, verification_folder, answer_folder, client_access):
+    from native_catalog.table_layouts.chargrp_table_layout import CHARGRP_TABLE_LAYOUT
     from native_catalog.tables import decode_table
     converter = character_lane_converter(project_root, client_access.root)
     return canonical_json_bytes(character_hair_parts_document(
         pinned_answer_payloads(verification_folder, answer_folder), character_hair_table_manifests(project_root),
-        decode_table(client_access.root, 'chargrp'), client_access.lock, converter_hair_exports(converter, client_access.root)))
+        decode_table(client_access.root, CHARGRP_TABLE_LAYOUT), client_access.lock, converter_hair_exports(converter, client_access.root)))
 
 
 def write_character_hair_parts(project_root, payload, check):

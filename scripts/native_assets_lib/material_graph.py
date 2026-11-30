@@ -8,7 +8,7 @@ from native_assets_lib.gltf import json_bytes, safe_name
 from native_assets_lib.object_property_values import object_values
 from native_assets_lib.texture_mips import build_texture_source, UnsupportedTextureSource
 from native_assets_lib.texture_dds import build_texture_dds, UnsupportedTextureDDS
-from native_catalog.effects import CLASS_DECOMPILE_CACHE_FOLDER_NAME, SourcePackages, references
+from native_catalog.unreal_class_sources import CLASS_DECOMPILE_CACHE_FOLDER_NAME, SourcePackages, references
 from native_catalog.ue2 import FormatError
 
 POLICY = 'preserve-native-graph'

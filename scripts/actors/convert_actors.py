@@ -22,7 +22,7 @@ from actors.npc_batch_planning import NpcSourceIdentities, npc_batch_plan, print
 from actors.skill_effect_conversion import (SkillEffectConversionRun, convert_skill, convert_skill_batch_slice, printed_skill_outcome,
                                             skill_outcomes_failed)
 from native_assets import UMODEL, Converter
-from native_catalog.effects import SourcePackages
+from native_catalog.unreal_class_sources import SourcePackages
 from native_catalog.tables import decode_table
 from native_store.interprocess_lock import LaneInUseError, lane_batch_lock
 from native_store.lane_coverage_refresh import lane_coverage_refreshed_at_exit

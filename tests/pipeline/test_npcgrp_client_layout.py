@@ -1,3 +1,5 @@
+import hashlib
+import json
 from pathlib import Path
 import sys
 import unittest
@@ -10,16 +12,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from actors.actor_sound_bindings import NPC_NATIVE_NUMERIC_FIELDS
 from native_assets_lib.combat_audio_bundle import TABLES as COMBAT_AUDIO_TABLE_COLLECTIONS, native_numeric
-from native_catalog.table_layout_pins import CLIENT_DERIVED_LAYOUTS
-from native_catalog.tables import CRYPTO_SOURCE, SCHEMA_ROOT, checked_bytes, decode413, decode_table, read_nodes, table_layout_schema
+from native_catalog.table_layouts.npcgrp_table_layout import NPCGRP_TABLE_LAYOUT
+from native_catalog.tables import CRYPTO_SOURCE, SCHEMA_ROOT, checked_bytes, decode413, decode_table, layout_pin_path, read_nodes
 from native_catalog.ue2 import Reader
 from reference_client_guard import REFERENCE_CLIENT_LOCK_PATH, require_reference_client
 from test_actor_sound_bindings import GREMLIN_ROW, ActorSoundCorpusFixture
 from test_skill_sound_row_join import CONVERSION_CLIENT_ROOT
 
-NPCGRP_TABLE_NAME = 'npcgrp'
-NPCGRP_LAYOUT = CLIENT_DERIVED_LAYOUTS[NPCGRP_TABLE_NAME]
-THIRD_PARTY_NPCGRP_SCHEMA = NPCGRP_LAYOUT['evidence']['derivedFrom']
+NPCGRP_TABLE_NAME = NPCGRP_TABLE_LAYOUT.name
+THIRD_PARTY_NPCGRP_SCHEMA = NPCGRP_TABLE_LAYOUT.client_layout_evidence['derivedFrom']
+NPCGRP_SCHEMA_RECORD_SHA256_AT_B27DF92D = '6916d98703fb7e5aab0db7e270960f3d9ff83865f68aa395613cf61bb2a7b5c8'
 INTERLUDE_LAYOUT_PATTERN = 'Interlude'
 RELABELLED_FLOAT_NAMES = {'sound_vol': 'sound_radius', 'sound_radius': 'sound_vol'}
 THIRD_PARTY_SCHEMA_SWAPPED_NATIVE_NUMERIC_FIELDS = {'soundRadius': 'sound_vol', 'soundVolume': 'sound_radius', 'soundRandom': 'sound_random'}
@@ -49,16 +51,20 @@ def served_npc_numeric(row, mapping, row_ordinal):
 
 class NpcgrpLayoutPinTests(unittest.TestCase):
     def test_the_tracked_layout_holds_only_the_interlude_block(self):
-        layout_schema = table_layout_schema(NPCGRP_TABLE_NAME)
-        document = ET.fromstring(checked_bytes(layout_schema.path, layout_schema.sha256))
+        document = ET.fromstring(checked_bytes(layout_pin_path(NPCGRP_TABLE_LAYOUT), NPCGRP_TABLE_LAYOUT.layout_sha256))
         self.assertEqual([entry.get('pattern') for entry in document], [INTERLUDE_LAYOUT_PATTERN])
+
+    def test_the_schema_record_of_the_pin_is_byte_identical_to_the_one_the_shared_pin_table_held(self):
+        record = {'file': NPCGRP_TABLE_LAYOUT.layout_file, 'sha256': NPCGRP_TABLE_LAYOUT.layout_sha256,
+                  'clientLayoutEvidence': NPCGRP_TABLE_LAYOUT.client_layout_evidence}
+        self.assertEqual(hashlib.sha256(json.dumps(record, ensure_ascii=True).encode()).hexdigest(), NPCGRP_SCHEMA_RECORD_SHA256_AT_B27DF92D)
 
 
 @unittest.skipUnless(SCHEMA_ROOT.is_dir(), 'pinned dat schema unavailable in .assets/native-tools')
 class NpcgrpLayoutDerivationTests(unittest.TestCase):
     def test_the_tracked_layout_is_the_third_party_interlude_block_with_only_the_first_two_sound_floats_relabelled(self):
         third_party_bytes = checked_bytes(SCHEMA_ROOT / THIRD_PARTY_NPCGRP_SCHEMA['file'], THIRD_PARTY_NPCGRP_SCHEMA['sha256'])
-        tracked_bytes = checked_bytes(ROOT / NPCGRP_LAYOUT['file'], NPCGRP_LAYOUT['sha256'])
+        tracked_bytes = checked_bytes(ROOT / NPCGRP_TABLE_LAYOUT.layout_file, NPCGRP_TABLE_LAYOUT.layout_sha256)
         self.assertEqual(layout_element_signature(interlude_layout_block(tracked_bytes)),
                          layout_element_signature(interlude_layout_block(third_party_bytes), RELABELLED_FLOAT_NAMES))
         self.assertNotEqual(layout_element_signature(interlude_layout_block(tracked_bytes)),
@@ -91,7 +97,7 @@ class NpcgrpRealClientLayoutTests(unittest.TestCase):
         raw = (CONVERSION_CLIENT_ROOT / 'system' / f'{NPCGRP_TABLE_NAME}.dat').read_bytes()
         key_family, decoded = decode413(raw)
         with patch('native_catalog.tables.decode413', return_value=(key_family, decoded)):
-            cls.decoded_table = decode_table(CONVERSION_CLIENT_ROOT, NPCGRP_TABLE_NAME)
+            cls.decoded_table = decode_table(CONVERSION_CLIENT_ROOT, NPCGRP_TABLE_LAYOUT)
         third_party_bytes = checked_bytes(SCHEMA_ROOT / THIRD_PARTY_NPCGRP_SCHEMA['file'], THIRD_PARTY_NPCGRP_SCHEMA['sha256'])
         third_party_reader = Reader(decoded)
         cls.third_party_rows = read_nodes(third_party_reader, interlude_layout_block(third_party_bytes))
@@ -99,8 +105,8 @@ class NpcgrpRealClientLayoutTests(unittest.TestCase):
         cls.rows = cls.decoded_table['data'][COMBAT_AUDIO_TABLE_COLLECTIONS[NPCGRP_TABLE_NAME]]
 
     def test_the_table_is_decoded_with_the_tracked_layout_and_its_engine_evidence(self):
-        self.assertEqual((self.decoded_table['schema']['file'], self.decoded_table['schema']['sha256']), (NPCGRP_LAYOUT['file'], NPCGRP_LAYOUT['sha256']))
-        self.assertEqual(self.decoded_table['schema']['clientLayoutEvidence'], NPCGRP_LAYOUT['evidence'])
+        self.assertEqual((self.decoded_table['schema']['file'], self.decoded_table['schema']['sha256']), (NPCGRP_TABLE_LAYOUT.layout_file, NPCGRP_TABLE_LAYOUT.layout_sha256))
+        self.assertEqual(self.decoded_table['schema']['clientLayoutEvidence'], NPCGRP_TABLE_LAYOUT.client_layout_evidence)
         self.assertEqual((len(self.rows), self.decoded_table['consumedBytes']), (NPCGRP_ROW_COUNT, self.third_party_consumed_bytes))
 
     def test_every_row_serves_the_same_radius_volume_and_random_as_the_third_party_schema_with_its_label_swap(self):

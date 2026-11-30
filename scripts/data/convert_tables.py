@@ -9,14 +9,14 @@ import argparse
 import json
 import re
 
-from build_dat_table_inventory import EXPECTED_DAT_TABLE_COUNT
 from data.hair_table_adapter import (ELBERA_HAIR_SELECTION_SCRIPT_SHA256, HAIR_TABLE_FIELD_PROOF, HAIR_TABLE_PARSERS,
                                      HairTableUndecodedError, decode_hair_table)
 from hash_reference_client_tree import canonical_json_bytes
 from lane_unit_outcomes import seal_unit_decode_failure, seal_unit_decode_gap, seal_unit_manifest, write_pinned_manifest_to_store
-from native_catalog.table_layout_pins import CRYPTO_HASH, SCHEMA_HASHES, TABLES
+from native_catalog.table_format_pins import CRYPTO_HASH, DESCRIPTOR_SHA256
+from native_catalog.table_layouts.all_table_layouts import ALL_TABLE_LAYOUTS
 from native_catalog.table_source_resolver import descriptor_layout_for_file_name
-from native_catalog.tables import DESCRIPTOR_FILE, decode_table, interlude_descriptor_links, table_layout_schema
+from native_catalog.tables import decode_table, interlude_descriptor_links
 from native_catalog.ue2 import FormatError
 from native_store.catalog_writer import validate_catalog_record
 from native_store.verified_file_writes import sha256_hex
@@ -29,14 +29,10 @@ from native_store.unit_ledger import (BATCH_MINIMUM_FREE_BYTES, UnitLedger, lock
                                       run_at_below_normal_priority)
 import reference_client_guard
 from reference_client_guard import require_reference_client
-from table_name_index_sources import NAME_INDEX_SOURCES
+from table_decode_step_names import DECODE_STEP, LANE_NAME, TABLES_CATALOG_CAPACITY, TABLES_CATALOG_SLICE
 
 DECODE_TABLE_ALGORITHM_VERSION = 3
-LANE_NAME = 'data-ui'
 PART_NAME = 'data'
-DECODE_STEP = 'decode'
-TABLES_CATALOG_SLICE = 'tables'
-TABLES_CATALOG_CAPACITY = EXPECTED_DAT_TABLE_COUNT + len(NAME_INDEX_SOURCES)
 SYSTEM_DAT_PATH_PATTERN = re.compile(r'system/([^/]+)\.dat', re.IGNORECASE)
 
 
@@ -57,10 +53,10 @@ def table_unit_plan(table, links):
         return locked_table_inputs(file_name), config
     if layout is None:
         raise ConvertTablesError(f'{file_name} has no Interlude descriptor layout and no Elbera hair table parser')
-    if layout not in TABLES:
+    if layout not in ALL_TABLE_LAYOUTS:
         raise ConvertTablesError(f'layout {layout} of {file_name} has no SHA-256 pin')
-    config = {'table': table, 'layout': layout, 'descriptorSha256': SCHEMA_HASHES[DESCRIPTOR_FILE],
-              'layoutSha256': table_layout_schema(layout).sha256, 'cryptoSha256': CRYPTO_HASH}
+    config = {'table': table, 'layout': layout, 'descriptorSha256': DESCRIPTOR_SHA256,
+              'layoutSha256': ALL_TABLE_LAYOUTS[layout].layout_sha256, 'cryptoSha256': CRYPTO_HASH}
     return locked_table_inputs(file_name), config
 
 
@@ -74,7 +70,7 @@ def elbera_hair_table_manifest(table, decoded_hair_table):
 def decode_table_manifest(client_access, table, config):
     if config.get('route') == ELBERA_ADAPTER_ROUTE:
         return elbera_hair_table_manifest(table, decode_hair_table(client_access, table))
-    return native_table_manifest(table, decode_table(client_access.root, config['layout'], source_filename=f'{table}.dat'),
+    return native_table_manifest(table, decode_table(client_access.root, ALL_TABLE_LAYOUTS[config['layout']], source_filename=f'{table}.dat'),
                                  LOCAL_DESCRIPTOR_ROUTE)
 
 

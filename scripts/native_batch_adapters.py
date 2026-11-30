@@ -219,17 +219,17 @@ def _asset(output, relative, pins, dependencies, expected_request=None):
     return manifest, products
 
 
-def _assets(job, output, pins, project_root):
+def _assets(job, output, source_root, pins, project_root):
     import native_assets
+    from native_assets_lib.recipe_bound_tables import decode_recipe_bound_tables
     requests = read_json(child(project_root, job['recipe']))
     require(isinstance(requests, list) and 0 < len(requests) <= 4096, 'Asset recipe must contain bounded requests')
+    require(all(isinstance(request, dict) for request in requests), 'Invalid asset request')
+    requests = [native_assets.request_without_unset_fields(request) for request in requests]
+    bound_tables_by_name = decode_recipe_bound_tables(source_root, requests)
     products, dependencies, counts, limits = [], {}, Counter(), []
     for request in requests:
-        require(isinstance(request, dict), 'Invalid asset request')
-        request = {key: value for key, value in request.items() if value is not None}
-        key = native_assets.sha(native_assets.json_bytes({'request': request, 'implementation': native_assets.implementation_hash(),
-                                                         'umodel': native_assets.UMODEL_SHA256}))
-        index = 'index/' + key + '.json'
+        index = 'index/' + native_assets.converter_cache_key(request, bound_tables_by_name) + '.json'
         record = read_json(child(output, index))
         directory = record.get('directory')
         require(isinstance(directory, str) and HASH.fullmatch(directory), 'Invalid content-addressed asset directory')
@@ -408,7 +408,7 @@ def _result(status, counts, products, dependencies, unsupported, limits):
             'limits': list(dict.fromkeys([COMMON_LIMIT, *limits]))}
 
 
-def collect(job, output, source_lock, project_root=ROOT):
+def collect(job, output, source_root, source_lock, project_root=ROOT):
     validate_job(job)
     output = Path(output).absolute()
     reject_links(output)
@@ -417,7 +417,7 @@ def collect(job, output, source_lock, project_root=ROOT):
         for path in output.rglob('*'):
             reject_links(path)
         pins = _lock(source_lock)
-        if job['adapter'] == 'assets': return _assets(job, output, pins, project_root)
+        if job['adapter'] == 'assets': return _assets(job, output, source_root, pins, project_root)
         if job['adapter'] == 'environment': return _environment(job, output, pins)
         if job['adapter'] == 'migration': return _migration(job, output, pins, source_lock, project_root)
         return _sounds(job, output, pins, source_lock, project_root)

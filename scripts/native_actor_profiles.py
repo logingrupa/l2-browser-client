@@ -10,9 +10,12 @@ import sys
 from native_assets_lib.class_default_inheritance import DefaultReader, class_default_tool_paths
 from native_assets_lib.gltf import safe_name
 from native_assets_lib.npc_table_row_audit import audited_npc_table_row, npc_table_row_spans
-from native_assets_lib.qualified_export_names import is_actor_class_chain, package_export_objects, unique_qualified_export_match
-from native_catalog.cli import file_hash, json_bytes, safe_output, within, write_output
-from native_catalog.effects import DecodedSourceHashMismatchError, SourcePackages, UELIB_SHA256
+from native_assets_lib.qualified_export_names import (UNMATCHED_ACTOR_CLASS_MESSAGE, UNMATCHED_NPC_MESH_MESSAGE, is_actor_class_chain,
+                                                      package_export_objects, unique_qualified_export_match)
+from native_catalog.client_package_files import file_hash, json_bytes, safe_output, within, write_output
+from native_catalog.unreal_class_sources import DecodedSourceHashMismatchError, SourcePackages, UELIB_SHA256
+from native_catalog.table_layouts.npcgrp_table_layout import NPCGRP_TABLE_LAYOUT
+from native_catalog.table_layouts.npcname_table_layout import NPCNAME_TABLE_LAYOUT
 from native_catalog.tables import decode413, decode_table, table_definition_pins
 from native_catalog.ue2 import FormatError
 from reference_client_guard import require_reference_client
@@ -27,10 +30,9 @@ MAXIMUM_NPC_PROFILE_BUNDLES = 64
 PROFILE_SELECTION_FIELDS = frozenset({'npcId', 'expectedName', 'expectedMesh', 'expectedActorClass'})
 MODEL_CATALOG_ID_FIELD = 'modelCatalogId'
 MODEL_CATALOG_ID_PATTERN = re.compile(r'^npc-model:[a-f0-9]{64}$')
-UNMATCHED_ACTOR_CLASS_MESSAGE = 'Actor class matches no qualified class export, even ignoring case'
-UNMATCHED_NPC_MESH_MESSAGE = 'NPC mesh matches no qualified skeletal mesh export, even ignoring case'
 NATIVE_SKELETAL_MESH_EXPORT_KIND = 'SkeletalMesh'
 ACTOR_CLASS_INHERITANCE_MESSAGE = 'NPC actor class inheritance must resolve through Engine.Actor to Core.Object'
+NPC_PROFILE_TABLE_LAYOUTS = {pin.name: pin for pin in (NPCNAME_TABLE_LAYOUT, NPCGRP_TABLE_LAYOUT)}
 
 
 class UnresolvedActorDefaultError(FormatError):
@@ -79,13 +81,14 @@ def npc_profile_tool_pins():
         raise FormatError('NPC defaults require the pinned UELib build')
     here = Path(__file__).parent
     implementation = {name: file_hash(here / name) for name in (
-        'native_actor_profiles.py', 'native_assets_lib/class_default_inheritance.py', 'native_catalog/effects.py',
-        'native_catalog/extract_ue_defaults.ps1', 'native_catalog/tables.py',
-        'native_catalog/ue2.py', 'native_catalog/cli.py', 'native_assets_lib/gltf.py', 'native_assets_lib/qualified_export_names.py',
+        'native_actor_profiles.py', 'native_assets_lib/class_default_inheritance.py', 'native_catalog/unreal_class_sources.py',
+        'native_catalog/extract_ue_defaults.ps1', 'native_catalog/tables.py', 'native_catalog/table_format_pins.py',
+        'native_catalog/table_layouts/npcgrp_table_layout.py', 'native_catalog/table_layouts/npcname_table_layout.py',
+        'native_catalog/ue2.py', 'native_catalog/client_package_files.py', 'native_assets_lib/gltf.py', 'native_assets_lib/qualified_export_names.py',
         'native_assets_lib/npc_table_row_audit.py')}
     return {'implementation': implementation, 'uelibSha256': UELIB_SHA256,
         'powershellSha256': file_hash(powershell), 'pythonVersion': '.'.join(map(str, sys.version_info[:3])),
-        'formatDefinitions': {name: table_definition_pins(name) for name in ('npcname', 'npcgrp')}}
+        'formatDefinitions': {name: table_definition_pins(pin) for name, pin in NPC_PROFILE_TABLE_LAYOUTS.items()}}
 
 
 def select_exact_npc_rows_without_mesh_substitution(names, groups, selection):
@@ -143,9 +146,10 @@ def resolved_profile(selection, definition, units, mesh_export):
 
 
 def _extract_bundle(client, recipe, output, save):
-    tables = {'npcname': decode_table(client, 'npcname', source_filename=recipe['nameTable']),
-        'npcgrp': decode_table(client, 'npcgrp')}
-    row_spans = {name: npc_table_row_spans(name, table, trusted_decoded_table(client, table)) for name, table in tables.items()}
+    tables = {NPCNAME_TABLE_LAYOUT.name: decode_table(client, NPCNAME_TABLE_LAYOUT, source_filename=recipe['nameTable']),
+        NPCGRP_TABLE_LAYOUT.name: decode_table(client, NPCGRP_TABLE_LAYOUT)}
+    row_spans = {name: npc_table_row_spans(NPC_PROFILE_TABLE_LAYOUTS[name], table, trusted_decoded_table(client, table))
+                 for name, table in tables.items()}
     packages = SourcePackages(client)
     defaults = DefaultReader(client, packages, output / '.work', save, None)
     profiles, selections, mesh_sources, excluded_profiles = [], [], [], []

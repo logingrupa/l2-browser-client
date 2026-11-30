@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 import re
 
-from native_catalog.effects import POWERSHELL, UELIB, read_class_defaults
+from native_catalog.unreal_class_sources import POWERSHELL, UELIB, read_class_defaults
 from native_catalog.ue2 import FormatError
 
 MAX_CLASSES = 96

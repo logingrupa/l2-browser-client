@@ -1,5 +1,4 @@
 import hashlib
-import json
 from pathlib import Path
 import struct
 import sys
@@ -7,7 +6,9 @@ import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from native_catalog.cli import digest, json_bytes, parse_umodel_listing, safe_output, within
+from native_catalog.table_layouts.all_table_layouts import ALL_TABLE_LAYOUTS
+from native_catalog.cli import parse_umodel_listing
+from native_catalog.client_package_files import digest, json_bytes, safe_output, within
 from native_catalog.tables import decode_table, NON_FINITE_FLOAT32_KEY, SCHEMA_ROOT, CRYPTO_SOURCE
 from native_catalog.ue2 import FormatError, Package, Reader, summary
 from reference_client_guard import REFERENCE_CLIENT_LOCK_PATH
@@ -92,7 +93,7 @@ class NativeSourceEvidenceTests(unittest.TestCase):
         expected = {'skillgrp': 29812, 'skillsoundgrp': 1398, 'mobskillanimgrp': 5463, 'chargrp': 15}
         for name, count in expected.items():
             with self.subTest(table=name):
-                table = decode_table(CLIENT, name)
+                table = decode_table(CLIENT, ALL_TABLE_LAYOUTS[name])
                 rows = next(value for value in table['data'].values() if isinstance(value, list))
                 self.assertEqual(table['schema']['descriptor'], '06_interlude.xml')
                 self.assertEqual(len(rows), count)
@@ -110,7 +111,7 @@ class NativeSourceEvidenceTests(unittest.TestCase):
                      'Reference client, its lock or the pinned formats are absent')
 class ClientReadingTableTests(unittest.TestCase):
     def decode_exactly(self, layout, file_name):
-        table = decode_table(CLIENT, layout, source_filename=file_name)
+        table = decode_table(CLIENT, ALL_TABLE_LAYOUTS[layout], source_filename=file_name)
         self.assertEqual(table['decodedBytes'] - table['consumedBytes'], 13)
         self.assertEqual(bytes.fromhex(table['trailerHex']), b'\x0cSafePackage\0')
         return table

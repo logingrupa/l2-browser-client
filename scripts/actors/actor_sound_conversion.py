@@ -4,7 +4,7 @@ from typing import NamedTuple
 import zipfile
 from pathlib import Path, PurePosixPath
 
-from actors.actor_census import SOUND_PACKAGE_SUFFIXES, ActorPackageCensus, package_name_of
+from actors.actor_package_census import SOUND_PACKAGE_SUFFIXES, ActorPackageCensus, package_name_of
 from actors.actor_sound_bindings import (ACTOR_SOUND_STEP, actor_row_selected_route_records, actor_sound_bundle_id, actor_sound_gap_row,
                                          actor_sound_gap_rows, actor_sound_reference_counts, build_actor_sound_recipe, selected_route_config_settings,
                                          unresolved_reference_entries, unrouted_field_gap_rows)
@@ -12,7 +12,8 @@ from actors.actor_unit_inventory import decoded_string_values
 from actors.combat_role_routes import bind_combat_role_routes, combat_route_table_manifest, read_combat_role_route_proof
 from actors.combat_sound_route_recipe import read_combat_sound_route_recipe
 from actors.npc_requests import CONVERTER_REFUSED_REASON_PREFIX, npc_sound_references
-from actors.npc_store_records import file_output_record
+from actors.actor_sound_table_layouts import ACTOR_SOUND_TABLE_LAYOUTS
+from actors.actor_store_files import file_output_record
 from actors.path_free_messages import path_free_reason
 from actors.skill_sound_row_join import skill_sound_catalog_fields
 from native_assets import UMODEL_SHA256, implementation_hash
@@ -117,7 +118,7 @@ class ActorSoundConversionRun:
 
     def table(self, name):
         if name not in self.tables:
-            decoded = self.decode_table(self.client_access.root, name)
+            decoded = self.decode_table(self.client_access.root, ACTOR_SOUND_TABLE_LAYOUTS[name])
             original_path, guarded_sha256 = self.client_access.require_equal_file_with_sha256(decoded['source'])
             original = original_path.read_bytes()
             if sha256_hex_digest(original) != decoded['sourceSha256'] or guarded_sha256 != decoded['sourceSha256']:
@@ -170,7 +171,7 @@ class ActorSoundConversionRun:
         if name not in self.routes_by_table:
             manifest = self.required_data_ui_table_manifest(name)
             rows = manifest['records'][combat_audio_bundle.TABLES[name]]
-            _, layout, _ = interlude_table_layout(name)
+            _, layout, _ = interlude_table_layout(ACTOR_SOUND_TABLE_LAYOUTS[name])
             route_manifest = combat_route_table_manifest(name, manifest['descriptorSha256'], layout, rows, self.is_sound_package_reference)
             self.routes_by_table[name] = bind_combat_role_routes(route_manifest, self.route_proof, self.route_recipe)
         return self.routes_by_table[name]

@@ -7,7 +7,8 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 from actors import actor_census
-from actors.actor_census import build_actor_census, check_committed_census, lock_skeletal_package_paths, main, skeletal_reader_gate, write_actor_census
+from actors.actor_census import build_actor_census, check_committed_census, main, write_actor_census
+from actors.actor_package_census import lock_skeletal_package_paths, skeletal_reader_gate
 from actors.actor_unit_inventory import conversion_unit_key, npc_units_and_rows
 from actor_census_fixture import (NO_DISPATCH_CANDIDATES, SYNTHETIC_ARMOR_COLUMNS, SYNTHETIC_FIRST_TEXTURE, SYNTHETIC_MESH, SYNTHETIC_SECOND_TEXTURE,
                                   SyntheticActorClient, synthetic_actor_tables, synthetic_npcgrp, unwrapped_package_header)

@@ -8,6 +8,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from native_catalog.table_layouts.all_table_layouts import ALL_TABLE_LAYOUTS
 from actors.actor_sound_batch import skill_sound_row_gap_only_reason
 from actors.actor_sound_bindings import skill_sound_row_actor_row, skill_sound_row_key
 from actors.actor_sound_conversion import bundle_store_state
@@ -125,7 +126,7 @@ class ServedSkillSoundRowTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         require_reference_client(CONVERSION_CLIENT_ROOT).require_equal_file_with_sha256(f'system/{SKILL_SOUND_TABLE}.dat')
-        cls.decoded = decode_table(CONVERSION_CLIENT_ROOT, SKILL_SOUND_TABLE)
+        cls.decoded = decode_table(CONVERSION_CLIENT_ROOT, ALL_TABLE_LAYOUTS[SKILL_SOUND_TABLE])
         cls.rows = cls.decoded['data'][combat_audio_bundle.TABLES[SKILL_SOUND_TABLE]]
         cls.ordinals_by_identity = skill_sound_row_ordinals_by_identity(cls.rows)
         cls.row_identities = table_row_identities(cls.rows)
@@ -160,7 +161,7 @@ class ServedSkillSoundRowTests(unittest.TestCase):
         self.assertEqual(reasons, {None: 1377, 'skill-sound-row-names-no-sound': 11, 'skillsound-row-identical-pair-ordinal-unrecorded:2': 10})
 
     def skill_catalog_records(self, skill_id):
-        manifest = combat_route_table_manifest(SKILL_SOUND_TABLE, SERVED_SKILLSOUNDGRP_DESCRIPTOR_SHA256, interlude_table_layout(SKILL_SOUND_TABLE)[1],
+        manifest = combat_route_table_manifest(SKILL_SOUND_TABLE, SERVED_SKILLSOUNDGRP_DESCRIPTOR_SHA256, interlude_table_layout(ALL_TABLE_LAYOUTS[SKILL_SOUND_TABLE])[1],
                                                self.rows, lambda reference: True)
         binding = bind_combat_role_routes(manifest, None, read_combat_sound_route_recipe(ROOT))
         outputs = [{'path': f'l2/combat-audio/{"a" * 64}/manifest.json', 'bytes': 10, 'sha256': 'a' * 64}]

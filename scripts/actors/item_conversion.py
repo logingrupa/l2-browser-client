@@ -2,7 +2,7 @@ import json
 from collections import namedtuple
 from pathlib import Path
 
-from actors.actor_census import MESH_PACKAGE_SUFFIXES, TEXTURE_PACKAGE_SUFFIXES, ActorPackageCensus
+from actors.actor_package_census import MESH_PACKAGE_SUFFIXES, TEXTURE_PACKAGE_SUFFIXES, ActorPackageCensus
 from actors.actor_unit_inventory import (ACTOR_UNIT_CENSUS_RELATIVE_PATH, ARMOR_MESH_UNIT_KIND, CONVERTIBLE_UNIT_STATUS, decoded_table_identity,
                                          model_record_capacity)
 from actors.item_requests import (ARMORGRP_TABLE_NAME, GAP_STATUS, ITEM_STEP, PASS_STATUS, WEAPONGRP_TABLE_NAME, build_armor_unit_requests,
@@ -10,12 +10,14 @@ from actors.item_requests import (ARMORGRP_TABLE_NAME, GAP_STATUS, ITEM_STEP, PA
 from actors.item_unit_inventory import armorgrp_mtx_column_names
 from actors.npc_requests import (CONVERTER_REFUSED_REASON_PREFIX, FAILED_STATUS, TRANSIENT_FAILURES, animation_reference_gap_reason,
                                  serialized_animation_reference)
-from actors.npc_store_records import file_output_record
+from actors.actor_store_files import file_output_record
 from native_store.catalog_record_replacement import catalog_with_records_replaced, catalog_without_records
 from native_store.converted_model_store_files import MODEL_ARCHIVE_FILE_NAME, converted_model_store_files_and_record
 from actors.path_free_messages import path_free_reason
 from native_assets import UMODEL_SHA256, implementation_hash
 from native_assets_lib.gltf import json_bytes
+from native_catalog.table_layouts.armorgrp_table_layout import ARMORGRP_TABLE_LAYOUT
+from native_catalog.table_layouts.weapongrp_table_layout import WEAPONGRP_TABLE_LAYOUT
 from native_store.catalog_writer import read_store_catalog, write_store
 from native_store.data_ui_table_manifest import data_ui_table_manifest
 from native_store.decoded_item_ids import decoded_item_ids
@@ -42,7 +44,7 @@ def required_data_ui_manifest(project_root, table_name):
 
 
 def read_item_sources(project_root, client_root, decode_table):
-    weapongrp, armorgrp = decode_table(Path(client_root), WEAPONGRP_TABLE_NAME), decode_table(Path(client_root), ARMORGRP_TABLE_NAME)
+    weapongrp, armorgrp = decode_table(Path(client_root), WEAPONGRP_TABLE_LAYOUT), decode_table(Path(client_root), ARMORGRP_TABLE_LAYOUT)
     itemname, etcitem = required_data_ui_manifest(project_root, ITEMNAME_TABLE_NAME), required_data_ui_manifest(project_root, ETCITEM_TABLE_NAME)
     identities = {WEAPONGRP_TABLE_NAME: decoded_table_identity(weapongrp), ARMORGRP_TABLE_NAME: decoded_table_identity(armorgrp),
                   ITEMNAME_TABLE_NAME: {'path': itemname['sourcePath'], 'sha256': itemname['sourceSha256']},
@@ -137,7 +139,8 @@ class ItemConversionRun:
                 if reason:
                     return reason, None
                 request = {**request, 'animation': animation_reference}
-            return None, self.converter.convert(request)
+            return None, self.converter.convert(request, bound_tables_by_name={WEAPONGRP_TABLE_LAYOUT.name: self.sources.weapongrp,
+                                                                               ARMORGRP_TABLE_LAYOUT.name: self.sources.armorgrp})
         except ReferenceClientLockError:
             raise
         except ValueError as error:

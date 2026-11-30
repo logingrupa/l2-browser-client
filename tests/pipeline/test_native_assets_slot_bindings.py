@@ -8,10 +8,11 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
-from native_assets import Converter, sha
-from native_assets_lib.gltf import Document
+import native_batch_adapters
+from native_assets import Converter, archive_bytes, converter_cache_key, sha
+from native_assets_lib.gltf import Document, json_bytes
 from native_assets_lib.source_table_binding import material_overrides_by_slot, source_slot_bindings, verify_source_table_binding
-from native_catalog.table_layout_pins import CLIENT_DERIVED_LAYOUTS
+from native_catalog.table_layouts.npcgrp_table_layout import NPCGRP_TABLE_LAYOUT
 from native_catalog.tables import CRYPTO_SOURCE, SCHEMA_ROOT, decode_table
 from reference_client_guard import REFERENCE_CLIENT_LOCK_PATH
 from reference_client_lock_fixture import lock_client_as_reference_root
@@ -26,7 +27,10 @@ NPCGRP_SOURCE_BYTES = b'arbitrary npcgrp bytes'
 
 
 def synthetic_npcgrp_table(textures):
-    return {'schema': {'file': CLIENT_DERIVED_LAYOUTS['npcgrp']['file']}, 'decodedSha256': sha(b'synthetic decoded npcgrp'),
+    return {'schema': {'file': NPCGRP_TABLE_LAYOUT.layout_file, 'sha256': NPCGRP_TABLE_LAYOUT.layout_sha256,
+                       'clientLayoutEvidence': dict(NPCGRP_TABLE_LAYOUT.client_layout_evidence)},
+            'formatDefinitionPins': {NPCGRP_TABLE_LAYOUT.layout_file: NPCGRP_TABLE_LAYOUT.layout_sha256},
+            'sourceSha256': sha(NPCGRP_SOURCE_BYTES), 'decodedSha256': sha(b'synthetic decoded npcgrp'),
             'data': {'npc': [{'npc_id': 1, 'mesh_name': FIXTURE_MESH,
                               'texture_name': [{'param_texture_name': texture} for texture in textures]}]}}
 
@@ -56,27 +60,29 @@ class PackageStub:
     exports = []
 
 
+def converter_on_temporary_client(test, root):
+    client = root / 'source'
+    (client / 'system').mkdir(parents=True)
+    (client / 'system' / 'npcgrp.dat').write_bytes(NPCGRP_SOURCE_BYTES)
+    lock_client_as_reference_root(test, client)
+    tool = root / 'tool.exe'
+    tool.write_bytes(b'not executed by the binding verifier')
+    umodel_hash = patch('native_assets.UMODEL_SHA256', sha(tool.read_bytes()))
+    umodel_hash.start()
+    test.addCleanup(umodel_hash.stop)
+    return Converter(client, root / 'artifacts' / 'output', tool, project_root=root)
+
+
 class ConverterSlotBindingTests(unittest.TestCase):
-    def converter_on_temporary_client(self, root):
-        client = root / 'source'
-        (client / 'system').mkdir(parents=True)
-        (client / 'system' / 'npcgrp.dat').write_bytes(NPCGRP_SOURCE_BYTES)
-        lock_client_as_reference_root(self, client)
-        tool = root / 'tool.exe'
-        tool.write_bytes(b'not executed by the binding verifier')
-        umodel_hash = patch('native_assets.UMODEL_SHA256', sha(tool.read_bytes()))
-        umodel_hash.start()
-        self.addCleanup(umodel_hash.stop)
-        return Converter(client, root / 'artifacts' / 'output', tool, project_root=root)
 
     def test_two_cited_slots_bind_from_the_table_and_the_uncited_third_slot_stays_magenta(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            converter = self.converter_on_temporary_client(root)
+            converter = converter_on_temporary_client(self, root)
             request = slot_list_request([0, 1], ['0=' + FIXTURE_FIRST_TEXTURE, '1=' + FIXTURE_SECOND_TEXTURE])
             table = synthetic_npcgrp_table([FIXTURE_FIRST_TEXTURE, FIXTURE_SECOND_TEXTURE])
-            with patch('native_catalog.tables.decode_table', return_value=table):
-                evidence = converter.verify_binding(request)
+            converter.bound_tables_by_name = {NPCGRP_TABLE_LAYOUT.name: table}
+            evidence = converter.verify_binding(request)
             self.assertEqual(evidence['slotBindings'], [
                 {'slot': 0, 'texturePath': texture_field_path(0), 'textureReference': FIXTURE_FIRST_TEXTURE},
                 {'slot': 1, 'texturePath': texture_field_path(1), 'textureReference': FIXTURE_SECOND_TEXTURE}])
@@ -94,6 +100,71 @@ class ConverterSlotBindingTests(unittest.TestCase):
             self.assertEqual([material['extras']['binding'] for material in materials[:2]], ['native-table-selection', 'native-table-selection'])
             self.assertEqual(materials[2]['name'], 'UNBOUND_SOURCE_SLOT_2')
             self.assertEqual(materials[2]['pbrMetallicRoughness']['baseColorFactor'], [1, 0, 1, 1])
+
+
+class BoundTableSupplyTests(unittest.TestCase):
+    def test_a_request_whose_binding_names_a_table_its_caller_did_not_supply_is_refused_before_any_read(self):
+        with tempfile.TemporaryDirectory() as directory:
+            converter = converter_on_temporary_client(self, Path(directory))
+            request = slot_list_request([0], ['0=' + FIXTURE_FIRST_TEXTURE])
+            for supplied in ({}, {'chargrp': synthetic_npcgrp_table([FIXTURE_FIRST_TEXTURE])}):
+                with self.subTest(supplied=sorted(supplied)), self.assertRaisesRegex(ValueError, 'binds the npcgrp table, which its caller did not'):
+                    converter.convert(request, bound_tables_by_name=supplied)
+            self.assertEqual(converter.dependencies, {})
+
+    def test_a_supplied_table_decoded_from_other_bytes_than_the_binding_names_is_refused(self):
+        with tempfile.TemporaryDirectory() as directory:
+            converter = converter_on_temporary_client(self, Path(directory))
+            table = {**synthetic_npcgrp_table([FIXTURE_FIRST_TEXTURE]), 'sourceSha256': sha(b'another npcgrp')}
+            converter.bound_tables_by_name = {NPCGRP_TABLE_LAYOUT.name: table}
+            with self.assertRaisesRegex(ValueError, 'supplied npcgrp table was decoded from other bytes'):
+                converter.verify_binding(slot_list_request([0], ['0=' + FIXTURE_FIRST_TEXTURE]))
+
+    def test_the_cache_key_moves_with_the_bound_layout_evidence_and_format_pins_and_an_unbound_key_ignores_them(self):
+        request = slot_list_request([0], ['0=' + FIXTURE_FIRST_TEXTURE])
+        table = synthetic_npcgrp_table([FIXTURE_FIRST_TEXTURE])
+        evidence_edit = {**table, 'schema': {**table['schema'], 'clientLayoutEvidence': {**table['schema']['clientLayoutEvidence'],
+                                                                                         'reader': 'an evidence-only edit'}}}
+        pin_edit = {**table, 'formatDefinitionPins': {NPCGRP_TABLE_LAYOUT.layout_file: sha(b'an edited layout')}}
+        keys = [converter_cache_key(request, {NPCGRP_TABLE_LAYOUT.name: edited}) for edited in (table, evidence_edit, pin_edit)]
+        self.assertEqual(len(set(keys)), 3)
+        unbound = {'kind': 'texture', 'package': 'Fixture', 'object': 'FixtureTex.a'}
+        self.assertEqual({converter_cache_key(unbound, supplied) for supplied in ({}, {NPCGRP_TABLE_LAYOUT.name: table},
+                                                                               {NPCGRP_TABLE_LAYOUT.name: evidence_edit})},
+                         {converter_cache_key(unbound, {})})
+
+    def test_the_batch_collector_reads_the_index_record_that_the_converter_writes_and_serves_for_a_bound_request(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            converter = converter_on_temporary_client(self, root)
+            request = slot_list_request([0], ['0=' + FIXTURE_FIRST_TEXTURE])
+            table = synthetic_npcgrp_table([FIXTURE_FIRST_TEXTURE])
+            (root / 'recipes').mkdir()
+            (root / 'recipes' / 'bound.json').write_bytes(json_bytes([request]))
+            index_reads = []
+            real_child = native_batch_adapters.child
+
+            def child_until_the_index(base, name):
+                if name.startswith('index/'):
+                    index_reads.append(name)
+                    raise LookupError('the collector reached its index record')
+                return real_child(base, name)
+
+            decoded_tables_by_name = {NPCGRP_TABLE_LAYOUT.name: table}
+            with (patch('native_assets_lib.recipe_bound_tables.decode_table', side_effect=lambda client, pin: decoded_tables_by_name[pin.name]),
+                  patch.object(native_batch_adapters, 'child', side_effect=child_until_the_index),
+                  self.assertRaisesRegex(LookupError, 'reached its index record')):
+                native_batch_adapters._assets({'recipe': 'recipes/bound.json'}, converter.output, converter.client, {}, root)
+            manifest = {'schemaVersion': 1, 'id': 'interlude:Fixture.mesh', 'kind': 'model', 'source': {}, 'limitations': [],
+                        'animationEvents': [], 'files': []}
+            archive = archive_bytes(manifest, {})
+            (converter.output / sha(archive)).mkdir()
+            (converter.output / sha(archive) / 'asset.l2asset').write_bytes(archive)
+            (converter.output / index_reads[0]).parent.mkdir()
+            (converter.output / index_reads[0]).write_bytes(json_bytes({'directory': sha(archive), 'dependencies': {},
+                                                                         'outputs': {'asset.l2asset': sha(archive)}}))
+            served = converter.convert(request, bound_tables_by_name=decoded_tables_by_name)
+            self.assertEqual((served['cacheHit'], served['sha256']), (True, sha(archive)))
 
 
 def with_slot_binding_entries(request, entries):
@@ -233,7 +304,7 @@ def first_npcgrp_row_with_two_textures(table):
                      'needs the conversion client E:/Lineage2-client, the committed recipes/reference-client-tree.lock.json and the pinned dat formats')
 class ConversionClientNpcgrpSlotBindingTests(unittest.TestCase):
     def test_first_multi_texture_npcgrp_row_verifies_every_texture_slot(self):
-        table = decode_table(CONVERSION_CLIENT_ROOT, 'npcgrp')
+        table = decode_table(CONVERSION_CLIENT_ROOT, NPCGRP_TABLE_LAYOUT)
         index, row, textures = first_npcgrp_row_with_two_textures(table)
         request = {'package': row['mesh_name'].split('.')[0], 'object': row['mesh_name'],
                    'materials': [f'{slot}={texture}' for slot, texture in enumerate(textures) if texture],

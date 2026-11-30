@@ -353,6 +353,7 @@ class RealClientAudioTests(unittest.TestCase):
         self.assertEqual([sound['sha256'] for sound in ambience['sounds']], [sound['sha256'] for sound in staged['sounds']])
 
     def test_the_20_20_music_join_equals_the_world_07_fixture(self):
+        from native_catalog.table_layouts.musicinfo_table_layout import MUSICINFO_TABLE_LAYOUT
         from native_catalog.tables import decode_table
         from native_assets_lib.world_music import music_volumes
         from reference_client_guard import require_reference_client
@@ -360,7 +361,7 @@ class RealClientAudioTests(unittest.TestCase):
         fixture = json.loads((ROOT / 'tests/fixtures/world-07/music-id-join.json').read_text(encoding='utf-8'))
         client_access = require_reference_client(REFERENCE_CLIENT)
         volumes = music_volumes(client_access.require_equal_file('maps/20_20.unr').read_bytes(), 'maps/20_20.unr')
-        joins, gaps = join_music_volumes(volumes, musicinfo_rows(decode_table(REFERENCE_CLIENT.resolve(), 'musicinfo')),
+        joins, gaps = join_music_volumes(volumes, musicinfo_rows(decode_table(REFERENCE_CLIENT.resolve(), MUSICINFO_TABLE_LAYOUT)),
                                          tile_music.lock_equal_paths(client_access))
         self.assertEqual(gaps, [])
         observed = [{'object': join.volume['object'], 'exportIndex': join.volume['exportIndex'], 'nMusicID': join.music_id,

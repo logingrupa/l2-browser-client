@@ -6,7 +6,7 @@ import re
 from typing import NamedTuple
 
 from native_assets_lib.gltf import json_bytes
-from native_catalog.effects import SourcePackages, UELIB_SHA256, parse_uc
+from native_catalog.unreal_class_sources import SourcePackages, UELIB_SHA256, parse_uc
 from native_catalog.ue2 import FormatError
 from native_assets_lib.class_default_inheritance import DefaultReader
 from native_store.store_paths import REPOSITORY_ROOT, lane_work_root

@@ -15,7 +15,9 @@ from native_assets import archive_bytes
 from native_assets_lib.gltf import json_bytes
 from native_assets_lib import combat_audio_bundle as subject
 from native_assets_lib.sha256_identity import sha256_hex_digest
-from native_catalog.table_layout_pins import CLIENT_DERIVED_LAYOUTS, MTX_DEFINITION_EVIDENCE
+from actors.actor_sound_table_layouts import ACTOR_SOUND_TABLE_LAYOUTS
+from native_catalog.table_format_pins import MTX_DEFINITION_EVIDENCE
+from native_catalog.table_layouts.npcgrp_table_layout import NPCGRP_TABLE_LAYOUT
 from native_store.interprocess_lock import INTERPROCESS_LOCK_FOLDER_NAME
 from native_store.catalog_writer import read_store_catalog, write_store
 from native_store.pinned_store_verification import PINNED_STORE_VERIFICATION_WORKER_COUNT, verify_pinned_store_files
@@ -36,10 +38,9 @@ def ver111(text):
 ALAUDIO = ('[Public]\r\nObject=(Name=X)\r\n\r\n[ItemSound]\r\nRandom=100\r\nVol=250.0\r\nRadius=40.0\r\n\r\n'
            '[CharSound]\r\nRandom=50\r\nVol=250.0\r\nRadius=30.0\r\n\r\n[EtcSound]\r\nCriticalSound=SkillSound.Critical_Hit_02\r\n'
            'CriticalSound_Vol=250.0\r\nCriticalSound_Radius=50.0\r\n\r\n[MusicVolume]\r\nMaxTime=30.f\r\n')
-NPCGRP_CLIENT_LAYOUT = CLIENT_DERIVED_LAYOUTS['npcgrp']
-READER_SCHEMA = {'descriptor': '06_interlude.xml', 'layout': 'Interlude', 'descriptorSha256': 'a' * 64, 'file': NPCGRP_CLIENT_LAYOUT['file'],
-                 'sha256': NPCGRP_CLIENT_LAYOUT['sha256'], 'sourcePattern': 'npcgrp.dat',
-                 'clientLayoutEvidence': copy.deepcopy(NPCGRP_CLIENT_LAYOUT['evidence']),
+READER_SCHEMA = {'descriptor': '06_interlude.xml', 'layout': 'Interlude', 'descriptorSha256': 'a' * 64, 'file': NPCGRP_TABLE_LAYOUT.layout_file,
+                 'sha256': NPCGRP_TABLE_LAYOUT.layout_sha256, 'sourcePattern': 'npcgrp.dat',
+                 'clientLayoutEvidence': copy.deepcopy(NPCGRP_TABLE_LAYOUT.client_layout_evidence),
                  'compoundDefinitionEvidence': dict(MTX_DEFINITION_EVIDENCE)}
 
 
@@ -133,6 +134,9 @@ class CombatAudioFixture(unittest.TestCase):
 
 
 class CombatAudioBundleTests(CombatAudioFixture):
+    def test_the_bundle_reads_exactly_the_tables_whose_layouts_the_actor_sound_step_pins(self):
+        self.assertEqual(sorted(subject.TABLES), sorted(ACTOR_SOUND_TABLE_LAYOUTS))
+
     def test_plan_is_write_free_and_verifies_inputs(self):
         before = snapshot(self.root); result = self.run_bundle(plan=True)
         self.assertEqual((result['status'], result['filesWritten']), ('planned', 0)); self.assertEqual(snapshot(self.root), before)
@@ -270,8 +274,8 @@ class LaneStoreCombatAudioPinTests(CombatAudioFixture):
         expected_schema['path'] = READER_SCHEMA['file']
         expected_schema['compoundDefinitionEvidence'] = {key: value for key, value in MTX_DEFINITION_EVIDENCE.items() if key != 'file'}
         expected_schema['compoundDefinitionEvidence']['path'] = MTX_DEFINITION_EVIDENCE['file']
-        derived_from = NPCGRP_CLIENT_LAYOUT['evidence']['derivedFrom']
-        expected_schema['clientLayoutEvidence'] = dict(NPCGRP_CLIENT_LAYOUT['evidence'], derivedFrom={
+        derived_from = NPCGRP_TABLE_LAYOUT.client_layout_evidence['derivedFrom']
+        expected_schema['clientLayoutEvidence'] = dict(NPCGRP_TABLE_LAYOUT.client_layout_evidence, derivedFrom={
             'path': derived_from['file'], 'sha256': derived_from['sha256'], 'change': derived_from['change']})
         for table in ('chargrp', 'npcgrp'):
             with self.subTest(table):

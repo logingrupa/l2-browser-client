@@ -100,7 +100,7 @@ class EffectBundleExtractionTests(unittest.TestCase):
         recorded_requests = []
         recipe = {'schemaVersion': 1, 'id': 'fixture:skill:3', 'skillId': SKILL_ID, 'level': SKILL_LEVEL,
             'effectClasses': [{'object': EFFECT_OBJECT, 'packageSha256': 'a' * 64}]}
-        with patch.object(bundle, 'decode_table', side_effect=lambda client, name: self.decoded_tables[name]), \
+        with patch.object(bundle, 'decode_table', side_effect=lambda client, pin: self.decoded_tables[pin.name]), \
                 patch.object(bundle, 'SourcePackages', FixtureSourcePackages), \
                 patch.object(bundle, 'DefaultReader', lambda *arguments: FixtureDefaultReader(emitter_children)), \
                 patch.object(bundle, 'Converter', ConverterRecordingRequestsAndFailingWithItsWorkLog(recorded_requests)):
