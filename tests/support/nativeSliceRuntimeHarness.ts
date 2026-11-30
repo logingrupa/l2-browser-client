@@ -10,7 +10,7 @@ import { createNativeSliceRuntime, type NativeSliceRuntimeOptions, type NativeSl
 import { catalogNativeSliceWorldSource, type NativeSliceWorldSource } from "../../src/runtime/nativeSliceWorldSource";
 import { evaluateNativeFlameFade, selectNativeFlameFrame, type NativeFlameReplayTime } from "../../src/scene/world/nativeFlameMaterials";
 import type { VariableInfo } from "../../src/ui/devSheet/types";
-import { servedCharacterZeroPlayerProfile } from "./nativeActorCatalogFixtures";
+import { servedCharacterZeroModel, servedCharacterZeroPlayerProfile } from "./nativeActorCatalogFixtures";
 
 const runtimeBoundaryMocks = vi.hoisted(() => ({
   load: vi.fn(), assembly: vi.fn<() => Promise<void>>(), section: vi.fn(), flames: vi.fn(), camera: vi.fn(), targeting: vi.fn(), detachCamera: vi.fn(), detachTargeting: vi.fn(),
@@ -130,7 +130,8 @@ function resetRuntimeBoundaryMocks() {
   mocks.releaseSandboxWindowLayer.mockReset();
   mocks.sandboxWindowLayer.mockReset().mockReturnValue({ layer: { open: vi.fn(), refresh() {}, dispose() {} },
     release: mocks.releaseSandboxWindowLayer });
-  mocks.load.mockResolvedValue({ models: new Map([[servedCharacterZeroPlayerProfile.catalogId, {}]]), ...servedCharacterZeroCatalogSelection, npcProfiles: new Map() });
+  mocks.load.mockResolvedValue({ models: new Map([[servedCharacterZeroPlayerProfile.catalogId, servedCharacterZeroModel]]), ...servedCharacterZeroCatalogSelection,
+    npcProfiles: new Map() });
   mocks.section.mockResolvedValue(null);
   mocks.flames.mockImplementation(async () => ({ validateReplayTime: vi.fn(), update: vi.fn(), inspect: () => ({ status: "not-present", failure: null }), dispose: vi.fn() }));
   mocks.camera.mockReturnValue(mocks.detachCamera); mocks.targeting.mockReturnValue(mocks.detachTargeting);

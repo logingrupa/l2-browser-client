@@ -1,14 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { readNativePawnClassMeshIdentity, readNativePlayerDrawScale, readNativePlayerSkeletalOwner } from "../../src/assets/native/nativePawnSkeletalOwner";
 import type { AssetPackage, AssetPackageManifest } from "../../src/assets/package/readAssetPackage";
+import { nativePawnModelWithProvenance, servedFighterClassMeshEvidence } from "../support/nativeActorCatalogFixtures";
 
-const fighterClassMeshEvidence = { class: "LineageWarrior.MFighter", bonePath: ["HeadBone"], bone: "Bip01_head", meshPath: ["Mesh"],
-  mesh: { class: "SkeletalMesh", object: "Fighter.MFighter_m000_f" } };
-const hairSubMeshEvidence = { ...fighterClassMeshEvidence, meshPath: ["SubMeshes", 4], mesh: { class: "SkeletalMesh", object: "Fighter.MFighter_m000_m00_ah" } };
+const hairSubMeshEvidence = { ...servedFighterClassMeshEvidence, meshPath: ["SubMeshes", 4], mesh: { class: "SkeletalMesh", object: "Fighter.MFighter_m000_m00_ah" } };
 
 function modelWithProvenance(provenance: unknown): AssetPackage {
-  return { manifest: { id: "interlude:assembly:character-0" } as AssetPackageManifest,
-    files: new Map([["provenance.json", new TextEncoder().encode(JSON.stringify(provenance))]]) };
+  return nativePawnModelWithProvenance("interlude:assembly:character-0", provenance);
 }
 
 function assemblyParts(...parts: unknown[]) {
@@ -18,7 +16,7 @@ function assemblyParts(...parts: unknown[]) {
 describe("native pawn skeletal owner", () => {
   it("reads the class Mesh default the converter verified for the face part as the pawn mesh identity", () => {
     const asset = modelWithProvenance(assemblyParts({ sourceObject: "Fighter.MFighter_m001_u" },
-      { sourceObject: "Fighter.MFighter_m000_f", rigidAttachment: { sourceEvidence: fighterClassMeshEvidence, removedOwnSkeletonNodes: 0 } },
+      { sourceObject: "Fighter.MFighter_m000_f", rigidAttachment: { sourceEvidence: servedFighterClassMeshEvidence, removedOwnSkeletonNodes: 0 } },
       { sourceObject: "Fighter.MFighter_m000_m00_ah", rigidAttachment: { sourceEvidence: hairSubMeshEvidence } }));
     expect(readNativePawnClassMeshIdentity(asset)).toBe("Fighter.MFighter_m000_f");
   });
@@ -31,10 +29,10 @@ describe("native pawn skeletal owner", () => {
 
   it("refuses a class Mesh citation that is no qualified SkeletalMesh and two different class Mesh citations", () => {
     expect(() => readNativePawnClassMeshIdentity(modelWithProvenance(assemblyParts({ rigidAttachment: { sourceEvidence:
-      { ...fighterClassMeshEvidence, mesh: { class: "StaticMesh", object: "Fighter.MFighter_m000_f" } } } }))))
+      { ...servedFighterClassMeshEvidence, mesh: { class: "StaticMesh", object: "Fighter.MFighter_m000_f" } } } }))))
       .toThrow("cites a class Mesh default that is no qualified SkeletalMesh");
-    expect(() => readNativePawnClassMeshIdentity(modelWithProvenance(assemblyParts({ rigidAttachment: { sourceEvidence: fighterClassMeshEvidence } },
-      { rigidAttachment: { sourceEvidence: { ...fighterClassMeshEvidence, mesh: { class: "SkeletalMesh", object: "Magic.MMagic_m000_f" } } } }))))
+    expect(() => readNativePawnClassMeshIdentity(modelWithProvenance(assemblyParts({ rigidAttachment: { sourceEvidence: servedFighterClassMeshEvidence } },
+      { rigidAttachment: { sourceEvidence: { ...servedFighterClassMeshEvidence, mesh: { class: "SkeletalMesh", object: "Magic.MMagic_m000_f" } } } }))))
       .toThrow("cites more than one class Mesh default");
   });
 
@@ -49,7 +47,7 @@ describe("native pawn skeletal owner", () => {
     expect(readNativePlayerDrawScale(profileWithDrawScale({ reason: "actor-default-unresolved:DrawScale", classChain: [] }))).toBeNull();
     expect(readNativePlayerDrawScale(profileWithDrawScale({ value: 0 }))).toBeNull();
     expect(readNativePlayerDrawScale({ sourceEvidence: {} })).toBeNull();
-    expect(readNativePlayerSkeletalOwner(profileWithDrawScale({ value: 1 }), modelWithProvenance(assemblyParts({ rigidAttachment: { sourceEvidence: fighterClassMeshEvidence } }))))
+    expect(readNativePlayerSkeletalOwner(profileWithDrawScale({ value: 1 }), modelWithProvenance(assemblyParts({ rigidAttachment: { sourceEvidence: servedFighterClassMeshEvidence } }))))
       .toEqual({ meshIdentity: "Fighter.MFighter_m000_f", drawScale: 1 });
   });
 });
