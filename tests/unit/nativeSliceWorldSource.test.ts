@@ -3,7 +3,7 @@ import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Scene } from "@babylonjs/core/scene";
 import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
-import type { NativeSection } from "../../src/scene/world/loadNativeSection";
+import type { NativeSection } from "../../src/scene/world/nativeWorldGeometry";
 import { createNativeSliceRuntime, type NativeSliceSettings } from "../../src/runtime/createNativeSliceRuntime";
 import { catalogNativeSliceWorldSource, type NativeSliceWorldSource } from "../../src/runtime/nativeSliceWorldSource";
 import { createCollisionWorld } from "../../src/scene/world/movement/core/collisionWorld";
@@ -15,8 +15,8 @@ vi.mock("../../src/scene/world/loadNativeTileChunks", () => ({ loadNativeTileChu
 vi.mock("../../src/assets/native/loadNativeCatalog", () => ({ loadNativeActorCatalog: boundaries.catalog }));
 vi.mock("../../src/assets/native/readNativeCatalog", async importOriginal => ({
   ...await importOriginal<typeof import("../../src/assets/native/readNativeCatalog")>(),
-  readNativeCatalog: async () => ({ schemaVersion: 1, models: [], textures: [], sections: [], movers: [], npcProfiles: [], playerProfiles: [],
-    animationAudio: [], combatAudio: [], effectComponents: [], tables: [], windows: [], tiles: [], materialPrograms: [], fonts: [], environments: [], skies: [], servedCatalogSha256: "c".repeat(64),
+  readNativeCatalog: async () => ({ schemaVersion: 1, models: [], textures: [], npcProfiles: [], playerProfiles: [],
+    combatAudio: [], effectComponents: [], tables: [], windows: [], tiles: [], materialPrograms: [], fonts: [], environments: [], skies: [], servedCatalogSha256: "c".repeat(64),
     laneCatalogSha256: null }),
 }));
 

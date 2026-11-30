@@ -4,7 +4,7 @@ import { Scene } from "@babylonjs/core/scene";
 import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { loadNativeSliceWorld } from "../../src/runtime/loadNativeSliceWorld";
-import type { NativeSection } from "../../src/scene/world/loadNativeSection";
+import type { NativeSection } from "../../src/scene/world/nativeWorldGeometry";
 import type { NativeSliceWorldSourceResult } from "../../src/runtime/nativeSliceWorldSource";
 import { createCollisionWorld } from "../../src/scene/world/movement/core/collisionWorld";
 

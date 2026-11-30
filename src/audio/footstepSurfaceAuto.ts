@@ -3,52 +3,29 @@ import {
   type FootstepEvidenceStatus, type FootstepGait, type FootstepSurfaceId, type StepSoundClip, type StepSoundLibrary,
   type StepSoundPlacement, type StepSoundPlacementSlot,
 } from "./footstepSurfaces";
-import { DECO_GRASS_APPROXIMATION_LABEL, type FootstepDecoGrassReading } from "../assets/native/loadNativeStepDecoGrass";
+import { DECO_GRASS_APPROXIMATION_LABEL, type FootstepDecoGrassReading } from "./footstepDecoGrassField";
 
-/** Automatic footsteps in the native decision order of UAnimNotify_Sound::Notify
- * (body 0x106be8c0; artifacts/native-parity/research/native-sound-answers-20261107/REPORT.md Q1):
- *
- *  1. boots (additive layer, handled by the preview; the chain continues)
- *  2. the support actor's own StepSound: only AStaticMeshActor overrides
- *     GetStepSoundData (StepSound_1 2/3, StepSound_3 1/3, never StepSound_2, gait ignored)
- *  3. FootVolume water → WATER (silent while the PhysicsVolume is also water)
- *  4. FootVolume step volume → its StepSoundID sound
- *  5. support that is not terrain (other meshes, movers, BSP) → ACTOR =
- *     DefaultActorWalkSound for both gaits (DefActorRun is never read)
- *  6. terrain → GRASS for the local pawn when GetDecoLayerAlpha counts > 1
- *     generated deco instances within 64 units XY, else LAND
- *
- * No SurfaceType/material footstep field exists in this client. 20_20 has no
- * water or step volumes; those hooks stay for other maps. */
 export type FootstepContactKind = "terrain" | "terrain-patch" | "placement" | "bsp" | "mesh" | "none";
-/** Water/step-volume hooks. The 20_20 browser slice has none (always null). */
 export interface FootstepFootVolume {
   readonly water: boolean;
-  /** Native stays silent when the pawn's PhysicsVolume is water too. */
   readonly pawnInWater: boolean;
-  /** Resolved FL2GameData::GetStepSoundName(StepSoundID) clip, if any. */
   readonly stepSound: StepSoundClip | null;
 }
 export interface FootstepGroundContext {
   readonly kind: FootstepContactKind;
   readonly meshName: string | null;
-  /** Placement, BSP or terrain/sector identity from source metadata markers. */
   readonly sourceId: string | null;
   readonly material: string | null;
-  /** Native XY (source units) of the accepted support point. */
   readonly nativeXY: readonly [number, number] | null;
-  /** Terrain only: expected deco instances (approximation); null when not staged. */
   readonly decoGrass: FootstepDecoGrassReading | null;
   readonly footVolume: FootstepFootVolume | null;
   readonly detail: string | null;
 }
 export type FootstepNativeGroup = "GRASS" | "LAND" | "WATER" | "ACTOR";
-/** Authored AnimNotify_Sound arrays; ALAudio.int [L2FootStepSound] PostLoad holds the same names (REPORT.md Q1). */
 export const FOOTSTEP_GROUP_ARRAYS: Readonly<Record<FootstepNativeGroup, Readonly<Record<FootstepGait, string>>>> = {
   GRASS: { walk: "GrassWalkSound", run: "GrassRunSound" },
   LAND: { walk: "DefaultWalkSound", run: "DefaultRunSound" },
   WATER: { walk: "WaterWalkSound", run: "WaterRunSound" },
-  // DefActorRun (+0x9c) is never read: ACTOR plays the walk array for both gaits.
   ACTOR: { walk: "DefaultActorWalkSound", run: "DefaultActorWalkSound" },
 };
 export const FOOTSTEP_GROUP_SURFACES: Readonly<Record<FootstepNativeGroup, FootstepSurfaceId>> = {
@@ -57,23 +34,18 @@ export const FOOTSTEP_GROUP_SURFACES: Readonly<Record<FootstepNativeGroup, Foots
 export type FootstepAutoRule = "support-step-sound" | "water-volume" | "step-volume" | "actor" | "grass" | "land" | "no-support";
 export interface FootstepSurfaceResolution {
   readonly rule: FootstepAutoRule;
-  /** Native array group; null when a support/step-volume Sound or silence wins. */
   readonly group: FootstepNativeGroup | null;
-  /** Readout label; null when silent. */
   readonly surface: FootstepSurfaceId | null;
   readonly declared: StepSoundPlacement | null;
   readonly stepSound: StepSoundClip | null;
   readonly silent: boolean;
   readonly status: FootstepEvidenceStatus;
-  /** Short live fact, e.g. "Grass · deco ≈ 3.1 ≥ 2". */
   readonly summary: string;
-  /** Evidence for hover-cards. */
   readonly reason: string;
 }
 export interface FootstepAutoResolveOptions { readonly localPlayer: boolean }
 export interface FootstepAutoSurface {
   resolve(context: FootstepGroundContext | null, options?: FootstepAutoResolveOptions): FootstepSurfaceResolution;
-  /** "RenderDeco grass footsteps" (default on): the deco-count GRASS gate. */
   renderDecoGrass(): boolean;
   setRenderDecoGrass(enabled: boolean): void;
 }
@@ -87,7 +59,6 @@ export function resolveFootstepSurface(context: FootstepGroundContext | null, li
   const localPlayer = options.localPlayer !== false, renderDeco = options.renderDecoGrass !== false;
   if (!context || context.kind === "none") return group("no-support", "LAND", "presentation", "Default · no support contact",
     "No accepted browser support contact at this step. Native Base = null is silent; playing LAND (Default walk/run) is a presentation choice.");
-  // 2. Only AStaticMeshActor (and subclasses) override GetStepSoundData.
   const declared = context.kind === "placement" && context.sourceId ? library?.placements.get(context.sourceId) ?? null : null;
   if (declared) {
     const label = declared.surface ? FOOTSTEP_SURFACE_LABELS[declared.surface] : "declared";
@@ -114,7 +85,6 @@ export function resolveFootstepSurface(context: FootstepGroundContext | null, li
       (context.kind === "bsp" ? " Conditional: BSP support resolves to LevelInfo (Base not terrain)." :
         context.kind === "mesh" ? " Conditional: the support actor class of an unmarked mesh is unknown." : ""));
   }
-  // 6. Terrain.
   const deco = context.decoGrass;
   if (!localPlayer) return group("land", "LAND", "native", "Default · terrain (not local player)", "Non-local pawns on terrain always use LAND natively.");
   if (!renderDeco) return group("land", "LAND", "native", "Default · terrain (RenderDeco off)",
@@ -128,10 +98,6 @@ export function resolveFootstepSurface(context: FootstepGroundContext | null, li
     : group("land", "LAND", "presentation", `Default · ${estimate}`, reason);
 }
 
-/** AStaticMeshActor::GetStepSoundData 0x106f42e0: StepSound_1 when rand%3 == 2;
- * otherwise StepSound_1 on an odd rand when StepSound_2 is set, else StepSound_3.
- * StepSound_2 itself is never returned and walk/run is ignored. Both draws use
- * the seeded browser generator (the native CRT sequence is not reproduced). */
 export function pickStepSoundSlot(placement: StepSoundPlacement, random: () => number): StepSoundPlacementSlot | null {
   const slot = (property: StepSoundPlacementSlot["property"]) => placement.slots.find(row => row.property === property) ?? null;
   if (drawSlot(random, 3) === 2) return slot("StepSound_1");

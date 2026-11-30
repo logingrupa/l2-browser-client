@@ -6,7 +6,7 @@ import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { createFootstepGroundSampler } from "../../src/audio/footstepSurfaceGround";
 import { resolveFootstepSurface } from "../../src/audio/footstepSurfaceAuto";
-import { createFootstepDecoGrassField } from "../../src/assets/native/loadNativeStepDecoGrass";
+import { createFootstepDecoGrassField } from "../../src/audio/footstepDecoGrassField";
 import type { WorldGroundContact } from "../../src/world/WorldNavigation";
 
 const disposals: (() => void)[] = [];
@@ -25,7 +25,6 @@ function quad(scene: Scene, name: string, metadata: unknown, parent?: TransformN
 }
 const contact = (mesh: Mesh, x: number, z: number): WorldGroundContact => ({ queryPosition: { x, y: 0, z }, position: { x, y: 0, z },
   controllingSample: 0, samples: [{ meshId: mesh.id, meshUniqueId: mesh.uniqueId, meshName: mesh.name, indexOffset: 0, triangleIndex: 0, position: { x, y: 0, z } }] });
-/** Two quads of 128 units at native X 0..256, Y 0..128: left sparse, right dense. */
 const field = createFootstepDecoGrassField({ terrain: "20_20.TerrainInfo0", quads: [2, 1], quadSize: [128, 128], origin: [0, 0],
   sectors: [[0, 0, 2, 1]], perQuad: Float32Array.from([0, 8]), radius: 64, threshold: 2 }, { manifestSha256: "a".repeat(64), ruleId: "rule" });
 

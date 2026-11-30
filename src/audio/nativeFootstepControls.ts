@@ -2,13 +2,11 @@ import {
   FOOTSTEP_RANDOM_SEED, FOOTSTEP_SURFACES, FOOTSTEP_SURFACE_LABELS, surfaceVariationCount,
   type FootstepEvidenceStatus, type FootstepSurfaceId, type FootstepVariation,
 } from "./footstepSurfaces";
-import { DECO_GRASS_APPROXIMATION_LABEL } from "../assets/native/loadNativeStepDecoGrass";
+import { DECO_GRASS_APPROXIMATION_LABEL } from "./footstepDecoGrassField";
 import {
   NATIVE_FOOTSTEP_MODE_LABELS, NATIVE_FOOTSTEP_NOTIFY, type NativeFootstepDispatch, type NativeFootstepMode, type NativeFootstepPreview,
 } from "./nativeFootstepPreview";
 
-/** Structurally identical to the dev sheet's VariableInfo (hover-card rows).
- * `status`, `values` and `source` are getters, so cached rows stay live. */
 export interface NativeFootstepControlRow {
   readonly name: string;
   readonly value: () => string;
@@ -19,19 +17,14 @@ export interface NativeFootstepControlRow {
 export interface NativeFootstepControls {
   readonly element: HTMLElement;
   describe(): NativeFootstepControlRow[];
-  /** Re-reads selection and the latest dispatch; also runs on an interval while visible. */
   refresh(): void;
   dispose(): void;
 }
 export interface NativeFootstepControlOptions {
-  /** Load failure of the package-keyed stepsound bundle, shown in status. */
   readonly stepSoundFailure?: string | null;
-  /** Load failure of the deco-grass bundle (the GRASS gate then stays LAND). */
   readonly decoGrassFailure?: string | null;
   readonly refreshMs?: number;
-  /** Interval refreshes only run while this is true (e.g. the sheet is open). */
   readonly isVisible?: () => boolean;
-  /** How long the Auto → Manual hint stays visible. */
   readonly hintMs?: number;
 }
 
@@ -42,15 +35,12 @@ const contactLabels: Readonly<Record<string, string>> = { terrain: "terrain", "t
 const leaf = (reference: string | null) => reference?.split(".").at(-1) ?? "none";
 const NATIVE_ORDER = "Native order (REPORT.md Q1): boots (additive) → support StepSound → water/step volume → non-terrain ACTOR → terrain GRASS/LAND.";
 
-/** Plain DOM controls the dev sheet hosts. Every control carries a
- * `data-footstep-variable` naming its describe() row for hover-cards. */
 export function attachNativeFootstepControls(host: HTMLElement, preview: NativeFootstepPreview, failure: string | null,
   options: NativeFootstepControlOptions = {}): NativeFootstepControls {
   const lifetime = new AbortController(), signal = lifetime.signal;
   const library = preview.stepSounds(), auto = preview.autoSurface(), available = preview.inspection().available > 0;
   let bootsLayer = preview.inspection().bootsLayer, lastWaterEvent = "none", latest: NativeFootstepDispatch | null = null;
   let hintTimer: ReturnType<typeof setTimeout> | undefined;
-  // A div[data-testid] gets the sheet's grid/gap rule for hosted module DOM.
   const root = document.createElement("div");
   root.className = "nfs"; root.dataset.testid = "native-footstep-controls"; root.setAttribute("role", "group"); root.setAttribute("aria-label", "Footsteps");
 
@@ -85,7 +75,6 @@ export function attachNativeFootstepControls(host: HTMLElement, preview: NativeF
     if (typeof next.variation === "number" && next.variation >= count) next = { ...next, variation: Math.max(0, count - 1) };
     preview.setSurfaceSelection(next); render();
   };
-  /** A manual choice made while Auto is active switches to Manual, with a short hint. */
   const manualChoice = (patch: Partial<{ surface: FootstepSurfaceId; variation: FootstepVariation }>) => {
     const wasAuto = preview.surfaceSelection().mode !== "manual";
     if (!library) return;

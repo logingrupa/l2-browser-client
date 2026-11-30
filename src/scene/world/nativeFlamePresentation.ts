@@ -6,7 +6,7 @@ import type { Material } from "@babylonjs/core/Materials/material";
 import type { Scene } from "@babylonjs/core/scene";
 import { nativeResourceUrl } from "../../assets/native/nativeResourceUrl";
 import { readAssetPackage, sha256 } from "../../assets/package/readAssetPackage";
-import type { NativeSection } from "./loadNativeSection";
+import type { NativeSection } from "./nativeWorldGeometry";
 import { prepareNativeFlameGraph } from "./nativeMaterialGraph";
 import { createNativeFlameMaterials, selectNativeFlameFrame, evaluateNativeFlameFade, type NativeFlameMaterials, type NativeFlameMaterialInspection, type NativeFlameMaterialBinding, type NativeFlameReplayTime } from "./nativeFlameMaterials";
 import { createNativeFlameBillboards, type NativeFlameBillboards, type NativeFlameBillboardInspection, type NativeFlamePosition } from "./nativeFlameBillboards";
@@ -23,7 +23,6 @@ export interface NativeFlamePresentationInspection {
   nativeBillboard: "unverified"; nativeLighting: "unverified"; nativeClocks: "unverified"; nativeParity: "unverified";
 }
 export interface NativeFlamePresentation {
-  /** Reject unsupported replay inputs without changing uniforms or ownership. */
   validateReplayTime(time: NativeFlameReplayTime): void;
   update(time: NativeFlameReplayTime, nativeViewportActorLocation: NativeFlamePosition): void;
   inspect(): NativeFlamePresentationInspection;
@@ -49,13 +48,10 @@ function canonical(value: unknown): string {
   if (object(value)) return `{${Object.keys(value).sort().map(key => `${JSON.stringify(key)}:${canonical(value[key])}`).join(",")}}`;
   return JSON.stringify(value) ?? "undefined";
 }
-/** Compare every serialized material setting, not just magenta. These fields
- * describe identity/editor organization, not the material's rendered surface. */
 function surface(material: PBRMaterial): string {
   const value: unknown = material.serialize(); requireValue(object(value), "material cannot be serialized.");
   const data = { ...value };
   for (const key of ["id", "uniqueId", "name", "metadata", "tags", "state"]) delete data[key];
-  // Audited Editor 5.5.3 save changes this default from 4 to 8 on all PBRs.
   if (data.maxSimultaneousLights === 8) data.maxSimultaneousLights = 4;
   return canonical(data);
 }
@@ -77,9 +73,6 @@ function slotOf(mesh: AbstractMesh): 0 | 1 | null {
   return slot;
 }
 
-/** Adds only disposable presentation resources to an already selected section.
- * Preparation/update failures stay local to the effect; the world remains valid.
- * Register this owner after the section, and dispose it before section teardown. */
 export async function createNativeFlamePresentation(scene: Scene, section: NativeSection, signal: AbortSignal): Promise<NativeFlamePresentation> {
   const lifetime = new AbortController(), records: PlacementRecord[] = [], removers: (() => void)[] = [];
   let materials: NativeFlameMaterials | null = null, disposed = false, status: NativeFlamePresentationInspection["status"] = "not-present";
@@ -88,7 +81,6 @@ export async function createNativeFlamePresentation(scene: Scene, section: Nativ
   const releasePlacement = (entry: PlacementRecord, reason: string) => {
     if (entry.status === "released" || entry.status === "skipped") return;
     entry.status = "released"; entry.reason = reason; entry.billboard?.dispose();
-    // Preserve a later authored assignment, while releasing its paired slot.
     for (const [index, binding] of entry.bindings.entries()) if (!binding.mesh.isDisposed() && entry.owned[index] && binding.mesh.material === entry.owned[index]) binding.mesh.material = binding.expectedMaterial;
   };
   const releaseOwners = () => {
@@ -185,12 +177,8 @@ export async function createNativeFlamePresentation(scene: Scene, section: Nativ
     }
     const accepted = records.filter(entry => entry.status === "pending"); eligible = accepted.length;
     if (!accepted.length) { status = "ready"; return result; }
-    // The material owner rechecks assignment identity at commit. Original
-    // material values are checked again after its async preparation as well.
     materials = await createNativeFlameMaterials(scene, plan, accepted.flatMap(entry => entry.bindings), lifetime.signal);
     alive();
-    // Imported clones can share mesh IDs. An owner error cannot safely identify
-    // just one clone, so roll back the preparation transaction as a whole.
     requireValue(materials.inspect().errors.length === 0, "material ownership changed during preparation; original assignments retained.");
     for (const entry of accepted) {
       entry.owned = entry.bindings.map(binding => binding.mesh.material);

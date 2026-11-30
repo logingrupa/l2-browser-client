@@ -1,8 +1,8 @@
 import type { Scene } from "@babylonjs/core/scene";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
-import type { NativeSection } from "../scene/world/loadNativeSection";
-import { loadNativeMovers, type NativeMovers } from "../scene/world/loadNativeMovers";
+import type { NativeSection } from "../scene/world/nativeWorldGeometry";
+import type { NativeMovers } from "../scene/world/loadNativeTileMovers";
 import { createNativeFlamePresentation, type NativeFlamePresentation } from "../scene/world/nativeFlamePresentation";
 import { nativeFlameBrowserToNative } from "../scene/world/nativeFlameBillboards";
 import { createNativeFlameReplayClock } from "../scene/world/nativeFlameReplayClock";
@@ -136,12 +136,7 @@ export async function loadNativeSliceWorld(scene: Scene, camera: ArcRotateCamera
         releases.push(() => section?.dispose());
         loadCollisionCells = sourced.loadCollisionCells;
         options.validateLifetime();
-        if (section.tileMovers !== undefined) movers = section.tileMovers;
-        else {
-          movers = await loadNativeMovers(scene, section.manifest.terrain.sha256, worldLifetime.signal);
-          if (movers) releases.push(() => movers?.dispose());
-        }
-        options.validateLifetime();
+        movers = section.tileMovers ?? null;
         if (options.requireWorld && section.inspection().materialFailure) throw new Error(`Native terrain materials failed: ${section.inspection().materialFailure}`);
         if (!section.spawnCandidate) throw new Error("The staged native section has no source-derived surface candidate.");
         origin = section.spawnCandidate.add(settings.origin);
@@ -153,7 +148,7 @@ export async function loadNativeSliceWorld(scene: Scene, camera: ArcRotateCamera
     } catch (error) {
       flameLifetime.abort();
       flames.dispose();
-      movers?.dispose(); movers = null;
+      movers = null;
       section?.dispose(); section = null; origin = settings.origin; loadCollisionCells = noWorldSectionCollisionCells;
       releaseWorldSource?.(); releaseWorldSource = undefined;
       options.validateLifetime();

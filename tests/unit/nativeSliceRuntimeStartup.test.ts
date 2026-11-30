@@ -1,5 +1,6 @@
 import { baseRuntimeSettings, runtimeBoundaryMocks, servedCharacterZeroCatalogSelection, useNativeSliceRuntimeHarness } from "../support/nativeSliceRuntimeHarness";
 import { sandboxTargetNpcUnservedGap } from "../../src/runtime/sandboxTargetNpc";
+import { sandboxWorldSourceGaps } from "../../src/runtime/sandboxWorldSourceGaps";
 import { describe, expect, it, vi } from "vitest";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
@@ -159,6 +160,15 @@ describe("native slice runtime startup", () => {
     expect(window.__nativeSlice!.snapshot().sandboxTarget).toEqual({ status: "gap", npcId: 21622, gap: sandboxTargetNpcUnservedGap,
       reason: expect.stringMatching(/^npc:21622 not in catalog/) });
     expect(runtimeBoundaryMocks.sheetGroups.has("sandbox-target")).toBe(true);
+  });
+
+  it("names the footstep, stepsound, deco-grass and flame source gaps in the sandbox and diagnostics when no world source serves them", async () => {
+    stops.push(await startRuntime(baseRuntimeSettings, new AbortController().signal));
+    const snapshot = window.__nativeSlice!.snapshot();
+    expect(snapshot.worldSourceGaps?.map(sourceGap => sourceGap.gap)).toEqual(["footsteps-no-tile-scoped-source", "stepsounds-no-tile-scoped-source",
+      "deco-grass-no-tile-scoped-source", "section-flames-no-tile-scoped-source"]);
+    expect(snapshot.worldSourceGaps).toEqual(sandboxWorldSourceGaps(false));
+    expect(runtimeBoundaryMocks.sheetGroups.has("sandbox-world-source-gaps")).toBe(true);
   });
 
   it("retains the authored inspection area when the staged world is rejected", async () => {

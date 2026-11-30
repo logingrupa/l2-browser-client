@@ -9,7 +9,7 @@ import {
 import type { DrawCullMode } from "../../shared/drawCullMode";
 import type { SkySectionCullClass } from "./bspVisibility/core/skyLevelVisibilityFrame";
 import { bspStageEligibility } from "./lighting/bspDrawStage";
-import { decodeNativeJsonResource } from "./loadNativeSection";
+import { decodeNativeJsonResource } from "./nativeWorldGeometry";
 import { hasExactKeys, isPlainRecord } from "./nativeManifestRecordGuards";
 import { readNativeSourceReference } from "./nativeSourceReference";
 import { sharedSkyRecordId, type NativeSkyBundleFile } from "./nativeSharedSkySource";

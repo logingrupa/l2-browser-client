@@ -6,7 +6,7 @@ Babylon.js Editor 5.5.3 is an optional viewer for converted scenes (DEC-OWN-8, N
 
 - `pnpm dev` and `pnpm build` run no Editor step; of the old chain they keep only `stage-webgpu-compilers` (NOED-02). The optional `pnpm generate:editor` runs the Editor repair scripts and `babylonjs-editor-cli pack`, which writes `public/scene/*.babylon` and regenerates `src/scripts.ts`.
 - `pnpm test:editor` runs `tests/editor/`. `pnpm test:unit` does not.
-- `pnpm assets:editor` (`--snapshot-only`, `--from-snapshot`) writes the ignored `assets/native-world.scene`. Same source manifest keeps the scene; a changed one is refused.
+- `pnpm assets:editor` rewrites the ignored `assets/native-world.scene` from the saved capture snapshot. The live capture read the removed section route and is gone. Same source manifest keeps the scene; a changed one is refused.
 - Open `project.bjseditor` through Import project in the Dashboard. Tracked scene: `assets/native-parity.scene`.
 - A save drops `isWebGPU`. Run `pnpm renderer:ensure` before reopening.
 - `tools/editor-webgpu-compat/` fixes GLSL compiler setup and UV2 at Save and Play. It throws unless Babylon is 9.27.1 and the Editor is 5.5.3 with the pinned writer hash.

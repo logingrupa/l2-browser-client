@@ -1,4 +1,4 @@
-import type { NativeSection } from "../scene/world/loadNativeSection";
+import type { NativeSection } from "../scene/world/nativeWorldGeometry";
 
 export interface NativeWorldLocationTitles {
   readonly heading: string;
@@ -20,5 +20,5 @@ export function nativeWorldLocationTitles(section: Pick<NativeSection, "manifest
     const { tileId } = section.manifest;
     return { heading: `${tileId} · native world tile`, sheetTitle: `${tileId} native world tile`, description: sectionDescription };
   }
-  return { heading: "Native world section", sheetTitle: "Native world section", description: sectionDescription };
+  return { heading: "Authored native world section", sheetTitle: "Authored native world section", description: sectionDescription };
 }

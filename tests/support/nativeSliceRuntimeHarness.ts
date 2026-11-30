@@ -5,14 +5,12 @@ import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import type { NativeSliceAdapter } from "../../src/world/NativeSliceAdapter";
-import type { NativeSection } from "../../src/scene/world/loadNativeSection";
+import type { NativeSection } from "../../src/scene/world/nativeWorldGeometry";
 import { createNativeSliceRuntime, type NativeSliceRuntimeOptions, type NativeSliceSettings } from "../../src/runtime/createNativeSliceRuntime";
 import { catalogNativeSliceWorldSource, type NativeSliceWorldSource } from "../../src/runtime/nativeSliceWorldSource";
 import { evaluateNativeFlameFade, selectNativeFlameFrame, type NativeFlameReplayTime } from "../../src/scene/world/nativeFlameMaterials";
 import type { VariableInfo } from "../../src/ui/devSheet/types";
 import { servedCharacterZeroPlayerProfile } from "./nativeActorCatalogFixtures";
-
-vi.mock("../../src/scene/world/loadNativeMovers", () => ({ loadNativeMovers: vi.fn(async () => null) }));
 
 const runtimeBoundaryMocks = vi.hoisted(() => ({
   load: vi.fn(), assembly: vi.fn<() => Promise<void>>(), section: vi.fn(), flames: vi.fn(), camera: vi.fn(), targeting: vi.fn(), detachCamera: vi.fn(), detachTargeting: vi.fn(),
@@ -75,8 +73,8 @@ vi.mock("../../src/entities/EntityRegistry", () => ({ EntityRegistry: class {
 
 export { runtimeBoundaryMocks };
 
-export const emptyNativeCatalog = { schemaVersion: 1, models: [], textures: [], sections: [], movers: [], npcProfiles: [], playerProfiles: [],
-  animationAudio: [], combatAudio: [], effectComponents: [], tables: [], windows: [], tiles: [], materialPrograms: [], fonts: [], environments: [], skies: [], servedCatalogSha256: "c".repeat(64),
+export const emptyNativeCatalog = { schemaVersion: 1, models: [], textures: [], npcProfiles: [], playerProfiles: [],
+  combatAudio: [], effectComponents: [], tables: [], windows: [], tiles: [], materialPrograms: [], fonts: [], environments: [], skies: [], servedCatalogSha256: "c".repeat(64),
   laneCatalogSha256: null };
 
 export const servedCharacterZeroCatalogSelection = { playerProfile: servedCharacterZeroPlayerProfile,

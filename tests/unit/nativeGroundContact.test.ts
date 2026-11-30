@@ -8,7 +8,8 @@ import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { MultiMaterial } from "@babylonjs/core/Materials/multiMaterial";
 import { Matrix, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { inspectNativeGroundContact } from "../../src/scene/world/nativeGroundContact";
-import type { NativeSection, NativeSectionManifest } from "../../src/scene/world/loadNativeSection";
+import type { NativeSection } from "../../src/scene/world/nativeWorldGeometry";
+import type { NativeSectionManifest } from "../../src/scene/world/nativeSectionManifest";
 import type { WorldGroundContact } from "../../src/world/WorldNavigation";
 
 const scenes: Scene[] = [];
@@ -124,8 +125,6 @@ describe("accepted native-world support inspection", () => {
     mesh.subMeshes = []; new SubMesh(0, 0, 4, 0, 4, mesh);
     expect(firstMaterial(inspectNativeGroundContact(scene, contact(mesh, Array(9).fill(3)), section)).status).toBe("uncovered");
     mesh.subMeshes = []; new SubMesh(0, 0, 4, 0, 6, mesh); mesh.material = null;
-    // Babylon can supply an existing scene default even when mesh.material is
-    // null. Keep that real effective binding; test absence at the actual API.
     expect(firstMaterial(inspectNativeGroundContact(scene, contact(mesh), section)).status).toBe("resolved");
     vi.spyOn(mesh.subMeshes[0]!, "getMaterial").mockReturnValue(null);
     expect(firstMaterial(inspectNativeGroundContact(scene, contact(mesh), section)).status).toBe("no-material");

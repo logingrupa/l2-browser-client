@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Scene } from "@babylonjs/core/scene";
 import type { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
 import { authoredNativeWorldSource } from "../../src/editor/authoredNativeWorldSource";
-import type { NativeSection } from "../../src/scene/world/loadNativeSection";
+import type { NativeSection } from "../../src/scene/world/nativeWorldGeometry";
 import type { NativeSliceWorldSourceResult } from "../../src/runtime/nativeSliceWorldSource";
 import { createCollisionWorld } from "../../src/scene/world/movement/core/collisionWorld";
 

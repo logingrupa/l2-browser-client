@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { NativeSection } from "../../src/scene/world/loadNativeSection";
+import type { NativeSection } from "../../src/scene/world/nativeWorldGeometry";
 import { nativeWorldLocationTitles } from "../../src/runtime/nativeWorldLocationTitles";
 
 function loadedSection(manifest: Partial<NativeSection["manifest"]>): Pick<NativeSection, "manifest"> {
@@ -14,9 +14,9 @@ describe("native world location titles", () => {
     }
   });
 
-  it("titles a section manifest that names no tile without a tile id", () => {
+  it("titles the authored section manifest, which names no tile, as authored", () => {
     const titles = nativeWorldLocationTitles(loadedSection({ kind: "native-map-section-runtime" }));
-    expect([titles.heading, titles.sheetTitle]).toEqual(["Native world section", "Native world section"]);
+    expect([titles.heading, titles.sheetTitle]).toEqual(["Authored native world section", "Authored native world section"]);
     expect(titles.heading).not.toMatch(/\d{2}_\d{2}/);
   });
 

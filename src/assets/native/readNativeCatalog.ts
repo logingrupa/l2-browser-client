@@ -15,11 +15,8 @@ export interface NativeCatalog {
   readonly schemaVersion: 1;
   readonly models: readonly unknown[];
   readonly textures: readonly unknown[];
-  readonly sections: readonly unknown[];
-  readonly movers: readonly unknown[];
   readonly npcProfiles: readonly unknown[];
   readonly playerProfiles: readonly unknown[];
-  readonly animationAudio: readonly unknown[];
   readonly combatAudio: readonly unknown[];
   readonly effectComponents: readonly unknown[];
   readonly tables: readonly unknown[];
@@ -82,10 +79,8 @@ function validateNativeCatalog(input: unknown, servedCatalogSha256: string, lane
   const catalog = input as Record<string, unknown>;
   if (catalog.schemaVersion !== 1 || !Array.isArray(catalog.models)) throw invalidCatalog();
   return { schemaVersion: 1, models: catalog.models,
-    textures: optionalCatalogSlice(catalog, "textures"), sections: optionalCatalogSlice(catalog, "sections"),
-    movers: optionalCatalogSlice(catalog, "movers"), npcProfiles: optionalCatalogSlice(catalog, "npcProfiles"),
-    playerProfiles: optionalCatalogSlice(catalog, "playerProfiles"), animationAudio: optionalCatalogSlice(catalog, "animationAudio"),
-    combatAudio: optionalCatalogSlice(catalog, "combatAudio"),
+    textures: optionalCatalogSlice(catalog, "textures"), npcProfiles: optionalCatalogSlice(catalog, "npcProfiles"),
+    playerProfiles: optionalCatalogSlice(catalog, "playerProfiles"), combatAudio: optionalCatalogSlice(catalog, "combatAudio"),
     effectComponents: optionalCatalogSlice(catalog, "effectComponents"), tables: optionalCatalogSlice(catalog, "tables"),
     windows: optionalCatalogSlice(catalog, "windows"), tiles: optionalCatalogSlice(catalog, "tiles"),
     materialPrograms: optionalCatalogSlice(catalog, "materialPrograms"), fonts: optionalCatalogSlice(catalog, "fonts"),

@@ -3,13 +3,12 @@ import type { Node } from "@babylonjs/core/node";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { WorldGroundContact, WorldSupportSample } from "../../world/WorldNavigation";
-import type { NativeSection } from "./loadNativeSection";
+import type { NativeSection } from "./nativeWorldGeometry";
 
 type Plain = null | boolean | number | string | Plain[] | { [key: string]: Plain };
 const object = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
 const owns = (value: unknown, key: string) => object(value) && Object.hasOwn(value, key);
 
-/** Metadata can contain live Babylon objects. Never leak them into telemetry. */
 function plain(value: unknown, ancestors = new Set<object>(), depth = 0): Plain {
   if (value === null || typeof value === "string" || typeof value === "boolean") return value;
   if (typeof value === "number") return Number.isFinite(value) ? value : null;
@@ -21,7 +20,6 @@ function plain(value: unknown, ancestors = new Set<object>(), depth = 0): Plain 
   ancestors.delete(value); return result;
 }
 
-/** Compare declared record values without choosing JSON key-order precedence. */
 function same(a: unknown, b: unknown, depth = 0): boolean {
   if (a === b) return true;
   if (depth > 24 || typeof a !== typeof b || a === null || b === null) return false;
@@ -136,8 +134,6 @@ function materialInspection(mesh: AbstractMesh | null, sample: WorldSupportSampl
     submesh.indexStart <= sample.indexOffset && submesh.indexStart + submesh.indexCount >= sample.indexOffset + 3) : [];
   const candidates = covering.map(({ submesh, index }) => {
     try {
-      // Use Babylon's effective render-pass/sub-material choice. Reading the
-      // parent material alone would misattribute a multi-material triangle.
       const material = submesh.getMaterial();
       return { subMeshIndex: index, indexStart: submesh.indexStart, indexCount: submesh.indexCount, materialIndex: submesh.materialIndex,
         material: material ? { uniqueId: material.uniqueId, id: material.id, name: material.name, className: material.getClassName(),
@@ -154,9 +150,6 @@ function materialInspection(mesh: AbstractMesh | null, sample: WorldSupportSampl
     renderPassId: mesh?.getScene().getEngine().currentRenderPassId ?? null, candidates };
 }
 
-/** Inspects an already accepted capsule-support decision. Never performs a
- * navigation/ground query or changes source geometry, materials or transforms.
- * A metadata/resource link is not a source topology or native sound-policy join. */
 export function inspectNativeGroundContact(scene: Scene, contact: WorldGroundContact | null, section: NativeSection | null) {
   const meshReferences: ReturnType<typeof meshInspection>["inspection"][] = [];
   const triangleReferences: { meshReference: number; indexOffset: number; triangleIndex: number; material: ReturnType<typeof materialInspection> }[] = [];

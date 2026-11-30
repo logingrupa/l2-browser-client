@@ -7,7 +7,7 @@ import { Matrix } from "@babylonjs/core/Maths/math.vector";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
-import type { NativeSection } from "../../src/scene/world/loadNativeSection";
+import type { NativeSection } from "../../src/scene/world/nativeWorldGeometry";
 import { prepareNativeFlameGraph, type NativeFlamePlan } from "../../src/scene/world/nativeMaterialGraph";
 import { createNativeFlameMaterials, type NativeFlameMaterialBinding, type NativeFlameMaterials, type NativeFlameMaterialInspection, type NativeFlameReplayTime } from "../../src/scene/world/nativeFlameMaterials";
 import { createNativeFlamePresentation, type NativeFlamePresentation } from "../../src/scene/world/nativeFlamePresentation";

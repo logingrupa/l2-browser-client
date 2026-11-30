@@ -1,6 +1,6 @@
 import { nativeResourceUrl } from "../../assets/native/nativeResourceUrl";
 import { fetchVerifiedNativeResource } from "../../assets/native/fetchVerifiedNativeResource";
-import { decodeNativeJsonResource } from "./loadNativeSection";
+import { decodeNativeJsonResource } from "./nativeWorldGeometry";
 import { hasExactKeys, nativeTileSha256Pattern } from "./nativeManifestRecordGuards";
 import type { NativeTileManifest } from "./nativeTileManifest";
 

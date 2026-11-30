@@ -1,6 +1,3 @@
-import { fetchVerifiedNativeResource } from "./fetchVerifiedNativeResource";
-
-export const NATIVE_STEPSOUND_DECO_GRASS_KIND = "native-stepsound-deco-grass";
 export const DECO_GRASS_APPROXIMATION_LABEL = "approximation of native deco instance count - browser does not render decorations";
 const SAMPLE_POINTS_PER_AXIS = 16;
 
@@ -22,7 +19,6 @@ export interface FootstepDecoGrassField {
   readonly quads: readonly [number, number];
   read(nativeX: number, nativeY: number): FootstepDecoGrassReading;
 }
-export interface NativeStepDecoGrassBundle { field: FootstepDecoGrassField | null; manifest: string | null }
 export interface FootstepDecoGrassGeometry {
   readonly terrain: string;
   readonly quads: readonly [number, number];
@@ -34,12 +30,7 @@ export interface FootstepDecoGrassGeometry {
   readonly threshold: number;
 }
 
-const hash = /^[a-f0-9]{64}$/;
 function requireMatch(value: unknown, message: string): asserts value { if (!value) throw Error(`Deco-grass footstep field: ${message}`); }
-const record = (value: unknown, label: string): Record<string, unknown> => {
-  requireMatch(value && typeof value === "object" && !Array.isArray(value), `invalid ${label}`);
-  return value as Record<string, unknown>;
-};
 const finite = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
 const integer = (value: unknown): value is number => Number.isSafeInteger(value);
 
@@ -82,40 +73,4 @@ export function createFootstepDecoGrassField(geometry: FootstepDecoGrassGeometry
       return { status: "sampled", expected, threshold: geometry.threshold, grass: expected >= geometry.threshold, sector, quad: [qx, qy] };
     },
   };
-}
-
-async function pinned(path: string, expected: string, size: number, signal: AbortSignal): Promise<Uint8Array> {
-  requireMatch(hash.test(expected) && integer(size) && size > 0 && size <= 8_000_000, "invalid resource pin");
-  return fetchVerifiedNativeResource(path, expected, signal, size);
-}
-
-export async function loadNativeStepDecoGrass(records: unknown, signal: AbortSignal): Promise<NativeStepDecoGrassBundle> {
-  requireMatch(Array.isArray(records ?? []) && (records as unknown[] ?? []).length <= 16, "invalid catalog list");
-  const entries = ((records ?? []) as unknown[]).map(value => record(value, "catalog entry")).filter(entry => entry.kind === NATIVE_STEPSOUND_DECO_GRASS_KIND);
-  requireMatch(entries.length <= 1, "multiple deco-grass entries");
-  const entry = entries[0];
-  if (!entry) return { field: null, manifest: null };
-  const manifestHash = String(entry.manifestSha256), prefix = `/l2/step-sounds/${manifestHash}/`;
-  requireMatch(hash.test(manifestHash) && entry.manifest === `${prefix}manifest.json`, "invalid catalog entry");
-  const bytes = await pinned(`${prefix}manifest.json`, manifestHash, Number(entry.manifestBytes), signal);
-  const manifest = record(JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes)), "manifest");
-  requireMatch(manifest.schemaVersion === 1 && manifest.kind === NATIVE_STEPSOUND_DECO_GRASS_KIND, "unsupported manifest");
-  const terrain = record(manifest.terrain, "terrain"), grid = record(manifest.grid, "grid"), rule = record(manifest.rule, "rule");
-  const quads = terrain.quads, quadSize = terrain.quadSize, origin = terrain.origin, sectors = terrain.sectors;
-  requireMatch(Array.isArray(quads) && quads.length === 2 && quads.every(integer) && Array.isArray(quadSize) && quadSize.length === 2 &&
-    quadSize.every(finite) && Array.isArray(origin) && origin.length === 2 && origin.every(finite) &&
-    Array.isArray(sectors) && sectors.length > 0 && sectors.length <= 4096 && typeof terrain.object === "string", "invalid terrain");
-  const [quadsX, quadsY] = quads as [number, number], gridSha = String(grid.sha256), scale = Number(grid.scale);
-  requireMatch(hash.test(gridSha) && grid.file === `grid/${gridSha}.bin` && grid.bytes === quadsX * quadsY * 2 && finite(scale) && scale > 0,
-    "invalid grid descriptor");
-  requireMatch(rule.countRadius === 64 && rule.grassMinimumCount === 2 && rule.status === "approximation" && typeof rule.id === "string",
-    "rule differs from the native 64-unit, count > 1 gate");
-  const payload = await pinned(`${prefix}${grid.file}`, gridSha, Number(grid.bytes), signal);
-  const view = new DataView(payload.buffer, payload.byteOffset, payload.byteLength), perQuad = new Float32Array(quadsX * quadsY);
-  for (let index = 0; index < perQuad.length; index++) perQuad[index] = view.getUint16(index * 2, true) / scale;
-  const field = createFootstepDecoGrassField({ terrain: terrain.object as string, quads: [quadsX, quadsY], quadSize: quadSize as [number, number],
-    origin: origin as [number, number], perQuad, radius: 64, threshold: 2,
-    sectors: (sectors as unknown[]).map(row => { requireMatch(Array.isArray(row) && row.length === 4, "invalid sector"); return row as [number, number, number, number]; }) },
-  { manifestSha256: manifestHash, ruleId: rule.id as string });
-  return { field, manifest: manifestHash };
 }

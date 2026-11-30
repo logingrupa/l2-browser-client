@@ -5,7 +5,8 @@ import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import type { Scene } from "@babylonjs/core/scene";
-import { handChosenPresentationWindow, parseNativeSection, type NativeSection, type NativeSectionManifest } from "./loadNativeSection";
+import { handChosenPresentationWindow, type NativeSection } from "./nativeWorldGeometry";
+import { parseNativeSection, type NativeSectionManifest } from "./nativeSectionManifest";
 import { attachNativeBspSupport } from "./nativeBspSupport";
 import { validateAuthoredTerrainPatches } from "./nativeTerrainPatch";
 

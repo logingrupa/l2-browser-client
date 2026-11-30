@@ -1,7 +1,8 @@
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import type { AssetContainer } from "@babylonjs/core/assetContainer";
 import type { Scene } from "@babylonjs/core/scene";
-import { nativeMeshBounds, type NativeSection, type NativeSectionManifest } from "./loadNativeSection";
+import { nativeMeshBounds, type NativeSection } from "./nativeWorldGeometry";
+import { type NativeSectionManifest } from "./nativeSectionManifest";
 import { attachNativeTileSystems, type AttachedNativeTileSystems, type NativeTileChunkSystemContents } from "./attachNativeTileSystems";
 import type { NativeBspNodeRange, NativeBspSection } from "./nativeBspResources";
 import { collisionCellContextFor } from "./movement/collisionCellContext";

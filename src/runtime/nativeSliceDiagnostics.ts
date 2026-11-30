@@ -5,7 +5,7 @@ import type { NativeNpcProfile } from "../assets/native/loadNativeNpcProfiles";
 import type { NativeSliceAdapter, NativeSliceSpeedProfile } from "../world/NativeSliceAdapter";
 import type { EntityRegistry } from "../entities/EntityRegistry";
 import type { WorldInterface } from "../ui/WorldInterface";
-import type { NativeSection } from "../scene/world/loadNativeSection";
+import type { NativeSection } from "../scene/world/nativeWorldGeometry";
 import { inspectNativeGroundContact } from "../scene/world/nativeGroundContact";
 import type { WorldGroundContact } from "../world/WorldNavigation";
 import { worldPositionToSource, type SourcePosition } from "../world/sourceFrame";
@@ -33,6 +33,7 @@ import type { NativeFlameReplayClock, NativeSliceWorld } from "./loadNativeSlice
 import type { NativeSliceAudio } from "./loadNativeSliceAudio";
 import type { NativeSliceEffects } from "./createNativeSliceEffects";
 import type { SandboxTargetSpawn } from "./sandboxTargetNpc";
+import type { SandboxWorldSourceGap } from "./sandboxWorldSourceGaps";
 import type { WorldMovement, WorldMovementCollisionCells, WorldMovementInspection } from "./worldMovementWiring";
 import type { MovementWalkTrace } from "../scene/world/movement/movementPresenter";
 import type { WorldEnvironment, WorldEnvironmentInspection } from "./worldEnvironmentWiring";
@@ -58,6 +59,7 @@ export interface NativeSliceDiagnosticInputs {
   playerProfile: NativePlayerProfile;
   sandboxTarget: SandboxTargetSpawn;
   sandboxTargetProfile: NativeNpcProfile | null;
+  worldSourceGaps: readonly SandboxWorldSourceGap[];
   handAnchor: ReturnType<typeof resolveNativeHumanHandAnchor>;
   specialAttackPreview: { clip: string | null; reason: string | null };
   locomotionClips: ReturnType<typeof resolveNativeLocomotionClips>;
@@ -100,15 +102,12 @@ function nativeSliceSnapshot(inputs: NativeSliceDiagnosticInputs) {
     groundContact: inspectNativeGroundContact(scene, inputs.localSurfaceContact(), section),
     doors: doors ? { manifestSha256: world.movers!.manifestSha256, ...doors.inspection() } : null,
     skinMeshes: scene.meshes.filter(mesh => mesh.metadata?.l2NativeSkinWeights).map(mesh => ({ name: mesh.name, ...mesh.metadata.l2NativeSkinWeights })),
-    nativeAttackReference: "unverified", sandboxTarget: inputs.sandboxTarget, nativeNpcProfile: inputs.sandboxTargetProfile,
+    nativeAttackReference: "unverified", sandboxTarget: inputs.sandboxTarget, nativeNpcProfile: inputs.sandboxTargetProfile, worldSourceGaps: inputs.worldSourceGaps,
     materialOverride: inputs.materialOverrides.snapshot(), diagnosticMaterials: visibleDiagnosticMaterials(scene),
     nativeFlames: flames.presentation?.inspect() ?? null, flameFailure: flames.failure ?? null,
     nativeSky: world.sky?.inspection() ?? null, skyFailure: world.skyFailure,
     nativeAudio: { ...audio.mixer.inspection(), cues: audio.actionCues.inspection(), footsteps: inputs.footsteps.inspection(),
-      footstepBundle: { manifests: audio.footstepBundle.manifests, retainedConditionalEvents: audio.footstepBundle.retainedConditionalEvents },
-      footstepFailure: audio.footstepFailure, nativeParity: "unverified",
-      stepSounds: { manifest: audio.stepSounds.manifest, failure: audio.stepSoundFailure, ground: inputs.footstepGround.inspection(),
-        decoGrass: { manifest: audio.decoGrass.manifest, failure: audio.decoGrassFailure } },
+      nativeParity: "unverified", footstepGround: inputs.footstepGround.inspection(),
       worldAudio: { failure: worldAudio.failure, loading: worldAudio.loading, ambience: worldAudio.ambience?.inspection() ?? null, music: worldAudio.music?.inspection() ?? null },
       combat: inputs.combatAudio?.inspection() ?? null, combatFailure: inputs.combatFailure },
     devSheet: inputs.ui.sheet.inspect(),
@@ -205,15 +204,13 @@ declare global { interface Window { __nativeSlice?: { snapshot(): { entities: Re
   collisionCells?: WorldMovementCollisionCells; movement?: WorldMovementInspection; environment?: WorldEnvironmentInspection;
   groundContact?: ReturnType<typeof inspectNativeGroundContact>;
   doors?: (ReturnType<ReturnType<typeof createNativeDoorInteractions>["inspection"]> & { manifestSha256: string }) | null;
-  nativeAttackReference: string; sandboxTarget?: SandboxTargetSpawn; nativeNpcProfile?: NativeNpcProfile | null; nativeTerrain: string; phase2Networking: boolean; worldFailure: string | null;
+  nativeAttackReference: string; sandboxTarget?: SandboxTargetSpawn; nativeNpcProfile?: NativeNpcProfile | null; worldSourceGaps?: readonly SandboxWorldSourceGap[]; nativeTerrain: string; phase2Networking: boolean; worldFailure: string | null;
   materialOverride?: ReturnType<ReturnType<typeof createNativeMaterialOverrides>["snapshot"]>; diagnosticMaterials?: DiagnosticMaterialRecord[];
   nativeFlames?: ReturnType<NativeFlamePresentation["inspect"]> | null; flameFailure?: string | null;
   nativeSky?: ReturnType<NativeSkyPresentation["inspection"]> | null; skyFailure?: string | null;
   nativeAudio?: ReturnType<WorldAudioMixer["inspection"]> & { cues: ReturnType<Awaited<ReturnType<typeof createNativeActionCuePreview>>["inspection"]>;
     footsteps: ReturnType<ReturnType<typeof createNativeFootstepPreview>["inspection"]>;
-    footstepBundle: { manifests: string[]; retainedConditionalEvents: number }; footstepFailure: string | null; nativeParity: string;
-    stepSounds?: { manifest: string | null; failure: string | null; ground: ReturnType<ReturnType<typeof createFootstepGroundSampler>["inspection"]>;
-      decoGrass: { manifest: string | null; failure: string | null } };
+    nativeParity: string; footstepGround?: ReturnType<ReturnType<typeof createFootstepGroundSampler>["inspection"]>;
     worldAudio?: { failure: string | null; loading?: boolean; ambience: ReturnType<WorldAmbience["inspection"]> | null; music: ReturnType<WorldMusic["inspection"]> | null };
     combat?: NativeCombatInspection | null; combatFailure?: string | null };
   skillCast?: SkillCastRecordInspection & { hitTimeSource: string; animation: SkillCastAnimationInspection; sound: SkillSoundStagesInspection;

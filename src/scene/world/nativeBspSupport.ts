@@ -1,12 +1,8 @@
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import type { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Scene } from "@babylonjs/core/scene";
-import type { NativeSectionManifest } from "./loadNativeSection";
+import type { NativeSectionManifest } from "./nativeSectionManifest";
 
-/** Browser triangle support, not native collision/geodata. BSP associations
- * retain their own strict checks. Independent static placements participate
- * through their explicit source material-slot collision declarations; they
- * do not need an unrelated BSP record to make their stairs walkable. */
 export function attachNativeBspSupport(manifest: NativeSectionManifest,
   placements: ReadonlyMap<string, TransformNode>, bspMeshes: readonly AbstractMesh[]) {
   const selected = new Set<AbstractMesh>(bspMeshes);
@@ -15,8 +11,6 @@ export function attachNativeBspSupport(manifest: NativeSectionManifest,
   const effectPlacements = new Set((manifest.unsupportedRuntimeMaterials ?? []).flatMap(record => record.placementIds));
   const animatedTargets = new Map<Scene, Set<unknown>>();
   const isStatic = (mesh: AbstractMesh, root: TransformNode): boolean => {
-    // Triangle navigation caches world geometry. A source collision flag is
-    // insufficient for a billboard, skeletal mesh or animated placement.
     const extras = mesh.material?.metadata?.gltf?.extras;
     if (typeof extras?.nativeMaterialGraph === "string" || extras?.nativeRuntimeStatus === "unsupported-diagnostic" ||
       mesh.skeleton || mesh.morphTargetManager) return false;
@@ -36,8 +30,6 @@ export function attachNativeBspSupport(manifest: NativeSectionManifest,
     for (const mesh of root.getChildMeshes().filter(mesh => mesh.getTotalVertices() > 0)) {
       const enabled: unknown = mesh.material?.metadata?.gltf?.extras?.nativeSlotProperties?.EnableCollision;
       if (strict && typeof enabled !== "boolean") throw new Error(`BSP support building lacks a source collision declaration: ${mesh.name}`);
-      // Missing declarations on newly considered scenery stay unsupported;
-      // do not infer collision from appearance, a name, or an omitted default.
       if (enabled === true && isStatic(mesh, root)) selected.add(mesh);
     }
   };
@@ -54,8 +46,6 @@ export function attachNativeBspSupport(manifest: NativeSectionManifest,
     if (!root) throw new Error(`Native static support placement is missing: ${placement.id}`);
     addPlacement(root, false);
   }
-  // Keep explicitly authored exclusions. All changes are runtime-only and are
-  // restored before the Editor world reflection/resources are released.
   const meshes = [...selected].filter(mesh => mesh.metadata?.worldCollision !== false);
   const previous = meshes.map(mesh => ({ mesh, metadata: mesh.metadata, pickable: mesh.isPickable }));
   for (const mesh of meshes) {

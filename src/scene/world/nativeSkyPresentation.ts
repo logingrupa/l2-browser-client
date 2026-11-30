@@ -12,7 +12,7 @@ import type { NativeMaterialUniforms } from "../../materials/ue2/babylon/materia
 import { indexNone } from "./bspVisibility/core/bspNodeArrays";
 import { skySectionCullClassesOfParts, type SkySectionCullClass } from "./bspVisibility/core/skyLevelVisibilityFrame";
 import { sharedSkyVisibilityRules, type SharedSkyDepthClear } from "./bspVisibility/sharedSkyVisibilityRules";
-import { validateSectionGlb } from "./loadNativeSection";
+import { validateSectionGlb } from "./nativeWorldGeometry";
 import { readSharedSkySource, type NativeSharedSkySource } from "./nativeSharedSkySource";
 import { bindNativeSkyLibraryMaterials, loadNativeSkyMaterialsListing, type NativeSkyLibraryBinding } from "./nativeSkyLibraryMaterials";
 import { driveNativeSkyVisibility, loadNativeSkyVisibility, type LoadedNativeSkyVisibility, type NativeSkyVisibilityDriver } from "./nativeSkyVisibility";

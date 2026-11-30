@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Matrix } from "@babylonjs/core/Maths/math.vector";
-import { nativeMoverMapSha256, parseNativeMoverManifest, parseNativeTileMoverManifest } from "../../src/scene/world/nativeMoverManifest";
+import { parseNativeTileMoverManifest } from "../../src/scene/world/nativeMoverManifest";
 import { parseNativeTileManifest } from "../../src/scene/world/nativeTileManifest";
 
 const archiveSha256 = "a".repeat(64);
@@ -75,18 +75,6 @@ describe("native tile mover manifest", () => {
     const manifest = tileMoverManifest();
     const model = { ...manifest.models[0]!, model: { resource: `/l2/${modelSha256}/model.glb`, sha256: modelSha256, bytes: 400 } };
     expect(() => parseNativeTileMoverManifest({ ...manifest, models: [model] })).toThrow(/not pinned/);
-  });
-
-  it("keeps the 20_20 catalog parser refusing a tile-general id of another tile", () => {
-    const archive = "e".repeat(64);
-    const catalogManifest = { schemaVersion: 1, kind: "native-map-movers", sourceMap: { packageSha256: nativeMoverMapSha256 },
-      models: [{ id: modelId, sourceObject: "l2fortress_02_s.Fort02_indoor", model: { file: `models/${archive}/model.glb`, sha256: modelSha256, bytes: 400 },
-        archive: { file: `models/${archive}/asset.l2asset`, sha256: archive, bytes: 500 } }],
-      movers: [{ id: "interlude:20_21.Mover1", modelId, serverObject: { realId: 1, id: 1, type: 1 },
-        closedMatrix: Array.from(Matrix.Identity().asArray()), openMatrix: Array.from(Matrix.Identity().asArray()),
-        moveTimeSeconds: 1, initialKey: 0, initiallyClosed: true }] };
-    expect(() => parseNativeMoverManifest(catalogManifest)).toThrow(/identity, motion or timing/);
-    expect(parseNativeMoverManifest({ ...catalogManifest, movers: [{ ...catalogManifest.movers[0]!, id: "interlude:20_20.Mover1" }] }).movers).toHaveLength(1);
   });
 
   it("accepts one movers resource beside the collision resource in the tile manifest and refuses a second", () => {

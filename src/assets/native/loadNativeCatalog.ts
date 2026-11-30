@@ -61,5 +61,5 @@ export async function loadNativeActorCatalog(signal: AbortSignal, profileId: str
   validateNativePlayerAssets(playerProfile, models);
   const archiveHashes = new Map((catalog.models as readonly { id: string; archiveSha256: string }[])
     .filter(record => models.has(record.id)).map(record => [record.id, record.archiveSha256]));
-  return { models, npcProfiles, playerProfiles, playerProfile, archiveHashes, animationAudio: catalog.animationAudio };
+  return { models, npcProfiles, playerProfiles, playerProfile, archiveHashes };
 }

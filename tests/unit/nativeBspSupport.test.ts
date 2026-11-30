@@ -8,7 +8,7 @@ import { Animation } from "@babylonjs/core/Animations/animation";
 import { AnimationGroup } from "@babylonjs/core/Animations/animationGroup";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { attachNativeBspSupport } from "../../src/scene/world/nativeBspSupport";
-import type { NativeSectionManifest } from "../../src/scene/world/loadNativeSection";
+import type { NativeSectionManifest } from "../../src/scene/world/nativeSectionManifest";
 
 const scenes: Scene[] = [];
 afterEach(() => { for (const scene of scenes.splice(0)) { const engine = scene.getEngine(); scene.dispose(); engine.dispose(); } });

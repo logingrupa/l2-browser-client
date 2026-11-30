@@ -8,7 +8,7 @@ import {
   computeSkyLevelVisibilityFrame, decodeSkyLevelVisibility, skyLevelSceneOfPose, type SkyLevelVisibilityFrame, type SkyLevelVisibilityModel,
 } from "./bspVisibility/core/skyLevelVisibilityFrame";
 import { committedBspWalkRules } from "./bspVisibility/sharedSkyVisibilityRules";
-import { decodeNativeJsonResource } from "./loadNativeSection";
+import { decodeNativeJsonResource } from "./nativeWorldGeometry";
 import { isPlainRecord } from "./nativeManifestRecordGuards";
 import type { NativeSharedSkySource } from "./nativeSharedSkySource";
 import { bindSkyDrawQueue, type SkyPartMesh } from "./skyDrawQueueBinding";

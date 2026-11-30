@@ -1,6 +1,6 @@
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import { fetchVerifiedNativeResource } from "../../assets/native/fetchVerifiedNativeResource";
-import { decodeNativeJsonResource } from "./loadNativeSection";
+import { decodeNativeJsonResource } from "./nativeWorldGeometry";
 import { hasExactKeys, isPlainRecord, nativeTileSha256Pattern } from "./nativeManifestRecordGuards";
 import type { TerrainLayerUvRow, TerrainLayerUvRowPair } from "../../materials/ue2/babylon/terrainLayerMaterial";
 import type { NativeTileManifest } from "./nativeTileManifest";
@@ -187,7 +187,7 @@ function matrixColumn(rows: readonly (readonly number[])[], column: number): Ter
   return [rows[0]![column]!, rows[1]![column]!, rows[2]![column]!, rows[3]![column]!];
 }
 
-export function worldToTextureUvRowPair(worldToTextureRowMajor: readonly (readonly number[])[]): TerrainLayerUvRowPair {
+function worldToTextureUvRowPair(worldToTextureRowMajor: readonly (readonly number[])[]): TerrainLayerUvRowPair {
   return { rowU: matrixColumn(worldToTextureRowMajor, 0), rowV: matrixColumn(worldToTextureRowMajor, 1) };
 }
 

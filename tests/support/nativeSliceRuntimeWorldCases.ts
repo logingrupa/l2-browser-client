@@ -2,7 +2,7 @@ import { expect, it, vi } from "vitest";
 import type { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { Scene } from "@babylonjs/core/scene";
-import type { NativeSection } from "../../src/scene/world/loadNativeSection";
+import type { NativeSection } from "../../src/scene/world/nativeWorldGeometry";
 import type { AssetImportOptions } from "../../src/ui/AssetImportPanel";
 import { WorldAudioMixer } from "../../src/audio/WorldAudioMixer";
 import { isSceneSuspended } from "../../src/engine/renderSuspension";

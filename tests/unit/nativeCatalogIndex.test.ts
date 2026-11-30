@@ -18,7 +18,6 @@ async function inlineCatalog(profiles: unknown[] = [musverenProfile, unconverted
   return catalogWith({
     models: [model("fighter-equipment:0", "Fighter.MFighter_m001_u"), model("musveren:0", "LineageMonsters.field_stalker_m00")],
     npcProfiles: [manifest.record],
-    sections: [{ id: "map-20-20-section" }],
     effectComponents: [{ id: "interlude:skill:3:level:1:raw-source-dispatch" }],
   });
 }
@@ -37,8 +36,7 @@ describe("native catalog L2-ID index", () => {
     expect(index.lookup(skillCatalogKey(3, 1))).toEqual({ status: "converted", key: "skill:3:1", namedGaps: [],
       record: { skillId: 3, level: 1, effectComponentId: "interlude:skill:3:level:1:raw-source-dispatch" } });
     expect(index.lookup(skillCatalogKey(3, 2)).status).toBe("not-in-catalog");
-    expect(index.lookup(tileCatalogKey("20_20"))).toEqual({ status: "converted", key: "tile:20_20", namedGaps: [],
-      record: { tile: "20_20", sectionId: "map-20-20-section" } });
+    expect(index.lookup(tileCatalogKey("20_20"))).toEqual({ status: "not-in-catalog", key: "tile:20_20", reason: "not in catalog" });
     expect(index.lookup(windowCatalogKey("StatusWnd"))).toEqual({ status: "not-in-catalog", key: "window:StatusWnd",
       reason: "interface windows are not converted yet (UI-01)" });
     expect(index.keys("npc:")).toEqual(["npc:20001", "npc:21622"]);
@@ -150,7 +148,7 @@ describe("native catalog L2-ID index", () => {
     const catalog = await inlineCatalog();
     const forward = await buildNativeCatalogIndex(catalog, new AbortController().signal);
     const reversed = await buildNativeCatalogIndex(catalogWith({ ...catalog, models: [...catalog.models].reverse(),
-      sections: [...catalog.sections].reverse(), effectComponents: [...catalog.effectComponents].reverse() }), new AbortController().signal);
+      effectComponents: [...catalog.effectComponents].reverse() }), new AbortController().signal);
     for (const prefix of ["npc:", "item:", "skill:", "tile:"]) {
       expect(reversed.keys(prefix)).toEqual(forward.keys(prefix));
       for (const key of forward.keys(prefix)) expect(reversed.lookup(key)).toEqual(forward.lookup(key));
@@ -158,7 +156,6 @@ describe("native catalog L2-ID index", () => {
   });
 
   it.each([
-    ["section ids", (catalog: NativeCatalog) => ({ ...catalog, sections: [{ id: "map-20-20-section" }, { id: "map-20-20-section" }] }), "map-20-20-section"],
     ["model ids", (catalog: NativeCatalog) => ({ ...catalog, models: [...catalog.models, model("musveren:0", "Other.mesh")] }), "musveren:0"],
     ["skill keys", (catalog: NativeCatalog) => ({ ...catalog, effectComponents: [{ id: "interlude:skill:3:level:1:a" }, { id: "interlude:skill:3:level:1:b" }] }), "skill:3:1"],
   ])("rejects duplicate %s instead of resolving last-one-wins", async (_label, duplicate, key) => {
@@ -429,31 +426,18 @@ describe("native catalog tile records", () => {
     await expect(indexOf({ tiles: [record] })).rejects.toThrow("Native catalog tiles entry is invalid.");
   });
 
-  it("answers a tile from its tiles record and an adjacent tile from a legacy section", async () => {
-    const index = await indexOf({ tiles: [tileRecord("20_20")], sections: [{ id: "map-20-21-section" }] });
-    expect(index.lookup(tileCatalogKey("20_20"))).toMatchObject({ status: "converted", record: { tile: "20_20", tileCatalogId: "20_20" } });
-    expect(index.lookup(tileCatalogKey("20_21"))).toEqual({ status: "converted", key: "tile:20_21", namedGaps: [], record: { tile: "20_21", sectionId: "map-20-21-section" } });
-    expect(index.keys("tile:")).toEqual(["tile:20_20", "tile:20_21"]);
-  });
-
-  it("keeps one entry from the tiles record when a legacy section names the same tile", async () => {
-    const index = await indexOf({ tiles: [tileRecord("20_20")], sections: [{ id: "map-20-20-section" }] });
-    expect(index.lookup(tileCatalogKey("20_20"))).toMatchObject({ status: "converted", record: { tileCatalogId: "20_20" } });
-    expect(index.keys("tile:")).toEqual(["tile:20_20"]);
-  });
-
   it("refuses two tiles records with one id", async () => {
     await expect(indexOf({ tiles: [tileRecord("20_20"), tileRecord("20_20")] })).rejects.toThrow("Native catalog has duplicate entries for tile:20_20.");
   });
 
   it("lists tile keys in lexical order, identically across two builds of one catalog", async () => {
-    const slices = { tiles: [tileRecord("21_20"), tileRecord("19_22")], sections: [{ id: "map-20-21-section" }] };
+    const slices = { tiles: [tileRecord("21_20"), tileRecord("19_22")] };
     const first = await indexOf(slices), second = await indexOf(slices);
-    expect(first.keys("tile:")).toEqual(["tile:19_22", "tile:20_21", "tile:21_20"]);
+    expect(first.keys("tile:")).toEqual(["tile:19_22", "tile:21_20"]);
     expect(second.keys("tile:")).toEqual(first.keys("tile:"));
   });
 
-  it("answers not in catalog for every tile key of a catalog without tiles and sections", async () => {
+  it("answers not in catalog for every tile key of a catalog without tiles", async () => {
     const index = await indexOf({});
     for (const tile of ["00_00", "20_20", "20_21"]) {
       expect(index.lookup(tileCatalogKey(tile))).toEqual({ status: "not-in-catalog", key: `tile:${tile}`, reason: "not in catalog" });
