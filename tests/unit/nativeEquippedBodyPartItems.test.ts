@@ -5,7 +5,7 @@ import { Scene } from "@babylonjs/core/scene";
 import { NativeActor } from "../../src/assets/native/NativeActor";
 import type { NativeCatalogLookup } from "../../src/assets/native/nativeCatalogIndex";
 import { NativeEquippedBodyPartItems, type EquippedItemPresenter } from "../../src/assets/native/nativeEquippedBodyPartItems";
-import { presentEquippedItem, type GeneratedCharacterProfile } from "../../src/assets/native/nativeEquippedItemPresentation";
+import { presentEquippedItem, type HandAnchorProfile } from "../../src/assets/native/nativeEquippedItemPresentation";
 import type { NativeEquippedItemSource } from "../../src/assets/native/nativeEquippedItemSource";
 import type { AssetPackage } from "../../src/assets/package/readAssetPackage";
 import { nativeVisualFixture } from "../fixtures/nativeVisualFixture";
@@ -25,7 +25,7 @@ function deferred<Value>(): Deferred<Value> {
 const weaponCatalogId = (itemId: number) => `interlude:item:${itemId}:body-part:7:weapon`;
 const convertedWeapon = (itemId: number): NativeCatalogLookup => ({ status: "converted", key: `item:${itemId}`, namedGaps: [],
   record: { itemId, slot: "body-part:7", catalogIds: [weaponCatalogId(itemId)], playerProfileIds: [] } });
-const generatedProfile: GeneratedCharacterProfile = { sourceObject: "Fixture.Upper", sourceEvidence: { actorClassDefaults: {
+const handAnchorProfile: HandAnchorProfile = { sourceObject: "Fixture.Upper", sourceEvidence: { actorClassDefaults: {
   class: "LineageWarrior.Fixture", classPackageSha256: "b".repeat(64), HeadBone: "NativeRoot", RightHandBone: "NativeBone" } } };
 
 function drainPendingCallbacks(): Promise<void> {
@@ -41,7 +41,7 @@ async function fixture() {
   releases.push(() => { lifetime.abort(); scene.dispose(); engine.dispose(); });
   const characterAsset = await nativeVisualFixture({ skinned: true });
   const character = await NativeActor.create(scene, characterAsset, unlistedActorMaterialPrograms, lifetime.signal);
-  const presentAtGeneratedHand: EquippedItemPresenter = (slot, lookup) => presentEquippedItem(slot, lookup, { asset: characterAsset, generatedProfile });
+  const presentAtProfileHand: EquippedItemPresenter = (slot, lookup) => presentEquippedItem(slot, lookup, { asset: characterAsset, handAnchorProfile });
   releases.push(() => character.dispose());
   const weapon = await nativeVisualFixture({ skinned: true, parts: ["Sword"], material: "sword" });
   const pendingLookups = new Map<number, Deferred<NativeCatalogLookup>>(), pendingModels = new Map<string, Deferred<AssetPackage>>();
@@ -65,7 +65,7 @@ async function fixture() {
   const modelCreationsSettled = async () => { await Promise.allSettled(createdModels.mock.results.map(result => result.value)); await drainPendingCallbacks(); };
   const baseline = { meshes: scene.meshes.length, transformNodes: scene.transformNodes.length };
   return { scene, lifetime, character, weapon, source, items, diagnostics, pendingLookups, pendingModels, lookupRequests, modelRequests,
-    modelCreationsSettled, baseline, equip: (equipment: Partial<Record<"body-part:6" | "body-part:7", number>>) => items.update(character, equipment, presentAtGeneratedHand) };
+    modelCreationsSettled, baseline, equip: (equipment: Partial<Record<"body-part:6" | "body-part:7", number>>) => items.update(character, equipment, presentAtProfileHand) };
 }
 
 describe("native equipped body-part item lifecycle", () => {

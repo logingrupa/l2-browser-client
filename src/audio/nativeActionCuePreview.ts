@@ -130,13 +130,17 @@ type ActionCueProfileSource = Pick<NativePlayerProfile, "sourceObject" | "source
 function isSourceOfProfile(source: ActionCueSourceIdentity, profile: ActionCueProfileSource): boolean {
   return source.object === profile.sourceObject && source.sourceSha256 === profile.sourceSha256;
 }
+function humanSpecialAttackSourceOfProfile(profile: ActionCueProfileSource) {
+  const matches = humanSpecialSources.filter(source => isSourceOfProfile(source, profile));
+  return matches.length === 1 ? matches[0]! : null;
+}
 function sourcesOfProfile(profile: NativeActionCueProfile, includeHumanSpecialAttackCues: boolean) {
   const boundToProfileClips = profileClipSources.filter(source => isSourceOfProfile(source, profile) && profile.clips[source.alias] === source.clip);
-  return includeHumanSpecialAttackCues ? [...boundToProfileClips, ...humanSpecialSources.filter(source => isSourceOfProfile(source, profile))] : boundToProfileClips;
+  const specialAttackSource = includeHumanSpecialAttackCues ? humanSpecialAttackSourceOfProfile(profile) : null;
+  return specialAttackSource ? [...boundToProfileClips, specialAttackSource] : boundToProfileClips;
 }
 export function humanSpecialAttackCueClipOfProfile(profile: ActionCueProfileSource): string | null {
-  const matches = humanSpecialSources.filter(source => isSourceOfProfile(source, profile));
-  return matches.length === 1 ? matches[0]!.clip : null;
+  return humanSpecialAttackSourceOfProfile(profile)?.clip ?? null;
 }
 type Mixer = Pick<WorldAudioMixer, "register" | "play" | "stopOwner">;
 function record(value: unknown): Record<string, unknown> {

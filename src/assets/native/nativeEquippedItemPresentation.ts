@@ -8,11 +8,11 @@ export type EquippedItemPresentation =
   | { readonly kind: "attached"; readonly catalogId: string; readonly sourceObject: string; readonly boneName: string; readonly status: "presentation" }
   | { readonly kind: "gap"; readonly reason: string };
 
-export type GeneratedCharacterProfile = Pick<NativePlayerProfile, "sourceObject" | "sourceEvidence">;
+export type HandAnchorProfile = Pick<NativePlayerProfile, "sourceObject" | "sourceEvidence">;
 
 export interface EquippedItemCharacter {
   readonly asset: AssetPackage;
-  readonly generatedProfile?: GeneratedCharacterProfile;
+  readonly handAnchorProfile?: HandAnchorProfile;
 }
 
 const equipmentSlotMeaningUndecodedReasonPrefix = "equipment-slot-meaning-undecoded:";
@@ -30,7 +30,7 @@ export function presentEquippedItem(slot: BodyPartEquipmentSlot, lookup: NativeC
   const identity = catalogId === undefined ? null : parseItemModelRecordId(catalogId);
   if (catalogId === undefined || identity === null) return gap(`${lookup.key} names no item model record`);
   if (identity.unitKind === "armor") return gap(`${lookup.key} gap: ${equipmentSlotMeaningUndecodedReasonPrefix}${identity.bodyPart}`);
-  const handAnchor = resolveNativeCharacterHandAnchor(character.generatedProfile, character.asset);
+  const handAnchor = resolveNativeCharacterHandAnchor(character.handAnchorProfile, character.asset);
   if (!handAnchor.binding) return gap(`${lookup.key} gap: ${handAnchor.reason}`);
   return { kind: "attached", catalogId, sourceObject: handAnchor.binding.sourceObject, boneName: handAnchor.binding.boneName, status: "presentation" };
 }

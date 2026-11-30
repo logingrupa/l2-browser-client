@@ -40,7 +40,7 @@ The upper-slot item 22 has the decoded `body_part` 10; its body-part records exi
 
 Actors lane catalog `b070325c...` (161 item records of 282 models):
 
-- `item:1` pass from `tests/browser/sandbox-equip.spec.ts`: equipped by id on the local player, the weapon mesh hangs under the `Weapon_R_Bone` anchor.
+- `item:1` passed from `tests/browser/sandbox-equip.spec.ts` under that catalog: equipped by id on the local player, the weapon mesh hung under the `Weapon_R_Bone` anchor of the deleted reviewed human rig. It no longer reproduces: the anchor now comes only from the served profile `actorClassDefaults` (see Open).
 - The items sweep slice (`LOAD_CHECK_KIND=items LOAD_CHECK_LIMIT=50`) wrote 50 more pass records. 51 pass, 0 failed in `artifacts/lane-store/actors/load-checks/b070325c295c4583bc23d3f46d50b9c7d09713e808e67591ddaf6501aebb1e9d.json`.
 - Lane coverage report: items 96 converted, 8,074 gap, 1,068 pending, loads 51 pass. Coverage counts a census-step gap before an items-step pending row, so its pending count is lower than the item census.
 
@@ -73,7 +73,7 @@ Check after the batch: the integration union catalog 1,810,934 plus the final ac
 
 `NATIVE_STORE_ROOT=actors DEV_PORT=5175 pnpm test:e2e tests/browser/sandbox-equip.spec.ts`, 4 passed on headless SwiftShader (no FPS claim):
 
-- Item 1 at the hand anchor with its load-check record.
+- Item 1 at the hand anchor with its load-check record, on the deleted reviewed human rig anchor. It no longer reproduces until the served profiles carry `actorClassDefaults` (see Open).
 - The first converted armor item outside the profile upper items (item 21, `body_part` 10) on the local player shows `item:21 gap: equipment-slot-meaning-undecoded:10`. Equipping it on a spawned `character:0` keeps that marker at its character gap, because no chargrp row joins a class yet (02-40).
 - Screenshots: `artifacts/item-evidence/equip-weapon-armor-1440x900.png` and `artifacts/item-evidence/equip-weapon-armor-932x430.png`. No horizontal scroll at 430 x 932 portrait.
 
@@ -82,7 +82,7 @@ Check after the batch: the integration union catalog 1,810,934 plus the final ac
 - Breadth: no item is pending. 21 items are `converter-refused` and 17 `animation-reference-missing`; their reasons are in the item gap rows.
 - Which body part an armor replaces is undecoded, so armor never replaces a part on a body-part slot.
 - Weapons with two meshes and armor columns with two or four meshes are `mesh-texture-pairing-undecoded`; the mesh to texture pairing is not decoded.
-- Weapons wait on `sourceEvidence.actorClassDefaults` in the served player profiles: until then, and on actors with no player profile, the anchor is `actor-default-unresolved:RightHandBone`.
+- Weapons wait on `sourceEvidence.actorClassDefaults` in the served player profiles: until then, and on actors with no player profile, the anchor is `actor-default-unresolved:RightHandBone`. The weapon-attach check (`tests/browser/sandbox-equip.spec.ts`, which expects the profile `RightHandBone`) reruns once unit 2 is served.
 - The actors lane store is not restaged (STATE.md, Needs Human plan 02-42).
 
 ## Evidence

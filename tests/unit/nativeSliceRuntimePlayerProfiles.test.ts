@@ -29,7 +29,7 @@ describe("native slice runtime player profiles", () => {
     expect(actor.clips.idle).toBe("Wait_Hand_MFighter");
     expect(actor.actorScale.asArray()).toEqual([...servedCharacterZeroPlayerProfile.actorScale]);
     expect(actor.upperItems.size).toBe(0);
-    expect(actor.generatedProfile).toBe(servedCharacterZeroPlayerProfile);
+    expect(actor.handAnchorProfile).toBe(servedCharacterZeroPlayerProfile);
     const player = runtimeBoundaryMocks.uis[0]!.adapter.getInitialState().find(entity => entity.id === "local-player")!;
     expect(player).toMatchObject({ appearanceId: "native-player:character-0", displayName: "LineageWarrior.MFighter" });
     expect(player.equipment).toBeUndefined();

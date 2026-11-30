@@ -10,7 +10,7 @@ import type { NativeActionCuePlayer, NativeActionCuePreview } from "../../audio/
 import type { NativeClipPreviewHub } from "./nativeClipPreview";
 import { parseActorClipEvents } from "./actorClipEvents";
 import { listActorClips, type ActorClipLoop, type ActorClipPlayRequest } from "../../animation/actorClipPlayback";
-import { presentEquippedItem, type GeneratedCharacterProfile } from "./nativeEquippedItemPresentation";
+import { presentEquippedItem, type HandAnchorProfile } from "./nativeEquippedItemPresentation";
 import { NativeEquippedBodyPartItems, type EquippedItemPresenter } from "./nativeEquippedBodyPartItems";
 import type { NativeEquippedItemSource } from "./nativeEquippedItemSource";
 import type { ActorMaterialPrograms } from "./actorMaterialPrograms";
@@ -27,7 +27,7 @@ export interface NativeCharacterProfile {
   readonly upperItems?: ReadonlyMap<number, AssetPackage>;
   readonly actorScale?: Vector3;
   readonly boneAnchors?: readonly { id: string; sourceObject: string; boneName: string }[];
-  readonly generatedProfile?: GeneratedCharacterProfile;
+  readonly handAnchorProfile?: HandAnchorProfile;
 }
 
 async function loadNativeCharacterAsset(asset: NativeCharacterProfile["asset"], signal: AbortSignal): Promise<AssetPackage> {
@@ -145,7 +145,7 @@ export function nativeCharacterFactory(profiles: ReadonlyMap<string, NativeChara
     const profile = profiles.get(initial.appearanceId ?? "");
     const bodyPartItems = new NativeEquippedBodyPartItems(equippedItemSource, lifetime.signal, message => status?.(message));
     const presentBodyPartItem: EquippedItemPresenter = (slot, lookup) => presentEquippedItem(slot, lookup,
-      { asset: characterAsset!, ...(profile?.generatedProfile ? { generatedProfile: profile.generatedProfile } : {}) });
+      { asset: characterAsset!, ...(profile?.handAnchorProfile ? { handAnchorProfile: profile.handAnchorProfile } : {}) });
     const updateBodyPartItems = () => { if (actor && initialized && !disposed) bodyPartItems.update(actor, current.equipment, presentBodyPartItem); };
     const tagMeshes = (owner: NativeActor) => {
       for (const mesh of owner.ownedMeshes()) { mesh.isPickable = mesh.getTotalVertices() > 0; mesh.metadata = { ...mesh.metadata, clientEntityId: initial.id }; }
