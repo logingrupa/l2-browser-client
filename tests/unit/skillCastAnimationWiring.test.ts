@@ -8,6 +8,7 @@ import type { WorldEntity, WorldEvent } from "../../src/world/worldTypes";
 import { animationFamiliesDocument, packageWithAnimationFamilies, servedMFighterPackageId } from "./support/nativeAnimationFamiliesFixture";
 import { servedAttackShot167Record, servedPowerStrikeMagicType, servedSpecialAttackClip } from "./support/servedSpecialAttackClipFixture";
 import { fixedRateMagicType } from "./support/skillCastMagicTypes";
+import { recordedCasterTurn, sandboxCasterContext } from "./support/skillCastCasterFixture";
 
 const localPlayerId = "local-player";
 const servedItem7826Handness: WeaponHandnessRead = { status: "listed", record: { tag: 0, handness: 1 } };
@@ -43,6 +44,7 @@ function wireWith(equipment: WorldEntity["equipment"], token = "S", patch: Parti
     casterEquipment: () => equipment,
     tables: { ...servedTables(), animationTokenOfSkill: () => Promise.resolve({ status: "resolved", token }) },
     clips: { play, actorClipListing: () => casterListing, previewClock: () => clock },
+    ...sandboxCasterContext(),
     ...patch,
   });
   const stages = () => {
@@ -169,6 +171,46 @@ describe("skill cast animation wiring", () => {
     emit(powerStrikeCast);
     await settle();
     expect(notices).toHaveLength(3);
+  });
+
+  it("starts the caster turn toward the target with the first clip, without waiting for facing, and ends it at the normal cast end", async () => {
+    const { calls, casterTurn } = recordedCasterTurn();
+    const { play, emit, showClip, passLastAniDues } = wireWith({ "body-part:7": 7826 }, "S", { casterTurn });
+    emit(powerStrikeCast);
+    await settle();
+    expect(play).toHaveBeenCalledOnce();
+    expect(calls).toEqual(["start:native-musveren"]);
+    showClip(47 / 30, true);
+    passLastAniDues();
+    expect(calls).toEqual(["start:native-musveren", "end"]);
+  });
+
+  it("turns an untargeted MagicType 11 cast toward no target and ends the turn of a superseded cast and on release", async () => {
+    const { calls, casterTurn } = recordedCasterTurn();
+    const { wiring, emit } = wireWith({ "body-part:7": 7826 }, "S", { casterTurn, tables: servedTables({ status: "resolved", magicType: 11 }) });
+    emit(untargetedPowerStrikeCast);
+    await settle();
+    emit(powerStrikeCast);
+    await settle();
+    wiring.release();
+    expect(calls).toEqual(["start:null", "end", "start:native-musveren", "end"]);
+  });
+
+  it.each([12, 14])("names the unsupplied +0x574 aim of MagicType %s and turns toward no target", async magicType => {
+    const { calls, casterTurn } = recordedCasterTurn();
+    const { wiring, emit } = wireWith({ "body-part:7": 7826 }, "S", { casterTurn, tables: servedTables({ status: "resolved", magicType }) });
+    emit(powerStrikeCast);
+    await settle();
+    expect(calls).toEqual(["start:null"]);
+    const schedule = wiring.inspection().schedule;
+    expect(schedule?.status === "scheduled" && schedule.gaps.at(-1)).toBe(`skill-cast-turn-aim-location-unsupplied:+0x574:magic-type-${magicType}`);
+  });
+
+  it("schedules the +0x694&4 lookup clip in place of the last selected clip only while the caster flag is set", async () => {
+    const { wiring, emit } = wireWith({ "body-part:7": 7826 }, "S", { casterLastSliceOverride: { flag: "set", lookupClip: "Wait_1HS_MFighter" } });
+    emit(powerStrikeCast);
+    await settle();
+    expect(wiring.inspection().schedule).toEqual({ status: "gap", reason: "skill-anim-attack-shot-missing:Wait_1HS_MFighter" });
   });
 
   const unannouncedCases: readonly (readonly [string, WorldEntity["equipment"], Partial<SkillCastAnimationContext>, string])[] = [

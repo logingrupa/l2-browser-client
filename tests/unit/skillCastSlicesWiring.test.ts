@@ -6,6 +6,7 @@ import { animationFamiliesDocument, packageWithAnimationFamilies } from "./suppo
 import {
   servedIceBoltHitTimeMilliseconds, servedIceBoltMagicType, servedIceBoltToken, servedMMagicCastClips, servedMMagicCastReferences, servedMMagicWeaponTypes,
 } from "./support/servedIceBoltClipsFixture";
+import { sandboxCasterContext } from "./support/skillCastCasterFixture";
 
 const localPlayerId = "local-player";
 const iceBoltSkillId = 1184;
@@ -37,6 +38,7 @@ function wireIceBolt(listing: ActorClipListing = casterListing, refusedClip: str
     tables: { animationTokenOfSkill: skillId => Promise.resolve({ status: "resolved", token: skillId === iceBoltSkillId ? servedIceBoltToken : "D" }),
       magicTypeOfSkill: () => Promise.resolve({ status: "resolved", magicType: servedIceBoltMagicType }), handnessOfItem: () => Promise.resolve({ status: "unlisted" }) },
     clips: { play, actorClipListing: () => listing, previewClock: () => clock },
+    ...sandboxCasterContext(),
   };
   const wiring = wireSkillCastAnimation(context);
   const emit = (event: WorldEvent) => { for (const listener of [...listeners]) listener(event); };

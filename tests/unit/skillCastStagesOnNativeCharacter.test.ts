@@ -13,6 +13,7 @@ import { unlistedActorMaterialPrograms } from "../fixtures/actorMaterialPrograms
 import { animationFamiliesDocument, packageWithAnimationFamilies } from "./support/nativeAnimationFamiliesFixture";
 import { servedIceBoltMagicType } from "./support/servedIceBoltClipsFixture";
 import { servedPowerStrikeMagicType } from "./support/servedSpecialAttackClipFixture";
+import { sandboxCasterContext } from "./support/skillCastCasterFixture";
 
 const initial: WorldEntity = { id: "fixture-player", kind: "local-player", displayName: "Fixture player", appearanceId: "fixture",
   health: 100, maximumHealth: 100, position: { x: 0, y: 0, z: 0 }, orientationRadians: 0, animation: "idle", equipment: { "body-part:7": 7826 } };
@@ -48,7 +49,7 @@ describe("skill cast stages driven by a native character", () => {
     wiring = wireSkillCastAnimation({ adapter: { subscribe: listener => { listeners.push(listener); return () => undefined; } }, casterId: initial.id,
       casterPackage: packageWithAnimationFamilies(animationFamiliesDocument(fixtureFamilyReferences)), casterEquipment: () => initial.equipment,
       tables: { animationTokenOfSkill: () => Promise.resolve({ status: "resolved", token }), magicTypeOfSkill: () => Promise.resolve({ status: "resolved", magicType }),
-        handnessOfItem: () => Promise.resolve({ status: "listed", record: { tag: 0, handness: 1 } }) }, clips: hub });
+        handnessOfItem: () => Promise.resolve({ status: "listed", record: { tag: 0, handness: 1 } }) }, clips: hub, ...sandboxCasterContext() });
   });
   afterEach(() => {
     wiring.release(); listeners.length = 0; magicType = servedPowerStrikeMagicType; token = "S"; visual.dispose(); scene.dispose(); engine.dispose();

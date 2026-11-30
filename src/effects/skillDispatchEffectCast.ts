@@ -86,8 +86,7 @@ function placementGapNames(placement: SkillInitDispatchPlacement | SkillShotDisp
 }
 
 function effectActorEnrollmentGaps(placement: SkillInitDispatchPlacement | SkillShotDispatchPlacement): string[] {
-  return [placement.effectActorEnrollment === null ? `skill-effect-effect-actor-enrollment-unresolved:${placement.stage}`
-    : `skill-effect-effect-actor-enrollment-flag-mapping-unverified:${placement.stage}`];
+  return placement.effectActorEnrollment === null ? [`skill-effect-effect-actor-enrollment-words-unpublished:${placement.stage}`] : [];
 }
 
 function initActorGaps(placement: SkillInitDispatchPlacement): string[] {

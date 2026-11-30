@@ -28,6 +28,13 @@ export type SkillAnimationSlice<Clip = string> =
   | { readonly key: string; readonly status: "bound"; readonly clip: Clip }
   | { readonly key: string; readonly status: "zeroed"; readonly reason: string };
 
+export type SkillAnimationLastSliceOverride =
+  | { readonly flag: "clear" }
+  | { readonly flag: "set"; readonly lookupClip: string | null };
+
+export const localPlayerLastSliceOverrideFlagClear: SkillAnimationLastSliceOverride = { flag: "clear" };
+const lastSliceOverrideKey = "skill-anim-last-slice-override:+0x694&4";
+
 export type SkillAnimationSelection =
   | { readonly status: "selected"; readonly weaponTypeName: string; readonly slices: readonly SkillAnimationSlice[]; readonly flexibleSlice: number | null;
     readonly postWait: SkillAnimationPostWait }
@@ -73,4 +80,10 @@ export function selectSkillAnimation(token: string, weaponType: WeaponAnimTypeRe
   const everySliceZeroed = reasonWhenEverySliceIsZeroed(slices);
   if (everySliceZeroed !== null) return gap(everySliceZeroed);
   return { status: "selected", weaponTypeName, slices, flexibleSlice: tokenSlices.flexibleSlice, postWait: selectPostWait(weaponType.weaponType, families) };
+}
+
+export function overrideLastSkillAnimationSlice(slices: readonly SkillAnimationSlice[], override: SkillAnimationLastSliceOverride): readonly SkillAnimationSlice[] {
+  if (override.flag === "clear" || override.lookupClip === null) return slices;
+  const overridden: SkillAnimationSlice = { key: lastSliceOverrideKey, status: "bound", clip: override.lookupClip };
+  return slices.length === 0 ? [overridden] : [...slices.slice(0, -1), overridden];
 }

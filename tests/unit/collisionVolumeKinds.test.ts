@@ -60,7 +60,7 @@ const volumeCentre = [0, 0, -500] as const, volumeHalfSize = [2048, 2048, 200] a
 const pawnLocation = centreAboveFloor(0, 0, floorTopZ);
 
 function modeAfterOneFrame(boxes: Parameters<typeof boxVolumeWorld>[0]) {
-  const simulation = { body: standingPawn(pawnLocation), yaw: 0, goal: null, moveTimerSeconds: 0, speedUnresolved: false };
+  const simulation = { body: standingPawn(pawnLocation), yaw: 0, skillCastTurn: null, goal: null, moveTimerSeconds: 0, speedUnresolved: false };
   return advancePawnSimulation(pawnContext(boxVolumeWorld([floorSlab(floorTopZ), ...boxes])), simulation, walker, 1 / 60).body.mode;
 }
 

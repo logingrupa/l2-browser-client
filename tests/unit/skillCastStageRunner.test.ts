@@ -107,7 +107,7 @@ describe("skill cast stage runner of one slice", () => {
     expect(runner.transitions.flatMap(transition => transition.kind === "shot" ? [transition.pending] : [])).toEqual([1]);
   });
 
-  it("plays a MagicType 13 slice at rate 1.0, so its AttackShot follows the clip, and still ends after AniDues on the MagicSpeed divisor", () => {
+  it("plays a MagicType 13 slice at rate 1.0, so its AttackShot follows the clip, and ends after the undivided AniDues", () => {
     const schedule = scheduledPowerStrike(servedSpecialAttackClip(), fixedRateMagicType), { runner } = runFrames(schedule, true);
     const clipShotSeconds = schedule.tweenSeconds + servedAttackShot167Record.timeSeconds / schedule.playRate;
     expect(kindsOf(runner.transitions)).toEqual(["init", "shot", "ended"]);
@@ -117,21 +117,11 @@ describe("skill cast stage runner of one slice", () => {
     expect(atSecondsOf(runner.transitions, "ended")).toBeLessThanOrEqual(schedule.aniDuesSeconds[0]! + frameSeconds);
   });
 
-  it("keeps a MagicType 13 cast whose MagicSpeed is below 1 open after its rate 1.0 clip completes, until AniDues passes", () => {
-    const schedule = scheduledPowerStrike(servedSpecialAttackClip(), fixedRateMagicType, 2), { runner, frames } = runFrames(schedule, true);
-    const clipCompletedSeconds = schedule.tweenSeconds + servedSpecialAttackClip().durationSeconds / schedule.playRate;
-    expect(schedule.magicSpeed).toBeLessThan(1);
-    expect(clipCompletedSeconds).toBeLessThan(schedule.aniDuesSeconds[0]!);
-    expect(frames.some(({ clock }) => clock!.completed)).toBe(true);
-    expect(kindsOf(runner.transitions)).toEqual(["init", "shot", "ended"]);
-    expect(atSecondsOf(runner.transitions, "ended")).toBeGreaterThan(schedule.aniDuesSeconds[0]!);
-    expect(atSecondsOf(runner.transitions, "ended")).toBeLessThanOrEqual(schedule.aniDuesSeconds[0]! + frameSeconds);
-  });
-
-  it("ends a MagicType 13 cast at AniDues with no shot when its rate 1.0 clip reaches the AttackShot only after AniDues", () => {
+  it("fires the AttackShot of a MagicType 13 cast at its rate 1.0 clip time and ends at the undivided AniDues whatever the hit time", () => {
     const schedule = scheduledPowerStrike(servedSpecialAttackClip(), fixedRateMagicType, .4), { runner } = runFrames(schedule, true);
-    expect(schedule.tweenSeconds + servedAttackShot167Record.timeSeconds / schedule.playRate).toBeGreaterThan(schedule.aniDuesSeconds[0]! + frameSeconds);
-    expect(kindsOf(runner.transitions)).toEqual(["init", "ended"]);
+    expect(schedule.aniDuesSeconds[0]).toBe(Math.fround(schedule.tweenSeconds + Math.fround(servedSpecialAttackClip().durationSeconds)));
+    expect(schedule.shotTimeSeconds).toBeLessThan(schedule.aniDuesSeconds[0]!);
+    expect(kindsOf(runner.transitions)).toEqual(["init", "shot", "ended"]);
     expect(atSecondsOf(runner.transitions, "ended")).toBeGreaterThan(schedule.aniDuesSeconds[0]!);
     expect(atSecondsOf(runner.transitions, "ended")).toBeLessThanOrEqual(schedule.aniDuesSeconds[0]! + frameSeconds);
   });

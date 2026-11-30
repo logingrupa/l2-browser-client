@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { animationFamiliesFile, readNativeAnimationFamilyClips } from "../../src/assets/native/nativeAnimationFamilyClips";
-import { selectSkillAnimation } from "../../src/assets/native/skillAnimationSelection";
+import { overrideLastSkillAnimationSlice, selectSkillAnimation, type SkillAnimationSlice } from "../../src/assets/native/skillAnimationSelection";
 import type { AssetPackage } from "../../src/assets/package/readAssetPackage";
 import {
   animationFamiliesDocument, packageWithAnimationFamilies, servedMFighterPackageId, servedMFighterSpecialAttackReferences, servedMFighterWeaponTypes,
@@ -69,6 +69,26 @@ describe("skill animation selection", () => {
       .toEqual({ status: "gap", reason: "skill-anim-hand-slot-undecoded:8" });
     expect(selectSkillAnimation(servedPowerStrikeToken, { status: "resolved", weaponType: 8 }, families))
       .toEqual({ status: "gap", reason: "skill-anim-weapon-type-unknown:8" });
+  });
+});
+
+describe("skill animation +0x694&4 last slice override", () => {
+  const overrideKey = "skill-anim-last-slice-override:+0x694&4";
+  const fSlices: readonly SkillAnimationSlice[] = [{ key: "CastMidAnimName[0]", status: "bound", clip: "CastMid_MMagic" },
+    { key: "CastEndAnimName[0]", status: "zeroed", reason: "missing" }, { key: "MagicThrowAnimName[0]", status: "bound", clip: "MagicThrow_MMagic" }];
+
+  it("replaces Anis[count - 1] with the lookup clip and keeps the earlier slices and the count", () => {
+    expect(overrideLastSkillAnimationSlice(fSlices, { flag: "set", lookupClip: "NpcClip" }))
+      .toEqual([fSlices[0], fSlices[1], { key: overrideKey, status: "bound", clip: "NpcClip" }]);
+  });
+
+  it("fills Anis[0] with count 1 when no slice was selected", () => {
+    expect(overrideLastSkillAnimationSlice([], { flag: "set", lookupClip: "NpcClip" })).toEqual([{ key: overrideKey, status: "bound", clip: "NpcClip" }]);
+  });
+
+  it("changes nothing while the flag is clear or the lookup misses", () => {
+    expect(overrideLastSkillAnimationSlice(fSlices, { flag: "clear" })).toBe(fSlices);
+    expect(overrideLastSkillAnimationSlice(fSlices, { flag: "set", lookupClip: null })).toBe(fSlices);
   });
 });
 

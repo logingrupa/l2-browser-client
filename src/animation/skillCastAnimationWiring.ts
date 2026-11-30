@@ -3,12 +3,16 @@ import { readNativeAnimationFamilyClips, type NativeAnimationFamilyClips } from 
 import { resolveEquippedWeaponAnimType } from "../assets/native/nativeWeaponAnimType";
 import type { ServedSkillCastTables } from "../assets/native/servedSkillCastTables";
 import type { SkillMagicTypeRead } from "../assets/native/skillgrpCastColumns";
-import { selectSkillAnimation, type SkillAnimationPostWait, type SkillAnimationSelection, type SkillAnimationSlice } from "../assets/native/skillAnimationSelection";
+import {
+  overrideLastSkillAnimationSlice, selectSkillAnimation, type SkillAnimationLastSliceOverride, type SkillAnimationPostWait, type SkillAnimationSelection,
+  type SkillAnimationSlice,
+} from "../assets/native/skillAnimationSelection";
 import type { AssetPackage } from "../assets/package/readAssetPackage";
 import type { SkillCastEvent } from "../effects/skillCastPresentation";
 import type { GameWorldAdapter } from "../world/GameWorldAdapter";
 import type { WorldEntity } from "../world/worldTypes";
 import type { ActorClip, ActorClipListing, ActorClipLoop, ActorClipPlayRequest } from "./actorClipPlayback";
+import { skillCastTurnAimOf, type SkillCastCasterTurn } from "./skillCastCasterTurn";
 import {
   scheduleSkillCast, skillCastInitRefusal, skillCastScheduleGaps, skillClipTweenSeconds, skillHitTimeNegativeRefusal, skillMagicTypeOfCastStyle,
   type SkillCastSchedule, type SkillCastScheduleRead,
@@ -22,6 +26,8 @@ export interface SkillCastAnimationContext {
   readonly casterEquipment: () => WorldEntity["equipment"];
   readonly tables: Pick<ServedSkillCastTables, "animationTokenOfSkill" | "magicTypeOfSkill" | "handnessOfItem">;
   readonly clips: Pick<NativeClipPreviewHub, "play" | "actorClipListing" | "previewClock">;
+  readonly casterTurn: SkillCastCasterTurn;
+  readonly casterLastSliceOverride: SkillAnimationLastSliceOverride;
 }
 
 export type SkillCastScheduleInspection =
@@ -124,7 +130,7 @@ export function wireSkillCastAnimation(context: SkillCastAnimationContext): Skil
   const scheduleOf = (event: SkillCastEvent, selection: SelectedSkillAnimation, magicType: number): SkillCastScheduleRead => {
     const listing = context.clips.actorClipListing(event.casterId);
     if (listing === null) return { status: "gap", reason: "skill-anim-caster-clips-unlisted" };
-    const slices = selection.slices.map(slice => listedSlice(slice, listing));
+    const slices = overrideLastSkillAnimationSlice(selection.slices, context.casterLastSliceOverride).map(slice => listedSlice(slice, listing));
     return scheduleSkillCast({ slices, flexibleSlice: selection.flexibleSlice }, event.hitTimeMilliseconds / 1000, magicType);
   };
   const playSlice = (event: SkillCastEvent, schedule: SkillCastSchedule, sliceIndex: number, postWait: SkillAnimationPostWait): string | null => {
@@ -141,8 +147,10 @@ export function wireSkillCastAnimation(context: SkillCastAnimationContext): Skil
     played += 1;
     const runner = startSkillCastStages(read.schedule, event.targetId !== undefined);
     active = { event, schedule: read.schedule, postWait: selection.postWait, runner };
-    latestSchedule = { ...read.schedule, status: "scheduled", transitions: runner.transitions, get castSeconds() { return runner.castSeconds; },
-      gaps: skillCastScheduleGaps };
+    const turnAim = skillCastTurnAimOf(magicType, event.targetId);
+    context.casterTurn.start(turnAim.targetEntityId);
+    const gaps = turnAim.gap === null ? skillCastScheduleGaps : [...skillCastScheduleGaps, turnAim.gap];
+    latestSchedule = { ...read.schedule, status: "scheduled", transitions: runner.transitions, get castSeconds() { return runner.castSeconds; }, gaps };
     announceStages(event, runner.transitions);
     return { status: "started" };
   };
@@ -161,7 +169,7 @@ export function wireSkillCastAnimation(context: SkillCastAnimationContext): Skil
   };
   const present = (event: SkillCastEvent) => {
     const cast = ++casts, skill = `${event.skillId}:${event.level}`, castIsStale = () => released || cast !== casts;
-    if (active !== null && !active.runner.ended) finishLoopedSliceStillPlaying(active);
+    if (active !== null && !active.runner.ended) { finishLoopedSliceStillPlaying(active); context.casterTurn.end(); }
     active = null;
     latest = { skill, token: null, selection: null };
     latestSchedule = null;
@@ -192,8 +200,12 @@ export function wireSkillCastAnimation(context: SkillCastAnimationContext): Skil
         if (refusal !== null) latest = { ...latest, selection: { status: "gap", reason: refusal } };
       }
       announceStages(event, fresh);
-      if (!endedBeforeFrame && runner.ended) finishLoopedSliceStillPlaying(cast);
+      if (!endedBeforeFrame && runner.ended) { finishLoopedSliceStillPlaying(cast); context.casterTurn.end(); }
     },
-    release() { if (released) return; released = true; unsubscribe(); stageListeners.clear(); },
+    release() {
+      if (released) return;
+      released = true; unsubscribe(); stageListeners.clear();
+      if (active !== null && !active.runner.ended) context.casterTurn.end();
+    },
   };
 }

@@ -13,6 +13,7 @@ import {
 } from "./support/servedPowerStrikeSkillSoundRowFixture";
 import { servedAttackShot167Record, servedSpecialAttackClip } from "./support/servedSpecialAttackClipFixture";
 import { servedPowerStrikeRow } from "./support/servedSkillgrpFixture";
+import { sandboxCasterContext } from "./support/skillCastCasterFixture";
 import {
   fakeMixer, initTransition, localPlayerId, powerStrikeCast, reviewedFighterMeshClass, settle, shotTransition, untargetedPowerStrikeCast, wireSounds,
 } from "./support/skillSoundStagesHarness";
@@ -262,7 +263,7 @@ describe("skill sound stages", () => {
       casterId: localPlayerId, casterPackage: packageWithAnimationFamilies(animationFamiliesDocument()), casterEquipment: () => ({ "body-part:7": 7826 }),
       tables: { animationTokenOfSkill: () => Promise.resolve({ status: "resolved", token: "S" }), magicTypeOfSkill: () => Promise.resolve({ status: "resolved", magicType }),
         handnessOfItem: () => Promise.resolve({ status: "listed", record: { tag: 0, handness: 1 } }) },
-      clips: { play, actorClipListing: () => listing, previewClock: () => clockState.clock },
+      clips: { play, actorClipListing: () => listing, previewClock: () => clockState.clock }, ...sandboxCasterContext(),
       presentation: null, presentationFailure: "no presentation in this test",
       sound: { rows: readSkillSoundRowCatalog(skillSoundRowCatalogIndex([{ entityCatalogKey: servedPowerStrikeRowEntityKey, join: powerStrikeRowJoin }])),
         loadRowBundle: () => Promise.resolve({ bundle: servedPowerStrikeRowBundle(), reason: null }), mixer,

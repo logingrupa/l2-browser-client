@@ -20,7 +20,7 @@ const modeCodes: Readonly<Record<PawnBody["mode"], number>> = { walking: 0, fall
 
 function simulationOf(body: PawnBody, destination: Vector3 | null): PawnSimulation {
   const goal = destination === null ? null : { destination, offset: 0, runs: false, speeds: allSpeeds };
-  return { body, yaw: 0, goal, moveTimerSeconds: 0, speedUnresolved: false };
+  return { body, yaw: 0, skillCastTurn: null, goal, moveTimerSeconds: 0, speedUnresolved: false };
 }
 
 function runFrames(world: CollisionWorld, simulation: PawnSimulation, traits: PawnTraits, frameCount: number): PawnSimulation[] {

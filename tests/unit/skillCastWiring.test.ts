@@ -8,6 +8,7 @@ import type { WorldEvent } from "../../src/world/worldTypes";
 import { animationFamiliesDocument, packageWithAnimationFamilies } from "./support/nativeAnimationFamiliesFixture";
 import { catalogWith, serveFiles } from "../support/nativeCatalogIndexFixtures";
 import { powerStrikeRowJoin, servedPowerStrikeRowBundleKey, servedPowerStrikeRowEntityKey, skillSoundRowCatalogIndex } from "./support/servedPowerStrikeSkillSoundRowFixture";
+import { sandboxCasterContext } from "./support/skillCastCasterFixture";
 
 const combatAudioManifestPin = { manifest: `/l2/combat-audio/${"a".repeat(64)}/manifest.json`, manifestSha256: "a".repeat(64), manifestBytes: 1 };
 const powerStrikeCast: WorldEvent = { type: "skill-cast", casterId: "local-player", skillId: 3, level: 1, hitTimeMilliseconds: 1080 };
@@ -23,7 +24,7 @@ function wireWithAdapter(presentationAvailable = true) {
     adapter: { subscribe: listener => { listeners.push(listener); return () => { listeners.splice(listeners.indexOf(listener), 1); }; } },
     casterId: "local-player", casterPackage: packageWithAnimationFamilies(animationFamiliesDocument()), casterEquipment: () => undefined,
     tables: { animationTokenOfSkill, magicTypeOfSkill: () => Promise.resolve({ status: "resolved", magicType: 3 }), handnessOfItem: () => Promise.resolve({ status: "listed", record: { tag: 0, handness: 1 } }) },
-    clips: { play: () => null, actorClipListing: () => null, previewClock: () => null },
+    clips: { play: () => null, actorClipListing: () => null, previewClock: () => null }, ...sandboxCasterContext(),
     presentation: presentationAvailable ? { present, observeStage, initEffectActorFollower: () => () => unspawnedSkillEffectActorLocation,
       effectsInspection: () => ({ casts: 0, liveActors: 0, lastCast: null }), advance } : null,
     presentationFailure: presentationAvailable ? null : "the effect components could not be prepared",
