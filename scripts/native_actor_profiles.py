@@ -40,6 +40,12 @@ class UnresolvedActorDefaultError(FormatError):
         self.field = field
 
 
+class DecodedSourceHashMismatchError(OSError):
+    def __init__(self, relative_path, reference_sha256, decoded_sha256):
+        super().__init__(f'NPC profile source {relative_path} decoded from bytes with SHA-256 {decoded_sha256}, '
+                         f'but the reference client file holds {reference_sha256}; the read is not trusted and the pack stays unsealed')
+
+
 def digest(value):
     return hashlib.sha256(json_bytes(value)).hexdigest()
 
@@ -223,11 +229,12 @@ def _extract_bundle(client, recipe, output, save):
             'groupRow': audit_selected_row_offsets_and_typed_values(client, tables['npcgrp'], rows[1][0])})
     source_files = {}
 
-    def source(name, expected):
-        path = require_reference_client(client).require_equal_file(name)
-        if file_hash(path) != expected:
-            raise FormatError('NPC profile source changed during extraction: ' + name)
-        source_files[name] = {'path': name, 'bytes': path.stat().st_size, 'sha256': expected}
+    def source(name, decoded_sha256):
+        if name not in source_files:
+            path, reference_sha256 = require_reference_client(client).require_equal_file_with_sha256(name)
+            source_files[name] = {'path': name, 'bytes': path.stat().st_size, 'sha256': reference_sha256}
+        if source_files[name]['sha256'] != decoded_sha256:
+            raise DecodedSourceHashMismatchError(name, source_files[name]['sha256'], decoded_sha256)
 
     for table in tables.values():
         source(table['source'], table['sourceSha256'])
@@ -257,8 +264,8 @@ def _check_sources(client, records):
         if name.casefold() in seen:
             raise FormatError('Duplicate source file in NPC profile receipt')
         seen.add(name.casefold())
-        path = require_reference_client(client).require_equal_file(name)
-        if not path.is_file() or path.stat().st_size != record['bytes'] or file_hash(path) != record['sha256']:
+        path, reference_sha256 = require_reference_client(client).require_equal_file_with_sha256(name)
+        if not path.is_file() or path.stat().st_size != record['bytes'] or reference_sha256 != record['sha256']:
             raise FormatError('NPC profile source hash/size mismatch: ' + name)
 
 

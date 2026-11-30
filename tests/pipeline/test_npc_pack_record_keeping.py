@@ -10,9 +10,12 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 sys.path.insert(0, str(ROOT / 'tests' / 'pipeline'))
 
-from actors import npc_batch, npc_conversion
+from actors import npc_batch, npc_batch_planning, npc_conversion
 from actors.npc_pack_record_keeping import PackRecordChange, pack_record_changes_within_capacity, resealed_npc_id_components
-from native_store.store_paths import lane_store_root
+from actors.npc_store_records import profile_record_npc_ids
+from native_actor_profiles import DecodedSourceHashMismatchError
+from native_store.store_paths import lane_store_root, lane_work_root
+from native_store.unit_ledger import SEAL_RECORD_NAME
 from test_npc_batch import NpcBatchFixture, fake_migrate_npc_profiles, synthetic_npcgrp_row, synthetic_selection, synthetic_unit
 
 FIRST_PACK_NPC_IDS = [11, 12, 20, 30]
@@ -23,6 +26,8 @@ SECOND_SPLIT_PACK_NPC_IDS = [20, 30]
 EARLIER_PLAN_SPLIT_RECORD_NPC_IDS = [[11, 911], [12, 912]]
 RENAMED_NPC_ID = 20
 RENAMED_NPC_NAME = 'Beta renamed'
+SERVED_EARLIER_PLAN_RECORD_NPC_IDS = [[11, 12], [20, 30]]
+MISMATCHED_SOURCE_PATH = 'animations/LineageMonsters.ukx'
 OTHER_UMODEL_SHA256 = 'f' * 64
 
 
@@ -32,7 +37,7 @@ class NpcPackRecordKeepingFixture(NpcBatchFixture):
         self.store_root = lane_store_root(self.project_root, 'actors')
         self.catalog_path = self.store_root / 'catalog.json'
         self.run_slice()
-        self.first_pack_id = npc_batch.npc_profile_pack_id(FIRST_PACK_NPC_IDS)
+        self.first_pack_id = npc_batch_planning.npc_profile_pack_id(FIRST_PACK_NPC_IDS)
         self.first_catalog_bytes = self.catalog_path.read_bytes()
 
     def catalog(self):
@@ -63,8 +68,8 @@ class NpcPackRecordKeepingFixture(NpcBatchFixture):
             self.npcname['data']['npc'].append({'id': npc_id, 'name': f'Gained {npc_id}'})
         self.write_census()
 
-    def patch_npc_batch(self, name, value):
-        patcher = patch.object(npc_batch, name, value)
+    def patch_module_value(self, module, name, value):
+        patcher = patch.object(module, name, value)
         patcher.start()
         self.addCleanup(patcher.stop)
 
@@ -73,16 +78,23 @@ class NpcPackRecordKeepingFixture(NpcBatchFixture):
             if any(profile['npcId'] == npc_id for profile in recipe['profiles']):
                 raise OSError('disk went away')
             return fake_migrate_npc_profiles(client_root, recipe, bundle_root)
-        self.patch_npc_batch('migrate_npc_profiles', migrate_or_fail)
+        self.patch_module_value(npc_batch, 'migrate_npc_profiles', migrate_or_fail)
 
     def remove_every_profile_record(self):
         self.catalog_path.write_bytes(npc_batch.json_bytes({**self.catalog(), 'npcProfiles': []}))
+
+    def served_npc_ids(self):
+        return frozenset(npc_id for record in self.catalog().get('npcProfiles', []) for npc_id in profile_record_npc_ids(self.store_root, record))
+
+    def pack_seal_path(self, pack_id):
+        pack_directory = npc_batch.pack_unit_key(pack_id).replace(':', '__')
+        return lane_work_root(self.project_root, 'actors') / pack_directory / npc_batch.NPC_PROFILE_PACK_STEP / SEAL_RECORD_NAME
 
     def current_pack_ids(self):
         return sorted(pack.pack_id for pack in self.batch_plan().packs)
 
     def write_earlier_plan_pack_record(self, npc_ids):
-        manifest_bytes = json.dumps({'id': npc_batch.npc_profile_pack_id(npc_ids), 'profiles': [{'npcId': npc_id} for npc_id in npc_ids]},
+        manifest_bytes = json.dumps({'id': npc_batch_planning.npc_profile_pack_id(npc_ids), 'profiles': [{'npcId': npc_id} for npc_id in npc_ids]},
                                     sort_keys=True).encode('utf-8')
         manifest_sha256 = hashlib.sha256(manifest_bytes).hexdigest()
         manifest_path = self.store_root / 'npc-profiles' / manifest_sha256 / 'manifest.json'
@@ -90,7 +102,7 @@ class NpcPackRecordKeepingFixture(NpcBatchFixture):
         manifest_path.write_bytes(manifest_bytes)
         catalog = self.catalog()
         catalog['npcProfiles'] = sorted([*catalog['npcProfiles'], {
-            'id': npc_batch.npc_profile_pack_id(npc_ids), 'manifest': f'/l2/npc-profiles/{manifest_sha256}/manifest.json',
+            'id': npc_batch_planning.npc_profile_pack_id(npc_ids), 'manifest': f'/l2/npc-profiles/{manifest_sha256}/manifest.json',
             'manifestSha256': manifest_sha256, 'manifestBytes': len(manifest_bytes)}], key=lambda record: record['id'])
         self.catalog_path.write_bytes(npc_batch.json_bytes(catalog))
 
@@ -118,7 +130,7 @@ class NpcPackRecordKeepingTests(NpcPackRecordKeepingFixture):
 
     def test_a_pack_that_gains_npcs_keeps_the_old_record_until_the_new_pack_seals(self):
         self.gain_npcs_with_new_units(GAINED_NPC_IDS)
-        gained_pack_id = npc_batch.npc_profile_pack_id(FIRST_PACK_NPC_IDS + GAINED_NPC_IDS)
+        gained_pack_id = npc_batch_planning.npc_profile_pack_id(FIRST_PACK_NPC_IDS + GAINED_NPC_IDS)
         self.assertEqual(self.current_pack_ids(), [gained_pack_id])
         partial = self.run_slice(limit=1)
         self.assertEqual((partial['convertedUnits'], [outcome['status'] for outcome in partial['packOutcomes']]), (1, ['pending']))
@@ -131,7 +143,7 @@ class NpcPackRecordKeepingTests(NpcPackRecordKeepingFixture):
         self.assertEqual(len(self.catalog()['models']), 5)
 
     def test_a_split_pack_keeps_the_old_record_and_writes_no_part_until_every_part_seals(self):
-        self.patch_npc_batch('MAXIMUM_PROFILES_PER_BUNDLE', 2)
+        self.patch_module_value(npc_batch_planning, 'MAXIMUM_PROFILES_PER_BUNDLE', 2)
         self.make_every_model_unit_stale()
         split_pack_ids = self.current_pack_ids()
         self.assertEqual(len(split_pack_ids), 2)
@@ -148,10 +160,34 @@ class NpcPackRecordKeepingTests(NpcPackRecordKeepingFixture):
         self.assertEqual([outcome['status'] for outcome in failed['packOutcomes']], ['failed'])
         self.assertEqual(self.catalog_path.read_bytes(), self.first_catalog_bytes)
 
+    def test_a_full_batch_whose_regrouped_pack_decodes_a_mismatched_source_keeps_every_served_npc_until_a_clean_rerun(self):
+        self.remove_every_profile_record()
+        for npc_ids in SERVED_EARLIER_PLAN_RECORD_NPC_IDS:
+            self.write_earlier_plan_pack_record(npc_ids)
+        served_catalog_bytes, served_npc_ids = self.catalog_path.read_bytes(), self.served_npc_ids()
+        self.rename_npc(RENAMED_NPC_ID, RENAMED_NPC_NAME)
+
+        def migrate_decoding_a_mismatched_source(client_root, recipe, bundle_root):
+            raise DecodedSourceHashMismatchError(MISMATCHED_SOURCE_PATH, '1' * 64, '2' * 64)
+
+        self.patch_module_value(npc_batch, 'migrate_npc_profiles', migrate_decoding_a_mismatched_source)
+        failed = self.run_slice()
+        self.assertEqual([(outcome['status'], outcome['cacheHit']) for outcome in failed['packOutcomes']], [('failed', False)])
+        self.assertIn(MISMATCHED_SOURCE_PATH, failed['packOutcomes'][0]['reason'])
+        self.assertFalse(self.pack_seal_path(self.first_pack_id).exists())
+        self.assertEqual(self.catalog_path.read_bytes(), served_catalog_bytes)
+        self.assertEqual(self.served_npc_ids(), served_npc_ids)
+        self.patch_module_value(npc_batch, 'migrate_npc_profiles', fake_migrate_npc_profiles)
+        clean = self.run_slice()
+        self.assertEqual([(outcome['status'], outcome['cacheHit']) for outcome in clean['packOutcomes']], [('pass', False)])
+        self.assertEqual(self.profile_record_ids(), self.current_pack_ids())
+        self.assertLessEqual(served_npc_ids, self.served_npc_ids())
+
     def test_a_sealed_pack_that_would_exceed_the_profile_capacity_waits_while_kept_records_hold_it(self):
-        self.patch_npc_batch('MAXIMUM_PROFILES_PER_BUNDLE', 2)
-        self.patch_npc_batch('MAXIMUM_NPC_PROFILE_BUNDLES', 2)
-        self.assertEqual(self.current_pack_ids(), sorted(npc_batch.npc_profile_pack_id(npc_ids)
+        self.patch_module_value(npc_batch_planning, 'MAXIMUM_PROFILES_PER_BUNDLE', 2)
+        self.patch_module_value(npc_batch_planning, 'MAXIMUM_NPC_PROFILE_BUNDLES', 2)
+        self.patch_module_value(npc_batch, 'MAXIMUM_NPC_PROFILE_BUNDLES', 2)
+        self.assertEqual(self.current_pack_ids(), sorted(npc_batch_planning.npc_profile_pack_id(npc_ids)
                                                          for npc_ids in (FIRST_SPLIT_PACK_NPC_IDS, SECOND_SPLIT_PACK_NPC_IDS)))
         self.remove_every_profile_record()
         for npc_ids in EARLIER_PLAN_SPLIT_RECORD_NPC_IDS:
@@ -161,7 +197,7 @@ class NpcPackRecordKeepingTests(NpcPackRecordKeepingFixture):
         waiting = self.run_slice()
         self.assertEqual(sorted(outcome['status'] for outcome in waiting['packOutcomes']), ['failed', 'pass'])
         self.assertEqual(self.catalog_path.read_bytes(), earlier_catalog_bytes)
-        self.patch_npc_batch('migrate_npc_profiles', fake_migrate_npc_profiles)
+        self.patch_module_value(npc_batch, 'migrate_npc_profiles', fake_migrate_npc_profiles)
         self.run_slice()
         self.assertEqual(self.profile_record_ids(), self.current_pack_ids())
 
@@ -170,7 +206,7 @@ class NpcPackRecordKeepingTests(NpcPackRecordKeepingFixture):
         self.gain_npcs_with_new_units(GAINED_NPC_IDS)
         self.run_slice()
         self.assertEqual(self.profile_record_ids(), self.current_pack_ids())
-        self.assertEqual(self.profile_record_ids(), [npc_batch.npc_profile_pack_id(FIRST_PACK_NPC_IDS + GAINED_NPC_IDS)])
+        self.assertEqual(self.profile_record_ids(), [npc_batch_planning.npc_profile_pack_id(FIRST_PACK_NPC_IDS + GAINED_NPC_IDS)])
 
 
 def synthetic_pack(pack_id, npc_ids):

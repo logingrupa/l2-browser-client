@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 sys.path.insert(0, str(ROOT / 'tests' / 'pipeline'))
 
-from actors import npc_batch
+from actors import npc_batch, npc_batch_planning
 from actors.actor_unit_inventory import ACTOR_UNIT_CENSUS_RELATIVE_PATH, NPC_MODEL_UNIT_KIND, conversion_unit_key
 from data import lane_unit_outcomes
 from native_assets_lib.gltf import json_bytes
@@ -63,7 +63,7 @@ class NpcBookkeepingFixture(NpcBatchFixture):
         return {'id': self.unit_key(selection), 'archive': f'/l2/{archive_sha256}/asset.l2asset', 'archiveSha256': archive_sha256}
 
     def expected_pack_profile_record(self):
-        pack_directory = npc_batch.pack_unit_key(npc_batch.npc_profile_pack_id(PACK_NPC_IDS)).replace(':', '__')
+        pack_directory = npc_batch.pack_unit_key(npc_batch_planning.npc_profile_pack_id(PACK_NPC_IDS)).replace(':', '__')
         manifest_bytes = (lane_work_root(self.project_root, 'actors') / pack_directory / 'npc-profile-pack' / 'bundle' / 'manifest.json').read_bytes()
         manifest_sha256 = hashlib.sha256(manifest_bytes).hexdigest()
         return {'id': json.loads(manifest_bytes)['id'], 'manifest': f'/l2/npc-profiles/{manifest_sha256}/manifest.json',
