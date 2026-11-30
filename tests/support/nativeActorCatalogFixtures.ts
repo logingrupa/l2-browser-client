@@ -6,14 +6,25 @@ import { sha256 } from "../../src/assets/package/readAssetPackage";
 import { convertedActorForwardAxis } from "../../src/assets/native/convertedActorForwardAxis";
 import { assetFixture } from "../fixtures/assetPackageFixture";
 
-interface ServedCharacterZeroFixture {
+interface ServedPlayerProfileFixture {
   readonly profile: Readonly<Record<string, unknown>> & { readonly forwardAxis: unknown };
 }
 
-const servedCharacterZeroFixture = JSON.parse(readFileSync(resolve("tests/fixtures/players/served-character-0-player-profile.json"), "utf8")) as ServedCharacterZeroFixture;
-export const servedCharacterZeroProfileRow: Readonly<Record<string, unknown>> = servedCharacterZeroFixture.profile;
-const { forwardAxis: _servedForwardAxis, ...servedCharacterZeroProfileFields } = servedCharacterZeroFixture.profile;
-export const servedCharacterZeroPlayerProfile = servedCharacterZeroProfileFields as unknown as NativePlayerProfile;
+function readServedPlayerProfileRow(profileId: string) {
+  const fixturePath = resolve(`tests/fixtures/players/served-${profileId}-player-profile.json`);
+  return (JSON.parse(readFileSync(fixturePath, "utf8")) as ServedPlayerProfileFixture).profile;
+}
+
+function servedPlayerProfileWithoutForwardAxis(profileRow: ServedPlayerProfileFixture["profile"]) {
+  const { forwardAxis: _servedForwardAxis, ...profileFields } = profileRow;
+  return profileFields as unknown as NativePlayerProfile;
+}
+
+const servedCharacterZeroFixtureRow = readServedPlayerProfileRow("character-0");
+export const servedCharacterZeroProfileRow: Readonly<Record<string, unknown>> = servedCharacterZeroFixtureRow;
+export const servedCharacterZeroPlayerProfile = servedPlayerProfileWithoutForwardAxis(servedCharacterZeroFixtureRow);
+export const servedCharacterOnePlayerProfile = servedPlayerProfileWithoutForwardAxis(readServedPlayerProfileRow("character-1"));
+export const servedCharacterEightPlayerProfile = servedPlayerProfileWithoutForwardAxis(readServedPlayerProfileRow("character-8"));
 
 export const fixturePlayerProfile: NativePlayerProfile = {
   id: "human-female-fighter", name: "Human female fighter", catalogId: "human-female-fighter:0",

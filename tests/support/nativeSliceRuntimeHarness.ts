@@ -83,7 +83,7 @@ export const emptyNativeCatalog = { schemaVersion: 1, models: [], textures: [], 
 export const servedCharacterZeroCatalogSelection = { playerProfile: servedCharacterZeroPlayerProfile,
   playerProfiles: new Map([[servedCharacterZeroPlayerProfile.id, servedCharacterZeroPlayerProfile]]) };
 
-export const baseRuntimeSettings: NativeSliceSettings ={ playerProfileId: servedCharacterZeroPlayerProfile.id, origin: new Vector3(2, 3, 4) };
+export const baseRuntimeSettings: NativeSliceSettings = { playerProfileId: servedCharacterZeroPlayerProfile.id, origin: new Vector3(2, 3, 4) };
 
 export interface SourceSectionFixture {
   readonly authored: ReturnType<typeof MeshBuilder.CreateBox>;

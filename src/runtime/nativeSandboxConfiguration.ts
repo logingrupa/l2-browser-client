@@ -13,7 +13,7 @@ export interface NativeSandboxConfiguration {
   flameTextureRate: number;
   flameFadeRate: number;
   statusLabel: typeof formerlyEditorAuthoredStatusLabel;
-  source: { savedScriptValues: string; unsavedCodeDefaults: string; servedPlayerProfile: string };
+  source: { savedScriptValues: string; unsavedCodeDefaults: string; playerProfileIdChoice: string };
 }
 
 export const nativeSandboxConfiguration: NativeSandboxConfiguration = {
@@ -32,6 +32,6 @@ export const nativeSandboxConfiguration: NativeSandboxConfiguration = {
   source: {
     savedScriptValues: "assets/native-parity.scene/config.json metadata.scripts[0].values",
     unsavedCodeDefaults: "src/scripts/nativeParity.ts field initializers at commit 89205db (flame replay fields)",
-    servedPlayerProfile: "catalog.playerProfiles character-player-profiles row character-0: chargrp row 0, LineageWarrior.MFighter, character-model:0",
+    playerProfileIdChoice: "sandbox developer choice: code default nativeSandboxConfiguration.playerProfileId or the Editor script value; the named profile loads from catalog.playerProfiles",
   },
 };

@@ -44,7 +44,7 @@ describe("presentation configuration sheet variables", () => {
     expect(byName.has("sandbox.leatherShirt")).toBe(false);
     expect(byName.has("sandbox.materialSource")).toBe(false);
     expect(byName.get("sandbox.materialEntityId")!.source).toBe(`${nativeSandboxConfiguration.source.savedScriptValues} - ${formerlyEditorAuthoredStatusLabel}`);
-    expect(byName.get("sandbox.playerProfileId")).toMatchObject({ status: "native", source: nativeSandboxConfiguration.source.servedPlayerProfile });
+    expect(byName.get("sandbox.playerProfileId")).toMatchObject({ status: "presentation", source: nativeSandboxConfiguration.source.playerProfileIdChoice });
     expect(byName.get("sandbox.playerProfileId")!.value()).toBe("character-0");
   });
 
@@ -55,5 +55,13 @@ describe("presentation configuration sheet variables", () => {
     expect(byName.get("sandbox.materialEntityId")!.value()).toBe("Edited actor");
     expect(byName.get("sandbox.origin")!.value()).toBe("1, 2, 3");
     expect(byName.get("sandbox.materialTint")!.value()).toBe("0.1, 0.2, 0.3");
+  });
+
+  it("shows an Editor-set player profile id as a developer choice without claiming the character-0 row", () => {
+    const variables = nativeSandboxSettingVariables({ ...nativeSandboxConfiguration, playerProfileId: "character-1" });
+    const playerProfileIdVariable = variables.find(variable => variable.name === "sandbox.playerProfileId")!;
+    expect(playerProfileIdVariable.value()).toBe("character-1");
+    expect(playerProfileIdVariable.status).toBe("presentation");
+    expect(playerProfileIdVariable.source).not.toContain("character-0");
   });
 });

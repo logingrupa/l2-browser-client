@@ -35,9 +35,9 @@ const unsavedCodeDefaultSettingFields = ["flamePreviewEnabled", "flameTextureSec
   "flameTextureRate", "flameFadeRate"] as const;
 
 export function nativeSandboxSettingVariables(settings: NativeSliceSettings | NativeSandboxConfiguration): VariableInfo[] {
-  const { savedScriptValues, unsavedCodeDefaults, servedPlayerProfile } = nativeSandboxConfiguration.source;
+  const { savedScriptValues, unsavedCodeDefaults, playerProfileIdChoice } = nativeSandboxConfiguration.source;
   return [
-    { name: "sandbox.playerProfileId", value: () => settings.playerProfileId, source: servedPlayerProfile, status: "native" },
+    { name: "sandbox.playerProfileId", value: () => settings.playerProfileId, source: playerProfileIdChoice, status: "presentation" },
     ...unsavedCodeDefaultSettingFields.map(field => presentationVariable(`sandbox.${field}`, settings[field], unsavedCodeDefaults)),
     ...savedScriptSettingFields.map(field => presentationVariable(`sandbox.${field}`, settings[field], savedScriptValues)),
   ];

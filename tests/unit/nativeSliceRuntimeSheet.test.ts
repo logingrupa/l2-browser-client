@@ -15,8 +15,8 @@ describe("native slice runtime developer sheet", () => {
     const presentationVariables = runtimeBoundaryMocks.sheetGroups.get("scene-presentation")!.variables!();
     expect(presentationVariables.some(variable => variable.name === "presentation.clearColor")).toBe(true);
     expect(presentationVariables.some(variable => variable.name.startsWith("presentation.fog."))).toBe(false);
-    const [servedPlayerProfileVariable, ...presentationSandboxVariables] = sandboxVariables;
-    expect(servedPlayerProfileVariable).toMatchObject({ name: "sandbox.playerProfileId", status: "native", source: nativeSandboxConfiguration.source.servedPlayerProfile });
+    const [playerProfileIdVariable, ...presentationSandboxVariables] = sandboxVariables;
+    expect(playerProfileIdVariable).toMatchObject({ name: "sandbox.playerProfileId", status: "presentation", source: nativeSandboxConfiguration.source.playerProfileIdChoice });
     for (const variable of [...presentationSandboxVariables, ...presentationVariables]) expect(variable.source?.endsWith(formerlyEditorAuthoredStatusLabel)).toBe(true);
   });
 

@@ -1,14 +1,9 @@
 import { baseRuntimeSettings, runtimeBoundaryMocks, useNativeSliceRuntimeHarness } from "../support/nativeSliceRuntimeHarness";
 import { describe, expect, it } from "vitest";
-import { servedCharacterZeroPlayerProfile } from "../support/nativeActorCatalogFixtures";
+import {
+  servedCharacterEightPlayerProfile, servedCharacterOnePlayerProfile, servedCharacterZeroPlayerProfile,
+} from "../support/nativeActorCatalogFixtures";
 import { nativeSandboxConfiguration } from "../../src/runtime/nativeSandboxConfiguration";
-
-const servedFemaleFighterProfile = { ...servedCharacterZeroPlayerProfile, id: "character-1", name: "LineageWarrior.FFighter", catalogId: "character-model:1",
-  assetId: "interlude:assembly:character-1", sourceObject: "Fighter.FFighter_m001_u", chargrpIndex: 1, collisionRadius: 8, collisionHeight: 23.5,
-  clips: { idle: "Wait_Hand_FFighter", run: "Run_Hand_FFighter", attack: "Atk01_Hand_FFighter", death: "Death_FFighter" } };
-const servedMysticProfile = { ...servedCharacterZeroPlayerProfile, id: "character-8", name: "LineageWarrior.MMagic", catalogId: "character-model:8",
-  assetId: "interlude:assembly:character-8", chargrpIndex: 8, collisionRadius: 7.5, collisionHeight: 22.8,
-  clips: { idle: "Wait_Hand_MMagic", walk: "Walk_Hand_MMagic", run: "Run_Hand_MMagic", attack: "Atk01_Hand_MMagic", death: "Death_MMagic" } };
 
 async function selectServedProfile(profile: typeof servedCharacterZeroPlayerProfile) {
   const catalog = await runtimeBoundaryMocks.load(); runtimeBoundaryMocks.load.mockClear();
@@ -42,26 +37,26 @@ describe("native slice runtime player profiles", () => {
   });
 
   it.each(["query", "authored"])("uses the selected served female fighter through %s without male clip substitution", async selection => {
-    const body = await selectServedProfile(servedFemaleFighterProfile);
+    const body = await selectServedProfile(servedCharacterOnePlayerProfile);
     Object.assign(window, { location: { search: selection === "query" ? "?authored=1&character=character-1" : "" } });
-    stops.push(await startRuntime({ ...baseRuntimeSettings, playerProfileId: selection === "authored" ? servedFemaleFighterProfile.id : servedCharacterZeroPlayerProfile.id },
+    stops.push(await startRuntime({ ...baseRuntimeSettings, playerProfileId: selection === "authored" ? servedCharacterOnePlayerProfile.id : servedCharacterZeroPlayerProfile.id },
       new AbortController().signal));
-    expect(runtimeBoundaryMocks.load.mock.calls[0]![1]).toBe(servedFemaleFighterProfile.id);
+    expect(runtimeBoundaryMocks.load.mock.calls[0]![1]).toBe(servedCharacterOnePlayerProfile.id);
     const profiles = runtimeBoundaryMocks.factory.mock.calls[0]![0], actor = profiles.get("native-player:character-1");
-    expect(actor.clips).toEqual(servedFemaleFighterProfile.clips); expect(actor.asset).toBe(body);
+    expect(actor.clips).toEqual(servedCharacterOnePlayerProfile.clips); expect(actor.asset).toBe(body);
     expect(profiles.has("native-player:character-0")).toBe(false);
-    expect(window.__nativeSlice!.snapshot().playerProfile).toEqual(servedFemaleFighterProfile);
+    expect(window.__nativeSlice!.snapshot().playerProfile).toEqual(servedCharacterOnePlayerProfile);
     expect(runtimeBoundaryMocks.uis[0]!.adapter.getInitialState().find(entity => entity.id === "local-player"))
       .toMatchObject({ appearanceId: "native-player:character-1", displayName: "LineageWarrior.FFighter" });
     expect(runtimeBoundaryMocks.uis[0]!.adapter.speedProfile.isSourced).toBe(true);
   });
 
   it("starts a served class without a sourced server speed as speed-unresolved, walking on its native walk alias", async () => {
-    await selectServedProfile(servedMysticProfile);
+    await selectServedProfile(servedCharacterEightPlayerProfile);
     Object.assign(window, { location: { search: "?character=character-8" } });
     stops.push(await startRuntime(baseRuntimeSettings, new AbortController().signal));
     const actor = runtimeBoundaryMocks.factory.mock.calls[0]![0].get("native-player:character-8");
-    expect(actor.clips).toMatchObject(servedMysticProfile.clips); expect(actor.upperItems.size).toBe(0);
+    expect(actor.clips).toMatchObject(servedCharacterEightPlayerProfile.clips); expect(actor.upperItems.size).toBe(0);
     const adapter = runtimeBoundaryMocks.uis[0]!.adapter;
     expect(adapter.speedProfile).toEqual({ isSourced: false, playerClass: "LineageWarrior.MMagic",
       source: "speed unresolved for LineageWarrior.MMagic: no sourced server speed is recorded for this class" });
