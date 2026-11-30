@@ -4,12 +4,13 @@ import { describe, expect, it } from "vitest";
 import { NativeSliceAdapter } from "../../src/world/NativeSliceAdapter";
 import { equipmentSlotForBodyPart, isEquipmentSlot } from "../../src/world/sandboxCommands";
 import type { EquipmentSlot, WorldEntity, WorldEvent } from "../../src/world/worldTypes";
+import { servedCharacterZeroPresentation } from "../support/localPlayerPresentationFixture";
 
 const origin = { x: 0, y: 0, z: 0 };
 
 const adapterBuilds: readonly (readonly [string, () => NativeSliceAdapter])[] = [
-  ["the default locomotion profile", () => new NativeSliceAdapter(origin)],
-  ["a walk-capable locomotion profile", () => new NativeSliceAdapter(origin, null, undefined, { walkSupported: true })],
+  ["the default locomotion profile", () => new NativeSliceAdapter(origin, servedCharacterZeroPresentation)],
+  ["a walk-capable locomotion profile", () => new NativeSliceAdapter(origin, servedCharacterZeroPresentation, { walkSupported: true })],
 ];
 
 const nonCanonicalSlotSpellings: readonly string[] = [

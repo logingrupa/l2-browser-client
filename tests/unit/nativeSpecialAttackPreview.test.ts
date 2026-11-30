@@ -12,11 +12,12 @@ import { nativeVisualClips, nativeVisualFixture } from "../fixtures/nativeVisual
 import { itemlessEquippedItemSource } from "../fixtures/nativeEquippedItemSourceFixture";
 import { committedMoveTypes, sourcedHumanFighterSpeed } from "../fixtures/movement/pawnWorldFixtures";
 import { unlistedActorMaterialPrograms } from "../fixtures/actorMaterialProgramsFixture";
+import { servedCharacterZeroPresentation } from "../support/localPlayerPresentationFixture";
 
 const releases: (() => void)[] = [];
 afterEach(() => { for (const release of releases.splice(0).reverse()) release(); });
 function createAdapter(supported = true) {
-  const adapter = new NativeSliceAdapter({ x: 2, y: 3, z: 4 }, null, undefined,
+  const adapter = new NativeSliceAdapter({ x: 2, y: 3, z: 4 }, servedCharacterZeroPresentation,
     { walkSupported: true, specialAttackPreviewSupported: supported, speed: sourcedHumanFighterSpeed, collision: { radius: 9, height: 23 }, moveTypes: committedMoveTypes });
   releases.push(() => adapter.dispose()); return adapter;
 }

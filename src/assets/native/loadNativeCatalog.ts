@@ -2,7 +2,7 @@ import { assetPackageLimits, readAssetPackage, sha256, type AssetPackage } from 
 import { createSharedLoadCache, type SharedLoadCache } from "../../shared/sharedLoadCache";
 import { nativeResourceUrl } from "./nativeResourceUrl";
 import { loadNativeNpcProfiles, type NativeNpcProfile } from "./loadNativeNpcProfiles";
-import { defaultNativePlayerProfile, loadNativePlayerProfiles, validateNativePlayerAssets } from "./loadNativePlayerProfiles";
+import { loadNativePlayerProfiles, validateNativePlayerAssets } from "./loadNativePlayerProfiles";
 import { npcCatalogKey, readModelSourceObjects } from "./nativeCatalogIndex";
 import { joinNpcProfileToModel } from "./nativeNpcModelJoin";
 import { readNativeCatalog, type NativeCatalog } from "./readNativeCatalog";
@@ -61,7 +61,7 @@ function joinedSliceNpcModelIds(npcProfiles: ReadonlyMap<string, NativeNpcProfil
   return modelIds;
 }
 
-export async function loadNativeActorCatalog(signal: AbortSignal, profileId = defaultNativePlayerProfile.id) {
+export async function loadNativeActorCatalog(signal: AbortSignal, profileId: string) {
   const catalog = await readNativeCatalog(signal);
   const npcProfiles = await loadNativeNpcProfiles(catalog.npcProfiles, signal);
   const { profiles: playerProfiles, unresolved } = await loadNativePlayerProfiles(catalog.playerProfiles, signal);

@@ -2,7 +2,6 @@ import { expect, test, type Page, type Route } from "@playwright/test";
 import { existsSync, readFileSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import { nativeSandboxConfiguration } from "../../src/runtime/nativeSandboxConfiguration";
 import { stagedNativeTerrainPath } from "./stagedNativeTerrainPath";
 
 const catalogFile = resolve("public/l2/catalog.json");
@@ -10,7 +9,7 @@ const staged = existsSync(catalogFile);
 const evidence = resolve(process.env.NATIVE_REVEAL_EVIDENCE ?? "artifacts/private-preview/native-reveal");
 const route = "/";
 const starterMaterial = "MFighter.UpBody.MFighter_m001_t02_u";
-const leatherMaterial = "MFighter.UpBody.MFighter_m001_t04_u";
+const servedDefaultCharacterModelId = "character-model:0";
 
 interface RevealSample {
   time: number;
@@ -24,7 +23,7 @@ interface RevealSample {
   terrainReady: boolean;
   nativeActorCount: number;
   actorsWithoutNativeModelCount: number;
-  equipmentReady: boolean;
+  bodyPartsReady: boolean;
   hudReady: boolean;
   complete: boolean;
 }
@@ -48,21 +47,20 @@ function inputs() {
   const section = catalog.sections.find(item => item.id === "map-20-20-section");
   if (!section) throw new Error("The staged native world section is missing.");
   const manifest = JSON.parse(readFileSync(resolve("public", section.manifest.slice(1)), "utf8")) as { models: unknown[]; placements: unknown[] };
-  const packages = ["human-male-fighter:0", "fighter-equipment:0", "musveren:0"].map(id => {
+  const packages = [servedDefaultCharacterModelId, "musveren:0"].map(id => {
     const model = catalog.models.find(entry => entry.id === id);
     if (!model) throw new Error(`The staged native model ${id} is missing.`);
     return model;
   });
   return {
     terrain: stagedNativeTerrainPath(),
-    leather: nativeSandboxConfiguration.leatherShirt,
     sectionCounts: { models: manifest.models.length, placements: manifest.placements.length },
     packages,
   };
 }
 
-async function observeReveal(page: Page, leather: boolean, sectionCounts: { models: number; placements: number }) {
-  await page.addInitScript(({ leather, starterMaterial, leatherMaterial, sectionCounts }) => {
+async function observeReveal(page: Page, sectionCounts: { models: number; placements: number }) {
+  await page.addInitScript(({ starterMaterial, sectionCounts }) => {
     const visible = (element: Element | null): boolean => {
       if (!element || !element.getClientRects().length) return false;
       for (let node: Element | null = element; node; node = node.parentElement) {
@@ -86,15 +84,14 @@ async function observeReveal(page: Page, leather: boolean, sectionCounts: { mode
         snapshot.world.placementCount === sectionCounts.placements && snapshot.world.finiteBounds && !snapshot.worldFailure && !snapshot.world.materialFailure);
       const nativeActorCount = entities.filter(entity => entity.hasNativeModel && entity.meshCount > 0 &&
         entity.skeletons.some(skeleton => skeleton.bones > 0) && Boolean(entity.playback?.activeClip)).length;
-      const equipmentReady = Boolean(fighter?.parts.some(part => part.enabled && part.material === (leather ? leatherMaterial : starterMaterial)) &&
-        (!leather || fighter.parts.some(part => !part.enabled && part.material === starterMaterial)));
+      const bodyPartsReady = Boolean(fighter?.parts.some(part => part.enabled && part.material === starterMaterial));
       const hudReady = document.querySelector('[data-testid="entity-count"]')?.textContent === "2" &&
         Boolean(document.querySelector('[data-testid="player-health"]')?.textContent?.includes(" / "));
       const readyFrame = Number(document.getElementById("canvas")?.dataset.readyFrame ?? 0);
       const worldState = document.body?.dataset.worldState ?? null;
       const value: RevealSample = { time: performance.now(), source, loaderPresent: Boolean(loader), loaderVisible: visible(loader),
         canvasVisible, hudVisible, readyFrame, worldState, terrainReady, nativeActorCount, actorsWithoutNativeModelCount: entities.filter(entity => !entity.hasNativeModel).length,
-        equipmentReady, hudReady, complete: terrainReady && entities.length === 2 && nativeActorCount === 2 && equipmentReady && hudReady &&
+        bodyPartsReady, hudReady, complete: terrainReady && entities.length === 2 && nativeActorCount === 2 && bodyPartsReady && hudReady &&
           readyFrame > 0 && worldState === "ready" };
       state.samples.push(value);
       if ((loader && (canvasVisible || hudVisible)) || (!loader && (!value.complete || !canvasVisible || !hudVisible))) state.violations.push(value);
@@ -115,7 +112,7 @@ async function observeReveal(page: Page, leather: boolean, sectionCounts: { mode
       stop() { stopped = true; cancelAnimationFrame(frame); observer.disconnect(); } };
     window.__nativeRevealTest = state;
     frame = requestAnimationFrame(tick);
-  }, { leather, starterMaterial, leatherMaterial, sectionCounts });
+  }, { starterMaterial, sectionCounts });
 }
 
 async function frames(page: Page, count = 4) {
@@ -151,7 +148,7 @@ async function assertCompleteReveal(page: Page) {
   });
   expect(observation.firstReveal, "The loader removal must itself be observed.").not.toBeNull();
   expect(observation.firstReveal!.source).toBe("mutation");
-  expect(observation.firstReveal!.complete, "The first exposed frame requires terrain, native actors, saved equipment and initialized HUD.").toBe(true);
+  expect(observation.firstReveal!.complete, "The first exposed frame requires terrain, native actors, their served body parts and initialized HUD.").toBe(true);
   expect(observation.firstReveal!.actorsWithoutNativeModelCount).toBe(0);
   expect(observation.violations, "No frame may expose an unfinished world or procedural fallback.").toEqual([]);
   return observation;
@@ -165,13 +162,13 @@ const revealViewports = [
 for (const { name, options } of revealViewports) {
   test.describe(`native reveal at ${name} size`, () => {
     test.use(options);
-    test(`native scene stays concealed through delayed catalog, fighter, equipment and terrain at ${name} size`, async ({ page }, testInfo) => {
+    test(`native scene stays concealed through delayed catalog, fighter and terrain at ${name} size`, async ({ page }, testInfo) => {
       test.skip(!staged, "Requires the locally staged native asset store.");
       test.setTimeout(240_000);
       const source = inputs();
       const directory = resolve(evidence, `${testInfo.project.name}-${name}`);
       await mkdir(directory, { recursive: true });
-      await observeReveal(page, source.leather, source.sectionCounts);
+      await observeReveal(page, source.sectionCounts);
       const errors: string[] = [];
       page.on("pageerror", error => errors.push(error.message));
       page.on("console", message => { if (message.type() === "error") errors.push(message.text()); });
@@ -210,10 +207,10 @@ test.describe("native fighter package failure on a landscape phone", () => {
   test("failed native fighter package retains the loading error and reload retries without revealing dummies", async ({ page }, testInfo) => {
     test.skip(!staged, "Requires the locally staged native asset store.");
     test.setTimeout(240_000);
-    const source = inputs(), fighter = source.packages.find(item => item.id === "human-male-fighter:0")!;
+    const source = inputs(), fighter = source.packages.find(item => item.id === servedDefaultCharacterModelId)!;
     const directory = resolve(evidence, `${testInfo.project.name}-retry`);
     await mkdir(directory, { recursive: true });
-    await observeReveal(page, source.leather, source.sectionCounts);
+    await observeReveal(page, source.sectionCounts);
     const errors: string[] = [];
     page.on("pageerror", error => errors.push(error.message));
     let blocked = true, failures = 0;
@@ -244,7 +241,7 @@ test("graphics context loss during native startup reports failure without reveal
   test.skip(!staged, "Requires the locally staged native asset store.");
   test.setTimeout(180_000);
   const source = inputs();
-  await observeReveal(page, source.leather, source.sectionCounts);
+  await observeReveal(page, source.sectionCounts);
   await page.addInitScript(() => {
     const requestDevice = GPUAdapter.prototype.requestDevice;
     GPUAdapter.prototype.requestDevice = async function (descriptor) {
@@ -282,7 +279,7 @@ test("a failed runtime terrain download cannot reveal the native actor inspectio
   test.skip(!staged, "Requires the locally staged native asset store.");
   test.setTimeout(180_000);
   const source = inputs(), terrain = source.terrain;
-  await observeReveal(page, false, source.sectionCounts);
+  await observeReveal(page, source.sectionCounts);
   const errors: string[] = [];
   let failures = 0;
   page.on("pageerror", error => errors.push(error.message));

@@ -6,6 +6,7 @@ import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { NativeSection } from "../../src/scene/world/loadNativeSection";
 import { createNativeSliceRuntime, type NativeSliceSettings } from "../../src/runtime/createNativeSliceRuntime";
 import { catalogNativeSliceWorldSource, type NativeSliceWorldSource } from "../../src/runtime/nativeSliceWorldSource";
+import { servedCharacterZeroPlayerProfile } from "../support/nativeActorCatalogFixtures";
 
 const boundaries = vi.hoisted(() => ({ section: vi.fn(), catalog: vi.fn() }));
 vi.mock("../../src/scene/world/loadNativeSection", () => ({ loadNativeSection: boundaries.section }));
@@ -17,14 +18,15 @@ vi.mock("../../src/assets/native/readNativeCatalog", async importOriginal => ({
     laneCatalogSha256: null }),
 }));
 
-const settings: NativeSliceSettings = { origin: new Vector3(0, 0, 0), leatherShirt: false };
+const settings: NativeSliceSettings = { playerProfileId: servedCharacterZeroPlayerProfile.id, origin: new Vector3(0, 0, 0) };
 
 describe("native slice world source", () => {
   let engine: NullEngine, scene: Scene, camera: ArcRotateCamera;
   beforeEach(() => {
     boundaries.section.mockReset();
     boundaries.catalog.mockReset().mockResolvedValue({
-      models: new Map([["human-male-fighter:0", {}], ["musveren:0", { manifest: { source: { object: "Native.Musveren" } } }], ["fighter-equipment:0", {}]]),
+      models: new Map([[servedCharacterZeroPlayerProfile.catalogId, {}], ["musveren:0", { manifest: { source: { object: "Native.Musveren" } } }]]),
+      playerProfile: servedCharacterZeroPlayerProfile, playerProfiles: new Map([[servedCharacterZeroPlayerProfile.id, servedCharacterZeroPlayerProfile]]),
       npcProfiles: new Map([["npc:21622", { id: "npc:21622", npcId: 21622, mesh: "Native.Musveren", collisionHeight: 36, sourceUnitsPerMetre: 100, drawScale: 1.2, drawScale3D: [1, 1, 1] }]]),
     });
     engine = new NullEngine(); scene = new Scene(engine);

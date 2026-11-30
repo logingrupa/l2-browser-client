@@ -56,10 +56,6 @@
                 "enabled": true,
                 "key": "scripts/nativeParity.ts",
                 "values": {
-                    "leatherShirt": {
-                        "type": "boolean",
-                        "value": true
-                    },
                     "origin": {
                         "type": "vector3",
                         "value": [
@@ -75,10 +71,6 @@
                     "materialEntityId": {
                         "type": "string",
                         "value": "local-player"
-                    },
-                    "materialSource": {
-                        "type": "string",
-                        "value": "MFighter.UpBody.MFighter_m001_t04_u"
                     },
                     "materialTint": {
                         "type": "vector3",

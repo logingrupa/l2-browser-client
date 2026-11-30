@@ -2,9 +2,10 @@ import { describe, expect, it } from "vitest";
 import { NativeSliceAdapter } from "../../src/world/NativeSliceAdapter";
 import { recordSuppliedAttacks } from "../../src/world/suppliedAttackRecords";
 import type { WorldEvent } from "../../src/world/worldTypes";
+import { servedCharacterZeroPresentation } from "../support/localPlayerPresentationFixture";
 
 function createAdapterWithSpawnedGremlin() {
-  const adapter = new NativeSliceAdapter({ x: 0, y: 0, z: 0 });
+  const adapter = new NativeSliceAdapter({ x: 0, y: 0, z: 0 }, servedCharacterZeroPresentation);
   const events: WorldEvent[] = [];
   const stopListening = adapter.subscribe(event => events.push(event));
   adapter.dispatch({ type: "spawn-npc", npcId: 20001 });

@@ -1,0 +1,444 @@
+{
+  "source": {
+    "manifest": "/l2/player-profiles/4c537f022fc37ce230e1e612200a113a4f3d8f71ed718739e7f1d9ca003921e7/manifest.json",
+    "manifestSha256": "4c537f022fc37ce230e1e612200a113a4f3d8f71ed718739e7f1d9ca003921e7",
+    "servedCatalogSha256Prefix": "24d89390",
+    "profileIndex": 1
+  },
+  "profile": {
+    "actorScale": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "aliasEvidence": {
+      "family": "FFighter",
+      "familySource": "system/lineagewarrior.int",
+      "familySourceSha256": "8d951cbccd010a849f05df827d7065ec5f9372245953e71f3e88344cf8189485",
+      "generator": "scripts/actors/character_player_profiles.py",
+      "report": "recipes/actors/character-animation-families.json",
+      "reportSha256": "5e3fc4d089cbd071f8a0473ab3220f12b3bcd123b805d53df78ee94a75b4fc61",
+      "rows": [
+        {
+          "alias": "idle",
+          "key": "WaitAnimName[0]",
+          "line": 433,
+          "reference": "wait_Hand_FFighter",
+          "selectionPath": "APawn::GetWaitAnimName 0x103416e0",
+          "status": "case-only"
+        },
+        {
+          "alias": "walk",
+          "key": "WalkAnimName[0]",
+          "line": 431,
+          "reference": "walk_Hand_FFighter",
+          "selectionPath": "APawn::GetWalkAnimName 0x10341620",
+          "status": "case-only"
+        },
+        {
+          "alias": "run",
+          "key": "RunAnimName[0]",
+          "line": 432,
+          "reference": "run_Hand_FFighter",
+          "selectionPath": "APawn::GetRunAnimName 0x10341640",
+          "status": "case-only"
+        },
+        {
+          "alias": "turn",
+          "key": "TurnAnimName[0]",
+          "line": 430,
+          "reference": "walk_Hand_FFighter",
+          "selectionPath": "APawn::GetTurnAnimName 0x10341600",
+          "status": "case-only"
+        },
+        {
+          "alias": "atkWait",
+          "key": "AtkWaitAnimName[0]",
+          "line": 434,
+          "reference": "atkWait_Hand_FFighter",
+          "selectionPath": "APawn::GetAtkWaitAnimName 0x10341700",
+          "status": "case-only"
+        },
+        {
+          "alias": "attack",
+          "key": "Atk01AnimName[0]",
+          "line": 435,
+          "reference": "Atk01_Hand_FFighter",
+          "selectionPath": "APawn::GetAtk01AnimName 0x10341820",
+          "status": "exact"
+        },
+        {
+          "alias": "atk02",
+          "key": "Atk02AnimName[0]",
+          "line": 436,
+          "reference": "Atk01_Hand_FFighter",
+          "selectionPath": "APawn::GetAtk02AnimName 0x10341840",
+          "status": "exact"
+        },
+        {
+          "alias": "atk03",
+          "key": "Atk03AnimName[0]",
+          "line": 437,
+          "reference": "Atk01_Hand_FFighter",
+          "selectionPath": "APawn::GetAtk03AnimName 0x10341860",
+          "status": "exact"
+        },
+        {
+          "alias": "shieldAtk",
+          "key": "ShieldAtkAnimName[0]",
+          "reason": "ShieldAtkAnimName[0] is outside the 21 standard families of recipes/actors/character-animation-families.json (RM-7)",
+          "status": "no-family-value"
+        },
+        {
+          "alias": "castShort",
+          "key": "CastShortAnimName[0]",
+          "line": 445,
+          "reference": "CastShort_FFighter",
+          "selectionPath": "APawn::GetCastShortAnimName 0x10341cc0",
+          "status": "exact"
+        },
+        {
+          "alias": "castMid",
+          "key": "CastMidAnimName[0]",
+          "line": 446,
+          "reference": "CastMid_FFighter",
+          "selectionPath": "APawn::GetCastMidAnimName 0x10341ce0",
+          "status": "exact"
+        },
+        {
+          "alias": "castLong",
+          "key": "CastLongAnimName[0]",
+          "line": 447,
+          "reference": "CastLong_FFighter",
+          "selectionPath": "APawn::GetCastLongAnimName 0x10341d00",
+          "status": "exact"
+        },
+        {
+          "alias": "castEnd",
+          "key": "CastEndAnimName[0]",
+          "line": 448,
+          "reference": "CastEnd_FFighter",
+          "selectionPath": "APawn::GetCastEndAnimName 0x10341d20",
+          "status": "exact"
+        },
+        {
+          "alias": "magicShot",
+          "key": "MagicShotAnimName[0]",
+          "line": 449,
+          "reference": "MagicShot_FFighter",
+          "selectionPath": "APawn::GetMagicShotAnimName 0x10341d60",
+          "status": "exact"
+        },
+        {
+          "alias": "magicThrow",
+          "key": "MagicThrowAnimName[0]",
+          "line": 450,
+          "reference": "MagicThrow_FFighter",
+          "selectionPath": "APawn::GetMagicThrowAnimName 0x10341d40",
+          "status": "exact"
+        },
+        {
+          "alias": "magicNoTarget",
+          "key": "MagicNoTargetAnimName[0]",
+          "line": 451,
+          "reference": "MagicNoTarget_FFighter",
+          "selectionPath": "APawn::GetMagicNoTargetAnimName 0x10341d80",
+          "status": "case-only"
+        },
+        {
+          "alias": "sit",
+          "key": "SitAnimName[0]",
+          "line": 439,
+          "reference": "Sit_FFighter",
+          "selectionPath": "APawn::GetSitAnimName 0x10341720",
+          "status": "exact"
+        },
+        {
+          "alias": "sitWait",
+          "key": "SitWaitAnimName[0]",
+          "line": 440,
+          "reference": "SitWait_FFighter",
+          "selectionPath": "APawn::GetSitWaitAnimName 0x10341740",
+          "status": "exact"
+        },
+        {
+          "alias": "stand",
+          "key": "StandAnimName[0]",
+          "line": 441,
+          "reference": "Stand_FFighter",
+          "selectionPath": "APawn::GetStandAnimName 0x10341760",
+          "status": "exact"
+        },
+        {
+          "alias": "chairSit",
+          "key": "ChairSitAnimName[0]",
+          "reason": "ChairSitAnimName[0] is outside the 21 standard families of recipes/actors/character-animation-families.json (RM-7)",
+          "status": "no-family-value"
+        },
+        {
+          "alias": "chairWait",
+          "key": "ChairWaitAnimName[0]",
+          "reason": "ChairWaitAnimName[0] is outside the 21 standard families of recipes/actors/character-animation-families.json (RM-7)",
+          "status": "no-family-value"
+        },
+        {
+          "alias": "chairStand",
+          "key": "ChairStandAnimName[0]",
+          "reason": "ChairStandAnimName[0] is outside the 21 standard families of recipes/actors/character-animation-families.json (RM-7)",
+          "status": "no-family-value"
+        },
+        {
+          "alias": "pickup",
+          "key": "PicItemAnimName[0]",
+          "reason": "PicItemAnimName[0] is outside the 21 standard families of recipes/actors/character-animation-families.json (RM-7)",
+          "status": "no-family-value"
+        },
+        {
+          "alias": "death",
+          "key": "DeathAnimName[0]",
+          "line": 442,
+          "reference": "Death_FFighter",
+          "selectionPath": "APawn::GetDeathAnimName 0x10614b70",
+          "status": "exact"
+        },
+        {
+          "alias": "deathWait",
+          "key": "DeathWaitAnimName[0]",
+          "line": 443,
+          "reference": "DeathWait_FFighter",
+          "selectionPath": "APawn::GetDeathWaitAnimName 0x10614c60",
+          "status": "exact"
+        },
+        {
+          "alias": "deathStand",
+          "key": "DeathStandAnimName[0]",
+          "reason": "DeathStandAnimName[0] is outside the 21 standard families of recipes/actors/character-animation-families.json (RM-7)",
+          "status": "no-family-value"
+        },
+        {
+          "alias": "damage",
+          "key": "DamageAnimName[0]",
+          "reason": "DamageAnimName[0] is outside the 21 standard families of recipes/actors/character-animation-families.json (RM-7)",
+          "status": "no-family-value"
+        },
+        {
+          "alias": "damageFly",
+          "key": "DamageFlyAnimName[0]",
+          "line": 459,
+          "reference": "DamageFly_FFighter",
+          "selectionPath": "APawn::GetDamageFlyAnimName 0x10341680",
+          "status": "case-only"
+        },
+        {
+          "alias": "fall",
+          "key": "FallAnimName[0]",
+          "reason": "FallAnimName[0] is outside the 21 standard families of recipes/actors/character-animation-families.json (RM-7)",
+          "status": "no-family-value"
+        },
+        {
+          "alias": "swim",
+          "key": "SwimAnimName[0]",
+          "reason": "SwimAnimName[0] is outside the 21 standard families of recipes/actors/character-animation-families.json (RM-7)",
+          "status": "no-family-value"
+        },
+        {
+          "alias": "swimWait",
+          "key": "SwimWaitAnimName[0]",
+          "reason": "SwimWaitAnimName[0] is outside the 21 standard families of recipes/actors/character-animation-families.json (RM-7)",
+          "status": "no-family-value"
+        },
+        {
+          "alias": "swimAtkWait",
+          "key": "SwimAtkWaitAnimName[0]",
+          "reason": "SwimAtkWaitAnimName[0] is outside the 21 standard families of recipes/actors/character-animation-families.json (RM-7)",
+          "status": "no-family-value"
+        },
+        {
+          "alias": "swimDeath",
+          "key": "SwimDeathAnimName[0]",
+          "reason": "SwimDeathAnimName[0] is outside the 21 standard families of recipes/actors/character-animation-families.json (RM-7)",
+          "status": "no-family-value"
+        },
+        {
+          "alias": "swimDeathWait",
+          "key": "SwimDeathWaitAnimName[0]",
+          "reason": "SwimDeathWaitAnimName[0] is outside the 21 standard families of recipes/actors/character-animation-families.json (RM-7)",
+          "status": "no-family-value"
+        },
+        {
+          "alias": "social2",
+          "key": "PcSocialAnimName[2]",
+          "reason": "PcSocialAnimName[2] is outside the 21 standard families of recipes/actors/character-animation-families.json (RM-7)",
+          "status": "no-family-value"
+        },
+        {
+          "alias": "social3",
+          "key": "PcSocialAnimName[3]",
+          "reason": "PcSocialAnimName[3] is outside the 21 standard families of recipes/actors/character-animation-families.json (RM-7)",
+          "status": "no-family-value"
+        },
+        {
+          "alias": "social4",
+          "key": "PcSocialAnimName[4]",
+          "reason": "PcSocialAnimName[4] is outside the 21 standard families of recipes/actors/character-animation-families.json (RM-7)",
+          "status": "no-family-value"
+        },
+        {
+          "alias": "social5",
+          "key": "PcSocialAnimName[5]",
+          "reason": "PcSocialAnimName[5] is outside the 21 standard families of recipes/actors/character-animation-families.json (RM-7)",
+          "status": "no-family-value"
+        },
+        {
+          "alias": "social6",
+          "key": "PcSocialAnimName[6]",
+          "reason": "PcSocialAnimName[6] is outside the 21 standard families of recipes/actors/character-animation-families.json (RM-7)",
+          "status": "no-family-value"
+        },
+        {
+          "alias": "social7",
+          "key": "PcSocialAnimName[7]",
+          "reason": "PcSocialAnimName[7] is outside the 21 standard families of recipes/actors/character-animation-families.json (RM-7)",
+          "status": "no-family-value"
+        },
+        {
+          "alias": "social8",
+          "key": "PcSocialAnimName[8]",
+          "reason": "PcSocialAnimName[8] is outside the 21 standard families of recipes/actors/character-animation-families.json (RM-7)",
+          "status": "no-family-value"
+        },
+        {
+          "alias": "social9",
+          "key": "PcSocialAnimName[9]",
+          "reason": "PcSocialAnimName[9] is outside the 21 standard families of recipes/actors/character-animation-families.json (RM-7)",
+          "status": "no-family-value"
+        },
+        {
+          "alias": "social10",
+          "key": "PcSocialAnimName[10]",
+          "reason": "PcSocialAnimName[10] is outside the 21 standard families of recipes/actors/character-animation-families.json (RM-7)",
+          "status": "no-family-value"
+        },
+        {
+          "alias": "social11",
+          "key": "PcSocialAnimName[11]",
+          "reason": "PcSocialAnimName[11] is outside the 21 standard families of recipes/actors/character-animation-families.json (RM-7)",
+          "status": "no-family-value"
+        },
+        {
+          "alias": "social12",
+          "key": "PcSocialAnimName[12]",
+          "reason": "PcSocialAnimName[12] is outside the 21 standard families of recipes/actors/character-animation-families.json (RM-7)",
+          "status": "no-family-value"
+        },
+        {
+          "alias": "social13",
+          "key": "PcSocialAnimName[13]",
+          "reason": "PcSocialAnimName[13] is outside the 21 standard families of recipes/actors/character-animation-families.json (RM-7)",
+          "status": "no-family-value"
+        }
+      ]
+    },
+    "assetId": "interlude:assembly:character-1",
+    "catalogId": "character-model:1",
+    "chargrpIndex": 1,
+    "clips": {
+      "atk02": "Atk01_Hand_FFighter",
+      "atk03": "Atk01_Hand_FFighter",
+      "atkWait": "AtkWait_Hand_FFighter",
+      "attack": "Atk01_Hand_FFighter",
+      "castEnd": "CastEnd_FFighter",
+      "castLong": "CastLong_FFighter",
+      "castMid": "CastMid_FFighter",
+      "castShort": "CastShort_FFighter",
+      "damageFly": "Damagefly_FFighter",
+      "death": "Death_FFighter",
+      "deathWait": "DeathWait_FFighter",
+      "idle": "Wait_Hand_FFighter",
+      "magicNoTarget": "MagicNotarget_FFighter",
+      "magicShot": "MagicShot_FFighter",
+      "magicThrow": "MagicThrow_FFighter",
+      "run": "Run_Hand_FFighter",
+      "sit": "Sit_FFighter",
+      "sitWait": "SitWait_FFighter",
+      "stand": "Stand_FFighter",
+      "turn": "Walk_Hand_FFighter",
+      "walk": "Walk_Hand_FFighter"
+    },
+    "collisionHeight": 23.5,
+    "collisionRadius": 8.0,
+    "forwardAxis": [
+      1,
+      0,
+      0
+    ],
+    "id": "character-1",
+    "limitations": [
+      "Clip names match their native sequence ASCII case-insensitively: Engine GetAnimNamed 0x106b3b70 compares FName indices, and Core FName hash 0x1014fa60 uppercases a-z (RM-9, verified-animation-name-resolution.md); a case-only binding follows that rule.",
+      "Only the WT_HAND (weapon type 0) clips are bound; the other weapon slots follow CurWeaponType once equipment sets it (03-30).",
+      "Movement speed comes from server data, not from this profile.",
+      "No equipment is bound; upperItems stays empty until the equipment plan (03-30).",
+      "HairStyle 0, HairColor 0 and Face 0 are the default appearance (RM-11 hairgrp rule, face_texture[0]) until a server packet selects one (Phase 4).",
+      "The helmetgrp and hairaccessarygrp hair mappings are stored in recipes/actors/character-hair-parts.json and applied by equipment (03-30).",
+      "PrePivot is absent through the checked ancestry LineageWarrior.FFighter > LineageWarrior.LineagePawn > Engine.Pawn > Engine.Actor > Core.Object; no offset is applied."
+    ],
+    "name": "LineageWarrior.FFighter",
+    "sourceEvidence": {
+      "animationFamilies": {
+        "meshType": 1,
+        "path": "recipes/actors/character-animation-families.json",
+        "sha256": "5e3fc4d089cbd071f8a0473ab3220f12b3bcd123b805d53df78ee94a75b4fc61"
+      },
+      "chargrp": {
+        "collection": "Char",
+        "row": 1
+      },
+      "classChain": {
+        "class": "LineageWarrior.FFighter",
+        "classPackageSha256": "747b1e7c3045c748c08b03b54893dc2d29cf7103379f19804ccbeb7764224558",
+        "collision": {
+          "collisionHeight": {
+            "class": "LineageWarrior.FFighter",
+            "value": 23.5
+          },
+          "collisionRadius": {
+            "class": "LineageWarrior.FFighter",
+            "value": 8.0
+          }
+        },
+        "presentation": {
+          "drawScale": {
+            "class": "Engine.Actor",
+            "value": 1.0
+          },
+          "drawScale3D": {
+            "class": "Engine.Actor",
+            "value": {
+              "X": 1.0,
+              "Y": 1.0,
+              "Z": 1.0
+            }
+          },
+          "prePivot": {
+            "classChain": [
+              "LineageWarrior.FFighter",
+              "LineageWarrior.LineagePawn",
+              "Engine.Pawn",
+              "Engine.Actor",
+              "Core.Object"
+            ],
+            "reason": "actor-default-unresolved:PrePivot"
+          }
+        }
+      },
+      "unitReceipt": {
+        "path": "work/character__1/characters/receipt.json",
+        "sha256": "2ba7df5482c62a5b3f29be53b6e4ef2a5b941375cf9d42d1181671d05cc4d5c1"
+      }
+    },
+    "sourceObject": "Fighter.FFighter_m001_u",
+    "sourceSha256": "8a22d41ceaa78d52a10b856b923462eb8eb08d61b203d0d7904e464857ae988c",
+    "sourceUnitsPerMetre": 100,
+    "upperItems": []
+  }
+}

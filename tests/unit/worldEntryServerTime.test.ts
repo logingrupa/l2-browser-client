@@ -35,7 +35,7 @@ async function composeSunWhenTileLightingAttaches(worldEntry: WorldEntry): Promi
   scenes.push(scene);
   const camera = new ArcRotateCamera("slice camera", 0, 0, 10, Vector3.Zero(), scene);
   let composed: SunCompositeAtTileAttach | null = null;
-  const world = await loadNativeSliceWorld(scene, camera, { origin: Vector3.Zero(), leatherShirt: true, flamePreviewEnabled: false }, async () => {
+  const world = await loadNativeSliceWorld(scene, camera, { playerProfileId: "character-0", origin: Vector3.Zero(), flamePreviewEnabled: false }, async () => {
     const timeOfDay = worldTimeOfDayFor(scene);
     if (timeOfDay.status !== "running") throw new Error(`The world time of day is a gap: ${timeOfDay.reason}.`);
     const environment = rebuildLightEnvironment(timeOfDay, 0);

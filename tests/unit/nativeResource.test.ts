@@ -9,6 +9,8 @@ import { sha256 } from "../../src/assets/package/readAssetPackage";
 import { loadNativeSection } from "../../src/scene/world/loadNativeSection";
 import { applyNativeTerrainPreview } from "../../src/scene/world/nativeTerrainPreview";
 import { assetFixture } from "../fixtures/assetPackageFixture";
+import { servedCharacterZeroPlayerProfile, servedCharacterZeroProfileRow } from "../support/nativeActorCatalogFixtures";
+import { playerProfileManifest } from "../support/nativeCatalogIndexFixtures";
 
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
@@ -28,10 +30,11 @@ describe("native public resources in browser and Editor Play", () => {
     vi.stubGlobal("location", { protocol });
     const prefix = protocol === "file:" ? "l2/" : "/l2/";
     const fixture = await assetFixture(), hash = await sha256(fixture.bytes);
-    const archive = `/l2/${hash}/asset.l2asset`;
-    const catalog = { schemaVersion: 1, models: [{ id: "human-male-fighter:0", archive, archiveSha256: hash }], playerProfiles: [] };
+    const archive = `/l2/${hash}/asset.l2asset`, profiles = await playerProfileManifest([servedCharacterZeroProfileRow]);
+    const catalog = { schemaVersion: 1, models: [{ id: servedCharacterZeroPlayerProfile.catalogId, archive, archiveSha256: hash }], playerProfiles: [profiles.record] };
     const responses = new Map<string, Uint8Array<ArrayBuffer>>([
       [`${prefix}catalog.json`, new TextEncoder().encode(JSON.stringify(catalog))],
+      [`${prefix}${profiles.record.manifest.slice("/l2/".length)}`, new Uint8Array(profiles.bytes)],
       [`${prefix}${hash}/asset.l2asset`, new Uint8Array(fixture.bytes)],
     ]);
     const fetcher = vi.fn(async (url: string) => {
@@ -40,11 +43,11 @@ describe("native public resources in browser and Editor Play", () => {
     });
     vi.stubGlobal("fetch", fetcher);
     const signal = new AbortController().signal;
-    await expect(loadNativeActorCatalog(signal)).rejects.toThrow("Native player body source identity mismatch.");
+    await expect(loadNativeActorCatalog(signal, servedCharacterZeroPlayerProfile.id)).rejects.toThrow("Native player body source identity mismatch.");
     expect(fetcher.mock.calls.map(([url]) => url)).toEqual([...responses.keys()]);
     expect(fetcher).toHaveBeenLastCalledWith(`${prefix}${hash}/asset.l2asset`, { signal: expect.any(AbortSignal) });
     responses.set(`${prefix}${hash}/asset.l2asset`, new Uint8Array([1, 2, 3]));
-    await expect(loadNativeActorCatalog(new AbortController().signal)).rejects.toThrow("archive hash mismatch");
+    await expect(loadNativeActorCatalog(new AbortController().signal, servedCharacterZeroPlayerProfile.id)).rejects.toThrow("archive hash mismatch");
   });
 
   it.each(["https:", "file:"])("retains section hash validation and cleanup under %s", async protocol => {

@@ -230,7 +230,7 @@ describe("native tile chunk loading", () => {
   it("hands the tile movers to the slice world as its door targets instead of looking up catalog movers by terrain", async () => {
     const store = tileStore({ tileMovers: true }); serve(store);
     const camera = new ArcRotateCamera("slice camera", 0, 0, 10, Vector3.Zero(), scene);
-    const world = await loadNativeSliceWorld(scene, camera, { origin: Vector3.Zero(), leatherShirt: true, flamePreviewEnabled: false },
+    const world = await loadNativeSliceWorld(scene, camera, { playerProfileId: "character-0", origin: Vector3.Zero(), flamePreviewEnabled: false },
       async (_scene, _camera, signal) => ({ section: await loadNativeTileChunks(_scene, signal, fixtureTileId), release: () => {} }),
       new AbortController().signal, { requireWorld: false, worldEntry: { serverGameMinutes: null }, validateLifetime: () => {} });
     expect(world.worldFailure).toBeUndefined();
@@ -248,7 +248,7 @@ describe("native tile chunk loading", () => {
     const tileVisibility = { frame: () => null };
     const section = { tileMovers: null, spawnCandidate: Vector3.Zero(), inspection: () => ({ materialFailure: null }), dispose: () => {}, tileVisibility };
     const camera = new ArcRotateCamera("slice camera", 0, 0, 10, Vector3.Zero(), scene);
-    const world = await loadNativeSliceWorld(scene, camera, { origin: Vector3.Zero(), leatherShirt: true, flamePreviewEnabled: false },
+    const world = await loadNativeSliceWorld(scene, camera, { playerProfileId: "character-0", origin: Vector3.Zero(), flamePreviewEnabled: false },
       async () => ({ section: section as unknown as NativeSection, release: () => {} }), new AbortController().signal,
       { requireWorld: false, worldEntry: { serverGameMinutes: null }, validateLifetime: () => {} });
     expect(world.worldFailure).toBeUndefined();

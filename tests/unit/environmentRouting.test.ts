@@ -45,7 +45,9 @@ describe("environment routing", () => {
     expect(runtimeCamera).toBe(camera);
     expect(options?.worldSource).toBe(catalogNativeSliceWorldSource);
     expect(settings).not.toHaveProperty("fighterIdle");
-    expect(settings.leatherShirt).toBe(true);
+    expect(settings.playerProfileId).toBe("character-0");
+    expect(settings).not.toHaveProperty("leatherShirt");
+    expect(settings.materialSource).toBeUndefined();
     expect(settings.materialTint?.asArray()).toEqual([0.45, 1, 0.6]);
     expect(options?.requireWorld).toBe(true);
     await Promise.resolve();

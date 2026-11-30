@@ -30,11 +30,10 @@ describe("presentation configuration sheet variables", () => {
     expect(byName.get("presentation.ambientColor")!.source).toBe(`assets/native-parity.scene/config.json - ${formerlyEditorAuthoredStatusLabel}`);
   });
 
-  it("lists the sandbox player, shirt and material settings with the same label and no clip override", () => {
+  it("lists the sandbox material settings with the same label, the served player profile as native, and no shirt, default material source or clip override", () => {
     const variables = nativeSandboxSettingVariables(nativeSandboxConfiguration);
     const byName = new Map(variables.map(variable => [variable.name, variable]));
-    for (const field of ["playerProfileId", "leatherShirt",
-      "materialOverrideEnabled", "materialEntityId", "materialSource", "materialTint", "materialRoughness"]) {
+    for (const field of ["materialOverrideEnabled", "materialEntityId", "materialTint", "materialRoughness"]) {
       const variable = byName.get(`sandbox.${field}`);
       expect(variable, field).toBeDefined();
       expect(variable!.status).toBe("presentation");
@@ -42,8 +41,11 @@ describe("presentation configuration sheet variables", () => {
     }
     expect([...byName.keys()].some(name => name.startsWith("sandbox.fighter"))).toBe(false);
     expect(byName.get("sandbox.materialTint")!.value()).toBe("0.45, 1, 0.6");
-    expect(byName.get("sandbox.leatherShirt")!.source).toBe(`${nativeSandboxConfiguration.source.savedScriptValues} - ${formerlyEditorAuthoredStatusLabel}`);
-    expect(byName.get("sandbox.playerProfileId")!.source).toBe(`${nativeSandboxConfiguration.source.unsavedCodeDefaults} - ${formerlyEditorAuthoredStatusLabel}`);
+    expect(byName.has("sandbox.leatherShirt")).toBe(false);
+    expect(byName.has("sandbox.materialSource")).toBe(false);
+    expect(byName.get("sandbox.materialEntityId")!.source).toBe(`${nativeSandboxConfiguration.source.savedScriptValues} - ${formerlyEditorAuthoredStatusLabel}`);
+    expect(byName.get("sandbox.playerProfileId")).toMatchObject({ status: "presentation", source: nativeSandboxConfiguration.source.playerProfileIdChoice });
+    expect(byName.get("sandbox.playerProfileId")!.value()).toBe("character-0");
   });
 
   it("reads the settings the runtime received, including vector values", () => {
@@ -53,5 +55,13 @@ describe("presentation configuration sheet variables", () => {
     expect(byName.get("sandbox.materialEntityId")!.value()).toBe("Edited actor");
     expect(byName.get("sandbox.origin")!.value()).toBe("1, 2, 3");
     expect(byName.get("sandbox.materialTint")!.value()).toBe("0.1, 0.2, 0.3");
+  });
+
+  it("shows an Editor-set player profile id as a developer choice without claiming the character-0 row", () => {
+    const variables = nativeSandboxSettingVariables({ ...nativeSandboxConfiguration, playerProfileId: "character-1" });
+    const playerProfileIdVariable = variables.find(variable => variable.name === "sandbox.playerProfileId")!;
+    expect(playerProfileIdVariable.value()).toBe("character-1");
+    expect(playerProfileIdVariable.status).toBe("presentation");
+    expect(playerProfileIdVariable.source).not.toContain("character-0");
   });
 });

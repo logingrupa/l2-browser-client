@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { defaultNativePlayerProfile } from "../../src/assets/native/loadNativePlayerProfiles";
+import { fixturePlayerProfile, servedCharacterEightPlayerProfile, servedCharacterOnePlayerProfile } from "../support/nativeActorCatalogFixtures";
 import {
   actorSoundsCatalogKey, buildNativeCatalogIndex, characterCatalogKey, describeNativeCatalogLookup, itemCatalogKey, unavailableNativeCatalogIndex, npcCatalogKey,
   parseItemModelRecordId, skillCatalogKey, tableCatalogKey, tileCatalogKey, windowCatalogKey,
@@ -33,8 +33,7 @@ describe("native catalog L2-ID index", () => {
     expect(index.lookup(npcCatalogKey(1))).toEqual({ status: "not-in-catalog", key: "npc:1", reason: "not in catalog" });
     expect(index.lookup(npcCatalogKey(20001))).toEqual({ status: "not-in-catalog", key: "npc:20001",
       reason: "NPC profile staged but mesh LineageMonsters.unconverted_m00 has no converted model" });
-    expect(index.lookup(itemCatalogKey(22))).toEqual({ status: "converted", key: "item:22", namedGaps: [],
-      record: { itemId: 22, slot: "upper", catalogIds: ["fighter-equipment:0"], playerProfileIds: ["human-male-fighter"] } });
+    expect(index.lookup(itemCatalogKey(22))).toEqual({ status: "not-in-catalog", key: "item:22", reason: "not in catalog" });
     expect(index.lookup(skillCatalogKey(3, 1))).toEqual({ status: "converted", key: "skill:3:1", namedGaps: [],
       record: { skillId: 3, level: 1, effectComponentId: "interlude:skill:3:level:1:raw-source-dispatch" } });
     expect(index.lookup(skillCatalogKey(3, 2)).status).toBe("not-in-catalog");
@@ -45,18 +44,20 @@ describe("native catalog L2-ID index", () => {
     expect(index.keys("npc:")).toEqual(["npc:20001", "npc:21622"]);
   });
 
-  it("answers item keys from item model records with the body-part slot built from the record id", async () => {
-    const catalog = await inlineCatalog();
-    const index = await buildNativeCatalogIndex({ ...catalog, models: [...catalog.models,
+  it("answers item keys from item model records with the body-part slot built from the record id, after a staged profile upper item", async () => {
+    const fighterUpperItemProfile = { ...fixturePlayerProfile, id: "fighter-upper-item-fixture",
+      upperItems: [{ itemId: 22, catalogId: "fighter-equipment:0", sourceObject: "Fighter.MFighter_m001_u", sourceSha256: "a".repeat(64) }] };
+    const catalog = await profileCatalog([musverenProfile], [fighterUpperItemProfile], [model("fighter-equipment:0", "Fighter.MFighter_m001_u"),
       model("interlude:item:1:body-part:7:weapon", "LineageWeapons.small_sword_m00_wp"),
       model("interlude:item:26:body-part:6:armor:2", "Fighter.FFighter_m002_l"), model("interlude:item:26:body-part:6:armor:0", "Fighter.MFighter_m002_l"),
-      model("interlude:item:22:body-part:10:armor:0", "Fighter.MFighter_m001_u")] }, new AbortController().signal);
+      model("interlude:item:22:body-part:10:armor:0", "Fighter.MFighter_m001_u")]);
+    const index = await buildNativeCatalogIndex(catalog, new AbortController().signal);
     expect(index.lookup(itemCatalogKey(1))).toEqual({ status: "converted", key: "item:1", namedGaps: [],
       record: { itemId: 1, slot: "body-part:7", catalogIds: ["interlude:item:1:body-part:7:weapon"], playerProfileIds: [] } });
     expect(index.lookup(itemCatalogKey(26))).toEqual({ status: "converted", key: "item:26", namedGaps: [], record: { itemId: 26, slot: "body-part:6",
       catalogIds: ["interlude:item:26:body-part:6:armor:0", "interlude:item:26:body-part:6:armor:2"], playerProfileIds: [] } });
     expect(index.lookup(itemCatalogKey(22))).toEqual({ status: "converted", key: "item:22", namedGaps: [],
-      record: { itemId: 22, slot: "upper", catalogIds: ["fighter-equipment:0"], playerProfileIds: ["human-male-fighter"] } });
+      record: { itemId: 22, slot: "upper", catalogIds: ["fighter-equipment:0"], playerProfileIds: ["fighter-upper-item-fixture"] } });
     expect(index.keys("item:")).toEqual(["item:1", "item:22", "item:26"]);
   });
 
@@ -286,9 +287,6 @@ describe("native catalog table and window keys", () => {
   });
 });
 
-const femaleFighterProfile = { ...defaultNativePlayerProfile, id: "human-female-fighter", name: "Human female fighter", catalogId: "human-female-fighter:0" };
-const femaleMysticProfile = { ...femaleFighterProfile, id: "human-female-mystic", catalogId: "human-female-mystic:0" };
-
 async function profileCatalog(npcProfiles: unknown[], playerProfiles: unknown[], models: unknown[]) {
   const npcManifest = await npcProfileManifest(npcProfiles), playerManifest = await playerProfileManifest(playerProfiles);
   serveFiles(new Map([[npcManifest.record.manifest, npcManifest.bytes], [playerManifest.record.manifest, playerManifest.bytes]]));
@@ -303,7 +301,7 @@ describe("native catalog NPC model and character joins", () => {
   const lanePackRecordId = "interlude:npc-profiles:pack-0123456789abcdef";
 
   it("resolves two profiles of one shared mesh to the two models they name by modelCatalogId", async () => {
-    const catalog = await profileCatalog([firstLaneProfile, secondLaneProfile], [femaleFighterProfile],
+    const catalog = await profileCatalog([firstLaneProfile, secondLaneProfile], [servedCharacterOnePlayerProfile],
       [model(firstUnitModelId, sharedMesh), model(secondUnitModelId, sharedMesh)]);
     const index = await buildNativeCatalogIndex(catalog, new AbortController().signal);
     expect(index.lookup(npcCatalogKey(20842))).toEqual({ status: "converted", key: "npc:20842", namedGaps: [],
@@ -313,26 +311,26 @@ describe("native catalog NPC model and character joins", () => {
   });
 
   it("answers not in catalog with the model id when the named model is missing", async () => {
-    const catalog = await profileCatalog([firstLaneProfile], [femaleFighterProfile], [model(secondUnitModelId, sharedMesh)]);
+    const catalog = await profileCatalog([firstLaneProfile], [servedCharacterOnePlayerProfile], [model(secondUnitModelId, sharedMesh)]);
     const index = await buildNativeCatalogIndex(catalog, new AbortController().signal);
     expect(index.lookup(npcCatalogKey(20842))).toEqual({ status: "not-in-catalog", key: "npc:20842",
       reason: `NPC profile names model ${firstUnitModelId}, which is not in the catalog` });
   });
 
   it("refuses the catalog when a profile names a model of a different mesh", async () => {
-    const catalog = await profileCatalog([firstLaneProfile], [femaleFighterProfile], [model(firstUnitModelId, "LineageMonsters.gremlin_m00")]);
+    const catalog = await profileCatalog([firstLaneProfile], [servedCharacterOnePlayerProfile], [model(firstUnitModelId, "LineageMonsters.gremlin_m00")]);
     await expect(buildNativeCatalogIndex(catalog, new AbortController().signal))
       .rejects.toThrow("Native catalog NPC profile npc:20842 names a model of a different mesh.");
   });
 
   it.each(["NPC Model", "npc-model:20001", `npc-model:${"A".repeat(64)}`, `npc-model:${"1".repeat(63)}`, `npc-model:${"1".repeat(64)} `, 7])(
     "refuses the malformed modelCatalogId %j in an NPC profile", async modelCatalogId => {
-      const catalog = await profileCatalog([{ ...unconvertedProfile, modelCatalogId }], [femaleFighterProfile], []);
+      const catalog = await profileCatalog([{ ...unconvertedProfile, modelCatalogId }], [servedCharacterOnePlayerProfile], []);
       await expect(buildNativeCatalogIndex(catalog, new AbortController().signal)).rejects.toThrow("Native NPC profile model catalog id is invalid.");
     });
 
   it("joins a shared-store profile without modelCatalogId by its single legacy mesh match", async () => {
-    const catalog = await profileCatalog([musverenProfile], [femaleFighterProfile], [model("musveren:0", sharedMesh)]);
+    const catalog = await profileCatalog([musverenProfile], [servedCharacterOnePlayerProfile], [model("musveren:0", sharedMesh)]);
     const index = await buildNativeCatalogIndex(catalog, new AbortController().signal);
     expect(index.lookup(npcCatalogKey(21622))).toEqual({ status: "converted", key: "npc:21622", namedGaps: [],
       record: { npcId: 21622, profileId: "npc:21622", modelCatalogId: "musveren:0", join: "legacy-single-mesh-match" } });
@@ -370,20 +368,21 @@ describe("native catalog NPC model and character joins", () => {
   });
 
   it("answers a character key from a player profile chargrpIndex whose model is staged", async () => {
-    const catalog = await profileCatalog([musverenProfile], [{ ...femaleFighterProfile, chargrpIndex: 3 }, { ...femaleMysticProfile, chargrpIndex: 4 }],
-      [model("human-female-fighter:0", "Fixture.Female")]);
+    const catalog = await profileCatalog([musverenProfile], [servedCharacterOnePlayerProfile, servedCharacterEightPlayerProfile],
+      [model("character-model:1", "Fighter.FFighter_m001_u")]);
     const index = await buildNativeCatalogIndex(catalog, new AbortController().signal);
-    expect(index.lookup(characterCatalogKey(3))).toEqual({ status: "converted", key: "character:3", namedGaps: [],
-      record: { chargrpIndex: 3, playerProfileId: "human-female-fighter", catalogId: "human-female-fighter:0" } });
-    expect(index.lookup(characterCatalogKey(4))).toEqual({ status: "not-in-catalog", key: "character:4",
-      reason: "player profile human-female-mystic model human-female-mystic:0 is not in the catalog" });
-    expect(index.keys("character:")).toEqual(["character:3", "character:4"]);
+    expect(index.lookup(characterCatalogKey(1))).toEqual({ status: "converted", key: "character:1", namedGaps: [],
+      record: { chargrpIndex: 1, playerProfileId: "character-1", catalogId: "character-model:1" } });
+    expect(index.lookup(characterCatalogKey(8))).toEqual({ status: "not-in-catalog", key: "character:8",
+      reason: "player profile character-8 model character-model:8 is not in the catalog" });
+    expect(index.keys("character:")).toEqual(["character:1", "character:8"]);
   });
 
   it("refuses two player profiles with one chargrpIndex", async () => {
-    const catalog = await profileCatalog([musverenProfile], [{ ...femaleFighterProfile, chargrpIndex: 3 }, { ...femaleMysticProfile, chargrpIndex: 3 }],
-      [model("human-female-fighter:0", "Fixture.Female")]);
-    await expect(buildNativeCatalogIndex(catalog, new AbortController().signal)).rejects.toThrow("Native catalog has duplicate entries for character:3.");
+    const characterEightRowClaimingIndexOne = { ...servedCharacterEightPlayerProfile, chargrpIndex: servedCharacterOnePlayerProfile.chargrpIndex };
+    const catalog = await profileCatalog([musverenProfile], [servedCharacterOnePlayerProfile, characterEightRowClaimingIndexOne],
+      [model("character-model:1", "Fighter.FFighter_m001_u")]);
+    await expect(buildNativeCatalogIndex(catalog, new AbortController().signal)).rejects.toThrow("Native catalog has duplicate entries for character:1.");
   });
 });
 

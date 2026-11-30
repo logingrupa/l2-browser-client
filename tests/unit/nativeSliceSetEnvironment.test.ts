@@ -6,12 +6,13 @@ import { startWorldTimeOfDay } from "../../src/scene/world/worldTimeOfDay";
 import { NativeSliceAdapter } from "../../src/world/NativeSliceAdapter";
 import type { WorldEvent } from "../../src/world/worldTypes";
 import { dayNightTimeTables } from "../support/worldTimeOfDayFixture";
+import { servedCharacterZeroPresentation } from "../support/localPlayerPresentationFixture";
 
 const scenes: Scene[] = [];
 afterEach(() => { for (const scene of scenes.splice(0)) { const engine = scene.getEngine(); scene.dispose(); engine.dispose(); } });
 
 function adapterWiredToTimeOfDay() {
-  const adapter = new NativeSliceAdapter({ x: 0, y: 0, z: 0 });
+  const adapter = new NativeSliceAdapter({ x: 0, y: 0, z: 0 }, servedCharacterZeroPresentation);
   const scene = new Scene(new NullEngine());
   scenes.push(scene);
   const timeOfDay = startWorldTimeOfDay(scene, dayNightTimeTables(), () => 0);

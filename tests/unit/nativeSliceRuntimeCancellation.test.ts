@@ -1,4 +1,6 @@
-import { baseRuntimeSettings, emptyNativeCatalog, runtimeBoundaryMocks, useNativeSliceRuntimeHarness } from "../support/nativeSliceRuntimeHarness";
+import {
+  baseRuntimeSettings, emptyNativeCatalog, runtimeBoundaryMocks, servedCharacterZeroCatalogSelection, useNativeSliceRuntimeHarness,
+} from "../support/nativeSliceRuntimeHarness";
 import { describe, expect, it, vi } from "vitest";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 
@@ -68,10 +70,10 @@ describe("native slice runtime cancellation and rollback", () => {
   });
 
   it("does not attach to a scene disposed while catalog data is pending", async () => {
-    let resolve!: (value: { models: Map<string, unknown>; npcProfiles: Map<string, unknown> }) => void;
+    let resolve!: (value: Record<string, unknown>) => void;
     runtimeBoundaryMocks.load.mockImplementationOnce(() => new Promise(done => { resolve = done; }));
     const result = startRuntime(baseRuntimeSettings, new AbortController().signal);
-    harness.scene.dispose(); resolve({ models: new Map(), npcProfiles: new Map() });
+    harness.scene.dispose(); resolve({ ...servedCharacterZeroCatalogSelection, models: new Map(), npcProfiles: new Map() });
     await expect(result).rejects.toThrow("scene was disposed during startup");
     expect(runtimeBoundaryMocks.uis).toEqual([]); expect(runtimeBoundaryMocks.registries).toEqual([]); expect(runtimeBoundaryMocks.camera).not.toHaveBeenCalled();
   });

@@ -4,18 +4,20 @@ import { NativeSliceAdapter } from "../../src/world/NativeSliceAdapter";
 import { reportedHeadingNotIntegerReason, reportedPositionNotFiniteReason } from "../../src/world/sandboxCommands";
 import type { WorldEvent } from "../../src/world/worldTypes";
 import { committedMoveTypes, sourcedHumanFighterSpeed as speed } from "../fixtures/movement/pawnWorldFixtures";
+import { servedCharacterZeroPresentation } from "../support/localPlayerPresentationFixture";
 
 const origin = { x: 2, y: 3, z: 4 };
 const collision = { radius: 9, height: 23 };
 const moveTypes = committedMoveTypes;
 function player(adapter: NativeSliceAdapter) { return adapter.getInitialState().find(entity => entity.id === "local-player")!; }
-function movingAdapter() { return new NativeSliceAdapter(origin, null, undefined, { walkSupported: true, speed, collision, moveTypes }); }
+function movingAdapter() { return new NativeSliceAdapter(origin, servedCharacterZeroPresentation, { walkSupported: true, speed, collision, moveTypes }); }
 function recorded(adapter: NativeSliceAdapter) { const events: WorldEvent[] = []; adapter.subscribe(event => events.push(event)); return events; }
 
 describe("native slice adapter boundary", () => {
   it("answers move-local with one move record in source units and moves no entity itself", () => {
-    const vector = new Vector3(2, 3, 4), adapter = new NativeSliceAdapter(vector, 22, undefined, { walkSupported: false, speed, collision, moveTypes });
-    expect(player(adapter)).toMatchObject({ position: origin, appearanceId: "native-human-fighter", equipment: { upper: 22 } });
+    const vector = new Vector3(2, 3, 4), adapter = new NativeSliceAdapter(vector, servedCharacterZeroPresentation, { walkSupported: false, speed, collision, moveTypes });
+    expect(player(adapter)).toMatchObject({ position: origin, ...servedCharacterZeroPresentation });
+    expect(player(adapter)).not.toHaveProperty("equipment");
     vector.x = 999;
     const snapshot = player(adapter); Reflect.set(snapshot.position, "x", 123);
     expect(player(adapter).position).toEqual(origin);
@@ -77,22 +79,22 @@ describe("native slice adapter boundary", () => {
   });
 
   it("refuses move-local with a named reason when the local player has no collision cylinder, and refuses a bad cylinder", () => {
-    const adapter = new NativeSliceAdapter(origin), events = recorded(adapter);
+    const adapter = new NativeSliceAdapter(origin, servedCharacterZeroPresentation), events = recorded(adapter);
     adapter.dispatch({ type: "move-local", position: { x: 5, y: 3, z: 4 } });
     expect(events).toEqual([{ type: "command-rejected", commandType: "move-local", reason: "local-collision-cylinder-absent" }]);
-    expect(() => new NativeSliceAdapter(origin, null, undefined, { walkSupported: false, collision: { radius: 0, height: 23 } })).toThrow("collision cylinder");
+    expect(() => new NativeSliceAdapter(origin, servedCharacterZeroPresentation, { walkSupported: false, collision: { radius: 0, height: 23 } })).toThrow("collision cylinder");
     adapter.dispose();
   });
 
   it("refuses move-local with a named reason when the movement rules gave it no walk and run move types", () => {
-    const adapter = new NativeSliceAdapter(origin, null, undefined, { walkSupported: true, collision }), events = recorded(adapter);
+    const adapter = new NativeSliceAdapter(origin, servedCharacterZeroPresentation, { walkSupported: true, collision }), events = recorded(adapter);
     adapter.dispatch({ type: "move-local", position: { x: 5, y: 3, z: 4 } });
     expect(events).toEqual([{ type: "command-rejected", commandType: "move-local", reason: "local-move-types-absent" }]);
     adapter.dispose();
   });
 
   it("mirrors an accepted reported source position and heading into the local player's metre position and yaw", () => {
-    const adapter = new NativeSliceAdapter(origin), events = recorded(adapter);
+    const adapter = new NativeSliceAdapter(origin, servedCharacterZeroPresentation), events = recorded(adapter);
     adapter.dispatch({ type: "report-position", position: { x: 500, y: 600, z: 300 }, heading: 16384 });
     expect(player(adapter)).toMatchObject({ position: { x: 5, y: 3, z: 6 }, orientationRadians: 0 });
     expect(events).toEqual([{ type: "update", entity: player(adapter) }]);
@@ -110,7 +112,7 @@ describe("native slice adapter boundary", () => {
   });
 
   it("stops after a special-attack preview toward the monster on world +x with the source heading along source +X", () => {
-    const adapter = new NativeSliceAdapter(origin, null, undefined, { walkSupported: true, specialAttackPreviewSupported: true, speed, collision, moveTypes });
+    const adapter = new NativeSliceAdapter(origin, servedCharacterZeroPresentation, { walkSupported: true, specialAttackPreviewSupported: true, speed, collision, moveTypes });
     adapter.dispatch({ type: "move-local", position: { x: 9, y: 3, z: 4 } });
     adapter.dispatch({ type: "preview-action", action: "special-attack", targetId: "native-musveren" });
     adapter.dispatch({ type: "move-local", position: { x: 9, y: 3, z: 4 } });
@@ -121,7 +123,7 @@ describe("native slice adapter boundary", () => {
   });
 
   it("turns a standing pawn toward the special-attack target with a stop record at the target heading", () => {
-    const adapter = new NativeSliceAdapter(origin, null, undefined, { walkSupported: true, specialAttackPreviewSupported: true, speed, collision, moveTypes });
+    const adapter = new NativeSliceAdapter(origin, servedCharacterZeroPresentation, { walkSupported: true, specialAttackPreviewSupported: true, speed, collision, moveTypes });
     const events = recorded(adapter);
     adapter.dispatch({ type: "preview-action", action: "special-attack", targetId: "native-musveren" });
     expect(events.filter(event => event.type === "stop")).toEqual([{ type: "stop", entityId: "local-player", position: { x: 200, y: 400, z: 300 }, heading: 0 }]);
@@ -158,7 +160,7 @@ describe("native slice adapter boundary", () => {
   });
 
   it("rejects a local teleport without a finite position, an integer heading or a local collision cylinder", () => {
-    const withoutCollision = new NativeSliceAdapter(origin), withoutCollisionEvents = recorded(withoutCollision);
+    const withoutCollision = new NativeSliceAdapter(origin, servedCharacterZeroPresentation), withoutCollisionEvents = recorded(withoutCollision);
     withoutCollision.dispatch({ type: "teleport-local", position: { x: 1, y: 2, z: 3 }, heading: 0 });
     expect(withoutCollisionEvents).toEqual([{ type: "command-rejected", commandType: "teleport-local", reason: "local-collision-cylinder-absent" }]);
     const adapter = movingAdapter(), events = recorded(adapter);
@@ -173,7 +175,7 @@ describe("native slice adapter boundary", () => {
   });
 
   it("rejects a reported position it cannot apply with a named reason instead of throwing", () => {
-    const adapter = new NativeSliceAdapter(origin), events = recorded(adapter);
+    const adapter = new NativeSliceAdapter(origin, servedCharacterZeroPresentation), events = recorded(adapter);
     expect(() => adapter.dispatch({ type: "report-position", position: { x: Number.NaN, y: 0, z: 0 }, heading: 0 })).not.toThrow();
     adapter.dispatch({ type: "cannot-move", position: { x: 0, y: 0, z: 0 }, heading: .5 });
     expect(events).toEqual([
@@ -185,7 +187,7 @@ describe("native slice adapter boundary", () => {
   });
 
   it("emits removal once, preserves the local player and stops notifications after unsubscribe/dispose", () => {
-    const adapter = new NativeSliceAdapter(origin), events: WorldEvent[] = [], listener = vi.fn((event: WorldEvent) => events.push(event));
+    const adapter = new NativeSliceAdapter(origin, servedCharacterZeroPresentation), events: WorldEvent[] = [], listener = vi.fn((event: WorldEvent) => events.push(event));
     const unsubscribe = adapter.subscribe(listener);
     adapter.dispatch({ type: "despawn", entityId: "local-player" });
     adapter.dispatch({ type: "despawn", entityId: "native-musveren" });

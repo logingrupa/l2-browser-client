@@ -10,6 +10,8 @@ import { nativeCharacterFactory } from "../../src/assets/native/NativeCharacterV
 import type { WorldEntity } from "../../src/world/worldTypes";
 import { nativeVisualClips, nativeVisualFixture } from "../fixtures/nativeVisualFixture";
 import { unlistedActorMaterialPrograms } from "../fixtures/actorMaterialProgramsFixture";
+import { servedCharacterZeroPlayerProfile } from "../support/nativeActorCatalogFixtures";
+import { servedPlayerCharacterProfile } from "../../src/runtime/sandboxCharacterAppearances";
 
 const weaponRecordId = "interlude:item:1:body-part:7:weapon";
 const weaponLookup: NativeCatalogLookup = { status: "converted", key: "item:1", namedGaps: [],
@@ -61,6 +63,13 @@ describe("presentEquippedItem", () => {
     expect(presentEquippedItem("body-part:7", weaponLookup, { asset,
       generatedProfile: { ...generatedProfile, sourceEvidence: { actorClassDefaults: { ...classDefaults, RightHandBone: null } } } }))
       .toEqual({ kind: "gap", reason: "item:1 gap: actor-default-unresolved:RightHandBone" });
+  });
+
+  it("names the class defaults gap for the served character-0 profile, which carries no actorClassDefaults yet", async () => {
+    expect(servedCharacterZeroPlayerProfile.sourceEvidence).not.toHaveProperty("actorClassDefaults");
+    const servedPlayer = servedPlayerCharacterProfile(servedCharacterZeroPlayerProfile, await nativeVisualFixture({ skinned: true }));
+    expect(presentEquippedItem("body-part:7", weaponLookup, { asset: servedPlayer.asset as AssetPackage, generatedProfile: servedPlayer.generatedProfile! }))
+      .toEqual({ kind: "gap", reason: "item:1 gap: class-template-mapping-undecoded" });
   });
 });
 

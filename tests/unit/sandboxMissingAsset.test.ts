@@ -32,7 +32,7 @@ const fakeCatalogIndex: NativeCatalogIndex = {
 const appearanceOfNpc: SandboxAppearanceOfNpc = record => record.modelCatalogId === "musveren:0" ? { appearanceId: "native-musveren" }
   : { unavailableReason: `model ${record.modelCatalogId} is not loaded in this sandbox` };
 
-const player: WorldEntity = { id: "local-player", kind: "local-player", displayName: "Fighter", appearanceId: "native-human-fighter",
+const player: WorldEntity = { id: "local-player", kind: "local-player", displayName: "Fighter", appearanceId: "native-player:character-0",
   health: 100, maximumHealth: 100, position: { x: 0, y: 0, z: 0 }, orientationRadians: 0, animation: "idle" };
 
 describe("sandbox NPC presentation through the catalog index", () => {

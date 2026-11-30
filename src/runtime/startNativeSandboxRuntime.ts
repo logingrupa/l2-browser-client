@@ -10,10 +10,8 @@ function nativeSliceSettingsFromConfiguration(configuration: NativeSandboxConfig
   return {
     playerProfileId: configuration.playerProfileId,
     origin: Vector3.FromArray(configuration.origin),
-    leatherShirt: configuration.leatherShirt,
     materialOverrideEnabled: configuration.materialOverrideEnabled,
     materialEntityId: configuration.materialEntityId,
-    materialSource: configuration.materialSource,
     materialTint: Vector3.FromArray(configuration.materialTint),
     materialRoughness: configuration.materialRoughness,
     flamePreviewEnabled: configuration.flamePreviewEnabled,
