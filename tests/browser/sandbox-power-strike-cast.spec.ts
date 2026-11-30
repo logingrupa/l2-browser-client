@@ -12,7 +12,8 @@ const servedHandnessOneWeapon = { slot: "body-part:7", itemId: 7826 } as const;
 const servedOneHandedSkillClip = "SpAtk01_1HS_MFighter";
 const bareHandedSkillAnimationGap = { status: "gap", reason: "skill-anim-family-value-none:SpAtk01AnimName[0]" };
 const servedOneHandedWaitClip = "Wait_1HS_MFighter";
-const oneHandedSkillAnimationSelection = { status: "selected", clip: servedOneHandedSkillClip, key: "SpAtk01AnimName[1]", weaponTypeName: "WT_1HS",
+const oneHandedSkillAnimationSelection = { status: "selected", slices: [{ key: "SpAtk01AnimName[1]", status: "bound", clip: servedOneHandedSkillClip }],
+  flexibleSlice: null, weaponTypeName: "WT_1HS",
   postWait: { status: "selected", clip: servedOneHandedWaitClip, key: "WaitAnimName[1]", gaps: ["skill-anim-post-wait-combat-flag-unstaged",
     "skill-anim-post-wait-rate-unresolved:pawn+0x6b4", "skill-anim-post-wait-start-untraced:UpdateMovementAnimation"] } };
 const liveCapturePlayAnimRate = 1.0492424965;

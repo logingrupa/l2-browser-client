@@ -1,0 +1,61 @@
+import type { ActorClipClock } from "./actorClipPlayback";
+import type { SkillCastAttackShot, SkillCastSchedule } from "./skillCastSchedule";
+
+export type SkillCastStageTransition =
+  | { readonly kind: "init"; readonly atSeconds: number }
+  | { readonly kind: "slice"; readonly atSeconds: number; readonly slice: number; readonly clip: string }
+  | { readonly kind: "shot"; readonly atSeconds: number; readonly clipSeconds: number; readonly pending: 1 | 2 }
+  | { readonly kind: "ended"; readonly atSeconds: number; readonly reason: "slice-end"; readonly effectEntries: "released-to-lifespan-or-auto-destroy" }
+  | { readonly kind: "ended"; readonly atSeconds: null; readonly reason: "clip-replaced"; readonly effectEntries: "stop-or-cancel-unmapped" };
+
+export interface SkillCastStageRunner {
+  readonly transitions: readonly SkillCastStageTransition[];
+  readonly ended: boolean;
+  observe(clock: ActorClipClock | null, elapsedSeconds: number): readonly SkillCastStageTransition[];
+}
+
+export function startSkillCastStages(schedule: SkillCastSchedule, hasTarget: boolean): SkillCastStageRunner {
+  const transitions: SkillCastStageTransition[] = [{ kind: "init", atSeconds: 0 }], lastSlice = schedule.slices.length - 1;
+  let castSeconds = 0, activeSlice = 0, clipCursorSeconds = Number.NEGATIVE_INFINITY, ended = false;
+  const record = (fresh: SkillCastStageTransition[], transition: SkillCastStageTransition) => {
+    fresh.push(transition); transitions.push(transition);
+    if (transition.kind === "ended") ended = true;
+  };
+  const pendingOfFirstCrossedShot = (attackShots: readonly SkillCastAttackShot[], clipSeconds: number): 0 | 1 | 2 => {
+    const firstCrossedShot = hasTarget ? attackShots.find(shot => shot.clipSeconds > clipCursorSeconds && shot.clipSeconds <= clipSeconds) : undefined;
+    if (firstCrossedShot === undefined) return 0;
+    return firstCrossedShot.notify === schedule.lastShotName ? 2 : 1;
+  };
+  const observeActiveSliceClip = (fresh: SkillCastStageTransition[], clock: ActorClipClock | null) => {
+    const slice = schedule.slices[activeSlice]!;
+    if (slice.clip === null) return;
+    if (clock === null || clock.clip !== slice.clip || clock.elapsedSeconds < clipCursorSeconds) {
+      record(fresh, { kind: "ended", atSeconds: null, reason: "clip-replaced", effectEntries: "stop-or-cancel-unmapped" });
+      return;
+    }
+    const clipSeconds = clock.elapsedSeconds, pending = pendingOfFirstCrossedShot(slice.attackShots, clipSeconds);
+    clipCursorSeconds = clipSeconds;
+    if (pending !== 0) record(fresh, { kind: "shot", atSeconds: castSeconds, clipSeconds, pending });
+  };
+  return {
+    transitions,
+    get ended() { return ended; },
+    observe(clock, elapsedSeconds) {
+      if (ended) return [];
+      const fresh: SkillCastStageTransition[] = [];
+      castSeconds += elapsedSeconds;
+      observeActiveSliceClip(fresh, clock);
+      while (!ended && castSeconds > schedule.aniDuesSeconds[activeSlice]!) {
+        if (activeSlice === lastSlice) {
+          record(fresh, { kind: "ended", atSeconds: castSeconds, reason: "slice-end", effectEntries: "released-to-lifespan-or-auto-destroy" });
+          break;
+        }
+        activeSlice += 1;
+        clipCursorSeconds = Number.NEGATIVE_INFINITY;
+        const clip = schedule.slices[activeSlice]!.clip;
+        if (clip !== null) record(fresh, { kind: "slice", atSeconds: castSeconds, slice: activeSlice, clip });
+      }
+      return fresh;
+    },
+  };
+}

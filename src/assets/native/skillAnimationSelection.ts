@@ -1,7 +1,14 @@
 import type { NativeAnimationFamilyClips } from "./nativeAnimationFamilyClips";
 
-const specialAttackSkillAnimationToken = "S";
-const specialAttackAnimationField = "SpAtk01AnimName";
+interface SkillAnimationTokenSlices {
+  readonly fields: readonly string[];
+  readonly flexibleSlice: number | null;
+}
+
+const skillAnimationSlicesOfToken: ReadonlyMap<string, SkillAnimationTokenSlices> = new Map([
+  ["S", { fields: ["SpAtk01AnimName"], flexibleSlice: null }],
+  ["f", { fields: ["CastMidAnimName", "CastEndAnimName", "MagicThrowAnimName"], flexibleSlice: 1 }],
+]);
 const waitAnimationField = "WaitAnimName";
 const postWaitGaps = [
   "skill-anim-post-wait-combat-flag-unstaged",
@@ -17,8 +24,13 @@ export type SkillAnimationPostWait =
   | { readonly status: "selected"; readonly clip: string; readonly key: string; readonly gaps: readonly string[] }
   | { readonly status: "gap"; readonly reason: string };
 
+export type SkillAnimationSlice<Clip = string> =
+  | { readonly key: string; readonly status: "bound"; readonly clip: Clip }
+  | { readonly key: string; readonly status: "zeroed"; readonly reason: string };
+
 export type SkillAnimationSelection =
-  | { readonly status: "selected"; readonly clip: string; readonly key: string; readonly weaponTypeName: string; readonly postWait: SkillAnimationPostWait }
+  | { readonly status: "selected"; readonly weaponTypeName: string; readonly slices: readonly SkillAnimationSlice[]; readonly flexibleSlice: number | null;
+    readonly postWait: SkillAnimationPostWait }
   | { readonly status: "gap"; readonly reason: string };
 
 function gap(reason: string): SkillAnimationSelection {
@@ -37,12 +49,28 @@ function selectPostWait(weaponType: number, families: NativeAnimationFamilyClips
   return "reason" in read ? { status: "gap", reason: read.reason } : { status: "selected", clip: read.clip, key, gaps: postWaitGaps };
 }
 
+function selectSlice(field: string, weaponType: number, families: NativeAnimationFamilyClips): SkillAnimationSlice {
+  const key = `${field}[${weaponType}]`, read = familyClipOrGap(key, families);
+  return "reason" in read ? { key, status: "zeroed", reason: read.reason } : { key, status: "bound", clip: read.clip };
+}
+
+export function reasonWhenEverySliceIsZeroed(slices: readonly SkillAnimationSlice<unknown>[]): string | null {
+  let firstZeroedReason: string | null = null;
+  for (const slice of slices) {
+    if (slice.status === "bound") return null;
+    firstZeroedReason ??= slice.reason;
+  }
+  return firstZeroedReason;
+}
+
 export function selectSkillAnimation(token: string, weaponType: WeaponAnimTypeRead, families: NativeAnimationFamilyClips): SkillAnimationSelection {
-  if (token !== specialAttackSkillAnimationToken) return gap(`skill-anim-token-undecoded:${token}`);
+  const tokenSlices = skillAnimationSlicesOfToken.get(token);
+  if (tokenSlices === undefined) return gap(`skill-anim-token-undecoded:${token}`);
   if (weaponType.status === "unresolved") return gap(weaponType.reason);
   const weaponTypeName = families.weaponTypeName(weaponType.weaponType);
   if (weaponTypeName === null) return gap(`skill-anim-weapon-type-unknown:${weaponType.weaponType}`);
-  const key = `${specialAttackAnimationField}[${weaponType.weaponType}]`, read = familyClipOrGap(key, families);
-  if ("reason" in read) return gap(read.reason);
-  return { status: "selected", clip: read.clip, key, weaponTypeName, postWait: selectPostWait(weaponType.weaponType, families) };
+  const slices = tokenSlices.fields.map(field => selectSlice(field, weaponType.weaponType, families));
+  const everySliceZeroed = reasonWhenEverySliceIsZeroed(slices);
+  if (everySliceZeroed !== null) return gap(everySliceZeroed);
+  return { status: "selected", weaponTypeName, slices, flexibleSlice: tokenSlices.flexibleSlice, postWait: selectPostWait(weaponType.weaponType, families) };
 }

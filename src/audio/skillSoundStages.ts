@@ -1,5 +1,5 @@
 import type { SkillCastAnimationWiring, SkillCastStageNotice } from "../animation/skillCastAnimationWiring";
-import type { SkillCastStageTransition } from "../animation/skillCastSchedule";
+import type { SkillCastStageTransition } from "../animation/skillCastStageRunner";
 import type { NativeSkillSoundRowJoin } from "../assets/native/nativeCatalogIndex";
 import type { SkillCastEvent } from "../effects/skillCastPresentation";
 import { failureText } from "../runtime/settledTasks";

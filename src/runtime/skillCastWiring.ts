@@ -29,7 +29,7 @@ export interface SkillCastWiring {
   readonly presentations: SkillCastPresentations;
   readonly animation: SkillCastAnimationWiring;
   readonly sound: SkillSoundStages;
-  update(): void;
+  update(elapsedSeconds: number): void;
   release(): void;
 }
 
@@ -67,7 +67,7 @@ export function wireSkillCast(context: SkillCastWiringContext): SkillCastWiring 
     presentations,
     animation,
     sound,
-    update() { animation.update(); sound.update(); },
+    update(elapsedSeconds) { animation.update(elapsedSeconds); sound.update(); },
     release() { sound.release(); animation.release(); presentations.release(); },
   };
 }
