@@ -16,6 +16,7 @@ import { attachNativeCombatAudioControls } from "../../src/audio/nativeCombatAud
 import { combatAudioRoleRoutingDiagnostics } from "../../src/audio/combatAudioRoleRouting";
 import { nativePawnSoundLedger } from "../../src/audio/nativePawnSounds";
 import { createNativeActionCuePreview } from "../../src/audio/nativeActionCuePreview";
+import { servedCharacterOnePlayerProfile } from "../support/nativeActorCatalogFixtures";
 
 const event = (clip: string, type: string, object: string, timeSeconds: number, properties: Record<string, unknown> = {}) =>
   ({ animationSet: "Fixture", clip, normalizedTime: 0, type, object, function: "None", sound: null, timeSeconds, properties,
@@ -674,10 +675,10 @@ describe.skipIf(!stagedCatalog?.combatAudio)("staged combat bundle with the real
 
   it("female special attack: the direct fist_2 cue blocks a fist_2 AttackItem pick on the same pawn (shared IsPlaying)", async () => {
     const staged = (await loadFromDisk())!;
-    const female = await archive("human-female-fighter:0"), monster = await archive("musveren:0");
+    const female = await archive(servedCharacterOnePlayerProfile.catalogId);
     const fake = fakeMixer();
-    const cues = await createNativeActionCuePreview(new Map([["human-female-fighter:0", female], ["musveren:0", monster]]), fake.mixer,
-      { activeCatalogIds: ["human-female-fighter:0", "musveren:0"], includeHumanSpecialAttackCues: true });
+    const cues = await createNativeActionCuePreview(new Map([[servedCharacterOnePlayerProfile.catalogId, female]]), fake.mixer,
+      { activeProfiles: [servedCharacterOnePlayerProfile], includeHumanSpecialAttackCues: true });
     const player = cues.bindActor("local-player", female);
     const special = (elapsedSeconds: number): NativeActorClock => ({ clip: "SpAtk01_1HS_FFighter", mode: "once", elapsedSeconds,
       durationSeconds: 47 / 30, playing: true, completed: false });
@@ -687,7 +688,7 @@ describe.skipIf(!stagedCatalog?.combatAudio)("staged combat bundle with the real
     const clocks = new Map<string, NativeActorClock>();
     const combat = createNativeCombatAudio(staged, fake.mixer, { entity: id => entities.get(id) ?? null, sourceClock: id => clocks.get(id) ?? null,
       selectedEntityId: () => null, suppliedAttack: () => null, paused: () => false }, [
-      { entityId: "local-player", catalogId: "human-female-fighter:0", asset: female, collisionRadiusMetres: .08 }],
+      { entityId: "local-player", catalogId: servedCharacterOnePlayerProfile.catalogId, asset: female, collisionRadiusMetres: .08 }],
       { random: () => randoms.length ? randoms.shift()! : 0 });
     player.start(special(0)); clocks.set("local-player", special(0)); combat.update();
     player.advance(special(0), special(.6));

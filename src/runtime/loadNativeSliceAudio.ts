@@ -1,6 +1,6 @@
 import type { AssetPackage } from "../assets/package/readAssetPackage";
 import { WorldAudioMixer } from "../audio/WorldAudioMixer";
-import { createNativeActionCuePreview, type NativeActionCuePreview } from "../audio/nativeActionCuePreview";
+import { createNativeActionCuePreview, type NativeActionCuePreview, type NativeActionCueProfile } from "../audio/nativeActionCuePreview";
 import { loadNativeWorldAudio, readNativeWorldAudioRecords } from "../assets/native/loadNativeWorldAudio";
 import { createWorldAmbience, type WorldAmbience } from "../audio/worldAmbience";
 import { createWorldMusic, type WorldMusic } from "../audio/worldMusic";
@@ -39,7 +39,7 @@ export interface NativeSliceAudio {
 
 export interface NativeSliceAudioInputs {
   assets: ReadonlyMap<string, AssetPackage>;
-  activeCatalogIds: string[];
+  activeProfiles: readonly NativeActionCueProfile[];
   hasWorldSection: boolean;
   signal: AbortSignal;
   validateLifetime: () => void;
@@ -67,7 +67,7 @@ export async function loadNativeSliceAudio(loads: NativeSliceAudioLoads, inputs:
   inputs.addRelease(() => mixer.dispose());
   inputs.addRelease(mixer.attachGestureUnlock(window));
   const actionCues = await createNativeActionCuePreview(inputs.assets, mixer, {
-    activeCatalogIds: inputs.activeCatalogIds, includeHumanSpecialAttackCues: true,
+    activeProfiles: inputs.activeProfiles, includeHumanSpecialAttackCues: true,
   });
   inputs.addRelease(() => actionCues.dispose());
   const worldAudio: NativeSliceWorldAudioState = { ambience: null, music: null, failure: null, loading: inputs.hasWorldSection, onChange: null };

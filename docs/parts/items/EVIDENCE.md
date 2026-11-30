@@ -10,7 +10,7 @@ ACT-03 breadth started (plan 02-42, 2026-11-10). Items convert from their decode
 - Record ids. One catalog `models` record per item and unit: `interlude:item:<itemId>:body-part:<bodyPart>:weapon` or `...:armor:<raceColumnOrdinal>`. Items that share one unit share one export and one archive and keep their own record.
 - Conversion. `convert_actors.py --item <id>` and `--batch items --limit <n>` convert census-convertible units on the unit ledger (step `items`) into `artifacts/lane-store/actors/l2`. Weapons convert without an animation, armor with the mesh's serialized animation reference. Every package keeps every file its `asset.json` lists (`verify_archive`), and the item step adds no socket or attachment data. A run hashes the converter once and reads the reference client lock once for all units; `--batch items` skips sealed units before the machine-schedule preflight and writes the store catalog at most once per slice, still republishing sealed records the catalog lacks (8a30d1c).
 - Index. `buildNativeCatalogIndex` answers `item:<id>` from the item model records with the slot `equipmentSlotForBodyPart(bodyPart)` builds. The player profile upper record of item 22 keeps its key.
-- Presentation. `presentEquippedItem` attaches a weapon at the hand anchor: the reviewed MFighter and FFighter rigs (`Weapon_R_Bone`), or, for a generated character, the `RightHandBone` of its class defaults when that joint is in the model skin. It is labelled `presentation`; the native attachment transform is unverified. Everything else is a labelled gap: armor in a body-part slot is `equipment-slot-meaning-undecoded:<bodyPart>`, an unanchored weapon names its anchor reason.
+- Presentation. `presentEquippedItem` attaches a weapon at the hand anchor: the `RightHandBone` of the served profile class defaults when that joint is in the model skin. There is no rig fallback. It is labelled `presentation`; the native attachment transform is unverified. Everything else is a labelled gap: armor in a body-part slot is `equipment-slot-meaning-undecoded:<bodyPart>`, an unanchored weapon names its anchor reason.
 - Body-part item lookups resolve through the runtime's served catalog and catalog index (`catalogEquippedItemSource` in `createNativeSliceRuntime`), with no second `catalog.json` or `coverage.json` read (d9950d1). The attachment lifecycle is covered for unequip during a pending lookup or model load, a same-slot swap, gap diagnostic order and dispose, with no leaked anchor or mesh (5620800).
 
 ### Census
@@ -40,7 +40,7 @@ The upper-slot item 22 has the decoded `body_part` 10; its body-part records exi
 
 Actors lane catalog `b070325c...` (161 item records of 282 models):
 
-- `item:1` pass from `tests/browser/sandbox-equip.spec.ts`: equipped by id on the local player, the weapon mesh hangs under the `Weapon_R_Bone` anchor.
+- `item:1` passed from `tests/browser/sandbox-equip.spec.ts` under that catalog: equipped by id on the local player, the weapon mesh hung under the `Weapon_R_Bone` anchor of the deleted reviewed human rig. It no longer reproduces: the anchor now comes only from the served profile `actorClassDefaults` (see Open).
 - The items sweep slice (`LOAD_CHECK_KIND=items LOAD_CHECK_LIMIT=50`) wrote 50 more pass records. 51 pass, 0 failed in `artifacts/lane-store/actors/load-checks/b070325c295c4583bc23d3f46d50b9c7d09713e808e67591ddaf6501aebb1e9d.json`.
 - Lane coverage report: items 96 converted, 8,074 gap, 1,068 pending, loads 51 pass. Coverage counts a census-step gap before an items-step pending row, so its pending count is lower than the item census.
 
@@ -73,7 +73,7 @@ Check after the batch: the integration union catalog 1,810,934 plus the final ac
 
 `NATIVE_STORE_ROOT=actors DEV_PORT=5175 pnpm test:e2e tests/browser/sandbox-equip.spec.ts`, 4 passed on headless SwiftShader (no FPS claim):
 
-- Item 1 at the hand anchor with its load-check record.
+- Item 1 at the hand anchor with its load-check record, on the deleted reviewed human rig anchor. It no longer reproduces until the served profiles carry `actorClassDefaults` (see Open).
 - The first converted armor item outside the profile upper items (item 21, `body_part` 10) on the local player shows `item:21 gap: equipment-slot-meaning-undecoded:10`. Equipping it on a spawned `character:0` keeps that marker at its character gap, because no chargrp row joins a class yet (02-40).
 - Screenshots: `artifacts/item-evidence/equip-weapon-armor-1440x900.png` and `artifacts/item-evidence/equip-weapon-armor-932x430.png`. No horizontal scroll at 430 x 932 portrait.
 
@@ -82,11 +82,11 @@ Check after the batch: the integration union catalog 1,810,934 plus the final ac
 - Breadth: no item is pending. 21 items are `converter-refused` and 17 `animation-reference-missing`; their reasons are in the item gap rows.
 - Which body part an armor replaces is undecoded, so armor never replaces a part on a body-part slot.
 - Weapons with two meshes and armor columns with two or four meshes are `mesh-texture-pairing-undecoded`; the mesh to texture pairing is not decoded.
-- Weapons on generated characters wait on the chargrp class join (02-40, `class-template-mapping-undecoded`).
+- Weapons wait on `sourceEvidence.actorClassDefaults` in the served player profiles: until then, and on actors with no player profile, the anchor is `actor-default-unresolved:RightHandBone`. The weapon-attach check (`tests/browser/sandbox-equip.spec.ts`, which expects the profile `RightHandBone`) reruns once unit 2 is served.
 - The actors lane store is not restaged (STATE.md, Needs Human plan 02-42).
 
 ## Evidence
 
-- Code: `scripts/actors/item_requests.py`, `item_conversion.py`, `item_census.py`, `src/assets/native/nativeCatalogIndex.ts`, `nativeEquippedItemPresentation.ts`, `nativeEquippedBodyPartItems.ts`, `nativeHumanHandAnchor.ts`.
-- Tests: `tests/pipeline/test_item_requests.py`, `tests/pipeline/test_item_conversion_run.py`, `tests/unit/nativeCatalogIndex.test.ts`, `tests/unit/nativeHumanHandAnchor.test.ts`, `tests/unit/nativeEquippedItemPresentation.test.ts`, `tests/unit/nativeEquippedItemSource.test.ts`, `tests/unit/nativeEquippedBodyPartItems.test.ts`, `tests/browser/sandbox-equip.spec.ts`, `tests/browser/load-sweep-items.spec.ts`.
+- Code: `scripts/actors/item_requests.py`, `item_conversion.py`, `item_census.py`, `src/assets/native/nativeCatalogIndex.ts`, `nativeEquippedItemPresentation.ts`, `nativeEquippedBodyPartItems.ts`, `nativeCharacterHandAnchor.ts`.
+- Tests: `tests/pipeline/test_item_requests.py`, `tests/pipeline/test_item_conversion_run.py`, `tests/unit/nativeCatalogIndex.test.ts`, `tests/unit/nativeCharacterHandAnchor.test.ts`, `tests/unit/nativeEquippedItemPresentation.test.ts`, `tests/unit/nativeEquippedItemSource.test.ts`, `tests/unit/nativeEquippedBodyPartItems.test.ts`, `tests/browser/sandbox-equip.spec.ts`, `tests/browser/load-sweep-items.spec.ts`.
 - Summary: `.planning/phases/02-stage-a-breadth/02-42-SUMMARY.md`. Decisions: OVERNIGHT-DECISIONS rows 603 to 614.

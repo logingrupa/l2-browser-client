@@ -21,11 +21,11 @@ import { servedCharacterZeroPresentation } from "../support/localPlayerPresentat
 
 const loadedProfileId = "character-0";
 const loadedAppearanceId = `native-player:${loadedProfileId}`;
-const generatedProfile = { ...fixturePlayerProfile, id: "character-1", chargrpIndex: 1, catalogId: "character-model:1", upperItems: [],
+const characterOneProfile = { ...fixturePlayerProfile, id: "character-1", chargrpIndex: 1, catalogId: "character-model:1", upperItems: [],
   actorScale: [1, 2, 3] as const };
 
 function characterAppearanceSources(catalog = catalogWith({})) {
-  return { catalog, playerProfiles: new Map([[generatedProfile.id, generatedProfile]]),
+  return { catalog, playerProfiles: new Map([[characterOneProfile.id, characterOneProfile]]),
     loadedAppearanceByProfile: new Map([[loadedProfileId, loadedAppearanceId]]), characterProfiles: new Map<string, NativeCharacterProfile>() };
 }
 
@@ -99,22 +99,22 @@ describe("spawn-character presentation through the catalog index", () => {
     expect(resolveSandboxCharacterPresentation(catalogIndexOver(characterLookups), 1, appearanceOf)).toEqual({ appearanceId: "native-player:character-1" });
     expect(sources.characterProfiles.get("native-player:character-1")).toBe(registered);
     expect([...sources.characterProfiles.keys()]).toEqual(["native-player:character-1"]);
-    expect(registered.clips).toEqual(generatedProfile.clips);
+    expect(registered.clips).toEqual(characterOneProfile.clips);
     expect(registered.actorScale?.asArray()).toEqual([1, 2, 3]);
-    expect(registered.generatedProfile).toBe(generatedProfile);
+    expect(registered.handAnchorProfile).toBe(characterOneProfile);
     expect(typeof registered.asset).toBe("function");
   });
 
   it("loads the served profile model on spawn and checks it against the profile", async () => {
-    const model = await modelArchiveFixture(generatedProfile.sourceObject, generatedProfile.sourceSha256);
+    const model = await modelArchiveFixture(characterOneProfile.sourceObject, characterOneProfile.sourceSha256);
     serveStoreFiles(new Map([[model.archive, model.bytes]]));
-    const sources = characterAppearanceSources(catalogWith({ models: [{ id: generatedProfile.catalogId, archive: model.archive, archiveSha256: model.archiveSha256 }] }));
+    const sources = characterAppearanceSources(catalogWith({ models: [{ id: characterOneProfile.catalogId, archive: model.archive, archiveSha256: model.archiveSha256 }] }));
     sandboxCharacterAppearances(sources)({ chargrpIndex: 1, playerProfileId: "character-1", catalogId: "character-model:1" });
     const loader = sources.characterProfiles.get("native-player:character-1")!.asset;
     if (typeof loader !== "function") throw new Error("a served character must load its model on spawn");
-    expect((await loader(new AbortController().signal)).manifest.source.object).toBe(generatedProfile.sourceObject);
-    const mismatched = characterAppearanceSources(catalogWith({ models: [{ id: generatedProfile.catalogId, archive: model.archive, archiveSha256: model.archiveSha256 }] }));
-    mismatched.playerProfiles.set("character-1", { ...generatedProfile, sourceSha256: "c".repeat(64) });
+    expect((await loader(new AbortController().signal)).manifest.source.object).toBe(characterOneProfile.sourceObject);
+    const mismatched = characterAppearanceSources(catalogWith({ models: [{ id: characterOneProfile.catalogId, archive: model.archive, archiveSha256: model.archiveSha256 }] }));
+    mismatched.playerProfiles.set("character-1", { ...characterOneProfile, sourceSha256: "c".repeat(64) });
     sandboxCharacterAppearances(mismatched)({ chargrpIndex: 1, playerProfileId: "character-1", catalogId: "character-model:1" });
     const mismatchedLoader = mismatched.characterProfiles.get("native-player:character-1")!.asset;
     if (typeof mismatchedLoader !== "function") throw new Error("a served character must load its model on spawn");

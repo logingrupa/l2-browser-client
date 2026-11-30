@@ -7,12 +7,12 @@ import type { WorldCommand, WorldEntity, WorldEvent } from "../../src/world/worl
 import { nativeCharacterFactory } from "../../src/assets/native/NativeCharacterVisual";
 import { resolveNativeSpecialAttackPreview } from "../../src/assets/native/nativeSpecialAttackPreview";
 import type { NativeActionCueCoverage } from "../../src/audio/nativeActionCuePreview";
-import type { AssetPackage } from "../../src/assets/package/readAssetPackage";
 import { nativeVisualClips, nativeVisualFixture } from "../fixtures/nativeVisualFixture";
 import { itemlessEquippedItemSource } from "../fixtures/nativeEquippedItemSourceFixture";
 import { committedMoveTypes, sourcedHumanFighterSpeed } from "../fixtures/movement/pawnWorldFixtures";
 import { unlistedActorMaterialPrograms } from "../fixtures/actorMaterialProgramsFixture";
 import { servedCharacterZeroPresentation } from "../support/localPlayerPresentationFixture";
+import { servedCharacterOnePlayerProfile, servedCharacterZeroPlayerProfile } from "../support/nativeActorCatalogFixtures";
 
 const releases: (() => void)[] = [];
 afterEach(() => { for (const release of releases.splice(0).reverse()) release(); });
@@ -80,30 +80,29 @@ describe("explicit special attack preview intent", () => {
 });
 
 describe("source preview selection", () => {
-  function selected(female = false) {
-    const name = female ? "FFighter" : "MFighter";
-    const id = `interlude:assembly:${name}-native-body-face0-hair0`;
-    const asset = { manifest: { id, source: { edition: "interlude", object: `Fighter.${name}_m001_u`,
-      sha256: "8a22d41ceaa78d52a10b856b923462eb8eb08d61b203d0d7904e464857ae988c" } } } as AssetPackage;
-    const coverage: NativeActionCueCoverage[] = [{ assetId: id, clip: `SpAtk01_1HS_${name}`, admitted: 4, uncovered: [] }];
-    return { asset, coverage };
+  const servedProfileCases = [
+    { profile: servedCharacterZeroPlayerProfile, specialAttackClip: "SpAtk01_1HS_MFighter", otherProfile: servedCharacterOnePlayerProfile },
+    { profile: servedCharacterOnePlayerProfile, specialAttackClip: "SpAtk01_1HS_FFighter", otherProfile: servedCharacterZeroPlayerProfile },
+  ];
+  function selected(servedCase = servedProfileCases[0]!) {
+    const coverage: NativeActionCueCoverage[] = [{ assetId: servedCase.profile.assetId, clip: servedCase.specialAttackClip, admitted: 4, uncovered: [] }];
+    return { profile: servedCase.profile, coverage, otherProfile: servedCase.otherProfile };
   }
-  it.each([false, true])("uses only exact active fighter identity and fully admitted direct cues: female=%s", female => {
-    const { asset, coverage } = selected(female);
-    expect(resolveNativeSpecialAttackPreview(asset, coverage)).toEqual({ clip: coverage[0]!.clip, reason: null });
-    expect(resolveNativeSpecialAttackPreview(asset, []).clip).toBeNull();
-    expect(resolveNativeSpecialAttackPreview(asset, [...coverage, ...coverage]).clip).toBeNull();
-    expect(resolveNativeSpecialAttackPreview(asset, [{ ...coverage[0]!, admitted: 3 }]).clip).toBeNull();
-    expect(resolveNativeSpecialAttackPreview(asset, [{ ...coverage[0]!, clip: "Atk01_Hand_MFighter" }]).clip).toBeNull();
+  it.each(servedProfileCases)("keys $specialAttackClip on the served $profile.id source and fully admitted direct cues of its asset", servedCase => {
+    const { profile, coverage, otherProfile } = selected(servedCase);
+    expect(resolveNativeSpecialAttackPreview(profile, coverage)).toEqual({ clip: servedCase.specialAttackClip, reason: null });
+    expect(resolveNativeSpecialAttackPreview(profile, []).clip).toBeNull();
+    expect(resolveNativeSpecialAttackPreview(profile, [...coverage, ...coverage]).clip).toBeNull();
+    expect(resolveNativeSpecialAttackPreview(profile, [{ ...coverage[0]!, admitted: 3 }]).clip).toBeNull();
+    expect(resolveNativeSpecialAttackPreview(profile, [{ ...coverage[0]!, clip: profile.clips.attack }]).clip).toBeNull();
+    expect(resolveNativeSpecialAttackPreview(profile, [{ ...coverage[0]!, assetId: otherProfile.assetId }]).clip).toBeNull();
   });
-  it("rejects another source/assembly without substituting an animation", () => {
-    for (const field of ["sha256", "object", "edition"] as const) {
-      const { asset, coverage } = selected();
-      const altered = structuredClone(asset); Object.assign(altered.manifest.source, { [field]: "changed" });
-      expect(resolveNativeSpecialAttackPreview(altered, coverage).clip).toBeNull();
+  it("rejects another profile source without substituting an animation", () => {
+    for (const field of ["sourceSha256", "sourceObject"] as const) {
+      const { profile, coverage } = selected();
+      expect(resolveNativeSpecialAttackPreview({ ...profile, [field]: "changed" }, coverage))
+        .toEqual({ clip: null, reason: "No verified special-attack preview for this character." });
     }
-    const { asset, coverage } = selected(); asset.manifest.id = "other";
-    expect(resolveNativeSpecialAttackPreview(asset, coverage).clip).toBeNull();
   });
 });
 

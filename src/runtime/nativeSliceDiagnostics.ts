@@ -26,7 +26,7 @@ import type { WorldMusic } from "../audio/worldMusic";
 import type { NativeCombatAudio, NativeCombatInspection } from "../audio/nativeCombatAudio";
 import type { NativeEffectComponentPreview } from "../effects/nativeEffectComponentPreview";
 import type { NativeEffectInitPreview } from "../effects/nativeEffectInitPreview";
-import type { resolveNativeHumanHandAnchor } from "../assets/native/nativeHumanHandAnchor";
+import type { NativeHandAnchorSelection } from "../assets/native/nativeCharacterHandAnchor";
 import type { resolveNativeLocomotionClips } from "../assets/native/nativeLocomotion";
 import type { createWorldPerformanceProbe } from "../engine/worldPerformanceProbe";
 import type { NativeFlameReplayClock, NativeSliceWorld } from "./loadNativeSliceWorld";
@@ -60,7 +60,7 @@ export interface NativeSliceDiagnosticInputs {
   sandboxTarget: SandboxTargetSpawn;
   sandboxTargetProfile: NativeNpcProfile | null;
   worldSourceGaps: readonly SandboxWorldSourceGap[];
-  handAnchor: ReturnType<typeof resolveNativeHumanHandAnchor>;
+  handAnchor: NativeHandAnchorSelection;
   specialAttackPreview: { clip: string | null; reason: string | null };
   locomotionClips: ReturnType<typeof resolveNativeLocomotionClips>;
   world: NativeSliceWorld;
@@ -195,7 +195,7 @@ export function attachNativeSliceDiagnostics(inputs: NativeSliceDiagnosticInputs
 declare global { interface Window { __nativeSlice?: { snapshot(): { entities: ReturnType<EntityRegistry["snapshot"]>; skinMeshes: unknown[];
   attackRecords?: AttackRecord[];
   playerProfile?: NativePlayerProfile;
-  handAnchor?: ReturnType<typeof resolveNativeHumanHandAnchor> & { policy: "converted-source-rig"; nativeCompositionVerified: false };
+  handAnchor?: NativeHandAnchorSelection & { policy: "converted-source-rig"; nativeCompositionVerified: false };
   specialAttackPreview?: { clip: string | null; reason: string | null; policy: "source-animation-preview"; nativeSkillVerified: false };
   effectComponents?: ReturnType<NativeEffectComponentPreview["snapshot"]> | null; effectComponentFailure?: string | null;
   nativeInitEffect?: ReturnType<NativeEffectInitPreview["snapshot"]> | null;

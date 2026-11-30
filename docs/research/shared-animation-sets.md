@@ -34,7 +34,7 @@ The glTF loader calls `normalize(0)` (`glTFLoader.pure.js:1425`), which pads sho
 1. **Animation set package.** One content-addressed archive per `MeshAnimation`, kind `animation-set`: bones in source order with `extras.animationBoneIndex`, no meshes or skins, bone roots listed in `scenes[0].nodes` (otherwise the loader drops the channels), one animation per sequence, clip `extras` and the set's `animationEvents`. `readAssetPackage.ts` and `asset_manifest.py` must accept the kind first.
 2. **Actor archive.** `model.glb` without animations. `asset.json` references the set by SHA-256 and binds by glTF node identity per part.
 3. **Browser.** One set library keyed by archive SHA-256. Per actor and part, `addTargetedAnimation` onto the bound nodes. Clip lengths must not be padded past the model's own subset.
-4. **Consumers to re-pin:** catalog archive and model hashes, `animation_audio_bundle.py`, the alias report, `nativeHumanHandAnchor.ts` glb pins, `NativeActor.ts` clip checks, player profiles, Power Strike source pins, animation audio, the action cue preview, event audio, `NativeCharacterVisual`, `PackagePreview` and `AssetImportPanel`.
+4. **Consumers to re-pin:** catalog archive and model hashes, `animation_audio_bundle.py`, the alias report, `NativeActor.ts` clip checks, player profiles, Power Strike source pins, animation audio, the action cue preview, event audio, `NativeCharacterVisual`, `PackagePreview` and `AssetImportPanel`.
 5. **Pilot:** one Fighter set and one multi-part character, with playback-equal tests, before any migration. The migration writes the main store, so only the integration thread runs it.
 
 ## Browser-only work, no format change

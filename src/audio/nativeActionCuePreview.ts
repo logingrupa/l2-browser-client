@@ -2,11 +2,11 @@ import { sha256, validatePackageModel, type AssetPackage } from "../assets/packa
 import type { NativeActorClock } from "../assets/native/NativeActor";
 import type { WorldAudioMixer, WorldAudioPlaybackReceipt } from "./WorldAudioMixer";
 import { nativePawnSoundLedger } from "./nativePawnSounds";
+import type { NativePlayerProfile } from "../assets/native/loadNativePlayerProfiles";
 
-const sources = [
-  { catalogId: "human-male-fighter:0", assetId: "interlude:assembly:MFighter-native-body-face0-hair0",
-    object: "Fighter.MFighter_m001_u", sourceSha256: "8a22d41ceaa78d52a10b856b923462eb8eb08d61b203d0d7904e464857ae988c",
-    animationSet: "Fighter.MFighter_anim", clip: "Death_MFighter", frames: 51, rate: 15, radius: 30,
+const profileClipSources = [
+  { object: "Fighter.MFighter_m001_u", sourceSha256: "8a22d41ceaa78d52a10b856b923462eb8eb08d61b203d0d7904e464857ae988c",
+    animationSet: "Fighter.MFighter_anim", alias: "death", clip: "Death_MFighter", frames: 51, rate: 15, radius: 30,
     cues: [
       { notify: "Fighter.AnimNotify_Sound756", time: 0.006666667060926557,
         sound: "ChrSound.MHFighter_Basic_Action.MHFighter_Death", sourceObject: "chrsound.MHFighter_Basic_Action.MHFighter_Death",
@@ -25,9 +25,8 @@ const sources = [
         sourceSha256: "a0afd64d23e7e2c89d2d89b196dc082080da89b17bfd6ac3e15ae0bb2d5b919e",
         sha256: "ee160202d59a7109aad53bfbe65314b891defc67ea839d4adfd347e784bef755", bytes: 36036 },
     ] },
-  { catalogId: "human-female-fighter:0", assetId: "interlude:assembly:FFighter-native-body-face0-hair0",
-    object: "Fighter.FFighter_m001_u", sourceSha256: "8a22d41ceaa78d52a10b856b923462eb8eb08d61b203d0d7904e464857ae988c",
-    animationSet: "Fighter.FFighter_anim", clip: "Death_FFighter", frames: 41, rate: 16, radius: 30,
+  { object: "Fighter.FFighter_m001_u", sourceSha256: "8a22d41ceaa78d52a10b856b923462eb8eb08d61b203d0d7904e464857ae988c",
+    animationSet: "Fighter.FFighter_anim", alias: "death", clip: "Death_FFighter", frames: 41, rate: 16, radius: 30,
     cues: [
       { notify: "Fighter.AnimNotify_Sound234", time: 0.21250000735744834,
         sound: "MonSound2.heltor_silenos.h_silenos_wait_alt_1", sourceObject: "monsound2.heltor_silenos.h_silenos_wait_alt_1",
@@ -46,19 +45,16 @@ const sources = [
         sourceSha256: "a0afd64d23e7e2c89d2d89b196dc082080da89b17bfd6ac3e15ae0bb2d5b919e",
         sha256: "ee160202d59a7109aad53bfbe65314b891defc67ea839d4adfd347e784bef755", bytes: 36036 },
     ] },
-  { catalogId: "human-female-fighter:0", assetId: "interlude:assembly:FFighter-native-body-face0-hair0",
-    object: "Fighter.FFighter_m001_u", sourceSha256: "8a22d41ceaa78d52a10b856b923462eb8eb08d61b203d0d7904e464857ae988c",
-    animationSet: "Fighter.FFighter_anim", clip: "Atk01_Hand_FFighter", frames: 46, rate: 30, radius: 30,
+  { object: "Fighter.FFighter_m001_u", sourceSha256: "8a22d41ceaa78d52a10b856b923462eb8eb08d61b203d0d7904e464857ae988c",
+    animationSet: "Fighter.FFighter_anim", alias: "attack", clip: "Atk01_Hand_FFighter", frames: 46, rate: 30, radius: 30,
     cues: [] },
-  { catalogId: "human-male-fighter:0", assetId: "interlude:assembly:MFighter-native-body-face0-hair0",
-    object: "Fighter.MFighter_m001_u", sourceSha256: "8a22d41ceaa78d52a10b856b923462eb8eb08d61b203d0d7904e464857ae988c",
-    animationSet: "Fighter.MFighter_anim", clip: "Atk01_Hand_MFighter", frames: 43, rate: 30, radius: 30,
+  { object: "Fighter.MFighter_m001_u", sourceSha256: "8a22d41ceaa78d52a10b856b923462eb8eb08d61b203d0d7904e464857ae988c",
+    animationSet: "Fighter.MFighter_anim", alias: "attack", clip: "Atk01_Hand_MFighter", frames: 43, rate: 30, radius: 30,
     cues: [] },
 ] as const;
 
 const humanSpecialSources = [
-  { catalogId: "human-male-fighter:0", assetId: "interlude:assembly:MFighter-native-body-face0-hair0",
-    object: "Fighter.MFighter_m001_u", sourceSha256: "8a22d41ceaa78d52a10b856b923462eb8eb08d61b203d0d7904e464857ae988c",
+  { object: "Fighter.MFighter_m001_u", sourceSha256: "8a22d41ceaa78d52a10b856b923462eb8eb08d61b203d0d7904e464857ae988c",
     animationSet: "Fighter.MFighter_anim", clip: "SpAtk01_1HS_MFighter", frames: 47, rate: 30, radius: 30,
     cues: [
       { notify: "Fighter.AnimNotify_Sound681", time: 0.0033333332277834414,
@@ -78,8 +74,7 @@ const humanSpecialSources = [
         sourceSha256: "a0afd64d23e7e2c89d2d89b196dc082080da89b17bfd6ac3e15ae0bb2d5b919e",
         sha256: "ee160202d59a7109aad53bfbe65314b891defc67ea839d4adfd347e784bef755", bytes: 36036 },
     ] },
-  { catalogId: "human-female-fighter:0", assetId: "interlude:assembly:FFighter-native-body-face0-hair0",
-    object: "Fighter.FFighter_m001_u", sourceSha256: "8a22d41ceaa78d52a10b856b923462eb8eb08d61b203d0d7904e464857ae988c",
+  { object: "Fighter.FFighter_m001_u", sourceSha256: "8a22d41ceaa78d52a10b856b923462eb8eb08d61b203d0d7904e464857ae988c",
     animationSet: "Fighter.FFighter_anim", clip: "SpAtk01_1HS_FFighter", frames: 47, rate: 30, radius: 30,
     cues: [
       { notify: "Fighter.AnimNotify_Sound263", time: 0.0033333332277834414,
@@ -125,9 +120,27 @@ export interface NativeActionCuePreview {
     coverage: readonly NativeActionCueCoverage[]; disposed: boolean };
   dispose(): void;
 }
+export type NativeActionCueProfile = Pick<NativePlayerProfile, "catalogId" | "assetId" | "sourceObject" | "sourceSha256" | "clips">;
 export interface NativeActionCuePreviewOptions {
-  activeCatalogIds: readonly string[];
+  activeProfiles: readonly NativeActionCueProfile[];
   includeHumanSpecialAttackCues?: boolean;
+}
+type ActionCueSourceIdentity = { readonly object: string; readonly sourceSha256: string };
+type ActionCueProfileSource = Pick<NativePlayerProfile, "sourceObject" | "sourceSha256">;
+function isSourceOfProfile(source: ActionCueSourceIdentity, profile: ActionCueProfileSource): boolean {
+  return source.object === profile.sourceObject && source.sourceSha256 === profile.sourceSha256;
+}
+function humanSpecialAttackSourceOfProfile(profile: ActionCueProfileSource) {
+  const matches = humanSpecialSources.filter(source => isSourceOfProfile(source, profile));
+  return matches.length === 1 ? matches[0]! : null;
+}
+function sourcesOfProfile(profile: NativeActionCueProfile, includeHumanSpecialAttackCues: boolean) {
+  const boundToProfileClips = profileClipSources.filter(source => isSourceOfProfile(source, profile) && profile.clips[source.alias] === source.clip);
+  const specialAttackSource = includeHumanSpecialAttackCues ? humanSpecialAttackSourceOfProfile(profile) : null;
+  return specialAttackSource ? [...boundToProfileClips, specialAttackSource] : boundToProfileClips;
+}
+export function humanSpecialAttackCueClipOfProfile(profile: ActionCueProfileSource): string | null {
+  return humanSpecialAttackSourceOfProfile(profile)?.clip ?? null;
 }
 type Mixer = Pick<WorldAudioMixer, "register" | "play" | "stopOwner">;
 function record(value: unknown): Record<string, unknown> {
@@ -143,23 +156,23 @@ async function verifiedFile(asset: AssetPackage, path: string): Promise<Uint8Arr
 
 export async function createNativeActionCuePreview(assets: ReadonlyMap<string, AssetPackage>, mixer: Mixer,
   options: NativeActionCuePreviewOptions): Promise<NativeActionCuePreview> {
-  const activeCatalogIds = new Set(options.activeCatalogIds);
   const admitted = new Map<AssetPackage, Map<string, AdmittedClip>>(), registered = new Set<string>();
   const verifiedAssets = new Map<AssetPackage, { animations: ReturnType<typeof validatePackageModel>["animations"]; eventAudio: Record<string, unknown> }>();
   const diagnostics: NativeActionCueDiagnostic[] = [], recent: NativeActionCueDispatch[] = [], coverage: NativeActionCueCoverage[] = [];
   const owners = new Set<NativeActionCuePlayer>();
   let disposed = false, nextOwner = 0, played = 0, dropped = 0;
-  const selectedSources = options.includeHumanSpecialAttackCues === true ? [...sources, ...humanSpecialSources] : sources;
-  for (const source of selectedSources) {
-    if (!activeCatalogIds.has(source.catalogId)) continue;
-    const asset = assets.get(source.catalogId);
-    const report: NativeActionCueCoverage = { assetId: source.assetId, clip: source.clip, admitted: 0, uncovered: [] };
+  const includeHumanSpecialAttackCues = options.includeHumanSpecialAttackCues === true;
+  const activeProfiles = new Map(options.activeProfiles.map(profile => [profile.catalogId, profile]));
+  const selectedSources = [...activeProfiles.values()].flatMap(profile => sourcesOfProfile(profile, includeHumanSpecialAttackCues).map(source => ({ profile, source })));
+  for (const { profile, source } of selectedSources) {
+    const asset = assets.get(profile.catalogId);
+    const report: NativeActionCueCoverage = { assetId: profile.assetId, clip: source.clip, admitted: 0, uncovered: [] };
     coverage.push(report);
-    const reject = (reason: unknown, notify: string | null = null) => diagnostics.push({ assetId: source.assetId, clip: source.clip, notify,
+    const reject = (reason: unknown, notify: string | null = null) => diagnostics.push({ assetId: profile.assetId, clip: source.clip, notify,
       reason: reason instanceof Error ? reason.message : String(reason) });
     try {
-      requireMatch(!!asset, `Missing catalog asset: ${source.catalogId}`);
-      requireMatch(asset.manifest.id === source.assetId && asset.manifest.kind === "model" &&
+      requireMatch(!!asset, `Missing catalog asset: ${profile.catalogId}`);
+      requireMatch(asset.manifest.id === profile.assetId && asset.manifest.kind === "model" &&
         asset.manifest.source.edition === "interlude" && asset.manifest.source.object === source.object &&
         asset.manifest.source.sha256 === source.sourceSha256, "Source asset identity mismatch");
       let verified = verifiedAssets.get(asset);

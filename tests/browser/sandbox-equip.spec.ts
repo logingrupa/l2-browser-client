@@ -99,11 +99,19 @@ async function equip(page: Page, item: EquippableItem, entityId = "local-player"
   await page.evaluate(command => window.__nativeSlice!.dispatch(command), { type: "equip-item", slot: item.slot, itemId: item.itemId, entityId } as const);
 }
 
+async function servedPlayerProfileRightHandBone(page: Page): Promise<string> {
+  const classDefaults = await page.evaluate(() => window.__nativeSlice!.snapshot().playerProfile?.sourceEvidence.actorClassDefaults);
+  const rightHandBone = typeof classDefaults === "object" && classDefaults !== null ? (classDefaults as Record<string, unknown>).RightHandBone : undefined;
+  if (typeof rightHandBone !== "string" || !rightHandBone) throw new Error("the served player profile has no actorClassDefaults RightHandBone");
+  return rightHandBone;
+}
+
 async function expectWeaponUnderHandAnchor(page: Page, weapon: EquippableItem): Promise<void> {
+  const rightHandBone = await servedPlayerProfileRightHandBone(page);
   await expect.poll(async () => {
     const attachment = (await entity(page, "local-player")).attachments.find(candidate => candidate.id === weapon.slot);
     return attachment ? { status: attachment.status, boneName: attachment.boneName, meshes: attachment.attachedMeshNames.length > 0 } : null;
-  }, { timeout: itemLoadTimeout }).toEqual({ status: "ready", boneName: "Weapon_R_Bone", meshes: true });
+  }, { timeout: itemLoadTimeout }).toEqual({ status: "ready", boneName: rightHandBone, meshes: true });
 }
 
 async function equipWeaponAndArmorOnTheLocalPlayer(page: Page): Promise<EquippableItem> {

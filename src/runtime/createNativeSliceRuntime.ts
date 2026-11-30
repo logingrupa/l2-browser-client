@@ -29,7 +29,7 @@ import { createNativeFootstepPreview, NATIVE_FOOTSTEP_WORLD_DEFAULT, type Native
 import { createFootstepGroundSampler } from "../audio/footstepSurfaceGround";
 import { resolveNativeLocomotionClips } from "../assets/native/nativeLocomotion";
 import { resolveNativeSpecialAttackPreview } from "../assets/native/nativeSpecialAttackPreview";
-import { resolveNativeHumanHandAnchor } from "../assets/native/nativeHumanHandAnchor";
+import { resolveNativeCharacterHandAnchor } from "../assets/native/nativeCharacterHandAnchor";
 import { createEffectInspectionCamera } from "../effects/nativeEffectInspectionCamera";
 import { isSceneSuspended } from "../engine/renderSuspension";
 import { sandboxNpcVisualFactory } from "./sandboxNpcVisual";
@@ -148,13 +148,13 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
     boundaryReleases.push(world.release);
     const { section, movers, origin, worldFailure, flames, sky, skyFailure } = world;
     let followFighter = true;
-    const nativeAudio = await loadNativeSliceAudio(audioLoads, { assets, activeCatalogIds: [playerProfile.catalogId],
+    const nativeAudio = await loadNativeSliceAudio(audioLoads, { assets, activeProfiles: [playerProfile],
       hasWorldSection: Boolean(section), signal, validateLifetime, isRuntimeStopped: () => disposed || signal.aborted || scene.isDisposed, addRelease });
     const { mixer: audio, actionCues, listenerFollowsLocalPawn } = nativeAudio;
     const configuredPlayer = profiles.get(appearanceId)!;
     const locomotionClips = resolveNativeLocomotionClips(fighter, configuredPlayer.clips.run, footstepDefinitionsWithoutTileSource, configuredPlayer.clips.walk);
-    const specialAttackPreview = resolveNativeSpecialAttackPreview(fighter, actionCues.inspection().coverage);
-    const handAnchor = resolveNativeHumanHandAnchor(fighter);
+    const specialAttackPreview = resolveNativeSpecialAttackPreview(playerProfile, actionCues.inspection().coverage);
+    const handAnchor = resolveNativeCharacterHandAnchor(playerProfile, fighter);
     profiles.set(appearanceId, { ...configuredPlayer, clips: { ...configuredPlayer.clips,
       ...(locomotionClips.walkClip ? { walk: locomotionClips.walkClip } : {}),
       ...(specialAttackPreview.clip ? { specialAttack: specialAttackPreview.clip } : {}),
