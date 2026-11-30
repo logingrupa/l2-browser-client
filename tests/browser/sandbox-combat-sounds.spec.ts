@@ -1,0 +1,70 @@
+import { expect, test, type Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { desktopViewport } from "./browserViewports";
+import { nativeSandboxStaged, nativeSandboxStagingRequirement, sandboxStartRoute } from "./nativeSandboxRoute";
+import { newestSpawnedNpcEntityId } from "./support/newestSpawnedNpcEntityId";
+
+const gremlinNpcId = 20001;
+const worldReadyTimeout = 240_000;
+const modelLoadTimeout = 90_000;
+const combatSoundTimeout = 30_000;
+const standingGapNames = ["cursed-weapon-level-source", "riding-weapon-type", "soulshot-wire-argument-hop", "radius-attenuation",
+  "shield-defense-fallback", "equipped-item-bundles-not-built"];
+
+test.skip(process.env.NATIVE_STORE_ROOT !== undefined, "runs on the served store; unset NATIVE_STORE_ROOT");
+test.skip(!nativeSandboxStaged, nativeSandboxStagingRequirement);
+
+function servedCombatAudioIds(): readonly string[] {
+  const catalog = JSON.parse(readFileSync(resolve("public/l2/catalog.json"), "utf8")) as { combatAudio?: { id: string }[] };
+  return (catalog.combatAudio ?? []).map(record => record.id);
+}
+
+const combatInspection = (page: Page) => page.evaluate(() => {
+  if (!window.__nativeSlice) throw new Error("Native slice is not ready.");
+  const combat = window.__nativeSlice.snapshot().nativeAudio?.combat;
+  if (!combat) throw new Error("The native slice snapshot has no combat sound inspection.");
+  return combat;
+});
+
+const actorSoundNotes = (page: Page) => page.getByTestId("sandbox-actor-sounds-note").allTextContents();
+
+test.describe("sandbox combat sounds at 1440 x 900", () => {
+  test.use({ viewport: desktopViewport });
+
+  test("a supplied attack plays the local player's chargrp attack sound and the Gremlin's defense, with the damage gate and the named gaps listed", async ({ page }) => {
+    test.setTimeout(worldReadyTimeout + 4 * modelLoadTimeout);
+    const servedIds = servedCombatAudioIds();
+    test.skip(!servedIds.some(id => id.startsWith("actor-sounds:character:")), "the served catalog holds no actor-sounds:character bundle yet");
+    const pageErrors: string[] = [];
+    page.on("pageerror", error => pageErrors.push(error.message));
+    await page.goto(sandboxStartRoute);
+    await expect(page.locator('body[data-world-state="ready"]')).toHaveCount(1, { timeout: worldReadyTimeout });
+    await page.getByTestId("dev-sheet-toggle").click();
+    await page.getByTestId("dev-tab-sandbox").click();
+    await expect.poll(async () => (await actorSoundNotes(page)).find(text => text.startsWith("local-player: ")) ?? "", { timeout: modelLoadTimeout })
+      .toMatch(/^local-player: actor-sounds:character:\d+ loaded, notify cues owned by the action cue preview; attack voice group 0: actor-sounds:character:\d+:attack-voice:0 (loaded|not in catalog)$/);
+    await page.getByTestId("sandbox-spawn-npc-npcId").fill(String(gremlinNpcId));
+    await page.getByTestId("sandbox-spawn-npc-submit").click();
+    const gremlinEntityId = await newestSpawnedNpcEntityId(page, gremlinNpcId);
+    await expect.poll(async () => (await actorSoundNotes(page)).some(text => text.startsWith(`${gremlinEntityId}: actor-sounds:npc:${gremlinNpcId} bound`)),
+      { timeout: modelLoadTimeout }).toBe(true);
+    await page.evaluate(targetId => window.__nativeSlice!.dispatch({ type: "attack", targetId, flags: 0, soulshot: false }), gremlinEntityId);
+    await expect.poll(async () => (await combatInspection(page)).recent.map(record => record.role), { timeout: combatSoundTimeout })
+      .toEqual(expect.arrayContaining(["attackItem", "defense", "damage"]));
+    const combat = await combatInspection(page);
+    const roleRecord = (role: string) => combat.recent.find(record => record.role === role)!;
+    expect(roleRecord("attackItem")).toMatchObject({ attackerId: "local-player", targetId: gremlinEntityId, pawnId: "local-player", outcome: "played",
+      gain: 0.9803921580314636, radiusUnits: 30 });
+    expect(roleRecord("attackItem").detail).toMatch(/^chargrp\.attack_sound\[\d\/\d\] /);
+    expect(roleRecord("defense")).toMatchObject({ pawnId: gremlinEntityId, outcome: "played" });
+    expect(roleRecord("defense").detail).toMatch(/^npcgrp\.defense_sound/);
+    expect(["played", "skipped"]).toContain(roleRecord("damage").outcome);
+    expect(roleRecord("damage").detail).toMatch(/npcgrp|Random/);
+    expect(combat.namedGaps.map(gap => gap.name)).toEqual(expect.arrayContaining(standingGapNames));
+    await page.evaluate(targetId => window.__nativeSlice!.dispatch({ type: "attack", targetId, flags: 0x40, soulshot: false }), gremlinEntityId);
+    await expect.poll(async () => (await combatInspection(page)).recent.some(record => record.role === "shield" && record.detail === "shield-defense-fallback"),
+      { timeout: combatSoundTimeout }).toBe(true);
+    expect(pageErrors).toEqual([]);
+  });
+});
