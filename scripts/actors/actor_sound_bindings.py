@@ -5,7 +5,7 @@ from actors.actor_unit_inventory import decoded_string_values
 from actors.npc_requests import GAP_STATUS, SOUND_IDENTITY_UNRESOLVED_REASON
 from actors.skill_unit_inventory import SKILL_SOUND_ROW_UNIT_KIND
 from native_assets_lib.combat_audio_bundle import ADMITTED, POLICY, RECIPE_KIND
-from native_assets_lib.skill_audio_bundle import NUMERIC_FIELDS as SKILL_SOUND_NUMERIC_FIELDS
+from native_assets_lib.skill_audio_bundle import VOICE_BANK_SOUND_RADIUS_FIELD, VOICE_BANK_SOUND_VOLUME_FIELD
 from native_store.gap_rows import QUALIFIED_OBJECT_NAME_PATTERN
 
 ACTOR_SOUND_BUNDLE_ID_PREFIX = 'actor-sounds:'
@@ -13,7 +13,6 @@ ACTOR_SOUND_STEP = 'actor-sounds'
 AUDIO_PART_NAME = 'audio'
 EMPTY_REFERENCE_STATUS = 'empty'
 NPC_NATIVE_NUMERIC_FIELDS = {'soundRadius': 'sound_vol', 'soundVolume': 'sound_radius', 'soundRandom': 'sound_random'}
-VOICE_BANK_SOUND_VOLUME_FIELD, VOICE_BANK_SOUND_RADIUS_FIELD = SKILL_SOUND_NUMERIC_FIELDS[-2:]
 VOICE_BANK_NATIVE_NUMERIC_FIELDS = {'soundVolume': VOICE_BANK_SOUND_VOLUME_FIELD, 'soundRadius': VOICE_BANK_SOUND_RADIUS_FIELD}
 ACTOR_SOUND_RECIPE_DESCRIPTION = ('Generated actor sound bundle: every role routes to a decoded column only through a route bound from the '
                                   'decoded table descriptor and the pinned static route proof; unbound roles stay out and are gap rows.')
