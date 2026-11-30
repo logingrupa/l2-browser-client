@@ -6,7 +6,7 @@ export type SkillCastClockStop =
 
 export interface PlayedSkillCast {
   readonly cast: number;
-  readonly runner: Pick<SkillCastStageRunner, "castSeconds" | "transitions">;
+  readonly runner: Pick<SkillCastStageRunner, "castSeconds" | "castSecondsUntilNextShot" | "transitions">;
 }
 
 function shotOf(played: PlayedSkillCast) {
@@ -21,7 +21,7 @@ export function skillCastClockStopReached(stop: SkillCastClockStop, played: Play
 export function skillCastClockStep(stop: SkillCastClockStop | null, played: PlayedSkillCast | null, frameSeconds: number): number {
   if (stop === null || played === null || played.cast !== stop.cast) return frameSeconds;
   if (skillCastClockStopReached(stop, played)) return 0;
-  return stop.kind === "shot" ? frameSeconds : Math.min(frameSeconds, stop.castSeconds - played.runner.castSeconds);
+  return Math.min(frameSeconds, stop.kind === "shot" ? played.runner.castSecondsUntilNextShot : stop.castSeconds - played.runner.castSeconds);
 }
 
 export function skillCastClockStopRefusal(stop: SkillCastClockStop, playedCasts: number, played: PlayedSkillCast | null): string | null {

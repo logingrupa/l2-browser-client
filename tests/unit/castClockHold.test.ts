@@ -10,9 +10,11 @@ import { Scene } from "@babylonjs/core/scene";
 import type { SkillCastScheduleInspection } from "../../src/animation/skillCastAnimationWiring";
 import type { SkillCastClockStop } from "../../src/animation/skillCastClockStop";
 import type { SkillDispatchEffectActorInspection } from "../../src/effects/skillDispatchEffectActor";
+import type { SkillDispatchEffectCastInspection } from "../../src/effects/skillDispatchEffectCast";
 import { createCastClockHolds, type CastClockHoldSources } from "../../src/runtime/castClockHold";
 
 const initActorObject = "lineageeffect.s_u002_a";
+const shotActorObject = "lineageeffect.p_u004_a";
 const halfSecondStop: SkillCastClockStop = { cast: 1, kind: "cast-seconds", castSeconds: .5 };
 const scheduledAtHalfSecond = { status: "scheduled", castSeconds: .5, transitions: [] } as unknown as SkillCastScheduleInspection;
 
@@ -24,6 +26,7 @@ function initActor(status: SkillDispatchEffectActorInspection["status"], end: Sk
 describe("cast clock hold", () => {
   let engine: NullEngine, scene: Scene, particles: Mesh, stopReached: boolean, schedule: SkillCastScheduleInspection | null;
   let actors: SkillDispatchEffectActorInspection[], copies: number, sources: CastClockHoldSources;
+  let dispatchStatus: SkillDispatchEffectCastInspection["status"], dispatchGaps: string[];
   const renderFrame = () => { engine.beginFrame(); scene.render(); engine.endFrame(); };
   beforeEach(() => {
     engine = new NullEngine(); scene = new Scene(engine);
@@ -33,12 +36,12 @@ describe("cast clock hold", () => {
     particles = MeshBuilder.CreatePlane(`${initActorObject} particles`, { size: 1 }, scene);
     particles.parent = root;
     particles.thinInstanceSetBuffer("matrix", Float32Array.from([...Matrix.Identity().asArray(), ...Matrix.Translation(2, 0, 0).asArray()]), 16);
-    stopReached = false; schedule = scheduledAtHalfSecond; actors = []; copies = 0;
+    stopReached = false; schedule = scheduledAtHalfSecond; actors = []; copies = 0; dispatchStatus = "placed"; dispatchGaps = [];
     sources = {
       animation: { holdClock: vi.fn(), releaseClock: vi.fn(), clockStopReached: () => stopReached,
         inspection: () => ({ casts: 1, played: 1, skill: "3:1", token: "S", selection: null, schedule }) },
       effects: () => ({ casts: 1, liveActors: actors.length,
-        lastCast: { cast: 1, skill: "3:1", status: "placed", actors, unplaced: [], effectActorReferences: [], gaps: [] } }),
+        lastCast: { cast: 1, skill: "3:1", status: dispatchStatus, actors, unplaced: [], effectActorReferences: [], gaps: dispatchGaps } }),
     };
   });
   afterEach(() => { vi.restoreAllMocks(); scene.dispose(); engine.dispose(); });
@@ -85,6 +88,24 @@ describe("cast clock hold", () => {
     renderFrame();
     await expect(empty).resolves.toMatchObject({ framesHeldBeforeDrawn: 0,
       effectActors: [{ actorObject: initActorObject, status: "playing", liveParticles: 0, particleMeshes: [] }] });
+  });
+
+  it("waits for a loading dispatch cast, then rejects a named actor its placed cast never spawned or a cast with no dispatch effects", async () => {
+    const holds = createCastClockHolds(scene, sources, () => "frame copy");
+    stopReached = true; dispatchStatus = "loading";
+    let settled = false;
+    const missing = holds.hold({ stop: { cast: 1, kind: "shot" }, drawnActorObject: shotActorObject });
+    missing.catch(() => undefined).finally(() => { settled = true; });
+    renderFrame(); renderFrame();
+    await Promise.resolve();
+    expect(settled).toBe(false);
+    dispatchStatus = "placed"; dispatchGaps = ["skill-effect-shot-pending-unmatched:1"];
+    renderFrame();
+    await expect(missing).rejects.toThrow(`${shotActorObject} was not spawned by the held stop of dispatch cast 1 (placed): skill-effect-shot-pending-unmatched:1`);
+    sources = { ...sources, effects: () => ({ unavailable: "skill-effect-presentation-unwired" }) };
+    const withoutDispatch = createCastClockHolds(scene, sources, () => "frame copy").hold({ stop: { cast: 1, kind: "shot" }, drawnActorObject: shotActorObject });
+    renderFrame();
+    await expect(withoutDispatch).rejects.toThrow(`${shotActorObject} has no skill dispatch effect cast to spawn in.`);
   });
 
   it("rejects on a schedule gap, when a new hold supersedes it and when released, and releases the clock", async () => {

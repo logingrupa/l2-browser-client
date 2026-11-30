@@ -18,6 +18,7 @@ interface EffectActorFrame {
 export interface CapturedCastFrame {
   readonly castSeconds: number | null;
   readonly shotTransitionCastSeconds: number | null;
+  readonly shotPastNotifyCastSeconds: number | null;
   readonly framesHeldBeforeDrawn: number | null;
   readonly heldEffectActors: readonly HeldSkillEffectActor[];
   readonly effectActors: readonly EffectActorFrame[];
@@ -26,10 +27,9 @@ export interface CapturedCastFrame {
   readonly pngDataUrl: string;
 }
 
-interface CastFrameCaptureRequest {
-  readonly castCommand: CastCommand | null;
-  readonly moments: readonly CastFrameMoment[];
-}
+type CastFrameCaptureRequest =
+  | { readonly kind: "no-cast" }
+  | { readonly kind: "held-cast"; readonly castCommand: CastCommand; readonly moments: readonly CastFrameMoment[] };
 
 export function pngBytesOf(frame: CapturedCastFrame): Buffer {
   const [, base64] = frame.pngDataUrl.split(",");
@@ -37,7 +37,7 @@ export function pngBytesOf(frame: CapturedCastFrame): Buffer {
   return Buffer.from(base64, "base64");
 }
 
-async function captureFramesInPage({ castCommand, moments }: CastFrameCaptureRequest): Promise<CapturedCastFrame[]> {
+async function captureFramesInPage(request: CastFrameCaptureRequest): Promise<CapturedCastFrame[]> {
   const nativeSlice = window.__nativeSlice!;
   const { holdCastClock, releaseCastClock, copyNextRenderedFrame, captureFrameVariants, worldPositionScreenPoint } = nativeSlice;
   if (holdCastClock === undefined || releaseCastClock === undefined || copyNextRenderedFrame === undefined || captureFrameVariants === undefined
@@ -55,6 +55,7 @@ async function captureFramesInPage({ castCommand, moments }: CastFrameCaptureReq
   const describeFrame = async (frameCopy: OffscreenCanvas, held: HeldCastFrame<OffscreenCanvas> | null): Promise<CapturedCastFrame> => {
     const snapshot = nativeSlice.snapshot(), schedule = snapshot.skillCast?.animation.schedule, effects = snapshot.skillCast?.effects;
     const shot = schedule?.status === "scheduled" ? schedule.transitions.find(transition => transition.kind === "shot") : undefined;
+    const shotPastNotifyCastSeconds = schedule?.status === "scheduled" && shot?.kind === "shot" ? (shot.clipSeconds - shot.notifyClipSeconds) / schedule.playRate : null;
     const playingActors = (effects && "lastCast" in effects ? effects.lastCast?.actors ?? [] : []).filter(actor => actor.status === "playing");
     const actorObjects = [...new Set(playingActors.map(actor => actor.actorObject))];
     const variants = actorObjects.length === 0 ? [] : await captureFrameVariants([{ kind: "as-drawn" },
@@ -63,12 +64,14 @@ async function captureFramesInPage({ castCommand, moments }: CastFrameCaptureReq
       screenPoints: playingActors.filter(actor => actor.actorObject === actorObject)
         .map(actor => worldPositionScreenPoint(actor.location[0], actor.location[1], actor.location[2])),
       pixelsDrawnByActor: variants[index + 1]!.pixelsDifferingFromFirst }));
-    return { castSeconds: held?.castSeconds ?? null, shotTransitionCastSeconds: shot?.atSeconds ?? null, framesHeldBeforeDrawn: held?.framesHeldBeforeDrawn ?? null,
+    return { castSeconds: held?.castSeconds ?? null, shotTransitionCastSeconds: shot?.atSeconds ?? null, shotPastNotifyCastSeconds,
+      framesHeldBeforeDrawn: held?.framesHeldBeforeDrawn ?? null,
       heldEffectActors: held?.effectActors ?? [], effectActors,
       camera: snapshot.camera ? { target: snapshot.camera.target, alpha: snapshot.camera.alpha, beta: snapshot.camera.beta, radius: snapshot.camera.radius } : null,
       canvasSize: { width: frameCopy.width, height: frameCopy.height }, pngDataUrl: await encodePng(frameCopy) };
   };
-  if (castCommand === null) return [await describeFrame(await copyNextRenderedFrame(), null)];
+  if (request.kind === "no-cast") return [await describeFrame(await copyNextRenderedFrame(), null)];
+  const { castCommand, moments } = request;
   const cast = (nativeSlice.snapshot().skillCast?.animation.played ?? 0) + 1, frames: CapturedCastFrame[] = [];
   try {
     for (const [index, moment] of moments.entries()) {
@@ -83,11 +86,11 @@ async function captureFramesInPage({ castCommand, moments }: CastFrameCaptureReq
 }
 
 export async function captureNoCastFrame(page: Page): Promise<CapturedCastFrame> {
-  const [frame] = await page.evaluate(captureFramesInPage, { castCommand: null, moments: [] });
+  const [frame] = await page.evaluate(captureFramesInPage, { kind: "no-cast" } as const);
   return frame!;
 }
 
 export async function castAndCaptureHeldFrames(page: Page, castCommand: CastCommand, moments: readonly CastFrameMoment[]): Promise<CapturedCastFrame[]> {
   if (moments.length === 0) throw new RangeError("Capture at least one cast moment.");
-  return page.evaluate(captureFramesInPage, { castCommand, moments });
+  return page.evaluate(captureFramesInPage, { kind: "held-cast", castCommand, moments } as const);
 }

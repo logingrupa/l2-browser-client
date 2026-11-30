@@ -4,7 +4,7 @@ import type { SkillCastAttackShot, SkillCastSchedule } from "./skillCastSchedule
 export type SkillCastStageTransition =
   | { readonly kind: "init"; readonly atSeconds: number; readonly shotTimeSeconds: number }
   | { readonly kind: "slice"; readonly atSeconds: number; readonly slice: number; readonly clip: string }
-  | { readonly kind: "shot"; readonly atSeconds: number; readonly clipSeconds: number; readonly pending: 1 | 2 }
+  | { readonly kind: "shot"; readonly atSeconds: number; readonly clipSeconds: number; readonly notifyClipSeconds: number; readonly pending: 1 | 2 }
   | { readonly kind: "ended"; readonly atSeconds: number; readonly reason: "slice-end"; readonly effectEntries: "released-to-lifespan-or-auto-destroy" }
   | { readonly kind: "ended"; readonly atSeconds: null; readonly reason: "clip-replaced"; readonly effectEntries: "stop-or-cancel-unmapped" };
 
@@ -12,6 +12,7 @@ export interface SkillCastStageRunner {
   readonly transitions: readonly SkillCastStageTransition[];
   readonly ended: boolean;
   readonly castSeconds: number;
+  readonly castSecondsUntilNextShot: number;
   observe(clock: ActorClipClock | null, elapsedSeconds: number): readonly SkillCastStageTransition[];
 }
 
@@ -22,10 +23,11 @@ export function startSkillCastStages(schedule: SkillCastSchedule, hasTarget: boo
     fresh.push(transition); transitions.push(transition);
     if (transition.kind === "ended") ended = true;
   };
-  const pendingOfFirstCrossedShot = (attackShots: readonly SkillCastAttackShot[], clipSeconds: number): 0 | 1 | 2 => {
-    const firstCrossedShot = hasTarget ? attackShots.find(shot => shot.clipSeconds > clipCursorSeconds && shot.clipSeconds <= clipSeconds) : undefined;
-    if (firstCrossedShot === undefined) return 0;
-    return firstCrossedShot.notify === schedule.lastShotName ? 2 : 1;
+  const firstCrossedShotOf = (attackShots: readonly SkillCastAttackShot[], clipSeconds: number): SkillCastAttackShot | undefined =>
+    hasTarget ? attackShots.find(shot => shot.clipSeconds > clipCursorSeconds && shot.clipSeconds <= clipSeconds) : undefined;
+  const castSecondsUntilNextShot = (): number => {
+    const nextShot = ended || !hasTarget ? undefined : schedule.slices[activeSlice]!.attackShots.find(shot => shot.clipSeconds > clipCursorSeconds);
+    return nextShot === undefined ? Number.POSITIVE_INFINITY : (nextShot.clipSeconds - Math.max(clipCursorSeconds, 0)) / schedule.playRate;
   };
   const observeActiveSliceClip = (fresh: SkillCastStageTransition[], clock: ActorClipClock | null) => {
     const slice = schedule.slices[activeSlice]!;
@@ -34,14 +36,17 @@ export function startSkillCastStages(schedule: SkillCastSchedule, hasTarget: boo
       record(fresh, { kind: "ended", atSeconds: null, reason: "clip-replaced", effectEntries: "stop-or-cancel-unmapped" });
       return;
     }
-    const clipSeconds = clock.elapsedSeconds, pending = pendingOfFirstCrossedShot(slice.attackShots, clipSeconds);
+    const clipSeconds = clock.elapsedSeconds, crossedShot = firstCrossedShotOf(slice.attackShots, clipSeconds);
     clipCursorSeconds = clipSeconds;
-    if (pending !== 0) record(fresh, { kind: "shot", atSeconds: castSeconds, clipSeconds, pending });
+    if (crossedShot === undefined) return;
+    record(fresh, { kind: "shot", atSeconds: castSeconds, clipSeconds, notifyClipSeconds: crossedShot.clipSeconds,
+      pending: crossedShot.notify === schedule.lastShotName ? 2 : 1 });
   };
   return {
     transitions,
     get ended() { return ended; },
     get castSeconds() { return castSeconds; },
+    get castSecondsUntilNextShot() { return castSecondsUntilNextShot(); },
     observe(clock, elapsedSeconds) {
       castSeconds += elapsedSeconds;
       if (ended) return [];

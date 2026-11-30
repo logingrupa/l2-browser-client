@@ -1,4 +1,6 @@
+import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import type { Node } from "@babylonjs/core/node";
+import type { Scene } from "@babylonjs/core/scene";
 import type { NativeBoneAnchorView } from "../assets/native/NativeActor";
 import type { RotatorUnits } from "../shared/math/rotator";
 import type { SourcePosition, WorldPosition } from "../world/sourceFrame";
@@ -136,6 +138,10 @@ export function skillEffectActorObjectOf(node: Node): string | null {
     if (typeof actorObject === "string") return actorObject;
   }
   return null;
+}
+
+export function visibleMeshesOfSkillEffectActor(scene: Scene, actorObject: string): Mesh[] {
+  return scene.meshes.filter((mesh): mesh is Mesh => mesh instanceof Mesh && mesh.isVisible && mesh.isEnabled() && skillEffectActorObjectOf(mesh) === actorObject);
 }
 
 function pointOf(position: { readonly x: number; readonly y: number; readonly z: number }): readonly [number, number, number] {

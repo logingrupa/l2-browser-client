@@ -1,9 +1,9 @@
-import { Mesh } from "@babylonjs/core/Meshes/mesh";
+import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import type { Scene } from "@babylonjs/core/scene";
 import type { SkillCastAnimationWiring } from "../animation/skillCastAnimationWiring";
 import type { SkillCastClockStop } from "../animation/skillCastClockStop";
 import { refreshedParticleMeshBox } from "../effects/particles/render/particleInstances";
-import { skillEffectActorObjectOf, type SkillDispatchEffectActorInspection } from "../effects/skillDispatchEffectActor";
+import { visibleMeshesOfSkillEffectActor, type SkillDispatchEffectActorInspection } from "../effects/skillDispatchEffectActor";
 import type { SkillDispatchEffectCastInspection } from "../effects/skillDispatchEffectCast";
 import type { SkillCastEffectsOutcome } from "./skillCastWiring";
 
@@ -48,29 +48,30 @@ function lastDispatchCastOf(effects: SkillCastEffectsOutcome): SkillDispatchEffe
   return "lastCast" in effects ? effects.lastCast : null;
 }
 
-function drawnParticleMeshes(scene: Scene, actorObject: string): Mesh[] {
-  return scene.meshes.filter((mesh): mesh is Mesh => mesh instanceof Mesh && mesh.isVisible && mesh.isEnabled() && skillEffectActorObjectOf(mesh) === actorObject);
-}
-
 function heldParticleMesh(mesh: Mesh): HeldParticleMesh {
   const box = refreshedParticleMeshBox(mesh), extent = box.maximumWorld.subtract(box.minimumWorld);
   return { meshId: mesh.id, instances: mesh.thinInstanceCount, worldExtent: [extent.x, extent.y, extent.z] };
 }
 
 function heldEffectActor(scene: Scene, actor: SkillDispatchEffectActorInspection): HeldSkillEffectActor {
-  const particleMeshes = actor.status === "playing" ? drawnParticleMeshes(scene, actor.actorObject).map(heldParticleMesh) : [];
+  const particleMeshes = actor.status === "playing" ? visibleMeshesOfSkillEffectActor(scene, actor.actorObject).map(heldParticleMesh) : [];
   return { actorObject: actor.actorObject, status: actor.status, lifeSpanRemainingSeconds: actor.lifeSpan?.remainingSeconds ?? null,
     liveParticles: particleMeshes.reduce((sum, mesh) => sum + mesh.instances, 0), particleMeshes };
 }
 
 function drawnActorIsReady(scene: Scene, dispatchCast: SkillDispatchEffectCastInspection | null, actorObject: string | null): boolean {
   if (actorObject === null) return true;
-  const unplaced = dispatchCast?.unplaced.find(candidate => candidate.actorObject === actorObject);
+  if (dispatchCast === null) throw new Error(`${actorObject} has no skill dispatch effect cast to spawn in.`);
+  const unplaced = dispatchCast.unplaced.find(candidate => candidate.actorObject === actorObject);
   if (unplaced !== undefined) throw new Error(`${actorObject} was not placed at ${unplaced.stage}: ${unplaced.reason}`);
-  const actor = dispatchCast?.actors.filter(candidate => candidate.actorObject === actorObject).at(-1);
-  if (actor === undefined || actor.status === "loading") return false;
+  const actor = dispatchCast.actors.filter(candidate => candidate.actorObject === actorObject).at(-1);
+  if (actor === undefined && dispatchCast.status === "loading") return false;
+  if (actor === undefined) {
+    throw new Error(`${actorObject} was not spawned by the held stop of dispatch cast ${dispatchCast.cast} (${dispatchCast.status}): ${dispatchCast.gaps.join(", ")}`);
+  }
+  if (actor.status === "loading") return false;
   if (actor.status === "destroyed") throw new Error(`${actorObject} ended (${actor.end}) while the cast clock was held${actor.failure === null ? "" : `: ${actor.failure}`}`);
-  return drawnParticleMeshes(scene, actorObject).every(mesh => mesh.isReady(true));
+  return visibleMeshesOfSkillEffectActor(scene, actorObject).every(mesh => mesh.isReady(true));
 }
 
 export function createCastClockHolds<FrameCopy>(scene: Scene, sources: CastClockHoldSources, copyFrame: () => FrameCopy): CastClockHolds<FrameCopy> {

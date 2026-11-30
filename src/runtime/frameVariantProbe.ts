@@ -5,7 +5,7 @@ import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import type { Node } from "@babylonjs/core/node";
 import type { Scene } from "@babylonjs/core/scene";
 import { bspDrawNativeMaterialOf, type BspDrawInspection, type NativeMaterial } from "../materials/ue2/babylon/material";
-import { skillEffectActorObjectOf } from "../effects/skillDispatchEffectActor";
+import { visibleMeshesOfSkillEffectActor } from "../effects/skillDispatchEffectActor";
 import type { DrawCullMode } from "../shared/drawCullMode";
 
 export type FrameVariant =
@@ -60,13 +60,8 @@ function applyFrameVariant(materials: readonly DrawnBspMaterial[], variant: Fram
   if (variant.kind === "bsp-ambient-off") for (const { native, drawn, sky } of materials) if (!sky && drawn.colourModifierStage.sunZoneAmbient) native.setBspAmbient(null);
 }
 
-function visibleMeshesOfSkillEffectActor(scene: Scene, variant: FrameVariant): AbstractMesh[] {
-  if (variant.kind !== "skill-effect-actor-hidden") return [];
-  return scene.meshes.filter(mesh => mesh.isVisible && skillEffectActorObjectOf(mesh) === variant.actorObject);
-}
-
 function renderVariantTarget(scene: Scene, target: RenderTargetTexture, variant: FrameVariant): void {
-  const hiddenMeshes = visibleMeshesOfSkillEffectActor(scene, variant);
+  const hiddenMeshes = variant.kind === "skill-effect-actor-hidden" ? visibleMeshesOfSkillEffectActor(scene, variant.actorObject) : [];
   for (const mesh of hiddenMeshes) mesh.isVisible = false;
   try { target.render(); } finally { for (const mesh of hiddenMeshes) mesh.isVisible = true; }
 }

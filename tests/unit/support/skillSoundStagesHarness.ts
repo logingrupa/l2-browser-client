@@ -17,7 +17,7 @@ export const untargetedPowerStrikeCast: SkillCastEvent = { type: "skill-cast", c
 export const powerStrikeCast: SkillCastEvent = { ...untargetedPowerStrikeCast, targetId: "native-musveren" };
 export const initTransition: SkillCastStageTransition = { kind: "init", atSeconds: 0, shotTimeSeconds: Math.fround(1.08) };
 export const shotTransition: Extract<SkillCastStageTransition, { kind: "shot" }> = { kind: "shot", atSeconds: 1.08,
-  clipSeconds: servedAttackShot167Record.timeSeconds, pending: 2 };
+  clipSeconds: servedAttackShot167Record.timeSeconds, notifyClipSeconds: servedAttackShot167Record.timeSeconds, pending: 2 };
 export const reviewedFighterMeshClass = "LineageWarrior.MFighter";
 
 export interface FakeVoice extends WorldAudioVoice {
