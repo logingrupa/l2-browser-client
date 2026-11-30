@@ -4,8 +4,7 @@ import { Scene } from "@babylonjs/core/scene";
 import { GetEnvironmentBRDFTexture } from "@babylonjs/core/Misc/brdfTextureTools";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
-import type { AssetPackage } from "../../src/assets/package/readAssetPackage";
-import { resolveNativeCharacterHandAnchor, resolveNativeHumanHandAnchor } from "../../src/assets/native/nativeHumanHandAnchor";
+import { resolveNativeCharacterHandAnchor } from "../../src/assets/native/nativeCharacterHandAnchor";
 import { nativeCharacterFactory } from "../../src/assets/native/NativeCharacterVisual";
 import { nativeVisualClips, nativeVisualFixture } from "../fixtures/nativeVisualFixture";
 import type { WorldEntity } from "../../src/world/worldTypes";
@@ -14,43 +13,6 @@ import { unlistedActorMaterialPrograms } from "../fixtures/actorMaterialPrograms
 
 const releases: (() => void)[] = [];
 afterEach(() => { for (const release of releases.splice(0).reverse()) release(); });
-
-describe("qualified human hand anchor selection", () => {
-  async function selection(female: boolean) {
-    const asset = await nativeVisualFixture(), name = female ? "FFighter" : "MFighter";
-    asset.manifest.id = `interlude:assembly:${name}-native-body-face0-hair0`;
-    asset.manifest.source = { edition: "interlude", package: "Fighter", object: `Fighter.${name}_m001_u`,
-      assembly: [`Fighter.${name}_m001_u`], sha256: "8a22d41ceaa78d52a10b856b923462eb8eb08d61b203d0d7904e464857ae988c" };
-    asset.manifest.files[0]!.sha256 = female ? "dd197ccf29e0d47645c3a81814ce0a675d223595d7481de9e04ee4dff04e2b2c" :
-      "448dd406d001a45057f41a564f022ef1068623921605b1206bd5483e630704ce";
-    return asset;
-  }
-
-  it.each([false, true])("admits only the qualified body/rig identity, female=%s", async female => {
-    const asset = await selection(female);
-    expect(resolveNativeHumanHandAnchor(asset)).toEqual({ binding: { id: "right-hand", sourceObject: asset.manifest.source.object,
-      boneName: "Weapon_R_Bone" }, reason: null, sourceClass: `LineageWarrior.${female ? "FFighter" : "MFighter"}`,
-      modelSha256: asset.manifest.files[0]!.sha256 });
-  });
-
-  it("rejects changed source, mesh, membership and duplicate pins without name fallback", async () => {
-    const base = await selection(false);
-    const changes: ((asset: AssetPackage) => void)[] = [
-      asset => { asset.manifest.source.sha256 = "0".repeat(64); },
-      asset => { asset.manifest.source.object = "Fighter.Other"; },
-      asset => { asset.manifest.source.assembly = []; },
-      asset => { asset.manifest.source.assembly = [asset.manifest.source.object, asset.manifest.source.object]; },
-      asset => { asset.manifest.files[0]!.sha256 = "0".repeat(64); },
-      asset => { asset.manifest.files.push({ ...asset.manifest.files[0]! }); },
-      asset => { asset.manifest.id = "another-character"; },
-    ];
-    for (const change of changes) {
-      const asset = structuredClone(base); change(asset);
-      expect(resolveNativeHumanHandAnchor(asset).binding).toBeNull();
-    }
-    expect(resolveNativeHumanHandAnchor({} as AssetPackage).binding).toBeNull();
-  });
-});
 
 describe("generated character hand anchor from class defaults", () => {
   const classDefaults = { class: "LineageWarrior.Fixture", classPackageSha256: "b".repeat(64), HeadBone: "NativeRoot", RightHandBone: "NativeBone" };
@@ -63,7 +25,8 @@ describe("generated character hand anchor from class defaults", () => {
   });
 
   it.each([
-    ["no class defaults", undefined, "class-template-mapping-undecoded"],
+    ["a profile without actorClassDefaults", undefined, "actor-default-unresolved:RightHandBone"],
+    ["class defaults that are not a record", "LineageWarrior.Fixture", "class-template-mapping-undecoded"],
     ["class defaults without a class", { ...classDefaults, class: null }, "class-template-mapping-undecoded"],
     ["a null RightHandBone", { ...classDefaults, RightHandBone: null }, "actor-default-unresolved:RightHandBone"],
     ["an empty RightHandBone", { ...classDefaults, RightHandBone: "" }, "actor-default-unresolved:RightHandBone"],
@@ -72,6 +35,12 @@ describe("generated character hand anchor from class defaults", () => {
   ])("gives a null binding for %s and never picks a joint by name pattern or index", async (_label, actorClassDefaults, reason) => {
     const asset = await nativeVisualFixture({ skinned: true });
     expect(resolveNativeCharacterHandAnchor(profile(actorClassDefaults), asset)).toEqual({ binding: null, reason, sourceClass: null, modelSha256: null });
+  });
+
+  it("names the RightHandBone gap for an actor that has no generated profile", async () => {
+    const asset = await nativeVisualFixture({ skinned: true });
+    expect(resolveNativeCharacterHandAnchor(undefined, asset)).toEqual({ binding: null, reason: "actor-default-unresolved:RightHandBone",
+      sourceClass: null, modelSha256: null });
   });
 });
 

@@ -21,55 +21,40 @@ const armorLookup: NativeCatalogLookup = { status: "converted", key: "item:26", 
 const upperLookup: NativeCatalogLookup = { status: "converted", key: "item:22", namedGaps: [],
   record: { itemId: 22, slot: "upper", catalogIds: ["fighter-equipment:0"], playerProfileIds: ["human-male-fighter"] } };
 const classDefaults = { class: "LineageWarrior.Fixture", classPackageSha256: "b".repeat(64), HeadBone: "NativeRoot", RightHandBone: "NativeBone" };
-const generatedProfile: GeneratedCharacterProfile = { chargrpIndex: 0, sourceObject: "Fixture.Upper", sourceEvidence: { actorClassDefaults: classDefaults } };
-
-async function reviewedMaleFighterRig(): Promise<AssetPackage> {
-  const asset = await nativeVisualFixture();
-  asset.manifest.id = "interlude:assembly:MFighter-native-body-face0-hair0";
-  asset.manifest.source = { edition: "interlude", package: "Fighter", object: "Fighter.MFighter_m001_u", assembly: ["Fighter.MFighter_m001_u"],
-    sha256: "8a22d41ceaa78d52a10b856b923462eb8eb08d61b203d0d7904e464857ae988c" };
-  asset.manifest.files[0]!.sha256 = "448dd406d001a45057f41a564f022ef1068623921605b1206bd5483e630704ce";
-  return asset;
-}
+const generatedProfile: GeneratedCharacterProfile = { sourceObject: "Fixture.Upper", sourceEvidence: { actorClassDefaults: classDefaults } };
 
 describe("presentEquippedItem", () => {
-  it("attaches a weapon at the reviewed rig hand anchor, labelled presentation because the native transform is unverified", async () => {
-    expect(presentEquippedItem("body-part:7", weaponLookup, { asset: await reviewedMaleFighterRig() })).toEqual({ kind: "attached",
-      catalogId: weaponRecordId, sourceObject: "Fighter.MFighter_m001_u", boneName: "Weapon_R_Bone", status: "presentation" });
-  });
-
   it("attaches a weapon on a generated character at the RightHandBone of its class defaults", async () => {
     expect(presentEquippedItem("body-part:7", weaponLookup, { asset: await nativeVisualFixture({ skinned: true }), generatedProfile })).toEqual({
       kind: "attached", catalogId: weaponRecordId, sourceObject: "Fixture.Upper", boneName: "NativeBone", status: "presentation" });
   });
 
   it.each([
-    ["a weapon on a model without a qualified rig", weaponLookup, "body-part:7", false, "item:1 gap: This model has no qualified human right-hand rig binding."],
-    ["armor in its body-part slot", armorLookup, "body-part:6", true, "item:26 gap: equipment-slot-meaning-undecoded:6"],
-    ["an item equipped into another body-part slot", weaponLookup, "body-part:3", true, "item:1 converted for body-part:7, not body-part:3"],
-    ["an upper-slot item equipped into a body-part slot", upperLookup, "body-part:10", true, "item:22 converted for upper, not body-part:10"],
-    ["an item not in the catalog", { status: "not-in-catalog", key: "item:9", reason: "not in catalog" }, "body-part:7", true, "item:9 not in catalog"],
-    ["an item with a coverage gap", { status: "gap", key: "item:5", reason: "no-mesh-in-row", coverageStatus: "gap" }, "body-part:7", true,
+    ["a weapon on an actor without a generated profile", weaponLookup, "body-part:7", "item:1 gap: actor-default-unresolved:RightHandBone"],
+    ["armor in its body-part slot", armorLookup, "body-part:6", "item:26 gap: equipment-slot-meaning-undecoded:6"],
+    ["an item equipped into another body-part slot", weaponLookup, "body-part:3", "item:1 converted for body-part:7, not body-part:3"],
+    ["an upper-slot item equipped into a body-part slot", upperLookup, "body-part:10", "item:22 converted for upper, not body-part:10"],
+    ["an item not in the catalog", { status: "not-in-catalog", key: "item:9", reason: "not in catalog" }, "body-part:7", "item:9 not in catalog"],
+    ["an item with a coverage gap", { status: "gap", key: "item:5", reason: "no-mesh-in-row", coverageStatus: "gap" }, "body-part:7",
       "item:5 gap: no-mesh-in-row"],
-  ] as const)("gives a gap with the reason text for %s", async (_label, lookup, slot, reviewedRig, reason) => {
-    const asset = reviewedRig ? await reviewedMaleFighterRig() : await nativeVisualFixture();
-    expect(presentEquippedItem(slot, lookup, { asset })).toEqual({ kind: "gap", reason });
+  ] as const)("gives a gap with the reason text for %s", async (_label, lookup, slot, reason) => {
+    expect(presentEquippedItem(slot, lookup, { asset: await nativeVisualFixture({ skinned: true }) })).toEqual({ kind: "gap", reason });
   });
 
   it("gives the class defaults reason for a generated character whose class names no RightHandBone", async () => {
     const asset = await nativeVisualFixture({ skinned: true });
     expect(presentEquippedItem("body-part:7", weaponLookup, { asset, generatedProfile: { ...generatedProfile, sourceEvidence: {} } }))
-      .toEqual({ kind: "gap", reason: "item:1 gap: class-template-mapping-undecoded" });
+      .toEqual({ kind: "gap", reason: "item:1 gap: actor-default-unresolved:RightHandBone" });
     expect(presentEquippedItem("body-part:7", weaponLookup, { asset,
       generatedProfile: { ...generatedProfile, sourceEvidence: { actorClassDefaults: { ...classDefaults, RightHandBone: null } } } }))
       .toEqual({ kind: "gap", reason: "item:1 gap: actor-default-unresolved:RightHandBone" });
   });
 
-  it("names the class defaults gap for the served character-0 profile, which carries no actorClassDefaults yet", async () => {
+  it("names the RightHandBone gap for the served character-0 profile, which carries no actorClassDefaults yet", async () => {
     expect(servedCharacterZeroPlayerProfile.sourceEvidence).not.toHaveProperty("actorClassDefaults");
     const servedPlayer = servedPlayerCharacterProfile(servedCharacterZeroPlayerProfile, await nativeVisualFixture({ skinned: true }));
     expect(presentEquippedItem("body-part:7", weaponLookup, { asset: servedPlayer.asset as AssetPackage, generatedProfile: servedPlayer.generatedProfile! }))
-      .toEqual({ kind: "gap", reason: "item:1 gap: class-template-mapping-undecoded" });
+      .toEqual({ kind: "gap", reason: "item:1 gap: actor-default-unresolved:RightHandBone" });
   });
 });
 

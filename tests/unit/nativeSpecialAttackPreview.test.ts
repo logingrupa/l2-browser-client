@@ -7,7 +7,6 @@ import type { WorldCommand, WorldEntity, WorldEvent } from "../../src/world/worl
 import { nativeCharacterFactory } from "../../src/assets/native/NativeCharacterVisual";
 import { resolveNativeSpecialAttackPreview } from "../../src/assets/native/nativeSpecialAttackPreview";
 import type { NativeActionCueCoverage } from "../../src/audio/nativeActionCuePreview";
-import type { AssetPackage } from "../../src/assets/package/readAssetPackage";
 import { nativeVisualClips, nativeVisualFixture } from "../fixtures/nativeVisualFixture";
 import { itemlessEquippedItemSource } from "../fixtures/nativeEquippedItemSourceFixture";
 import { committedMoveTypes, sourcedHumanFighterSpeed } from "../fixtures/movement/pawnWorldFixtures";
@@ -80,30 +79,29 @@ describe("explicit special attack preview intent", () => {
 });
 
 describe("source preview selection", () => {
+  const servedCharacterAssetId = "interlude:assembly:character-0";
   function selected(female = false) {
     const name = female ? "FFighter" : "MFighter";
-    const id = `interlude:assembly:${name}-native-body-face0-hair0`;
-    const asset = { manifest: { id, source: { edition: "interlude", object: `Fighter.${name}_m001_u`,
-      sha256: "8a22d41ceaa78d52a10b856b923462eb8eb08d61b203d0d7904e464857ae988c" } } } as AssetPackage;
-    const coverage: NativeActionCueCoverage[] = [{ assetId: id, clip: `SpAtk01_1HS_${name}`, admitted: 4, uncovered: [] }];
-    return { asset, coverage };
+    const profile = { assetId: servedCharacterAssetId, sourceObject: `Fighter.${name}_m001_u`,
+      sourceSha256: "8a22d41ceaa78d52a10b856b923462eb8eb08d61b203d0d7904e464857ae988c" };
+    const coverage: NativeActionCueCoverage[] = [{ assetId: servedCharacterAssetId, clip: `SpAtk01_1HS_${name}`, admitted: 4, uncovered: [] }];
+    return { profile, coverage };
   }
-  it.each([false, true])("uses only exact active fighter identity and fully admitted direct cues: female=%s", female => {
-    const { asset, coverage } = selected(female);
-    expect(resolveNativeSpecialAttackPreview(asset, coverage)).toEqual({ clip: coverage[0]!.clip, reason: null });
-    expect(resolveNativeSpecialAttackPreview(asset, []).clip).toBeNull();
-    expect(resolveNativeSpecialAttackPreview(asset, [...coverage, ...coverage]).clip).toBeNull();
-    expect(resolveNativeSpecialAttackPreview(asset, [{ ...coverage[0]!, admitted: 3 }]).clip).toBeNull();
-    expect(resolveNativeSpecialAttackPreview(asset, [{ ...coverage[0]!, clip: "Atk01_Hand_MFighter" }]).clip).toBeNull();
+  it.each([false, true])("keys the clip on the profile source and fully admitted direct cues of the profile asset: female=%s", female => {
+    const { profile, coverage } = selected(female);
+    expect(resolveNativeSpecialAttackPreview(profile, coverage)).toEqual({ clip: coverage[0]!.clip, reason: null });
+    expect(resolveNativeSpecialAttackPreview(profile, []).clip).toBeNull();
+    expect(resolveNativeSpecialAttackPreview(profile, [...coverage, ...coverage]).clip).toBeNull();
+    expect(resolveNativeSpecialAttackPreview(profile, [{ ...coverage[0]!, admitted: 3 }]).clip).toBeNull();
+    expect(resolveNativeSpecialAttackPreview(profile, [{ ...coverage[0]!, clip: "Atk01_Hand_MFighter" }]).clip).toBeNull();
+    expect(resolveNativeSpecialAttackPreview(profile, [{ ...coverage[0]!, assetId: "interlude:assembly:character-1" }]).clip).toBeNull();
   });
-  it("rejects another source/assembly without substituting an animation", () => {
-    for (const field of ["sha256", "object", "edition"] as const) {
-      const { asset, coverage } = selected();
-      const altered = structuredClone(asset); Object.assign(altered.manifest.source, { [field]: "changed" });
-      expect(resolveNativeSpecialAttackPreview(altered, coverage).clip).toBeNull();
+  it("rejects another profile source without substituting an animation", () => {
+    for (const field of ["sourceSha256", "sourceObject"] as const) {
+      const { profile, coverage } = selected();
+      expect(resolveNativeSpecialAttackPreview({ ...profile, [field]: "changed" }, coverage))
+        .toEqual({ clip: null, reason: "No verified special-attack preview for this character." });
     }
-    const { asset, coverage } = selected(); asset.manifest.id = "other";
-    expect(resolveNativeSpecialAttackPreview(asset, coverage).clip).toBeNull();
   });
 });
 
