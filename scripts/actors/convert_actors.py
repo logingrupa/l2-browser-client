@@ -17,8 +17,7 @@ from actors.skill_unit_workers import (DEFAULT_SKILL_WORKER_COUNT, MAXIMUM_SKILL
                                        skill_worker_run)
 from actors.actor_sound_batch import actor_sound_key_argument, run_actor_sound_conversion
 from actors.npc_conversion import LANE_NAME, ConvertActorsError, NpcConversionRun, convert_npc
-from actors.npc_batch import (NpcSourceIdentities, npc_batch_plan, printed_batch_plan, read_census_and_npc_tables, run_npc_batch_slice,
-                              shared_store_npc_ids)
+from actors.npc_batch import NpcSourceIdentities, npc_batch_plan, printed_batch_plan, read_census_and_npc_tables, run_npc_batch_slice
 from actors.skill_effect_conversion import (SkillEffectConversionRun, convert_skill, convert_skill_batch_slice, printed_skill_outcome,
                                             skill_outcomes_failed)
 from native_assets import UMODEL, Converter
@@ -64,7 +63,7 @@ def printed_outcome(outcome):
 def batch_plan(census_and_tables, client_root):
     census, npcgrp, npcname, name_table = census_and_tables
     source_identities = NpcSourceIdentities(SourcePackages(client_root))
-    return npc_batch_plan(census, npcgrp, npcname, name_table, source_identities, shared_store_npc_ids(REPOSITORY_ROOT))
+    return npc_batch_plan(census, npcgrp, npcname, name_table, source_identities)
 
 
 def print_batch_plan(client_access):

@@ -1,7 +1,6 @@
 import hashlib
 import json
 from pathlib import Path
-import re
 import sys
 import tempfile
 from types import SimpleNamespace
@@ -21,7 +20,6 @@ from reference_client_guard import REFERENCE_CLIENT_LOCK_PATH, ReferenceClientAc
 
 MESH_PACKAGE_PATH = 'animations/LineageMonsters.ukx'
 OTHER_MESH_PACKAGE_PATH = 'animations/LineageNpcs.ukx'
-MODEL_CATALOG_ID_PATTERN = re.compile(r'^npc-model:[a-f0-9]{64}$')
 SYNTHETIC_TOOL_PINS = {'synthetic': 1}
 
 
@@ -167,18 +165,17 @@ class NpcBatchFixture(unittest.TestCase):
     def source_identities(self, export_objects=None, closure_of=synthetic_closure):
         return SyntheticSourceIdentities(synthetic_export_objects(self.npcgrp['data']['npc']) if export_objects is None else export_objects, closure_of)
 
-    def batch_plan(self, source_identities=None, excluded_npc_ids=()):
+    def batch_plan(self, source_identities=None):
         run = self.conversion_run()
-        return npc_batch.npc_batch_plan(run.census, run.npcgrp, run.npcname, run.name_table, source_identities or self.source_identities(),
-                                        excluded_npc_ids)
+        return npc_batch.npc_batch_plan(run.census, run.npcgrp, run.npcname, run.name_table, source_identities or self.source_identities())
 
     def export_objects_with(self, replaced_spellings):
         return [spelling for export_object in synthetic_export_objects(self.npcgrp['data']['npc'])
                 for spelling in replaced_spellings.get(export_object, [export_object])]
 
-    def run_slice(self, limit=20, excluded_npc_ids=()):
+    def run_slice(self, limit=20):
         run = self.conversion_run()
-        plan = npc_batch.npc_batch_plan(run.census, run.npcgrp, run.npcname, run.name_table, self.source_identities(), excluded_npc_ids)
+        plan = npc_batch.npc_batch_plan(run.census, run.npcgrp, run.npcname, run.name_table, self.source_identities())
         return npc_batch.run_npc_batch_slice(run, plan, limit, self.preflight, lambda: SYNTHETIC_TOOL_PINS)
 
     def model_step_directory(self, selection):
@@ -218,7 +215,7 @@ class NpcBatchResumeTests(NpcBatchFixture):
         self.census['units'][2] = synthetic_unit(self.selections[2], OTHER_MESH_PACKAGE_PATH)
         self.write_census()
         run = self.conversion_run()
-        units = npc_batch.npc_batch_order(run.census, run.npcgrp['data']['npc'], ())
+        units = npc_batch.npc_batch_order(run.census, run.npcgrp['data']['npc'])
         expected_first_package_keys = sorted(conversion_unit_key(NPC_MODEL_UNIT_KIND, selection) for selection in self.selections[:2])
         self.assertEqual([scheduled.unit['key'] for scheduled in units],
                          expected_first_package_keys + [conversion_unit_key(NPC_MODEL_UNIT_KIND, self.selections[2])])
@@ -247,7 +244,7 @@ class NpcBatchRefusalTests(NpcBatchFixture):
         self.assertEqual(result['convertedUnits'], 2)
         self.assertEqual(result['packOutcomes'], [])
         run = self.conversion_run()
-        units = npc_batch.npc_batch_order(run.census, run.npcgrp['data']['npc'], ())
+        units = npc_batch.npc_batch_order(run.census, run.npcgrp['data']['npc'])
         self.assertEqual([run.is_convertible_model_unit_sealed(scheduled.unit) for scheduled in units], [True, True, False])
         third_row_keys = {f'npc:{row.npc_id}' for row in units[2].rows}
         self.assertFalse(third_row_keys & set(self.lane_gap_reasons('npc-model')))
@@ -262,7 +259,7 @@ class NpcBatchRefusalTests(NpcBatchFixture):
         failed = self.run_slice(limit=1)['unitOutcomes'][0]
         self.assertEqual((failed['status'], failed['reason']), ('failed', 'disk went away'))
         run = self.conversion_run()
-        units = npc_batch.npc_batch_order(run.census, run.npcgrp['data']['npc'], ())
+        units = npc_batch.npc_batch_order(run.census, run.npcgrp['data']['npc'])
         self.assertFalse((self.model_step_directory(units[1].unit['selection']) / 'complete.json').exists())
 
     def test_rows_of_a_gap_unit_each_keep_one_model_gap_row_and_are_left_out_of_the_bundle(self):
@@ -273,7 +270,7 @@ class NpcBatchRefusalTests(NpcBatchFixture):
         self.assertEqual([outcome['status'] for outcome in result['packOutcomes']], ['pass'])
         model_gaps = self.lane_gap_reasons('npc-model')
         run = self.conversion_run()
-        first_unit = npc_batch.npc_batch_order(run.census, run.npcgrp['data']['npc'], ())[0]
+        first_unit = npc_batch.npc_batch_order(run.census, run.npcgrp['data']['npc'])[0]
         self.assertEqual({key: reason for key, reason in model_gaps.items()},
                          {f'npc:{row.npc_id}': 'converter-refused:Synthetic refusal' for row in first_unit.rows})
         catalog = json.loads((lane_store_root(self.project_root, 'actors') / 'catalog.json').read_bytes())
@@ -326,27 +323,20 @@ class NpcBatchGapCensusStepTests(NpcBatchFixture):
         self.assertLessEqual(steps, set(GAP_CENSUS_STEP_ORDER))
 
 
-class NpcBatchSharedStoreTests(NpcBatchFixture):
-    def test_shared_store_npc_ids_are_the_npc_ids_of_the_committed_shared_store_recipe(self):
-        recipe = json.loads((REPOSITORY_ROOT / 'recipes' / 'native-npc-profiles.json').read_bytes())
-        self.assertEqual(npc_batch.shared_store_npc_ids(REPOSITORY_ROOT), tuple(sorted(profile['npcId'] for profile in recipe['profiles'])))
-
-    def test_a_missing_shared_store_recipe_is_refused_with_its_path(self):
-        with self.assertRaisesRegex(ValueError, 'native-npc-profiles.json'):
-            npc_batch.shared_store_npc_ids(self.project_root)
-
-    def test_shared_store_ids_leave_their_rows_and_a_unit_holding_only_such_rows_out_of_the_batch(self):
+class NpcBatchFormerSharedStoreRowTests(NpcBatchFixture):
+    def test_greater_musveren_is_scheduled_in_its_unit_and_packed_with_a_model_catalog_id_like_every_other_row(self):
         first, second = synthetic_selection('delta'), synthetic_selection('epsilon')
-        self.npcgrp['data']['npc'] = [synthetic_npcgrp_row(21622, first), synthetic_npcgrp_row(21623, first), synthetic_npcgrp_row(21622, second)]
-        self.npcname['data']['npc'] = [{'id': 21622, 'name': 'Shared'}, {'id': 21623, 'name': 'Lane'}]
+        self.npcgrp['data']['npc'] = [synthetic_npcgrp_row(21622, first), synthetic_npcgrp_row(21623, first), synthetic_npcgrp_row(21624, second)]
+        self.npcname['data']['npc'] = [{'id': 21622, 'name': 'Greater Musveren'}, {'id': 21623, 'name': 'Lane'}, {'id': 21624, 'name': 'Other'}]
         self.census['units'] = [synthetic_unit(first), synthetic_unit(second)]
         self.write_census()
-        plan = self.batch_plan(excluded_npc_ids=(21622,))
-        self.assertEqual([(scheduled.unit['key'], [row.npc_id for row in scheduled.rows]) for scheduled in plan.units],
-                         [(conversion_unit_key(NPC_MODEL_UNIT_KIND, first), [21623])])
-        profiles = [profile for pack in plan.packs for profile in pack.recipe['profiles']]
-        self.assertEqual([profile['npcId'] for profile in profiles], [21623])
-        self.assertTrue(all(MODEL_CATALOG_ID_PATTERN.fullmatch(profile['modelCatalogId']) for profile in profiles))
+        plan = self.batch_plan()
+        self.assertEqual(sorted((scheduled.unit['key'], [row.npc_id for row in scheduled.rows]) for scheduled in plan.units),
+                         sorted([(conversion_unit_key(NPC_MODEL_UNIT_KIND, first), [21622, 21623]),
+                                 (conversion_unit_key(NPC_MODEL_UNIT_KIND, second), [21624])]))
+        profiles = {profile['npcId']: profile for pack in plan.packs for profile in pack.recipe['profiles']}
+        self.assertEqual(sorted(profiles), [21622, 21623, 21624])
+        self.assertEqual(profiles[21622]['modelCatalogId'], conversion_unit_key(NPC_MODEL_UNIT_KIND, first))
 
 
 class NpcProfilePackRecipeTests(NpcBatchFixture):

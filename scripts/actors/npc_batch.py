@@ -25,7 +25,6 @@ from native_store.catalog_writer import read_store_catalog, write_store
 from native_store.unit_ledger import RECEIPT_RECORD_NAME, BatchPreflightRefusedError, UnitLedger, locked_input_records
 from reference_client_guard import ReferenceClientLockError
 
-SHARED_STORE_NPC_PROFILE_RECIPE_RELATIVE_PATH = 'recipes/native-npc-profiles.json'
 FIRST_BATCH_MESH_PACKAGE_PATH = 'animations/LineageMonsters.ukx'
 NPC_PROFILE_PACK_ID_PREFIX = 'interlude:npc-profiles:pack-'
 NPC_PROFILE_PACK_ID_HEX_LENGTH = 16
@@ -91,19 +90,6 @@ def read_census_and_npc_tables(project_root, client_root, decode_table):
     return census, npcgrp, npcname, name_table
 
 
-def shared_store_npc_ids(project_root):
-    recipe_path = Path(project_root) / SHARED_STORE_NPC_PROFILE_RECIPE_RELATIVE_PATH
-    try:
-        recipe = json.loads(recipe_path.read_bytes())
-    except (OSError, ValueError) as error:
-        raise NpcBatchError(f'shared-store NPC profile recipe cannot be read: {recipe_path}') from error
-    profiles = recipe.get('profiles') if isinstance(recipe, dict) else None
-    if not (isinstance(profiles, list) and profiles and all(isinstance(profile, dict) and type(profile.get('npcId')) is int
-                                                            for profile in profiles)):
-        raise NpcBatchError(f'shared-store NPC profile recipe holds no list of integer npcId profiles: {recipe_path}')
-    return tuple(sorted(profile['npcId'] for profile in profiles))
-
-
 def npc_row_selection(npcgrp_row):
     return {'mesh': npcgrp_row['mesh_name'], 'textures': [slot['param_texture_name'] for slot in npcgrp_row['texture_name']]}
 
@@ -113,13 +99,12 @@ def npc_batch_unit_order_key(unit):
     return (package_path != FIRST_BATCH_MESH_PACKAGE_PATH, package_path, unit['key'])
 
 
-def npc_batch_order(census, npcgrp_rows, excluded_npc_ids):
-    excluded = frozenset(excluded_npc_ids)
+def npc_batch_order(census, npcgrp_rows):
     convertible_units = {unit['key']: unit for unit in census['units']
                          if unit['unitKind'] == NPC_MODEL_UNIT_KIND and unit['status'] == CONVERTIBLE_UNIT_STATUS}
     rows_by_unit_key = {}
     for row_index, npcgrp_row in enumerate(npcgrp_rows):
-        if not npcgrp_row['mesh_name'] or npcgrp_row['npc_id'] in excluded:
+        if not npcgrp_row['mesh_name']:
             continue
         unit_key = conversion_unit_key(NPC_MODEL_UNIT_KIND, npc_row_selection(npcgrp_row))
         if unit_key in convertible_units:
@@ -173,12 +158,12 @@ class NpcSourceIdentities:
         return None
 
 
-def npc_batch_plan(census, npcgrp, npcname, name_table, source_identities, excluded_npc_ids):
+def npc_batch_plan(census, npcgrp, npcname, name_table, source_identities):
     npcgrp_rows = npcgrp['data']['npc']
     names_by_id = {}
     for name_row in npcname['data']['npc']:
         names_by_id.setdefault(name_row['id'], []).append(name_row)
-    units = npc_batch_order(census, npcgrp_rows, excluded_npc_ids)
+    units = npc_batch_order(census, npcgrp_rows)
     planning_gaps, pack_rows, closures_by_npc_id = [], [], {}
     for scheduled in units:
         for scheduled_row in scheduled.rows:
