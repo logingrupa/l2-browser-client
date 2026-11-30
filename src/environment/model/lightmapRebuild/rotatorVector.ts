@@ -1,4 +1,5 @@
 import { rotatorSineFromTable, type RotatorUnits } from "../../../shared/math/rotator";
+import type { Vector3 } from "../../../shared/math/vector3";
 import { truncateToInt32 } from "../../../shared/math/x87IntegerConversion";
 import { DYNAMIC_LIGHT_CONSTANTS } from "./dynamicLightEngineConstants";
 import type { NativeVector3 } from "./lightmapRebuildTypes";
@@ -50,4 +51,8 @@ function radiansToRotationUnits(radians: number): number {
 export function vectorRotation([x, y, z]: NativeVector3): RotatorUnits {
   const horizontalLength = Math.sqrt(x * x + y * y);
   return { pitch: radiansToRotationUnits(Math.atan2(z, horizontalLength)), yaw: radiansToRotationUnits(Math.atan2(y, x)), roll: 0 };
+}
+
+export function bearingRotation(from: Vector3, to: Vector3): RotatorUnits {
+  return vectorRotation([Math.fround(to.x - from.x), Math.fround(to.y - from.y), Math.fround(to.z - from.z)]);
 }

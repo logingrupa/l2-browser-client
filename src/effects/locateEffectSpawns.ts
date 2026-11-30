@@ -1,6 +1,6 @@
 import type { NativePawnSkeletalOwner } from "../assets/native/nativePawnSkeletalOwner";
 import type { MovementSourceCylinder } from "../runtime/worldMovementWiring";
-import { vectorRotation } from "../environment/model/lightmapRebuild/rotatorVector";
+import { bearingRotation } from "../environment/model/lightmapRebuild/rotatorVector";
 import type { RotatorUnits } from "../shared/math/rotator";
 import type { SkillDispatchEffectActorSpawn } from "./skillDispatchEffectActor";
 import { locateEffectSpawnRotation, locateEffectWorldOffset, sourcePlacementPose } from "./skillEffectActorPoses";
@@ -73,8 +73,7 @@ function pawnRotationRead(pawn: LocateEffectPawn): LocateEffectRotationRead {
 function locateEffectRotationRead(placement: LocateEffectPlacement, owner: LocateEffectPawn, caster: LocateEffectPawn, target: LocateEffectPawn | null): LocateEffectRotationRead {
   if (placement.useCharacterRotation) return pawnRotationRead(owner);
   if (target === null || target.entityId === caster.entityId) return pawnRotationRead(caster);
-  return { rotation: vectorRotation([Math.fround(target.location.x - caster.location.x), Math.fround(target.location.y - caster.location.y),
-    Math.fround(target.location.z - caster.location.z)]), gaps: [] };
+  return { rotation: bearingRotation(caster.location, target.location), gaps: [] };
 }
 
 export function locateEffectActorSpawn(placement: LocateEffectPlacement, moment: LocateEffectStageMoment): LocateEffectSpawnRead {

@@ -7,6 +7,7 @@ import {
 } from "../../src/effects/locateEffectSpawns";
 import { locateEffectOriginZUnresolvedGap } from "../../src/effects/skillEffectActorPoses";
 import { locateEffectProjectileBranchUnportedGap } from "../../src/effects/skillEffectPlacements";
+import { frameSecondsCap } from "../../src/runtime/frameSecondsCap";
 import { desktopViewport, landscapePhone } from "./browserViewports";
 import { castAndCaptureHeldFrames, pngBytesOf, type CapturedCastFrame } from "./support/castFrameCapture";
 import { openSandboxTab, sandboxCastNoteTimeout, sandboxWorldReadyTimeout, servedGreaterMusverenEntityId, withContext } from "./support/sandboxCastPicker";
@@ -18,7 +19,6 @@ const verifiedIceBoltShotTimeSeconds = 2.84660983;
 const verifiedCastingLifeShotTimeOffsetSeconds = 0.2;
 const f32Digits = 6;
 const f32RoundingSeconds = 0.5 * 10 ** -f32Digits;
-const harnessLongestFrameStepSeconds = 0.1;
 const castingMomentSeconds = 1.5;
 const shotMomentSeconds = 3;
 const unresolvedIceTextureReason = "effect-primitive-texture-unresolved:unproved-or-different-image-route";
@@ -69,9 +69,9 @@ test.describe("Ice Bolt LocateEffect stages in the sandbox from the shared nativ
           const shotPastNotifyCastSeconds = shotFrame!.shotPastNotifyCastSeconds!;
           const shotNotifyCastSeconds = shotFrame!.shotTransitionCastSeconds! - shotPastNotifyCastSeconds;
           expect(shotPastNotifyCastSeconds).toBeGreaterThanOrEqual(0);
-          expect(shotPastNotifyCastSeconds).toBeLessThanOrEqual(harnessLongestFrameStepSeconds);
+          expect(shotPastNotifyCastSeconds).toBeLessThanOrEqual(frameSecondsCap);
           expect(shotNotifyCastSeconds).toBeGreaterThanOrEqual(verifiedIceBoltShotTimeSeconds - f32RoundingSeconds);
-          expect(shotNotifyCastSeconds).toBeLessThanOrEqual(verifiedIceBoltShotTimeSeconds + harnessLongestFrameStepSeconds);
+          expect(shotNotifyCastSeconds).toBeLessThanOrEqual(verifiedIceBoltShotTimeSeconds + frameSecondsCap);
           expect(drawnActorFrame(shotFrame!, shotActorObject)?.pixelsDrawnByActor).toBeGreaterThan(0);
           const castNote = page.getByTestId("sandbox-skill-cast-note");
           await expect(castNote).toHaveText(/^skill:1184:1 converted, local-player at /, { timeout: sandboxCastNoteTimeout });
