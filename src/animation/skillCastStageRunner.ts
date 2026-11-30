@@ -11,6 +11,7 @@ export type SkillCastStageTransition =
 export interface SkillCastStageRunner {
   readonly transitions: readonly SkillCastStageTransition[];
   readonly ended: boolean;
+  readonly castSeconds: number;
   observe(clock: ActorClipClock | null, elapsedSeconds: number): readonly SkillCastStageTransition[];
 }
 
@@ -40,10 +41,11 @@ export function startSkillCastStages(schedule: SkillCastSchedule, hasTarget: boo
   return {
     transitions,
     get ended() { return ended; },
+    get castSeconds() { return castSeconds; },
     observe(clock, elapsedSeconds) {
+      castSeconds += elapsedSeconds;
       if (ended) return [];
       const fresh: SkillCastStageTransition[] = [];
-      castSeconds += elapsedSeconds;
       observeActiveSliceClip(fresh, clock);
       while (!ended && castSeconds > schedule.aniDuesSeconds[activeSlice]!) {
         if (activeSlice === lastSlice) {

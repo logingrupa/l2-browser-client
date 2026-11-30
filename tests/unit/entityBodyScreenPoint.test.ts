@@ -3,7 +3,7 @@ import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Scene } from "@babylonjs/core/scene";
-import { entityBodyScreenPoint } from "../../src/runtime/entityBodyScreenPoint";
+import { entityBodyScreenPoint, worldPositionScreenPoint } from "../../src/runtime/entityBodyScreenPoint";
 
 const canvasSize = { width: 1440, height: 900 };
 
@@ -27,6 +27,13 @@ describe("entityBodyScreenPoint", () => {
     const point = entityBodyScreenPoint(scene, presentedEntity(0, 0, 0), canvasSize);
     expect(point?.x).toBeCloseTo(canvasSize.width / 2, 3);
     expect(point?.y).toBeCloseTo(canvasSize.height / 2, 3);
+  });
+
+  it("projects a world position onto the canvas and refuses one off the canvas", () => {
+    const point = worldPositionScreenPoint(scene, { x: 0, y: 1, z: 0 }, canvasSize);
+    expect(point?.x).toBeCloseTo(canvasSize.width / 2, 3);
+    expect(point?.y).toBeCloseTo(canvasSize.height / 2, 3);
+    expect(worldPositionScreenPoint(scene, { x: 500, y: 1, z: 0 }, canvasSize)).toBeNull();
   });
 
   it("returns null for an entity behind the camera or off the canvas", () => {

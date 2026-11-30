@@ -1,13 +1,13 @@
-import { expect, test, type BrowserContextOptions, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { desktopViewport, landscapePhone } from "./browserViewports";
-import { openNativeWorld, sandboxCastNoteTimeout, sandboxWorldReadyTimeout } from "./support/sandboxCastPicker";
+import {
+  castPowerStrikeAtGreaterMusveren, greaterMusverenId, initActorObject, openNativeWorldWithServedWeapon, shotActorObject,
+} from "./support/powerStrikeDispatchCast";
+import { sandboxCastNoteTimeout, sandboxWorldReadyTimeout, withContext } from "./support/sandboxCastPicker";
 
 const evidenceDirectory = resolve("artifacts/skill-evidence");
-const servedHandnessOneWeapon = { slot: "body-part:7", itemId: 7826 } as const;
-const greaterMusverenId = "native-musveren";
-const initActorObject = "lineageeffect.s_u002_a", shotActorObject = "lineageeffect.p_u004_a";
 const verifiedShotTimeSeconds = 1.08;
 const rotationUnitsPerTurn = 65536;
 const sourceUnitTolerance = 0.5;
@@ -18,14 +18,6 @@ interface ShotMoment {
   readonly casterLocation: Point;
   readonly targetLocation: Point;
   readonly targetCollisionRadius: number;
-}
-
-async function castPowerStrikeOnGreaterMusveren(page: Page) {
-  const pageErrors = await openNativeWorld(page);
-  await page.evaluate(weapon => window.__nativeSlice!.dispatch({ type: "equip-item", ...weapon }), servedHandnessOneWeapon);
-  expect(await page.evaluate(id => window.__nativeSlice!.snapshot().entities.some(entity => entity.id === id), greaterMusverenId)).toBe(true);
-  await page.evaluate(targetId => window.__nativeSlice!.dispatch({ type: "cast-skill", skillId: 3, level: 1, targetId }), greaterMusverenId);
-  return pageErrors;
 }
 
 async function shotMomentOfLatestCast(page: Page, shotActor: string, targetId: string): Promise<ShotMoment> {
@@ -76,11 +68,6 @@ function expectShotAtTargetMinusHalfRadius(spawnLocation: Point, rotation: { pit
   });
 }
 
-async function withContext(browser: import("@playwright/test").Browser, contextOptions: BrowserContextOptions, check: (page: Page) => Promise<void>) {
-  const context = await browser.newContext(contextOptions);
-  try { await check(await context.newPage()); } finally { await context.close(); }
-}
-
 test.describe("Power Strike dispatch effects in the sandbox from the shared native store", () => {
   test.skip(process.env.NATIVE_STORE_ROOT !== undefined, "run without NATIVE_STORE_ROOT so /l2 serves the shared store that holds skill 3 level 1");
   test.beforeAll(() => { mkdirSync(evidenceDirectory, { recursive: true }); });
@@ -92,7 +79,8 @@ test.describe("Power Strike dispatch effects in the sandbox from the shared nati
     test(`spawns s_u002_a on the caster Weapon_R_Bone at stage 1 and p_u004_a at the stage 2 shot Location, both drawing particles, at ${label}`, async ({ browser }) => {
       test.setTimeout(sandboxWorldReadyTimeout + sandboxCastNoteTimeout * 3);
       await withContext(browser, contextOptions, async page => {
-        const pageErrors = await castPowerStrikeOnGreaterMusveren(page);
+        const pageErrors = await openNativeWorldWithServedWeapon(page);
+        await castPowerStrikeAtGreaterMusveren(page);
         const moment = await shotMomentOfLatestCast(page, shotActorObject, greaterMusverenId);
         const lastCast = await drawnDispatchEffectsOfLatestCast(page);
         await page.screenshot({ path: resolve(evidenceDirectory, `sandbox-cast-3-1-effects-${viewportName}.png`) });

@@ -1,8 +1,8 @@
-import { expect, test, type BrowserContextOptions, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { mkdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { desktopViewport, landscapePhone } from "./browserViewports";
-import { castFromPicker, openSandboxTab, sandboxCastNoteTimeout, sandboxWorldReadyTimeout } from "./support/sandboxCastPicker";
+import { castFromPicker, openSandboxTab, sandboxCastNoteTimeout, sandboxWorldReadyTimeout, withContext } from "./support/sandboxCastPicker";
 
 const evidenceDirectory = resolve("artifacts/skill-evidence");
 const powerStrike = { skillId: 3, level: 1, key: "skill:3:1" };
@@ -68,11 +68,6 @@ async function stageTwoOfLatestCast(page: Page) {
     };
     readEachFrame();
   }));
-}
-
-async function withContext(browser: import("@playwright/test").Browser, contextOptions: BrowserContextOptions, check: (page: Page) => Promise<void>) {
-  const context = await browser.newContext(contextOptions);
-  try { await check(await context.newPage()); } finally { await context.close(); }
 }
 
 test.describe("Power Strike cast in the sandbox from the shared native store", () => {

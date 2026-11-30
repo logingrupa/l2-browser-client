@@ -1,8 +1,8 @@
-import { expect, test, type BrowserContextOptions, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { desktopViewport, expectNoHorizontalScrollOnPortraitPhone, landscapePhone } from "./browserViewports";
-import { openSandboxTab, sandboxCastNoteTimeout, sandboxWorldReadyTimeout } from "./support/sandboxCastPicker";
+import { openSandboxTab, sandboxCastNoteTimeout, sandboxWorldReadyTimeout, withContext } from "./support/sandboxCastPicker";
 
 const evidenceDirectory = resolve("artifacts/skill-evidence");
 const greaterMusverenTargetId = "native-musveren";
@@ -32,11 +32,6 @@ async function transitionsOnceEnded(page: Page) {
     return schedule.transitions.map(transition => transition.kind === "slice" ? `slice:${transition.clip}`
       : transition.kind === "ended" ? `ended:${transition.reason}` : transition.kind === "shot" ? `shot:${transition.pending}` : transition.kind);
   });
-}
-
-async function withContext(browser: import("@playwright/test").Browser, contextOptions: BrowserContextOptions, check: (page: Page) => Promise<void>) {
-  const context = await browser.newContext(contextOptions);
-  try { await check(await context.newPage()); } finally { await context.close(); }
 }
 
 test.describe("Ice Bolt cast animation in the sandbox from the shared native store", () => {
