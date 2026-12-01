@@ -23,10 +23,14 @@ export async function servedGreaterMusverenEntityId(page: Page): Promise<string>
   return sandboxTarget.entityId;
 }
 
-export async function openSandboxTab(page: Page): Promise<string[]> {
-  const pageErrors = await openNativeWorld(page);
+export async function showSandboxTab(page: Page): Promise<void> {
   await page.getByTestId("dev-sheet-toggle").click();
   await page.getByTestId("dev-tab-sandbox").click();
+}
+
+export async function openSandboxTab(page: Page): Promise<string[]> {
+  const pageErrors = await openNativeWorld(page);
+  await showSandboxTab(page);
   return pageErrors;
 }
 
