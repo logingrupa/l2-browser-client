@@ -324,9 +324,18 @@ class UnreferencedLaneHistoryTests(LaneHistoryTestCase):
         damaged_copy = unfinished / MOVED_NAMES[0]
         damaged_copy.write_bytes(b'X' + damaged_copy.read_bytes()[1:])
         self.assertEqual(tree_bytes_and_times(self.lane_stores), before)
-        resumed = self.reviewed_move(reviewed_plan=reviewed_plan)
+        flushed_folders, flush_directory = [], durable_cold_copies.flush_directory
+
+        def record_flush(folder):
+            flushed_folders.append(Path(folder))
+            flush_directory(folder)
+
+        with patch.object(durable_cold_copies, 'flush_directory', record_flush):
+            resumed = self.reviewed_move(reviewed_plan=reviewed_plan)
         self.assertEqual((resumed['coldFolder'], resumed['resumedColdFolder'], resumed['reusedColdCopies'], resumed['refusedGroups']),
                          (unfinished.as_posix(), True, 3, []))
+        cold_copy_folders = {path.parent for path in unfinished.rglob('*') if path.is_file() and path.name != cold_move_manifest.COLD_MANIFEST_NAME}
+        self.assertEqual(cold_copy_folders - set(flushed_folders), set())
         self.assertEqual(damaged_copy.read_bytes(), before[MOVED_NAMES[0]][0])
         self.assertEqual(tree_bytes_and_times(self.lane_stores), self.kept_tree(before))
 

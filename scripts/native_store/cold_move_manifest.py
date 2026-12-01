@@ -7,8 +7,8 @@ from typing import NamedTuple
 
 from native_store.canonical_json import canonical_json_bytes
 from native_store.cold_file_moves import ColdArtifactsError, first_name_by_source_file, names_by_source_file, unused_cold_folder_name
-from native_store.durable_cold_copies import (copies_that_read_back_otherwise, copy_with_verified_sha256, flush_directory, require_copies_on_disk,
-                                             reusable_cold_copy_sha256, write_durable_bytes)
+from native_store.durable_cold_copies import (copies_that_read_back_otherwise, copy_with_verified_sha256, flush_directory, flush_folders_of,
+                                             require_copies_on_disk, reusable_cold_copy_sha256, write_durable_bytes)
 from native_store.grouped_name_removal import remove_name_groups
 from native_store.hard_link_names import hard_link_paths
 from native_store.verified_file_writes import sha256_of_file
@@ -35,7 +35,7 @@ class ColdCopies(NamedTuple):
 def cold_copies_of(cold_folder, files, pinned_sha256_by_source_file):
     cold_folder.mkdir(parents=True, exist_ok=True)
     first_names = first_name_by_source_file(files)
-    sha256_by_source_file, refusal_by_source_file, copied_now, reused_count = {}, {}, {}, 0
+    sha256_by_source_file, refusal_by_source_file, copied_now, reused_copies = {}, {}, {}, []
     for file in files:
         if first_names[file.source_file] != file.relative:
             continue
@@ -48,13 +48,14 @@ def cold_copies_of(cold_folder, files, pinned_sha256_by_source_file):
                 copied_now[cold_copy] = file.source_file
             else:
                 sha256_by_source_file[file.source_file] = reused_sha256
-                reused_count += 1
+                reused_copies.append(cold_copy)
         except (ValueError, OSError) as error:
             refusal_by_source_file[file.source_file] = str(error)
+    flush_folders_of(reused_copies)
     read_back_refusals = copies_that_read_back_otherwise({cold_copy: sha256_by_source_file[source_file] for cold_copy, source_file in copied_now.items()})
     for cold_copy, refusal in read_back_refusals.items():
         refusal_by_source_file[copied_now[cold_copy]] = refusal
-    return ColdCopies(sha256_by_source_file, refusal_by_source_file, reused_count)
+    return ColdCopies(sha256_by_source_file, refusal_by_source_file, len(reused_copies))
 
 
 def groups_refused_by_copies(groups, refusal_by_source_file):

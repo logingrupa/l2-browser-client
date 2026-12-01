@@ -134,9 +134,13 @@ def reusable_cold_copy_sha256(source_path, cold_copy, pinned_sha256, expected_by
     return source_sha256 if sha256_of_file_from_disk(cold_copy) == source_sha256 else None
 
 
-def copies_that_read_back_otherwise(copies_by_path):
-    for folder in sorted({path.parent for path in copies_by_path}, key=lambda folder: len(folder.parts), reverse=True):
+def flush_folders_of(paths):
+    for folder in sorted({path.parent for path in paths}, key=lambda folder: len(folder.parts), reverse=True):
         flush_directory(folder)
+
+
+def copies_that_read_back_otherwise(copies_by_path):
+    flush_folders_of(copies_by_path)
     mismatches = {}
     for path, expected_sha256 in copies_by_path.items():
         disk_sha256 = sha256_of_file_from_disk(path)
