@@ -65,7 +65,7 @@ describe("native slice runtime on the saved authored world", () => {
     expect(harness.scene.materials).toEqual(materials); expect(root.scaling.z).toBe(1);
     expect(ground.isEnabled()).toBe(true); expect(tree.isEnabled()).toBe(true); expect(hidden.isEnabled()).toBe(false);
     expect(ground.material).toBe(material); expect(tree.material).toBe(material); expect(value.placement.position.x).toBe(.5);
-    expect(runtimeBoundaryMocks.uis[0]!.adapter.getInitialState()[0]!.position).toEqual({ x: 212, y: -30, z: 794 });
+    expect(runtimeBoundaryMocks.uis[0]!.adapter.getInitialState()[0]!.position).toEqual({ x: 212, y: -27, z: 794 });
     expect(camera.alpha).toBe(-cameraBefore.alpha); expect(camera.beta).toBe(cameraBefore.beta); expect(camera.radius).toBe(cameraBefore.radius);
     expect(window.__nativeSlice?.snapshot()).toMatchObject({ worldFailure: null, world: { authored: true, placementCount: 1,
       placementTransformEdits: ["source-tree"] } });
@@ -75,11 +75,12 @@ describe("native slice runtime on the saved authored world", () => {
     expect(harness.scene.meshes).toEqual(savedMeshes); expect(harness.scene.materials).toEqual(materials); expect(JSON.stringify(root.metadata)).toBe(metadataBefore);
   });
 
-  it("restores saved world and camera immediately when authored terrain cannot support the requested spawn", async () => {
-    const { root, ground, material, camera, cameraBefore } = createSavedAuthoredWorld();
-    const stop = await startRuntime({ ...baseRuntimeSettings, origin: new Vector3(100, 3, 4) }, new AbortController().signal); stops.push(stop);
+  it("restores saved world and camera immediately when the saved manifest has no surface spawn candidate", async () => {
+    const { root, ground, material, camera, cameraBefore, manifest } = createSavedAuthoredWorld();
+    delete manifest.surfaceSpawnCandidate;
+    const stop = await startRuntime(baseRuntimeSettings, new AbortController().signal); stops.push(stop);
     expect(runtimeBoundaryMocks.section).not.toHaveBeenCalled();
-    expect(window.__nativeSlice?.snapshot()).toMatchObject({ world: null, worldFailure: "The staged native surface does not support the requested actor origin." });
+    expect(window.__nativeSlice?.snapshot()).toMatchObject({ world: null, worldFailure: "The staged native section has no source-derived surface candidate." });
     expect(root.scaling.z).toBe(-1); expect(ground.isEnabled()).toBe(true); expect(ground.material).toBe(material);
     expectAuthoredCamera(camera, cameraBefore);
     const editCameraInRetainedInspectionScene = () => { camera.alpha = .33; camera.setTarget(new Vector3(9, 8, 7), false, false, true); };
@@ -100,7 +101,7 @@ describe("native slice runtime on the saved authored world", () => {
     expect(runtimeBoundaryMocks.section).not.toHaveBeenCalled(); expect(root.scaling.z).toBe(1);
     expect([ground.sideOrientation, tree.sideOrientation]).toEqual(orientations);
     expect(camera.alpha).toBe(cameraBefore.alpha); expect(camera.beta).toBe(cameraBefore.beta); expect(camera.radius).toBe(cameraBefore.radius);
-    expect(camera.target.asArray()).toEqual([212.6, -29.65, 794]);
+    expect(camera.target.asArray()).toEqual([212.6, -26.65, 794]);
     expect(window.__nativeSlice?.snapshot()).toMatchObject({ worldFailure: null, world: { authored: true, placementCount: 1 } });
     if (lifetime === "abort") controller.abort(); else stop();
     stop();
