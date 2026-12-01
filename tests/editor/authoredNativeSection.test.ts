@@ -94,7 +94,7 @@ describe("saved Editor native world attachment", () => {
     expect(section.spawnCandidate?.asArray()).toEqual([0, 0, 5]); expect(section.maximum.z).toBe(15);
     const inspection = section.inspection();
     expect(inspection).toMatchObject({ authored: true, modelCount: 1, placementCount: 2, terrainTriangles: 2, finiteBounds: true,
-      terrainMaterial: "editor-authored-source-materials", collisionVerified: false, visualParity: "unverified", placementTransformEdits: ["source-tree-0"] });
+      collisionVerified: false, visualParity: "unverified", placementTransformEdits: ["source-tree-0"] });
     expect(inspection.placements[0]!.sourceMatrix).toEqual(source.placements[0]!.matrix);
     expect(inspection.placements[0]!.worldMatrix[12]).toBeCloseTo(4.25);
     expect(inspection.placements[1]!.worldMatrix).toEqual(source.placements[1]!.matrix);
@@ -127,7 +127,7 @@ describe("saved Editor native world attachment", () => {
     expect(placement.getPivotMatrix().asArray()).toEqual(original.placements[0]!.node.getPivotMatrix().asArray());
     expect(restored.getMeshByName("Source tree 0")!.rotation.y).toBe(.4);
     expect(section.inspection().placements[0]!.worldMatrix[13]).toBeCloseTo(1.75);
-    section.setTerrainPreview(false); section.dispose();
+    section.dispose();
     expect(root.scaling.z).toBe(-1); expect(restored.getMeshByName("Native terrain")!.material).toBe(savedMaterial);
     expect(parsedTerrain.sideOrientation).toBe(0); expect(parsedTree.sideOrientation).toBe(1);
   });
@@ -148,24 +148,14 @@ describe("saved Editor native world attachment", () => {
     section.dispose(); section.dispose(); expect(terrain.sideOrientation).toBe(0); expect(tree.sideOrientation).toBe(1); expect(unrelated.sideOrientation).toBe(0);
   });
 
-  it("toggles an owned neutral terrain material and restores saved material/texture ownership on stop", () => {
+  it("draws the saved Editor terrain material for the whole attachment and owns no terrain material of its own", () => {
     const value = fixture(), texture = new Texture(null, scene); value.terrainMaterial.diffuseTexture = texture;
     const baseline = counts(), saved = value.terrainMaterial.serialize(), section = attach();
-    section.setTerrainPreview(false); const neutral = value.terrain.material;
-    expect(neutral).not.toBe(value.terrainMaterial); expect(counts().materials).toBe(baseline.materials + 1);
-    expect(section.inspection().terrainMaterial).toBe("neutral-inspection");
-    section.setTerrainPreview(false); expect(value.terrain.material).toBe(neutral);
-    section.setTerrainPreview(true); expect(value.terrain.material).toBe(value.terrainMaterial);
-    section.setTerrainPreview(false); section.dispose(); section.setTerrainPreview(false);
+    expect(section).not.toHaveProperty("setTerrainPreview"); expect(section.inspection()).not.toHaveProperty("terrainMaterial");
+    expect(value.terrain.material).toBe(value.terrainMaterial); expect(counts()).toEqual(baseline);
+    section.dispose();
     expect(value.terrain.material).toBe(value.terrainMaterial); expect(value.terrainMaterial.serialize()).toEqual(saved);
     expect(scene.textures).toContain(texture); expect(counts()).toEqual(baseline);
-  });
-
-  it("does not overwrite a later terrain material assignment when restoring its own preview", () => {
-    const value = fixture(), section = attach(); section.setTerrainPreview(false);
-    const later = new StandardMaterial("Runtime assignment by another owner", scene); value.terrain.material = later;
-    section.setTerrainPreview(true); section.dispose(); expect(value.terrain.material).toBe(later);
-    expect(scene.materials).toContain(later); expect(scene.materials).toContain(value.terrainMaterial);
   });
 
   it("distinguishes authored placement translation from ordinary float32 rounding at native world coordinates", () => {
@@ -182,7 +172,7 @@ describe("saved Editor native world attachment", () => {
 
   it("releases temporary state on abort, allows reattachment, and leaves an already right-handed authored root unchanged", () => {
     const value = fixture(), controller = new AbortController(); value.terrain.sideOrientation = 0;
-    const section = attach(scene, controller.signal); section.setTerrainPreview(false); expect(value.terrain.sideOrientation).toBe(1);
+    const section = attach(scene, controller.signal); expect(value.terrain.sideOrientation).toBe(1);
     controller.abort(); expect(value.root.scaling.z).toBe(-1); expect(value.terrain.material).toBe(value.terrainMaterial);
     expect(value.terrain.sideOrientation).toBe(0);
     expect(section.inspection()).toMatchObject({ disposed: true, finiteBounds: false });
@@ -190,11 +180,11 @@ describe("saved Editor native world attachment", () => {
     next.dispose(); expect(value.root.scaling.z).toBe(1); expect(value.terrain.sideOrientation).toBe(0);
   });
 
-  it("cleans its owned material during scene disposal without double-disposing authored materials", () => {
-    const value = fixture(), section = attach(); section.setTerrainPreview(false);
-    const originalDispose = vi.spyOn(value.terrainMaterial, "dispose"), neutralDispose = vi.spyOn(value.terrain.material!, "dispose");
+  it("leaves the saved terrain material to scene disposal without disposing it a second time", () => {
+    const value = fixture(), section = attach();
+    const savedTerrainMaterialDispose = vi.spyOn(value.terrainMaterial, "dispose");
     scene.dispose(); section.dispose();
-    expect(originalDispose).toHaveBeenCalledTimes(1); expect(neutralDispose).toHaveBeenCalledTimes(1);
+    expect(savedTerrainMaterialDispose).toHaveBeenCalledTimes(1);
   });
 
   it("returns null without a marker and rejects an aborted attachment before changing authored state", () => {

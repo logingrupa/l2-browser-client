@@ -169,7 +169,7 @@ export function useNativeSliceRuntimeHarness(): NativeSliceRuntimeHarness {
       subscribeGroundDisposalBeforeRuntimeLikeRealSection(signal);
       return { manifest: { terrain: { sha256: "a".repeat(64) }, unsupportedRuntimeMaterials: [] }, terrainMeshes: [ground], spawnCandidate: new Vector3(210, -30, 790),
         minimum: new Vector3(200, -30, 780), maximum: new Vector3(220, -30, 800), manifestSha256: "a".repeat(64), dispose: disposeGround,
-        setTerrainPreview: vi.fn(), inspection: () => ({ modelCount: 1, placementCount: 1, terrainTriangles: 2, collisionVerified: false,
+        inspection: () => ({ modelCount: 1, placementCount: 1, terrainTriangles: 2, collisionVerified: false,
           ...materialFailure ? { materialFailure } : {} }) };
     });
     return { authored, get ground() { return ground; }, dispose: disposeGround };

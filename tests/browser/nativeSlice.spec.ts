@@ -5,7 +5,8 @@ import { resolve } from "node:path";
 import { nativeSandboxConfiguration } from "../../src/runtime/nativeSandboxConfiguration";
 import { nativeSandboxPresentation } from "../../src/scene/presentationConfiguration";
 import { localPlayerAndServedTargetEntityCount, nativeSandboxStaged, sandboxStartRoute } from "./nativeSandboxRoute";
-import { readServedSandboxTargetModel } from "./support/servedSandboxRecords";
+import { readServedSandboxTargetModel, readServedStartTileTerrainMaterials } from "./support/servedSandboxRecords";
+import { expectTerrainLayersDrawnFromServedListing, readStartTileTerrainLayers } from "./support/startTileTerrainLayers";
 
 const evidence = resolve(process.env.NATIVE_SLICE_EVIDENCE ?? "artifacts/native-parity/browser");
 const read = (page: Page) => page.evaluate(() => {
@@ -152,7 +153,7 @@ test("native packages retain rigs, hold death, move and clean up", async ({ page
   expect(initial.world?.placementCount).toBeGreaterThan(0);
   expect(initial.world?.nativeLocationMatch).toBe("unverified");
   expect(initial.worldFailure).toBeNull();
-  expect(initial.world?.terrainMaterial).toBe("candidate-source-textures");
+  expectTerrainLayersDrawnFromServedListing(await readStartTileTerrainLayers(page), readServedStartTileTerrainMaterials());
   expect(initial.world?.materialFailure).toBeNull();
   expect(initial).not.toHaveProperty("fog");
   expect(initial.viewFog?.source).toEqual(expect.any(String));
@@ -191,10 +192,6 @@ test("native packages retain rigs, hold death, move and clean up", async ({ page
   await page.getByTestId("dev-sheet-toggle").click();
   await page.getByRole("button", { name: "Follow fighter", exact: true }).click();
   expect((await read(page)).camera?.radius).toBeCloseTo(sandbox.camera.radius, 10);
-  await page.getByRole("button", { name: "Neutral terrain", exact: true }).click();
-  expect((await read(page)).world?.terrainMaterial).toBe("neutral-inspection");
-  await page.getByRole("button", { name: "Source textures", exact: true }).click();
-  expect((await read(page)).world?.terrainMaterial).toBe("candidate-source-textures");
   const running = await entity(page);
   expect(running.playback?.activeClip).toBe(sandbox.clips.run);
   await assertMaterialOverrideDisabled(page);

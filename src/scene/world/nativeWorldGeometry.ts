@@ -33,7 +33,6 @@ export interface NativeSection {
   readonly tileFlames?: NativeTileFlameSource | null;
   readonly skyMaterialUniforms?: (() => NativeMaterialUniforms) | null;
   inspection(): NativeWorldSceneInspection;
-  setTerrainPreview(enabled: boolean): void;
   dispose(): void;
 }
 
@@ -96,7 +95,7 @@ export function inspectNativeTileScene(input: NativeTileSceneInspectionInput) {
       meshes: instance.root.getChildMeshes().filter(mesh => mesh.getTotalVertices() > 0).map(mesh => ({ name: mesh.name, material: mesh.material?.name ?? null })) })),
     finiteBounds: disposed ? false : meshes.every(mesh => { const value = nativeMeshBounds([mesh]); return [...value.minimum.asArray(), ...value.maximum.asArray()].every(Number.isFinite); }),
     textureCount: textures.size, texturesReady: [...textures].every(texture => texture.isReady()),
-    collisionVerified: false, terrainMaterial: "neutral-inspection" as string, visualParity: "unverified",
+    collisionVerified: false, visualParity: "unverified",
     materialFailure: null as string | null, materialPreviewDetails,
     unsupportedRuntimeMaterials,
     bspMeshes: bsp.length, bspTriangles: bsp.reduce((sum, mesh) => sum + mesh.getTotalIndices() / 3, 0),

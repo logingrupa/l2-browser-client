@@ -163,7 +163,8 @@ describe("native tile chunk loading", () => {
     const section = (await load())!;
     const view = section.manifest as NativeTileSectionView;
     expect(view).toMatchObject({ kind: "native-tile-runtime", tileId: fixtureTileId, models: [], placements: [],
-      terrain: { file: "terrain.glb", sha256: store.fixture.terrain.sha256, bytes: store.fixture.terrain.bytes.byteLength, materialStatus: "neutral-inspection" } });
+      terrain: { file: "terrain.glb", sha256: store.fixture.terrain.sha256, bytes: store.fixture.terrain.bytes.byteLength } });
+    expect(view.terrain).not.toHaveProperty("materialStatus");
     expect(view.terrainChunks.map(chunk => chunk.chunkId)).toEqual(["chunk-0-0", "chunk-0-1"]);
     expect(section.manifestSha256).toBe(store.tileSha256);
     expect(section.terrainMeshes.map(mesh => mesh.metadata.nativeTileChunk)).toEqual([
@@ -179,7 +180,8 @@ describe("native tile chunk loading", () => {
     expect(view.anchor.authoredHeightAboveFloorMetres).toBeCloseTo(2 - spawn.y, 6);
     expect(section.inspection().tileAnchor).toEqual(view.anchor);
     expect(section.supportMeshes).toEqual([]);
-    expect(section.inspection()).toMatchObject({ modelCount: 0, placementCount: 0, bspMeshes: 0, collisionVerified: false, terrainMaterial: "neutral-inspection" });
+    expect(section.inspection()).toMatchObject({ modelCount: 0, placementCount: 0, bspMeshes: 0, collisionVerified: false });
+    expect(section.inspection()).not.toHaveProperty("terrainMaterial"); expect(section).not.toHaveProperty("setTerrainPreview");
     expect(view.gaps).toContain("meshes: step-pending:meshes");
   });
 

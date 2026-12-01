@@ -30,6 +30,24 @@ async function readOrbitLimits(page: Page) {
   };
 }
 
+async function readFollowView(page: Page) {
+  return page.evaluate(() => {
+    const snapshot = window.__nativeSlice?.snapshot();
+    const camera = snapshot?.camera, followCamera = snapshot?.movement?.followCamera;
+    if (!camera || !followCamera) throw new Error("The native world camera or its follow camera inspection is unavailable.");
+    return { radius: camera.radius, followCamera };
+  });
+}
+
+async function turnFollowOffAtCurrentPose(page: Page): Promise<void> {
+  const { target, alpha, beta, radius } = await readOrbitCamera(page);
+  await page.evaluate(pose => {
+    const setPose = window.__nativeSlice?.setCameraPose;
+    if (!setPose) throw new Error("window.__nativeSlice.setCameraPose is unavailable.");
+    setPose(pose);
+  }, { target, alpha, beta, radius });
+}
+
 async function findOpenCanvasPoint(page: Page, horizontalReach: number): Promise<CanvasPoint> {
   return page.evaluate(reach => {
     const canvas = document.querySelector("#canvas");
@@ -66,17 +84,25 @@ async function enableMultiTouch(page: Page): Promise<CDPSession> {
 test.describe("desktop orbit camera", () => {
   test.use({ viewport: desktopViewport });
 
-  test("right drag orbits, the wheel stops at the camera's own radius limits and vertical orbit stops at its beta limits", async ({ page }) => {
+  test("in follow mode the behind-view trace holds a wheel-out at its hit; with follow off right drag orbits, the wheel stops at the camera's own radius limits and vertical orbit stops at its beta limits", async ({ page }) => {
     test.skip(!nativeSandboxStaged, nativeSandboxStagingRequirement);
     test.setTimeout(240_000);
     const errors = collectBrowserErrors(page);
     await openNativeSandbox(page);
     const limits = await readOrbitLimits(page);
 
+    await moveMouseToOpenCanvas(page);
+    await page.mouse.wheel(0, 20_000);
+    await expect.poll(async () => (await readFollowView(page)).followCamera.hitDistance, { message: "the behind-view trace hits the hall around the spawn" }).not.toBeNull();
+    const followView = await readFollowView(page);
+    expect(followView.radius).toBe(followView.followCamera.appliedRadius);
+    expect(followView.radius).toBeLessThan(limits.upperRadius);
+
     const beforeOrbit = await readOrbitCamera(page);
     await rightDrag(page, 160, 65, 12);
     await expect.poll(async () => Math.abs((await readOrbitCamera(page)).alpha - beforeOrbit.alpha)).toBeGreaterThan(0.05);
 
+    await turnFollowOffAtCurrentPose(page);
     await moveMouseToOpenCanvas(page);
     await page.mouse.wheel(0, -20_000);
     await expect.poll(async () => (await readOrbitCamera(page)).radius).toBe(limits.lowerRadius);

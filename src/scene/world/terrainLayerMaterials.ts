@@ -5,6 +5,7 @@ import { hasExactKeys, isPlainRecord, nativeTileSha256Pattern } from "./nativeMa
 import type { TerrainLayerUvRow, TerrainLayerUvRowPair } from "../../materials/ue2/babylon/terrainLayerMaterial";
 import type { NativeTileManifest } from "./nativeTileManifest";
 import { parseListedProgramPin } from "./staticMeshLibraryMaterials";
+import { terrainMaterialsResourceKind } from "./terrainMaterialsResourceKind";
 
 export interface TerrainLayerListingEntry {
   readonly index: number;
@@ -53,7 +54,6 @@ export interface TerrainLayerUvRows {
   readonly rowV: TerrainLayerUvRow;
 }
 
-export const terrainMaterialsResourceKind = "terrain-materials";
 export const terrainMaterialsResourceAbsentReason = "terrain-materials-resource-absent";
 const listingInvalidReasonPrefix = "terrain-materials-invalid:";
 const listingKind = "native-tile-terrain-materials";

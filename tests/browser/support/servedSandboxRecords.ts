@@ -7,6 +7,7 @@ import { joinNpcProfileToModel } from "../../../src/assets/native/nativeNpcModel
 import { sandboxGreaterMusverenNpcId } from "../../../src/runtime/sandboxTargetNpc";
 import { parseNativeTileChunkManifest, type NativeTileChunkPlacement } from "../../../src/scene/world/nativeTileChunkManifest";
 import { sandboxStartTileId } from "../../../src/scene/world/selectedNativeTile";
+import { terrainMaterialsResourceKind } from "../../../src/scene/world/terrainMaterialsResourceKind";
 
 interface ServedModelRecord { readonly id: string; readonly archive: string; readonly model: string; readonly modelSha256: string }
 
@@ -14,6 +15,11 @@ interface ServedCatalog {
   readonly models: readonly ServedModelRecord[];
   readonly npcProfiles?: readonly { readonly manifest: string }[];
   readonly tiles: readonly unknown[];
+}
+
+export interface ServedTerrainMaterials {
+  readonly layers: readonly { readonly index: number; readonly rootsPorted: boolean }[];
+  readonly quadLayerBits: { readonly sha256: string };
 }
 
 export interface ServedStartTile {
@@ -50,6 +56,16 @@ export function readServedStartTile(catalog: ServedCatalog = readServedCatalog()
   const models = tile.chunks.flatMap(chunk => parseNativeTileChunkManifest(readServedJson<unknown>(chunk.manifest)).models);
   return { manifest: record.manifest, manifestSha256: record.manifestSha256, chunkIds: tile.chunks.map(chunk => chunk.chunkId), modelCount: new Set(models.map(model => model.id)).size,
     placements: models.flatMap(model => model.placements) };
+}
+
+export function readServedStartTileTerrainMaterials(startTile: ServedStartTile = readServedStartTile()): ServedTerrainMaterials {
+  const tile = readServedJson<{ readonly resources: readonly { readonly kind: string; readonly manifest: string }[] }>(startTile.manifest);
+  const resource = tile.resources.find(entry => entry.kind === terrainMaterialsResourceKind);
+  if (resource === undefined) throw new Error(`The served ${sandboxStartTileId} manifest lists no ${terrainMaterialsResourceKind} resource.`);
+  const listing = readServedJson<Partial<ServedTerrainMaterials>>(resource.manifest);
+  if (!Array.isArray(listing.layers) || listing.layers.length === 0) throw new Error(`The served ${sandboxStartTileId} ${terrainMaterialsResourceKind} listing names no layers.`);
+  if (typeof listing.quadLayerBits?.sha256 !== "string") throw new Error(`The served ${sandboxStartTileId} ${terrainMaterialsResourceKind} listing names no quad layer bits.`);
+  return { layers: listing.layers, quadLayerBits: listing.quadLayerBits };
 }
 
 export function readServedSandboxTargetModel(catalog: ServedCatalog = readServedCatalog()): ServedModelRecord {

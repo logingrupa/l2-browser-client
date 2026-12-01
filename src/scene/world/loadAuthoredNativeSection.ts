@@ -1,7 +1,5 @@
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
-import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
-import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import type { Scene } from "@babylonjs/core/scene";
@@ -91,14 +89,14 @@ export function attachAuthoredNativeSection(scene: Scene, signal: AbortSignal): 
   if ([root, ...descendants].some(node => node instanceof TransformNode && node.isWorldMatrixFrozen)) {
     throw new Error("Authored native section transforms must not be frozen before the authoring reflection is adapted.");
   }
-  const originalZ = root.scaling.z, savedTerrain = terrainMeshes.map(mesh => ({ mesh, material: mesh.material }));
+  const originalZ = root.scaling.z;
   const editorImportedFaceOrientations = originalZ === -1 ? meshes.filter((mesh): mesh is Mesh => mesh instanceof Mesh)
     .map(mesh => ({ mesh, orientation: mesh.sideOrientation })) : [];
   if (editorImportedFaceOrientations.some(entry => entry.orientation !== 0 && entry.orientation !== 1)) {
     throw new Error("Authored native section has an unsupported mesh face orientation.");
   }
   const restoreOrientations = () => { for (const entry of editorImportedFaceOrientations) if (!entry.mesh.isDisposed()) entry.mesh.sideOrientation = entry.orientation; };
-  let neutral: StandardMaterial | undefined, disposed = false, previewEnabled = true;
+  let disposed = false;
   const updateMatrices = () => { root.computeWorldMatrix(true); for (const mesh of meshes) if (!mesh.isDisposed()) mesh.computeWorldMatrix(true); };
   root.scaling.z = 1;
   for (const entry of editorImportedFaceOrientations) entry.mesh.sideOrientation = 1 - entry.orientation;
@@ -115,28 +113,14 @@ export function attachAuthoredNativeSection(scene: Scene, signal: AbortSignal): 
     disposed = true;
     signal.removeEventListener("abort", dispose); scene.onDisposeObservable.remove(observer); attached.delete(root);
     support.dispose();
-    for (const entry of savedTerrain) if (!entry.mesh.isDisposed() && neutral && entry.mesh.material === neutral) entry.mesh.material = entry.material;
-    neutral?.dispose(false, false);
     restoreOrientations();
     if (!root.isDisposed()) { root.scaling.z = originalZ; updateMatrices(); }
   };
   const observer = scene.onDisposeObservable.addOnce(dispose);
   signal.addEventListener("abort", dispose, { once: true });
-  const setTerrainPreview = (enabled: boolean) => {
-    if (disposed) return;
-    previewEnabled = enabled;
-    if (!enabled && !neutral) {
-      neutral = new StandardMaterial("Authored native terrain · neutral inspection", scene);
-      neutral.diffuseColor = new Color3(.55, .58, .52); neutral.specularColor = Color3.Black();
-    }
-    for (const entry of savedTerrain) if (!entry.mesh.isDisposed()) {
-      if (!enabled && entry.mesh.material === entry.material) entry.mesh.material = neutral!;
-      else if (enabled && neutral && entry.mesh.material === neutral) entry.mesh.material = entry.material;
-    }
-  };
   return { manifest, manifestSha256, terrainMeshes, supportMeshes: support.meshes, ...extent, removedZReflection: originalZ === -1,
     spawnCandidate: manifest.surfaceSpawnCandidate ? Vector3.FromArray(manifest.surfaceSpawnCandidate.gltfGroundPosition) : null,
-    setTerrainPreview, dispose,
+    dispose,
     inspection() {
       if (!disposed) updateMatrices();
       const activeMeshes = meshes.filter(mesh => !mesh.isDisposed()), textures = new Set(activeMeshes.flatMap(mesh => mesh.material?.getActiveTextures() ?? []));
@@ -151,7 +135,7 @@ export function attachAuthoredNativeSection(scene: Scene, signal: AbortSignal): 
         terrainBounds: terrainBounds ? { minimum: terrainBounds.minimum.asArray(), maximum: terrainBounds.maximum.asArray() } : null,
         finiteBounds: !disposed && activeMeshes.every(mesh => { bounds([mesh]); return true; }),
         textureCount: textures.size, texturesReady: [...textures].every(texture => texture.isReady()),
-        collisionVerified: false, terrainMaterial: previewEnabled ? "editor-authored-source-materials" : "neutral-inspection", visualParity: "unverified",
+        collisionVerified: false, visualParity: "unverified",
         materialFailure: null, materialPreviewDetails: ["Saved Editor terrain materials retained; source-native shader parity remains unverified."],
         unsupportedRuntimeMaterials: manifest.unsupportedRuntimeMaterials ?? [],
         bspMeshes: bspMeshes.length, bspTriangles: bspMeshes.reduce((sum, mesh) => sum + mesh.getTotalIndices() / 3, 0),

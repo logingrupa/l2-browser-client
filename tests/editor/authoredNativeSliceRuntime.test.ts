@@ -68,7 +68,7 @@ describe("native slice runtime on the saved authored world", () => {
     expect(runtimeBoundaryMocks.uis[0]!.adapter.getInitialState()[0]!.position).toEqual({ x: 212, y: -30, z: 794 });
     expect(camera.alpha).toBe(-cameraBefore.alpha); expect(camera.beta).toBe(cameraBefore.beta); expect(camera.radius).toBe(cameraBefore.radius);
     expect(window.__nativeSlice?.snapshot()).toMatchObject({ worldFailure: null, world: { authored: true, placementCount: 1,
-      placementTransformEdits: ["source-tree"], terrainMaterial: "editor-authored-source-materials" } });
+      placementTransformEdits: ["source-tree"] } });
     stop(); stop();
     expect(root.scaling.z).toBe(-1); expectAuthoredCamera(camera, cameraBefore);
     expect(groundDispose).not.toHaveBeenCalled(); expect(materialDispose).not.toHaveBeenCalled();

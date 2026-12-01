@@ -2,7 +2,8 @@ import { expect, test, type Page } from "@playwright/test";
 import { createHash } from "node:crypto";
 import { localPlayerAndServedTargetEntityCount, nativeSandboxStaged, sandboxStartRoute } from "./nativeSandboxRoute";
 import { sandboxStartTileId } from "../../src/scene/world/selectedNativeTile";
-import { readServedBytes, readServedStartTile } from "./support/servedSandboxRecords";
+import { readServedBytes, readServedStartTile, readServedStartTileTerrainMaterials } from "./support/servedSandboxRecords";
+import { expectTerrainLayersDrawnFromServedListing, readStartTileTerrainLayers } from "./support/startTileTerrainLayers";
 import { nativeFlameSourceMesh } from "../../src/scene/world/nativeFlameGraphContract";
 import { framedTileFlamePlacementId, servedFlameCountsForResidency, servedTileFlameCounts } from "./support/servedTileFlameScope";
 import { waitForFullStartTileResidency } from "./support/startTileFullResidency";
@@ -82,7 +83,8 @@ test.afterEach(async ({ page }, testInfo) => {
       loadingError: document.getElementById("loading-error")?.textContent,
       native: state ? { nativeTerrain: state.nativeTerrain, worldFailure: state.worldFailure,
         world: world ? { manifestSha256: world.manifestSha256, disposed: world.disposed, modelCount: world.modelCount,
-          placementCount: world.placementCount, terrainTriangles: world.terrainTriangles, terrainMaterial: world.terrainMaterial,
+          placementCount: world.placementCount, terrainTriangles: world.terrainTriangles,
+          terrainLayers: world.lighting !== undefined && "terrainLayers" in world.lighting ? world.lighting.terrainLayers : world.lighting?.gap ?? null,
           texturesReady: world.texturesReady, materialFailure: world.materialFailure } : null,
         actors: state.entities.map(actor => ({ id: actor.id, hasNativeModel: actor.hasNativeModel, meshCount: actor.meshCount,
           activeClip: actor.playback?.activeClip })),
@@ -135,8 +137,8 @@ test("renders native terrain and actors on WebGPU in the source world", async ({
   expect(initial.nativeTerrain).toBe("source-section-loaded");
   expect(initial.worldFailure).toBeNull();
   expect(initial.world).toMatchObject({ manifestSha256: startTile.manifestSha256, disposed: false, modelCount: startTile.modelCount,
-    placementCount: startTile.placements.length, texturesReady: true, finiteBounds: true, materialFailure: null,
-    terrainMaterial: "candidate-source-textures" });
+    placementCount: startTile.placements.length, texturesReady: true, finiteBounds: true, materialFailure: null });
+  expectTerrainLayersDrawnFromServedListing(await readStartTileTerrainLayers(page), readServedStartTileTerrainMaterials(startTile));
   expect(initial.world!.terrainTriangles).toBeGreaterThan(0);
   expect(initial.entities).toHaveLength(2);
   for (const actor of initial.entities) {

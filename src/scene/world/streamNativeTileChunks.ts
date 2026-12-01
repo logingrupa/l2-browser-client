@@ -161,7 +161,7 @@ export async function streamNativeTileChunks(scene: Scene, signal: AbortSignal, 
     const attached = await activeTileSystems.attachSelectedTile();
     const selectedVisibility = attached.visibility.binding;
     const view: NativeTileSectionView = { kind: "native-tile-runtime", tileId, terrainChunks: describeTerrainChunks(selected.chunks), bspChunks, anchor, models: [], placements: [],
-      terrain: { file: "terrain.glb", sha256: anchorTerrain.terrain.sha256, bytes: anchorTerrain.bytes, materialStatus: "neutral-inspection" },
+      terrain: { file: "terrain.glb", sha256: anchorTerrain.terrain.sha256, bytes: anchorTerrain.bytes },
       gaps: selected.manifest.gaps.filter(row => row.status !== "pass").map(describeNativeTileGapRow) };
     const residentTerrainExtent = () => {
       const residentTerrain = activeResidency.residentChunks().flatMap(({ loaded }) => loaded.terrainMeshes);
@@ -226,6 +226,6 @@ export async function streamNativeTileChunks(scene: Scene, signal: AbortSignal, 
       get minimum() { return residentTerrainExtent().minimum; }, get maximum() { return residentTerrainExtent().maximum; },
       tileMovers: attached.movers, tileVisibility: selectedVisibility === null ? null : { ...selectedVisibility, setCulling: activeTileSystems.setCulling },
       tileFlames, skyMaterialUniforms: attached.lighting.skyMaterialUniforms,
-      inspection, setTerrainPreview() {}, dispose };
+      inspection, dispose };
   } catch (error) { dispose(); throw error; }
 }
