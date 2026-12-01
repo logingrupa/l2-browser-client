@@ -60,7 +60,6 @@ function cachedPromise<T>(cache: CachedResourceMap<T>, key: string, start: () =>
 }
 
 function awaitWithSignal<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
-  if (signal.aborted) return Promise.reject(signal.reason);
   return new Promise<T>((resolve, reject) => {
     const onAbort = () => reject(signal.reason);
     signal.addEventListener("abort", onAbort, { once: true });
@@ -106,7 +105,7 @@ async function loadTextureMipChain(
   if (firstLevel?.width !== firstWidth || firstLevel.height !== firstHeight) {
     throw new NativeMaterialLoadError(`Native texture ${frameNode} mip chain starts at ${firstLevel?.width} x ${firstLevel?.height}, not its Engine.Texture USize x VSize ${size.width} x ${size.height} shifted by firstMip ${chain.firstMip}.`);
   }
-  const levels = await Promise.all(chain.levels.map(async level => ({
+  const levels = await settleAllInOrder(chain.levels.map(async level => ({
     width: level.width,
     height: level.height,
     data: await cachedPromise(mipLevels, pinnedResourceKey(level.path, level.sha256, level.bytes), () => loadMipLevelBytes(level, signal)),
