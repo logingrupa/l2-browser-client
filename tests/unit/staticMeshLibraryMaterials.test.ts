@@ -23,6 +23,7 @@ import {
   enumValue, field, nodeReference, programOf, reviewedNode, swatchTextureNode, swatchTexturePng, syntheticSwatchProgram, syntheticUnportedProgram, textureImageFor,
   type FixtureProgram,
 } from "../support/materialProgramFixture";
+import { rebuildEnvironmentAtHourSix } from "../support/lightmapRebuildFixture";
 import { stagedHardwareReceiverSphere } from "../support/stagedHardwareReceiverSphere";
 import { unstagedHardwareLighting } from "../support/unstagedHardwareLighting";
 
@@ -267,5 +268,84 @@ describe("static mesh slots through the UE2 material library", () => {
     binding.dispose();
     await new Promise(resolve => setTimeout(resolve, 0));
     expect(f.scene.onBeforeRenderObservable.observers.length).toBe(observersBefore);
+  });
+
+  it("loads chunk slots concurrently while keeping slot and placement binding order unchanged", async () => {
+    const firstSha = "1".repeat(64), secondSha = "2".repeat(64);
+    const entryOf = (sourceObject: string, programSha256: string) => ({ sourceObject, program: { directory: `native-materials/${programSha256}`, programSha256 },
+      rootPorted: true, gapReasons: [] });
+    const firstEntry = entryOf("Fixture_T.First", firstSha), secondEntry = entryOf("Fixture_T.Second", secondSha);
+    const f = slotMeshes([firstEntry.sourceObject, secondEntry.sourceObject]);
+    let releaseFirst!: () => void;
+    const firstGate = new Promise<void>(resolve => { releaseFirst = resolve; });
+    const started: string[] = [];
+    const loadProgram = vi.fn(async (materialId: string) => {
+      started.push(materialId);
+      if (materialId === firstSha) await firstGate;
+      if (materialId === secondSha) releaseFirst();
+      return loadedProgram(materialId, bareShaderProgram(materialId === firstSha, false));
+    });
+    const binding = bindStaticMeshLibraryMaterials(librarySettings(f, { listing: parseStaticMeshMaterialsListing(listing([firstEntry, secondEntry]), tileId), gap: null },
+      { loadProgram }));
+    await binding.addChunk("chunk-0-0", onePlacementPerMesh(f.meshes));
+    expect(started).toEqual([firstSha, secondSha]);
+    expect(binding.inspection().placementCulls.map(entry => entry.sourceActor)).toEqual(["20_21.StaticMeshActor0", "20_21.StaticMeshActor1"]);
+    expect(f.meshes.map(mesh => mesh.material?.backFaceCulling)).toEqual([false, true]);
+    binding.dispose();
+  });
+
+  it("reports the first failing slot or placement in input order when concurrent loads reject and leaves mesh materials untouched", async () => {
+    const firstSha = "1".repeat(64), secondSha = "2".repeat(64);
+    const entryOf = (sourceObject: string, programSha256: string) => ({ sourceObject, program: { directory: `native-materials/${programSha256}`, programSha256 },
+      rootPorted: true, gapReasons: [] });
+    const firstEntry = entryOf("Fixture_T.First", firstSha), secondEntry = entryOf("Fixture_T.Second", secondSha);
+    const f = slotMeshes([firstEntry.sourceObject, secondEntry.sourceObject]);
+    const originalMaterials = f.meshes.map(mesh => mesh.material);
+    let releaseFirstFailure!: () => void;
+    const firstFailureGate = new Promise<void>(resolve => { releaseFirstFailure = resolve; });
+    const failingBinding = bindStaticMeshLibraryMaterials(librarySettings(f, { listing: parseStaticMeshMaterialsListing(listing([firstEntry, secondEntry]), tileId), gap: null }, {
+      loadProgram: vi.fn(async (materialId: string) => {
+        if (materialId === firstSha) { await firstFailureGate; throw new Error("slot-0-failure"); }
+        queueMicrotask(() => { releaseFirstFailure(); });
+        throw new Error("slot-1-failure");
+      }),
+    }));
+    await expect(failingBinding.addChunk("chunk-0-0", onePlacementPerMesh(f.meshes))).rejects.toThrow("slot-0-failure");
+    expect(f.meshes.map(mesh => mesh.material)).toEqual(originalMaterials);
+    expect(failingBinding.inspection().meshCount).toBe(0);
+    failingBinding.dispose();
+
+    const fStreams = slotMeshes([firstEntry.sourceObject, secondEntry.sourceObject]);
+    const originalStreamMaterials = fStreams.meshes.map(mesh => mesh.material);
+    let releaseStreamZero!: () => void;
+    const streamZeroGate = new Promise<void>(resolve => { releaseStreamZero = resolve; });
+    const streamPin = (sha256: string) => ({ status: "pinned" as const, resource: `/l2/static-mesh-vertex-streams/${sha256}/vertex-streams.json`, sha256, bytes: 128 });
+    const ambientMap = new Map([
+      [1, { status: "resolved" as const, value: { runtimeSunAffect: false, renderDataAmbient: [10, 20, 30, 255] as const } }],
+      [2, { status: "resolved" as const, value: { runtimeSunAffect: false, renderDataAmbient: [40, 50, 60, 255] as const } }],
+    ]);
+    const resolvedFrame: StaticMeshHourlyLightingFrame = {
+      status: "resolved", ambient: [1, 2, 3, 255],
+      sun: { hour: 12, lightDirection: { x: 0, y: 0, z: 1 }, staticSunPlane: [0, 0, 1, 0] },
+      lightEnvironment: { ...rebuildEnvironmentAtHourSix, hour: 12 },
+    };
+    const streamBinding = bindStaticMeshLibraryMaterials(librarySettings(fStreams, { listing: parseStaticMeshMaterialsListing(listing([firstEntry, secondEntry]), tileId), gap: null }, {
+      loadProgram: vi.fn(async (materialId: string) => loadedProgram(materialId, bareShaderProgram(false, false))),
+      lightLists: { status: "staged", value: new Map() },
+      actorAmbients: { status: "staged", value: ambientMap },
+      hourlyLighting: () => resolvedFrame,
+      loadVertexStreams: vi.fn(async (_resource: string, sha256: string) => {
+        if (sha256 === firstSha) { await streamZeroGate; throw new Error("placement-0-stream-failure"); }
+        queueMicrotask(() => { releaseStreamZero(); });
+        throw new Error("placement-1-stream-failure");
+      }),
+    }));
+    await expect(streamBinding.addChunk("chunk-0-0", [
+      staticMeshPlacementSurfacesFixture("20_21.StaticMeshActor1", 1, [fStreams.meshes[0]!], { vertexStreams: streamPin(firstSha) }),
+      staticMeshPlacementSurfacesFixture("20_21.StaticMeshActor2", 2, [fStreams.meshes[1]!], { vertexStreams: streamPin(secondSha) }),
+    ])).rejects.toThrow("placement-0-stream-failure");
+    expect(fStreams.meshes.map(mesh => mesh.material)).toEqual(originalStreamMaterials);
+    expect(streamBinding.inspection().meshCount).toBe(0);
+    streamBinding.dispose();
   });
 });

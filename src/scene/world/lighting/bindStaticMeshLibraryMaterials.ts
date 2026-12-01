@@ -3,6 +3,7 @@ import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import type { Scene } from "@babylonjs/core/scene";
 import type { DrawCullMode, SceneCullMode } from "../../../shared/drawCullMode";
+import { settleAllInOrder, settlePairInOrder } from "../../../shared/settleInOrder";
 import { cameraSceneDeterminant } from "../bspVisibility/babylonTileVisibilityTargets";
 import { resolvedResult, type NativeVector3 } from "../../../environment/model/lightmapRebuild/lightmapRebuildTypes";
 import type { RgbaBytes } from "../../../environment/model/nativeColourBytes";
@@ -160,9 +161,7 @@ interface PlacementCulls extends StaticMeshFollowedPlacementCulls {
 }
 
 const staticMeshRebuildTriggerUnresolvedReason = "static-mesh-hourly-rebuild-trigger-unresolved";
-
 const byteMaximum = 255;
-
 const normalisedAmbient = (ambient: RgbaBytes): readonly [number, number, number] => [ambient[0] / byteMaximum, ambient[1] / byteMaximum, ambient[2] / byteMaximum];
 
 function materialKey(programMaterialId: string, lighting: MaterialLighting, ambient: StaticMeshPlacementAmbient | null, inheritsNoCulling: boolean): string {
@@ -300,11 +299,10 @@ export function bindStaticMeshLibraryMaterials(settings: StaticMeshLibrarySettin
       const chunkToken = {};
       pendingChunkTokens.set(chunkId, chunkToken);
       if (latchedFrame === null) latchFrame();
-      const slots = new Map<AbstractMesh, BoundStaticMeshSlot & { readonly libraryMaterial: Material | null }>();
-      for (const mesh of placements.flatMap(surfaces => surfaces.meshes)) slots.set(mesh, await boundSlot(mesh));
-      const litPlacements: LitStaticMeshPlacement[] = [], unlitPlacementReasons: string[] = [], placementCulls: PlacementCulls[] = [];
-      const drawnMaterials = new Map<AbstractMesh, Material>();
-      for (const surfaces of placements) {
+      const meshes = placements.flatMap(surfaces => surfaces.meshes);
+      const boundSlots = await settleAllInOrder(meshes.map(boundSlot));
+      const slots = new Map(meshes.map((mesh, index) => [mesh, boundSlots[index]!]));
+      const preparedPlacements = await settleAllInOrder(placements.map(async surfaces => {
         const culls = resolveStaticMeshPlacementCulls(surfaces.meshes.map(mesh => ({ mesh, pass: slots.get(mesh)!.pass })),
           staticMeshActorSortCenter(settings.hardwareReceivers, surfaces.placement.exportIndex));
         const lighting = await placementLighting(surfaces, slots);
@@ -312,20 +310,35 @@ export function bindStaticMeshLibraryMaterials(settings: StaticMeshLibrarySettin
         const placementMaterialFor = (mesh: AbstractMesh, inheritsNoCulling: boolean) =>
           nativeMaterialFor(slots.get(mesh)!.programMaterialId!, litAmbient === null ? "unlit" : "vertex-modulate2x", litAmbient, inheritsNoCulling);
         const sectionMaterialOf: StaticMeshSectionMaterialOf = async (mesh, inheritsNoCulling) => (await placementMaterialFor(mesh, inheritsNoCulling)).material;
-        placementCulls.push({ placement: surfaces.placement, culls, sortedSections: await staticMeshSortedSectionMaterials(culls, sectionMaterialOf),
-          withinSortedDistance: false });
+        const sortedSectionsPromise = staticMeshSortedSectionMaterials(culls, sectionMaterialOf);
         if ("reason" in lighting) {
-          unlitPlacementReasons.push(lighting.reason);
-          for (const mesh of culls.far.meshesInheritingNoCulling) drawnMaterials.set(mesh, await sectionMaterialOf(mesh, true));
+          const farMeshes = [...culls.far.meshesInheritingNoCulling];
+          const [sortedSections, farMaterials] = await settlePairInOrder(sortedSectionsPromise, settleAllInOrder(farMeshes.map(mesh => sectionMaterialOf(mesh, true))));
+          return { placement: surfaces.placement, culls, sortedSections, unlitReason: lighting.reason,
+            farDraws: farMeshes.map((mesh, index) => [mesh, farMaterials[index]!] as const), lit: null };
+        }
+        const meshVertices = [...lighting.meshVertices];
+        const [sortedSections, materials] = await settlePairInOrder(sortedSectionsPromise,
+          settleAllInOrder(meshVertices.map(([mesh]) => placementMaterialFor(mesh, culls.far.meshesInheritingNoCulling.has(mesh)))));
+        return { placement: surfaces.placement, culls, sortedSections, unlitReason: null, farDraws: null, lit: { lighting, meshVertices, materials } };
+      }));
+      lifetime.signal.throwIfAborted();
+      if (pendingChunkTokens.get(chunkId) !== chunkToken) return;
+      pendingChunkTokens.delete(chunkId);
+      const litPlacements: LitStaticMeshPlacement[] = [], unlitPlacementReasons: string[] = [], placementCulls: PlacementCulls[] = [];
+      const drawnMaterials = new Map<AbstractMesh, Material>();
+      for (const prepared of preparedPlacements) {
+        placementCulls.push({ placement: prepared.placement, culls: prepared.culls, sortedSections: prepared.sortedSections, withinSortedDistance: false });
+        if (prepared.lit === null) {
+          unlitPlacementReasons.push(prepared.unlitReason!);
+          for (const [mesh, material] of prepared.farDraws!) drawnMaterials.set(mesh, material);
           continue;
         }
-        const geometries: StaticMeshInstanceColourGeometry[] = [], materials: NativeMaterial[] = [];
-        for (const [mesh, vertices] of lighting.meshVertices) {
-          const nativeMaterial = await placementMaterialFor(mesh, culls.far.meshesInheritingNoCulling.has(mesh));
-          drawnMaterials.set(mesh, nativeMaterial.material);
-          materials.push(nativeMaterial);
-          geometries.push(createStaticMeshInstanceColourGeometry(mesh, vertices));
-        }
+        const { lighting, meshVertices, materials } = prepared.lit;
+        const geometries = meshVertices.map(([mesh, vertices], index) => {
+          drawnMaterials.set(mesh, materials[index]!.material);
+          return createStaticMeshInstanceColourGeometry(mesh, vertices);
+        });
         const hardware = settings.hardwareLighting.placement(lighting.placement.exportIndex, lighting.lit !== null, lighting.streams,
           bake => { for (const geometry of geometries) geometry.writeHardwareLighting(bake); });
         const lit: LitStaticMeshPlacement = { placement: lighting.placement, lit: lighting.lit, ambient: lighting.ambient, streams: lighting.streams, geometries,
@@ -333,9 +346,6 @@ export function bindStaticMeshLibraryMaterials(settings: StaticMeshLibrarySettin
         colourPlacement(lit);
         litPlacements.push(lit);
       }
-      lifetime.signal.throwIfAborted();
-      if (pendingChunkTokens.get(chunkId) !== chunkToken) return;
-      pendingChunkTokens.delete(chunkId);
       for (const slot of slots.values()) {
         const material = drawnMaterials.get(slot.mesh) ?? slot.libraryMaterial;
         if (material !== null) slot.mesh.material = material;
@@ -343,10 +353,7 @@ export function bindStaticMeshLibraryMaterials(settings: StaticMeshLibrarySettin
       chunks.set(chunkId, { slots: [...slots.values()], litPlacements, unlitPlacementReasons, placementCulls,
         sortedPlacementCulls: placementCulls.filter(followed => followed.culls.sorted !== null) });
     },
-    removeChunk(chunkId) {
-      pendingChunkTokens.delete(chunkId);
-      chunks.delete(chunkId);
-    },
+    removeChunk(chunkId) { pendingChunkTokens.delete(chunkId); chunks.delete(chunkId); },
     update(lightingDirty) {
       settings.hardwareLighting.refresh(everyHardwarePlacement);
       if (!lightingDirty && latchedFrame !== null) return;
@@ -384,13 +391,9 @@ export function bindStaticMeshLibraryMaterials(settings: StaticMeshLibrarySettin
       if (lifetime.signal.aborted) return;
       lifetime.abort();
       scene.onBeforeRenderObservable.remove(observer);
-      chunks.clear();
-      pendingChunkTokens.clear();
+      chunks.clear(); pendingChunkTokens.clear();
       for (const nativeMaterial of readyMaterials.values()) nativeMaterial.dispose();
-      readyMaterials.clear();
-      hourlyAmbientMaterials.clear();
-      hardwareLitMaterials.clear();
-      drawCulls.clear();
+      readyMaterials.clear(); hourlyAmbientMaterials.clear(); hardwareLitMaterials.clear(); drawCulls.clear();
     },
   };
 }

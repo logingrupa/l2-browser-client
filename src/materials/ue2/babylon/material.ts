@@ -45,7 +45,7 @@ export { selectTextureFrame } from "../model/textureFrames";
 export type { LightmapLighting, MaterialLighting, SkinnedVertexLighting, VertexLighting } from "../model/lighting";
 export { hardwareLightDiffuseAttributeName, hardwareSunNormalAttributeName, instanceColourAttributeName } from "./fragmentChain";
 export { FOG_DISABLED, type CameraZoneFogRecord, type FogState } from "../model/fog";
-export { loadNativeMaterial, type LoadedNativeMaterial } from "./loadNativeMaterial";
+export { createNativeMaterialLoader, loadNativeMaterial, type LoadedNativeMaterial, type NativeMaterialLoader } from "./loadNativeMaterial";
 
 export interface HardwareSunUniforms {
   readonly direction: readonly [number, number, number];
