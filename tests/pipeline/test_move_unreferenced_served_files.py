@@ -115,16 +115,16 @@ class ServedStorePruneTests(unittest.TestCase):
         before = tree_bytes_and_times(self.served_root)
         with self.assertRaisesRegex(ColdArtifactsError, 'not the expected'):
             self.move('0' * 64)
-        copied_rows = cold_move_manifest.copied_rows
+        cold_copies_of = cold_move_manifest.cold_copies_of
         approved_names_sha256 = self.approved_names_sha256()
 
         def copy_then_publish_a_new_catalog(cold_folder, files, pinned_sha256_by_source_file):
-            rows = copied_rows(cold_folder, files, pinned_sha256_by_source_file)
+            copies = cold_copies_of(cold_folder, files, pinned_sha256_by_source_file)
             catalog_path = self.served_root / 'catalog.json'
             catalog_path.write_bytes(catalog_path.read_bytes() + b'\n')
-            return rows
+            return copies
 
-        with patch.object(cold_move_manifest, 'copied_rows', copy_then_publish_a_new_catalog):
+        with patch.object(cold_move_manifest, 'cold_copies_of', copy_then_publish_a_new_catalog):
             with self.assertRaisesRegex(ColdArtifactsError, 'the served catalog changed during the prune; nothing was removed'):
                 self.move(approved_names_sha256=approved_names_sha256)
         after = tree_bytes_and_times(self.served_root)

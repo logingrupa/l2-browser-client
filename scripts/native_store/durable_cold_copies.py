@@ -100,7 +100,7 @@ def write_durable_bytes(path, payload):
         raise DurableCopyError(f'{path} reads back from disk with other bytes than were written')
 
 
-def copy_with_verified_sha256(source_path, destination, modification_time_ns, pinned_sha256):
+def copy_with_verified_sha256(source_path, destination, modification_time_ns, pinned_sha256, expected_byte_count):
     source_sha256 = sha256_of_file_from_disk(source_path)
     if pinned_sha256 is not None and source_sha256 != pinned_sha256:
         raise DurableCopyError(f'{source_path} hashes to {source_sha256}, not its pin {pinned_sha256}; nothing of it was copied')
@@ -111,21 +111,41 @@ def copy_with_verified_sha256(source_path, destination, modification_time_ns, pi
         copied_sha256 = write_hashed_source_chunks(source_path, temporary_file)
         temporary_file.flush()
         os.fsync(temporary_file.fileno())
+        copied_byte_count = os.fstat(temporary_file.fileno()).st_size
     try:
+        if copied_byte_count != expected_byte_count:
+            raise DurableCopyError(f'{source_path} was copied as {copied_byte_count} bytes, not the planned {expected_byte_count}')
         if copied_sha256 != expected_sha256:
             raise DurableCopyError(f'{source_path} changed while it was copied or its cached pages differ from the disk: the copy hashes to '
                                    f'{copied_sha256}, the disk to {expected_sha256}')
         os.utime(temporary, ns=(modification_time_ns, modification_time_ns))
-        temporary.rename(destination)
+        os.replace(temporary, destination)
     finally:
         temporary.unlink(missing_ok=True)
     return expected_sha256
 
 
-def require_copies_on_disk(copies_by_path):
+def reusable_cold_copy_sha256(source_path, cold_copy, pinned_sha256, expected_byte_count):
+    if not (cold_copy.is_file() and cold_copy.stat().st_size == expected_byte_count):
+        return None
+    source_sha256 = sha256_of_file_from_disk(source_path)
+    if pinned_sha256 is not None and source_sha256 != pinned_sha256:
+        raise DurableCopyError(f'{source_path} hashes to {source_sha256}, not its pin {pinned_sha256}; nothing of it was copied')
+    return source_sha256 if sha256_of_file_from_disk(cold_copy) == source_sha256 else None
+
+
+def copies_that_read_back_otherwise(copies_by_path):
     for folder in sorted({path.parent for path in copies_by_path}, key=lambda folder: len(folder.parts), reverse=True):
         flush_directory(folder)
+    mismatches = {}
     for path, expected_sha256 in copies_by_path.items():
         disk_sha256 = sha256_of_file_from_disk(path)
         if disk_sha256 != expected_sha256:
-            raise DurableCopyError(f'the cold copy {path} reads back from disk as {disk_sha256}, not {expected_sha256}')
+            mismatches[path] = f'the cold copy {path} reads back from disk as {disk_sha256}, not {expected_sha256}'
+    return mismatches
+
+
+def require_copies_on_disk(copies_by_path):
+    mismatches = copies_that_read_back_otherwise(copies_by_path)
+    if mismatches:
+        raise DurableCopyError('; '.join(mismatches.values()))

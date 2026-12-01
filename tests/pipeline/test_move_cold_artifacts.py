@@ -158,8 +158,8 @@ class ColdArtifactsTests(unittest.TestCase):
     def test_a_source_changed_after_its_cold_copy_keeps_its_name_and_the_move_reports_how_to_restore(self):
         self.simulate_an_hdd_cold_root()
 
-        def copy_then_change_the_first_source(source_path, destination, modification_time_ns, pinned_sha256):
-            copied_sha256 = copy_with_verified_sha256(source_path, destination, modification_time_ns, pinned_sha256)
+        def copy_then_change_the_first_source(source_path, destination, modification_time_ns, pinned_sha256, expected_byte_count):
+            copied_sha256 = copy_with_verified_sha256(source_path, destination, modification_time_ns, pinned_sha256, expected_byte_count)
             if source_path == self.first:
                 self.first.write_bytes(b'bytes written after the cold copy')
             return copied_sha256
@@ -183,7 +183,7 @@ class ColdArtifactsTests(unittest.TestCase):
     def test_a_source_that_differs_from_its_pin_or_changes_while_it_is_copied_is_refused_and_leaves_no_copy(self):
         destination = self.temporary_root / 'copies' / 'first.bin'
         with self.assertRaisesRegex(ValueError, 'not its pin'):
-            copy_with_verified_sha256(self.first, destination, PAST_MODIFICATION_TIME_NS, sha256_hex(b'the pinned bytes'))
+            copy_with_verified_sha256(self.first, destination, PAST_MODIFICATION_TIME_NS, sha256_hex(b'the pinned bytes'), len(FIRST_PAYLOAD))
         write_hashed_source_chunks = durable_cold_copies.write_hashed_source_chunks
 
         def copy_a_flipped_bit(source_path, stream):
@@ -194,7 +194,7 @@ class ColdArtifactsTests(unittest.TestCase):
 
         with patch.object(durable_cold_copies, 'write_hashed_source_chunks', copy_a_flipped_bit):
             with self.assertRaisesRegex(ValueError, 'changed while it was copied'):
-                copy_with_verified_sha256(self.first, destination, PAST_MODIFICATION_TIME_NS, sha256_hex(FIRST_PAYLOAD))
+                copy_with_verified_sha256(self.first, destination, PAST_MODIFICATION_TIME_NS, sha256_hex(FIRST_PAYLOAD), len(FIRST_PAYLOAD))
         self.assertEqual(list((self.temporary_root / 'copies').iterdir()), [])
 
     def test_a_restore_onto_a_destination_with_other_bytes_is_refused_and_keeps_it(self):

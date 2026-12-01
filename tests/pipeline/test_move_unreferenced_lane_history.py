@@ -215,15 +215,15 @@ class UnreferencedLaneHistoryTests(LaneHistoryTestCase):
     def assert_a_reference_change_during_the_copy_removes_nothing(self, change_references, message):
         self.simulate_an_hdd_cold_root()
         before = tree_bytes_and_times(self.lane_stores)
-        copied_rows = cold_move_manifest.copied_rows
+        cold_copies_of = cold_move_manifest.cold_copies_of
         reviewed_plan = self.reviewed_plan()
 
         def copy_then_change_the_references(cold_folder, files, pinned_sha256_by_source_file):
-            rows = copied_rows(cold_folder, files, pinned_sha256_by_source_file)
+            copies = cold_copies_of(cold_folder, files, pinned_sha256_by_source_file)
             change_references()
-            return rows
+            return copies
 
-        with patch.object(cold_move_manifest, 'copied_rows', copy_then_change_the_references):
+        with patch.object(cold_move_manifest, 'cold_copies_of', copy_then_change_the_references):
             with self.assertRaisesRegex(ColdArtifactsError, message + '.*; nothing was removed, and the copies made so far stay in '):
                 self.reviewed_move(reviewed_plan=reviewed_plan)
         after = tree_bytes_and_times(self.lane_stores)
@@ -273,20 +273,62 @@ class UnreferencedLaneHistoryTests(LaneHistoryTestCase):
         after = tree_bytes_and_times(self.lane_stores)
         self.assertEqual(({name: after[name] for name in before}, self.cold_root.exists()), (before, False))
 
-    def test_copies_that_read_back_from_disk_with_other_bytes_stop_the_move_before_any_removal(self):
+    def move_with_misread_paths(self, misread_paths, reviewed_plan):
+        sha256_of_file_from_disk = durable_cold_copies.sha256_of_file_from_disk
+
+        def misread_as_zeros(path):
+            return '0' * 64 if Path(path) in misread_paths else sha256_of_file_from_disk(path)
+
+        with patch.object(durable_cold_copies, 'sha256_of_file_from_disk', side_effect=misread_as_zeros):
+            return self.reviewed_move(reviewed_plan=reviewed_plan)
+
+    def test_a_cold_copy_that_reads_back_with_other_bytes_keeps_only_the_groups_of_its_file_and_the_rest_move(self):
         self.simulate_an_hdd_cold_root()
         reviewed_plan = self.reviewed_plan()
         before = tree_bytes_and_times(self.lane_stores)
-        sha256_of_file_from_disk = durable_cold_copies.sha256_of_file_from_disk
+        cold_copy = self.cold_root / 'autonomous-roadmap' / 'history-2026-11-30' / MOVED_NAMES[3]
+        moved = self.move_with_misread_paths({cold_copy}, reviewed_plan)
+        self.assertEqual(sorted(name for refusal in moved['refusedGroups'] for name in refusal['names']), sorted(MOVED_NAMES[3:]))
+        self.assertIn('reads back from disk as 0', moved['refusedGroups'][0]['reason'])
+        after = tree_bytes_and_times(self.lane_stores)
+        self.assertEqual({name: after.get(name) for name in MOVED_NAMES}, {**{name: None for name in MOVED_NAMES[:3]},
+                                                                           **{name: before[name] for name in MOVED_NAMES[3:]}})
+        self.assertEqual(sorted(row[0] for row in json.loads(Path(moved['pointer']).read_bytes())['files']), sorted(MOVED_NAMES[:3]))
 
-        def cold_copies_read_back_as_zeros(path):
-            return '0' * 64 if Path(path).is_relative_to(self.cold_root) else sha256_of_file_from_disk(path)
+    def test_a_source_that_misreads_mid_run_keeps_its_content_folder_whole_and_the_rest_move(self):
+        self.simulate_an_hdd_cold_root()
+        reviewed_plan = self.reviewed_plan()
+        before = tree_bytes_and_times(self.lane_stores)
+        moved = self.move_with_misread_paths({self.lane_stores / MOVED_NAMES[2]}, reviewed_plan)
+        self.assertEqual([sorted(refusal['names']) for refusal in moved['refusedGroups']], [sorted(MOVED_NAMES[1:3])])
+        self.assertIn('changed while it was copied or its cached pages differ from the disk', moved['refusedGroups'][0]['reason'])
+        after = tree_bytes_and_times(self.lane_stores)
+        self.assertEqual({name: after.get(name) for name in MOVED_NAMES},
+                         {MOVED_NAMES[0]: None, MOVED_NAMES[1]: before[MOVED_NAMES[1]], MOVED_NAMES[2]: before[MOVED_NAMES[2]],
+                          MOVED_NAMES[3]: None, MOVED_NAMES[4]: None})
 
-        with patch.object(durable_cold_copies, 'sha256_of_file_from_disk', side_effect=cold_copies_read_back_as_zeros):
-            with self.assertRaisesRegex(ColdArtifactsError, 'reads back from disk as 0+, not .*; nothing was removed, and the copies made so far '
-                                                            'stay in '):
+    def test_a_rerun_resumes_the_unfinished_history_folder_reusing_only_copies_that_read_back_right(self):
+        self.simulate_an_hdd_cold_root()
+        reviewed_plan = self.reviewed_plan()
+        before = tree_bytes_and_times(self.lane_stores)
+        cold_copies_of = cold_move_manifest.cold_copies_of
+
+        def copy_then_stop(cold_folder, files, pinned_sha256_by_source_file):
+            cold_copies_of(cold_folder, files, pinned_sha256_by_source_file)
+            raise OSError('the run stopped after its copies')
+
+        with patch.object(cold_move_manifest, 'cold_copies_of', copy_then_stop):
+            with self.assertRaisesRegex(OSError, 'the run stopped after its copies'):
                 self.reviewed_move(reviewed_plan=reviewed_plan)
-        self.assertEqual((tree_bytes_and_times(self.lane_stores), (self.lane_checkout / 'artifacts' / 'cold-moves').exists()), (before, False))
+        unfinished = self.cold_root / 'autonomous-roadmap' / 'history-2026-11-30'
+        damaged_copy = unfinished / MOVED_NAMES[0]
+        damaged_copy.write_bytes(b'X' + damaged_copy.read_bytes()[1:])
+        self.assertEqual(tree_bytes_and_times(self.lane_stores), before)
+        resumed = self.reviewed_move(reviewed_plan=reviewed_plan)
+        self.assertEqual((resumed['coldFolder'], resumed['resumedColdFolder'], resumed['reusedColdCopies'], resumed['refusedGroups']),
+                         (unfinished.as_posix(), True, 3, []))
+        self.assertEqual(damaged_copy.read_bytes(), before[MOVED_NAMES[0]][0])
+        self.assertEqual(tree_bytes_and_times(self.lane_stores), self.kept_tree(before))
 
     def test_a_restore_that_meets_a_destination_with_other_bytes_restores_nothing(self):
         self.simulate_an_hdd_cold_root()

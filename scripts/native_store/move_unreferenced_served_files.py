@@ -12,8 +12,9 @@ sys.path.insert(0, str(SCRIPTS_ROOT))
 from native_store.approved_move_names import require_approved_move_names, write_move_names
 from native_store.catalog_writer import read_current_catalog_bytes
 from native_store.cold_file_moves import (COLD_MOVES_FOLDER_NAME, ColdArtifactsError, emptied_folder_candidates, free_space_report,
-                                          remove_emptied_folders, require_cold_free_bytes, require_cold_root, unused_cold_folder_name)
-from native_store.cold_move_manifest import SERVED_PRUNE_MOVE_KIND, move_files_to_cold_folder, read_cold_manifest, run_cold_folder_restore
+                                          remove_emptied_folders, require_cold_free_bytes, require_cold_root)
+from native_store.cold_move_manifest import (SERVED_PRUNE_MOVE_KIND, cold_folder_to_resume_or_start, move_files_to_cold_folder, read_cold_manifest,
+                                             run_cold_folder_restore)
 from native_store.interprocess_lock import ARTIFACTS_FOLDER_NAME, InterprocessLockError, shared_store_publish_lock
 from native_store.merge_lane_store import (SCRIPT_CHECKOUT_ROOT, require_integration_checkout, require_main_checkout,
                                            require_main_checkout_store_target, require_sha256)
@@ -54,9 +55,9 @@ def move_unreferenced_served_files(served_root, expected_catalog_sha256, approve
         report = {**served_prune_report(survey), 'planOnly': False, 'approvedNamesNotMoving': approved_names_not_moving}
         require_cold_free_bytes(cold_root, report['bytesCopied'])
         pointer_folder = main_checkout / ARTIFACTS_FOLDER_NAME / COLD_MOVES_FOLDER_NAME
-        prune_name = unused_cold_folder_name(SERVED_PRUNE_FOLDER_PREFIX, cold_root / main_checkout.name, pointer_folder,
-                                             (today or datetime.now().astimezone().date()).isoformat())
-        cold_folder, pointer_path = cold_root / main_checkout.name / prune_name, pointer_folder / (prune_name + '.json')
+        cold_folder, resumed = cold_folder_to_resume_or_start(cold_root / main_checkout.name, SERVED_PRUNE_FOLDER_PREFIX, pointer_folder,
+                                                              (today or datetime.now().astimezone().date()).isoformat())
+        pointer_path = pointer_folder / (cold_folder.name + '.json')
 
         def require_catalog_unchanged():
             if read_current_catalog_bytes(served_root) != catalog_bytes:
@@ -64,11 +65,12 @@ def move_unreferenced_served_files(served_root, expected_catalog_sha256, approve
 
         pins_by_source_file = {file.source_file: survey.pinned_sha256_by_relative[file.relative] for file in survey.movable
                                if file.relative in survey.pinned_sha256_by_relative}
-        removed_groups, refused_groups = move_files_to_cold_folder(SERVED_PRUNE_MOVE_KIND, served_root, cold_folder, pointer_path, survey.groups,
+        removed_groups, refused_groups, reused_cold_copies = move_files_to_cold_folder(SERVED_PRUNE_MOVE_KIND, served_root, cold_folder, pointer_path, survey.groups,
                                                                    pins_by_source_file, require_catalog_unchanged)
         remove_emptied_folders(folder for group in removed_groups for file in group for folder in emptied_folder_candidates(served_root, file.relative))
-    return {**report, 'coldFolder': cold_folder.as_posix(), 'pointer': pointer_path.as_posix(), 'removedGroups': len(removed_groups),
-            'refusedGroups': refused_groups, 'restoreCommand': RESTORE_COMMAND.format(pointer=pointer_path.as_posix())}
+    return {**report, 'coldFolder': cold_folder.as_posix(), 'pointer': pointer_path.as_posix(), 'resumedColdFolder': resumed,
+            'reusedColdCopies': reused_cold_copies, 'removedGroups': len(removed_groups), 'refusedGroups': refused_groups,
+            'restoreCommand': RESTORE_COMMAND.format(pointer=pointer_path.as_posix())}
 
 
 def run_served_prune_restore(pointer_path):
