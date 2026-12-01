@@ -2,6 +2,7 @@ import { worldPositionToSource, type SourcePosition, type WorldPosition } from "
 import {
   enclosingPointBounds, type CollisionHorizontalPosition, type CollisionPointBounds, type CollisionWorld,
 } from "./movement/core/collisionWorld";
+import type { CollisionPrimitive } from "./movement/core/collisionTrace";
 import { firstOpenPointAlongSegment, singleLineCheck, type LineCheckHit } from "./movement/core/lineCheck";
 import type { MovementNativeRules } from "./movement/core/movementRules";
 
@@ -20,8 +21,9 @@ export function collisionLevelSourceBounds(world: CollisionWorld, loadedTerrainB
 
 const levelBottomProbeZ = (levelBounds: CollisionPointBounds, rules: MovementNativeRules) => levelBounds.minimum.z - rules.pawn.maxStepHeight;
 
-export function restsOnLevelBottom(feetPosition: SourcePosition, levelBounds: CollisionPointBounds, rules: MovementNativeRules): boolean {
-  return feetPosition.z - levelBounds.minimum.z <= rules.pawn.maxStepHeight;
+export function restsOnLevelBottom(feetPosition: SourcePosition, floor: CollisionPrimitive | null, levelBounds: CollisionPointBounds,
+  rules: MovementNativeRules): boolean {
+  return floor?.kind !== "terrain" && feetPosition.z - levelBounds.minimum.z <= rules.pawn.maxStepHeight;
 }
 
 export function firstCollisionBelow(world: CollisionWorld, start: SourcePosition, levelBounds: CollisionPointBounds, rules: MovementNativeRules): LineCheckHit | null {

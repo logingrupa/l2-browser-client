@@ -359,7 +359,7 @@ export function createMovementPresenter(options: MovementPresenterOptions): Move
       const { body } = pawn.simulation;
       const endPosition = feetOf(pawn.simulation);
       return { physicsMode: body.mode, floorHit: floorHitOf(body.floor), lastMoveResult: pawn.lastMoveResult, fallStartPosition: pawn.fallStartPosition, endPosition,
-        restsOnLevelBottom: levelBounds !== null && restsOnLevelBottom(endPosition, levelBounds, rules),
+        restsOnLevelBottom: levelBounds !== null && restsOnLevelBottom(endPosition, body.floor, levelBounds, rules),
         residentCellIds: collisionWorld.residentCells().map(cell => cell.cellId) };
     },
   };

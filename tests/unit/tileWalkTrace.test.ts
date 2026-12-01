@@ -170,7 +170,7 @@ describe("tile walk failure classes at their root cause", () => {
     expect(collisionFloorBelow(world, worldVector({ x: 0, y: 0, z: -300 }), flatTerrainBoundsAt(-1))).toBeNull();
   });
 
-  it("fell-to-level-bottom: the walk trace marks a pawn resting within maxStepHeight of the loaded terrain joined with the resident BSP points", () => {
+  it("fell-to-level-bottom: the walk trace marks a pawn resting off terrain within maxStepHeight of the loaded terrain joined with the resident BSP points", () => {
     const wallLevelBottomZ = -1024;
     const walkTraceOnFloor = (world: CollisionWorld, floorTopZ: number, terrainHeightMetres: number | null) => {
       const { presenter, advanceFrames } = presenterOn(world);
@@ -185,7 +185,7 @@ describe("tile walk failure classes at their root cause", () => {
     expect(wallLevelWalk(0, 0)).toMatchObject({ physicsMode: "walking", restsOnLevelBottom: false });
     expect(wallLevelWalk(wallLevelBottomZ, wallLevelBottomZ / 100 - 10)).toMatchObject({ physicsMode: "walking", restsOnLevelBottom: false });
     expect(wallLevelWalk(wallLevelBottomZ, null)).toMatchObject({ physicsMode: "walking", restsOnLevelBottom: false });
-    expect(walkTraceOnFloor(boxVolumeWorld([floorSlab(0)]), 0, 0)).toMatchObject({ physicsMode: "walking", restsOnLevelBottom: true });
+    expect(walkTraceOnFloor(flatTerrainWorld(), 0, 0)).toMatchObject({ physicsMode: "walking", floorHit: { primitiveKind: "terrain" }, restsOnLevelBottom: false });
     expect(presenterOn(boxVolumeWorld([floorSlab(0)])).presenter.walkTrace(localPlayerId, null)).toBeNull();
   });
 
