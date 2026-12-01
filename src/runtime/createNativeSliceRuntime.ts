@@ -239,6 +239,8 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
     signal.addEventListener("abort", stop, { once: true });
     boundaryReleases.push(() => signal.removeEventListener("abort", stop));
     options.onProgress?.({ stage: "assets", detail: "Assembling native characters, skinning and equipped parts…" });
+    const sandboxTarget = spawnSandboxTargetFromCatalog(catalogIndex, adapter);
+    const sandboxTargetProfile = sandboxTarget.status === "spawned" ? catalog.npcProfiles.get(sandboxTarget.profileId) ?? null : null;
     await registry.whenReady();
     validateLifetime();
     registry.update(0);
@@ -333,8 +335,6 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
     }
     const displayGamma = attachDisplayGammaPostProcess(camera, displayGammaAttachedByQuery(window.location?.search ?? ""));
     boundaryReleases.push(() => displayGamma.dispose());
-    const sandboxTarget = spawnSandboxTargetFromCatalog(catalogIndex, adapter);
-    const sandboxTargetProfile = sandboxTarget.status === "spawned" ? catalog.npcProfiles.get(sandboxTarget.profileId) ?? null : null;
     const worldSourceGaps = sandboxWorldSourceGaps(flames.loadedSectionListsNoFlamePlacements, flames.gap);
     const nativeSliceSheet = attachNativeSliceSheet({ scene, camera, canvas, ui, adapter, registry, settings, playerProfile, playerChoices,
       archiveHashes: catalog.archiveHashes, clipPreview, displayGamma,

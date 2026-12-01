@@ -9,7 +9,7 @@ import {
   castPowerStrikeAt, equipServedHandnessOneWeapon, initActorObject, openNativeWorldWithServedWeapon, shotActorObject,
 } from "./support/powerStrikeDispatchCast";
 import {
-  openSandboxTab, sandboxCastNoteTimeout, sandboxWorldReadyTimeout, servedGreaterMusverenEntityId, withContext,
+  openSandboxTab, sandboxCastNoteTimeout, sandboxWorldReadyTimeout, servedGreaterMusverenEntityId, showSandboxTab, withContext,
 } from "./support/sandboxCastPicker";
 
 const evidenceDirectory = resolve("artifacts/skill-evidence");
@@ -41,6 +41,14 @@ async function effectsPreloadState(page: Page) {
     return { casts: effects.casts, preparedActorPlaybacks: effects.preparedActorPlaybacks, bundlePreloadFailures: effects.bundlePreloadFailures,
       playbackPreparationFailures: effects.playbackPreparationFailures, preloadTriggerGaps: effects.preloadTriggerGaps };
   });
+}
+
+async function preparePowerStrikeFromSandboxCastPicker(page: Page): Promise<void> {
+  await page.getByTestId("sandbox-cast-search-input").fill("Power Strike");
+  await comboboxRowByIdentifier(page, "sandbox-cast-search", "skill:3:1").click();
+  await expect.poll(() => effectsPreloadState(page), { timeout: sandboxCastNoteTimeout }).toEqual({ casts: 0,
+    preparedActorPlaybacks: [shotActorObject, initActorObject].sort(), bundlePreloadFailures: [], playbackPreparationFailures: [],
+    preloadTriggerGaps: [sandboxPickerPreloadTriggerGap] });
 }
 
 async function playbackLoadsOfLatestCast(page: Page) {
@@ -139,10 +147,14 @@ test.describe("Power Strike dispatch effects in the sandbox from the shared nati
     ["1440 x 900", { viewport: desktopViewport }, "1440x900"],
     ["932 x 430 on a landscape touch phone", landscapePhone, "932x430"],
   ] as const) {
-    test(`turns the caster to face the Greater Musveren, spawns s_u002_a on its Weapon_R_Bone at stage 1 and p_u004_a at the stage 2 shot Location, both drawing particles, at ${label}`, async ({ browser }) => {
+    test(`turns the caster to face the Greater Musveren, spawns s_u002_a on its Weapon_R_Bone at stage 1 and p_u004_a at the stage 2 shot Location from prepared playbacks, both drawing particles, at ${label}`, async ({ browser }) => {
       test.setTimeout(sandboxWorldReadyTimeout + sandboxCastNoteTimeout * 3);
       await withContext(browser, contextOptions, async page => {
         const { pageErrors, greaterMusverenEntityId } = await openNativeWorldWithServedWeapon(page);
+        await showSandboxTab(page);
+        await preparePowerStrikeFromSandboxCastPicker(page);
+        await page.getByTestId("dev-sheet-toggle").click();
+        await expect(page.getByTestId("dev-sheet-toggle")).toHaveAttribute("aria-expanded", "false");
         const orientationBeforeCastRadians = await casterOrientationRadians(page);
         await recordCasterLocationOnInitSpawnFrame(page, initActorObject);
         await castPowerStrikeAt(page, greaterMusverenEntityId);
@@ -155,11 +167,11 @@ test.describe("Power Strike dispatch effects in the sandbox from the shared nati
         expect(lastCast.skill).toBe("3:1");
         const init = lastCast.actors.find(actor => actor.actorObject === initActorObject)!;
         const shot = lastCast.actors.find(actor => actor.actorObject === shotActorObject)!;
-        expect(init).toMatchObject({ stage: "init", spawnRotation: null, failure: null, drawScaleAppliedToParticles: false,
+        expect(init).toMatchObject({ stage: "init", spawnRotation: null, failure: null, drawScaleAppliedToParticles: false, playbackLoad: "prepared",
           attachBone: { boneName: "Weapon_R_Bone", fixtureBoneName: "Weapon_R_Bone", fixtureBoneIndex: 33, lost: false } });
         expect(init.lifeSpan!.initialSeconds).toBeCloseTo(verifiedShotTimeSeconds, 5);
         init.spawnLocation.forEach((component, axis) => expect(Math.abs(component - casterLocationAtInitSpawn[axis]!)).toBeLessThan(sourceUnitTolerance));
-        expect(shot).toMatchObject({ stage: "shot", attachBone: null, lifeSpan: null, failure: null });
+        expect(shot).toMatchObject({ stage: "shot", attachBone: null, lifeSpan: null, failure: null, playbackLoad: "prepared" });
         expectShotAtTargetMinusHalfRadius(shot.spawnLocation, shot.spawnRotation!, moment);
         expect(pageErrors).toEqual([]);
       });
@@ -172,11 +184,7 @@ test.describe("Power Strike dispatch effects in the sandbox from the shared nati
       await withContext(browser, { viewport: desktopViewport }, async page => {
         const pageErrors = await openSandboxTab(page);
         await equipServedHandnessOneWeapon(page);
-        await page.getByTestId("sandbox-cast-search-input").fill("Power Strike");
-        await comboboxRowByIdentifier(page, "sandbox-cast-search", "skill:3:1").click();
-        await expect.poll(() => effectsPreloadState(page), { timeout: sandboxCastNoteTimeout }).toEqual({ casts: 0,
-          preparedActorPlaybacks: [shotActorObject, initActorObject].sort(), bundlePreloadFailures: [], playbackPreparationFailures: [],
-          preloadTriggerGaps: [sandboxPickerPreloadTriggerGap] });
+        await preparePowerStrikeFromSandboxCastPicker(page);
         await page.screenshot({ path: resolve(evidenceDirectory, "sandbox-cast-3-1-preloaded-1440x900.png") });
         await castPowerStrikeAt(page, await servedGreaterMusverenEntityId(page));
         await expect.poll(() => playbackLoadsOfLatestCast(page), { timeout: sandboxCastNoteTimeout })
