@@ -5,6 +5,7 @@ import copy
 from pathlib import Path
 
 from native_assets_lib.gltf import json_bytes
+from native_store.interprocess_lock import shared_store_publish_lock
 from native_store.store_paths import confined_child_path, refuse_reparse_points
 from native_assets_lib.guard_clauses import require_condition
 from native_assets_lib.sha256_identity import SHA256_HEX_PATTERN, sha256_hex_digest
@@ -51,7 +52,12 @@ def retired_files(public, old_sha256):
     return found
 
 
-def stage(bundle, manifest_sha256, expected_catalog_sha256, *, bundle_id='native-combat-audio',
+def stage(bundle, manifest_sha256, expected_catalog_sha256, **options):
+    with shared_store_publish_lock(Path(options.get('root', ROOT)) / 'public/l2'):
+        return stage_without_publish_lock(bundle, manifest_sha256, expected_catalog_sha256, **options)
+
+
+def stage_without_publish_lock(bundle, manifest_sha256, expected_catalog_sha256, *, bundle_id='native-combat-audio',
           plan=False, verify_only=False, replace_manifest_sha256=None, root=ROOT):
     require_condition(not (plan and verify_only), 'Plan and verify-only are mutually exclusive')
     require_condition(isinstance(bundle_id, str) and ID.fullmatch(bundle_id), 'Invalid combat-audio bundle identity')

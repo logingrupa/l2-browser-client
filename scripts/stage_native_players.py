@@ -12,6 +12,7 @@ from native_assets_lib.gltf import json_bytes
 from native_assets_lib.guard_clauses import require_condition
 from native_assets_lib.sha256_identity import SHA256_HEX_PATTERN, sha256_hex_digest
 from native_assets_lib.strict_json import decode_strict_json
+from native_store.interprocess_lock import shared_store_publish_lock
 from native_store.verified_file_writes import immutable_write, replace_file
 from stage_native_runtime import verified_archive
 from native_store.store_paths import confined_child_path, refuse_reparse_points, require_portable_relative_path
@@ -67,7 +68,12 @@ def model_record(catalog_id, path, expected_hash):
     return record, asset, clip_names(model), files
 
 
-def stage(recipe_path, destination, expected_catalog_sha256, *, plan_only=False, verify_only=False, project_root=ROOT):
+def stage(recipe_path, destination, expected_catalog_sha256, **options):
+    with shared_store_publish_lock(destination):
+        return stage_without_publish_lock(recipe_path, destination, expected_catalog_sha256, **options)
+
+
+def stage_without_publish_lock(recipe_path, destination, expected_catalog_sha256, *, plan_only=False, verify_only=False, project_root=ROOT):
     require_condition(not (plan_only and verify_only), 'Choose plan or verify-only, not both')
     root = refuse_reparse_points(project_root)
     destination = refuse_reparse_points(destination if Path(destination).is_absolute() else root / destination)

@@ -7,6 +7,7 @@ import re
 import zipfile
 
 from native_assets import verify_archive
+from native_store.interprocess_lock import shared_store_publish_lock
 from native_assets_lib.gltf import json_bytes, safe_name
 from native_actor_profiles import UNMATCHED_ACTOR_CLASS_MESSAGE, UNMATCHED_NPC_MESH_MESSAGE
 from native_assets_lib.qualified_export_names import ROOT_OBJECT_CLASS, is_actor_class_chain, unique_qualified_export_match
@@ -231,6 +232,11 @@ def catalog_keeping_unstaged_records(current_catalog, staged_catalog):
 
 
 def stage_runtime(migration, destination=ROOT / 'public/l2'):
+    with shared_store_publish_lock(destination):
+        return stage_runtime_without_publish_lock(migration, destination)
+
+
+def stage_runtime_without_publish_lock(migration, destination):
     migration = Path(migration).resolve(strict=True)
     if Path(destination).absolute() != (ROOT / 'public/l2').absolute():
         raise ValueError('Local runtime staging writes only to this project public/l2 directory')
