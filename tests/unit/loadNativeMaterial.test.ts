@@ -86,6 +86,27 @@ describe("UE2 material library texture loading", () => {
     }));
     await expect(loadNativeMaterial(swatch.materialId, new AbortController().signal))
       .rejects.toThrow(/holds 0 bytes, outside 1 to/);
+
+    const levelOnePath = mipPaths[1]!;
+    const levelThreePath = mipPaths[3]!;
+    let releaseLevelOne!: () => void;
+    const levelOneGate = new Promise<void>(resolve => { releaseLevelOne = resolve; });
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (url === levelOnePath) {
+        await levelOneGate;
+        const corrupted = swatch.servedFiles.get(url)!.slice();
+        corrupted[0] = corrupted[0]! ^ 1;
+        return new Response(corrupted, { status: 200 });
+      }
+      if (url === levelThreePath) {
+        queueMicrotask(() => { releaseLevelOne(); });
+        return new Response("server error", { status: 500 });
+      }
+      const bytes = swatch.servedFiles.get(url);
+      return new Response(bytes === undefined ? null : bytes.slice(), { status: bytes === undefined ? 404 : 200 });
+    }));
+    await expect(loadNativeMaterial(swatch.materialId, new AbortController().signal))
+      .rejects.toThrow(new RegExp(`${levelOnePath}.*differs from its SHA-256`));
   });
 
   it("caches program, PNG, and mip level fetches across duplicate program keys and shared textures without retrying failures", async () => {
@@ -187,5 +208,69 @@ describe("UE2 material library texture loading", () => {
     const loaded = await activeLoad;
     expect(loaded.materialId).toBe(swatch.materialId);
     loader.dispose();
+  });
+
+  it("aborts in-flight loads for live-signal callers on dispose, rejects later loads without fetching, and clears all three caches", async () => {
+    const swatch = mipChainSwatch("l2_skies.FlareSet.Sun01");
+    let fetchSignalsReceived = 0;
+    let fetchCallsAfterDispose = 0;
+    let disposedFlag = false;
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      if (disposedFlag) fetchCallsAfterDispose += 1;
+      const bytes = swatch.servedFiles.get(url);
+      if (url === nativeMaterialProgramPath(swatch.materialId)) {
+        fetchSignalsReceived += 1;
+        const fetchSignal = init?.signal;
+        await new Promise<void>((_, reject) => {
+          if (fetchSignal?.aborted) { reject(fetchSignal.reason); return; }
+          fetchSignal?.addEventListener("abort", () => reject(fetchSignal.reason), { once: true });
+        });
+      }
+      return new Response(bytes === undefined ? null : bytes.slice(), { status: bytes === undefined ? 404 : 200 });
+    }));
+    const inFlightLoader = createNativeMaterialLoader();
+    const liveCaller = new AbortController();
+    const inFlight = inFlightLoader.load(swatch.materialId, liveCaller.signal);
+    expect(fetchSignalsReceived).toBe(1);
+    disposedFlag = true;
+    inFlightLoader.dispose();
+    await expect(inFlight).rejects.toThrow();
+    expect(liveCaller.signal.aborted).toBe(false);
+    await expect(inFlightLoader.load(swatch.materialId, new AbortController().signal)).rejects.toThrow();
+    expect(fetchCallsAfterDispose).toBe(0);
+
+    let releaseBufferedFetch!: () => void;
+    const bufferedGate = new Promise<void>(resolve => { releaseBufferedFetch = resolve; });
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (url === nativeMaterialProgramPath(swatch.materialId)) await bufferedGate;
+      const bytes = swatch.servedFiles.get(url);
+      return new Response(bytes === undefined ? null : bytes.slice(), { status: bytes === undefined ? 404 : 200 });
+    }));
+    const bufferedLoader = createNativeMaterialLoader();
+    const bufferedCaller = new AbortController();
+    const bufferedLoad = bufferedLoader.load(swatch.materialId, bufferedCaller.signal);
+    bufferedLoader.dispose();
+    releaseBufferedFetch();
+    await expect(bufferedLoad).rejects.toThrow();
+    expect(bufferedCaller.signal.aborted).toBe(false);
+
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      const bytes = swatch.servedFiles.get(url);
+      return new Response(bytes === undefined ? null : bytes.slice(), { status: bytes === undefined ? 404 : 200 });
+    }));
+    const cacheLoader = createNativeMaterialLoader();
+    await cacheLoader.load(swatch.materialId, new AbortController().signal);
+    const clearedBeforeSizes: number[] = [];
+    const clearedMaps: Map<unknown, unknown>[] = [];
+    const originalClear = Map.prototype.clear;
+    const clearSpy = vi.spyOn(Map.prototype, "clear").mockImplementation(function (this: Map<unknown, unknown>) {
+      clearedBeforeSizes.push(this.size);
+      clearedMaps.push(this);
+      originalClear.call(this);
+    });
+    cacheLoader.dispose();
+    clearSpy.mockRestore();
+    expect(clearedBeforeSizes).toEqual([1, 1, swatch.fixture.mips.length]);
+    expect(clearedMaps.map(cache => cache.size)).toEqual([0, 0, 0]);
   });
 });

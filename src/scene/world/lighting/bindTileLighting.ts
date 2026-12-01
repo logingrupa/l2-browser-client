@@ -261,7 +261,7 @@ function cachedTexture(cache: Map<number, BaseTexture>, key: number, create: () 
 export function bindTileLighting(settings: TileLightingSettings): TileLightingBinding {
   const { scene, model } = settings;
   const pageTextures = new Map<number, BaseTexture>(), rebuiltTextures = new Map<number, BaseTexture>();
-  const programs = new Map<string, LoadedNativeMaterial>(), chunks = new Map<string, BoundChunk>();
+  const chunks = new Map<string, BoundChunk>();
   const rebuiltLightmaps = createRebuiltLightmapStore({ model, environment: settings.rebuildEnvironment, compose: settings.composeRebuiltLightmap });
   let disposed = false;
   const compressedPageTexture = (page: number) => cachedTexture(pageTextures, page, () =>
@@ -273,12 +273,6 @@ export function bindTileLighting(settings: TileLightingSettings): TileLightingBi
   });
   const pageTexture = (page: number, texture: number): BaseTexture =>
     lightmapPageSource(model, page) === "rebuilt-composite" ? rebuiltTexture(texture) : compressedPageTexture(page);
-  const programFor = async (programMaterialId: string, signal: AbortSignal) => {
-    let loaded = programs.get(programMaterialId);
-    if (!loaded) { loaded = await settings.loadProgram(programMaterialId, signal); programs.set(programMaterialId, loaded); }
-    signal.throwIfAborted();
-    return loaded;
-  };
   const prepareSection = async (plan: LightmapSectionPlan, mesh: AbstractMesh, water: boolean, signal: AbortSignal): Promise<PreparedSection> => {
     const programMaterialId = readNativeMaterialProgramPin(mesh.material);
     const waterReasons = water ? [waterReflectionRouteOptionPendingReason] : [];
@@ -287,7 +281,7 @@ export function bindTileLighting(settings: TileLightingSettings): TileLightingBi
         multiMaterial: null, boundPage: null }, mesh: null });
     if (plan.kind === "gap") return unbound("lighting-gap", [plan.reason]);
     if (programMaterialId === null) return unbound("program-unconverted", []);
-    const loaded = await programFor(programMaterialId, signal);
+    const loaded = await settings.loadProgram(programMaterialId, signal);
     if (loaded.plan.status === "diagnostic") return unbound("library-diagnostic", loaded.plan.reasons);
     const draw = planBspSectionDraw(loaded, loaded.plan, plan, model.sectionPolyFlags, mesh.getTotalIndices(), water);
     if (isBspSectionDrawRefusal(draw)) return unbound(draw.refusal, [draw.reason]);
