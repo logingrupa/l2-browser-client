@@ -9,7 +9,6 @@ import tempfile
 
 from native_store.identical_file_sharing import extended_length_path
 from native_store.store_file_copy import write_hashed_source_chunks
-from native_store.verified_file_writes import sha256_of_file
 
 GENERIC_READ = 0x80000000
 GENERIC_WRITE = 0x40000000
@@ -102,7 +101,7 @@ def write_durable_bytes(path, payload):
 
 
 def copy_with_verified_sha256(source_path, destination, modification_time_ns, pinned_sha256):
-    source_sha256 = sha256_of_file(source_path)
+    source_sha256 = sha256_of_file_from_disk(source_path)
     if pinned_sha256 is not None and source_sha256 != pinned_sha256:
         raise DurableCopyError(f'{source_path} hashes to {source_sha256}, not its pin {pinned_sha256}; nothing of it was copied')
     expected_sha256 = pinned_sha256 or source_sha256
@@ -114,7 +113,8 @@ def copy_with_verified_sha256(source_path, destination, modification_time_ns, pi
         os.fsync(temporary_file.fileno())
     try:
         if copied_sha256 != expected_sha256:
-            raise DurableCopyError(f'{source_path} changed while it was copied: {copied_sha256} is not {expected_sha256}')
+            raise DurableCopyError(f'{source_path} changed while it was copied or its cached pages differ from the disk: the copy hashes to '
+                                   f'{copied_sha256}, the disk to {expected_sha256}')
         os.utime(temporary, ns=(modification_time_ns, modification_time_ns))
         temporary.rename(destination)
     finally:

@@ -277,7 +277,12 @@ class UnreferencedLaneHistoryTests(LaneHistoryTestCase):
         self.simulate_an_hdd_cold_root()
         reviewed_plan = self.reviewed_plan()
         before = tree_bytes_and_times(self.lane_stores)
-        with patch.object(durable_cold_copies, 'sha256_of_file_from_disk', return_value='0' * 64):
+        sha256_of_file_from_disk = durable_cold_copies.sha256_of_file_from_disk
+
+        def cold_copies_read_back_as_zeros(path):
+            return '0' * 64 if Path(path).is_relative_to(self.cold_root) else sha256_of_file_from_disk(path)
+
+        with patch.object(durable_cold_copies, 'sha256_of_file_from_disk', side_effect=cold_copies_read_back_as_zeros):
             with self.assertRaisesRegex(ColdArtifactsError, 'reads back from disk as 0+, not .*; nothing was removed, and the copies made so far '
                                                             'stay in '):
                 self.reviewed_move(reviewed_plan=reviewed_plan)

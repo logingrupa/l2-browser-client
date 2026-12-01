@@ -106,7 +106,7 @@ def restore_cold_folder(pointer_path, move_kind):
     if problems:
         listed = '; '.join(problems[:REPORTED_RESTORE_PROBLEM_COUNT])
         raise ColdArtifactsError(f'{len(problems)} manifest rows cannot be restored, so nothing was restored: {listed}')
-    restored, relinked_to_existing_names, linked_names = 0, 0, linked_names_by_first_name(folder, rows)
+    restored, relinked_to_existing_names, linked_names, copied_sha256_by_destination = 0, 0, linked_names_by_first_name(folder, rows), {}
     for relative, byte_count, sha256, modification_time_ns, linked_to, _, other_names in sorted(rows, key=lambda row: row[4] is not None):
         destination = folder / relative
         if destination.exists():
@@ -116,12 +116,14 @@ def restore_cold_folder(pointer_path, move_kind):
                        else existing_link_source([*linked_names.get(relative, []), *other_names], byte_count, sha256))
         if link_source is None:
             copy_with_verified_sha256(cold_folder / relative, destination, modification_time_ns, sha256)
+            copied_sha256_by_destination[destination] = sha256
         else:
             os.link(link_source, destination)
             relinked_to_existing_names += linked_to is None
         restored += 1
     for restored_folder in sorted({(folder / row[0]).parent for row in rows}, key=lambda path: len(path.parts), reverse=True):
         flush_directory(restored_folder)
+    require_copies_on_disk(copied_sha256_by_destination)
     Path(pointer_path).unlink()
     return {'folder': folder.as_posix(), 'restoredNames': restored, 'relinkedToExistingNames': relinked_to_existing_names,
             'coldFolder': cold_folder.as_posix()}

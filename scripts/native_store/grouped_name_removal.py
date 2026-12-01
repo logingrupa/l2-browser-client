@@ -55,8 +55,21 @@ def refusal_of_opened_name(file, descriptor):
     return None
 
 
+descriptors_held_marked_for_deletion = []
+
+
+def reset_delete_dispositions(kernel32, marked):
+    unreset = []
+    for descriptor in marked:
+        try:
+            set_delete_disposition(kernel32, descriptor, False)
+        except OSError:
+            unreset.append(descriptor)
+    return unreset
+
+
 def remove_name_group(group):
-    kernel32, descriptors, marked = kernel32_disposition_functions(), [], []
+    kernel32, descriptors, marked, held = kernel32_disposition_functions(), [], [], []
     try:
         for file in group:
             try:
@@ -70,20 +83,27 @@ def remove_name_group(group):
             try:
                 set_delete_disposition(kernel32, descriptor, True)
             except OSError as error:
-                for marked_descriptor in marked:
-                    set_delete_disposition(kernel32, marked_descriptor, False)
+                held.extend(reset_delete_dispositions(kernel32, marked))
+                if held:
+                    descriptors_held_marked_for_deletion.extend(held)
+                    return (f'{file.path} cannot be marked for deletion ({error}), and {len(held)} names already marked could not be unmarked; '
+                            f'their handles stay open until this process ends, when Windows removes those names')
                 return f'{file.path} cannot be marked for deletion: {error}'
             marked.append(descriptor)
         return None
     finally:
         for descriptor in descriptors:
-            os.close(descriptor)
+            if descriptor not in held:
+                os.close(descriptor)
 
 
 def remove_name_groups(groups):
     removed, refused = [], []
     for group in groups:
-        refusal = remove_name_group(group)
+        try:
+            refusal = remove_name_group(group)
+        except OSError as error:
+            refusal = f'the group could not be checked for removal: {error}'
         if refusal is None and any(file_identity(file.path) is not None for file in group):
             refusal = 'a name of the group is still present after its removal'
         (removed if refusal is None else refused).append((group, refusal))
