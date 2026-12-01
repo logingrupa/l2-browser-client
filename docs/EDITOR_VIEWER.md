@@ -6,12 +6,13 @@ Babylon.js Editor 5.5.3 is an optional viewer for converted scenes (DEC-OWN-8, N
 
 - `pnpm dev` and `pnpm build` run no Editor step; of the old chain they keep only `stage-webgpu-compilers` (NOED-02). The optional `pnpm generate:editor` runs the Editor repair scripts and `babylonjs-editor-cli pack`, which writes `public/scene/*.babylon` and regenerates `src/scripts.ts`.
 - `pnpm test:editor` runs `tests/editor/`. `pnpm test:unit` does not.
+- `pnpm test:editor-runtime` (`vitest.editor-runtime.config.ts`) runs only the `tests/editor/` files that import runtime source or the runtime harness, the `?authored=1` route. `tests/unit/editorIndependence.test.ts` keeps that list exact.
 - `pnpm assets:editor` rewrites the ignored `assets/native-world.scene` from the saved capture snapshot. The live capture read the removed section route and is gone. Same source manifest keeps the scene; a changed one is refused.
 - Open `project.bjseditor` through Import project in the Dashboard. Tracked scene: `assets/native-parity.scene`.
 - A save drops `isWebGPU`. Run `pnpm renderer:ensure` before reopening.
 - `tools/editor-webgpu-compat/` fixes GLSL compiler setup and UV2 at Save and Play. It throws unless Babylon is 9.27.1 and the Editor is 5.5.3 with the pinned writer hash.
 - Browser route: `/?authored=1` ([ARCHITECTURE.md](ARCHITECTURE.md)).
-- Known Editor defects: blank Play viewport (reopen the project from the Dashboard), Play drops every `BABYLON.ShaderMaterial`, relative texture paths give checkerboard terrain on WebGPU, raw Play reports `scene.isReady()` false while visible. A blank capture is never evidence.
+- Known Editor defects: blank Play viewport (reopen the project from the Dashboard), Play drops every `BABYLON.ShaderMaterial`, relative texture paths give checkerboard terrain on WebGPU, raw Play reports `scene.isReady()` false while visible, and Play's CJS script compile empties `import.meta`, so the runtime's `new URL(..., import.meta.url)` worker URLs do not resolve there (no test guards Play, DEC-OWN-8). A blank capture is never evidence.
 
 ## Open
 
