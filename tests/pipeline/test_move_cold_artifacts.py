@@ -10,11 +10,13 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 sys.path.insert(0, str(ROOT / 'tests' / 'pipeline'))
 
-from native_store import cold_file_moves
+from native_assets_lib.gltf import json_bytes
+from native_store import cold_file_moves, cold_move_manifest, durable_cold_copies
 from native_store.interprocess_lock import LaneInUseError, lane_sharing_lock
-from native_store.cold_file_moves import ColdArtifactsError, copy_with_verified_sha256, restore_cold_folder
+from native_store.cold_file_moves import ColdArtifactsError
+from native_store.durable_cold_copies import copy_with_verified_sha256
 from native_store.verified_file_writes import sha256_hex
-from native_store.move_cold_artifacts import move_cold_folder, plan_report, require_movable_folder, surveyed_files
+from native_store.move_cold_artifacts import move_cold_folder, plan_report, require_movable_folder, restore_cold_artifacts, surveyed_files
 from support.second_volume_simulation import simulate_a_second_volume
 from support.shared_lane_fixture import file_number, link_count, payload_of, write_file
 
@@ -80,7 +82,7 @@ class ColdArtifactsTests(unittest.TestCase):
                          {relative: before[relative] for relative in ('first.bin', 'nested/second.bin', 'shared.bin')})
         cold_files = sorted(path.relative_to(moved['coldFolder']).as_posix() for path in Path(moved['coldFolder']).rglob('*') if path.is_file())
         self.assertEqual(cold_files, ['cold-manifest.json', 'first.bin', 'nested/second.bin', 'shared.bin'])
-        restored = restore_cold_folder(moved['pointer'])
+        restored = restore_cold_artifacts(moved['pointer'])
         self.assertEqual(restored['restoredNames'], 4)
         self.assertEqual(tree_bytes_and_times(self.folder), before)
         self.assertEqual((file_number(self.folder / 'nested' / 'first-again.bin'), link_count(self.first)), (file_number(self.first), 2))
@@ -153,9 +155,8 @@ class ColdArtifactsTests(unittest.TestCase):
         moved = move_cold_folder(lane_stores, self.cold_root)
         self.assertEqual((moved['files'], lane_stores.exists()), (1, False))
 
-    def test_a_source_changed_after_its_cold_copy_stops_the_removal_and_keeps_it(self):
+    def test_a_source_changed_after_its_cold_copy_keeps_its_name_and_the_move_reports_how_to_restore(self):
         self.simulate_an_hdd_cold_root()
-        copy_with_verified_sha256 = cold_file_moves.copy_with_verified_sha256
 
         def copy_then_change_the_first_source(source_path, destination, modification_time_ns, pinned_sha256):
             copied_sha256 = copy_with_verified_sha256(source_path, destination, modification_time_ns, pinned_sha256)
@@ -163,9 +164,11 @@ class ColdArtifactsTests(unittest.TestCase):
                 self.first.write_bytes(b'bytes written after the cold copy')
             return copied_sha256
 
-        with patch.object(cold_file_moves, 'copy_with_verified_sha256', copy_then_change_the_first_source):
-            with self.assertRaisesRegex(ColdArtifactsError, 'changed after its cold copy'):
-                move_cold_folder(self.folder, self.cold_root)
+        with patch.object(cold_move_manifest, 'copy_with_verified_sha256', copy_then_change_the_first_source):
+            moved = move_cold_folder(self.folder, self.cold_root)
+        self.assertEqual(sorted(refusal['reason'] for refusal in moved['refusedGroups']),
+                         sorted(f'{path} changed after its cold copy' for path in (self.first, self.folder / 'nested' / 'first-again.bin')))
+        self.assertEqual(moved['restoreCommand'], f'python -B scripts/native_store/move_cold_artifacts.py --restore {moved["pointer"]}')
         self.assertEqual(self.first.read_bytes(), b'bytes written after the cold copy')
 
     def test_a_folder_holding_a_path_its_scripts_pin_is_refused_and_stays(self):
@@ -173,15 +176,15 @@ class ColdArtifactsTests(unittest.TestCase):
         write_file(self.lane_checkout / 'scripts' / 'combat_proof.py', b"PROOF = {'path': 'artifacts/scratch-02-31/nested/second.bin'}\n")
         before = tree_bytes_and_times(self.folder)
         for run in (lambda: move_cold_folder(self.folder, self.cold_root), lambda: require_movable_folder(self.folder)):
-            with self.assertRaisesRegex(ColdArtifactsError, 'pin paths inside .* so it stays: artifacts/scratch-02-31/nested/second.bin$'):
+            with self.assertRaisesRegex(ColdArtifactsError, 'pin names inside .* so it stays: artifacts/scratch-02-31/nested/second.bin$'):
                 run()
         self.assertEqual((tree_bytes_and_times(self.folder), self.cold_root.exists()), (before, False))
 
     def test_a_source_that_differs_from_its_pin_or_changes_while_it_is_copied_is_refused_and_leaves_no_copy(self):
         destination = self.temporary_root / 'copies' / 'first.bin'
-        with self.assertRaisesRegex(ColdArtifactsError, 'not its pin'):
+        with self.assertRaisesRegex(ValueError, 'not its pin'):
             copy_with_verified_sha256(self.first, destination, PAST_MODIFICATION_TIME_NS, sha256_hex(b'the pinned bytes'))
-        write_hashed_source_chunks = cold_file_moves.write_hashed_source_chunks
+        write_hashed_source_chunks = durable_cold_copies.write_hashed_source_chunks
 
         def copy_a_flipped_bit(source_path, stream):
             write_hashed_source_chunks(source_path, stream)
@@ -189,8 +192,8 @@ class ColdArtifactsTests(unittest.TestCase):
             stream.write(b'X')
             return sha256_hex(b'X' + FIRST_PAYLOAD[1:])
 
-        with patch.object(cold_file_moves, 'write_hashed_source_chunks', copy_a_flipped_bit):
-            with self.assertRaisesRegex(ColdArtifactsError, 'changed while it was copied'):
+        with patch.object(durable_cold_copies, 'write_hashed_source_chunks', copy_a_flipped_bit):
+            with self.assertRaisesRegex(ValueError, 'changed while it was copied'):
                 copy_with_verified_sha256(self.first, destination, PAST_MODIFICATION_TIME_NS, sha256_hex(FIRST_PAYLOAD))
         self.assertEqual(list((self.temporary_root / 'copies').iterdir()), [])
 
@@ -198,9 +201,17 @@ class ColdArtifactsTests(unittest.TestCase):
         self.simulate_an_hdd_cold_root()
         moved = move_cold_folder(self.folder, self.cold_root)
         write_file(self.first, b'bytes of another writer')
-        with self.assertRaisesRegex(ColdArtifactsError, 'a restore destination holds other bytes; preserved'):
-            restore_cold_folder(moved['pointer'])
-        self.assertEqual(self.first.read_bytes(), b'bytes of another writer')
+        with self.assertRaisesRegex(ColdArtifactsError, '^1 manifest rows cannot be restored, so nothing was restored'):
+            restore_cold_artifacts(moved['pointer'])
+        self.assertEqual((self.first.read_bytes(), (self.folder / 'nested' / 'second.bin').exists()), (b'bytes of another writer', False))
+
+    def test_a_restore_of_another_tool_s_pointer_is_refused(self):
+        pointer = write_file(self.lane_checkout / 'artifacts' / 'cold-moves' / 'history-2026-12-01.json', json_bytes({
+            'schemaVersion': 3, 'moveKind': 'lane-history', 'sourceFolder': (self.lane_checkout / 'artifacts' / 'lane-store').as_posix(),
+            'coldFolder': (self.cold_root / 'history').as_posix(), 'files': []}))
+        with self.assertRaisesRegex(ColdArtifactsError, 'records a lane-history move, not a cold-artifacts move'):
+            restore_cold_artifacts(pointer)
+        self.assertTrue(pointer.is_file())
 
 
 if __name__ == '__main__':

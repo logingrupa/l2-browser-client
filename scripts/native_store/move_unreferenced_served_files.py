@@ -9,60 +9,72 @@ import sys
 SCRIPTS_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS_ROOT))
 
+from native_store.approved_move_names import require_approved_move_names, write_move_names
 from native_store.catalog_writer import read_current_catalog_bytes
-from native_store.cold_file_moves import (COLD_MOVES_FOLDER_NAME, ColdArtifactsError, copy_surveyed_files_to_cold_folder, emptied_folder_candidates,
-                                          free_space_report, publish_cold_manifest_and_remove_sources, read_cold_manifest, remove_emptied_folders,
-                                          require_cold_free_bytes, require_cold_root, restore_cold_folder, unused_cold_folder_name)
+from native_store.cold_file_moves import (COLD_MOVES_FOLDER_NAME, ColdArtifactsError, emptied_folder_candidates, free_space_report,
+                                          remove_emptied_folders, require_cold_free_bytes, require_cold_root, unused_cold_folder_name)
+from native_store.cold_move_manifest import SERVED_PRUNE_MOVE_KIND, move_files_to_cold_folder, read_cold_manifest, restore_cold_folder
 from native_store.interprocess_lock import ARTIFACTS_FOLDER_NAME, InterprocessLockError, shared_store_publish_lock
 from native_store.merge_lane_store import (SCRIPT_CHECKOUT_ROOT, require_integration_checkout, require_main_checkout,
                                            require_main_checkout_store_target, require_sha256)
-from native_store.script_pinned_paths import script_pinned_paths
+from native_store.repository_pinned_paths import repository_pins
 from native_store.served_store_prune import (require_expected_served_catalog, require_served_store_root, served_prune_report,
                                              survey_served_prune)
 from native_store.unit_ledger import run_at_below_normal_priority
 
-SERVED_PRUNE_DESCRIPTION = ('Move every file of the served public/l2 that the pin walk of its catalog does not reach, apart from catalog.json '
-                            'and paths the scripts name, to an HDD cold root under served-<date>, with a manifest of path, size, SHA-256, '
-                            'modification time and link count, and a pointer in artifacts/cold-moves of the main checkout. Under the shared '
-                            'store publish lock it requires the catalog to be --expected-catalog-sha256, re-runs the pin walk, hashes every '
-                            'source before its copy, reads every copy back and removes nothing when the catalog changed. --plan reports '
-                            'without writing; --restore brings a prune back.')
+SERVED_PRUNE_DESCRIPTION = ('Move every file of the served public/l2 that the pin walk of its catalog does not reach, apart from catalog.json and '
+                            'paths or SHA-256 names the scripts, recipes and tests pin, to an HDD cold root under served-<date>. Under the shared '
+                            'store publish lock it requires --expected-catalog-sha256 and the reviewed --approved-names list, re-runs the pin walk, '
+                            'checks content-addressed names, copies with fsync, verifies every copy from disk, writes the manifest and pointer '
+                            'durably, and removes each bundle folder all or nothing. --plan reports and writes the names list without moving; '
+                            '--restore brings a prune back.')
 SERVED_PRUNE_FOLDER_PREFIX = 'served-'
+RESTORE_COMMAND = 'python -B scripts/native_store/move_unreferenced_served_files.py --restore {pointer}'
 
 
-def plan_served_prune(served_root, expected_catalog_sha256, script_checkout, cold_root=None):
+def plan_served_prune(served_root, expected_catalog_sha256, pinning_checkout, cold_root=None, names_out=None):
     served_root = require_served_store_root(served_root)
     catalog_bytes = require_expected_served_catalog(served_root, expected_catalog_sha256)
-    report = served_prune_report(survey_served_prune(served_root, catalog_bytes, script_pinned_paths(script_checkout)))
-    return {**report, 'planOnly': True, 'freeSpace': free_space_report(served_root, cold_root, report['bytesCopied'], report['bytesFreed'])}
+    survey = survey_served_prune(served_root, catalog_bytes, repository_pins(pinning_checkout))
+    report = served_prune_report(survey)
+    report.update(planOnly=True, freeSpace=free_space_report(served_root, cold_root, report['bytesCopied'], report['bytesFreed']))
+    return {**report, **write_move_names(names_out, survey.movable)} if names_out is not None else report
 
 
-def move_unreferenced_served_files(served_root, expected_catalog_sha256, cold_root, script_checkout, today=None):
+def move_unreferenced_served_files(served_root, expected_catalog_sha256, approved_names, approved_names_sha256, cold_root, pinning_checkout, today=None):
     require_sha256(expected_catalog_sha256, 'expected catalog sha256')
+    require_sha256(approved_names_sha256, 'approved names sha256')
     served_root = require_served_store_root(served_root)
     cold_root = require_cold_root(cold_root, served_root)
     main_checkout = served_root.parents[1]
     with shared_store_publish_lock(served_root):
         catalog_bytes = require_expected_served_catalog(served_root, expected_catalog_sha256)
-        survey = survey_served_prune(served_root, catalog_bytes, script_pinned_paths(script_checkout))
-        report = {**served_prune_report(survey), 'planOnly': False}
+        survey = survey_served_prune(served_root, catalog_bytes, repository_pins(pinning_checkout))
+        approved_names_not_moving = require_approved_move_names(survey.movable, approved_names, approved_names_sha256)
+        report = {**served_prune_report(survey), 'planOnly': False, 'approvedNamesNotMoving': approved_names_not_moving}
         require_cold_free_bytes(cold_root, report['bytesCopied'])
         pointer_folder = main_checkout / ARTIFACTS_FOLDER_NAME / COLD_MOVES_FOLDER_NAME
         prune_name = unused_cold_folder_name(SERVED_PRUNE_FOLDER_PREFIX, cold_root / main_checkout.name, pointer_folder,
                                              (today or datetime.now().astimezone().date()).isoformat())
         cold_folder, pointer_path = cold_root / main_checkout.name / prune_name, pointer_folder / (prune_name + '.json')
-        rows = copy_surveyed_files_to_cold_folder(cold_folder, survey.movable, {})
-        if read_current_catalog_bytes(served_root) != catalog_bytes:
-            raise ColdArtifactsError(f'the served catalog changed during the prune; nothing was removed and the copies stay in {cold_folder}')
-        publish_cold_manifest_and_remove_sources(served_root, cold_folder, rows, survey.movable, pointer_path)
-        remove_emptied_folders(folder for file in survey.movable for folder in emptied_folder_candidates(served_root, file.relative))
-    return {**report, 'coldFolder': cold_folder.as_posix(), 'pointer': pointer_path.as_posix()}
+
+        def require_catalog_unchanged():
+            if read_current_catalog_bytes(served_root) != catalog_bytes:
+                raise ColdArtifactsError('the served catalog changed during the prune')
+
+        pins_by_source_file = {file.source_file: survey.pinned_sha256_by_relative[file.relative] for file in survey.movable
+                               if file.relative in survey.pinned_sha256_by_relative}
+        removed_groups, refused_groups = move_files_to_cold_folder(SERVED_PRUNE_MOVE_KIND, served_root, cold_folder, pointer_path, survey.groups,
+                                                                   pins_by_source_file, require_catalog_unchanged)
+        remove_emptied_folders(folder for group in removed_groups for file in group for folder in emptied_folder_candidates(served_root, file.relative))
+    return {**report, 'coldFolder': cold_folder.as_posix(), 'pointer': pointer_path.as_posix(), 'removedGroups': len(removed_groups),
+            'refusedGroups': refused_groups, 'restoreCommand': RESTORE_COMMAND.format(pointer=pointer_path.as_posix())}
 
 
 def restore_served_prune(pointer_path):
-    served_root = require_served_store_root(Path(read_cold_manifest(pointer_path)['sourceFolder']))
+    served_root = require_served_store_root(Path(read_cold_manifest(pointer_path, SERVED_PRUNE_MOVE_KIND)['sourceFolder']))
     with shared_store_publish_lock(served_root):
-        return restore_cold_folder(pointer_path)
+        return restore_cold_folder(pointer_path, SERVED_PRUNE_MOVE_KIND)
 
 
 def require_served_store_writer(target):
@@ -76,6 +88,9 @@ def main(argv=None):
     parser.add_argument('--expected-catalog-sha256')
     parser.add_argument('--cold-root', type=Path)
     parser.add_argument('--plan', action='store_true')
+    parser.add_argument('--names-out', type=Path)
+    parser.add_argument('--approved-names', type=Path)
+    parser.add_argument('--approved-names-sha256')
     parser.add_argument('--restore', type=Path)
     arguments = parser.parse_args(argv)
     try:
@@ -87,17 +102,17 @@ def main(argv=None):
         elif arguments.target is None:
             raise ColdArtifactsError('name the served store with --target')
         elif arguments.plan:
-            report = plan_served_prune(arguments.target, arguments.expected_catalog_sha256, SCRIPT_CHECKOUT_ROOT, arguments.cold_root)
-        elif arguments.cold_root is None:
-            raise ColdArtifactsError('a prune needs --cold-root')
+            report = plan_served_prune(arguments.target, arguments.expected_catalog_sha256, SCRIPT_CHECKOUT_ROOT, arguments.cold_root, arguments.names_out)
+        elif arguments.cold_root is None or arguments.approved_names is None:
+            raise ColdArtifactsError('a prune needs --cold-root and the reviewed --approved-names with --approved-names-sha256')
         else:
             report = move_unreferenced_served_files(require_served_store_writer(arguments.target), arguments.expected_catalog_sha256,
-                                                    arguments.cold_root, SCRIPT_CHECKOUT_ROOT)
+                                                    arguments.approved_names, arguments.approved_names_sha256, arguments.cold_root, SCRIPT_CHECKOUT_ROOT)
     except (ValueError, OSError, InterprocessLockError) as error:
         print(f'Served store prune refused: {error}', file=sys.stderr)
         return 1
     print(json.dumps(report, indent=1, sort_keys=True))
-    return 0
+    return 1 if report.get('refusedGroups') else 0
 
 
 if __name__ == '__main__':

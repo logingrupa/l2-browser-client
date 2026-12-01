@@ -7,11 +7,13 @@ from pathlib import Path
 from typing import NamedTuple
 
 from native_store.catalog_writer import STORE_CATALOG_NAME, read_current_catalog_bytes
-from native_store.cold_file_moves import ColdArtifactsError, distinct_bytes, first_name_by_source_file, folder_file_paths, freed_bytes, surveyed_file
+from native_store.cold_file_moves import (ColdArtifactsError, distinct_bytes, first_name_by_source_file, folder_file_paths, freed_bytes, grouped_by_key,
+                                          surveyed_file)
+from native_store.content_addressed_pins import bundle_folder_of, content_address_check
 from native_store.interprocess_lock import LANE_STORE_FOLDER_NAME
 from native_store.lane_history_references import lane_store_paths_of, store_pin_graph
 from native_store.merge_lane_store import MAIN_CHECKOUT_STORE_PARTS, main_checkout_root
-from native_store.script_pinned_paths import is_at_or_under_pinned_path, pinned_paths_below
+from native_store.repository_pinned_paths import is_pinned, pins_below
 from native_store.store_paths import refuse_reparse_points
 from native_store.verified_file_writes import sha256_hex
 
@@ -19,13 +21,21 @@ SERVED_STORE_PATH = '/'.join(MAIN_CHECKOUT_STORE_PARTS)
 CONTENT_FOLDER_PATTERN = re.compile(r'[0-9a-f]{64}')
 CONTENT_FOLDERS_LABEL = '<content folders>'
 STORE_ROOT_FILES_LABEL = '.'
+REPORTED_PIN_MISMATCH_COUNT = 50
 
 
 class ServedPruneSurvey(NamedTuple):
     served_root: Path
     catalog_bytes: bytes
-    movable: list
-    kept_for_script_pins: list
+    groups: list
+    pinned_sha256_by_relative: dict
+    kept_for_repository_pins: list
+    pin_mismatches: list
+    files_refused_for_pin_mismatch: int
+
+    @property
+    def movable(self):
+        return [file for group in self.groups for file in group]
 
 
 def require_served_store_root(served_root):
@@ -45,23 +55,38 @@ def require_expected_served_catalog(served_root, expected_catalog_sha256):
     return catalog_bytes
 
 
-def unreferenced_served_files(served_root, referenced_paths, script_pinned_paths):
-    pinned_paths = pinned_paths_below(script_pinned_paths, [SERVED_STORE_PATH]) - {f'{SERVED_STORE_PATH}/{STORE_CATALOG_NAME}'.casefold()}
-    movable, kept_for_script_pins = [], []
+def served_group_key(file):
+    return bundle_folder_of(file.relative) or file.relative
+
+
+def unreferenced_served_files(served_root, referenced_paths, repository_pins):
+    pins = pins_below(repository_pins, [SERVED_STORE_PATH])
+    movable, kept_for_repository_pins, bundles_with_kept_files = [], [], set()
     for path in folder_file_paths(served_root):
         relative = path.relative_to(served_root).as_posix()
-        if relative.casefold() == STORE_CATALOG_NAME or f'{LANE_STORE_FOLDER_NAME}/{relative.casefold()}' in referenced_paths:
+        if relative.casefold() == STORE_CATALOG_NAME:
             continue
-        if is_at_or_under_pinned_path(f'{SERVED_STORE_PATH}/{relative}', pinned_paths):
-            kept_for_script_pins.append(relative)
+        if f'{LANE_STORE_FOLDER_NAME}/{relative.casefold()}' in referenced_paths:
+            bundles_with_kept_files.add(bundle_folder_of(relative))
+            continue
+        if is_pinned(f'{SERVED_STORE_PATH}/{relative}', pins):
+            bundles_with_kept_files.add(bundle_folder_of(relative))
+            kept_for_repository_pins.append(relative)
             continue
         movable.append(surveyed_file(relative, path))
-    return movable, kept_for_script_pins
+    whole_bundle_folders = {bundle_folder_of(file.relative) for file in movable} - bundles_with_kept_files - {None}
+    return movable, kept_for_repository_pins, whole_bundle_folders
 
 
-def survey_served_prune(served_root, catalog_bytes, script_pinned_paths):
+def survey_served_prune(served_root, catalog_bytes, repository_pins):
     referenced_paths = lane_store_paths_of(store_pin_graph(served_root, catalog_bytes))
-    return ServedPruneSurvey(served_root, catalog_bytes, *unreferenced_served_files(served_root, referenced_paths, script_pinned_paths))
+    movable, kept_for_repository_pins, whole_bundle_folders = unreferenced_served_files(served_root, referenced_paths, repository_pins)
+    check = content_address_check(movable, lambda file: file.relative, lambda file: bundle_folder_of(file.relative), whole_bundle_folders,
+                                  served_group_key)
+    groups = grouped_by_key([file for file in movable if served_group_key(file) not in check.refused_keys], served_group_key)
+    refused_file_count = sum(served_group_key(file) in check.refused_keys for file in movable)
+    return ServedPruneSurvey(served_root, catalog_bytes, groups, check.pinned_sha256_by_relative, kept_for_repository_pins, check.mismatches,
+                             refused_file_count)
 
 
 def served_folder_of(relative):
@@ -83,6 +108,8 @@ def bytes_by_served_folder(movable):
 
 
 def served_prune_report(survey):
-    return {'servedStore': survey.served_root.as_posix(), 'catalogSha256': sha256_hex(survey.catalog_bytes), 'filesToMove': len(survey.movable),
-            'bytesCopied': distinct_bytes(survey.movable), 'bytesFreed': freed_bytes(survey.movable), 'byFolder': bytes_by_served_folder(survey.movable),
-            'keptForScriptPins': len(survey.kept_for_script_pins)}
+    movable = survey.movable
+    return {'servedStore': survey.served_root.as_posix(), 'catalogSha256': sha256_hex(survey.catalog_bytes), 'filesToMove': len(movable),
+            'bytesCopied': distinct_bytes(movable), 'bytesFreed': freed_bytes(movable), 'byFolder': bytes_by_served_folder(movable),
+            'keptForRepositoryPins': len(survey.kept_for_repository_pins), 'filesRefusedForPinMismatch': survey.files_refused_for_pin_mismatch,
+            'pinMismatches': survey.pin_mismatches[:REPORTED_PIN_MISMATCH_COUNT]}

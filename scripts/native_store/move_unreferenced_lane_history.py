@@ -11,19 +11,19 @@ import sys
 SCRIPTS_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS_ROOT))
 
-from native_store.cold_file_moves import (COLD_MOVES_FOLDER_NAME, ColdArtifactsError, copy_surveyed_files_to_cold_folder, distinct_bytes,
-                                          emptied_folder_candidates, first_name_by_source_file, free_space_report, freed_bytes, names_by_source_file,
-                                          publish_cold_manifest_and_remove_sources, read_cold_manifest, remove_emptied_folders,
-                                          require_cold_free_bytes, require_cold_root, restore_cold_folder, unused_cold_folder_name)
+from native_store.approved_move_names import require_approved_move_names, write_move_names
+from native_store.cold_file_moves import (COLD_MOVES_FOLDER_NAME, ColdArtifactsError, distinct_bytes, emptied_folder_candidates,
+                                          first_name_by_source_file, free_space_report, freed_bytes, names_by_source_file, remove_emptied_folders,
+                                          require_cold_free_bytes, require_cold_root, unused_cold_folder_name)
+from native_store.cold_move_manifest import LANE_HISTORY_MOVE_KIND, move_files_to_cold_folder, read_cold_manifest, restore_cold_folder
 from native_store.converter_cache_identity import CONVERTER_IDENTITY_RULE, current_converter_identity
 from native_store.interprocess_lock import (ARTIFACTS_FOLDER_NAME, LANE_STORES_FOLDER_NAME, LANE_WORK_FOLDER_NAME, InterprocessLockError,
                                             lane_sharing_lock, shared_store_publish_lock)
 from native_store.lane_history_holders import kept_holder_breakdown
 from native_store.lane_history_references import lane_reference_sources, plain_directory_entries, served_store_root_and_catalog
-from native_store.lane_history_survey import (CONTENT_FOLDER_PATTERN, MOVED_UNIT, area_of_relative, converter_report,
-                                             movable_with_more_unreferenced_names, survey_lane_history)
-from native_store.merge_lane_store import MAIN_CHECKOUT_STORE_PARTS, main_checkout_root, read_git_checkout_paths
-from native_store.script_pinned_paths import script_pinned_paths
+from native_store.lane_history_survey import CONTENT_FOLDER_PATTERN, MOVED_UNIT, area_of_relative, converter_report, survey_lane_history
+from native_store.merge_lane_store import MAIN_CHECKOUT_STORE_PARTS, main_checkout_root, read_git_checkout_paths, require_sha256
+from native_store.repository_pinned_paths import repository_pins
 from native_store.served_store_prune import SERVED_STORE_PATH, unreferenced_served_files
 from native_store.store_paths import refuse_reparse_points
 from native_store.unit_ledger import run_at_below_normal_priority
@@ -31,16 +31,17 @@ from native_store.verified_file_writes import sha256_hex
 
 LANE_HISTORY_DESCRIPTION = ('Move the unreferenced history of every lane store of a linked worktree checkout to an HDD cold root. A file under '
                             '<lane>/l2 or a lane converter folder stays when the lane catalog pin walk, a sealed unit receipt, the served '
-                            'public/l2 catalog pin walk or a path the checkout scripts name reaches it, or when it sits in a content folder an index '
-                            'record of the current or an unverified converter identity names; a stale content folder moves whole with its index '
-                            'records, and is kept whole when a file of it differs from its index pin. Every other file whose every hard link is '
-                            'also unreferenced, and with --move-linked-stale-folders every file of a stale folder, is copied with verified hashes '
-                            'and its modification time, then removed once every reference source reads back unchanged. --plan reports without '
-                            'writing; --with-served-prune adds the public/l2 prune to the plan; --restore brings a moved history back.')
+                            'public/l2 catalog pin walk, or a path or SHA-256 name the scripts, recipes and tests pin reaches it, or when it sits in a '
+                            'content folder an index record of the current or an unverified converter identity names; a stale content folder moves '
+                            'whole with its index records, and stays whole when a file of it differs from its pin. With --move-linked-stale-folders '
+                            'a stale folder moves even when some of its files have names elsewhere. A move needs the reviewed plan: the expected '
+                            'served and lane catalogs, the converter identity and the approved names list. It copies with fsync, verifies every copy '
+                            'from disk, writes the manifest and pointer durably and removes each content folder or bundle all or nothing.')
 CONTENT_FOLDERS_LABEL = '<content folders>'
 AREA_ROOT_FILES_LABEL = '.'
 HISTORY_FOLDER_PREFIX = 'history-'
 REPORTED_PIN_MISMATCH_COUNT = 50
+RESTORE_COMMAND = 'python -B scripts/native_store/move_unreferenced_lane_history.py --restore {pointer}'
 
 
 def require_history_checkout(checkout):
@@ -80,55 +81,71 @@ def bytes_freed_by_lane_and_folder(areas, movable):
     return json.loads(json.dumps(lanes))
 
 
+def lane_catalog_sha256s(survey):
+    return {lane: sha256_hex(sources.catalog_bytes) for lane, sources in survey.sources_by_lane.items() if sources.catalog_bytes is not None}
+
+
 def history_report(lane_stores_root, survey, plan_only, cold_root):
     bytes_copied, bytes_freed = distinct_bytes(survey.movable), freed_bytes(survey.movable)
     return {'planOnly': plan_only, 'laneStores': lane_stores_root.as_posix(), 'lanesSurveyed': list(survey.lane_names),
-            'servedCatalogSha256': sha256_hex(survey.served.catalog_bytes), 'filesToMove': len(survey.movable),
-            'bytesCopied': bytes_copied, 'bytesFreed': bytes_freed, 'lanes': bytes_freed_by_lane_and_folder(survey.areas, survey.movable),
+            'servedCatalogSha256': sha256_hex(survey.served.catalog_bytes), 'laneCatalogSha256s': lane_catalog_sha256s(survey),
+            'filesToMove': len(survey.movable), 'bytesCopied': bytes_copied, 'bytesFreed': bytes_freed,
+            'lanes': bytes_freed_by_lane_and_folder(survey.areas, survey.movable),
             'contentFoldersMoved': sum(outcome == MOVED_UNIT for outcome in survey.unit_outcomes.values()),
             'contentFoldersKeptWhole': sum(outcome != MOVED_UNIT for outcome in survey.unit_outcomes.values()),
             'converters': converter_report(survey), 'converterIdentity': {**current_converter_identity(), 'rule': CONVERTER_IDENTITY_RULE},
-            'filesRefusedForPinMismatch': len(survey.pin_mismatches), 'pinMismatches': survey.pin_mismatches[:REPORTED_PIN_MISMATCH_COUNT],
-            'keptForScriptPins': len(survey.kept_for_script_pins),
+            'filesRefusedForPinMismatch': survey.files_refused_for_pin_mismatch, 'pinMismatches': survey.pin_mismatches[:REPORTED_PIN_MISMATCH_COUNT],
+            'keptForRepositoryPins': len(survey.kept_for_repository_pins),
             'unreferencedNamesKept': len(survey.kept), 'unreferencedBytesKept': distinct_bytes(survey.kept),
             'freeSpace': free_space_report(lane_stores_root, cold_root, bytes_copied, bytes_freed)}
 
 
-def with_served_prune_report(checkout, lane_stores_root, survey, cold_root):
-    served_files, kept_for_script_pins = unreferenced_served_files(survey.served.root, survey.served.paths, script_pinned_paths(checkout))
-    served_candidates = [file._replace(relative=f'{SERVED_STORE_PATH}/{file.relative}') for file in served_files]
-    combined = movable_with_more_unreferenced_names(survey, served_candidates)
-    combined_relatives = {file.relative for file in combined}
-    served_movable = [file for file in served_candidates if file.relative in combined_relatives]
+def then_served_prune_report(checkout, lane_stores_root, survey, cold_root):
+    served_files, _, _ = unreferenced_served_files(survey.served.root, survey.served.paths, repository_pins(checkout))
+    combined = survey.movable + [file._replace(relative=f'{SERVED_STORE_PATH}/{file.relative}') for file in served_files]
     bytes_copied, bytes_freed = distinct_bytes(combined), freed_bytes(combined)
-    return {'servedPrune': {'filesToMove': len(served_movable), 'bytesCopied': distinct_bytes(served_movable), 'bytesFreed': freed_bytes(served_movable),
-                            'keptForScriptPins': len(kept_for_script_pins), 'keptWithAKeptLaneName': len(served_files) - len(served_movable)},
-            'combined': {'filesToMove': len(combined), 'bytesCopied': bytes_copied, 'bytesFreed': bytes_freed,
-                         'freeSpace': free_space_report(lane_stores_root, cold_root, bytes_copied, bytes_freed)}}
+    return {'thenServedPrune': {'servedFilesBeforeContentAddressChecks': len(served_files), 'filesToMove': len(combined),
+                                'bytesCopied': bytes_copied, 'bytesFreed': bytes_freed,
+                                'freeSpace': free_space_report(lane_stores_root, cold_root, bytes_copied, bytes_freed)}}
 
 
-def plan_lane_history(checkout, move_linked_stale_folders=False, with_served_prune=False, cold_root=None):
+def plan_lane_history(checkout, move_linked_stale_folders=False, with_served_prune=False, cold_root=None, names_out=None):
     checkout, lane_stores_root = require_history_checkout(checkout)
     survey = survey_lane_history(checkout, lane_stores_root, lane_names_of(lane_stores_root), move_linked_stale_folders)
     report = {**history_report(lane_stores_root, survey, True, cold_root), 'moveLinkedStaleFolders': move_linked_stale_folders,
               'unreferencedKeptByHolder': kept_holder_breakdown(lane_stores_root, survey.references_by_lane, survey.served, survey.kept)}
-    return {**report, **with_served_prune_report(checkout, lane_stores_root, survey, cold_root)} if with_served_prune else report
+    if names_out is not None:
+        report.update(write_move_names(names_out, survey.movable))
+    return {**report, **then_served_prune_report(checkout, lane_stores_root, survey, cold_root)} if with_served_prune else report
+
+
+def require_reviewed_plan(survey, reviewed_plan):
+    served_sha256 = sha256_hex(survey.served.catalog_bytes)
+    if served_sha256 != reviewed_plan['servedCatalogSha256']:
+        raise ColdArtifactsError(f'the served catalog is {served_sha256}, not the reviewed {reviewed_plan["servedCatalogSha256"]}; nothing moves')
+    if lane_catalog_sha256s(survey) != reviewed_plan['laneCatalogSha256s']:
+        raise ColdArtifactsError(f'the lane catalogs are {lane_catalog_sha256s(survey)}, not the reviewed {reviewed_plan["laneCatalogSha256s"]}; nothing moves')
+    converter_sha256 = current_converter_identity()['converterSha256']
+    if converter_sha256 != reviewed_plan['converterSha256']:
+        raise ColdArtifactsError(f'the converter identity is {converter_sha256}, not the reviewed {reviewed_plan["converterSha256"]}; nothing moves')
+    return require_approved_move_names(survey.movable, reviewed_plan['approvedNames'], reviewed_plan['approvedNamesSha256'])
 
 
 def require_references_unchanged(checkout, lane_stores_root, survey):
     if lane_names_of(lane_stores_root) != survey.lane_names:
-        raise ColdArtifactsError(f'the lane list changed during the move ({", ".join(survey.lane_names)} were locked); nothing was removed')
+        raise ColdArtifactsError(f'the lane list changed during the move ({", ".join(survey.lane_names)} were locked)')
     for lane_name, sources in survey.sources_by_lane.items():
         if lane_reference_sources(lane_stores_root / lane_name).state() != sources.state():
-            raise ColdArtifactsError(f'the catalog, seals or converter index of lane {lane_name} changed during the move; nothing was removed')
+            raise ColdArtifactsError(f'the catalog, seals or converter index of lane {lane_name} changed during the move')
     if served_store_root_and_catalog(checkout)[1] != survey.served.catalog_bytes:
-        raise ColdArtifactsError('the served public/l2 catalog changed during the move; nothing was removed')
+        raise ColdArtifactsError('the served public/l2 catalog changed during the move')
 
 
-def emptied_lane_folders(lane_stores_root, areas, moved):
-    for file in moved:
-        area, area_relative = area_of_relative(areas, file.relative)
-        yield from emptied_folder_candidates(lane_stores_root / area.lane / area.area, area_relative)
+def emptied_lane_folders(lane_stores_root, areas, groups):
+    for group in groups:
+        for file in group:
+            area, area_relative = area_of_relative(areas, file.relative)
+            yield from emptied_folder_candidates(lane_stores_root / area.lane / area.area, area_relative)
 
 
 @contextlib.contextmanager
@@ -141,33 +158,46 @@ def held_lane_and_served_store_locks(checkout, lane_stores_root):
         yield lane_names
 
 
-def move_lane_history(checkout, cold_root, today=None, move_linked_stale_folders=False):
+def move_lane_history(checkout, cold_root, reviewed_plan, today=None, move_linked_stale_folders=False):
+    for field in ('servedCatalogSha256', 'converterSha256', 'approvedNamesSha256'):
+        require_sha256(reviewed_plan[field], field)
     checkout, lane_stores_root = require_history_checkout(checkout)
     cold_root = require_cold_root(cold_root, lane_stores_root)
     with held_lane_and_served_store_locks(checkout, lane_stores_root) as locked_lane_names:
         survey = survey_lane_history(checkout, lane_stores_root, locked_lane_names, move_linked_stale_folders)
-        report = history_report(lane_stores_root, survey, False, cold_root)
+        approved_names_not_moving = require_reviewed_plan(survey, reviewed_plan)
+        report = {**history_report(lane_stores_root, survey, False, cold_root), 'approvedNamesNotMoving': approved_names_not_moving}
         require_cold_free_bytes(cold_root, report['bytesCopied'])
         pointer_folder = checkout / ARTIFACTS_FOLDER_NAME / COLD_MOVES_FOLDER_NAME
         history_name = unused_cold_folder_name(HISTORY_FOLDER_PREFIX, cold_root / checkout.name, pointer_folder,
                                                (today or datetime.now().astimezone().date()).isoformat())
         cold_folder, pointer_path = cold_root / checkout.name / history_name, pointer_folder / (history_name + '.json')
-        rows = copy_surveyed_files_to_cold_folder(cold_folder, survey.movable, {file.source_file: survey.pinned_sha256_by_relative[file.relative]
-                                                                              for file in survey.movable
-                                                                              if file.relative in survey.pinned_sha256_by_relative})
-        require_references_unchanged(checkout, lane_stores_root, survey)
-        publish_cold_manifest_and_remove_sources(lane_stores_root, cold_folder, rows, survey.movable, pointer_path)
-        remove_emptied_folders(emptied_lane_folders(lane_stores_root, survey.areas, survey.movable))
-    return {**report, 'coldFolder': cold_folder.as_posix(), 'pointer': pointer_path.as_posix()}
+        pins_by_source_file = {file.source_file: survey.pinned_sha256_by_relative[file.relative] for file in survey.movable
+                               if file.relative in survey.pinned_sha256_by_relative}
+        removed_groups, refused_groups = move_files_to_cold_folder(
+            LANE_HISTORY_MOVE_KIND, lane_stores_root, cold_folder, pointer_path, survey.groups, pins_by_source_file,
+            lambda: require_references_unchanged(checkout, lane_stores_root, survey))
+        remove_emptied_folders(emptied_lane_folders(lane_stores_root, survey.areas, removed_groups))
+    return {**report, 'coldFolder': cold_folder.as_posix(), 'pointer': pointer_path.as_posix(), 'removedGroups': len(removed_groups),
+            'refusedGroups': refused_groups, 'restoreCommand': RESTORE_COMMAND.format(pointer=pointer_path.as_posix())}
 
 
 def restore_lane_history(pointer_path):
-    lane_stores_root = Path(read_cold_manifest(pointer_path)['sourceFolder'])
+    lane_stores_root = Path(read_cold_manifest(pointer_path, LANE_HISTORY_MOVE_KIND)['sourceFolder'])
     if not (lane_stores_root.name == LANE_STORES_FOLDER_NAME and lane_stores_root.parent.name == ARTIFACTS_FOLDER_NAME):
         raise ColdArtifactsError(f'the manifest does not name a lane stores folder: {lane_stores_root}')
     checkout, lane_stores_root = require_history_checkout(lane_stores_root.parents[1])
     with held_lane_and_served_store_locks(checkout, lane_stores_root):
-        return restore_cold_folder(pointer_path)
+        return restore_cold_folder(pointer_path, LANE_HISTORY_MOVE_KIND)
+
+
+def reviewed_plan_of(arguments):
+    lane_catalog_sha256s = dict(pair.split('=', 1) for pair in arguments.expected_lane_catalog_sha256)
+    for lane, sha256 in lane_catalog_sha256s.items():
+        require_sha256(sha256, f'expected lane catalog sha256 of {lane}')
+    return {'servedCatalogSha256': arguments.expected_served_catalog_sha256, 'laneCatalogSha256s': lane_catalog_sha256s,
+            'converterSha256': arguments.expected_converter_sha256, 'approvedNames': arguments.approved_names,
+            'approvedNamesSha256': arguments.approved_names_sha256}
 
 
 def main(argv=None):
@@ -175,8 +205,14 @@ def main(argv=None):
     parser.add_argument('checkout', type=Path, nargs='?')
     parser.add_argument('--cold-root', type=Path)
     parser.add_argument('--plan', action='store_true')
+    parser.add_argument('--names-out', type=Path)
     parser.add_argument('--move-linked-stale-folders', action='store_true')
     parser.add_argument('--with-served-prune', action='store_true')
+    parser.add_argument('--expected-served-catalog-sha256')
+    parser.add_argument('--expected-lane-catalog-sha256', action='append', default=[], metavar='LANE=SHA256')
+    parser.add_argument('--expected-converter-sha256')
+    parser.add_argument('--approved-names', type=Path)
+    parser.add_argument('--approved-names-sha256')
     parser.add_argument('--restore', type=Path)
     arguments = parser.parse_args(argv)
     try:
@@ -186,18 +222,21 @@ def main(argv=None):
         elif arguments.checkout is None:
             raise ColdArtifactsError('name the linked worktree checkout whose lane history moves')
         elif arguments.plan:
-            report = plan_lane_history(arguments.checkout, arguments.move_linked_stale_folders, arguments.with_served_prune, arguments.cold_root)
+            report = plan_lane_history(arguments.checkout, arguments.move_linked_stale_folders, arguments.with_served_prune, arguments.cold_root,
+                                       arguments.names_out)
         elif arguments.with_served_prune:
             raise ColdArtifactsError('--with-served-prune is plan-only; the served prune moves through move_unreferenced_served_files.py')
-        elif arguments.cold_root is None:
-            raise ColdArtifactsError('a move needs --cold-root')
+        elif arguments.cold_root is None or arguments.approved_names is None:
+            raise ColdArtifactsError('a move needs --cold-root and the reviewed plan: --expected-served-catalog-sha256, '
+                                     '--expected-lane-catalog-sha256 per lane, --expected-converter-sha256, --approved-names and --approved-names-sha256')
         else:
-            report = move_lane_history(arguments.checkout, arguments.cold_root, move_linked_stale_folders=arguments.move_linked_stale_folders)
+            report = move_lane_history(arguments.checkout, arguments.cold_root, reviewed_plan_of(arguments),
+                                       move_linked_stale_folders=arguments.move_linked_stale_folders)
     except (ValueError, OSError, InterprocessLockError) as error:
         print(f'Lane history move refused: {error}', file=sys.stderr)
         return 1
     print(json.dumps(report, indent=1, sort_keys=True))
-    return 0
+    return 1 if report.get('refusedGroups') else 0
 
 
 if __name__ == '__main__':

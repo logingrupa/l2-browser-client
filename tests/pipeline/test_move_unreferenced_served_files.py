@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 sys.path.insert(0, str(ROOT / 'tests' / 'pipeline'))
 
-from native_store import cold_file_moves, move_unreferenced_served_files as served_prune_command
+from native_store import cold_file_moves, cold_move_manifest, move_unreferenced_served_files as served_prune_command
 from native_store.cold_file_moves import ColdArtifactsError
 from native_store.move_unreferenced_served_files import move_unreferenced_served_files, plan_served_prune, restore_served_prune
 from native_store.verified_file_writes import sha256_hex
@@ -58,6 +58,7 @@ class ServedStorePruneTests(unittest.TestCase):
         self.script_checkout = self.temporary_root / 'script-checkout'
         write_file(self.script_checkout / 'scripts' / 'step_sounds.py', b"STEP_SOUNDS = 'public/l2/step-sounds'\nSTORE = 'public/l2'\n")
         self.cold_root = self.temporary_root / 'cold'
+        self.approved_names = self.temporary_root / 'approved' / 'served-names.tsv'
 
     def simulate_an_hdd_cold_root(self):
         simulate_a_second_volume(self)
@@ -65,15 +66,19 @@ class ServedStorePruneTests(unittest.TestCase):
         hot_drives.start()
         self.addCleanup(hot_drives.stop)
 
-    def move(self, expected_catalog_sha256=None):
-        return move_unreferenced_served_files(self.served_root, expected_catalog_sha256 or self.catalog_sha256, self.cold_root, self.script_checkout,
+    def approved_names_sha256(self):
+        return plan_served_prune(self.served_root, self.catalog_sha256, self.script_checkout, names_out=self.approved_names)['namesSha256']
+
+    def move(self, expected_catalog_sha256=None, approved_names_sha256=None):
+        return move_unreferenced_served_files(self.served_root, expected_catalog_sha256 or self.catalog_sha256, self.approved_names,
+                                              approved_names_sha256 or self.approved_names_sha256(), self.cold_root, self.script_checkout,
                                               PRUNE_DATE)
 
     def test_a_plan_counts_the_unreferenced_files_keeps_script_pinned_ones_and_writes_nothing(self):
         before = tree_bytes_and_times(self.served_root)
         report = plan_served_prune(self.served_root, self.catalog_sha256, self.script_checkout, self.cold_root)
         self.assertEqual(tree_bytes_and_times(self.served_root), before)
-        self.assertEqual((report['filesToMove'], report['bytesCopied'], report['bytesFreed'], report['keptForScriptPins']),
+        self.assertEqual((report['filesToMove'], report['bytesCopied'], report['bytesFreed'], report['keptForRepositoryPins']),
                          (2, len(OLD_MODEL_PAYLOAD) + len(OLD_TEXTURE_PAYLOAD), len(OLD_MODEL_PAYLOAD), 1))
         self.assertEqual(report['byFolder'], {'models': {'files': 1, 'bytesCopied': len(OLD_MODEL_PAYLOAD)},
                                               '.': {'files': 1, 'bytesCopied': len(OLD_TEXTURE_PAYLOAD)}})
@@ -94,34 +99,64 @@ class ServedStorePruneTests(unittest.TestCase):
         self.assertEqual(tree_bytes_and_times(self.served_root), {**self.referenced_tree, 'step-sounds/step.wav': before['step-sounds/step.wav']})
         self.assertFalse((self.served_root / 'models' / 'old').exists())
         self.assertEqual(Path(moved['pointer']).parent, self.main_checkout / 'artifacts' / 'cold-moves')
-        rows = json.loads(Path(moved['pointer']).read_bytes())['files']
+        manifest = json.loads(Path(moved['pointer']).read_bytes())
+        self.assertEqual((manifest['moveKind'], manifest['schemaVersion']), ('served-prune', 3))
+        rows = manifest['files']
         self.assertEqual(sorted((row[0], row[1], row[2], row[5]) for row in rows),
                          [('models/old/old-model.glb', len(OLD_MODEL_PAYLOAD), sha256_hex(OLD_MODEL_PAYLOAD), 1),
                           ('textures-old.bin', len(OLD_TEXTURE_PAYLOAD), sha256_hex(OLD_TEXTURE_PAYLOAD), 2)])
         self.assertEqual(link_count(self.temporary_root / 'lane-name' / 'old-texture.bin'), 1)
-        restore_served_prune(moved['pointer'])
+        restored = restore_served_prune(moved['pointer'])
         self.assertEqual(tree_bytes_and_times(self.served_root), before)
+        self.assertEqual((restored['relinkedToExistingNames'], link_count(self.old_texture)), (1, 2))
 
     def test_a_catalog_that_changes_before_the_move_or_during_the_copy_removes_nothing(self):
         self.simulate_an_hdd_cold_root()
         before = tree_bytes_and_times(self.served_root)
         with self.assertRaisesRegex(ColdArtifactsError, 'not the expected'):
             self.move('0' * 64)
-        copy_surveyed_files_to_cold_folder = served_prune_command.copy_surveyed_files_to_cold_folder
+        copied_rows = cold_move_manifest.copied_rows
+        approved_names_sha256 = self.approved_names_sha256()
 
-        def copy_then_publish_a_new_catalog(cold_folder, surveyed, pinned_sha256_by_source_file):
-            rows = copy_surveyed_files_to_cold_folder(cold_folder, surveyed, pinned_sha256_by_source_file)
+        def copy_then_publish_a_new_catalog(cold_folder, files, pinned_sha256_by_source_file):
+            rows = copied_rows(cold_folder, files, pinned_sha256_by_source_file)
             catalog_path = self.served_root / 'catalog.json'
             catalog_path.write_bytes(catalog_path.read_bytes() + b'\n')
             return rows
 
-        with patch.object(served_prune_command, 'copy_surveyed_files_to_cold_folder', copy_then_publish_a_new_catalog):
+        with patch.object(cold_move_manifest, 'copied_rows', copy_then_publish_a_new_catalog):
             with self.assertRaisesRegex(ColdArtifactsError, 'the served catalog changed during the prune; nothing was removed'):
-                self.move()
+                self.move(approved_names_sha256=approved_names_sha256)
         after = tree_bytes_and_times(self.served_root)
         self.assertEqual({relative: after[relative] for relative in before if relative != 'catalog.json'},
                          {relative: before[relative] for relative in before if relative != 'catalog.json'})
         self.assertFalse((self.main_checkout / 'artifacts' / 'cold-moves').exists())
+
+    def test_a_recipe_pin_a_hash_named_file_that_differs_from_its_name_and_a_bundle_without_its_named_file_stay(self):
+        material_payload = payload_of('material program', 900)
+        write_file(self.served_root / 'native-materials' / f'material-program-{sha256_hex(material_payload)}.json', material_payload[:-1] + b'X')
+        bundle_manifest = payload_of('bundle manifest', 700)
+        bundle = self.served_root / 'maps' / sha256_hex(bundle_manifest)
+        write_file(bundle / 'kind' / 'manifest.json', bundle_manifest[:-1] + b'Y')
+        write_file(bundle / 'kind' / 'data.bin', b'bundle data')
+        pinned_manifest = payload_of('recipe-pinned section manifest', 800)
+        pinned_bundle = self.served_root / 'maps' / sha256_hex(pinned_manifest)
+        write_file(pinned_bundle / 'map-section-runtime' / 'manifest.json', pinned_manifest)
+        write_file(self.script_checkout / 'recipes' / 'section.json',
+                   ('{"path": "public/l2/maps/' + sha256_hex(pinned_manifest) + '/map-section-runtime/manifest.json"}').encode())
+        report = plan_served_prune(self.served_root, self.catalog_sha256, self.script_checkout)
+        self.assertEqual((report['filesToMove'], report['keptForRepositoryPins'], report['filesRefusedForPinMismatch']), (2, 2, 3))
+        self.assertEqual(sorted(mismatch['pinSha256'] for mismatch in report['pinMismatches']),
+                         sorted([sha256_hex(material_payload), sha256_hex(bundle_manifest)]))
+
+    def test_a_prune_whose_names_differ_from_the_approved_list_moves_nothing(self):
+        self.simulate_an_hdd_cold_root()
+        approved_names_sha256 = self.approved_names_sha256()
+        write_file(self.served_root / 'models' / 'old' / 'written-after-the-review.glb', b'not reviewed')
+        before = tree_bytes_and_times(self.served_root)
+        with self.assertRaisesRegex(ColdArtifactsError, '^1 names this move would take are not in the approved list'):
+            self.move(approved_names_sha256=approved_names_sha256)
+        self.assertEqual((tree_bytes_and_times(self.served_root), self.cold_root.exists()), (before, False))
 
     def test_the_command_line_refuses_a_move_outside_the_main_checkout_before_any_store_is_opened(self):
         self.addCleanup(os.chdir, os.getcwd())
@@ -131,7 +166,8 @@ class ServedStorePruneTests(unittest.TestCase):
               patch.object(served_prune_command, 'move_unreferenced_served_files', side_effect=AssertionError('the prune must not run')),
               contextlib.redirect_stdout(output), contextlib.redirect_stderr(errors)):
             exit_code = served_prune_command.main(['--target', str(self.temporary_root / 'missing-store'), '--cold-root', str(self.cold_root),
-                                                   '--expected-catalog-sha256', self.catalog_sha256])
+                                                   '--expected-catalog-sha256', self.catalog_sha256, '--approved-names', str(self.approved_names),
+                                                   '--approved-names-sha256', '0' * 64])
         self.assertEqual((exit_code, output.getvalue()), (1, ''))
         self.assertIn('Served store prune refused: ', errors.getvalue())
         self.assertFalse((self.temporary_root / 'missing-store').exists() or self.cold_root.exists())

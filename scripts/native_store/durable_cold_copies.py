@@ -1,0 +1,131 @@
+from __future__ import annotations
+
+import ctypes
+from ctypes import wintypes
+import hashlib
+import os
+from pathlib import Path
+import tempfile
+
+from native_store.identical_file_sharing import extended_length_path
+from native_store.store_file_copy import write_hashed_source_chunks
+from native_store.verified_file_writes import sha256_of_file
+
+GENERIC_READ = 0x80000000
+GENERIC_WRITE = 0x40000000
+FILE_SHARE_ALL = 0x7
+OPEN_EXISTING = 3
+FILE_FLAG_BACKUP_SEMANTICS = 0x02000000
+FILE_FLAG_NO_BUFFERING = 0x20000000
+FILE_FLAG_SEQUENTIAL_SCAN = 0x08000000
+INVALID_HANDLE_VALUE = wintypes.HANDLE(-1).value
+MEM_COMMIT_AND_RESERVE = 0x3000
+MEM_RELEASE = 0x8000
+PAGE_READWRITE = 0x04
+UNBUFFERED_READ_BYTES = 1024 * 1024
+
+
+class DurableCopyError(ValueError):
+    pass
+
+
+def kernel32_file_functions():
+    kernel32 = ctypes.WinDLL('kernel32', use_last_error=True)
+    kernel32.CreateFileW.argtypes = (wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, wintypes.LPVOID, wintypes.DWORD, wintypes.DWORD,
+                                     wintypes.HANDLE)
+    kernel32.CreateFileW.restype = wintypes.HANDLE
+    kernel32.ReadFile.argtypes = (wintypes.HANDLE, wintypes.LPVOID, wintypes.DWORD, ctypes.POINTER(wintypes.DWORD), wintypes.LPVOID)
+    kernel32.ReadFile.restype = wintypes.BOOL
+    kernel32.FlushFileBuffers.argtypes = (wintypes.HANDLE,)
+    kernel32.FlushFileBuffers.restype = wintypes.BOOL
+    kernel32.CloseHandle.argtypes = (wintypes.HANDLE,)
+    kernel32.CloseHandle.restype = wintypes.BOOL
+    kernel32.VirtualAlloc.argtypes = (wintypes.LPVOID, ctypes.c_size_t, wintypes.DWORD, wintypes.DWORD)
+    kernel32.VirtualAlloc.restype = wintypes.LPVOID
+    kernel32.VirtualFree.argtypes = (wintypes.LPVOID, ctypes.c_size_t, wintypes.DWORD)
+    kernel32.VirtualFree.restype = wintypes.BOOL
+    return kernel32
+
+
+def opened_handle(kernel32, path, access, flags):
+    handle = kernel32.CreateFileW(extended_length_path(path), access, FILE_SHARE_ALL, None, OPEN_EXISTING, flags, None)
+    if handle in (None, INVALID_HANDLE_VALUE):
+        raise ctypes.WinError(ctypes.get_last_error())
+    return handle
+
+
+def flush_directory(path):
+    kernel32 = kernel32_file_functions()
+    handle = opened_handle(kernel32, path, GENERIC_READ | GENERIC_WRITE, FILE_FLAG_BACKUP_SEMANTICS)
+    try:
+        if not kernel32.FlushFileBuffers(handle):
+            raise ctypes.WinError(ctypes.get_last_error())
+    finally:
+        kernel32.CloseHandle(handle)
+
+
+def sha256_of_file_from_disk(path):
+    kernel32 = kernel32_file_functions()
+    handle = opened_handle(kernel32, path, GENERIC_READ, FILE_FLAG_NO_BUFFERING | FILE_FLAG_SEQUENTIAL_SCAN)
+    buffer = kernel32.VirtualAlloc(None, UNBUFFERED_READ_BYTES, MEM_COMMIT_AND_RESERVE, PAGE_READWRITE)
+    if not buffer:
+        kernel32.CloseHandle(handle)
+        raise ctypes.WinError(ctypes.get_last_error())
+    digest, bytes_read = hashlib.sha256(), wintypes.DWORD()
+    try:
+        while True:
+            if not kernel32.ReadFile(handle, buffer, UNBUFFERED_READ_BYTES, ctypes.byref(bytes_read), None):
+                raise ctypes.WinError(ctypes.get_last_error())
+            if bytes_read.value == 0:
+                return digest.hexdigest()
+            digest.update(ctypes.string_at(buffer, bytes_read.value))
+    finally:
+        kernel32.VirtualFree(buffer, 0, MEM_RELEASE)
+        kernel32.CloseHandle(handle)
+
+
+def write_durable_bytes(path, payload):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=path.parent, prefix=path.name + '.', suffix='.tmp', delete=False) as temporary_file:
+        temporary = Path(temporary_file.name)
+        temporary_file.write(payload)
+        temporary_file.flush()
+        os.fsync(temporary_file.fileno())
+    try:
+        os.replace(temporary, path)
+    finally:
+        temporary.unlink(missing_ok=True)
+    flush_directory(path.parent)
+    if sha256_of_file_from_disk(path) != hashlib.sha256(payload).hexdigest():
+        raise DurableCopyError(f'{path} reads back from disk with other bytes than were written')
+
+
+def copy_with_verified_sha256(source_path, destination, modification_time_ns, pinned_sha256):
+    source_sha256 = sha256_of_file(source_path)
+    if pinned_sha256 is not None and source_sha256 != pinned_sha256:
+        raise DurableCopyError(f'{source_path} hashes to {source_sha256}, not its pin {pinned_sha256}; nothing of it was copied')
+    expected_sha256 = pinned_sha256 or source_sha256
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=destination.parent, prefix=destination.name + '.', suffix='.tmp', delete=False) as temporary_file:
+        temporary = Path(temporary_file.name)
+        copied_sha256 = write_hashed_source_chunks(source_path, temporary_file)
+        temporary_file.flush()
+        os.fsync(temporary_file.fileno())
+    try:
+        if copied_sha256 != expected_sha256:
+            raise DurableCopyError(f'{source_path} changed while it was copied: {copied_sha256} is not {expected_sha256}')
+        os.utime(temporary, ns=(modification_time_ns, modification_time_ns))
+        temporary.rename(destination)
+    finally:
+        temporary.unlink(missing_ok=True)
+    return expected_sha256
+
+
+def require_copies_on_disk(copies_by_path):
+    for folder in sorted({path.parent for path in copies_by_path}, key=lambda folder: len(folder.parts), reverse=True):
+        flush_directory(folder)
+    for path, expected_sha256 in copies_by_path.items():
+        disk_sha256 = sha256_of_file_from_disk(path)
+        if disk_sha256 != expected_sha256:
+            raise DurableCopyError(f'the cold copy {path} reads back from disk as {disk_sha256}, not {expected_sha256}')
