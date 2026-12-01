@@ -49,9 +49,9 @@ Same machine, different route: the baseline route `?world=courtyard` is retired,
 
 ## `nativeSlice.spec.ts` rig case timing
 
-The roadmap worktree trace of 2026-12-01 06:10 (`test-results/nativeSlice-native-package-9c643-old-death-move-and-clean-up-chromium/trace.zip`, the case timed out at 240 s on line 236) shows where the time goes. `#loading` took 62.6 s. Every full `snapshot()` read took 3.5 to 6 s, because each one carries about 7 MB to the test (`world.lighting` 3.7 MB, `world.placements` 3.0 MB, from `native-desktop.json`). The same snapshot read inside the page, returning one field, took 0.4 s. The case made about 25 full reads through `read`, `entity`, polls and rig checks, about 110 s in total.
+The roadmap worktree trace of 2026-12-01 06:10 (`test-results/nativeSlice-native-package-9c643-old-death-move-and-clean-up-chromium/trace.zip`, the case timed out at 240 s on line 236) shows where the time goes. `#loading` took 62.6 s. Every full `snapshot()` read took 3.5 to 6 s, because each one carries about 7 MB to the test (`world.lighting` 3.7 MB, `world.placements` 3.0 MB, from `native-desktop.json`). The same snapshot read inside the page, returning one field, took 0.4 s. The case made 30 full reads through `read`, `entity`, polls and rig checks, 129 s in total, as measured in `test.trace`.
 
-The spec now reads only the fields it asserts, inside the page (`readSnapshotFields`, `readRigFields`, `entity`). It makes two full reads, `initial` and the `native-desktop.json` evidence. One poll replaces the two material override waits, and the duplicate skin mesh length reads are gone because `assertRigs` already checks that count. Expected time is about 120 s. This is an estimate from the trace; no browser run has measured it yet.
+The spec now reads only the fields it asserts, inside the page (`readSnapshotFields`, `readRigFields`, `entity`). It makes two full reads, `initial` and the `native-desktop.json` evidence. One poll replaces the material override poll and the read after it, and the duplicate skin mesh length reads are gone because `assertRigs` already checks that count. Expected time is about 120 s. This is an estimate from the trace; no browser run has measured it yet.
 
 ## Open
 
