@@ -51,11 +51,11 @@ Same machine, different route: the baseline route `?world=courtyard` is retired,
 
 The roadmap worktree trace of 2026-12-01 06:10 (`test-results/nativeSlice-native-package-9c643-old-death-move-and-clean-up-chromium/trace.zip`, the case timed out at 240 s on line 236) shows where the time goes. `#loading` took 62.6 s. Every full `snapshot()` read took 3.5 to 6 s, because each one carries about 7 MB to the test (`world.lighting` 3.7 MB, `world.placements` 3.0 MB, from `native-desktop.json`). The same snapshot read inside the page, returning one field, took 0.4 s. The case made 30 full reads through `read`, `entity`, polls and rig checks, 129 s in total, as measured in `test.trace`.
 
-The spec now reads only the fields it asserts, inside the page (`readSnapshotFields`, `readRigFields`, `entity`). It makes two full reads, `initial` and the `native-desktop.json` evidence. One poll replaces the material override poll and the read after it, and the duplicate skin mesh length reads are gone because `assertRigs` already checks that count. Expected time is about 120 s. This is an estimate from the trace; no browser run has measured it yet.
+The spec now reads only the fields it asserts, inside the page (`readSnapshotFields`, `readRigFields`, `entity`). It makes two full reads, `initial` and the `native-desktop.json` evidence. One poll replaces the material override poll and the read after it, and the duplicate skin mesh length reads are gone because `assertRigs` already checks that count. Expected time is about 120 s, estimated from the trace. Measured on 2026-12-01 at 07:00 on f4eb7839 in the roadmap worktree: the case passed, and the whole Playwright run took 227 s of wall time, including dev server start and `--trace on`. The per-test time was not captured, because the next run cleared `test-results`.
 
 ## Open
 
-- `nativeSlice.spec.ts` rig case: run it in the roadmap worktree after merge to measure the new time.
+- `nativeSlice.spec.ts` rig case: record the per-test duration from the Playwright report (it passed on f4eb7839, 227 s for the whole run).
 - Dev cold start: the 41.9 s first-run completion gap on DATABASE-PC has no established cause (open observation, not a NOED-02 failure).
 - UI-01: `interface.xdat` decoded to a layout tree, so native Interlude windows can replace the procedural HUD stand-in.
 - The 5 e2e cases that skip on DATABASE-PC and PROMINENCE-PC run only where their artifacts exist.
