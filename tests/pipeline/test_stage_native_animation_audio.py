@@ -1,4 +1,3 @@
-"""Animation-audio staging contract; isolated tiny fixtures, no real corpus."""
 from __future__ import annotations
 
 import copy
@@ -14,6 +13,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 from native_assets_lib.gltf import json_bytes
+from native_store.interprocess_lock import INTERPROCESS_LOCK_FOLDER_NAME
 import stage_native_animation_audio as subject
 
 
@@ -23,7 +23,7 @@ def sha(data):
 
 def snapshot(root):
     return {p.relative_to(root).as_posix(): (p.read_bytes(), p.stat().st_mtime_ns)
-            for p in root.rglob('*') if p.is_file()}
+            for p in root.rglob('*') if p.is_file() and INTERPROCESS_LOCK_FOLDER_NAME not in p.relative_to(root).parts}
 
 
 class AnimationAudioStageTests(unittest.TestCase):

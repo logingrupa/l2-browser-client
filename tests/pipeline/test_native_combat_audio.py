@@ -16,6 +16,7 @@ from native_assets_lib.gltf import json_bytes
 from native_assets_lib import combat_audio_bundle as subject
 from native_assets_lib.sha256_identity import sha256_hex_digest
 from native_catalog.table_layout_pins import MTX_DEFINITION_EVIDENCE
+from native_store.interprocess_lock import INTERPROCESS_LOCK_FOLDER_NAME
 from native_store.catalog_writer import read_store_catalog, write_store
 from native_store.pinned_store_verification import PINNED_STORE_VERIFICATION_WORKER_COUNT, verify_pinned_store_files
 from native_store.store_paths import lane_store_root
@@ -24,7 +25,7 @@ from native_store.write_lane_catalog import write_lane_catalog
 
 def snapshot(root):
     return {p.relative_to(root).as_posix(): (p.read_bytes(), p.stat().st_mtime_ns)
-            for p in root.rglob('*') if p.is_file()}
+            for p in root.rglob('*') if p.is_file() and INTERPROCESS_LOCK_FOLDER_NAME not in p.relative_to(root).parts}
 
 
 def ver111(text):

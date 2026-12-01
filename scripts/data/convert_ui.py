@@ -18,6 +18,7 @@ from native_assets import UMODEL, UMODEL_SHA256, Converter, implementation_hash
 from native_store.catalog_writer import read_pinned_file, read_store_catalog, require_file_pin, validate_catalog_record
 from native_store.verified_file_writes import replace_file, sha256_hex
 from native_store.lane_coverage_refresh import lane_coverage_refreshed_at_exit
+from native_store.interprocess_lock import LaneInUseError, lane_batch_lock
 from native_store.store_paths import REPOSITORY_ROOT, lane_store_root, lane_work_root
 from native_store.unit_ledger import (BATCH_MINIMUM_FREE_BYTES, UnitLedger, locked_input_records, require_batch_preflight,
                                       run_at_below_normal_priority)
@@ -227,7 +228,7 @@ def main(argv=None):
         run_at_below_normal_priority()
         requested_window_ids = list(dict.fromkeys(arguments.window)) if arguments.window else None
         limit = arguments.limit or sys.maxsize
-        with lane_coverage_refreshed_at_exit(REPOSITORY_ROOT, LANE_NAME):
+        with lane_batch_lock(lane_work_root(REPOSITORY_ROOT, LANE_NAME)), lane_coverage_refreshed_at_exit(REPOSITORY_ROOT, LANE_NAME):
             if arguments.step == FONTS_STEP:
                 requested_font_types = list(dict.fromkeys(arguments.font_type)) if arguments.font_type else None
                 results = convert_fonts_step(arguments.client, client_access, output_root, requested_font_types, limit)
@@ -239,7 +240,7 @@ def main(argv=None):
                 results = convert_layout_step_from_client(client_access, output_root, arguments.elbera_root, requested_window_ids, limit)
         for result in results:
             print(json.dumps(result, sort_keys=True), flush=True)
-    except (OSError, ValueError) as error:
+    except (OSError, ValueError, LaneInUseError) as error:
         print(f'UI conversion failed: {error}', file=sys.stderr)
         return 1
     return 1 if any(result.get('status') == FAILED_STATUS for result in results) else 0

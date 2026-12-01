@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 from native_assets import archive_bytes
 from native_assets_lib.gltf import json_bytes
+from native_store.interprocess_lock import INTERPROCESS_LOCK_FOLDER_NAME
 import stage_native_players as subject
 
 
@@ -25,7 +26,7 @@ def sha(data):
 
 def snapshot(root):
     return {path.relative_to(root).as_posix(): (path.read_bytes(), path.stat().st_mtime_ns)
-            for path in root.rglob('*') if path.is_file()}
+            for path in root.rglob('*') if path.is_file() and INTERPROCESS_LOCK_FOLDER_NAME not in path.relative_to(root).parts}
 
 
 def glb(names, padding=''):

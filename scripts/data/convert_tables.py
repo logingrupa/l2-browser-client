@@ -23,6 +23,7 @@ from native_store.verified_file_writes import sha256_hex
 from native_store.data_ui_table_manifest import (DECODED_TABLE_KIND, DECODED_TABLE_SCHEMA_VERSION, ELBERA_ADAPTER_ROUTE,
                                                  LOCAL_DESCRIPTOR_ROUTE, native_table_manifest)
 from native_store.lane_coverage_refresh import lane_coverage_refreshed_at_exit
+from native_store.interprocess_lock import LaneInUseError, lane_batch_lock
 from native_store.store_paths import REPOSITORY_ROOT, lane_store_root, lane_work_root
 from native_store.unit_ledger import (BATCH_MINIMUM_FREE_BYTES, UnitLedger, locked_input_records, require_batch_preflight,
                                       run_at_below_normal_priority)
@@ -143,13 +144,13 @@ def main(argv=None):
         run_at_below_normal_priority()
         ledger = UnitLedger(lane_work_root(REPOSITORY_ROOT, LANE_NAME), DECODE_STEP, DECODE_TABLE_ALGORITHM_VERSION)
         links = interlude_descriptor_links()
-        with lane_coverage_refreshed_at_exit(REPOSITORY_ROOT, LANE_NAME):
+        with lane_batch_lock(lane_work_root(REPOSITORY_ROOT, LANE_NAME)), lane_coverage_refreshed_at_exit(REPOSITORY_ROOT, LANE_NAME):
             if arguments.batch:
                 convert_table_batch(REPOSITORY_ROOT, client_access, output_root, ledger, arguments.limit, links)
             for table in dict.fromkeys(arguments.table or ()):
                 print(json.dumps(convert_table_unit(REPOSITORY_ROOT, client_access, table, output_root, ledger, links), sort_keys=True),
                       flush=True)
-    except (OSError, ValueError) as error:
+    except (OSError, ValueError, LaneInUseError) as error:
         print(f'Table conversion failed: {error}', file=sys.stderr)
         return 1
     return 0

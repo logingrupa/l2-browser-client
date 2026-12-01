@@ -14,6 +14,8 @@ from actors.hair_export_lookup import cached_class_chain_reader, unique_export_o
 from actors.path_free_messages import path_free_reason
 from actors.pinned_answer_files import pinned_bytes, require_lock_equal, sha256_hex
 from native_store.canonical_json import canonical_json_bytes
+from native_store.interprocess_lock import LaneInUseError, lane_batch_lock
+from native_store.store_paths import lane_store_root, lane_work_root
 from native_store.verified_file_writes import replace_file
 from native_store.data_ui_table_manifest import ELBERA_ADAPTER_ROUTE, data_ui_table_manifest
 from reference_client_guard import ReferenceClientLockError, require_reference_client
@@ -347,7 +349,6 @@ def character_hair_table_manifests(project_root):
 
 def character_lane_converter(project_root, client_root):
     from native_assets import UMODEL, Converter
-    from native_store.store_paths import lane_store_root
     return Converter(client_root, lane_store_root(project_root, CHARACTER_LANE_NAME).parent / CONVERTER_WORK_FOLDER, UMODEL)
 
 
@@ -427,10 +428,11 @@ def main(argv=None):
     parser.add_argument('--check', action='store_true')
     arguments = parser.parse_args(argv)
     try:
-        payload = character_hair_parts_payload(REPOSITORY_ROOT, arguments.verification_folder, arguments.answer_folder,
-                                               require_reference_client(arguments.client))
-        write_character_hair_parts(REPOSITORY_ROOT, payload, arguments.check)
-    except (OSError, ValueError, KeyError) as error:
+        with lane_batch_lock(lane_work_root(REPOSITORY_ROOT, CHARACTER_LANE_NAME)):
+            payload = character_hair_parts_payload(REPOSITORY_ROOT, arguments.verification_folder, arguments.answer_folder,
+                                                   require_reference_client(arguments.client))
+            write_character_hair_parts(REPOSITORY_ROOT, payload, arguments.check)
+    except (OSError, ValueError, KeyError, LaneInUseError) as error:
         print(f'Character hair recipe failed: {error}', file=sys.stderr)
         return 1
     document = json.loads(payload)

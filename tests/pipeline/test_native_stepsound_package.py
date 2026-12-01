@@ -13,6 +13,7 @@ from native_assets import archive_bytes
 from native_assets_lib.gltf import json_bytes
 from native_assets_lib import stepsound_package_bundle as subject
 from native_assets_lib.sha256_identity import sha256_hex_digest
+from native_store.interprocess_lock import INTERPROCESS_LOCK_FOLDER_NAME
 import stage_native_stepsound_package as stager
 
 PACKAGE = 'sounds/stepsound.uax'
@@ -25,7 +26,8 @@ GROUP_AND_MIXED_CASE_SOUND_NAMES = [
 
 
 def snapshot(root):
-    return {p.relative_to(root).as_posix(): (p.read_bytes(), p.stat().st_mtime_ns) for p in root.rglob('*') if p.is_file()}
+    return {p.relative_to(root).as_posix(): (p.read_bytes(), p.stat().st_mtime_ns)
+            for p in root.rglob('*') if p.is_file() and INTERPROCESS_LOCK_FOLDER_NAME not in p.relative_to(root).parts}
 
 
 class StepsoundPackageTests(unittest.TestCase):
