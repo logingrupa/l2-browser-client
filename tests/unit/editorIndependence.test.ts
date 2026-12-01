@@ -17,7 +17,7 @@ const editorReferenceMarkers = ["babylonjs-editor-tools", "babylonjs-editor-cli"
 const editorGuardTestFiles = ["tests/unit/editorIndependence.test.ts", "tests/unit/defaultEntryImportGraph.test.ts"];
 const defaultSuiteTestDirectories = ["tests/unit/", "tests/support/"];
 const editorTestDirectory = "tests/editor/";
-const runtimeSourceOrHarnessImportPattern = /from "\.\.\/(?:\.\.\/src|support)\//;
+const runtimeSourceOrHarnessModuleSpecifierPattern = /["'`]\.\.\/(?:\.\.\/src|support)\//;
 
 describe("Editor independence of the default build and process", () => {
   it.each(["dev", "build"])("runs %s with the WebGPU compiler staging and no Editor step", scriptName => {
@@ -47,7 +47,7 @@ describe("Editor independence of the default build and process", () => {
     const runtimeFacingEditorTestFiles = readdirSync(`${projectDirectory}${editorTestDirectory}`)
       .filter(fileName => fileName.endsWith(".test.ts"))
       .map(fileName => `${editorTestDirectory}${fileName}`)
-      .filter(projectPath => runtimeSourceOrHarnessImportPattern.test(readProjectFile(projectPath)))
+      .filter(projectPath => runtimeSourceOrHarnessModuleSpecifierPattern.test(readProjectFile(projectPath)))
       .sort();
     expect(editorRuntimeVitestConfiguration.test?.include).toEqual(runtimeFacingEditorTestFiles);
   });
