@@ -16,7 +16,7 @@ from native_store.cold_file_moves import (COLD_MOVES_FOLDER_NAME, ColdArtifactsE
 from native_store.interprocess_lock import (ARTIFACTS_FOLDER_NAME, INTERPROCESS_LOCK_FOLDER_NAME, LANE_STORES_FOLDER_NAME,
                                             LANE_WORK_FOLDER_NAME, InterprocessLockError, lane_sharing_lock)
 from native_store.merge_lane_store import read_git_checkout_paths
-from native_store.script_pinned_paths import pinned_paths_message, script_pinned_artifact_paths
+from native_store.script_pinned_paths import pinned_paths_message, script_pinned_paths
 from native_store.store_paths import refuse_reparse_points
 from native_store.unit_ledger import run_at_below_normal_priority
 
@@ -40,7 +40,7 @@ def require_movable_folder(folder):
     if not folder.is_dir():
         raise ColdArtifactsError(f'cold artifacts folder is missing: {folder}')
     folder_path = f'{ARTIFACTS_FOLDER_NAME}/{folder.name}'.casefold()
-    pinned_paths = {path for path in script_pinned_artifact_paths(checkout) if path == folder_path or path.startswith(folder_path + '/')}
+    pinned_paths = {path for path in script_pinned_paths(checkout) if path == folder_path or path.startswith(folder_path + '/')}
     if pinned_paths:
         raise ColdArtifactsError(f'scripts of {checkout} pin paths inside {folder}, so it stays: {pinned_paths_message(pinned_paths)}')
     return folder

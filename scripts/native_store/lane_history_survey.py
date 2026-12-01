@@ -6,14 +6,14 @@ from pathlib import Path
 from typing import NamedTuple
 
 from native_catalog.effects import CLASS_DECOMPILE_CACHE_FOLDER_NAME
-from native_store.cold_file_moves import ColdArtifactsError, folder_file_paths, names_by_source_file, surveyed_file
+from native_store.cold_file_moves import folder_file_paths, names_by_source_file, pin_mismatches, surveyed_file
 from native_store.converter_cache_identity import (CURRENT_IDENTITY, STALE_IDENTITY, UNVERIFIED_IDENTITY, content_folder_identities,
                                                    current_converter_identity)
 from native_store.interprocess_lock import (ARTIFACTS_FOLDER_NAME, INTERPROCESS_LOCK_FOLDER_NAME, LANE_STORE_FOLDER_NAME,
                                             LANE_STORES_FOLDER_NAME)
 from native_store.lane_history_references import (CONVERTER_INDEX_FOLDER_NAME, ServedStoreReferences, lane_converter_roots, lane_reference_sources,
                                                   lane_references, plain_directory_entries, served_store_references)
-from native_store.script_pinned_paths import pinned_paths_message, script_pinned_artifact_paths
+from native_store.script_pinned_paths import is_at_or_under_pinned_path, pinned_paths_below, script_pinned_paths
 from native_store.store_paths import refuse_reparse_points
 from world.material_texture_png_cache import MATERIAL_TEXTURE_PNG_CACHE_FOLDER
 
@@ -24,12 +24,21 @@ KEPT_CONVERTER_FOLDER_NAMES = frozenset({INTERPROCESS_LOCK_FOLDER_NAME, CONVERTE
 MOVED_UNIT = 'moved'
 UNIT_KEPT_BY_RECEIPTS_OR_CATALOGS = 'keptByReceiptsOrCatalogs'
 UNIT_KEPT_BY_LINKS = 'keptByLinks'
+UNIT_KEPT_BY_PIN_MISMATCH = 'keptByPinMismatch'
 
 
 class LaneArea(NamedTuple):
     lane: str
     area: str
     is_converter: bool
+
+
+class SurveyedLaneFiles(NamedTuple):
+    unreferenced: list
+    unit_by_relative: dict
+    blocked_units: set
+    pinned_sha256_by_relative: dict
+    kept_for_script_pins: list
 
 
 class HistorySurvey(NamedTuple):
@@ -43,6 +52,11 @@ class HistorySurvey(NamedTuple):
     kept: list
     unit_outcomes: dict
     pinned_sha256_by_relative: dict
+    pin_mismatches: list
+    kept_for_script_pins: list
+    surveyed_files: SurveyedLaneFiles
+    units_kept_by_pin_mismatch: set
+    move_linked_stale_folders: bool
 
 
 def lane_areas(lane_folder):
@@ -68,7 +82,7 @@ def surveyed_area_paths(lane_folder, area, references, identities):
         if identity in (CURRENT_IDENTITY, UNVERIFIED_IDENTITY):
             continue
         unit = f'{area.lane}/{folder}' if area.is_converter and CONTENT_FOLDER_PATTERN.fullmatch(entry.name) else None
-        outputs = references.index_outputs_by_content_folder.get(folder, {})
+        outputs = references.index_outputs_by_content_folder.get(folder, {}) if unit is not None else {}
         for path in folder_file_paths(entry.path):
             yield path, unit, outputs.get(path.relative_to(entry.path).as_posix().casefold())
         if identity == STALE_IDENTITY:
@@ -76,8 +90,12 @@ def surveyed_area_paths(lane_folder, area, references, identities):
                 yield lane_folder / record_path, unit, None
 
 
-def surveyed_lane_files(lane_stores_root, areas, references_by_lane, identities_by_area, served_paths):
-    unreferenced, unit_by_relative, blocked_units, pinned_sha256_by_relative = [], {}, set(), {}
+def lane_stores_path(relative):
+    return f'{ARTIFACTS_FOLDER_NAME}/{LANE_STORES_FOLDER_NAME}/{relative}'.casefold()
+
+
+def surveyed_lane_files(lane_stores_root, areas, references_by_lane, identities_by_area, served_paths, pinned_paths):
+    surveyed = SurveyedLaneFiles([], {}, set(), {}, [])
     for area in areas:
         lane_folder = lane_stores_root / area.lane
         references = references_by_lane[area.lane]
@@ -85,37 +103,56 @@ def surveyed_lane_files(lane_stores_root, areas, references_by_lane, identities_
             lane_relative = path.relative_to(lane_folder).as_posix().casefold()
             relative = path.relative_to(lane_stores_root).as_posix()
             if lane_relative in references.paths or lane_relative in served_paths:
-                blocked_units.add(unit)
+                surveyed.blocked_units.add(unit)
                 continue
-            unreferenced.append(surveyed_file(relative, path))
+            if is_at_or_under_pinned_path(lane_stores_path(relative), pinned_paths):
+                surveyed.blocked_units.add(unit)
+                surveyed.kept_for_script_pins.append(relative)
+                continue
+            surveyed.unreferenced.append(surveyed_file(relative, path))
             if unit is not None:
-                unit_by_relative[relative] = unit
+                surveyed.unit_by_relative[relative] = unit
             if pinned_sha256 is not None:
-                pinned_sha256_by_relative[relative] = pinned_sha256
-    return unreferenced, unit_by_relative, blocked_units - {None}, pinned_sha256_by_relative
+                surveyed.pinned_sha256_by_relative[relative] = pinned_sha256
+    surveyed.blocked_units.discard(None)
+    return surveyed
 
 
-def movable_and_kept_files(unreferenced, unit_by_relative, blocked_units):
-    name_counts = names_by_source_file(unreferenced)
+def units_kept_by_links_widened(unreferenced, unit_by_relative, kept_units, name_counts):
     units_kept_by_links = {unit_by_relative.get(file.relative) for file in unreferenced if name_counts[file.source_file] != file.link_count} - {None}
-    kept_units = blocked_units | units_kept_by_links
+    kept_units = kept_units | units_kept_by_links
     while True:
         kept_source_files = {file.source_file for file in unreferenced
                              if name_counts[file.source_file] != file.link_count or unit_by_relative.get(file.relative) in kept_units}
         widened_units = kept_units | ({unit_by_relative.get(file.relative) for file in unreferenced if file.source_file in kept_source_files} - {None})
         if widened_units == kept_units:
-            break
+            return units_kept_by_links, kept_units, kept_source_files
         units_kept_by_links |= widened_units - kept_units
         kept_units = widened_units
-    movable = [file for file in unreferenced if file.source_file not in kept_source_files]
-    kept = [file for file in unreferenced if file.source_file in kept_source_files]
+
+
+def movable_and_kept_files(surveyed, units_kept_by_pin_mismatch, move_linked_stale_folders):
+    unreferenced, unit_by_relative = surveyed.unreferenced, surveyed.unit_by_relative
+    name_counts = names_by_source_file(unreferenced)
+    kept_units = surveyed.blocked_units | units_kept_by_pin_mismatch
+    if move_linked_stale_folders:
+        units_kept_by_links = set()
+        kept_source_files = {file.source_file for file in unreferenced
+                             if name_counts[file.source_file] != file.link_count or unit_by_relative.get(file.relative) in kept_units}
+        is_movable = {file.relative: (unit_by_relative[file.relative] not in kept_units if file.relative in unit_by_relative
+                                      else file.source_file not in kept_source_files) for file in unreferenced}
+    else:
+        units_kept_by_links, kept_units, kept_source_files = units_kept_by_links_widened(unreferenced, unit_by_relative, kept_units, name_counts)
+        is_movable = {file.relative: file.source_file not in kept_source_files for file in unreferenced}
     unit_outcomes = {unit: MOVED_UNIT for unit in unit_by_relative.values()}
-    unit_outcomes.update({unit: UNIT_KEPT_BY_LINKS for unit in units_kept_by_links - blocked_units})
-    unit_outcomes.update({unit: UNIT_KEPT_BY_RECEIPTS_OR_CATALOGS for unit in blocked_units})
-    return movable, kept, unit_outcomes
+    unit_outcomes.update({unit: UNIT_KEPT_BY_LINKS for unit in units_kept_by_links - surveyed.blocked_units - units_kept_by_pin_mismatch})
+    unit_outcomes.update({unit: UNIT_KEPT_BY_PIN_MISMATCH for unit in units_kept_by_pin_mismatch})
+    unit_outcomes.update({unit: UNIT_KEPT_BY_RECEIPTS_OR_CATALOGS for unit in surveyed.blocked_units})
+    return ([file for file in unreferenced if is_movable[file.relative]], [file for file in unreferenced if not is_movable[file.relative]],
+            unit_outcomes)
 
 
-def survey_lane_history(checkout, lane_stores_root, lane_names):
+def survey_lane_history(checkout, lane_stores_root, lane_names, move_linked_stale_folders=False):
     for lane_name in lane_names:
         refuse_reparse_points(lane_stores_root / lane_name)
     sources_by_lane = {lane_name: lane_reference_sources(lane_stores_root / lane_name) for lane_name in lane_names}
@@ -125,31 +162,20 @@ def survey_lane_history(checkout, lane_stores_root, lane_names):
     current_identity = current_converter_identity()
     identities_by_area = {area: area_identities(lane_stores_root / area.lane, area, references_by_lane[area.lane], current_identity)
                           if area.is_converter else {} for area in areas}
-    unreferenced, unit_by_relative, blocked_units, pinned_sha256_by_relative = surveyed_lane_files(
-        lane_stores_root, areas, references_by_lane, identities_by_area, served.paths)
-    movable, kept, unit_outcomes = movable_and_kept_files(unreferenced, unit_by_relative, blocked_units)
-    require_no_script_pinned_moves(checkout, areas, movable)
+    pinned_paths = pinned_paths_below(script_pinned_paths(checkout), [lane_stores_path(f'{area.lane}/{area.area}') for area in areas])
+    surveyed = surveyed_lane_files(lane_stores_root, areas, references_by_lane, identities_by_area, served.paths, pinned_paths)
+    movable, _, _ = movable_and_kept_files(surveyed, set(), move_linked_stale_folders)
+    mismatches = pin_mismatches(movable, surveyed.pinned_sha256_by_relative)
+    units_kept_by_pin_mismatch = {surveyed.unit_by_relative[mismatch['path']] for mismatch in mismatches}
+    movable, kept, unit_outcomes = movable_and_kept_files(surveyed, units_kept_by_pin_mismatch, move_linked_stale_folders)
     return HistorySurvey(lane_names, sources_by_lane, references_by_lane, served, areas, identities_by_area, movable, kept, unit_outcomes,
-                         pinned_sha256_by_relative)
+                         surveyed.pinned_sha256_by_relative, mismatches, surveyed.kept_for_script_pins, surveyed, units_kept_by_pin_mismatch,
+                         move_linked_stale_folders)
 
 
-def lane_stores_path(relative):
-    return f'{ARTIFACTS_FOLDER_NAME}/{LANE_STORES_FOLDER_NAME}/{relative}'.casefold()
-
-
-def require_no_script_pinned_moves(checkout, areas, movable):
-    area_roots = [lane_stores_path(f'{area.lane}/{area.area}') + '/' for area in areas]
-    pinned_paths = {path for path in script_pinned_artifact_paths(checkout) if any(path.startswith(root) for root in area_roots)}
-    moved_paths_and_folders = set()
-    for file in movable:
-        path = lane_stores_path(file.relative)
-        moved_paths_and_folders.add(path)
-        while '/' in path:
-            path = path.rpartition('/')[0]
-            moved_paths_and_folders.add(path)
-    pinned_moves = pinned_paths & moved_paths_and_folders
-    if pinned_moves:
-        raise ColdArtifactsError(f'scripts of {checkout} pin paths this move would take, so nothing moves: {pinned_paths_message(pinned_moves)}')
+def movable_with_more_unreferenced_names(survey, more_unreferenced):
+    surveyed = survey.surveyed_files._replace(unreferenced=survey.surveyed_files.unreferenced + more_unreferenced)
+    return movable_and_kept_files(surveyed, survey.units_kept_by_pin_mismatch, survey.move_linked_stale_folders)[0]
 
 
 def area_of_relative(areas, relative):
@@ -174,5 +200,6 @@ def converter_report(survey):
                                 if folder.startswith(area.area.casefold() + '/')),
             'currentFolders': identity_counts[CURRENT_IDENTITY], 'staleFolders': identity_counts[STALE_IDENTITY],
             'unverifiedFolders': identity_counts[UNVERIFIED_IDENTITY], 'staleFoldersMoved': outcomes[MOVED_UNIT],
-            'staleFoldersKeptByReceiptsOrCatalogs': outcomes[UNIT_KEPT_BY_RECEIPTS_OR_CATALOGS], 'staleFoldersKeptByLinks': outcomes[UNIT_KEPT_BY_LINKS]}
+            'staleFoldersKeptByReceiptsOrCatalogs': outcomes[UNIT_KEPT_BY_RECEIPTS_OR_CATALOGS], 'staleFoldersKeptByLinks': outcomes[UNIT_KEPT_BY_LINKS],
+            'staleFoldersKeptByPinMismatch': outcomes[UNIT_KEPT_BY_PIN_MISMATCH]}
     return report

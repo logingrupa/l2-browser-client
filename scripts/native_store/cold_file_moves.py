@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 from pathlib import Path
@@ -20,7 +21,8 @@ from native_store.verified_file_writes import sha256_of_file
 HOT_DRIVES = ('C:', 'D:')
 COLD_MOVES_FOLDER_NAME = 'cold-moves'
 COLD_MANIFEST_NAME = 'cold-manifest.json'
-COLD_MANIFEST_SCHEMA_VERSION = 1
+COLD_MANIFEST_SCHEMA_VERSION = 2
+PIN_CHECK_WORKER_COUNT = 8
 DEVICE_AND_FILE_NUMBER = slice(0, 2)
 IDENTITY_BYTE_COUNT = 2
 IDENTITY_MODIFICATION_TIME = 3
@@ -121,6 +123,45 @@ def copy_with_verified_sha256(source_path, destination, modification_time_ns, pi
     return expected_sha256
 
 
+def pin_mismatches(files, pinned_sha256_by_relative):
+    pinned_files = [file for file in files if file.relative in pinned_sha256_by_relative]
+    with ThreadPoolExecutor(max_workers=PIN_CHECK_WORKER_COUNT) as hashing_pool:
+        measured_sha256s = list(hashing_pool.map(lambda file: sha256_of_file(file.path), pinned_files))
+    return [{'path': file.relative, 'pinSha256': pinned_sha256_by_relative[file.relative], 'sha256': measured_sha256}
+            for file, measured_sha256 in zip(pinned_files, measured_sha256s) if measured_sha256 != pinned_sha256_by_relative[file.relative]]
+
+
+def free_space_report(hot_path, cold_root, bytes_copied, bytes_freed):
+    hot_free_bytes = shutil.disk_usage(nearest_existing_ancestor(Path(hot_path))).free
+    report = {'hotFreeBytes': hot_free_bytes, 'hotFreeBytesAfter': hot_free_bytes + bytes_freed, 'freeBytesFloor': BATCH_MINIMUM_FREE_BYTES}
+    if cold_root is not None:
+        cold_free_bytes = shutil.disk_usage(nearest_existing_ancestor(Path(cold_root))).free
+        report.update(coldFreeBytes=cold_free_bytes, coldFreeBytesAfter=cold_free_bytes - bytes_copied)
+    return report
+
+
+def unused_cold_folder_name(prefix, cold_checkout_folder, pointer_folder, date_text):
+    suffix = 0
+    while True:
+        name = prefix + date_text + (f'-{suffix}' if suffix else '')
+        if not (cold_checkout_folder / name).exists() and not (pointer_folder / (name + '.json')).exists():
+            return name
+        suffix += 1
+
+
+def remove_emptied_folders(folders):
+    for folder in sorted(set(folders), key=lambda folder: len(folder.parts), reverse=True):
+        with os.scandir(folder) as entries:
+            is_empty = next(entries, None) is None
+        if is_empty:
+            os.rmdir(folder)
+
+
+def emptied_folder_candidates(root, relative):
+    parts = relative.split('/')
+    return [Path(root).joinpath(*parts[:depth]) for depth in range(1, len(parts))]
+
+
 def require_cold_free_bytes(cold_root, needed_bytes):
     free_bytes = shutil.disk_usage(nearest_existing_ancestor(cold_root)).free
     if needed_bytes + BATCH_MINIMUM_FREE_BYTES > free_bytes:
@@ -145,9 +186,9 @@ def copy_surveyed_files_to_cold_folder(cold_folder, surveyed, pinned_sha256_by_s
         if first_name == file.relative:
             sha256_by_first_name[file.relative] = copy_with_verified_sha256(file.path, cold_folder / file.relative, file.modification_time_ns,
                                                                             pinned_sha256_by_source_file.get(file.source_file))
-            rows.append([file.relative, file.byte_count, sha256_by_first_name[file.relative], file.modification_time_ns, None])
+            rows.append([file.relative, file.byte_count, sha256_by_first_name[file.relative], file.modification_time_ns, None, file.link_count])
         else:
-            rows.append([file.relative, file.byte_count, sha256_by_first_name[first_name], file.modification_time_ns, first_name])
+            rows.append([file.relative, file.byte_count, sha256_by_first_name[first_name], file.modification_time_ns, first_name, file.link_count])
     return rows
 
 
@@ -176,7 +217,7 @@ def restore_cold_folder(pointer_path):
     manifest = read_cold_manifest(pointer_path)
     folder, cold_folder = Path(manifest['sourceFolder']), Path(manifest['coldFolder'])
     restored = 0
-    for relative, _, sha256, modification_time_ns, linked_to in manifest['files']:
+    for relative, _, sha256, modification_time_ns, linked_to, _ in manifest['files']:
         destination = folder / relative
         if destination.exists():
             if sha256_of_file(destination) != sha256:

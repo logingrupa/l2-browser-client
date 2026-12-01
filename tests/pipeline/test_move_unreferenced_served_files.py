@@ -1,0 +1,141 @@
+import contextlib
+from datetime import date
+import io
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import unittest
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'scripts'))
+sys.path.insert(0, str(ROOT / 'tests' / 'pipeline'))
+
+from native_store import cold_file_moves, move_unreferenced_served_files as served_prune_command
+from native_store.cold_file_moves import ColdArtifactsError
+from native_store.move_unreferenced_served_files import move_unreferenced_served_files, plan_served_prune, restore_served_prune
+from native_store.verified_file_writes import sha256_hex
+from support.second_volume_simulation import simulate_a_second_volume
+from support.shared_lane_fixture import link_count, payload_of, write_file
+from test_merge_lane_store import LaneStoreFixture
+
+OLD_MODEL_PAYLOAD = payload_of('old served model generation', 4000)
+OLD_TEXTURE_PAYLOAD = payload_of('old served texture generation', 2500)
+PINNED_SOUND_PAYLOAD = payload_of('step sound a script names', 1500)
+PAST_MODIFICATION_TIME_NS = 1_700_000_000 * 10 ** 9
+PRUNE_DATE = date(2026, 12, 1)
+
+
+def git(*arguments):
+    subprocess.run(['git', '-c', 'user.name=prune-fixture', '-c', 'user.email=prune-fixture@example.invalid', *arguments],
+                   check=True, capture_output=True)
+
+
+def tree_bytes_and_times(folder):
+    return {path.relative_to(folder).as_posix(): (path.read_bytes(), path.stat().st_mtime_ns)
+            for path in sorted(folder.rglob('*')) if path.is_file() and 'interprocess-locks' not in path.relative_to(folder).parts}
+
+
+class ServedStorePruneTests(unittest.TestCase):
+    def setUp(self):
+        self.fixture = LaneStoreFixture(self)
+        self.temporary_root = self.fixture.temporary_root
+        self.main_checkout = self.temporary_root / 'main-checkout'
+        git('init', '--quiet', str(self.main_checkout))
+        self.served_root = self.main_checkout / 'public' / 'l2'
+        shutil.copytree(self.fixture.target_root, self.served_root)
+        self.referenced_tree = tree_bytes_and_times(self.served_root)
+        self.catalog_sha256 = sha256_hex((self.served_root / 'catalog.json').read_bytes())
+        self.old_model = write_file(self.served_root / 'models' / 'old' / 'old-model.glb', OLD_MODEL_PAYLOAD)
+        self.old_texture = write_file(self.served_root / 'textures-old.bin', OLD_TEXTURE_PAYLOAD)
+        os.link(self.old_texture, write_file(self.temporary_root / 'lane-name' / 'placeholder.bin', b'x').parent / 'old-texture.bin')
+        write_file(self.served_root / 'step-sounds' / 'step.wav', PINNED_SOUND_PAYLOAD)
+        for path in (self.old_model, self.old_texture, self.served_root / 'step-sounds' / 'step.wav'):
+            os.utime(path, ns=(PAST_MODIFICATION_TIME_NS, PAST_MODIFICATION_TIME_NS))
+        self.script_checkout = self.temporary_root / 'script-checkout'
+        write_file(self.script_checkout / 'scripts' / 'step_sounds.py', b"STEP_SOUNDS = 'public/l2/step-sounds'\nSTORE = 'public/l2'\n")
+        self.cold_root = self.temporary_root / 'cold'
+
+    def simulate_an_hdd_cold_root(self):
+        simulate_a_second_volume(self)
+        hot_drives = patch.object(cold_file_moves, 'HOT_DRIVES', ())
+        hot_drives.start()
+        self.addCleanup(hot_drives.stop)
+
+    def move(self, expected_catalog_sha256=None):
+        return move_unreferenced_served_files(self.served_root, expected_catalog_sha256 or self.catalog_sha256, self.cold_root, self.script_checkout,
+                                              PRUNE_DATE)
+
+    def test_a_plan_counts_the_unreferenced_files_keeps_script_pinned_ones_and_writes_nothing(self):
+        before = tree_bytes_and_times(self.served_root)
+        report = plan_served_prune(self.served_root, self.catalog_sha256, self.script_checkout, self.cold_root)
+        self.assertEqual(tree_bytes_and_times(self.served_root), before)
+        self.assertEqual((report['filesToMove'], report['bytesCopied'], report['bytesFreed'], report['keptForScriptPins']),
+                         (2, len(OLD_MODEL_PAYLOAD) + len(OLD_TEXTURE_PAYLOAD), len(OLD_MODEL_PAYLOAD), 1))
+        self.assertEqual(report['byFolder'], {'models': {'files': 1, 'bytesCopied': len(OLD_MODEL_PAYLOAD)},
+                                              '.': {'files': 1, 'bytesCopied': len(OLD_TEXTURE_PAYLOAD)}})
+        self.assertEqual(report['freeSpace']['hotFreeBytesAfter'] - report['freeSpace']['hotFreeBytes'], len(OLD_MODEL_PAYLOAD))
+
+    def test_another_catalog_or_a_store_that_is_not_the_main_checkout_public_l2_is_refused(self):
+        with self.assertRaisesRegex(ColdArtifactsError, 'not the expected ' + '0' * 64 + '; nothing moves$'):
+            plan_served_prune(self.served_root, '0' * 64, self.script_checkout)
+        copied_store = self.main_checkout / 'public' / 'l2-copy'
+        shutil.copytree(self.served_root, copied_store)
+        with self.assertRaisesRegex(ColdArtifactsError, '^the served store is public/l2 of the main checkout'):
+            plan_served_prune(copied_store, None, self.script_checkout)
+
+    def test_a_prune_then_a_restore_gives_back_every_file_with_its_bytes_and_time_and_records_link_counts(self):
+        self.simulate_an_hdd_cold_root()
+        before = tree_bytes_and_times(self.served_root)
+        moved = self.move()
+        self.assertEqual(tree_bytes_and_times(self.served_root), {**self.referenced_tree, 'step-sounds/step.wav': before['step-sounds/step.wav']})
+        self.assertFalse((self.served_root / 'models' / 'old').exists())
+        self.assertEqual(Path(moved['pointer']).parent, self.main_checkout / 'artifacts' / 'cold-moves')
+        rows = json.loads(Path(moved['pointer']).read_bytes())['files']
+        self.assertEqual(sorted((row[0], row[1], row[2], row[5]) for row in rows),
+                         [('models/old/old-model.glb', len(OLD_MODEL_PAYLOAD), sha256_hex(OLD_MODEL_PAYLOAD), 1),
+                          ('textures-old.bin', len(OLD_TEXTURE_PAYLOAD), sha256_hex(OLD_TEXTURE_PAYLOAD), 2)])
+        self.assertEqual(link_count(self.temporary_root / 'lane-name' / 'old-texture.bin'), 1)
+        restore_served_prune(moved['pointer'])
+        self.assertEqual(tree_bytes_and_times(self.served_root), before)
+
+    def test_a_catalog_that_changes_before_the_move_or_during_the_copy_removes_nothing(self):
+        self.simulate_an_hdd_cold_root()
+        before = tree_bytes_and_times(self.served_root)
+        with self.assertRaisesRegex(ColdArtifactsError, 'not the expected'):
+            self.move('0' * 64)
+        copy_surveyed_files_to_cold_folder = served_prune_command.copy_surveyed_files_to_cold_folder
+
+        def copy_then_publish_a_new_catalog(cold_folder, surveyed, pinned_sha256_by_source_file):
+            rows = copy_surveyed_files_to_cold_folder(cold_folder, surveyed, pinned_sha256_by_source_file)
+            catalog_path = self.served_root / 'catalog.json'
+            catalog_path.write_bytes(catalog_path.read_bytes() + b'\n')
+            return rows
+
+        with patch.object(served_prune_command, 'copy_surveyed_files_to_cold_folder', copy_then_publish_a_new_catalog):
+            with self.assertRaisesRegex(ColdArtifactsError, 'the served catalog changed during the prune; nothing was removed'):
+                self.move()
+        after = tree_bytes_and_times(self.served_root)
+        self.assertEqual({relative: after[relative] for relative in before if relative != 'catalog.json'},
+                         {relative: before[relative] for relative in before if relative != 'catalog.json'})
+        self.assertFalse((self.main_checkout / 'artifacts' / 'cold-moves').exists())
+
+    def test_the_command_line_refuses_a_move_outside_the_main_checkout_before_any_store_is_opened(self):
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(ROOT)
+        output, errors = io.StringIO(), io.StringIO()
+        with (patch.object(served_prune_command, 'run_at_below_normal_priority'),
+              patch.object(served_prune_command, 'move_unreferenced_served_files', side_effect=AssertionError('the prune must not run')),
+              contextlib.redirect_stdout(output), contextlib.redirect_stderr(errors)):
+            exit_code = served_prune_command.main(['--target', str(self.temporary_root / 'missing-store'), '--cold-root', str(self.cold_root),
+                                                   '--expected-catalog-sha256', self.catalog_sha256])
+        self.assertEqual((exit_code, output.getvalue()), (1, ''))
+        self.assertIn('Served store prune refused: ', errors.getvalue())
+        self.assertFalse((self.temporary_root / 'missing-store').exists() or self.cold_root.exists())
+
+
+if __name__ == '__main__':
+    unittest.main()

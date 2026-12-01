@@ -225,16 +225,16 @@ class UnreferencedLaneHistoryTests(LaneHistoryTestCase):
         self.assert_a_reference_change_during_the_copy_removes_nothing(
             lambda: (self.lane_stores / 'data-ui' / 'work').mkdir(parents=True), '^the lane list changed during the move')
 
-    def test_a_move_its_scripts_pin_is_refused_for_plan_and_move(self):
+    def test_a_path_its_scripts_pin_stays_with_every_name_of_its_file_and_is_reported(self):
         self.simulate_an_hdd_cold_root()
         write_file(self.lane_checkout / 'scripts' / 'pinned_input.py',
                    b"PINNED_INPUT = 'artifacts/lane-store/actors/l2/old/old-model.l2asset'\n")
         before = tree_bytes_and_times(self.lane_stores)
-        for run in (lambda: plan_lane_history(self.lane_checkout), lambda: move_lane_history(self.lane_checkout, self.cold_root, MOVE_DATE)):
-            with self.assertRaisesRegex(ColdArtifactsError, 'pin paths this move would take, so nothing moves: '
-                                                            'artifacts/lane-store/actors/l2/old/old-model.l2asset$'):
-                run()
-        self.assertEqual((tree_bytes_and_times(self.lane_stores), self.cold_root.exists()), (before, False))
+        report = plan_lane_history(self.lane_checkout)
+        self.assertEqual((report['keptForScriptPins'], report['filesToMove']), (1, 3))
+        move_lane_history(self.lane_checkout, self.cold_root, MOVE_DATE)
+        after = tree_bytes_and_times(self.lane_stores)
+        self.assertEqual({name: after[name] for name in MOVED_NAMES[3:]}, {name: before[name] for name in MOVED_NAMES[3:]})
 
     def test_a_served_store_without_a_catalog_and_the_main_checkout_are_refused(self):
         with self.assertRaisesRegex(ColdArtifactsError, 'the main checkout lane stores move only with the owner'):
@@ -298,7 +298,7 @@ class ConverterCacheHistoryTests(LaneHistoryTestCase):
         report = plan_lane_history(self.lane_checkout)
         self.assertEqual(report['converters']['world/work/static-mesh-converter'], {
             'indexRecords': 5, 'currentFolders': 1, 'staleFolders': 3, 'unverifiedFolders': 1, 'staleFoldersMoved': 1,
-            'staleFoldersKeptByReceiptsOrCatalogs': 1, 'staleFoldersKeptByLinks': 1})
+            'staleFoldersKeptByReceiptsOrCatalogs': 1, 'staleFoldersKeptByLinks': 1, 'staleFoldersKeptByPinMismatch': 0})
         self.assertEqual(report['converters']['actors/converter']['unverifiedFolders'], 1)
         self.assertEqual(report['converterIdentity']['converterSha256'], current_converter_identity()['converterSha256'])
         provenance_bytes = (self.converter / self.folders['stale'] / 'provenance.json').stat().st_size
@@ -320,17 +320,43 @@ class ConverterCacheHistoryTests(LaneHistoryTestCase):
         self.assertEqual(tree_bytes_and_times(self.lane_stores), before)
         self.assertEqual(file_number(self.world / 'l2' / 'old.glb'), file_number(self.converter / self.folders['stale'] / 'model.glb'))
 
-    def test_a_stale_file_whose_bytes_differ_from_its_index_pin_stops_the_move_before_any_removal(self):
+    def test_a_stale_folder_with_a_file_that_differs_from_its_index_pin_stays_whole_and_is_reported(self):
         self.simulate_an_hdd_cold_root()
         flipped_model = self.converter / self.folders['stale'] / 'model.glb'
         flipped_bytes = bytearray(flipped_model.read_bytes())
-        flipped_bytes[100] ^= 1
+        flipped_bytes[100] ^= 16
         flipped_model.write_bytes(bytes(flipped_bytes))
+        stale_folder_before = tree_bytes_and_times(self.converter / self.folders['stale'])
+        moved = move_lane_history(self.lane_checkout, self.cold_root, MOVE_DATE)
+        self.assertEqual((moved['filesRefusedForPinMismatch'], moved['pinMismatches'][0]['sha256']), (1, sha256_hex(bytes(flipped_bytes))))
+        self.assertEqual(moved['converters']['world/work/static-mesh-converter']['staleFoldersKeptByPinMismatch'], 1)
+        self.assertEqual(tree_bytes_and_times(self.converter / self.folders['stale']), stale_folder_before)
+        self.assertTrue(self.index_path_of('stale').is_file() and (self.world / 'l2' / 'old.glb').is_file())
+
+    def test_moving_linked_stale_folders_takes_a_folder_whose_files_have_names_elsewhere_and_keeps_those_names(self):
+        self.simulate_an_hdd_cold_root()
+        served_archive = self.served_root / relative_resource(MODEL_VERSION_ONE_RECORD['archive'])
+        served_bytes = served_archive.read_bytes()
+        plan = plan_lane_history(self.lane_checkout, move_linked_stale_folders=True)
+        self.assertEqual(plan['converters']['world/work/static-mesh-converter']['staleFoldersMoved'], 2)
+        self.assertEqual(plan['bytesCopied'] - plan['bytesFreed'], len(served_bytes))
         before = tree_bytes_and_times(self.lane_stores)
-        with self.assertRaisesRegex(ColdArtifactsError, 'not its pin .*; nothing of it was copied$'):
-            move_lane_history(self.lane_checkout, self.cold_root, MOVE_DATE)
+        moved = move_lane_history(self.lane_checkout, self.cold_root, MOVE_DATE, move_linked_stale_folders=True)
+        self.assertEqual({label: (self.converter / folder).exists() for label, folder in self.folders.items()},
+                         {'current': True, 'stale': False, 'stale-in-a-receipt': True, 'stale-linked-to-the-served-store': False, 'unverified': True})
+        self.assertEqual((served_archive.read_bytes(), link_count(served_archive)), (served_bytes, 2))
+        restore_lane_history(moved['pointer'])
         self.assertEqual(tree_bytes_and_times(self.lane_stores), before)
-        self.assertFalse((self.lane_checkout / 'artifacts' / 'cold-moves').exists())
+
+    def test_a_plan_with_the_served_prune_adds_the_unreferenced_served_files_and_counts_bytes_freed_once(self):
+        unreferenced_served = write_file(self.served_root / 'models' / 'old-generation.bin', payload_of('old served generation', 3000))
+        os.link(unreferenced_served, self.world / 'l2' / 'old-served-name.bin')
+        report = plan_lane_history(self.lane_checkout, with_served_prune=True, cold_root=self.cold_root)
+        self.assertEqual((report['servedPrune']['filesToMove'], report['servedPrune']['bytesCopied'], report['servedPrune']['bytesFreed']),
+                         (1, 3000, 0))
+        self.assertEqual(report['combined']['bytesFreed'], report['bytesFreed'] + 3000)
+        self.assertEqual(report['combined']['freeSpace']['hotFreeBytesAfter'] - report['combined']['freeSpace']['hotFreeBytes'],
+                         report['combined']['bytesFreed'])
 
 
 if __name__ == '__main__':
