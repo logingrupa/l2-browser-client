@@ -5,15 +5,16 @@ import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { NativeSliceAdapter } from "../../src/world/NativeSliceAdapter";
 import type { WorldCommand, WorldEvent } from "../../src/world/worldTypes";
-import { sourceHeadingToWorldYaw, type WorldPosition } from "../../src/world/sourceFrame";
+import { sourceHeadingToWorldYaw } from "../../src/world/sourceFrame";
 import { createCollisionWorld, type CollisionWorld } from "../../src/scene/world/movement/core/collisionWorld";
 import { decodeNativeTileCollision, decodeNativeTileCollisionCell } from "../../src/scene/world/movement/core/decodeNativeTileCollision";
 import { wireWorldMovement, type WorldMovement } from "../../src/runtime/worldMovementWiring";
 import type { TileCollisionLoad } from "../../src/runtime/tileCollisionCells";
+import type { WorldBounds } from "../../src/scene/world/collisionLevelBounds";
 import { createCollisionWorldNavigation } from "../../src/runtime/collisionWorldNavigation";
 import { readCollisionFixturePayload } from "../support/nativeTileCollisionFixture";
 import {
-  collisionTileArrays, emptyChunkArrays, fixtureCellId, fixtureTileId, subtractiveHallSpan, subtractiveHallTreeArrays, type BoxVolumeDeclaration,
+  collisionTileArrays, emptyChunkArrays, fixtureCellId, fixtureTileId, floorTreeArrays, subtractiveHallSpan, subtractiveHallTreeArrays, type BoxVolumeDeclaration,
 } from "../fixtures/movement/movementCollisionFixtures";
 import type { TypedPayloadFixtureArray } from "../support/typedPayloadFixture";
 import { blockingBox, committedMoveTypes, floorSlab, pawnRules, sourcedHumanFighterSpeed } from "../fixtures/movement/pawnWorldFixtures";
@@ -39,38 +40,37 @@ function boxCellLoader(boxes: readonly BoxVolumeDeclaration[], bspTreeArrays?: r
   return { load, resolveLoad };
 }
 
-async function wiredWorld(boxes: readonly BoxVolumeDeclaration[] = [floorSlab(0)], origin: WorldPosition = { x: 0, y: 0, z: 0 }) {
+interface WiredLevel {
+  readonly boxes?: readonly BoxVolumeDeclaration[];
+  readonly loadedTerrainBounds?: WorldBounds;
+  readonly bspTreeArrays?: readonly TypedPayloadFixtureArray[];
+}
+
+async function wiredWorld({ boxes = [floorSlab(0)], loadedTerrainBounds = loadedBounds, bspTreeArrays }: WiredLevel = {}) {
   const engine = new NullEngine(), scene = new Scene(engine);
   scene.useRightHandedSystem = true;
   const camera = new ArcRotateCamera("follow", Math.PI / 2, Math.PI / 3, 4, new Vector3(0, 1, 0), scene);
-  const adapter = new NativeSliceAdapter(origin, servedCharacterZeroPresentation, {
+  const adapter = new NativeSliceAdapter({ x: 0, y: 0, z: 0 }, servedCharacterZeroPresentation, {
     walkSupported: true, specialAttackPreviewSupported: true, speed: sourcedHumanFighterSpeed, collision: { radius: 9, height: 23 }, moveTypes: committedMoveTypes,
   });
   const commands: WorldCommand[] = [];
   adapter.subscribeCommands(command => commands.push(command));
-  const loader = boxCellLoader(boxes);
+  const loader = boxCellLoader(boxes, bspTreeArrays);
   const movement = wireWorldMovement({ adapter, initialSpawns: adapter.initialSpawnEvents(), camera, rules: pawnRules, collisionWorld: createCollisionWorld(), loadCollisionCells: loader.load,
-    loadedBounds, localPlayerId, localWalkAnimationFramesInMove: null, signal: new AbortController().signal });
+    loadedBounds: loadedTerrainBounds, localPlayerId, localWalkAnimationFramesInMove: null, signal: new AbortController().signal });
   releases.push(() => { movement.release(); adapter.dispose(); scene.dispose(); engine.dispose(); });
   const advanceFrames = (count: number) => { for (let frame = 0; frame < count; frame += 1) movement.advance(frameSeconds); };
   const settle = async () => { loader.resolveLoad(); await new Promise(resolve => setTimeout(resolve, 0)); };
   return { scene, camera, adapter, commands, movement, advanceFrames, settle };
 }
 
-const terrainAtFloorZero = { minimum: { x: -1, y: 0, z: -1 }, maximum: { x: 1, y: 0, z: 1 } };
-
-async function wiredOverTerrainBounds(loadedTerrainBounds: typeof loadedBounds, boxes: readonly BoxVolumeDeclaration[], bspTreeArrays?: readonly TypedPayloadFixtureArray[]) {
-  const engine = new NullEngine(), scene = new Scene(engine);
-  const camera = new ArcRotateCamera("follow", 0, 1, 4, Vector3.Zero(), scene);
-  const adapter = new NativeSliceAdapter({ x: 0, y: 0, z: 0 }, servedCharacterZeroPresentation, { walkSupported: true, speed: sourcedHumanFighterSpeed, collision: { radius: 9, height: 23 }, moveTypes: committedMoveTypes });
-  const loader = boxCellLoader(boxes, bspTreeArrays);
-  const movement = wireWorldMovement({ adapter, initialSpawns: adapter.initialSpawnEvents(), camera, rules: pawnRules, collisionWorld: createCollisionWorld(), loadCollisionCells: loader.load,
-    loadedBounds: loadedTerrainBounds, localPlayerId, localWalkAnimationFramesInMove: null, signal: new AbortController().signal });
-  releases.push(() => { movement.release(); adapter.dispose(); scene.dispose(); engine.dispose(); });
-  loader.resolveLoad();
-  await new Promise(resolve => setTimeout(resolve, 0));
+async function settledMovement(level: WiredLevel) {
+  const { movement, settle } = await wiredWorld(level);
+  await settle();
   return movement;
 }
+
+const terrainAtFloorZero = { minimum: { x: -1, y: 0, z: -1 }, maximum: { x: 1, y: 0, z: 1 } };
 
 const playerOf = (adapter: NativeSliceAdapter) => adapter.getInitialState().find(entity => entity.id === localPlayerId)!;
 const reportsIn = (commands: readonly WorldCommand[]) => commands.filter(command => command.type === "report-position" || command.type === "cannot-move");
@@ -170,7 +170,7 @@ describe("world movement wiring", () => {
   });
 
   it("stops the pawn at a wall and reports cannot-move instead of routing around it", async () => {
-    const { adapter, commands, movement, advanceFrames, settle } = await wiredWorld([floorSlab(0), blockingBox([100, 0, 64], [16, 512, 64])]);
+    const { adapter, commands, movement, advanceFrames, settle } = await wiredWorld({ boxes: [floorSlab(0), blockingBox([100, 0, 64], [16, 512, 64])] });
     await settle();
     adapter.dispatch({ type: "move-local", position: { x: 3, y: 0, z: 0 } });
     advanceFrames(60 * 6);
@@ -219,27 +219,42 @@ describe("world movement wiring", () => {
   });
 
   it("finds the floor under a vertical probe when the loaded bounds are flat at the floor height", async () => {
-    const movement = await wiredOverTerrainBounds({ minimum: { x: -20, y: 0, z: -20 }, maximum: { x: 20, y: 0, z: 20 } }, [floorSlab(0)]);
+    const movement = await settledMovement({ loadedTerrainBounds: { minimum: { x: -20, y: 0, z: -20 }, maximum: { x: 20, y: 0, z: 20 } } });
     const [height] = movement.collisionSurfaceHeightsAt(1, .5);
     expect(height).toBeCloseTo(0, 1);
   });
 
   it("finds a hall floor below the loaded terrain bounds inside a subtractive BSP level, starting the column probe in open level space", async () => {
     const hallFloorTopZ = -800, hallCeilingZ = 1000, hallFloorY = hallFloorTopZ / 100, rootAboveHallFloor = { x: 0, y: hallFloorY + .23, z: 0 };
-    const hall = await wiredOverTerrainBounds(terrainAtFloorZero, [], subtractiveHallTreeArrays(hallFloorTopZ, hallCeilingZ));
+    const hall = await settledMovement({ loadedTerrainBounds: terrainAtFloorZero, boxes: [], bspTreeArrays: subtractiveHallTreeArrays(hallFloorTopZ, hallCeilingZ) });
     expect(hall.groundBelow(rootAboveHallFloor)!.y).toBeCloseTo(hallFloorY, 1);
     expect(hall.collisionSurfaceHeightsAt(0, 0)[0]).toBeCloseTo(hallFloorY, 1);
     expect(hall.destinationAlongRay({ x: 0, y: -1, z: 0 }, { x: 0, y: -1, z: 0 })!.y).toBeCloseTo(hallFloorY, 1);
-    const terrainOnly = await wiredOverTerrainBounds(terrainAtFloorZero, [floorSlab(hallFloorTopZ)]);
+    const terrainOnly = await settledMovement({ loadedTerrainBounds: terrainAtFloorZero, boxes: [floorSlab(hallFloorTopZ)] });
     expect(terrainOnly.groundBelow(rootAboveHallFloor)).toBeNull();
     expect(terrainOnly.collisionSurfaceHeightsAt(0, 0)).toEqual([]);
     expect(terrainOnly.destinationAlongRay({ x: 0, y: -1, z: 0 }, { x: 0, y: -1, z: 0 })).toBeNull();
   });
 
+  it("starts the column probe at the first open point below the joined level top on a subtractive BSP level", async () => {
+    const hallFloorTopZ = -800, hallCeilingZ = 1000, hallFloorY = hallFloorTopZ / 100;
+    const terrainAboveCeiling = { minimum: { x: -1, y: 0, z: -1 }, maximum: { x: 1, y: hallCeilingZ / 100 + 2, z: 1 } };
+    const hall = await settledMovement({ loadedTerrainBounds: terrainAboveCeiling, boxes: [], bspTreeArrays: subtractiveHallTreeArrays(hallFloorTopZ, hallCeilingZ) });
+    expect(hall.collisionSurfaceHeightsAt(0, 0)[0]).toBeCloseTo(hallFloorY, 1);
+    const sealed = await settledMovement({ loadedTerrainBounds: terrainAtFloorZero, boxes: [], bspTreeArrays: subtractiveHallTreeArrays(-hallFloorTopZ, hallFloorTopZ) });
+    expect(sealed.collisionSurfaceHeightsAt(0, 0)).toEqual([]);
+  });
+
+  it("answers the top of an additive BSP brush that rises through the loaded terrain top plus maxStepHeight", async () => {
+    const brushTopZ = pawnRules.pawn.maxStepHeight + 32;
+    const brush = await settledMovement({ loadedTerrainBounds: terrainAtFloorZero, boxes: [], bspTreeArrays: floorTreeArrays(brushTopZ) });
+    expect(brush.collisionSurfaceHeightsAt(0, 0)[0]).toBeCloseTo(brushTopZ / 100, 1);
+  });
+
   it("reaches a walking click ray as far as the diagonal of the loaded terrain bounds joined with the BSP point bounds", async () => {
     const hallFloorTopZ = -800, hallCeilingZ = 1000, terrainHalfWidthMetres = 15;
     const wideTerrain = { minimum: { x: -terrainHalfWidthMetres, y: 0, z: -1 }, maximum: { x: terrainHalfWidthMetres, y: 0, z: 1 } };
-    const hall = await wiredOverTerrainBounds(wideTerrain, [], subtractiveHallTreeArrays(hallFloorTopZ, hallCeilingZ));
+    const hall = await settledMovement({ loadedTerrainBounds: wideTerrain, boxes: [], bspTreeArrays: subtractiveHallTreeArrays(hallFloorTopZ, hallCeilingZ) });
     const joinedDiagonal = Math.hypot(2 * terrainHalfWidthMetres * 100, subtractiveHallSpan.maximumY - subtractiveHallSpan.minimumY, hallCeilingZ - hallFloorTopZ);
     const rayReachingFloorAt = (distance: number) => {
       const descent = -hallFloorTopZ / distance;
@@ -266,7 +281,7 @@ describe("world movement wiring", () => {
   });
 
   it("pulls the follow camera in front of a wall behind the pivot and restores the zoom when the wall is gone", async () => {
-    const { camera, movement, settle } = await wiredWorld([floorSlab(0), blockingBox([0, 200, 100], [512, 16, 128])]);
+    const { camera, movement, settle } = await wiredWorld({ boxes: [floorSlab(0), blockingBox([0, 200, 100], [512, 16, 128])] });
     await settle();
     camera.alpha = Math.PI / 2; camera.beta = Math.PI / 2; camera.radius = 4; camera.setTarget(new Vector3(0, 1, 0));
     movement.constrainFollowCamera();
@@ -284,7 +299,7 @@ describe("world movement wiring", () => {
   });
 
   it("keeps the follow camera zoom across camera updates when the wall-clamped radius falls below the camera lower radius limit", async () => {
-    const { camera, movement, settle } = await wiredWorld([floorSlab(0), blockingBox([0, 40, 100], [512, 16, 128])]);
+    const { camera, movement, settle } = await wiredWorld({ boxes: [floorSlab(0), blockingBox([0, 40, 100], [512, 16, 128])] });
     await settle();
     camera.lowerRadiusLimit = .4;
     camera.alpha = Math.PI / 2; camera.beta = Math.PI / 2; camera.radius = 4; camera.setTarget(new Vector3(0, 1, 0));
@@ -302,7 +317,7 @@ describe("world movement wiring", () => {
   });
 
   it("grounds a presented position on the collision surface below its step height and answers straight walks for the door approach", async () => {
-    const { movement, settle } = await wiredWorld([floorSlab(0), blockingBox([100, 0, 64], [16, 512, 64])]);
+    const { movement, settle } = await wiredWorld({ boxes: [floorSlab(0), blockingBox([100, 0, 64], [16, 512, 64])] });
     expect(movement.groundBelow({ x: 0, y: .5, z: 0 })).toBeNull();
     expect(movement.isStraightWalkBlocked({ x: 0, y: 0, z: 0 }, { x: .5, y: 0, z: 0 }, { radius: 9, height: 23 })).toBe(true);
     await settle();

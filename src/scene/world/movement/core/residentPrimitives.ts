@@ -1,5 +1,5 @@
 import type { Vector3 } from "../../../../shared/math/vector3";
-import { solidTreeOverlapsBox, tileSolidCollisionTree, traceSolidTree } from "./bspCollisionTrace";
+import { solidTreeOverlapsBox, tileSolidCollisionTree, traceSolidTree, type SolidCollisionTree } from "./bspCollisionTrace";
 import type { CollisionCell, CollisionCrossTileStatics, CollisionTile } from "./collisionCell";
 import type { CollisionHitSource, CollisionPrimitive, CollisionSurroundings, CollisionSweep, PrimitiveSweepHit } from "./collisionTrace";
 import type { CollisionWorld } from "./collisionWorld";
@@ -7,7 +7,7 @@ import { cylinderOverlapsBox, traceCylinder } from "./cylinderTrace";
 import type { CollisionBackoffRule, MovementNativeRules } from "./movementRules";
 import { staticMeshOverlapsBox, traceStaticMesh } from "./staticMeshTrace";
 import { terrainContactUnderBox, traceTerrain } from "./terrainTrace";
-import { traceVolume, volumeOverlapsBox } from "./volumeTrace";
+import { traceVolume, volumeOverlapsBox, volumeSolidCollisionTree } from "./volumeTrace";
 
 export interface LocatedSweepHit extends PrimitiveSweepHit {
   readonly primitive: CollisionPrimitive;
@@ -19,6 +19,7 @@ export interface ResidentPrimitive {
   readonly source: CollisionHitSource;
   readonly rayBackoff: CollisionBackoffRule;
   readonly boxBackoff: CollisionBackoffRule;
+  readonly solidTree?: SolidCollisionTree;
   trace(sweep: CollisionSweep): LocatedSweepHit | null;
   overlappedBy(centre: Vector3, extent: Vector3): CollisionPrimitive | null;
 }
@@ -38,7 +39,7 @@ function buildTileFixedPrimitives(tile: CollisionTile, rules: MovementNativeRule
   const { tileId } = tile, bspBackoff = { rayBackoff: rules.backoff.bspRay, boxBackoff: rules.backoff.bspBox };
   const solidTree = tileSolidCollisionTree(tileId, tile.bspTree, rules), treePrimitive: CollisionPrimitive = { kind: "bsp-tree", tileId };
   const tree: ResidentPrimitive = {
-    source: "bsp-collision-tree", ...bspBackoff,
+    source: "bsp-collision-tree", ...bspBackoff, solidTree,
     trace: sweep => locate(traceSolidTree(solidTree, sweep, rules), treePrimitive),
     overlappedBy: (centre, extent) => solidTreeOverlapsBox(solidTree, centre, extent, rules) ? treePrimitive : null,
   };
@@ -46,7 +47,7 @@ function buildTileFixedPrimitives(tile: CollisionTile, rules: MovementNativeRule
     if (volume.decision !== "blocking" || volume.nodes.length === 0) return [];
     const primitive: CollisionPrimitive = { kind: "volume", tileId, volumeIndex, exportIndex: volume.exportIndex }, owner = `tile ${tileId} volume ${volumeIndex}`;
     return [{
-      source: "blocking-volume", ...bspBackoff,
+      source: "blocking-volume", ...bspBackoff, solidTree: volumeSolidCollisionTree(volume, owner, rules),
       trace: sweep => locate(traceVolume(volume, owner, sweep, rules), primitive),
       overlappedBy: (centre, extent) => volumeOverlapsBox(volume, owner, centre, extent, rules) ? primitive : null,
     }];

@@ -25,7 +25,7 @@ export interface SolidCollisionTree {
   hullBelow(node: number, side: SolidTreeSide, outwardPathPlanes: readonly Plane[]): KeyedConvexHull | null;
 }
 
-interface SolidEntry {
+interface LeafEntry {
   readonly location: Vector3;
   readonly splitterNode: number;
 }
@@ -33,6 +33,7 @@ interface SolidEntry {
 interface RaySegmentWalk {
   readonly tree: SolidCollisionTree;
   readonly sideTolerance: number;
+  readonly seeksOutsideLeaf: boolean;
 }
 
 const noNode = -1;
@@ -55,8 +56,8 @@ function splitPoint(start: Vector3, end: Vector3, startDistance: number, endDist
   return { x: splitComponent(start.x, end.x), y: splitComponent(start.y, end.y), z: splitComponent(start.z, end.z) };
 }
 
-function solidEntryAlongSegment(walk: RaySegmentWalk, segmentStart: Vector3, segmentEnd: Vector3, firstNode: number, firstOutside: boolean,
-  firstSplitterNode: number, depth: number): SolidEntry | null {
+function leafEntryAlongSegment(walk: RaySegmentWalk, segmentStart: Vector3, segmentEnd: Vector3, firstNode: number, firstOutside: boolean,
+  firstSplitterNode: number, depth: number): LeafEntry | null {
   const { tree, sideTolerance } = walk;
   let node = firstNode, outside = firstOutside, splitterNode = firstSplitterNode, start = segmentStart;
   for (let walkDepth = depth; node !== noNode; walkDepth += 1) {
@@ -77,25 +78,32 @@ function solidEntryAlongSegment(walk: RaySegmentWalk, segmentStart: Vector3, seg
     const startInFront = startDistance > 0;
     const nearChild = startInFront ? tree.frontChild(node) : tree.backChild(node);
     const nearOutside = startInFront ? frontOutsideBit(outside, csg) : backOutsideBit(outside, csg);
-    const nearEntry = solidEntryAlongSegment(walk, start, middle, nearChild, nearOutside, splitterNode, walkDepth + 1);
+    const nearEntry = leafEntryAlongSegment(walk, start, middle, nearChild, nearOutside, splitterNode, walkDepth + 1);
     if (nearEntry !== null) return nearEntry;
     outside = startInFront ? backOutsideBit(outside, csg) : frontOutsideBit(outside, csg);
     splitterNode = node;
     node = startInFront ? tree.backChild(node) : tree.frontChild(node);
     start = middle;
   }
-  return outside ? null : { location: start, splitterNode };
+  return outside === walk.seeksOutsideLeaf ? { location: start, splitterNode } : null;
 }
 
 export function traceSolidTreeRay(tree: SolidCollisionTree, sweep: CollisionSweep, rules: MovementNativeRules): PrimitiveSweepHit | null {
   if (tree.nodeCount === 0) return null;
   const start = float32Vector(sweep.start), end = float32Vector(sweep.end);
-  const entry = solidEntryAlongSegment({ tree, sideTolerance: rules.bspSideEpsilon }, start, end, rootNode, tree.rootOutside, rootNode, 0);
+  const entry = leafEntryAlongSegment({ tree, sideTolerance: rules.bspSideEpsilon, seeksOutsideLeaf: false }, start, end, rootNode, tree.rootOutside, rootNode, 0);
   if (entry === null) return null;
   const delta = float32Difference(end, start), entryOffset = float32Difference(entry.location, start);
   const time = Math.fround(Math.fround(dotProduct(entryOffset, delta)) / Math.fround(dotProduct(delta, delta)));
   const splitterNormal = tree.nodePlane(entry.splitterNode).normal;
   return { time, normal: Math.fround(dotProduct(splitterNormal, negateVector(delta))) < 0 ? negateVector(splitterNormal) : splitterNormal };
+}
+
+export function solidTreeOpeningAlongSegment(tree: SolidCollisionTree, segmentStart: Vector3, segmentEnd: Vector3, rules: MovementNativeRules): Vector3 | null {
+  const start = float32Vector(segmentStart);
+  if (tree.nodeCount === 0) return start;
+  const walk = { tree, sideTolerance: rules.bspSideEpsilon, seeksOutsideLeaf: true };
+  return leafEntryAlongSegment(walk, start, float32Vector(segmentEnd), rootNode, tree.rootOutside, rootNode, 0)?.location ?? null;
 }
 
 interface HullWalk {
