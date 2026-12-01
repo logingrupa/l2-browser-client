@@ -11,6 +11,8 @@ from native_store.verified_file_writes import sha256_of_file
 BUNDLE_FOLDER_PATTERN = re.compile(r'[0-9a-f]{64}')
 HASH_NAMED_FILE_PATTERN = re.compile(r'(?:^|-)([0-9a-f]{64})\.[A-Za-z0-9]+$')
 BUNDLE_FOLDER_DEPTHS = (0, 1)
+BUNDLE_NAMED_FILE_NAMES = frozenset({'asset.l2asset', 'asset.json', 'manifest.json', 'terrain.glb', 'tile.json', 'tile-movers.json', 'movers.json',
+                                     'font.json', 'window.json', 'vertex-streams.json', 'tile-emitters.json'})
 
 
 class ContentAddressCheck(NamedTuple):
@@ -37,6 +39,8 @@ def content_address_check(files, store_relative_of, bundle_key_of, whole_bundle_
     for file in files:
         if bundle_key_of(file) in whole_bundle_keys:
             bundle_files[bundle_key_of(file)].append(file)
+    bundle_files = {bundle_key: members for bundle_key, members in bundle_files.items()
+                    if any(store_relative_of(file).rpartition('/')[2] in BUNDLE_NAMED_FILE_NAMES for file in members)}
     checked = [file for file in files if hash_named_sha256(store_relative_of(file)) or bundle_key_of(file) in bundle_files]
     with ThreadPoolExecutor(max_workers=PIN_CHECK_WORKER_COUNT) as hashing_pool:
         sha256_by_relative = dict(zip((file.relative for file in checked), hashing_pool.map(lambda file: sha256_of_file(file.path), checked)))

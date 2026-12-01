@@ -144,8 +144,9 @@ class ServedStorePruneTests(unittest.TestCase):
         write_file(pinned_bundle / 'map-section-runtime' / 'manifest.json', pinned_manifest)
         write_file(self.script_checkout / 'recipes' / 'section.json',
                    ('{"path": "public/l2/maps/' + sha256_hex(pinned_manifest) + '/map-section-runtime/manifest.json"}').encode())
+        write_file(self.served_root / 'maps' / ('d' * 64) / 'native-tile-chunk-collision' / 'payload.bin', b'bundle without its named file')
         report = plan_served_prune(self.served_root, self.catalog_sha256, self.script_checkout)
-        self.assertEqual((report['filesToMove'], report['keptForRepositoryPins'], report['filesRefusedForPinMismatch']), (2, 2, 3))
+        self.assertEqual((report['filesToMove'], report['keptForRepositoryPins'], report['filesRefusedForPinMismatch']), (3, 2, 3))
         self.assertEqual(sorted(mismatch['pinSha256'] for mismatch in report['pinMismatches']),
                          sorted([sha256_hex(material_payload), sha256_hex(bundle_manifest)]))
 
