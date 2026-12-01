@@ -211,7 +211,7 @@ export function wireWorldMovement(options: WorldMovementOptions): WorldMovement 
       };
     },
     localWalkTrace() {
-      return presenter.walkTrace(localPlayerId);
+      return presenter.walkTrace(localPlayerId, levelBounds());
     },
     release() {
       if (released) return;

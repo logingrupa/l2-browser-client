@@ -2,7 +2,8 @@ import { float32Vector, type Vector3 } from "../../../shared/math/vector3";
 import { worldPositionToSource, worldYawToSourceHeading, type SourcePosition } from "../../../world/sourceFrame";
 import type { SourceCollisionCylinder, WorldCommand, WorldEvent } from "../../../world/worldTypes";
 import type { CollisionPrimitive } from "./core/collisionTrace";
-import type { CollisionReadiness, CollisionWorld } from "./core/collisionWorld";
+import type { CollisionPointBounds, CollisionReadiness, CollisionWorld } from "./core/collisionWorld";
+import { restsOnLevelBottom } from "../collisionLevelBounds";
 import type { MovementNativeRules } from "./core/movementRules";
 import { singleLineCheck } from "./core/lineCheck";
 import { pawnExtent, ZERO_VELOCITY, type PawnBody, type PawnPhysicsContext, type PawnPhysicsMode } from "./core/pawnBody";
@@ -69,7 +70,7 @@ export interface MovementPresenter {
   startSkillCastTurn(entityId: string, targetEntityId: string | null): void;
   endSkillCastTurn(entityId: string): void;
   inspection(): MovementPresenterInspection;
-  walkTrace(entityId: string): MovementWalkTrace | null;
+  walkTrace(entityId: string, levelBounds: CollisionPointBounds | null): MovementWalkTrace | null;
 }
 
 export class MovementPresenterError extends Error {
@@ -352,13 +353,13 @@ export function createMovementPresenter(options: MovementPresenterOptions): Move
         })),
       };
     },
-    walkTrace(entityId) {
+    walkTrace(entityId, levelBounds) {
       const pawn = pawnsByEntityId.get(entityId);
       if (pawn === undefined) return null;
       const { body } = pawn.simulation;
-      const endPosition = feetOf(pawn.simulation), levelBottomZ = collisionWorld.bspPointBounds()?.minimum.z ?? null;
+      const endPosition = feetOf(pawn.simulation);
       return { physicsMode: body.mode, floorHit: floorHitOf(body.floor), lastMoveResult: pawn.lastMoveResult, fallStartPosition: pawn.fallStartPosition, endPosition,
-        restsOnLevelBottom: levelBottomZ !== null && endPosition.z - levelBottomZ <= rules.pawn.maxStepHeight,
+        restsOnLevelBottom: levelBounds !== null && restsOnLevelBottom(endPosition, levelBounds, rules),
         residentCellIds: collisionWorld.residentCells().map(cell => cell.cellId) };
     },
   };
