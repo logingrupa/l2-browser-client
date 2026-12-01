@@ -7,7 +7,7 @@ import {
   type WorldPosition,
 } from "../world/sourceFrame";
 import type { CollisionPointBounds, CollisionWorld, CollisionWorldInspection } from "../scene/world/movement/core/collisionWorld";
-import { collisionLevelSourceBounds, firstCollisionBelow, type WorldBounds } from "../scene/world/collisionLevelBounds";
+import { collisionLevelSourceBounds, firstCollisionBelow, topmostCollisionInColumn, type WorldBounds } from "../scene/world/collisionLevelBounds";
 import type { MovementNativeRules } from "../scene/world/movement/core/movementRules";
 import { traceClickDestination } from "../scene/world/movement/core/clickTrace";
 import { calculateBehindView, type BehindView } from "../scene/world/movement/core/behindViewCamera";
@@ -79,7 +79,6 @@ export interface WorldMovement {
 
 const presentedRecordTypes: ReadonlySet<WorldEvent["type"]> = new Set(["spawn", "move", "stop", "correct", "teleport", "despawn"]);
 const rotatorUnitsPerHalfTurn = 32768;
-const zeroExtent = { x: 0, y: 0, z: 0 };
 const groundQueryLimit = 64;
 
 const toRotatorUnits = (radians: number) => Math.round(radians * rotatorUnitsPerHalfTurn / Math.PI);
@@ -131,13 +130,6 @@ export function wireWorldMovement(options: WorldMovementOptions): WorldMovement 
     return mode === "swimming" || mode === "flying";
   };
   const levelBounds = () => options.loadedBounds === null ? null : collisionLevelSourceBounds(collisionWorld, options.loadedBounds);
-  const verticalProbe = (x: number, z: number) => {
-    const bounds = levelBounds();
-    if (bounds === null) return null;
-    if (!Number.isFinite(x) || !Number.isFinite(z)) throw new RangeError("collisionSurfaceHeightsAt needs finite x and z metres.");
-    const column = worldPositionToSource({ x, y: 0, z });
-    return { start: { ...column, z: bounds.maximum.z + rules.pawn.maxStepHeight }, end: { ...column, z: bounds.minimum.z - rules.pawn.maxStepHeight } };
-  };
   return {
     collisionWorld,
     advance(frameSeconds) {
@@ -187,18 +179,17 @@ export function wireWorldMovement(options: WorldMovementOptions): WorldMovement 
       camera.radius = appliedRadius;
     },
     collisionSurfaceHeightsAt(x, z) {
-      const probe = verticalProbe(x, z);
-      if (probe === null || status !== "resident") return [];
-      const hit = singleLineCheck(collisionWorld, { ...probe, extent: zeroExtent }, rules);
+      if (!Number.isFinite(x) || !Number.isFinite(z)) throw new RangeError("collisionSurfaceHeightsAt needs finite x and z metres.");
+      if (options.loadedBounds === null || status !== "resident") return [];
+      const hit = topmostCollisionInColumn(collisionWorld, worldPositionToSource({ x, y: 0, z }), options.loadedBounds, rules);
       return hit === null ? [] : [sourcePositionToWorld(hit.location).y];
     },
     groundBelow(feetPosition) {
-      if (options.loadedBounds === null || status !== "resident" || ![feetPosition.x, feetPosition.y, feetPosition.z].every(Number.isFinite)) return null;
+      if (status !== "resident" || ![feetPosition.x, feetPosition.y, feetPosition.z].every(Number.isFinite)) return null;
       const revision = collisionWorld.inspection().revision, key = `${revision}:${feetPosition.x}:${feetPosition.y}:${feetPosition.z}`;
       if (groundByQuery.has(key)) return groundByQuery.get(key)!;
-      const feet = worldPositionToSource(feetPosition);
-      const hit = firstCollisionBelow(collisionWorld, { x: feet.x, y: feet.y, z: feet.z + rules.pawn.maxStepHeight },
-        collisionLevelSourceBounds(collisionWorld, options.loadedBounds), rules);
+      const bounds = levelBounds(), feet = worldPositionToSource(feetPosition);
+      const hit = bounds === null ? null : firstCollisionBelow(collisionWorld, { x: feet.x, y: feet.y, z: feet.z + rules.pawn.maxStepHeight }, bounds, rules);
       const ground = hit === null ? null : sourcePositionToWorld(hit.location);
       if (groundByQuery.size >= groundQueryLimit) groundByQuery.delete(groundByQuery.keys().next().value!);
       groundByQuery.set(key, ground);

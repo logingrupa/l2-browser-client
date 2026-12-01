@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { CollisionCell } from "../../src/scene/world/movement/core/collisionCell";
 import type { ChunkOwnershipRectangle } from "../../src/scene/world/movement/core/collisionCellOwnership";
-import { CollisionWorldError, createCollisionWorld, terrainTraceSlidingTerrainGap, type CollisionWorld } from "../../src/scene/world/movement/core/collisionWorld";
+import {
+  CollisionWorldError, createCollisionWorld, enclosingPointBounds, terrainTraceSlidingTerrainGap, type CollisionWorld,
+} from "../../src/scene/world/movement/core/collisionWorld";
 import { decodeNativeTileCollision, decodeNativeTileCollisionCell } from "../../src/scene/world/movement/core/decodeNativeTileCollision";
 import { collisionChunkFixtureArrays, collisionTileFixtureArrays, readCollisionFixturePayload } from "../support/nativeTileCollisionFixture";
+import { collisionWorldFromFixtures, subtractiveHallSpan, subtractiveHallTreeArrays } from "../fixtures/movement/movementCollisionFixtures";
 
 const firstCellId = "20_21/chunk-0-0";
 const firstFootprint: ChunkOwnershipRectangle = { minimumX: 0, minimumY: 0, maximumX: 4096, maximumY: 4096 };
@@ -160,5 +163,24 @@ describe("collision world cells", () => {
     world.removeCell(secondCellId);
     expect(world.collisionTile("20_21")).toBeNull();
     expect(world.inspection().revision).toBe(7);
+  });
+
+  it("bounds the resident BSP points on every axis, minimum and maximum, and reports none without resident points", () => {
+    const floorZ = -800, ceilingZ = 1000;
+    const world = collisionWorldFromFixtures(collisionChunkFixtureArrays(), subtractiveHallTreeArrays(floorZ, ceilingZ));
+    expect(world.bspPointBounds()).toEqual({
+      minimum: { x: subtractiveHallSpan.minimumX, y: subtractiveHallSpan.minimumY, z: floorZ },
+      maximum: { x: subtractiveHallSpan.maximumX, y: subtractiveHallSpan.maximumY, z: ceilingZ },
+    });
+    expect(createCollisionWorld().bspPointBounds()).toBeNull();
+  });
+
+  it("encloses point bounds by taking each axis extreme from whichever bounds holds it", () => {
+    const first = { minimum: { x: -1, y: 5, z: -3 }, maximum: { x: 4, y: 9, z: 2 } };
+    const second = { minimum: { x: 2, y: -6, z: 0 }, maximum: { x: 3, y: 12, z: 7 } };
+    const third = { minimum: { x: 0, y: 0, z: -9 }, maximum: { x: 3, y: 1, z: 8 } };
+    expect(enclosingPointBounds([first, second, third])).toEqual({ minimum: { x: -1, y: -6, z: -9 }, maximum: { x: 4, y: 12, z: 8 } });
+    expect(enclosingPointBounds([second])).toEqual(second);
+    expect(enclosingPointBounds([])).toBeNull();
   });
 });

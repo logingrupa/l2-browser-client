@@ -73,6 +73,31 @@ export function floorTreeArrays(topZ: number): TypedPayloadFixtureArray[] {
   ];
 }
 
+export const subtractiveHallSpan = { minimumX: -1024, maximumX: 1024, minimumY: -512, maximumY: 2048 };
+
+function hallFacePoints(z: number): number[] {
+  const { minimumX, maximumX, minimumY, maximumY } = subtractiveHallSpan;
+  return [[minimumX, minimumY], [maximumX, minimumY], [maximumX, maximumY], [minimumX, maximumY]].flatMap(([x, y]) => [x!, y!, z]);
+}
+
+export function subtractiveHallTreeArrays(floorZ: number, ceilingZ: number): TypedPayloadFixtureArray[] {
+  return [
+    { name: "BSPT.planes", type: "float32", values: [0, 0, 1, floorZ, 0, 0, -1, -ceilingZ] },
+    { name: "BSPT.front", type: "int32", values: [1, -1] },
+    { name: "BSPT.back", type: "int32", values: [-1, -1] },
+    { name: "BSPT.coplanar", type: "int32", values: [-1, -1] },
+    { name: "BSPT.nodeFlags", type: "uint8", values: [0, 0] },
+    { name: "BSPT.numVertices", type: "uint8", values: [4, 4] },
+    { name: "BSPT.collisionBound", type: "int32", values: [-1, -1] },
+    { name: "BSPT.vertexPool", type: "int32", values: [0, 4] },
+    { name: "BSPT.vertexPoints", type: "int32", values: [0, 1, 2, 3, 4, 5, 6, 7] },
+    { name: "BSPT.points", type: "float32", values: [...hallFacePoints(floorZ), ...hallFacePoints(ceilingZ)] },
+    { name: "BSPT.leafHulls", type: "int32", values: [] },
+    { name: "BSPT.rootOutside", type: "uint8", values: [0] },
+    { name: "BSPT.surfaceFlags", type: "uint32", values: [0, 0] },
+  ];
+}
+
 function emptyTreeArrays(): TypedPayloadFixtureArray[] {
   return collisionBspTreeFixtureArrays().map(array => ({ ...array, values: array.name === "BSPT.rootOutside" ? [1] : [] }));
 }
