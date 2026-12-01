@@ -47,8 +47,15 @@ DATABASE-PC, same machine as the baseline, 2026-11-08 14:25 Riga, same config an
 
 Same machine, different route: the baseline route `?world=courtyard` is retired, so `?world=interlude` (which also loads about 133 MB of native assets) is the only comparable route. The wait before the first runtime module fell from about 39 s to 4 to 6 s, and no Editor tools are requested. The longest completion gap is not gone: 8.9 s on the second run, 41.9 s on the first. Its cause is not established; the first run's gap falls while the native assets load, which the courtyard baseline never did. Removing the Editor pack is not claimed to have fixed it.
 
+## `nativeSlice.spec.ts` rig case timing
+
+The roadmap worktree trace of 2026-12-01 06:10 (`test-results/nativeSlice-native-package-9c643-old-death-move-and-clean-up-chromium/trace.zip`, the case timed out at 240 s on line 236) shows where the time goes. `#loading` took 62.6 s. Every full `snapshot()` read took 3.5 to 6 s, because each one carries about 7 MB to the test (`world.lighting` 3.7 MB, `world.placements` 3.0 MB, from `native-desktop.json`). The same snapshot read inside the page, returning one field, took 0.4 s. The case made about 25 full reads through `read`, `entity`, polls and rig checks, about 110 s in total.
+
+The spec now reads only the fields it asserts, inside the page (`readSnapshotFields`, `readRigFields`, `entity`). It makes two full reads, `initial` and the `native-desktop.json` evidence. One poll replaces the two material override waits, and the duplicate skin mesh length reads are gone because `assertRigs` already checks that count. Expected time is about 120 s. This is an estimate from the trace; no browser run has measured it yet.
+
 ## Open
 
+- `nativeSlice.spec.ts` rig case: run it in the roadmap worktree after merge to measure the new time.
 - Dev cold start: the 41.9 s first-run completion gap on DATABASE-PC has no established cause (open observation, not a NOED-02 failure).
 - UI-01: `interface.xdat` decoded to a layout tree, so native Interlude windows can replace the procedural HUD stand-in.
 - The 5 e2e cases that skip on DATABASE-PC and PROMINENCE-PC run only where their artifacts exist.
