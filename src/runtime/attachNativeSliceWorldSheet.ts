@@ -6,6 +6,9 @@ import { attachScenePresentationGroup } from "./attachScenePresentationGroup";
 import { attachTimeOfDayGroup } from "./attachTimeOfDayGroup";
 import type { NativeSliceSheetContext } from "./attachNativeSliceSheet";
 import type { DisplayGammaControl } from "../materials/ue2/babylon/displayGammaPostProcess";
+import type { NativeSection } from "../scene/world/nativeWorldGeometry";
+import type { TileLightingReading } from "./hourlyLightingVariables";
+import { terrainLayerVariables } from "./terrainLayerVariables";
 
 export interface NativeSliceCameraControls {
   follow: () => void;
@@ -20,12 +23,16 @@ export interface NativeSliceWorldSheet {
   showFlameFailure(): void;
 }
 
+function readTileLighting(worldSection: NativeSection | null): TileLightingReading {
+  return worldSection?.inspection().lighting ?? { gap: worldSection ? "tile-lighting-absent" : "world-section-absent" };
+}
+
 function attachCameraGroup(section: DevSection, context: NativeSliceSheetContext, tools: NativeSliceSheetTools): void {
   const { world: { section: nativeSection, worldFailure }, cameraControls } = context;
   const cameraGroup = section.group("camera", "Camera & terrain");
   const cameraVariables = (): VariableInfo[] => [
     { name: "camera.follow", value: () => String(cameraControls.isFollowingFighter()), values: "true | false", source: "Follow fighter / Frame world", status: "presentation" },
-    { name: "terrain.material", value: () => nativeSection?.inspection().terrainMaterial ?? "not loaded", values: "candidate-source-textures | neutral-inspection", source: "staged terrain layers", status: "unverified" },
+    ...terrainLayerVariables(() => readTileLighting(nativeSection)),
   ];
   if (!nativeSection) {
     cameraGroup.note(worldFailure ? `${worldFailure} Actor inspection area retained.` : "No native world section staged. Actor inspection area retained.", { tone: "warning" });
@@ -33,8 +40,6 @@ function attachCameraGroup(section: DevSection, context: NativeSliceSheetContext
   }
   tools.button(cameraGroup, "Frame world", cameraControls.frameWorld, { hint: "Frames the whole staged 20_20 section.", variables: cameraVariables });
   tools.button(cameraGroup, "Follow fighter", cameraControls.follow, { hint: "Returns the orbit camera to the fighter.", variables: cameraVariables });
-  tools.button(cameraGroup, "Source textures", () => nativeSection.setTerrainPreview(true), { hint: "Original terrain layer textures and alpha masks drawn by the UE2 terrain layer material with the section gaps named in the world inspection (native look unverified).", variables: cameraVariables });
-  tools.button(cameraGroup, "Neutral terrain", () => nativeSection.setTerrainPreview(false), { hint: "Plain inspection material to read terrain shape and support.", variables: cameraVariables });
   const tileVisibility = nativeSection.tileVisibility;
   if (!tileVisibility) return;
   const visibilityVariables = () => tileVisibility.describe();
@@ -110,7 +115,7 @@ export function attachNativeSliceWorldSheet(section: DevSection, context: Native
   const { timeOfDay, sky, skyFailure, section: worldSection } = context.world;
   attachTimeOfDayGroup(section, { timeOfDay, adapter: context.adapter,
     skyEnvironmentColours: sky ? () => sky.inspection().environmentColours : null, skyAbsentReason: skyFailure === null ? "sky-not-staged" : "sky-failed",
-    tileLighting: () => worldSection?.inspection().lighting ?? { gap: worldSection ? "tile-lighting-absent" : "world-section-absent" } });
+    tileLighting: () => readTileLighting(worldSection) });
   attachDisplayGammaGroup(section, context.displayGamma, tools);
   const flameSheet = attachFlameGroup(section, context, tools);
   attachScenePresentationGroup(section, nativeSandboxPresentation, { sceneName: "native sandbox scene", readoutTestId: "native-scene-presentation" });

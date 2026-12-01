@@ -76,7 +76,7 @@ describe("native slice runtime flame presentation", () => {
         tileSource: () => ({ kind: "absent" }), residentChunks: () => [], subscribeChunkEvents: () => () => {},
         releaseToStaticMeshMaterials: vi.fn(),
       },
-      setTerrainPreview: vi.fn(), dispose: () => { flameMesh.dispose(); flameRoot.dispose(); ground.dispose(); },
+      dispose: () => { flameMesh.dispose(); flameRoot.dispose(); ground.dispose(); },
       inspection: () => ({ modelCount: 1, placementCount: 1, terrainTriangles: 2, collisionVerified: false }),
     });
     presentationFixture();

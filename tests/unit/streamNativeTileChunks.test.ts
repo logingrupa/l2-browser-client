@@ -166,6 +166,7 @@ describe("streamed native tile chunks", () => {
     const neighbourCall = vi.mocked(attachNativeTileSystems).mock.calls.find(([, manifest]) => manifest.tileId === readableNeighbourTileId)!;
     for (const call of [selectedCall, neighbourCall]) expect(call[2].drawLimitRules).toEqual(residencyDrawLimitRules(residencyOptions!.settings));
     expect([selectedCall[2].viewFogRole, neighbourCall[2].viewFogRole]).toEqual(["view-tile", "resident-tile"]);
+    expect(section).not.toHaveProperty("setTerrainPreview");
     section.dispose();
   });
 

@@ -54,7 +54,7 @@ export interface NativeTileSectionView extends Pick<NativeSectionManifest, "mode
   readonly terrainChunks: readonly NativeTileTerrainChunk[];
   readonly bspChunks: readonly NativeTileBspChunk[];
   readonly anchor: NativeTileSpawnAnchor;
-  readonly terrain: NativeSectionManifest["terrain"];
+  readonly terrain: Omit<NativeSectionManifest["terrain"], "materialStatus">;
   readonly gaps: readonly string[];
 }
 
@@ -169,7 +169,7 @@ export async function loadNativeTileChunks(scene: Scene, signal: AbortSignal, ti
       },
     };
     const view: NativeTileSectionView = { kind: "native-tile-runtime", tileId, terrainChunks: describeTerrainChunks(chunks), bspChunks, anchor, models: [], placements: [],
-      terrain: { file: "terrain.glb", sha256: anchorTerrain.terrain.sha256, bytes: anchorTerrain.bytes, materialStatus: "neutral-inspection" },
+      terrain: { file: "terrain.glb", sha256: anchorTerrain.terrain.sha256, bytes: anchorTerrain.bytes },
       gaps: manifest.gaps.filter(row => row.status !== "pass").map(describeNativeTileGapRow) };
     const extent = nativeMeshBounds(terrainMeshes);
     const countedMeshes = () => [...terrainMeshes, ...bspChunks.flatMap(chunk => chunk.meshes), ...instances.flatMap(instance => instance.root.getChildMeshes())];
@@ -178,6 +178,6 @@ export async function loadNativeTileChunks(scene: Scene, signal: AbortSignal, ti
       tileMovers: attached.movers, tileVisibility: attached.visibility.binding, tileFlames, skyMaterialUniforms: attached.lighting.skyMaterialUniforms,
       inspection: () => inspectNativeTileSection({ tileId, chunks, terrainMeshes, instances, bspChunks, modelCount: templates.size, disposed, anchor,
         systems: attached, loadedChunkCount: chunks.length, countedMeshes: countedMeshes(), chunkFailures: chunkFailures.entries() }),
-      setTerrainPreview() {}, dispose };
+      dispose };
   } catch (error) { dispose(); throw error; }
 }

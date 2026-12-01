@@ -10,7 +10,7 @@ Terrain, static meshes, section loader. One hand-built `20_20` section loads tod
 - `scripts/world/static_placement_plan.py` puts every StaticMeshActor of a tile in the 4x4-sector chunk whose half-open native rectangle holds its serialized origin, with no Z window; `scripts/world/static_mesh_step.py` (`convert_tile.py --step meshes`) converts each placeable mesh once and keeps every other placement as a gap row. Meshes are never clipped or moved.
 - Mask UV: `(grid + 0.5)/H` if `(GIsL2Seamless == 0 || GIsEditor != 0) && gbStretchTerrainMask == 0`, else minus `max(grid - 240, 0)/4096`. 20_20 uses the latter, baked behind its map hash.
 - Units and handedness: [OUTPUT_CONTRACT.md](OUTPUT_CONTRACT.md). Babylon scene fog stays off (`buildPresentationScene` disables it). L2 fog comes from water volumes, L2FogInfo actors, ZoneInfo distance fog (bDistanceFog, DistanceFogColor, DistanceFogStart, DistanceFogEnd) and the Env.int preset through one `sceneViewFog` and our per-material fog math (MAT-01, MAT-02).
-- **Source textures** (World sheet) on the section route draws through the one terrain layer material (`createTerrainLayerMaterial`), still a labelled candidate: the section has no quad layer bits or layer texture programs (`section-terrain-quad-layer-bits-absent`, `section-terrain-diffuse-transparency-unresolved`); its 9-layer and mask-size pins fail on 20_21.
+- Tile terrain draws through `bindTerrainLayerMaterials` and reports in `world.lighting.terrainLayers` (gap, drawn layers, sampler count); the World sheet rows `terrain.layers` and `terrain.layerMeshes` read it. No route has a terrain preview toggle.
 
 ## Open
 

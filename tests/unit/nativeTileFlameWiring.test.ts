@@ -52,7 +52,7 @@ describe("native tile flame wiring", () => {
       manifest: { kind: "native-tile-runtime", tileId, models: [], placements: [] },
       tileFlames, terrainMeshes: [], spawnCandidate: new Vector3(0, 0, 0),
       minimum: new Vector3(-1, -1, -1), maximum: new Vector3(1, 1, 1),
-      inspection: () => ({ materialFailure: null }), setTerrainPreview() {}, dispose: vi.fn(),
+      inspection: () => ({ materialFailure: null }), dispose: vi.fn(),
     } as unknown as NativeSection;
   }
 
