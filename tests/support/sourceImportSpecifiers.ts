@@ -34,10 +34,26 @@ export function readSourceTextImports(modulePath: string, sourceText: string): S
     .map(({ specifier, typeOnly }) => ({ specifier, resolvedModulePath: resolveRelativeSpecifier(modulePath, specifier), typeOnly }));
 }
 
+const typeScriptModulesByProjectFolder = new Map<string, ReadonlySet<string>>();
+
+function typeScriptModulesInProjectFolder(projectFolder: string): ReadonlySet<string> {
+  let modules = typeScriptModulesByProjectFolder.get(projectFolder);
+  if (modules === undefined) {
+    modules = existsSync(path.join(projectDirectory, projectFolder)) ? new Set(listTypeScriptModules(projectFolder)) : new Set<string>();
+    typeScriptModulesByProjectFolder.set(projectFolder, modules);
+  }
+  return modules;
+}
+
+function isExistingTypeScriptModule(candidatePath: string): boolean {
+  if (!candidatePath.endsWith(".ts") || candidatePath.startsWith("../")) return false;
+  if (!candidatePath.includes("/")) return existsSync(path.join(projectDirectory, candidatePath));
+  return typeScriptModulesInProjectFolder(candidatePath.split("/")[0]!).has(candidatePath);
+}
+
 function resolveRelativeSpecifier(modulePath: string, specifier: string): string | null {
   if (!specifier.startsWith(".")) return null;
   const joinedPath = path.posix.normalize(path.posix.join(path.posix.dirname(modulePath), specifier));
   const candidatePaths = [joinedPath, `${joinedPath}.ts`, `${joinedPath}/index.ts`];
-  const existingPath = candidatePaths.find(candidatePath => candidatePath.endsWith(".ts") && existsSync(path.join(projectDirectory, candidatePath)));
-  return existingPath ?? joinedPath;
+  return candidatePaths.find(isExistingTypeScriptModule) ?? joinedPath;
 }
