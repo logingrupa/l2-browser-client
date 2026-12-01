@@ -48,7 +48,7 @@ def restored_records_and_catalog(lane_root):
     return restored.written_records_by_slice, restored.catalog_bytes, sum(restored.already_retired_record_counts.values())
 
 
-def restore_served_store(lane_store_root, target_root, plan_only):
+def rebuild_served_store_from_lane(lane_store_root, target_root, plan_only):
     lane_root, target = refuse_reparse_points(lane_store_root), refuse_reparse_points(target_root)
     require_integration_lane_store(lane_root)
     if (target / STORE_CATALOG_NAME).exists():
@@ -80,7 +80,7 @@ def main(argv=None):
         require_integration_checkout(SCRIPT_CHECKOUT_ROOT)
         main_checkout = require_main_checkout(Path.cwd())
         target = require_main_checkout_store_target(main_checkout, arguments.target)
-        report = restore_served_store(arguments.lane_store, target, arguments.plan)
+        report = rebuild_served_store_from_lane(arguments.lane_store, target, arguments.plan)
     except (ValueError, OSError) as error:
         print(f'Served store restore refused: {error}', file=sys.stderr)
         return 1

@@ -17,7 +17,7 @@ from native_assets_lib.gltf import json_bytes
 from native_store import restore_served_store as restore_command
 from native_store.catalog_writer import empty_store_catalog
 from native_store.merge_lane_store import lane_record_changes
-from native_store.restore_served_store import RestoreServedStoreRefusedError, restore_served_store
+from native_store.restore_served_store import RestoreServedStoreRefusedError, rebuild_served_store_from_lane
 from native_store.verified_file_writes import CatalogWriteError, sha256_hex
 from test_merge_lane_store import LANE_MODEL_RECORD, LaneStoreFixture, relative_resource, snapshot_tree, write_file
 
@@ -40,7 +40,7 @@ class RestoreServedStoreTests(unittest.TestCase):
         self.target_root.mkdir(parents=True)
 
     def restore(self, plan_only=False, lane_root=None):
-        return restore_served_store(lane_root or self.lane_root, self.target_root, plan_only)
+        return rebuild_served_store_from_lane(lane_root or self.lane_root, self.target_root, plan_only)
 
     def test_an_emptied_served_store_restores_to_the_merge_catalog_and_the_same_files(self):
         first = self.restore()
@@ -118,7 +118,7 @@ class RestoreServedStoreCommandLineTests(unittest.TestCase):
 
     def test_this_worktree_is_refused_before_any_store_is_opened(self):
         missing_lane_store, missing_target = self.fixture.temporary_root / 'missing-lane', self.fixture.temporary_root / 'missing-target'
-        with patch.object(restore_command, 'restore_served_store', side_effect=AssertionError('restore must not run')):
+        with patch.object(restore_command, 'rebuild_served_store_from_lane', side_effect=AssertionError('restore must not run')):
             exit_code, output, errors = self.run_main_in(ROOT, ['--lane-store', str(missing_lane_store), '--target', str(missing_target)],
                                                          self.main_checkout)
         self.assertEqual((exit_code, output), (1, ''))
