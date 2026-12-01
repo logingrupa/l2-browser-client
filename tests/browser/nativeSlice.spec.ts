@@ -10,12 +10,26 @@ import { expectTerrainLayersDrawnFromServedListing, readStartTileTerrainLayers }
 import { servedStarterUpperBodyMaterial as starterMaterial } from "./support/servedStarterMaterial";
 
 const evidence = resolve(process.env.NATIVE_SLICE_EVIDENCE ?? "artifacts/native-parity/browser");
-const read = (page: Page) => page.evaluate(() => {
+type NativeSliceSnapshot = ReturnType<NonNullable<Window["__nativeSlice"]>["snapshot"]>;
+const readFullSnapshot = (page: Page) => page.evaluate(() => {
   if (!window.__nativeSlice) throw new Error("Native slice is not ready.");
   return window.__nativeSlice.snapshot();
 });
-const entity = async (page: Page, id = "local-player") => (await read(page)).entities.find(item => item.id === id)!;
-function sandboxTargetEntityId(snapshot: Awaited<ReturnType<typeof read>>): string {
+const readSnapshotFields = <Field extends keyof NativeSliceSnapshot>(page: Page, fields: readonly Field[]) => page.evaluate(fieldNames => {
+  if (!window.__nativeSlice) throw new Error("Native slice is not ready.");
+  const snapshot = window.__nativeSlice.snapshot();
+  return Object.fromEntries(fieldNames.map(fieldName => [fieldName, snapshot[fieldName]]));
+}, fields) as Promise<Pick<NativeSliceSnapshot, Field>>;
+const rigFields = ["entities", "skinMeshes", "sandboxTarget"] as const;
+type RigFields = Pick<NativeSliceSnapshot, typeof rigFields[number]>;
+const readRigFields = (page: Page) => readSnapshotFields(page, rigFields);
+const entity = (page: Page, id = "local-player") => page.evaluate(entityId => {
+  if (!window.__nativeSlice) throw new Error("Native slice is not ready.");
+  const found = window.__nativeSlice.snapshot().entities.find(item => item.id === entityId);
+  if (!found) throw new Error(`The entity ${entityId} is not in the native slice.`);
+  return found;
+}, id);
+function sandboxTargetEntityId(snapshot: Pick<NativeSliceSnapshot, "sandboxTarget">): string {
   const target = snapshot.sandboxTarget;
   if (target?.status !== "spawned") throw new Error(`The sandbox target is not spawned: ${JSON.stringify(target)}`);
   return target.entityId;
@@ -80,7 +94,7 @@ async function sandboxState() {
   return { settings, clips, camera, fighter, musveren, playerProfile };
 }
 type SandboxState = Awaited<ReturnType<typeof sandboxState>>;
-function assertRigs(snapshot: Awaited<ReturnType<typeof read>>, sandbox: SandboxState, hasTarget = true) {
+function assertRigs(snapshot: RigFields, sandbox: SandboxState, hasTarget = true) {
   const fighter = snapshot.entities.find(item => item.id === "local-player")!;
   expect(fighter.skeletons.map(skeleton => skeleton.bones).sort((a, b) => a - b)).toEqual([...sandbox.fighter.skeletonBones].sort((a, b) => a - b));
   expect(fighter.parts).toHaveLength(7);
@@ -98,9 +112,8 @@ async function waitForStarterParts(page: Page) {
   }, { timeout: 90_000 }).toEqual({ parts: 7, enabled: 7, starter: true });
 }
 async function assertMaterialOverrideDisabled(page: Page) {
-  await expect.poll(async () => (await read(page)).materialOverride?.matchedMeshes).toBe(0);
-  const override = (await read(page)).materialOverride;
-  expect(override).toMatchObject({ enabled: false, sourceMaterial: null, failure: null });
+  await expect.poll(async () => (await readSnapshotFields(page, ["materialOverride"])).materialOverride)
+    .toMatchObject({ enabled: false, sourceMaterial: null, failure: null, matchedMeshes: 0 });
 }
 async function spawnedRootAboveRayHitBeyondCollisionHeightByFloorKind(): Promise<ReadonlyMap<string, number>> {
   const placement = JSON.parse(await readFile(resolve("tests/fixtures/movement/pawn-floor-placement-rm12.json"), "utf8")) as {
@@ -123,10 +136,10 @@ async function ready(page: Page, sandbox: SandboxState) {
   await expect(page.locator("#loading")).toHaveCount(0, { timeout: 120_000 });
   await expect(page.locator("#canvas")).toBeVisible();
   await expect(page.getByTestId("entity-count")).toHaveText(localPlayerAndServedTargetEntityCount, { timeout: 120_000 });
-  await expect.poll(async () => (await read(page)).entities.filter(item => item.hasNativeModel).length, { timeout: 90_000 }).toBe(2);
+  await expect.poll(async () => (await readSnapshotFields(page, ["entities"])).entities.filter(item => item.hasNativeModel).length, { timeout: 90_000 }).toBe(2);
   await waitForStarterParts(page);
   await expect.poll(async () => (await entity(page)).playback?.activeClip).toBe(sandbox.clips.idle);
-  const state = await read(page);
+  const state = await readSnapshotFields(page, ["camera", ...rigFields]);
   expect(state.camera?.radius).toBeCloseTo(sandbox.camera.radius, 10);
   expect(state.camera?.alpha).toBeCloseTo(sandbox.camera.alpha, 10);
   expect(state.camera?.beta).toBeCloseTo(sandbox.camera.beta, 10);
@@ -141,7 +154,7 @@ test("native packages retain rigs, hold death, move and clean up", async ({ page
   const sandbox = await sandboxState();
   await page.setViewportSize({ width: 1440, height: 900 });
   await ready(page, sandbox);
-  const initial = await read(page), targetId = sandboxTargetEntityId(initial);
+  const initial = await readFullSnapshot(page), targetId = sandboxTargetEntityId(initial);
   expect(initial.phase2Networking).toBe(false);
   expect(initial.nativeAttackReference).toBe("unverified");
   expect(initial.nativeNpcProfile).toMatchObject({ id: "npc:21622", npcId: 21622, name: "Greater Musveren",
@@ -163,7 +176,7 @@ test("native packages retain rigs, hold death, move and clean up", async ({ page
   const rootAboveRayHitBeyondCollisionHeight = await spawnedRootAboveRayHitBeyondCollisionHeightByFloorKind();
   const collisionHeightByEntityId = new Map([["local-player", sandbox.playerProfile.collisionHeight], [targetId, initial.nativeNpcProfile!.collisionHeight]]);
   const presentedPawns = await page.evaluate(() => window.__nativeSlice!.snapshot().movement!.presenter.pawns);
-  const settledEntities = (await read(page)).entities;
+  const settledEntities = (await readSnapshotFields(page, ["entities"])).entities;
   for (const actor of settledEntities) {
     const collisionSurfaceY = await page.evaluate(position => window.__nativeSlice!.collisionFloorBelow!(position), actor.position);
     const pawn = presentedPawns.find(candidate => candidate.entityId === actor.id)!;
@@ -190,12 +203,11 @@ test("native packages retain rigs, hold death, move and clean up", async ({ page
   await page.screenshot({ path: resolve(evidence, "native-wide.png") });
   await page.getByTestId("dev-sheet-toggle").click();
   await page.getByRole("button", { name: "Follow fighter", exact: true }).click();
-  expect((await read(page)).camera?.radius).toBeCloseTo(sandbox.camera.radius, 10);
+  expect((await readSnapshotFields(page, ["camera"])).camera?.radius).toBeCloseTo(sandbox.camera.radius, 10);
   const running = await entity(page);
   expect(running.playback?.activeClip).toBe(sandbox.clips.run);
   await assertMaterialOverrideDisabled(page);
-  assertRigs(await read(page), sandbox);
-  expect((await read(page)).skinMeshes).toHaveLength(9);
+  assertRigs(await readRigFields(page), sandbox);
   await page.getByTestId("dev-tab-combat").click();
   await page.evaluate(id => window.__nativeSlice!.dispatch({ type: "set-health", entityId: id, health: 0 }), targetId);
   await expect.poll(async () => (await entity(page, targetId)).playback?.playing, { timeout: 35_000 }).toBe(false);
@@ -221,7 +233,7 @@ test("native packages retain rigs, hold death, move and clean up", async ({ page
   await page.getByTestId("dev-sheet-toggle").click();
   await mkdir(evidence, { recursive: true });
   await page.screenshot({ path: resolve(evidence, "native-desktop.png") });
-  await writeFile(resolve(evidence, "native-desktop.json"), JSON.stringify({ sandbox, initial, running, dead, final: await read(page), errors,
+  await writeFile(resolve(evidence, "native-desktop.json"), JSON.stringify({ sandbox, initial, running, dead, final: await readFullSnapshot(page), errors,
     scope: "WebGPU functional check; not native visual parity or a performance benchmark." }, null, 2));
   await page.getByTestId("dev-sheet-toggle").click();
   await page.getByTestId("dev-tab-world").click();
@@ -238,8 +250,7 @@ test("native packages retain rigs, hold death, move and clean up", async ({ page
   await expect(page.getByTestId("target-name")).toHaveText("Greater Musveren");
   await page.getByRole("button", { name: "Despawn target", exact: true }).click();
   await expect(page.getByTestId("entity-count")).toHaveText("1");
-  assertRigs(await read(page), sandbox, false);
-  expect((await read(page)).skinMeshes).toHaveLength(7);
+  assertRigs(await readRigFields(page), sandbox, false);
   expect(errors).toEqual([]);
 });
 
@@ -251,11 +262,11 @@ test("native actors remain usable on a landscape phone", async ({ browser }) => 
   try {
     const sandbox = await sandboxState();
     await ready(page, sandbox);
-    const initial = await read(page);
+    const initial = await readFullSnapshot(page);
     await page.getByRole("button", { name: "Run", exact: true }).tap();
     await expect.poll(async () => (await entity(page)).playback?.activeClip).toBe(sandbox.clips.run);
     await page.getByTestId("dev-sheet-toggle").tap();
-    assertRigs(await read(page), sandbox);
+    assertRigs(await readRigFields(page), sandbox);
     await page.getByRole("button", { name: "Idle", exact: true }).tap();
     await page.getByTestId("dev-tab-general").tap();
     await page.getByRole("button", { name: "Pause", exact: true }).tap();
@@ -265,7 +276,7 @@ test("native actors remain usable on a landscape phone", async ({ browser }) => 
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(932);
     await mkdir(evidence, { recursive: true });
     await page.screenshot({ path: resolve(evidence, "native-mobile.png") });
-    await writeFile(resolve(evidence, "native-mobile.json"), JSON.stringify({ sandbox, initial, state: await read(page), errors,
+    await writeFile(resolve(evidence, "native-mobile.json"), JSON.stringify({ sandbox, initial, state: await readFullSnapshot(page), errors,
       scope: "Touch emulation and WebGPU; not physical mobile performance." }, null, 2));
     await page.setViewportSize({ width: 430, height: 932 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(430);
@@ -297,7 +308,7 @@ test("missing native catalog entries keep the world concealed and offer a retry"
     await page.getByRole("button", { name: "Reload and retry" }).click();
     await expect(page.locator("#loading")).toHaveCount(0, { timeout: 120_000 });
     await expect(page.getByTestId("entity-count")).toHaveText(localPlayerAndServedTargetEntityCount);
-    const recovered = await read(page);
+    const recovered = await readSnapshotFields(page, ["entities", "nativeTerrain", "worldFailure"]);
     expect(recovered.entities).toHaveLength(2);
     expect(recovered.entities.every(item => item.hasNativeModel)).toBe(true);
     expect(recovered.nativeTerrain).toBe("source-section-loaded");
