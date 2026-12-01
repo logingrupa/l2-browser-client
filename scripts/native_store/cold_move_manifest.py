@@ -72,7 +72,7 @@ def read_cold_manifest(pointer_path, move_kind):
     return manifest
 
 
-def restore_problems(folder, cold_folder, rows):
+def list_cold_restore_problems(folder, cold_folder, rows):
     problems = []
     for relative, byte_count, sha256, _, linked_to, _, _ in rows:
         destination = folder / relative
@@ -99,10 +99,10 @@ def linked_names_by_first_name(folder, rows):
     return linked_names
 
 
-def restore_cold_folder(pointer_path, move_kind):
+def run_cold_folder_restore(pointer_path, move_kind):
     manifest = read_cold_manifest(pointer_path, move_kind)
     folder, cold_folder, rows = Path(manifest['sourceFolder']), Path(manifest['coldFolder']), manifest['files']
-    problems = restore_problems(folder, cold_folder, rows)
+    problems = list_cold_restore_problems(folder, cold_folder, rows)
     if problems:
         listed = '; '.join(problems[:REPORTED_RESTORE_PROBLEM_COUNT])
         raise ColdArtifactsError(f'{len(problems)} manifest rows cannot be restored, so nothing was restored: {listed}')

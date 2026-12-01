@@ -15,7 +15,7 @@ from native_store.approved_move_names import require_approved_move_names, write_
 from native_store.cold_file_moves import (COLD_MOVES_FOLDER_NAME, ColdArtifactsError, distinct_bytes, emptied_folder_candidates,
                                           first_name_by_source_file, free_space_report, freed_bytes, names_by_source_file, remove_emptied_folders,
                                           require_cold_free_bytes, require_cold_root, unused_cold_folder_name)
-from native_store.cold_move_manifest import LANE_HISTORY_MOVE_KIND, move_files_to_cold_folder, read_cold_manifest, restore_cold_folder
+from native_store.cold_move_manifest import LANE_HISTORY_MOVE_KIND, move_files_to_cold_folder, read_cold_manifest, run_cold_folder_restore
 from native_store.converter_cache_identity import CONVERTER_IDENTITY_RULE, current_converter_identity
 from native_store.interprocess_lock import (ARTIFACTS_FOLDER_NAME, LANE_STORES_FOLDER_NAME, LANE_WORK_FOLDER_NAME, InterprocessLockError,
                                             lane_sharing_lock, shared_store_publish_lock)
@@ -182,13 +182,13 @@ def move_lane_history(checkout, cold_root, reviewed_plan, today=None, move_linke
             'refusedGroups': refused_groups, 'restoreCommand': RESTORE_COMMAND.format(pointer=pointer_path.as_posix())}
 
 
-def restore_lane_history(pointer_path):
+def run_lane_history_restore(pointer_path):
     lane_stores_root = Path(read_cold_manifest(pointer_path, LANE_HISTORY_MOVE_KIND)['sourceFolder'])
     if not (lane_stores_root.name == LANE_STORES_FOLDER_NAME and lane_stores_root.parent.name == ARTIFACTS_FOLDER_NAME):
         raise ColdArtifactsError(f'the manifest does not name a lane stores folder: {lane_stores_root}')
     checkout, lane_stores_root = require_history_checkout(lane_stores_root.parents[1])
     with held_lane_and_served_store_locks(checkout, lane_stores_root):
-        return restore_cold_folder(pointer_path, LANE_HISTORY_MOVE_KIND)
+        return run_cold_folder_restore(pointer_path, LANE_HISTORY_MOVE_KIND)
 
 
 def reviewed_plan_of(arguments):
@@ -218,7 +218,7 @@ def main(argv=None):
     try:
         run_at_below_normal_priority()
         if arguments.restore is not None:
-            report = restore_lane_history(arguments.restore)
+            report = run_lane_history_restore(arguments.restore)
         elif arguments.checkout is None:
             raise ColdArtifactsError('name the linked worktree checkout whose lane history moves')
         elif arguments.plan:

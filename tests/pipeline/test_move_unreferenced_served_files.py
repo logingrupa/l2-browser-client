@@ -16,7 +16,7 @@ sys.path.insert(0, str(ROOT / 'tests' / 'pipeline'))
 
 from native_store import cold_file_moves, cold_move_manifest, move_unreferenced_served_files as served_prune_command
 from native_store.cold_file_moves import ColdArtifactsError
-from native_store.move_unreferenced_served_files import move_unreferenced_served_files, plan_served_prune, restore_served_prune
+from native_store.move_unreferenced_served_files import move_unreferenced_served_files, plan_served_prune, run_served_prune_restore
 from native_store.verified_file_writes import sha256_hex
 from support.second_volume_simulation import simulate_a_second_volume
 from support.shared_lane_fixture import link_count, payload_of, write_file
@@ -106,7 +106,7 @@ class ServedStorePruneTests(unittest.TestCase):
                          [('models/old/old-model.glb', len(OLD_MODEL_PAYLOAD), sha256_hex(OLD_MODEL_PAYLOAD), 1),
                           ('textures-old.bin', len(OLD_TEXTURE_PAYLOAD), sha256_hex(OLD_TEXTURE_PAYLOAD), 2)])
         self.assertEqual(link_count(self.temporary_root / 'lane-name' / 'old-texture.bin'), 1)
-        restored = restore_served_prune(moved['pointer'])
+        restored = run_served_prune_restore(moved['pointer'])
         self.assertEqual(tree_bytes_and_times(self.served_root), before)
         self.assertEqual((restored['relinkedToExistingNames'], link_count(self.old_texture)), (1, 2))
 

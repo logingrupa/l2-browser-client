@@ -13,7 +13,7 @@ from native_store.approved_move_names import require_approved_move_names, write_
 from native_store.catalog_writer import read_current_catalog_bytes
 from native_store.cold_file_moves import (COLD_MOVES_FOLDER_NAME, ColdArtifactsError, emptied_folder_candidates, free_space_report,
                                           remove_emptied_folders, require_cold_free_bytes, require_cold_root, unused_cold_folder_name)
-from native_store.cold_move_manifest import SERVED_PRUNE_MOVE_KIND, move_files_to_cold_folder, read_cold_manifest, restore_cold_folder
+from native_store.cold_move_manifest import SERVED_PRUNE_MOVE_KIND, move_files_to_cold_folder, read_cold_manifest, run_cold_folder_restore
 from native_store.interprocess_lock import ARTIFACTS_FOLDER_NAME, InterprocessLockError, shared_store_publish_lock
 from native_store.merge_lane_store import (SCRIPT_CHECKOUT_ROOT, require_integration_checkout, require_main_checkout,
                                            require_main_checkout_store_target, require_sha256)
@@ -71,10 +71,10 @@ def move_unreferenced_served_files(served_root, expected_catalog_sha256, approve
             'refusedGroups': refused_groups, 'restoreCommand': RESTORE_COMMAND.format(pointer=pointer_path.as_posix())}
 
 
-def restore_served_prune(pointer_path):
+def run_served_prune_restore(pointer_path):
     served_root = require_served_store_root(Path(read_cold_manifest(pointer_path, SERVED_PRUNE_MOVE_KIND)['sourceFolder']))
     with shared_store_publish_lock(served_root):
-        return restore_cold_folder(pointer_path, SERVED_PRUNE_MOVE_KIND)
+        return run_cold_folder_restore(pointer_path, SERVED_PRUNE_MOVE_KIND)
 
 
 def require_served_store_writer(target):
@@ -98,7 +98,7 @@ def main(argv=None):
         if arguments.restore is not None:
             require_integration_checkout(SCRIPT_CHECKOUT_ROOT)
             require_main_checkout(Path.cwd())
-            report = restore_served_prune(arguments.restore)
+            report = run_served_prune_restore(arguments.restore)
         elif arguments.target is None:
             raise ColdArtifactsError('name the served store with --target')
         elif arguments.plan:

@@ -16,7 +16,7 @@ from native_store.interprocess_lock import LaneInUseError, lane_sharing_lock
 from native_store.cold_file_moves import ColdArtifactsError
 from native_store.durable_cold_copies import copy_with_verified_sha256
 from native_store.verified_file_writes import sha256_hex
-from native_store.move_cold_artifacts import move_cold_folder, plan_report, require_movable_folder, restore_cold_artifacts, surveyed_files
+from native_store.move_cold_artifacts import move_cold_folder, plan_report, require_movable_folder, run_cold_artifacts_restore, surveyed_files
 from support.second_volume_simulation import simulate_a_second_volume
 from support.shared_lane_fixture import file_number, link_count, payload_of, write_file
 
@@ -82,7 +82,7 @@ class ColdArtifactsTests(unittest.TestCase):
                          {relative: before[relative] for relative in ('first.bin', 'nested/second.bin', 'shared.bin')})
         cold_files = sorted(path.relative_to(moved['coldFolder']).as_posix() for path in Path(moved['coldFolder']).rglob('*') if path.is_file())
         self.assertEqual(cold_files, ['cold-manifest.json', 'first.bin', 'nested/second.bin', 'shared.bin'])
-        restored = restore_cold_artifacts(moved['pointer'])
+        restored = run_cold_artifacts_restore(moved['pointer'])
         self.assertEqual(restored['restoredNames'], 4)
         self.assertEqual(tree_bytes_and_times(self.folder), before)
         self.assertEqual((file_number(self.folder / 'nested' / 'first-again.bin'), link_count(self.first)), (file_number(self.first), 2))
@@ -202,7 +202,7 @@ class ColdArtifactsTests(unittest.TestCase):
         moved = move_cold_folder(self.folder, self.cold_root)
         write_file(self.first, b'bytes of another writer')
         with self.assertRaisesRegex(ColdArtifactsError, '^1 manifest rows cannot be restored, so nothing was restored'):
-            restore_cold_artifacts(moved['pointer'])
+            run_cold_artifacts_restore(moved['pointer'])
         self.assertEqual((self.first.read_bytes(), (self.folder / 'nested' / 'second.bin').exists()), (b'bytes of another writer', False))
 
     def test_a_restore_of_another_tool_s_pointer_is_refused(self):
@@ -210,7 +210,7 @@ class ColdArtifactsTests(unittest.TestCase):
             'schemaVersion': 3, 'moveKind': 'lane-history', 'sourceFolder': (self.lane_checkout / 'artifacts' / 'lane-store').as_posix(),
             'coldFolder': (self.cold_root / 'history').as_posix(), 'files': []}))
         with self.assertRaisesRegex(ColdArtifactsError, 'records a lane-history move, not a cold-artifacts move'):
-            restore_cold_artifacts(pointer)
+            run_cold_artifacts_restore(pointer)
         self.assertTrue(pointer.is_file())
 
 

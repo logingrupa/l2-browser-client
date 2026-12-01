@@ -18,7 +18,7 @@ from native_store import cold_file_moves, cold_move_manifest, durable_cold_copie
 from native_store.cold_file_moves import ColdArtifactsError
 from native_store.converter_cache_identity import current_converter_identity
 from native_store.interprocess_lock import INTERPROCESS_LOCK_FOLDER_NAME, LaneInUseError, lane_sharing_lock
-from native_store.move_unreferenced_lane_history import move_lane_history, plan_lane_history, restore_lane_history
+from native_store.move_unreferenced_lane_history import move_lane_history, plan_lane_history, run_lane_history_restore
 from native_store.verified_file_writes import sha256_hex
 from support.second_volume_simulation import simulate_a_second_volume
 from support.shared_lane_fixture import file_number, link_count, payload_of, write_file
@@ -181,7 +181,7 @@ class UnreferencedLaneHistoryTests(LaneHistoryTestCase):
         self.assertEqual(sorted(tree_bytes_and_times(cold_folder)), sorted(['cold-manifest.json', *MOVED_NAMES[:4]]))
         self.assertEqual(tree_bytes_and_times(cold_folder)[MOVED_NAMES[3]], before[MOVED_NAMES[4]])
         self.assertEqual([(self.actors / 'converter' / folder).exists() for folder in (ORPHAN_CONTENT_FOLDER, '.work')], [False, False])
-        restored = restore_lane_history(moved['pointer'])
+        restored = run_lane_history_restore(moved['pointer'])
         self.assertEqual(restored['restoredNames'], 5)
         self.assertEqual(tree_bytes_and_times(self.lane_stores), before)
         old_model = self.actors / 'l2' / 'old' / 'old-model.l2asset'
@@ -293,7 +293,7 @@ class UnreferencedLaneHistoryTests(LaneHistoryTestCase):
         moved = self.reviewed_move()
         write_file(self.actors / 'l2' / 'old' / 'old-model.l2asset', b'bytes another writer left')
         with self.assertRaisesRegex(ColdArtifactsError, '^1 manifest rows cannot be restored, so nothing was restored'):
-            restore_lane_history(moved['pointer'])
+            run_lane_history_restore(moved['pointer'])
         self.assertFalse((self.actors / 'converter' / ORPHAN_CONTENT_FOLDER).exists())
         self.assertTrue(Path(moved['pointer']).is_file())
 
@@ -377,7 +377,7 @@ class ConverterCacheHistoryTests(LaneHistoryTestCase):
         self.assertEqual({label: (self.converter / folder).exists() for label, folder in self.folders.items()},
                          {'current': True, 'stale': False, 'stale-in-a-receipt': True, 'stale-linked-to-the-served-store': True, 'unverified': True})
         self.assertEqual((stale_index_path.exists(), (self.world / 'l2' / 'old.glb').exists()), (False, False))
-        restore_lane_history(moved['pointer'])
+        run_lane_history_restore(moved['pointer'])
         self.assertEqual(tree_bytes_and_times(self.lane_stores), before)
         self.assertEqual(file_number(self.world / 'l2' / 'old.glb'), file_number(self.converter / self.folders['stale'] / 'model.glb'))
 
@@ -407,7 +407,7 @@ class ConverterCacheHistoryTests(LaneHistoryTestCase):
         self.assertTrue(stale_model.is_file() and (self.converter / self.folders['stale'] / 'provenance.json').is_file()
                         and self.index_path_of('stale').is_file())
         self.assertFalse((self.world / 'l2' / 'old.glb').exists())
-        restored = restore_lane_history(moved['pointer'])
+        restored = run_lane_history_restore(moved['pointer'])
         self.assertEqual((restored['relinkedToExistingNames'], file_number(self.world / 'l2' / 'old.glb')), (1, file_number(stale_model)))
         self.assertFalse(Path(moved['pointer']).exists())
 
@@ -424,7 +424,7 @@ class ConverterCacheHistoryTests(LaneHistoryTestCase):
                          {'current': True, 'stale': False, 'stale-in-a-receipt': True, 'stale-linked-to-the-served-store': False, 'unverified': True})
         self.assertEqual((served_archive.read_bytes(), link_count(served_archive), (self.actors / 'converter' / LINKED_CONTENT_FOLDER).is_dir()),
                          (served_bytes, 3, True))
-        restored = restore_lane_history(moved['pointer'])
+        restored = run_lane_history_restore(moved['pointer'])
         self.assertEqual(tree_bytes_and_times(self.lane_stores), before)
         relinked = self.converter / self.folders['stale-linked-to-the-served-store'] / 'archive-link.l2asset'
         self.assertEqual((file_number(relinked), link_count(served_archive)), (file_number(served_archive), 4))

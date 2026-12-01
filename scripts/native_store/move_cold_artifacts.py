@@ -13,7 +13,7 @@ sys.path.insert(0, str(SCRIPTS_ROOT))
 from native_store.cold_file_moves import (COLD_MOVES_FOLDER_NAME, ColdArtifactsError, distinct_bytes, emptied_folder_candidates,
                                           first_name_by_source_file, folder_file_paths, freed_bytes, remove_emptied_folders, require_cold_free_bytes,
                                           require_cold_root, surveyed_file)
-from native_store.cold_move_manifest import COLD_ARTIFACTS_MOVE_KIND, move_files_to_cold_folder, read_cold_manifest, restore_cold_folder
+from native_store.cold_move_manifest import COLD_ARTIFACTS_MOVE_KIND, move_files_to_cold_folder, read_cold_manifest, run_cold_folder_restore
 from native_store.interprocess_lock import (ARTIFACTS_FOLDER_NAME, INTERPROCESS_LOCK_FOLDER_NAME, LANE_STORES_FOLDER_NAME,
                                             LANE_WORK_FOLDER_NAME, InterprocessLockError, lane_sharing_lock)
 from native_store.merge_lane_store import read_git_checkout_paths
@@ -120,10 +120,10 @@ def move_cold_folder(folder, cold_root):
             'restoreCommand': RESTORE_COMMAND.format(pointer=pointer_path_of(folder).as_posix())}
 
 
-def restore_cold_artifacts(pointer_path):
+def run_cold_artifacts_restore(pointer_path):
     folder = require_artifacts_folder_of_a_linked_worktree(Path(read_cold_manifest(pointer_path, COLD_ARTIFACTS_MOVE_KIND)['sourceFolder']))
     with held_lane_locks_of(folder):
-        return restore_cold_folder(pointer_path, COLD_ARTIFACTS_MOVE_KIND)
+        return run_cold_folder_restore(pointer_path, COLD_ARTIFACTS_MOVE_KIND)
 
 
 def main(argv=None):
@@ -136,7 +136,7 @@ def main(argv=None):
     try:
         run_at_below_normal_priority()
         if arguments.restore is not None:
-            reports = [restore_cold_artifacts(arguments.restore)]
+            reports = [run_cold_artifacts_restore(arguments.restore)]
         elif arguments.plan:
             reports = [plan_report(folder, surveyed_files(folder)) for folder in map(require_movable_folder, arguments.folders)]
         else:
