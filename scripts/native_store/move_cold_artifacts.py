@@ -13,7 +13,8 @@ sys.path.insert(0, str(SCRIPTS_ROOT))
 from native_store.cold_file_moves import (COLD_MOVES_FOLDER_NAME, ColdArtifactsError, distinct_bytes, emptied_folder_candidates,
                                           first_name_by_source_file, folder_file_paths, freed_bytes, remove_emptied_folders, require_cold_free_bytes,
                                           require_cold_root, surveyed_file)
-from native_store.cold_move_manifest import COLD_ARTIFACTS_MOVE_KIND, move_files_to_cold_folder, read_cold_manifest, run_cold_folder_restore
+from native_store.cold_move_manifest import (COLD_ARTIFACTS_MOVE_KIND, COLD_MANIFEST_NAME, move_files_to_cold_folder, read_cold_manifest,
+                                             run_cold_folder_restore)
 from native_store.interprocess_lock import (ARTIFACTS_FOLDER_NAME, INTERPROCESS_LOCK_FOLDER_NAME, LANE_STORES_FOLDER_NAME,
                                             LANE_WORK_FOLDER_NAME, InterprocessLockError, lane_sharing_lock)
 from native_store.merge_lane_store import read_git_checkout_paths
@@ -103,20 +104,21 @@ def move_cold_folder(folder, cold_root):
     folder = require_movable_folder(folder)
     cold_root = require_cold_root(cold_root, folder)
     cold_folder = cold_folder_of(cold_root, folder)
-    if cold_folder.exists():
-        raise ColdArtifactsError(f'a cold copy of this folder already exists: {cold_folder}')
+    if (cold_folder / COLD_MANIFEST_NAME).exists():
+        raise ColdArtifactsError(f'a finished cold copy of this folder already exists: {cold_folder}')
     with held_lane_locks_of(folder):
         surveyed = surveyed_files(folder)
         report = plan_report(folder, surveyed)
         require_cold_free_bytes(cold_root, report['bytes'])
-        _, refused_groups = move_files_to_cold_folder(COLD_ARTIFACTS_MOVE_KIND, folder, cold_folder, pointer_path_of(folder),
+        _, refused_groups, reused_cold_copies = move_files_to_cold_folder(COLD_ARTIFACTS_MOVE_KIND, folder, cold_folder, pointer_path_of(folder),
                                                       [[file] for file in surveyed], {}, lambda: None)
     if refused_groups:
         remove_emptied_folders(candidate for file in surveyed for candidate in emptied_folder_candidates(folder, file.relative)
                                if candidate.is_dir())
     else:
         remove_lock_files_and_empty_folders(folder)
-    return {**report, 'coldFolder': cold_folder.as_posix(), 'pointer': pointer_path_of(folder).as_posix(), 'refusedGroups': refused_groups,
+    return {**report, 'coldFolder': cold_folder.as_posix(), 'pointer': pointer_path_of(folder).as_posix(), 'reusedColdCopies': reused_cold_copies,
+            'refusedGroups': refused_groups,
             'restoreCommand': RESTORE_COMMAND.format(pointer=pointer_path_of(folder).as_posix())}
 
 

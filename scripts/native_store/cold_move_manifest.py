@@ -3,10 +3,12 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
+from typing import NamedTuple
 
 from native_store.canonical_json import canonical_json_bytes
-from native_store.cold_file_moves import ColdArtifactsError, first_name_by_source_file, names_by_source_file
-from native_store.durable_cold_copies import copy_with_verified_sha256, flush_directory, require_copies_on_disk, write_durable_bytes
+from native_store.cold_file_moves import ColdArtifactsError, first_name_by_source_file, names_by_source_file, unused_cold_folder_name
+from native_store.durable_cold_copies import (copies_that_read_back_otherwise, copy_with_verified_sha256, flush_directory, require_copies_on_disk,
+                                             reusable_cold_copy_sha256, write_durable_bytes)
 from native_store.grouped_name_removal import remove_name_groups
 from native_store.hard_link_names import hard_link_paths
 from native_store.verified_file_writes import sha256_of_file
@@ -24,37 +26,93 @@ def names_outside_the_move(file, moved_names):
     return [link.as_posix() for link in hard_link_paths(file.path) if os.path.normcase(str(link)) not in moved_names]
 
 
-def copied_rows(cold_folder, files, pinned_sha256_by_source_file):
-    if cold_folder.exists():
-        raise ColdArtifactsError(f'a cold copy of this folder already exists: {cold_folder}')
-    cold_folder.mkdir(parents=True)
+class ColdCopies(NamedTuple):
+    sha256_by_source_file: dict
+    refusal_by_source_file: dict
+    reused_count: int
+
+
+def cold_copies_of(cold_folder, files, pinned_sha256_by_source_file):
+    cold_folder.mkdir(parents=True, exist_ok=True)
+    first_names = first_name_by_source_file(files)
+    sha256_by_source_file, refusal_by_source_file, copied_now, reused_count = {}, {}, {}, 0
+    for file in files:
+        if first_names[file.source_file] != file.relative:
+            continue
+        cold_copy, pinned_sha256 = cold_folder / file.relative, pinned_sha256_by_source_file.get(file.source_file)
+        try:
+            reused_sha256 = reusable_cold_copy_sha256(file.path, cold_copy, pinned_sha256, file.byte_count)
+            if reused_sha256 is None:
+                sha256_by_source_file[file.source_file] = copy_with_verified_sha256(file.path, cold_copy, file.modification_time_ns, pinned_sha256,
+                                                                                    file.byte_count)
+                copied_now[cold_copy] = file.source_file
+            else:
+                sha256_by_source_file[file.source_file] = reused_sha256
+                reused_count += 1
+        except (ValueError, OSError) as error:
+            refusal_by_source_file[file.source_file] = str(error)
+    read_back_refusals = copies_that_read_back_otherwise({cold_copy: sha256_by_source_file[source_file] for cold_copy, source_file in copied_now.items()})
+    for cold_copy, refusal in read_back_refusals.items():
+        refusal_by_source_file[copied_now[cold_copy]] = refusal
+    return ColdCopies(sha256_by_source_file, refusal_by_source_file, reused_count)
+
+
+def groups_refused_by_copies(groups, refusal_by_source_file):
+    refused_source_files, refused_indexes = dict(refusal_by_source_file), {}
+    while True:
+        newly_refused = {index: next(refused_source_files[file.source_file] for file in group if file.source_file in refused_source_files)
+                         for index, group in enumerate(groups)
+                         if index not in refused_indexes and any(file.source_file in refused_source_files for file in group)}
+        if not newly_refused:
+            return refused_indexes
+        refused_indexes.update(newly_refused)
+        for index, reason in newly_refused.items():
+            for file in groups[index]:
+                refused_source_files.setdefault(file.source_file, f'a name of its file sits in a refused group: {reason}')
+
+
+def cold_manifest_rows(files, sha256_by_source_file):
     first_names, name_counts = first_name_by_source_file(files), names_by_source_file(files)
     moved_names = {os.path.normcase(str(file.path)) for file in files}
-    rows, sha256_by_first_name = [], {}
+    rows = []
     for file in files:
         first_name = first_names[file.source_file]
-        if first_name == file.relative:
-            sha256_by_first_name[file.relative] = copy_with_verified_sha256(file.path, cold_folder / file.relative, file.modification_time_ns,
-                                                                            pinned_sha256_by_source_file.get(file.source_file))
         other_names = names_outside_the_move(file, moved_names) if first_name == file.relative and name_counts[file.source_file] < file.link_count else []
-        rows.append([file.relative, file.byte_count, sha256_by_first_name[first_name], file.modification_time_ns,
+        rows.append([file.relative, file.byte_count, sha256_by_source_file[file.source_file], file.modification_time_ns,
                      None if first_name == file.relative else first_name, file.link_count, other_names])
     return rows
 
 
+def unfinished_cold_folders(cold_checkout_folder, prefix, pointer_folder):
+    return sorted(folder for folder in (cold_checkout_folder.glob(prefix + '*') if cold_checkout_folder.is_dir() else [])
+                  if folder.is_dir() and not (folder / COLD_MANIFEST_NAME).exists() and not (pointer_folder / (folder.name + '.json')).exists())
+
+
+def cold_folder_to_resume_or_start(cold_checkout_folder, prefix, pointer_folder, date_text):
+    unfinished = unfinished_cold_folders(cold_checkout_folder, prefix, pointer_folder)
+    if len(unfinished) > 1:
+        raise ColdArtifactsError(f'more than one unfinished cold move waits to be resumed: {", ".join(folder.as_posix() for folder in unfinished)}')
+    if unfinished:
+        return unfinished[0], True
+    return cold_checkout_folder / unused_cold_folder_name(prefix, cold_checkout_folder, pointer_folder, date_text), False
+
+
 def move_files_to_cold_folder(move_kind, source_folder, cold_folder, pointer_path, groups, pinned_sha256_by_source_file, require_sources_unchanged):
-    files = [file for group in groups for file in group]
+    copies = cold_copies_of(cold_folder, [file for group in groups for file in group], pinned_sha256_by_source_file)
+    refused_indexes = groups_refused_by_copies(groups, copies.refusal_by_source_file)
+    moving_groups = [group for index, group in enumerate(groups) if index not in refused_indexes]
     try:
-        rows = copied_rows(cold_folder, files, pinned_sha256_by_source_file)
-        require_copies_on_disk({cold_folder / row[0]: row[2] for row in rows if row[4] is None})
         require_sources_unchanged()
     except (ValueError, OSError) as error:
         raise ColdArtifactsError(f'{error}; nothing was removed, and the copies made so far stay in {cold_folder}') from error
     manifest_bytes = canonical_json_bytes({'schemaVersion': COLD_MANIFEST_SCHEMA_VERSION, 'moveKind': move_kind, 'sourceFolder': Path(source_folder).as_posix(),
-                                           'coldFolder': cold_folder.as_posix(), 'files': rows})
+                                           'coldFolder': cold_folder.as_posix(),
+                                           'files': cold_manifest_rows([file for group in moving_groups for file in group], copies.sha256_by_source_file)})
     write_durable_bytes(cold_folder / COLD_MANIFEST_NAME, manifest_bytes)
     write_durable_bytes(pointer_path, manifest_bytes)
-    return remove_name_groups(groups)
+    removed_groups, removal_refusals = remove_name_groups(moving_groups)
+    copy_refusals = [{'names': [file.relative for file in groups[index]], 'reason': reason} for index, reason in sorted(refused_indexes.items())]
+    return removed_groups, copy_refusals + removal_refusals, copies.reused_count
 
 
 def read_cold_manifest(pointer_path, move_kind):
@@ -115,7 +173,7 @@ def run_cold_folder_restore(pointer_path, move_kind):
         link_source = (folder / linked_to if linked_to is not None
                        else existing_link_source([*linked_names.get(relative, []), *other_names], byte_count, sha256))
         if link_source is None:
-            copy_with_verified_sha256(cold_folder / relative, destination, modification_time_ns, sha256)
+            copy_with_verified_sha256(cold_folder / relative, destination, modification_time_ns, sha256, byte_count)
             copied_sha256_by_destination[destination] = sha256
         else:
             os.link(link_source, destination)

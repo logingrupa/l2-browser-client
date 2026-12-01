@@ -65,7 +65,7 @@ class GroupedNameRemovalTests(unittest.TestCase):
         destination = self.folder / 'copies' / 'first.bin'
         with patch.object(durable_cold_copies, 'write_hashed_source_chunks', copy_a_flipped_cached_page):
             with self.assertRaisesRegex(DurableCopyError, 'cached pages differ from the disk'):
-                copy_with_verified_sha256(self.first, destination, PAST_MODIFICATION_TIME_NS, None)
+                copy_with_verified_sha256(self.first, destination, PAST_MODIFICATION_TIME_NS, None, self.first.stat().st_size)
         self.assertEqual(list((self.folder / 'copies').iterdir()), [])
 
 
