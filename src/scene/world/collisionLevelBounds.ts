@@ -1,0 +1,22 @@
+import { worldPositionToSource, type SourcePosition, type WorldPosition } from "../../world/sourceFrame";
+import { enclosingPointBounds, type CollisionPointBounds, type CollisionWorld } from "./movement/core/collisionWorld";
+import { singleLineCheck, type LineCheckHit } from "./movement/core/lineCheck";
+import type { MovementNativeRules } from "./movement/core/movementRules";
+
+export interface WorldBounds {
+  readonly minimum: WorldPosition;
+  readonly maximum: WorldPosition;
+}
+
+const zeroExtent = { x: 0, y: 0, z: 0 };
+
+export function collisionLevelSourceBounds(world: CollisionWorld, loadedTerrainBounds: WorldBounds): CollisionPointBounds {
+  const terrainSourceBounds = { minimum: worldPositionToSource(loadedTerrainBounds.minimum), maximum: worldPositionToSource(loadedTerrainBounds.maximum) };
+  const bspPointBounds = world.bspPointBounds();
+  return enclosingPointBounds(bspPointBounds === null ? [terrainSourceBounds] : [terrainSourceBounds, bspPointBounds])!;
+}
+
+export function firstCollisionBelow(world: CollisionWorld, start: SourcePosition, levelBounds: CollisionPointBounds, rules: MovementNativeRules): LineCheckHit | null {
+  const end = { x: start.x, y: start.y, z: levelBounds.minimum.z - rules.pawn.maxStepHeight };
+  return end.z < start.z ? singleLineCheck(world, { start, end, extent: zeroExtent }, rules) : null;
+}

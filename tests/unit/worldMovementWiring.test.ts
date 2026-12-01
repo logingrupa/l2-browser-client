@@ -12,7 +12,10 @@ import { wireWorldMovement, type WorldMovement } from "../../src/runtime/worldMo
 import type { TileCollisionLoad } from "../../src/runtime/tileCollisionCells";
 import { createCollisionWorldNavigation } from "../../src/runtime/collisionWorldNavigation";
 import { readCollisionFixturePayload } from "../support/nativeTileCollisionFixture";
-import { collisionTileArrays, emptyChunkArrays, fixtureCellId, fixtureTileId, type BoxVolumeDeclaration } from "../fixtures/movement/movementCollisionFixtures";
+import {
+  collisionTileArrays, emptyChunkArrays, fixtureCellId, fixtureTileId, wallTreeArrays, type BoxVolumeDeclaration,
+} from "../fixtures/movement/movementCollisionFixtures";
+import type { TypedPayloadFixtureArray } from "../support/typedPayloadFixture";
 import { blockingBox, committedMoveTypes, floorSlab, pawnRules, sourcedHumanFighterSpeed } from "../fixtures/movement/pawnWorldFixtures";
 import { servedCharacterZeroPresentation } from "../support/localPlayerPresentationFixture";
 
@@ -23,14 +26,14 @@ const loadedBounds = { minimum: { x: -20, y: -5, z: -20 }, maximum: { x: 20, y: 
 const releases: (() => void)[] = [];
 afterEach(() => { for (const release of releases.splice(0).reverse()) release(); });
 
-function boxCellLoader(boxes: readonly BoxVolumeDeclaration[]) {
+function boxCellLoader(boxes: readonly BoxVolumeDeclaration[], bspTreeArrays?: readonly TypedPayloadFixtureArray[]) {
   let resolveLoad!: () => void;
   const gate = new Promise<void>(resolve => { resolveLoad = resolve; });
   const load = async (world: CollisionWorld): Promise<TileCollisionLoad> => {
     await gate;
     world.requireCell(fixtureCellId, fixtureFootprint);
     world.addCell(fixtureCellId, decodeNativeTileCollisionCell(readCollisionFixturePayload(emptyChunkArrays()), { cellId: fixtureCellId, tileId: fixtureTileId }));
-    world.setCollisionTile(decodeNativeTileCollision(readCollisionFixturePayload(collisionTileArrays(undefined, boxes)), fixtureTileId));
+    world.setCollisionTile(decodeNativeTileCollision(readCollisionFixturePayload(collisionTileArrays(bspTreeArrays, boxes)), fixtureTileId));
     return { tileId: fixtureTileId, residentCellIds: [fixtureCellId], chunkGaps: [] };
   };
   return { load, resolveLoad };
@@ -213,6 +216,31 @@ describe("world movement wiring", () => {
     await new Promise(resolve => setTimeout(resolve, 0));
     const [height] = movement.collisionSurfaceHeightsAt(1, .5);
     expect(height).toBeCloseTo(0, 1);
+  });
+
+  it("reaches a hall floor below the loaded terrain bounds when a resident BSP tree reaches lower, and only then", async () => {
+    const hallFloorTopZ = -800, terrainAtFloorZero = { minimum: { x: -1, y: 0, z: -1 }, maximum: { x: 1, y: 0, z: 1 } };
+    const wiredHall = async (bspTreeArrays?: readonly TypedPayloadFixtureArray[]) => {
+      const engine = new NullEngine(), scene = new Scene(engine);
+      const camera = new ArcRotateCamera("follow", 0, 1, 4, Vector3.Zero(), scene);
+      const adapter = new NativeSliceAdapter({ x: 0, y: 0, z: 0 }, servedCharacterZeroPresentation, { walkSupported: true, speed: sourcedHumanFighterSpeed, collision: { radius: 9, height: 23 }, moveTypes: committedMoveTypes });
+      const loader = boxCellLoader([floorSlab(hallFloorTopZ)], bspTreeArrays);
+      const movement = wireWorldMovement({ adapter, initialSpawns: adapter.initialSpawnEvents(), camera, rules: pawnRules, collisionWorld: createCollisionWorld(), loadCollisionCells: loader.load,
+        loadedBounds: terrainAtFloorZero, localPlayerId, localWalkAnimationFramesInMove: null, signal: new AbortController().signal });
+      releases.push(() => { movement.release(); adapter.dispose(); scene.dispose(); engine.dispose(); });
+      loader.resolveLoad();
+      await new Promise(resolve => setTimeout(resolve, 0));
+      return movement;
+    };
+    const hallFloorY = hallFloorTopZ / 100, rootAboveHallFloor = { x: 0, y: hallFloorY + .23, z: 0 };
+    const hall = await wiredHall(wallTreeArrays());
+    expect(hall.groundBelow(rootAboveHallFloor)!.y).toBeCloseTo(hallFloorY, 1);
+    expect(hall.collisionSurfaceHeightsAt(0, 0)[0]).toBeCloseTo(hallFloorY, 1);
+    expect(hall.destinationAlongRay({ x: 0, y: -1, z: 0 }, { x: 0, y: -1, z: 0 })!.y).toBeCloseTo(hallFloorY, 1);
+    const terrainOnly = await wiredHall();
+    expect(terrainOnly.groundBelow(rootAboveHallFloor)).toBeNull();
+    expect(terrainOnly.collisionSurfaceHeightsAt(0, 0)).toEqual([]);
+    expect(terrainOnly.destinationAlongRay({ x: 0, y: -1, z: 0 }, { x: 0, y: -1, z: 0 })).toBeNull();
   });
 
   it("counts a malformed or unknown-entity movement record instead of throwing out of the adapter", () => {

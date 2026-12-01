@@ -1,3 +1,4 @@
+import type { Vector3 } from "../../../../shared/math/vector3";
 import { seamlessTileIdOf } from "../../../../shared/seamlessMapIndex";
 import type { CollisionBspTree, CollisionCell, CollisionTile } from "./collisionCell";
 import { chunkOwnsPosition, type ChunkOwnershipRectangle } from "./collisionCellOwnership";
@@ -28,6 +29,11 @@ export interface CollisionLevelScope {
   readonly attachedTileIds: readonly string[];
 }
 
+export interface CollisionPointBounds {
+  readonly minimum: Vector3;
+  readonly maximum: Vector3;
+}
+
 export interface CollisionWorldInspection {
   readonly requiredCellCount: number;
   readonly residentCellCount: number;
@@ -48,7 +54,7 @@ export interface CollisionWorld {
   collisionReadiness(position: CollisionHorizontalPosition): CollisionReadiness;
   setCollisionTile(tile: CollisionTile): void;
   collisionTile(tileId: string): CollisionTile | null;
-  lowestBspPointZ(): number | null;
+  bspPointBounds(): CollisionPointBounds | null;
   residentCells(): readonly CollisionCell[];
   residentTiles(): readonly CollisionTile[];
   inspection(): CollisionWorldInspection;
@@ -58,15 +64,28 @@ export interface CollisionWorld {
 export const terrainTraceSlidingTerrainGap = "terrain-trace-sliding-terrain-unported";
 
 const compareIdentifiers = (left: string, right: string) => left < right ? -1 : left > right ? 1 : 0;
-const lowestPointZByBspTree = new WeakMap<CollisionBspTree, number>();
+const pointBoundsByBspTree = new WeakMap<CollisionBspTree, CollisionPointBounds | null>();
 
-function lowestPointZOfBspTree(tree: CollisionBspTree): number {
-  const cached = lowestPointZByBspTree.get(tree);
+function pointBoundsOfBspTree(tree: CollisionBspTree): CollisionPointBounds | null {
+  const cached = pointBoundsByBspTree.get(tree);
   if (cached !== undefined) return cached;
-  let lowestZ = Infinity;
-  for (let zIndex = 2; zIndex < tree.points.length; zIndex += 3) lowestZ = Math.min(lowestZ, tree.points[zIndex]!);
-  lowestPointZByBspTree.set(tree, lowestZ);
-  return lowestZ;
+  const minimum = { x: Infinity, y: Infinity, z: Infinity }, maximum = { x: -Infinity, y: -Infinity, z: -Infinity };
+  for (let pointStart = 0; pointStart + 2 < tree.points.length; pointStart += 3) {
+    const x = tree.points[pointStart]!, y = tree.points[pointStart + 1]!, z = tree.points[pointStart + 2]!;
+    minimum.x = Math.min(minimum.x, x); minimum.y = Math.min(minimum.y, y); minimum.z = Math.min(minimum.z, z);
+    maximum.x = Math.max(maximum.x, x); maximum.y = Math.max(maximum.y, y); maximum.z = Math.max(maximum.z, z);
+  }
+  const bounds = tree.points.length < 3 ? null : { minimum, maximum };
+  pointBoundsByBspTree.set(tree, bounds);
+  return bounds;
+}
+
+export function enclosingPointBounds(boundsList: readonly CollisionPointBounds[]): CollisionPointBounds | null {
+  if (boundsList.length === 0) return null;
+  const extremeCorner = (side: keyof CollisionPointBounds, extreme: (...values: number[]) => number): Vector3 => ({
+    x: extreme(...boundsList.map(bounds => bounds[side].x)), y: extreme(...boundsList.map(bounds => bounds[side].y)), z: extreme(...boundsList.map(bounds => bounds[side].z)),
+  });
+  return { minimum: extremeCorner("minimum", Math.min), maximum: extremeCorner("maximum", Math.max) };
 }
 
 function requireCellId(cellId: unknown, operation: string): asserts cellId is string {
@@ -150,9 +169,8 @@ export function createCollisionWorld(): CollisionWorld {
     collisionTile(tileId) {
       return tilesByTileId.get(tileId) ?? null;
     },
-    lowestBspPointZ() {
-      const lowestZ = Math.min(...[...tilesByTileId.values()].map(tile => lowestPointZOfBspTree(tile.bspTree)));
-      return Number.isFinite(lowestZ) ? lowestZ : null;
+    bspPointBounds() {
+      return enclosingPointBounds([...tilesByTileId.values()].flatMap(tile => pointBoundsOfBspTree(tile.bspTree) ?? []));
     },
     residentCells() {
       return [...cellsByCellId.keys()].sort(compareIdentifiers).map(cellId => cellsByCellId.get(cellId)!);

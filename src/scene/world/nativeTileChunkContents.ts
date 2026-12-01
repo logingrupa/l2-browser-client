@@ -9,7 +9,7 @@ import { fetchVerifiedNativeResource } from "../../assets/native/fetchVerifiedNa
 import { decodeNativeJsonResource, loadNativeGlbContainer, validateSectionGlb } from "./nativeWorldGeometry";
 import type { CollisionPrimitive } from "./movement/core/collisionTrace";
 import type { CollisionWorld } from "./movement/core/collisionWorld";
-import { singleLineCheck } from "./movement/core/lineCheck";
+import { collisionLevelSourceBounds, firstCollisionBelow, type WorldBounds } from "./collisionLevelBounds";
 import { chunkOwnsPosition, type ChunkOwnershipRectangle } from "./movement/core/collisionCellOwnership";
 import type { NativeTileBspChunk, NativeTileSpawnAnchor, NativeTileTerrainChunk } from "./loadNativeTileChunks";
 import { parseNativeBspSectionExtras, type NativeTileBspResource } from "./nativeBspResources";
@@ -48,7 +48,6 @@ const maximumChunkTerrainBytes = 128 * 1024 * 1024;
 const maximumChunkBspBytes = 128 * 1024 * 1024;
 const tileSpawnAnchorRule = "authored PlayerStart XY owned by the chunk (GetSWMapXY tile, integer half-open sector rectangle); first collision hit below the authored location; authored Z kept as a diagnostic";
 const staticMeshStep = "meshes";
-const zeroExtent = { x: 0, y: 0, z: 0 };
 
 export const tileAnchorOutsideChunkFootprints = "tile-anchor-outside-every-chunk-footprint";
 export const tileAnchorHasNoFloor = "tile-anchor-has-no-floor";
@@ -61,12 +60,8 @@ export function authoredAnchorPosition(manifest: NativeTileManifest): Vector3 {
   return new Vector3(world.x, world.y, world.z);
 }
 
-export function collisionFloorBelow(world: CollisionWorld, authored: Vector3, lowestTerrainHeightMetres: number): TileAnchorFloor | null {
-  const start = worldPositionToSource(authored);
-  const lowestTerrainZ = worldPositionToSource({ x: authored.x, y: lowestTerrainHeightMetres, z: authored.z }).z;
-  const end = { ...start, z: Math.min(lowestTerrainZ, world.lowestBspPointZ() ?? Infinity) - committedMovementRules.pawn.maxStepHeight };
-  if (!(end.z < start.z)) return null;
-  const hit = singleLineCheck(world, { start, end, extent: zeroExtent }, committedMovementRules);
+export function collisionFloorBelow(world: CollisionWorld, authored: Vector3, loadedTerrainBounds: WorldBounds): TileAnchorFloor | null {
+  const hit = firstCollisionBelow(world, worldPositionToSource(authored), collisionLevelSourceBounds(world, loadedTerrainBounds), committedMovementRules);
   if (hit === null) return null;
   const floor = sourcePositionToWorld(hit.location);
   return { position: new Vector3(floor.x, floor.y, floor.z), primitiveKind: hit.primitive.kind };

@@ -6,7 +6,8 @@ import {
   sourceDistanceToWorld, sourceHeadingToWorldYaw, sourcePositionToWorld, worldDistanceToSource, worldPositionToSource, type SourcePosition,
   type WorldPosition,
 } from "../world/sourceFrame";
-import type { CollisionWorld, CollisionWorldInspection } from "../scene/world/movement/core/collisionWorld";
+import type { CollisionPointBounds, CollisionWorld, CollisionWorldInspection } from "../scene/world/movement/core/collisionWorld";
+import { collisionLevelSourceBounds, firstCollisionBelow, type WorldBounds } from "../scene/world/collisionLevelBounds";
 import type { MovementNativeRules } from "../scene/world/movement/core/movementRules";
 import { traceClickDestination } from "../scene/world/movement/core/clickTrace";
 import { calculateBehindView, type BehindView } from "../scene/world/movement/core/behindViewCamera";
@@ -15,11 +16,6 @@ import {
   createMovementPresenter, MovementPresenterError, type MovementIntent, type MovementPresenterInspection, type MovementWalkTrace,
 } from "../scene/world/movement/movementPresenter";
 import type { TileCollisionLoad } from "./tileCollisionCells";
-
-export interface WorldBounds {
-  readonly minimum: WorldPosition;
-  readonly maximum: WorldPosition;
-}
 
 export interface WorldMovementOptions {
   readonly adapter: Pick<GameWorldAdapter, "subscribe" | "dispatch">;
@@ -93,9 +89,9 @@ function clampToCameraRadiusLimits(camera: ArcRotateCamera, radius: number): num
   return camera.upperRadiusLimit === null ? raised : Math.min(raised, camera.upperRadiusLimit);
 }
 
-function boundsDiagonalSourceLength(bounds: WorldBounds): number {
+function boundsDiagonalSourceLength(bounds: CollisionPointBounds): number {
   const { minimum, maximum } = bounds;
-  return worldDistanceToSource(Math.hypot(maximum.x - minimum.x, maximum.y - minimum.y, maximum.z - minimum.z));
+  return Math.hypot(maximum.x - minimum.x, maximum.y - minimum.y, maximum.z - minimum.z);
 }
 
 export function wireWorldMovement(options: WorldMovementOptions): WorldMovement {
@@ -134,12 +130,13 @@ export function wireWorldMovement(options: WorldMovementOptions): WorldMovement 
     const mode = pawnOf(localPlayerId)?.mode;
     return mode === "swimming" || mode === "flying";
   };
+  const levelBounds = () => options.loadedBounds === null ? null : collisionLevelSourceBounds(collisionWorld, options.loadedBounds);
   const verticalProbe = (x: number, z: number) => {
-    const bounds = options.loadedBounds;
+    const bounds = levelBounds();
     if (bounds === null) return null;
     if (!Number.isFinite(x) || !Number.isFinite(z)) throw new RangeError("collisionSurfaceHeightsAt needs finite x and z metres.");
-    const top = worldPositionToSource({ x, y: bounds.maximum.y, z }), bottom = worldPositionToSource({ x, y: bounds.minimum.y, z });
-    return { start: { ...top, z: top.z + rules.pawn.maxStepHeight }, end: { ...bottom, z: bottom.z - rules.pawn.maxStepHeight } };
+    const column = worldPositionToSource({ x, y: 0, z });
+    return { start: { ...column, z: bounds.maximum.z + rules.pawn.maxStepHeight }, end: { ...column, z: bounds.minimum.z - rules.pawn.maxStepHeight } };
   };
   return {
     collisionWorld,
@@ -163,10 +160,11 @@ export function wireWorldMovement(options: WorldMovementOptions): WorldMovement 
     },
     skillCastTurn: entityId => ({ start: targetEntityId => presenter.startSkillCastTurn(entityId, targetEntityId), end: () => presenter.endSkillCastTurn(entityId) }),
     destinationAlongRay(origin, direction) {
-      if (status !== "resident" || options.loadedBounds === null) return null;
+      const bounds = levelBounds();
+      if (status !== "resident" || bounds === null) return null;
       const destination = traceClickDestination(collisionWorld, {
         origin: worldPositionToSource(origin), direction: worldPositionToSource(direction),
-        loadedBoundsLength: boundsDiagonalSourceLength(options.loadedBounds), swimsOrFlies: localSwimsOrFlies(),
+        loadedBoundsLength: boundsDiagonalSourceLength(bounds), swimsOrFlies: localSwimsOrFlies(),
       }, rules);
       return destination === null ? null : sourcePositionToWorld(destination);
     },
@@ -195,14 +193,12 @@ export function wireWorldMovement(options: WorldMovementOptions): WorldMovement 
       return hit === null ? [] : [sourcePositionToWorld(hit.location).y];
     },
     groundBelow(feetPosition) {
-      const bounds = options.loadedBounds;
-      if (bounds === null || status !== "resident" || ![feetPosition.x, feetPosition.y, feetPosition.z].every(Number.isFinite)) return null;
+      if (options.loadedBounds === null || status !== "resident" || ![feetPosition.x, feetPosition.y, feetPosition.z].every(Number.isFinite)) return null;
       const revision = collisionWorld.inspection().revision, key = `${revision}:${feetPosition.x}:${feetPosition.y}:${feetPosition.z}`;
       if (groundByQuery.has(key)) return groundByQuery.get(key)!;
       const feet = worldPositionToSource(feetPosition);
-      const start = { x: feet.x, y: feet.y, z: feet.z + rules.pawn.maxStepHeight };
-      const end = worldPositionToSource({ x: feetPosition.x, y: bounds.minimum.y, z: feetPosition.z });
-      const hit = end.z >= start.z ? null : singleLineCheck(collisionWorld, { start, end, extent: zeroExtent }, rules);
+      const hit = firstCollisionBelow(collisionWorld, { x: feet.x, y: feet.y, z: feet.z + rules.pawn.maxStepHeight },
+        collisionLevelSourceBounds(collisionWorld, options.loadedBounds), rules);
       const ground = hit === null ? null : sourcePositionToWorld(hit.location);
       if (groundByQuery.size >= groundQueryLimit) groundByQuery.delete(groundByQuery.keys().next().value!);
       groundByQuery.set(key, ground);

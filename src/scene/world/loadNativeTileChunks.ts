@@ -120,7 +120,7 @@ export async function loadNativeTileChunks(scene: Scene, signal: AbortSignal, ti
     const authoredAnchor = authoredAnchorPosition(manifest);
     const terrainExtent = nativeMeshBounds(loaded.flatMap(entry => entry.meshes));
     const placement = anchorOnChunkFloor(tile.residencyChunks, manifest, authoredAnchor,
-      authored => collisionFloorBelow(anchorCollisionWorld, authored, terrainExtent.minimum.y));
+      authored => collisionFloorBelow(anchorCollisionWorld, authored, terrainExtent));
     const anchorTerrain = loadedTerrainByChunkId.get(placement.chunk.chunkId);
     if (anchorTerrain === undefined) throw new Error(`Native tile anchor chunk ${placement.chunk.chunkId} has no loaded terrain.`);
     const anchor = tileSpawnAnchor(manifest, authoredAnchor, placement);

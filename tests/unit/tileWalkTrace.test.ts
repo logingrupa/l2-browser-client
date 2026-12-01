@@ -112,6 +112,7 @@ const worldVector = (source: SourcePosition) => {
 
 const fixtureCandidate = (chunkId: string, minimumX: number, maximumX: number): TileAnchorCandidate =>
   ({ tileId: "90_90", chunkId, ownership: { minimumX, minimumY: -1000, maximumX, maximumY: 1000 } });
+const flatTerrainBoundsAt = (heightMetres: number) => ({ minimum: { x: -1, y: heightMetres, z: -1 }, maximum: { x: 1, y: heightMetres, z: 1 } });
 const authoredAtOrigin = { anchor: { location: [0, 0, 200] } } as unknown as NativeTileManifest;
 
 describe("tile walk failure classes at their root cause", () => {
@@ -130,7 +131,7 @@ describe("tile walk failure classes at their root cause", () => {
 
   it("fell-to-level-bottom: feet half a unit under the collision terrain fall through it, and the collision floor anchor stands the pawn on it", () => {
     const authored = worldVector({ x: -500, y: 0, z: 200 });
-    const floor = collisionFloorBelow(flatTerrainWorld(), authored, -1)!;
+    const floor = collisionFloorBelow(flatTerrainWorld(), authored, flatTerrainBoundsAt(-1))!;
     expect(floor.primitiveKind).toBe("terrain");
     const floorFeet = worldPositionToSource(floor.position);
     expect(floorFeet.z).toBeGreaterThanOrEqual(0);
@@ -151,7 +152,7 @@ describe("tile walk failure classes at their root cause", () => {
   it("tile-did-not-start: the anchor takes the chunk that owns the authored XY and the first collision hit below it", () => {
     const authored = worldVector({ x: 0, y: 0, z: 200 });
     const placement = anchorOnChunkFloor([fixtureCandidate("chunk-0-0", -2000, 0), fixtureCandidate("chunk-1-0", 0, 2000)], authoredAtOrigin, authored,
-      position => collisionFloorBelow(boxVolumeWorld([floorSlab(0)]), position, -1));
+      position => collisionFloorBelow(boxVolumeWorld([floorSlab(0)]), position, flatTerrainBoundsAt(-1)));
     expect(placement.chunk.chunkId).toBe("chunk-1-0");
     expect(placement.floor.primitiveKind).toBe("volume");
     expect(placement.floor.position.y).toBeGreaterThanOrEqual(0);
@@ -163,9 +164,9 @@ describe("tile walk failure classes at their root cause", () => {
 
   it("tile-did-not-start: a floor probe ends maxStepHeight below the lowest loaded terrain and finds nothing for an authored location below it", () => {
     const world = boxVolumeWorld([floorSlab(0)]);
-    expect(collisionFloorBelow(world, worldVector({ x: 0, y: 0, z: 200 }), 1 + pawnRules.pawn.maxStepHeight / 100)).toBeNull();
-    expect(collisionFloorBelow(world, worldVector({ x: 0, y: 0, z: 200 }), pawnRules.pawn.maxStepHeight / 100 - 0.01)).toMatchObject({ primitiveKind: "volume" });
-    expect(collisionFloorBelow(world, worldVector({ x: 0, y: 0, z: -300 }), -1)).toBeNull();
+    expect(collisionFloorBelow(world, worldVector({ x: 0, y: 0, z: 200 }), flatTerrainBoundsAt(1 + pawnRules.pawn.maxStepHeight / 100))).toBeNull();
+    expect(collisionFloorBelow(world, worldVector({ x: 0, y: 0, z: 200 }), flatTerrainBoundsAt(pawnRules.pawn.maxStepHeight / 100 - 0.01))).toMatchObject({ primitiveKind: "volume" });
+    expect(collisionFloorBelow(world, worldVector({ x: 0, y: 0, z: -300 }), flatTerrainBoundsAt(-1))).toBeNull();
   });
 
   it("fell-to-level-bottom: the walk trace marks a pawn resting within maxStepHeight of the lowest resident BSP point", () => {
@@ -183,7 +184,7 @@ describe("tile walk failure classes at their root cause", () => {
 
   it("tile-did-not-start: a floor probe reaches a floor below the loaded terrain when a resident BSP tree reaches lower", () => {
     const world = collisionWorldFromFixtures(emptyChunkArrays(), wallTreeArrays(), [floorSlab(-500)]);
-    expect(collisionFloorBelow(boxVolumeWorld([floorSlab(-500)]), worldVector({ x: 0, y: 0, z: 200 }), 0)).toBeNull();
-    expect(collisionFloorBelow(world, worldVector({ x: 0, y: 0, z: 200 }), 0)).toMatchObject({ primitiveKind: "volume" });
+    expect(collisionFloorBelow(boxVolumeWorld([floorSlab(-500)]), worldVector({ x: 0, y: 0, z: 200 }), flatTerrainBoundsAt(0))).toBeNull();
+    expect(collisionFloorBelow(world, worldVector({ x: 0, y: 0, z: 200 }), flatTerrainBoundsAt(0))).toMatchObject({ primitiveKind: "volume" });
   });
 });

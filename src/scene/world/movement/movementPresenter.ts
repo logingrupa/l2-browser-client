@@ -356,7 +356,7 @@ export function createMovementPresenter(options: MovementPresenterOptions): Move
       const pawn = pawnsByEntityId.get(entityId);
       if (pawn === undefined) return null;
       const { body } = pawn.simulation;
-      const endPosition = feetOf(pawn.simulation), levelBottomZ = collisionWorld.lowestBspPointZ();
+      const endPosition = feetOf(pawn.simulation), levelBottomZ = collisionWorld.bspPointBounds()?.minimum.z ?? null;
       return { physicsMode: body.mode, floorHit: floorHitOf(body.floor), lastMoveResult: pawn.lastMoveResult, fallStartPosition: pawn.fallStartPosition, endPosition,
         restsOnLevelBottom: levelBottomZ !== null && endPosition.z - levelBottomZ <= rules.pawn.maxStepHeight,
         residentCellIds: collisionWorld.residentCells().map(cell => cell.cellId) };
