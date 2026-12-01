@@ -7,6 +7,7 @@ import { nativeSandboxPresentation } from "../../src/scene/presentationConfigura
 import { localPlayerAndServedTargetEntityCount, nativeSandboxStaged, sandboxStartRoute } from "./nativeSandboxRoute";
 import { readServedSandboxTargetModel, readServedStartTileTerrainMaterials } from "./support/servedSandboxRecords";
 import { expectTerrainLayersDrawnFromServedListing, readStartTileTerrainLayers } from "./support/startTileTerrainLayers";
+import { servedStarterUpperBodyMaterial as starterMaterial } from "./support/servedStarterMaterial";
 
 const evidence = resolve(process.env.NATIVE_SLICE_EVIDENCE ?? "artifacts/native-parity/browser");
 const read = (page: Page) => page.evaluate(() => {
@@ -19,8 +20,6 @@ function sandboxTargetEntityId(snapshot: Awaited<ReturnType<typeof read>>): stri
   if (target?.status !== "spawned") throw new Error(`The sandbox target is not spawned: ${JSON.stringify(target)}`);
   return target.entityId;
 }
-const libraryMaterialName = (sourceObject: string) => `UE2 material: ${sourceObject}`;
-const starterMaterial = libraryMaterialName("MFighter.UpBody.MFighter_m001_t02_u");
 const hash = (bytes: string | Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 function object(value: unknown): Record<string, unknown> {
   if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error("Expected a source object.");
@@ -107,10 +106,10 @@ async function spawnedRootAboveRayHitBeyondCollisionHeightByFloorKind(): Promise
   const placement = JSON.parse(await readFile(resolve("tests/fixtures/movement/pawn-floor-placement-rm12.json"), "utf8")) as {
     floorFixtures: { primitive: string; branch: string; geometricBottomGapNominal: number }[] };
   const rules = JSON.parse(await readFile(resolve("recipes/world/movement-native-rules.json"), "utf8")) as { rows: { id: string; runtimeDefault: number }[] };
-  const closeFloorGap = (primitive: string) => placement.floorFixtures.find(row => row.primitive === primitive && row.branch === "close-floor-upward")!.geometricBottomGapNominal;
+  const downwardSettleGap = (primitive: string) => placement.floorFixtures.find(row => row.primitive === primitive && row.branch === "downward-settle")!.geometricBottomGapNominal;
   const rayBackoff = (id: string) => rules.rows.find(row => row.id === id)!.runtimeDefault;
-  return new Map([["terrain", closeFloorGap("Terrain") - rayBackoff("collision.backoff.terrain")],
-    ["bsp-tree", closeFloorGap("BSP") - rayBackoff("collision.backoff.bspRay")]]);
+  return new Map([["terrain", downwardSettleGap("Terrain") - rayBackoff("collision.backoff.terrain")],
+    ["bsp-tree", downwardSettleGap("BSP") - rayBackoff("collision.backoff.bspRay")]]);
 }
 
 function errorsFor(page: Page) {
@@ -166,7 +165,7 @@ test("native packages retain rigs, hold death, move and clean up", async ({ page
   const presentedPawns = await page.evaluate(() => window.__nativeSlice!.snapshot().movement!.presenter.pawns);
   const settledEntities = (await read(page)).entities;
   for (const actor of settledEntities) {
-    const [collisionSurfaceY] = await page.evaluate(({ x, z }) => window.__nativeSlice!.collisionSurfaceHeightsAt!(x, z), actor.position);
+    const collisionSurfaceY = await page.evaluate(position => window.__nativeSlice!.collisionFloorBelow!(position), actor.position);
     const pawn = presentedPawns.find(candidate => candidate.entityId === actor.id)!;
     expect(pawn).toMatchObject({ mode: "walking", heldReason: null, isMoving: false });
     const rootAboveRayHit = rootAboveRayHitBeyondCollisionHeight.get(pawn.floor!.kind)!;

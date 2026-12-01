@@ -4,9 +4,9 @@ import { resolve } from "node:path";
 import { localPlayerAndServedTargetEntityCount, nativeSandboxStaged, sandboxStartRoute } from "./nativeSandboxRoute";
 import { readServedCatalog, readServedSandboxTargetModel, readServedStartTile, type ServedStartTile } from "./support/servedSandboxRecords";
 import { waitForFullStartTileResidency } from "./support/startTileFullResidency";
+import { servedStarterUpperBodyMaterial as starterMaterial } from "./support/servedStarterMaterial";
 
 const evidence = resolve(process.env.NATIVE_REVEAL_EVIDENCE ?? "artifacts/private-preview/native-reveal");
-const starterMaterial = "MFighter.UpBody.MFighter_m001_t02_u";
 const servedDefaultCharacterModelId = "character-model:0";
 
 interface RevealSample {

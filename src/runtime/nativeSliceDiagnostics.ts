@@ -8,7 +8,7 @@ import type { WorldInterface } from "../ui/WorldInterface";
 import type { NativeSection } from "../scene/world/nativeWorldGeometry";
 import { inspectNativeGroundContact } from "../scene/world/nativeGroundContact";
 import type { WorldGroundContact } from "../world/WorldNavigation";
-import { worldPositionToSource, type SourcePosition } from "../world/sourceFrame";
+import { worldPositionToSource, type SourcePosition, type WorldPosition } from "../world/sourceFrame";
 import type { WorldEvent } from "../world/worldTypes";
 import { readWorldCanvasSize } from "../scene/projectPosition";
 import { entityBodyScreenPoint, worldPositionScreenPoint, type CanvasPoint } from "./entityBodyScreenPoint";
@@ -162,6 +162,7 @@ export function attachNativeSliceDiagnostics(inputs: NativeSliceDiagnosticInputs
     frameFlame: inputs.frameFlame,
     setCameraPose: inputs.setCameraPose,
     collisionSurfaceHeightsAt: (x: number, z: number) => inputs.movement.collisionSurfaceHeightsAt(x, z),
+    collisionFloorBelow: (position: WorldPosition) => inputs.movement.groundBelow(position)?.y ?? null,
     entityBodyScreenPoint(entityId: string) {
       const entity = inputs.registry.snapshot().find(presented => presented.id === entityId);
       const canvasSize = readWorldCanvasSize(scene);
@@ -221,4 +222,4 @@ declare global { interface Window { __nativeSlice?: { snapshot(): { entities: Re
   world?: (ReturnType<NativeSection["inspection"]> & { manifestSha256: string; sourceSpawn: number[]; nativeLocationMatch: string; collision: string;
     walkTrace: MovementWalkTrace | null }) | null;
   fps?: number; camera?: { target: number[]; alpha: number; beta: number; radius: number;
-    lowerRadiusLimit: number | null; upperRadiusLimit: number | null; lowerBetaLimit: number | null; upperBetaLimit: number | null } }; dispatch: NativeSliceAdapter["dispatch"]; performance(): Promise<ReturnType<typeof createWorldPerformanceProbe>>; captureAudio?(): MediaStream | null; holdCastClock?(request: CastClockHoldRequest): Promise<HeldCastFrame<OffscreenCanvas>>; releaseCastClock?(): void; copyNextRenderedFrame?(): Promise<OffscreenCanvas>; captureFrameVariants?(variants: readonly FrameVariant[]): Promise<FrameVariantCapture[]>; setTileCulling?(enabled: boolean): void; setWorldAudioEnabled?(enabled: boolean): void; setFlameReplay?(time: NativeFlameReplayTime): void; frameFlame?(placementId: string): void; setCameraPose?(pose: NativeSliceCameraPose): void; collisionSurfaceHeightsAt?(x: number, z: number): number[]; entityBodyScreenPoint?(entityId: string): CanvasPoint | null; worldPositionScreenPoint?(x: number, y: number, z: number): CanvasPoint | null; interactDoor?(id: string): void } } }
+    lowerRadiusLimit: number | null; upperRadiusLimit: number | null; lowerBetaLimit: number | null; upperBetaLimit: number | null } }; dispatch: NativeSliceAdapter["dispatch"]; performance(): Promise<ReturnType<typeof createWorldPerformanceProbe>>; captureAudio?(): MediaStream | null; holdCastClock?(request: CastClockHoldRequest): Promise<HeldCastFrame<OffscreenCanvas>>; releaseCastClock?(): void; copyNextRenderedFrame?(): Promise<OffscreenCanvas>; captureFrameVariants?(variants: readonly FrameVariant[]): Promise<FrameVariantCapture[]>; setTileCulling?(enabled: boolean): void; setWorldAudioEnabled?(enabled: boolean): void; setFlameReplay?(time: NativeFlameReplayTime): void; frameFlame?(placementId: string): void; setCameraPose?(pose: NativeSliceCameraPose): void; collisionSurfaceHeightsAt?(x: number, z: number): number[]; collisionFloorBelow?(position: WorldPosition): number | null; entityBodyScreenPoint?(entityId: string): CanvasPoint | null; worldPositionScreenPoint?(x: number, y: number, z: number): CanvasPoint | null; interactDoor?(id: string): void } } }
