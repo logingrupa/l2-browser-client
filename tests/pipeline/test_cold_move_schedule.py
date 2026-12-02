@@ -14,7 +14,7 @@ from native_store import cold_move_schedule
 from native_store.cold_file_moves import surveyed_file
 from native_store.cold_move_schedule import (ColdMoveStoppedForWindowError, ColdMoveWindowRefusedError, ColdMoveWindowGuard, cold_drive_of,
                                              read_drive_schedule, start_cold_move_window_guard)
-from native_store.cold_move_manifest import cold_copies_of, move_files_to_cold_folder
+from native_store.cold_move_manifest import bytes_already_in_cold_folder, cold_copies_of, move_files_to_cold_folder
 from native_store import durable_cold_copies
 from native_store.durable_cold_copies import copies_that_read_back_otherwise, flush_folders_of
 from native_store.grouped_name_removal import remove_name_groups
@@ -136,6 +136,32 @@ class ColdMoveScheduleTests(unittest.TestCase):
             with self.assertRaisesRegex(ColdMoveStoppedForWindowError, 'the window started'):
                 flush_folders_of([Path('C:/cold/a/first.bin'), Path('C:/cold/b/second.bin')], stop_on_the_second_folder)
         self.assertEqual(len(flushed), 1)
+
+    def test_the_scan_of_a_folder_to_resume_checks_the_window_before_each_cold_copy(self):
+        temporary_directory = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary_directory.cleanup)
+        folder = Path(temporary_directory.name).resolve()
+        cold_folder, files = folder / 'cold', []
+        for name in ('first.bin', 'second.bin', 'third.bin'):
+            (folder / name).write_bytes(name.encode())
+            (cold_folder / name).parent.mkdir(exist_ok=True)
+            (cold_folder / name).write_bytes(name.encode())
+            files.append(surveyed_file(name, folder / name))
+        stat, cold_copies_read = Path.stat, []
+
+        def record_cold_copy_reads(path, *arguments, **options):
+            if path.parent == cold_folder:
+                cold_copies_read.append(path.name)
+            return stat(path, *arguments, **options)
+
+        def stop_once_a_cold_copy_was_read():
+            if cold_copies_read:
+                raise ColdMoveStoppedForWindowError('the window started')
+
+        with patch.object(Path, 'stat', autospec=True, side_effect=record_cold_copy_reads):
+            with self.assertRaisesRegex(ColdMoveStoppedForWindowError, 'the window started'):
+                bytes_already_in_cold_folder(cold_folder, files, stop_once_a_cold_copy_was_read)
+        self.assertEqual(set(cold_copies_read), {'first.bin'})
 
     def test_the_drive_of_a_cold_location_is_its_upper_case_letter(self):
         self.assertEqual((cold_drive_of('d:/l2b-cold'), cold_drive_of(Path('Y:/l2b-cold/history'))), ('D:', 'Y:'))

@@ -513,6 +513,14 @@ class LaneHistoryWindowTests(LaneHistoryTestCase):
             move_lane_history(self.lane_checkout, Path('D:/l2b-cold-test-root-never-written'), reviewed_plan, MOVE_DATE)
         self.assertEqual((d_drive.accesses_from(window.window_start), d_drive.writes), ([], []))
 
+    def test_a_window_that_starts_while_the_move_reports_its_survey_stops_before_it_looks_for_a_folder_to_resume_on_d(self):
+        reviewed_plan = self.reviewed_plan()
+        d_drive = d_drive_with_free_bytes(self, 1000 * GIBIBYTE)
+        window = WindowAfterTheFirstCall(self, lane_history_command, 'history_report')
+        with self.assertRaisesRegex(ColdMoveStoppedForWindowError, 'lane history move stopped before the window'):
+            move_lane_history(self.lane_checkout, Path('D:/l2b-cold-test-root-never-written'), reviewed_plan, MOVE_DATE)
+        self.assertEqual((len(window.calls_made), d_drive.accesses_from(window.window_start), d_drive.writes), (1, [], []))
+
     def test_d_is_a_cold_root_and_a_move_that_would_leave_it_under_its_free_space_floor_is_refused(self):
         d_cold_root = Path('D:/l2b-cold-test-root-never-written')
         reviewed_plan = self.reviewed_plan()
