@@ -15,9 +15,14 @@ sys.path.insert(0, str(ROOT / 'scripts'))
 sys.path.insert(0, str(ROOT / 'tests' / 'pipeline'))
 
 from native_store import cold_file_moves, cold_move_manifest, move_unreferenced_served_files as served_prune_command
-from native_store.cold_file_moves import ColdArtifactsError
+from native_store.cold_file_moves import D_DRIVE_COLD_ROOT_FREE_BYTES_FLOOR, ColdArtifactsError
+from native_store.cold_move_schedule import ColdMoveStoppedForWindowError, ColdMoveWindowRefusedError
+from support.cold_move_windows import WindowAfterTheFirstCall, cold_root_with_free_bytes
 from native_store.move_unreferenced_served_files import move_unreferenced_served_files, plan_served_prune, run_served_prune_restore
+from native_store.unit_ledger import BATCH_MINIMUM_FREE_BYTES
 from native_store.verified_file_writes import sha256_hex
+from support.cold_move_windows import (GIBIBYTE, FakeColdMoveSchedule, d_drive_with_free_bytes, schedule_inside_the_church_relay_disk_window,
+                                       window_after_the_first_cold_copy, window_after_the_first_removed_group)
 from support.second_volume_simulation import simulate_a_second_volume
 from support.shared_lane_fixture import link_count, payload_of, write_file
 from test_merge_lane_store import LaneStoreFixture
@@ -58,9 +63,10 @@ class ServedStorePruneTests(unittest.TestCase):
         self.script_checkout = self.temporary_root / 'script-checkout'
         write_file(self.script_checkout / 'scripts' / 'step_sounds.py', b"STEP_SOUNDS = 'public/l2/step-sounds'\nSTORE = 'public/l2'\n")
         self.cold_root = self.temporary_root / 'cold'
+        FakeColdMoveSchedule(self)
         self.approved_names = self.temporary_root / 'approved' / 'served-names.tsv'
 
-    def simulate_an_hdd_cold_root(self):
+    def simulate_a_cold_volume(self):
         simulate_a_second_volume(self)
         hot_drives = patch.object(cold_file_moves, 'HOT_DRIVES', ())
         hot_drives.start()
@@ -93,7 +99,7 @@ class ServedStorePruneTests(unittest.TestCase):
             plan_served_prune(copied_store, None, self.script_checkout)
 
     def test_a_prune_then_a_restore_gives_back_every_file_with_its_bytes_and_time_and_records_link_counts(self):
-        self.simulate_an_hdd_cold_root()
+        self.simulate_a_cold_volume()
         before = tree_bytes_and_times(self.served_root)
         moved = self.move()
         self.assertEqual(tree_bytes_and_times(self.served_root), {**self.referenced_tree, 'step-sounds/step.wav': before['step-sounds/step.wav']})
@@ -111,15 +117,15 @@ class ServedStorePruneTests(unittest.TestCase):
         self.assertEqual((restored['relinkedToExistingNames'], link_count(self.old_texture)), (1, 2))
 
     def test_a_catalog_that_changes_before_the_move_or_during_the_copy_removes_nothing(self):
-        self.simulate_an_hdd_cold_root()
+        self.simulate_a_cold_volume()
         before = tree_bytes_and_times(self.served_root)
         with self.assertRaisesRegex(ColdArtifactsError, 'not the expected'):
             self.move('0' * 64)
         cold_copies_of = cold_move_manifest.cold_copies_of
         approved_names_sha256 = self.approved_names_sha256()
 
-        def copy_then_publish_a_new_catalog(cold_folder, files, pinned_sha256_by_source_file):
-            copies = cold_copies_of(cold_folder, files, pinned_sha256_by_source_file)
+        def copy_then_publish_a_new_catalog(cold_folder, files, pinned_sha256_by_source_file, require_before_next_window):
+            copies = cold_copies_of(cold_folder, files, pinned_sha256_by_source_file, require_before_next_window)
             catalog_path = self.served_root / 'catalog.json'
             catalog_path.write_bytes(catalog_path.read_bytes() + b'\n')
             return copies
@@ -151,13 +157,114 @@ class ServedStorePruneTests(unittest.TestCase):
                          sorted([sha256_hex(material_payload), sha256_hex(bundle_manifest)]))
 
     def test_a_prune_whose_names_differ_from_the_approved_list_moves_nothing(self):
-        self.simulate_an_hdd_cold_root()
+        self.simulate_a_cold_volume()
         approved_names_sha256 = self.approved_names_sha256()
         write_file(self.served_root / 'models' / 'old' / 'written-after-the-review.glb', b'not reviewed')
         before = tree_bytes_and_times(self.served_root)
         with self.assertRaisesRegex(ColdArtifactsError, '^1 names this move would take are not in the approved list'):
             self.move(approved_names_sha256=approved_names_sha256)
         self.assertEqual((tree_bytes_and_times(self.served_root), self.cold_root.exists()), (before, False))
+
+    def test_a_prune_and_a_restore_inside_the_church_relay_disk_window_are_refused_and_a_plan_runs(self):
+        self.simulate_a_cold_volume()
+        schedule = schedule_inside_the_church_relay_disk_window(self)
+        approved_names_sha256 = self.approved_names_sha256()
+        before = tree_bytes_and_times(self.served_root)
+        with self.assertRaisesRegex(ColdMoveWindowRefusedError, 'served store prune on [A-Z]: is refused on DATABASE-PC: inside church livestream'):
+            self.move(approved_names_sha256=approved_names_sha256)
+        self.assertEqual((tree_bytes_and_times(self.served_root), self.cold_root.exists()), (before, False))
+        self.assertEqual(plan_served_prune(self.served_root, self.catalog_sha256, self.script_checkout)['filesToMove'], 2)
+        schedule.active_window = None
+        moved = self.move(approved_names_sha256=approved_names_sha256)
+        schedule.active_window = {'reason': 'church livestream relay VM disk'}
+        with self.assertRaisesRegex(ColdMoveWindowRefusedError, 'served store prune restore on [A-Z]: is refused'):
+            run_served_prune_restore(moved['pointer'])
+        self.assertEqual((self.old_model.exists(), Path(moved['pointer']).is_file()), (False, True))
+
+    def test_a_prune_stops_before_its_next_copy_when_a_window_starts_and_a_rerun_resumes_it(self):
+        self.simulate_a_cold_volume()
+        approved_names_sha256 = self.approved_names_sha256()
+        before = tree_bytes_and_times(self.served_root)
+        window = window_after_the_first_cold_copy(self)
+        with self.assertRaisesRegex(ColdMoveStoppedForWindowError, 'served store prune stopped before the window'):
+            self.move(approved_names_sha256=approved_names_sha256)
+        unfinished = self.cold_root / 'main-checkout' / 'served-2026-12-01'
+        self.assertEqual((len(window.calls_made), tree_bytes_and_times(self.served_root), (unfinished / 'cold-manifest.json').exists()),
+                         (1, before, False))
+        window.end()
+        resumed = self.move(approved_names_sha256=approved_names_sha256)
+        self.assertEqual((resumed['coldFolder'], resumed['resumedColdFolder'], resumed['reusedColdCopies'], resumed['refusedGroups']),
+                         (unfinished.as_posix(), True, 1, []))
+        self.assertEqual((self.old_model.exists(), self.old_texture.exists()), (False, False))
+
+    def test_a_prune_stopped_after_its_first_removed_group_is_finished_by_a_rerun_into_a_new_folder(self):
+        self.simulate_a_cold_volume()
+        approved_names_sha256 = self.approved_names_sha256()
+        window = window_after_the_first_removed_group(self)
+        with self.assertRaisesRegex(ColdMoveStoppedForWindowError, 'a re-run after the window moves the names still in place into a new cold folder'):
+            self.move(approved_names_sha256=approved_names_sha256)
+        self.assertEqual((len(window.calls_made), self.old_model.exists() != self.old_texture.exists()), (1, True))
+        window.end()
+        finished = self.move(approved_names_sha256=approved_names_sha256)
+        self.assertEqual((Path(finished['coldFolder']).name, finished['refusedGroups']), ('served-2026-12-01-1', []))
+        self.assertEqual((self.old_model.exists(), self.old_texture.exists()), (False, False))
+
+    def test_a_restore_stopped_by_a_window_keeps_its_pointer_and_finishes_when_run_again(self):
+        self.simulate_a_cold_volume()
+        before = tree_bytes_and_times(self.served_root)
+        moved = self.move()
+        window = window_after_the_first_cold_copy(self)
+        with self.assertRaisesRegex(ColdMoveStoppedForWindowError, 'served store prune restore stopped before the window'):
+            run_served_prune_restore(moved['pointer'])
+        self.assertEqual((len(window.calls_made), Path(moved['pointer']).is_file()), (1, True))
+        window.end()
+        run_served_prune_restore(moved['pointer'])
+        self.assertEqual((tree_bytes_and_times(self.served_root), Path(moved['pointer']).exists()), (before, False))
+
+    def test_a_prune_onto_d_inside_a_window_is_refused_before_it_touches_d(self):
+        approved_names_sha256 = self.approved_names_sha256()
+        schedule_inside_the_church_relay_disk_window(self)
+        d_drive = d_drive_with_free_bytes(self, 1000 * GIBIBYTE)
+        with self.assertRaisesRegex(ColdMoveWindowRefusedError, 'served store prune on D: is refused'):
+            move_unreferenced_served_files(self.served_root, self.catalog_sha256, self.approved_names, approved_names_sha256, Path('D:/l2b-cold-test-root-never-written'),
+                                           self.script_checkout, PRUNE_DATE)
+        self.assertEqual((d_drive.accesses, d_drive.writes), ([], []))
+
+    def test_a_window_that_starts_while_the_prune_surveys_stops_before_it_touches_d(self):
+        approved_names_sha256 = self.approved_names_sha256()
+        d_drive = d_drive_with_free_bytes(self, 1000 * GIBIBYTE)
+        window = WindowAfterTheFirstCall(self, served_prune_command, 'survey_served_prune')
+        with self.assertRaisesRegex(ColdMoveStoppedForWindowError, 'served store prune stopped before the window'):
+            move_unreferenced_served_files(self.served_root, self.catalog_sha256, self.approved_names, approved_names_sha256, Path('D:/l2b-cold-test-root-never-written'),
+                                           self.script_checkout, PRUNE_DATE)
+        self.assertEqual((d_drive.accesses_from(window.window_start), d_drive.writes), ([], []))
+
+    def test_a_resumed_prune_near_the_free_space_floor_counts_the_copies_already_on_the_cold_root(self):
+        self.simulate_a_cold_volume()
+        approved_names_sha256 = self.approved_names_sha256()
+        window = window_after_the_first_cold_copy(self)
+        with self.assertRaisesRegex(ColdMoveStoppedForWindowError, 'served store prune stopped before the window'):
+            self.move(approved_names_sha256=approved_names_sha256)
+        window.end()
+        bytes_already_copied = Path(window.calls_made[0][1]).stat().st_size
+        cold_root_with_free_bytes(self, self.cold_root, len(OLD_MODEL_PAYLOAD) + len(OLD_TEXTURE_PAYLOAD) - bytes_already_copied + BATCH_MINIMUM_FREE_BYTES)
+        plan = plan_served_prune(self.served_root, self.catalog_sha256, self.script_checkout, self.cold_root)
+        self.assertEqual((plan['freeSpace']['bytesAlreadyOnColdRoot'], plan['freeSpace']['coldFloorRefusesTheMove']), (bytes_already_copied, False))
+        resumed = self.move(approved_names_sha256=approved_names_sha256)
+        self.assertEqual((resumed['resumedColdFolder'], resumed['reusedColdCopies'], resumed['refusedGroups']), (True, 1, []))
+
+    def test_d_is_a_cold_root_and_a_prune_that_would_leave_it_under_its_free_space_floor_is_refused(self):
+        d_cold_root = Path('D:/l2b-cold-test-root-never-written')
+        approved_names_sha256 = self.approved_names_sha256()
+        needed_bytes = len(OLD_MODEL_PAYLOAD) + len(OLD_TEXTURE_PAYLOAD)
+        d_drive = d_drive_with_free_bytes(self, needed_bytes + D_DRIVE_COLD_ROOT_FREE_BYTES_FLOOR - 1)
+        free_space = plan_served_prune(self.served_root, self.catalog_sha256, self.script_checkout, d_cold_root)['freeSpace']
+        self.assertEqual((free_space['coldFreeBytesFloor'], free_space['coldFloorRefusesTheMove']), (100 * GIBIBYTE, True))
+        before = tree_bytes_and_times(self.served_root)
+        with self.assertRaisesRegex(ColdArtifactsError, f'plus the floor of {100 * GIBIBYTE} exceed'):
+            move_unreferenced_served_files(self.served_root, self.catalog_sha256, self.approved_names, approved_names_sha256, d_cold_root,
+                                           self.script_checkout, PRUNE_DATE)
+        self.assertEqual((tree_bytes_and_times(self.served_root), d_drive.writes), (before, []))
 
     def test_the_command_line_refuses_a_move_outside_the_main_checkout_before_any_store_is_opened(self):
         self.addCleanup(os.chdir, os.getcwd())

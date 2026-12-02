@@ -6,7 +6,9 @@ from pathlib import Path
 from typing import NamedTuple
 
 from native_store.canonical_json import canonical_json_bytes
-from native_store.cold_file_moves import ColdArtifactsError, first_name_by_source_file, names_by_source_file, unused_cold_folder_name
+from native_store.cold_file_moves import (ColdArtifactsError, first_name_by_source_file, names_by_source_file, require_cold_free_bytes,
+                                          unused_cold_folder_name)
+from native_store.cold_move_schedule import ColdMoveStoppedForWindowError
 from native_store.durable_cold_copies import (copies_that_read_back_otherwise, copy_with_verified_sha256, flush_directory, flush_folders_of,
                                              require_copies_on_disk, reusable_cold_copy_sha256, write_durable_bytes)
 from native_store.grouped_name_removal import remove_name_groups
@@ -14,6 +16,7 @@ from native_store.hard_link_names import hard_link_paths
 from native_store.verified_file_writes import sha256_of_file
 
 COLD_MANIFEST_NAME = 'cold-manifest.json'
+RESTORED_COLD_MANIFEST_NAME = 'cold-manifest.restored.json'
 COLD_MANIFEST_SCHEMA_VERSION = 3
 COLD_MANIFEST_ROW_FIELD_COUNT = 7
 COLD_ARTIFACTS_MOVE_KIND = 'cold-artifacts'
@@ -32,7 +35,16 @@ class ColdCopies(NamedTuple):
     reused_count: int
 
 
-def cold_copies_of(cold_folder, files, pinned_sha256_by_source_file):
+def require_cold_free_bytes_before_writing(cold_folder, byte_count):
+    try:
+        require_cold_free_bytes(cold_folder, byte_count)
+    except ColdArtifactsError as error:
+        raise ColdArtifactsError(f'{error}; the move stopped before writing more to the cold root, nothing was removed, and the copies made so far '
+                                 f'stay in {cold_folder}') from error
+
+
+def cold_copies_of(cold_folder, files, pinned_sha256_by_source_file, require_before_next_window):
+    require_before_next_window()
     cold_folder.mkdir(parents=True, exist_ok=True)
     first_names = first_name_by_source_file(files)
     sha256_by_source_file, refusal_by_source_file, copied_now, reused_copies = {}, {}, {}, []
@@ -40,19 +52,27 @@ def cold_copies_of(cold_folder, files, pinned_sha256_by_source_file):
         if first_names[file.source_file] != file.relative:
             continue
         cold_copy, pinned_sha256 = cold_folder / file.relative, pinned_sha256_by_source_file.get(file.source_file)
+        require_before_next_window()
         try:
             reused_sha256 = reusable_cold_copy_sha256(file.path, cold_copy, pinned_sha256, file.byte_count)
-            if reused_sha256 is None:
-                sha256_by_source_file[file.source_file] = copy_with_verified_sha256(file.path, cold_copy, file.modification_time_ns, pinned_sha256,
-                                                                                    file.byte_count)
-                copied_now[cold_copy] = file.source_file
-            else:
-                sha256_by_source_file[file.source_file] = reused_sha256
-                reused_copies.append(cold_copy)
         except (ValueError, OSError) as error:
             refusal_by_source_file[file.source_file] = str(error)
-    flush_folders_of(reused_copies)
-    read_back_refusals = copies_that_read_back_otherwise({cold_copy: sha256_by_source_file[source_file] for cold_copy, source_file in copied_now.items()})
+            continue
+        if reused_sha256 is not None:
+            sha256_by_source_file[file.source_file] = reused_sha256
+            reused_copies.append(cold_copy)
+            continue
+        require_before_next_window()
+        require_cold_free_bytes_before_writing(cold_folder, file.byte_count)
+        try:
+            sha256_by_source_file[file.source_file] = copy_with_verified_sha256(file.path, cold_copy, file.modification_time_ns, pinned_sha256,
+                                                                                file.byte_count)
+            copied_now[cold_copy] = file.source_file
+        except (ValueError, OSError) as error:
+            refusal_by_source_file[file.source_file] = str(error)
+    flush_folders_of(reused_copies, require_before_next_window)
+    read_back_refusals = copies_that_read_back_otherwise({cold_copy: sha256_by_source_file[source_file] for cold_copy, source_file in copied_now.items()},
+                                                         require_before_next_window)
     for cold_copy, refusal in read_back_refusals.items():
         refusal_by_source_file[copied_now[cold_copy]] = refusal
     return ColdCopies(sha256_by_source_file, refusal_by_source_file, len(reused_copies))
@@ -86,20 +106,42 @@ def cold_manifest_rows(files, sha256_by_source_file):
 
 def unfinished_cold_folders(cold_checkout_folder, prefix, pointer_folder):
     return sorted(folder for folder in (cold_checkout_folder.glob(prefix + '*') if cold_checkout_folder.is_dir() else [])
-                  if folder.is_dir() and not (folder / COLD_MANIFEST_NAME).exists() and not (pointer_folder / (folder.name + '.json')).exists())
+                  if folder.is_dir() and not (folder / COLD_MANIFEST_NAME).exists() and not (folder / RESTORED_COLD_MANIFEST_NAME).exists()
+                  and not (pointer_folder / (folder.name + '.json')).exists())
 
 
-def cold_folder_to_resume_or_start(cold_checkout_folder, prefix, pointer_folder, date_text):
+def cold_folder_to_resume(cold_checkout_folder, prefix, pointer_folder):
     unfinished = unfinished_cold_folders(cold_checkout_folder, prefix, pointer_folder)
     if len(unfinished) > 1:
         raise ColdArtifactsError(f'more than one unfinished cold move waits to be resumed: {", ".join(folder.as_posix() for folder in unfinished)}')
-    if unfinished:
-        return unfinished[0], True
+    return unfinished[0] if unfinished else None
+
+
+def cold_folder_to_resume_or_start(cold_checkout_folder, prefix, pointer_folder, date_text):
+    unfinished = cold_folder_to_resume(cold_checkout_folder, prefix, pointer_folder)
+    if unfinished is not None:
+        return unfinished, True
     return cold_checkout_folder / unused_cold_folder_name(prefix, cold_checkout_folder, pointer_folder, date_text), False
 
 
-def move_files_to_cold_folder(move_kind, source_folder, cold_folder, pointer_path, groups, pinned_sha256_by_source_file, require_sources_unchanged):
-    copies = cold_copies_of(cold_folder, [file for group in groups for file in group], pinned_sha256_by_source_file)
+def bytes_already_in_cold_folder(cold_folder, files, require_before_next_window):
+    require_before_next_window()
+    if cold_folder is None or not cold_folder.is_dir():
+        return 0
+    first_names, bytes_already_copied = first_name_by_source_file(files), 0
+    for file in files:
+        if first_names[file.source_file] != file.relative:
+            continue
+        require_before_next_window()
+        cold_copy = cold_folder / file.relative
+        if cold_copy.is_file() and cold_copy.stat().st_size == file.byte_count:
+            bytes_already_copied += file.byte_count
+    return bytes_already_copied
+
+
+def move_files_to_cold_folder(move_kind, source_folder, cold_folder, pointer_path, groups, pinned_sha256_by_source_file, require_sources_unchanged,
+                              require_before_next_window, removal_stop_advice):
+    copies = cold_copies_of(cold_folder, [file for group in groups for file in group], pinned_sha256_by_source_file, require_before_next_window)
     refused_indexes = groups_refused_by_copies(groups, copies.refusal_by_source_file)
     moving_groups = [group for index, group in enumerate(groups) if index not in refused_indexes]
     try:
@@ -109,9 +151,16 @@ def move_files_to_cold_folder(move_kind, source_folder, cold_folder, pointer_pat
     manifest_bytes = canonical_json_bytes({'schemaVersion': COLD_MANIFEST_SCHEMA_VERSION, 'moveKind': move_kind, 'sourceFolder': Path(source_folder).as_posix(),
                                            'coldFolder': cold_folder.as_posix(),
                                            'files': cold_manifest_rows([file for group in moving_groups for file in group], copies.sha256_by_source_file)})
+    require_before_next_window()
+    require_cold_free_bytes_before_writing(cold_folder, len(manifest_bytes))
+    (cold_folder / RESTORED_COLD_MANIFEST_NAME).unlink(missing_ok=True)
     write_durable_bytes(cold_folder / COLD_MANIFEST_NAME, manifest_bytes)
     write_durable_bytes(pointer_path, manifest_bytes)
-    removed_groups, removal_refusals = remove_name_groups(moving_groups)
+    try:
+        removed_groups, removal_refusals = remove_name_groups(moving_groups, require_before_next_window)
+    except ColdMoveStoppedForWindowError as error:
+        raise ColdMoveStoppedForWindowError(f'{error}. The manifest {pointer_path} already lists every name of this move: the names removed so far '
+                                            f'restore from it, and {removal_stop_advice}') from error
     copy_refusals = [{'names': [file.relative for file in groups[index]], 'reason': reason} for index, reason in sorted(refused_indexes.items())]
     return removed_groups, copy_refusals + removal_refusals, copies.reused_count
 
@@ -131,9 +180,10 @@ def read_cold_manifest(pointer_path, move_kind):
     return manifest
 
 
-def list_cold_restore_problems(folder, cold_folder, rows):
+def list_cold_restore_problems(folder, cold_folder, rows, require_before_next_window):
     problems = []
     for relative, byte_count, sha256, _, linked_to, _, _ in rows:
+        require_before_next_window()
         destination = folder / relative
         if destination.exists() and sha256_of_file(destination) != sha256:
             problems.append(f'{destination} holds other bytes')
@@ -158,31 +208,35 @@ def linked_names_by_first_name(folder, rows):
     return linked_names
 
 
-def run_cold_folder_restore(pointer_path, move_kind):
+def run_cold_folder_restore(pointer_path, move_kind, require_before_next_window):
     manifest = read_cold_manifest(pointer_path, move_kind)
     folder, cold_folder, rows = Path(manifest['sourceFolder']), Path(manifest['coldFolder']), manifest['files']
-    problems = list_cold_restore_problems(folder, cold_folder, rows)
+    problems = list_cold_restore_problems(folder, cold_folder, rows, require_before_next_window)
     if problems:
         listed = '; '.join(problems[:REPORTED_RESTORE_PROBLEM_COUNT])
         raise ColdArtifactsError(f'{len(problems)} manifest rows cannot be restored, so nothing was restored: {listed}')
-    restored, relinked_to_existing_names, linked_names, copied_sha256_by_destination = 0, 0, linked_names_by_first_name(folder, rows), {}
+    restored, relinked_to_existing_names, linked_names = 0, 0, linked_names_by_first_name(folder, rows)
     for relative, byte_count, sha256, modification_time_ns, linked_to, _, other_names in sorted(rows, key=lambda row: row[4] is not None):
         destination = folder / relative
         if destination.exists():
             continue
+        require_before_next_window()
         destination.parent.mkdir(parents=True, exist_ok=True)
         link_source = (folder / linked_to if linked_to is not None
                        else existing_link_source([*linked_names.get(relative, []), *other_names], byte_count, sha256))
         if link_source is None:
             copy_with_verified_sha256(cold_folder / relative, destination, modification_time_ns, sha256, byte_count)
-            copied_sha256_by_destination[destination] = sha256
         else:
             os.link(link_source, destination)
             relinked_to_existing_names += linked_to is None
         restored += 1
     for restored_folder in sorted({(folder / row[0]).parent for row in rows}, key=lambda path: len(path.parts), reverse=True):
         flush_directory(restored_folder)
-    require_copies_on_disk(copied_sha256_by_destination)
+    require_copies_on_disk({folder / row[0]: row[2] for row in rows if row[4] is None}, require_before_next_window)
+    require_before_next_window()
+    if (cold_folder / COLD_MANIFEST_NAME).is_file():
+        os.replace(cold_folder / COLD_MANIFEST_NAME, cold_folder / RESTORED_COLD_MANIFEST_NAME)
+        flush_directory(cold_folder)
     Path(pointer_path).unlink()
     return {'folder': folder.as_posix(), 'restoredNames': restored, 'relinkedToExistingNames': relinked_to_existing_names,
             'coldFolder': cold_folder.as_posix()}

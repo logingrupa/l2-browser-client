@@ -1,6 +1,9 @@
 import { spawnSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
-import { MACHINE_WINDOWS, findActiveMachineWindow, formatRigaTimestamp, rigaWallClock } from "../../scripts/check-machine-schedule.mjs";
+import {
+  DRIVE_WINDOWS, MACHINE_WINDOWS, findActiveDriveWindow, findActiveMachineWindow, findNextDriveWindowStart, formatRigaTimestamp,
+  normalizeDriveLetter, rigaWallClock,
+} from "../../scripts/check-machine-schedule.mjs";
 import { refuseTestRunInsideMachineWindow } from "../browser/support/machineScheduleConfigGuard";
 
 const machineScheduleScriptPath = "scripts/check-machine-schedule.mjs";
@@ -53,6 +56,57 @@ describe("machine windows", () => {
   });
 });
 
+function activeDriveWindowAt(drive: string, isoInstant: string) {
+  return findActiveDriveWindow("DATABASE-PC", drive, new Date(isoInstant));
+}
+
+describe("drive windows", () => {
+  const churchRelayDisk = "church livestream relay VM disk";
+
+  it("holds the DATABASE-PC D: church relay VM disk windows on Sunday mornings and Thursday evenings", () => {
+    expect(DRIVE_WINDOWS).toEqual([
+      { host: "DATABASE-PC", drive: "D:", days: ["Sun"], start: "10:30", end: "14:30", reason: churchRelayDisk },
+      { host: "DATABASE-PC", drive: "D:", days: ["Thu"], start: "19:00", end: "21:30", reason: churchRelayDisk },
+    ]);
+  });
+
+  it("refuses D: on Thursday from 19:00 to 21:30 Riga, starting inclusive and ending exclusive", () => {
+    expect(activeDriveWindowAt("D:", "2026-12-03T16:59:00Z")).toBeNull();
+    expect(activeDriveWindowAt("D:", "2026-12-03T17:00:00Z")?.reason).toBe(churchRelayDisk);
+    expect(activeDriveWindowAt("D:", "2026-12-03T19:29:00Z")?.reason).toBe(churchRelayDisk);
+    expect(activeDriveWindowAt("D:", "2026-12-03T19:30:00Z")).toBeNull();
+  });
+
+  it("refuses D: on Sunday from 10:30 to 14:30 Riga with the drive window and every drive with the machine window", () => {
+    expect(activeDriveWindowAt("D:", "2026-12-06T08:29:00Z")).toBeNull();
+    expect(activeDriveWindowAt("D:", "2026-12-06T08:30:00Z")?.reason).toBe("church livestream relay");
+    expect(activeDriveWindowAt("D:", "2026-12-06T12:29:00Z")?.host).toBe("DATABASE-PC");
+    expect(activeDriveWindowAt("D:", "2026-12-06T12:30:00Z")).toBeNull();
+    expect(activeDriveWindowAt("Y:", "2026-12-06T08:30:00Z")?.reason).toBe("church livestream relay");
+    expect(activeDriveWindowAt("Y:", "2026-12-03T17:00:00Z")).toBeNull();
+    expect(findActiveDriveWindow("PROMINENCE-PC", "D:", new Date("2026-12-03T17:00:00Z"))).toBeNull();
+  });
+
+  it("follows the Riga summer offset and the autumn daylight saving change", () => {
+    expect(activeDriveWindowAt("D:", "2026-07-02T15:59:00Z")).toBeNull();
+    expect(activeDriveWindowAt("D:", "2026-07-02T16:00:00Z")?.reason).toBe(churchRelayDisk);
+    expect(activeDriveWindowAt("d", "2026-10-25T08:30:00Z")?.reason).toBe("church livestream relay");
+    expect(activeDriveWindowAt("D:", "2026-10-25T08:29:00Z")).toBeNull();
+  });
+
+  it("accepts a drive as one letter with or without its colon and refuses anything else", () => {
+    expect(["d", "D", "D:", "d:"].map(normalizeDriveLetter)).toEqual(["D:", "D:", "D:", "D:"]);
+    for (const refusedDrive of ["d:\\", "D:/", "DD", "1:", ""]) expect(() => normalizeDriveLetter(refusedDrive)).toThrow("drive must be a letter");
+  });
+
+  it("gives the next window start for a drive", () => {
+    expect(findNextDriveWindowStart("DATABASE-PC", "D:", new Date("2026-12-02T10:00:00Z"))?.toISOString()).toBe("2026-12-03T17:00:00.000Z");
+    expect(findNextDriveWindowStart("DATABASE-PC", "D:", new Date("2026-12-03T17:00:00Z"))?.toISOString()).toBe("2026-12-06T08:30:00.000Z");
+    expect(findNextDriveWindowStart("DATABASE-PC", "Y:", new Date("2026-12-02T10:00:00Z"))?.toISOString()).toBe("2026-12-06T08:30:00.000Z");
+    expect(findNextDriveWindowStart("IMPORTA-PC", "D:", new Date("2026-12-02T10:00:00Z"))).toBeNull();
+  });
+});
+
 describe("Riga wall clock", () => {
   it("formats Riga timestamps with the winter and summer offsets", () => {
     expect(formatRigaTimestamp(new Date("2026-11-08T08:05:00Z"))).toBe("2026-11-08T10:05:00+02:00");
@@ -90,6 +144,32 @@ describe("machine schedule command line", () => {
     const databaseSunday = runMachineScheduleCommand(["--host", "DATABASE-PC", "--at", "2026-11-08T08:00:00Z"]);
     expect(databaseSunday.status).toBe(0);
     expect(JSON.parse(databaseSunday.stdout)).toEqual({ host: "DATABASE-PC", rigaTime: "2026-11-08T10:00:00+02:00", activeWindow: null });
+  });
+
+  it("adds the drive and its next window start with --drive and keeps the exit codes", () => {
+    const thursdayEvening = runMachineScheduleCommand(["--host", "DATABASE-PC", "--drive", "d", "--at", "2026-12-03T17:00:00Z"]);
+    expect(thursdayEvening.status).toBe(2);
+    expect(JSON.parse(thursdayEvening.stdout)).toEqual({
+      host: "DATABASE-PC", drive: "D:", rigaTime: "2026-12-03T19:00:00+02:00",
+      activeWindow: { host: "DATABASE-PC", drive: "D:", days: ["Thu"], start: "19:00", end: "21:30", reason: "church livestream relay VM disk" },
+      nextWindowStart: "2026-12-06T08:30:00.000Z",
+    });
+    expect(thursdayEvening.stderr).toContain("inside church livestream relay VM disk window Thu 19:00-21:30 Riga");
+    const thursdayAfternoon = runMachineScheduleCommand(["--host", "DATABASE-PC", "--drive", "D:", "--at", "2026-12-03T16:59:00Z"]);
+    expect(thursdayAfternoon.status).toBe(0);
+    expect(JSON.parse(thursdayAfternoon.stdout).nextWindowStart).toBe("2026-12-03T17:00:00.000Z");
+  });
+
+  it("keeps the output without --drive unchanged inside a D: window", () => {
+    const result = runMachineScheduleCommand(["--host", "DATABASE-PC", "--at", "2026-12-03T17:00:00Z"]);
+    expect(result.status).toBe(0);
+    expect(JSON.parse(result.stdout)).toEqual({ host: "DATABASE-PC", rigaTime: "2026-12-03T19:00:00+02:00", activeWindow: null });
+  });
+
+  it("exits 1 on a drive that is not a letter", () => {
+    const result = runMachineScheduleCommand(["--drive", "D:/l2b-cold"]);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("drive must be a letter");
   });
 
   it("exits 1 on an unparsable instant or an unknown option", () => {

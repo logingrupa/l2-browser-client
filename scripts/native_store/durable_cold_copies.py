@@ -134,22 +134,24 @@ def reusable_cold_copy_sha256(source_path, cold_copy, pinned_sha256, expected_by
     return source_sha256 if sha256_of_file_from_disk(cold_copy) == source_sha256 else None
 
 
-def flush_folders_of(paths):
+def flush_folders_of(paths, require_before_next_window):
     for folder in sorted({path.parent for path in paths}, key=lambda folder: len(folder.parts), reverse=True):
+        require_before_next_window()
         flush_directory(folder)
 
 
-def copies_that_read_back_otherwise(copies_by_path):
-    flush_folders_of(copies_by_path)
+def copies_that_read_back_otherwise(copies_by_path, require_before_next_window):
+    flush_folders_of(copies_by_path, require_before_next_window)
     mismatches = {}
     for path, expected_sha256 in copies_by_path.items():
+        require_before_next_window()
         disk_sha256 = sha256_of_file_from_disk(path)
         if disk_sha256 != expected_sha256:
             mismatches[path] = f'the cold copy {path} reads back from disk as {disk_sha256}, not {expected_sha256}'
     return mismatches
 
 
-def require_copies_on_disk(copies_by_path):
-    mismatches = copies_that_read_back_otherwise(copies_by_path)
+def require_copies_on_disk(copies_by_path, require_before_next_window):
+    mismatches = copies_that_read_back_otherwise(copies_by_path, require_before_next_window)
     if mismatches:
         raise DurableCopyError('; '.join(mismatches.values()))
