@@ -182,7 +182,6 @@ def move_lane_history(checkout, cold_root, reviewed_plan, today=None, move_linke
     with held_lane_and_served_store_locks(checkout, lane_stores_root) as locked_lane_names:
         survey = survey_lane_history(checkout, lane_stores_root, locked_lane_names, move_linked_stale_folders)
         approved_names_not_moving = require_reviewed_plan(survey, reviewed_plan)
-        window_guard.require_before_next_window()
         report = {**history_report(lane_stores_root, survey, False, cold_root, window_guard.require_before_next_window),
                   'approvedNamesNotMoving': approved_names_not_moving}
         pointer_folder = checkout / ARTIFACTS_FOLDER_NAME / COLD_MOVES_FOLDER_NAME
