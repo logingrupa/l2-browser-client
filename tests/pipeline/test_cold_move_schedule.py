@@ -14,6 +14,7 @@ from native_store import cold_move_schedule
 from native_store.cold_file_moves import surveyed_file
 from native_store.cold_move_schedule import (ColdMoveStoppedForWindowError, ColdMoveWindowRefusedError, ColdMoveWindowGuard, cold_drive_of,
                                              read_drive_schedule, start_cold_move_window_guard)
+from native_store.cold_move_manifest import cold_copies_of, move_files_to_cold_folder
 from native_store.durable_cold_copies import copies_that_read_back_otherwise
 from native_store.grouped_name_removal import remove_name_groups
 from native_store.unit_ledger import MACHINE_SCHEDULE_EXIT_INSIDE_WINDOW, MACHINE_SCHEDULE_EXIT_OUTSIDE_WINDOW, read_machine_schedule
@@ -88,6 +89,39 @@ class ColdMoveScheduleTests(unittest.TestCase):
         checks.clear()
         with self.assertRaisesRegex(ColdMoveStoppedForWindowError, 'the window started'):
             copies_that_read_back_otherwise({second: '0' * 64, folder / 'missing.bin': '0' * 64}, stop_on_the_second_check)
+
+    def test_a_window_that_starts_after_the_last_read_back_stops_the_move_before_its_manifest_is_written(self):
+        temporary_directory = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary_directory.cleanup)
+        folder = Path(temporary_directory.name).resolve()
+        source, cold_folder, pointer = folder / 'source' / 'first.bin', folder / 'cold' / 'history', folder / 'pointers' / 'history.json'
+        source.parent.mkdir()
+        source.write_bytes(b'first')
+        sources_checked = []
+
+        def stop_once_the_sources_were_checked():
+            if sources_checked:
+                raise ColdMoveStoppedForWindowError('the window started')
+
+        with self.assertRaisesRegex(ColdMoveStoppedForWindowError, '^the window started$'):
+            move_files_to_cold_folder('lane-history', source.parent, cold_folder, pointer, [[surveyed_file('first.bin', source)]], {},
+                                      lambda: sources_checked.append(True), stop_once_the_sources_were_checked, 'a re-run moves the rest')
+        self.assertEqual(((cold_folder / 'first.bin').is_file(), (cold_folder / 'cold-manifest.json').exists(), pointer.exists(), source.is_file()),
+                         (True, False, False, True))
+
+    def test_copies_check_the_window_before_they_create_the_cold_folder(self):
+        temporary_directory = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary_directory.cleanup)
+        folder = Path(temporary_directory.name).resolve()
+        source = folder / 'first.bin'
+        source.write_bytes(b'first')
+
+        def window_already_started():
+            raise ColdMoveStoppedForWindowError('the window started')
+
+        with self.assertRaisesRegex(ColdMoveStoppedForWindowError, 'the window started'):
+            cold_copies_of(folder / 'cold' / 'history', [surveyed_file('first.bin', source)], {}, window_already_started)
+        self.assertFalse((folder / 'cold').exists())
 
     def test_the_drive_of_a_cold_location_is_its_upper_case_letter(self):
         self.assertEqual((cold_drive_of('d:/l2b-cold'), cold_drive_of(Path('Y:/l2b-cold/history'))), ('D:', 'Y:'))

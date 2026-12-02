@@ -13,8 +13,8 @@ from native_store.approved_move_names import require_approved_move_names, write_
 from native_store.catalog_writer import read_current_catalog_bytes
 from native_store.cold_file_moves import (COLD_MOVES_FOLDER_NAME, ColdArtifactsError, emptied_folder_candidates, free_space_report,
                                           remove_emptied_folders, require_cold_free_bytes, require_cold_root)
-from native_store.cold_move_manifest import (SERVED_PRUNE_MOVE_KIND, cold_folder_to_resume_or_start, move_files_to_cold_folder, read_cold_manifest,
-                                             run_cold_folder_restore)
+from native_store.cold_move_manifest import (SERVED_PRUNE_MOVE_KIND, bytes_already_in_cold_folder, cold_folder_to_resume,
+                                             cold_folder_to_resume_or_start, move_files_to_cold_folder, read_cold_manifest, run_cold_folder_restore)
 from native_store.cold_move_schedule import start_cold_move_window_guard
 from native_store.interprocess_lock import ARTIFACTS_FOLDER_NAME, InterprocessLockError, shared_store_publish_lock
 from native_store.merge_lane_store import (SCRIPT_CHECKOUT_ROOT, require_integration_checkout, require_main_checkout,
@@ -39,7 +39,10 @@ def plan_served_prune(served_root, expected_catalog_sha256, pinning_checkout, co
     catalog_bytes = require_expected_served_catalog(served_root, expected_catalog_sha256)
     survey = survey_served_prune(served_root, catalog_bytes, repository_pins(pinning_checkout))
     report = served_prune_report(survey)
-    report.update(planOnly=True, freeSpace=free_space_report(served_root, cold_root, report['bytesCopied'], report['bytesFreed']))
+    resume_folder = None if cold_root is None else cold_folder_to_resume(Path(cold_root) / served_root.parents[1].name, SERVED_PRUNE_FOLDER_PREFIX,
+                                                                          served_root.parents[1] / ARTIFACTS_FOLDER_NAME / COLD_MOVES_FOLDER_NAME)
+    report.update(planOnly=True, freeSpace=free_space_report(served_root, cold_root, report['bytesCopied'], report['bytesFreed'],
+                                                             bytes_already_in_cold_folder(resume_folder, survey.movable)))
     return {**report, **write_move_names(names_out, survey.movable)} if names_out is not None else report
 
 
@@ -55,10 +58,10 @@ def move_unreferenced_served_files(served_root, expected_catalog_sha256, approve
         survey = survey_served_prune(served_root, catalog_bytes, repository_pins(pinning_checkout))
         approved_names_not_moving = require_approved_move_names(survey.movable, approved_names, approved_names_sha256)
         report = {**served_prune_report(survey), 'planOnly': False, 'approvedNamesNotMoving': approved_names_not_moving}
-        require_cold_free_bytes(cold_root, report['bytesCopied'])
         pointer_folder = main_checkout / ARTIFACTS_FOLDER_NAME / COLD_MOVES_FOLDER_NAME
         cold_folder, resumed = cold_folder_to_resume_or_start(cold_root / main_checkout.name, SERVED_PRUNE_FOLDER_PREFIX, pointer_folder,
                                                               (today or datetime.now().astimezone().date()).isoformat())
+        require_cold_free_bytes(cold_root, report['bytesCopied'] - bytes_already_in_cold_folder(cold_folder, survey.movable))
         pointer_path = pointer_folder / (cold_folder.name + '.json')
 
         def require_catalog_unchanged():
@@ -69,7 +72,8 @@ def move_unreferenced_served_files(served_root, expected_catalog_sha256, approve
                                if file.relative in survey.pinned_sha256_by_relative}
         removed_groups, refused_groups, reused_cold_copies = move_files_to_cold_folder(SERVED_PRUNE_MOVE_KIND, served_root, cold_folder, pointer_path, survey.groups,
                                                                    pins_by_source_file, require_catalog_unchanged,
-                                                                   window_guard.require_before_next_window)
+                                                                   window_guard.require_before_next_window,
+                                                                   'a re-run after the window moves the names still in place into a new cold folder')
         remove_emptied_folders(folder for group in removed_groups for file in group for folder in emptied_folder_candidates(served_root, file.relative))
     return {**report, 'coldFolder': cold_folder.as_posix(), 'pointer': pointer_path.as_posix(), 'resumedColdFolder': resumed,
             'reusedColdCopies': reused_cold_copies, 'removedGroups': len(removed_groups), 'refusedGroups': refused_groups,

@@ -1,7 +1,8 @@
 import { spawnSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
 import {
-  DRIVE_WINDOWS, MACHINE_WINDOWS, findActiveDriveWindow, findActiveMachineWindow, findNextDriveWindowStart, formatRigaTimestamp, rigaWallClock,
+  DRIVE_WINDOWS, MACHINE_WINDOWS, findActiveDriveWindow, findActiveMachineWindow, findNextDriveWindowStart, formatRigaTimestamp,
+  normalizeDriveLetter, rigaWallClock,
 } from "../../scripts/check-machine-schedule.mjs";
 import { refuseTestRunInsideMachineWindow } from "../browser/support/machineScheduleConfigGuard";
 
@@ -91,6 +92,11 @@ describe("drive windows", () => {
     expect(activeDriveWindowAt("D:", "2026-07-02T16:00:00Z")?.reason).toBe(churchRelayDisk);
     expect(activeDriveWindowAt("d", "2026-10-25T08:30:00Z")?.reason).toBe("church livestream relay");
     expect(activeDriveWindowAt("D:", "2026-10-25T08:29:00Z")).toBeNull();
+  });
+
+  it("accepts a drive as one letter with or without its colon and refuses anything else", () => {
+    expect(["d", "D", "D:", "d:"].map(normalizeDriveLetter)).toEqual(["D:", "D:", "D:", "D:"]);
+    for (const refusedDrive of ["d:\\", "D:/", "DD", "1:", ""]) expect(() => normalizeDriveLetter(refusedDrive)).toThrow("drive must be a letter");
   });
 
   it("gives the next window start for a drive", () => {

@@ -140,6 +140,7 @@ def flush_folders_of(paths):
 
 
 def copies_that_read_back_otherwise(copies_by_path, require_before_next_window):
+    require_before_next_window()
     flush_folders_of(copies_by_path)
     mismatches = {}
     for path, expected_sha256 in copies_by_path.items():

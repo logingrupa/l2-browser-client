@@ -11,10 +11,12 @@ SCRIPTS_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS_ROOT))
 
 from native_store.cold_file_moves import (COLD_MOVES_FOLDER_NAME, ColdArtifactsError, distinct_bytes, emptied_folder_candidates,
-                                          first_name_by_source_file, folder_file_paths, free_space_report, freed_bytes, remove_emptied_folders, require_cold_free_bytes,
-                                          require_cold_root, surveyed_file)
-from native_store.cold_move_manifest import (COLD_ARTIFACTS_MOVE_KIND, COLD_MANIFEST_NAME, move_files_to_cold_folder, read_cold_manifest,
-                                             run_cold_folder_restore)
+                                          first_name_by_source_file, folder_file_paths, free_space_report, freed_bytes, remove_emptied_folders,
+                                          require_cold_free_bytes, require_cold_root, surveyed_file)
+from native_store.cold_move_manifest import (COLD_ARTIFACTS_MOVE_KIND, COLD_MANIFEST_NAME, bytes_already_in_cold_folder, move_files_to_cold_folder,
+                                             read_cold_manifest, run_cold_folder_restore)
+from native_store.durable_cold_copies import sha256_of_file_from_disk
+from native_store.grouped_name_removal import remove_name_groups
 from native_store.interprocess_lock import (ARTIFACTS_FOLDER_NAME, INTERPROCESS_LOCK_FOLDER_NAME, LANE_STORES_FOLDER_NAME,
                                             LANE_WORK_FOLDER_NAME, InterprocessLockError, lane_sharing_lock)
 from native_store.cold_move_schedule import start_cold_move_window_guard
@@ -101,24 +103,52 @@ def remove_lock_files_and_empty_folders(folder):
         os.rmdir(directory)
 
 
+def remove_moved_folder_leftovers(folder, surveyed, refused_groups):
+    if refused_groups or any(path.is_file() for path in folder_file_paths(folder)):
+        remove_emptied_folders(candidate for file in surveyed for candidate in emptied_folder_candidates(folder, file.relative) if candidate.is_dir())
+    else:
+        remove_lock_files_and_empty_folders(folder)
+
+
+def require_pointer_of_the_finished_copy(folder, cold_folder):
+    pointer_path = pointer_path_of(folder)
+    if not (pointer_path.is_file() and pointer_path.read_bytes() == (cold_folder / COLD_MANIFEST_NAME).read_bytes()):
+        raise ColdArtifactsError(f'a finished cold copy of this folder exists at {cold_folder} without its pointer {pointer_path}; '
+                                 f'restore or inspect it before moving the folder again')
+    return read_cold_manifest(pointer_path, COLD_ARTIFACTS_MOVE_KIND)
+
+
+def finish_an_interrupted_removal(folder, cold_folder, window_guard):
+    rows_by_relative = {row[0]: row for row in require_pointer_of_the_finished_copy(folder, cold_folder)['files']}
+    surveyed = surveyed_files(folder)
+    still_in_place = [file for file in surveyed if file.relative in rows_by_relative]
+    unchanged = [file for file in still_in_place if file.byte_count == rows_by_relative[file.relative][1]
+                 and sha256_of_file_from_disk(file.path) == rows_by_relative[file.relative][2]]
+    removed_groups, refused_groups = remove_name_groups([[file] for file in unchanged], window_guard.require_before_next_window)
+    refused_groups += [{'names': [file.relative], 'reason': f'{file.path} differs from its cold copy'} for file in still_in_place if file not in unchanged]
+    refused_groups += [{'names': [file.relative], 'reason': f'{file.path} was not part of the move'} for file in surveyed if file.relative not in rows_by_relative]
+    remove_moved_folder_leftovers(folder, surveyed, refused_groups)
+    return {'folder': folder.as_posix(), 'coldFolder': cold_folder.as_posix(), 'pointer': pointer_path_of(folder).as_posix(),
+            'finishedInterruptedRemoval': True, 'removedGroups': len(removed_groups), 'refusedGroups': refused_groups,
+            'restoreCommand': RESTORE_COMMAND.format(pointer=pointer_path_of(folder).as_posix())}
+
+
 def move_cold_folder(folder, cold_root):
     folder = require_movable_folder(folder)
     cold_root = require_cold_root(cold_root, folder)
     cold_folder = cold_folder_of(cold_root, folder)
-    if (cold_folder / COLD_MANIFEST_NAME).exists():
-        raise ColdArtifactsError(f'a finished cold copy of this folder already exists: {cold_folder}')
     window_guard = start_cold_move_window_guard(cold_root, 'cold artifacts move')
     with held_lane_locks_of(folder):
+        if (cold_folder / COLD_MANIFEST_NAME).exists():
+            return finish_an_interrupted_removal(folder, cold_folder, window_guard)
         surveyed = surveyed_files(folder)
         report = plan_report(folder, surveyed)
-        require_cold_free_bytes(cold_root, report['bytes'])
-        _, refused_groups, reused_cold_copies = move_files_to_cold_folder(COLD_ARTIFACTS_MOVE_KIND, folder, cold_folder, pointer_path_of(folder),
-                                                      [[file] for file in surveyed], {}, lambda: None, window_guard.require_before_next_window)
-    if refused_groups:
-        remove_emptied_folders(candidate for file in surveyed for candidate in emptied_folder_candidates(folder, file.relative)
-                               if candidate.is_dir())
-    else:
-        remove_lock_files_and_empty_folders(folder)
+        bytes_already_copied = bytes_already_in_cold_folder(cold_folder, surveyed)
+        require_cold_free_bytes(cold_root, report['bytes'] - bytes_already_copied)
+        _, refused_groups, reused_cold_copies = move_files_to_cold_folder(
+            COLD_ARTIFACTS_MOVE_KIND, folder, cold_folder, pointer_path_of(folder), [[file] for file in surveyed], {}, lambda: None,
+            window_guard.require_before_next_window, 'the same command removes the names still in place after the window')
+    remove_moved_folder_leftovers(folder, surveyed, refused_groups)
     return {**report, 'coldFolder': cold_folder.as_posix(), 'pointer': pointer_path_of(folder).as_posix(), 'reusedColdCopies': reused_cold_copies,
             'refusedGroups': refused_groups,
             'restoreCommand': RESTORE_COMMAND.format(pointer=pointer_path_of(folder).as_posix())}
@@ -133,10 +163,13 @@ def run_cold_artifacts_restore(pointer_path):
 
 
 def planned_cold_folder_report(folder, cold_root):
-    report = plan_report(folder, surveyed_files(folder))
+    surveyed = surveyed_files(folder)
+    report = plan_report(folder, surveyed)
     if cold_root is None:
         return report
-    return {**report, 'freeSpace': free_space_report(folder, require_cold_root(cold_root, folder), report['bytes'], report['bytesFreed'])}
+    cold_root = require_cold_root(cold_root, folder)
+    bytes_already_copied = bytes_already_in_cold_folder(cold_folder_of(cold_root, folder), surveyed)
+    return {**report, 'freeSpace': free_space_report(folder, cold_root, report['bytes'], report['bytesFreed'], bytes_already_copied)}
 
 
 def main(argv=None):

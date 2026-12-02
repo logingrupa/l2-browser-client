@@ -18,13 +18,16 @@ from native_store import cold_file_moves, cold_move_manifest, durable_cold_copie
 from native_store.interprocess_lock import LaneInUseError, lane_sharing_lock
 from native_store.cold_file_moves import ColdArtifactsError
 from native_store.durable_cold_copies import copy_with_verified_sha256
+from native_store.unit_ledger import BATCH_MINIMUM_FREE_BYTES
 from native_store.verified_file_writes import sha256_hex
 from native_store import move_cold_artifacts as cold_artifacts_command
 from native_store.cold_file_moves import D_DRIVE_COLD_ROOT_FREE_BYTES_FLOOR
 from native_store.cold_move_schedule import ColdMoveStoppedForWindowError, ColdMoveWindowRefusedError
+from native_store.cold_move_manifest import run_cold_folder_restore
 from native_store.move_cold_artifacts import move_cold_folder, planned_cold_folder_report, plan_report, require_movable_folder, run_cold_artifacts_restore, surveyed_files
-from support.cold_move_windows import (GIBIBYTE, FakeColdMoveSchedule, WindowAfterTheFirstColdCopy, d_drive_with_free_bytes,
-                                       schedule_inside_the_church_relay_disk_window)
+from support.cold_move_windows import (GIBIBYTE, ColdRootFillingAfterTheFirstCopy, FakeColdMoveSchedule, d_drive_with_free_bytes,
+                                       schedule_inside_the_church_relay_disk_window, window_after_the_first_cold_copy,
+                                       window_after_the_first_removed_group)
 from support.second_volume_simulation import simulate_a_second_volume
 from support.shared_lane_fixture import file_number, link_count, payload_of, write_file
 
@@ -247,27 +250,90 @@ class ColdArtifactsTests(unittest.TestCase):
     def test_a_move_stops_before_its_next_copy_when_a_window_starts_and_a_rerun_resumes_it(self):
         self.simulate_a_cold_volume()
         before = tree_bytes_and_times(self.folder)
-        window = WindowAfterTheFirstColdCopy(self)
+        window = window_after_the_first_cold_copy(self)
         with self.assertRaisesRegex(ColdMoveStoppedForWindowError, 'stopped before the window on [A-Z]: that started at'):
             move_cold_folder(self.folder, self.cold_root)
         cold_folder = self.cold_root / self.lane_checkout.name / self.folder.name
-        self.assertEqual((len(window.copies_made), tree_bytes_and_times(self.folder), (cold_folder / 'cold-manifest.json').exists()),
+        self.assertEqual((len(window.calls_made), tree_bytes_and_times(self.folder), (cold_folder / 'cold-manifest.json').exists()),
                          (1, before, False))
         window.end()
         resumed = move_cold_folder(self.folder, self.cold_root)
         self.assertEqual((resumed['reusedColdCopies'], resumed['refusedGroups'], self.folder.exists()), (1, [], False))
 
+    def test_a_move_stopped_after_its_first_removed_name_finishes_the_removal_when_run_again(self):
+        self.simulate_a_cold_volume()
+        before = tree_bytes_and_times(self.folder)
+        window = window_after_the_first_removed_group(self)
+        with self.assertRaisesRegex(ColdMoveStoppedForWindowError, 'the same command removes the names still in place after the window'):
+            move_cold_folder(self.folder, self.cold_root)
+        cold_folder = self.cold_root / self.lane_checkout.name / self.folder.name
+        self.assertEqual((len(window.calls_made), len(tree_bytes_and_times(self.folder)), (cold_folder / 'cold-manifest.json').is_file()),
+                         (1, len(before) - 1, True))
+        window.end()
+        finished = move_cold_folder(self.folder, self.cold_root)
+        self.assertEqual((finished['finishedInterruptedRemoval'], finished['removedGroups'], finished['refusedGroups'], self.folder.exists()),
+                         (True, len(before) - 1, [], False))
+        run_cold_artifacts_restore(finished['pointer'])
+        self.assertEqual(tree_bytes_and_times(self.folder), before)
+
+    def test_a_finished_restore_leaves_no_live_manifest_and_a_later_move_reuses_its_copies(self):
+        self.simulate_a_cold_volume()
+        before = tree_bytes_and_times(self.folder)
+        moved = move_cold_folder(self.folder, self.cold_root)
+        run_cold_artifacts_restore(moved['pointer'])
+        cold_folder = Path(moved['coldFolder'])
+        self.assertEqual(((cold_folder / 'cold-manifest.json').exists(), (cold_folder / 'cold-manifest.restored.json').is_file()), (False, True))
+        moved_again = move_cold_folder(self.folder, self.cold_root)
+        self.assertEqual((moved_again['reusedColdCopies'], moved_again['refusedGroups'], self.folder.exists()), (3, [], False))
+        self.assertEqual(((cold_folder / 'cold-manifest.json').is_file(), (cold_folder / 'cold-manifest.restored.json').exists()), (True, False))
+        run_cold_artifacts_restore(moved_again['pointer'])
+        self.assertEqual(tree_bytes_and_times(self.folder), before)
+
+    def test_a_restore_stopped_before_its_read_back_reads_every_copied_name_back_when_run_again(self):
+        self.simulate_a_cold_volume()
+        moved = move_cold_folder(self.folder, self.cold_root)
+        restored_names = [self.first, self.folder / 'nested' / 'first-again.bin', self.folder / 'nested' / 'second.bin', self.folder / 'shared.bin']
+
+        def stop_at_the_first_read_back():
+            if all(path.is_file() for path in restored_names):
+                raise ColdMoveStoppedForWindowError('the window started')
+
+        with self.assertRaisesRegex(ColdMoveStoppedForWindowError, 'the window started'):
+            run_cold_folder_restore(moved['pointer'], 'cold-artifacts', stop_at_the_first_read_back)
+        self.assertEqual((self.first.is_file(), Path(moved['pointer']).is_file()), (True, True))
+        sha256_of_file_from_disk = durable_cold_copies.sha256_of_file_from_disk
+
+        def second_reads_back_otherwise(path):
+            return '0' * 64 if Path(path) == self.folder / 'nested' / 'second.bin' else sha256_of_file_from_disk(path)
+
+        with patch.object(durable_cold_copies, 'sha256_of_file_from_disk', side_effect=second_reads_back_otherwise):
+            with self.assertRaisesRegex(ValueError, 'second.bin reads back from disk as 0+'):
+                run_cold_folder_restore(moved['pointer'], 'cold-artifacts', lambda: None)
+        self.assertTrue(Path(moved['pointer']).is_file())
+
+    def test_a_move_whose_cold_root_falls_under_its_floor_mid_run_stops_before_its_next_copy(self):
+        self.simulate_a_cold_volume()
+        self.cold_root.mkdir()
+        before = tree_bytes_and_times(self.folder)
+        needed_bytes = planned_cold_folder_report(self.folder, None)['bytes']
+        filling = ColdRootFillingAfterTheFirstCopy(self, self.cold_root, needed_bytes + BATCH_MINIMUM_FREE_BYTES, BATCH_MINIMUM_FREE_BYTES)
+        with self.assertRaisesRegex(ColdArtifactsError, 'the move stopped before writing more to the cold root, nothing was removed'):
+            move_cold_folder(self.folder, self.cold_root)
+        cold_folder = self.cold_root / self.lane_checkout.name / self.folder.name
+        self.assertEqual((len(filling.copies_made), tree_bytes_and_times(self.folder), (cold_folder / 'cold-manifest.json').exists()),
+                         (1, before, False))
+
     def test_d_is_a_cold_root_and_a_move_that_would_leave_it_under_its_free_space_floor_is_refused(self):
         d_cold_root = Path('D:/l2b-cold-test-root-never-written')
         needed_bytes = planned_cold_folder_report(self.folder, None)['bytes']
-        d_drive_with_free_bytes(self, needed_bytes + D_DRIVE_COLD_ROOT_FREE_BYTES_FLOOR - 1)
+        d_drive = d_drive_with_free_bytes(self, needed_bytes + D_DRIVE_COLD_ROOT_FREE_BYTES_FLOOR - 1)
         exit_code, plan = self.run_plan_command(d_cold_root)
         self.assertEqual((exit_code, plan[0]['freeSpace']['coldFreeBytesFloor'], plan[0]['freeSpace']['coldFloorRefusesTheMove']),
                          (0, 100 * GIBIBYTE, True))
         with self.assertRaisesRegex(ColdArtifactsError, f'plus the floor of {100 * GIBIBYTE} exceed'):
             move_cold_folder(self.folder, d_cold_root)
-        self.assertEqual((self.first.is_file(), d_cold_root.exists()), (True, False))
-        d_drive_with_free_bytes(self, needed_bytes + D_DRIVE_COLD_ROOT_FREE_BYTES_FLOOR)
+        self.assertEqual((self.first.is_file(), d_drive.writes), (True, []))
+        d_drive.free_bytes = needed_bytes + D_DRIVE_COLD_ROOT_FREE_BYTES_FLOOR
         self.assertFalse(self.run_plan_command(d_cold_root)[1][0]['freeSpace']['coldFloorRefusesTheMove'])
 
 

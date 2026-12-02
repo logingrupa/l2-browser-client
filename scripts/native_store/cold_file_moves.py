@@ -109,14 +109,14 @@ def cold_root_free_bytes_floor(cold_root):
     return COLD_ROOT_FREE_BYTES_FLOOR_BY_DRIVE.get(Path(cold_root).absolute().drive.upper(), BATCH_MINIMUM_FREE_BYTES)
 
 
-def free_space_report(hot_path, cold_root, bytes_copied, bytes_freed):
+def free_space_report(hot_path, cold_root, bytes_copied, bytes_freed, bytes_already_on_cold_root):
     hot_free_bytes = shutil.disk_usage(nearest_existing_ancestor(Path(hot_path))).free
     report = {'hotFreeBytes': hot_free_bytes, 'hotFreeBytesAfter': hot_free_bytes + bytes_freed, 'freeBytesFloor': BATCH_MINIMUM_FREE_BYTES}
     if cold_root is not None:
         cold_free_bytes = shutil.disk_usage(nearest_existing_ancestor(Path(cold_root))).free
-        cold_floor = cold_root_free_bytes_floor(cold_root)
-        report.update(coldFreeBytes=cold_free_bytes, coldFreeBytesAfter=cold_free_bytes - bytes_copied, coldFreeBytesFloor=cold_floor,
-                      coldFloorRefusesTheMove=cold_free_bytes - bytes_copied < cold_floor)
+        cold_floor, cold_free_bytes_after = cold_root_free_bytes_floor(cold_root), cold_free_bytes - (bytes_copied - bytes_already_on_cold_root)
+        report.update(coldFreeBytes=cold_free_bytes, bytesAlreadyOnColdRoot=bytes_already_on_cold_root, coldFreeBytesAfter=cold_free_bytes_after,
+                      coldFreeBytesFloor=cold_floor, coldFloorRefusesTheMove=cold_free_bytes_after < cold_floor)
     return report
 
 
