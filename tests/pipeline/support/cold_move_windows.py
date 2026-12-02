@@ -1,11 +1,12 @@
 from datetime import timedelta
+import errno
 import os
 from pathlib import Path
 import shutil
 from typing import NamedTuple
 from unittest.mock import patch
 
-from native_store import cold_file_moves, cold_move_manifest, cold_move_schedule, grouped_name_removal, linked_file_copy
+from native_store import cold_file_moves, cold_move_manifest, cold_move_schedule, durable_cold_copies, grouped_name_removal, linked_file_copy
 from native_store.unit_ledger import MACHINE_SCHEDULE_EXIT_INSIDE_WINDOW, MACHINE_SCHEDULE_EXIT_OUTSIDE_WINDOW
 
 CHURCH_RELAY_DISK_WINDOW = {'host': 'DATABASE-PC', 'drive': 'D:', 'days': ['Thu'], 'start': '19:00', 'end': '21:30',
@@ -99,59 +100,92 @@ def is_on_the_d_drive(path):
     return str(path).upper().startswith('D:')
 
 
-class ColdRootFillingAfterTheFirstCopy:
-    def __init__(self, test_case, cold_root, free_bytes_before, free_bytes_after):
-        self.cold_root, self.free_bytes_before, self.free_bytes_after, self.copies_made = Path(cold_root).absolute(), free_bytes_before, free_bytes_after, []
-        self.disk_usage, self.copy_with_verified_sha256 = shutil.disk_usage, cold_move_manifest.copy_with_verified_sha256
+class ColdRootFillingAfterTheFirstCall:
+    def __init__(self, test_case, cold_root, free_bytes_before, free_bytes_after, module, function_name):
+        self.cold_root, self.free_bytes_before, self.free_bytes_after, self.calls_made = Path(cold_root).absolute(), free_bytes_before, free_bytes_after, []
+        self.disk_usage, self.called_function = shutil.disk_usage, getattr(module, function_name)
         for replacement in (patch.object(cold_file_moves.shutil, 'disk_usage', side_effect=self.free_space_of),
-                            patch.object(cold_move_manifest, 'copy_with_verified_sha256', side_effect=self.copy_then_count)):
+                            patch.object(module, function_name, side_effect=self.call_then_count)):
             replacement.start()
             test_case.addCleanup(replacement.stop)
 
     def free_space_of(self, path):
         if not Path(path).absolute().is_relative_to(self.cold_root):
             return self.disk_usage(path)
-        free_bytes = self.free_bytes_after if self.copies_made else self.free_bytes_before
+        free_bytes = self.free_bytes_after if self.calls_made else self.free_bytes_before
         return DiskUsage(free_bytes * 2, free_bytes, free_bytes)
 
-    def copy_then_count(self, *arguments):
-        copied_sha256 = self.copy_with_verified_sha256(*arguments)
-        self.copies_made.append(arguments[1])
-        return copied_sha256
+    def call_then_count(self, *arguments):
+        result = self.called_function(*arguments)
+        self.calls_made.append(arguments)
+        return result
 
 
 class DDriveFixture:
-    def __init__(self, free_bytes):
-        self.free_bytes, self.writes = free_bytes, []
+    def __init__(self, test_case, free_bytes):
+        self.free_bytes, self.writes, self.accesses = free_bytes, [], []
+        self.disk_usage, self.paths_are_on_one_volume = shutil.disk_usage, linked_file_copy.paths_are_on_one_volume
+        self.nearest_existing_ancestor, self.stat = cold_file_moves.nearest_existing_ancestor, os.stat
+        self.temporary_file = durable_cold_copies.tempfile.NamedTemporaryFile
+        replacements = (
+            patch.object(cold_file_moves.shutil, 'disk_usage', side_effect=self.disk_usage_of),
+            patch.object(cold_file_moves, 'nearest_existing_ancestor', side_effect=self.nearest_existing_ancestor_of),
+            patch.object(linked_file_copy, 'paths_are_on_one_volume', side_effect=self.volume_check),
+            patch.object(cold_file_moves.os, 'stat', side_effect=self.stat_of),
+            patch.object(cold_file_moves.os, 'replace', side_effect=self.refused_on_the_d_drive(os.replace)),
+            patch.object(Path, 'mkdir', autospec=True, side_effect=self.refused_on_the_d_drive(Path.mkdir)),
+            patch.object(Path, 'unlink', autospec=True, side_effect=self.refused_on_the_d_drive(Path.unlink)),
+            patch.object(durable_cold_copies.tempfile, 'NamedTemporaryFile', side_effect=self.temporary_file_unless_on_the_d_drive),
+        )
+        for replacement in replacements:
+            replacement.start()
+            test_case.addCleanup(replacement.stop)
 
-    def disk_usage(self):
+    def record_access(self, path):
+        self.accesses.append((str(path), cold_move_schedule.current_time()))
+
+    def accesses_from(self, moment):
+        return [path for path, accessed_at in self.accesses if accessed_at >= moment]
+
+    def disk_usage_of(self, path):
+        if not is_on_the_d_drive(path):
+            return self.disk_usage(path)
+        self.record_access(path)
         return DiskUsage(self.free_bytes * 2, self.free_bytes, self.free_bytes)
+
+    def nearest_existing_ancestor_of(self, path):
+        if not is_on_the_d_drive(path):
+            return self.nearest_existing_ancestor(path)
+        self.record_access(path)
+        return Path(path)
+
+    def volume_check(self, existing_path, destination_path):
+        if not is_on_the_d_drive(destination_path):
+            return self.paths_are_on_one_volume(existing_path, destination_path)
+        self.record_access(destination_path)
+        return False
+
+    def stat_of(self, path, *arguments, **options):
+        if isinstance(path, (str, os.PathLike)) and is_on_the_d_drive(os.fspath(path)):
+            self.record_access(path)
+            raise FileNotFoundError(errno.ENOENT, 'the D: test fixture has no such path', os.fspath(path))
+        return self.stat(path, *arguments, **options)
+
+    def refused_on_the_d_drive(self, original):
+        def write_unless_on_the_d_drive(*arguments, **options):
+            d_drive_paths = [argument for argument in arguments if isinstance(argument, (str, os.PathLike)) and is_on_the_d_drive(os.fspath(argument))]
+            if d_drive_paths:
+                self.writes.extend(map(str, d_drive_paths))
+                raise AssertionError(f'a test wrote to the real D: drive: {d_drive_paths}')
+            return original(*arguments, **options)
+        return write_unless_on_the_d_drive
+
+    def temporary_file_unless_on_the_d_drive(self, *arguments, **options):
+        if is_on_the_d_drive(options.get('dir', '')):
+            self.writes.append(str(options['dir']))
+            raise AssertionError(f'a test opened a temporary file on the real D: drive: {options["dir"]}')
+        return self.temporary_file(*arguments, **options)
 
 
 def d_drive_with_free_bytes(test_case, free_bytes):
-    disk_usage, paths_are_on_one_volume, nearest_existing_ancestor = (shutil.disk_usage, linked_file_copy.paths_are_on_one_volume,
-                                                                      cold_file_moves.nearest_existing_ancestor)
-    d_drive = DDriveFixture(free_bytes)
-
-    def refuse_a_write_on_the_d_drive(original):
-        def write_unless_on_the_d_drive(path, *arguments, **options):
-            if is_on_the_d_drive(path):
-                d_drive.writes.append(str(path))
-                raise AssertionError(f'a test wrote to the real D: drive: {path}')
-            return original(path, *arguments, **options)
-        return write_unless_on_the_d_drive
-
-    replacements = (
-        patch.object(cold_file_moves.shutil, 'disk_usage',
-                     side_effect=lambda path: d_drive.disk_usage() if is_on_the_d_drive(path) else disk_usage(path)),
-        patch.object(cold_file_moves, 'nearest_existing_ancestor',
-                     side_effect=lambda path: Path(path) if is_on_the_d_drive(path) else nearest_existing_ancestor(path)),
-        patch.object(linked_file_copy, 'paths_are_on_one_volume',
-                     side_effect=lambda existing, destination: False if is_on_the_d_drive(destination) else paths_are_on_one_volume(existing, destination)),
-        patch.object(Path, 'mkdir', autospec=True, side_effect=refuse_a_write_on_the_d_drive(Path.mkdir)),
-        patch.object(cold_file_moves.os, 'replace', side_effect=refuse_a_write_on_the_d_drive(os.replace)),
-    )
-    for replacement in replacements:
-        replacement.start()
-        test_case.addCleanup(replacement.stop)
-    return d_drive
+    return DDriveFixture(test_case, free_bytes)

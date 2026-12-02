@@ -63,10 +63,19 @@ def folder_file_paths(folder):
             yield Path(entry.path)
 
 
-def require_cold_root(cold_root, folder):
+def require_cold_root_off_the_hot_drive(cold_root):
     cold_root = Path(cold_root).absolute()
     if cold_root.drive.upper() in HOT_DRIVES:
         raise ColdArtifactsError(f'the cold root must not be on the hot drive {cold_root.drive}: {cold_root}')
+    return cold_root
+
+
+def plan_runs_in_any_window():
+    return None
+
+
+def require_cold_root(cold_root, folder):
+    cold_root = require_cold_root_off_the_hot_drive(cold_root)
     if linked_file_copy.paths_are_on_one_volume(folder, cold_root):
         raise ColdArtifactsError(f'the cold root is on the volume of the moved folder: {cold_root}')
     return cold_root

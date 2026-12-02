@@ -14,7 +14,7 @@ sys.path.insert(0, str(SCRIPTS_ROOT))
 from native_store.approved_move_names import require_approved_move_names, write_move_names
 from native_store.cold_file_moves import (COLD_MOVES_FOLDER_NAME, ColdArtifactsError, distinct_bytes, emptied_folder_candidates,
                                           first_name_by_source_file, free_space_report, freed_bytes, names_by_source_file, remove_emptied_folders,
-                                          require_cold_free_bytes, require_cold_root)
+                                          plan_runs_in_any_window, require_cold_free_bytes, require_cold_root, require_cold_root_off_the_hot_drive)
 from native_store.cold_move_manifest import (LANE_HISTORY_MOVE_KIND, bytes_already_in_cold_folder, cold_folder_to_resume,
                                              cold_folder_to_resume_or_start, move_files_to_cold_folder, read_cold_manifest, run_cold_folder_restore)
 from native_store.cold_move_schedule import start_cold_move_window_guard
@@ -87,7 +87,7 @@ def lane_catalog_sha256s(survey):
     return {lane: sha256_hex(sources.catalog_bytes) for lane, sources in survey.sources_by_lane.items() if sources.catalog_bytes is not None}
 
 
-def history_report(lane_stores_root, survey, plan_only, cold_root):
+def history_report(lane_stores_root, survey, plan_only, cold_root, require_before_next_window):
     bytes_copied, bytes_freed = distinct_bytes(survey.movable), freed_bytes(survey.movable)
     return {'planOnly': plan_only, 'laneStores': lane_stores_root.as_posix(), 'lanesSurveyed': list(survey.lane_names),
             'servedCatalogSha256': sha256_hex(survey.served.catalog_bytes), 'laneCatalogSha256s': lane_catalog_sha256s(survey),
@@ -100,15 +100,17 @@ def history_report(lane_stores_root, survey, plan_only, cold_root):
             'keptForRepositoryPins': len(survey.kept_for_repository_pins),
             'unreferencedNamesKept': len(survey.kept), 'unreferencedBytesKept': distinct_bytes(survey.kept),
             'freeSpace': free_space_report(lane_stores_root, cold_root, bytes_copied, bytes_freed,
-                                           bytes_already_in_the_history_folder_to_resume(lane_stores_root, cold_root, survey.movable))}
+                                           bytes_already_in_the_history_folder_to_resume(lane_stores_root, cold_root, survey.movable,
+                                                                                         require_before_next_window))}
 
 
-def bytes_already_in_the_history_folder_to_resume(lane_stores_root, cold_root, files):
+def bytes_already_in_the_history_folder_to_resume(lane_stores_root, cold_root, files, require_before_next_window):
     if cold_root is None:
         return 0
+    require_before_next_window()
     checkout = lane_stores_root.parents[1]
     resume_folder = cold_folder_to_resume(Path(cold_root) / checkout.name, HISTORY_FOLDER_PREFIX, checkout / ARTIFACTS_FOLDER_NAME / COLD_MOVES_FOLDER_NAME)
-    return bytes_already_in_cold_folder(resume_folder, files)
+    return bytes_already_in_cold_folder(resume_folder, files, require_before_next_window)
 
 
 def then_served_prune_report(checkout, lane_stores_root, survey, cold_root):
@@ -119,13 +121,13 @@ def then_served_prune_report(checkout, lane_stores_root, survey, cold_root):
                                 'bytesCopied': bytes_copied, 'bytesFreed': bytes_freed,
                                 'freeSpace': free_space_report(lane_stores_root, cold_root, bytes_copied, bytes_freed,
                                                                bytes_already_in_the_history_folder_to_resume(lane_stores_root, cold_root,
-                                                                                                             survey.movable))}}
+                                                                                                             survey.movable, plan_runs_in_any_window))}}
 
 
 def plan_lane_history(checkout, move_linked_stale_folders=False, with_served_prune=False, cold_root=None, names_out=None):
     checkout, lane_stores_root = require_history_checkout(checkout)
     survey = survey_lane_history(checkout, lane_stores_root, lane_names_of(lane_stores_root), move_linked_stale_folders)
-    report = {**history_report(lane_stores_root, survey, True, cold_root), 'moveLinkedStaleFolders': move_linked_stale_folders,
+    report = {**history_report(lane_stores_root, survey, True, cold_root, plan_runs_in_any_window), 'moveLinkedStaleFolders': move_linked_stale_folders,
               'unreferencedKeptByHolder': kept_holder_breakdown(lane_stores_root, survey.references_by_lane, survey.served, survey.kept)}
     if names_out is not None:
         report.update(write_move_names(names_out, survey.movable))
@@ -175,16 +177,20 @@ def move_lane_history(checkout, cold_root, reviewed_plan, today=None, move_linke
     for field in ('servedCatalogSha256', 'converterSha256', 'approvedNamesSha256'):
         require_sha256(reviewed_plan[field], field)
     checkout, lane_stores_root = require_history_checkout(checkout)
+    window_guard = start_cold_move_window_guard(require_cold_root_off_the_hot_drive(cold_root), 'lane history move')
     cold_root = require_cold_root(cold_root, lane_stores_root)
-    window_guard = start_cold_move_window_guard(cold_root, 'lane history move')
     with held_lane_and_served_store_locks(checkout, lane_stores_root) as locked_lane_names:
         survey = survey_lane_history(checkout, lane_stores_root, locked_lane_names, move_linked_stale_folders)
         approved_names_not_moving = require_reviewed_plan(survey, reviewed_plan)
-        report = {**history_report(lane_stores_root, survey, False, cold_root), 'approvedNamesNotMoving': approved_names_not_moving}
+        window_guard.require_before_next_window()
+        report = {**history_report(lane_stores_root, survey, False, cold_root, window_guard.require_before_next_window),
+                  'approvedNamesNotMoving': approved_names_not_moving}
         pointer_folder = checkout / ARTIFACTS_FOLDER_NAME / COLD_MOVES_FOLDER_NAME
+        window_guard.require_before_next_window()
         cold_folder, resumed = cold_folder_to_resume_or_start(cold_root / checkout.name, HISTORY_FOLDER_PREFIX, pointer_folder,
                                                               (today or datetime.now().astimezone().date()).isoformat())
-        require_cold_free_bytes(cold_root, report['bytesCopied'] - bytes_already_in_cold_folder(cold_folder, survey.movable))
+        require_cold_free_bytes(cold_root, report['bytesCopied'] - bytes_already_in_cold_folder(cold_folder, survey.movable,
+                                                                                                window_guard.require_before_next_window))
         pointer_path = pointer_folder / (cold_folder.name + '.json')
         pins_by_source_file = {file.source_file: survey.pinned_sha256_by_relative[file.relative] for file in survey.movable
                                if file.relative in survey.pinned_sha256_by_relative}

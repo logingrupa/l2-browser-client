@@ -12,7 +12,8 @@ sys.path.insert(0, str(SCRIPTS_ROOT))
 from native_store.approved_move_names import require_approved_move_names, write_move_names
 from native_store.catalog_writer import read_current_catalog_bytes
 from native_store.cold_file_moves import (COLD_MOVES_FOLDER_NAME, ColdArtifactsError, emptied_folder_candidates, free_space_report,
-                                          remove_emptied_folders, require_cold_free_bytes, require_cold_root)
+                                          plan_runs_in_any_window, remove_emptied_folders, require_cold_free_bytes, require_cold_root,
+                                          require_cold_root_off_the_hot_drive)
 from native_store.cold_move_manifest import (SERVED_PRUNE_MOVE_KIND, bytes_already_in_cold_folder, cold_folder_to_resume,
                                              cold_folder_to_resume_or_start, move_files_to_cold_folder, read_cold_manifest, run_cold_folder_restore)
 from native_store.cold_move_schedule import start_cold_move_window_guard
@@ -42,7 +43,7 @@ def plan_served_prune(served_root, expected_catalog_sha256, pinning_checkout, co
     resume_folder = None if cold_root is None else cold_folder_to_resume(Path(cold_root) / served_root.parents[1].name, SERVED_PRUNE_FOLDER_PREFIX,
                                                                           served_root.parents[1] / ARTIFACTS_FOLDER_NAME / COLD_MOVES_FOLDER_NAME)
     report.update(planOnly=True, freeSpace=free_space_report(served_root, cold_root, report['bytesCopied'], report['bytesFreed'],
-                                                             bytes_already_in_cold_folder(resume_folder, survey.movable)))
+                                                             bytes_already_in_cold_folder(resume_folder, survey.movable, plan_runs_in_any_window)))
     return {**report, **write_move_names(names_out, survey.movable)} if names_out is not None else report
 
 
@@ -50,8 +51,8 @@ def move_unreferenced_served_files(served_root, expected_catalog_sha256, approve
     require_sha256(expected_catalog_sha256, 'expected catalog sha256')
     require_sha256(approved_names_sha256, 'approved names sha256')
     served_root = require_served_store_root(served_root)
+    window_guard = start_cold_move_window_guard(require_cold_root_off_the_hot_drive(cold_root), 'served store prune')
     cold_root = require_cold_root(cold_root, served_root)
-    window_guard = start_cold_move_window_guard(cold_root, 'served store prune')
     main_checkout = served_root.parents[1]
     with shared_store_publish_lock(served_root):
         catalog_bytes = require_expected_served_catalog(served_root, expected_catalog_sha256)
@@ -59,9 +60,11 @@ def move_unreferenced_served_files(served_root, expected_catalog_sha256, approve
         approved_names_not_moving = require_approved_move_names(survey.movable, approved_names, approved_names_sha256)
         report = {**served_prune_report(survey), 'planOnly': False, 'approvedNamesNotMoving': approved_names_not_moving}
         pointer_folder = main_checkout / ARTIFACTS_FOLDER_NAME / COLD_MOVES_FOLDER_NAME
+        window_guard.require_before_next_window()
         cold_folder, resumed = cold_folder_to_resume_or_start(cold_root / main_checkout.name, SERVED_PRUNE_FOLDER_PREFIX, pointer_folder,
                                                               (today or datetime.now().astimezone().date()).isoformat())
-        require_cold_free_bytes(cold_root, report['bytesCopied'] - bytes_already_in_cold_folder(cold_folder, survey.movable))
+        require_cold_free_bytes(cold_root, report['bytesCopied'] - bytes_already_in_cold_folder(cold_folder, survey.movable,
+                                                                                                window_guard.require_before_next_window))
         pointer_path = pointer_folder / (cold_folder.name + '.json')
 
         def require_catalog_unchanged():

@@ -23,9 +23,10 @@ from native_store.verified_file_writes import sha256_hex
 from native_store import move_cold_artifacts as cold_artifacts_command
 from native_store.cold_file_moves import D_DRIVE_COLD_ROOT_FREE_BYTES_FLOOR
 from native_store.cold_move_schedule import ColdMoveStoppedForWindowError, ColdMoveWindowRefusedError
+from support.cold_move_windows import WindowAfterTheFirstCall
 from native_store.cold_move_manifest import run_cold_folder_restore
 from native_store.move_cold_artifacts import move_cold_folder, planned_cold_folder_report, plan_report, require_movable_folder, run_cold_artifacts_restore, surveyed_files
-from support.cold_move_windows import (GIBIBYTE, ColdRootFillingAfterTheFirstCopy, FakeColdMoveSchedule, d_drive_with_free_bytes,
+from support.cold_move_windows import (GIBIBYTE, ColdRootFillingAfterTheFirstCall, FakeColdMoveSchedule, cold_root_with_free_bytes, d_drive_with_free_bytes,
                                        schedule_inside_the_church_relay_disk_window, window_after_the_first_cold_copy,
                                        window_after_the_first_removed_group)
 from support.second_volume_simulation import simulate_a_second_volume
@@ -316,12 +317,154 @@ class ColdArtifactsTests(unittest.TestCase):
         self.cold_root.mkdir()
         before = tree_bytes_and_times(self.folder)
         needed_bytes = planned_cold_folder_report(self.folder, None)['bytes']
-        filling = ColdRootFillingAfterTheFirstCopy(self, self.cold_root, needed_bytes + BATCH_MINIMUM_FREE_BYTES, BATCH_MINIMUM_FREE_BYTES)
+        filling = ColdRootFillingAfterTheFirstCall(self, self.cold_root, needed_bytes + BATCH_MINIMUM_FREE_BYTES, BATCH_MINIMUM_FREE_BYTES,
+                                                   cold_move_manifest, 'copy_with_verified_sha256')
         with self.assertRaisesRegex(ColdArtifactsError, 'the move stopped before writing more to the cold root, nothing was removed'):
             move_cold_folder(self.folder, self.cold_root)
         cold_folder = self.cold_root / self.lane_checkout.name / self.folder.name
-        self.assertEqual((len(filling.copies_made), tree_bytes_and_times(self.folder), (cold_folder / 'cold-manifest.json').exists()),
+        self.assertEqual((len(filling.calls_made), tree_bytes_and_times(self.folder), (cold_folder / 'cold-manifest.json').exists()),
                          (1, before, False))
+
+    def test_a_move_whose_cold_root_falls_under_its_floor_before_the_manifest_stops_before_writing_it(self):
+        self.simulate_a_cold_volume()
+        self.cold_root.mkdir()
+        before = tree_bytes_and_times(self.folder)
+        needed_bytes = planned_cold_folder_report(self.folder, None)['bytes']
+        ColdRootFillingAfterTheFirstCall(self, self.cold_root, needed_bytes + BATCH_MINIMUM_FREE_BYTES, BATCH_MINIMUM_FREE_BYTES, cold_move_manifest,
+                                         'cold_manifest_rows')
+        with self.assertRaisesRegex(ColdArtifactsError, 'the move stopped before writing more to the cold root, nothing was removed'):
+            move_cold_folder(self.folder, self.cold_root)
+        cold_folder = self.cold_root / self.lane_checkout.name / self.folder.name
+        self.assertEqual(((cold_folder / 'cold-manifest.json').exists(), tree_bytes_and_times(self.folder)), (False, before))
+
+    def test_a_resumed_move_near_the_free_space_floor_counts_the_copies_already_on_the_cold_root(self):
+        self.simulate_a_cold_volume()
+        window = window_after_the_first_cold_copy(self)
+        with self.assertRaisesRegex(ColdMoveStoppedForWindowError, 'cold artifacts move stopped before the window'):
+            move_cold_folder(self.folder, self.cold_root)
+        window.end()
+        bytes_already_copied = Path(window.calls_made[0][1]).stat().st_size
+        bytes_to_copy = planned_cold_folder_report(self.folder, None)['bytes']
+        cold_root_with_free_bytes(self, self.cold_root, bytes_to_copy - bytes_already_copied + BATCH_MINIMUM_FREE_BYTES)
+        self.assertFalse(planned_cold_folder_report(self.folder, self.cold_root)['freeSpace']['coldFloorRefusesTheMove'])
+        resumed = move_cold_folder(self.folder, self.cold_root)
+        self.assertEqual((resumed['reusedColdCopies'], resumed['refusedGroups'], self.folder.exists()), (1, [], False))
+
+    def test_an_interrupted_removal_checks_the_window_before_it_reads_back_each_name(self):
+        self.stop_during_removal()
+        sha256_of_file_from_disk, disk_reads = cold_artifacts_command.sha256_of_file_from_disk, []
+
+        def record_disk_read(path):
+            disk_reads.append(Path(path))
+            return sha256_of_file_from_disk(path)
+
+        with patch.object(cold_artifacts_command, 'sha256_of_file_from_disk', side_effect=record_disk_read):
+            WindowAfterTheFirstCall(self, cold_artifacts_command, 'removal_refusal_of_a_name')
+            with self.assertRaisesRegex(ColdMoveStoppedForWindowError, 'cold artifacts move stopped before the window'):
+                move_cold_folder(self.folder, self.cold_root)
+        self.assertEqual(len(disk_reads), 2)
+
+    def stop_during_removal(self):
+        self.simulate_a_cold_volume()
+        window = window_after_the_first_removed_group(self)
+        with self.assertRaisesRegex(ColdMoveStoppedForWindowError, 'the same command removes the names still in place after the window'):
+            move_cold_folder(self.folder, self.cold_root)
+        window.end()
+        return self.cold_root / self.lane_checkout.name / self.folder.name
+
+    def test_an_interrupted_removal_keeps_a_name_whose_cold_copy_reads_back_otherwise(self):
+        cold_folder = self.stop_during_removal()
+        damaged_copy = cold_folder / 'nested' / 'second.bin'
+        damaged_copy.write_bytes(b'X' + damaged_copy.read_bytes()[1:])
+        finished = move_cold_folder(self.folder, self.cold_root)
+        self.assertEqual(sorted(tree_bytes_and_times(self.folder)), ['nested/second.bin'])
+        self.assertEqual([refusal['names'] for refusal in finished['refusedGroups']], [['nested/second.bin']])
+        self.assertIn('its cold copy', finished['refusedGroups'][0]['reason'])
+
+    def test_an_interrupted_removal_refuses_a_manifest_that_names_another_folder(self):
+        cold_folder = self.stop_during_removal()
+        manifest = json.loads((cold_folder / 'cold-manifest.json').read_bytes())
+        manifest_bytes = json.dumps({**manifest, 'sourceFolder': (self.lane_checkout / 'artifacts' / 'other').as_posix()}).encode()
+        for path in (cold_folder / 'cold-manifest.json', self.lane_checkout / 'artifacts' / 'cold-moves' / 'scratch-02-31.json'):
+            path.write_bytes(manifest_bytes)
+        remaining = tree_bytes_and_times(self.folder)
+        with self.assertRaisesRegex(ColdArtifactsError, 'records .* not '):
+            move_cold_folder(self.folder, self.cold_root)
+        self.assertEqual(tree_bytes_and_times(self.folder), remaining)
+
+    def test_an_interrupted_removal_of_the_lane_store_folder_finishes_with_its_lane_locks_released(self):
+        self.simulate_a_cold_volume()
+        lane_stores = self.lane_checkout / 'artifacts' / 'lane-store'
+        write_file(lane_stores / 'world' / 'l2' / 'tile.bin', FIRST_PAYLOAD)
+        write_file(lane_stores / 'world' / 'l2' / 'second-tile.bin', SECOND_PAYLOAD)
+        window = window_after_the_first_removed_group(self)
+        with self.assertRaisesRegex(ColdMoveStoppedForWindowError, 'removes the names still in place'):
+            move_cold_folder(lane_stores, self.cold_root)
+        window.end()
+        finished = move_cold_folder(lane_stores, self.cold_root)
+        self.assertEqual((finished['finishedInterruptedRemoval'], finished['refusedGroups'], lane_stores.exists()), (True, [], False))
+
+    def test_a_restore_stopped_after_its_read_back_keeps_its_manifest_and_pointer_and_finishes_when_run_again(self):
+        self.simulate_a_cold_volume()
+        before = tree_bytes_and_times(self.folder)
+        moved = move_cold_folder(self.folder, self.cold_root)
+        window = WindowAfterTheFirstCall(self, cold_move_manifest, 'require_copies_on_disk')
+        with self.assertRaisesRegex(ColdMoveStoppedForWindowError, 'cold artifacts restore stopped before the window'):
+            run_cold_artifacts_restore(moved['pointer'])
+        cold_folder = Path(moved['coldFolder'])
+        self.assertEqual(((cold_folder / 'cold-manifest.json').is_file(), Path(moved['pointer']).is_file()), (True, True))
+        window.end()
+        run_cold_artifacts_restore(moved['pointer'])
+        self.assertEqual((tree_bytes_and_times(self.folder), (cold_folder / 'cold-manifest.restored.json').is_file()), (before, True))
+
+    def test_a_restore_stopped_by_a_window_through_the_command_keeps_its_pointer_and_finishes_when_run_again(self):
+        self.simulate_a_cold_volume()
+        before = tree_bytes_and_times(self.folder)
+        moved = move_cold_folder(self.folder, self.cold_root)
+        window = window_after_the_first_cold_copy(self)
+        with self.assertRaisesRegex(ColdMoveStoppedForWindowError, 'cold artifacts restore stopped before the window'):
+            run_cold_artifacts_restore(moved['pointer'])
+        self.assertEqual((len(window.calls_made), Path(moved['pointer']).is_file()), (1, True))
+        window.end()
+        run_cold_artifacts_restore(moved['pointer'])
+        self.assertEqual(tree_bytes_and_times(self.folder), before)
+
+    def test_a_window_that_starts_while_the_manifest_rows_are_built_stops_before_the_manifest_is_written(self):
+        self.simulate_a_cold_volume()
+        before = tree_bytes_and_times(self.folder)
+        WindowAfterTheFirstCall(self, cold_move_manifest, 'cold_manifest_rows')
+        with self.assertRaisesRegex(ColdMoveStoppedForWindowError, 'cold artifacts move stopped before the window'):
+            move_cold_folder(self.folder, self.cold_root)
+        cold_folder = self.cold_root / self.lane_checkout.name / self.folder.name
+        self.assertEqual(((cold_folder / 'cold-manifest.json').exists(), tree_bytes_and_times(self.folder)), (False, before))
+
+    def test_a_window_that_starts_during_a_reuse_check_stops_before_a_replacement_copy_is_written(self):
+        self.simulate_a_cold_volume()
+        WindowAfterTheFirstCall(self, cold_move_manifest, 'reusable_cold_copy_sha256')
+        with self.assertRaisesRegex(ColdMoveStoppedForWindowError, 'cold artifacts move stopped before the window'):
+            move_cold_folder(self.folder, self.cold_root)
+        cold_folder = self.cold_root / self.lane_checkout.name / self.folder.name
+        self.assertEqual([path for path in cold_folder.rglob('*') if path.is_file()], [])
+
+    def test_a_move_onto_d_inside_a_window_is_refused_before_it_touches_d(self):
+        schedule_inside_the_church_relay_disk_window(self)
+        d_drive = d_drive_with_free_bytes(self, 1000 * GIBIBYTE)
+        with self.assertRaisesRegex(ColdMoveWindowRefusedError, 'cold artifacts move on D: is refused'):
+            move_cold_folder(self.folder, Path('D:/l2b-cold-test-root-never-written'))
+        self.assertEqual((d_drive.accesses, d_drive.writes), ([], []))
+
+    def assert_a_window_starting_after_stops_the_move_before_it_touches_d(self, waited_function_name):
+        d_drive = d_drive_with_free_bytes(self, 1000 * GIBIBYTE)
+        window = WindowAfterTheFirstCall(self, cold_artifacts_command, waited_function_name)
+        with self.assertRaisesRegex(ColdMoveStoppedForWindowError, 'cold artifacts move stopped before the window'):
+            move_cold_folder(self.folder, Path('D:/l2b-cold-test-root-never-written'))
+        self.assertEqual((d_drive.accesses_from(window.window_start), d_drive.writes), ([], []))
+
+    def test_a_window_that_starts_while_the_move_waits_for_its_lane_locks_stops_before_it_touches_d(self):
+        self.assert_a_window_starting_after_stops_the_move_before_it_touches_d('held_lane_locks_of')
+
+    def test_a_window_that_starts_while_the_move_surveys_its_folder_stops_before_it_touches_d(self):
+        self.assert_a_window_starting_after_stops_the_move_before_it_touches_d('plan_report')
 
     def test_d_is_a_cold_root_and_a_move_that_would_leave_it_under_its_free_space_floor_is_refused(self):
         d_cold_root = Path('D:/l2b-cold-test-root-never-written')

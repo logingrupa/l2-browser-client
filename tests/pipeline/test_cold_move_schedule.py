@@ -15,7 +15,8 @@ from native_store.cold_file_moves import surveyed_file
 from native_store.cold_move_schedule import (ColdMoveStoppedForWindowError, ColdMoveWindowRefusedError, ColdMoveWindowGuard, cold_drive_of,
                                              read_drive_schedule, start_cold_move_window_guard)
 from native_store.cold_move_manifest import cold_copies_of, move_files_to_cold_folder
-from native_store.durable_cold_copies import copies_that_read_back_otherwise
+from native_store import durable_cold_copies
+from native_store.durable_cold_copies import copies_that_read_back_otherwise, flush_folders_of
 from native_store.grouped_name_removal import remove_name_groups
 from native_store.unit_ledger import MACHINE_SCHEDULE_EXIT_INSIDE_WINDOW, MACHINE_SCHEDULE_EXIT_OUTSIDE_WINDOW, read_machine_schedule
 
@@ -122,6 +123,19 @@ class ColdMoveScheduleTests(unittest.TestCase):
         with self.assertRaisesRegex(ColdMoveStoppedForWindowError, 'the window started'):
             cold_copies_of(folder / 'cold' / 'history', [surveyed_file('first.bin', source)], {}, window_already_started)
         self.assertFalse((folder / 'cold').exists())
+
+    def test_flushes_check_the_window_before_each_folder(self):
+        flushed, checks = [], []
+
+        def stop_on_the_second_folder():
+            checks.append(len(checks))
+            if len(checks) == 2:
+                raise ColdMoveStoppedForWindowError('the window started')
+
+        with patch.object(durable_cold_copies, 'flush_directory', side_effect=flushed.append):
+            with self.assertRaisesRegex(ColdMoveStoppedForWindowError, 'the window started'):
+                flush_folders_of([Path('C:/cold/a/first.bin'), Path('C:/cold/b/second.bin')], stop_on_the_second_folder)
+        self.assertEqual(len(flushed), 1)
 
     def test_the_drive_of_a_cold_location_is_its_upper_case_letter(self):
         self.assertEqual((cold_drive_of('d:/l2b-cold'), cold_drive_of(Path('Y:/l2b-cold/history'))), ('D:', 'Y:'))

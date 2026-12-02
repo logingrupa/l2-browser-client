@@ -19,6 +19,9 @@ from native_store.cold_file_moves import D_DRIVE_COLD_ROOT_FREE_BYTES_FLOOR, Col
 from native_store.cold_move_schedule import ColdMoveStoppedForWindowError, ColdMoveWindowRefusedError
 from native_store.converter_cache_identity import current_converter_identity
 from native_store.interprocess_lock import INTERPROCESS_LOCK_FOLDER_NAME, LaneInUseError, lane_sharing_lock
+from native_store import move_unreferenced_lane_history as lane_history_command
+from support.cold_move_windows import WindowAfterTheFirstCall
+from native_store.cold_move_manifest import run_cold_folder_restore
 from native_store.move_unreferenced_lane_history import move_lane_history, plan_lane_history, run_lane_history_restore
 from native_store.verified_file_writes import sha256_hex
 from native_store.unit_ledger import BATCH_MINIMUM_FREE_BYTES
@@ -450,6 +453,35 @@ class LaneHistoryWindowTests(LaneHistoryTestCase):
         self.assertEqual({self.lane_stores / row[0] for row in rows if row[4] is None} - set(read_back_names), set())
         self.assertEqual((tree_bytes_and_times(self.lane_stores), Path(moved['pointer']).exists()), (before, False))
 
+    def test_a_move_after_a_finished_restore_starts_a_new_history_folder_instead_of_resuming_the_restored_one(self):
+        self.simulate_a_cold_volume()
+        moved = self.reviewed_move()
+        run_lane_history_restore(moved['pointer'])
+        moved_again = self.reviewed_move()
+        self.assertEqual((Path(moved_again['coldFolder']).name, moved_again['resumedColdFolder'], moved_again['reusedColdCopies']),
+                         ('history-2026-11-30-1', False, 0))
+
+    def test_a_restore_checks_the_window_before_its_first_pre_check_row(self):
+        self.simulate_a_cold_volume()
+        moved = self.reviewed_move()
+        rows = json.loads(Path(moved['pointer']).read_bytes())['files']
+
+        def stop_once_every_name_is_back():
+            if all((self.lane_stores / row[0]).is_file() for row in rows):
+                raise ColdMoveStoppedForWindowError('the window started')
+
+        with self.assertRaisesRegex(ColdMoveStoppedForWindowError, 'the window started'):
+            run_cold_folder_restore(moved['pointer'], 'lane-history', stop_once_every_name_is_back)
+        pre_check_hashes = []
+
+        def window_already_started():
+            raise ColdMoveStoppedForWindowError('the window started')
+
+        with patch.object(cold_move_manifest, 'sha256_of_file', side_effect=pre_check_hashes.append):
+            with self.assertRaisesRegex(ColdMoveStoppedForWindowError, 'the window started'):
+                run_cold_folder_restore(moved['pointer'], 'lane-history', window_already_started)
+        self.assertEqual(pre_check_hashes, [])
+
     def test_a_resumed_move_near_the_free_space_floor_counts_the_copies_already_on_the_cold_root(self):
         self.simulate_a_cold_volume()
         reviewed_plan = self.reviewed_plan()
@@ -464,6 +496,22 @@ class LaneHistoryWindowTests(LaneHistoryTestCase):
         self.assertEqual((free_space['bytesAlreadyOnColdRoot'], free_space['coldFloorRefusesTheMove']), (bytes_already_copied, False))
         resumed = self.reviewed_move(reviewed_plan=reviewed_plan)
         self.assertEqual((resumed['resumedColdFolder'], resumed['reusedColdCopies'], resumed['refusedGroups']), (True, 1, []))
+
+    def test_a_move_onto_d_inside_a_window_is_refused_before_it_touches_d(self):
+        reviewed_plan = self.reviewed_plan()
+        schedule_inside_the_church_relay_disk_window(self)
+        d_drive = d_drive_with_free_bytes(self, 1000 * GIBIBYTE)
+        with self.assertRaisesRegex(ColdMoveWindowRefusedError, 'lane history move on D: is refused'):
+            move_lane_history(self.lane_checkout, Path('D:/l2b-cold-test-root-never-written'), reviewed_plan, MOVE_DATE)
+        self.assertEqual((d_drive.accesses, d_drive.writes), ([], []))
+
+    def test_a_window_that_starts_while_the_move_surveys_stops_before_it_touches_d(self):
+        reviewed_plan = self.reviewed_plan()
+        d_drive = d_drive_with_free_bytes(self, 1000 * GIBIBYTE)
+        window = WindowAfterTheFirstCall(self, lane_history_command, 'survey_lane_history')
+        with self.assertRaisesRegex(ColdMoveStoppedForWindowError, 'lane history move stopped before the window'):
+            move_lane_history(self.lane_checkout, Path('D:/l2b-cold-test-root-never-written'), reviewed_plan, MOVE_DATE)
+        self.assertEqual((d_drive.accesses_from(window.window_start), d_drive.writes), ([], []))
 
     def test_d_is_a_cold_root_and_a_move_that_would_leave_it_under_its_free_space_floor_is_refused(self):
         d_cold_root = Path('D:/l2b-cold-test-root-never-written')

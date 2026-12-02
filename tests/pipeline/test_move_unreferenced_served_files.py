@@ -17,7 +17,9 @@ sys.path.insert(0, str(ROOT / 'tests' / 'pipeline'))
 from native_store import cold_file_moves, cold_move_manifest, move_unreferenced_served_files as served_prune_command
 from native_store.cold_file_moves import D_DRIVE_COLD_ROOT_FREE_BYTES_FLOOR, ColdArtifactsError
 from native_store.cold_move_schedule import ColdMoveStoppedForWindowError, ColdMoveWindowRefusedError
+from support.cold_move_windows import WindowAfterTheFirstCall, cold_root_with_free_bytes
 from native_store.move_unreferenced_served_files import move_unreferenced_served_files, plan_served_prune, run_served_prune_restore
+from native_store.unit_ledger import BATCH_MINIMUM_FREE_BYTES
 from native_store.verified_file_writes import sha256_hex
 from support.cold_move_windows import (GIBIBYTE, FakeColdMoveSchedule, d_drive_with_free_bytes, schedule_inside_the_church_relay_disk_window,
                                        window_after_the_first_cold_copy, window_after_the_first_removed_group)
@@ -206,6 +208,50 @@ class ServedStorePruneTests(unittest.TestCase):
         finished = self.move(approved_names_sha256=approved_names_sha256)
         self.assertEqual((Path(finished['coldFolder']).name, finished['refusedGroups']), ('served-2026-12-01-1', []))
         self.assertEqual((self.old_model.exists(), self.old_texture.exists()), (False, False))
+
+    def test_a_restore_stopped_by_a_window_keeps_its_pointer_and_finishes_when_run_again(self):
+        self.simulate_a_cold_volume()
+        before = tree_bytes_and_times(self.served_root)
+        moved = self.move()
+        window = window_after_the_first_cold_copy(self)
+        with self.assertRaisesRegex(ColdMoveStoppedForWindowError, 'served store prune restore stopped before the window'):
+            run_served_prune_restore(moved['pointer'])
+        self.assertEqual((len(window.calls_made), Path(moved['pointer']).is_file()), (1, True))
+        window.end()
+        run_served_prune_restore(moved['pointer'])
+        self.assertEqual((tree_bytes_and_times(self.served_root), Path(moved['pointer']).exists()), (before, False))
+
+    def test_a_prune_onto_d_inside_a_window_is_refused_before_it_touches_d(self):
+        approved_names_sha256 = self.approved_names_sha256()
+        schedule_inside_the_church_relay_disk_window(self)
+        d_drive = d_drive_with_free_bytes(self, 1000 * GIBIBYTE)
+        with self.assertRaisesRegex(ColdMoveWindowRefusedError, 'served store prune on D: is refused'):
+            move_unreferenced_served_files(self.served_root, self.catalog_sha256, self.approved_names, approved_names_sha256, Path('D:/l2b-cold-test-root-never-written'),
+                                           self.script_checkout, PRUNE_DATE)
+        self.assertEqual((d_drive.accesses, d_drive.writes), ([], []))
+
+    def test_a_window_that_starts_while_the_prune_surveys_stops_before_it_touches_d(self):
+        approved_names_sha256 = self.approved_names_sha256()
+        d_drive = d_drive_with_free_bytes(self, 1000 * GIBIBYTE)
+        window = WindowAfterTheFirstCall(self, served_prune_command, 'survey_served_prune')
+        with self.assertRaisesRegex(ColdMoveStoppedForWindowError, 'served store prune stopped before the window'):
+            move_unreferenced_served_files(self.served_root, self.catalog_sha256, self.approved_names, approved_names_sha256, Path('D:/l2b-cold-test-root-never-written'),
+                                           self.script_checkout, PRUNE_DATE)
+        self.assertEqual((d_drive.accesses_from(window.window_start), d_drive.writes), ([], []))
+
+    def test_a_resumed_prune_near_the_free_space_floor_counts_the_copies_already_on_the_cold_root(self):
+        self.simulate_a_cold_volume()
+        approved_names_sha256 = self.approved_names_sha256()
+        window = window_after_the_first_cold_copy(self)
+        with self.assertRaisesRegex(ColdMoveStoppedForWindowError, 'served store prune stopped before the window'):
+            self.move(approved_names_sha256=approved_names_sha256)
+        window.end()
+        bytes_already_copied = Path(window.calls_made[0][1]).stat().st_size
+        cold_root_with_free_bytes(self, self.cold_root, len(OLD_MODEL_PAYLOAD) + len(OLD_TEXTURE_PAYLOAD) - bytes_already_copied + BATCH_MINIMUM_FREE_BYTES)
+        plan = plan_served_prune(self.served_root, self.catalog_sha256, self.script_checkout, self.cold_root)
+        self.assertEqual((plan['freeSpace']['bytesAlreadyOnColdRoot'], plan['freeSpace']['coldFloorRefusesTheMove']), (bytes_already_copied, False))
+        resumed = self.move(approved_names_sha256=approved_names_sha256)
+        self.assertEqual((resumed['resumedColdFolder'], resumed['reusedColdCopies'], resumed['refusedGroups']), (True, 1, []))
 
     def test_d_is_a_cold_root_and_a_prune_that_would_leave_it_under_its_free_space_floor_is_refused(self):
         d_cold_root = Path('D:/l2b-cold-test-root-never-written')

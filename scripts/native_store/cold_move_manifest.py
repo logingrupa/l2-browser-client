@@ -62,6 +62,7 @@ def cold_copies_of(cold_folder, files, pinned_sha256_by_source_file, require_bef
             sha256_by_source_file[file.source_file] = reused_sha256
             reused_copies.append(cold_copy)
             continue
+        require_before_next_window()
         require_cold_free_bytes_before_writing(cold_folder, file.byte_count)
         try:
             sha256_by_source_file[file.source_file] = copy_with_verified_sha256(file.path, cold_copy, file.modification_time_ns, pinned_sha256,
@@ -69,8 +70,7 @@ def cold_copies_of(cold_folder, files, pinned_sha256_by_source_file, require_bef
             copied_now[cold_copy] = file.source_file
         except (ValueError, OSError) as error:
             refusal_by_source_file[file.source_file] = str(error)
-    require_before_next_window()
-    flush_folders_of(reused_copies)
+    flush_folders_of(reused_copies, require_before_next_window)
     read_back_refusals = copies_that_read_back_otherwise({cold_copy: sha256_by_source_file[source_file] for cold_copy, source_file in copied_now.items()},
                                                          require_before_next_window)
     for cold_copy, refusal in read_back_refusals.items():
@@ -124,12 +124,19 @@ def cold_folder_to_resume_or_start(cold_checkout_folder, prefix, pointer_folder,
     return cold_checkout_folder / unused_cold_folder_name(prefix, cold_checkout_folder, pointer_folder, date_text), False
 
 
-def bytes_already_in_cold_folder(cold_folder, files):
+def bytes_already_in_cold_folder(cold_folder, files, require_before_next_window):
+    require_before_next_window()
     if cold_folder is None or not cold_folder.is_dir():
         return 0
-    first_names = first_name_by_source_file(files)
-    return sum(file.byte_count for file in files if first_names[file.source_file] == file.relative
-               and (cold_folder / file.relative).is_file() and (cold_folder / file.relative).stat().st_size == file.byte_count)
+    first_names, bytes_already_copied = first_name_by_source_file(files), 0
+    for file in files:
+        if first_names[file.source_file] != file.relative:
+            continue
+        require_before_next_window()
+        cold_copy = cold_folder / file.relative
+        if cold_copy.is_file() and cold_copy.stat().st_size == file.byte_count:
+            bytes_already_copied += file.byte_count
+    return bytes_already_copied
 
 
 def move_files_to_cold_folder(move_kind, source_folder, cold_folder, pointer_path, groups, pinned_sha256_by_source_file, require_sources_unchanged,
@@ -141,14 +148,14 @@ def move_files_to_cold_folder(move_kind, source_folder, cold_folder, pointer_pat
         require_sources_unchanged()
     except (ValueError, OSError) as error:
         raise ColdArtifactsError(f'{error}; nothing was removed, and the copies made so far stay in {cold_folder}') from error
-    require_before_next_window()
     manifest_bytes = canonical_json_bytes({'schemaVersion': COLD_MANIFEST_SCHEMA_VERSION, 'moveKind': move_kind, 'sourceFolder': Path(source_folder).as_posix(),
                                            'coldFolder': cold_folder.as_posix(),
                                            'files': cold_manifest_rows([file for group in moving_groups for file in group], copies.sha256_by_source_file)})
+    require_before_next_window()
     require_cold_free_bytes_before_writing(cold_folder, len(manifest_bytes))
+    (cold_folder / RESTORED_COLD_MANIFEST_NAME).unlink(missing_ok=True)
     write_durable_bytes(cold_folder / COLD_MANIFEST_NAME, manifest_bytes)
     write_durable_bytes(pointer_path, manifest_bytes)
-    (cold_folder / RESTORED_COLD_MANIFEST_NAME).unlink(missing_ok=True)
     try:
         removed_groups, removal_refusals = remove_name_groups(moving_groups, require_before_next_window)
     except ColdMoveStoppedForWindowError as error:
@@ -226,6 +233,7 @@ def run_cold_folder_restore(pointer_path, move_kind, require_before_next_window)
     for restored_folder in sorted({(folder / row[0]).parent for row in rows}, key=lambda path: len(path.parts), reverse=True):
         flush_directory(restored_folder)
     require_copies_on_disk({folder / row[0]: row[2] for row in rows if row[4] is None}, require_before_next_window)
+    require_before_next_window()
     if (cold_folder / COLD_MANIFEST_NAME).is_file():
         os.replace(cold_folder / COLD_MANIFEST_NAME, cold_folder / RESTORED_COLD_MANIFEST_NAME)
         flush_directory(cold_folder)
