@@ -1,3 +1,6 @@
+import contextlib
+import io
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -16,7 +19,12 @@ from native_store.interprocess_lock import LaneInUseError, lane_sharing_lock
 from native_store.cold_file_moves import ColdArtifactsError
 from native_store.durable_cold_copies import copy_with_verified_sha256
 from native_store.verified_file_writes import sha256_hex
-from native_store.move_cold_artifacts import move_cold_folder, plan_report, require_movable_folder, run_cold_artifacts_restore, surveyed_files
+from native_store import move_cold_artifacts as cold_artifacts_command
+from native_store.cold_file_moves import D_DRIVE_COLD_ROOT_FREE_BYTES_FLOOR
+from native_store.cold_move_schedule import ColdMoveStoppedForWindowError, ColdMoveWindowRefusedError
+from native_store.move_cold_artifacts import move_cold_folder, planned_cold_folder_report, plan_report, require_movable_folder, run_cold_artifacts_restore, surveyed_files
+from support.cold_move_windows import (GIBIBYTE, FakeColdMoveSchedule, WindowAfterTheFirstColdCopy, d_drive_with_free_bytes,
+                                       schedule_inside_the_church_relay_disk_window)
 from support.second_volume_simulation import simulate_a_second_volume
 from support.shared_lane_fixture import file_number, link_count, payload_of, write_file
 
@@ -48,6 +56,7 @@ class ColdArtifactsTests(unittest.TestCase):
         git('-C', str(self.main_checkout), 'worktree', 'add', '--quiet', str(self.lane_checkout))
         self.addCleanup(git, '-C', str(self.main_checkout), 'worktree', 'remove', '--force', str(self.lane_checkout))
         self.cold_root = self.temporary_root / 'cold'
+        FakeColdMoveSchedule(self)
         self.folder = self.lane_checkout / 'artifacts' / 'scratch-02-31'
         self.first = write_file(self.folder / 'first.bin', FIRST_PAYLOAD)
         write_file(self.folder / 'nested' / 'second.bin', SECOND_PAYLOAD)
@@ -58,7 +67,7 @@ class ColdArtifactsTests(unittest.TestCase):
             if path.is_file():
                 os.utime(path, ns=(PAST_MODIFICATION_TIME_NS, PAST_MODIFICATION_TIME_NS))
 
-    def simulate_an_hdd_cold_root(self):
+    def simulate_a_cold_volume(self):
         simulate_a_second_volume(self)
         hot_drives = patch.object(cold_file_moves, 'HOT_DRIVES', ())
         hot_drives.start()
@@ -73,7 +82,7 @@ class ColdArtifactsTests(unittest.TestCase):
         self.assertEqual(tree_bytes_and_times(self.folder), before)
 
     def test_a_move_then_a_restore_gives_byte_identical_files_with_their_modification_times_and_hard_links(self):
-        self.simulate_an_hdd_cold_root()
+        self.simulate_a_cold_volume()
         before = tree_bytes_and_times(self.folder)
         moved = move_cold_folder(self.folder, self.cold_root)
         self.assertFalse(self.folder.exists())
@@ -90,7 +99,7 @@ class ColdArtifactsTests(unittest.TestCase):
         self.assertTrue((Path(moved['coldFolder']) / 'first.bin').is_file())
 
     def test_folders_that_never_move_are_refused(self):
-        self.simulate_an_hdd_cold_root()
+        self.simulate_a_cold_volume()
         private_preview = self.lane_checkout / 'artifacts' / 'private-preview'
         private_preview.mkdir(parents=True)
         main_checkout_folder = self.main_checkout / 'artifacts' / 'native-parity'
@@ -105,7 +114,7 @@ class ColdArtifactsTests(unittest.TestCase):
         self.assertFalse(self.cold_root.exists())
 
     def test_a_cold_root_on_a_hot_drive_or_on_the_source_volume_is_refused(self):
-        with self.assertRaisesRegex(ColdArtifactsError, 'the cold root must be on an HDD, not on the hot drive'):
+        with self.assertRaisesRegex(ColdArtifactsError, 'the cold root must not be on the hot drive C:'):
             move_cold_folder(self.folder, self.cold_root)
         with patch.object(cold_file_moves, 'HOT_DRIVES', ()):
             with self.assertRaisesRegex(ColdArtifactsError, 'the cold root is on the volume of the moved folder'):
@@ -117,7 +126,7 @@ class ColdArtifactsTests(unittest.TestCase):
             import _winapi
         except ImportError as error:
             self.skipTest(f'NTFS junctions unavailable: {error}')
-        self.simulate_an_hdd_cold_root()
+        self.simulate_a_cold_volume()
         junction_target = self.temporary_root / 'junction-target'
         junction_target.mkdir()
         _winapi.CreateJunction(str(junction_target), str(self.folder / 'junction'))
@@ -131,7 +140,7 @@ class ColdArtifactsTests(unittest.TestCase):
             import _winapi
         except ImportError as error:
             self.skipTest(f'NTFS junctions unavailable: {error}')
-        self.simulate_an_hdd_cold_root()
+        self.simulate_a_cold_volume()
         junction_target = self.temporary_root / 'junction-target'
         target_file = junction_target / 'kept.bin'
         junction_target.mkdir()
@@ -145,7 +154,7 @@ class ColdArtifactsTests(unittest.TestCase):
         self.assertEqual((target_file.read_bytes(), self.cold_root.exists()), (FIRST_PAYLOAD, False))
 
     def test_a_lane_store_folder_with_a_lane_in_use_is_refused_and_stays(self):
-        self.simulate_an_hdd_cold_root()
+        self.simulate_a_cold_volume()
         lane_stores = self.lane_checkout / 'artifacts' / 'lane-store'
         write_file(lane_stores / 'world' / 'l2' / 'tile.bin', FIRST_PAYLOAD)
         with lane_sharing_lock(lane_stores / 'world' / 'work'):
@@ -156,7 +165,7 @@ class ColdArtifactsTests(unittest.TestCase):
         self.assertEqual((moved['files'], lane_stores.exists()), (1, False))
 
     def test_a_source_changed_after_its_cold_copy_keeps_its_name_and_the_move_reports_how_to_restore(self):
-        self.simulate_an_hdd_cold_root()
+        self.simulate_a_cold_volume()
 
         def copy_then_change_the_first_source(source_path, destination, modification_time_ns, pinned_sha256, expected_byte_count):
             copied_sha256 = copy_with_verified_sha256(source_path, destination, modification_time_ns, pinned_sha256, expected_byte_count)
@@ -172,7 +181,7 @@ class ColdArtifactsTests(unittest.TestCase):
         self.assertEqual(self.first.read_bytes(), b'bytes written after the cold copy')
 
     def test_a_folder_holding_a_path_its_scripts_pin_is_refused_and_stays(self):
-        self.simulate_an_hdd_cold_root()
+        self.simulate_a_cold_volume()
         write_file(self.lane_checkout / 'scripts' / 'combat_proof.py', b"PROOF = {'path': 'artifacts/scratch-02-31/nested/second.bin'}\n")
         before = tree_bytes_and_times(self.folder)
         for run in (lambda: move_cold_folder(self.folder, self.cold_root), lambda: require_movable_folder(self.folder)):
@@ -198,7 +207,7 @@ class ColdArtifactsTests(unittest.TestCase):
         self.assertEqual(list((self.temporary_root / 'copies').iterdir()), [])
 
     def test_a_restore_onto_a_destination_with_other_bytes_is_refused_and_keeps_it(self):
-        self.simulate_an_hdd_cold_root()
+        self.simulate_a_cold_volume()
         moved = move_cold_folder(self.folder, self.cold_root)
         write_file(self.first, b'bytes of another writer')
         with self.assertRaisesRegex(ColdArtifactsError, '^1 manifest rows cannot be restored, so nothing was restored'):
@@ -212,6 +221,54 @@ class ColdArtifactsTests(unittest.TestCase):
         with self.assertRaisesRegex(ColdArtifactsError, 'records a lane-history move, not a cold-artifacts move'):
             run_cold_artifacts_restore(pointer)
         self.assertTrue(pointer.is_file())
+
+    def run_plan_command(self, cold_root):
+        output = io.StringIO()
+        with patch.object(cold_artifacts_command, 'run_at_below_normal_priority'), contextlib.redirect_stdout(output):
+            exit_code = cold_artifacts_command.main(['--plan', '--cold-root', str(cold_root), str(self.folder)])
+        return exit_code, json.loads(output.getvalue())
+
+    def test_a_move_and_a_restore_inside_the_church_relay_disk_window_are_refused_and_a_plan_runs(self):
+        self.simulate_a_cold_volume()
+        schedule = schedule_inside_the_church_relay_disk_window(self)
+        before = tree_bytes_and_times(self.folder)
+        with self.assertRaisesRegex(ColdMoveWindowRefusedError, 'cold artifacts move on [A-Z]: is refused on DATABASE-PC: inside church livestream'):
+            move_cold_folder(self.folder, self.cold_root)
+        self.assertEqual((tree_bytes_and_times(self.folder), self.cold_root.exists()), (before, False))
+        self.assertEqual(self.run_plan_command(self.cold_root)[0], 0)
+        schedule.active_window = None
+        moved = move_cold_folder(self.folder, self.cold_root)
+        schedule.active_window = {'reason': 'church livestream relay VM disk'}
+        with self.assertRaisesRegex(ColdMoveWindowRefusedError, 'cold artifacts restore on [A-Z]: is refused'):
+            run_cold_artifacts_restore(moved['pointer'])
+        self.assertEqual((self.folder.exists(), Path(moved['pointer']).is_file()), (False, True))
+        self.assertEqual(schedule.requested_drives, [self.cold_root.drive.upper()] * 3)
+
+    def test_a_move_stops_before_its_next_copy_when_a_window_starts_and_a_rerun_resumes_it(self):
+        self.simulate_a_cold_volume()
+        before = tree_bytes_and_times(self.folder)
+        window = WindowAfterTheFirstColdCopy(self)
+        with self.assertRaisesRegex(ColdMoveStoppedForWindowError, 'stopped before the window on [A-Z]: that started at'):
+            move_cold_folder(self.folder, self.cold_root)
+        cold_folder = self.cold_root / self.lane_checkout.name / self.folder.name
+        self.assertEqual((len(window.copies_made), tree_bytes_and_times(self.folder), (cold_folder / 'cold-manifest.json').exists()),
+                         (1, before, False))
+        window.end()
+        resumed = move_cold_folder(self.folder, self.cold_root)
+        self.assertEqual((resumed['reusedColdCopies'], resumed['refusedGroups'], self.folder.exists()), (1, [], False))
+
+    def test_d_is_a_cold_root_and_a_move_that_would_leave_it_under_its_free_space_floor_is_refused(self):
+        d_cold_root = Path('D:/l2b-cold-test-root-never-written')
+        needed_bytes = planned_cold_folder_report(self.folder, None)['bytes']
+        d_drive_with_free_bytes(self, needed_bytes + D_DRIVE_COLD_ROOT_FREE_BYTES_FLOOR - 1)
+        exit_code, plan = self.run_plan_command(d_cold_root)
+        self.assertEqual((exit_code, plan[0]['freeSpace']['coldFreeBytesFloor'], plan[0]['freeSpace']['coldFloorRefusesTheMove']),
+                         (0, 100 * GIBIBYTE, True))
+        with self.assertRaisesRegex(ColdArtifactsError, f'plus the floor of {100 * GIBIBYTE} exceed'):
+            move_cold_folder(self.folder, d_cold_root)
+        self.assertEqual((self.first.is_file(), d_cold_root.exists()), (True, False))
+        d_drive_with_free_bytes(self, needed_bytes + D_DRIVE_COLD_ROOT_FREE_BYTES_FLOOR)
+        self.assertFalse(self.run_plan_command(d_cold_root)[1][0]['freeSpace']['coldFloorRefusesTheMove'])
 
 
 if __name__ == '__main__':

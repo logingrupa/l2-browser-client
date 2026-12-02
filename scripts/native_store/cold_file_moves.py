@@ -13,7 +13,9 @@ from native_store.store_paths import REPARSE_POINT_ATTRIBUTE
 from native_store.unit_ledger import BATCH_MINIMUM_FREE_BYTES, nearest_existing_ancestor
 from native_store.verified_file_writes import sha256_of_file
 
-HOT_DRIVES = ('C:', 'D:')
+HOT_DRIVES = ('C:',)
+D_DRIVE_COLD_ROOT_FREE_BYTES_FLOOR = 100 * 1024 ** 3
+COLD_ROOT_FREE_BYTES_FLOOR_BY_DRIVE = {'D:': D_DRIVE_COLD_ROOT_FREE_BYTES_FLOOR}
 COLD_MOVES_FOLDER_NAME = 'cold-moves'
 PIN_CHECK_WORKER_COUNT = 8
 DEVICE_AND_FILE_NUMBER = slice(0, 2)
@@ -64,7 +66,7 @@ def folder_file_paths(folder):
 def require_cold_root(cold_root, folder):
     cold_root = Path(cold_root).absolute()
     if cold_root.drive.upper() in HOT_DRIVES:
-        raise ColdArtifactsError(f'the cold root must be on an HDD, not on the hot drive {cold_root.drive}: {cold_root}')
+        raise ColdArtifactsError(f'the cold root must not be on the hot drive {cold_root.drive}: {cold_root}')
     if linked_file_copy.paths_are_on_one_volume(folder, cold_root):
         raise ColdArtifactsError(f'the cold root is on the volume of the moved folder: {cold_root}')
     return cold_root
@@ -103,12 +105,18 @@ def pin_mismatches(files, pinned_sha256_by_relative):
             for file, measured_sha256 in zip(pinned_files, measured_sha256s) if measured_sha256 != pinned_sha256_by_relative[file.relative]]
 
 
+def cold_root_free_bytes_floor(cold_root):
+    return COLD_ROOT_FREE_BYTES_FLOOR_BY_DRIVE.get(Path(cold_root).absolute().drive.upper(), BATCH_MINIMUM_FREE_BYTES)
+
+
 def free_space_report(hot_path, cold_root, bytes_copied, bytes_freed):
     hot_free_bytes = shutil.disk_usage(nearest_existing_ancestor(Path(hot_path))).free
     report = {'hotFreeBytes': hot_free_bytes, 'hotFreeBytesAfter': hot_free_bytes + bytes_freed, 'freeBytesFloor': BATCH_MINIMUM_FREE_BYTES}
     if cold_root is not None:
         cold_free_bytes = shutil.disk_usage(nearest_existing_ancestor(Path(cold_root))).free
-        report.update(coldFreeBytes=cold_free_bytes, coldFreeBytesAfter=cold_free_bytes - bytes_copied)
+        cold_floor = cold_root_free_bytes_floor(cold_root)
+        report.update(coldFreeBytes=cold_free_bytes, coldFreeBytesAfter=cold_free_bytes - bytes_copied, coldFreeBytesFloor=cold_floor,
+                      coldFloorRefusesTheMove=cold_free_bytes - bytes_copied < cold_floor)
     return report
 
 
@@ -142,6 +150,6 @@ def grouped_by_key(files, group_key_of):
 
 
 def require_cold_free_bytes(cold_root, needed_bytes):
-    free_bytes = shutil.disk_usage(nearest_existing_ancestor(cold_root)).free
-    if needed_bytes + BATCH_MINIMUM_FREE_BYTES > free_bytes:
-        raise ColdArtifactsError(f'{needed_bytes} bytes plus the floor of {BATCH_MINIMUM_FREE_BYTES} exceed the {free_bytes} free bytes of {cold_root}')
+    free_bytes, cold_floor = shutil.disk_usage(nearest_existing_ancestor(Path(cold_root))).free, cold_root_free_bytes_floor(cold_root)
+    if needed_bytes + cold_floor > free_bytes:
+        raise ColdArtifactsError(f'{needed_bytes} bytes plus the floor of {cold_floor} exceed the {free_bytes} free bytes of {cold_root}')

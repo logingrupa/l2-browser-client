@@ -17,6 +17,7 @@ from native_store.cold_file_moves import (COLD_MOVES_FOLDER_NAME, ColdArtifactsE
                                           require_cold_free_bytes, require_cold_root)
 from native_store.cold_move_manifest import (LANE_HISTORY_MOVE_KIND, cold_folder_to_resume_or_start, move_files_to_cold_folder, read_cold_manifest,
                                              run_cold_folder_restore)
+from native_store.cold_move_schedule import start_cold_move_window_guard
 from native_store.converter_cache_identity import CONVERTER_IDENTITY_RULE, current_converter_identity
 from native_store.interprocess_lock import (ARTIFACTS_FOLDER_NAME, LANE_STORES_FOLDER_NAME, LANE_WORK_FOLDER_NAME, InterprocessLockError,
                                             lane_sharing_lock, shared_store_publish_lock)
@@ -30,7 +31,7 @@ from native_store.store_paths import refuse_reparse_points
 from native_store.unit_ledger import run_at_below_normal_priority
 from native_store.verified_file_writes import sha256_hex
 
-LANE_HISTORY_DESCRIPTION = ('Move the unreferenced history of every lane store of a linked worktree checkout to an HDD cold root. A file under '
+LANE_HISTORY_DESCRIPTION = ('Move the unreferenced history of every lane store of a linked worktree checkout to a cold root off C:. A file under '
                             '<lane>/l2 or a lane converter folder stays when the lane catalog pin walk, a sealed unit receipt, the served '
                             'public/l2 catalog pin walk, or a path or SHA-256 name the scripts, recipes and tests pin reaches it, or when it sits in a '
                             'content folder an index record of the current or an unverified converter identity names; a stale content folder moves '
@@ -164,6 +165,7 @@ def move_lane_history(checkout, cold_root, reviewed_plan, today=None, move_linke
         require_sha256(reviewed_plan[field], field)
     checkout, lane_stores_root = require_history_checkout(checkout)
     cold_root = require_cold_root(cold_root, lane_stores_root)
+    window_guard = start_cold_move_window_guard(cold_root, 'lane history move')
     with held_lane_and_served_store_locks(checkout, lane_stores_root) as locked_lane_names:
         survey = survey_lane_history(checkout, lane_stores_root, locked_lane_names, move_linked_stale_folders)
         approved_names_not_moving = require_reviewed_plan(survey, reviewed_plan)
@@ -177,7 +179,7 @@ def move_lane_history(checkout, cold_root, reviewed_plan, today=None, move_linke
                                if file.relative in survey.pinned_sha256_by_relative}
         removed_groups, refused_groups, reused_cold_copies = move_files_to_cold_folder(
             LANE_HISTORY_MOVE_KIND, lane_stores_root, cold_folder, pointer_path, survey.groups, pins_by_source_file,
-            lambda: require_references_unchanged(checkout, lane_stores_root, survey))
+            lambda: require_references_unchanged(checkout, lane_stores_root, survey), window_guard.require_before_next_window)
         remove_emptied_folders(emptied_lane_folders(lane_stores_root, survey.areas, removed_groups))
     return {**report, 'coldFolder': cold_folder.as_posix(), 'pointer': pointer_path.as_posix(), 'resumedColdFolder': resumed,
             'reusedColdCopies': reused_cold_copies, 'removedGroups': len(removed_groups), 'refusedGroups': refused_groups,
@@ -185,12 +187,14 @@ def move_lane_history(checkout, cold_root, reviewed_plan, today=None, move_linke
 
 
 def run_lane_history_restore(pointer_path):
-    lane_stores_root = Path(read_cold_manifest(pointer_path, LANE_HISTORY_MOVE_KIND)['sourceFolder'])
+    manifest = read_cold_manifest(pointer_path, LANE_HISTORY_MOVE_KIND)
+    lane_stores_root = Path(manifest['sourceFolder'])
     if not (lane_stores_root.name == LANE_STORES_FOLDER_NAME and lane_stores_root.parent.name == ARTIFACTS_FOLDER_NAME):
         raise ColdArtifactsError(f'the manifest does not name a lane stores folder: {lane_stores_root}')
     checkout, lane_stores_root = require_history_checkout(lane_stores_root.parents[1])
+    window_guard = start_cold_move_window_guard(manifest['coldFolder'], 'lane history restore')
     with held_lane_and_served_store_locks(checkout, lane_stores_root):
-        return run_cold_folder_restore(pointer_path, LANE_HISTORY_MOVE_KIND)
+        return run_cold_folder_restore(pointer_path, LANE_HISTORY_MOVE_KIND, window_guard.require_before_next_window)
 
 
 def reviewed_plan_of(arguments):

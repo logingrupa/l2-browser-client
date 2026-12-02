@@ -38,13 +38,13 @@ class GroupedNameRemovalTests(unittest.TestCase):
 
     def test_a_group_whose_second_name_cannot_be_marked_keeps_every_name(self):
         with patch.object(grouped_name_removal, 'set_delete_disposition', self.marking_that_fails_on_the_second_name(False)):
-            removed, refused = remove_name_groups([self.group])
+            removed, refused = remove_name_groups([self.group], lambda: None)
         self.assertEqual((removed, [refusal['names'] for refusal in refused]), ([], [['first.bin', 'second.bin']]))
         self.assertEqual((self.first.is_file(), self.second.is_file(), grouped_name_removal.descriptors_held_marked_for_deletion), (True, True, []))
 
     def test_a_name_that_cannot_be_unmarked_keeps_its_handle_open_and_the_group_is_reported(self):
         with patch.object(grouped_name_removal, 'set_delete_disposition', self.marking_that_fails_on_the_second_name(True)):
-            removed, refused = remove_name_groups([self.group])
+            removed, refused = remove_name_groups([self.group], lambda: None)
         held = list(grouped_name_removal.descriptors_held_marked_for_deletion)
         grouped_name_removal.descriptors_held_marked_for_deletion.clear()
         self.addCleanup(os.close, held[0])

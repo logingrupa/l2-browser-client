@@ -15,11 +15,14 @@ sys.path.insert(0, str(ROOT / 'tests' / 'pipeline'))
 from native_assets import publish_content_folder, sha
 from native_assets_lib.gltf import json_bytes
 from native_store import cold_file_moves, cold_move_manifest, durable_cold_copies
-from native_store.cold_file_moves import ColdArtifactsError
+from native_store.cold_file_moves import D_DRIVE_COLD_ROOT_FREE_BYTES_FLOOR, ColdArtifactsError
+from native_store.cold_move_schedule import ColdMoveStoppedForWindowError, ColdMoveWindowRefusedError
 from native_store.converter_cache_identity import current_converter_identity
 from native_store.interprocess_lock import INTERPROCESS_LOCK_FOLDER_NAME, LaneInUseError, lane_sharing_lock
 from native_store.move_unreferenced_lane_history import move_lane_history, plan_lane_history, run_lane_history_restore
 from native_store.verified_file_writes import sha256_hex
+from support.cold_move_windows import (GIBIBYTE, FakeColdMoveSchedule, WindowAfterTheFirstColdCopy, d_drive_with_free_bytes,
+                                       schedule_inside_the_church_relay_disk_window)
 from support.second_volume_simulation import simulate_a_second_volume
 from support.shared_lane_fixture import file_number, link_count, payload_of, write_file
 from test_merge_lane_store import LANE_MODEL_RECORD, LANE_SCRATCH_FILES, MODEL_VERSION_ONE_RECORD, LaneStoreFixture, relative_resource
@@ -77,6 +80,7 @@ class LaneHistoryTestCase(unittest.TestCase):
         (self.lane_stores / 'world' / 'work').mkdir(parents=True)
         self.write_history_and_references()
         self.cold_root = self.temporary_root / 'cold'
+        FakeColdMoveSchedule(self)
         self.approved_name_files = []
 
     def write_history_and_references(self):
@@ -112,7 +116,7 @@ class LaneHistoryTestCase(unittest.TestCase):
         write_file(step_folder / 'receipt.json', receipt_bytes)
         write_file(step_folder / 'complete.json', json_bytes({'receiptSha256': sha256_hex(receipt_bytes)}))
 
-    def simulate_an_hdd_cold_root(self):
+    def simulate_a_cold_volume(self):
         simulate_a_second_volume(self)
         hot_drives = patch.object(cold_file_moves, 'HOT_DRIVES', ())
         hot_drives.start()
@@ -170,7 +174,7 @@ class UnreferencedLaneHistoryTests(LaneHistoryTestCase):
             'kept with its content folder': {'files': 1, 'bytes': len(LINKED_FOLDER_PAYLOAD)}})
 
     def test_a_move_keeps_every_referenced_file_and_a_restore_brings_the_history_back(self):
-        self.simulate_an_hdd_cold_root()
+        self.simulate_a_cold_volume()
         before = tree_bytes_and_times(self.lane_stores)
         moved = self.reviewed_move()
         self.assertEqual(tree_bytes_and_times(self.lane_stores), self.kept_tree(before))
@@ -189,7 +193,7 @@ class UnreferencedLaneHistoryTests(LaneHistoryTestCase):
         self.assertFalse(Path(moved['pointer']).exists())
 
     def test_a_conversion_publishes_into_a_content_folder_the_move_emptied(self):
-        self.simulate_an_hdd_cold_root()
+        self.simulate_a_cold_volume()
         self.reviewed_move()
         target = self.actors / 'converter' / ORPHAN_CONTENT_FOLDER
         (self.actors / 'converter' / '.work' / 'job').mkdir(parents=True)
@@ -198,14 +202,14 @@ class UnreferencedLaneHistoryTests(LaneHistoryTestCase):
         self.assertEqual({name: (target / name).read_bytes() for name in products}, products)
 
     def test_a_second_move_on_the_same_day_takes_the_next_history_folder(self):
-        self.simulate_an_hdd_cold_root()
+        self.simulate_a_cold_volume()
         self.reviewed_move()
         write_file(self.actors / 'l2' / 'old' / 'later.bin', b'history written after the first move')
         second = self.reviewed_move()
         self.assertEqual((Path(second['coldFolder']).name, second['filesToMove']), ('history-2026-11-30-1', 1))
 
     def test_a_lane_in_use_refuses_the_move_before_any_copy(self):
-        self.simulate_an_hdd_cold_root()
+        self.simulate_a_cold_volume()
         before = tree_bytes_and_times(self.lane_stores)
         with lane_sharing_lock(self.lane_stores / 'world' / 'work'):
             with self.assertRaisesRegex(LaneInUseError, 'lane world is in use'):
@@ -213,13 +217,13 @@ class UnreferencedLaneHistoryTests(LaneHistoryTestCase):
         self.assertEqual((tree_bytes_and_times(self.lane_stores), self.cold_root.exists()), (before, False))
 
     def assert_a_reference_change_during_the_copy_removes_nothing(self, change_references, message):
-        self.simulate_an_hdd_cold_root()
+        self.simulate_a_cold_volume()
         before = tree_bytes_and_times(self.lane_stores)
         cold_copies_of = cold_move_manifest.cold_copies_of
         reviewed_plan = self.reviewed_plan()
 
-        def copy_then_change_the_references(cold_folder, files, pinned_sha256_by_source_file):
-            copies = cold_copies_of(cold_folder, files, pinned_sha256_by_source_file)
+        def copy_then_change_the_references(cold_folder, files, pinned_sha256_by_source_file, require_before_next_window):
+            copies = cold_copies_of(cold_folder, files, pinned_sha256_by_source_file, require_before_next_window)
             change_references()
             return copies
 
@@ -240,7 +244,7 @@ class UnreferencedLaneHistoryTests(LaneHistoryTestCase):
             lambda: (self.lane_stores / 'data-ui' / 'work').mkdir(parents=True), '^the lane list changed during the move')
 
     def test_a_path_its_scripts_pin_stays_with_every_name_of_its_file_and_is_reported(self):
-        self.simulate_an_hdd_cold_root()
+        self.simulate_a_cold_volume()
         write_file(self.lane_checkout / 'scripts' / 'pinned_input.py',
                    b"PINNED_INPUT = 'artifacts/lane-store/actors/l2/old/old-model.l2asset'\n")
         before = tree_bytes_and_times(self.lane_stores)
@@ -257,7 +261,7 @@ class UnreferencedLaneHistoryTests(LaneHistoryTestCase):
         self.assertEqual((report['keptForRepositoryPins'], report['filesToMove']), (2, 3))
 
     def test_a_move_whose_catalogs_or_names_differ_from_the_reviewed_plan_moves_nothing(self):
-        self.simulate_an_hdd_cold_root()
+        self.simulate_a_cold_volume()
         reviewed_plan = self.reviewed_plan()
         before = tree_bytes_and_times(self.lane_stores)
         for changed_plan, message in (({**reviewed_plan, 'servedCatalogSha256': '0' * 64}, '^the served catalog is .* not the reviewed'),
@@ -283,7 +287,7 @@ class UnreferencedLaneHistoryTests(LaneHistoryTestCase):
             return self.reviewed_move(reviewed_plan=reviewed_plan)
 
     def test_a_cold_copy_that_reads_back_with_other_bytes_keeps_only_the_groups_of_its_file_and_the_rest_move(self):
-        self.simulate_an_hdd_cold_root()
+        self.simulate_a_cold_volume()
         reviewed_plan = self.reviewed_plan()
         before = tree_bytes_and_times(self.lane_stores)
         cold_copy = self.cold_root / 'autonomous-roadmap' / 'history-2026-11-30' / MOVED_NAMES[3]
@@ -296,7 +300,7 @@ class UnreferencedLaneHistoryTests(LaneHistoryTestCase):
         self.assertEqual(sorted(row[0] for row in json.loads(Path(moved['pointer']).read_bytes())['files']), sorted(MOVED_NAMES[:3]))
 
     def test_a_source_that_misreads_mid_run_keeps_its_content_folder_whole_and_the_rest_move(self):
-        self.simulate_an_hdd_cold_root()
+        self.simulate_a_cold_volume()
         reviewed_plan = self.reviewed_plan()
         before = tree_bytes_and_times(self.lane_stores)
         moved = self.move_with_misread_paths({self.lane_stores / MOVED_NAMES[2]}, reviewed_plan)
@@ -308,13 +312,13 @@ class UnreferencedLaneHistoryTests(LaneHistoryTestCase):
                           MOVED_NAMES[3]: None, MOVED_NAMES[4]: None})
 
     def test_a_rerun_resumes_the_unfinished_history_folder_reusing_only_copies_that_read_back_right(self):
-        self.simulate_an_hdd_cold_root()
+        self.simulate_a_cold_volume()
         reviewed_plan = self.reviewed_plan()
         before = tree_bytes_and_times(self.lane_stores)
         cold_copies_of = cold_move_manifest.cold_copies_of
 
-        def copy_then_stop(cold_folder, files, pinned_sha256_by_source_file):
-            cold_copies_of(cold_folder, files, pinned_sha256_by_source_file)
+        def copy_then_stop(cold_folder, files, pinned_sha256_by_source_file, require_before_next_window):
+            cold_copies_of(cold_folder, files, pinned_sha256_by_source_file, require_before_next_window)
             raise OSError('the run stopped after its copies')
 
         with patch.object(cold_move_manifest, 'cold_copies_of', copy_then_stop):
@@ -340,7 +344,7 @@ class UnreferencedLaneHistoryTests(LaneHistoryTestCase):
         self.assertEqual(tree_bytes_and_times(self.lane_stores), self.kept_tree(before))
 
     def test_a_restore_that_meets_a_destination_with_other_bytes_restores_nothing(self):
-        self.simulate_an_hdd_cold_root()
+        self.simulate_a_cold_volume()
         moved = self.reviewed_move()
         write_file(self.actors / 'l2' / 'old' / 'old-model.l2asset', b'bytes another writer left')
         with self.assertRaisesRegex(ColdArtifactsError, '^1 manifest rows cannot be restored, so nothing was restored'):
@@ -361,7 +365,7 @@ class UnreferencedLaneHistoryTests(LaneHistoryTestCase):
             plan_lane_history(self.lane_checkout)
 
     def test_a_junction_at_a_lane_l2_or_converter_root_or_inside_a_lane_store_is_refused_before_any_copy(self):
-        self.simulate_an_hdd_cold_root()
+        self.simulate_a_cold_volume()
         for link, message in ((self.lane_stores / 'world' / 'l2', '^a junction or symlink inside a lane store is refused'),
                               (self.lane_stores / 'world' / 'converter', '^a junction or symlink inside a lane store is refused'),
                               (self.actors / 'l2' / 'old' / 'junction', 'a junction or symlink inside a cold artifacts folder is refused')):
@@ -375,6 +379,52 @@ class UnreferencedLaneHistoryTests(LaneHistoryTestCase):
                     self.assertFalse(self.cold_root.exists())
                 finally:
                     os.rmdir(link)
+
+
+class LaneHistoryWindowTests(LaneHistoryTestCase):
+    def test_a_move_and_a_restore_inside_the_church_relay_disk_window_are_refused_and_a_plan_runs(self):
+        self.simulate_a_cold_volume()
+        schedule = schedule_inside_the_church_relay_disk_window(self)
+        reviewed_plan = self.reviewed_plan()
+        before = tree_bytes_and_times(self.lane_stores)
+        with self.assertRaisesRegex(ColdMoveWindowRefusedError, 'lane history move on [A-Z]: is refused on DATABASE-PC: inside church livestream'):
+            self.reviewed_move(reviewed_plan=reviewed_plan)
+        self.assertEqual((tree_bytes_and_times(self.lane_stores), self.cold_root.exists()), (before, False))
+        self.assertEqual(plan_lane_history(self.lane_checkout)['filesToMove'], 5)
+        schedule.active_window = None
+        moved = self.reviewed_move(reviewed_plan=reviewed_plan)
+        schedule.active_window = {'reason': 'church livestream relay VM disk'}
+        with self.assertRaisesRegex(ColdMoveWindowRefusedError, 'lane history restore on [A-Z]: is refused'):
+            run_lane_history_restore(moved['pointer'])
+        self.assertEqual((tree_bytes_and_times(self.lane_stores), Path(moved['pointer']).is_file()), (self.kept_tree(before), True))
+
+    def test_a_move_stops_before_its_next_copy_when_a_window_starts_and_a_rerun_resumes_it(self):
+        self.simulate_a_cold_volume()
+        reviewed_plan = self.reviewed_plan()
+        before = tree_bytes_and_times(self.lane_stores)
+        window = WindowAfterTheFirstColdCopy(self)
+        with self.assertRaisesRegex(ColdMoveStoppedForWindowError, 'lane history move stopped before the window'):
+            self.reviewed_move(reviewed_plan=reviewed_plan)
+        unfinished = self.cold_root / 'autonomous-roadmap' / 'history-2026-11-30'
+        self.assertEqual((len(window.copies_made), tree_bytes_and_times(self.lane_stores), (unfinished / 'cold-manifest.json').exists(),
+                          (self.lane_checkout / 'artifacts' / 'cold-moves').exists()), (1, before, False, False))
+        window.end()
+        resumed = self.reviewed_move(reviewed_plan=reviewed_plan)
+        self.assertEqual((resumed['coldFolder'], resumed['resumedColdFolder'], resumed['reusedColdCopies'], resumed['refusedGroups']),
+                         (unfinished.as_posix(), True, 1, []))
+        self.assertEqual(tree_bytes_and_times(self.lane_stores), self.kept_tree(before))
+
+    def test_d_is_a_cold_root_and_a_move_that_would_leave_it_under_its_free_space_floor_is_refused(self):
+        d_cold_root = Path('D:/l2b-cold-test-root-never-written')
+        reviewed_plan = self.reviewed_plan()
+        needed_bytes = plan_lane_history(self.lane_checkout)['bytesCopied']
+        d_drive_with_free_bytes(self, needed_bytes + D_DRIVE_COLD_ROOT_FREE_BYTES_FLOOR - 1)
+        free_space = plan_lane_history(self.lane_checkout, cold_root=d_cold_root)['freeSpace']
+        self.assertEqual((free_space['coldFreeBytesFloor'], free_space['coldFloorRefusesTheMove']), (100 * GIBIBYTE, True))
+        before = tree_bytes_and_times(self.lane_stores)
+        with self.assertRaisesRegex(ColdArtifactsError, f'plus the floor of {100 * GIBIBYTE} exceed'):
+            move_lane_history(self.lane_checkout, d_cold_root, reviewed_plan, MOVE_DATE)
+        self.assertEqual((tree_bytes_and_times(self.lane_stores), d_cold_root.exists()), (before, False))
 
 
 class ConverterCacheHistoryTests(LaneHistoryTestCase):
@@ -421,7 +471,7 @@ class ConverterCacheHistoryTests(LaneHistoryTestCase):
                                            'byFolder': {'<content folders>': provenance_bytes, 'index': index_bytes}}})
 
     def test_a_move_takes_a_stale_folder_with_its_index_record_and_the_lane_names_linked_to_it_and_restores_them(self):
-        self.simulate_an_hdd_cold_root()
+        self.simulate_a_cold_volume()
         stale_index_path = self.index_path_of('stale')
         before = tree_bytes_and_times(self.lane_stores)
         moved = self.reviewed_move()
@@ -433,7 +483,7 @@ class ConverterCacheHistoryTests(LaneHistoryTestCase):
         self.assertEqual(file_number(self.world / 'l2' / 'old.glb'), file_number(self.converter / self.folders['stale'] / 'model.glb'))
 
     def test_a_stale_folder_with_a_file_that_differs_from_its_index_pin_stays_whole_and_is_reported(self):
-        self.simulate_an_hdd_cold_root()
+        self.simulate_a_cold_volume()
         flipped_model = self.converter / self.folders['stale'] / 'model.glb'
         flipped_bytes = bytearray(flipped_model.read_bytes())
         flipped_bytes[100] ^= 16
@@ -447,7 +497,7 @@ class ConverterCacheHistoryTests(LaneHistoryTestCase):
         self.assertTrue(self.index_path_of('stale').is_file() and (self.world / 'l2' / 'old.glb').is_file())
 
     def test_a_content_folder_with_a_name_another_process_holds_open_stays_whole_and_the_move_reports_how_to_restore(self):
-        self.simulate_an_hdd_cold_root()
+        self.simulate_a_cold_volume()
         stale_model = self.converter / self.folders['stale'] / 'model.glb'
         reviewed_plan = self.reviewed_plan()
         with open(stale_model, 'rb'):
@@ -463,7 +513,7 @@ class ConverterCacheHistoryTests(LaneHistoryTestCase):
         self.assertFalse(Path(moved['pointer']).exists())
 
     def test_moving_linked_stale_folders_takes_a_folder_whose_files_have_names_elsewhere_and_keeps_those_names(self):
-        self.simulate_an_hdd_cold_root()
+        self.simulate_a_cold_volume()
         served_archive = self.served_root / relative_resource(MODEL_VERSION_ONE_RECORD['archive'])
         served_bytes = served_archive.read_bytes()
         plan = plan_lane_history(self.lane_checkout, move_linked_stale_folders=True)

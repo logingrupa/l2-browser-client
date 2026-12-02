@@ -97,9 +97,10 @@ def remove_name_group(group):
                 os.close(descriptor)
 
 
-def remove_name_groups(groups):
+def remove_name_groups(groups, require_before_next_window):
     removed, refused = [], []
     for group in groups:
+        require_before_next_window()
         try:
             refusal = remove_name_group(group)
         except OSError as error:
