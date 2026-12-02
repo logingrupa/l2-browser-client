@@ -56,6 +56,7 @@ Use the smallest command that fits the work.
 ### Machine schedule
 - DATABASE-PC is free except Sunday 10:30-14:30 Riga, when it relays the church livestream (OMR-VPS guest): start no builds, tests, conversions or batches then. `scripts/check-machine-schedule.mjs` holds the windows; converter batches, Playwright and the integration run wrapper refuse inside them.
 - PROMINENCE-PC runs its nightly backup 23:15-03:45 Riga time. Start no heavy run there in that window.
+- Cold moves to D: (the cold-move root; it also holds the church relay VM) are refused, and a running move stops, on Sunday 10:30-14:30 and Thursday 19:00-21:30 Riga. `check-machine-schedule.mjs --drive D:` holds those windows.
 - Run heavy commands at BelowNormal priority.
 
 ### Screenshots and viewports

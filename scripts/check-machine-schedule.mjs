@@ -9,10 +9,18 @@ const minutesPerHour = 60;
 const exitCodeOutsideWindow = 0;
 const exitCodeOnError = 1;
 const exitCodeInsideWindow = 2;
+const millisecondsPerMinute = 60_000;
+const nextWindowSearchMinutes = 8 * 24 * minutesPerHour;
+const driveLetterPattern = /^[A-Za-z]:?$/;
 
 export const MACHINE_WINDOWS = Object.freeze([
   Object.freeze({ host: "PROMINENCE-PC", days: rigaWeekdays, start: "23:15", end: "03:45", reason: "nightly backup" }),
   Object.freeze({ host: "DATABASE-PC", days: Object.freeze(["Sun"]), start: "10:30", end: "14:30", reason: "church livestream relay" }),
+]);
+
+export const DRIVE_WINDOWS = Object.freeze([
+  Object.freeze({ host: "DATABASE-PC", drive: "D:", days: Object.freeze(["Sun"]), start: "10:30", end: "14:30", reason: "church livestream relay VM disk" }),
+  Object.freeze({ host: "DATABASE-PC", drive: "D:", days: Object.freeze(["Thu"]), start: "19:00", end: "21:30", reason: "church livestream relay VM disk" }),
 ]);
 
 const rigaWallClockFormat = new Intl.DateTimeFormat("en-GB", {
@@ -74,6 +82,36 @@ export function findActiveMachineWindow(hostName, instant) {
   return MACHINE_WINDOWS.find((machineWindow) => machineWindow.host === host && isMachineWindowActive(machineWindow, wallClock)) ?? null;
 }
 
+export function normalizeDriveLetter(drive) {
+  if (!driveLetterPattern.test(drive)) throw new Error(`drive must be a letter such as D or D:: ${drive}`);
+  return `${drive[0].toUpperCase()}:`;
+}
+
+function windowsForHostAndDrive(hostName, drive) {
+  const host = hostName.toUpperCase();
+  const driveLetter = normalizeDriveLetter(drive);
+  return [...MACHINE_WINDOWS, ...DRIVE_WINDOWS].filter((machineWindow) => machineWindow.host === host
+    && (machineWindow.drive === undefined || machineWindow.drive === driveLetter));
+}
+
+export function findActiveDriveWindow(hostName, drive, instant) {
+  const wallClock = rigaWallClock(instant);
+  return windowsForHostAndDrive(hostName, drive).find((machineWindow) => isMachineWindowActive(machineWindow, wallClock)) ?? null;
+}
+
+export function findNextDriveWindowStart(hostName, drive, instant) {
+  const windows = windowsForHostAndDrive(hostName, drive);
+  const firstMinute = Math.floor(requireValidInstant(instant).getTime() / millisecondsPerMinute) + 1;
+  for (let minuteOffset = 0; minuteOffset < nextWindowSearchMinutes; minuteOffset += 1) {
+    const candidate = new Date((firstMinute + minuteOffset) * millisecondsPerMinute);
+    const previous = new Date(candidate.getTime() - millisecondsPerMinute);
+    const isStart = (machineWindow) => isMachineWindowActive(machineWindow, rigaWallClock(candidate))
+      && !isMachineWindowActive(machineWindow, rigaWallClock(previous));
+    if (windows.some(isStart)) return candidate;
+  }
+  return null;
+}
+
 export function formatRigaTimestamp(instant) {
   const wallClock = rigaWallClock(instant);
   return `${wallClock.isoDate}T${wallClock.isoTime}${wallClock.offset}`;
@@ -84,24 +122,35 @@ export function describeActiveMachineWindow(machineWindow, rigaTime) {
 }
 
 function readCommandLineOptions(argumentList) {
-  const options = { hostName: hostname(), instant: new Date() };
+  const options = { hostName: hostname(), instant: new Date(), drive: null };
   for (let index = 0; index < argumentList.length; index += 2) {
     const optionName = argumentList[index];
     const optionValue = argumentList[index + 1];
-    if (optionName !== "--host" && optionName !== "--at") throw new Error(`unknown option ${optionName}; use --host <name> and --at <ISO instant>`);
+    if (!["--host", "--at", "--drive"].includes(optionName)) {
+      throw new Error(`unknown option ${optionName}; use --host <name>, --at <ISO instant> and --drive <letter>`);
+    }
     if (optionValue === undefined || optionValue === "") throw new Error(`${optionName} needs a value`);
     if (optionName === "--host") options.hostName = optionValue;
+    else if (optionName === "--drive") options.drive = normalizeDriveLetter(optionValue);
     else options.instant = requireValidInstant(new Date(optionValue));
   }
   return options;
 }
 
-function runMachineScheduleCheck() {
-  const { hostName, instant } = readCommandLineOptions(process.argv.slice(2));
-  const host = hostName.toUpperCase();
+function scheduleDocument(host, drive, instant) {
   const rigaTime = formatRigaTimestamp(instant);
-  const activeWindow = findActiveMachineWindow(host, instant);
-  console.log(JSON.stringify({ host, rigaTime, activeWindow }));
+  if (drive === null) return { host, rigaTime, activeWindow: findActiveMachineWindow(host, instant) };
+  const nextWindowStart = findNextDriveWindowStart(host, drive, instant);
+  return { host, drive, rigaTime, activeWindow: findActiveDriveWindow(host, drive, instant),
+    nextWindowStart: nextWindowStart === null ? null : nextWindowStart.toISOString() };
+}
+
+function runMachineScheduleCheck() {
+  const { hostName, instant, drive } = readCommandLineOptions(process.argv.slice(2));
+  const host = hostName.toUpperCase();
+  const schedule = scheduleDocument(host, drive, instant);
+  const { rigaTime, activeWindow } = schedule;
+  console.log(JSON.stringify(schedule));
   if (activeWindow === null) return exitCodeOutsideWindow;
   console.error(`${describeActiveMachineWindow(activeWindow, rigaTime)}; stop and resume later`);
   return exitCodeInsideWindow;
