@@ -224,7 +224,7 @@ export class NativeSliceAdapter implements GameWorldAdapter {
     }
   }
   private setLocomotion(player: WorldEntity, mode: LocomotionMode): void {
-    if ((mode !== "walk" && mode !== "run") || (mode === "walk" && !this.walkSupported) || mode === this.locomotionMode) return;
+    if ((mode !== "walk" && mode !== "run") || (mode === "walk" && !this.walkSupported) || mode === player.locomotion) return;
     this.update({ ...player, locomotion: mode });
   }
   private castSkill(command: CastSkillCommand): void {

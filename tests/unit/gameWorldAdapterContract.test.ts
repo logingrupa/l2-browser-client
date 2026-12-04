@@ -56,6 +56,16 @@ describe("GameWorldAdapter contract", () => {
     expectTypeOf<Extract<WorldEvent, { readonly type: "move" }>["collision"]>().toEqualTypeOf<SourceCollisionCylinder>();
   });
 
+  it("NativeSliceAdapter serves the first set-locomotion run as a local player update and does not republish a repeated run", () => {
+    const adapter = createNativeSliceAdapter(), receivedEvents: WorldEvent[] = [];
+    adapter.subscribe(event => receivedEvents.push(event));
+    expect(adapter.getInitialState().find(entity => entity.id === "local-player")?.locomotion).toBeUndefined();
+    adapter.dispatch({ type: "set-locomotion", mode: "run" });
+    adapter.dispatch({ type: "set-locomotion", mode: "run" });
+    expect(receivedEvents.map(event => event.type === "update" ? [event.entity.id, event.entity.locomotion] : event.type)).toEqual([["local-player", "run"]]);
+    adapter.dispose();
+  });
+
   it("NativeSliceAdapter carries the presented chargrp index on the local player of the initial state and its initial spawn", () => {
     const adapter = new NativeSliceAdapter({ x: 0, y: 0, z: 0 }, { ...servedCharacterZeroPresentation, characterTemplateIndex: 0 });
     expect(adapter.getInitialState().find(entity => entity.id === "local-player")?.characterTemplateIndex).toBe(0);

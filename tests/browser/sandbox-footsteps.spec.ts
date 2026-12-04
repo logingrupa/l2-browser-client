@@ -18,7 +18,7 @@ const woodStairLocationsOfCaptureRows37And38: readonly SourcePosition[] = [{ x: 
 const bspLocationsOfCaptureRows61And63: readonly SourcePosition[] = [{ x: 8975.33984375, y: 78592, z: -2592.706787109375 }, { x: 9080.1494140625, y: 78592, z: -2586.85791015625 }];
 const woodStepSound = /^stepsound\.wood\.(wood_walk_01|wood_walk_03)$/i;
 const stoneHardWalkSound = /^StepSound\.Stone_Hard\.Stone_Hard_Walk_0[123]$/;
-const gaits = ["walk", "run"] as const;
+const gaitsServedRunFirst = ["run", "walk"] as const;
 
 async function fetchServedJson<Value>(baseUrl: string, path: string): Promise<Value> {
   const answer = await fetch(new URL(path, baseUrl), { cache: "no-store" });
@@ -54,7 +54,7 @@ async function openTile(page: Page, pageErrors: string[]): Promise<void> {
   await page.mouse.click(canvas.x + canvas.width / 2, canvas.y + canvas.height / 2);
 }
 
-async function stepBetween(page: Page, gait: typeof gaits[number], locations: readonly SourcePosition[], baseLabel: string): Promise<NativeFootstepDispatch> {
+async function stepBetween(page: Page, gait: typeof gaitsServedRunFirst[number], locations: readonly SourcePosition[], baseLabel: string): Promise<NativeFootstepDispatch> {
   await page.evaluate(({ mode, start }) => {
     window.__nativeSlice!.dispatch({ type: "set-locomotion", mode });
     window.__nativeSlice!.dispatch({ type: "teleport-local", position: start, heading: 0 });
@@ -74,14 +74,14 @@ async function stepBetween(page: Page, gait: typeof gaits[number], locations: re
 test.describe("desktop", () => {
   test.use({ viewport: desktopViewport });
 
-  test("plays the served wood stair StepSound slots in both gaits and names the unserved Stone_Hard bank on 20_20 BSP", async ({ page, baseURL }) => {
+  test("plays the served wood stair StepSound slots in both gaits with run served first and names the unserved Stone_Hard bank on 20_20 BSP", async ({ page, baseURL }) => {
     if (baseURL === undefined) throw new Error("the Playwright project has no baseURL");
     test.skip(!await servedTileListsPlacementAudio(baseURL), `the served catalog has no ${tileId} placement-audio resource`);
     test.setTimeout(tileLoadTimeout * 2 + footstepTimeout * 4);
     const pageErrors: string[] = [];
     await openTile(page, pageErrors);
     expect((await footstepState(page)).gaps).toContain(stepSoundBanksSourceGap.gap);
-    for (const gait of gaits) {
+    for (const gait of gaitsServedRunFirst) {
       const wood = await stepBetween(page, gait, woodStairLocationsOfCaptureRows37And38, woodStairPlacementId);
       expect(wood).toMatchObject({ branch: "base", reason: "played", accepted: true, random: { value: 100 } });
       expect(wood.plays).toHaveLength(1);
