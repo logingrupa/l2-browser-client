@@ -4,8 +4,6 @@ import type { ActorClipEvent } from "../assets/native/actorClipEvents";
 import {
   actorSoundsCatalogKey, characterAttackVoiceCatalogKey, characterCatalogKey, npcCatalogKey, type NativeCatalogIndex,
 } from "../assets/native/nativeCatalogIndex";
-import { sortedEquippedBodyPartItemIds } from "../assets/native/nativeEquippedBodyPartItems";
-import { resolveEquippedWeaponAnimType } from "../assets/native/nativeWeaponAnimType";
 import type { WeaponAnimTypeRead } from "../assets/native/skillAnimationSelection";
 import type { WeaponHandnessOfItem } from "../assets/native/weapongrpHandness";
 import type { NativeCombatAudioBundle } from "../audio/loadNativeCombatAudio";
@@ -17,6 +15,7 @@ import { bindSpawnedActorSoundCues, loadSpawnedActorSounds, type SpawnedActorSou
 import type { WorldAudioMixer, WorldAudioVector } from "../audio/WorldAudioMixer";
 import type { GameWorldAdapter } from "../world/GameWorldAdapter";
 import type { WorldEntity, WorldEvent } from "../world/worldTypes";
+import { createEquippedWeaponAnimTypeFollower, type EquippedWeaponAnimTypeFollower } from "./equippedWeaponAnimTypeFollower";
 import { failureText } from "./settledTasks";
 
 export interface SpawnedActorSoundsEntry {
@@ -63,8 +62,7 @@ interface EntityActorSounds {
   readonly entityId: string;
   readonly sounds: LoadedActorBundle;
   actionCueClips: readonly string[];
-  requestedHandSlotItemIds: string | null;
-  weaponType: WeaponAnimTypeRead | null;
+  weaponTypeFollower: EquippedWeaponAnimTypeFollower | null;
   attackVoice: LoadedActorBundle | null;
   binding: SpawnedActorSoundCueBinding | null;
   played: number;
@@ -83,6 +81,7 @@ function entityCatalogKey(entity: WorldEntity): string | null {
 }
 
 const attackVoiceGroupResolvingReason = "attack-voice-group-resolving";
+const attackVoiceGroupFailedReason = "attack-voice-group-failed";
 
 function pendingActorBundleLoad(catalogKey: string): LoadedActorBundle {
   return { catalogKey, bundleId: actorSoundsCatalogKey(catalogKey), controller: new AbortController(), bundle: null, reason: null };
@@ -94,16 +93,16 @@ function bundleStateText(loaded: LoadedActorBundle): string {
 }
 
 function attackVoiceText(sounds: EntityActorSounds): string {
-  if (sounds.requestedHandSlotItemIds === null) return "";
-  const weaponType = sounds.weaponType;
+  if (sounds.weaponTypeFollower === null) return "";
+  const weaponType = sounds.weaponTypeFollower.current();
   if (weaponType === null) return `; attack voice ${attackVoiceGroupResolvingReason}`;
   if (weaponType.status === "unresolved") return `; attack voice ${weaponType.reason}`;
   return `; attack voice group ${weaponType.weaponType}: ${sounds.attackVoice ? bundleStateText(sounds.attackVoice) : "not loaded"}`;
 }
 
 function combatAttackVoiceOf(sounds: EntityActorSounds): CombatActorBundle | null {
-  if (sounds.requestedHandSlotItemIds === null) return null;
-  const weaponType = sounds.weaponType;
+  if (sounds.weaponTypeFollower === null) return null;
+  const weaponType = sounds.weaponTypeFollower.current();
   if (weaponType?.status === "resolved") return sounds.attackVoice;
   return { bundleId: "attack-voice", bundle: null, reason: weaponType?.reason ?? attackVoiceGroupResolvingReason };
 }
@@ -142,7 +141,7 @@ export function wireSpawnedActorSounds(options: SpawnedActorSoundsOptions): Spaw
     if (!entity) return null;
     const sounds = soundsByEntity.get(entityId);
     if (!sounds) return { entity, sounds: null, attackVoice: null, weaponType: null };
-    return { entity, sounds: sounds.sounds, attackVoice: combatAttackVoiceOf(sounds), weaponType: sounds.weaponType };
+    return { entity, sounds: sounds.sounds, attackVoice: combatAttackVoiceOf(sounds), weaponType: sounds.weaponTypeFollower?.current() ?? null };
   };
   const combat = createSpawnedActorCombatSounds({ mixer, pawnSounds, appRand: options.appRand, actor: combatActor,
     clipEvents: options.clipEvents, clipClock: options.clipClock, location: options.location, listener: options.listener });
@@ -174,13 +173,13 @@ export function wireSpawnedActorSounds(options: SpawnedActorSoundsOptions): Spaw
     if (!sounds) return;
     soundsByEntity.delete(entityId);
     sounds.binding?.dispose();
+    sounds.weaponTypeFollower?.stop();
     releaseActorBundle(sounds.sounds);
     if (sounds.attackVoice) releaseActorBundle(sounds.attackVoice);
     notify();
   };
 
   const applyWeaponType = (sounds: EntityActorSounds, characterTemplateIndex: number, weaponType: WeaponAnimTypeRead) => {
-    sounds.weaponType = weaponType;
     const catalogKey = weaponType.status === "resolved" ? characterAttackVoiceCatalogKey(characterTemplateIndex, weaponType.weaponType) : null;
     if (sounds.attackVoice?.catalogKey !== catalogKey) {
       if (sounds.attackVoice) releaseActorBundle(sounds.attackVoice);
@@ -194,18 +193,9 @@ export function wireSpawnedActorSounds(options: SpawnedActorSoundsOptions): Spaw
   const followAttackVoiceGroup = (sounds: EntityActorSounds, entity: WorldEntity) => {
     const characterTemplateIndex = entity.characterTemplateIndex;
     if (characterTemplateIndex === undefined) return;
-    const handSlotItemIds = sortedEquippedBodyPartItemIds(entity.equipment).join(",");
-    if (sounds.requestedHandSlotItemIds === handSlotItemIds) return;
-    sounds.requestedHandSlotItemIds = handSlotItemIds;
-    sounds.weaponType = null;
-    const isCurrent = () => soundsByEntity.get(sounds.entityId) === sounds && sounds.requestedHandSlotItemIds === handSlotItemIds;
-    void resolveEquippedWeaponAnimType(entity.equipment, options.handnessOfItem).then(
-      weaponType => { if (isCurrent()) applyWeaponType(sounds, characterTemplateIndex, weaponType); },
-      (error: unknown) => {
-        if (isCurrent()) applyWeaponType(sounds, characterTemplateIndex,
-          { status: "unresolved", reason: `attack-voice-group-failed: ${failureText(error, "the weapon type could not be read")}` });
-      });
-    notify();
+    sounds.weaponTypeFollower ??= createEquippedWeaponAnimTypeFollower(options.handnessOfItem, attackVoiceGroupFailedReason,
+      weaponType => applyWeaponType(sounds, characterTemplateIndex, weaponType));
+    if (sounds.weaponTypeFollower.follow(entity.equipment)) notify();
   };
 
   const spawn = (entity: WorldEntity) => {
@@ -214,7 +204,7 @@ export function wireSpawnedActorSounds(options: SpawnedActorSoundsOptions): Spaw
     const catalogKey = entityCatalogKey(entity);
     if (catalogKey === null) return;
     const sounds: EntityActorSounds = { entityId: entity.id, sounds: pendingActorBundleLoad(catalogKey), actionCueClips: [],
-      requestedHandSlotItemIds: null, weaponType: null, attackVoice: null, binding: null, played: 0, dropped: 0, lastPlayed: null };
+      weaponTypeFollower: null, attackVoice: null, binding: null, played: 0, dropped: 0, lastPlayed: null };
     soundsByEntity.set(entity.id, sounds);
     void load(sounds.sounds, () => soundsByEntity.get(sounds.entityId) === sounds);
     followAttackVoiceGroup(sounds, entity);

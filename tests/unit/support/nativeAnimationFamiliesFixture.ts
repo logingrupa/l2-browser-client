@@ -18,6 +18,18 @@ export const servedMFighterWaitReferences = [
     matchingExportedClips: [{ index: 104, name: "Wait_1HS_MFighter" }] },
 ];
 
+const servedMeleeAttackReference = (key: string, line: number, index: number, name: string) =>
+  ({ key, line, reference: name, selectionPath: "base-class-direct-getter", status: "exact", matchingExportedClips: [{ index, name }] });
+
+export const servedMFighterMeleeAttackReferences = [
+  servedMeleeAttackReference("Atk01AnimName[0]", 8, 3, "Atk01_Hand_MFighter"),
+  servedMeleeAttackReference("Atk02AnimName[0]", 9, 3, "Atk01_Hand_MFighter"),
+  servedMeleeAttackReference("Atk03AnimName[0]", 10, 3, "Atk01_Hand_MFighter"),
+  servedMeleeAttackReference("Atk01AnimName[1]", 52, 33, "Atk01_1HS_MFighter"),
+  servedMeleeAttackReference("Atk02AnimName[1]", 53, 34, "Atk02_1HS_MFighter"),
+  servedMeleeAttackReference("Atk03AnimName[1]", 54, 35, "Atk03_1HS_MFighter"),
+];
+
 export function animationFamiliesDocument(references: readonly unknown[] = [...servedMFighterSpecialAttackReferences, ...servedMFighterWaitReferences]) {
   return { schemaVersion: 1, section: "MFighter", weaponTypes: servedMFighterWeaponTypes,
     clipResolution: { schemaVersion: 1, clipCount: 114, referenceCount: references.length, references } };

@@ -1,4 +1,5 @@
 import type { NativeAnimationFamilyClips } from "./nativeAnimationFamilyClips";
+import { pawnPlayAnimSequenceOfKey } from "./pawnPlayAnimSequence";
 
 interface SkillAnimationTokenSlices {
   readonly fields: readonly string[];
@@ -10,6 +11,7 @@ const skillAnimationSlicesOfToken: ReadonlyMap<string, SkillAnimationTokenSlices
   ["f", { fields: ["CastMidAnimName", "CastEndAnimName", "MagicThrowAnimName"], flexibleSlice: 1 }],
 ]);
 const waitAnimationField = "WaitAnimName";
+const skillAnimationReasonPrefix = "skill-anim";
 const postWaitGaps = [
   "skill-anim-post-wait-combat-flag-unstaged",
   "skill-anim-post-wait-rate-unresolved:pawn+0x6b4",
@@ -22,6 +24,7 @@ export type WeaponAnimTypeRead =
 
 export type SkillAnimationPostWait =
   | { readonly status: "selected"; readonly clip: string; readonly key: string; readonly gaps: readonly string[] }
+  | { readonly status: "keep-current"; readonly key: string }
   | { readonly status: "gap"; readonly reason: string };
 
 export type SkillAnimationSlice<Clip = string> =
@@ -46,14 +49,16 @@ function gap(reason: string): SkillAnimationSelection {
 
 function familyClipOrGap(key: string, families: NativeAnimationFamilyClips): { readonly clip: string } | { readonly reason: string } {
   const family = families.clipOfKey(key);
-  if (family.status === "none") return { reason: `skill-anim-family-value-none:${key}` };
-  if (family.status === "unbound") return { reason: `skill-anim-clip-unresolved:${key}:${family.referenceStatus}` };
+  if (family.status === "none") return { reason: `${skillAnimationReasonPrefix}-family-value-none:${key}` };
+  if (family.status === "unbound") return { reason: `${skillAnimationReasonPrefix}-clip-unresolved:${key}:${family.referenceStatus}` };
   return { clip: family.clip };
 }
 
 function selectPostWait(weaponType: number, families: NativeAnimationFamilyClips): SkillAnimationPostWait {
-  const key = `${waitAnimationField}[${weaponType}]`, read = familyClipOrGap(key, families);
-  return "reason" in read ? { status: "gap", reason: read.reason } : { status: "selected", clip: read.clip, key, gaps: postWaitGaps };
+  const sequence = pawnPlayAnimSequenceOfKey(families, `${waitAnimationField}[${weaponType}]`, skillAnimationReasonPrefix);
+  if (sequence.status === "gap") return { status: "gap", reason: sequence.reason };
+  if (sequence.status === "keep-current") return { status: "keep-current", key: sequence.key };
+  return { status: "selected", clip: sequence.clip, key: sequence.key, gaps: postWaitGaps };
 }
 
 function selectSlice(field: string, weaponType: number, families: NativeAnimationFamilyClips): SkillAnimationSlice {

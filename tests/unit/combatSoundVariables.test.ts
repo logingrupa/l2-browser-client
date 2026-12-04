@@ -35,8 +35,8 @@ describe("combat sound developer sheet variables", () => {
     }
     expect(rows.find(row => row.name === "combat.attackItem")!.source).toContain("verified-ca3 :7-8): the weapon step first");
     expect(rows.find(row => row.name === "combat.attackItem")!.source).toContain("npc-attack-item-list-empty, npc-attack-item-name-none");
-    expect(rows.find(row => row.name === "combat.attackVoice")!.source).toContain("a g other than 0 is listed, not played, under attack-clip-weapon-type-unported "
-      + "until the attack clip follows CurWeaponType (SwordAttackProcess 0x10631f3b)");
+    expect(rows.find(row => row.name === "combat.attackVoice")!.source).toContain("the notify times are those of the clip SwordAttackProcess 0x10631f3b "
+      + "selects from Atk01 to Atk03AnimName[g]");
     expect(rows.map(row => row.source).join(" ")).not.toMatch(
       /attack-notify-volume-route-unverified|defense-item-sound-settings-unverified|npc-attack-item-branch-unverified|npcgrp-sound-radius-column-binding|capture-only/);
   });

@@ -7,6 +7,7 @@ Part `player-characters`, lane `actors`. What passes now, what is open, and wher
 - The class join is adopted (plan 02-83, 2026-11-12): `docs/parts/player-characters/character-class-sources.json` joins each of the 14 `chargrp` character rows to one `LineageWarrior` actor class, one to one, from the locked client.
 - 9 character assemblies convert with the face on the class `HeadBone` and collision from the class defaults: rows 0, 3, 4, 5, 6, 7, 10, 11, 12 (`character-model:<index>` in the actors lane catalog `5dcadf8f...`).
 - No character key loads yet: every key keeps a listed gap, and the browser shows each one as the labelled missing marker with that reason (load checks below).
+- Local player melee attack (Q2b, `rea-in/20261204-attack-anim-q2b` q1 8e038fc7, q2 6d5485fa): each attack draws appRand() % 3 over Atk01 to Atk03AnimName[CurWeaponType] (SwordAttackProcess 0x10631f3b) from the served profile, so WT_1HS plays Atk01 to Atk03_1HS_MFighter and WT_HAND the served Atk01_Hand_MFighter in all three slots. WT_THROW (ThrowAttackProcess) and any None name keep the current sequence, as a None skill post-wait does. Owner: `src/assets/native/meleeAttackAnimationSelection.ts`; weapon type: `src/runtime/equippedWeaponAnimTypeFollower.ts`. Unit: `meleeAttackAnimationSelection`, `nativeCharacterMeleeAttack`, `equippedWeaponAnimTypeFollower`; browser `sandbox-combat-sounds.spec.ts` (listed only).
 
 ## ACT-01 chargrp characters (plans 02-40 and 02-83)
 
@@ -82,6 +83,7 @@ Item 2, female fighter collision:
 - Row 8: the converter refuses the `MMagic` face as a rigid head part because the mesh is not a root-only rigid skin.
 - Face texture: each row lists 3 `face_texture` entries; the slot stays unbound until a source (for example the server's face choice) selects one.
 - Hair and helmet: no decoded key field joins `hairgrp`/`helmetgrp` to `chargrp`.
+- Melee attack: rate getRate[i] and tween, GetAtkShotNum and the linked pawn are named gaps (`melee-attack-rate-tween-unported`, `attack-shot-count-unported`, `melee-attack-linked-pawn-unported`); live captures pending (`melee-attack-six-draw-capture-pending`, `throw-attack-capture-pending`).
 - The shared store still serves the old hair colour 0 and the female fighter 8 / 23.5 until the restage in STATE.md.
 - `recipes/native-player-aliases-stage.json` mirrors the shared store and still lists 8 / 23.5. It changes when that store is restaged.
 

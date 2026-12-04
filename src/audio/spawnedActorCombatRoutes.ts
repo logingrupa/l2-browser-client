@@ -33,13 +33,9 @@ const attackItemSoundGetter = "GetAttackItemSound 0x1061ec50 (verified-ca2 :13, 
 const npcAttackItemSoundGetter = "GetAttackItemSound 0x1061ec50 NPC step (verified-ca3 :7-8)";
 export const npcgrpRowNumbersSource = "+0xd0 vol and +0xcc radius (column binding verified-ca3 :9-10)";
 const noneSoundNamePattern = /^(?:none)?$/i;
-export const attackClipWeaponTypeUnportedGapName = "attack-clip-weapon-type-unported";
 
 export const spawnedActorCombatNamedGaps: readonly CombatNamedGap[] = [
   { name: "cursed-weapon-level-source", detail: "The attacker bIsCursedWeapon (pawn+0x1820 mask 4) also selects SoulShotSound; the adapter supplies no cursed weapon level, so that branch is never taken." },
-  { name: attackClipWeaponTypeUnportedGapName, detail: "The melee attack clip does not follow CurWeaponType yet: SwordAttackProcess 0x10631f3b picks appRand() % 3 over Atk01 to Atk03[g] "
-    + "(WT_THROW keeps the current clip), unported, so the Atk01_Hand_* AttackItem and AttackShot notify times apply to every g, the served Atk01_1HS to Atk03_1HS clips are never selected, "
-    + "and the AttackVoice of a g other than 0 is listed, not played." },
   { name: "riding-weapon-type", detail: "With RidePawn +0x718 set g is read from RidePawn+0x71d; the adapter supplies no riding state, so g is computed for an unmounted pawn." },
   { name: "soulshot-wire-argument-hop", detail: "The wire 0x10 bit to the Action_Attack soulshot argument hop is untraced (verified-ca1 Refuted :39); the soulshot branch is taken on wire 0x10 or the attack soulshot flag." },
   { name: "shield-defense-fallback", detail: "The 0x40 shield branch needs the target shield item (paperdoll slot 13, undecoded); it is listed and plays nothing, not the chargrp defense fallback." },

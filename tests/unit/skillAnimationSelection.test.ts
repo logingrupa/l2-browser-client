@@ -25,9 +25,16 @@ describe("skill animation selection", () => {
         "skill-anim-post-wait-combat-flag-unstaged", "skill-anim-post-wait-rate-unresolved:pawn+0x6b4", "skill-anim-post-wait-start-untraced:UpdateMovementAnimation"] } });
   });
 
-  it("names an absent wait family value as a post-wait gap and still selects the skill clip", () => {
+  it("keeps the current sequence after the skill clip when the wait family value is None, and still selects the skill clip", () => {
     expect(selectSkillAnimation(servedPowerStrikeToken, weaponType("WT_2HS"), families)).toMatchObject({ status: "selected",
-      postWait: { status: "gap", reason: "skill-anim-family-value-none:WaitAnimName[2]" } });
+      postWait: { status: "keep-current", key: "WaitAnimName[2]" } });
+  });
+
+  it("names a wait family value that resolves to no exported clip as a post-wait gap", () => {
+    const unboundWait = readNativeAnimationFamilyClips(packageWithAnimationFamilies(animationFamiliesDocument([...servedMFighterSpecialAttackReferences,
+      { key: "WaitAnimName[2]", line: 101, reference: "wait_2HS_MFighter", selectionPath: "base-class-direct-getter", status: "missing", matchingExportedClips: [] }])));
+    expect(selectSkillAnimation(servedPowerStrikeToken, weaponType("WT_2HS"), unboundWait)).toMatchObject({ status: "selected",
+      postWait: { status: "gap", reason: "skill-anim-clip-unresolved:WaitAnimName[2]:missing" } });
   });
 
   it("names the absent WT_HAND family value instead of playing a clip", () => {

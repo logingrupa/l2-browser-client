@@ -4,7 +4,7 @@ import { nativePlaySoundGain } from "../../src/audio/nativePlaySoundGain";
 import { attackHitBranch } from "../../src/audio/spawnedActorCombatRoutes";
 import { createSpawnedActorCombatSounds } from "../../src/audio/spawnedActorCombatSounds";
 import { actorBundle, attackClip, baseEntity, combatScene, fighterAttackEvents, fighterAttackEventsWithVoice, fighterBundle, gremlinBundleId, gremlinRoles, gremlinRowNumbers,
-  soundSet } from "./support/spawnedActorCombatScene";
+  servedOneHandedAttackClip, servedOneHandedAttackEvents, servedOneHandedAttackVoiceSeconds, soundSet } from "./support/spawnedActorCombatScene";
 
 const servedHandnessOneItemId = 7826;
 
@@ -167,12 +167,16 @@ describe("player combat sounds on a supplied attack", () => {
     expect(scene.voices).toEqual([]);
   });
 
-  it("lists the attack voice of a resolved weapon type other than 0 under attack-clip-weapon-type-unported without a draw, and plays weapon type 0", () => {
-    const armed = combatScene({ fighterWeaponType: { status: "resolved", weaponType: 1 } });
+  it("plays the weapon type 1 attack voice at the AttackVoice notify time of the served Atk02_1HS_MFighter clip the attack selection chose, and weapon type 0 at Atk01_Hand", () => {
+    const armed = combatScene({ draws: [0, 0], fighterWeaponType: { status: "resolved", weaponType: 1 }, clipEvents: servedOneHandedAttackEvents,
+      playingClip: servedOneHandedAttackClip });
     armed.attack(0x80);
-    armed.advanceTo(.32);
-    expect(armed.records()).toEqual([["attackVoice", "listed", "attack-clip-weapon-type-unported:1"]]);
-    expect(armed.voices).toEqual([]);
+    armed.advanceTo(servedOneHandedAttackVoiceSeconds - .01);
+    expect(armed.records()).toEqual([]);
+    armed.advanceTo(servedOneHandedAttackVoiceSeconds + .01);
+    expect(armed.records()).toEqual([["attackVoice", "played", expect.any(String)]]);
+    expect(armed.combat.inspection().recent[0]).toMatchObject({ notify: "Fighter.AnimNotify_AttackVoice70", object: "ChrSound.MHFighter_Atk_1" });
+    expect(armed.voices[0]!.options.offsetSeconds).toBeCloseTo(.01, 6);
     const bareHanded = combatScene({ draws: [0, 0], fighterWeaponType: { status: "resolved", weaponType: 0 } });
     bareHanded.attack(0x80);
     bareHanded.advanceTo(.32);
@@ -267,7 +271,7 @@ describe("player combat sounds on a supplied attack", () => {
   it("names the open gaps in the inspection and stops the voices of released pawns", () => {
     const scene = combatScene({ draws: [50, 1, 4, 0, 70, 0] });
     const gapNames = scene.combat.inspection().namedGaps.map(gap => gap.name);
-    expect(gapNames).toEqual(["cursed-weapon-level-source", "attack-clip-weapon-type-unported", "riding-weapon-type", "soulshot-wire-argument-hop", "shield-defense-fallback",
+    expect(gapNames).toEqual(["cursed-weapon-level-source", "riding-weapon-type", "soulshot-wire-argument-hop", "shield-defense-fallback",
       "equipped-item-bundles-not-built", "skill-effect-shot-upstream-gates-unaudited", "process-hit-wall-defense-not-ported", "attack-miss-sound-route-unverified"]);
     for (const retiredGap of ["attack-notify-volume-route-unverified", "defense-item-sound-settings-unverified", "attack-voice-threshold-comparison-unverified",
       "npc-attack-item-branch-unverified", "npcgrp-sound-radius-column-binding"]) {

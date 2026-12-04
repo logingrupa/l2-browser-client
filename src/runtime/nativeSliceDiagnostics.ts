@@ -44,6 +44,7 @@ import { visibleDiagnosticMaterials } from "../materials/ue2/babylon/visibleDiag
 import type { FrameVariant, FrameVariantCapture } from "./frameVariantProbe";
 import { recordSkillCasts, type SkillCastRecordInspection } from "./skillCastRecord";
 import type { SkillCastAnimationInspection, SkillCastAnimationWiring } from "../animation/skillCastAnimationWiring";
+import type { MeleeAttackAnimation, MeleeAttackAnimationInspection } from "../animation/meleeAttackAnimation";
 import type { SkillSoundStages, SkillSoundStagesInspection } from "../audio/skillSoundStages";
 import type { SkillCastEffectsOutcome, SkillCastWiring } from "./skillCastWiring";
 import { createCastClockHolds, type CastClockHoldRequest, type HeldCastFrame } from "./castClockHold";
@@ -69,6 +70,7 @@ export interface NativeSliceDiagnosticInputs {
   footsteps: ReturnType<typeof createNativeFootstepPreview>;
   localSurfaceContact: () => WorldGroundContact | null;
   combatSounds: Pick<SpawnedActorSounds, "combatInspection">;
+  meleeAttack: Pick<MeleeAttackAnimation, "inspection">;
   effects: NativeSliceEffects;
   skillCast: { readonly animation: Pick<SkillCastAnimationWiring, "inspection" | "holdClock" | "releaseClock" | "clockStopReached">; readonly sound: Pick<SkillSoundStages, "inspection">;
     readonly effects: SkillCastWiring["effects"] };
@@ -109,6 +111,7 @@ function nativeSliceSnapshot(inputs: NativeSliceDiagnosticInputs) {
       nativeParity: "unverified", footstepPlacementSounds: worldAudio.footstepPlacementSounds?.inspection() ?? null,
       worldAudio: { failure: worldAudio.failure, loading: worldAudio.loading, ambience: worldAudio.ambience?.inspection() ?? null, music: worldAudio.music?.inspection() ?? null },
       combat: inputs.combatSounds.combatInspection() },
+    meleeAttack: inputs.meleeAttack.inspection(),
     devSheet: inputs.ui.sheet.inspect(),
     flameReplay: flames.clock ? { ...flames.clock.inspect(), billboardTarget: "browser camera position proxy; native viewport actor equality unverified" } : null,
     nativeTerrain: section ? "source-section-loaded" : "not-loaded-in-actor-scene", phase2Networking: false,
@@ -213,6 +216,7 @@ declare global { interface Window { __nativeSlice?: { snapshot(): { entities: Re
     nativeParity: string; footstepPlacementSounds?: NativeFootstepPlacementSoundsInspection | null;
     worldAudio?: { failure: string | null; loading?: boolean; ambience: ReturnType<WorldAmbience["inspection"]> | null; music: ReturnType<WorldMusic["inspection"]> | null };
     combat?: SpawnedActorCombatSoundsInspection };
+  meleeAttack?: MeleeAttackAnimationInspection;
   skillCast?: SkillCastRecordInspection & { hitTimeSource: string; animation: SkillCastAnimationInspection; sound: SkillSoundStagesInspection;
     effects: SkillCastEffectsOutcome };
   devSheet?: ReturnType<WorldInterface["sheet"]["inspect"]>;

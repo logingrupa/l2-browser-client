@@ -84,3 +84,14 @@ export function readNativeAnimationFamilyClips(asset: AssetPackage): NativeAnima
     clipOfKey: key => clipsOfKeys.get(key) ?? { status: "none" },
   };
 }
+
+export function memoizedAnimationFamilyClipsOrReason(asset: AssetPackage, unavailableReasonPrefix: string): () => NativeAnimationFamilyClips | string {
+  let families: NativeAnimationFamilyClips | string | null = null;
+  return () => {
+    if (families !== null) return families;
+    try { families = readNativeAnimationFamilyClips(asset); } catch (failure) {
+      families = `${unavailableReasonPrefix}:${failure instanceof Error ? failure.message : String(failure)}`;
+    }
+    return families;
+  };
+}

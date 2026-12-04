@@ -87,7 +87,7 @@ function attachHeadsUpDisplayCards(context: NativeSliceSheetContext, tools: Nati
   context.addRelease(ui.bindGait(() => adapter.locomotionMode));
   const locationTitles = nativeWorldLocationTitles(section);
   describe.element(ui.root.querySelector(".world-location"), { title: locationTitles.sheetTitle, description: locationTitles.description }, "none");
-  describe.element(ui.root.querySelector('[data-action="attack"]'), { title: "Attack", description: "Plays the fighter's original attack clip only. Combat sounds follow a supplied attack record (Sandbox tab attack row): AttackItem and AttackVoice on the attacker, then the hit sound order and the gated damage sound on the target at each AttackShot.",
+  describe.element(ui.root.querySelector('[data-action="attack"]'), { title: "Attack", description: "Plays the fighter's melee attack clip, drawn by appRand() % 3 over Atk01 to Atk03AnimName[CurWeaponType] as SwordAttackProcess does. Combat sounds follow a supplied attack record (Sandbox tab attack row): AttackItem and AttackVoice on the attacker, then the hit sound order and the gated damage sound on the target at each AttackShot.",
     variables: () => [...tools.actorVariables("local-player", "fighter"), ...describeCombatSounds(combatSounds)] }, "none");
   describe.element(ui.root.querySelector(".diagnostics"), { title: "World diagnostics", description: "Frame rate, entity count and fighter position in browser metres. Debug tab shows camera and native coordinates.",
     variables: () => [{ name: "debug.fps", value: () => String(Math.round(scene.getEngine().getFps())), values: "frames per second", source: "AbstractEngine.getFps()", status: "presentation" }] }, "none");
