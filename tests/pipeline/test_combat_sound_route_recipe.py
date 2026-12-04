@@ -294,7 +294,7 @@ class CombatSoundRouteRederivationTests(unittest.TestCase):
                     self.assertEqual([value for value in values if not PACKAGE_NAME_FORM.fullmatch(value)], [])
 
     def test_every_decoded_explosion_member_that_names_a_sound_resolves_to_its_float_volume_and_radius(self):
-        layout = interlude_table_layout('skillsoundgrp')[1]
+        layout = interlude_table_layout(ALL_TABLE_LAYOUTS['skillsoundgrp'])[1]
         rows = self.decoded_rows('skillsoundgrp')
         terms = descriptor_field_ordinal_terms(layout, rows)
         readers = [node.get('reader') for node in descriptor_record_collection(layout)]
