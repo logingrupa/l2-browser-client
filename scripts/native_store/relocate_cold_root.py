@@ -23,6 +23,7 @@ from native_store.durable_cold_copies import sha256_of_file_from_disk, write_dur
 from native_store.grouped_name_removal import remove_name_groups
 from native_store.unit_ledger import run_at_below_normal_priority
 
+NAMES_REMOVED_PER_BATCH = 1000
 RELOCATION_DESCRIPTION = ('Move every cold folder of a cold root (<root>/<checkout>/<folder>) to a cold root on the SSD D: or E:. Each file is hashed '
                           'from disk, checked against its manifest SHA-256 where a --pointer names the folder, copied with fsync and re-read from '
                           'disk. Then the manifest and its pointer are rewritten durably with the new cold folder (a folder without a manifest gets a '
@@ -85,9 +86,15 @@ def copied_and_committed(folder, require_before_next_window):
     return [], copies.reused_count
 
 
-def names_safe_to_remove(folder, require_before_next_window):
-    rows, cold_copy_refusals, removable, refusals = removal_rows(folder), {}, [], []
-    for file in folder.surveyed:
+def batches_safe_to_remove(folder, require_before_next_window):
+    rows, cold_copy_refusals = removal_rows(folder), {}
+    for start in range(0, len(folder.surveyed), NAMES_REMOVED_PER_BATCH):
+        yield names_safe_to_remove(folder, folder.surveyed[start:start + NAMES_REMOVED_PER_BATCH], rows, cold_copy_refusals, require_before_next_window)
+
+
+def names_safe_to_remove(folder, files, rows, cold_copy_refusals, require_before_next_window):
+    removable, refusals = [], []
+    for file in files:
         target = folder.target_folder / file.relative
         if target.exists() and os.path.samefile(file.path, target):
             refusals.append(f'{file.path} is the same file as its copy {target}, so it stays')
@@ -111,9 +118,11 @@ def removable_source_metadata(folder):
     return [surveyed_file(path.name, path) for path in (listing_path, manifest_path) if path is not None], []
 
 
-def removed_source_folder(folder, removable, refusals, require_before_next_window):
-    _, removal_refusals = remove_name_groups([[file] for file in removable], require_before_next_window)
-    refusals = refusals + [refusal['reason'] for refusal in removal_refusals]
+def removed_source_folder(folder, removable_batches, require_before_next_window):
+    refusals = []
+    for removable, batch_refusals in removable_batches:
+        _, removal_refusals = remove_name_groups([[file] for file in removable], require_before_next_window)
+        refusals += batch_refusals + [refusal['reason'] for refusal in removal_refusals]
     if not refusals:
         removable_metadata, refusals = removable_source_metadata(folder)
         _, metadata_refusals = remove_name_groups([[file] for file in removable_metadata], require_before_next_window)
@@ -128,12 +137,12 @@ def relocated_folder_result(folder, require_before_next_window):
         copy_refusals, reused_copies = copied_and_committed(folder, require_before_next_window)
         if copy_refusals:
             return {'folder': folder.relative, 'state': 'refused', 'problems': copy_refusals[:REPORTED_PROBLEM_COUNT], 'problemCount': len(copy_refusals)}
-        refusals = removed_source_folder(folder, folder.surveyed, [], require_before_next_window)
+        refusals = removed_source_folder(folder, [(folder.surveyed, [])], require_before_next_window)
     elif folder.state == REMOVAL_PENDING:
         removed_target_leftovers(folder, require_before_next_window)
         require_before_next_window()
         (folder.target_folder / RELOCATION_IN_PROGRESS_NAME).unlink(missing_ok=True)
-        refusals = removed_source_folder(folder, *names_safe_to_remove(folder, require_before_next_window), require_before_next_window)
+        refusals = removed_source_folder(folder, batches_safe_to_remove(folder, require_before_next_window), require_before_next_window)
     else:
         return folder_report(folder)
     return {'folder': folder.relative, 'state': RELOCATED if not folder.source_folder.exists() else 'source names left',

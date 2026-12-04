@@ -1,3 +1,4 @@
+from datetime import timedelta
 import json
 import shutil
 from pathlib import Path
@@ -9,7 +10,8 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 sys.path.insert(0, str(ROOT / 'tests' / 'pipeline'))
 
-from native_store import cold_file_moves, cold_move_schedule, cold_root_relocation_survey as relocation_survey, relocate_cold_root as relocation_command
+from native_store import (cold_file_moves, cold_move_schedule, cold_root_relocation_survey as relocation_survey, durable_cold_copies,
+                          relocate_cold_root as relocation_command)
 from native_store.cold_file_moves import ColdArtifactsError
 from native_store.cold_move_manifest import RELOCATED_FILES_LISTING_NAME, cold_folder_to_resume
 from native_store.cold_move_schedule import ColdMoveStoppedForWindowError, ColdMoveWindowRefusedError
@@ -219,6 +221,80 @@ class RelocateColdRootGuardTests(ColdRootRelocationFixture):
         self.assertEqual([leftover.exists() for leftover in leftovers], [False, False])
         self.assertEqual((self.target_root / LISTED_FOLDER / 'native-parity/run.log.ab12cd34.tmp').read_bytes(), b'a real file')
         self.assertFalse(lookalike.exists())
+
+    def test_a_pending_removal_keeps_a_copied_file_whose_name_looks_like_a_temporary_file_of_a_name_still_in_the_source(self):
+        write_file(self.source_root / LISTED_FOLDER / 'native-parity/run.log.keep1234.tmp', b'a real file')
+        remove_name_groups = relocation_command.remove_name_groups
+
+        def keep_run_log_and_stop(groups, require_before_next_window):
+            listed = [group for group in groups if group[0].path.is_relative_to(self.source_root / LISTED_FOLDER)]
+            if not listed:
+                return remove_name_groups(groups, require_before_next_window)
+            remove_name_groups([group for group in listed if group[0].path.name != 'run.log'], require_before_next_window)
+            raise OSError('run.log is held open by another process')
+
+        with patch.object(relocation_command, 'remove_name_groups', side_effect=keep_run_log_and_stop):
+            with self.assertRaises(OSError):
+                self.relocate()
+        self.assertEqual([result['state'] for result in self.relocate()['results']], ['relocated', 'relocated'])
+        self.assertEqual((self.target_root / LISTED_FOLDER / 'native-parity/run.log.keep1234.tmp').read_bytes(), b'a real file')
+
+    def test_a_resumed_pinned_copy_is_reused_against_its_pin_without_reading_its_source_again(self):
+        window = WindowAfterTheFirstCall(self, relocation_command, 'cold_copies_of')
+        with self.assertRaises(ColdMoveStoppedForWindowError):
+            self.relocate()
+        window.end()
+        FakeColdMoveSchedule(self)
+        disk_reads, disk_sha256 = [], durable_cold_copies.sha256_of_file_from_disk
+
+        def record_disk_read(path):
+            disk_reads.append(Path(path))
+            return disk_sha256(path)
+
+        with patch.object(durable_cold_copies, 'sha256_of_file_from_disk', side_effect=record_disk_read):
+            report = self.relocate()
+        self.assertEqual([(result['state'], result['reusedCopies']) for result in report['results']], [('relocated', 2), ('relocated', 0)])
+        self.assertEqual([read for read in disk_reads if read.is_relative_to(self.source_root / HISTORY_FOLDER) and read.name != 'cold-manifest.json'], [])
+
+    def test_a_pending_removal_removes_each_batch_before_it_hashes_the_next_one(self):
+        with interrupted_removal_of(self.source_root / HISTORY_FOLDER):
+            with self.assertRaises(OSError):
+                self.relocate()
+        self.schedule.stop()
+        start_time = cold_move_schedule.current_time()
+        window_start, hashed = start_time + timedelta(hours=1), []
+        removal_refusal = relocation_command.removal_refusal_of_a_name
+
+        def hash_then_count(*arguments):
+            refusal = removal_refusal(*arguments)
+            hashed.append(arguments[0].relative)
+            return refusal
+
+        FakeColdMoveSchedule(self, next_window_start=window_start)
+        with patch.object(relocation_command, 'NAMES_REMOVED_PER_BATCH', 1), \
+                patch.object(relocation_command, 'removal_refusal_of_a_name', side_effect=hash_then_count), \
+                patch.object(cold_move_schedule, 'current_time', side_effect=lambda: window_start if len(hashed) >= 2 else start_time):
+            with self.assertRaises(ColdMoveStoppedForWindowError):
+                self.relocate()
+        self.assertEqual(sum(1 for path in (self.source_root / HISTORY_FOLDER).rglob('*.bin')), 1)
+
+    def test_a_source_folder_named_like_a_relocation_file_is_refused(self):
+        (self.source_root / LISTED_FOLDER / 'native-parity' / 'Relocated-Files.json').mkdir()
+        self.assert_refused('Relocated-Files.json carries the name relocated-files.json that the relocation keeps for its own files')
+
+    def test_the_source_survey_checks_the_window_per_batch_of_files_after_its_walk(self):
+        folder = relocation_survey.RelocatedFolder(LISTED_FOLDER, self.source_root / LISTED_FOLDER, self.target_root / LISTED_FOLDER)
+        checks = []
+
+        def stop_after_the_walk():
+            checks.append(True)
+            if len(checks) > 3:
+                raise ColdMoveStoppedForWindowError('the window started')
+
+        with patch.object(relocation_survey, 'ROWS_PER_WINDOW_CHECK', 1):
+            with self.assertRaisesRegex(ColdMoveStoppedForWindowError, 'the window started'):
+                relocation_survey.surveyed_source(folder, stop_after_the_walk)
+        self.assertEqual(len(folder.surveyed), 0)
 
     def test_the_move_tools_never_resume_a_relocated_or_relocating_folder(self):
         checkout_folder = self.root / 'cold-checkout'

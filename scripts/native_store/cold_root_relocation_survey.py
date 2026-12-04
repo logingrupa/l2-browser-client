@@ -191,7 +191,11 @@ def surveyed_source(folder, require_before_next_window):
     walked = walked_folder(folder.source_folder, require_before_next_window)
     folder.source_directories = walked.directories
     folder.problems += [f'{lock_folder} is an interprocess lock folder; release and remove it first' for lock_folder in walked.lock_folders]
-    for path in walked.files:
+    folder.problems += [f'{directory} carries the name {reserved_name_of(directory.name)} that the relocation keeps for its own files'
+                        for directory in walked.directories[1:] if reserved_name_of(directory.name) is not None]
+    for index, path in enumerate(walked.files):
+        if index % ROWS_PER_WINDOW_CHECK == 0:
+            require_before_next_window()
         relative = path.relative_to(folder.source_folder).as_posix()
         reserved_name = reserved_name_of(path.name)
         if relative == RELOCATED_FILES_LISTING_NAME and folder.manifest is None or relative == COLD_MANIFEST_NAME and folder.manifest is not None:
@@ -240,8 +244,14 @@ def target_level_problems(folder):
     return problems
 
 
+def planned_target_names(folder):
+    if folder.state == REMOVAL_PENDING:
+        return set(removal_rows(folder))
+    return {file.relative for file in folder.surveyed} | (set(folder.copy_rows()) if folder.manifest is not None else set())
+
+
 def interrupted_write_leftovers(folder, target_files):
-    planned = {file.relative for file in folder.surveyed} | set(FINISHED_OR_FOREIGN_FOLDER_MARKER_NAMES)
+    planned = planned_target_names(folder) | set(FINISHED_OR_FOREIGN_FOLDER_MARKER_NAMES)
     leftovers = []
     for path in target_files:
         relative = path.relative_to(folder.target_folder).as_posix()
