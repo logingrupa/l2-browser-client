@@ -167,6 +167,19 @@ describe("player combat sounds on a supplied attack", () => {
     expect(scene.voices).toEqual([]);
   });
 
+  it("lists the attack voice of a resolved weapon type other than 0 under attack-clip-weapon-type-unported without a draw, and plays weapon type 0", () => {
+    const armed = combatScene({ fighterWeaponType: { status: "resolved", weaponType: 1 } });
+    armed.attack(0x80);
+    armed.advanceTo(.32);
+    expect(armed.records()).toEqual([["attackVoice", "listed", "attack-clip-weapon-type-unported:1"]]);
+    expect(armed.voices).toEqual([]);
+    const bareHanded = combatScene({ draws: [0, 0], fighterWeaponType: { status: "resolved", weaponType: 0 } });
+    bareHanded.attack(0x80);
+    bareHanded.advanceTo(.32);
+    expect(bareHanded.records()).toEqual([["attackVoice", "played", expect.any(String)]]);
+    expect(bareHanded.voices.map(voice => voice.key)).toEqual(["key:ChrSound.MHFighter_Atk_1"]);
+  });
+
   it("skips an AttackItem pick whose sound still plays on the attacker, whichever owner started it", () => {
     const scene = combatScene({ draws: [0, 1, 1] });
     scene.pawnSounds.started("local-player", "itemsound.FIST_2", "native-action:1:local-player", 5);

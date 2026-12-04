@@ -90,7 +90,7 @@ test.describe("sandbox combat sounds at 1440 x 900", () => {
     expect(pageErrors).toEqual([]);
   });
 
-  test("the served handness 1 weapon loads attack voice group 1, whose voice_snd_1hs voice plays at the notify volume and radius, and lists the unbuilt weapongrp attackItem bundle", async ({ page }) => {
+  test("the served handness 1 weapon loads attack voice group 1, lists its voice under attack-clip-weapon-type-unported and lists the unbuilt weapongrp attackItem bundle", async ({ page }) => {
     test.setTimeout(worldReadyTimeout + 4 * modelLoadTimeout);
     test.skip(!servedCombatAudioIds().includes(oneHandedAttackVoiceBundleId), `the served catalog holds no ${oneHandedAttackVoiceBundleId} bundle yet`);
     const pageErrors = await openSandboxSoundNotes(page);
@@ -100,16 +100,7 @@ test.describe("sandbox combat sounds at 1440 x 900", () => {
     const combat = await attackAndAwaitRoles(page, gremlinEntityId, ["attackItem", "attackVoice", "defense"]);
     const roleRecord = (role: string) => combat.recent.find(record => record.role === role)!;
     expect(roleRecord("attackItem")).toMatchObject({ pawnId: "local-player", outcome: "listed", detail: "equipped-item-bundles-not-built:weapongrp/attackItem", gain: null });
-    const voice = roleRecord("attackVoice");
-    if (voice.outcome === "played") {
-      expect(voice).toMatchObject({ pawnId: "local-player", object: expect.stringMatching(/MHFighter_1H_Atk_[1-5]$/),
-        playSoundVolume: characterSoundPlaySoundVolume, radiusUnits: 30 });
-      expect(voice.detail).toMatch(/^chargrp\.voice_snd_1hs\[[1-5]\/5\] ChrSound\.MHFighter_1H_Atk_[1-5]; /);
-      expect(voice.gain).toBeGreaterThan(0);
-      expect(voice.gain).toBeLessThanOrEqual(characterSoundBaseGain);
-    } else {
-      expect(voice).toMatchObject({ outcome: "skipped", detail: expect.stringMatching(/^appRand\(\) % 100 = \d+ > notify threshold 50$/) });
-    }
+    expect(roleRecord("attackVoice")).toMatchObject({ pawnId: "local-player", outcome: "listed", detail: "attack-clip-weapon-type-unported:1", object: null, gain: null });
     expect(roleRecord("defense")).toMatchObject({ pawnId: gremlinEntityId, outcome: "played" });
     expect(combat.namedGaps.map(gap => gap.name)).toEqual(expect.arrayContaining(["equipped-item-bundles-not-built", "attack-clip-weapon-type-unported"]));
     expect(pageErrors).toEqual([]);
