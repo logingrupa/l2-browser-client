@@ -105,8 +105,7 @@ class NativeActorDriver implements CharacterAnimationDriver {
     }
     const tick = { deltaSeconds, yawRadians, channel: { clip: this.actor.clock().clip, rate: this.actor.playRate, isLoadedClip: this.isLoadedClip } };
     const moving: PawnMovementState = this.locomotion === "walk" ? "walk" : "run";
-    const request = shown === "idle" ? pawnMovement.animation.tickStationary({ ...tick, profileClip: this.profileClipOf("idle") })
-      : pawnMovement.animation.tickMoving({ ...tick, gait: this.locomotion, profileClip: this.profileClipOf(moving) });
+    const request = shown === "idle" ? pawnMovement.animation.tickStationary(tick) : pawnMovement.animation.tickMoving({ ...tick, gait: this.locomotion });
     if (request.kind === "play") this.playOnChannelZero(shown === "idle" ? "idle" : moving, request.clip, "loop", request.pacing);
     else if (request.kind === "set-rate") this.actor.setPlayRate(request.rate);
   }

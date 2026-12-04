@@ -73,12 +73,17 @@ test.describe("local player run and standing wait by CurWeaponType on the served
     expect(pageErrors).toEqual([]);
   });
 
-  test("names the FMagic run-anim-families-unavailable gap and runs on its profile RunAnimName[0] clip", async ({ page }) => {
+  test("names the FMagic run-anim-families-unavailable and wait-anim-families-unavailable gaps and keeps the construction clip on run", async ({ page }) => {
     test.setTimeout(sandboxWorldReadyTimeout + clipSettleTimeout * 2);
     const pageErrors = await openWorld(page, `${sandboxStartRoute}&character=${servedFMagicProfileId}`);
+    const constructionClip = await localPlayerActiveClip(page);
+    expect(constructionClip).not.toBeNull();
     await setLocalPlayerAnimation(page, "run");
-    await expectLocalPlayerClip(page, "Run_Hand_FMagic");
-    expect(await pawnLocomotion(page)).toMatchObject({ run: { status: "gap", reason: expect.stringMatching(/^run-anim-families-unavailable:/) } });
+    await expect.poll(async () => (await pawnLocomotion(page))?.run, { timeout: clipSettleTimeout })
+      .toMatchObject({ status: "gap", reason: expect.stringMatching(/^run-anim-families-unavailable:/) });
+    expect(await localPlayerActiveClip(page)).toBe(constructionClip);
+    expect((await pawnLocomotion(page))?.namedGaps.map(gap => gap.name)).toEqual(expect.arrayContaining(["run-anim-families-unavailable",
+      "wait-anim-families-unavailable"]));
     expect(pageErrors).toEqual([]);
   });
 });

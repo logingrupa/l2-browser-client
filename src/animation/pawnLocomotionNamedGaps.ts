@@ -5,6 +5,24 @@ export interface PawnLocomotionNamedGap {
 
 const runWaitAnswers = "rea-in/20261204-run-wait-rw1 (manifest 812a0cb7, Engine.dll 4dd2f63c)";
 
+export const pawnWeaponTypeUnreadGap: PawnLocomotionNamedGap = { name: "pawn-weapon-type-unread", detail: "Every ordinary ground clip is a "
+  + "family entry indexed by CurWeaponType, which is read from the served hand slots; until the first read the weapon type is unknown, so "
+  + "UpdateMovementAnimation selects nothing and channel 0 keeps its current clip." };
+
+const locomotionFamiliesUnavailableReason = /^([a-z]+-anim-families-unavailable):(.*)$/s;
+
+export function locomotionFamiliesUnavailableGap(reason: string): PawnLocomotionNamedGap {
+  const parsed = locomotionFamiliesUnavailableReason.exec(reason);
+  if (parsed === null) throw new Error(`Locomotion families reason ${reason} does not name an unavailable family table.`);
+  return { name: parsed[1]!, detail: `${parsed[2]!.trim()} The pawn package serves no RunAnimName, WalkAnimName, WaitAnimName or TurnAnimName `
+    + "families, so the selection plays nothing and channel 0 keeps its current clip." };
+}
+
+export const constructionClipProfileWaitIndexZeroGap: PawnLocomotionNamedGap = { name: "pawn-construction-clip-profile-wait-index-zero",
+  detail: "From construction until UpdateMovementAnimation or an action first replaces it, channel 0 holds the served player profile's idle alias. "
+    + "The profile binds that alias to WaitAnimName[0], the hand family (aliasEvidence key WaitAnimName[0], APawn::GetWaitAnimName 0x103416e0), "
+    + "not to WaitAnimName[CurWeaponType]; what channel 0 holds when a pawn is created before its weapon type is known is not traced." };
+
 export const moveMultiplierUnservedGap: PawnLocomotionNamedGap = { name: "move-multiplier-unserved", detail: "Every ordinary ground PlayAnim rate "
   + "multiplies pawn +0x6b4, which UserInfo copies from User +0x1c4 as a float (0x104973b0, 0x104964ff, 0x10435525; q3.json 09f3c723). No server has "
   + "sent moveMultiplier for the local player, so run, walk, wait and turn clips play at their source rate." };
@@ -46,7 +64,7 @@ export const pawnLocomotionStandingGaps: readonly PawnLocomotionNamedGap[] = [
     + "(+0x112c) in combat stance and SwimWaitAnimName[w] (+0x10ec) in pose 1, and UpdateMovementAnimation has separate swimming and physics 0x12 paths "
     + "(q1.json 0bbdaec3, q2.json cff6a3a7); the client has no water physics, so the ground paths run." },
   { name: "pawn-locomotion-handness-above-one-undecoded", detail: "A hand item of weapongrp handness above 1 leaves CurWeaponType unresolved (03-30), "
-    + "so the pawn shows the profile RunAnimName[0], WalkAnimName[0] and WaitAnimName[0] clips." },
+    + "so channel 0 keeps its current clip." },
   { name: "pawn-locomotion-spawned-pawns-unported", detail: "Only the local player runs UpdateMovementAnimation; spawned pawns keep their profile clips." },
   { name: "pawn-locomotion-live-capture-pending", detail: "No live channel 0 capture of a standing 1HS pawn across combat stance start and stop yet "
     + "(q1.json unresolved)." },

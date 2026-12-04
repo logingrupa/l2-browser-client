@@ -40,11 +40,19 @@ describe("local player UpdateMovementAnimation ticks on the native character", (
   });
   afterEach(() => { vi.restoreAllMocks(); visual.dispose(); scene.dispose(); engine.dispose(); });
 
-  it("shows the profile wait until CurWeaponType is read, then Wait_Hand on the next tick behind the float 0.2 tween, and Run_Hand once moving", async () => {
+  it("keeps the construction clip and names pawn-weapon-type-unread until CurWeaponType is read, then Wait_Hand behind the float 0.2 tween, and Run_Hand once moving", async () => {
     await create(localPlayer);
+    const channelZeroPlays = vi.spyOn(NativeActor.prototype, "play");
     visual.animation.update(0);
+    visual.animation.setState("run");
+    visual.animation.update(.1);
+    expect(channelZeroPlays).not.toHaveBeenCalled();
     expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.idle, looping: true });
-    expect(locomotion.inspection().standingWait).toEqual({ status: "gap", reason: "wait-anim-weapon-type-unread" });
+    expect(locomotion.inspection()).toMatchObject({ standingWait: { status: "gap", reason: "wait-anim-weapon-type-unread" },
+      run: { status: "gap", reason: "run-anim-weapon-type-unread" } });
+    expect(locomotion.inspection().namedGaps.map(gap => gap.name).slice(0, 2))
+      .toEqual(["pawn-weapon-type-unread", "pawn-construction-clip-profile-wait-index-zero"]);
+    visual.animation.setState("idle");
     weaponTypeRead = resolved(0);
     visual.animation.update(0);
     expect(visual.animation.playback).toMatchObject({ activeClip: "Wait_Hand_MFighter", frame: 0, looping: true });
@@ -153,7 +161,7 @@ describe("local player UpdateMovementAnimation ticks on the native character", (
     expect(visual.animation.playback?.frame).toBeCloseTo(frameAfterWaitTween(.5, 1.5) + .5 * framesPerSecond, 4);
   });
 
-  it("keeps the current sequence for the WT_THROW None names, and shows the profile clips while the weapon type is a gap", async () => {
+  it("keeps the current sequence for the WT_THROW None names and while the weapon type is a gap", async () => {
     await create(localPlayer);
     weaponTypeRead = resolved(0);
     visual.animation.setState("run");
@@ -165,10 +173,10 @@ describe("local player UpdateMovementAnimation ticks on the native character", (
     expect(visual.animation.playback).toMatchObject({ activeClip: "Run_Hand_MFighter", frame: 30 });
     weaponTypeRead = { status: "unresolved", reason: "skill-anim-hand-slot-undecoded:8" };
     visual.animation.update(0);
-    expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.idle, frame: 0 });
+    expect(visual.animation.playback).toMatchObject({ activeClip: "Run_Hand_MFighter", frame: 30 });
     visual.animation.setState("run");
     visual.animation.update(0);
-    expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.run, frame: 0 });
+    expect(visual.animation.playback).toMatchObject({ activeClip: "Run_Hand_MFighter", frame: 30 });
     expect(locomotion.inspection().run).toEqual({ status: "gap", reason: "skill-anim-hand-slot-undecoded:8" });
   });
 
