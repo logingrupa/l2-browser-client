@@ -170,6 +170,10 @@ def read_cold_manifest(pointer_path, move_kind):
         manifest = json.loads(Path(pointer_path).read_bytes())
     except (OSError, ValueError) as error:
         raise ColdArtifactsError(f'cold manifest pointer is unreadable: {pointer_path}: {error}') from error
+    return require_cold_manifest(manifest, pointer_path, move_kind)
+
+
+def require_cold_manifest(manifest, pointer_path, move_kind):
     if not (isinstance(manifest, dict) and manifest.get('schemaVersion') == COLD_MANIFEST_SCHEMA_VERSION
             and isinstance(manifest.get('files'), list) and isinstance(manifest.get('sourceFolder'), str)
             and isinstance(manifest.get('coldFolder'), str)

@@ -104,7 +104,10 @@ def copy_with_verified_sha256(source_path, destination, modification_time_ns, pi
     source_sha256 = sha256_of_file_from_disk(source_path)
     if pinned_sha256 is not None and source_sha256 != pinned_sha256:
         raise DurableCopyError(f'{source_path} hashes to {source_sha256}, not its pin {pinned_sha256}; nothing of it was copied')
-    expected_sha256 = pinned_sha256 or source_sha256
+    return copy_with_expected_sha256(source_path, destination, modification_time_ns, pinned_sha256 or source_sha256, expected_byte_count)
+
+
+def copy_with_expected_sha256(source_path, destination, modification_time_ns, expected_sha256, expected_byte_count):
     destination.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(dir=destination.parent, prefix=destination.name + '.', suffix='.tmp', delete=False) as temporary_file:
         temporary = Path(temporary_file.name)
