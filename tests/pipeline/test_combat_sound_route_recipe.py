@@ -22,7 +22,15 @@ CONVERSION_CLIENT_ROOT = Path('E:/Lineage2-client')
 ENGINE_SHA256 = '4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08'
 PACKAGE_NAME_FORM = re.compile(r'[^.\s]+\.[^.\s]+')
 SKILL_SOUND_READERS = ['UINT', 'UINT'] + (['UNICODE'] * 3 + ['FLOAT'] * 6) * 3 + ['UNICODE'] * 30 + ['FLOAT', 'FLOAT']
-SKILL_SOUND_NON_EMPTY_COUNTS = {('cast', 0): 1335, ('cast', 1): 20, ('cast', 2): 1, ('shot', 0): 1105, ('shot', 1): 93, ('shot', 2): 4}
+SKILL_SOUND_NON_EMPTY_COUNTS = {('cast', 0): 1335, ('cast', 1): 20, ('cast', 2): 1, ('shot', 0): 1105, ('shot', 1): 93, ('shot', 2): 4,
+                                ('explosion', 0): 147, ('explosion', 1): 13, ('explosion', 2): 1}
+SKILL_SOUND_STAGE_FACTS_SHA256 = '685357cfc3cc92aa8d958861f5090d437f9e37aeb72007feb667def7b2e07492'
+SKILL_SOUND_STAGED_MEMBERS = {'cast': (1, [(('+0x08', 2), ('+0x2c', 5), ('+0x38', 6)), (('+0x0c', 11), ('+0x30', 14), ('+0x3c', 15)),
+                                           (('+0x10', 20), ('+0x34', 23), ('+0x40', 24))]),
+                              'shot': (2, [(('+0x14', 3), ('+0x44', 7), ('+0x50', 8)), (('+0x18', 12), ('+0x48', 16), ('+0x54', 17)),
+                                           (('+0x1c', 21), ('+0x4c', 25), ('+0x58', 26))]),
+                              'explosion': (3, [(('+0x20', 4), ('+0x5c', 9), ('+0x68', 10)), (('+0x24', 13), ('+0x60', 18), ('+0x6c', 19)),
+                                                (('+0x28', 22), ('+0x64', 27), ('+0x70', 28))])}
 
 
 def committed_document():
@@ -51,13 +59,39 @@ class CombatSoundRouteRecipeStructureTests(unittest.TestCase):
         self.assertEqual(lock['files']['system/engine.dll'][4], ENGINE_SHA256)
         self.assertEqual((document['verification']['date'], document['verification']['decisionRow']), ('2026-11-13', 'P1147'))
 
-    def test_the_skillsoundgrp_members_are_the_verified_row_members_and_dat_ordinals(self):
+    def test_the_skillsoundgrp_stages_hold_the_verified_name_volume_and_radius_row_members_and_dat_ordinals(self):
         document = committed_document()
-        for role, members in (('cast', [('+0x08', 2), ('+0x0c', 11), ('+0x10', 20)]), ('shot', [('+0x14', 3), ('+0x18', 12), ('+0x1c', 21)])):
+        for role, (stage, members) in SKILL_SOUND_STAGED_MEMBERS.items():
             with self.subTest(role):
                 entry = route_entry(document, 'skillsoundgrp', role)
-                self.assertEqual([(member['rowMember'], member['ordinalConstant'], member['ordinalCountTerms'], member['datFieldOrdinal'])
-                                  for member in entry['members']], [(row_member, ordinal, 0, str(ordinal)) for row_member, ordinal in members])
+                self.assertEqual(entry['stage'], stage)
+                self.assertEqual([tuple((record['rowMember'], record['ordinalConstant']) for record in (member, member['volume'], member['radius']))
+                                  for member in entry['members']], members)
+                self.assertEqual({(record['ordinalCountTerms'], record['datFieldOrdinal'] == str(record['ordinalConstant']))
+                                  for member in entry['members'] for record in (member, member['volume'], member['radius'])}, {(0, True)})
+
+    def test_the_explosion_members_are_routed_and_no_skillsoundgrp_member_stays_unrouted(self):
+        document = committed_document()
+        self.assertEqual([entry['reason'] for entry in document['unroutedFields']],
+                         ['skill-sound-caster-index-unresolved:cast', 'skill-sound-caster-index-unresolved:shot'])
+        explosion = route_entry(document, 'skillsoundgrp', 'explosion')
+        self.assertIn(f'sha256 {SKILL_SOUND_STAGE_FACTS_SHA256}', explosion['trigger'])
+        self.assertEqual([gap['name'] for gap in explosion['openGaps']], ['explosion-stage-caller-untraced'])
+
+    def test_the_stage_play_rule_cites_ss1_q2_plays_every_resolved_member_and_ties_the_supplemental_sound_to_the_caster_indexed_routes(self):
+        verification = committed_document()['verification']
+        self.assertEqual((verification['skillSoundStageFacts'], verification['skillSoundStageFactsSha256']),
+                         ('rea-in/20261204-skill-sound-ss1/q2.json', SKILL_SOUND_STAGE_FACTS_SHA256))
+        rule = verification['skillSoundStagePlayRule']
+        self.assertIn(f'sha256 {SKILL_SOUND_STAGE_FACTS_SHA256}', rule)
+        self.assertIn('every member whose name is not None and resolves plays on its own at its own row volume / 255.0 and its own row radius', rule)
+        caster_indexed = committed_document()['casterIndexedRoutes']
+        self.assertEqual([entry['role'] for entry in caster_indexed], ['cast', 'shot'])
+        for entry in caster_indexed:
+            with self.subTest(entry['role']):
+                self.assertIn(entry['address'].split(' with ')[0], rule)
+        self.assertIn('stages 1 and 2 also play the caster-indexed route entry', rule)
+        self.assertIn('at the row floats +0xec and +0xf0 (0x104ee9a1); stage 3 plays no caster-indexed entry', rule)
 
     def test_no_recipe_key_or_string_equals_a_descriptor_field_name_of_its_tables(self):
         document = committed_document()
@@ -115,6 +149,11 @@ class CombatSoundRouteRecipeRefusalTests(unittest.TestCase):
         document = committed_document()
         document['routes'].append(copy.deepcopy(document['routes'][0]))
         self.assert_refused(document, 'more than once')
+
+    def test_two_routes_on_one_skill_sound_stage_are_refused(self):
+        document = committed_document()
+        route_entry(document, 'skillsoundgrp', 'explosion')['stage'] = 2
+        self.assert_refused(document, 'stages a skill sound table twice')
 
     def test_malformed_config_settings_are_refused(self):
         changes = {'nativeDefaults': ({'Random': 100, 'Vol': 255.0}, 'one numeric native default per value'),
@@ -187,7 +226,7 @@ class CombatSoundRouteRecipeCombatAudioFactTests(unittest.TestCase):
         open_gaps = {gap['name'] for section in ('routes', 'configRoutes', 'sharedFieldRoutes') for entry in document[section]
                      for gap in entry.get('openGaps', [])}
         self.assertEqual(open_gaps, {'radius-attenuation', 'riding-weapon-type', 'cursed-weapon-level-source', 'soulshot-wire-argument-hop',
-                                     'shield-defense-fallback'})
+                                     'shield-defense-fallback', 'explosion-stage-caller-untraced'})
         self.assertEqual(document['verification']['combatAudioCa1FactsSha256'], 'aca5d6bc5677aaba3ad5d6a280b92c9adb13333732658e4afd5dfdaf8c340637')
         self.assertNotIn('not a verified fact', route_entry(document, 'chargrp', 'attackVoice')['memberCountDerivation'])
 
@@ -244,7 +283,7 @@ class CombatSoundRouteRederivationTests(unittest.TestCase):
         rows = self.decoded_rows('skillsoundgrp')
         terms = descriptor_field_ordinal_terms(layout, rows)
         readers = [node.get('reader') for node in descriptor_record_collection(layout)]
-        for role in ('cast', 'shot'):
+        for role in SKILL_SOUND_STAGED_MEMBERS:
             for member in route_entry(self.document, 'skillsoundgrp', role)['members']:
                 with self.subTest(role=role, member=member['member']):
                     field_name = field_named_by_terms(terms, member)
@@ -252,6 +291,23 @@ class CombatSoundRouteRederivationTests(unittest.TestCase):
                     values = [row[field_name] for row in rows if row[field_name]]
                     self.assertEqual(len(values), SKILL_SOUND_NON_EMPTY_COUNTS[(role, member['member'])])
                     self.assertEqual([value for value in values if not PACKAGE_NAME_FORM.fullmatch(value)], [])
+
+    def test_every_decoded_explosion_member_that_names_a_sound_resolves_to_its_float_volume_and_radius(self):
+        layout = interlude_table_layout('skillsoundgrp')[1]
+        rows = self.decoded_rows('skillsoundgrp')
+        terms = descriptor_field_ordinal_terms(layout, rows)
+        readers = [node.get('reader') for node in descriptor_record_collection(layout)]
+        named = 0
+        for member in route_entry(self.document, 'skillsoundgrp', 'explosion')['members']:
+            with self.subTest(member=member['member']):
+                sound, volume, radius = (field_named_by_terms(terms, {**record, 'member': member['member']})
+                                         for record in (member, member['volume'], member['radius']))
+                self.assertEqual([readers[record['ordinalConstant']] for record in (member['volume'], member['radius'])], ['FLOAT', 'FLOAT'])
+                naming_rows = [row for row in rows if row[sound]]
+                named += len(naming_rows)
+                self.assertEqual([row[sound] for row in naming_rows if not (type(row[volume]) is float and type(row[radius]) is float
+                                                                           and 0.0 < row[volume] <= 255.0 and row[radius] > 0.0)], [])
+        self.assertEqual(named, 161)
 
     def bound_list_entries(self, table, member):
         layout = interlude_table_layout(table)[1]

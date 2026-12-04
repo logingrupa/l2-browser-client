@@ -240,13 +240,16 @@ class CombatRoleRouteBindingTests(unittest.TestCase):
 
 
 class RecipeRouteBindingTests(unittest.TestCase):
-    def test_skillsoundgrp_cast_and_shot_bind_to_the_ordered_member_fields_of_the_recipe(self):
+    def test_skillsoundgrp_cast_shot_and_explosion_bind_to_the_ordered_member_fields_of_the_recipe(self):
         recipe = committed_recipe()
         result = bind_combat_role_routes(skill_sound_manifest(), None, recipe)
         self.assertEqual(result['unresolved'], {})
         self.assertEqual([(record['member'], record['fieldOrdinal'], record['fieldName']) for record in result['routes']['cast']],
                          [(0, 2, 'column_2'), (1, 11, 'column_11'), (2, 20, 'column_20')])
         self.assertEqual([record['fieldOrdinal'] for record in result['routes']['shot']], [3, 12, 21])
+        self.assertEqual([(record['member'], record['stage'], record['fieldOrdinal'], record['volume']['fieldOrdinal'], record['radius']['fieldOrdinal'])
+                          for record in result['routes']['explosion']], [(0, 3, 4, 9, 10), (1, 3, 13, 18, 19), (2, 3, 22, 27, 28)])
+        self.assertEqual([gap['name'] for gap in result['routes']['explosion'][0]['openGaps']], ['explosion-stage-caller-untraced'])
         self.assertEqual(result['routes']['cast'][0]['routeProof'], {
             'proofPath': 'recipes/actors/combat-sound-routes.json', 'proofSha256': recipe['sha256'],
             'anchors': ['FL2SkillSoundData::Serialize 0x1044ec30', 'GetSkillSoundData 0x10478280', 'APawn::PlaySkillSound 0x104ee5a0',
@@ -366,9 +369,8 @@ class RecipeRouteBindingTests(unittest.TestCase):
                 self.assertEqual([(record['meshType'], record['fieldOrdinal']) for record in records], [(index, base + index) for index in range(14)])
                 self.assertEqual((records[0]['meshClass'], records[13]['meshClass']), ('LineageWarrior.MFighter', 'LineageWarrior.FShaman'))
         self.assertEqual([(entry['reason'], [field['fieldOrdinal'] for field in entry['fields']]) for entry in result['unroutedFields']],
-                         [('skill-sound-caster-index-unresolved:cast', list(range(29, 44))), ('skill-sound-caster-index-unresolved:shot', list(range(44, 59))),
-                          ('skill-sound-member-unrouted:4', [4]), ('skill-sound-member-unrouted:13', [13]), ('skill-sound-member-unrouted:22', [22])])
-        self.assertEqual(len(bound_route_records(result)), 6 + 28)
+                         [('skill-sound-caster-index-unresolved:cast', list(range(29, 44))), ('skill-sound-caster-index-unresolved:shot', list(range(44, 59)))])
+        self.assertEqual(len(bound_route_records(result)), 9 + 28)
 
     def test_a_table_role_claimed_by_both_the_recipe_and_the_proof_is_refused(self):
         recipe = copy.deepcopy(committed_recipe())

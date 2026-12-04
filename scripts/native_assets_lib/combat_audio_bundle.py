@@ -19,7 +19,7 @@ KIND = 'native-combat-audio-dependencies'
 RECIPE_KIND = 'native-combat-audio-bundle'
 TABLES = {'chargrp': 'Char', 'npcgrp': 'npc', 'armorgrp': 'item', 'weapongrp': 'item', 'skillsoundgrp': 'skillsound'}
 SELECTION_KINDS = {'actor': ('attackItem', 'attackVoice', 'defense', 'damage'), 'armor': ('defense',),
-                   'weapon': ('attackItem',), 'skill': ('cast', 'shot'), 'config': ('critical', 'soulshot')}
+                   'weapon': ('attackItem',), 'skill': ('cast', 'shot', 'explosion'), 'config': ('critical', 'soulshot')}
 ADMITTED = ('exact-identity', 'unique-package-leaf-candidate')
 POLICY = {'exactIdentity': 'full-object-casefold', 'groupLessCandidates': 'unique-package-leaf-candidate-admitted-as-presentation',
           'nativeLookupVerified': False, 'slotSelection': 'runtime-appRand-modulo', 'roleMapping': 'native-q4-static-routes',

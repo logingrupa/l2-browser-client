@@ -184,7 +184,7 @@ class ServedSkillSoundRowTests(unittest.TestCase):
                                                                     SKILL_SOUND_TABLE), ordinal)
                     self.assertEqual({key: records[ordinal][key] for key in ('id', 'skillId', 'level', 'rowOrdinal', 'stageByRole')},
                                      {'id': f'actor-sounds:skill-sound-row:{ordinal}', 'skillId': skill_id, 'level': 1, 'rowOrdinal': ordinal,
-                                      'stageByRole': {'cast': 1, 'shot': 2}})
+                                      'stageByRole': {'cast': 1, 'shot': 2, 'explosion': 3}})
                 record_identities = catalog_record_identities(records.values())
                 for level, ordinal in ((1, later_ordinal), (999, earlier_ordinal)):
                     self.assertEqual(get_skill_sound_data_row_ordinal(record_identities, skill_id, level), ordinal)

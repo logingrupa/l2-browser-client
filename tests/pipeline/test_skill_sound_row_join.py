@@ -51,6 +51,9 @@ POWER_STRIKE_SERVED_ROW_ORDINAL = 2
 POWER_STRIKE_SERVED_VALUES = {'skill_id': 3, 'skill_level': 1, 'spelleffect_sound_1': 'SkillSound.power_strike_cast',
                               'spelleffect_sound_2': 'SkillSound.power_strike_shot', 'spelleffect_sound_vol_1': 250.0, 'spelleffect_sound_rad_1': 40.0,
                               'spelleffect_sound_vol_2': 250.0, 'spelleffect_sound_rad_2': 40.0, 'cast_volume': 250.0, 'cast_rad': 50.0}
+EXPLOSION_MEMBER_VALUES = {'spelleffect_sound_3': 'SkillSound.explosion_first', 'spelleffect_sound_vol_3': 101.0, 'spelleffect_sound_rad_3': 102.0,
+                           'shoteffect_sound_3': 'SkillSound.explosion_second', 'shoteffect_sound_vol_3': 103.0, 'shoteffect_sound_rad_3': 104.0,
+                           'expeffect_sound_3': 'SkillSound.explosion_third', 'expeffect_sound_vol_3': 105.0, 'expeffect_sound_rad_3': 106.0}
 
 
 def descriptor_fields():
@@ -243,7 +246,7 @@ class SkillSoundColumnProofTests(unittest.TestCase):
         names = [name for name, _ in self.descriptor_fields]
         roles, offsets = self.served_member_roles(), self.served_offsets()
         entries = [entry for entry in read_combat_sound_route_recipe(ROOT)['document']['routes'] if entry['table'] == SKILL_SOUND_TABLE]
-        self.assertEqual(sorted(entry['stage'] for entry in entries), [1, 2])
+        self.assertEqual(sorted(entry['stage'] for entry in entries), [1, 2, 3])
         for entry in entries:
             for member in entry['members']:
                 for quantity, ordinal_record in (('sound', member), ('volume', member['volume']), ('radius', member['radius'])):
@@ -270,8 +273,8 @@ class PowerStrikeSkillSoundJoinTests(ActorSoundCorpusFixture):
              {'soundVolume': 'spelleffect_sound_vol_1', 'soundRadius': 'spelleffect_sound_rad_1'}),
             ('skill-sound-row-2-skillsoundgrp-shot-member-0', {'shot': 'spelleffect_sound_2'},
              {'soundVolume': 'spelleffect_sound_vol_2', 'soundRadius': 'spelleffect_sound_rad_2'})])
-        self.assertEqual([(record['member'], record['stage']) for role in ('cast', 'shot') for record in binding['routes'][role]],
-                         [(0, 1), (1, 1), (2, 1), (0, 2), (1, 2), (2, 2)])
+        self.assertEqual([(record['member'], record['stage']) for role in ('cast', 'shot', 'explosion') for record in binding['routes'][role]],
+                         [(0, 1), (1, 1), (2, 1), (0, 2), (1, 2), (2, 2), (0, 3), (1, 3), (2, 3)])
 
     def test_the_power_strike_bundle_manifest_carries_skill_level_volume_and_radius_per_member(self):
         row, binding = self.power_strike_binding()
@@ -289,6 +292,29 @@ class PowerStrikeSkillSoundJoinTests(ActorSoundCorpusFixture):
         self.assertEqual(manifest['selections'][1]['numericSource']['soundVolume'],
                          {'decodedField': 'spelleffect_sound_vol_2', 'sourcePointer': '/data/skillsound/2/spelleffect_sound_vol_2'})
 
+    def test_a_row_naming_dat_4_13_and_22_binds_three_explosion_members_each_with_its_own_volume_and_radius(self):
+        row, binding = self.power_strike_binding()
+        row = {**row, **EXPLOSION_MEMBER_VALUES}
+        recipe = build_actor_sound_recipe('skill-sound-row:2', [skill_sound_row_actor_row(POWER_STRIKE_SERVED_ROW_ORDINAL, row, [])], [row],
+                                          {SKILL_SOUND_TABLE: binding},
+                                          self.recipe_inputs(SKILL_SOUND_TABLE, 'skillsound', [
+                                              *({**row, 'skill_id': 0, 'skill_level': ordinal} for ordinal in range(POWER_STRIKE_SERVED_ROW_ORDINAL)), row]))
+        self.write('lane/recipe.json', json_bytes(recipe))
+        manifest, _, _ = combat_audio_bundle.prepare(self.root, self.root / 'lane/recipe.json')
+        explosion = [selection for selection in manifest['selections'] if 'explosion' in selection['roles']]
+        self.assertEqual([(selection['id'], selection['roles']['explosion']['field'], selection['numeric'],
+                           [slot['reference'] for slot in selection['roles']['explosion']['slots']]) for selection in explosion], [
+            ('skill-sound-row-2-skillsoundgrp-explosion-member-0', 'spelleffect_sound_3', {'soundVolume': 101.0, 'soundRadius': 102.0},
+             ['SkillSound.explosion_first']),
+            ('skill-sound-row-2-skillsoundgrp-explosion-member-1', 'shoteffect_sound_3', {'soundVolume': 103.0, 'soundRadius': 104.0},
+             ['SkillSound.explosion_second']),
+            ('skill-sound-row-2-skillsoundgrp-explosion-member-2', 'expeffect_sound_3', {'soundVolume': 105.0, 'soundRadius': 106.0},
+             ['SkillSound.explosion_third'])])
+        self.assertEqual(explosion[2]['numericSource']['soundRadius'],
+                         {'decodedField': 'expeffect_sound_rad_3', 'sourcePointer': '/data/skillsound/2/expeffect_sound_rad_3'})
+        self.assertEqual([entry['reason'] for entry in binding['unroutedFields']],
+                         ['skill-sound-caster-index-unresolved:cast', 'skill-sound-caster-index-unresolved:shot'])
+
     def test_the_catalog_record_of_a_skill_sound_row_bundle_carries_its_skill_id_level_row_ordinal_and_the_stage_of_each_role(self):
         row, binding = self.power_strike_binding()
         outputs = [{'path': f'l2/combat-audio/{"a" * 64}/manifest.json', 'bytes': 10, 'sha256': 'a' * 64}]
@@ -298,7 +324,7 @@ class PowerStrikeSkillSoundJoinTests(ActorSoundCorpusFixture):
         npc_state = bundle_store_state('npc:20001', {'config': {'actorRows': [npc_row]}, 'outputs': outputs, 'gapRows': []})
         self.assertEqual({key: skill_state.combat_audio_record[key] for key in ('id', 'skillId', 'level', 'rowOrdinal', 'stageByRole')},
                          {'id': 'actor-sounds:skill-sound-row:2', 'skillId': 3, 'level': 1, 'rowOrdinal': POWER_STRIKE_SERVED_ROW_ORDINAL,
-                          'stageByRole': {'cast': 1, 'shot': 2}})
+                          'stageByRole': {'cast': 1, 'shot': 2, 'explosion': 3}})
         self.assertEqual(set(npc_state.combat_audio_record), {'id', 'manifest', 'manifestBytes', 'manifestSha256'})
 
     def duplicate_pair_manifest(self, rows, row_ordinal, actor_row):

@@ -250,6 +250,8 @@ def validate_combat_sound_route_document(document, lock_path=REFERENCE_CLIENT_LO
                 'confirmedUnresolved entries need a table, a role of it and a detail')
         claimed.append((entry['table'], entry['role']))
     require(len(claimed) == len(set(claimed)), 'lists a table and role more than once')
+    staged = [(entry['table'], entry[SKILL_SOUND_STAGE_FIELD]) for entry in document['routes'] if SKILL_SOUND_STAGE_FIELD in entry]
+    require(len(staged) == len(set(staged)), f'stages a skill sound table twice in {sorted(staged)}')
     caster_indexed = []
     for entry in document.get('casterIndexedRoutes', []):
         require_caster_indexed_route_entry(entry, TABLE_SELECTION_KINDS)
