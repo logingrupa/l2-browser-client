@@ -2,7 +2,9 @@ import type { NativeAnimationFamilyClips } from "./nativeAnimationFamilyClips";
 import { pawnPlayAnimSequenceOfKey } from "./pawnPlayAnimSequence";
 import type { WeaponAnimTypeRead } from "./skillAnimationSelection";
 
+const bowWeaponType = 5;
 const throwWeaponType = 6;
+export const meleeAttackBowActionUnportedReason = "melee-attack-bow-action-unported";
 const swordAttackAnimationFields = ["Atk01AnimName", "Atk02AnimName", "Atk03AnimName"] as const;
 const throwAttackAnimationField = "Atk01AnimName";
 const meleeAttackReasonPrefix = "melee-attack";
@@ -38,6 +40,7 @@ export function selectMeleeAttackAnimation(weaponType: WeaponAnimTypeRead | null
   if (typeof families === "string") return gap(families);
   const curWeaponType = weaponType.weaponType;
   if (families.weaponTypeName(curWeaponType) === null) return gap(`${meleeAttackReasonPrefix}-weapon-type-unknown:${curWeaponType}`);
+  if (curWeaponType === bowWeaponType) return gap(meleeAttackBowActionUnportedReason);
   if (curWeaponType === throwWeaponType) return choiceOfKey(families, `${throwAttackAnimationField}[${curWeaponType}]`, "ThrowAttackProcess", null);
   const appRandDraw = appRand();
   const field = swordAttackAnimationFields[appRandDraw % swordAttackAnimationFields.length]!;

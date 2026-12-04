@@ -37,6 +37,12 @@ describe("melee attack animation selection", () => {
     expect(appRand).not.toHaveBeenCalled();
   });
 
+  it("names the untraced OnAttack action 2 for WT_BOW instead of drawing a sword attack clip", () => {
+    const appRand = drawing([]);
+    expect(selectMeleeAttackAnimation(weaponType("WT_BOW"), families, appRand)).toEqual({ status: "gap", reason: "melee-attack-bow-action-unported" });
+    expect(appRand).not.toHaveBeenCalled();
+  });
+
   it("keeps the current sequence and stops the action when the drawn sword attack name is None", () => {
     expect(selectMeleeAttackAnimation(weaponType("WT_1HS"), familiesWithoutAtk02OneHanded, drawing([1]))).toEqual({ status: "keep-current",
       process: "SwordAttackProcess", appRandDraw: 1, key: "Atk02AnimName[1]", nextState: "action-stopped" });
@@ -62,9 +68,10 @@ describe("melee attack animation selection", () => {
     expect(melee.select(() => true)).toMatchObject({ status: "keep-current", nextState: "attack-state-4" });
     const inspection = melee.inspection();
     expect(inspection).toMatchObject({ attacks: 3, last: { status: "keep-current", key: "Atk01AnimName[6]" } });
-    expect(inspection.namedGaps.map(gap => gap.name)).toEqual(["melee-attack-rate-tween-unported", "attack-shot-count-unported", "melee-attack-linked-pawn-unported",
+    expect(inspection.namedGaps.map(gap => gap.name)).toEqual(["melee-attack-rate-tween-unported", "attack-shot-count-unported", "melee-attack-bow-action-unported", "melee-attack-linked-pawn-unported",
       "melee-attack-six-draw-capture-pending", "throw-attack-capture-pending"]);
     expect(inspection.source).toContain("SwordAttackProcess 0x10631f3b");
+    expect(inspection.source).toContain("2 for CurWeaponType 5");
   });
 
   it("names unreadable families once per lifetime instead of throwing on attack", () => {
