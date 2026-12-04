@@ -26,3 +26,4 @@ tests/fixtures/world/** -text
 tests/fixtures/db27/** -text
 tests/fixtures/db28/** -text
 tests/fixtures/editor-5.5.3-geometry.cjs -text
+recipes/actors/combat-role-route-proof.json -text

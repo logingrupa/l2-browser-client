@@ -20,7 +20,7 @@
     "combatAudioCa1Facts": "rea-in/20261130-combat-audio-ca1-verify/verified-ca1.md",
     "combatAudioCa1FactsSha256": "aca5d6bc5677aaba3ad5d6a280b92c9adb13333732658e4afd5dfdaf8c340637",
     "combatAudioCa1Method": "REA CA-1 combat audio answers, confirmed by a native lens and a data lens on the lock-equal Engine.dll, l2.bin, ALAudio.int, weapongrp.dat and Engine.u and rechecked in the consolidate folder of the verify note: the chargrp damage gate, the shield getter with its [ItemSound] settings, the [EtcSound] critical route, the hit sound order and the eight attack voice groups. Only its confirmed and corrected facts are carried; its refuted, unverifiable and capture-only facts are not.",
-    "hitSoundRouteProof": "artifacts/native-parity/research/native-sound-answers-20261107/evidence/q4-hit-sounds-verify/verify_anchors.json",
+    "hitSoundRouteProof": "recipes/actors/combat-role-route-proof.json",
     "hitSoundRouteProofSha256": "03c3a03627d8c71527ef93c23f79cc574b34d27450b76a3b7a7d44810a4ab785",
     "hitSoundRouteProofMethod": "The pinned Q4 hit sound route proof of the npcgrp routes: its parser 0x10424e80, OnAttack 0x10497900, AttackShot.Notify 0x106bd0c0 and Action_Attack 0x10626bb0 anchors carry the wire critical flag, pawn+0x634 bit 1, Action_Attack argument 5, the critical branch 0x10626cd8 and the damage sound after the hit sound; 0x10626cce to 0x10626cd8 is rechecked in q1-data/site1_func.txt of the CA-1 verify folder."
   },

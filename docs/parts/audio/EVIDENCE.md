@@ -63,7 +63,7 @@ The hand-typed combined combat audio chain is deleted (recipe, bundling script a
 Generated routes come from `scripts/actors/combat_role_routes.py` over the decoded data-ui table manifest (SHA-checked against its `tables` record). Two sources, never both for one table and role (the binder refuses a double claim):
 
 - `recipes/actors/combat-sound-routes.json` (plan 02-95, read by `scripts/actors/combat_sound_route_recipe.py`): the routes the 2026-11-13 verification confirmed with two lenses (decision row P1147). It pins `system/Engine.dll` 4dd2f63c (image base 0x10300000, equal to the lock entry) and records per route its serialize, selector and consumer addresses, its trigger and, per row member, the verbatim DAT ordinal with its ordinal constant and count-term number. It names no descriptor column. `scripts/actors/dat_field_ordinals.py` walks the descriptor layout over every decoded row, and a member binds to the one field whose constant and count terms match in every row.
-- The Q4 proof `verify_anchors.json` (`03c3a036...`), not re-derived on 2026-11-13: npcgrp and alaudio critical only. The npcgrp binding stays byte-identical, so no NPC unit resealed.
+- The Q4 proof, tracked byte-for-byte as `recipes/actors/combat-role-route-proof.json` (`03c3a036...`, copied from the research `verify_anchors.json`), not re-derived on 2026-11-13: npcgrp and alaudio critical only. A missing or changed proof refuses the conversion with `CombatRoleRouteProofError`; it never seals roles unresolved.
 
 | Table | Role | Result | Source | Field |
 |---|---|---|---|---|
