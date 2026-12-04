@@ -13,7 +13,7 @@ from native_store.approved_move_names import require_approved_move_names, write_
 from native_store.catalog_writer import read_current_catalog_bytes
 from native_store.cold_file_moves import (COLD_MOVES_FOLDER_NAME, ColdArtifactsError, emptied_folder_candidates, free_space_report,
                                           plan_runs_in_any_window, remove_emptied_folders, require_cold_free_bytes, require_cold_root,
-                                          require_cold_root_on_an_ssd)
+                                          require_cold_root_on_an_ssd, require_ssd_cold_root_drive_letter)
 from native_store.cold_move_manifest import (SERVED_PRUNE_MOVE_KIND, bytes_already_in_cold_folder, cold_folder_to_resume,
                                              cold_folder_to_resume_or_start, move_files_to_cold_folder, read_cold_manifest, run_cold_folder_restore)
 from native_store.cold_move_schedule import start_cold_move_window_guard
@@ -36,6 +36,7 @@ RESTORE_COMMAND = 'python -B scripts/native_store/move_unreferenced_served_files
 
 
 def plan_served_prune(served_root, expected_catalog_sha256, pinning_checkout, cold_root=None, names_out=None):
+    cold_root = None if cold_root is None else require_cold_root_on_an_ssd(cold_root)
     served_root = require_served_store_root(served_root)
     catalog_bytes = require_expected_served_catalog(served_root, expected_catalog_sha256)
     survey = survey_served_prune(served_root, catalog_bytes, repository_pins(pinning_checkout))
@@ -51,7 +52,7 @@ def move_unreferenced_served_files(served_root, expected_catalog_sha256, approve
     require_sha256(expected_catalog_sha256, 'expected catalog sha256')
     require_sha256(approved_names_sha256, 'approved names sha256')
     served_root = require_served_store_root(served_root)
-    window_guard = start_cold_move_window_guard(require_cold_root_on_an_ssd(cold_root), 'served store prune')
+    window_guard = start_cold_move_window_guard(require_ssd_cold_root_drive_letter(cold_root), 'served store prune')
     cold_root = require_cold_root(cold_root, served_root)
     main_checkout = served_root.parents[1]
     with shared_store_publish_lock(served_root):

@@ -81,6 +81,7 @@ class ServedStorePruneTests(unittest.TestCase):
 
     def test_a_plan_counts_the_unreferenced_files_keeps_script_pinned_ones_and_writes_nothing(self):
         before = tree_bytes_and_times(self.served_root)
+        cold_roots_allowed_on_the_ssd_drive_of(self, self.cold_root)
         report = plan_served_prune(self.served_root, self.catalog_sha256, self.script_checkout, self.cold_root)
         self.assertEqual(tree_bytes_and_times(self.served_root), before)
         self.assertEqual((report['filesToMove'], report['bytesCopied'], report['bytesFreed'], report['keptForRepositoryPins']),

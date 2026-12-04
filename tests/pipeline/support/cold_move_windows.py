@@ -136,9 +136,11 @@ class DDriveFixture:
         self.disk_usage, self.paths_are_on_one_volume = shutil.disk_usage, linked_file_copy.paths_are_on_one_volume
         self.nearest_existing_ancestor, self.stat = cold_file_moves.nearest_existing_ancestor, os.stat
         self.temporary_file = durable_cold_copies.tempfile.NamedTemporaryFile
+        self.unpatched_redirection_of = drive_media.redirection_of
         replacements = (
             patch.object(cold_file_moves.shutil, 'disk_usage', side_effect=self.disk_usage_of),
-            patch.object(drive_media, 'drive_incurs_seek_penalty', return_value=False),
+            patch.object(drive_media, 'drive_incurs_seek_penalty', side_effect=self.solid_state_media_of),
+            patch.object(drive_media, 'redirection_of', side_effect=self.redirection_of),
             patch.object(cold_file_moves, 'nearest_existing_ancestor', side_effect=self.nearest_existing_ancestor_of),
             patch.object(linked_file_copy, 'paths_are_on_one_volume', side_effect=self.volume_check),
             patch.object(cold_file_moves.os, 'stat', side_effect=self.stat_of),
@@ -162,6 +164,18 @@ class DDriveFixture:
             return self.disk_usage(path)
         self.record_access(path)
         return DiskUsage(self.free_bytes * 2, self.free_bytes, self.free_bytes)
+
+    def solid_state_media_of(self, drive):
+        if not is_on_the_d_drive(drive):
+            raise AssertionError(f'the D: test fixture was asked for the media of {drive}')
+        self.record_access(drive)
+        return False
+
+    def redirection_of(self, location):
+        if not is_on_the_d_drive(location):
+            return self.unpatched_redirection_of(location)
+        self.record_access(location)
+        return None
 
     def nearest_existing_ancestor_of(self, path):
         if not is_on_the_d_drive(path):

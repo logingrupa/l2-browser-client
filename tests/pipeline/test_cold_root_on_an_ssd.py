@@ -1,4 +1,5 @@
 from pathlib import Path
+import tempfile
 import sys
 import unittest
 from unittest.mock import patch
@@ -7,8 +8,10 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 sys.path.insert(0, str(ROOT / 'tests' / 'pipeline'))
 
-from native_store import drive_media
+from native_store import cold_file_moves, drive_media
 from native_store.cold_file_moves import ColdArtifactsError, require_cold_free_bytes, require_cold_root_on_an_ssd
+from native_store.move_unreferenced_lane_history import plan_lane_history
+from native_store.move_unreferenced_served_files import plan_served_prune
 from support.cold_move_windows import GIBIBYTE, d_drive_with_free_bytes
 
 
@@ -49,6 +52,33 @@ class ColdRootOnAnSsdTests(unittest.TestCase):
         self.assertEqual((require_cold_root_on_an_ssd('d:/l2b-cold'), require_cold_root_on_an_ssd('E:/l2b-cold')),
                          (Path('d:/l2b-cold'), Path('E:/l2b-cold')))
         self.assertEqual(queried_drives, ['D:', 'E:'])
+
+    def test_the_served_prune_and_lane_history_plans_refuse_a_hard_drive_cold_root_before_reading_anything(self):
+        queried_drives = self.media_query()
+        never_read = ROOT / 'artifacts' / 'never-read-by-a-refused-plan'
+        with self.assertRaisesRegex(ColdArtifactsError, 'a cold root lives only on the SSDs'):
+            plan_served_prune(never_read, '0' * 64, ROOT, cold_root='Y:/l2b-cold')
+        with self.assertRaisesRegex(ColdArtifactsError, 'a cold root lives only on the SSDs'):
+            plan_lane_history(never_read, cold_root='Z:/l2b-cold')
+        self.assertEqual((queried_drives, never_read.exists()), ([], False))
+
+    def test_a_cold_root_reached_through_a_junction_is_refused_before_its_media_is_queried(self):
+        try:
+            import _winapi
+        except ImportError as error:
+            self.skipTest(f'NTFS junctions unavailable: {error}')
+        temporary_directory = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary_directory.cleanup)
+        folder = Path(temporary_directory.name).resolve()
+        (folder / 'real').mkdir()
+        _winapi.CreateJunction(str(folder / 'real'), str(folder / 'alias'))
+        self.addCleanup(lambda: (folder / 'alias').rmdir())
+        queried_drives = self.media_query()
+        with patch.object(cold_file_moves, 'SSD_COLD_ROOT_DRIVES', (folder.drive.upper(),)):
+            with self.assertRaisesRegex(ColdArtifactsError, 'through a junction, symbolic link, short name, mounted volume or substituted drive'):
+                require_cold_root_on_an_ssd(folder / 'alias' / 'l2b-cold')
+            self.assertEqual(require_cold_root_on_an_ssd(folder / 'real' / 'l2b-cold'), folder / 'real' / 'l2b-cold')
+        self.assertEqual(queried_drives, [folder.drive.upper()])
 
     def test_a_short_d_drive_tells_the_owner_and_never_offers_a_hard_drive(self):
         d_drive = d_drive_with_free_bytes(self, 150 * GIBIBYTE)

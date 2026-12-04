@@ -640,6 +640,7 @@ class ConverterCacheHistoryTests(LaneHistoryTestCase):
         linked_served = write_file(self.served_root / 'models' / 'old-generation.bin', payload_of('old served generation', 3000))
         os.link(linked_served, self.world / 'l2' / 'old-served-name.bin')
         write_file(self.served_root / 'models' / 'lone-old-generation.bin', payload_of('lone old served generation', 2000))
+        cold_roots_allowed_on_the_ssd_drive_of(self, self.cold_root)
         report = plan_lane_history(self.lane_checkout, with_served_prune=True, cold_root=self.cold_root)
         self.assertEqual((report['thenServedPrune']['bytesCopied'], report['thenServedPrune']['bytesFreed']),
                          (report['bytesCopied'] + 5000, report['bytesFreed'] + 2000))

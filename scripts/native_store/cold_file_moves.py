@@ -64,12 +64,28 @@ def folder_file_paths(folder):
             yield Path(entry.path)
 
 
-def require_cold_root_on_an_ssd(cold_root):
+def require_ssd_cold_root_drive_letter(cold_root):
     cold_root = Path(cold_root).absolute()
-    drive = cold_root.drive.upper()
-    if drive not in SSD_COLD_ROOT_DRIVES:
+    if cold_root.drive.upper() not in SSD_COLD_ROOT_DRIVES:
         raise ColdArtifactsError(f'a cold root lives only on the SSDs {", ".join(SSD_COLD_ROOT_DRIVES)}, never on the hot drive C: or a hard drive: '
                                  f'{cold_root}')
+    return cold_root
+
+
+def require_unredirected_location(location):
+    try:
+        redirection = drive_media.redirection_of(location)
+    except OSError as error:
+        raise ColdArtifactsError(f'{location} cannot be resolved, so it is refused: {error}') from error
+    if redirection is not None:
+        raise ColdArtifactsError(f'{location} reaches {redirection} through a junction, symbolic link, short name, mounted volume or substituted '
+                                 f'drive, so it is refused')
+    return location
+
+
+def require_cold_root_on_an_ssd(cold_root):
+    cold_root = require_unredirected_location(require_ssd_cold_root_drive_letter(cold_root))
+    drive = cold_root.drive.upper()
     try:
         incurs_seek_penalty = drive_media.drive_incurs_seek_penalty(drive)
     except OSError as error:

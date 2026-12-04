@@ -86,12 +86,13 @@ def sha256_of_file_from_disk(path):
 def write_durable_bytes(path, payload):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile(dir=path.parent, prefix=path.name + '.', suffix='.tmp', delete=False) as temporary_file:
-        temporary = Path(temporary_file.name)
-        temporary_file.write(payload)
-        temporary_file.flush()
-        os.fsync(temporary_file.fileno())
+    temporary_file = tempfile.NamedTemporaryFile(dir=path.parent, prefix=path.name + '.', suffix='.tmp', delete=False)
+    temporary = Path(temporary_file.name)
     try:
+        with temporary_file:
+            temporary_file.write(payload)
+            temporary_file.flush()
+            os.fsync(temporary_file.fileno())
         os.replace(temporary, path)
     finally:
         temporary.unlink(missing_ok=True)
@@ -104,18 +105,16 @@ def copy_with_verified_sha256(source_path, destination, modification_time_ns, pi
     source_sha256 = sha256_of_file_from_disk(source_path)
     if pinned_sha256 is not None and source_sha256 != pinned_sha256:
         raise DurableCopyError(f'{source_path} hashes to {source_sha256}, not its pin {pinned_sha256}; nothing of it was copied')
-    return copy_with_expected_sha256(source_path, destination, modification_time_ns, pinned_sha256 or source_sha256, expected_byte_count)
-
-
-def copy_with_expected_sha256(source_path, destination, modification_time_ns, expected_sha256, expected_byte_count):
+    expected_sha256 = pinned_sha256 or source_sha256
     destination.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile(dir=destination.parent, prefix=destination.name + '.', suffix='.tmp', delete=False) as temporary_file:
-        temporary = Path(temporary_file.name)
-        copied_sha256 = write_hashed_source_chunks(source_path, temporary_file)
-        temporary_file.flush()
-        os.fsync(temporary_file.fileno())
-        copied_byte_count = os.fstat(temporary_file.fileno()).st_size
+    temporary_file = tempfile.NamedTemporaryFile(dir=destination.parent, prefix=destination.name + '.', suffix='.tmp', delete=False)
+    temporary = Path(temporary_file.name)
     try:
+        with temporary_file:
+            copied_sha256 = write_hashed_source_chunks(source_path, temporary_file)
+            temporary_file.flush()
+            os.fsync(temporary_file.fileno())
+            copied_byte_count = os.fstat(temporary_file.fileno()).st_size
         if copied_byte_count != expected_byte_count:
             raise DurableCopyError(f'{source_path} was copied as {copied_byte_count} bytes, not the planned {expected_byte_count}')
         if copied_sha256 != expected_sha256:

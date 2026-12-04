@@ -351,13 +351,13 @@ class ColdArtifactsTests(unittest.TestCase):
 
     def test_an_interrupted_removal_checks_the_window_before_it_reads_back_each_name(self):
         self.stop_during_removal()
-        sha256_of_file_from_disk, disk_reads = cold_artifacts_command.sha256_of_file_from_disk, []
+        sha256_of_file_from_disk, disk_reads = cold_move_manifest.sha256_of_file_from_disk, []
 
         def record_disk_read(path):
             disk_reads.append(Path(path))
             return sha256_of_file_from_disk(path)
 
-        with patch.object(cold_artifacts_command, 'sha256_of_file_from_disk', side_effect=record_disk_read):
+        with patch.object(cold_move_manifest, 'sha256_of_file_from_disk', side_effect=record_disk_read):
             WindowAfterTheFirstCall(self, cold_artifacts_command, 'removal_refusal_of_a_name')
             with self.assertRaisesRegex(ColdMoveStoppedForWindowError, 'cold artifacts move stopped before the window'):
                 move_cold_folder(self.folder, self.cold_root)
