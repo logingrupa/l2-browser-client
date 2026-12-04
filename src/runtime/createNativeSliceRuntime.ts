@@ -237,7 +237,7 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
     boundaryReleases.push(() => registry.dispose());
     const localPawnListener = localPawnListenerLocation(localPawn, listenerFollowsLocalPawn);
     const spawnedActorSounds = wireSpawnedActorSounds({ adapter, initialSpawns: adapter.initialSpawnEvents(), catalogIndex, mixer: audio, signal,
-      actionCueClips: entityId => actionCues.admittedClipsOf(entityId), appRand,
+      actionCueClips: entityId => actionCues.admittedClipsOf(entityId), appRand, handnessOfItem: skillCastTables.handnessOfItem,
       clipEvents: entityId => actorClipListingEvents(clipPreview.actorClipListing(entityId)), clipClock: entityId => registry.sourceClock(entityId),
       location: entityId => { const pawn = movement.pose(entityId)?.location; return pawn ? [pawn.x, pawn.y, pawn.z] : null; }, listener: localPawnListener });
     boundaryReleases.push(() => spawnedActorSounds.dispose());

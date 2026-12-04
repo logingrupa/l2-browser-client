@@ -28,6 +28,10 @@ export function equippedBodyPartItemIds(equipment: WorldEntity["equipment"]): Re
   return itemIds;
 }
 
+export function sortedEquippedBodyPartItemIds(equipment: WorldEntity["equipment"]): readonly number[] {
+  return [...equippedBodyPartItemIds(equipment).values()].sort((first, second) => first - second);
+}
+
 function errorText(error: unknown): string {
   return error instanceof Error ? error.message : "could not be presented";
 }

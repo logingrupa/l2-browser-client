@@ -4,7 +4,10 @@ import type { ActorClipEvent } from "../assets/native/actorClipEvents";
 import {
   actorSoundsCatalogKey, characterAttackVoiceCatalogKey, characterCatalogKey, npcCatalogKey, type NativeCatalogIndex,
 } from "../assets/native/nativeCatalogIndex";
-import { attackVoiceGroupOfEntity, type AttackVoiceGroup } from "../audio/attackVoiceGroup";
+import { sortedEquippedBodyPartItemIds } from "../assets/native/nativeEquippedBodyPartItems";
+import { resolveEquippedWeaponAnimType } from "../assets/native/nativeWeaponAnimType";
+import type { WeaponAnimTypeRead } from "../assets/native/skillAnimationSelection";
+import type { WeaponHandnessOfItem } from "../assets/native/weapongrpHandness";
 import type { NativeCombatAudioBundle } from "../audio/loadNativeCombatAudio";
 import { nativePawnSoundLedger } from "../audio/nativePawnSounds";
 import {
@@ -39,6 +42,7 @@ export interface SpawnedActorSoundsOptions {
   readonly mixer: Pick<WorldAudioMixer, "register" | "release" | "play" | "startVoice" | "stopOwner">;
   readonly actionCueClips: (entityId: string) => ReadonlySet<string>;
   readonly appRand: () => number;
+  readonly handnessOfItem: WeaponHandnessOfItem;
   readonly clipEvents: (entityId: string) => readonly ActorClipEvent[] | null;
   readonly clipClock: (entityId: string) => NativeActorClock | null;
   readonly location: (entityId: string) => WorldAudioVector | null;
@@ -59,7 +63,8 @@ interface EntityActorSounds {
   readonly entityId: string;
   readonly sounds: LoadedActorBundle;
   actionCueClips: readonly string[];
-  attackVoiceGroup: AttackVoiceGroup | null;
+  requestedHandSlotItemIds: string | null;
+  weaponType: WeaponAnimTypeRead | null;
   attackVoice: LoadedActorBundle | null;
   binding: SpawnedActorSoundCueBinding | null;
   played: number;
@@ -77,11 +82,7 @@ function entityCatalogKey(entity: WorldEntity): string | null {
   return null;
 }
 
-function sameAttackVoiceGroup(first: AttackVoiceGroup | null, second: AttackVoiceGroup | null): boolean {
-  if (first === null || second === null) return first === second;
-  return first.status === "resolved" ? second.status === "resolved" && first.group === second.group
-    : second.status === "unresolved" && first.reason === second.reason;
-}
+const attackVoiceGroupResolvingReason = "attack-voice-group-resolving";
 
 function pendingActorBundleLoad(catalogKey: string): LoadedActorBundle {
   return { catalogKey, bundleId: actorSoundsCatalogKey(catalogKey), controller: new AbortController(), bundle: null, reason: null };
@@ -93,10 +94,18 @@ function bundleStateText(loaded: LoadedActorBundle): string {
 }
 
 function attackVoiceText(sounds: EntityActorSounds): string {
-  const group = sounds.attackVoiceGroup;
-  if (group === null) return "";
-  if (group.status === "unresolved") return `; attack voice ${group.reason}`;
-  return `; attack voice group ${group.group}: ${sounds.attackVoice ? bundleStateText(sounds.attackVoice) : "not loaded"}`;
+  if (sounds.requestedHandSlotItemIds === null) return "";
+  const weaponType = sounds.weaponType;
+  if (weaponType === null) return `; attack voice ${attackVoiceGroupResolvingReason}`;
+  if (weaponType.status === "unresolved") return `; attack voice ${weaponType.reason}`;
+  return `; attack voice group ${weaponType.weaponType}: ${sounds.attackVoice ? bundleStateText(sounds.attackVoice) : "not loaded"}`;
+}
+
+function combatAttackVoiceOf(sounds: EntityActorSounds): CombatActorBundle | null {
+  if (sounds.requestedHandSlotItemIds === null) return null;
+  const weaponType = sounds.weaponType;
+  if (weaponType?.status === "resolved") return sounds.attackVoice;
+  return { bundleId: "attack-voice", bundle: null, reason: weaponType?.reason ?? attackVoiceGroupResolvingReason };
 }
 
 function actionCueClipsText(sounds: EntityActorSounds): string {
@@ -131,9 +140,9 @@ export function wireSpawnedActorSounds(options: SpawnedActorSoundsOptions): Spaw
   const combatActor = (entityId: string): SpawnedActorCombatActor | null => {
     const entity = entities.get(entityId);
     if (!entity) return null;
-    const sounds = soundsByEntity.get(entityId), group = sounds?.attackVoiceGroup ?? null;
-    const unresolvedVoice = group?.status === "unresolved" ? { bundleId: "attack-voice", bundle: null, reason: group.reason } : null;
-    return { entity, sounds: sounds?.sounds ?? null, attackVoice: sounds?.attackVoice ?? unresolvedVoice };
+    const sounds = soundsByEntity.get(entityId);
+    if (!sounds) return { entity, sounds: null, attackVoice: null, weaponType: null };
+    return { entity, sounds: sounds.sounds, attackVoice: combatAttackVoiceOf(sounds), weaponType: sounds.weaponType };
   };
   const combat = createSpawnedActorCombatSounds({ mixer, pawnSounds, appRand: options.appRand, actor: combatActor,
     clipEvents: options.clipEvents, clipClock: options.clipClock, location: options.location, listener: options.listener });
@@ -170,15 +179,32 @@ export function wireSpawnedActorSounds(options: SpawnedActorSoundsOptions): Spaw
     notify();
   };
 
+  const applyWeaponType = (sounds: EntityActorSounds, characterTemplateIndex: number, weaponType: WeaponAnimTypeRead) => {
+    sounds.weaponType = weaponType;
+    const catalogKey = weaponType.status === "resolved" ? characterAttackVoiceCatalogKey(characterTemplateIndex, weaponType.weaponType) : null;
+    if (sounds.attackVoice?.catalogKey !== catalogKey) {
+      if (sounds.attackVoice) releaseActorBundle(sounds.attackVoice);
+      const attackVoice = catalogKey === null ? null : pendingActorBundleLoad(catalogKey);
+      sounds.attackVoice = attackVoice;
+      if (attackVoice) void load(attackVoice, () => soundsByEntity.get(sounds.entityId) === sounds && sounds.attackVoice === attackVoice);
+    }
+    notify();
+  };
+
   const followAttackVoiceGroup = (sounds: EntityActorSounds, entity: WorldEntity) => {
-    if (entity.characterTemplateIndex === undefined) return;
-    const group = attackVoiceGroupOfEntity(entity);
-    if (sameAttackVoiceGroup(sounds.attackVoiceGroup, group)) return;
-    if (sounds.attackVoice) releaseActorBundle(sounds.attackVoice);
-    sounds.attackVoiceGroup = group;
-    sounds.attackVoice = group.status === "resolved" ? pendingActorBundleLoad(characterAttackVoiceCatalogKey(entity.characterTemplateIndex, group.group)) : null;
-    const attackVoice = sounds.attackVoice;
-    if (attackVoice) void load(attackVoice, () => soundsByEntity.get(sounds.entityId) === sounds && sounds.attackVoice === attackVoice);
+    const characterTemplateIndex = entity.characterTemplateIndex;
+    if (characterTemplateIndex === undefined) return;
+    const handSlotItemIds = sortedEquippedBodyPartItemIds(entity.equipment).join(",");
+    if (sounds.requestedHandSlotItemIds === handSlotItemIds) return;
+    sounds.requestedHandSlotItemIds = handSlotItemIds;
+    sounds.weaponType = null;
+    const isCurrent = () => soundsByEntity.get(sounds.entityId) === sounds && sounds.requestedHandSlotItemIds === handSlotItemIds;
+    void resolveEquippedWeaponAnimType(entity.equipment, options.handnessOfItem).then(
+      weaponType => { if (isCurrent()) applyWeaponType(sounds, characterTemplateIndex, weaponType); },
+      (error: unknown) => {
+        if (isCurrent()) applyWeaponType(sounds, characterTemplateIndex,
+          { status: "unresolved", reason: `attack-voice-group-failed: ${failureText(error, "the weapon type could not be read")}` });
+      });
     notify();
   };
 
@@ -188,7 +214,7 @@ export function wireSpawnedActorSounds(options: SpawnedActorSoundsOptions): Spaw
     const catalogKey = entityCatalogKey(entity);
     if (catalogKey === null) return;
     const sounds: EntityActorSounds = { entityId: entity.id, sounds: pendingActorBundleLoad(catalogKey), actionCueClips: [],
-      attackVoiceGroup: null, attackVoice: null, binding: null, played: 0, dropped: 0, lastPlayed: null };
+      requestedHandSlotItemIds: null, weaponType: null, attackVoice: null, binding: null, played: 0, dropped: 0, lastPlayed: null };
     soundsByEntity.set(entity.id, sounds);
     void load(sounds.sounds, () => soundsByEntity.get(sounds.entityId) === sounds);
     followAttackVoiceGroup(sounds, entity);
