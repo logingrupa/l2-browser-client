@@ -58,6 +58,15 @@ export interface FootstepNotifyFs3Fixture {
     readonly musicInfoNames: readonly string[];
     readonly looseMusicFiles: readonly string[];
   };
+  readonly servedMoveType: {
+    readonly answer: string;
+    readonly onChangeMoveType: string;
+    readonly engineSlot: string;
+    readonly packetCaller: string;
+    readonly moveByte: string;
+    readonly speedTripletTypes: readonly number[];
+    readonly otherWriters: readonly string[];
+  };
   readonly nonBlockingIcePlacement: {
     readonly answer: string;
     readonly actor: string;

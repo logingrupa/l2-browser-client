@@ -1,15 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
   bootsItemSourceGap, decoGrassSourceGap, describeSandboxWorldSourceGap, explicitSoundCaptureSourceGap, footstepAttenuationSourceGap, footstepSourceGaps,
-  inheritedStepSoundBaseCaptureSourceGap, sandboxWorldSourceGaps, staticMeshWaterVolumeCaptureSourceGap, sectionFlamesSourceGap, stepSoundBanksSourceGap, stepVolumeSourceGap,
+  inheritedStepSoundBaseCaptureSourceGap, moveTypeCallerCensusSourceGap, sandboxWorldSourceGaps, staticMeshWaterVolumeCaptureSourceGap, sectionFlamesSourceGap, stepSoundBanksSourceGap, stepVolumeSourceGap,
 } from "../../src/runtime/sandboxWorldSourceGaps";
 
 describe("sandbox world source gaps", () => {
   it("names the unserved footstep sources always and section flames only when the loaded section lists no flame placements", () => {
     expect(footstepSourceGaps).toEqual([stepSoundBanksSourceGap, explicitSoundCaptureSourceGap, inheritedStepSoundBaseCaptureSourceGap,
-      staticMeshWaterVolumeCaptureSourceGap, decoGrassSourceGap, bootsItemSourceGap, stepVolumeSourceGap, footstepAttenuationSourceGap]);
+      staticMeshWaterVolumeCaptureSourceGap, moveTypeCallerCensusSourceGap, decoGrassSourceGap, bootsItemSourceGap, stepVolumeSourceGap, footstepAttenuationSourceGap]);
     expect(footstepSourceGaps.map(sourceGap => sourceGap.gap)).toEqual(["stepsound-banks-not-served", "explicit-sound-capture-incomplete",
-      "mover-blocking-volume-base-capture-pending", "static-mesh-water-volume-capture-pending", "deco-grass-no-tile-scoped-source", "boots-item-not-wired", "step-volume-not-served", "footstep-attenuation-unverified"]);
+      "mover-blocking-volume-base-capture-pending", "static-mesh-water-volume-capture-pending", "move-type-caller-census-incomplete",
+      "deco-grass-no-tile-scoped-source", "boots-item-not-wired", "step-volume-not-served", "footstep-attenuation-unverified"]);
     expect(sandboxWorldSourceGaps(true, null)).toEqual([...footstepSourceGaps, sectionFlamesSourceGap]);
     expect(sandboxWorldSourceGaps(false, null)).toEqual(footstepSourceGaps);
     expect(sandboxWorldSourceGaps(false, "static-mesh-materials-resource-absent")).toEqual([

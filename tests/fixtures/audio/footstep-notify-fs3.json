@@ -248,5 +248,23 @@
    "cc_06.ogg"
   ],
   "unresolved": "No live flag-2 dispatch or bare-name null return was captured. The map-name census excludes runtime creation and indirect subclass inheritance."
+ },
+ "servedMoveType": {
+  "answer": "q7.json",
+  "onChangeMoveType": "0x10489080",
+  "engineSlot": "+0x280",
+  "packetCaller": "0x10427bb4/ba",
+  "moveByte": "[pawn+0x14d8]+0x434",
+  "speedTripletTypes": [0, 1],
+  "otherWriters": [
+   "0x10435555",
+   "0x104973e3",
+   "0x1049652a",
+   "0x1049547c",
+   "0x10442df7",
+   "0x103d6bc0",
+   "0x103d739e"
+  ],
+  "unresolved": "Live walk/run/stop/server-forced sequence outstanding. Receiver identity for inferred controller writes in NPC/pet/console initialization, script writes and exhaustive indirect dispatch remain unverified."
  }
 }

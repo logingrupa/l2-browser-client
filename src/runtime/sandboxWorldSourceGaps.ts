@@ -46,6 +46,13 @@ export const staticMeshWaterVolumeCaptureSourceGap: SandboxWorldSourceGap = {
     + "(rea-in/20261204-footstep-fs3 q4 bc993860); the requested capture standing on a static mesh inside WaterVolume2 is outstanding.",
 };
 
+export const moveTypeCallerCensusSourceGap: SandboxWorldSourceGap = {
+  gap: "move-type-caller-census-incomplete",
+  reason: "The footstep gait follows the served move type (ChangeMoveTypePacket into OnChangeMoveType, rea-in/20261204-footstep-fs3 q7 ea0816a8), but UserInfo, "
+    + "spawn and update initialization and object copies also write +0x434 (0x10435555, 0x104973e3, 0x1049652a, 0x1049547c, 0x10442df7, 0x103d6bc0, 0x103d739e) "
+    + "with unverified receivers, and no live walk, run, stop and server-forced sequence is captured.",
+};
+
 export const decoGrassSourceGap: SandboxWorldSourceGap = {
   gap: "deco-grass-no-tile-scoped-source",
   reason: "No tile lists a deco-grass grid, so local-pawn terrain footsteps stay silent as terrain-unresolved instead of choosing grass or default.",
@@ -61,8 +68,8 @@ export function describeSandboxWorldSourceGap(sourceGap: SandboxWorldSourceGap):
 }
 
 export const footstepSourceGaps: readonly SandboxWorldSourceGap[] = [
-  stepSoundBanksSourceGap, explicitSoundCaptureSourceGap, inheritedStepSoundBaseCaptureSourceGap, staticMeshWaterVolumeCaptureSourceGap, decoGrassSourceGap,
-  bootsItemSourceGap, stepVolumeSourceGap, footstepAttenuationSourceGap,
+  stepSoundBanksSourceGap, explicitSoundCaptureSourceGap, inheritedStepSoundBaseCaptureSourceGap, staticMeshWaterVolumeCaptureSourceGap,
+  moveTypeCallerCensusSourceGap, decoGrassSourceGap, bootsItemSourceGap, stepVolumeSourceGap, footstepAttenuationSourceGap,
 ];
 
 export function sandboxWorldSourceGaps(

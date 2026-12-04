@@ -31,6 +31,7 @@ import { registerNativeFootstepExplicitSounds } from "../audio/nativeFootstepExp
 import type { FootstepGait } from "../audio/footstepSurfaces";
 import type { FootstepNotifyContext } from "../audio/nativeFootstepNotifyRule";
 import { footstepNotifyContextOfPawn } from "./footstepNotifyContext";
+import { servedFootstepGaitOf } from "./servedFootstepGait";
 import { resolveNativeLocomotionClips } from "../assets/native/nativeLocomotion";
 import { resolveNativeSpecialAttackPreview } from "../assets/native/nativeSpecialAttackPreview";
 import { resolveNativeCharacterHandAnchor } from "../assets/native/nativeCharacterHandAnchor";
@@ -205,12 +206,13 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
       const position = registry?.entity(id)?.position;
       return position ? [position.x, position.y, position.z] : null;
     };
+    const servedFootstepGait = servedFootstepGaitOf(entityId => registry.entity(entityId));
     const footstepExplicitSounds = registerNativeFootstepExplicitSounds(footstepDefinitions, audio);
     boundaryReleases.push(() => footstepExplicitSounds.release());
     const footsteps = createNativeFootstepPreview(footstepDefinitions, audio, {
       notifyContext: (owner, gait) => owner === localPlayerId ? localFootstepContext(gait) : null,
       soundKey: soundName => footstepExplicitSounds.registeredKeyOf(soundName) ?? nativeAudio.worldAudio.footstepPlacementSounds?.registeredKeyOf(soundName) ?? null,
-      gait: owner => owner === localPlayerId ? adapter.locomotionMode : null,
+      gait: servedFootstepGait,
       appRand,
       spatial: { position: entityVector, listener: () => listenerFollowsLocalPawn() ? entityVector("local-player") : null,
         sourceUnitsPerMetre: playerProfile.sourceUnitsPerMetre },
@@ -352,7 +354,10 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
     const worldSourceGaps = sandboxWorldSourceGaps(flames.loadedSectionListsNoFlamePlacements, flames.gap);
     const nativeSliceSheet = attachNativeSliceSheet({ scene, camera, canvas, ui, adapter, registry, settings, playerProfile, playerChoices,
       archiveHashes: catalog.archiveHashes, clipPreview, displayGamma,
-      locomotionClips, specialAttackPreview, world, audio: nativeAudio, footsteps, localFootstepContext: () => localFootstepContext(adapter.locomotionMode),
+      locomotionClips, specialAttackPreview, world, audio: nativeAudio, footsteps, localFootstepContext: () => {
+        const gait = servedFootstepGait(localPlayerId);
+        return gait === null ? null : localFootstepContext(gait);
+      },
       combatSounds: spawnedActorSounds, effects, cameraControls: { follow, frameWorld, frameFlame, flamePlacementIds, visibleFlamePlacementIds, isFollowingFighter: () => followFighter },
       focusEffectCamera: () => effectCamera?.focus(), isDisposed: () => disposed, addRelease });
     boundaryReleases.push(attachNativeSliceSandbox({ interfaceRoot: ui.root, section: ui.sheet.section("sandbox", { title: "Sandbox", order: 5 }),

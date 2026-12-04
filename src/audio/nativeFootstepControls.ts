@@ -176,7 +176,8 @@ export function attachNativeFootstepControls(host: HTMLElement, preview: NativeF
       source: `Manual only. Random is a uniform slot draw from a seeded generator (seed 0x${FOOTSTEP_RANDOM_SEED.toString(16)}; presentation choice).` },
     { name: "footsteps.gait", value: () => { const row = preview.latest(); return row ? `${row.gait} (${row.gaitSource}; clip ${row.clipGait})` : "-"; },
       values: "walk | run", status: () => preview.latest()?.gaitSource === "clip" ? "unverified" : "native",
-      source: "Move byte [pawn+0x14d8]+0x434: 0 walk, 1 run, other values silence the bank sounds. The browser reads the movement state, not the playing clip." },
+      source: "Move byte [pawn+0x14d8]+0x434: 0 walk, 1 run, other values silence the bank sounds; the server ChangeMoveType packet writes it (FS-3 q7). "
+        + "The browser reads the served locomotion of each GameWorldAdapter update, not local speed or the playing clip." },
     { name: "footsteps.auto.rule", value: () => { const row = preview.latest(); return row?.branch ? `${row.branch}${row.gaps.length ? ` · ${row.gaps.join(", ")}` : ""}` : "-"; },
       values: "gate-rejected | explicit-sound | base | base-unresolved | water | water-silent | step-volume | volume-unresolved | no-base | actor-default | grass | terrain-default | terrain-unresolved",
       status: () => preview.latest()?.gaps.length ? "unverified" : "native",

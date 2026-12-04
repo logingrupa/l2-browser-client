@@ -1,0 +1,57 @@
+import { afterEach, describe, expect, it } from "vitest";
+import { NativeSliceAdapter } from "../../src/world/NativeSliceAdapter";
+import type { WorldEntity } from "../../src/world/worldTypes";
+import { servedFootstepGaitOf, servedMoveTypeSource } from "../../src/runtime/servedFootstepGait";
+import { moveTypeCallerCensusSourceGap } from "../../src/runtime/sandboxWorldSourceGaps";
+import { footstepNotifyContextOfPawn } from "../../src/runtime/footstepNotifyContext";
+import { committedMoveTypes, sourcedHumanFighterSpeed, boxVolumeWorld, pawnRules } from "../fixtures/movement/pawnWorldFixtures";
+import { servedCharacterZeroPresentation } from "../support/localPlayerPresentationFixture";
+import { fs3Fixture } from "../fixtures/audio/footstepNotifyFs3Fixture";
+
+const pinned = fs3Fixture.servedMoveType;
+const adapters: NativeSliceAdapter[] = [];
+afterEach(() => { for (const adapter of adapters.splice(0)) adapter.dispose(); });
+
+function servedWorld() {
+  const adapter = new NativeSliceAdapter({ x: 2, y: 3, z: 4 }, servedCharacterZeroPresentation,
+    { walkSupported: true, speed: sourcedHumanFighterSpeed, collision: { radius: 9, height: 23 }, moveTypes: committedMoveTypes });
+  adapters.push(adapter);
+  const entities = new Map<string, WorldEntity>(adapter.getInitialState().map(entity => [entity.id, entity]));
+  const updates: WorldEntity[] = [];
+  adapter.subscribe(event => { if (event.type === "update") { entities.set(event.entity.id, event.entity); updates.push(event.entity); } });
+  return { adapter, updates, gait: servedFootstepGaitOf(entityId => entities.get(entityId) ?? null) };
+}
+
+describe("footstep gait from the served move type (FS-3 q7)", () => {
+  it("cites OnChangeMoveType, its packet caller and the FS-3 answer, and keeps the other +0x434 writers as a named gap", () => {
+    for (const pin of [pinned.onChangeMoveType, pinned.engineSlot, pinned.packetCaller, pinned.moveByte, fs3Fixture.answers[pinned.answer]!.slice(0, 8)]) {
+      expect(servedMoveTypeSource).toContain(pin);
+    }
+    for (const writer of pinned.otherWriters) expect(moveTypeCallerCensusSourceGap.reason).toContain(writer);
+    expect(pinned.speedTripletTypes).toEqual([committedMoveTypes.walk, committedMoveTypes.run]);
+  });
+
+  it("follows the locomotion the GameWorldAdapter update events serve, not local moves, and publishes no update for an unchanged type", () => {
+    const { adapter, updates, gait } = servedWorld();
+    expect(gait("local-player")).toBe("run");
+    expect(gait("absent-pawn")).toBeNull();
+    adapter.dispatch({ type: "set-locomotion", mode: "walk" });
+    expect(gait("local-player")).toBe("walk");
+    adapter.dispatch({ type: "move-local", position: { x: 2, y: 3, z: 6.8 } });
+    expect(gait("local-player")).toBe("walk");
+    const published = updates.length;
+    adapter.dispatch({ type: "set-locomotion", mode: "walk" });
+    expect(updates).toHaveLength(published);
+    adapter.dispatch({ type: "set-locomotion", mode: "run" });
+    expect(gait("local-player")).toBe("run");
+  });
+
+  it("turns the served gait into the notify move byte 0 walk and 1 run", () => {
+    const { adapter, gait } = servedWorld();
+    const moveByteOf = () => footstepNotifyContextOfPawn({ gait: gait("local-player")!, floor: null, location: { x: 0, y: 0, z: 0 }, collisionHeight: 39,
+      isLocalPawn: true, attachmentBoneName: null, meshStepSounds: null, world: boxVolumeWorld([]), rules: pawnRules }).moveByte;
+    expect(moveByteOf()).toBe(committedMoveTypes.run);
+    adapter.dispatch({ type: "set-locomotion", mode: "walk" });
+    expect(moveByteOf()).toBe(committedMoveTypes.walk);
+  });
+});
