@@ -38,6 +38,13 @@ describe("footstep definitions from the served fighter notify rows", () => {
     expect(resolveNativeLocomotionClips(asset, runClip, definitions, walkClip)).toMatchObject({ walkClip, walkSource: "footstep-pair" });
   });
 
+  it("admits a footstep notify whose Sound is None as a surface row, so the walk and run pair stays", () => {
+    const noneSoundEvents = servedEvents().map(event => event.sound === null ? { ...event, sound: "None" } : event);
+    const definitions = nativeFootstepDefinitionsOf(assetWith(noneSoundEvents), { walk: walkClip, run: runClip });
+    expect(definitions.map(definition => [definition.clip, definition.gait])).toEqual([[walkClip, "walk"], [runClip, "run"]]);
+    expect(definitions[1]!.events.map(event => event.notifyRow.sound)).toEqual(["ChrSound.MHFighter_Basic_Action.MHFighter_Breath_1", null, null]);
+  });
+
   it("returns no definitions when either gait clip has no null-Sound row, so the profile walk alias stays", () => {
     const withoutWalk = assetWith(servedEvents().filter(event => event.clip !== walkClip));
     expect(nativeFootstepDefinitionsOf(withoutWalk, { walk: walkClip, run: runClip })).toEqual([]);

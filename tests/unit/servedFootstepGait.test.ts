@@ -12,9 +12,9 @@ const pinned = fs3Fixture.servedMoveType;
 const adapters: NativeSliceAdapter[] = [];
 afterEach(() => { for (const adapter of adapters.splice(0)) adapter.dispose(); });
 
-function servedWorld() {
+function servedWorld(walkSupported = true) {
   const adapter = new NativeSliceAdapter({ x: 2, y: 3, z: 4 }, servedCharacterZeroPresentation,
-    { walkSupported: true, speed: sourcedHumanFighterSpeed, collision: { radius: 9, height: 23 }, moveTypes: committedMoveTypes });
+    { walkSupported, speed: sourcedHumanFighterSpeed, collision: { radius: 9, height: 23 }, moveTypes: committedMoveTypes });
   adapters.push(adapter);
   const entities = new Map<string, WorldEntity>(adapter.getInitialState().map(entity => [entity.id, entity]));
   const updates: WorldEntity[] = [];
@@ -35,13 +35,21 @@ describe("footstep gait from the served move type (FS-3 q7)", () => {
     const { adapter, updates, gait } = servedWorld();
     expect(gait("local-player")).toBeNull();
     expect(gait("absent-pawn")).toBeNull();
-    adapter.dispatch({ type: "set-locomotion", mode: "walk" });
-    expect(gait("local-player")).toBe("walk");
+    adapter.dispatch({ type: "set-locomotion", mode: "run" });
+    expect(gait("local-player")).toBe("run");
     adapter.dispatch({ type: "move-local", position: { x: 2, y: 3, z: 6.8 } });
-    expect(gait("local-player")).toBe("walk");
+    expect(gait("local-player")).toBe("run");
     const published = updates.length;
-    adapter.dispatch({ type: "set-locomotion", mode: "walk" });
+    adapter.dispatch({ type: "set-locomotion", mode: "run" });
     expect(updates).toHaveLength(published);
+    adapter.dispatch({ type: "set-locomotion", mode: "walk" });
+    expect(gait("local-player")).toBe("walk");
+  });
+
+  it("serves a first run for a profile without a walk gait and never serves it a walk", () => {
+    const { adapter, gait } = servedWorld(false);
+    adapter.dispatch({ type: "set-locomotion", mode: "walk" });
+    expect(gait("local-player")).toBeNull();
     adapter.dispatch({ type: "set-locomotion", mode: "run" });
     expect(gait("local-player")).toBe("run");
   });

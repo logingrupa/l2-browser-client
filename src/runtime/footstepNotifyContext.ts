@@ -53,30 +53,45 @@ export function footstepPhysicsVolumeAt(world: CollisionWorld, point: Vector3, r
   return { name: `${governing.tileId} volume export ${governing.volume.exportIndex}`, water: governing.volume.water, stepVolume: null, stepSoundId: null };
 }
 
-export interface FootstepPawnContextInputs {
-  readonly gait: FootstepGait;
+export interface FootstepPawnGroundInputs {
   readonly floor: MovementStandingFloor | null;
   readonly location: Vector3;
   readonly collisionHeight: number;
-  readonly isLocalPawn: boolean;
   readonly meshStepSounds: FootstepMeshStepSoundSource;
   readonly world: CollisionWorld;
   readonly rules: MovementNativeRules;
 }
 
+export interface FootstepPawnContextInputs extends FootstepPawnGroundInputs {
+  readonly gait: FootstepGait;
+  readonly isLocalPawn: boolean;
+}
+
+export type FootstepPawnGround = Pick<FootstepNotifyContext, "base" | "footVolume" | "bodyVolume">;
+
+export interface LocalFootstepGroundReading extends FootstepPawnGround {
+  readonly servedGait: FootstepGait | null;
+}
+
 const stepSoundNamesNotLoaded = () => null;
 const unresolvedBasePhysicsVolume: FootstepPhysicsVolume = { name: "Base.PhysicsVolume (attachment bone and base mesh class unresolved)", water: null, stepVolume: null, stepSoundId: null };
 
-export function footstepNotifyContextOfPawn(inputs: FootstepPawnContextInputs): FootstepNotifyContext {
+export function footstepGroundOfPawn(inputs: FootstepPawnGroundInputs): FootstepPawnGround {
   const { location } = inputs;
   const samplesPoints = physicsVolumeQueryOf(inputs.floor).kind === "point-sample";
   return {
-    moveByte: moveByteOfGait[inputs.gait],
-    boots: null,
     base: footstepBaseOfFloor(inputs.floor, inputs.meshStepSounds),
     footVolume: samplesPoints
       ? footstepPhysicsVolumeAt(inputs.world, { x: location.x, y: location.y, z: location.z - inputs.collisionHeight }, inputs.rules) : unresolvedBasePhysicsVolume,
     bodyVolume: samplesPoints ? footstepPhysicsVolumeAt(inputs.world, location, inputs.rules) : unresolvedBasePhysicsVolume,
+  };
+}
+
+export function footstepNotifyContextOfPawn(inputs: FootstepPawnContextInputs): FootstepNotifyContext {
+  return {
+    moveByte: moveByteOfGait[inputs.gait],
+    boots: null,
+    ...footstepGroundOfPawn(inputs),
     decoGrassCount: null,
     isLocalPawn: inputs.isLocalPawn,
     stepSoundNames: stepSoundNamesNotLoaded,

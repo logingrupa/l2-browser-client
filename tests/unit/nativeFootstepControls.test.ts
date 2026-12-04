@@ -8,6 +8,7 @@ import { animNotifySoundRandomClassDefault } from "../../src/audio/nativeFootste
 import { createNativeFootstepPreview, NATIVE_FOOTSTEP_WORLD_DEFAULT } from "../../src/audio/nativeFootstepPreview";
 import { syntheticFootstepBanks, syntheticFootstepNotifyRow, terrainFootstepContext } from "../fixtures/footstepNotifyFixture";
 import { footstepVoiceMixer } from "../support/footstepVoiceMixer";
+import { fs3Fixture } from "../fixtures/audio/footstepNotifyFs3Fixture";
 
 class FakeElement extends EventTarget {
   children: FakeElement[] = []; parent: FakeElement | null = null; dataset: Record<string, string> = {};
@@ -48,9 +49,9 @@ beforeEach(() => {
   host = new FakeElement("div");
 });
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
-function setup(withLibrary = true, options: Parameters<typeof attachNativeFootstepControls>[3] = {}) {
+function setup(withLibrary = true, options: Parameters<typeof attachNativeFootstepControls>[3] = {}, footstepDefinitions = definitions) {
   const output = footstepVoiceMixer(), play = output.play;
-  const preview = createNativeFootstepPreview(definitions, output,
+  const preview = createNativeFootstepPreview(footstepDefinitions, output,
     { stepSounds: withLibrary ? library() : null, initialSelection: NATIVE_FOOTSTEP_WORLD_DEFAULT, random: () => 0, appRand: () => 0,
       notifyContext: () => grass, soundKey: name => name });
   const controls = attachNativeFootstepControls(host as unknown as HTMLElement, preview, [], { refreshMs: 60_000, ...options });
@@ -125,6 +126,18 @@ describe("footstep dev controls", () => {
     expect(rows.every(row => ["native", "presentation", "unverified"].includes(row.status) && row.source.length > 0 && typeof row.value() === "string")).toBe(true);
     expect(rows.find(row => row.name === "footsteps.auto.actor")!.source).toContain("DefaultActorRunSound is never read");
     expect(root.all().every(element => (element.textContent ?? "").length < 120)).toBe(true);
+  });
+
+  it("shows an explicit Sound play, which plays alone, in the clip, playback and last-clip readouts", () => {
+    const explicitSound = fs3Fixture.explicitSoundNotify.sound;
+    const explicitDefinitions = definitions.map(definition => ({ ...definition,
+      events: definition.events.map(event => ({ ...event, notifyRow: { ...event.notifyRow, sound: explicitSound } })) }));
+    const { root, preview, controls } = setup(true, {}, explicitDefinitions);
+    step(preview); controls.refresh();
+    const rows = controls.describe();
+    expect(root.find("native-footstep-readout-clip").textContent).toBe(`run · ${explicitSound.split(".").at(-1)} · played`);
+    expect(rows.find(row => row.name === "footsteps.playback")!.value()).toBe("gain 0.980 · radius 30 · non-spatial");
+    expect(rows.find(row => row.name === "footsteps.lastClip")!.value()).toBe(`${explicitSound} (played)`);
   });
 
   it("disables Manual and package actions when unstaged, shows each named source gap once and refreshes on its interval only while visible", () => {

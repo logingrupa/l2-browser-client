@@ -2,6 +2,8 @@ import { baseRuntimeSettings, emptyNativeCatalog, runtimeBoundaryMocks, useNativ
 import { describe, expect, it } from "vitest";
 import { formerlyEditorAuthoredStatusLabel } from "../../src/scene/presentationConfiguration";
 import { nativeSandboxConfiguration } from "../../src/runtime/nativeSandboxConfiguration";
+import { footstepBaseLabel } from "../../src/audio/nativeFootstepNotifyRule";
+import { defaultPhysicsVolume } from "../../src/runtime/footstepNotifyContext";
 
 describe("native slice runtime developer sheet", () => {
   const harness = useNativeSliceRuntimeHarness();
@@ -35,6 +37,18 @@ describe("native slice runtime developer sheet", () => {
     stop();
     stop();
     expect(runtimeBoundaryMocks.releaseSandboxWindowLayer).toHaveBeenCalledOnce();
+  });
+
+  it("reads the local pawn floor and physics volumes on the ground readout before any move type is served, and labels the gait not served", async () => {
+    stops.push(await startRuntime(baseRuntimeSettings, new AbortController().signal));
+    expect(runtimeBoundaryMocks.uis[0]!.adapter.getInitialState().find(entity => entity.id === "local-player")!.locomotion).toBeUndefined();
+    const groundReadout = runtimeBoundaryMocks.sheetReadouts.get("native-ground-readout")!;
+    expect(groundReadout.value()).toBe(footstepBaseLabel({ kind: "none" }));
+    const groundValues = new Map(groundReadout.variables!().map(variable => [variable.name, variable.value()]));
+    expect(groundValues.get("ground.base")).toBe(footstepBaseLabel({ kind: "none" }));
+    expect(groundValues.get("ground.footVolume")).toContain(defaultPhysicsVolume.name);
+    expect(groundValues.get("ground.bodyVolume")).toContain(defaultPhysicsVolume.name);
+    expect(groundValues.get("ground.servedGait")).toBe("not served");
   });
 
   it("adds no catalog index note when the index builds", async () => {

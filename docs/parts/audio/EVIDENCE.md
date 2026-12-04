@@ -103,15 +103,15 @@ Status: audible labelled, owner listening pending. WORLD-02 stays Pending until 
 
 ## Footstep notify rule (S3, part 1)
 
-Status: rule unit-tested against the FS-1 captures and the FS-3 answers; the served-store browser spec reruns after merge.
+Status: rule unit-tested against FS-1 captures and FS-3 answers; the served-store browser spec reruns after merge.
 
 - Rule: `src/audio/nativeFootstepNotifyRule.ts` from FS-1, FS-2 (rea-in 20261130) and FS-3 (rea-in 20261204, manifest `7e479b6c...`); fixtures `tests/fixtures/audio/footstep-notify-fs1.json` and `footstep-notify-fs3.json` pin each source by SHA-256.
-- FS-3 ported: omitted Random is the Engine.u class default 100 (q2); an explicit Sound row (Breath 741, Random 5) gates, plays only that Sound from the served archive WAV `7da3918b...` and returns (q1, 79 cycles replayed); mover, blocking volume and pawn Bases inherit a null GetStepSoundData (q3); a static mesh or other non-pawn Base fails the GetPhysicsVolume skeletal gate, so foot and body volumes sample points, and a pawn Base stays unresolved (q4); a step volume name goes verbatim to LoadSound, never to `.ogg` (q5); ice StaticMeshActor2208 is non-colliding and declared-none, never a Base (q6); the gait follows the locomotion GameWorldAdapter updates serve, and a pawn with none keeps the clip gait (q7); the shared gain clamps at AL_MAX_DISTANCE and reproduces the five q8 rows, calculated from verified code, capture pending.
-- Wiring: notify rows 716/717 (walk) and 741/740/742 (run); Base from the movement floor (static meshes join placement audio `84a72587...` slots); foot and body volumes; placement and explicit Sound WAVs in the mixer.
+- FS-3 ported: omitted Random is the Engine.u class default 100 (q2); a named Sound row (Breath 741, Random 5; None admits as no Sound) gates, plays only that Sound from the served archive WAV `7da3918b...` and returns (q1, 79 cycles replayed); mover, blocking volume and pawn Bases inherit a null GetStepSoundData (q3); a static mesh or other non-pawn Base fails the GetPhysicsVolume skeletal gate, so foot and body volumes sample points, and a pawn Base stays unresolved (q4); a step volume name goes verbatim to LoadSound, never to `.ogg` (q5); ice StaticMeshActor2208 is non-colliding and declared-none, never a Base (q6); the gait follows served locomotion from its first update, run or walk; unserved, the clip gait plays (q7); the shared gain clamps at AL_MAX_DISTANCE and reproduces the five calculated q8 rows, capture pending.
+- Wiring: notify rows 716/717 (walk), 741/740/742 (run); Base from the movement floor (static meshes join placement audio `84a72587...` slots); foot and body volumes; placement and explicit Sound WAVs in the mixer.
 - appRand: footsteps and combat share one session-seeded stream (`nativeAppRand.ts`, Core.dll `?appRand@@YAHXZ`).
 - Audible after merge: the StaticMeshActor1910 wood stair and Breath_1 on a 5 percent run pass, Volume 250, radius 30, through `nativePlaySoundGain`. Silent and named: other surfaces (`bank-not-served`), Radius 0, local terrain and non-default foot volumes.
 - Gaps: `stepsound-banks-not-served` (U1, U2), `explicit-sound-capture-incomplete`, `mover-blocking-volume-base-capture-pending`, `static-mesh-water-volume-capture-pending`, `pawn-attachment-bone-unresolved`, `move-type-caller-census-incomplete`, `deco-grass-no-tile-scoped-source` (U4), `boots-item-not-wired` (S6), `step-volume-not-served` (U3, with the q5 reason), `footstep-camera-listener-not-modelled` (q8).
-- Check: `tests/browser/sandbox-footsteps.spec.ts` (listed only in the lane).
+- Check: `tests/browser/sandbox-footsteps.spec.ts`, run first (listed in the lane).
 
 ## Open
 

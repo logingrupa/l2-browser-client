@@ -20,6 +20,7 @@ const runtimeBoundaryMocks = vi.hoisted(() => ({
   registries: [] as { dispose: ReturnType<typeof vi.fn>; update: ReturnType<typeof vi.fn> }[],
   sheetGroups: new Map<string, { variables?: () => VariableInfo[] }>(),
   sheetButtons: new Map<string, () => void>(),
+  sheetReadouts: new Map<string, { value: () => string; variables?: () => VariableInfo[] }>(),
 }));
 vi.mock("../../src/assets/native/loadNativeCatalog", () => ({ loadNativeActorCatalog: runtimeBoundaryMocks.load }));
 vi.mock("../../src/effects/nativeEffectComponents", async importOriginal => ({
@@ -62,7 +63,10 @@ vi.mock("../../src/ui/WorldInterface", () => ({ WorldInterface: class {
         return element;
       };
       return { element: plainDomNode(), header: plainDomNode(), collapsed: false, button, note: plainDomNode, idEntry: () => ({ element: plainDomNode(), setMessage() {} }),
-        readout: () => ({ element: plainDomNode(), output: plainDomNode(), refresh() {} }),
+        readout: (readoutOptions: { testId?: string; value: () => string; variables?: () => VariableInfo[] }) => {
+          if (readoutOptions.testId !== undefined) runtimeBoundaryMocks.sheetReadouts.set(readoutOptions.testId, readoutOptions);
+          return { element: plainDomNode(), output: plainDomNode(), refresh() {} };
+        },
         choice: () => ({ element: plainDomNode(), value: "", set() {}, setOptions() {}, setDisabled() {} }),
         toggle: () => ({ element: plainDomNode(), control: plainDomNode(), checked: false, set() {}, setDisabled() {} }),
         combobox: () => ({ element: plainDomNode(), input: plainDomNode(), selected: () => null, query: () => "" }) };
@@ -73,7 +77,7 @@ vi.mock("../../src/ui/WorldInterface", () => ({ WorldInterface: class {
   constructor(readonly adapter: NativeSliceAdapter) { runtimeBoundaryMocks.uis.push(this); }
 } }));
 vi.mock("../../src/entities/EntityRegistry", () => ({ EntityRegistry: class {
-  readonly dispose = vi.fn(); readonly update = vi.fn(); readonly snapshot = () => [];
+  readonly dispose = vi.fn(); readonly update = vi.fn(); readonly snapshot = () => []; readonly entity = () => null;
   readonly whenReady = runtimeBoundaryMocks.assembly;
   constructor() { runtimeBoundaryMocks.registries.push(this); }
 } }));
@@ -118,7 +122,7 @@ function createFlameOwner(inspection: FlameInspectionFixture, order: string[]) {
 
 function resetRuntimeBoundaryMocks() {
   const mocks = runtimeBoundaryMocks;
-  mocks.uis.length = 0; mocks.registries.length = 0; mocks.sheetGroups.clear(); mocks.sheetButtons.clear();
+  mocks.uis.length = 0; mocks.registries.length = 0; mocks.sheetGroups.clear(); mocks.sheetButtons.clear(); mocks.sheetReadouts.clear();
   mocks.load.mockReset(); mocks.section.mockReset(); mocks.flames.mockReset(); mocks.camera.mockReset(); mocks.targeting.mockReset();
   mocks.assembly.mockReset().mockResolvedValue(undefined);
   mocks.effectBundle.mockReset().mockResolvedValue(null);

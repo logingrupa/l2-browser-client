@@ -32,7 +32,7 @@ const modeChipLabels: Readonly<Record<NativeFootstepMode, string>> = { auto: "Au
 const leaf = (reference: string | null | undefined) => reference?.split(".").at(-1) ?? "none";
 const nativeNotifyOrder = "Native notify rule (FS-1, FS-2, FS-3): Random gate, an explicit Sound plays alone and returns, boots (adds a sound), Base StepSound_1..3, foot volume (water, step volume), " +
   "null Base silent, non-terrain Base DefaultActorWalkSound, terrain grass (local pawn, deco count of at least 2) or default.";
-const surfacePlayOf = (row: NativeFootstepDispatch | null): NativeFootstepPlayDispatch | null => row?.plays.find(play => play.layer === "surface") ?? null;
+const stepPlayOf = (row: NativeFootstepDispatch | null): NativeFootstepPlayDispatch | null => row?.plays.find(play => play.layer !== "boots") ?? null;
 
 export function attachNativeFootstepControls(host: HTMLElement, preview: NativeFootstepPreview, describedSourceGaps: readonly string[],
   options: NativeFootstepControlOptions = {}): NativeFootstepControls {
@@ -149,7 +149,7 @@ export function attachNativeFootstepControls(host: HTMLElement, preview: NativeF
     waterIn.disabled = waterOut.disabled = !library;
     readSurface.textContent = latest ? latest.mode === "auto" ? `${resolvedLabel(latest)}${latest.context ? ` · ${latest.context.base}` : ""}` :
       latest.mode === "manual" ? `${resolvedLabel(latest)} · manual` : "off" : "-";
-    readClip.textContent = latest ? `${latest.gait} · ${leaf(surfacePlayOf(latest)?.name)}${latest.variationIndex !== null ? ` #${latest.variationIndex + 1}` : ""} · ${latest.reason}` +
+    readClip.textContent = latest ? `${latest.gait} · ${leaf(stepPlayOf(latest)?.name)}${latest.variationIndex !== null ? ` #${latest.variationIndex + 1}` : ""} · ${latest.reason}` +
       latest.plays.filter(play => play.layer === "boots").map(play => ` + boots${play.accepted ? "" : ` (${play.reason})`}`).join("") : "-";
     status.hidden = !sourceGapsText; status.textContent = sourceGapsText;
   };
@@ -198,12 +198,12 @@ export function attachNativeFootstepControls(host: HTMLElement, preview: NativeF
     { name: "footsteps.waterTransitions", value: () => lastWaterEvent, values: "Water_In | Water_Out", status: "presentation",
       source: "stepsound.water.Water_In/Water_Out test actions." },
     { name: "footsteps.playback", value: () => {
-      const play = surfacePlayOf(preview.latest());
+      const play = stepPlayOf(preview.latest());
       if (!play) return "-";
       return play.spatial ? `gain ${play.spatial.gain.toFixed(3)} · ${Math.round(play.spatial.distanceUnits)} units` : `gain ${play.gain.toFixed(3)} · radius ${play.radius ?? "default"} · non-spatial`;
     }, values: "Volume/255 · Radius as authored · pitch 1", status: "unverified",
     source: `At the pawn Location with the notify Volume and Radius. Attenuation is the ${footstepAttenuationLabel}; listener = local pawn.` },
-    { name: "footsteps.lastClip", value: () => { const play = surfacePlayOf(preview.latest()); return play ? `${play.name} (${play.reason})` : "-"; },
+    { name: "footsteps.lastClip", value: () => { const play = stepPlayOf(preview.latest()); return play ? `${play.name} (${play.reason})` : "-"; },
       values: "exact original object path", status: "native", source: "Exact original Sound object the rule resolved, and whether its bytes are served." },
   ]);
   host.append(root);
