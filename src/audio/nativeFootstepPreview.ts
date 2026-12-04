@@ -21,8 +21,10 @@ export interface NativeFootstepSurfaceSelection {
 }
 export const NATIVE_FOOTSTEP_WORLD_DEFAULT: NativeFootstepSurfaceSelection = Object.freeze({ mode: "auto", surface: "Default", variation: "random" });
 export const NATIVE_FOOTSTEP_MODE_LABELS: Readonly<Record<NativeFootstepMode, string>> = { auto: "Auto (native notify rule)", manual: "Manual", off: "Off" };
-export const footstepAttenuationLabel = "ALAudio PlaySound gain shared with skill, combat and ambience sounds (SoundVolume × linear 50·R × OpenAL inverse clamped); "
-  + "that footsteps reach this path is unverified (footstep-attenuation-unverified)";
+export const footstepAttenuationStatus = "calculated from verified code, capture pending";
+export const footstepAttenuationLabel = "ALAudio PlaySound gain shared with skill, combat and ambience sounds (SoundVolume × linear 50·R × OpenAL inverse clamped, "
+  + `max 1000000), ${footstepAttenuationStatus} (FS-3 q8); the start distance is to the local pawn, the camera listener and per-update gain are not modelled `
+  + "(footstep-camera-listener-not-modelled)";
 
 export interface NativeFootstepEvent {
   readonly ordinal: number;
@@ -90,7 +92,7 @@ export interface NativeFootstepDispatch {
 }
 export interface NativeFootstepInspection {
   policy: "native-footstep-notify-rule";
-  nativeAttenuationVerified: false;
+  attenuationStatus: typeof footstepAttenuationStatus;
   surfaceSelection: NativeFootstepSurfaceSelection;
   bootsLayer: boolean;
   enabled: boolean;
@@ -349,12 +351,12 @@ export function createNativeFootstepPreview(definitions: readonly NativeFootstep
     },
     stepSounds: () => library,
     latest: () => { const row = recent.at(-1); return row ? copyDispatch(row) : null; },
-    inspection: () => ({ policy: "native-footstep-notify-rule", nativeAttenuationVerified: false,
+    inspection: () => ({ policy: "native-footstep-notify-rule", attenuationStatus: footstepAttenuationStatus,
       surfaceSelection: { ...chosen }, bootsLayer, enabled: chosen.mode !== "off",
       definitions: definitions.length, available,
       random: { appRand: options.appRand ? "injected" : "seeded mulberry32 (presentation choice)", manualSeed: options.random ? null : FOOTSTEP_RANDOM_SEED },
       playback: { attenuation: footstepAttenuationLabel,
-        listener: options.spatial ? "local pawn Location (presentation choice; native listener camera-vs-pawn unproved)" : "non-spatial" },
+        listener: options.spatial ? "local pawn Location (native start distance; the native OpenAL listener and per-update gain follow the camera)" : "non-spatial" },
       stepSounds: { manifest: library?.manifestSha256 ?? null, sounds: library?.soundCount ?? 0, placements: library?.placements.size ?? 0 },
       played, dropped, skippedByCatchup, skippedClockGap, invalidClocks, activeOwners: owners.size, disposed,
       recent: recent.map(copyDispatch) }),

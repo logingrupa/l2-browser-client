@@ -266,5 +266,64 @@
    "0x103d739e"
   ],
   "unresolved": "Live walk/run/stop/server-forced sequence outstanding. Receiver identity for inferred controller writes in NPC/pet/console initialization, script writes and exhaustive indirect dispatch remain unverified."
+ },
+ "playSoundAttenuation": {
+  "answer": "q8.json",
+  "alAudioSha256": "1a589f91b748eb0662ef29a0ef62cadcc40a18d56b46bb73a6e72a428f437f23",
+  "defOpenAl32Sha256": "96ec36c0631c73072423ad6eb35f07588b37ceb770cc145073a844a7086c20ca",
+  "coreDllSha256": "9462f87a5e77d21865e2e00264efd44df25feb47aa78f8a72e9cf66ce4e919bf",
+  "startGain": "0x1000aac0",
+  "updateGain": "0x1000e1dc",
+  "openAlDistanceModel": "0x100072b8",
+  "openAlUnitsPerUnrealUnit": {
+   "va": "0x10040570",
+   "value": 0.03999999910593033
+  },
+  "radiusMultiplier": {
+   "va": "0x102352ec",
+   "value": 50.0
+  },
+  "maximumDistance": {
+   "va": "0x10002367",
+   "encoded": "0x49742400",
+   "value": 1000000
+  },
+  "radius": 30,
+  "referenceDistanceOpenAlUnits": 1.2,
+  "rolloff": 0.5,
+  "linearCutoffUnits": 1500,
+  "calculated": [
+   {
+    "distanceUU": 0,
+    "directALGain": 1.0,
+    "inverseFactor": 1.0,
+    "combinedRelative": 1.0
+   },
+   {
+    "distanceUU": 15,
+    "directALGain": 0.99,
+    "inverseFactor": 1.0,
+    "combinedRelative": 0.99
+   },
+   {
+    "distanceUU": 30,
+    "directALGain": 0.98,
+    "inverseFactor": 1.0,
+    "combinedRelative": 0.98
+   },
+   {
+    "distanceUU": 300,
+    "directALGain": 0.8,
+    "inverseFactor": 0.18181818181818182,
+    "combinedRelative": 0.14545454545454545
+   },
+   {
+    "distanceUU": 1500,
+    "directALGain": 0,
+    "inverseFactor": 0.0392156862745098,
+    "combinedRelative": 0.0
+   }
+  ],
+  "unresolved": "Five-distance remote-pawn capture outstanding. Record both distances, initial AL_GAIN, next-update AL_GAIN and effective gain after the OpenAL distance model."
  }
 }

@@ -41,7 +41,7 @@ describe("original-notify footstep timing", () => {
   it("starts disabled and consumes off events without replay when enabled", () => {
     const { output, preview, player } = setup();
     expect(preview.inspection()).toMatchObject({ enabled: false, available: 2, played: 0, dropped: 0,
-      policy: "native-footstep-notify-rule", nativeAttenuationVerified: false, surfaceSelection: { mode: "off" } });
+      policy: "native-footstep-notify-rule", attenuationStatus: "calculated from verified code, capture pending", surfaceSelection: { mode: "off" } });
     player.start(clock(0)); player.advance(clock(0), clock(.5));
     expect(output.startVoice).not.toHaveBeenCalled(); expect(preview.inspection().dropped).toBe(1);
     select(preview); player.advance(clock(0), clock(.6)); expect(output.startVoice).not.toHaveBeenCalled();

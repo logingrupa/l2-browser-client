@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { nativeAudioSubsystemSoundVolume } from "../../src/audio/nativeAudioSubsystemSoundVolume";
-import { detachedNativePlaySoundGain, nativePlaySoundBase, nativePlaySoundGain, playSoundVolumeArgument } from "../../src/audio/nativePlaySoundGain";
+import {
+  detachedNativePlaySoundGain, nativePlaySoundAttenuation, nativePlaySoundBase, nativePlaySoundGain, playSoundVolumeArgument,
+} from "../../src/audio/nativePlaySoundGain";
 import { servedPowerStrikeRadiusUnits, servedPowerStrikeVolumeByte } from "./support/servedPowerStrikeSkillSoundRowFixture";
+import { fs3Fixture } from "../fixtures/audio/footstepNotifyFs3Fixture";
+import { servedFootstepVolume } from "../fixtures/footstepNotifyFixture";
 
 const optionIniSoundVolume = Math.fround(0.2);
 const powerStrikeBase = servedPowerStrikeVolumeByte / 255 * optionIniSoundVolume;
@@ -70,6 +74,36 @@ describe("native PlaySound gain", () => {
     expect(detached).toMatchObject({ linear: attached.linear, distanceUnits: 400 });
     expect(detached.inverse).toBeCloseTo(40 / (40 + .5 * 360), pc3OpenAlPinDigits);
     expect(detached.gain).toBeCloseTo(powerStrikeBase * attached.linear * detached.inverse, 12);
+  });
+
+  describe("FS-3 q8 rows calculated from verified code, capture pending (camera and local pawn coincide)", () => {
+    const pinned = fs3Fixture.playSoundAttenuation;
+
+    it("pins the ALAudio, DefOpenAL32 and FS-3 answer hashes and the model constants", () => {
+      for (const pin of [pinned.alAudioSha256.slice(0, 8), pinned.defOpenAl32Sha256.slice(0, 8), pinned.startGain, pinned.updateGain, pinned.openAlDistanceModel,
+        fs3Fixture.answers[pinned.answer]!.slice(0, 8)]) {
+        expect(nativePlaySoundAttenuation.source).toContain(pin);
+      }
+      expect(nativePlaySoundAttenuation).toMatchObject({ openAlUnitsPerUnrealUnitAtReference: pinned.openAlUnitsPerUnrealUnit.value,
+        outerRadiusMultiplier: pinned.radiusMultiplier.value, rolloff: pinned.rolloff, maximumDistanceOpenAlUnits: pinned.maximumDistance.value });
+      const gain = nativePlaySoundGain(servedFootstepVolume, pinned.radius, 0);
+      expect(gain.outerRadiusUnits).toBe(pinned.linearCutoffUnits);
+      expect(gain.referenceDistanceOpenAlUnits).toBeCloseTo(pinned.referenceDistanceOpenAlUnits, 6);
+    });
+
+    it.each(pinned.calculated)("reproduces $distanceUU UU: direct AL gain $directALGain, inverse $inverseFactor, combined $combinedRelative", row => {
+      const gain = nativePlaySoundGain(servedFootstepVolume, pinned.radius, row.distanceUU);
+      expect(gain.linear).toBeCloseTo(row.directALGain, 12);
+      expect(gain.inverse).toBeCloseTo(row.inverseFactor, pc3OpenAlPinDigits);
+      expect(gain.gain / gain.base).toBeCloseTo(row.combinedRelative, pc3OpenAlPinDigits);
+    });
+
+    it("clamps the OpenAL distance at AL_MAX_DISTANCE 1000000", () => {
+      const pastMaximum = pinned.maximumDistance.value / nativePlaySoundAttenuation.openAlUnitsPerUnrealUnit * 2;
+      const gain = nativePlaySoundGain(servedFootstepVolume, pinned.radius, pastMaximum, pastMaximum);
+      const reference = gain.referenceDistanceOpenAlUnits;
+      expect(gain.inverse).toBe(reference / (reference + pinned.rolloff * (pinned.maximumDistance.value - reference)));
+    });
   });
 
   it("passes the PlaySound volume argument as the float32 Volume/255", () => {

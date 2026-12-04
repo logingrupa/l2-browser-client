@@ -67,6 +67,22 @@ export interface FootstepNotifyFs3Fixture {
     readonly speedTripletTypes: readonly number[];
     readonly otherWriters: readonly string[];
   };
+  readonly playSoundAttenuation: {
+    readonly answer: string;
+    readonly alAudioSha256: string;
+    readonly defOpenAl32Sha256: string;
+    readonly startGain: string;
+    readonly updateGain: string;
+    readonly openAlDistanceModel: string;
+    readonly openAlUnitsPerUnrealUnit: { readonly va: string; readonly value: number };
+    readonly radiusMultiplier: { readonly va: string; readonly value: number };
+    readonly maximumDistance: { readonly va: string; readonly encoded: string; readonly value: number };
+    readonly radius: number;
+    readonly referenceDistanceOpenAlUnits: number;
+    readonly rolloff: number;
+    readonly linearCutoffUnits: number;
+    readonly calculated: readonly { readonly distanceUU: number; readonly directALGain: number; readonly inverseFactor: number; readonly combinedRelative: number }[];
+  };
   readonly nonBlockingIcePlacement: {
     readonly answer: string;
     readonly actor: string;

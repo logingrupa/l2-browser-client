@@ -10,9 +10,12 @@ export const nativePlaySoundAttenuation = {
   openAlUnitsPerUnrealUnitAtReference: 0.03999999910593033,
   openAlUnitsPerUnrealUnit: 0.04,
   rolloff: 0.5,
+  maximumDistanceOpenAlUnits: 1000000,
   source: "PlaySkillSound 0x104ee5a0 volume / 255.0 (0x10853b38); ALAudio PlaySound manual gain clamp((50 rUU - dUU) x vol / 50 rUU, 0, 1) with rUU 10 when r is 0, "
-    + "x OpenAL inverse clamped ref / (ref + 0.5 (max(dAL, ref) - ref)) with ref f32(max(r, 1) x 0.03999999910593033), dAL dUU x 0.04, l2.ini RollOff 0.5 "
-    + "and AL_MAX_DISTANCE never set (default 1000000) (rea-in/20261130-skill-cast-pc3-verify Q3 al-distance; pc1-verify Q7)",
+    + "x OpenAL inverse clamped ref / (ref + 0.5 (clamp(dAL, ref, 1000000) - ref)) with ref f32(max(r, 1) x 0.03999999910593033), dAL dUU x 0.04, l2.ini RollOff 0.5 "
+    + "and AL_MAX_DISTANCE never set (default 1000000) (rea-in/20261130-skill-cast-pc3-verify Q3 al-distance; pc1-verify Q7); playback start takes dUU to the local "
+    + "pawn, each update to the camera ViewOrigin where the OpenAL listener sits (ALAudio 1a589f91 0x1000aac0, 0x1000e1dc; DefOpenAL32 96ec36c0 0x100072b8; "
+    + "rea-in/20261204-footstep-fs3 q8 8c30284a)",
 } as const;
 
 export interface NativePlaySoundGain {
@@ -38,7 +41,8 @@ function openAlReferenceDistance(radiusUnits: number): number {
 
 function inverseClampedTerm(referenceDistanceOpenAlUnits: number, distanceUnits: number | null): number {
   if (distanceUnits === null) return 1;
-  const clampedDistanceOpenAlUnits = Math.max(distanceUnits * nativePlaySoundAttenuation.openAlUnitsPerUnrealUnit, referenceDistanceOpenAlUnits);
+  const clampedDistanceOpenAlUnits = Math.min(Math.max(distanceUnits * nativePlaySoundAttenuation.openAlUnitsPerUnrealUnit, referenceDistanceOpenAlUnits),
+    nativePlaySoundAttenuation.maximumDistanceOpenAlUnits);
   return referenceDistanceOpenAlUnits / (referenceDistanceOpenAlUnits + nativePlaySoundAttenuation.rolloff * (clampedDistanceOpenAlUnits - referenceDistanceOpenAlUnits));
 }
 

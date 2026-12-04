@@ -28,10 +28,12 @@ export const stepVolumeSourceGap: SandboxWorldSourceGap = {
     + "163 name tables, so the name stays silent as step-volume-usound-absent and never routes to the music .ogg files (rea-in/20261204-footstep-fs3 q5 2007f174).",
 };
 
-export const footstepAttenuationSourceGap: SandboxWorldSourceGap = {
-  gap: "footstep-attenuation-unverified",
-  reason: "Footstep spatial gain uses the ALAudio PlaySound gain that skill, combat and ambience sounds share (SoundVolume, linear 50·R, OpenAL inverse clamped); "
-    + "that the footstep notify reaches that path is not verified.",
+export const footstepCameraListenerSourceGap: SandboxWorldSourceGap = {
+  gap: "footstep-camera-listener-not-modelled",
+  reason: "Footsteps play through the ALAudio PlaySound gain calculated from verified code, capture pending (rea-in/20261204-footstep-fs3 q8 8c30284a): "
+    + "playback starts from the distance to the local pawn, but the client then recomputes the linear gain from the camera ViewOrigin each update and keeps "
+    + "the OpenAL listener at the camera, while the browser listener stays at the local pawn and a footstep voice keeps its start gain; "
+    + "the five-distance remote-pawn capture is outstanding.",
 };
 
 export const inheritedStepSoundBaseCaptureSourceGap: SandboxWorldSourceGap = {
@@ -69,7 +71,7 @@ export function describeSandboxWorldSourceGap(sourceGap: SandboxWorldSourceGap):
 
 export const footstepSourceGaps: readonly SandboxWorldSourceGap[] = [
   stepSoundBanksSourceGap, explicitSoundCaptureSourceGap, inheritedStepSoundBaseCaptureSourceGap, staticMeshWaterVolumeCaptureSourceGap,
-  moveTypeCallerCensusSourceGap, decoGrassSourceGap, bootsItemSourceGap, stepVolumeSourceGap, footstepAttenuationSourceGap,
+  moveTypeCallerCensusSourceGap, decoGrassSourceGap, bootsItemSourceGap, stepVolumeSourceGap, footstepCameraListenerSourceGap,
 ];
 
 export function sandboxWorldSourceGaps(
