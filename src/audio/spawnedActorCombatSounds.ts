@@ -10,13 +10,14 @@ import type { NativePawnSoundLedger } from "./nativePawnSounds";
 import { distanceUnitsBetween, nativePlaySoundGain, playSoundVolumeArgument } from "./nativePlaySoundGain";
 import {
   appRandPercentRange, attackHitBranch, attackItemSoundSettings, attackMissNoImpactSoundRoute, attackVoiceSoundSettings, damageSoundSettings,
-  defenseSoundSettings, isNoneSoundName, isNpcPawn, npcAttackItemNoneNameReason, percentGatePasses, roleSoundSet, skillShotHitSoundRoute,
+  defenseSoundSettings, isNoneSoundName, isNpcPawn, npcAttackItemNoneNameReason, percentGatePasses, roleSoundSet, skillCastDroppedAttackRoute,
   spawnedActorCombatNamedGaps, spawnedActorCombatVerifiedSilentRoutes, type CombatNamedRoute, type CombatPlaySoundSettings, type CombatSettingsRead,
 } from "./spawnedActorCombatRoutes";
 import { nativeAppRandSource } from "./nativeAppRand";
 import type { WorldAudioMixer, WorldAudioVector } from "./WorldAudioMixer";
 
 export type AttackEvent = Extract<WorldEvent, { readonly type: "attack" }>;
+export type SkillCastEvent = Extract<WorldEvent, { readonly type: "skill-cast" }>;
 export type CombatSoundRole = "attack" | "attackItem" | "attackVoice" | "miss" | "shield" | "critical" | "soulshot" | "defense" | "damage";
 export type CombatSoundOutcome = "played" | "dropped" | "skipped" | "listed";
 
@@ -62,7 +63,7 @@ export interface SpawnedActorCombatSoundsInspection {
 
 export interface SpawnedActorCombatSounds {
   recordAttack(attack: AttackEvent): void;
-  recordSkillCast(casterId: string): void;
+  recordSkillCast(cast: SkillCastEvent): void;
   update(): void;
   release(entityId: string): void;
   inspection(): SpawnedActorCombatSoundsInspection;
@@ -259,12 +260,13 @@ export function createSpawnedActorCombatSounds(options: SpawnedActorCombatSounds
         cursor: createClipCueCursor(clip => pending.notifiesByClip?.get(clip) ?? []) };
       pendingByAttacker.set(attack.attackerId, pending);
     },
-    recordSkillCast(casterId) {
-      const pending = pendingByAttacker.get(casterId);
+    recordSkillCast(cast) {
+      const pending = pendingByAttacker.get(cast.casterId);
       if (disposed || !pending) return;
-      pendingByAttacker.delete(casterId);
+      pendingByAttacker.delete(cast.casterId);
+      const route = skillCastDroppedAttackRoute(cast);
       remember({ attack: pending.attack, notify: "no notify", offsetSeconds: 0 },
-        { role: "attack", pawnId: casterId, outcome: "skipped", detail: skillShotHitSoundRoute.name });
+        { role: "attack", pawnId: cast.casterId, outcome: route.verifiedSilentShot ? "skipped" : "listed", detail: route.detail });
     },
     update() {
       if (disposed) return;
