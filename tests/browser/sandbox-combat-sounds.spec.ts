@@ -13,8 +13,8 @@ const modelLoadTimeout = 90_000;
 const combatSoundTimeout = 30_000;
 const standingGapNames = ["cursed-weapon-level-source", "riding-weapon-type", "soulshot-wire-argument-hop", "shield-defense-fallback",
   "equipped-item-bundles-not-built", "skill-effect-shot-upstream-gates-unaudited", "process-hit-wall-defense-not-ported", "agent-trigger-shot-action-attack-unported",
-  "skill-cast-pending-attack-drop-untraced", "attack-miss-live-capture-pending"];
-const verifiedSilentRouteNames = ["attack-miss-no-impact-sound", "skill-shot-plays-no-hit-sound"];
+  "non-targeted-skill-cast-pending-attack-drop-untraced", "skill-cast-attack-overlap-live-capture-pending", "attack-miss-live-capture-pending"];
+const verifiedSilentRouteNames = ["attack-miss-no-impact-sound", "skill-shot-plays-no-hit-sound", "targeted-skill-cast-stops-pending-attack"];
 const characterSoundPlaySoundVolume = 0.9803921580314636;
 const characterSoundBaseGain = nativePlaySoundGain(250, 30, null).gain;
 const oneHandedAttackVoiceBundleId = "actor-sounds:character:0:attack-voice:1";

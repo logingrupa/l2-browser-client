@@ -24,7 +24,7 @@ describe("combat sound developer sheet variables", () => {
     expect(value("combat.hitSound")).toBe("shield listed on npc-20001-1: shield-defense-fallback");
     expect(value("combat.damage")).toBe("damage played on npc-20001-1: npcgrp.damage_sound[1/1] · PlaySound volume 0.9804, radius 30, distance 120, gain 0.1000");
     expect(value("combat.namedGaps").split(", ")).toEqual(spawnedActorCombatNamedGaps.map(gap => gap.name));
-    expect(value("combat.verifiedSilent")).toBe("attack-miss-no-impact-sound, skill-shot-plays-no-hit-sound");
+    expect(value("combat.verifiedSilent")).toBe("attack-miss-no-impact-sound, skill-shot-plays-no-hit-sound, targeted-skill-cast-stops-pending-attack");
   });
 
   it("labels the verified notify, hit and damage rows native, cites the verified npcgrp column binding, names the NPC attackItem step and keeps the open gaps row unverified", () => {

@@ -45,7 +45,16 @@ const skillShotHitSoundRoute: CombatNamedRoute = { name: "skill-shot-plays-no-hi
     + "calls IsRendered and AssociateAttackedNotify per target and neither GetDefenseItemSound nor GetDamageSound, then PlaySkillSound stage 2 after the target loop, "
     + "so a Power Strike 3:1 shot plays no target defense or damage sound." };
 
-export const spawnedActorCombatVerifiedSilentRoutes: readonly CombatNamedRoute[] = [attackMissNoImpactSoundRoute, skillShotHitSoundRoute];
+const skillAttackDropSource = "SS-2 q1 (rea-in 20261204-skill-attack-drop-ss2 q1.json cea2cd37, manifest 1af05ad0, Engine.dll 4dd2f63c)";
+
+const targetedSkillCastStopsPendingAttackRoute: CombatNamedRoute = { name: "targeted-skill-cast-stops-pending-attack",
+  detail: `${skillAttackDropSource}: OnReceiveMagicSkillUse on an accepted targeted cast calls NActionStop(caster) at 0x1049c848 before SetMagicInfo, `
+    + "and installs action 5 and the skill target only if InitSkillProcess succeeds. NActionStop with action 1 runs AttackStop, clears MagicInfo, sets action 0 "
+    + "and target null, empties the extra hits and zeroes totalShots and completedShots. A later AttackShot.Notify with action 5 only marks skillShotState "
+    + "and returns at the action 1 gate, so the stopped attack's AttackShot plays no hit sound." };
+
+export const spawnedActorCombatVerifiedSilentRoutes: readonly CombatNamedRoute[] = [attackMissNoImpactSoundRoute, skillShotHitSoundRoute,
+  targetedSkillCastStopsPendingAttackRoute];
 
 const skillEffectShotUpstreamGatesGap: CombatNamedRoute = { name: "skill-effect-shot-upstream-gates-unaudited",
   detail: "SkillEffectShot 0x104fe660 reaches the hit sound at 9 sites (3 with crit=1); the upstream gates of its [ebx+0x550] loop are not audited "
@@ -56,10 +65,13 @@ const agentTriggerShotActionAttackGap: CombatNamedRoute = { name: "agent-trigger
     + "Action_Attack(primary,1,0,0,1,0,0,1) once after its shot-action loop, a critical then target damage sound route; it waits on the [EtcSound] bundles of branch 5 "
     + "and plays nothing here." };
 
-const skillCastPendingAttackDropGap: CombatNamedRoute = { name: "skill-cast-pending-attack-drop-untraced",
-  detail: "A skill cast drops the caster's pending attack, so its AttackShot never fires; this is a port rule, not a native trace: no source shows how the pawn "
-    + "handles a stored attack when the skill state starts (SS-1 q3 q3.json 7183f91d unresolved: new breakpoint capture pending). Only a Power Strike 3:1 cast "
-    + "takes the verified legacy SkillEffectShot route; every other skill's shot dispatch, legacy or Agent, stays open." };
+const nonTargetedSkillCastPendingAttackDropGap: CombatNamedRoute = { name: "non-targeted-skill-cast-pending-attack-drop-untraced",
+  detail: `A skill cast without a target drops the caster's pending attack as a port rule, not a native trace: ${skillAttackDropSource} traces only the `
+    + "accepted targeted OnReceiveMagicSkillUse path to NActionStop, so how a cast without a target handles a stored attack stays open." };
+
+const skillCastAttackOverlapCaptureGap: CombatNamedRoute = { name: "skill-cast-attack-overlap-live-capture-pending",
+  detail: `The targeted stop is the static ${skillAttackDropSource} answer; a live attack, skill, next AttackShot capture with clip, action, attackState, `
+    + "shot counters and combat hit audio is pending (q1 unresolved)." };
 
 export const spawnedActorCombatNamedGaps: readonly CombatNamedRoute[] = [
   { name: "cursed-weapon-level-source", detail: "The attacker bIsCursedWeapon (pawn+0x1820 mask 4) also selects SoulShotSound; the adapter supplies no cursed weapon level, so that branch is never taken." },
@@ -72,14 +84,17 @@ export const spawnedActorCombatNamedGaps: readonly CombatNamedRoute[] = [
   { name: "process-hit-wall-defense-not-ported", detail: "processHitWall 0x104e2e30 also calls GetDefenseItemSound (0x104e31a4), routing on instigator+0x634 with no random (verified-ca2 Corrected); "
     + "projectile hits play no defense sound here." },
   agentTriggerShotActionAttackGap,
-  skillCastPendingAttackDropGap,
+  nonTargetedSkillCastPendingAttackDropGap,
+  skillCastAttackOverlapCaptureGap,
   { name: "attack-miss-live-capture-pending", detail: "The miss rule is the static SS-1 q4 answer (q4.json 5d89523c); a live miss breakpoint capture is pending." },
 ];
 
-export function skillCastDroppedAttackRoute(cast: SkillEffectComponentIdentity): { readonly verifiedSilentShot: boolean; readonly detail: string } {
-  const verifiedSilentShot = cast.skillId === reviewedPowerStrikeSkill.skillId && cast.level === reviewedPowerStrikeSkill.level;
-  const shotRoute = verifiedSilentShot ? skillShotHitSoundRoute.name : `${skillEffectShotUpstreamGatesGap.name} or ${agentTriggerShotActionAttackGap.name}`;
-  return { verifiedSilentShot, detail: `${skillCastPendingAttackDropGap.name}: ${shotRoute}` };
+export function skillCastDroppedAttackRoute(cast: SkillEffectComponentIdentity & { readonly targetId?: string }): { readonly verifiedSilent: boolean; readonly detail: string } {
+  const targeted = cast.targetId !== undefined;
+  const powerStrikeShot = cast.skillId === reviewedPowerStrikeSkill.skillId && cast.level === reviewedPowerStrikeSkill.level;
+  const dropRoute = targeted ? targetedSkillCastStopsPendingAttackRoute : nonTargetedSkillCastPendingAttackDropGap;
+  const shotRoute = powerStrikeShot ? skillShotHitSoundRoute.name : `${skillEffectShotUpstreamGatesGap.name} or ${agentTriggerShotActionAttackGap.name}`;
+  return { verifiedSilent: targeted && powerStrikeShot, detail: `${dropRoute.name}: ${shotRoute}` };
 }
 
 export function isNpcPawn(entity: Pick<WorldEntity, "npcId">): boolean {

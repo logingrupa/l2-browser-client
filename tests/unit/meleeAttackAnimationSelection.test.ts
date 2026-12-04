@@ -59,7 +59,7 @@ describe("melee attack animation selection", () => {
     expect(appRand).not.toHaveBeenCalled();
   });
 
-  it("counts every attack, names a chosen clip the loaded model lacks and lists the open rate, shot count, linked pawn and capture gaps", () => {
+  it("counts every attack, names a chosen clip the loaded model lacks and lists the open rate, shot count, linked pawn, AttackStop wait and capture gaps", () => {
     let currentWeaponType = weaponType("WT_1HS");
     const melee = createMeleeAttackAnimation({ pawnPackage: servedFamiliesPackage, appRand: drawing([1, 0, 2]), weaponType: () => currentWeaponType });
     expect(melee.select(() => true)).toMatchObject({ status: "play", clip: "Atk02_1HS_MFighter" });
@@ -69,7 +69,11 @@ describe("melee attack animation selection", () => {
     const inspection = melee.inspection();
     expect(inspection).toMatchObject({ attacks: 3, last: { status: "keep-current", key: "Atk01AnimName[6]" } });
     expect(inspection.namedGaps.map(gap => gap.name)).toEqual(["melee-attack-rate-tween-unported", "attack-shot-count-unported", "melee-attack-bow-action-unported", "melee-attack-linked-pawn-unported",
-      "melee-attack-six-draw-capture-pending", "throw-attack-capture-pending"]);
+      "melee-attack-stop-wait-unported", "melee-attack-six-draw-capture-pending", "throw-attack-capture-pending"]);
+    const stopWaitGap = inspection.namedGaps.find(gap => gap.name === "melee-attack-stop-wait-unported")?.detail;
+    expect(stopWaitGap).toContain("q1.json cea2cd37");
+    expect(stopWaitGap).toContain("NActionStop at 0x1049c848");
+    expect(stopWaitGap).toContain("GetCurWaitAnimName pose and stance select");
     expect(inspection.source).toContain("SwordAttackProcess 0x10631f3b");
     expect(inspection.source).toContain("2 for CurWeaponType 5");
   });

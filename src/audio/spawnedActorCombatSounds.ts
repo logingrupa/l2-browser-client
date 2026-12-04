@@ -266,7 +266,7 @@ export function createSpawnedActorCombatSounds(options: SpawnedActorCombatSounds
       pendingByAttacker.delete(cast.casterId);
       const route = skillCastDroppedAttackRoute(cast);
       remember({ attack: pending.attack, notify: "no notify", offsetSeconds: 0 },
-        { role: "attack", pawnId: cast.casterId, outcome: route.verifiedSilentShot ? "skipped" : "listed", detail: route.detail });
+        { role: "attack", pawnId: cast.casterId, outcome: route.verifiedSilent ? "skipped" : "listed", detail: route.detail });
     },
     update() {
       if (disposed) return;

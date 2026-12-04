@@ -19,6 +19,11 @@ const meleeAttackAnimationGaps: readonly MeleeAttackNamedGap[] = [
   { name: meleeAttackBowActionUnportedReason, detail: "OnAttack 0x104979d4 sets action 2 for CurWeaponType 5 (WT_BOW); the process that NActionProcess runs for "
     + "action 2 is not traced, so a bow attack draws nothing and keeps the current sequence." },
   { name: "melee-attack-linked-pawn-unported", detail: "A linked pawn +0x718 can override action 7 and plays its own GetCurAtkAnimName; the adapter supplies no linked pawn." },
+  { name: "melee-attack-stop-wait-unported", detail: "SS-2 q1 (rea-in 20261204-skill-attack-drop-ss2 q1.json cea2cd37, manifest 1af05ad0, Engine.dll 4dd2f63c): "
+    + "a targeted skill cast stops the attack through NActionStop at 0x1049c848, whose AttackStop requests a looping wait on channel 0 when channel 0 plays "
+    + "GetCurAtkAnimName(), then sets attackState 0. The wait name comes from the 0x10306ee2 call at 0x1062f8c7, the GetCurWaitAnimName pose and stance select "
+    + "(attack-anim-q2b q2.json 6d5485fa), not WaitAnimName[w] alone, and the combat-stance bit it reads is unstaged; GetCurAtkAnimName is not tied to the drawn "
+    + "Atk clip. So the attack clip keeps playing until the skill cast clip replaces it, with no wait between." },
   { name: "melee-attack-six-draw-capture-pending", detail: "No live channel 0 capture of six consecutive 1HS attacks yet (q1.json unresolved)." },
   { name: "throw-attack-capture-pending", detail: "No live WT_THROW attack capture of channel 0 before and after the refused PlayAnim yet (q2.json unresolved)." },
 ];
