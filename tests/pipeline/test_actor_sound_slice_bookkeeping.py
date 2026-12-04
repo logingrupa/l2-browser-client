@@ -1,5 +1,6 @@
 import hashlib
 import json
+import os
 from pathlib import Path
 import sys
 import tempfile
@@ -24,7 +25,9 @@ from native_assets_lib import combat_audio_bundle
 from native_assets_lib.gltf import json_bytes
 from native_store.canonical_json import canonical_json_bytes
 from native_store.gap_rows import gap_reason_list_versions
-from native_store.store_paths import lane_store_root, lane_work_root
+from native_store import store_paths
+from native_store.store_paths import (PIPELINE_TEST_RUN_ENVIRONMENT_VARIABLE, RealLaneStoreWriteRefusedError, lane_store_root,
+                                      lane_work_root)
 from native_store.unit_ledger import BatchPreflightRefusedError
 from reference_client_guard import ReferenceClientLockError
 from test_actor_sound_bundle_reseal import (FIRST_BUILDER_SHA256, GREMLIN_PROFILE, NO_BOUND_NPCGRP_ROUTES, NPCGRP_IDENTITY, SILENT_PROFILE,
@@ -270,6 +273,23 @@ class ActorSoundTableWorkInputTests(ActorSoundSliceFixture, unittest.TestCase):
         self.assertEqual(changed_pin['path'], changed_run.repository_relative(source_folder / changed_sha256 / 'npcgrp.json'))
         self.assertEqual((source_folder / changed_sha256 / 'npcgrp.json').read_bytes(), json_bytes(changed_run.tables['npcgrp']['decoded']))
         self.assertEqual((unrelated_file.is_file(), (source_folder / decoded_sha256 / 'npcgrp.json').exists()), (True, False))
+
+    def test_a_pipeline_test_run_whose_table_work_inputs_already_exist_in_the_real_lane_stores_refuses_to_remove_any_superseded_copy(self):
+        run = self.constructed_run()
+        source_folder = run.lane_folder / ACTOR_SOUND_TABLES_FOLDER / NPCGRP_IDENTITY['sha256']
+        decoded_bytes = json_bytes(run.tables['npcgrp']['decoded'])
+        current_copy = source_folder / hashlib.sha256(decoded_bytes).hexdigest() / 'npcgrp.json'
+        current_copy.parent.mkdir(parents=True)
+        current_copy.write_bytes(decoded_bytes)
+        (source_folder / 'npcgrp.dat').write_bytes(run.tables['npcgrp']['original'])
+        superseded_copy = source_folder / ('e' * 64) / 'npcgrp.json'
+        superseded_copy.parent.mkdir()
+        superseded_copy.write_bytes(b'{"decodedUnder": "an earlier npcgrp reader"}')
+        with (mock.patch.object(store_paths, 'REAL_LANE_STORES_FOLDER', run.lane_folder),
+              mock.patch.dict(os.environ, {PIPELINE_TEST_RUN_ENVIRONMENT_VARIABLE: '1'}),
+              self.assertRaisesRegex(RealLaneStoreWriteRefusedError, 'may not write the real lane stores')):
+            run.table_pins('npcgrp')
+        self.assertEqual(superseded_copy.read_bytes(), b'{"decodedUnder": "an earlier npcgrp reader"}')
 
     def test_a_table_work_input_write_stopped_before_its_rename_leaves_no_file_and_the_next_run_writes_it_whole(self):
         run = self.constructed_run()

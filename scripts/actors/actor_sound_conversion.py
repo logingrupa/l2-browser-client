@@ -26,7 +26,7 @@ from native_assets_lib.skill_audio_bundle import REFERENCE, reference_candidates
 from native_catalog.tables import interlude_table_layout
 from native_store.canonical_json import canonical_json_bytes
 from native_store.data_ui_table_manifest import DATA_UI_LANE_NAME, data_ui_table_manifest
-from native_store.store_paths import REPOSITORY_ROOT, is_reparse_entry
+from native_store.store_paths import REPOSITORY_ROOT, is_reparse_entry, require_lane_write_outside_real_lane_stores
 from native_store.unit_ledger import RECEIPT_RECORD_NAME, UnitLedger, locked_input_records
 from native_store.verified_file_writes import replace_file
 from reference_client_guard import ReferenceClientLockError
@@ -51,6 +51,7 @@ class ActorSoundConversionError(ValueError):
 
 
 def remove_superseded_decoded_table_copies(source_folder, name, decoded_sha256):
+    require_lane_write_outside_real_lane_stores(source_folder)
     (source_folder / f'{name}.json').unlink(missing_ok=True)
     copy_name_pattern = re.compile(re.escape(f'{name}.json') + r'(?:\.[a-z0-9_]+\.tmp)?')
     superseded_folders = [folder for folder in source_folder.iterdir()
