@@ -83,13 +83,13 @@ test.describe("desktop", () => {
     expect((await footstepState(page)).gaps).toContain(stepSoundBanksSourceGap.gap);
     for (const gait of gaitsServedRunFirst) {
       const wood = await stepBetween(page, gait, woodStairLocationsOfCaptureRows37And38, woodStairPlacementId);
-      expect(wood).toMatchObject({ branch: "base", reason: "played", accepted: true, random: { value: 100 } });
+      expect(wood).toMatchObject({ gaitSource: "movement-state", branch: "base", reason: "played", accepted: true, random: { value: 100 } });
       expect(wood.plays).toHaveLength(1);
       expect(wood.plays[0]!.name).toMatch(woodStepSound);
       expect(wood.plays[0]!).toMatchObject({ layer: "surface", radius: servedNotifyRadius, reason: "played" });
       expect(wood.plays[0]!.gain).toBeCloseTo(servedNotifyGain, 12);
       const bsp = await stepBetween(page, gait, bspLocationsOfCaptureRows61And63, "LevelInfo");
-      expect(bsp).toMatchObject({ branch: "actor-default", reason: "bank-not-served", accepted: false, context: { base: "LevelInfo" } });
+      expect(bsp).toMatchObject({ gaitSource: "movement-state", branch: "actor-default", reason: "bank-not-served", accepted: false, context: { base: "LevelInfo" } });
       expect(bsp.plays).toHaveLength(1);
       expect(bsp.plays[0]!.name).toMatch(stoneHardWalkSound);
       expect(bsp.plays[0]!).toMatchObject({ key: null, radius: servedNotifyRadius, reason: "bank-not-served" });
