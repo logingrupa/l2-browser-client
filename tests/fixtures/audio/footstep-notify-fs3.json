@@ -176,5 +176,51 @@
   "attachmentBoneOffset": "+0xd8",
   "basePhysicsVolumeOffset": "+0x1b8",
   "unresolved": "Requested simultaneous static mesh Base and WaterVolume2 capture outstanding."
+ },
+ "nonBlockingIcePlacement": {
+  "answer": "q6.json",
+  "actor": "StaticMeshActor2208",
+  "flags2f8": "0x10200",
+  "iceSlots": [
+   "ice_walk_01",
+   "ice_walk_02",
+   "Ice_Walk_03"
+  ],
+  "capturedBases": {
+   "LevelInfo0": 4,
+   "StaticMeshActor956": 2
+  },
+  "capturedBranch": "actorDefault",
+  "placement": {
+   "id": "interlude:20_20.StaticMeshActor2208",
+   "exportIndex": 1143,
+   "chunkManifest": "/l2/maps/88e5a22e014e55be48f8409dc12f9199172e4e7bde455d6d232a6d076188a0fa/native-tile-chunk-runtime/manifest.json",
+   "collision": {
+    "bCollideActors": false,
+    "bBlockActors": false,
+    "bBlockPlayers": false,
+    "bBlockZeroExtentTraces": false,
+    "bBlockNonZeroExtentTraces": false
+   }
+  },
+  "chunkCollision": {
+   "resource": "/l2/maps/8634034ebb6cdd9a4ef762d8b7145b3ce3547aeded7dabf0a09633c782c82573/native-tile-chunk-collision/asset.json",
+   "payloadSha256": "94468a72699bf6f6dd61eadaa00e2485cce76639a4eb242ec25dc6ddd27e0f39",
+   "decisionCode": 0,
+   "mesh": -1
+  },
+  "floorPlacement": {
+   "id": "interlude:20_20.StaticMeshActor956",
+   "exportIndex": 1616,
+   "decisionCode": 1,
+   "mesh": 43
+  },
+  "tileCensus": {
+   "tile": "20_20",
+   "serializedNonColliding": 541,
+   "serializedNonCollidingDeclaredNone": 541,
+   "classDefaultCollision": 3642,
+   "classDefaultCollisionSlots": 3642
+  }
  }
 }

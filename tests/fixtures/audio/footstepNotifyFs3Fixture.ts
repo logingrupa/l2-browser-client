@@ -48,6 +48,17 @@ export interface FootstepNotifyFs3Fixture {
     readonly basePhysicsVolumeOffset: string;
     readonly unresolved: string;
   };
+  readonly nonBlockingIcePlacement: {
+    readonly answer: string;
+    readonly actor: string;
+    readonly flags2f8: string;
+    readonly capturedBases: Readonly<Record<string, number>>;
+    readonly placement: { readonly id: string; readonly exportIndex: number; readonly collision: Readonly<Record<string, boolean>> };
+    readonly chunkCollision: { readonly payloadSha256: string; readonly decisionCode: number; readonly mesh: number };
+    readonly floorPlacement: { readonly id: string; readonly exportIndex: number; readonly decisionCode: number; readonly mesh: number };
+    readonly tileCensus: { readonly serializedNonColliding: number; readonly serializedNonCollidingDeclaredNone: number;
+      readonly classDefaultCollision: number; readonly classDefaultCollisionSlots: number };
+  };
 }
 
 export const fs3Fixture = JSON.parse(fixtureText) as FootstepNotifyFs3Fixture;
