@@ -11,7 +11,7 @@ const gremlinNpcId = 20001;
 const worldReadyTimeout = 240_000;
 const modelLoadTimeout = 90_000;
 const combatSoundTimeout = 30_000;
-const standingGapNames = ["cursed-weapon-level-source", "riding-weapon-type", "soulshot-wire-argument-hop", "shield-defense-fallback",
+const standingGapNames = ["cursed-weapon-level-source", "attack-clip-weapon-type-unported", "riding-weapon-type", "soulshot-wire-argument-hop", "shield-defense-fallback",
   "equipped-item-bundles-not-built", "skill-effect-shot-upstream-gates-unaudited", "process-hit-wall-defense-not-ported"];
 const characterSoundPlaySoundVolume = 0.9803921580314636;
 const characterSoundBaseGain = nativePlaySoundGain(250, 30, null).gain;
@@ -111,7 +111,7 @@ test.describe("sandbox combat sounds at 1440 x 900", () => {
       expect(voice).toMatchObject({ outcome: "skipped", detail: expect.stringMatching(/^appRand\(\) % 100 = \d+ > notify threshold 50$/) });
     }
     expect(roleRecord("defense")).toMatchObject({ pawnId: gremlinEntityId, outcome: "played" });
-    expect(combat.namedGaps.map(gap => gap.name)).toContain("equipped-item-bundles-not-built");
+    expect(combat.namedGaps.map(gap => gap.name)).toEqual(expect.arrayContaining(["equipped-item-bundles-not-built", "attack-clip-weapon-type-unported"]));
     expect(pageErrors).toEqual([]);
   });
 });

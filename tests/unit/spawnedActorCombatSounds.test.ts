@@ -254,7 +254,7 @@ describe("player combat sounds on a supplied attack", () => {
   it("names the open gaps in the inspection and stops the voices of released pawns", () => {
     const scene = combatScene({ draws: [50, 1, 4, 0, 70, 0] });
     const gapNames = scene.combat.inspection().namedGaps.map(gap => gap.name);
-    expect(gapNames).toEqual(["cursed-weapon-level-source", "riding-weapon-type", "soulshot-wire-argument-hop", "shield-defense-fallback",
+    expect(gapNames).toEqual(["cursed-weapon-level-source", "attack-clip-weapon-type-unported", "riding-weapon-type", "soulshot-wire-argument-hop", "shield-defense-fallback",
       "equipped-item-bundles-not-built", "skill-effect-shot-upstream-gates-unaudited", "process-hit-wall-defense-not-ported", "attack-miss-sound-route-unverified"]);
     for (const retiredGap of ["attack-notify-volume-route-unverified", "defense-item-sound-settings-unverified", "attack-voice-threshold-comparison-unverified",
       "npc-attack-item-branch-unverified", "npcgrp-sound-radius-column-binding"]) {

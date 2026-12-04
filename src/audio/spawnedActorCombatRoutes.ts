@@ -36,6 +36,8 @@ const noneSoundNamePattern = /^(?:none)?$/i;
 
 export const spawnedActorCombatNamedGaps: readonly CombatNamedGap[] = [
   { name: "cursed-weapon-level-source", detail: "The attacker bIsCursedWeapon (pawn+0x1820 mask 4) also selects SoulShotSound; the adapter supplies no cursed weapon level, so that branch is never taken." },
+  { name: "attack-clip-weapon-type-unported", detail: "The attack clip stays the Atk01AnimName default Atk01_Hand_* (Q2b: Atk01AnimName by CurWeaponType is unverified), so its AttackVoice, AttackItem "
+    + "and AttackShot notify times apply when g resolves to another weapon type; the served Atk01_1HS to Atk03_1HS clips are never selected." },
   { name: "riding-weapon-type", detail: "With RidePawn +0x718 set g is read from RidePawn+0x71d; the adapter supplies no riding state, so g is computed for an unmounted pawn." },
   { name: "soulshot-wire-argument-hop", detail: "The wire 0x10 bit to the Action_Attack soulshot argument hop is untraced (verified-ca1 Refuted :39); the soulshot branch is taken on wire 0x10 or the attack soulshot flag." },
   { name: "shield-defense-fallback", detail: "The 0x40 shield branch needs the target shield item (paperdoll slot 13, undecoded); it is listed and plays nothing, not the chargrp defense fallback." },
