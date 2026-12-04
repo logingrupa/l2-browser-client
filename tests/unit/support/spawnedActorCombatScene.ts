@@ -44,13 +44,20 @@ export const baseEntity = (id: string, patch: Partial<WorldEntity>): WorldEntity
   orientationRadians: 0, health: 100, maximumHealth: 100, animation: "idle", ...patch });
 
 export const attackClip = "Atk01_Hand_MFighter";
-const notifyEvent = (type: string, object: string, timeSeconds: number, properties: Record<string, unknown> = {}) =>
-  ({ animationSet: "Fighter.MFighter_anim", clip: attackClip, normalizedTime: timeSeconds, timeSeconds, type, object, function: "None", sound: null,
-    properties, sourceFrames: 43, sourceRate: 30, timingBasis: "source-frames" });
+const notifyEvent = (type: string, object: string, timeSeconds: number, properties: Record<string, unknown> = {}, clip = attackClip, sourceFrames = 43) =>
+  ({ animationSet: "Fighter.MFighter_anim", clip, normalizedTime: timeSeconds, timeSeconds, type, object, function: "None", sound: null,
+    properties, sourceFrames, sourceRate: 30, timingBasis: "source-frames" });
 export const fighterAttackEventsWithVoice = (voiceProperties: Record<string, unknown>) => parseActorClipEvents([
   notifyEvent("AnimNotify_AttackShot", "Fighter.AnimNotify_AttackShot145", .42),
   notifyEvent("AnimNotify_AttackVoice", "Fighter.AnimNotify_AttackVoice64", .31, voiceProperties),
   notifyEvent("AnimNotify_AttackItem", "Fighter.AnimNotify_AttackItem118", .3666),
+]);
+export const servedOneHandedAttackClip = "Atk02_1HS_MFighter";
+export const servedOneHandedAttackVoiceSeconds = .630000005165736;
+export const servedOneHandedAttackEvents = parseActorClipEvents([
+  notifyEvent("AnimNotify_AttackVoice", "Fighter.AnimNotify_AttackVoice70", servedOneHandedAttackVoiceSeconds, { Radius: 30, Random: 50, Volume: 250 }, servedOneHandedAttackClip, 46),
+  notifyEvent("AnimNotify_AttackItem", "Fighter.AnimNotify_AttackItem146", .6766666332880656, {}, servedOneHandedAttackClip, 46),
+  notifyEvent("AnimNotify_AttackShot", "Fighter.AnimNotify_AttackShot179", .7166666785875957, {}, servedOneHandedAttackClip, 46),
 ]);
 export const fighterAttackEvents = fighterAttackEventsWithVoice({ Random: 50, Volume: 250, Radius: 30 });
 
@@ -63,6 +70,7 @@ interface CombatSceneOptions {
   readonly attackerBundle?: NativeCombatAudioBundle;
   readonly targetBundle?: NativeCombatAudioBundle;
   readonly clipEvents?: readonly ActorClipEvent[];
+  readonly playingClip?: string;
   readonly locations?: ReadonlyMap<string, WorldAudioVector>;
   readonly listener?: WorldAudioVector;
 }
@@ -97,7 +105,7 @@ export function combatScene(options: CombatSceneOptions = {}) {
     clipEvents: () => options.clipEvents ?? fighterAttackEvents, clipClock: entityId => entityId === fighter.id ? clock : null,
     location: entityId => options.locations?.get(entityId) ?? null, listener: () => options.listener ?? null });
   const advanceTo = (elapsedSeconds: number) => {
-    clock = { clip: attackClip, mode: "once", elapsedSeconds, durationSeconds: 43 / 30, playing: true, completed: false };
+    clock = { clip: options.playingClip ?? attackClip, mode: "once", elapsedSeconds, durationSeconds: 43 / 30, playing: true, completed: false };
     combat.update();
   };
   const attack = (flags: number, soulshot = false) => {

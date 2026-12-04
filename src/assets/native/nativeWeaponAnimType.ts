@@ -3,7 +3,7 @@ import { sortedEquippedBodyPartItemIds } from "./nativeEquippedBodyPartItems";
 import type { WeaponAnimTypeRead } from "./skillAnimationSelection";
 import type { WeaponHandnessOfItem } from "./weapongrpHandness";
 
-export const handWeaponType = 0;
+const handWeaponType = 0;
 const weaponRecordTag = 0;
 const handnessGivingOneHandedTypeInEveryHandSlot = 1;
 const oneHandedWeaponType = 1;

@@ -366,8 +366,8 @@ describe("local player and combat sounds through the spawned actor sound wiring"
 
     beforeEach(() => { servedBundles.set(oneHandedVoiceBundle.id, oneHandedVoiceBundle); });
 
-    it("loads attack voice group 1 for a sole handness 1 weapongrp item, lists its voice under attack-clip-weapon-type-unported and lists the unbuilt weapongrp attackItem bundle", async () => {
-      const { emit, mixer, listedClipEvents, clockAt, sounds } = wiredWithFakes([localPlayer], [0, 70, 0], new Map(), handnessOneWeapon);
+    it("loads attack voice group 1 for a sole handness 1 weapongrp item, plays its voice and lists the unbuilt weapongrp attackItem bundle", async () => {
+      const { emit, mixer, listedClipEvents, clockAt, sounds } = wiredWithFakes([localPlayer], [50, 0, 0, 70, 0], new Map(), handnessOneWeapon);
       emit({ type: "spawn", entity: gremlin, collision: null });
       await settle();
       emit(armed({ "body-part:7": servedHandnessOneItemId }));
@@ -382,9 +382,9 @@ describe("local player and combat sounds through the spawned actor sound wiring"
       emit({ type: "attack", attackerId: "local-player", targetId: gremlin.id, flags: 0, soulshot: false });
       clockAt("local-player", .1);
       clockAt("local-player", .5);
-      expect(mixer.voices.map(voice => voice.key)).toEqual([npcDefenseKey, npcDamageKey]);
+      expect(mixer.voices.map(voice => voice.key)).toEqual([oneHandedVoiceKey, npcDefenseKey, npcDamageKey]);
       expect(sounds.combatInspection().recent.map(record => [record.role, record.outcome, record.outcome === "played" ? record.object : record.detail])).toEqual([
-        ["attackItem", "listed", "equipped-item-bundles-not-built:weapongrp/attackItem"], ["attackVoice", "listed", "attack-clip-weapon-type-unported:1"],
+        ["attackItem", "listed", "equipped-item-bundles-not-built:weapongrp/attackItem"], ["attackVoice", "played", oneHandedVoiceObject],
         ["defense", "played", npcDefenseObject], ["damage", "played", npcDamageObject]]);
     });
 

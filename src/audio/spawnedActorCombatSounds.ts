@@ -2,7 +2,6 @@ import type { NativeActorClock } from "../assets/native/NativeActor";
 import type { ActorClipEvent } from "../assets/native/actorClipEvents";
 import { attackNotifiesByClip, attackShotNotifyType, type AttackNotify } from "../assets/native/nativeClipNotifies";
 import { sortedEquippedBodyPartItemIds } from "../assets/native/nativeEquippedBodyPartItems";
-import { handWeaponType } from "../assets/native/nativeWeaponAnimType";
 import type { WeaponAnimTypeRead } from "../assets/native/skillAnimationSelection";
 import type { WorldEntity, WorldEvent } from "../world/worldTypes";
 import { createClipCueCursor, type ClipCueCursor } from "./clipCueCursor";
@@ -10,7 +9,7 @@ import type { NativeCombatAudioBundle, NativeCombatSoundSet } from "./loadNative
 import type { NativePawnSoundLedger } from "./nativePawnSounds";
 import { distanceUnitsBetween, nativePlaySoundGain, playSoundVolumeArgument } from "./nativePlaySoundGain";
 import {
-  appRandPercentRange, attackClipWeaponTypeUnportedGapName, attackHitBranch, attackItemSoundSettings, attackVoiceSoundSettings, damageSoundSettings, defenseSoundSettings,
+  appRandPercentRange, attackHitBranch, attackItemSoundSettings, attackVoiceSoundSettings, damageSoundSettings, defenseSoundSettings,
   isNoneSoundName, isNpcPawn, npcAttackItemNoneNameReason, percentGatePasses, roleSoundSet, spawnedActorCombatNamedGaps,
   type CombatNamedGap, type CombatPlaySoundSettings, type CombatSettingsRead,
 } from "./spawnedActorCombatRoutes";
@@ -179,10 +178,6 @@ export function createSpawnedActorCombatSounds(options: SpawnedActorCombatSounds
   const attackVoiceSound = (attempt: CombatSoundAttempt, attacker: SpawnedActorCombatActor, notify: AttackNotify) => {
     const pawnId = attacker.entity.id;
     if (isNpcPawn(attacker.entity)) { remember(attempt, { role: "attackVoice", pawnId, outcome: "skipped", detail: "attack-voice-npc-attacker-rejected" }); return; }
-    const weaponType = attacker.weaponType;
-    if (weaponType?.status === "resolved" && weaponType.weaponType !== handWeaponType) {
-      remember(attempt, { role: "attackVoice", pawnId, outcome: "listed", detail: `${attackClipWeaponTypeUnportedGapName}:${weaponType.weaponType}` }); return;
-    }
     const settings = settingsOrList(attempt, "attackVoice", pawnId, attackVoiceSoundSettings(notify));
     if (!settings) return;
     const voiceBundle = loadedBundleOrReason(attacker.attackVoice, `attack-voice-group-absent:${pawnId}`);

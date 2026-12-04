@@ -20,9 +20,17 @@ export interface ActorClipLoop extends ActorClipPacing {
   readonly clip: string;
 }
 
+export const keepSequenceAfterClip = "keep-sequence-after-clip";
+
+export type ActorClipFollower = ActorClipLoop | typeof keepSequenceAfterClip | null;
+
 export interface ActorClipPlayRequest extends ActorClipPacing {
   readonly loop: boolean;
-  readonly followedBy: ActorClipLoop | null;
+  readonly followedBy: ActorClipFollower;
+}
+
+function loopedFollowerClip(follower: ActorClipFollower): string | undefined {
+  return follower === null || follower === keepSequenceAfterClip ? undefined : follower.clip;
 }
 
 export interface ActorClipClock {
@@ -79,7 +87,7 @@ export function listActorClips(loadedClips: readonly LoadedActorClip[], events: 
 export function playActorClip(player: ActorClipPlayer | undefined, clipName: string,
   request: ActorClipPlayRequest = sourcePacedClipPlay): PlayRefusalReasonOrNullWhenPlaying {
   if (!player) return "The native model has not loaded yet.";
-  const unlistedClip = [clipName, request.followedBy?.clip].find(name => name !== undefined && !player.listing.clips.some(clip => clip.name === name));
+  const unlistedClip = [clipName, loopedFollowerClip(request.followedBy)].find(name => name !== undefined && !player.listing.clips.some(clip => clip.name === name));
   if (unlistedClip !== undefined) return `${unlistedClip} is not a clip of this package.`;
   try { player.play(clipName, request); return null; } catch (error) { return error instanceof Error ? error.message : "The clip could not be played."; }
 }

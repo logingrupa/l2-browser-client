@@ -44,6 +44,8 @@ import { sandboxCharacterAppearances, servedPlayerAppearanceId, servedPlayerChar
 import { collisionCylinderOf, sandboxSpawnCollision } from "./sandboxSpawnCollision";
 import { attachNativeSliceSandbox } from "./attachNativeSliceSandbox";
 import { actorClipListingEvents, wireSpawnedActorSounds } from "./spawnedActorSoundWiring";
+import { createEquippedWeaponAnimTypeFollower, followEntityEquippedWeaponAnimType } from "./equippedWeaponAnimTypeFollower";
+import { createMeleeAttackAnimation, meleeAttackWeaponTypeFailedReason } from "../animation/meleeAttackAnimation";
 import { sessionSeededNativeAppRand } from "../audio/nativeAppRand";
 import { drawNativeSessionSeed } from "../assets/native/nativeSessionSeed";
 import { fetchServedNativeTable } from "../assets/native/fetchServedNativeTable";
@@ -163,12 +165,15 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
     const locomotionClips = resolveNativeLocomotionClips(fighter, configuredPlayer.clips.run, footstepDefinitions, configuredPlayer.clips.walk);
     const specialAttackPreview = resolveNativeSpecialAttackPreview(playerProfile, actionCues.inspection().coverage);
     const handAnchor = resolveNativeCharacterHandAnchor(playerProfile, fighter);
+    const appRand = sessionSeededNativeAppRand(drawNativeSessionSeed());
+    const skillCastTables = createServedSkillCastTables(fetchServedNativeTable, signal);
+    const localPlayerWeaponAnimType = createEquippedWeaponAnimTypeFollower(skillCastTables.handnessOfItem, meleeAttackWeaponTypeFailedReason);
+    const meleeAttack = createMeleeAttackAnimation({ pawnPackage: fighter, appRand, weaponType: () => localPlayerWeaponAnimType.current() });
     profiles.set(appearanceId, { ...configuredPlayer, clips: { ...configuredPlayer.clips,
       ...(locomotionClips.walkClip ? { walk: locomotionClips.walkClip } : {}),
       ...(specialAttackPreview.clip ? { specialAttack: specialAttackPreview.clip } : {}),
-    }, boneAnchors: handAnchor.binding ? [handAnchor.binding] : [] });
+    }, boneAnchors: handAnchor.binding ? [handAnchor.binding] : [], localPlayerMeleeAttack: meleeAttack });
     validateLifetime();
-    const skillCastTables = createServedSkillCastTables(fetchServedNativeTable, signal);
     const adapter = new NativeSliceAdapter(origin, { displayName: playerProfile.name, appearanceId,
       ...(playerProfile.chargrpIndex === undefined ? {} : { characterTemplateIndex: playerProfile.chargrpIndex }) }, { walkSupported: locomotionClips.walkClip !== null,
         specialAttackPreviewSupported: specialAttackPreview.clip !== null,
@@ -179,6 +184,7 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
         servedNpcName: npcId => catalog.npcProfiles.get(`npc:${npcId}`)?.name ?? null,
         skillHitTime: skillCastTables.hitTimeOfCast });
     boundaryReleases.push(() => adapter.dispose());
+    boundaryReleases.push(followEntityEquippedWeaponAnimType(adapter, adapter.initialSpawnEvents(), localPlayerId, localPlayerWeaponAnimType));
     const movementLifetime = new AbortController();
     boundaryReleases.push(() => movementLifetime.abort());
     const movement = wireWorldMovement({ adapter, initialSpawns: adapter.initialSpawnEvents(), camera, rules: committedMovementRules, localPlayerId, collisionWorld,
@@ -204,7 +210,6 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
       const groundInputs = localFootstepGroundInputs();
       return groundInputs === null ? null : footstepNotifyContextOfPawn({ ...groundInputs, gait, isLocalPawn: true });
     };
-    const appRand = sessionSeededNativeAppRand(drawNativeSessionSeed());
     const entityVector = (id: string): [number, number, number] | null => {
       const position = registry?.entity(id)?.position;
       return position ? [position.x, position.y, position.z] : null;
@@ -401,7 +406,7 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
     });
     boundaryReleases.push(() => { scene.onBeforeRenderObservable.remove(observer); });
     boundaryReleases.push(attachNativeSliceDiagnostics({ scene, camera, registry, adapter, ui, playerProfile, sandboxTarget, sandboxTargetProfile, worldSourceGaps, handAnchor,
-      specialAttackPreview, locomotionClips, world, audio: nativeAudio, footsteps, localSurfaceContact, combatSounds: spawnedActorSounds, effects,
+      specialAttackPreview, locomotionClips, world, audio: nativeAudio, footsteps, localSurfaceContact, combatSounds: spawnedActorSounds, meleeAttack, effects,
       skillCast: skillCasts, doors, movement, environment, materialOverrides, frameFlame, setCameraPose, failFlames, isDisposed: () => disposed, addRelease }));
     return stop;
   } catch (error) { stop(); throw error; }

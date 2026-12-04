@@ -11,11 +11,14 @@ const gremlinNpcId = 20001;
 const worldReadyTimeout = 240_000;
 const modelLoadTimeout = 90_000;
 const combatSoundTimeout = 30_000;
-const standingGapNames = ["cursed-weapon-level-source", "attack-clip-weapon-type-unported", "riding-weapon-type", "soulshot-wire-argument-hop", "shield-defense-fallback",
+const standingGapNames = ["cursed-weapon-level-source", "riding-weapon-type", "soulshot-wire-argument-hop", "shield-defense-fallback",
   "equipped-item-bundles-not-built", "skill-effect-shot-upstream-gates-unaudited", "process-hit-wall-defense-not-ported"];
 const characterSoundPlaySoundVolume = 0.9803921580314636;
 const characterSoundBaseGain = nativePlaySoundGain(250, 30, null).gain;
 const oneHandedAttackVoiceBundleId = "actor-sounds:character:0:attack-voice:1";
+const servedOneHandedAttackVoiceNotifyOfClip: Readonly<Record<string, string>> = {
+  Atk01_1HS_MFighter: "Fighter.AnimNotify_AttackVoice69", Atk02_1HS_MFighter: "Fighter.AnimNotify_AttackVoice70", Atk03_1HS_MFighter: "Fighter.AnimNotify_AttackVoice71" };
+const attacksSamplingTheFiftyPercentVoiceGate = 6;
 
 test.skip(process.env.NATIVE_STORE_ROOT !== undefined, "runs on the served store; unset NATIVE_STORE_ROOT");
 test.skip(!nativeSandboxStaged, nativeSandboxStagingRequirement);
@@ -54,6 +57,17 @@ async function spawnBoundGremlin(page: Page): Promise<string> {
   return gremlinEntityId;
 }
 
+const lastMeleeAttack = (page: Page) => page.evaluate(() => window.__nativeSlice!.snapshot().meleeAttack ?? null);
+
+async function attackAndAwaitAttackVoice(page: Page, targetId: string) {
+  const sequenceBefore = Math.max(0, ...(await combatInspection(page)).recent.map(record => record.sequence));
+  await page.evaluate(id => window.__nativeSlice!.dispatch({ type: "attack", targetId: id, flags: 0, soulshot: false }), targetId);
+  await expect.poll(async () => (await combatInspection(page)).recent.some(record => record.sequence > sequenceBefore && record.role === "attackVoice"),
+    { timeout: combatSoundTimeout }).toBe(true);
+  const voice = (await combatInspection(page)).recent.find(record => record.sequence > sequenceBefore && record.role === "attackVoice")!;
+  return { voice, melee: await lastMeleeAttack(page) };
+}
+
 async function attackAndAwaitRoles(page: Page, targetId: string, roles: readonly string[]) {
   await page.evaluate(id => window.__nativeSlice!.dispatch({ type: "attack", targetId: id, flags: 0, soulshot: false }), targetId);
   await expect.poll(async () => (await combatInspection(page)).recent.map(record => record.role), { timeout: combatSoundTimeout })
@@ -90,8 +104,8 @@ test.describe("sandbox combat sounds at 1440 x 900", () => {
     expect(pageErrors).toEqual([]);
   });
 
-  test("the served handness 1 weapon loads attack voice group 1, lists its voice under attack-clip-weapon-type-unported and lists the unbuilt weapongrp attackItem bundle", async ({ page }) => {
-    test.setTimeout(worldReadyTimeout + 4 * modelLoadTimeout);
+  test("the served handness 1 weapon plays a drawn Atk0N_1HS_MFighter clip and its group 1 attack voice at that clip's AttackVoice notify, and lists the unbuilt weapongrp attackItem bundle", async ({ page }) => {
+    test.setTimeout(worldReadyTimeout + 4 * modelLoadTimeout + attacksSamplingTheFiftyPercentVoiceGate * combatSoundTimeout);
     test.skip(!servedCombatAudioIds().includes(oneHandedAttackVoiceBundleId), `the served catalog holds no ${oneHandedAttackVoiceBundleId} bundle yet`);
     const pageErrors = await openSandboxSoundNotes(page);
     await equipServedHandnessOneWeapon(page);
@@ -100,9 +114,20 @@ test.describe("sandbox combat sounds at 1440 x 900", () => {
     const combat = await attackAndAwaitRoles(page, gremlinEntityId, ["attackItem", "attackVoice", "defense"]);
     const roleRecord = (role: string) => combat.recent.find(record => record.role === role)!;
     expect(roleRecord("attackItem")).toMatchObject({ pawnId: "local-player", outcome: "listed", detail: "equipped-item-bundles-not-built:weapongrp/attackItem", gain: null });
-    expect(roleRecord("attackVoice")).toMatchObject({ pawnId: "local-player", outcome: "listed", detail: "attack-clip-weapon-type-unported:1", object: null, gain: null });
     expect(roleRecord("defense")).toMatchObject({ pawnId: gremlinEntityId, outcome: "played" });
-    expect(combat.namedGaps.map(gap => gap.name)).toEqual(expect.arrayContaining(["equipped-item-bundles-not-built", "attack-clip-weapon-type-unported"]));
+    const playedVoices: Awaited<ReturnType<typeof attackAndAwaitAttackVoice>>["voice"][] = [];
+    for (let attack = 0; attack < attacksSamplingTheFiftyPercentVoiceGate && playedVoices.length === 0; attack += 1) {
+      const { voice, melee } = await attackAndAwaitAttackVoice(page, gremlinEntityId);
+      expect(melee?.last).toMatchObject({ status: "play", process: "SwordAttackProcess", clip: expect.stringMatching(/^Atk0[1-3]_1HS_MFighter$/) as unknown });
+      const chosenClip = melee?.last?.status === "play" ? melee.last.clip : "";
+      expect(voice).toMatchObject({ pawnId: "local-player", notify: servedOneHandedAttackVoiceNotifyOfClip[chosenClip] });
+      expect(["played", "skipped"]).toContain(voice.outcome);
+      if (voice.outcome === "played") playedVoices.push(voice);
+    }
+    expect(playedVoices[0]).toMatchObject({ object: expect.stringMatching(/^chrsound\./i) as unknown });
+    expect(playedVoices[0]!.gain).toBeGreaterThan(0);
+    expect(combat.namedGaps.map(gap => gap.name)).toEqual(expect.arrayContaining(["equipped-item-bundles-not-built"]));
+    expect(combat.namedGaps.map(gap => gap.name)).not.toContain("attack-clip-weapon-type-unported");
     expect(pageErrors).toEqual([]);
   });
 });

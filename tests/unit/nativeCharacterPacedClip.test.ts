@@ -4,6 +4,7 @@ import { Scene } from "@babylonjs/core/scene";
 import { GetEnvironmentBRDFTexture } from "@babylonjs/core/Misc/brdfTextureTools";
 import { nativeCharacterFactory } from "../../src/assets/native/NativeCharacterVisual";
 import { createNativeClipPreviewHub } from "../../src/assets/native/nativeClipPreview";
+import { keepSequenceAfterClip } from "../../src/animation/actorClipPlayback";
 import type { CharacterVisual } from "../../src/assets/CharacterVisual";
 import type { WorldEntity } from "../../src/world/worldTypes";
 import { nativeVisualClips, nativeVisualFixture } from "../fixtures/nativeVisualFixture";
@@ -37,6 +38,16 @@ describe("paced native clip with a looped follower", () => {
     expect(hub.previewClock(initial.id)).toMatchObject({ clip: nativeVisualClips.attack, elapsedSeconds: 2, completed: true });
     visual.animation.update(.25);
     expect(visual.sourceClock()?.elapsedSeconds).toBe(0);
+  });
+
+  it("keeps the finished clip's sequence instead of a follower when the follower name is None, as APawn::PlayAnim refuses it", () => {
+    expect(hub.play(initial.id, nativeVisualClips.attack, { ...pacedAttackFollowedByLoopedWait, tweenSeconds: 0, followedBy: keepSequenceAfterClip })).toBeNull();
+    visual.animation.update(1.5);
+    expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.attack, looping: false });
+    expect(hub.previewing(initial.id)).toBeNull();
+    expect(hub.previewClock(initial.id)).toMatchObject({ clip: nativeVisualClips.attack, completed: true });
+    visual.animation.update(1);
+    expect(visual.animation.playback?.activeClip).toBe(nativeVisualClips.attack);
   });
 
   it("keeps a looped preview clip playing past its duration as the preview, without starting its follower", () => {
