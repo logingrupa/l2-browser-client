@@ -245,22 +245,42 @@ class ActorSoundTableWorkInputTests(ActorSoundSliceFixture, unittest.TestCase):
         with mock.patch.object(actor_sound_conversion, 'ActorPackageCensus'):
             return ConstructedActorSoundRun(self.project_root)
 
-    def test_the_decoded_table_work_input_is_kept_under_its_own_content_hash_so_an_otherwise_decoded_table_never_blocks_it(self):
+    def test_the_decoded_table_work_input_is_kept_under_its_own_content_hash_and_every_superseded_copy_is_removed_once_it_is_in_place(self):
         run = self.constructed_run()
         source_folder = run.lane_folder / ACTOR_SOUND_TABLES_FOLDER / NPCGRP_IDENTITY['sha256']
         earlier_decode = source_folder / 'npcgrp.json'
         earlier_decode.parent.mkdir(parents=True)
         earlier_decode.write_bytes(b'{"decodedUnder": "an earlier npcgrp layout"}')
+        superseded_folder = source_folder / ('e' * 64)
+        superseded_folder.mkdir()
+        (superseded_folder / 'npcgrp.json').write_bytes(b'{"decodedUnder": "an earlier npcgrp reader"}')
+        (superseded_folder / 'npcgrp.json.stopped_1.tmp').write_bytes(b'{"decodedUnder": "an earl')
         decoded_sha256 = hashlib.sha256(json_bytes(run.tables['npcgrp']['decoded'])).hexdigest()
         decoded_pin = run.table_pins('npcgrp')['decoded']
         self.assertEqual((decoded_pin['path'], decoded_pin['sha256']), (run.repository_relative(source_folder / decoded_sha256 / 'npcgrp.json'), decoded_sha256))
+        self.assertEqual(sorted(path.relative_to(source_folder).as_posix() for path in source_folder.rglob('*')),
+                         [decoded_sha256, f'{decoded_sha256}/npcgrp.json', 'npcgrp.dat'])
         changed_run = self.constructed_run()
         changed_run.tables['npcgrp']['decoded'] = {'synthetic': 'npcgrp decoded with other layout evidence under the same layout file'}
         changed_sha256 = hashlib.sha256(json_bytes(changed_run.tables['npcgrp']['decoded'])).hexdigest()
+        unrelated_file = source_folder / decoded_sha256 / 'kept-by-its-owner.bin'
+        unrelated_file.write_bytes(b'not a decoded npcgrp copy')
         changed_pin = changed_run.table_pins('npcgrp')['decoded']
-        self.assertEqual(changed_pin['path'], changed_run.repository_relative(source_folder / changed_sha256 / 'npcgrp.json'))
         self.assertNotEqual(changed_sha256, decoded_sha256)
-        self.assertEqual((source_folder / decoded_sha256 / 'npcgrp.json').read_bytes(), json_bytes(run.tables['npcgrp']['decoded']))
+        self.assertEqual(changed_pin['path'], changed_run.repository_relative(source_folder / changed_sha256 / 'npcgrp.json'))
+        self.assertEqual((source_folder / changed_sha256 / 'npcgrp.json').read_bytes(), json_bytes(changed_run.tables['npcgrp']['decoded']))
+        self.assertEqual((unrelated_file.is_file(), (source_folder / decoded_sha256 / 'npcgrp.json').exists()), (True, False))
+
+    def test_a_table_work_input_write_stopped_before_its_rename_leaves_no_file_and_the_next_run_writes_it_whole(self):
+        run = self.constructed_run()
+        source_folder = run.lane_folder / ACTOR_SOUND_TABLES_FOLDER / NPCGRP_IDENTITY['sha256']
+        with (mock.patch.object(Path, 'replace', side_effect=OSError('stopped before the rename')),
+              self.assertRaisesRegex(OSError, 'stopped before the rename')):
+            run.table_pins('npcgrp')
+        self.assertEqual([path for path in source_folder.rglob('*') if path.is_file()], [])
+        decoded_pin = self.constructed_run().table_pins('npcgrp')['decoded']
+        self.assertEqual((run.project_root / decoded_pin['path']).read_bytes(), json_bytes(run.tables['npcgrp']['decoded']))
+        self.assertEqual((source_folder / 'npcgrp.dat').read_bytes(), run.tables['npcgrp']['original'])
 
     def test_a_decoded_table_work_input_whose_bytes_differ_from_its_content_hash_name_is_refused(self):
         run = self.constructed_run()

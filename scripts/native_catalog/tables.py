@@ -23,7 +23,7 @@ TABLE_LIMITATIONS = ['Native client presentation bindings only, not authoritativ
 
 
 def checked_bytes(path, expected):
-    data = path.read_bytes()
+    data = Path(path).read_bytes()
     if hashlib.sha256(data).hexdigest() != expected:
         raise FormatError(f'External format definition hash mismatch: {path}')
     return data
@@ -58,10 +58,10 @@ def layout_definition_pins(pin, layout, schema_root, crypto_source):
             pin.layout_file: hashlib.sha256(checked_bytes(layout_pin_path(pin, schema_root), pin.layout_sha256)).hexdigest()}
     reader_names = layout_reader_names(layout)
     if 'MTX' in reader_names:
-        pins['definitions.xml#MTX'] = hashlib.sha256(checked_bytes(schema_root.parent / 'definitions.xml', MTX_DEFINITION_EVIDENCE['sha256'])).hexdigest()
+        pins['definitions.xml#MTX'] = hashlib.sha256(checked_bytes(Path(schema_root).parent / 'definitions.xml', MTX_DEFINITION_EVIDENCE['sha256'])).hexdigest()
     if 'RGBA' in reader_names:
         for relative, expected in RGBA_DEFINITION_EVIDENCE['files'].items():
-            pins[relative + '#RGBA'] = hashlib.sha256(checked_bytes(schema_root.parents[2] / relative, expected)).hexdigest()
+            pins[relative + '#RGBA'] = hashlib.sha256(checked_bytes(Path(schema_root).parents[2] / relative, expected)).hexdigest()
     return pins
 
 

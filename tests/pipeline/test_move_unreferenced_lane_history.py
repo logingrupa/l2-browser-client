@@ -12,17 +12,17 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 sys.path.insert(0, str(ROOT / 'tests' / 'pipeline'))
 
-from native_assets import converter_index_key, publish_content_folder
+from native_assets import UMODEL_SHA256, converter_index_key, implementation_hash, publish_content_folder, table_decoder_sources_sha256
 from native_assets_lib.gltf import json_bytes
 from native_store import cold_file_moves, cold_move_manifest, durable_cold_copies
 from native_store.cold_file_moves import D_DRIVE_COLD_ROOT_FREE_BYTES_FLOOR, ColdArtifactsError
 from native_store.cold_move_schedule import ColdMoveStoppedForWindowError, ColdMoveWindowRefusedError
-from native_store.converter_cache_identity import current_converter_identity
+from native_catalog.table_layouts.npcgrp_table_layout import NPCGRP_TABLE_LAYOUT
 from native_store.interprocess_lock import INTERPROCESS_LOCK_FOLDER_NAME, LaneInUseError, lane_sharing_lock
 from native_store import move_unreferenced_lane_history as lane_history_command
 from support.cold_move_windows import WindowAfterTheFirstCall
 from native_store.cold_move_manifest import run_cold_folder_restore
-from native_store.move_unreferenced_lane_history import move_lane_history, plan_lane_history, run_lane_history_restore
+from native_store.move_unreferenced_lane_history import move_lane_history, plan_lane_history, require_reviewed_plan, run_lane_history_restore
 from native_store.verified_file_writes import sha256_hex
 from native_store.unit_ledger import BATCH_MINIMUM_FREE_BYTES
 from support.cold_move_windows import (GIBIBYTE, FakeColdMoveSchedule, cold_root_with_free_bytes, d_drive_with_free_bytes,
@@ -48,6 +48,9 @@ LINKED_CONTENT_FOLDER = 'c' * 64
 PAST_MODIFICATION_TIME_NS = 1_700_000_000 * 10 ** 9
 MOVE_DATE = date(2026, 11, 30)
 STALE_IDENTITY_FIELDS = {'converterSha256': 'f' * 64, 'umodelSha256': '1' * 64}
+SYNTHETIC_NPCGRP_LAYOUT_IDENTITY = {'schema': {'file': NPCGRP_TABLE_LAYOUT.layout_file}, 'formatDefinitionPins': {}}
+TABLE_LAYOUT_IDENTITY_TARGET = 'native_store.converter_cache_identity.table_layout_identity'
+SCHEMA_FILE_READ_TARGET = 'native_catalog.tables.checked_bytes'
 WORLD_CATALOG_BYTES = b'{"schemaVersion": 1, "models": []}'
 CONTENT_FILE_BYTES = 1200
 MOVED_NAMES = ('actors/converter/.work/stopped/partial.bin', f'actors/converter/{ORPHAN_CONTENT_FOLDER}/asset.json',
@@ -540,7 +543,7 @@ class ConverterCacheHistoryTests(LaneHistoryTestCase):
         self.world = self.lane_stores / 'world'
         self.converter = self.world / 'work' / 'static-mesh-converter'
         self.folders = {label: self.write_indexed_content_folder(label, identity) for label, identity in (
-            ('current', current_converter_identity()), ('stale', STALE_IDENTITY_FIELDS), ('stale-in-a-receipt', STALE_IDENTITY_FIELDS),
+            ('current', {'converterSha256': implementation_hash(), 'umodelSha256': UMODEL_SHA256}), ('stale', STALE_IDENTITY_FIELDS), ('stale-in-a-receipt', STALE_IDENTITY_FIELDS),
             ('stale-linked-to-the-served-store', STALE_IDENTITY_FIELDS), ('unverified', STALE_IDENTITY_FIELDS))}
         self.write_sealed_receipt('tile__20_20', f'work/static-mesh-converter/{self.folders["stale-in-a-receipt"]}/model.glb', self.world)
         os.link(self.served_root / relative_resource(MODEL_VERSION_ONE_RECORD['archive']),
@@ -560,6 +563,19 @@ class ConverterCacheHistoryTests(LaneHistoryTestCase):
                                                                      'outputs': {'model.glb': sha256_hex(model_payload)}}))
         return folder_name
 
+    def write_npcgrp_bound_content_folder(self, label):
+        request = {'kind': 'model', 'object': label, 'package': 'fixture',
+                   'sourceBinding': {'table': NPCGRP_TABLE_LAYOUT.name, 'sourceSha256': 'a' * 64, 'meshPath': ['npc', 0, 'mesh_name']}}
+        bound_tables = {'decoderSha256': table_decoder_sources_sha256(), 'layouts': {NPCGRP_TABLE_LAYOUT.name: SYNTHETIC_NPCGRP_LAYOUT_IDENTITY}}
+        folder_name = sha256_hex(label.encode())
+        model_payload = write_file(self.converter / folder_name / 'model.glb', payload_of('content of ' + label, CONTENT_FILE_BYTES)).read_bytes()
+        write_file(self.converter / folder_name / 'provenance.json', json_bytes({
+            'request': request, 'converterSha256': implementation_hash(), 'tool': {'sha256': UMODEL_SHA256}, 'boundTables': bound_tables}))
+        key = converter_index_key(request, implementation_hash(), UMODEL_SHA256, bound_tables)
+        write_file(self.converter / 'index' / (key + '.json'), json_bytes({'directory': folder_name, 'dependencies': {},
+                                                                           'outputs': {'model.glb': sha256_hex(model_payload)}}))
+        return folder_name
+
     def index_path_of(self, label):
         return next(path for path in (self.converter / 'index').iterdir() if json.loads(path.read_bytes())['directory'] == self.folders[label])
 
@@ -569,7 +585,7 @@ class ConverterCacheHistoryTests(LaneHistoryTestCase):
             'indexRecords': 5, 'currentFolders': 1, 'staleFolders': 3, 'unverifiedFolders': 1, 'staleFoldersMoved': 1,
             'staleFoldersKeptByReceiptsOrCatalogs': 1, 'staleFoldersKeptByLinks': 1, 'staleFoldersKeptByPinMismatch': 0})
         self.assertEqual(report['converters']['actors/converter']['unverifiedFolders'], 1)
-        self.assertEqual(report['converterIdentity']['converterSha256'], current_converter_identity()['converterSha256'])
+        self.assertEqual(report['converterIdentity']['converterSha256'], implementation_hash())
         provenance_bytes = (self.converter / self.folders['stale'] / 'provenance.json').stat().st_size
         index_bytes = self.index_path_of('stale').stat().st_size
         self.assertEqual(report['lanes']['world'], {
@@ -636,6 +652,35 @@ class ConverterCacheHistoryTests(LaneHistoryTestCase):
         self.assertEqual(tree_bytes_and_times(self.lane_stores), before)
         relinked = self.converter / self.folders['stale-linked-to-the-served-store'] / 'archive-link.l2asset'
         self.assertEqual((file_number(relinked), link_count(served_archive)), (file_number(served_archive), 4))
+
+    def test_a_survey_without_a_bound_folder_reads_no_table_layout_schema(self):
+        with (patch(TABLE_LAYOUT_IDENTITY_TARGET, side_effect=AssertionError('a layout identity was computed')),
+              patch(SCHEMA_FILE_READ_TARGET, side_effect=AssertionError('a schema file was read'))):
+            report = plan_lane_history(self.lane_checkout)
+        self.assertEqual(report['converterIdentity']['tableLayoutSha256ByTable'], {})
+        self.assertEqual(report['converters']['world/work/static-mesh-converter']['currentFolders'], 1)
+
+    def test_a_plan_and_a_move_each_compute_the_layout_identity_of_a_bound_table_once_and_the_reviewed_plan_check_none(self):
+        self.simulate_a_cold_volume()
+        bound_folders = [self.write_npcgrp_bound_content_folder(label) for label in ('first npcgrp bound', 'second npcgrp bound')]
+        with patch(TABLE_LAYOUT_IDENTITY_TARGET, return_value=SYNTHETIC_NPCGRP_LAYOUT_IDENTITY) as layout_identity:
+            reviewed_plan = self.reviewed_plan()
+            self.assertEqual([call.args[0] for call in layout_identity.call_args_list], [NPCGRP_TABLE_LAYOUT])
+            layout_identity.reset_mock()
+            moved = self.reviewed_move(reviewed_plan=reviewed_plan)
+        self.assertEqual(layout_identity.call_count, 1)
+        self.assertEqual(moved['converters']['world/work/static-mesh-converter']['currentFolders'], 3)
+        self.assertTrue(all((self.converter / folder / 'model.glb').is_file() for folder in bound_folders))
+
+    def test_the_reviewed_plan_check_computes_no_layout_identity(self):
+        self.write_npcgrp_bound_content_folder('npcgrp bound')
+        with patch(TABLE_LAYOUT_IDENTITY_TARGET, return_value=SYNTHETIC_NPCGRP_LAYOUT_IDENTITY):
+            reviewed_plan = self.reviewed_plan()
+            checkout, lane_stores_root = lane_history_command.require_history_checkout(self.lane_checkout)
+            survey = lane_history_command.survey_lane_history(checkout, lane_stores_root, lane_history_command.lane_names_of(lane_stores_root))
+        with (patch(TABLE_LAYOUT_IDENTITY_TARGET, side_effect=AssertionError('the reviewed plan check computed a layout identity')),
+              patch(SCHEMA_FILE_READ_TARGET, side_effect=AssertionError('the reviewed plan check read a schema file'))):
+            self.assertEqual(require_reviewed_plan(survey, reviewed_plan), 0)
 
     def test_a_plan_then_the_served_prune_counts_what_a_then_b_frees_and_a_lane_name_a_keeps_holds_its_served_twin(self):
         linked_served = write_file(self.served_root / 'models' / 'old-generation.bin', payload_of('old served generation', 3000))

@@ -7,18 +7,41 @@ from native_catalog.tables import decode_table
 MAXIMUM_RECIPE_REQUESTS = 4096
 
 
-def checked_recipe_requests(requests, recipe_name):
-    if not isinstance(requests, list) or not 0 < len(requests) <= MAXIMUM_RECIPE_REQUESTS or not all(isinstance(request, dict) for request in requests):
+def require_recipe_request_array(requests, recipe_name):
+    if not isinstance(requests, list) or not 0 < len(requests) <= MAXIMUM_RECIPE_REQUESTS:
         raise ValueError(f'Asset recipe must be a JSON array of 1 to {MAXIMUM_RECIPE_REQUESTS} request objects: {recipe_name}')
-    requests = [request_without_unset_fields(request) for request in requests]
-    for request in requests:
+
+
+def require_recipe_request_fields(request, entry):
+    parts = request.get('parts')
+    if 'parts' in request and (not isinstance(parts, list) or not parts or not all(isinstance(part, dict) for part in parts)):
+        raise ValueError(f'{entry} field parts must be a non-empty array of part objects')
+    for part_label, part in ([(f'parts[{index}].', part) for index, part in enumerate(parts)] if parts else [('', request)]):
+        binding = part.get('sourceBinding')
+        if binding and not (isinstance(binding, dict) and isinstance(binding.get('table'), str) and binding['table']):
+            raise ValueError(f'{entry} field {part_label}sourceBinding must be an object naming its table')
+        if binding and binding['table'] not in ALL_TABLE_LAYOUTS:
+            raise ValueError(f'{entry} field {part_label}sourceBinding.table binds the {binding["table"]} table, which has no pinned table layout')
+    try:
         require_convertible_request(request)
-    return requests
+    except ValueError as error:
+        raise ValueError(f'{entry} fields kind, media, package, object or parts: {error}') from error
 
 
-def decode_recipe_bound_tables(client, requests):
-    names = sorted({name for request in requests for name in request_bound_table_names(request)})
-    unpinned = [name for name in names if name not in ALL_TABLE_LAYOUTS]
-    if unpinned:
-        raise ValueError(f'Recipe binds the {", ".join(unpinned)} table, which has no pinned table layout')
+def checked_recipe_request(request, recipe_name, index):
+    entry = f'{recipe_name} entry {index}'
+    if not isinstance(request, dict):
+        raise ValueError(f'{entry} must be a request object')
+    request = request_without_unset_fields(request)
+    require_recipe_request_fields(request, entry)
+    return request
+
+
+def checked_recipe_requests(requests, recipe_name):
+    require_recipe_request_array(requests, recipe_name)
+    return [checked_recipe_request(request, recipe_name, index) for index, request in enumerate(requests)]
+
+
+def decode_recipe_bound_tables(client, checked_requests):
+    names = sorted({name for request in checked_requests for name in request_bound_table_names(request)})
     return {name: decode_table(Path(client), ALL_TABLE_LAYOUTS[name]) for name in names}

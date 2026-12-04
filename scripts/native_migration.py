@@ -11,7 +11,7 @@ import zipfile
 
 from native_assets import Converter, UMODEL, hash_file, verify_archive
 from native_assets_lib.gltf import json_bytes
-from native_assets_lib.recipe_bound_tables import checked_recipe_requests, decode_recipe_bound_tables
+from native_assets_lib.recipe_bound_tables import checked_recipe_request, decode_recipe_bound_tables, require_recipe_request_array
 from native_source_stage import inventory, read_manifest, stage, verify_sources
 from native_texture_validation import verify_texture_products
 from reference_client_guard import require_reference_client
@@ -216,6 +216,17 @@ def validate_products(output, client, manifest):
     return {'archives': results, 'bundles': bundle_results, 'errors': errors, 'passed': not errors}
 
 
+def failed_job_row(identity, recipe_path, error):
+    return {'id': identity, 'recipe': recipe_path, 'support': 'failed', 'error': str(error)}
+
+
+def checked_recipe_request_or_refusal(request, recipe_path, index):
+    try:
+        return checked_recipe_request(request, recipe_path, index)
+    except ValueError as refusal:
+        return refusal
+
+
 def run_migration(recipe, client, output, manifest, source_inventory=None):
     output = safe_output(output, client)
     output.mkdir(parents=True, exist_ok=True)
@@ -231,10 +242,14 @@ def run_migration(recipe, client, output, manifest, source_inventory=None):
         started = time.monotonic()
         try:
             if job['adapter'] == 'assets':
-                request = checked_recipe_requests(request, job['recipe'])
-                bound_tables_by_name = decode_recipe_bound_tables(client, request)
-                for index, entry in enumerate(request):
+                require_recipe_request_array(request, job['recipe'])
+                checked_requests = [checked_recipe_request_or_refusal(entry, job['recipe'], index) for index, entry in enumerate(request)]
+                bound_tables_by_name = decode_recipe_bound_tables(client, [entry for entry in checked_requests if isinstance(entry, dict)])
+                for index, entry in enumerate(checked_requests):
                     identity = job['id'] + ':' + str(index)
+                    if isinstance(entry, ValueError):
+                        jobs.append(failed_job_row(identity, job['recipe'], entry))
+                        continue
                     try:
                         result = converter.convert(entry, bound_tables_by_name=bound_tables_by_name)
                         path = Path(result['file'])
@@ -251,7 +266,7 @@ def run_migration(recipe, client, output, manifest, source_inventory=None):
                                 jobs[-1]['nativeAnimationFamilies'] = model_metadata['nativeAnimationFamilies']
                         run_rows.append({'id': identity, 'cacheHit': result['cacheHit']})
                     except (ValueError, OSError, KeyError, subprocess.SubprocessError) as error:
-                        jobs.append({'id': identity, 'recipe': job['recipe'], 'support': 'failed', 'error': str(error)})
+                        jobs.append(failed_job_row(identity, job['recipe'], error))
             else:
                 folder, migrate = {'effect': ('effects', migrate_effect_bundle),
                     'npc-profiles': ('npc-profiles', migrate_npc_profiles)}[job['adapter']]
@@ -264,7 +279,7 @@ def run_migration(recipe, client, output, manifest, source_inventory=None):
                     jobs[-1]['adapter'] = 'npc-profiles'
                 run_rows.append({'id': job['id'], 'cacheHit': result['cacheHit']})
         except (ValueError, OSError, KeyError, subprocess.SubprocessError) as error:
-            jobs.append({'id': job['id'], 'recipe': job['recipe'], 'support': 'failed', 'error': str(error)})
+            jobs.append(failed_job_row(job['id'], job['recipe'], error))
         print(json.dumps({'job': job['id'], 'seconds': round(time.monotonic() - started, 3), 'state': 'finished'}), flush=True)
     pins = {job['recipe']: hash_file(project_file(job['recipe'])) for job in recipe['jobs']}
     coverage = {'schemaVersion': 1, 'milestone': 'raw-programmatic-migration', 'sourceHost': manifest['sourceHost'], 'sourceRoot': manifest['sourceRoot'], 'sourceManifestSha256': hash_file(project_file(recipe['sourceManifest'])), 'acceptanceSha256': hash_file(project_file(recipe['acceptance'])), 'recipePins': pins, 'jobs': jobs, 'unsupportedPackages': [row for row in source_inventory['files'] if row['status'].startswith('unsupported')], 'deferred': DEFERRED, 'visualAcceptance': 'unverified', 'editorAcceptance': 'unverified', 'performanceAcceptance': 'not-measured'}

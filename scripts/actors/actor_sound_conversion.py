@@ -1,4 +1,5 @@
 import json
+import re
 import shutil
 from typing import NamedTuple
 import zipfile
@@ -25,8 +26,9 @@ from native_assets_lib.skill_audio_bundle import REFERENCE, reference_candidates
 from native_catalog.tables import interlude_table_layout
 from native_store.canonical_json import canonical_json_bytes
 from native_store.data_ui_table_manifest import DATA_UI_LANE_NAME, data_ui_table_manifest
-from native_store.store_paths import REPOSITORY_ROOT
+from native_store.store_paths import REPOSITORY_ROOT, is_reparse_entry
 from native_store.unit_ledger import RECEIPT_RECORD_NAME, UnitLedger, locked_input_records
+from native_store.verified_file_writes import replace_file
 from reference_client_guard import ReferenceClientLockError
 
 ACTOR_SOUND_UNIT_STEP = 'actor-sound'
@@ -41,10 +43,27 @@ NATIVE_PAYLOAD_FILE_NAME = 'native-payload.bin'
 CONVERTED_ARCHIVE_FILE_NAME = 'asset.l2asset'
 SOUND_OUTCOME_FILE_NAME = 'sound-outcome.json'
 SOUND_UNIT_KEY_PREFIX = 'sound:'
+DECODED_TABLE_COPY_FOLDER_PATTERN = re.compile(r'[0-9a-f]{64}')
 
 
 class ActorSoundConversionError(ValueError):
     pass
+
+
+def remove_superseded_decoded_table_copies(source_folder, name, decoded_sha256):
+    (source_folder / f'{name}.json').unlink(missing_ok=True)
+    copy_name_pattern = re.compile(re.escape(f'{name}.json') + r'(?:\.[a-z0-9_]+\.tmp)?')
+    superseded_folders = [folder for folder in source_folder.iterdir()
+                          if folder.name != decoded_sha256 and DECODED_TABLE_COPY_FOLDER_PATTERN.fullmatch(folder.name)]
+    for folder in superseded_folders:
+        if is_reparse_entry(folder):
+            raise ActorSoundConversionError(f'a junction or symlink in the lane work tables is refused: {folder}')
+        if not folder.is_dir():
+            continue
+        for copy in [entry for entry in folder.iterdir() if copy_name_pattern.fullmatch(entry.name) and not is_reparse_entry(entry) and entry.is_file()]:
+            copy.unlink()
+        if next(folder.iterdir(), None) is None:
+            folder.rmdir()
 
 
 class SoundUnitWork(NamedTuple):
@@ -132,8 +151,10 @@ class ActorSoundConversionRun:
         if 'pins' not in table:
             folder = self.lane_folder / ACTOR_SOUND_TABLES_FOLDER / table['identity']['sha256']
             decoded_bytes = json_bytes(table['decoded'])
+            decoded_sha256 = sha256_hex_digest(decoded_bytes)
             table['pins'] = {'original': self.immutable_input(folder / f'{name}.dat', table['original']),
-                             'decoded': self.immutable_input(folder / sha256_hex_digest(decoded_bytes) / f'{name}.json', decoded_bytes)}
+                             'decoded': self.immutable_input(folder / decoded_sha256 / f'{name}.json', decoded_bytes)}
+            remove_superseded_decoded_table_copies(folder, name, decoded_sha256)
         return table['pins']
 
     def config_pin(self, config_settings):
@@ -156,8 +177,7 @@ class ActorSoundConversionRun:
             if path.read_bytes() != payload:
                 raise ActorSoundConversionError(f'lane work input {path} differs from the decoded source; remove it to redo it')
         else:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(payload)
+            replace_file(path, payload)
         return {'path': self.repository_relative(path), 'bytes': len(payload), 'sha256': sha256_hex_digest(payload)}
 
     def required_data_ui_table_manifest(self, name):

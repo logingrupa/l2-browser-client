@@ -11,8 +11,22 @@ import wave
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
-RECIPE_REQUEST_REFUSAL = 'Asset recipe must be a JSON array|Use --package and --object, or --kind audio --media'
-NOT_CONVERTIBLE_RECIPES = ([], {'kind': 'audio'}, ['request'], [{'kind': 'model', 'package': 'Fixture'}], [{'kind': 'model', 'media': 'a.ogg'}])
+RECIPE_ARRAY_REFUSAL = 'Asset recipe must be a JSON array of 1 to 4096 request objects'
+CONVERTIBLE_FIELDS_REFUSAL = r'recipe\.json entry 0 fields kind, media, package, object or parts: Use --package and --object, or --kind audio --media'
+PARTS_FIELD_REFUSAL = r'recipe\.json entry 0 field parts must be a non-empty array of part objects'
+REFUSALS_BY_NOT_CONVERTIBLE_RECIPE = (
+    ([], RECIPE_ARRAY_REFUSAL), ({'kind': 'audio'}, RECIPE_ARRAY_REFUSAL),
+    (['request'], r'recipe\.json entry 0 must be a request object'),
+    ([{'kind': 'model', 'package': 'Fixture'}], CONVERTIBLE_FIELDS_REFUSAL), ([{'kind': 'model', 'media': 'a.ogg'}], CONVERTIBLE_FIELDS_REFUSAL),
+    ([{'media': 'a.ogg'}], CONVERTIBLE_FIELDS_REFUSAL),
+    ([{'kind': 'model', 'parts': 'bad'}], PARTS_FIELD_REFUSAL), ([{'kind': 'model', 'parts': [1]}], PARTS_FIELD_REFUSAL),
+    ([{'kind': 'model', 'parts': []}], PARTS_FIELD_REFUSAL),
+    ([{'kind': 'model', 'package': 'Fixture', 'object': 'mesh', 'sourceBinding': 'npcgrp'}],
+     r'recipe\.json entry 0 field sourceBinding must be an object naming its table'),
+    ([{'kind': 'audio', 'media': 'a.ogg'}, {'kind': 'model', 'parts': [{'package': 'Fixture', 'object': 'mesh', 'sourceBinding': {'table': 7}}]}],
+     r'recipe\.json entry 1 field parts\[0\]\.sourceBinding must be an object naming its table'),
+    ([{'kind': 'model', 'parts': [{'package': 'Fixture', 'object': 'mesh', 'sourceBinding': {'table': 'hairgrp'}}]}],
+     r'recipe\.json entry 0 field parts\[0\]\.sourceBinding\.table binds the hairgrp table, which has no pinned table layout'))
 import native_asset_recipe_batch
 import native_batch_adapters
 import native_migration
@@ -67,16 +81,17 @@ class RecipeBatchTests(unittest.TestCase):
         decode.assert_called_once_with(self.root, requests)
         self.assertEqual(converter.supplied_tables, [('first', decoded), ('second', decoded), ('third', decoded)])
 
-    def test_a_recipe_that_is_not_a_bounded_array_of_convertible_requests_is_refused_by_the_batch_and_the_assets_adapter_alike(self):
-        for requests in NOT_CONVERTIBLE_RECIPES:
+    def test_a_recipe_that_is_not_a_bounded_array_of_convertible_requests_is_refused_naming_the_entry_and_field_by_the_batch_and_the_assets_adapter(self):
+        for requests, refusal in REFUSALS_BY_NOT_CONVERTIBLE_RECIPE:
             recipe = self.write_recipe(requests)
-            with self.subTest(requests=requests, route='batch'), self.assertRaisesRegex(ValueError, RECIPE_REQUEST_REFUSAL):
+            with self.subTest(requests=requests, route='batch'), self.assertRaisesRegex(ValueError, refusal):
                 native_asset_recipe_batch.read_recipe_requests(recipe)
-            with self.subTest(requests=requests, route='assets adapter'), self.assertRaisesRegex(ValueError, RECIPE_REQUEST_REFUSAL):
+            with self.subTest(requests=requests, route='assets adapter'), self.assertRaisesRegex(ValueError, refusal):
                 native_batch_adapters._assets({'recipe': recipe.name}, self.root / 'output', self.root, {}, self.root)
 
     def test_the_migration_checks_its_asset_recipes_through_the_one_recipe_request_check(self):
-        self.assertIs(native_migration.checked_recipe_requests, recipe_bound_tables.checked_recipe_requests)
+        self.assertIs(native_migration.checked_recipe_request, recipe_bound_tables.checked_recipe_request)
+        self.assertIs(native_migration.require_recipe_request_array, recipe_bound_tables.require_recipe_request_array)
 
     def test_the_command_line_converts_every_recipe_request_into_the_output(self):
         client = self.root / 'source'

@@ -8,8 +8,8 @@ from typing import NamedTuple
 from native_catalog.unreal_class_sources import CLASS_DECOMPILE_CACHE_FOLDER_NAME
 from native_store.cold_file_moves import folder_file_paths, grouped_by_key, names_by_source_file, pin_mismatches, surveyed_file
 from native_store.content_addressed_pins import bundle_folder_of, content_address_check
-from native_store.converter_cache_identity import (CURRENT_IDENTITY, STALE_IDENTITY, UNVERIFIED_IDENTITY, content_folder_identities,
-                                                   current_converter_identity)
+from native_store.converter_cache_identity import (CURRENT_IDENTITY, STALE_IDENTITY, UNVERIFIED_IDENTITY, bound_table_names_of,
+                                                   content_folder_identities, current_converter_identity, provenance_identities_and_keys)
 from native_store.interprocess_lock import (ARTIFACTS_FOLDER_NAME, INTERPROCESS_LOCK_FOLDER_NAME, LANE_STORE_FOLDER_NAME,
                                             LANE_STORES_FOLDER_NAME)
 from native_store.lane_history_references import (CONVERTER_INDEX_FOLDER_NAME, ServedStoreReferences, lane_converter_roots, lane_reference_sources,
@@ -50,6 +50,7 @@ class HistorySurvey(NamedTuple):
     references_by_lane: dict
     served: ServedStoreReferences
     areas: tuple
+    converter_identity: dict
     identities_by_area: dict
     movable: list
     kept: list
@@ -66,10 +67,9 @@ def lane_areas(lane_folder):
     return areas + [LaneArea(lane_folder.name, root.relative_to(lane_folder).as_posix(), True) for root in lane_converter_roots(lane_folder)]
 
 
-def area_identities(lane_folder, area, references, current_identity):
+def area_index_records_by_content_folder(area, references):
     prefix = area.area.casefold() + '/'
-    records_by_folder = {folder: records for folder, records in references.index_records_by_content_folder.items() if folder.startswith(prefix)}
-    return content_folder_identities(lane_folder, records_by_folder, current_identity)
+    return {folder: records for folder, records in references.index_records_by_content_folder.items() if folder.startswith(prefix)}
 
 
 def surveyed_area_paths(lane_folder, area, references, identities):
@@ -173,9 +173,12 @@ def survey_lane_history(checkout, lane_stores_root, lane_names, move_linked_stal
     served = served_store_references(checkout)
     references_by_lane = {lane_name: lane_references(lane_stores_root / lane_name, sources) for lane_name, sources in sources_by_lane.items()}
     areas = tuple(area for lane_name in lane_names for area in lane_areas(lane_stores_root / lane_name))
-    current_identity = current_converter_identity()
-    identities_by_area = {area: area_identities(lane_stores_root / area.lane, area, references_by_lane[area.lane], current_identity)
-                          if area.is_converter else {} for area in areas}
+    records_by_area = {area: area_index_records_by_content_folder(area, references_by_lane[area.lane]) if area.is_converter else {} for area in areas}
+    provenances_by_area = {area: provenance_identities_and_keys(lane_stores_root / area.lane, records) for area, records in records_by_area.items()}
+    converter_identity = current_converter_identity(bound_table_names_of(identity_and_key for provenances in provenances_by_area.values()
+                                                                         for identity_and_key in provenances.values()))
+    identities_by_area = {area: content_folder_identities(provenances_by_area[area], records, converter_identity)
+                          for area, records in records_by_area.items()}
     pins = pins_below(repository_pins(checkout), [lane_stores_path(f'{area.lane}/{area.area}') for area in areas])
     surveyed = surveyed_lane_files(lane_stores_root, areas, references_by_lane, identities_by_area, served.paths, pins)
     movable, _, _ = movable_and_kept_files(surveyed, set(), move_linked_stale_folders)
@@ -197,8 +200,8 @@ def survey_lane_history(checkout, lane_stores_root, lane_names, move_linked_stal
     refused = [file for file in movable if group_key_of(file) in check.refused_keys]
     movable = [file for file in movable if group_key_of(file) not in check.refused_keys]
     units_refused = sum(surveyed.unit_by_relative.get(file.relative) in units_kept_by_pin_mismatch for file in surveyed.unreferenced)
-    return HistorySurvey(lane_names, sources_by_lane, references_by_lane, served, areas, identities_by_area, movable, kept + refused, unit_outcomes,
-                         {**surveyed.pinned_sha256_by_relative, **check.pinned_sha256_by_relative}, mismatches + check.mismatches,
+    return HistorySurvey(lane_names, sources_by_lane, references_by_lane, served, areas, converter_identity, identities_by_area, movable, kept + refused,
+                         unit_outcomes, {**surveyed.pinned_sha256_by_relative, **check.pinned_sha256_by_relative}, mismatches + check.mismatches,
                          surveyed.kept_for_repository_pins, grouped_by_key(movable, group_key_of), units_refused + len(refused))
 
 

@@ -9,7 +9,7 @@ sys.path.insert(0, str(ROOT / 'scripts'))
 sys.path.insert(0, str(ROOT / 'scripts' / 'data'))
 
 import convert_tables
-from native_assets_lib.recipe_bound_tables import decode_recipe_bound_tables
+from native_assets_lib.recipe_bound_tables import checked_recipe_requests, decode_recipe_bound_tables
 from native_catalog.table_format_pins import TableLayoutPin
 from native_catalog.table_layouts.npcgrp_table_layout import NPCGRP_TABLE_LAYOUT
 from native_catalog.table_layouts.npcname_table_layout import NPCNAME_TABLE_LAYOUT
@@ -67,10 +67,10 @@ class RecipeBoundTableTests(unittest.TestCase):
         with patch('native_assets_lib.recipe_bound_tables.decode_table', side_effect=AssertionError('an unbound recipe decoded a table')):
             self.assertEqual(decode_recipe_bound_tables(ROOT / 'client', [{'kind': 'audio', 'media': 'music/a.ogg'}]), {})
 
-    def test_a_binding_to_a_table_without_a_pinned_layout_is_refused(self):
+    def test_a_binding_to_a_table_without_a_pinned_layout_is_refused_before_any_decode(self):
         with patch('native_assets_lib.recipe_bound_tables.decode_table', side_effect=AssertionError('an unpinned table was decoded')), \
-                self.assertRaisesRegex(ValueError, 'binds the hairgrp table, which has no pinned table layout'):
-            decode_recipe_bound_tables(ROOT / 'client', [bound_request('hairgrp')])
+                self.assertRaisesRegex(ValueError, 'recipe.json entry 0 field sourceBinding.table binds the hairgrp table, which has no pinned table layout'):
+            decode_recipe_bound_tables(ROOT / 'client', checked_recipe_requests([bound_request('hairgrp')], 'recipe.json'))
 
 
 if __name__ == '__main__':

@@ -191,7 +191,7 @@ def bound_tables_identity(request, bound_tables_by_name):
 
 
 def require_convertible_request(request):
-    if request.get('media') and request['kind'] != 'audio' or not request.get('media') and not request.get('parts') and not (request.get('package') and request.get('object')):
+    if request.get('media') and request.get('kind') != 'audio' or not request.get('media') and not request.get('parts') and not (request.get('package') and request.get('object')):
         raise ValueError('Use --package and --object, or --kind audio --media')
 
 
