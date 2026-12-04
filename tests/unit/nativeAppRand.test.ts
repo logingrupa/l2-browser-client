@@ -4,7 +4,7 @@ import { nativeAppRandSource, sessionSeededNativeAppRand } from "../../src/audio
 import { resolveFootstepNotify, type FootstepNotifyContext, type FootstepNotifyRow } from "../../src/audio/nativeFootstepNotifyRule";
 import { createRandomStream, deriveStreamSeed } from "../../src/shared/random";
 
-const servedNotifyRow = (JSON.parse(fixtureText) as { notify: FootstepNotifyRow }).notify;
+const servedNotifyRow: FootstepNotifyRow = { ...(JSON.parse(fixtureText) as { notify: Omit<FootstepNotifyRow, "sound"> }).notify, sound: null };
 const remoteTerrainStep: FootstepNotifyContext = {
   moveByte: 0, boots: null, base: { kind: "terrain", actor: "TerrainInfo0" }, footVolume: null, bodyVolume: null, decoGrassCount: null, isLocalPawn: false,
   stepSoundNames: () => null,
