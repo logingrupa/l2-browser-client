@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { NativeActorClock } from "../../src/assets/native/NativeActor";
 import { parseActorClipEvents, type ActorClipEvent } from "../../src/assets/native/actorClipEvents";
 import type { NativeCatalogIndex, NativeCatalogLookup } from "../../src/assets/native/nativeCatalogIndex";
+import type { WeaponHandnessOfItem } from "../../src/assets/native/weapongrpHandness";
 import type { NativeCombatAudioBundle } from "../../src/audio/loadNativeCombatAudio";
 import { nativeCombatConfigNumberName } from "../../src/audio/nativeCombatConfigNumbers";
 import { nativePlaySoundGain } from "../../src/audio/nativePlaySoundGain";
@@ -70,8 +71,10 @@ function fakeMixer() {
   };
 }
 
+const unlistedHandness: WeaponHandnessOfItem = () => Promise.resolve({ status: "unlisted" });
+
 function wiredWithFakes(initialEntities: readonly WorldEntity[] = [], appRandDraws: number[] = [],
-  actionCueClipsByEntity: ReadonlyMap<string, ReadonlySet<string>> = new Map()) {
+  actionCueClipsByEntity: ReadonlyMap<string, ReadonlySet<string>> = new Map(), handnessOfItem: WeaponHandnessOfItem = unlistedHandness) {
   const listeners = new Set<(event: WorldEvent) => void>();
   const adapter = { subscribe(listener: (event: WorldEvent) => void) { listeners.add(listener); return () => { listeners.delete(listener); }; } };
   const emit = (event: WorldEvent) => { for (const listener of [...listeners]) listener(event); };
@@ -80,7 +83,7 @@ function wiredWithFakes(initialEntities: readonly WorldEntity[] = [], appRandDra
   const changes = vi.fn();
   const sounds = wireSpawnedActorSounds({ adapter, catalogIndex, mixer, signal: lifetime.signal,
     initialSpawns: initialEntities.map(initial => ({ type: "spawn", entity: initial, collision: null })),
-    actionCueClips: entityId => actionCueClipsByEntity.get(entityId) ?? new Set(), appRand: () => appRandDraws.shift() ?? 0,
+    actionCueClips: entityId => actionCueClipsByEntity.get(entityId) ?? new Set(), appRand: () => appRandDraws.shift() ?? 0, handnessOfItem,
     clipEvents: entityId => listedClipEvents.get(entityId) ?? null, clipClock: entityId => clocks.get(entityId) ?? null,
     location: () => null, listener: () => null });
   const unsubscribeChanges = sounds.subscribe(changes);
@@ -92,7 +95,7 @@ function wiredWithFakes(initialEntities: readonly WorldEntity[] = [], appRandDra
 }
 
 async function settle() {
-  for (let turn = 0; turn < 5; turn += 1) await Promise.resolve();
+  await new Promise(resolve => setTimeout(resolve, 0));
 }
 
 const texts = (sounds: ReturnType<typeof wiredWithFakes>["sounds"]) => sounds.entries().map(entry => entry.text);
@@ -337,15 +340,89 @@ describe("local player and combat sounds through the spawned actor sound wiring"
     expect(mixer.voices).toHaveLength(4);
   });
 
-  it("lists the attack voice of a pawn whose hand slots are undecoded and drops the group bundle", async () => {
+  it("lists the attack voice of a pawn whose sole hand item weapongrp does not list and drops the group bundle", async () => {
     const { emit, sounds, mixer, lifetime } = wiredWithFakes([localPlayer]);
     const keysOf = (calls: readonly unknown[][]) => calls.map(call => call[0]).sort();
     await settle();
     emit({ type: "update", entity: { ...localPlayer, equipment: { "body-part:7": 2369 } } });
+    await settle();
     expect(texts(sounds)).toEqual(["local-player: actor-sounds:character:0 loaded, waiting for the native model clip list; " +
-      "attack voice attack-voice-hand-slot-undecoded:2369"]);
+      "attack voice skill-anim-hand-slot-undecoded:2369"]);
     expect(keysOf(mixer.release.mock.calls)).toEqual([voiceKey]);
     lifetime.abort();
     expect(keysOf(mixer.release.mock.calls)).toEqual(keysOf(mixer.register.mock.calls));
+  });
+
+  describe("an armed attacker", () => {
+    const servedHandnessOneItemId = 7826, shieldItemId = 18;
+    const oneHandedVoiceObject = "ChrSound.MHFighter_Normal_Attack.MHFighter_1H_Atk_1", oneHandedVoiceKey = "native-combat:voice-1hs-1";
+    const oneHandedVoiceBundle: NativeCombatAudioBundle = { id: "actor-sounds:character:0:attack-voice:1", manifestSha256: "b".repeat(64), configNumbers: new Map(),
+      sounds: [{ key: oneHandedVoiceKey, bytes: new Uint8Array([6]) }],
+      selections: [{ id: "character-0-chargrp-attack-voice-group-1", kind: "actor", label: "Fighter attackVoice group 1", table: "chargrp", rowOrdinal: 0, numeric: {},
+        roles: { attackVoice: soundSetOf("character-0-chargrp-attack-voice-group-1", "chargrp", "voice_snd_1hs", oneHandedVoiceObject, oneHandedVoiceKey) } }] };
+    const handnessOneWeapon: WeaponHandnessOfItem = itemId => Promise.resolve(itemId === servedHandnessOneItemId
+      ? { status: "listed", record: { tag: 0, handness: 1 } } : { status: "unlisted" });
+    const armed = (equipment: NonNullable<WorldEntity["equipment"]>): WorldEvent => ({ type: "update", entity: { ...localPlayer, equipment } });
+
+    beforeEach(() => { servedBundles.set(oneHandedVoiceBundle.id, oneHandedVoiceBundle); });
+
+    it("loads attack voice group 1 for a sole handness 1 weapongrp item, lists its voice under attack-clip-weapon-type-unported and lists the unbuilt weapongrp attackItem bundle", async () => {
+      const { emit, mixer, listedClipEvents, clockAt, sounds } = wiredWithFakes([localPlayer], [0, 70, 0], new Map(), handnessOneWeapon);
+      emit({ type: "spawn", entity: gremlin, collision: null });
+      await settle();
+      emit(armed({ "body-part:7": servedHandnessOneItemId }));
+      expect(texts(sounds)[0]).toMatch(/; attack voice attack-voice-group-resolving$/);
+      await settle();
+      expect(loadedCatalogKeys).toEqual(["character:0", "npc:20001", "character:0:attack-voice:0", "character:0:attack-voice:1"]);
+      expect(texts(sounds)[0]).toMatch(/; attack voice group 1: actor-sounds:character:0:attack-voice:1 loaded$/);
+      expect(mixer.release).toHaveBeenCalledWith(voiceKey);
+      listedClipEvents.set("local-player", attackClipEvents);
+      clockAt("local-player", .9);
+      emit({ type: "update", entity: { ...localPlayer, equipment: { "body-part:7": servedHandnessOneItemId }, animation: "attack", animationSequence: 1 } });
+      emit({ type: "attack", attackerId: "local-player", targetId: gremlin.id, flags: 0, soulshot: false });
+      clockAt("local-player", .1);
+      clockAt("local-player", .5);
+      expect(mixer.voices.map(voice => voice.key)).toEqual([npcDefenseKey, npcDamageKey]);
+      expect(sounds.combatInspection().recent.map(record => [record.role, record.outcome, record.outcome === "played" ? record.object : record.detail])).toEqual([
+        ["attackItem", "listed", "equipped-item-bundles-not-built:weapongrp/attackItem"], ["attackVoice", "listed", "attack-clip-weapon-type-unported:1"],
+        ["defense", "played", npcDefenseObject], ["damage", "played", npcDamageObject]]);
+    });
+
+    it("leaves the attack voice of two hand items unresolved without reading their handness, and drops the group bundle", async () => {
+      const handnessOfItem = vi.fn(handnessOneWeapon);
+      const { emit, sounds, mixer } = wiredWithFakes([localPlayer], [], new Map(), handnessOfItem);
+      await settle();
+      emit(armed({ "body-part:7": servedHandnessOneItemId, "body-part:8": shieldItemId }));
+      await settle();
+      expect(handnessOfItem).not.toHaveBeenCalled();
+      expect(texts(sounds)[0]).toMatch(new RegExp(`; attack voice skill-anim-hand-slot-undecoded:${shieldItemId},${servedHandnessOneItemId}$`));
+      expect(mixer.release).toHaveBeenCalledWith(voiceKey);
+      expect(loadedCatalogKeys).toEqual(["character:0", "character:0:attack-voice:0"]);
+    });
+
+    it("drops a weapon type resolve that the next equipment change superseded", async () => {
+      let settleWeaponHandness: () => void = () => { throw new Error("the weapon handness was never read"); };
+      const pendingWeaponHandness: WeaponHandnessOfItem = () => new Promise(resolve => {
+        settleWeaponHandness = () => resolve({ status: "listed", record: { tag: 0, handness: 1 } });
+      });
+      const { emit, sounds } = wiredWithFakes([localPlayer], [], new Map(), pendingWeaponHandness);
+      await settle();
+      emit(armed({ "body-part:7": servedHandnessOneItemId }));
+      await settle();
+      emit(armed({}));
+      await settle();
+      settleWeaponHandness();
+      await settle();
+      expect(loadedCatalogKeys).toEqual(["character:0", "character:0:attack-voice:0"]);
+      expect(texts(sounds)[0]).toMatch(/; attack voice group 0: actor-sounds:character:0:attack-voice:0 loaded$/);
+    });
+
+    it("names a weapon type read that failed instead of keeping the earlier group", async () => {
+      const { emit, sounds } = wiredWithFakes([localPlayer], [], new Map(), () => Promise.reject(new Error("weapongrp row 3 has no tag and handness")));
+      await settle();
+      emit(armed({ "body-part:7": servedHandnessOneItemId }));
+      await settle();
+      expect(texts(sounds)[0]).toMatch(/; attack voice attack-voice-group-failed: weapongrp row 3 has no tag and handness$/);
+    });
   });
 });

@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { attackVoiceGroupOfEntity } from "../../src/audio/attackVoiceGroup";
+import type { WeaponAnimTypeRead } from "../../src/assets/native/skillAnimationSelection";
 import { nativePlaySoundGain } from "../../src/audio/nativePlaySoundGain";
 import { attackHitBranch } from "../../src/audio/spawnedActorCombatRoutes";
 import { createSpawnedActorCombatSounds } from "../../src/audio/spawnedActorCombatSounds";
 import { actorBundle, attackClip, baseEntity, combatScene, fighterAttackEvents, fighterAttackEventsWithVoice, fighterBundle, gremlinBundleId, gremlinRoles, gremlinRowNumbers,
   soundSet } from "./support/spawnedActorCombatScene";
+
+const servedHandnessOneItemId = 7826;
 
 describe("player combat sounds on a supplied attack", () => {
   it("plays chargrp attackItem at AttackItem, attackVoice at AttackVoice and the npcgrp defense and gated damage at AttackShot, in notify time order", () => {
@@ -165,6 +167,19 @@ describe("player combat sounds on a supplied attack", () => {
     expect(scene.voices).toEqual([]);
   });
 
+  it("lists the attack voice of a resolved weapon type other than 0 under attack-clip-weapon-type-unported without a draw, and plays weapon type 0", () => {
+    const armed = combatScene({ fighterWeaponType: { status: "resolved", weaponType: 1 } });
+    armed.attack(0x80);
+    armed.advanceTo(.32);
+    expect(armed.records()).toEqual([["attackVoice", "listed", "attack-clip-weapon-type-unported:1"]]);
+    expect(armed.voices).toEqual([]);
+    const bareHanded = combatScene({ draws: [0, 0], fighterWeaponType: { status: "resolved", weaponType: 0 } });
+    bareHanded.attack(0x80);
+    bareHanded.advanceTo(.32);
+    expect(bareHanded.records()).toEqual([["attackVoice", "played", expect.any(String)]]);
+    expect(bareHanded.voices.map(voice => voice.key)).toEqual(["key:ChrSound.MHFighter_Atk_1"]);
+  });
+
   it("skips an AttackItem pick whose sound still plays on the attacker, whichever owner started it", () => {
     const scene = combatScene({ draws: [0, 1, 1] });
     scene.pawnSounds.started("local-player", "itemsound.FIST_2", "native-action:1:local-player", 5);
@@ -189,7 +204,7 @@ describe("player combat sounds on a supplied attack", () => {
     const withEmptySlot = { ...fighterBundle, selections: [{ ...fighterBundle.selections[0]!, roles: { ...fighterBundle.selections[0]!.roles,
       attackItem: soundSet("fighter", "chargrp", "attack_sound", ["ItemSound.fist_1"], 3) } }] };
     const combat = createSpawnedActorCombatSounds({ mixer: { startVoice: () => null, stopOwner() {} }, pawnSounds: scene.pawnSounds, appRand: () => 3,
-      actor: entityId => entityId === "local-player" ? { entity: scene.fighter, sounds: { bundleId: withEmptySlot.id, bundle: withEmptySlot, reason: null }, attackVoice: null } : null,
+      actor: entityId => entityId === "local-player" ? { entity: scene.fighter, sounds: { bundleId: withEmptySlot.id, bundle: withEmptySlot, reason: null }, attackVoice: null, weaponType: null } : null,
       clipEvents: () => fighterAttackEvents, clipClock: () => ({ clip: attackClip, mode: "once", elapsedSeconds: .37, durationSeconds: 43 / 30, playing: true, completed: false }),
       location: () => null, listener: () => null });
     combat.recordAttack({ type: "attack", attackerId: "local-player", targetId: "npc-20001-1", flags: 0x80, soulshot: false });
@@ -205,6 +220,20 @@ describe("player combat sounds on a supplied attack", () => {
     expect(scene.records().map(([role, outcome, detail]) => [role, outcome, outcome === "played" ? "" : detail])).toEqual([
       ["attackVoice", "played", ""], ["attackItem", "listed", "attack-item-hand-slot-undecoded:2369"],
       ["defense", "listed", "equipped-item-bundles-not-built:armorgrp/defense"], ["damage", "played", ""]]);
+  });
+
+  it("lists the unbuilt weapongrp attackItem bundle of an attacker whose sole hand item decodes to a weapon type, and the hand slot ids while it does not", () => {
+    const records = (fighterWeaponType: WeaponAnimTypeRead | undefined) => {
+      const scene = combatScene({ draws: [0, 0, 0, 0, 0], fighter: { equipment: { "body-part:7": servedHandnessOneItemId } },
+        ...(fighterWeaponType ? { fighterWeaponType } : {}) });
+      scene.attack(0);
+      scene.advanceTo(.5);
+      return scene.records().filter(([role]) => role === "attackItem");
+    };
+    expect(records({ status: "resolved", weaponType: 1 })).toEqual([["attackItem", "listed", "equipped-item-bundles-not-built:weapongrp/attackItem"]]);
+    expect(records({ status: "unresolved", reason: `skill-anim-hand-slot-undecoded:${servedHandnessOneItemId}` }))
+      .toEqual([["attackItem", "listed", `attack-item-hand-slot-undecoded:${servedHandnessOneItemId}`]]);
+    expect(records(undefined)).toEqual([["attackItem", "listed", `attack-item-hand-slot-undecoded:${servedHandnessOneItemId}`]]);
   });
 
   it("plays the chargrp attackItem of an attacker in upper armor only, and lists the defense of a target with only undecoded body-part items", () => {
@@ -238,7 +267,7 @@ describe("player combat sounds on a supplied attack", () => {
   it("names the open gaps in the inspection and stops the voices of released pawns", () => {
     const scene = combatScene({ draws: [50, 1, 4, 0, 70, 0] });
     const gapNames = scene.combat.inspection().namedGaps.map(gap => gap.name);
-    expect(gapNames).toEqual(["cursed-weapon-level-source", "riding-weapon-type", "soulshot-wire-argument-hop", "shield-defense-fallback",
+    expect(gapNames).toEqual(["cursed-weapon-level-source", "attack-clip-weapon-type-unported", "riding-weapon-type", "soulshot-wire-argument-hop", "shield-defense-fallback",
       "equipped-item-bundles-not-built", "skill-effect-shot-upstream-gates-unaudited", "process-hit-wall-defense-not-ported", "attack-miss-sound-route-unverified"]);
     for (const retiredGap of ["attack-notify-volume-route-unverified", "defense-item-sound-settings-unverified", "attack-voice-threshold-comparison-unverified",
       "npc-attack-item-branch-unverified", "npcgrp-sound-radius-column-binding"]) {
@@ -248,17 +277,5 @@ describe("player combat sounds on a supplied attack", () => {
     scene.advanceTo(.5);
     scene.combat.dispose();
     expect(scene.stoppedOwners.sort()).toEqual(["spawned-actor-combat:local-player", "spawned-actor-combat:npc-20001-1"]);
-  });
-});
-
-describe("attack voice group g from the verified CA-1 rules", () => {
-  it("gives a pawn with no hand slot item group 0, also with only an upper item", () => {
-    expect(attackVoiceGroupOfEntity({})).toEqual({ status: "resolved", group: 0 });
-    expect(attackVoiceGroupOfEntity({ equipment: { upper: 1101 } })).toEqual({ status: "resolved", group: 0 });
-  });
-
-  it("names the undecoded hand slots of a pawn with body-part items instead of guessing its group", () => {
-    expect(attackVoiceGroupOfEntity({ equipment: { "body-part:7": 2369, "body-part:8": 18 } }))
-      .toEqual({ status: "unresolved", reason: "attack-voice-hand-slot-undecoded:18,2369" });
   });
 });

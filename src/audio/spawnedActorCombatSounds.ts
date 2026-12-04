@@ -1,14 +1,16 @@
 import type { NativeActorClock } from "../assets/native/NativeActor";
 import type { ActorClipEvent } from "../assets/native/actorClipEvents";
 import { attackNotifiesByClip, attackShotNotifyType, type AttackNotify } from "../assets/native/nativeClipNotifies";
+import { sortedEquippedBodyPartItemIds } from "../assets/native/nativeEquippedBodyPartItems";
+import { handWeaponType } from "../assets/native/nativeWeaponAnimType";
+import type { WeaponAnimTypeRead } from "../assets/native/skillAnimationSelection";
 import type { WorldEntity, WorldEvent } from "../world/worldTypes";
-import { undecodedHandSlotItemIds } from "./attackVoiceGroup";
 import { createClipCueCursor, type ClipCueCursor } from "./clipCueCursor";
 import type { NativeCombatAudioBundle, NativeCombatSoundSet } from "./loadNativeCombatAudio";
 import type { NativePawnSoundLedger } from "./nativePawnSounds";
 import { distanceUnitsBetween, nativePlaySoundGain, playSoundVolumeArgument } from "./nativePlaySoundGain";
 import {
-  appRandPercentRange, attackHitBranch, attackItemSoundSettings, attackVoiceSoundSettings, damageSoundSettings, defenseSoundSettings,
+  appRandPercentRange, attackClipWeaponTypeUnportedGapName, attackHitBranch, attackItemSoundSettings, attackVoiceSoundSettings, damageSoundSettings, defenseSoundSettings,
   isNoneSoundName, isNpcPawn, npcAttackItemNoneNameReason, percentGatePasses, roleSoundSet, spawnedActorCombatNamedGaps,
   type CombatNamedGap, type CombatPlaySoundSettings, type CombatSettingsRead,
 } from "./spawnedActorCombatRoutes";
@@ -29,6 +31,7 @@ export interface SpawnedActorCombatActor {
   readonly entity: WorldEntity;
   readonly sounds: CombatActorBundle | null;
   readonly attackVoice: CombatActorBundle | null;
+  readonly weaponType: WeaponAnimTypeRead | null;
 }
 
 export interface SpawnedActorCombatSoundRecord {
@@ -159,9 +162,11 @@ export function createSpawnedActorCombatSounds(options: SpawnedActorCombatSounds
 
   const attackItemSound = (attempt: CombatSoundAttempt, attacker: SpawnedActorCombatActor) => {
     const pawnId = attacker.entity.id;
-    const handSlotItemIds = undecodedHandSlotItemIds(attacker.entity);
+    const handSlotItemIds = sortedEquippedBodyPartItemIds(attacker.entity.equipment);
     if (handSlotItemIds.length > 0) {
-      remember(attempt, { role: "attackItem", pawnId, outcome: "listed", detail: `attack-item-hand-slot-undecoded:${handSlotItemIds.join(",")}` }); return;
+      const detail = attacker.weaponType?.status === "resolved" ? "equipped-item-bundles-not-built:weapongrp/attackItem"
+        : `attack-item-hand-slot-undecoded:${handSlotItemIds.join(",")}`;
+      remember(attempt, { role: "attackItem", pawnId, outcome: "listed", detail }); return;
     }
     const bundle = loadedBundleOrReason(attacker.sounds, `actor-sounds-key-absent:${pawnId}`);
     if ("reason" in bundle) { remember(attempt, { role: "attackItem", pawnId, outcome: "listed", detail: bundle.reason }); return; }
@@ -174,6 +179,10 @@ export function createSpawnedActorCombatSounds(options: SpawnedActorCombatSounds
   const attackVoiceSound = (attempt: CombatSoundAttempt, attacker: SpawnedActorCombatActor, notify: AttackNotify) => {
     const pawnId = attacker.entity.id;
     if (isNpcPawn(attacker.entity)) { remember(attempt, { role: "attackVoice", pawnId, outcome: "skipped", detail: "attack-voice-npc-attacker-rejected" }); return; }
+    const weaponType = attacker.weaponType;
+    if (weaponType?.status === "resolved" && weaponType.weaponType !== handWeaponType) {
+      remember(attempt, { role: "attackVoice", pawnId, outcome: "listed", detail: `${attackClipWeaponTypeUnportedGapName}:${weaponType.weaponType}` }); return;
+    }
     const settings = settingsOrList(attempt, "attackVoice", pawnId, attackVoiceSoundSettings(notify));
     if (!settings) return;
     const voiceBundle = loadedBundleOrReason(attacker.attackVoice, `attack-voice-group-absent:${pawnId}`);
@@ -207,7 +216,7 @@ export function createSpawnedActorCombatSounds(options: SpawnedActorCombatSounds
     if (target.equipment?.upper !== undefined) {
       remember(attempt, { role: "defense", pawnId: target.id, outcome: "listed", detail: "equipped-item-bundles-not-built:armorgrp/defense" }); return;
     }
-    const handSlotItemIds = undecodedHandSlotItemIds(target);
+    const handSlotItemIds = sortedEquippedBodyPartItemIds(target.equipment);
     if (handSlotItemIds.length > 0) {
       remember(attempt, { role: "defense", pawnId: target.id, outcome: "listed", detail: `defense-armor-slot-undecoded:${handSlotItemIds.join(",")}` }); return;
     }

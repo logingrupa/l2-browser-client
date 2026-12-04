@@ -1,5 +1,6 @@
 import type { NativeActorClock } from "../../../src/assets/native/NativeActor";
 import { parseActorClipEvents, type ActorClipEvent } from "../../../src/assets/native/actorClipEvents";
+import type { WeaponAnimTypeRead } from "../../../src/assets/native/skillAnimationSelection";
 import type { NativeCombatAudioBundle, NativeCombatRole, NativeCombatSoundSet } from "../../../src/audio/loadNativeCombatAudio";
 import { nativeCombatConfigNumberName } from "../../../src/audio/nativeCombatConfigNumbers";
 import { nativePawnSoundLedger } from "../../../src/audio/nativePawnSounds";
@@ -56,6 +57,7 @@ export const fighterAttackEvents = fighterAttackEventsWithVoice({ Random: 50, Vo
 interface CombatSceneOptions {
   readonly draws?: number[];
   readonly fighter?: Partial<WorldEntity>;
+  readonly fighterWeaponType?: WeaponAnimTypeRead;
   readonly target?: WorldEntity;
   readonly npcAttacker?: boolean;
   readonly attackerBundle?: NativeCombatAudioBundle;
@@ -85,8 +87,8 @@ export function combatScene(options: CombatSceneOptions = {}) {
   const targetBundle = options.targetBundle ?? (target.npcId === undefined ? fighterBundle : gremlinBundle);
   const bundles = new Map<string, Omit<SpawnedActorCombatActor, "entity">>([
     [fighter.id, { sounds: { bundleId: attackerBundle.id, bundle: attackerBundle, reason: null },
-      attackVoice: { bundleId: fighterVoiceBundle.id, bundle: fighterVoiceBundle, reason: null } }],
-    [target.id, { sounds: { bundleId: targetBundle.id, bundle: targetBundle, reason: null }, attackVoice: null }],
+      attackVoice: { bundleId: fighterVoiceBundle.id, bundle: fighterVoiceBundle, reason: null }, weaponType: options.fighterWeaponType ?? null }],
+    [target.id, { sounds: { bundleId: targetBundle.id, bundle: targetBundle, reason: null }, attackVoice: null, weaponType: null }],
   ]);
   const entities = new Map([[fighter.id, fighter], [target.id, target]]);
   let clock: NativeActorClock | null = null;

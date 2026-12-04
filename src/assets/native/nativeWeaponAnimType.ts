@@ -1,9 +1,9 @@
 import type { WorldEntity } from "../../world/worldTypes";
-import { equippedBodyPartItemIds } from "./nativeEquippedBodyPartItems";
+import { sortedEquippedBodyPartItemIds } from "./nativeEquippedBodyPartItems";
 import type { WeaponAnimTypeRead } from "./skillAnimationSelection";
 import type { WeaponHandnessOfItem } from "./weapongrpHandness";
 
-const handWeaponType = 0;
+export const handWeaponType = 0;
 const weaponRecordTag = 0;
 const handnessGivingOneHandedTypeInEveryHandSlot = 1;
 const oneHandedWeaponType = 1;
@@ -13,7 +13,7 @@ function handSlotUndecodedReason(itemIds: readonly number[]): WeaponAnimTypeRead
 }
 
 export async function resolveEquippedWeaponAnimType(equipment: WorldEntity["equipment"], handnessOfItem: WeaponHandnessOfItem): Promise<WeaponAnimTypeRead> {
-  const itemIds = [...equippedBodyPartItemIds(equipment).values()].sort((first, second) => first - second);
+  const itemIds = sortedEquippedBodyPartItemIds(equipment);
   const [soleItemId] = itemIds;
   if (soleItemId === undefined) return { status: "resolved", weaponType: handWeaponType };
   if (itemIds.length > 1) return handSlotUndecodedReason(itemIds);
