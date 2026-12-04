@@ -20,7 +20,7 @@ export function syntheticFootstepNotifyRow(banks: FootstepBankNames = syntheticF
 
 export function terrainFootstepContext(patch: Partial<FootstepNotifyContext> = {}): FootstepNotifyContext {
   return { moveByte: 1, boots: null, base: { kind: "terrain", actor: "TerrainInfo0" }, footVolume: defaultPhysicsVolume, bodyVolume: defaultPhysicsVolume,
-    decoGrassCount: null, isLocalPawn: true, stepSoundNames: () => null, ...patch };
+    decoGrassCount: 0, isLocalPawn: true, stepSoundNames: () => null, ...patch };
 }
 
 export const moveByteOfTestGait = (gait: "walk" | "run") => gait === "walk" ? 0 : 1;

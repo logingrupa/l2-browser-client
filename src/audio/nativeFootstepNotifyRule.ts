@@ -1,3 +1,5 @@
+import { playSoundVolumeArgument } from "./nativePlaySoundGain";
+
 export const footstepNotifyBankProperties = [
   "DefaultWalkSound", "DefaultRunSound", "GrassWalkSound", "GrassRunSound",
   "WaterWalkSound", "WaterRunSound", "DefaultActorWalkSound", "DefaultActorRunSound",
@@ -18,7 +20,6 @@ const meshSecondSlotDrawHit = 1;
 const stepSoundIdMinimum = 1;
 const stepSoundIdMaximum = 1000;
 const grassDecoCountMinimum = 2;
-const playSoundVolumeScale = 255;
 const playSoundPitch = 1;
 
 export const footstepSoundType = { grass: 0, terrainDefault: 1, water: 2, actorDefault: 3 } as const;
@@ -76,11 +77,12 @@ export interface FootstepNotifyContext {
 
 export type FootstepNotifyBranch =
   | "gate-rejected" | "base" | "base-unresolved" | "water" | "water-silent" | "step-volume" | "volume-unresolved"
-  | "no-base" | "actor-default" | "grass" | "terrain-default";
+  | "no-base" | "actor-default" | "grass" | "terrain-default" | "terrain-unresolved";
 
 export interface FootstepNotifyPlay {
   readonly layer: "boots" | "surface";
   readonly name: string;
+  readonly volumeByte: number;
   readonly gain: number;
   readonly radius: number | null;
   readonly pitch: number;
@@ -156,7 +158,7 @@ export function resolveFootstepNotify(row: FootstepNotifyRow, context: FootstepN
   const radius = row.radius === 0 ? null : row.radius;
   if (radius === null) gaps.push(footstepNotifyGaps.defaultRadiusUnresolved);
   const play = (layer: FootstepNotifyPlay["layer"], name: string | null) => {
-    if (name !== null) plays.push({ layer, name, gain: row.volume / playSoundVolumeScale, radius, pitch: playSoundPitch });
+    if (name !== null) plays.push({ layer, name, volumeByte: row.volume, gain: playSoundVolumeArgument(row.volume), radius, pitch: playSoundPitch });
   };
   const finish = (branch: FootstepNotifyBranch, soundType: FootstepSoundType | null = null): FootstepNotifyResult =>
     ({ branch, random, soundType, plays, gaps });
@@ -196,8 +198,11 @@ export function resolveFootstepNotify(row: FootstepNotifyRow, context: FootstepN
       if (body !== null && body.water) return finish("water-silent");
       return surfaceFromBank("water", footstepSoundType.water);
     }
-    if (foot.stepVolume === null) gaps.push(footstepNotifyGaps.stepVolumeFlagNotServed);
-    if (foot.stepVolume === true) {
+    if (foot.stepVolume === null) {
+      gaps.push(footstepNotifyGaps.stepVolumeFlagNotServed);
+      return finish("volume-unresolved");
+    }
+    if (foot.stepVolume) {
       const name = stepVolumeSound(foot, context, draw);
       if (name !== null) gaps.push(footstepNotifyGaps.stepVolumeSoundPackageUnresolved);
       play("surface", name);
@@ -207,7 +212,11 @@ export function resolveFootstepNotify(row: FootstepNotifyRow, context: FootstepN
 
   if (base.kind === "none") return finish("no-base");
   if (base.kind === "actor") return surfaceFromBank("actor-default", footstepSoundType.actorDefault);
-  if (context.isLocalPawn && context.decoGrassCount === null) gaps.push(footstepNotifyGaps.decoGrassCountUnresolved);
-  const grass = context.isLocalPawn && context.decoGrassCount !== null && context.decoGrassCount >= grassDecoCountMinimum;
-  return grass ? surfaceFromBank("grass", footstepSoundType.grass) : surfaceFromBank("terrain-default", footstepSoundType.terrainDefault);
+  if (!context.isLocalPawn) return surfaceFromBank("terrain-default", footstepSoundType.terrainDefault);
+  if (context.decoGrassCount === null) {
+    gaps.push(footstepNotifyGaps.decoGrassCountUnresolved);
+    return finish("terrain-unresolved");
+  }
+  return context.decoGrassCount >= grassDecoCountMinimum
+    ? surfaceFromBank("grass", footstepSoundType.grass) : surfaceFromBank("terrain-default", footstepSoundType.terrainDefault);
 }

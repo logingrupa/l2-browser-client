@@ -107,7 +107,7 @@ Status: rule unit-tested against the FS-1 captures; browser check written, run b
 
 - Rule: `src/audio/nativeFootstepNotifyRule.ts` from FS-1 `report.md` and FS-2 `verified-fs2.md` (rea-in 20261130). `tests/unit/nativeFootstepNotifyRule.test.ts` replays steps.jsonl rows 1-6, 9, 12-33, 40-69 and boots.jsonl 1-7 from `tests/fixtures/audio/footstep-notify-fs1.json` (sources pinned by SHA-256) and checks the 8 banks of the served fighter archive `6067ec42...`.
 - Wiring: notify rows 716/717 (walk) and 740/742 (run) from the fighter archive; Base from the movement floor (BSP is LevelInfo, a static mesh joins the placement audio `84a72587...` slots); foot and body physics volumes; placement WAVs registered in the mixer.
-- Audible after merge: the StaticMeshActor1910 wood stair, wood_walk_01 or Wood_Walk_03 in both gaits, gain 250/255, radius 30. Other surfaces resolve their Sound name and stay silent as `bank-not-served`.
+- Audible after merge: the StaticMeshActor1910 wood stair, wood_walk_01 or Wood_Walk_03 in both gaits, Volume 250, radius 30, through the shared ALAudio PlaySound gain (`nativePlaySoundGain`). Other surfaces stay silent as `bank-not-served`; local terrain (no deco count) and non-default foot volumes (no step flag) stay silent as unresolved.
 - Gaps: `stepsound-banks-not-served` (U1, U2), `explicit-sound-notify-unverified`, `deco-grass-no-tile-scoped-source` (U4), `boots-item-not-wired` (S6), `step-volume-not-served` (U3), `footstep-attenuation-unverified`.
 - Check: `tests/browser/sandbox-footsteps.spec.ts` (listed only in the lane).
 

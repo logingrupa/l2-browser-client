@@ -184,7 +184,7 @@ describe("notify gate and move byte", () => {
 
   it("plays at gain Volume/255, the authored radius and pitch 1, and names an unresolved default radius", () => {
     const [play] = resolveFootstepNotify(notifyRow, terrainContext, scriptedDraws([0, 0])).plays;
-    expect(play).toEqual({ layer: "surface", name: "StepSound.Default.default_walk_01", gain: 250 / 255, radius: 30, pitch: 1 });
+    expect(play).toEqual({ layer: "surface", name: "StepSound.Default.default_walk_01", volumeByte: 250, gain: Math.fround(250 / 255), radius: 30, pitch: 1 });
     const zeroRadius = resolveFootstepNotify({ ...notifyRow, radius: 0 }, terrainContext, scriptedDraws([0, 0]));
     expect(zeroRadius.plays[0]!.radius).toBeNull();
     expect(zeroRadius.gaps).toContain(footstepNotifyGaps.defaultRadiusUnresolved);
@@ -249,11 +249,13 @@ describe("foot and body volume", () => {
     }
   });
 
-  it("names the unserved step volume flag and continues to the Base", () => {
+  it("keeps a dry foot volume with an unserved step volume flag silent instead of continuing to the Base", () => {
     const unserved = { name: "WaterVolumeDry", water: false, stepVolume: null, stepSoundId: null };
-    const result = resolveFootstepNotify(notifyRow, { ...terrainContext, footVolume: unserved }, scriptedDraws([0, 0]));
-    expect(result.branch).toBe("terrain-default");
-    expect(result.gaps).toContain(footstepNotifyGaps.stepVolumeFlagNotServed);
+    expect(resolveFootstepNotify(notifyRow, { ...terrainContext, footVolume: unserved }, scriptedDraws([0])))
+      .toMatchObject({ branch: "volume-unresolved", plays: [], gaps: [footstepNotifyGaps.stepVolumeFlagNotServed] });
+    const levelInfo: FootstepBase = { kind: "actor", actor: "LevelInfo0", stepSounds: null };
+    expect(resolveFootstepNotify(notifyRow, { ...terrainContext, base: levelInfo, footVolume: unserved }, scriptedDraws([0])))
+      .toMatchObject({ branch: "volume-unresolved", plays: [] });
   });
 });
 
@@ -274,14 +276,14 @@ describe("Base", () => {
     }
   });
 
-  it("plays grass on terrain only for the local pawn with a deco count of at least 2", () => {
+  it("plays grass on terrain only for the local pawn with a deco count of at least 2 and keeps an unresolved local count silent", () => {
     const at = (decoGrassCount: number | null, isLocalPawn = true) =>
       resolveFootstepNotify(notifyRow, { ...terrainContext, decoGrassCount, isLocalPawn }, scriptedDraws([0, 0]));
     expect(at(2).branch).toBe("grass");
     expect(at(1).branch).toBe("terrain-default");
     expect(at(17, false).branch).toBe("terrain-default");
-    expect(at(null)).toMatchObject({ branch: "terrain-default", gaps: [footstepNotifyGaps.decoGrassCountUnresolved] });
-    expect(at(null, false).gaps).toEqual([]);
+    expect(at(null)).toMatchObject({ branch: "terrain-unresolved", plays: [], soundType: null, gaps: [footstepNotifyGaps.decoGrassCountUnresolved] });
+    expect(at(null, false)).toMatchObject({ branch: "terrain-default", gaps: [] });
   });
 });
 

@@ -7,9 +7,11 @@ import {
 } from "../../src/audio/footstepSurfaces";
 import type { FootstepNotifyContext } from "../../src/audio/nativeFootstepNotifyRule";
 import {
-  createNativeFootstepPreview, footstepAttenuation, NATIVE_FOOTSTEP_WORLD_DEFAULT, type NativeFootstepDefinition, type NativeFootstepPreview,
+  createNativeFootstepPreview, NATIVE_FOOTSTEP_WORLD_DEFAULT, type NativeFootstepDefinition, type NativeFootstepPreview,
   type NativeFootstepPreviewOptions, type NativeFootstepSurfaceSelection,
 } from "../../src/audio/nativeFootstepPreview";
+import { nativeAudioSubsystemSoundVolume } from "../../src/audio/nativeAudioSubsystemSoundVolume";
+import { nativePlaySoundGain } from "../../src/audio/nativePlaySoundGain";
 import { moveByteOfTestGait, servedFootstepRadius, servedFootstepVolume, syntheticFootstepBanks, syntheticFootstepNotifyRow, terrainFootstepContext } from "../fixtures/footstepNotifyFixture";
 
 const asset = { manifest: { id: "synthetic:human", kind: "model" }, files: new Map() } as unknown as AssetPackage;
@@ -87,7 +89,7 @@ describe("Auto footsteps through the native notify rule", () => {
     expect(preview.latest()).toMatchObject({ gait: "run", branch: "actor-default", context: { moveByte: 1, base: "LevelInfo" } });
   });
 
-  it("plays grass on terrain only for the local pawn with a deco count of at least 2 and names an unresolved count", () => {
+  it("plays grass on terrain only for the local pawn with a deco count of at least 2 and keeps an unresolved count silent", () => {
     let patch: Partial<FootstepNotifyContext> = { decoGrassCount: 3 };
     const { output, preview, player } = setup({ notifyContext: (owner, gait) => contextFor(patch)(owner, gait), initialSelection: NATIVE_FOOTSTEP_WORLD_DEFAULT });
     player.start(clock(0)); player.advance(clock(0), clock(.3));
@@ -95,9 +97,10 @@ describe("Auto footsteps through the native notify rule", () => {
     patch = { decoGrassCount: 9, isLocalPawn: false }; player.advance(clock(.8), clock(1.3));
     patch = { decoGrassCount: null }; player.advance(clock(1.3), clock(1.8));
     expect(keys(output)).toEqual(["native-stepsound:stepsound.Grass.Grass_Run_01", "native-stepsound:stepsound.Default.Default_Run_01",
-      "native-stepsound:stepsound.Default.Default_Run_01", "native-stepsound:stepsound.Default.Default_Run_01"]);
+      "native-stepsound:stepsound.Default.Default_Run_01"]);
     expect(preview.inspection().recent.map(row => [row.branch, row.gaps])).toEqual([["grass", []], ["terrain-default", []], ["terrain-default", []],
-      ["terrain-default", ["grass count unresolved"]]]);
+      ["terrain-unresolved", ["grass count unresolved"]]]);
+    expect(preview.latest()).toMatchObject({ reason: "context-unresolved", plays: [] });
   });
 
   it("takes walk/run from the movement state, not the playing clip", () => {
@@ -135,7 +138,7 @@ describe("Auto footsteps through the native notify rule", () => {
     expect(gated.latest()).toMatchObject({ branch: "gate-rejected", reason: "native-silent", plays: [], random: { value: 5 } });
   });
 
-  it("plays at the pawn with gain Volume/255 and the labelled ambient curve, falling back to non-spatial without a listener", () => {
+  it("plays at the pawn with the shared ALAudio PlaySound gain of the notify Volume and Radius, falling back to non-spatial without a listener", () => {
     const voices: WorldAudioVoiceOptions[] = [];
     const output = { ...mixer(), startVoice: vi.fn((key: string, options: WorldAudioVoiceOptions): WorldAudioVoice | null => {
       voices.push(options);
@@ -149,11 +152,12 @@ describe("Auto footsteps through the native notify rule", () => {
     previews.push(preview);
     const local = preview.bindActor("local-player", asset), remote = preview.bindActor("remote", asset);
     local.start(clock(0)); local.advance(clock(0), clock(.3));
-    expect(voices[0]).toMatchObject({ bus: "effects", position: [1, 0, 0] }); expect(voices[0]!.gain).toBeCloseTo(servedFootstepVolume / 255, 12);
+    expect(voices[0]).toMatchObject({ bus: "effects", position: [1, 0, 0] }); expect(voices[0]!.gain).toBe(nativePlaySoundGain(servedFootstepVolume, servedFootstepRadius, 0).gain);
+    expect(voices[0]!.gain).toBeCloseTo(servedFootstepVolume / 255 * nativeAudioSubsystemSoundVolume.value, 12);
     expect(preview.latest()).toMatchObject({ reason: "played", plays: [{ spatial: { distanceUnits: 0 }, playback: { contextTime: 2 } }] });
     remote.start(clock(0)); remote.advance(clock(0), clock(.3));
-    expect(voices[1]!.gain).toBeCloseTo(servedFootstepVolume / 255 * footstepAttenuation(150, servedFootstepRadius), 12);
-    expect(footstepAttenuation(150, servedFootstepRadius)).toBeCloseTo((1500 - 150) / 1500 * 30 / 90, 12);
+    expect(voices[1]!.gain).toBe(nativePlaySoundGain(servedFootstepVolume, servedFootstepRadius, 150).gain);
+    expect(preview.latest()!.plays[0]!.gain).toBe(Math.fround(servedFootstepVolume / 255));
     listener = null; local.advance(clock(.3), clock(.8));
     expect(output.play).toHaveBeenCalledTimes(1); expect(preview.latest()!.plays[0]!.spatial).toBeNull();
   });

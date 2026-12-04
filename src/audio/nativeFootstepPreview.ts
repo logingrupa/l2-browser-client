@@ -3,6 +3,7 @@ import type { NativeActorClock } from "../assets/native/NativeActor";
 import { nativeSoundEventsBetween, type NativeSoundEvent } from "../assets/package/nativeEventAudio";
 import type { NativeActionCuePlayer } from "./nativeActionCuePreview";
 import type { WorldAudioMixer, WorldAudioPlaybackReceipt, WorldAudioVector } from "./WorldAudioMixer";
+import { nativePlaySoundGain, playSoundVolumeArgument } from "./nativePlaySoundGain";
 import {
   createFootstepRandom, isFootstepSurface, isFootstepVariation, pickVariation, surfaceClips, FOOTSTEP_RANDOM_SEED,
   type FootstepGait, type FootstepSurfaceId, type FootstepVariation, type StepSoundClip, type StepSoundLibrary,
@@ -20,16 +21,8 @@ export interface NativeFootstepSurfaceSelection {
 }
 export const NATIVE_FOOTSTEP_WORLD_DEFAULT: NativeFootstepSurfaceSelection = Object.freeze({ mode: "auto", surface: "Default", variation: "random" });
 export const NATIVE_FOOTSTEP_MODE_LABELS: Readonly<Record<NativeFootstepMode, string>> = { auto: "Auto (native notify rule)", manual: "Manual", off: "Off" };
-export const footstepAttenuationLabel = "presentation choice: ambient curve (linear 50·R range × OpenAL inverse clamped, rolloff 0.5)";
-
-const attenuationRangeRadii = 50;
-const attenuationRolloff = .5;
-export function footstepAttenuation(distanceUnits: number, radius: number): number {
-  if (!Number.isFinite(distanceUnits) || distanceUnits <= 0) return 1;
-  const range = radius * attenuationRangeRadii;
-  if (distanceUnits >= range) return 0;
-  return (range - distanceUnits) / range * (distanceUnits > radius ? radius / (radius + attenuationRolloff * (distanceUnits - radius)) : 1);
-}
+export const footstepAttenuationLabel = "ALAudio PlaySound gain shared with skill, combat and ambience sounds (SoundVolume × linear 50·R × OpenAL inverse clamped); "
+  + "that footsteps reach this path is unverified (footstep-attenuation-unverified)";
 
 export interface NativeFootstepEvent {
   readonly ordinal: number;
@@ -145,7 +138,14 @@ export interface NativeFootstepPreviewOptions {
 type Mixer = Pick<WorldAudioMixer, "play" | "stopOwner"> & Partial<Pick<WorldAudioMixer, "startVoice">>;
 interface TimingEvent extends NativeSoundEvent { source: NativeFootstepEvent }
 interface Definition extends NativeFootstepDefinition { timeline: readonly TimingEvent[] }
-interface PlayRequest { readonly layer: FootstepNotifyPlay["layer"]; readonly name: string; readonly key: string | null; readonly gain: number; readonly radius: number | null }
+interface PlayRequest {
+  readonly layer: FootstepNotifyPlay["layer"];
+  readonly name: string;
+  readonly key: string | null;
+  readonly volumeByte: number;
+  readonly gain: number;
+  readonly radius: number | null;
+}
 interface Selection {
   readonly branch: FootstepNotifyBranch | null;
   readonly random: NativeFootstepDispatch["random"];
@@ -157,10 +157,9 @@ interface Selection {
   readonly silentReason: NativeFootstepDispatchReason;
 }
 const modes: readonly NativeFootstepMode[] = ["auto", "manual", "off"];
-const contextUnresolvedBranches: ReadonlySet<FootstepNotifyBranch> = new Set(["base-unresolved", "volume-unresolved"]);
+const contextUnresolvedBranches: ReadonlySet<FootstepNotifyBranch> = new Set(["base-unresolved", "volume-unresolved", "terrain-unresolved"]);
 const maximumRecentDispatches = 64;
 const appRandRange = 0x1_0000_0000;
-const playSoundVolumeScale = 255;
 const nonempty = (value: unknown): value is string => typeof value === "string" && value.trim().length > 0 && value.length <= 1024;
 const object = (value: unknown): boolean => value !== null && typeof value === "object" && !Array.isArray(value);
 function requireValue(condition: unknown, message: string): asserts condition { if (!condition) throw new TypeError(`Native footstep preview: ${message}`); }
@@ -249,16 +248,16 @@ export function createNativeFootstepPreview(definitions: readonly NativeFootstep
     const result = resolveFootstepNotify(event.notifyRow, context, appRand);
     return { branch: result.branch, random: result.random, gaps: result.gaps, surface: null, variationIndex: null,
       context: { moveByte: context.moveByte, base: footstepBaseLabel(context.base), footVolume: context.footVolume?.name ?? null, bodyVolume: context.bodyVolume?.name ?? null },
-      requests: result.plays.map(play => ({ layer: play.layer, name: play.name, key: soundKey(play.name), gain: play.gain, radius: play.radius })),
+      requests: result.plays.map(play => ({ layer: play.layer, name: play.name, key: soundKey(play.name), volumeByte: play.volumeByte, gain: play.gain, radius: play.radius })),
       silentReason: contextUnresolvedBranches.has(result.branch) ? "context-unresolved" : "native-silent" };
   };
   const selectManual = (event: NativeFootstepEvent, gait: FootstepGait): Selection => {
-    const gain = event.notifyRow.volume / playSoundVolumeScale, radius = event.notifyRow.radius === 0 ? null : event.notifyRow.radius;
+    const volumeByte = event.notifyRow.volume, gain = playSoundVolumeArgument(volumeByte), radius = event.notifyRow.radius === 0 ? null : event.notifyRow.radius;
     const boots = bootsLayer && library?.boots.length ? pickVariation(library.boots, "random", random) : null;
     const picked = pickVariation(surfaceClips(library, chosen.surface, gait), chosen.variation, random);
     const requests: PlayRequest[] = [
-      ...(boots ? [{ layer: "boots" as const, name: boots.clip.object, key: boots.clip.key, gain, radius }] : []),
-      ...(picked ? [{ layer: "surface" as const, name: picked.clip.object, key: picked.clip.key, gain, radius }] : []),
+      ...(boots ? [{ layer: "boots" as const, name: boots.clip.object, key: boots.clip.key, volumeByte, gain, radius }] : []),
+      ...(picked ? [{ layer: "surface" as const, name: picked.clip.object, key: picked.clip.key, volumeByte, gain, radius }] : []),
     ];
     return { ...silentSelection, surface: chosen.surface, variationIndex: picked?.index ?? null, requests, silentReason: "unresolved-selection" };
   };
@@ -273,7 +272,7 @@ export function createNativeFootstepPreview(definitions: readonly NativeFootstep
     }
     if (request.radius === null) return dispatched("radius-unresolved");
     const distanceUnits = Math.hypot(position[0] - listener[0], position[1] - listener[1], position[2] - listener[2]) * spatialOptions.sourceUnitsPerMetre;
-    const gain = Math.min(1, Math.max(0, request.gain * footstepAttenuation(distanceUnits, request.radius)));
+    const gain = nativePlaySoundGain(request.volumeByte, request.radius, distanceUnits).gain;
     const voice = gain > 0 ? mixer.startVoice(request.key, { bus: "effects", owner, gain, position, offsetSeconds: offset }) : null;
     const playback = voice ? { id: voice.id, key: request.key, owner, contextTime: voice.startedAt, offsetSeconds: offset, durationSeconds: voice.durationSeconds } : null;
     return dispatched(playback ? "played" : "mixer-rejected", playback, { gain, distanceUnits, position: copyVector(position) });

@@ -21,7 +21,7 @@ export interface NativeFootstepPlacementSounds {
 
 const footstepMixerKey = (soundKey: string) => `footstep:${soundKey}`;
 
-export function createNativeFootstepPlacementSounds(placementAudio: NativePlacementAudio, mixer: Pick<WorldAudioMixer, "register">): NativeFootstepPlacementSounds {
+export function createNativeFootstepPlacementSounds(placementAudio: NativePlacementAudio, mixer: Pick<WorldAudioMixer, "register" | "release">): NativeFootstepPlacementSounds {
   if (placementAudio.properties.length !== meshStepSoundProperties.length || placementAudio.properties.some((property, index) => property !== meshStepSoundProperties[index])) {
     throw new Error(`Placement audio ${placementAudio.manifestSha256} lists ${placementAudio.properties.join(", ")}, not StepSound_1, StepSound_2, StepSound_3.`);
   }
@@ -47,6 +47,10 @@ export function createNativeFootstepPlacementSounds(placementAudio: NativePlacem
     },
     inspection: () => ({ manifestSha256: placementAudio.manifestSha256, placements: stepSoundsByPlacement.size, sounds: placementAudio.sounds.size,
       registered: registered.size, failed: Object.fromEntries(failed) }),
-    dispose() { lifetime.abort(); },
+    dispose() {
+      lifetime.abort();
+      for (const key of registered) mixer.release(footstepMixerKey(key));
+      registered.clear();
+    },
   };
 }

@@ -22,7 +22,7 @@ describe("served placement step sounds", () => {
     const placementSounds = createNativeFootstepPlacementSounds(placementAudio(async key => {
       if (key === failing) throw new Error("hash mismatch");
       return new Uint8Array([1, 2, 3, 4]);
-    }), { register });
+    }), { register, release: vi.fn() });
     expect(placementSounds.meshStepSounds("interlude:20_20.StaticMeshActor1910")).toEqual(["stepsound.Wood.wood_walk_01", "stepsound.Wood.wood_walk_02", "stepsound.Wood.Wood_Walk_03"]);
     expect(placementSounds.meshStepSounds("interlude:20_20.StaticMeshActorIce")).toEqual([null, null, "chrsound.Step_Ice.ice_walk_01"]);
     expect(placementSounds.meshStepSounds("interlude:20_20.StaticMeshActor956")).toBeNull();
@@ -37,12 +37,29 @@ describe("served placement step sounds", () => {
   });
 
   it("refuses placement audio whose properties are not StepSound_1..3 and stops registering after dispose", async () => {
-    expect(() => createNativeFootstepPlacementSounds(placementAudio(async () => new Uint8Array(4), ["StepSound_1", "StepSound_3", "StepSound_2"]), { register: vi.fn() }))
+    expect(() => createNativeFootstepPlacementSounds(placementAudio(async () => new Uint8Array(4), ["StepSound_1", "StepSound_3", "StepSound_2"]), { register: vi.fn(), release: vi.fn() }))
       .toThrow("not StepSound_1, StepSound_2, StepSound_3");
-    const register = vi.fn();
-    const placementSounds = createNativeFootstepPlacementSounds(placementAudio(async () => new Uint8Array(4)), { register });
+    const register = vi.fn(), release = vi.fn();
+    const placementSounds = createNativeFootstepPlacementSounds(placementAudio(async () => new Uint8Array(4)), { register, release });
     placementSounds.dispose();
     await new Promise(resolve => setTimeout(resolve, 0));
     expect(register).not.toHaveBeenCalled();
+    expect(release).not.toHaveBeenCalled();
+  });
+
+  it("releases every registered footstep key once on dispose and nothing that failed", async () => {
+    const register = vi.fn<(key: string, bytes: Uint8Array) => void>(), release = vi.fn<(key: string) => void>();
+    const failing = "chrsound.step_ice.ice_walk_01";
+    const placementSounds = createNativeFootstepPlacementSounds(placementAudio(async key => {
+      if (key === failing) throw new Error("hash mismatch");
+      return new Uint8Array(4);
+    }), { register, release });
+    await new Promise(resolve => setTimeout(resolve, 0));
+    placementSounds.dispose();
+    expect(release.mock.calls.map(call => call[0]).sort()).toEqual(woodKeys.map(key => `footstep:${key}`).sort());
+    expect(placementSounds.registeredKeyOf("StepSound.Wood.wood_walk_01")).toBeNull();
+    expect(placementSounds.inspection().registered).toBe(0);
+    placementSounds.dispose();
+    expect(release).toHaveBeenCalledTimes(woodKeys.length);
   });
 });

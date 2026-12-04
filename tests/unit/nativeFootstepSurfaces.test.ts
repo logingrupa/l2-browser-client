@@ -3,8 +3,6 @@ import {
   FOOTSTEP_SURFACES, createFootstepRandom, drawSlot, pickVariation, surfaceClips, surfaceVariationCount,
   type FootstepSurfaceId, type StepSoundClip, type StepSoundLibrary, type StepSoundSurface,
 } from "../../src/audio/footstepSurfaces";
-import { footstepAttenuation } from "../../src/audio/nativeFootstepPreview";
-import { servedFootstepRadius } from "../fixtures/footstepNotifyFixture";
 
 const clip = (object: string): StepSoundClip => ({ key: `k:${object}`, object, dependencyId: `id:${object}`, sha256: "0".repeat(64), durationSeconds: .5 });
 const waterSurfaces: ReadonlySet<FootstepSurfaceId> = new Set(["Water_Shalow", "Water_Deep"]);
@@ -57,12 +55,3 @@ describe("original stepsound surface vocabulary", () => {
   });
 });
 
-describe("footstep playback attenuation (presentation choice: ambient curve)", () => {
-  it("uses the linear × inverse-clamped curve with the served radius 30", () => {
-    expect(footstepAttenuation(0, servedFootstepRadius)).toBe(1);
-    expect(footstepAttenuation(30, servedFootstepRadius)).toBeCloseTo(1 - 30 / 1500, 12);
-    expect(footstepAttenuation(150, servedFootstepRadius)).toBeCloseTo(.9 * 30 / 90, 12);
-    expect(footstepAttenuation(1500, servedFootstepRadius)).toBe(0);
-    expect(footstepAttenuation(Number.NaN, servedFootstepRadius)).toBe(1);
-  });
-});

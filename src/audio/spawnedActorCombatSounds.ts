@@ -6,10 +6,10 @@ import { undecodedHandSlotItemIds } from "./attackVoiceGroup";
 import { createClipCueCursor, type ClipCueCursor } from "./clipCueCursor";
 import type { NativeCombatAudioBundle, NativeCombatSoundSet } from "./loadNativeCombatAudio";
 import type { NativePawnSoundLedger } from "./nativePawnSounds";
-import { distanceUnitsBetween, nativePlaySoundGain } from "./nativePlaySoundGain";
+import { distanceUnitsBetween, nativePlaySoundGain, playSoundVolumeArgument } from "./nativePlaySoundGain";
 import {
   appRandPercentRange, attackHitBranch, attackItemSoundSettings, attackVoiceSoundSettings, combatRandomSource, damageSoundSettings, defenseSoundSettings,
-  isNoneSoundName, isNpcPawn, npcAttackItemNoneNameReason, percentGatePasses, playSoundVolumeArgument, roleSoundSet, spawnedActorCombatNamedGaps,
+  isNoneSoundName, isNpcPawn, npcAttackItemNoneNameReason, percentGatePasses, roleSoundSet, spawnedActorCombatNamedGaps,
   type CombatNamedGap, type CombatPlaySoundSettings, type CombatSettingsRead,
 } from "./spawnedActorCombatRoutes";
 import type { WorldAudioMixer, WorldAudioVector } from "./WorldAudioMixer";

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { nativeAudioSubsystemSoundVolume } from "../../src/audio/nativeAudioSubsystemSoundVolume";
-import { detachedNativePlaySoundGain, nativePlaySoundBase, nativePlaySoundGain } from "../../src/audio/nativePlaySoundGain";
+import { detachedNativePlaySoundGain, nativePlaySoundBase, nativePlaySoundGain, playSoundVolumeArgument } from "../../src/audio/nativePlaySoundGain";
 import { servedPowerStrikeRadiusUnits, servedPowerStrikeVolumeByte } from "./support/servedPowerStrikeSkillSoundRowFixture";
 
 const optionIniSoundVolume = Math.fround(0.2);
@@ -70,5 +70,10 @@ describe("native PlaySound gain", () => {
     expect(detached).toMatchObject({ linear: attached.linear, distanceUnits: 400 });
     expect(detached.inverse).toBeCloseTo(40 / (40 + .5 * 360), pc3OpenAlPinDigits);
     expect(detached.gain).toBeCloseTo(powerStrikeBase * attached.linear * detached.inverse, 12);
+  });
+
+  it("passes the PlaySound volume argument as the float32 Volume/255", () => {
+    expect(playSoundVolumeArgument(servedPowerStrikeVolumeByte)).toBe(Math.fround(servedPowerStrikeVolumeByte / 255));
+    expect(playSoundVolumeArgument(250)).toBe(Math.fround(0.98039216));
   });
 });

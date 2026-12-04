@@ -3,7 +3,6 @@ import { createRandomStream, deriveStreamSeed } from "../shared/random";
 import type { WorldEntity } from "../world/worldTypes";
 import type { NativeCombatAudioBundle, NativeCombatRole, NativeCombatSelection, NativeCombatSoundSet } from "./loadNativeCombatAudio";
 import { nativeCombatConfigNumberName } from "./nativeCombatConfigNumbers";
-import { nativePlaySoundAttenuation } from "./nativePlaySoundGain";
 
 export interface CombatPlaySoundSettings {
   readonly volume: number;
@@ -55,10 +54,6 @@ export const combatRandomSource = "appRand() is the session-seeded shared random
 export function sessionSeededAppRand(sessionSeed: number): () => number {
   const stream = createRandomStream(deriveStreamSeed(sessionSeed, "combat-sound", []));
   return () => stream.nextUint32();
-}
-
-export function playSoundVolumeArgument(volume: number): number {
-  return Math.fround(volume / nativePlaySoundAttenuation.volumeByteDivisor);
 }
 
 export function isNpcPawn(entity: Pick<WorldEntity, "npcId">): boolean {

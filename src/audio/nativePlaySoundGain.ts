@@ -46,6 +46,10 @@ function assertDistanceUnits(distanceUnits: number | null) {
   if (distanceUnits !== null && !(distanceUnits >= 0)) throw new RangeError("Native PlaySound gain needs a distance of at least 0.");
 }
 
+export function playSoundVolumeArgument(volumeByte: number): number {
+  return Math.fround(volumeByte / nativePlaySoundAttenuation.volumeByteDivisor);
+}
+
 export function nativePlaySoundBase(volumeByte: number): number {
   return clampToUnit(volumeByte / nativePlaySoundAttenuation.volumeByteDivisor * nativeAudioSubsystemSoundVolume.value);
 }

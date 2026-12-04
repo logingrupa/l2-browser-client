@@ -22,17 +22,18 @@ export const bootsItemSourceGap: SandboxWorldSourceGap = {
 
 export const stepVolumeSourceGap: SandboxWorldSourceGap = {
   gap: "step-volume-not-served",
-  reason: "Volumes serve no bL2StepVolume flag or StepSoundID (U3), so the step-volume branch is skipped and named on each step.",
+  reason: "Volumes serve no bL2StepVolume flag or StepSoundID (U3), so a step whose foot volume is not the default physics volume stays silent as volume-unresolved.",
 };
 
 export const footstepAttenuationSourceGap: SandboxWorldSourceGap = {
   gap: "footstep-attenuation-unverified",
-  reason: "ALAudio actor-source attenuation for footsteps is not verified; spatial gain uses the labelled ambient curve.",
+  reason: "Footstep spatial gain uses the ALAudio PlaySound gain that skill, combat and ambience sounds share (SoundVolume, linear 50·R, OpenAL inverse clamped); "
+    + "that the footstep notify reaches that path is not verified.",
 };
 
 export const decoGrassSourceGap: SandboxWorldSourceGap = {
   gap: "deco-grass-no-tile-scoped-source",
-  reason: "No tile lists a deco-grass grid, so terrain footsteps never take the GRASS gate.",
+  reason: "No tile lists a deco-grass grid, so local-pawn terrain footsteps stay silent as terrain-unresolved instead of choosing grass or default.",
 };
 
 export const sectionFlamesSourceGap: SandboxWorldSourceGap = {

@@ -178,7 +178,7 @@ export function attachNativeFootstepControls(host: HTMLElement, preview: NativeF
       values: "walk | run", status: () => preview.latest()?.gaitSource === "clip" ? "unverified" : "native",
       source: "Move byte [pawn+0x14d8]+0x434: 0 walk, 1 run, other values silence the bank sounds. The browser reads the movement state, not the playing clip." },
     { name: "footsteps.auto.rule", value: () => { const row = preview.latest(); return row?.branch ? `${row.branch}${row.gaps.length ? ` · ${row.gaps.join(", ")}` : ""}` : "-"; },
-      values: "gate-rejected | base | base-unresolved | water | water-silent | step-volume | volume-unresolved | no-base | actor-default | grass | terrain-default",
+      values: "gate-rejected | base | base-unresolved | water | water-silent | step-volume | volume-unresolved | no-base | actor-default | grass | terrain-default | terrain-unresolved",
       status: () => preview.latest()?.gaps.length ? "unverified" : "native",
       source: () => `${nativeNotifyOrder} ${preview.latest()?.random?.source ?? footstepRandomNotSerializedLabel}.` },
     { name: "footsteps.auto.support", value: () => {
@@ -188,8 +188,9 @@ export function attachNativeFootstepControls(host: HTMLElement, preview: NativeF
     source: "Base is the movement floor primitive (BSP is LevelInfo, static meshes join the served StepSound_1..3 placement slots). Foot volume at Location.z - CollisionHeight, body volume at Location." },
     { name: "footsteps.auto.actor", value: () => "Stone_Hard_Walk_01..03 (DefaultActorWalkSound, both gaits)", values: "actor-default", status: "native",
       source: "A non-terrain Base whose getter returns no Sound plays DefaultActorWalkSound in both gaits; DefaultActorRunSound is never read." },
-    { name: "footsteps.auto.terrain", value: () => "default unless the deco count reaches 2", values: "grass (Grass walk/run) | terrain-default (Default walk/run)", status: "unverified",
-      source: "Grass needs the local pawn and GetDecoLayerAlpha >= 2. The deco count is not served (grass count unresolved), so terrain plays the default bank." },
+    { name: "footsteps.auto.terrain", value: () => "silent for the local pawn until the deco count is served", values: "grass (Grass walk/run) | terrain-default (Default walk/run) | terrain-unresolved",
+      status: "unverified",
+      source: "Grass needs the local pawn and GetDecoLayerAlpha >= 2. The deco count is not served (grass count unresolved), so local terrain steps stay silent as terrain-unresolved; other pawns play the default bank." },
     { name: "footsteps.bootsLayer", value: () => bootsLayer ? "on" : "off", values: "on | off (default off)", status: "presentation",
       source: "Manual test layer of stepsound.noise_boots.noise_01..03. Auto boots follow the equipped feet item armorgrp item_sound, which is not wired yet (boots-item-not-wired)." },
     { name: "footsteps.waterTransitions", value: () => lastWaterEvent, values: "Water_In | Water_Out", status: "presentation",
@@ -198,8 +199,8 @@ export function attachNativeFootstepControls(host: HTMLElement, preview: NativeF
       const play = surfacePlayOf(preview.latest());
       if (!play) return "-";
       return play.spatial ? `gain ${play.spatial.gain.toFixed(3)} · ${Math.round(play.spatial.distanceUnits)} units` : `gain ${play.gain.toFixed(3)} · radius ${play.radius ?? "default"} · non-spatial`;
-    }, values: "Volume/255 · Radius as authored · pitch 1", status: "presentation",
-    source: `At the pawn Location with the notify Volume and Radius. Attenuation is a ${footstepAttenuationLabel}; listener = local pawn.` },
+    }, values: "Volume/255 · Radius as authored · pitch 1", status: "unverified",
+    source: `At the pawn Location with the notify Volume and Radius. Attenuation is the ${footstepAttenuationLabel}; listener = local pawn.` },
     { name: "footsteps.lastClip", value: () => { const play = surfacePlayOf(preview.latest()); return play ? `${play.name} (${play.reason})` : "-"; },
       values: "exact original object path", status: "native", source: "Exact original Sound object the rule resolved, and whether its bytes are served." },
   ]);
