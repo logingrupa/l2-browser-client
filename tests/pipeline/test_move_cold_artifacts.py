@@ -14,7 +14,7 @@ sys.path.insert(0, str(ROOT / 'scripts'))
 sys.path.insert(0, str(ROOT / 'tests' / 'pipeline'))
 
 from native_assets_lib.gltf import json_bytes
-from native_store import cold_file_moves, cold_move_manifest, durable_cold_copies
+from native_store import cold_move_manifest, durable_cold_copies
 from native_store.interprocess_lock import LaneInUseError, lane_sharing_lock
 from native_store.cold_file_moves import ColdArtifactsError
 from native_store.durable_cold_copies import copy_with_verified_sha256
@@ -29,6 +29,7 @@ from native_store.move_cold_artifacts import move_cold_folder, planned_cold_fold
 from support.cold_move_windows import (GIBIBYTE, ColdRootFillingAfterTheFirstCall, FakeColdMoveSchedule, cold_root_with_free_bytes, d_drive_with_free_bytes,
                                        schedule_inside_the_church_relay_disk_window, window_after_the_first_cold_copy,
                                        window_after_the_first_removed_group)
+from support.cold_move_windows import cold_roots_allowed_on_the_ssd_drive_of
 from support.second_volume_simulation import simulate_a_second_volume
 from support.shared_lane_fixture import file_number, link_count, payload_of, write_file
 
@@ -73,9 +74,7 @@ class ColdArtifactsTests(unittest.TestCase):
 
     def simulate_a_cold_volume(self):
         simulate_a_second_volume(self)
-        hot_drives = patch.object(cold_file_moves, 'HOT_DRIVES', ())
-        hot_drives.start()
-        self.addCleanup(hot_drives.stop)
+        cold_roots_allowed_on_the_ssd_drive_of(self, self.cold_root)
 
     def test_a_plan_counts_files_bytes_and_only_the_bytes_whose_every_name_is_inside_the_folder(self):
         before = tree_bytes_and_times(self.folder)
@@ -117,12 +116,26 @@ class ColdArtifactsTests(unittest.TestCase):
                     move_cold_folder(folder, self.cold_root)
         self.assertFalse(self.cold_root.exists())
 
-    def test_a_cold_root_on_a_hot_drive_or_on_the_source_volume_is_refused(self):
-        with self.assertRaisesRegex(ColdArtifactsError, 'the cold root must not be on the hot drive C:'):
+    def test_a_cold_folder_that_a_cold_root_relocation_wrote_is_refused_and_left_untouched(self):
+        self.simulate_a_cold_volume()
+        cold_folder = self.cold_root / self.lane_checkout.name / self.folder.name
+        relocated = write_file(cold_folder / 'first.bin', b'the only copy after a relocation')
+        for marker_name in ('relocated-files.json', 'relocation-in-progress.json'):
+            with self.subTest(marker_name=marker_name):
+                marker = write_file(cold_folder / marker_name, b'{}')
+                with self.assertRaisesRegex(ColdArtifactsError, f'holds {marker_name}, so it belongs to a cold root relocation'):
+                    move_cold_folder(self.folder, self.cold_root)
+                with self.assertRaisesRegex(ColdArtifactsError, f'holds {marker_name}, so it belongs to a cold root relocation'):
+                    planned_cold_folder_report(self.folder, self.cold_root)
+                marker.unlink()
+        self.assertEqual((relocated.read_bytes(), self.first.read_bytes()), (b'the only copy after a relocation', FIRST_PAYLOAD))
+
+    def test_a_cold_root_on_the_hot_drive_or_on_the_source_volume_is_refused(self):
+        with self.assertRaisesRegex(ColdArtifactsError, 'a cold root lives only on the SSDs D:, E:, never on the hot drive C:'):
             move_cold_folder(self.folder, self.cold_root)
-        with patch.object(cold_file_moves, 'HOT_DRIVES', ()):
-            with self.assertRaisesRegex(ColdArtifactsError, 'the cold root is on the volume of the moved folder'):
-                move_cold_folder(self.folder, self.cold_root)
+        cold_roots_allowed_on_the_ssd_drive_of(self, self.cold_root)
+        with self.assertRaisesRegex(ColdArtifactsError, 'the cold root is on the volume of the moved folder'):
+            move_cold_folder(self.folder, self.cold_root)
         self.assertTrue(self.first.is_file())
 
     def test_a_junction_inside_the_folder_is_refused_before_any_copy(self):
@@ -207,6 +220,8 @@ class ColdArtifactsTests(unittest.TestCase):
 
         with patch.object(durable_cold_copies, 'write_hashed_source_chunks', copy_a_flipped_bit):
             with self.assertRaisesRegex(ValueError, 'changed while it was copied'):
+                copy_with_verified_sha256(self.first, destination, PAST_MODIFICATION_TIME_NS, None, len(FIRST_PAYLOAD))
+            with self.assertRaisesRegex(ValueError, 'not its pin'):
                 copy_with_verified_sha256(self.first, destination, PAST_MODIFICATION_TIME_NS, sha256_hex(FIRST_PAYLOAD), len(FIRST_PAYLOAD))
         self.assertEqual(list((self.temporary_root / 'copies').iterdir()), [])
 
@@ -352,13 +367,13 @@ class ColdArtifactsTests(unittest.TestCase):
 
     def test_an_interrupted_removal_checks_the_window_before_it_reads_back_each_name(self):
         self.stop_during_removal()
-        sha256_of_file_from_disk, disk_reads = cold_artifacts_command.sha256_of_file_from_disk, []
+        sha256_of_file_from_disk, disk_reads = cold_move_manifest.sha256_of_file_from_disk, []
 
         def record_disk_read(path):
             disk_reads.append(Path(path))
             return sha256_of_file_from_disk(path)
 
-        with patch.object(cold_artifacts_command, 'sha256_of_file_from_disk', side_effect=record_disk_read):
+        with patch.object(cold_move_manifest, 'sha256_of_file_from_disk', side_effect=record_disk_read):
             WindowAfterTheFirstCall(self, cold_artifacts_command, 'removal_refusal_of_a_name')
             with self.assertRaisesRegex(ColdMoveStoppedForWindowError, 'cold artifacts move stopped before the window'):
                 move_cold_folder(self.folder, self.cold_root)

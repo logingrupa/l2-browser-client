@@ -6,7 +6,8 @@ import shutil
 from typing import NamedTuple
 from unittest.mock import patch
 
-from native_store import cold_file_moves, cold_move_manifest, cold_move_schedule, durable_cold_copies, grouped_name_removal, linked_file_copy
+from native_store import (cold_file_moves, cold_move_manifest, cold_move_schedule, drive_media, durable_cold_copies, grouped_name_removal,
+                          linked_file_copy)
 from native_store.unit_ledger import MACHINE_SCHEDULE_EXIT_INSIDE_WINDOW, MACHINE_SCHEDULE_EXIT_OUTSIDE_WINDOW
 
 CHURCH_RELAY_DISK_WINDOW = {'host': 'DATABASE-PC', 'drive': 'D:', 'days': ['Thu'], 'start': '19:00', 'end': '21:30',
@@ -100,6 +101,14 @@ def is_on_the_d_drive(path):
     return str(path).upper().startswith('D:')
 
 
+def cold_roots_allowed_on_the_ssd_drive_of(test_case, path):
+    replacements = (patch.object(cold_file_moves, 'SSD_COLD_ROOT_DRIVES', (Path(path).absolute().drive.upper(),)),
+                    patch.object(drive_media, 'drive_incurs_seek_penalty', return_value=False))
+    for replacement in replacements:
+        replacement.start()
+        test_case.addCleanup(replacement.stop)
+
+
 class ColdRootFillingAfterTheFirstCall:
     def __init__(self, test_case, cold_root, free_bytes_before, free_bytes_after, module, function_name):
         self.cold_root, self.free_bytes_before, self.free_bytes_after, self.calls_made = Path(cold_root).absolute(), free_bytes_before, free_bytes_after, []
@@ -125,13 +134,17 @@ class DDriveFixture:
     def __init__(self, test_case, free_bytes):
         self.free_bytes, self.writes, self.accesses = free_bytes, [], []
         self.disk_usage, self.paths_are_on_one_volume = shutil.disk_usage, linked_file_copy.paths_are_on_one_volume
-        self.nearest_existing_ancestor, self.stat = cold_file_moves.nearest_existing_ancestor, os.stat
+        self.nearest_existing_ancestor, self.stat, self.lstat = cold_file_moves.nearest_existing_ancestor, os.stat, os.lstat
         self.temporary_file = durable_cold_copies.tempfile.NamedTemporaryFile
+        self.unpatched_redirection_of = drive_media.redirection_of
         replacements = (
             patch.object(cold_file_moves.shutil, 'disk_usage', side_effect=self.disk_usage_of),
+            patch.object(drive_media, 'drive_incurs_seek_penalty', side_effect=self.solid_state_media_of),
+            patch.object(drive_media, 'redirection_of', side_effect=self.redirection_of),
             patch.object(cold_file_moves, 'nearest_existing_ancestor', side_effect=self.nearest_existing_ancestor_of),
             patch.object(linked_file_copy, 'paths_are_on_one_volume', side_effect=self.volume_check),
             patch.object(cold_file_moves.os, 'stat', side_effect=self.stat_of),
+            patch.object(cold_file_moves.os, 'lstat', side_effect=self.lstat_of),
             patch.object(cold_file_moves.os, 'replace', side_effect=self.refused_on_the_d_drive(os.replace)),
             patch.object(Path, 'mkdir', autospec=True, side_effect=self.refused_on_the_d_drive(Path.mkdir)),
             patch.object(Path, 'unlink', autospec=True, side_effect=self.refused_on_the_d_drive(Path.unlink)),
@@ -153,6 +166,18 @@ class DDriveFixture:
         self.record_access(path)
         return DiskUsage(self.free_bytes * 2, self.free_bytes, self.free_bytes)
 
+    def solid_state_media_of(self, drive):
+        if not is_on_the_d_drive(drive):
+            raise AssertionError(f'the D: test fixture was asked for the media of {drive}')
+        self.record_access(drive)
+        return False
+
+    def redirection_of(self, location):
+        if not is_on_the_d_drive(location):
+            return self.unpatched_redirection_of(location)
+        self.record_access(location)
+        return None
+
     def nearest_existing_ancestor_of(self, path):
         if not is_on_the_d_drive(path):
             return self.nearest_existing_ancestor(path)
@@ -170,6 +195,12 @@ class DDriveFixture:
             self.record_access(path)
             raise FileNotFoundError(errno.ENOENT, 'the D: test fixture has no such path', os.fspath(path))
         return self.stat(path, *arguments, **options)
+
+    def lstat_of(self, path, *arguments, **options):
+        if isinstance(path, (str, os.PathLike)) and is_on_the_d_drive(os.fspath(path)):
+            self.record_access(path)
+            raise FileNotFoundError(errno.ENOENT, 'the D: test fixture has no such path', os.fspath(path))
+        return self.lstat(path, *arguments, **options)
 
     def refused_on_the_d_drive(self, original):
         def write_unless_on_the_d_drive(*arguments, **options):

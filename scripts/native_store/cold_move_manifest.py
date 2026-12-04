@@ -10,19 +10,23 @@ from native_store.cold_file_moves import (ColdArtifactsError, first_name_by_sour
                                           unused_cold_folder_name)
 from native_store.cold_move_schedule import ColdMoveStoppedForWindowError
 from native_store.durable_cold_copies import (copies_that_read_back_otherwise, copy_with_verified_sha256, flush_directory, flush_folders_of,
-                                             require_copies_on_disk, reusable_cold_copy_sha256, write_durable_bytes)
+                                             require_copies_on_disk, reusable_cold_copy_sha256, sha256_of_file_from_disk, write_durable_bytes)
 from native_store.grouped_name_removal import remove_name_groups
 from native_store.hard_link_names import hard_link_paths
 from native_store.verified_file_writes import sha256_of_file
 
 COLD_MANIFEST_NAME = 'cold-manifest.json'
 RESTORED_COLD_MANIFEST_NAME = 'cold-manifest.restored.json'
+RELOCATED_FILES_LISTING_NAME = 'relocated-files.json'
+RELOCATION_IN_PROGRESS_NAME = 'relocation-in-progress.json'
+RELOCATION_MARKER_NAMES = (RELOCATED_FILES_LISTING_NAME, RELOCATION_IN_PROGRESS_NAME)
+FINISHED_OR_FOREIGN_FOLDER_MARKER_NAMES = (COLD_MANIFEST_NAME, RESTORED_COLD_MANIFEST_NAME, *RELOCATION_MARKER_NAMES)
 COLD_MANIFEST_SCHEMA_VERSION = 3
 COLD_MANIFEST_ROW_FIELD_COUNT = 7
 COLD_ARTIFACTS_MOVE_KIND = 'cold-artifacts'
 LANE_HISTORY_MOVE_KIND = 'lane-history'
 SERVED_PRUNE_MOVE_KIND = 'served-prune'
-REPORTED_RESTORE_PROBLEM_COUNT = 10
+REPORTED_PROBLEM_COUNT = 10
 
 
 def names_outside_the_move(file, moved_names):
@@ -104,9 +108,20 @@ def cold_manifest_rows(files, sha256_by_source_file):
     return rows
 
 
+def relocation_marker_in(cold_folder):
+    return next((cold_folder / name for name in RELOCATION_MARKER_NAMES if (cold_folder / name).exists()), None)
+
+
+def require_cold_folder_not_relocated(cold_folder):
+    marker = relocation_marker_in(cold_folder)
+    if marker is not None:
+        raise ColdArtifactsError(f'{cold_folder} holds {marker.name}, so it belongs to a cold root relocation and no cold move writes into it')
+    return cold_folder
+
+
 def unfinished_cold_folders(cold_checkout_folder, prefix, pointer_folder):
     return sorted(folder for folder in (cold_checkout_folder.glob(prefix + '*') if cold_checkout_folder.is_dir() else [])
-                  if folder.is_dir() and not (folder / COLD_MANIFEST_NAME).exists() and not (folder / RESTORED_COLD_MANIFEST_NAME).exists()
+                  if folder.is_dir() and not any((folder / marker_name).exists() for marker_name in FINISHED_OR_FOREIGN_FOLDER_MARKER_NAMES)
                   and not (pointer_folder / (folder.name + '.json')).exists())
 
 
@@ -151,11 +166,7 @@ def move_files_to_cold_folder(move_kind, source_folder, cold_folder, pointer_pat
     manifest_bytes = canonical_json_bytes({'schemaVersion': COLD_MANIFEST_SCHEMA_VERSION, 'moveKind': move_kind, 'sourceFolder': Path(source_folder).as_posix(),
                                            'coldFolder': cold_folder.as_posix(),
                                            'files': cold_manifest_rows([file for group in moving_groups for file in group], copies.sha256_by_source_file)})
-    require_before_next_window()
-    require_cold_free_bytes_before_writing(cold_folder, len(manifest_bytes))
-    (cold_folder / RESTORED_COLD_MANIFEST_NAME).unlink(missing_ok=True)
-    write_durable_bytes(cold_folder / COLD_MANIFEST_NAME, manifest_bytes)
-    write_durable_bytes(pointer_path, manifest_bytes)
+    write_cold_manifest_and_pointer(cold_folder, pointer_path, manifest_bytes, require_before_next_window)
     try:
         removed_groups, removal_refusals = remove_name_groups(moving_groups, require_before_next_window)
     except ColdMoveStoppedForWindowError as error:
@@ -165,9 +176,22 @@ def move_files_to_cold_folder(move_kind, source_folder, cold_folder, pointer_pat
     return removed_groups, copy_refusals + removal_refusals, copies.reused_count
 
 
+def write_cold_manifest_and_pointer(cold_folder, pointer_path, manifest_bytes, require_before_next_window):
+    require_before_next_window()
+    require_cold_free_bytes_before_writing(cold_folder, len(manifest_bytes))
+    (cold_folder / RESTORED_COLD_MANIFEST_NAME).unlink(missing_ok=True)
+    write_durable_bytes(cold_folder / COLD_MANIFEST_NAME, manifest_bytes)
+    write_durable_bytes(pointer_path, manifest_bytes)
+
+
 def read_cold_manifest(pointer_path, move_kind):
+    return read_cold_manifest_and_bytes(pointer_path, (move_kind,))[0]
+
+
+def read_cold_manifest_and_bytes(pointer_path, move_kinds):
     try:
-        manifest = json.loads(Path(pointer_path).read_bytes())
+        manifest_bytes = Path(pointer_path).read_bytes()
+        manifest = json.loads(manifest_bytes)
     except (OSError, ValueError) as error:
         raise ColdArtifactsError(f'cold manifest pointer is unreadable: {pointer_path}: {error}') from error
     if not (isinstance(manifest, dict) and manifest.get('schemaVersion') == COLD_MANIFEST_SCHEMA_VERSION
@@ -175,9 +199,30 @@ def read_cold_manifest(pointer_path, move_kind):
             and isinstance(manifest.get('coldFolder'), str)
             and all(isinstance(row, list) and len(row) == COLD_MANIFEST_ROW_FIELD_COUNT for row in manifest['files'])):
         raise ColdArtifactsError(f'cold manifest pointer is not a schemaVersion {COLD_MANIFEST_SCHEMA_VERSION} cold manifest: {pointer_path}')
-    if manifest.get('moveKind') != move_kind:
-        raise ColdArtifactsError(f'{pointer_path} records a {manifest.get("moveKind")} move, not a {move_kind} move; restore it with its own tool')
-    return manifest
+    if manifest.get('moveKind') not in move_kinds:
+        raise ColdArtifactsError(f'{pointer_path} records a {manifest.get("moveKind")} move, not a {" or ".join(move_kinds)} move; restore it with its '
+                                 f'own tool')
+    return manifest, manifest_bytes
+
+
+def removal_refusal_of_a_name(file, row, cold_folder, cold_copy_refusals, require_before_next_window):
+    require_before_next_window()
+    cold_copy = cold_folder / (row[4] or row[0])
+    if cold_copy not in cold_copy_refusals:
+        try:
+            cold_copy_refusals[cold_copy] = (None if cold_copy.is_file() and cold_copy.stat().st_size == row[1]
+                                             and sha256_of_file_from_disk(cold_copy) == row[2]
+                                             else f'its cold copy {cold_copy} is missing or reads back otherwise than {row[2]}')
+        except OSError as error:
+            cold_copy_refusals[cold_copy] = f'its cold copy {cold_copy} cannot be read back: {error}'
+    if cold_copy_refusals[cold_copy] is not None:
+        return f'{file.path} stays because {cold_copy_refusals[cold_copy]}'
+    try:
+        if file.byte_count != row[1] or sha256_of_file_from_disk(file.path) != row[2]:
+            return f'{file.path} differs from its cold copy'
+    except OSError as error:
+        return f'{file.path} cannot be read: {error}'
+    return None
 
 
 def list_cold_restore_problems(folder, cold_folder, rows, require_before_next_window):
@@ -213,7 +258,7 @@ def run_cold_folder_restore(pointer_path, move_kind, require_before_next_window)
     folder, cold_folder, rows = Path(manifest['sourceFolder']), Path(manifest['coldFolder']), manifest['files']
     problems = list_cold_restore_problems(folder, cold_folder, rows, require_before_next_window)
     if problems:
-        listed = '; '.join(problems[:REPORTED_RESTORE_PROBLEM_COUNT])
+        listed = '; '.join(problems[:REPORTED_PROBLEM_COUNT])
         raise ColdArtifactsError(f'{len(problems)} manifest rows cannot be restored, so nothing was restored: {listed}')
     restored, relinked_to_existing_names, linked_names = 0, 0, linked_names_by_first_name(folder, rows)
     for relative, byte_count, sha256, modification_time_ns, linked_to, _, other_names in sorted(rows, key=lambda row: row[4] is not None):

@@ -12,11 +12,11 @@ sys.path.insert(0, str(SCRIPTS_ROOT))
 
 from native_store.cold_file_moves import (COLD_MOVES_FOLDER_NAME, ColdArtifactsError, distinct_bytes, emptied_folder_candidates,
                                           first_name_by_source_file, folder_file_paths, free_space_report, freed_bytes, remove_emptied_folders,
-                                          plan_runs_in_any_window, require_cold_free_bytes, require_cold_root, require_cold_root_off_the_hot_drive,
+                                          plan_runs_in_any_window, require_cold_free_bytes, require_cold_root, require_ssd_cold_root_drive_letter,
                                           surveyed_file)
 from native_store.cold_move_manifest import (COLD_ARTIFACTS_MOVE_KIND, COLD_MANIFEST_NAME, bytes_already_in_cold_folder, move_files_to_cold_folder,
-                                             read_cold_manifest, run_cold_folder_restore)
-from native_store.durable_cold_copies import sha256_of_file_from_disk
+                                             read_cold_manifest, removal_refusal_of_a_name, require_cold_folder_not_relocated,
+                                             run_cold_folder_restore)
 from native_store.grouped_name_removal import remove_name_groups
 from native_store.interprocess_lock import (ARTIFACTS_FOLDER_NAME, INTERPROCESS_LOCK_FOLDER_NAME, LANE_STORES_FOLDER_NAME,
                                             LANE_WORK_FOLDER_NAME, InterprocessLockError, lane_sharing_lock)
@@ -26,7 +26,7 @@ from native_store.repository_pinned_paths import is_pinned, pinned_paths_message
 from native_store.store_paths import refuse_reparse_points
 from native_store.unit_ledger import run_at_below_normal_priority
 
-COLD_ARTIFACTS_DESCRIPTION = ('Move a cold artifacts folder of a lane or worktree checkout to a cold root off C:: copy every file with fsync, '
+COLD_ARTIFACTS_DESCRIPTION = ('Move a cold artifacts folder of a lane or worktree checkout to a cold root on the SSD D: or E:: copy every file with fsync, '
                               'verify each copy from disk, write a manifest beside the copies and a pointer in artifacts/cold-moves durably, then '
                               'remove the source names. A folder holding a path or SHA-256 name the scripts, recipes or tests pin stays. --plan '
                               'reports files, bytes and the bytes the source volume would free; --restore brings a moved folder back.')
@@ -123,26 +123,6 @@ def require_pointer_of_the_finished_copy(folder, cold_folder):
     return manifest
 
 
-def removal_refusal_of_a_name(file, row, cold_folder, cold_copy_refusals, require_before_next_window):
-    require_before_next_window()
-    cold_copy = cold_folder / (row[4] or row[0])
-    if cold_copy not in cold_copy_refusals:
-        try:
-            cold_copy_refusals[cold_copy] = (None if cold_copy.is_file() and cold_copy.stat().st_size == row[1]
-                                             and sha256_of_file_from_disk(cold_copy) == row[2]
-                                             else f'its cold copy {cold_copy} is missing or reads back otherwise than {row[2]}')
-        except OSError as error:
-            cold_copy_refusals[cold_copy] = f'its cold copy {cold_copy} cannot be read back: {error}'
-    if cold_copy_refusals[cold_copy] is not None:
-        return f'{file.path} stays because {cold_copy_refusals[cold_copy]}'
-    try:
-        if file.byte_count != row[1] or sha256_of_file_from_disk(file.path) != row[2]:
-            return f'{file.path} differs from its cold copy'
-    except OSError as error:
-        return f'{file.path} cannot be read: {error}'
-    return None
-
-
 def finish_an_interrupted_removal(folder, cold_folder, window_guard):
     rows_by_relative = {row[0]: row for row in require_pointer_of_the_finished_copy(folder, cold_folder)['files']}
     surveyed, cold_copy_refusals, unchanged, refused_groups = surveyed_files(folder), {}, [], []
@@ -164,9 +144,9 @@ def finish_an_interrupted_removal(folder, cold_folder, window_guard):
 
 def move_cold_folder(folder, cold_root):
     folder = require_movable_folder(folder)
-    window_guard = start_cold_move_window_guard(require_cold_root_off_the_hot_drive(cold_root), 'cold artifacts move')
+    window_guard = start_cold_move_window_guard(require_ssd_cold_root_drive_letter(cold_root), 'cold artifacts move')
     cold_root = require_cold_root(cold_root, folder)
-    cold_folder = cold_folder_of(cold_root, folder)
+    cold_folder = require_cold_folder_not_relocated(cold_folder_of(cold_root, folder))
     with held_lane_locks_of(folder):
         window_guard.require_before_next_window()
         if (cold_folder / COLD_MANIFEST_NAME).exists():
@@ -199,7 +179,8 @@ def planned_cold_folder_report(folder, cold_root):
     if cold_root is None:
         return report
     cold_root = require_cold_root(cold_root, folder)
-    bytes_already_copied = bytes_already_in_cold_folder(cold_folder_of(cold_root, folder), surveyed, plan_runs_in_any_window)
+    bytes_already_copied = bytes_already_in_cold_folder(require_cold_folder_not_relocated(cold_folder_of(cold_root, folder)), surveyed,
+                                                        plan_runs_in_any_window)
     return {**report, 'freeSpace': free_space_report(folder, cold_root, report['bytes'], report['bytesFreed'], bytes_already_copied)}
 
 

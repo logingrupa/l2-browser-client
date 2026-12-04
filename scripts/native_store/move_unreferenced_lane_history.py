@@ -14,7 +14,8 @@ sys.path.insert(0, str(SCRIPTS_ROOT))
 from native_store.approved_move_names import require_approved_move_names, write_move_names
 from native_store.cold_file_moves import (COLD_MOVES_FOLDER_NAME, ColdArtifactsError, distinct_bytes, emptied_folder_candidates,
                                           first_name_by_source_file, free_space_report, freed_bytes, names_by_source_file, remove_emptied_folders,
-                                          plan_runs_in_any_window, require_cold_free_bytes, require_cold_root, require_cold_root_off_the_hot_drive)
+                                          plan_runs_in_any_window, require_cold_free_bytes, require_cold_root, require_cold_root_on_an_ssd,
+                                          require_ssd_cold_root_drive_letter)
 from native_store.cold_move_manifest import (LANE_HISTORY_MOVE_KIND, bytes_already_in_cold_folder, cold_folder_to_resume,
                                              cold_folder_to_resume_or_start, move_files_to_cold_folder, read_cold_manifest, run_cold_folder_restore)
 from native_store.cold_move_schedule import start_cold_move_window_guard
@@ -31,7 +32,7 @@ from native_store.store_paths import refuse_reparse_points
 from native_store.unit_ledger import run_at_below_normal_priority
 from native_store.verified_file_writes import sha256_hex
 
-LANE_HISTORY_DESCRIPTION = ('Move the unreferenced history of every lane store of a linked worktree checkout to a cold root off C:. A file under '
+LANE_HISTORY_DESCRIPTION = ('Move the unreferenced history of every lane store of a linked worktree checkout to a cold root on the SSD D: or E:. A file under '
                             '<lane>/l2 or a lane converter folder stays when the lane catalog pin walk, a sealed unit receipt, the served '
                             'public/l2 catalog pin walk, or a path or SHA-256 name the scripts, recipes and tests pin reaches it, or when it sits in a '
                             'content folder an index record of the current or an unverified converter identity names; a stale content folder moves '
@@ -125,6 +126,7 @@ def then_served_prune_report(checkout, lane_stores_root, survey, cold_root):
 
 
 def plan_lane_history(checkout, move_linked_stale_folders=False, with_served_prune=False, cold_root=None, names_out=None):
+    cold_root = None if cold_root is None else require_cold_root_on_an_ssd(cold_root)
     checkout, lane_stores_root = require_history_checkout(checkout)
     survey = survey_lane_history(checkout, lane_stores_root, lane_names_of(lane_stores_root), move_linked_stale_folders)
     report = {**history_report(lane_stores_root, survey, True, cold_root, plan_runs_in_any_window), 'moveLinkedStaleFolders': move_linked_stale_folders,
@@ -177,7 +179,7 @@ def move_lane_history(checkout, cold_root, reviewed_plan, today=None, move_linke
     for field in ('servedCatalogSha256', 'converterSha256', 'approvedNamesSha256'):
         require_sha256(reviewed_plan[field], field)
     checkout, lane_stores_root = require_history_checkout(checkout)
-    window_guard = start_cold_move_window_guard(require_cold_root_off_the_hot_drive(cold_root), 'lane history move')
+    window_guard = start_cold_move_window_guard(require_ssd_cold_root_drive_letter(cold_root), 'lane history move')
     cold_root = require_cold_root(cold_root, lane_stores_root)
     with held_lane_and_served_store_locks(checkout, lane_stores_root) as locked_lane_names:
         survey = survey_lane_history(checkout, lane_stores_root, locked_lane_names, move_linked_stale_folders)
