@@ -8,7 +8,8 @@ import { nativeCharacterFactory, type NativeCharacterProfile } from "../../src/a
 import { resolveNativeLocomotionClips } from "../../src/assets/native/nativeLocomotion";
 import type { CharacterVisual } from "../../src/assets/CharacterVisual";
 import { createNativeFootstepPreview, NATIVE_FOOTSTEP_WORLD_DEFAULT, type NativeFootstepDefinition } from "../../src/audio/nativeFootstepPreview";
-import type { WorldAudioPlaybackReceipt } from "../../src/audio/WorldAudioMixer";
+import { moveByteOfTestGait, syntheticFootstepBanks, syntheticFootstepNotifyRow, terrainFootstepContext } from "../fixtures/footstepNotifyFixture";
+import { footstepVoiceMixer } from "../support/footstepVoiceMixer";
 import { readAssetPackage, sha256, type AssetPackage } from "../../src/assets/package/readAssetPackage";
 import { storedPackage } from "../fixtures/assetPackageFixture";
 import { nativeVisualClips, nativeVisualFixture } from "../fixtures/nativeVisualFixture";
@@ -185,14 +186,14 @@ async function createVisual(profile: Partial<NativeCharacterProfile> = {}, foots
 describe("native moving gait presentation and source-clock boundary", () => {
   it("uses the walk clip clock for repeated footsteps and preserves it across ordinary updates and equipment replacement", async () => {
     const body = await testOnlyWalkingFixtureCopiedFromIdle(), shirt = await testOnlyWalkingFixtureCopiedFromIdle({ parts: ["Upper"], material: "shirt" });
-    const before = body.files.get("model.glb")!.slice(); let nextId = 0;
-    const output = { stopOwner: vi.fn<(owner: string) => void>(), play: vi.fn((key: string, owner: string, offsetSeconds = 0): WorldAudioPlaybackReceipt =>
-      ({ id: ++nextId, key, owner, offsetSeconds, contextTime: 10, durationSeconds: 2 })) };
+    const before = body.files.get("model.glb")!.slice();
+    const output = footstepVoiceMixer();
+    const notifyRow = syntheticFootstepNotifyRow({ ...syntheticFootstepBanks(), DefaultWalkSound: ["walk", "walk", "walk"], DefaultRunSound: ["run", "run", "run"] });
     const definitionWithLandDefaultArrays = (gait: "walk" | "run", clip: string, times: number[]): NativeFootstepDefinition => ({ asset: body, gait, clip, durationSeconds: 2,
-      events: times.map((timeSeconds, ordinal) => ({ ordinal, timeSeconds, notify: `Fixture.${gait}${ordinal}`,
-        arrays: { DefaultWalkSound: [{ reference: "Fixture.Walk", key: "walk" }], DefaultRunSound: [{ reference: "Fixture.Run", key: "run" }] } })) });
+      events: times.map((timeSeconds, ordinal) => ({ ordinal, timeSeconds, notify: `Fixture.${gait}${ordinal}`, notifyRow })) });
     const footsteps = createNativeFootstepPreview([definitionWithLandDefaultArrays("walk", walkClip, [.5, 1.5]),
-      definitionWithLandDefaultArrays("run", nativeVisualClips.run, [.25, 1.25])], output, { initialSelection: NATIVE_FOOTSTEP_WORLD_DEFAULT });
+      definitionWithLandDefaultArrays("run", nativeVisualClips.run, [.25, 1.25])], output, { initialSelection: NATIVE_FOOTSTEP_WORLD_DEFAULT,
+      notifyContext: (_owner, gait) => terrainFootstepContext({ moveByte: moveByteOfTestGait(gait) }), soundKey: name => name });
     disposals.push(() => footsteps.dispose());
     const { visual, scene } = await createVisual({ asset: body, upperItems: new Map([[22, shirt]]) }, footsteps);
     const walking: WorldEntity = { ...initial, animation: "run", locomotion: "walk" };
@@ -202,16 +203,16 @@ describe("native moving gait presentation and source-clock boundary", () => {
     const clockFrame = visual.animation.playback!.frame;
     update(visual, { ...walking }); update(visual, { ...walking, equipment: { upper: 22 } });
     await vi.waitFor(() => expect(scene.meshes.some(mesh => mesh.isEnabled() && mesh.material?.name === "shirt:Upper")).toBe(true));
-    expect(visual.animation.playback!.frame).toBe(clockFrame); expect(output.play).toHaveBeenCalledTimes(1);
+    expect(visual.animation.playback!.frame).toBe(clockFrame); expect(output.startVoice).toHaveBeenCalledTimes(1);
     visual.animation.update(.99); visual.animation.update(.92);
     expect(footsteps.inspection().recent.map(row => [row.gait, row.occurrenceTimeSeconds])).toEqual([["walk", .5], ["walk", 1.5], ["walk", 2.5]]);
     update(visual, { ...walking, locomotion: "run", equipment: { upper: 22 } });
     expect(visual.animation.playback).toMatchObject({ activeClip: nativeVisualClips.run, looping: true, frame: 0 });
     visual.animation.update(.3);
-    expect(footsteps.inspection().recent.at(-1)).toMatchObject({ gait: "run", occurrenceTimeSeconds: .25, key: "run" });
-    expect(output.play.mock.calls.map(call => call[0])).toEqual(["walk", "walk", "walk", "run"]);
+    expect(footsteps.inspection().recent.at(-1)).toMatchObject({ gait: "run", occurrenceTimeSeconds: .25, plays: [{ key: "run" }] });
+    expect(output.startVoice.mock.calls.map(call => call[0])).toEqual(["walk", "walk", "walk", "run"]);
     update(visual, { ...initial, locomotion: "walk", equipment: { upper: 22 } }); visual.animation.update(3);
-    expect(visual.animation.playback!.activeClip).toBe(nativeVisualClips.idle); expect(output.play).toHaveBeenCalledTimes(4);
+    expect(visual.animation.playback!.activeClip).toBe(nativeVisualClips.idle); expect(output.startVoice).toHaveBeenCalledTimes(4);
     expect(body.files.get("model.glb")).toEqual(before);
     expect(footsteps.inspection()).toMatchObject({ invalidClocks: 0, skippedByCatchup: 0, skippedClockGap: 0 });
   });

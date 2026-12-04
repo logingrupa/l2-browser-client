@@ -9,6 +9,7 @@ import { catalogNativeSliceWorldSource, type NativeSliceWorldSource } from "../.
 import { createCollisionWorld } from "../../src/scene/world/movement/core/collisionWorld";
 import { sandboxStartTileId } from "../../src/scene/world/selectedNativeTile";
 import { servedCharacterZeroModel, servedCharacterZeroPlayerProfile } from "../support/nativeActorCatalogFixtures";
+import { noStaticPlacementIds } from "../../src/scene/world/nativeTileStaticPlacements";
 
 const boundaries = vi.hoisted(() => ({ tile: vi.fn(), catalog: vi.fn() }));
 vi.mock("../../src/scene/world/loadNativeTileChunks", () => ({ loadNativeTileChunks: boundaries.tile }));
@@ -42,14 +43,16 @@ describe("native slice world source", () => {
   });
   afterEach(() => { scene.dispose(); engine.dispose(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
-  it("loads the sandbox start tile 20_20 when the URL names no map, and leaves its collision cells to the tile stream", async () => {
-    const section = { manifestSha256: "a".repeat(64) } as unknown as NativeSection, signal = new AbortController().signal;
+  it("loads the sandbox start tile 20_20 when the URL names no map, and leaves its collision cells and placement join to the tile stream", async () => {
+    const staticPlacementIdOf = () => "interlude:20_20.StaticMeshActor1910";
+    const section = { manifestSha256: "a".repeat(64), staticPlacementIdOf } as unknown as NativeSection, signal = new AbortController().signal;
     boundaries.tile.mockResolvedValueOnce(section);
     const world = await catalogNativeSliceWorldSource(scene, camera, signal);
     expect(sandboxStartTileId).toBe("20_20");
     expect(boundaries.tile).toHaveBeenCalledExactlyOnceWith(scene, signal, "20_20");
     expect(world.section).toBe(section);
     await expect(world.loadCollisionCells(createCollisionWorld(), signal)).resolves.toBeNull();
+    expect(world.staticPlacementIdOf).toBe(staticPlacementIdOf);
     expect(() => world.release()).not.toThrow();
   });
 
@@ -57,8 +60,9 @@ describe("native slice world source", () => {
     stubWindowSearch("?character=character-1&map=20_21");
     boundaries.tile.mockResolvedValueOnce(null);
     const signal = new AbortController().signal;
-    await catalogNativeSliceWorldSource(scene, camera, signal);
+    const world = await catalogNativeSliceWorldSource(scene, camera, signal);
     expect(boundaries.tile).toHaveBeenCalledExactlyOnceWith(scene, signal, "20_21");
+    expect(world.staticPlacementIdOf).toBe(noStaticPlacementIds);
   });
 
   it("uses the catalog source when the runtime is given no world source", async () => {
@@ -72,7 +76,8 @@ describe("native slice world source", () => {
 
   it("calls a supplied source with the passed camera and reports a missing section on the required route", async () => {
     const release = vi.fn();
-    const suppliedSource = vi.fn<NativeSliceWorldSource>(async () => ({ section: null, release, loadCollisionCells: () => Promise.resolve(null) }));
+    const suppliedSource = vi.fn<NativeSliceWorldSource>(async () => ({ section: null, release, loadCollisionCells: () => Promise.resolve(null),
+      staticPlacementIdOf: noStaticPlacementIds }));
     await expect(createNativeSliceRuntime(scene, camera, settings, new AbortController().signal, { requireWorld: true, worldSource: suppliedSource }))
       .rejects.toThrow("The native world section is unavailable");
     expect(suppliedSource).toHaveBeenCalledOnce();

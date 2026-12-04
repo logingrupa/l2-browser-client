@@ -4,6 +4,7 @@ import { createNativeActionCuePreview, type NativeActionCuePreview, type NativeA
 import { loadNativeWorldAudio, readNativeWorldAudioRecords } from "../assets/native/loadNativeWorldAudio";
 import { createWorldAmbience, type WorldAmbience } from "../audio/worldAmbience";
 import { createWorldMusic, type WorldMusic } from "../audio/worldMusic";
+import { createNativeFootstepPlacementSounds, type NativeFootstepPlacementSounds } from "../audio/nativeFootstepPlacementSounds";
 import { failureText, settle, type Settled } from "./settledTasks";
 
 export interface NativeSliceAudioLoads {
@@ -19,6 +20,7 @@ export function beginNativeSliceAudioLoads(signal: AbortSignal): NativeSliceAudi
 export interface NativeSliceWorldAudioState {
   ambience: WorldAmbience | null;
   music: WorldMusic | null;
+  footstepPlacementSounds: NativeFootstepPlacementSounds | null;
   failure: string | null;
   loading: boolean;
   onChange: (() => void) | null;
@@ -47,9 +49,13 @@ function watchWorldAudio(load: NativeSliceAudioLoads["worldAudio"], mixer: World
     state.loading = false;
     if (result.ok) {
       try {
-        const { ambience: ambienceBundle, music: musicBundle } = result.value;
+        const { ambience: ambienceBundle, music: musicBundle, placementAudio } = result.value;
         if (ambienceBundle) { const created = createWorldAmbience(ambienceBundle, mixer); state.ambience = created; inputs.addRelease(() => created.dispose()); }
         if (musicBundle) { const created = createWorldMusic(musicBundle, mixer); state.music = created; inputs.addRelease(() => created.dispose()); }
+        if (placementAudio) {
+          const created = createNativeFootstepPlacementSounds(placementAudio, mixer);
+          state.footstepPlacementSounds = created; inputs.addRelease(() => created.dispose());
+        }
       } catch (error) { state.failure = failureText(error, "Map music and ambience could not be prepared."); }
     } else state.failure = failureText(result.error, "Map music and ambience could not be verified.");
     state.onChange?.();
@@ -64,7 +70,7 @@ export async function loadNativeSliceAudio(loads: NativeSliceAudioLoads, inputs:
     activeProfiles: inputs.activeProfiles, includeHumanSpecialAttackCues: true,
   });
   inputs.addRelease(() => actionCues.dispose());
-  const worldAudio: NativeSliceWorldAudioState = { ambience: null, music: null, failure: null, loading: inputs.hasWorldSection, onChange: null };
+  const worldAudio: NativeSliceWorldAudioState = { ambience: null, music: null, footstepPlacementSounds: null, failure: null, loading: inputs.hasWorldSection, onChange: null };
   if (inputs.hasWorldSection) watchWorldAudio(loads.worldAudio, mixer, worldAudio, inputs);
   inputs.validateLifetime();
   return { mixer, actionCues, worldAudio, listenerFollowsLocalPawn: () => worldAudio.ambience !== null || worldAudio.music !== null };

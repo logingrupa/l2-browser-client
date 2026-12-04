@@ -17,6 +17,7 @@ import type { ResidencyTile } from "../../src/scene/world/nativeTileResidencyTil
 import { readCollisionFixturePayload } from "../support/nativeTileCollisionFixture";
 import { decodeJsonDocument, readFixtureTileFiles } from "../support/nativeTileFixtureStore";
 import { collisionTileArrays, emptyChunkArrays, mixedChunkArrays, wallTreeArrays } from "../fixtures/movement/movementCollisionFixtures";
+import { staticPlacementIdsByExportIndex } from "../../src/scene/world/nativeTileStaticPlacements";
 
 vi.mock("../../src/scene/world/nativeTileChunkContents", async importOriginal => ({
   ...await importOriginal<typeof import("../../src/scene/world/nativeTileChunkContents")>(),
@@ -54,7 +55,7 @@ function residencyTile(manifest: NativeTileChunkManifest, expectedCell: Collisio
   const footprint = collisionCellTerrainFootprint(expectedCell)!;
   const chunk: ResidencyChunk = { tileId, chunkId, cellId, footprint: { minimumX: 0, minimumZ: 0, maximumX: 1, maximumZ: 1 }, ownership: null };
   return { tileId, manifest: parseNativeTileManifest(decodeJsonDocument(readFixtureTileFiles().tile.bytes)), manifestSha256: sha256,
-    chunks: [manifest], chunkManifestsById: new Map([[chunkId, manifest]]),
+    chunks: [manifest], chunkManifestsById: new Map([[chunkId, manifest]]), staticPlacementIdByExportIndex: staticPlacementIdsByExportIndex(tileId, [manifest]),
     tileCollision: { kind: "native-tile-collision", manifest: `/l2/maps/${sha256}/native-tile-collision/asset.json`, manifestSha256: sha256, manifestBytes: 1 },
     grid: { locationX: 0, locationY: 0, scaleX: 1, scaleY: 1, heightmapWidth: 4, heightmapHeight: 4, quadsPerSector: 3, chunkEdgeSourceUnits: 3 },
     residencyChunks: [chunk], expectedSourceFootprints: new Map([[chunkId, footprint]]), ownershipGap: null,

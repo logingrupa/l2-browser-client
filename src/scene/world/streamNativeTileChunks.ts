@@ -21,6 +21,7 @@ import { createSeamlessLevelSet, type SeamlessLevelSet, type SeamlessLevelSetIns
 import { tileFailureMessage } from "./attachNativeTileSystems";
 import { createStreamedTileSystems, type StreamedTileSystems, type StreamedTileSystemsInspection } from "./streamedTileSystems";
 import { residencyDrawLimitRules, worldResidencySettingsForChunkEdge } from "./worldResidencyRing";
+import { staticPlacementIdOfTiles } from "./nativeTileStaticPlacements";
 
 export interface StreamedTileInspection {
   readonly tileId: string;
@@ -226,6 +227,7 @@ export async function streamNativeTileChunks(scene: Scene, signal: AbortSignal, 
       get minimum() { return residentTerrainExtent().minimum; }, get maximum() { return residentTerrainExtent().maximum; },
       tileMovers: attached.movers, tileVisibility: selectedVisibility === null ? null : { ...selectedVisibility, setCulling: activeTileSystems.setCulling },
       tileFlames, skyMaterialUniforms: attached.lighting.skyMaterialUniforms,
+      staticPlacementIdOf: staticPlacementIdOfTiles(queriedTileId => tiles.get(queriedTileId)?.staticPlacementIdByExportIndex),
       inspection, dispose };
   } catch (error) { dispose(); throw error; }
 }

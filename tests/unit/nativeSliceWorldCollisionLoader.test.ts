@@ -26,16 +26,18 @@ describe("native slice world collision loader", () => {
 
   async function loadWorldFrom(section: NativeSection | null) {
     const sourceCollisionLoader: NativeSliceWorldSourceResult["loadCollisionCells"] = () => Promise.resolve(null);
+    const sourcePlacementJoin: NativeSliceWorldSourceResult["staticPlacementIdOf"] = () => "interlude:20_20.StaticMeshActor1910";
     const world = await loadNativeSliceWorld(scene, camera, { playerProfileId: "character-0", origin: Vector3.Zero(), flamePreviewEnabled: false },
-      async () => ({ section, release: () => {}, loadCollisionCells: sourceCollisionLoader }), new AbortController().signal,
+      async () => ({ section, release: () => {}, loadCollisionCells: sourceCollisionLoader, staticPlacementIdOf: sourcePlacementJoin }), new AbortController().signal,
       { requireWorld: false, worldEntry: { serverGameMinutes: null }, validateLifetime: () => {} });
-    return { world, sourceCollisionLoader };
+    return { world, sourceCollisionLoader, sourcePlacementJoin };
   }
 
-  it("uses the world source's collision loader once its section loads", async () => {
-    const { world, sourceCollisionLoader } = await loadWorldFrom(stubSection(Vector3.Zero()));
+  it("uses the world source's collision loader and static placement join once its section loads", async () => {
+    const { world, sourceCollisionLoader, sourcePlacementJoin } = await loadWorldFrom(stubSection(Vector3.Zero()));
     expect(world.worldFailure).toBeUndefined();
     expect(world.loadCollisionCells).toBe(sourceCollisionLoader);
+    expect(world.staticPlacementIdOf).toBe(sourcePlacementJoin);
     world.release();
   });
 
@@ -51,6 +53,7 @@ describe("native slice world collision loader", () => {
     expect(world.worldFailure).toBe("The staged native section has no source-derived surface candidate.");
     expect(world.section).toBeNull();
     expect(world.loadCollisionCells).not.toBe(sourceCollisionLoader);
+    expect(world.staticPlacementIdOf("20_20", 922)).toBeNull();
     await expect(world.loadCollisionCells(createCollisionWorld(), new AbortController().signal)).rejects.toThrow(noWorldSectionCollisionMessage);
     world.release();
   });

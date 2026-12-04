@@ -1,0 +1,329 @@
+{
+ "schemaVersion": 1,
+ "kind": "footstep-notify-fs3-fixtures",
+ "manifest": {
+  "file": "C:/laragon/l2b-orchestration/rea-in/20261204-footstep-fs3/manifest.json",
+  "sha256": "7e479b6c1172dd1621fd3406476205863d0b4f11513010b2ef0738a0a98a0f96"
+ },
+ "answers": {
+  "q1.json": "b598f8e529935dbfaaa2a759c523b61f72bd13b8c3397cbc5b0ef18bec6482d1",
+  "q2.json": "103a18d964b1e3faf5e0d1a0e4c4884dfc6eee655352fe3e2af2115a82342c91",
+  "q3.json": "8feb3e76868c8b04cb437c6d0a251d71be6644b3b24ececb82176b99b598adfc",
+  "q4.json": "bc993860182b4c7d30225ead9df6ab6f6e097d9e1a113729a52fcedb16aa8509",
+  "q5.json": "2007f1743c36c4746134347ce07d3a6a7b08e5cf56e9b4cffc79923fe6d53121",
+  "q6.json": "ff80dfa840e43ad44ffd8391b3d82ec3eeb23ea0d8396b00d0ebd71e3aee8965",
+  "q7.json": "ea0816a8c44e8e4384dd060b7088aecf73a34136b9028723171816bfab5cec97",
+  "q8.json": "8c30284ad110c907d8335f756895316fece511ffe5a3c6403848a00e78768b3b",
+  "default.jsonl": "919f937620c4282c79cf706a40f3e213e7ab6f7e9e8bb4e2d1c6f18eb73e8535",
+  "notify741.jsonl": "71fa043bb94524d9c2545675f5e94102d7397bda3eed97d9dd4bfedd967e06aa"
+ },
+ "engineDllSha256": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+ "randomClassDefault": {
+  "answer": "q2.json",
+  "engineU": {
+   "file": "C:/Lineage2-client/system/Engine.u",
+   "sha256": "9b04ff5cb4258e84dfa8efbdd85d9121f3bdcb5822a9a21ca69d200d05a69761",
+   "object": "Engine.AnimNotify_Sound",
+   "row": 10392,
+   "fileOffset": 2558811,
+   "encoded": "c8acacac",
+   "decoded": "64000000"
+  },
+  "gate": {
+   "va": "0x106be924",
+   "disasm": "cdq ; mov ecx, 0x64; idiv ecx; cmp edx, dword ptr [edi + 0x44]; jge 0x106beda2"
+  },
+  "classDefaultObject": {
+   "file": "default.jsonl",
+   "fieldOffset": 68,
+   "bytes": [100, 0, 0, 0]
+  },
+  "value": 100
+ },
+ "explicitSoundNotify": {
+  "answer": "q1.json",
+  "capture": "notify741.jsonl",
+  "branchAddresses": [
+   "0x106be924",
+   "0x106be96d",
+   "0x106bea0f",
+   "0x106bea87",
+   "0x106beda2"
+  ],
+  "notify": "Fighter.AnimNotify_Sound741",
+  "clip": "Run_Hand_MFighter",
+  "sound": "ChrSound.MHFighter_Basic_Action.MHFighter_Breath_1",
+  "random": 5,
+  "volume": 250,
+  "radius": 30,
+  "capturedPlay": {
+   "sound": "MHFighter_Breath_1",
+   "gain": 0.9803921580314636,
+   "radius": 30,
+   "pitch": 1
+  },
+  "requestedCycles": 200,
+  "cycles": [
+   [31735, false],
+   [1400, true],
+   [27174, false],
+   [9624, false],
+   [24767, false],
+   [23262, false],
+   [17934, false],
+   [21454, false],
+   [3160, false],
+   [19827, false],
+   [23834, false],
+   [20717, false],
+   [18886, false],
+   [11621, false],
+   [3698, false],
+   [22229, false],
+   [31129, false],
+   [29816, false],
+   [1167, false],
+   [19475, false],
+   [32156, false],
+   [6518, false],
+   [17481, false],
+   [15494, false],
+   [8559, false],
+   [22746, false],
+   [24762, false],
+   [24469, false],
+   [17768, false],
+   [19289, false],
+   [19041, false],
+   [6232, false],
+   [20154, false],
+   [17687, false],
+   [15591, false],
+   [13074, false],
+   [19964, false],
+   [17809, false],
+   [776, false],
+   [14107, false],
+   [19286, false],
+   [28242, false],
+   [18275, false],
+   [11309, false],
+   [11706, false],
+   [11882, false],
+   [24907, false],
+   [20391, false],
+   [24717, false],
+   [20980, false],
+   [7478, false],
+   [20810, false],
+   [3275, false],
+   [18325, false],
+   [18455, false],
+   [3769, false],
+   [2676, false],
+   [29793, false],
+   [23445, false],
+   [3579, false],
+   [8725, false],
+   [27237, false],
+   [27696, false],
+   [24534, false],
+   [31977, false],
+   [29962, false],
+   [5735, false],
+   [25302, true],
+   [30814, false],
+   [17648, false],
+   [13896, false],
+   [10220, false],
+   [14235, false],
+   [5610, false],
+   [20243, false],
+   [11355, false],
+   [12750, false],
+   [14527, false],
+   [7303, true]
+  ],
+  "servedWave": {
+   "archiveSha256": "6067ec429806a473f796be6bbfaef2df99f53827d846352f854d03724b007144",
+   "assetJsonSha256": "3b9860f6af47fe0f2caca345d8f6d7429f322e8705b6f14ca42f04f42838c9a7",
+   "file": "audio/chrsound.MHFighter_Basic_Action.MHFighter_Breath_1.wav",
+   "sha256": "7da3918be423d81dbeb44a24efdfbe19f7adafcbeccf71be065e66a64c04f3ed",
+   "bytes": 24168
+  }
+ },
+ "inheritedStepSoundData": {
+  "answer": "q3.json",
+  "vtableSlot": "0x134",
+  "inheritedNullSlots": {
+   "LevelInfo": "0x10864340",
+   "Mover": "0x10869b88",
+   "BlockingVolume": "0x1086c548",
+   "Volume": "0x1086b9d8",
+   "Pawn": "0x10866d20",
+   "TerrainInfo": "0x1087dd70"
+  },
+  "inheritedTarget": "0x1030fbaf",
+  "nullReturn": "0x10327700",
+  "staticMeshActorOverride": "0x10865260",
+  "notifyCall": "0x106bec65",
+  "unresolved": "Natural mover and blocking-volume standing captures outstanding."
+ },
+ "physicsVolumeBaseShortcut": {
+  "answer": "q4.json",
+  "gate": "0x105c38af",
+  "skeletalCast": "0x10312bca -> 0x104b4270",
+  "attachmentBoneOffset": "+0xd8",
+  "basePhysicsVolumeOffset": "+0x1b8",
+  "unresolved": "Requested simultaneous static mesh Base and WaterVolume2 capture outstanding."
+ },
+ "nonBlockingIcePlacement": {
+  "answer": "q6.json",
+  "actor": "StaticMeshActor2208",
+  "flags2f8": "0x10200",
+  "iceSlots": [
+   "ice_walk_01",
+   "ice_walk_02",
+   "Ice_Walk_03"
+  ],
+  "capturedBases": {
+   "LevelInfo0": 4,
+   "StaticMeshActor956": 2
+  },
+  "capturedBranch": "actorDefault",
+  "placement": {
+   "id": "interlude:20_20.StaticMeshActor2208",
+   "exportIndex": 1143,
+   "chunkManifest": "/l2/maps/88e5a22e014e55be48f8409dc12f9199172e4e7bde455d6d232a6d076188a0fa/native-tile-chunk-runtime/manifest.json",
+   "collision": {
+    "bCollideActors": false,
+    "bBlockActors": false,
+    "bBlockPlayers": false,
+    "bBlockZeroExtentTraces": false,
+    "bBlockNonZeroExtentTraces": false
+   }
+  },
+  "chunkCollision": {
+   "resource": "/l2/maps/8634034ebb6cdd9a4ef762d8b7145b3ce3547aeded7dabf0a09633c782c82573/native-tile-chunk-collision/asset.json",
+   "payloadSha256": "94468a72699bf6f6dd61eadaa00e2485cce76639a4eb242ec25dc6ddd27e0f39",
+   "decisionCode": 0,
+   "mesh": -1
+  },
+  "floorPlacement": {
+   "id": "interlude:20_20.StaticMeshActor956",
+   "exportIndex": 1616,
+   "decisionCode": 1,
+   "mesh": 43
+  },
+  "tileCensus": {
+   "tile": "20_20",
+   "serializedNonColliding": 541,
+   "serializedNonCollidingDeclaredNone": 541,
+   "classDefaultCollision": 3642,
+   "classDefaultCollisionSlots": 3642
+  }
+ },
+ "stepVolumeSoundLookup": {
+  "answer": "q5.json",
+  "notifyBranch": "0x106bef11",
+  "stepSoundName": "0x1045f8b0",
+  "loadSound": "0x106be830",
+  "uaxFilesScanned": 26,
+  "mapNameTablesScanned": 163,
+  "usoundHits": 0,
+  "musicInfoNames": [
+   "CC_01",
+   "CC_02",
+   "CC_03",
+   "CC_04",
+   "CC_05",
+   "CC_06"
+  ],
+  "looseMusicFiles": [
+   "cc_01.ogg",
+   "cc_02.ogg",
+   "cc_03.ogg",
+   "cc_04.ogg",
+   "cc_05.ogg",
+   "cc_06.ogg"
+  ],
+  "unresolved": "No live flag-2 dispatch or bare-name null return was captured. The map-name census excludes runtime creation and indirect subclass inheritance."
+ },
+ "servedMoveType": {
+  "answer": "q7.json",
+  "onChangeMoveType": "0x10489080",
+  "engineSlot": "+0x280",
+  "packetCaller": "0x10427bb4/ba",
+  "moveByte": "[pawn+0x14d8]+0x434",
+  "speedTripletTypes": [0, 1],
+  "otherWriters": [
+   "0x10435555",
+   "0x104973e3",
+   "0x1049652a",
+   "0x1049547c",
+   "0x10442df7",
+   "0x103d6bc0",
+   "0x103d739e"
+  ],
+  "unresolved": "Live walk/run/stop/server-forced sequence outstanding. Receiver identity for inferred controller writes in NPC/pet/console initialization, script writes and exhaustive indirect dispatch remain unverified."
+ },
+ "playSoundAttenuation": {
+  "answer": "q8.json",
+  "alAudioSha256": "1a589f91b748eb0662ef29a0ef62cadcc40a18d56b46bb73a6e72a428f437f23",
+  "defOpenAl32Sha256": "96ec36c0631c73072423ad6eb35f07588b37ceb770cc145073a844a7086c20ca",
+  "coreDllSha256": "9462f87a5e77d21865e2e00264efd44df25feb47aa78f8a72e9cf66ce4e919bf",
+  "startGain": "0x1000aac0",
+  "updateGain": "0x1000e1dc",
+  "openAlDistanceModel": "0x100072b8",
+  "openAlUnitsPerUnrealUnit": {
+   "va": "0x10040570",
+   "value": 0.03999999910593033
+  },
+  "radiusMultiplier": {
+   "va": "0x102352ec",
+   "value": 50.0
+  },
+  "maximumDistance": {
+   "va": "0x10002367",
+   "encoded": "0x49742400",
+   "value": 1000000
+  },
+  "radius": 30,
+  "referenceDistanceOpenAlUnits": 1.2,
+  "rolloff": 0.5,
+  "linearCutoffUnits": 1500,
+  "calculated": [
+   {
+    "distanceUU": 0,
+    "directALGain": 1.0,
+    "inverseFactor": 1.0,
+    "combinedRelative": 1.0
+   },
+   {
+    "distanceUU": 15,
+    "directALGain": 0.99,
+    "inverseFactor": 1.0,
+    "combinedRelative": 0.99
+   },
+   {
+    "distanceUU": 30,
+    "directALGain": 0.98,
+    "inverseFactor": 1.0,
+    "combinedRelative": 0.98
+   },
+   {
+    "distanceUU": 300,
+    "directALGain": 0.8,
+    "inverseFactor": 0.18181818181818182,
+    "combinedRelative": 0.14545454545454545
+   },
+   {
+    "distanceUU": 1500,
+    "directALGain": 0,
+    "inverseFactor": 0.0392156862745098,
+    "combinedRelative": 0.0
+   }
+  ],
+  "unresolved": "Five-distance remote-pawn capture outstanding. Record both distances, initial AL_GAIN, next-update AL_GAIN and effective gain after the OpenAL distance model."
+ }
+}

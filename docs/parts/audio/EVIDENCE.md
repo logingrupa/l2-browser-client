@@ -96,10 +96,22 @@ Status: audible labelled, owner listening pending. WORLD-02 stays Pending until 
   - music: manifest `fdf8f738...`, `20_20.MusicVolume0`, `music:D03_F` original Ogg, `played: true`, music bus peak 0.0000877 (the first run read 0.000277; the track opens quietly at the pinned l2.ini MusicVolume 0.1).
   - ambience: manifest `0e3362b4...`, `20_20.AmbientSoundObject4222`, `ambsound.dungeon.d_wind_loop_21` loop, `played: true`, ambience bus peak 0.0442.
 - Placement: the test stops the player at the centre of the first MusicVolume with the server stop command (`cannot-move`), then `set-animation idle` publishes that position. `move-local` cannot reach it: MusicVolume0 of 20_20 lies under the terrain and navigation only grounds a target within 0.8 m. This is a test fixture position computed from the manifest bounds, not a gameplay value.
-- Silent sources: placement audio (543 placements, 15 StepSound sounds on 20_20) is loaded and parsed but not played; automatic surface footstep playback is polish (DEC-OWN-1). MusicVolume1 of 20_20 was not entered by the check.
+- Placement audio (543 placements, 15 StepSound WAVs on 20_20) feeds the footstep rule below. MusicVolume1 of 20_20 was not entered by the check.
 - Sheet: the music, ambience and placement audio cards take the map path, volume, emitter and placement counts and track names from the loaded manifests and point at `scripts/world/world_audio_step.py`. Selection, looping, silence outside volumes and gain are labelled unverified or presentation. Unit tests: `tests/unit/tileWorldAudio.test.ts`, `loadNativeWorldAudio.test.ts`, `worldAudioControls.test.ts`, `worldMusic.test.ts` (on-plane MusicVolume edge).
 - Known false presentation until integration: `src/runtime/**` does not yet pass `placementAudio` and `silentReason` to `setWorldAudio`, so the live sheet shows "No StepSound placement audio loaded" on a tile that has it (index rule 14; integration follow-up in STATE.md).
 - This actors-lane check writes only the report above; the `tile:20_20` load-check record stays with the world lane specs (02-31, 02-45).
+
+## Footstep notify rule (S3, part 1)
+
+Status: rule unit-tested against the FS-1 captures and the FS-3 answers; the served-store browser spec reruns after merge.
+
+- Rule: `src/audio/nativeFootstepNotifyRule.ts` from FS-1, FS-2 (rea-in 20261130) and FS-3 (rea-in 20261204, manifest `7e479b6c...`); fixtures `tests/fixtures/audio/footstep-notify-fs1.json` and `footstep-notify-fs3.json` pin each source by SHA-256.
+- FS-3 ported: omitted Random is the Engine.u class default 100 (q2); an explicit Sound row (Breath 741, Random 5) gates, plays only that Sound from the served archive WAV `7da3918b...` and returns (q1, 79 cycles replayed); mover, blocking volume and pawn Bases inherit a null GetStepSoundData (q3); a static mesh or other non-pawn Base fails the GetPhysicsVolume skeletal gate, so foot and body volumes sample points, and a pawn Base stays unresolved (q4); a step volume name goes verbatim to LoadSound, never to `.ogg` (q5); ice StaticMeshActor2208 is non-colliding and declared-none, never a Base (q6); the gait follows the locomotion GameWorldAdapter updates serve, and a pawn with none keeps the clip gait (q7); the shared gain clamps at AL_MAX_DISTANCE and reproduces the five q8 rows, calculated from verified code, capture pending.
+- Wiring: notify rows 716/717 (walk) and 741/740/742 (run); Base from the movement floor (static meshes join placement audio `84a72587...` slots); foot and body volumes; placement and explicit Sound WAVs in the mixer.
+- appRand: footsteps and combat share one session-seeded stream (`nativeAppRand.ts`, Core.dll `?appRand@@YAHXZ`).
+- Audible after merge: the StaticMeshActor1910 wood stair and Breath_1 on a 5 percent run pass, Volume 250, radius 30, through `nativePlaySoundGain`. Silent and named: other surfaces (`bank-not-served`), Radius 0, local terrain and non-default foot volumes.
+- Gaps: `stepsound-banks-not-served` (U1, U2), `explicit-sound-capture-incomplete`, `mover-blocking-volume-base-capture-pending`, `static-mesh-water-volume-capture-pending`, `pawn-attachment-bone-unresolved`, `move-type-caller-census-incomplete`, `deco-grass-no-tile-scoped-source` (U4), `boots-item-not-wired` (S6), `step-volume-not-served` (U3, with the q5 reason), `footstep-camera-listener-not-modelled` (q8).
+- Check: `tests/browser/sandbox-footsteps.spec.ts` (listed only in the lane).
 
 ## Open
 
@@ -121,7 +133,6 @@ Status: audible labelled, owner listening pending. WORLD-02 stays Pending until 
 ## Evidence
 
 Notes: `docs/NATIVE_AUDIO.md`. Acceptance: `recipes/native-audio.acceptance.json`.
-- Lane tool support for this repo is not available on DATABASE-PC yet; use plain `git worktree` until it lands.
 - Route recipe: `recipes/actors/combat-sound-routes.json`; batch and tracer measurements: `artifacts/lane-store/actors/measurements/combat-sound-routes-tracer.json`, `combat-sound-routes-batch.json` and `combat-sound-routes-batch-stdout.jsonl` (lane outputs).
 - Tests: `tests/pipeline/test_combat_sound_route_recipe.py` (client-gated re-derivation), `test_dat_field_ordinals.py`, `test_combat_role_routes.py`, `test_actor_sound_bindings.py`, `test_actor_sound_refusal_reasons.py`, `test_actor_sound_bundle_reseal.py`, `tests/unit/loadNativeCombatAudio.test.ts`, `tests/unit/spawnedActorCombatSounds.test.ts`, `tests/unit/npcAttackItemCombatSounds.test.ts`, `tests/unit/spawnedActorSoundCues.test.ts`, `tests/unit/spawnedActorSoundWiring.test.ts`, `tests/browser/sandbox-actor-audio.spec.ts`, `tests/browser/sandbox-combat-sounds.spec.ts` (not run yet), `tests/browser/world-tile-audio.spec.ts`.
 - Count differences to check in the decoder inventory: 435 vs 433 `.utx`, `chargrp` has 15 rows.

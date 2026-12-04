@@ -17,7 +17,7 @@ vi.mock("../../src/scene/world/nativeTileChunkFootprints", async importOriginal 
 const tileId = "20_20", sectorsPerChunkEdge = 4;
 const gridAt = (locationX: number): TileTerrainGrid =>
   ({ locationX, locationY: 81920, scaleX: 128, scaleY: 128, heightmapWidth: 256, heightmapHeight: 256, quadsPerSector: 16, chunkEdgeSourceUnits: 8192 });
-const chunkManifest = (column: number): NativeTileChunkManifest => ({ chunkId: `chunk-${column}-0`, collision: { file: "collision.bin" },
+const chunkManifest = (column: number): NativeTileChunkManifest => ({ chunkId: `chunk-${column}-0`, collision: { file: "collision.bin" }, models: [],
   sectorRange: { firstColumn: column * sectorsPerChunkEdge, lastColumn: (column + 1) * sectorsPerChunkEdge - 1, firstRow: 0, lastRow: sectorsPerChunkEdge - 1 } }) as unknown as NativeTileChunkManifest;
 
 async function residencyTileOnGrid(grid: TileTerrainGrid) {

@@ -162,12 +162,13 @@ describe("native slice runtime startup", () => {
     expect(runtimeBoundaryMocks.sheetGroups.has("sandbox-target")).toBe(true);
   });
 
-  it("names the footstep, stepsound, deco-grass and flame source gaps in the sandbox and diagnostics when the loaded section lists no flame placements", async () => {
+  it("names the unserved footstep sources and the flame source gap in the sandbox and diagnostics when the loaded section lists no flame placements", async () => {
     mockSourceSectionWithRealTerrain();
     stops.push(await startRuntime(baseRuntimeSettings, new AbortController().signal));
     const snapshot = window.__nativeSlice!.snapshot();
-    expect(snapshot.worldSourceGaps?.map(sourceGap => sourceGap.gap)).toEqual(["footsteps-no-tile-scoped-source", "stepsounds-no-tile-scoped-source",
-      "deco-grass-no-tile-scoped-source", "section-flames-no-tile-scoped-source"]);
+    expect(snapshot.worldSourceGaps?.map(sourceGap => sourceGap.gap)).toEqual(["stepsound-banks-not-served", "explicit-sound-capture-incomplete",
+      "mover-blocking-volume-base-capture-pending", "static-mesh-water-volume-capture-pending", "pawn-attachment-bone-unresolved", "move-type-caller-census-incomplete",
+      "deco-grass-no-tile-scoped-source", "boots-item-not-wired", "step-volume-not-served", "footstep-camera-listener-not-modelled", "section-flames-no-tile-scoped-source"]);
     expect(snapshot.worldSourceGaps).toEqual(sandboxWorldSourceGaps(true, null));
     expect(runtimeBoundaryMocks.sheetGroups.has("sandbox-world-source-gaps")).toBe(true);
   });

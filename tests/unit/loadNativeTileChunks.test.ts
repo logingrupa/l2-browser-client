@@ -19,6 +19,7 @@ import {
 } from "../support/nativeTileFixtureStore";
 import { assetFixture } from "../fixtures/assetPackageFixture";
 import { collisionTileArrays, wallTreeArrays } from "../fixtures/movement/movementCollisionFixtures";
+import { noStaticPlacementIds } from "../../src/scene/world/nativeTileStaticPlacements";
 
 vi.mock("@babylonjs/core/Loading/sceneLoader", () => ({ LoadAssetContainerAsync: vi.fn() }));
 vi.mock("../../src/scene/world/nativeSkyPresentation", () => ({ createNativeSkyPresentation: vi.fn(async () => null) }));
@@ -213,7 +214,7 @@ describe("native tile chunk loading", () => {
     const camera = new ArcRotateCamera("slice camera", 0, 0, 10, Vector3.Zero(), scene);
     const world = await loadNativeSliceWorld(scene, camera, { playerProfileId: "character-0", origin: Vector3.Zero(), flamePreviewEnabled: false },
       async (_scene, _camera, signal) => ({ section: await loadNativeTileChunks(_scene, signal, fixtureTileId), release: () => {},
-        loadCollisionCells: () => Promise.resolve(null) }),
+        loadCollisionCells: () => Promise.resolve(null), staticPlacementIdOf: noStaticPlacementIds }),
       new AbortController().signal, { requireWorld: false, worldEntry: { serverGameMinutes: null }, validateLifetime: () => {} });
     expect(world.worldFailure).toBeUndefined();
     expect(world.movers).toBe(world.section!.tileMovers);
@@ -230,7 +231,8 @@ describe("native tile chunk loading", () => {
     const section = { tileMovers: null, spawnCandidate: Vector3.Zero(), inspection: () => ({ materialFailure: null }), dispose: () => {}, tileVisibility };
     const camera = new ArcRotateCamera("slice camera", 0, 0, 10, Vector3.Zero(), scene);
     const world = await loadNativeSliceWorld(scene, camera, { playerProfileId: "character-0", origin: Vector3.Zero(), flamePreviewEnabled: false },
-      async () => ({ section: section as unknown as NativeSection, release: () => {}, loadCollisionCells: () => Promise.resolve(null) }), new AbortController().signal,
+      async () => ({ section: section as unknown as NativeSection, release: () => {}, loadCollisionCells: () => Promise.resolve(null),
+        staticPlacementIdOf: noStaticPlacementIds }), new AbortController().signal,
       { requireWorld: false, worldEntry: { serverGameMinutes: null }, validateLifetime: () => {} });
     expect(world.worldFailure).toBeUndefined();
     expect(vi.mocked(createNativeSkyPresentation).mock.calls.at(-1)![4]).toBe(tileVisibility);

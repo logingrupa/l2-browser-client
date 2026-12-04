@@ -3,13 +3,21 @@ import type { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
 import { attachAuthoredNativeSection } from "../scene/world/loadAuthoredNativeSection";
 import { restoreEditorAuthoredMaterials } from "./restoreEditorAuthoredMaterials";
 import { catalogNativeSliceWorldSource, type NativeSliceWorldSource } from "../runtime/nativeSliceWorldSource";
-import { loadTileCollisionCells } from "../runtime/tileCollisionCells";
+import { loadTileCollisionCells, type TileCollisionLoad } from "../runtime/tileCollisionCells";
 import type { CollisionWorld } from "../scene/world/movement/core/collisionWorld";
+import { staticPlacementIdOfTiles } from "../scene/world/nativeTileStaticPlacements";
 
 const authoredSectionCollisionTileId = "20_20";
 
-function loadAuthoredSectionCollisionCells(world: CollisionWorld, signal: AbortSignal) {
-  return loadTileCollisionCells(world, authoredSectionCollisionTileId, signal);
+function authoredSectionCollision() {
+  let resident: TileCollisionLoad | null = null;
+  return {
+    loadCollisionCells: async (world: CollisionWorld, signal: AbortSignal) => {
+      resident = await loadTileCollisionCells(world, authoredSectionCollisionTileId, signal);
+      return resident;
+    },
+    staticPlacementIdOf: staticPlacementIdOfTiles(tileId => tileId === resident?.tileId ? resident.placementIdByExportIndex : undefined),
+  };
 }
 
 function mirrorLeftHandedAuthoredCamera(camera: ArcRotateCamera): () => void {
@@ -39,7 +47,7 @@ export const authoredNativeWorldSource: NativeSliceWorldSource = async (scene, c
       return { ...catalogWorld, release: () => { catalogWorld.release(); release(); } };
     }
     if (authoredSection.removedZReflection) restoreAuthoredCamera = mirrorLeftHandedAuthoredCamera(camera);
-    return { section: authoredSection, release, loadCollisionCells: loadAuthoredSectionCollisionCells };
+    return { section: authoredSection, release, ...authoredSectionCollision() };
   } catch (error) {
     release();
     throw error;

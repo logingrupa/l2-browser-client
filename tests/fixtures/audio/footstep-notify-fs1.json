@@ -1,0 +1,2330 @@
+{
+ "schemaVersion": 1,
+ "kind": "footstep-notify-fs1-fixtures",
+ "sources": {
+  "steps": {
+   "file": "C:/laragon/l2b-orchestration/rea-in/20261130-footstep-fs1/steps.jsonl",
+   "sha256": "b865072da137e0d9fcb12c3e57fd83c0709351c5ca09ee17f6745124a25a85b5",
+   "rows": "1-6, 9, 12, 13-33, 40-69"
+  },
+  "boots": {
+   "file": "C:/laragon/l2b-orchestration/rea-in/20261130-footstep-fs1/boots.jsonl",
+   "sha256": "f7e724c48d32599d41593cdc9fa4657a9e58e329854bc5b0adc090fa6c139f18",
+   "rows": "1-7"
+  },
+  "world": {
+   "file": "C:/laragon/l2b-orchestration/rea-in/20261130-footstep-fs1/world.jsonl",
+   "sha256": "4e8d003e9311f1c99b66886bcecf72be92ef347e54a45e7e05635cffc11c5d29",
+   "rows": "1-2, 6-7"
+  },
+  "verification": {
+   "fs1": "C:/laragon/l2b-orchestration/rea-in/20261130-footstep-fs1-verify/report.md",
+   "fs2": "C:/laragon/l2b-orchestration/rea-in/20261130-footstep-fs2-verify/verified-fs2.md"
+  },
+  "notifyBanks": {
+   "archive": "/l2/6067ec429806a473f796be6bbfaef2df99f53827d846352f854d03724b007144/asset.l2asset",
+   "archiveSha256": "6067ec429806a473f796be6bbfaef2df99f53827d846352f854d03724b007144",
+   "assetJsonSha256": "3b9860f6af47fe0f2caca345d8f6d7429f322e8705b6f14ca42f04f42838c9a7",
+   "object": "Fighter.AnimNotify_Sound716",
+   "clip": "Walk_Hand_MFighter"
+  },
+  "placementAudio": {
+   "manifest": "/l2/world-audio/84a725873383efd13938de5707417c7bfe84b68bfc70af5925db8f95b509bde1/manifest.json",
+   "sha256": "84a725873383efd13938de5707417c7bfe84b68bfc70af5925db8f95b509bde1",
+   "properties": [
+    "StepSound_1",
+    "StepSound_2",
+    "StepSound_3"
+   ]
+  },
+  "musicinfo": {
+   "manifest": "/l2/tables/f5d61d3f00d7fd180dc5d5e2b3a1076807d86fb48290817122844db5d69e1c9a/musicinfo.json",
+   "sha256": "f5d61d3f00d7fd180dc5d5e2b3a1076807d86fb48290817122844db5d69e1c9a",
+   "sourceSha256": "837692b210a943deec1caa9ad0c6b3a2a5839fef677f500483506f287cd8797b",
+   "record": "music[1]"
+  },
+  "armorgrp": {
+   "manifest": "/l2/tables/fafc9a3dfa7a8fcc8ca24a4a0e12b3156dddf2e9e1a684e274ded9b0e26a618f/armorgrp.json",
+   "sha256": "fafc9a3dfa7a8fcc8ca24a4a0e12b3156dddf2e9e1a684e274ded9b0e26a618f",
+   "sourceSha256": "1bfcd3b1a4796f235ab1f507114fbde6979a662a650481eee34954c9d9afd6d3"
+  }
+ },
+ "notify": {
+  "volume": 250,
+  "radius": 30,
+  "random": null,
+  "banks": {
+   "DefaultWalkSound": [
+    "StepSound.Default.default_walk_01",
+    "StepSound.Default.default_walk_02",
+    "StepSound.Default.Default_Walk_03"
+   ],
+   "DefaultRunSound": [
+    "StepSound.Default.default_run_01",
+    "StepSound.Default.default_run_02",
+    "StepSound.Default.Default_Run_03"
+   ],
+   "GrassWalkSound": [
+    "StepSound.Grass.grass_walk_01",
+    "StepSound.Grass.grass_walk_02",
+    "StepSound.Grass.Grass_Walk_03"
+   ],
+   "GrassRunSound": [
+    "StepSound.Grass.grass_run_01",
+    "StepSound.Grass.grass_run_02",
+    "StepSound.Grass.grass_run_02"
+   ],
+   "WaterWalkSound": [
+    "StepSound.water.water_shalow_01",
+    "StepSound.water.water_shalow_02",
+    "StepSound.water.Water_Shalow_03"
+   ],
+   "WaterRunSound": [
+    "StepSound.water.water_shalow_01",
+    "StepSound.water.water_shalow_02",
+    "StepSound.water.Water_Shalow_03"
+   ],
+   "DefaultActorWalkSound": [
+    "StepSound.Stone_Hard.Stone_Hard_Walk_01",
+    "StepSound.Stone_Hard.Stone_Hard_Walk_02",
+    "StepSound.Stone_Hard.Stone_Hard_Walk_03"
+   ],
+   "DefaultActorRunSound": [
+    "StepSound.Stone_Hard.Stone_Hard_Run_01",
+    "StepSound.Stone_Hard.Stone_Hard_Run_02",
+    "StepSound.Stone_Hard.Stone_Hard_Run_03"
+   ]
+  }
+ },
+ "placements": {
+  "StaticMeshActor1910": [
+   "stepsound.Wood.wood_walk_01",
+   "stepsound.Wood.wood_walk_02",
+   "stepsound.Wood.Wood_Walk_03"
+  ],
+  "StaticMeshActor2208": [
+   "chrsound.Step_Ice.ice_walk_01",
+   "chrsound.Step_Ice.ice_walk_02",
+   "chrsound.Step_Ice.Ice_Walk_03"
+  ]
+ },
+ "musicinfo": {
+  "_counts": {
+   "title": 6
+  },
+  "id": 1,
+  "title": [
+   {
+    "name": "CC_01"
+   },
+   {
+    "name": "CC_02"
+   },
+   {
+    "name": "CC_03"
+   },
+   {
+    "name": "CC_04"
+   },
+   {
+    "name": "CC_05"
+   },
+   {
+    "name": "CC_06"
+   }
+  ]
+ },
+ "armorgrp": [
+  {
+   "object_id": 5590,
+   "tag": 1,
+   "body_part": 12,
+   "item_sound": [
+    "StepSound.noise_01",
+    "StepSound.noise_02",
+    "StepSound.noise_03"
+   ]
+  },
+  {
+   "object_id": 39,
+   "tag": 1,
+   "body_part": 12,
+   "item_sound": [
+    ""
+   ]
+  }
+ ],
+ "world": [
+  {
+   "row": 1,
+   "kind": "volumeLookup",
+   "mapRowCount": 358,
+   "permittedRange": [
+    1,
+    1000
+   ],
+   "rowsInRange": [
+    {
+     "id": 1,
+     "names": [
+      "CC_01",
+      "CC_02",
+      "CC_03",
+      "CC_04",
+      "CC_05",
+      "CC_06"
+     ]
+    }
+   ]
+  },
+  {
+   "row": 2,
+   "kind": "boots",
+   "id": 5590,
+   "type": 1,
+   "count": 3,
+   "names": [
+    "StepSound.noise_01",
+    "StepSound.noise_02",
+    "StepSound.noise_03"
+   ]
+  },
+  {
+   "row": 6,
+   "kind": "actor",
+   "id": "StaticMeshActor2208",
+   "flags2f8": 66048,
+   "slots": [
+    "ice_walk_01",
+    "ice_walk_02",
+    "Ice_Walk_03"
+   ]
+  },
+  {
+   "row": 7,
+   "kind": "actor",
+   "id": "StaticMeshActor1910",
+   "flags2f8": 66157,
+   "slots": [
+    "wood_walk_01",
+    "wood_walk_02",
+    "Wood_Walk_03"
+   ]
+  }
+ ],
+ "steps": [
+  {
+   "row": 1,
+   "take": "natural-base",
+   "fixture": "wood",
+   "mode": 0,
+   "sequence": "Run_Hand_MFighter",
+   "normalizedNotifyTime": 0.1538461595773697,
+   "notify": "AnimNotify_Sound740",
+   "explicitSound": null,
+   "random": 100,
+   "pos": [
+    11080.71484375,
+    95368,
+    -3059
+   ],
+   "base": "StaticMeshActor1910",
+   "foot": "DefaultPhysicsVolume1",
+   "body": "DefaultPhysicsVolume1",
+   "moveType": 0,
+   "branch": "base",
+   "plays": [
+    {
+     "sound": "wood_walk_01",
+     "group": "Wood",
+     "package": "StepSound",
+     "gain": 0.9803921580314636,
+     "radius": 30,
+     "pitch": 1
+    }
+   ]
+  },
+  {
+   "row": 2,
+   "take": "natural-base",
+   "fixture": "wood",
+   "mode": 0,
+   "sequence": "Run_Hand_MFighter",
+   "normalizedNotifyTime": 0.1538461595773697,
+   "notify": "AnimNotify_Sound740",
+   "explicitSound": null,
+   "random": 100,
+   "pos": [
+    11090.849609375,
+    95368,
+    -3059.99560546875
+   ],
+   "base": "StaticMeshActor1910",
+   "foot": "DefaultPhysicsVolume1",
+   "body": "DefaultPhysicsVolume1",
+   "moveType": 0,
+   "branch": "base",
+   "plays": [
+    {
+     "sound": "Wood_Walk_03",
+     "group": "Wood",
+     "package": "StepSound",
+     "gain": 0.9803921580314636,
+     "radius": 30,
+     "pitch": 1
+    }
+   ]
+  },
+  {
+   "row": 3,
+   "take": "natural-base",
+   "fixture": "wood",
+   "mode": 0,
+   "sequence": "Run_Hand_MFighter",
+   "normalizedNotifyTime": 0.6153846383094788,
+   "notify": "AnimNotify_Sound742",
+   "explicitSound": null,
+   "random": 100,
+   "pos": [
+    11090.849609375,
+    95368,
+    -3059.99560546875
+   ],
+   "base": "StaticMeshActor1910",
+   "foot": "DefaultPhysicsVolume1",
+   "body": "DefaultPhysicsVolume1",
+   "moveType": 0,
+   "branch": "base",
+   "plays": [
+    {
+     "sound": "Wood_Walk_03",
+     "group": "Wood",
+     "package": "StepSound",
+     "gain": 0.9803921580314636,
+     "radius": 30,
+     "pitch": 1
+    }
+   ]
+  },
+  {
+   "row": 4,
+   "take": "natural-base",
+   "fixture": "wood",
+   "mode": 1,
+   "sequence": "Run_Hand_MFighter",
+   "normalizedNotifyTime": 0.1538461595773697,
+   "notify": "AnimNotify_Sound740",
+   "explicitSound": null,
+   "random": 100,
+   "pos": [
+    11078.447265625,
+    95368,
+    -3059
+   ],
+   "base": "StaticMeshActor1910",
+   "foot": "DefaultPhysicsVolume1",
+   "body": "DefaultPhysicsVolume1",
+   "moveType": 1,
+   "branch": "base",
+   "plays": [
+    {
+     "sound": "wood_walk_01",
+     "group": "Wood",
+     "package": "StepSound",
+     "gain": 0.9803921580314636,
+     "radius": 30,
+     "pitch": 1
+    }
+   ]
+  },
+  {
+   "row": 5,
+   "take": "natural-base",
+   "fixture": "wood",
+   "mode": 1,
+   "sequence": "Run_Hand_MFighter",
+   "normalizedNotifyTime": 0.1538461595773697,
+   "notify": "AnimNotify_Sound740",
+   "explicitSound": null,
+   "random": 100,
+   "pos": [
+    11090.9482421875,
+    95368,
+    -3059.996826171875
+   ],
+   "base": "StaticMeshActor1910",
+   "foot": "DefaultPhysicsVolume1",
+   "body": "DefaultPhysicsVolume1",
+   "moveType": 1,
+   "branch": "base",
+   "plays": [
+    {
+     "sound": "wood_walk_01",
+     "group": "Wood",
+     "package": "StepSound",
+     "gain": 0.9803921580314636,
+     "radius": 30,
+     "pitch": 1
+    }
+   ]
+  },
+  {
+   "row": 6,
+   "take": "natural-base",
+   "fixture": "wood",
+   "mode": 1,
+   "sequence": "Run_Hand_MFighter",
+   "normalizedNotifyTime": 0.6153846383094788,
+   "notify": "AnimNotify_Sound742",
+   "explicitSound": null,
+   "random": 100,
+   "pos": [
+    11090.9482421875,
+    95368,
+    -3059.996826171875
+   ],
+   "base": "StaticMeshActor1910",
+   "foot": "DefaultPhysicsVolume1",
+   "body": "DefaultPhysicsVolume1",
+   "moveType": 1,
+   "branch": "base",
+   "plays": [
+    {
+     "sound": "wood_walk_01",
+     "group": "Wood",
+     "package": "StepSound",
+     "gain": 0.9803921580314636,
+     "radius": 30,
+     "pitch": 1
+    }
+   ]
+  },
+  {
+   "row": 9,
+   "take": "natural-base",
+   "fixture": "ice",
+   "mode": 0,
+   "sequence": "Run_Hand_MFighter",
+   "normalizedNotifyTime": 0.1538461595773697,
+   "notify": "AnimNotify_Sound740",
+   "explicitSound": null,
+   "random": 100,
+   "pos": [
+    19002.49609375,
+    79558.609375,
+    -4382.0244140625
+   ],
+   "base": "StaticMeshActor956",
+   "foot": "DefaultPhysicsVolume1",
+   "body": "DefaultPhysicsVolume1",
+   "moveType": 0,
+   "branch": "actorDefault",
+   "plays": [
+    {
+     "sound": "Stone_Hard_Walk_01",
+     "group": "Stone_Hard",
+     "package": "StepSound",
+     "gain": 0.9803921580314636,
+     "radius": 30,
+     "pitch": 1
+    }
+   ]
+  },
+  {
+   "row": 12,
+   "take": "natural-base",
+   "fixture": "ice",
+   "mode": 1,
+   "sequence": "Run_Hand_MFighter",
+   "normalizedNotifyTime": 0.6153846383094788,
+   "notify": "AnimNotify_Sound742",
+   "explicitSound": null,
+   "random": 100,
+   "pos": [
+    19036.3125,
+    79558.609375,
+    -4367.109375
+   ],
+   "base": "StaticMeshActor956",
+   "foot": "DefaultPhysicsVolume1",
+   "body": "DefaultPhysicsVolume1",
+   "moveType": 1,
+   "branch": "actorDefault",
+   "plays": [
+    {
+     "sound": "Stone_Hard_Walk_01",
+     "group": "Stone_Hard",
+     "package": "StepSound",
+     "gain": 0.9803921580314636,
+     "radius": 30,
+     "pitch": 1
+    }
+   ]
+  },
+  {
+   "row": 13,
+   "take": "natural-base",
+   "fixture": "grass",
+   "mode": 0,
+   "sequence": "Run_Hand_MFighter",
+   "normalizedNotifyTime": 0.1538461595773697,
+   "notify": "AnimNotify_Sound740",
+   "explicitSound": null,
+   "random": 100,
+   "pos": [
+    4078.5322265625,
+    77452,
+    -3601.725341796875
+   ],
+   "base": "TerrainInfo0",
+   "foot": "DefaultPhysicsVolume1",
+   "body": "DefaultPhysicsVolume1",
+   "moveType": 0,
+   "branch": "grass",
+   "plays": [
+    {
+     "sound": "Grass_Walk_03",
+     "group": "Grass",
+     "package": "StepSound",
+     "gain": 0.9803921580314636,
+     "radius": 30,
+     "pitch": 1
+    }
+   ],
+   "decoCount": 13
+  },
+  {
+   "row": 14,
+   "take": "natural-base",
+   "fixture": "grass",
+   "mode": 0,
+   "sequence": "Run_Hand_MFighter",
+   "normalizedNotifyTime": 0.6153846383094788,
+   "notify": "AnimNotify_Sound742",
+   "explicitSound": null,
+   "random": 100,
+   "pos": [
+    4110.95703125,
+    77452,
+    -3598.280517578125
+   ],
+   "base": "TerrainInfo0",
+   "foot": "DefaultPhysicsVolume1",
+   "body": "DefaultPhysicsVolume1",
+   "moveType": 0,
+   "branch": "grass",
+   "plays": [
+    {
+     "sound": "Grass_Walk_03",
+     "group": "Grass",
+     "package": "StepSound",
+     "gain": 0.9803921580314636,
+     "radius": 30,
+     "pitch": 1
+    }
+   ],
+   "decoCount": 7
+  },
+  {
+   "row": 15,
+   "take": "natural-base",
+   "fixture": "grass",
+   "mode": 0,
+   "sequence": "Run_Hand_MFighter",
+   "normalizedNotifyTime": 0.1538461595773697,
+   "notify": "AnimNotify_Sound740",
+   "explicitSound": null,
+   "random": 100,
+   "pos": [
+    4148.74853515625,
+    77452,
+    -3595.9248046875
+   ],
+   "base": "TerrainInfo0",
+   "foot": "DefaultPhysicsVolume1",
+   "body": "DefaultPhysicsVolume1",
+   "moveType": 0,
+   "branch": "grass",
+   "plays": [
+    {
+     "sound": "Grass_Walk_03",
+     "group": "Grass",
+     "package": "StepSound",
+     "gain": 0.9803921580314636,
+     "radius": 30,
+     "pitch": 1
+    }
+   ],
+   "decoCount": 11
+  },
+  {
+   "row": 16,
+   "take": "natural-base",
+   "fixture": "grass",
+   "mode": 1,
+   "sequence": "Run_Hand_MFighter",
+   "normalizedNotifyTime": 0.6153846383094788,
+   "notify": "AnimNotify_Sound742",
+   "explicitSound": null,
+   "random": 100,
+   "pos": [
+    4079.8095703125,
+    77452,
+    -3601.579345703125
+   ],
+   "base": "TerrainInfo0",
+   "foot": "DefaultPhysicsVolume1",
+   "body": "DefaultPhysicsVolume1",
+   "moveType": 1,
+   "branch": "grass",
+   "plays": [
+    {
+     "sound": "grass_run_02",
+     "group": "Grass",
+     "package": "StepSound",
+     "gain": 0.9803921580314636,
+     "radius": 30,
+     "pitch": 1
+    }
+   ],
+   "decoCount": 13
+  },
+  {
+   "row": 17,
+   "take": "natural-base",
+   "fixture": "grass",
+   "mode": 1,
+   "sequence": "Run_Hand_MFighter",
+   "normalizedNotifyTime": 0.1538461595773697,
+   "notify": "AnimNotify_Sound740",
+   "explicitSound": null,
+   "random": 100,
+   "pos": [
+    4135.93798828125,
+    77452,
+    -3596.8896484375
+   ],
+   "base": "TerrainInfo0",
+   "foot": "DefaultPhysicsVolume1",
+   "body": "DefaultPhysicsVolume1",
+   "moveType": 1,
+   "branch": "grass",
+   "plays": [
+    {
+     "sound": "grass_run_01",
+     "group": "Grass",
+     "package": "StepSound",
+     "gain": 0.9803921580314636,
+     "radius": 30,
+     "pitch": 1
+    }
+   ],
+   "decoCount": 8
+  },
+  {
+   "row": 18,
+   "take": "natural-base",
+   "fixture": "grass",
+   "mode": 1,
+   "sequence": "Run_Hand_MFighter",
+   "normalizedNotifyTime": 0.6153846383094788,
+   "notify": "AnimNotify_Sound742",
+   "explicitSound": null,
+   "random": 100,
+   "pos": [
+    4184.28125,
+    77452,
+    -3594.02490234375
+   ],
+   "base": "TerrainInfo0",
+   "foot": "DefaultPhysicsVolume1",
+   "body": "DefaultPhysicsVolume1",
+   "moveType": 1,
+   "branch": "grass",
+   "plays": [
+    {
+     "sound": "grass_run_02",
+     "group": "Grass",
+     "package": "StepSound",
+     "gain": 0.9803921580314636,
+     "radius": 30,
+     "pitch": 1
+    }
+   ],
+   "decoCount": 9
+  },
+  {
+   "row": 19,
+   "take": "natural-base",
+   "fixture": "bare",
+   "mode": 0,
+   "sequence": "Run_Hand_MFighter",
+   "normalizedNotifyTime": 0.1538461595773697,
+   "notify": "AnimNotify_Sound740",
+   "explicitSound": null,
+   "random": 100,
+   "pos": [
+    10555.5712890625,
+    95034,
+    -3429.786376953125
+   ],
+   "base": "TerrainInfo0",
+   "foot": "DefaultPhysicsVolume1",
+   "body": "DefaultPhysicsVolume1",
+   "moveType": 0,
+   "branch": "terrainDefault",
+   "plays": [
+    {
+     "sound": "Default_Walk_03",
+     "group": "Default",
+     "package": "StepSound",
+     "gain": 0.9803921580314636,
+     "radius": 30,
+     "pitch": 1
+    }
+   ],
+   "decoCount": 0
+  },
+  {
+   "row": 20,
+   "take": "natural-base",
+   "fixture": "bare",
+   "mode": 0,
+   "sequence": "Run_Hand_MFighter",
+   "normalizedNotifyTime": 0.6153846383094788,
+   "notify": "AnimNotify_Sound742",
+   "explicitSound": null,
+   "random": 100,
+   "pos": [
+    10587.568359375,
+    95034,
+    -3429.786376953125
+   ],
+   "base": "TerrainInfo0",
+   "foot": "DefaultPhysicsVolume1",
+   "body": "DefaultPhysicsVolume1",
+   "moveType": 0,
+   "branch": "terrainDefault",
+   "plays": [
+    {
+     "sound": "Default_Walk_03",
+     "group": "Default",
+     "package": "StepSound",
+     "gain": 0.9803921580314636,
+     "radius": 30,
+     "pitch": 1
+    }
+   ],
+   "decoCount": 0
+  },
+  {
+   "row": 21,
+   "take": "natural-base",
+   "fixture": "bare",
+   "mode": 0,
+   "sequence": "Run_Hand_MFighter",
+   "normalizedNotifyTime": 0.1538461595773697,
+   "notify": "AnimNotify_Sound740",
+   "explicitSound": null,
+   "random": 100,
+   "pos": [
+    10624.896484375,
+    95034,
+    -3429.786376953125
+   ],
+   "base": "TerrainInfo0",
+   "foot": "DefaultPhysicsVolume1",
+   "body": "DefaultPhysicsVolume1",
+   "moveType": 0,
+   "branch": "terrainDefault",
+   "plays": [
+    {
+     "sound": "default_walk_01",
+     "group": "Default",
+     "package": "StepSound",
+     "gain": 0.9803921580314636,
+     "radius": 30,
+     "pitch": 1
+    }
+   ],
+   "decoCount": 0
+  },
+  {
+   "row": 22,
+   "take": "natural-base",
+   "fixture": "bare",
+   "mode": 1,
+   "sequence": "Run_Hand_MFighter",
+   "normalizedNotifyTime": 0.6153846383094788,
+   "notify": "AnimNotify_Sound742",
+   "explicitSound": null,
+   "random": 100,
+   "pos": [
+    10554.0556640625,
+    95034,
+    -3429.786376953125
+   ],
+   "base": "TerrainInfo0",
+   "foot": "DefaultPhysicsVolume1",
+   "body": "DefaultPhysicsVolume1",
+   "moveType": 1,
+   "branch": "terrainDefault",
+   "plays": [
+    {
+     "sound": "Default_Run_03",
+     "group": "Default",
+     "package": "StepSound",
+     "gain": 0.9803921580314636,
+     "radius": 30,
+     "pitch": 1
+    }
+   ],
+   "decoCount": 0
+  },
+  {
+   "row": 23,
+   "take": "natural-base",
+   "fixture": "bare",
+   "mode": 1,
+   "sequence": "Run_Hand_MFighter",
+   "normalizedNotifyTime": 0.1538461595773697,
+   "notify": "AnimNotify_Sound740",
+   "explicitSound": null,
+   "random": 100,
+   "pos": [
+    10610.17578125,
+    95034,
+    -3429.786376953125
+   ],
+   "base": "TerrainInfo0",
+   "foot": "DefaultPhysicsVolume1",
+   "body": "DefaultPhysicsVolume1",
+   "moveType": 1,
+   "branch": "terrainDefault",
+   "plays": [
+    {
+     "sound": "default_run_02",
+     "group": "Default",
+     "package": "StepSound",
+     "gain": 0.9803921580314636,
+     "radius": 30,
+     "pitch": 1
+    }
+   ],
+   "decoCount": 0
+  },
+  {
+   "row": 24,
+   "take": "natural-base",
+   "fixture": "bare",
+   "mode": 1,
+   "sequence": "Run_Hand_MFighter",
+   "normalizedNotifyTime": 0.6153846383094788,
+   "notify": "AnimNotify_Sound742",
+   "explicitSound": null,
+   "random": 100,
+   "pos": [
+    10658.111328125,
+    95034,
+    -3429.786376953125
+   ],
+   "base": "TerrainInfo0",
+   "foot": "DefaultPhysicsVolume1",
+   "body": "DefaultPhysicsVolume1",
+   "moveType": 1,
+   "branch": "terrainDefault",
+   "plays": [
+    {
+     "sound": "Default_Run_03",
+     "group": "Default",
+     "package": "StepSound",
+     "gain": 0.9803921580314636,
+     "radius": 30,
+     "pitch": 1
+    }
+   ],
+   "decoCount": 0
+  },
+  {
+   "row": 25,
+   "take": "natural-base",
+   "fixture": "BSP",
+   "mode": 0,
+   "sequence": "Run_Hand_MFighter",
+   "normalizedNotifyTime": 0.1538461595773697,
+   "notify": "AnimNotify_Sound740",
+   "explicitSound": null,
+   "random": 100,
+   "pos": [
+    8976.2470703125,
+    78592,
+    -2592.706787109375
+   ],
+   "base": "LevelInfo0",
+   "foot": "DefaultPhysicsVolume1",
+   "body": "DefaultPhysicsVolume1",
+   "moveType": 0,
+   "branch": "actorDefault",
+   "plays": [
+    {
+     "sound": "Stone_Hard_Walk_03",
+     "group": "Stone_Hard",
+     "package": "StepSound",
+     "gain": 0.9803921580314636,
+     "radius": 30,
+     "pitch": 1
+    }
+   ]
+  },
+  {
+   "row": 26,
+   "take": "natural-base",
+   "fixture": "BSP",
+   "mode": 0,
+   "sequence": "Run_Hand_MFighter",
+   "normalizedNotifyTime": 0.6153846383094788,
+   "notify": "AnimNotify_Sound742",
+   "explicitSound": null,
+   "random": 100,
+   "pos": [
+    9020.6826171875,
+    78592,
+    -2592.706787109375
+   ],
+   "base": "LevelInfo0",
+   "foot": "DefaultPhysicsVolume1",
+   "body": "DefaultPhysicsVolume1",
+   "moveType": 0,
+   "branch": "actorDefault",
+   "plays": [
+    {
+     "sound": "Stone_Hard_Walk_02",
+     "group": "Stone_Hard",
+     "package": "StepSound",
+     "gain": 0.9803921580314636,
+     "radius": 30,
+     "pitch": 1
+    }
+   ]
+  },
+  {
+   "row": 27,
+   "take": "natural-base",
+   "fixture": "BSP",
+   "mode": 0,
+   "sequence": "Run_Hand_MFighter",
+   "normalizedNotifyTime": 0.1538461595773697,
+   "notify": "AnimNotify_Sound740",
+   "explicitSound": null,
+   "random": 100,
+   "pos": [
+    9058.5283203125,
+    78592,
+    -2592.706787109375
+   ],
+   "base": "LevelInfo0",
+   "foot": "DefaultPhysicsVolume1",
+   "body": "DefaultPhysicsVolume1",
+   "moveType": 0,
+   "branch": "actorDefault",
+   "plays": [
+    {
+     "sound": "Stone_Hard_Walk_03",
+     "group": "Stone_Hard",
+     "package": "StepSound",
+     "gain": 0.9803921580314636,
+     "radius": 30,
+     "pitch": 1
+    }
+   ]
+  },
+  {
+   "row": 28,
+   "take": "natural-base",
+   "fixture": "BSP",
+   "mode": 1,
+   "sequence": "Run_Hand_MFighter",
+   "normalizedNotifyTime": 0.6153846383094788,
+   "notify": "AnimNotify_Sound742",
+   "explicitSound": null,
+   "random": 100,
+   "pos": [
+    8994.3798828125,
+    78592,
+    -2592.706787109375
+   ],
+   "base": "LevelInfo0",
+   "foot": "DefaultPhysicsVolume1",
+   "body": "DefaultPhysicsVolume1",
+   "moveType": 1,
+   "branch": "actorDefault",
+   "plays": [
+    {
+     "sound": "Stone_Hard_Walk_02",
+     "group": "Stone_Hard",
+     "package": "StepSound",
+     "gain": 0.9803921580314636,
+     "radius": 30,
+     "pitch": 1
+    }
+   ]
+  },
+  {
+   "row": 29,
+   "take": "natural-base",
+   "fixture": "BSP",
+   "mode": 1,
+   "sequence": "Run_Hand_MFighter",
+   "normalizedNotifyTime": 0.1538461595773697,
+   "notify": "AnimNotify_Sound740",
+   "explicitSound": null,
+   "random": 100,
+   "pos": [
+    9050.462890625,
+    78592,
+    -2592.706787109375
+   ],
+   "base": "LevelInfo0",
+   "foot": "DefaultPhysicsVolume1",
+   "body": "DefaultPhysicsVolume1",
+   "moveType": 1,
+   "branch": "actorDefault",
+   "plays": [
+    {
+     "sound": "Stone_Hard_Walk_01",
+     "group": "Stone_Hard",
+     "package": "StepSound",
+     "gain": 0.9803921580314636,
+     "radius": 30,
+     "pitch": 1
+    }
+   ]
+  },
+  {
+   "row": 30,
+   "take": "natural-base",
+   "fixture": "BSP",
+   "mode": 1,
+   "sequence": "Run_Hand_MFighter",
+   "normalizedNotifyTime": 0.6153846383094788,
+   "notify": "AnimNotify_Sound742",
+   "explicitSound": null,
+   "random": 100,
+   "pos": [
+    9099.0224609375,
+    78592,
+    -2586.85791015625
+   ],
+   "base": "LevelInfo0",
+   "foot": "DefaultPhysicsVolume1",
+   "body": "DefaultPhysicsVolume1",
+   "moveType": 1,
+   "branch": "actorDefault",
+   "plays": [
+    {
+     "sound": "Stone_Hard_Walk_02",
+     "group": "Stone_Hard",
+     "package": "StepSound",
+     "gain": 0.9803921580314636,
+     "radius": 30,
+     "pitch": 1
+    }
+   ]
+  },
+  {
+   "row": 31,
+   "take": "natural-base",
+   "fixture": "water",
+   "mode": 0,
+   "sequence": "Run_Hand_MFighter",
+   "normalizedNotifyTime": 0.1538461595773697,
+   "notify": "AnimNotify_Sound740",
+   "explicitSound": null,
+   "random": 100,
+   "pos": [
+    1028.1778564453125,
+    82239,
+    -3780.2568359375
+   ],
+   "base": "TerrainInfo0",
+   "foot": "WaterVolume2",
+   "body": "WaterVolume2",
+   "moveType": 0,
+   "branch": null,
+   "plays": []
+  },
+  {
+   "row": 32,
+   "take": "natural-base",
+   "fixture": "water",
+   "mode": 0,
+   "sequence": "Run_Hand_MFighter",
+   "normalizedNotifyTime": 0.6153846383094788,
+   "notify": "AnimNotify_Sound742",
+   "explicitSound": null,
+   "random": 100,
+   "pos": [
+    1060.78125,
+    82239,
+    -3791.36181640625
+   ],
+   "base": "TerrainInfo0",
+   "foot": "WaterVolume2",
+   "body": "WaterVolume2",
+   "moveType": 0,
+   "branch": null,
+   "plays": []
+  },
+  {
+   "row": 33,
+   "take": "natural-base",
+   "fixture": "water",
+   "mode": 1,
+   "sequence": "Run_Hand_MFighter",
+   "normalizedNotifyTime": 0.1538461595773697,
+   "notify": "AnimNotify_Sound740",
+   "explicitSound": null,
+   "random": 100,
+   "pos": [
+    1024.49951171875,
+    82239,
+    -3779.2451171875
+   ],
+   "base": "TerrainInfo0",
+   "foot": "WaterVolume2",
+   "body": "DefaultPhysicsVolume1",
+   "moveType": 1,
+   "branch": "water",
+   "plays": [
+    {
+     "sound": "water_shalow_01",
+     "group": "water",
+     "package": "StepSound",
+     "gain": 0.9803921580314636,
+     "radius": 30,
+     "pitch": 1
+    }
+   ]
+  },
+  {
+   "row": 40,
+   "take": "matched-clips",
+   "fixture": "ice-control",
+   "mode": 0,
+   "sequence": "Walk_Hand_MFighter",
+   "normalizedNotifyTime": 0.2083333283662796,
+   "notify": "AnimNotify_Sound716",
+   "explicitSound": null,
+   "random": 100,
+   "pos": [
+    18945.078125,
+    79558.609375,
+    -4384.71142578125
+   ],
+   "base": "StaticMeshActor2208",
+   "foot": "DefaultPhysicsVolume1",
+   "body": "DefaultPhysicsVolume1",
+   "moveType": 0,
+   "branch": "base",
+   "plays": [
+    {
+     "sound": "ice_walk_01",
+     "group": "Step_Ice",
+     "package": "ChrSound",
+     "gain": 0.9803921580314636,
+     "radius": 30,
+     "pitch": 1
+    }
+   ],
+   "originalBase": "LevelInfo0"
+  },
+  {
+   "row": 41,
+   "take": "matched-clips",
+   "fixture": "ice-control",
+   "mode": 0,
+   "sequence": "Walk_Hand_MFighter",
+   "normalizedNotifyTime": 0.6666666865348816,
+   "notify": "AnimNotify_Sound717",
+   "explicitSound": null,
+   "random": 100,
+   "pos": [
+    18974.470703125,
+    79558.609375,
+    -4384.71142578125
+   ],
+   "base": "StaticMeshActor2208",
+   "foot": "DefaultPhysicsVolume1",
+   "body": "DefaultPhysicsVolume1",
+   "moveType": 0,
+   "branch": "base",
+   "plays": [
+    {
+     "sound": "ice_walk_01",
+     "group": "Step_Ice",
+     "package": "ChrSound",
+     "gain": 0.9803921580314636,
+     "radius": 30,
+     "pitch": 1
+    }
+   ],
+   "originalBase": "LevelInfo0"
+  },
+  {
+   "row": 42,
+   "take": "matched-clips",
+   "fixture": "ice-control",
+   "mode": 0,
+   "sequence": "Walk_Hand_MFighter",
+   "normalizedNotifyTime": 0.2083333283662796,
+   "notify": "AnimNotify_Sound716",
+   "explicitSound": null,
+   "random": 100,
+   "pos": [
+    19009.154296875,
+    79558.609375,
+    -4382.029296875
+   ],
+   "base": "StaticMeshActor2208",
+   "foot": "DefaultPhysicsVolume1",
+   "body": "DefaultPhysicsVolume1",
+   "moveType": 0,
+   "branch": "base",
+   "plays": [
+    {
+     "sound": "Ice_Walk_03",
+     "group": "Step_Ice",
+     "package": "ChrSound",
+     "gain": 0.9803921580314636,
+     "radius": 30,
+     "pitch": 1
+    }
+   ],
+   "originalBase": "StaticMeshActor956"
+  },
+  {
+   "row": 43,
+   "take": "matched-clips",
+   "fixture": "ice-control",
+   "mode": 1,
+   "sequence": "Run_Hand_MFighter",
+   "normalizedNotifyTime": 0.1538461595773697,
+   "notify": "AnimNotify_Sound740",
+   "explicitSound": null,
+   "random": 100,
+   "pos": [
+    18930.20703125,
+    79558.609375,
+    -4384.66162109375
+   ],
+   "base": "StaticMeshActor2208",
+   "foot": "DefaultPhysicsVolume1",
+   "body": "DefaultPhysicsVolume1",
+   "moveType": 1,
+   "branch": "base",
+   "plays": [
+    {
+     "sound": "ice_walk_01",
+     "group": "Step_Ice",
+     "package": "ChrSound",
+     "gain": 0.9803921580314636,
+     "radius": 30,
+     "pitch": 1
+    }
+   ],
+   "originalBase": "LevelInfo0"
+  },
+  {
+   "row": 44,
+   "take": "matched-clips",
+   "fixture": "ice-control",
+   "mode": 1,
+   "sequence": "Run_Hand_MFighter",
+   "normalizedNotifyTime": 0.6153846383094788,
+   "notify": "AnimNotify_Sound742",
+   "explicitSound": null,
+   "random": 100,
+   "pos": [
+    18978.265625,
+    79558.609375,
+    -4384.66162109375
+   ],
+   "base": "StaticMeshActor2208",
+   "foot": "DefaultPhysicsVolume1",
+   "body": "DefaultPhysicsVolume1",
+   "moveType": 1,
+   "branch": "base",
+   "plays": [
+    {
+     "sound": "ice_walk_01",
+     "group": "Step_Ice",
+     "package": "ChrSound",
+     "gain": 0.9803921580314636,
+     "radius": 30,
+     "pitch": 1
+    }
+   ],
+   "originalBase": "LevelInfo0"
+  },
+  {
+   "row": 45,
+   "take": "matched-clips",
+   "fixture": "ice-control",
+   "mode": 1,
+   "sequence": "Run_Hand_MFighter",
+   "normalizedNotifyTime": 0.1538461595773697,
+   "notify": "AnimNotify_Sound740",
+   "explicitSound": null,
+   "random": 100,
+   "pos": [
+    19034.265625,
+    79558.609375,
+    -4367.109375
+   ],
+   "base": "StaticMeshActor2208",
+   "foot": "DefaultPhysicsVolume1",
+   "body": "DefaultPhysicsVolume1",
+   "moveType": 1,
+   "branch": "base",
+   "plays": [
+    {
+     "sound": "ice_walk_01",
+     "group": "Step_Ice",
+     "package": "ChrSound",
+     "gain": 0.9803921580314636,
+     "radius": 30,
+     "pitch": 1
+    }
+   ],
+   "originalBase": "StaticMeshActor956"
+  },
+  {
+   "row": 46,
+   "take": "matched-clips",
+   "fixture": "grass",
+   "mode": 0,
+   "sequence": "Walk_Hand_MFighter",
+   "normalizedNotifyTime": 0.2083333283662796,
+   "notify": "AnimNotify_Sound716",
+   "explicitSound": null,
+   "random": 100,
+   "pos": [
+    4082.96875,
+    77452,
+    -3600.75439453125
+   ],
+   "base": "TerrainInfo0",
+   "foot": "DefaultPhysicsVolume1",
+   "body": "DefaultPhysicsVolume1",
+   "moveType": 0,
+   "branch": "grass",
+   "plays": [
+    {
+     "sound": "grass_walk_02",
+     "group": "Grass",
+     "package": "StepSound",
+     "gain": 0.9803921580314636,
+     "radius": 30,
+     "pitch": 1
+    }
+   ],
+   "decoCount": 12
+  },
+  {
+   "row": 47,
+   "take": "matched-clips",
+   "fixture": "grass",
+   "mode": 0,
+   "sequence": "Walk_Hand_MFighter",
+   "normalizedNotifyTime": 0.6666666865348816,
+   "notify": "AnimNotify_Sound717",
+   "explicitSound": null,
+   "random": 100,
+   "pos": [
+    4112.4287109375,
+    77452,
+    -3598.216064453125
+   ],
+   "base": "TerrainInfo0",
+   "foot": "DefaultPhysicsVolume1",
+   "body": "DefaultPhysicsVolume1",
+   "moveType": 0,
+   "branch": "grass",
+   "plays": [
+    {
+     "sound": "Grass_Walk_03",
+     "group": "Grass",
+     "package": "StepSound",
+     "gain": 0.9803921580314636,
+     "radius": 30,
+     "pitch": 1
+    }
+   ],
+   "decoCount": 7
+  },
+  {
+   "row": 48,
+   "take": "matched-clips",
+   "fixture": "grass",
+   "mode": 0,
+   "sequence": "Walk_Hand_MFighter",
+   "normalizedNotifyTime": 0.2083333283662796,
+   "notify": "AnimNotify_Sound716",
+   "explicitSound": null,
+   "random": 100,
+   "pos": [
+    4147.23486328125,
+    77452,
+    -3596.1005859375
+   ],
+   "base": "TerrainInfo0",
+   "foot": "DefaultPhysicsVolume1",
+   "body": "DefaultPhysicsVolume1",
+   "moveType": 0,
+   "branch": "grass",
+   "plays": [
+    {
+     "sound": "Grass_Walk_03",
+     "group": "Grass",
+     "package": "StepSound",
+     "gain": 0.9803921580314636,
+     "radius": 30,
+     "pitch": 1
+    }
+   ],
+   "decoCount": 10
+  },
+  {
+   "row": 49,
+   "take": "matched-clips",
+   "fixture": "grass",
+   "mode": 1,
+   "sequence": "Run_Hand_MFighter",
+   "normalizedNotifyTime": 0.1538461595773697,
+   "notify": "AnimNotify_Sound740",
+   "explicitSound": null,
+   "random": 100,
+   "pos": [
+    4075.405517578125,
+    77452,
+    -3602.425048828125
+   ],
+   "base": "TerrainInfo0",
+   "foot": "DefaultPhysicsVolume1",
+   "body": "DefaultPhysicsVolume1",
+   "moveType": 1,
+   "branch": "grass",
+   "plays": [
+    {
+     "sound": "grass_run_01",
+     "group": "Grass",
+     "package": "StepSound",
+     "gain": 0.9803921580314636,
+     "radius": 30,
+     "pitch": 1
+    }
+   ],
+   "decoCount": 13
+  },
+  {
+   "row": 50,
+   "take": "matched-clips",
+   "fixture": "grass",
+   "mode": 1,
+   "sequence": "Run_Hand_MFighter",
+   "normalizedNotifyTime": 0.6153846383094788,
+   "notify": "AnimNotify_Sound742",
+   "explicitSound": null,
+   "random": 100,
+   "pos": [
+    4123.56201171875,
+    77452,
+    -3597.509765625
+   ],
+   "base": "TerrainInfo0",
+   "foot": "DefaultPhysicsVolume1",
+   "body": "DefaultPhysicsVolume1",
+   "moveType": 1,
+   "branch": "grass",
+   "plays": [
+    {
+     "sound": "grass_run_02",
+     "group": "Grass",
+     "package": "StepSound",
+     "gain": 0.9803921580314636,
+     "radius": 30,
+     "pitch": 1
+    }
+   ],
+   "decoCount": 8
+  },
+  {
+   "row": 51,
+   "take": "matched-clips",
+   "fixture": "grass",
+   "mode": 1,
+   "sequence": "Run_Hand_MFighter",
+   "normalizedNotifyTime": 0.1538461595773697,
+   "notify": "AnimNotify_Sound740",
+   "explicitSound": null,
+   "random": 100,
+   "pos": [
+    4180.28857421875,
+    77452,
+    -3594.022705078125
+   ],
+   "base": "TerrainInfo0",
+   "foot": "DefaultPhysicsVolume1",
+   "body": "DefaultPhysicsVolume1",
+   "moveType": 1,
+   "branch": "grass",
+   "plays": [
+    {
+     "sound": "grass_run_02",
+     "group": "Grass",
+     "package": "StepSound",
+     "gain": 0.9803921580314636,
+     "radius": 30,
+     "pitch": 1
+    }
+   ],
+   "decoCount": 10
+  },
+  {
+   "row": 52,
+   "take": "matched-clips",
+   "fixture": "bare",
+   "mode": 0,
+   "sequence": "Walk_Hand_MFighter",
+   "normalizedNotifyTime": 0.2083333283662796,
+   "notify": "AnimNotify_Sound716",
+   "explicitSound": null,
+   "random": 100,
+   "pos": [
+    10558.515625,
+    95034,
+    -3429.786376953125
+   ],
+   "base": "TerrainInfo0",
+   "foot": "DefaultPhysicsVolume1",
+   "body": "DefaultPhysicsVolume1",
+   "moveType": 0,
+   "branch": "terrainDefault",
+   "plays": [
+    {
+     "sound": "default_walk_02",
+     "group": "Default",
+     "package": "StepSound",
+     "gain": 0.9803921580314636,
+     "radius": 30,
+     "pitch": 1
+    }
+   ],
+   "decoCount": 0
+  },
+  {
+   "row": 53,
+   "take": "matched-clips",
+   "fixture": "bare",
+   "mode": 0,
+   "sequence": "Walk_Hand_MFighter",
+   "normalizedNotifyTime": 0.6666666865348816,
+   "notify": "AnimNotify_Sound717",
+   "explicitSound": null,
+   "random": 100,
+   "pos": [
+    10588.009765625,
+    95034,
+    -3429.786376953125
+   ],
+   "base": "TerrainInfo0",
+   "foot": "DefaultPhysicsVolume1",
+   "body": "DefaultPhysicsVolume1",
+   "moveType": 0,
+   "branch": "terrainDefault",
+   "plays": [
+    {
+     "sound": "default_walk_02",
+     "group": "Default",
+     "package": "StepSound",
+     "gain": 0.9803921580314636,
+     "radius": 30,
+     "pitch": 1
+    }
+   ],
+   "decoCount": 0
+  },
+  {
+   "row": 54,
+   "take": "matched-clips",
+   "fixture": "bare",
+   "mode": 0,
+   "sequence": "Walk_Hand_MFighter",
+   "normalizedNotifyTime": 0.2083333283662796,
+   "notify": "AnimNotify_Sound716",
+   "explicitSound": null,
+   "random": 100,
+   "pos": [
+    10622.744140625,
+    95034,
+    -3429.786376953125
+   ],
+   "base": "TerrainInfo0",
+   "foot": "DefaultPhysicsVolume1",
+   "body": "DefaultPhysicsVolume1",
+   "moveType": 0,
+   "branch": "terrainDefault",
+   "plays": [
+    {
+     "sound": "default_walk_01",
+     "group": "Default",
+     "package": "StepSound",
+     "gain": 0.9803921580314636,
+     "radius": 30,
+     "pitch": 1
+    }
+   ],
+   "decoCount": 0
+  },
+  {
+   "row": 55,
+   "take": "matched-clips",
+   "fixture": "bare",
+   "mode": 1,
+   "sequence": "Run_Hand_MFighter",
+   "normalizedNotifyTime": 0.1538461595773697,
+   "notify": "AnimNotify_Sound740",
+   "explicitSound": null,
+   "random": 100,
+   "pos": [
+    10551.5791015625,
+    95034,
+    -3429.786376953125
+   ],
+   "base": "TerrainInfo0",
+   "foot": "DefaultPhysicsVolume1",
+   "body": "DefaultPhysicsVolume1",
+   "moveType": 1,
+   "branch": "terrainDefault",
+   "plays": [
+    {
+     "sound": "default_run_02",
+     "group": "Default",
+     "package": "StepSound",
+     "gain": 0.9803921580314636,
+     "radius": 30,
+     "pitch": 1
+    }
+   ],
+   "decoCount": 0
+  },
+  {
+   "row": 56,
+   "take": "matched-clips",
+   "fixture": "bare",
+   "mode": 1,
+   "sequence": "Run_Hand_MFighter",
+   "normalizedNotifyTime": 0.6153846383094788,
+   "notify": "AnimNotify_Sound742",
+   "explicitSound": null,
+   "random": 100,
+   "pos": [
+    10599.923828125,
+    95034,
+    -3429.786376953125
+   ],
+   "base": "TerrainInfo0",
+   "foot": "DefaultPhysicsVolume1",
+   "body": "DefaultPhysicsVolume1",
+   "moveType": 1,
+   "branch": "terrainDefault",
+   "plays": [
+    {
+     "sound": "Default_Run_03",
+     "group": "Default",
+     "package": "StepSound",
+     "gain": 0.9803921580314636,
+     "radius": 30,
+     "pitch": 1
+    }
+   ],
+   "decoCount": 0
+  },
+  {
+   "row": 57,
+   "take": "matched-clips",
+   "fixture": "bare",
+   "mode": 1,
+   "sequence": "Run_Hand_MFighter",
+   "normalizedNotifyTime": 0.1538461595773697,
+   "notify": "AnimNotify_Sound740",
+   "explicitSound": null,
+   "random": 100,
+   "pos": [
+    10655.92578125,
+    95034,
+    -3429.786376953125
+   ],
+   "base": "TerrainInfo0",
+   "foot": "DefaultPhysicsVolume1",
+   "body": "DefaultPhysicsVolume1",
+   "moveType": 1,
+   "branch": "terrainDefault",
+   "plays": [
+    {
+     "sound": "Default_Run_03",
+     "group": "Default",
+     "package": "StepSound",
+     "gain": 0.9803921580314636,
+     "radius": 30,
+     "pitch": 1
+    }
+   ],
+   "decoCount": 0
+  },
+  {
+   "row": 58,
+   "take": "matched-clips",
+   "fixture": "BSP",
+   "mode": 0,
+   "sequence": "Walk_Hand_MFighter",
+   "normalizedNotifyTime": 0.2083333283662796,
+   "notify": "AnimNotify_Sound716",
+   "explicitSound": null,
+   "random": 100,
+   "pos": [
+    8976.671875,
+    78592,
+    -2592.706787109375
+   ],
+   "base": "LevelInfo0",
+   "foot": "DefaultPhysicsVolume1",
+   "body": "DefaultPhysicsVolume1",
+   "moveType": 0,
+   "branch": "actorDefault",
+   "plays": [
+    {
+     "sound": "Stone_Hard_Walk_02",
+     "group": "Stone_Hard",
+     "package": "StepSound",
+     "gain": 0.9803921580314636,
+     "radius": 30,
+     "pitch": 1
+    }
+   ]
+  },
+  {
+   "row": 59,
+   "take": "matched-clips",
+   "fixture": "BSP",
+   "mode": 0,
+   "sequence": "Walk_Hand_MFighter",
+   "normalizedNotifyTime": 0.6666666865348816,
+   "notify": "AnimNotify_Sound717",
+   "explicitSound": null,
+   "random": 100,
+   "pos": [
+    9017.984375,
+    78592,
+    -2592.706787109375
+   ],
+   "base": "LevelInfo0",
+   "foot": "DefaultPhysicsVolume1",
+   "body": "DefaultPhysicsVolume1",
+   "moveType": 0,
+   "branch": "actorDefault",
+   "plays": [
+    {
+     "sound": "Stone_Hard_Walk_01",
+     "group": "Stone_Hard",
+     "package": "StepSound",
+     "gain": 0.9803921580314636,
+     "radius": 30,
+     "pitch": 1
+    }
+   ]
+  },
+  {
+   "row": 60,
+   "take": "matched-clips",
+   "fixture": "BSP",
+   "mode": 0,
+   "sequence": "Walk_Hand_MFighter",
+   "normalizedNotifyTime": 0.2083333283662796,
+   "notify": "AnimNotify_Sound716",
+   "explicitSound": null,
+   "random": 100,
+   "pos": [
+    9052.9482421875,
+    78592,
+    -2592.706787109375
+   ],
+   "base": "LevelInfo0",
+   "foot": "DefaultPhysicsVolume1",
+   "body": "DefaultPhysicsVolume1",
+   "moveType": 0,
+   "branch": "actorDefault",
+   "plays": [
+    {
+     "sound": "Stone_Hard_Walk_03",
+     "group": "Stone_Hard",
+     "package": "StepSound",
+     "gain": 0.9803921580314636,
+     "radius": 30,
+     "pitch": 1
+    }
+   ]
+  },
+  {
+   "row": 61,
+   "take": "matched-clips",
+   "fixture": "BSP",
+   "mode": 1,
+   "sequence": "Run_Hand_MFighter",
+   "normalizedNotifyTime": 0.1538461595773697,
+   "notify": "AnimNotify_Sound740",
+   "explicitSound": null,
+   "random": 100,
+   "pos": [
+    8975.33984375,
+    78592,
+    -2592.706787109375
+   ],
+   "base": "LevelInfo0",
+   "foot": "DefaultPhysicsVolume1",
+   "body": "DefaultPhysicsVolume1",
+   "moveType": 1,
+   "branch": "actorDefault",
+   "plays": [
+    {
+     "sound": "Stone_Hard_Walk_02",
+     "group": "Stone_Hard",
+     "package": "StepSound",
+     "gain": 0.9803921580314636,
+     "radius": 30,
+     "pitch": 1
+    }
+   ]
+  },
+  {
+   "row": 62,
+   "take": "matched-clips",
+   "fixture": "BSP",
+   "mode": 1,
+   "sequence": "Run_Hand_MFighter",
+   "normalizedNotifyTime": 0.6153846383094788,
+   "notify": "AnimNotify_Sound742",
+   "explicitSound": null,
+   "random": 100,
+   "pos": [
+    9023.6767578125,
+    78592,
+    -2592.706787109375
+   ],
+   "base": "LevelInfo0",
+   "foot": "DefaultPhysicsVolume1",
+   "body": "DefaultPhysicsVolume1",
+   "moveType": 1,
+   "branch": "actorDefault",
+   "plays": [
+    {
+     "sound": "Stone_Hard_Walk_02",
+     "group": "Stone_Hard",
+     "package": "StepSound",
+     "gain": 0.9803921580314636,
+     "radius": 30,
+     "pitch": 1
+    }
+   ]
+  },
+  {
+   "row": 63,
+   "take": "matched-clips",
+   "fixture": "BSP",
+   "mode": 1,
+   "sequence": "Run_Hand_MFighter",
+   "normalizedNotifyTime": 0.1538461595773697,
+   "notify": "AnimNotify_Sound740",
+   "explicitSound": null,
+   "random": 100,
+   "pos": [
+    9080.1494140625,
+    78592,
+    -2586.85791015625
+   ],
+   "base": "LevelInfo0",
+   "foot": "DefaultPhysicsVolume1",
+   "body": "DefaultPhysicsVolume1",
+   "moveType": 1,
+   "branch": "actorDefault",
+   "plays": [
+    {
+     "sound": "Stone_Hard_Walk_02",
+     "group": "Stone_Hard",
+     "package": "StepSound",
+     "gain": 0.9803921580314636,
+     "radius": 30,
+     "pitch": 1
+    }
+   ]
+  },
+  {
+   "row": 64,
+   "take": "matched-clips",
+   "fixture": "water",
+   "mode": 0,
+   "sequence": "Walk_Hand_MFighter",
+   "normalizedNotifyTime": 0.2083333283662796,
+   "notify": "AnimNotify_Sound716",
+   "explicitSound": null,
+   "random": 100,
+   "pos": [
+    1009.8400268554688,
+    82261.234375,
+    -3765.7236328125
+   ],
+   "base": "TerrainInfo0",
+   "foot": "WaterVolume2",
+   "body": "DefaultPhysicsVolume1",
+   "moveType": 0,
+   "branch": "water",
+   "plays": [
+    {
+     "sound": "water_shalow_02",
+     "group": "water",
+     "package": "StepSound",
+     "gain": 0.9803921580314636,
+     "radius": 30,
+     "pitch": 1
+    }
+   ]
+  },
+  {
+   "row": 65,
+   "take": "matched-clips",
+   "fixture": "water",
+   "mode": 0,
+   "sequence": "Walk_Hand_MFighter",
+   "normalizedNotifyTime": 0.6666666865348816,
+   "notify": "AnimNotify_Sound717",
+   "explicitSound": null,
+   "random": 100,
+   "pos": [
+    1009.8400268554688,
+    82290.6953125,
+    -3760.791015625
+   ],
+   "base": "TerrainInfo0",
+   "foot": "WaterVolume2",
+   "body": "DefaultPhysicsVolume1",
+   "moveType": 0,
+   "branch": "water",
+   "plays": [
+    {
+     "sound": "water_shalow_02",
+     "group": "water",
+     "package": "StepSound",
+     "gain": 0.9803921580314636,
+     "radius": 30,
+     "pitch": 1
+    }
+   ]
+  },
+  {
+   "row": 66,
+   "take": "matched-clips",
+   "fixture": "water",
+   "mode": 0,
+   "sequence": "Walk_Hand_MFighter",
+   "normalizedNotifyTime": 0.2083333283662796,
+   "notify": "AnimNotify_Sound716",
+   "explicitSound": null,
+   "random": 100,
+   "pos": [
+    1009.8400268554688,
+    82325.375,
+    -3748.8818359375
+   ],
+   "base": "TerrainInfo0",
+   "foot": "DefaultPhysicsVolume1",
+   "body": "DefaultPhysicsVolume1",
+   "moveType": 0,
+   "branch": "terrainDefault",
+   "plays": [
+    {
+     "sound": "Default_Walk_03",
+     "group": "Default",
+     "package": "StepSound",
+     "gain": 0.9803921580314636,
+     "radius": 30,
+     "pitch": 1
+    }
+   ],
+   "decoCount": 0
+  },
+  {
+   "row": 67,
+   "take": "matched-clips",
+   "fixture": "water",
+   "mode": 1,
+   "sequence": "Run_Hand_MFighter",
+   "normalizedNotifyTime": 0.1538461595773697,
+   "notify": "AnimNotify_Sound740",
+   "explicitSound": null,
+   "random": 100,
+   "pos": [
+    1009,
+    82254.3046875,
+    -3766.497802734375
+   ],
+   "base": "TerrainInfo0",
+   "foot": "DefaultPhysicsVolume1",
+   "body": "DefaultPhysicsVolume1",
+   "moveType": 1,
+   "branch": "terrainDefault",
+   "plays": [
+    {
+     "sound": "default_run_02",
+     "group": "Default",
+     "package": "StepSound",
+     "gain": 0.9803921580314636,
+     "radius": 30,
+     "pitch": 1
+    }
+   ],
+   "decoCount": 0
+  },
+  {
+   "row": 68,
+   "take": "matched-clips",
+   "fixture": "water",
+   "mode": 1,
+   "sequence": "Run_Hand_MFighter",
+   "normalizedNotifyTime": 0.6153846383094788,
+   "notify": "AnimNotify_Sound742",
+   "explicitSound": null,
+   "random": 100,
+   "pos": [
+    1009,
+    82302.828125,
+    -3758.166015625
+   ],
+   "base": "TerrainInfo0",
+   "foot": "DefaultPhysicsVolume1",
+   "body": "DefaultPhysicsVolume1",
+   "moveType": 1,
+   "branch": "terrainDefault",
+   "plays": [
+    {
+     "sound": "default_run_01",
+     "group": "Default",
+     "package": "StepSound",
+     "gain": 0.9803921580314636,
+     "radius": 30,
+     "pitch": 1
+    }
+   ],
+   "decoCount": 0
+  },
+  {
+   "row": 69,
+   "take": "matched-clips",
+   "fixture": "water",
+   "mode": 1,
+   "sequence": "Run_Hand_MFighter",
+   "normalizedNotifyTime": 0.1538461595773697,
+   "notify": "AnimNotify_Sound740",
+   "explicitSound": null,
+   "random": 100,
+   "pos": [
+    1009,
+    82359.734375,
+    -3733.085205078125
+   ],
+   "base": "TerrainInfo0",
+   "foot": "DefaultPhysicsVolume1",
+   "body": "DefaultPhysicsVolume1",
+   "moveType": 1,
+   "branch": "terrainDefault",
+   "plays": [
+    {
+     "sound": "Default_Run_03",
+     "group": "Default",
+     "package": "StepSound",
+     "gain": 0.9803921580314636,
+     "radius": 30,
+     "pitch": 1
+    }
+   ],
+   "decoCount": 0
+  }
+ ],
+ "boots": [
+  {
+   "row": 1,
+   "fixture": "boots-control",
+   "mode": 1,
+   "sequence": "Walk_Hand_MFighter",
+   "normalizedNotifyTime": 0.2083333283662796,
+   "notify": "AnimNotify_Sound716",
+   "explicitSound": null,
+   "random": 100,
+   "pos": [
+    10536,
+    95034,
+    -3429.786376953125
+   ],
+   "base": "TerrainInfo0",
+   "foot": "DefaultPhysicsVolume1",
+   "body": "DefaultPhysicsVolume1",
+   "moveType": 1,
+   "branch": "terrainDefault",
+   "plays": [
+    {
+     "sound": "noise_01",
+     "gain": 0.9803921580314636,
+     "radius": 30,
+     "pitch": 1,
+     "group": "noise_boots"
+    },
+    {
+     "sound": "default_run_02",
+     "gain": 0.9803921580314636,
+     "radius": 30,
+     "pitch": 1,
+     "group": "Default"
+    }
+   ],
+   "decoCount": 0,
+   "classIDDuringNotify": 5590
+  },
+  {
+   "row": 2,
+   "fixture": "boots-control",
+   "mode": 1,
+   "sequence": "Walk_Hand_MFighter",
+   "normalizedNotifyTime": 0.6666666865348816,
+   "notify": "AnimNotify_Sound717",
+   "explicitSound": null,
+   "random": 100,
+   "pos": [
+    10536,
+    95034,
+    -3429.786376953125
+   ],
+   "base": "TerrainInfo0",
+   "foot": "DefaultPhysicsVolume1",
+   "body": "DefaultPhysicsVolume1",
+   "moveType": 1,
+   "branch": "terrainDefault",
+   "plays": [
+    {
+     "sound": "noise_02",
+     "gain": 0.9803921580314636,
+     "radius": 30,
+     "pitch": 1,
+     "group": "noise_boots"
+    },
+    {
+     "sound": "default_run_02",
+     "gain": 0.9803921580314636,
+     "radius": 30,
+     "pitch": 1,
+     "group": "Default"
+    }
+   ],
+   "decoCount": 0,
+   "classIDDuringNotify": 5590
+  },
+  {
+   "row": 3,
+   "fixture": "boots-control",
+   "mode": 1,
+   "sequence": "Walk_Hand_MFighter",
+   "normalizedNotifyTime": 0.2083333283662796,
+   "notify": "AnimNotify_Sound716",
+   "explicitSound": null,
+   "random": 100,
+   "pos": [
+    10536,
+    95034,
+    -3429.786376953125
+   ],
+   "base": "TerrainInfo0",
+   "foot": "DefaultPhysicsVolume1",
+   "body": "DefaultPhysicsVolume1",
+   "moveType": 1,
+   "branch": "terrainDefault",
+   "plays": [
+    {
+     "sound": "noise_02",
+     "gain": 0.9803921580314636,
+     "radius": 30,
+     "pitch": 1,
+     "group": "noise_boots"
+    },
+    {
+     "sound": "default_run_01",
+     "gain": 0.9803921580314636,
+     "radius": 30,
+     "pitch": 1,
+     "group": "Default"
+    }
+   ],
+   "decoCount": 0,
+   "classIDDuringNotify": 5590
+  },
+  {
+   "row": 4,
+   "fixture": "boots-control",
+   "mode": 1,
+   "sequence": "Walk_Hand_MFighter",
+   "normalizedNotifyTime": 0.6666666865348816,
+   "notify": "AnimNotify_Sound717",
+   "explicitSound": null,
+   "random": 100,
+   "pos": [
+    10536,
+    95034,
+    -3429.786376953125
+   ],
+   "base": "TerrainInfo0",
+   "foot": "DefaultPhysicsVolume1",
+   "body": "DefaultPhysicsVolume1",
+   "moveType": 1,
+   "branch": "terrainDefault",
+   "plays": [
+    {
+     "sound": "noise_02",
+     "gain": 0.9803921580314636,
+     "radius": 30,
+     "pitch": 1,
+     "group": "noise_boots"
+    },
+    {
+     "sound": "default_run_01",
+     "gain": 0.9803921580314636,
+     "radius": 30,
+     "pitch": 1,
+     "group": "Default"
+    }
+   ],
+   "decoCount": 0,
+   "classIDDuringNotify": 5590
+  },
+  {
+   "row": 5,
+   "fixture": "boots-control",
+   "mode": 1,
+   "sequence": "Walk_Hand_MFighter",
+   "normalizedNotifyTime": 0.2083333283662796,
+   "notify": "AnimNotify_Sound716",
+   "explicitSound": null,
+   "random": 100,
+   "pos": [
+    10536,
+    95034,
+    -3429.786376953125
+   ],
+   "base": "TerrainInfo0",
+   "foot": "DefaultPhysicsVolume1",
+   "body": "DefaultPhysicsVolume1",
+   "moveType": 1,
+   "branch": "terrainDefault",
+   "plays": [
+    {
+     "sound": "noise_02",
+     "gain": 0.9803921580314636,
+     "radius": 30,
+     "pitch": 1,
+     "group": "noise_boots"
+    },
+    {
+     "sound": "default_run_02",
+     "gain": 0.9803921580314636,
+     "radius": 30,
+     "pitch": 1,
+     "group": "Default"
+    }
+   ],
+   "decoCount": 0,
+   "classIDDuringNotify": 5590
+  },
+  {
+   "row": 6,
+   "fixture": "boots-control",
+   "mode": 1,
+   "sequence": "Walk_Hand_MFighter",
+   "normalizedNotifyTime": 0.6666666865348816,
+   "notify": "AnimNotify_Sound717",
+   "explicitSound": null,
+   "random": 100,
+   "pos": [
+    10536,
+    95034,
+    -3429.786376953125
+   ],
+   "base": "TerrainInfo0",
+   "foot": "DefaultPhysicsVolume1",
+   "body": "DefaultPhysicsVolume1",
+   "moveType": 1,
+   "branch": "terrainDefault",
+   "plays": [
+    {
+     "sound": "noise_03",
+     "gain": 0.9803921580314636,
+     "radius": 30,
+     "pitch": 1,
+     "group": "noise_boots"
+    },
+    {
+     "sound": "default_run_02",
+     "gain": 0.9803921580314636,
+     "radius": 30,
+     "pitch": 1,
+     "group": "Default"
+    }
+   ],
+   "decoCount": 0,
+   "classIDDuringNotify": 5590
+  },
+  {
+   "row": 7,
+   "fixture": "boots-control",
+   "mode": 1,
+   "sequence": "Walk_Hand_MFighter",
+   "normalizedNotifyTime": 0.2083333283662796,
+   "notify": "AnimNotify_Sound716",
+   "explicitSound": null,
+   "random": 100,
+   "pos": [
+    10536,
+    95034,
+    -3429.786376953125
+   ],
+   "base": "TerrainInfo0",
+   "foot": "DefaultPhysicsVolume1",
+   "body": "DefaultPhysicsVolume1",
+   "moveType": 1,
+   "branch": "terrainDefault",
+   "plays": [
+    {
+     "sound": "noise_01",
+     "gain": 0.9803921580314636,
+     "radius": 30,
+     "pitch": 1,
+     "group": "noise_boots"
+    },
+    {
+     "sound": "Default_Run_03",
+     "gain": 0.9803921580314636,
+     "radius": 30,
+     "pitch": 1,
+     "group": "Default"
+    }
+   ],
+   "decoCount": 0,
+   "classIDDuringNotify": 5590
+  }
+ ]
+}

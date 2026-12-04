@@ -1,7 +1,7 @@
 import type { Vector3 } from "./math/vector3";
 import type { ReferenceConstantRow } from "./referenceConstant";
 
-export const RANDOM_STREAM_DOMAINS = ["emitter", "light-flicker", "tex-jitter", "combat-sound", "test"] as const;
+export const RANDOM_STREAM_DOMAINS = ["emitter", "light-flicker", "tex-jitter", "native-app-rand", "test"] as const;
 export type RandomStreamDomain = (typeof RANDOM_STREAM_DOMAINS)[number];
 export type RandomStreamId = number | string;
 
