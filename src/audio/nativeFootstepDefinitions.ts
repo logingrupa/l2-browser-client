@@ -20,14 +20,14 @@ function readNotifyRow(event: ActorClipEvent): FootstepNotifyRow {
 
 function clipDefinition(asset: AssetPackage, clip: string, gait: FootstepGait, notifies: readonly ActorClipEvent[]): NativeFootstepDefinition | null {
   const events = notifies.filter(event => event.clip === clip);
-  if (!events.some(event => event.sound === null)) return null;
+  const footstepEvents: NativeFootstepEvent[] = events.map(event => ({
+    ordinal: event.ordinal, notify: event.notifyObject ?? `${notifySoundType}${event.ordinal}`, timeSeconds: event.timeSeconds, notifyRow: readNotifyRow(event),
+  }));
+  if (!footstepEvents.some(event => event.notifyRow.sound === null)) return null;
   const durationSeconds = events[0]!.sourceFrames / events[0]!.sourceRate;
   if (events.some(event => event.sourceFrames / event.sourceRate !== durationSeconds)) {
     throw new Error(`Native footstep notifies on ${clip} disagree on the clip length.`);
   }
-  const footstepEvents: NativeFootstepEvent[] = events.map(event => ({
-    ordinal: event.ordinal, notify: event.notifyObject ?? `${notifySoundType}${event.ordinal}`, timeSeconds: event.timeSeconds, notifyRow: readNotifyRow(event),
-  }));
   return { asset, clip, durationSeconds, gait, events: footstepEvents };
 }
 
