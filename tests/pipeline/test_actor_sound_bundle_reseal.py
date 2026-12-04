@@ -32,7 +32,7 @@ STALE_SKILL_COMBAT_AUDIO_RECORD = {**STALE_GREMLIN_COMBAT_AUDIO_RECORD, 'id': ac
 SKILLSOUNDGRP_IDENTITY = {'path': 'system/skillsoundgrp.dat', 'sha256': 'e' * 64}
 SILENT_SKILL_SOUND_ROWS = [{'skill_id': 1, 'skill_level': 1, 'cast_first': '', 'cast_volume': 0.0}]
 NO_BOUND_NPCGRP_ROUTES = {'table': 'npcgrp', 'routes': {}, 'unresolved': {
-    role: {'reason': f'combat-role-route-unresolved:npcgrp/{role}', 'detail': 'route proof is missing'}
+    role: {'reason': f'combat-role-route-unresolved:npcgrp/{role}', 'detail': 'FL2NpcData::Serialize 0x104654f0 names no sound member in DAT order'}
     for role in ('attackItem', 'attackVoice', 'defense', 'damage')}}
 
 

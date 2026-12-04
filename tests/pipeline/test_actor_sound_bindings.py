@@ -39,7 +39,7 @@ BOUND_ROUTES = {'npcgrp': {'table': 'npcgrp', 'routes': {'attackItem': bound_rou
                                                          'damage': bound_route('damage_sound', 10)},
                            'unresolved': {'attackVoice': {'reason': 'combat-role-route-unresolved:npcgrp/attackVoice', 'detail': 'no member'}}}}
 NO_BOUND_ROUTES = {'npcgrp': {'table': 'npcgrp', 'routes': {}, 'unresolved': {
-    role: {'reason': f'combat-role-route-unresolved:npcgrp/{role}', 'detail': 'route proof is missing'}
+    role: {'reason': f'combat-role-route-unresolved:npcgrp/{role}', 'detail': 'FL2NpcData::Serialize 0x104654f0 names no sound member in DAT order'}
     for role in ('attackItem', 'attackVoice', 'defense', 'damage')}}}
 GREMLIN_ROW = {'npc_id': 20001, 'mesh_name': 'LineageMonsters.gremlin_m00', 'attack_sound1': [{'param_attack_sound1': ''}],
                'defense_sound1': [{'param_defense_sound1': 'MonSound.Hit_Wet_4'}],

@@ -1,0 +1,45 @@
+{
+ "inputs": {
+  "engine.dll": "4dd2f63c606df5671702911fa1f8ddcc4099bf2b98b81e8aa88eed47f5405b08",
+  "ALAudio.dll": "1a589f91b748eb0662ef29a0ef62cadcc40a18d56b46bb73a6e72a428f437f23",
+  "Core.dll": "9462f87a5e77d21865e2e00264efd44df25feb47aa78f8a72e9cf66ce4e919bf",
+  "chargrp.dat": "2bb52de25ef3558f51e458c0095efcd9c509dfd5b5695a269f268b5f235fbc0f -> inflated c0d5327143c940c65ad533810668133628e28884b4c47cf439bb654ee88264eb, 15 rows, footer at 43036 SafePackage",
+  "npcgrp.dat": "8ac7ce502769e25e503047e3a477da54703fc4e7f92aeb4c8c621e2729688d57 -> inflated 637ef23b4806e29b60db69e310c814278cc27c92f94969236d096cb2154491ed, 6519 rows, footer at 5763800",
+  "weapongrp.dat": "eea267ac21afa5f2e148349d5aaab9670dbc67cde3878f1a8db5aba2364550b9 -> inflated a8c27f4982fbb13f0c81599ede78105d91816b6b1f5f7ced92c2d8e05052e158, 1313 rows, footer at 1430684",
+  "npcname-e.dat": "84c79b73a97e489b455f44f21d8c8cba0f4df401ccb1d56887a1eacc62285b9a -> inflated ec6dc7cb06bcecc1e9eaa4336558768140d4b3117f1e7c4aa1ef3509ed6a709a, 6519 rows; only id 21622 is named Greater Musveren",
+  "ALAudio.int": "25f4e583409d798cd10cdca79eb8620395ca383a50cdecedd2ab3d501eba803c (Ver111 xor 0xAC)",
+  "l2.ini": "e0e4a52ee3e539472eeae49cc34852ad8845592995809a69982a2b4f056acfde -> inflated f918b39a98f0e08fd06bd1a41d2851347d5cbb6fc5c924c2dc78cadef2ecfb22, AudioDevice=ALAudio.ALAudioSubsystem",
+  "Engine.u": "9b04ff5cb4258e84dfa8efbdd85d9121f3bdcb5822a9a21ca69d200d05a69761 (AnimNotify_AttackVoice: float Volume, float Radius, int Random)",
+  "LineageWarrior.u": "6371ee4a5fdff4833754edea6d2bb0a873173f7e7bdbf6fb672568032eae3a62 (class LineagePawn extends Pawn; FFighter extends LineagePawn)",
+  "LineageMonster.u": "f06ac53f7df24bd13d6e7a0d25d9e3ca4e4502af2437518e49d96a053987d7b6 (class field_stalker_20_bi extends LineagePawn)"
+ },
+ "rows": {
+  "chargrp row0": "body_mesh Fighter.MFighter_m001_u/l/g/b; snd_att ItemSound.fist_1..3; snd_def armor_underwear_1..4, armor_leather_3; snd_dmg ChrSound.MHFighter_Dmg_1..3; voice hand/1hs/dual/fist MHFighter_1H_Atk_1..5; 2hs MHFighter_2H_Atk_1..5; pole MHFighter_Pole_Atk_1..5; bow/unknown empty; attack_eff LineageEffect.p_u002_a",
+  "chargrp row1": "body_mesh Fighter.FFighter_m001_*; snd_att fist_1..3; snd_def ..armor_leather_7; snd_dmg FHFighter_Dmg_1..3; voice hand/1hs/dual/fist FHFighter_1H_Atk_1..5",
+  "npcgrp row1431 tag 21622": "class LineageMonster.field_stalker_20_bi; mesh LineageMonsters.field_stalker_m00; snd1 ['']; snd2 Hit_Bone_6, Hit_Wet_2, Hit_normal_3, Hit_Wet_4, Hit_Wet_5; snd3 field_stalker_dmg_1..3; effect LineageEffect.p_u002_a; floats at inflated 1193296 = 0000484200007a4300008c42 = 50.0, 250.0, 70.0",
+  "npcgrp mesh field_stalker_m00": "22 rows, 1 distinct sound signature (see field_stalker_mesh_rows.json)",
+  "weapongrp row0 id1": "tag 0, handness 1, material 8, weapon_type 1, body_part 7, item_sound sword_small_1, sword_big_7, sword_mid_6, public_sword_shing_4; drop itemdrop_sword; equip itemequip_sword; effect ''"
+ },
+ "native": {
+  "AttackShot.Notify": "0x106bd0c0 (thunk 0x10311cd9). Online needs pawn +0x63c target, +0x62c==1, byte +0x394==3. Calls Action_Attack(target,+0x630,flags&1,(flags>>2)&1,(flags>>1)&1,(flags>>3)&1,+0x638,1) at 0x106bd25e; later shots 0x106bd34d (extra hit k-1) or 0x106bd396 (main again when +0x650==0); extras at last shot 0x106bd2db",
+  "Action_Attack": "0x10626bb0 (thunk 0x10309480). a3 miss -> return 0 at 0x10626be1. a4 shield -> target vt+0x204 (0x10626cc1). a5 crit -> [EtcSound] CriticalSound/_Vol/_Radius (0x10626cd8). a6 ss or attacker +0x1820&0x04 -> SoulShotSound (0x10626d63..0x10626e10). else target vt+0x200 (0x10626d81). Play at target via Audio vt+0x80 (0x10626ecb). Then always target vt+0x208 and play (0x10626ee4..0x10626f53). Then target vt+0x214 AssociateAttackedNotify",
+  "APawn vftable 0x10866bec": "+0x1fc GetAttackItemSound, +0x200 GetDefenseItemSound, +0x204 GetShieldItemSound, +0x208 GetDamageSound, +0x20c GetAttackVoiceSound, +0x210 AttackedNotify, +0x214 AssociateAttackedNotify",
+  "GetAttackItemSound 0x1061ec50": "weapon +0x6a0 rec type(+4)==0, item_sound +0x104/+0x108 appRand%n, [ItemSound] Vol/Radius; else NPC +0x694&4 -> npc +0x64/+0x68, radius +0xcc, vol +0xd0; else chargrp rec+0x17c/+0x1a8 (0x10b3e0ac+type*0x274), [CharSound] Vol/Radius",
+  "GetDefenseItemSound 0x1061f0a0": "armor +0x6a4 type 1 +0x5b4/+0x5b8 [ItemSound]; NPC +0x74/+0x78 radius +0xcc vol +0xd0; player chargrp rec+0x180/+0x1b4 [CharSound]",
+  "GetShieldItemSound 0x1061f520": "lhand +0x6a8 type 0 item_sound; NPC fallback +0x74/+0x78 (defense_sound1)",
+  "GetDamageSound 0x1061f9a0": "NPC: appRand%100 <= +0xd4 then +0x8c/+0x90, radius +0xcc vol +0xd0; player: [CharSound] Random then chargrp rec+0x184/+0x1c8",
+  "GetAttackVoiceSound 0x10615810": "appRand%100 <= Random arg; chargrp voice count rec+0x188+fam*4, names rec+0x1d4+fam*20, fam = byte +0x71d",
+  "AttackItem.Notify 0x106bce40": "online: +0x62c in {1,2}, target IsA APawn; vt+0x1fc; skip if Audio vt+0x90 IsPlaying(pawn,sound); PlaySound at attacker",
+  "AttackVoice.Notify 0x106bd860": "skip NPC (+0x694&4); online target IsA APawn; GetAttackVoiceSound((float)this+0x40); skip if IsPlaying; vol this+0x38/255, radius this+0x3c",
+  "OnAttack 0x10497900": "+0x634 bit0=p4 miss, bit1=p6 crit, bit2=p5 shield, bit3=p7 ss; +0x630 dmg; +0x638 grade; +0x63c target; +0x62c=1 (family 5 ->2, 6 ->7, mount ->8); +0x640=+0x644=0",
+  "parser 0x10424e80": "fmt 0x10888d30 'dddcdddh'; flags 0x80->miss, 0x40->shield, 0x20->crit, 0x10->ss, &0x0f grade; calls [obj+0x54] vt+0x12c OnAttack(User,User,...) at 0x10425081",
+  "shot count": "0x1062e712 GetAtkShotNum(pawn+0x9ac+fam*4) -> +0x640; GetAtkShotNum 0x1062a110 counts Cast<UAnimNotify_AttackShot> (0x104eee60)",
+  "FL2NpcData::Serialize 0x104654f0": "+0x64/+0x68 snd1, +0x74/+0x78 snd2, +0x8c/+0x90 snd3, +0xc4 effect, +0xcc/+0xd0/+0xd4 floats in DAT order",
+  "char loader": "0x104505d6..0x104505fb: 15 records, Serialize 0x1044c2c0 into this+0x183c+i*0x274 in DAT order",
+  "User::GetMeshType 0x10480bb0": "race +0x4c==0, class +0x54 in 0..9 -> sex +0x50 0->0, else 1",
+  "pawn setup 0x1048fe7b..0x1048fec6": "+0x694&4 -> +0x69c=User+0x14 else +0x698=GetMeshType; +0x6a0=GetItemClassID(10); +0x6a4=GetItemClassID(2)",
+  "item base serialize 0x1044c5f0": "+4 = first DAT int (weapongrp 'tag', 0 for item 1); loader 0x10469530 'Weapongrp.dat': alloc 0x25c, ctor 0x1045cd00, Serialize 0x1044dc60 (+0x104/+0x108 item_sound)",
+  "ALAudio vftable 0x1003db54": "+0x80 PlaySoundW(AActor*,int,USound*,FVector,float,float,float,int,float,float) body 0x1000a6f0; +0x90 IsPlaying body 0x10006cf0",
+  "Core": "ULinkerLoad::Create 0x1014c146 passes -1; FindExportIndex 0x1014bf88 skips package-index compare when -1"
+ }
+}

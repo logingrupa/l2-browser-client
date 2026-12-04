@@ -11,8 +11,7 @@ from native_assets_lib.combat_audio_bundle import CONFIG_TABLE, SELECTION_KINDS
 from native_store.store_paths import REPOSITORY_ROOT
 
 COMBAT_ROLE_ROUTE_PROOF = {
-    'path': 'artifacts/native-parity/research/native-sound-answers-20261107/evidence/q4-hit-sounds-verify/verify_anchors.json',
-    'mainCheckoutRoot': 'C:/laragon/www/l2-browser-client',
+    'path': 'recipes/actors/combat-role-route-proof.json',
     'sha256': '03c3a03627d8c71527ef93c23f79cc574b34d27450b76a3b7a7d44810a4ab785',
 }
 COMBAT_ROLE_ROUTE_UNRESOLVED_REASON_PREFIX = 'combat-role-route-unresolved:'
@@ -33,6 +32,10 @@ DAT_ORDER_PHRASE = 'in DAT order'
 
 
 class CombatRouteUnresolved(Exception):
+    pass
+
+
+class CombatRoleRouteProofError(ValueError):
     pass
 
 
@@ -70,16 +73,17 @@ def combat_route_config_manifest(config_sha256, decoded_config_keys):
             'fields': [{'name': key, 'soundReference': True, 'ordinalTerms': None} for key in decoded_config_keys]}
 
 
-def read_combat_role_route_proof(roots=None):
-    roots = [REPOSITORY_ROOT, Path(COMBAT_ROLE_ROUTE_PROOF['mainCheckoutRoot'])] if roots is None else roots
-    for root in roots:
-        path = Path(root) / COMBAT_ROLE_ROUTE_PROOF['path']
-        if path.is_file():
-            payload = path.read_bytes()
-            sha256 = hashlib.sha256(payload).hexdigest()
-            native = json.loads(payload)['native'] if sha256 == COMBAT_ROLE_ROUTE_PROOF['sha256'] else None
-            return {'path': COMBAT_ROLE_ROUTE_PROOF['path'], 'sha256': sha256, 'native': native}
-    return None
+def read_combat_role_route_proof(repository_root=REPOSITORY_ROOT):
+    path = Path(repository_root) / COMBAT_ROLE_ROUTE_PROOF['path']
+    if not path.is_file():
+        raise CombatRoleRouteProofError(f'{COMBAT_ROLE_ROUTE_PROOF["path"]} is missing; the combat role route proof is a tracked recipe of this '
+                                        f'repository, so restore it from git before converting actor sounds')
+    payload = path.read_bytes()
+    sha256 = hashlib.sha256(payload).hexdigest()
+    if sha256 != COMBAT_ROLE_ROUTE_PROOF['sha256']:
+        raise CombatRoleRouteProofError(f'{COMBAT_ROLE_ROUTE_PROOF["path"]} SHA-256 {sha256} differs from the pin '
+                                        f'{COMBAT_ROLE_ROUTE_PROOF["sha256"]}; restore its committed bytes before converting actor sounds')
+    return {'path': COMBAT_ROLE_ROUTE_PROOF['path'], 'sha256': sha256, 'native': json.loads(payload)['native']}
 
 
 def unresolved_route(table, role, detail):
@@ -130,14 +134,6 @@ def table_role_route(table_manifest, role, native, proof, serialization):
     return route_record(table_manifest, sound_fields[read_numbers[0] - 1], proof, [getter_key, serialization_key])
 
 
-def proof_problem(proof):
-    if proof is None:
-        return 'route proof is missing'
-    if proof['sha256'] != COMBAT_ROLE_ROUTE_PROOF['sha256'] or not isinstance(proof.get('native'), dict):
-        return 'route proof hash differs from the pin'
-    return None
-
-
 def proof_role_routes(table_manifest, roles, route_proof):
     table = table_manifest['table']
     routes, unresolved = {}, {}
@@ -145,9 +141,6 @@ def proof_role_routes(table_manifest, roles, route_proof):
         return routes, unresolved
     if table == CONFIG_TABLE:
         return routes, {role: unresolved_route(table, role, CONFIG_ROLE_WITHOUT_RECIPE_DETAIL) for role in roles}
-    problem = proof_problem(route_proof)
-    if problem is not None:
-        return routes, {role: unresolved_route(table, role, problem) for role in roles}
     native = route_proof['native']
     try:
         sound_field_count = sum(1 for field in table_manifest['fields'] if field['soundReference'])

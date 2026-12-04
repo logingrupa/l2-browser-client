@@ -109,6 +109,7 @@ Stage A breadth-first conversion of the whole client (Phases 1 to 3), stage B se
 - DEC-PRIO-1 (2026-11-29, owner): gameplay first (movement, targeting, combat display, skill animations and effects, sound); sky, fog, flare, celestial and lighting-schema parity are parked until Phase 5 with their branches unmerged; converter changes publish incrementally. Council reports Neon and Astra.
 - DEC-ARCH-HITTIME-1 (2026-11-29, executor): the skill-cast event carries hitTimeMilliseconds as a server field (MagicSkillUse hitTime); the offline sandbox stand-in sources it from served skillgrp hit_time, rounded to whole ms and labelled as the stand-in, through one allowlisted runtime injection into NativeSliceAdapter; the Phase 4 adapter forwards the packet value.
 - DEC-ARCH-SKILLANIM-1 (2026-11-29, executor): the skill cast clip is client presentation derived, as the native client does, from its own skillgrp animation token and weapongrp handness; both tables reach the runtime only through src/assets/native/servedSkillCastTables.ts, and architectureInvariants.test.ts refuses any other path, followed transitively from src/ui and src/runtime.
+- DEC-MACH-SSD-1 (2026-12-04, owner): work stays on the SSDs C:, D: and E:. No agent, lane, script, cold move, restore, scan or recursive listing reads or writes the Y:, W: or Z: hard drives (slow, audible at night). A full D: means asking the owner, never falling back to Y:; Y:\l2b-cold moves back to D: once, in a daytime run outside the church windows.
 </decisions>
 
 ## Key Decisions

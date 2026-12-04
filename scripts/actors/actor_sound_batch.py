@@ -298,7 +298,7 @@ def actor_sound_census(run, bundles):
             per_table.setdefault(table, []).append(actor_sound_reference_counts(
                 {'selections': [row for row in manifest['selections'] if row['table'] == table]} if manifest else None))
     return {'schemaVersion': 1, 'routeProof': {'path': COMBAT_ROLE_ROUTE_PROOF['path'],
-                                               'sha256': run.route_proof['sha256'] if run.route_proof else None},
+                                               'sha256': run.route_proof['sha256']},
             'routeRecipe': {'path': run.route_recipe['path'], 'sha256': run.route_recipe['sha256']},
             'routes': routes,
             'casterIndexedRoutes': {table: caster_indexed_census_entries(binding) for table, binding in bindings.items()
