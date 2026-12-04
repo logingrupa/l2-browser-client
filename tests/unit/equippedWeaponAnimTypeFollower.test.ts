@@ -26,6 +26,17 @@ describe("equipped weapon anim type follower", () => {
     expect(reads).toHaveBeenCalledTimes(2);
   });
 
+  it("reads nothing again when only an armor slot changes beside the weapon", async () => {
+    const reads = vi.fn();
+    const follower = createEquippedWeaponAnimTypeFollower(handnessOneWeapon, "fixture-failed", reads);
+    follower.follow(oneHanded);
+    await settle();
+    expect(follower.follow({ ...oneHanded, "body-part:6": 26 })).toBe(false);
+    expect(follower.follow({ ...oneHanded, upper: 22 })).toBe(false);
+    expect(follower.current()).toEqual({ status: "resolved", weaponType: 1 });
+    expect(reads).toHaveBeenCalledOnce();
+  });
+
   it("drops a superseded or stopped read and names a failed read with its prefix", async () => {
     let releaseSlowRead!: () => void;
     const slowThenFailing: WeaponHandnessOfItem = itemId => itemId === servedHandnessOneItemId

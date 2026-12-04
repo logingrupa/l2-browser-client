@@ -85,6 +85,14 @@ describe("skill cast animation wiring", () => {
     expect(wiring.inspection().schedule).toMatchObject({ gaps: expect.arrayContaining(["skill-cast-magic-timer-assumed-nonzero:Q8-live-capture"]) });
   });
 
+  it("still selects SpAtk01_1HS_MFighter and Wait_1HS_MFighter when a head armor is worn beside the handness 1 weapon", async () => {
+    const { wiring, play, emit } = wireWith({ "body-part:6": 26, "body-part:7": 7826 });
+    emit(powerStrikeCast);
+    await settle();
+    expect(play.mock.calls[0]![1]).toBe("SpAtk01_1HS_MFighter");
+    expect(wiring.inspection().selection).toMatchObject({ status: "selected", weaponTypeName: "WT_1HS", postWait: { status: "selected", clip: "Wait_1HS_MFighter" } });
+  });
+
   it("emits the shot stage on the update in which the caster clip crosses the AttackShot, then ends at AniDues and not on clip completion", async () => {
     const { wiring, emit, stages, showClip, passLastAniDues } = wireWith({ "body-part:7": 7826 });
     emit(powerStrikeCast);

@@ -18,10 +18,11 @@ export function resolveNativeLocomotionClips(asset: AssetPackage, configuredRun:
   if (bundleHasNoGaitRowForThisAsset && profileWalkAliasClip) {
     return { walkClip: profileWalkAliasClip, runClip: configuredRun, walkSource: "profile-alias", reason: null };
   }
-  if (walks.length !== 1 || runs.length !== 1) {
+  const configuredRuns = runs.filter(row => row.clip === configuredRun);
+  if (walks.length !== 1 || runs.length === 0 || configuredRuns.length > 1) {
     return { walkClip: null, runClip: configuredRun, walkSource: null, reason: "Walking needs one verified walk/run pair for this character." };
   }
-  if (runs[0]!.clip !== configuredRun) {
+  if (configuredRuns.length === 0) {
     return { walkClip: null, runClip: configuredRun, walkSource: null, reason: "The saved run clip differs from the staged gait pair; its selection is preserved." };
   }
   return { walkClip: walks[0]!.clip, runClip: configuredRun, walkSource: "footstep-pair", reason: null };

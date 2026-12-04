@@ -3,6 +3,7 @@ import type { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
 import type { NativePlayerProfile } from "../assets/native/loadNativePlayerProfiles";
 import type { NativeClipPreviewHub } from "../assets/native/nativeClipPreview";
 import type { resolveNativeLocomotionClips } from "../assets/native/nativeLocomotion";
+import { pawnRunRateUnportedGap, pawnWaitRateTweenUnportedGap, type PawnLocomotionAnimation } from "../animation/pawnLocomotionAnimation";
 import { isNativeSliceAdapterWithSourcedSpeed, type NativeSliceAdapter, type NativeSliceAdapterWithSourcedSpeed } from "../world/NativeSliceAdapter";
 import type { EntityRegistry } from "../entities/EntityRegistry";
 import type { WorldInterface } from "../ui/WorldInterface";
@@ -47,6 +48,7 @@ export interface NativeSliceSheetContext {
   clipPreview: NativeClipPreviewHub;
   displayGamma: DisplayGammaControl;
   locomotionClips: ReturnType<typeof resolveNativeLocomotionClips>;
+  pawnLocomotion: Pick<PawnLocomotionAnimation, "inspection">;
   specialAttackPreview: { clip: string | null; reason: string | null };
   world: NativeSliceWorld;
   audio: NativeSliceAudio;
@@ -245,8 +247,15 @@ function attachAssetInspector(section: DevSection, context: NativeSliceSheetCont
   });
 }
 
+function selectedRunClipText(run: ReturnType<PawnLocomotionAnimation["inspection"]>["run"], profileRunClip: string): string {
+  if (run === null) return profileRunClip;
+  if (run.status === "play") return `${run.clip} (${run.key})`;
+  if (run.status === "keep-current") return `current sequence kept (${run.key}: ${run.cause})`;
+  return `${profileRunClip} (${run.reason})`;
+}
+
 export function attachNativeSliceSheet(context: NativeSliceSheetContext): NativeSliceSheet {
-  const { ui, adapter, registry, playerProfile, locomotionClips, world: { section, flames } } = context;
+  const { ui, adapter, registry, playerProfile, locomotionClips, pawnLocomotion, world: { section, flames } } = context;
   for (const name of ["spawn", "teleport"]) ui.root.querySelector(`[data-action="${name}"]`)?.remove();
   const label = ui.root.querySelector(".world-location > span");
   const pendingEffects = section?.manifest.unsupportedRuntimeMaterials?.reduce((total, gap) => total + gap.placementIds.length, 0) ?? 0;
@@ -271,9 +280,11 @@ export function attachNativeSliceSheet(context: NativeSliceSheetContext): Native
     { name: "movement.gait", value: () => adapter.locomotionMode, values: locomotionClips.walkClip ? "walk | run" : "run", source: "set-locomotion command → source walk/run clip", status: "native" },
     { name: "movement.walkClip", value: () => locomotionClips.walkClip ?? "unavailable", values: "original clip name",
       source: locomotionClips.walkSource === "profile-alias" ? "profile WalkAnimName[0] alias (no null-Sound walk and run notify rows for this character: walking is silent)" : "actor animation archive + footstep notify pair", status: "native" },
-    { name: "movement.runClip", value: () => locomotionClips.runClip, values: "original clip name", source: "player profile run clip (RunAnimName[0])", status: "native" },
+    { name: "movement.runClip", value: () => selectedRunClipText(pawnLocomotion.inspection().run, locomotionClips.runClip), values: "original clip name",
+      source: "RunAnimName[CurWeaponType] (0x10341640); a gap shows the player profile RunAnimName[0] clip", status: "native" },
     movementSpeedVariable(adapter, playerProfile.sourceUnitsPerMetre),
-    { name: "movement.clipRate", value: () => "1.0", values: "1.0 × NonAttackSpeedRate (1.0)", source: "UpdateMovementAnimation 0x10624cc0: walk/run clips are not stretched to the travel speed", status: "native" },
+    { name: "movement.clipRate", value: () => `${pawnRunRateUnportedGap.name}; ${pawnWaitRateTweenUnportedGap.name}`, values: "source clip rate until the gaps close",
+      source: `${pawnRunRateUnportedGap.detail} ${pawnWaitRateTweenUnportedGap.detail}`, status: "unverified" },
   ];
   attachHeadsUpDisplayCards(context, tools, gaitVariables);
   const audioControls = attachAudioSection(sections.audio, context, tools);

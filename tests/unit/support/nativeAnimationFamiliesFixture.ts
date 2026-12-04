@@ -18,6 +18,19 @@ export const servedMFighterWaitReferences = [
     matchingExportedClips: [{ index: 104, name: "Wait_1HS_MFighter" }] },
 ];
 
+const servedCaseOnlyReference = (key: string, line: number, reference: string, index: number, name: string) =>
+  ({ key, line, reference, selectionPath: "base-class-direct-getter", status: "case-only", matchingExportedClips: [{ index, name }] });
+
+export const servedMFighterRunAndWaitReferences = [
+  servedCaseOnlyReference("RunAnimName[0]", 5, "run_Hand_MFighter", 48, "Run_Hand_MFighter"),
+  servedCaseOnlyReference("WaitAnimName[0]", 6, "wait_Hand_MFighter", 108, "Wait_Hand_MFighter"),
+  servedCaseOnlyReference("RunAnimName[1]", 49, "run_1HS_MFighter", 45, "Run_1HS_MFighter"),
+  servedCaseOnlyReference("WaitAnimName[1]", 50, "wait_1HS_MFighter", 104, "Wait_1HS_MFighter"),
+  servedCaseOnlyReference("RunAnimName[2]", 100, "run_2HS_MFighter", 47, "Run_2HS_MFighter"),
+  servedCaseOnlyReference("RunAnimName[7]", 301, "run_Hand_MFighter", 48, "Run_Hand_MFighter"),
+  servedCaseOnlyReference("WaitAnimName[7]", 302, "wait_Hand_MFighter", 108, "Wait_Hand_MFighter"),
+];
+
 const servedMeleeAttackReference = (key: string, line: number, index: number, name: string) =>
   ({ key, line, reference: name, selectionPath: "base-class-direct-getter", status: "exact", matchingExportedClips: [{ index, name }] });
 

@@ -6,7 +6,7 @@ import type { FootstepGait } from "./footstepSurfaces";
 
 export interface NativeFootstepGaitClips {
   readonly walk: string | undefined;
-  readonly run: string;
+  readonly profileRunFirstRuns: readonly string[];
 }
 
 const notifySoundType = "AnimNotify_Sound";
@@ -32,9 +32,13 @@ function clipDefinition(asset: AssetPackage, clip: string, gait: FootstepGait, n
 }
 
 export function nativeFootstepDefinitionsOf(asset: AssetPackage, clips: NativeFootstepGaitClips): readonly NativeFootstepDefinition[] {
-  const gaitClips = new Set([clips.walk, clips.run]);
+  const [profileRunClip, ...selectableRunClips] = new Set(clips.profileRunFirstRuns);
+  if (profileRunClip === undefined) throw new Error("Native footstep definitions need the profile run clip.");
+  const gaitClips = new Set([clips.walk, ...clips.profileRunFirstRuns]);
   const notifies = parseActorClipEvents(asset.manifest.animationEvents).filter(event => event.type === notifySoundType && gaitClips.has(event.clip));
   const walk = clips.walk === undefined ? null : clipDefinition(asset, clips.walk, "walk", notifies);
-  const run = clipDefinition(asset, clips.run, "run", notifies);
-  return walk !== null && run !== null ? [walk, run] : [];
+  const profileRun = clipDefinition(asset, profileRunClip, "run", notifies);
+  if (walk === null || profileRun === null) return [];
+  const selectableRuns = selectableRunClips.flatMap(clip => clipDefinition(asset, clip, "run", notifies) ?? []);
+  return [walk, profileRun, ...selectableRuns];
 }

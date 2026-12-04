@@ -16,6 +16,7 @@ export type NativeFamilyClipRead =
   | { readonly status: "unbound"; readonly referenceStatus: string };
 
 export interface NativeAnimationFamilyClips {
+  weaponTypes(): readonly number[];
   weaponTypeName(weaponType: number): string | null;
   clipOfKey(key: string): NativeFamilyClipRead;
 }
@@ -79,7 +80,9 @@ export function readNativeAnimationFamilyClips(asset: AssetPackage): NativeAnima
   const document = decodeFamilies(asset);
   const weaponTypeNames = readWeaponTypeNames(asset, document.weaponTypes);
   const clipsOfKeys = readClipsOfKeys(asset, document.clipResolution);
+  const weaponTypes = [...weaponTypeNames.keys()].sort((first, second) => first - second);
   return {
+    weaponTypes: () => weaponTypes,
     weaponTypeName: weaponType => weaponTypeNames.get(weaponType) ?? null,
     clipOfKey: key => clipsOfKeys.get(key) ?? { status: "none" },
   };
