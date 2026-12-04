@@ -11,7 +11,7 @@ import zipfile
 
 from native_assets import Converter, UMODEL, hash_file, verify_archive
 from native_assets_lib.gltf import json_bytes
-from native_assets_lib.recipe_bound_tables import checked_recipe_request, decode_recipe_bound_tables, require_recipe_request_array
+from native_assets_lib.recipe_bound_tables import RequestBoundTableDecoder, checked_recipe_request, require_recipe_request_array
 from native_source_stage import inventory, read_manifest, stage, verify_sources
 from native_texture_validation import verify_texture_products
 from reference_client_guard import require_reference_client
@@ -244,14 +244,14 @@ def run_migration(recipe, client, output, manifest, source_inventory=None):
             if job['adapter'] == 'assets':
                 require_recipe_request_array(request, job['recipe'])
                 checked_requests = [checked_recipe_request_or_refusal(entry, job['recipe'], index) for index, entry in enumerate(request)]
-                bound_tables_by_name = decode_recipe_bound_tables(client, [entry for entry in checked_requests if isinstance(entry, dict)])
+                bound_table_decoder = RequestBoundTableDecoder(client)
                 for index, entry in enumerate(checked_requests):
                     identity = job['id'] + ':' + str(index)
                     if isinstance(entry, ValueError):
                         jobs.append(failed_job_row(identity, job['recipe'], entry))
                         continue
                     try:
-                        result = converter.convert(entry, bound_tables_by_name=bound_tables_by_name)
+                        result = converter.convert(entry, bound_tables_by_name=bound_table_decoder.tables_bound_by(entry))
                         path = Path(result['file'])
                         asset = read_json(path.parent / 'asset.json')
                         jobs.append({'id': identity, 'recipe': job['recipe'], 'requestIndex': index, 'support': 'converted', 'assetId': result['id'], 'sha256': result['sha256'], 'path': path.relative_to(output).as_posix(), 'limitations': asset['limitations']})

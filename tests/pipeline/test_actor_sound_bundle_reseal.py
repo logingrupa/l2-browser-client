@@ -11,10 +11,11 @@ sys.path.insert(0, str(ROOT / 'tests' / 'pipeline'))
 from actors.actor_sound_batch import ActorSoundBundles, run_actor_sound_slice
 from actors.actor_sound_bindings import (ACTOR_SOUND_STEP, NPC_NAMES_NO_SOUND_REASON, SKILL_SOUND_ROW_NAMES_NO_SOUND_REASON,
                                          actor_sound_bundle_id)
-from actors.actor_sound_conversion import (ACTOR_SOUND_ALGORITHM_VERSION, ACTOR_SOUND_GAP_ROWS_RELATIVE_PATH, ACTOR_SOUND_UNIT_STEP,
-                                           ActorSoundConversionRun, GapOnlyBundle)
+from actors.actor_sound_conversion import (ACTOR_SOUND_ALGORITHM_VERSION, ACTOR_SOUND_GAP_ROWS_RELATIVE_PATH, ACTOR_SOUND_TABLES_FOLDER,
+                                           ACTOR_SOUND_UNIT_STEP, ActorSoundConversionRun, GapOnlyBundle)
 from actors.combat_sound_route_recipe import read_combat_sound_route_recipe
 from catalog_store_fixture import write_profile_manifest, write_store_catalog
+from native_assets_lib.gltf import json_bytes
 from native_store.catalog_writer import read_store_catalog
 from native_store.store_paths import lane_store_root, lane_work_root
 from native_store.unit_ledger import UnitLedger
@@ -26,6 +27,8 @@ SILENT_PROFILE = {'npcId': 30001, 'name': 'Silent', 'modelCatalogId': 'npc-model
 SYNTHETIC_NPCGRP_ROWS = [{'npc_id': 20001, 'damage_sound': ['MonSound.gremlin_dmg_1', ''], 'attack_sound1': ['']},
                          {'npc_id': 30001, 'damage_sound': ['', ''], 'attack_sound1': ['']}]
 NPCGRP_IDENTITY = {'path': 'system/npcgrp.dat', 'sha256': 'c' * 64}
+SYNTHETIC_NPCGRP_DECODED = {'synthetic': 'npcgrp'}
+CHANGED_NPCGRP_DECODED = {'synthetic': 'npcgrp decoded with other layout evidence under the same layout file'}
 STALE_GREMLIN_COMBAT_AUDIO_RECORD = {'id': actor_sound_bundle_id('npc:20001'), 'manifest': f'/l2/combat-audio/{"d" * 64}/manifest.json',
                                      'manifestBytes': 1, 'manifestSha256': 'd' * 64}
 STALE_SKILL_COMBAT_AUDIO_RECORD = {**STALE_GREMLIN_COMBAT_AUDIO_RECORD, 'id': actor_sound_bundle_id('skill-sound-row:0')}
@@ -46,7 +49,7 @@ class SyntheticActorSoundRun(ActorSoundConversionRun):
         self.combat_audio_builder_sha256 = builder_sha256
         self.route_recipe = read_combat_sound_route_recipe(ROOT)
         self.config_pins = {}
-        self.tables = {'npcgrp': {'identity': NPCGRP_IDENTITY, 'original': b'synthetic npcgrp', 'decoded': {'synthetic': 'npcgrp'},
+        self.tables = {'npcgrp': {'identity': NPCGRP_IDENTITY, 'original': b'synthetic npcgrp', 'decoded': SYNTHETIC_NPCGRP_DECODED,
                                   'rows': SYNTHETIC_NPCGRP_ROWS},
                        'skillsoundgrp': {'identity': SKILLSOUNDGRP_IDENTITY, 'original': b'synthetic skillsoundgrp',
                                          'decoded': {'synthetic': 'skillsoundgrp'}, 'rows': SILENT_SKILL_SOUND_ROWS}}
@@ -73,9 +76,10 @@ class ActorSoundBundleResealTests(unittest.TestCase):
         write_store_catalog(store_root, {'schemaVersion': 1, 'models': [], 'npcProfiles': [profile_record]})
         self.preflights = []
 
-    def run_batch(self, builder_sha256, skill_sound_rows=()):
+    def run_batch(self, builder_sha256, skill_sound_rows=(), npcgrp_decoded=SYNTHETIC_NPCGRP_DECODED):
         run = SyntheticActorSoundRun(self.project_root, builder_sha256)
         run.tables['skillsoundgrp']['rows'] = list(skill_sound_rows)
+        run.tables['npcgrp']['decoded'] = npcgrp_decoded
         outcomes, _ = run_actor_sound_slice(run, ActorSoundBundles(run, list(skill_sound_rows)), 5,
                                          lambda: self.preflights.append(builder_sha256))
         return run, outcomes
@@ -97,6 +101,25 @@ class ActorSoundBundleResealTests(unittest.TestCase):
         self.assertEqual((receipt['unitKey'], receipt['config']['builderSha256']), ('npc:20001', CHANGED_BUILDER_SHA256))
         self.assertFalse(first_run.bundle_ledger.is_sealed('npc:20001', first_run.bundle_work('npc:20001', receipt['config']['actorRows'],
                                                                                              first_run.sealed_sound_outcome).fingerprint))
+
+    def test_a_bundle_sealed_against_an_earlier_decoded_table_copy_is_resealed_and_every_current_bundle_names_a_copy_on_disk(self):
+        first_run, _ = self.run_batch(FIRST_BUILDER_SHA256)
+        [first_receipt] = first_run.bundle_ledger.sealed_receipts()
+        first_copy_sha256 = first_receipt['config']['decodedTableSha256ByTable']['npcgrp']
+        changed_run = SyntheticActorSoundRun(self.project_root, FIRST_BUILDER_SHA256)
+        changed_run.tables['npcgrp']['decoded'] = CHANGED_NPCGRP_DECODED
+        self.assertIsNone(changed_run.sealed_bundle_receipt('npc:20001', first_receipt['config']['actorRows']))
+        run, outcomes = self.run_batch(FIRST_BUILDER_SHA256, npcgrp_decoded=CHANGED_NPCGRP_DECODED)
+        self.assertEqual([(outcome['key'], outcome['cacheHit']) for outcome in outcomes], [('npc:20001', False)])
+        tables_folder = run.lane_folder / ACTOR_SOUND_TABLES_FOLDER / NPCGRP_IDENTITY['sha256']
+        current_receipts = [receipt for receipt in run.bundle_ledger.sealed_receipts()
+                            if receipt['fingerprint'] == run.bundle_work(receipt['unitKey'], receipt['config']['actorRows'],
+                                                                         run.sealed_sound_outcome).fingerprint]
+        self.assertEqual([receipt['unitKey'] for receipt in current_receipts], ['npc:20001'])
+        for receipt in current_receipts:
+            named_copy = tables_folder / receipt['config']['decodedTableSha256ByTable']['npcgrp'] / 'npcgrp.json'
+            self.assertEqual(named_copy.read_bytes(), json_bytes(CHANGED_NPCGRP_DECODED))
+        self.assertFalse((tables_folder / first_copy_sha256).exists())
 
     def test_a_bundle_resealed_without_a_manifest_loses_its_combat_audio_record(self):
         store_root = lane_store_root(self.project_root, 'actors')

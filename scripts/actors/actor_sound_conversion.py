@@ -147,15 +147,21 @@ class ActorSoundConversionRun:
                                  'identity': {'path': decoded['source'], 'sha256': decoded['sourceSha256']}}
         return self.tables[name]
 
+    def decoded_table_copy(self, name):
+        table = self.table(name)
+        if 'decodedCopy' not in table:
+            decoded_bytes = json_bytes(table['decoded'])
+            table['decodedCopy'] = {'bytes': decoded_bytes, 'sha256': sha256_hex_digest(decoded_bytes)}
+        return table['decodedCopy']
+
     def table_pins(self, name):
         table = self.table(name)
         if 'pins' not in table:
             folder = self.lane_folder / ACTOR_SOUND_TABLES_FOLDER / table['identity']['sha256']
-            decoded_bytes = json_bytes(table['decoded'])
-            decoded_sha256 = sha256_hex_digest(decoded_bytes)
+            decoded_copy = self.decoded_table_copy(name)
             table['pins'] = {'original': self.immutable_input(folder / f'{name}.dat', table['original']),
-                             'decoded': self.immutable_input(folder / decoded_sha256 / f'{name}.json', decoded_bytes)}
-            remove_superseded_decoded_table_copies(folder, name, decoded_sha256)
+                             'decoded': self.immutable_input(folder / decoded_copy['sha256'] / f'{name}.json', decoded_copy['bytes'])}
+            remove_superseded_decoded_table_copies(folder, name, decoded_copy['sha256'])
         return table['pins']
 
     def config_pin(self, config_settings):
@@ -325,7 +331,8 @@ class ActorSoundConversionRun:
         config_paths = {settings['file'] for settings in selected_route_config_settings(actor_rows, routes_by_table)}
         inputs = locked_input_records(sorted({self.table(table)['identity']['path'] for table in tables} | set(package_paths) | config_paths))
         config = {'bundleKey': bundle_key, 'actorRows': actor_rows, 'routes': routes_by_table, 'inventorySha256': sha256_hex_digest(json_bytes(inventory)),
-                  'coverage': coverage_rows, 'converterReasons': converter_reasons, 'builderSha256': self.combat_audio_builder_sha256}
+                  'coverage': coverage_rows, 'converterReasons': converter_reasons, 'builderSha256': self.combat_audio_builder_sha256,
+                  'decodedTableSha256ByTable': {table: self.decoded_table_copy(table)['sha256'] for table in tables}}
         fingerprint = self.bundle_ledger.unit_fingerprint([record['sha256'] for record in inputs], config)
         return BundleWork(tables, routes_by_table, inventory, coverage_rows, converter_reasons, inputs, config, fingerprint)
 

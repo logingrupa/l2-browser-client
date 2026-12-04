@@ -17,14 +17,16 @@ STALE_IDENTITY = 'stale'
 UNVERIFIED_IDENTITY = 'unverified'
 INDEX_RECORD_SUFFIX = '.json'
 TABLE_LAYOUT_SHA256_BY_TABLE_FIELD = 'tableLayoutSha256ByTable'
+UNRECORDED_TABLE_DECODER_SHA256 = 'unrecorded-by-a-converter-that-predates-bound-tables'
 CONVERTER_IDENTITY_RULE = ('Converter.convert keys each index record as converter_index_key(request, implementation_hash(), UMODEL_SHA256, '
                            'boundTables), where implementation_hash() is process_converter_sources_sha256(CONVERTER_SOURCE_MODULES) over the '
                            'native_assets source closure and boundTables, present only for a request that binds a table, holds the '
                            'table_decoder_sources_sha256() of the native_catalog.tables closure and the schema and format pins of every bound '
                            'table, and writes the same request, converterSha256, tool.sha256 and boundTables into the provenance.json of the '
-                           'content folder it publishes. A provenance whose boundTables is missing, empty or names other tables than its request '
-                           'binds is unverified. A folder is current when its provenance converterSha256, tool.sha256 and, when it binds a table, '
-                           'boundTables.decoderSha256 and the sha256 of each boundTables.layouts entry equal the identity this checkout computes, '
+                           'content folder it publishes. A provenance whose boundTables is empty or names other tables than its request binds is '
+                           'unverified. A bound request whose provenance has no boundTables was written by a converter that predates them: it is '
+                           'never current, and its key rebuilt without boundTables is the key that converter wrote. A folder is current when its '
+                           'provenance converterSha256, tool.sha256 and, when it binds a table, boundTables.decoderSha256 and the sha256 of each boundTables.layouts entry equal the identity this checkout computes, '
                            'where a table layout identity is table_layout_identity() of the pin of that table in ALL_TABLE_LAYOUTS, computed once '
                            'per survey and only for the tables a surveyed folder binds, stale when one differs and the key rebuilt from its '
                            'provenance is the name of an index record naming that folder, and unverified otherwise.')
@@ -40,11 +42,14 @@ def current_converter_identity(bound_table_names):
                                                  for name in sorted(bound_table_names) if name in ALL_TABLE_LAYOUTS}}
 
 
-def bound_tables_match_request(bound_tables, request):
+def bound_table_identity_fields(bound_tables, request):
     request_table_names = request_bound_table_names(request)
     if bound_tables is None:
-        return not request_table_names
-    return bool(request_table_names) and sorted(bound_tables['layouts']) == request_table_names
+        return {'tableDecoderSha256': UNRECORDED_TABLE_DECODER_SHA256} if request_table_names else {}
+    if not request_table_names or sorted(bound_tables['layouts']) != request_table_names:
+        return None
+    return {'tableDecoderSha256': bound_tables['decoderSha256'],
+            TABLE_LAYOUT_SHA256_BY_TABLE_FIELD: {name: table_layout_sha256(layout) for name, layout in bound_tables['layouts'].items()}}
 
 
 def provenance_identity_and_key(provenance_path):
@@ -52,13 +57,11 @@ def provenance_identity_and_key(provenance_path):
         return None
     try:
         provenance = json.loads(provenance_path.read_bytes())
-        identity = {'converterSha256': provenance['converterSha256'], 'umodelSha256': provenance['tool']['sha256']}
         bound_tables = provenance.get(BOUND_TABLES_FIELD)
-        if not bound_tables_match_request(bound_tables, provenance['request']):
+        table_identity = bound_table_identity_fields(bound_tables, provenance['request'])
+        if table_identity is None:
             return None
-        if bound_tables is not None:
-            identity['tableDecoderSha256'] = bound_tables['decoderSha256']
-            identity[TABLE_LAYOUT_SHA256_BY_TABLE_FIELD] = {name: table_layout_sha256(layout) for name, layout in bound_tables['layouts'].items()}
+        identity = {'converterSha256': provenance['converterSha256'], 'umodelSha256': provenance['tool']['sha256'], **table_identity}
         key = converter_index_key(provenance['request'], identity['converterSha256'], identity['umodelSha256'], bound_tables)
     except (ValueError, KeyError, TypeError, AttributeError):
         return None

@@ -14,6 +14,7 @@ from native_assets_lib.gltf import json_bytes
 import native_migration
 from native_migration import check_coverage, dependency_pins, load_recipe, product_files, receipt_dependencies, validate_products
 from native_assets_lib.material_graph import POLICY as MATERIAL_GRAPH_POLICY
+from native_catalog.ue2 import FormatError
 
 SEALED_TWENTY_TWENTY_STATIC_MESH_REQUESTS = ROOT / 'artifacts/lane-store/world/work/tile__20_20/raw/products/static-mesh-requests.json'
 
@@ -214,10 +215,12 @@ class RecordingAudioConverter:
         return {'file': str(target / 'asset.l2asset'), 'id': 'interlude:' + request['media'], 'sha256': sha(json_bytes(request)), 'cacheHit': False}
 
 
+NPCGRP_BOUND_MODEL_REQUEST = {'kind': 'model', 'package': 'Fixture', 'object': 'Fixture.mesh',
+                              'sourceBinding': {'table': 'npcgrp', 'sourceSha256': 'a' * 64, 'meshPath': ['npc', 0, 'mesh_name']}}
+
+
 class MigrationAssetRequestTests(unittest.TestCase):
-    def test_a_malformed_asset_request_fails_its_own_row_and_every_other_request_of_the_recipe_converts(self):
-        requests = [{'kind': 'audio', 'media': 'first.wav'}, {'media': 'no-kind.wav'}, {'kind': 'model', 'parts': 'bad'},
-                    {'kind': 'model', 'parts': [1]}, 'request', {'kind': 'audio', 'media': 'last.wav', 'animation': None}]
+    def run_audio_recipe(self, requests):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             (root / 'source').mkdir()
@@ -233,7 +236,12 @@ class MigrationAssetRequestTests(unittest.TestCase):
                   contextlib.redirect_stdout(io.StringIO())):
                 summary = native_migration.run_migration(recipe, root / 'source', root / 'artifacts/migration',
                                                          {'sourceHost': 'fixture', 'sourceRoot': 'fixture'}, {'files': []})
-            jobs = json.loads((root / 'artifacts/migration/coverage.json').read_bytes())['jobs']
+            return summary, json.loads((root / 'artifacts/migration/coverage.json').read_bytes())['jobs']
+
+    def test_a_malformed_asset_request_fails_its_own_row_and_every_other_request_of_the_recipe_converts(self):
+        requests = [{'kind': 'audio', 'media': 'first.wav'}, {'media': 'no-kind.wav'}, {'kind': 'model', 'parts': 'bad'},
+                    {'kind': 'model', 'parts': [1]}, 'request', {'kind': 'audio', 'media': 'last.wav', 'animation': None}]
+        summary, jobs = self.run_audio_recipe(requests)
         self.assertEqual([request for request, _ in RecordingAudioConverter.converted_requests],
                          [{'kind': 'audio', 'media': 'first.wav'}, {'kind': 'audio', 'media': 'last.wav'}])
         self.assertEqual([(job['id'], job['support']) for job in jobs],
@@ -245,6 +253,19 @@ class MigrationAssetRequestTests(unittest.TestCase):
             'recipes/assets.json entry 2 field parts must be a non-empty array of part objects',
             'recipes/assets.json entry 3 field parts must be a non-empty array of part objects',
             'recipes/assets.json entry 4 must be a request object'])
+
+    def test_a_bound_table_that_fails_to_decode_fails_each_entry_binding_it_once_and_every_unbound_entry_converts(self):
+        requests = [{'kind': 'audio', 'media': 'first.wav'}, NPCGRP_BOUND_MODEL_REQUEST, NPCGRP_BOUND_MODEL_REQUEST, {'kind': 'audio', 'media': 'last.wav'}]
+        for failure in (FormatError('npcgrp row 3 overruns its record'), FileNotFoundError('system/npcgrp.dat')):
+            with self.subTest(failure=type(failure).__name__),                     patch('native_assets_lib.recipe_bound_tables.decode_table', side_effect=failure) as decode_table:
+                summary, jobs = self.run_audio_recipe(requests)
+            self.assertEqual(decode_table.call_count, 1)
+            self.assertEqual([request for request, _ in RecordingAudioConverter.converted_requests],
+                             [{'kind': 'audio', 'media': 'first.wav'}, {'kind': 'audio', 'media': 'last.wav'}])
+            self.assertEqual([(job['id'], job['support'], job.get('error')) for job in jobs],
+                             [('audio:0', 'converted', None), ('audio:1', 'failed', str(failure)), ('audio:2', 'failed', str(failure)),
+                              ('audio:3', 'converted', None)])
+            self.assertEqual(summary['failedJobs'], ['audio:1', 'audio:2'])
 
 
 if __name__ == '__main__':

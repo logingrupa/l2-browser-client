@@ -42,6 +42,28 @@ def checked_recipe_requests(requests, recipe_name):
     return [checked_recipe_request(request, recipe_name, index) for index, request in enumerate(requests)]
 
 
+def decode_bound_table(client, name):
+    return decode_table(Path(client), ALL_TABLE_LAYOUTS[name])
+
+
 def decode_recipe_bound_tables(client, checked_requests):
     names = sorted({name for request in checked_requests for name in request_bound_table_names(request)})
-    return {name: decode_table(Path(client), ALL_TABLE_LAYOUTS[name]) for name in names}
+    return {name: decode_bound_table(client, name) for name in names}
+
+
+class RequestBoundTableDecoder:
+    def __init__(self, client):
+        self.client = client
+        self.decoded_tables_by_name, self.decode_failures_by_name = {}, {}
+
+    def tables_bound_by(self, request):
+        for name in request_bound_table_names(request):
+            if name in self.decode_failures_by_name:
+                raise self.decode_failures_by_name[name]
+            if name not in self.decoded_tables_by_name:
+                try:
+                    self.decoded_tables_by_name[name] = decode_bound_table(self.client, name)
+                except (ValueError, OSError) as failure:
+                    self.decode_failures_by_name[name] = failure
+                    raise
+        return self.decoded_tables_by_name

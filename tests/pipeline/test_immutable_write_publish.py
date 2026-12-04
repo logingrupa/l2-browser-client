@@ -1,3 +1,4 @@
+import errno
 import os
 from pathlib import Path
 import sys
@@ -38,6 +39,16 @@ class ImmutableWritePublishTests(unittest.TestCase):
             link(source, destination)
 
         return mock.patch.object(verified_file_writes.os, 'link', publish_first_then_link)
+
+    def temporary_file_writes_fail_with_a_full_disk(self):
+        named_temporary_file = verified_file_writes.tempfile.NamedTemporaryFile
+
+        def temporary_file_whose_write_fails(**arguments):
+            output = named_temporary_file(**arguments)
+            output.write = mock.Mock(side_effect=OSError(errno.ENOSPC, 'No space left on device'))
+            return output
+
+        return mock.patch.object(verified_file_writes.tempfile, 'NamedTemporaryFile', temporary_file_whose_write_fails)
 
     def test_a_new_file_is_published_complete_and_leaves_no_temporary_file(self):
         immutable_write(self.destination, PAYLOAD)
@@ -120,6 +131,13 @@ class ImmutableWritePublishTests(unittest.TestCase):
         self.destination.write_bytes(OTHER_WRITER_PAYLOAD)
         replace_file(self.destination, PAYLOAD)
         self.assertEqual(self.destination.read_bytes(), PAYLOAD)
+
+    def test_a_failed_temporary_write_leaves_no_temporary_file_and_no_destination(self):
+        for label, write in (('replace_file', replace_file), ('immutable_write', immutable_write)):
+            with self.subTest(write=label), self.temporary_file_writes_fail_with_a_full_disk(), self.assertRaises(OSError) as failure:
+                write(self.destination, PAYLOAD)
+            self.assertEqual(failure.exception.errno, errno.ENOSPC)
+            self.assertEqual(list(self.folder.iterdir()), [])
 
 
 if __name__ == '__main__':

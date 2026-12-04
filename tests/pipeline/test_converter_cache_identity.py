@@ -84,20 +84,25 @@ class BoundTablesMatchRequestTests(ContentFolderFixture):
                 key = converter_cache_key(request, synthetic_supplied_tables())
                 self.assertEqual(self.identity_named_by(key, ['npcgrp', 'skillsoundgrp']), CURRENT_IDENTITY)
 
-    def test_a_bound_request_whose_provenance_bound_tables_are_missing_empty_or_incomplete_is_unverified(self):
+    def test_a_bound_folder_written_before_bound_tables_existed_is_stale_by_its_pre_branch_index_key_and_never_current(self):
+        for label, converter_sha256 in (('an earlier converter', 'f' * 64), ('this converter', implementation_hash())):
+            with self.subTest(converter=label):
+                self.write_provenance({'request': BOUND_REQUEST, 'converterSha256': converter_sha256, 'tool': {'sha256': UMODEL_SHA256}})
+                pre_branch_key = sha(json_bytes({'request': BOUND_REQUEST, 'implementation': converter_sha256, 'umodel': UMODEL_SHA256}))
+                self.assertEqual(self.identity_named_by(pre_branch_key, ['npcgrp']), STALE_IDENTITY)
+                self.assertEqual(self.identity_named_by('0' * 64, ['npcgrp']), UNVERIFIED_IDENTITY)
+
+    def test_a_bound_request_whose_provenance_bound_tables_are_empty_or_incomplete_is_unverified(self):
         written_bound_tables = converter_written_provenance(TWO_TABLE_REQUEST, synthetic_supplied_tables())[BOUND_TABLES_FIELD]
         incomplete_layouts = {'npcgrp': written_bound_tables['layouts']['npcgrp']}
         for label, request, bound_tables in (
-                ('missing', BOUND_REQUEST, None), ('an empty object', BOUND_REQUEST, {}),
+                ('an empty object', BOUND_REQUEST, {}),
                 ('no layouts', BOUND_REQUEST, {**written_bound_tables, 'layouts': {}}),
                 ('one of two layouts', TWO_TABLE_REQUEST, {**written_bound_tables, 'layouts': incomplete_layouts}),
                 ('another table', BOUND_REQUEST, {**written_bound_tables, 'layouts': {'skillsoundgrp': written_bound_tables['layouts']['skillsoundgrp']}}),
                 ('layouts for an unbound request', UNBOUND_REQUEST, {**written_bound_tables, 'layouts': incomplete_layouts})):
             with self.subTest(bound_tables=label):
-                provenance = converter_written_provenance(UNBOUND_REQUEST, {})
-                provenance['request'] = request
-                if bound_tables is not None:
-                    provenance[BOUND_TABLES_FIELD] = bound_tables
+                provenance = {**converter_written_provenance(UNBOUND_REQUEST, {}), 'request': request, BOUND_TABLES_FIELD: bound_tables}
                 self.write_provenance(provenance)
                 self.assertIsNone(provenance_identity_and_key(self.lane_folder / CONTENT_FOLDER / 'provenance.json'))
                 key = converter_cache_key(request, synthetic_supplied_tables())

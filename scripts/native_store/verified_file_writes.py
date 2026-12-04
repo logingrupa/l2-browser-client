@@ -1,3 +1,4 @@
+from contextlib import contextmanager
 import hashlib
 import os
 from pathlib import Path
@@ -23,16 +24,23 @@ def sha256_of_file(path):
         return hashlib.file_digest(handle, 'sha256').hexdigest()
 
 
+@contextmanager
+def written_temporary_file_beside(path, payload):
+    output = tempfile.NamedTemporaryFile(dir=path.parent, prefix=path.name + '.', suffix='.tmp', delete=False)
+    temporary = Path(output.name)
+    try:
+        with output:
+            output.write(payload)
+        yield temporary
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
 def replace_file(path, payload):
     require_lane_write_outside_real_lane_stores(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile(dir=path.parent, prefix=path.name + '.', suffix='.tmp', delete=False) as output:
-        temporary = Path(output.name)
-        output.write(payload)
-    try:
+    with written_temporary_file_beside(path, payload) as temporary:
         temporary.replace(path)
-    finally:
-        temporary.unlink(missing_ok=True)
     if sha256_of_file(path) != sha256_hex(payload):
         raise CatalogWriteError('Runtime copy hash differs: ' + str(path))
 
@@ -58,13 +66,9 @@ def immutable_write_expecting_sha256(path, payload, expected_sha256):
         require_same_immutable_file(path, expected_sha256)
         return
     path.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile(dir=path.parent, prefix=path.name + '.', suffix='.tmp', delete=False) as output:
-        temporary = Path(output.name)
-        output.write(payload)
     try:
-        require_written_file_sha256(temporary, expected_sha256, path)
-        os.link(temporary, path)
+        with written_temporary_file_beside(path, payload) as temporary:
+            require_written_file_sha256(temporary, expected_sha256, path)
+            os.link(temporary, path)
     except FileExistsError:
         require_same_immutable_file(path, expected_sha256)
-    finally:
-        temporary.unlink(missing_ok=True)
