@@ -9,7 +9,9 @@ import type { WorldInterface } from "../ui/WorldInterface";
 import type { DevGroup, DevSection } from "../ui/devSheet/DevSheet";
 import type { VariableInfo } from "../ui/devSheet/types";
 import type { createNativeFootstepPreview } from "../audio/nativeFootstepPreview";
-import { footstepBaseLabel, type FootstepNotifyContext, type FootstepPhysicsVolume } from "../audio/nativeFootstepNotifyRule";
+import { footstepBaseLabel, type FootstepPhysicsVolume } from "../audio/nativeFootstepNotifyRule";
+import type { LocalFootstepGroundReading } from "./footstepNotifyContext";
+import { servedMoveTypeSource } from "./servedFootstepGait";
 import { attachWorldAudioControls } from "../audio/worldAudioControls";
 import { attachNativeFootstepControls } from "../audio/nativeFootstepControls";
 import { attachNativeLocomotionControls } from "../ui/nativeLocomotionControls";
@@ -49,7 +51,7 @@ export interface NativeSliceSheetContext {
   world: NativeSliceWorld;
   audio: NativeSliceAudio;
   footsteps: ReturnType<typeof createNativeFootstepPreview>;
-  localFootstepContext: () => FootstepNotifyContext | null;
+  localFootstepGround: () => LocalFootstepGroundReading | null;
   combatSounds: Pick<SpawnedActorSounds, "combatInspection">;
   effects: NativeSliceEffects;
   cameraControls: NativeSliceCameraControls;
@@ -142,17 +144,19 @@ function attachMovementSection(section: DevSection, context: NativeSliceSheetCon
   const volumeLabel = (volume: FootstepPhysicsVolume | null) =>
     volume === null ? "none" : `${volume.name} · water ${volume.water ?? "unresolved"} · step ${volume.stepVolume ?? "not served"}`;
   groundGroup.readout({ label: "Ground", testId: "native-ground-readout", value: () => {
-    const footstepContext = context.localFootstepContext();
-    return footstepContext ? footstepBaseLabel(footstepContext.base) : "no local pawn";
+    const ground = context.localFootstepGround();
+    return ground ? footstepBaseLabel(ground.base) : "no local pawn";
   },
   hint: "The local pawn's native Base and physics volumes that the footstep notify rule reads.",
   variables: () => [
-    { name: "ground.base", value: () => { const footstepContext = context.localFootstepContext(); return footstepContext ? footstepBaseLabel(footstepContext.base) : "-"; },
+    { name: "ground.base", value: () => { const ground = context.localFootstepGround(); return ground ? footstepBaseLabel(ground.base) : "-"; },
       values: "none | TerrainInfo | LevelInfo | static mesh placement | unresolved", source: "Movement floor primitive standing in for native Pawn.Base", status: "native" },
-    { name: "ground.footVolume", value: () => volumeLabel(context.localFootstepContext()?.footVolume ?? null), values: "governing physics volume",
+    { name: "ground.footVolume", value: () => volumeLabel(context.localFootstepGround()?.footVolume ?? null), values: "governing physics volume",
       source: `Highest-priority physics volume at Location.z - CollisionHeight (APawn::SetZone). ${describeSandboxWorldSourceGap(stepVolumeSourceGap)}`, status: "native" },
-    { name: "ground.bodyVolume", value: () => volumeLabel(context.localFootstepContext()?.bodyVolume ?? null), values: "governing physics volume",
+    { name: "ground.bodyVolume", value: () => volumeLabel(context.localFootstepGround()?.bodyVolume ?? null), values: "governing physics volume",
       source: "Highest-priority physics volume at Location (APawn::SetZone)", status: "native" },
+    { name: "ground.servedGait", value: () => context.localFootstepGround()?.servedGait ?? "not served", values: "walk | run | not served",
+      source: servedMoveTypeSource, status: "native" },
     { name: "ground.decoGrass", value: () => "unresolved", values: "generated deco instances within 64 units XY",
       source: describeSandboxWorldSourceGap(decoGrassSourceGap), status: "unverified" },
   ] });
