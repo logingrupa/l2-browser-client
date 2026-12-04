@@ -83,7 +83,7 @@ Item 2, female fighter collision:
 - Row 8: the converter refuses the `MMagic` face as a rigid head part because the mesh is not a root-only rigid skin.
 - Face texture: each row lists 3 `face_texture` entries; the slot stays unbound until a source (for example the server's face choice) selects one.
 - Hair and helmet: no decoded key field joins `hairgrp`/`helmetgrp` to `chargrp`.
-- Melee attack: rate getRate[i] and tween, GetAtkShotNum, the WT_BOW action 2 process and the linked pawn are named gaps (`melee-attack-rate-tween-unported`, `attack-shot-count-unported`, `melee-attack-bow-action-unported`, `melee-attack-linked-pawn-unported`); live captures pending (`melee-attack-six-draw-capture-pending`, `throw-attack-capture-pending`).
+- Melee attack: rate getRate[i] and tween, GetAtkShotNum, the WT_BOW action 2 process and the linked pawn are named gaps (`melee-attack-rate-tween-unported`, `attack-shot-count-unported`, `melee-attack-bow-action-unported`, `melee-attack-linked-pawn-unported`). AttackStop's channel 0 wait on a targeted skill cast (SS-2 q1 cea2cd37, NActionStop 0x1049c848) needs GetCurWaitAnimName's unstaged combat-stance pose, so it is `melee-attack-stop-wait-unported`; live captures pending (`melee-attack-six-draw-capture-pending`, `throw-attack-capture-pending`).
 - The shared store still serves the old hair colour 0 and the female fighter 8 / 23.5 until the restage in STATE.md.
 - `recipes/native-player-aliases-stage.json` mirrors the shared store and still lists 8 / 23.5. It changes when that store is restaged.
 

@@ -3,7 +3,7 @@ import { parseActorClipEvents } from "../../src/assets/native/actorClipEvents";
 import type { WeaponAnimTypeRead } from "../../src/assets/native/skillAnimationSelection";
 import { nativePlaySoundGain } from "../../src/audio/nativePlaySoundGain";
 import { attackHitBranch } from "../../src/audio/spawnedActorCombatRoutes";
-import { createSpawnedActorCombatSounds } from "../../src/audio/spawnedActorCombatSounds";
+import { createSpawnedActorCombatSounds, type SkillCastEvent } from "../../src/audio/spawnedActorCombatSounds";
 import { actorBundle, attackClip, baseEntity, combatScene, fighterAttackEvents, fighterAttackEventsWithVoice, fighterBundle, gremlinBundleId, gremlinRoles, gremlinRowNumbers,
   servedOneHandedAttackClip, servedOneHandedAttackEvents, servedOneHandedAttackVoiceSeconds, soundSet } from "./support/spawnedActorCombatScene";
 import { servedAttackShot167Record } from "./support/servedSpecialAttackClipFixture";
@@ -80,41 +80,55 @@ describe("player combat sounds on a supplied attack", () => {
   });
 
   const skillClipEvents = [...fighterAttackEvents, ...parseActorClipEvents([servedAttackShot167Record])];
-  const powerStrikeCast = { type: "skill-cast", casterId: "local-player", skillId: 3, level: 1, hitTimeMilliseconds: 1080 } as const;
+  const untargetedPowerStrikeCast = { type: "skill-cast", casterId: "local-player", skillId: 3, level: 1, hitTimeMilliseconds: 1080 } as const;
+  const powerStrikeCast = { ...untargetedPowerStrikeCast, targetId: "npc-20001-1" } as const;
+  const recordsAfterCastOverPendingAttack = (cast: SkillCastEvent) => {
+    const scene = combatScene({ draws: [0, 0, 0, 0, 0, 0], clipEvents: skillClipEvents });
+    scene.attack(0);
+    scene.combat.recordSkillCast(cast);
+    scene.advanceTo(0, servedAttackShot167Record.clip);
+    scene.advanceTo(1, servedAttackShot167Record.clip);
+    expect(scene.voices).toEqual([]);
+    expect(scene.combat.inspection().pendingAttackers).toEqual([]);
+    return { scene, records: scene.records() };
+  };
 
-  it("drops the caster's pending attack on a Power Strike 3:1 cast under the named untraced drop rule and labels its shot verified silent", () => {
+  it("stops the caster's pending attack on a targeted Power Strike 3:1 cast as SS-2 q1 NActionStop traces it and labels the drop and its shot verified silent", () => {
     const withoutCast = combatScene({ draws: [0, 0, 0, 0, 0, 0], clipEvents: skillClipEvents });
     withoutCast.attack(0);
     withoutCast.advanceTo(0, servedAttackShot167Record.clip);
     withoutCast.advanceTo(1, servedAttackShot167Record.clip);
     expect(withoutCast.records().map(([role]) => role)).toEqual(["defense", "damage"]);
-    const scene = combatScene({ draws: [0, 0, 0, 0, 0, 0], clipEvents: skillClipEvents });
-    scene.attack(0);
-    scene.combat.recordSkillCast(powerStrikeCast);
-    scene.advanceTo(0, servedAttackShot167Record.clip);
-    scene.advanceTo(1, servedAttackShot167Record.clip);
-    expect(scene.records()).toEqual([["attack", "skipped", "skill-cast-pending-attack-drop-untraced: skill-shot-plays-no-hit-sound"]]);
-    expect(scene.voices).toEqual([]);
-    expect(scene.combat.inspection().pendingAttackers).toEqual([]);
+    const { scene, records } = recordsAfterCastOverPendingAttack(powerStrikeCast);
+    expect(records).toEqual([["attack", "skipped", "targeted-skill-cast-stops-pending-attack: skill-shot-plays-no-hit-sound"]]);
     scene.combat.recordSkillCast(powerStrikeCast);
     expect(scene.records()).toHaveLength(1);
     const inspection = scene.combat.inspection();
-    expect(inspection.verifiedSilentRoutes.map(route => route.name)).toEqual(["attack-miss-no-impact-sound", "skill-shot-plays-no-hit-sound"]);
-    expect(inspection.verifiedSilentRoutes.find(route => route.name === "skill-shot-plays-no-hit-sound")?.detail).not.toContain("pending attack");
-    expect(inspection.namedGaps.find(gap => gap.name === "skill-cast-pending-attack-drop-untraced")?.detail).toContain("port rule, not a native trace");
+    expect(inspection.verifiedSilentRoutes.map(route => route.name)).toEqual(["attack-miss-no-impact-sound", "skill-shot-plays-no-hit-sound",
+      "targeted-skill-cast-stops-pending-attack"]);
+    const stopDetail = inspection.verifiedSilentRoutes.find(route => route.name === "targeted-skill-cast-stops-pending-attack")?.detail;
+    expect(stopDetail).toContain("q1.json cea2cd37, manifest 1af05ad0");
+    expect(stopDetail).toContain("NActionStop(caster) at 0x1049c848 before SetMagicInfo");
+    expect(stopDetail).toContain("zeroes totalShots and completedShots");
+    expect(inspection.namedGaps.map(gap => gap.name)).not.toContain("skill-cast-pending-attack-drop-untraced");
   });
 
-  it("lists a pending attack dropped by any skill cast other than Power Strike 3:1 under the open shot dispatch gaps, never the verified silent route", () => {
+  it("lists a pending attack stopped by a targeted cast of any skill other than Power Strike 3:1 under the open shot dispatch gaps", () => {
     for (const cast of [{ ...powerStrikeCast, level: 2 }, { ...powerStrikeCast, skillId: 4 }]) {
-      const scene = combatScene({ draws: [0, 0, 0, 0, 0, 0], clipEvents: skillClipEvents });
-      scene.attack(0);
-      scene.combat.recordSkillCast(cast);
-      scene.advanceTo(0, servedAttackShot167Record.clip);
-      scene.advanceTo(1, servedAttackShot167Record.clip);
-      expect(scene.records()).toEqual([["attack", "listed",
-        "skill-cast-pending-attack-drop-untraced: skill-effect-shot-upstream-gates-unaudited or agent-trigger-shot-action-attack-unported"]]);
-      expect(scene.voices).toEqual([]);
+      expect(recordsAfterCastOverPendingAttack(cast).records).toEqual([["attack", "listed",
+        "targeted-skill-cast-stops-pending-attack: skill-effect-shot-upstream-gates-unaudited or agent-trigger-shot-action-attack-unported"]]);
     }
+  });
+
+  it("drops a pending attack on a cast without a target under the named non-targeted port rule gap, never the verified targeted stop", () => {
+    expect(recordsAfterCastOverPendingAttack(untargetedPowerStrikeCast).records)
+      .toEqual([["attack", "listed", "non-targeted-skill-cast-pending-attack-drop-untraced: skill-shot-plays-no-hit-sound"]]);
+    const { scene, records } = recordsAfterCastOverPendingAttack({ ...untargetedPowerStrikeCast, skillId: 4 });
+    expect(records).toEqual([["attack", "listed",
+      "non-targeted-skill-cast-pending-attack-drop-untraced: skill-effect-shot-upstream-gates-unaudited or agent-trigger-shot-action-attack-unported"]]);
+    const gaps = scene.combat.inspection().namedGaps;
+    expect(gaps.find(gap => gap.name === "non-targeted-skill-cast-pending-attack-drop-untraced")?.detail).toContain("traces only the accepted targeted");
+    expect(gaps.find(gap => gap.name === "skill-cast-attack-overlap-live-capture-pending")?.detail).toContain("next AttackShot capture");
   });
 
   it("admits the player damage sound at appRand() % 100 = Random 50 and rejects it at 51, from the target bundle config", () => {
@@ -318,8 +332,8 @@ describe("player combat sounds on a supplied attack", () => {
     const gapNames = scene.combat.inspection().namedGaps.map(gap => gap.name);
     expect(gapNames).toEqual(["cursed-weapon-level-source", "riding-weapon-type", "soulshot-wire-argument-hop", "shield-defense-fallback",
       "equipped-item-bundles-not-built", "skill-effect-shot-upstream-gates-unaudited", "process-hit-wall-defense-not-ported", "agent-trigger-shot-action-attack-unported",
-      "skill-cast-pending-attack-drop-untraced", "attack-miss-live-capture-pending"]);
-    for (const retiredGap of ["attack-miss-sound-route-unverified", "attack-notify-volume-route-unverified", "defense-item-sound-settings-unverified", "attack-voice-threshold-comparison-unverified",
+      "non-targeted-skill-cast-pending-attack-drop-untraced", "skill-cast-attack-overlap-live-capture-pending", "attack-miss-live-capture-pending"]);
+    for (const retiredGap of ["skill-cast-pending-attack-drop-untraced", "attack-miss-sound-route-unverified", "attack-notify-volume-route-unverified", "defense-item-sound-settings-unverified", "attack-voice-threshold-comparison-unverified",
       "npc-attack-item-branch-unverified", "npcgrp-sound-radius-column-binding"]) {
       expect(gapNames).not.toContain(retiredGap);
     }
