@@ -33,7 +33,7 @@ describe("footstep gait from the served move type (FS-3 q7)", () => {
 
   it("follows the locomotion the GameWorldAdapter update events serve, not local moves, and publishes no update for an unchanged type", () => {
     const { adapter, updates, gait } = servedWorld();
-    expect(gait("local-player")).toBe("run");
+    expect(gait("local-player")).toBeNull();
     expect(gait("absent-pawn")).toBeNull();
     adapter.dispatch({ type: "set-locomotion", mode: "walk" });
     expect(gait("local-player")).toBe("walk");
@@ -46,12 +46,18 @@ describe("footstep gait from the served move type (FS-3 q7)", () => {
     expect(gait("local-player")).toBe("run");
   });
 
+  it("keeps a pawn whose served entity carries no move type without a served gait instead of defaulting it to run", () => {
+    const gait = servedFootstepGaitOf(entityId => entityId === "remote-pawn" ? {} : null);
+    expect(gait("remote-pawn")).toBeNull();
+  });
+
   it("turns the served gait into the notify move byte 0 walk and 1 run", () => {
     const { adapter, gait } = servedWorld();
     const moveByteOf = () => footstepNotifyContextOfPawn({ gait: gait("local-player")!, floor: null, location: { x: 0, y: 0, z: 0 }, collisionHeight: 39,
-      isLocalPawn: true, attachmentBoneName: null, meshStepSounds: null, world: boxVolumeWorld([]), rules: pawnRules }).moveByte;
-    expect(moveByteOf()).toBe(committedMoveTypes.run);
+      isLocalPawn: true, meshStepSounds: null, world: boxVolumeWorld([]), rules: pawnRules }).moveByte;
     adapter.dispatch({ type: "set-locomotion", mode: "walk" });
     expect(moveByteOf()).toBe(committedMoveTypes.walk);
+    adapter.dispatch({ type: "set-locomotion", mode: "run" });
+    expect(moveByteOf()).toBe(committedMoveTypes.run);
   });
 });

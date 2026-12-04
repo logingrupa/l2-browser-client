@@ -59,18 +59,17 @@ export interface FootstepPawnContextInputs {
   readonly location: Vector3;
   readonly collisionHeight: number;
   readonly isLocalPawn: boolean;
-  readonly attachmentBoneName: string | null;
   readonly meshStepSounds: FootstepMeshStepSoundSource;
   readonly world: CollisionWorld;
   readonly rules: MovementNativeRules;
 }
 
 const stepSoundNamesNotLoaded = () => null;
-const unresolvedBasePhysicsVolume: FootstepPhysicsVolume = { name: "Base.PhysicsVolume (base mesh class unresolved)", water: null, stepVolume: null, stepSoundId: null };
+const unresolvedBasePhysicsVolume: FootstepPhysicsVolume = { name: "Base.PhysicsVolume (attachment bone and base mesh class unresolved)", water: null, stepVolume: null, stepSoundId: null };
 
 export function footstepNotifyContextOfPawn(inputs: FootstepPawnContextInputs): FootstepNotifyContext {
   const { location } = inputs;
-  const samplesPoints = physicsVolumeQueryOf(inputs.floor, inputs.attachmentBoneName).kind === "point-sample";
+  const samplesPoints = physicsVolumeQueryOf(inputs.floor).kind === "point-sample";
   return {
     moveByte: moveByteOfGait[inputs.gait],
     boots: null,

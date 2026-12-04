@@ -5,12 +5,11 @@ export const physicsVolumeBaseShortcutSource = "GetPhysicsVolume 0x105c38af retu
   + "(Engine.dll 4dd2f63c; rea-in/20261204-footstep-fs3 q4 bc993860)";
 
 export type PhysicsVolumeQuery =
-  | { readonly kind: "point-sample"; readonly reason: "no-base" | "no-attachment-bone" | "base-mesh-not-skeletal" }
-  | { readonly kind: "base-mesh-class-unresolved" };
+  | { readonly kind: "point-sample"; readonly reason: "no-base" | "base-mesh-not-skeletal" }
+  | { readonly kind: "pawn-base-shortcut-unresolved" };
 
-export function physicsVolumeQueryOf(floor: MovementStandingFloor | null, attachmentBoneName: string | null): PhysicsVolumeQuery {
+export function physicsVolumeQueryOf(floor: MovementStandingFloor | null): PhysicsVolumeQuery {
   if (floor === null) return { kind: "point-sample", reason: "no-base" };
-  if (attachmentBoneName === null) return { kind: "point-sample", reason: "no-attachment-bone" };
   if (floor.primitive.kind !== "pawn") return { kind: "point-sample", reason: "base-mesh-not-skeletal" };
-  return { kind: "base-mesh-class-unresolved" };
+  return { kind: "pawn-base-shortcut-unresolved" };
 }

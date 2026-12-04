@@ -44,15 +44,21 @@ export const inheritedStepSoundBaseCaptureSourceGap: SandboxWorldSourceGap = {
 
 export const staticMeshWaterVolumeCaptureSourceGap: SandboxWorldSourceGap = {
   gap: "static-mesh-water-volume-capture-pending",
-  reason: "A static mesh floor fails the GetPhysicsVolume Base shortcut (no attachment bone, no skeletal Base mesh), so foot and body volumes sample their points "
+  reason: "A static mesh floor fails the GetPhysicsVolume Base shortcut skeletal Base mesh gate, so foot and body volumes sample their points "
     + "(rea-in/20261204-footstep-fs3 q4 bc993860); the requested capture standing on a static mesh inside WaterVolume2 is outstanding.",
+};
+
+export const pawnAttachmentBoneSourceGap: SandboxWorldSourceGap = {
+  gap: "pawn-attachment-bone-unresolved",
+  reason: "The GetPhysicsVolume Base shortcut also needs a non-None AttachmentBone (+0xd8) on the querying pawn (rea-in/20261204-footstep-fs3 q4 bc993860), "
+    + "and no source gives a pawn its AttachmentBone or the mesh class of a pawn Base, so a pawn standing on a pawn names its foot and body volumes unresolved.",
 };
 
 export const moveTypeCallerCensusSourceGap: SandboxWorldSourceGap = {
   gap: "move-type-caller-census-incomplete",
   reason: "The footstep gait follows the served move type (ChangeMoveTypePacket into OnChangeMoveType, rea-in/20261204-footstep-fs3 q7 ea0816a8), but UserInfo, "
     + "spawn and update initialization and object copies also write +0x434 (0x10435555, 0x104973e3, 0x1049652a, 0x1049547c, 0x10442df7, 0x103d6bc0, 0x103d739e) "
-    + "with unverified receivers, and no live walk, run, stop and server-forced sequence is captured.",
+    + "with unverified receivers, so a pawn with no served move type keeps the clip gait, and no live walk, run, stop and server-forced sequence is captured.",
 };
 
 export const decoGrassSourceGap: SandboxWorldSourceGap = {
@@ -71,7 +77,7 @@ export function describeSandboxWorldSourceGap(sourceGap: SandboxWorldSourceGap):
 
 export const footstepSourceGaps: readonly SandboxWorldSourceGap[] = [
   stepSoundBanksSourceGap, explicitSoundCaptureSourceGap, inheritedStepSoundBaseCaptureSourceGap, staticMeshWaterVolumeCaptureSourceGap,
-  moveTypeCallerCensusSourceGap, decoGrassSourceGap, bootsItemSourceGap, stepVolumeSourceGap, footstepCameraListenerSourceGap,
+  pawnAttachmentBoneSourceGap, moveTypeCallerCensusSourceGap, decoGrassSourceGap, bootsItemSourceGap, stepVolumeSourceGap, footstepCameraListenerSourceGap,
 ];
 
 export function sandboxWorldSourceGaps(
