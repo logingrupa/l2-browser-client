@@ -70,6 +70,24 @@ def table_definition_pins(pin, schema_root=SCHEMA_ROOT, crypto_source=CRYPTO_SOU
     return layout_definition_pins(pin, layout, schema_root, crypto_source)
 
 
+def decoded_table_schema(pin, link, layout):
+    schema = {'descriptor': DESCRIPTOR_FILE, 'layout': link.version, 'descriptorSha256': DESCRIPTOR_SHA256,
+        'file': pin.layout_file, 'sha256': pin.layout_sha256, 'sourcePattern': link.pattern}
+    if pin.client_layout_evidence is not None:
+        schema['clientLayoutEvidence'] = dict(pin.client_layout_evidence)
+    reader_names = layout_reader_names(layout)
+    if 'MTX' in reader_names:
+        schema['compoundDefinitionEvidence'] = dict(MTX_DEFINITION_EVIDENCE)
+    if 'RGBA' in reader_names:
+        schema['primitiveDefinitionEvidence'] = dict(RGBA_DEFINITION_EVIDENCE)
+    return schema
+
+
+def table_layout_identity(pin, schema_root=SCHEMA_ROOT, crypto_source=CRYPTO_SOURCE):
+    link, layout, _ = interlude_table_layout(pin, schema_root)
+    return {'schema': decoded_table_schema(pin, link, layout), 'formatDefinitionPins': layout_definition_pins(pin, layout, schema_root, crypto_source)}
+
+
 def decode413(raw, crypto_source=CRYPTO_SOURCE):
     if raw[:28].decode('utf-16le', errors='replace') != 'Lineage2Ver413':
         raise FormatError('Presentation table adapter requires native Ver413 bytes')
@@ -238,17 +256,8 @@ def decode_table(client, pin, schema_root=SCHEMA_ROOT, crypto_source=CRYPTO_SOUR
         raise FormatError(f'Unexpected safe-package trailer: {pin.name}: {trailer.hex()}')
     require_unique_record_identifiers(pin, rows)
     require_in_use_slot_prefix(pin, rows)
-    schema = {'descriptor': DESCRIPTOR_FILE, 'layout': link.version, 'descriptorSha256': DESCRIPTOR_SHA256,
-        'file': pin.layout_file, 'sha256': pin.layout_sha256, 'sourcePattern': link.pattern}
-    if pin.client_layout_evidence is not None:
-        schema['clientLayoutEvidence'] = dict(pin.client_layout_evidence)
-    reader_names = layout_reader_names(layout)
-    if 'MTX' in reader_names:
-        schema['compoundDefinitionEvidence'] = dict(MTX_DEFINITION_EVIDENCE)
-    if 'RGBA' in reader_names:
-        schema['primitiveDefinitionEvidence'] = dict(RGBA_DEFINITION_EVIDENCE)
     return {'schemaVersion': 1, 'edition': 'interlude', 'source': path.relative_to(client).as_posix(),
         'sourceSha256': hashlib.sha256(raw).hexdigest(), 'decodedSha256': hashlib.sha256(decoded).hexdigest(),
         'keyFamily': key_family, 'decodedBytes': len(decoded), 'consumedBytes': reader.position,
-        'trailerHex': trailer.hex(), 'schema': schema, 'formatDefinitionPins': definition_pins,
+        'trailerHex': trailer.hex(), 'schema': decoded_table_schema(pin, link, layout), 'formatDefinitionPins': definition_pins,
         'data': rows, 'limitations': list(TABLE_LIMITATIONS)}

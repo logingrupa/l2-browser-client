@@ -131,9 +131,9 @@ class ActorSoundConversionRun:
         table = self.table(name)
         if 'pins' not in table:
             folder = self.lane_folder / ACTOR_SOUND_TABLES_FOLDER / table['identity']['sha256']
-            decoded_folder = folder / ACTOR_SOUND_TABLE_LAYOUTS[name].layout_sha256
+            decoded_bytes = json_bytes(table['decoded'])
             table['pins'] = {'original': self.immutable_input(folder / f'{name}.dat', table['original']),
-                             'decoded': self.immutable_input(decoded_folder / f'{name}.json', json_bytes(table['decoded']))}
+                             'decoded': self.immutable_input(folder / sha256_hex_digest(decoded_bytes) / f'{name}.json', decoded_bytes)}
         return table['pins']
 
     def config_pin(self, config_settings):

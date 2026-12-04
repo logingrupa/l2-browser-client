@@ -22,7 +22,6 @@ from actors.actor_store_files import file_output_record
 from catalog_store_fixture import write_profile_manifest, write_store_catalog
 from native_assets_lib import combat_audio_bundle
 from native_assets_lib.gltf import json_bytes
-from native_catalog.table_layouts.npcgrp_table_layout import NPCGRP_TABLE_LAYOUT
 from native_store.canonical_json import canonical_json_bytes
 from native_store.gap_rows import gap_reason_list_versions
 from native_store.store_paths import lane_store_root, lane_work_root
@@ -246,19 +245,31 @@ class ActorSoundTableWorkInputTests(ActorSoundSliceFixture, unittest.TestCase):
         with mock.patch.object(actor_sound_conversion, 'ActorPackageCensus'):
             return ConstructedActorSoundRun(self.project_root)
 
-    def test_the_decoded_table_work_input_is_kept_per_layout_pin_so_a_decode_under_an_earlier_layout_never_blocks_it(self):
+    def test_the_decoded_table_work_input_is_kept_under_its_own_content_hash_so_an_otherwise_decoded_table_never_blocks_it(self):
         run = self.constructed_run()
         source_folder = run.lane_folder / ACTOR_SOUND_TABLES_FOLDER / NPCGRP_IDENTITY['sha256']
-        earlier_layout_decode = source_folder / 'npcgrp.json'
-        earlier_layout_decode.parent.mkdir(parents=True)
-        earlier_layout_decode.write_bytes(b'{"decodedUnder": "an earlier npcgrp layout"}')
+        earlier_decode = source_folder / 'npcgrp.json'
+        earlier_decode.parent.mkdir(parents=True)
+        earlier_decode.write_bytes(b'{"decodedUnder": "an earlier npcgrp layout"}')
+        decoded_sha256 = hashlib.sha256(json_bytes(run.tables['npcgrp']['decoded'])).hexdigest()
         decoded_pin = run.table_pins('npcgrp')['decoded']
-        self.assertEqual(decoded_pin['path'], run.repository_relative(source_folder / NPCGRP_TABLE_LAYOUT.layout_sha256 / 'npcgrp.json'))
-        self.assertEqual(decoded_pin['sha256'], hashlib.sha256(json_bytes(run.tables['npcgrp']['decoded'])).hexdigest())
+        self.assertEqual((decoded_pin['path'], decoded_pin['sha256']), (run.repository_relative(source_folder / decoded_sha256 / 'npcgrp.json'), decoded_sha256))
         changed_run = self.constructed_run()
-        changed_run.tables['npcgrp']['decoded'] = {'synthetic': 'npcgrp decoded otherwise under the same layout pin'}
+        changed_run.tables['npcgrp']['decoded'] = {'synthetic': 'npcgrp decoded with other layout evidence under the same layout file'}
+        changed_sha256 = hashlib.sha256(json_bytes(changed_run.tables['npcgrp']['decoded'])).hexdigest()
+        changed_pin = changed_run.table_pins('npcgrp')['decoded']
+        self.assertEqual(changed_pin['path'], changed_run.repository_relative(source_folder / changed_sha256 / 'npcgrp.json'))
+        self.assertNotEqual(changed_sha256, decoded_sha256)
+        self.assertEqual((source_folder / decoded_sha256 / 'npcgrp.json').read_bytes(), json_bytes(run.tables['npcgrp']['decoded']))
+
+    def test_a_decoded_table_work_input_whose_bytes_differ_from_its_content_hash_name_is_refused(self):
+        run = self.constructed_run()
+        decoded_bytes = json_bytes(run.tables['npcgrp']['decoded'])
+        corrupt_path = run.lane_folder / ACTOR_SOUND_TABLES_FOLDER / NPCGRP_IDENTITY['sha256'] / hashlib.sha256(decoded_bytes).hexdigest() / 'npcgrp.json'
+        corrupt_path.parent.mkdir(parents=True)
+        corrupt_path.write_bytes(b'{"corrupt": true}')
         with self.assertRaisesRegex(actor_sound_conversion.ActorSoundConversionError, 'differs from the decoded source'):
-            changed_run.table_pins('npcgrp')
+            run.table_pins('npcgrp')
 
 
 class ActorSoundSealedBundleRepairTests(ActorSoundSliceFixture, unittest.TestCase):
