@@ -1,6 +1,7 @@
 import { vi } from "vitest";
 import type { SkillCastStageNotice } from "../../../src/animation/skillCastAnimationWiring";
 import type { SkillCastStageTransition } from "../../../src/animation/skillCastStageRunner";
+import type { SkillEffectDispatchPath } from "../../../src/effects/castSkillIndex";
 import type { SkillCastEvent } from "../../../src/effects/skillCastPresentation";
 import { unspawnedSkillEffectActorLocation, type SkillEffectActorLocation } from "../../../src/effects/skillDispatchEffectActor";
 import type { SpawnedActorSoundsOutcome } from "../../../src/audio/spawnedActorSoundCues";
@@ -19,6 +20,8 @@ export const initTransition: SkillCastStageTransition = { kind: "init", atSecond
 export const shotTransition: Extract<SkillCastStageTransition, { kind: "shot" }> = { kind: "shot", atSeconds: 1.08,
   clipSeconds: servedAttackShot167Record.timeSeconds, notifyClipSeconds: servedAttackShot167Record.timeSeconds, pending: 2 };
 export const reviewedFighterMeshClass = "LineageWarrior.MFighter";
+export const legacyDispatchPath: SkillEffectDispatchPath = { status: "legacy", evidence: "fixture legacy SkillEffectInit route" };
+export const agentDispatchPath: SkillEffectDispatchPath = { status: "agent", evidence: "fixture Agent TriggerCasting route" };
 
 export interface FakeVoice extends WorldAudioVoice {
   readonly options: WorldAudioVoiceOptions;
@@ -61,7 +64,8 @@ export function wireSounds(patch: Partial<SkillSoundStagesContext> = {}) {
     casterId: localPlayerId,
     stageTransitions: { subscribeStages: listener => { stageListeners.push(listener); return () => { stageListeners.splice(stageListeners.indexOf(listener), 1); }; } },
     rows: readSkillSoundRowCatalog(skillSoundRowCatalogIndex([{ entityCatalogKey: servedPowerStrikeRowEntityKey, join: powerStrikeRowJoin }])),
-    loadRowBundle, mixer, casterLocation: () => state.caster, initEffectActorFollower: () => () => state.initEffectActor, casterMeshClass: reviewedFighterMeshClass,
+    loadRowBundle, mixer, casterLocation: () => state.caster, initEffectActorFollower: () => () => state.initEffectActor,
+    effectDispatchPath: () => legacyDispatchPath, casterMeshClass: reviewedFighterMeshClass,
     listener: () => state.listener, nowSeconds: () => state.now,
     ...patch,
   });

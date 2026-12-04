@@ -5,7 +5,8 @@ import type { NativeCombatSelection } from "../../src/audio/loadNativeCombatAudi
 import { nativePlaySoundGain } from "../../src/audio/nativePlaySoundGain";
 import type { SpawnedActorSoundsOutcome } from "../../src/audio/spawnedActorSoundCues";
 import { readSkillSoundRowCatalog } from "../../src/audio/skillSoundRowSelection";
-import { skillSoundStageGaps } from "../../src/audio/skillSoundStages";
+import { skillSoundStageGaps, type SkillSoundStagesContext } from "../../src/audio/skillSoundStages";
+import { unspawnedSkillEffectActorLocation } from "../../src/effects/skillDispatchEffectActor";
 import { wireSkillCast } from "../../src/runtime/skillCastWiring";
 import type { WorldEvent } from "../../src/world/worldTypes";
 import { animationFamiliesDocument, packageWithAnimationFamilies } from "./support/nativeAnimationFamiliesFixture";
@@ -18,7 +19,8 @@ import { servedAttackShot167Record, servedSpecialAttackClip } from "./support/se
 import { servedPowerStrikeRow } from "./support/servedSkillgrpFixture";
 import { sandboxCasterContext } from "./support/skillCastCasterFixture";
 import {
-  fakeMixer, initTransition, localPlayerId, powerStrikeCast, reviewedFighterMeshClass, settle, shotTransition, untargetedPowerStrikeCast, wireSounds,
+  agentDispatchPath, fakeMixer, initTransition, legacyDispatchPath, localPlayerId, powerStrikeCast, reviewedFighterMeshClass, settle, shotTransition,
+  untargetedPowerStrikeCast, wireSounds,
 } from "./support/skillSoundStagesHarness";
 
 const powerStrikeGain = 250 / 255 * Math.fround(0.2);
@@ -28,6 +30,14 @@ const fixtureCasterMeshTypeVoiceKey = "native-combat:fixture-mfighter-cast-voice
 const fixtureExplosionKey = "native-combat:fixture-explosion-member-0";
 const servedPowerStrikeMagicType = servedPowerStrikeRow.cast_style;
 const frameSeconds = 1 / 60;
+
+const iceBoltCast: SkillCastEvent = { ...powerStrikeCast, skillId: 1184 };
+
+function wireAgentSounds(patch: Partial<SkillSoundStagesContext> = {}) {
+  return wireSounds({ effectDispatchPath: () => agentDispatchPath,
+    rows: readSkillSoundRowCatalog(skillSoundRowCatalogIndex([{ entityCatalogKey: servedPowerStrikeRowEntityKey, join: { ...powerStrikeRowJoin, skillId: 1184 } }])),
+    ...patch });
+}
 
 function deferredOutcome() {
   let resolve: (outcome: SpawnedActorSoundsOutcome) => void = () => undefined;
@@ -49,7 +59,7 @@ describe("skill sound stages", () => {
       [servedPowerStrikeCastSoundKey, [1, 2, 3], "effects"], [servedPowerStrikeShotSoundKey, [4, 2, 3], "effects"]]);
     for (const voice of voices) expect(voice.options.gain).toBeCloseTo(powerStrikeGain, 12);
     const lastCast = sounds.inspection().lastCast!;
-    expect(lastCast).toMatchObject({ skill: "3:1", status: "ready", firedStages: [1, 2],
+    expect(lastCast).toMatchObject({ skill: "3:1", route: "legacy", status: "ready", firedStages: [1, 2],
       row: { key: servedPowerStrikeRowBundleKey, rowLevel: 1, levelFallback: false } });
     expect(lastCast.stages.map(fired => ({ stage: fired.stage, trigger: fired.trigger, nativeActor: fired.nativeActor, followed: fired.followedEntityId,
       members: fired.members.map(member => [member.role, member.member, member.reference, member.gain.volumeByte, member.gain.radiusUnits, member.startLocation]) })))
@@ -62,8 +72,8 @@ describe("skill sound stages", () => {
     expect(lastCast.stages.map(fired => fired.raceVoice)).toEqual([{ status: "no-voice", meshType: 0, meshClass: reviewedFighterMeshClass },
       { status: "no-voice", meshType: 0, meshClass: reviewedFighterMeshClass }]);
     expect(sounds.inspection()).toMatchObject({ casts: 1, played: 2, dropped: 0, soundVolume: { value: Math.fround(0.2) },
-      gaps: ["explosion-stage-caller-untraced", "skill-sound-stage-1-init-emitter-gate-unported",
-        "skill-sound-race-voice-mesh-index-assumes-unflagged-caster:+0x694&4", "skill-sound-race-voice-owner-pawn-unstaged:+0x718",
+      gaps: ["explosion-stage-caller-untraced", "skill-sound-stage-1-init-emitter-gate-unported", "skill-effect-agent-assignment-untraced:pawn+0x4f0",
+        "skill-sound-stage-actor-live-capture-pending:0x104ee5a0:1184:1,3:1", "skill-sound-race-voice-mesh-index-assumes-unflagged-caster:+0x694&4", "skill-sound-race-voice-owner-pawn-unstaged:+0x718",
         "skill-sound-race-voice-flagged-caster-default-untraced:+0x698"] });
     expect(skillSoundStageGaps).not.toContain("skill-sound-stage-1-actor-unwired");
     expect(skillSoundStageGaps).not.toContain("skill-sound-stage-member-use-unverified");
@@ -140,17 +150,64 @@ describe("skill sound stages", () => {
     expect(sounds.inspection().lastCast).toMatchObject({ status: "ready", firedStages: [1], gaps: [] });
   });
 
-  it("names a pending 1 AttackShot of a skill outside the verified skill 3 switch case instead of dropping it silently", async () => {
-    const outsideCaseCast: SkillCastEvent = { ...powerStrikeCast, skillId: 1184 };
+  it("names a pending 1 AttackShot of a legacy skill outside the verified skill 3 switch case instead of dropping it silently", async () => {
+    const outsideCaseCast: SkillCastEvent = { ...powerStrikeCast, skillId: 4 };
     const { sounds, voices, cast, stage } = wireSounds({ rows: readSkillSoundRowCatalog(skillSoundRowCatalogIndex([{ entityCatalogKey: servedPowerStrikeRowEntityKey,
-      join: { ...powerStrikeRowJoin, skillId: 1184 } }])) });
+      join: { ...powerStrikeRowJoin, skillId: 4 } }])) });
     cast(outsideCaseCast);
     await settle();
     stage(initTransition, outsideCaseCast);
     stage({ ...shotTransition, pending: 1 }, outsideCaseCast);
     stage({ ...shotTransition, pending: 1 }, outsideCaseCast);
     expect(voices.map(voice => voice.key)).toEqual([servedPowerStrikeCastSoundKey]);
-    expect(sounds.inspection().lastCast).toMatchObject({ firedStages: [1], gaps: ["skill-sound-stage-2-pending-case-unverified:1184"] });
+    expect(sounds.inspection().lastCast).toMatchObject({ route: "legacy", firedStages: [1], gaps: ["skill-sound-stage-2-pending-case-unverified:4"] });
+  });
+
+  it("plays Agent stage 1 on the caster once per zero-elapsed init, even when no casting action spawns an effect actor", async () => {
+    const initEffectActorFollower = vi.fn(() => () => unspawnedSkillEffectActorLocation);
+    const { sounds, voices, state, cast, stage } = wireAgentSounds({ initEffectActorFollower });
+    cast(iceBoltCast);
+    await settle();
+    stage(initTransition, iceBoltCast);
+    state.caster = { x: 5, y: 2, z: 3 };
+    sounds.update();
+    expect(voices.map(voice => [voice.key, voice.options.position, voice.positions])).toEqual([[servedPowerStrikeCastSoundKey, [1, 2, 3], [[5, 2, 3]]]]);
+    expect(initEffectActorFollower).not.toHaveBeenCalled();
+    stage({ kind: "slice", atSeconds: 0.5, slice: 1, clip: "SpAtk01_1HS_MFighter" }, iceBoltCast);
+    expect(voices).toHaveLength(1);
+    stage(initTransition, iceBoltCast);
+    expect(voices.map(voice => [voice.key, voice.options.position])).toEqual([[servedPowerStrikeCastSoundKey, [1, 2, 3]], [servedPowerStrikeCastSoundKey, [5, 2, 3]]]);
+    expect(sounds.inspection().lastCast).toMatchObject({ skill: "1184:1", route: "agent", firedStages: [1, 1], gaps: [] });
+    expect(sounds.inspection().lastCast?.stages.map(fired => [fired.stage, fired.trigger, fired.nativeActor, fired.followedEntityId])).toEqual([
+      [1, "agent-trigger-casting", "caster", localPlayerId], [1, "agent-trigger-casting", "caster", localPlayerId]]);
+  });
+
+  it("plays Agent stage 2 on the caster once per TriggerShot call whatever the pending state of the shot", async () => {
+    const { sounds, voices, cast, stage } = wireAgentSounds();
+    cast(iceBoltCast);
+    await settle();
+    stage(initTransition, iceBoltCast);
+    stage({ ...shotTransition, pending: 1 }, iceBoltCast);
+    stage(shotTransition, iceBoltCast);
+    stage({ ...shotTransition, pending: 1 }, iceBoltCast);
+    expect(voices.map(voice => voice.key)).toEqual([servedPowerStrikeCastSoundKey, servedPowerStrikeShotSoundKey, servedPowerStrikeShotSoundKey,
+      servedPowerStrikeShotSoundKey]);
+    expect(sounds.inspection().lastCast).toMatchObject({ route: "agent", firedStages: [1, 2, 2, 2], gaps: [] });
+    expect(sounds.inspection().lastCast?.stages.slice(1).map(fired => [fired.trigger, fired.nativeActor])).toEqual([
+      ["agent-trigger-shot", "caster"], ["agent-trigger-shot", "caster"], ["agent-trigger-shot", "caster"]]);
+  });
+
+  it("plays nothing and names the gap while the effect dispatch path of the skill is unresolved", async () => {
+    const { sounds, voices, loadRowBundle, cast, stage } = wireSounds({ effectDispatchPath: () => ({ status: "unresolved",
+      reason: "skill-effect-dispatch-path-unresolved:no-effect-record:3:1" }) });
+    cast();
+    await settle();
+    stage(initTransition);
+    stage(shotTransition);
+    expect(voices).toEqual([]);
+    expect(loadRowBundle).not.toHaveBeenCalled();
+    expect(sounds.inspection().lastCast).toMatchObject({ route: null, status: "gap", firedStages: [],
+      gaps: ["skill-effect-dispatch-path-unresolved:no-effect-record:3:1"] });
   });
 
   it("plays a member with radius 0 on the native 10 UU linear radius and names a negative radius", async () => {
@@ -327,7 +384,10 @@ describe("skill sound stages", () => {
       tables: { animationTokenOfSkill: () => Promise.resolve({ status: "resolved", token: "S" }), magicTypeOfSkill: () => Promise.resolve({ status: "resolved", magicType }),
         handnessOfItem: () => Promise.resolve({ status: "listed", record: { tag: 0, handness: 1 } }) },
       clips: { play, actorClipListing: () => listing, previewClock: () => clockState.clock }, ...sandboxCasterContext(),
-      presentation: null, presentationFailure: "no presentation in this test",
+      presentation: { prepare: vi.fn(), present: vi.fn(() => new Promise<never>(() => undefined)), observeStage: vi.fn(), advance: vi.fn(),
+        initEffectActorFollower: () => () => unspawnedSkillEffectActorLocation, effectDispatchPath: () => legacyDispatchPath,
+        effectsInspection: () => ({ casts: 0, liveActors: 0, preparedActorPlaybacks: [], playbackPreparationFailures: [], bundlePreloadFailures: [], lastCast: null }) },
+      presentationFailure: null,
       sound: { rows: readSkillSoundRowCatalog(skillSoundRowCatalogIndex([{ entityCatalogKey: servedPowerStrikeRowEntityKey, join: powerStrikeRowJoin }])),
         loadRowBundle: () => Promise.resolve({ bundle: servedPowerStrikeRowBundle(), reason: null }), mixer,
         casterLocation: () => ({ x: 1, y: 2, z: 3 }), casterMeshClass: reviewedFighterMeshClass, listener: () => [1, 2, 3], nowSeconds: () => 0 },
