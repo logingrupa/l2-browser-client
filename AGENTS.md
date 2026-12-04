@@ -58,6 +58,7 @@ Use the smallest command that fits the work.
 - PROMINENCE-PC runs its nightly backup 23:15-03:45 Riga time. Start no heavy run there in that window.
 - Cold moves to D: (the cold-move root; it also holds the church relay VM) are refused, and a running move stops, on Sunday 10:30-14:30 and Thursday 19:00-21:30 Riga. `check-machine-schedule.mjs --drive D:` holds those windows.
 - Run heavy commands at BelowNormal priority.
+- Work stays on SSD (C:, D:, E:); never read or write Y:, W:, Z:.
 
 ### Screenshots and viewports
 - The default phone is the iPhone 15 Pro Max held sideways (DEC-OWN-9): 932 x 430 CSS px, landscape, with touch. Phone screenshots use it. In this repo this replaces the global 390 px portrait default.
