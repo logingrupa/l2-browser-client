@@ -14,6 +14,7 @@ import { staticMeshMaterialsResourceAbsentReason } from "../../src/scene/world/s
 import {
   createTileFlameInstance, createTileFlameMaterialsPair, servedFlameTileStore, yawPlacementMatrix,
 } from "../support/nativeTileFlameFixture";
+import { noStaticPlacementIds } from "../../src/scene/world/nativeTileStaticPlacements";
 
 type TileFlameChunkListener = Parameters<NativeTileFlameSource["subscribeChunkEvents"]>[0];
 
@@ -308,7 +309,7 @@ describe("native tile flame wiring", () => {
       releaseToStaticMeshMaterials: releaseOnGap,
     };
     const gapWorld = await loadNativeSliceWorld(scene, camera, { playerProfileId: "fighter", origin: Vector3.Zero() },
-      async () => ({ section: makeTileSection(gapTileFlames, gapStore.tileManifestSha256), loadCollisionCells: async () => null, release: () => {} }),
+      async () => ({ section: makeTileSection(gapTileFlames, gapStore.tileManifestSha256), loadCollisionCells: async () => null, staticPlacementIdOf: noStaticPlacementIds, release: () => {} }),
       new AbortController().signal, { requireWorld: true, worldEntry: readSandboxWorldEntry(""), validateLifetime: () => {} });
     expect(gapWorld.worldFailure).toBeUndefined();
     expect(gapWorld.flames.failure).toBeUndefined();
@@ -323,7 +324,7 @@ describe("native tile flame wiring", () => {
       releaseToStaticMeshMaterials: releaseOnDisabled,
     };
     const disabledWorld = await loadNativeSliceWorld(scene, camera, { playerProfileId: "fighter", origin: Vector3.Zero(), flamePreviewEnabled: false },
-      async () => ({ section: makeTileSection(disabledTileFlames, gapStore.tileManifestSha256), loadCollisionCells: async () => null, release: () => {} }),
+      async () => ({ section: makeTileSection(disabledTileFlames, gapStore.tileManifestSha256), loadCollisionCells: async () => null, staticPlacementIdOf: noStaticPlacementIds, release: () => {} }),
       new AbortController().signal, { requireWorld: true, worldEntry: readSandboxWorldEntry(""), validateLifetime: () => {} });
     expect(releaseOnDisabled).toHaveBeenCalledOnce();
     disabledWorld.release();
@@ -338,7 +339,7 @@ describe("native tile flame wiring", () => {
       releaseToStaticMeshMaterials: releaseOnRuntimeFail,
     };
     const runtimeWorld = await loadNativeSliceWorld(scene, camera, { playerProfileId: "fighter", origin: Vector3.Zero() },
-      async () => ({ section: makeTileSection(runtimeTileFlames, validStore.tileManifestSha256), loadCollisionCells: async () => null, release: () => {} }),
+      async () => ({ section: makeTileSection(runtimeTileFlames, validStore.tileManifestSha256), loadCollisionCells: async () => null, staticPlacementIdOf: noStaticPlacementIds, release: () => {} }),
       new AbortController().signal, { requireWorld: true, worldEntry: readSandboxWorldEntry(""), validateLifetime: () => {} });
     expect(releaseOnRuntimeFail).not.toHaveBeenCalled();
     runtimeWorld.flames.fail(new Error("Clock failure"));

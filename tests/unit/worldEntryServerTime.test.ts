@@ -14,6 +14,7 @@ import { readSandboxWorldEntry } from "../../src/world/sandboxWorldEntry";
 import type { WorldEntry } from "../../src/world/worldTypes";
 import { movableSunRebuildRequest } from "../support/lightmapRebuildFixture";
 import { dayNightTimeTables } from "../support/worldTimeOfDayFixture";
+import { noStaticPlacementIds } from "../../src/scene/world/nativeTileStaticPlacements";
 
 vi.mock("../../src/scene/world/nativeSkyPresentation", () => ({ createNativeSkyPresentation: vi.fn(async () => null) }));
 vi.mock("../../src/scene/world/worldTimeOfDay", async importOriginal => {
@@ -40,7 +41,7 @@ async function composeSunWhenTileLightingAttaches(worldEntry: WorldEntry): Promi
     if (timeOfDay.status !== "running") throw new Error(`The world time of day is a gap: ${timeOfDay.reason}.`);
     const environment = rebuildLightEnvironment(timeOfDay, 0);
     composed = { environment, composite: composeRebuiltLightmapRequest(movableSunRebuildRequest(environment), lightingTables) };
-    return { section: null, release: () => {}, loadCollisionCells: () => Promise.resolve(null) };
+    return { section: null, release: () => {}, loadCollisionCells: () => Promise.resolve(null), staticPlacementIdOf: noStaticPlacementIds };
   }, new AbortController().signal, { requireWorld: false, worldEntry, validateLifetime: () => {} });
   world.release();
   if (composed === null) throw new Error("The world source never attached tile lighting.");

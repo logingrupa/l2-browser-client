@@ -3,6 +3,7 @@ import { readNativeTileManifest } from "../scene/world/nativeTileManifest";
 import type { CollisionWorld } from "../scene/world/movement/core/collisionWorld";
 import { loadChunkCollisionCell, loadCollisionTile } from "../scene/world/movement/loadCollisionCells";
 import { collisionCellOwnership } from "../scene/world/nativeTileChunkFootprints";
+import { staticPlacementIdsByExportIndex } from "../scene/world/nativeTileStaticPlacements";
 
 export interface TileCollisionChunkGap {
   readonly chunkId: string;
@@ -45,6 +46,5 @@ export async function loadTileCollisionCells(world: CollisionWorld, tileId: stri
   for (const { cell, ownership } of ownedCells) world.requireCell(cell.cellId, ownership);
   for (const { cell } of ownedCells) world.addCell(cell.cellId, cell);
   if (ownedCells.length > 0) world.setCollisionTile(collisionTile);
-  const placementIdByExportIndex = new Map(chunks.flatMap(chunk => chunk.models.flatMap(model => model.placements.map(placement => [placement.exportIndex, placement.id] as const))));
-  return { tileId, residentCellIds: ownedCells.map(({ cell }) => cell.cellId), chunkGaps, placementIdByExportIndex };
+  return { tileId, residentCellIds: ownedCells.map(({ cell }) => cell.cellId), chunkGaps, placementIdByExportIndex: staticPlacementIdsByExportIndex(tileId, chunks) };
 }

@@ -9,6 +9,7 @@ import {
 import type { NativeTileChunkManifest } from "./nativeTileChunkManifest";
 import { readNativeTileManifest, type NativeTileManifest, type NativeTileResource } from "./nativeTileManifest";
 import type { ResidencyChunk } from "./nativeTileChunkResidency";
+import { staticPlacementIdsByExportIndex } from "./nativeTileStaticPlacements";
 
 export interface ResidencyTile {
   readonly tileId: string;
@@ -16,6 +17,7 @@ export interface ResidencyTile {
   readonly manifestSha256: string;
   readonly chunks: readonly NativeTileChunkManifest[];
   readonly chunkManifestsById: ReadonlyMap<string, NativeTileChunkManifest>;
+  readonly staticPlacementIdByExportIndex: ReadonlyMap<number, string>;
   readonly tileCollision: NativeTileResource;
   readonly grid: TileTerrainGrid;
   readonly residencyChunks: readonly ResidencyChunk[];
@@ -48,6 +50,7 @@ export async function readResidencyTile(tileId: string, lifetimeSignal: AbortSig
   const ownershipGap = residencyChunks.some(chunk => chunk.ownership === null) ? `${chunkOwnershipOutsideTileGapPrefix}${tileId}` : null;
   let collisionTileLoad: Promise<CollisionTile> | null = null;
   return { tileId, manifest, manifestSha256: pinned.manifestSha256, chunks, chunkManifestsById: new Map(chunks.map(chunk => [chunk.chunkId, chunk])),
+    staticPlacementIdByExportIndex: staticPlacementIdsByExportIndex(tileId, chunks),
     tileCollision, grid, residencyChunks, expectedSourceFootprints, ownershipGap,
     collisionTile: () => collisionTileLoad ??= loadCollisionTile(tileId, tileCollision, lifetimeSignal) };
 }

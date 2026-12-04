@@ -180,7 +180,7 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
     const movementLifetime = new AbortController();
     boundaryReleases.push(() => movementLifetime.abort());
     const movement = wireWorldMovement({ adapter, initialSpawns: adapter.initialSpawnEvents(), camera, rules: committedMovementRules, localPlayerId, collisionWorld,
-      loadCollisionCells: world.loadCollisionCells,
+      loadCollisionCells: world.loadCollisionCells, staticPlacementIdOf: world.staticPlacementIdOf,
       loadedBounds: section ? { get minimum() { return section.minimum; }, get maximum() { return section.maximum; } } : null,
       localWalkAnimationFramesInMove: adapter.speedProfile.isSourced
         ? Math.round(adapter.speedProfile.runStartSeconds * committedMovementRules.pawn.runStartFramesPerSecond) : null,

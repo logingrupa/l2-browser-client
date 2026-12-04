@@ -17,6 +17,7 @@ import {
 } from "../scene/world/movement/movementPresenter";
 import type { TileCollisionLoad } from "./tileCollisionCells";
 import type { CollisionPrimitive } from "../scene/world/movement/core/collisionTrace";
+import type { StaticPlacementIdOfExport } from "../scene/world/nativeTileStaticPlacements";
 
 export interface WorldMovementOptions {
   readonly adapter: Pick<GameWorldAdapter, "subscribe" | "dispatch">;
@@ -25,6 +26,7 @@ export interface WorldMovementOptions {
   readonly rules: MovementNativeRules;
   readonly collisionWorld: CollisionWorld;
   readonly loadCollisionCells: (world: CollisionWorld, signal: AbortSignal) => Promise<TileCollisionLoad | null>;
+  readonly staticPlacementIdOf: StaticPlacementIdOfExport;
   readonly loadedBounds: WorldBounds | null;
   readonly localPlayerId: string;
   readonly localWalkAnimationFramesInMove: number | null;
@@ -88,9 +90,9 @@ const presentedRecordTypes: ReadonlySet<WorldEvent["type"]> = new Set(["spawn", 
 const rotatorUnitsPerHalfTurn = 32768;
 const groundQueryLimit = 64;
 
-export function placementIdOfFloor(primitive: CollisionPrimitive, load: Pick<TileCollisionLoad, "tileId" | "placementIdByExportIndex"> | null): string | null {
-  if ((primitive.kind !== "static-mesh" && primitive.kind !== "cross-tile-static") || load === null || primitive.tileId !== load.tileId) return null;
-  return load.placementIdByExportIndex.get(primitive.exportIndex) ?? null;
+export function placementIdOfFloor(primitive: CollisionPrimitive, staticPlacementIdOf: StaticPlacementIdOfExport): string | null {
+  if (primitive.kind !== "static-mesh" && primitive.kind !== "cross-tile-static") return null;
+  return staticPlacementIdOf(primitive.tileId, primitive.exportIndex);
 }
 
 const toRotatorUnits = (radians: number) => Math.round(radians * rotatorUnitsPerHalfTurn / Math.PI);
@@ -165,7 +167,7 @@ export function wireWorldMovement(options: WorldMovementOptions): WorldMovement 
     standingFloor(entityId) {
       const primitive = pawnOf(entityId)?.floor ?? null;
       if (primitive === null) return null;
-      return { primitive, placementId: placementIdOfFloor(primitive, load) };
+      return { primitive, placementId: placementIdOfFloor(primitive, options.staticPlacementIdOf) };
     },
     skillCastTurn: entityId => ({ start: targetEntityId => presenter.startSkillCastTurn(entityId, targetEntityId), end: () => presenter.endSkillCastTurn(entityId) }),
     destinationAlongRay(origin, direction) {

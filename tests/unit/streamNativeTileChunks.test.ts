@@ -18,6 +18,8 @@ import type { CollisionWorld } from "../../src/scene/world/movement/core/collisi
 import type { NativeTileBspChunk } from "../../src/scene/world/loadNativeTileChunks";
 import { residencyDrawLimitRules } from "../../src/scene/world/worldResidencyRing";
 import { sourcePositionToWorld, type WorldPosition } from "../../src/world/sourceFrame";
+import { fixtureTileId } from "../support/nativeTileFixtureStore";
+import { serveStairTileStore } from "../support/servedStairTileStore";
 
 vi.mock("../../src/scene/world/nativeTileResidencyTiles", () => ({ readResidencyTile: vi.fn() }));
 vi.mock("../../src/scene/world/nativeTileChunkResidency", () => ({ createNativeTileChunkResidency: vi.fn() }));
@@ -27,7 +29,8 @@ vi.mock("../../src/scene/world/attachNativeTileSystems", async importOriginal =>
   attachNativeTileSystems: vi.fn(),
 }));
 vi.mock("../../src/scene/world/nativeTileSectionInspection", () => ({ inspectNativeTileSection: vi.fn(() => ({})) }));
-vi.mock("../../src/scene/world/nativeTileChunkContents", () => ({
+vi.mock("../../src/scene/world/nativeTileChunkContents", async importOriginal => ({
+  ...await importOriginal<typeof import("../../src/scene/world/nativeTileChunkContents")>(),
   authoredAnchorPosition: vi.fn(() => new Vector3(0, 2, 0)),
   anchorOnChunkFloor: vi.fn(() => ({ chunk: { tileId: "20_20", chunkId: "chunk-0-0", terrain: { terrain: { sha256: "a".repeat(64) }, bytes: 64 } },
     floor: { position: new Vector3(0, 0, 0), primitiveKind: "terrain" } })),
@@ -143,16 +146,16 @@ describe("streamed native tile chunks", () => {
     });
   });
 
-  afterEach(() => { scene.dispose(); engine.dispose(); vi.clearAllMocks(); });
+  afterEach(() => { scene.dispose(); engine.dispose(); vi.clearAllMocks(); vi.unstubAllGlobals(); });
 
-  async function streamWithStartupChunks(startupChunks: readonly ResidencyChunk[]) {
+  async function streamWithStartupChunks(startupChunks: readonly ResidencyChunk[], streamedTileId = selectedTileId) {
     const residencyFactory = vi.mocked(createNativeTileChunkResidency).getMockImplementation()!;
     vi.mocked(createNativeTileChunkResidency).mockImplementationOnce(options => {
       const residency = residencyFactory(options);
       queueMicrotask(() => { for (const chunk of startupChunks) becomeResident(chunk); });
       return residency;
     });
-    return (await streamNativeTileChunks(scene, new AbortController().signal, selectedTileId, context))!;
+    return (await streamNativeTileChunks(scene, new AbortController().signal, streamedTileId, context))!;
   }
 
   it("attaches the selected tile's systems as the view fog tile with its startup chunks and a startup neighbour chunk to its own resident tile's systems", async () => {
@@ -336,5 +339,17 @@ describe("streamed native tile chunks", () => {
     expect(badSection.tileFlames!.declaredPlacementIds()).toEqual(["interlude:20_20.StaticMeshActor10"]);
     expect(badSection.tileFlames!.tileSource(readableNeighbourTileId)).toEqual({ kind: "gap", reason: expect.stringContaining("two archives") });
     badSection.dispose();
+  });
+
+  it("joins a served stair export to its placement id through the real tile read on the streaming route, and nothing for another export or tile", async () => {
+    const servedTileReads = await vi.importActual<typeof import("../../src/scene/world/nativeTileResidencyTiles")>("../../src/scene/world/nativeTileResidencyTiles");
+    vi.mocked(readResidencyTile).mockImplementation(servedTileReads.readResidencyTile);
+    serveStairTileStore(["flat-terrain-on-sector-rule", "absent", "absent"]);
+    const section = await streamWithStartupChunks([residencyChunk(fixtureTileId, "chunk-0-0")], fixtureTileId);
+    expect(section.staticPlacementIdOf!(fixtureTileId, 922)).toBe(`interlude:${fixtureTileId}.StaticMeshActor1910`);
+    expect(section.staticPlacementIdOf!(fixtureTileId, 920)).toBe(`interlude:${fixtureTileId}.StaticMeshActor1908`);
+    expect(section.staticPlacementIdOf!(fixtureTileId, 923)).toBeNull();
+    expect(section.staticPlacementIdOf!(selectedTileId, 922)).toBeNull();
+    section.dispose();
   });
 });

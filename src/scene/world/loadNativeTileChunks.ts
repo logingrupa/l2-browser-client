@@ -23,6 +23,7 @@ import {
 } from "./nativeTileChunkManifest";
 import { loadResidencyTileCollisionWorld, readResidencyTile } from "./nativeTileResidencyTiles";
 import { streamNativeTileChunks } from "./streamNativeTileChunks";
+import { staticPlacementIdOfTiles } from "./nativeTileStaticPlacements";
 
 export interface NativeTileTerrainChunk {
   readonly chunkId: string;
@@ -176,6 +177,7 @@ export async function loadNativeTileChunks(scene: Scene, signal: AbortSignal, ti
     lifetime.signal.throwIfAborted();
     return { manifest: view, manifestSha256: tile.manifestSha256, terrainMeshes, supportMeshes: [], ...extent, spawnCandidate,
       tileMovers: attached.movers, tileVisibility: attached.visibility.binding, tileFlames, skyMaterialUniforms: attached.lighting.skyMaterialUniforms,
+      staticPlacementIdOf: staticPlacementIdOfTiles(queriedTileId => queriedTileId === tileId ? tile.staticPlacementIdByExportIndex : undefined),
       inspection: () => inspectNativeTileSection({ tileId, chunks, terrainMeshes, instances, bspChunks, modelCount: templates.size, disposed, anchor,
         systems: attached, loadedChunkCount: chunks.length, countedMeshes: countedMeshes(), chunkFailures: chunkFailures.entries() }),
       dispose };
