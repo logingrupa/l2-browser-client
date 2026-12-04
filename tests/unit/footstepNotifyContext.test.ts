@@ -5,6 +5,7 @@ import {
 import { resolveFootstepNotify } from "../../src/audio/nativeFootstepNotifyRule";
 import { fs3Fixture } from "../fixtures/audio/footstepNotifyFs3Fixture";
 import { syntheticFootstepNotifyRow, terrainFootstepContext } from "../fixtures/footstepNotifyFixture";
+import { physicsVolumeBaseShortcutSource, physicsVolumeQueryOf } from "../../src/runtime/physicsVolumeBaseShortcut";
 import type { FootstepMeshStepSounds } from "../../src/audio/nativeFootstepNotifyRule";
 import { fixtureTileId } from "../fixtures/movement/movementCollisionFixtures";
 import { boxVolumeWorld, pawnRules, physicsBox, waterBox } from "../fixtures/movement/pawnWorldFixtures";
@@ -66,13 +67,44 @@ describe("footstep physics volumes", () => {
   });
 
   it("puts the foot volume at Location.z - CollisionHeight and the body volume at Location", () => {
-    const context = footstepNotifyContextOfPawn({ gait: "walk", floor: null, location: { x: 0, y: 0, z: 20 }, collisionHeight: 39, isLocalPawn: true,
+    const context = footstepNotifyContextOfPawn({ gait: "walk", floor: null, location: { x: 0, y: 0, z: 20 }, collisionHeight: 39, isLocalPawn: true, attachmentBoneName: null,
       meshStepSounds, world: boxVolumeWorld([water]), rules: pawnRules });
     expect(context).toMatchObject({ moveByte: 0, boots: null, base: { kind: "none" }, decoGrassCount: null, isLocalPawn: true,
       footVolume: { water: true }, bodyVolume: defaultPhysicsVolume });
     expect(context.stepSoundNames(1)).toBeNull();
-    const running = footstepNotifyContextOfPawn({ gait: "run", floor: null, location: { x: 0, y: 0, z: 200 }, collisionHeight: 39, isLocalPawn: false,
+    const running = footstepNotifyContextOfPawn({ gait: "run", floor: null, location: { x: 0, y: 0, z: 200 }, collisionHeight: 39, isLocalPawn: false, attachmentBoneName: null,
       meshStepSounds, world: boxVolumeWorld([water]), rules: pawnRules });
     expect(running).toMatchObject({ moveByte: 1, isLocalPawn: false, footVolume: defaultPhysicsVolume, bodyVolume: defaultPhysicsVolume });
+  });
+});
+
+describe("GetPhysicsVolume Base shortcut (FS-3 q4)", () => {
+  const pinned = fs3Fixture.physicsVolumeBaseShortcut;
+  const water = waterBox([0, 0, -100], [512, 512, 100]);
+  const staticMeshFloor = { primitive: staticMesh, placementId: "interlude:20_20.StaticMeshActor1910" };
+  const pawnFloor = { primitive: { kind: "pawn" as const, pawnIndex: 0 }, placementId: null };
+
+  it("cites the gate, the skeletal cast and the offsets of the pinned FS-3 answer", () => {
+    for (const pin of [pinned.gate, pinned.skeletalCast, pinned.attachmentBoneOffset, pinned.basePhysicsVolumeOffset, fs3Fixture.engineDllSha256.slice(0, 8),
+      fs3Fixture.answers[pinned.answer]!.slice(0, 8)]) {
+      expect(physicsVolumeBaseShortcutSource).toContain(pin);
+    }
+  });
+
+  it("samples points without a Base or an attachment bone, and on a static mesh Base even with a bone", () => {
+    expect(physicsVolumeQueryOf(null, "Bip01")).toEqual({ kind: "point-sample", reason: "no-base" });
+    expect(physicsVolumeQueryOf(pawnFloor, null)).toEqual({ kind: "point-sample", reason: "no-attachment-bone" });
+    expect(physicsVolumeQueryOf(staticMeshFloor, null)).toEqual({ kind: "point-sample", reason: "no-attachment-bone" });
+    expect(physicsVolumeQueryOf(staticMeshFloor, "Bip01")).toEqual({ kind: "point-sample", reason: "base-mesh-not-skeletal" });
+    expect(physicsVolumeQueryOf(pawnFloor, "Bip01")).toEqual({ kind: "base-mesh-class-unresolved" });
+  });
+
+  it("keeps the foot volume wet on a static mesh standing in water, and names an attached pawn Base volume unresolved", () => {
+    const inputs = { gait: "run" as const, location: { x: 0, y: 0, z: 20 }, collisionHeight: 39, isLocalPawn: true, meshStepSounds,
+      world: boxVolumeWorld([water]), rules: pawnRules };
+    expect(footstepNotifyContextOfPawn({ ...inputs, floor: staticMeshFloor, attachmentBoneName: null }))
+      .toMatchObject({ footVolume: { water: true }, bodyVolume: defaultPhysicsVolume });
+    expect(footstepNotifyContextOfPawn({ ...inputs, floor: pawnFloor, attachmentBoneName: "Bip01" }))
+      .toMatchObject({ footVolume: { water: null }, bodyVolume: { water: null } });
   });
 });

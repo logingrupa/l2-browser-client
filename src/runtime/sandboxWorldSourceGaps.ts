@@ -37,6 +37,12 @@ export const inheritedStepSoundBaseCaptureSourceGap: SandboxWorldSourceGap = {
     + "(rea-in/20261204-footstep-fs3 q3 8feb3e76); no natural standing capture on a mover or a blocking volume confirms it yet.",
 };
 
+export const staticMeshWaterVolumeCaptureSourceGap: SandboxWorldSourceGap = {
+  gap: "static-mesh-water-volume-capture-pending",
+  reason: "A static mesh floor fails the GetPhysicsVolume Base shortcut (no attachment bone, no skeletal Base mesh), so foot and body volumes sample their points "
+    + "(rea-in/20261204-footstep-fs3 q4 bc993860); the requested capture standing on a static mesh inside WaterVolume2 is outstanding.",
+};
+
 export const decoGrassSourceGap: SandboxWorldSourceGap = {
   gap: "deco-grass-no-tile-scoped-source",
   reason: "No tile lists a deco-grass grid, so local-pawn terrain footsteps stay silent as terrain-unresolved instead of choosing grass or default.",
@@ -52,8 +58,8 @@ export function describeSandboxWorldSourceGap(sourceGap: SandboxWorldSourceGap):
 }
 
 export const footstepSourceGaps: readonly SandboxWorldSourceGap[] = [
-  stepSoundBanksSourceGap, explicitSoundCaptureSourceGap, inheritedStepSoundBaseCaptureSourceGap, decoGrassSourceGap, bootsItemSourceGap, stepVolumeSourceGap,
-  footstepAttenuationSourceGap,
+  stepSoundBanksSourceGap, explicitSoundCaptureSourceGap, inheritedStepSoundBaseCaptureSourceGap, staticMeshWaterVolumeCaptureSourceGap, decoGrassSourceGap,
+  bootsItemSourceGap, stepVolumeSourceGap, footstepAttenuationSourceGap,
 ];
 
 export function sandboxWorldSourceGaps(

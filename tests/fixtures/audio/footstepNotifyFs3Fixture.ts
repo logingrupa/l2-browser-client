@@ -40,6 +40,14 @@ export interface FootstepNotifyFs3Fixture {
     readonly notifyCall: string;
     readonly unresolved: string;
   };
+  readonly physicsVolumeBaseShortcut: {
+    readonly answer: string;
+    readonly gate: string;
+    readonly skeletalCast: string;
+    readonly attachmentBoneOffset: string;
+    readonly basePhysicsVolumeOffset: string;
+    readonly unresolved: string;
+  };
 }
 
 export const fs3Fixture = JSON.parse(fixtureText) as FootstepNotifyFs3Fixture;

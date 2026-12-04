@@ -7,6 +7,7 @@ import type {
 } from "../audio/nativeFootstepNotifyRule";
 import type { FootstepGait } from "../audio/footstepSurfaces";
 import type { MovementStandingFloor } from "./worldMovementWiring";
+import { physicsVolumeQueryOf } from "./physicsVolumeBaseShortcut";
 
 export const footstepContextGaps = {
   staticMeshPlacementUnresolved: "static-mesh-placement-unresolved",
@@ -58,21 +59,25 @@ export interface FootstepPawnContextInputs {
   readonly location: Vector3;
   readonly collisionHeight: number;
   readonly isLocalPawn: boolean;
+  readonly attachmentBoneName: string | null;
   readonly meshStepSounds: FootstepMeshStepSoundSource;
   readonly world: CollisionWorld;
   readonly rules: MovementNativeRules;
 }
 
 const stepSoundNamesNotLoaded = () => null;
+const unresolvedBasePhysicsVolume: FootstepPhysicsVolume = { name: "Base.PhysicsVolume (base mesh class unresolved)", water: null, stepVolume: null, stepSoundId: null };
 
 export function footstepNotifyContextOfPawn(inputs: FootstepPawnContextInputs): FootstepNotifyContext {
   const { location } = inputs;
+  const samplesPoints = physicsVolumeQueryOf(inputs.floor, inputs.attachmentBoneName).kind === "point-sample";
   return {
     moveByte: moveByteOfGait[inputs.gait],
     boots: null,
     base: footstepBaseOfFloor(inputs.floor, inputs.meshStepSounds),
-    footVolume: footstepPhysicsVolumeAt(inputs.world, { x: location.x, y: location.y, z: location.z - inputs.collisionHeight }, inputs.rules),
-    bodyVolume: footstepPhysicsVolumeAt(inputs.world, location, inputs.rules),
+    footVolume: samplesPoints
+      ? footstepPhysicsVolumeAt(inputs.world, { x: location.x, y: location.y, z: location.z - inputs.collisionHeight }, inputs.rules) : unresolvedBasePhysicsVolume,
+    bodyVolume: samplesPoints ? footstepPhysicsVolumeAt(inputs.world, location, inputs.rules) : unresolvedBasePhysicsVolume,
     decoGrassCount: null,
     isLocalPawn: inputs.isLocalPawn,
     stepSoundNames: stepSoundNamesNotLoaded,

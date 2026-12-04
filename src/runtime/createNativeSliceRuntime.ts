@@ -196,7 +196,7 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
       if (cylinder === null) return null;
       const placementSounds = nativeAudio.worldAudio.footstepPlacementSounds;
       return footstepNotifyContextOfPawn({ gait, floor: movement.standingFloor(localPlayerId), location: cylinder.location,
-        collisionHeight: playerProfile.collisionHeight, isLocalPawn: true,
+        collisionHeight: playerProfile.collisionHeight, isLocalPawn: true, attachmentBoneName: null,
         meshStepSounds: placementSounds ? placementId => placementSounds.meshStepSounds(placementId) : null,
         world: collisionWorld, rules: committedMovementRules });
     };

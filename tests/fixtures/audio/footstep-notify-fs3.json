@@ -168,5 +168,13 @@
   "staticMeshActorOverride": "0x10865260",
   "notifyCall": "0x106bec65",
   "unresolved": "Natural mover and blocking-volume standing captures outstanding."
+ },
+ "physicsVolumeBaseShortcut": {
+  "answer": "q4.json",
+  "gate": "0x105c38af",
+  "skeletalCast": "0x10312bca -> 0x104b4270",
+  "attachmentBoneOffset": "+0xd8",
+  "basePhysicsVolumeOffset": "+0x1b8",
+  "unresolved": "Requested simultaneous static mesh Base and WaterVolume2 capture outstanding."
  }
 }
