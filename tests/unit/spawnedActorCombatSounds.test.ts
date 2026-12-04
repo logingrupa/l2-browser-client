@@ -299,6 +299,14 @@ describe("player combat sounds on a supplied attack", () => {
     expect(records(undefined)).toEqual([["attackItem", "listed", `attack-item-hand-slot-undecoded:${servedHandnessOneItemId}`]]);
   });
 
+  it("plays the chargrp fist attackItem of a bare-handed attacker wearing a body-part armor, because only hand slots 7, 8 and 14 hold a weapon", () => {
+    const scene = combatScene({ draws: [0, 0, 0, 0, 0, 0], fighter: { equipment: { "body-part:11": 1103 } }, fighterWeaponType: { status: "resolved", weaponType: 0 } });
+    scene.attack(0);
+    scene.advanceTo(.5);
+    expect(scene.combat.inspection().recent.find(record => record.role === "attackItem"))
+      .toMatchObject({ outcome: "played", pawnId: "local-player", object: expect.stringMatching(/^ItemSound\.fist_/) });
+  });
+
   it("plays the chargrp attackItem of an attacker in upper armor only, and lists the defense of a target with only undecoded body-part items", () => {
     const scene = combatScene({ draws: [0, 0, 0, 0, 0], fighter: { equipment: { upper: 1101 } },
       target: baseEntity("character-0-2", { characterTemplateIndex: 0, equipment: { "body-part:7": 2369 } }) });

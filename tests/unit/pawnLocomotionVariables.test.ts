@@ -30,6 +30,9 @@ describe("pawn locomotion developer sheet variables", () => {
     read = { status: "resolved", weaponType: 0 };
     locomotion.tickMoving({ ...stationaryTick("Wait_Hand_MFighter"), gait: "run" });
     expect(value("movement.runClip")).toBe("Run_Hand_MFighter (RunAnimName[0])");
+    locomotion.tickMoving({ ...stationaryTick("Run_Hand_MFighter"), gait: "run" });
+    expect(value("movement.runClip"))
+      .toBe("Run_Hand_MFighter (RunAnimName[0]); this tick current sequence kept (RunAnimName[0]: channel-sequence-already-playing)");
     expect(value("movement.namedGaps").split(", ")).not.toContain("pawn-weapon-type-unread");
     expect(Object.fromEntries(rows.map(row => [row.name, row.status]))).toEqual({ "movement.walkClip": "native", "movement.runClip": "native",
       "movement.clipRate": "unverified", "movement.namedGaps": "unverified" });

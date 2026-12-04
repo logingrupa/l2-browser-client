@@ -1,14 +1,23 @@
-import type { PawnLocomotionAnimation, PawnLocomotionAnimationInspection } from "../animation/pawnLocomotionAnimation";
+import type { PawnLocomotionAnimation, PawnLocomotionAnimationInspection, PawnLocomotionPlayedSelection } from "../animation/pawnLocomotionAnimation";
 import { pawnAnimationRateText } from "../animation/pawnMovementAnimationRates";
 import type { NativeLocomotionClips } from "../assets/native/nativeLocomotion";
 import type { VariableInfo } from "../ui/devSheet/types";
 
-function selectedLocomotionClipText(choice: PawnLocomotionAnimationInspection["run"]): string {
+function tickDecisionText(choice: PawnLocomotionAnimationInspection["run"]): string {
   if (choice === null) return "no selection yet";
   if (choice.status === "play") return `${choice.clip} (${choice.key})`;
   if (choice.status === "keep-current") return `current sequence kept (${choice.key}: ${choice.cause})`;
   return `current clip kept (${choice.reason})`;
 }
+
+function lastPlayedLocomotionClipText(lastPlayed: PawnLocomotionPlayedSelection | null, choice: PawnLocomotionAnimationInspection["run"]): string {
+  if (lastPlayed === null) return tickDecisionText(choice);
+  const playedText = `${lastPlayed.clip} (${lastPlayed.key})`;
+  return choice?.status === "play" ? playedText : `${playedText}; this tick ${tickDecisionText(choice)}`;
+}
+
+const walkClipText = ({ lastPlayed, walk }: PawnLocomotionAnimationInspection) => lastPlayedLocomotionClipText(lastPlayed.walk, walk);
+const runClipText = ({ lastPlayed, run }: PawnLocomotionAnimationInspection) => lastPlayedLocomotionClipText(lastPlayed.run, run);
 
 function pawnClipRatesText({ rates }: PawnLocomotionAnimationInspection): string {
   return `run ${pawnAnimationRateText(rates.run)}; walk ${pawnAnimationRateText(rates.walk)}; wait ${pawnAnimationRateText(rates.wait)}; `
@@ -27,10 +36,10 @@ const walkGaitSourceText: Readonly<Record<NonNullable<NativeLocomotionClips["wal
 export function pawnLocomotionVariables(pawnLocomotion: Pick<PawnLocomotionAnimation, "inspection">,
   locomotionClips: NativeLocomotionClips): VariableInfo[] {
   return [
-    { name: "movement.walkClip", value: () => locomotionClips.walkSource === null ? "unavailable" : selectedLocomotionClipText(pawnLocomotion.inspection().walk),
+    { name: "movement.walkClip", value: () => locomotionClips.walkSource === null ? "unavailable" : walkClipText(pawnLocomotion.inspection()),
       values: "original clip name", source: "WalkAnimName[CurWeaponType] (0x10341620, +0x7ac); a gap keeps the current channel 0 clip"
         + (locomotionClips.walkSource === null ? "" : `; the walk gait is offered through ${walkGaitSourceText[locomotionClips.walkSource]}`), status: "native" },
-    { name: "movement.runClip", value: () => selectedLocomotionClipText(pawnLocomotion.inspection().run), values: "original clip name",
+    { name: "movement.runClip", value: () => runClipText(pawnLocomotion.inspection()), values: "original clip name",
       source: "RunAnimName[CurWeaponType] (0x10341640); a gap keeps the current channel 0 clip", status: "native" },
     { name: "movement.clipRate", value: () => pawnClipRatesText(pawnLocomotion.inspection()), values: "served rate | source rate (unserved inputs)",
       source: pawnClipRateSource, status: "unverified" },

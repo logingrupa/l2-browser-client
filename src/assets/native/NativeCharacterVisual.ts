@@ -44,6 +44,7 @@ interface LocalPawnMovementAnimation {
 }
 
 type ShownState = AnimationState | "walk" | "death" | "specialAttack";
+type ChannelZeroShowing = ShownState | "attackWithoutClip" | "clipPreview" | "heldSequence";
 type PawnMovementState = "idle" | "run" | "walk";
 
 const isPawnMovementState = (state: string): state is PawnMovementState => state === "idle" || state === "run" || state === "walk";
@@ -64,7 +65,7 @@ class NativeActorDriver implements CharacterAnimationDriver {
   private locomotion: LocomotionMode = "run";
   private actionPreview: SourceActionPreview | undefined;
   private dead = false;
-  private showing: ShownState | "clipPreview" | "heldSequence" = "idle";
+  private showing: ChannelZeroShowing = "idle";
   private previewClip: string | null = null;
   private previewFollower: ActorClipFollower = null;
   private completedPreviewClock: NativeActorClock | null = null;
@@ -88,12 +89,13 @@ class NativeActorDriver implements CharacterAnimationDriver {
   private showSelectedMeleeAttack(meleeAttack: Pick<MeleeAttackAnimation, "select">): void {
     const choice = meleeAttack.select(this.isLoadedClip);
     if (choice.status === "play") this.startShowing("attack", choice.clip, "once");
+    else this.keepShowingCurrentSequence("attackWithoutClip");
   }
   private showPawnMovement(displayed: PawnMovementState): void {
     if (this.actor.clock().clip === null) this.startShowing(displayed, this.profileClipOf(displayed), "loop");
     else this.keepShowingCurrentSequence(displayed);
   }
-  private keepShowingCurrentSequence(displayed: ShownState): void {
+  private keepShowingCurrentSequence(displayed: PawnMovementState | "attackWithoutClip"): void {
     this.previewClip = null; this.previewFollower = null; this.completedPreviewClock = null;
     this.showing = displayed;
   }
@@ -166,9 +168,9 @@ class NativeActorDriver implements CharacterAnimationDriver {
     this.actor.update(seconds);
     const current = this.actor.clock();
     for (const cues of this.cuePlayers) cues.advance(previous, current);
+    if (this.pawnMovement) this.tickPawnMovement(this.pawnMovement, seconds);
     if ((this.showing === "attack" || this.showing === "specialAttack") && current.completed) this.show("idle");
     else if (this.showing === "clipPreview" && current.completed) this.finishClipPreview(current);
-    if (this.pawnMovement) this.tickPawnMovement(this.pawnMovement, seconds);
   }
   get playback(): CharacterPlayback {
     const state = this.actor.snapshot();

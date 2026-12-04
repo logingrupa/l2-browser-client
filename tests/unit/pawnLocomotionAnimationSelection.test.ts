@@ -142,6 +142,34 @@ describe("UpdateMovementAnimation ordinary ground ticks of the local pawn", () =
     expect(throwing.inspection().turn).toEqual({ status: "keep-current", key: "TurnAnimName[6]", cause: "none-name" });
   });
 
+  it("reaches the rate check on a None name and on the turn channel 0 already plays, so a moveMultiplier change still sets the rate", () => {
+    const yawOverOneUnitPerMillisecond = 2 * stationaryTickSeconds * 1000 / headingUnitsPerRadian;
+    const servedRate = Math.fround(1.5);
+    const throwing = locomotionWith(weaponType("WT_THROW"));
+    throwing.setServedMoveMultiplier(1.5);
+    expect(throwing.tickStationary(tick("Run_Hand_MFighter"))).toEqual({ kind: "set-rate", rate: servedRate });
+    expect(throwing.tickStationary(tick("Run_Hand_MFighter", { yawRadians: yawOverOneUnitPerMillisecond }))).toEqual({ kind: "set-rate", rate: servedRate });
+    expect(throwing.tickStationary(tick("Run_Hand_MFighter", { yawRadians: 0, channel: { clip: "Run_Hand_MFighter", rate: servedRate,
+      isLoadedClip: everyClipLoaded } }))).toEqual({ kind: "keep" });
+    const turning = locomotionWith();
+    expect(turning.tickStationary(tick("Wait_Hand_MFighter"))).toEqual({ kind: "keep" });
+    expect(turning.tickStationary(tick("Wait_Hand_MFighter", { yawRadians: yawOverOneUnitPerMillisecond })))
+      .toEqual({ kind: "play", clip: "Walk_Hand_MFighter", pacing: { rate: 1, tweenSeconds: turnTweenSeconds } });
+    turning.setServedMoveMultiplier(1.5);
+    expect(turning.tickStationary(tick("Walk_Hand_MFighter", { yawRadians: 2 * yawOverOneUnitPerMillisecond })))
+      .toEqual({ kind: "set-rate", rate: servedRate });
+    expect(turning.inspection().turn).toEqual({ status: "keep-current", key: "TurnAnimName[0]", cause: "channel-sequence-already-playing" });
+  });
+
+  it("keeps the last played clip for the inspection after a tick that keeps the sequence channel 0 already plays", () => {
+    const locomotion = locomotionWith();
+    expect(locomotion.inspection().lastPlayed).toEqual({ run: null, walk: null, standingWait: null, turn: null });
+    expect(locomotion.tickMoving({ ...tick("Wait_Hand_MFighter"), gait: "run" })).toMatchObject({ kind: "play", clip: "Run_Hand_MFighter" });
+    expect(locomotion.tickMoving({ ...tick("Run_Hand_MFighter"), gait: "run" })).toEqual({ kind: "keep" });
+    expect(locomotion.inspection().run).toEqual({ status: "keep-current", key: "RunAnimName[0]", cause: "channel-sequence-already-playing" });
+    expect(locomotion.inspection().lastPlayed.run).toEqual({ key: "RunAnimName[0]", clip: "Run_Hand_MFighter" });
+  });
+
   it("keeps the current clip and names pawn-weapon-type-unread before the first CurWeaponType read, then lets the families drive the clips", () => {
     let read: WeaponAnimTypeRead | null = null;
     const locomotion = createPawnLocomotionAnimation({ pawnPackage: servedFamiliesPackage, weaponType: () => read });
