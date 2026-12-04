@@ -1,5 +1,6 @@
 import json
 from pathlib import Path
+import shutil
 import sys
 import unittest
 
@@ -7,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 sys.path.insert(0, str(ROOT / 'tests' / 'pipeline'))
 
-from actors.actor_sound_lane_inputs import ACTOR_SOUND_RECIPE_FILE_NAME, ACTOR_SOUND_TABLES_FOLDER
+from actors.actor_sound_lane_inputs import ACTOR_SOUND_DECODED_TABLES_FOLDER, ACTOR_SOUND_RECIPE_FILE_NAME, ACTOR_SOUND_TABLES_FOLDER
 from native_assets_lib.gltf import json_bytes
 from native_store.lane_history_survey import survey_lane_history
 from native_store.move_unreferenced_lane_history import plan_lane_history
@@ -18,13 +19,17 @@ from test_move_unreferenced_lane_history import LaneHistoryTestCase
 SOURCE_SHA256 = 'c' * 64
 OLD_DECODED_SHA256 = 'd' * 64
 NEW_DECODED_SHA256 = 'e' * 64
-TABLES_RELATIVE = f'actors/{ACTOR_SOUND_TABLES_FOLDER}/{SOURCE_SHA256}'
-LEGACY_COPY = f'{TABLES_RELATIVE}/npcgrp.json'
-OLD_COPY = f'{TABLES_RELATIVE}/{OLD_DECODED_SHA256}/npcgrp.json'
-NEW_COPY = f'{TABLES_RELATIVE}/{NEW_DECODED_SHA256}/npcgrp.json'
-ORIGINAL_TABLE = f'{TABLES_RELATIVE}/npcgrp.dat'
+UNNAMED_DECODED_SHA256 = 'a' * 64
+TABLES_AREA_RELATIVE = f'actors/{ACTOR_SOUND_TABLES_FOLDER}'
+SOURCE_TABLES_RELATIVE = f'{TABLES_AREA_RELATIVE}/{SOURCE_SHA256}'
+LEGACY_COPY = f'{SOURCE_TABLES_RELATIVE}/npcgrp.json'
+OLD_COPY = f'{SOURCE_TABLES_RELATIVE}/{OLD_DECODED_SHA256}/npcgrp.json'
+NEW_COPY = f'actors/{ACTOR_SOUND_DECODED_TABLES_FOLDER}/{NEW_DECODED_SHA256}/npcgrp.json'
+UNNAMED_NEW_COPY = f'actors/{ACTOR_SOUND_DECODED_TABLES_FOLDER}/{UNNAMED_DECODED_SHA256}/npcgrp.json'
+ORIGINAL_TABLE = f'{SOURCE_TABLES_RELATIVE}/npcgrp.dat'
 TABLE_INPUTS = (LEGACY_COPY, OLD_COPY, NEW_COPY, ORIGINAL_TABLE)
 OLD_BUNDLE_UNIT_FOLDERS = ('npc__20002', 'npc__20003')
+UNNAMED_COPY_PAYLOAD = b'table input never named'
 
 
 def repository_path(lane_stores_relative):
@@ -39,6 +44,7 @@ def table_pins(decoded_relative):
 class ActorSoundTableHistoryTests(LaneHistoryTestCase):
     def setUp(self):
         super().setUp()
+        self.addCleanup(shutil.rmtree, self.actors / ACTOR_SOUND_TABLES_FOLDER)
         for relative in TABLE_INPUTS:
             write_file(self.lane_stores / relative, f'table input {relative}'.encode())
         for unit_folder in OLD_BUNDLE_UNIT_FOLDERS:
@@ -69,7 +75,7 @@ class ActorSoundTableHistoryTests(LaneHistoryTestCase):
 
     def movable_table_inputs(self):
         survey = survey_lane_history(self.lane_checkout, self.lane_stores, ('actors', 'integration', 'world'))
-        return sorted(file.relative for file in survey.movable if file.relative.startswith(TABLES_RELATIVE))
+        return sorted(file.relative for file in survey.movable if file.relative.startswith(TABLES_AREA_RELATIVE + '/'))
 
     def test_a_decoded_copy_stays_while_any_sealed_recipe_names_it_and_moves_once_none_does(self):
         self.assertEqual(self.movable_table_inputs(), [LEGACY_COPY])
@@ -77,6 +83,13 @@ class ActorSoundTableHistoryTests(LaneHistoryTestCase):
         self.assertEqual(self.movable_table_inputs(), [LEGACY_COPY])
         self.unseal(OLD_BUNDLE_UNIT_FOLDERS[1])
         self.assertEqual(self.movable_table_inputs(), [OLD_COPY, LEGACY_COPY])
+
+    def test_a_decoded_copy_in_the_content_hash_layout_stays_while_a_sealed_recipe_names_it_and_moves_with_the_original_once_none_does(self):
+        write_file(self.lane_stores / UNNAMED_NEW_COPY, UNNAMED_COPY_PAYLOAD)
+        self.assertEqual(self.movable_table_inputs(), [LEGACY_COPY, UNNAMED_NEW_COPY])
+        for unit_folder in (*OLD_BUNDLE_UNIT_FOLDERS, 'npc__20001'):
+            self.unseal(unit_folder)
+        self.assertEqual(self.movable_table_inputs(), [OLD_COPY, ORIGINAL_TABLE, LEGACY_COPY, UNNAMED_NEW_COPY, NEW_COPY])
 
     def test_a_decoded_copy_a_lane_combat_audio_manifest_names_stays_after_its_recipes_are_unsealed(self):
         self.add_combat_audio_manifest(self.actors / 'l2', OLD_COPY)
@@ -96,10 +109,13 @@ class ActorSoundTableHistoryTests(LaneHistoryTestCase):
         self.unseal('npc__20004')
         self.assertEqual(self.movable_table_inputs(), [LEGACY_COPY])
 
-    def test_a_plan_reports_the_unnamed_table_inputs_as_lane_work_history(self):
+    def test_a_plan_reports_the_unnamed_table_inputs_of_both_layouts_as_lane_work_history(self):
+        write_file(self.lane_stores / UNNAMED_NEW_COPY, UNNAMED_COPY_PAYLOAD)
+        legacy_bytes = len(f'table input {LEGACY_COPY}')
         report = plan_lane_history(self.lane_checkout)
         self.assertEqual(report['lanes']['actors'][ACTOR_SOUND_TABLES_FOLDER],
-                         {'files': 1, 'bytesFreed': len(f'table input {LEGACY_COPY}'), 'byFolder': {SOURCE_SHA256: len(f'table input {LEGACY_COPY}')}})
+                         {'files': 2, 'bytesFreed': legacy_bytes + len(UNNAMED_COPY_PAYLOAD),
+                          'byFolder': {SOURCE_SHA256: legacy_bytes, ACTOR_SOUND_DECODED_TABLES_FOLDER.rpartition('/')[2]: len(UNNAMED_COPY_PAYLOAD)}})
 
 
 if __name__ == '__main__':

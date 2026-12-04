@@ -12,7 +12,8 @@ from actors.actor_unit_inventory import decoded_string_values
 from actors.combat_role_routes import bind_combat_role_routes, combat_route_table_manifest, read_combat_role_route_proof
 from actors.combat_sound_route_recipe import read_combat_sound_route_recipe
 from actors.npc_requests import CONVERTER_REFUSED_REASON_PREFIX, npc_sound_references
-from actors.actor_sound_lane_inputs import ACTOR_SOUND_RECIPE_FILE_NAME, ACTOR_SOUND_TABLES_FOLDER
+from actors.actor_sound_lane_inputs import (ACTOR_SOUND_RECIPE_FILE_NAME, config_file_input_path, decoded_table_input_path,
+                                             original_table_input_path)
 from actors.actor_sound_table_layouts import ACTOR_SOUND_TABLE_LAYOUTS
 from actors.actor_store_files import file_output_record
 from actors.path_free_messages import path_free_reason
@@ -138,10 +139,11 @@ class ActorSoundConversionRun:
     def table_pins(self, name):
         table = self.table(name)
         if 'pins' not in table:
-            folder = self.lane_folder / ACTOR_SOUND_TABLES_FOLDER / table['identity']['sha256']
             decoded_copy = self.decoded_table_copy(name)
-            table['pins'] = {'original': self.immutable_input(folder / f'{name}.dat', table['original']),
-                             'decoded': self.immutable_input(folder / decoded_copy['sha256'] / f'{name}.json', decoded_copy['bytes'])}
+            table['pins'] = {'original': self.immutable_input(original_table_input_path(self.lane_folder, table['identity']['sha256'], name),
+                                                              table['original']),
+                             'decoded': self.immutable_input(decoded_table_input_path(self.lane_folder, decoded_copy['sha256'], name),
+                                                             decoded_copy['bytes'])}
         return table['pins']
 
     def config_pin(self, config_settings):
@@ -155,7 +157,7 @@ class ActorSoundConversionRun:
             original = path.read_bytes()
             if sha256_hex_digest(original) != sha256 or guarded_sha256 != sha256:
                 raise ActorSoundConversionError(f'{relative_path} differs from the route recipe pin {sha256}')
-            self.config_pins[pinned_file] = self.immutable_input(self.lane_folder / ACTOR_SOUND_TABLES_FOLDER / sha256 / PurePosixPath(relative_path).name,
+            self.config_pins[pinned_file] = self.immutable_input(config_file_input_path(self.lane_folder, sha256, PurePosixPath(relative_path).name),
                                                                  original)
         return self.config_pins[pinned_file]
 

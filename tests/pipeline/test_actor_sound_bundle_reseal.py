@@ -16,7 +16,7 @@ from actors.actor_sound_bindings import (ACTOR_SOUND_STEP, NPC_NAMES_NO_SOUND_RE
 from actors import actor_sound_conversion
 from actors.actor_sound_conversion import (ACTOR_SOUND_ALGORITHM_VERSION, ACTOR_SOUND_GAP_ROWS_RELATIVE_PATH, ACTOR_SOUND_UNIT_STEP,
                                            ActorSoundConversionRun, GapOnlyBundle)
-from actors.actor_sound_lane_inputs import ACTOR_SOUND_RECIPE_FILE_NAME, ACTOR_SOUND_TABLES_FOLDER
+from actors.actor_sound_lane_inputs import ACTOR_SOUND_RECIPE_FILE_NAME, ACTOR_SOUND_TABLES_FOLDER, decoded_table_input_path
 from actors.combat_sound_route_recipe import read_combat_sound_route_recipe
 from catalog_store_fixture import write_profile_manifest, write_store_catalog
 from native_assets_lib import combat_audio_bundle
@@ -118,15 +118,14 @@ class ActorSoundBundleResealTests(unittest.TestCase):
         self.assertIsNone(changed_run.sealed_bundle_receipt('npc:20001', first_receipt['config']['actorRows']))
         run, outcomes = self.run_batch(FIRST_BUILDER_SHA256, npcgrp_decoded=CHANGED_NPCGRP_DECODED)
         self.assertEqual([(outcome['key'], outcome['cacheHit']) for outcome in outcomes], [('npc:20001', False)])
-        tables_folder = run.lane_folder / ACTOR_SOUND_TABLES_FOLDER / NPCGRP_IDENTITY['sha256']
         current_receipts = [receipt for receipt in run.bundle_ledger.sealed_receipts()
                             if receipt['fingerprint'] == run.bundle_work(receipt['unitKey'], receipt['config']['actorRows'],
                                                                          run.sealed_sound_outcome).fingerprint]
         self.assertEqual([receipt['unitKey'] for receipt in current_receipts], ['npc:20001'])
         for receipt in current_receipts:
-            named_copy = tables_folder / receipt['config']['decodedTableSha256ByTable']['npcgrp'] / 'npcgrp.json'
+            named_copy = decoded_table_input_path(run.lane_folder, receipt['config']['decodedTableSha256ByTable']['npcgrp'], 'npcgrp')
             self.assertEqual(named_copy.read_bytes(), json_bytes(CHANGED_NPCGRP_DECODED))
-        self.assertEqual((tables_folder / first_copy_sha256 / 'npcgrp.json').read_bytes(), json_bytes(SYNTHETIC_NPCGRP_DECODED))
+        self.assertEqual(decoded_table_input_path(run.lane_folder, first_copy_sha256, 'npcgrp').read_bytes(), json_bytes(SYNTHETIC_NPCGRP_DECODED))
 
     def run_recipe_naming_batch(self, limit, npcgrp_decoded):
         run = SyntheticActorSoundRun(self.project_root, FIRST_BUILDER_SHA256)
