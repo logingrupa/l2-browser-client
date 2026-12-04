@@ -65,7 +65,7 @@ class DriveMediaTests(unittest.TestCase):
 
     def test_anything_but_a_drive_letter_is_refused_before_any_device_is_opened(self):
         kernel32 = FakeKernel32()
-        for drive in ('D', 'D:\\', 'DD:', '1:', 'D:/x', '\\\\localhost\\d$'):
+        for drive in ('D', 'D:\\', 'DD:', '1:', 'D:/x', '\\\\localhost\\d$', 'D:\n'):
             with self.subTest(drive=drive):
                 with self.assertRaisesRegex(OSError, 'is not a drive letter'):
                     self.query_with(kernel32, drive)

@@ -3,23 +3,27 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path, PureWindowsPath
-import stat
+import re
+import shutil
 
 from native_store.canonical_json import canonical_json_bytes
-from native_store.cold_file_moves import (ColdArtifactsError, folder_file_paths, require_cold_root_on_an_ssd, require_ssd_cold_root_drive_letter,
+from native_store.cold_file_moves import (ColdArtifactsError, require_cold_root_on_an_ssd, require_ssd_cold_root_drive_letter,
                                           require_unredirected_location, surveyed_file)
+from native_store.cold_folder_walk import (RELOCATED_FILES_LISTING_NAME, RELOCATION_IN_PROGRESS_NAME, is_marker_leftover, is_reparse_point,
+                                           reserved_name_of, walked_folder)
 from native_store.cold_move_manifest import (COLD_ARTIFACTS_MOVE_KIND, COLD_MANIFEST_NAME, LANE_HISTORY_MOVE_KIND, RESTORED_COLD_MANIFEST_NAME,
                                              SERVED_PRUNE_MOVE_KIND, bytes_already_in_cold_folder, read_cold_manifest_and_bytes)
 from native_store.durable_cold_copies import sha256_of_file_from_disk
-from native_store.interprocess_lock import INTERPROCESS_LOCK_FOLDER_NAME
+from native_store.unit_ledger import BATCH_MINIMUM_FREE_BYTES
 from native_store.verified_file_writes import sha256_hex
 
-RELOCATED_FILES_LISTING_NAME = 'relocated-files.json'
 RELOCATED_FILES_LISTING_SCHEMA_VERSION = 1
-RELOCATION_IN_PROGRESS_NAME = 'relocation-in-progress.json'
+LISTING_BYTES_PER_ROW_BEYOND_ITS_NAME = 200
 COLD_MOVE_KINDS = (COLD_ARTIFACTS_MOVE_KIND, LANE_HISTORY_MOVE_KIND, SERVED_PRUNE_MOVE_KIND)
-SOURCE_METADATA_NAMES = (COLD_MANIFEST_NAME, RELOCATED_FILES_LISTING_NAME)
-TO_COPY, REMOVAL_PENDING, RELOCATED, RESTORED_LEFT_IN_PLACE = 'to copy', 'removal pending', 'relocated', 'restored folder left in place'
+SHA256_TEXT = re.compile(r'[0-9a-f]{64}')
+ROWS_PER_WINDOW_CHECK = 1000
+TO_COPY, REMOVAL_PENDING, RELOCATED, SOURCE_MISSING = 'to copy', 'removal pending', 'relocated', 'source missing'
+RESTORED_LEFT_IN_PLACE = 'restored folder left in place'
 RESTORED_FOLDER_ADVICE = ('its manifest was restored, so its files are back in their checkout and no pointer names it; the relocation leaves it on '
                           'the old cold root for the owner to delete by hand after a look')
 
@@ -28,21 +32,34 @@ class RelocatedFolder:
     def __init__(self, relative, source_folder, target_folder, pointer_path=None, manifest=None, pointer_bytes=None):
         self.relative, self.source_folder, self.target_folder = relative, source_folder, target_folder
         self.pointer_path, self.manifest, self.pointer_bytes = pointer_path, manifest, pointer_bytes
-        self.state, self.problems, self.surveyed, self.source_metadata, self.bytes_on_target = TO_COPY, [], [], {}, 0
-        self.source_manifest_sha256, self.cached_copy_rows = None, None
+        self.state, self.problems, self.surveyed, self.source_metadata, self.source_directories = TO_COPY, [], [], {}, []
+        self.bytes_on_target, self.source_manifest_sha256, self.cached_copy_rows = 0, None, None
 
     def copy_rows(self):
         if self.cached_copy_rows is None:
             self.cached_copy_rows = {row[0]: [row[0], row[1], row[2], row[3], None] for row in self.manifest['files'] if row[4] is None}
         return self.cached_copy_rows
 
+    def metadata_bytes(self):
+        if self.manifest is not None:
+            return len(self.pointer_bytes)
+        return sum(len(file.relative.encode()) + LISTING_BYTES_PER_ROW_BEYOND_ITS_NAME for file in self.surveyed)
+
 
 def normalized(path):
-    return os.path.normcase(os.path.normpath(str(path)))
+    return os.path.normcase(os.path.normpath(str(path))).rstrip('\\/')
+
+
+def require_canonical_root(root, role):
+    root = Path(root)
+    if not root.is_absolute() or len(root.parts) < 2 or any(part in ('.', '..') for part in root.parts):
+        raise ColdArtifactsError(f'the {role} cold root {root} must be an absolute folder below a drive root, without . or .. parts')
+    return root
 
 
 def relocation_roots(source_root, target_root):
-    target_root, source_root = require_ssd_cold_root_drive_letter(target_root), Path(source_root).absolute()
+    source_root = require_canonical_root(source_root, 'source')
+    target_root = require_canonical_root(require_ssd_cold_root_drive_letter(target_root), 'target')
     source_text, target_text = normalized(source_root), normalized(target_root)
     if source_text == target_text or target_text.startswith(source_text + os.sep) or source_text.startswith(target_text + os.sep):
         raise ColdArtifactsError(f'the cold roots {source_root} and {target_root} overlap')
@@ -55,8 +72,7 @@ def require_unredirected_roots(source_root, target_root):
 
 
 def relative_folder_under(cold_folder, root):
-    folder_text = normalized(cold_folder)
-    root_text = normalized(root)
+    folder_text, root_text = normalized(cold_folder), normalized(root)
     if not folder_text.startswith(root_text + os.sep):
         return None
     parts = folder_text[len(root_text) + 1:].split(os.sep)
@@ -82,12 +98,8 @@ def read_pointers(pointer_paths, source_root, target_root):
             raise ColdArtifactsError(f'{pointer_path} names {cold_folder}, a <checkout>/<folder> of neither {source_root} nor {target_root}')
         if relative in pointed:
             raise ColdArtifactsError(f'{pointer_path} and {pointed[relative][0]} both name the cold folder {relative}')
-        pointed[relative] = (pointer_path, manifest, pointer_bytes, PureWindowsPath(cold_folder).parts[-2:])
+        pointed[relative] = (pointer_path, manifest, pointer_bytes, windows_path.parts[-2:])
     return pointed
-
-
-def is_reparse_point(path):
-    return bool(os.lstat(path).st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT)
 
 
 def child_paths(folder):
@@ -120,11 +132,16 @@ def folders_to_relocate(source_root, target_root, pointer_paths):
     return sorted(folders, key=lambda folder: normalized(folder.relative))
 
 
+def is_listing_row(row):
+    return (isinstance(row, list) and len(row) == 4 and isinstance(row[0], str) and isinstance(row[1], int) and row[1] >= 0
+            and isinstance(row[2], str) and SHA256_TEXT.fullmatch(row[2]) is not None and isinstance(row[3], int))
+
+
 def read_relocated_files_listing(listing_path):
     listing = json.loads(listing_path.read_bytes())
     if not (isinstance(listing, dict) and listing.get('schemaVersion') == RELOCATED_FILES_LISTING_SCHEMA_VERSION
-            and isinstance(listing.get('sourceFolder'), str) and isinstance(listing.get('files'), list)
-            and all(isinstance(row, list) and len(row) == 4 for row in listing['files'])):
+            and isinstance(listing.get('sourceFolder'), str) and isinstance(listing.get('files'), list) and all(map(is_listing_row, listing['files']))
+            and len({row[0] for row in listing['files']}) == len(listing['files'])):
         raise ColdArtifactsError(f'{listing_path} is not a relocated files listing')
     return listing
 
@@ -137,18 +154,18 @@ def relocated_files_listing(folder):
     return listing if normalized(listing['sourceFolder']) == normalized(folder.source_folder) else None
 
 
-def earlier_listing_matches_this_one(folder, earlier_listing_path):
-    try:
-        earlier_rows = {row[0]: (row[1], row[2]) for row in read_relocated_files_listing(earlier_listing_path)['files']}
-    except (OSError, ValueError):
-        return False
-    return earlier_rows == {relative: (row[1], row[2]) for relative, row in removal_rows(folder).items()}
-
-
 def removal_rows(folder):
     if folder.manifest is not None:
         return folder.copy_rows()
     return {row[0]: [*row, None] for row in relocated_files_listing(folder)['files']}
+
+
+def earlier_listing_matches_this_one(folder, earlier_listing_path):
+    try:
+        earlier_rows = read_relocated_files_listing(earlier_listing_path)['files']
+    except (OSError, ValueError):
+        return False
+    return {row[0]: (row[1], row[2]) for row in earlier_rows} == {relative: (row[1], row[2]) for relative, row in removal_rows(folder).items()}
 
 
 def folder_is_committed(folder):
@@ -159,25 +176,27 @@ def folder_is_committed(folder):
             and sha256_of_file_from_disk(target_manifest) == sha256_hex(folder.pointer_bytes))
 
 
-def surveyed_source(folder):
-    for directory, directory_names, _ in os.walk(folder.source_folder):
-        if INTERPROCESS_LOCK_FOLDER_NAME in directory_names:
-            folder.problems.append(f'{Path(directory) / INTERPROCESS_LOCK_FOLDER_NAME} is an interprocess lock folder; release and remove it first')
-    for path in folder_file_paths(folder.source_folder):
+def surveyed_source(folder, require_before_next_window):
+    walked = walked_folder(folder.source_folder, require_before_next_window)
+    folder.source_directories = walked.directories
+    folder.problems += [f'{lock_folder} is an interprocess lock folder; release and remove it first' for lock_folder in walked.lock_folders]
+    for path in walked.files:
         relative = path.relative_to(folder.source_folder).as_posix()
-        if relative in SOURCE_METADATA_NAMES and (relative == RELOCATED_FILES_LISTING_NAME or folder.manifest is not None):
+        reserved_name = reserved_name_of(path.name)
+        if relative == RELOCATED_FILES_LISTING_NAME and folder.manifest is None or relative == COLD_MANIFEST_NAME and folder.manifest is not None:
             folder.source_metadata[relative] = path
+        elif reserved_name is not None:
+            folder.problems.append(f'{path} carries the name {reserved_name} that the relocation keeps for its own files')
         else:
             folder.surveyed.append(surveyed_file(relative, path))
     folder.problems += [f'{file.path} has {file.link_count} names; a relocation copies only files with one name' for file in folder.surveyed
                         if file.link_count > 1]
-    if folder.manifest is not None and RELOCATED_FILES_LISTING_NAME in folder.source_metadata:
-        folder.problems.append(f'{folder.source_metadata[RELOCATED_FILES_LISTING_NAME]} sits in a folder with a cold manifest')
 
 
-def manifest_name_problems(folder):
+def manifest_problems(folder):
     rows, found = folder.copy_rows(), {file.relative: file for file in folder.surveyed}
-    problems = [f'{folder.source_folder / relative} is not in its manifest' for relative in sorted(set(found) - set(rows))]
+    problems = [] if len(rows) == sum(row[4] is None for row in folder.manifest['files']) else [f'{folder.pointer_path} lists a name twice']
+    problems += [f'{folder.source_folder / relative} is not in its manifest' for relative in sorted(set(found) - set(rows))]
     if folder.state == TO_COPY:
         problems += [f'{folder.source_folder / relative} is missing' for relative in sorted(set(rows) - set(found))]
     problems += [f'{file.path} holds {file.byte_count} bytes, not {rows[relative][1]}' for relative, file in found.items()
@@ -187,11 +206,10 @@ def manifest_name_problems(folder):
         problems.append(f'{folder.source_folder / COLD_MANIFEST_NAME} is missing')
     elif folder.state == TO_COPY and sha256_of_file_from_disk(source_manifest) != sha256_hex(folder.pointer_bytes):
         problems.append(f'{source_manifest} differs from its pointer {folder.pointer_path}')
+    pointer_free_bytes = shutil.disk_usage(folder.pointer_path.parent).free
+    if folder.state == TO_COPY and pointer_free_bytes < len(folder.pointer_bytes) + BATCH_MINIMUM_FREE_BYTES:
+        problems.append(f'{folder.pointer_path.parent} has {pointer_free_bytes} free bytes, too few to rewrite its {len(folder.pointer_bytes)} byte pointer')
     return problems
-
-
-def is_marker_leftover(path):
-    return path.name.startswith(RELOCATION_IN_PROGRESS_NAME + '.') and path.name.endswith('.tmp')
 
 
 def marker_names_this_source(folder):
@@ -204,28 +222,41 @@ def marker_names_this_source(folder):
 
 
 def target_level_problems(folder):
-    return [f'{level} is a junction or symbolic link, so the relocation does not write through it' for level in
-            (folder.target_folder.parent, folder.target_folder) if os.path.lexists(level) and is_reparse_point(level)]
+    problems = [f'{level} is a junction or symbolic link, so the relocation does not write through it' for level in
+                (folder.target_folder.parent, folder.target_folder) if os.path.lexists(level) and is_reparse_point(level)]
+    if not problems and os.path.lexists(folder.target_folder) and not folder.target_folder.is_dir():
+        problems.append(f'{folder.target_folder} is a file, not a cold folder')
+    return problems
 
 
-def target_problems(folder):
-    if not folder.target_folder.exists() or all(map(is_marker_leftover, folder.target_folder.iterdir())):
-        return []
-    if not marker_names_this_source(folder):
-        return [f'{folder.target_folder} already exists and holds files this relocation did not write']
+def target_walk_problems(folder, require_before_next_window):
     try:
-        list(folder_file_paths(folder.target_folder))
+        walked_folder(folder.target_folder, require_before_next_window)
     except ColdArtifactsError as error:
         return [str(error)]
     return []
 
 
-def missing_source_problems(folder):
+def target_problems(folder, require_before_next_window):
+    if not folder.target_folder.exists() or all(map(is_marker_leftover, folder.target_folder.iterdir())):
+        return []
+    if folder.state == TO_COPY and not marker_names_this_source(folder):
+        return [f'{folder.target_folder} already exists and holds files this relocation did not write']
+    return target_walk_problems(folder, require_before_next_window)
+
+
+def missing_source_problems(folder, require_before_next_window):
     if folder.manifest is None or not folder_is_committed(folder):
         return [f'{folder.source_folder} is missing and its pointer {folder.pointer_path} does not name a finished relocation to '
                 f'{folder.target_folder}']
-    return [f'{folder.target_folder / relative} is missing or has another size' for relative, row in folder.copy_rows().items()
-            if not ((folder.target_folder / relative).is_file() and (folder.target_folder / relative).stat().st_size == row[1])]
+    problems = []
+    for index, (relative, row) in enumerate(folder.copy_rows().items()):
+        if index % ROWS_PER_WINDOW_CHECK == 0:
+            require_before_next_window()
+        target = folder.target_folder / relative
+        if not (target.is_file() and target.stat().st_size == row[1]):
+            problems.append(f'{target} is missing or has another size')
+    return problems
 
 
 def verified_source_manifest_sha256(folder):
@@ -251,22 +282,21 @@ def survey_relocated_folder(folder, require_before_next_window):
     if folder.problems:
         return folder
     if not folder.source_folder.is_dir():
-        require_before_next_window()
-        folder.problems += missing_source_problems(folder)
-        folder.state = RELOCATED
+        folder.problems += missing_source_problems(folder, require_before_next_window)
+        folder.state = SOURCE_MISSING if folder.problems else RELOCATED
         return folder
-    surveyed_source(folder)
+    surveyed_source(folder, require_before_next_window)
     require_before_next_window()
     folder.state = REMOVAL_PENDING if folder_is_committed(folder) else TO_COPY
     if folder.manifest is not None:
         folder.source_manifest_sha256 = verified_source_manifest_sha256(folder)
-        folder.problems += manifest_name_problems(folder)
+        folder.problems += manifest_problems(folder)
     elif folder.state == REMOVAL_PENDING:
         listed = removal_rows(folder)
         folder.problems += [f'{file.path} is not in {folder.target_folder / RELOCATED_FILES_LISTING_NAME}' for file in folder.surveyed
                             if file.relative not in listed]
+    folder.problems += target_problems(folder, require_before_next_window)
     if folder.state == TO_COPY:
-        folder.problems += target_problems(folder)
         folder.bytes_on_target = bytes_already_in_cold_folder(folder.target_folder, folder.surveyed, require_before_next_window)
     return folder
 

@@ -41,7 +41,7 @@ def kernel32_device_functions():
 
 
 def drive_incurs_seek_penalty(drive):
-    if not DRIVE_LETTER_PATTERN.match(drive):
+    if not isinstance(drive, str) or DRIVE_LETTER_PATTERN.fullmatch(drive) is None:
         raise OSError(f'{drive!r} is not a drive letter')
     kernel32 = kernel32_device_functions()
     handle = kernel32.CreateFileW(f'\\\\.\\{drive}', QUERY_WITHOUT_DATA_ACCESS, FILE_SHARE_READ_AND_WRITE, None, OPEN_EXISTING, 0, None)

@@ -62,7 +62,9 @@ class RelocateColdRootTests(ColdRootRelocationFixture):
         report = self.plan()
         self.assertEqual([(folder['folder'], folder['state'], folder['files'], folder['problemCount']) for folder in report['folders']],
                          [(HISTORY_FOLDER, 'to copy', 2, 0), (LISTED_FOLDER, 'to copy', 2, 0)])
-        self.assertEqual((report['bytesToCopy'], report['freeSpace']['bytesAlreadyOnColdRoot']), (HISTORY_BYTES + LISTED_BYTES, 0))
+        listing_bytes_bound = sum(len(relative.encode()) + 200 for relative in LISTED_PAYLOADS)
+        self.assertEqual((report['bytesToCopy'], report['freeSpace']['bytesAlreadyOnColdRoot']),
+                         (HISTORY_BYTES + LISTED_BYTES + len(self.pointer_bytes) + listing_bytes_bound, 0))
         self.assertEqual((self.target_root.exists(), self.pointer.read_bytes()), (False, self.pointer_bytes))
         self.assertEqual(main(['--from', str(self.source_root), '--to', str(self.target_root), '--pointer', str(self.pointer), '--plan']), 0)
 

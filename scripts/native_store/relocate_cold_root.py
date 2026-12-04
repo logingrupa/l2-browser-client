@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 from pathlib import Path
 import sys
 
@@ -15,11 +14,10 @@ from native_store.cold_file_moves import (ColdArtifactsError, free_space_report,
 from native_store.cold_move_manifest import (COLD_MANIFEST_NAME, REPORTED_PROBLEM_COUNT, cold_copies_of, removal_refusal_of_a_name,
                                              require_cold_free_bytes_before_writing, write_cold_manifest_and_pointer)
 from native_store.cold_move_schedule import start_cold_move_window_guard
-from native_store.cold_root_relocation_survey import (RELOCATED, RELOCATED_FILES_LISTING_NAME, RELOCATED_FILES_LISTING_SCHEMA_VERSION,
-                                                      RELOCATION_IN_PROGRESS_NAME, REMOVAL_PENDING, RESTORED_LEFT_IN_PLACE, TO_COPY,
-                                                      earlier_listing_matches_this_one, folder_report, folders_to_relocate, is_marker_leftover,
-                                                      relocation_roots,
-                                                      removal_rows, require_unredirected_roots, survey_relocated_folder)
+from native_store.cold_folder_walk import RELOCATED_FILES_LISTING_NAME, RELOCATION_IN_PROGRESS_NAME, is_marker_leftover, remove_emptied_directories
+from native_store.cold_root_relocation_survey import (RELOCATED, RELOCATED_FILES_LISTING_SCHEMA_VERSION, REMOVAL_PENDING, TO_COPY, earlier_listing_matches_this_one,
+                                                      folder_report, folders_to_relocate, relocation_roots, removal_rows, require_unredirected_roots,
+                                                      survey_relocated_folder)
 from native_store.durable_cold_copies import sha256_of_file_from_disk, write_durable_bytes
 from native_store.grouped_name_removal import remove_name_groups
 from native_store.unit_ledger import run_at_below_normal_priority
@@ -33,7 +31,7 @@ RELOCATION_DESCRIPTION = ('Move every cold folder of a cold root (<root>/<checko
 
 def surveyed_relocation(source_root, target_root, pointer_paths, require_before_next_window):
     folders = [survey_relocated_folder(folder, require_before_next_window) for folder in folders_to_relocate(source_root, target_root, pointer_paths)]
-    bytes_to_copy = sum(file.byte_count for folder in folders if folder.state == TO_COPY for file in folder.surveyed)
+    bytes_to_copy = sum(sum(file.byte_count for file in folder.surveyed) + folder.metadata_bytes() for folder in folders if folder.state == TO_COPY)
     bytes_on_target = sum(folder.bytes_on_target for folder in folders)
     require_before_next_window()
     report = {'sourceRoot': source_root.as_posix(), 'targetRoot': target_root.as_posix(), 'bytesToCopy': bytes_to_copy,
@@ -72,6 +70,7 @@ def copied_and_committed(folder, require_before_next_window):
     else:
         target_manifest = {**folder.manifest, 'coldFolder': folder.target_folder.as_posix()}
         write_cold_manifest_and_pointer(folder.target_folder, folder.pointer_path, canonical_json_bytes(target_manifest), require_before_next_window)
+    require_before_next_window()
     marker.unlink()
     return [], copies.reused_count
 
@@ -104,23 +103,23 @@ def removed_source_folder(folder, removable, refusals, require_before_next_windo
         removable_metadata, refusals = removable_source_metadata(folder)
         _, metadata_refusals = remove_name_groups([[file] for file in removable_metadata], require_before_next_window)
         refusals += [refusal['reason'] for refusal in metadata_refusals]
-    require_before_next_window()
-    remove_emptied_folders(Path(directory) for directory, _, _ in os.walk(folder.source_folder))
+    remove_emptied_directories(folder.source_directories, require_before_next_window)
     return refusals
 
 
 def relocated_folder_result(folder, require_before_next_window):
-    if folder.state in (RELOCATED, RESTORED_LEFT_IN_PLACE):
-        return folder_report(folder)
     reused_copies = 0
     if folder.state == TO_COPY:
         copy_refusals, reused_copies = copied_and_committed(folder, require_before_next_window)
         if copy_refusals:
             return {'folder': folder.relative, 'state': 'refused', 'problems': copy_refusals[:REPORTED_PROBLEM_COUNT], 'problemCount': len(copy_refusals)}
         refusals = removed_source_folder(folder, folder.surveyed, [], require_before_next_window)
-    else:
+    elif folder.state == REMOVAL_PENDING:
+        require_before_next_window()
         (folder.target_folder / RELOCATION_IN_PROGRESS_NAME).unlink(missing_ok=True)
         refusals = removed_source_folder(folder, *names_safe_to_remove(folder, require_before_next_window), require_before_next_window)
+    else:
+        return folder_report(folder)
     return {'folder': folder.relative, 'state': RELOCATED if not folder.source_folder.exists() else 'source names left',
             'reusedCopies': reused_copies, 'sourceNamesLeft': refusals[:REPORTED_PROBLEM_COUNT], 'sourceNamesLeftCount': len(refusals)}
 
@@ -139,6 +138,7 @@ def relocate_cold_root(source_root, target_root, pointer_paths):
     require_before_next_window()
     require_cold_free_bytes(target_root, report['bytesToCopy'] - report['freeSpace']['bytesAlreadyOnColdRoot'])
     results = [relocated_folder_result(folder, require_before_next_window) for folder in folders]
+    require_before_next_window()
     if source_root.is_dir():
         remove_emptied_folders([*filter(Path.is_dir, source_root.iterdir()), source_root])
     return {**report, 'results': results}

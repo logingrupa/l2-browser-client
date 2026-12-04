@@ -11,13 +11,16 @@ sys.path.insert(0, str(ROOT / 'scripts'))
 sys.path.insert(0, str(ROOT / 'tests' / 'pipeline'))
 
 from native_store import cold_file_moves, drive_media
+from native_store import cold_root_relocation_survey as relocation_survey, relocate_cold_root as relocation_command
 from native_store.cold_file_moves import D_DRIVE_COLD_ROOT_FREE_BYTES_FLOOR, ColdArtifactsError
 from native_store.cold_move_manifest import COLD_MANIFEST_NAME, RESTORED_COLD_MANIFEST_NAME
-from native_store.cold_move_schedule import ColdMoveWindowRefusedError
+from native_store.cold_move_schedule import ColdMoveStoppedForWindowError, ColdMoveWindowRefusedError
 from native_store.cold_root_relocation_survey import RESTORED_FOLDER_ADVICE
 from native_store.interprocess_lock import INTERPROCESS_LOCK_FOLDER_NAME
 from native_store.relocate_cold_root import main, planned_relocation, relocate_cold_root
-from support.cold_move_windows import d_drive_with_free_bytes, schedule_inside_the_church_relay_disk_window
+from native_store.unit_ledger import BATCH_MINIMUM_FREE_BYTES
+from support.cold_move_windows import (WindowAfterTheFirstCall, cold_root_with_free_bytes, d_drive_with_free_bytes,
+                                       schedule_inside_the_church_relay_disk_window)
 from support.cold_root_relocation_fixture import HISTORY_FOLDER, LISTED_FOLDER, ColdRootRelocationFixture
 from support.shared_lane_fixture import write_file
 
@@ -117,12 +120,77 @@ class RelocateColdRootRefusalTests(ColdRootRelocationFixture):
         write_file(self.target_root / HISTORY_FOLDER / 'relocation-in-progress.json',
                    json.dumps({'sourceFolder': (self.source_root / HISTORY_FOLDER).as_posix()}).encode())
         self.junction(self.target_root / HISTORY_FOLDER / 'actors', self.root / 'outside-actors')
-        self.assert_refused_before_any_copy('a junction or symlink inside a cold artifacts folder is refused')
+        self.assert_refused_before_any_copy('a junction or symbolic link inside a cold folder is refused')
         self.assertEqual(list((self.root / 'outside-actors').iterdir()), [])
 
     def test_a_relocated_files_listing_beside_a_cold_manifest_is_refused(self):
         write_file(self.source_root / HISTORY_FOLDER / 'relocated-files.json', b'{}')
-        self.assert_refused_before_any_copy('relocated-files.json sits in a folder with a cold manifest')
+        self.assert_refused_before_any_copy('relocated-files.json carries the name relocated-files.json that the relocation keeps for its own files')
+
+    def test_source_names_the_relocation_keeps_for_itself_are_refused_in_any_letter_case(self):
+        for relative in ('native-parity/relocation-in-progress.json', 'RELOCATION-IN-PROGRESS.JSON', 'Relocated-Files.json',
+                         'relocation-in-progress.json.abc123.tmp', 'native-parity/research/cold-manifest.restored.json',
+                         'native-parity/cold-manifest.json'):
+            with self.subTest(relative=relative):
+                reserved = write_file(self.source_root / LISTED_FOLDER / relative, b'kept by the owner')
+                self.assert_refused_before_any_copy('that the relocation keeps for its own files')
+                self.assertEqual(reserved.read_bytes(), b'kept by the owner')
+                reserved.unlink()
+        source_manifest = self.source_root / HISTORY_FOLDER / COLD_MANIFEST_NAME
+        source_manifest.rename(source_manifest.with_name('COLD-MANIFEST.JSON'))
+        self.assert_refused_before_any_copy('carries the name cold-manifest.json')
+
+    def test_a_junction_deep_inside_a_source_folder_is_refused_before_anything_behind_it_is_read_or_removed(self):
+        outside = write_file(self.root / 'outside-source' / 'kept.bin', b'kept outside')
+        self.junction(self.source_root / HISTORY_FOLDER / 'actors' / 'linked', self.root / 'outside-source')
+        self.assert_refused_before_any_copy('a junction or symbolic link inside a cold folder is refused')
+        self.assertEqual(outside.read_bytes(), b'kept outside')
+
+    def test_a_drive_root_or_a_root_with_dot_dot_is_refused(self):
+        for source_root, target_root in ((Path(self.source_root.anchor), self.target_root), (self.source_root, Path(self.target_root.anchor)),
+                                         (self.source_root, self.target_root / 'sub' / '..' / 'ssd'), (self.root / 'x' / '..' / 'hard-drive-cold', self.target_root)):
+            with self.subTest(source_root=source_root, target_root=target_root):
+                with self.assertRaisesRegex(ColdArtifactsError, 'must be an absolute folder below a drive root, without . or .. parts'):
+                    relocate_cold_root(source_root, target_root, [self.pointer])
+
+    def test_a_window_that_starts_during_the_source_walk_stops_before_the_next_folder_is_read(self):
+        self.schedule.stop()
+        window = WindowAfterTheFirstCall(self, relocation_survey, 'surveyed_source')
+        with self.assertRaisesRegex(ColdMoveStoppedForWindowError, 'cold root relocation stopped before the window'):
+            self.relocate()
+        self.assertEqual((len(window.calls_made), self.target_root.exists()), (1, False))
+
+    def test_a_target_listing_with_malformed_or_twice_named_rows_is_refused_before_any_removal(self):
+        remove_name_groups = relocation_command.remove_name_groups
+
+        def stop_in_the_listed_folder(groups, require_before_next_window):
+            if any(file.path.is_relative_to(self.source_root / LISTED_FOLDER) for group in groups for file in group):
+                raise OSError('the hard drive stopped answering')
+            return remove_name_groups(groups, require_before_next_window)
+
+        with patch.object(relocation_command, 'remove_name_groups', side_effect=stop_in_the_listed_folder):
+            with self.assertRaises(OSError):
+                self.relocate()
+        listing_path = self.target_root / LISTED_FOLDER / 'relocated-files.json'
+        listing = json.loads(listing_path.read_bytes())
+        for broken_rows in ([[['native-parity/run.log'], 400, listing['files'][0][2], 0]], [listing['files'][0], listing['files'][0]]):
+            with self.subTest(broken_rows=broken_rows):
+                listing_path.write_bytes(json.dumps({**listing, 'files': broken_rows}).encode())
+                with self.assertRaisesRegex(ColdArtifactsError, 'is not a relocated files listing'):
+                    self.relocate()
+                self.assertTrue((self.source_root / LISTED_FOLDER / 'native-parity/run.log').is_file())
+
+    def test_a_target_folder_that_is_a_file_is_refused(self):
+        write_file(self.target_root / HISTORY_FOLDER, b'not a folder')
+        self.assert_refused_before_any_copy('is a file, not a cold folder')
+
+    def test_a_plan_marks_a_missing_source_folder_whose_pointer_names_no_finished_relocation(self):
+        shutil.rmtree(self.source_root / HISTORY_FOLDER)
+        self.assertEqual([(folder['state'], folder['problemCount']) for folder in self.plan()['folders']], [('source missing', 1), ('to copy', 0)])
+
+    def test_a_pointer_drive_without_room_for_the_rewritten_pointer_is_refused(self):
+        cold_root_with_free_bytes(self, self.pointer.parent, BATCH_MINIMUM_FREE_BYTES + len(self.pointer_bytes) - 1)
+        self.assert_refused_before_any_copy('too few to rewrite its')
 
     def test_a_source_file_with_a_second_name_is_refused(self):
         os.link(self.source_root / LISTED_FOLDER / 'native-parity/run.log', self.source_root / LISTED_FOLDER / 'native-parity/run-linked.log')
