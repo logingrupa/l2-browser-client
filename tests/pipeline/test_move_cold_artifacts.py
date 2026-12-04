@@ -206,6 +206,8 @@ class ColdArtifactsTests(unittest.TestCase):
 
         with patch.object(durable_cold_copies, 'write_hashed_source_chunks', copy_a_flipped_bit):
             with self.assertRaisesRegex(ValueError, 'changed while it was copied'):
+                copy_with_verified_sha256(self.first, destination, PAST_MODIFICATION_TIME_NS, None, len(FIRST_PAYLOAD))
+            with self.assertRaisesRegex(ValueError, 'not its pin'):
                 copy_with_verified_sha256(self.first, destination, PAST_MODIFICATION_TIME_NS, sha256_hex(FIRST_PAYLOAD), len(FIRST_PAYLOAD))
         self.assertEqual(list((self.temporary_root / 'copies').iterdir()), [])
 

@@ -102,10 +102,7 @@ def write_durable_bytes(path, payload):
 
 
 def copy_with_verified_sha256(source_path, destination, modification_time_ns, pinned_sha256, expected_byte_count):
-    source_sha256 = sha256_of_file_from_disk(source_path)
-    if pinned_sha256 is not None and source_sha256 != pinned_sha256:
-        raise DurableCopyError(f'{source_path} hashes to {source_sha256}, not its pin {pinned_sha256}; nothing of it was copied')
-    expected_sha256 = pinned_sha256 or source_sha256
+    expected_sha256 = pinned_sha256 or sha256_of_file_from_disk(source_path)
     destination.parent.mkdir(parents=True, exist_ok=True)
     temporary_file = tempfile.NamedTemporaryFile(dir=destination.parent, prefix=destination.name + '.', suffix='.tmp', delete=False)
     temporary = Path(temporary_file.name)
@@ -117,6 +114,8 @@ def copy_with_verified_sha256(source_path, destination, modification_time_ns, pi
             copied_byte_count = os.fstat(temporary_file.fileno()).st_size
         if copied_byte_count != expected_byte_count:
             raise DurableCopyError(f'{source_path} was copied as {copied_byte_count} bytes, not the planned {expected_byte_count}')
+        if copied_sha256 != expected_sha256 and pinned_sha256 is not None:
+            raise DurableCopyError(f'{source_path} hashes to {copied_sha256}, not its pin {pinned_sha256}; nothing of it was copied')
         if copied_sha256 != expected_sha256:
             raise DurableCopyError(f'{source_path} changed while it was copied or its cached pages differ from the disk: the copy hashes to '
                                    f'{copied_sha256}, the disk to {expected_sha256}')

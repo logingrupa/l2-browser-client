@@ -17,6 +17,9 @@ from native_store.verified_file_writes import sha256_of_file
 
 COLD_MANIFEST_NAME = 'cold-manifest.json'
 RESTORED_COLD_MANIFEST_NAME = 'cold-manifest.restored.json'
+RELOCATED_FILES_LISTING_NAME = 'relocated-files.json'
+RELOCATION_IN_PROGRESS_NAME = 'relocation-in-progress.json'
+FINISHED_OR_FOREIGN_FOLDER_MARKER_NAMES = (COLD_MANIFEST_NAME, RESTORED_COLD_MANIFEST_NAME, RELOCATED_FILES_LISTING_NAME, RELOCATION_IN_PROGRESS_NAME)
 COLD_MANIFEST_SCHEMA_VERSION = 3
 COLD_MANIFEST_ROW_FIELD_COUNT = 7
 COLD_ARTIFACTS_MOVE_KIND = 'cold-artifacts'
@@ -106,7 +109,7 @@ def cold_manifest_rows(files, sha256_by_source_file):
 
 def unfinished_cold_folders(cold_checkout_folder, prefix, pointer_folder):
     return sorted(folder for folder in (cold_checkout_folder.glob(prefix + '*') if cold_checkout_folder.is_dir() else [])
-                  if folder.is_dir() and not (folder / COLD_MANIFEST_NAME).exists() and not (folder / RESTORED_COLD_MANIFEST_NAME).exists()
+                  if folder.is_dir() and not any((folder / marker_name).exists() for marker_name in FINISHED_OR_FOREIGN_FOLDER_MARKER_NAMES)
                   and not (pointer_folder / (folder.name + '.json')).exists())
 
 

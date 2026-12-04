@@ -97,6 +97,7 @@ class RelocateColdRootRefusalTests(ColdRootRelocationFixture):
     def test_overlapping_roots_and_roots_reached_through_a_junction_are_refused(self):
         with self.assertRaisesRegex(ColdArtifactsError, 'overlap'):
             relocate_cold_root(self.source_root, self.source_root / 'inside', [self.pointer])
+        self.assertEqual(self.schedule.requested_drives, [])
         source_alias = self.junction(self.root / 'source-alias', self.source_root)
         with self.assertRaisesRegex(ColdArtifactsError, 'through a junction'):
             relocate_cold_root(source_alias, self.target_root, [self.pointer])
@@ -150,7 +151,7 @@ class RelocateColdRootRefusalTests(ColdRootRelocationFixture):
         for source_root, target_root in ((Path(self.source_root.anchor), self.target_root), (self.source_root, Path(self.target_root.anchor)),
                                          (self.source_root, self.target_root / 'sub' / '..' / 'ssd'), (self.root / 'x' / '..' / 'hard-drive-cold', self.target_root)):
             with self.subTest(source_root=source_root, target_root=target_root):
-                with self.assertRaisesRegex(ColdArtifactsError, 'must be an absolute folder below a drive root, without . or .. parts'):
+                with self.assertRaisesRegex(ColdArtifactsError, 'must be an absolute folder below a drive letter root, without . or .. parts'):
                     relocate_cold_root(source_root, target_root, [self.pointer])
 
     def test_a_window_that_starts_during_the_source_walk_stops_before_the_next_folder_is_read(self):

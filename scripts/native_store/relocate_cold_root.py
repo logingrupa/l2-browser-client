@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from pathlib import Path
 import sys
 
@@ -9,12 +10,12 @@ SCRIPTS_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS_ROOT))
 
 from native_store.canonical_json import canonical_json_bytes
-from native_store.cold_file_moves import (ColdArtifactsError, free_space_report, plan_runs_in_any_window, remove_emptied_folders,
-                                          require_cold_free_bytes, surveyed_file)
-from native_store.cold_move_manifest import (COLD_MANIFEST_NAME, REPORTED_PROBLEM_COUNT, cold_copies_of, removal_refusal_of_a_name,
-                                             require_cold_free_bytes_before_writing, write_cold_manifest_and_pointer)
+from native_store.cold_file_moves import ColdArtifactsError, free_space_report, remove_emptied_folders, require_cold_free_bytes, surveyed_file
+from native_store.cold_move_manifest import (COLD_MANIFEST_NAME, RELOCATED_FILES_LISTING_NAME, RELOCATION_IN_PROGRESS_NAME, REPORTED_PROBLEM_COUNT,
+                                             cold_copies_of, removal_refusal_of_a_name, require_cold_free_bytes_before_writing,
+                                             write_cold_manifest_and_pointer)
 from native_store.cold_move_schedule import start_cold_move_window_guard
-from native_store.cold_folder_walk import RELOCATED_FILES_LISTING_NAME, RELOCATION_IN_PROGRESS_NAME, is_marker_leftover, remove_emptied_directories
+from native_store.cold_folder_walk import is_marker_leftover, remove_emptied_directories
 from native_store.cold_root_relocation_survey import (RELOCATED, RELOCATED_FILES_LISTING_SCHEMA_VERSION, REMOVAL_PENDING, TO_COPY, earlier_listing_matches_this_one,
                                                       folder_report, folders_to_relocate, relocation_roots, removal_rows, require_unredirected_roots,
                                                       survey_relocated_folder)
@@ -43,11 +44,20 @@ def surveyed_relocation(source_root, target_root, pointer_paths, require_before_
 
 def planned_relocation(source_root, target_root, pointer_paths):
     source_root, target_root = relocation_roots(source_root, target_root)
+    source_guard = start_cold_move_window_guard(source_root, 'cold root relocation plan')
+    source_guard.require_before_next_window()
     require_unredirected_roots(source_root, target_root)
-    return surveyed_relocation(source_root, target_root, pointer_paths, plan_runs_in_any_window)[1]
+    return surveyed_relocation(source_root, target_root, pointer_paths, source_guard.require_before_next_window)[1]
+
+
+def removed_target_leftovers(folder, require_before_next_window):
+    for leftover in folder.target_leftovers:
+        require_before_next_window()
+        leftover.unlink(missing_ok=True)
 
 
 def copied_and_committed(folder, require_before_next_window):
+    removed_target_leftovers(folder, require_before_next_window)
     require_before_next_window()
     marker = folder.target_folder / RELOCATION_IN_PROGRESS_NAME
     for leftover in filter(is_marker_leftover, folder.target_folder.iterdir() if folder.target_folder.is_dir() else []):
@@ -78,6 +88,10 @@ def copied_and_committed(folder, require_before_next_window):
 def names_safe_to_remove(folder, require_before_next_window):
     rows, cold_copy_refusals, removable, refusals = removal_rows(folder), {}, [], []
     for file in folder.surveyed:
+        target = folder.target_folder / file.relative
+        if target.exists() and os.path.samefile(file.path, target):
+            refusals.append(f'{file.path} is the same file as its copy {target}, so it stays')
+            continue
         refusal = removal_refusal_of_a_name(file, rows[file.relative], folder.target_folder, cold_copy_refusals, require_before_next_window)
         if refusal is None:
             removable.append(file)
@@ -92,7 +106,8 @@ def removable_source_metadata(folder):
         return [], [f'{manifest_path} differs from the manifest this relocation verified, so it stays']
     listing_path = folder.source_metadata.get(RELOCATED_FILES_LISTING_NAME)
     if listing_path is not None and not earlier_listing_matches_this_one(folder, listing_path):
-        return [], [f'{listing_path} lists other names, sizes or hashes than {folder.target_folder / RELOCATED_FILES_LISTING_NAME}, so it stays']
+        return [], [f'{listing_path} lists other names, sizes or hashes than {folder.target_folder / RELOCATED_FILES_LISTING_NAME}, so it stays: '
+                    f'every file of the folder is verified on the target, so the owner can compare the two listings and delete it by hand']
     return [surveyed_file(path.name, path) for path in (listing_path, manifest_path) if path is not None], []
 
 
@@ -115,6 +130,7 @@ def relocated_folder_result(folder, require_before_next_window):
             return {'folder': folder.relative, 'state': 'refused', 'problems': copy_refusals[:REPORTED_PROBLEM_COUNT], 'problemCount': len(copy_refusals)}
         refusals = removed_source_folder(folder, folder.surveyed, [], require_before_next_window)
     elif folder.state == REMOVAL_PENDING:
+        removed_target_leftovers(folder, require_before_next_window)
         require_before_next_window()
         (folder.target_folder / RELOCATION_IN_PROGRESS_NAME).unlink(missing_ok=True)
         refusals = removed_source_folder(folder, *names_safe_to_remove(folder, require_before_next_window), require_before_next_window)
@@ -126,8 +142,13 @@ def relocated_folder_result(folder, require_before_next_window):
 
 def relocate_cold_root(source_root, target_root, pointer_paths):
     source_root, target_root = relocation_roots(source_root, target_root)
-    window_guard = start_cold_move_window_guard(target_root, 'cold root relocation')
-    require_before_next_window = window_guard.require_before_next_window
+    target_guard = start_cold_move_window_guard(target_root, 'cold root relocation')
+    source_guard = start_cold_move_window_guard(source_root, 'cold root relocation')
+
+    def require_before_next_window():
+        target_guard.require_before_next_window()
+        source_guard.require_before_next_window()
+
     require_before_next_window()
     require_unredirected_roots(source_root, target_root)
     folders, report = surveyed_relocation(source_root, target_root, pointer_paths, require_before_next_window)

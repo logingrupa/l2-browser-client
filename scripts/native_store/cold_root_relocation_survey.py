@@ -9,10 +9,12 @@ import shutil
 from native_store.canonical_json import canonical_json_bytes
 from native_store.cold_file_moves import (ColdArtifactsError, require_cold_root_on_an_ssd, require_ssd_cold_root_drive_letter,
                                           require_unredirected_location, surveyed_file)
-from native_store.cold_folder_walk import (RELOCATED_FILES_LISTING_NAME, RELOCATION_IN_PROGRESS_NAME, is_marker_leftover, is_reparse_point,
-                                           reserved_name_of, walked_folder)
-from native_store.cold_move_manifest import (COLD_ARTIFACTS_MOVE_KIND, COLD_MANIFEST_NAME, LANE_HISTORY_MOVE_KIND, RESTORED_COLD_MANIFEST_NAME,
-                                             SERVED_PRUNE_MOVE_KIND, bytes_already_in_cold_folder, read_cold_manifest_and_bytes)
+from native_store.cold_folder_walk import TEMPORARY_FILE_SUFFIX, is_marker_leftover, reserved_name_of, walked_folder
+from native_store.cold_move_manifest import (COLD_ARTIFACTS_MOVE_KIND, COLD_MANIFEST_NAME, FINISHED_OR_FOREIGN_FOLDER_MARKER_NAMES,
+                                             LANE_HISTORY_MOVE_KIND, RELOCATED_FILES_LISTING_NAME, RELOCATION_IN_PROGRESS_NAME,
+                                             RESTORED_COLD_MANIFEST_NAME, SERVED_PRUNE_MOVE_KIND, bytes_already_in_cold_folder,
+                                             read_cold_manifest_and_bytes)
+from native_store.store_paths import is_reparse_entry
 from native_store.durable_cold_copies import sha256_of_file_from_disk
 from native_store.unit_ledger import BATCH_MINIMUM_FREE_BYTES
 from native_store.verified_file_writes import sha256_hex
@@ -33,7 +35,7 @@ class RelocatedFolder:
         self.relative, self.source_folder, self.target_folder = relative, source_folder, target_folder
         self.pointer_path, self.manifest, self.pointer_bytes = pointer_path, manifest, pointer_bytes
         self.state, self.problems, self.surveyed, self.source_metadata, self.source_directories = TO_COPY, [], [], {}, []
-        self.bytes_on_target, self.source_manifest_sha256, self.cached_copy_rows = 0, None, None
+        self.bytes_on_target, self.source_manifest_sha256, self.cached_copy_rows, self.target_leftovers = 0, None, None, []
 
     def copy_rows(self):
         if self.cached_copy_rows is None:
@@ -52,8 +54,10 @@ def normalized(path):
 
 def require_canonical_root(root, role):
     root = Path(root)
-    if not root.is_absolute() or len(root.parts) < 2 or any(part in ('.', '..') for part in root.parts):
-        raise ColdArtifactsError(f'the {role} cold root {root} must be an absolute folder below a drive root, without . or .. parts')
+    if (str(root).startswith(('\\\\', '//')) or not root.is_absolute() or len(root.parts) < 2
+            or any(part.endswith(('.', ' ')) for part in root.parts[1:])):
+        raise ColdArtifactsError(f'the {role} cold root {root} must be an absolute folder below a drive letter root, without . or .. parts, '
+                                 f'a trailing dot or space, or a UNC or \\\\?\\ prefix')
     return root
 
 
@@ -66,9 +70,16 @@ def relocation_roots(source_root, target_root):
     return source_root, target_root
 
 
+def existing_identities(path):
+    return {(status.st_dev, status.st_ino) for status in (os.stat(candidate) for candidate in (path, *path.parents) if candidate.exists())}
+
+
 def require_unredirected_roots(source_root, target_root):
     require_cold_root_on_an_ssd(target_root)
     require_unredirected_location(source_root)
+    for inner, outer in ((source_root, target_root), (target_root, source_root)):
+        if outer.exists() and (os.stat(outer).st_dev, os.stat(outer).st_ino) in existing_identities(inner):
+            raise ColdArtifactsError(f'the cold roots {source_root} and {target_root} overlap: {outer} is the same folder as a part of {inner}')
 
 
 def relative_folder_under(cold_folder, root):
@@ -102,9 +113,9 @@ def read_pointers(pointer_paths, source_root, target_root):
     return pointed
 
 
-def child_paths(folder):
+def children_refusing_links(folder):
     children = sorted(folder.iterdir())
-    reparse_points = [child for child in children if is_reparse_point(child)]
+    reparse_points = [child for child in children if is_reparse_entry(child)]
     if reparse_points:
         raise ColdArtifactsError(f'a junction or symbolic link in the cold root is refused: {reparse_points[0]}')
     return children
@@ -112,8 +123,8 @@ def child_paths(folder):
 
 def folders_to_relocate(source_root, target_root, pointer_paths):
     pointed, folders = read_pointers(pointer_paths, source_root, target_root), []
-    for checkout_folder in child_paths(source_root) if source_root.is_dir() else []:
-        for folder in child_paths(checkout_folder) if checkout_folder.is_dir() else [checkout_folder]:
+    for checkout_folder in children_refusing_links(source_root) if source_root.is_dir() else []:
+        for folder in children_refusing_links(checkout_folder) if checkout_folder.is_dir() else [checkout_folder]:
             if not folder.is_dir():
                 raise ColdArtifactsError(f'{folder} is not a cold folder at <root>/<checkout>/<folder>, so the relocation leaves nothing behind unasked')
             relative = folder.relative_to(source_root).as_posix()
@@ -223,17 +234,29 @@ def marker_names_this_source(folder):
 
 def target_level_problems(folder):
     problems = [f'{level} is a junction or symbolic link, so the relocation does not write through it' for level in
-                (folder.target_folder.parent, folder.target_folder) if os.path.lexists(level) and is_reparse_point(level)]
+                (folder.target_folder.parent, folder.target_folder) if os.path.lexists(level) and is_reparse_entry(level)]
     if not problems and os.path.lexists(folder.target_folder) and not folder.target_folder.is_dir():
         problems.append(f'{folder.target_folder} is a file, not a cold folder')
     return problems
 
 
+def interrupted_write_leftovers(folder, target_files):
+    planned = {file.relative for file in folder.surveyed} | set(FINISHED_OR_FOREIGN_FOLDER_MARKER_NAMES)
+    leftovers = []
+    for path in target_files:
+        relative = path.relative_to(folder.target_folder).as_posix()
+        written_name = relative[:-len(TEMPORARY_FILE_SUFFIX)].rsplit('.', 1)[0] if relative.endswith(TEMPORARY_FILE_SUFFIX) else None
+        if relative not in planned and written_name in planned:
+            leftovers.append(path)
+    return leftovers
+
+
 def target_walk_problems(folder, require_before_next_window):
     try:
-        walked_folder(folder.target_folder, require_before_next_window)
+        walked = walked_folder(folder.target_folder, require_before_next_window)
     except ColdArtifactsError as error:
         return [str(error)]
+    folder.target_leftovers = interrupted_write_leftovers(folder, walked.files)
     return []
 
 

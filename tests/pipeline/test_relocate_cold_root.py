@@ -13,7 +13,7 @@ from native_store.cold_file_moves import ColdArtifactsError
 from native_store.cold_move_manifest import (COLD_ARTIFACTS_MOVE_KIND, COLD_MANIFEST_NAME, LANE_HISTORY_MOVE_KIND, SERVED_PRUNE_MOVE_KIND,
                                              run_cold_folder_restore)
 from native_store.cold_move_schedule import ColdMoveStoppedForWindowError
-from native_store.cold_root_relocation_survey import RELOCATED_FILES_LISTING_NAME, RELOCATION_IN_PROGRESS_NAME
+from native_store.cold_move_manifest import RELOCATED_FILES_LISTING_NAME, RELOCATION_IN_PROGRESS_NAME
 from native_store.relocate_cold_root import main
 from native_store.unit_ledger import BATCH_MINIMUM_FREE_BYTES
 from native_store.verified_file_writes import sha256_hex
@@ -42,7 +42,7 @@ class RelocateColdRootTests(ColdRootRelocationFixture):
             self.assertEqual((self.target_root / LISTED_FOLDER / relative).read_bytes(), payload)
         self.assertEqual(sorted(path.name for path in (self.target_root / LISTED_FOLDER).iterdir()), ['native-parity', RELOCATED_FILES_LISTING_NAME])
         self.assertFalse(self.source_root.exists())
-        self.assertEqual(self.schedule.requested_drives, [self.target_root.drive.upper()])
+        self.assertEqual(self.schedule.requested_drives, [self.target_root.drive.upper(), self.source_root.drive.upper()])
 
     def test_every_restore_tool_restores_from_the_rewritten_pointer(self):
         for move_kind in (LANE_HISTORY_MOVE_KIND, COLD_ARTIFACTS_MOVE_KIND, SERVED_PRUNE_MOVE_KIND):

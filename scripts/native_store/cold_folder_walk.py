@@ -6,12 +6,10 @@ import stat
 from typing import NamedTuple
 
 from native_store.cold_file_moves import ColdArtifactsError, remove_emptied_folders
-from native_store.cold_move_manifest import COLD_MANIFEST_NAME, RESTORED_COLD_MANIFEST_NAME
+from native_store.cold_move_manifest import FINISHED_OR_FOREIGN_FOLDER_MARKER_NAMES, RELOCATION_IN_PROGRESS_NAME
 from native_store.interprocess_lock import INTERPROCESS_LOCK_FOLDER_NAME
+from native_store.store_paths import is_reparse_entry
 
-RELOCATED_FILES_LISTING_NAME = 'relocated-files.json'
-RELOCATION_IN_PROGRESS_NAME = 'relocation-in-progress.json'
-RESERVED_RELOCATION_NAMES = (COLD_MANIFEST_NAME, RESTORED_COLD_MANIFEST_NAME, RELOCATED_FILES_LISTING_NAME, RELOCATION_IN_PROGRESS_NAME)
 TEMPORARY_FILE_SUFFIX = '.tmp'
 FOLDERS_REMOVED_PER_WINDOW_CHECK = 1000
 
@@ -20,10 +18,6 @@ class WalkedFolder(NamedTuple):
     files: list
     directories: list
     lock_folders: list
-
-
-def is_reparse_point(path):
-    return bool(os.lstat(path).st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT)
 
 
 def walked_folder(folder, require_before_next_window):
@@ -45,14 +39,14 @@ def walked_folder(folder, require_before_next_window):
 
 def reserved_name_of(name):
     lower_name = name.lower()
-    return next((reserved for reserved in RESERVED_RELOCATION_NAMES
+    return next((reserved for reserved in FINISHED_OR_FOREIGN_FOLDER_MARKER_NAMES
                  if lower_name == reserved or (lower_name.startswith(reserved + '.') and lower_name.endswith(TEMPORARY_FILE_SUFFIX))), None)
 
 
 def is_marker_leftover(path):
     lower_name = path.name.lower()
     return (lower_name.startswith(RELOCATION_IN_PROGRESS_NAME + '.') and lower_name.endswith(TEMPORARY_FILE_SUFFIX)
-            and stat.S_ISREG(os.lstat(path).st_mode) and not is_reparse_point(path))
+            and stat.S_ISREG(os.lstat(path).st_mode) and not is_reparse_entry(path))
 
 
 def remove_emptied_directories(directories, require_before_next_window):

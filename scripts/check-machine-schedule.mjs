@@ -12,6 +12,7 @@ const exitCodeInsideWindow = 2;
 const millisecondsPerMinute = 60_000;
 const nextWindowSearchMinutes = 8 * 24 * minutesPerHour;
 const driveLetterPattern = /^[A-Za-z]:?$/;
+const hardDriveNightQuietHours = "owner night quiet hours on the hard drive";
 
 export const MACHINE_WINDOWS = Object.freeze([
   Object.freeze({ host: "PROMINENCE-PC", days: rigaWeekdays, start: "23:15", end: "03:45", reason: "nightly backup" }),
@@ -21,6 +22,7 @@ export const MACHINE_WINDOWS = Object.freeze([
 export const DRIVE_WINDOWS = Object.freeze([
   Object.freeze({ host: "DATABASE-PC", drive: "D:", days: Object.freeze(["Sun"]), start: "10:30", end: "14:30", reason: "church livestream relay VM disk" }),
   Object.freeze({ host: "DATABASE-PC", drive: "D:", days: Object.freeze(["Thu"]), start: "19:00", end: "21:30", reason: "church livestream relay VM disk" }),
+  ...["W:", "Y:", "Z:"].map((drive) => Object.freeze({ host: "DATABASE-PC", drive, days: rigaWeekdays, start: "20:00", end: "08:00", reason: hardDriveNightQuietHours })),
 ]);
 
 const rigaWallClockFormat = new Intl.DateTimeFormat("en-GB", {

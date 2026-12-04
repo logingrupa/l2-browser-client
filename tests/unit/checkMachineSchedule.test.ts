@@ -63,11 +63,24 @@ function activeDriveWindowAt(drive: string, isoInstant: string) {
 describe("drive windows", () => {
   const churchRelayDisk = "church livestream relay VM disk";
 
-  it("holds the DATABASE-PC D: church relay VM disk windows on Sunday mornings and Thursday evenings", () => {
+  it("holds the DATABASE-PC D: church relay VM disk windows and the night quiet hours of the W:, Y: and Z: hard drives", () => {
+    const everyDay = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+    const nightQuietHours = "owner night quiet hours on the hard drive";
     expect(DRIVE_WINDOWS).toEqual([
       { host: "DATABASE-PC", drive: "D:", days: ["Sun"], start: "10:30", end: "14:30", reason: churchRelayDisk },
       { host: "DATABASE-PC", drive: "D:", days: ["Thu"], start: "19:00", end: "21:30", reason: churchRelayDisk },
+      ...["W:", "Y:", "Z:"].map((drive) => ({ host: "DATABASE-PC", drive, days: everyDay, start: "20:00", end: "08:00", reason: nightQuietHours })),
     ]);
+  });
+
+  it("refuses the hard drives every night from 20:00 to 08:00 Riga, starting inclusive and ending exclusive, and leaves D: alone", () => {
+    const nightQuietHours = "owner night quiet hours on the hard drive";
+    expect(activeDriveWindowAt("Y:", "2026-12-04T17:59:00Z")).toBeNull();
+    expect(activeDriveWindowAt("Y:", "2026-12-04T18:00:00Z")?.reason).toBe(nightQuietHours);
+    expect(activeDriveWindowAt("w", "2026-12-05T05:59:00Z")?.reason).toBe(nightQuietHours);
+    expect(activeDriveWindowAt("Z:", "2026-12-05T06:00:00Z")).toBeNull();
+    expect(activeDriveWindowAt("D:", "2026-12-04T18:00:00Z")).toBeNull();
+    expect(findNextDriveWindowStart("DATABASE-PC", "Y:", new Date("2026-12-05T06:00:00Z"))?.toISOString()).toBe("2026-12-05T18:00:00.000Z");
   });
 
   it("refuses D: on Thursday from 19:00 to 21:30 Riga, starting inclusive and ending exclusive", () => {
@@ -82,8 +95,8 @@ describe("drive windows", () => {
     expect(activeDriveWindowAt("D:", "2026-12-06T08:30:00Z")?.reason).toBe("church livestream relay");
     expect(activeDriveWindowAt("D:", "2026-12-06T12:29:00Z")?.host).toBe("DATABASE-PC");
     expect(activeDriveWindowAt("D:", "2026-12-06T12:30:00Z")).toBeNull();
-    expect(activeDriveWindowAt("Y:", "2026-12-06T08:30:00Z")?.reason).toBe("church livestream relay");
-    expect(activeDriveWindowAt("Y:", "2026-12-03T17:00:00Z")).toBeNull();
+    expect(activeDriveWindowAt("E:", "2026-12-06T08:30:00Z")?.reason).toBe("church livestream relay");
+    expect(activeDriveWindowAt("E:", "2026-12-03T17:00:00Z")).toBeNull();
     expect(findActiveDriveWindow("PROMINENCE-PC", "D:", new Date("2026-12-03T17:00:00Z"))).toBeNull();
   });
 
@@ -102,7 +115,7 @@ describe("drive windows", () => {
   it("gives the next window start for a drive", () => {
     expect(findNextDriveWindowStart("DATABASE-PC", "D:", new Date("2026-12-02T10:00:00Z"))?.toISOString()).toBe("2026-12-03T17:00:00.000Z");
     expect(findNextDriveWindowStart("DATABASE-PC", "D:", new Date("2026-12-03T17:00:00Z"))?.toISOString()).toBe("2026-12-06T08:30:00.000Z");
-    expect(findNextDriveWindowStart("DATABASE-PC", "Y:", new Date("2026-12-02T10:00:00Z"))?.toISOString()).toBe("2026-12-06T08:30:00.000Z");
+    expect(findNextDriveWindowStart("DATABASE-PC", "E:", new Date("2026-12-02T10:00:00Z"))?.toISOString()).toBe("2026-12-06T08:30:00.000Z");
     expect(findNextDriveWindowStart("IMPORTA-PC", "D:", new Date("2026-12-02T10:00:00Z"))).toBeNull();
   });
 });
