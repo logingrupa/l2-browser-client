@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { mkdirSync, readFileSync } from "node:fs";
+import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { desktopViewport, landscapePhone } from "./browserViewports";
 import { castPowerStrikeAt, equipServedHandnessOneWeapon } from "./support/powerStrikeDispatchCast";
@@ -25,12 +25,42 @@ const servedPowerStrikeSoundRowKey = "actor-sounds:skill-sound-row:2";
 const untargetedInitRefusal = "skill-cast-init-refused:target-null";
 const untargetedPickerCastNotStartedGap = `skill-sound-cast-not-started:${untargetedInitRefusal}`;
 const servedPowerStrikeSoundRow = { key: servedPowerStrikeSoundRowKey, rowLevel: 1, levelFallback: false };
+const servedCatalogPath = "/l2/catalog.json";
+const integrationStoreRoot = "integration";
+const targetHitSoundRoles = ["defense", "damage"];
+const endedPowerStrikeSchedule = { status: "scheduled", transitions: [{ kind: "init" }, { kind: "shot", pending: 2 },
+  { kind: "ended", reason: "slice-end", effectEntries: "released-to-lifespan-or-auto-destroy" }] };
 
-function servedSkillSoundRowsCarryJoin(): boolean {
-  const catalog = JSON.parse(readFileSync(resolve("public/l2/catalog.json"), "utf8")) as { combatAudio: { id: string; skillId?: unknown }[] };
+async function servedSkillSoundRowsCarryJoin(page: Page): Promise<boolean> {
+  const answer = await page.request.get(servedCatalogPath);
+  if (!answer.ok()) throw new Error(`The dev server answered ${answer.status()} for ${servedCatalogPath}.`);
+  const catalog = await answer.json() as { combatAudio?: { id: string; skillId?: unknown }[] };
+  if (!Array.isArray(catalog.combatAudio)) throw new Error(`The served ${servedCatalogPath} has no combatAudio list.`);
   const row = catalog.combatAudio.find(record => record.id === servedPowerStrikeSoundRowKey);
-  if (row === undefined) throw new Error(`The served catalog has no ${servedPowerStrikeSoundRowKey} record.`);
+  if (row === undefined) throw new Error(`The served ${servedCatalogPath} has no ${servedPowerStrikeSoundRowKey} record.`);
   return row.skillId !== undefined;
+}
+
+async function latestCombatSoundSequence(page: Page): Promise<number> {
+  return page.evaluate(() => {
+    const combat = window.__nativeSlice!.snapshot().nativeAudio?.combat;
+    if (!combat) throw new Error("The native slice snapshot has no combat sound inspection.");
+    return Math.max(0, ...combat.recent.map(record => record.sequence));
+  });
+}
+
+async function targetHitSoundsAfter(page: Page, sequence: number, targetId: string) {
+  return page.evaluate(({ sequence, targetId, roles }) => {
+    const combat = window.__nativeSlice!.snapshot().nativeAudio?.combat;
+    if (!combat) throw new Error("The native slice snapshot has no combat sound inspection.");
+    return combat.recent.filter(record => record.sequence > sequence && record.pawnId === targetId && roles.includes(record.role))
+      .map(record => `${record.role} ${record.outcome}: ${record.detail}`);
+  }, { sequence, targetId, roles: targetHitSoundRoles });
+}
+
+async function powerStrikeScheduleEnded(page: Page) {
+  await expect.poll(() => page.evaluate(() => window.__nativeSlice!.snapshot().skillCast?.animation.schedule), { timeout: sandboxCastNoteTimeout })
+    .toMatchObject(endedPowerStrikeSchedule);
 }
 
 async function soundOfLatestCast(page: Page, expected: Record<string, unknown>) {
@@ -72,9 +102,9 @@ async function stageTwoOfLatestCast(page: Page) {
 }
 
 test.describe("Power Strike cast in the sandbox from the shared native store", () => {
-  test.skip(process.env.NATIVE_STORE_ROOT !== undefined, "run without NATIVE_STORE_ROOT so /l2 serves the shared store that holds skill 3 level 1");
-  let skillSoundRowsJoined = false;
-  test.beforeAll(() => { mkdirSync(evidenceDirectory, { recursive: true }); skillSoundRowsJoined = servedSkillSoundRowsCarryJoin(); });
+  test.skip(process.env.NATIVE_STORE_ROOT !== undefined && process.env.NATIVE_STORE_ROOT !== integrationStoreRoot,
+    "run without NATIVE_STORE_ROOT or with NATIVE_STORE_ROOT=integration so /l2 serves a store that holds skill 3 level 1");
+  test.beforeAll(() => { mkdirSync(evidenceDirectory, { recursive: true }); });
 
   for (const [label, contextOptions, viewportName] of [
     ["1440 x 900", { viewport: desktopViewport }, "1440x900"],
@@ -91,16 +121,19 @@ test.describe("Power Strike cast in the sandbox from the shared native store", (
       });
     });
 
-    test(`reports the skill sound row lookup of 3:1 on the skill-cast snapshot, the unstaged join gap until the store carries skillId, at ${label}`, async ({ browser }) => {
-      test.setTimeout(sandboxWorldReadyTimeout + sandboxCastNoteTimeout * 3);
+    test(`reports the skill sound row lookup of 3:1 on the skill-cast snapshot, the unstaged join gap until the store carries skillId, and no target defense or damage sound for the hit at ${label}`, async ({ browser }) => {
+      test.setTimeout(sandboxWorldReadyTimeout + sandboxCastNoteTimeout * 4);
       await withContext(browser, contextOptions, async page => {
         const { pageErrors } = await castPowerStrike(page);
+        const skillSoundRowsJoined = await servedSkillSoundRowsCarryJoin(page);
         const bareHandedSound = skillSoundRowsJoined
           ? await soundOfLatestCast(page, { cast: 1, skill: "3:1", status: "gap", row: servedPowerStrikeSoundRow, gaps: [untargetedPickerCastNotStartedGap] })
           : await soundOfLatestCast(page, { cast: 1, skill: "3:1", status: "gap", row: null, firedStages: [] });
         if (!skillSoundRowsJoined) expect(bareHandedSound.gaps).toEqual(["skill-sound-row-join-unstaged"]);
         await equipServedHandnessOneWeapon(page);
-        await castPowerStrikeAt(page, await servedGreaterMusverenEntityId(page));
+        const greaterMusverenEntityId = await servedGreaterMusverenEntityId(page);
+        const combatSoundSequenceBeforeHit = await latestCombatSoundSequence(page);
+        await castPowerStrikeAt(page, greaterMusverenEntityId);
         const weaponSound = skillSoundRowsJoined
           ? await soundOfLatestCast(page, { cast: 2, status: "ready", row: servedPowerStrikeSoundRow, firedStages: [1, 2] })
           : await soundOfLatestCast(page, { cast: 2, status: "gap", row: null, firedStages: [] });
@@ -108,6 +141,8 @@ test.describe("Power Strike cast in the sandbox from the shared native store", (
           expect(weaponSound.stages.map(stage => [stage.stage, stage.trigger, stage.members.map(member => [member.reference, member.gain.volumeByte, member.gain.radiusUnits])]))
             .toEqual([[1, "cast-start", [["SkillSound.power_strike_cast", 250, 40]]], [2, "attack-shot-notify", [["SkillSound.power_strike_shot", 250, 40]]]]);
         } else expect(weaponSound.gaps).toEqual(["skill-sound-row-join-unstaged"]);
+        await powerStrikeScheduleEnded(page);
+        expect(await targetHitSoundsAfter(page, combatSoundSequenceBeforeHit, greaterMusverenEntityId)).toEqual([]);
         await page.screenshot({ path: resolve(evidenceDirectory, `sandbox-cast-3-1-sound-${viewportName}.png`) });
         expect(pageErrors).toEqual([]);
       });
@@ -132,9 +167,7 @@ test.describe("Power Strike cast in the sandbox from the shared native store", (
         const shotClipSeconds = (stageTwo.transitions[1] as { clipSeconds: number }).clipSeconds;
         expect(shotClipSeconds).toBeGreaterThanOrEqual(servedAttackShot167ClipSeconds - 1e-6);
         expect(shotClipSeconds).toBeLessThan(servedAttackShot167ClipSeconds + .1 * verifiedMagicSpeed);
-        await expect.poll(() => page.evaluate(() => window.__nativeSlice!.snapshot().skillCast?.animation.schedule), { timeout: sandboxCastNoteTimeout })
-          .toMatchObject({ status: "scheduled", transitions: [{ kind: "init" }, { kind: "shot", pending: 2 },
-            { kind: "ended", reason: "slice-end", effectEntries: "released-to-lifespan-or-auto-destroy" }] });
+        await powerStrikeScheduleEnded(page);
         expect(await page.evaluate(() => window.__nativeSlice!.snapshot().entities.find(entity => entity.id === "local-player")?.playback?.activeClip))
           .toBe(servedOneHandedWaitClip);
         expect(pageErrors).toEqual([]);
@@ -146,6 +179,7 @@ test.describe("Power Strike cast in the sandbox from the shared native store", (
     test.setTimeout(sandboxWorldReadyTimeout + sandboxCastNoteTimeout * 2);
     await withContext(browser, { viewport: desktopViewport }, async page => {
       const pageErrors = await openSandboxTab(page);
+      const skillSoundRowsJoined = await servedSkillSoundRowsCarryJoin(page);
       await equipServedHandnessOneWeapon(page);
       await page.evaluate(() => window.__nativeSlice!.dispatch({ type: "cast-skill", skillId: 3, level: 1 }));
       await expect.poll(() => page.evaluate(() => window.__nativeSlice!.snapshot().skillCast?.animation.schedule ?? null), { timeout: sandboxCastNoteTimeout })
