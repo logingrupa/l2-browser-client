@@ -96,10 +96,20 @@ Status: audible labelled, owner listening pending. WORLD-02 stays Pending until 
   - music: manifest `fdf8f738...`, `20_20.MusicVolume0`, `music:D03_F` original Ogg, `played: true`, music bus peak 0.0000877 (the first run read 0.000277; the track opens quietly at the pinned l2.ini MusicVolume 0.1).
   - ambience: manifest `0e3362b4...`, `20_20.AmbientSoundObject4222`, `ambsound.dungeon.d_wind_loop_21` loop, `played: true`, ambience bus peak 0.0442.
 - Placement: the test stops the player at the centre of the first MusicVolume with the server stop command (`cannot-move`), then `set-animation idle` publishes that position. `move-local` cannot reach it: MusicVolume0 of 20_20 lies under the terrain and navigation only grounds a target within 0.8 m. This is a test fixture position computed from the manifest bounds, not a gameplay value.
-- Silent sources: placement audio (543 placements, 15 StepSound sounds on 20_20) is loaded and parsed but not played; automatic surface footstep playback is polish (DEC-OWN-1). MusicVolume1 of 20_20 was not entered by the check.
+- Placement audio (543 placements, 15 StepSound WAVs on 20_20) feeds the footstep rule below. MusicVolume1 of 20_20 was not entered by the check.
 - Sheet: the music, ambience and placement audio cards take the map path, volume, emitter and placement counts and track names from the loaded manifests and point at `scripts/world/world_audio_step.py`. Selection, looping, silence outside volumes and gain are labelled unverified or presentation. Unit tests: `tests/unit/tileWorldAudio.test.ts`, `loadNativeWorldAudio.test.ts`, `worldAudioControls.test.ts`, `worldMusic.test.ts` (on-plane MusicVolume edge).
 - Known false presentation until integration: `src/runtime/**` does not yet pass `placementAudio` and `silentReason` to `setWorldAudio`, so the live sheet shows "No StepSound placement audio loaded" on a tile that has it (index rule 14; integration follow-up in STATE.md).
 - This actors-lane check writes only the report above; the `tile:20_20` load-check record stays with the world lane specs (02-31, 02-45).
+
+## Footstep notify rule (S3, part 1)
+
+Status: rule unit-tested against the FS-1 captures; browser check written, run by integration on the served store.
+
+- Rule: `src/audio/nativeFootstepNotifyRule.ts` from FS-1 `report.md` and FS-2 `verified-fs2.md` (rea-in 20261130). `tests/unit/nativeFootstepNotifyRule.test.ts` replays steps.jsonl rows 1-6, 9, 12-33, 40-69 and boots.jsonl 1-7 from `tests/fixtures/audio/footstep-notify-fs1.json` (sources pinned by SHA-256) and checks the 8 banks of the served fighter archive `6067ec42...`.
+- Wiring: notify rows 716/717 (walk) and 740/742 (run) from the fighter archive; Base from the movement floor (BSP is LevelInfo, a static mesh joins the placement audio `84a72587...` slots); foot and body physics volumes; placement WAVs registered in the mixer.
+- Audible after merge: the StaticMeshActor1910 wood stair, wood_walk_01 or Wood_Walk_03 in both gaits, gain 250/255, radius 30. Other surfaces resolve their Sound name and stay silent as `bank-not-served`.
+- Gaps: `stepsound-banks-not-served` (U1, U2), `explicit-sound-notify-unverified`, `deco-grass-no-tile-scoped-source` (U4), `boots-item-not-wired` (S6), `step-volume-not-served` (U3), `footstep-attenuation-unverified`.
+- Check: `tests/browser/sandbox-footsteps.spec.ts` (listed only in the lane).
 
 ## Open
 

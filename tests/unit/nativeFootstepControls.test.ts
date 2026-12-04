@@ -2,11 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AssetPackage } from "../../src/assets/package/readAssetPackage";
 import type { WorldAudioPlaybackReceipt } from "../../src/audio/WorldAudioMixer";
 import {
-  FOOTSTEP_SURFACES, FOOTSTEP_WATER_SURFACES, type FootstepSurfaceId, type StepSoundClip, type StepSoundLibrary, type StepSoundSurface,
+  FOOTSTEP_SURFACES, type FootstepSurfaceId, type StepSoundClip, type StepSoundLibrary, type StepSoundSurface,
 } from "../../src/audio/footstepSurfaces";
-import type { FootstepGroundContext } from "../../src/audio/footstepSurfaceAuto";
 import { attachNativeFootstepControls } from "../../src/audio/nativeFootstepControls";
 import { createNativeFootstepPreview, NATIVE_FOOTSTEP_WORLD_DEFAULT } from "../../src/audio/nativeFootstepPreview";
+import { syntheticFootstepBanks, syntheticFootstepNotifyRow, terrainFootstepContext } from "../fixtures/footstepNotifyFixture";
 
 class FakeElement extends EventTarget {
   children: FakeElement[] = []; parent: FakeElement | null = null; dataset: Record<string, string> = {};
@@ -24,11 +24,12 @@ class FakeElement extends EventTarget {
 }
 
 const asset = { manifest: { id: "synthetic:human" }, files: new Map() } as unknown as AssetPackage;
+const waterSurfaces: ReadonlySet<FootstepSurfaceId> = new Set(["Water_Shalow", "Water_Deep"]);
 const clip = (object: string): StepSoundClip => ({ key: `native-stepsound:${object}`, object, dependencyId: object, sha256: "0".repeat(64), durationSeconds: .5 });
 function library(): StepSoundLibrary {
   const surfaces = new Map<FootstepSurfaceId, StepSoundSurface>();
   for (const id of FOOTSTEP_SURFACES) {
-    const water = FOOTSTEP_WATER_SURFACES.has(id), count = id === "Stone" ? 2 : 3;
+    const water = waterSurfaces.has(id), count = id === "Stone" ? 2 : 3;
     const walk = Array.from({ length: count }, (_, i) => clip(`stepsound.${id}.walk_0${i + 1}`));
     surfaces.set(id, { id, label: id, group: id, gaitSplit: !water, walk, run: water ? walk : walk.map(row => clip(row.object.replace("walk", "run"))) });
   }
@@ -36,11 +37,9 @@ function library(): StepSoundLibrary {
     events: { Water_In: clip("stepsound.water.Water_In"), Water_Out: clip("stepsound.water.Water_Out") },
     boots: [1, 2, 3].map(i => clip(`stepsound.noise_boots.noise_0${i}`)), placements: new Map(), sectionManifestSha256: null };
 }
-const definitions = [{ asset, clip: "Run", durationSeconds: 1, gait: "run" as const,
-  events: [{ ordinal: 1, notify: "N", timeSeconds: .25, arrays: { GrassRunSound: [{ reference: "StepSound.Grass.grass_run_01", key: "grass-run0" }],
-    DefaultRunSound: [{ reference: "StepSound.Default.default_run_01", key: "def-run0" }] } }] }];
-const grass: FootstepGroundContext = { kind: "terrain", meshName: "terrain", sourceId: "20_20.TerrainInfo0", material: null, nativeXY: [1, 2],
-  decoGrass: { status: "sampled", expected: 3.24, threshold: 2, grass: true, sector: 4, quad: [1, 2] }, footVolume: null, detail: null };
+const notifyRow = syntheticFootstepNotifyRow({ ...syntheticFootstepBanks(), GrassRunSound: ["StepSound.Grass.grass_run_01", "StepSound.Grass.grass_run_02", "StepSound.Grass.grass_run_02"] });
+const definitions = [{ asset, clip: "Run", durationSeconds: 1, gait: "run" as const, events: [{ ordinal: 1, notify: "N", timeSeconds: .25, notifyRow }] }];
+const grass = terrainFootstepContext({ decoGrassCount: 3 });
 const clock = (elapsedSeconds: number) => ({ clip: "Run", mode: "loop" as const, elapsedSeconds, durationSeconds: 1, playing: true, completed: false });
 let host: FakeElement;
 beforeEach(() => {
@@ -51,7 +50,8 @@ afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 function setup(withLibrary = true, options: Parameters<typeof attachNativeFootstepControls>[3] = {}) {
   const play = vi.fn((key: string, owner: string, offsetSeconds = 0): WorldAudioPlaybackReceipt => ({ id: 1, key, owner, offsetSeconds, contextTime: 0, durationSeconds: 1 }));
   const preview = createNativeFootstepPreview(definitions, { play, stopOwner: vi.fn() },
-    { stepSounds: withLibrary ? library() : null, initialSelection: NATIVE_FOOTSTEP_WORLD_DEFAULT, random: () => 0, surfaceContext: () => grass });
+    { stepSounds: withLibrary ? library() : null, initialSelection: NATIVE_FOOTSTEP_WORLD_DEFAULT, random: () => 0, appRand: () => 0,
+      notifyContext: () => grass, soundKey: name => name });
   const controls = attachNativeFootstepControls(host as unknown as HTMLElement, preview, [], { refreshMs: 60_000, ...options });
   return { preview, controls, play, root: controls.element as unknown as FakeElement };
 }
@@ -59,17 +59,16 @@ const checked = (element: FakeElement) => element.getAttribute("aria-checked") =
 const step = (preview: ReturnType<typeof setup>["preview"]) => { const player = preview.bindActor("local-player", asset); player.start(clock(0)); player.advance(clock(0), clock(.5)); };
 
 describe("footstep dev controls", () => {
-  it("renders every small choice as a chip radiogroup with the world default Auto, RenderDeco on and boots off", () => {
+  it("renders every small choice as a chip radiogroup with the world default Auto and boots off", () => {
     const { root, controls } = setup();
     expect(host.children).toEqual([root]);
     const groups = root.all().filter(element => element.className === "dev-chips");
-    expect(groups.map(group => group.getAttribute("aria-label"))).toEqual(["Footstep mode", "RenderDeco grass footsteps", "Footstep surface",
+    expect(groups.map(group => group.getAttribute("aria-label"))).toEqual(["Footstep mode", "Footstep surface",
       "Footstep variation", "Boot noise layer"]);
     expect(groups.every(group => group.getAttribute("role") === "radiogroup" &&
       group.children.every(chip => chip.tagName === "button" && chip.type === "button" && chip.getAttribute("role") === "radio" &&
         chip.getAttribute("aria-checked") !== null && !!chip.dataset.value))).toBe(true);
     expect(root.find("native-footstep-mode-auto").getAttribute("aria-checked")).toBe("true");
-    expect(checked(root.find("native-footstep-render-deco-on"))).toBe(true);
     expect(checked(root.find("native-footstep-boots-off"))).toBe(true);
     expect(root.find("native-footstep-status").hidden).toBe(true);
     expect(root.all().some(element => element.tagName === "style" || element.tagName === "select")).toBe(false);
@@ -93,36 +92,37 @@ describe("footstep dev controls", () => {
     expect(FOOTSTEP_SURFACES.every(surface => !checked(root.find(`native-footstep-surface-${surface}`)))).toBe(true);
   });
 
-  it("toggles RenderDeco grass, boots and water test actions", () => {
+  it("toggles boots and water test actions", () => {
     const { root, preview, play } = setup();
-    root.find("native-footstep-render-deco-off").click(); expect(preview.autoSurface().renderDecoGrass()).toBe(false);
-    expect(checked(root.find("native-footstep-render-deco-off"))).toBe(true);
     root.find("native-footstep-boots-on").click(); expect(preview.inspection().bootsLayer).toBe(true);
     root.find("native-footstep-water-in").click();
     expect(play).toHaveBeenCalledWith("native-stepsound:stepsound.water.Water_In", "native-footstep:test-action", 0);
   });
 
-  it("shows compact live readouts and an Auto legend, with details only in live hover-card rows", () => {
+  it("shows compact live readouts of the rule branch and Base, with details only in live hover-card rows", () => {
     const { root, preview, controls } = setup();
     const rows = controls.describe();
-    expect(rows.find(row => row.name === "footsteps.auto.rule")!.status).toBe("presentation");
+    expect(rows.find(row => row.name === "footsteps.auto.rule")!.value()).toBe("-");
     step(preview); controls.refresh();
-    expect(root.find("native-footstep-readout-surface").textContent).toBe("Grass · deco ≈ 3.2 ≥ 2");
-    expect(root.find("native-footstep-readout-clip").textContent).toBe("run · grass_run_01 #1 · played");
-    expect(root.find("native-footstep-surface").children[0]!.textContent).toBe("Surface · auto → Grass");
-    expect(root.find("native-footstep-surface-Grass").dataset.auto).toBe("true");
+    expect(root.find("native-footstep-readout-surface").textContent).toBe("grass · TerrainInfo0");
+    expect(root.find("native-footstep-readout-clip").textContent).toBe("run · grass_run_01 · played");
+    expect(root.find("native-footstep-surface").children[0]!.textContent).toBe("Surface · auto → grass");
     const surface = rows.find(row => row.name === "footsteps.surface")!;
-    expect(surface.value()).toBe("auto → Grass (manual: Default)");
-    expect(rows.find(row => row.name === "footsteps.auto.rule")!.source).toContain("approximation of native deco instance count");
-    expect(rows.find(row => row.name === "footsteps.auto.terrain")!.value()).toBe("GRASS · deco ≈ 3.24 (≥ 2 → Grass)");
+    expect(surface.value()).toBe("auto → grass (manual: Default)");
+    expect(rows.find(row => row.name === "footsteps.auto.rule")!).toMatchObject({ status: "native" });
+    expect(rows.find(row => row.name === "footsteps.auto.rule")!.value()).toBe("grass");
+    expect(rows.find(row => row.name === "footsteps.auto.rule")!.source).toContain("Random 100 (live capture, not serialized)");
+    expect(rows.find(row => row.name === "footsteps.auto.support")!.value()).toBe("Base TerrainInfo0 · foot DefaultPhysicsVolume · body DefaultPhysicsVolume");
+    expect(rows.find(row => row.name === "footsteps.playback")!.value()).toBe("gain 0.980 · radius 30 · non-spatial");
+    expect(rows.find(row => row.name === "footsteps.lastClip")!.value()).toBe("StepSound.Grass.grass_run_01 (played)");
     expect(rows.find(row => row.name === "footsteps.gait")!.value()).toBe("run (clip; clip run)");
     root.find("native-footstep-surface-Ice").click();
     expect(surface.value()).toBe("Ice"); expect(surface.status).toBe("native");
     expect(rows.map(row => row.name)).toEqual(["footsteps.mode", "footsteps.surface", "footsteps.variation", "footsteps.gait", "footsteps.auto.rule",
-      "footsteps.auto.support", "footsteps.auto.supportStepSounds", "footsteps.auto.actor", "footsteps.auto.terrain", "footsteps.renderDecoGrass",
-      "footsteps.bootsLayer", "footsteps.waterTransitions", "footsteps.playback", "footsteps.lastClip"]);
+      "footsteps.auto.support", "footsteps.auto.actor", "footsteps.auto.terrain", "footsteps.bootsLayer", "footsteps.waterTransitions", "footsteps.playback",
+      "footsteps.lastClip"]);
     expect(rows.every(row => ["native", "presentation", "unverified"].includes(row.status) && row.source.length > 0 && typeof row.value() === "string")).toBe(true);
-    expect(rows.find(row => row.name === "footsteps.auto.actor")!.source).toContain("Not ordinary Stone");
+    expect(rows.find(row => row.name === "footsteps.auto.actor")!.source).toContain("DefaultActorRunSound is never read");
     expect(root.all().every(element => (element.textContent ?? "").length < 120)).toBe(true);
   });
 
@@ -131,7 +131,7 @@ describe("footstep dev controls", () => {
     let visible = false;
     const play = vi.fn(() => null);
     const preview = createNativeFootstepPreview(definitions, { play, stopOwner: vi.fn() });
-    const describedSourceGaps = ["stepsounds-no-tile-scoped-source: No tile lists a stepsound package.", "deco-grass-no-tile-scoped-source: No tile lists a deco-grass grid."];
+    const describedSourceGaps = ["stepsound-banks-not-served: No catalog row lists the StepSound banks.", "deco-grass-no-tile-scoped-source: No tile lists a deco-grass grid."];
     const controls = attachNativeFootstepControls(host as unknown as HTMLElement, preview, describedSourceGaps, { refreshMs: 100, isVisible: () => visible });
     const root = controls.element as unknown as FakeElement;
     expect(root.find("native-footstep-mode-manual").disabled).toBe(true);

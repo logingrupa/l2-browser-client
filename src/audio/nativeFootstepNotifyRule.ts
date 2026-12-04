@@ -25,7 +25,7 @@ export const footstepSoundType = { grass: 0, terrainDefault: 1, water: 2, actorD
 export type FootstepSoundType = (typeof footstepSoundType)[keyof typeof footstepSoundType];
 
 export const footstepRandomNotSerializedLabel = "Random 100 (live capture, not serialized)";
-export const footstepRandomNotSerializedValue = 100;
+const footstepRandomNotSerializedValue = 100;
 
 export const footstepNotifyGaps = {
   decoGrassCountUnresolved: "grass count unresolved",
@@ -95,6 +95,15 @@ export interface FootstepNotifyResult {
 }
 
 export type FootstepRandomDraw = () => number;
+
+export function footstepBaseLabel(base: FootstepBase): string {
+  switch (base.kind) {
+    case "none": return "none";
+    case "terrain": return base.actor;
+    case "actor": return base.stepSounds === null ? base.actor : `${base.actor} (StepSound_1..3)`;
+    case "unresolved": return `${base.actor} (${base.gap})`;
+  }
+}
 
 function drawModulo(draw: FootstepRandomDraw, range: number): number {
   const value = draw();

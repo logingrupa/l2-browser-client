@@ -16,6 +16,7 @@ import {
   createMovementPresenter, MovementPresenterError, type MovementIntent, type MovementPresenterInspection, type MovementWalkTrace,
 } from "../scene/world/movement/movementPresenter";
 import type { TileCollisionLoad } from "./tileCollisionCells";
+import type { CollisionPrimitive } from "../scene/world/movement/core/collisionTrace";
 
 export interface WorldMovementOptions {
   readonly adapter: Pick<GameWorldAdapter, "subscribe" | "dispatch">;
@@ -37,6 +38,11 @@ export interface MovementPose {
   readonly isMoving: boolean;
 }
 
+export interface MovementStandingFloor {
+  readonly primitive: CollisionPrimitive;
+  readonly placementId: string | null;
+}
+
 export interface MovementSourceCylinder {
   readonly location: SourcePosition;
   readonly collisionRadiusUnits: number;
@@ -48,7 +54,7 @@ export type CollisionLoadStatus = "loading" | "resident" | "failed";
 export interface WorldMovementCollisionCells extends CollisionWorldInspection {
   readonly status: CollisionLoadStatus;
   readonly failure: string | null;
-  readonly load: TileCollisionLoad | null;
+  readonly load: Omit<TileCollisionLoad, "placementIdByExportIndex"> | null;
 }
 
 export interface WorldMovementInspection {
@@ -66,6 +72,7 @@ export interface WorldMovement {
   advance(frameSeconds: number): void;
   pose(entityId: string): MovementPose | null;
   sourceCylinder(entityId: string): MovementSourceCylinder | null;
+  standingFloor(entityId: string): MovementStandingFloor | null;
   skillCastTurn(entityId: string): SkillCastCasterTurn;
   destinationAlongRay(origin: WorldPosition, direction: WorldPosition): WorldPosition | null;
   constrainFollowCamera(): void;
@@ -80,6 +87,11 @@ export interface WorldMovement {
 const presentedRecordTypes: ReadonlySet<WorldEvent["type"]> = new Set(["spawn", "move", "stop", "correct", "teleport", "despawn"]);
 const rotatorUnitsPerHalfTurn = 32768;
 const groundQueryLimit = 64;
+
+export function placementIdOfFloor(primitive: CollisionPrimitive, load: Pick<TileCollisionLoad, "tileId" | "placementIdByExportIndex"> | null): string | null {
+  if ((primitive.kind !== "static-mesh" && primitive.kind !== "cross-tile-static") || load === null || primitive.tileId !== load.tileId) return null;
+  return load.placementIdByExportIndex.get(primitive.exportIndex) ?? null;
+}
 
 const toRotatorUnits = (radians: number) => Math.round(radians * rotatorUnitsPerHalfTurn / Math.PI);
 
@@ -150,6 +162,11 @@ export function wireWorldMovement(options: WorldMovementOptions): WorldMovement 
       if (pawn === null) return null;
       return { location: { x: pawn.location.x, y: pawn.location.y, z: pawn.location.z }, collisionRadiusUnits: pawn.collisionRadius, yawUnits: pawn.heading };
     },
+    standingFloor(entityId) {
+      const primitive = pawnOf(entityId)?.floor ?? null;
+      if (primitive === null) return null;
+      return { primitive, placementId: placementIdOfFloor(primitive, load) };
+    },
     skillCastTurn: entityId => ({ start: targetEntityId => presenter.startSkillCastTurn(entityId, targetEntityId), end: () => presenter.endSkillCastTurn(entityId) }),
     destinationAlongRay(origin, direction) {
       const bounds = levelBounds();
@@ -206,7 +223,8 @@ export function wireWorldMovement(options: WorldMovementOptions): WorldMovement 
     },
     inspection() {
       return {
-        collisionCells: { ...collisionWorld.inspection(), status, failure, load },
+        collisionCells: { ...collisionWorld.inspection(), status, failure,
+          load: load === null ? null : { tileId: load.tileId, residentCellIds: load.residentCellIds, chunkGaps: load.chunkGaps } },
         presenter: presenter.inspection(), rejectedRecordCount, lastRejectedRecord, lastLocalDestination, dispatchedIntentCounts: { ...dispatchedIntentCounts }, followCamera: { desiredRadius, appliedRadius, hitDistance },
       };
     },

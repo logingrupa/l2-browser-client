@@ -8,7 +8,7 @@ import type { WorldCommand, WorldEvent } from "../../src/world/worldTypes";
 import { sourceHeadingToWorldYaw } from "../../src/world/sourceFrame";
 import { createCollisionWorld, type CollisionWorld } from "../../src/scene/world/movement/core/collisionWorld";
 import { decodeNativeTileCollision, decodeNativeTileCollisionCell } from "../../src/scene/world/movement/core/decodeNativeTileCollision";
-import { wireWorldMovement, type WorldMovement } from "../../src/runtime/worldMovementWiring";
+import { placementIdOfFloor, wireWorldMovement, type WorldMovement } from "../../src/runtime/worldMovementWiring";
 import type { TileCollisionLoad } from "../../src/runtime/tileCollisionCells";
 import type { WorldBounds } from "../../src/scene/world/collisionLevelBounds";
 import { createCollisionWorldNavigation } from "../../src/runtime/collisionWorldNavigation";
@@ -35,7 +35,7 @@ function boxCellLoader(boxes: readonly BoxVolumeDeclaration[], bspTreeArrays?: r
     world.requireCell(fixtureCellId, fixtureFootprint);
     world.addCell(fixtureCellId, decodeNativeTileCollisionCell(readCollisionFixturePayload(emptyChunkArrays()), { cellId: fixtureCellId, tileId: fixtureTileId }));
     world.setCollisionTile(decodeNativeTileCollision(readCollisionFixturePayload(collisionTileArrays(bspTreeArrays, boxes)), fixtureTileId));
-    return { tileId: fixtureTileId, residentCellIds: [fixtureCellId], chunkGaps: [] };
+    return { tileId: fixtureTileId, residentCellIds: [fixtureCellId], chunkGaps: [], placementIdByExportIndex: new Map([[922, "interlude:90_90.StaticMeshActor1910"]]) };
   };
   return { load, resolveLoad };
 }
@@ -86,6 +86,25 @@ describe("world movement wiring", () => {
     expect(movement.inspection().collisionCells).toMatchObject({ status: "resident", failure: null, requiredCellCount: 1, residentCellCount: 1, missingCellIds: [],
       load: { tileId: fixtureTileId, residentCellIds: [fixtureCellId], chunkGaps: [] } });
     expect(movement.inspection().collisionCells.revision).toBeGreaterThan(0);
+  });
+
+  it("exposes the local pawn floor primitive once it stands, and joins only a static mesh of the loaded tile to its placement id", async () => {
+    const { movement, advanceFrames, settle } = await wiredWorld();
+    expect(movement.standingFloor(localPlayerId)).toBeNull();
+    await settle();
+    advanceFrames(2);
+    const floor = movement.inspection().presenter.pawns.find(pawn => pawn.entityId === localPlayerId)!.floor;
+    expect(floor).not.toBeNull();
+    expect(movement.standingFloor(localPlayerId)).toEqual({ primitive: floor, placementId: null });
+    expect(movement.standingFloor("absent")).toBeNull();
+    const load = { tileId: fixtureTileId, placementIdByExportIndex: new Map([[922, "interlude:90_90.StaticMeshActor1910"]]) };
+    expect(placementIdOfFloor({ kind: "static-mesh", tileId: fixtureTileId, cellId: fixtureCellId, placementIndex: 4, exportIndex: 922 }, load))
+      .toBe("interlude:90_90.StaticMeshActor1910");
+    expect(placementIdOfFloor({ kind: "cross-tile-static", tileId: fixtureTileId, placementIndex: 4, exportIndex: 922 }, load)).toBe("interlude:90_90.StaticMeshActor1910");
+    expect(placementIdOfFloor({ kind: "static-mesh", tileId: "20_20", cellId: fixtureCellId, placementIndex: 4, exportIndex: 922 }, load)).toBeNull();
+    expect(placementIdOfFloor({ kind: "static-mesh", tileId: fixtureTileId, cellId: fixtureCellId, placementIndex: 4, exportIndex: 923 }, load)).toBeNull();
+    expect(placementIdOfFloor({ kind: "bsp-tree", tileId: fixtureTileId }, load)).toBeNull();
+    expect(placementIdOfFloor({ kind: "static-mesh", tileId: fixtureTileId, cellId: fixtureCellId, placementIndex: 4, exportIndex: 922 }, null)).toBeNull();
   });
 
   it("poses the initial local pawn and a spawned NPC at their simulated cylinder centre without any move record", async () => {

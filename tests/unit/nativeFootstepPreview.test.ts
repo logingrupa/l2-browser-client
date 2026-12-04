@@ -7,19 +7,15 @@ import type { AssetPackage } from "../../src/assets/package/readAssetPackage";
 import type { WorldAudioPlaybackReceipt } from "../../src/audio/WorldAudioMixer";
 import { createNativeFootstepPreview, NATIVE_FOOTSTEP_WORLD_DEFAULT, type NativeFootstepDefinition, type NativeFootstepEvent,
   type NativeFootstepPreview, type NativeFootstepPreviewOptions } from "../../src/audio/nativeFootstepPreview";
-import type { FootstepGroundContext } from "../../src/audio/footstepSurfaceAuto";
 import { nativeVisualClips, nativeVisualFixture } from "../fixtures/nativeVisualFixture";
 import { unlistedActorMaterialPrograms } from "../fixtures/actorMaterialProgramsFixture";
+import { moveByteOfTestGait, syntheticFootstepBanks, syntheticFootstepNotifyRow, terrainFootstepContext } from "../fixtures/footstepNotifyFixture";
 
 const asset = { manifest: { id: "synthetic:human", kind: "model" }, files: new Map() } as unknown as AssetPackage;
-const arrays = {
-  DefaultRunSound: [{ reference: "Step.Default.Run0", key: "def-run0" }, { reference: "Step.Default.Run1", key: "def-run1" }, { reference: "Step.Default.Run1", key: "def-run1" }],
-  DefaultWalkSound: [{ reference: "Step.Default.Walk0", key: "def-walk0" }, { reference: "Step.Default.Walk1", key: "def-walk1" }, { reference: "Step.Default.Walk2", key: "def-walk2" }],
-  GrassRunSound: [{ reference: "Step.Grass.Run0", key: "grass0" }, { reference: "Step.Grass.Run1", key: "grass1" }, { reference: "Step.Grass.Run2", key: "grass2" }],
-  WaterRunSound: [{ reference: "Step.Water.Run0", key: "water0" }],
-  DefaultActorRunSound: [{ reference: "Step.Actor.Run0", key: "actor0" }],
-};
-const event = (ordinal: number, timeSeconds: number, notify = `Fixture.Footstep${ordinal}`): NativeFootstepEvent => ({ ordinal, timeSeconds, notify, arrays });
+const banks = { ...syntheticFootstepBanks(), DefaultRunSound: ["def-run0", "def-run1", "def-run1"], DefaultWalkSound: ["def-walk0", "def-walk1", "def-walk2"],
+  GrassRunSound: ["grass0", "grass1", "grass2"] };
+const notifyRow = syntheticFootstepNotifyRow(banks);
+const event = (ordinal: number, timeSeconds: number, notify = `Fixture.Footstep${ordinal}`): NativeFootstepEvent => ({ ordinal, timeSeconds, notify, notifyRow });
 const definition = (events: readonly NativeFootstepEvent[] = [event(4, .25), event(7, .75)], patch: Partial<NativeFootstepDefinition> = {}): NativeFootstepDefinition =>
   ({ asset, clip: "Run", durationSeconds: 1, gait: "run", events, ...patch });
 const clock = (elapsedSeconds: number, patch: Partial<NativeActorClock> = {}): NativeActorClock =>
@@ -33,21 +29,20 @@ function mixer(maxOffset = Infinity) {
 }
 const previews: NativeFootstepPreview[] = [];
 function setup(definitions = [definition()], maxOffset = Infinity, options: NativeFootstepPreviewOptions = {}) {
-  const output = mixer(maxOffset), preview = createNativeFootstepPreview(definitions, output, { random: () => 0, ...options });
+  const output = mixer(maxOffset), preview = createNativeFootstepPreview(definitions, output, { random: () => 0,
+    notifyContext: (_owner, gait) => terrainFootstepContext({ moveByte: moveByteOfTestGait(gait) }), soundKey: name => name, ...options });
   previews.push(preview);
   return { output, preview, player: preview.bindActor("human", definitions[0]!.asset) };
 }
 const select = (preview: NativeFootstepPreview) => preview.setSurfaceSelection(NATIVE_FOOTSTEP_WORLD_DEFAULT);
 const off = (preview: NativeFootstepPreview) => preview.setSurfaceSelection({ ...NATIVE_FOOTSTEP_WORLD_DEFAULT, mode: "off" });
-const grassTerrain: FootstepGroundContext = { kind: "terrain", meshName: "terrain", sourceId: "20_20.TerrainInfo0", material: null, nativeXY: [0, 0],
-  decoGrass: { status: "sampled", expected: 4, threshold: 2, grass: true, sector: 0, quad: [0, 0] }, footVolume: null, detail: null };
 afterEach(() => { for (const preview of previews.splice(0)) preview.dispose(); vi.restoreAllMocks(); });
 
 describe("original-notify footstep timing", () => {
   it("starts disabled and consumes off events without replay when enabled", () => {
     const { output, preview, player } = setup();
     expect(preview.inspection()).toMatchObject({ enabled: false, available: 2, played: 0, dropped: 0,
-      nativeBackendVerified: false, nativeAttenuationVerified: false, surfaceSelection: { mode: "off" } });
+      policy: "native-footstep-notify-rule", nativeAttenuationVerified: false, surfaceSelection: { mode: "off" } });
     player.start(clock(0)); player.advance(clock(0), clock(.5));
     expect(output.play).not.toHaveBeenCalled(); expect(preview.inspection().dropped).toBe(1);
     select(preview); player.advance(clock(0), clock(.6)); expect(output.play).not.toHaveBeenCalled();
@@ -142,9 +137,9 @@ describe("original-notify footstep timing", () => {
     expect(output.play).toHaveBeenCalledTimes(2); expect(preview.inspection().recent.at(-1)?.occurrenceTimeSeconds).toBe(2.75);
   });
 
-  it("draws uniform authored-array slots, keeps repeated source slots and changes mode without resetting the clock", () => {
-    const draws = [.5, .9, .1];
-    const { output, preview, player } = setup([definition()], Infinity, { random: () => draws.shift() ?? 0 });
+  it("runs the notify rule with injected appRand draws and changes mode without resetting the clock", () => {
+    const draws = [0, 1, 0, 2];
+    const { output, preview, player } = setup([definition()], Infinity, { appRand: () => draws.shift() ?? 0 });
     select(preview); player.start(clock(0)); player.advance(clock(0), clock(.25));
     expect(output.play.mock.calls[0]![0]).toBe("def-run1");
     const owner = output.play.mock.calls[0]![1]; output.stopOwner.mockClear();
@@ -152,8 +147,9 @@ describe("original-notify footstep timing", () => {
     player.advance(clock(.25), clock(.75)); expect(preview.inspection().recent.at(-1)).toMatchObject({ mode: "manual", reason: "unresolved-selection" });
     select(preview); player.advance(clock(.75), clock(1.25));
     expect(output.play.mock.calls[1]![0]).toBe("def-run1");
-    expect(preview.inspection().recent.map(row => [row.property, row.variationIndex])).toEqual([["DefaultRunSound", 1], [null, null], ["DefaultRunSound", 2]]);
-    expect(preview.inspection().recent.at(-1)).toMatchObject({ group: "LAND", generation: 1, occurrenceTimeSeconds: 1.25 });
+    expect(preview.inspection().recent.map(row => row.branch)).toEqual(["terrain-default", null, "terrain-default"]);
+    expect(preview.inspection().recent.at(-1)).toMatchObject({ generation: 1, occurrenceTimeSeconds: 1.25, random: { value: 100 },
+      context: { moveByte: 1, base: "TerrainInfo0", footVolume: "DefaultPhysicsVolume" } });
     off(preview); player.advance(clock(1.25), clock(1.75)); expect(preview.inspection().recent.at(-1)?.reason).toBe("disabled");
   });
 
@@ -169,11 +165,15 @@ describe("original-notify footstep timing", () => {
     expect(preview.inspection().recent.map(row => row.generation)).toEqual([1, 2, 4]);
   });
 
-  it("leaves missing original array slots unresolved instead of choosing aliases or another variant", () => {
-    const input = definition([{ ...event(4, .25), arrays: { DefRunSound: arrays.DefaultRunSound } }, { ...event(7, .75), arrays: { GrassRunSound: arrays.GrassRunSound } }]);
-    const { output, preview, player } = setup([input]); select(preview); player.start(clock(0)); player.advance(clock(0), clock(.75));
-    expect(output.play).not.toHaveBeenCalled(); expect(preview.inspection().recent.map(row => [row.property, row.reason]))
-      .toEqual([["DefaultRunSound", "unresolved-selection"], ["DefaultRunSound", "unresolved-selection"]]);
+
+  it("keeps a resolved name the store does not serve silent as bank-not-served and names an absent context", () => {
+    const { output, preview, player } = setup([definition()], Infinity, { soundKey: name => name === "def-run0" ? null : name });
+    select(preview); player.start(clock(0)); player.advance(clock(0), clock(.25));
+    expect(output.play).not.toHaveBeenCalled();
+    expect(preview.latest()).toMatchObject({ reason: "bank-not-served", accepted: false, plays: [{ name: "def-run0", key: null, reason: "bank-not-served" }] });
+    const absent = setup([definition()], Infinity, { notifyContext: () => null });
+    select(absent.preview); absent.player.start(clock(0)); absent.player.advance(clock(0), clock(.25));
+    expect(absent.preview.latest()).toMatchObject({ reason: "context-unresolved", branch: null, plays: [] });
   });
 
   it("isolates actor playback owners and makes disposal idempotent without touching other mixer owners", () => {
@@ -187,22 +187,24 @@ describe("original-notify footstep timing", () => {
     expect(output.play).toHaveBeenCalledTimes(3); expect(preview.inspection()).toMatchObject({ disposed: true, enabled: false, activeOwners: 0 });
   });
 
-  it("copies source arrays and dispatch receipts and never binds equipment by matching an asset id", () => {
+
+  it("copies notify rows and dispatch receipts and never binds equipment by matching an asset id", () => {
     const source = { ...structuredClone(definition()), asset };
-    const { output, preview, player } = setup([source], Infinity, { surfaceContext: () => grassTerrain, localPlayer: () => true }); select(preview);
-    (source.events[0]!.arrays.GrassRunSound![0] as { key: string }).key = "corrupt-after-admission";
+    const { output, preview, player } = setup([source], Infinity, { notifyContext: () => terrainFootstepContext({ decoGrassCount: 4 }) }); select(preview);
+    (source.events[0]!.notifyRow.banks.GrassRunSound as string[])[0] = "corrupt-after-admission";
     player.start(clock(0)); player.advance(clock(0), clock(.25)); expect(output.play.mock.calls[0]![0]).toBe("grass0");
     const copy = { ...asset, manifest: { ...asset.manifest } }, equipment = preview.bindActor("equipment", copy);
     equipment.start(clock(0)); equipment.advance(clock(0), clock(1)); expect(output.play).toHaveBeenCalledTimes(1);
-    const inspection = preview.inspection(); (inspection.recent[0] as { surface: string }).surface = "Water";
-    (inspection.recent[0]!.context!.decoGrass as { expected: number }).expected = 0;
-    expect(preview.inspection().recent[0]).toMatchObject({ surface: "Grass", group: "GRASS", context: { decoGrass: { expected: 4 } } });
+    const inspection = preview.inspection(); (inspection.recent[0]!.plays[0] as { name: string }).name = "Water";
+    (inspection.recent[0]!.context as { base: string }).base = "none";
+    expect(preview.inspection().recent[0]).toMatchObject({ branch: "grass", plays: [{ name: "grass0" }], context: { base: "TerrainInfo0" } });
   });
 
   it("rejects ambiguous definitions, duplicate ordinals, invalid onsets and invalid preview choices", () => {
     const output = mixer();
     for (const definitions of [[definition(), definition()], [definition([event(1, .2), event(1, .3)])],
-      [definition([event(1, NaN)])], [definition([event(1, 2)])], [definition([], { durationSeconds: 0 })]]) {
+      [definition([event(1, NaN)])], [definition([event(1, 2)])], [definition([], { durationSeconds: 0 })],
+      [definition([{ ...event(1, .2), notifyRow: { ...notifyRow, banks: { ...banks, WaterRunSound: undefined as never } } }])]]) {
       expect(() => createNativeFootstepPreview(definitions, output)).toThrow("Native footstep preview");
     }
     const { preview } = setup();

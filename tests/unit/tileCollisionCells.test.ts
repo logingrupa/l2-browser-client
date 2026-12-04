@@ -36,6 +36,7 @@ function servedTileStore(chunkCollisions: readonly ChunkCollision[], { pinsTileC
     const chunk = decodeJsonDocument(fixture.chunk.bytes);
     chunk.chunkId = `chunk-0-${row}`;
     chunk.sectorRange = { firstColumn: 0, lastColumn: 0, firstRow: row * 4, lastRow: row * 4 };
+    chunk.models = [stairModel(row)];
     if (collision !== "absent") {
       const stored = storeCollision("native-tile-chunk-collision", collision === "with-terrain" ? collisionChunkFixtureArrays() : collisionArraysWithoutTerrain());
       chunk.collision = { resource: stored.resource, sha256: stored.sha256 };
@@ -62,6 +63,18 @@ function servedTileStore(chunkCollisions: readonly ChunkCollision[], { pinsTileC
   }));
 }
 
+const stairArchiveSha256 = "a".repeat(64);
+function stairModel(row: number): Document {
+  const exportIndex = 920 + row, sourceActor = `${fixtureTileId}.StaticMeshActor${1908 + row}`;
+  return { id: `interlude:stair${row}`, archive: `/l2/${stairArchiveSha256}/asset.l2asset`, archiveSha256: stairArchiveSha256,
+    placements: [{ id: `interlude:${sourceActor}`, modelId: `interlude:stair${row}`, sourceActor, exportIndex, sourceMesh: "Fixture.Stair",
+      matrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1], materialOverrides: [], collision: {} }] };
+}
+
+function fixtureChunkPlacementIds(): Map<number, string> {
+  return new Map([0, 1, 2].map(row => [920 + row, `interlude:${fixtureTileId}.StaticMeshActor${1908 + row}`] as const));
+}
+
 afterEach(() => { vi.unstubAllGlobals(); });
 
 describe("tile collision cell loading", () => {
@@ -70,7 +83,8 @@ describe("tile collision cell loading", () => {
     const world = createCollisionWorld();
     const load = await loadTileCollisionCells(world, fixtureTileId, new AbortController().signal);
     expect(load).toEqual({ tileId: fixtureTileId, residentCellIds: [`${fixtureTileId}/chunk-0-2`], chunkGaps: [
-      { chunkId: "chunk-0-0", reason: "chunk-collision-resource-absent" }, { chunkId: "chunk-0-1", reason: "collision-cell-terrain-absent" }] });
+      { chunkId: "chunk-0-0", reason: "chunk-collision-resource-absent" }, { chunkId: "chunk-0-1", reason: "collision-cell-terrain-absent" }],
+      placementIdByExportIndex: fixtureChunkPlacementIds() });
     expect(world.inspection()).toMatchObject({ requiredCellCount: 1, residentCellCount: 1, missingCellIds: [] });
     expect(world.residentCells().map(cell => cell.cellId)).toEqual([`${fixtureTileId}/chunk-0-2`]);
     expect(world.collisionTile(fixtureTileId)).toMatchObject({ bspTree: { nodeCount: 3 }, volumes: [{ exportIndex: 417 }] });

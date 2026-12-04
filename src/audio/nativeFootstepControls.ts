@@ -2,10 +2,11 @@ import {
   FOOTSTEP_RANDOM_SEED, FOOTSTEP_SURFACES, FOOTSTEP_SURFACE_LABELS, surfaceVariationCount,
   type FootstepEvidenceStatus, type FootstepSurfaceId, type FootstepVariation,
 } from "./footstepSurfaces";
-import { DECO_GRASS_APPROXIMATION_LABEL } from "./footstepDecoGrassField";
 import {
-  NATIVE_FOOTSTEP_MODE_LABELS, NATIVE_FOOTSTEP_NOTIFY, type NativeFootstepDispatch, type NativeFootstepMode, type NativeFootstepPreview,
+  NATIVE_FOOTSTEP_MODE_LABELS, footstepAttenuationLabel, type NativeFootstepDispatch, type NativeFootstepMode, type NativeFootstepPlayDispatch,
+  type NativeFootstepPreview,
 } from "./nativeFootstepPreview";
+import { footstepRandomNotSerializedLabel } from "./nativeFootstepNotifyRule";
 
 export interface NativeFootstepControlRow {
   readonly name: string;
@@ -28,15 +29,15 @@ export interface NativeFootstepControlOptions {
 
 const modeOrder: readonly NativeFootstepMode[] = ["auto", "manual", "off"];
 const modeChipLabels: Readonly<Record<NativeFootstepMode, string>> = { auto: "Auto", manual: "Manual", off: "Off" };
-const contactLabels: Readonly<Record<string, string>> = { terrain: "terrain", "terrain-patch": "terrain patch", placement: "static mesh",
-  bsp: "BSP", mesh: "mesh (no marker)", none: "no contact" };
-const leaf = (reference: string | null) => reference?.split(".").at(-1) ?? "none";
-const NATIVE_ORDER = "Native order (REPORT.md Q1): boots (additive) → support StepSound → water/step volume → non-terrain ACTOR → terrain GRASS/LAND.";
+const leaf = (reference: string | null | undefined) => reference?.split(".").at(-1) ?? "none";
+const nativeNotifyOrder = "Native notify rule (FS-1, FS-2): Random gate, boots (adds a sound), Base StepSound_1..3, foot volume (water, step volume), " +
+  "null Base silent, non-terrain Base DefaultActorWalkSound, terrain grass (local pawn, deco count of at least 2) or default.";
+const surfacePlayOf = (row: NativeFootstepDispatch | null): NativeFootstepPlayDispatch | null => row?.plays.find(play => play.layer === "surface") ?? null;
 
 export function attachNativeFootstepControls(host: HTMLElement, preview: NativeFootstepPreview, describedSourceGaps: readonly string[],
   options: NativeFootstepControlOptions = {}): NativeFootstepControls {
   const lifetime = new AbortController(), signal = lifetime.signal;
-  const library = preview.stepSounds(), auto = preview.autoSurface(), available = preview.inspection().available > 0;
+  const library = preview.stepSounds(), available = preview.inspection().available > 0;
   let bootsLayer = preview.inspection().bootsLayer, lastWaterEvent = "none", latest: NativeFootstepDispatch | null = null;
   let hintTimer: ReturnType<typeof setTimeout> | undefined;
   const root = document.createElement("div");
@@ -87,9 +88,6 @@ export function attachNativeFootstepControls(host: HTMLElement, preview: NativeF
   const modeRow = row("Mode", "footsteps.mode", "native-footstep-mode");
   const modes = chipGroup(modeRow.control, "Footstep mode", modeOrder.map(mode => ({ value: mode, label: modeChipLabels[mode], testid: `native-footstep-mode-${mode}` })),
     mode => { hint.hidden = true; select({ mode }); });
-  const decoRow = row("RenderDeco grass", "footsteps.renderDecoGrass", "native-footstep-render-deco");
-  const deco = chipGroup(decoRow.control, "RenderDeco grass footsteps", [{ value: "on", label: "On", testid: "native-footstep-render-deco-on" },
-    { value: "off", label: "Off", testid: "native-footstep-render-deco-off" }], value => { auto.setRenderDecoGrass(value === "on"); render(); });
   const surfaceRow = row("Surface", "footsteps.surface", "native-footstep-surface", "stacked");
   const surfaces = chipGroup(surfaceRow.control, "Footstep surface",
     FOOTSTEP_SURFACES.map(surface => ({ value: surface, label: FOOTSTEP_SURFACE_LABELS[surface], testid: `native-footstep-surface-${surface}` })),
@@ -122,7 +120,7 @@ export function attachNativeFootstepControls(host: HTMLElement, preview: NativeF
   const waterIn = water("Water_In", "Water in", "native-footstep-water-in"), waterOut = water("Water_Out", "Water out", "native-footstep-water-out");
   const readout = (label: string, key: string) => {
     const { control } = row(label, "footsteps.readout", `native-footstep-readout-row-${key}`), output = document.createElement("output");
-    output.className = "dev-readout"; output.dataset.testid = `native-footstep-readout-${key}`; output.textContent = "—";
+    output.className = "dev-readout"; output.dataset.testid = `native-footstep-readout-${key}`; output.textContent = "-";
     control.append(output);
     return output;
   };
@@ -131,20 +129,16 @@ export function attachNativeFootstepControls(host: HTMLElement, preview: NativeF
   status.className = "dev-note"; status.dataset.tone = "warning"; status.dataset.testid = "native-footstep-status"; root.append(status);
 
   const sourceGapsText = describedSourceGaps.join(" ");
-  const resolvedLabel = (row: NativeFootstepDispatch | null) => row?.surface ? FOOTSTEP_SURFACE_LABELS[row.surface] : row?.reason === "native-silent" ? "silent" : "—";
+  const resolvedLabel = (row: NativeFootstepDispatch | null) => row?.surface ? FOOTSTEP_SURFACE_LABELS[row.surface] : row?.branch ?? "-";
   const render = () => {
     if (signal.aborted) return;
     const selection = preview.surfaceSelection();
     latest = preview.latest();
     check(modes.buttons, selection.mode);
     for (const [mode, button] of modes.buttons) button.disabled = !available || mode === "manual" && !library;
-    check(deco.buttons, auto.renderDecoGrass() ? "on" : "off");
     const manual = selection.mode === "manual";
     check(surfaces.buttons, manual ? selection.surface : null);
-    for (const [surface, button] of surfaces.buttons) {
-      button.disabled = !available || !library || surfaceVariationCount(library, surface as FootstepSurfaceId) === 0;
-      button.dataset.auto = String(selection.mode === "auto" && latest?.mode === "auto" && latest.surface === surface);
-    }
+    for (const [surface, button] of surfaces.buttons) button.disabled = !available || !library || surfaceVariationCount(library, surface as FootstepSurfaceId) === 0;
     surfaceRow.title.textContent = selection.mode === "auto" ? `Surface · auto → ${resolvedLabel(latest?.mode === "auto" ? latest : null)}` :
       manual ? "Surface · manual" : "Surface";
     buildVariations(surfaceVariationCount(library, selection.surface) || 3);
@@ -153,13 +147,12 @@ export function attachNativeFootstepControls(host: HTMLElement, preview: NativeF
     check(boots.buttons, bootsLayer ? "on" : "off");
     for (const button of boots.buttons.values()) button.disabled = !available || !library?.boots.length;
     waterIn.disabled = waterOut.disabled = !library;
-    readSurface.textContent = latest ? latest.mode === "auto" ? latest.resolution?.summary ?? resolvedLabel(latest) :
-      latest.mode === "manual" ? `${resolvedLabel(latest)} · manual` : "off" : "—";
-    readClip.textContent = latest ? `${latest.gait} · ${leaf(latest.reference)}${latest.variationIndex !== null ? ` #${latest.variationIndex + 1}` : ""} · ${latest.reason}` +
-      latest.layers.map(layer => ` + ${layer.kind}${layer.accepted ? "" : " (dropped)"}`).join("") : "—";
+    readSurface.textContent = latest ? latest.mode === "auto" ? `${resolvedLabel(latest)}${latest.context ? ` · ${latest.context.base}` : ""}` :
+      latest.mode === "manual" ? `${resolvedLabel(latest)} · manual` : "off" : "-";
+    readClip.textContent = latest ? `${latest.gait} · ${leaf(surfacePlayOf(latest)?.name)}${latest.variationIndex !== null ? ` #${latest.variationIndex + 1}` : ""} · ${latest.reason}` +
+      latest.plays.filter(play => play.layer === "boots").map(play => ` + boots${play.accepted ? "" : ` (${play.reason})`}`).join("") : "-";
     status.hidden = !sourceGapsText; status.textContent = sourceGapsText;
   };
-  const declared = () => library ? [...library.placements.values()] : [];
   const live = (rows: { name: string; value: () => string; values: string | (() => string); source: string | (() => string); status: FootstepEvidenceStatus | (() => FootstepEvidenceStatus) }[]) =>
     rows.map(entry => ({
       name: entry.name, value: entry.value,
@@ -170,52 +163,45 @@ export function attachNativeFootstepControls(host: HTMLElement, preview: NativeF
   const describe = (): NativeFootstepControlRow[] => live([
     { name: "footsteps.mode", value: () => NATIVE_FOOTSTEP_MODE_LABELS[preview.surfaceSelection().mode],
       values: modeOrder.map(mode => NATIVE_FOOTSTEP_MODE_LABELS[mode]).join(" | "), status: "native",
-      source: `${NATIVE_ORDER} Manual and Off are browser test modes.` },
+      source: `${nativeNotifyOrder} Manual and Off are browser test modes.` },
     { name: "footsteps.surface", value: () => {
       const selection = preview.surfaceSelection(), stored = FOOTSTEP_SURFACE_LABELS[selection.surface];
       return selection.mode === "auto" ? `auto → ${resolvedLabel(preview.latest())} (manual: ${stored})` : selection.mode === "manual" ? stored : `off (manual: ${stored})`;
     },
-    values: FOOTSTEP_SURFACES.map(surface => `${surface} (${surfaceVariationCount(library, surface)})`).join(" | "),
-    status: () => preview.surfaceSelection().mode === "auto" ? preview.latest()?.resolution?.status ?? "presentation" : "native",
-    source: `16 original stepsound.uax groups (${library?.soundCount ?? 0} Sounds${library ? `, package ${library.packageSha256.slice(0, 12)}…` : ""}). ` +
-      "No SurfaceType/material footstep field exists; tapping a surface in Auto switches to Manual." },
+    values: FOOTSTEP_SURFACES.map(surface => `${surface} (${surfaceVariationCount(library, surface)})`).join(" | "), status: "native",
+    source: `16 original stepsound.uax groups for Manual (${library?.soundCount ?? 0} Sounds${library ? `, package ${library.packageSha256.slice(0, 12)}…` : ""}). ` +
+      "Tapping a surface in Auto switches to Manual." },
     { name: "footsteps.variation", value: () => { const value = preview.surfaceSelection().variation; return value === "random" ? "Random" : String(value + 1); },
       values: "Random | 1..N (N = actual clips: Stone 2, others 3)", status: "presentation",
-      source: `Manual only. Random is a uniform slot draw (repeats allowed, like native appRand() % 3) from a seeded generator (seed 0x${FOOTSTEP_RANDOM_SEED.toString(16)}; presentation choice).` },
-    { name: "footsteps.gait", value: () => { const row = preview.latest(); return row ? `${row.gait} (${row.gaitSource}; clip ${row.clipGait})` : "—"; },
+      source: `Manual only. Random is a uniform slot draw from a seeded generator (seed 0x${FOOTSTEP_RANDOM_SEED.toString(16)}; presentation choice).` },
+    { name: "footsteps.gait", value: () => { const row = preview.latest(); return row ? `${row.gait} (${row.gaitSource}; clip ${row.clipGait})` : "-"; },
       values: "walk | run", status: () => preview.latest()?.gaitSource === "clip" ? "unverified" : "native",
-      source: "Controller.MoveType (PMT_SLOW walk, PMT_FAST run) selects the walk/run array; the browser reads the movement state. ACTOR and support StepSounds ignore gait." },
-    { name: "footsteps.auto.rule", value: () => { const row = preview.latest(); return row?.resolution ? `${row.resolution.rule} · ${row.resolution.summary}` : "—"; },
-      values: "support-step-sound | water-volume | step-volume | actor | grass | land | no-support",
-      status: () => preview.latest()?.resolution?.status ?? "presentation", source: () => preview.latest()?.resolution?.reason ?? NATIVE_ORDER },
+      source: "Move byte [pawn+0x14d8]+0x434: 0 walk, 1 run, other values silence the bank sounds. The browser reads the movement state, not the playing clip." },
+    { name: "footsteps.auto.rule", value: () => { const row = preview.latest(); return row?.branch ? `${row.branch}${row.gaps.length ? ` · ${row.gaps.join(", ")}` : ""}` : "-"; },
+      values: "gate-rejected | base | base-unresolved | water | water-silent | step-volume | volume-unresolved | no-base | actor-default | grass | terrain-default",
+      status: () => preview.latest()?.gaps.length ? "unverified" : "native",
+      source: () => `${nativeNotifyOrder} ${preview.latest()?.random?.source ?? footstepRandomNotSerializedLabel}.` },
     { name: "footsteps.auto.support", value: () => {
       const context = preview.latest()?.context;
-      return context ? [contactLabels[context.kind] ?? context.kind, context.sourceId ?? context.meshName, context.material].filter(Boolean).join(" · ") : "—";
-    }, values: Object.values(contactLabels).join(" | "), status: "unverified",
-    source: "Accepted browser movement support (WorldGroundContact controlling sample), standing in for native Pawn.Base; seeded at spawn." },
-    { name: "footsteps.auto.supportStepSounds", value: () => `${declared().length} placements · ${[...new Set(declared().flatMap(row => row.references))].join(", ") || "none"}`,
-      values: "StepSound_1 (2/3) | StepSound_3 (1/3); StepSound_2 never", status: "native",
-      source: `StaticMeshActor StepSound_1..3 in maps/20_20.unr (${library?.sectionManifestSha256 ? `section ${library.sectionManifestSha256.slice(0, 12)}…` : "not staged"}), staged by the stepsound package; AStaticMeshActor::GetStepSoundData 0x106f42e0.` },
-    { name: "footsteps.auto.actor", value: () => "Stone_Hard_Walk_01..03 (walk array, both gaits)", values: "ACTOR", status: "native",
-      source: "Non-terrain support without a StepSound (other meshes, movers; BSP conditional) → ACTOR = DefaultActorWalkSound; DefActorRun is never read. Not ordinary Stone." },
-    { name: "footsteps.auto.terrain", value: () => {
-      const reading = preview.latest()?.context?.decoGrass;
-      return reading ? `${reading.grass ? "GRASS" : "LAND"} · deco ≈ ${reading.expected.toFixed(2)} (≥ ${reading.threshold} → Grass)` : "LAND unless the deco gate passes";
-    }, values: "GRASS (Grass walk/run) | LAND (Default walk/run)", status: "presentation",
-    source: `${DECO_GRASS_APPROXIMATION_LABEL}. Native: GetDecoLayerAlpha counts generated instances within 64 units XY in the nearest sector; > 1 → GRASS, local player only.` },
-    { name: "footsteps.renderDecoGrass", value: () => auto.renderDecoGrass() ? "on" : "off", values: "on | off (default on)", status: "presentation",
-      source: `RenderDeco grass footsteps. Native decorations exist only with Option.ini RenderDeco on (retained Option.ini: True); off → terrain is always LAND. ${DECO_GRASS_APPROXIMATION_LABEL}.` },
+      return context ? `Base ${context.base} · foot ${context.footVolume ?? "none"} · body ${context.bodyVolume ?? "none"}` : "-";
+    }, values: "Base actor · foot volume · body volume", status: "native",
+    source: "Base is the movement floor primitive (BSP is LevelInfo, static meshes join the served StepSound_1..3 placement slots). Foot volume at Location.z - CollisionHeight, body volume at Location." },
+    { name: "footsteps.auto.actor", value: () => "Stone_Hard_Walk_01..03 (DefaultActorWalkSound, both gaits)", values: "actor-default", status: "native",
+      source: "A non-terrain Base whose getter returns no Sound plays DefaultActorWalkSound in both gaits; DefaultActorRunSound is never read." },
+    { name: "footsteps.auto.terrain", value: () => "default unless the deco count reaches 2", values: "grass (Grass walk/run) | terrain-default (Default walk/run)", status: "unverified",
+      source: "Grass needs the local pawn and GetDecoLayerAlpha >= 2. The deco count is not served (grass count unresolved), so terrain plays the default bank." },
     { name: "footsteps.bootsLayer", value: () => bootsLayer ? "on" : "off", values: "on | off (default off)", status: "presentation",
-      source: "Native boots (SoundableBootsClassID) add a sound and continue the chain; the browser layers stepsound.noise_boots.noise_01..03 (item boot lists not staged)." },
+      source: "Manual test layer of stepsound.noise_boots.noise_01..03. Auto boots follow the equipped feet item armorgrp item_sound, which is not wired yet (boots-item-not-wired)." },
     { name: "footsteps.waterTransitions", value: () => lastWaterEvent, values: "Water_In | Water_Out", status: "presentation",
-      source: "stepsound.water.Water_In/Water_Out test actions; Auto fires them on WATER transitions. 20_20 has no water volumes." },
+      source: "stepsound.water.Water_In/Water_Out test actions." },
     { name: "footsteps.playback", value: () => {
-      const spatial = preview.latest()?.spatial;
-      return spatial ? `gain ${spatial.gain.toFixed(3)} · ${Math.round(spatial.distanceUnits)} units` : `gain ${(NATIVE_FOOTSTEP_NOTIFY.volume / 255).toFixed(3)} · non-spatial`;
-    }, values: `Volume ${NATIVE_FOOTSTEP_NOTIFY.volume}/255 · Radius ${NATIVE_FOOTSTEP_NOTIFY.radius}`, status: "presentation",
-    source: "At the pawn Location with the notify's Volume 250 / Radius 30. Attenuation reuses the ambient curve (ALAudio actor-source gain unproved); listener = local pawn (presentation choice)." },
-    { name: "footsteps.lastClip", value: () => preview.latest()?.reference ?? "—", values: "exact original object path", status: "native",
-      source: "Exact original Sound object played (unchanged PCM WAV payload)." },
+      const play = surfacePlayOf(preview.latest());
+      if (!play) return "-";
+      return play.spatial ? `gain ${play.spatial.gain.toFixed(3)} · ${Math.round(play.spatial.distanceUnits)} units` : `gain ${play.gain.toFixed(3)} · radius ${play.radius ?? "default"} · non-spatial`;
+    }, values: "Volume/255 · Radius as authored · pitch 1", status: "presentation",
+    source: `At the pawn Location with the notify Volume and Radius. Attenuation is a ${footstepAttenuationLabel}; listener = local pawn.` },
+    { name: "footsteps.lastClip", value: () => { const play = surfacePlayOf(preview.latest()); return play ? `${play.name} (${play.reason})` : "-"; },
+      values: "exact original object path", status: "native", source: "Exact original Sound object the rule resolved, and whether its bytes are served." },
   ]);
   host.append(root);
   render();

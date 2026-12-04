@@ -13,6 +13,7 @@ export interface TileCollisionLoad {
   readonly tileId: string;
   readonly residentCellIds: readonly string[];
   readonly chunkGaps: readonly TileCollisionChunkGap[];
+  readonly placementIdByExportIndex: ReadonlyMap<number, string>;
 }
 
 const collisionResourceKind = "native-tile-collision";
@@ -44,5 +45,6 @@ export async function loadTileCollisionCells(world: CollisionWorld, tileId: stri
   for (const { cell, ownership } of ownedCells) world.requireCell(cell.cellId, ownership);
   for (const { cell } of ownedCells) world.addCell(cell.cellId, cell);
   if (ownedCells.length > 0) world.setCollisionTile(collisionTile);
-  return { tileId, residentCellIds: ownedCells.map(({ cell }) => cell.cellId), chunkGaps };
+  const placementIdByExportIndex = new Map(chunks.flatMap(chunk => chunk.models.flatMap(model => model.placements.map(placement => [placement.exportIndex, placement.id] as const))));
+  return { tileId, residentCellIds: ownedCells.map(({ cell }) => cell.cellId), chunkGaps, placementIdByExportIndex };
 }

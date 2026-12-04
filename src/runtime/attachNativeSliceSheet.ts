@@ -4,13 +4,12 @@ import type { NativePlayerProfile } from "../assets/native/loadNativePlayerProfi
 import type { NativeClipPreviewHub } from "../assets/native/nativeClipPreview";
 import type { resolveNativeLocomotionClips } from "../assets/native/nativeLocomotion";
 import { isNativeSliceAdapterWithSourcedSpeed, type NativeSliceAdapter, type NativeSliceAdapterWithSourcedSpeed } from "../world/NativeSliceAdapter";
-import type { WorldGroundContact } from "../world/WorldNavigation";
 import type { EntityRegistry } from "../entities/EntityRegistry";
 import type { WorldInterface } from "../ui/WorldInterface";
 import type { DevGroup, DevSection } from "../ui/devSheet/DevSheet";
 import type { VariableInfo } from "../ui/devSheet/types";
 import type { createNativeFootstepPreview } from "../audio/nativeFootstepPreview";
-import type { createFootstepGroundSampler } from "../audio/footstepSurfaceGround";
+import { footstepBaseLabel, type FootstepNotifyContext, type FootstepPhysicsVolume } from "../audio/nativeFootstepNotifyRule";
 import { attachWorldAudioControls } from "../audio/worldAudioControls";
 import { attachNativeFootstepControls } from "../audio/nativeFootstepControls";
 import { attachNativeLocomotionControls } from "../ui/nativeLocomotionControls";
@@ -30,7 +29,7 @@ import { nativeWorldLocationTitles } from "./nativeWorldLocationTitles";
 import type { DisplayGammaControl } from "../materials/ue2/babylon/displayGammaPostProcess";
 import type { SpawnedActorSounds } from "./spawnedActorSoundWiring";
 import { describeCombatSounds } from "./combatSoundVariables";
-import { decoGrassSourceGap, describeSandboxWorldSourceGap, footstepNotifiesSourceGap, footstepSourceGaps } from "./sandboxWorldSourceGaps";
+import { decoGrassSourceGap, describeSandboxWorldSourceGap, footstepSourceGaps, stepVolumeSourceGap } from "./sandboxWorldSourceGaps";
 
 export interface NativeSliceSheetContext {
   scene: Scene;
@@ -50,8 +49,7 @@ export interface NativeSliceSheetContext {
   world: NativeSliceWorld;
   audio: NativeSliceAudio;
   footsteps: ReturnType<typeof createNativeFootstepPreview>;
-  footstepGround: ReturnType<typeof createFootstepGroundSampler>;
-  localSurfaceContact: () => WorldGroundContact | null;
+  localFootstepContext: () => FootstepNotifyContext | null;
   combatSounds: Pick<SpawnedActorSounds, "combatInspection">;
   effects: NativeSliceEffects;
   cameraControls: NativeSliceCameraControls;
@@ -132,7 +130,7 @@ function attachSourcedGaitCard(gaitGroup: DevGroup, adapter: NativeSliceAdapterW
 }
 
 function attachMovementSection(section: DevSection, context: NativeSliceSheetContext, tools: NativeSliceSheetTools, gaitVariables: () => VariableInfo[]): void {
-  const { adapter, footsteps, footstepGround, audio, ui } = context;
+  const { adapter, footsteps, audio, ui } = context;
   const { describe } = tools;
   const gaitGroup = section.group("gait", "Walk / run"), groundGroup = section.group("ground", "Ground under fighter");
   const footstepGroup = section.group("footsteps", "Footsteps");
@@ -141,26 +139,29 @@ function attachMovementSection(section: DevSection, context: NativeSliceSheetCon
     gaitGroup.note(`speed-unresolved: ${adapter.speedProfile.source}`, { tone: "warning", testId: "native-speed-unresolved", title: "Walk / run",
       hint: `No sourced server speed exists for ${context.playerProfile.name}, so the adapter refuses move-local and the gait card is not shown.`, variables: gaitVariables });
   }
-  const groundContext = () => footstepGround.describe(context.localSurfaceContact());
-  const resolvedSurface = () => footsteps.autoSurface().resolve(groundContext());
-  groundGroup.readout({ label: "Ground", testId: "native-ground-readout", value: () => resolvedSurface().summary,
-    hint: "Live support under the fighter (seeded at spawn, then from accepted moves) and what Auto footsteps resolve for it in the native order.",
-    variables: () => [
-      { name: "ground.contact", value: () => groundContext().kind, values: "terrain | terrain-patch | placement | bsp | mesh | none", source: "WorldGroundContact (accepted capsule support) standing in for native Pawn.Base", status: "unverified" },
-      { name: "ground.source", value: () => groundContext().sourceId ?? groundContext().meshName ?? "-", values: "placement / BSP / terrain id", source: "mesh metadata markers", status: "native" },
-      { name: "ground.material", value: () => groundContext().material ?? "-", values: "support triangle material", source: "Not read by the native footstep notify (no material footstep field exists)", status: "unverified" },
-      { name: "ground.decoGrass", value: () => { const reading = groundContext().decoGrass; return reading ? `${reading.expected.toFixed(2)} expected (${reading.grass ? "≥" : "<"} ${reading.threshold}) · sector ${reading.sector ?? "-"}` : "-"; },
-        values: "expected deco instances within 64 units XY", source: describeSandboxWorldSourceGap(decoGrassSourceGap), status: "presentation" },
-      { name: "ground.autoSurface", value: () => `${resolvedSurface().rule} · ${resolvedSurface().summary}`, values: "native order: support StepSound → volumes → ACTOR → GRASS/LAND",
-        source: resolvedSurface().reason, status: resolvedSurface().status },
-    ] });
+  const volumeLabel = (volume: FootstepPhysicsVolume | null) =>
+    volume === null ? "none" : `${volume.name} · water ${volume.water ?? "unresolved"} · step ${volume.stepVolume ?? "not served"}`;
+  groundGroup.readout({ label: "Ground", testId: "native-ground-readout", value: () => {
+    const footstepContext = context.localFootstepContext();
+    return footstepContext ? footstepBaseLabel(footstepContext.base) : "no local pawn";
+  },
+  hint: "The local pawn's native Base and physics volumes that the footstep notify rule reads.",
+  variables: () => [
+    { name: "ground.base", value: () => { const footstepContext = context.localFootstepContext(); return footstepContext ? footstepBaseLabel(footstepContext.base) : "-"; },
+      values: "none | TerrainInfo | LevelInfo | static mesh placement | unresolved", source: "Movement floor primitive standing in for native Pawn.Base", status: "native" },
+    { name: "ground.footVolume", value: () => volumeLabel(context.localFootstepContext()?.footVolume ?? null), values: "governing physics volume",
+      source: `Highest-priority physics volume at Location.z - CollisionHeight (APawn::SetZone). ${describeSandboxWorldSourceGap(stepVolumeSourceGap)}`, status: "native" },
+    { name: "ground.bodyVolume", value: () => volumeLabel(context.localFootstepContext()?.bodyVolume ?? null), values: "governing physics volume",
+      source: "Highest-priority physics volume at Location (APawn::SetZone)", status: "native" },
+    { name: "ground.decoGrass", value: () => "unresolved", values: "generated deco instances within 64 units XY",
+      source: describeSandboxWorldSourceGap(decoGrassSourceGap), status: "unverified" },
+  ] });
   const footstepControls = attachNativeFootstepControls(footstepGroup.element, footsteps, footstepSourceGaps.map(describeSandboxWorldSourceGap),
     { isVisible: () => ui.sheet.isOpen });
   context.addRelease(() => footstepControls.dispose());
   const footstepCards: [string, string, string[], string?][] = [
-    ["footsteps.mode", "Footstep mode", ["footsteps.mode"], "Auto follows the native order: boots, the support's own StepSound, water/step volumes, ACTOR (Stone_Hard walk set) on other support, then GRASS or LAND on terrain. Steps always fire at the original notify times."],
-    ["footsteps.renderDecoGrass", "RenderDeco grass footsteps", ["footsteps.renderDecoGrass", "footsteps.auto.terrain"], "On terrain the local player hears Grass where the expected decoration count within 64 units reaches 2, else Default. Approximation of the native deco instance count - the browser does not render decorations."],
-    ["footsteps.surface", "Surface", ["footsteps.surface", "footsteps.auto.supportStepSounds", "footsteps.auto.actor", "footsteps.auto.terrain"], "All 16 original stepsound.uax groups (Water_Shalow keeps its spelling). Tapping one while Auto is on switches to Manual."],
+    ["footsteps.mode", "Footstep mode", ["footsteps.mode", "footsteps.auto.actor", "footsteps.auto.terrain"], "Auto runs the native notify rule: Random gate, boots, the Base's own StepSound_1..3, foot and body volumes, then DefaultActorWalkSound on other non-terrain Bases or grass and default on terrain. Steps fire at the original notify times."],
+    ["footsteps.surface", "Surface", ["footsteps.surface"], "All 16 original stepsound.uax groups for Manual (Water_Shalow keeps its spelling). Tapping one while Auto is on switches to Manual."],
     ["footsteps.variation", "Variation", ["footsteps.variation"], "Manual clip choice from the actual clips: ordinary Stone has two, the other surfaces three."],
     ["footsteps.bootsLayer", "Boot noise", ["footsteps.bootsLayer"]],
     ["footsteps.waterTransitions", "Water test", ["footsteps.waterTransitions"]],
@@ -265,7 +266,7 @@ export function attachNativeSliceSheet(context: NativeSliceSheetContext): Native
   const gaitVariables = (): VariableInfo[] => [
     { name: "movement.gait", value: () => adapter.locomotionMode, values: locomotionClips.walkClip ? "walk | run" : "run", source: "set-locomotion command → source walk/run clip", status: "native" },
     { name: "movement.walkClip", value: () => locomotionClips.walkClip ?? "unavailable", values: "original clip name",
-      source: locomotionClips.walkSource === "profile-alias" ? `profile WalkAnimName[0] alias (${footstepNotifiesSourceGap.gap}: walking is silent)` : "actor animation archive + footstep notify pair", status: "native" },
+      source: locomotionClips.walkSource === "profile-alias" ? "profile WalkAnimName[0] alias (no null-Sound walk and run notify rows for this character: walking is silent)" : "actor animation archive + footstep notify pair", status: "native" },
     { name: "movement.runClip", value: () => locomotionClips.runClip, values: "original clip name", source: "player profile run clip (RunAnimName[0])", status: "native" },
     movementSpeedVariable(adapter, playerProfile.sourceUnitsPerMetre),
     { name: "movement.clipRate", value: () => "1.0", values: "1.0 × NonAttackSpeedRate (1.0)", source: "UpdateMovementAnimation 0x10624cc0: walk/run clips are not stretched to the travel speed", status: "native" },

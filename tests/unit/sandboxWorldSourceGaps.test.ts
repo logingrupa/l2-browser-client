@@ -1,11 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
-  decoGrassSourceGap, describeSandboxWorldSourceGap, footstepNotifiesSourceGap, footstepSourceGaps, sandboxWorldSourceGaps, sectionFlamesSourceGap, stepSoundsSourceGap,
+  bootsItemSourceGap, decoGrassSourceGap, describeSandboxWorldSourceGap, explicitSoundNotifySourceGap, footstepAttenuationSourceGap, footstepSourceGaps,
+  sandboxWorldSourceGaps, sectionFlamesSourceGap, stepSoundBanksSourceGap, stepVolumeSourceGap,
 } from "../../src/runtime/sandboxWorldSourceGaps";
 
 describe("sandbox world source gaps", () => {
-  it("names footsteps, stepsounds and deco grass always and section flames only when the loaded section lists no flame placements", () => {
-    expect(footstepSourceGaps).toEqual([footstepNotifiesSourceGap, stepSoundsSourceGap, decoGrassSourceGap]);
+  it("names the unserved footstep sources always and section flames only when the loaded section lists no flame placements", () => {
+    expect(footstepSourceGaps).toEqual([stepSoundBanksSourceGap, explicitSoundNotifySourceGap, decoGrassSourceGap, bootsItemSourceGap, stepVolumeSourceGap,
+      footstepAttenuationSourceGap]);
+    expect(footstepSourceGaps.map(sourceGap => sourceGap.gap)).toEqual(["stepsound-banks-not-served", "explicit-sound-notify-unverified",
+      "deco-grass-no-tile-scoped-source", "boots-item-not-wired", "step-volume-not-served", "footstep-attenuation-unverified"]);
     expect(sandboxWorldSourceGaps(true, null)).toEqual([...footstepSourceGaps, sectionFlamesSourceGap]);
     expect(sandboxWorldSourceGaps(false, null)).toEqual(footstepSourceGaps);
     expect(sandboxWorldSourceGaps(false, "static-mesh-materials-resource-absent")).toEqual([
