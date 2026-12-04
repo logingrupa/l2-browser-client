@@ -185,7 +185,8 @@ export function attachNativeFootstepControls(host: HTMLElement, preview: NativeF
       const context = preview.latest()?.context;
       return context ? `Base ${context.base} · foot ${context.footVolume ?? "none"} · body ${context.bodyVolume ?? "none"}` : "-";
     }, values: "Base actor · foot volume · body volume", status: "native",
-    source: "Base is the movement floor primitive (BSP is LevelInfo, static meshes join the served StepSound_1..3 placement slots). Foot volume at Location.z - CollisionHeight, body volume at Location." },
+    source: "Base is the movement floor primitive (BSP is LevelInfo, static meshes join the served StepSound_1..3 placement slots, movers, blocking volumes and pawns "
+      + "inherit the null GetStepSoundData, FS-3 q3). Foot volume at Location.z - CollisionHeight, body volume at Location." },
     { name: "footsteps.auto.actor", value: () => "Stone_Hard_Walk_01..03 (DefaultActorWalkSound, both gaits)", values: "actor-default", status: "native",
       source: "A non-terrain Base whose getter returns no Sound plays DefaultActorWalkSound in both gaits; DefaultActorRunSound is never read." },
     { name: "footsteps.auto.terrain", value: () => "silent for the local pawn until the deco count is served", values: "grass (Grass walk/run) | terrain-default (Default walk/run) | terrain-unresolved",

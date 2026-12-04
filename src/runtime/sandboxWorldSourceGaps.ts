@@ -31,6 +31,12 @@ export const footstepAttenuationSourceGap: SandboxWorldSourceGap = {
     + "that the footstep notify reaches that path is not verified.",
 };
 
+export const inheritedStepSoundBaseCaptureSourceGap: SandboxWorldSourceGap = {
+  gap: "mover-blocking-volume-base-capture-pending",
+  reason: "Mover, BlockingVolume and Pawn Bases inherit the null AActor GetStepSoundData and fall through to the volume checks and DefaultActorWalkSound "
+    + "(rea-in/20261204-footstep-fs3 q3 8feb3e76); no natural standing capture on a mover or a blocking volume confirms it yet.",
+};
+
 export const decoGrassSourceGap: SandboxWorldSourceGap = {
   gap: "deco-grass-no-tile-scoped-source",
   reason: "No tile lists a deco-grass grid, so local-pawn terrain footsteps stay silent as terrain-unresolved instead of choosing grass or default.",
@@ -46,7 +52,8 @@ export function describeSandboxWorldSourceGap(sourceGap: SandboxWorldSourceGap):
 }
 
 export const footstepSourceGaps: readonly SandboxWorldSourceGap[] = [
-  stepSoundBanksSourceGap, explicitSoundCaptureSourceGap, decoGrassSourceGap, bootsItemSourceGap, stepVolumeSourceGap, footstepAttenuationSourceGap,
+  stepSoundBanksSourceGap, explicitSoundCaptureSourceGap, inheritedStepSoundBaseCaptureSourceGap, decoGrassSourceGap, bootsItemSourceGap, stepVolumeSourceGap,
+  footstepAttenuationSourceGap,
 ];
 
 export function sandboxWorldSourceGaps(

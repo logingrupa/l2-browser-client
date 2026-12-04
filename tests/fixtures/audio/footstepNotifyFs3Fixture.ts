@@ -30,6 +30,16 @@ export interface FootstepNotifyFs3Fixture {
   readonly engineDllSha256: string;
   readonly randomClassDefault: RandomClassDefaultPin;
   readonly explicitSoundNotify: ExplicitSoundNotifyPin;
+  readonly inheritedStepSoundData: {
+    readonly answer: string;
+    readonly vtableSlot: string;
+    readonly inheritedNullSlots: Readonly<Record<string, string>>;
+    readonly inheritedTarget: string;
+    readonly nullReturn: string;
+    readonly staticMeshActorOverride: string;
+    readonly notifyCall: string;
+    readonly unresolved: string;
+  };
 }
 
 export const fs3Fixture = JSON.parse(fixtureText) as FootstepNotifyFs3Fixture;

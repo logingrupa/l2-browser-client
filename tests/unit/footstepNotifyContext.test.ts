@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
-  defaultPhysicsVolume, footstepBaseOfFloor, footstepContextGaps, footstepNotifyContextOfPawn, footstepPhysicsVolumeAt,
+  defaultPhysicsVolume, footstepBaseOfFloor, footstepContextGaps, footstepNotifyContextOfPawn, footstepPhysicsVolumeAt, inheritedStepSoundDataSource,
 } from "../../src/runtime/footstepNotifyContext";
+import { resolveFootstepNotify } from "../../src/audio/nativeFootstepNotifyRule";
+import { fs3Fixture } from "../fixtures/audio/footstepNotifyFs3Fixture";
+import { syntheticFootstepNotifyRow, terrainFootstepContext } from "../fixtures/footstepNotifyFixture";
 import type { FootstepMeshStepSounds } from "../../src/audio/nativeFootstepNotifyRule";
 import { fixtureTileId } from "../fixtures/movement/movementCollisionFixtures";
 import { boxVolumeWorld, pawnRules, physicsBox, waterBox } from "../fixtures/movement/pawnWorldFixtures";
@@ -26,14 +29,27 @@ describe("footstep Base from the movement floor", () => {
       .toEqual({ kind: "actor", actor: "interlude:20_20.StaticMeshActor956", stepSounds: null });
   });
 
-  it("names an unjoined static mesh, unavailable placement sounds and every Base class whose getter is unresolved", () => {
+  it("names an unjoined static mesh and unavailable placement sounds", () => {
     expect(footstepBaseOfFloor({ primitive: staticMesh, placementId: null }, meshStepSounds))
       .toEqual({ kind: "unresolved", actor: "20_20 export 922", gap: footstepContextGaps.staticMeshPlacementUnresolved });
     expect(footstepBaseOfFloor({ primitive: staticMesh, placementId: "interlude:20_20.StaticMeshActor1910" }, null))
       .toMatchObject({ kind: "unresolved", gap: footstepContextGaps.placementStepSoundsUnavailable });
-    for (const primitive of [{ kind: "volume" as const, tileId: "20_20", volumeIndex: 2, exportIndex: 417 },
-      { kind: "mover" as const, tileId: "20_20", cellId: "c", moverIndex: 0, exportIndex: 733 }, { kind: "pawn" as const, pawnIndex: 1 }]) {
-      expect(footstepBaseOfFloor({ primitive, placementId: null }, meshStepSounds)).toMatchObject({ kind: "unresolved", gap: "base-class-step-sound-unresolved" });
+  });
+
+  it("gives a BlockingVolume, Mover or Pawn Base the inherited null AActor GetStepSoundData, so it falls through to DefaultActorWalkSound (FS-3 q3)", () => {
+    const pinned = fs3Fixture.inheritedStepSoundData;
+    expect(Object.keys(pinned.inheritedNullSlots)).toEqual(["LevelInfo", "Mover", "BlockingVolume", "Volume", "Pawn", "TerrainInfo"]);
+    for (const pin of [pinned.staticMeshActorOverride, pinned.inheritedTarget, pinned.nullReturn, pinned.notifyCall, fs3Fixture.answers[pinned.answer]!.slice(0, 8)]) {
+      expect(inheritedStepSoundDataSource).toContain(pin);
+    }
+    const bases = [{ kind: "volume" as const, tileId: "20_20", volumeIndex: 2, exportIndex: 417 },
+      { kind: "mover" as const, tileId: "20_20", cellId: "c", moverIndex: 0, exportIndex: 733 }, { kind: "pawn" as const, pawnIndex: 1 }]
+      .map(primitive => footstepBaseOfFloor({ primitive, placementId: null }, meshStepSounds));
+    expect(bases).toEqual([{ kind: "actor", actor: "20_20 volume export 417", stepSounds: null },
+      { kind: "actor", actor: "20_20 mover export 733", stepSounds: null }, { kind: "actor", actor: "pawn 1", stepSounds: null }]);
+    for (const base of bases) {
+      expect(resolveFootstepNotify(syntheticFootstepNotifyRow(), terrainFootstepContext({ base, moveByte: 1 }), () => 0))
+        .toMatchObject({ branch: "actor-default", gaps: [], plays: [{ layer: "surface", name: "StepSound.DefaultActorWalkSound.0" }] });
     }
   });
 });

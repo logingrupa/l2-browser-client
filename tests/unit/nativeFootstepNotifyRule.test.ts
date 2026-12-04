@@ -302,10 +302,10 @@ describe("foot and body volume", () => {
 describe("Base", () => {
   const terrainContext = capturedContext(fixture.steps.find(step => step.branch === "terrainDefault")!);
 
-  it("is silent with a null Base and names an unresolved Base class", () => {
+  it("is silent with a null Base and names an unresolved Base", () => {
     expect(resolveFootstepNotify(notifyRow, { ...terrainContext, base: { kind: "none" } }, scriptedDraws([0]))).toMatchObject({ branch: "no-base", plays: [] });
-    expect(resolveFootstepNotify(notifyRow, { ...terrainContext, base: { kind: "unresolved", actor: "Mover3", gap: "base-class-step-sound-unresolved" } }, scriptedDraws([0])))
-      .toMatchObject({ branch: "base-unresolved", plays: [], gaps: ["base-class-step-sound-unresolved"] });
+    expect(resolveFootstepNotify(notifyRow, { ...terrainContext, base: { kind: "unresolved", actor: "20_20 export 922", gap: "static-mesh-placement-unresolved" } }, scriptedDraws([0])))
+      .toMatchObject({ branch: "base-unresolved", plays: [], gaps: ["static-mesh-placement-unresolved"] });
   });
 
   it("plays DefaultActorWalkSound on a non-terrain Base without slots in both gaits", () => {

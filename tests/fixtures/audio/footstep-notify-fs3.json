@@ -151,5 +151,22 @@
    "sha256": "7da3918be423d81dbeb44a24efdfbe19f7adafcbeccf71be065e66a64c04f3ed",
    "bytes": 24168
   }
+ },
+ "inheritedStepSoundData": {
+  "answer": "q3.json",
+  "vtableSlot": "0x134",
+  "inheritedNullSlots": {
+   "LevelInfo": "0x10864340",
+   "Mover": "0x10869b88",
+   "BlockingVolume": "0x1086c548",
+   "Volume": "0x1086b9d8",
+   "Pawn": "0x10866d20",
+   "TerrainInfo": "0x1087dd70"
+  },
+  "inheritedTarget": "0x1030fbaf",
+  "nullReturn": "0x10327700",
+  "staticMeshActorOverride": "0x10865260",
+  "notifyCall": "0x106bec65",
+  "unresolved": "Natural mover and blocking-volume standing captures outstanding."
  }
 }

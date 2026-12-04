@@ -9,10 +9,13 @@ import type { FootstepGait } from "../audio/footstepSurfaces";
 import type { MovementStandingFloor } from "./worldMovementWiring";
 
 export const footstepContextGaps = {
-  baseClassStepSoundUnresolved: "base-class-step-sound-unresolved",
   staticMeshPlacementUnresolved: "static-mesh-placement-unresolved",
   placementStepSoundsUnavailable: "placement-step-sounds-unavailable",
 } as const;
+
+export const inheritedStepSoundDataSource = "Only StaticMeshActor overrides GetStepSoundData (vtable +0x134 at 0x10865260); LevelInfo, Mover, "
+  + "BlockingVolume, Volume, Pawn and TerrainInfo inherit AActor 0x1030fbaf -> 0x10327700 xor eax,eax, and the notify call at 0x106bec65 falls through on null "
+  + "(Engine.dll 4dd2f63c; rea-in/20261204-footstep-fs3 q3 8feb3e76)";
 
 const levelInfoBaseActor = "LevelInfo";
 const terrainBaseActor = "TerrainInfo";
@@ -20,13 +23,15 @@ export const defaultPhysicsVolume: FootstepPhysicsVolume = { name: "DefaultPhysi
 
 const moveByteOfGait: Readonly<Record<FootstepGait, number>> = { walk: 0, run: 1 };
 
+const inheritedNullStepSoundBase = (actor: string): FootstepBase => ({ kind: "actor", actor, stepSounds: null });
+
 export type FootstepMeshStepSoundSource = ((placementId: string) => FootstepMeshStepSounds | null) | null;
 
 export function footstepBaseOfFloor(floor: MovementStandingFloor | null, meshStepSounds: FootstepMeshStepSoundSource): FootstepBase {
   if (floor === null) return { kind: "none" };
   const primitive = floor.primitive;
   switch (primitive.kind) {
-    case "bsp-tree": return { kind: "actor", actor: levelInfoBaseActor, stepSounds: null };
+    case "bsp-tree": return inheritedNullStepSoundBase(levelInfoBaseActor);
     case "terrain": return { kind: "terrain", actor: terrainBaseActor };
     case "static-mesh":
     case "cross-tile-static": {
@@ -35,9 +40,9 @@ export function footstepBaseOfFloor(floor: MovementStandingFloor | null, meshSte
       if (meshStepSounds === null) return { kind: "unresolved", actor, gap: footstepContextGaps.placementStepSoundsUnavailable };
       return { kind: "actor", actor, stepSounds: meshStepSounds(floor.placementId) };
     }
-    case "volume": return { kind: "unresolved", actor: `${primitive.tileId} volume export ${primitive.exportIndex}`, gap: footstepContextGaps.baseClassStepSoundUnresolved };
-    case "mover": return { kind: "unresolved", actor: `${primitive.tileId} mover export ${primitive.exportIndex}`, gap: footstepContextGaps.baseClassStepSoundUnresolved };
-    case "pawn": return { kind: "unresolved", actor: `pawn ${primitive.pawnIndex}`, gap: footstepContextGaps.baseClassStepSoundUnresolved };
+    case "volume": return inheritedNullStepSoundBase(`${primitive.tileId} volume export ${primitive.exportIndex}`);
+    case "mover": return inheritedNullStepSoundBase(`${primitive.tileId} mover export ${primitive.exportIndex}`);
+    case "pawn": return inheritedNullStepSoundBase(`pawn ${primitive.pawnIndex}`);
   }
 }
 
