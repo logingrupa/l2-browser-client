@@ -6,7 +6,8 @@ import shutil
 from typing import NamedTuple
 from unittest.mock import patch
 
-from native_store import cold_file_moves, cold_move_manifest, cold_move_schedule, durable_cold_copies, grouped_name_removal, linked_file_copy
+from native_store import (cold_file_moves, cold_move_manifest, cold_move_schedule, drive_media, durable_cold_copies, grouped_name_removal,
+                          linked_file_copy)
 from native_store.unit_ledger import MACHINE_SCHEDULE_EXIT_INSIDE_WINDOW, MACHINE_SCHEDULE_EXIT_OUTSIDE_WINDOW
 
 CHURCH_RELAY_DISK_WINDOW = {'host': 'DATABASE-PC', 'drive': 'D:', 'days': ['Thu'], 'start': '19:00', 'end': '21:30',
@@ -100,6 +101,14 @@ def is_on_the_d_drive(path):
     return str(path).upper().startswith('D:')
 
 
+def cold_roots_allowed_on_the_ssd_drive_of(test_case, path):
+    replacements = (patch.object(cold_file_moves, 'SSD_COLD_ROOT_DRIVES', (Path(path).absolute().drive.upper(),)),
+                    patch.object(drive_media, 'drive_incurs_seek_penalty', return_value=False))
+    for replacement in replacements:
+        replacement.start()
+        test_case.addCleanup(replacement.stop)
+
+
 class ColdRootFillingAfterTheFirstCall:
     def __init__(self, test_case, cold_root, free_bytes_before, free_bytes_after, module, function_name):
         self.cold_root, self.free_bytes_before, self.free_bytes_after, self.calls_made = Path(cold_root).absolute(), free_bytes_before, free_bytes_after, []
@@ -129,6 +138,7 @@ class DDriveFixture:
         self.temporary_file = durable_cold_copies.tempfile.NamedTemporaryFile
         replacements = (
             patch.object(cold_file_moves.shutil, 'disk_usage', side_effect=self.disk_usage_of),
+            patch.object(drive_media, 'drive_incurs_seek_penalty', return_value=False),
             patch.object(cold_file_moves, 'nearest_existing_ancestor', side_effect=self.nearest_existing_ancestor_of),
             patch.object(linked_file_copy, 'paths_are_on_one_volume', side_effect=self.volume_check),
             patch.object(cold_file_moves.os, 'stat', side_effect=self.stat_of),

@@ -7,13 +7,14 @@ from pathlib import Path
 import shutil
 from typing import NamedTuple
 
+from native_store import drive_media
 from native_store.interprocess_lock import INTERPROCESS_LOCK_FOLDER_NAME
 from native_store import linked_file_copy
 from native_store.store_paths import REPARSE_POINT_ATTRIBUTE
 from native_store.unit_ledger import BATCH_MINIMUM_FREE_BYTES, nearest_existing_ancestor
 from native_store.verified_file_writes import sha256_of_file
 
-HOT_DRIVES = ('C:',)
+SSD_COLD_ROOT_DRIVES = ('D:', 'E:')
 D_DRIVE_COLD_ROOT_FREE_BYTES_FLOOR = 100 * 1024 ** 3
 COLD_ROOT_FREE_BYTES_FLOOR_BY_DRIVE = {'D:': D_DRIVE_COLD_ROOT_FREE_BYTES_FLOOR}
 COLD_MOVES_FOLDER_NAME = 'cold-moves'
@@ -63,10 +64,18 @@ def folder_file_paths(folder):
             yield Path(entry.path)
 
 
-def require_cold_root_off_the_hot_drive(cold_root):
+def require_cold_root_on_an_ssd(cold_root):
     cold_root = Path(cold_root).absolute()
-    if cold_root.drive.upper() in HOT_DRIVES:
-        raise ColdArtifactsError(f'the cold root must not be on the hot drive {cold_root.drive}: {cold_root}')
+    drive = cold_root.drive.upper()
+    if drive not in SSD_COLD_ROOT_DRIVES:
+        raise ColdArtifactsError(f'a cold root lives only on the SSDs {", ".join(SSD_COLD_ROOT_DRIVES)}, never on the hot drive C: or a hard drive: '
+                                 f'{cold_root}')
+    try:
+        incurs_seek_penalty = drive_media.drive_incurs_seek_penalty(drive)
+    except OSError as error:
+        raise ColdArtifactsError(f'the media type of {drive} cannot be read, so {cold_root} is refused as a cold root: {error}') from error
+    if incurs_seek_penalty:
+        raise ColdArtifactsError(f'{drive} reports a seek penalty, so it is a hard drive and {cold_root} is refused as a cold root')
     return cold_root
 
 
@@ -75,7 +84,7 @@ def plan_runs_in_any_window():
 
 
 def require_cold_root(cold_root, folder):
-    cold_root = require_cold_root_off_the_hot_drive(cold_root)
+    cold_root = require_cold_root_on_an_ssd(cold_root)
     if linked_file_copy.paths_are_on_one_volume(folder, cold_root):
         raise ColdArtifactsError(f'the cold root is on the volume of the moved folder: {cold_root}')
     return cold_root
@@ -161,4 +170,5 @@ def grouped_by_key(files, group_key_of):
 def require_cold_free_bytes(cold_root, needed_bytes):
     free_bytes, cold_floor = shutil.disk_usage(nearest_existing_ancestor(Path(cold_root))).free, cold_root_free_bytes_floor(cold_root)
     if needed_bytes + cold_floor > free_bytes:
-        raise ColdArtifactsError(f'{needed_bytes} bytes plus the floor of {cold_floor} exceed the {free_bytes} free bytes of {cold_root}')
+        raise ColdArtifactsError(f'{needed_bytes} bytes plus the floor of {cold_floor} exceed the {free_bytes} free bytes of {cold_root}: '
+                                 f'ask the owner for room on an SSD, since a hard drive is never a cold root')

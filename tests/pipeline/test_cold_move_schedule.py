@@ -42,8 +42,8 @@ class ColdMoveScheduleTests(unittest.TestCase):
         exit_code, schedule, message = read_drive_schedule('D:', schedule_command_at(THURSDAY_EVENING_WINDOW_START))
         self.assertEqual((exit_code, schedule['activeWindow']['reason']), (MACHINE_SCHEDULE_EXIT_INSIDE_WINDOW, 'church livestream relay VM disk'))
         self.assertIn('inside church livestream relay VM disk window Thu 19:00-21:30 Riga', message)
-        self.assertEqual(read_drive_schedule('Y:', schedule_command_at(THURSDAY_EVENING_WINDOW_START))[0], MACHINE_SCHEDULE_EXIT_OUTSIDE_WINDOW)
-        self.assertEqual(read_drive_schedule('Y:', schedule_command_at(SUNDAY_MORNING_WINDOW_START))[0], MACHINE_SCHEDULE_EXIT_INSIDE_WINDOW)
+        self.assertEqual(read_drive_schedule('E:', schedule_command_at(THURSDAY_EVENING_WINDOW_START))[0], MACHINE_SCHEDULE_EXIT_OUTSIDE_WINDOW)
+        self.assertEqual(read_drive_schedule('E:', schedule_command_at(SUNDAY_MORNING_WINDOW_START))[0], MACHINE_SCHEDULE_EXIT_INSIDE_WINDOW)
         exit_code, schedule, _ = read_machine_schedule(schedule_command_at(THURSDAY_EVENING_WINDOW_START))
         self.assertEqual((exit_code, sorted(schedule)), (MACHINE_SCHEDULE_EXIT_OUTSIDE_WINDOW, ['activeWindow', 'host', 'rigaTime']))
 
@@ -164,7 +164,7 @@ class ColdMoveScheduleTests(unittest.TestCase):
         self.assertEqual(set(cold_copies_read), {'first.bin'})
 
     def test_the_drive_of_a_cold_location_is_its_upper_case_letter(self):
-        self.assertEqual((cold_drive_of('d:/l2b-cold'), cold_drive_of(Path('Y:/l2b-cold/history'))), ('D:', 'Y:'))
+        self.assertEqual((cold_drive_of('d:/l2b-cold'), cold_drive_of(Path('e:/l2b-cold/history'))), ('D:', 'E:'))
 
 
 if __name__ == '__main__':

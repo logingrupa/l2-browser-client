@@ -12,7 +12,7 @@ sys.path.insert(0, str(SCRIPTS_ROOT))
 
 from native_store.cold_file_moves import (COLD_MOVES_FOLDER_NAME, ColdArtifactsError, distinct_bytes, emptied_folder_candidates,
                                           first_name_by_source_file, folder_file_paths, free_space_report, freed_bytes, remove_emptied_folders,
-                                          plan_runs_in_any_window, require_cold_free_bytes, require_cold_root, require_cold_root_off_the_hot_drive,
+                                          plan_runs_in_any_window, require_cold_free_bytes, require_cold_root, require_cold_root_on_an_ssd,
                                           surveyed_file)
 from native_store.cold_move_manifest import (COLD_ARTIFACTS_MOVE_KIND, COLD_MANIFEST_NAME, bytes_already_in_cold_folder, move_files_to_cold_folder,
                                              read_cold_manifest, run_cold_folder_restore)
@@ -26,7 +26,7 @@ from native_store.repository_pinned_paths import is_pinned, pinned_paths_message
 from native_store.store_paths import refuse_reparse_points
 from native_store.unit_ledger import run_at_below_normal_priority
 
-COLD_ARTIFACTS_DESCRIPTION = ('Move a cold artifacts folder of a lane or worktree checkout to a cold root off C:: copy every file with fsync, '
+COLD_ARTIFACTS_DESCRIPTION = ('Move a cold artifacts folder of a lane or worktree checkout to a cold root on the SSD D: or E:: copy every file with fsync, '
                               'verify each copy from disk, write a manifest beside the copies and a pointer in artifacts/cold-moves durably, then '
                               'remove the source names. A folder holding a path or SHA-256 name the scripts, recipes or tests pin stays. --plan '
                               'reports files, bytes and the bytes the source volume would free; --restore brings a moved folder back.')
@@ -164,7 +164,7 @@ def finish_an_interrupted_removal(folder, cold_folder, window_guard):
 
 def move_cold_folder(folder, cold_root):
     folder = require_movable_folder(folder)
-    window_guard = start_cold_move_window_guard(require_cold_root_off_the_hot_drive(cold_root), 'cold artifacts move')
+    window_guard = start_cold_move_window_guard(require_cold_root_on_an_ssd(cold_root), 'cold artifacts move')
     cold_root = require_cold_root(cold_root, folder)
     cold_folder = cold_folder_of(cold_root, folder)
     with held_lane_locks_of(folder):

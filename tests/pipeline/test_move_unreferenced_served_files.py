@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 sys.path.insert(0, str(ROOT / 'tests' / 'pipeline'))
 
-from native_store import cold_file_moves, cold_move_manifest, move_unreferenced_served_files as served_prune_command
+from native_store import cold_move_manifest, move_unreferenced_served_files as served_prune_command
 from native_store.cold_file_moves import D_DRIVE_COLD_ROOT_FREE_BYTES_FLOOR, ColdArtifactsError
 from native_store.cold_move_schedule import ColdMoveStoppedForWindowError, ColdMoveWindowRefusedError
 from support.cold_move_windows import WindowAfterTheFirstCall, cold_root_with_free_bytes
@@ -23,6 +23,7 @@ from native_store.unit_ledger import BATCH_MINIMUM_FREE_BYTES
 from native_store.verified_file_writes import sha256_hex
 from support.cold_move_windows import (GIBIBYTE, FakeColdMoveSchedule, d_drive_with_free_bytes, schedule_inside_the_church_relay_disk_window,
                                        window_after_the_first_cold_copy, window_after_the_first_removed_group)
+from support.cold_move_windows import cold_roots_allowed_on_the_ssd_drive_of
 from support.second_volume_simulation import simulate_a_second_volume
 from support.shared_lane_fixture import link_count, payload_of, write_file
 from test_merge_lane_store import LaneStoreFixture
@@ -68,9 +69,7 @@ class ServedStorePruneTests(unittest.TestCase):
 
     def simulate_a_cold_volume(self):
         simulate_a_second_volume(self)
-        hot_drives = patch.object(cold_file_moves, 'HOT_DRIVES', ())
-        hot_drives.start()
-        self.addCleanup(hot_drives.stop)
+        cold_roots_allowed_on_the_ssd_drive_of(self, self.cold_root)
 
     def approved_names_sha256(self):
         return plan_served_prune(self.served_root, self.catalog_sha256, self.script_checkout, names_out=self.approved_names)['namesSha256']

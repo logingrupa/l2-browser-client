@@ -14,7 +14,7 @@ sys.path.insert(0, str(ROOT / 'tests' / 'pipeline'))
 
 from native_assets import publish_content_folder, sha
 from native_assets_lib.gltf import json_bytes
-from native_store import cold_file_moves, cold_move_manifest, durable_cold_copies
+from native_store import cold_move_manifest, durable_cold_copies
 from native_store.cold_file_moves import D_DRIVE_COLD_ROOT_FREE_BYTES_FLOOR, ColdArtifactsError
 from native_store.cold_move_schedule import ColdMoveStoppedForWindowError, ColdMoveWindowRefusedError
 from native_store.converter_cache_identity import current_converter_identity
@@ -28,6 +28,7 @@ from native_store.unit_ledger import BATCH_MINIMUM_FREE_BYTES
 from support.cold_move_windows import (GIBIBYTE, FakeColdMoveSchedule, cold_root_with_free_bytes, d_drive_with_free_bytes,
                                        schedule_inside_the_church_relay_disk_window, window_after_the_first_cold_copy,
                                        window_after_the_first_removed_group)
+from support.cold_move_windows import cold_roots_allowed_on_the_ssd_drive_of
 from support.second_volume_simulation import simulate_a_second_volume
 from support.shared_lane_fixture import file_number, link_count, payload_of, write_file
 from test_merge_lane_store import LANE_MODEL_RECORD, LANE_SCRATCH_FILES, MODEL_VERSION_ONE_RECORD, LaneStoreFixture, relative_resource
@@ -123,9 +124,7 @@ class LaneHistoryTestCase(unittest.TestCase):
 
     def simulate_a_cold_volume(self):
         simulate_a_second_volume(self)
-        hot_drives = patch.object(cold_file_moves, 'HOT_DRIVES', ())
-        hot_drives.start()
-        self.addCleanup(hot_drives.stop)
+        cold_roots_allowed_on_the_ssd_drive_of(self, self.cold_root)
 
     def reviewed_plan(self, move_linked_stale_folders=False):
         names_path = self.temporary_root / 'approved' / f'names-{len(self.approved_name_files)}.tsv'
