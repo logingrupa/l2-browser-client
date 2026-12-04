@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ActorClipClock, ActorClipListing } from "../../src/animation/actorClipPlayback";
 import type { SkillCastEvent } from "../../src/effects/skillCastPresentation";
+import type { NativeCombatSelection } from "../../src/audio/loadNativeCombatAudio";
+import { nativePlaySoundGain } from "../../src/audio/nativePlaySoundGain";
 import type { SpawnedActorSoundsOutcome } from "../../src/audio/spawnedActorSoundCues";
 import { readSkillSoundRowCatalog } from "../../src/audio/skillSoundRowSelection";
 import { skillSoundStageGaps } from "../../src/audio/skillSoundStages";
@@ -9,7 +11,8 @@ import type { WorldEvent } from "../../src/world/worldTypes";
 import { animationFamiliesDocument, packageWithAnimationFamilies } from "./support/nativeAnimationFamiliesFixture";
 import {
   powerStrikeRowJoin, servedPowerStrikeCastSoundKey, servedPowerStrikeRowBundle, servedPowerStrikeRowBundleKey, servedPowerStrikeRowEntityKey,
-  servedPowerStrikeShotSoundKey, servedPowerStrikeVolumeByte, skillSoundRowCatalogIndex,
+  servedPowerStrikeShotSoundKey, servedPowerStrikeVolumeByte, skillSoundCasterMeshTypeSelection, skillSoundMemberSelection, skillSoundRowBundle,
+  skillSoundRowCatalogIndex,
 } from "./support/servedPowerStrikeSkillSoundRowFixture";
 import { servedAttackShot167Record, servedSpecialAttackClip } from "./support/servedSpecialAttackClipFixture";
 import { servedPowerStrikeRow } from "./support/servedSkillgrpFixture";
@@ -19,6 +22,10 @@ import {
 } from "./support/skillSoundStagesHarness";
 
 const powerStrikeGain = 250 / 255 * Math.fround(0.2);
+const fixtureMemberOneKey = "native-combat:fixture-cast-member-1";
+const fixtureMemberTwoKey = "native-combat:fixture-cast-member-2";
+const fixtureCasterMeshTypeVoiceKey = "native-combat:fixture-mfighter-cast-voice";
+const fixtureExplosionKey = "native-combat:fixture-explosion-member-0";
 const servedPowerStrikeMagicType = servedPowerStrikeRow.cast_style;
 const frameSeconds = 1 / 60;
 
@@ -55,10 +62,54 @@ describe("skill sound stages", () => {
     expect(lastCast.stages.map(fired => fired.raceVoice)).toEqual([{ status: "no-voice", meshType: 0, meshClass: reviewedFighterMeshClass },
       { status: "no-voice", meshType: 0, meshClass: reviewedFighterMeshClass }]);
     expect(sounds.inspection()).toMatchObject({ casts: 1, played: 2, dropped: 0, soundVolume: { value: Math.fround(0.2) },
-      gaps: ["skill-sound-stage-member-use-unverified", "skill-sound-stage-1-init-emitter-gate-unported",
+      gaps: ["explosion-stage-caller-untraced", "skill-sound-stage-1-init-emitter-gate-unported",
         "skill-sound-race-voice-mesh-index-assumes-unflagged-caster:+0x694&4", "skill-sound-race-voice-owner-pawn-unstaged:+0x718",
         "skill-sound-race-voice-flagged-caster-default-untraced:+0x698"] });
     expect(skillSoundStageGaps).not.toContain("skill-sound-stage-1-actor-unwired");
+    expect(skillSoundStageGaps).not.toContain("skill-sound-stage-member-use-unverified");
+  });
+
+  it("plays every resolved member of a stage in file order at its own row volume and radius, then the caster mesh type voice", async () => {
+    const castMember = (member: number, key: string, soundVolume: number, soundRadius: number) =>
+      skillSoundMemberSelection("cast", member, key, { soundVolume, soundRadius });
+    const memberOne = castMember(1, fixtureMemberOneKey, 120, 20), memberTwo = castMember(2, fixtureMemberTwoKey, 200, 30);
+    const memberZero = castMember(0, servedPowerStrikeCastSoundKey, 250, 40);
+    const casterMeshTypeVoice = skillSoundCasterMeshTypeSelection("cast", 0, reviewedFighterMeshClass, fixtureCasterMeshTypeVoiceKey, { soundVolume: 90, soundRadius: 60 });
+    const { sounds, voices, cast, stage } = wireSounds({ loadRowBundle: () => Promise.resolve({
+      bundle: skillSoundRowBundle([memberTwo, casterMeshTypeVoice, memberZero, memberOne]), reason: null }) });
+    cast();
+    await settle();
+    stage(initTransition);
+    expect(voices.map(voice => voice.key)).toEqual([servedPowerStrikeCastSoundKey, fixtureMemberOneKey, fixtureMemberTwoKey, fixtureCasterMeshTypeVoiceKey]);
+    expect(voices.map(voice => voice.options.gain)).toEqual([[250, 40], [120, 20], [200, 30], [90, 60]]
+      .map(([volumeByte, radiusUnits]) => nativePlaySoundGain(volumeByte!, radiusUnits!, 0).gain));
+    expect(sounds.inspection().lastCast!.stages[0]!.members.map(member => [member.member, member.gain.volumeByte, member.gain.radiusUnits]))
+      .toEqual([[0, 250, 40], [1, 120, 20], [2, 200, 30]]);
+    expect(sounds.inspection().lastCast!.stages[0]!.raceVoice).toMatchObject({ status: "played", voiceId: 4 });
+    const unresolvedMemberOne: NativeCombatSelection = { ...memberOne, roles: { cast: { ...memberOne.roles.cast!, slots: [],
+      unadmitted: [{ index: 0, reference: "Fixture.cast_1", status: "unresolved" }] } } };
+    const withUnresolvedMember = wireSounds({ loadRowBundle: () => Promise.resolve({ bundle: skillSoundRowBundle([memberTwo, unresolvedMemberOne, memberZero]),
+      reason: null }) });
+    withUnresolvedMember.cast();
+    await settle();
+    withUnresolvedMember.stage(initTransition);
+    expect(withUnresolvedMember.voices.map(voice => voice.key)).toEqual([servedPowerStrikeCastSoundKey, fixtureMemberTwoKey]);
+    expect(withUnresolvedMember.sounds.inspection().lastCast?.gaps).toEqual(["skill-sound-member-unadmitted:skill-sound-row-2-skillsoundgrp-cast-member-1:0"]);
+  });
+
+  it("plays no explosion member and names stage 3 unplayed while no caller of the explosion stage is traced", async () => {
+    const explosionMember = skillSoundMemberSelection("explosion", 0, fixtureExplosionKey, { soundVolume: 250, soundRadius: 40 });
+    const { sounds, voices, cast, stage } = wireSounds({
+      rows: readSkillSoundRowCatalog(skillSoundRowCatalogIndex([{ entityCatalogKey: servedPowerStrikeRowEntityKey,
+        join: { ...powerStrikeRowJoin, stageByRole: { ...powerStrikeRowJoin.stageByRole, explosion: 3 } } }])),
+      loadRowBundle: () => Promise.resolve({ bundle: skillSoundRowBundle([...servedPowerStrikeRowBundle().selections, explosionMember]), reason: null }) });
+    cast();
+    await settle();
+    stage(initTransition);
+    stage(shotTransition);
+    expect(voices.map(voice => voice.key)).toEqual([servedPowerStrikeCastSoundKey, servedPowerStrikeShotSoundKey]);
+    expect(sounds.inspection().lastCast?.gaps).toEqual(["skill-sound-role-stage-unplayed:explosion:3"]);
+    expect(sounds.inspection().gaps).toContain("explosion-stage-caller-untraced");
   });
 
 

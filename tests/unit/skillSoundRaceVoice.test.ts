@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { NativeCombatAudioBundle, NativeCombatSelection } from "../../src/audio/loadNativeCombatAudio";
 import { parseSkillSoundCasterMeshTypes, skillSoundCasterMeshTypeOfClass } from "../../src/audio/skillSoundCasterMeshTypes";
-import { servedPowerStrikeCastSoundKey, servedPowerStrikeRowBundle, servedPowerStrikeShotSoundKey } from "./support/servedPowerStrikeSkillSoundRowFixture";
+import {
+  servedPowerStrikeCastSoundKey, servedPowerStrikeRowBundle, servedPowerStrikeShotSoundKey, skillSoundCasterMeshTypeSelection, skillSoundRowBundle,
+} from "./support/servedPowerStrikeSkillSoundRowFixture";
 import { initTransition, reviewedFighterMeshClass, settle, shotTransition, wireSounds } from "./support/skillSoundStagesHarness";
 
 const fixtureThrowVoiceKey = "native-combat:fixture-mfighter-throw-voice";
@@ -13,17 +15,11 @@ const voiceBankNumeric = { soundVolume: servedPowerStrikeRowSoundVolumeByte, sou
 
 function throwVoiceSelection(meshType: number, meshClass: string, key: string, numeric: Readonly<Record<string, number>> = voiceBankNumeric,
   unadmittedIndexes: readonly number[] = [], role: "cast" | "shot" = "shot"): NativeCombatSelection {
-  const id = `skill-sound-row-2-skillsoundgrp-${role}-caster-mesh-type-${meshType}`;
-  return { id, kind: "skill", label: `skillsoundgrp row 2 (skill 3 level 1) ${role} caster mesh type ${meshType} (${meshClass})`, table: "skillsoundgrp",
-    rowOrdinal: 2, skillId: 3, level: 1, sourceObject: meshClass, numeric, roles: { [role]: { selection: id, table: "skillsoundgrp", field: `throw_bank_${meshType}`,
-      unadmitted: unadmittedIndexes.map(index => ({ index, reference: `Fixture.unadmitted_${meshType}_${index}`, status: "unresolved" })), slots: [{ index: 0, reference: `Fixture.throw_${meshType}`, object: `fixture.voice.throw_${meshType}`, status: "exact-identity",
-        sourcePointer: `/data/skillsound/2/throw_bank_${meshType}`, key }] } } };
+  return skillSoundCasterMeshTypeSelection(role, meshType, meshClass, key, numeric, unadmittedIndexes);
 }
 
 function bundleWithThrowVoices(...raceVoices: NativeCombatSelection[]): NativeCombatAudioBundle {
-  const served = servedPowerStrikeRowBundle();
-  return { ...served, selections: [...served.selections, ...raceVoices],
-    sounds: [...served.sounds, ...raceVoices.map((selection, index) => ({ key: Object.values(selection.roles)[0]!.slots[0]!.key, bytes: new Uint8Array([3 + index]) }))] };
+  return skillSoundRowBundle([...servedPowerStrikeRowBundle().selections, ...raceVoices]);
 }
 
 describe("skill sound race voice", () => {

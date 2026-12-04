@@ -9,9 +9,9 @@ import type { NativeCombatAudioBundle, NativeCombatSoundSet } from "./loadNative
 import type { NativePawnSoundLedger } from "./nativePawnSounds";
 import { distanceUnitsBetween, nativePlaySoundGain, playSoundVolumeArgument } from "./nativePlaySoundGain";
 import {
-  appRandPercentRange, attackHitBranch, attackItemSoundSettings, attackVoiceSoundSettings, damageSoundSettings, defenseSoundSettings,
-  isNoneSoundName, isNpcPawn, npcAttackItemNoneNameReason, percentGatePasses, roleSoundSet, spawnedActorCombatNamedGaps,
-  type CombatNamedGap, type CombatPlaySoundSettings, type CombatSettingsRead,
+  appRandPercentRange, attackHitBranch, attackItemSoundSettings, attackMissNoImpactSoundRoute, attackVoiceSoundSettings, damageSoundSettings,
+  defenseSoundSettings, isNoneSoundName, isNpcPawn, npcAttackItemNoneNameReason, percentGatePasses, roleSoundSet, skillShotHitSoundRoute,
+  spawnedActorCombatNamedGaps, spawnedActorCombatVerifiedSilentRoutes, type CombatNamedRoute, type CombatPlaySoundSettings, type CombatSettingsRead,
 } from "./spawnedActorCombatRoutes";
 import { nativeAppRandSource } from "./nativeAppRand";
 import type { WorldAudioMixer, WorldAudioVector } from "./WorldAudioMixer";
@@ -55,12 +55,14 @@ export interface SpawnedActorCombatSoundsInspection {
   readonly dropped: number;
   readonly pendingAttackers: readonly string[];
   readonly recent: readonly SpawnedActorCombatSoundRecord[];
-  readonly namedGaps: readonly CombatNamedGap[];
+  readonly namedGaps: readonly CombatNamedRoute[];
+  readonly verifiedSilentRoutes: readonly CombatNamedRoute[];
   readonly randomSource: string;
 }
 
 export interface SpawnedActorCombatSounds {
   recordAttack(attack: AttackEvent): void;
+  recordSkillCast(casterId: string): void;
   update(): void;
   release(entityId: string): void;
   inspection(): SpawnedActorCombatSoundsInspection;
@@ -225,7 +227,7 @@ export function createSpawnedActorCombatSounds(options: SpawnedActorCombatSounds
     const { attack } = attempt, targetActor = options.actor(attack.targetId);
     if (!targetActor) { remember(attempt, { role: "defense", pawnId: attack.targetId, outcome: "listed", detail: `attack-target-absent:${attack.targetId}` }); return; }
     const target = targetActor.entity, branch = attackHitBranch(attack.flags, attack.soulshot);
-    if (branch === "miss") { remember(attempt, { role: "miss", pawnId: target.id, outcome: "listed", detail: "attack-miss-sound-route-unverified" }); return; }
+    if (branch === "miss") { remember(attempt, { role: "miss", pawnId: target.id, outcome: "skipped", detail: attackMissNoImpactSoundRoute.name }); return; }
     const targetBundle = loadedBundleOrReason(targetActor.sounds, `actor-sounds-key-absent:${target.id}`);
     if (branch === "shield") remember(attempt, { role: "shield", pawnId: target.id, outcome: "listed", detail: "shield-defense-fallback" });
     else if (branch === "critical") remember(attempt, { role: "critical", pawnId: target.id, outcome: "listed", detail: "equipped-item-bundles-not-built:[EtcSound] CriticalSound" });
@@ -257,6 +259,13 @@ export function createSpawnedActorCombatSounds(options: SpawnedActorCombatSounds
         cursor: createClipCueCursor(clip => pending.notifiesByClip?.get(clip) ?? []) };
       pendingByAttacker.set(attack.attackerId, pending);
     },
+    recordSkillCast(casterId) {
+      const pending = pendingByAttacker.get(casterId);
+      if (disposed || !pending) return;
+      pendingByAttacker.delete(casterId);
+      remember({ attack: pending.attack, notify: "no notify", offsetSeconds: 0 },
+        { role: "attack", pawnId: casterId, outcome: "skipped", detail: skillShotHitSoundRoute.name });
+    },
     update() {
       if (disposed) return;
       for (const [attackerId, pending] of [...pendingByAttacker]) {
@@ -278,7 +287,8 @@ export function createSpawnedActorCombatSounds(options: SpawnedActorCombatSounds
     },
     release,
     inspection: () => ({ policy: "spawned-actor-combat-sounds", played, dropped, pendingAttackers: [...pendingByAttacker.keys()],
-      recent: recent.map(record => ({ ...record })), namedGaps: spawnedActorCombatNamedGaps, randomSource: nativeAppRandSource }),
+      recent: recent.map(record => ({ ...record })), namedGaps: spawnedActorCombatNamedGaps,
+      verifiedSilentRoutes: spawnedActorCombatVerifiedSilentRoutes, randomSource: nativeAppRandSource }),
     dispose() {
       if (disposed) return;
       disposed = true;

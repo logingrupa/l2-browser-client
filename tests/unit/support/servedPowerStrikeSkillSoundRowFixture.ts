@@ -10,22 +10,40 @@ export const servedPowerStrikeVolumeByte = 250;
 export const servedPowerStrikeRadiusUnits = 40;
 export const powerStrikeRowJoin: NativeSkillSoundRowJoin = { skillId: 3, level: 1, stageByRole: { cast: 1, shot: 2 } };
 
-function memberSelection(role: "cast" | "shot", field: string, reference: string, object: string, key: string,
+function memberSelection(role: string, member: number, field: string, reference: string, object: string, key: string,
   numeric: Readonly<Record<string, number>>): NativeCombatSelection {
-  const id = `skill-sound-row-2-skillsoundgrp-${role}-member-0`;
-  return { id, kind: "skill", label: `skillsoundgrp row 2 (skill 3 level 1) ${role} member 0`, table: "skillsoundgrp", rowOrdinal: 2, skillId: 3, level: 1,
+  const id = `skill-sound-row-2-skillsoundgrp-${role}-member-${member}`;
+  return { id, kind: "skill", label: `skillsoundgrp row 2 (skill 3 level 1) ${role} member ${member}`, table: "skillsoundgrp", rowOrdinal: 2, skillId: 3, level: 1,
     numeric, roles: { [role]: { selection: id, table: "skillsoundgrp", field, unadmitted: [],
       slots: [{ index: 0, reference, object, status: "unique-package-leaf-candidate", sourcePointer: `/data/skillsound/2/${field}`, key }] } } };
 }
 
+export function skillSoundMemberSelection(role: string, member: number, key: string, numeric: Readonly<Record<string, number>>): NativeCombatSelection {
+  return memberSelection(role, member, `fixture_${role}_sound_${member}`, `Fixture.${role}_${member}`, `fixture.skillsound.${role}_${member}`, key, numeric);
+}
+
+export function skillSoundCasterMeshTypeSelection(role: "cast" | "shot", meshType: number, meshClass: string, key: string,
+  numeric: Readonly<Record<string, number>>, unadmittedIndexes: readonly number[] = []): NativeCombatSelection {
+  const id = `skill-sound-row-2-skillsoundgrp-${role}-caster-mesh-type-${meshType}`;
+  return { id, kind: "skill", label: `skillsoundgrp row 2 (skill 3 level 1) ${role} caster mesh type ${meshType} (${meshClass})`, table: "skillsoundgrp",
+    rowOrdinal: 2, skillId: 3, level: 1, sourceObject: meshClass, numeric, roles: { [role]: { selection: id, table: "skillsoundgrp", field: `throw_bank_${meshType}`,
+      unadmitted: unadmittedIndexes.map(index => ({ index, reference: `Fixture.unadmitted_${meshType}_${index}`, status: "unresolved" })),
+      slots: [{ index: 0, reference: `Fixture.throw_${meshType}`, object: `fixture.voice.throw_${meshType}`, status: "exact-identity",
+        sourcePointer: `/data/skillsound/2/throw_bank_${meshType}`, key }] } } };
+}
+
+export function skillSoundRowBundle(selections: readonly NativeCombatSelection[]): NativeCombatAudioBundle {
+  const keys = [...new Set(selections.flatMap(selection => Object.values(selection.roles).flatMap(soundSet => soundSet.slots.map(slot => slot.key))))];
+  return { id: servedPowerStrikeRowBundleKey, manifestSha256: servedPowerStrikeManifestSha256, configNumbers: new Map(), selections: [...selections],
+    sounds: keys.map((key, index) => ({ key, bytes: new Uint8Array([index + 1]) })) };
+}
+
 export function servedPowerStrikeRowBundle(numeric: Readonly<Record<string, number>> = { soundVolume: servedPowerStrikeVolumeByte,
   soundRadius: servedPowerStrikeRadiusUnits }): NativeCombatAudioBundle {
-  return { id: servedPowerStrikeRowBundleKey, manifestSha256: servedPowerStrikeManifestSha256, configNumbers: new Map(),
-    selections: [
-      memberSelection("cast", "spelleffect_sound_1", "SkillSound.power_strike_cast", "skillsound.power_strike.power_strike_cast", servedPowerStrikeCastSoundKey, numeric),
-      memberSelection("shot", "spelleffect_sound_2", "SkillSound.power_strike_shot", "skillsound.power_strike.power_strike_shot", servedPowerStrikeShotSoundKey, numeric),
-    ],
-    sounds: [{ key: servedPowerStrikeCastSoundKey, bytes: new Uint8Array([1]) }, { key: servedPowerStrikeShotSoundKey, bytes: new Uint8Array([2]) }] };
+  return skillSoundRowBundle([
+    memberSelection("cast", 0, "spelleffect_sound_1", "SkillSound.power_strike_cast", "skillsound.power_strike.power_strike_cast", servedPowerStrikeCastSoundKey, numeric),
+    memberSelection("shot", 0, "spelleffect_sound_2", "SkillSound.power_strike_shot", "skillsound.power_strike.power_strike_shot", servedPowerStrikeShotSoundKey, numeric),
+  ]);
 }
 
 export function skillSoundRowCatalogIndex(rows: readonly { readonly entityCatalogKey: string; readonly join?: NativeSkillSoundRowJoin }[]):

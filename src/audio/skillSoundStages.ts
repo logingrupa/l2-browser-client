@@ -14,7 +14,7 @@ import type { SkillSoundRowCandidate, SkillSoundRowCatalog } from "./skillSoundR
 import type { SpawnedActorSoundsOutcome } from "./spawnedActorSoundCues";
 import type { WorldAudioMixer, WorldAudioVector, WorldAudioVoice } from "./WorldAudioMixer";
 
-export const skillSoundStageGaps = ["skill-sound-stage-member-use-unverified", "skill-sound-stage-1-init-emitter-gate-unported",
+export const skillSoundStageGaps = ["explosion-stage-caller-untraced", "skill-sound-stage-1-init-emitter-gate-unported",
   "skill-sound-race-voice-mesh-index-assumes-unflagged-caster:+0x694&4", "skill-sound-race-voice-owner-pawn-unstaged:+0x718",
   "skill-sound-race-voice-flagged-caster-default-untraced:+0x698"] as const;
 const skillSoundListenerUnavailableGap = "skill-sound-listener-unavailable";
@@ -207,7 +207,7 @@ function stageSoundsOf(bundle: NativeCombatAudioBundle, join: NativeSkillSoundRo
       }
     }
   }
-  return { members, raceVoices };
+  return { members: members.sort((first, second) => first.member - second.member), raceVoices };
 }
 
 type StageOfTransition = { readonly stage: SkillSoundStage; readonly trigger: string } | { readonly unplayed: string } | null;
