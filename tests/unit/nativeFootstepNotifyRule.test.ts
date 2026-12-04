@@ -3,7 +3,7 @@ import fixtureText from "../fixtures/audio/footstep-notify-fs1.json?raw";
 import { fs3Fixture } from "../fixtures/audio/footstepNotifyFs3Fixture";
 import {
   animNotifySoundRandomClassDefault, footstepBankProperty, footstepNotifyBankProperties, footstepNotifyGaps, footstepSoundType,
-  pickMeshStepSound, resolveFootstepNotify,
+  pickMeshStepSound, resolveExplicitSoundNotify, resolveFootstepNotify,
   type FootstepBase, type FootstepBootsItem, type FootstepMeshStepSounds, type FootstepNotifyBankProperty, type FootstepNotifyContext,
   type FootstepNotifyResult, type FootstepNotifyRow, type FootstepPhysicsVolume, type FootstepSoundType,
 } from "../../src/audio/nativeFootstepNotifyRule";
@@ -27,7 +27,7 @@ interface Fixture {
 }
 
 const fixture = JSON.parse(fixtureText) as Fixture;
-const notifyRow: FootstepNotifyRow = fixture.notify;
+const notifyRow: FootstepNotifyRow = { ...fixture.notify, sound: null };
 const dryDefaultVolume: FootstepPhysicsVolume = { name: "DefaultPhysicsVolume1", water: false, stepVolume: false, stepSoundId: null };
 const waterVolume2: FootstepPhysicsVolume = { name: "WaterVolume2", water: true, stepVolume: false, stepSoundId: -1 };
 const capturedVolumes: Readonly<Record<string, FootstepPhysicsVolume>> = { DefaultPhysicsVolume1: dryDefaultVolume, WaterVolume2: waterVolume2 };
@@ -200,6 +200,39 @@ describe("notify gate and move byte", () => {
   it("rejects a draw that is not a non-negative integer", () => {
     expect(() => resolveFootstepNotify(notifyRow, terrainContext, scriptedDraws([-1]))).toThrow(RangeError);
     expect(() => resolveFootstepNotify(notifyRow, terrainContext, scriptedDraws([.5]))).toThrow(RangeError);
+  });
+});
+
+describe("explicit Sound notify (FS-3 q1)", () => {
+  const pinned = fs3Fixture.explicitSoundNotify;
+  const explicitRow: FootstepNotifyRow = { ...notifyRow, volume: pinned.volume, radius: pinned.radius, random: pinned.random, sound: pinned.sound };
+  const terrainContext = capturedContext(fixture.steps.find(step => step.branch === "terrainDefault")!);
+  const bootedContext = { ...terrainContext, boots: bootsItemOf(armorRow(5590)) };
+
+  it("pins the replayed capture and Engine.dll branch to the FS-3 manifest hashes", () => {
+    expect(fs3Fixture.answers[pinned.answer]).toBe("b598f8e529935dbfaaa2a759c523b61f72bd13b8c3397cbc5b0ef18bec6482d1");
+    expect(fs3Fixture.answers[pinned.capture]).toBe("71fa043bb94524d9c2545675f5e94102d7397bda3eed97d9dd4bfedd967e06aa");
+    expect(pinned.branchAddresses[0]).toBe(fs3Fixture.randomClassDefault.gate.va);
+    expect(pinned.cycles.length).toBeLessThan(pinned.requestedCycles);
+  });
+
+  it("replays every captured AnimNotify_Sound741 cycle: rand%100 >= Random returns, a pass plays only the Sound at Volume/255, its Radius and pitch 1", () => {
+    for (const [rand, passed] of pinned.cycles) {
+      const result = resolveFootstepNotify(explicitRow, bootedContext, scriptedDraws([rand]));
+      expect(result.random).toEqual({ value: pinned.random, source: "served notify Random" });
+      if (!passed) { expect(result).toMatchObject({ branch: "gate-rejected", plays: [] }); continue; }
+      expect(result.branch).toBe("explicit-sound");
+      expect(result.plays).toEqual([{ layer: "explicit", name: pinned.sound, volumeByte: pinned.volume, gain: pinned.capturedPlay.gain,
+        radius: pinned.capturedPlay.radius, pitch: pinned.capturedPlay.pitch }]);
+      expect(leafOf(result.plays[0]!.name)).toBe(pinned.capturedPlay.sound.toLowerCase());
+    }
+  });
+
+  it("returns after the Sound without drawing for boots or the surface, and the context-free entry resolves the same way", () => {
+    expect(resolveExplicitSoundNotify(explicitRow, pinned.sound, scriptedDraws([1400])))
+      .toEqual(resolveFootstepNotify(explicitRow, bootedContext, scriptedDraws([1400])));
+    expect(resolveExplicitSoundNotify({ ...explicitRow, radius: 0 }, pinned.sound, scriptedDraws([0])))
+      .toMatchObject({ branch: "explicit-sound", gaps: [footstepNotifyGaps.defaultRadiusUnresolved], plays: [{ radius: null }] });
   });
 });
 

@@ -13,14 +13,14 @@ const notifySoundType = "AnimNotify_Sound";
 
 function readNotifyRow(event: ActorClipEvent): FootstepNotifyRow {
   const { Volume: volume, Radius: radius, Random: random } = event.properties;
-  return admitFootstepNotifyRow({ volume, radius, random: random === undefined ? null : random,
+  return admitFootstepNotifyRow({ volume, radius, random: random === undefined ? null : random, sound: event.sound,
     banks: Object.fromEntries(footstepNotifyBankProperties.map(property => [property, event.properties[property]])) },
   `${event.notifyObject ?? event.ordinal} on ${event.clip}`);
 }
 
 function clipDefinition(asset: AssetPackage, clip: string, gait: FootstepGait, notifies: readonly ActorClipEvent[]): NativeFootstepDefinition | null {
   const events = notifies.filter(event => event.clip === clip);
-  if (events.length === 0) return null;
+  if (!events.some(event => event.sound === null)) return null;
   const durationSeconds = events[0]!.sourceFrames / events[0]!.sourceRate;
   if (events.some(event => event.sourceFrames / event.sourceRate !== durationSeconds)) {
     throw new Error(`Native footstep notifies on ${clip} disagree on the clip length.`);
@@ -33,9 +33,8 @@ function clipDefinition(asset: AssetPackage, clip: string, gait: FootstepGait, n
 
 export function nativeFootstepDefinitionsOf(asset: AssetPackage, clips: NativeFootstepGaitClips): readonly NativeFootstepDefinition[] {
   const gaitClips = new Set([clips.walk, clips.run]);
-  const surfaceNotifies = parseActorClipEvents(asset.manifest.animationEvents)
-    .filter(event => event.type === notifySoundType && gaitClips.has(event.clip) && event.sound === null);
-  const walk = clips.walk === undefined ? null : clipDefinition(asset, clips.walk, "walk", surfaceNotifies);
-  const run = clipDefinition(asset, clips.run, "run", surfaceNotifies);
+  const notifies = parseActorClipEvents(asset.manifest.animationEvents).filter(event => event.type === notifySoundType && gaitClips.has(event.clip));
+  const walk = clips.walk === undefined ? null : clipDefinition(asset, clips.walk, "walk", notifies);
+  const run = clipDefinition(asset, clips.run, "run", notifies);
   return walk !== null && run !== null ? [walk, run] : [];
 }

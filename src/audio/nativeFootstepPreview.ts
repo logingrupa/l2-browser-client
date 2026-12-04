@@ -9,7 +9,8 @@ import {
   type FootstepGait, type FootstepSurfaceId, type FootstepVariation, type StepSoundClip, type StepSoundLibrary,
 } from "./footstepSurfaces";
 import {
-  admitFootstepNotifyRow, footstepBaseLabel, resolveFootstepNotify, type FootstepNotifyBranch, type FootstepNotifyContext, type FootstepNotifyPlay, type FootstepNotifyRow,
+  admitFootstepNotifyRow, footstepBaseLabel, resolveExplicitSoundNotify, resolveFootstepNotify,
+  type FootstepNotifyBranch, type FootstepNotifyContext, type FootstepNotifyPlay, type FootstepNotifyResult, type FootstepNotifyRow,
 } from "./nativeFootstepNotifyRule";
 
 export type NativeFootstepMode = "auto" | "manual" | "off";
@@ -36,7 +37,7 @@ export interface NativeFootstepDefinition {
   readonly gait: FootstepGait;
   readonly events: readonly NativeFootstepEvent[];
 }
-export type NativeFootstepPlayReason = "played" | "bank-not-served" | "radius-unresolved" | "mixer-rejected";
+export type NativeFootstepPlayReason = "played" | "bank-not-served" | "explicit-sound-not-served" | "radius-unresolved" | "mixer-rejected";
 export interface NativeFootstepSpatialDispatch {
   readonly gain: number;
   readonly distanceUnits: number;
@@ -226,14 +227,16 @@ export function createNativeFootstepPreview(definitions: readonly NativeFootstep
     stopAll();
   };
   const silentSelection: Selection = { branch: null, random: null, context: null, gaps: [], surface: null, variationIndex: null, requests: [], silentReason: "disabled" };
+  const selectionOf = (result: FootstepNotifyResult, context: NativeFootstepContextSummary | null): Selection => ({
+    branch: result.branch, random: result.random, gaps: result.gaps, surface: null, variationIndex: null, context,
+    requests: result.plays.map(play => ({ layer: play.layer, name: play.name, key: soundKey(play.name), volumeByte: play.volumeByte, gain: play.gain, radius: play.radius })),
+    silentReason: contextUnresolvedBranches.has(result.branch) ? "context-unresolved" : "native-silent" });
+  const selectExplicit = (event: NativeFootstepEvent, sound: string): Selection => selectionOf(resolveExplicitSoundNotify(event.notifyRow, sound, appRand), null);
   const selectAuto = (entityId: string, event: NativeFootstepEvent, gait: FootstepGait): Selection => {
     const context = options.notifyContext?.(entityId, gait) ?? null;
     if (context === null) return { ...silentSelection, silentReason: "context-unresolved" };
-    const result = resolveFootstepNotify(event.notifyRow, context, appRand);
-    return { branch: result.branch, random: result.random, gaps: result.gaps, surface: null, variationIndex: null,
-      context: { moveByte: context.moveByte, base: footstepBaseLabel(context.base), footVolume: context.footVolume?.name ?? null, bodyVolume: context.bodyVolume?.name ?? null },
-      requests: result.plays.map(play => ({ layer: play.layer, name: play.name, key: soundKey(play.name), volumeByte: play.volumeByte, gain: play.gain, radius: play.radius })),
-      silentReason: contextUnresolvedBranches.has(result.branch) ? "context-unresolved" : "native-silent" };
+    return selectionOf(resolveFootstepNotify(event.notifyRow, context, appRand),
+      { moveByte: context.moveByte, base: footstepBaseLabel(context.base), footVolume: context.footVolume?.name ?? null, bodyVolume: context.bodyVolume?.name ?? null });
   };
   const selectManual = (event: NativeFootstepEvent, gait: FootstepGait): Selection => {
     const volumeByte = event.notifyRow.volume, gain = playSoundVolumeArgument(volumeByte), radius = event.notifyRow.radius === 0 ? null : event.notifyRow.radius;
@@ -248,7 +251,7 @@ export function createNativeFootstepPreview(definitions: readonly NativeFootstep
   const start = (request: PlayRequest, owner: string, entityId: string, offset: number): NativeFootstepPlayDispatch => {
     const dispatched = (reason: NativeFootstepPlayReason, playback: WorldAudioPlaybackReceipt | null = null, spatial: NativeFootstepSpatialDispatch | null = null) =>
       ({ layer: request.layer, name: request.name, key: request.key, gain: request.gain, radius: request.radius, accepted: playback !== null, reason, playback, spatial });
-    if (request.key === null) return dispatched("bank-not-served");
+    if (request.key === null) return dispatched(request.layer === "explicit" ? "explicit-sound-not-served" : "bank-not-served");
     if (request.radius === null) return dispatched("radius-unresolved");
     const spatialOptions = options.spatial, position = spatialOptions?.position(entityId) ?? null, listener = spatialOptions?.listener() ?? null;
     const spatial = spatialOptions && position && listener
@@ -307,7 +310,8 @@ export function createNativeFootstepPreview(definitions: readonly NativeFootstep
             const event = (occurrence.event as TimingEvent).source;
             const stateGait = options.gait?.(entityId) ?? null, gait = stateGait ?? selected.gait;
             const offset = end - occurrence.elapsedSeconds;
-            const selection = paused || chosen.mode === "off" ? silentSelection
+            const explicitSound = event.notifyRow.sound;
+            const selection = paused || chosen.mode === "off" ? silentSelection : explicitSound !== null ? selectExplicit(event, explicitSound)
               : chosen.mode === "auto" ? selectAuto(entityId, event, gait) : selectManual(event, gait);
             const plays = selection.requests.map(request => start(request, owner, entityId, offset));
             const accepted = plays.some(play => play.accepted);

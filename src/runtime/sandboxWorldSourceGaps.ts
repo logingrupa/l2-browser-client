@@ -9,10 +9,10 @@ export const stepSoundBanksSourceGap: SandboxWorldSourceGap = {
     + "so BSP, terrain, water and boots footsteps resolve their Sound name and stay silent as bank-not-served until the stepsound bundle is served (U1, U2).",
 };
 
-export const explicitSoundNotifySourceGap: SandboxWorldSourceGap = {
-  gap: "explicit-sound-notify-unverified",
-  reason: "AnimNotify_Sound rows with their own Sound and Random 5 (Breath_1 and Breath_2, for example Fighter.AnimNotify_Sound741) are not dispatched: "
-    + "the explicit-Sound branch of the notify is not verified.",
+export const explicitSoundCaptureSourceGap: SandboxWorldSourceGap = {
+  gap: "explicit-sound-capture-incomplete",
+  reason: "AnimNotify_Sound rows with their own Sound (Fighter.AnimNotify_Sound741 Breath_1, Random 5) play through the verified Engine.dll 0x106be924 branch, "
+    + "but the FS-3 q1 replay holds 79 of the 200 requested cycles (rea-in/20261204-footstep-fs3 q1 b598f8e5, notify741.jsonl 71fa043b).",
 };
 
 export const bootsItemSourceGap: SandboxWorldSourceGap = {
@@ -46,7 +46,7 @@ export function describeSandboxWorldSourceGap(sourceGap: SandboxWorldSourceGap):
 }
 
 export const footstepSourceGaps: readonly SandboxWorldSourceGap[] = [
-  stepSoundBanksSourceGap, explicitSoundNotifySourceGap, decoGrassSourceGap, bootsItemSourceGap, stepVolumeSourceGap, footstepAttenuationSourceGap,
+  stepSoundBanksSourceGap, explicitSoundCaptureSourceGap, decoGrassSourceGap, bootsItemSourceGap, stepVolumeSourceGap, footstepAttenuationSourceGap,
 ];
 
 export function sandboxWorldSourceGaps(

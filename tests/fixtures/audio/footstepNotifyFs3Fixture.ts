@@ -8,11 +8,28 @@ interface RandomClassDefaultPin {
   readonly value: number;
 }
 
+interface ExplicitSoundNotifyPin {
+  readonly answer: string;
+  readonly capture: string;
+  readonly branchAddresses: readonly string[];
+  readonly notify: string;
+  readonly clip: string;
+  readonly sound: string;
+  readonly random: number;
+  readonly volume: number;
+  readonly radius: number;
+  readonly capturedPlay: { readonly sound: string; readonly gain: number; readonly radius: number; readonly pitch: number };
+  readonly requestedCycles: number;
+  readonly cycles: readonly (readonly [number, boolean])[];
+  readonly servedWave: { readonly archiveSha256: string; readonly assetJsonSha256: string; readonly file: string; readonly sha256: string; readonly bytes: number };
+}
+
 export interface FootstepNotifyFs3Fixture {
   readonly manifest: { readonly file: string; readonly sha256: string };
   readonly answers: Readonly<Record<string, string>>;
   readonly engineDllSha256: string;
   readonly randomClassDefault: RandomClassDefaultPin;
+  readonly explicitSoundNotify: ExplicitSoundNotifyPin;
 }
 
 export const fs3Fixture = JSON.parse(fixtureText) as FootstepNotifyFs3Fixture;

@@ -30,7 +30,7 @@ export interface NativeFootstepControlOptions {
 const modeOrder: readonly NativeFootstepMode[] = ["auto", "manual", "off"];
 const modeChipLabels: Readonly<Record<NativeFootstepMode, string>> = { auto: "Auto", manual: "Manual", off: "Off" };
 const leaf = (reference: string | null | undefined) => reference?.split(".").at(-1) ?? "none";
-const nativeNotifyOrder = "Native notify rule (FS-1, FS-2): Random gate, boots (adds a sound), Base StepSound_1..3, foot volume (water, step volume), " +
+const nativeNotifyOrder = "Native notify rule (FS-1, FS-2, FS-3): Random gate, an explicit Sound plays alone and returns, boots (adds a sound), Base StepSound_1..3, foot volume (water, step volume), " +
   "null Base silent, non-terrain Base DefaultActorWalkSound, terrain grass (local pawn, deco count of at least 2) or default.";
 const surfacePlayOf = (row: NativeFootstepDispatch | null): NativeFootstepPlayDispatch | null => row?.plays.find(play => play.layer === "surface") ?? null;
 
@@ -178,7 +178,7 @@ export function attachNativeFootstepControls(host: HTMLElement, preview: NativeF
       values: "walk | run", status: () => preview.latest()?.gaitSource === "clip" ? "unverified" : "native",
       source: "Move byte [pawn+0x14d8]+0x434: 0 walk, 1 run, other values silence the bank sounds. The browser reads the movement state, not the playing clip." },
     { name: "footsteps.auto.rule", value: () => { const row = preview.latest(); return row?.branch ? `${row.branch}${row.gaps.length ? ` · ${row.gaps.join(", ")}` : ""}` : "-"; },
-      values: "gate-rejected | base | base-unresolved | water | water-silent | step-volume | volume-unresolved | no-base | actor-default | grass | terrain-default | terrain-unresolved",
+      values: "gate-rejected | explicit-sound | base | base-unresolved | water | water-silent | step-volume | volume-unresolved | no-base | actor-default | grass | terrain-default | terrain-unresolved",
       status: () => preview.latest()?.gaps.length ? "unverified" : "native",
       source: () => `${nativeNotifyOrder} ${preview.latest()?.random?.source ?? animNotifySoundRandomClassDefault.source}.` },
     { name: "footsteps.auto.support", value: () => {

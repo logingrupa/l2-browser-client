@@ -15,7 +15,7 @@ export function syntheticFootstepBanks(nameOf: (property: FootstepNotifyBankProp
 }
 
 export function syntheticFootstepNotifyRow(banks: FootstepBankNames = syntheticFootstepBanks(), patch: Partial<FootstepNotifyRow> = {}): FootstepNotifyRow {
-  return { volume: servedFootstepVolume, radius: servedFootstepRadius, random: null, banks, ...patch };
+  return { volume: servedFootstepVolume, radius: servedFootstepRadius, random: null, sound: null, banks, ...patch };
 }
 
 export function terrainFootstepContext(patch: Partial<FootstepNotifyContext> = {}): FootstepNotifyContext {

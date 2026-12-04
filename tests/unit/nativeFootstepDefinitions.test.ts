@@ -27,19 +27,22 @@ const servedEvents = () => [
 const assetWith = (animationEvents: unknown[]) => ({ manifest: { id: "interlude:assembly:character-0", animationEvents }, files: new Map() }) as unknown as AssetPackage;
 
 describe("footstep definitions from the served fighter notify rows", () => {
-  it("builds the walk and run pair from the null-Sound rows with the clip length NumFrames/Rate and leaves the explicit Sound row out", () => {
+  it("builds the walk and run pair with the clip length NumFrames/Rate and keeps the explicit Sound row as its own dispatch", () => {
     const asset = assetWith(servedEvents());
     const definitions = nativeFootstepDefinitionsOf(asset, { walk: walkClip, run: runClip });
     expect(definitions.map(definition => [definition.clip, definition.gait, definition.durationSeconds, definition.events.map(event => [event.ordinal, event.notify])]))
       .toEqual([[walkClip, "walk", 12 / 15, [[0, "Fighter.AnimNotify_Sound716"], [1, "Fighter.AnimNotify_Sound717"]]],
-        [runClip, "run", 13 / 15, [[3, "Fighter.AnimNotify_Sound740"], [4, "Fighter.AnimNotify_Sound742"]]]]);
-    expect(definitions[1]!.events[0]!.notifyRow).toEqual({ volume: 250, radius: 30, random: null, banks: servedNotify.banks });
+        [runClip, "run", 13 / 15, [[2, "Fighter.AnimNotify_Sound741"], [3, "Fighter.AnimNotify_Sound740"], [4, "Fighter.AnimNotify_Sound742"]]]]);
+    expect(definitions[1]!.events[0]!.notifyRow).toEqual({ volume: 250, radius: 30, random: 5, sound: "ChrSound.MHFighter_Basic_Action.MHFighter_Breath_1", banks: servedNotify.banks });
+    expect(definitions[1]!.events[1]!.notifyRow).toEqual({ volume: 250, radius: 30, random: null, sound: null, banks: servedNotify.banks });
     expect(resolveNativeLocomotionClips(asset, runClip, definitions, walkClip)).toMatchObject({ walkClip, walkSource: "footstep-pair" });
   });
 
   it("returns no definitions when either gait clip has no null-Sound row, so the profile walk alias stays", () => {
     const withoutWalk = assetWith(servedEvents().filter(event => event.clip !== walkClip));
     expect(nativeFootstepDefinitionsOf(withoutWalk, { walk: walkClip, run: runClip })).toEqual([]);
+    const runWithOnlyExplicitSound = assetWith(servedEvents().filter(event => event.clip !== runClip || event.sound !== null));
+    expect(nativeFootstepDefinitionsOf(runWithOnlyExplicitSound, { walk: walkClip, run: runClip })).toEqual([]);
     expect(nativeFootstepDefinitionsOf(assetWith(servedEvents()), { walk: undefined, run: runClip })).toEqual([]);
     expect(nativeFootstepDefinitionsOf(assetWith([]), { walk: walkClip, run: runClip })).toEqual([]);
   });

@@ -27,6 +27,7 @@ import { applyNativeSliceCameraPose, assertNativeSliceCameraPoseWithinLimits, ty
 import { attachNativeSliceSheet } from "./attachNativeSliceSheet";
 import { createNativeFootstepPreview, NATIVE_FOOTSTEP_WORLD_DEFAULT } from "../audio/nativeFootstepPreview";
 import { nativeFootstepDefinitionsOf } from "../audio/nativeFootstepDefinitions";
+import { registerNativeFootstepExplicitSounds } from "../audio/nativeFootstepExplicitSounds";
 import type { FootstepGait } from "../audio/footstepSurfaces";
 import type { FootstepNotifyContext } from "../audio/nativeFootstepNotifyRule";
 import { footstepNotifyContextOfPawn } from "./footstepNotifyContext";
@@ -204,9 +205,11 @@ export async function createNativeSliceRuntime(scene: Scene, camera: ArcRotateCa
       const position = registry?.entity(id)?.position;
       return position ? [position.x, position.y, position.z] : null;
     };
+    const footstepExplicitSounds = registerNativeFootstepExplicitSounds(footstepDefinitions, audio);
+    boundaryReleases.push(() => footstepExplicitSounds.release());
     const footsteps = createNativeFootstepPreview(footstepDefinitions, audio, {
       notifyContext: (owner, gait) => owner === localPlayerId ? localFootstepContext(gait) : null,
-      soundKey: soundName => nativeAudio.worldAudio.footstepPlacementSounds?.registeredKeyOf(soundName) ?? null,
+      soundKey: soundName => footstepExplicitSounds.registeredKeyOf(soundName) ?? nativeAudio.worldAudio.footstepPlacementSounds?.registeredKeyOf(soundName) ?? null,
       gait: owner => owner === localPlayerId ? adapter.locomotionMode : null,
       appRand,
       spatial: { position: entityVector, listener: () => listenerFollowsLocalPawn() ? entityVector("local-player") : null,

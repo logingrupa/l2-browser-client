@@ -175,6 +175,23 @@ describe("original-notify footstep timing", () => {
     expect(absent.preview.latest()).toMatchObject({ reason: "context-unresolved", branch: null, plays: [] });
   });
 
+  it("plays an explicit Sound row as its own dispatch in Auto and Manual, without a footstep context, and names an unserved Sound", () => {
+    const breath = "ChrSound.MHFighter_Basic_Action.MHFighter_Breath_1";
+    const explicitEvent = { ...event(2, .25, "Fixture.AnimNotify_Sound741"), notifyRow: { ...notifyRow, random: 5, sound: breath } };
+    const definitions = [definition([explicitEvent, event(3, .25, "Fixture.AnimNotify_Sound740")])];
+    const { output, preview, player } = setup(definitions, Infinity, { appRand: () => 0, notifyContext: () => null });
+    select(preview); player.start(clock(0)); player.advance(clock(0), clock(.3));
+    expect(output.startVoice.mock.calls.map(call => call[0])).toEqual([breath]);
+    expect(preview.inspection().recent.map(row => [row.notify, row.branch, row.reason, row.context])).toEqual([
+      ["Fixture.AnimNotify_Sound741", "explicit-sound", "played", null], ["Fixture.AnimNotify_Sound740", null, "context-unresolved", null]]);
+    expect(preview.inspection().recent[0]!.plays).toMatchObject([{ layer: "explicit", name: breath, gain: Math.fround(250 / 255), radius: 30 }]);
+    preview.setSurfaceSelection({ mode: "manual", surface: "Grass", variation: 0 }); player.advance(clock(.3), clock(1.3));
+    expect(preview.inspection().recent.at(-2)).toMatchObject({ mode: "manual", branch: "explicit-sound", plays: [{ layer: "explicit", name: breath }] });
+    const unserved = setup(definitions, Infinity, { appRand: () => 0, soundKey: name => name === breath ? null : name });
+    select(unserved.preview); unserved.player.start(clock(0)); unserved.player.advance(clock(0), clock(.3));
+    expect(unserved.preview.inspection().recent[0]).toMatchObject({ branch: "explicit-sound", reason: "explicit-sound-not-served", plays: [{ key: null }] });
+  });
+
   it("isolates actor playback owners and makes disposal idempotent without touching other mixer owners", () => {
     const { output, preview, player } = setup(); const second = preview.bindActor("human", asset); select(preview);
     player.start(clock(0)); second.start(clock(0)); player.advance(clock(0), clock(.25)); second.advance(clock(0), clock(.25));
@@ -219,6 +236,7 @@ describe("original-notify footstep timing", () => {
     ["DefaultRunSound", { banks: { ...banks, DefaultRunSound: ["def-run0", "def-run1", "def-run1", "def-run2"] } }],
     ["Volume", { volume: -1 }],
     ["Radius", { radius: -30 }],
+    ["Sound", { sound: "" }],
   ] as const)("refuses a notify row with an invalid %s at admission with a named error", (field, patch) => {
     const invalid = definition([{ ...event(1, .2, "Fixture.Broken"), notifyRow: { ...notifyRow, ...patch } }]);
     expect(() => createNativeFootstepPreview([invalid], mixer())).toThrow(FootstepNotifyRowError);

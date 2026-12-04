@@ -44,6 +44,7 @@ export interface FootstepNotifyRow {
   readonly volume: number;
   readonly radius: number;
   readonly random: number | null;
+  readonly sound: string | null;
   readonly banks: Readonly<Record<FootstepNotifyBankProperty, readonly string[]>>;
 }
 
@@ -81,10 +82,10 @@ export interface FootstepNotifyContext {
 
 export type FootstepNotifyBranch =
   | "gate-rejected" | "base" | "base-unresolved" | "water" | "water-silent" | "step-volume" | "volume-unresolved"
-  | "no-base" | "actor-default" | "grass" | "terrain-default" | "terrain-unresolved";
+  | "no-base" | "actor-default" | "grass" | "terrain-default" | "terrain-unresolved" | "explicit-sound";
 
 export interface FootstepNotifyPlay {
-  readonly layer: "boots" | "surface";
+  readonly layer: "boots" | "surface" | "explicit";
   readonly name: string;
   readonly volumeByte: number;
   readonly gain: number;
@@ -119,6 +120,7 @@ function invalidNotifyRowField(row: unknown): string | null {
   if (!isNonNegativeFinite(row.volume)) return "Volume";
   if (!isNonNegativeFinite(row.radius)) return "Radius";
   if (row.random !== null && !(typeof row.random === "number" && Number.isFinite(row.random))) return "Random";
+  if (row.sound !== null && !(typeof row.sound === "string" && row.sound !== "")) return "Sound";
   const banks = row.banks;
   if (!isFieldRecord(banks)) return "banks";
   return footstepNotifyBankProperties.find(property => !isNotifyBank(banks[property])) ?? null;
@@ -130,7 +132,7 @@ export function admitFootstepNotifyRow(row: unknown, notify: string): FootstepNo
   const admitted = row as FootstepNotifyRow;
   const banks = {} as Record<FootstepNotifyBankProperty, readonly string[]>;
   for (const property of footstepNotifyBankProperties) banks[property] = [...admitted.banks[property]];
-  return { volume: admitted.volume, radius: admitted.radius, random: admitted.random, banks };
+  return { volume: admitted.volume, radius: admitted.radius, random: admitted.random, sound: admitted.sound, banks };
 }
 
 export function footstepBaseLabel(base: FootstepBase): string {
@@ -184,7 +186,14 @@ function stepVolumeSound(volume: FootstepPhysicsVolume, context: FootstepNotifyC
   return isNamedSound(name) ? name : null;
 }
 
-export function resolveFootstepNotify(row: FootstepNotifyRow, context: FootstepNotifyContext, draw: FootstepRandomDraw): FootstepNotifyResult {
+interface NotifyResolution {
+  readonly gateRejected: boolean;
+  readonly gaps: string[];
+  readonly play: (layer: FootstepNotifyPlay["layer"], name: string | null) => void;
+  readonly finish: (branch: FootstepNotifyBranch, soundType?: FootstepSoundType | null) => FootstepNotifyResult;
+}
+
+function beginNotifyResolution(row: FootstepNotifyRow, draw: FootstepRandomDraw): NotifyResolution {
   const random = row.random === null
     ? { value: animNotifySoundRandomClassDefault.value, source: animNotifySoundRandomClassDefault.source }
     : { value: row.random, source: "served notify Random" };
@@ -192,17 +201,32 @@ export function resolveFootstepNotify(row: FootstepNotifyRow, context: FootstepN
   const plays: FootstepNotifyPlay[] = [];
   const radius = row.radius === 0 ? null : row.radius;
   if (radius === null) gaps.push(footstepNotifyGaps.defaultRadiusUnresolved);
-  const play = (layer: FootstepNotifyPlay["layer"], name: string | null) => {
-    if (name !== null) plays.push({ layer, name, volumeByte: row.volume, gain: playSoundVolumeArgument(row.volume), radius, pitch: playSoundPitch });
+  return {
+    gateRejected: drawModulo(draw, randomGateRange) >= random.value,
+    gaps,
+    play: (layer, name) => {
+      if (name !== null) plays.push({ layer, name, volumeByte: row.volume, gain: playSoundVolumeArgument(row.volume), radius, pitch: playSoundPitch });
+    },
+    finish: (branch, soundType = null) => ({ branch, random, soundType, plays, gaps }),
   };
-  const finish = (branch: FootstepNotifyBranch, soundType: FootstepSoundType | null = null): FootstepNotifyResult =>
-    ({ branch, random, soundType, plays, gaps });
+}
+
+export function resolveExplicitSoundNotify(row: FootstepNotifyRow, sound: string, draw: FootstepRandomDraw): FootstepNotifyResult {
+  const resolution = beginNotifyResolution(row, draw);
+  if (resolution.gateRejected) return resolution.finish("gate-rejected");
+  resolution.play("explicit", sound);
+  return resolution.finish("explicit-sound");
+}
+
+export function resolveFootstepNotify(row: FootstepNotifyRow, context: FootstepNotifyContext, draw: FootstepRandomDraw): FootstepNotifyResult {
+  if (row.sound !== null) return resolveExplicitSoundNotify(row, row.sound, draw);
+  const { gateRejected, gaps, play, finish } = beginNotifyResolution(row, draw);
   const surfaceFromBank = (branch: FootstepNotifyBranch, soundType: FootstepSoundType) => {
     play("surface", notifyBankSound(row, context.moveByte, soundType, draw));
     return finish(branch, soundType);
   };
 
-  if (drawModulo(draw, randomGateRange) >= random.value) return finish("gate-rejected");
+  if (gateRejected) return finish("gate-rejected");
   play("boots", bootsSound(context.boots, draw));
 
   const base = context.base;
