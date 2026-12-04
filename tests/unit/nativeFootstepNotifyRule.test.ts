@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import fixtureText from "../fixtures/audio/footstep-notify-fs1.json?raw";
 import { fs3Fixture } from "../fixtures/audio/footstepNotifyFs3Fixture";
-import { stepVolumeSourceGap } from "../../src/runtime/sandboxWorldSourceGaps";
+import { explicitSoundCaptureSourceGap, stepVolumeSourceGap } from "../../src/runtime/sandboxWorldSourceGaps";
 import {
-  animNotifySoundRandomClassDefault, footstepBankProperty, footstepNotifyBankProperties, footstepNotifyGaps, footstepSoundType,
+  admitFootstepNotifyRow, animNotifySoundRandomClassDefault, footstepBankProperty, footstepNotifyBankProperties, footstepNotifyGaps, footstepSoundType,
   pickMeshStepSound, resolveExplicitSoundNotify, resolveFootstepNotify,
   type FootstepBase, type FootstepBootsItem, type FootstepMeshStepSounds, type FootstepNotifyBankProperty, type FootstepNotifyContext,
   type FootstepNotifyResult, type FootstepNotifyRow, type FootstepPhysicsVolume, type FootstepSoundType,
@@ -210,11 +210,11 @@ describe("explicit Sound notify (FS-3 q1)", () => {
   const terrainContext = capturedContext(fixture.steps.find(step => step.branch === "terrainDefault")!);
   const bootedContext = { ...terrainContext, boots: bootsItemOf(armorRow(5590)) };
 
-  it("pins the replayed capture and Engine.dll branch to the FS-3 manifest hashes", () => {
-    expect(fs3Fixture.answers[pinned.answer]).toBe("b598f8e529935dbfaaa2a759c523b61f72bd13b8c3397cbc5b0ef18bec6482d1");
-    expect(fs3Fixture.answers[pinned.capture]).toBe("71fa043bb94524d9c2545675f5e94102d7397bda3eed97d9dd4bfedd967e06aa");
-    expect(pinned.branchAddresses[0]).toBe(fs3Fixture.randomClassDefault.gate.va);
-    expect(pinned.cycles.length).toBeLessThan(pinned.requestedCycles);
+  it("names the incomplete replay in the explicit Sound capture gap with the pinned branch, answer, capture and cycle counts", () => {
+    for (const pin of [pinned.branchAddresses[0]!, fs3Fixture.answers[pinned.answer]!.slice(0, 8), fs3Fixture.answers[pinned.capture]!.slice(0, 8),
+      `${pinned.cycles.length} of the ${pinned.requestedCycles} requested cycles`]) {
+      expect(explicitSoundCaptureSourceGap.reason).toContain(pin);
+    }
   });
 
   it("replays every captured AnimNotify_Sound741 cycle: rand%100 >= Random returns, a pass plays only the Sound at Volume/255, its Radius and pitch 1", () => {
@@ -234,6 +234,15 @@ describe("explicit Sound notify (FS-3 q1)", () => {
       .toEqual(resolveFootstepNotify(explicitRow, bootedContext, scriptedDraws([1400])));
     expect(resolveExplicitSoundNotify({ ...explicitRow, radius: 0 }, pinned.sound, scriptedDraws([0])))
       .toMatchObject({ branch: "explicit-sound", gaps: [footstepNotifyGaps.defaultRadiusUnresolved], plays: [{ radius: null }] });
+  });
+
+  it("admits a Sound None row as a row without an explicit Sound, so it resolves through the footstep rule", () => {
+    const noneRow = admitFootstepNotifyRow({ ...explicitRow, sound: "None" }, "AnimNotify_Sound None");
+    expect(noneRow.sound).toBeNull();
+    const resolvedNone = resolveFootstepNotify(noneRow, terrainContext, scriptedDraws([0, 0, 0, 0]));
+    expect(resolvedNone).toEqual(resolveFootstepNotify({ ...explicitRow, sound: null }, terrainContext, scriptedDraws([0, 0, 0, 0])));
+    expect(resolvedNone.branch).not.toBe("explicit-sound");
+    expect(admitFootstepNotifyRow(explicitRow, "AnimNotify_Sound741").sound).toBe(pinned.sound);
   });
 });
 

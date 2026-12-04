@@ -115,6 +115,8 @@ const isNonNegativeFinite = (value: unknown): boolean => typeof value === "numbe
 const isNotifyBank = (bank: unknown): boolean =>
   Array.isArray(bank) && bank.length === footstepNotifyBankSlotCount && bank.every(name => typeof name === "string");
 
+const isNamedSound = (name: string | null | undefined): name is string => typeof name === "string" && name !== "" && name !== "None";
+
 function invalidNotifyRowField(row: unknown): string | null {
   if (!isFieldRecord(row)) return "row";
   if (!isNonNegativeFinite(row.volume)) return "Volume";
@@ -132,7 +134,7 @@ export function admitFootstepNotifyRow(row: unknown, notify: string): FootstepNo
   const admitted = row as FootstepNotifyRow;
   const banks = {} as Record<FootstepNotifyBankProperty, readonly string[]>;
   for (const property of footstepNotifyBankProperties) banks[property] = [...admitted.banks[property]];
-  return { volume: admitted.volume, radius: admitted.radius, random: admitted.random, sound: admitted.sound, banks };
+  return { volume: admitted.volume, radius: admitted.radius, random: admitted.random, sound: isNamedSound(admitted.sound) ? admitted.sound : null, banks };
 }
 
 export function footstepBaseLabel(base: FootstepBase): string {
@@ -150,7 +152,6 @@ function drawModulo(draw: FootstepRandomDraw, range: number): number {
   return value % range;
 }
 
-const isNamedSound = (name: string | null | undefined): name is string => typeof name === "string" && name !== "" && name !== "None";
 
 export function footstepBankProperty(moveByte: number, soundType: FootstepSoundType): FootstepNotifyBankProperty | null {
   const offsets = bankOffsetsBySoundTypeForMoveByte[moveByte];
