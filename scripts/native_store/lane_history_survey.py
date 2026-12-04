@@ -5,15 +5,15 @@ import re
 from pathlib import Path
 from typing import NamedTuple
 
+from actors.actor_sound_lane_inputs import ACTOR_SOUND_TABLES_FOLDER
 from native_catalog.unreal_class_sources import CLASS_DECOMPILE_CACHE_FOLDER_NAME
 from native_store.cold_file_moves import folder_file_paths, grouped_by_key, names_by_source_file, pin_mismatches, surveyed_file
 from native_store.content_addressed_pins import bundle_folder_of, content_address_check
 from native_store.converter_cache_identity import (CURRENT_IDENTITY, STALE_IDENTITY, UNVERIFIED_IDENTITY, bound_table_names_of,
                                                    content_folder_identities, current_converter_identity, provenance_identities_and_keys)
-from native_store.interprocess_lock import (ARTIFACTS_FOLDER_NAME, INTERPROCESS_LOCK_FOLDER_NAME, LANE_STORE_FOLDER_NAME,
-                                            LANE_STORES_FOLDER_NAME)
+from native_store.interprocess_lock import INTERPROCESS_LOCK_FOLDER_NAME, LANE_STORE_FOLDER_NAME
 from native_store.lane_history_references import (CONVERTER_INDEX_FOLDER_NAME, ServedStoreReferences, lane_converter_roots, lane_reference_sources,
-                                                  lane_references, plain_directory_entries, served_store_references)
+                                                  lane_references, lane_stores_path, plain_directory_entries, served_store_references)
 from native_store.repository_pinned_paths import is_pinned, pins_below, repository_pins
 from native_store.store_paths import refuse_reparse_points
 from world.material_texture_png_cache import MATERIAL_TEXTURE_PNG_CACHE_FOLDER
@@ -64,6 +64,8 @@ class HistorySurvey(NamedTuple):
 
 def lane_areas(lane_folder):
     areas = [LaneArea(lane_folder.name, LANE_STORE_FOLDER_NAME, False)] if (lane_folder / LANE_STORE_FOLDER_NAME).is_dir() else []
+    if refuse_reparse_points(lane_folder / ACTOR_SOUND_TABLES_FOLDER).is_dir():
+        areas.append(LaneArea(lane_folder.name, ACTOR_SOUND_TABLES_FOLDER, False))
     return areas + [LaneArea(lane_folder.name, root.relative_to(lane_folder).as_posix(), True) for root in lane_converter_roots(lane_folder)]
 
 
@@ -93,17 +95,13 @@ def surveyed_area_paths(lane_folder, area, references, identities):
                 yield lane_folder / record_path, unit, None, is_stale
 
 
-def lane_stores_path(relative):
-    return f'{ARTIFACTS_FOLDER_NAME}/{LANE_STORES_FOLDER_NAME}/{relative}'.casefold()
-
-
 def lane_bundle_key(areas, relative):
     area, area_relative = area_of_relative(areas, relative)
-    bundle = None if area.is_converter else bundle_folder_of(area_relative)
+    bundle = bundle_folder_of(area_relative) if area.area == LANE_STORE_FOLDER_NAME else None
     return None if bundle is None else f'{area.lane}/{area.area}/{bundle}'
 
 
-def surveyed_lane_files(lane_stores_root, areas, references_by_lane, identities_by_area, served_paths, pins):
+def surveyed_lane_files(lane_stores_root, areas, references_by_lane, identities_by_area, served_paths, named_lane_input_paths, pins):
     surveyed = SurveyedLaneFiles([], {}, set(), {}, [], set(), set())
     for area in areas:
         lane_folder = lane_stores_root / area.lane
@@ -111,7 +109,7 @@ def surveyed_lane_files(lane_stores_root, areas, references_by_lane, identities_
         for path, unit, pinned_sha256, is_stale in surveyed_area_paths(lane_folder, area, references, identities_by_area[area]):
             lane_relative = path.relative_to(lane_folder).as_posix().casefold()
             relative = path.relative_to(lane_stores_root).as_posix()
-            if lane_relative in references.paths or lane_relative in served_paths:
+            if lane_relative in references.paths or lane_relative in served_paths or lane_stores_path(relative) in named_lane_input_paths:
                 surveyed.blocked_units.add(unit)
                 surveyed.bundles_with_kept_files.add(lane_bundle_key(areas, relative))
                 continue
@@ -180,7 +178,8 @@ def survey_lane_history(checkout, lane_stores_root, lane_names, move_linked_stal
     identities_by_area = {area: content_folder_identities(provenances_by_area[area], records, converter_identity)
                           for area, records in records_by_area.items()}
     pins = pins_below(repository_pins(checkout), [lane_stores_path(f'{area.lane}/{area.area}') for area in areas])
-    surveyed = surveyed_lane_files(lane_stores_root, areas, references_by_lane, identities_by_area, served.paths, pins)
+    named_lane_input_paths = served.named_lane_input_paths.union(*(references.named_lane_input_paths for references in references_by_lane.values()))
+    surveyed = surveyed_lane_files(lane_stores_root, areas, references_by_lane, identities_by_area, served.paths, named_lane_input_paths, pins)
     movable, _, _ = movable_and_kept_files(surveyed, set(), move_linked_stale_folders)
     mismatches = pin_mismatches(movable, surveyed.pinned_sha256_by_relative)
     units_kept_by_pin_mismatch = {surveyed.unit_by_relative[mismatch['path']] for mismatch in mismatches}

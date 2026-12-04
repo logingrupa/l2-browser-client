@@ -33,8 +33,9 @@ from native_store.unit_ledger import run_at_below_normal_priority
 from native_store.verified_file_writes import sha256_hex
 
 LANE_HISTORY_DESCRIPTION = ('Move the unreferenced history of every lane store of a linked worktree checkout to a cold root off C:. A file under '
-                            '<lane>/l2 or a lane converter folder stays when the lane catalog pin walk, a sealed unit receipt, the served '
-                            'public/l2 catalog pin walk, or a path or SHA-256 name the scripts, recipes and tests pin reaches it, or when it sits in a '
+                            '<lane>/l2, a lane converter folder or the actor sound table inputs stays when the lane catalog pin walk, a sealed unit '
+                            'receipt, a sealed recipe, a lane or served combat-audio manifest, the served public/l2 catalog pin walk, or a path or '
+                            'SHA-256 name the scripts, recipes and tests pin reaches it, or when it sits in a '
                             'content folder an index record of the current or an unverified converter identity names; a stale content folder moves '
                             'whole with its index records, and stays whole when a file of it differs from its pin. With --move-linked-stale-folders '
                             'a stale folder moves even when some of its files have names elsewhere. A move needs the reviewed plan: the expected '

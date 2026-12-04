@@ -1,6 +1,5 @@
 import hashlib
 import json
-import os
 from pathlib import Path
 import sys
 import tempfile
@@ -16,7 +15,8 @@ import native_assets
 from actors import actor_sound_batch, actor_sound_conversion
 from actors.actor_sound_batch import (ActorSoundBundles, CombatAudioCapacityExceededError, actor_sound_run_summary, run_actor_sound_slice,
                                       write_actor_sound_census)
-from actors.actor_sound_conversion import ACTOR_SOUND_GAP_ROWS_RELATIVE_PATH, ACTOR_SOUND_TABLES_FOLDER, ActorSoundConversionRun
+from actors.actor_sound_conversion import ACTOR_SOUND_GAP_ROWS_RELATIVE_PATH, ActorSoundConversionRun
+from actors.actor_sound_lane_inputs import ACTOR_SOUND_TABLES_FOLDER
 from actors.combat_role_routes import COMBAT_ROLE_ROUTE_PROOF, read_combat_role_route_proof
 from actors.combat_sound_route_recipe import read_combat_sound_route_recipe
 from actors.actor_store_files import file_output_record
@@ -25,9 +25,7 @@ from native_assets_lib import combat_audio_bundle
 from native_assets_lib.gltf import json_bytes
 from native_store.canonical_json import canonical_json_bytes
 from native_store.gap_rows import gap_reason_list_versions
-from native_store import store_paths
-from native_store.store_paths import (PIPELINE_TEST_RUN_ENVIRONMENT_VARIABLE, RealLaneStoreWriteRefusedError, lane_store_root,
-                                      lane_work_root)
+from native_store.store_paths import lane_store_root, lane_work_root
 from native_store.unit_ledger import BatchPreflightRefusedError
 from reference_client_guard import ReferenceClientLockError
 from test_actor_sound_bundle_reseal import (FIRST_BUILDER_SHA256, GREMLIN_PROFILE, NO_BOUND_NPCGRP_ROUTES, NPCGRP_IDENTITY, SILENT_PROFILE,
@@ -248,48 +246,28 @@ class ActorSoundTableWorkInputTests(ActorSoundSliceFixture, unittest.TestCase):
         with mock.patch.object(actor_sound_conversion, 'ActorPackageCensus'):
             return ConstructedActorSoundRun(self.project_root)
 
-    def test_the_decoded_table_work_input_is_kept_under_its_own_content_hash_and_every_superseded_copy_is_removed_once_it_is_in_place(self):
+    def test_the_decoded_table_work_input_is_kept_under_its_own_content_hash_and_a_changed_decode_lands_beside_every_earlier_copy(self):
         run = self.constructed_run()
         source_folder = run.lane_folder / ACTOR_SOUND_TABLES_FOLDER / NPCGRP_IDENTITY['sha256']
-        earlier_decode = source_folder / 'npcgrp.json'
-        earlier_decode.parent.mkdir(parents=True)
-        earlier_decode.write_bytes(b'{"decodedUnder": "an earlier npcgrp layout"}')
-        superseded_folder = source_folder / ('e' * 64)
-        superseded_folder.mkdir()
-        (superseded_folder / 'npcgrp.json').write_bytes(b'{"decodedUnder": "an earlier npcgrp reader"}')
-        (superseded_folder / 'npcgrp.json.stopped_1.tmp').write_bytes(b'{"decodedUnder": "an earl')
+        legacy_decode = source_folder / 'npcgrp.json'
+        legacy_decode.parent.mkdir(parents=True)
+        legacy_decode.write_bytes(b'{"decodedUnder": "an earlier npcgrp layout"}')
+        earlier_copy = source_folder / ('e' * 64) / 'npcgrp.json'
+        earlier_copy.parent.mkdir()
+        earlier_copy.write_bytes(b'{"decodedUnder": "an earlier npcgrp reader"}')
         decoded_sha256 = hashlib.sha256(json_bytes(run.tables['npcgrp']['decoded'])).hexdigest()
         decoded_pin = run.table_pins('npcgrp')['decoded']
         self.assertEqual((decoded_pin['path'], decoded_pin['sha256']), (run.repository_relative(source_folder / decoded_sha256 / 'npcgrp.json'), decoded_sha256))
-        self.assertEqual(sorted(path.relative_to(source_folder).as_posix() for path in source_folder.rglob('*')),
-                         [decoded_sha256, f'{decoded_sha256}/npcgrp.json', 'npcgrp.dat'])
         changed_run = self.constructed_run()
         changed_run.tables['npcgrp']['decoded'] = {'synthetic': 'npcgrp decoded with other layout evidence under the same layout file'}
         changed_sha256 = hashlib.sha256(json_bytes(changed_run.tables['npcgrp']['decoded'])).hexdigest()
-        unrelated_file = source_folder / decoded_sha256 / 'kept-by-its-owner.bin'
-        unrelated_file.write_bytes(b'not a decoded npcgrp copy')
         changed_pin = changed_run.table_pins('npcgrp')['decoded']
         self.assertNotEqual(changed_sha256, decoded_sha256)
         self.assertEqual(changed_pin['path'], changed_run.repository_relative(source_folder / changed_sha256 / 'npcgrp.json'))
         self.assertEqual((source_folder / changed_sha256 / 'npcgrp.json').read_bytes(), json_bytes(changed_run.tables['npcgrp']['decoded']))
-        self.assertEqual((unrelated_file.is_file(), (source_folder / decoded_sha256 / 'npcgrp.json').exists()), (True, False))
-
-    def test_a_pipeline_test_run_whose_table_work_inputs_already_exist_in_the_real_lane_stores_refuses_to_remove_any_superseded_copy(self):
-        run = self.constructed_run()
-        source_folder = run.lane_folder / ACTOR_SOUND_TABLES_FOLDER / NPCGRP_IDENTITY['sha256']
-        decoded_bytes = json_bytes(run.tables['npcgrp']['decoded'])
-        current_copy = source_folder / hashlib.sha256(decoded_bytes).hexdigest() / 'npcgrp.json'
-        current_copy.parent.mkdir(parents=True)
-        current_copy.write_bytes(decoded_bytes)
-        (source_folder / 'npcgrp.dat').write_bytes(run.tables['npcgrp']['original'])
-        superseded_copy = source_folder / ('e' * 64) / 'npcgrp.json'
-        superseded_copy.parent.mkdir()
-        superseded_copy.write_bytes(b'{"decodedUnder": "an earlier npcgrp reader"}')
-        with (mock.patch.object(store_paths, 'REAL_LANE_STORES_FOLDER', run.lane_folder),
-              mock.patch.dict(os.environ, {PIPELINE_TEST_RUN_ENVIRONMENT_VARIABLE: '1'}),
-              self.assertRaisesRegex(RealLaneStoreWriteRefusedError, 'may not write the real lane stores')):
-            run.table_pins('npcgrp')
-        self.assertEqual(superseded_copy.read_bytes(), b'{"decodedUnder": "an earlier npcgrp reader"}')
+        self.assertEqual(sorted(path.relative_to(source_folder).as_posix() for path in source_folder.rglob('*') if path.is_file()),
+                         sorted([f'{decoded_sha256}/npcgrp.json', f'{changed_sha256}/npcgrp.json', f'{"e" * 64}/npcgrp.json', 'npcgrp.dat',
+                                 'npcgrp.json']))
 
     def test_a_table_work_input_write_stopped_before_its_rename_leaves_no_file_and_the_next_run_writes_it_whole(self):
         run = self.constructed_run()

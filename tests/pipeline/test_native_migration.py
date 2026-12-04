@@ -257,7 +257,7 @@ class MigrationAssetRequestTests(unittest.TestCase):
     def test_a_bound_table_that_fails_to_decode_fails_each_entry_binding_it_once_and_every_unbound_entry_converts(self):
         requests = [{'kind': 'audio', 'media': 'first.wav'}, NPCGRP_BOUND_MODEL_REQUEST, NPCGRP_BOUND_MODEL_REQUEST, {'kind': 'audio', 'media': 'last.wav'}]
         for failure in (FormatError('npcgrp row 3 overruns its record'), FileNotFoundError('system/npcgrp.dat')):
-            with self.subTest(failure=type(failure).__name__),                     patch('native_assets_lib.recipe_bound_tables.decode_table', side_effect=failure) as decode_table:
+            with self.subTest(failure=type(failure).__name__), patch('native_assets_lib.recipe_bound_tables.decode_table', side_effect=failure) as decode_table:
                 summary, jobs = self.run_audio_recipe(requests)
             self.assertEqual(decode_table.call_count, 1)
             self.assertEqual([request for request, _ in RecordingAudioConverter.converted_requests],

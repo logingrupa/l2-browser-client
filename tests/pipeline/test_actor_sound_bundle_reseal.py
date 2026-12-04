@@ -2,7 +2,9 @@ import json
 from pathlib import Path
 import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
@@ -11,10 +13,13 @@ sys.path.insert(0, str(ROOT / 'tests' / 'pipeline'))
 from actors.actor_sound_batch import ActorSoundBundles, run_actor_sound_slice
 from actors.actor_sound_bindings import (ACTOR_SOUND_STEP, NPC_NAMES_NO_SOUND_REASON, SKILL_SOUND_ROW_NAMES_NO_SOUND_REASON,
                                          actor_sound_bundle_id)
-from actors.actor_sound_conversion import (ACTOR_SOUND_ALGORITHM_VERSION, ACTOR_SOUND_GAP_ROWS_RELATIVE_PATH, ACTOR_SOUND_TABLES_FOLDER,
-                                           ACTOR_SOUND_UNIT_STEP, ActorSoundConversionRun, GapOnlyBundle)
+from actors import actor_sound_conversion
+from actors.actor_sound_conversion import (ACTOR_SOUND_ALGORITHM_VERSION, ACTOR_SOUND_GAP_ROWS_RELATIVE_PATH, ACTOR_SOUND_UNIT_STEP,
+                                           ActorSoundConversionRun, GapOnlyBundle)
+from actors.actor_sound_lane_inputs import ACTOR_SOUND_RECIPE_FILE_NAME, ACTOR_SOUND_TABLES_FOLDER
 from actors.combat_sound_route_recipe import read_combat_sound_route_recipe
 from catalog_store_fixture import write_profile_manifest, write_store_catalog
+from native_assets_lib import combat_audio_bundle
 from native_assets_lib.gltf import json_bytes
 from native_store.catalog_writer import read_store_catalog
 from native_store.store_paths import lane_store_root, lane_work_root
@@ -23,9 +28,11 @@ from native_store.unit_ledger import UnitLedger
 FIRST_BUILDER_SHA256 = 'a' * 64
 CHANGED_BUILDER_SHA256 = 'b' * 64
 GREMLIN_PROFILE = {'npcId': 20001, 'name': 'Gremlin', 'modelCatalogId': 'npc-model:gremlin', 'mesh': 'LineageMonsters.gremlin_m00'}
+GREMLIN_TWIN_PROFILE = {'npcId': 20002, 'name': 'Gremlin Twin', 'modelCatalogId': 'npc-model:gremlin-twin', 'mesh': 'LineageMonsters.gremlin_m00'}
 SILENT_PROFILE = {'npcId': 30001, 'name': 'Silent', 'modelCatalogId': 'npc-model:silent', 'mesh': 'SyntheticMonsters.silent_m00'}
 SYNTHETIC_NPCGRP_ROWS = [{'npc_id': 20001, 'damage_sound': ['MonSound.gremlin_dmg_1', ''], 'attack_sound1': ['']},
                          {'npc_id': 30001, 'damage_sound': ['', ''], 'attack_sound1': ['']}]
+GREMLIN_TWIN_NPCGRP_ROWS = [*SYNTHETIC_NPCGRP_ROWS, {'npc_id': 20002, 'damage_sound': ['MonSound.gremlin_dmg_2', ''], 'attack_sound1': ['']}]
 NPCGRP_IDENTITY = {'path': 'system/npcgrp.dat', 'sha256': 'c' * 64}
 SYNTHETIC_NPCGRP_DECODED = {'synthetic': 'npcgrp'}
 CHANGED_NPCGRP_DECODED = {'synthetic': 'npcgrp decoded with other layout evidence under the same layout file'}
@@ -119,7 +126,46 @@ class ActorSoundBundleResealTests(unittest.TestCase):
         for receipt in current_receipts:
             named_copy = tables_folder / receipt['config']['decodedTableSha256ByTable']['npcgrp'] / 'npcgrp.json'
             self.assertEqual(named_copy.read_bytes(), json_bytes(CHANGED_NPCGRP_DECODED))
-        self.assertFalse((tables_folder / first_copy_sha256).exists())
+        self.assertEqual((tables_folder / first_copy_sha256 / 'npcgrp.json').read_bytes(), json_bytes(SYNTHETIC_NPCGRP_DECODED))
+
+    def run_recipe_naming_batch(self, limit, npcgrp_decoded):
+        run = SyntheticActorSoundRun(self.project_root, FIRST_BUILDER_SHA256)
+        run.client_access = SimpleNamespace(root=self.project_root / 'client')
+        run.tables['npcgrp']['decoded'], run.tables['npcgrp']['rows'] = npcgrp_decoded, GREMLIN_TWIN_NPCGRP_ROWS
+        with (mock.patch.object(actor_sound_conversion, 'build_actor_sound_recipe',
+                                lambda bundle_key, actor_rows, decoded_rows, routes_by_table, recipe_inputs: {'bundleKey': bundle_key,
+                                                                                                              'tables': recipe_inputs['tables']}),
+              mock.patch.object(combat_audio_bundle, 'prepare', side_effect=ValueError('synthetic builder refusal'))):
+            outcomes, _ = run_actor_sound_slice(run, ActorSoundBundles(run, []), limit, lambda: None)
+        return run, outcomes
+
+    def sealed_recipe_table_paths(self, run, bundle_key):
+        receipt = run.bundle_ledger.sealed_receipt(bundle_key)
+        [recipe_output] = [output for output in receipt['outputs'] if Path(output['path']).name == ACTOR_SOUND_RECIPE_FILE_NAME]
+        recipe = json.loads(run.bundle_ledger.lane_output_path(recipe_output['path']).read_bytes())
+        return receipt, {table: pins['decoded']['path'] for table, pins in recipe['tables'].items()}
+
+    def test_a_limited_slice_after_the_decoded_copy_changes_keeps_the_copy_every_bundle_it_did_not_rebuild_names(self):
+        store_root = lane_store_root(self.project_root, 'actors')
+        profile_record = write_profile_manifest(store_root, 'native-npc-profiles', [GREMLIN_PROFILE, GREMLIN_TWIN_PROFILE])
+        write_store_catalog(store_root, {'schemaVersion': 1, 'models': [], 'npcProfiles': [profile_record]})
+        tables_folder = lane_work_root(self.project_root, 'actors').parent / ACTOR_SOUND_TABLES_FOLDER / NPCGRP_IDENTITY['sha256']
+        legacy_copy = tables_folder / 'npcgrp.json'
+        legacy_copy.parent.mkdir(parents=True)
+        legacy_copy.write_bytes(b'{"decodedUnder": "the pre-branch unhashed npcgrp copy"}')
+        first_run, first_outcomes = self.run_recipe_naming_batch(5, SYNTHETIC_NPCGRP_DECODED)
+        self.assertEqual([outcome['key'] for outcome in first_outcomes], ['npc:20001', 'npc:20002'])
+        first_twin_receipt, first_twin_paths = self.sealed_recipe_table_paths(first_run, 'npc:20002')
+        self.assertEqual(self.sealed_recipe_table_paths(first_run, 'npc:20001')[1], first_twin_paths)
+        run, outcomes = self.run_recipe_naming_batch(1, CHANGED_NPCGRP_DECODED)
+        self.assertEqual([(outcome['key'], outcome['cacheHit']) for outcome in outcomes], [('npc:20001', False)])
+        twin_receipt, twin_paths = self.sealed_recipe_table_paths(run, 'npc:20002')
+        self.assertEqual((twin_receipt['fingerprint'], twin_paths), (first_twin_receipt['fingerprint'], first_twin_paths))
+        self.assertEqual((self.project_root / twin_paths['npcgrp']).read_bytes(), json_bytes(SYNTHETIC_NPCGRP_DECODED))
+        rebuilt_paths = self.sealed_recipe_table_paths(run, 'npc:20001')[1]
+        self.assertNotEqual(rebuilt_paths, twin_paths)
+        self.assertEqual((self.project_root / rebuilt_paths['npcgrp']).read_bytes(), json_bytes(CHANGED_NPCGRP_DECODED))
+        self.assertEqual(legacy_copy.read_bytes(), b'{"decodedUnder": "the pre-branch unhashed npcgrp copy"}')
 
     def test_a_bundle_resealed_without_a_manifest_loses_its_combat_audio_record(self):
         store_root = lane_store_root(self.project_root, 'actors')

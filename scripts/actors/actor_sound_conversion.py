@@ -1,5 +1,4 @@
 import json
-import re
 import shutil
 from typing import NamedTuple
 import zipfile
@@ -13,6 +12,7 @@ from actors.actor_unit_inventory import decoded_string_values
 from actors.combat_role_routes import bind_combat_role_routes, combat_route_table_manifest, read_combat_role_route_proof
 from actors.combat_sound_route_recipe import read_combat_sound_route_recipe
 from actors.npc_requests import CONVERTER_REFUSED_REASON_PREFIX, npc_sound_references
+from actors.actor_sound_lane_inputs import ACTOR_SOUND_RECIPE_FILE_NAME, ACTOR_SOUND_TABLES_FOLDER
 from actors.actor_sound_table_layouts import ACTOR_SOUND_TABLE_LAYOUTS
 from actors.actor_store_files import file_output_record
 from actors.path_free_messages import path_free_reason
@@ -26,7 +26,7 @@ from native_assets_lib.skill_audio_bundle import REFERENCE, reference_candidates
 from native_catalog.tables import interlude_table_layout
 from native_store.canonical_json import canonical_json_bytes
 from native_store.data_ui_table_manifest import DATA_UI_LANE_NAME, data_ui_table_manifest
-from native_store.store_paths import REPOSITORY_ROOT, is_reparse_entry, require_lane_write_outside_real_lane_stores
+from native_store.store_paths import REPOSITORY_ROOT
 from native_store.unit_ledger import RECEIPT_RECORD_NAME, UnitLedger, locked_input_records
 from native_store.verified_file_writes import replace_file
 from reference_client_guard import ReferenceClientLockError
@@ -35,7 +35,6 @@ ACTOR_SOUND_UNIT_STEP = 'actor-sound'
 ACTOR_SOUND_ALGORITHM_VERSION = 1
 COMBAT_AUDIO_STORE_FOLDER = 'combat-audio'
 ACTOR_SOUND_GAP_ROWS_RELATIVE_PATH = 'work/actor-sounds/actor-sound-gap-rows.json'
-ACTOR_SOUND_TABLES_FOLDER = 'work/actor-sounds/tables'
 SOUND_CLASS_OBJECT = 'Engine.Sound'
 UNCONVERTED_SOURCE_STATUS = 'listed-not-converted'
 CONVERTED_AUDIO_FILE_NAME = 'audio.wav'
@@ -43,28 +42,10 @@ NATIVE_PAYLOAD_FILE_NAME = 'native-payload.bin'
 CONVERTED_ARCHIVE_FILE_NAME = 'asset.l2asset'
 SOUND_OUTCOME_FILE_NAME = 'sound-outcome.json'
 SOUND_UNIT_KEY_PREFIX = 'sound:'
-DECODED_TABLE_COPY_FOLDER_PATTERN = re.compile(r'[0-9a-f]{64}')
 
 
 class ActorSoundConversionError(ValueError):
     pass
-
-
-def remove_superseded_decoded_table_copies(source_folder, name, decoded_sha256):
-    require_lane_write_outside_real_lane_stores(source_folder)
-    (source_folder / f'{name}.json').unlink(missing_ok=True)
-    copy_name_pattern = re.compile(re.escape(f'{name}.json') + r'(?:\.[a-z0-9_]+\.tmp)?')
-    superseded_folders = [folder for folder in source_folder.iterdir()
-                          if folder.name != decoded_sha256 and DECODED_TABLE_COPY_FOLDER_PATTERN.fullmatch(folder.name)]
-    for folder in superseded_folders:
-        if is_reparse_entry(folder):
-            raise ActorSoundConversionError(f'a junction or symlink in the lane work tables is refused: {folder}')
-        if not folder.is_dir():
-            continue
-        for copy in [entry for entry in folder.iterdir() if copy_name_pattern.fullmatch(entry.name) and not is_reparse_entry(entry) and entry.is_file()]:
-            copy.unlink()
-        if next(folder.iterdir(), None) is None:
-            folder.rmdir()
 
 
 class SoundUnitWork(NamedTuple):
@@ -161,7 +142,6 @@ class ActorSoundConversionRun:
             decoded_copy = self.decoded_table_copy(name)
             table['pins'] = {'original': self.immutable_input(folder / f'{name}.dat', table['original']),
                              'decoded': self.immutable_input(folder / decoded_copy['sha256'] / f'{name}.json', decoded_copy['bytes'])}
-            remove_superseded_decoded_table_copies(folder, name, decoded_copy['sha256'])
         return table['pins']
 
     def config_pin(self, config_settings):
@@ -408,7 +388,7 @@ class ActorSoundConversionRun:
         outputs = [file_output_record(self.lane_folder, step_directory / name) for name in documents]
         if recipe is None:
             return None, outputs, None
-        recipe_path = step_directory / 'recipe.json'
+        recipe_path = step_directory / ACTOR_SOUND_RECIPE_FILE_NAME
         recipe_path.write_bytes(json_bytes(recipe))
         outputs.append(file_output_record(self.lane_folder, recipe_path))
         try:
